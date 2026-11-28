@@ -9,8 +9,13 @@
 #include "world/world.h"
 #include "world/dims.h"
 #include "gen/generator.h"
+#include "world/land.h"
+#include "world/chunk.h"
 #include <cstdio>
 #include <cmath>
+#include <set>
+#include <thread>
+#include <tuple>
 
 using namespace dq;
 static int fails = 0, passes = 0;
@@ -38,6 +43,58 @@ int main(int argc, char** argv) {
     auto cl = makeLevel("ClassicOpt", false, pool, bus);
     check(!cl->world().smooth && !cl->gen->opts.smooth && !smoothWorld(*cl), "a Classic world is not smooth");
     sl->close(); cl->close();
+  }
+
+  printf("[land data]\n");
+  {   // world/land.h: each cell's signed distance to the land (i8, 16 a block), -128 = a cube the land meets
+    check(landEncode(-0.5f) == -8, "half a block inside is -8");
+    check(landEncode(0.f) == 1 || landEncode(0.f) == -1, "on the surface is never 0");
+    check(landEncode(-100.f) == -127 && landEncode(100.f) == 127, "far away clamps to -127 / 127 (-128 is the cube mark)");
+    check(std::fabs(landDecode(landEncode(0.75f)) - 0.75f) <= 1.f / 16, "a distance comes back within 1/16 of a block");
+    Chunk c(DIM_OVERWORLD, 0, 0);
+    check(c.dens(3, 70, 4) == LAND_OPEN && !c.hasDens(70 >> 4), "a chunk without land data reads open");
+    c.setDens(3, 70, 4, -20);
+    check(c.dens(3, 70, 4) == -20 && c.hasDens(70 >> 4) && c.dens(4, 70, 4) == LAND_OPEN, "setDens then dens round-trips (others stay open)");
+    c.compact();
+    check(c.dens(3, 70, 4) == -20, "compacting an all-air section keeps its land data");
+    c.dropDens(70 >> 4);
+    check(c.dens(3, 70, 4) == LAND_OPEN && !c.hasDens(70 >> 4), "dropDens frees it");
+    auto id = [](const char* k) { return reg().blockId(k); };
+    check(landBlock(id("stone")) && landBlock(id("grass")) && landBlock(id("sand")) && landBlock(id("netherrack")) && landBlock(id("end_stone")),
+          "stone, grass, sand, netherrack and end stone can be land");
+    check(!landBlock(id("planks")) && !landBlock(id("stone_bricks")) && !landBlock(id("oak_log")) && !landBlock(id("glowstone")),
+          "planks, bricks, logs and glowstone are never land");
+    check(landCubeBlock(id("stone_bricks"), 0) && landCubeBlock(id("oak_slab"), 0) && landCubeBlock(id("oak_fence"), 0) && landCubeBlock(id("stone"), 0x0F),
+          "bricks, slabs, fences and a carved stone are cubes to the land");
+    check(!landCubeBlock(id("torch"), 0) && !landCubeBlock(id("flower_red"), 0) && !landCubeBlock(id("leaves"), 0) && !landCubeBlock(id("oak_branch"), 0) &&
+          !landCubeBlock(id("snow_layer"), 0) && !landCubeBlock(id("moss_carpet"), 0) && !landCubeBlock(AIR, 0) && !landCubeBlock(id("stone"), 0),
+          "torches, plants, leaves, branches, snow layers, carpets, air and plain land are not cubes");
+
+    auto sl = makeLevel("SmoothData", true, pool, bus);
+    World& w = sl->world();
+    const int Y = dimBase(DIM_OVERWORLD) + 200;
+    for (int i = 0; i < 3000 && !(w.chunk(DIM_OVERWORLD, 0, 0) && w.chunk(DIM_OVERWORLD, 1, 1)); i++) {
+      w.stream({{vec3(16, Y, 16), 2, false}}, 20); std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    w.setBlock(5, Y, 5, id("stone")); w.setDens(5, Y, 5, -30);
+    w.setBlock(5, Y, 5, AIR);
+    check(w.getDens(5, Y, 5) > 0, "stone dug out of a Smooth world: the cell is open");
+    w.setBlock(5, Y, 5, id("planks"));
+    check(w.getDens(5, Y, 5) == LAND_CUBE, "planks set there: a cube");
+    w.setBlock(5, Y, 5, AIR); w.setBlock(5, Y, 5, id("dirt"));
+    check(w.getDens(5, Y, 5) < 0 && w.getDens(5, Y, 5) != LAND_CUBE, "dirt set in an open cell: land");
+    w.setDens(5, Y, 5, LAND_CUBE); w.setBlock(5, Y, 5, id("dirt"), 1);
+    check(w.getDens(5, Y, 5) == LAND_CUBE, "a dirt cube stays a cube when its meta changes");
+    w.drainDirtySections();
+    const int cy = Y | 15;   // the corner of four chunks' sections: x 15|16, y 15|16 of the section, z 15|16
+    w.setDens(15, cy, 15, -40);
+    auto d = w.drainDirtySections();
+    std::set<std::tuple<int, int, int>> got; for (auto& k : d) got.insert({k.cx, k.sy, k.cz});
+    const int sy = (cy & 255) >> 4;
+    bool all8 = true; for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) for (int e = 0; e < 2; e++) all8 = all8 && got.count({a, sy + b, e});
+    check(all8 && got.size() == 8, "a land edit at a section corner remeshes all eight sections round it (" + std::to_string(got.size()) + ")");
+    check(w.getDens(15, cy, 15) == -40, "World::setDens / getDens round-trip");
+    sl->close();
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);

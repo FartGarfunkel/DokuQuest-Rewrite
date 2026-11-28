@@ -5,6 +5,7 @@
 #include "world/light.h"
 #include "world/shapes.h"
 #include "world/attach.h"
+#include "world/land.h"
 
 namespace dq {
 
@@ -124,14 +125,16 @@ bool World::setBlock(int x, int y, int z, BlockId id, u8 meta, u32 flags) {
   if (old == id && oldMeta == meta && !oldCarve && !setCarveTo && !oldCoat) return false;   // set() clears carve and coat, so a carved block must fall through (and stairs over their own planks must carve)
   // carve-bit trace is now off: the layout moved to a full carve byte (meta&0x7F) on plain blocks,
   // which share bits with facing states on shape blocks, so an unconditional gate would be noisy.
+  const i8 oldDens = smooth ? c->dens(lx, ly, lz) : LAND_OPEN;
   c->set(lx, ly, lz, id, meta);
   if (old != id && !c->placed.empty() && (id == AIR || reg().tLiquid[id])) c->placed.erase((u16)colIdx(lx, ly, lz));   // broken: no longer a player's block
   if (setCarveTo) c->setCarve(lx, ly, lz, setCarveTo);
   else if (old == id && oldCarve) c->setCarve(lx, ly, lz, oldCarve);   // same block (waterlog, a seat): keep its octants
   if (old == id && oldCoat) c->setCoat(lx, ly, lz, oldCoat);
+  if (smooth) { const i8 nd = landAfterSet(oldDens, old, id, c->getCarve(lx, ly, lz)); if (nd != oldDens) c->setDens(lx, ly, lz, nd); }
   if (old != id) { auto it = c->blockEntities.find(colIdx(lx, ly, lz)); if (it != c->blockEntities.end() && !(flags & SetFlags::NoNotify)) c->blockEntities.erase(it); }
   if (!(flags & SetFlags::NoModify)) { c->modified = true; c->dirty = true; }
-  if (!(flags & SetFlags::NoRemesh)) markBlockDirty(x, y, z, flags & SetFlags::Urgent);
+  if (!(flags & SetFlags::NoRemesh)) { if (smooth) markLandDirty(x, y, z, flags & SetFlags::Urgent); else markBlockDirty(x, y, z, flags & SetFlags::Urgent); }
   if (!(flags & SetFlags::NoNotify)) { u32 pf = changeFlags; changeFlags = flags; changeOldMeta = oldMeta; for (auto& s : systems) s->onBlockChanged(*this, x, y, z, old, id); changeFlags = pf; }
   if (!(flags & SetFlags::KeepAttach) && !c->attach.empty()) {
     auto it = c->attach.find(colIdx(lx, ly, lz));
@@ -260,6 +263,31 @@ void World::markBlockDirty(int x, int y, int z, bool urgent) {
   if (lz == 15) markSectionDirty(d, cx, sy, cz + 1, urgent);
   if (ly == 0) markSectionDirty(d, cx, sy - 1, cz, urgent);
   if (ly == 15) markSectionDirty(d, cx, sy + 1, cz, urgent);
+}
+void World::markLandDirty(int x, int y, int z, bool urgent) {
+  // a section's land surface reads its cells and one more on every side: the sections of the cells x-1..x+1 (each axis)
+  int xs[2], ys[2], zs[2]; int nx = 0, ny = 0, nz = 0;
+  xs[nx++] = x >> 4; if ((x & 15) == 0) xs[nx++] = (x - 1) >> 4; else if ((x & 15) == 15) xs[nx++] = (x + 1) >> 4;
+  zs[nz++] = z >> 4; if ((z & 15) == 0) zs[nz++] = (z - 1) >> 4; else if ((z & 15) == 15) zs[nz++] = (z + 1) >> 4;
+  ys[ny++] = y; if ((y & 15) == 0) ys[ny++] = y - 1; else if ((y & 15) == 15) ys[ny++] = y + 1;
+  for (int a = 0; a < nx; a++) for (int b = 0; b < ny; b++) for (int e = 0; e < nz; e++) {
+    if (!inWorldY(ys[b])) continue;
+    markSectionDirty(dimOfY(ys[b]), xs[a], (ys[b] & 255) >> 4, zs[e], urgent);
+  }
+}
+i8 World::getDens(int x, int y, int z) const {
+  if (!inWorldY(y)) return LAND_OPEN;
+  const Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
+  return c ? c->dens(x & 15, y & 255, z & 15) : LAND_OPEN;
+}
+void World::setDens(int x, int y, int z, i8 v, u32 flags) {
+  if (!inWorldY(y)) return;
+  Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
+  if (!c || c->dens(x & 15, y & 255, z & 15) == v) return;
+  c->setDens(x & 15, y & 255, z & 15, v);
+  if (!(flags & SetFlags::NoModify)) { c->modified = true; c->dirty = true; }
+  if (!(flags & SetFlags::NoRemesh)) markLandDirty(x, y, z, flags & SetFlags::Urgent);
+  if (!(flags & SetFlags::NoNotify)) for (auto& s : systems) s->onLandChanged(*this, x, y, z);
 }
 std::vector<SectionKey> World::drainDirtySections() {
   std::vector<SectionKey> out = std::move(urgentSecs);

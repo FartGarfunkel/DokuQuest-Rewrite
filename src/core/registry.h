@@ -74,6 +74,7 @@ public:
   json kits;      // imported bosses' attack tables by model (data/local_models/*.json "kits": sim/boss_kit.cpp)
 
   // hot-loop tables (indexed by block id)
+  u8 tTerrain[MAX_BLOCKS]{};   // natural ground that can be a Smooth world's land (blocks.json "terrain": world/land.h)
   u8 tOpaque[MAX_BLOCKS]{}, tSolid[MAX_BLOCKS]{}, tRender[MAX_BLOCKS]{}, tLight[MAX_BLOCKS]{}, tAtt[MAX_BLOCKS]{},
      tReplaceable[MAX_BLOCKS]{}, tLiquid[MAX_BLOCKS]{}, tPortal[MAX_BLOCKS]{}, tShape[MAX_BLOCKS]{}, tWlog[MAX_BLOCKS]{},
      tSink[MAX_BLOCKS]{}, tTrans[MAX_BLOCKS]{}, tLMeta[MAX_BLOCKS]{}, tTick[MAX_BLOCKS]{}, tGrassy[MAX_BLOCKS]{}, tLeaves[MAX_BLOCKS]{};

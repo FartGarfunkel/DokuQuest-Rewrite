@@ -34,6 +34,7 @@ public:
   virtual void onChunkLoaded(class World& w, Chunk& c) {}
   virtual void onChunkUnloading(class World& w, Chunk& c) {}
   virtual void onBlockEntityChanged(class World& w, int x, int y, int z) {}   // setBlockEntity / blockEntityChanged
+  virtual void onLandChanged(class World& w, int x, int y, int z) {}   // a Smooth world's cell distance changed alone (World::setDens)
   virtual void onAttachmentsChanged(class World& w, int x, int y, int z) {}   // a cell's attachments changed (added, removed, meta, entity)
 };
 
@@ -79,6 +80,13 @@ public:
   // takes its place; a full solid block set over them buries them (they're gone). KeepAttach skips both.
   // These do no gameplay checks (room, support): sim/attach_play.h does.
   const std::vector<Attachment>* attachments(int x, int y, int z) const;   // null = none
+  // ---- Smooth land worlds (world/land.h): each cell's signed distance to the land (global y) ----
+  // getDens reads LAND_OPEN where there's no land data or nothing is loaded. setDens remeshes every section whose land
+  // surface reads that cell (its own and the ones beside it, diagonals too). In a Smooth world setBlock keeps the distance
+  // right for the new block (landAfterSet) for every caller.
+  i8 getDens(int x, int y, int z) const;
+  void setDens(int x, int y, int z, i8 v, u32 flags = 0);
+  void markLandDirty(int x, int y, int z, bool urgent = false);   // every section reading the cell (x..x±1 on each axis)
   // ---- player-placed cells (Chunk::placed; saved with the chunk) ----
   bool placedAt(int x, int y, int z) const;
   void setPlacedAt(int x, int y, int z, bool on);

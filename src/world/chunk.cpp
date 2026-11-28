@@ -29,6 +29,16 @@ void Chunk::set(int x, int y, int z, BlockId id, u8 meta) {
   else if (y == heightMap[hi]) { int yy = y; while (yy > 0 && get(x, yy, z) == AIR) yy--; heightMap[hi] = (u8)yy; }
 }
 
+i8* Chunk::ensureDens(int sy) {
+  if (!densS[sy]) { densS[sy] = std::make_unique<i8[]>(4096); std::memset(densS[sy].get(), 127, 4096); }
+  return densS[sy].get();
+}
+void Chunk::setDens(int x, int y, int z, i8 v) {
+  if ((unsigned)y >= DIM_H) return;
+  if (!densS[y >> 4] && v == 127) return;   // (open where there's no land data already)
+  ensureDens(y >> 4)[secIdx(x, y & 15, z)] = v;
+}
+
 void Chunk::recomputeMaxY() {
   maxY = 0;
   for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
