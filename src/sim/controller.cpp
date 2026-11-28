@@ -757,6 +757,16 @@ bool scanTreeAt(const World& w, int realm, int x, int y, int z, std::vector<std:
   auto key = [](int a, int b, int c) { return ((u64)(u32)a * 73856093ull) ^ ((u64)(u32)b << 40) ^ ((u64)(u32)c * 19349663ull) ^ ((u64)(u32)c << 20); };
   std::unordered_set<u64> seen;
   std::vector<std::array<int, 3>> q = {{x, y, z}};
+  const BlockId start = w.getBlock(x, y, z);
+  if ((w.getMeta(x, y, z) & DYN_BRANCH) && reg().block(start).has("dynTree")) {
+    // a growing tree: the cut block and all of its wood that would be left with nothing under it. Its crown is wider
+    // than an old trunk's and a branch can dip on its way out; only that tree's own branches, never a log wall it touches
+    std::vector<ivec3> above;
+    looseBranches(w, {ivec3(x, y, z)}, above);
+    logs.push_back({x, y, z, (int)start});
+    for (const ivec3& c : above) logs.push_back({c.x, c.y, c.z, (int)w.getBlock(c.x, c.y, c.z)});
+    q.clear();
+  }
   while (!q.empty() && logs.size() < 140) {
     auto [a, b, c] = q.back(); q.pop_back();
     if (!seen.insert(key(a, b, c)).second) continue;
@@ -838,6 +848,11 @@ void PlayerController::fellTree(int x, int y, int z, const std::vector<std::arra
   for (auto& [k, n] : extras) if (R.item(k)) drops.push_back(ItemStack(k, n));
   float dirYaw = std::atan2(-(x + 0.5f - p.pos.x), -(z + 0.5f - p.pos.z));   // fall away from the chopper
   spawnFallingTree(lv, p.realm, blocks, ivec3(x, y, z), dirYaw, drops);
+  {   // anything of a growing tree the fall did not take (past its size cap): it comes down too, nothing left hanging
+    std::vector<ivec3> cut;
+    for (auto& l : logs) cut.push_back(ivec3(l[0], l[1], l[2]));
+    dropLooseBranches(lv, w, cut, !p.creative());
+  }
   sfxMaterial(lv, "wood", "break", vec3(x, y, z));
   wearHeld(lv, p, woodcuttingFellWear(p, (int)logs.size()));   // (Heartwood halves it)
   p.stats["blocksMined"] = p.stats.value("blocksMined", 0) + (int)logs.size();

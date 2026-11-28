@@ -474,6 +474,43 @@ int main(int argc, char** argv) {
     growDynTree(*rg.lv, w, X, Y, Z, 9);
     check(w.getBlock(X, Y, Z) == DIRT, "rooty soil with no tree is dirt again");
     for (int x = -2; x <= 18; x++) for (int z = -2; z <= 18; z++) for (int y = Y + 1; y < Y + 40; y++) w.setBlock(x, y, z, AIR);
+    {
+      const BlockId LOG = R.blockId("log");
+      auto clearAll = [&] { for (int x = -14; x <= 30; x++) for (int z = -14; z <= 30; z++) for (int y = Y; y < Y + 20; y++) w.setBlock(x, y, z, y == Y ? DIRT : AIR); };
+      // felled, a growing tree takes all of its wood: a crown wider than an old trunk's, a branch that dips a block on its
+      // way out, and nothing else of logs that happens to touch it (a cabin's wall)
+      clearAll();
+      w.setBlock(X, Y, Z, ROOTY, 10);
+      int planted = 0;
+      for (int y = Y + 1; y <= Y + 6; y++) { w.setBlock(X, y, Z, BR, branchMeta(4)); planted++; }
+      for (int i = 1; i <= 10; i++) { w.setBlock(X + i, Y + 6 - (i >= 5 ? 1 : 0), Z, BR, branchMeta(1)); planted++; }
+      for (int i = 0; i < 6; i++) w.setBlock(X + i, Y + 7, Z + 1, LEAVES);
+      w.setBlock(X - 1, Y + 5, Z, LOG); w.setBlock(X - 2, Y + 5, Z, LOG);
+      std::vector<std::array<int, 4>> fl, fv;
+      const bool falls = scanTreeAt(w, w.realm, X, Y + 1, Z, fl, fv);
+      int cabin = 0; for (auto& l : fl) if (l[3] == LOG) cabin++;
+      check(falls && (int)fl.size() == planted && cabin == 0, "felled, a growing tree takes all its wood, the far and the dipping branches too (" +
+            std::to_string(fl.size()) + " of " + std::to_string(planted) + ", " + std::to_string(cabin) + " cabin logs)");
+      // one block chopped out of the trunk: what it held comes down with its own leaves; the stump and the next tree stay
+      clearAll();
+      w.setBlock(X, Y, Z, ROOTY, 10);
+      for (int y = Y + 1; y <= Y + 6; y++) w.setBlock(X, y, Z, BR, branchMeta(4));
+      for (int i = 1; i <= 3; i++) w.setBlock(X + i, Y + 6, Z, BR, branchMeta(1));
+      w.setBlock(X + 1, Y + 7, Z, LEAVES); w.setBlock(X + 2, Y + 7, Z, LEAVES);
+      w.setBlock(X + 8, Y, Z, ROOTY, 10);
+      for (int y = Y + 1; y <= Y + 6; y++) w.setBlock(X + 8, y, Z, BR, branchMeta(4));
+      w.setBlock(X + 6, Y + 6, Z, LEAVES);
+      w.setBlock(X, Y + 3, Z, AIR);
+      dropLooseBranches(*rg.lv, w, {ivec3(X, Y + 3, Z)}, false);
+      bool upGone = true; for (int y = Y + 4; y <= Y + 6; y++) if (w.getBlock(X, y, Z) == BR) upGone = false;
+      for (int i = 1; i <= 3; i++) if (w.getBlock(X + i, Y + 6, Z) == BR) upGone = false;
+      check(upGone, "one block chopped from the trunk: the wood above it does not stay in the air");
+      check(w.getBlock(X + 1, Y + 7, Z) == AIR && w.getBlock(X + 2, Y + 7, Z) == AIR, "  nor the leaves that were only its");
+      check(w.getBlock(X, Y + 1, Z) == BR && w.getBlock(X, Y + 2, Z) == BR, "  the stump on its soil stays");
+      bool next = true; for (int y = Y + 1; y <= Y + 6; y++) if (w.getBlock(X + 8, y, Z) != BR) next = false;
+      check(next && w.getBlock(X + 6, Y + 6, Z) == LEAVES, "  the next tree and its leaves stay");
+      clearAll();
+    }
     // new land: grown trees (gen/dyntree_gen.cpp)
     {
       auto gen = [&](int ver, int cx, int cz) { WorldGenOptions o; o.seed = 4242; o.genVersion = ver; WorldGen g(o);

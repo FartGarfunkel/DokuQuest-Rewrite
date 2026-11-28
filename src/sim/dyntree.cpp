@@ -7,6 +7,7 @@
 #include "core/registry.h"
 #include <cmath>
 #include <map>
+#include <unordered_set>
 
 namespace dq {
 
@@ -175,6 +176,80 @@ void dynTreeYield(const std::vector<std::pair<BlockId, u8>>& parts, std::map<std
   int rest = 0;
   for (auto& [k, v] : volume) { if (v / 4096) logs[k] += v / 4096; rest += v % 4096; }
   sticks += rest * 8 / 4096;
+}
+
+} // namespace dq
+
+namespace dq {
+
+namespace {
+u64 cellKey(int a, int b, int c) { return ((u64)(u32)a * 73856093ull) ^ ((u64)(u32)b << 40) ^ ((u64)(u32)c * 19349663ull) ^ ((u64)(u32)c << 20); }
+}  // namespace
+
+void looseBranches(const World& w, const std::vector<ivec3>& gone, std::vector<ivec3>& out, int cap) {
+  out.clear();
+  const Registry& R = reg();
+  std::unordered_set<u64> skip, seen;
+  for (const ivec3& g : gone) skip.insert(cellKey(g.x, g.y, g.z));
+  auto wood = [&](ivec3 p, BlockId kind) {
+    return !skip.count(cellKey(p.x, p.y, p.z)) && w.getBlock(p.x, p.y, p.z) == kind && (w.getMeta(p.x, p.y, p.z) & DYN_BRANCH);
+  };
+  for (const ivec3& g : gone) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+    const ivec3 s = g + ivec3(dx, dy, dz);
+    const BlockId kind = w.getBlock(s.x, s.y, s.z);
+    if (seen.count(cellKey(s.x, s.y, s.z)) || !R.block(kind).has("dynTree") || !wood(s, kind)) continue;
+    // one piece of this wood, and whether any of it sits on the ground
+    std::vector<ivec3> piece{s};
+    seen.insert(cellKey(s.x, s.y, s.z));
+    bool stands = false;
+    for (size_t i = 0; i < piece.size() && !stands; i++) {
+      const ivec3 p = piece[i];
+      const ivec3 under = p - ivec3(0, 1, 0);
+      if (!wood(under, kind) && !skip.count(cellKey(under.x, under.y, under.z))) {
+        const BlockId b = w.getBlock(under.x, under.y, under.z);
+        if (R.tSolid[b] && !R.tLeaves[b]) stands = true;   // soil, rock, a floor: it stands on that
+      }
+      if ((int)piece.size() > cap) stands = true;          // (too big to be one fallen branch: leave it be)
+      for (int ny = -1; ny <= 1; ny++) for (int nz = -1; nz <= 1; nz++) for (int nx = -1; nx <= 1; nx++) {
+        const ivec3 n = p + ivec3(nx, ny, nz);
+        if (seen.count(cellKey(n.x, n.y, n.z)) || !wood(n, kind)) continue;
+        seen.insert(cellKey(n.x, n.y, n.z));
+        piece.push_back(n);
+      }
+    }
+    if (!stands) out.insert(out.end(), piece.begin(), piece.end());
+  }
+}
+
+void dropLooseBranches(Level& lv, World& w, const std::vector<ivec3>& gone, bool drop) {
+  std::vector<ivec3> loose;
+  looseBranches(w, gone, loose);
+  if (loose.empty()) return;
+  const Registry& R = reg();
+  std::vector<std::pair<BlockId, u8>> wood;
+  for (const ivec3& p : loose) {
+    wood.push_back({w.getBlock(p.x, p.y, p.z), w.getMeta(p.x, p.y, p.z)});
+    w.setBlock(p.x, p.y, p.z, AIR, 0, SetFlags::Urgent);
+  }
+  // the leaves round it that no wood holds now (a log or a branch within about four blocks). The next tree's stay.
+  std::unordered_set<u64> looked;
+  for (const ivec3& p : loose) for (int dy = -2; dy <= 2; dy++) for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) {
+    const ivec3 q = p + ivec3(dx, dy, dz);
+    if (!looked.insert(cellKey(q.x, q.y, q.z)).second || !R.tLeaves[w.getBlock(q.x, q.y, q.z)]) continue;
+    bool held = false;
+    for (int ly = -4; ly <= 4 && !held; ly++) for (int lz = -4; lz <= 4 && !held; lz++) for (int lx = -4; lx <= 4 && !held; lx++) {
+      if (lx * lx + ly * ly + lz * lz > 18) continue;
+      if (bhas(w.getBlock(q.x + lx, q.y + ly, q.z + lz), BF::IsLog)) held = true;
+    }
+    if (!held) w.setBlock(q.x, q.y, q.z, AIR, 0, SetFlags::Urgent);
+  }
+  if (!drop || lv.isRemote()) return;
+  std::map<std::string, int> logs;
+  int sticks = 0;
+  dynTreeYield(wood, logs, sticks);
+  const vec3 at = vec3(loose[0]) + vec3(0.5f);
+  for (auto& [k, n] : logs) for (int left = n; left > 0 && R.item(k); left -= 64) dropItem(lv, w.realm, ItemStack(k, std::min(64, left)), at, true);
+  if (sticks > 0 && R.item("stick")) dropItem(lv, w.realm, ItemStack("stick", std::min(64, sticks)), at, true);
 }
 
 } // namespace dq

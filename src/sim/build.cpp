@@ -1007,6 +1007,9 @@ void PlayerController::afterBreak(int x, int y, int z, BlockId id, u8 meta) {
     int f = meta & 3, s = (meta & 4) ? -1 : 1, ox = x + DIRX[f] * s, oz = z + DIRZ[f] * s;
     if (w.getBlock(ox, y, oz) == id) w.setBlock(ox, y, oz, AIR, 0, SetFlags::Urgent);
   }
+  // one block of a growing tree (a sneak chop, a young tree that doesn't fall): the wood it held up comes down, its logs
+  // with it, and nothing is left hanging in the air (sim/dyntree.h)
+  if ((meta & DYN_BRANCH) && R.block(id).has("dynTree")) dropLooseBranches(lv, w, {ivec3(x, y, z)}, !p.creative());
   for (auto& h : hooks().afterBreak) h(*this, x, y, z, id, meta);
 }
 

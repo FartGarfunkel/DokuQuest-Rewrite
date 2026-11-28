@@ -27,5 +27,11 @@ bool plantDynTree(Level& lv, World& w, int x, int y, int z);
 bool growDynTree(Level& lv, World& w, int x, int y, int z, u32 seed);
 // what a felled growing tree's wood comes to: its volume (a branch r^2 * 64 of a log's 4096), logs and sticks
 void dynTreeYield(const std::vector<std::pair<BlockId, u8>>& parts, std::map<std::string, int>& logs, int& sticks);
+// The growing-tree wood beside `gone` (cells taken out, or about to be: they count as empty) that no longer stands on the
+// ground through itself: each piece of one branch block's kind joined to it on any side or corner, kept only when no
+// part of it sits on solid ground. A piece bigger than `cap` blocks is left alone (taken as standing).
+void looseBranches(const World& w, const std::vector<ivec3>& gone, std::vector<ivec3>& out, int cap = 2048);
+// After a chop: that loose wood comes down, with the leaves that no wood holds any more; drop: its logs and sticks fall
+void dropLooseBranches(Level& lv, World& w, const std::vector<ivec3>& gone, bool drop);
 
 } // namespace dq

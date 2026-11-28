@@ -19,6 +19,7 @@
 #include "sim/lift.h"
 #include "sim/creature.h"
 #include "sim/felled.h"
+#include "sim/dyntree.h"
 #include "sim/player.h"
 #include "core/registry.h"
 #include "world/world.h"
@@ -249,6 +250,7 @@ int fell(Level& lv, World& w, ivec3 base, std::string& logKey, vec3 from) {
     for (int dy = 0; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if (dx || dy || dz) q.push_back(p + ivec3(dx, dy, dz));
   }
   for (auto& p : got) w.setBlock(p.x, p.y, p.z, AIR, 0);
+  dropLooseBranches(lv, w, got, false);   // a growing tree's crown cut off from its trunk does not stay in the air
   if (sid && isSoil(w.getBlock(base.x, base.y - 1, base.z))) w.setBlock(base.x, base.y, base.z, sid, 0);
   lv.fx->material("wood", "break", vec3(base) + vec3(0.5f, 1, 0.5f));
   lv.fx->particles("burst", vec3(base) + vec3(0.5f, 1.5f, 0.5f), 12, json{{"block", logKey}, {"speed", 0.6}});
