@@ -374,6 +374,7 @@ int App::run(int argc, char** argv) {
   screens.clear();   // screens own GL objects (shaders, textures): free them while the GL context still exists
   particles().releaseGl();   // the particle engine is a static, destroyed after main returns
   ImGui_ImplOpenGL3_Shutdown(); ImGui_ImplSDL2_Shutdown(); ImGui::DestroyContext();
+  gfx.gone = true;   // (render/gl.h: statics destroyed after this don't call into the driver; the rope models were one)
   if (gfx.vulkan) gfxShutdownVulkan();
   else SDL_GL_DeleteContext(glctx);
   SDL_DestroyWindow(window); SDL_Quit();

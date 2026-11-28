@@ -21,6 +21,9 @@ struct GfxCaps {
   float maxAniso = 1;
   int maxArrayLayers = 256;
   int maxTexUnits = 16;   // fragment texture units (GL_MAX_TEXTURE_IMAGE_UNITS)
+  // the context is gone (set just before it's destroyed at quit): a mesh or shader freed after that, by a static
+  // destroyed after main returns, must not call into the driver, which may be unloaded by then
+  bool gone = false;
   std::string vendor, renderer, version;
 };
 extern GfxCaps gfx;
