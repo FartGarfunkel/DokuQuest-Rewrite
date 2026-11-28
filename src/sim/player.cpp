@@ -19,6 +19,14 @@ Player::Player() {
   stats = {{"blocksMined", 0}, {"mobsKilled", 0}, {"bossesKilled", 0}, {"deaths", 0}};
 }
 
+float armSwingRate(const std::string& id, bool digging) {
+  auto has = [&](const char* w) { return id.find(w) != std::string::npos; };
+  float r = 3.6f;
+  if ((has("_axe") && !has("pickaxe")) || has("battleaxe") || has("mace") || has("hammer") || has("halberd") || has("trident")) r = 2.9f;
+  else if (has("dagger") || has("knife")) r = 4.4f;
+  return digging ? std::max(r, 3.6f) : r;
+}
+
 float Player::heal(float n) { float before = hp; hp = std::min(maxHp, hp + n); return hp - before; }
 void Player::recalcMax() {
   treeSanitise(*this);

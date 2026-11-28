@@ -64,7 +64,8 @@ public:
   float breakTime(BlockId id, const RayHit* hit);
   bool canHarvest(BlockId id);
   void breakBlock(int x, int y, int z);
-  void swingArm();
+  void swingArm();                 // the arm's swing for a use (Player::armJob 2, the place pump)
+  void swingAttack();              // the arm's swing for a blow at the air or a cast (armJob 0, the classic swing)
   void swingPlace();               // swingArm, and that swing is setting a block down
   void swingThrow(bool offhand);   // swingArm, and that swing is an overhand throw (Player::throwArm)
   bool useFromOff = false;         // use() is the off hand's stack this call (swapped into the main hand)

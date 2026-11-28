@@ -248,7 +248,7 @@ float attackEntity(Level& lv, Player& p, Entity& e) {
   return attackEntity(lv, p, e, 1.f, 1.f, !p.onGround && p.vel.y < 0, true);
 }
 float attackEntity(Level& lv, Player& p, Entity& e, float dmgMul, float knockMul, bool forceCrit, bool setCd) {
-  if (p.swing == 0 || p.swing > 0.6f) p.swing = 0.0001f;
+  p.startSwing(0);   // a blow: the classic swing
   const ToolInfo* tool = heldTool(p);
   float dmg = (tool ? tool->damage : 1) * dmgMul;
   bool crit = forceCrit;
@@ -378,7 +378,7 @@ static void beginSwingRaw(Player& p, bool sprint, bool air, int moveN, int nextC
   p.atkHit.clear();
   p.atkGap = 0;
   p.data.erase("atkQueue");
-  p.swing = 0.0001f;
+  p.swing = 0.0001f; p.armJob = 0;   // (an attack move: drawn from its keys, the swing only times it)
   p.swinging = true;
 }
 // the off hand's swing: the same cut the main hand just used, with its own weapon (swapped in for the start and each

@@ -902,6 +902,57 @@ int main(int argc, char** argv) {
     }
   }
 
+  printf("[the arm's one swing: what started it]\n");
+  {
+    // the player's own swing is the one clock the hand and the body play (render/item_layers.cpp, render/char_layer.cpp).
+    // What started it says how it is drawn: 2 the place pump (a use: a block set down, a door, a pickup), 0 the
+    // classic swing (an attack at the air, a blow), 1 the dig pump.
+    r.clearArena(Y);
+    auto settle = [&] {
+      r.p->swing = 0; r.p->armJob = 0; r.p->atkMove = 0; r.p->atkT = 0; r.p->atkHit.clear(); r.p->attackCd = 0;
+      r.p->data.erase("atkQueue"); r.p->data.erase("atkQueueOff");
+      r.step(0.4);
+    };
+    auto act = [&](bool attack, double secs = 1.0 / 60) {
+      r.step(0.1);   // (the aim taken up first)
+      PlayerInput i; if (attack) i.attack = i.attackPressed = true; else i.use = i.usePressed = true;
+      r.step(secs, i);
+    };
+    const float UP = 1.2f;   // (pitch up: the open sky over the arena)
+    // a door opened
+    r.set(0, Y, -2, r.B("oak_door"), 0); r.set(0, Y + 1, -2, r.B("oak_door"), 16);
+    r.put(0.5f, Y, 0.5f); settle(); r.hold(0, "stick");
+    r.lookAt(vec3(0.5f, Y + 0.5f, -1.5f));
+    act(false);
+    CHECK((r.w().getMeta(0, Y, -2) & 4) && r.p->swing > 0 && r.p->armJob == 2, "opening a door is the place pump (open %d, swing %.3f, job %d)",
+          (int)(r.w().getMeta(0, Y, -2) & 4), r.p->swing, (int)r.p->armJob);
+    // a block set down
+    r.set(0, Y, -2, AIR); r.set(0, Y + 1, -2, AIR); settle(); r.hold(0, "stone", 4);
+    r.lookAt(vec3(0.5f, Y - 0.01f, -1.5f));
+    act(false);
+    CHECK(r.get(0, Y, -2) == r.B("stone") && r.p->armJob == 2, "setting a block down is the place pump (job %d)", (int)r.p->armJob);
+    // the air, with an empty hand
+    settle(); r.p->inv[0] = ItemStack(); r.p->pitch = UP;
+    act(true);
+    CHECK(r.p->swing > 0 && r.p->armJob == 0, "a punch at the air is the classic swing (swing %.3f, job %d)", r.p->swing, (int)r.p->armJob);
+    // a block dug
+    settle(); r.hold(0, "stone_pickaxe");
+    r.lookAt(vec3(0.5f, Y + 0.5f, -1.5f));
+    act(true);
+    CHECK(r.p->swing > 0 && r.p->armJob == 1, "a pick at a block is the dig pump (job %d)", (int)r.p->armJob);
+    // the clock runs at the held thing's pace: an axe's chop is slower than a pick's (a club or a sword starts its own
+    // attack move instead, drawn on that move's clock)
+    r.set(0, Y, -2, AIR);
+    settle(); r.hold(0, "iron_axe"); r.p->pitch = UP;
+    act(true, 0.1);
+    const float axe = r.p->swing;
+    settle(); r.hold(0, "stone_pickaxe"); r.p->pitch = UP;
+    act(true, 0.1);
+    const float pick = r.p->swing;
+    CHECK(axe > 0 && pick > 0 && axe < pick - 0.03f, "an axe swings slower than a pick (%.3f vs %.3f after 0.1 s)", axe, pick);
+    settle();
+  }
+
   printf("[save]\n");
   {
     r.p->inv[5] = ItemStack("oak_planks", 7); r.p->heartCrystals = 2; r.p->recalcMax();

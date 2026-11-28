@@ -1,17 +1,13 @@
 // render/fp_motion.cpp — see fp_motion.h
 #include "render/fp_motion.h"
 #include "core/registry.h"
+#include "sim/player.h"
 
 namespace dq {
 
 static bool has(const std::string& s, const char* w) { return s.find(w) != std::string::npos; }
 
-float fpSwingRate(const std::string& id, bool mining) {
-  float r = 3.6f;
-  if ((has(id, "_axe") && !has(id, "pickaxe")) || has(id, "battleaxe") || has(id, "mace") || has(id, "hammer") || has(id, "halberd") || has(id, "trident")) r = 2.9f;
-  else if (has(id, "dagger") || has(id, "knife")) r = 4.4f;
-  return mining ? std::max(r, 3.6f) : r;
-}
+float fpSwingRate(const std::string& id, bool mining) { return armSwingRate(id, mining); }   // (sim/player.h: the one pace)
 
 static constexpr float SPLIT = 0.4f;
 float fpSwapLower(float t) {

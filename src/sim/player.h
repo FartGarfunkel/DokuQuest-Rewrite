@@ -50,6 +50,10 @@ struct MoveInfo { float horizSpeed = 0; bool landed = false; };
 struct LedgeHang { int bx = 0, bz = 0, cy = 0; float surf = 0; int dx = 0, dz = 0; float t = 0, x = 0, z = 0; bool water = false; float shimPh = 0, shimT = 0, scrapeT = 0; };
 struct LedgeClimb { float t = 0; vec3 from{0}, to{0}; float up = 0; };
 
+// how fast the arm's swing runs (swings a second) with this in the hand: a heavy axe, mace or hammer slower, a dagger or
+// a knife quicker; digging never slower than a pick (the hand view and the body both play the player's one swing)
+float armSwingRate(const std::string& heldId, bool digging);
+
 class Player : public Entity {
 public:
   Player();
@@ -133,8 +137,12 @@ public:
   bool swinging = false, wasWater = false;
   // an overhand throw just begun (render/char_layer.cpp copies it onto that swing): 1 the main hand, 2 the off hand
   u8 throwArm = 0; float throwArmFor = 0;
-  // this swing, not saved and not sent: 0 a fight or a use, 1 digging a block, 2 setting a block down
+  // what started this swing (not saved, not sent), so the hand view and the body draw the one clock the same way:
+  // 0 an attack (a blow at the air or a creature, a cast, a throw: the classic swing), 1 digging a block (the dig
+  // pump), 2 a use (a block set down, a door, a pickup, a station: the place pump)
   u8 armJob = 0;
+  // start the arm's swing (one at a time: a new one only once this one is past 0.6); job as armJob
+  void startSwing(u8 job) { if (swing == 0 || swing > 0.6f) { swing = 0.0001f; armJob = job; } }
 
   ItemStack& held() { return inv[selected]; }
   bool creative() const { return mode == "creative"; }

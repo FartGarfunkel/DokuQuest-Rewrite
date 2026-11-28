@@ -116,9 +116,10 @@ void runGuestUse(Level& lv, Player& p, const json& a) {
   p.sneaking = was;
 }
 
-void PlayerController::swingArm() { if (p.swing == 0 || p.swing > 0.6f) p.swing = 0.0001f; p.armJob = 0; }
+void PlayerController::swingArm() { p.startSwing(2); }      // a use: the place pump
+void PlayerController::swingAttack() { p.startSwing(0); }   // a blow at the air, a cast: the classic swing
 void PlayerController::swingPlace() {
-  swingArm(); p.armJob = 2;
+  swingArm(); if (p.swing < 0.6f) p.armJob = 2;
   // a block going down is the arm only. A cut already playing would turn the whole body once this swing ended.
   if (p.atkMove) { p.atkMove = MV_NONE; p.atkT = 0; p.atkHit.clear(); }
   p.data.erase("atkQueue"); p.data.erase("atkQueueOff");
@@ -182,7 +183,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
     p.contacts = sampleContacts(w, p, p.eye);
     if (p.invuln > 0) p.invuln -= dt;
     if (p.hurtFlash > 0) p.hurtFlash = std::max(0.f, p.hurtFlash - dt * 2.5f);
-    if (p.swinging || p.swing > 0) { p.swing += dt * 3.6f; if (p.swing >= 1) { p.swing = 0; p.armJob = 0; } }
+    if (p.swinging || p.swing > 0) { p.swing += dt * armSwingRate(p.held().id, p.armJob == 1); if (p.swing >= 1) { p.swing = 0; p.armJob = 0; } }
     else p.armJob = 0;
     if (p.throwArmFor > 0.f && (p.throwArmFor -= dt) <= 0.f) p.throwArm = 0;
     p.swinging = false; p.bobAmt *= 0.9f;
@@ -207,7 +208,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   if (p.dead) return;
   if (p.equip < 1) p.equip = std::min(1.f, p.equip + dt * 5);
   if (p.eatAnim > 0) p.eatAnim -= dt;
-  if (p.swinging || p.swing > 0) { p.swing += dt * 3.6f; if (p.swing >= 1) { p.swing = 0; p.armJob = 0; } }
+  if (p.swinging || p.swing > 0) { p.swing += dt * armSwingRate(p.held().id, p.armJob == 1); if (p.swing >= 1) { p.swing = 0; p.armJob = 0; } }
   else p.armJob = 0;
   if (p.throwArmFor > 0.f && (p.throwArmFor -= dt) <= 0.f) p.throwArm = 0;
   p.swinging = false;
@@ -523,7 +524,7 @@ void PlayerController::interact(float dt, const PlayerInput& in0) {
   if (!h.empty() && h.id == "we_wand") { if (in.attackPressed) weClick(1); if (in.usePressed) weClick(2); mining.active = false; return; }
   Entity* te = targetEnt ? lv.entity(targetEnt) : nullptr;
   // a ghast's fireball can be punched back: it flies for you then, and finishes off a ghast it hits
-  if (in.attackPressed && deflectFireball(lv, p, vec3(p.pos.x, p.pos.y + p.eye, p.pos.z), lookVector(p.yaw, p.pitch), 4.5f)) { swingArm(); mining.active = false; fightHold = true; return; }
+  if (in.attackPressed && deflectFireball(lv, p, vec3(p.pos.x, p.pos.y + p.eye, p.pos.z), lookVector(p.yaw, p.pitch), 4.5f)) { swingAttack(); mining.active = false; fightHold = true; return; }
   handCasting(dt, inM, te);
   // a combat blade swings on a creature, in the air, or at a block (a pick still digs). Creative swords never break blocks.
   const auto meleeBlade = [&] {
@@ -558,7 +559,7 @@ void PlayerController::interact(float dt, const PlayerInput& in0) {
     p.data.erase("atkQueue"); p.data.erase("atkQueueOff");
   } else if (p.atkMove) { mining.active = false; fightHold = true; if (in.attackPressed) return; }
   if (!in.attack) fightHold = false;
-  if (in.attackPressed && (!target.hit || meleeBlade)) swingArm();
+  if (in.attackPressed && (!target.hit || meleeBlade)) swingAttack();
   // a held swing that hit a creature never digs into the ground behind it; in creative a sword never breaks blocks
   bool noDig = fightHold || (p.creative() && meleeBlade) || p.mode == "adventure";   // adventure: the world stays as it is
   // Hands-on Stations: an open barrel's tray (a strike takes one; sneaking, the stack)
@@ -651,7 +652,7 @@ void PlayerController::handCasting(float dt, PlayerInput& in, Entity* te) {
   if (lPress) { if (castWaitL < 0) castWaitL = rOk ? 0.09f : 0.f; castHoldL = true; }
   if (castHoldR || castWaitR >= 0) { in.attackPressed = false; in.attack = false; }
   if (castHoldL || castWaitL >= 0) { in.usePressed = false; in.use = false; }
-  if (castWaitR >= 0 && castWaitL >= 0) { castWaitR = castWaitL = -1; castHand(lv, p, 2); swingArm(); return; }
+  if (castWaitR >= 0 && castWaitL >= 0) { castWaitR = castWaitL = -1; castHand(lv, p, 2); swingAttack(); return; }
   bool cast = false;
   if (castWaitR >= 0 && (castWaitR -= dt) < 0) { castWaitR = -1; castHand(lv, p, 0); cast = true; }
   if (castWaitL >= 0 && (castWaitL -= dt) < 0) { castWaitL = -1; castHand(lv, p, 1); cast = true; }

@@ -265,39 +265,15 @@ void HeldItemLayer::update(GameSession& s, double dt) {
   static const std::string devPose = [] { const char* v = std::getenv("DQ_DEV_POSE"); return std::string(v ? v : ""); }();
   if (devPose == "drink" || devPose == "eat") eatAnim = 0.3f;   // (screenshots: the hand held mid-drink / mid-bite)
   if (devPose == "run") p->sprinting = true;
-  // swings: attacking the air, placing and using, mining (held)
-  if (!menu) {
-    Input& in = s.app.input;
-    const u8 job = p->armJob;   // 1 a block click (the mining pump until the swing ends), 2 setting a block down
-    if (job == 1 || job == 2) {
-      // the same swing the body plays. A second clock here restarted once it passed 0.6, so a tap mined twice
-      // and a place then played the old flail, which turns the whole body.
-      swing = p->swing; swingJob = job;
-    } else {
-      if (swingJob == 1 && p->swing <= 0) { swing = 0; swingJob = 0; }   // the dig is over: do not play it on as a flail
-      auto begin = [&](u8 j) {
-        const bool restart = swing == 0 || swing > 0.6f;
-        swingArm();
-        if (restart) swingJob = j;
-      };
-      if (in.pressed(Act::Attack)) begin(0);   // the air, a creature, a blade: the hand's own swing
-      if (in.pressed(Act::Use) && s.target.hit && p->blockT <= 0) begin(0);   // a use that is not setting a block down
-      else if (in.pressed(Act::Use) && p->held().id == "fishing_rod") swingArm();   // cast / reel in
-      if (s.breaking) { swinging = true; if (swing == 0) swing = 0.0001f; }
-      // holding Use places again and again: each placement restarts the player's swing, so the arm keeps looping
-      if (p->swing > 0 && (simSwing == 0 || p->swing < simSwing)) begin(swingJob);
-    }
+  // the arm's swing is the player's own (Player::startSwing; sim/controller.cpp runs it at the held thing's pace). The hand
+  // plays that one clock and what started it (Player::armJob), as the body does (render/char_layer.cpp): a tap at a
+  // block is one dig, a block set down one place pump, a blow the classic swing, and nothing here starts a second one.
+  {   // setting a thing down or taking it at a station (the cinematic scene's tap) is a use the scene makes, not the sim
+    static double lastTap = -1; const double t = cinematicTapTime();
+    if (t != lastTap) { if (lastTap >= 0 || t > 0) p->startSwing(2); lastTap = t; }
   }
-  simSwing = p->swing;
-  { static double lastTap = -1; const double t = cinematicTapTime(); if (t != lastTap) { if (lastTap >= 0 || t > 0) { swingArm(); swingJob = 2; } lastTap = t; } }   // setting down or taking at a station: the place pump
-  if (p->armJob == 1 || p->armJob == 2) { swing = p->swing; swingJob = p->armJob; }   // the station tap must not start a second swing over a dig or a place
-  else if (swing > 0 && !p->atkMove && !p->throwArm) {
-    if (swingJob == 0) swingJob = 2;   // a pickup or a use while a tool is in hand: the arm pump, not the body flail
-    swing += fdt * fpSwingRate(p->held().id, false);
-    if (swing >= 1) { swing = 0; swingJob = 0; }
-  }
-  else if (swinging || swing > 0) { swing += fdt * fpSwingRate(p->held().id, s.breaking || swingJob == 1); if (swing >= 1) { swing = 0; swingJob = 0; } }
-  swinging = false;
+  if (!menu && s.app.input.pressed(Act::Use) && p->held().id == "fishing_rod") p->startSwing(0);   // cast / reel in
+  swing = p->swing; swingJob = p->armJob;
   // a light for the hand: where your eyes are, and what you carry
   World& w = s.world();
   u8 l = w.getLight(ifloor(p->pos.x), ifloor(p->pos.y + 1.62f), ifloor(p->pos.z));
@@ -759,7 +735,7 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
     mat4 m = glm::translate(mat4(1), vec3(0.5f + bx, -0.39f + by - eqMain * 0.55f - eat * 0.1f + fo.dy, -0.5f));
     m = glm::rotate(m, 0.33f, vec3(0, 1, 0));
     m = glm::rotate(m, 1.9f, vec3(1, 0, 0));
-    if (swing > 0) m = armSwing(m, 1, swing, true);
+    if (swing > 0) m = swingJob == 2 ? armSwing(m, 1, swing, false, false, false, p->pitch, 0.55f) : armSwing(m, 1, swing, true);   // (a use: the place pump; a blow or a dig: the punch)
     drawArm(m);
   }
   // the off hand, mirrored on the left

@@ -237,7 +237,7 @@ public:
       std::string caster = o.value("caster", "");
       bool mine = s.player && caster == s.player->name;
       if (o.value("relay", false) && mine) return;
-      if (mine) if (auto* h = s.layer<HeldItemLayer>()) h->swingArm();
+      if (mine) s.player->startSwing(0);   // (your arm throws the cast: the classic swing on your one clock)
       for (auto& e : s.level->entities()) if (auto* pl = dynamic_cast<Player*>(e.get()); pl && pl->name == caster) { noteSpellCast(pl->id, o.value("h", -1)); break; }
       if (o.contains("b") && o["b"].is_array()) for (auto& b : o["b"]) if (b.is_array() && b.size() == 6) {
         VBolt v; v.spell = o.value("s", ""); v.pos = vec3(b[0], b[1], b[2]); v.vel = vec3(b[3], b[4], b[5]); v.target = o.value("t", 0u);

@@ -485,19 +485,13 @@ void CharacterLayer::update(GameSession& s, double dt) {
   time += dt;
   float fdt = (float)std::min(dt, 0.1);
   if (fdt <= 0) return;
-  // the local player's arm timers (the hand view keeps them)
-  if (Player* lp = s.player) if (HeldItemLayer* h = s.layer<HeldItemLayer>()) {
-    // a dig or a place is the player's one swing. The hand view's clock restarts past 0.6, so copying it
-    // here played the pump a second time, and a place then fell through into the body flail.
+  // the local player's arm: the one swing (Player::startSwing, run by sim/controller.cpp), the same clock the hand view
+  // plays. Each swing begun is counted: the count goes to the others (net/protocol.cpp "sn"), whose games play it.
+  if (Player* lp = s.player) {
     Anim& a = anims[lp->id];
-    if (lp->armJob == 1 || lp->armJob == 2 || a.armLatch) {
-      if (lp->swing > 0 && (a.lastOwnSwing <= 0 || lp->swing < a.lastOwnSwing - 0.05f)) lp->swingN++;
-      a.lastOwnSwing = lp->swing;
-    } else {
-      lp->swingT = h->swing;
-      if (h->swing > 0 && (a.lastOwnSwing <= 0 || h->swing < a.lastOwnSwing - 0.05f)) lp->swingN++;
-      a.lastOwnSwing = h->swing;
-    }
+    lp->swingT = lp->swing;
+    if (lp->swing > 0 && (a.lastOwnSwing <= 0 || lp->swing < a.lastOwnSwing - 0.05f)) lp->swingN++;
+    a.lastOwnSwing = lp->swing;
   }
   for (auto& up : s.level->entities()) {
     Entity* e = up.get();
@@ -604,8 +598,11 @@ void CharacterLayer::update(GameSession& s, double dt) {
     }
     // weapon combos: a swing begun within 0.8 s of the last is the next of the chain (the combo window).
     // only an attack or a throw. A pickup, a place, and setting something on a station are the arm pump.
+    // What started the swing says how the arm plays it: yours is known (Player::armJob: 1 the dig pump, 2 the place pump,
+    // 0 a blow). Another player's is not sent: a swing of theirs with no blow or throw in it is taken as a use, and that
+    // is held until the swing ends.
     const bool attackSwing = p->atkMove || p->throwArm;
-    if ((p->armJob == 1 || p->armJob == 2) && p->swingT > 0) st.armLatch = p->armJob;
+    if (p == s.player) st.armLatch = p->swingT > 0 ? p->armJob : 0;
     else if (!attackSwing && p->swingT > 0) st.armLatch = 2;
     else if (p->swingT <= 0) st.armLatch = 0;
     if (st.armLatch) { st.swingU = 0; st.throwArm = 0; }
