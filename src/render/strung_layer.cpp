@@ -76,7 +76,6 @@ public:
   void drawOpaque(GameSession& s, const FrameCtx& f) override {
     if (!s.level || !s.player) return;
     const auto list = strungList(*s.level);
-    if (list.empty()) return;
     World& w = s.world();
     Models& M = models();
     VoxelRenderer& VR = voxelRenderer();
@@ -125,6 +124,32 @@ public:
           mat4 m(1); const vec3 fwd = glm::normalize(q - p), up = glm::normalize(glm::cross(side, fwd));
           m[0] = vec4(side, 0); m[1] = vec4(up, 0); m[2] = vec4(fwd, 0); m[3] = vec4(f.cam.rel(glm::dvec3(p)), 1);
           VR.draw(M.slat, m * glm::scale(mat4(1), vec3(V)) * glm::translate(mat4(1), vec3(-17, -2, -4)), VoxelLight{(l >> 4) / 15.f, (l & 15) / 15.f});
+        }
+      }
+    }
+    // a carriage's horse: two ropes from its collar back to the carriage's front (sim/carriage.cpp), a little slack
+    for (auto& up : s.level->entities()) {
+      const Entity* c = up.get();
+      if (!c || c->removed || c->type != "boat" || c->realm != s.player->realm || !c->data.is_object() || !c->data.contains("hitchId")) continue;
+      const Entity* h = s.level->entity(c->data.value("hitchId", 0u));
+      if (!h || h->removed) continue;
+      const vec3 rcm = f.cam.rel(glm::dvec3(c->pos));
+      if (glm::dot(rcm, rcm) > 80.f * 80.f) continue;
+      if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
+      const vec3 cf(-std::sin(c->yaw), 0, -std::cos(c->yaw)), cs(std::cos(c->yaw), 0, -std::sin(c->yaw));
+      const vec3 hf(-std::sin(h->yaw), 0, -std::cos(h->yaw)), hs(std::cos(h->yaw), 0, -std::sin(h->yaw));
+      for (int side : {-1, 1}) {
+        const vec3 a = c->pos + cf * 1.25f + cs * (0.42f * side) + vec3(0, 0.55f, 0);
+        const vec3 b = h->pos + hf * 0.55f + hs * (0.3f * side) + vec3(0, h->h * 0.62f, 0);
+        const float len = glm::distance(a, b), sag = std::max(0.02f, (1.95f - len) * 0.35f);
+        auto P = [&](float t) { return a + (b - a) * t - vec3(0, sag * 4 * t * (1 - t), 0); };
+        const int n = std::max(2, (int)std::ceil(len / (8 * V)));
+        for (int i = 0; i < n; i++) {
+          const vec3 p0 = P((float)i / n), p1 = P((float)(i + 1) / n), m = (p0 + p1) * 0.5f;
+          const u8 l = w.getLight(ifloor(m.x), ifloor(m.y), ifloor(m.z));
+          const float k = glm::distance(p0, p1) / (8 * V);
+          VR.draw(M.rope, along(f.cam.rel(glm::dvec3(m)), p1 - p0, i * 0.4f) * glm::scale(mat4(1), vec3(V, V * k, V)) * glm::translate(mat4(1), vec3(-1.5f, -4, -1.5f)),
+                  VoxelLight{(l >> 4) / 15.f, (l & 15) / 15.f});
         }
       }
     }

@@ -172,6 +172,9 @@ public:
   std::string owner, petName; bool tamed = false, saddled = false, stay = false;
   u32 petFoe = 0, riddenBy = 0, jockeyOf = 0, jockeyRider = 0;
   struct RideInput { float fwd = 0, strafe = 0; bool jump = false, sprint = false, descend = false; } rideIn;   // descend: sneak on a flying mount in the air
+  // in a carriage's shafts (data "hitchTo", sim/carriage.cpp): the driver's say, set by the carriage each tick and good
+  // until `until` (this creature's own age): fwd 1 on, below 0 backing, 0 stand; turn the way to turn
+  struct HitchDrive { float fwd = 0, turn = 0, until = -1; bool sprint = false; } hitchIn;
   // bees
   bool hasHive = false, hasFlower = false, pollen = false; ivec3 hive{0}, flower{0}; int beeState = 0, visits = 0, wantVisits = -1; float beeSeekT = 0, workT = 0, beeWanderT = 0;   // 0 seek 1 work 2 home
   // path finding (mobai.cpp)

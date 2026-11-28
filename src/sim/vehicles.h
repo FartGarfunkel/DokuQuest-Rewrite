@@ -82,6 +82,7 @@ public:
   Boat() { type = "boat"; w = 0.65f; h = 0.6f; riders.assign(2, 0); }
   std::string kind = "rowboat";
   float speed = 0, turn = 0, sail = 0.6f, boom = 0, heel = 0, bob = 0, eff = 0, wheel = 0;   // wheel: the carriage's wheels, turned as it rolls
+  vec2 push{0};                // a carriage with no horse: the shove of someone walking into it (x, z), dying away
   bool hitWall = false, scaled = false;
   json items;                  // a chest aboard: 27 slots (null = none)
   std::string cargoKey;        // chest / barrel / trapped_chest
@@ -132,6 +133,19 @@ json* entityContainer(Entity* e);
 Vehicle* ridingOf(Level& lv, Player& p);
 Entity* spawnBoat(Level& lv, int realm, const std::string& kind, vec3 pos, float yaw);
 bool vehicleInput(Level& lv, Player& p, vec2 move, bool jump, bool sneak);
+// A carriage pulled by a tamed horse, donkey or mule: two ropes from the horse's collar to the carriage's front, taut at
+// HITCH_ROPE (the horse pulls), the shafts holding it off at HITCH_SHAFT (backing up, it pushes). The driver on the front
+// bench drives the horse. data["hitch"] is the horse's uid (saved), data["hitchId"] its entity id now (for every game).
+constexpr float HITCH_ROPE = 1.9f, HITCH_SHAFT = 1.55f;
+bool carriageHitch(Level& lv, Boat& cart, Entity& horse);    // false: not a tamed mount that can pull, or already hitched
+void carriageUnhitch(Level& lv, Boat& cart);
+Entity* carriageHorse(Level& lv, const Boat& cart);          // nullptr: none hitched (or it's gone)
+float carriageHitchGap(Level& lv, const Boat& cart);         // the carriage's front to the horse's collar (0: none)
+void carriageStep(Level& lv, Boat& cart, float dt);           // (Boat::tick) the driver's word to the horse; no horse: a shove
+class Creature;
+void carriageFollow(Level& lv, Creature& horse, float dt);    // (the horse's tick, after its step) the ropes pull the carriage
+bool carriageLeadUse(Level& lv, Boat& cart, Player& p, ItemStack* held);   // a lead used on it: horse out, or yours in
+bool carriageAutoHitch(Level& lv, Boat& cart, Player& p);     // set down beside your tamed horse: it hitches itself
 void vehiclesAfterPlayerMove(Level& lv, Player& p, double dt);
 Vehicle* vehiclePick(Level& lv, Player& p, float maxDist, float* dist);
 bool useVehicle(Level& lv, Player& p, Vehicle& v, ItemStack* held);

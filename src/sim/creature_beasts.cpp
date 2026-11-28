@@ -746,6 +746,14 @@ OptMove Creature::controlAI(Level& lv, float dt) {
     if (mm < 0.1f) return Move{0, yaw};
     return Move{sp * (rideIn.sprint ? 1.3f : 0.75f) * std::min(1.f, mm), std::atan2(-vx, -vz)};
   }
+  if (data.is_object() && data.contains("hitchTo")) {   // in a carriage's shafts (sim/carriage.cpp): the driver's way, or it stands
+    grazeT = 0; sitting = sleeping = false; stay = false;
+    if (age > hitchIn.until) return Move{0, yaw};
+    float sp, jump; mountStats(type, sp, jump);
+    yaw += hitchIn.turn * 1.4f * dt;   // (it turns on the spot too: the carriage comes round behind it)
+    const float k = hitchIn.fwd > 0 ? (hitchIn.sprint ? 0.8f : 0.5f) : 0.22f;
+    return Move{sp * k * hitchIn.fwd, yaw};
+  }
   vec3 lh;
   if (leashHolder(lv, *this, lh)) {   // on a lead: keep up with whoever holds it (sim/leads.cpp)
     float d = std::hypot(lh.x - pos.x, lh.z - pos.z);

@@ -834,6 +834,7 @@ void Creature::tick(Level& lv, double dtd) {
   }
   vec3 from = pos; float st0 = soundT;
   update(lv, dt);
+  if (!removed && data.is_object() && data.contains("hitchTo")) carriageFollow(lv, *this, dt);   // in a carriage's shafts (sim/carriage.cpp)
   if (!removed && alive() && T->j.value("whirlwind", false)) whirlwindTick(lv, *this, dt);
   if (!removed && alive()) creatureSounds(lv, *this, from, st0, dt);
   if (mnt) { pos = mnt->pos + vec3(0, mnt->h * 0.8f, 0); vel = vec3(mnt->vel.x, 0, mnt->vel.z); onGround = true; }
