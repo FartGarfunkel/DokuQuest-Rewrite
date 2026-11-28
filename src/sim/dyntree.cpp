@@ -140,10 +140,18 @@ bool growDynTree(Level& lv, World& w, int x, int y, int z, u32 seed) {
   s.root = ivec3(x, y, z);
   s.dir = UP;
   s.grow(ivec3(x, y + 1, z));
-  // leaves that an earlier growth left down the trunk come off (the crown stays at LEAF_ABOVE and up)
-  for (int dy = 1; dy < LEAF_ABOVE; dy++) for (int dz = -4; dz <= 4; dz++) for (int dx = -4; dx <= 4; dx++) {
-    const int lx = x + dx, ly = y + dy, lz = z + dz;
-    if (R.tLeaves[w.getBlock(lx, ly, lz)]) w.setBlock(lx, ly, lz, AIR, 0);
+  // leaves an older growth left on this tree below the crown come off (a sapling used to start with four round its foot,
+  // and twigs leafed out all the way down). Only this tree's own kind of leaf, within two blocks of one of its own branches:
+  // a hedge or the next tree's canopy close by is not this tree's to clear. A leaf on a twig's tip stays (it is the growing end).
+  for (int by = 1; by < LEAF_ABOVE; by++) for (int bz = -2; bz <= 2; bz++) for (int bx = -2; bx <= 2; bx++) {
+    const ivec3 b(x + bx, y + by, z + bz);
+    if (!s.ours(b)) continue;
+    for (int dy = -2; dy <= 2; dy++) for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) {
+      const ivec3 q = b + ivec3(dx, dy, dz);
+      if (q.y - y < 1 || q.y - y >= LEAF_ABOVE || !s.leafy(q)) continue;
+      if (s.ours(q - ivec3(0, 1, 0))) continue;
+      w.setBlock(q.x, q.y, q.z, AIR, 0);
+    }
   }
   // the soil spends its life (Species.grow: soilLongevity)
   if (s.rnd() < (s.success ? 1.f / 8 : 1.f / 128)) w.setBlock(x, y, z, w.getBlock(x, y, z), (u8)((meta & ~15) | (life - 1)));

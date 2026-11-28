@@ -430,8 +430,20 @@ int main(int argc, char** argv) {
     check(w.getBlock(X, Y, Z) == ROOTY && (w.getMeta(X, Y, Z) & 15) == 15, "  rooty soil under it, full of life");
     check(w.getBlock(X, Y + 1, Z) == BR && branchRadius(BR, w.getMeta(X, Y + 1, Z)) == 1, "  a twig of oak where it stood");
     check(w.getBlock(X, Y + 2, Z) == LEAVES, "  a leaf on top");
+    // someone else's leaves low down three blocks off (a hedge, the next tree), and an old leaf stuck to the foot of the
+    // trunk (a sapling from before the bare-trunk change had four round it on the ground)
+    const ivec3 hedge(X + 3, Y + 2, Z), stuck(X + 1, Y + 1, Z);
+    w.setBlock(hedge.x, hedge.y, hedge.z, LEAVES); w.setBlock(stuck.x, stuck.y, stuck.z, LEAVES);
     int grew = 0;
     for (u32 k = 0; k < 400; k++) { w.setBlock(X, Y, Z, ROOTY, 15); if (growDynTree(*rg.lv, w, X, Y, Z, k * 2654435761u)) grew++; }
+    check(w.getBlock(hedge.x, hedge.y, hedge.z) == LEAVES, "  a neighbour's leaves three blocks off are left alone");
+    check(w.getBlock(stuck.x, stuck.y, stuck.z) != LEAVES, "  an old leaf stuck to the foot of the trunk comes off");
+    {
+      int onTrunk = 0;
+      for (int y = Y + 1; y < Y + 5; y++) for (ivec3 o : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)})
+        if (w.getBlock(X + o.x, y, Z + o.z) == LEAVES) onTrunk++;
+      check(onTrunk == 0, "  the trunk stays bare below the crown (" + std::to_string(onTrunk) + " leaves on it)");
+    }
     int parts = 0, maxUp = 0; bool taper = true;
     for (int x = -2; x <= 18; x++) for (int z = -2; z <= 18; z++) for (int y = Y + 1; y < Y + 40; y++) if (w.getBlock(x, y, z) == BR) { parts++; maxUp = std::max(maxUp, y - Y); }
     const int base = branchRadius(BR, w.getMeta(X, Y + 1, Z));
@@ -443,7 +455,9 @@ int main(int argc, char** argv) {
     check(base >= 4, "  its trunk thickens at the foot (radius " + std::to_string(base) + " of 8)");
     check(taper, "  and thins upward (no branch thicker than the one under it)");
     // the soil spends its life; dead soil grows nothing
-    int life = 15; for (u32 k = 0; k < 200; k++) growDynTree(*rg.lv, w, X, Y, Z, 77 + k * 31u); life = w.getMeta(X, Y, Z) & 15;
+    // (a grown tree's signals mostly die on the way, and a failed one spends the soil 1 time in 128: give it enough of them
+    // that the answer is not down to the luck of one run)
+    int life = 15; for (u32 k = 0; k < 2000; k++) growDynTree(*rg.lv, w, X, Y, Z, 77 + k * 31u); life = w.getMeta(X, Y, Z) & 15;
     check(life < 15, "  growing spends the soil's life (" + std::to_string(life) + " of 15 left)");
     w.setBlock(X, Y, Z, ROOTY, 0);
     check(!growDynTree(*rg.lv, w, X, Y, Z, 5), "  dead soil grows no more");
