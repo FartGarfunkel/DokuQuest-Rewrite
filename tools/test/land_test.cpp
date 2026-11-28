@@ -1,0 +1,202 @@
+// tools/test/land_test.cpp — a Smooth world's land surface (render/land_mesh.h), built from hand-made cells: closed,
+// the same on both sides of a section's border, joined to cubes without a gap, never in a room, smooth on a gentle slope.
+// No GL. Run: build/test_land (exit code = failures)
+#include "core/init.h"
+#include "core/registry.h"
+#include "render/land_mesh.h"
+#include "world/land.h"
+#include <cmath>
+#include <cstdio>
+#include <functional>
+#include <map>
+#include <memory>
+#include <tuple>
+
+using namespace dq;
+static int fails = 0, passes = 0;
+static void check(bool ok, const std::string& what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str()); (ok ? passes : fails)++; }
+
+using P3 = std::tuple<float, float, float>;
+static P3 pos(const LandVertex& v, float ox = 0, float oy = 0, float oz = 0) { return {v.px + ox, v.py + oy, v.pz + oz}; }
+
+// every edge of the triangles (and the extra quads) used exactly twice: a closed surface
+static int openEdges(const LandMesh& m, const std::vector<std::array<P3, 4>>& quads = {}) {
+  std::map<std::pair<P3, P3>, int> e;
+  auto add = [&](P3 a, P3 b) { if (b < a) std::swap(a, b); e[{a, b}]++; };
+  for (size_t i = 0; i + 2 < m.tris.size(); i += 3) {
+    const P3 a = pos(m.tris[i]), b = pos(m.tris[i + 1]), c = pos(m.tris[i + 2]);
+    add(a, b); add(b, c); add(c, a);
+  }
+  for (auto& q : quads) { add(q[0], q[1]); add(q[1], q[2]); add(q[2], q[0]); add(q[0], q[2]); add(q[2], q[3]); add(q[3], q[0]); }
+  int bad = 0; for (auto& [k, n] : e) if (n != 2) bad++;
+  return bad;
+}
+
+// fill an input from a function of the cell (section-relative -1..16 on each axis)
+static void fill(LandInput& in, const std::function<void(int, int, int, i8&, BlockId&, u8&)>& f) {
+  for (int y = -1; y <= 16; y++) for (int z = -1; z <= 16; z++) for (int x = -1; x <= 16; x++) {
+    const int i = LandInput::idx(x, y, z);
+    in.ids[i] = AIR; in.carve[i] = 0; in.light[i] = 0xF0; in.dens[i] = LAND_OPEN;
+    f(x, y, z, in.dens[i], in.ids[i], in.carve[i]);
+  }
+  for (auto& c : in.climate) c = 128;
+}
+
+int main(int argc, char** argv) {
+  CoreOptions co; co.userDirOverride = "/tmp/dq-land-test";
+  for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) co.userDirOverride = argv[++i];
+  if (!initCore(co)) { printf("initCore failed\n"); return 2; }
+  const Registry& R = reg();
+  const BlockId stone = R.blockId("stone"), bricks = R.blockId("stone_bricks"), planks = R.blockId("planks");
+  auto in = std::make_unique<LandInput>();
+  LandMesh m;
+
+  // a ball of land (signed distance from its centre)
+  auto ball = [&](float cx, float cy, float cz, float r) {
+    return [=](int x, int y, int z, i8& d, BlockId& id, u8&) {
+      const float s = std::sqrt((x + 0.5f - cx) * (x + 0.5f - cx) + (y + 0.5f - cy) * (y + 0.5f - cy) + (z + 0.5f - cz) * (z + 0.5f - cz)) - r;
+      d = landEncode(s); if (s < 0) id = stone;
+    };
+  };
+  printf("[the land's surface]\n");
+  fill(*in, ball(8, 8, 8, 5.3f)); buildLandMesh(*in, m);
+  check(m.tris.size() > 300 && openEdges(m) == 0, "a ball of land is one closed surface (" + std::to_string(m.tris.size() / 3) + " triangles)");
+  {
+    bool out = true;   // its faces look out of it
+    for (size_t i = 0; i + 2 < m.tris.size(); i += 3) {
+      const auto &a = m.tris[i], &b = m.tris[i + 1], &c = m.tris[i + 2];
+      const float ux = b.px - a.px, uy = b.py - a.py, uz = b.pz - a.pz, vx = c.px - a.px, vy = c.py - a.py, vz = c.pz - a.pz;
+      const float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const float mx = (a.px + b.px + c.px) / 3 - 8, my = (a.py + b.py + c.py) / 3 - 8, mz = (a.pz + b.pz + c.pz) / 3 - 8;
+      if (nx * mx + ny * my + nz * mz <= 0) out = false;
+    }
+    check(out, "its triangles face out (counter-clockwise from outside)");
+  }
+
+  // a cube on the ball's top, and a 3x3x2 block of cubes on its side: one closed surface with their open faces
+  auto cubeFaces = [&](const LandInput& L, std::vector<std::array<P3, 4>>& q) {
+    static const int D[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+      if (L.dens[LandInput::idx(x, y, z)] != LAND_CUBE) continue;
+      for (auto& d : D) {
+        const i8 n = L.dens[LandInput::idx(x + d[0], y + d[1], z + d[2])];
+        if (n == LAND_CUBE || landInside(n)) continue;   // (against land or a cube: hidden)
+        // the face's corners on the plane between them
+        const int ax = d[0] ? 0 : d[1] ? 1 : 2; const float f = d[ax] > 0 ? 1.f : 0.f;
+        std::array<P3, 4> c;
+        const int u = (ax + 1) % 3, v = (ax + 2) % 3;
+        for (int k = 0; k < 4; k++) {
+          float p[3] = {(float)x, (float)y, (float)z};
+          p[ax] += f; p[u] += (k == 1 || k == 2); p[v] += (k >= 2);
+          c[k] = {p[0], p[1], p[2]};
+        }
+        q.push_back(c);
+      }
+    }
+  };
+  {
+    fill(*in, ball(8, 7, 8, 5.3f));
+    // the top cell of the ball's middle column, and a block of six on its +x side
+    int top = 0; for (int y = 0; y < 16; y++) if (landInside(in->dens[LandInput::idx(8, y, 8)])) top = y;
+    in->dens[LandInput::idx(8, top, 8)] = LAND_CUBE; in->ids[LandInput::idx(8, top, 8)] = bricks;
+    for (int y = 6; y < 8; y++) for (int z = 7; z < 10; z++) for (int x = 12; x < 15; x++) { in->dens[LandInput::idx(x, y, z)] = LAND_CUBE; in->ids[LandInput::idx(x, y, z)] = bricks; }
+    buildLandMesh(*in, m);
+    std::vector<std::array<P3, 4>> q; cubeFaces(*in, q);
+    const int open = openEdges(m, q);
+    check(open == 0, "cubes set in the land (one on top, a 3x3x2 block on its slope) join it without a gap (" + std::to_string(open) + " open edges)");
+    // no land triangle lies on a cube's open face
+    int onFace = 0;
+    for (size_t i = 0; i + 2 < m.tris.size(); i += 3) for (auto& f : q) {
+      const auto &a = m.tris[i], &b = m.tris[i + 1], &c = m.tris[i + 2];
+      const float cx = (a.px + b.px + c.px) / 3, cy = (a.py + b.py + c.py) / 3, cz = (a.pz + b.pz + c.pz) / 3;
+      const float lo[3] = {std::min(std::get<0>(f[0]), std::get<0>(f[2])), std::min(std::get<1>(f[0]), std::get<1>(f[2])), std::min(std::get<2>(f[0]), std::get<2>(f[2]))};
+      const float hi[3] = {std::max(std::get<0>(f[0]), std::get<0>(f[2])), std::max(std::get<1>(f[0]), std::get<1>(f[2])), std::max(std::get<2>(f[0]), std::get<2>(f[2]))};
+      if (cx >= lo[0] && cx <= hi[0] && cy >= lo[1] && cy <= hi[1] && cz >= lo[2] && cz <= hi[2]) onFace++;
+    }
+    check(onFace == 0, "no land is drawn over a cube's open face (" + std::to_string(onFace) + ")");
+  }
+  {   // a slab (a carved cube) on the land and beside it: the land shows its own face where the slab doesn't cover it
+    fill(*in, [&](int x, int y, int z, i8& d, BlockId& id, u8&) { const float s = (y + 0.5f) - 8.f; d = landEncode(s); if (s < 0) id = stone; });
+    in->dens[LandInput::idx(6, 8, 6)] = LAND_CUBE; in->ids[LandInput::idx(6, 8, 6)] = planks; in->carve[LandInput::idx(6, 8, 6)] = 0x33;   // on the land
+    in->dens[LandInput::idx(9, 7, 9)] = LAND_CUBE; in->ids[LandInput::idx(9, 7, 9)] = planks; in->carve[LandInput::idx(9, 7, 9)] = 0x33;   // in its top row
+    in->dens[LandInput::idx(12, 7, 12)] = LAND_CUBE; in->ids[LandInput::idx(12, 7, 12)] = bricks;                                       // a full cube there
+    buildLandMesh(*in, m);
+    auto facesOn = [&](int ax, float plane, float u0, float u1, float v0, float v1) {   // land triangles lying on part of a plane
+      int n = 0;
+      for (size_t i = 0; i + 2 < m.tris.size(); i += 3) {
+        const float* p[3] = {&m.tris[i].px, &m.tris[i + 1].px, &m.tris[i + 2].px};
+        bool on = true; float cu = 0, cv = 0;
+        for (auto* v : p) { on = on && std::fabs(v[ax] - plane) < 1e-4f; cu += v[(ax + 1) % 3] / 3; cv += v[(ax + 2) % 3] / 3; }
+        if (on && cu > u0 && cu < u1 && cv > v0 && cv < v1) n++;
+      }
+      return n;
+    };
+    check(facesOn(1, 8.f, 6, 7, 6, 7) == 2, "the land's top under a slab is drawn (the slab doesn't cover it)");
+    check(facesOn(0, 10.f, 7, 8, 9, 10) == 2, "the land's side by a slab in its top row is drawn");
+    check(facesOn(0, 13.f, 7, 8, 12, 13) == 0, "...but not by a full cube (it covers it)");
+  }
+  {   // a room of cubes dug into the land: no land inside it
+    fill(*in, ball(8, 8, 8, 7.5f));
+    for (int y = 5; y <= 11; y++) for (int z = 5; z <= 11; z++) for (int x = 5; x <= 11; x++) {
+      const bool wall = x == 5 || x == 11 || y == 5 || y == 11 || z == 5 || z == 11;
+      const int i = LandInput::idx(x, y, z);
+      if (wall) { in->dens[i] = LAND_CUBE; in->ids[i] = bricks; } else { in->dens[i] = landEncode(0.5f); in->ids[i] = AIR; }
+    }
+    buildLandMesh(*in, m);
+    int inside = 0;
+    for (auto& v : m.tris) if (v.px > 6 && v.px < 11 && v.py > 6 && v.py < 11 && v.pz > 6 && v.pz < 11) inside++;
+    check(inside == 0, "no land inside a room of cubes in the land (" + std::to_string(inside) + " points)");
+  }
+  {   // a gentle slope: one block up over ten
+    fill(*in, [&](int x, int y, int z, i8& d, BlockId& id, u8&) { const float s = (y + 0.5f) - (6.f + (x + 0.5f) / 10.f); d = landEncode(s); if (s < 0) id = stone; });
+    buildLandMesh(*in, m);
+    float minUp = 1;
+    for (size_t i = 0; i + 2 < m.tris.size(); i += 3) {
+      const auto &a = m.tris[i], &b = m.tris[i + 1], &c = m.tris[i + 2];
+      const float ux = b.px - a.px, uy = b.py - a.py, uz = b.pz - a.pz, vx = c.px - a.px, vy = c.py - a.py, vz = c.pz - a.pz;
+      const float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = std::sqrt(nx * nx + ny * ny + nz * nz);
+      if (l > 1e-6f) minUp = std::min(minUp, ny / l);
+    }
+    check(m.tris.size() > 100 && minUp > 0.98f, "a slope of one in ten is smooth: every triangle faces up (least " + std::to_string(minUp) + ")");
+    bool nrm = true; for (auto& v : m.tris) nrm = nrm && v.ny > 100;
+    check(nrm, "and its vertex normals point up");
+  }
+
+  printf("[section borders]\n");
+  {   // one land over two sections side by side (and above, and at a corner): the dual points on their borders agree exactly
+    auto field = [](int X, int Y, int Z) {   // (world cells)
+      const float s = (Y + 0.5f) - (10.f + 3.f * std::sin(X * 0.37f) + 2.f * std::cos(Z * 0.29f + X * 0.11f));
+      return landEncode(s);
+    };
+    int checked = 0, differ = 0;
+    const int OFF[3][3] = {{16, 0, 0}, {0, 16, 0}, {16, 16, 16}};
+    for (auto& o : OFF) for (int a = -1; a <= 15; a++) for (int b = -1; b <= 15; b++) {
+      // dual cells on the border plane(s): A's 15 is B's -1 along each offset axis
+      int m0[3] = {a, b, a}; for (int k = 0; k < 3; k++) if (o[k]) m0[k] = 15;
+      float pa[3], pb[3];
+      auto dA = [&](int x, int y, int z) { return field(x, y, z); };
+      auto dB = [&](int x, int y, int z) { return field(x + o[0], y + o[1], z + o[2]); };
+      const bool ha = landDualVertex(dA, m0[0], m0[1], m0[2], pa), hb = landDualVertex(dB, m0[0] - o[0], m0[1] - o[1], m0[2] - o[2], pb);
+      if (!ha && !hb) continue;
+      checked++;
+      if (ha != hb || pa[0] != pb[0] + o[0] || pa[1] != pb[1] + o[1] || pa[2] != pb[2] + o[2]) differ++;
+    }
+    check(checked > 20 && differ == 0, "a border's points are bit for bit the same seen from either section (" + std::to_string(checked) + " checked, " + std::to_string(differ) + " differ)");
+    // a ball of land where eight sections meet, each section meshed on its own: together one closed surface
+    LandMesh all, part;
+    for (int s = 0; s < 8; s++) {
+      const int ox = (s & 1) * 16, oy = ((s >> 1) & 1) * 16, oz = ((s >> 2) & 1) * 16;
+      fill(*in, [&](int x, int y, int z, i8& d, BlockId& id, u8&) {
+        const float X = x + ox + 0.5f - 16, Y = y + oy + 0.5f - 16, Z = z + oz + 0.5f - 16;
+        const float sd = std::sqrt(X * X + Y * Y + Z * Z) - 5.3f; d = landEncode(sd); if (sd < 0) id = stone;
+      });
+      buildLandMesh(*in, part);
+      for (auto v : part.tris) { v.px += ox; v.py += oy; v.pz += oz; all.tris.push_back(v); }
+    }
+    const int open = openEdges(all);
+    check(all.tris.size() > 300 && open == 0, "a ball where eight sections meet, each meshed alone, is one closed surface (" + std::to_string(open) + " open edges)");
+  }
+
+  printf("\n%d passed, %d failed\n", passes, fails);
+  return fails;
+}

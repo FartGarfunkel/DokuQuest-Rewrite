@@ -109,6 +109,10 @@ add_test(NAME anim COMMAND test_anim)
 add_executable(test_mesher tools/test/mesher_carve_test.cpp)
 target_link_libraries(test_mesher PRIVATE dqclient)
 add_test(NAME mesher COMMAND test_mesher)
+# a Smooth world's land surface (tools/test/land_test.cpp): closed, seamless across sections, joined to cubes; no GL
+add_executable(test_land tools/test/land_test.cpp)
+target_link_libraries(test_land PRIVATE dqclient)
+add_test(NAME land COMMAND test_land)
 
 # every item used and every block placed/used/broken through the player controller; prints anything odd (tools/sweep.cpp)
 add_executable(dq-sweep tools/sweep.cpp)
@@ -262,7 +266,7 @@ add_executable(test_redstone tools/test_redstone.cpp)
 target_link_libraries(test_redstone PRIVATE dqcore)
 
 # every program finds data/ and assets/ next to it
-foreach(t dokuquest dokuquest-launcher dokuquest-server dq-gentool dq-creature-test dq-sweep dq-test-gameplay test_magic test_net dq-sfx test_content test_endstory test_villagers test_village_life test_redstone test_attachments test_piles test_immersive test_fire test_metal test_materials test_world test_smooth test_life test_progression test_anim test_mesher test_weather test_balance test_npc_paths test_shapes test_catchup)
+foreach(t dokuquest dokuquest-launcher dokuquest-server dq-gentool dq-creature-test dq-sweep dq-test-gameplay test_magic test_net dq-sfx test_content test_endstory test_villagers test_village_life test_redstone test_attachments test_piles test_immersive test_fire test_metal test_materials test_world test_smooth test_life test_progression test_anim test_mesher test_land test_weather test_balance test_npc_paths test_shapes test_catchup)
   if(TARGET ${t})
     add_dependencies(${t} dq_runtime_data)
   endif()

@@ -66,8 +66,10 @@ template <class D> bool landDualVertex(const D& dens, int x, int y, int z, float
   if (snapped) *snapped = cube;
   if (!n && !cube) return false;
   if (cube) { out[0] = x + 1.f; out[1] = y + 1.f; out[2] = z + 1.f; return true; }
-  // (cell centres are at +0.5: the dual cell spans x+0.5 .. x+1.5)
-  out[0] = x + 0.5f + sx / n; out[1] = y + 0.5f + sy / n; out[2] = z + 0.5f + sz / n;
+  // (cell centres are at +0.5: the dual cell spans x+0.5 .. x+1.5. The offset in it is kept to 1/256 of a block, so the
+  // same point seen from the sections on either side of a border is the same float, bit for bit: no cracks)
+  auto q = [](float v) { return std::round(v * 256.f) / 256.f; };
+  out[0] = x + 0.5f + q(sx / n); out[1] = y + 0.5f + q(sy / n); out[2] = z + 0.5f + q(sz / n);
   return true;
 }
 
