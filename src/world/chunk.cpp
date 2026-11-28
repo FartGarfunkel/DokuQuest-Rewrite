@@ -117,6 +117,17 @@ std::vector<u8> encodeChunk(const Chunk& c) {
   // the columns' climate (the grass, leaves and water colours): 'C' and 512 bytes, after the coat (old readers stop
   // before it; saves from before it had none, and a loaded chunk came back with every column at its coldest)
   raw.push_back('C'); raw.insert(raw.end(), c.climate.begin(), c.climate.end());
+  // a Smooth world's land (world/land.h): 'D', then for each section that has it its index and its 4096 distances as runs
+  // (count, value), ended by 0xFF. Classic chunks have none and write nothing (old readers stop before it).
+  bool anyDens = false; for (int sy = 0; sy < SECS; sy++) anyDens = anyDens || c.hasDens(sy);
+  if (anyDens) {
+    raw.push_back('D');
+    for (int sy = 0; sy < SECS; sy++) if (const i8* d = c.densSection(sy)) {
+      raw.push_back((u8)sy);
+      for (int i = 0; i < 4096;) { int j = i + 1; while (j < 4096 && d[j] == d[i]) j++; putVar(raw, (u32)(j - i)); raw.push_back((u8)d[i]); i = j; }
+    }
+    raw.push_back(0xFF);
+  }
   auto z = zCompress(raw.data(), raw.size(), 6);
   std::vector<u8> out = {'D', 'Q', 'C', '1'};
   u32 rs = (u32)raw.size();
@@ -158,6 +169,18 @@ bool decodeChunk(Chunk& c, const u8* data, size_t n) {
   if (!unrle([&](int k, int v) { carve[k] = (u8)v; }, false)) return false;
   if (p < e && !unrle([&](int k, int v) { coat[k] = (u8)v; }, false)) std::fill(coat.begin(), coat.end(), 0);   // a short old save has no coat
   if (p < e && *p == 'C' && (size_t)(e - p) >= 1 + c.climate.size()) { std::memcpy(c.climate.data(), p + 1, c.climate.size()); p += 1 + c.climate.size(); }
+  if (p < e && *p == 'D') {   // a Smooth world's land (see encodeChunk); a damaged run leaves the rest open
+    p++;
+    while (p < e && *p != 0xFF) {
+      const int sy = *p++;
+      if (sy >= SECS) return false;
+      i8* d = c.ensureDens(sy);
+      int i = 0;
+      while (i < 4096 && p < e) { u32 run; if (!getVar(p, e, run) || p >= e) return false; const i8 v = (i8)*p++; for (u32 r = 0; r < run && i < 4096; r++) d[i++] = v; }
+      if (i < 4096) return false;
+    }
+    if (p < e) p++;   // (the 0xFF)
+  }
   int k = 0;
   for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) for (int y = 0; y < DIM_H; y++, k++) {
     BlockId id = pal[k] < ids.size() ? ids[pal[k]] : AIR;

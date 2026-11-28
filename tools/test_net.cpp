@@ -4,6 +4,7 @@
 // (give, tp, kick), movement checks, saved players and the server going away.
 //   test_net [--userdir DIR] [--port N]       exit code 0 = everything passed
 #include "sim/attach_play.h"
+#include "world/land.h"
 #include "sim/attack_moves.h"
 #include <set>
 #include "core/init.h"
@@ -1375,6 +1376,57 @@ int main(int argc, char** argv) {
     sh->stop("The host closed the world.");
     lv->net.reset();
     check(both(3, [&] { return C.nc && C.nc->lost(); }), "closing LAN lets the friend go");
+    C.leave();
+    g_clients.clear();
+    lv->close();
+  }
+
+  // ---- a Smooth land world shared (world/land.h): the land's distances go with the blocks, both ways ----
+  {
+    EventBus hostBus; RecFx hostFx;
+    LevelInfo li; li.name = "SmoothLan"; li.seedText = "smooth party"; li.rules = json{{"smoothTerrain", true}, {"_v", 1}};
+    auto lv = Level::create(userSub("saves"), li, &pool, &hostBus);
+    lv->fx = &hostFx;
+    auto hp = std::make_unique<Player>(); hp->name = "Hostess";
+    DimGenerator* g = lv->gen->forDim(DIM_OVERWORLD);
+    hp->pos = vec3(0.5f, dimBase(DIM_OVERWORLD) + (g ? g->spawnHeight(0, 0) : 100) + 2, 0.5f);
+    Player* host = static_cast<Player*>(lv->spawn(std::move(hp)));
+    net::HostOptions ho; ho.name = "SmoothLan"; ho.hostName = "Hostess"; ho.port = port + 4; ho.dedicated = false; ho.lan = false; ho.upnp = false;
+    auto sh = std::make_shared<net::ServerHost>(*lv, ho);
+    std::string e2; check(sh->start(&e2), "a Smooth world is served " + e2);
+    lv->net = sh;
+    auto hostStep = [&] {
+      if (lv->net) lv->net->update(*lv, 1.0 / 30);
+      lv->tick(1.0 / 30);
+      std::vector<StreamAnchor> an = {{host->pos, 3, false}};
+      if (lv->net) lv->net->streamAnchors(host->realm, an);
+      lv->world().stream(an, 4);
+    };
+    for (int i = 0; i < 60; i++) { hostStep(); std::this_thread::sleep_for(std::chrono::milliseconds(10)); }
+    Client C; C.name = "Dora";
+    std::atomic<bool> joining{true};
+    std::thread hostThread([&] { while (joining) { hostStep(); std::this_thread::sleep_for(std::chrono::milliseconds(10)); } });
+    bool joined = C.join("127.0.0.1:" + std::to_string(port + 4), &pool);
+    joining = false; hostThread.join();
+    check(joined && C.lv && C.lv->world().smooth, "a friend joins it and their copy is a Smooth world too " + C.err);
+    g_clients = {&C};
+    auto both = [&](double secs, auto done) { double t0 = nowSeconds(); while (nowSeconds() - t0 < secs) { hostStep(); C.step(1.0 / 30); if (done()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(15)); } return done(); };
+    const int hx = ifloor(host->pos.x) + 1, hz = ifloor(host->pos.z) + 2, hy = (int)host->pos.y + 3;
+    if (C.lv) {
+      both(8, [&] { return C.lv->world().isLoaded(hx, hy, hz) && lv->world().isLoaded(hx, hy, hz); });
+      World& hw = lv->world(); World& cw = C.lv->world();
+      const BlockId dirt = reg().blockId("dirt");
+      hw.setDens(hx, hy, hz, -37, SetFlags::Urgent);
+      check(both(4, [&] { return cw.getDens(hx, hy, hz) == -37; }), "the host's land change alone reaches the friend");
+      hw.setBlock(hx, hy + 1, hz, dirt, 0, SetFlags::Urgent); hw.setDens(hx, hy + 1, hz, LAND_CUBE, SetFlags::Urgent);
+      check(both(4, [&] { return cw.getBlock(hx, hy + 1, hz) == dirt && cw.getDens(hx, hy + 1, hz) == LAND_CUBE; }), "dirt the host sets down as a cube is a cube for the friend");
+      cw.setBlock(hx, hy + 2, hz, dirt, 0, SetFlags::Urgent); cw.setDens(hx, hy + 2, hz, LAND_CUBE, SetFlags::Urgent);
+      check(both(4, [&] { return hw.getBlock(hx, hy + 2, hz) == dirt && hw.getDens(hx, hy + 2, hz) == LAND_CUBE; }), "dirt the friend sets down as a cube is a cube in the host's world");
+      cw.setBlock(hx, hy + 3, hz, dirt, 0, SetFlags::Urgent);
+      check(both(4, [&] { return hw.getBlock(hx, hy + 3, hz) == dirt && landInside(hw.getDens(hx, hy + 3, hz)); }), "dirt the friend puts down as land is land in the host's world");
+    }
+    sh->stop("The host closed the world.");
+    lv->net.reset();
     C.leave();
     g_clients.clear();
     lv->close();

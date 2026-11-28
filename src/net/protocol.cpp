@@ -114,6 +114,10 @@ u32 chunkHash(const Chunk& c, const std::vector<BlockId>* toServer) {
       if (m) h = (h ^ (m << 16)) * 16777619u;
     }
   }
+  for (int sy = 0; sy < SECS; sy++) if (const i8* d = c.densSection(sy)) {   // a Smooth world's land (Classic chunks have none: the same hash as ever)
+    h = (h ^ (0xD0u + (u32)sy)) * 16777619u;
+    for (int i = 0; i < 4096; i++) h = (h ^ (u32)(u8)d[i]) * 16777619u;
+  }
   return h;
 }
 
@@ -130,7 +134,7 @@ bool replaceChunk(World& w, Chunk& c, const std::vector<u8>& record) {
   tmp.recomputeMaxY();
   initialChunkLight(tmp);
   tmp.compact();
-  for (int i = 0; i < SECS; i++) c.secs[i] = std::move(tmp.secs[i]);
+  for (int i = 0; i < SECS; i++) { c.secs[i] = std::move(tmp.secs[i]); c.densS[i] = std::move(tmp.densS[i]); }
   c.airLight = tmp.airLight;
   c.airRgb = tmp.airRgb;
   c.blockEntities = std::move(tmp.blockEntities);

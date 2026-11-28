@@ -287,7 +287,7 @@ void World::setDens(int x, int y, int z, i8 v, u32 flags) {
   c->setDens(x & 15, y & 255, z & 15, v);
   if (!(flags & SetFlags::NoModify)) { c->modified = true; c->dirty = true; }
   if (!(flags & SetFlags::NoRemesh)) markLandDirty(x, y, z, flags & SetFlags::Urgent);
-  if (!(flags & SetFlags::NoNotify)) for (auto& s : systems) s->onLandChanged(*this, x, y, z);
+  if (!(flags & SetFlags::NoNotify)) { u32 pf = changeFlags; changeFlags = flags; for (auto& s : systems) s->onLandChanged(*this, x, y, z); changeFlags = pf; }
 }
 std::vector<SectionKey> World::drainDirtySections() {
   std::vector<SectionKey> out = std::move(urgentSecs);

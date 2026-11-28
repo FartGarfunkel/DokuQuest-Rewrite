@@ -11,6 +11,8 @@
 #include "gen/generator.h"
 #include "world/land.h"
 #include "world/chunk.h"
+#include "net/protocol.h"
+#include "common/fs.h"
 #include <cstdio>
 #include <cmath>
 #include <set>
@@ -18,6 +20,7 @@
 #include <tuple>
 
 using namespace dq;
+using net::chunkHash;
 static int fails = 0, passes = 0;
 static void check(bool ok, const std::string& what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str()); (ok ? passes : fails)++; }
 
@@ -95,6 +98,45 @@ int main(int argc, char** argv) {
     check(all8 && got.size() == 8, "a land edit at a section corner remeshes all eight sections round it (" + std::to_string(got.size()) + ")");
     check(w.getDens(15, cy, 15) == -40, "World::setDens / getDens round-trip");
     sl->close();
+  }
+
+  printf("[land saved and sent]\n");
+  {   // the chunk record's 'D' trailer, and the hash a guest checks its copy by
+    Chunk c(DIM_OVERWORLD, 2, -3);
+    const BlockId stone = reg().blockId("stone");
+    for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = 60; y < 64; y++) c.set(x, y, z, stone);
+    for (int i = 0; i < 16; i++) for (int y = 56; y < 72; y++) c.setDens(i, y, (i * 7) & 15, (i8)(y < 64 ? -10 - i : 5 + i));
+    c.setDens(3, 63, 3, LAND_CUBE);
+    c.climate[5] = 77;
+    auto rec = encodeChunk(c);
+    Chunk d(DIM_OVERWORLD, 2, -3);
+    bool same = decodeChunk(d, rec.data(), rec.size());
+    for (int sy = 0; sy < SECS && same; sy++) for (int y = sy * 16; y < sy * 16 + 16 && same; y++) for (int z = 0; z < 16 && same; z++)
+      for (int x = 0; x < 16; x++) if (c.dens(x, y, z) != d.dens(x, y, z) || c.get(x, y, z) != d.get(x, y, z)) { same = false; break; }
+    check(same && d.climate[5] == 77 && d.dens(3, 63, 3) == LAND_CUBE, "a chunk's land comes back from its record, cell for cell");
+    check(!d.hasDens(0) && d.hasDens(56 >> 4), "only the sections that had land data get it back");
+    Chunk plain(DIM_OVERWORLD, 2, -3);
+    for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) plain.set(x, 60, z, stone);
+    plain.climate[5] = 77;
+    auto r1 = encodeChunk(plain);
+    // (what the codec wrote before 'D': no land trailer at all: the record of a chunk without land data must not end with one)
+    Chunk back(DIM_OVERWORLD, 2, -3);
+    check(decodeChunk(back, r1.data(), r1.size()) && !back.hasDens(60 >> 4) && back.get(4, 60, 4) == stone, "a Classic chunk writes no land and reads none");
+    const u32 h0 = chunkHash(plain);
+    check(chunkHash(plain) == h0, "a Classic chunk's hash is steady");
+    Chunk hc2(DIM_OVERWORLD, 2, -3);
+    for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) hc2.set(x, 60, z, stone);
+    hc2.setDens(9, 60, 9, -40);
+    const u32 hc = chunkHash(hc2); hc2.setDens(9, 60, 9, -99);
+    check(chunkHash(hc2) != hc, "one cell's land changed, its blocks the same: the chunk's hash differs (a guest asks for it again)");
+    // an unknown letter after 'D' (a later version's) is skipped
+    std::vector<u8> raw; { u32 rs = rec[4] | rec[5] << 8 | rec[6] << 16 | (u32)rec[7] << 24; zDecompress(rec.data() + 8, rec.size() - 8, raw, rs); }
+    raw.push_back('Q'); raw.push_back(1); raw.push_back(2);
+    auto z = zCompress(raw.data(), raw.size(), 6);
+    std::vector<u8> rec2 = {'D', 'Q', 'C', '1'}; const u32 rs2 = (u32)raw.size(); for (int b = 0; b < 4; b++) rec2.push_back((u8)(rs2 >> (b * 8)));
+    rec2.insert(rec2.end(), z.begin(), z.end());
+    Chunk e(DIM_OVERWORLD, 2, -3);
+    check(decodeChunk(e, rec2.data(), rec2.size()) && e.dens(3, 63, 3) == LAND_CUBE, "a record with something newer after the land still reads");
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);
