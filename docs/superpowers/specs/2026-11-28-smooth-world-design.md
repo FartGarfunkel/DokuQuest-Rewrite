@@ -197,8 +197,10 @@ A new emitter (e.g. `emitLandNet`) runs in `buildSectionMesh` for Smooth worlds,
   corner). Edges from a `-128` cell are never land quads (the block mesher draws that face as today); edges between a `-128`
   cell and a land cell make no face. So land rises or falls to a cube's edges and the cube's face against land is hidden
   because land covers that plane: watertight by construction, no ownership heuristics.
-- **Non-cube blocks** (slabs, stairs, fences, torches, plants, water, models) are drawn by their existing paths; for the land
-  they count as open. Water against land: liquid cells keep their cell meshing; the land below and beside is drawn by the
+- **Other blocks** are drawn by their existing paths. Partial shapes that stand on the ground (slabs, stairs, fences, walls,
+  doors, carved cells) are cubes to the land (`-128`): land snaps to their cell corners, and the land cell's face beside a
+  shape that doesn't cover it is drawn flat, so there is no hole. Plants, torches, snow layers, carpets, tree parts, water and
+  the free-placed models count as open: the land runs on under them and they sit on its surface (§7, §9). Water against land: liquid cells keep their cell meshing; the land below and beside is drawn by the
   net; the culling test for a liquid face against land uses the land's real surface (builder: smallest correct rule).
 - **Seams**: every section meshes its own dual cells from the apron copy, so neighbouring sections compute identical
   vertices on their shared border. A section is meshed only when its neighbours' `dens` are present (no cube fallback while
