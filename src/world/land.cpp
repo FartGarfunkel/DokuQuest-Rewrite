@@ -29,4 +29,11 @@ i8 landAfterSet(i8 old, BlockId oldId, BlockId id, u8 carve) {
   return old > 0 ? old : landEncode(0.5f);   // open (air, water, plants, torches, ...)
 }
 
+i8 landReconcile(i8 stored, bool has, BlockId id, u8 carve) {
+  has = has && stored != 0;   // (0 is never a distance: a cell of a land section with nothing stored)
+  if (landCubeBlock(id, carve)) return LAND_CUBE;
+  if (landBlock(id)) return has && (stored < 0) ? stored : LAND_IN;   // (a stored LAND_CUBE: ground set down as a cube)
+  return has && stored > 0 ? stored : LAND_OPEN;
+}
+
 } // namespace dq

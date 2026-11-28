@@ -44,6 +44,10 @@ public:
   virtual void trees(int cx, int cz, std::vector<TreeSample>& out) const {}
   // raw terrain queries for structures and gameplay (gen/structures.h); null for void generators
   virtual const class TerrainQuery* terrain() const { return nullptr; }
+  // A chunk made the way the game makes it: generate(), with a Smooth world's land filled in as its blocks are stored
+  // (gen/land_density.h). Use this, not generate(), to make a chunk.
+  void generateChunk(Chunk& c);
+  bool smoothLand = false;   // (set by WorldGen from WorldGenOptions::smooth)
 };
 
 struct WorldGenOptions {

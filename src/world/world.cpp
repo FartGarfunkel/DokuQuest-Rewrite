@@ -314,7 +314,7 @@ void World::requestChunk(int dim, int cx, int cz, float priority) {
     std::vector<u8> blob;
     bool loaded = sh->store->load(k, blob) && decodeChunk(*c, blob.data(), blob.size());
     if (!loaded) {
-      if (DimGenerator* g = sh->gen ? sh->gen->forDim(k.dim) : nullptr) g->generate(*c);
+      if (DimGenerator* g = sh->gen ? sh->gen->forDim(k.dim) : nullptr) g->generateChunk(*c);
       c->modified = false;
     } else if (std::all_of(c->climate.begin(), c->climate.end(), [](u8 v) { return v == 0; })) {
       // saved before chunks kept their climate: it comes from the generator again (once: it's saved with it from now on)

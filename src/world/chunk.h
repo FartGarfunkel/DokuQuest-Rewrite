@@ -86,13 +86,14 @@ public:
   void compact();                 // free all-air sections (their land data, kept apart, stays)
 
   // Smooth land worlds (world/land.h): each cell's signed distance to the land, per section, only where there is land
-  // near; a section without it reads LAND_OPEN. Band-local y.
-  i8 dens(int x, int y, int z) const { if ((unsigned)y >= DIM_H) return 127; const i8* d = densS[y >> 4].get(); return d ? d[secIdx(x, y & 15, z)] : (i8)127; }
+  // near. Read through the cell's block (landReconcile): a section without any reads half a block in or out, by its
+  // blocks. Band-local y.
+  i8 dens(int x, int y, int z) const;
   void setDens(int x, int y, int z, i8 v);
   bool hasDens(int sy) const { return (unsigned)sy < (unsigned)SECS && densS[sy] != nullptr; }
   void dropDens(int sy) { if ((unsigned)sy < (unsigned)SECS) densS[sy].reset(); }
   const i8* densSection(int sy) const { return densS[sy].get(); }
-  i8* ensureDens(int sy);         // (filled with LAND_OPEN when new)
+  i8* ensureDens(int sy);         // (filled with 0, "nothing stored", when new)
   std::array<std::unique_ptr<i8[]>, SECS> densS;
 
   std::array<std::unique_ptr<Section>, SECS> secs;

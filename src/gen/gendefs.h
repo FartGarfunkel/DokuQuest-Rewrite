@@ -5,6 +5,7 @@
 #include "world/chunk.h"
 #include "common/noise.h"
 #include <cstring>
+#include <functional>
 
 namespace dq {
 
@@ -152,10 +153,17 @@ struct GenBuf {
   BlockId blocks[DIM_H * 256];
   u8 meta[DIM_H * 256];
   u8 coat[DIM_H * 256];   // (a rug laid on a floor: world/rug.h)
-  void clear() { std::memset(blocks, 0, sizeof blocks); std::memset(meta, 0, sizeof meta); std::memset(coat, 0, sizeof coat); }
+  // Smooth land worlds (gen/land_density.h): landOn when this chunk's land is to be filled in as it's stored; fixed marks
+  // the solid cells a structure wrote (ChunkWriter::put: cubes to the land, whatever they're made of); landField, when a
+  // generator sets it, is its own shape: signed distance in blocks (negative inside) at a cell's centre, band-local.
+  u8 fixed[DIM_H * 256];
+  bool landOn = false;
+  std::function<float(int x, int y, int z)> landField;
+  void clear() { std::memset(blocks, 0, sizeof blocks); std::memset(meta, 0, sizeof meta); std::memset(coat, 0, sizeof coat); std::memset(fixed, 0, sizeof fixed); landField = nullptr; }
   BlockId at(int x, int y, int z) const { return (x < 0 || x > 15 || z < 0 || z > 15 || y < 0 || y >= DIM_H) ? (BlockId)0xFFFF : blocks[colIdx(x, y, z)]; }
-  void store(Chunk& c) const;           // copy into the chunk (sections allocated as needed)
-  static GenBuf& local();               // this thread's buffer, cleared
+  void store(Chunk& c) const;           // copy into the chunk (sections allocated as needed; a Smooth world's land too)
+  static GenBuf& local();               // this thread's buffer, cleared (landOn as this thread's next chunk wants: landNext)
+  static bool& landNext();              // set by DimGenerator::generateChunk around generate()
 };
 
 } // namespace dq

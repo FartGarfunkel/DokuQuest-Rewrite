@@ -1416,8 +1416,8 @@ int main(int argc, char** argv) {
       both(8, [&] { return C.lv->world().isLoaded(hx, hy, hz) && lv->world().isLoaded(hx, hy, hz); });
       World& hw = lv->world(); World& cw = C.lv->world();
       const BlockId dirt = reg().blockId("dirt");
-      hw.setDens(hx, hy, hz, -37, SetFlags::Urgent);
-      check(both(4, [&] { return cw.getDens(hx, hy, hz) == -37; }), "the host's land change alone reaches the friend");
+      hw.setDens(hx, hy, hz, 37, SetFlags::Urgent);
+      check(both(4, [&] { return cw.getDens(hx, hy, hz) == 37; }), "the host's land change alone reaches the friend");
       hw.setBlock(hx, hy + 1, hz, dirt, 0, SetFlags::Urgent); hw.setDens(hx, hy + 1, hz, LAND_CUBE, SetFlags::Urgent);
       check(both(4, [&] { return cw.getBlock(hx, hy + 1, hz) == dirt && cw.getDens(hx, hy + 1, hz) == LAND_CUBE; }), "dirt the host sets down as a cube is a cube for the friend");
       cw.setBlock(hx, hy + 2, hz, dirt, 0, SetFlags::Urgent); cw.setDens(hx, hy + 2, hz, LAND_CUBE, SetFlags::Urgent);

@@ -13,9 +13,13 @@
 #include "world/chunk.h"
 #include "net/protocol.h"
 #include "common/fs.h"
+#include "gen/structures.h"
+#include "gen/structures_api.h"
+#include <cstring>
 #include <cstdio>
 #include <cmath>
 #include <set>
+#include <map>
 #include <thread>
 #include <tuple>
 
@@ -56,10 +60,17 @@ int main(int argc, char** argv) {
     check(std::fabs(landDecode(landEncode(0.75f)) - 0.75f) <= 1.f / 16, "a distance comes back within 1/16 of a block");
     Chunk c(DIM_OVERWORLD, 0, 0);
     check(c.dens(3, 70, 4) == LAND_OPEN && !c.hasDens(70 >> 4), "a chunk without land data reads open");
-    c.setDens(3, 70, 4, -20);
-    check(c.dens(3, 70, 4) == -20 && c.hasDens(70 >> 4) && c.dens(4, 70, 4) == LAND_OPEN, "setDens then dens round-trips (others stay open)");
+    c.setDens(3, 70, 4, 20);
+    check(c.dens(3, 70, 4) == 20 && c.hasDens(70 >> 4) && c.dens(4, 70, 4) == LAND_OPEN, "setDens then dens round-trips (others stay open)");
     c.compact();
-    check(c.dens(3, 70, 4) == -20, "compacting an all-air section keeps its land data");
+    check(c.dens(3, 70, 4) == 20, "compacting an all-air section keeps its land data");
+    c.setDens(3, 70, 4, -20);
+    check(c.dens(3, 70, 4) == LAND_OPEN, "an air cell never reads as land, whatever is stored (read through its block)");
+    c.set(3, 70, 4, reg().blockId("stone"));
+    check(c.dens(3, 70, 4) == -20, "...and stone there reads what's stored");
+    c.set(3, 71, 4, reg().blockId("stone"));
+    check(c.dens(3, 71, 4) == LAND_IN, "stone with an open value stored reads half a block in");
+    c.set(3, 70, 4, AIR); c.set(3, 71, 4, AIR);
     c.dropDens(70 >> 4);
     check(c.dens(3, 70, 4) == LAND_OPEN && !c.hasDens(70 >> 4), "dropDens frees it");
     auto id = [](const char* k) { return reg().blockId(k); };
@@ -90,13 +101,13 @@ int main(int argc, char** argv) {
     check(w.getDens(5, Y, 5) == LAND_CUBE, "a dirt cube stays a cube when its meta changes");
     w.drainDirtySections();
     const int cy = Y | 15;   // the corner of four chunks' sections: x 15|16, y 15|16 of the section, z 15|16
-    w.setDens(15, cy, 15, -40);
+    w.setDens(15, cy, 15, 40);
     auto d = w.drainDirtySections();
     std::set<std::tuple<int, int, int>> got; for (auto& k : d) got.insert({k.cx, k.sy, k.cz});
     const int sy = (cy & 255) >> 4;
     bool all8 = true; for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) for (int e = 0; e < 2; e++) all8 = all8 && got.count({a, sy + b, e});
     check(all8 && got.size() == 8, "a land edit at a section corner remeshes all eight sections round it (" + std::to_string(got.size()) + ")");
-    check(w.getDens(15, cy, 15) == -40, "World::setDens / getDens round-trip");
+    check(w.getDens(15, cy, 15) == 40, "World::setDens / getDens round-trip");
     sl->close();
   }
 
@@ -137,6 +148,86 @@ int main(int argc, char** argv) {
     rec2.insert(rec2.end(), z.begin(), z.end());
     Chunk e(DIM_OVERWORLD, 2, -3);
     check(decodeChunk(e, rec2.data(), rec2.size()) && e.dens(3, 63, 3) == LAND_CUBE, "a record with something newer after the land still reads");
+  }
+
+  printf("[smooth generation]\n");
+  {   // gen/land_density.h: every band's chunks come with their land; buildings and dungeons are cubes to it
+    auto sl = makeLevel("SmoothGen", true, pool, bus);
+    auto cl = makeLevel("ClassicGen", false, pool, bus);
+    // what's stored agrees with the blocks (no stored value contradicts its cell), and there is land
+    auto audit = [&](const Chunk& c, int& land, int& bad, int& cubes, int& cobbleNotCube) {
+      const BlockId cobble = reg().blockId("cobblestone");
+      for (int sy = 0; sy < SECS; sy++) {
+        const i8* d = c.densSection(sy);
+        for (int i = 0; i < 4096; i++) {
+          const int x = i & 15, z = (i >> 4) & 15, y = sy * 16 + (i >> 8);
+          const BlockId id = c.get(x, y, z);
+          const i8 raw = d ? d[i] : 0;
+          const bool cube = landCubeBlock(id, c.getCarve(x, y, z));
+          if (id == cobble && raw != LAND_CUBE) cobbleNotCube++;
+          if (!d || raw == 0) { if (cube) cubes++; continue; }   // (0: nothing stored, read through the block)
+          if (cube) { cubes++; if (raw != LAND_CUBE) bad++; }
+          else if (landBlock(id)) { if (raw == LAND_CUBE) cubes++; else if (raw < 0) land++; else bad++; }
+          else if (raw < 0) bad++;
+        }
+      }
+    };
+    struct Band { const char* name; int dim, cx, cz; };
+    const StructurePlan* vil = locateStructure(*sl->gen, DIM_OVERWORLD, "village", 0, 0, 24);
+    std::vector<Band> bands = {{"the Overworld", DIM_OVERWORLD, 0, 0}, {"the Skylands", DIM_SKYLANDS, 3, 2}, {"the Nether", DIM_NETHER, 1, 1}, {"the End", DIM_END, 0, 0}};
+    if (vil) bands.push_back({"a village", DIM_OVERWORLD, vil->cx >> 4, vil->cz >> 4});
+    if (sl->gen->forDim(DIM_UNDER1)) bands.push_back({"the Underworld", DIM_UNDER1, 0, 0});
+    else printf("     (this world has no Underworld band: layout %d)\n", sl->info.layout);
+    check(vil != nullptr, "a village to look at");
+    {   // the Skylands are mostly sky: an isle to look at
+      DimGenerator* g = sl->gen->forDim(DIM_SKYLANDS);
+      int best = -1, bx = 0, bz = 0; std::map<std::string, int> keys;
+      for (int cx = -12; cx <= 12 && g; cx += 3) for (int cz = -12; cz <= 12; cz += 3) {
+        Chunk c(DIM_SKYLANDS, cx, cz); g->generateChunk(c);
+        int n = 0; std::map<std::string, int> k;
+        for (int y = 0; y < DIM_H; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) if (BlockId id = c.get(x, y, z); id && reg().tSolid[id]) { n++; k[reg().block(id).key + (landBlock(id) ? "" : "(not ground)")]++; }
+        if (n > best) { best = n; bx = cx; bz = cz; keys = k; }
+      }
+      std::string ks; for (auto& [k, n] : keys) if (n > 40) ks += " " + k + "=" + std::to_string(n);
+      printf("     (the Skylands' fullest chunk %d,%d: %d solid:%s)\n", bx, bz, best, ks.c_str());
+      bands[1].cx = bx; bands[1].cz = bz;
+    }
+    for (auto& b : bands) {
+      DimGenerator* g = sl->gen->forDim(b.dim);
+      if (!g) { check(false, std::string(b.name) + ": has a generator"); continue; }
+      int land = 0, bad = 0, cubes = 0, cobble = 0, landAll = 0, solidAll = 0, notGround = 0;
+      std::map<std::string, int> other;
+      for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
+        Chunk c(b.dim, b.cx + dx, b.cz + dz); g->generateChunk(c);
+        int l = 0; audit(c, l, bad, cubes, cobble); landAll += l;
+        for (int y = 0; y < DIM_H; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++)
+          if (BlockId id = c.get(x, y, z); id && reg().tSolid[id] && reg().tRender[id] == (u8)Render::Cube && !reg().tLeaves[id]) {
+            solidAll++; if (!landBlock(id)) { notGround++; other[reg().block(id).key]++; }
+          }
+      }
+      land = landAll;
+      std::string os; for (auto& [k, n] : other) if (n > solidAll / 50) os += " " + k + "=" + std::to_string(n);
+      if (std::string(b.name) != "a village")
+        check(notGround * 10 < solidAll, strFormat("%s: its natural blocks are ground (%d of %d solid cubes are not:%s)", b.name, notGround, solidAll, os.c_str()));
+      check(land > 200 && bad == 0, strFormat("%s: its chunks come with land (%d land cells), none contradicting its blocks (%d)", b.name, land, bad));
+      if (std::string(b.name) == "a village") check(cubes > 50 && cobble == 0, strFormat("a village's blocks are cubes to the land (%d), its cobblestone too (%d not)", cubes, cobble));
+    }
+    {
+      Chunk a(DIM_OVERWORLD, 5, -7), b(DIM_OVERWORLD, 5, -7);
+      sl->gen->forDim(DIM_OVERWORLD)->generateChunk(a); sl->gen->forDim(DIM_OVERWORLD)->generateChunk(b);
+      bool same = true;
+      for (int sy = 0; sy < SECS && same; sy++) {
+        const i8* da = a.densSection(sy); const i8* db = b.densSection(sy);
+        if (!da != !db) same = false; else if (da && std::memcmp(da, db, 4096) != 0) same = false;
+      }
+      check(same, "the same chunk made twice has the same land (a guest makes it as the host did)");
+      Chunk c(DIM_OVERWORLD, 5, -7); cl->gen->forDim(DIM_OVERWORLD)->generateChunk(c);
+      bool none = true; for (int sy = 0; sy < SECS; sy++) none = none && !c.hasDens(sy);
+      check(none, "a Classic world's chunks have no land data");
+      int secsWith = 0; for (int sy = 0; sy < SECS; sy++) secsWith += a.hasDens(sy);
+      check(secsWith > 0 && secsWith <= 10, strFormat("land data only near the land's surface (%d of 16 sections)", secsWith));
+    }
+    sl->close(); cl->close();
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);

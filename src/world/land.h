@@ -12,8 +12,11 @@
 namespace dq {
 
 constexpr i8 LAND_CUBE = -128;    // a cube the land meets (never land itself)
-constexpr i8 LAND_OPEN = 127;     // open, far from any land (also what a cell without land data reads)
+constexpr i8 LAND_OPEN = 8;       // open, half a block out: what an open cell with nothing better known reads
+constexpr i8 LAND_IN = -8;        // land, half a block in: what a land cell with nothing better known reads
 constexpr float LAND_SCALE = 16.f;   // i8 units to a block
+// (a cell's distance is always read through its block, landReconcile: what's stored can't contradict what's there, so a
+// block changed by any path — a mod, a late generation pass — still meshes and collides as what it is)
 
 // signed distance in blocks (negative inside) -> i8, clamped to -127..127 and never 0 (on the surface reads just outside)
 inline i8 landEncode(float d) {
@@ -34,6 +37,9 @@ bool landCubeBlock(BlockId id, u8 carve);   // a solid that the land meets as a 
 // make it a cube, land blocks make it land unless it already was (or was a ground block set down as a cube: grass spreading
 // over a cube of dirt keeps it a cube). `old`/`oldId`: the cell's distance and block before.
 i8 landAfterSet(i8 old, BlockId oldId, BlockId id, u8 carve);
+// A cell's distance as read: cubes are LAND_CUBE; land keeps a stored inside value (or a stored cube mark: ground set
+// down as a cube), else LAND_IN; open cells keep a stored outside value, else LAND_OPEN. has: something is stored.
+i8 landReconcile(i8 stored, bool has, BlockId id, u8 carve);
 
 // The vertex of the dual cell whose lowest corner cell is (x,y,z): the 8 cells (x..x+1, y..y+1, z..z+1) round the block
 // corner (x+1, y+1, z+1). The average of the points where the surface crosses the dual cell's 12 edges (between a land
@@ -48,7 +54,8 @@ template <class D> bool landDualVertex(const D& dens, int x, int y, int z, float
     const i8 a = v[e[0]], b = v[e[1]];
     const bool ia = landInside(a) || a == LAND_CUBE, ib = landInside(b) || b == LAND_CUBE;
     if (ia == ib) continue;
-    const float fa = landDecode(a), fb = landDecode(b);
+    // (a cell beside the surface is never more than a block from it: clamping keeps a far value from dragging the point)
+    const float fa = std::clamp(landDecode(a), -1.f, 1.f), fb = std::clamp(landDecode(b), -1.f, 1.f);
     const float t = std::clamp(fa / (fa - fb), 0.f, 1.f);
     const int c0 = e[0], c1 = e[1];
     sx += (c0 & 1) + t * ((c1 & 1) - (c0 & 1));

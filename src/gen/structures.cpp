@@ -16,6 +16,7 @@ int ChunkWriter::put(int x, int y, int z, BlockId id, u8 meta) {
   if (!in(x, z) || y < minY || y >= DIM_H) return -1;
   int i = colIdx(x - bx, y, z - bz);
   buf.blocks[i] = id; buf.meta[i] = meta; buf.coat[i] = 0;
+  buf.fixed[i] = buf.landOn && reg().tSolid[id];   // (a Smooth world: what a structure builds is a cube to the land)
   ch.blockEntities.erase(i);
   return i;
 }

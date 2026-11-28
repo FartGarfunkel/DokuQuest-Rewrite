@@ -1,4 +1,5 @@
 #include "gen/gendefs.h"
+#include "gen/land_density.h"
 #include <cstring>
 
 namespace dq {
@@ -32,12 +33,16 @@ void GenBuf::store(Chunk& c) const {
     s->solidCount = n;
   }
   c.recomputeMaxY();
+  if (landOn) landFill(*this, c);
 }
+
+bool& GenBuf::landNext() { thread_local bool on = false; return on; }
 
 GenBuf& GenBuf::local() {
   thread_local std::unique_ptr<GenBuf> b;
   if (!b) b = std::make_unique<GenBuf>();
   b->clear();
+  b->landOn = landNext();
   return *b;
 }
 

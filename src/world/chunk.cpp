@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstring>
 #include "sim/blockinfo.h"
+#include "world/land.h"
 
 namespace dq {
 
@@ -30,12 +31,20 @@ void Chunk::set(int x, int y, int z, BlockId id, u8 meta) {
 }
 
 i8* Chunk::ensureDens(int sy) {
-  if (!densS[sy]) { densS[sy] = std::make_unique<i8[]>(4096); std::memset(densS[sy].get(), 127, 4096); }
+  if (!densS[sy]) { densS[sy] = std::make_unique<i8[]>(4096); std::memset(densS[sy].get(), 0, 4096); }   // (0: nothing stored)
   return densS[sy].get();
+}
+i8 Chunk::dens(int x, int y, int z) const {
+  if ((unsigned)y >= DIM_H) return LAND_OPEN;
+  const Section* s = secs[y >> 4].get();
+  const int i = secIdx(x, y & 15, z);
+  const BlockId id = s ? s->blocks[i] : AIR; const u8 cv = s ? s->carve[i] : 0;
+  const i8* d = densS[y >> 4].get();
+  return landReconcile(d ? d[i] : 0, d != nullptr, id, cv);
 }
 void Chunk::setDens(int x, int y, int z, i8 v) {
   if ((unsigned)y >= DIM_H) return;
-  if (!densS[y >> 4] && v == 127) return;   // (open where there's no land data already)
+  if (!densS[y >> 4] && v == dens(x, y, z)) return;   // (what it reads already: no land data needed)
   ensureDens(y >> 4)[secIdx(x, y & 15, z)] = v;
 }
 
