@@ -35,6 +35,9 @@ public:
   inline static std::function<void(GameSession&, const FrameCtx&, const mat4& proj, const ItemStack&, const mat4& m, const VoxelModel&)> itemHook;
   // where the flame of a torch held in each hand was last drawn (world space; render/held_light_fx.cpp)
   inline static glm::dvec3 torchTip[2]{}; inline static bool torchTipOn[2]{};
+  // the open book in the hands this frame: its page corners on the window (logical pixels). The light passes leave it
+  // clear (render/post_layer.cpp GradeLayer: no bloom, sun rays or flare over the paper); they take it each frame.
+  inline static bool bookOn = false; inline static vec2 bookQuad[4]{};
 private:
   std::string lastHeld = "\x01";
   // render/fp_motion.h: the swap (the old thing going down), and the hand's place by what you're doing

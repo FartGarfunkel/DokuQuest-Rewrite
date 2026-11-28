@@ -286,7 +286,20 @@ void HeldItemLayer::update(GameSession& s, double dt) {
   light = vec2((l >> 4) / 15.f, std::max<int>(l & 15, carried) / 15.f);
 }
 
+// the open book's corners (view space, in order round it) onto the window, for the light passes (HeldItemLayer::bookOn)
+static void bookOnWindow(const mat4& proj, const vec3 c[4], float W, float H) {
+  vec2 q[4];
+  for (int k = 0; k < 4; k++) {
+    const vec4 p = proj * vec4(c[k], 1);
+    if (p.w <= 1e-4f) return;
+    q[k] = vec2((p.x / p.w * 0.5f + 0.5f) * W, (1 - (p.y / p.w * 0.5f + 0.5f)) * H);
+  }
+  for (int k = 0; k < 4; k++) HeldItemLayer::bookQuad[k] = q[k];
+  HeldItemLayer::bookOn = true;
+}
+
 void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
+  bookOn = false;   // (set again below while a book is open in the hands)
   armsDrawn = 0;   // (set again below for the hands this view draws)
   // leaning over a station: the hands are the scene's. Sat by the campfire in seamless (immersive) first person: your own
   // body's arms, as the others see them (render/char_layer.cpp), so no hand view; it stays when the body isn't drawn
@@ -575,6 +588,11 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
         drawArm(m);
       }
       VR.end();
+      {
+        const vec3 o = vec3(F[3]), hx(jw * 0.5f, 0, 0), hy(0, jh * 0.5f, 0);
+        const vec3 corners[4] = {o - hx - hy, o + hx - hy, o + hx + hy, o - hx + hy};
+        bookOnWindow(proj, corners, (float)s.app.width, (float)s.app.height);
+      }
       ContentDraw& cd = contentDraw();
       if (cd.begin(f, proj, false)) {
         drawJournalPages(cd, F, jw, jh, bend, hc, f.time, vec2(L.sky, L.block) * 0.5f + vec2(0.5f, 0.5f), false, hleaf >= 0 ? &hp : nullptr, hdir);
@@ -673,6 +691,10 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
         }
         cd.end();
       }
+      {
+        const vec3 corners[4] = {c + vec3(-qw, -qh, 0), c + vec3(qw, -qh, 0), c + vec3(qw, qh, 0), c + vec3(-qw, qh, 0)};
+        bookOnWindow(proj, corners, (float)s.app.width, (float)s.app.height);
+      }
       vec2 lo(1e9f), hi(-1e9f);
       for (vec3 k : {c + vec3(-qw, qh, 0), c + vec3(qw, -qh, 0)}) {
         const vec4 q = proj * vec4(k, 1);
@@ -755,6 +777,8 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
       q[k] = vec2((n.x * 0.5f + 0.5f) * s.app.width, (1 - (n.y * 0.5f + 0.5f)) * s.app.height);
     }
     bookUiSetQuad(q);
+    for (int k = 0; k < 4; k++) bookQuad[k] = q[k];
+    bookOn = true;
     bookUiSetBook(proj, offJM, offW, offH, top, 0.35f * 0.16f);   // (the mouse cast onto the pages exactly: render/journal_model.cpp geo's tilt)
   }
   for (auto& [st2, m2] : over) itemHook(s, f, proj, st2, m2, itemModel(st2.id));

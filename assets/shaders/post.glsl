@@ -22,12 +22,28 @@ uniform sampler2D uExp;      // step 3: the exposure (1x1)
 uniform int uStep;
 uniform vec2 uTexel;         // one texel of uSrc
 uniform float uBloomK, uRaysK, uSharpK, uGradeK, uVignetteK, uThreshold, uFlareK, uWarp, uTime, uAspect, uExpOn, uAdapt, uExpMax, uLumLod;
+uniform float uBookOn;           // an open book in the hands: its outline on the screen, corners in order round it
+uniform vec4 uBookAB, uBookCD;   // (a.xy b.zw, c.xy d.zw)
 uniform vec2 uSunUV;         // the sun on the screen (0..1), if it's anywhere near
 uniform vec3 uSunTint;
 uniform int uRaySteps;
 
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+
+// 1 on the open book in the hands, 0 off it, easing over a few pixels at its edge: no light from the sky is drawn there
+float bookCover(vec2 uv) {
+  if (uBookOn < 0.5) return 0.0;
+  vec2 P0 = uBookAB.xy, P1 = uBookAB.zw, P2 = uBookCD.xy, P3 = uBookCD.zw;
+  float turn = sign((P1.x - P0.x) * (P2.y - P0.y) - (P1.y - P0.y) * (P2.x - P0.x));   // (either way round)
+  float d = 1e9;
+  vec2 e, n;
+  e = P1 - P0; n = normalize(vec2(-e.y, e.x)) * turn; d = min(d, dot(uv - P0, n));
+  e = P2 - P1; n = normalize(vec2(-e.y, e.x)) * turn; d = min(d, dot(uv - P1, n));
+  e = P3 - P2; n = normalize(vec2(-e.y, e.x)) * turn; d = min(d, dot(uv - P2, n));
+  e = P0 - P3; n = normalize(vec2(-e.y, e.x)) * turn; d = min(d, dot(uv - P3, n));
+  return smoothstep(0.0, 0.006, d);
+}
 
 void main() {
   if (uStep == 0) {   // the bright parts: four texels of the frame into one at half size
@@ -85,7 +101,8 @@ void main() {
     c = max(c + (c - n * 0.25) * uSharpK, 0.0);
   }
   vec3 b = uBloomK > 0.0 ? texture(uBloom, uv).rgb : vec3(0.0);
-  c += b * uBloomK;
+  float sky = 1.0 - bookCover(uv);   // (the light from the sky reaches everything but the book held open)
+  c += b * uBloomK * sky;
   // sun rays: the bright parts smeared out from the sun across the screen (only when it's in or near the view)
   if (uRaysK > 0.0 && uRaySteps > 0) {
     vec2 d = (uv - uSunUV) / float(uRaySteps) * 0.85;
@@ -96,7 +113,7 @@ void main() {
       r += texture(uBloom, p).rgb * decay;
       decay *= 0.94;
     }
-    c += r / float(uRaySteps) * uRaysK * uSunTint;
+    c += r / float(uRaySteps) * uRaysK * uSunTint * sky;
   }
   // a lens flare: ghosts strung along the line from the sun through the middle, and a glint of a star on the sun, as
   // strong as the sun is in view (how bright the bloom is where the sun is)
@@ -118,7 +135,7 @@ void main() {
       vec2 s = uv - uSunUV; s.x *= uAspect;
       float sd = length(s), ang = atan(s.y, s.x);
       fl += uSunTint * pow(max(0.0, 1.0 - sd / 0.22), 3.0) * (0.35 + 0.65 * pow(abs(cos(ang * 3.0)), 24.0)) * 0.35;   // the star
-      c += fl * vis;
+      c += fl * vis * sky;
     }
   }
   if (uExpOn > 0.0) c *= texture(uExp, vec2(0.5)).r;   // the eyes, adjusted to the dark of a cave or the glare of the snow

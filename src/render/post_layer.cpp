@@ -21,6 +21,7 @@
 //    a film grade and vignette, then bloom, then sun rays and sharpening. These run after the hand.
 //    The pack's #version 120 GLSL is brought up to 330 core here (texture2D, varying, gl_FragData, gl_TexCoord, ftransform...).
 #include "client/session.h"
+#include "render/item_layers.h"
 #include "client/app.h"
 #include "render/gl.h"
 #include "render/pack_geom.h"
@@ -3522,6 +3523,19 @@ private:
     post->set("uSharpK", SHARP[level]); post->set("uGradeK", level >= 1 ? 1.f : 0.f); post->set("uVignetteK", level >= 1 ? 0.22f : 0.f);
     post->set("uExpOn", eyes ? 1.f : 0.f);
     post->set("uWarp", f.eyeFluid == 1 ? 1.f : f.eyeFluid == 2 ? 0.7f : 0.f); post->set("uTime", (float)std::fmod(f.time, 3600.0));
+    {   // the open book in the hands: paper in front of your eyes, not the sky behind it. The bloom, the sun rays and the
+        // flare are light in the eye from the bright world; none of it is drawn over the book (its outline, a little past
+        // the paper for the cover). The grade and the exposure still run over everything alike.
+      vec4 ab(0), cd(0); float on = 0;
+      if (HeldItemLayer::bookOn && !s.split() && s.app.width > 0 && s.app.height > 0) {
+        vec2 q[4], mid(0);
+        for (int k = 0; k < 4; k++) { q[k] = vec2(HeldItemLayer::bookQuad[k].x / s.app.width, 1.f - HeldItemLayer::bookQuad[k].y / s.app.height); mid += q[k] * 0.25f; }
+        for (vec2& v : q) v = mid + (v - mid) * 1.07f;
+        ab = vec4(q[0], q[1]); cd = vec4(q[2], q[3]); on = 1;
+      }
+      HeldItemLayer::bookOn = false;   // (the hand view says so again next frame)
+      post->set("uBookOn", on); post->set("uBookAB", ab); post->set("uBookCD", cd);
+    }
     tri();
     glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, 0); glActiveTexture(GL_TEXTURE0);
     (void)s;
