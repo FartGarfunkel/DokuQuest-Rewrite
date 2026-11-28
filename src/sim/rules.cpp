@@ -50,6 +50,7 @@ json& rules(Level& lv) {
   else if (r.value("_v2", 0) != 3) { for (auto& [k, v] : ruleDefaults().items()) if (!r.contains(k)) r[k] = v; r["_v"] = 1; r["_v2"] = 3; }
   return r;
 }
+bool smoothWorld(const Level& lv) { return lv.info.rules.is_object() && lv.info.rules.value("smoothTerrain", false); }
 bool rule(Level& lv, const std::string& key) {
   const json& r = rules(lv);
   auto it = r.find(key);

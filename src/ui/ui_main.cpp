@@ -148,6 +148,7 @@ void registerUi(App& a) {
 
 std::unique_ptr<Screen> makeScreenByName(App& a, const std::string& n) {
   if (n == "worlds") return makeWorldsScreen();
+  if (n == "newworld") return makeNewWorldSettingsScreen();
   if (n == "options" || n == "settings") return makeOptionsScreen();
   if (n == "controls") return makeControlsScreen();
   if (n == "padsetup") return makePadSetupScreen();

@@ -54,6 +54,14 @@ void App::parseArgs(int argc, char** argv) {
     else if (a == "--create") args.createWorld = next();
     else if (a == "--seed") args.seed = next();
     else if (a == "--world-type") args.worldType = next();
+    else if (a == "--rule") {
+      const std::string kv = next(); const size_t eq = kv.find('=');
+      if (eq != std::string::npos && eq > 0) {
+        const std::string k = kv.substr(0, eq), v = kv.substr(eq + 1);
+        if (v == "true" || v == "false") args.rules[k] = v == "true";
+        else { char* end = nullptr; const double d = std::strtod(v.c_str(), &end); if (end && *end == 0 && !v.empty()) args.rules[k] = d; else args.rules[k] = v; }
+      }
+    }
     else if (a == "--userdir") args.userDir = next();
     else if (a == "--connect") args.server = next();
     else if (a == "--smoke-frames") args.smokeFrames = std::stoi(next());
@@ -364,7 +372,7 @@ int App::run(int argc, char** argv) {
   // start: straight into a world (launcher "Play world", smoke tests) or the title screen
   if (!args.world.empty()) { if (!openWorld(savesDir() / args.world)) setScreen(makeTitleScreen()); }
   else if (!args.server.empty()) { if (!joinServer(args.server)) setScreen(makeTitleScreen()); }
-  else if (!args.createWorld.empty()) { LevelInfo li; li.name = args.createWorld; li.seedText = args.seed; if (!args.worldType.empty()) li.worldType = args.worldType; createWorld(li); }
+  else if (!args.createWorld.empty()) { LevelInfo li; li.name = args.createWorld; li.seedText = args.seed; if (!args.worldType.empty()) li.worldType = args.worldType; if (!args.rules.empty()) li.rules = args.rules; createWorld(li); }
   else setScreen(makeTitleScreen());
   frameLoop();
   leaveWorld(false);

@@ -64,6 +64,7 @@ Level::Level(LevelInfo i, const fs::path& folder, ThreadPool* pool, EventBus* ev
   WorldGenOptions o; o.seed = info.seed; o.genVersion = info.genVersion; o.worldType = info.worldType;
   if (const char* gv = std::getenv("DQ_FORCE_GENVER")) o.genVersion = std::atoi(gv);   // (tests: compare terrain versions)
   o.looseGround = info.rules.is_object() && info.rules.value("immersive", false);
+  o.smooth = smoothWorld(*this);   // (the side realms below stay Classic: their own generators)
   gen = std::make_shared<WorldGen>(o);
   realms[REALM_MAIN] = std::make_unique<World>(REALM_MAIN, gen, folder, pool);
   if (auto ej = readJson(folder / "entities.json")) for (auto& e : *ej) {

@@ -75,6 +75,7 @@ struct WorldGenOptions {
                                        //     opening onto the wall walks; a lift up to every windmill's millstone floor
                                        // 25: the Shrine of Renewal in every village square, by the quest board (sim/village_life.h)
   bool looseGround = false;            // immersive worlds (sim/immersive.h): loose rocks, flint and twigs on the ground
+  bool smooth = false;                 // Smooth land worlds (rules.smoothTerrain): each chunk's land distances too (gen/land_density.h)
   std::string worldType = "default";   // default | flat | amplified | ... (from the create-world screen)
   json extra;                          // structures on/off, bonus chest, etc.
 };

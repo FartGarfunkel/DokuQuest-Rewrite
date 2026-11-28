@@ -26,6 +26,7 @@ struct LaunchArgs {
   std::string createWorld;   // create a world with this name
   std::string seed;
   std::string worldType;     // --world-type (e.g. "showcase" for render tests)
+  json rules = json::object();   // --rule key=value (repeatable): game rules for --create (e.g. smoothTerrain=true)
   std::string userDir;
   std::string server;        // host:port to join
   std::string smokeShot;     // smoke test: screenshot path

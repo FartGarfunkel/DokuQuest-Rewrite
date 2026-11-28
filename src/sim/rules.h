@@ -16,6 +16,8 @@ json& rules(Level& lv);                                    // fills in defaults 
 bool rule(Level& lv, const std::string& key);              // boolean rule
 double ruleNum(Level& lv, const std::string& key);         // numeric rule (dayMinutes, nightMinutes)
 const std::vector<std::array<std::string, 3>>& ruleToggles();   // [key, label, help] for the world settings panel
+// A Smooth land world (rules.smoothTerrain, chosen when the world is made and never changed): world/land.h
+bool smoothWorld(const Level& lv);
 
 // The sun moves at a speed that gives day and night their chosen lengths (time stays 0..DAY_LEN,
 // the first half is day). Called from Level::tick.
