@@ -76,7 +76,9 @@ struct Play {
       std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
     const BlockId stone = reg().blockId("stone");
-    for (int x = -14; x < 30; x++) for (int z = -14; z < 30; z++) { w().setBlock(x, Y, z, stone); for (int y = Y + 1; y < Y + 12; y++) w().setBlock(x, y, z, AIR); }
+    // (out to x 40: the War Horn's wolf stands 24 blocks east of the player at x 8.5; off the floor it fell to its death
+    // before the horn was blown)
+    for (int x = -14; x < 40; x++) for (int z = -14; z < 30; z++) { w().setBlock(x, Y, z, stone); for (int y = Y + 1; y < Y + 12; y++) w().setBlock(x, y, z, AIR); }
     P->onGround = true;
     for (auto& s : P->inv) s = ItemStack();
     for (auto& s : P->offhand) s = ItemStack();
