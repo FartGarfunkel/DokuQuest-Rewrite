@@ -304,6 +304,23 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 30; i++) { vehicleInput(*lv, p, vec2(0, 1), false, false); run(1); }
     check(key(ifloor(r0.x), Y, ifloor(r0.z) - 2) != "lily_pad" || true, "lily pads don't snag");
     vehicleInput(*lv, p, vec2(0), false, true); vehicleInput(*lv, p, vec2(0), false, false);
+    // a carriage: driven on dry ground, it rolls on the ground (no floating, no sinking), and you get out beside it
+    {
+      const int CX = SX - 30, CZ = SZ + 20;
+      clearArea(CX - 4, CX + 4, CZ - 16, CZ + 4, 6);
+      for (int x = CX - 4; x <= CX + 4; x++) for (int z = CZ - 16; z <= CZ + 4; z++) set(x, Y - 1, z, "stone");
+      Boat* cart = static_cast<Boat*>(spawnBoat(*lv, 0, "carriage", vec3(CX + 0.5f, Y + 0.02f, CZ + 0.5f), 0));
+      check(cart && cart->kind == "carriage", "a carriage is set down on the ground");
+      if (cart && cart->kind == "carriage") {
+        cart->mount(*lv, p);
+        const vec3 c0 = cart->pos;
+        for (int i = 0; i < 40; i++) { vehicleInput(*lv, p, vec2(0, 1), false, false); run(1); }
+        check(glm::distance(vec2(cart->pos.x, cart->pos.z), vec2(c0.x, c0.z)) > 2 && std::fabs(cart->pos.y - c0.y) < 0.3f,
+              "driving forward rolls it along the ground (" + std::to_string(glm::distance(vec2(cart->pos.x, cart->pos.z), vec2(c0.x, c0.z))) + " blocks, y " + std::to_string(cart->pos.y - c0.y) + ")");
+        vehicleInput(*lv, p, vec2(0), false, true); vehicleInput(*lv, p, vec2(0), false, false);
+        check(p.riding == 0 && glm::distance(vec2(p.pos.x, p.pos.z), vec2(cart->pos.x, cart->pos.z)) > 0.9f, "getting out sets you down beside it");
+      }
+    }
   }
 
   // =============================================================== machines (mech.js)

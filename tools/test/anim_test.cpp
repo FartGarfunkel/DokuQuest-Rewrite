@@ -8,6 +8,8 @@
 #include "render/fp_motion.h"
 #include "render/place_pop.h"
 #include "assets/item_models.h"
+#include "assets/item_build.h"
+#include "core/registry.h"
 #include "render/cape_sim.h"
 #include "sim/shield_shape.h"
 #include "sim/attack_moves.h"
@@ -691,6 +693,15 @@ int main(int argc, char** argv) {
       CHECK(under < 0.22f && ball.y < hand.y - 0.2f,
             "a slow turn keeps the ball under the hand, not across the view (under %.3f y %.3f)", under, ball.y);
     }
+  }
+  {   // mount gear is drawn as the thing itself, not a flat picture pushed out (assets/item_parts.cpp modelKind)
+    printf("[mount gear models]\n");
+    auto kindOf = [](const char* key, json props) { ItemDef d; d.key = key; d.props = std::move(props); return modelKind(key, &d); };
+    CHECK(kindOf("iron_horse_armor", json{{"horseArmor", json{{"points", 5}}}}) == "barding", "horse armour is a barding");
+    CHECK(kindOf("iron_wolf_armor", json{{"wolfArmor", json{{"points", 5}}}}) == "wolf_armor", "wolf armour is a wolf's coat");
+    CHECK(kindOf("whistle", json::object()) == "whistle", "a whistle is a pipe");
+    CHECK(kindOf("saddle", json::object()) == "saddle", "a saddle is a saddle");
+    CHECK(kindOf("saddle_bags", json::object()) == "saddle_bags", "saddle bags are two pouches on a strap");
   }
   printf("\n%d passed, %d failed\n", passes, fails);
   return fails;

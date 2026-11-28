@@ -540,6 +540,11 @@ std::string modelKind(const std::string& key, const ItemDef* def) {
     int slot = def->props["armor"].value("slot", -1);
     if (slot >= 0 && slot <= 3) return "armor";
   }
+  if (def->props.contains("horseArmor")) return "barding";
+  if (def->props.contains("wolfArmor")) return "wolf_armor";
+  if (key == "whistle") return "whistle";
+  if (key == "saddle") return "saddle";
+  if (key == "saddle_bags") return "saddle_bags";
   if (key == "arrow") return "arrow";
   if (key == "ale_mug") return "mug";   // towns.js: a tankard
   return "";
@@ -697,6 +702,43 @@ bool buildModelM3d(const std::string& k, ItemBuild& b) {
     m.seg(at(0.78f), at(0.93f), 0.1f, 0.04f); m.seg(at(0.93f), at(1.0f), 0.05f, 0.03f);   // the head
     m.seg(at(0.03f), at(0.2f), 0.12f, 0.012f); m.seg(at(0.03f), at(0.2f), 0.012f, 0.12f); // the fletching
     b.depth = 0.06f;
+  } else if (k == "barding") {   // horse armour, as it's worn: a body plate, a skirt, the crupper, the neck and the chanfron
+    m.cbox(-0.34f, -0.08f, -0.16f, 0.36f, 0.16f, 0.16f);
+    m.cbox(-0.36f, -0.24f, -0.18f, 0.38f, -0.06f, 0.18f, 0.9f);
+    m.cbox(0.28f, -0.04f, -0.12f, 0.48f, 0.16f, 0.12f, 0.92f);
+    m.cbox(-0.2f, 0.1f, -0.1f, 0.02f, 0.34f, 0.1f);
+    m.cbox(-0.44f, 0.18f, -0.11f, -0.16f, 0.36f, 0.11f, 0.95f);
+    m.cbox(-0.08f, -0.02f, -0.2f, 0.1f, 0.04f, 0.2f, 0.8f);
+    b.depth = 0.2f;
+  } else if (k == "wolf_armor") {   // a coat, a cap over the head, a strap and a short tail guard
+    m.cbox(-0.26f, -0.12f, -0.12f, 0.22f, 0.14f, 0.12f);
+    m.cbox(-0.44f, 0.0f, -0.13f, -0.2f, 0.22f, 0.13f, 0.95f);
+    m.cbox(-0.06f, -0.02f, -0.16f, 0.1f, 0.05f, 0.16f, 0.8f);
+    m.cbox(0.18f, -0.02f, -0.04f, 0.4f, 0.1f, 0.04f, 0.9f);
+    b.depth = 0.16f;
+  } else if (k == "whistle") {   // a pipe: the tube, the mouthpiece, a ring on a short cord
+    m.seg(vec3(-0.42f, 0.02f, 0), vec3(0.3f, 0.08f, 0), 0.042f, 0.042f);
+    m.cbox(0.24f, 0.0f, -0.05f, 0.46f, 0.12f, 0.05f, 0.85f);
+    m.seg(vec3(-0.32f, 0.0f, 0), vec3(-0.32f, -0.12f, 0), 0.018f, 0.018f, 0.9f);
+    m.disc(-0.32f, -0.18f, -0.012f, 0.012f, 0.055f, 0.9f);
+    b.depth = 0.08f;
+  } else if (k == "saddle") {   // seat, pommel, cantle, the leathers and the stirrup irons
+    m.cbox(-0.22f, -0.02f, -0.16f, 0.22f, 0.08f, 0.16f);
+    m.cbox(-0.2f, 0.06f, -0.18f, -0.02f, 0.18f, 0.18f, 0.95f);
+    m.cbox(0.06f, 0.06f, -0.18f, 0.24f, 0.16f, 0.18f, 0.9f);
+    m.cbox(-0.28f, -0.22f, -0.035f, -0.18f, 0.02f, 0.035f, 0.85f);
+    m.cbox(0.18f, -0.22f, -0.035f, 0.28f, 0.02f, 0.035f, 0.85f);
+    m.cbox(-0.3f, -0.32f, -0.05f, -0.18f, -0.2f, 0.05f, 0.75f);
+    m.cbox(0.18f, -0.32f, -0.05f, 0.3f, -0.2f, 0.05f, 0.75f);
+    m.cbox(-0.16f, -0.06f, -0.22f, 0.16f, 0.0f, 0.22f, 0.8f);
+    b.depth = 0.22f;
+  } else if (k == "saddle_bags") {   // a strap and two pouches with flaps
+    m.cbox(-0.05f, 0.14f, -0.22f, 0.05f, 0.22f, 0.22f, 0.85f);
+    m.cbox(-0.34f, -0.22f, -0.18f, -0.06f, 0.16f, 0.18f);
+    m.cbox(0.06f, -0.22f, -0.18f, 0.34f, 0.16f, 0.18f);
+    m.cbox(-0.32f, 0.1f, -0.16f, -0.08f, 0.18f, 0.16f, 0.9f);
+    m.cbox(0.08f, 0.1f, -0.16f, 0.32f, 0.18f, 0.16f, 0.9f);
+    b.depth = 0.22f;
   } else return false;
   return true;
 }

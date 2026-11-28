@@ -66,7 +66,7 @@ std::string sculptKind(const std::string& key, const ItemDef* def) {
   if (re("paper|map$|feather|^string$|_cape$|name_tag|pattern|^lore_")) return "flat";
   if (re("^leather$|^pelt$|hide$|saddle|music_disc|compass|clock|charm$|_scale$|^turtle_scute$|minecart|boat$|ship$")) return "thin";
   if ((def->hasTool && def->tool.type == "sword" && key != "smith_hammer") || re("dagger|blade$")) return "blade";
-  if (def->hasTool || def->has("staff") || re("stick|rod$|bone$|^cinder_rod$|spyglass|horn$|whistle|tooth$|shard$")) return "tool";
+  if (def->hasTool || def->has("staff") || re("stick|rod$|bone$|^cinder_rod$|spyglass|horn$|tooth$|shard$")) return "tool";
   if (def->has("food") || re("ball$|egg|snowball|pearl|eye|seeds|berries|nugget|dust|powder|diamond|emerald|ruby|sapphire|quartz|crystal|lapis|coal|flint|bone_meal|_dye$|beans|wart|slime|cream|sac$|core$|heart|sugar|flour|crushed_|gunpowder|honeycomb|puff$|petal|ectoplasm")) return "round";
   return "default";
 }
@@ -446,7 +446,14 @@ bool shapedBlockBoxes(const ItemDef& def, std::vector<PxBox>& out) {
     gid = uid; gather(0, 16, ub.faces[0], ub.faces[2], ub.faces[3]); gid = id; tall = true;
   }
   if (tall) for (auto& b : out) for (int i = 0; i < 6; i++) b.b[i] = i % 3 == 1 ? b.b[i] * 0.5f : 8 + (b.b[i] - 8) * 0.5f;
-  if (bed) for (auto& b : out) for (int i = 0; i < 6; i++) b.b[i] = i % 3 == 2 ? b.b[i] * 0.5f : i % 3 == 0 ? 8 + (b.b[i] - 8) * 0.5f : b.b[i] * 0.5f;   // (the whole bed in a block's room)
+  if (bed) {   // two blocks long, folded into the space of one. A sleeping bag keeps its height and its width (halving that short pad smears it).
+    const bool bag = bd.has("bag");
+    for (auto& b : out) for (int i = 0; i < 6; i++) {
+      if (i % 3 == 2) b.b[i] *= 0.5f;
+      else if (!bag && i % 3 == 0) b.b[i] = 8 + (b.b[i] - 8) * 0.5f;
+      else if (!bag) b.b[i] *= 0.5f;
+    }
+  }
   return true;
 }
 }
@@ -701,7 +708,8 @@ bool buildItemModel(const std::string& key, VoxelModel& out) {
       std::vector<PxBox> sbx;
       const BlockId rb = reg().blockId(def->block);
       const bool rod = rb && reg().tShape[rb] == ShapeKind::Rod;   // (their pictures are sheets: itemshapes.json's boxes read the wrong part)
-      if ((k == "sprite" || rod) && shapedBlockBoxes(*def, sbx)) {
+      const bool bedLike = rb && (reg().tShape[rb] == ShapeKind::Bed || reg().block(rb).has("bed") || reg().block(rb).has("bag"));   // (a sleeping bag's own boxes are one cell of the two)
+      if ((k == "sprite" || rod || bedLike) && shapedBlockBoxes(*def, sbx)) {
         buildBoxes(ts, sbx, g, fc);
         ivec3 lo(0);
         for (auto& b : sbx) lo = glm::min(lo, ivec3(glm::floor(vec3(b.b[0], b.b[1], b.b[2]) * 2.f)));

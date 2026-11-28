@@ -81,7 +81,7 @@ class Boat : public Vehicle {
 public:
   Boat() { type = "boat"; w = 0.65f; h = 0.6f; riders.assign(2, 0); }
   std::string kind = "rowboat";
-  float speed = 0, turn = 0, sail = 0.6f, boom = 0, heel = 0, bob = 0, eff = 0;
+  float speed = 0, turn = 0, sail = 0.6f, boom = 0, heel = 0, bob = 0, eff = 0, wheel = 0;   // wheel: the carriage's wheels, turned as it rolls
   bool hitWall = false, scaled = false;
   json items;                  // a chest aboard: 27 slots (null = none)
   std::string cargoKey;        // chest / barrel / trapped_chest
