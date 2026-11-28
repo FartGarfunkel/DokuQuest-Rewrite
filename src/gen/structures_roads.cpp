@@ -205,6 +205,7 @@ bool roadNear(const StructureIndex& idx, int x, int z, int pad, RoadInfo& out) {
 
 void registerStructureRoads() {
   StructureType t; t.key = "road"; t.name = "a road"; t.region = RREG; t.clearance = 0; t.dims = 1u << DIM_OVERWORLD;
+  t.route = true;   // (the villages it joins are its ends: held off by them, it was never planned at all)
   t.flags = SF_SURFACE | SF_HIDDEN; t.place = roadPlace; t.build = roadBuild;
   t.treeOff = [](const StructurePlan& S, int x, int z) {
     if (!S.ext) return false;

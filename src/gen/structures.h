@@ -97,6 +97,8 @@ struct StructureType {
   double chance = 0.5;             // chance a region has one
   int clearance = 6;               // later types keep this far (plus their own radius) from this one
   int separation = 0;               // minimum centre-to-centre distance from other places (0 = no extra rule)
+  bool route = false;               // a road: long and thin, laid round what is there by its own router, so the keep-clear
+                                    // rules (a box half its length wide) never apply to it
   u32 dims = 1u << DIM_OVERWORLD;  // bit per stacked band (DIM_*)
   u32 realms = 1u << REALM_MAIN;   // bit per realm (side worlds have their own generators)
   u32 flags = 0;                   // SF_*

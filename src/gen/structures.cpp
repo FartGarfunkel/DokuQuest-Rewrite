@@ -126,7 +126,7 @@ const StructurePlan* StructureIndex::at(int k, int rx, int rz) const {
   }
   const StructurePlan* p = raw(k, rx, rz);
   bool clear = p != nullptr;
-  if (p) {
+  if (p && !T.route) {
     // keep clear of everything registered before it (structures.js structAt, in the original's float maths).
     // T.place kinds (village, dungeon, lair) go through the same rule; place() already ran inside raw().
     const double cx = (p->x0 + p->x1) / 2.0, cz = (p->z0 + p->z1) / 2.0, rad = std::max(p->x1 - p->x0, p->z1 - p->z0) / 2.0;
@@ -137,7 +137,9 @@ const StructurePlan* StructureIndex::at(int k, int rx, int rz) const {
       if (j >= k || !clear) break;
       const StructureType& J = structureTypes()[j];
       const double pad = rad + J.clearance;
-      const double apart = std::max(T.separation, J.separation);
+      // the centre-to-centre gap is between places that both keep one: a road (0) runs to the villages it joins and a
+      // deep mineshaft (0) lies under them, so only the overlap rule above holds for those
+      const double apart = T.separation > 0 && J.separation > 0 ? std::max(T.separation, J.separation) : 0;
       auto hit = [&](const StructurePlan* o) {
         if (!o) return false;
         if (cx >= o->x0 - pad && cx <= o->x1 + pad && cz >= o->z0 - pad && cz <= o->z1 + pad) return true;
