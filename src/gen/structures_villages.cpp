@@ -783,6 +783,10 @@ static void townWall(SP& P, const Town& v, const VStyle& st) {
       auto walkFrom = [&](int ex, int ez, int ox, int oz, int wx, int wz) {
         if (ox <= W.x0 || ox >= W.x1 || oz <= W.z0 || oz >= W.z1 || gate(wx, wz)) return;
         const int ws = ground(wx, wz) + H, fl = h + H + 1;   // (where you stand on the walk; on the room's floor)
+        // two apart (the land under that bit of wall a block off the tower's): a step between them. The walk two below:
+        // a block on the walk beside the way out. The walk two above: the way out keeps its sill as the step.
+        if (fl - ws == 2 && P.in(ox, oz)) { P.put(ox, ws, oz, wb(ox, ws, oz)); doorway(ex, ez, fl - 1, fl + 1); return; }
+        if (ws - fl == 2) { doorway(ex, ez, fl + 1, ws + 1); return; }
         if (std::abs(ws - fl) > 1) return;
         doorway(ex, ez, std::min(ws, fl), std::max(ws, fl) + 1);
       };
