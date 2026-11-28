@@ -598,6 +598,18 @@ void EndGen::generate(Chunk& ch) {
     }
   }
   structures.build(b, ch);
+  // a Smooth world's land out on the islands: their density as a distance (its value over its slope); the inner island's
+  // columns are left to the estimate (gen/land_density.h)
+  if (b.landOn && landsChunk) {
+    std::vector<float> d(dens);
+    b.landField = [d, bx, bz](int x, int y, int z) -> float {
+      if (std::hypot((double)(bx + x), (double)(bz + z)) < OUTER) return std::numeric_limits<float>::quiet_NaN();   // (the estimate)
+      auto at = [&](int xx, int yy, int zz) { return d[(std::clamp(yy, 0, DIM_H - 1) << 8) | (std::clamp(zz, 0, 15) << 4) | std::clamp(xx, 0, 15)]; };
+      const float v = at(x, y, z);
+      const float gx = (at(x + 1, y, z) - at(x - 1, y, z)) * 0.5f, gy = (at(x, y + 1, z) - at(x, y - 1, z)) * 0.5f, gz = (at(x, y, z + 1) - at(x, y, z - 1)) * 0.5f;
+      return std::clamp(-v / std::max(std::sqrt(gx * gx + gy * gy + gz * gz), 1e-4f), -8.f, 8.f);
+    };
+  }
   b.store(ch);
 }
 

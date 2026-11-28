@@ -2,6 +2,8 @@
 #include "gen/land_density.h"
 #include "world/land.h"
 #include <vector>
+#include <cmath>
+#include <limits>
 
 namespace dq {
 
@@ -54,7 +56,8 @@ void landFill(const GenBuf& b, Chunk& c) {
           if (b.fixed[ci] && T[id]) v = LAND_CUBE;                  // a structure's: a cube, ground or not
           else if (landCubeBlock(id, 0)) v = 0;                      // (reads as a cube by its block)
           else {
-            float f = b.landField ? b.landField(x, y, z) : (0.5f - n / 27.f) * 3.f;
+            float f = b.landField ? b.landField(x, y, z) : std::numeric_limits<float>::quiet_NaN();
+            if (std::isnan(f)) f = (0.5f - n / 27.f) * 3.f;   // (no shape of the band's own here: the estimate)
             if (landBlock(id)) f = std::min(f, -1.f / LAND_SCALE);   // the block wins: ground is inside...
             else f = std::max(f, 1.f / LAND_SCALE);                 // ...and anything else outside
             v = landEncode(f);

@@ -230,6 +230,55 @@ int main(int argc, char** argv) {
     sl->close(); cl->close();
   }
 
+  printf("[each band's own shape]\n");
+  {   // a gentle slope is a ramp, not a step: along a row of columns whose top rises one block between two flats, the
+      // land's height (where the distance crosses 0 going up from the top land cell) climbs in small even steps
+    auto sl = makeLevel("SmoothShape", true, pool, bus);
+    auto heightAt = [](const Chunk& c, int x, int z, int& top, float& h) {
+      for (int y = DIM_H - 2; y >= 1; y--) {
+        const i8 a = c.dens(x, y, z), up = c.dens(x, y + 1, z);
+        if (landInside(a) && up > 0) {
+          if (reg().tLiquid[c.get(x, y + 1, z)]) return false;   // (under water: the sea floor isn't this check's)
+          const float fa = std::clamp(landDecode(a), -1.f, 1.f), fb = std::clamp(landDecode(up), -1.f, 1.f);
+          top = y; h = y + 0.5f + fa / (fa - fb); return true;
+        }
+        if (a == LAND_CUBE) return false;
+      }
+      return false;
+    };
+    int runs = 0, smooth = 0; float worst = 0;
+    DimGenerator* g = sl->gen->forDim(DIM_OVERWORLD);
+    for (int cx = -4; cx < 4 && runs < 60; cx++) for (int cz = -4; cz < 4 && runs < 60; cz++) {
+      Chunk c(DIM_OVERWORLD, cx, cz); g->generateChunk(c);
+      for (int z = 0; z < 16; z++) for (int x0 = 0; x0 + 12 <= 16; x0 += 4) {
+        int T[12]; float H[12]; bool ok = true;
+        for (int i = 0; i < 12 && ok; i++) ok = heightAt(c, x0 + i, z, T[i], H[i]);
+        if (!ok || T[11] - T[0] != 1) continue;
+        bool mono = true; int stepAt = -1;
+        for (int i = 1; i < 12; i++) { if (T[i] < T[i - 1]) mono = false; if (T[i] != T[i - 1]) stepAt = i; }
+        if (!mono || stepAt < 4 || stepAt > 8) continue;   // (a flat each side of the one-block rise)
+        runs++;
+        float big = 0; for (int i = 1; i < 12; i++) big = std::max(big, std::fabs(H[i] - H[i - 1]));
+        worst = std::max(worst, big);
+        if (big <= 0.3f) smooth++;
+      }
+    }
+    check(runs >= 10 && smooth * 10 >= runs * 8, strFormat("a gentle slope is a ramp, not a step: %d of %d one-block rises climb by 0.3 a column at most (worst %.2f)", smooth, runs, worst));
+    // each band's shape agrees with its blocks: few surface cells had to be forced to their block's side (stored ±1)
+    struct B2 { const char* name; int dim, cx, cz; };
+    for (const B2& bd : {B2{"the Overworld", DIM_OVERWORLD, 0, 0}, B2{"the Skylands", DIM_SKYLANDS, -6, -6}, B2{"the End's outer islands", DIM_END, 70, 0}}) {
+      DimGenerator* gg = sl->gen->forDim(bd.dim);
+      int stored = 0, forced = 0;
+      for (int dx = 0; dx < 3 && gg; dx++) for (int dz = 0; dz < 3; dz++) {
+        Chunk c(bd.dim, bd.cx + dx, bd.cz + dz); gg->generateChunk(c);
+        for (int sy = 0; sy < SECS; sy++) if (const i8* d = c.densSection(sy)) for (int i = 0; i < 4096; i++)
+          if (d[i] != 0 && d[i] != LAND_CUBE) { stored++; if (d[i] == 1 || d[i] == -1) forced++; }
+      }
+      check(stored > 300 && forced * 4 < stored, strFormat("%s: its own shape fits its blocks (%d of %d surface cells forced)", bd.name, forced, stored));
+    }
+    sl->close();
+  }
+
   printf("\n%d passed, %d failed\n", passes, fails);
   return fails;
 }

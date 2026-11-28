@@ -61,13 +61,13 @@ void OverworldGen::placeDungeons(GenBuf& b, Chunk& ch, const OwColumn* cols) con
         const int i = colIdx(xx, yy, zz);
         const bool inside = xx != x - rx - 1 && xx != x + rx + 1 && zz != z - rz - 1 && zz != z + rz + 1 && yy != y - 1 && yy != y + H + 1;
         if (inside) { b.blocks[i] = AIR; b.meta[i] = 0; ch.blockEntities.erase(i); }
-        else if (yy == y - 1) { if (b.blocks[i] != B.bedrock) { b.blocks[i] = rnd.nextInt(4) != 0 ? MOSSY : COBBLE; b.meta[i] = 0; } }
-        else if (B.solid[b.blocks[i]] && b.blocks[i] != B.bedrock) { b.blocks[i] = COBBLE; b.meta[i] = 0; }
+        else if (yy == y - 1) { if (b.blocks[i] != B.bedrock) { b.blocks[i] = rnd.nextInt(4) != 0 ? MOSSY : COBBLE; b.meta[i] = 0; b.fixed[i] = b.landOn; } }
+        else if (B.solid[b.blocks[i]] && b.blocks[i] != B.bedrock) { b.blocks[i] = COBBLE; b.meta[i] = 0; b.fixed[i] = b.landOn; }
       }
     // the roof (the classic rooms leave whatever rock was there; cobble it so the room reads as built)
     for (int xx = x - rx - 1; xx <= x + rx + 1; xx++) for (int zz = z - rz - 1; zz <= z + rz + 1; zz++) {
       const int i = colIdx(xx, y + H + 1, zz);
-      if (b.blocks[i] != B.bedrock) { b.blocks[i] = COBBLE; b.meta[i] = 0; }
+      if (b.blocks[i] != B.bedrock) { b.blocks[i] = COBBLE; b.meta[i] = 0; b.fixed[i] = b.landOn; }   // (a Smooth world: built walls are cubes)
     }
     // chests: up to two, each against exactly one wall
     for (int k = 0; k < 2; k++) for (int tries = 0; tries < 3; tries++) {

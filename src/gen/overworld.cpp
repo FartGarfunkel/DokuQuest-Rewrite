@@ -9,6 +9,7 @@
 #include "gen/biome_features.h"
 #include "common/fs.h"
 #include <map>
+#include <array>
 #include <atomic>
 #include <mutex>
 #include <unordered_map>
@@ -138,6 +139,12 @@ int OverworldGen::v14Surface(int x, int z) const {
     return (int)std::lround((a * (1 - fx) + b2 * fx) * (1 - fz) + (c2 * (1 - fx) + d2 * fx) * fz);
   }
   return v14Corner(x, z);
+}
+double OverworldGen::v14SurfaceF(int x, int z) const {
+  const int x0 = x & ~3, z0 = z & ~3;
+  const double fx = (x - x0) / 4.0, fz = (z - z0) / 4.0;
+  const double a = v14Corner(x0, z0), b2 = v14Corner(x0 + 4, z0), c2 = v14Corner(x0, z0 + 4), d2 = v14Corner(x0 + 4, z0 + 4);
+  return (a * (1 - fx) + b2 * fx) * (1 - fz) + (c2 * (1 - fx) + d2 * fx) * fz;
 }
 bool OverworldGen::deepStructs() const { return deep_ && v21; }
 double OverworldGen::debugDensity(int x, int y, int z) const { return vg_ ? vg_->eval(vSloped, x, y - 1, z) : 0; }
@@ -466,11 +473,16 @@ SurfaceMat OverworldGen::surface(const OwColumn& c, int wx, int wz) const {
 // across, 8 up) and blended between them; a structure's levelling draws it to its ground. Solid is stone (our rock layers),
 // its surface the biome's ground (and ledges and overhangs that see the sky); air at or under the sea above the land is
 // water. The columns are updated to the land as built (the trees, decoration and structures go on what's there).
+// (what fillV14 worked from, kept for a Smooth world's land: v14LandField, on the same thread, for the same chunk)
+namespace { struct V14Kept { std::vector<double> lat; int plan[256]; int cx = 0, cz = 0; }; thread_local V14Kept t_v14; }
+
 void OverworldGen::fillV14(GenBuf& b, OwColumn* cols, int cx, int cz) const {
   const DensityGraph& g = *vg_;
   const int bx = cx * CS, bz = cz * CS;
   constexpr int NY = DIM_H / 8 + 1;
-  static thread_local std::vector<double> lat; lat.assign(5 * 5 * NY, -1);
+  std::vector<double>& lat = t_v14.lat; lat.assign(5 * 5 * NY, -1);
+  t_v14.cx = cx; t_v14.cz = cz;
+  for (int i = 0; i < 256; i++) t_v14.plan[i] = std::clamp(cols[i].H, 1, DIM_H - 2);
   int hmax = 0; for (int i = 0; i < 256; i++) hmax = std::max(hmax, cols[i].H);
   const int jmax = std::min(NY - 1, hmax / 8 + 2);   // (above the highest ground here it's all air: no need to ask)
   for (int k = 0; k < 5; k++) for (int i = 0; i < 5; i++) for (int j = 0; j <= jmax; j++)
@@ -774,7 +786,43 @@ void OverworldGen::generate(Chunk& ch) {
   if (!deepStructs()) carveDeep(b, ch.cx, ch.cz);   // (a deep world, 21: in Underworld 1, generateDeep) (before the structures: run after, it ate into anything built down there — stone to slate, sculk and caves)
   structures.build(b, ch, 0, deepStructs() ? 0 : 1);   // (a deep world: row 0 is the imported data's -1, not bedrock: what runs down through it is built)
   if (!wtype.empty() && wtype != "default" && wtype != "large_biomes") worldTypePass(b, cols, ch.cx, ch.cz);
+  if (v14 && b.landOn) v14LandField(b, ch.cx, ch.cz);
   b.store(ch);
+}
+
+// A Smooth world's land, the shape fillV14 made it from: the top at the height the land was planned at, before it was
+// rounded to the block (bilinear between its 4-block corners: a one-block rise over a flat is a slope a quarter of a block
+// a column), and below it the caves from the land's density, its value over its slope as a distance. Where a structure
+// levelled the land the planned (whole) height stands. The blocks still win (gen/land_density.h).
+void OverworldGen::v14LandField(GenBuf& b, int cx, int cz) const {
+  if (t_v14.cx != cx || t_v14.cz != cz || t_v14.lat.empty()) return;   // (not this chunk's: the estimate does)
+  constexpr int NY = DIM_H / 8 + 1;
+  std::array<float, 256> top;
+  for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+    const double hc = v14SurfaceF(cx * CS + x, cz * CS + z);
+    const int plan = t_v14.plan[z * 16 + x];
+    top[z * 16 + x] = (float)(plan == (int)std::lround(hc) ? hc : plan);
+  }
+  std::vector<double> lat = t_v14.lat;
+  b.landField = [top, lat](int x, int y, int z) -> float {
+    const float h = top[z * 16 + x];
+    const float ftop = (y + 0.5f) - (h + 1.f);
+    if (ftop > 1.5f) return ftop;   // (over the planned top: open, whatever the density says)
+    auto dAt = [&](int xx, int yy, int zz) {
+      xx = std::clamp(xx, 0, 15); zz = std::clamp(zz, 0, 15); yy = std::clamp(yy, 0, DIM_H - 1);
+      const int i0 = xx >> 2, k0 = zz >> 2, j0 = yy >> 3; const double fx = (xx & 3) / 4.0, fz = (zz & 3) / 4.0, fy = (yy & 7) / 8.0;
+      auto L = [&](int di, int dj, int dk) { return lat[((k0 + dk) * 5 + (i0 + di)) * NY + std::min(NY - 1, j0 + dj)]; };
+      const double c00 = L(0, 0, 0) + (L(1, 0, 0) - L(0, 0, 0)) * fx, c10 = L(0, 1, 0) + (L(1, 1, 0) - L(0, 1, 0)) * fx;
+      const double c01 = L(0, 0, 1) + (L(1, 0, 1) - L(0, 0, 1)) * fx, c11 = L(0, 1, 1) + (L(1, 1, 1) - L(0, 1, 1)) * fx;
+      const double d0 = c00 + (c10 - c00) * fy, d1 = c01 + (c11 - c01) * fy;
+      return d0 + (d1 - d0) * fz;
+    };
+    const double d = dAt(x, y, z);
+    const double gx = (dAt(x + 1, y, z) - dAt(x - 1, y, z)) * 0.5, gy = (dAt(x, y + 1, z) - dAt(x, y - 1, z)) * 0.5, gz = (dAt(x, y, z + 1) - dAt(x, y, z - 1)) * 0.5;
+    const double gl = std::sqrt(gx * gx + gy * gy + gz * gz);
+    const float cave = (float)std::clamp(-d / std::max(gl, 1e-4), -8.0, 8.0);   // (density: positive inside)
+    return std::max(ftop, cave);
+  };
 }
 
 // ---- signs of the watcher: straight tunnels, sand pyramids in the sea, lone old torches --------------------

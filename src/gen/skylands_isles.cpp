@@ -235,6 +235,22 @@ void SkylandsGen::generateIsles(Chunk& ch) {
   }
   // the bronze, silver and gold dungeons are structures (gen/structures_skylands.cpp)
   structures.build(b, ch);
+  // a Smooth world's land: the islands' density as a distance (its value over its slope; gen/land_density.h)
+  if (b.landOn) {
+    std::vector<double> cc((size_t)9 * IslesNoise::CY);
+    for (int i = 0; i < 3; i++) for (int k = 0; k < 3; k++) std::copy(C[i][k], C[i][k] + IslesNoise::CY, cc.begin() + (i * 3 + k) * IslesNoise::CY);
+    b.landField = [cc, DY](int x, int y, int z) -> float {
+      auto d = [&](int xx, int yy, int zz) {
+        xx = std::clamp(xx, 0, 15); zz = std::clamp(zz, 0, 15);
+        const int ix = xx >> 3, iz = zz >> 3; const double fx = (xx & 7) / 8.0, fz = (zz & 7) / 8.0;
+        auto col = [&](int i, int k) { return cc.data() + (i * 3 + k) * IslesNoise::CY; };
+        return islesAt(col(ix, iz), col(ix + 1, iz), col(ix, iz + 1), col(ix + 1, iz + 1), fx, fz, yy - DY);
+      };
+      const double v = d(x, y, z);
+      const double gx = (d(x + 1, y, z) - d(x - 1, y, z)) * 0.5, gy = (d(x, y + 1, z) - d(x, y - 1, z)) * 0.5, gz = (d(x, y, z + 1) - d(x, y, z - 1)) * 0.5;
+      return (float)std::clamp(-v / std::max(std::sqrt(gx * gx + gy * gy + gz * gz), 1e-4), -8.0, 8.0);
+    };
+  }
   b.store(ch);
 }
 

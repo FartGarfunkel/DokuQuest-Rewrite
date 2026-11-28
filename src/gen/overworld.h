@@ -105,6 +105,8 @@ public:
   // terrain version 14 (docs/WORLDGEN_MERGE.md): the land shaped by the imported noise router (gen/density.h)
   bool v14 = false;
   int v14Surface(int x, int z) const;
+  double v14SurfaceF(int x, int z) const;   // the same, not rounded to the block (a Smooth world's land: its even slopes)
+  void v14LandField(GenBuf& b, int cx, int cz) const;   // a Smooth world: the land's own shape for this chunk (gen/land_density.h)
   int debugTopScan(int x, int z, bool finalD) const;
   double debugDensity(int x, int y, int z) const;   // (dq-gentool: the highest solid by a full scan, sloped_cheese or final_density)   // band y of the land's top here (its terrain without the caves)
 
