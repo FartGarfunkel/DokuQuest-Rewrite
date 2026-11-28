@@ -65,6 +65,7 @@ struct AudioEngine::Impl {
   Voice voices[MAXV];
   snd::Reverb room, cave;
   float roomG = 0, caveG = 0, roomT = 0, caveT = 0;
+  bool verbStop = false;   // paused or out of the world (Verb with a < 0): the halls' tails are dropped, not left to ring
   bool under = false; float uwG = 0, uwL = 0, uwR = 0;   // under water: everything muffled (no cave ring)
   struct Wind { float g = 0, target = 0, f = 420, ft = 420; snd::Biquad bp; snd::Rng r{77}; } wind;
   struct Rain { float g = 0, target = 0, f = 1400, ft = 1400; bool init = false; snd::Biquad lp, hp; snd::Rng r{91}; } rain;   // (f: the low-pass, lower under a roof)   // weather.js rain hiss (looping noise)

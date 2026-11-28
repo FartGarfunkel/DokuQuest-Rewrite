@@ -40,7 +40,7 @@ struct MusicSynth::Impl {
   void build(const AudioCmd& c, MV& v);
 };
 
-MusicSynth::MusicSynth() : m(std::make_unique<Impl>()) { m->tone.setWA("lowpass", 6500, 1); m->verb.init(2.4f, 0.3f); m->voices.reserve(128); m->waiting.reserve(512); }
+MusicSynth::MusicSynth() : m(std::make_unique<Impl>()) { m->tone.setWA("lowpass", 6500, 1); m->verb.init(2.4f, 0.3f); m->verb.width = 0.4f; m->voices.reserve(128); m->waiting.reserve(512); }
 MusicSynth::~MusicSynth() = default;
 
 void MusicSynth::command(const AudioCmd& c) {
@@ -92,7 +92,7 @@ void MusicSynth::Impl::build(const AudioCmd& c, MV& v) {
     case MI_PAD: {     // detuned saws through a slowly opening filter
       filter("lowpass", 0.5f); v.ff.set(400, 0); v.ff.lin((float)(900 + vel * 600), d * 0.5); v.ff.lin(500, d);
       v.g.set(0.0001f, 0); v.g.lin((float)(0.022 * vel), std::min(2.5, d * 0.4)); v.g.set((float)(0.022 * vel), d * 0.7); v.g.lin(0.0001f, d + 1.5);
-      osc(2, f, d + 1.6, -6); osc(2, f, d + 1.6, 5); osc(0, f / 2, d + 1.6, 0, 1.4f);
+      osc(2, f, d + 1.6, -3); osc(2, f, d + 1.6, 2); osc(0, f / 2, d + 1.6, 0, 1.4f);   // a close pair: -6/+5 cents beat like a warble when the pad is on its own
       v.end = d + 1.6; break;
     }
     case MI_BELL: {
@@ -513,7 +513,7 @@ struct Composer {
     start();
     const auto& prog = pick(M.progs);
     struct Sec { int bars; bool mel; double lh; bool vary = false; int up = 0; bool end = false; };
-    std::vector<Sec> secs = {{2, false, 0.3}, {8, true, 1}};
+    std::vector<Sec> secs = {{2, true, 0.85}, {8, true, 1}};   // melody from bar 0 (the menu used to open on the pad alone)
     Sec s3{8, true, 1, true}; s3.up = r() < 0.4 ? 7 : 0; secs.push_back(s3);
     Sec s4{4, r() < 0.5, 0.5}; s4.end = true; secs.push_back(s4);
     auto mo = motif(0.12, false);
@@ -524,6 +524,11 @@ struct Composer {
         int ch = pc + (last ? -pc : 0);
         double barT = t + b * 4;
         if (bar % 2 == 0 || last) for (int k : {0, 2, 4}) add(barT, "pad", deg(ch + k, -1), last ? 6 : 8, 0.7 + r() * 0.3);
+        if (bar == 0) {   // the tune is there from the first beat: a pad alone for two bars is the warble before the music
+          add(barT, "piano", deg(ch), 2, 0.75);
+          add(barT + 1, "piano", deg(ch + 2), 1.5, 0.62);
+          add(barT + 2.5, "piano", deg(ch + 4), 1.5, 0.7);
+        }
         if (M.drone && bar % 4 == 0) add(barT, "drone", root - 12, 16, 0.8);
         if (r() < 0.85 * S.lh) {
           const auto& pat = pick(std::vector<std::vector<int>>{{0, 4, 7, 4}, {0, 2, 4, 7}, {0, 4, 9, 7}, {0, 7, 4, 2}});

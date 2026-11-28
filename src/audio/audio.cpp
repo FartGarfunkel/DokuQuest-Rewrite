@@ -49,7 +49,10 @@ void AudioEngine::Impl::mix(float* out, int n) {
       case AudioCmd::Wind: wind.target = c.a; wind.ft = c.b; break;
       case AudioCmd::Rain: rain.target = c.a; rain.ft = 1400 - 800 * std::clamp(c.b, 0.f, 1.f); break;
       case AudioCmd::Drone: drone.target = c.a; break;
-      case AudioCmd::Verb: roomT = c.a; under = c.b < 0; caveT = std::max(0.f, c.b); break;   // b < 0: under water
+      case AudioCmd::Verb:   // b < 0: under water; a < 0: stop now (pause, the title)
+        if (c.a < 0) { roomT = caveT = 0; under = false; verbStop = true; }
+        else { roomT = c.a; under = c.b < 0; caveT = std::max(0.f, c.b); }
+        break;
       default: if (music) music->command(c); break;
     }
   }
@@ -111,6 +114,11 @@ void AudioEngine::Impl::mix(float* out, int n) {
   }
   // sound3.js: everything through one bus, with a small room and a cave on sends
   float rs = 1.f / (0.6f * SR);
+  if (verbStop) {
+    // pause, or the title after a world: drop the tail now. Letting it ring (the cave is 2.5 s) under the music on its
+    // own is a warped sound. Walking out into the open still lets the ring fade the usual way.
+    room.clear(); cave.clear(); roomG = caveG = 0; verbStop = false;
+  }
   bool verb = roomG > 1e-4f || caveG > 1e-4f || roomT > 1e-4f || caveT > 1e-4f;
   const float uwK = 0.085f;   // a one-pole low-pass near 700 Hz: the world heard through water
   for (int i = 0; i < n; i++) {

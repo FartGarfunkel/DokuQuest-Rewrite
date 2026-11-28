@@ -512,6 +512,13 @@ void Reverb::init(float t60, float dmp, int sr) {
   damp = dmp;
   outGain = (float)(std::sqrt(1.0 - (double)fb * fb) / (0.12 * std::sqrt(8.0)));
 }
+void Reverb::clear() {
+  for (int s = 0; s < 2; s++) {
+    for (auto& cb : c[s]) { std::fill(cb.b.begin(), cb.b.end(), 0.f); cb.p = 0; cb.lp = 0; }
+    for (auto& ap : a[s]) { std::fill(ap.b.begin(), ap.b.end(), 0.f); ap.p = 0; }
+  }
+  lowL = lowR = 0;
+}
 void Reverb::process(float inL, float inR, float& outL, float& outR) {
   float in[2] = {inL, inR}, out[2] = {0, 0};
   for (int s = 0; s < 2; s++) {
@@ -520,7 +527,17 @@ void Reverb::process(float inL, float inR, float& outL, float& outR) {
     for (auto& ap : a[s]) { float bo = ap.b[ap.p]; float y = -acc + bo; ap.b[ap.p] = acc + bo * 0.5f; if (++ap.p >= (int)ap.b.size()) ap.p = 0; acc = y; }
     out[s] = acc * outGain;
   }
-  outL = out[0]; outR = out[1];
+  // The two halls are different lengths, so a low tone comes out of one side upside down from the other.
+  // Between speakers that cancels straight ahead and swells off to the side: a low interference that
+  // changes as you turn. The low band is one signal, heard the same from both sides.
+  const float k = 0.0182f;   // one pole near 140 Hz
+  lowL += k * (out[0] - lowL); lowR += k * (out[1] - lowR);
+  if (lowL > -1e-20f && lowL < 1e-20f) lowL = 0;
+  if (lowR > -1e-20f && lowR < 1e-20f) lowR = 0;
+  const float low = 0.5f * (lowL + lowR);
+  float l = out[0] - lowL + low, r = out[1] - lowR + low;
+  const float mid = 0.5f * (l + r), w = width;
+  outL = mid + (l - mid) * w; outR = mid + (r - mid) * w;
 }
 
 } // namespace dq::snd

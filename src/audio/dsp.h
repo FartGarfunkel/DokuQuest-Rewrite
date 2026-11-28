@@ -103,11 +103,14 @@ std::vector<float> renderNote(int n, const std::string& mat, u32 seed);
 void fft(std::vector<float>& re, std::vector<float>& im, bool inverse);   // radix-2, in place
 struct Reverb {   // Freeverb-style: 8 combs + 4 allpasses per side, decay and damping settable
   void init(float size, float damp, int sr = SR);
+  void clear();   // silence the tail (pause, or the title after a cave): the halls are different lengths and a dying tail warbles
   void process(float inL, float inR, float& outL, float& outR);
   struct Comb { std::vector<float> b; int p = 0; float lp = 0; };
   struct AP { std::vector<float> b; int p = 0; };
   Comb c[2][8]; AP a[2][4];
   float fb = 0.84f, damp = 0.2f, outGain = 1;   // outGain: about as loud as what goes in (like WebAudio's normalised convolver)
+  float lowL = 0, lowR = 0;   // one-pole split: the low band is summed to one signal
+  float width = 1;            // 1 the full stereo hall, lower pulls the sides in (the music uses this)
 };
 
 } // namespace dq::snd
