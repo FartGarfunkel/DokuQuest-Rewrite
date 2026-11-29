@@ -675,6 +675,42 @@ static std::unordered_map<std::string, std::unique_ptr<CreatureModelGL>>& cache(
 static std::string builtFor;
 void creatureModelsReset() { cache().clear(); }
 
+// the faces of every part drawn from a picture (the resource pack's skin of this look, or the model's own picture);
+// false: none, its parts take their tiles
+static bool pictureFaces(const RigModel& M, const std::string& key, std::vector<std::array<Pic, 6>>& faces, std::vector<u8>& hidden, std::string& packUsed) {
+  bool pack = packSkin(M, key, faces, hidden, packUsed);
+  if (!M.uvTex.empty()) {   // the model's own picture: its parts' faces cut out of it by box uv
+    Img img; int w = 0, h = 0;
+    if (loadPng(dataDir() / M.uvTex, w, h, img.px) && w > 0) { img.w = w; img.h = h; }
+    if (img.ok()) for (size_t i = 0; i < M.parts.size(); i++) {
+      const RigPart& rp = M.parts[i];
+      if (!rp.uv.is_array() || rp.uv.size() < 5) continue;
+      PM b{rp.uv[0].get<int>(), rp.uv[1].get<int>(), rp.uv[2].get<int>(), rp.uv[3].get<int>(), rp.uv[4].get<int>()};
+      PMo o; o.mirror = rp.uvMirror;
+      auto F = pmFaces(b, o);
+      for (int f = 0; f < 6; f++) { Pic px; pmPatch(img, img.w / (float)M.uvTexW, F[f].reg, F[f].xf, px, false, F[f].slice); faces[i][f] = std::move(px); }
+      pack = true;
+    }
+  }
+  return pack;
+}
+
+bool creaturePartPics(const std::string& key, std::vector<std::array<std::vector<u32>, 6>>& out, std::vector<u8>& hidden) {
+  const RigModel* M = rigModel(key);
+  if (!M) return false;
+  out.assign(M->parts.size(), {}); hidden.assign(M->parts.size(), 0);
+  std::string used;
+  const bool pack = pictureFaces(*M, key, out, hidden, used);
+  const TileSet& ts = app().tiles;
+  for (size_t i = 0; i < M->parts.size(); i++) {
+    const RigPart& p = M->parts[i];
+    if (p.vox.is_object() || p.vox.is_array()) { out[i] = {}; continue; }
+    const bool packed = pack && std::any_of(out[i].begin(), out[i].end(), [](const Pic& x) { return !x.empty(); });
+    if (!packed) out[i] = tilesOf(ts, p.tex);
+  }
+  return true;
+}
+
 const CreatureModelGL* creatureModel(const std::string& key) {
   const TileSet& ts = app().tiles;
   PackFS* pk = activePack();
@@ -689,20 +725,7 @@ const CreatureModelGL* creatureModel(const std::string& key) {
   out->key = key;
   std::vector<std::array<Pic, 6>> faces(M->parts.size());
   std::vector<u8> hidden(M->parts.size(), 0);
-  bool pack = packSkin(*M, key, faces, hidden, out->packSkin);
-  if (!M->uvTex.empty()) {   // the model's own picture: its parts' faces cut out of it by box uv
-    Img img; int w = 0, h = 0;
-    if (loadPng(dataDir() / M->uvTex, w, h, img.px) && w > 0) { img.w = w; img.h = h; }
-    if (img.ok()) for (size_t i = 0; i < M->parts.size(); i++) {
-      const RigPart& rp = M->parts[i];
-      if (!rp.uv.is_array() || rp.uv.size() < 5) continue;
-      PM b{rp.uv[0].get<int>(), rp.uv[1].get<int>(), rp.uv[2].get<int>(), rp.uv[3].get<int>(), rp.uv[4].get<int>()};
-      PMo o; o.mirror = rp.uvMirror;
-      auto F = pmFaces(b, o);
-      for (int f = 0; f < 6; f++) { Pic px; pmPatch(img, img.w / (float)M->uvTexW, F[f].reg, F[f].xf, px, false, F[f].slice); faces[i][f] = std::move(px); }
-      pack = true;
-    }
-  }
+  const bool pack = pictureFaces(*M, key, faces, hidden, out->packSkin);
   for (size_t i = 0; i < M->parts.size(); i++) out->parts.push_back(std::make_unique<CreaturePartMesh>());
   for (size_t i = 0; i < M->parts.size(); i++) {
     CreaturePartMesh& pm = *out->parts[i];

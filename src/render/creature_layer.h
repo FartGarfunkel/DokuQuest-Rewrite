@@ -36,6 +36,14 @@ void registerCreatureLayers();   // idempotent
 // jitter nudges the whole figure, headTurn turns the head alone (his glitching as the boundary thins)
 class Creature;
 void drawSkinFigure(const Creature& m, vec3 pos, float yaw, World& w, const FrameCtx& f, vec3 jitter = vec3(0), float headTurn = 0);
+// the skin a creature's model makes for the shared body (its parts' own pictures laid out as a 64 x 64 skin); null: that
+// model keeps its own rig (not a person-sized biped, or it has parts the body has no place for)
+struct CharacterSpec; struct RigModel; struct SkinImage;
+std::shared_ptr<const CharacterSpec> creatureBodySpec(const std::string& key);
+// its two halves, without the game running (tools/test/lowpoly_test.cpp): can this rig wear the shared body, and the
+// skin its parts' pictures make (creaturePartPics' pictures, RigModel::parts order)
+bool creatureWearsSharedBody(const RigModel& M);
+void creatureSkinFromPics(const RigModel& M, const std::vector<std::array<std::vector<u32>, 6>>& pics, SkinImage& img);
 // the same body with the voxelRenderer already begun: base = its feet in render space (the bestiary's picture)
 void drawSkinMobBody(const Creature& m, float yaw, const mat4& base, VoxelLight L, vec4 tint, float headTurn = 0);
 // is this creature drawn from a player skin (mobs.json "skin") rather than a voxel model

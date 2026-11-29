@@ -23,6 +23,11 @@ struct CreatureModelGL {
 // The voxel model for a model key (MODEL_DEFS key: a creature type's model or variant). nullptr if unknown.
 const CreatureModelGL* creatureModel(const std::string& key);
 void creatureModelsReset();   // the tiles or the resource pack changed
+// The pictures a model's parts are drawn from, by the choice creatureModel makes (the resource pack's skin of this look,
+// the model's own picture, else its tiles): per part (RigModel::parts order) six pictures of 32 x 32 voxel colours, faces
+// +x -x top bottom back front, rows from the top; 0 = a clear texel, an empty picture = an open face. hidden = the parts
+// put away while that skin is on. false: no such model.
+bool creaturePartPics(const std::string& key, std::vector<std::array<std::vector<u32>, 6>>& out, std::vector<u8>& hidden);
 // A free-standing voxel box from a tile (fauna, projectiles): size in voxels, picture per face like a part.
 void buildTileBox(VoxelGrid& g, ivec3 n, const std::string& tile, bool glow = false);
 // A creature's head as a mob head (placed or worn): its head part and everything fixed to it (eyes, horns, fronds),
