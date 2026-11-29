@@ -16,6 +16,8 @@ uniform vec2 uLiquidY;       // (y0, y1); y1 == y0: no liquid
 uniform vec3 uSlosh;
 uniform vec4 uClip;          // cut away where dot(uClip.xyz, p) + uClip.w > 0 (render space)         // its surface's slope (x, z) as it's carried, time
 
+uniform sampler2D uSkin;     // the picture a mesh's textured planes take (face 6: a character's skin)
+
 #ifdef VERTEX
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in uint aNA;
@@ -26,7 +28,8 @@ out vec3 vRel;
 out vec3 vN;
 out float vAO;
 out vec3 vLocal;
-out float vFlat;      // 1 = a low-poly facet (face 7): the fragment stage takes the normal from the surface
+out float vFlat;      // 1 = a low-poly plane (face 6, 7): the fragment stage takes the normal from the surface
+out vec3 vUV;         // face 6: its place in uSkin (texels), z = 1
 
 const vec3 NRM[6] = vec3[6](vec3(1, 0, 0), vec3(-1, 0, 0), vec3(0, 1, 0), vec3(0, -1, 0), vec3(0, 0, 1), vec3(0, 0, -1));
 
@@ -46,6 +49,12 @@ void main() {
   vN = normalize(mat3(uModel) * NRM[fi > 5 ? 2 : fi]);
   vAO = float((aNA >> 3) & 3u) / 3.0;
   vCol = aCol;
+  vUV = vec3(0.0);
+  if (fi == 6) {   // u | v << 12 in 1/32 texel
+    ivec3 b = ivec3(aCol.rgb * 255.0 + 0.5);
+    vUV = vec3(float(b.r + (b.g & 15) * 256) / 32.0, float((b.g >> 4) + b.b * 16) / 32.0, 1.0);
+    vCol = vec4(1.0);
+  }
   vLocal = pos;
   gl_Position = uViewProj * w;
 }
@@ -58,6 +67,7 @@ in vec3 vN;
 in float vAO;
 in vec3 vLocal;
 in float vFlat;
+in vec3 vUV;
 out vec4 fragColor;
 
 void main() {
@@ -87,6 +97,11 @@ void main() {
   if ((uPass > 0.5 && uPass < 1.5 && glass) || (uPass > 1.5 && !glass)) discard;
   bool glow = a8 > 253.5 && a8 < 254.7;
   vec3 c = vCol.rgb;
+  if (vUV.z > 0.5) {   // the skin, texel for texel
+    vec4 t = texelFetch(uSkin, clamp(ivec2(floor(vUV.xy)), ivec2(0), textureSize(uSkin, 0) - 1), 0);
+    if (t.a < 0.5) discard;
+    c = t.rgb;
+  }
   float ao = mix(0.55, 1.0, vAO);
   vec3 lit;
   if (uNeutral > 0.5) {

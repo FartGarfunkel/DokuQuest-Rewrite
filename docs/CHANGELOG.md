@@ -43,8 +43,8 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - A tree you chop falls looking as it stood, not as cubes.
 
 **Characters:**
-- A new low-poly look for players, villagers and ghouls: a shaped, faceted body with a bigger head, hands and boots,
-  still painted from your skin, with hats, hair and beards in 3D. Options → Character Look switches back to the voxel look.
+- A new low-poly look for players, villagers and ghouls: a shaped body in big clean planes, painted from your
+  skin pixel for pixel, with boots, hands that have fingers and a thumb, and hats, hair and beards sculpted in 3D. Options → Character Look switches back to the voxel look.
 
 **Workshops:**
 - The smoker and blast furnace have no doors in the way of what's inside.

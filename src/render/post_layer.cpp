@@ -693,6 +693,7 @@ void main() {
   vec4 world = dqEntModel * vec4(dqEntPos, 1.0);
   dqGbRel = world.xyz - uEyeRel;
   int fn = int(dqEntNA & 7u);
+  bool dqSkin = fn == 6;   // a plane painted from the model's picture: its colour bytes are a place in it (assets/voxel.h)
   if (fn > 5) fn = 2;
   const vec3 NRM[6] = vec3[6](vec3(1.0, 0.0, 0.0), vec3(-1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), vec3(0.0, -1.0, 0.0), vec3(0.0, 0.0, 1.0), vec3(0.0, 0.0, -1.0));
   vec3 n = normalize(mat3(dqEntModel) * NRM[fn]);
@@ -700,12 +701,18 @@ void main() {
   vec3 T = abs(n.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), n));
   dqGbTangent = vec4(T, 1.0);
   dqGbUV = vec2(0.5);
-  dqGbMid = vec2(0.5);
+  vec3 dqOwn = dqEntCol.rgb;
+  if (dqSkin) {
+    ivec3 b = ivec3(dqEntCol.rgb * 255.0 + 0.5);
+    dqGbUV = vec2(float(b.r + (b.g & 15) * 256), float((b.g >> 4) + b.b * 16)) / 32.0 / vec2(64.0, 128.0);
+    dqOwn = vec3(1.0);
+  }
+  dqGbMid = dqGbUV;
   float sky = clamp(dqEntLight.x, 0.0, 1.0);
   float block = clamp(dqEntLight.y, 0.0, 1.0);
   if (dqEntCol.a < 0.999) { sky = 1.0; block = 1.0; }
   dqGbLM = vec4(block * 240.0, sky * 240.0, 0.0, 1.0);
-  vec3 tint = mix(dqEntCol.rgb, dqEntTint.rgb, clamp(dqEntTint.a, 0.0, 1.0));
+  vec3 tint = mix(dqOwn, dqEntTint.rgb, clamp(dqEntTint.a, 0.0, 1.0));
   dqGbColor = vec4(tint, 1.0);
   dqFrontColor = dqGbColor;
   dqTC[0] = vec4(dqGbUV, 0.0, 1.0);
@@ -2788,9 +2795,11 @@ private:
         DQ_LOG("shader pack: held light %d (id %d) off %d (id %d)", heldLv, heldId, heldLv2, heldId2);
       }
     }
+    int entAlbedoUnit = -1;   // where a voxel model's own picture goes (a character's skin), -1: this program samples none
     auto bindUniforms = [&](PackPass& P, bool geomDraw, bool flatAlbedo) -> bool {
       glUseProgram(P.prog);
       int unit = 0;
+      entAlbedoUnit = -1;
       bool fed = false;
       auto bindTex = [&](GLint loc, GLenum target, GLuint tex) {
         if (unit >= 31 || !tex) return;
@@ -2815,6 +2824,7 @@ private:
           if (geomDraw && (n == "tex" || n == "texture" || n == "gtexture")) {
             // Voxel models have no atlas UV. A white texel times gl_Color is the voxel's own colour.
             GLuint albedo = flatAlbedo && whiteTex ? whiteTex : (s.worldRenderer.blockAtlas() ? s.worldRenderer.blockAtlas() : blackTex);
+            if (flatAlbedo && whiteTex) entAlbedoUnit = unit;
             bindTex(loc, GL_TEXTURE_2D, albedo);
             continue;
           }
@@ -3035,6 +3045,7 @@ private:
             if (locL >= 0) glUniform2f(locL, d.sky, d.block);
             if (locT >= 0) glUniform4fv(locT, 1, &d.tint.x);
             if (d.mirrored) glFrontFace(GL_CW);
+            if (entAlbedoUnit >= 0) { glActiveTexture(GL_TEXTURE0 + entAlbedoUnit); glBindTexture(GL_TEXTURE_2D, d.tex ? d.tex : whiteTex); }
             d.mesh->draw();
             if (d.mirrored) glFrontFace(GL_CCW);
             shadowEnts++;
@@ -3115,6 +3126,7 @@ private:
               if (locL >= 0) glUniform2f(locL, d.sky, d.block);
               if (locT >= 0) glUniform4fv(locT, 1, &d.tint.x);
               if (d.mirrored) glFrontFace(GL_CW);
+              if (entAlbedoUnit >= 0) { glActiveTexture(GL_TEXTURE0 + entAlbedoUnit); glBindTexture(GL_TEXTURE_2D, d.tex ? d.tex : whiteTex); }
               d.mesh->draw();
               if (d.mirrored) glFrontFace(GL_CCW);
               drew++;
@@ -3184,6 +3196,7 @@ private:
                 if (locL >= 0) glUniform2f(locL, d.sky, d.block);
                 if (locT >= 0) glUniform4fv(locT, 1, &d.tint.x);
                 if (d.mirrored) glFrontFace(GL_CW);
+                if (entAlbedoUnit >= 0) { glActiveTexture(GL_TEXTURE0 + entAlbedoUnit); glBindTexture(GL_TEXTURE_2D, d.tex ? d.tex : whiteTex); }
                 d.mesh->draw();
                 if (d.mirrored) glFrontFace(GL_CCW);
                 drew++;
@@ -3343,6 +3356,7 @@ private:
         if (locL >= 0) glUniform2f(locL, d.sky, d.block);
         if (locT >= 0) glUniform4fv(locT, 1, &d.tint.x);
         if (d.mirrored) glFrontFace(GL_CW);
+        if (entAlbedoUnit >= 0) { glActiveTexture(GL_TEXTURE0 + entAlbedoUnit); glBindTexture(GL_TEXTURE_2D, d.tex ? d.tex : whiteTex); }
         d.mesh->draw();
         if (d.mirrored) glFrontFace(GL_CCW);
         drew++;
