@@ -86,6 +86,7 @@ private:
   void uploadLand(SecMesh& m, const std::vector<LandVertex>& v);
   void drawLand(const FrameCtx& f, bool shadow = false);
   Shader landShader;
+  bool landMatsDirty = true;   // the blocks' pictures changed: the land shader's table is made again (render/land_materials.h)
   struct Result { SectionKey k; MeshOutput out; u32 gen = 0; };
   u32 generation = 0;   // bumped by setWorld: results from the world before are dropped
   struct Shared { std::mutex mx; std::vector<Result> done; };

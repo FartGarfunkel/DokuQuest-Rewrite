@@ -1,4 +1,5 @@
 #include "render/world_renderer.h"
+#include "render/land_materials.h"
 #include "render/mesh_ctx.h"
 #include "render/tile_anim.h"
 #include "render/sky.h"
@@ -135,6 +136,7 @@ void WorldRenderer::drawLand(const FrameCtx& f, bool shadow) {
   glActiveTexture(GL_TEXTURE0 + 14); glBindTexture(GL_TEXTURE_2D_ARRAY, tintLut);
   glActiveTexture(GL_TEXTURE0);
   landShader.set("uClimate", 13); landShader.set("uTintLut", 14);
+  bindLandMaterials(landShader, 11, landMatsDirty); landMatsDirty = false;
   if (!shadow) worldFxBind(landShader, f, 0);
   const GLint ol = landShader.loc("uOrigin");
   for (auto& v : visible) {
@@ -170,6 +172,7 @@ void WorldRenderer::setPackGeometry(bool on) {
 }
 
 void WorldRenderer::rebuildAtlas(const TileSet& ts) {
+  landMatsDirty = true;
   if (atlasTex) { glDeleteTextures(1, &atlasTex); atlasTex = 0; }
   atlasGridN = 1; atlasTile = std::max(1, ts.size);
   const size_t need = (size_t)ts.count * (size_t)ts.size * (size_t)ts.size * 4;

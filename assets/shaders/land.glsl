@@ -1,15 +1,16 @@
-// land.glsl — a Smooth world's land surface (render/land_mesh.h): triangles with real normals, lit and fogged as the
-// block faces round it are (chunk.glsl). Each triangle carries its three corners' blocks; this first version shades
-// them plainly (the pack's pictures come next).
+// land.glsl — a Smooth world's land surface (render/land_mesh.h): triangles with real normals, painted with the pack's
+// pictures of each corner's ground block (render/land_materials.h): projected from three sides in world space, one block
+// to a picture, the top picture on the flats and the block's underside (grass: its dirt) on slopes and cliffs, blended
+// between the three blocks of the triangle; the climate's tint on grass; lit, shaded and fogged as the block faces round
+// it are (chunk.glsl). GLSL 330 and ES 3.00.
 #include "common.glsl"
 
 #ifdef VERTEX
 layout(location = 0) in vec3 aPos;      // section-relative
-layout(location = 1) in vec4 aNrm;      // normal (xyz), corner / 127 (w)
+layout(location = 1) in vec4 aNrm;      // normal (xyz); w unused
 layout(location = 2) in uvec3 aMat;     // the triangle's three corners' blocks
-layout(location = 3) in uvec3 aTint;    // temperature, humidity, tint kind
+layout(location = 3) in uvec3 aTint;    // temperature, humidity, tint kind (of this corner's block)
 layout(location = 4) in uint aLit;      // sun RGB then block RGB, 5 bits each
-uniform sampler2DArray uClimate;
 uniform sampler2DArray uTintLut;
 uniform vec3 uOrigin;
 uniform mat4 uViewProj;
@@ -19,7 +20,9 @@ out vec3 vWorld;
 out vec3 vN;
 out vec3 vSun;
 out vec3 vBlock;
-out vec3 vTint;
+out vec3 vGrass;                        // the climate's grass tint here
+out vec3 vW;                            // the triangle's corner weights
+flat out uvec3 vMat;
 void main() {
   vec3 rel = uOrigin + aPos;
   vRel = rel;
@@ -27,9 +30,10 @@ void main() {
   vN = aNrm.xyz;
   vSun = vec3(float((aLit >> 25u) & 31u), float((aLit >> 20u) & 31u), float((aLit >> 15u) & 31u));
   vBlock = vec3(float((aLit >> 10u) & 31u), float((aLit >> 5u) & 31u), float(aLit & 31u));
-  vec3 tint = vec3(1.0);
-  if (aTint.z > 0u && aTint.z < 3u) tint = textureLod(uTintLut, vec3((vec2(aTint.xy) + 0.5) / 256.0, float(aTint.z - 1u)), 0.0).rgb;
-  vTint = tint;
+  vGrass = textureLod(uTintLut, vec3((vec2(aTint.xy) + 0.5) / 256.0, 0.0), 0.0).rgb;
+  int corner = gl_VertexID % 3;   // (3 vertices to a triangle, in order)
+  vW = vec3(corner == 0 ? 1.0 : 0.0, corner == 1 ? 1.0 : 0.0, corner == 2 ? 1.0 : 0.0);
+  vMat = aMat;
   gl_Position = uViewProj * vec4(rel, 1.0);
 }
 #endif
@@ -37,19 +41,57 @@ void main() {
 #ifdef FRAGMENT
 uniform vec3 uCamFrac;
 uniform int uShadowPass;
+uniform highp usampler2D uLandMats;     // per block: top picture, underside picture, tint kind, flags
 in vec3 vRel;
 in vec3 vWorld;
 in vec3 vN;
 in vec3 vSun;
 in vec3 vBlock;
-in vec3 vTint;
+in vec3 vGrass;
+in vec3 vW;
+flat in uvec3 vMat;
 out vec4 fragColor;
+
+// one block's colour here: its pictures projected along x, y and z, mixed by how much the surface faces each way
+vec3 landColour(uint id, vec3 bw, float steep, vec3 p, vec3 dpx, vec3 dpy) {
+  uvec4 m = texelFetch(uLandMats, ivec2(int(id & 63u), int(id >> 6u)), 0);
+  float top = float(m.x), side = float(m.y);
+  // (the pictures' v runs down: up the world is up the picture)
+  vec4 cx = tileColorGrad(fract(vec2(p.z, -p.y)), side, vec2(dpx.z, -dpx.y), vec2(dpy.z, -dpy.y));
+  vec4 cz = tileColorGrad(fract(vec2(p.x, -p.y)), side, vec2(dpx.x, -dpx.y), vec2(dpy.x, -dpy.y));
+  vec4 cyT = tileColorGrad(fract(p.xz), top, dpx.xz, dpy.xz);
+  vec4 cyS = tileColorGrad(fract(p.xz), side, dpx.xz, dpy.xz);
+  vec4 cy = mix(cyS, cyT, steep);
+  if (m.z == 1u) {   // grass: its tint-marked pixels (alpha 253) take the climate's colour, as on the block
+    float w = clamp((1.0 - cyT.a) * 127.5, 0.0, 1.0);
+    vec3 tint = vGrass * 1.3;
+    if (uSeason.a > 0.0) tint = mix(tint, uSeason.rgb * (dot(tint, vec3(0.299, 0.587, 0.114)) * 1.6), uSeason.a);
+    cy.rgb = mix(cy.rgb, cyT.rgb * mix(vec3(1.0), tint, w), steep);
+  }
+  return cx.rgb * bw.x + cy.rgb * bw.y + cz.rgb * bw.z;
+}
+
 void main() {
   if (uShadowPass != 0) { fragColor = vec4(1.0); return; }
   vec3 N = normalize(vN);
-  vec3 base = mix(vec3(0.46, 0.43, 0.40), vTint * 0.75, smoothstep(0.55, 0.8, N.y));   // grass on the flats, rock on the steeps
-  float shade = 0.62 + 0.38 * max(dot(N, normalize(vec3(0.35, 1.0, 0.2))), 0.0);
-  vec3 c = base * shade * rgbCombine(vSun, vBlock);
+  // the projections' weights: sharpened, so a slope shows one picture over most of it
+  vec3 bw = max(abs(N) - 0.35, 0.0); bw = bw * bw; bw /= max(bw.x + bw.y + bw.z, 1e-4);
+  float steep = N.y > 0.0 ? smoothstep(0.62, 0.8, N.y) : 0.0;   // the top picture on the flats; underneath, the underside's
+  vec3 p = vWorld;
+  vec3 dpx = dFdx(p), dpy = dFdy(p);
+  // the triangle's blocks, by how near each corner is (a sharpened blend: each block over most of its own corner)
+  vec3 cw = vW * vW * vW; cw /= max(cw.x + cw.y + cw.z, 1e-4);
+  vec3 col = vec3(0.0);
+  if (vMat.x == vMat.y && vMat.y == vMat.z) col = landColour(vMat.x, bw, steep, p, dpx, dpy);
+  else {
+    col = landColour(vMat.x, bw, steep, p, dpx, dpy) * cw.x;
+    if (vMat.y == vMat.x) col += landColour(vMat.x, bw, steep, p, dpx, dpy) * cw.y; else col += landColour(vMat.y, bw, steep, p, dpx, dpy) * cw.y;
+    if (vMat.z == vMat.x) col += landColour(vMat.x, bw, steep, p, dpx, dpy) * cw.z; else col += landColour(vMat.z, bw, steep, p, dpx, dpy) * cw.z;
+  }
+  // the blocks' face shading (top 1, z sides 0.8, x sides 0.6, underneath 0.5), by how the surface faces
+  vec3 n2 = N * N;
+  float shade = n2.x * 0.6 + n2.z * 0.8 + n2.y * (N.y > 0.0 ? 1.0 : 0.5);
+  vec3 c = col * shade * rgbCombine(vSun, vBlock);
   vec3 viewVec = vRel - uCamFrac;
   c = applyFog(c, length(viewVec), viewVec);
   fragColor = vec4(DQ_GRADE(c), 1.0);

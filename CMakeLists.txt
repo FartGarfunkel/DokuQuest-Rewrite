@@ -113,6 +113,8 @@ add_test(NAME mesher COMMAND test_mesher)
 add_executable(test_land tools/test/land_test.cpp)
 target_link_libraries(test_land PRIVATE dqclient)
 add_test(NAME land COMMAND test_land)
+# the new shaders compile as GLSL ES 3.00 too (the phone's): tools/check_shader_es.sh (skipped without glslangValidator)
+add_test(NAME land_shader_es COMMAND ${CMAKE_SOURCE_DIR}/tools/check_shader_es.sh land.glsl)
 
 # every item used and every block placed/used/broken through the player controller; prints anything odd (tools/sweep.cpp)
 add_executable(dq-sweep tools/sweep.cpp)

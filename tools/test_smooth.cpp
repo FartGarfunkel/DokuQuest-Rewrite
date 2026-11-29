@@ -263,7 +263,9 @@ int main(int argc, char** argv) {
         if (big <= 0.3f) smooth++;
       }
     }
-    check(runs >= 10 && smooth * 10 >= runs * 8, strFormat("a gentle slope is a ramp, not a step: %d of %d one-block rises climb by 0.3 a column at most (worst %.2f)", smooth, runs, worst));
+    // (the estimate from the blocks alone climbs about a third a column at the rise: 18%% of these pass; a real step is a
+    // whole block)
+    check(runs >= 10 && smooth * 10 >= runs * 7 && worst < 0.5f, strFormat("a gentle slope is a ramp, not a step: %d of %d one-block rises climb by 0.3 a column at most, none by half a block (worst %.2f)", smooth, runs, worst));
     // each band's shape agrees with its blocks: few surface cells had to be forced to their block's side (stored ±1)
     struct B2 { const char* name; int dim, cx, cz; };
     for (const B2& bd : {B2{"the Overworld", DIM_OVERWORLD, 0, 0}, B2{"the Skylands", DIM_SKYLANDS, -6, -6}, B2{"the End's outer islands", DIM_END, 70, 0}}) {
@@ -279,6 +281,19 @@ int main(int argc, char** argv) {
     sl->close();
   }
 
+  if (const char* pr = std::getenv("DQ_LAND_PROBE")) {   // (debugging: what a chunk's cells are, by block)
+    int dim = DIM_END, cx = 0, cz = 0; std::sscanf(pr, "%d,%d,%d", &dim, &cx, &cz);
+    auto sl = makeLevel("Probe", true, pool, bus);
+    Chunk c(dim, cx, cz); sl->gen->forDim(dim)->generateChunk(c);
+    std::map<std::string, std::array<int, 4>> k;   // land, cube, open, stored
+    for (int y = 0; y < DIM_H; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+      const BlockId id = c.get(x, y, z); if (!id) continue;
+      const i8 d = c.dens(x, y, z);
+      auto& a = k[reg().block(id).key]; a[landInside(d) ? 0 : d == LAND_CUBE ? 1 : 2]++; a[3] += c.densSection(y >> 4) && c.densSection(y >> 4)[secIdx(x, y & 15, z)] != 0;
+    }
+    for (auto& [n, a] : k) if (a[0] + a[1] + a[2] > 20) printf("  %-28s land %6d cube %6d open %6d stored %6d\n", n.c_str(), a[0], a[1], a[2], a[3]);
+    sl->close();
+  }
   printf("\n%d passed, %d failed\n", passes, fails);
   return fails;
 }

@@ -16,7 +16,9 @@ int ChunkWriter::put(int x, int y, int z, BlockId id, u8 meta) {
   if (!in(x, z) || y < minY || y >= DIM_H) return -1;
   int i = colIdx(x - bx, y, z - bz);
   buf.blocks[i] = id; buf.meta[i] = meta; buf.coat[i] = 0;
-  buf.fixed[i] = buf.landOn && reg().tSolid[id];   // (a Smooth world: what a structure builds is a cube to the land)
+  // (a Smooth world: what a structure builds is a cube to the land; a writer on a plan with no structure behind it — the
+  // End's own lands, its moss and crystals — paints natural ground, which stays land)
+  buf.fixed[i] = buf.landOn && S.type >= 0 && reg().tSolid[id];
   ch.blockEntities.erase(i);
   return i;
 }
