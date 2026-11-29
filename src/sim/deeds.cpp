@@ -102,7 +102,7 @@ void workXp(Level& lv, Player& p, const std::string& skill, double xp) {
   if (xp <= 0 || p.dead) return;
   // a guest's copy on the host: their own game grows it (net/server_host.cpp sends them "workXp")
   if (p.ghost) { if (lv.events && !lv.isRemote()) lv.events->emit("workXp", json::array({p.name, skill, xp})); return; }
-  skillGain(lv, p, skill, xp);
+  skillGain(lv, p, skill, std::round(xp * perkWorkFactor(p, skill)));   // (Sound Work, Shared Road: sim/skills.h)
 }
 void workXpNear(Level& lv, int realm, vec3 at, float range, const std::string& skill, double xp) {
   Player* best = nullptr; float bd = range * range;

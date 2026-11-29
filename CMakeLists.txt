@@ -238,6 +238,16 @@ set_tests_properties(progression PROPERTIES RUN_SERIAL TRUE)   # (heavy: run on 
 add_executable(test_balance tools/test_balance.cpp)
 target_link_libraries(test_balance PRIVATE dqcore)
 add_test(NAME balance COMMAND test_balance)
+# The pace of progression (headless): a scripted typical hour of play, hour after hour, through the game's own experience
+# hooks; skills, talent points and perks against the design's targets. Run: build/test_pace [--report]
+add_executable(test_pace tools/test_pace.cpp)
+target_link_libraries(test_pace PRIVATE dqcore)
+add_test(NAME pace COMMAND test_pace)
+# The re-paced road, the longer trees and the gear model (headless): the curve and older saves, talent points, the trees'
+# rules, every perk of ours and every new talent, the ladder, armour's burden, attunement. Run: build/test_rpg
+add_executable(test_rpg tools/test_rpg.cpp)
+target_link_libraries(test_rpg PRIVATE dqcore)
+add_test(NAME rpg COMMAND test_rpg)
 # The End, dragons, the Deep Dark's guardian, the watcher and the story (headless). Run: build/test_endstory
 add_executable(test_endstory tools/test_endstory.cpp)
 target_link_libraries(test_endstory PRIVATE dqcore)
@@ -272,7 +282,7 @@ add_executable(test_redstone tools/test_redstone.cpp)
 target_link_libraries(test_redstone PRIVATE dqcore)
 
 # every program finds data/ and assets/ next to it
-foreach(t dokuquest dokuquest-launcher dokuquest-server dq-gentool dq-creature-test dq-sweep dq-test-gameplay test_magic test_net dq-sfx test_content test_endstory test_villagers test_village_life test_redstone test_attachments test_piles test_immersive test_fire test_metal test_materials test_world test_smooth test_trees test_life test_progression test_anim test_mesher test_land test_weather test_balance test_npc_paths test_shapes test_catchup)
+foreach(t dokuquest dokuquest-launcher dokuquest-server dq-gentool dq-creature-test dq-sweep dq-test-gameplay test_magic test_net dq-sfx test_content test_endstory test_villagers test_village_life test_redstone test_attachments test_piles test_immersive test_fire test_metal test_materials test_world test_smooth test_trees test_life test_progression test_anim test_mesher test_land test_weather test_balance test_pace test_rpg test_npc_paths test_shapes test_catchup)
   if(TARGET ${t})
     add_dependencies(${t} dq_runtime_data)
   endif()

@@ -13,7 +13,7 @@ struct ItemStack;
 
 namespace bal {
 // ---- the six stats ----------------------------------------------------------------------------------------------------
-// A point every STAT_EVERY total skill levels (14 skills, 14..1386: up to 277 points). STAT_CAP a stat: 6 x 50 = 300, so
+// A point every STAT_EVERY skill levels gained (14 skills, 14..1386: up to 274 points; a new character has none). STAT_CAP a stat: 6 x 50 = 300, so
 // every point earned up to the last skill level still has somewhere to go; per-point values are small to match.
 constexpr int STAT_EVERY = 5;
 constexpr int STAT_CAP = 50;
@@ -57,7 +57,7 @@ constexpr float DRAW_SPEED_MIN = -0.4f, DRAW_SPEED_MAX = 0.6f;
 // ---- talent attributes (skill tree nodes and gems) ----------------------------------------------------------------------
 // value = flat x flatScale + pct, clamped to [lo, hi]. flatScale 0: the flat part is used elsewhere as it is (health, armour,
 // mana, stamina, damage add their flat amount directly) and only the percentage is capped here.
-struct TalentRule { const char* attr; float flatScale, lo, hi; const char* what; bool flag = false; };   // flag: on (any amount) or off
+struct TalentRule { const char* attr; float flatScale, lo, hi; const char* what; bool flag = false; bool amount = false; };   // flag: on (any amount) or off; amount: a plain number, not a share
 inline constexpr TalentRule TALENTS[] = {
     {"damage", 0, -0.5f, 1.0f, "melee damage %"},
     {"health", 0, -0.5f, 1.0f, "max health %"},
@@ -103,7 +103,26 @@ inline constexpr TalentRule TALENTS[] = {
     {"rage", 0, 0, 0.6f, "melee damage as your health runs out (all of it at the last heart)"},
     {"venom_undead", 1, 0, 1, "your poison takes hold even on the undead", true},
     {"venom_lethal", 1, 0, 1, "your poison can kill (it doesn't stop at the last half heart)", true},
+    // the longer trees (2026-11-29): techniques that change how a fight goes
+    {"execute", 0, 0, 0.5f, "melee damage against a foe on its last legs (under EXECUTE_BELOW of its health)"},
+    {"first_strike", 0, 0, 0.5f, "damage of a blow or arrow against a foe that hasn't been hurt yet"},
+    {"backstab", 0, 0, 0.5f, "melee and arrow damage while sneaking"},
+    {"far_shot", 0, 0, 0.5f, "arrow damage from far off (PERK_EAGLE_EYE_RANGE blocks or more)"},
+    {"guard", 0, 0, 0.4f, "less of a blocked blow gets through your guard"},
+    {"parry", 0, 0, 0.5f, "the moment for a parry lasts this much longer"},
+    {"roll_cost", 0, 0, 0.4f, "a roll costs this much less stamina"},
+    {"fall_soft", 0, 0, 0.75f, "less harm from falling"},
+    {"regen", 0, 0, 1.0f, "your health comes back this much faster on its own"},
+    {"kill_heal", 1, 0, 6, "health a hostile creature's death gives you", false, true},
+    {"kill_stamina", 1, 0, 30, "stamina a hostile creature's death gives you", false, true},
+    {"kill_mana", 1, 0, 10, "mana a hostile creature's death gives you", false, true},
+    {"spell_crit", 0, 0, 0.4f, "chance a spell strikes SPELL_CRIT_MUL as hard"},
+    {"spell_cost", 0, 0, 0.4f, "spells cost this much less mana"},
+    {"mana_shield", 0, 0, 0.4f, "share of the harm you take that is paid in mana while you have it"},
+    {"burden", 0, 0, 0.6f, "armour's burden counts this much less (sim/gear_model.h)"},
 };
+constexpr float EXECUTE_BELOW = 0.3f;        // "on its last legs": this share of its health or less
+constexpr float SPELL_CRIT_MUL = 1.5f;
 // the statuses a talent's blow leaves (bleed_chance ... burn_chance): how long each lasts
 constexpr float HIT_BLEED_SECS = 4, HIT_BLEED_TICK = 1.0f;   // a heart's half each tick, through armour
 constexpr float HIT_POISON_SECS = 6, HIT_SLOW_SECS = 3, HIT_BURN_SECS = 4;
@@ -161,11 +180,40 @@ constexpr float PERK_FEAST_REGEN = 6;            // Cooking 90: seconds of Regen
 constexpr float PERK_UNBREAKABLE = 0.5f;         // Defence 90: the chance a blow doesn't wear a piece of armour
 constexpr float PERK_PATHFINDER = 0.05f;         // Exploring 30: walking and running faster (past the stats' cap)
 constexpr float PERK_WAYFARER = 0.05f;           // Exploring 90: another this much
+// experience (2026-11-29): Defence for each point of harm taken (it was 3: Defence trailed every other skill, and armour asks it now)
+constexpr double DEFENCE_XP_PER_HARM = 6;
+// ours, at 15 and 45 (sim/progression.h)
+constexpr float PERK_ORE_SENSE = 1.f / 6;        // Mining 15: ore breaks this much faster
+constexpr float PERK_CLEAN_CUT = 1.f / 6;        // Woodcutting 15: logs chop this much faster
+constexpr float PERK_SPARE_TOOL = 0.25f;         // Mining 45 / Excavation 45: the chance a block doesn't wear the pickaxe / shovel
+constexpr float PERK_KINDLING = 0.25f;           // Woodcutting 45: the chance a chopped log leaves two sticks
+constexpr float PERK_SIFTER = 0.25f;             // Excavation 15: the chance gravel also gives a flint
+constexpr float PERK_SEED_SAVER = 0.5f;          // Farming 15: the chance a ripe harvest gives a seed back
+constexpr float PERK_FARMERS_LUNCH = 1;          // Farming 45: health a ripe harvest mends
+constexpr float PERK_FISHERS_REST = 1;           // Fishing 15: health a catch mends
+constexpr float PERK_CLEAN_LINE = 0.5f;          // Fishing 45: the chance junk is cast back for another roll
+constexpr float PERK_KILL_STAMINA = 0.1f;        // Melee 15 / Archery 45: the share of your stamina a kill gives back
+constexpr float PERK_OPENING = 1.2f;             // Melee 45: a blow on an unhurt foe x this
+constexpr float PERK_QUICK_NOCK = 0.1f;          // Archery 15: the bow draws this much faster
+constexpr float PERK_BRACED = 0.2f;              // Defence 15: knockback resisted
+constexpr float PERK_WORN_IN = 0.8f;             // Defence 45: armour's burden x this (sim/gear_model.h)
+constexpr float PERK_SCRAP_SENSE = 0.1f;         // Smithing 15: the chance an ingot comes with a nugget
+constexpr float PERK_SOUND_WORK = 1.25f;         // Smithing 45: work experience at the forge, anvil and table x this
+constexpr float PERK_SECOND_HELPING = 0.1f;      // Cooking 15: the chance a cooked meal comes out double
+constexpr float PERK_KIND_HAND = 1.25f;          // Taming 15: the chance a creature takes to you x this
+constexpr float PERK_SHARED_ROAD = 2.f;          // Taming 45: riding and caring experience x this
+constexpr float PERK_MEDITATION = 2.f;           // Magic 15: mana regeneration x this, crouched and still
+constexpr float PERK_ATTUNED = 1.25f;            // Magic 45: school experience x this
+constexpr float PERK_SURE_STEP = 2;              // Exploring 15: a fall worth this much harm or less doesn't hurt
+constexpr float PERK_SECOND_SIGHT = 4;           // Exploring 45: health a discovery mends (and all your stamina)
+constexpr float PERK_APOTHECARY = 1.25f;         // Alchemy 15: healing potions x this
+constexpr float PERK_CLEAR_HEAD = 1.25f;         // Alchemy 45: mana potions x this
 } // namespace bal
 
 // ---- helpers (sim/balance.cpp) --------------------------------------------------------------------------------------------
 float talent(const Player& p, const std::string& attr);   // the capped talent value (see TALENTS)
 const bal::TalentRule* talentRule(const std::string& attr);
+int statPointsFromTotal(int totalLevel);    // a point every STAT_EVERY levels gained past the first of each skill
 int statPointsEarned(const Player& p);
 float conStamina(const Player& p);        // flat max stamina from Constitution
 float conHealth(const Player& p);         // flat max health from Constitution
@@ -205,6 +253,9 @@ float damageTakenFactor(const Player& p);          // 1 - damage reduction
 float jumpFactor(const Player& p);                 // the jump's speed x this
 float useMoveFactor(const Player& p);              // drawing a bow / shield up: speed x this
 float rageFactor(const Player& p);                 // melee damage x this (more as your health runs out)
+float meleeTechniqueFactor(const Player& p, const Entity& foe);   // execute, first strike, backstab: a melee blow x this
+float arrowTechniqueFactor(const Player& p, const Entity& foe, float dist);   // far shot, first strike, backstab: an arrow x this
+float regenFactor(const Player& p);                // the wait between a health point coming back, divided by this
 
 // creature levels
 float mobEffLevel(int lvl);   // the level its health, damage and posture scale by (soft past MOB_SOFT_LEVEL)

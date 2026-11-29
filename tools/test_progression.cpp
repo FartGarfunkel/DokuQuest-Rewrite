@@ -37,6 +37,7 @@
 #include "sim/magic_combat.h"
 #include "sim/deeds.h"
 #include "sim/skilltree.h"
+#include "sim/progression.h"
 #include "sim/balance.h"
 #include "sim/rpg.h"
 #include "sim/achievements.h"
@@ -831,9 +832,9 @@ static void deedsPlay() {
   struct RecFx : LevelFx { std::vector<std::string>* out; void message(u32, const std::string& t, const std::string&) override { out->push_back(t); } };
   auto rec = std::make_unique<RecFx>(); rec->out = &said; LevelFx* fx0 = g.lv->fx; g.lv->fx = rec.get();
   auto heard = [&](const std::string& s) { for (auto& m : said) if (m.find(s) != std::string::npos) return true; return false; };
-  // the skills' own points (a point every 3 / 5 total levels: they grow as the test goes); the deeds' come on top
-  auto baseT = [&] { return std::min(200, totalLevel(p) / 3); };
-  auto baseS = [&] { return totalLevel(p) / bal::STAT_EVERY; };
+  // the skills' own points (they grow as the test goes); the deeds' come on top
+  auto baseT = [&] { return skillTalentPoints(p); };                  // (sim/progression.h: every tenth level of a skill)
+  auto baseS = [&] { return statPointsFromTotal(totalLevel(p)); };
   CHECK(deedTalentPoints(p) == 0 && deedStatPoints(p) == 0, "a new player has no deeds' points");
   // a chapter of the story
   p.stats["vseen"] = {{"t1", 1}};

@@ -401,7 +401,7 @@ bool pathForget(Level& lv, Player& p) {
   return true;
 }
 float pathMeleeFactor(const Player& p) { return hasTal(p, "heavy") ? 1.1f : 1.f; }
-float pathBackstabFactor(const Player& p) { return p.sneaking && hasTal(p, "backstab") ? bal::ROGUE_BACKSTAB : 1.f; }
+float pathBackstabFactor(const Player& p) { return p.sneaking && hasTal(p, "backstab") ? bal::ROGUE_BACKSTAB : 1.f; }   // (the trees' backstab: sim/balance.h meleeTechniqueFactor)
 float pathArrowFactor(const Player& p, float distance) {
   float k = 1;
   if (onPath(p, "ranger")) { k *= 1.1f; if (hasTal(p, "eagle")) k *= 1.15f; if (hasTal(p, "deadeye") && distance > 20) k *= 1.5f; }

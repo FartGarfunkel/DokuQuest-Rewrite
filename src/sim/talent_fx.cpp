@@ -3,6 +3,7 @@
 #include "sim/balance.h"
 #include "sim/creature.h"
 #include "sim/magic_combat.h"
+#include "sim/magic.h"
 #include <algorithm>
 
 namespace dq {
@@ -28,6 +29,13 @@ void talentOnHit(Level& lv, Player& p, Entity& foe, float dealt, double roll) {
   if (comes("slow_chance")) c->slowT = std::max(c->slowT, HIT_SLOW_SECS);
   if (comes("burn_chance") && !c->T->fireImmune) c->burn = std::max(c->burn, HIT_BURN_SECS);
   if (const float ls = talent(p, "lifesteal"); ls > 0) combatHeal(lv, p, dealt * ls);
+}
+
+void talentOnKill(Level& lv, Player& p) {
+  if (p.dead) return;
+  if (const float h = talent(p, "kill_heal"); h > 0) combatHeal(lv, p, h);
+  if (const float s = talent(p, "kill_stamina"); s > 0) p.stamina = std::min(p.maxStamina, p.stamina + s);
+  if (const float mn = talent(p, "kill_mana"); mn > 0) { MagicState& m = magicState(lv, p); if (m.mana >= 0) m.mana = std::min(manaMax(p), m.mana + mn); }
 }
 
 } // namespace dq

@@ -3,6 +3,7 @@
 // it all, its events (itemUse for the quest board, gates and levers), the creature hooks and the chat commands.
 #include "sim/combat_rpg.h"
 #include "sim/villagers_internal.h"
+#include "sim/talent_fx.h"
 #include "sim/skills.h"
 #include "sim/rpg.h"
 #include "sim/balance.h"
@@ -551,6 +552,7 @@ static void hookDied(Level& lv, Creature& c, const DamageSrc& src) {
     for (Player* o : levelPlayers(lv)) if (o != a && o->realm == a->realm && std::hypot(o->pos.x - c.pos.x, o->pos.z - c.pos.z) < 64) questKill(lv, *o, c.type, true);
     if (auto v = villageAtPos(lv, c.realm, c.pos, 24)) npcRep(lv, *a, v->id, 1, "defend");
     if (hasTal(*a, "warlord")) a->hp = std::min(a->maxHp, a->hp + 2);
+    talentOnKill(lv, *a);   // (the trees: health, stamina and mana for a kill: sim/talent_fx.h)
   }
 }
 static bool hookUse(Level& lv, Player& p, Creature& e, bool sneaking) {

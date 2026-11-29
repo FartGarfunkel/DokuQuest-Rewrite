@@ -101,7 +101,9 @@ int main(int argc, char** argv) {
   }
 
   // ---- skills ----
-  check(skillLevel(82) == 1 && skillLevel(83) == 2 && skillLevel(101333) == 50 && skillLevel(13034431) == 99 && near(skillXpFor(99), 13034431), "skill curve: 83 -> 2, 101,333 -> 50, 13,034,431 -> 99");
+  // (2026-11-29, the re-paced road: sim/progression.h. The original's curve was 83 -> 2, 101,333 -> 50, 13,034,431 -> 99)
+  check(skillLevel(99) == 1 && skillLevel(100) == 2 && skillLevel(skillXpFor(50)) == 50 && skillLevel(skillXpFor(50) - 1) == 49 && skillLevel(2e8) == 99 && skillXpFor(99) > 1.2e6 && skillXpFor(99) < 1.3e6,
+        "skill curve: 100 -> 2, " + std::to_string((int)skillXpFor(50)) + " -> 50, " + std::to_string((int)skillXpFor(99)) + " -> 99");
   check(gearLevelOf(0) == 1 && gearLevelOf(30) == 2 && gearLevelOf(120) == 3 && gearLevelOf(1e9) == GEAR_MAX && near(gearXpFor(3), 120), "gear levels: sqrt(gx/30), max 50");
 
   // ---- enchanting (against the original) ----
@@ -329,7 +331,7 @@ int main(int argc, char** argv) {
   if (!skillTrees().empty()) {
     const SkillTree* W = nullptr; for (auto& t : skillTrees()) if (t.key == "warrior") W = &t;
     const TreeNode* start = nullptr; if (W) for (auto& n : W->nodes) if (n.start) start = &n;
-    check(W && W->nodes.size() >= 18 && W->nodes.size() <= 22, "the Knight tree is short");
+    check(W && W->nodes.size() == 40, "the Knight tree: a start, three arms of six, a sprig of three and a mastery road of four on each");
     check(start && start->id == "warrior", "Knight start id stays warrior");
     {
       int armsUp = 0;
@@ -730,16 +732,16 @@ int main(int argc, char** argv) {
       float dealt = attackEntity(*lv, p, *a);
       check(dealt > 0 && near(b->hp, bh), "without Cleave a blow touches only its target");
       setSkill("melee", 60);
-      a->hp = 40; a->invulnT = 0; b->invulnT = 0; p.attackCd = 0; bh = b->hp;
+      a->hp = a->maxHp = 400; a->invulnT = 0; b->invulnT = 0; p.attackCd = 0; bh = b->hp;   // (sturdy: Opening and a critical together passed 40 and killed it, one run in sixteen)
       dealt = attackEntity(*lv, p, *a);
       check(dealt > 0 && near(bh - b->hp, dealt / 3, 0.6), "Cleave: the foe beside your target takes a third (" + std::to_string(dealt) + " -> " + std::to_string(bh - b->hp) + ")");
       Creature* far = plain("skeleton", p.pos + vec3(8, 0, -2));
-      a->hp = 40; a->invulnT = 0; b->removed = true; p.attackCd = 0; const float fh = far->hp;
+      a->hp = a->maxHp = 400; a->invulnT = 0; b->removed = true; p.attackCd = 0; const float fh = far->hp;
       attackEntity(*lv, p, *a);
       check(near(far->hp, fh), "Cleave: ...not one across the field");
       far->removed = true;
       setSkill("melee", 90);
-      a->hp = 40; a->invulnT = 0; p.attackCd = 0; p.hp = 10;
+      a->hp = a->maxHp = 400; a->invulnT = 0; p.attackCd = 0; p.hp = 10;
       dealt = attackEntity(*lv, p, *a);
       check(dealt > 0 && near(p.hp, 10 + dealt * 0.05f, 0.01), "Bloodthirst: you heal a twentieth of the melee damage you deal (" + std::to_string(p.hp - 10) + ")");
       a->removed = true; p.hp = p.maxHp; p.inv[p.selected].clear();
@@ -777,7 +779,10 @@ int main(int argc, char** argv) {
         check(near(harm(), 8), "...only your own creatures");
         wolf->removed = true; foe->removed = true;
       }
-      check(near(tameChanceOf(p, 0.3f), 0.3f), "taming without Beast Master: the creature's chance");
+      setSkill("taming", 1);
+      check(near(tameChanceOf(p, 0.3f), 0.3f), "taming without a perk: the creature's chance");
+      setSkill("taming", 60);
+      check(near(tameChanceOf(p, 0.3f), 0.3f * bal::PERK_KIND_HAND), "Kind Hand, until Beast Master: a quarter more readily");
       setSkill("taming", 90);
       check(near(tameChanceOf(p, 0.3f), 1), "Beast Master: taming always works the first time");
       noSkills();

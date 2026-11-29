@@ -116,7 +116,8 @@ int main(int argc, char** argv) {
   {
     dress(p, 0, 99);
     const int earned = statPointsEarned(p);
-    check(earned == 14 * 99 / bal::STAT_EVERY, "all skills 99: " + std::to_string(earned) + " stat points");
+    check(earned == (14 * 99 - 14) / bal::STAT_EVERY, "all skills 99: " + std::to_string(earned) + " stat points (a point every " + std::to_string(bal::STAT_EVERY) + " levels gained)");
+    { Player fresh; check(statPointsEarned(fresh) == 0, "a new character has none"); }
     check(6 * bal::STAT_CAP >= earned, "six stats x " + std::to_string(bal::STAT_CAP) + " = " + std::to_string(6 * bal::STAT_CAP) + ": room for every point to the end");
     check(p.statCon + p.statStr + p.statAgi + p.statInt + p.statLck + p.statFoc == earned, "...all of them spent");
   }
@@ -440,7 +441,9 @@ int main(int argc, char** argv) {
     json sk = json::object(); for (auto& d : magicData().skills) sk[d.key] = 0; p.stats["skills"] = sk;
     skillGain(*lv, p, "mining", skillXpFor(5));
     check(fx.heard("Mining skill level 5!"), "a skill's level: \"Mining skill level 5!\"");
-    check(fx.heard("a talent point to spend"), "crossing a multiple of 3 total skill levels names a talent point");
+    check(!fx.heard("talent point"), "no talent point for the first few levels");
+    skillGain(*lv, p, "mining", skillXpFor(10) - skillXpFor(5));
+    check(fx.heard("Mining 10: a talent point to spend"), "a skill's tenth level names a talent point");
     skillGain(*lv, p, "melee", skillXpFor(5));
     check(fx.heard("a stat point to spend"), "...and the stat point it brings is named");
   }

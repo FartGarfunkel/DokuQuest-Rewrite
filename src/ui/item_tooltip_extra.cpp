@@ -1,6 +1,7 @@
 // ui/item_tooltip_extra.cpp — the lines enchanting.js, brewing.js and skills.js add to itemInfoHTML:
 // enchantments under the name (a book also says what each does), a potion's effects, and a tool / weapon /
 // armour piece's level with its progress bar toward the next one ("\x02<fraction>" is the bar).
+#include "sim/gear_model.h"
 #include "sim/spell_items.h"
 #include "sim/heat.h"
 #include "ui/ui.h"
@@ -46,6 +47,8 @@ void tooltipEffectLines(const ItemStack& s, std::vector<std::pair<std::string, u
 void tooltipGearLines(const ItemStack& s, std::vector<std::pair<std::string, u32>>& out) {
   if (const std::string g = gemSocketsLine(s); !g.empty()) out.push_back({g, 0x7fe0c8});   // (gem sockets: sim/spell_items.h)
   if (const std::string r = gearRollLine(s); !r.empty()) out.push_back({r, 0xc9b6ff});   // a found piece's rolled boon and drawback
+  if (const std::string k = gearAskLine(s); !k.empty()) out.push_back({k, 0xe8c060});     // the skill its rung asks (sim/gear_model.h)
+  if (const std::string w = gearWeightLine(s); !w.empty()) out.push_back({w, 0x9aa4b0});  // armour's weight, or a robe's none
   if (isScroll(s)) { const int r = s.tag.value("rank", 1); out.push_back({std::string(spellRarityName(r)) + " scroll \xC2\xB7 one cast, no staff or mana", spellRarityColor(r)}); }
   if (bookSlots(s.id)) { for (auto& [k, r] : bookSpells(s)) out.push_back({spellLabel(k, r), spellRarityColor(r)}); out.push_back({std::to_string(bookSpells(s).size()) + " of " + std::to_string(bookSlots(s.id)) + " slots written", TD}); }
   const ItemDef* d = s.def();

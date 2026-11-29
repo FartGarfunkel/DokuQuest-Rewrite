@@ -383,7 +383,7 @@ void PlayerController::breathe(float dt) {
   } else { p.air = std::min(AIR_MAX, p.air + dt * 6); p.drownT = 0; }
   // slow healing, half a heart every four seconds once you've been safe for a while
   if (rule(lv, "naturalRegen") && !p.dead && p.hp < p.maxHp && gameClock(lv) - p.lastHurtT > 8) {
-    if ((p.regenTimer += dt) > 4) { p.regenTimer = 0; p.heal(1); }
+    if ((p.regenTimer += dt) > 4 / regenFactor(p)) { p.regenTimer = 0; p.heal(1); }   // (1 HP / 4 s; the trees' regen talents shorten the wait)
   }
 }
 
@@ -758,7 +758,7 @@ void PlayerController::breakBlock(int x, int y, int z) {
   if (!p.creative() && bhas(id, BF::IsLeaves) && immersive(lv) && rnd() < LEAF_STICK_CHANCE) dropItem(lv, p.realm, ItemStack("stick", 1), c, true, (const vec3*)nullptr);   // immersive: sticks from leaves
   if (harvest && b.num("xp") > 0) { vec3 at(x + 0.5f, y + 0.8f, z + 0.5f); grantXP(lv, p, (int)b.num("xp"), &at); }
   if (!p.creative()) onBlockBroken(lv, p, x, y, z, b, meta, harvest, placed);   // the gathering skills, their luck and perks (sim/skills.h)
-  wearHeld(lv, p, b.hardness > 0 && !(bhas(id, BF::IsLog) && woodcuttingSavesWear(p)) ? 1 : 0);   // (Heartwood: a log spares the axe half the time)
+  wearHeld(lv, p, b.hardness > 0 && !(bhas(id, BF::IsLog) && woodcuttingSavesWear(p)) && !toolSavesWear(p, b) ? 1 : 0);   // (Heartwood: a log spares the axe half the time)
   p.stats["blocksMined"] = p.stats.value("blocksMined", 0) + 1;
 }
 
@@ -1309,6 +1309,7 @@ bool PlayerController::eatFood(ItemStack& held, const ItemDef& def, bool repeat)
   if (--held.n <= 0) held.clear();
   p.eatAnim = EAT_ANIM; sfxUi(lv, p, "eat"); sfxUi(lv, p, "heal");
   p.foodCd = FOOD_CD * foodWaitFactor(p);   // (Quick Bite)
+  perkOnEat(lv, p);   // (Warm Belly)
   if (const float rg = feastRegenSecs(p); rg > 0) giveEffect(lv, p, "regen", rg);   // (Feast: sim/skills.h)
   vec3 L = lookVector(p.yaw, p.pitch);
   burst(lv, p.pos + vec3(L.x * 0.4f, p.eye - 0.25f, L.z * 0.4f), icon, 8, 0.6f);
@@ -1406,7 +1407,8 @@ public:
           Entity* o = owner ? lv.entity(owner) : nullptr;
           // the Ranger's path (Eagle Eye, Deadeye at range, Poisoned Tips: sim/villager_quests.cpp)
           float pk = o && o->isPlayer() ? pathArrowFactor(*static_cast<Player*>(o), glm::distance(o->pos, e->pos)) : 1.f;
-          if (o && o->isPlayer()) pk *= skillHitFactor(*static_cast<Player*>(o), "archery", ItemStack()) * archeryRangeFactor(*static_cast<Player*>(o), glm::distance(o->pos, e->pos));   // the Archery skill, Eagle Eye (sim/skills.h)
+          if (o && o->isPlayer()) pk *= skillHitFactor(*static_cast<Player*>(o), "archery", ItemStack()) * archeryRangeFactor(*static_cast<Player*>(o), glm::distance(o->pos, e->pos))
+                                         * arrowTechniqueFactor(*static_cast<Player*>(o), *e, glm::distance(o->pos, e->pos));   // the Archery skill, Eagle Eye (sim/skills.h)
           const float hp0 = e->hp;
           float dealt = damageEntity(lv, *e, std::max(1.f, std::round(data.value("damage", 3.0f) * pk * speed / 30)), src);
           if (dealt <= 0 && (e->type == "wither" || e->type == "wither_storm") && e->hp > 0) {

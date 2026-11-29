@@ -4,6 +4,7 @@
 #include "sim/player.h"
 #include "sim/skills.h"
 #include "sim/deeds.h"
+#include "sim/progression.h"
 #include "common/fs.h"
 #include <algorithm>
 #include <unordered_map>
@@ -44,14 +45,21 @@ static const json& learnt(const Player& p) {
   static const json none = json::array();
   return p.stats.contains("tree") && p.stats["tree"].is_object() && p.stats["tree"].contains("nodes") && p.stats["tree"]["nodes"].is_array() ? p.stats["tree"]["nodes"] : none;
 }
-// a point every 3 levels (at most 200), and the deeds' (sim/deeds.h); the start of your Path's tree costs none
-int treePointsEarned(const Player& p) { return std::min(200, totalLevel(p) / 3) + deedTalentPoints(p); }
+// a point at every tenth level of each skill (sim/progression.h), the deeds' (sim/deeds.h), and an older save's own;
+// the start of your Path's tree costs none
+int treePointsEarned(const Player& p) { return skillTalentPoints(p) + deedTalentPoints(p) + legacyTalentPoints(p); }
 int treePointsSpent(const Player& p) { return std::max(0, (int)learnt(p).size() - treeFreeNodes(p)); }
 bool treeHas(const Player& p, const std::string& id) { for (auto& x : learnt(p)) if (x == id) return true; return false; }
 
+int treeLearntIn(const Player& p, const SkillTree& t) {
+  int n = 0;
+  for (const TreeNode& o : t.nodes) if (treeHas(p, o.id)) n++;
+  return n;
+}
+
 std::string treeWhyNot(const Player& p, const SkillTree& t, const TreeNode& n) {
   if (treeHas(p, n.id)) return "Learnt";
-  if (treePointsSpent(p) >= treePointsEarned(p) && !treeStartFree(p, t, n)) return "No points left (a point every 3 levels of your skills, and your deeds)";
+  if (treePointsSpent(p) >= treePointsEarned(p) && !treeStartFree(p, t, n)) return "No points left (a point at every tenth level of a skill, and for your deeds)";
   // joined to one you have: its own links, or a node you have that links (or leads one-way) to it
   bool joined = n.start;
   for (const std::string& l : n.links) if (treeHas(p, l)) joined = true;
@@ -61,14 +69,24 @@ std::string treeWhyNot(const Player& p, const SkillTree& t, const TreeNode& n) {
     if (joined) break;
   }
   if (!joined) return n.start ? "" : "Not joined to anything you've learnt";
-  // only one tree's start: a class
-  if (n.start) for (const SkillTree& o : skillTrees()) if (o.key != t.key) for (const TreeNode& s : o.nodes) if (s.start && treeHas(p, s.id)) return "You follow the " + o.name + "'s way (reset to change)";
-  // the tree's limits: so many of a tag
+  // one tree at a time: another's start opens once you have gone far along every tree you began
+  if (n.start) for (const SkillTree& o : skillTrees()) if (o.key != t.key) for (const TreeNode& s : o.nodes) if (s.start && treeHas(p, s.id)) {
+    const int far = treeLearntIn(p, o);
+    if (far < TREE_SECOND_PATH_AT)
+      return "You follow the " + o.name + "'s way: another opens once " + std::to_string(TREE_SECOND_PATH_AT) + " of its nodes are learnt (you have " + std::to_string(far) + ")";
+  }
+  // the tree's limits: so many of a tag. A number is a plain cap; a list [0, 20, 32] opens the first at once, the second
+  // once 20 of this tree's nodes are learnt, the third at 32
   for (const std::string& tag : n.tags) {
-    if (!t.limits.contains(tag) || !t.limits[tag].is_number()) continue;
+    if (!t.limits.contains(tag)) continue;
+    const json& L = t.limits[tag];
+    if (!L.is_number() && !L.is_array()) continue;
     int have = 0;
     for (const TreeNode& o : t.nodes) if (treeHas(p, o.id) && std::find(o.tags.begin(), o.tags.end(), tag) != o.tags.end()) have++;
-    if (have >= t.limits[tag].get<int>()) return "You have all the " + tag + " you can";
+    if (L.is_number()) { if (have >= L.get<int>()) return "You have all the " + tag + " you can"; continue; }
+    if (have >= (int)L.size()) return "You have all the " + tag + " you can";
+    const int need = L[have].is_number() ? L[have].get<int>() : 0, got = treeLearntIn(p, t);
+    if (got < need) return "Another " + tag + " opens once " + std::to_string(need) + " of this tree are learnt (you have " + std::to_string(got) + ")";
   }
   return "";
 }
@@ -100,7 +118,12 @@ bool treeLearn(Player& p, const std::string& tree, const std::string& id) {
   }
   return false;
 }
-void treeReset(Player& p) { p.stats["tree"] = json{{"nodes", json::array()}}; p.recalcMax(); }
+void treeReset(Player& p) {
+  const int legacy = legacyTalentPoints(p);   // (an older save's points are its own: starting over gives them back like the rest)
+  p.stats["tree"] = json{{"nodes", json::array()}};
+  if (legacy > 0) p.stats["tree"]["legacy"] = legacy;
+  p.recalcMax();
+}
 std::string treeNodeGainLine(const TreeNode& n) { return n.title.empty() ? "Learnt" : n.title; }
 
 static float sumAttr(const Player& p, const std::string& attr, bool pct) {

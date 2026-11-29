@@ -20,6 +20,8 @@
 #include "sim/magic.h"
 #include "common/noise.h"
 #include "sim/deeds.h"
+#include "sim/progression.h"
+#include "sim/gear_model.h"
 #include "sim/combat_rpg.h"
 #include <imgui.h>
 #include <algorithm>
@@ -79,6 +81,13 @@ public:
       ImGui::TextWrapped("No skill trees here: none have been brought in.");
       ImGui::PopItemFlag(); ui::bookPagesEnd(); return;
     }
+    if (frames <= 1 && !picked) {   // open on your own tree: the one you began, else your Path's
+      picked = true;
+      const std::string own = treeOfPath(playerPathKey(*p));
+      int best = -1, most = 0;
+      for (int i = 0; i < (int)trees.size(); i++) { const int n = treeLearntIn(*p, trees[i]); if (n > most) { most = n; best = i; } else if (most == 0 && trees[i].key == own) best = i; }
+      if (best >= 0) cur = best;
+    }
     cur = std::clamp(cur, 0, (int)trees.size() - 1);
     const SkillTree& T = trees[cur];
     ui::bookPageTitle(a, (T.name + " Tree").c_str());
@@ -87,12 +96,12 @@ public:
       const bool on = i == cur;
       if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
       const ImVec2 bp = ImGui::GetCursorScreenPos();
-      if (ImGui::SmallButton(("     " + trees[i].name + "##t").c_str())) { cur = i; sel = -1; panX = panY = 0; zone = 0; }
+      if (ImGui::SmallButton(("     " + trees[i].name + "##t").c_str())) { cur = i; sel = -1; fit = true; zone = 0; }
       const float bh = ImGui::GetItemRectSize().y;
       ui::drawGlyph(ImGui::GetWindowDrawList(), treeGlyph(trees[i].key), ImVec2(bp.x + bh * 0.62f, bp.y + bh * 0.5f), bh * 0.36f, ImGui::GetColorU32(ImGuiCol_Text));
       if (on) ImGui::PopStyleColor();
     }
-    if (a.input.pressed(Act::MenuX)) { cur = (cur + 1) % (int)trees.size(); sel = -1; panX = panY = 0; zone = 0; }
+    if (a.input.pressed(Act::MenuX)) { cur = (cur + 1) % (int)trees.size(); sel = -1; fit = true; zone = 0; }
     if (const std::string tl = treeTrainerLine(*p, T.key); !tl.empty()) ImGui::TextDisabled("%s", tl.c_str());   // its Path and who teaches it (sim/deeds.h)
     ImDrawList* dl = ImGui::GetWindowDrawList();
     // the canvas: the rest of the left page
@@ -102,13 +111,19 @@ public:
     ImGui::SetCursorScreenPos(c0);
     ImGui::InvisibleButton("##canvas", ImVec2(std::max(1.f, c1.x - c0.x), std::max(1.f, c1.y - c0.y)));
     const bool hov = ImGui::IsItemHovered();
-    if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 2)) { panX += io.MouseDelta.x / scale; panY += io.MouseDelta.y / scale; dragged = true; }
-    if (hov && io.MouseWheel != 0) scale = std::clamp(scale * (io.MouseWheel > 0 ? 1.15f : 1 / 1.15f), 0.2f * z, 3.f * z);
-    if (scale <= 0) scale = 0.75f * z;
+    if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 2)) { panX += io.MouseDelta.x / scale; panY += io.MouseDelta.y / scale; dragged = true; fit = false; }
+    if (hov && io.MouseWheel != 0) { scale = std::clamp(scale * (io.MouseWheel > 0 ? 1.15f : 1 / 1.15f), 0.2f * z, 3.f * z); fit = false; }
+    if (fit || scale <= 0) {   // a tree as first shown: all of it on the page (the arms are long now), until you move or zoom it
+      float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+      for (const TreeNode& n : T.nodes) { x0 = std::min(x0, n.x); x1 = std::max(x1, n.x); y0 = std::min(y0, n.y); y1 = std::max(y1, n.y); }
+      const float w = std::max(1.f, x1 - x0) + 120, h = std::max(1.f, y1 - y0) + 120;   // (room for the rims, and for the pad's pick not to sit on the edge)
+      scale = std::clamp(std::min((c1.x - c0.x) / w, (c1.y - c0.y) / h), 0.2f * z, 3.f * z);
+      panX = -(x0 + x1) / 2; panY = -(y0 + y1) / 2;
+    }
     { vec2 ls(0); for (auto& pd : a.input.pads()) if (glm::length(pd.lstick) > glm::length(ls)) ls = pd.lstick;   // (the left stick pans, the right zooms)
-      if (glm::length(ls) > 0.2f) { panX -= ls.x * 600 * io.DeltaTime / scale; panY -= ls.y * 600 * io.DeltaTime / scale; }
+      if (glm::length(ls) > 0.2f) { panX -= ls.x * 600 * io.DeltaTime / scale; panY -= ls.y * 600 * io.DeltaTime / scale; fit = false; }
       vec2 rs(0); for (auto& pd : a.input.pads()) if (std::fabs(pd.rstick.y) > std::fabs(rs.y)) rs = pd.rstick;
-      if (std::fabs(rs.y) > 0.3f) scale = std::clamp(scale * (1 - rs.y * io.DeltaTime * 1.5f), 0.2f * z, 3.f * z); }
+      if (std::fabs(rs.y) > 0.3f) { scale = std::clamp(scale * (1 - rs.y * io.DeltaTime * 1.5f), 0.2f * z, 3.f * z); fit = false; } }
     const ImVec2 mid((c0.x + c1.x) / 2, (c0.y + c1.y) / 2);
     auto at = [&](const TreeNode& n) { return ImVec2(mid.x + (n.x + panX) * scale, mid.y + (n.y + panY) * scale); };
     // links, in ink: the learnt road gilded
@@ -141,6 +156,7 @@ public:
     }
     dl->PopClipRect();
     auto step = [&](float ux, float uy) -> bool {   // the d-pad: the nearest node that way from the picked one (or the middle)
+      if (sel < 0) { for (int i = 0; i < (int)T.nodes.size(); i++) if (T.nodes[i].start) { sel = i; return true; } }   // (the first press: the tree's start)
       const ImVec2 from = sel >= 0 ? at(T.nodes[sel]) : mid;
       int best = -1; float bd = 1e9f;
       for (int i = 0; i < (int)T.nodes.size(); i++) {
@@ -150,7 +166,7 @@ public:
         const float d = along + 2.5f * std::fabs(dx * uy - dy * ux);
         if (d < bd) { bd = d; best = i; }
       }
-      if (best >= 0) { sel = best; const ImVec2 q = at(T.nodes[sel]); if (q.x < c0.x + 40 || q.x > c1.x - 40 || q.y < c0.y + 40 || q.y > c1.y - 40) { panX = -T.nodes[sel].x; panY = -T.nodes[sel].y; } }
+      if (best >= 0) { sel = best; const ImVec2 q = at(T.nodes[sel]); if (q.x < c0.x + 12 * z || q.x > c1.x - 12 * z || q.y < c0.y + 12 * z || q.y > c1.y - 12 * z) { panX = -T.nodes[sel].x; panY = -T.nodes[sel].y; fit = false; } }
       return best >= 0;
     };
     const int NSTAT = 6;   // the six stats, then the reset (index NSTAT: in creative; otherwise a Shrine of Renewal does it, sim/village_life.h)
@@ -179,6 +195,7 @@ public:
     ui::bookPagesRight("##skilltree-r");
     ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
     ui::bookPageTitle(a, "Your Path");
+    ImGui::PushTextWrapPos(0);   // (every line of this page folds at its edge: a line running past it let the page slide sideways under the d-pad)
     if (show >= 0) {
       const TreeNode& n = T.nodes[show];
       const std::string why = treeWhyNot(*p, T, n);
@@ -196,7 +213,16 @@ public:
     ImGui::Text("Tree points: %d of %d", earned - spent, earned);
     if (deedT > 0) { ImGui::SameLine(); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ui::ink::good), "(from your deeds: %d)", deedT); }
     ImGui::TextDisabled("Creatures measure you at Lv %d", playerCombatLevel(*p));
-    ImGui::TextDisabled("A point every 3 levels of your skills, and for your deeds");
+    ImGui::TextDisabled("Every tenth level of a skill: a point. Deeds too");
+    { // how far along this tree, and what that opens (sim/skilltree.h)
+      const int in = treeLearntIn(*p, T), all = (int)T.nodes.size();
+      int caps = 0; for (const TreeNode& n : T.nodes) if (treeHas(*p, n.id)) for (auto& tg : n.tags) if (tg == "Keystone") caps++;
+      std::string next;
+      if (T.limits.contains("Keystone") && T.limits["Keystone"].is_array() && caps < (int)T.limits["Keystone"].size() && caps > 0)
+        next = " \xC2\xB7 capstone " + std::to_string(caps + 1) + " at " + std::to_string(T.limits["Keystone"][caps].get<int>());
+      ImGui::TextDisabled("%s", ("This tree: " + std::to_string(in) + " of " + std::to_string(all) + next + (in > 0 && in < TREE_SECOND_PATH_AT ? " \xC2\xB7 another tree at " + std::to_string(TREE_SECOND_PATH_AT) : "")).c_str());
+    }
+    if (const int legacy = legacyTalentPoints(*p); legacy > 0) ImGui::TextDisabled("(%d kept from before the road was re-paced)", legacy);
     if (!p->creative()) ImGui::TextDisabled("To learn again: a Shrine of Renewal, in any village square");
     else {   // (creative: the pad's reset, picked last on this page, and a second A within a few seconds, so a stray press costs nothing)
       const bool on = zone == 1 && statSel == NSTAT;
@@ -209,7 +235,7 @@ public:
     ImGui::Separator();
     ImGui::Text("Stat points: %d", p->statPoints);
     if (const int deedS = deedStatPoints(*p); deedS > 0) { ImGui::SameLine(); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ui::ink::good), "(from your deeds: %d)", deedS); }
-    ImGui::TextDisabled("A point every %d levels of your skills, up to %d a stat", bal::STAT_EVERY, bal::STAT_CAP);
+    ImGui::TextDisabled("Every %d skill levels: a point (%d a stat at most)", bal::STAT_EVERY, bal::STAT_CAP);
     struct S { const char* name; int* v; std::string what; ui::Glyph g; };
     auto pc = [](float f) { return std::to_string((int)std::lround(f * 100)) + "%"; };
     using namespace bal;
@@ -258,15 +284,19 @@ public:
       const float v = talent(*p, r.attr);
       std::string name = r.attr; std::replace(name.begin(), name.end(), '_', ' ');
       if (r.flag) ImGui::Text("%s%s", name.c_str(), v > 0 ? "" : " (none)");
+      else if (r.amount) ImGui::Text("%s +%g%s", name.c_str(), v, v >= r.hi ? " (capped)" : "");   // (a plain number: health, stamina or mana a kill)
       else ImGui::Text("%s %s%s", name.c_str(), std::string(r.attr) == "step" ? strFormat("+%.2f", v).c_str() : ((v >= 0 ? "+" : "") + std::to_string((int)std::lround(v * 100)) + "%").c_str(), v >= r.hi || v <= r.lo ? " (capped)" : "");
       if (ImGui::IsItemHovered()) ui::setTooltip("%s", r.what);
     }
     for (const std::string& k : treeGrants(*p, "grant_spell.")) if (const SpellDef* S = magicData().spell(k)) { any++; ImGui::Text("spell: %s", S->name.c_str()); }
     if (!any) ImGui::TextDisabled("Nothing yet");
+    if (const std::string bl = burdenLine(*p); !bl.empty()) { ImGui::Separator(); ImGui::TextDisabled("%s", bl.c_str()); }   // (sim/gear_model.h)
+    ImGui::PopTextWrapPos();
     ImGui::PopItemFlag();
     ui::bookPagesEnd();
   }
-  bool want = false, dragged = false; int frames = 0, cur = 0, sel = -1;
+  bool want = false, dragged = false, fit = true; int frames = 0, cur = 0, sel = -1;
+  bool picked = false;
   int zone = 0, statSel = 0;   // the pad's page: 0 the tree, 1 your stats (statSel: a stat, or 6 the reset)
   float resetAsk = 0;          // seconds left to press A again for the reset
   float panX = 0, panY = 0, scale = 0;
