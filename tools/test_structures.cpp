@@ -349,6 +349,54 @@ static void testMineshaft() {
   check(deepFound >= 2 && deepTwo >= 1, tag + ": a deep world's mines have their lower workings too (" + std::to_string(deepTwo) + " of " + std::to_string(deepFound) + ")");
 }
 
+// ---- dungeons --------------------------------------------------------------------------------------------------------
+static void testDungeon() {
+  const std::string tag = "dungeon";
+  setWorldLayout(2, 4);
+  Site A(4242, 28, DIM_OVERWORLD);
+  const StructurePlan* S = A.nearest("dungeon");
+  check(S && S->data.value("gen", 0) == 28, tag + ": terrain 28 dresses the dungeons");
+  if (!S) return;
+  {
+    Site B(4242, 28, DIM_OVERWORLD);
+    B.chunk(55, 66);
+    const StructurePlan* S2 = B.nearest("dungeon");
+    int same = 0, n = 0;
+    if (S2) for (int k = 0; k < 6; k++) { const int cx = (S->cx >> 4) + (k % 3) - 1, cz = (S->cz >> 4) + (k / 3) * 2 - 1; n++; same += sameChunk(A.chunk(cx, cz), B.chunk(cx, cz)); }
+    check(S2 && S2->data == S->data && same == n, tag + ": the same seed makes the same dungeon (" + std::to_string(same) + " of " + std::to_string(n) + " chunks)");
+  }
+  const int entX = S->data["ent"][0].get<int>(), entZ = S->data["ent"][1].get<int>(), surf = S->data.value("surf", 0);
+  int ladders = 0, treads = 0;
+  for (int y = S->y; y <= surf; y++) for (int dz = 1; dz <= 3; dz++) for (int dx = 1; dx <= 3; dx++) {
+    const std::string& k = A.key(entX + dx, y, entZ + dz);
+    ladders += k == "ladder"; treads += k.find("stairs") != std::string::npos;
+  }
+  check(ladders == 0 && treads >= surf - S->y - 2, tag + ": the way in is a stair down the well, not a ladder (" + std::to_string(treads) + " steps)");
+  {
+    Walker W(A, S->x0 - 6, S->y - 40, S->z0 - 6, S->x1 + 6, surf + 8, S->z1 + 6);
+    check(W.start(entX, S->y, entZ) || W.start(entX - 1, S->y, entZ) || W.start(entX, S->y, entZ - 1), tag + ": the entry room has a floor");
+    W.run();
+    bool out = false;
+    for (int dz = -4; dz <= 4 && !out; dz++) for (int dx = -4; dx <= 4 && !out; dx++) for (int y = surf - 2; y <= surf + 4 && !out; y++)
+      if (std::max(std::abs(dx), std::abs(dz)) == 4) out = W.reached(entX + 2 + dx, y, entZ + 2 + dz);
+    if (!out && getenv("DQ_TEST_VERBOSE")) for (int y = S->y; y <= surf + 3; y++) {
+      printf("     y %d reached:", y);
+      for (int dz = -3; dz <= 3; dz++) for (int dx = -3; dx <= 3; dx++) if (W.reached(entX + 2 + dx, y, entZ + 2 + dz)) printf(" (%d,%d)", dx, dz);
+      printf("\n");
+    }
+    check(out, tag + ": on foot up the stair and out of the shrine onto the land");
+    const json& at = S->data["boss"]["at"];
+    check(W.reachedNear(at[0].get<int>(), at[1].get<int>(), at[2].get<int>(), 3), tag + ": and down to the keeper's hall, floor by floor");
+  }
+  {
+    Holdings H = holdingsOf(A, *S);
+    int chests = 0; for (auto& [k, n] : H.chests) if (k.rfind("d:", 0) == 0) chests += n;
+    check(chests >= 4 && H.badItems == 0 && H.badSlots == 0 && H.torn == 0, tag + ": its chests whole, real things in them (" + std::to_string(chests) + ")");
+    check(H.spawners >= 2 && H.badMobs == 0 && listedCagesMissing(A, *S) == 0, tag + ": its cages where the plan lists them (" + std::to_string(H.spawners) + ")");
+  }
+  { Site Old(4242, 27, DIM_OVERWORLD); const StructurePlan* T = Old.nearest("dungeon"); check(T && !T->data.contains("gen"), tag + ": terrain 27 keeps its ladders"); }
+}
+
 static void testOlderWorlds() {
   printf("[worlds from before terrain 28 keep their places]\n");
   static const char* GOLD[] = {
@@ -408,6 +456,7 @@ int main(int argc, char** argv) {
   if (want("old")) testOlderWorlds();
   if (want("labyrinth")) { printf("[the Labyrinth]\n"); testLabyrinth(2); testLabyrinth(1); }
   if (want("mineshaft")) { printf("[mineshafts]\n"); testMineshaft(); }
+  if (want("dungeon")) { printf("[dungeons]\n"); testDungeon(); }
   if (want("fortress")) { printf("[the Nether fortress]\n"); testFortress(2); testFortress(1); }
   printf("\n%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;
