@@ -24,6 +24,7 @@ constexpr int MASTER_OVER = 20;           // Mastered: this many levels past wha
 constexpr int MASTER_MIN = 20;            // ...or, for a piece that asks nothing, at this level
 constexpr float UNFAMILIAR_WORK = 0.85f, MASTERED_WORK = 1.10f;     // a tool's speed at its work
 constexpr float UNFAMILIAR_BLOW = 0.90f, MASTERED_BLOW = 1.05f;     // a weapon's blow
+constexpr float BLOW_SKILL = 0.14f;       // the Melee skill's own share of a blow at 99 (it was 0.20: with mastery's twentieth on top, 99 hits as hard as before)
 constexpr float UNFAMILIAR_STAFF = 0.90f, MASTERED_STAFF = 1.05f;   // a staff's power
 constexpr float UNFAMILIAR_ARMOUR = 0.05f;                          // burden added by each worn piece you aren't up to
 // burden: (armour points worn - FREE) / SPAN, 0..1 (leather 7: none; iron 15: 0.44; adamantite 25: 1)

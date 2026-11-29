@@ -237,9 +237,10 @@ int main(int argc, char** argv) {
     setSkill("archery", 45); check(near(kill("archery"), 50 + p.maxStamina * bal::PERK_KILL_STAMINA), "Hunter's Breath (Archery 45): an arrow's kill does the same");
     Entity* foe = spawnCreature(*lv, "zombie", p.realm, p.pos + vec3(3, 0, 0));
     if (foe) {
-      setSkill("melee", 44); foe->hp = foe->maxHp; const float op0 = perkMeleeOpening(p, *foe);
-      setSkill("melee", 45); const float op1 = perkMeleeOpening(p, *foe); foe->hp = foe->maxHp - 1; const float op2 = perkMeleeOpening(p, *foe);
-      check(op0 == 1 && near(op1, 1.2) && op2 == 1, "Opening (Melee 45): a blow on an unhurt foe a fifth harder, and only that one");
+      auto parry = [&] { p.stamina = 50; p.blockT = 0.01f; p.dodgeT = 0; p.data["stamIdle"] = 0; DamageSource s; s.attacker = foe->id; s.type = "mob"; const float left = combatRpgIncoming(*lv, p, 5, s); p.blockT = 0; return std::make_pair(left, p.stamina); };
+      setSkill("melee", 44); const auto pr0 = parry();
+      setSkill("melee", 45); const auto pr1 = parry();
+      check(pr0.first == 0 && pr0.second < 50 && pr1.first == 0 && near(pr1.second, 50), "Riposte (Melee 45): a parry costs no stamina (50 -> " + F(pr0.second) + " before, " + F(pr1.second) + " with it)");
       foe->removed = true;
     }
     setSkill("archery", 14); const float d0 = drawSpeedFactor(p); setSkill("archery", 15);
@@ -382,6 +383,7 @@ int main(int argc, char** argv) {
     setSkill("melee", 9); const float b9 = skillHitFactor(p, "melee", is); setSkill("melee", 10); const float b10 = skillHitFactor(p, "melee", is);
     check(near(handlingBlowFactor(p, is), 1) && b10 / b9 > 1.1f && b10 / b9 < 1.12f, "an iron sword under Melee 10 strikes a tenth softer (x" + F(b10 / b9) + " at 10)");
     setSkill("melee", 30); check(near(handlingBlowFactor(p, is), gear::MASTERED_BLOW), "mastered, a twentieth harder");
+    setSkill("melee", 99); check(near(skillHitFactor(p, "melee", is), 1.2, 0.01), "at Melee 99 a mastered blade hits a fifth harder than a novice's, as it always did (x" + F(skillHitFactor(p, "melee", is)) + ")");
     setSkill("magic", 14); const float s14 = handlingStaffFactor(p, ItemStack("ruby_staff", 1)); setSkill("magic", 15); const float s15 = handlingStaffFactor(p, ItemStack("ruby_staff", 1));
     check(near(s14, gear::UNFAMILIAR_STAFF) && s15 == 1 && handlingStaffFactor(p, ItemStack("apprentice_staff", 1)) == 1 && handlingStaffFactor(p, is) == 1, "a ruby staff under Magic 15 gives a tenth less; the apprentice's never");
     p.mode = "creative"; setSkill("mining", 1); const bool cr = gearHandling(p, ItemStack("adamantite_pickaxe", 1)) == Handling::Practised; p.mode = "survival";

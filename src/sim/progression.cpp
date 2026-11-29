@@ -90,7 +90,7 @@ void progressionExtend(MagicData& d) {
       {"fishing", PERK_EARLY, "Fisher's Rest", "Landing a catch heals half a heart"},
       {"fishing", PERK_MID, "Clean Line", "Half the junk you would pull up is a fish instead"},
       {"melee", PERK_EARLY, "Follow Through", "A kill with a blade gives back a tenth of your stamina"},
-      {"melee", PERK_MID, "Opening", "Your blow on an unhurt foe strikes a fifth harder"},
+      {"melee", PERK_MID, "Riposte", "A parry costs you no stamina"},
       {"archery", PERK_EARLY, "Quick Nock", "The bow draws a tenth faster"},
       {"archery", PERK_MID, "Hunter's Breath", "A kill with an arrow gives back a tenth of your stamina"},
       {"defence", PERK_EARLY, "Braced", "Blows shove you a fifth less"},

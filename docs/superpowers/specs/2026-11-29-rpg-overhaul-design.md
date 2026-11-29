@@ -104,7 +104,7 @@ Forty nodes a tree, 160 in all. Rules:
 The original's fourteen skills keep their three perks at 30 / 60 / 90. Ours are added at **15** (the first hour or two)
 and **45** (the long middle between 30 and 60): seventy in all. Mostly things you notice rather than percentages:
 Meditation (crouch and be still: mana returns twice as fast), Sure Step (short falls don't hurt), Follow Through (a kill
-gives breath back), Sifter, Seed Saver, Kindling, Clean Line, Warm Belly (eating clears poison), Second Sight (a
+gives breath back), Riposte (a parry costs no stamina), Sifter, Seed Saver, Kindling, Clean Line, Warm Belly (eating clears poison), Second Sight (a
 discovery fills your stamina), Worn In, Sound Work... The full list with numbers: `sim/progression.cpp`,
 `sim/balance.h`.
 
@@ -133,6 +133,12 @@ softer, a staff gives 10% less, armour sits a little heavier. At the level it is
 levels past (or level 20 for the pieces that ask nothing) it is *Mastered*: +10% work, +5% blow or power. The tooltip
 says what a piece asks. **CALL**: soft handling instead of hard gates — the existing gate (heavy iron weapons want
 Melee 15) is left as it was.
+
+The strongest must not get stronger: the fight table in `test_balance` already has adamantite-at-99 against an elite at
+the edge of its band. So the Melee skill's own share of a blow is 14% at 99 (it was 20%) with mastery's 5% on top: the
+same blow at the top as before, a little less on the way there for a weapon you are not yet up to. For the same
+reason the Melee 45 perk is Riposte (a parry costs no stamina), not more damage: a first draft that added damage
+(a harder first blow) pushed that fight out of its band about one run in five and was dropped.
 
 **Burden.** Armour that turns more aside weighs more: burden = (armour points worn − 7) / 18, from 0 to 1. Leather and
 robes weigh nothing; iron 0.44; steel 0.67; adamantite 1.0; mithril counts half (0.22: better than iron and lighter).

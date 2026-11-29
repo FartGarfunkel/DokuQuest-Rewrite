@@ -732,7 +732,7 @@ int main(int argc, char** argv) {
       float dealt = attackEntity(*lv, p, *a);
       check(dealt > 0 && near(b->hp, bh), "without Cleave a blow touches only its target");
       setSkill("melee", 60);
-      a->hp = a->maxHp = 400; a->invulnT = 0; b->invulnT = 0; p.attackCd = 0; bh = b->hp;   // (sturdy: Opening and a critical together passed 40 and killed it, one run in sixteen)
+      a->hp = a->maxHp = 400; a->invulnT = 0; b->invulnT = 0; p.attackCd = 0; bh = b->hp;   // (sturdy: a critical blow of a mastered blade must not kill it before the checks below)
       dealt = attackEntity(*lv, p, *a);
       check(dealt > 0 && near(bh - b->hp, dealt / 3, 0.6), "Cleave: the foe beside your target takes a third (" + std::to_string(dealt) + " -> " + std::to_string(bh - b->hp) + ")");
       Creature* far = plain("skeleton", p.pos + vec3(8, 0, -2));

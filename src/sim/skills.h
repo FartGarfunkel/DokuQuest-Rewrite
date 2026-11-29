@@ -85,6 +85,6 @@ bool fishingRerollsJunk(const Player& p);      // Clean Line: this junk is cast 
 void perkOnDiscovery(Level& lv, Player& p);    // Second Sight: a new land, place or world found
 void perkOnEat(Level& lv, Player& p);          // Warm Belly: eating clears poison
 float perkWorkFactor(const Player& p, const std::string& skill);   // Sound Work, Shared Road: work experience x this
-float perkMeleeOpening(const Player& p, const Entity& foe);        // Opening: a blow on an unhurt foe x this
+float perkParryCost(const Player& p);          // Riposte: a parry's stamina cost x this (0: free)
 
 } // namespace dq

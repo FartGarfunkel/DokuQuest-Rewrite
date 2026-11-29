@@ -158,7 +158,8 @@ void onBlockBroken(Level& lv, Player& p, int x, int y, int z, const BlockDef& b,
 // ---- fighting -----------------------------------------------------------------------------------------
 float skillHitFactor(const Player& p, const std::string& kind, const ItemStack& held) {
   if (kind.empty()) return 1;
-  return (1 + skillBonus(p, kind, 0.2f) + (kind == "melee" ? gearBonus(held, 0.25f) : 0)) * (kind == "melee" ? handlingBlowFactor(p, held) : 1.f);   // (sim/gear_model.h)
+  if (kind != "melee") return 1 + skillBonus(p, kind, 0.2f);
+  return (1 + skillBonus(p, kind, gear::BLOW_SKILL) + gearBonus(held, 0.25f)) * handlingBlowFactor(p, held);   // (how well you know a weapon of its rung: sim/gear_model.h)
 }
 void onPlayerHitMob(Level& lv, Player& p, Entity& mob, const std::string& kind, float dealt, float hp0) {
   const json& T = mobTemplate(mob);
@@ -306,7 +307,7 @@ float perkWorkFactor(const Player& p, const std::string& skill) {
   if (skill == "taming" && hasPerk(p, "taming", prog::PERK_MID)) return bal::PERK_SHARED_ROAD;
   return 1.f;
 }
-float perkMeleeOpening(const Player& p, const Entity& foe) { return foe.hp >= foe.maxHp && hasPerk(p, "melee", prog::PERK_MID) ? bal::PERK_OPENING : 1.f; }
+float perkParryCost(const Player& p) { return hasPerk(p, "melee", prog::PERK_MID) ? 0.f : 1.f; }
 float exploringSpeedFactor(const Player& p) { return 1 + (hasPerk(p, "exploring", 30) ? bal::PERK_PATHFINDER : 0.f) + (hasPerk(p, "exploring", 90) ? bal::PERK_WAYFARER : 0.f); }
 
 } // namespace dq

@@ -193,7 +193,6 @@ constexpr float PERK_FARMERS_LUNCH = 1;          // Farming 45: health a ripe ha
 constexpr float PERK_FISHERS_REST = 1;           // Fishing 15: health a catch mends
 constexpr float PERK_CLEAN_LINE = 0.5f;          // Fishing 45: the chance junk is cast back for another roll
 constexpr float PERK_KILL_STAMINA = 0.1f;        // Melee 15 / Archery 45: the share of your stamina a kill gives back
-constexpr float PERK_OPENING = 1.2f;             // Melee 45: a blow on an unhurt foe x this
 constexpr float PERK_QUICK_NOCK = 0.1f;          // Archery 15: the bow draws this much faster
 constexpr float PERK_BRACED = 0.2f;              // Defence 15: knockback resisted
 constexpr float PERK_WORN_IN = 0.8f;             // Defence 45: armour's burden x this (sim/gear_model.h)
