@@ -81,7 +81,13 @@ trees, one gear ladder, armour weight, PROTO 5; design in docs/superpowers/specs
 Still open: the owner's own test world (terrain 27, made before these fixes) keeps its saved chunks as they were, so a new
 world shows the fixes; small models are dark under sun shadows (shaderLevel 4: seen on loose stones, fine with shadows off);
 the tree page's stat list runs off the bottom of its page below Luck; a snow layer patch reads as a flat white sheet on a
-slope; the seated things' collision boxes stay in their cells.
+slope; the seated things' collision boxes stay in their cells (bamboo, candles, sea pickles drawn up to half a block off
+their box; physics lifts only snow, carpets and petals); a structure's soil laid off the planned height takes the land's
+shape (raised beds sink a little, soil floors in dug rooms bulge a little); a stack taller than 12 seen from a section
+whose foot is out of reach isn't seated (a seam up to half a block, tall kelp only); a half-grown sapling in a terrain 27
+world takes the round template. From the structures work: gear quality in chests is rolled outside the seed
+(core/tool_parts.cpp stampGearQuality), and a classic monster room under a mineshaft can keep its spawner data without
+its cage (both older than this branch).
 
 ## Deferred by the owner (next projects)
 - Mechanical parts (lift, gears and the rest) studied and improved.
