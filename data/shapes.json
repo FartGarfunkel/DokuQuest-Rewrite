@@ -17345,6 +17345,164 @@
     "end": "fire",
     "nocol": true
    }
+  ],
+  "crafting_table": [
+   {
+    "b": [
+     0.5,
+     12,
+     0.5,
+     15.5,
+     14,
+     15.5
+    ],
+    "side": "dark_oak_planks",
+    "end": "dark_oak_planks"
+   },
+   {
+    "b": [
+     1,
+     0,
+     1,
+     3,
+     12,
+     3
+    ],
+    "side": "log_side",
+    "end": "log_side"
+   },
+   {
+    "b": [
+     13,
+     0,
+     1,
+     15,
+     12,
+     3
+    ],
+    "side": "log_side",
+    "end": "log_side"
+   },
+   {
+    "b": [
+     1,
+     0,
+     13,
+     3,
+     12,
+     15
+    ],
+    "side": "log_side",
+    "end": "log_side"
+   },
+   {
+    "b": [
+     13,
+     0,
+     13,
+     15,
+     12,
+     15
+    ],
+    "side": "log_side",
+    "end": "log_side"
+   },
+   {
+    "b": [
+     3,
+     3,
+     2,
+     13,
+     4,
+     3
+    ],
+    "side": "dark_oak_planks",
+    "end": "dark_oak_planks"
+   },
+   {
+    "b": [
+     3,
+     3,
+     13,
+     13,
+     4,
+     14
+    ],
+    "side": "dark_oak_planks",
+    "end": "dark_oak_planks"
+   },
+   {
+    "b": [
+     0,
+     14,
+     0,
+     16,
+     15.5,
+     16
+    ],
+    "side": "wool",
+    "end": "wool"
+   },
+   {
+    "b": [
+     1,
+     15.5,
+     1,
+     15,
+     16,
+     15
+    ],
+    "side": "dark_oak_planks",
+    "end": "table_top"
+   },
+   {
+    "b": [
+     0,
+     8,
+     -0.3,
+     16,
+     14,
+     0.3
+    ],
+    "side": "wool",
+    "end": "wool"
+   },
+   {
+    "b": [
+     0,
+     9,
+     15.7,
+     16,
+     14,
+     16.3
+    ],
+    "side": "wool",
+    "end": "wool"
+   },
+   {
+    "b": [
+     -0.3,
+     7,
+     0,
+     0.3,
+     14,
+     16
+    ],
+    "side": "wool",
+    "end": "wool"
+   },
+   {
+    "b": [
+     15.7,
+     10,
+     0,
+     16.3,
+     14,
+     16
+    ],
+    "side": "wool",
+    "end": "wool"
+   }
   ]
  }
 }
