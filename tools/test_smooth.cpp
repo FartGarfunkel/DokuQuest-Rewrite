@@ -648,6 +648,40 @@ int main(int argc, char** argv) {
     cl->close();
   }
 
+  if (std::getenv("DQ_DETERMINISM")) {   // (debugging: the same chunks made twice, by two generators, must match cell for cell)
+    int diffB = 0, diffD = 0, chunks = 0; std::string eg;
+    for (int pass = 0; pass < (std::string(std::getenv("DQ_DETERMINISM")) == "2" ? 0 : 2); pass++) for (int c = 0; c < 49; c++) {
+      const int cx = 22 + c % 7, cz = 20 + c / 7;
+      WorldGenOptions o; o.seed = 388454256; o.genVersion = 27; o.smooth = true;
+      WorldGen g1(o), g2(o);
+      Chunk a(DIM_OVERWORLD, cx, cz), b(DIM_OVERWORLD, cx, cz);
+      g1.forDim(DIM_OVERWORLD)->generateChunk(a);
+      if (pass == 1) { Chunk junk(DIM_OVERWORLD, cx + 40, cz - 30); g2.forDim(DIM_OVERWORLD)->generateChunk(junk); }   // (another chunk made first)
+      g2.forDim(DIM_OVERWORLD)->generateChunk(b);
+      chunks++;
+      for (int y = 0; y < DIM_H; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+        if (a.get(x, y, z) != b.get(x, y, z)) { diffB++; if (eg.empty()) eg = strFormat(" block at %d,%d,%d: %s vs %s", cx * 16 + x, y, cz * 16 + z, reg().block(a.get(x, y, z)).key.c_str(), reg().block(b.get(x, y, z)).key.c_str()); }
+        else if (a.dens(x, y, z) != b.dens(x, y, z)) { diffD++; if (eg.empty()) eg = strFormat(" land at %d,%d,%d (%s): %d vs %d", cx * 16 + x, y, cz * 16 + z, reg().block(a.get(x, y, z)).key.c_str(), (int)a.dens(x, y, z), (int)b.dens(x, y, z)); }
+      }
+    }
+    printf("     (determinism: %d chunk pairs, %d blocks differ, %d land cells differ;%s)\n", chunks, diffB, diffD, eg.c_str());
+    {   // the same chunks made on 8 threads at once (as the game's workers make them) against one at a time
+      WorldGenOptions o; o.seed = 388454256; o.genVersion = 27; o.smooth = true;
+      std::vector<std::unique_ptr<Chunk>> ref(49), par(49);
+      { WorldGen g(o); for (int c = 0; c < 49; c++) { ref[c] = std::make_unique<Chunk>(DIM_OVERWORLD, 22 + c % 7, 20 + c / 7); g.forDim(DIM_OVERWORLD)->generateChunk(*ref[c]); } }
+      WorldGen gp(o);
+      std::vector<std::thread> th; std::atomic<int> next{0};
+      for (int t = 0; t < 8; t++) th.emplace_back([&] { for (int c; (c = next++) < 49;) { par[c] = std::make_unique<Chunk>(DIM_OVERWORLD, 22 + c % 7, 20 + c / 7); gp.forDim(DIM_OVERWORLD)->generateChunk(*par[c]); } });
+      for (auto& t : th) t.join();
+      int db = 0, dd = 0; std::string e2;
+      for (int c = 0; c < 49; c++) for (int y = 0; y < DIM_H; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+        if (ref[c]->get(x, y, z) != par[c]->get(x, y, z)) { db++; if (e2.empty()) e2 = strFormat(" block at chunk %d %d,%d,%d: %s vs %s", c, x, y, z, reg().block(ref[c]->get(x, y, z)).key.c_str(), reg().block(par[c]->get(x, y, z)).key.c_str()); }
+        else if (ref[c]->dens(x, y, z) != par[c]->dens(x, y, z)) { dd++; if (e2.empty()) e2 = strFormat(" land at chunk %d %d,%d,%d (%s): %d vs %d", c, x, y, z, reg().block(ref[c]->get(x, y, z)).key.c_str(), (int)ref[c]->dens(x, y, z), (int)par[c]->dens(x, y, z)); }
+      }
+      printf("     (determinism on 8 threads: %d blocks differ, %d land cells differ;%s)\n", db, dd, e2.c_str());
+    }
+    return 0;
+  }
   if (const char* pr = std::getenv("DQ_REST_PROBE")) {   // (debugging: "seed,x,z,r,key"; what's under each block of that key, Smooth, terrain 28)
     long long seed = 0; int px = 0, pz = 0, rr = 4; char key[64] = {0};
     std::sscanf(pr, "%lld,%d,%d,%d,%63s", &seed, &px, &pz, &rr, key);
@@ -794,6 +828,20 @@ int main(int argc, char** argv) {
       }
     }
     check(stairs[0] > 0 && paths[1] > 100 && stairs[1] == 0, strFormat("a village's streets up a slope: steps of path in a cube world (%d), on Smooth land a path the land slopes (%d steps, %d path)", stairs[0], stairs[1], paths[1]));
+  }
+  {   // the End's exit portal (its bedrock bowl and pillar) is built: cubes, not rounded land (the owner: "the end portal
+      // needs to remain as blocks not terrain or the portal looks wrong")
+    WorldGenOptions o; o.seed = 1387298976; o.genVersion = 28; o.smooth = true; WorldGen g(o);
+    int bed = 0, cube = 0;
+    for (int cx = -1; cx <= 0; cx++) for (int cz = -1; cz <= 0; cz++) {
+      Chunk ch(DIM_END, cx, cz); g.forDim(DIM_END)->generateChunk(ch);
+      for (int y = 1; y < DIM_H; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+        const int wx = cx * 16 + x, wz = cz * 16 + z;
+        if (std::hypot((double)wx, (double)wz) > 3.6 || ch.get(x, y, z) != reg().blockId("bedrock")) continue;
+        bed++; if (ch.dens(x, y, z) == LAND_CUBE) cube++;
+      }
+    }
+    check(bed >= 20 && cube == bed, strFormat("the End's exit portal is built of cubes, not land (%d of %d bedrock cells)", cube, bed));
   }
   {   // a pumpkin laid beside its stem (a block column laid east, west, north or south): terrain 27 stacked it on the stem, a
       // block over the ground (the owner's floating pumpkins round Millhurst); terrain 28 lays it beside

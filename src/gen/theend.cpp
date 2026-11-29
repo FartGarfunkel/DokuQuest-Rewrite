@@ -549,20 +549,23 @@ void EndGen::generate(Chunk& ch) {
     }
     // the exit portal's bowl, dark until the dragon falls
     const int fy = fountainY();
+    // (a Smooth world: built, so cubes: its bedrock is natural ground anywhere else, and the land rounded the bowl's rim
+    // and the pillar off, so the portal looked wrong)
+    auto built = [&](int x, int y, int z, BlockId id) { const int i = P.put(x, y, z, id); if (i >= 0 && id) b.fixed[i] = b.landOn; };
     if (bx <= 4 && bx + 15 >= -4 && bz <= 4 && bz + 15 >= -4) {
       for (int z = -4; z <= 4; z++) for (int x = -4; x <= 4; x++) {
         double d = std::hypot((double)x, (double)z);
         if (d > 3.6) continue;
-        P.put(x, fy - 1, z, B.bedrock);
-        if (d > 2.6) P.put(x, fy, z, B.bedrock); else P.put(x, fy, z, AIR);
+        built(x, fy - 1, z, B.bedrock);
+        if (d > 2.6) built(x, fy, z, B.bedrock); else P.put(x, fy, z, AIR);
         for (int y = fy + 1; y < fy + 5; y++) P.put(x, y, z, AIR);
       }
-      for (int y = fy; y <= fy + 3; y++) P.put(0, y, 0, B.bedrock);
+      for (int y = fy; y <= fy + 3; y++) built(0, y, 0, B.bedrock);
     }
   }
   // the obsidian platform where the stronghold portal lets you down
   if (PLAT_X + 2 >= bx && PLAT_X - 2 <= bx + 15 && PLAT_Z + 2 >= bz && PLAT_Z - 2 <= bz + 15) {
-    P.fill(PLAT_X - 2, PLAT_Y, PLAT_Z - 2, PLAT_X + 2, PLAT_Y, PLAT_Z + 2, B.obsidian);
+    for (int z = PLAT_Z - 2; z <= PLAT_Z + 2; z++) for (int x = PLAT_X - 2; x <= PLAT_X + 2; x++) { const int i = P.put(x, PLAT_Y, z, B.obsidian); if (i >= 0) b.fixed[i] = b.landOn; }
     P.fill(PLAT_X - 2, PLAT_Y + 1, PLAT_Z - 2, PLAT_X + 2, PLAT_Y + 3, PLAT_Z + 2, AIR);
   }
   // out past the gulf: each land's ground, then its spires, arches and floating shards

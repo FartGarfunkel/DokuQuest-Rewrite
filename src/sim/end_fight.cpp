@@ -4,6 +4,7 @@
 // (crystals set out, the dragon roused, the exit portal, the egg and a gateway when it falls), the gateways round
 // the main island, thrown ender pearls and eyes, chorus fruit, snowballs, and chorus plants coming down when cut.
 #include "sim/world_life.h"
+#include "world/land.h"
 #include "sim/endstory_int.h"
 #include "sim/explosion.h"
 #include "sim/creature_entities.h"
@@ -283,6 +284,7 @@ vec3 gatewaySpot(int k) { float a = k * 2.399f + 0.6f; return vec3(jsRound(std::
 static void placeGateway(World& w, ivec3 g) {
   w.setBlock(g.x, g.y, g.z, B("end_gateway"), 0);
   w.setBlock(g.x, g.y - 1, g.z, B("bedrock"), 0); w.setBlock(g.x, g.y + 1, g.z, B("bedrock"), 0);
+  if (w.smooth) { w.setDens(g.x, g.y - 1, g.z, LAND_CUBE); w.setDens(g.x, g.y + 1, g.z, LAND_CUBE); }   // (built: cubes, not rounded land)
 }
 static void gatewayOpen(Level& lv) {
   json& E = endRec(lv);
