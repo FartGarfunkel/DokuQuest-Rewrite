@@ -29,6 +29,7 @@ namespace dq { float npcStandAt(const World& w, int x, int y, int z, float bodyW
 #include <set>
 #include <map>
 #include <thread>
+#include <random>
 #include <tuple>
 
 using namespace dq;
@@ -336,6 +337,17 @@ int main(int argc, char** argv) {
     check(std::fabs(P->pos.y - slope(P->pos.x, P->pos.z)) < 0.05f, strFormat("...on its surface all the way (%.3f over it at the top)", P->pos.y - slope(P->pos.x, P->pos.z)));
     check(std::fabs(landSurfaceBelow(w, P->pos.x, P->pos.y + 0.5f, P->pos.z) - slope(P->pos.x, P->pos.z)) < 0.02f, "landSurfaceBelow finds the drawn surface under you");
 
+    // falling fast onto the land (off a cliff, from a jump): you land on it, not through it (a step's search for the floor
+    // began at its end, so a fall faster than about three blocks a second passed the land's top between two steps)
+    {
+      auto flat0 = [&](float, float) { return (float)B; };
+      ground(flat0);
+      for (float v : {-6.f, -12.f, -25.f}) {
+        Player* F = spawn(vec3(4.5f, B + 3.f, 3.5f)); F->vel.y = v;
+        walk(F, 1.f, 0);
+        check(F->onGround && std::fabs(F->pos.y - B) < 0.05f, strFormat("falling at %.0f blocks a second onto the land, you land on it (%.3f from its top)", -v, F->pos.y - B));
+      }
+    }
     // a gentle bump 0.3 high across the way: you go over it at your pace
     auto flat = [&](float, float) { return (float)B; };
     auto bump = [&](float x, float z) { const float d = std::hypot(x - 4.5f, z + 6.f); return (float)B + (d < 2.5f ? 0.15f * (1 + std::cos(d / 2.5f * 3.14159f)) : 0.f); };
@@ -599,6 +611,56 @@ int main(int argc, char** argv) {
       auto& a = k[reg().block(id).key]; a[landInside(d) ? 0 : d == LAND_CUBE ? 1 : 2]++; a[3] += c.densSection(y >> 4) && c.densSection(y >> 4)[secIdx(x, y & 15, z)] != 0;
     }
     for (auto& [n, a] : k) if (a[0] + a[1] + a[2] > 20) printf("  %-28s land %6d cube %6d open %6d stored %6d\n", n.c_str(), a[0], a[1], a[2], a[3]);
+    sl->close();
+  }
+  printf("[a long walk over generated Smooth land]\n");
+  {   // roaming the real land two minutes: turning, sprinting, jumping, crawling, swimming. It never ends up inside the land
+    auto sl = makeLevel("SmoothRoam", true, pool, bus);
+    World& w = sl->world();
+    const float B = (float)dimBase(DIM_OVERWORLD);
+    auto loadAround = [&](vec3 p, int r) {
+      for (int i = 0; i < 1500; i++) {
+        w.stream({{p, r, false}}, 20);
+        bool all = true;
+        for (int dz = -1; dz <= 1 && all; dz++) for (int dx = -1; dx <= 1 && all; dx++) all = w.isLoaded((int)p.x + dx * 16, (int)p.y, (int)p.z + dz * 16);
+        if (all) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+      }
+      return false;
+    };
+    // a start on dry land
+    vec3 start(8.5f, B + 120, 8.5f);
+    for (int t = 0; t < 40; t++) {
+      loadAround(start, 2);
+      const float g = landSurfaceBelow(w, start.x, B + 250, start.z, 250);
+      if (g > -INFINITY && !reg().tLiquid[w.getBlock((int)std::floor(start.x), (int)std::floor(g + 0.5f), (int)std::floor(start.z))]) { start.y = g + 0.05f; break; }
+      start.x += 37; start.z += 23;
+    }
+    auto p = std::make_unique<Player>(); p->name = "Roamer"; p->pos = start;
+    Player* P = static_cast<Player*>(sl->spawn(std::move(p)));
+    std::mt19937 rng(20261129);
+    int stuck = 0, worstStuck = 0, ticks = 0, crawls = 0; vec3 at(0); bool sunk = false;
+    PlayerInput in;
+    for (int t = 0; t < 120 * 60; t++) {
+      if (t % 15 == 0 && !loadAround(P->pos, 3)) break;
+      static vec3 lastAt(0);
+      if (t % 120 == 0) {   // (a new heading now and then; turned well round when it got nowhere: a cliff, a tree, the sea)
+        const bool going = glm::distance(vec2(lastAt.x, lastAt.z), vec2(P->pos.x, P->pos.z)) > 2.f; lastAt = P->pos;
+        in = PlayerInput(); in.mz = 1; in.sprint = rng() % 3 == 0;
+        P->yaw += going ? (float)((int)(rng() % 200) - 100) / 100.f * 0.6f : 1.6f + (float)(rng() % 100) / 100.f;
+      }
+      in.jump = rng() % 40 == 0;
+      in.crawl = rng() % 600 == 0; crawls += in.crawl;
+      P->move(w, in, 1 / 60.f, MoveOpts{});
+      ticks++;
+      const bool inside = landInsideAt(w, P->pos.x, P->pos.y + 0.1f, P->pos.z) && landInsideAt(w, P->pos.x, P->pos.y + 0.5f, P->pos.z);
+      stuck = inside ? stuck + 1 : 0;
+      if (stuck > worstStuck) { worstStuck = stuck; at = P->pos; }
+      if (stuck >= 6) { sunk = true; break; }
+    }
+    const float walked = glm::distance(vec2(start.x, start.z), vec2(P->pos.x, P->pos.z));
+    check(!sunk && ticks > 60 * 60, strFormat("two minutes roaming generated Smooth land, it never sinks into it (%d ticks, %.0f blocks from the start, %d crawls; deepest stay inside the land %d ticks, at %.1f %.1f %.1f)",
+                                              ticks, walked, crawls, worstStuck, at.x, at.y - B, at.z));
     sl->close();
   }
   printf("\n%d passed, %d failed\n", passes, fails);

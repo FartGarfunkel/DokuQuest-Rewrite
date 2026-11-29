@@ -131,14 +131,16 @@ LandHit landResolve(const World& w, double& x, double& y, double& z, double hw, 
   }
   // what it stands on: the land's top under its middle, up to a step over its feet (walking up a slope is stepping up it
   // as it comes); going down a slope it keeps to it, a step at a time
-  float top = landSurfaceBelow(w, (float)x, (float)(y + std::max(step, 0.05)), (float)z, (float)std::max(step, 0.05) + 2.f);
+  // (from the higher of where the step began and ended: a surface crossed falling during the step is the floor it lands on)
+  const double from = std::max(y, fromY) + std::max(step, 0.05), reach = from - y + 2.0;
+  float top = landSurfaceBelow(w, (float)x, (float)from, (float)z, (float)reach);
   // walking, land that rises faster than about 50 degrees ahead is a wall, not a slope (a step at a time it would climb a cliff)
   if (top > -INFINITY && grounded && !rising && (x != fromX || z != fromZ)) {
     const double hmove = std::hypot(x - fromX, z - fromZ), rise = top - y;
     if (rise > 0.02 && rise > hmove * 1.2 + 0.02) {
       if (x != fromX) { x = fromX; r.wallX = true; }
       if (z != fromZ) { z = fromZ; r.wallZ = true; }
-      top = landSurfaceBelow(w, (float)x, (float)(y + std::max(step, 0.05)), (float)z, (float)std::max(step, 0.05) + 2.f);
+      top = landSurfaceBelow(w, (float)x, (float)from, (float)z, (float)reach);
     }
   }
   if (top > -INFINITY) {
