@@ -66,10 +66,11 @@ int main(int argc, char** argv) {
     for (auto& n : notes) { AudioCmd c; c.t = AudioCmd::Note; c.at = n.t + 0.3; c.ins = n.ins; c.a = n.m; c.b = n.d; c.c = n.v; syn.command(c); }
     int N = (int)(secs * snd::SR); std::vector<float> out((size_t)N * 2, 0.f);
     auto t0 = std::chrono::steady_clock::now();
-    for (int i = 0; i < N; i += 512) { int k = std::min(512, N - i); syn.render(out.data() + 2 * i, k, (double)i / snd::SR, 1); }
+    double worst = 0; int over = 0;   // (each block timed: the live mixer has 512 frames, 10.7 ms, to make one)
+    for (int i = 0; i < N; i += 512) { int k = std::min(512, N - i); auto b0 = std::chrono::steady_clock::now(); syn.render(out.data() + 2 * i, k, (double)i / snd::SR, 1); const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - b0).count(); worst = std::max(worst, ms); if (ms > 512.0 * 1000 / snd::SR * 0.5) over++; }
     double el = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     writeOut(argv[3], out, 2);
-    printf("%zu notes, piece %.1f s; rendered %.1f s in %.2f s (%.0fx real time)\n", notes.size(), notes.empty() ? 0 : notes.back().t, secs, el, secs / el);
+    printf("%zu notes, piece %.1f s; rendered %.1f s in %.2f s (%.0fx real time); worst block %.2f ms, %d over half the 512-frame budget\n", notes.size(), notes.empty() ? 0 : notes.back().t, secs, el, secs / el, worst, over);
     return 0;
   }
   if (cmd == "mix" && argc >= 4) {
@@ -100,6 +101,21 @@ int main(int argc, char** argv) {
     float pk = 0; for (float x : out) pk = std::max(pk, std::abs(x));
     printf("mixed %.1f s, peak %.3f\n", secs, pk);
     return 0;
+  }
+  if (cmd == "stall") {   // the game's main thread held up for a while (a hitch) with music playing: does the music go on?
+    AudioScene sc; sc.inWorld = true; sc.dim = 1; eng.setScene(sc);
+    eng.setListener(vec3(0), vec3(0, 0, -1), vec3(0, 1, 0));
+    const int blk = 480; std::vector<float> b((size_t)blk * 2);
+    auto loud = [&](double secs, bool upd) { double e = 0; long n = 0;
+      for (int i = 0; i < (int)(secs * snd::SR); i += blk) { if (upd) eng.update((double)blk / snd::SR); eng.mixOffline(b.data(), blk); for (float x : b) e += x * x; n += blk * 2; }
+      return std::sqrt(e / std::max(1L, n)); };
+    double t = 0, r = 0;
+    for (; t < 240 && r < 1e-3; t += 1) r = loud(1, true);   // in the world until a piece starts
+    if (r < 1e-3) { printf("no music started\n"); return 2; }
+    loud(3, true);
+    const double before = loud(1, true), during = loud(5, false) , held = loud(1, false);
+    printf("music from %.0f s: level %.4f playing, %.4f over a 5 s hitch, %.4f in its last second\n", t, before, during, held);
+    return held > before * 0.05 ? 0 : 1;
   }
   if (cmd == "bench") {
     auto t0 = std::chrono::steady_clock::now(); double secs = 0; int n = 0, bad = 0;
