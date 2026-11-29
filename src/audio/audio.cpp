@@ -134,7 +134,7 @@ void AudioEngine::Impl::mix(float* out, int n) {
     dry[2 * i] = L; dry[2 * i + 1] = R;
   }
   // the music bus (its own volume, straight out like music.js)
-  if (music) music->render(dry.data(), n, frames.load(std::memory_order_relaxed) / (double)SR, vMusic.load(std::memory_order_relaxed) * mute);
+  if (music) music->render(dry.data(), n, frames.load(std::memory_order_relaxed) / (double)SR, vMusic.load(std::memory_order_relaxed) * master);   // (Master over Music too: it was the Music slider alone)
   for (int i = 0; i < 2 * n; i++) {   // a soft knee above 0.8 instead of hard clipping
     float x = dry[i], a = std::abs(x);
     out[i] = a < 0.8f ? x : std::copysign(0.8f + 0.2f * std::tanh((a - 0.8f) / 0.2f), x);

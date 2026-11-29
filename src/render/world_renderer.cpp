@@ -303,7 +303,9 @@ bool WorldRenderer::wanted(const SectionKey& k) const {
   int band = dimOfY(clampv((int)std::floor(camPos.y), 0, WORLD_H - 1));
   if (k.dim == band) return true;
   float cy = (float)(dimBase(k.dim) + k.sy * 16 + 8);
-  if (std::abs(cy - camPos.y) < 56) return true;
+  // (the Overworld and the Underworld under it are one rock: meshed as far up or down as they're drawn, drawPass)
+  const bool joined = (isUnderworld(k.dim) || isUnderworld(band)) && std::abs(dimBase(k.dim) - dimBase(band)) <= 256;
+  if (std::abs(cy - camPos.y) < (joined ? 200.f : 56.f)) return true;
   for (auto& p : keepNear) if (dimOfY(clampv((int)std::floor(p.y), 0, WORLD_H - 1)) == k.dim && std::abs(cy - p.y) < 72) return true;
   return false;
 }
@@ -596,7 +598,11 @@ void WorldRenderer::drawPass(const FrameCtx& f, int pass) {
     if (cull) caveWalk(f, band);
     for (auto& [k, m] : meshes) {
       vec3 rel = vec3(glm::dvec3(m->origin) - f.cam.origin);
-      if (k.dim != band && band >= 0 && band < DIM_COUNT && std::abs(m->origin.y + 8 - (float)f.cam.pos.y) >= 56) continue;   // the land next door: only near its edge
+      // the land next door: only near its edge. But the Overworld and the Underworld under it are one rock, its caves running
+      // on into the other's: drawn as far as the view goes up or down (from a deep cave, the ceiling over 56 blocks up, in
+      // the band over, was left out and the sky showed through it)
+      const bool joined = k.dim != band && (isUnderworld(k.dim) || isUnderworld(band)) && std::abs(dimBase(k.dim) - dimBase(band)) <= 256;
+      if (k.dim != band && band >= 0 && band < DIM_COUNT && std::abs(m->origin.y + 8 - (float)f.cam.pos.y) >= (joined ? 200.f : 56.f)) continue;
       if (cull && k.dim == band && !reached(k)) continue;   // shut away behind rock
       if (!f.cam.frustum.box(rel, rel + vec3(16))) continue;
       if (clip && glm::dot(vec3(clipPlane), rel + vec3(8)) + clipPlane.w < -14) continue;   // entirely behind the portal plane
