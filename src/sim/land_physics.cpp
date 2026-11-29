@@ -31,7 +31,7 @@ float field(const World& w, float x, float y, float z) {
 bool landInsideAt(const World& w, float x, float y, float z) { return w.smooth && field(w, x, y, z) < 0; }
 float landField(const World& w, float x, float y, float z) { return w.smooth ? field(w, x, y, z) : 1.f; }
 vec3 landNormalAt(const World& w, vec3 p) {
-  const float e = 0.05f;
+  const float e = 0.25f;   // (a quarter block either way: the slope there, not the kinks between cells)
   vec3 g(field(w, p.x + e, p.y, p.z) - field(w, p.x - e, p.y, p.z), field(w, p.x, p.y + e, p.z) - field(w, p.x, p.y - e, p.z),
          field(w, p.x, p.y, p.z + e) - field(w, p.x, p.y, p.z - e));
   const float l = glm::length(g);

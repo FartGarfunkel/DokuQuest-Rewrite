@@ -1,6 +1,7 @@
 // world/land.cpp — which blocks the land is, which it meets as cubes (world/land.h)
 #include "world/land.h"
 #include "world/shapes.h"
+#include "world/placement.h"
 
 namespace dq {
 
@@ -16,6 +17,7 @@ bool landCubeBlock(BlockId id, u8 carve) {
   const u8 k = R.tShape[id];
   if (k == ShapeKind::Layer || k == ShapeKind::Carpet || k == ShapeKind::Petals || k == ShapeKind::Cocoa) return false;   // covers that lie on the land
   if (traits(id).branch) return false;                    // tree parts stand on the land
+  if (freePlaceBlock(id)) return false;                    // things set down where aimed sit on the land (world/placement.h)
   return true;
 }
 

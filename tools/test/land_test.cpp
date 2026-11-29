@@ -250,6 +250,24 @@ int main(int argc, char** argv) {
       if (cx > 3 && cx < 4 && cz > 5 && cz < 6) over++;   // (the land cell at x 3, z 5: west of the pool)
     }
     check(over == 2, "the sea reaches the shore: the water's surface is laid over the land beside it, once (both faces: " + std::to_string(over) + ")");
+    // a flower and a snow layer on a Smooth world's land whose top is a quarter block up in their cells: drawn on it
+    {
+      World& w = sm->world();
+      for (int x = 1; x <= 3; x++) for (int z = 1; z <= 3; z++) { w.setDens(x, Y, z, landEncode(-0.75f)); w.setDens(x, Y + 1, z, landEncode(0.25f)); }
+      w.setBlock(2, Y + 1, 2, R.blockId("flower_red")); w.setDens(2, Y + 1, 2, landEncode(0.25f));
+      for (int x = 5; x <= 7; x++) for (int z = 1; z <= 3; z++) { w.setDens(x, Y, z, landEncode(-0.75f)); w.setDens(x, Y + 1, z, landEncode(0.25f)); }
+      w.setBlock(6, Y + 1, 2, R.blockId("snow_layer"), 1); w.setDens(6, Y + 1, 2, landEncode(0.25f));
+      MeshOutput o; meshAt(w, o);
+      auto lowest = [&](float x0, float x1) {
+        float lo = 1e9f;
+        for (auto& v : o.cutout) { const float x = (float)(v.a & 16383u) / 256.f - 16.f, z = (float)(v.b & 16383u) / 256.f - 16.f, y = (float)((v.a >> 14) & 16383u) / 256.f - 16.f;
+          if (x >= x0 && x <= x1 && z >= 2.f && z <= 3.f) lo = std::min(lo, y); }
+        return lo;
+      };
+      const float land = (float)((Y + 1) & 15) + 0.25f, fl = lowest(2.f, 3.f), sn = lowest(6.f, 7.f);
+      check(std::fabs(fl - land) < 1.f / 16, strFormat("a flower on Smooth land stands on its surface (%.3f, the land %.3f)", fl, land));
+      check(std::fabs(sn - land) < 1.f / 16, strFormat("a snow layer on it lies on its surface (%.3f)", sn));
+    }
     // a lantern set a quarter block east in its cell (world/placement.h) is drawn there
     {
       World& w = cl->world();

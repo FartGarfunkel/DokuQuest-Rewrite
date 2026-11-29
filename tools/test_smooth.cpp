@@ -435,6 +435,30 @@ int main(int argc, char** argv) {
       putAt(9, B, 4, "planks");
       check(w.getBlock(9, B, 4) == planks && w.getDens(9, B, 4) == LAND_CUBE, "planks are always a cube");
     }
+
+    printf("[things sit on the land]\n");
+    {   // set down on a Smooth world's slope: on its surface; small things lean with it
+      ground(slope);
+      Player* Q = spawn(vec3(4.5f, slope(4.5f, 2.5f) + 0.02f, 2.5f));
+      PlayerController pc(*sl, *Q);
+      auto setOnLand = [&](float px, float pz, const char* item) {   // aimed at the land's surface at (px, pz)
+        Q->inv[0] = ItemStack(item, 4); Q->selected = 0; Q->yaw = 0;
+        const float h = slope(px, pz);
+        const glm::dvec3 eye(px, h + 2.0, pz + 1.0);
+        pc.target = raycastBlocks(w, eye, glm::normalize(vec3(px, h, pz) - vec3(eye)), 5.f);
+        pc.use(false, PlayerInput{});
+        return pc.target.hit ? pc.target.block + pc.target.normal : ivec3(0);
+      };
+      const ivec3 bc = setOnLand(6.5f, -7.5f, "oak_bench");
+      const PlaceRec* br = w.placeRec(bc.x, bc.y, bc.z);
+      const float want = slope(bc.x + 0.5f + (br ? br->dx : 0) / 16.f, bc.z + 0.5f + (br ? br->dz : 0) / 16.f);
+      check(w.getBlock(bc.x, bc.y, bc.z) == reg().blockId("oak_bench") && br && std::fabs(bc.y + br->dy / 16.f - want) <= 1.5f / 16 && br->tiltX == 0 && br->tiltZ == 0,
+            strFormat("a bench set on the slope stands on its surface, level (base %.3f, land %.3f)", br ? bc.y + br->dy / 16.f : -1.f, want));
+      const ivec3 cc = setOnLand(9.5f, -10.5f, "candle");
+      const PlaceRec* cr = w.placeRec(cc.x, cc.y, cc.z);
+      check(w.getBlock(cc.x, cc.y, cc.z) == reg().blockId("candle") && cr && cr->tiltX > 5 && cr->tiltX <= 30,
+            strFormat("a candle set on the slope leans with it (%d degrees)", cr ? cr->tiltX : 0));
+    }
     sl->close();
   }
 

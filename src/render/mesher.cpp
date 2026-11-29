@@ -928,14 +928,47 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
   BlockId waterId = R.blockId("water"), endPool = R.blockId("end_portal"), grassBlock = R.blockId("grass_block");
   bool tufts = opt.detail && meshGrassTufts() > 0 && grassBlock;
   // a thing set down off its cell's middle (world/placement.h): what its cell drew is moved, turned and tilted after
+  // a Smooth world: how far over (or under) its cell's floor the land's top is in the column (x, z) at row y; NaN if no land
+  // runs under that cell
+  auto landTop = [&](int x, int y, int z) -> float {
+    if (y - 1 < MeshInput::Y0 || x < -1 || x > 16 || z < -1 || z > 16) return NAN;
+    const i8 a = in.dens[MeshInput::idx(x, y - 1, z)], b = in.dens[MeshInput::idx(x, y, z)];
+    if (!landInside(a) || b <= 0) return NAN;
+    const float fa = std::clamp(landDecode(a), -1.f, 1.f), fb = std::clamp(landDecode(b), -1.f, 1.f);
+    return -0.5f + fa / (fa - fb);
+  };
   auto placeAfter = [&](int x, int y, int z, size_t n0, size_t n1, size_t n2) {
-    if (in.recs.empty()) return;
+    std::vector<ChunkVertex>* lists[3] = {&out.opaque, &out.cutout, &out.trans};
+    const size_t from[3] = {n0, n1, n2};
     const int ii = MeshInput::idx(x, y, z);
     const PlaceRec* pr = nullptr;
     for (auto& [k, r] : in.recs) if (k == ii) { pr = &r; break; }
+    if (!pr && in.smooth) {   // a plant or a cover the land runs under (not set down by hand: that's its record's): onto its top
+      const BlockId id = in.ids[ii];
+      const u8 rt = c.R.tRender[id], sk = c.R.tShape[id];
+      const bool plant = rt == (u8)Render::Cross, cover = sk == ShapeKind::Layer || sk == ShapeKind::Carpet || sk == ShapeKind::Petals;
+      const float own = (plant || cover) ? landTop(x, y, z) : NAN;
+      if (!std::isnan(own)) for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
+        ChunkVertex& v = (*lists[l])[i];
+        const float px = (float)(v.a & 16383u) / 256.f - 16.f, pz = (float)(v.b & 16383u) / 256.f - 16.f;
+        float off = own;
+        if (cover) {   // (lying on the land: each corner on the land's top there, between the columns round it)
+          const float gx = px - 0.5f, gz = pz - 0.5f; const int ix = (int)std::floor(gx), iz = (int)std::floor(gz);
+          const float tx = gx - ix, tz = gz - iz; float s = 0, ws = 0;
+          for (int k = 0; k < 4; k++) {
+            const int cx = ix + (k & 1), cz = iz + (k >> 1);
+            float h = landTop(cx, y, cz); if (std::isnan(h)) h = own;
+            const float wt = ((k & 1) ? tx : 1 - tx) * ((k >> 1) ? tz : 1 - tz);
+            s += h * wt; ws += wt;
+          }
+          off = ws > 0 ? s / ws : own;
+        }
+        const float py = (float)((v.a >> 14) & 16383u) / 256.f - 16.f + off;
+        v.a = (v.a & ~(16383u << 14)) | ((u32)std::clamp((int)std::lround((py + 16.f) * 256.f), 0, 16383) << 14);
+      }
+      return;
+    }
     if (!pr) return;
-    std::vector<ChunkVertex>* lists[3] = {&out.opaque, &out.cutout, &out.trans};
-    const size_t from[3] = {n0, n1, n2};
     for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
       ChunkVertex& v = (*lists[l])[i];
       float px = (float)(v.a & 16383u) / 256.f - 16.f - x, py = (float)((v.a >> 14) & 16383u) / 256.f - 16.f - y, pz = (float)(v.b & 16383u) / 256.f - 16.f - z;

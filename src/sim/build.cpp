@@ -2,6 +2,7 @@
 #include "sim/dyntree.h"
 #include "world/land.h"
 #include "world/placement.h"
+#include "sim/land_physics.h"
 #include "sim/fallen.h"
 #include "world/rug.h"
 // sim/build.cpp — building rules (port of game/build.js, the player side of game/blocks2.js,
@@ -417,7 +418,24 @@ void PlayerController::placeBlock(const RayHit& hit, const ItemDef& def, ItemSta
   if (!seat && !stepAside && also.empty() && hit.normal == ivec3(0, 1, 0) && freePlaceBlock(bid)) {   // set down where it was aimed, turned to the look (world/placement.h)
     ivec3 mate;
     if (chestKind(bid) && chestPartner(w, x, y, z, mate)) w.setPlaceRec(mate.x, mate.y, mate.z, PlaceRec{}, SetFlags::Urgent);   // (a double chest: both square in their cells)
-    else w.setPlaceRec(x, y, z, placeRecFor(bid, hit.point, ivec3(x, y, z), p.yaw, traits(bid).facingModel || bhas(bid, BF::FacingFront) || chestKind(bid)), SetFlags::Urgent);
+    else {
+      PlaceRec rec = placeRecFor(bid, hit.point, ivec3(x, y, z), p.yaw, traits(bid).facingModel || bhas(bid, BF::FacingFront) || chestKind(bid));
+      if (w.smooth) {   // on a Smooth world's land: on its surface there; a small thing leans with it (sim/land_physics.h)
+        const float px = x + 0.5f + rec.dx / 16.f, pz = z + 0.5f + rec.dz / 16.f;
+        const float g = landSurfaceBelow(w, px, y + 1.f, pz, 1.6f);
+        if (g > -INFINITY && g > y - 0.55f) {
+          rec.dy = (i8)std::clamp((int)std::lround((g - y) * 16.f), -8, 8);
+          const BlockTraits& T = traits(bid);
+          const bool small = R.tRender[bid] == (u8)Render::Cross || R.tRender[bid] == (u8)Render::Torch || R.tShape[bid] == ShapeKind::Candle || T.lantern || T.pot;
+          if (small) {
+            const vec3 n = landNormalAt(w, vec3(px, g, pz));
+            rec.tiltX = (i8)std::clamp((int)std::lround(glm::degrees(std::atan2(n.z, n.y))), -30, 30);
+            rec.tiltZ = (i8)std::clamp((int)std::lround(-glm::degrees(std::atan2(n.x, n.y))), -30, 30);
+          }
+        }
+      }
+      w.setPlaceRec(x, y, z, rec, SetFlags::Urgent);
+    }
   }
   for (auto& a : also) w.setBlock(a[0], a[1], a[2], (BlockId)a[3], (u8)a[4], SetFlags::Urgent);
   if (door) mirrorDoorBeside(w, x, y, z);

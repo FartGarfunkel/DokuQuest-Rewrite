@@ -42,7 +42,7 @@ PlaceRec placeRecClamp(PlaceRec r, const std::vector<PixBox>& boxes) {
   auto clampI = [](int v, float a, float b) { return (i8)std::clamp(v, (int)std::ceil(std::min(a, b)), (int)std::floor(std::max(a, b))); };
   r.dx = clampI(r.dx, -lo[0], 16.f - hi[0]);
   r.dz = clampI(r.dz, -lo[2], 16.f - hi[2]);
-  r.dy = clampI(r.dy, -lo[1] - 8.f, 16.f - hi[1]);   // (it may sink up to half a block: into the land under it)
+  r.dy = clampI(r.dy, -lo[1] - 8.f, 16.f - hi[1] + 8.f);   // (half a block down or up: onto a Smooth world's land, which can sit that far either way in a cell)
   return r;
 }
 
