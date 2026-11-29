@@ -613,6 +613,38 @@ int main(int argc, char** argv) {
     for (auto& [n, a] : k) if (a[0] + a[1] + a[2] > 20) printf("  %-28s land %6d cube %6d open %6d stored %6d\n", n.c_str(), a[0], a[1], a[2], a[3]);
     sl->close();
   }
+  printf("[natural ground is land, not cubes]\n");
+  {   // every band's natural ground, rock, ores and loose cover the land runs through: none left standing as cubes in the open
+    std::map<std::string, int> cubes;
+    const Registry& R = reg();
+    WorldGenOptions o; o.seed = 388454256;   /* (the owner's first Smooth world, played 2026-11-29) */ o.genVersion = 27; o.smooth = true; WorldGen g(o);
+    struct Area { int dim, n, step, ox, oz; } areas[] = {{DIM_OVERWORLD, 196, 1, 25, 23}, {DIM_OVERWORLD, 120, 23, 0, 0}, {DIM_SKYLANDS, 40, 11, 0, 0}, {DIM_END, 60, 17, 0, 0}, {DIM_NETHER, 40, 13, 0, 0}};   // (round where its owner first played, then far and wide)
+    for (const Area& a : areas) for (int c = 0; c < a.n; c++) {
+      const int side = a.step == 1 ? 14 : 12;
+      Chunk ch(a.dim, a.ox + (c % side) * a.step - side / 2 * a.step, a.oz + (c / side) * a.step - side / 2 * a.step + (a.step == 1 ? 0 : a.dim * 3));
+      g.forDim(a.dim)->generate(ch);
+      auto open = [&](int x, int y, int z) {
+        if (x < 0 || x > 15 || z < 0 || z > 15 || y < 0 || y >= DIM_H) return false;
+        const BlockId b = ch.get(x, y, z); return !b || !R.tSolid[b] || R.tLiquid[b];
+      };
+      for (int y = 1; y < DIM_H - 1; y++) for (int z = 1; z < 15; z++) for (int x = 1; x < 15; x++) {
+        const BlockId id = ch.get(x, y, z);
+        if (!id || ch.dens(x, y, z) != LAND_CUBE || !R.tSolid[id] || !R.tOpaque[id] || R.tLeaves[id]) continue;
+        if (!(open(x + 1, y, z) || open(x - 1, y, z) || open(x, y + 1, z) || open(x, y - 1, z) || open(x, y, z + 1) || open(x, y, z - 1))) continue;
+        cubes[R.block(id).key]++;
+      }
+    }
+    std::vector<std::pair<int, std::string>> top; for (auto& [k, n] : cubes) top.push_back({n, k});
+    std::sort(top.rbegin(), top.rend());
+    std::string list; for (size_t i = 0; i < top.size() && i < 60; i++) list += strFormat(" %s %d,", top[i].second.c_str(), top[i].first);
+    printf("     (cubes in the open: %s)\n", list.c_str());
+    static const char* NATURAL[] = {"packed_mud", "kaolin", "travertine", "mossy_cobblestone", "brimsand", "brimthaw", "rutiscus", "chorus_turf", "glow_turf", "crystal_turf", "lantern_turf", "umbrella_turf",
+      "pallidium_full", "pallidium_heavy", "pallidium_thin", "pallidium_tiny", "endstone_dust", "sulphur_block", "chert", "molten_pumice", "pumice", "ash", "smouldering_ash", "peat", "amber_block",
+      "angelic_stone", "light_angelic_stone", "baked_mud", "cobbled_claystone", "mossy_cobbled_claystone", "cobbled_emberstone", "cobbled_gloomstone", "glimmersand", "ember_crust", "void_crust",
+      "hellfire_stone", "light_hellfire_stone", "dead_coral_block"};
+    int natural = 0; std::string which; for (const char* k : NATURAL) if (cubes.count(k)) { natural += cubes[k]; which += strFormat(" %s %d", k, cubes[k]); }
+    check(natural == 0, "every band's natural ground and rock is land in a Smooth world, none left standing as cubes (" + std::to_string(natural) + " cubes:" + which + ")");
+  }
   printf("[a long walk over generated Smooth land]\n");
   {   // roaming the real land two minutes: turning, sprinting, jumping, crawling, swimming. It never ends up inside the land
     auto sl = makeLevel("SmoothRoam", true, pool, bus);
