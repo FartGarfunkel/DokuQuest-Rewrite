@@ -2,6 +2,7 @@
 // Ports the drawing half of game/entities.js (Mob.draws / drawRig: tints, wool colours, the death topple,
 // held items; Projectile.glow; FallingTree.draws; telegraphDecal), game/dismember.js Gib.draws and
 // game/blocks2.js Arrow.draws.
+#include "sim/land_physics.h"
 #include "render/creature_layer.h"
 #include "render/pack_geom.h"
 #include "sim/hallow.h"
@@ -89,7 +90,7 @@ void CreatureDraw::draw(const VoxelMeshGL& m, const mat4& model, VoxelLight ligh
   if (alpha >= 0.99f && m.mesh) packVoxelNote(m.mesh.get(), model, light.sky, light.block, tint);
 }
 void CreatureDraw::end() { glBindVertexArray(0); }
-VoxelLight lightAt(const World& w, vec3 p) { u8 l = w.getLight(ifloor(p.x), ifloor(p.y), ifloor(p.z)); return {(l >> 4) / 15.f, (l & 15) / 15.f}; }
+VoxelLight lightAt(const World& w, vec3 p) { const ivec3 c = lightCellOf(w, p); u8 l = w.getLight(c.x, c.y, c.z); return {(l >> 4) / 15.f, (l & 15) / 15.f}; }   // (on Smooth land: the open cell over it, sim/land_physics.h)
 
 // ------------------------------------------------------------------ small meshes (shadow disc, square, glowing balls)
 struct SmallMeshes {

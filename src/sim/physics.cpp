@@ -71,8 +71,11 @@ void gatherBoxes(const World& w, double minX, double minY, double minZ, double m
   int x0 = (int)std::floor(minX), x1 = (int)std::floor(maxX - 1e-7);
   int yb = (int)std::floor(minY), y0 = yb - 1, y1 = (int)std::floor(maxY - 1e-7);
   int z0 = (int)std::floor(minZ), z1 = (int)std::floor(maxZ - 1e-7);
-  for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
+  // (a Smooth world: the row over the space too, for a cover there lying on land lower than its cell's floor, below)
+  const int yTop = y1 + (w.smooth ? 1 : 0);
+  for (int y = y0; y <= yTop; y++) for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
     BlockId id = w.getBlockPhys(x, y, z);
+    if (y > y1) { const u8 k = R.tShape[id]; if (k != ShapeKind::Layer && k != ShapeKind::Carpet && k != ShapeKind::Petals) continue; }
     if (w.smooth && landInside(w.getDens(x, y, z))) continue;   // a Smooth world's land: its surface, not a box (sim/land_physics.h)
     if (takeSpike(w, x, y, z, id, minX, minY, minZ, maxX, maxY, maxZ, &out)) continue;
     if (!R.tSolid[id] || (t_itemMove && meshBlock(id) && meshLets(w, x, y, z, id))) continue;
@@ -84,8 +87,16 @@ void gatherBoxes(const World& w, double minX, double minY, double minZ, double m
     // a walking creature meets a fence, wall or gate a whole block taller than it is drawn: never onto it or over it, even
     // from the top of a jump with a step or a shove on top (birds perch on the posts: they move as flyers, sim/creature.cpp)
     const bool pen = t_creature && penBlock(id, w.getMeta(x, y, z));
+    // a Smooth world: a snow layer, carpet or petals the land runs under lies on the land's top, as it's drawn there
+    // (render/mesher.cpp); one set down by hand sits by its own record
+    double lift = 0;
+    if (w.smooth) {
+      const u8 k = R.tShape[id];
+      if ((k == ShapeKind::Layer || k == ShapeKind::Carpet || k == ShapeKind::Petals) && !w.placeRec(x, y, z))
+        if (const float t = landTopInCell(w, x, y, z); !std::isnan(t)) lift = t;
+    }
     for (auto& b : t_pix) {
-      DBox d{x + b.x0 / 16.0, y + b.y0 / 16.0, z + b.z0 / 16.0, x + b.x1 / 16.0, y + (pen && b.y1 >= 13 ? 32.0 : b.y1) / 16.0, z + b.z1 / 16.0};
+      DBox d{x + b.x0 / 16.0, y + b.y0 / 16.0 + lift, z + b.z0 / 16.0, x + b.x1 / 16.0, y + (pen && b.y1 >= 13 ? 32.0 : b.y1) / 16.0 + lift, z + b.z1 / 16.0};
       if (d.x1 <= minX || d.x0 >= maxX || d.y1 <= minY || d.y0 >= maxY || d.z1 <= minZ || d.z0 >= maxZ) continue;
       out.push_back(d);
     }
@@ -223,7 +234,14 @@ MoveOut moveEntity(const World& w, Entity& e, float dt, const MoveParams& mp) {
   // a Smooth world's land after each step: its walls, the top it stands on, its ceilings (sim/land_physics.h)
   auto onLand = [&](double fx, double fy, double fz, double stepMax, bool grounded) {
     if (!w.smooth) return;
-    const LandHit lh = landResolve(w, ex, ey, ez, ew, eh, fx, fy, fz, stepMax, grounded, dy > 0);
+    // standing on a block's box over the land (a snow layer on it, a slab): going down the slope doesn't drop it through
+    bool onBox = false;
+    if (grounded) {
+      std::vector<DBox> bs;
+      gatherBoxes(w, ex - ew + 0.01, ey - 0.02, ez - ew + 0.01, ex + ew - 0.01, ey, ez + ew - 0.01, bs, ey, mp.sneaking);
+      for (auto& b : bs) if (b.y1 > ey - 0.02 && b.y1 <= ey + 0.02 && b.y0 < ey) { onBox = true; break; }
+    }
+    const LandHit lh = landResolve(w, ex, ey, ez, ew, eh, fx, fy, fz, stepMax, grounded, dy > 0, !onBox);
     if (lh.floor) { landed = true; side[1] = -1; dy = 0; e.vel.y = std::min(e.vel.y, 0.f); }
     if (lh.ceiling) { ceil = true; side[1] = 1; dy = std::min(dy, 0.0); }
     if (lh.wallX) { blockedX = true; side[0] = dx > 0 ? 1 : -1; dx = 0; }

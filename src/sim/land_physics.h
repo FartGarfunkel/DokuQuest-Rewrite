@@ -27,8 +27,15 @@ BlockId groundUnder(const World& w, vec3 feet, ivec3* cell = nullptr, float belo
 // After a step of the box sweep: the body (centre x, z; feet y; half-width hw; height h) against the land. `from`: where the
 // step started. step: how high it may step up; grounded: it was on the ground (it keeps to a slope going down). Moves the
 // body back out of land it walked into, onto the land's top it stands on, under a ceiling it rose into. Returns what it met.
+// snapDown false: it stands on a block's box (a snow layer, a slab) over the land: going down a slope it doesn't drop through
 struct LandHit { bool floor = false, wallX = false, wallZ = false, ceiling = false; };
 LandHit landResolve(const World& w, double& x, double& y, double& z, double hw, double h, double fromX, double fromY, double fromZ,
-                    double step, bool grounded, bool rising);
+                    double step, bool grounded, bool rising, bool snapDown = true);
+// A Smooth world: how far over (or under) the floor of cell (x, y, z) the land's top is, when the land runs under that open
+// cell (the cell under it land); NaN if it doesn't. What lies on the land there (a snow layer, a carpet, a plant) lies on it.
+float landTopInCell(const World& w, int x, int y, int z);
+// the cell whose light lights something at p: its own, or in a Smooth world, when p is inside land (lying on land whose top
+// is under its cell's top), the first open cell over that land
+ivec3 lightCellOf(const World& w, vec3 p);
 
 } // namespace dq

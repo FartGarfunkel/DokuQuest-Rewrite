@@ -120,6 +120,10 @@ int main(int argc, char** argv) {
   }
 
   printf("[land saved and sent]\n");
+  // the wire changed (blk entries [x,y,z,"p",rec] and [x,y,z,"d",dens], land with a block change, terrain 27's trees, new
+  // blocks): a game from before (protocol 3, alpha.41) would read "p" and "d" as attachments and wipe the cell's, so the
+  // host must turn it away with the version message, as it does any other
+  check(net::PROTO > 3, "a game from before Smooth land (protocol 3) is told it's a different version, not let in (protocol " + std::to_string(net::PROTO) + ")");
   {   // the chunk record's 'D' trailer, and the hash a guest checks its copy by
     Chunk c(DIM_OVERWORLD, 2, -3);
     const BlockId stone = reg().blockId("stone");
@@ -341,6 +345,25 @@ int main(int argc, char** argv) {
     z0 = P->pos.z; walk(P, 1.5f, -1.f); const float bumpGo = z0 - P->pos.z;
     check(bumpGo >= flatGo * 0.9f, strFormat("no snag on a gentle bump (%.2f blocks against %.2f on the flat)", bumpGo, flatGo));
 
+    // a snow layer on land whose top is 0.3 under its cell's floor: drawn on the land (render/mesher.cpp), so it is walked
+    // on there too, not as a ledge at the cell's floor
+    {
+      auto low = [&](float, float) { return (float)B - 0.3f; };
+      ground(low);
+      const BlockId snow = reg().blockId("snow_layer");
+      for (int x = 3; x <= 5; x++) { w.setBlock(x, B, 3, snow, 0); w.setDens(x, B, 3, landEncode(0.8f)); }
+      P = spawn(vec3(4.5f, B + 0.6f, 3.5f)); walk(P, 1.f, 0);
+      check(P->onGround && P->pos.y < B - 0.05f && P->pos.y > B - 0.3f, strFormat("a snow layer on land is stood on where it's drawn, on the land (%.3f from its cell's floor; the land at -0.300)", P->pos.y - B));
+      for (int x = 3; x <= 5; x++) w.setBlock(x, B, 3, AIR, 0);
+    }
+    // something lying on land whose top is under its cell's top (an item, a small creature) is lit by the open cell over
+    // the land, not the land cell its middle is in (that one's dark: the lit things drawn black on a third of a slope)
+    {
+      auto low = [&](float, float) { return (float)B - 0.3f; };
+      ground(low);
+      const ivec3 c = lightCellOf(w, vec3(4.5f, B - 0.3f + 0.2f, 3.5f)), flat = lightCellOf(w, vec3(4.5f, B + 0.5f, 3.5f));
+      check(c == ivec3(4, B, 3) && flat == ivec3(4, B, 3), strFormat("an item on land under its cell's top takes its light from the open cell over the land (y %d, the land cell %d)", c.y - B, -1));
+    }
     // a cliff of 70 degrees ahead: it stops you
     auto cliff = [&](float x, float z) { return (float)B + (z < -2.f ? std::min(8.f, (-2.f - z) * 2.75f) : 0.f); };
     ground(cliff); P = spawn(vec3(4.5f, B + 0.02f, 3.5f)); walk(P, 0.3f, 0);

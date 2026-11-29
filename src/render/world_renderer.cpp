@@ -716,6 +716,30 @@ void WorldRenderer::drawShadowMap(const FrameCtx& f, const mat4& lightVP, vec3 c
   shader.set("uPass", 0); drawShadowSections(f, 0, radius, centre, true);
   if (cutout) { shader.set("uPass", 1); drawShadowSections(f, 1, radius, centre, true); }
   shader.set("uShadowPass", 0);
+  drawLandShadow(f, lightVP, centre, radius);
+  shader.use();
+}
+
+void WorldRenderer::drawLandShadow(const FrameCtx& f, const mat4& lightVP, vec3 centre, float radius) {
+  const float r = radius + 12.f, r2 = r * r;   // (the same sections the blocks' shadow takes, drawShadowSections)
+  bool begun = false; GLint ol = -1;
+  for (auto& [k, m] : meshes) {
+    if (k.dim != f.dim || !m->land.n) continue;
+    const vec3 rel = vec3(glm::dvec3(m->origin) - f.cam.origin), c = rel + vec3(8.f) - centre;
+    if (c.x * c.x + c.z * c.z > r2 || c.y < -r * 0.6f || c.y > r * 1.2f) continue;
+    if (!begun) {
+      landShader.use(); f.apply(landShader);
+      landShader.set("uViewProj", lightVP);
+      landShader.set("uWorldOrigin", vec3(glm::mod(f.cam.origin, glm::dvec3(4096.0))));
+      landShader.set("uCamFrac", vec3(f.cam.pos - f.cam.origin));
+      landShader.set("uShadowPass", 1);
+      ol = landShader.loc("uOrigin"); begun = true;
+    }
+    glUniform3fv(ol, 1, &rel[0]);
+    glBindVertexArray(m->land.vao);
+    glDrawArrays(GL_TRIANGLES, 0, (GLsizei)m->land.n);
+  }
+  if (begun) { glBindVertexArray(0); landShader.set("uShadowPass", 0); }
 }
 
 void WorldRenderer::drawOpaque(const FrameCtx& f) {

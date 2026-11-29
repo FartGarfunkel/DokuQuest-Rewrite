@@ -41,6 +41,26 @@ void main() {
 #ifdef FRAGMENT
 uniform vec3 uCamFrac;
 uniform int uShadowPass;
+// the sun's shadow map (render/world_fx.cpp), as the blocks beside the land take it (chunk.glsl sunShadow)
+uniform highp sampler2DShadow uShadowMap;
+uniform mat4 uShadowVP;
+uniform float uShadowK, uShadowTexel, uShadowBias;
+float landIgn(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+float landSunShadow(vec3 rel, vec3 N) {
+  float ndl = dot(N, uSunDir);
+  if (ndl <= 0.0) return 0.0;
+  vec4 sp = uShadowVP * vec4(rel + N * 0.05, 1.0);
+  vec3 s = sp.xyz / sp.w * 0.5 + 0.5;
+  if (s.x <= 0.0 || s.y <= 0.0 || s.x >= 1.0 || s.y >= 1.0 || s.z >= 1.0) return 1.0;
+  float edge = smoothstep(0.0, 0.08, min(min(s.x, s.y), min(1.0 - s.x, 1.0 - s.y)));
+  float bias = uShadowBias * (1.0 + 3.0 * (1.0 - ndl));
+  float a = landIgn(gl_FragCoord.xy) * 6.2831853, sum = 0.0;
+  for (int i = 0; i < 8; i++) {
+    float th = float(i) * 2.39996323 + a;
+    sum += texture(uShadowMap, vec3(s.xy + vec2(cos(th), sin(th)) * sqrt((float(i) + 0.5) / 8.0) * 1.6 * uShadowTexel, s.z - bias));
+  }
+  return mix(1.0, sum / 8.0 * smoothstep(0.0, 0.18, ndl), edge);
+}
 uniform highp usampler2D uLandMats;     // per block: top picture, underside picture, tint kind, flags
 in vec3 vRel;
 in vec3 vWorld;
@@ -91,7 +111,9 @@ void main() {
   // the blocks' face shading (top 1, z sides 0.8, x sides 0.6, underneath 0.5), by how the surface faces
   vec3 n2 = N * N;
   float shade = n2.x * 0.6 + n2.z * 0.8 + n2.y * (N.y > 0.0 ? 1.0 : 0.5);
-  vec3 c = col * shade * rgbCombine(vSun, vBlock);
+  vec3 sun31 = vSun;
+  if (uShadowK > 0.0) sun31 *= 1.0 - uShadowK * (1.0 - landSunShadow(vRel, N));   // in the sun's shade (trees, houses, hills)
+  vec3 c = col * shade * rgbCombine(sun31, vBlock);
   vec3 viewVec = vRel - uCamFrac;
   c = applyFog(c, length(viewVec), viewVec);
   fragColor = vec4(DQ_GRADE(c), 1.0);

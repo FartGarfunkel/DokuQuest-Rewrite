@@ -2,6 +2,7 @@
 #include "sim/attack_moves.h"
 #include "sim/maps.h"
 #include "sim/treasure_maps.h"
+#include "sim/land_physics.h"
 #include "render/char_anim.h"
 #include "ui/book_ui.h"
 #include "render/content_draw.h"
@@ -830,7 +831,7 @@ void DroppedItemLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
     const std::string pk = partToolModelKey(st); const VoxelModel& im = itemModel(pk.empty() ? st.id : pk);
     if (!im.ready()) continue;
     if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
-    u8 l = w.getLight(ifloor(e->pos.x), ifloor(e->pos.y + 0.2f), ifloor(e->pos.z));
+    const ivec3 lc = lightCellOf(w, e->pos + vec3(0, 0.2f, 0)); u8 l = w.getLight(lc.x, lc.y, lc.z);   // (on Smooth land: the open cell over it)
     VoxelLight L{(l >> 4) / 15.f, (l & 15) / 15.f};
     float age = e->age, spin = (float)((e->id * 2654435761u) % 6283) / 1000.f;
     bool floating = e->inWater || e->data.value("floating", false);

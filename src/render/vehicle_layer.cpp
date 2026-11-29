@@ -3,6 +3,7 @@
 // pistons on the move (redstone.js PistonAnim) and lit TNT (blockfx.js), as voxel models built from the
 // original's box lists and coloured from the tiles, animated like the original. Also the client glue:
 // riding input (sim/vehicles.h vehicleInput / vehiclesAfterPlayerMove) and container screens ("screenOpen").
+#include "sim/land_physics.h"
 #include "render/vehicle_layer.h"
 #include "render/vehicle_parts.h"
 #include "client/session.h"
@@ -121,7 +122,7 @@ std::vector<Part> waterwheelParts() {
   return v;
 }
 
-VoxelLight lightAt(World& w, vec3 p) { u8 l = w.getLight(ifloor(p.x), ifloor(p.y), ifloor(p.z)); return {std::max(l >> 4, 4) / 15.f, (l & 15) / 15.f}; }
+VoxelLight lightAt(World& w, vec3 p) { const ivec3 c = lightCellOf(w, p); u8 l = w.getLight(c.x, c.y, c.z); return {std::max(l >> 4, 4) / 15.f, (l & 15) / 15.f}; }   // (sim/land_physics.h)
 mat4 T(vec3 v) { return glm::translate(mat4(1), v); }
 mat4 RX(mat4 m, float a) { return glm::rotate(m, a, vec3(1, 0, 0)); }
 mat4 RY(mat4 m, float a) { return glm::rotate(m, a, vec3(0, 1, 0)); }

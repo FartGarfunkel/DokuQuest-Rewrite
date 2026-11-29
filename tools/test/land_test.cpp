@@ -256,6 +256,32 @@ int main(int argc, char** argv) {
       if (cx > 3 && cx < 4 && cz > 5 && cz < 6) over++;   // (the land cell at x 3, z 5: west of the pool)
     }
     check(over == 2, "the sea reaches the shore: the water's surface is laid over the land beside it, once (both faces: " + std::to_string(over) + ")");
+    {   // a gentle beach: the water reaches over the land at an inside corner, over the next land in while its top is still
+        // under the water, and once (not twice) over land between two chunks' water
+      World& w = sm->world();
+      const BlockId water = R.blockId("water");
+      for (int x = 12; x <= 14; x++) for (int z = 12; z <= 13; z++) w.setBlock(x, Y, z, water);
+      w.setBlock(14, Y, 15, water); w.setBlock(16, Y, 15, water);
+      auto setTop = [&](int x, int z, float t) { w.setDens(x, Y, z, landEncode(0.5f - t)); w.setDens(x, Y + 1, z, landEncode(1.5f - t)); };
+      setTop(11, 12, 0.75f); setTop(11, 13, 0.75f); setTop(10, 12, 0.6f); setTop(10, 13, 0.95f);
+      auto sheets = [&](int cx, int lx, int lz) {   // quads of water laid over the land cell (lx, lz) of chunk cx (section coordinates)
+        auto in = std::make_unique<MeshInput>();
+        gatherMeshInput(w, SectionKey{DIM_OVERWORLD, cx, ((Y & 255) >> 4), 0}, *in);
+        MeshOutput o; MesherOptions opt; opt.greedy = false; buildSectionMesh(*in, o, opt);
+        int n = 0;
+        for (size_t i = 0; i + 3 < o.trans.size(); i += 4) {
+          float x = 0, z = 0; for (int k = 0; k < 4; k++) { x += (float)(o.trans[i + k].a & 16383u) / 256.f - 16.f; z += (float)(o.trans[i + k].b & 16383u) / 256.f - 16.f; }
+          x /= 4; z /= 4;
+          if (x > lx && x < lx + 1 && z > lz && z < lz + 1) n++;
+        }
+        return n;
+      };
+      const int corner = sheets(0, 11, 14), second = sheets(0, 10, 12), dry = sheets(0, 10, 13);
+      const int border = sheets(0, 15, 15) + sheets(1, -1, 15);
+      check(corner == 2, strFormat("the water reaches over land at an inside corner of the shore (%d faces)", corner));
+      check(second == 2 && dry == 0, strFormat("  and over the next land in while it's under the water's surface (%d faces), not where it rises out (%d)", second, dry));
+      check(border == 2, strFormat("  and once over land between two chunks' water, not twice (%d faces)", border));
+    }
     // a flower and a snow layer on a Smooth world's land whose top is a quarter block up in their cells: drawn on it
     {
       World& w = sm->world();

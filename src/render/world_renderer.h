@@ -85,6 +85,7 @@ private:
   struct SecMesh { u32 base = 0, cap = 0; u32 nq[3] = {0, 0, 0}; vec3 origin{0}; MeshFx fx; bool detail = true; LandBuf land; };
   void uploadLand(SecMesh& m, const std::vector<LandVertex>& v);
   void drawLand(const FrameCtx& f, bool shadow = false);
+  void drawLandShadow(const FrameCtx& f, const mat4& lightVP, vec3 centre, float radius);   // a Smooth world's land into the sun's shadow map
   Shader landShader;
   bool landMatsDirty = true;   // the blocks' pictures changed: the land shader's table is made again (render/land_materials.h)
   struct Result { SectionKey k; MeshOutput out; u32 gen = 0; };

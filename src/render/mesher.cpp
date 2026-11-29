@@ -699,37 +699,52 @@ void emitLiquid(MeshCtx& c, std::vector<ChunkVertex>& dst, BlockId id, int x, in
     }
     c.quad(dst, v, tile, f, mat);
     if (top || isPortal) { MV r[4] = {v[1], v[0], v[3], v[2]}; c.quad(dst, r, tile, f, mat); }   // visible from below / inside
-    // a Smooth world's shore: the land beside the water can dip under its surface inside its own cell, so the surface is
-    // laid over the land cell too (by one of the water cells beside it: the first, west, east, north, south); the land
-    // rising out of it under the depth test is the shoreline
-    if (top && water && !isPortal && c.in.smooth) {
-      static const int SD[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
-      auto surfaceWater = [&](int ax, int az) { return c.water(ax, y, az) && !c.water(ax, y + 1, az); };
-      for (auto& d : SD) {
-        const int lx = x + d[0], lz = z + d[1];
-        if (lx < -1 || lx > 16 || lz < -1 || lz > 16) continue;
-        if (!landInside(c.in.dens[MeshInput::idx(lx, y, lz)]) || c.water(lx, y + 1, lz)) continue;
-        int first = -1;
-        for (int e = 0; e < 4 && first < 0; e++) {
-          const int ax = lx + SD[e][0], az = lz + SD[e][1];
-          if (ax < -1 || ax > 16 || az < -1 || az > 16) continue;
-          if (surfaceWater(ax, az)) first = e;
-        }
-        if (first < 0 || SD[first][0] != -d[0] || SD[first][1] != -d[1]) continue;   // (another water cell lays it)
-        MV e4[4];
-        for (int k = 0; k < 4; k++) {
-          const int* cc = F.c[k];
-          // the land cell's corner takes the height of the water cell's corner on their shared side
-          const int wcx = d[0] ? (d[0] > 0 ? 1 : 0) : cc[0], wcz = d[1] ? (d[1] > 0 ? 1 : 0) : cc[2];
-          const float hc = ch[wcx + wcz * 2];
-          e4[k] = v[k]; e4[k].p = vec3(lx + cc[0], y + hc, lz + cc[2]);
-          e4[k].shade = 1.f;
-        }
-        c.quad(dst, e4, tile, f, mat);
-        MV r[4] = {e4[1], e4[0], e4[3], e4[2]}; c.quad(dst, r, tile, f, mat);
+  }
+  c.tint = 0xFFFFFF; c.tintKind = 0; c.extraMat = 0;
+}
+
+// A Smooth world's shore: land beside the water can lie under its surface inside its own cell, so the water's surface is laid
+// over the land cell too; the land rising out of it, under the depth test, is the shoreline. The land cell's own section lays
+// it (once, however many sections' water touch it): over land touching surface water at a side or a corner, and over land one
+// further in while its top is still under the water's surface (a gentle beach).
+void emitShoreSheet(MeshCtx& c, std::vector<ChunkVertex>& dst, int x, int y, int z) {
+  const Registry& R = c.R;
+  if (c.water(x, y + 1, z)) return;   // (under the water: its own cells draw it)
+  auto surfaceWater = [&](int ax, int az) {
+    if (ax < -1 || ax > 16 || az < -1 || az > 16) return false;
+    return R.tLiquid[c.at(ax, y, az)] == 1 && !c.water(ax, y + 1, az);
+  };
+  auto levelOf = [&](int ax, int az) {   // the water's surface in its cell (still: a pool's)
+    const BlockId id = c.at(ax, y, az); const u8 m = c.metaAt(ax, y, az);
+    if ((m & 15) == 0 && flatPool(c, ax, y, az, id, true)) return 0.875f;
+    float s = 0; for (int k = 0; k < 4; k++) s += cornerH(c, ax, y, az, id, true, k & 1, k >> 1);
+    return s / 4;
+  };
+  BlockId wid = 0; float level = -1;
+  for (int ring = 1; ring <= 2 && !wid; ring++)
+    for (int dz = -ring; dz <= ring; dz++) for (int dx = -ring; dx <= ring; dx++) {
+      if (std::max(std::abs(dx), std::abs(dz)) != ring || !surfaceWater(x + dx, z + dz)) continue;
+      const float l = levelOf(x + dx, z + dz);
+      if (l > level) { level = l; wid = c.at(x + dx, y, z + dz); }
+      if (ring == 2 && wid) {   // one further in: only while the land's top is under the water's surface
+        const i8 a = c.in.dens[MeshInput::idx(x, y, z)], b = c.inside(y + 1) ? c.in.dens[MeshInput::idx(x, y + 1, z)] : (i8)0;
+        if (b <= 0) { wid = 0; level = -1; continue; }
+        const float fa = std::clamp(landDecode(a), -1.f, 1.f), fb = std::clamp(landDecode(b), -1.f, 1.f);
+        if (0.5f + fa / (fa - fb) >= level - 0.01f) { wid = 0; level = -1; }
       }
     }
-  }
+  if (!wid) return;
+  const int tile = R.block(wid).faces[0];
+  const u8 mat = Mat::NoRelief | Mat::Liquid | Mat::Translucent;
+  c.tint = c.cornerTint((float)x + 1, (float)z + 1, 2); c.tintKind = Tint::Water; c.extraMat = Mat::TintAll;
+  const LightRgb L = biasedRgb(c, x, y + 1, z, 0, 1, 0);
+  const u32 lit = markRgbLit(packRgbLight(L));
+  const float sk = (float)(max3u(L.s[0], L.s[1], L.s[2]) >> 4), bl = (float)(max3u(L.b[0], L.b[1], L.b[2]) >> 4);
+  const FaceDef& F = FACES[2];
+  MV v[4];
+  for (int k = 0; k < 4; k++) { const int* cc = F.c[k]; v[k] = {vec3(x + cc[0], y + level, z + cc[2]), vec2((float)cc[0], (float)cc[2]), sk, bl, 1.f, (u8)32, lit}; }
+  c.quad(dst, v, tile, 2, mat);
+  MV r[4] = {v[1], v[0], v[3], v[2]}; c.quad(dst, r, tile, 2, mat);
   c.tint = 0xFFFFFF; c.tintKind = 0; c.extraMat = 0;
 }
 
@@ -1013,7 +1028,7 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
     struct TallyAt { const std::vector<ChunkVertex>& v; size_t n0; BlockId id; bool on; ~TallyAt() { if (on) meshTally(id, v.size() - n0); } } tallyAt{out.cutout, cut0, id, tally};
     switch (rt) {
       case Render::Cube: case Render::Cutout: {
-        if (in.smooth && landInside(in.dens[MeshInput::idx(x, y, z)])) break;   // a Smooth world's land: the land's surface, below
+        if (in.smooth && landInside(in.dens[MeshInput::idx(x, y, z)])) { emitShoreSheet(c, out.trans, x, y, z); break; }   // a Smooth world's land: the land's surface (below), water laid over its shore
         if (chestHiddenAt(wp.x, wp.y, wp.z)) break;   // the open chest is drawn by render/chest_layer.cpp
         if (u8 cm = c.carveAt(x, y, z)) {
           emitCarvedBlock(c, out.opaque, id, x, y, z, cm);

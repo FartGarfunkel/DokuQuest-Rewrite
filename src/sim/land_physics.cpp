@@ -108,7 +108,7 @@ BlockId groundUnder(const World& w, vec3 feet, ivec3* cell, float below) {
 }
 
 LandHit landResolve(const World& w, double& x, double& y, double& z, double hw, double h, double fromX, double fromY, double fromZ,
-                    double step, bool grounded, bool rising) {
+                    double step, bool grounded, bool rising, bool snapDown) {
   LandHit r;
   if (!w.smooth) return r;
   const float in = (float)std::min(hw - 0.02, hw * 0.9);
@@ -143,12 +143,27 @@ LandHit landResolve(const World& w, double& x, double& y, double& z, double hw, 
   }
   if (top > -INFINITY) {
     if (top >= y - 1e-4 && !(rising && top < y + 0.02)) { y = top; r.floor = true; }
-    else if (grounded && !rising && y - top <= std::max(step, 0.05)) { y = top; r.floor = true; }
+    else if (grounded && snapDown && !rising && y - top <= std::max(step, 0.05)) { y = top; r.floor = true; }
   }
   // its head: the land's underside over it
   const float ceil = landSurfaceAbove(w, (float)x, (float)(y + 0.05), (float)z, (float)h + 1.f);
   if (ceil < y + h) { y = std::max((double)ceil - h, r.floor ? y : fromY); r.ceiling = true; }
   return r;
+}
+
+float landTopInCell(const World& w, int x, int y, int z) {
+  if (!w.smooth) return NAN;
+  const i8 a = w.getDens(x, y - 1, z), b = w.getDens(x, y, z);
+  if (!landInside(a) || b <= 0) return NAN;
+  const float fa = std::clamp(landDecode(a), -1.f, 1.f), fb = std::clamp(landDecode(b), -1.f, 1.f);
+  return -0.5f + fa / (fa - fb);   // (the same as the mesher draws it on, render/mesher.cpp)
+}
+
+ivec3 lightCellOf(const World& w, vec3 p) {
+  ivec3 c((int)std::floor(p.x), (int)std::floor(p.y), (int)std::floor(p.z));
+  if (!w.smooth) return c;
+  for (int k = 0; k < 2 && landInside(w.getDens(c.x, c.y, c.z)); k++) c.y++;
+  return c;
 }
 
 } // namespace dq
