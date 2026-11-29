@@ -122,24 +122,6 @@ struct SmallMeshes {
 };
 static SmallMeshes& small() { static SmallMeshes* m = new SmallMeshes(); m->build(); return *m; }
 
-// the foliage colour the chunk shader looks up for this climate (render/world_renderer.cpp's tint table)
-static void drawFallingTrees(GameSession& s, const FrameCtx& f, float a);
-static vec3 foliageTintAt(const World& w, int x, int y, int z) {
-  u8 t = 128, h = 128;
-  if (Chunk* ch = w.chunkAtBlock(x, y, z)) {
-    int i = ((z & 15) * 16 + (x & 15)) * 2;
-    t = ch->climate[i]; h = ch->climate[i + 1];
-  }
-  bool ok = false;
-  u32 c = packTint("foliage", t, h, ok);
-  if (!ok) {
-    u32 g = climateTint("grass", t, h);
-    auto sc = [](unsigned v, float k) { return clampv((int)std::lround(v * k), 0, 255) / 255.f; };
-    return vec3(sc(g & 255u, 0.8f * 0.82f), sc((g >> 8) & 255u, 0.8f * 0.86f), sc((g >> 16) & 255u, 0.8f * 0.8f));
-  }
-  return vec3((c & 255) / 255.f, ((c >> 8) & 255) / 255.f, ((c >> 16) & 255) / 255.f);
-}
-
 // ------------------------------------------------------------------ helpers
 static vec4 dyeTint(const std::string& c) {
   static const std::unordered_map<std::string, u32> C = {{"white", 0xe9ecec}, {"orange", 0xf07613}, {"magenta", 0xbd44b3}, {"light_blue", 0x3aafd9}, {"yellow", 0xf8c627}, {"lime", 0x70b919},
@@ -687,60 +669,9 @@ void CreatureLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
   }
   fauna->draw(s, f);
   D.end();
-  drawFallingTrees(s, f, a);
 }
 
-// A felled tree used to be a nearest-face voxel copy: the top of a log wore the end-grain picture, and a leaf's
-// holes became missing voxels with a flat green multiply. Each block stays a box of its own side, top and bottom tiles.
-static void drawFallingTrees(GameSession& s, const FrameCtx& f, float a) {
-  World& w = s.world();
-  ContentDraw& cd = contentDraw();
-  bool begun = false;
-  const Registry& R = reg();
-  for (auto& up : s.level->entities()) {
-    Entity& e = *up;
-    if (e.removed || e.type != "falling_tree" || e.realm != s.player->realm) continue;
-    const json& bl = e.data.value("blocks", json::array());
-    if (!bl.is_array() || bl.empty()) continue;
-    Interp ip = interp(e, a);
-    vec3 rel = f.cam.rel(glm::dvec3(ip.pos));
-    if (glm::dot(rel, rel) > 160.f * 160.f) continue;
-    if (!f.cam.frustum.sphere(rel + vec3(0, 8, 0), 18.f)) continue;
-    if (!begun && !cd.begin(f, f.cam.viewProj)) return;
-    begun = true;
-    float k = std::min(1.f, e.data.value("t", 0.f) / 1.1f), ang = k * k * PI / 2, dy = e.data.value("dirYaw", 0.f);
-    mat4 m = glm::translate(mat4(1), rel + vec3(0.5f, 0, 0.5f));
-    m = glm::rotate(m, dy, vec3(0, 1, 0));
-    m = glm::rotate(m, -ang, vec3(1, 0, 0));
-    m = glm::rotate(m, -dy, vec3(0, 1, 0));
-    m = glm::translate(m, vec3(-0.5f, 0, -0.5f));
-    vec3 leaf = foliageTintAt(w, ifloor(e.pos.x), ifloor(e.pos.y), ifloor(e.pos.z));
-    u8 lit = w.getLight(ifloor(ip.pos.x), ifloor(ip.pos.y) + 1, ifloor(ip.pos.z));
-    vec2 light((lit >> 4) / 15.f, (lit & 15) / 15.f);
-    for (auto& b : bl) {
-      if (!b.is_array() || b.size() < 4 || !b[3].is_string()) continue;
-      BlockId id = R.blockId(b[3].get<std::string>());
-      if (!id) continue;
-      const BlockDef& d = R.block(id);
-      int sideI = d.faces[0], topI = d.faces[2], botI = d.faces[3];
-      if (topI < 0) topI = sideI;
-      if (botI < 0) botI = topI;
-      GLuint side = tileTexture(s.app, sideI), top = tileTexture(s.app, topI), bot = tileTexture(s.app, botI);
-      if (!side) continue;
-      if (!top) top = side;
-      if (!bot) bot = top;
-      vec3 p((float)b[0].get<int>(), (float)b[1].get<int>(), (float)b[2].get<int>());
-      bool leaves = R.tLeaves[id] || traits(id).tint == 2;
-      if (b.size() >= 5 && b[4].is_number_integer()) {   // a growing tree's branch: a post of its own thickness (radius in 16ths)
-        const float h = std::clamp(b[4].get<int>(), 1, 8) / 16.f;
-        drawTileBox(cd, m, p + vec3(0.5f - h, 0, 0.5f - h), p + vec3(0.5f + h, 1, 0.5f + h), side, top, bot, light, vec3(1), false, true, vec3(1));
-        continue;
-      }
-      drawTileBox(cd, m, p, p + vec3(1), side, top, bot, light, vec3(1), false, true, leaves ? leaf : vec3(1));
-    }
-  }
-  if (begun) cd.end();
-}
+// (a felled tree: render/felled_layer.cpp)
 
 void CreatureLayer::drawTranslucent(GameSession& s, const FrameCtx& f) {
   if (!s.player) return;

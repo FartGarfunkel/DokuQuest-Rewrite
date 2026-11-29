@@ -20,7 +20,7 @@ uniform vec3 uOrigin;                   // section origin relative to the camera
 #endif
 uniform mat4 uViewProj;
 uniform mat4 uModel;                    // uUseModel 1: a moving piece's mesh (render/moving_layer.cpp), its section corner to the
-uniform int uUseModel;                  // camera block turned and slid (the origin is inside the matrix)
+uniform int uUseModel;                  // camera block turned and slid (the origin is inside the matrix); 2: tipped off the block axes (a felled tree)
 uniform vec3 uWorldOrigin;              // camera's integer block, wrapped (for wind/wave phase)
 uniform vec2 uGrassFade;                // 3D grass: fully grown nearer than x, sunk into the ground past y
 
@@ -74,6 +74,7 @@ void main() {
   vNormal = int((aV.x >> 28u) & 7u);
   uint mat = ((aV.z >> 28u) & 15u) | (((aV.x >> 31u) & 1u) << 4u) | (((aV.y >> 31u) & 1u) << 5u) | (((aV.w >> 31u) & 1u) << 6u);
   if (tk >= 3u) mat |= 128u;   // water and dust take the whole picture (Mat::TintAll)
+  if (uUseModel == 2) { vNormal = 6; mat |= 16u; }   // tipped: its faces keep the shade they were meshed with (no axis normal, no relief)
   vMat = mat;
   gl_Position = uViewProj * vec4(rel, 1.0);
 }

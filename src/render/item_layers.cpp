@@ -47,6 +47,7 @@ u32 bookCoverOf(const std::string& id) {
 void registerPaintingLayer();
 void registerSwingLayer();
 void registerMovingLayer();   // render/moving_layer.cpp
+void registerFelledLayer();   // render/felled_layer.cpp
 void registerSignLayer();
 void registerStandLayer();
 void registerHeldLightFx();
@@ -74,6 +75,7 @@ void registerItemLayers() {
   registerPaintingLayer();   // render/painting_layer.cpp
   registerSwingLayer();
   registerMovingLayer();
+  registerFelledLayer();
   registerSignLayer();           // render/sign_layer.cpp
   registerStandLayer();         // render/stand_layer.cpp         // render/swing_layer.cpp
   registerHeldLightFx();       // render/held_light_fx.cpp
