@@ -77,6 +77,20 @@ struct Walker {
   size_t count() const { return seen.size(); }
 };
 
+// Two chunks the same: every block and meta, every block entity — but for the quality stamped on a tool or a piece of
+// armour in a chest, which the game rolls afresh each time a chest is filled (core/tool_parts.cpp stampGearQuality; so it
+// was before terrain 28 too).
+inline std::string noQuality(std::string d) {
+  for (size_t k; (k = d.find("\"qual\":\"")) != std::string::npos;) { const size_t e = d.find('"', k + 8); d.erase(k, e == std::string::npos ? std::string::npos : e - k + 1); }
+  return d;
+}
+inline bool sameChunk(const Chunk& a, const Chunk& b) {
+  for (int y = 0; y < DIM_H; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) if (a.get(x, y, z) != b.get(x, y, z) || a.getMeta(x, y, z) != b.getMeta(x, y, z)) return false;
+  if (a.blockEntities.size() != b.blockEntities.size()) return false;
+  for (const auto& [i, e] : a.blockEntities) { auto it = b.blockEntities.find(i); if (it == b.blockEntities.end() || noQuality(it->second.dump()) != noQuality(e.dump())) return false; }
+  return true;
+}
+
 struct Holdings {
   std::map<std::string, int> chests;   // by loot table ("s:maze", "d:rare"...)
   int spawners = 0, badItems = 0, badSlots = 0, badMobs = 0, torn = 0, items = 0;
@@ -90,10 +104,11 @@ inline Holdings holdingsOf(Site& A, const StructurePlan& S) {
     for (const auto& [i, e] : c.blockEntities) {
       const int lx = i & 15, lz = (i >> 4) & 15, y = i >> 8, x = cx * 16 + lx, z = cz * 16 + lz;
       if (x < S.x0 || x > S.x1 || z < S.z0 || z > S.z1 || !e.is_object()) continue;
+      if (e.value("dungeon", false)) continue;   // (a classic monster room that happens to lie here: not this place's)
       const std::string type = e.value("type", "");
       const std::string& bk = reg().block(c.get(lx, y, lz)).key;
       if (type == "chest") {
-        if (bk != "chest" && bk != "barrel" && !reg().block(c.get(lx, y, lz)).has("container")) H.torn++;
+        if (bk != "chest" && bk != "barrel" && !reg().block(c.get(lx, y, lz)).has("container")) { H.torn++; if (getenv("DQ_TEST_VERBOSE")) printf("     torn chest at %d %d %d: block %s, %s\n", x, y, z, bk.c_str(), e.value("lk", "").c_str()); }
         H.chests[e.value("lk", "")]++;
         if (!e.contains("items") || !e["items"].is_array() || e["items"].size() != 27) { H.badSlots++; continue; }
         for (const auto& s : e["items"]) {
@@ -102,7 +117,7 @@ inline Holdings holdingsOf(Site& A, const StructurePlan& S) {
           if (!s.is_object() || !s.contains("id") || !s["id"].is_string() || (!reg().item(s["id"].get<std::string>()) && s["id"].get<std::string>().rfind("lore_", 0) != 0) || s.value("n", 1) < 1) { H.badItems++; if (getenv("DQ_TEST_VERBOSE")) printf("     bad item %s\n", s.dump().c_str()); }
         }
       } else if (type == "spawner") {
-        if (bk != "monster_spawner") H.torn++;
+        if (bk != "monster_spawner") { H.torn++; if (getenv("DQ_TEST_VERBOSE")) printf("     torn cage at %d %d %d: block %s, %s\n", x, y, z, bk.c_str(), e.dump().c_str()); }
         H.spawners++;
         const std::string mob = e.value("mob", "");
         H.mobs[mob]++;

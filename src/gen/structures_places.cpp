@@ -7,6 +7,7 @@
 #include "gen/structures_common.h"
 #include "gen/proc_rooms.h"
 #include "gen/labyrinth.h"
+#include "gen/mineshaft.h"
 #include "core/itemstack.h"
 #include <algorithm>
 #include <unordered_map>
@@ -498,17 +499,6 @@ static void wreckBuild(ChunkWriter& w, const StructurePlan& S) {
 
 // ==== Mineshafts =====================================================================================================
 // pal 0 oak timber, 1 spruce, 2 stone-brick. Corridors 3 wide and 4 high (beam at y+3).
-struct MineSeg { int x, z, ex, ez, dir, x0, x1, z0, z1; bool chest, spider; };
-struct MineExt {
-  std::vector<MineSeg> segs;
-  int x, z, sp[3];
-  int pal = 0;
-  int atriumX = 0, atriumZ = 0;
-  bool atrium = false;
-  int corridorH = 4;
-  int atriumH = 14;
-};
-
 int mineCorridorH() { return 4; }
 int minePal(double temp, int yo) {
   if (temp < -0.2 || yo < 22) return 2;
@@ -769,18 +759,10 @@ void mineEntrance(SP& P, const MineExt& M, int y, const MineMat& mat) {
 }
 }  // namespace
 
-static bool minePlan(const TerrainQuery& t, int x, int z, Mulberry32& rnd, StructurePlan& S) {
-  const OverworldGen* deepOw = owOf(t); if (deepOw && !deepOw->deepStructs()) deepOw = nullptr;
-  TerrainColumn c = t.terrainColumn(x, z); if (!sLandy(c) && !deepOw) return false;   // (a deep world's go under the sea too)
-  const int yo = 18 + jsFloor(rnd() * 14);
-  if (c.jsY - yo < 16 && !deepOw) return false;
-  // corridors, branching out from the start
-  auto e = std::make_shared<MineExt>(); auto& segs = e->segs;
-  const int LIM = 48 + jsFloor(rnd() * 33);   // 48..80
+void mineGrow(std::vector<MineSeg>& segs, Mulberry32& rnd, int x, int z, int sx, int sz, int dir0, int wantSegs, int LIM) {
   const int step = mineSupportEvery();
   struct Q { int x, z, dir, d; };
-  std::vector<Q> q{{x, z, jsFloor(rnd() * 4), 0}}; size_t qi = 0;
-  const int wantSegs = 22 + jsFloor(rnd() * 24);   // 22..45
+  std::vector<Q> q{{sx, sz, dir0, 0}}; size_t qi = 0;
   while (qi < q.size() && (int)segs.size() < wantSegs) {
     const Q s = q[qi++];
     const int dx = DXL[s.dir], dz = DZL[s.dir];
@@ -813,6 +795,19 @@ static bool minePlan(const TerrainQuery& t, int x, int z, Mulberry32& rnd, Struc
       }
     }
   }
+}
+
+static bool minePlan(const TerrainQuery& t, int x, int z, Mulberry32& rnd, StructurePlan& S) {
+  const OverworldGen* deepOw = owOf(t); if (deepOw && !deepOw->deepStructs()) deepOw = nullptr;
+  TerrainColumn c = t.terrainColumn(x, z); if (!sLandy(c) && !deepOw) return false;   // (a deep world's go under the sea too)
+  const int yo = 18 + jsFloor(rnd() * 14);
+  if (c.jsY - yo < 16 && !deepOw) return false;
+  // corridors, branching out from the start
+  auto e = std::make_shared<MineExt>(); auto& segs = e->segs;
+  const int LIM = 48 + jsFloor(rnd() * 33);   // 48..80
+  const int dir0 = jsFloor(rnd() * 4);
+  const int wantSegs = 22 + jsFloor(rnd() * 24);   // 22..45
+  mineGrow(segs, rnd, x, z, x, z, dir0, wantSegs, LIM);
   if (segs.size() < 5) return false;
   MineSeg& sp = segs[1 + jsFloor(rnd() * (segs.size() - 1))]; sp.spider = true;
   int x0 = x, x1 = x, z0 = z, z1 = z;
@@ -866,15 +861,17 @@ static bool minePlan(const TerrainQuery& t, int x, int z, Mulberry32& rnd, Struc
   S.x0 = x0; S.z0 = z0; S.x1 = x1; S.z1 = z1; S.cx = x; S.cz = z; S.y = y; S.hashDy = yo - y;
   S.name = "Mineshaft";
   S.data = {{"spawners", json::array({mobAt(e->sp[0], e->sp[1], e->sp[2], "cave_spider")})}, {"carts", std::move(carts)}};
+  if (t.genVersion() >= 28) minePlan28(t, rnd, S, *e, c);   // the lower workings, cave-ins, working faces, timber by the land
   S.ext = e;
   return true;
 }
 
-static void mineBuild(ChunkWriter& w, const StructurePlan& S) {
-  SP P(w); const MineExt& M = extOf<MineExt>(S);
-  const int y = S.y, pal = M.pal, H = M.corridorH > 0 ? M.corridorH : mineCorridorH();
+void mineBuildLevel(SP& P, const StructurePlan& S, const MineExt& M, int y, bool top) {
+  const int pal = M.pal, H = M.corridorH > 0 ? M.corridorH : mineCorridorH();
   const BlockId BED = bid("bedrock"), RAIL = bid("rail");
-  const MineMat mat = mineMatOf(pal);
+  MineMat mat = mineMatOf(pal);
+  if (M.wood == 1 && hasBlock("acacia_planks")) mat = {pal, "acacia_log", "acacia_planks", "acacia_fence", pal == 2 ? "stone_bricks" : "acacia_log", "acacia_slab", "acacia_stairs"};
+  else if (M.wood == 2 && hasBlock("dark_oak_planks")) mat = {pal, "dark_oak_log", "dark_oak_planks", "dark_oak_fence", pal == 2 ? "stone_bricks" : "dark_oak_log", "dark_oak_slab", "dark_oak_stairs"};
   const int beamY = y + H - 1, step = mineSupportEvery();
   const u8 torchM[4] = {3, 2, 4, 1};
   const char* wallKey = pal == 2 ? "cobblestone" : mat.plank;
@@ -1016,9 +1013,16 @@ static void mineBuild(ChunkWriter& w, const StructurePlan& S) {
       if (P.in(bx, bz) && P.get(bx, y, bz) != RAIL) P.barrel(bx, y, bz, side, "mineshaft");
     }
   }
+  if (!top) return;
   mineAtrium(P, M, y, mat, pal, BED, RAIL);
   mineCage(P, M.sp[0], M.sp[1], M.sp[2], mat, BED, RAIL);
   mineEntrance(P, M, y, mat);
+}
+
+static void mineBuild(ChunkWriter& w, const StructurePlan& S) {
+  SP P(w); const MineExt& M = extOf<MineExt>(S);
+  mineBuildLevel(P, S, M, S.y, true);
+  if (M.lower || !M.caveIns.empty() || !M.faces.empty()) mineBuild28(P, S, M);   // (terrain 28)
 }
 
 // ==== The Labyrinth ==================================================================================================

@@ -9,6 +9,7 @@
 #include "gen/structures_api.h"
 #include "gen/labyrinth.h"
 #include "gen/citadel.h"
+#include "gen/mineshaft.h"
 #include "gen/dimgens.h"
 #include "world/dims.h"
 #include "structures_golden.h"
@@ -85,7 +86,7 @@ static void testLabyrinth(int layout) {
     int same = 0, n = 0;
     for (int k = 0; k < 6; k++) {
       const int cx = ((S->x0 + S->x1) / 2 >> 4) + (k % 3) - 1, cz = ((S->z0 + S->z1) / 2 >> 4) + (k / 3) * 2 - 1;
-      n++; same += goldenChunkHash(A.chunk(cx, cz)) == goldenChunkHash(B.chunk(cx, cz));
+      n++; same += sameChunk(A.chunk(cx, cz), B.chunk(cx, cz));
     }
     check(same == n, tag + ": and builds the same blocks (" + std::to_string(same) + " of " + std::to_string(n) + " chunks)");
   }
@@ -208,7 +209,7 @@ static void testFortress(int layout) {
     const StructurePlan* S2 = B.nearest("nether_fortress");
     check(S2 && S2->x0 == S->x0 && S2->z0 == S->z0 && S2->y == S->y && S2->data == S->data, tag + ": the same seed plans the same fortress");
     int same = 0, n = 0;
-    for (int k = 0; k < 6; k++) { const int cx = (S->cx >> 4) + (k % 3) - 1, cz = (S->cz >> 4) + (k / 3) * 2 - 1; n++; same += goldenChunkHash(A.chunk(cx, cz)) == goldenChunkHash(B.chunk(cx, cz)); }
+    for (int k = 0; k < 6; k++) { const int cx = (S->cx >> 4) + (k % 3) - 1, cz = (S->cz >> 4) + (k / 3) * 2 - 1; n++; same += sameChunk(A.chunk(cx, cz), B.chunk(cx, cz)); }
     check(same == n, tag + ": and builds the same blocks (" + std::to_string(same) + " of " + std::to_string(n) + " chunks)");
   }
   // on foot from the keep's hall to every place, up to the keep's roof and the tops of the towers
@@ -261,6 +262,91 @@ static void testFortress(int layout) {
   }
   check(found >= 2, tag + ": other seeds have theirs too (" + std::to_string(found) + " of 3)");
   { Site Old(4242, 27, DIM_NETHER); const StructurePlan* T = Old.nearest("nether_fortress"); check(T && !fortressIs28(*T), tag + ": terrain 27 keeps the old fortress"); }
+}
+
+// ---- mineshafts ------------------------------------------------------------------------------------------------------
+static void testMineshaft() {
+  const std::string tag = "mineshaft";
+  setWorldLayout(1);
+  int twoLevels = 0, caveIns = 0, faces = 0, found = 0, acacia = 0;
+  const StructurePlan* S = nullptr; std::unique_ptr<Site> A;
+  for (i32 seed : {4242, 7, 99, 31337}) {
+    auto C = std::make_unique<Site>(seed, 28, DIM_OVERWORLD);
+    const StructurePlan* T = C->nearest("mineshaft");
+    if (!T) continue;
+    const MineshaftView V = mineshaftView(*T);
+    found++; twoLevels += V.levels == 2; caveIns += V.caveIns; faces += V.faces; acacia += V.wood == 1;
+    if (!S && V.levels == 2 && V.faces > 0) { S = T; A = std::move(C); }
+  }
+  check(found >= 3 && twoLevels >= 2, tag + ": most have their lower workings (" + std::to_string(twoLevels) + " of " + std::to_string(found) + ")");
+  check(caveIns >= 2 && faces >= 4, tag + ": cave-ins and working faces among them (" + std::to_string(caveIns) + " and " + std::to_string(faces) + ")");
+  check(S != nullptr, tag + ": one with two levels and a working face to look at");
+  if (!S) return;
+  const MineshaftView V = mineshaftView(*S);
+  check(V.lowerY <= V.y - 10 && V.lowerY >= 9 && V.lowerSegs >= 3 && V.winze, tag + ": the lower workings lie " + std::to_string(V.y - V.lowerY) + " under the first level, a winze down to them");
+  {
+    Site B(A->opts.seed, 28, DIM_OVERWORLD);
+    B.chunk(123, -456);
+    const StructurePlan* S2 = B.nearest("mineshaft");
+    int same = 0, n = 0;
+    if (S2) for (int k = 0; k < 6; k++) {
+      const int cx = (V.x >> 4) + (k % 3) - 1, cz = (V.z >> 4) + (k / 3) * 2 - 1; n++;
+      const Chunk &ca = A->chunk(cx, cz), &cb = B.chunk(cx, cz);
+      const bool eq = sameChunk(ca, cb); same += eq;
+      if (!eq && getenv("DQ_TEST_VERBOSE")) {
+        int shown = 0;
+        for (int y = 0; y < DIM_H && shown < 6; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++)
+          if ((ca.get(x, y, z) != cb.get(x, y, z) || ca.getMeta(x, y, z) != cb.getMeta(x, y, z)) && shown++ < 6) printf("     differs at %d %d %d: %s/%d vs %s/%d\n", cx * 16 + x, y, cz * 16 + z, reg().block(ca.get(x, y, z)).key.c_str(), ca.getMeta(x, y, z), reg().block(cb.get(x, y, z)).key.c_str(), cb.getMeta(x, y, z));
+        for (auto& [i, e] : ca.blockEntities) if (!cb.blockEntities.count(i) || cb.blockEntities.at(i) != e) { if (shown++ < 9) printf("     entity differs at %d %d %d: %s\n", cx * 16 + (i & 15), i >> 8, cz * 16 + ((i >> 4) & 15), e.dump().substr(0, 150).c_str()); if (cb.blockEntities.count(i)) { const std::string da = e.dump(), db = cb.blockEntities.at(i).dump(); size_t k = 0; while (k < da.size() && k < db.size() && da[k] == db[k]) k++; printf("       first difference at %zu: %s | %s\n", k, da.substr(k > 60 ? k - 60 : 0, 160).c_str(), db.substr(k > 60 ? k - 60 : 0, 160).c_str()); } }
+      }
+    }
+    check(S2 && S2->data == S->data && same == n, tag + ": the same seed makes the same mine (" + std::to_string(same) + " of " + std::to_string(n) + " chunks)");
+  }
+  // on foot along the first level, down the winze, along the lower workings — over the cave-ins
+  {
+    Walker W(*A, S->x0 - 2, V.lowerY - 2, S->z0 - 2, S->x1 + 2, V.y + 16, S->z1 + 2);
+    bool started = false;
+    for (int k = 2; k <= 6 && !started; k++) for (int d = 0; d < 4 && !started; d++) started = W.start(V.x + DIRX[d] * k, V.y, V.z + DIRZ[d] * k);
+    check(started, tag + ": its first corridor has a floor");
+    W.run();
+    int up = 0, upAll = 0, low = 0, lowAll = 0;
+    for (const auto& c : V.cells) {
+      const bool r = W.reachedNear(c[0], c[1], c[2], 2);
+      if (c[1] == V.y) { upAll++; up += r; } else { lowAll++; low += r; }
+      if (!r && getenv("DQ_TEST_VERBOSE")) printf("     not walked to: %d %d %d\n", c[0], c[1], c[2]);
+    }
+    check(up * 100 >= upAll * 85, tag + ": the first level walked end to end (" + std::to_string(up) + " of " + std::to_string(upAll) + " corridor ends)");
+    check(W.reachedNear(V.wzX, V.lowerY, V.wzZ, 3), tag + ": down the winze to the lower workings");
+    check(low * 100 >= lowAll * 85, tag + ": the lower workings walked (" + std::to_string(low) + " of " + std::to_string(lowAll) + " corridor ends)");
+  }
+  {
+    int ore = 0, n = 0;
+    for (const auto& f : V.faceAt) {
+      n++;
+      bool any = false;
+      for (int o = 2; o <= 3; o++) for (int wv = -1; wv <= 1; wv++) for (int hh = 0; hh <= 2; hh++)
+        if (A->key(f[0] + DIRX[f[3]] * o - DIRZ[f[3]] * wv, f[1] + hh, f[2] + DIRZ[f[3]] * o + DIRX[f[3]] * wv).find("_ore") != std::string::npos) any = true;
+      ore += any;
+    }
+    check(n > 0 && ore == n, tag + ": ore in the rock at every working face (" + std::to_string(ore) + " of " + std::to_string(n) + ")");
+    Holdings H = holdingsOf(*A, *S);
+    if (getenv("DQ_TEST_VERBOSE")) printf("     holdings: bad items %d, bad slots %d, torn %d\n", H.badItems, H.badSlots, H.torn);
+    check(H.chests["s:mineshaft"] >= 4 && H.badItems == 0 && H.badSlots == 0 && H.torn == 0, tag + ": its chests and barrels whole, real things in them (" + std::to_string(H.chests["s:mineshaft"]) + ")");
+    check(listedCagesMissing(*A, *S) == 0, tag + ": the spiders' cage where the plan lists it");
+  }
+  if (getenv("DQ_TEST_VERBOSE")) { Site Old(A->opts.seed, 27, DIM_OVERWORLD); const StructurePlan* T = Old.nearest("mineshaft"); if (T) { Holdings H = holdingsOf(Old, *T); printf("     terrain 27 here: torn %d\n", H.torn); } }
+  { Site Old(4242, 27, DIM_OVERWORLD); const StructurePlan* T = Old.nearest("mineshaft"); check(T && mineshaftView(*T).levels == 1 && mineshaftView(*T).faces == 0 && !T->data.contains("gen"), tag + ": terrain 27 keeps the mine it had"); }
+  // a deep world's mines (under the Overworld's band): the same additions in their plans
+  setWorldLayout(2, 4);
+  int deepFound = 0, deepTwo = 0;
+  for (i32 seed : {4242, 7, 99}) {
+    Site C(seed, 28, DIM_OVERWORLD);
+    const StructurePlan* T = C.nearest("mineshaft_deep");
+    if (!T) continue;
+    deepFound++; deepTwo += mineshaftView(*T).levels == 2;
+    C.chunk(T->cx >> 4, T->cz >> 4);
+  }
+  check(deepFound >= 2 && deepTwo >= 1, tag + ": a deep world's mines have their lower workings too (" + std::to_string(deepTwo) + " of " + std::to_string(deepFound) + ")");
 }
 
 static void testOlderWorlds() {
@@ -321,6 +407,7 @@ int main(int argc, char** argv) {
   auto want = [&](const char* k) { return only.empty() || only == k; };
   if (want("old")) testOlderWorlds();
   if (want("labyrinth")) { printf("[the Labyrinth]\n"); testLabyrinth(2); testLabyrinth(1); }
+  if (want("mineshaft")) { printf("[mineshafts]\n"); testMineshaft(); }
   if (want("fortress")) { printf("[the Nether fortress]\n"); testFortress(2); testFortress(1); }
   printf("\n%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;
