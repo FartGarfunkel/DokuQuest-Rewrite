@@ -59,6 +59,8 @@ private:
   bool solidExact(int x, int y, int z) const;
   TerrainColumn terrainExact(int x, int z) const;
   bool openNether() const override { return lands_ != nullptr || cave_ != nullptr; }
+  int placesVersion() const override { return placesVer_; }
+  int placesVer_ = 0;
   bool solidLands(int x, int y, int z) const;
   bool solidCave(int x, int y, int z) const;
   TerrainColumn terrainLands(int x, int z) const;

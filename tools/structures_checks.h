@@ -115,4 +115,24 @@ inline Holdings holdingsOf(Site& A, const StructurePlan& S) {
   return H;
 }
 
+// the cages a plan lists (data.spawners: where the creatures workstream looks) against the cages really built
+inline int listedCagesMissing(Site& A, const StructurePlan& S) {
+  int missing = 0;
+  if (!S.data.is_object() || !S.data.contains("spawners") || !S.data["spawners"].is_array()) return 0;
+  for (const auto& sp : S.data["spawners"]) {
+    const json& at = sp["at"];
+    if (!A.is(at[0].get<int>(), at[1].get<int>(), at[2].get<int>(), "monster_spawner")) missing++;
+  }
+  return missing;
+}
+
+// is the column under (x, top, z) built down to the rock: nothing but solid from `top` to the first block that is not `brick`?
+inline bool seated(Site& A, int x, int top, int z, const char* brick, int maxDrop = 120) {
+  for (int y = top; y > std::max(4, top - maxDrop); y--) {
+    if (!A.solid(x, y, z)) return false;
+    if (A.key(x, y, z).find(brick) == std::string::npos) return true;
+  }
+  return true;
+}
+
 } // namespace dq

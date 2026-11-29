@@ -8,6 +8,7 @@
 #include "core/registry.h"
 #include "gen/structures_api.h"
 #include "gen/labyrinth.h"
+#include "gen/citadel.h"
 #include "gen/dimgens.h"
 #include "world/dims.h"
 #include "structures_golden.h"
@@ -141,6 +142,7 @@ static void testLabyrinth(int layout) {
     check(H.badItems == 0 && H.badSlots == 0, tag + ": every chest holds real things in 27 slots (" + std::to_string(H.badItems) + " unknown)");
     check(H.spawners >= 3 && H.badMobs == 0, tag + ": its cages hold real creatures (" + std::to_string(H.spawners) + " cages)");
     check(H.torn == 0, tag + ": no chest or cage without its block, none cut by a chunk border (" + std::to_string(H.torn) + ")");
+    check(listedCagesMissing(A, *S) == 0, tag + ": every cage the plan lists is there (" + std::to_string(listedCagesMissing(A, *S)) + " missing)");
   }
   // a Smooth world builds the same maze
   {
@@ -167,6 +169,98 @@ static void testLabyrinth(int layout) {
     const StructurePlan* T = Old.nearest("labyrinth");
     check(T && !labyrinthIs28(*T), tag + ": terrain 27 keeps the old labyrinth");
   }
+}
+
+// ---- the Nether fortress ---------------------------------------------------------------------------------------------
+static void fortressPlanChecks(const StructurePlan& S, const std::string& tag) {
+  const CitadelView V = citadelView(S);
+  std::map<std::string, int> kinds; for (const auto& n : V.nodes) kinds[n.kind]++;
+  check(V.nodes.size() >= 8 && kinds["keep"] == 1, tag + ": a keep and " + std::to_string(V.nodes.size() - 1) + " more places round it");
+  check(kinds["tower"] >= 2 && kinds["hall"] >= 2 && kinds["wart"] >= 1 && kinds["cage"] >= 1,
+        tag + ": towers, wings, a wart garden and a cage platform (" + std::to_string(kinds["tower"]) + " towers, " + std::to_string(kinds["hall"]) + " halls)");
+  int galleries = 0, bridges = 0; for (const auto& e : V.edges) (e.gallery ? galleries : bridges)++;
+  check(galleries >= 1 && bridges >= 2, tag + ": roofed galleries and open bridges (" + std::to_string(galleries) + " and " + std::to_string(bridges) + ")");
+  std::vector<int> seen(V.nodes.size(), 0); std::deque<int> q{0}; seen[0] = 1; int got = 1;
+  while (!q.empty()) { const int c = q.front(); q.pop_front(); for (const auto& e : V.edges) { const int o = e.a == c ? e.b : e.b == c ? e.a : -1; if (o >= 0 && !seen[o]) { seen[o] = 1; got++; q.push_back(o); } } }
+  check(got == (int)V.nodes.size(), tag + ": every place joined to the keep");
+  check(S.x1 - S.x0 >= 100 || S.z1 - S.z0 >= 100, tag + ": a mega place (" + std::to_string(S.x1 - S.x0 + 1) + " by " + std::to_string(S.z1 - S.z0 + 1) + " blocks)");
+  bool apart = true;
+  for (size_t i = 0; i < V.nodes.size(); i++) for (size_t j = i + 1; j < V.nodes.size(); j++) {
+    const auto &a = V.nodes[i], &b = V.nodes[j];
+    if (std::max(std::abs(a.x - b.x), std::abs(a.z - b.z)) < a.half + b.half + 4) apart = false;
+  }
+  check(apart, tag + ": no two of its places run into each other");
+}
+
+static void testFortress(int layout) {
+  const std::string tag = std::string("fortress (") + (layout >= 2 ? "deep" : "classic") + " column)";
+  setWorldLayout(layout, 4);
+  Site A(4242, 28, DIM_NETHER);
+  const StructurePlan* S = A.nearest("nether_fortress");
+  check(S && fortressIs28(*S), tag + ": terrain 28 makes the new fortress");
+  if (!S || !fortressIs28(*S)) return;
+  fortressPlanChecks(*S, tag);
+  const CitadelView V = citadelView(*S);
+  const int y = V.deckY;
+  {
+    Site B(4242, 28, DIM_NETHER);
+    B.chunk(-777, 555);
+    const StructurePlan* S2 = B.nearest("nether_fortress");
+    check(S2 && S2->x0 == S->x0 && S2->z0 == S->z0 && S2->y == S->y && S2->data == S->data, tag + ": the same seed plans the same fortress");
+    int same = 0, n = 0;
+    for (int k = 0; k < 6; k++) { const int cx = (S->cx >> 4) + (k % 3) - 1, cz = (S->cz >> 4) + (k / 3) * 2 - 1; n++; same += goldenChunkHash(A.chunk(cx, cz)) == goldenChunkHash(B.chunk(cx, cz)); }
+    check(same == n, tag + ": and builds the same blocks (" + std::to_string(same) + " of " + std::to_string(n) + " chunks)");
+  }
+  // on foot from the keep's hall to every place, up to the keep's roof and the tops of the towers
+  {
+    Walker W(A, S->x0 - 2, y - 1, S->z0 - 2, S->x1 + 2, y + 26, S->z1 + 2);
+    check(W.start(V.nodes[0].x, y + 1, V.nodes[0].z + 2) || W.start(V.nodes[0].x + 2, y + 1, V.nodes[0].z), tag + ": the keep's hall has a floor to stand on");
+    W.run();
+    int reached = 0, towers = 0, tops = 0;
+    for (const auto& n : V.nodes) {
+      const bool r = W.reachedNear(n.x, y + 1, n.z, 3);
+      reached += r;
+      if (!r && getenv("DQ_TEST_VERBOSE")) printf("     not walked to: %s at %d %d\n", n.kind, n.x, n.z);
+      if (!strcmp(n.kind, "tower")) { towers++; tops += W.reachedNear(n.x + 1, y + 19, n.z - 2, 3); }
+    }
+    check(reached == (int)V.nodes.size(), tag + ": on foot from the keep to every place (" + std::to_string(reached) + " of " + std::to_string(V.nodes.size()) + ")");
+    check(tops == towers, tag + ": up the stair of every tower to its top walk (" + std::to_string(tops) + " of " + std::to_string(towers) + ")");
+    check(W.reachedNear(V.nodes[0].x + 3, y + 15, V.nodes[0].z + 3, 3), tag + ": up the keep's stair to its roof walk");
+    check(W.reachedNear(V.nodes[0].x + 6, y + 9, V.nodes[0].z + 2, 2), tag + ": and onto its upper floor");
+  }
+  // seated: the keep, the towers and every long bridge stand on legs that reach the rock
+  {
+    int legs = 0, hanging = 0;
+    for (const auto& n : V.nodes) {
+      if (strcmp(n.kind, "keep") && strcmp(n.kind, "tower")) continue;
+      for (int sx : {-1, 0, 1}) for (int sz : {-1, 0, 1}) if (sx || sz) { legs++; if (!seated(A, n.x + sx * n.half, y - 1, n.z + sz * n.half, "nether_brick")) hanging++; }
+    }
+    check(hanging == 0, tag + ": the keep and the towers are built down to the rock (" + std::to_string(hanging) + " of " + std::to_string(legs) + " legs hang)");
+    int piers = 0, short_ = 0;
+    for (const auto& e : V.edges) {
+      const auto &a = V.nodes[e.a], &b = V.nodes[e.b];
+      const int dx = (b.x > a.x) - (b.x < a.x), dz = (b.z > a.z) - (b.z < a.z);
+      const int s0 = a.half + 1, s1 = CITADEL_GRID - b.half - 1, mid = (s0 + s1) / 2;
+      if (s1 - s0 < 6) continue;
+      piers++; if (!seated(A, a.x + dx * mid, y - 2, a.z + dz * mid, "nether_brick")) short_++;
+    }
+    check(short_ == 0, tag + ": every span has a pier under its middle down to the rock (" + std::to_string(short_) + " of " + std::to_string(piers) + " short)");
+  }
+  {
+    Holdings H = holdingsOf(A, *S);
+    check(H.chests["s:nether_fortress"] >= 10, tag + ": chests through it (" + std::to_string(H.chests["s:nether_fortress"]) + ")");
+    check(H.badItems == 0 && H.badSlots == 0 && H.torn == 0, tag + ": every chest whole, real things in it");
+    check(H.spawners >= 4 && H.badMobs == 0 && H.mobs.count("cinder_wisp") && H.mobs.count("wither_skeleton"), tag + ": cages of wisps and wither skeletons (" + std::to_string(H.spawners) + ")");
+    check(listedCagesMissing(A, *S) == 0, tag + ": every cage the plan lists is there (" + std::to_string(listedCagesMissing(A, *S)) + " missing)");
+  }
+  int found = 0;
+  for (i32 seed : {7, 99, 31337}) {
+    Site C(seed, 28, DIM_NETHER);
+    const StructurePlan* T = C.nearest("nether_fortress");
+    if (T && fortressIs28(*T)) { found++; fortressPlanChecks(*T, tag + " seed " + std::to_string(seed)); }
+  }
+  check(found >= 2, tag + ": other seeds have theirs too (" + std::to_string(found) + " of 3)");
+  { Site Old(4242, 27, DIM_NETHER); const StructurePlan* T = Old.nearest("nether_fortress"); check(T && !fortressIs28(*T), tag + ": terrain 27 keeps the old fortress"); }
 }
 
 static void testOlderWorlds() {
@@ -204,6 +298,8 @@ static void where(i32 seed) {
       if (!S) continue;
       printf("WHERE %s dim %d base %d box %d %d %d %d y %d centre %d %d data %s\n", T.key.c_str(), d, dimBase(d), S->x0, S->z0, S->x1, S->z1, S->y, S->cx, S->cz,
              S->data.is_object() && S->data.contains("gate") ? S->data["gate"].dump().c_str() : "-");
+      if (fortressIs28(*S)) for (const auto& n : citadelView(*S).nodes) printf("WHERE   %s at %d %d (deck %d)\n", n.kind, n.x, n.z, S->y);
+      if (labyrinthIs28(*S)) printf("WHERE   heart %s levels %d cells %d top %d\n", S->data["heart"].dump().c_str(), S->data.value("levels", 0), S->data.value("cells", 0), S->data.value("top", 0));
     }
   }
 }
@@ -225,6 +321,7 @@ int main(int argc, char** argv) {
   auto want = [&](const char* k) { return only.empty() || only == k; };
   if (want("old")) testOlderWorlds();
   if (want("labyrinth")) { printf("[the Labyrinth]\n"); testLabyrinth(2); testLabyrinth(1); }
+  if (want("fortress")) { printf("[the Nether fortress]\n"); testFortress(2); testFortress(1); }
   printf("\n%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;
 }

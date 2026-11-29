@@ -4,6 +4,7 @@
 // Skylands heights are the original's + SKY_DY, the End's + END_DY; the Depths' through vmap::netherY, with the
 // pillars that reach down into the lava stretched by NETHER_K so they still reach it.
 #include "gen/structures_common.h"
+#include "gen/citadel.h"
 
 namespace dq {
 using namespace vmap;
@@ -573,7 +574,10 @@ void registerStructureFarA() {   // places.js, STRUCTS 9..16
   regFar("bone_pit", "a Bone Pit", 280, 0.5, 20, 16, DIM_NETHER, bonePitPlan, bonePitBuild);
 }
 void registerStructureFarB() {   // nether2.js (20), batche.js (21)
-  regFar("nether_fortress", "a Nether Fortress", 520, 0.75, 80, 20, DIM_NETHER, fortressPlanMC, fortressBuildMC);
+  // terrain 28: the keep with its wings, towers and bridges (gen/structures_citadel.cpp); older worlds keep theirs
+  regFar("nether_fortress", "a Nether Fortress", 520, 0.75, 80, 20, DIM_NETHER,
+         [](const TerrainQuery& t, int x, int z, Mulberry32& rnd, StructurePlan& S) { return t.placesVersion() >= 28 ? fortressPlan28(t, x, z, rnd, S) : fortressPlanMC(t, x, z, rnd, S); },
+         [](ChunkWriter& w, const StructurePlan& S) { if (fortressIs28(S)) fortressBuild28(w, S); else fortressBuildMC(w, S); });
   regFar("sky_sanctum", "a Floating Sanctum", 340, 0.55, 30, 21, DIM_SKYLANDS, sanctumPlan, sanctumBuild);
 }
 
