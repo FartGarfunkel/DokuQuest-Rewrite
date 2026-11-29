@@ -422,7 +422,15 @@ RayHit raycastBlocks(const World& w, glm::dvec3 o, vec3 dirf, float maxDist, boo
       if (landRayHit(w, o, d, t, tEnd, tl)) {
         const vec3 P = vec3(o + d * tl);
         ivec3 lc;
-        if (landCellOf(w, P, lc)) {
+        // the block you're looking at: the first land cell the ray goes on into past the surface (the land cell whose
+        // middle was nearest the point named the one beside it on a slope: the owner's digs and blocks landed off the aim)
+        bool found = false;
+        for (double s = 0.02; s <= 1.5 && !found; s += 0.05) {
+          const glm::dvec3 q = o + d * (tl + s);
+          const ivec3 qc((int)std::floor(q.x), (int)std::floor(q.y), (int)std::floor(q.z));
+          if (landInside(w.getDens(qc.x, qc.y, qc.z))) { lc = qc; found = true; }
+        }
+        if (found || landCellOf(w, P, lc)) {
           const vec3 sn = landNormalAt(w, P);
           const vec3 an = glm::abs(sn);
           const ivec3 nn = an.y >= an.x && an.y >= an.z ? ivec3(0, sn.y > 0 ? 1 : -1, 0) : an.x >= an.z ? ivec3(sn.x > 0 ? 1 : -1, 0, 0) : ivec3(0, 0, sn.z > 0 ? 1 : -1);

@@ -65,7 +65,8 @@ void landFill(const GenBuf& b, Chunk& c) {
               const BlockId up = y + 1 < DIM_H ? b.blocks[colIdx(x, y + 1, z)] : AIR;
               float fu = y + 1 < DIM_H && b.landField ? b.landField(x, y + 1, z) : std::numeric_limits<float>::quiet_NaN();
               if (std::isnan(fu)) fu = y + 1 < DIM_H ? landEstimate(b, x, y + 1, z) : 1.f;
-              const bool openOver = fu > 0 && !(up && (landBlock(up) || landCubeBlock(up, 0)));
+              const BlockId dn = y > 0 ? b.blocks[colIdx(x, y - 1, z)] : AIR;   // (and only on the ground: over a plant, it'd bury it)
+              const bool openOver = fu > 0 && !(up && (landBlock(up) || landCubeBlock(up, 0))) && landBlock(dn);
               f = openOver ? std::max(f, -0.45f) : std::max(f, 1.f / LAND_SCALE);
             }
             v = landEncode(f);

@@ -429,7 +429,19 @@ int main(int argc, char** argv) {
       check(hh.hit && glm::distance(hh.point, aim) < 0.08f, strFormat("a ray at the slope hits its surface (%.3f off)", hh.hit ? glm::distance(hh.point, aim) : -1.f));
       check(hh.hit && landInside(w.getDens(hh.block.x, hh.block.y, hh.block.z)) && std::fabs(hh.block.y + 0.5f - hh.point.y) < 1.1f,
             strFormat("...and names the land cell under it (%d %d %d)", hh.block.x, hh.block.y, hh.block.z));
-      check(hh.surfNormal.y > 0.9f && hh.surfNormal.z > 0.2f && hh.normal == ivec3(0, 1, 0), strFormat("...with the slope's own normal (%.2f %.2f %.2f) and the nearest face's (up)", hh.surfNormal.x, hh.surfNormal.y, hh.surfNormal.z));
+      {   // looking down at the slope, the block you dig or build on is the one under the crosshair, not the one beside it
+          // whose middle happens to be nearer the point you look at (the owner: "doesn't line up where I'm aiming")
+        int n = 0, off = 0; std::string eg;
+        for (float ax = 2.1f; ax < 13.f; ax += 0.37f) for (float az = -8.8f; az < -6.f; az += 0.53f) {
+          const vec3 a(ax, slope(ax, az), az); const glm::dvec3 e(ax, a.y + 3.0, az + 0.3);
+          const RayHit r = raycastBlocks(w, e, glm::normalize(a - vec3(e)), 6.f);
+          if (!r.hit) continue;
+          n++;
+          if (r.block.x != (int)std::floor(r.point.x) || r.block.z != (int)std::floor(r.point.z)) { off++; if (eg.empty()) eg = strFormat(" (at %.2f %.2f: named %d %d)", r.point.x, r.point.z, r.block.x, r.block.z); }
+        }
+        check(n > 50 && off == 0, strFormat("looking down at a slope names the block under the crosshair (%d of %d beside it%s)", off, n, eg.c_str()));
+      }
+      check(hh.surfNormal.y > 0.9f && hh.surfNormal.z > 0.2f && hh.normal == ivec3(0, 1, 0),strFormat("...with the slope's own normal (%.2f %.2f %.2f) and the nearest face's (up)", hh.surfNormal.x, hh.surfNormal.y, hh.surfNormal.z));
       // just over the land, inside the top land cell's box: no hit there (the land is lower than its cell)
       const float hs = slope(10.5f, -9.0f);   // (the land's top at the middle of a cell whose box reaches over it)
       const int cyTop = (int)std::floor(hs - 0.5f);
@@ -686,7 +698,7 @@ int main(int argc, char** argv) {
         }
           if (landSeated(id) && landInside(ch.dens(x, y, z))) {   // (the land may run into its cell, to its top: never on over it, a lump drawn in a corridor or room)
             seatedIn++; const BlockId up = ch.get(x, y + 1, z); const i8 du = ch.dens(x, y + 1, z);
-            if (landInside(du) || du == LAND_CUBE || (up && R.tSolid[up] && !landSeated(up))) { buried++; buriedKeys[R.block(id).key]++; }
+            if (landInside(du) || du == LAND_CUBE || (up && R.tSolid[up] && !landSeated(up))) { buried++; buriedKeys[R.block(id).key]++; if (buried <= 2) printf("     (buried: %s at %d,%d,%d dens %d; over it %s dens %d; under it %s)\n", R.block(id).key.c_str(), ch.cx * 16 + x, y, ch.cz * 16 + z, (int)ch.dens(x, y, z), R.block(up).key.c_str(), (int)du, R.block(ch.get(x, y - 1, z)).key.c_str()); }
           }
         if (id && R.tSolid[id] && !R.tLiquid[id] && !R.tLeaves[id] && !landBlock(id) && !landSeated(id) && !traits(id).branch && landInside(ch.dens(x, y - 1, z)) && landBlock(ch.get(x, y - 1, z))) {
           if (!R.block(id).str("remains").empty()) continue;   // (a fallen adventurer: render/fallen_layer.cpp stands it on the land's top)
