@@ -3,7 +3,7 @@
 // cell's middle out to each piece of wood it joins (through a face, or across an edge or a corner where no face joins
 // them), each half meeting its neighbour's at their shared boundary with the radius between theirs, bent a little by a
 // hash of where it is; the wood's bark all round, its end grain on a stub. A trunk's foot reaches down to what it stands on
-// (on a Smooth world's land, to the land's surface). A branch a whole block thick is drawn as the block it is.
+// (on a Smooth world's land, to the land's surface). A branch a whole block thick is round too, as wide as its cell.
 // Leaves at foliage detail Medium or High are leafy cards crossing in their cell (up to 3 or 5: fewer the fewer of its
 // sides show), each reaching up to 0.35 past it,
 // turned by a hash of where they are, swaying with the leaves; a leaf buried in leaves on every side draws nothing.

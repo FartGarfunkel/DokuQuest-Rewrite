@@ -351,6 +351,10 @@ int main(int argc, char** argv) {
       maxX = maxY = -1e9f;
       for (auto& v : g) { const vec3 p = P(v); maxX = std::max(maxX, p.x); maxY = std::max(maxY, p.y); }
       check(maxX > 12.f - 0.05f && maxY > ((Y + 3) & 15) + 1.f - 0.05f, strFormat("a grown branch whose wood goes on across an edge reaches it (to x %.3f, y %.3f)", maxX, maxY));
+      // a branch a whole block thick (an old grown tree's trunk): drawn round, as wide as its cell (it was a square block)
+      w.setBlock(13, Y + 3, 3, BR, branchMetaOf(8)); w.setBlock(13, Y + 4, 3, BR, branchMetaOf(8));
+      { const bool round = cellMesh(13, Y + 3, 3, 2, g); int corner = 0; for (auto& v : g) { const vec3 p = P(v); if ((std::fabs(p.x - 13.f) < 0.01f || std::fabs(p.x - 14.f) < 0.01f) && (std::fabs(p.z - 3.f) < 0.01f || std::fabs(p.z - 4.f) < 0.01f)) corner++; }
+        check(round && !g.empty() && corner == 0, strFormat("a branch a whole block thick is drawn round (%zu quads, %d at the cell's corners)", g.size() / 4, corner)); }
       // a lone leaf block: leafy cards past its cell at High; cubes at Low
       w.setBlock(14, Y + 4, 13, LV);
       const bool hi = cellMesh(14, Y + 4, 13, 2, g);

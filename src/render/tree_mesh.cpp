@@ -81,7 +81,7 @@ struct WoodDraw {
 bool emitTreeWood(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta) {
   if (!traits(id).branch || !(meta & DYN_BRANCH)) return false;
   const int r16 = dynRadius(meta);
-  if (r16 >= 8) return false;   // (a whole block of wood: the block it is)
+  // (a whole block thick too: round, as wide as its cell; drawn as the cube it once was, a thick trunk read as square)
   const Registry& R = c.R;
   const BlockDef& self = R.block(id);
   const int side = self.faces[0], end = self.faces[2] >= 0 ? self.faces[2] : self.faces[0];
@@ -90,7 +90,7 @@ bool emitTreeWood(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, in
   // the middle, a little off by where it is (thick wood hardly moves)
   const float j = 0.12f * (1.f - r * 2.f);
   const vec3 mid = vec3(x + 0.5f, y + 0.5f, z + 0.5f);
-  const vec3 ctr = mid + vec3((h01(wx, wy, wz, 1) - 0.5f) * 2 * j, (h01(wx, wy, wz, 2) - 0.5f) * j, (h01(wx, wy, wz, 3) - 0.5f) * 2 * j);
+  vec3 ctr = mid + vec3((h01(wx, wy, wz, 1) - 0.5f) * 2 * j, (h01(wx, wy, wz, 2) - 0.5f) * j, (h01(wx, wy, wz, 3) - 0.5f) * 2 * j);
   WoodDraw W{c, d, side, end, (float)c.skyAt(x, y, z), std::max<float>(c.blAt(x, y, z), R.tLight[id]), (u8)Mat::NoRelief};
   // what it joins: wood through a face; a growing tree's branch across an edge or a corner too, where no wood between joins them
   ivec3 joins[26]; int nj = 0;
@@ -107,6 +107,9 @@ bool emitTreeWood(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, in
       }
     if (!between) joins[nj++] = ivec3(dx, dy, dz);
   }
+  // a bend in a limb (it steps a cell aside as it goes, through two of its faces): its middle drawn toward the bend's inside,
+  // so the limb rounds the corner instead of turning square (its pieces drawn as square frames)
+  if (nj == 2 && joins[0] + joins[1] != ivec3(0)) ctr += ((vec3(joins[0]) + vec3(joins[1])) * 0.25f) * 0.8f;
   // the foot: on what it stands on (no wood under it), down to it — to the land's surface on a Smooth world's land
   bool foot = false; float footY = (float)y;
   if (!woodFace(c, x, y - 1, z)) {

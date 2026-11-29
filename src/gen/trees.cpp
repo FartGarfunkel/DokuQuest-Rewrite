@@ -413,7 +413,7 @@ void OverworldGen::writeTree(GenBuf& b, int cx, int cz, const TreeSpec& t, std::
   writeTreeParts(B, b, cx, cz, t, parts);
 }
 
-// terrain 27: a tree's species to grow (gen/tree_grow.h) by its kind; the shrubs and the fungi keep their shapes
+// terrain 27: a tree's species to grow (gen/tree_grow.h) by its kind, shrubs too; the fungi keep their shapes
 static const TreeSpecies* grownSpeciesOf(const TreeSpec& t) {
   const char* k = nullptr;
   switch (t.kind) {
@@ -423,6 +423,7 @@ static const TreeSpecies* grownSpeciesOf(const TreeSpec& t) {
     case TREE_ASPEN: k = "aspen"; break;    case TREE_ACACIA: k = "acacia"; break; case TREE_DARK_OAK: k = "dark_oak"; break;
     case TREE_CHERRY: k = "cherry"; break;  case TREE_MANGROVE: k = "mangrove"; break; case TREE_THORN: k = "thorn"; break;
     case TREE_PALM: k = "palm"; break;      case TREE_POPLAR: k = "poplar"; break;
+    case TREE_SHRUB: k = "shrub"; break;    case TREE_RED_SHRUB: k = "red_shrub"; break;   // (a short stem in a round bush)
     default: return nullptr;
   }
   return treeSpecies(k);

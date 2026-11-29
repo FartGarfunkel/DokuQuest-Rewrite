@@ -27,7 +27,7 @@ int main(int argc, char** argv) {
     const TreeSpecies* sp = treeSpecies(key);
     if (!sp) { check(false, key + ": its species"); continue; }
     const BlockId wood = reg().blockId(sp->branch), leaf = reg().blockId(sp->leaves);
-    int bad = 0, floating = 0, farLeaves = 0, wide = 0, thin = 0, sparse = 0, minLeaves = 1 << 30;
+    int bad = 0, floating = 0, farLeaves = 0, wide = 0, thin = 0, sparse = 0, minLeaves = 1 << 30, fat = 0;
     std::string why;
     for (int size = 0; size < 3; size++) for (u32 seed = 1; seed <= 20; seed++) {
       std::vector<TreeCell> t; growTree(*sp, seed * 7919u + size, size, t);
@@ -56,13 +56,14 @@ int main(int argc, char** argv) {
       }
       const int footR = rad[{0, 0, 0}];
       for (auto& [k, r] : rad) if (r > footR) { thin++; break; }
-      const int want = sp->crown == "palm" ? 8 : size == 0 ? 12 : 30;
+      for (auto& [k, r] : rad) if (r > 7) { fat++; break; }   // (no wood thicker than its own cell: drawn round, not as a block)
+      const int want = sp->crown == "palm" || key.find("shrub") != std::string::npos ? 8 : size == 0 ? 12 : 30;
       if (leaves < want) sparse++;
       minLeaves = std::min(minLeaves, leaves);
     }
-    check(bad == 0 && floating == 0 && farLeaves == 0 && wide == 0 && thin == 0 && sparse == 0 && wood && leaf,
-          strFormat("%s: whole (%d floating), leaves by its wood (%d far), within reach (%d out), thickest at the foot (%d), a full crown (fewest %d leaves, %d sparse)%s",
-                    key.c_str(), floating, farLeaves, wide, thin, minLeaves, sparse, bad ? (" — " + why).c_str() : ""));
+    check(bad == 0 && floating == 0 && farLeaves == 0 && wide == 0 && thin == 0 && fat == 0 && sparse == 0 && wood && leaf,
+          strFormat("%s: whole (%d floating), leaves by its wood (%d far), within reach (%d out), thickest at the foot (%d), no thicker than its cell (%d), a full crown (fewest %d leaves, %d sparse)%s",
+                    key.c_str(), floating, farLeaves, wide, thin, fat, minLeaves, sparse, bad ? (" — " + why).c_str() : ""));
     std::vector<TreeCell> a, b; growTree(*sp, 4242, 1, a); growTree(*sp, 4242, 1, b);
     bool same = a.size() == b.size(); for (size_t i = 0; same && i < a.size(); i++) same = a[i].at == b[i].at && a[i].leaf == b[i].leaf && a[i].radius == b[i].radius;
     if (!same) check(false, key + ": the same seed grows the same tree");

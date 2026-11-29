@@ -57,17 +57,11 @@ struct Grower {
     const int n = std::max(1, (int)std::ceil(len / 0.25f));
     for (int i = 0; i <= n; i++) {
       const float t = (float)i / n; const vec3 p = a + (b - a) * t; const float rad = ra + (rb - ra) * t;
-      const u8 r8 = (u8)std::clamp((int)std::lround(rad * 16.f), 1, 8);
+      // (no thicker than its own cell, so the wood is drawn round: a trunk spread over the cells round it was drawn as
+      // square blocks of wood)
+      const u8 r8 = (u8)std::clamp((int)std::lround(rad * 16.f), 1, 7);
       const int cx = (int)std::floor(p.x), cy = (int)std::floor(p.y), cz = (int)std::floor(p.z);
       woodAt(cx, cy, cz, r8);
-      if (rad > 0.55f) {   // a thick trunk: the cells whose middles it covers
-        const int k = (int)std::ceil(rad);
-        for (int dz = -k; dz <= k; dz++) for (int dx = -k; dx <= k; dx++) {
-          if (!dx && !dz) continue;
-          const float ex = cx + dx + 0.5f - p.x, ez = cz + dz + 0.5f - p.z;
-          if (ex * ex + ez * ez <= rad * rad) woodAt(cx + dx, cy, cz + dz, 8);
-        }
-      }
     }
   }
   void leafBall(vec3 c, float rad, vec3 squash) {
