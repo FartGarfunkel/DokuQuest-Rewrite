@@ -69,7 +69,7 @@ CampState& campState(Level& lv) {
 }
 } // namespace
 
-bool isCampfire(BlockId id) { const Ids& I = ids(); return id && (id == I.campfire || id == I.soul); }
+bool isCampfire(BlockId id) { return id && reg().tCampfire[id]; }   // (a campfire, a soul campfire, a cooking grill)
 bool campfireLit(World& w, int x, int y, int z) { return isCampfire(w.getBlock(x, y, z)) && !(w.getMeta(x, y, z) & CAMPFIRE_OUT); }
 const CellSet& campfiresIn(Level& lv, int realm) {
   if (World* w = lv.worldIfOpen(realm)) return campState(lv).attach(*w);
@@ -486,9 +486,8 @@ void registerCampingEntities() {
   registerEntityFactory("grappling_hook", [](const std::string&) { return std::make_unique<GrappleHook>(); });
   registerLevelSystem([](Level&) { return std::make_shared<CampState>(); });
   // an out campfire gives no light (camping.js metaLight)
-  for (const char* k : {"campfire", "soul_campfire"}) {
-    BlockId id = reg().blockId(k);
-    if (!id) continue;
+  for (BlockId id = 1; id < (BlockId)reg().blocks.size(); id++) {   // (every fire to cook on: blocks.json "campfireKind")
+    if (!reg().tCampfire[id]) continue;
     reg().blocks[id].props["lightMeta"] = "campfire";
     reg().tLMeta[id] = 1;
   }

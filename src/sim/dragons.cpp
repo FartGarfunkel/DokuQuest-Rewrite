@@ -293,7 +293,7 @@ static json& dragonRec(Level& lv, const std::string& id) { return sub(sub(lv.inf
 
 static bool eggHeat(BlockId id) {
   static std::vector<BlockId> H;
-  if (H.empty()) for (const char* k : {"fire", "soul_fire", "lava", "campfire", "soul_campfire", "magma_block", "lit_furnace", "lit_smoker", "lit_blast_furnace"}) if (BlockId b = B(k)) H.push_back(b);
+  if (H.empty()) for (const char* k : {"fire", "soul_fire", "lava", "campfire", "soul_campfire", "cooking_grill", "magma_block", "lit_furnace", "lit_smoker", "lit_blast_furnace"}) if (BlockId b = B(k)) H.push_back(b);
   return std::find(H.begin(), H.end(), id) != H.end();
 }
 static Player* nearestPlayer(Level& lv, int realm, vec3 at, float maxD) {

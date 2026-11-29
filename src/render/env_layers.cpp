@@ -142,7 +142,7 @@ void WeatherFxLayer::buildKinds() {
     else if (R.tPortal[b.id]) k = EM_PORTAL;
     else if (rs == "wire") k = EM_RS_WIRE;
     else if (b.key == "redstone_ore_lit") k = EM_RS_ORE;
-    else if (b.str("shape") == "campfire" || b.str("shape") == "soul_campfire") k = EM_CAMPFIRE;
+    else if (R.tCampfire[b.id]) k = EM_CAMPFIRE;
     else if (b.key == "stonecutter") k = EM_SAW;                    // its blade turned by render/station_work_layer.cpp
     else if (b.str("station") == "grindstone") k = EM_GRIND;        // its hands-on wheel turned there too
     else if (b.has("jukebox")) k = EM_JUKE;                         // its hands-on arm and record

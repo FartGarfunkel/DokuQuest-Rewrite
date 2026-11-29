@@ -637,7 +637,7 @@ void PlayerController::useFlint(const RayHit* hit, ItemStack& held) {
   if (const std::string& bk = reg().block(hit->id).key; bk == "super_tnt" || bk == "formidibomb") { w.setBlock(hit->block.x, hit->block.y, hit->block.z, AIR); primeFormidi(lv, w, hit->block.x, hit->block.y, hit->block.z, bk); wearHeld(lv, p, 1); return; }
   if (bhas(hit->id, BF::Tnt)) { w.setBlock(hit->block.x, hit->block.y, hit->block.z, AIR); primeTNT(lv, w, hit->block.x, hit->block.y, hit->block.z, 4); wearHeld(lv, p, 1); return; }
   const std::string& hk = R.block(hit->id).key;
-  if (hk == "campfire" || hk == "soul_campfire") return;
+  if (R.tCampfire[hit->id]) return;   // (a fire to cook on: a campfire, a cooking grill)
   ivec3 t = placeTarget(*hit);
   vec3 c = vec3(t) + vec3(0.5f);
   if (hooks().ignitePortal && hooks().ignitePortal(w, t.x, t.y, t.z, "ember")) { sfxAt(lv, "ignite", c); sfxUi(lv, p, "portal"); toastMsg("The portal roars open", "boss"); swingArm(); wearHeld(lv, p, 1); return; }

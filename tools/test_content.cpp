@@ -274,6 +274,24 @@ int main(int argc, char** argv) {
     tick(1.7);
     check(P->hp < hp0, "stepping on a lit fire burns");
     P->hp = 20; P->pos = vec3(8.5f, Y + 1, 8.5f);
+    // the cooking grill: a fire to cook on like the campfire (food on its grate), lit and put out the same way
+    {
+      const BlockId gr = B("cooking_grill");
+      w.setBlock(10, Y + 1, 14, gr, 0);
+      P->held() = ItemStack("beef", 2);
+      use("beef", ivec3(10, Y + 1, 14), FACE_PY);
+      json* g = w.blockEntity(10, Y + 1, 14);
+      check(gr && g && (*g)["items"][0].value("id", "") == "beef" && reg().metaLight(gr, 0) > 0, "raw food goes on a cooking grill's grate");
+      const int c0 = countEntities("item", "cooked_beef");
+      tick(24.5);
+      check(countEntities("item", "cooked_beef") == c0 + 1, "the grill cooks it as a campfire does");
+      P->held() = ItemStack("iron_shovel", 1);
+      use("iron_shovel", ivec3(10, Y + 1, 14), FACE_PY);
+      check((w.getMeta(10, Y + 1, 14) & CAMPFIRE_OUT) && reg().metaLight(gr, w.getMeta(10, Y + 1, 14)) == 0, "a shovel puts the grill's fire out");
+      const auto* rec = [&]() -> const Recipe* { for (const auto& r : reg().recipes) if (r.out == "cooking_grill") return &r; return nullptr; }();
+      check(rec && rec->shape.size() == 2 && rec->key.count('F') && rec->key.at('F') == "campfire", "a cooking grill is made from a campfire under iron bars, in cobblestone");
+      w.setBlock(10, Y + 1, 14, AIR, 0);
+    }
     // the kit
     P->held() = ItemStack("campfire_kit", 1);
     use("campfire_kit", ivec3(15, Y, 15), FACE_PY);

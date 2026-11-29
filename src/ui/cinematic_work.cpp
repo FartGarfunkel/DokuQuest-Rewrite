@@ -636,7 +636,7 @@ public:
     if (!s || !s->player) { a.popScreen(); return; }
     Player& p = *s->player; World& w = s->world(); Input& in = a.input;
     const std::string sh = reg().block(w.getBlock(at.x, at.y, at.z)).str("shape");
-    if ((sh != "campfire" && sh != "soul_campfire") || !sceneKeys(a, at, false, showBag)) { a.popScreen(); return; }
+    if ((sh != "campfire" && sh != "soul_campfire" && sh != "cooking_grill") || !sceneKeys(a, at, false, showBag)) { a.popScreen(); return; }
     if (bagPadUpdate(in, p, bag)) return;
     const ivec2 nav = in.navStep();
     if (nav.x || nav.y) { pad = true; padSpot = ((padSpot + (nav.x ? nav.x : nav.y * 2)) % 4 + 4) % 4; }

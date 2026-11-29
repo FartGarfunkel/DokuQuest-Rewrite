@@ -389,7 +389,7 @@ bool jukeboxUse(Level& lv, Player& p, World& w, ivec3 at) {
 namespace {
 const vec2 SPOTS[4] = {{0.28f, 0.2f}, {0.72f, 0.2f}, {0.72f, 0.8f}, {0.28f, 0.8f}};   // (sim/camping.cpp CAMP_SPOTS)
 constexpr float COOK = 24;                                                             // (CAMP_COOK)
-bool isFire(World& w, ivec3 at) { const std::string s = reg().block(w.getBlock(at.x, at.y, at.z)).str("shape"); return s == "campfire" || s == "soul_campfire"; }
+bool isFire(World& w, ivec3 at) { return reg().tCampfire[w.getBlock(at.x, at.y, at.z)] != 0; }   // (a campfire, a soul campfire, a cooking grill)
 json fireEntity(World& w, ivec3 at) {   // a copy, in camping.cpp's campEntity form (its other fields kept: the firepit's fuel)
   const json* e0 = w.blockEntity(at.x, at.y, at.z);
   json e = e0 && e0->is_object() ? *e0 : json::object();

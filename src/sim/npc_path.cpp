@@ -26,7 +26,7 @@ void tables() {
     const std::string& k = b.key;
     u8 f = 0;
     if ((R.tShape[b.id] == ShapeKind::Door && k.find("iron") == std::string::npos) || R.tShape[b.id] == ShapeKind::Gate) f |= F_DOOR;
-    if (b.has("fire") || k == "lava" || k == "cactus" || k == "magma_block" || k == "sweet_berry_bush" || k == "wither_rose" || k == "campfire" || k == "soul_campfire" || k == "fire") f |= F_DANGER;
+    if (b.has("fire") || k == "lava" || k == "cactus" || k == "magma_block" || k == "sweet_berry_bush" || k == "wither_rose" || k == "campfire" || k == "soul_campfire" || k == "cooking_grill" || k == "fire") f |= F_DANGER;
     if (R.tShape[b.id] == ShapeKind::Fence || R.tShape[b.id] == ShapeKind::Wall) f |= F_NOSTAND;
     if (b.has("climb")) f |= F_CLIMB;
     if (k == "farmland") f |= F_FARM;

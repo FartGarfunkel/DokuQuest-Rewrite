@@ -214,6 +214,7 @@ void Registry::finalize() {
     tLMeta[i] = b.has("lightMeta"); tLeaves[i] = b.has("isLeaves");
     tTerrain[i] = b.has("terrain") && b.solid;
     tOrganic[i] = b.has("organic");
+    tCampfire[i] = (u8)b.num("campfireKind");
     bool tick = b.has("tree") || b.has("crop") || b.has("fire") || b.has("oxidizes") || b.has("hive") || b.has("randomTick") || b.has("refill");
     for (auto* k : tickKeys) if (b.key == k) tick = true;
     tTick[i] = tick;

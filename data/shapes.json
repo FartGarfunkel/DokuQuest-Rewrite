@@ -76,40 +76,40 @@
   "campfire": [
    {
     "b": [
-     1,
-     0,
-     0,
-     5,
-     4,
-     16
-    ],
-    "side": "campfire_log",
-    "end": "campfire_log",
-    "fit": true,
-    "z": "campfire_log_end",
-    "grain": "z"
-   },
-   {
-    "b": [
-     11,
-     0,
-     0,
-     15,
-     4,
-     16
-    ],
-    "side": "campfire_log",
-    "end": "campfire_log",
-    "fit": true,
-    "z": "campfire_log_end",
-    "grain": "z"
-   },
-   {
-    "b": [
-     0,
      3,
-     1,
-     16,
+     0,
+     2,
+     6,
+     3,
+     14
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "z": "campfire_log_end",
+    "grain": "z"
+   },
+   {
+    "b": [
+     10,
+     0,
+     2,
+     13,
+     3,
+     14
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "z": "campfire_log_end",
+    "grain": "z"
+   },
+   {
+    "b": [
+     2,
+     3,
+     1.5,
+     14,
      7,
      5
     ],
@@ -121,12 +121,12 @@
    },
    {
     "b": [
-     0,
+     2,
      3,
      11,
-     16,
+     14,
      7,
-     15
+     14.5
     ],
     "side": "campfire_log",
     "end": "campfire_log",
@@ -136,14 +136,110 @@
    },
    {
     "b": [
-     5,
+     6,
      0,
-     3,
-     11,
+     4,
+     10,
      1,
-     13
+     12
     ],
     "side": "campfire_embers"
+   },
+   {
+    "b": [
+     5.8,
+     0,
+     0.0,
+     10.2,
+     3,
+     2.8
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     13.2,
+     0,
+     5.8,
+     16.0,
+     3.5,
+     10.2
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     5.8,
+     0,
+     13.2,
+     10.2,
+     2.5,
+     16.0
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     0.0,
+     0,
+     5.8,
+     2.8,
+     3,
+     10.2
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     1.0,
+     0,
+     1.0,
+     4.2,
+     2.5,
+     4.2
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     11.8,
+     0,
+     1.0,
+     15.0,
+     3,
+     4.2
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     11.8,
+     0,
+     11.8,
+     15.0,
+     2.5,
+     15.0
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     1.0,
+     0,
+     11.8,
+     4.2,
+     3.5,
+     15.0
+    ],
+    "side": "cobblestone",
+    "end": "stone"
    }
   ],
   "chain": [
@@ -485,40 +581,40 @@
   "soul_campfire": [
    {
     "b": [
-     1,
-     0,
-     0,
-     5,
-     4,
-     16
-    ],
-    "side": "campfire_log",
-    "end": "campfire_log",
-    "fit": true,
-    "z": "campfire_log_end",
-    "grain": "z"
-   },
-   {
-    "b": [
-     11,
-     0,
-     0,
-     15,
-     4,
-     16
-    ],
-    "side": "campfire_log",
-    "end": "campfire_log",
-    "fit": true,
-    "z": "campfire_log_end",
-    "grain": "z"
-   },
-   {
-    "b": [
-     0,
      3,
-     1,
-     16,
+     0,
+     2,
+     6,
+     3,
+     14
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "z": "campfire_log_end",
+    "grain": "z"
+   },
+   {
+    "b": [
+     10,
+     0,
+     2,
+     13,
+     3,
+     14
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "z": "campfire_log_end",
+    "grain": "z"
+   },
+   {
+    "b": [
+     2,
+     3,
+     1.5,
+     14,
      7,
      5
     ],
@@ -530,12 +626,12 @@
    },
    {
     "b": [
-     0,
+     2,
      3,
      11,
-     16,
+     14,
      7,
-     15
+     14.5
     ],
     "side": "campfire_log",
     "end": "campfire_log",
@@ -545,14 +641,110 @@
    },
    {
     "b": [
-     5,
+     6,
      0,
-     3,
-     11,
+     4,
+     10,
      1,
-     13
+     12
     ],
     "side": "campfire_embers"
+   },
+   {
+    "b": [
+     5.8,
+     0,
+     0.0,
+     10.2,
+     3,
+     2.8
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     13.2,
+     0,
+     5.8,
+     16.0,
+     3.5,
+     10.2
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     5.8,
+     0,
+     13.2,
+     10.2,
+     2.5,
+     16.0
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     0.0,
+     0,
+     5.8,
+     2.8,
+     3,
+     10.2
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     1.0,
+     0,
+     1.0,
+     4.2,
+     2.5,
+     4.2
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     11.8,
+     0,
+     1.0,
+     15.0,
+     3,
+     4.2
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     11.8,
+     0,
+     11.8,
+     15.0,
+     2.5,
+     15.0
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     1.0,
+     0,
+     11.8,
+     4.2,
+     3.5,
+     15.0
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
    }
   ],
   "grave": [
@@ -12288,62 +12480,159 @@
   "campfire_out": [
    {
     "b": [
-     1,
-     0,
-     0,
-     5,
-     4,
-     16
-    ],
-    "side": "campfire_log",
-    "end": "campfire_log_end"
-   },
-   {
-    "b": [
-     11,
-     0,
-     0,
-     15,
-     4,
-     16
-    ],
-    "side": "campfire_log",
-    "end": "campfire_log_end"
-   },
-   {
-    "b": [
-     0,
      3,
-     1,
-     16,
+     0,
+     2,
+     6,
+     3,
+     14
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "z": "campfire_log_end",
+    "grain": "z"
+   },
+   {
+    "b": [
+     10,
+     0,
+     2,
+     13,
+     3,
+     14
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "z": "campfire_log_end",
+    "grain": "z"
+   },
+   {
+    "b": [
+     2,
+     3,
+     1.5,
+     14,
      7,
      5
     ],
     "side": "campfire_log",
-    "end": "campfire_log_end"
+    "end": "campfire_log",
+    "fit": true,
+    "x": "campfire_log_end",
+    "grain": "x"
    },
    {
     "b": [
-     0,
+     2,
      3,
      11,
-     16,
+     14,
      7,
-     15
+     14.5
     ],
     "side": "campfire_log",
-    "end": "campfire_log_end"
+    "end": "campfire_log",
+    "fit": true,
+    "x": "campfire_log_end",
+    "grain": "x"
    },
    {
     "b": [
-     5,
+     5.8,
      0,
+     0.0,
+     10.2,
      3,
-     11,
-     1,
-     13
+     2.8
     ],
-    "side": "campfire_ash"
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     13.2,
+     0,
+     5.8,
+     16.0,
+     3.5,
+     10.2
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     5.8,
+     0,
+     13.2,
+     10.2,
+     2.5,
+     16.0
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     0.0,
+     0,
+     5.8,
+     2.8,
+     3,
+     10.2
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     1.0,
+     0,
+     1.0,
+     4.2,
+     2.5,
+     4.2
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     11.8,
+     0,
+     1.0,
+     15.0,
+     3,
+     4.2
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     11.8,
+     0,
+     11.8,
+     15.0,
+     2.5,
+     15.0
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     1.0,
+     0,
+     11.8,
+     4.2,
+     3.5,
+     15.0
+    ],
+    "side": "cobblestone",
+    "end": "stone"
    }
   ],
   "rope": [
@@ -17502,6 +17791,359 @@
     ],
     "side": "wool",
     "end": "wool"
+   }
+  ],
+  "cooking_grill": [
+   {
+    "b": [
+     0.5,
+     0,
+     0.5,
+     15.5,
+     6,
+     2.5
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     0.5,
+     0,
+     13.5,
+     15.5,
+     6,
+     15.5
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     0.5,
+     0,
+     2.5,
+     2.5,
+     6,
+     13.5
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     13.5,
+     0,
+     2.5,
+     15.5,
+     6,
+     13.5
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     4,
+     0,
+     5,
+     12,
+     2.5,
+     7.5
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "x": "campfire_log_end",
+    "grain": "x"
+   },
+   {
+    "b": [
+     4,
+     0,
+     8.5,
+     12,
+     2.5,
+     11
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "x": "campfire_log_end",
+    "grain": "x"
+   },
+   {
+    "b": [
+     3,
+     0,
+     3,
+     13,
+     0.5,
+     13
+    ],
+    "side": "campfire_embers"
+   },
+   {
+    "b": [
+     1,
+     6,
+     1,
+     15,
+     7,
+     15
+    ],
+    "side": "iron_bars",
+    "end": "iron_bars"
+   }
+  ],
+  "soul_campfire_out": [
+   {
+    "b": [
+     3,
+     0,
+     2,
+     6,
+     3,
+     14
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "z": "campfire_log_end",
+    "grain": "z"
+   },
+   {
+    "b": [
+     10,
+     0,
+     2,
+     13,
+     3,
+     14
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "z": "campfire_log_end",
+    "grain": "z"
+   },
+   {
+    "b": [
+     2,
+     3,
+     1.5,
+     14,
+     7,
+     5
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "x": "campfire_log_end",
+    "grain": "x"
+   },
+   {
+    "b": [
+     2,
+     3,
+     11,
+     14,
+     7,
+     14.5
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "x": "campfire_log_end",
+    "grain": "x"
+   },
+   {
+    "b": [
+     5.8,
+     0,
+     0.0,
+     10.2,
+     3,
+     2.8
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     13.2,
+     0,
+     5.8,
+     16.0,
+     3.5,
+     10.2
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     5.8,
+     0,
+     13.2,
+     10.2,
+     2.5,
+     16.0
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     0.0,
+     0,
+     5.8,
+     2.8,
+     3,
+     10.2
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     1.0,
+     0,
+     1.0,
+     4.2,
+     2.5,
+     4.2
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     11.8,
+     0,
+     1.0,
+     15.0,
+     3,
+     4.2
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     11.8,
+     0,
+     11.8,
+     15.0,
+     2.5,
+     15.0
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     1.0,
+     0,
+     11.8,
+     4.2,
+     3.5,
+     15.0
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   }
+  ],
+  "cooking_grill_out": [
+   {
+    "b": [
+     0.5,
+     0,
+     0.5,
+     15.5,
+     6,
+     2.5
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     0.5,
+     0,
+     13.5,
+     15.5,
+     6,
+     15.5
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     0.5,
+     0,
+     2.5,
+     2.5,
+     6,
+     13.5
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     13.5,
+     0,
+     2.5,
+     15.5,
+     6,
+     13.5
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     4,
+     0,
+     5,
+     12,
+     2.5,
+     7.5
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "x": "campfire_log_end",
+    "grain": "x"
+   },
+   {
+    "b": [
+     4,
+     0,
+     8.5,
+     12,
+     2.5,
+     11
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "x": "campfire_log_end",
+    "grain": "x"
+   },
+   {
+    "b": [
+     1,
+     6,
+     1,
+     15,
+     7,
+     15
+    ],
+    "side": "iron_bars",
+    "end": "iron_bars"
    }
   ]
  }

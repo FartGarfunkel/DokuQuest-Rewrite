@@ -124,7 +124,7 @@ void initBlockTraits() {
     t.cloth = cloth == "flag" ? 1 : cloth == "banner" ? 2 : cloth == "bunting" ? 3 : cloth == "line" ? 4 : cloth == "shopsign" ? 5 : 0;
     t.clothTex = tileOf(b.str("clothTex"));
     std::string shape = b.str("shape");
-    t.campfire = shape == "campfire" ? 1 : shape == "soul_campfire" ? 2 : 0;
+    t.campfire = shape == "campfire" || shape == "cooking_grill" ? 1 : shape == "soul_campfire" ? 2 : 0;   // (its flames drawn)
     t.brazier = b.key == "brazier";
     t.lantern = shape == "lantern" || shape == "soul_lantern" || shape == "firefly_lantern";
     t.bamboo = b.key == "bamboo";
@@ -132,7 +132,7 @@ void initBlockTraits() {
       auto it = g_modelIdx.find(shape); if (it != g_modelIdx.end()) t.model = it->second;
       it = g_modelIdx.find(shape + "_hang"); if (it != g_modelIdx.end()) t.modelHang = it->second;
     }
-    if (t.campfire) { auto it = g_modelIdx.find("campfire_out"); if (it != g_modelIdx.end()) t.modelOut = it->second; }
+    if (t.campfire) { auto it = g_modelIdx.find(shape + "_out"); if (it == g_modelIdx.end()) it = g_modelIdx.find("campfire_out"); if (it != g_modelIdx.end()) t.modelOut = it->second; }   // (its own unlit look: data/shapes.json "<shape>_out")
     t.branch = b.has("branch"); t.logLike = b.has("isLog");
     t.pickle = b.has("pickle"); t.chorus = b.has("chorus"); t.chorusFlower = b.key == "chorus_flower"; t.tripwire = b.has("tripwire");
     t.door = b.has("door"); t.candle = b.has("candle"); t.cauldron = b.has("cauldron"); t.pot = b.has("pot");

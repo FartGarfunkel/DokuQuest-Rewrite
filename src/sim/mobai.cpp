@@ -18,7 +18,7 @@ static void navTables() {
   navDanger.assign(R.blocks.size(), 0); navNoStand.assign(R.blocks.size(), 0);
   for (auto& b : R.blocks) {
     const std::string& k = b.key;
-    if (b.has("fire") || k == "lava" || k == "cactus" || k == "magma_block" || k == "sweet_berry_bush" || k == "wither_rose" || k == "campfire" || k == "soul_campfire" || k == "fire") navDanger[b.id] = 1;
+    if (b.has("fire") || k == "lava" || k == "cactus" || k == "magma_block" || k == "sweet_berry_bush" || k == "wither_rose" || k == "campfire" || k == "soul_campfire" || k == "cooking_grill" || k == "fire") navDanger[b.id] = 1;
     if (R.tShape[b.id] == ShapeKind::Fence || R.tShape[b.id] == ShapeKind::Wall) navNoStand[b.id] = 1;
   }
 }

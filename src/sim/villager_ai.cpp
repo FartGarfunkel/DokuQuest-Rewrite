@@ -25,7 +25,7 @@ static void doorTables() {
   for (auto& b : R.blocks) {
     const std::string& k = b.key;
     if ((R.tShape[b.id] == ShapeKind::Door && k.find("iron") == std::string::npos) || R.tShape[b.id] == ShapeKind::Gate) g_door[b.id] = 1;
-    if (b.has("fire") || k == "lava" || k == "cactus" || k == "magma_block" || k == "sweet_berry_bush" || k == "wither_rose" || k == "campfire" || k == "soul_campfire" || k == "fire") g_danger[b.id] = 1;
+    if (b.has("fire") || k == "lava" || k == "cactus" || k == "magma_block" || k == "sweet_berry_bush" || k == "wither_rose" || k == "campfire" || k == "soul_campfire" || k == "cooking_grill" || k == "fire") g_danger[b.id] = 1;
     if (R.tShape[b.id] == ShapeKind::Fence || R.tShape[b.id] == ShapeKind::Wall) g_noStand[b.id] = 1;
   }
 }
