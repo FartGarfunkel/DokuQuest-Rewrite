@@ -2,7 +2,7 @@
 // over ours where their models are imported (assets/local_models.h): the block entity renderers read from the mod (their
 // spots, tilts and sizes, in sixteenths of the block, north-facing then turned) over our three slots — what cooks on the
 // shelf (the blast furnace: on its crucible), what's done on the tier above it (the blast furnace: in its mould), the fuel
-// tossed loose on the floor; the smoker's door and the blast furnace's hatch swung on their hinges; flames while it burns.
+// tossed loose on the floor; (no doors: the smoker's and the blast furnace's fronts stand open); flames while it burns.
 // Worked by hand in the world: sim/hands.h handsFurnaceUse.
 #include "client/session.h"
 #include "client/app.h"
@@ -94,16 +94,7 @@ public:
         cd.picture(lava, pool.m, vec4(0, 0, 1, 1), vec4(1.f, 0.8f, 0.6f, 1.f), hot, false);
       }
     }
-    for (const Furn& fu : list) {
-      if (fu.kind == "furnace") continue;
-      const PackModel* door = handsPart(fu.kind == "smoker" ? "smoker_door" : "blast_furnace_door");
-      if (!door) continue;
-      const float open = handsEase(fu.at, 0, fu.door, dtLast);
-      TPose p = handsBlockPose(f, fu.at, fu.facing);
-      if (fu.kind == "smoker") p.t(0.1875f, 0.625f, 0.f).ry(open * 100.f).t(-0.1875f, -0.625f, 0.f);       //
-      else p.t(0.25f, 0.875f, 0.34375f).ry(open * 112.5f).t(-0.25f, -0.875f, -0.34375f);                  //
-      handsPartDraw(s.app, cd, *door, p.m, vec2(fu.L.sky, fu.L.block));
-    }
+    // (the smoker's door and the blast furnace's hatch aren't drawn: the owner found them in the way of what's inside)
     cd.end();
   }
   void drawItems(const FrameCtx& f, const Furn& fu) {

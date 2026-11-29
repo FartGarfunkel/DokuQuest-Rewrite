@@ -521,6 +521,26 @@ int main(int argc, char** argv) {
       const PlaceRec* cr = w.placeRec(cc.x, cc.y, cc.z);
       check(w.getBlock(cc.x, cc.y, cc.z) == reg().blockId("candle") && cr && cr->tiltX > 5 && cr->tiltX <= 30,
             strFormat("a candle set on the slope leans with it (%d degrees)", cr ? cr->tiltX : 0));
+      // a torch aimed at a steep bank (a cave wall, a cliff): on its face where it's aimed, not on a cell's face off it
+      // (the owner: "torches should be placeable anywhere ... where I look it should place seamlessly on the surface")
+      ground([&](float x, float) { return (float)B + std::clamp((x - 8.5f) * 2.5f, 0.f, 4.f); });   // (rises 4 over a block and a half; its face crosses cells mid-way)
+      {
+        const BlockId TORCH = reg().blockId("torch");
+        Q->inv[0] = ItemStack("torch", 4); Q->selected = 0; Q->yaw = 0;
+        const glm::dvec3 eye(5.2, B + 2.3, 2.5);
+        pc.target = raycastBlocks(w, eye, vec3(1, 0, 0), 6.f);
+        const vec3 hp = pc.target.point;
+        pc.use(false, PlayerInput{});
+        ivec3 at(0); int found = 0;
+        for (int x = 5; x < 12; x++) for (int y = B; y < B + 5; y++) if (w.getBlock(x, y, 2) == TORCH) { at = ivec3(x, y, 2); found++; }
+        const PlaceRec* tr = found ? w.placeRec(at.x, at.y, at.z) : nullptr;
+        // (a wall torch's foot: its cell's face toward the bank, moved by its record)
+        const int m = found ? w.getMeta(at.x, at.y, at.z) & 7 : -1;
+        const float footX = at.x + 0.5f + (m == 1 ? -0.5f : m == 2 ? 0.5f : 0.f) + (tr ? tr->dx / 16.f : 0.f);
+        const float footY = at.y + (m > 0 ? 0.35f : 0.f) + (tr ? tr->dy / 16.f : 0.f);   // (a wall torch fixes a third of the way up)
+        check(pc.target.hit && found == 1 && std::fabs(footX - hp.x) < 0.15f && std::fabs(footY - hp.y) < 0.15f,
+              strFormat("a torch aimed at a steep bank goes on its face where aimed (foot %.2f,%.2f; aimed %.2f,%.2f; %d placed, meta %d)", footX, footY, hp.x, hp.y, found, m));
+      }
     }
     sl->close();
   }

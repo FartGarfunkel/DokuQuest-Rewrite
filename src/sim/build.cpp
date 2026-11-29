@@ -312,6 +312,45 @@ void PlayerController::placeBlock(const RayHit& hit, const ItemDef& def, ItemSta
       return;
     }
   }
+  // A Smooth world's land: a torch, lantern or candle set down where it's aimed goes in the open cell at that point of the
+  // surface and sits on it there, a cave wall or a steep bank too, leaning out with it. (Fixed to a block's face or a
+  // cell's floor, it stood off a curved wall or sank into a slope: the owner, "it should place seamlessly on the surface")
+  if (w.smooth && glm::dot(hit.surfNormal, hit.surfNormal) > 0.5f && hit.surfNormal.y > -0.35f &&
+      (R.tRender[bid] == (u8)Render::Torch || traits(bid).lantern || R.tShape[bid] == ShapeKind::Candle)) {
+    const vec3 n = glm::normalize(hit.surfNormal), P = hit.point + n * 0.04f;
+    const ivec3 c((int)std::floor(P.x), (int)std::floor(P.y), (int)std::floor(P.z));
+    const bool inY = inWorldY(c.y);
+    const BlockId cur = inY ? w.getBlock(c.x, c.y, c.z) : AIR;
+    if (inY && (cur == AIR || R.tReplaceable[cur]) && !R.tLiquid[cur] && !landInside(w.getDens(c.x, c.y, c.z))) {
+      // standing on a floor or a gentle bank; on a steep one or a wall, held by the land beside it the way the surface faces
+      u8 meta = 0; ivec3 hold = c - ivec3(0, 1, 0);
+      if (n.y < 0.6f) {
+        const bool alongX = std::fabs(n.x) >= std::fabs(n.z);
+        const ivec3 ax = alongX ? ivec3(n.x > 0 ? 1 : -1, 0, 0) : ivec3(0, 0, n.z > 0 ? 1 : -1);
+        hold = c - ax;
+        if (R.tRender[bid] == (u8)Render::Torch) meta = ax.x == 1 ? 1 : ax.x == -1 ? 2 : ax.z == 1 ? 3 : 4;
+      }
+      const BlockId h = w.getBlock(hold.x, hold.y, hold.z);
+      if (R.tSolid[h] || landInside(w.getDens(hold.x, hold.y, hold.z))) {
+        if (lv.events && !lv.events->emit("blockPlace", json::array({p.name, c.x, c.y, c.z, bdef.key}))) return;
+        w.setBlock(c.x, c.y, c.z, bid, meta, SetFlags::Urgent);
+        PlaceRec rec = placeRecFor(bid, hit.point, c, p.yaw, false);
+        if (meta) {   // (a wall torch's foot is at its cell's face: moved to where the wall is)
+          rec.dx = (i8)std::clamp((int)std::lround((P.x - (c.x + 0.5f + (meta == 1 ? -0.5f : meta == 2 ? 0.5f : 0.f))) * 16.f), -12, 12);
+          rec.dz = (i8)std::clamp((int)std::lround((P.z - (c.z + 0.5f + (meta == 3 ? -0.5f : meta == 4 ? 0.5f : 0.f))) * 16.f), -12, 12);
+          rec.yaw = 0;
+        }
+        rec.dy = (i8)std::clamp((int)std::lround((hit.point.y - c.y - (meta ? 0.35f : 0.f)) * 16.f), -8, 15);   // (a wall torch fixes a third of the way up its cell)
+        if (!meta) {   // (standing: it leans out with the surface under it)
+          rec.tiltX = (i8)std::clamp((int)std::lround(glm::degrees(std::atan2(n.z, n.y))), -40, 40);
+          rec.tiltZ = (i8)std::clamp((int)std::lround(-glm::degrees(std::atan2(n.x, n.y))), -40, 40);
+        }
+        w.setPlaceRec(c.x, c.y, c.z, rec, SetFlags::Urgent);
+        consumeHeld(); swingPlace(); sfxMaterial(lv, bdef.sound.empty() ? "wood" : bdef.sound, "place", vec3(c) + vec3(0.5f));
+        return;
+      }
+    }
+  }
   ivec3 t = placeTarget(hit);
   int x = t.x, y = t.y, z = t.z;
   if (!inWorldY(y)) return;
