@@ -322,6 +322,23 @@ int main(int argc, char** argv) {
       check(flat == 2 && moved == 0, strFormat("the water round a cattail standing in it stays the lake's flat surface (%d flat faces, %d moved with the plant)", flat, moved));
       w.setBlock(5, Y + 1, 5, AIR); w.setBlock(5, Y, 5, R.blockId("water")); w.setDens(5, Y, 5, LAND_OPEN); w.setDens(6, Y, 5, LAND_OPEN);
     }
+    {   // a cell of water is open to its middle at least: a channel a structure dug where the land's shape says ground (stored:
+        // just outside, 1) is a channel with a bed and banks, not a film of water over ground filled back in to its middle
+      const BlockId water = R.blockId("water");
+      check(landReconcile(1, true, water, 0) == LAND_OPEN && landReconcile(4, true, water, 0) == LAND_OPEN && landReconcile(40, true, water, 0) == 40 && landReconcile(1, true, AIR, 0) == 1,
+            strFormat("a cell of water reads open by half a block at least (stored 1 reads %d; 40 reads %d; air keeps 1: %d)", (int)landReconcile(1, true, water, 0), (int)landReconcile(40, true, water, 0), (int)landReconcile(1, true, AIR, 0)));
+    }
+    {   // a pond brim-full between level banks (a village's channel): the foam is a line at the waterline up the bank, not all
+        // the water's edge white (the bank beside a corner being up out of the water whitened the corner, a block deep or not)
+      MeshOutput o; meshAt(sm->world(), o);
+      float edge = 0; int n = 0;
+      for (size_t i = 0; i + 3 < o.trans.size(); i += 4) {
+        float cx = 0, cz = 0; for (int k = 0; k < 4; k++) { cx += (float)(o.trans[i + k].a & 16383u) / 256.f - 16.f; cz += (float)(o.trans[i + k].b & 16383u) / 256.f - 16.f; }
+        cx /= 4; cz /= 4; if (cx < 5 || cx > 6 || cz < 4 || cz > 5) continue;   // (the water cell at 5, 4: the pool's north bank is beside it)
+        for (int k = 0; k < 4; k++) if (std::fabs((float)(o.trans[i + k].b & 16383u) / 256.f - 16.f - 4.f) < 0.01f) { edge = std::max(edge, (float)((o.trans[i + k].d >> 16) & 0xFEu) / 255.f); n++; }
+      }
+      check(n && edge < 0.3f, strFormat("a pond's edge at a level bank a block deep isn't white with foam (%.2f)", edge));
+    }
     {   // flat ground lying a little under the water's level for cells on end (a levelled village street by a channel, a wide
         // beach): the water laid over the land ends in the land, at a waterline, never at a cell's edge in the air over it
         // (a straight white edge of water hanging over the grass)

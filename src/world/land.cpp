@@ -42,6 +42,10 @@ i8 landReconcile(i8 stored, bool has, BlockId id, u8 carve) {
   if (landCubeBlock(id, carve)) return LAND_CUBE;
   if (landBlock(id)) return has && (stored < 0) ? stored : LAND_IN;   // (a stored LAND_CUBE: ground set down as a cube)
   if (landSeated(id)) return has && stored != LAND_CUBE ? stored : LAND_OPEN;   // (the land may run on into its cell)
+  // a liquid's cell is open to its middle at least: where the land's shape said ground and a structure dug a channel (or a
+  // pool was filled by hand), the stored distance is just outside, and the land's surface ran on through the water to the
+  // cell's middle (a channel drawn as a film of water over the ground)
+  if (reg().tLiquid[id]) return has && stored > LAND_OPEN ? stored : LAND_OPEN;
   return has && stored > 0 ? stored : LAND_OPEN;
 }
 
