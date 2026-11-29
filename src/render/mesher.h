@@ -85,8 +85,10 @@ struct MesherOptions {
   bool wavingPlants = true;
   bool detail = true;          // 3D voxel plants (settings.plantDetail near/all decides per section)
   bool greedy = true;          // merge flat, evenly lit faces
+  u8 foliage = 2;              // leaves: 0 cubes (Low), 1 three leafy cards (Medium), 2 five (High) (settings.foliageDetail, render/tree_mesh.h)
 };
 
+inline u8 foliageLevelOf(const std::string& s) { return s == "low" ? 0 : s == "medium" ? 1 : 2; }   // settings.foliageDetail -> MesherOptions::foliage
 bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in);   // false if the chunk isn't loaded
 void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions& opt);
 

@@ -336,7 +336,7 @@ void App::applySettings() {
   if (gfx.vulkan) gfxVulkanSetVsync(settings.vsync != 0);
   else SDL_GL_SetSwapInterval(settings.vsync ? 1 : 0);
   if (audio) audio->setVolumes(settings);
-  if (session) { session->worldRenderer.mopt.fancyLeaves = settings.fancyLeaves; session->worldRenderer.mopt.wavingPlants = settings.wavingPlants;
+  if (session) { session->worldRenderer.mopt.fancyLeaves = settings.fancyLeaves; session->worldRenderer.mopt.wavingPlants = settings.wavingPlants; session->worldRenderer.mopt.foliage = foliageLevelOf(settings.foliageDetail);
     if (session->worldRenderer.microVoxels != settings.microVoxels) { session->worldRenderer.microVoxels = settings.microVoxels; session->worldRenderer.reloadShaders(); }
     applyGrassSetting(settings);   // render/world_renderer.cpp: 3D grass on or off
     session->worldRenderer.remeshAll(); }

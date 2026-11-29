@@ -5,6 +5,8 @@
 #include "core/registry.h"
 #include "render/land_mesh.h"
 #include "render/mesher.h"
+#include "render/tree_mesh.h"
+#include "sim/dyntree.h"
 #include "assets/tileset.h"
 #include "world/land.h"
 #include "sim/level.h"
@@ -20,6 +22,7 @@
 
 using namespace dq;
 static int fails = 0, passes = 0;
+static u8 branchMetaOf(int r) { return branchMeta(r); }   // (a growing tree's branch, sim/dyntree.h)
 static void check(bool ok, const std::string& what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str()); (ok ? passes : fails)++; }
 
 using P3 = std::tuple<float, float, float>;
@@ -283,6 +286,70 @@ int main(int argc, char** argv) {
       PlaceRec r; r.dx = 4; w.setPlaceRec(10, Y + 1, 10, r);
       const double c1 = centre();
       check(c0 > 0 && std::fabs(c1 - c0 - 0.25) < 0.02, strFormat("a lantern set a quarter block east in its cell is drawn there (%.3f)", c1 - c0));
+    }
+    printf("[trees drawn as grown wood and leafy crowns]\n");
+    {
+      World& w = cl->world();
+      const BlockId BR = R.blockId("oak_branch"), LV = R.blockId("leaves");
+      const int ly = (Y + 1) & 15;   // (section-local y of the row over the floor)
+      for (int x = 9; x <= 15; x++) for (int z = 0; z <= 15; z++) for (int y = Y + 1; y <= Y + 6; y++) w.setBlock(x, y, z, AIR);
+      auto cellMesh = [&](int x, int y, int z, int foliage, std::vector<ChunkVertex>& got) {   // one cell's geometry alone
+        auto in = std::make_unique<MeshInput>();
+        gatherMeshInput(w, SectionKey{DIM_OVERWORLD, 0, ((Y & 255) >> 4), 0}, *in);
+        MeshOutput o; MesherOptions opt; opt.greedy = false; opt.foliage = (u8)foliage;
+        auto tiles = meshTilesSnapshot();
+        MeshCtx c(*in, o, opt, R, tiles.get());
+        const int sy = y - (Y & ~15) ;
+        const BlockId id = in->ids[MeshInput::idx(x, sy, z)]; const u8 m = in->meta[MeshInput::idx(x, sy, z)];
+        got.clear();
+        const bool drew = R.tLeaves[id] ? emitLeafCluster(c, got, id, x, sy, z, m) : emitTreeWood(c, got, id, x, sy, z, m);
+        return drew;
+      };
+      auto P = [](const ChunkVertex& v) { return vec3((float)(v.a & 16383u) / 256.f - 16.f, (float)((v.a >> 14) & 16383u) / 256.f - 16.f, (float)(v.b & 16383u) / 256.f - 16.f); };
+      std::vector<ChunkVertex> g;
+      // a branch joined up and east: it reaches both those faces
+      w.setBlock(11, Y + 1, 3, BR, branchMetaOf(3)); w.setBlock(11, Y + 2, 3, BR, branchMetaOf(2)); w.setBlock(12, Y + 1, 3, BR, branchMetaOf(2));
+      const bool a = cellMesh(11, Y + 1, 3, 2, g);
+      float maxX = -1e9f, maxY = -1e9f, minY = 1e9f;
+      for (auto& v : g) { const vec3 p = P(v); maxX = std::max(maxX, p.x); maxY = std::max(maxY, p.y); minY = std::min(minY, p.y); }
+      check(a && g.size() >= 4 * 8 && maxX > 12.f - 0.02f && maxY > ly + 1.f - 0.02f, strFormat("a grown branch joined up and east reaches both faces (%zu quads, to x %.3f, y %.3f of %d)", g.size() / 4, maxX, maxY, ly + 1));
+      check(maxX < 12.f + 0.02f && maxY < ly + 1.f + 0.02f, "  and stops at them (its neighbours draw their own halves)");
+      check(minY > ly - 0.02f, strFormat("  and it stands on the floor block, not through it (lowest %.3f)", minY));
+      // a branch whose only wood is across an edge (up and east at once): it reaches that edge
+      for (int x = 11; x <= 12; x++) for (int y = Y + 1; y <= Y + 2; y++) w.setBlock(x, y, 3, AIR);
+      w.setBlock(11, Y + 3, 8, BR, branchMetaOf(2)); w.setBlock(12, Y + 4, 8, BR, branchMetaOf(2));
+      cellMesh(11, Y + 3, 8, 2, g);
+      maxX = maxY = -1e9f;
+      for (auto& v : g) { const vec3 p = P(v); maxX = std::max(maxX, p.x); maxY = std::max(maxY, p.y); }
+      check(maxX > 12.f - 0.05f && maxY > ((Y + 3) & 15) + 1.f - 0.05f, strFormat("a grown branch whose wood goes on across an edge reaches it (to x %.3f, y %.3f)", maxX, maxY));
+      // a lone leaf block: leafy cards past its cell at High; cubes at Low
+      w.setBlock(14, Y + 4, 13, LV);
+      const bool hi = cellMesh(14, Y + 4, 13, 2, g);
+      int out = 0; for (auto& v : g) { const vec3 p = P(v); if (p.x < 14.f - 0.05f || p.x > 15.f + 0.05f || p.z < 13.f - 0.05f || p.z > 14.f + 0.05f) out++; }
+      check(hi && g.size() / 4 >= 3 * 2 && out > 0, strFormat("a leaf block at High is leafy cards reaching past its cell (%zu quads, %d corners outside)", g.size() / 4, out));
+      const bool med = cellMesh(14, Y + 4, 13, 1, g); const size_t medQ = g.size() / 4;
+      const bool lo = cellMesh(14, Y + 4, 13, 0, g);
+      check(med && medQ >= 3 * 2 && !lo, strFormat("  Medium: three cards (%zu quads); Low: a cube, as before", medQ));
+      // a leaf with leaves all round it draws nothing (none of it shows)
+      for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) w.setBlock(10 + dx, Y + 4 + dy, 12 + dz, LV);
+      const bool buried = cellMesh(10, Y + 4, 12, 2, g);
+      check(buried && g.empty(), strFormat("  a leaf buried in leaves draws nothing (%zu quads)", g.size() / 4));
+      // Smooth: a trunk's foot reaches down to the land's surface (a quarter block up in its cell)
+      World& s = sm->world();
+      for (int x = 9; x <= 11; x++) for (int z = 5; z <= 7; z++) { s.setDens(x, Y, z, landEncode(-0.75f)); s.setDens(x, Y + 1, z, landEncode(0.25f)); }
+      s.setBlock(10, Y + 1, 6, BR, branchMetaOf(4)); s.setDens(10, Y + 1, 6, landEncode(0.25f)); s.setBlock(10, Y + 2, 6, BR, branchMetaOf(4));
+      {
+        auto in = std::make_unique<MeshInput>();
+        gatherMeshInput(s, SectionKey{DIM_OVERWORLD, 0, ((Y & 255) >> 4), 0}, *in);
+        MeshOutput o; MesherOptions opt; opt.greedy = false;
+        auto tiles = meshTilesSnapshot();
+        MeshCtx c(*in, o, opt, R, tiles.get());
+        const int sy = (Y + 1) - (Y & ~15);
+        const bool drew = emitTreeWood(c, g, BR, 10, sy, 6, in->meta[MeshInput::idx(10, sy, 6)]);
+        float lowY = 1e9f; for (auto& v : g) lowY = std::min(lowY, P(v).y);
+        const float land = ly + 0.25f;
+        check(drew && std::fabs(lowY - land) < 1.f / 16, strFormat("on Smooth land a trunk's foot reaches down to the land's surface (%.3f, the land %.3f)", lowY, land));
+      }
     }
     sm->close(); cl->close();
   }

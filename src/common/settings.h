@@ -13,6 +13,7 @@ struct Settings {
   int renderDist = 8;            // chunks
   float sens = 1, padSens = 1, fov = 72, scale = 1;   // scale = resolution scale
   bool fancyLeaves = true;
+  std::string foliageDetail = "high";   // leaves: low (cubes) | medium | high (leafy cards, render/tree_mesh.h); follows the preset
   std::string plantDetail = "near";   // off | near | all
   bool wavingPlants = true, autoJump = false;
   float volume = 0.6f, mobVol = 1, music = 0.5f, ambience = 0.7f;

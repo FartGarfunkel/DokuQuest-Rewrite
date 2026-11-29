@@ -3,6 +3,7 @@
 // render/mesher.cpp — the section mesher: gathering, climate tints, cubes (with greedy merging of
 // flat, evenly lit faces), liquids, torches and the per-section loop. Port of world/mesher.js.
 #include "render/mesh_ctx.h"
+#include "render/tree_mesh.h"
 #include "render/ore_overlay.h"
 #include "world/rug.h"
 #include "world/land.h"
@@ -1005,6 +1006,7 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
           if (c.coatAt(x, y, z) & 0x0F) emitSnowCaps(c, out.cutout, id, x, y, z, cm);
           break;
         }
+        if (T.leaves && emitLeafCluster(c, out.cutout, id, x, y, z, meta)) break;   // leafy cards (render/tree_mesh.h); Low: a cube
         if (surroundedCovered(c, x, y, z)) break;   // every opaque neighbour must itself be carved: a plain neighbour would leave the shared plane undrawn on both sides
         if (const int sp = ores->specks(id); sp >= 0) {   // an ore: drawn as the rock round it, its specks over that
           BlockId cand[6]; int cn[6] = {}, k = 0;
@@ -1055,7 +1057,9 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       case Render::Torch: emitTorch(c, out.cutout, id, x, y, z, meta); break;
       case Render::Model: if (fallenDrawnAt(id)) break;   // (a fallen adventurer: render/fallen_layer.cpp draws the skeleton)
         if (!chestHiddenAt(wp.x, wp.y, wp.z)) emitModel(c, out.cutout, id, x, y, z, meta); break;   // (an open cabinet: render/chest_layer.cpp)
-      case Render::Shape: emitShapeBlock(c, R.tTrans[id] || isPuddle(R, id) ? out.trans : out.cutout, id, x, y, z, meta); break;
+      case Render::Shape:
+        if (T.branch && emitTreeWood(c, out.opaque, id, x, y, z, meta)) break;   // a growing tree's wood: round, tapered (render/tree_mesh.h)
+        emitShapeBlock(c, R.tTrans[id] || isPuddle(R, id) ? out.trans : out.cutout, id, x, y, z, meta); break;
       default: break;
     }
     if ((meta & WLOG) && waterId) {

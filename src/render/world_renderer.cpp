@@ -77,7 +77,7 @@ bool WorldRenderer::init(const Settings& s, const TileTextures& t) {
   tex = t;
   if (const char* e = std::getenv("DQ_ARENA_PAGE_MB")) if (pages.empty()) PAGE_V = (u32)(std::max(4, std::atoi(e)) * 1048576.0 / sizeof(ChunkVertex));
   microVoxels = s.microVoxels; microDist = (float)s.microVoxelDist;
-  mopt.fancyLeaves = s.fancyLeaves; mopt.wavingPlants = s.wavingPlants;
+  mopt.fancyLeaves = s.fancyLeaves; mopt.wavingPlants = s.wavingPlants; mopt.foliage = foliageLevelOf(s.foliageDetail);
   plantDetail = s.plantDetail == "off" || s.plantDetail == "flat" ? 0 : s.plantDetail == "all" ? 2 : 1;
   applyGrassSetting(s);
   reloadShaders();

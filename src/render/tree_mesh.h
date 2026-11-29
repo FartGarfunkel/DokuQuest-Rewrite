@@ -1,0 +1,21 @@
+// render/tree_mesh.h — trees drawn as grown wood and leafy crowns (internal to the mesher, like render/mesh_ctx.h).
+// A growing tree's branch (sim/dyntree.h: meta bit 4, its radius in the bits over it) is a tapered round piece from its
+// cell's middle out to each piece of wood it joins (through a face, or across an edge or a corner where no face joins
+// them), each half meeting its neighbour's at their shared boundary with the radius between theirs, bent a little by a
+// hash of where it is; the wood's bark all round, its end grain on a stub. A trunk's foot reaches down to what it stands on
+// (on a Smooth world's land, to the land's surface). A branch a whole block thick is drawn as the block it is.
+// Leaves at foliage detail Medium or High are leafy cards crossing in their cell (3 or 5), each reaching up to 0.35 past it,
+// turned by a hash of where they are, swaying with the leaves; a leaf buried in leaves on every side draws nothing.
+#pragma once
+#include "render/mesh_ctx.h"
+
+namespace dq {
+
+constexpr float LEAF_CARD_REACH = 0.35f;   // how far past its cell a leafy card reaches
+
+// false: not a growing tree's branch drawn this way (the caller draws it as before)
+bool emitTreeWood(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta);
+// false: leaves drawn as cubes (foliage detail Low, or not a leaf block)
+bool emitLeafCluster(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta);
+
+} // namespace dq

@@ -10,7 +10,7 @@ const char* rendererName(RendererKind k) {
 }
 
 #define DQ_SETTINGS_FIELDS(X) \
-  X(renderDist) X(sens) X(padSens) X(fov) X(scale) X(fancyLeaves) X(plantDetail) X(wavingPlants) X(autoJump) \
+  X(renderDist) X(sens) X(padSens) X(fov) X(scale) X(fancyLeaves) X(foliageDetail) X(plantDetail) X(wavingPlants) X(autoJump) \
   X(volume) X(mobVol) X(music) X(musicFreq) X(colorFilter) X(captions) X(ambience) X(invertY) X(showFps) X(fpBody) X(viewBob) X(brightness) X(colourStyle) X(saturation) X(contrast) X(split) \
   X(particles) X(guiScale) X(toggleSneak) X(leaveChestsOpen) X(handsStations) X(toggleSprint) X(screenShake) X(hurtTilt) X(fpsLimit) X(padLayout) \
   X(heldSway) X(clouds) X(portalViews) X(farTerrain) X(preset) X(microVoxels) X(microVoxelDist) X(waterQuality) \
@@ -80,6 +80,7 @@ void Settings::applyPreset(const std::string& p) {
   // and Ultra shaders from before: on built-in graphics most of the frame)
   static const std::map<std::string, std::pair<const char*, int>> LOOK = {{"potato", {"flat", 0}}, {"low", {"near", 0}}, {"medium", {"near", 1}}, {"high", {"near", 3}}, {"ultra", {"all", 4}}};
   if (auto it = LOOK.find(p); it != LOOK.end()) { plantDetail = it->second.first; extra["shaderLevel"] = it->second.second; }
+  foliageDetail = p == "potato" || p == "low" ? "low" : p == "medium" ? "medium" : "high";   // (the leaves: cubes on the light presets)
   if (p == "potato") { renderer = RendererKind::Legacy; renderDist = 4; farTerrain = 512; microVoxels = 0; waterQuality = 0; shadows = 0; particles = 1; fancyLeaves = false; scale = 0.75f; clouds = false; }
   else if (p == "low") { renderDist = 6; farTerrain = 1024; microVoxels = 0; waterQuality = 1; shadows = 0; particles = 1; fancyLeaves = false; scale = 1; }
   else if (p == "medium") { renderDist = 8; farTerrain = 2048; microVoxels = 0; microVoxelDist = 32; waterQuality = 1; shadows = 0; particles = 2; fancyLeaves = true; scale = 1; }
