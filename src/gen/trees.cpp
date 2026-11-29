@@ -413,8 +413,8 @@ void OverworldGen::writeTree(GenBuf& b, int cx, int cz, const TreeSpec& t, std::
   writeTreeParts(B, b, cx, cz, t, parts);
 }
 
-// terrain 27: a tree's species to grow (gen/tree_grow.h) by its kind, shrubs too; the fungi keep their shapes
-static const TreeSpecies* grownSpeciesOf(const TreeSpec& t) {
+// terrain 27: a tree's species to grow (gen/tree_grow.h) by its kind (terrain 28: shrubs too); the fungi keep their shapes
+static const TreeSpecies* grownSpeciesOf(const TreeSpec& t, bool shrubs) {
   const char* k = nullptr;
   switch (t.kind) {
     case TREE_OAK: case TREE_AZALEA: k = "oak"; break;
@@ -423,7 +423,8 @@ static const TreeSpecies* grownSpeciesOf(const TreeSpec& t) {
     case TREE_ASPEN: k = "aspen"; break;    case TREE_ACACIA: k = "acacia"; break; case TREE_DARK_OAK: k = "dark_oak"; break;
     case TREE_CHERRY: k = "cherry"; break;  case TREE_MANGROVE: k = "mangrove"; break; case TREE_THORN: k = "thorn"; break;
     case TREE_PALM: k = "palm"; break;      case TREE_POPLAR: k = "poplar"; break;
-    case TREE_SHRUB: k = "shrub"; break;    case TREE_RED_SHRUB: k = "red_shrub"; break;   // (a short stem in a round bush)
+    case TREE_SHRUB: if (!shrubs) return nullptr; k = "shrub"; break;   // (terrain 28: a short stem in a round bush)
+    case TREE_RED_SHRUB: if (!shrubs) return nullptr; k = "red_shrub"; break;
     default: return nullptr;
   }
   return treeSpecies(k);
@@ -431,7 +432,7 @@ static const TreeSpecies* grownSpeciesOf(const TreeSpec& t) {
 
 bool OverworldGen::treePartsFor(const TreeSpec& t, std::vector<TreePart>& parts) const {
   parts.clear();
-  if (const TreeSpecies* sp = grownTrees ? grownSpeciesOf(t) : nullptr) {
+  if (const TreeSpecies* sp = grownTrees ? grownSpeciesOf(t, genVer_ >= 28) : nullptr) {
     BlockId leaves = 0;
     const u32 hh = hash32(t.x, t.ySeed, t.z, (i32)seed_ ^ 0x7EE5);
     if (t.seasonal && B.seasonal_leaves) leaves = B.seasonal_leaves;   // (the Seasonal Forest's cherries turn with the year)
@@ -441,7 +442,7 @@ bool OverworldGen::treePartsFor(const TreeSpec& t, std::vector<TreePart>& parts)
       leaves = lv[(hh >> 12) % 3];
     }
     std::vector<GrownBlock> gb;
-    grownTreeBlocks(*sp, hh, treeSizeOf(t.h), gb, TREE_REACH, leaves, t.bare);
+    grownTreeBlocks(*sp, hh, treeSizeOf(t.h), gb, TREE_REACH, leaves, t.bare, genVer_ >= 28);   // (terrain 28: round trunks)
     if (!gb.empty()) {
       int trunk = 0;
       for (const GrownBlock& g : gb) {

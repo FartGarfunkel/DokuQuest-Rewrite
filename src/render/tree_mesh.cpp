@@ -81,7 +81,9 @@ struct WoodDraw {
 bool emitTreeWood(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta) {
   if (!traits(id).branch || !(meta & DYN_BRANCH)) return false;
   const int r16 = dynRadius(meta);
-  // (a whole block thick too: round, as wide as its cell; drawn as the cube it once was, a thick trunk read as square)
+  // a whole block thick: round, as wide as its cell (a terrain 28 trunk). One beside another (a terrain 27 trunk spread over
+  // the cells round it) is drawn as the cube it was: round, they'd be a bundle of pipes with gaps between
+  if (r16 >= 8) for (int k = 0; k < 4; k++) if (woodFace(c, x + DIRX[k], y, z + DIRZ[k]) && radiusOf(c, x + DIRX[k], y, z + DIRZ[k]) >= 0.5f) return false;
   const Registry& R = c.R;
   const BlockDef& self = R.block(id);
   const int side = self.faces[0], end = self.faces[2] >= 0 ? self.faces[2] : self.faces[0];

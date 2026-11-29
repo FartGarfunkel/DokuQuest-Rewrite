@@ -105,6 +105,7 @@ private:
   std::shared_ptr<const class IslesNoise> isles_;
   bool mixed_ = false;   // terrain 21: the ground cover rolled with a well-mixed hash (the original's drew rows along z)
   bool grown_ = false;   // terrain 27: trees grown by their species (gen/tree_grow.h)
+  bool round_ = false;   // terrain 28: their wood no thicker than its cell (drawn round)
   void generateIsles(Chunk& c);
   void sampleIsles(int wx, int wz, ColumnSample& out) const;
   void treesIsles(int cx, int cz, std::vector<TreeSample>& out) const;
@@ -157,6 +158,7 @@ private:
   std::shared_ptr<const class endlands::EndTerrain> lands_;
   bool mixed_ = false;   // terrain 21: well-mixed position randoms (the original hash drew rows along z)
   bool grown_ = false;   // terrain 27: trees grown by their species (gen/tree_grow.h)
+  bool round_ = false;   // terrain 28: their wood no thicker than its cell (drawn round)
   double hz(int x, int y, int z, i32 s) const { return mixed_ ? posHashF(x, y, z, s) : hashFloat(x, y, z, s); }
   mutable std::mutex beMx_;
   mutable std::unordered_map<u64, std::shared_ptr<const EndCols>> endCache_;

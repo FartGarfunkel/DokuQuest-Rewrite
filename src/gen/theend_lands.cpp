@@ -152,7 +152,7 @@ void EndGen::beDress(int bx, int bz, ChunkWriter& P) const {
     if (!sp) return;
     const Registry& R = reg();
     std::vector<GrownBlock> gb;
-    grownTreeBlocks(*sp, hh * 2654435761u + 0xE11D, treeSizeOf(((hh >> 7) & 1023) / 1023.0), gb, TREE_REACH, leaves);
+    grownTreeBlocks(*sp, hh * 2654435761u + 0xE11D, treeSizeOf(((hh >> 7) & 1023) / 1023.0), gb, TREE_REACH, leaves, false, round_);
     std::unordered_set<i64> leafAt;
     auto k3 = [](int a, int b, int c) { return ((i64)(a & 0xFFFFF) << 40) | ((i64)(b & 0xFFFFF) << 20) | (i64)(c & 0xFFFFF); };
     for (const GrownBlock& g : gb) if (g.leaf) leafAt.insert(k3(g.at.x, g.at.y, g.at.z));

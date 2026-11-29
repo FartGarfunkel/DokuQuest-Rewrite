@@ -188,7 +188,7 @@ void OverworldGen::decorate2(GenBuf& b, const OwColumn* cols, int cx, int cz) co
       const TreeSpecies* sp = grownTrees && lf && fruitKind ? treeSpecies(fruitKind) : nullptr;
       if (sp) {
         std::vector<GrownBlock> gb;
-        grownTreeBlocks(*sp, hash32(wx, y, wz, seed_ ^ 0xF417), 1, gb, std::min({x, 15 - x, z, 15 - z}), lf);
+        grownTreeBlocks(*sp, hash32(wx, y, wz, seed_ ^ 0xF417), 1, gb, std::min({x, 15 - x, z, 15 - z}), lf, false, genVer_ >= 28);
         for (const GrownBlock& g : gb) {
           const int X = x + g.at.x, Y = y + g.at.y, Z = z + g.at.z, cur = at(X, Y, Z);
           if (cur < 0 || !(cur == AIR || cur == B.tall_grass || cur == B.fern || (!g.leaf && cur == lf))) continue;

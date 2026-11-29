@@ -183,7 +183,7 @@ void SkylandsGen::generateIsles(Chunk& ch) {
     if (!sp) return;
     const u32 hh = hash32(bx + x, y, bz + z, seed_ ^ 0x5C7);
     std::vector<GrownBlock> gb;
-    grownTreeBlocks(*sp, hh, treeSizeOf(((hh >> 8) & 1023) / 1023.0), gb, std::min({x, 15 - x, z, 15 - z}));
+    grownTreeBlocks(*sp, hh, treeSizeOf(((hh >> 8) & 1023) / 1023.0), gb, std::min({x, 15 - x, z, 15 - z}), 0, false, round_);
     const Registry& R = reg();
     for (const GrownBlock& g : gb) {
       const int X = x + g.at.x, Y = y + g.at.y, Z = z + g.at.z;

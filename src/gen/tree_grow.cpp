@@ -42,7 +42,7 @@ struct Rng {
 };
 
 struct Grower {
-  const TreeSpecies& sp; Rng r; int size; int reach = TREE_REACH;
+  const TreeSpecies& sp; Rng r; int size; int reach = TREE_REACH; bool round = true;
   std::map<std::tuple<int, int, int>, TreeCell> cells;
   float lim = reach + 0.49f;
   bool inReach(vec3 p) const { return std::fabs(p.x - 0.5f) <= lim - 0.5f && std::fabs(p.z - 0.5f) <= lim - 0.5f && p.y < TREE_HEIGHT; }
@@ -57,11 +57,19 @@ struct Grower {
     const int n = std::max(1, (int)std::ceil(len / 0.25f));
     for (int i = 0; i <= n; i++) {
       const float t = (float)i / n; const vec3 p = a + (b - a) * t; const float rad = ra + (rb - ra) * t;
-      // (no thicker than its own cell, so the wood is drawn round: a trunk spread over the cells round it was drawn as
-      // square blocks of wood)
-      const u8 r8 = (u8)std::clamp((int)std::lround(rad * 16.f), 1, 7);
+      // (terrain 28: no thicker than its own cell, so the wood is drawn round — a trunk spread over the cells round it was
+      // drawn as square blocks of wood. Terrain 27 keeps its trees as they grew: spread, whole blocks round a thick one)
+      const u8 r8 = (u8)std::clamp((int)std::lround(rad * 16.f), 1, round ? 7 : 8);
       const int cx = (int)std::floor(p.x), cy = (int)std::floor(p.y), cz = (int)std::floor(p.z);
       woodAt(cx, cy, cz, r8);
+      if (!round && rad > 0.55f) {   // (terrain 27) a thick trunk: the cells whose middles it covers
+        const int k = (int)std::ceil(rad);
+        for (int dz = -k; dz <= k; dz++) for (int dx = -k; dx <= k; dx++) {
+          if (!dx && !dz) continue;
+          const float ex = cx + dx + 0.5f - p.x, ez = cz + dz + 0.5f - p.z;
+          if (ex * ex + ez * ez <= rad * rad) woodAt(cx + dx, cy, cz + dz, 8);
+        }
+      }
     }
   }
   void leafBall(vec3 c, float rad, vec3 squash) {
@@ -207,19 +215,19 @@ const TreeSpecies* treeSpecies(const std::string& key) {
 }
 std::vector<std::string> treeSpeciesKeys() { std::vector<std::string> v; for (auto& [k, s] : table()) v.push_back(k); return v; }
 
-void growTree(const TreeSpecies& sp, u32 seed, int size, std::vector<TreeCell>& out, int reach) {
-  Grower g{sp, Rng{seed * 2654435761u + 0x7F4A7C15u}, std::clamp(size, 0, 2), std::clamp(reach, 2, TREE_REACH)};
+void growTree(const TreeSpecies& sp, u32 seed, int size, std::vector<TreeCell>& out, int reach, bool round) {
+  Grower g{sp, Rng{seed * 2654435761u + 0x7F4A7C15u}, std::clamp(size, 0, 2), std::clamp(reach, 2, TREE_REACH), round};
   g.grow();
   out.clear(); out.reserve(g.cells.size());
   for (auto& [k, c] : g.cells) out.push_back(c);
 }
 
-void grownTreeBlocks(const TreeSpecies& sp, u32 seed, int size, std::vector<GrownBlock>& out, int reach, BlockId leaves, bool bare) {
+void grownTreeBlocks(const TreeSpecies& sp, u32 seed, int size, std::vector<GrownBlock>& out, int reach, BlockId leaves, bool bare, bool round) {
   out.clear();
   const Registry& R = reg();
   const BlockId wood = R.blockId(sp.branch), leaf = leaves ? leaves : R.blockId(sp.leaves);
   if (!wood) return;
-  std::vector<TreeCell> cells; growTree(sp, seed, size, cells, reach);
+  std::vector<TreeCell> cells; growTree(sp, seed, size, cells, reach, round);
   for (const TreeCell& c : cells) if (!c.leaf) out.push_back({c.at, wood, branchMeta(c.radius), false});
   if (bare || !leaf) return;
   for (const TreeCell& c : cells) if (c.leaf) out.push_back({c.at, leaf, 0, true});
