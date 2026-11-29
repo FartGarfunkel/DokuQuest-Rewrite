@@ -8,6 +8,7 @@
 #include "render/distant.h"
 #include "render/clouds.h"
 #include "sim/cave_drips.h"
+#include "world/placement.h"
 #include "render/clouds_volume.h"
 #include "render/pack_geom.h"
 #include "render/particles.h"
@@ -467,6 +468,9 @@ void WeatherFxLayer::emitters(GameSession& s, double dt, double step) {
         float x = c->cx * 16.f + e.x, z = c->cz * 16.f + e.z, y = e.y;
         if (std::abs(x - pp.x) > 32 || std::abs(z - pp.z) > 32 || std::abs(y - pp.y) > 24) continue;
         u8 kind = e.kind, meta = e.meta;
+        // a torch, candle or fire set down where it was aimed (world/placement.h): its flame and smoke where it sits
+        const PlaceRec* pr = (kind == EM_TORCH || kind == EM_SOUL_TORCH || kind == EM_CANDLE || kind == EM_CAMPFIRE) ? w.placeRec((int)x, (int)y, (int)z) : nullptr;
+        auto placed = [&](vec3 p) { if (!pr) return p; float lx = p.x - x, ly = p.y - y, lz = p.z - z; placeRecPoint(*pr, lx, ly, lz); return vec3(x + lx, y + ly, z + lz); };
         if (kind == EM_SAW) { g_saws.push_back(glm::ivec4((int)x, (int)y, (int)z, meta)); continue; }
         if (kind == EM_GRIND) { g_grinds.push_back(glm::ivec4((int)x, (int)y, (int)z, meta)); continue; }
         if (kind == EM_JUKE) { g_jukes.push_back(glm::ivec4((int)x, (int)y, (int)z, meta)); continue; }
@@ -479,7 +483,7 @@ void WeatherFxLayer::emitters(GameSession& s, double dt, double step) {
             ty = y + 3.5f / 16 + L * std::cos(0.4f);
           }
           float ph = t * 6 + e.h; int frame = (int)std::floor(ph + std::sin(ph * 1.9f) * 0.6f) & 1;
-          Particle q; q.p = vec3(tx + std::sin(t * 11 + e.h) * 0.006f, ty, tz + std::cos(t * 9 + e.h) * 0.006f);
+          Particle q; q.p = placed(vec3(tx + std::sin(t * 11 + e.h) * 0.006f, ty, tz + std::cos(t * 9 + e.h) * 0.006f));
           q.size = 0.072f + std::sin(t * 23 + e.h * 3) * 0.007f + std::sin(t * 37 + e.h) * 0.005f; q.p.y += q.size * 0.3f;
           q.tile = kind == EM_SOUL_TORCH ? tSoul : frame ? tFlB : tFlA; q.light = 0xFF; q.life = q.max = (float)dt * 1.5f + 1e-3f;
           P.add(q);
@@ -507,7 +511,7 @@ void WeatherFxLayer::emitters(GameSession& s, double dt, double step) {
               P.spawn("torch_flame", vec3(x + 0.5f + ox + (rnd() - 0.5f) * 0.3f * (oz != 0), y + 0.2f + rnd() * 0.2f, z + 0.5f + oz + (rnd() - 0.5f) * 0.3f * (ox != 0)), 1); }
             break;
           case EM_CANDLE:
-            if ((meta & 4) && rnd() < step * 2) { Particle q; q.p = vec3(x + 0.5f + (rnd() - 0.5f) * 0.3f, y + 0.55f, z + 0.5f + (rnd() - 0.5f) * 0.3f); q.v = vec3(0, 0.3f, 0); q.life = q.max = 1; q.size = 0.025f; q.tile = (u16)P.tile("smoke"); q.light = 0xFF; q.grav = -0.2f; P.add(q); }
+            if ((meta & 4) && rnd() < step * 2) { Particle q; q.p = placed(vec3(x + 0.5f + (rnd() - 0.5f) * 0.3f, y + 0.55f, z + 0.5f + (rnd() - 0.5f) * 0.3f)); q.v = vec3(0, 0.3f, 0); q.life = q.max = 1; q.size = 0.025f; q.tile = (u16)P.tile("smoke"); q.light = 0xFF; q.grav = -0.2f; P.add(q); }
             break;
           case EM_END_ROD:
             if (rnd() < step * 1.2f) { Particle q; q.p = vec3(x + 0.5f + (rnd() - 0.5f) * 0.3f, y + 0.5f + (rnd() - 0.5f) * 0.6f, z + 0.5f + (rnd() - 0.5f) * 0.3f); q.v = vec3(rnd() - 0.5f, rnd() - 0.5f, rnd() - 0.5f) * 0.3f; q.life = q.max = 1.6f; q.size = 0.04f; q.size0 = 0.05f; q.shrink = true; q.tile = (u16)P.tile("sparkle"); q.light = 0xFF; P.add(q); }
@@ -552,7 +556,7 @@ void WeatherFxLayer::emitters(GameSession& s, double dt, double step) {
           case EM_CAMPFIRE:
             // (the smoke is content_layers' campfireFx: up the chimney when it's a hearth. This one puffed it out at the
             // fire itself, inside the house and up through its roof)
-            if (rnd() < step * 2) P.spawn("flame", vec3(x + 0.3f + rnd() * 0.4f, y + 0.3f, z + 0.3f + rnd() * 0.4f), 1);
+            if (rnd() < step * 2) P.spawn("flame", placed(vec3(x + 0.3f + rnd() * 0.4f, y + 0.3f, z + 0.3f + rnd() * 0.4f)), 1);
             break;
           case EM_DRIP_TIP: {   // a stalactite drips what lies over the stone it hangs from (sim/cave_drips.h), quicker the longer it is
             if (w.getBlock((int)x, (int)y - 1, (int)z) != AIR) break;

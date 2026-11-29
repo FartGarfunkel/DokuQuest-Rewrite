@@ -454,6 +454,15 @@ void PlayerController::placeBlock(const RayHit& hit, const ItemDef& def, ItemSta
   w.setBlock(x, y, z, bid, meta, SetFlags::Urgent);
   if (seat) w.setCarve(x, y, z, seat, SetFlags::Urgent);
   if (w.smooth && p.landCubes && landBlock(bid)) w.setDens(x, y, z, LAND_CUBE, SetFlags::Urgent);   // (ground put down as a cube; else it went into the land)
+  // a torch on a block's side: fixed where on the face it was aimed (up, down, along), not at the face's middle (the owner:
+  // "where I look it should place seamlessly on the surface"); a wall torch's foot is a third of the way up its cell
+  if (!seat && !stepAside && also.empty() && R.tRender[bid] == (u8)Render::Torch && meta >= 1 && meta <= 4 && hit.normal.y == 0 && fullSolid(hit.id)) {
+    PlaceRec rec;
+    if (hit.normal.x != 0) rec.dz = (i8)std::clamp((int)std::lround((hit.point.z - (z + 0.5f)) * 16.f), -6, 6);
+    else rec.dx = (i8)std::clamp((int)std::lround((hit.point.x - (x + 0.5f)) * 16.f), -6, 6);
+    rec.dy = (i8)std::clamp((int)std::lround((hit.point.y - y - 0.35f) * 16.f), -5, 6);
+    if (!rec.empty()) w.setPlaceRec(x, y, z, rec, SetFlags::Urgent);
+  }
   if (!seat && !stepAside && also.empty() && hit.normal == ivec3(0, 1, 0) && freePlaceBlock(bid)) {   // set down where it was aimed, turned to the look (world/placement.h)
     ivec3 mate;
     if (chestKind(bid) && chestPartner(w, x, y, z, mate)) w.setPlaceRec(mate.x, mate.y, mate.z, PlaceRec{}, SetFlags::Urgent);   // (a double chest: both square in their cells)

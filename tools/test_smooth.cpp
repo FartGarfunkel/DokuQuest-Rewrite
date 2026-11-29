@@ -597,13 +597,21 @@ int main(int argc, char** argv) {
       std::vector<PixBox> bb; worldBoxes(w, 9, B, 3, reg().blockId("oak_bench"), ShapePurpose::Select, bb);
       bool in = !bb.empty(); for (auto& b : bb) in = in && b.x0 >= -0.01f && b.x1 <= 16.01f && b.z0 >= -0.01f && b.z1 <= 16.01f;
       check(in, "a bench aimed at its cell's edge stays inside its cell");
-      // a torch on a wall: the wall's way, as ever
+      // a torch on a block's side: fixed to the wall, where on the face it was aimed (the owner: "where I look it should
+      // place seamlessly on the surface"), its middle aimed at: near where a wall torch always went
       w.setBlock(12, B, 3, stone);
       Q->inv[0] = ItemStack("torch", 4); Q->selected = 0;
       pc.target = RayHit{}; pc.target.hit = true; pc.target.block = ivec3(12, B, 3); pc.target.normal = ivec3(-1, 0, 0); pc.target.id = stone; pc.target.point = vec3(12.f, B + 0.5f, 3.5f);
       pc.use(false, PlayerInput{});
       const u8 tm = w.getMeta(11, B, 3) & 7;
-      check(w.getBlock(11, B, 3) == reg().blockId("torch") && tm >= 1 && tm <= 4 && !w.placeRec(11, B, 3), strFormat("a torch on a wall stays the wall's (meta %d, no place of its own)", tm));
+      const PlaceRec* t0 = w.placeRec(11, B, 3);
+      check(w.getBlock(11, B, 3) == reg().blockId("torch") && tm >= 1 && tm <= 4 && (!t0 || (t0->dx == 0 && t0->dz == 0 && std::abs(t0->dy) <= 3)), strFormat("a torch aimed at a wall's middle is fixed there (meta %d, dy %d)", tm, t0 ? t0->dy : 0));
+      w.setBlock(12, B, 6, stone);
+      Q->inv[0] = ItemStack("torch", 4); Q->selected = 0;
+      pc.target = RayHit{}; pc.target.hit = true; pc.target.block = ivec3(12, B, 6); pc.target.normal = ivec3(-1, 0, 0); pc.target.id = stone; pc.target.point = vec3(12.f, B + 0.8f, 6.85f);
+      pc.use(false, PlayerInput{});
+      const PlaceRec* t1 = w.placeRec(11, B, 6);
+      check(w.getBlock(11, B, 6) == reg().blockId("torch") && t1 && t1->dy >= 5 && t1->dz >= 4 && t1->dx == 0, strFormat("a torch aimed at a wall's upper corner is fixed there (dy %d, dz %d, dx %d)", t1 ? t1->dy : 0, t1 ? t1->dz : 0, t1 ? t1->dx : 0));
 
       // chests and the stations drawn from their own models (smaller than a block) are set down where you aim, turned
       putOn(3, 8, 0.3f, 0.6f, "furnace", 70);
