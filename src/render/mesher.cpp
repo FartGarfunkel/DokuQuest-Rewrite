@@ -963,38 +963,37 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       const BlockId id = in.ids[ii];
       const u8 rt = c.R.tRender[id], sk = c.R.tShape[id];
       const bool plant = rt == (u8)Render::Cross, cover = sk == ShapeKind::Layer || sk == ShapeKind::Carpet || sk == ShapeKind::Petals;
-      const float own = (plant || cover) ? landTop(x, y, z) : NAN;
-      // a plant leans with the land: its up the land's normal there (from the land's top in the columns either side, a row
-      // up or down too), up to 25 degrees
+      if (!plant && !cover) return;
+      // the land's top in column (ax, az) over this cell's floor: in this row, or where the land rises past the cell's middle
+      // (found in the row over) or falls under its floor (the row under); NaN if no land runs there
+      auto colTop = [&](int ax, int az) { for (int dy : {0, 1, -1}) { const float t = landTop(ax, y + dy, az); if (!std::isnan(t)) return t + dy; } return (float)NAN; };
+      const float own = colTop(x, z);
+      if (std::isnan(own)) return;
+      auto topAt = [&](int ax, int az) { const float t = colTop(ax, az); return std::isnan(t) ? own : t; };
+      // a plant leans a little with the land (a quarter of the way its surface faces, at most 15 degrees): it grows up
       float lx = 0, lz = 0;
-      if (plant && !std::isnan(own)) {
-        auto colTop = [&](int ax, int az) { for (int dy : {0, 1, -1}) { const float t = landTop(ax, y + dy, az); if (!std::isnan(t)) return t + dy; } return own; };
-        lx = std::clamp(-(colTop(x + 1, z) - colTop(x - 1, z)) * 0.5f, -0.47f, 0.47f);
-        lz = std::clamp(-(colTop(x, z + 1) - colTop(x, z - 1)) * 0.5f, -0.47f, 0.47f);
+      if (plant) {
+        lx = std::clamp(-(topAt(x + 1, z) - topAt(x - 1, z)) * 0.25f, -0.27f, 0.27f);
+        lz = std::clamp(-(topAt(x, z + 1) - topAt(x, z - 1)) * 0.25f, -0.27f, 0.27f);
       }
-      if (!std::isnan(own)) for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
+      // the land's top under a point, between the middles of the columns round it: a cover lies along it, a plant's foot
+      // follows it
+      auto landUnder = [&](float px, float pz) {
+        const float gx = px - 0.5f, gz = pz - 0.5f; const int ix = (int)std::floor(gx), iz = (int)std::floor(gz);
+        const float tx = gx - ix, tz = gz - iz; float s = 0, ws = 0;
+        for (int k = 0; k < 4; k++) {
+          const float wt = ((k & 1) ? tx : 1 - tx) * ((k >> 1) ? tz : 1 - tz);
+          s += topAt(ix + (k & 1), iz + (k >> 1)) * wt; ws += wt;
+        }
+        return ws > 0 ? s / ws : own;
+      };
+      auto enc = [](float p) { return (u32)std::clamp((int)std::lround((p + 16.f) * 256.f), 0, 16383); };
+      for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
         ChunkVertex& v = (*lists[l])[i];
-        float px = (float)(v.a & 16383u) / 256.f - 16.f, pz = (float)(v.b & 16383u) / 256.f - 16.f;
-        if (plant) {
-          const float up = (float)((v.a >> 14) & 16383u) / 256.f - 16.f - y;
-          px += up * lx; pz += up * lz;
-          auto enc = [](float p) { return (u32)std::clamp((int)std::lround((p + 16.f) * 256.f), 0, 16383); };
-          v.a = (v.a & ~16383u) | enc(px); v.b = (v.b & ~16383u) | enc(pz);
-        }
-        float off = own;
-        if (cover) {   // (lying on the land: each corner on the land's top there, between the columns round it)
-          const float gx = px - 0.5f, gz = pz - 0.5f; const int ix = (int)std::floor(gx), iz = (int)std::floor(gz);
-          const float tx = gx - ix, tz = gz - iz; float s = 0, ws = 0;
-          for (int k = 0; k < 4; k++) {
-            const int cx = ix + (k & 1), cz = iz + (k >> 1);
-            float h = landTop(cx, y, cz); if (std::isnan(h)) h = own;
-            const float wt = ((k & 1) ? tx : 1 - tx) * ((k >> 1) ? tz : 1 - tz);
-            s += h * wt; ws += wt;
-          }
-          off = ws > 0 ? s / ws : own;
-        }
-        const float py = (float)((v.a >> 14) & 16383u) / 256.f - 16.f + off;
-        v.a = (v.a & ~(16383u << 14)) | ((u32)std::clamp((int)std::lround((py + 16.f) * 256.f), 0, 16383) << 14);
+        const float px = (float)(v.a & 16383u) / 256.f - 16.f, py = (float)((v.a >> 14) & 16383u) / 256.f - 16.f, pz = (float)(v.b & 16383u) / 256.f - 16.f;
+        const float up = py - y, off = landUnder(px, pz);
+        v.a = (v.a & ~(16383u | (16383u << 14))) | enc(px + up * lx) | (enc(py + off) << 14);
+        v.b = (v.b & ~16383u) | enc(pz + up * lz);
       }
       return;
     }

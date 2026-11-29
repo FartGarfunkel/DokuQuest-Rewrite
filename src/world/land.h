@@ -33,6 +33,10 @@ inline bool landInside(i8 v) { return v < 0 && v != LAND_CUBE; }   // a land cel
 bool landBlock(BlockId id);                 // natural ground that can be land (blocks.json "terrain")
 bool landCubeBlock(BlockId id, u8 carve);   // a solid that the land meets as a cube (see the file comment); false for land,
                                             // open things (air, liquids, plants, torches, snow layers, carpets) and tree parts
+// a plant or a cover that lies on the land's top (a Cross plant but fire; a snow layer, carpet or petals): the land may run
+// on into its cell as the land's shape has it (it's drawn and stood on at the land's top), where anything else open keeps its
+// cell open (a hollow in the land round it, where it was half buried in the land beside)
+bool landSeated(BlockId id);
 
 // What a cell's distance becomes when its block changes in a Smooth world (World::setBlock): open things open it, cubes
 // make it a cube, land blocks make it land unless it already was (or was a ground block set down as a cube: grass spreading

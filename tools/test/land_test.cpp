@@ -429,7 +429,26 @@ int main(int argc, char** argv) {
       const float flatLean = lean();
       for (int z = 9; z <= 11; z++) { setTop(12, z, 0.45f); setTop(13, z, 0.25f); setTop(14, z, 0.05f); }   // (falling toward +x)
       const float slopeLean = lean();
-      check(slopeLean - flatLean > 0.05f, strFormat("on a Smooth slope a flower leans downhill with the land (%.3f against %.3f on the flat)", slopeLean, flatLean));
+      check(slopeLean - flatLean > 0.025f, strFormat("on a Smooth slope a flower leans downhill with the land (%.3f against %.3f on the flat)", slopeLean, flatLean));
+      s.setBlock(13, Y + 1, 10, AIR); setTop(13, 10, 0.25f);   // (it's done)
+      check(slopeLean - flatLean < 0.2f, strFormat("  but not far: a plant grows up, a little with the slope (%.3f)", slopeLean - flatLean));
+      {   // a tuft of grass across a slope: its foot on the land all along, not level over it
+        s.setBlock(13, Y + 1, 10, TG); setTop(13, 10, 0.25f);   // (in the middle of the slope: the pool by z 12 lies a block lower)
+        MeshOutput o; meshAt(s, o);
+        std::vector<vec3> ps; for (auto& v : o.cutout) { const vec3 p = P(v); if (p.x > 12.3f && p.x < 13.7f && p.z > 9.3f && p.z < 10.7f && p.y > ly - 0.6f && p.y < ly + 1.5f) ps.push_back(p); }
+        float y0 = 1e9f; for (auto& p : ps) y0 = std::min(y0, p.y);
+        auto landAt = [&](float x) { return ly + std::clamp(0.25f - (x - 13.5f) * 0.2f, 0.05f, 0.45f); };   // (between the columns' middles)
+        int foot = 0, off = 0; float worst = 0;
+        for (auto& p : ps) if (p.y < y0 + 0.1f) { foot++; const float d = std::fabs(p.y - landAt(p.x)); worst = std::max(worst, d); if (d > 1.f / 16) off++; }
+        check(foot > 4 && off == 0, strFormat("  a tuft's foot follows the slope under it (%d of %d foot corners off the land, at most %.3f)", off, foot, worst));
+      }
+      {   // snow lying where the land rises past the middle of its cell (that cell is the land's): on the land's top, not buried
+        for (int x = 0; x <= 4; x++) for (int z = 12; z <= 15; z++) { s.setBlock(x, Y + 1, z, stone); s.setDens(x, Y, z, landEncode(-1.3f)); s.setDens(x, Y + 1, z, landEncode(-0.3f)); s.setDens(x, Y + 2, z, landEncode(0.7f)); }   // (the land risen past the middle of the row over the floor)
+        s.setBlock(2, Y + 1, 13, R.blockId("snow_layer"), 0); s.setDens(2, Y + 1, 13, landEncode(-0.3f));
+        MeshOutput o; meshAt(s, o);
+        float lo = 1e9f; for (auto& v : o.cutout) { const vec3 p = P(v); if (p.x >= 2.f && p.x <= 3.f && p.z >= 13.f && p.z <= 14.f) lo = std::min(lo, p.y); }
+        check(std::fabs(lo - 0.125f - (ly + 0.8f)) < 1.f / 16, strFormat("  snow where the land rises past its cell's middle lies on its top (its top face %.3f, a layer over the land %.3f)", lo, ly + 0.8f));
+      }
     }
     printf("[the far land]\n");
     {   // a Smooth world's far tiles: the land's top sloped (no steps), walls only where it falls away; a Classic one as ever

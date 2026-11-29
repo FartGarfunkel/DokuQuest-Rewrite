@@ -36,7 +36,16 @@ i8 landReconcile(i8 stored, bool has, BlockId id, u8 carve) {
   has = has && stored != 0;   // (0 is never a distance: a cell of a land section with nothing stored)
   if (landCubeBlock(id, carve)) return LAND_CUBE;
   if (landBlock(id)) return has && (stored < 0) ? stored : LAND_IN;   // (a stored LAND_CUBE: ground set down as a cube)
+  if (landSeated(id)) return has && stored != LAND_CUBE ? stored : LAND_OPEN;   // (the land may run on into its cell)
   return has && stored > 0 ? stored : LAND_OPEN;
+}
+
+bool landSeated(BlockId id) {
+  const Registry& R = reg();
+  if (!id) return false;
+  if (R.tRender[id] == (u8)Render::Cross) return !traits(id).fire;
+  const u8 k = R.tShape[id];
+  return k == ShapeKind::Layer || k == ShapeKind::Carpet || k == ShapeKind::Petals;
 }
 
 } // namespace dq

@@ -59,7 +59,7 @@ void landFill(const GenBuf& b, Chunk& c) {
             float f = b.landField ? b.landField(x, y, z) : std::numeric_limits<float>::quiet_NaN();
             if (std::isnan(f)) f = (0.5f - n / 27.f) * 3.f;   // (no shape of the band's own here: the estimate)
             if (landBlock(id)) f = std::min(f, -1.f / LAND_SCALE);   // the block wins: ground is inside...
-            else f = std::max(f, 1.f / LAND_SCALE);                 // ...and anything else outside
+            else if (!landSeated(id)) f = std::max(f, 1.f / LAND_SCALE);   // ...and anything else outside (a plant or a cover lies on the land's top: the land runs on into its cell)
             v = landEncode(f);
           }
         }

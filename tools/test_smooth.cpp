@@ -181,7 +181,7 @@ int main(int argc, char** argv) {
           if (!d || raw == 0) { if (cube) cubes++; continue; }   // (0: nothing stored, read through the block)
           if (cube) { cubes++; if (raw != LAND_CUBE) bad++; }
           else if (landBlock(id)) { if (raw == LAND_CUBE) cubes++; else if (raw < 0) land++; else bad++; }
-          else if (raw < 0) bad++;
+          else if (raw < 0 && !(landSeated(id) && raw != LAND_CUBE)) bad++;   // (a plant or a cover may hold land: it lies on its top)
         }
       }
     };
