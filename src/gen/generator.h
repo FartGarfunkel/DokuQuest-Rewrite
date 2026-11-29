@@ -52,7 +52,7 @@ public:
 
 struct WorldGenOptions {
   i32 seed = 0;
-  int genVersion = 27;                 // 4: bigger biomes, 5: heightfield Nether, 6: cave Nether (climate, sea, spawns), 7: the classic Nether, exact, 8: the classic Nether on the open land of 5
+  int genVersion = 28;                 // 4: bigger biomes, 5: heightfield Nether, 6: cave Nether (climate, sea, spawns), 7: the classic Nether, exact, 8: the classic Nether on the open land of 5
                                        // 9: villages of jigsaw pieces (data/villages: ours, tools/port/village_builder.py),
                                        // 10: villages in every style, chosen by the land (gen/structures_villages.cpp villageStyle10),
                                        // 11: the village plan's fixes: real water for the streets' levels, the deep town mine
@@ -80,6 +80,10 @@ struct WorldGenOptions {
                                        // 25: the Shrine of Renewal in every village square, by the quest board (sim/village_life.h)
                                        // 26: the Dappled Forest and leaf litter under the woods
                                        // 27: trees grown by their species, whole across the chunks they reach (gen/tree_grow.h)
+                                       // 28: the built places made over (docs/superpowers/specs/2026-11-29-structures-overhaul-design.md):
+                                       //     the Labyrinth a true maze on two or three levels (gen/structures_labyrinth.cpp), the Nether
+                                       //     fortress a keep with wings, towers and bridges (gen/structures_citadel.cpp), mineshafts on
+                                       //     several levels with cave-ins and working faces, dungeons with stairs and dressed passages
   bool looseGround = false;            // immersive worlds (sim/immersive.h): loose rocks, flint and twigs on the ground
   bool smooth = false;                 // Smooth land worlds (rules.smoothTerrain): each chunk's land distances too (gen/land_density.h)
   std::string worldType = "default";   // default | flat | amplified | ... (from the create-world screen)

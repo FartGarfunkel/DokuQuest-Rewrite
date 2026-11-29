@@ -6,6 +6,7 @@
 // vmap::owUnder. The residents/boss/spawners lists go in StructurePlan::data in the original's shape.
 #include "gen/structures_common.h"
 #include "gen/proc_rooms.h"
+#include "gen/labyrinth.h"
 #include "core/itemstack.h"
 #include <algorithm>
 #include <unordered_map>
@@ -1492,6 +1493,7 @@ static void regPlace(const char* key, const char* name, int region, double chanc
   t.dims = 1u << DIM_OVERWORLD; t.plan = std::move(plan); t.build = std::move(build);
   if (t.key.rfind("mineshaft", 0) == 0) t.flags |= SF_DEEP;
   if (t.key == "desert_temple") { t.flatten = desertFlatten; t.flattenPad = 14; }
+  if (t.key == "labyrinth") { t.treeOff = labyrinthTreeOff; t.treePad = 0; }   // (only its gatehouse stands on the land)
   registerStructure(std::move(t));
 }
 void registerStructurePlaces() {
@@ -1504,7 +1506,10 @@ void registerStructurePlaces() {
   // kind on a 256-block grid; the old one stands aside there (other worlds keep theirs where they were)
   auto deepOn = [](const TerrainQuery& t) { const OverworldGen* ow = owOf(t); return ow && ow->deepStructs(); };
   regPlace("mineshaft", "Mineshaft", 400, 0.75, 64, 5, [deepOn](const TerrainQuery& t, int x, int z, Mulberry32& rnd, StructurePlan& S) { return !deepOn(t) && minePlan(t, x, z, rnd, S); }, mineBuild, 384);
-  regPlace("labyrinth", "The Labyrinth", 720, 0.6, 60, 6, mazePlan, mazeBuild, 480);
+  // terrain 28: the true maze (gen/structures_labyrinth.cpp); worlds from before keep the one they have
+  regPlace("labyrinth", "The Labyrinth", 720, 0.6, 60, 6,
+           [](const TerrainQuery& t, int x, int z, Mulberry32& rnd, StructurePlan& S) { return t.genVersion() >= 28 ? labyrinthPlan28(t, x, z, rnd, S) : mazePlan(t, x, z, rnd, S); },
+           [](ChunkWriter& w, const StructurePlan& S) { if (labyrinthIs28(S)) labyrinthBuild28(w, S); else mazeBuild(w, S); }, 480);
   // jungle temple: 512-block regions, uncommon in its own land
   regPlace("jungle_temple", "Jungle Temple", 512, 0.70, 48, -1, jungleTemplePlan, jungleTempleBuild, 384);
   // trail ruins: 544-block regions, taiga-family

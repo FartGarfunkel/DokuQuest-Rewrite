@@ -206,6 +206,11 @@ add_test(NAME materials COMMAND test_materials)
 add_executable(test_world tools/test_world.cpp)
 target_link_libraries(test_world PRIVATE dqcore)
 add_test(NAME world COMMAND test_world)
+# The built places of terrain 28 (headless: the Labyrinth, the Nether fortress, mineshafts, dungeons: the same from a seed,
+# walkable, whole across chunks, buried or seated, real loot; older worlds keep theirs). Run: build/test_structures
+add_executable(test_structures tools/test_structures.cpp)
+target_link_libraries(test_structures PRIVATE dqcore)
+add_test(NAME structures COMMAND test_structures)
 # Smooth land worlds (headless: the option, the land's cell data, saving and sending it, generating it in every band,
 # walking on it, aiming at it, digging and placing it). Run: build/test_smooth
 add_executable(test_smooth tools/test_smooth.cpp)
@@ -272,7 +277,7 @@ add_executable(test_redstone tools/test_redstone.cpp)
 target_link_libraries(test_redstone PRIVATE dqcore)
 
 # every program finds data/ and assets/ next to it
-foreach(t dokuquest dokuquest-launcher dokuquest-server dq-gentool dq-creature-test dq-sweep dq-test-gameplay test_magic test_net dq-sfx test_content test_endstory test_villagers test_village_life test_redstone test_attachments test_piles test_immersive test_fire test_metal test_materials test_world test_smooth test_trees test_life test_progression test_anim test_mesher test_land test_weather test_balance test_npc_paths test_shapes test_catchup)
+foreach(t dokuquest dokuquest-launcher dokuquest-server dq-gentool dq-creature-test dq-sweep dq-test-gameplay test_magic test_net dq-sfx test_content test_endstory test_villagers test_village_life test_redstone test_attachments test_piles test_immersive test_fire test_metal test_materials test_world test_structures test_smooth test_trees test_life test_progression test_anim test_mesher test_land test_weather test_balance test_npc_paths test_shapes test_catchup)
   if(TARGET ${t})
     add_dependencies(${t} dq_runtime_data)
   endif()
