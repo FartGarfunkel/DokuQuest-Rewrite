@@ -145,12 +145,12 @@ bool emitLeafCluster(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x,
   const Registry& R = c.R;
   if (!R.tLeaves[id] || c.opt.foliage == 0) return false;
   static const int NX[6] = {1, -1, 0, 0, 0, 0}, NY[6] = {0, 0, 1, -1, 0, 0}, NZ[6] = {0, 0, 0, 0, 1, -1};
-  bool open = false; float sky = c.skyAt(x, y, z), bl = c.blAt(x, y, z);
+  int open = 0; float sky = c.skyAt(x, y, z), bl = c.blAt(x, y, z);
   for (int f = 0; f < 6; f++) {
     const int ax = x + NX[f], ay = y + NY[f], az = z + NZ[f];
     const BlockId nb = c.at(ax, ay, az);
     if (R.tLeaves[nb] || c.fillsCell(ax, ay, az)) continue;
-    open = true; sky = std::max<float>(sky, c.skyAt(ax, ay, az)); bl = std::max<float>(bl, c.blAt(ax, ay, az));
+    open++; sky = std::max<float>(sky, c.skyAt(ax, ay, az)); bl = std::max<float>(bl, c.blAt(ax, ay, az));
   }
   if (!open) return true;   // (buried in leaves: none of it shows)
   const BlockTraits& T = traits(id);
@@ -158,7 +158,8 @@ bool emitLeafCluster(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x,
   if (tile < 0) return false;
   if (T.tint) { c.tint = c.cornerTint((float)x + 1, (float)z + 1, T.tint == 2 ? 1 : 0); c.tintKind = (u8)(1 + (T.tint == 2 ? 1 : 0)); }
   const int wx = c.wx0 + x, wy = c.wy0 + y, wz = c.wz0 + z;
-  const int n = c.opt.foliage >= 2 ? 5 : 3;
+  // (as many cards as show: a leaf in a crown's skin, one face out, needs fewer than one standing clear)
+  const int n = c.opt.foliage >= 2 ? std::min(5, 2 + open) : std::min(3, 1 + open);
   const vec3 mid(x + 0.5f, y + 0.5f, z + 0.5f);
   const u8 mat = Mat::Cutout | Mat::NoRelief;
   for (int k = 0; k < n; k++) {

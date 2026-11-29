@@ -85,7 +85,7 @@ struct MesherOptions {
   bool wavingPlants = true;
   bool detail = true;          // 3D voxel plants (settings.plantDetail near/all decides per section)
   bool greedy = true;          // merge flat, evenly lit faces
-  u8 foliage = 2;              // leaves: 0 cubes (Low), 1 three leafy cards (Medium), 2 five (High) (settings.foliageDetail, render/tree_mesh.h)
+  u8 foliage = 1;              // leaves: 0 cubes (Low), 1 up to three leafy cards (Medium), 2 up to five (High) (settings.foliageDetail, render/tree_mesh.h)
 };
 
 inline u8 foliageLevelOf(const std::string& s) { return s == "low" ? 0 : s == "medium" ? 1 : 2; }   // settings.foliageDetail -> MesherOptions::foliage

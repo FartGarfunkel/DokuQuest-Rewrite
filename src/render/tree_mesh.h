@@ -4,7 +4,8 @@
 // them), each half meeting its neighbour's at their shared boundary with the radius between theirs, bent a little by a
 // hash of where it is; the wood's bark all round, its end grain on a stub. A trunk's foot reaches down to what it stands on
 // (on a Smooth world's land, to the land's surface). A branch a whole block thick is drawn as the block it is.
-// Leaves at foliage detail Medium or High are leafy cards crossing in their cell (3 or 5), each reaching up to 0.35 past it,
+// Leaves at foliage detail Medium or High are leafy cards crossing in their cell (up to 3 or 5: fewer the fewer of its
+// sides show), each reaching up to 0.35 past it,
 // turned by a hash of where they are, swaying with the leaves; a leaf buried in leaves on every side draws nothing.
 #pragma once
 #include "render/mesh_ctx.h"

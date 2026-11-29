@@ -6,6 +6,8 @@
 #include "render/land_mesh.h"
 #include "render/mesher.h"
 #include "render/tree_mesh.h"
+#include "render/distant.h"
+#include "gen/generator.h"
 #include "sim/dyntree.h"
 #include "assets/tileset.h"
 #include "world/land.h"
@@ -402,6 +404,32 @@ int main(int argc, char** argv) {
       for (int z = 9; z <= 11; z++) { setTop(12, z, 0.45f); setTop(13, z, 0.25f); setTop(14, z, 0.05f); }   // (falling toward +x)
       const float slopeLean = lean();
       check(slopeLean - flatLean > 0.05f, strFormat("on a Smooth slope a flower leans downhill with the land (%.3f against %.3f on the flat)", slopeLean, flatLean));
+    }
+    printf("[the far land]\n");
+    {   // a Smooth world's far tiles: the land's top sloped (no steps), walls only where it falls away; a Classic one as ever
+      auto colours = lod::makeColorTable(ts);
+      auto farTiles = [&](bool smooth, int& tops, int& sloped, int& walls) {
+        WorldGenOptions o; o.seed = 4242; o.genVersion = 27; o.smooth = smooth;
+        auto gen = std::make_shared<WorldGen>(o);
+        tops = sloped = walls = 0;
+        for (int t = 0; t < 4; t++) {
+          lod::TileInput in; in.dim = DIM_OVERWORLD; in.L = 2; in.tx = t % 2 + 3; in.tz = t / 2 - 1; in.gen = gen; in.colors = colours;
+          lod::TileOutput out; lod::buildTile(in, out);
+          for (size_t i = 0; i + 3 < out.verts.size(); i += 4) {
+            const int face = (out.verts[i].pk >> 4) & 7;
+            if ((face == 2 && (out.verts[i].pk & 1)) || (out.verts[i].pk & 8)) continue;   // (the land only: not water's flat surface, nor the woods' canopy of leaves)
+            if (face == 2) {
+              tops++;
+              i16 lo = out.verts[i].y, hi = lo; for (int k = 1; k < 4; k++) { lo = std::min(lo, out.verts[i + k].y); hi = std::max(hi, out.verts[i + k].y); }
+              if (hi - lo > 0) sloped++;
+            } else if (face != 3) walls++;
+          }
+        }
+      };
+      int ct, cs, cw, st, ss, sw;
+      farTiles(false, ct, cs, cw); farTiles(true, st, ss, sw);
+      check(cs == 0 && ss > st / 4, strFormat("far off, a Smooth world's land slopes (%d of %d tops sloped; Classic %d of %d)", ss, st, cs, ct));
+      check(sw * 2 < cw, strFormat("  and stands without steps (%d walls; Classic %d)", sw, cw));
     }
     sm->close(); cl->close();
   }

@@ -311,12 +311,55 @@ void buildTile(const TileInput& in, TileOutput& out) {
     for (int r = start[k]; r < start[k + 1]; r++) if (y >= runs[r].y0 && y <= runs[r].y1) return !R.tLiquid[runs[r].id];
     return false;
   };
+  // A Smooth world's land (gen/land_density.h): its top a slope through the corners, not a step a cell. Each cell's land top
+  // is its highest run of solid ground (not water, not leaves); a corner where the cells round it stand within reach of each
+  // other (a hillside, not a cliff) is joined: their tops' mean. A cell's top goes through its joined corners (its own top
+  // at the others), and an edge whose two corners are joined has no wall at or under the land (the slopes meet there).
+  const bool smooth = in.gen && in.gen->opts.smooth;
+  std::vector<int> surfRun;
+  std::vector<float> cornerY; std::vector<u8> cornerJoined;
+  auto landTopOf = [&](int k) -> float { return surfRun[k] >= 0 ? (float)(base + runs[surfRun[k]].y1 + 1) : NAN; };
+  auto corner = [&](int ci, int cj) { return (size_t)cj * (N + 1) + ci; };
+  if (smooth) {
+    surfRun.assign((size_t)W * W, -1);
+    for (int k = 0; k < W * W; k++)
+      for (int r = start[k + 1] - 1; r >= start[k]; r--) {
+        const BlockId id = runs[r].id;
+        if (R.tLiquid[id] || R.tLeaves[id] || flagsOf(id) & 8) continue;
+        surfRun[k] = r; break;
+      }
+    const float reach = 2.f + cs * 1.5f;
+    cornerY.assign((size_t)(N + 1) * (N + 1), 0.f); cornerJoined.assign((size_t)(N + 1) * (N + 1), 0);
+    for (int cj = 0; cj <= N; cj++) for (int ci = 0; ci <= N; ci++) {
+      float lo = 1e9f, hi = -1e9f, sum = 0; int n = 0;
+      for (int dz = 0; dz < 2; dz++) for (int dx = 0; dx < 2; dx++) {
+        const float t = landTopOf((cj + dz) * W + (ci + dx));
+        if (std::isnan(t)) continue;
+        lo = std::min(lo, t); hi = std::max(hi, t); sum += t; n++;
+      }
+      if (n >= 2 && hi - lo <= reach) { cornerY[corner(ci, cj)] = sum / n; cornerJoined[corner(ci, cj)] = 1; }
+    }
+  }
+  // the edge of cell (i, j) toward d (0 -z, 1 +z, 2 -x, 3 +x): both its corners joined
+  auto edgeJoined = [&](int i, int j, int d) {
+    if (!smooth) return false;
+    const int a0 = d == 3 ? i + 1 : i, b0 = d == 1 ? j + 1 : j, a1 = d < 2 ? a0 + 1 : a0, b1 = d < 2 ? b0 : b0 + 1;
+    return cornerJoined[corner(a0, b0)] && cornerJoined[corner(a1, b1)];
+  };
   std::vector<std::vector<Face>> tops((size_t)N * N), bots((size_t)N * N);
   for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) {
     const int k = (j + 1) * W + (i + 1);
     for (int r = start[k]; r < start[k + 1]; r++) {
       const bool above = r + 1 < start[k + 1] && runs[r + 1].y0 == runs[r].y1 + 1, below = r > start[k] && runs[r - 1].y1 == runs[r].y0 - 1;
-      if (!above && runs[r].y1 + 1 < DIM_H) {
+      if (smooth && r == surfRun[k] && !above) {   // the land's top, sloped through its corners
+        const float x0 = (float)i * cs, z0 = (float)j * cs, x1 = (float)(i + 1) * cs, z1 = (float)(j + 1) * cs, own = landTopOf(k);
+        auto cy = [&](int ci, int cj) { return cornerJoined[corner(ci, cj)] ? cornerY[corner(ci, cj)] : own; };
+        const vec3 p0(x0, cy(i, j), z0), p1(x0, cy(i, j + 1), z1), p2(x1, cy(i + 1, j + 1), z1), p3(x1, cy(i + 1, j), z0);
+        vec3 nrm = glm::cross(p1 - p0, p3 - p0); if (nrm.y < 0) nrm = -nrm; nrm = glm::normalize(nrm);
+        const int sh = (int)std::lround(150 + 105 * nrm.y);
+        const BlockId id = runs[r].id;
+        M.quad(p0, p1, p2, p3, nrm, faceOf(id, 2), colourOf(id, k, false), sh, sh, sh, sh, (u16)(flagsOf(id) | (2 << 8)));
+      } else if (!above && runs[r].y1 + 1 < DIM_H) {
         Face f{(i16)(runs[r].y1 + 1), runs[r].id, {3, 3, 3, 3}};
         if (!R.tLiquid[f.id]) {
           auto o = [&](int dx, int dz) { return solidCell(k + dz * W + dx, f.y) ? 1 : 0; };
@@ -427,12 +470,24 @@ void buildTile(const TileInput& in, TileOutput& out) {
           // at the tile's edge the neighbour's voxels count a skirt lower, so a wall hangs down over any crack to the next
           // tile (which may be finer or coarser: faces toward a coarser neighbour are drawn for the same reason)
           Sp theirs[16]; const int nt = solidSpans(nk, theirs, 16, edge ? skirt : 0.f);
+          // (Smooth land: no wall at or under the land on an edge whose corners are joined, the slopes meet over it; at the
+          // tile's edge its skirt still hangs down, but no higher than the slope there)
+          const bool joined = smooth && surfRun[k] >= 0 && edgeJoined(i, j, d);
+          float slopeLow = 1e9f;
+          if (joined) {
+            const int a0 = d == 3 ? i + 1 : i, b0 = d == 1 ? j + 1 : j, a1 = d < 2 ? a0 + 1 : a0, b1 = d < 2 ? b0 : b0 + 1;
+            slopeLow = std::min(cornerY[corner(a0, b0)], cornerY[corner(a1, b1)]);
+          }
           for (int r = start[k]; r < start[k + 1]; r++) {
             const BlockId id = runs[r].id;
             if (R.tLiquid[id] && nt > 0 && !edge) continue;   // water and lava: their tops, and walls only at an open edge
+            if (joined && r <= surfRun[k] && !edge) continue;
             float pc[16][2]; const int np = subtract((float)(base + runs[r].y0), (float)(base + runs[r].y1 + 1), theirs, nt, pc);
             const vec3 c = colourOf(id, k, true);
-            for (int p = 0; p < np; p++) cur.push_back({pc[p][1], pc[p][0], id, c, t});
+            for (int p = 0; p < np; p++) {
+              if (joined && r <= surfRun[k]) { pc[p][1] = std::min(pc[p][1], slopeLow); if (pc[p][1] - pc[p][0] <= 0.01f) continue; }
+              cur.push_back({pc[p][1], pc[p][0], id, c, t});
+            }
           }
         }
         // carry on the runs that match a piece here, emit the rest
