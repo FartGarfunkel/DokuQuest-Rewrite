@@ -433,6 +433,13 @@ static void where(i32 seed) {
       printf("WHERE %s dim %d base %d box %d %d %d %d y %d centre %d %d data %s\n", T.key.c_str(), d, dimBase(d), S->x0, S->z0, S->x1, S->z1, S->y, S->cx, S->cz,
              S->data.is_object() && S->data.contains("gate") ? S->data["gate"].dump().c_str() : "-");
       if (fortressIs28(*S)) for (const auto& n : citadelView(*S).nodes) printf("WHERE   %s at %d %d (deck %d)\n", n.kind, n.x, n.z, S->y);
+      if (T.key.rfind("mineshaft", 0) == 0) {
+        const MineshaftView V = mineshaftView(*S);
+        printf("WHERE   mine origin %d %d %d levels %d lowerY %d winze %d %d caveIns %d faces %d\n", V.x, V.y, V.z, V.levels, V.lowerY, V.wzX, V.wzZ, V.caveIns, V.faces);
+        for (size_t i = 0; i < V.faceAt.size() && i < 3; i++) printf("WHERE   face %d %d %d dir %d\n", V.faceAt[i][0], V.faceAt[i][1], V.faceAt[i][2], V.faceAt[i][3]);
+        for (size_t i = 0; i < V.cells.size() && i < 4; i++) printf("WHERE   corridor end %d %d %d\n", V.cells[i][0], V.cells[i][1], V.cells[i][2]);
+      }
+      if (T.key == "dungeon") printf("WHERE   dungeon ent %s surf %d boss %s\n", S->data["ent"].dump().c_str(), S->data.value("surf", 0), S->data["boss"]["at"].dump().c_str());
       if (labyrinthIs28(*S)) printf("WHERE   heart %s levels %d cells %d top %d\n", S->data["heart"].dump().c_str(), S->data.value("levels", 0), S->data.value("cells", 0), S->data.value("top", 0));
     }
   }

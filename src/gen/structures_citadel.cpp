@@ -98,6 +98,7 @@ bool citadelPlan(const TerrainQuery& t, int x, int z, Mulberry32& rnd, Structure
   for (size_t i = N.size() - 1; i > 0 && !blaze; i--) if (N[i].kind == N_CROSS || N[i].kind == N_END) { N[i].kind = N_BLAZE; blaze = true; }
   for (size_t i = 1; i < N.size() && towers < 2; i++) if (N[i].kind == N_CROSS || N[i].kind == N_END) { N[i].kind = N_TOWER; towers++; }
   for (size_t i = 1; i < N.size() && halls < 2; i++) if (N[i].kind == N_CROSS) { N[i].kind = N_HALL; halls++; }
+  if (towers < 2 || halls < 2 || !wart || !blaze) return false;   // (not a whole fortress: none here)
   // a gallery runs where both its ends are roofed places of the castle side (or the keep and one of them)
   for (CEdge& e : Ed) {
     const CNode &a = N[e.a], &b = N[e.b];

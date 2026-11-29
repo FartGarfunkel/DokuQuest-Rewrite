@@ -30,6 +30,14 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 **Plants:**
 - Grass, flowers and bushes each grow to their own height and lean a little. On Smooth land they lean with the slope.
 
+**Places to explore (new worlds):**
+- The Labyrinth is now a true maze, two or three levels deep and about a hundred blocks across. A stone gatehouse on the surface stands over a well with a stair down. Inside are stairs between levels, pillared galleries, cisterns, fire halls, gardens and libraries. Every dead end holds something. The Minotaur waits by the hoard in a great hall in the middle of the lowest level.
+- The Nether fortress is now a keep with a throne hall, an upper floor and a roof walk. Roofed galleries lead to two-floor halls and a wart garden. Open bridges on arched piers lead to towers you can climb, crossings and lookouts.
+- Mineshafts have a second, older level below the first, reached by a winding stair. Some corridors have caved in and can be scrambled over. Dead ends show ore in the rock where the miners stopped.
+- Dungeons are entered by a stair down the shrine's well instead of a ladder. Bigger rooms are joined by stairs. Passages have pillars, lights and rubble.
+- Chests deeper in these places hold more.
+- Worlds you already have keep their places as they are.
+
 - Removed Herobrine.
 
 ## 1.0.0-alpha.41 (November 2026)
