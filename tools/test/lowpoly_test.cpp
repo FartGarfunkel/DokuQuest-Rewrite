@@ -1,5 +1,6 @@
 // tools/test/lowpoly_test.cpp — headless checks for the low-poly character body (assets/char_lowpoly): the ten parts
-// with the voxel body's pivots, the triangle budget, the skin's face on the head pixel for pixel, the same height as
+// with the voxel body's pivots, the triangle budget, few big planes a part, the skin's face on the head texel for texel,
+// a hat, hair and a beard built as solid pieces, the same height as
 // the voxel body, hands and boots found from the skin; its sculpt (big planes, a waist, a hem, arms held out); the
 // first-person arm made from it; every ghoul, husk and drowned look and the villagers on it in their own colours.
 // No GL. Run: ./build/test_lowpoly [--userdir dir] (exit code = failures)
@@ -17,6 +18,19 @@
 
 using namespace dq;
 static int fails = 0, passes = 0;
+static bool lowPolyFace(const VoxelVertex& v) { return (v.nao & 7) == VOXEL_FACE_FLAT || (v.nao & 7) == 6; }
+// how many different planes a mesh is made of (planes that lie in one another count once)
+static size_t planeCount(const LowPolyMesh& m) {
+  std::set<std::array<int, 4>> planes;
+  for (size_t q = 0; q + 3 < m.md.verts.size(); q += 4) {
+    vec3 a = m.at(m.md.verts[q]), b = m.at(m.md.verts[q + 1]), c = m.at(m.md.verts[q + 2]), d = m.at(m.md.verts[q + 3]);
+    vec3 n = glm::cross(b - a, c - a) + glm::cross(c - a, d - a);
+    if (glm::length(n) < 1e-5f) continue;
+    n = glm::normalize(n);
+    planes.insert({(int)std::lround(n.x * 20), (int)std::lround(n.y * 20), (int)std::lround(n.z * 20), (int)std::lround(glm::dot(n, a) * 8)});
+  }
+  return planes.size();
+}
 #define CHECK(c, ...) do { if (c) { printf("  ok   " __VA_ARGS__); passes++; } else { printf("  FAIL " __VA_ARGS__); fails++; } printf("\n"); } while (0)
 
 static vec3 modelPos(const LowPolyBody& B, int part, const LowPolyMesh& m, const VoxelVertex& v) {
@@ -39,7 +53,7 @@ static void checkSculpt(const LowPolyBody& B, const SkinImage& s) {
       vec3 p = modelPos(B, CP_BODY, T, T.md.verts[q + k]);
       hemLo = std::min(hemLo, p.y);
       if (std::fabs(p.y - 15) < 0.6f) waist = std::max(waist, p.x);
-      if (std::fabs(p.y - 21) < 0.6f) chest = std::max(chest, p.x);
+      if (std::fabs(p.y - 19) < 0.6f) chest = std::max(chest, p.x);
       if (p.y < 12.2f) hem = std::max(hem, p.x);
     }
     if (glm::length(n) < 1e-4f || n.z > -0.5f * glm::length(n)) continue;   // the front's planes
@@ -64,9 +78,17 @@ static void checkSkin(const char* name, const SkinImage& s, size_t budget = LOWP
   for (int i = 0; i < CP_COUNT; i++) { all = all && B.base[i].md.quads() > 0; piv = piv && glm::length(B.pivot[i] - P[i]) < 1e-4f; }
   CHECK(all, "all ten parts have a mesh");
   CHECK(piv, "the pivots are the voxel body's");
-  CHECK(B.triangles() > 1500 && B.triangles() <= budget, "triangles %zu within the budget %zu", B.triangles(), budget);
+  CHECK(B.triangles() > 800 && B.triangles() <= budget, "triangles %zu within the budget %zu", B.triangles(), budget);
+  // (the body before this one drew a plane a skin pixel: 300 to 400 a part, about 2,200 in all)
+  size_t worstPlanes = 0, sumPlanes = 0, worstDrawn = 0, sumDrawn = 0;
+  for (int i = 0; i < CP_COUNT; i++) {
+    const size_t n = planeCount(B.base[i]), q = B.base[i].md.quads();
+    worstPlanes = std::max(worstPlanes, n); sumPlanes += n; worstDrawn = std::max(worstDrawn, q); sumDrawn += q;
+  }
+  CHECK(worstDrawn <= 190 && sumDrawn <= 1150, "each part is drawn in a few big planes (the most %zu, %zu in all ten)", worstDrawn, sumDrawn);
+  CHECK(worstPlanes <= 110 && sumPlanes <= 650, "which lie in fewer still (the most %zu, %zu in all ten)", worstPlanes, sumPlanes);
   bool flat = true;
-  for (int i = 0; i < CP_COUNT; i++) for (auto* m : {&B.base[i], &B.ovl[i]}) for (auto& v : m->md.verts) flat = flat && (v.nao & 7) == VOXEL_FACE_FLAT;
+  for (int i = 0; i < CP_COUNT; i++) for (auto* m : {&B.base[i], &B.ovl[i]}) for (auto& v : m->md.verts) flat = flat && lowPolyFace(v);
   CHECK(flat, "every vertex is flat-shaded");
   // the size: feet on the ground, the top of the head where the voxel body's is (32 px), no wider than its arms
   vec3 lo(1e9f), hi(-1e9f);
@@ -74,30 +96,28 @@ static void checkSkin(const char* name, const SkinImage& s, size_t budget = LOWP
   CHECK(std::fabs(lo.y) < 0.05f && std::fabs(hi.y - 32) < 0.05f, "stands 0..32 px like the voxel body (%.2f..%.2f)", lo.y, hi.y);
   CHECK(hi.x <= 4 + aw + 0.4f && lo.x >= -4 - aw - 0.4f, "as wide as the voxel body's arms (%.2f..%.2f)", lo.x, hi.x);
   CHECK(B.headScale >= 1.f && B.headScale <= 1.1f, "the head is the classic size or a touch over, about a quarter of the height (%.2f)", B.headScale);
-  // the face: the head's front is 8 x 8 flat facets, each the skin's own pixel
+  // the face: the head's front is flat, painted with the skin's own 8 x 8 face, texel for texel
   const LowPolyMesh& H = B.base[CP_HEAD];
-  struct Q { vec3 c; u32 rgba; };
-  std::vector<Q> rows[8];
   float frontZ = 1e9f;
   for (auto& v : H.md.verts) frontZ = std::min(frontZ, modelPos(B, CP_HEAD, H, v).z);
+  int nface = 0; bool exact = true; vec2 ulo(1e9f), uhi(-1e9f);
   for (size_t q = 0; q + 3 < H.md.verts.size(); q += 4) {
-    vec3 c(0); bool front = true;
-    for (int k = 0; k < 4; k++) { vec3 p = modelPos(B, CP_HEAD, H, H.md.verts[q + k]); c += p * 0.25f; front = front && p.z < frontZ + 0.02f; }
+    bool front = true;
+    for (int k = 0; k < 4; k++) front = front && modelPos(B, CP_HEAD, H, H.md.verts[q + k]).z < frontZ + 0.02f;
     if (!front) continue;
-    int j = (int)std::floor((32 - c.y) / B.headScale);
-    if (j >= 0 && j < 8) rows[j].push_back({c, H.md.verts[q].rgba});
-  }
-  int n = 0, match = 0;
-  for (int j = 0; j < 8; j++) {
-    std::sort(rows[j].begin(), rows[j].end(), [](const Q& a, const Q& b) { return a.c.x > b.c.x; });   // the viewer's left is its right (+x)
-    n += (int)rows[j].size();
-    for (int i = 0; i < (int)rows[j].size() && i < 8; i++) {
-      const u8* px = s.at(8 + i, 8 + j);
-      if (rows[j][i].rgba == voxRGBA(px[0], px[1], px[2])) match++;
+    nface++;
+    for (int k = 0; k < 4; k++) {
+      const VoxelVertex& v = H.md.verts[q + k];
+      const vec3 p = modelPos(B, CP_HEAD, H, v); const vec2 uv = voxelUV(v.rgba);
+      exact = exact && (v.nao & 7) == 6 && std::fabs(uv.y - (8 + (32 - p.y) / B.headScale)) < 0.08f && std::fabs(uv.x - (p.x > 0 ? 8 : 16)) < 0.08f;   // (the viewer's left is its right, +x)
+      ulo = glm::min(ulo, uv); uhi = glm::max(uhi, uv);
     }
   }
-  CHECK(n == 64, "the face is 8 x 8 facets (%d)", n);
-  CHECK(match == 64, "each face facet is its skin pixel (%d of 64)", match);
+  CHECK(nface >= 1 && nface <= 4, "the face is flat (%d planes)", nface);
+  CHECK(exact && ulo.x < 8.1f && ulo.y < 8.1f && uhi.x > 15.9f && uhi.y > 15.9f, "it is painted with the skin's own face, texel for texel (%.2f..%.2f, %.2f..%.2f)", ulo.x, uhi.x, ulo.y, uhi.y);
+  bool tex = B.tex && B.tex->w == 64 && B.tex->h >= 64, same = true;
+  if (tex) for (int y = 8; y < 16; y++) for (int x = 8; x < 16; x++) { const u8* a = B.tex->at(x, y); const u8* b = s.at(x, y); same = same && a[0] == b[0] && a[1] == b[1] && a[2] == b[2] && a[3] == 255; }
+  CHECK(tex && same, "the picture it is painted with holds the skin's face unchanged");
   CHECK(B.handRows[0] >= 2 && B.handRows[0] <= 4 && B.bootRows[0] >= 0 && B.bootRows[0] <= 5, "hand %d rows, boot %d rows", B.handRows[0], B.bootRows[0]);
   // hands reach a little below the arm's box (fingers), never the ground; the toes stand out in front of the leg's box
   float handLo = 1e9f, toe = 1e9f;
@@ -109,7 +129,8 @@ static void checkSkin(const char* name, const SkinImage& s, size_t budget = LOWP
 }
 
 // the colours a body is drawn in, by part (base layer)
-static std::set<u32> partColours(const LowPolyBody& B, int part) { std::set<u32> c; for (auto& v : B.base[part].md.verts) c.insert(v.rgba); return c; }
+static std::set<u32> meshColours(const LowPolyMesh& m) { std::set<u32> c; for (size_t q = 0; q < m.md.quads(); q++) c.insert(lowPolyQuadColour(m, q) | 0xFF000000u); return c; }
+static std::set<u32> partColours(const LowPolyBody& B, int part) { return meshColours(B.base[part]); }
 static bool near(u32 a, u32 b, int tol) { return std::abs((int)(a & 255) - (int)(b & 255)) <= tol && std::abs((int)((a >> 8) & 255) - (int)((b >> 8) & 255)) <= tol && std::abs((int)((a >> 16) & 255) - (int)((b >> 16) & 255)) <= tol; }
 
 // the first-person arm is the body's own right arm: the same sleeve and hand, in the hand view's frame
@@ -119,13 +140,24 @@ static void checkArm(const char* name, const SkinImage& s) {
   VoxelMeshData md; VoxelFrame fr; lowPolyArm(s, md, fr);
   CHECK(md.quads() > 100 && md.quads() == B.arm.md.quads(), "it is the body's arm (%zu facets, the body's %zu)", md.quads(), B.arm.md.quads());
   bool armFlat = true; vec3 alo(1e9f), ahi(-1e9f); std::set<u32> armCols, bodyArmCols;
-  for (auto& v : md.verts) { armFlat = armFlat && (v.nao & 7) == VOXEL_FACE_FLAT; vec3 p = fr.toModel(vec3(v.x, v.y, v.z)); alo = glm::min(alo, p); ahi = glm::max(ahi, p); armCols.insert(v.rgba); }
-  for (int part : {CP_ARMR_U, CP_ARMR_D}) for (auto* m : {&B.base[part], &B.ovl[part]}) for (auto& v : m->md.verts) bodyArmCols.insert(v.rgba);
-  bool sameCols = true; for (u32 c : bodyArmCols) sameCols = sameCols && armCols.count(c);
-  CHECK(armFlat && sameCols, "flat-shaded, in every colour of the body's arm (%zu colours)", armCols.size());
+  for (auto& v : md.verts) { armFlat = armFlat && lowPolyFace(v); vec3 p = fr.toModel(vec3(v.x, v.y, v.z)); alo = glm::min(alo, p); ahi = glm::max(ahi, p); }
+  { LowPolyMesh am; am.md = md; armCols = meshColours(am); }
+  for (int part : {CP_ARMR_U, CP_ARMR_D}) for (auto* m : {&B.base[part], &B.ovl[part]}) for (u32 c : meshColours(*m)) bodyArmCols.insert(c);
+  size_t shared = 0; for (u32 c : bodyArmCols) shared += armCols.count(c);
+  CHECK(armFlat && B.arm.md.tex && B.arm.md.tex == B.base[CP_ARMR_D].md.tex && shared * 2 >= bodyArmCols.size(), "flat-shaded, painted with the same picture as the body's arm (%zu of its %zu colours)", shared, bodyArmCols.size());
   CHECK(alo.y < -0.34375f && alo.y > -0.45f && ahi.y > 0.3f && ahi.y < 0.48f && std::fabs(alo.x + ahi.x) < 0.2f,
         "in the hand view's frame: fingers to %.3f, the shoulder at %.3f, centred (%.3f..%.3f)", alo.y, ahi.y, alo.x, ahi.x);
-  CHECK(md.quads() * 2 <= 2400, "%zu triangles", md.quads() * 2);
+  CHECK(md.quads() * 2 <= 900, "%zu triangles", md.quads() * 2);
+  // the hand: fingers that curl in under the grip (their tips come back up toward the palm), and a thumb out in front
+  const LowPolyMesh& A = B.arm;
+  float tipIn = 1e9f, lowest = 1e9f, thumbZ = 1e9f; int handQuads = 0;
+  for (size_t q = 0; q + 3 < A.md.verts.size(); q += 4) {
+    vec3 c(0); for (int k = 0; k < 4; k++) c += A.at(A.md.verts[q + k]) * 0.25f;
+    if (c.y < 1.0f) handQuads++;
+    for (int k = 0; k < 4; k++) { vec3 p = A.at(A.md.verts[q + k]); lowest = std::min(lowest, p.y); if (p.y < 0.2f) tipIn = std::min(tipIn, p.x); if (p.y < 1.2f) thumbZ = std::min(thumbZ, p.z); }
+  }
+  CHECK(handQuads >= 50 && tipIn < -0.25f && lowest < -0.6f, "four fingers in joints, curled in under the grip (%d planes, in to %.2f, down to %.2f)", handQuads, tipIn, lowest);
+  CHECK(thumbZ < -2.6f, "a thumb out in front of the palm (to %.2f)", thumbZ);
 }
 
 // every ghoul, husk and drowned look wears the shared body in its own pictures: each rig part's picture lands on the
@@ -190,7 +222,64 @@ static void checkVillagers() {
   }
   CHECK(all, "each villager's body is in its own skin's colours");
   CHECK(seen.size() >= 5, "the jobs dress differently (%zu skins of 7)", seen.size());
-  CHECK(worst > 1500 && worst <= LOWPOLY_TRI_BUDGET, "the biggest villager is %zu triangles", worst);
+  CHECK(worst > 800 && worst <= LOWPOLY_TRI_BUDGET, "the biggest villager is %zu triangles", worst);
+}
+
+// a hat, hair and a beard are solid pieces round the head, whichever layer of the skin they are painted on
+static void paintHead(SkinImage& s, int layer, int face, int x0, int x1, int row0, int row1, u8 r, u8 g, u8 b) {   // rows up from the jaw; face: 0 right 1 front 2 left 3 back 4 top
+  const int ox = layer ? 32 : 0;
+  for (int row = row0; row <= row1; row++) for (int x = x0; x <= x1; x++) {
+    u8* p = face == 4 ? s.at(ox + 8 + x, row) : s.at(ox + face * 8 + x, 8 + 7 - row);
+    p[0] = r; p[1] = g; p[2] = b; p[3] = 255;
+  }
+}
+static void checkHeadPieces() {
+  printf("hats, hair and beards\n");
+  auto bounds = [](const LowPolyBody& B, vec3& lo, vec3& hi) {
+    lo = vec3(1e9f); hi = vec3(-1e9f);
+    for (auto* m : {&B.base[CP_HEAD], &B.ovl[CP_HEAD]}) for (auto& v : m->md.verts) { vec3 p = modelPos(B, CP_HEAD, *m, v); lo = glm::min(lo, p); hi = glm::max(hi, p); }
+  };
+  auto beardDepth = [](const LowPolyBody& B) {   // how far in front of the face something hangs below the jaw
+    float z = 0; const LowPolyMesh& m = B.ovl[CP_HEAD];
+    for (auto& v : m.md.verts) { vec3 p = modelPos(B, CP_HEAD, m, v); if (p.y < 23.5f) z = std::max(z, -4 - p.z); }
+    return z;
+  };
+  for (int layer = 0; layer < 2; layer++) {
+    const char* where = layer ? "the outer layer" : "the skin itself";
+    // a brown hat (three rows and the top) and a white beard (the chin's three rows)
+    SkinImage s = paintDefaultSkin();
+    for (int y = 0; y < 16; y++) for (int x = 32; x < 64; x++) s.at(x, y)[3] = 0;
+    for (int y = 0; y < 16; y++) for (int x = 0; x < 32; x++) { u8* p = s.at(x, y); p[0] = 224; p[1] = 172; p[2] = 140; p[3] = 255; }
+    SkinImage bare = s;
+    paintHead(s, layer, 4, 0, 7, 0, 7, 110, 70, 40);
+    for (int f = 0; f < 4; f++) paintHead(s, layer, f, 0, 7, 5, 7, 110, 70, 40);
+    paintHead(s, layer, 1, 1, 6, 0, 2, 235, 235, 235);
+    LowPolyBody B, B0; buildLowPolyBody(s, BodyShape(), B); buildLowPolyBody(bare, BodyShape(), B0);
+    vec3 lo, hi, lo0, hi0; bounds(B, lo, hi); bounds(B0, lo0, hi0);
+    CHECK(B.hatBrim == 5 && hi.x > 6.2f && lo.x < -6.2f && lo.z < -6.2f && hi.z > 6.2f, "a hat painted on %s has a brim standing out all round (row %d, out to %.2f)", where, B.hatBrim, hi.x);
+    CHECK(hi.y > 32.6f && hi.y < 34.5f, "its crown stands over the head (to %.2f)", hi.y);
+    CHECK(beardDepth(B) > 0.6f && lo.y < 23.f && lo.y > 19.5f, "a beard painted on %s hangs from the jaw as a wedge (%.2f in front, down to %.2f)", where, beardDepth(B), lo.y);
+    CHECK(B0.hatBrim < 0 && hi0.y < 32.05f && lo0.y > 23.95f && B0.ovl[CP_HEAD].md.quads() == 0, "a bare head has neither");
+    // the face stays in sight: nothing of the hat or beard in front of its middle rows
+    bool clear = true; const LowPolyMesh& m = B.ovl[CP_HEAD];
+    for (size_t q = 0; q + 3 < m.md.verts.size(); q += 4) {
+      vec3 c(0); for (int k = 0; k < 4; k++) c += modelPos(B, CP_HEAD, m, m.md.verts[q + k]) * 0.25f;
+      if (c.z < -4.f && std::fabs(c.x) < 3.f && c.y > 27.5f && c.y < 28.5f) clear = false;
+    }
+    CHECK(clear, "the face stays in sight between them");
+    CHECK(planeCount(B.ovl[CP_HEAD]) <= 90 && B.ovl[CP_HEAD].tris() <= 400, "in a few pieces (%zu planes, %zu triangles)", planeCount(B.ovl[CP_HEAD]), B.ovl[CP_HEAD].tris());
+    // hair: the top, the back and the sides all the way down, a fringe two rows deep
+    SkinImage h = bare;
+    paintHead(h, layer, 4, 0, 7, 0, 7, 90, 50, 30);
+    for (int f : {0, 2, 3}) paintHead(h, layer, f, 0, 7, 0, 7, 90, 50, 30);
+    paintHead(h, layer, 1, 0, 7, 6, 7, 90, 50, 30);
+    LowPolyBody BH; buildLowPolyBody(h, BodyShape(), BH);
+    bounds(BH, lo, hi);
+    float fringe = 1e9f;
+    for (auto& v : BH.ovl[CP_HEAD].md.verts) { vec3 p = modelPos(BH, CP_HEAD, BH.ovl[CP_HEAD], v); if (p.z < -4.2f && p.y < 31.9f) fringe = std::min(fringe, p.y); }
+    CHECK(BH.hatBrim < 0 && hi.y > 32.5f && hi.z > 4.6f && hi.x > 4.6f, "hair painted on %s is a cap over the head (up to %.2f, back to %.2f)", where, hi.y, hi.z);
+    CHECK(lo.y < 23.f && fringe > 29.5f && fringe < 30.5f, "with locks down the back past the jaw (%.2f) and a fringe over the brow (to %.2f)", lo.y, fringe);
+  }
 }
 
 int main(int argc, char** argv) {
@@ -205,6 +294,7 @@ int main(int argc, char** argv) {
   checkArm("slim arms", slim);
   checkCreatures();
   checkVillagers();
+  checkHeadPieces();
   // the budget's case: the whole outer layer on, a checker of two colours; and the worst there is: that layer full of holes
   SkinImage full = paintDefaultSkin(), holes = full;
   for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) if (!skinIsBasePixel(x, y)) {

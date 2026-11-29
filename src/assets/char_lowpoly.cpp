@@ -1,7 +1,9 @@
-// assets/char_lowpoly.cpp — the low-poly character body (see char_lowpoly.h). All of the geometry is made here:
-// a part is its skin box cut into one cell per pixel, the outer faces coloured by their pixels, and every corner
-// moved by the part's Shape. Ends (hands, boots) are a second profile below a row found in the skin, joined to the
-// limb by a small ledge (a cuff over a wrist, a boot top round a trouser leg).
+// assets/char_lowpoly.cpp — the low-poly character body (see char_lowpoly.h). All of the geometry is made here.
+// A part is its skin box cut only where its shape bends (the keys of its profile, the corner columns, a ridge), so a
+// sleeve is a tapered prism and a chest a few bevelled planes; each plane carries its place in the skin and the shader
+// paints it texel for texel. Ends (hands, boots) are a second profile below a row found in the skin, joined to the limb
+// by a small ledge (a cuff over a wrist, a boot top round a trouser leg). The head's hair, hat and beard are found in
+// the skin's head pixels and built as solid pieces round the head (planHead, sculptHead).
 #include "assets/char_lowpoly.h"
 #include <cmath>
 #include <algorithm>
@@ -10,6 +12,8 @@
 namespace dq {
 namespace {
 int g_look = 1;
+constexpr int TEX_W = 64, TEX_H = 128;
+constexpr float PRINT_V = 64;   // the lower half of the picture: the outer layer less what was built as a solid piece
 
 // one key of a profile: at model height y the cross-section is scaled (sx, sz) about the box's middle, moved ox outward
 // rf / rb: the front / the back pushed out this far along its middle line (a ridge: two planes instead of one); oz: moved back
@@ -40,13 +44,13 @@ Key keyAt(const std::vector<Key>& P, float y) {
   return P.back();
 }
 
-// a point of the box (or of the shell round it) -> where the shaped part has it
+// a point of the box (or of a shell round it) -> where the shaped part has it
 vec3 deform(const Shape& S, vec3 p, int seg) {
   const vec3 c = (S.mn + S.mx) * 0.5f, h = (S.mx - S.mn) * 0.5f;
   float x = p.x - c.x, z = p.z - c.z;
   const float w = clampv(z / h.z, -1.3f, 1.3f);
   if (S.chamfer > 0) {   // the corner column of pixels on each side turns in: an eight-sided section
-    float eu = clampv(std::fabs(x) - (h.x - 1), 0.f, 1.5f), ev = clampv(std::fabs(z) - (h.z - 1), 0.f, 1.5f);
+    float eu = clampv(std::fabs(x) - (h.x - 1), 0.f, 1.f), ev = clampv(std::fabs(z) - (h.z - 1), 0.f, 1.f);
     float pull = S.chamfer * eu * ev;
     x -= (x < 0 ? -pull : pull); z -= (z < 0 ? -pull : pull);
   }
@@ -69,158 +73,224 @@ vec3 deform(const Shape& S, vec3 p, int seg) {
   return vec3(c.x + x + k.ox * S.side, y, c.z + z + k.oz);
 }
 
+const vec3 NRM[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+const int RING[4] = {5, 1, 4, 0};   // the upright faces going round to the right, as seen from outside: front, left, back, right
+
 struct Out {
   LowPolyMesh* m; vec3 pivot;
-  void quad(const vec3 q[4], u32 col) {
-    for (int i = 0; i < 4; i++) {
-      vec3 g = (q[i] - pivot - m->origin) / m->voxel;
-      VoxelVertex v;
-      v.x = (u16)clampv((int)std::lround(g.x), 0, 65535); v.y = (u16)clampv((int)std::lround(g.y), 0, 65535); v.z = (u16)clampv((int)std::lround(g.z), 0, 65535);
-      v.nao = (u8)(VOXEL_FACE_FLAT | 3 << 3); v.pad = 0; v.rgba = col | 0xFF000000u;
-      m->md.verts.push_back(v);
+  void vert(vec3 p, u8 nao, u32 rgba) {
+    vec3 g = (p - pivot - m->origin) / m->voxel;
+    VoxelVertex v;
+    v.x = (u16)clampv((int)std::lround(g.x), 0, 65535); v.y = (u16)clampv((int)std::lround(g.y), 0, 65535); v.z = (u16)clampv((int)std::lround(g.z), 0, 65535);
+    v.nao = nao; v.pad = 0; v.rgba = rgba;
+    m->md.verts.push_back(v);
+  }
+  // a plane painted with the skin: uv = its corners' places in the picture (texels). hint: the way it faces (its
+  // corners are turned round to suit); shade 3 full .. 0 dark (an underside, a cut end)
+  void quad(const vec3 q[4], const vec2 uv[4], vec3 hint, int shade = 3) {
+    vec3 n = glm::cross(q[1] - q[0], q[2] - q[0]) + glm::cross(q[2] - q[0], q[3] - q[0]);
+    if (glm::dot(n, n) < 1e-9f) return;
+    const bool flip = glm::dot(n, hint) < 0;
+    const vec2 c = (uv[0] + uv[1] + uv[2] + uv[3]) * 0.25f;
+    for (int k = 0; k < 4; k++) {
+      const int i = flip ? (4 - k) & 3 : k;
+      vec2 t = uv[i];   // (a hair inside its own texels, so an edge never takes its neighbour's)
+      t.x += t.x > c.x + 0.02f ? -1.f / 32 : t.x < c.x - 0.02f ? 1.f / 32 : 0;
+      t.y += t.y > c.y + 0.02f ? -1.f / 32 : t.y < c.y - 0.02f ? 1.f / 32 : 0;
+      vert(q[i], (u8)(VOXEL_FACE_TEX | clampv(shade, 0, 3) << 3), voxelPackUV(t));
     }
   }
+  void flat(const vec3 q[4], u32 col) { for (int i = 0; i < 4; i++) vert(q[i], (u8)(VOXEL_FACE_FLAT | 3 << 3), col | 0xFF000000u); }
 };
-
-// the corners of face f (0..5 = +x -x +y -y +z -z) of the box a..b, counter-clockwise from outside
-void faceCorners(vec3 a, vec3 b, int f, vec3 q[4]) {
-  switch (f) {
-    case 0: q[0] = {b.x, a.y, a.z}; q[1] = {b.x, b.y, a.z}; q[2] = {b.x, b.y, b.z}; q[3] = {b.x, a.y, b.z}; break;
-    case 1: q[0] = {a.x, a.y, a.z}; q[1] = {a.x, a.y, b.z}; q[2] = {a.x, b.y, b.z}; q[3] = {a.x, b.y, a.z}; break;
-    case 2: q[0] = {a.x, b.y, a.z}; q[1] = {a.x, b.y, b.z}; q[2] = {b.x, b.y, b.z}; q[3] = {b.x, b.y, a.z}; break;
-    case 3: q[0] = {a.x, a.y, a.z}; q[1] = {b.x, a.y, a.z}; q[2] = {b.x, a.y, b.z}; q[3] = {a.x, a.y, b.z}; break;
-    case 4: q[0] = {a.x, a.y, b.z}; q[1] = {b.x, a.y, b.z}; q[2] = {b.x, b.y, b.z}; q[3] = {a.x, b.y, b.z}; break;
-    default: q[0] = {a.x, a.y, a.z}; q[1] = {a.x, b.y, a.z}; q[2] = {b.x, b.y, a.z}; q[3] = {b.x, a.y, a.z}; break;
-  }
-}
-const ivec3 DIR[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
 struct PartBuild {
-  const SkinImage& s; const SkinPartDef& d; const Shape& S;
+  const VoxelTexture& T; const SkinPartDef& d; const Shape& S;
   ivec3 n;
   std::array<SkinRect, 6> RB, RO;
-  float t;                                  // the shell's thickness (pixels)
-  float tFront = -1;                        // ... over the front face, if different (the head: a fringe lies close on the face)
-  std::vector<u32> shell;                   // (n + 2)^3: the outer layer's cells, 0 = none
-  int brimRow = -99; float brimT = 0;       // a row of the shell that stands further out all round (a hat's brim)
-  float tDown = -1;                         // the shell's thickness below the part, if different (hair and a beard hang past the jaw)
+  std::vector<float> cx, cz;                // where the faces across x / across z are cut (skin columns)
 
-  PartBuild(const SkinImage& s_, const SkinPartDef& d_, const Shape& S_, float t_) : s(s_), d(d_), S(S_), n(d_.sz), t(t_) {
+  PartBuild(const VoxelTexture& T_, const SkinPartDef& d_, const Shape& S_, bool midX, bool midZ) : T(T_), d(d_), S(S_), n(d_.sz) {
     RB = skinRects(d.uv.x, d.uv.y, d.sz.x, d.sz.y, d.sz.z);
     RO = skinRects(d.ov.x, d.ov.y, d.sz.x, d.sz.y, d.sz.z);
-    shell.assign((size_t)(n.x + 2) * (n.y + 2) * (n.z + 2), 0);
-    for (int k = -1; k <= n.z; k++) for (int j = -1; j <= n.y; j++) for (int i = -1; i <= n.x; i++) {
-      bool ox = i < 0 || i >= n.x, oy = j < 0 || j >= n.y, oz = k < 0 || k >= n.z;
-      if (!ox && !oy && !oz) continue;
-      // which face owns it: front/back reach round the sides, sides (and front/back) reach up and down
-      int f = oz ? (k < 0 ? 5 : 4) : ox ? (i < 0 ? 1 : 0) : (j < 0 ? 3 : 2);
-      const u8* q = px(RO, f, clampv(i, 0, n.x - 1), clampv(j, 0, n.y - 1), clampv(k, 0, n.z - 1));
-      if (q[3] >= 100) shell[sidx(i, j, k)] = voxRGBA(q[0], q[1], q[2]);
+    auto cut = [&](int w, bool mid) {
+      std::vector<float> v{0, (float)w};
+      if (S.chamfer > 0) { v.push_back(1); v.push_back((float)w - 1); }
+      if (mid) v.push_back((float)(w / 2));
+      std::sort(v.begin(), v.end()); v.erase(std::unique(v.begin(), v.end()), v.end());
+      return v;
+    };
+    cx = cut(n.x, midX && n.x % 2 == 0); cz = cut(n.z, midZ);
+  }
+  const std::vector<float>& cols(int f) const { return f >= 4 ? cx : cz; }
+  int nf(int f) const { return f >= 4 ? n.x : n.z; }
+  // a point of an upright face: column u of its skin (0 at the viewer's left), height y, t proud of the box. scaled:
+  // the columns spread over the box grown by t, so the faces of a shell meet at its corners
+  vec3 P(int f, float u, float y, float t, bool scaled = true) const {
+    const float w = (float)nf(f), U = scaled && t != 0 ? -t + u * (w + 2 * t) / w : u;
+    switch (f) {
+      case 5: return {S.mx.x - U, y, S.mn.z - t};
+      case 1: return {S.mn.x - t, y, S.mn.z + U};
+      case 4: return {S.mn.x + U, y, S.mx.z + t};
+      default: return {S.mx.x + t, y, S.mx.z - U};
     }
   }
-  size_t sidx(int i, int j, int k) const { return ((size_t)(k + 1) * (n.y + 2) + (j + 1)) * (n.x + 2) + (i + 1); }
-  bool inBox(int i, int j, int k) const { return (unsigned)i < (unsigned)n.x && (unsigned)j < (unsigned)n.y && (unsigned)k < (unsigned)n.z; }
-  u32 shellAt(int i, int j, int k) const { return i < -1 || j < -1 || k < -1 || i > n.x || j > n.y || k > n.z ? 0 : shell[sidx(i, j, k)]; }
-  const u8* px(const std::array<SkinRect, 6>& R, int f, int i, int j, int k) const {
-    ivec2 p = skinFacePixel(R, f, vec3((i + 0.5f) / n.x, (j + 0.5f) / n.y, (k + 0.5f) / n.z));
-    return s.at(p.x, p.y);
+  // the same point's place in the skin (row: skin rows up from the part's bottom)
+  vec2 UV(const std::array<SkinRect, 6>& R, int f, float u, float row, float dv = 0) const { return {R[f].x + u, R[f].y + n.y - row + dv}; }
+  vec2 pix(const std::array<SkinRect, 6>& R, int f, int i, int j, float dv = 0) const {   // the middle of a pixel
+    return {R[f].x + clampv(i, 0, nf(f) - 1) + 0.5f, R[f].y + n.y - 1 - clampv(j, 0, n.y - 1) + 0.5f + dv};
   }
-  u32 base(int f, int i, int j, int k) const { const u8* q = px(RB, f, i, j, k); return voxRGBA(q[0], q[1], q[2]); }
-  // what shows there: the outer layer's pixel where it has one, else the skin's
-  u32 shown(int f, int i, int j, int k) const { const u8* q = px(RO, f, i, j, k); return q[3] >= 100 ? voxRGBA(q[0], q[1], q[2]) : base(f, i, j, k); }
-  u32 inner(int i, int j, int k) const {   // a cell's own colour (seen only on a limb half's cut end): its nearest face's
-    int dist[6] = {n.x - 1 - i, i, n.y - 1 - j, j, n.z - 1 - k, k};
-    int f = 5; for (int q : {4, 0, 1, 2, 3}) if (dist[q] < dist[f]) f = q;
-    return voxShade(base(f, i, j, k), 0.82f);
+  bool opaqueAt(vec2 uv) const { return T.at((int)std::floor(uv.x), (int)std::floor(uv.y))[3] >= 128; }
+  bool opq(int f, int i, int j) const { return i >= 0 && j >= 0 && i < nf(f) && j < n.y && opaqueAt(pix(RO, f, i, j)); }
+  bool anyOpaque(const vec2 uv[4]) const {
+    vec2 lo = glm::min(glm::min(uv[0], uv[1]), glm::min(uv[2], uv[3])), hi = glm::max(glm::max(uv[0], uv[1]), glm::max(uv[2], uv[3]));
+    const int x0 = (int)std::floor(lo.x + 0.01f), x1 = std::max(x0 + 1, (int)std::ceil(hi.x - 0.01f)), y0 = (int)std::floor(lo.y + 0.01f), y1 = std::max(y0 + 1, (int)std::ceil(hi.y - 0.01f));
+    for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) if (T.at(x, y)[3] >= 128) return true;
+    return false;
   }
-  // a cell's corner on axis a at grid line g (-1 .. n + 1): the shell's cells are t thick, not a pixel
-  float line(int a, int g, int j = -50) const {
-    if (j == brimRow && a != 1) return g < 0 ? S.mn[a] - brimT : g > n[a] ? S.mx[a] + brimT : S.mn[a] + (float)g;
-    return g < 0 ? S.mn[a] - (a == 2 && tFront >= 0 ? tFront : a == 1 && tDown >= 0 ? tDown : t) : g > n[a] ? S.mx[a] + t : S.mn[a] + (float)g;
+  int segAt(float y) const { return S.endRows && y < S.mn.y + S.endRows ? 1 : 0; }
+  // the heights a part bends at between ya and yb
+  std::vector<float> ylines(float ya, float yb) const {
+    std::vector<float> v{ya, yb};
+    auto add = [&](float y) { if (y > ya + 0.01f && y < yb - 0.01f) v.push_back(y); };
+    const float ye = S.mn.y + S.endRows;
+    for (int sg = 0; sg < 2; sg++) for (const Key& k : S.prof[sg]) if (!S.endRows || (sg ? k.y < ye : k.y > ye)) add(k.y);
+    add(S.slopeY); add(S.hemY);
+    if (S.toe > 0) { add(S.toeTop); add(1); }
+    if (S.endRows) add(ye);
+    std::sort(v.begin(), v.end());
+    v.erase(std::unique(v.begin(), v.end(), [](float a, float b) { return std::fabs(a - b) < 0.01f; }), v.end());
+    return v;
   }
-  // a band standing out round the part between two heights (a sole, a turned cuff): thick pixels proud of the box
-  void band(Out& o, float y0, float y1, float thick, int seg, const std::function<u32(int f, int i, int k)>& col) const {
-    auto lx = [&](int a, int g) { return g < 0 ? S.mn[a] - thick : g > n[a] ? S.mx[a] + thick : S.mn[a] + (float)g; };
-    auto in = [&](int i, int k) { return i >= 0 && i < n.x && k >= 0 && k < n.z; };
-    auto ring = [&](int i, int k) { return i >= -1 && i <= n.x && k >= -1 && k <= n.z && !in(i, k); };
-    for (int k = -1; k <= n.z; k++) for (int i = -1; i <= n.x; i++) {
-      if (!ring(i, k)) continue;
-      vec3 a(lx(0, i), y0, lx(2, k)), b(lx(0, i + 1), y1, lx(2, k + 1));
-      for (int f = 0; f < 6; f++) {
-        ivec3 q = ivec3(i, 0, k) + DIR[f];
-        if (f != 2 && f != 3 && (ring(q.x, q.z) || in(q.x, q.z))) continue;
-        vec3 c[4]; faceCorners(a, b, f, c);
-        for (auto& v : c) v = deform(S, v, seg);
-        int face = k < 0 ? 5 : k >= n.z ? 4 : i < 0 ? 1 : 0;
-        o.quad(c, col(face, clampv(i, 0, n.x - 1), clampv(k, 0, n.z - 1)));
+
+  // one layer of the skin (R: its rects) over rows j0..j1, t proud of the part. A real end takes the skin's top / bottom
+  // face; a cut end (a limb half's) is closed in one colour, on the skin's own layer only. base: every plane is drawn;
+  // otherwise only those with something painted on them. dv: which half of the picture.
+  void skin(Out& o, const std::array<SkinRect, 6>& R, float t, int j0, int j1, bool topReal, bool botReal, bool base, float dv = 0) const {
+    const float ya = S.mn.y + j0, yb = S.mn.y + j1;
+    const std::vector<float> ys = ylines(ya, yb);
+    const size_t nb = ys.size() - 1;
+    auto ypos = [&](size_t i) { return ys[i] + (t > 0 && i == 0 && botReal ? -t : t > 0 && i == nb && topReal ? t : 0); };
+    for (int f : RING) {
+      const std::vector<float>& c = cols(f);
+      for (size_t b = 0; b < nb; b++) {
+        const int seg = segAt((ys[b] + ys[b + 1]) * 0.5f);
+        const float r0 = ys[b] - S.mn.y, r1 = ys[b + 1] - S.mn.y;
+        for (size_t a = 0; a + 1 < c.size(); a++) {
+          vec2 uv[4] = {UV(R, f, c[a], r0, dv), UV(R, f, c[a + 1], r0, dv), UV(R, f, c[a + 1], r1, dv), UV(R, f, c[a], r1, dv)};
+          if (!base && !anyOpaque(uv)) continue;
+          vec3 q[4] = {P(f, c[a], ypos(b), t), P(f, c[a + 1], ypos(b), t), P(f, c[a + 1], ypos(b + 1), t), P(f, c[a], ypos(b + 1), t)};
+          for (vec3& p : q) p = deform(S, p, seg);
+          o.quad(q, uv, NRM[f]);
+        }
+      }
+    }
+    auto X = [&](float x) { return S.mn.x + (t > 0 ? -t + x * (n.x + 2 * t) / n.x : x); };
+    auto Z = [&](float z) { return S.mn.z + (t > 0 ? -t + z * (n.z + 2 * t) / n.z : z); };
+    for (int e = 0; e < 2; e++) {
+      const bool real = e ? topReal : botReal;
+      if (!real && !base) continue;
+      const float y = ypos(e ? nb : 0);
+      const int seg = segAt(e ? yb - 0.01f : ya + 0.01f), fc = e ? 2 : 3;
+      for (size_t a = 0; a + 1 < cx.size(); a++) for (size_t b = 0; b + 1 < cz.size(); b++) {
+        const float x0 = cx[a], x1 = cx[a + 1], z0 = cz[b], z1 = cz[b + 1];
+        vec2 uv[4];
+        if (real) {
+          auto tu = [&](float x, float z) { return vec2(R[fc].x + n.x - x, R[fc].y + (e ? n.z - z : z) + dv); };
+          uv[0] = tu(x0, z0); uv[1] = tu(x1, z0); uv[2] = tu(x1, z1); uv[3] = tu(x0, z1);
+          if (!base && !anyOpaque(uv)) continue;
+        } else uv[0] = uv[1] = uv[2] = uv[3] = pix(R, 5, n.x / 2, e ? j1 - 1 : j0, dv);
+        vec3 q[4] = {{X(x0), y, Z(z0)}, {X(x1), y, Z(z0)}, {X(x1), y, Z(z1)}, {X(x0), y, Z(z1)}};
+        for (vec3& p : q) p = deform(S, p, seg);
+        o.quad(q, uv, vec3(0, e ? 1.f : -1.f, 0), real ? 3 : 2);
+      }
+    }
+    if (S.ledge && S.endRows > j0 && S.endRows < j1) {   // the step between the limb and its end (it can face up or down)
+      const float y = S.mn.y + S.endRows;
+      for (int f : RING) {
+        const std::vector<float>& c = cols(f);
+        for (size_t a = 0; a + 1 < c.size(); a++) {
+          const vec2 m = pix(R, f, (int)((c[a] + c[a + 1]) * 0.5f), S.endRows, dv);
+          if (!base && !opaqueAt(m)) continue;
+          const vec3 e0 = P(f, c[a], y, t), e1 = P(f, c[a + 1], y, t);
+          vec3 q[4] = {deform(S, e0, 0), deform(S, e1, 0), deform(S, e1, 1), deform(S, e0, 1)};
+          vec2 uv[4] = {m, m, m, m};
+          o.quad(q, uv, vec3(0, 1, 0), 1); o.quad(q, uv, vec3(0, -1, 0), 1);
+        }
       }
     }
   }
-  int segOf(int j) const { return j < S.endRows ? 1 : 0; }
-
-  void cellFace(Out& o, int i, int j, int k, int f, u32 col, bool ledgeBelow) const {
-    vec3 a(line(0, i, j), line(1, j), line(2, k, j)), b(line(0, i + 1, j), line(1, j + 1), line(2, k + 1, j)), q[4];
-    faceCorners(a, b, f, q);
-    const int seg = segOf(j);
-    vec3 w[4]; for (int c = 0; c < 4; c++) w[c] = deform(S, q[c], seg);
-    o.quad(w, col);
-    if (ledgeBelow && (f < 2 || f > 3)) {
-      // the step between the limb and its end, under this face's bottom edge (both ways round: it can face up or down)
-      vec3 e[2]; int ne = 0;
-      for (int c = 0; c < 4 && ne < 2; c++) if (q[c].y == a.y) e[ne++] = q[c];
-      vec3 r[4] = {deform(S, e[0], 0), deform(S, e[1], 0), deform(S, e[1], 1), deform(S, e[0], 1)};
-      vec3 rr[4] = {r[3], r[2], r[1], r[0]};
-      u32 c2 = voxShade(col, 0.72f);
-      o.quad(r, c2); o.quad(rr, c2);
-    }
-  }
-
-  // the skin's own layer between rows j0..j1 (a limb half); rows below skipLow are left to the fingers
-  void emitBase(Out& o, int j0, int j1, int skipLow) const {
-    auto solid = [&](int i, int j, int k) { return inBox(i, j, k) && j >= j0 && j < j1 && j >= skipLow; };
-    for (int k = 0; k < n.z; k++) for (int j = std::max(j0, skipLow); j < j1; j++) for (int i = 0; i < n.x; i++) for (int f = 0; f < 6; f++) {
-      ivec3 q = ivec3(i, j, k) + DIR[f];
-      if (solid(q.x, q.y, q.z)) continue;
-      u32 col = inBox(q.x, q.y, q.z) ? inner(i, j, k) : base(f, i, j, k);
-      cellFace(o, i, j, k, f, col, S.ledge && j == S.endRows && solid(i, j - 1, k));
-    }
-  }
-  // the outer layer between rows j0..j1 (+ its cap past a real end)
-  void emitShell(Out& o, int j0, int j1, bool topEnd, bool botEnd, int skipLow) const {
-    int ja = std::max(j0 - (botEnd ? 1 : 0), skipLow), jb = j1 + (topEnd ? 1 : 0);
-    auto solid = [&](int i, int j, int k) { return j >= ja && j < jb && shellAt(i, j, k) != 0; };
-    for (int k = -1; k <= n.z; k++) for (int j = ja; j < jb; j++) for (int i = -1; i <= n.x; i++) {
-      if (!solid(i, j, k)) continue;
-      u32 col = shellAt(i, j, k);
-      for (int f = 0; f < 6; f++) {
-        ivec3 q = ivec3(i, j, k) + DIR[f];
-        if (inBox(q.x, q.y, q.z) || (solid(q.x, q.y, q.z) && !((f == 2 || f == 3) && (j == brimRow || q.y == brimRow)))) continue;
-        cellFace(o, i, j, k, f, col, S.ledge && j == S.endRows && solid(i, j - 1, k));
+  // the outer layer's edges, where it stops up or down a part (a hem, the end of a sleeve): closed back to the part
+  void rims(Out& o, float t, int j0, int j1, bool topReal, bool botReal) const {
+    bool cap[2] = {false, false};
+    for (int e = 0; e < 2; e++) { const SkinRect& r = RO[e ? 2 : 3]; for (int y = 0; y < r.h && !cap[e]; y++) for (int x = 0; x < r.w; x++) if (T.at(r.x + x, r.y + y)[3] >= 128) { cap[e] = true; break; } }
+    for (int f : RING) {
+      const std::vector<float>& c = cols(f);
+      for (int r = j0; r <= j1; r++) {
+        if ((r == j0 && !botReal) || (r == j1 && !topReal)) continue;
+        auto state = [&](int i) { const bool up = r < j1 ? opq(f, i, r) : cap[1], dn = r > j0 ? opq(f, i, r - 1) : cap[0]; return up == dn ? 0 : up ? 1 : 2; };
+        for (size_t a = 0; a + 1 < c.size(); a++) {
+          const int i1 = (int)std::lround(c[a + 1]);
+          for (int i = (int)std::lround(c[a]); i < i1;) {
+            const int st = state(i);
+            int e = i + 1;
+            while (e < i1 && state(e) == st) e++;
+            if (st) {
+              const float y = S.mn.y + r, yo = y + (r == j1 ? t : r == j0 ? -t : 0);
+              const int seg = segAt(y + (st == 1 ? 0.01f : -0.01f));
+              vec3 q[4] = {P(f, (float)i, yo, t), P(f, (float)e, yo, t), P(f, (float)e, y, 0), P(f, (float)i, y, 0)};
+              for (vec3& p : q) p = deform(S, p, seg);
+              const vec2 m = pix(RO, f, (i + e) / 2, st == 1 ? r : r - 1);
+              vec2 uv[4] = {m, m, m, m};
+              o.quad(q, uv, vec3(0, st == 1 ? -1.f : 1.f, 0), 2);
+            }
+            i = e;
+          }
+        }
       }
     }
   }
-  // a loose box (a finger, a thumb) shaped by the end's profile; mask = which faces
-  void box(Out& o, vec3 a, vec3 b, const u32 col[6], int mask) const {
-    for (int f = 0; f < 6; f++) if (mask >> f & 1) {
-      vec3 q[4]; faceCorners(a, b, f, q);
-      for (auto& p : q) p = deform(S, p, 1);
-      o.quad(q, col[f]);
+  // a band standing out round the part between two heights (a sole, a turned cuff), in the colours of one skin row
+  void band(Out& o, float y0, float y1, float thick, int seg, int row, int shade) const {
+    for (int f : RING) {
+      const std::vector<float>& c = cols(f);
+      for (size_t a = 0; a + 1 < c.size(); a++) {
+        const auto& R = opq(f, (int)((c[a] + c[a + 1]) * 0.5f), row) ? RO : RB;
+        vec2 uv[4] = {UV(R, f, c[a], row + 0.5f), UV(R, f, c[a + 1], row + 0.5f), UV(R, f, c[a + 1], row + 0.5f), UV(R, f, c[a], row + 0.5f)};
+        vec3 A0 = deform(S, P(f, c[a], y0, thick), seg), B0 = deform(S, P(f, c[a + 1], y0, thick), seg), A1 = deform(S, P(f, c[a], y1, thick), seg), B1 = deform(S, P(f, c[a + 1], y1, thick), seg);
+        vec3 a0 = deform(S, P(f, c[a], y0, 0), seg), b0 = deform(S, P(f, c[a + 1], y0, 0), seg), a1 = deform(S, P(f, c[a], y1, 0), seg), b1 = deform(S, P(f, c[a + 1], y1, 0), seg);
+        vec3 q0[4] = {A0, B0, B1, A1}, q1[4] = {A1, B1, b1, a1}, q2[4] = {A0, B0, b0, a0};
+        o.quad(q0, uv, NRM[f], shade); o.quad(q1, uv, vec3(0, 1, 0), shade); o.quad(q2, uv, vec3(0, -1, 0), std::max(0, shade - 1));
+      }
     }
   }
 };
 
-void startMesh(LowPolyMesh& m, const Shape& S, vec3 pivot) {
-  m.md.verts.clear(); m.voxel = 1.f / 64.f;
-  m.origin = S.mn - vec3(6) - pivot;   // room for the shell, the toe, the fingers
+// a joint of a finger: a bar from a to b, hw half as wide along r and ht half as thick, all one skin pixel
+void bar(Out& o, vec3 a, vec3 b, vec3 r, float hw, float ht, vec2 px, bool capA, bool capB) {
+  const vec3 dir = glm::normalize(b - a), u = glm::normalize(glm::cross(dir, r));
+  r = glm::normalize(glm::cross(u, dir));
+  vec3 c[8];
+  for (int i = 0; i < 8; i++) c[i] = (i & 4 ? b : a) + r * (i & 1 ? hw : -hw) + u * (i & 2 ? ht : -ht);
+  const vec2 uv[4] = {px, px, px, px};
+  auto face = [&](int i0, int i1, int i2, int i3, vec3 hint, int sh) { vec3 q[4] = {c[i0], c[i1], c[i2], c[i3]}; o.quad(q, uv, hint, sh); };
+  face(0, 1, 5, 4, -u, 3); face(2, 3, 7, 6, u, 3); face(0, 2, 6, 4, -r, 2); face(1, 3, 7, 5, r, 2);
+  if (capA) face(0, 1, 3, 2, -dir, 2);
+  if (capB) face(4, 5, 7, 6, dir, 2);
+}
+
+void startMesh(LowPolyMesh& m, const Shape& S, vec3 pivot, const std::shared_ptr<VoxelTexture>& T) {
+  m.md.verts.clear(); m.md.tex = T; m.voxel = 1.f / 64.f;
+  m.origin = S.mn - vec3(6) - pivot;   // room for the shell, the toe, the fingers, a brim, a beard
 }
 
 // where the end of a limb starts: the row (lo..hi from the bottom) with the strongest change of colour round the limb
 int endRow(const PartBuild& B, int lo, int hi, int thresh) {
   auto rowCol = [&](int j) {
     vec3 a(0); int cnt = 0;
-    for (int f : {0, 1, 4, 5}) {
-      int w = f < 2 ? B.n.z : B.n.x;
-      for (int u = 0; u < w; u++) { u32 c = f < 2 ? B.shown(f, f == 0 ? B.n.x - 1 : 0, j, u) : B.shown(f, u, j, f == 4 ? B.n.z - 1 : 0); a += vec3(c & 255, (c >> 8) & 255, (c >> 16) & 255); cnt++; }
+    for (int f : RING) for (int i = 0; i < B.nf(f); i++) {
+      const vec2 p = B.pix(B.opq(f, i, j) ? B.RO : B.RB, f, i, j);
+      const u8* c = B.T.at((int)p.x, (int)p.y);
+      a += vec3(c[0], c[1], c[2]); cnt++;
     }
     return a / (float)cnt;
   };
@@ -232,157 +302,368 @@ int endRow(const PartBuild& B, int lo, int hi, int thresh) {
   }
   return best;
 }
-// the skin's pixel noise gathered into patches of one colour (each part's face on its own; the face on the head's front
-// is left pixel for pixel): neighbouring pixels close to a patch's first colour take the patch's mean
-SkinImage facetColours(const SkinImage& s) {
-  SkinImage out = s;
-  auto& D = skinParts(s.slim);
-  for (int pi = 0; pi < 6; pi++) for (int layer = 0; layer < 2; layer++) {
-    const SkinPartDef& d = D[pi];
-    auto R = skinRects(layer ? d.ov.x : d.uv.x, layer ? d.ov.y : d.uv.y, d.sz.x, d.sz.y, d.sz.z);
-    for (int f = 0; f < 6; f++) {
-      if (pi == 0 && f == 5) continue;   // (the face, and whatever lies over it: a fringe, glasses, a beard's edge)
-      const SkinRect& r = R[f];
-      std::vector<int> reg((size_t)r.w * r.h, -1);
-      auto on = [&](int x, int y) { return layer == 0 || s.at(r.x + x, r.y + y)[3] >= 100; };
-      for (int y0 = 0; y0 < r.h; y0++) for (int x0 = 0; x0 < r.w; x0++) {
-        if (reg[y0 * r.w + x0] >= 0 || !on(x0, y0)) continue;
-        const u8* seed = s.at(r.x + x0, r.y + y0);
-        std::vector<ivec2> st{{x0, y0}}, mem;
-        reg[y0 * r.w + x0] = 1;
-        vec3 sum(0);
-        while (!st.empty()) {
-          ivec2 p = st.back(); st.pop_back(); mem.push_back(p);
-          const u8* c = s.at(r.x + p.x, r.y + p.y); sum += vec3(c[0], c[1], c[2]);
-          for (int dq = 0; dq < 4; dq++) {
-            ivec2 q = p + ivec2(dq == 0 ? 1 : dq == 1 ? -1 : 0, dq == 2 ? 1 : dq == 3 ? -1 : 0);
-            if (q.x < 0 || q.y < 0 || q.x >= r.w || q.y >= r.h || reg[q.y * r.w + q.x] >= 0 || !on(q.x, q.y)) continue;
-            const u8* e = s.at(r.x + q.x, r.y + q.y);
-            if (std::abs(e[0] - seed[0]) + std::abs(e[1] - seed[1]) + std::abs(e[2] - seed[2]) > 46) continue;
-            reg[q.y * r.w + q.x] = 1; st.push_back(q);
-          }
+
+// ------------------------------------------------------------------ the head's hair, hat and beard
+// What a head wears, read from its skin (both layers): round the head's four upright faces, 8 columns each (RING order),
+// h = how many rows down from the crown a column is covered (hair, a hat's crown, a hood), bh = how many rows up from
+// the jaw (a beard, hair at the nape). brim: a hat's lowest row (-1: none).
+struct HeadPlan { int h[32] = {}, bh[32] = {}; int brim = -1; bool cap = false, beard = false; };
+
+int cdist(const u8* a, const u8* b) { return std::abs(a[0] - b[0]) + std::abs(a[1] - b[1]) + std::abs(a[2] - b[2]); }
+
+// Also readies the picture: what the pieces are made of is gathered on the outer layer's head (the skin's own pixels
+// where the outer layer has none), and taken off the printed half.
+HeadPlan planHead(const SkinImage& s, const PartBuild& B, VoxelTexture& T) {
+  HeadPlan hp;
+  const int N = 8;
+  auto at = [&](const std::array<SkinRect, 6>& R, int f, int i, int j) { const vec2 p = B.pix(R, f, i, j); return s.at((int)p.x, (int)p.y); };
+  auto ovl = [&](int f, int i, int j) { return at(B.RO, f, i, j)[3] >= 100; };
+  // the skin's colour: the commonest across the eyes and cheeks (a fringe above and a beard below leave those rows)
+  std::vector<const u8*> face;
+  for (int j = 3; j <= 4; j++) for (int i = 0; i < N; i++) face.push_back(at(B.RB, 5, i, j));
+  const u8* ref = face[0]; int best = -1;
+  for (const u8* a : face) { int c = 0; for (const u8* b : face) c += cdist(a, b) < 40; if (c > best) { best = c; ref = a; } }
+  auto isSkin = [&](const u8* p) { return cdist(p, ref) <= 70; };
+  const SkinRect &tb = B.RB[2], &to = B.RO[2];
+  int topO = 0, topB = 0, topAny = 0;
+  std::vector<const u8*> palTop, palLow;
+  for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
+    const bool o = s.at(to.x + x, to.y + y)[3] >= 100, b = !isSkin(s.at(tb.x + x, tb.y + y));
+    topO += o; topB += b; topAny += o || b;
+    if (b) palTop.push_back(s.at(tb.x + x, tb.y + y));
+  }
+  const bool baseHair = topB >= 45;   // hair or a hat painted on the skin's own layer
+  if (baseHair) for (int f : RING) for (int i = 0; i < N; i++) if (!isSkin(at(B.RB, f, i, N - 1))) palTop.push_back(at(B.RB, f, i, N - 1));
+  auto inPal = [&](const std::vector<const u8*>& pal, const u8* p) { for (const u8* c : pal) if (cdist(c, p) < 48) return true; return false; };
+  auto covTop = [&](int f, int i, int j) {
+    if (ovl(f, i, j)) return true;
+    const u8* p = at(B.RB, f, i, j);
+    return baseHair && !isSkin(p) && inPal(palTop, p);
+  };
+  hp.cap = topO >= 32 || baseHair;
+  if (hp.cap) for (int c = 0; c < 32; c++) for (int j = N - 1; j >= 0 && covTop(RING[c / 8], c % 8, j); j--) hp.h[c]++;
+  // a hat: the rows from the crown down that go all the way round, over a face left open; its lowest is the brim.
+  // (Hair comes on down the back in its own colour; a hood covers the whole head.)
+  if (hp.cap && topAny >= 54) {
+    int r = N;
+    while (r > 0) { int cnt = 0; for (int c = 0; c < 32; c++) cnt += hp.h[c] >= N - (r - 1); if (cnt < 28) break; r--; }
+    if (r >= 3 && r <= 7) {
+      auto shown = [&](int f, int i, int j) { return ovl(f, i, j) ? at(B.RO, f, i, j) : at(B.RB, f, i, j); };
+      int same = 0;
+      for (int c = 0; c < 32; c++) if (hp.h[c] >= N - (r - 1) && cdist(shown(RING[c / 8], c % 8, r - 1), shown(RING[c / 8], c % 8, r)) < 70) same++;
+      if (same <= 13) hp.brim = r;
+    }
+  }
+  if (hp.brim >= 0) for (int c = 0; c < 32; c++) hp.h[c] = N - hp.brim;
+  // from the jaw up: a beard's colours are those of the chin
+  for (int i = 0; i < N; i++) if (!isSkin(at(B.RB, 5, i, 0))) palLow.push_back(at(B.RB, 5, i, 0));
+  auto covLow = [&](int f, int i, int j) {
+    if (covTop(f, i, j)) return true;
+    const u8* p = at(B.RB, f, i, j);
+    return !isSkin(p) && inPal(palLow, p);
+  };
+  for (int c = 0; c < 32; c++) for (int j = 0; j < N - hp.h[c] && covLow(RING[c / 8], c % 8, j); j++) hp.bh[c]++;
+  for (int fi = 0; fi < 4; fi++) {
+    int cnt = 0;
+    for (int i = 0; i < N; i++) cnt += hp.bh[fi * 8 + i] > 0;
+    if (cnt < 5) for (int i = 0; i < N; i++) hp.bh[fi * 8 + i] = 0;
+    else if (fi == 0) hp.beard = true;
+  }
+  // the picture
+  auto claim = [&](int x, int y, const u8* own, bool take) {   // (x, y): the outer layer's texel
+    u8* t = T.px.data() + ((size_t)y * TEX_W + x) * 4;
+    if (t[3] < 128) {
+      const u8* src = take || y == 0 ? own : T.at(x, y - 1);   // (a gap in a hat takes the pixel above it)
+      t[0] = src[0]; t[1] = src[1]; t[2] = src[2]; t[3] = 255;
+    }
+    T.px[((size_t)(y + (int)PRINT_V) * TEX_W + x) * 4 + 3] = 0;
+  };
+  if (hp.cap) for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) claim(to.x + x, to.y + y, s.at(tb.x + x, tb.y + y), true);
+  for (int c = 0; c < 32; c++) {
+    const int f = RING[c / 8], i = c % 8;
+    for (int j = N - 1; j >= 0; j--) {
+      if (j < N - hp.h[c] && j >= hp.bh[c]) continue;
+      const vec2 p = B.pix(B.RO, f, i, j);
+      const u8* b = at(B.RB, f, i, j);
+      claim((int)p.x, (int)p.y, b, j < hp.bh[c] || !isSkin(b));
+    }
+  }
+  return hp;
+}
+
+// the pieces: a cap of hair (a top with a bevel, a slab down each column as far as it is covered, locks down the back
+// past the jaw), or a hat's crown and brim; from the jaw, slabs that thicken downward and, on the front, a beard: a
+// wedge hanging from the chin
+void sculptHead(Out& o, const PartBuild& B, const Shape& S, const HeadPlan& hp) {
+  const bool hat = hp.brim >= 0;
+  const auto& R = B.RO;
+  auto HP = [&](int f, float u, float row, float t) { return deform(S, B.P(f, u, S.mn.y + row, t, false), 0); };
+  auto tTop = [&](int f) { return hat ? 0.4f : f == 5 ? 0.45f : 0.75f; };
+  auto tBot = [&](int f, int h) { return hat ? 0.9f : f == 5 ? 0.85f : 0.75f + (h >= 6 ? 0.45f : 0.1f); };   // (a fringe stands out over the brow, long hair away from the neck)
+  auto tAt = [&](int c, float row) { const int f = RING[c / 8], h = hp.h[c]; return h ? tTop(f) + (tBot(f, h) - tTop(f)) * (8 - row) / h : tTop(f); };
+  auto one = [&](int f, int i, int j, vec2 uv[4]) { uv[0] = uv[1] = uv[2] = uv[3] = B.pix(R, f, i, j); };
+  auto udir = [&](int f) { return B.P(f, 1, 0, 0, false) - B.P(f, 0, 0, 0, false); };
+  const vec3 DOWN(0, -1, 0), UP(0, 1, 0);
+  vec2 uv[4];
+  if (hp.cap) {
+    for (int fi = 0; fi < 4; fi++) {
+      const int f = RING[fi]; const vec3 N = NRM[f], U = udir(f);
+      for (int a = 0; a < 8;) {
+        const int hh = hp.h[fi * 8 + a];
+        int b = a + 1;
+        while (b < 8 && hp.h[fi * 8 + b] == hh) b++;
+        const float yb = 8.f - hh, tT = tTop(f), tB = tBot(f, hh);
+        if (hh) {
+          vec3 q[4] = {HP(f, a, yb, tB), HP(f, b, yb, tB), HP(f, b, 8, tT), HP(f, a, 8, tT)};
+          uv[0] = B.UV(R, f, a, yb); uv[1] = B.UV(R, f, b, yb); uv[2] = B.UV(R, f, b, 8); uv[3] = B.UV(R, f, a, 8);
+          o.quad(q, uv, N);
         }
-        vec3 mean = sum / (float)mem.size();
-        for (ivec2 p : mem) { u8* c = out.at(r.x + p.x, r.y + p.y); c[0] = (u8)(mean.x + 0.5f); c[1] = (u8)(mean.y + 0.5f); c[2] = (u8)(mean.z + 0.5f); }
+        float bot = yb, tb = hh ? tB : tT, ua = (float)a, ub = (float)b;
+        if (f == 4 && hh == 8 && !hat) {   // locks down the back, past the jaw: the jaw row's pixels drawn on down
+          const float L = 2.2f, te = 0.3f, in = 0.25f;
+          vec3 q[4] = {HP(f, a + in, -L, te), HP(f, b - in, -L, te), HP(f, b, 0, tB), HP(f, a, 0, tB)};
+          uv[0] = B.UV(R, f, a + in, 0.5f); uv[1] = B.UV(R, f, b - in, 0.5f); uv[2] = B.UV(R, f, b, 0.5f); uv[3] = B.UV(R, f, a, 0.5f);
+          o.quad(q, uv, N);
+          vec3 qi[4] = {HP(f, a + in, -L, 0), HP(f, b - in, -L, 0), HP(f, b, 0, 0), HP(f, a, 0, 0)};
+          one(f, (a + b) / 2, 0, uv); o.quad(qi, uv, -N, 1);
+          for (int e = 0; e < 2; e++) {
+            const float u0 = e ? (float)b : (float)a, u1 = e ? b - in : a + in;
+            vec3 qe[4] = {HP(f, u1, -L, te), HP(f, u1, -L, 0), HP(f, u0, 0, 0), HP(f, u0, 0, tB)};
+            one(f, e ? b - 1 : a, 0, uv); o.quad(qe, uv, e ? U : -U, 2);
+          }
+          bot = -L; tb = te; ua = a + in; ub = b - in;
+        }
+        vec3 q[4] = {HP(f, ua, bot, tb), HP(f, ub, bot, tb), HP(f, ub, bot, 0), HP(f, ua, bot, 0)};   // its underside
+        one(f, (a + b) / 2, clampv(8 - hh, 0, 7), uv); o.quad(q, uv, DOWN, 1);
+        a = b;
+      }
+      // a wall wherever the next column is covered less far down; the corners filled as far as both faces go
+      for (int i = 0; i <= 8; i++) {
+        const int cl = (fi * 8 + i + 31) % 32, cr = (fi * 8 + i) % 32;
+        if (i > 0 && i < 8) {
+          const int hl = hp.h[cl], hr = hp.h[cr];
+          if (hl == hr) continue;
+          const int deep = hl > hr ? cl : cr;
+          const float lo = 8.f - std::max(hl, hr), hi = 8.f - std::min(hl, hr);
+          vec3 q[4] = {HP(f, i, lo, tAt(deep, lo)), HP(f, i, hi, tAt(deep, hi)), HP(f, i, hi, 0), HP(f, i, lo, 0)};
+          one(f, deep % 8, (int)lo, uv); o.quad(q, uv, hl > hr ? U : -U, 2);
+          continue;
+        }
+        const int own = i == 0 ? cr : cl, nb = i == 0 ? cl : cr, ho = hp.h[own], hn = hp.h[nb];
+        const float e = i == 0 ? 0.f : 8.f, sg = i == 0 ? -1.f : 1.f;
+        const int m = std::min(ho, hn);
+        if (m > 0) {
+          const float lo = 8.f - m;
+          vec3 q[4] = {HP(f, e, lo, tAt(own, lo)), HP(f, e + sg * tAt(nb, lo), lo, tAt(own, lo)), HP(f, e + sg * tAt(nb, 8), 8, tAt(own, 8)), HP(f, e, 8, tAt(own, 8))};
+          const float uc = own % 8 + 0.5f;
+          uv[0] = uv[1] = B.UV(R, f, uc, lo); uv[2] = uv[3] = B.UV(R, f, uc, 8);
+          o.quad(q, uv, N);
+        }
+        if (ho > hn) {
+          const float lo = 8.f - ho, hi = 8.f - hn;
+          vec3 q[4] = {HP(f, e, lo, tAt(own, lo)), HP(f, e, hi, tAt(own, hi)), HP(f, e, hi, 0), HP(f, e, lo, 0)};
+          one(f, own % 8, (int)lo, uv); o.quad(q, uv, U * sg, 2);
+        }
+      }
+    }
+    // the top: a bevel in from the edge, a flat crown
+    const float rise = hat ? 1.7f : 1.0f, in = hat ? 2.1f : 1.8f, tS = tTop(1), tF = tTop(5), y = S.mx.y;
+    const float xa = S.mn.x - tS, xb = S.mx.x + tS, za = S.mn.z - tF, zb = S.mx.z + tS;
+    const float xi0 = S.mn.x + in, xi1 = S.mx.x - in, zi0 = S.mn.z + in, zi1 = S.mx.z - in;
+    auto tu = [&](float x, float z) { return vec2(R[2].x + S.mx.x - clampv(x, S.mn.x, S.mx.x), R[2].y + S.mx.z - clampv(z, S.mn.z, S.mx.z)); };
+    auto topQuad = [&](vec3 a, vec3 b, vec3 c, vec3 d, vec3 hint) {
+      vec3 q[4] = {a, b, c, d};
+      for (int k = 0; k < 4; k++) { uv[k] = tu(q[k].x, q[k].z); q[k] = deform(S, q[k], 0); }
+      o.quad(q, uv, hint);
+    };
+    topQuad({xi0, y + rise, zi0}, {xi1, y + rise, zi0}, {xi1, y + rise, zi1}, {xi0, y + rise, zi1}, UP);
+    topQuad({xa, y, za}, {xb, y, za}, {xi1, y + rise, zi0}, {xi0, y + rise, zi0}, vec3(0, 1, -1));
+    topQuad({xa, y, zb}, {xb, y, zb}, {xi1, y + rise, zi1}, {xi0, y + rise, zi1}, vec3(0, 1, 1));
+    topQuad({xa, y, za}, {xa, y, zb}, {xi0, y + rise, zi1}, {xi0, y + rise, zi0}, vec3(-1, 1, 0));
+    topQuad({xb, y, za}, {xb, y, zb}, {xi1, y + rise, zi1}, {xi1, y + rise, zi0}, vec3(1, 1, 0));
+    if (hat) {   // the brim: a slab standing out all round, turned down a little at its edge
+      const float r = (float)hp.brim, t0 = 0.85f, t1 = t0 + 2.3f, y0 = r + 0.12f, y1 = r + 0.8f, dr = 0.35f;
+      for (int f : RING) {
+        uv[0] = uv[3] = B.UV(R, f, 0, r + 0.5f); uv[1] = uv[2] = B.UV(R, f, 8, r + 0.5f);
+        vec3 qt[4] = {HP(f, -t0, y1, t0), HP(f, 8 + t0, y1, t0), HP(f, 8 + t1, y1 - dr, t1), HP(f, -t1, y1 - dr, t1)};
+        vec3 qb[4] = {HP(f, -t0, y0, t0), HP(f, 8 + t0, y0, t0), HP(f, 8 + t1, y0 - dr, t1), HP(f, -t1, y0 - dr, t1)};
+        vec3 qe[4] = {qb[3], qb[2], qt[2], qt[3]};
+        o.quad(qt, uv, UP); o.quad(qb, uv, DOWN, 1); o.quad(qe, uv, NRM[f], 2);
       }
     }
   }
-  return out;
-}
-// a hat on the head's outer layer: the rows from the crown down that go all the way round, over a face left open. Its
-// lowest row is the brim (-1: no hat; hair comes down the back in its own colour, a hood covers the whole head)
-int hatBrim(const PartBuild& B) {
-  const ivec3 n = B.n;
-  auto ring = [&](int j, const std::function<void(int f, int i, int k)>& fn) {
-    for (int i = 0; i < n.x; i++) { fn(5, i, 0); fn(4, i, n.z - 1); }
-    for (int k = 0; k < n.z; k++) { fn(0, n.x - 1, k); fn(1, 0, k); }
-    (void)j;
-  };
-  auto on = [&](int f, int i, int j, int k) { return B.px(B.RO, f, i, j, k)[3] >= 100; };
-  int top = 0;
-  for (int k = 0; k < n.z; k++) for (int i = 0; i < n.x; i++) top += on(2, i, n.y - 1, k);
-  if (top < n.x * n.z * 85 / 100) return -1;
-  const int all = 2 * (n.x + n.z);
-  int r = n.y - 1;
-  for (; r >= 0; r--) { int c = 0; ring(r, [&](int f, int i, int k) { c += on(f, i, r, k); }); if (c < all * 85 / 100) break; }
-  const int brim = r + 1;
-  if (brim >= n.y || brim < 3) return -1;
-  int same = 0;   // the row under it carrying on in the same colour: hair, not a brim
-  ring(brim - 1, [&](int f, int i, int k) {
-    if (!on(f, i, brim - 1, k)) return;
-    const u8* a = B.px(B.RO, f, i, brim - 1, k); const u8* b = B.px(B.RO, f, i, brim, k);
-    if (std::abs(a[0] - b[0]) + std::abs(a[1] - b[1]) + std::abs(a[2] - b[2]) < 70) same++;
-  });
-  return same > all * 40 / 100 ? -1 : brim;
+  // from the jaw
+  auto tJaw = [&](int f, int k) { return f == 5 ? 0.8f + 0.4f * std::min(k, 3) : 0.7f; };
+  const float tT = 0.25f, FLARE = 0.45f;   // (a beard spreads a little wider than it starts)
+  int i0 = 8, i1 = 0, kmax = 0;            // the beard's columns on the face
+  for (int i = 0; i < 8; i++) if (hp.bh[i]) { i0 = std::min(i0, i); i1 = std::max(i1, i + 1); kmax = std::max(kmax, hp.bh[i]); }
+  for (int fi = 0; fi < 4; fi++) {
+    const int f = RING[fi]; const vec3 N = NRM[f], U = udir(f);
+    for (int a = 0; a < 8;) {
+      const int k = hp.bh[fi * 8 + a];
+      int b = a + 1;
+      while (b < 8 && hp.bh[fi * 8 + b] == k) b++;
+      if (k) {
+        const float tJ = tJaw(f, k);
+        const int kl = a == 0 ? hp.bh[(fi * 8 + 31) % 32] : 0, kr = b == 8 ? hp.bh[(fi * 8 + 8) % 32] : 0;   // round the corner
+        const float ea = kl ? tJaw(RING[(fi + 3) % 4], kl) : f == 5 && a == i0 ? FLARE : 0, eb = kr ? tJaw(RING[(fi + 1) % 4], kr) : f == 5 && b == i1 ? FLARE : 0;
+        vec3 q[4] = {HP(f, a - ea, 0, tJ), HP(f, b + eb, 0, tJ), HP(f, b + (kr ? tT : 0), k, tT), HP(f, a - (kl ? tT : 0), k, tT)};
+        uv[0] = B.UV(R, f, a, 0); uv[1] = B.UV(R, f, b, 0); uv[2] = B.UV(R, f, b, k); uv[3] = B.UV(R, f, a, k);
+        o.quad(q, uv, N);
+        vec3 ql[4] = {HP(f, a, k, tT), HP(f, b, k, tT), HP(f, b, k, 0), HP(f, a, k, 0)};
+        one(f, (a + b) / 2, k - 1, uv); o.quad(ql, uv, UP);
+        if (f != 5) { vec3 qu[4] = {HP(f, a - ea, 0, tJ), HP(f, b + eb, 0, tJ), HP(f, b, 0, 0), HP(f, a, 0, 0)}; one(f, (a + b) / 2, 0, uv); o.quad(qu, uv, DOWN, 1); }
+        for (int e = 0; e < 2; e++) {
+          if (e ? kr : kl) continue;
+          const float u = e ? (float)b : (float)a;
+          const float uj = u + (e ? eb : -ea);
+          vec3 qe[4] = {HP(f, uj, 0, tJ), HP(f, u, k, tT), HP(f, u, k, 0), HP(f, u, 0, 0)};
+          one(f, e ? b - 1 : a, 0, uv); o.quad(qe, uv, e ? U : -U, 2);
+        }
+      }
+      a = b;
+    }
+  }
+  if (hp.beard) {   // the beard below the chin: its jaw row drawn on down to a blunt point, tucked back under the head
+    const float tW = tJaw(5, kmax), L = 1.3f + 0.6f * std::min(kmax, 4), mid = (i0 + i1) * 0.5f, hw = (i1 - i0) * 0.3f;
+    const float uL = mid - hw, uR = mid + hw, tb = -1.4f, tk = -1.8f;
+    const float a = i0 - (i0 == 0 && hp.bh[31] ? tJaw(1, 1) : FLARE), b = i1 + (i1 == 8 && hp.bh[8] ? tJaw(1, 1) : FLARE);
+    const vec3 U = udir(5);
+    vec3 qf[4] = {HP(5, a, 0, tW), HP(5, b, 0, tW), HP(5, uR, -L, tW - 0.35f), HP(5, uL, -L, tW - 0.35f)};
+    uv[0] = B.UV(R, 5, std::max(a, (float)i0), 0.5f); uv[1] = B.UV(R, 5, std::min(b, (float)i1), 0.5f); uv[2] = B.UV(R, 5, uR, 0.5f); uv[3] = B.UV(R, 5, uL, 0.5f);
+    o.quad(qf, uv, NRM[5]);
+    for (int e = 0; e < 2; e++) {
+      const float u0 = e ? b : a, u1 = e ? uR : uL, u2 = e ? b - 0.4f : a + 0.4f;
+      vec3 q[4] = {HP(5, u0, 0, tW), HP(5, u1, -L, tW - 0.35f), HP(5, u1, -L, tb), HP(5, u2, 0, tk)};
+      one(5, e ? i1 - 1 : i0, 0, uv); o.quad(q, uv, e ? U : -U, 2);
+    }
+    vec3 qd[4] = {HP(5, uL, -L, tW - 0.35f), HP(5, uR, -L, tW - 0.35f), HP(5, uR, -L, tb), HP(5, uL, -L, tb)};
+    one(5, (i0 + i1) / 2, 0, uv); o.quad(qd, uv, DOWN, 1);
+    vec3 qk[4] = {HP(5, a + 0.4f, 0, tk), HP(5, b - 0.4f, 0, tk), HP(5, uR, -L, tb), HP(5, uL, -L, tb)};
+    o.quad(qk, uv, -NRM[5], 1);
+  }
 }
 } // namespace
 
 int charLook() { return g_look; }
 void setCharLook(int look) { g_look = look ? 1 : 0; }
 
-void buildLowPolyBody(const SkinImage& skin, const BodyShape& shape, LowPolyBody& out) {
-  const SkinImage s = facetColours(skin);
+u32 lowPolyQuadColour(const LowPolyMesh& m, size_t quad) {
+  const VoxelVertex* v = m.md.verts.data() + quad * 4;
+  if ((v[0].nao & 7) != VOXEL_FACE_TEX || !m.md.tex) return v[0].rgba;
+  vec2 uv(0);
+  for (int k = 0; k < 4; k++) uv += voxelUV(v[k].rgba) * 0.25f;
+  const u8* p = m.md.tex->at((int)std::floor(uv.x), (int)std::floor(uv.y));
+  return voxRGBA(p[0], p[1], p[2]);
+}
+
+void buildLowPolyBody(const SkinImage& s, const BodyShape& shape, LowPolyBody& out) {
   const float aw = s.slim ? 3.f : 4.f, ax = 4 + aw / 2;
   const vec3 P[CP_COUNT] = {{0, 24, 0}, {0, 12, 0}, {ax, 22, 0}, {ax, 18, 0}, {-ax, 22, 0}, {-ax, 18, 0}, {2, 12, 0}, {2, 6, 0}, {-2, 12, 0}, {-2, 6, 0}};
   for (int i = 0; i < CP_COUNT; i++) out.pivot[i] = P[i];
   out.headScale = LOWPOLY_HEAD_SCALE; out.headDrop = -8 * (LOWPOLY_HEAD_SCALE - 1);
   auto& D = skinParts(s.slim);
   const float SHOULDER = 0.55f;
+  // the picture the planes are painted with: the skin (its own layer solid, the outer layer cut out), and below it the
+  // outer layer again for what is only printed on the head
+  auto T = std::make_shared<VoxelTexture>();
+  T->w = TEX_W; T->h = TEX_H; T->px.assign((size_t)TEX_W * TEX_H * 4, 0);
+  for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) {
+    const u8* p = s.at(x, y);
+    const bool base = skinIsBasePixel(x, y);
+    u8* t = T->px.data() + ((size_t)y * TEX_W + x) * 4;
+    t[0] = p[0]; t[1] = p[1]; t[2] = p[2]; t[3] = base || p[3] >= 100 ? 255 : 0;
+    if (!base) std::copy(t, t + 4, t + (size_t)PRINT_V * TEX_W * 4);
+  }
+  out.tex = T;
+  const float SHELL = 0.5f;   // how far the outer layer stands off the body
 
-  // ---- the head: a block, the pixel face kept flat and square, the jaw narrower; a hat's brim stands out, hair and a
-  // beard hang past the jaw
+  // ---- the head: a block, the pixel face kept flat and square, the jaw narrower; its hair, hat and beard solid pieces
   {
     Shape S; S.mn = D[0].mn; S.mx = D[0].mx;
     S.prof[0] = {{24, 0.86f, 1, 0}, {26, 1, 1, 0}, {31, 1, 1, 0}, {32, 0.93f, 1, 0}};
     if (shape.headShape == "round") S.chamfer = 0.9f;
-    PartBuild B(s, D[0], S, 0.8f);
-    B.tFront = 0.45f; B.tDown = 1.3f;
-    const int brim = hatBrim(B);
-    if (brim >= 0) { B.brimRow = brim; B.brimT = 2.1f; }
-    out.hatBrim = brim;
+    PartBuild B(*T, D[0], S, false, false);
+    const HeadPlan hp = planHead(s, B, *T);
+    out.hatBrim = hp.brim; out.beard = hp.beard; out.hair = hp.cap && hp.brim < 0;
     Out ob{&out.base[CP_HEAD], P[CP_HEAD]}, oo{&out.ovl[CP_HEAD], P[CP_HEAD]};
-    startMesh(*ob.m, S, P[CP_HEAD]); startMesh(*oo.m, S, P[CP_HEAD]);
-    B.emitBase(ob, 0, 8, 0); B.emitShell(oo, 0, 8, true, true, -1);
+    startMesh(*ob.m, S, P[CP_HEAD], T); startMesh(*oo.m, S, P[CP_HEAD], T);
+    B.skin(ob, B.RB, 0, 0, 8, true, true, true);
+    sculptHead(oo, B, S, hp);
+    B.skin(oo, B.RO, 0.3f, 0, 8, true, true, false, PRINT_V);   // the rest (glasses, a band, a mask) printed close on the head
   }
   // ---- the torso: a neck, shoulders, a chest with a ridge down its middle, a waist pulled in at the belt, and below it
   // a hem that flares and hangs over the hips
   {
     Shape S; S.mn = D[1].mn; S.mx = D[1].mx; S.chamfer = 0.5f;
-    S.prof[0] = {{12, 1.13f, 1.42f, 0, 0.1f, 0.05f}, {13, 1.07f, 1.30f, 0, 0.1f, 0.05f}, {14, 0.93f, 1.08f, 0, 0.3f, 0.15f}, {15, 0.91f, 1.06f, 0, 0.3f, 0.15f},
+    S.prof[0] = {{12, 1.13f, 1.42f, 0, 0.1f, 0.05f}, {14, 0.93f, 1.08f, 0, 0.3f, 0.15f}, {15, 0.91f, 1.06f, 0, 0.3f, 0.15f},
                  {19, 1.03f, 1.22f, 0, 0.3f, 0.15f}, {22, 1.08f, 1.2f, 0, 0.3f, 0.15f}, {23, 1.07f, 1.1f, 0, 0.15f, 0.1f}, {24, 0.62f, 0.86f, 0, 0, 0}};
     S.slopeY = 22; S.slope0 = 0; S.slope1 = SHOULDER; S.slopeMid = true;
     S.hemY = 14; S.hemDrop = 1.0f;
-    PartBuild B(s, D[1], S, 0.5f);
+    PartBuild B(*T, D[1], S, true, true);
     Out ob{&out.base[CP_BODY], P[CP_BODY]}, oo{&out.ovl[CP_BODY], P[CP_BODY]};
-    startMesh(*ob.m, S, P[CP_BODY]); startMesh(*oo.m, S, P[CP_BODY]);
-    B.emitBase(ob, 0, 12, 0); B.emitShell(oo, 0, 12, true, true, -1);
+    startMesh(*ob.m, S, P[CP_BODY], T); startMesh(*oo.m, S, P[CP_BODY], T);
+    B.skin(ob, B.RB, 0, 0, 12, true, true, true);
+    B.skin(oo, B.RO, SHELL, 0, 12, true, true, false); B.rims(oo, SHELL, 0, 12, true, true);
   }
   // ---- arms, held a little out from the body: a shoulder cap, the upper arm narrowing to the elbow, a forearm that
-  // opens into a cuff where the sleeve ends, then a hand: a palm, four fingers curled in, a thumb
+  // opens into a cuff where the sleeve ends, then a hand: a palm, four fingers curled round what it holds, a thumb
   for (int side = 0; side < 2; side++) {
     const SkinPartDef& d = D[2 + side];
     const int up = side ? CP_ARML_U : CP_ARMR_U, dn = up + 1;
     Shape S; S.mn = d.mn; S.mx = d.mx; S.chamfer = 0.5f; S.side = side ? -1.f : 1.f;
     S.slopeY = 22; S.slope0 = SHOULDER; S.slope1 = 0.5f;
-    PartBuild probe(s, d, S, 0.5f);
+    PartBuild probe(*T, d, S, false, false);
     int cuff = endRow(probe, 2, 4, 60);
     const int rows = cuff ? cuff : 2;
     out.handRows[side] = rows;
     const float yh = 12.f + rows;
     auto out_ = [](float y) { return (24 - y) / 12 * 0.7f; };   // how far out the arm hangs at a height
     S.endRows = rows; S.ledge = cuff != 0;
-    S.prof[0] = {{yh, cuff ? 1.08f : 0.7f, cuff ? 1.12f : 0.8f, out_(yh)}, {yh + 1, cuff ? 0.98f : 0.84f, cuff ? 1.02f : 0.9f, out_(yh + 1)}, {17, 0.95f, 1.0f, out_(17)},
-                 {18, 0.87f, 0.91f, out_(18)}, {19, 0.95f, 1.0f, out_(19)}, {21, 1.03f, 1.08f, out_(21)}, {23, 1.08f, 1.12f, out_(23)}, {24, 0.88f, 0.9f, 0}};
-    S.prof[1] = {{11.1f, 0.42f, 0.84f, out_(12) - 0.35f}, {11.9f, 0.52f, 1.0f, out_(12) - 0.1f}, {12.8f, 0.64f, 1.06f, out_(12.8f)}, {13.7f, 0.58f, 0.78f, out_(13.7f)}};
+    S.prof[0] = {{yh, cuff ? 1.08f : 0.7f, cuff ? 1.12f : 0.8f, out_(yh)}, {yh + 1, cuff ? 0.98f : 0.84f, cuff ? 1.02f : 0.9f, out_(yh + 1)},
+                 {18, 0.87f, 0.91f, out_(18)}, {21, 1.03f, 1.08f, out_(21)}, {23, 1.08f, 1.12f, out_(23)}, {24, 0.88f, 0.9f, 0}};
+    S.prof[1] = {{12.8f, 0.64f, 1.06f, out_(12.8f)}, {13.7f, 0.58f, 0.78f, out_(13.7f)}};
     if (yh > 13.8f) S.prof[1].push_back({yh, 0.6f, 0.8f, out_(yh)});
-    PartBuild B(s, d, S, 0.5f);
+    PartBuild B(*T, d, S, false, false);
     Out ou{&out.base[up], P[up]}, od{&out.base[dn], P[dn]}, su{&out.ovl[up], P[up]}, sd{&out.ovl[dn], P[dn]};
-    for (Out* o : {&ou, &od, &su, &sd}) startMesh(*o->m, S, o->pivot);
-    // halves overlapping by two pixels at the elbow (a bent arm never opens a gap); the outer layer splits there
-    B.emitBase(ou, 4, 12, 0); B.emitBase(od, 0, 8, 1);
-    B.emitShell(su, 6, 12, true, false, -1); B.emitShell(sd, 0, 6, false, false, 1);
+    for (Out* o : {&ou, &od, &su, &sd}) startMesh(*o->m, S, o->pivot, T);
+    // halves overlapping by two pixels at the elbow (a bent arm never opens a gap); the outer layer splits there. The
+    // lowest row is the fingers'.
+    B.skin(ou, B.RB, 0, 4, 12, true, false, true); B.skin(od, B.RB, 0, 1, 8, false, false, true);
+    B.skin(su, B.RO, SHELL, 6, 12, true, false, false); B.rims(su, SHELL, 6, 12, true, false);
+    B.skin(sd, B.RO, SHELL, 1, 6, false, false, false); B.rims(sd, SHELL, 1, 6, false, false);
     auto hand = [&](Out& o) {
-      const int nx = B.n.x, nz = B.n.z;
-      // the palm: the hand's last row drawn out a little past the arm's box (the grip is inside it); then the fingers,
-      // one a pixel of the skin, apart from each other
-      for (int k = 0; k < nz; k++) {
-        u32 c[6] = {B.shown(0, nx - 1, 0, k), B.shown(1, 0, 0, k), 0, B.shown(3, nx / 2, 0, k), B.shown(4, nx / 2, 0, k), B.shown(5, nx / 2, 0, k)};
-        B.box(o, vec3(d.mn.x, 12.f, d.mn.z + k), vec3(d.mx.x, 13.f, d.mn.z + k + 1), c, 0b001011 | (k == 0 ? 0b100000 : 0) | (k == nz - 1 ? 0b010000 : 0));
-        for (u32& q : c) q = voxShade(q, 0.93f);
-        B.box(o, vec3(d.mn.x, 11.1f, d.mn.z + k + 0.08f), vec3(d.mx.x, 12.f, d.mn.z + k + 0.92f), c, 0b111011);
+      const int nz = B.n.z, fo = side ? 1 : 0;   // (fo: the face on the back of the hand)
+      const float sg = S.side, k = B.n.x / 4.f, xc = (d.mn.x + d.mx.x) * 0.5f + sg * out_(12.8f);
+      auto H = [&](float a, float y, float z) { return vec3(xc + sg * a * k, y, z); };   // a: outward from the palm's middle
+      // the fingers, one a pixel of the skin: down from the knuckles at the back of the hand, in under the grip, the
+      // tips turned up toward the palm
+      static const float LEN[4] = {0.95f, 1.07f, 1.0f, 0.82f};
+      for (int kz = 0; kz < nz; kz++) {
+        const float z = d.mn.z + kz + 0.5f, L = LEN[kz & 3];
+        const int col = fo == 0 ? nz - 1 - kz : kz;
+        const vec2 px = B.pix(B.opq(fo, col, 0) ? B.RO : B.RB, fo, col, 0);
+        const vec3 p0 = H(0.72f, 13.05f, z), p1 = H(0.8f, 13.05f - 1.15f * L, z), p2 = H(-0.3f, 13.05f - 1.7f * L, z), p3 = H(-0.98f, 13.05f - 1.05f * L, z);
+        const vec3 Zr(0, 0, 1);
+        bar(o, p0, p1 + (p1 - p0) * 0.25f, Zr, 0.45f, 0.52f * k, px, false, true);
+        bar(o, p1 + (p1 - p2) * 0.3f, p2 + (p2 - p1) * 0.3f, Zr, 0.45f, 0.5f * k, px, true, true);
+        bar(o, p2, p3, Zr, 0.45f, 0.46f * k, px, false, true);
       }
-      // the thumb: forward of the palm
-      u32 tc = B.shown(5, nx / 2, 1, 0), c[6] = {tc, tc, tc, tc, tc, tc};
-      const float cx = (d.mn.x + d.mx.x) * 0.5f, hw = (d.mx.x - d.mn.x) * 0.36f;
-      B.box(o, vec3(cx - hw, 11.9f, d.mn.z - 1.2f), vec3(cx + hw, std::min(yh - 0.1f, 13.6f), d.mn.z + 0.3f), c, 0b101111);
+      // the thumb: forward of the palm, bent in across the grip
+      const vec2 tp = B.pix(B.opq(5, B.n.x / 2, 1) ? B.RO : B.RB, 5, B.n.x / 2, 1);
+      const float zf = d.mn.z;
+      const vec3 t0 = H(0.25f, 13.6f, zf + 0.5f), t1 = H(0.2f, 12.55f, zf - 0.7f), t2 = H(-0.85f, 12.0f, zf - 0.55f);
+      bar(o, t0, t1 + (t1 - t0) * 0.2f, vec3(sg, 0, 0), 0.5f * k, 0.46f, tp, false, true);
+      bar(o, t1 + (t1 - t2) * 0.25f, t2, vec3(0, 0, 1), 0.44f, 0.44f * k, tp, true, true);
       // a sleeve that ends at the wrist: its cuff turned back
-      if (cuff) B.band(o, yh, yh + 1.0f, 0.3f, 0, [&](int f, int i, int k) { return voxShade(B.shown(f, i, rows, k), 0.86f); });
+      if (cuff) B.band(o, yh, yh + 1.0f, 0.3f, 0, rows, 2);
     };
     hand(od);
     if (side == 0) {   // the whole right arm in one piece, measured from the middle of its hand end: the first-person arm
       Out oa{&out.arm, vec3(ax, 12, 0)};
-      startMesh(out.arm, S, oa.pivot);
-      B.emitBase(oa, 0, 12, 1); B.emitShell(oa, 0, 12, true, false, 1);
+      startMesh(out.arm, S, oa.pivot, T);
+      B.skin(oa, B.RB, 0, 1, 12, true, false, true);
+      B.skin(oa, B.RO, SHELL, 1, 12, true, false, false); B.rims(oa, SHELL, 1, 12, true, false);
       hand(oa);
     }
   }
@@ -392,32 +673,31 @@ void buildLowPolyBody(const SkinImage& skin, const BodyShape& shape, LowPolyBody
     const SkinPartDef& d = D[4 + side];
     const int up = side ? CP_LEGL_U : CP_LEGR_U, dn = up + 1;
     Shape S; S.mn = d.mn; S.mx = d.mx; S.chamfer = 0.5f; S.side = side ? -1.f : 1.f;
-    PartBuild probe(s, d, S, 0.5f);
+    PartBuild probe(*T, d, S, false, false);
     const int boot = endRow(probe, 1, 5, 60);
     out.bootRows[side] = boot;
     S.toe = 1.7f;
     auto out_ = [](float y) { return 0.12f + (12 - y) / 12 * 0.5f; };   // how far apart the legs stand at a height
-    const std::vector<Key> thigh = {{5, 0.97f, 1.04f, out_(5), 0.05f, 0.25f}, {6, 0.9f, 0.94f, out_(6), 0.2f, 0}, {7, 0.95f, 1.0f, out_(7), 0.25f, 0.05f},
-                                    {10, 1.04f, 1.1f, out_(10), 0.3f, 0.2f}, {12, 1.0f, 1.06f, out_(12), 0.1f, 0.1f}};
+    const std::vector<Key> thigh = {{6, 0.9f, 0.94f, out_(6)}, {10, 1.04f, 1.1f, out_(10)}, {12, 1.0f, 1.06f, out_(12)}};
     if (boot) {
       const float yb = (float)boot;
       S.endRows = boot; S.ledge = true; S.toeTop = std::max(1.5f, std::min(yb, 3.f));
-      if (boot < 5) S.prof[0] = {{yb, 0.84f, 0.88f, out_(yb)}, {yb + 1, 0.9f, 0.96f, out_(yb + 1)}};
-      else S.prof[0] = {{yb, 0.86f, 0.9f, out_(yb)}};
-      S.prof[1] = {{0, 1.1f, 1.08f, out_(0)}, {1, 1.06f, 1.04f, out_(1)}, {std::max(1.5f, yb - 1.5f), 0.98f, 1.0f, out_(yb - 1.5f)}, {yb, 1.14f, 1.18f, out_(yb)}};
+      S.prof[0] = {{yb, 0.86f, 0.9f, out_(yb)}};
+      S.prof[1] = {{0, 1.1f, 1.08f, out_(0)}, {std::max(1.5f, yb - 1.5f), 0.98f, 1.0f, out_(yb - 1.5f)}, {yb, 1.14f, 1.18f, out_(yb)}};
     } else {
       S.toeTop = 2.f;
-      S.prof[0] = {{0, 0.98f, 1.02f, out_(0)}, {1, 0.9f, 0.96f, out_(1)}, {2, 0.76f, 0.8f, out_(2)}, {4, 0.92f, 0.98f, out_(4), 0, 0.2f}};
+      S.prof[0] = {{0, 0.98f, 1.02f, out_(0)}, {2, 0.76f, 0.8f, out_(2)}, {4, 0.92f, 0.98f, out_(4)}};
     }
     for (const Key& k : thigh) if (S.prof[0].empty() || k.y > S.prof[0].back().y) S.prof[0].push_back(k);
-    PartBuild B(s, d, S, 0.5f);
+    PartBuild B(*T, d, S, false, true);
     Out ou{&out.base[up], P[up]}, od{&out.base[dn], P[dn]}, su{&out.ovl[up], P[up]}, sd{&out.ovl[dn], P[dn]};
-    for (Out* o : {&ou, &od, &su, &sd}) startMesh(*o->m, S, o->pivot);
-    B.emitBase(ou, 4, 12, 0); B.emitBase(od, 0, 8, 0);
-    B.emitShell(su, 6, 12, true, false, -1); B.emitShell(sd, 0, 6, false, true, -1);
+    for (Out* o : {&ou, &od, &su, &sd}) startMesh(*o->m, S, o->pivot, T);
+    B.skin(ou, B.RB, 0, 4, 12, true, false, true); B.skin(od, B.RB, 0, 0, 8, false, true, true);
+    B.skin(su, B.RO, SHELL, 6, 12, true, false, false); B.rims(su, SHELL, 6, 12, true, false);
+    B.skin(sd, B.RO, SHELL, 0, 6, false, true, false); B.rims(sd, SHELL, 0, 6, false, true);
     if (boot) {   // a sole under it, and a tall boot's top turned down
-      B.band(od, 0, 0.7f, 0.32f, 1, [&](int f, int i, int k) { return voxShade(B.shown(f, i, 0, k), 0.5f); });
-      if (boot >= 3) B.band(od, (float)boot - 1.3f, (float)boot + 0.15f, 0.5f, 1, [&](int f, int i, int k) { return voxShade(B.shown(f, i, boot - 1, k), 1.14f); });
+      B.band(od, 0, 0.7f, 0.32f, 1, 0, 0);
+      if (boot >= 3) B.band(od, (float)boot - 1.3f, (float)boot + 0.15f, 0.5f, 1, boot - 1, 3);
     }
   }
 }
@@ -429,8 +709,8 @@ void lowPolyArm(const SkinImage& skin, VoxelMeshData& md, VoxelFrame& frame) {
   frame.origin = B.arm.origin / 16.f + vec3(0, -0.34375f, 0);
 }
 
-// gear3d's shapes (hair, beards, hats, ears, robes...) as faceted blocks: each six-sided shape drawn by its own faces, cut
-// into facets about two pixels across, each one colour
+// gear3d's shapes (hair, beards, hats, ears, robes...) as solid pieces: each six-sided shape drawn by its own faces, a
+// long face in two planes' worth of colour, each one colour
 bool buildLowPolyShapes(const std::vector<const GearShape*>& shapes, const std::function<u32(const GearShape&, vec3)>& col, vec3 pivot, LowPolyMesh& out) {
   out.md.verts.clear();
   if (shapes.empty()) return false;
@@ -447,15 +727,15 @@ bool buildLowPolyShapes(const std::vector<const GearShape*>& shapes, const std::
     for (int f = 0; f < 6; f++) {
       vec3 c[4] = {p[F[f][0]], p[F[f][1]], p[F[f][2]], p[F[f][3]]};
       if (flip) std::swap(c[1], c[3]);
-      const int nu = clampv((int)std::ceil(std::max(glm::length(c[1] - c[0]), glm::length(c[2] - c[3])) / 2.2f), 1, 4);
-      const int nv = clampv((int)std::ceil(std::max(glm::length(c[3] - c[0]), glm::length(c[2] - c[1])) / 2.2f), 1, 4);
+      const int nu = clampv((int)std::ceil(std::max(glm::length(c[1] - c[0]), glm::length(c[2] - c[3])) / 4.5f), 1, 2);
+      const int nv = clampv((int)std::ceil(std::max(glm::length(c[3] - c[0]), glm::length(c[2] - c[1])) / 4.5f), 1, 2);
       auto at = [&](float u, float v) { return glm::mix(glm::mix(c[0], c[1], u), glm::mix(c[3], c[2], u), v); };
       for (int j = 0; j < nv; j++) for (int i = 0; i < nu; i++) {
         vec3 q[4] = {at((float)i / nu, (float)j / nv), at((float)(i + 1) / nu, (float)j / nv), at((float)(i + 1) / nu, (float)(j + 1) / nv), at((float)i / nu, (float)(j + 1) / nv)};
         vec3 m = (q[0] + q[1] + q[2] + q[3]) * 0.25f;
         u32 cc = col(*g, m + (mid - m) * 0.08f);
         if (!cc) continue;
-        o.quad(q, cc);
+        o.flat(q, cc);
       }
     }
   }

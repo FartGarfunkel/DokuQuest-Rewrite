@@ -108,9 +108,11 @@ void buildVoxelMesh(const VoxelGrid& g, VoxelMeshData& out, const VoxelFaceColor
 }
 
 // ------------------------------------------------------------------ GPU
+static const int VOXEL_SKIN_UNIT = 15;   // the texture unit a mesh's picture is bound to (clear of the tile pages)
 VoxelMeshGL::VoxelMeshGL() = default;
 VoxelMeshGL::~VoxelMeshGL() { release(); }
-void VoxelMeshGL::release() { if (mesh) mesh->release(); mesh.reset(); quads = 0; }
+void VoxelMeshGL::release() { if (mesh) mesh->release(); mesh.reset(); quads = 0; tex.reset(); }
+VoxelTexture::~VoxelTexture() { if (gl) { GLuint t = gl; glDeleteTextures(1, &t); } }
 void VoxelMeshGL::upload(const VoxelMeshData& d) {
   if (d.verts.empty()) { release(); return; }
   if (!mesh) {
@@ -123,9 +125,12 @@ void VoxelMeshGL::upload(const VoxelMeshData& d) {
   }
   mesh->uploadQuads(d.verts.data(), d.verts.size() * sizeof(VoxelVertex), d.quads());
   quads = d.quads();
+  tex = d.tex;
+  if (tex && !tex->gl && tex->w > 0 && tex->px.size() == (size_t)tex->w * tex->h * 4) tex->gl = makeTexture2D(tex->w, tex->h, tex->px.data(), true, false, false);
   glass = false; liquidY = vec2(0);
   vec3 lo(1e9f), hi(-1e9f);
   for (const VoxelVertex& q : d.verts) {
+    if ((q.nao & 7) == VOXEL_FACE_TEX) continue;   // (a place in the picture, not a colour)
     const u8 a = (u8)(q.rgba >> 24);
     if (a == VOXEL_GLASS) glass = true;
     else if (a == VOXEL_LIQUID) { lo = glm::min(lo, vec3(q.x, q.y, q.z)); hi = glm::max(hi, vec3(q.x, q.y, q.z)); }
@@ -153,6 +158,7 @@ void VoxelRenderer::begin(const FrameCtx& f, const mat4& viewProj, bool fog) {
   sh->set("uViewProj", viewProj);
   sh->set("uCamFrac", vec3(f.cam.pos - f.cam.origin));
   sh->set("uNeutral", 0.f);
+  sh->set("uSkin", VOXEL_SKIN_UNIT);
   time = f.time;
   // The hand and the map pass a different projection. Only the world camera matches terrain depth.
   // The hand list is armed by the first-person layer for this begin only.
@@ -170,6 +176,7 @@ void VoxelRenderer::beginNeutral(const mat4& viewProj, vec3 lightDir) {
   sh->set("uViewProj", viewProj);
   sh->set("uCamFrac", vec3(0, 0, 10));
   sh->set("uNeutral", 1.f);
+  sh->set("uSkin", VOXEL_SKIN_UNIT);
   time = 0;
   noteWorld = false;
   noteHand = false;
@@ -184,6 +191,8 @@ void VoxelRenderer::draw(const VoxelMeshGL& m, const mat4& model, VoxelLight lig
   sh->set("uGlint", vec2(glint, (float)std::fmod(time, 1000.0)));
   sh->set("uLiquidXZ", m.liquidXZ); sh->set("uLiquidY", m.liquidY); sh->set("uSlosh", vec3(slosh, (float)std::fmod(time, 1000.0))); sh->set("uClip", clip);
   bool mirrored = glm::determinant(mat3(model)) < 0;
+  const GLuint skin = m.tex ? m.tex->gl : 0;
+  if (skin) { glActiveTexture(GL_TEXTURE0 + VOXEL_SKIN_UNIT); glBindTexture(GL_TEXTURE_2D, skin); glActiveTexture(GL_TEXTURE0); }
   if (!handSuppress) {
     if (mirrored) glFrontFace(GL_CW);
     if (!m.glass) { sh->set("uPass", 0.f); m.mesh->draw(); }
@@ -197,8 +206,8 @@ void VoxelRenderer::draw(const VoxelMeshGL& m, const mat4& model, VoxelLight lig
     }
     if (mirrored) glFrontFace(GL_CCW);
   }
-  if (noteWorld && m.mesh) packVoxelNote(m.mesh.get(), model, light.sky, light.block, tint);
-  if (noteHand && m.mesh) packHandNote(m.mesh.get(), model, light.sky, light.block, tint);
+  if (noteWorld && m.mesh) packVoxelNote(m.mesh.get(), model, light.sky, light.block, tint, skin);
+  if (noteHand && m.mesh) packHandNote(m.mesh.get(), model, light.sky, light.block, tint, skin);
 }
 
 void VoxelRenderer::end() { glBindVertexArray(0); }
