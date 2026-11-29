@@ -289,6 +289,22 @@ bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
     const int i = MeshInput::idx(ox, oy, oz); in.ids[i] = AIR; in.meta[i] = 0; in.carve[i] = 0; in.coat[i] = 0; in.dens[i] = LAND_OPEN;
   };
   for (const ivec3& h : meshHiddenBlocks()) hideAt(h);   // drawn elsewhere for now
+  // A Smooth world's land under or beside water or lava fills its cell: the liquid fills whole cells, and the land rounded
+  // off under a cell's edge left it standing in the air over a dip, with gaps under it (the cave pools hanging in the air).
+  // Banked like this it holds the liquid as the blocks did. (Here as the land is drawn, so saved worlds have it too)
+  if (in.smooth) {
+    static const int NB[5][3] = {{0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
+    const i8 full = landEncode(-0.5f);
+    for (int y = MeshInput::Y0; y <= 16; y++) for (int z = -1; z <= 16; z++) for (int x = -1; x <= 16; x++) {
+      const int i = MeshInput::idx(x, y, z);
+      if (!landInside(in.dens[i]) || in.dens[i] <= full) continue;
+      for (auto& n : NB) {
+        const int nx = x + n[0], ny = y + n[1], nz = z + n[2];
+        if (nx < -1 || nx > 16 || nz < -1 || nz > 16 || ny < MeshInput::Y0 || ny > 16) continue;
+        if (R.tLiquid[in.ids[MeshInput::idx(nx, ny, nz)]]) { in.dens[i] = full; break; }
+      }
+    }
+  }
   // a part sharing a cell with a solid main block (a trapdoor behind a chest): that cell holds no light of its own, so
   // the parts are lit by the brightest open cell beside it (this copy only)
   for (const MeshInput::Part& pt : in.parts) {
@@ -752,6 +768,11 @@ void emitShoreSheet(MeshCtx& c, std::vector<ChunkVertex>& dst, int x, int y, int
     float s = 0; for (int k = 0; k < 4; k++) s += cornerH(c, ax, y, az, id, true, k & 1, k >> 1);
     return s / 4;
   };
+  // the water's surface carries on, flat, over the land cell beside it (banked: the land beside water fills its cell,
+  // gatherMeshInput); the land, drawn before it, hides it where it rises out: the shore is where the land meets a flat
+  // surface, as real water's is. Only its far corners, away from the water, go down into the land, so it ends inside the
+  // land. (Further cells in can't be seen the same from both sides of a section's edge: one cell of the next is all the
+  // mesher has)
   BlockId wid = 0; float level = -1;
   for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
     if ((!dx && !dz) || !surfaceWater(x + dx, z + dz)) continue;
@@ -772,7 +793,7 @@ void emitShoreSheet(MeshCtx& c, std::vector<ChunkVertex>& dst, int x, int y, int
     bool atWater = false;
     for (int dz = -1; dz <= 0; dz++) for (int dx = -1; dx <= 0; dx++) atWater = atWater || surfaceWater(cx + dx, cz + dz);
     const float h = atWater ? level : std::min(level, landCornerTop(c, y, cx, cz) - 0.08f);
-    const float foam = atWater ? smoothShoreFoam(c, y, level, cx, cz) : 1.f;   // (foam along the waterline only)
+    const float foam = smoothShoreFoam(c, y, level, cx, cz);   // (foam along the waterline only)
     v[k] = {vec3(cx, y + h, cz), vec2((float)cc[0], (float)cc[2]), sk, bl, foam, (u8)(atWater ? 32 : 0), lit};
   }
   c.quad(dst, v, tile, 2, mat);

@@ -325,6 +325,22 @@ int main(int argc, char** argv) {
       check(flat == 2 && moved == 0, strFormat("the water round a cattail standing in it stays the lake's flat surface (%d flat faces, %d moved with the plant)", flat, moved));
       w.setBlock(5, Y + 1, 5, AIR); w.setBlock(5, Y, 5, R.blockId("water")); w.setDens(5, Y, 5, LAND_OPEN); w.setDens(6, Y, 5, LAND_OPEN);
     }
+    {   // land beside or under water fills its cell as it's drawn: the water stands against it, not in the air over a dip
+        // where the land rounded off under the cell's edge (the cave pools hanging in mid-air)
+      World& w = sm->world();
+      const BlockId water = R.blockId("water");
+      w.setBlock(2, Y + 2, 9, water);   // (a cell of water on a ledge: the land beside it and under it rounded low)
+      w.setBlock(3, Y + 2, 9, R.blockId("dirt")); w.setDens(3, Y + 2, 9, landEncode(-0.1f));
+      w.setBlock(2, Y + 1, 9, R.blockId("dirt")); w.setDens(2, Y + 1, 9, landEncode(-0.1f));
+      w.setBlock(4, Y + 2, 9, R.blockId("dirt")); w.setDens(4, Y + 2, 9, landEncode(-0.1f));   // (not beside the water: as it was)
+      auto in = std::make_unique<MeshInput>();
+      gatherMeshInput(w, SectionKey{DIM_OVERWORLD, 0, ((Y & 255) >> 4), 0}, *in);
+      const int ly = (Y & 15) + 2;
+      const i8 beside = in->dens[MeshInput::idx(3, ly, 9)], under = in->dens[MeshInput::idx(2, ly - 1, 9)], away = in->dens[MeshInput::idx(4, ly, 9)];
+      check(beside <= landEncode(-0.5f) && under <= landEncode(-0.5f) && away == landEncode(-0.1f),
+            strFormat("land beside and under water fills its cell as it's drawn (%d, %d; away from it %d as stored)", (int)beside, (int)under, (int)away));
+      w.setBlock(2, Y + 2, 9, AIR); w.setBlock(3, Y + 2, 9, AIR); w.setBlock(4, Y + 2, 9, AIR); w.setBlock(2, Y + 1, 9, stone);
+    }
     {   // a cell of water is open to its middle at least: a channel a structure dug where the land's shape says ground (stored:
         // just outside, 1) is a channel with a bed and banks, not a film of water over ground filled back in to its middle
       const BlockId water = R.blockId("water");
@@ -355,12 +371,12 @@ int main(int argc, char** argv) {
         for (int k = 0; k < 4; k++) {
           const float vx = (float)(o.trans[i + k].a & 16383u) / 256.f - 16.f, vy = (float)((o.trans[i + k].a >> 14) & 16383u) / 256.f - 16.f - py;
           if (cx > 8 && cx < 9 && std::fabs(vx - 8.f) < 0.01f) { nearN++; nearLo = std::min(nearLo, vy); }   // (the sheet's edge at the water)
-          if (cx > 8 && cx < 9 && std::fabs(vx - 9.f) < 0.01f) { farN++; farHi = std::max(farHi, vy); if (vy > 0.6f) hang++; }   // (its edge a cell inland: the land's top there is 0.6)
+          if (cx > 8 && cx < 9 && std::fabs(vx - 9.f) < 0.01f) { farN++; farHi = std::max(farHi, vy); if (vy > 0.875f - 0.1f) hang++; }   // (its edge a cell inland: into the bank, under the water's level)
           if (cx > 9 && cx < 11 && vy > 0.6f) beyond++;   // (and no water over the land further in)
         }
       }
       check(nearN && farN && std::fabs(nearLo - 0.875f) < 0.01f && hang == 0 && beyond == 0,
-            strFormat("water laid over ground under its level ends in the land, not in the air over it (at the water %.3f, a cell inland %.3f over land at 0.6; %d corners in the air, %d further in)", nearLo, farHi, hang, beyond));
+            strFormat("water laid over ground under its level ends in the bank the land makes by it, not in the air (at the water %.3f, a cell inland %.3f; %d corners not down in the land, %d further in)", nearLo, farHi, hang, beyond));
       for (int x = 8; x <= 11; x++) for (int z = 3; z <= 8; z++) { w.setDens(x, Y, z, LAND_IN); w.setDens(x, Y + 1, z, LAND_OPEN); }
     }
     {   // water that stops in the air (a pool's edge over a drop): its side is drawn for someone in the water too, so going
