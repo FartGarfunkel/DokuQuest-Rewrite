@@ -1138,7 +1138,7 @@ void jigsawTownBuild(SP& P, const Town& v, const JigsawTown& J) {
     if (!P.in(x, z)) continue;
     int g = P.ground(x, z); BlockId pv = PATH;
     if (g < SEA_LEVEL && tLiquid(P.get(x, g + 1, z))) { g = SEA_LEVEL; pv = PLANKS; }
-    if (pv == PATH && vbase(v.style) == VS_DESERT && !st.path.empty()) { const BlockId sp = bid(st.path[0]); if (sp != NOBLOCK && sp != AIR) pv = sp; }
+    if (pv == PATH && vbase(v.style) == VS_DESERT && !st.path.empty()) { const BlockId sp = bid(P.w.buf.landOn ? std::string("sand") : st.path[0]); if (sp != NOBLOCK && sp != AIR) pv = sp; }   // (Smooth: worn ground)
     const int f = pv != PLANKS && !(P.w.buf.landOn && landSoil(pv)) ? stairFace(x, z, g) : -1;   // (a Smooth world: the land slopes a path)
     if (f >= 0) P.putId(x, g, z, stairOf(pv), (u8)f); else P.putId(x, g, z, pv);
     for (int yy = g + 1; yy <= g + 4; yy++) { const BlockId u = P.get(x, yy, z); if (u != AIR && u != NOBLOCK && softBlock(u) && !tLiquid(u)) P.put(x, yy, z, "air"); }

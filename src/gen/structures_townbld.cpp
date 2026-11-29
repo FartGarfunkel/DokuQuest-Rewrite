@@ -138,7 +138,8 @@ public:
     set(lx, 0, z, st.stone); set(lx, 1, z, "campfire"); set(lx, 2, z, st.stone);
     for (int s : {-1, 1}) if (lx + s > 0 && lx + s < (W ? W : 99) - 1) { set(lx + s, 1, z, st.stone); set(lx + s, 0, z, st.stone); }
   }
-  void frontPath(int lx) { const std::string& p = st.path[0]; set(lx, 0, -1, p); set(lx, 1, -1, "air"); set(lx, 2, -1, "air"); set(lx, 0, -2, p); set(lx, 1, -2, "air"); }
+  void frontPath(int lx) { const std::string p = P.w.buf.landOn ? smoothPaths(st.path[0].find("sandstone") != std::string::npos)[0] : st.path[0];   // (Smooth: worn ground)
+    set(lx, 0, -1, p); set(lx, 1, -1, "air"); set(lx, 2, -1, "air"); set(lx, 0, -2, p); set(lx, 1, -2, "air"); }
   // the porch: a little canopy over the door with lanterns hanging under it
   void porch(int dx) {
     if (!st.flat) { for (int k : {-1, 0, 1}) set(dx + k, 3, -1, st.slab, 1); set(dx - 1, 2, -1, "lantern", 1); set(dx + 1, 2, -1, "lantern", 1); }

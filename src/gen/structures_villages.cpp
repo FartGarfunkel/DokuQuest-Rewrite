@@ -529,8 +529,12 @@ static void townBuild(ChunkWriter& w, const StructurePlan& S) {
     return faceMeta(fx, fz);
   };
   static const json& PAVE = SD()["TOWN_PAVE"];
-  const std::vector<std::string> pave = vbase(v.style) == VS_DESERT ? strList(PAVE["desert"]) : v.tier == TIER_VILLAGE ? st.path : strList(PAVE[TIER_NAMES[v.tier]]);
-  const std::vector<std::string> lanePave = vbase(v.style) == VS_DESERT ? strList(PAVE["desert"]) : v.tier == TIER_CITY ? strList(PAVE["town"]) : st.path;
+  std::vector<std::string> pave = vbase(v.style) == VS_DESERT ? strList(PAVE["desert"]) : v.tier == TIER_VILLAGE ? st.path : strList(PAVE[TIER_NAMES[v.tier]]);
+  std::vector<std::string> lanePave = vbase(v.style) == VS_DESERT ? strList(PAVE["desert"]) : v.tier == TIER_CITY ? strList(PAVE["town"]) : st.path;
+  // a Smooth world: a village's streets and lanes are worn ground the land runs through (paths, sand, gravel), not paving
+  // laid in blocks over it (the owner: "I thought we were doing paths with terrain not blocks"). A town's and a city's
+  // paved streets stay paving
+  if (w.buf.landOn && v.tier == TIER_VILLAGE) pave = lanePave = smoothPaths(vbase(v.style) == VS_DESERT);
   auto paveAt = [&](int x, int z, const std::vector<std::string>& list) -> const std::string& {
     if (list.empty()) return st.path[0];
     return list[jsFloor(hashFloat(x, z, (i32)v.seed, 7) * list.size())];

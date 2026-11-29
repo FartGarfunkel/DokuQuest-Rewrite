@@ -179,7 +179,7 @@ void roadBuild(ChunkWriter& w, const StructurePlan& S) {
       }
       if (!edge) {
         const BlockId top = w.get(x, gy, z);
-        if (top != 0 && reg().tSolid[top] && !reg().tLiquid[top]) w.put(x, gy, z, w.pick(st.path, x, gy, z).c_str());
+        if (top != 0 && reg().tSolid[top] && !reg().tLiquid[top]) w.put(x, gy, z, w.pick(w.buf.landOn ? smoothPaths(!st.path.empty() && st.path[0].find("sandstone") != std::string::npos) : st.path, x, gy, z).c_str());   // (Smooth: worn ground)
         clear(gy + 1, gy + 2);
       } else if (side > 0 && along > 24 && along < total - 24 && std::fmod(along, 72.0) < 1.0 && d < 2.3) {   // a lamp post by the way
         clear(gy + 1, gy + 3);
