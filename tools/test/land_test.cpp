@@ -341,6 +341,23 @@ int main(int argc, char** argv) {
             strFormat("land beside and under water fills its cell as it's drawn (%d, %d; away from it %d as stored)", (int)beside, (int)under, (int)away));
       w.setBlock(2, Y + 2, 9, AIR); w.setBlock(3, Y + 2, 9, AIR); w.setBlock(4, Y + 2, 9, AIR); w.setBlock(2, Y + 1, 9, stone);
     }
+    {   // glow lichen on a cave wall of land lies on the wall's surface, not on its cell's face a hand's breadth off it
+      World& w = sm->world();
+      for (int z = 10; z <= 12; z++) for (int y = Y + 1; y <= Y + 3; y++) {
+        w.setBlock(9, y, z, stone); w.setDens(9, y, z, landEncode(-0.3f));   // (the wall's face 0.3 past the stone's middle: x 9.8)
+        w.setBlock(10, y, z, AIR); w.setDens(10, y, z, landEncode(0.7f));
+      }
+      w.setBlock(10, Y + 2, 11, R.blockId("glow_lichen"), 3);   // (on its west side: the wall at x 9)
+      MeshOutput o; const int py = meshAt(w, o); (void)py;
+      float lo = 1e9f, hi = -1e9f; int n = 0;
+      for (auto* L : {&o.opaque, &o.cutout}) for (auto& v : *L) {
+        const float x = (float)(v.a & 16383u) / 256.f - 16.f, z = (float)(v.b & 16383u) / 256.f - 16.f;
+        if (z < 11.f || z > 12.f || x < 9.f || x > 11.f) continue;
+        n++; lo = std::min(lo, x); hi = std::max(hi, x);
+      }
+      check(n > 0 && lo > 9.75f && hi < 9.95f, strFormat("glow lichen on a wall of land lies on its surface (x %.3f..%.3f, the wall at 9.8)", lo, hi));
+      for (int z = 10; z <= 12; z++) for (int y = Y + 1; y <= Y + 3; y++) { w.setBlock(9, y, z, AIR); w.setBlock(10, y, z, AIR); w.setDens(9, y, z, LAND_OPEN); w.setDens(10, y, z, LAND_OPEN); }
+    }
     {   // a cell of water is open to its middle at least: a channel a structure dug where the land's shape says ground (stored:
         // just outside, 1) is a channel with a bed and banks, not a film of water over ground filled back in to its middle
       const BlockId water = R.blockId("water");

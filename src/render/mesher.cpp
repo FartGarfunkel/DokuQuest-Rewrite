@@ -656,6 +656,22 @@ float shoreAt(const MeshCtx& c, int x, int y, int z, int cx, int cz) {
 }
 // A Smooth world: the land's top in the column (x, z), over the floor of row y (-0.5 .. 1.5: from the middle of the row
 // under to the middle of the row over; a lake's bed under a cell of water, a bank's top beside it)
+// what grows out of whatever surface it's on, a wall or a slope as much as a floor (placeAfter): 2 a flat vine panel on its
+// wall (vines, glow lichen), 1 a plant (crystals, vines that stand, coral fans, lichen), 0 anything else
+static int surfaceGrower(BlockId id) {
+  static const std::vector<u8> kind = [] {
+    const Registry& R = reg(); std::vector<u8> v(R.blocks.size(), 0);
+    for (size_t i = 0; i < v.size(); i++) {
+      const BlockId b = (BlockId)i; const std::string& k = R.block(b).key;
+      if (R.tShape[b] == ShapeKind::Ladder && (k == "vine" || k == "glow_lichen")) { v[i] = 2; continue; }
+      if (R.tRender[b] != (u8)Render::Cross || bhas(b, BF::Hangs)) continue;
+      for (const char* s : {"crystal_cluster", "crystal_shard", "_growth", "_bud", "amethyst_cluster", "coral_fan", "lichen", "blue_vine", "twisting_vines"})
+        if (k.find(s) != std::string::npos) { v[i] = 1; break; }
+    }
+    return v;
+  }();
+  return id < kind.size() ? kind[id] : 0;
+}
 static float landColTop(const MeshCtx& c, int x, int y, int z) {
   auto D = [&](int ay) { return c.inside(ay) ? c.in.dens[MeshInput::idx(x, ay, z)] : LAND_OPEN; };
   auto cross = [](i8 in, i8 out) { const float fa = std::clamp(landDecode(in), -1.f, 1.f), fb = std::clamp(landDecode(out), -1.f, 1.f); return fa / (fa - fb); };
@@ -1017,6 +1033,49 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       const u8 rt = c.R.tRender[id], sk = c.R.tShape[id];
       // (not what hangs from a ceiling: a vine, a lantern on its chain. They'd slide down onto the land under them)
       if (bhas(id, BF::Hangs) || hangingLantern(id, c.metaAt(x, y, z))) return;
+      // what grows on whatever surface it's on (vines, lichen, crystals, coral fans): out of the land's surface where it is,
+      // a cave wall or a slope as much as a floor: turned to stand along the surface's normal (a vine's panel laid flat
+      // on it), its foot on it. (Seated only on land under them, on a wall they stood out from it, a vine a cell off)
+      if (const int hug = surfaceGrower(id)) {
+        auto F = [&](int ax, int ay, int az) {
+          if (ax < -1 || ax > 16 || az < -1 || az > 16 || ay < MeshInput::Y0 || ay > 16) return 1.f;
+          const i8 v = in.dens[MeshInput::idx(ax, ay, az)];
+          return v == LAND_CUBE ? -0.5f : std::clamp(landDecode(v), -1.f, 1.f);
+        };
+        vec3 g(F(x + 1, y, z) - F(x - 1, y, z), F(x, y + 1, z) - F(x, y - 1, z), F(x, y, z + 1) - F(x, y, z - 1));
+        if (glm::dot(g, g) < 0.04f) return;   // (no land round it: as it is)
+        const vec3 n = glm::normalize(g);    // (out of the land)
+        const float d = std::clamp(F(x, y, z), 0.f, 1.f);
+        const vec3 P = vec3(x + 0.5f, y + 0.5f, z + 0.5f) - n * d + n * 0.03f;   // (the surface, a hair out)
+        // the axis it grows along as drawn: up for a plant; out of its wall for a vine's panel
+        vec3 a(0, 1, 0), pivot(x + 0.5f, y, z + 0.5f);
+        if (hug == 2) {
+          const int f = c.metaAt(x, y, z) & 3;
+          a = -vec3((float)DIRX[f], 0.f, (float)DIRZ[f]);
+          vec3 lo(1e9f), hi(-1e9f);
+          for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
+            const ChunkVertex& v = (*lists[l])[i];
+            const vec3 p((float)(v.a & 16383u) / 256.f - 16.f, (float)((v.a >> 14) & 16383u) / 256.f - 16.f, (float)(v.b & 16383u) / 256.f - 16.f);
+            lo = glm::min(lo, p); hi = glm::max(hi, p);
+          }
+          if (lo.x > hi.x) return;
+          pivot = (lo + hi) * 0.5f;
+        }
+        // the turn taking a to n (about their cross; none or half a turn when they line up)
+        const vec3 ax = glm::cross(a, n); const float s = glm::length(ax), cth = glm::dot(a, n);
+        mat3 Rm(1.f);
+        if (s > 1e-4f) { const vec3 k = ax / s; const mat3 K(0, k.z, -k.y, -k.z, 0, k.x, k.y, -k.x, 0); Rm = mat3(1.f) + s * K + (1 - cth) * (K * K); }
+        else if (cth < 0) Rm = mat3(1, 0, 0, 0, -1, 0, 0, 0, -1);
+        auto enc = [](float p) { return (u32)std::clamp((int)std::lround((p + 16.f) * 256.f), 0, 16383); };
+        for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
+          ChunkVertex& v = (*lists[l])[i];
+          const vec3 p((float)(v.a & 16383u) / 256.f - 16.f, (float)((v.a >> 14) & 16383u) / 256.f - 16.f, (float)(v.b & 16383u) / 256.f - 16.f);
+          const vec3 q = P + Rm * (p - pivot);
+          v.a = (v.a & ~(16383u | (16383u << 14) | (7u << 28))) | enc(q.x) | (enc(q.y) << 14) | ((u32)NORMAL_NONE << 28) | (1u << 31);
+          v.b = (v.b & ~16383u) | enc(q.z);
+        }
+        return;
+      }
       // (a button on the floor: a small rock set on the ground. Others held by a wall or a ceiling stay where they are)
       const bool floorButton = sk == ShapeKind::Button && (c.metaAt(x, y, z) & 7) == 0;
       const bool plant = rt == (u8)Render::Cross, sheet = sk == ShapeKind::Layer || sk == ShapeKind::Carpet || sk == ShapeKind::Petals;

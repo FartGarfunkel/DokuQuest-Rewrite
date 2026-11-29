@@ -132,7 +132,9 @@ vec3 rgbCombine(vec3 sun31, vec3 block31) {
   return max(curveBrightness(min(q, vec3(31.0)) / 31.0), vec3(uMinLight));
 }
 // A carried light, in the same 0..31 units: level*17 is the byte, one step of 8 per block.
-vec3 dynBlock31(vec3 pos, vec3 n) {
+// faceMin: the least a face turned away from the light still takes (0 for the world's faces; a character's own carried
+// light is inside its body, so its every face is turned away from it: they took none and the holder stood black)
+vec3 dynBlock31(vec3 pos, vec3 n, float faceMin) {
   vec3 acc = vec3(0.0);
   for (int i = 0; i < 8; i++) {
     if (i >= uDynN) break;
@@ -140,11 +142,12 @@ vec3 dynBlock31(vec3 pos, vec3 n) {
     float l = length(d);
     float raw = uDyn[i].w * 17.0 - l * 8.0;
     if (raw <= 0.0) continue;
-    float face = clamp(dot(n, d / max(l, 0.001)) * 2.0 + 0.6, 0.0, 1.0);
+    float face = max(clamp(dot(n, d / max(l, 0.001)) * 2.0 + 0.6, 0.0, 1.0), faceMin);
     acc = max(acc, vec3((raw / 8.0) * face) * uDynColor[i]);
   }
   return acc;
 }
+vec3 dynBlock31(vec3 pos, vec3 n) { return dynBlock31(pos, n, 0.0); }
 vec3 lighting(float sky, float block, bool emissive) {
   if (emissive) return vec3(1.0);
   return rgbCombine(vec3(sky * 31.0), vec3(block * 31.0) * uBlockLightColor);
@@ -164,7 +167,7 @@ vec3 lightingAt(float sky, float block, bool emissive, vec3 rel, vec3 n) {
   // Entities and particles only have a 0..1 nibble. The volume tints that gray. Terrain carries its own RGB
   // and does not sample the volume (that would paint the colour a second time).
   vec3 block31 = vec3(block * 31.0) * col;
-  if (uDynN > 0) block31 = max(block31, dynBlock31(rel, n));
+  if (uDynN > 0) block31 = max(block31, dynBlock31(rel, n, 0.75));   // (a character holding a light is lit by it all round)
   return rgbCombine(vec3(sky * 31.0), block31);
 }
 // the sky behind something seen along dir (sky.glsl's zenith-horizon gradient and the sun's glow round a low sun; looking down,
