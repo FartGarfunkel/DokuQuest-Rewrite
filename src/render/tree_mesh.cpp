@@ -39,6 +39,7 @@ Frame frameOf(ivec3 d) {
 
 struct WoodDraw {
   MeshCtx& c; std::vector<ChunkVertex>& d; int side, end; float sky, bl; u8 mat;
+  float capShade = 0;   // an end's shade whichever way it faces (a felled tree's cut end, turned up as it falls); 0: by its facing
   float shadeOf(vec3 n) const { return std::clamp((n.y >= 0 ? 0.8f + 0.2f * n.y : 0.8f + 0.3f * n.y) - 0.12f * std::fabs(n.x), 0.4f, 1.f); }
   void quadOut(MV v[4], vec3 outward, int tile) {
     const vec3 n = glm::cross(v[1].p - v[0].p, v[2].p - v[0].p);
@@ -64,7 +65,7 @@ struct WoodDraw {
       quadOut(q, out, side);
     }
     auto cap = [&](const vec3* R, vec3 ctr, vec3 outward) {   // the ring's face as quads (a fan of pairs)
-      const float sh = shadeOf(glm::normalize(outward));
+      const float sh = capShade > 0 ? capShade : shadeOf(glm::normalize(outward));
       for (int k = 1; k + 1 < sides; k += 2) {
         const vec3 p1 = R[k], p2 = R[k + 1], p3 = R[(k + 2) % sides];
         auto uv = [&](vec3 p) { const vec3 o = p - ctr; return vec2(0.5f + glm::dot(o, f.u), 0.5f + glm::dot(o, f.v)); };
@@ -113,7 +114,7 @@ bool emitTreeWood(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, in
   // so the limb rounds the corner instead of turning square (its pieces drawn as square frames)
   if (nj == 2 && joins[0] + joins[1] != ivec3(0)) ctr += ((vec3(joins[0]) + vec3(joins[1])) * 0.25f) * 0.8f;
   // the foot: on what it stands on (no wood under it), down to it — to the land's surface on a Smooth world's land
-  bool foot = false; float footY = (float)y;
+  bool foot = false, cut = false; float footY = (float)y;
   if (!woodFace(c, x, y - 1, z)) {
     const BlockId dn = c.at(x, y - 1, z);
     const i8 dd = c.inside(y - 1) ? c.in.dens[MeshInput::idx(x, y - 1, z)] : 0, dh = c.in.dens[MeshInput::idx(x, y, z)];
@@ -121,6 +122,8 @@ bool emitTreeWood(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, in
       const float fa = std::clamp(landDecode(dd), -1.f, 1.f), fb = std::clamp(landDecode(dh > 0 ? dh : (i8)1), -1.f, 1.f);
       foot = true; footY = y - 0.5f + fa / (fa - fb) - 1.f / 64;
     } else if (dn && R.tSolid[dn] && !R.tLeaves[dn] && !R.tLiquid[dn]) foot = true;
+    // a felled tree's (render/felled_mesh.h): its foot as it stood, though nothing is under it now; end grain under it
+    for (auto& [fi, drop] : c.in.feet) if (fi == MeshInput::idx(x, y, z)) { foot = cut = true; footY = (float)y - drop; }
   }
   const int sides = r >= 0.2f ? 8 : 6;
   for (int i = 0; i < nj; i++) {
@@ -138,7 +141,8 @@ bool emitTreeWood(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, in
   if (foot) {   // down to the ground, a little flared
     const Frame f = frameOf(ivec3(0, 1, 0));
     const vec3 base(ctr.x, footY, ctr.z);
-    W.tube(ctr + vec3(0, r * 0.6f, 0), r, base, std::min(0.5f, r * 1.15f), f, sides, nj == 0, false);
+    if (cut) W.capShade = 0.8f;
+    W.tube(ctr + vec3(0, r * 0.6f, 0), r, base, std::min(0.5f, r * 1.15f), f, sides, nj == 0, cut);
   } else if (nj == 0) {   // a lone twig: a short stub, end grain both ends
     const Frame f = frameOf(ivec3(0, 1, 0));
     W.tube(ctr - vec3(0, 0.3f, 0), r, ctr + vec3(0, 0.3f, 0), r * 0.8f, f, sides, true, true);

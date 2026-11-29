@@ -809,12 +809,12 @@ void WorldRenderer::looseFree(u32 id) {
   loose.erase(it);
 }
 
-void WorldRenderer::drawLoose(const FrameCtx& f, int pass, u32 id, const mat4& model) {
+void WorldRenderer::drawLoose(const FrameCtx& f, int pass, u32 id, const mat4& model, bool tipped) {
   auto it = loose.find(id);
   if (it == loose.end() || !it->second.nq[pass] || !w) return;
   bindPass(f, pass);
   if (pass == 2) shader.set("uTransPart", 0);
-  shader.set("uUseModel", 1); shader.set("uModel", model);
+  shader.set("uUseModel", tipped ? 2 : 1); shader.set("uModel", model);
   u32 first = 0; for (int i = 0; i < pass; i++) first += it->second.nq[i] * 4;
   glBindVertexArray(it->second.vao);
   glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)(it->second.nq[pass] * 6), GL_UNSIGNED_INT, nullptr, (GLint)first);

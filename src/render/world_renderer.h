@@ -25,11 +25,12 @@ public:
   void drawOpaque(const FrameCtx& f);
   void drawCutout(const FrameCtx& f);
   void drawTranslucent(const FrameCtx& f);
-  // loose meshes (render/moving_layer.cpp: a moving piece): meshed once like a section, drawn with a model matrix that
-  // takes its section-local vertices to camera-relative space; 0 = none
+  // loose meshes (render/moving_layer.cpp: a moving piece; render/felled_layer.cpp: a felled tree): meshed once like a
+  // section, drawn with a model matrix that takes its section-local vertices to camera-relative space; 0 = none.
+  // tipped: the matrix tips it off the block axes (a tree falling), so it keeps the shade it was meshed with
   u32 looseBuild(const MeshInput& in);
   void looseFree(u32 id);
-  void drawLoose(const FrameCtx& f, int pass, u32 id, const mat4& model);
+  void drawLoose(const FrameCtx& f, int pass, u32 id, const mat4& model, bool tipped = false);
   void reloadShaders();
   void remeshAll();
   void setTiles(const TileSet& ts);          // the plant builder's copy of the tiles (+ remesh)

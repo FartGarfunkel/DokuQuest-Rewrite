@@ -6,6 +6,8 @@
 #include "render/land_mesh.h"
 #include "render/mesher.h"
 #include "render/tree_mesh.h"
+#include "render/felled_mesh.h"
+#include "sim/felled.h"
 #include "render/distant.h"
 #include "gen/generator.h"
 #include "sim/dyntree.h"
@@ -479,6 +481,77 @@ int main(int argc, char** argv) {
         const float land = ly + 0.25f;
         check(drew && std::fabs(lowY - land) < 1.f / 16, strFormat("on Smooth land a trunk's foot reaches down to the land's surface (%.3f, the land %.3f)", lowY, land));
       }
+    }
+    printf("[a felled tree falls as it stood]\n");
+    {
+      World& w = cl->world();
+      const BlockId BR = R.blockId("oak_branch"), LV = R.blockId("leaves");
+      for (int x = 9; x <= 19; x++) for (int z = 0; z <= 15; z++) for (int y = Y + 1; y <= Y + 12; y++) w.setBlock(x, y, z, AIR);
+      // a little grown tree on the floor, over a chunk's edge and a section's top: a trunk a whole block thick at its foot,
+      // a limb joined across an edge, leaves round both tips
+      std::vector<std::array<int, 4>> logs, leaves;
+      const int TR[8] = {8, 6, 5, 4, 3, 2, 2, 1};
+      for (int i = 0; i < 8; i++) { w.setBlock(15, Y + 1 + i, 8, BR, branchMetaOf(TR[i])); logs.push_back({15, Y + 1 + i, 8, (int)BR}); }
+      w.setBlock(16, Y + 6, 8, BR, branchMetaOf(2)); logs.push_back({16, Y + 6, 8, (int)BR});
+      for (const ivec3 l : {ivec3(15, Y + 9, 8), ivec3(14, Y + 8, 8), ivec3(16, Y + 8, 8), ivec3(15, Y + 8, 7), ivec3(15, Y + 8, 9), ivec3(17, Y + 6, 8), ivec3(16, Y + 7, 8), ivec3(16, Y + 6, 9)}) {
+        w.setBlock(l.x, l.y, l.z, LV); leaves.push_back({l.x, l.y, l.z, (int)LV});
+      }
+      using Q = std::tuple<int, int, int>;
+      struct Got { std::multiset<Q> wood, leaf; int cards = 0, cubes = 0, corner = 0, cap = 0; float lowY = 1e9f; };
+      const float floorY = (float)(Y + 1);
+      auto take = [&](const MeshOutput& o, vec3 org, Got& g) {
+        auto P = [&](const ChunkVertex& v) { return org + vec3((float)(v.a & 16383u) / 256.f - 16.f, (float)((v.a >> 14) & 16383u) / 256.f - 16.f, (float)(v.b & 16383u) / 256.f - 16.f); };
+        auto key = [](vec3 p) { return Q((int)std::lround(p.x * 256), (int)std::lround(p.y * 256), (int)std::lround(p.z * 256)); };
+        for (size_t i = 0; i + 3 < o.opaque.size(); i += 4) {
+          int low = 0;
+          for (int k = 0; k < 4; k++) {
+            const vec3 p = P(o.opaque[i + k]);
+            if (p.y > floorY + 0.01f) g.wood.insert(key(p)); else if (p.y > floorY - 0.01f) low++;   // (over the floor: the tree alone)
+            g.lowY = std::min(g.lowY, p.y);
+            if (p.y > floorY - 0.01f && p.y < floorY + 1.01f && (std::fabs(p.x - 15.f) < 0.01f || std::fabs(p.x - 16.f) < 0.01f) && (std::fabs(p.z - 8.f) < 0.01f || std::fabs(p.z - 9.f) < 0.01f)) g.corner++;
+          }
+          if (low == 4) g.cap++;   // (a quad flat on the floor's level)
+        }
+        for (auto& v : o.cutout) { g.leaf.insert(key(P(v))); (((v.a >> 28) & 7u) == (u32)NORMAL_NONE ? g.cards : g.cubes)++; }
+      };
+      auto standing = [&](int foliage) {
+        Got g;
+        for (int cx = 0; cx <= 1; cx++) for (int sy = ((Y & 255) >> 4); sy <= ((Y & 255) >> 4) + 1; sy++) {
+          auto in = std::make_unique<MeshInput>();
+          gatherMeshInput(w, SectionKey{DIM_OVERWORLD, cx, sy, 0}, *in);
+          if (in->empty) continue;
+          MeshOutput o; MesherOptions opt; opt.greedy = false; opt.foliage = (u8)foliage; buildSectionMesh(*in, o, opt);
+          take(o, in->origin(), g);
+        }
+        return g;
+      };
+      const Got s2 = standing(2), s0 = standing(0);
+      // felled: its records, the blocks out of the world, the mesh built from the records alone
+      const ivec3 stump(15, Y + 1, 8);
+      const std::vector<FelledBlock> fb = felledBlocks(w, logs, leaves);
+      Entity* ft = spawnFallingTree(*cl, w.realm, fb, stump, 0.f, {});
+      const json bl = ft ? ft->data.value("blocks", json::array()) : json::array();
+      if (ft) ft->removed = true;
+      for (auto& l : logs) w.setBlock(l[0], l[1], l[2], AIR);
+      for (auto& l : leaves) w.setBlock(l[0], l[1], l[2], AIR);
+      int pieces = 0;
+      auto felled = [&](int foliage) {
+        Got g; pieces = 0;
+        felledMeshInputs(felledCells(bl, stump), &w, [&](ivec3 corner, const MeshInput& in) {
+          MeshOutput o; MesherOptions opt; opt.greedy = false; opt.foliage = (u8)foliage; buildSectionMesh(in, o, opt);
+          take(o, vec3(corner), g); pieces++;
+          if (!o.land.empty()) g.corner += 1000;   // (no land in it)
+        });
+        return g;
+      };
+      const Got f2 = felled(2);
+      check(bl.size() == logs.size() + leaves.size() && pieces >= 3, strFormat("a felled tree's records are meshed a section at a time (%zu records, %d pieces)", bl.size(), pieces));
+      check(!f2.wood.empty() && f2.corner == 0, strFormat("  its wood comes out round: nothing on the corners of its trunk's cell (%zu corners of wood, %d there)", f2.wood.size(), f2.corner));
+      check(!s2.wood.empty() && f2.wood == s2.wood, strFormat("  the same wood as it stood, joins and all (%zu corners felled, %zu standing)", f2.wood.size(), s2.wood.size()));
+      check(std::fabs(f2.lowY - floorY) < 0.01f && f2.cap >= 1, strFormat("  its foot as it stood on the floor, end grain under it now (lowest %.3f of %.0f, %d quads under)", f2.lowY, floorY, f2.cap));
+      check(f2.cards > 0 && f2.cubes == 0 && f2.leaf == s2.leaf, strFormat("  its leaves the same leafy cards (%d corners of cards felled, %d standing)", f2.cards, s2.cards));
+      const Got f0 = felled(0);
+      check(f0.cards == 0 && f0.cubes > 0 && f0.leaf == s0.leaf && f0.wood == s0.wood, strFormat("  at Low foliage its leaves the same cubes (%d corners felled, %d standing)", f0.cubes, s0.cubes));
     }
     printf("[3D foliage]\n");
     {

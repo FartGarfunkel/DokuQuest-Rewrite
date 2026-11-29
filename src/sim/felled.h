@@ -8,7 +8,7 @@
 namespace dq {
 class Level;
 // a felled tree tips over around its stump, then breaks up; its drops come down at the stump (where it was chopped)
-struct FelledBlock { ivec3 p; BlockId id; u8 radius = 0; };   // radius: a growing tree's branch's (sim/dyntree.h), 0 a whole block
+struct FelledBlock { ivec3 p; BlockId id; u8 radius = 0; u8 meta = 0; };   // radius: a growing tree's branch's (sim/dyntree.h), 0 a whole block; meta: as it stood (a log's lie)
 // a felled tree's blocks as they stand in the world (each branch with its thickness): its logs, then its leaves up to `cap` in all
 std::vector<FelledBlock> felledBlocks(const class World& w, const std::vector<std::array<int, 4>>& logs, const std::vector<std::array<int, 4>>& leaves, size_t cap = 360);
 Entity* spawnFallingTree(Level& lv, int realm, const std::vector<FelledBlock>& blocks, ivec3 stump, float dirYaw, const std::vector<ItemStack>& drops);
