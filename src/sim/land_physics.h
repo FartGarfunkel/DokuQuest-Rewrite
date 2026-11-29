@@ -20,9 +20,18 @@ bool landRayHit(const World& w, glm::dvec3 o, glm::dvec3 d, double t0, double t1
 float landSurfaceBelow(const World& w, float x, float y, float z, float depth = 3.f);
 // the height of the land's underside over (x, z) at or above y, looking up at most `height` blocks; +INFINITY if none
 float landSurfaceAbove(const World& w, float x, float y, float z, float height = 3.f);
+// the ground a foot is planted on at (x, z): the highest top there within 0.6 of the feet (a block's box, or in a Smooth
+// world the land), as a height over (or under) feetY; -0.6 if there's none that near
+float landFootingAt(const World& w, float x, float feetY, float z);
 // the block an entity stands on: in a Smooth world the land cell whose top is under its feet (that top can be up to half a
 // block into the cell over it), else the cell just under the feet
 BlockId groundUnder(const World& w, vec3 feet, ivec3* cell = nullptr, float below = 0.05f);   // below: how far under the feet a Classic world looks
+
+// room for a body h tall at (x, y, z) in a Smooth world's land: its middle clear from knee height to its top (a slope's
+// side by its feet is no ceiling). Classic worlds: always
+bool landHeadroom(const World& w, double x, double y, double z, double h);
+// any of the body's sides or its middle in the land, from `low` over its feet to its top (Classic worlds: never)
+bool landBodyHit(const World& w, double x, double y, double z, double hw, double h, double low);
 
 // After a step of the box sweep: the body (centre x, z; feet y; half-width hw; height h) against the land. `from`: where the
 // step started. step: how high it may step up; grounded: it was on the ground (it keeps to a slope going down). Moves the

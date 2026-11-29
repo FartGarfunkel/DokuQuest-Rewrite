@@ -4,6 +4,7 @@
 #include "sim/player.h"
 #include "sim/skilltree.h"
 #include "sim/land_physics.h"
+#include "world/land.h"
 #include "sim/balance.h"
 #include "sim/attack_moves.h"
 #include "sim/inventory.h"
@@ -52,7 +53,18 @@ static float blockTopAt(const World& w, int x, int y, int z, BlockId id) {
   float m = 0; for (auto& b : bs) m = std::max(m, b.y1 / 16.f);
   return m;
 }
+// (a Smooth world's land has no boxes: sim/land_physics.h. Room for the body is asked of the blocks and of the land)
+static bool noRoomToStand(const World& w, const Player& p) {
+  return collides(w, p.pos.x - p.w, p.pos.y, p.pos.z - p.w, p.pos.x + p.w, p.pos.y + PLAYER_H, p.pos.z + p.w) || !landHeadroom(w, p.pos.x, p.pos.y, p.pos.z, PLAYER_H);
+}
 bool ledgeSurface(const World& w, int x, int cy, int z, float& surf) {
+  if (w.smooth && landInside(w.getDens(x, cy, z))) {
+    // a land cell: its ledge is the land's own top over its middle (none if the land goes on up over it)
+    const float t = landSurfaceBelow(w, x + 0.5f, cy + 1.5f, z + 0.5f, 1.5f);
+    if (!(t > cy + 0.25f)) return false;
+    surf = t;
+    return true;
+  }
   BlockId id = w.getBlockPhys(x, cy, z);
   if (!reg().tSolid[id] || bhas(id, BF::Scaffold)) return false;
   float h = blockTopAt(w, x, cy, z, id);
@@ -67,7 +79,7 @@ bool ledgeSurface(const World& w, int x, int cy, int z, float& surf) {
 }
 bool ledgeRoom(const World& w, int bx, int bz, float s, float halfW) {
   double r = halfW - 0.01;
-  return !collides(w, bx + 0.5 - r, s + 0.02, bz + 0.5 - r, bx + 0.5 + r, s + PLAYER_H, bz + 0.5 + r);
+  return !collides(w, bx + 0.5 - r, s + 0.02, bz + 0.5 - r, bx + 0.5 + r, s + PLAYER_H, bz + 0.5 + r) && !landBodyHit(w, bx + 0.5, s + 0.02, bz + 0.5, r, PLAYER_H, 0.35);
 }
 
 // ---- movement -----------------------------------------------------------------------------------
@@ -85,7 +97,7 @@ MoveInfo Player::climbStep(const World& wd, float dt) {
   if (k >= 1) {
     float ty = C.to.y;
     climb.reset(); pos.y = ty; onGround = true;
-    if (collides(wd, pos.x - w, pos.y, pos.z - w, pos.x + w, pos.y + PLAYER_H, pos.z + w)) { crawling = true; h = SWIM_H; eye = SWIM_EYE; }
+    if (noRoomToStand(wd, *this)) { crawling = true; h = SWIM_H; eye = SWIM_EYE; }
   }
   return {0, k >= 1};
 }
@@ -124,7 +136,7 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
   if (inWater && !flying && !sneaking && inp.sprint && inp.mz < -0.3f && (c.eyeWater || swimming)) swimming = true;
   else if (swimming && (!inWater || inp.mz > -0.2f || flying)) {
     swimming = false;
-    if (collides(wd, pos.x - w, pos.y, pos.z - w, pos.x + w, pos.y + PLAYER_H, pos.z + w)) crawling = true;   // no room to stand up
+    if (noRoomToStand(wd, *this)) crawling = true;   // no room to stand up
   }
   // crawl when you ask to, or sneak into a gap one block high
   if (crawlWant && onGround && !inWater && !flying) crawling = true;
@@ -132,10 +144,18 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
     float s0 = std::sin(yaw), c0 = std::cos(yaw);
     float dx = c0 * inp.mx + s0 * inp.mz, dz = -s0 * inp.mx + c0 * inp.mz, dl = std::hypot(dx, dz); if (dl == 0) dl = 1;
     int ax = ifloor(pos.x + dx / dl * (w + 0.35f)), az = ifloor(pos.z + dz / dl * (w + 0.35f)), fy = ifloor(pos.y + 0.05f);
+    if (wd.smooth) {
+      // a Smooth world: a gap in the land too low to stand in and high enough to crawl; a block over the way as ever, but
+      // not leaves (you push through those standing)
+      const double hx = pos.x + dx / dl * (w + 0.35f), hz = pos.z + dz / dl * (w + 0.35f);
+      const BlockId over = wd.getBlockPhys(ax, fy + 1, az);
+      const bool gap = (!R.tSolid[wd.getBlockPhys(ax, fy, az)] || landInside(wd.getDens(ax, fy, az))) && R.tSolid[over] && !bhas(over, BF::IsLeaves) && !landInside(wd.getDens(ax, fy + 1, az));
+      if (gap || (!landHeadroom(wd, hx, pos.y, hz, PLAYER_H) && landHeadroom(wd, hx, pos.y, hz, SWIM_H) && !landInsideAt(wd, (float)hx, pos.y + 0.3f, (float)hz))) { crawling = true; crawlHold = 0.5f; }
+    } else
     if (!R.tSolid[wd.getBlockPhys(ax, fy, az)] && R.tSolid[wd.getBlockPhys(ax, fy + 1, az)]) { crawling = true; crawlHold = 0.5f; }
   }
   if (crawlHold > 0) crawlHold -= dt;
-  if (crawling && !swimming && !crawlWant && !(crawlHold > 0) && !collides(wd, pos.x - w, pos.y, pos.z - w, pos.x + w, pos.y + PLAYER_H, pos.z + w)) crawling = false;
+  if (crawling && !swimming && !crawlWant && !(crawlHold > 0) && !noRoomToStand(wd, *this)) crawling = false;
   h = swimming || crawling ? SWIM_H : PLAYER_H;
   float speed = flying ? (inp.sprint ? 18.f : 10.f) : sneaking ? SNEAK : (inp.sprint && inp.mz < -0.3f && !opts.noSprint ? SPRINT : WALK);
   if (flying) sneaking = false;
@@ -238,7 +258,7 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
     }
   }
   if (spikeOverlap(wd, *this)) { if (sneaking) vel.y = 0; else vel = vec3(0); }
-  float ox = pos.x, oz = pos.z, vyBefore = vel.y;
+  float ox = pos.x, oy = pos.y, oz = pos.z, vyBefore = vel.y;
   bool wasGround = onGround;
   // a moment after stepping off a little lip you can still step over the next one
   airStep = !onGround && !flying && !inWater && !inLava && !c.ladder && vel.y <= 0.5f && airT < 0.25f ? 0.26f : 0.f;
@@ -273,6 +293,7 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
       if (!ledgeRoom(wd, bx, bz, S, w)) continue;
       float hy = S - 1.75f; double ww = w - 0.01;
       if (collides(wd, pos.x - ww, std::min(pos.y, hy) + 0.001, pos.z - ww, pos.x + ww, S + PLAYER_H, pos.z + ww)) continue;
+      if (landBodyHit(wd, pos.x, hy, pos.z, ww, PLAYER_H, 0.05)) continue;   // (a Smooth world: hung on a slope the body would be in the land)
       LedgeHang H; H.bx = bx; H.bz = bz; H.cy = cy; H.surf = S; H.dx = dx; H.dz = dz; H.x = pos.x; H.z = pos.z; H.water = inWater;
       hang = H;
       vel = vec3(0); pos.y = hy; hasFallStart = false; justGrabbed = true;
@@ -281,7 +302,12 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
   }
   // sneaking keeps you from walking off edges
   if (sneaking && wasGround && vel.y <= 0) {
-    auto supported = [&](float x, float z) { return collides(wd, x - w + 0.05, pos.y - 0.6, z - w + 0.05, x + w - 0.05, pos.y - 0.01, z + w - 0.05); };
+    // (a Smooth world's land has no boxes: there it is the land's top under your middle, no more than a step down. Without
+    // it every sneaking step on the land was taken back: you could not move)
+    auto supported = [&](float x, float z) {
+      return collides(wd, x - w + 0.05, pos.y - 0.6, z - w + 0.05, x + w - 0.05, pos.y - 0.01, z + w - 0.05)
+          || (wd.smooth && landSurfaceBelow(wd, x, std::max(pos.y, oy) + 0.05f, z, 0.7f) > -INFINITY);
+    };
     // the half-reverted spot is checked against walls too (it was never swept): never end up inside a block
     auto clear = [&](float x, float z) { return !collides(wd, x - w, pos.y + 0.01, z - w, x + w, pos.y + h, z + w); };
     if (!supported(pos.x, pos.z)) {
@@ -289,6 +315,8 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
       else if (supported(pos.x, oz) && clear(pos.x, oz)) pos.z = oz;
       else { pos.x = ox; pos.z = oz; }
       onGround = true; vel.y = 0;
+      // (back on the land's top there: the step off it had begun to fall, and held at the edge you sank a little every tick)
+      if (wd.smooth) { const float g = landSurfaceBelow(wd, pos.x, std::max(pos.y, oy) + 0.05f, pos.z, 0.7f); if (g > pos.y) pos.y = g; }
     }
   }
   eye = swimming || crawling ? SWIM_EYE : sneaking ? EYE_SNEAK : EYE;
