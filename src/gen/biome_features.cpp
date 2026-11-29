@@ -410,7 +410,11 @@ int BiomeFeatures::parseConf(const json& j) {
   else if (tt == "simple_random_selector") { C.t = F_SIMPLESELECT; for (auto& e : g["features"]) C.kids.push_back(parsePlaced(e)); }
   else if (tt == "random_boolean_selector") { C.t = F_BOOL; C.a = parsePlaced(g["feature_true"]); C.b = parsePlaced(g["feature_false"]); }
   else if (tt == "block_column") {
-    C.t = F_COLUMN; C.flag = g.value("direction", std::string("up")) != "down"; C.pred = parsePred(g["allowed_placement"]); C.h = g.value("prioritize_tip", false) ? 1.f : 0.f;
+    const std::string dir = g.value("direction", std::string("up"));
+    C.t = F_COLUMN; C.flag = dir != "down"; C.pred = parsePred(g["allowed_placement"]); C.h = g.value("prioritize_tip", false) ? 1.f : 0.f;
+    // the way it's laid: 0 up, 1 down, 2 north, 3 south, 4 west, 5 east (before terrain 28 every column went up or down:
+    // a pumpkin laid east of its stem was stacked on it, floating a block over the ground)
+    C.a = !C.flag ? 1 : !sideColumns_ ? 0 : dir == "north" ? 2 : dir == "south" ? 3 : dir == "west" ? 4 : dir == "east" ? 5 : 0;
     for (auto& l : g["layers"]) C.layers.push_back({parseInt(l["height"]), parseProv(l["provider"])});
   }
   else if (tt == "vegetation_patch" || tt == "waterlogged_vegetation_patch") {
@@ -487,8 +491,8 @@ int BiomeFeatures::reachOf(int f, int depth) const {   // how far from its origi
   }
 }
 
-bool BiomeFeatures::load(const fs::path& dir, const LandBiomes& biomes, u64 seed, bool groundCover) {
-  dir_ = dir; bio_ = &biomes; seed_ = seed;
+bool BiomeFeatures::load(const fs::path& dir, const LandBiomes& biomes, u64 seed, bool groundCover, bool sideColumns) {
+  dir_ = dir; bio_ = &biomes; seed_ = seed; sideColumns_ = sideColumns;
   if (auto t = readJson(dir / "block_tags.json"); t && t->is_object()) for (auto& [k, v] : t->items()) tags_[k] = v.get<std::vector<std::string>>();
   else return false;
   const Registry& R = reg();
@@ -668,19 +672,20 @@ bool BiomeFeatures::placeConf(int fi, Ctx& c, Rng& r, int x, int y, int z) const
       const int n = (int)C.layers.size(); int hs[8] = {0}, tot = 0;
       for (int i = 0; i < n && i < 8; i++) { hs[i] = sampleInt(C.layers[i].first, r); tot += hs[i]; }
       if (!tot) return false;
-      const int d = C.flag ? 1 : -1;
+      static const int DX[6] = {0, 0, 0, 0, -1, 1}, DY[6] = {1, -1, 0, 0, 0, 0}, DZ[6] = {0, 0, -1, 1, 0, 0};
+      const int w = std::clamp(C.a, 0, 5), ddx = DX[w], d = DY[w], ddz = DZ[w];
       for (int m = 0, py = y; m < tot; m++, py += d) {
-        if (!test(C.pred, c, x, py, z)) {   // (BlockColumnFeature.truncate: from the bottom, or from the tip)
+        if (!test(C.pred, c, x + m * ddx, py, z + m * ddz)) {   // (BlockColumnFeature.truncate: from the bottom, or from the tip)
           int o = tot - m;
           if (C.h > 0) { for (int q = 0; q < n && o > 0; q++) { const int k = std::min(hs[q], o); o -= k; hs[q] -= k; } }
           else { for (int q = n - 1; q >= 0 && o > 0; q--) { const int k = std::min(hs[q], o); o -= k; hs[q] -= k; } }
           break;
         }
       }
-      int py = y;
-      for (int i = 0; i < n && i < 8; i++) for (int p = 0; p < hs[i]; p++, py += d) {
-        const State s = provide(C.layers[i].second, r, x, py, z, c);
-        if (s.id != OUT) c.set(x, py, z, s.id, s.meta);
+      int py = y, px = x, pz = z;
+      for (int i = 0; i < n && i < 8; i++) for (int p = 0; p < hs[i]; p++, py += d, px += ddx, pz += ddz) {
+        const State s = provide(C.layers[i].second, r, px, py, pz, c);
+        if (s.id != OUT) c.set(px, py, pz, s.id, s.meta);
       }
       return true;
     }

@@ -67,7 +67,9 @@ bool landSeated(BlockId id) {
   if (k == ShapeKind::Layer || k == ShapeKind::Carpet || k == ShapeKind::Petals) return true;
   // a thing set on the ground that the land doesn't meet as a cube (loose stones, twigs, a lantern, bamboo, sea pickles,
   // candles): a model, or set down where aimed; not a torch (one on a wall is held there by the wall)
-  return bhas(id, BF::NeedsSupport) && (R.tRender[id] == (u8)Render::Model || freePlaceBlock(id)) && !landCubeBlock(id, 0);
+  // (a model sits on whatever's under it, held up or not: a hollow log, a sculk vein)
+  if (R.tRender[id] == (u8)Render::Model) return freePlaceBlock(id) && !landCubeBlock(id, 0);
+  return bhas(id, BF::NeedsSupport) && freePlaceBlock(id) && !landCubeBlock(id, 0);
 }
 
 } // namespace dq

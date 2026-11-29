@@ -92,6 +92,9 @@ public:
   double deepZone(int x, int z) const;          // 0..1, how far into the Deep Dark (game/deepdark.js)
   SurfaceMat surface(const OwColumn& c, int wx, int wz) const;   // the column's top/filler/under blocks
   void treesForChunk(int cx, int cz, std::vector<TreeSpec>& out) const;
+  // how many trees a chunk tries and its wood's kind (the first draw of the chunk's tree dice: treesForChunk takes it the same)
+  struct ChunkWood { OwColumn mid; bool jungle = false, savanna = false, bare = false; int n = 0; };
+  ChunkWood chunkWood(int cx, int cz) const;
   bool treeGroundOk(const TreeSpec& t) const;   // would the generator plant it (soil under it)
   bool treePartsFor(const TreeSpec& t, std::vector<TreePart>& parts) const;   // its blocks as planted: true when grown (terrain 27, gen/tree_grow.h)
   const GenBlocks& blocks() const { return B; }

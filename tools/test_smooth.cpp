@@ -23,6 +23,8 @@ namespace dq { float npcStandAt(const World& w, int x, int y, int z, float bodyW
 #include "common/fs.h"
 #include "gen/structures.h"
 #include "gen/structures_api.h"
+#include "gen/overworld.h"
+#include "gen/trees.h"
 #include <cstring>
 #include <cstdio>
 #include <cmath>
@@ -614,6 +616,32 @@ int main(int argc, char** argv) {
     cl->close();
   }
 
+  if (const char* pr = std::getenv("DQ_REST_PROBE")) {   // (debugging: "seed,x,z,r,key"; what's under each block of that key, Smooth, terrain 28)
+    long long seed = 0; int px = 0, pz = 0, rr = 4; char key[64] = {0};
+    std::sscanf(pr, "%lld,%d,%d,%d,%63s", &seed, &px, &pz, &rr, key);
+    WorldGenOptions o; o.seed = seed; o.genVersion = 28; o.smooth = std::getenv("DQ_REST_CLASSIC") == nullptr; WorldGen g(o);
+    const Registry& R = reg(); int shown = 0;
+    for (int cx = (px >> 4) - rr; cx <= (px >> 4) + rr; cx++) for (int cz = (pz >> 4) - rr; cz <= (pz >> 4) + rr; cz++) {
+      Chunk ch(DIM_OVERWORLD, cx, cz); g.forDim(DIM_OVERWORLD)->generateChunk(ch);
+      for (int y = 1; y < DIM_H - 1; y++) for (int z = 1; z < 15; z++) for (int x = 1; x < 15; x++) {
+        const BlockId id = ch.get(x, y, z); if (!id || R.block(id).key.find(key) == std::string::npos || shown >= 30) continue;
+        auto top = [&](int ax, int az) {   // the land's top in column (ax, az) round this floor, from the floor (NaN none)
+          for (int yy = y + 1; yy >= y - 3; yy--) { const i8 a = ch.dens(ax, yy - 1, az), b = ch.dens(ax, yy, az);
+            if (landInside(a) && b > 0) { const float fa = std::clamp(landDecode(a), -1.f, 1.f), fb = std::clamp(landDecode(b), -1.f, 1.f); return (float)(yy - 1) + 0.5f + fa / (fa - fb) - y; } }
+          return (float)NAN; };
+        shown++;
+        { std::string col; for (int yy = y - 3; yy <= y + 2; yy++) col += " " + R.block(ch.get(x, yy, z)).key;
+          std::string nb; for (int d = 0; d < 4; d++) nb += " " + R.block(ch.get(x + DIRX[d], y, z + DIRZ[d])).key + "/" + R.block(ch.get(x + DIRX[d], y - 1, z + DIRZ[d])).key;
+          std::string in = "(no structure)"; std::vector<const StructurePlan*> ps;
+          if (const StructureIndex* si = structureIndexOf(g.forDim(DIM_OVERWORLD))) si->near(cx * 16 + x, cz * 16 + z, 0, ps);
+          for (const StructurePlan* p : ps) in = structureTypes()[p->type].key + " " + p->name;
+          printf("       column (y-3..y+2):%s ; beside (here/under):%s ; in %s\n", col.c_str(), nb.c_str(), in.c_str()); }
+        printf("     (%s at %d,%d,%d: under %s dens %d, here dens %d; the land round it from its floor: %.2f %.2f %.2f %.2f)\n", R.block(id).key.c_str(), cx * 16 + x, y + dimBase(DIM_OVERWORLD), cz * 16 + z,
+               R.block(ch.get(x, y - 1, z)).key.c_str(), (int)ch.dens(x, y - 1, z), (int)ch.dens(x, y, z), top(x + 1, z), top(x - 1, z), top(x, z + 1), top(x, z - 1));
+      }
+    }
+    return 0;
+  }
   if (const char* pr = std::getenv("DQ_LAND_PROBE")) {   // (debugging: what a chunk's cells are, by block)
     int dim = DIM_END, cx = 0, cz = 0; std::sscanf(pr, "%d,%d,%d", &dim, &cx, &cz);
     auto sl = makeLevel("Probe", true, pool, bus);
@@ -734,6 +762,39 @@ int main(int argc, char** argv) {
       }
     }
     check(stairs[0] > 0 && paths[1] > 100 && stairs[1] == 0, strFormat("a village's streets up a slope: steps of path in a cube world (%d), on Smooth land a path the land slopes (%d steps, %d path)", stairs[0], stairs[1], paths[1]));
+  }
+  {   // a pumpkin laid beside its stem (a block column laid east, west, north or south): terrain 27 stacked it on the stem, a
+      // block over the ground (the owner's floating pumpkins round Millhurst); terrain 28 lays it beside
+    int onStem[2] = {0, 0}, beside[2] = {0, 0};
+    for (int v = 0; v < 2; v++) {
+      WorldGenOptions o; o.seed = 1387298976; o.genVersion = v ? 28 : 27; WorldGen g(o);
+      const BlockId P = reg().blockId("pumpkin"), ST = reg().blockId("pumpkin_stem");
+      for (int cx = (491 >> 4) - 1; cx <= (491 >> 4) + 1; cx++) for (int cz = (-122 >> 4) - 1; cz <= (-122 >> 4) + 1; cz++) {
+        Chunk ch(DIM_OVERWORLD, cx, cz); g.forDim(DIM_OVERWORLD)->generateChunk(ch);
+        for (int y = 1; y < DIM_H; y++) for (int z = 1; z < 15; z++) for (int x = 1; x < 15; x++) {
+          if (ch.get(x, y, z) != P) continue;
+          if (ch.get(x, y - 1, z) == ST) onStem[v]++;
+          for (int d = 0; d < 4; d++) if (ch.get(x + DIRX[d], y, z + DIRZ[d]) == ST) { beside[v]++; break; }
+        }
+      }
+    }
+    {   // grown trees stand apart: two trunks closer than 3 blocks grew into one another (the birches joined like ladders)
+      int close[2] = {0, 0}, trees[2] = {0, 0};
+      for (int v = 0; v < 2; v++) {
+        WorldGenOptions o; o.seed = 1387298976; o.genVersion = v ? 28 : 27; WorldGen g(o);
+        const auto* ow = dynamic_cast<const OverworldGen*>(g.forDim(DIM_OVERWORLD));
+        if (!ow) continue;
+        std::vector<TreeSpec> all, l;
+        for (int cx = 20; cx < 36; cx++) for (int cz = -16; cz < 0; cz++) { l.clear(); ow->treesForChunk(cx, cz, l); all.insert(all.end(), l.begin(), l.end()); }
+        trees[v] = (int)all.size();
+        for (size_t i = 0; i < all.size(); i++) for (size_t j = i + 1; j < all.size(); j++) {
+          const int dx = all[i].x - all[j].x, dz = all[i].z - all[j].z;
+          if (dx * dx + dz * dz < 9) close[v]++;
+        }
+      }
+      check(close[0] > 0 && close[1] == 0 && trees[1] * 10 > trees[0] * 8, strFormat("grown trees stand at least 3 blocks apart (terrain 27 kept: %d close pairs in %d trees; terrain 28: %d in %d)", close[0], trees[0], close[1], trees[1]));
+    }
+    check(onStem[0] > 0 && onStem[1] == 0 && beside[1] > 0,strFormat("a pumpkin grows beside its stem, on the ground (terrain 27 kept as it was: %d on stems; terrain 28: %d on stems, %d beside)", onStem[0], onStem[1], beside[1]));
   }
   printf("[a long walk over generated Smooth land]\n");
   {   // roaming the real land two minutes: turning, sprinting, jumping, crawling, swimming. It never ends up inside the land

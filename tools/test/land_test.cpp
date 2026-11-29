@@ -11,6 +11,7 @@
 #include "sim/dyntree.h"
 #include "assets/tileset.h"
 #include "world/land.h"
+#include "world/light.h"
 #include "sim/level.h"
 #include "sim/events.h"
 #include "common/threadpool.h"
@@ -343,6 +344,16 @@ int main(int argc, char** argv) {
         check(std::fabs(plo - land) < 1.f / 16, strFormat("a sea pickle sits on it (%.3f)", plo));
         w.setBlock(14, Y + 2, 2, AIR); w.setBlock(14, Y + 1, 2, AIR); w.setBlock(10, Y + 1, 2, AIR);
       }
+      {   // a hollow log and a sculk vein lying in the woods (models with nothing to say they need holding up): on the land too
+        w.setBlock(14, Y + 1, 2, R.blockId("hollow_poplar_log")); w.setDens(14, Y + 1, 2, landEncode(0.25f));
+        w.setBlock(10, Y + 1, 2, R.blockId("sculk_vein")); w.setDens(10, Y + 1, 2, landEncode(0.25f));
+        MeshOutput o3; meshAt(w, o3);
+        auto low = [&](float x0) { float lo = 1e9f; for (auto* L : {&o3.opaque, &o3.cutout}) for (auto& v : *L) { const float x = (float)(v.a & 16383u) / 256.f - 16.f, z = (float)(v.b & 16383u) / 256.f - 16.f, y = (float)((v.a >> 14) & 16383u) / 256.f - 16.f;
+          if (x >= x0 && x <= x0 + 1 && z >= 2.f && z <= 3.f) lo = std::min(lo, y); } return lo; };
+        const float lg = low(14.f), vn = low(10.f);
+        check(std::fabs(lg - land) < 1.f / 16 && std::fabs(vn - land) < 1.f / 16, strFormat("a hollow log and a sculk vein lie on the land, not floating over it (%.3f, %.3f; the land %.3f)", lg, vn, land));
+        w.setBlock(14, Y + 1, 2, AIR); w.setBlock(10, Y + 1, 2, AIR);
+      }
       {   // what isn't set on the ground stays where it is: a torch over the land with air between, a vine hanging from a
           // ceiling (both slid down onto the land under them)
         for (int x = 9; x <= 11; x++) for (int z = 9; z <= 11; z++) { w.setDens(x, Y, z, landEncode(-0.75f)); w.setDens(x, Y + 1, z, landEncode(0.25f)); }
@@ -372,6 +383,14 @@ int main(int argc, char** argv) {
             boxTop += on; }
           check(boxTop == 0, strFormat("farmland on Smooth land is the land, not a box drawn over it too (%d box tops)", boxTop)); }
         w.setBlock(10, Y, 10, stone);
+        // a torch on the land lights it: the land round it takes the torch's light (owner: "torches don't show light")
+        w.setBlock(6, Y + 1, 10, R.blockId("torch"));
+        if (auto* le = w.system<LightEngine>()) for (int k = 0; k < 4000 && le->busy(); k++) le->flush(w);   // (light changes wait for the tick)
+        { MeshOutput m; meshAt(w, m); int best = 0, near = 0; const float fy = (float)((Y + 1) & 15);
+          for (auto& v : m.land) if (std::fabs(v.px - 6.5f) < 1.6f && std::fabs(v.pz - 10.5f) < 1.6f && std::fabs(v.py - fy) < 1.2f) {
+            near++; const u32 b = v.lit; best = std::max<int>(best, (int)std::max({(b >> 10) & 31u, (b >> 5) & 31u, b & 31u})); }
+          check(near > 0 && best >= 20, strFormat("a torch on Smooth land lights the land round it (block light %d of 31, %d corners; the torch cell %d, the floor cell under it %d)", best, near, w.getLight(6, Y + 1, 10) & 15, w.getLight(6, Y, 10) & 15)); }
+        w.setBlock(6, Y + 1, 10, AIR);
       }
     }
     // a lantern set a quarter block east in its cell (world/placement.h) is drawn there

@@ -58,13 +58,13 @@ OverworldGen::OverworldGen(const WorldGenOptions& o)
     static std::mutex mx; static std::map<std::tuple<i32, std::string, bool, int>, Shared> worlds;
     std::lock_guard<std::mutex> lk(mx);
     const bool q17 = o.genVersion >= 17;
-    Shared& w = worlds[{o.seed, prefix, sr, (int)q17 + (o.genVersion >= 18) + (o.genVersion >= 26) * 2}];
+    Shared& w = worlds[{o.seed, prefix, sr, (int)q17 + (o.genVersion >= 18) + (o.genVersion >= 26) * 2 + (o.genVersion >= 28) * 4}];
     if (!w.g) {
       auto ng = std::make_shared<DensityGraph>();
       if (ng->load(dataDir() / (sr ? "worldgen" : "worldgen_base"), (u64)(i64)o.seed * 0x9E3779B97F4A7C15ull + 14, prefix)) w.g = ng;
       if (w.g && sr) {
         auto nb = std::make_shared<LandBiomes>(); auto nsu = std::make_shared<LandSurface>();
-        if (nb->load(dataDir() / "worldgen", (i64)o.seed, q17, o.genVersion >= 18, o.genVersion >= 26) && nsu->load(dataDir() / "worldgen", *w.g, *nb, (u64)(i64)o.seed * 0x2545F4914F6CDD1Dull)) { w.b = nb; w.s = nsu; auto nf = std::make_shared<BiomeFeatures>(); if (nf->load(dataDir() / "worldgen", *nb, (u64)(i64)o.seed * 0xD1B54A32D192ED03ull, o.genVersion >= 26)) w.f = nf; }
+        if (nb->load(dataDir() / "worldgen", (i64)o.seed, q17, o.genVersion >= 18, o.genVersion >= 26) && nsu->load(dataDir() / "worldgen", *w.g, *nb, (u64)(i64)o.seed * 0x2545F4914F6CDD1Dull)) { w.b = nb; w.s = nsu; auto nf = std::make_shared<BiomeFeatures>(); if (nf->load(dataDir() / "worldgen", *nb, (u64)(i64)o.seed * 0xD1B54A32D192ED03ull, o.genVersion >= 26, o.genVersion >= 28)) w.f = nf; }
       }
     }
     if (w.g) {
