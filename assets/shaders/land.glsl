@@ -113,7 +113,11 @@ void main() {
   float shade = n2.x * 0.6 + n2.z * 0.8 + n2.y * (N.y > 0.0 ? 1.0 : 0.5);
   vec3 sun31 = vSun;
   if (uShadowK > 0.0) sun31 *= 1.0 - uShadowK * (1.0 - landSunShadow(vRel, N));   // in the sun's shade (trees, houses, hills)
-  vec3 c = col * shade * rgbCombine(sun31, vBlock);
+  // a carried light (a torch or lantern in hand, a glowing creature: render/dyn_light.cpp) lights the land as it does blocks
+  // (only the blocks took it: a held torch left a Smooth world's caves dark)
+  vec3 block31 = vBlock;
+  if (uDynN > 0) block31 = max(block31, dynBlock31(vRel + N * 0.25, N));
+  vec3 c = col * shade * rgbCombine(sun31, block31);
   vec3 viewVec = vRel - uCamFrac;
   c = applyFog(c, length(viewVec), viewVec);
   fragColor = vec4(DQ_GRADE(c), 1.0);
