@@ -140,6 +140,36 @@ static int survey(const std::string& folder, float ax, float az, int r, ThreadPo
   return 0;
 }
 
+// every ladder run round a point of a saved world (--survey <folder> --ladders --at x z --r n): let go at its top, a little
+// to each side of the cell's middle; does a body get to its foot?
+static int ladders(const std::string& folder, float ax, float az, int r, ThreadPool& pool, EventBus& bus) {
+  auto lv = Level::open(folder, &pool, &bus);
+  if (!lv) return 1;
+  World& w = lv->world();
+  const int B = dimBase(DIM_OVERWORLD);
+  if (!loadAround(w, vec3(ax, B + 70, az), r / 16 + 2)) { printf("the land did not load\n"); return 1; }
+  const BlockId ladder = reg().blockId("ladder");
+  int runs = 0, drops = 0, held = 0, inLand = 0;
+  for (int x = (int)ax - r; x <= (int)ax + r; x++) for (int z = (int)az - r; z <= (int)az + r; z++) for (int y = B + 250; y > B + 2; y--) {
+    if (w.getBlock(x, y, z) != ladder || w.getBlock(x, y + 1, z) == ladder) continue;
+    int foot = y; while (w.getBlock(x, foot - 1, z) == ladder) foot--;
+    if (y - foot < 3) continue;
+    runs++;
+    int land = 0; for (int d = 0; d < 4; d++) land += landInside(w.getDens(x + (d == 0) - (d == 1), y - 1, z + (d == 2) - (d == 3)));
+    inLand += land > 0;
+    for (int k = 0; k < 4; k++) {
+      Player* Q = spawnAt(*lv, vec3(x + 0.5f + ((k & 1) ? 0.15f : -0.15f), y - 0.9f, z + 0.5f + ((k & 2) ? 0.15f : -0.15f)));   // (its head just under the top of the run: whatever caps the shaft is over it)
+      for (int t = 0; t < 60 * 12 && Q->pos.y > foot + 0.3f; t++) { Q->contacts = sampleContacts(w, *Q, Q->eye); Q->move(w, PlayerInput{}, 1 / 60.f, MoveOpts{}); }
+      drops++;
+      const bool lip = Q->onGround && collides(w, Q->pos.x - 0.3, Q->pos.y - 0.05, Q->pos.z - 0.3, Q->pos.x + 0.3, Q->pos.y - 0.001, Q->pos.z + 0.3);
+      if (Q->pos.y > foot + 0.3f && !lip) { held++; if (held <= 12) printf("  held at %.2f %.2f %.2f on the ladder %d %d..%d %d (%d land cells by its top)\n", Q->pos.x, Q->pos.y, Q->pos.z, x, foot, y, z, land); }
+    }
+  }
+  printf("ladders: %d runs (%d with land beside the top), %d drops, %d held part way\n", runs, inLand, drops, held);
+  for (auto& e : lv->entities()) if (dynamic_cast<Player*>(e.get())) e->removed = true;
+  return 0;
+}
+
 // one walk traced tick by tick (--trace x y z yaw, in a --survey world)
 static int trace(const std::string& folder, vec3 at, float yaw, int ticks, ThreadPool& pool, EventBus& bus) {
   auto lv = Level::open(folder, &pool, &bus);
@@ -172,7 +202,7 @@ static int trace(const std::string& folder, vec3 at, float yaw, int ticks, Threa
 
 int main(int argc, char** argv) {
   std::string ud = (fs::temp_directory_path() / "dq-test-smooth-move").string(), surveyDir;
-  float ax = 0, az = 0; int r = 32; bool tr = false; vec3 tAt(0); float tYaw = 0; int tTicks = 60;
+  float ax = 0, az = 0; int r = 32; bool tr = false, lad = false; vec3 tAt(0); float tYaw = 0; int tTicks = 60;
   for (int i = 1; i < argc; i++) {
     const std::string a = argv[i];
     if (a == "--userdir" && i + 1 < argc) ud = argv[++i];
@@ -180,6 +210,7 @@ int main(int argc, char** argv) {
     else if (a == "--at" && i + 2 < argc) { ax = std::stof(argv[i + 1]); az = std::stof(argv[i + 2]); i += 2; }
     else if (a == "--trace" && i + 4 < argc) { tr = true; tAt = vec3(std::stof(argv[i + 1]), std::stof(argv[i + 2]), std::stof(argv[i + 3])); tYaw = std::stof(argv[i + 4]); i += 4; }
     else if (a == "--ticks" && i + 1 < argc) tTicks = std::stoi(argv[++i]);
+    else if (a == "--ladders") lad = true;
     else if (a == "--r" && i + 1 < argc) r = std::stoi(argv[++i]);
   }
   std::error_code ec;
@@ -187,6 +218,7 @@ int main(int argc, char** argv) {
   CoreOptions co; co.server = true; co.userDirOverride = ud;
   if (!initCore(co)) { printf("FAIL initCore\n"); return 1; }
   ThreadPool pool{4}; EventBus bus;
+  if (!surveyDir.empty() && lad) return ladders(surveyDir, ax, az, r, pool, bus);
   if (!surveyDir.empty() && tr) return trace(surveyDir, tAt, tYaw, tTicks, pool, bus);
   if (!surveyDir.empty()) return survey(surveyDir, ax, az, r, pool, bus);
 
@@ -369,6 +401,66 @@ int main(int argc, char** argv) {
     Player* L = spawnAt(*sl, vec3(4.5f, B + 8.05f, 3.5f));
     Walk r; walk(L, 5.f, sn, &r);
     check(!r.crawled && L->pos.z < -1.f, strFormat("sneaking in under low leaves doesn't lay you down (z %.2f, laid down %d)", L->pos.z, (int)r.crawled));
+  }
+  printf("[ladders down through the land]\n");
+  {   // flat ground, a room under it, and a ladder shaft one cell across from the top down into the room (a well, a winze)
+    const BlockId ladder = reg().blockId("ladder");
+    auto room = [](float x, float y, float z) { return std::min({2.f - std::fabs(x - 4.5f), 2.f - std::fabs(z + 2.5f), std::min(y - 4.f, 7.f - y)}); };
+    // the same, with the game's contacts each tick (the ladder is one); the lowest and highest it got
+    auto climb = [&](Player* P, float secs, PlayerInput in, Walk* out, float* lo = nullptr, float* hi = nullptr) {
+      Walk r; vec3 mark = P->pos; int since = 0;
+      for (float t = 0; t < secs; t += 1 / 60.f) {
+        P->contacts = sampleContacts(w, *P, P->eye);
+        P->move(w, in, 1 / 60.f, MoveOpts{});
+        if (glm::distance(mark, P->pos) > 0.2f) { mark = P->pos; since = 0; } else r.stall = std::max(r.stall, ++since);
+        r.hung = r.hung || P->hang || P->climb; r.crawled = r.crawled || P->crawling;
+        if (lo) *lo = std::min(*lo, P->pos.y); if (hi) *hi = std::max(*hi, P->pos.y);
+      }
+      *out = r;
+    };
+    for (int wide = 1; wide <= 2; wide++) for (int meta = 0; meta < 4; meta++) {
+      build([&](float x, float y, float z) { return std::max(y - 12.f, room(x, y, z)); });
+      for (int y = B + 4; y < B + 12; y++) for (int dx = 0; dx < wide; dx++) {
+        w.setBlock(4 + dx, y, -3, dx == 0 ? ladder : AIR, dx == 0 ? meta : 0, SetFlags::NoRemesh | SetFlags::NoNotify);
+        if (wide == 2 && dx == 1) w.setBlock(4 + dx, y, -3, AIR, 0, SetFlags::NoRemesh | SetFlags::NoNotify);
+      }
+      const std::string tag = strFormat("a ladder shaft %d across (ladder facing %d)", wide, meta);
+      // let down from its mouth, hands off: down the ladder to the room's floor
+      Player* P = spawnAt(*sl, vec3(4.5f, B + 12.3f, -2.5f));
+      Walk r; float lo = 1e9f; climb(P, 6.f, PlayerInput{}, &r, &lo);
+      check(P->onGround && std::fabs(P->pos.y - (B + 4)) < 0.1f, strFormat("%s: let go at its mouth you go down it to the floor (%.2f over the floor, at %.2f %.2f)", tag.c_str(), P->pos.y - (B + 4), P->pos.x, P->pos.z));
+      // ...and not only from the dead middle of the cell: a little to any side
+      int short_ = 0;
+      for (int k = 0; k < 6; k++) {
+        const float ox = k < 4 ? ((k & 1) ? 0.17f : -0.17f) : (k == 4 ? 0.19f : -0.19f), oz = k < 4 ? ((k & 2) ? 0.17f : -0.17f) : 0.f;
+        Player* Q = spawnAt(*sl, vec3(4.5f + ox, B + 12.3f, -2.5f + oz), k * 1.1f);
+        Walk q; climb(Q, 6.f, PlayerInput{}, &q);
+        // (stood on the ladder's own top edge, its box under your feet: as on any ladder, a step away from its wall and you're down)
+        const bool lip = Q->onGround && collides(w, Q->pos.x - 0.3, Q->pos.y - 0.05, Q->pos.z - 0.3, Q->pos.x + 0.3, Q->pos.y - 0.001, Q->pos.z + 0.3);
+        if (!lip && !(Q->onGround && std::fabs(Q->pos.y - (B + 4)) < 0.1f)) { short_++; printf("     %d: stopped %.2f over the floor at %.2f %.2f\n", k, Q->pos.y - (B + 4), Q->pos.x, Q->pos.z); }
+      }
+      check(short_ == 0, strFormat("%s: the same a little off its middle (%d of 6 stopped part way)", tag.c_str(), short_));
+      // and back up: forward and jump held, facing the ladder's wall
+      P->pos = vec3(4.5f, B + 4.02f, -2.5f); P->vel = vec3(0);
+      { std::vector<AABB> lb; blockBoxes(w, 4, B + 5, -3, lb); const vec3 c = lb.empty() ? vec3(4.5f, 0, -3.f) : (lb[0].lo + lb[0].hi) * 0.5f; P->yaw = std::atan2(-(c.x - 4.5f), -(c.z + 2.5f)); }
+      PlayerInput up = fwd; up.jump = true; float hi = -1e9f; climb(P, 6.f, up, &r, nullptr, &hi);
+      check(hi > B + 11.5f, strFormat("%s: and climb back up it (%.2f under the top at the highest)", tag.c_str(), (B + 12) - hi));
+      // walking in over the mouth from each side
+      int stuck = 0;
+      for (int d = 0; d < 4; d++) {
+        const float yaw = d * 1.5708f;
+        Player* Q = spawnAt(*sl, vec3(4.5f + std::sin(yaw) * 1.6f, B + 12.05f, -2.5f + std::cos(yaw) * 1.6f), yaw);
+        PlayerInput in = fwd; Walk q;
+        for (int t = 0; t < 360; t++) {
+          Q->contacts = sampleContacts(w, *Q, Q->eye);
+          if ((Q->contacts.ladder && Q->pos.y < B + 11.6f) || glm::distance(vec2(Q->pos.x, Q->pos.z), vec2(4.5f, -2.5f)) > 1.7f && t > 30) in = PlayerInput{};   // (on the ladder, or over the mouth and across: let go)
+          Q->move(w, in, 1 / 60.f, MoveOpts{});
+        }
+        const bool across = Q->onGround && Q->pos.y > B + 11.8f && glm::distance(vec2(Q->pos.x, Q->pos.z), vec2(4.5f, -2.5f)) > 1.2f;   // (walked over a mouth one cell across: fine too)
+        if (!across && !(Q->onGround && std::fabs(Q->pos.y - (B + 4)) < 0.2f)) { stuck++; printf("     held at %.2f %.2f %.2f coming from side %d\n", Q->pos.x, Q->pos.y - B, Q->pos.z, d); }
+      }
+      check(stuck == 0, strFormat("%s: walking onto its mouth from any side you go down or across, never held part way (%d of 4 held)", tag.c_str(), stuck));
+    }
   }
   sl->close();
   printf("\n%d passed, %d failed\n", passes, fails);

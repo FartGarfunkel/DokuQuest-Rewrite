@@ -22,6 +22,11 @@ inline float cellVal(const World& w, int x, int y, int z) {
 constexpr float WALL_IN = 0.03f;
 // the distances blended between the 8 cell centres round the point (the cubes among them left out)
 float field(const World& w, float x, float y, float z) {
+  // A point in a cube's own cell is not in the land: that cell is the cube's (its boxes say what is solid there), and the
+  // land is drawn meeting it at its faces. Left out of the blend like any cube, the cell read as the land round it
+  // everywhere but its dead middle: a ladder's shaft down through the land was land to walk on at its mouth, a wall to
+  // each side and a roof over a climber, and so was the open part of a fence's, a slab's or a door's cell.
+  if (w.getDens((int)std::floor(x), (int)std::floor(y), (int)std::floor(z)) == LAND_CUBE) return 1.f;
   const float fx = x - 0.5f, fy = y - 0.5f, fz = z - 0.5f;
   const int ix = (int)std::floor(fx), iy = (int)std::floor(fy), iz = (int)std::floor(fz);
   const float tx = fx - ix, ty = fy - iy, tz = fz - iz;
@@ -83,7 +88,11 @@ float landSurfaceBelow(const World& w, float x, float y, float z, float depth) {
   if (py >= y) py -= 1;
   for (; py >= y - depth - 1; py -= 1) {
     const float lo = field(w, x, py, z);
-    if (hi >= 0 && lo < 0) return py + (hiY - py) * (0 - lo) / (hi - lo);
+    if (hi >= 0 && lo < 0) {
+      // (out of a cube's cell into the land under it: the land's top there is the cell's floor, where it is drawn meeting the cube)
+      if (w.getDens((int)std::floor(x), (int)std::floor(hiY), (int)std::floor(z)) == LAND_CUBE) return std::max(py, std::min(hiY, std::floor(hiY)));
+      return py + (hiY - py) * (0 - lo) / (hi - lo);
+    }
     hiY = py; hi = lo;
   }
   return -INFINITY;
@@ -94,7 +103,10 @@ float landSurfaceAbove(const World& w, float x, float y, float z, float height) 
   float py = std::floor(y - 0.5f) + 1.5f;   // the next centre height above y
   for (; py <= y + height + 1; py += 1) {
     const float hi = field(w, x, py, z);
-    if (lo >= 0 && hi < 0) return loY + (py - loY) * lo / (lo - hi);
+    if (lo >= 0 && hi < 0) {
+      if (w.getDens((int)std::floor(x), (int)std::floor(loY), (int)std::floor(z)) == LAND_CUBE) return std::min(py, std::max(loY, std::floor(loY) + 1.f));   // (a cube's cell under the land: its roof)
+      return loY + (py - loY) * lo / (lo - hi);
+    }
     loY = py; lo = hi;
   }
   return INFINITY;
