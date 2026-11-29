@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <functional>
 #include <map>
+#include <set>
 #include <memory>
 #include <tuple>
 
@@ -219,7 +220,7 @@ int main(int argc, char** argv) {
     auto sm = lvFor(true), cl = lvFor(false);
     const int Y = dimBase(DIM_OVERWORLD) + 200;   // high up: our own floor, nothing generated near (after the level: its layout places the bands)
     auto setUp = [&](World& w) {
-      for (int i = 0; i < 3000 && !(w.chunk(DIM_OVERWORLD, -1, -1) && w.chunk(DIM_OVERWORLD, 1, 1)); i++) { w.stream({{vec3(8, Y, 8), 2, false}}, 20); std::this_thread::sleep_for(std::chrono::milliseconds(20)); }
+      for (int i = 0; i < 3000 && !(w.chunk(DIM_OVERWORLD, -1, -1) && w.chunk(DIM_OVERWORLD, 1, 1) && w.chunk(DIM_OVERWORLD, 0, 0)); i++) { w.stream({{vec3(8, Y, 8), 2, false}}, 20); std::this_thread::sleep_for(std::chrono::milliseconds(20)); }
       for (int x = -4; x < 20; x++) for (int z = -4; z < 20; z++) for (int y = Y - 2; y <= Y + 6; y++) w.setBlock(x, y, z, y <= Y ? stone : AIR);
       // a pool: water in a dip, one land cell its shore
       for (int x = 4; x < 8; x++) for (int z = 4; z < 8; z++) w.setBlock(x, Y, z, R.blockId("water"));
@@ -350,6 +351,57 @@ int main(int argc, char** argv) {
         const float land = ly + 0.25f;
         check(drew && std::fabs(lowY - land) < 1.f / 16, strFormat("on Smooth land a trunk's foot reaches down to the land's surface (%.3f, the land %.3f)", lowY, land));
       }
+    }
+    printf("[3D foliage]\n");
+    {
+      World& w = cl->world();
+      const BlockId TG = R.blockId("tall_grass"), FL = R.blockId("flower_red");
+      const int ly = (Y + 1) & 15, sy = (Y + 1) - (Y & ~15);
+      auto P = [](const ChunkVertex& v) { return vec3((float)(v.a & 16383u) / 256.f - 16.f, (float)((v.a >> 14) & 16383u) / 256.f - 16.f, (float)(v.b & 16383u) / 256.f - 16.f); };
+      auto crossMesh = [&](World& ww, int x, int z, int foliage, bool detail, std::vector<ChunkVertex>& got) {
+        auto in = std::make_unique<MeshInput>();
+        gatherMeshInput(ww, SectionKey{DIM_OVERWORLD, 0, ((Y & 255) >> 4), 0}, *in);
+        MeshOutput o; MesherOptions opt; opt.greedy = false; opt.foliage = (u8)foliage; opt.detail = detail;
+        auto tiles = meshTilesSnapshot();
+        MeshCtx c(*in, o, opt, R, tiles.get());
+        got.clear();
+        emitCross(c, got, in->ids[MeshInput::idx(x, sy, z)], x, sy, z, in->meta[MeshInput::idx(x, sy, z)]);
+      };
+      for (int x = 0; x <= 8; x++) for (int z = 12; z <= 15; z++) w.setBlock(x, Y + 1, z, AIR);
+      w.setBlock(1, Y + 1, 13, TG);
+      std::vector<ChunkVertex> hi, lo, flat;
+      crossMesh(w, 1, 13, 2, true, hi); crossMesh(w, 1, 13, 0, true, lo); crossMesh(w, 1, 13, 2, false, flat);
+      bool same = lo.size() == flat.size();
+      for (size_t i = 0; same && i < lo.size(); i++) same = lo[i].a == flat[i].a && lo[i].b == flat[i].b && lo[i].c == flat[i].c;
+      bool hiFlat = hi.size() == flat.size();
+      for (size_t i = 0; hiFlat && i < hi.size(); i++) hiFlat = hi[i].a == flat[i].a && hi[i].b == flat[i].b;
+      check(!hiFlat && same, strFormat("tall grass at High is 3D (%zu quads, not the flat cross's %zu); at Low exactly the flat cross (%zu quads, %s)", hi.size() / 4, flat.size() / 4, lo.size() / 4, same ? "the same" : "different"));
+      // flowers each their own size (and lean): their tops not all the same height, their feet on the floor
+      std::set<int> tops; float lowest = 1e9f;
+      for (int k = 0; k < 6; k++) {
+        w.setBlock(2 + k, Y + 1, 14, FL);
+        std::vector<ChunkVertex> g; crossMesh(w, 2 + k, 14, 2, true, g);
+        float top = -1e9f; for (auto& v : g) { const vec3 p = P(v); top = std::max(top, p.y); lowest = std::min(lowest, p.y); }
+        tops.insert((int)std::lround(top * 64));
+      }
+      check(tops.size() >= 4 && std::fabs(lowest - ly) < 1.f / 32, strFormat("flowers grow each its own size (%zu heights of 6), their feet on the floor (%.3f)", tops.size(), lowest));
+      // on a Smooth world's slope a flower leans with the land (downhill, as its surface faces)
+      World& s = sm->world();
+      auto setTop = [&](int x, int z, float t) { s.setDens(x, Y, z, landEncode(-(0.5f + t))); s.setDens(x, Y + 1, z, landEncode(0.5f - t)); };
+      for (int x = 11; x <= 15; x++) for (int z = 9; z <= 11; z++) setTop(x, z, 0.25f);
+      s.setBlock(13, Y + 1, 10, FL); setTop(13, 10, 0.25f);
+      auto lean = [&]() {   // its upper half's middle over its lower half's, along x
+        MeshOutput o; meshAt(s, o);
+        std::vector<vec3> ps; for (auto& v : o.cutout) { const vec3 p = P(v); if (p.x > 12.4f && p.x < 13.6f && p.z > 9.4f && p.z < 10.6f && p.y > ly - 0.6f && p.y < ly + 1.5f) ps.push_back(p); }
+        float y0 = 1e9f, y1 = -1e9f; for (auto& p : ps) { y0 = std::min(y0, p.y); y1 = std::max(y1, p.y); }
+        double up = 0, dn = 0; int nu = 0, nd = 0;
+        for (auto& p : ps) { if (p.y > (y0 + y1) / 2) { up += p.x; nu++; } else { dn += p.x; nd++; } }
+        return (nu && nd) ? (float)(up / nu - dn / nd) : 0.f;
+      };
+      const float flatLean = lean();
+      for (int z = 9; z <= 11; z++) { setTop(12, z, 0.45f); setTop(13, z, 0.25f); setTop(14, z, 0.05f); }   // (falling toward +x)
+      const float slopeLean = lean();
+      check(slopeLean - flatLean > 0.05f, strFormat("on a Smooth slope a flower leans downhill with the land (%.3f against %.3f on the flat)", slopeLean, flatLean));
     }
     sm->close(); cl->close();
   }

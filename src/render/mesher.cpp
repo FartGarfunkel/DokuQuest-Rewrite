@@ -949,9 +949,23 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       const u8 rt = c.R.tRender[id], sk = c.R.tShape[id];
       const bool plant = rt == (u8)Render::Cross, cover = sk == ShapeKind::Layer || sk == ShapeKind::Carpet || sk == ShapeKind::Petals;
       const float own = (plant || cover) ? landTop(x, y, z) : NAN;
+      // a plant leans with the land: its up the land's normal there (from the land's top in the columns either side, a row
+      // up or down too), up to 25 degrees
+      float lx = 0, lz = 0;
+      if (plant && !std::isnan(own)) {
+        auto colTop = [&](int ax, int az) { for (int dy : {0, 1, -1}) { const float t = landTop(ax, y + dy, az); if (!std::isnan(t)) return t + dy; } return own; };
+        lx = std::clamp(-(colTop(x + 1, z) - colTop(x - 1, z)) * 0.5f, -0.47f, 0.47f);
+        lz = std::clamp(-(colTop(x, z + 1) - colTop(x, z - 1)) * 0.5f, -0.47f, 0.47f);
+      }
       if (!std::isnan(own)) for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
         ChunkVertex& v = (*lists[l])[i];
-        const float px = (float)(v.a & 16383u) / 256.f - 16.f, pz = (float)(v.b & 16383u) / 256.f - 16.f;
+        float px = (float)(v.a & 16383u) / 256.f - 16.f, pz = (float)(v.b & 16383u) / 256.f - 16.f;
+        if (plant) {
+          const float up = (float)((v.a >> 14) & 16383u) / 256.f - 16.f - y;
+          px += up * lx; pz += up * lz;
+          auto enc = [](float p) { return (u32)std::clamp((int)std::lround((p + 16.f) * 256.f), 0, 16383); };
+          v.a = (v.a & ~16383u) | enc(px); v.b = (v.b & ~16383u) | enc(pz);
+        }
         float off = own;
         if (cover) {   // (lying on the land: each corner on the land's top there, between the columns round it)
           const float gx = px - 0.5f, gz = pz - 0.5f; const int ix = (int)std::floor(gx), iz = (int)std::floor(gz);

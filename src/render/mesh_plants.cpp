@@ -661,7 +661,7 @@ void emitSunflowerHead(MeshCtx& c, std::vector<ChunkVertex>& d, int x, int y, in
 }
 }
 
-void emitCross(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta) {
+static void emitCrossBody(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta) {
   const BlockDef& self = c.R.block(id);
   const BlockTraits& T = traits(id);
   const std::string& key = self.key;
@@ -691,7 +691,7 @@ void emitCross(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y
     const BlockTraits& N = traits(c.at(x, T.hangs ? y - 1 : y + 1, z));
     if (N.stackPlant && N.bodyTile >= 0 && N.hangs == T.hangs) tile = T.bodyTile;
   }
-  bool detail = c.opt.detail && c.tiles;
+  bool detail = c.opt.detail && c.tiles && c.opt.foliage > 0;   // (foliage detail Low: every plant the flat cross)
   if (!detail && !T.hangs && key != "kelp" && key != "sugar_cane") { emitCrossFlat(c, d, id, x, y, z, meta, tile, yy); return; }
   // A fern's picture is one bush of fronds. Cut into grass blades it came out as solid panels. A flat
   // cross has no thickness, so with detail on the whole picture is two voxel slabs (below, with the tint kept).
@@ -784,6 +784,32 @@ void emitCross(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y
     planeQuad(c, d, tile, x, yy, z, cx + sa, cz - ca, cx - sa, cz + ca, sk, bl, sh, top ? sway : 0);
   }
   c.tint = 0xFFFFFF; c.tintKind = 0;
+}
+
+// A plant drawn in 3D (foliage detail Medium or High) is its own size and leans its own way a little, by where it is: taller
+// or shorter (0.85..1.15 of itself), leaning up to 6 degrees, about its foot. Not the halves of a two-tall plant (they'd
+// part), strands, hanging plants, crops (a field grows even), fire or dripstone.
+void emitCross(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta) {
+  const size_t n0 = d.size();
+  emitCrossBody(c, d, id, x, y, z, meta);
+  const BlockTraits& T = traits(id);
+  if (!c.opt.detail || !c.tiles || c.opt.foliage == 0 || T.dbl || T.hangs || T.stackPlant || T.crop || T.fire) return;
+  const std::string& key = c.R.block(id).key;
+  if (key == "pointed_dripstone" || key == "kelp" || key == "sugar_cane") return;
+  const u32 h = hashLocal(x, c.in.sy * 16 + y, z, 23);
+  const float scale = 0.85f + 0.3f * ((h & 255) / 255.f);
+  const float lean = std::tan(((h >> 8) & 255) / 255.f * 0.105f), dir = ((h >> 16) & 255) / 255.f * 2 * PI;
+  const float lx = std::cos(dir) * lean, lz = std::sin(dir) * lean;
+  float foot = 1e9f;
+  for (size_t i = n0; i < d.size(); i++) foot = std::min(foot, (float)((d[i].a >> 14) & 16383u) / 256.f - 16.f);
+  auto enc = [](float p) { return (u32)std::clamp((int)std::lround((p + 16.f) * 256.f), 0, 16383); };
+  for (size_t i = n0; i < d.size(); i++) {
+    ChunkVertex& v = d[i];
+    const float px = (float)(v.a & 16383u) / 256.f - 16.f, py = (float)((v.a >> 14) & 16383u) / 256.f - 16.f, pz = (float)(v.b & 16383u) / 256.f - 16.f;
+    const float up = (py - foot) * scale;
+    v.a = (v.a & ~(16383u | (16383u << 14))) | enc(px + up * lx) | (enc(foot + up) << 14);
+    v.b = (v.b & ~16383u) | enc(pz + up * lz);
+  }
 }
 
 // vines (against their wall) and lily pads (flat on the water) as voxel plates
