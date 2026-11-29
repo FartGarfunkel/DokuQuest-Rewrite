@@ -1040,6 +1040,7 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       v.b = (v.b & ~16383u) | enc(pz + z);
     }
   };
+  std::vector<u16> wetLater;   // a Smooth world's cells of water with something standing in them: drawn after the cells
   for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
     BlockId id = c.at(x, y, z);
     struct PlaceAfter { decltype(placeAfter)& f; int x, y, z; size_t n0, n1, n2; ~PlaceAfter() { f(x, y, z, n0, n1, n2); } }
@@ -1127,7 +1128,9 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
     }
     if ((meta & WLOG) && waterId) {
       if (R.tOpaque[id] && c.carveAt(x, y, z)) emitNotchWater(c, out.trans, x, y, z);
-      else if (R.tWlog[id]) emitLiquid(c, out.trans, waterId, x, y, z, 0);
+      // (a Smooth world: after the cells, below. What a cell draws is moved onto the land's top with its plant; the water it
+      // stands in is the lake's, and stays where the lake is)
+      else if (R.tWlog[id]) { if (in.smooth) wetLater.push_back((u16)((y << 8) | (z << 4) | x)); else emitLiquid(c, out.trans, waterId, x, y, z, 0); }
     }
     if (T.emitsParticles) out.fx.emitters.push_back({wp, id});
     // where drips form: under a block with water or lava on it, and under leaves (rain comes through)
@@ -1137,6 +1140,7 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       else if (T.leaves) out.fx.drips.push_back(ivec4(wp, 3));
     }
   }
+  for (const u16 k : wetLater) emitLiquid(c, out.trans, waterId, k & 15, k >> 8, (k >> 4) & 15, 0);   // the water plants stand in (a Smooth world)
   // attachments (world/attach.h): each part drawn in its cell as the block would be alone; they never hide a neighbour's faces
   for (const MeshInput::Part& pt : in.parts) {
     const int x = pt.x, y = pt.y, z = pt.z;

@@ -302,6 +302,26 @@ int main(int argc, char** argv) {
       check(second == 2 && dry == 0, strFormat("  and over the next land in while it's under the water's surface (%d faces), not where it rises out (%d)", second, dry));
       check(border == 2, strFormat("  and once over land between two chunks' water, not twice (%d faces)", border));
     }
+    {   // a plant standing in the water (cattails, seagrass: the water is its cell's too) is moved onto the lake's bed with all
+        // its cell drew; the water in its cell is not the plant's: it stays the lake's flat surface (it went with the plant: a
+        // tilted square of water by every cattail, and a hole in the lake over it)
+      World& w = sm->world();
+      w.setBlock(5, Y, 5, R.blockId("cattail"), WLOG); w.setBlock(5, Y + 1, 5, R.blockId("cattail"), 1);
+      w.setDens(5, Y, 5, landEncode(0.1f)); w.setDens(6, Y, 5, landEncode(0.3f));   // (the bed just under its cell's middle, sloping)
+      MeshOutput o; const int py = meshAt(w, o);
+      int flat = 0, moved = 0;
+      for (size_t i = 0; i + 3 < o.trans.size(); i += 4) {
+        float cx = 0, cz = 0; bool lvl = true;
+        for (int k = 0; k < 4; k++) {
+          cx += (float)(o.trans[i + k].a & 16383u) / 256.f - 16.f; cz += (float)(o.trans[i + k].b & 16383u) / 256.f - 16.f;
+          lvl = lvl && std::fabs((float)((o.trans[i + k].a >> 14) & 16383u) / 256.f - 16.f - (py + 0.875f)) < 0.01f;
+        }
+        cx /= 4; cz /= 4;
+        if (cx > 5 && cx < 6 && cz > 5 && cz < 6) (lvl ? flat : moved)++;
+      }
+      check(flat == 2 && moved == 0, strFormat("the water round a cattail standing in it stays the lake's flat surface (%d flat faces, %d moved with the plant)", flat, moved));
+      w.setBlock(5, Y + 1, 5, AIR); w.setBlock(5, Y, 5, R.blockId("water")); w.setDens(5, Y, 5, LAND_OPEN); w.setDens(6, Y, 5, LAND_OPEN);
+    }
     // a flower and a snow layer on a Smooth world's land whose top is a quarter block up in their cells: drawn on it
     {
       World& w = sm->world();
