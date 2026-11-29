@@ -7,6 +7,7 @@
 #include "gen/structures_common.h"
 #include "gen/structures_vault.h"
 #include "gen/proc_rooms.h"
+#include "gen/build_kit.h"
 #include "core/registry.h"
 #include <algorithm>
 
@@ -56,6 +57,7 @@ struct DungeonExt {
   std::vector<DRoom> rooms;
   std::vector<std::pair<int, int>> corridors, stairs;
   std::vector<std::pair<std::array<int, 3>, std::string>> spawners;
+  bool v28 = false;   // terrain 28: stairs for ladders (the way in, and between floors where the rooms are big enough), dressed passages, richer chests on the lower floors
 };
 
 static bool dungeonPlace(const StructureIndex& idx, const TerrainQuery& t, int rx, int rz, StructurePlan& S) {
@@ -120,6 +122,7 @@ static bool dungeonPlace(const StructureIndex& idx, const TerrainQuery& t, int r
   auto e = std::make_shared<DungeonExt>();
   e->theme = theme; e->entX = entX; e->entZ = entZ; e->surf = sc.y;
   e->grid = grid; e->cell = cell; e->floors = floors;
+  e->v28 = t.genVersion() >= 28;
   e->pal = pickDungeonPal(theme, rnd);
   e->clutter = rnd() < 0.18 ? 0 : rnd() < 0.55 ? 1 : rnd() < 0.82 ? 2 : 3;
   e->density = clutterDensity(e->clutter);
@@ -226,6 +229,7 @@ static bool dungeonPlace(const StructureIndex& idx, const TerrainQuery& t, int r
             {"boss", {{"at", jat(boss->x, boss->y, boss->z)}, {"type", bossType},
                       {"box", {boss->x - brx, boss->y, boss->z - brz, boss->x + brx, boss->y + boss->H - 1, boss->z + brz}}}},
             {"spawners", spawners}};
+  if (e->v28) S.data["gen"] = 28;
   S.ext = e;
   return true;
 }
@@ -268,8 +272,12 @@ static void dungeonBuild(ChunkWriter& w, const StructurePlan& S) {
     x = a.x - rx;                     // west interior, against the wall
     z = a.z - (rz >= 2 ? 2 : 0);      // north of the 3-wide east-west door
   };
+  // terrain 28: where both rooms are seven across or more, a stair winds up their north-west corner instead of a ladder
+  auto minR = [](const DRoom& a, const DRoom& b, bool xs) { return xs ? std::min(a.rx > 0 ? a.rx : a.R, b.rx > 0 ? b.rx : b.R) : std::min(a.rz > 0 ? a.rz : a.R, b.rz > 0 ? b.rz : b.R); };
+  auto wideStair = [&](const DRoom& a, const DRoom& b) { return d.v28 && minR(a, b, true) >= 3 && minR(a, b, false) >= 3; };
   for (auto [ai, bi] : d.stairs) {
     const DRoom &a = d.rooms[ai], &b = d.rooms[bi];
+    if (wideStair(a, b)) continue;
     int x, z; stairCol(a, b, x, z);
     const int y0 = std::min(a.y, b.y), y1 = std::max(a.y + 2, b.y + 2);
     spaces.push_back({x, y0, z, x, y1, z});   // one column, not a 3x3 hole
@@ -278,7 +286,9 @@ static void dungeonBuild(ChunkWriter& w, const StructurePlan& S) {
   const int gh0 = P.ground(ex, ez);
   const int well = (gh0 >= d.surf - 12 && gh0 <= d.surf + 12) ? gh0 : d.surf;
   // 1x1 shaft into the shrine well; air stops under the roof (well+3) so sky cannot run down
-  spaces.push_back({ex, S.y, ez, ex, well + 2, ez});
+  // (terrain 28: a stairwell three across, a stair winding down it)
+  if (d.v28) spaces.push_back({ex - 1, S.y, ez - 1, ex + 1, well + 2, ez + 1});
+  else spaces.push_back({ex, S.y, ez, ex, well + 2, ez});
   for (const auto& [x0, y0, z0, x1, y1, z1] : spaces)
     for (int z = z0 - 1; z <= z1 + 1; z++) for (int x = x0 - 1; x <= x1 + 1; x++) {
       if (!P.in(x, z)) continue;
@@ -290,9 +300,10 @@ static void dungeonBuild(ChunkWriter& w, const StructurePlan& S) {
       for (int y = y0; y <= y1; y++) P.put(x, y, z, "air");
       if (!(x == ex && z == ez)) P.put(x, y0 - 1, z, flo(x, y0 - 1, z));
     }
-  for (int y = S.y; y <= well + 1; y++) P.put(ex, y, ez, "ladder", 2);
+  if (!d.v28) for (int y = S.y; y <= well + 1; y++) P.put(ex, y, ez, "ladder", 2);
   for (auto [ai, bi] : d.stairs) {
     const DRoom &a = d.rooms[ai], &b = d.rooms[bi];
+    if (wideStair(a, b)) continue;
     int x, z; stairCol(a, b, x, z);
     const int y0 = std::min(a.y, b.y), y1 = std::max(a.y + a.H - 1, b.y + b.H - 1);
     for (int y = y0; y <= y1; y++) P.put(x, y, z, "ladder", 3);   // against the west wall
@@ -344,7 +355,12 @@ static void dungeonBuild(ChunkWriter& w, const StructurePlan& S) {
       const int dx = r.x - x, dz = r.z - z;
       const int f = std::abs(dx) >= std::abs(dz) ? (dx >= 0 ? 1 : 3) : (dz >= 0 ? 2 : 0);
       const int i = P.put(x, y, z, "chest", (u8)((2 - f) & 3));
-      if (i >= 0) { json be{{"type", "chest"}, {"items", dungeonLoot(kind, rr)}, {"lk", std::string("d:") + kind}}; if (mimic) be["mimic"] = 1; P.setEntity(i, be); }
+      if (i >= 0) {
+        json items = dungeonLoot(kind, rr);
+        // terrain 28: a chest holds more of its own table for every floor down it lies
+        if (d.v28) for (int n = 0; n < r.fl; n++) { json more = dungeonLoot(kind, rr); for (auto& sl : more) if (sl.is_object()) for (auto& slot : items) if (slot.is_null()) { slot = sl; break; } }
+        json be{{"type", "chest"}, {"items", items}, {"lk", std::string("d:") + kind}}; if (mimic) be["mimic"] = 1; P.setEntity(i, be);
+      }
     };
     ProcRoom pr;
     pr.kind = r.kind; pr.x = r.x; pr.y = r.y; pr.z = r.z;
@@ -356,6 +372,61 @@ static void dungeonBuild(ChunkWriter& w, const StructurePlan& S) {
     pr.webs = th.webs || pr.webs;
     if (r.kind == "boss") chest(r.x, r.y, r.z, "boss", false);   // the keeper's hall stays empty for the fight
     else furnishProcRoom(P, pr, chest);
+  }
+  if (!d.v28) return;
+  // ---- terrain 28 ----
+  // the way in: a stair winding down the well from the shrine (out through a doorway cut on the side its top step is on)
+  {
+    const int rise = well + 1 - S.y, start = 3, topSide = (start + rise - 1) & 3;   // (the first step from the entry room's south side)
+    kit::newelStair(P, ex, ez, S.y, rise, start, th.stairs, th.pillar);
+    for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) P.put(ex + dx, well + 3, ez + dz, wall(ex + dx, well + 3, ez + dz));   // the shrine's roof over the well, whole again
+    for (int o = 2; o <= 3; o++) {
+      const int x = ex + DIRX[topSide] * o, z = ez + DIRZ[topSide] * o;
+      if (!P.in(x, z)) continue;
+      P.put(x, well, z, flo(x, well, z));
+      for (int y = well + 1; y <= well + 2; y++) P.put(x, y, z, "air");
+      if (o == 2) P.put(x, well + 3, z, wall(x, well + 3, z));
+    }
+  }
+  // between floors, where the rooms are big enough
+  for (auto [ai, bi] : d.stairs) {
+    const DRoom &a = d.rooms[ai], &b = d.rooms[bi];
+    if (!wideStair(a, b)) continue;
+    const int cx = a.x - minR(a, b, true) + 1, cz = a.z - minR(a, b, false) + 1, y0 = std::min(a.y, b.y);
+    kit::newelStair(P, cx, cz, y0, std::abs(a.y - b.y), 2, th.stairs, th.pillar);
+  }
+  // the passages: a rib of pillars and arch shoulders every four blocks, a light between every other pair, a little
+  // rubble and (in the nests) webs — never inside a room
+  auto inRoom = [&](int x, int y, int z) {
+    for (const DRoom& r : d.rooms) {
+      const int rxr = r.rx > 0 ? r.rx : r.R, rzr = r.rz > 0 ? r.rz : r.R;
+      if (y >= r.y - 1 && y <= r.y + r.H && x >= r.x - rxr - 1 && x <= r.x + rxr + 1 && z >= r.z - rzr - 1 && z <= r.z + rzr + 1) return true;
+    }
+    return false;
+  };
+  for (auto [ai, bi] : d.corridors) {
+    const DRoom &a = d.rooms[ai], &b = d.rooms[bi];
+    const bool alongZ = a.x == b.x;
+    const int n = alongZ ? std::abs(b.z - a.z) : std::abs(b.x - a.x), sg = alongZ ? (b.z > a.z ? 1 : -1) : (b.x > a.x ? 1 : -1), y = a.y;
+    for (int k = 1; k < n; k++) {
+      const int cx = alongZ ? a.x : a.x + sg * k, cz = alongZ ? a.z + sg * k : a.z;
+      if (inRoom(cx, y, cz) || inRoom(alongZ ? cx : cx - sg, y, alongZ ? cz - sg : cz) || inRoom(alongZ ? cx : cx + sg, y, alongZ ? cz + sg : cz)) continue;
+      for (int side : {-1, 1}) {
+        const int wx = alongZ ? cx + side * 2 : cx, wz = alongZ ? cz : cz + side * 2;       // the wall
+        const int lx = alongZ ? cx + side : cx, lz = alongZ ? cz : cz + side;               // the lane against it
+        const int toWall = alongZ ? (side > 0 ? 1 : 3) : (side > 0 ? 2 : 0);
+        if (k % 4 == 0) {
+          for (int yy = y; yy <= y + 2; yy++) P.put(wx, yy, wz, th.pillar);
+          P.put(lx, y + 2, lz, th.stairs, (u8)(4 | toWall));
+        } else if (k % 8 == 2 && side == ((k / 8) & 1 ? 1 : -1)) P.put(lx, y + 1, lz, th.light, kit::TORCH_ON[toWall]);
+        else {
+          const double q = posHashF(lx, y, lz, (i32)S.seed ^ 0x2807);
+          if (q < 0.04) P.put(lx, y, lz, "cobblestone");
+          else if (q < 0.07 && hasBlock("decorated_pot")) P.put(lx, y, lz, "decorated_pot");
+          else if (th.webs && q < 0.2) P.put(lx, y + 2, lz, "cobweb");
+        }
+      }
+    }
   }
 }
 
