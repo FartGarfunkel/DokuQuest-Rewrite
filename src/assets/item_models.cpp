@@ -491,6 +491,20 @@ void biteVoxelGrid(VoxelGrid& g, int n) {
   }
 }
 
+// a block's model rounded into a lump of ground: only what lies inside a soft, slightly uneven ball-and-cube shape stays
+void lumpVoxelGrid(VoxelGrid& g) {
+  ivec3 lo, hi;
+  if (!g.bounds(lo, hi)) return;
+  const vec3 c = (vec3(lo) + vec3(hi) + vec3(1)) * 0.5f, r = (vec3(hi) - vec3(lo) + vec3(1)) * 0.5f;
+  for (int z = 0; z < g.size.z; z++) for (int y = 0; y < g.size.y; y++) for (int x = 0; x < g.size.x; x++) {
+    if (!g.solid(x, y, z)) continue;
+    const vec3 p = (vec3(x, y, z) + vec3(0.5f) - c) / r;   // -1..1 across the block
+    const float bump = 0.08f * std::sin(p.x * 5.1f + 1.3f) * std::sin(p.z * 4.3f + 0.7f) + 0.06f * std::sin(p.y * 6.7f + p.x * 2.f);
+    const float q = std::pow(std::fabs(p.x), 2.4f) + std::pow(std::fabs(p.y * 1.15f), 2.4f) + std::pow(std::fabs(p.z), 2.4f);
+    if (q > 0.85f + bump) g.set(x, y, z, 0);
+  }
+}
+
 std::string eatModelKey(const std::string& model, float progress) {
   if (model.empty() || progress <= 0) return model;
   const int n = std::min(3, 1 + (int)(progress * 3));
@@ -501,6 +515,14 @@ bool buildItemModel(const std::string& key, VoxelModel& out) {
   if (key.size() > 5 && startsWith(key, "eat") && key[4] == ':' && key[3] >= '1' && key[3] <= '3') {   // "eat<n>:<model>": bitten n times
     const int n = key[3] - '0';
     const std::function<void(VoxelGrid&)> fn = [n](VoxelGrid& g) { biteVoxelGrid(g, n); };
+    const auto* prev = g_recolour; g_recolour = &fn;
+    const bool ok = buildItemModel(key.substr(5), out);
+    g_recolour = prev;
+    out.key = key;
+    return ok;
+  }
+  if (startsWith(key, "lump:")) {   // "lump:<ground block>": a Smooth world's ground in hand, put down into the land: a rounded lump of it
+    const std::function<void(VoxelGrid&)> fn = [](VoxelGrid& g) { lumpVoxelGrid(g); };
     const auto* prev = g_recolour; g_recolour = &fn;
     const bool ok = buildItemModel(key.substr(5), out);
     g_recolour = prev;

@@ -13,6 +13,7 @@
 #include "render/content_draw.h"
 #include "core/tool_parts.h"
 #include "render/item_layers.h"
+#include "world/land.h"
 #include "render/place_pop.h"
 #include "sim/piles.h"
 #include "render/pack_geom.h"
@@ -276,6 +277,7 @@ void HeldItemLayer::update(GameSession& s, double dt) {
   swing = p->swing; swingJob = p->armJob;
   // a light for the hand: where your eyes are, and what you carry
   World& w = s.world();
+  smoothWorld = w.smooth;   // (held ground is a lump in a Smooth world: holdIn below, and the body: char_layer.cpp)
   u8 l = w.getLight(ifloor(p->pos.x), ifloor(p->pos.y + 1.62f), ifloor(p->pos.z));
   int carried = 0;
   for (const ItemStack* st : {&p->held(), p->offhand.empty() ? nullptr : &p->offhand[0]}) {
@@ -381,7 +383,8 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
     bool rod = stack.id == "fishing_rod";
     float wind = rod ? castWindOf(*p) : 0.f;
     const std::string pk = partToolModelKey(stack);
-    const std::string imKey = !modelOver.empty() ? modelOver : rod ? std::string("fishing_rod_cast") : !pk.empty() ? pk : stack.id;   // (the hanging float is drawn live from the tip)
+    const std::string lump = modelOver.empty() && pk.empty() && !rod ? landHeldModel(smoothWorld, p->landCubes, stack.id) : "";   // (a Smooth world's ground going into the land: a lump)
+    const std::string imKey = !modelOver.empty() ? modelOver : rod ? std::string("fishing_rod_cast") : !pk.empty() ? pk : !lump.empty() ? lump : stack.id;   // (the hanging float is drawn live from the tip)
     const VoxelModel& im0 = itemModel(imKey);
     const VoxelModel& imF = im0.torch3d ? itemModel(torchFlameKey(imKey, im0, nowSeconds())) : im0;   // (a torch: its flame's frame now)
     const VoxelModel& im = imF.ready() ? imF : im0;

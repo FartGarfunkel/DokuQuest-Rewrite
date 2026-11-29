@@ -1,5 +1,6 @@
 #include "sim/world_life.h"
 #include "sim/dyntree.h"
+#include "world/land.h"
 #include "sim/fallen.h"
 #include "world/rug.h"
 // sim/build.cpp — building rules (port of game/build.js, the player side of game/blocks2.js,
@@ -411,6 +412,7 @@ void PlayerController::placeBlock(const RayHit& hit, const ItemDef& def, ItemSta
   if (stepAside) { attachStepAside(w, x, y, z); seat = 0; }
   w.setBlock(x, y, z, bid, meta, SetFlags::Urgent);
   if (seat) w.setCarve(x, y, z, seat, SetFlags::Urgent);
+  if (w.smooth && p.landCubes && landBlock(bid)) w.setDens(x, y, z, LAND_CUBE, SetFlags::Urgent);   // (ground put down as a cube; else it went into the land)
   for (auto& a : also) w.setBlock(a[0], a[1], a[2], (BlockId)a[3], (u8)a[4], SetFlags::Urgent);
   if (door) mirrorDoorBeside(w, x, y, z);
   if (chestKind(bid) || bid == B.barrel) {

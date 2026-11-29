@@ -342,7 +342,7 @@ MoveInfo Player::move(const World& wd, const PlayerInput& inp, float dt, const M
 // ---- save record: the original's Player.toJSON keys (+ engine fields) ----------------------------
 json Player::save() const {
   json j = Entity::save();
-  j["name"] = name; j["skin"] = skin; j["mode"] = mode; j["flying"] = flying;
+  j["name"] = name; j["skin"] = skin; j["mode"] = mode; j["flying"] = flying; if (landCubes) j["landCubes"] = true;
   j["x"] = pos.x; j["y"] = pos.y; j["z"] = pos.z; j["dim"] = jsFromDim(dimOfY(ifloor(pos.y)));
   j["health"] = hp; j["maxHealth"] = maxHp; j["xp"] = xp; j["level"] = level; j["hv"] = 2;  j["heartCrystals"] = heartCrystals; j["air"] = air;
   j["stamina"] = stamina; j["secondChance"] = secondChanceCd;
@@ -362,7 +362,7 @@ void Player::load(const json& j) {
   Entity::load(j);
   type = "player";
   auto num = [&](const char* k, float& v) { if (j.contains(k) && j[k].is_number()) v = j[k].get<float>(); };
-  name = j.value("name", name); skin = j.value("skin", skin); mode = j.value("mode", mode); flying = j.value("flying", false);
+  name = j.value("name", name); skin = j.value("skin", skin); mode = j.value("mode", mode); flying = j.value("flying", false); landCubes = j.value("landCubes", false);
   num("x", pos.x); num("y", pos.y); num("z", pos.z); num("yaw", yaw); num("pitch", pitch);
   num("health", hp); num("maxHealth", maxHp); num("fuel", fuel);
   xp = j.value("xp", 0); level = j.value("level", 0);

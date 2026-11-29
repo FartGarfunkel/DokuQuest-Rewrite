@@ -23,7 +23,7 @@ std::vector<ActInfo> buildTable() {
     {Act::Inventory, "inventory", "Inventory", V{"KeyE"}, {3}, true, true},
     {Act::Drop, "drop", "Drop item (Ctrl: stack)", V{"KeyQ"}, {2}, true, true},
     {Act::SwapHands, "swap", "Swap hands", V{"KeyF"}, {13}, true, true},
-    {Act::PlaceMode, "place", "Placing mode (slabs, stairs)", V{"KeyR"}, {12}, true, true},
+    {Act::PlaceMode, "place", "Placing mode (slabs, stairs; ground: into the land or as cubes)", V{"KeyR"}, {12}, true, true},
     {Act::View, "view", "Camera: first / shoulder / behind / front", V{"F5", "KeyV"}, {8}, true, true},
     {Act::Shoulder, "shoulder", "Camera: swap shoulder", V{"KeyX"}, {}, true, false},
     {Act::Chat, "chat", "Chat", V{"KeyT", "Enter", "NumpadEnter"}, {}, true, false},

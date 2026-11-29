@@ -26,6 +26,7 @@
 #include "render/rod_tip.h"
 #include "assets/cape_tex.h"
 #include "render/item_layers.h"
+#include "world/land.h"
 #include "render/fp_motion.h"
 #include "client/app.h"
 #include "render/creature_models.h"
@@ -858,6 +859,7 @@ CharWear charWearOf(const Player& p, const CharacterSpec& spec, bool withCarried
     }
   }
   if (!p.inv.empty() && p.selected >= 0 && p.selected < (int)p.inv.size() && !p.inv[p.selected].empty()) { w.held = p.inv[p.selected].id; w.heldModel = partToolModelKey(p.inv[p.selected]); if (w.heldModel.empty() && p.data.is_object() && p.data.contains("hm") && p.data["hm"].is_string()) w.heldModel = p.data["hm"]; w.heldGlint = itemGlints(p.inv[p.selected]); if (w.held == "fishing_rod") { w.rodOwner = p.id; if (p.data.value("rodOut", false)) w.held = "fishing_rod_cast"; } }
+  if (w.heldModel.empty() && !w.held.empty()) w.heldModel = landHeldModel(HeldItemLayer::smoothWorld, p.landCubes, w.held);   // (a Smooth world's ground: a lump)
   if (p.eatT > 0 && !p.eatId.empty() && !isDrinkItem(p.eatId) && reg().item(p.eatId)) { w.held = p.eatId; w.heldModel = eatModelKey(p.eatId, 1 - p.eatT); w.heldGlint = false; }   // the food they're eating, bitten down
   if (!p.offhand.empty() && !p.offhand[0].empty()) { w.off = p.offhand[0].id; w.offModel = partToolModelKey(p.offhand[0]); if (w.offModel.empty() && p.data.is_object() && p.data.contains("om") && p.data["om"].is_string()) w.offModel = p.data["om"]; w.offGlint = itemGlints(p.offhand[0]); }   // (its own model: a mixed or gemmed blade had shown the plain one's colours)
   if (!p.shield.empty() && !p.shield[0].empty() && !isShieldItem(w.held) && !isShieldItem(w.off)) {   // the shield slot's (sim/shield_shape.h shieldSide)

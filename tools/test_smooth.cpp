@@ -13,7 +13,8 @@
 #include "world/chunk.h"
 #include "sim/land_physics.h"
 #include "sim/physics.h"
-#include "sim/villagers_internal.h"
+#include "sim/controller.h"
+namespace dq { float npcStandAt(const World& w, int x, int y, int z, float bodyW, float bodyH); }   // (sim/villagers_internal.h: its header clashes with gameplay.h's)
 #include "sim/player.h"
 #include <functional>
 #include "net/protocol.h"
@@ -384,8 +385,53 @@ int main(int argc, char** argv) {
       check(!h2.hit || h2.dist > 1.0f, strFormat("a ray skimming just over the land isn't stopped by its cells' boxes (%s at %.2f; top cell %d)", h2.hit ? "hit" : "no hit", h2.dist, cyTop));
       // a townsperson's footing on the slope is its surface
       const int sx = 3, sz = -9; const float want = slope(sx + 0.5f, sz + 0.5f);
-      const float f = npcStandAt(w, sx, (int)std::floor(want + 0.5f), sz);
+      const float f = npcStandAt(w, sx, (int)std::floor(want + 0.5f), sz, 0.3f, 1.8f);
       check(std::fabs(f - want) < 0.05f, strFormat("a townsperson stands on the slope's surface (%.3f, the land %.3f)", f, want));
+    }
+
+    printf("[digging and placing]\n");
+    {   // dig: a hollow about a block across; put ground back: into the land, or as a cube (the placing-mode key, held ground)
+      ground(flat);
+      const BlockId dirt = reg().blockId("dirt"), planks = reg().blockId("planks");
+      const float before = landSurfaceBelow(w, 6.5f, B + 1.f, 6.5f);
+      w.setBlock(6, B - 1, 6, AIR, 0, SetFlags::Urgent);   // (as breaking it does)
+      const float after = landSurfaceBelow(w, 6.5f, B + 1.f, 6.5f);
+      check(w.getDens(6, B - 1, 6) > 0 && before - after >= 0.6f, strFormat("digging a land cell leaves a hollow (the land %.2f lower at its middle)", before - after));
+      for (int y = B - 4; y < B; y++) w.setBlock(12, y, 12, AIR, 0, SetFlags::Urgent);
+      Player* D = spawn(vec3(12.5f, B + 0.5f, 12.5f));
+      for (int i = 0; i < 120; i++) D->move(w, PlayerInput{}, 1 / 60.f, MoveOpts{});
+      check(D->pos.y < B - 3.f, strFormat("a shaft dug straight down is wide enough to drop into (%.2f down)", B - D->pos.y));
+      // a pit one deep: dirt put in it as land comes up level with the land round it
+      ground(flat);
+      w.setBlock(4, B - 1, 4, AIR, 0, SetFlags::Urgent);
+      Player* Q = spawn(vec3(4.5f, B + 0.02f, 7.5f));
+      PlayerController pc(*sl, *Q);
+      auto putAt = [&](int x, int y, int z, const char* item) {   // aimed at the top of the cell under (x, y, z)
+        Q->inv[0] = ItemStack(item, 4); Q->selected = 0;
+        pc.target = RayHit{}; pc.target.hit = true; pc.target.block = ivec3(x, y - 1, z); pc.target.normal = ivec3(0, 1, 0);
+        pc.target.id = w.getBlock(x, y - 1, z); pc.target.point = vec3(x + 0.5f, (float)y, z + 0.5f);
+        pc.use(false, PlayerInput{});
+      };
+      putAt(4, B - 1, 4, "dirt");
+      const float mid = landSurfaceBelow(w, 4.5f, B + 1.f, 4.5f), side = landSurfaceBelow(w, 6.5f, B + 1.f, 4.5f);
+      check(w.getBlock(4, B - 1, 4) == dirt && landInside(w.getDens(4, B - 1, 4)) && std::fabs(mid - side) < 0.2f,
+            strFormat("dirt put in a pit goes into the land: level with it (%.2f against %.2f)", mid, side));
+      // the placing-mode key with ground in hand: cubes
+      Q->inv[0] = ItemStack("dirt", 4); Q->selected = 0;
+      PlayerInput tog; tog.place = true; pc.update(1 / 60.f, tog);
+      check(Q->landCubes && pc.placeMode == 0, "the placing-mode key with ground in hand switches to placing it as cubes");
+      putAt(8, B, 4, "dirt");
+      check(w.getBlock(8, B, 4) == dirt && w.getDens(8, B, 4) == LAND_CUBE, "...and dirt goes down as an exact cube");
+      json pj = Q->save(); Player Q2; Q2.load(pj);
+      check(Q2.landCubes, "...a choice kept with the player");
+      pc.update(1 / 60.f, tog);
+      check(!Q->landCubes, "the key again: back into the land");
+      Q->inv[0] = ItemStack("planks", 4); Q->selected = 0;
+      pc.update(1 / 60.f, tog);
+      check(!Q->landCubes && pc.placeMode == 1, "with planks in hand the key is the slabs-and-stairs mode, as ever");
+      pc.update(1 / 60.f, tog);
+      putAt(9, B, 4, "planks");
+      check(w.getBlock(9, B, 4) == planks && w.getDens(9, B, 4) == LAND_CUBE, "planks are always a cube");
     }
     sl->close();
   }

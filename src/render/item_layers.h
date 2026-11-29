@@ -38,6 +38,7 @@ public:
   // the open book in the hands this frame: its page corners on the window (logical pixels). The light passes leave it
   // clear (render/post_layer.cpp GradeLayer: no bloom, sun rays or flare over the paper); they take it each frame.
   inline static bool bookOn = false; inline static vec2 bookQuad[4]{};
+  inline static bool smoothWorld = false;   // the world shown is a Smooth one (held ground is drawn as a lump: world/land.h landHeldModel)
 private:
   std::string lastHeld = "\x01";
   // render/fp_motion.h: the swap (the old thing going down), and the hand's place by what you're doing

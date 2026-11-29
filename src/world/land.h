@@ -41,6 +41,13 @@ i8 landAfterSet(i8 old, BlockId oldId, BlockId id, u8 carve);
 // A cell's distance as read: cubes are LAND_CUBE; land keeps a stored inside value (or a stored cube mark: ground set
 // down as a cube), else LAND_IN; open cells keep a stored outside value, else LAND_OPEN. has: something is stored.
 i8 landReconcile(i8 stored, bool has, BlockId id, u8 carve);
+// the model of ground held in a Smooth world: a rounded lump while it goes into the land ("lump:<item>",
+// assets/item_models.h), the plain block while the holder puts it down as cubes; "" for anything else
+inline std::string landHeldModel(bool smoothWorld, bool asCubes, const std::string& itemId) {
+  if (!smoothWorld || asCubes || itemId.empty()) return "";
+  const ItemDef* d = reg().item(itemId);
+  return d && !d->block.empty() && landBlock(reg().blockId(d->block)) ? "lump:" + itemId : "";
+}
 
 // The vertex of the dual cell whose lowest corner cell is (x,y,z): the 8 cells (x..x+1, y..y+1, z..z+1) round the block
 // corner (x+1, y+1, z+1). The average of the points where the surface crosses the dual cell's 12 edges (between a land

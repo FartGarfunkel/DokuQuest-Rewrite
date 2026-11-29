@@ -68,6 +68,7 @@ public:
   ItemStack cursor;                 // stack held by the mouse in inventory screens
   int selected = 0;                 // hotbar slot
   bool flying = false, sneaking = false, sprinting = false, swimming = false, crawling = false, crawlWant = false;
+  bool landCubes = false;   // a Smooth world: ground blocks go down as cubes, not into the land (the placing-mode key, held ground)
   bool dead = false;
   float eye = EYE;
   float air = AIR_MAX;

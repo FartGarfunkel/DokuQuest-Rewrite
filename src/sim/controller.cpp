@@ -5,6 +5,7 @@
 #include "sim/item_uses.h"
 #include "sim/deeds.h"
 #include "sim/land_physics.h"
+#include "world/land.h"
 #include "sim/dyntree.h"
 #include "sim/weather.h"
 #include "sim/controller.h"
@@ -149,8 +150,16 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   combatRpgInput(lv, p, in, dt);
   p.yaw -= in.lookX; p.pitch = clampv(p.pitch - in.lookY, -1.55f, 1.55f);
   if (in.place) {
-    placeMode ^= 1;
-    toastMsg(placeMode ? "Placing: vertical slabs \xC2\xB7 upside-down stairs and trapdoors" : "Placing: normal");
+    // a Smooth world, ground in hand: the key puts it into the land, or down as cubes (world/land.h); else slabs and stairs
+    const ItemDef* hd = p.held().empty() ? nullptr : reg().item(p.held().id);
+    const BlockId hb = hd && !hd->block.empty() ? reg().blockId(hd->block) : AIR;
+    if (w.smooth && hb && landBlock(hb)) {
+      p.landCubes = !p.landCubes;
+      toastMsg(p.landCubes ? "Placing ground: as cubes" : "Placing ground: into the land");
+    } else {
+      placeMode ^= 1;
+      toastMsg(placeMode ? "Placing: vertical slabs \xC2\xB7 upside-down stairs and trapdoors" : "Placing: normal");
+    }
     sfxUi(lv, p, "tick");
   }
   if (in.pick && target.hit && p.carrying.is_null()) pickBlock(target);

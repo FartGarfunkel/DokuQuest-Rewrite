@@ -26,6 +26,7 @@ i8 landAfterSet(i8 old, BlockId oldId, BlockId id, u8 carve) {
     if (old == LAND_CUBE && landBlock(oldId)) return LAND_CUBE;   // one ground block becoming another (grass spreading) keeps its form
     return landEncode(-0.5f);
   }
+  if (landInside(old) || old == LAND_CUBE) return LAND_OPEN_FAR;   // dug out: its hollow opens to the full block (a shaft wide enough)
   return old > 0 ? old : landEncode(0.5f);   // open (air, water, plants, torches, ...)
 }
 
