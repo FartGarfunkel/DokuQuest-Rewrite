@@ -24,6 +24,10 @@
 #include "gen/nether_painted.h"
 #include "gen/village_pieces.h"
 #include "sim/dyntree.h"
+#include "sim/felled.h"
+#include "gen/trees.h"
+#include "gen/tree_grow.h"
+#include "world/land.h"
 #include "sim/blockinfo.h"
 #include "sim/physics.h"
 #include "sim/worldsys.h"
@@ -426,6 +430,7 @@ int main(int argc, char** argv) {
     for (int x = -2; x <= 18; x++) for (int z = -2; z <= 18; z++) for (int y = Y + 1; y < Y + 40; y++) w.setBlock(x, y, z, AIR);
     w.setBlock(X, Y, Z, DIRT); w.setBlock(X, Y + 1, Z, SAP);
     check(dynTreesOn(*rg.lv), "a new world grows its trees (terrain " + std::to_string(rg.lv->info.genVersion) + ")");
+    rg.lv->info.genVersion = 26;   // (the growth of worlds before terrain 27: a new world's saplings grow their species' shape, below)
     check(growTree(*rg.lv, w, X, Y + 1, Z, 0.5), "a sapling takes root");
     check(w.getBlock(X, Y, Z) == ROOTY && (w.getMeta(X, Y, Z) & 15) == 15, "  rooty soil under it, full of life");
     check(w.getBlock(X, Y + 1, Z) == BR && branchRadius(BR, w.getMeta(X, Y + 1, Z)) == 1, "  a twig of oak where it stood");
@@ -529,6 +534,181 @@ int main(int argc, char** argv) {
     rg.lv->info.genVersion = 12;
     check(!dynTreesOn(*rg.lv), "terrain 12 worlds keep their trees as they were");
     rg.lv->info.genVersion = 13;
+  }
+
+  printf("[terrain 27: grown trees]\n");
+  {
+    const Registry& R = reg();
+    auto fnv = [](const Chunk& ch) {
+      u64 h = 1469598103934665603ull;
+      for (int y = 0; y < DIM_H; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) { h = (h ^ ch.get(x, y, z)) * 1099511628211ull; h = (h ^ ch.getMeta(x, y, z)) * 1099511628211ull; }
+      return h;
+    };
+    {   // terrain 26 land is made as it was, byte for byte (its trees too): the Overworld's woods, the Skylands', the End's
+      WorldGenOptions o; o.seed = 4242; o.genVersion = 26; WorldGen g(o);
+      const struct { int dim, cx, cz; } at[] = {{DIM_OVERWORLD, 0, 0}, {DIM_OVERWORLD, 5, 3}, {DIM_OVERWORLD, 10, 6}, {DIM_OVERWORLD, -40, 22},
+                                                {DIM_SKYLANDS, 0, 0}, {DIM_SKYLANDS, 3, -7}, {DIM_END, 60, 10}, {DIM_END, -45, 80}};
+      const u64 want[8] = {0x98196d672f1f451full, 0x065838c1ff0beb0dull, 0xe8ca97e06f845fb1ull, 0x5777c118874c626aull,   // (made before terrain 27)
+                           0x902d119d1071ea22ull, 0x274e8554b42732d3ull, 0x576de7304186565bull, 0xfaa41d163023c6a3ull};
+      int same = 0; std::string got;
+      for (int i = 0; i < 8; i++) {
+        Chunk ch(at[i].dim, at[i].cx, at[i].cz); g.forDim(at[i].dim)->generate(ch);
+        const u64 h = fnv(ch); same += h == want[i]; got += strFormat(" 0x%016llxull", (unsigned long long)h);
+      }
+      check(same == 8, "terrain 26 land is made as it was, its trees too (" + std::to_string(same) + " of 8 chunks the same:" + got + ")");
+    }
+    WorldGenOptions o; o.seed = 4242; o.genVersion = 27; WorldGen g(o);
+    auto* og = dynamic_cast<OverworldGen*>(g.forDim(DIM_OVERWORLD));
+    int bcx = 0, bcz = 0, best = -1;   // a chunk in a wood: the most trees planted
+    for (int c = 0; c < 80 && og; c++) {
+      std::vector<TreeSpec> l; og->treesForChunk(c * 5, c * 3, l);
+      int n = 0; for (auto& t : l) n += og->treeGroundOk(t);
+      if (n > best) { best = n; bcx = c * 5; bcz = c * 3; }
+    }
+    {   // its trees whole: every block of each tree there, across the chunk borders too
+      std::map<std::pair<int, int>, std::unique_ptr<Chunk>> near;
+      for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+        auto ch = std::make_unique<Chunk>(DIM_OVERWORLD, bcx + dx, bcz + dz); og->generate(*ch); near[{bcx + dx, bcz + dz}] = std::move(ch);
+      }
+      auto at = [&](int x, int y, int z) -> BlockId { auto it = near.find({x >> 4, z >> 4}); return it == near.end() ? (BlockId)0xFFFF : it->second->get(x & 15, y, z & 15); };
+      int trees = 0, grown = 0, parts = 0, cut = 0, leaves = 0;
+      std::vector<TreeSpec> l; og->treesForChunk(bcx, bcz, l);
+      for (auto& t : l) {
+        if (!og->treeGroundOk(t)) continue;
+        std::vector<TreePart> ps; trees++;
+        if (og->treePartsFor(t, ps)) grown++;
+        for (auto& p : ps) {
+          if (!p.id) continue;
+          parts++; leaves += R.tLeaves[p.id] ? 1 : 0;
+          if (at((int)std::floor(p.x), (int)std::floor(p.y), (int)std::floor(p.z)) == AIR) cut++;
+        }
+      }
+      check(trees >= 4 && grown * 4 >= trees * 3 && leaves > trees * 20 && cut == 0, strFormat("terrain 27: a wood's trees are grown, and whole across the chunk borders (%d trees, %d grown, %d blocks, %d leaves, %d missing; chunk %d %d)", trees, grown, parts, leaves, cut, bcx, bcz));
+    }
+    {   // on Smooth land every tree stands in the open cell over a land cell: none on a cube, none in the air
+      WorldGenOptions so = o; so.smooth = true; WorldGen sg(so);
+      int feet = 0, onLand = 0, open = 0;
+      for (int c = 0; c < 6; c++) {
+        Chunk ch(DIM_OVERWORLD, bcx + c, bcz); sg.forDim(DIM_OVERWORLD)->generate(ch);
+        for (int y = 1; y < DIM_H - 1; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+          const BlockId id = ch.get(x, y, z), below = ch.get(x, y - 1, z);
+          if (!(ch.getMeta(x, y, z) & DYN_BRANCH) || !R.block(id).has("dynTree")) continue;
+          if (below == AIR || R.tLeaves[below] || R.block(below).has("dynTree") || !R.tSolid[below]) continue;   // (wood on the ground: a tree's foot)
+          feet++;
+          if (landInside(ch.dens(x, y - 1, z)) && landBlock(below)) onLand++;
+          if (!landInside(ch.dens(x, y, z))) open++;
+        }
+      }
+      check(feet > 5 && onLand == feet && open == feet, strFormat("on Smooth land its trees stand in the open over the land (%d feet: %d on land, %d in the open)", feet, onLand, open));
+    }
+    {   // the Skylands' and the End's trees are grown too: their woods' branches, none of their old logs
+      auto woods = [&](int dim, std::initializer_list<const char*> kinds, int n, int step, int& branches, int& logs) {
+        branches = logs = 0;
+        std::vector<BlockId> br, lg;
+        for (const char* k : kinds) {
+          br.push_back(R.blockId(std::string(k) + "_branch"));
+          if (std::string(k) != "lucernia") lg.push_back(R.blockId(std::string(k) + "_log"));   // (the lantern woods' edge keeps its one-log bushes, as the shrubs do)
+        }
+        for (int c = 0; c < n; c++) {
+          Chunk ch(dim, c * step - n * step / 2, c * 3 + 40); g.forDim(dim)->generate(ch);
+          for (int y = 1; y < DIM_H; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            const BlockId id = ch.get(x, y, z);
+            if (!id) continue;
+            for (BlockId b : br) if (id == b && (ch.getMeta(x, y, z) & DYN_BRANCH)) branches++;
+            for (BlockId b : lg) if (id == b) logs++;
+          }
+        }
+      };
+      int sb, sl, eb, el;
+      woods(DIM_SKYLANDS, {"skyroot", "golden_oak"}, 40, 3, sb, sl);
+      woods(DIM_END, {"pythadendron", "dragon_tree", "lucernia", "umbrella_tree", "tenanea", "helix_tree", "lacugrove"}, 120, 7, eb, el);
+      check(sb > 50 && sl == 0, strFormat("terrain 27: the Skylands' trees are grown (%d branch blocks, %d old logs)", sb, sl));
+      check(eb > 50 && el == 0, strFormat("  and the End's (%d branch blocks, %d old logs)", eb, el));
+    }
+    {   // an immersive world's little fruit trees in the warm woods grow too: oak branches under their fruit leaves, no logs
+      const char* fruit[] = {"orange_leaves", "lemon_leaves", "olive_leaves", "peach_leaves", "plum_leaves", "banana_leaves"};
+      auto count = [&](int ver, int& trees, int& logs, int& branches) {
+        WorldGenOptions fo; fo.seed = 4242; fo.genVersion = ver; fo.looseGround = true; WorldGen fg(fo);
+        std::vector<BlockId> fl; for (const char* k : fruit) fl.push_back(R.blockId(k));
+        const BlockId LOG = R.blockId("log");
+        trees = logs = branches = 0;
+        for (int c = 0; c < 400 && trees < 12; c++) {
+          Chunk ch(DIM_OVERWORLD, (c % 20) * 41 - 400, (c / 20) * 41 - 400); fg.forDim(DIM_OVERWORLD)->generate(ch);
+          bool any = false;
+          for (int y = 1; y < DIM_H - 1 && !any; y++) for (int z = 0; z < 16 && !any; z++) for (int x = 0; x < 16 && !any; x++)
+            for (BlockId f : fl) if (ch.get(x, y, z) == f) any = true;
+          if (!any) continue;
+          trees++;
+          for (int y = 1; y < DIM_H - 1; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            const BlockId id = ch.get(x, y, z);
+            if (id == LOG) {   // (a fruit tree's: fruit leaves just over it; a plains shrub keeps its one log, as the shrubs do)
+              bool under = false;
+              for (int dy = 1; dy <= 3 && !under; dy++) for (int dz = -2; dz <= 2 && !under; dz++) for (int dx = -2; dx <= 2 && !under; dx++) {
+                const int X = x + dx, Z = z + dz;
+                if (X < 0 || X > 15 || Z < 0 || Z > 15 || y + dy >= DIM_H) continue;
+                for (BlockId f : fl) if (ch.get(X, y + dy, Z) == f) under = true;
+              }
+              if (under) logs++;
+            }
+            if (R.block(id).has("dynTree") && (ch.getMeta(x, y, z) & DYN_BRANCH)) branches++;
+          }
+        }
+      };
+      int t26, l26, b26, t27, l27, b27;
+      count(26, t26, l26, b26); count(27, t27, l27, b27);
+      check(t26 >= 3 && l26 >= t26 * 4, strFormat("terrain 26: the warm woods' fruit trees stand on logs (%d chunks with fruit trees, %d logs)", t26, l26));
+      check(t27 >= 3 && l27 == 0 && b27 >= t27 * 4, strFormat("terrain 27: they grow, on branches (%d chunks with fruit trees, %d logs, %d branch blocks)", t27, l27, b27));
+    }
+    {   // a sapling in a terrain 27 world grows into its species' shape, and felled it all comes down
+      rg.lv->info.genVersion = 27;
+      const BlockId DIRT = R.blockId("dirt"), SAP = R.blockId("sapling");
+      const int X = 8, Y = rg.Y, Z = 8;
+      for (int x = -8; x <= 24; x++) for (int z = -8; z <= 24; z++) for (int y = Y; y < Y + 40; y++) w.setBlock(x, y, z, y == Y ? DIRT : AIR);
+      w.setBlock(X, Y + 1, Z, SAP);
+      check(growTree(*rg.lv, w, X, Y + 1, Z, 0.5), "terrain 27: a sapling takes root");
+      std::vector<GrownBlock> shape;
+      const bool hasShape = dynTreeTemplate(*rg.lv, w, X, Y, Z, shape);
+      check(hasShape && shape.size() > 30, "  the oak's shape to grow into (" + std::to_string(shape.size()) + " blocks)");
+      int grew = 0;
+      for (u32 k = 0; k < 400; k++) if (growDynTree(*rg.lv, w, X, Y, Z, k * 2654435761u)) grew++;
+      int wood = 0, woodHave = 0, lv = 0, lvHave = 0;
+      for (auto& b : shape) {
+        const ivec3 p(X + b.at.x, Y + 1 + b.at.y, Z + b.at.z);
+        if (!b.leaf) { wood++; woodHave += w.getBlock(p.x, p.y, p.z) == b.id && branchRadius(b.id, w.getMeta(p.x, p.y, p.z)) == dynRadius(b.meta); }
+        else { lv++; lvHave += w.getBlock(p.x, p.y, p.z) == b.id; }
+      }
+      check(woodHave == wood && lvHave * 10 >= lv * 9, strFormat("  400 growth signals grow it into that shape (%d grew: wood %d of %d, leaves %d of %d)", grew, woodHave, wood, lvHave, lv));
+      check(!growDynTree(*rg.lv, w, X, Y, Z, 12345), "  and then it grows no more");
+      std::vector<std::array<int, 4>> fl, fv;
+      const bool falls = scanTreeAt(w, w.realm, X, Y + 1, Z, fl, fv);
+      check(falls && (int)fl.size() == woodHave && (int)fv.size() * 10 >= lvHave * 9, strFormat("  felled, all its wood comes down with its leaves (%d of %d wood, %d of %d leaves)", (int)fl.size(), woodHave, (int)fv.size(), lvHave));
+      {   // and it falls as it stood: each branch its own thickness (the falling tree's record), the leaves whole blocks
+        const std::vector<FelledBlock> fb = felledBlocks(w, fl, fv);
+        Entity* ft = spawnFallingTree(*rg.lv, w.realm, fb, ivec3(X, Y + 1, Z), 0.f, {});
+        int thick = 0, right = 0, leafWhole = 0;
+        const json bl = ft ? ft->data.value("blocks", json::array()) : json::array();
+        for (size_t i = 0; i < bl.size() && i < fb.size(); i++) {
+          const int r = bl[i].size() >= 5 ? bl[i][4].get<int>() : 0;
+          if (R.tLeaves[fb[i].id]) { leafWhole += r == 0; continue; }
+          const int want = branchRadius(fb[i].id, w.getMeta(fb[i].p.x, fb[i].p.y, fb[i].p.z));
+          thick += r > 0; right += r == want;
+        }
+        check(ft && right == woodHave && thick == woodHave && leafWhole + woodHave == (int)bl.size(),
+              strFormat("  and falls as it stood: each branch its own thickness (%d of %d), its leaves whole (%d)", right, woodHave, leafWhole));
+        if (ft) ft->removed = true;
+      }
+      for (int x = -8; x <= 24; x++) for (int z = -8; z <= 24; z++) for (int y = Y; y < Y + 40; y++) w.setBlock(x, y, z, y == Y ? DIRT : AIR);
+      // a grown willow felled: its hanging strands come down with it
+      const TreeSpecies* wil = treeSpecies("willow");
+      std::vector<GrownBlock> wb; if (wil) grownTreeBlocks(*wil, 777, 1, wb);
+      int wWood = 0, wLeaves = 0;
+      for (auto& b : wb) { w.setBlock(X + b.at.x, Y + 1 + b.at.y, Z + b.at.z, b.id, b.meta); (b.leaf ? wLeaves : wWood)++; }
+      std::vector<std::array<int, 4>> wl, wv;
+      const bool wFalls = scanTreeAt(w, w.realm, X, Y + 1, Z, wl, wv);
+      check(wFalls && (int)wl.size() == wWood && (int)wv.size() == wLeaves, strFormat("  a willow felled: all its wood and every leaf, the hanging ones too (%d of %d wood, %d of %d leaves)", (int)wl.size(), wWood, (int)wv.size(), wLeaves));
+      for (int x = -8; x <= 24; x++) for (int z = -8; z <= 24; z++) for (int y = Y; y < Y + 40; y++) w.setBlock(x, y, z, y == Y ? DIRT : AIR);
+      rg.lv->info.genVersion = 13;
+    }
   }
 
   printf("[terrain 23: no land floating in the air, its overhangs kept]\n");

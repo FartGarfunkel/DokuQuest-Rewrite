@@ -6,6 +6,7 @@
 #include "sim/deeds.h"
 #include "sim/land_physics.h"
 #include "world/land.h"
+#include "sim/felled.h"
 #include "sim/dyntree.h"
 #include "sim/weather.h"
 #include "sim/controller.h"
@@ -793,7 +794,8 @@ bool scanTreeAt(const World& w, int realm, int x, int y, int z, std::vector<std:
   }
   if (logs.size() < 2) return false;
   std::unordered_set<u64> ls;
-  for (auto& l : logs) for (int dy = -1; dy <= 3; dy++) for (int dz = -3; dz <= 3; dz++) for (int dx = -3; dx <= 3; dx++) {
+  // (its leaves round its wood: up to three under it too, for a crown that hangs, a weeping tree's strands)
+  for (auto& l : logs) for (int dy = -3; dy <= 3; dy++) for (int dz = -3; dz <= 3; dz++) for (int dx = -3; dx <= 3; dx++) {
     int nx = l[0] + dx, ny = l[1] + dy, nz = l[2] + dz;
     u64 k = key(nx, ny, nz);
     if (ls.count(k)) continue;
@@ -821,17 +823,16 @@ void PlayerController::fellTree(int x, int y, int z, const std::vector<std::arra
   World& w = world();
   const Registry& R = reg();
   std::map<std::string, int> counts, extras;
-  std::vector<std::array<int, 4>> blocks;
+  const std::vector<FelledBlock> fallen = felledBlocks(w, logs, leaves);   // (as they stand: each branch its thickness)
   std::vector<std::pair<BlockId, u8>> grown;   // a growing tree's branches: their wood by volume (sim/dyntree.h)
   for (auto& l : logs) {
     const u8 m = w.getMeta(l[0], l[1], l[2]);
     if ((m & DYN_BRANCH) && R.block((BlockId)l[3]).has("dynTree")) grown.push_back({(BlockId)l[3], m});
     else counts[R.block((BlockId)l[3]).key]++;
-    blocks.push_back(l);
   }
   if (!grown.empty()) { int sticks = 0; dynTreeYield(grown, counts, sticks); if (sticks) extras["stick"] += sticks; }
   for (auto& l : leaves) {
-    if (blocks.size() < 360) blocks.push_back(l);
+    // (the falling tree takes up to 360 of its blocks: felledBlocks)
     // the sapling of the tree it came from, so every kind can be grown back
     if (rnd() < 0.05) extras[R.block((BlockId)l[3]).str("sapling", "sapling")]++;
     if (l[3] == KB().leaves && rnd() < 0.02) extras["apple"]++;
@@ -858,7 +859,7 @@ void PlayerController::fellTree(int x, int y, int z, const std::vector<std::arra
   for (auto& [k, n] : counts) { int left = n; while (left > 0) { int s = std::min(64, left); drops.push_back(ItemStack(k, s)); left -= s; } }
   for (auto& [k, n] : extras) if (R.item(k)) drops.push_back(ItemStack(k, n));
   float dirYaw = std::atan2(-(x + 0.5f - p.pos.x), -(z + 0.5f - p.pos.z));   // fall away from the chopper
-  spawnFallingTree(lv, p.realm, blocks, ivec3(x, y, z), dirYaw, drops);
+  spawnFallingTree(lv, p.realm, fallen, ivec3(x, y, z), dirYaw, drops);
   {   // anything of a growing tree the fall did not take (past its size cap): it comes down too, nothing left hanging
     std::vector<ivec3> cut;
     for (auto& l : logs) cut.push_back(ivec3(l[0], l[1], l[2]));

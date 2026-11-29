@@ -21,6 +21,9 @@ inline int dynRadius(u8 meta) { return ((meta >> 1) & 7) + 1; }
 int branchRadius(BlockId id, u8 meta);
 
 bool dynTreesOn(Level& lv);
+// terrain 27: the shape the growing tree on the rooty soil at (x, y, z) grows into (its species, from its place), from the
+// trunk's foot (the block over the soil); false for a tree with no species (it grows as before)
+bool dynTreeTemplate(const Level& lv, const World& w, int x, int y, int z, std::vector<struct GrownBlock>& out);
 // the sapling at (x, y, z) takes root (from growTree, sim/worldsys.cpp): false if it can't (its wood has no branch block)
 bool plantDynTree(Level& lv, World& w, int x, int y, int z);
 // one growth signal from the rooty soil at (x, y, z) (its random tick; bone meal): true if the tree grew

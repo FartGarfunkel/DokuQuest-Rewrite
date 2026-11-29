@@ -43,6 +43,7 @@ OverworldGen::OverworldGen(const WorldGenOptions& o)
   villagePlan11 = o.genVersion >= 11;
   rockLayers = o.genVersion >= 12; strata = rockLayers && (o.genVersion < 21 || o.looseGround);   // (immersive worlds keep the rock layers)
   dynTrees = o.genVersion >= 13;
+  grownTrees = o.genVersion >= 27;
   looseGround = o.looseGround;
   floes = o.genVersion >= 5;   // terrain version 5: ice floes in the seas round the glaciers   // terrain version 4: biomes about twice as big
   B.resolve();

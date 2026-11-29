@@ -1,12 +1,14 @@
 // sim/dyntree.cpp — see dyntree.h (the growth signal, its growth logic, leaves branching out, the
 // species' growth, the branch volume)
 #include "sim/dyntree.h"
+#include "gen/tree_grow.h"
 #include "sim/blockinfo.h"
 #include "sim/rules.h"
 #include "sim/gameplay.h"
 #include "core/registry.h"
 #include <cmath>
 #include <map>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace dq {
@@ -110,6 +112,79 @@ int branchRadius(BlockId id, u8 meta) {
 
 bool dynTreesOn(Level& lv) { return lv.info.genVersion >= 13 && rule(lv, "dynamicTrees"); }
 
+bool dynTreeTemplate(const Level& lv, const World& w, int x, int y, int z, std::vector<GrownBlock>& out) {
+  out.clear();
+  if (lv.info.genVersion < 27) return false;
+  const Registry& R = reg();
+  const BlockId trunk = w.getBlock(x, y + 1, z);
+  if (!R.block(trunk).has("dynTree")) return false;
+  const BlockId leaves = R.blockId(R.block(trunk).str("leaves", "leaves"));
+  const TreeSpecies* sp = speciesForBranch(trunk, leaves);
+  if (!sp) return false;
+  grownTreeBlocks(*sp, mix((u32)x * 73856093u ^ (u32)y * 83492791u ^ (u32)z * 19349663u ^ (u32)lv.info.seed), 1, out, TREE_REACH, leaves);
+  return !out.empty();
+}
+
+namespace {
+// terrain 27: one growth signal grows the tree a step on into its shape: the next of its wood out from what stands (nearest
+// the foot first; a cell something else fills, it grows round), the wood thickening as the tree fills out, and the shape's
+// leaves within two blocks of wood that stands (all of them once it's whole). False when it has nowhere left to grow.
+bool growToShape(World& w, ivec3 foot, BlockId trunk, BlockId leaves, const std::vector<GrownBlock>& shape) {
+  const Registry& R = reg();
+  auto key = [](ivec3 a) { return ((u64)(u32)(a.x + 64) << 32) | ((u64)(u32)(a.y + 64) << 16) | (u64)(u32)(a.z + 64); };
+  std::unordered_map<u64, int> woodAt;
+  for (int i = 0; i < (int)shape.size(); i++) if (!shape[i].leaf) woodAt[key(shape[i].at)] = i;
+  if (!woodAt.count(key(ivec3(0)))) return false;
+  // the shape's wood in order out from the foot, each with the one it grows out of
+  std::vector<int> order{woodAt[key(ivec3(0))]}, from{-1};
+  std::unordered_set<u64> seen{key(ivec3(0))};
+  for (size_t q = 0; q < order.size(); q++) {
+    const ivec3 c = shape[order[q]].at;
+    for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+      const u64 k = key(c + ivec3(dx, dy, dz));
+      auto it = woodAt.find(k);
+      if (it == woodAt.end() || !seen.insert(k).second) continue;
+      order.push_back(it->second); from.push_back((int)q);
+    }
+  }
+  auto ours = [&](ivec3 p) { return w.getBlock(p.x, p.y, p.z) == trunk && (w.getMeta(p.x, p.y, p.z) & DYN_BRANCH); };
+  std::vector<u8> stands(order.size(), 0);
+  int have = 0;
+  for (size_t q = 0; q < order.size(); q++) if (ours(foot + shape[order[q]].at)) { stands[q] = 1; have++; }
+  int grown = 0;
+  for (size_t q = 1; q < order.size() && grown < 2; q++) {
+    if (stands[q] || !stands[from[q]]) continue;
+    const ivec3 p = foot + shape[order[q]].at;
+    const BlockId cur = w.getBlock(p.x, p.y, p.z);
+    if (!(cur == AIR || cur == leaves || (R.tReplaceable[cur] && !R.tLiquid[cur]))) continue;
+    w.setBlock(p.x, p.y, p.z, trunk, branchMeta(1));
+    stands[q] = 1; have++; grown++;
+  }
+  const bool whole = have == (int)order.size();
+  const float f = (float)have / (float)order.size();
+  std::vector<ivec3> standing;
+  for (size_t q = 0; q < order.size(); q++) {
+    if (!stands[q]) continue;
+    const GrownBlock& b = shape[order[q]]; const ivec3 p = foot + b.at;
+    standing.push_back(b.at);
+    const int was = dynRadius(w.getMeta(p.x, p.y, p.z));
+    const int r = std::max(was, whole ? dynRadius(b.meta) : std::max(1, (int)std::lround(dynRadius(b.meta) * (0.3f + 0.7f * f))));
+    if (r != was) w.setBlock(p.x, p.y, p.z, trunk, branchMeta(r));
+  }
+  int leafed = 0;
+  for (const GrownBlock& b : shape) {
+    if (!b.leaf) continue;
+    const ivec3 p = foot + b.at;
+    const BlockId cur = w.getBlock(p.x, p.y, p.z);
+    if (!(cur == AIR || (R.tReplaceable[cur] && !R.tLiquid[cur]))) continue;
+    bool near = whole;
+    for (size_t i = 0; i < standing.size() && !near; i++) { const ivec3 d = standing[i] - b.at; near = std::max({std::abs(d.x), std::abs(d.y), std::abs(d.z)}) <= 2; }
+    if (near) { w.setBlock(p.x, p.y, p.z, b.id, 0); leafed++; }
+  }
+  return grown > 0 || leafed > 0;
+}
+}  // namespace
+
 bool plantDynTree(Level& lv, World& w, int x, int y, int z) {
   const Registry& R = reg();
   const BlockDef& sap = R.block(w.getBlock(x, y, z));
@@ -138,6 +213,10 @@ bool growDynTree(Level& lv, World& w, int x, int y, int z, u32 seed) {
   const int life = meta & 15;
   if (life <= 0) return false;
   Signal s{lv, w, trunk, R.blockId(R.block(trunk).str("leaves", "leaves")), mix(seed ^ 0xD7EEu)};
+  std::vector<GrownBlock> shape;
+  if (dynTreeTemplate(lv, w, x, y, z, shape)) {   // terrain 27: it grows into its species' shape (the soil keeps its life)
+    s.success = growToShape(w, ivec3(x, y + 1, z), trunk, R.blockId(R.block(trunk).str("leaves", "leaves")), shape);
+  } else {
   s.root = ivec3(x, y, z);
   s.dir = UP;
   s.grow(ivec3(x, y + 1, z));
@@ -156,6 +235,7 @@ bool growDynTree(Level& lv, World& w, int x, int y, int z, u32 seed) {
   }
   // the soil spends its life (Species.grow: soilLongevity)
   if (s.rnd() < (s.success ? 1.f / 8 : 1.f / 128)) w.setBlock(x, y, z, w.getBlock(x, y, z), (u8)((meta & ~15) | (life - 1)));
+  }
   // now and then a seed drops from the canopy (Species.seedDrop): it takes root where it lands (sim/gameplay.cpp)
   if (s.success && s.rnd() < 0.04f && !lv.isRemote()) {
     std::string sapKey;

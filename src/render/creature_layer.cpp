@@ -665,6 +665,11 @@ static void drawFallingTrees(GameSession& s, const FrameCtx& f, float a) {
       if (!bot) bot = top;
       vec3 p((float)b[0].get<int>(), (float)b[1].get<int>(), (float)b[2].get<int>());
       bool leaves = R.tLeaves[id] || traits(id).tint == 2;
+      if (b.size() >= 5 && b[4].is_number_integer()) {   // a growing tree's branch: a post of its own thickness (radius in 16ths)
+        const float h = std::clamp(b[4].get<int>(), 1, 8) / 16.f;
+        drawTileBox(cd, m, p + vec3(0.5f - h, 0, 0.5f - h), p + vec3(0.5f + h, 1, 0.5f + h), side, top, bot, light, vec3(1), false, true, vec3(1));
+        continue;
+      }
       drawTileBox(cd, m, p, p + vec3(1), side, top, bot, light, vec3(1), false, true, leaves ? leaf : vec3(1));
     }
   }

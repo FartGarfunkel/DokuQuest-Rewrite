@@ -4,7 +4,7 @@
 // data/tree_species.json (crown: round, spread, cone, column, weep, palm, umbrella, helix). Mushrooms and fungi aren't
 // grown this way: they keep their own shapes.
 #pragma once
-#include "common/common.h"
+#include "core/registry.h"
 #include <string>
 #include <vector>
 
@@ -32,7 +32,16 @@ struct TreeCell { ivec3 at; bool leaf = false; u8 radius = 0; };   // at: from t
 
 const TreeSpecies* treeSpecies(const std::string& key);
 std::vector<std::string> treeSpeciesKeys();
-// size 0 small, 1 grown, 2 great; cells in a fixed order for a seed (a guest grows the same tree)
-void growTree(const TreeSpecies& sp, u32 seed, int size, std::vector<TreeCell>& out);
+// size 0 small, 1 grown, 2 great; cells in a fixed order for a seed (a guest grows the same tree). reach: how far from the
+// foot it may spread (a tree planted inside one chunk's own blocks keeps to that chunk), at most TREE_REACH
+void growTree(const TreeSpecies& sp, u32 seed, int size, std::vector<TreeCell>& out, int reach = TREE_REACH);
+inline int treeSizeOf(double roll) { return roll < 0.25 ? 0 : roll > 0.85 ? 2 : 1; }   // (from a 0..1 roll)
+
+// A grown tree as blocks, from its foot: its wood first (the species' branch block, meta branchMeta(radius): a growing
+// tree's, sim/dyntree.h), then its leaves (meta 0). leaves: another leaf than the species' own (0 = its own); bare: none.
+struct GrownBlock { ivec3 at; BlockId id = 0; u8 meta = 0; bool leaf = false; };
+void grownTreeBlocks(const TreeSpecies& sp, u32 seed, int size, std::vector<GrownBlock>& out, int reach = TREE_REACH, BlockId leaves = 0, bool bare = false);
+// the species a sapling of this branch block grows into (the one with these leaves when several share the wood), or nullptr
+const TreeSpecies* speciesForBranch(BlockId branch, BlockId leaves);
 
 } // namespace dq

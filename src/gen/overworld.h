@@ -77,6 +77,7 @@ public:
   bool villageStyles = false;    // terrain version 10: villages in every style (beach, jungle, swamp, mesa, igloo, festive...) by the land
   bool looseGround = false;      // immersive worlds only: loose rocks, flint and twigs (gen/decorate.cpp)
   bool dynTrees = false;         // terrain version 13: grown trees (gen/dyntree_gen.cpp, sim/dyntree.h)
+  bool grownTrees = false;       // terrain version 27: trees grown by their species (gen/tree_grow.h)
   bool strata = false;          // our rock layers painted through the land (12..20; 21: the land's plain stone and its rock blobs)
   bool rockLayers = false;       // terrain version 12: rock layers and ores in their rocks (gen/rock_layers.cpp)
   std::vector<u8> zincRep_, bismuthRep_, tinRep_, silverRep_, goldRep_;
@@ -92,6 +93,7 @@ public:
   SurfaceMat surface(const OwColumn& c, int wx, int wz) const;   // the column's top/filler/under blocks
   void treesForChunk(int cx, int cz, std::vector<TreeSpec>& out) const;
   bool treeGroundOk(const TreeSpec& t) const;   // would the generator plant it (soil under it)
+  bool treePartsFor(const TreeSpec& t, std::vector<TreePart>& parts) const;   // its blocks as planted: true when grown (terrain 27, gen/tree_grow.h)
   const GenBlocks& blocks() const { return B; }
 
   StructureIndex structures;

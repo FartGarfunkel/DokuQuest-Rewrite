@@ -1,5 +1,6 @@
 // gen/trees.cpp — trees (world/worldgen.js treesForChunk, treeParts, writeTree), exact ports.
 #include "gen/overworld.h"
+#include "gen/tree_grow.h"
 #include <functional>
 
 namespace dq {
@@ -404,12 +405,59 @@ void OverworldGen::placeTrees(GenBuf& b, int cx, int cz) const {
 }
 
 void OverworldGen::writeTree(GenBuf& b, int cx, int cz, const TreeSpec& t, std::vector<TreePart>& parts) const {
-  // quick reject: no part of any tree reaches more than 6 blocks from its base
-  if (t.x + 6 < cx * 16 || t.x - 6 > cx * 16 + 15 || t.z + 6 < cz * 16 || t.z - 6 > cz * 16 + 15) return;
+  // quick reject: no part of any tree reaches more than 6 blocks from its base (a grown one TREE_REACH)
+  const int reach = grownTrees ? TREE_REACH : 6;
+  if (t.x + reach < cx * 16 || t.x - reach > cx * 16 + 15 || t.z + reach < cz * 16 || t.z - reach > cz * 16 + 15) return;
   if (!treeGroundOk(t)) return;
-  parts.clear(); treeParts(B, seed_, t, parts);
-  if (dynTrees) dynTreeParts(t, parts);
+  treePartsFor(t, parts);
   writeTreeParts(B, b, cx, cz, t, parts);
+}
+
+// terrain 27: a tree's species to grow (gen/tree_grow.h) by its kind; the shrubs and the fungi keep their shapes
+static const TreeSpecies* grownSpeciesOf(const TreeSpec& t) {
+  const char* k = nullptr;
+  switch (t.kind) {
+    case TREE_OAK: case TREE_AZALEA: k = "oak"; break;
+    case TREE_BIRCH: k = t.gum ? "gum" : "birch"; break;   // (the Redlands' pale-barked gums grew birch-shaped)
+    case TREE_SPRUCE: k = "spruce"; break;  case TREE_PINE: k = "pine"; break;    case TREE_JUNGLE: k = "jungle"; break;
+    case TREE_ASPEN: k = "aspen"; break;    case TREE_ACACIA: k = "acacia"; break; case TREE_DARK_OAK: k = "dark_oak"; break;
+    case TREE_CHERRY: k = "cherry"; break;  case TREE_MANGROVE: k = "mangrove"; break; case TREE_THORN: k = "thorn"; break;
+    case TREE_PALM: k = "palm"; break;      case TREE_POPLAR: k = "poplar"; break;
+    default: return nullptr;
+  }
+  return treeSpecies(k);
+}
+
+bool OverworldGen::treePartsFor(const TreeSpec& t, std::vector<TreePart>& parts) const {
+  parts.clear();
+  if (const TreeSpecies* sp = grownTrees ? grownSpeciesOf(t) : nullptr) {
+    BlockId leaves = 0;
+    const u32 hh = hash32(t.x, t.ySeed, t.z, (i32)seed_ ^ 0x7EE5);
+    if (t.seasonal && B.seasonal_leaves) leaves = B.seasonal_leaves;   // (the Seasonal Forest's cherries turn with the year)
+    if (t.kind == TREE_AZALEA && B.azalea_leaves) leaves = (hh >> 8) % 10 < 3 && B.flowering_azalea_leaves ? B.flowering_azalea_leaves : B.azalea_leaves;
+    if (t.kind == TREE_POPLAR && B.poplar_leaves_yellow) {   // (the Dappled Forest's autumn: yellow, orange or red)
+      const BlockId lv[3] = {B.poplar_leaves_yellow, B.poplar_leaves_orange ? B.poplar_leaves_orange : B.poplar_leaves_yellow, B.poplar_leaves_red ? B.poplar_leaves_red : B.poplar_leaves_yellow};
+      leaves = lv[(hh >> 12) % 3];
+    }
+    std::vector<GrownBlock> gb;
+    grownTreeBlocks(*sp, hh, treeSizeOf(t.h), gb, TREE_REACH, leaves, t.bare);
+    if (!gb.empty()) {
+      int trunk = 0;
+      for (const GrownBlock& g : gb) {
+        if (g.leaf) continue;
+        parts.push_back({(double)(t.x + g.at.x), (double)(t.y + g.at.y), (double)(t.z + g.at.z), g.id, false, g.meta});
+        if (g.at.x == 0 && g.at.z == 0 && g.at.y == trunk) trunk++;
+        if (g.at.y == 0 && (g.at.x || g.at.z))   // a thick trunk's side over lower ground on a slope: roots down to it
+          for (int d = 1; d <= 2; d++) parts.push_back({(double)(t.x + g.at.x), (double)(t.y - d), (double)(t.z + g.at.z), g.id, true, g.meta});
+      }
+      if (t.bees && B.bee_nest) { const int d = (int)((hh >> 20) & 3); parts.push_back({(double)(t.x + DIRX[d]), (double)(t.y + std::max(2, trunk - 3)), (double)(t.z + DIRZ[d]), B.bee_nest, true, d | 0x0c}); }
+      for (const GrownBlock& g : gb) if (g.leaf) parts.push_back({(double)(t.x + g.at.x), (double)(t.y + g.at.y), (double)(t.z + g.at.z), g.id, true, 0});
+      return true;
+    }
+  }
+  treeParts(B, seed_, t, parts);
+  if (dynTrees) dynTreeParts(t, parts);
+  return false;
 }
 
 void OverworldGen::trees(int cx, int cz, std::vector<TreeSample>& out) const {
@@ -418,7 +466,8 @@ void OverworldGen::trees(int cx, int cz, std::vector<TreeSample>& out) const {
   const Registry& R = reg();
   for (const TreeSpec& t : list) {
     if (!treeGroundOk(t)) continue;
-    parts.clear(); treeParts(B, seed_, t, parts);
+    const bool grown = grownTrees && treePartsFor(t, parts);   // (terrain 27: as grown; else the shape before its wood turned to branches)
+    if (!grown) { parts.clear(); treeParts(B, seed_, t, parts); }
     TreeSample s{t.x, t.y, t.z, t.kind, t.bare, {}};
     for (const TreePart& p : parts) {
       if (!p.id) continue;
@@ -426,7 +475,7 @@ void OverworldGen::trees(int cx, int cz, std::vector<TreeSample>& out) const {
       if (t.gum && B.gum_log && pid == B.birch_log) pid = B.gum_log;
       if (t.gum && B.gum_leaves && pid == B.birch_leaves) pid = B.gum_leaves;
       if (t.seasonal && B.seasonal_leaves && pid == B.cherry_leaves) pid = B.seasonal_leaves;
-      bool leaves = R.tLeaves[pid], logb = B.axis[pid];
+      bool leaves = R.tLeaves[pid], logb = B.axis[pid] || (grown && !leaves && R.tSolid[pid] && pid != B.bee_nest);
       if (!leaves && !logb) continue;
       if (t.bare && leaves) continue;
       int dx = jsTrunc(p.x) - t.x, dz = jsTrunc(p.z) - t.z, py = jsTrunc(p.y);

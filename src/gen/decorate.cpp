@@ -3,6 +3,7 @@
 // exactly as in the original; positions are band-local.
 #include "core/registry.h"
 #include "gen/overworld.h"
+#include "gen/tree_grow.h"
 #include "gen/biome_features.h"
 #include "common/holiday.h"
 #include "gen/huge_mushroom.h"
@@ -181,6 +182,20 @@ void OverworldGen::decorate2(GenBuf& b, const OwColumn* cols, int cx, int cz) co
     if (rockLayers && looseGround && below == B.grass && (c.biome == BIOME_FOREST || c.biome == BIOME_PLAINS) && c.temp > 0.25 && r < 0.0015 && x >= 2 && x <= 13 && z >= 2 && z <= 13) {
       const BlockId hotWet[] = {B.banana_leaves, B.orange_leaves}, hotDry[] = {B.olive_leaves, B.lemon_leaves}, mild[] = {B.peach_leaves, B.plum_leaves};
       const BlockId lf = c.temp > 0.55 ? (c.humid > 0.2 ? hotWet[jsFloor(r2 * 2)] : hotDry[jsFloor(r2 * 2)]) : mild[jsFloor(r2 * 2)];
+      // terrain 27: grown by its species (gen/tree_grow.h), inside this chunk (the way to its nearest edge is its reach)
+      const char* fruitKind = lf == B.orange_leaves ? "orange" : lf == B.lemon_leaves ? "lemon" : lf == B.olive_leaves ? "olive" : lf == B.peach_leaves ? "peach"
+                            : lf == B.plum_leaves ? "plum" : lf == B.banana_leaves ? "banana" : nullptr;
+      const TreeSpecies* sp = grownTrees && lf && fruitKind ? treeSpecies(fruitKind) : nullptr;
+      if (sp) {
+        std::vector<GrownBlock> gb;
+        grownTreeBlocks(*sp, hash32(wx, y, wz, seed_ ^ 0xF417), 1, gb, std::min({x, 15 - x, z, 15 - z}), lf);
+        for (const GrownBlock& g : gb) {
+          const int X = x + g.at.x, Y = y + g.at.y, Z = z + g.at.z, cur = at(X, Y, Z);
+          if (cur < 0 || !(cur == AIR || cur == B.tall_grass || cur == B.fern || (!g.leaf && cur == lf))) continue;
+          set(X, Y, Z, g.id, g.meta);
+        }
+        continue;
+      }
       if (lf && B.log) {
         for (int k = 0; k < 4; k++) set(x, y + k, z, B.log);
         for (int dy = 3; dy <= 5; dy++) for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) {

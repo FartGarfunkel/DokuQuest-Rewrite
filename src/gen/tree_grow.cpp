@@ -1,6 +1,8 @@
 // gen/tree_grow.cpp — growing a tree into cells (gen/tree_grow.h)
 #include "gen/tree_grow.h"
 #include "common/fs.h"
+#include "core/registry.h"
+#include "sim/dyntree.h"
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -40,12 +42,12 @@ struct Rng {
 };
 
 struct Grower {
-  const TreeSpecies& sp; Rng r; int size;
+  const TreeSpecies& sp; Rng r; int size; int reach = TREE_REACH;
   std::map<std::tuple<int, int, int>, TreeCell> cells;
-  float lim = TREE_REACH + 0.49f;
+  float lim = reach + 0.49f;
   bool inReach(vec3 p) const { return std::fabs(p.x - 0.5f) <= lim - 0.5f && std::fabs(p.z - 0.5f) <= lim - 0.5f && p.y < TREE_HEIGHT; }
   void woodAt(int x, int y, int z, u8 rad) {
-    if (std::max(std::abs(x), std::abs(z)) > TREE_REACH || y < 0 || y > TREE_HEIGHT) return;
+    if (std::max(std::abs(x), std::abs(z)) > reach || y < 0 || y > TREE_HEIGHT) return;
     auto& c = cells[{x, y, z}];
     c.at = ivec3(x, y, z); c.leaf = false; c.radius = std::max(c.radius, rad);
   }
@@ -74,7 +76,7 @@ struct Grower {
     const int cx = (int)std::floor(c.x), cy = (int)std::floor(c.y), cz = (int)std::floor(c.z);
     for (int dy = -k; dy <= k; dy++) for (int dz = -k; dz <= k; dz++) for (int dx = -k; dx <= k; dx++) {
       const int x = cx + dx, y = cy + dy, z = cz + dz;
-      if (std::max(std::abs(x), std::abs(z)) > TREE_REACH || y < 1 || y > TREE_HEIGHT) continue;
+      if (std::max(std::abs(x), std::abs(z)) > reach || y < 1 || y > TREE_HEIGHT) continue;
       const vec3 d = (vec3(x, y, z) + vec3(0.5f) - c) * squash;
       const float dist = glm::length(d);
       if (dist > rad) continue;
@@ -127,7 +129,7 @@ struct Grower {
       const int hang = 1 + (int)(r.f() * 2.99f);   // (strands hanging from it, never more than three under its wood)
       for (int s = 0; s < 3; s++) {
         const int x = (int)std::floor(q.x) + (s - 1) * (r.f() < 0.5f ? 1 : -1), z = (int)std::floor(q.z) + (r.f() < 0.5f ? 1 : -1);
-        if (std::max(std::abs(x), std::abs(z)) > TREE_REACH) continue;
+        if (std::max(std::abs(x), std::abs(z)) > reach) continue;
         for (int h = 1; h <= hang; h++) {
           const int y = (int)std::floor(q.y) - h;
           if (y < 1 || cells.count({x, y, z})) break;
@@ -152,7 +154,7 @@ struct Grower {
       if (sp.crown == "helix") { spin += 0.6f; dir = glm::normalize(vec3(std::cos(spin) * 0.6f, 1.f, std::sin(spin) * 0.6f)); }
       else { dir = bend(dir, sp.curve * (sp.crown == "palm" ? 0.5f : 0.25f)); if (dir.y < 0.78f) dir = glm::normalize(vec3(dir.x, 0.78f, dir.z)); }
       vec3 nq = p + dir * step;
-      nq.x = std::clamp(nq.x, -(TREE_REACH - 2.f) + 0.5f, TREE_REACH - 2.f + 0.5f); nq.z = std::clamp(nq.z, -(TREE_REACH - 2.f) + 0.5f, TREE_REACH - 2.f + 0.5f);
+      nq.x = std::clamp(nq.x, -(reach - 2.f) + 0.5f, reach - 2.f + 0.5f); nq.z = std::clamp(nq.z, -(reach - 2.f) + 0.5f, reach - 2.f + 0.5f);
       segment(p, nq, rad, R0 * (1 - (1 - sp.taper) * (i + 1.f) / n));
       p = nq;
     }
@@ -165,7 +167,7 @@ struct Grower {
         for (int s = 1; s <= 3; s++) {   // (within three of the top's wood)
           q += vec3(std::cos(a), s <= 1 ? 0.35f : -0.45f, std::sin(a)) * 0.85f;
           const int x = (int)std::floor(q.x), y = (int)std::floor(q.y), z = (int)std::floor(q.z);
-          if (std::max(std::abs(x), std::abs(z)) > TREE_REACH || y < 1 || cells.count({x, y, z})) continue;
+          if (std::max(std::abs(x), std::abs(z)) > reach || y < 1 || cells.count({x, y, z})) continue;
           TreeCell t; t.at = ivec3(x, y, z); t.leaf = true; cells[{x, y, z}] = t;
         }
       }
@@ -211,11 +213,35 @@ const TreeSpecies* treeSpecies(const std::string& key) {
 }
 std::vector<std::string> treeSpeciesKeys() { std::vector<std::string> v; for (auto& [k, s] : table()) v.push_back(k); return v; }
 
-void growTree(const TreeSpecies& sp, u32 seed, int size, std::vector<TreeCell>& out) {
-  Grower g{sp, Rng{seed * 2654435761u + 0x7F4A7C15u}, std::clamp(size, 0, 2)};
+void growTree(const TreeSpecies& sp, u32 seed, int size, std::vector<TreeCell>& out, int reach) {
+  Grower g{sp, Rng{seed * 2654435761u + 0x7F4A7C15u}, std::clamp(size, 0, 2), std::clamp(reach, 2, TREE_REACH)};
   g.grow();
   out.clear(); out.reserve(g.cells.size());
   for (auto& [k, c] : g.cells) out.push_back(c);
+}
+
+void grownTreeBlocks(const TreeSpecies& sp, u32 seed, int size, std::vector<GrownBlock>& out, int reach, BlockId leaves, bool bare) {
+  out.clear();
+  const Registry& R = reg();
+  const BlockId wood = R.blockId(sp.branch), leaf = leaves ? leaves : R.blockId(sp.leaves);
+  if (!wood) return;
+  std::vector<TreeCell> cells; growTree(sp, seed, size, cells, reach);
+  for (const TreeCell& c : cells) if (!c.leaf) out.push_back({c.at, wood, branchMeta(c.radius), false});
+  if (bare || !leaf) return;
+  for (const TreeCell& c : cells) if (c.leaf) out.push_back({c.at, leaf, 0, true});
+}
+
+const TreeSpecies* speciesForBranch(BlockId branch, BlockId leaves) {
+  const Registry& R = reg();
+  if (!branch) return nullptr;
+  const std::string& bk = R.block(branch).key, lk = leaves ? R.block(leaves).key : std::string();
+  const TreeSpecies* any = nullptr;
+  for (auto& [k, s] : table()) {
+    if (s.branch != bk) continue;
+    if (s.leaves == lk) return &s;
+    if (!any) any = &s;
+  }
+  return any;
 }
 
 } // namespace dq

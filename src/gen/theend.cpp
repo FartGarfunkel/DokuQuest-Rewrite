@@ -14,6 +14,7 @@ EndGen::EndGen(const WorldGenOptions& o)
   : structures(*this), seed_(o.seed), nA(o.seed ^ 0xE4D01), nB(o.seed ^ 0xE4D02), nC(o.seed ^ 0xE4D03) {
   B.resolve();
   mixed_ = o.genVersion >= 21;
+  grown_ = o.genVersion >= 27;
   if (o.genVersion >= 7) {   // the End's islands past the gulf; the dragon's own island stays as it is
     endlands::EndTerrainOptions bo; bo.voidRing = OUTER; bo.centralIsland = false;
     lands_ = std::make_shared<endlands::EndTerrain>((int64_t)o.seed, bo);

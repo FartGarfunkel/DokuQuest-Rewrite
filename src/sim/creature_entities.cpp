@@ -493,7 +493,11 @@ Entity* spawnFallingTree(Level& lv, int realm, const std::vector<FelledBlock>& b
   auto e = std::make_unique<FallingTree>();
   e->realm = realm; e->pos = vec3(stump);
   json bl = json::array(), dr = json::array();
-  for (auto& b : blocks) bl.push_back({b.p.x - stump.x, b.p.y - stump.y, b.p.z - stump.z, reg().block(b.id).key});
+  for (auto& b : blocks) {   // (a growing tree's branch: its thickness fifth, drawn as it stood)
+    json r = {b.p.x - stump.x, b.p.y - stump.y, b.p.z - stump.z, reg().block(b.id).key};
+    if (b.radius) r.push_back((int)b.radius);
+    bl.push_back(r);
+  }
   for (auto& s : drops) if (!s.empty()) dr.push_back(s.toJson());
   e->data = {{"blocks", bl}, {"dirYaw", dirYaw}, {"drops", dr}, {"t", 0}};
   return lv.spawn(std::move(e));

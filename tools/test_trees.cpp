@@ -4,6 +4,9 @@
 #include "core/init.h"
 #include "core/registry.h"
 #include "gen/tree_grow.h"
+#include "gen/generator.h"
+#include "world/chunk.h"
+#include "world/dims.h"
 #include <cstdio>
 #include <map>
 #include <set>
@@ -63,6 +66,18 @@ int main(int argc, char** argv) {
     std::vector<TreeCell> a, b; growTree(*sp, 4242, 1, a); growTree(*sp, 4242, 1, b);
     bool same = a.size() == b.size(); for (size_t i = 0; same && i < a.size(); i++) same = a[i].at == b[i].at && a[i].leaf == b[i].leaf && a[i].radius == b[i].radius;
     if (!same) check(false, key + ": the same seed grows the same tree");
+  }
+  {   // what growing them costs the land's making: a wood's chunks, terrain 26 (stamped trees) against 27 (grown)
+    auto time = [&](int ver) {
+      WorldGenOptions o; o.seed = 4242; o.genVersion = ver; WorldGen g(o);
+      const double t0 = nowSeconds();
+      for (int c = 0; c < 36; c++) { Chunk ch(DIM_OVERWORLD, 275 + c % 6, 165 + c / 6); g.forDim(DIM_OVERWORLD)->generate(ch); }
+      return (nowSeconds() - t0) * 1000.0 / 36;
+    };
+    time(27);   // (warm: the land's tables loaded)
+    const double a = time(26), b = time(27);
+    printf("     (a wood's chunk made in %.1f ms with stamped trees, %.1f ms grown)\n", a, b);
+    check(b < a * 2 + 5, strFormat("growing a wood's trees costs its chunks less than twice their making (%.1f ms against %.1f)", b, a));
   }
   printf("\n%d passed, %d failed\n", passes, fails);
   return fails;

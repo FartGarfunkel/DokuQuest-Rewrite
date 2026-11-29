@@ -2,6 +2,7 @@
 // falling trees, XP, and the per-level gameplay system (clock, item merging, crowding, world systems).
 #include "sim/gameplay.h"
 #include "sim/felled.h"
+#include "sim/dyntree.h"
 #include "sim/rules.h"
 #include "sim/worldsys.h"
 #include "sim/catchup.h"
@@ -314,6 +315,17 @@ void spillEntity(Level& lv, World& w, const json& ent, int x, int y, int z) {
 
 // ---- a felled tree topples, then its logs and leaves land as drops -------------------------------
 // One entity kind for it: sim/creature_entities.cpp's "falling_tree" (the renderer reads its data layout).
+std::vector<FelledBlock> felledBlocks(const World& w, const std::vector<std::array<int, 4>>& logs, const std::vector<std::array<int, 4>>& leaves, size_t cap) {
+  std::vector<FelledBlock> out;
+  const Registry& R = reg();
+  for (auto& l : logs) {
+    const u8 m = w.getMeta(l[0], l[1], l[2]);
+    const bool grown = (m & DYN_BRANCH) && R.block((BlockId)l[3]).has("dynTree");
+    out.push_back({ivec3(l[0], l[1], l[2]), (BlockId)l[3], (u8)(grown ? dynRadius(m) : 0)});
+  }
+  for (auto& l : leaves) if (out.size() < cap) out.push_back({ivec3(l[0], l[1], l[2]), (BlockId)l[3], 0});
+  return out;
+}
 Entity* spawnFallingTree(Level& lv, int realm, const std::vector<std::array<int, 4>>& blocks, ivec3 pivot, float dirYaw, const std::vector<ItemStack>& drops) {
   std::vector<FelledBlock> fb; fb.reserve(blocks.size());
   for (auto& b : blocks) fb.push_back({ivec3(b[0], b[1], b[2]), (BlockId)b[3]});

@@ -10,6 +10,8 @@
 //  15 dry shrubland  16 dust wastelands  17 umbra valley  18 megalake grove; and the End's cave biomes in the thick islands
 #include "gen/dimgens.h"
 #include "gen/structures.h"
+#include "gen/tree_grow.h"
+#include <unordered_set>
 #include "core/registry.h"
 
 namespace dq {
@@ -143,6 +145,30 @@ void EndGen::beDress(int bx, int bz, ChunkWriter& P) const {
     return std::array<int, 3>{lx, y0 + h, lz};
   };
 
+  // terrain 27: a tree grown by its species (gen/tree_grow.h), from its foot at (x, y, z); leaves: another crown than the
+  // species' own (0 = its own); hang: glowing strands under the crown's lowest leaves, now and then
+  auto grownTree = [&](int x, int y, int z, const char* key, u32 hh, BlockId leaves = 0, BlockId hang = 0) {
+    const TreeSpecies* sp = treeSpecies(key);
+    if (!sp) return;
+    const Registry& R = reg();
+    std::vector<GrownBlock> gb;
+    grownTreeBlocks(*sp, hh * 2654435761u + 0xE11D, treeSizeOf(((hh >> 7) & 1023) / 1023.0), gb, TREE_REACH, leaves);
+    std::unordered_set<i64> leafAt;
+    auto k3 = [](int a, int b, int c) { return ((i64)(a & 0xFFFFF) << 40) | ((i64)(b & 0xFFFFF) << 20) | (i64)(c & 0xFFFFF); };
+    for (const GrownBlock& g : gb) if (g.leaf) leafAt.insert(k3(g.at.x, g.at.y, g.at.z));
+    for (const GrownBlock& g : gb) {
+      const int X = x + g.at.x, Y = y + g.at.y, Z = z + g.at.z;
+      if (!P.in(X, Z) || Y <= 0 || Y >= DIM_H - 1) continue;
+      const BlockId o = P.get(X, Y, Z);
+      if (!(o == AIR || (R.tReplaceable[o] && !R.tLiquid[o]) || (!g.leaf && (R.tLeaves[o] || o == B.water)))) continue;
+      P.put(X, Y, Z, g.id, g.meta);
+      if (g.leaf && hang && !leafAt.count(k3(g.at.x, g.at.y - 1, g.at.z)) && hash32(X, Y, Z, 0x6A7) % 6 == 0) {
+        const int len = 1 + (int)(hash32(X, Z, Y, 0x6A8) % 3);
+        for (int j = 1; j <= len; j++) set(X, Y - j, Z, hang, true);
+      }
+    }
+  };
+
   // ---- 2 foggy mushroomland: mossy glowshrooms (a leaning mossy log, a wide blue cap with glowing gills and fur) ----
   cells(bx, bz, 15, 12, 0x6105, seed_, [&](u32 h, int sx, int sz) {
     Isle c; if ((h & 3) == 0 || !ground(sx, sz, 2, c)) return;
@@ -165,6 +191,7 @@ void EndGen::beDress(int bx, int bz, ChunkWriter& P) const {
   // ---- 0 chorus forest: pythadendrons (a purple trunk forking into branches, each ending in a ball of leaves) ----
   cells(bx, bz, 13, 10, 0x9171, seed_, [&](u32 h, int sx, int sz) {
     Isle c; if ((h & 3) > 1 || !ground(sx, sz, 0, c)) return;
+    if (grown_ && B.pythadendron_log) { grownTree(sx, c.top + 1, sz, "pythadendron", h); return; }
     BlockId log = pickB(B.pythadendron_log, B.purpur_pillar), lv = pickB(B.pythadendron_leaves, B.chorus_flower);
     int H = 5 + (int)((h >> 10) % 4);
     col(sx, sz, c.top + 1, H, log);
@@ -181,6 +208,7 @@ void EndGen::beDress(int bx, int bz, ChunkWriter& P) const {
   // ---- 7 shadow forest: dragon trees (tall dark trunks, wide flat crowns) ----
   cells(bx, bz, 14, 12, 0xD7A6, seed_, [&](u32 h, int sx, int sz) {
     Isle c; if ((h & 3) > 1 || !ground(sx, sz, 7, c)) return;
+    if (grown_ && (B.dragon_tree_log || B.dragon_log)) { grownTree(sx, c.top + 1, sz, B.dragon_tree_log ? "dragon_tree" : "dragon", h); return; }
     int H = 10 + (int)((h >> 10) % 7);
     auto t = bentTrunk(sx, sz, c.top + 1, H, pickB(B.dragon_tree_log, B.dragon_log), h, 1);
     BlockId lv = pickB(B.dragon_tree_leaves, B.dragon_leaves);
@@ -200,6 +228,7 @@ void EndGen::beDress(int bx, int bz, ChunkWriter& P) const {
     int land = endBiome(sx, sz);
     if (land != 11 && !(land == 15 && (h & 12) == 0)) return;
     bool bush = land == 15;
+    if (grown_ && !bush && B.lucernia_log) { grownTree(sx, c.top + 1, sz, "lucernia", h, 0, B.filalux); return; }
     int H = bush ? 1 : 5 + (int)((h >> 10) % 4);
     col(sx, sz, c.top + 1, H, pickB(B.lucernia_log, B.lantern_log));
     int y = c.top + 1 + H;
@@ -213,7 +242,9 @@ void EndGen::beDress(int bx, int bz, ChunkWriter& P) const {
   // ---- 6 umbrella jungle: umbrella trees (domed membranes, glowing clusters under the rim) and jellyshrooms ----
   cells(bx, bz, 15, 12, 0x0B32, seed_, [&](u32 h, int sx, int sz) {
     Isle c; if (!ground(sx, sz, 6, c)) return;
-    if (h & 1) {   // umbrella tree
+    if ((h & 1) && grown_ && B.umbrella_tree_log) {   // (its crown the domed membrane, clusters hanging under it)
+      grownTree(sx, c.top + 1, sz, "umbrella_tree", h, B.umbrella_tree_membrane, B.umbrella_tree_cluster);
+    } else if (h & 1) {   // umbrella tree
       int H = 9 + (int)((h >> 10) % 6);
       auto t = bentTrunk(sx, sz, c.top + 1, H, pickB(B.umbrella_tree_log, B.dragon_log), h, 1);
       BlockId mem = pickB(B.umbrella_tree_membrane, B.umbrella_cap);
@@ -240,6 +271,7 @@ void EndGen::beDress(int bx, int bz, ChunkWriter& P) const {
   // ---- 1 blossoming spires: tenaneas (a pink crown with glowing flowers hanging from it) ----
   cells(bx, bz, 14, 10, 0xB105, seed_, [&](u32 h, int sx, int sz) {
     Isle c; if ((h & 3) == 0 || !ground(sx, sz, 1, c)) return;
+    if (grown_ && B.tenanea_log) { grownTree(sx, c.top + 1, sz, "tenanea", h, 0, B.tenanea_flowers); return; }
     int H = 7 + (int)((h >> 10) % 5);
     auto t = bentTrunk(sx, sz, c.top + 1, H, pickB(B.tenanea_log, B.purpur_pillar), h, 1);
     ball(t[0], t[1], t[2], 3.3, pickB(B.tenanea_leaves, B.blossom_cap), true, 1.4);
@@ -252,6 +284,7 @@ void EndGen::beDress(int bx, int bz, ChunkWriter& P) const {
   // ---- 9 amber land: helix trees (a trunk that winds as it rises, a crown of helix leaves) ----
   cells(bx, bz, 16, 10, 0x4E11, seed_, [&](u32 h, int sx, int sz) {
     Isle c; if ((h & 3) > 1 || !ground(sx, sz, 9, c)) return;
+    if (grown_ && B.helix_tree_log) { grownTree(sx, c.top + 1, sz, "helix_tree", h); return; }
     int H = 10 + (int)((h >> 10) % 8);
     BlockId log = pickB(B.helix_tree_log, B.log);
     double ph = ((h >> 14) & 7) * 0.8;
@@ -268,6 +301,7 @@ void EndGen::beDress(int bx, int bz, ChunkWriter& P) const {
     const int land = endBiome(sx, sz);
     if (land == 10) { if ((h & 3) > 1 || c.top < 54 + END_DY - 1) return; }
     else if (land != 18 || (h & 3) == 0) return;
+    if (grown_ && B.lacugrove_log) { grownTree(sx, c.top + 1, sz, "lacugrove", h); return; }
     int H = 6 + (int)((h >> 10) % 6);
     col(sx, sz, c.top + 1, H + 1, pickB(B.lacugrove_log, B.log));
     BlockId lv = pickB(B.lacugrove_leaves, B.leaves);
