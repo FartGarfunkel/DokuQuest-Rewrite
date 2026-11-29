@@ -46,6 +46,33 @@ PlaceRec placeRecClamp(PlaceRec r, const std::vector<PixBox>& boxes) {
   return r;
 }
 
+bool freePlaceBlock(BlockId id) {
+  const Registry& R = reg();
+  if (!id || R.tLiquid[id]) return false;
+  const BlockTraits& T = traits(id);
+  const u8 r = R.tRender[id];
+  if (r == (u8)Render::Cross) return !T.crop && !T.dbl && !T.stackPlant;
+  if (r == (u8)Render::Torch) return true;   // (on the floor only: placeRecFor's caller)
+  if (R.tShape[id] == ShapeKind::Candle) return true;
+  if (r == (u8)Render::Model) return !T.door && !T.cloth && !T.hangs && !R.block(id).has("bed");
+  return false;
+}
+
+PlaceRec placeRecFor(BlockId id, vec3 hitPoint, ivec3 cell, float lookYaw, bool facing) {
+  PlaceRec r;
+  const float fx = hitPoint.x - (cell.x + 0.5f), fz = hitPoint.z - (cell.z + 0.5f);
+  r.dx = (i8)std::clamp((int)std::lround(fx * 16.f), -8, 8);
+  r.dz = (i8)std::clamp((int)std::lround(fz * 16.f), -8, 8);
+  const float step = TURN;
+  if (facing) {   // what the four-way facing leaves of the look
+    const float quarter = 1.5707963f;
+    const float rest = lookYaw - std::round(lookYaw / quarter) * quarter;
+    r.yaw = (u8)(((int)std::lround(rest / step)) & 15);
+  } else r.yaw = (u8)(((int)std::lround(lookYaw / step)) & 15);
+  (void)id;
+  return r;
+}
+
 json placeRecToJson(const PlaceRec* r) {
   const PlaceRec z = r ? *r : PlaceRec{};
   return json::array({z.dx, z.dy, z.dz, z.yaw, z.tiltX, z.tiltZ});

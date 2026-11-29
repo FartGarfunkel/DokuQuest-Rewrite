@@ -5,6 +5,7 @@
 #pragma once
 #include "common/common.h"
 #include "common/fs.h"
+#include "core/registry.h"
 #include <vector>
 
 namespace dq {
@@ -25,6 +26,12 @@ void placeRecApply(const PlaceRec& r, std::vector<PixBox>& boxes);
 PlaceRec placeRecClamp(PlaceRec r, const std::vector<PixBox>& boxes);
 // a point of the cell (block units, 0..1 in the cell) as the record places it
 void placeRecPoint(const PlaceRec& r, float& x, float& y, float& z);
+// Things set down where they're aimed (any world): models (furniture, lanterns, pots, anvils, campfires...), plants and
+// saplings (not crops, not two-tall plants), candles, a torch on the floor
+bool freePlaceBlock(BlockId id);
+// the record for one set on the floor: offset from the hit point (sixteenths), turned to the setter's look — a facing thing
+// by what its four-way facing leaves (-2..2 sixteenths), anything else to the nearest sixteenth of a turn
+PlaceRec placeRecFor(BlockId id, vec3 hitPoint, ivec3 cell, float lookYaw, bool facing);
 // for the network: [dx, dy, dz, yaw, tiltX, tiltZ] (none: all 0)
 json placeRecToJson(const PlaceRec* r);
 PlaceRec placeRecFromJson(const json& j);

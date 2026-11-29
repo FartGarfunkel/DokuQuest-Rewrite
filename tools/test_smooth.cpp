@@ -467,6 +467,37 @@ int main(int argc, char** argv) {
     check(d.placeRecs.count((u16)ci) && d.placeRecs[(u16)ci].dx == w.placeRec(5, B, 5)->dx, "...saved with its chunk");
     w.setBlock(5, B, 5, AIR);
     check(w.placeRec(5, B, 5) == nullptr, "the block taken away: its place goes with it");
+
+    printf("[set down where you aim]\n");
+    {
+      for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) { w.setBlock(x, B - 1, z, stone); for (int y = B; y < B + 4; y++) w.setBlock(x, y, z, AIR); }
+      auto pl = std::make_unique<Player>(); pl->name = "Setter"; pl->pos = vec3(8.5f, B, 13.5f); pl->mode = "creative";
+      Player* Q = static_cast<Player*>(cl->spawn(std::move(pl)));
+      PlayerController pc(*cl, *Q);
+      auto putOn = [&](int x, int z, float fx, float fz, const char* item, float yawDeg) {   // on the top of the floor at (x+fx, z+fz)
+        Q->inv[0] = ItemStack(item, 4); Q->selected = 0; Q->yaw = yawDeg * 3.14159265f / 180.f;
+        pc.target = RayHit{}; pc.target.hit = true; pc.target.block = ivec3(x, B - 1, z); pc.target.normal = ivec3(0, 1, 0);
+        pc.target.id = stone; pc.target.point = vec3(x + fx, (float)B, z + fz);
+        pc.use(false, PlayerInput{});
+      };
+      putOn(3, 3, 0.2f, 0.5f, "candle", 0);
+      const PlaceRec* c1 = w.placeRec(3, B, 3);
+      check(w.getBlock(3, B, 3) == reg().blockId("candle") && c1 && c1->dx <= -4, strFormat("a candle aimed at its cell's west side stands there (dx %d)", c1 ? c1->dx : 0));
+      putOn(6, 3, 0.5f, 0.5f, "oak_bench", 30);
+      const PlaceRec* b1 = w.placeRec(6, B, 3);
+      check(w.getBlock(6, B, 3) == reg().blockId("oak_bench") && b1 && (b1->yaw == 1 || b1->yaw == 2), strFormat("a bench set down looking 30 degrees round is turned to it (yaw %d)", b1 ? b1->yaw : -1));
+      putOn(9, 3, 0.98f, 0.5f, "oak_bench", 0);
+      std::vector<PixBox> bb; worldBoxes(w, 9, B, 3, reg().blockId("oak_bench"), ShapePurpose::Select, bb);
+      bool in = !bb.empty(); for (auto& b : bb) in = in && b.x0 >= -0.01f && b.x1 <= 16.01f && b.z0 >= -0.01f && b.z1 <= 16.01f;
+      check(in, "a bench aimed at its cell's edge stays inside its cell");
+      // a torch on a wall: the wall's way, as ever
+      w.setBlock(12, B, 3, stone);
+      Q->inv[0] = ItemStack("torch", 4); Q->selected = 0;
+      pc.target = RayHit{}; pc.target.hit = true; pc.target.block = ivec3(12, B, 3); pc.target.normal = ivec3(-1, 0, 0); pc.target.id = stone; pc.target.point = vec3(12.f, B + 0.5f, 3.5f);
+      pc.use(false, PlayerInput{});
+      const u8 tm = w.getMeta(11, B, 3) & 7;
+      check(w.getBlock(11, B, 3) == reg().blockId("torch") && tm >= 1 && tm <= 4 && !w.placeRec(11, B, 3), strFormat("a torch on a wall stays the wall's (meta %d, no place of its own)", tm));
+    }
     cl->close();
   }
 
