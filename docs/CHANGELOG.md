@@ -5,6 +5,33 @@ Release notes for the C++ versions of DokuQuest, newest first. The release workf
 GitHub release notes. Keep it in step with `assets/news/news.dqn` (the launcher's news). Patch notes never
 mention Herobrine and every entry ends with "Removed Herobrine."
 
+## Unreleased (draft for the owner: not released until it has been played)
+
+**Smooth land:**
+- A new world can have Smooth land. On the create-world screen, open World Settings and set Terrain to Smooth land. It is chosen when the world is made and kept for good.
+- In a Smooth world the ground of every band rolls in slopes instead of steps: the Overworld, the Skylands, the Nether and the End. It is drawn with your resource pack's own pictures.
+- Villages, dungeons, cities and anything you build stay as blocks.
+- You walk up gentle slopes, and a slope too steep to climb stops you.
+- Dirt, stone, and the rest of the land you dig can be put back as land or as a cube. While holding ground, the placing-mode key switches between the two. Your hand shows a lump or a cube.
+- Far away, the land is smooth too.
+
+**Things set down where you aim:**
+- Furniture, furnaces, anvils, lanterns, pots, candles, plants and the like sit where you aim them in the block, turned the way you face. A chest turns the way you face but stays in the middle of its block, so two chests still join.
+- Swords, tools, sticks and bows lean against a wall.
+- On Smooth land, things sit on the ground's surface. Small things tilt with the slope.
+
+**Trees that grow:**
+- New worlds grow real trees in every land, the Skylands and the End too. Each has a trunk that tapers and leans, branches, and a crown that fits its kind. Mushrooms and fungi keep their shapes.
+- The wood is round and thins toward the tips. The leaves are leafy sprays. Foliage, in the video options, sets how full they are; Low draws leaf blocks, as before.
+- A sapling grows into its kind's shape.
+- A tree you fell comes down whole, with its hanging leaves.
+- Worlds you already have keep their land and their trees as they are.
+
+**Plants:**
+- Grass, flowers and bushes each grow to their own height and lean a little. On Smooth land they lean with the slope.
+
+- Removed Herobrine.
+
 ## 1.0.0-alpha.41 (November 2026)
 
 **The trommel is one piece:**
