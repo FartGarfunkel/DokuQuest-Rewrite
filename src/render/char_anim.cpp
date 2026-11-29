@@ -782,7 +782,7 @@ void charRig(const CharModel& M, CharPose pose, const mat4& base0, CharRig& R, b
   R.bodyRaw = bodyM;
   R.part[CP_BODY] = bodyM; R.scale[CP_BODY] = glm::scale(mat4(1), vec3(b, 1, b));
   R.body = bodyM * R.scale[CP_BODY];
-  R.part[CP_HEAD] = child(bodyM, vec3(0, 12, 0), A.head); R.scale[CP_HEAD] = glm::scale(mat4(1), hs);
+  R.part[CP_HEAD] = child(bodyM, vec3(0, 12, 0), A.head); R.scale[CP_HEAD] = glm::scale(glm::translate(mat4(1), vec3(0, M.headDrop, 0)), hs * M.headScale);
   for (int side = 0; side < 2; side++) {
     int up = side ? CP_ARML_U : CP_ARMR_U, dn = up + 1, lu = side ? CP_LEGL_U : CP_LEGR_U, ld = lu + 1;
     vec3 armA = side ? A.armL : A.armR, foreA = side ? A.foreL : A.foreR, legA = side ? A.legL : A.legR, shinA = side ? A.shinL : A.shinR;

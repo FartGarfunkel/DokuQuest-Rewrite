@@ -1,3 +1,4 @@
+#include "assets/char_lowpoly.h"
 #include "assets/pack_models.h"
 #include "assets/local_models.h"
 #include "client/app.h"
@@ -404,6 +405,7 @@ void App::frameLoop() {
     time += dt;
     input.dt = dt;
     input.beginFrame();
+    setCharLook(settings.charLook);   // the body characters are built in (assets/char_lowpoly.h)
     testScriptFrame(*this);   // --smoke-script: scripted keys/pad/commands (client/test_script.cpp)
     if (args.bridge || settings.extra.value("engineBridge", false)) engineBridgeFrame(*this, args.bridge ? args.bridge : 25590);   // the launcher's Engine page, Strata
     SDL_Event e;

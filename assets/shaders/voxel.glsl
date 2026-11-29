@@ -26,6 +26,7 @@ out vec3 vRel;
 out vec3 vN;
 out float vAO;
 out vec3 vLocal;
+out float vFlat;      // 1 = a low-poly facet (face 7): the fragment stage takes the normal from the surface
 
 const vec3 NRM[6] = vec3[6](vec3(1, 0, 0), vec3(-1, 0, 0), vec3(0, 1, 0), vec3(0, -1, 0), vec3(0, 0, 1), vec3(0, 0, -1));
 
@@ -40,7 +41,9 @@ void main() {
   }
   vec4 w = uModel * vec4(pos, 1.0);
   vRel = w.xyz;
-  vN = normalize(mat3(uModel) * NRM[int(aNA & 7u)]);
+  int fi = int(aNA & 7u);
+  vFlat = fi > 5 ? 1.0 : 0.0;
+  vN = normalize(mat3(uModel) * NRM[fi > 5 ? 2 : fi]);
   vAO = float((aNA >> 3) & 3u) / 3.0;
   vCol = aCol;
   vLocal = pos;
@@ -54,12 +57,22 @@ in vec3 vRel;
 in vec3 vN;
 in float vAO;
 in vec3 vLocal;
+in float vFlat;
 out vec4 fragColor;
 
 void main() {
   vec3 n = normalize(vN);
+  if (vFlat > 0.5) {   // flat shading: the triangle's own normal, turned to face the eye
+    vec3 fn = cross(dFdx(vRel), dFdy(vRel));
+    if (dot(fn, fn) > 0.0) {
+      n = normalize(fn);
+      if (uNeutral < 0.5 && dot(n, vRel - uCamFrac) > 0.0) n = -n;
+    }
+  }
   // the world's face shading (top 1, sides 0.8 / 0.65, bottom 0.5), smooth as a model turns
   float shade = n.x * n.x * 0.8 + n.z * n.z * 0.65 + n.y * n.y * (n.y > 0.0 ? 1.0 : 0.5);
+  // low-poly facets: a fixed key light on top of that, so neighbouring facets read apart in any light
+  if (vFlat > 0.5) shade *= 1.0 + 0.16 * dot(n, vec3(0.50, 0.50, -0.70));
   float a8 = vCol.a * 255.0;
   bool glass = abs(a8 - 253.0) < 0.5, liquid = abs(a8 - 252.0) < 0.5;
   if (dot(uClip.xyz, vRel) + uClip.w > 0.0) discard;
