@@ -335,6 +335,29 @@ int main(int argc, char** argv) {
     check(footWorst < 0.1f, strFormat("...and the ground each foot is planted on is that land, not a pit under it (%.3f at the most)", footWorst));
     check(!crawl, "...and you are never laid down on open land");
     check(sneakStuck == 0, strFormat("sneaking over the land you move (%d of 36 got nowhere)", sneakStuck));
+    // levelled ground, as a village lays it: every ground cell "just inside" (-1), the open ones well clear, a terrace one
+    // block up. The surface drawn through those lies well over the blend the walls are found in at the bank: you stand on
+    // what is drawn, walking down the bank and standing on it
+    {
+      build([&](float, float y, float z) { return y < (z >= 0 ? 10.f : 9.f) ? (y > (z >= 0 ? 8.f : 7.f) ? -0.0625f : -0.5f) : 1.5f; });
+      float off = 0, foot = 0; int n = 0;
+      Player* T = spawnAt(*sl, vec3(4.5f, B + 10.7f, 3.5f));
+      walk(T, 0.5f, PlayerInput{});
+      for (int t = 0; t < 100 && T->pos.z > -3; t++) {
+        T->move(w, fwd, 1 / 60.f, MoveOpts{});
+        if (!T->onGround) continue;
+        const float d = drawnTop(w, T->pos.x, T->pos.y + 1.f, T->pos.z);
+        if (d > -INFINITY) { off = std::max(off, d - T->pos.y); n++; }
+      }
+      for (float z : {0.9f, 0.6f, 0.3f, 0.f, -0.3f, -0.6f}) {
+        Player* P = spawnAt(*sl, vec3(5.3f, B + 11.f, z));
+        walk(P, 0.8f, PlayerInput{});
+        const float d = drawnTop(w, P->pos.x, P->pos.y + 1.f, P->pos.z);
+        off = std::max(off, d - P->pos.y); foot = std::max(foot, std::fabs(landFootingAt(w, P->pos.x, P->pos.y, P->pos.z)));
+      }
+      check(off < 0.12f && n > 20 && T->pos.z < -2, strFormat("down a terrace's bank in levelled ground you stand on the land as drawn, not in it (%.3f under it at the most; z %.2f)", off, T->pos.z));
+      check(foot < 0.12f, strFormat("...your feet planted on it (%.3f off at the most)", foot));
+    }
     // sneaking at a drop: you stay on the top
     build([&](float, float y, float z) { return y - (z >= 0 ? 8.f : 3.f); });
     Player* S = spawnAt(*sl, vec3(4.5f, B + 8.05f, 2.5f));

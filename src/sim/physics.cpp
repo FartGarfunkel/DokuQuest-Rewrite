@@ -195,11 +195,13 @@ static void pushOut(const World& w, double& ex, double& ey, double& ez, double e
       // put half into a wall came out on the wall's far side)
       if (AX[k] != 1 && need[k] > ew + 0.1) continue;
       double p[3] = {ex, ey, ez}; p[AX[k]] += SG[k] * (need[k] + 1e-3);
+      // (a Smooth world: not down into the land, which has no boxes to say it's there: sim/land_physics.h)
+      if (k == 3 && landInsideAt(w, (float)p[0], (float)p[1] + 0.1f, (float)p[2])) continue;
       if (!collides(w, p[0] - ew + E, p[1] + E, p[2] - ew + E, p[0] + ew - E, p[1] + eh - E, p[2] + ew - E)) { ex = p[0]; ey = p[1]; ez = p[2]; done = true; break; }
     }
     if (done) return;
     int k = -1;   // nowhere free in one step: take the shortest allowed and look again from there
-    for (int o : order) if (need[o] <= 1.25 && (AX[o] == 1 || need[o] <= ew + 0.1)) { k = o; break; }
+    for (int o : order) if (need[o] <= 1.25 && (AX[o] == 1 || need[o] <= ew + 0.1) && !(o == 3 && landInsideAt(w, (float)ex, (float)(ey - need[o]) + 0.1f, (float)ez))) { k = o; break; }
     if (k < 0) return;
     (AX[k] == 0 ? ex : AX[k] == 1 ? ey : ez) += SG[k] * (need[k] + 1e-3);
   }
@@ -241,7 +243,7 @@ MoveOut moveEntity(const World& w, Entity& e, float dt, const MoveParams& mp) {
       gatherBoxes(w, ex - ew + 0.01, ey - 0.02, ez - ew + 0.01, ex + ew - 0.01, ey, ez + ew - 0.01, bs, ey, mp.sneaking);
       for (auto& b : bs) if (b.y1 > ey - 0.02 && b.y1 <= ey + 0.02 && b.y0 < ey) { onBox = true; break; }
     }
-    const LandHit lh = landResolve(w, ex, ey, ez, ew, eh, fx, fy, fz, stepMax, grounded, dy > 0, !onBox);
+    const LandHit lh = landResolve(w, ex, ey, ez, ew, eh, fx, fy, fz, stepMax, grounded, dy > 0, !onBox, e.isPlayer());
     if (lh.floor) { landed = true; side[1] = -1; dy = 0; e.vel.y = std::min(e.vel.y, 0.f); }
     if (lh.ceiling) { ceil = true; side[1] = 1; dy = std::min(dy, 0.0); }
     if (lh.wallX) { blockedX = true; side[0] = dx > 0 ? 1 : -1; dx = 0; }

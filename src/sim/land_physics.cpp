@@ -100,6 +100,50 @@ float landSurfaceAbove(const World& w, float x, float y, float z, float height) 
   return INFINITY;
 }
 
+// The surface net's own triangles under (px, pz), as render/land_mesh.cpp joins them: one point in each dual cell
+// (world/land.h landDualVertex), a quad round each pair of neighbouring cells with one of them land. Only the faces
+// turned up (a top, not the underside of an overhang).
+float landDrawnTopBelow(const World& w, float px, float y, float pz, float depth) {
+  if (!w.smooth) return -INFINITY;
+  const int cx = (int)std::floor(px), cz = (int)std::floor(pz);
+  const int y1 = (int)std::floor(y) + 1, y0 = (int)std::floor(y - depth) - 1;
+  // the cells round the column, read once: 5 x 5 across, two more than the span up and down
+  const int H = y1 - y0 + 4;
+  if (H <= 0 || H > 64) return -INFINITY;
+  i8 cells[64 * 25];
+  for (int yy = 0; yy < H; yy++) for (int zz = 0; zz < 5; zz++) for (int xx = 0; xx < 5; xx++) cells[(yy * 5 + zz) * 5 + xx] = w.getDens(cx - 2 + xx, y0 - 2 + yy, cz - 2 + zz);
+  auto D = [&](int x, int yy, int z) { return cells[((yy - (y0 - 2)) * 5 + (z - (cz - 2))) * 5 + (x - (cx - 2))]; };
+  float best = -INFINITY;
+  auto tri = [&](const float* a, const float* b, const float* c, int ax, bool landLower) {
+    const float d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+    if (std::fabs(d) < 1e-9f) return;   // (on edge from above)
+    const float u = ((b[2] - c[2]) * (px - c[0]) + (c[0] - b[0]) * (pz - c[2])) / d, v = ((c[2] - a[2]) * (px - c[0]) + (a[0] - c[0]) * (pz - c[2])) / d;
+    if (u < -1e-4f || v < -1e-4f || u + v > 1 + 1e-4f) return;
+    // turned up? its normal, pointed the way from the land cell to the open one
+    const float e1[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, e2[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+    float n[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
+    if ((n[ax] > 0) != landLower) { n[0] = -n[0]; n[1] = -n[1]; n[2] = -n[2]; }
+    if (!(n[1] > 1e-6f)) return;
+    const float yy = u * a[1] + v * b[1] + (1 - u - v) * c[1];
+    if (yy <= y && yy > best) best = yy;
+  };
+  for (int yy = y1; yy >= y0; yy--) for (int z = cz - 1; z <= cz + 1; z++) for (int x = cx - 1; x <= cx + 1; x++) {
+    const i8 a = D(x, yy, z);
+    for (int ax = 0; ax < 3; ax++) {
+      const i8 b = D(x + (ax == 0), yy + (ax == 1), z + (ax == 2));
+      if (a == LAND_CUBE || b == LAND_CUBE || landInside(a) == landInside(b)) continue;   // (a cube's own boxes are its top)
+      float q[4][3]; bool ok = true;
+      for (int k = 0; k < 4 && ok; k++) {
+        const int i = k & 1, j = (k >> 1) & 1;
+        ok = landDualVertex(D, ax == 0 ? x : x - 1 + i, ax == 1 ? yy : (ax == 0 ? yy - 1 + i : yy - 1 + j), ax == 2 ? z : z - 1 + j, q[k]);
+      }
+      if (!ok) continue;
+      tri(q[0], q[1], q[3], ax, landInside(a)); tri(q[0], q[3], q[2], ax, landInside(a));
+    }
+  }
+  return best;
+}
+
 BlockId groundUnder(const World& w, vec3 feet, ivec3* cell, float below) {
   if (w.smooth) {
     const float g = landSurfaceBelow(w, feet.x, feet.y + 0.1f, feet.z, 0.7f);
@@ -121,7 +165,7 @@ float landFootingAt(const World& w, float x, float feetY, float z) {
   gatherBoxes(w, x - 0.07, feetY - 0.65, z - 0.07, x + 0.07, feetY + 0.6, z + 0.07, bx);
   float top = -0.6f;
   for (auto& b : bx) if (b.y1 <= feetY + 0.6 && (float)(b.y1 - feetY) > top) top = (float)(b.y1 - feetY);
-  if (w.smooth) { const float g = landSurfaceBelow(w, x, feetY + 0.6f, z, 1.2f); if (g > -INFINITY) top = std::max(top, g - feetY); }
+  if (w.smooth) { const float g = std::max(landSurfaceBelow(w, x, feetY + 0.6f, z, 1.2f), landDrawnTopBelow(w, x, feetY + 0.6f, z, 1.2f)); if (g > -INFINITY) top = std::max(top, g - feetY); }
   return std::clamp(top, -0.6f, 0.6f);
 }
 
@@ -147,7 +191,7 @@ bool landBodyHit(const World& w, double x, double y, double z, double hw, double
 }
 
 LandHit landResolve(const World& w, double& x, double& y, double& z, double hw, double h, double fromX, double fromY, double fromZ,
-                    double step, bool grounded, bool rising, bool snapDown) {
+                    double step, bool grounded, bool rising, bool snapDown, bool drawn) {
   LandHit r;
   if (!w.smooth) return r;
   const float in = (float)std::min(hw - 0.02, hw * 0.9);
@@ -188,7 +232,13 @@ LandHit landResolve(const World& w, double& x, double& y, double& z, double hw, 
   // as it comes); going down a slope it keeps to it, a step at a time
   // (from the higher of where the step began and ended: a surface crossed falling during the step is the floor it lands on)
   const double from = base + up, reach = from - y + 2.0;
-  auto topAt = [&](double tx, double tz) { return landSurfaceBelow(w, (float)tx, (float)from, (float)tz, (float)reach); };
+  // (drawn: and where the land as drawn is higher than that, on the drawn top. Where the stored distances are rough (ground a
+  // village levelled, a terrace's bank) the surface drawn through them lies up to most of a block over the blend the walls
+  // are found in, and a body stood on the blend was in the drawn bank to its knees)
+  auto topAt = [&](double tx, double tz) {
+    const float t = landSurfaceBelow(w, (float)tx, (float)from, (float)tz, (float)reach);
+    return drawn ? std::max(t, landDrawnTopBelow(w, (float)tx, (float)from, (float)tz, (float)reach)) : t;
+  };
   // Walking, land that goes on up ahead faster than about 50 degrees is a wall, not a slope (a step at a time it would
   // climb a cliff). Measured a third of a block on the way it goes, not over the tick's own move: a tuft's lump or a
   // kink in the ground is steep for a finger's width and is walked over, and a body starting from a stand (a sixtieth
