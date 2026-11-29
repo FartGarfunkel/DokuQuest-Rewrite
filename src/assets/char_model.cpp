@@ -280,6 +280,12 @@ const std::map<std::string, CharMesh>& CharModel::gear(bool helm, bool chest, co
     auto pv = gearPivot.find(part);
     if (pv == gearPivot.end()) continue;
     CharMesh& cm = out[part];
+    if (lowPoly) {   // faceted blocks, not voxels
+      LowPolyMesh lm;
+      if (buildLowPolyShapes(list, [&](const GearShape& s, vec3 p) { return gearColor(L, s.mat, p, ts); }, pv->second, lm)) { cm.gl.upload(lm.md); cm.origin = lm.origin; cm.voxel = lm.voxel; }
+      if (!cm.ready()) out.erase(part);
+      continue;
+    }
     if (!buildShapes(list, [&](const GearShape& s, const PaintPt& p) { return gearColor(L, s.mat, p.p, ts); }, cm, pv->second)) out.erase(part);
   }
   return out;

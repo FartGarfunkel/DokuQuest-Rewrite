@@ -13,6 +13,9 @@
 #include "render/char_layer.h"
 #include "sim/attack_moves.h"
 #include "assets/char_model.h"
+#include "assets/char_lowpoly.h"
+#include "assets/voxel_paint.h"
+#include "assets/skin.h"
 #include "assets/char_creator.h"
 #include "assets/item_models.h"
 #include "assets/tileset.h"
@@ -233,13 +236,75 @@ static Interp interp(const Entity& e, float a) {
   return {glm::mix(e.prevPos, e.pos, a), e.prevYaw + wrapAngle(e.yaw - e.prevYaw) * a, e.age + a * (float)TICK_DT};
 }
 
+// The low-poly look (assets/char_lowpoly.h): the undead that are a plain person in shape (the ghoul and its like: a biped
+// of the ten standard boxes whose arms reach for you) are drawn on the shared body, in a skin painted from their model's
+// own tiles: each box's tile laid over that part of the 64x64 layout, the lower boxes over the limbs' lower halves.
+// Null: not such a model (its own rig draws it).
+static std::shared_ptr<const CharacterSpec> bodySpecFor(const std::string& key) {
+  static std::unordered_map<std::string, std::shared_ptr<const CharacterSpec>> cache;
+  static const TileSet* cacheTs = nullptr; static size_t cacheN = 0;
+  const TileSet& ts = app().tiles;
+  if (cacheTs != &ts || cacheN != ts.index.size()) { cache.clear(); cacheTs = &ts; cacheN = ts.index.size(); }
+  if (auto it = cache.find(key); it != cache.end()) return it->second;
+  auto& slot = cache[key];
+  if (!reg().models.contains(key)) return slot;
+  const json& d = reg().models[key];
+  if (!d.is_object() || d.value("rig", "") != "biped" || !d.value("armsReach", false) || d.value("scale", 1.f) != 1.f || !d.contains("parts") || d["parts"].size() != 10) return slot;
+  std::map<std::string, const json*> part;
+  for (auto& p : d["parts"]) if (p.is_object()) part[p.value("name", "")] = &p;
+  static const char* NAMES[6][2] = {{"head", "head"}, {"body", "body"}, {"armR", "foreR"}, {"armL", "foreL"}, {"legR", "shinR"}, {"legL", "shinL"}};
+  for (auto& n : NAMES) for (const char* q : n) if (!part.count(q) || !part[q]->contains("tex")) return slot;
+  const json& bb = (*part["body"])["box"]; const json& ab = (*part["armR"])["box"];
+  if (!bb.is_array() || bb.size() != 6 || bb[3].get<float>() - bb[0].get<float>() != 8 || !ab.is_array() || ab.size() != 6 || ab[3].get<float>() - ab[0].get<float>() != 4) return slot;
+  auto tileOf = [&](const json& tex, int f) {
+    std::string name;
+    if (tex.is_string()) name = tex.get<std::string>();
+    else if (tex.is_object()) {
+      static const char* FN[6] = {"right", "left", "top", "bottom", "back", "front"};
+      name = tex.value(FN[f], tex.value(f < 2 ? "side" : FN[f], tex.value("all", std::string())));
+    }
+    auto it = ts.index.find(name);
+    return it == ts.index.end() ? -1 : it->second;
+  };
+  auto sp = std::make_shared<CharacterSpec>();
+  SkinImage& img = sp->skin;
+  auto& D = skinParts(false);
+  for (int pi = 0; pi < 6; pi++) {
+    auto R = skinRects(D[pi].uv.x, D[pi].uv.y, D[pi].sz.x, D[pi].sz.y, D[pi].sz.z);
+    const bool limb = pi >= 2;
+    for (int f = 0; f < 6; f++) for (int y = 0; y < R[f].h; y++) for (int x = 0; x < R[f].w; x++) {
+      const bool sideFace = f != 2 && f != 3;
+      const int half = limb && sideFace ? R[f].h / 2 : R[f].h;
+      const bool lower = limb && (sideFace ? y >= half : f == 3);
+      const int tile = tileOf((*part[NAMES[pi][lower ? 1 : 0]])["tex"], f);
+      u32 c = tile >= 0 ? tileVoxel(ts, tile, clampv((int)((x + 0.5f) / R[f].w * ts.size), 0, ts.size - 1), clampv((int)(((sideFace ? y % half : y) + 0.5f) / half * ts.size), 0, ts.size - 1)) : 0;
+      if (!c) c = voxRGBA(96, 118, 92);
+      u8* o = img.at(R[f].x + x, R[f].y + y);
+      o[0] = (u8)(c & 255); o[1] = (u8)((c >> 8) & 255); o[2] = (u8)((c >> 16) & 255); o[3] = 255;
+    }
+  }
+  sp->ref = "mob:" + key; sp->hash = img.hash() ^ 0x6d6f623a626f6479ull;
+  return slot = sp;
+}
+static std::shared_ptr<const CharacterSpec> lowPolyBodyOf(const Creature& m) {
+  if (charLook() != 1 || m.T->explicitSkin) return nullptr;
+  return bodySpecFor(m.modelKey());
+}
+
 // a mob dressed in a player skin (mobs.json "skin": "<file>.png"): the voxel-character pipeline from
 // render/char_layer.cpp (the same meshes, rig and face the players get), with the mob's own pose fields.
 // The body itself, the voxelRenderer already begun: base = where its feet are (render space), L its light, tint over it,
 // headTurn a turn of the head alone (the watcher's twitch). The bestiary's picture draws it this way too.
 void drawSkinMobBody(const Creature& m, float yaw, const mat4& base, VoxelLight L, vec4 tint, float headTurn) {
-  auto spec = resolveCharacter(m.T->skin);
+  auto body = lowPolyBodyOf(m);
+  auto spec = body ? body : resolveCharacter(m.T->skin);
   CharPose ps;
+  if (body) {   // the arms come up while it hunts you, as its own rig has them (sim/creature_rig.cpp)
+    const bool hunting = m.T->hostile && !m.calm && (m.sees || m.huntT > 0 || m.alertT > 0 || m.swingT > 0);
+    float& ag = const_cast<Creature&>(m).life.aggro;
+    ag = clampv(ag + (hunting ? 1.6f : -2.f) / 60.f, 0.f, 1.f);
+    ps.reachOut = ag * ag * (3 - 2 * ag);
+  }
   ps.yaw = yaw; ps.headTurn = headTurn; ps.walk = m.walk * 1.4f; ps.walkAmt = std::min(1.f, m.walkAmt); ps.time = (float)m.age;
   ps.headPitch = m.headPitch;
   ps.swing = m.swingT > 0 ? std::sin(std::min(1.f, m.swingT / 0.3f) * PI) : 0;   // the same strike curve rigPose gives voxel mobs
@@ -310,7 +375,7 @@ static void drawSkinMob(const Creature& m, const Interp& ip, World& w, const Fra
   drawSkinMobBody(m, ip.yaw, glm::translate(mat4(1), rel) * staggerOf(m, ip.yaw), L, tint, headTurn);
 }
 
-bool drawnFromSkin(const Creature& m) { return m.T->explicitSkin || (!m.T->skin.empty() && !reg().models.contains(m.modelKey())); }
+bool drawnFromSkin(const Creature& m) { return m.T->explicitSkin || (!m.T->skin.empty() && !reg().models.contains(m.modelKey())) || lowPolyBodyOf(m); }
 
 void drawSkinFigure(const Creature& m, vec3 pos, float yaw, World& w, const FrameCtx& f, vec3 jitter, float headTurn) {
   bool begun = false;

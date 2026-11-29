@@ -4,7 +4,8 @@
 //
 // The skin still textures it. Every skin pixel is one small facet: the part's box is cut into one cell per pixel, the
 // cells' outer faces take their pixel (the standard 64x64 layout, skinFacePixel), and each corner is then moved by the
-// part's shape (a profile of widths up the part, corners cut, the toe pushed forward). The outer layer is a shell of
+// part's shape (a profile of widths up the part, corners cut, shoulders sloped, the toe pushed forward, the surface
+// broken into facets two pixels wide). The skin's pixel noise is gathered into patches of one colour first (not the face). The outer layer is a shell of
 // cells half a pixel proud of that surface, so a hat, hair, a jacket and cuffs stand out in 3D as before.
 // Hands and boots are found from the skin: the rows at the end of an arm or leg up to the strongest change of colour.
 //
@@ -17,8 +18,8 @@
 namespace dq {
 
 constexpr u8 VOXEL_FACE_FLAT = 7;            // VoxelVertex::nao face: shade by the triangle's own normal (voxel.glsl)
-constexpr float LOWPOLY_HEAD_SCALE = 1.12f;  // the head a little bigger than the classic 8 px, sunk so the height stays 32
-constexpr size_t LOWPOLY_TRI_BUDGET = 10000; // the whole body with a full outer layer (a plain skin is about 4,200)
+constexpr float LOWPOLY_HEAD_SCALE = 1.25f;  // the head bigger than the classic 8 px, sunk into the shoulders so the height stays 32
+constexpr size_t LOWPOLY_TRI_BUDGET = 11000; // the whole body with a full outer layer (a plain skin is about 4,200)
 constexpr size_t LOWPOLY_TRI_MAX = 14000;    // the worst there can be: an outer layer that is all holes, every pixel walled
 
 struct LowPolyMesh {
@@ -37,6 +38,10 @@ struct LowPolyBody {
 };
 // any thread, no GL
 void buildLowPolyBody(const SkinImage& skin, const BodyShape& shape, LowPolyBody& out);
+
+// gear3d's shapes (hair, beards, hats, ears, robes) as faceted blocks, origin relative to pivot; col = a facet's colour
+// at a point (0: leave it out). False if nothing was made.
+bool buildLowPolyShapes(const std::vector<const GearShape*>& shapes, const std::function<u32(const GearShape&, vec3)>& col, vec3 pivot, LowPolyMesh& out);
 
 // the look characters are built in: 0 voxel, 1 low-poly (Settings::charLook; the client sets it each frame)
 int charLook();

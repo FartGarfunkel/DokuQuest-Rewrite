@@ -747,6 +747,11 @@ void charRig(const CharModel& M, CharPose pose, const mat4& base0, CharRig& R, b
   const float fpK = pose.fp && pose.bed < 0 ? 1 - attackWeight(pose) : 0.f;
   if (pose.fp && pose.bed < 0 && !pose.crawl) base = glm::translate(base, vec3(0, 0, 0.25f));   // FP_BODY: just behind the eyes (in bed the view is the head's own: client/play.cpp); kept in a swing (else looking down you look into your own neck). Crawling is already laid out from the eye
   CharAngles A = charAnimate(pose);
+  if (pose.reachOut > 0 && pose.deathT <= 0) {   // arms out in front, a little uneven, swaying; a strike still shows over it
+    const float k = pose.reachOut * (1 - 0.7f * clampv(pose.swing, 0.f, 1.f)), sw = std::sin(pose.time * 1.7f) * 0.06f;
+    A.armR = glm::mix(A.armR, vec3(1.44f + sw, 0, 0.05f), k); A.foreR = glm::mix(A.foreR, vec3(0.1f, 0, 0), k);
+    A.armL = glm::mix(A.armL, vec3(1.32f - sw, 0, -0.05f), k); A.foreL = glm::mix(A.foreL, vec3(0.16f, 0, 0), k);
+  }
   R.toolR = A.toolR; R.toolL = A.toolL;
   if (pose.fp && pose.bed < 0) {
     const CharAngles A0 = A;

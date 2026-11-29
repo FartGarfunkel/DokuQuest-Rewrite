@@ -71,8 +71,13 @@ void main() {
   }
   // the world's face shading (top 1, sides 0.8 / 0.65, bottom 0.5), smooth as a model turns
   float shade = n.x * n.x * 0.8 + n.z * n.z * 0.65 + n.y * n.y * (n.y > 0.0 ? 1.0 : 0.5);
-  // low-poly facets: a fixed key light on top of that, so neighbouring facets read apart in any light
-  if (vFlat > 0.5) shade *= 1.0 + 0.16 * dot(n, vec3(0.50, 0.50, -0.70));
+  // low-poly facets are lit from where you stand, not by the world's fixed face shades: what faces you is bright (a face
+  // you look at is never in its own shade), what turns away falls off, tops a little lighter, and a touch of the sun where
+  // the sky reaches. Never much brighter than a lit top face, so pale skins keep their colour.
+  if (vFlat > 0.5) {
+    float ndv = max(dot(n, normalize(uCamFrac - vRel)), 0.0);
+    shade = 0.50 + 0.44 * ndv + 0.07 * n.y + 0.16 * max(dot(n, uSunDir), 0.0) * (uNeutral > 0.5 ? 1.0 : uLight.x * uDaylight);
+  }
   float a8 = vCol.a * 255.0;
   bool glass = abs(a8 - 253.0) < 0.5, liquid = abs(a8 - 252.0) < 0.5;
   if (dot(uClip.xyz, vRel) + uClip.w > 0.0) discard;
