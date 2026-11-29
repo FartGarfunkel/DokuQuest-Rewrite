@@ -55,6 +55,8 @@ bool freePlaceBlock(BlockId id) {
   if (r == (u8)Render::Torch) return true;   // (on the floor only: placeRecFor's caller)
   if (R.tShape[id] == ShapeKind::Candle) return true;
   if (r == (u8)Render::Model) return !T.door && !T.cloth && !T.hangs && !R.block(id).has("bed");
+  float sb[6];
+  if (stationBounds(id, 0, sb)) return true;   // chests, furnaces, anvils, tables... drawn from their own models, smaller than a block
   return false;
 }
 

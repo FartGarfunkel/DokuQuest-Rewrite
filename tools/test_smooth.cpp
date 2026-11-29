@@ -497,6 +497,25 @@ int main(int argc, char** argv) {
       pc.use(false, PlayerInput{});
       const u8 tm = w.getMeta(11, B, 3) & 7;
       check(w.getBlock(11, B, 3) == reg().blockId("torch") && tm >= 1 && tm <= 4 && !w.placeRec(11, B, 3), strFormat("a torch on a wall stays the wall's (meta %d, no place of its own)", tm));
+
+      // chests and the stations drawn from their own models (smaller than a block) are set down where you aim, turned
+      putOn(3, 8, 0.3f, 0.6f, "furnace", 70);
+      const PlaceRec* f1 = w.placeRec(3, B, 8);
+      check(w.getBlock(3, B, 8) == reg().blockId("furnace") && f1 && (f1->dx != 0 || f1->yaw != 0), "a furnace is set down where you aim, turned to your look");
+      putOn(7, 8, 0.25f, 0.5f, "chest", 10);
+      const PlaceRec* ch1 = w.placeRec(7, B, 8);
+      { std::vector<PixBox> cb; worldBoxes(w, 7, B, 8, reg().blockId("chest"), ShapePurpose::Select, cb); float lo = 99, hi = -99; for (auto& b : cb) { lo = std::min(lo, b.x0); hi = std::max(hi, b.x1); }
+        check(w.getBlock(7, B, 8) == reg().blockId("chest") && (ch1 ? ch1->dx < 0 : lo <= 0.01f && hi >= 15.99f), strFormat("a lone chest too, as far as it has room (its boxes %.1f..%.1f, dx %d)", lo, hi, ch1 ? ch1->dx : 0)); }
+      putOn(8, 8, 0.25f, 0.5f, "chest", 0);
+      ivec3 mate;
+      check(w.getBlock(8, B, 8) == reg().blockId("chest") && !w.placeRec(8, B, 8) && !w.placeRec(7, B, 8) && chestPartner(w, 8, B, 8, mate),
+            "a chest set beside another joins it as a double chest, both square in their cells");
+      // the furnace still works turned a quarter round
+      Q->inv[0] = ItemStack("iron_ore", 1); Q->selected = 0;
+      PlaceRec quarter; quarter.yaw = 4; w.setPlaceRec(3, B, 8, quarter);
+      pc.target = RayHit{}; pc.target.hit = true; pc.target.block = ivec3(3, B, 8); pc.target.normal = ivec3(0, 1, 0); pc.target.id = reg().blockId("furnace");
+      pc.target.point = vec3(3.5f, B + 0.9f, 8.5f);
+      std::vector<PixBox> fb; check(worldBoxes(w, 3, B, 8, reg().blockId("furnace"), ShapePurpose::Select, fb) && !fb.empty(), "a turned furnace keeps its own boxes (you can aim at it)");
     }
     cl->close();
   }
