@@ -628,6 +628,23 @@ int main(int argc, char** argv) {
       check(cry && hung >= 4 && floorFeet < hung && stood >= 4, strFormat("a crystal under a ceiling hangs from it, its foot on it (%d corners there, %d of its tip at the floor); on a floor it stands (%d)", hung, floorFeet, stood));
       w.setBlock(4, Y + 3, 13, AIR); w.setBlock(4, Y + 2, 13, AIR);
     }
+    {   // a cactus, a pumpkin and a melon are round shapes, not cubes: nothing of them on their cell's square edges
+      World& w = cl->world();
+      int bad = 0, n = 0; std::string why;
+      for (const char* k : {"cactus", "pumpkin", "melon"}) {
+        for (int x = 2; x <= 4; x++) for (int z = 2; z <= 4; z++) for (int y = Y + 1; y <= Y + 3; y++) w.setBlock(x, y, z, AIR);
+        w.setBlock(3, Y, 3, R.blockId("sand")); w.setBlock(3, Y + 1, 3, R.blockId(k));
+        MeshOutput m; meshAt(w, m); int here = 0, edge = 0;
+        for (auto* L : {&m.opaque, &m.cutout}) for (auto& v : *L) {
+          const float x = (float)(v.a & 16383u) / 256.f - 16.f, z = (float)(v.b & 16383u) / 256.f - 16.f, y = (float)((v.a >> 14) & 16383u) / 256.f - 16.f;
+          if (x < 2.99f || x > 4.01f || z < 2.99f || z > 4.01f || y < (float)((Y + 1) & 15) + 0.01f || y > (float)((Y + 1) & 15) + 1.2f) continue;   // (in its own cell, over the sand's top)
+          here++; if ((std::fabs(x - 3.f) < 0.01f || std::fabs(x - 4.f) < 0.01f) && (std::fabs(z - 3.f) < 0.01f || std::fabs(z - 4.f) < 0.01f)) edge++;
+        }
+        n++; if (here < 40 || edge > 0) { bad++; why += strFormat(" %s(%d drawn, %d at corners)", k, here, edge); }
+        w.setBlock(3, Y + 1, 3, AIR); w.setBlock(3, Y, 3, stone);
+      }
+      check(bad == 0, strFormat("a cactus, a pumpkin and a melon are round shapes, not cubes (%d of %d wrong:%s)", bad, n, why.c_str()));
+    }
     {   // a band's edge, the band under it not here yet: its rock runs on into it, no lid of land across it at the border (a
         // crease along every cave there: the owner's "broken seam" where the Underworld meets the Overworld)
       World& w = sm->world();

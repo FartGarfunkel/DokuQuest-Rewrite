@@ -29,12 +29,13 @@ struct Tally { int sent = 0, arrived = 0, stuck = 0, rescued = 0, fell = 0; doub
 
 int main(int argc, char** argv) {
   std::string ud = (fs::temp_directory_path() / "dq-test-npc-paths").string();
-  int townsWanted = 3, errands = 6; bool golemsOnly = false;
+  int townsWanted = 3, errands = 6; bool golemsOnly = false, smoothLand = false; long jumpsAll = 0;
   for (int i = 1; i < argc; i++) {
     const std::string a = argv[i];
     if (a == "--userdir" && i + 1 < argc) ud = argv[++i];
     else if (a == "--towns" && i + 1 < argc) townsWanted = std::atoi(argv[++i]);
     else if (a == "--errands" && i + 1 < argc) errands = std::atoi(argv[++i]);
+    else if (a == "--smooth") smoothLand = true;
     else if (a == "--ladder-only") townsWanted = 0;
     else if (a == "--golems-only") golemsOnly = true;
   }
@@ -43,7 +44,7 @@ int main(int argc, char** argv) {
   if (!initCore(co)) { printf("FAIL initCore\n"); return 1; }
   ThreadPool pool(2);
   EventBus bus;
-  LevelInfo li; li.name = "NpcPaths"; li.seedText = "villagers";
+  LevelInfo li; li.name = "NpcPaths"; li.seedText = "villagers"; if (smoothLand) li.rules = json{{"_v", 1}, {"smoothTerrain", true}};
   auto lvp = Level::create(userSub("saves"), li, &pool, &bus);
   Level* L = lvp.get();
   L->info.rules["mobSpawning"] = false;
@@ -356,6 +357,7 @@ int main(int argc, char** argv) {
           if (tr.over) continue;
           Creature* c = L->entity(folkIds[tr.c]) == tr.c ? tr.c : nullptr;
           if (!c || c->removed) { printf("      (%s gone from the level)\n", c ? c->type.c_str() : "someone"); tr.over = true; tr.stuck = true; S->mind(folkIds[tr.c]).sent = false; tr.c = nullptr; continue; }
+          if (c->vel.y > 5.f && c->onGround == false && tr.last.y <= c->pos.y) jumpsAll++;   // (a hop under way)
           const float jump = glm::distance(c->pos, tr.last);
           if (jump > 2.0f) tr.rescued++;
           if (glm::distance(vec3(c->pos.x, 0, c->pos.z), vec3(tr.last.x, 0, tr.last.z)) > 0.02f || std::fabs(c->pos.y - tr.last.y) > 0.05f) tr.lastMove = t;
@@ -472,6 +474,7 @@ int main(int argc, char** argv) {
   const double rate = all.sent ? (double)all.arrived / all.sent : 0;
   { const NpcNavStats& st = npcNavStats(); printf("\nway finding: %ld plans (%ld partial, %ld no way), %ld ladders climbed, %ld rescues\n", st.plans, st.partial, st.failed, st.climbs, st.rescues); }
   printf("\nall: %d errands, %d there on foot (%.1f%%), mean %.1f s; %d stuck, %d moved by the rescue\n", all.sent, all.arrived, 100 * rate, all.arrived ? all.secs / all.arrived : 0.0, all.stuck, all.rescued);
+  printf("hops under way (ticks rising fast): %ld\n", jumpsAll);
   lvp->close();
   return (townsWanted == 0 || (all.sent > 0 && rate >= 0.8)) && !millerFails ? 0 : 1;
 }

@@ -19,6 +19,7 @@ bool landCubeBlock(BlockId id, u8 carve) {
   const u8 k = R.tShape[id];
   if (k == ShapeKind::Layer || k == ShapeKind::Carpet || k == ShapeKind::Petals || k == ShapeKind::Cocoa) return false;   // covers that lie on the land
   if (traits(id).branch) return false;                    // tree parts stand on the land
+  if (R.tOrganic[id]) return false;                       // a pumpkin, a melon, a cactus: round, on the land
   if (freePlaceBlock(id)) return false;                    // things set down where aimed sit on the land (world/placement.h)
   return true;
 }
@@ -76,6 +77,7 @@ bool landSeated(BlockId id) {
   if (R.tRender[id] == (u8)Render::Cross) return !traits(id).fire;
   const u8 k = R.tShape[id];
   if (k == ShapeKind::Layer || k == ShapeKind::Carpet || k == ShapeKind::Petals) return true;
+  if (R.tOrganic[id]) return true;   // (a pumpkin, a melon, a cactus: set on the land's top)
   // a thing set on the ground that the land doesn't meet as a cube (loose stones, twigs, a lantern, bamboo, sea pickles,
   // candles): a model, or set down where aimed; not a torch (one on a wall is held there by the wall)
   // (a model sits on whatever's under it, held up or not: a hollow log, a sculk vein)

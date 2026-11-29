@@ -4,6 +4,7 @@
 // flat, evenly lit faces), liquids, torches and the per-section loop. Port of world/mesher.js.
 #include "render/mesh_ctx.h"
 #include "render/tree_mesh.h"
+#include "render/mesh_organic.h"
 #include "render/ore_overlay.h"
 #include "world/rug.h"
 #include "world/land.h"
@@ -1181,6 +1182,7 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
     struct TallyAt { const MeshOutput& o; size_t n0; BlockId id; bool on; ~TallyAt() { if (on) meshTally(id, o.opaque.size() + o.cutout.size() + o.trans.size() - n0); } } tallyAt{out, out.opaque.size() + out.cutout.size() + out.trans.size(), id, tally};
     switch (rt) {
       case Render::Cube: case Render::Cutout: {
+        if (R.tOrganic[id] && emitOrganic(c, out.opaque, id, x, y, z)) break;   // a pumpkin, a melon: round (render/mesh_organic.h)
         if (in.smooth && landInside(in.dens[MeshInput::idx(x, y, z)])) { emitShoreSheet(c, out.trans, x, y, z); break; }   // a Smooth world's land: the land's surface (below), water laid over its shore
         if (chestHiddenAt(wp.x, wp.y, wp.z)) break;   // the open chest is drawn by render/chest_layer.cpp
         if (u8 cm = c.carveAt(x, y, z)) {
@@ -1240,6 +1242,7 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       case Render::Model: if (fallenDrawnAt(id)) break;   // (a fallen adventurer: render/fallen_layer.cpp draws the skeleton)
         if (!chestHiddenAt(wp.x, wp.y, wp.z)) emitModel(c, out.cutout, id, x, y, z, meta); break;   // (an open cabinet: render/chest_layer.cpp)
       case Render::Shape:
+        if (R.tOrganic[id] && emitOrganic(c, out.opaque, id, x, y, z)) break;   // a cactus: a ribbed column (render/mesh_organic.h)
         // ground drawn as a shape in a cube world (farmland, a path): on a Smooth world's land, the land is it
         if (in.smooth && landBlock(id) && landInside(in.dens[MeshInput::idx(x, y, z)])) { emitShoreSheet(c, out.trans, x, y, z); break; }
         // a thin cover lying on the land (snow, ash, moss): the land is drawn as it (land_mesh.cpp), no plate of its own
