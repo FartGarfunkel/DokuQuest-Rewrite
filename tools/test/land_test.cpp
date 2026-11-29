@@ -235,6 +235,9 @@ int main(int argc, char** argv) {
       return (Y & 15);
     };
     setUp(sm->world()); setUp(cl->world());
+    for (int z = 3; z <= 8; z++) {   // the pool's west shore on the Smooth one: column 3 as far under the water as land in its row goes (its top just over its middle), column 2 out of it
+      World& w = sm->world(); w.setDens(3, Y, z, landEncode(0.5f - 0.55f)); w.setDens(3, Y + 1, z, landEncode(1.5f - 0.55f)); w.setDens(2, Y, z, landEncode(0.5f - 0.95f)); w.setDens(2, Y + 1, z, landEncode(1.5f - 0.95f));
+    }
     MeshOutput os, oc; const int ly = meshAt(sm->world(), os); meshAt(cl->world(), oc);
     auto topQuads = [&](const std::vector<ChunkVertex>& v, float h) {   // quads lying flat at height h (section-relative)
       int n = 0;
@@ -256,6 +259,23 @@ int main(int argc, char** argv) {
       if (cx > 3 && cx < 4 && cz > 5 && cz < 6) over++;   // (the land cell at x 3, z 5: west of the pool)
     }
     check(over == 2, "the sea reaches the shore: the water's surface is laid over the land beside it, once (both faces: " + std::to_string(over) + ")");
+    {   // the foam lies along the waterline: over the land rising out of the water, not over all the water laid on the land, nor
+        // out at a water cell's edge where the land under it is still deep (the pool's west shore: column 3 well under, column 2 out)
+      auto foamOf = [](const ChunkVertex& v) { return (float)((v.d >> 16) & 0xFEu) / 255.f; };
+      float sheetIn = 1, sheetOut = 0, waterEdge = 0; int nIn = 0, nOut = 0, nEdge = 0;
+      for (size_t i = 0; i + 3 < os.trans.size(); i += 4) {
+        float cx = 0, cz = 0; for (int k = 0; k < 4; k++) { cx += (float)(os.trans[i + k].a & 16383u) / 256.f - 16.f; cz += (float)(os.trans[i + k].b & 16383u) / 256.f - 16.f; }
+        cx /= 4; cz /= 4; if (cz < 5 || cz > 6) continue;
+        for (int k = 0; k < 4; k++) {
+          const float x = (float)(os.trans[i + k].a & 16383u) / 256.f - 16.f, f = foamOf(os.trans[i + k]);
+          if (cx > 3 && cx < 4 && std::fabs(x - 3.f) < 0.01f) { sheetOut = std::max(sheetOut, f); nOut++; }   // (the sheet's edge by the land out of the water)
+          if (cx > 3 && cx < 4 && std::fabs(x - 4.f) < 0.01f) { sheetIn = std::min(sheetIn, 1 - f); nIn++; }   // (its edge by the water cells: the land deep under it)
+          if (cx > 4 && cx < 5 && std::fabs(x - 4.f) < 0.01f) { waterEdge = std::max(waterEdge, f); nEdge++; }   // (the water cell's edge over it)
+        }
+      }
+      check(nOut && nIn && sheetOut > 0.9f && sheetIn > 0.9f, strFormat("  foam along the waterline, where the land rises out (%.2f), none over the land deep under the water (%.2f)", sheetOut, 1 - sheetIn));
+      check(nEdge && waterEdge < 0.1f, strFormat("  and no line of foam out at the water cells' edge over the deep land (%.2f)", waterEdge));
+    }
     {   // a gentle beach: the water reaches over the land at an inside corner, over the next land in while its top is still
         // under the water, and once (not twice) over land between two chunks' water
       World& w = sm->world();
@@ -288,6 +308,8 @@ int main(int argc, char** argv) {
       for (int x = 1; x <= 3; x++) for (int z = 1; z <= 3; z++) { w.setDens(x, Y, z, landEncode(-0.75f)); w.setDens(x, Y + 1, z, landEncode(0.25f)); }
       w.setBlock(2, Y + 1, 2, R.blockId("flower_red")); w.setDens(2, Y + 1, 2, landEncode(0.25f));
       for (int x = 5; x <= 7; x++) for (int z = 1; z <= 3; z++) { w.setDens(x, Y, z, landEncode(-0.75f)); w.setDens(x, Y + 1, z, landEncode(0.25f)); }
+      for (int x = 9; x <= 11; x++) for (int z = 1; z <= 3; z++) { w.setDens(x, Y, z, landEncode(-0.75f)); w.setDens(x, Y + 1, z, landEncode(0.25f)); }
+      w.setBlock(10, Y + 1, 2, R.blockId("loose_stones")); w.setDens(10, Y + 1, 2, landEncode(0.25f));   // (a small model on the ground)
       w.setBlock(6, Y + 1, 2, R.blockId("snow_layer"), 1); w.setDens(6, Y + 1, 2, landEncode(0.25f));
       MeshOutput o; meshAt(w, o);
       auto lowest = [&](float x0, float x1) {
@@ -299,6 +321,8 @@ int main(int argc, char** argv) {
       const float land = (float)((Y + 1) & 15) + 0.25f, fl = lowest(2.f, 3.f), sn = lowest(6.f, 7.f);
       check(std::fabs(fl - land) < 1.f / 16, strFormat("a flower on Smooth land stands on its surface (%.3f, the land %.3f)", fl, land));
       check(std::fabs(sn - land) < 1.f / 16, strFormat("a snow layer on it lies on its surface (%.3f)", sn));
+      const float st = lowest(10.f, 11.f);
+      check(std::fabs(st - land) < 1.f / 16, strFormat("loose stones on it lie on its surface, not floating over it (%.3f)", st));
     }
     // a lantern set a quarter block east in its cell (world/placement.h) is drawn there
     {

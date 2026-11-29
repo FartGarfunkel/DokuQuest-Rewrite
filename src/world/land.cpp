@@ -2,6 +2,8 @@
 #include "world/land.h"
 #include "world/shapes.h"
 #include "world/placement.h"
+#include "sim/blockinfo.h"
+#include <vector>
 
 namespace dq {
 
@@ -40,10 +42,23 @@ i8 landReconcile(i8 stored, bool has, BlockId id, u8 carve) {
   return has && stored > 0 ? stored : LAND_OPEN;
 }
 
+bool landSoil(BlockId id) {
+  static const std::vector<u8> soil = [] {
+    std::vector<u8> v(MAX_BLOCKS, 0);
+    for (const char* k : {"grass", "snowy_grass", "dirt", "coarse_dirt", "podzol", "rooted_dirt", "mud", "gravel", "sand", "red_sand",
+                          "silver_sand", "desert_sand", "dirt_path", "farmland", "dirt_with_dry_grass", "dry_dirt", "dry_dirt_with_dry_grass",
+                          "dirt_with_coniferous_litter", "dirt_with_rainforest_litter", "mycelium", "sky_grass", "scorched_dirt", "rich_scorched_dirt"})
+      if (const BlockId b = reg().blockId(k); b && b < MAX_BLOCKS) v[b] = 1;
+    return v;
+  }();
+  return id < soil.size() && soil[id];
+}
+
 bool landSeated(BlockId id) {
   const Registry& R = reg();
   if (!id) return false;
   if (R.tRender[id] == (u8)Render::Cross) return !traits(id).fire;
+  if (R.tRender[id] == (u8)Render::Model) return !R.tSolid[id] && bhas(id, BF::NeedsSupport);   // (loose stones, twigs, a lantern on the ground)
   const u8 k = R.tShape[id];
   return k == ShapeKind::Layer || k == ShapeKind::Carpet || k == ShapeKind::Petals;
 }

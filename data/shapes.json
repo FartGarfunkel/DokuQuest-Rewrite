@@ -1393,8 +1393,8 @@
      2,
      6
     ],
-    "side": "pebbles",
-    "end": "pebbles"
+    "side": "stone",
+    "end": "stone"
    },
    {
     "b": [
@@ -1405,8 +1405,8 @@
      3,
      6
     ],
-    "side": "pebbles",
-    "end": "pebbles"
+    "side": "cobblestone",
+    "end": "cobblestone"
    },
    {
     "b": [
@@ -1417,8 +1417,8 @@
      2,
      12
     ],
-    "side": "pebbles",
-    "end": "pebbles"
+    "side": "stone",
+    "end": "stone"
    },
    {
     "b": [
@@ -1429,8 +1429,8 @@
      1.5,
      13
     ],
-    "side": "pebbles",
-    "end": "pebbles"
+    "side": "andesite",
+    "end": "andesite"
    }
   ],
   "oak_chair": [

@@ -224,6 +224,20 @@ int main(int argc, char** argv) {
         check(notGround * 10 < solidAll, strFormat("%s: its natural blocks are ground (%d of %d solid cubes are not:%s)", b.name, notGround, solidAll, os.c_str()));
       check(land > 200 && bad == 0, strFormat("%s: its chunks come with land (%d land cells), none contradicting its blocks (%d)", b.name, land, bad));
       if (std::string(b.name) == "a village") check(cubes > 50 && cobble == 0, strFormat("a village's blocks are cubes to the land (%d), its cobblestone too (%d not)", cubes, cobble));
+      if (std::string(b.name) == "a village") {   // but the ground it lays (its levelled grass and dirt, its paths and farm plots) is land
+        int soil = 0, soilCube = 0; std::map<std::string, int> sc;
+        for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
+          Chunk c(b.dim, b.cx + dx, b.cz + dz); g->generateChunk(c);
+          for (int y = 0; y < DIM_H; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            const BlockId id = c.get(x, y, z); if (!id || !landSoil(id)) continue;
+            const bool airAbove = y + 1 < DIM_H && !reg().tSolid[c.get(x, y + 1, z)];
+            if (!airAbove) continue;
+            soil++; if (c.dens(x, y, z) == LAND_CUBE) { soilCube++; sc[reg().block(id).key]++; }
+          }
+        }
+        std::string s2; for (auto& [k, n] : sc) s2 += " " + k + "=" + std::to_string(n);
+        check(soil > 50 && soilCube == 0, strFormat("  a village's ground is land: its grass, paths and farm plots (%d of %d top soil cells are cubes:%s)", soilCube, soil, s2.c_str()));
+      }
     }
     {
       Chunk a(DIM_OVERWORLD, 5, -7), b(DIM_OVERWORLD, 5, -7);
@@ -616,6 +630,8 @@ int main(int argc, char** argv) {
   printf("[natural ground is land, not cubes]\n");
   {   // every band's natural ground, rock, ores and loose cover the land runs through: none left standing as cubes in the open
     std::map<std::string, int> cubes;
+    int spawners = 0, shallow = 0, rests = 0, gaps = 0;
+    std::map<std::string, std::map<std::string, int>> exposed; std::vector<std::string> exposedAt;
     const Registry& R = reg();
     WorldGenOptions o; o.seed = 388454256;   /* (the owner's first Smooth world, played 2026-11-29) */ o.genVersion = 27; o.smooth = true; WorldGen g(o);
     struct Area { int dim, n, step, ox, oz; } areas[] = {{DIM_OVERWORLD, 196, 1, 25, 23}, {DIM_OVERWORLD, 120, 23, 0, 0}, {DIM_SKYLANDS, 40, 11, 0, 0}, {DIM_END, 60, 17, 0, 0}, {DIM_NETHER, 40, 13, 0, 0}};   // (round where its owner first played, then far and wide)
@@ -623,6 +639,41 @@ int main(int argc, char** argv) {
       const int side = a.step == 1 ? 14 : 12;
       Chunk ch(a.dim, a.ox + (c % side) * a.step - side / 2 * a.step, a.oz + (c / side) * a.step - side / 2 * a.step + (a.step == 1 ? 0 : a.dim * 3));
       g.forDim(a.dim)->generate(ch);
+      for (int y = 1; y < DIM_H - 8; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+        const BlockId id = ch.get(x, y, z);
+        if (a.dim == DIM_OVERWORLD && id == R.blockId("monster_spawner") && R.block(ch.get(x, y - 1, z)).key.find("cobblestone") != std::string::npos) {   // (a dungeon's: on its cobbled floor)
+          spawners++; bool deep = true; for (int k = 5; k <= 7; k++) deep = deep && R.tSolid[ch.get(x, y + k, z)] && !R.tLiquid[ch.get(x, y + k, z)];
+          if (!deep) shallow++;
+        }
+        if (id && R.tSolid[id] && !R.tLiquid[id] && !R.tLeaves[id] && !landBlock(id) && !landSeated(id) && !traits(id).branch && landInside(ch.dens(x, y - 1, z)) && landBlock(ch.get(x, y - 1, z))) {
+          rests++; if (ch.dens(x, y - 1, z) > -LAND_SCALE / 2) gaps++;   // (its top at the cell's top: half a block inside at its middle)
+        }
+      }
+      if (static const char* fk = std::getenv("DQ_FIND"); fk && a.step == 1) {   // (debugging: where a block is, round where its owner played)
+        static int shown = 0; const BlockId fb = R.blockId(fk);
+        for (int y = 1; y < DIM_H && shown < 12; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) if (fb && ch.get(x, y, z) == fb && shown < 12) { shown++; printf("     (found %s at %d,%d,%d on %s, dens %d under %d)\n", fk, ch.cx * 16 + x, y + dimBase(a.dim), ch.cz * 16 + z, R.block(ch.get(x, y - 1, z)).key.c_str(), (int)ch.dens(x, y, z), (int)ch.dens(x, y - 1, z)); }
+      }
+      if (a.step == 1 && a.dim == DIM_OVERWORLD) {   // the cubes a structure leaves in the open air: by its kind
+        const StructureIndex* si = structureIndexOf(g.forDim(a.dim));
+        std::vector<const StructurePlan*> plans; if (si) si->near(ch.cx * 16 + 8, ch.cz * 16 + 8, 16, plans);
+        int top[16][16];
+        for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+          top[z][x] = 0;
+          for (int y = DIM_H - 1; y > 0; y--) { const BlockId b = ch.get(x, y, z); if (b && R.tSolid[b] && !R.tLiquid[b] && !R.tLeaves[b] && !traits(b).branch) { top[z][x] = y; break; } }
+        }
+        for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) for (int y = 1; y <= top[z][x]; y++) {
+          const BlockId id = ch.get(x, y, z);
+          if (!id || ch.dens(x, y, z) != LAND_CUBE || !R.tSolid[id]) continue;
+          bool sky = y == top[z][x];
+          for (int d = 0; d < 4 && !sky; d++) { const int nx = x + DIRX[d], nz = z + DIRZ[d]; sky = nx >= 0 && nx < 16 && nz >= 0 && nz < 16 && top[nz][nx] < y; }
+          if (!sky) continue;
+          const int wx = ch.cx * 16 + x, wz = ch.cz * 16 + z;
+          std::string who = "(no structure)";
+          for (const StructurePlan* p : plans) if (wx >= p->x0 && wx <= p->x1 && wz >= p->z0 && wz <= p->z1) { who = structureTypes()[p->type].key + (p->surface ? "" : "[below]"); break; }
+          exposed[who][R.block(id).key]++;
+          if (who.find("[below]") != std::string::npos && exposedAt.size() < 8) exposedAt.push_back(strFormat("%s %d,%d,%d", who.c_str(), wx, y, wz));
+        }
+      }
       auto open = [&](int x, int y, int z) {
         if (x < 0 || x > 15 || z < 0 || z > 15 || y < 0 || y >= DIM_H) return false;
         const BlockId b = ch.get(x, y, z); return !b || !R.tSolid[b] || R.tLiquid[b];
@@ -644,6 +695,10 @@ int main(int argc, char** argv) {
       "hellfire_stone", "light_hellfire_stone", "dead_coral_block"};
     int natural = 0; std::string which; for (const char* k : NATURAL) if (cubes.count(k)) { natural += cubes[k]; which += strFormat(" %s %d", k, cubes[k]); }
     check(natural == 0, "every band's natural ground and rock is land in a Smooth world, none left standing as cubes (" + std::to_string(natural) + " cubes:" + which + ")");
+    for (auto& [who, m] : exposed) { std::string s; int n = 0; for (auto& [k, c] : m) { n += c; if (c > 3) s += " " + k + "=" + std::to_string(c); } printf("     (open to the sky: %s %d:%s)\n", who.c_str(), n, s.c_str()); }
+    for (auto& s : exposedAt) printf("     (at %s)\n", s.c_str());
+    check(spawners == 0 || shallow == 0, strFormat("a dungeon in a Smooth world lies well under the land: three blocks of ground over its roof (%d of %d too shallow)", shallow, spawners));
+    check(rests > 100 && gaps == 0, strFormat("the land meets what rests on it (logs, pumpkins, foundations, walls): no gap under them (%d of %d)", gaps, rests));
   }
   printf("[a long walk over generated Smooth land]\n");
   {   // roaming the real land two minutes: turning, sprinting, jumping, crawling, swimming. It never ends up inside the land

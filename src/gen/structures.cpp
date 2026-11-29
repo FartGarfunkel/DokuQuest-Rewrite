@@ -1,5 +1,6 @@
 #include "gen/structures.h"
 #include "world/rug.h"
+#include "world/land.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -18,7 +19,8 @@ int ChunkWriter::put(int x, int y, int z, BlockId id, u8 meta) {
   buf.blocks[i] = id; buf.meta[i] = meta; buf.coat[i] = 0;
   // (a Smooth world: what a structure builds is a cube to the land; a writer on a plan with no structure behind it — the
   // End's own lands, its moss and crystals — paints natural ground, which stays land)
-  buf.fixed[i] = buf.landOn && S.type >= 0 && reg().tSolid[id];
+  // (but the soil it lays down as ground — levelled grass, paths, farm plots — is land: it follows the land round it)
+  buf.fixed[i] = buf.landOn && S.type >= 0 && reg().tSolid[id] && !landSoil(id);
   ch.blockEntities.erase(i);
   return i;
 }
