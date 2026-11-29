@@ -1141,6 +1141,26 @@ bool PlayerController::putDown(const RayHit& hit, ItemStack& held) {
   swingArm(); sfxMaterial(lv, "wood", "place", vec3(x, y, z));
   return true;
 }
+// a long thing (a sword, a tool, a staff, a bow...) set down against a wall leans on it: a pile in the cell in front of the
+// wall, standing on the floor there, its top toward the wall ("lean": the way to the wall; render/pile_layer.cpp)
+bool PlayerController::leanDown(const RayHit& hit, ItemStack& held) {
+  World& w = world();
+  const Registry& R = reg();
+  const ItemDef* def = held.def();
+  if (!def || !def->block.empty() || hit.normal.y != 0 || !KB().item_pile) return false;
+  bool longThing = def->hasTool;
+  for (const char* k : {"sword", "stick", "bow", "rod", "staff", "spear", "trident", "pole", "club", "mace"}) longThing = longThing || held.id.find(k) != std::string::npos;
+  if (!longThing) return false;
+  const int x = hit.block.x + hit.normal.x, y = hit.block.y, z = hit.block.z + hit.normal.z;
+  const BlockId cur = w.getBlock(x, y, z), below = w.getBlock(x, y - 1, z);
+  if (cur != AIR && !(R.tReplaceable[cur] && !R.tLiquid[cur])) return false;
+  if (!R.tSolid[below] || !R.tSolid[hit.id]) return false;
+  w.setBlock(x, y, z, KB().item_pile, 0, SetFlags::Urgent);
+  w.setBlockEntity(x, y, z, {{"type", "pile"}, {"items", {held.toJson(), nullptr, nullptr, nullptr}}, {"rot", {0, 0, 0, 0}}, {"lean", {-hit.normal.x, -hit.normal.z}}});
+  held.clear();
+  swingArm(); sfxMaterial(lv, "wood", "place", vec3(x, y, z));
+  return true;
+}
 void PlayerController::usePile(const RayHit& hit, ItemStack* held) {
   World& w = world();
   int x = hit.block.x, y = hit.block.y, z = hit.block.z;

@@ -514,6 +514,17 @@ public:
         // across the one under it, the pile rising as the stack grows
         const bool solo = bar && filled == 1;
         int copies = block ? std::min(4, (n + 15) / 16) : solo ? std::min(32, (n + 1) / 2) : bar ? std::min(16, (n + 3) / 4) : tool ? 1 : std::min(5, (n + 11) / 12);
+        // a long thing leaning on a wall (sim/build.cpp leanDown): standing on the floor by the wall, its top against it
+        if (k == 0 && e.contains("lean") && e["lean"].is_array() && e["lean"].size() == 2) {
+          const float lx = e["lean"][0].get<float>(), lz = e["lean"][1].get<float>();
+          mat4 m = glm::translate(base, vec3(0.5f + lx * 0.26f, 0.3f, 0.5f + lz * 0.26f));
+          m = glm::rotate(m, std::atan2(lx, lz), vec3(0, 1, 0));   // (its picture along the wall)
+          m = glm::rotate(m, 0.36f, vec3(1, 0, 0));                 // (its top tipped onto the wall)
+          m = glm::rotate(m, PI / 4, vec3(0, 0, 1));                // (a tool's picture runs corner to corner: upright)
+          m = glm::scale(m, vec3(0.62f));
+          VR.draw(im.gl, m * im.matrix(), L, vec4(0), itemGlints(st) ? 1.f : 0.f);
+          continue;
+        }
         for (int c = 0; c < copies; c++) {
           mat4 m = base;
           float j = (float)((k * 7 + c * 13) % 10) / 10.f - 0.5f;

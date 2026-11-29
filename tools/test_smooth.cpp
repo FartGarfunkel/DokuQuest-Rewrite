@@ -516,6 +516,27 @@ int main(int argc, char** argv) {
       pc.target = RayHit{}; pc.target.hit = true; pc.target.block = ivec3(3, B, 8); pc.target.normal = ivec3(0, 1, 0); pc.target.id = reg().blockId("furnace");
       pc.target.point = vec3(3.5f, B + 0.9f, 8.5f);
       std::vector<PixBox> fb; check(worldBoxes(w, 3, B, 8, reg().blockId("furnace"), ShapePurpose::Select, fb) && !fb.empty(), "a turned furnace keeps its own boxes (you can aim at it)");
+
+      // set down against a wall: a sword leans on it; on the floor two things share a cell, side by side
+      w.setBlock(12, B, 12, stone);
+      Q->inv[0] = ItemStack("iron_sword", 1); Q->selected = 0; Q->sneaking = true;
+      PlayerInput sn; sn.sneak = true;
+      pc.target = RayHit{}; pc.target.hit = true; pc.target.block = ivec3(12, B, 12); pc.target.normal = ivec3(-1, 0, 0); pc.target.id = stone; pc.target.point = vec3(12.f, B + 0.5f, 12.5f);
+      pc.use(false, sn);
+      const json* le = w.blockEntity(11, B, 12);
+      check(w.getBlock(11, B, 12) == reg().blockId("item_pile") && le && le->contains("lean") && (*le)["lean"][0] == 1 && Q->held().empty(),
+            "a sword set down against a wall leans on it");
+      for (int i = 0; i < 2; i++) {
+        Q->inv[0] = ItemStack(i ? "iron_axe" : "iron_pickaxe", 1); Q->selected = 0;
+        pc.target = RayHit{}; pc.target.hit = true; pc.target.normal = ivec3(0, 1, 0);
+        pc.target.block = i ? ivec3(5, B, 12) : ivec3(5, B - 1, 12); pc.target.id = i ? reg().blockId("item_pile") : stone;
+        pc.target.point = vec3(i ? 5.75f : 5.25f, (float)B + (i ? 0.1f : 0.f), 12.5f);
+        pc.use(false, sn);
+      }
+      const json* two = w.blockEntity(5, B, 12);
+      int n2 = 0; if (two && two->contains("items")) for (auto& it : (*two)["items"]) n2 += it.is_object();
+      check(n2 == 2, strFormat("two tools set down in one cell lie side by side (%d in it)", n2));
+      Q->sneaking = false;
     }
     cl->close();
   }

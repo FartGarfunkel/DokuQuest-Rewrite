@@ -1133,6 +1133,8 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
     const BlockId cc = w.getBlock(c.x, c.y, c.z), ub = w.getBlock(under.x, under.y, under.z);
     if ((cc == AIR || (R.tReplaceable[cc] && !R.tLiquid[cc])) && R.tSolid[ub]) { downHit.block = under; downHit.id = ub; downHit.normal = ivec3(0, 1, 0); }
   }
+  // sneak + use with a long thing on a wall's side: it leans there
+  if (!fromOff && !repeat && p.sneaking && hit && hit->normal.y == 0 && def && def->block.empty() && !te && leanDown(*hit, held)) return;
   if (!fromOff && !repeat && p.sneaking && hit && downHit.normal.y == 1 && def && def->block.empty() && !te && !R.block(downHit.id).has("pile")
       && !isCampfire(downHit.id) && !R.block(downHit.id).has("table") && !R.block(downHit.id).has("trough")) {   // (food on a campfire cooks; a crafting table's top is its grid)
     // tools (tilling, stripping, carving...) and items whose crouched use is their own keep it; a tool with nothing to act on is

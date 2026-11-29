@@ -96,6 +96,7 @@ public:
   bool sitOn(int x, int y, int z);
   void dismount();
   bool putDown(const RayHit& hit, ItemStack& held);
+  bool leanDown(const RayHit& hit, ItemStack& held);   // a long thing set down against a wall leans on it
   void usePile(const RayHit& hit, ItemStack* held);
   void pickUpBlock(int x, int y, int z);
   void placeCarried();
