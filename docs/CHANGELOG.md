@@ -31,6 +31,23 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - A village's ground is part of the land: its levelled grass, paths and farm plots follow the slopes, and its streets slope instead of climbing in steps.
 - Plants, leaf litter, snow, loose stones, bamboo and the like sit on the land's surface, and tall plants stay whole.
 - Foam runs along the waterline instead of whitening the shallows.
+- You no longer get held on steep slopes, hung up in the land when dropping down, or stuck on ladders down into dungeons
+  and mines. Sneaking works on the land. In third person your feet stand on the ground instead of sinking to the waist.
+- Water meets the land as a shore: no water hanging in the air at its edge, no film over village channels, cattails
+  keep the lake's flat surface round them.
+- Digging and building go where you aim on a slope, not on the block beside it.
+- Torches, lanterns and candles go exactly where you aim on the land, on cave walls and steep banks too.
+- A torch or lantern in your hand lights the land around you as well as blocks.
+- Pumpkins grow beside their stems instead of floating on top of them. Trees no longer grow into each other. Hollow logs
+  and sculk lie on the ground.
+- A tree you chop falls looking as it stood, not as cubes.
+
+**Characters:**
+- A new low-poly look for players, villagers and ghouls: a shaped, faceted body with a bigger head, hands and boots,
+  still painted from your skin, with hats, hair and beards in 3D. Options → Character Look switches back to the voxel look.
+
+**Workshops:**
+- The smoker and blast furnace have no doors in the way of what's inside.
 
 **Things set down where you aim:**
 - Furniture, furnaces, anvils, lanterns, pots, candles, plants and the like sit where you aim them in the block, turned the way you face. A chest turns the way you face but stays in the middle of its block, so two chests still join.
