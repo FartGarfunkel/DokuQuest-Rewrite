@@ -27,6 +27,7 @@ struct Settings {
   float saturation = 0.68f;      // 0 grey .. 1 as drawn .. 1.5 (classic)
   float contrast = 0.86f;        // 0.5 flat .. 1 as drawn .. 1.5 (classic)
   std::string split = "auto";
+  int charLook = 1;              // how characters are built from their skins: 0 voxel, 1 low-poly (assets/char_lowpoly.h)
   int particles = 2;             // 0 off, 1 few, 2 all
   std::string guiScale = "auto";
   bool toggleSneak = false, toggleSprint = false, screenShake = true, hurtTilt = true;

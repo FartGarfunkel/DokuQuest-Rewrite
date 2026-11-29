@@ -45,6 +45,8 @@ struct CharModel {
   float aw = 4;                                // arm width (pixels)
   std::optional<GearLook> look;                // a 3D character's look (gearRead of the skin)
   BodyShape body;
+  bool lowPoly = false;                        // built as the low-poly body (assets/char_lowpoly.h)
+  float headScale = 1, headDrop = 0;           // the low-poly head: a little bigger, sunk so the height stays (render/char_anim charRig)
   vec2 stature{1, 1};                          // [height, breadth] of its people (gearStature) times the body shape's
   vec3 pivot[CP_COUNT];
   CharMesh base[CP_COUNT], ovl[CP_COUNT];      // the skin's inner layer / the 3D outer layer (hidden under armour)

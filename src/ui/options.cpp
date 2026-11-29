@@ -214,6 +214,7 @@ private:
     case P_PLAYER: {
       if (kit.category("Player")) {
         if (kit.toggle("Body in First Person", &s.fpBody, D.fpBody, "Look down to see your chest, legs and armour.")) applyNow = true;
+        { int cur = clampv(s.charLook, 0, 1); if (kit.cycle("Character Look", &cur, {"Voxel", "Low-Poly"}, D.charLook, "How people are built from their skins. Low-Poly: a shaped body with hands and boots. Voxel: the blocky body.")) { s.charLook = cur; applyNow = true; } }
         if (kit.toggle("Held Item Sway", &s.heldSway, D.heldSway, "What you hold lags a touch behind when you turn.")) applyNow = true;
       }
       break;

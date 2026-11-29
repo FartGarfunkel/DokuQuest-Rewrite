@@ -2,6 +2,7 @@
 // gear look's shapes (render/gear3d.js gearMeshes), worn armour (skins.js armorMeshes, render/packarmor.js),
 // capes (skins.js capeMesh / capeSegMesh) and the worn backpack (render/items3d.js buildPack3D).
 #include "assets/char_model.h"
+#include "assets/char_lowpoly.h"
 #include "assets/cape_tex.h"
 #include "assets/voxel_paint.h"
 #include "assets/pack_armor.h"
@@ -215,9 +216,11 @@ void charModelsReset() {
 // ------------------------------------------------------------------ the body
 const CharModel& charModel(const CharacterSpec& spec) {
   Cache& c = C();
-  auto it = c.models.find(spec.hash);
+  const bool lowPoly = charLook() == 1;
+  const u64 key = lowPoly ? spec.hash ^ 0x6c6f77706f6c7921ull : spec.hash;   // (both looks of a skin can be cached)
+  auto it = c.models.find(key);
   if (it != c.models.end()) {
-    c.lru.remove(spec.hash); c.lru.push_back(spec.hash);
+    c.lru.remove(key); c.lru.push_back(key);
     return *it->second;
   }
   while (c.models.size() >= 48 && !c.lru.empty()) { c.models.erase(c.lru.front()); c.lru.pop_front(); }
@@ -233,6 +236,14 @@ const CharModel& charModel(const CharacterSpec& spec) {
   m->gearPivot = gearPivots(aw);
   auto& D = skinParts(s.slim);
   bool round = spec.body.headShape == "round";
+  if (lowPoly) {
+    LowPolyBody B; buildLowPolyBody(s, spec.body, B);
+    m->lowPoly = true; m->headScale = B.headScale; m->headDrop = B.headDrop;
+    for (int i = 0; i < CP_COUNT; i++) for (int l = 0; l < 2; l++) {
+      const LowPolyMesh& src = l ? B.ovl[i] : B.base[i]; CharMesh& dst = l ? m->ovl[i] : m->base[i];
+      dst.gl.upload(src.md); dst.origin = src.origin; dst.voxel = src.voxel;
+    }
+  } else {
   buildBase(s, D[0], 24, 32, round, m->base[CP_HEAD], P[CP_HEAD]);
   buildOverlay(s, D[0], 24, 32, true, true, 2, round, m->ovl[CP_HEAD], P[CP_HEAD]);
   buildBase(s, D[1], 12, 24, false, m->base[CP_BODY], P[CP_BODY]);
@@ -247,12 +258,13 @@ const CharModel& charModel(const CharacterSpec& spec) {
     buildOverlay(s, d, l.mid, d.mx.y, true, false, 1, false, m->ovl[l.up], P[l.up]);
     buildOverlay(s, d, d.mn.y, l.mid, false, true, 1, false, m->ovl[l.dn], P[l.dn]);
   }
+  }
   buildFace(s, spec.ref, *m);
   buildEyeBand(s, m->eyesBand);   // the face is at the same place on 64x32 and 64x64 nets; no standout eye pixels = no band
   m->skinColor = skinAverage(s, 44, 29, (int)aw, 3);
   m->sleeveColor = skinAverage(s, 44, 20, (int)aw, 3);
-  c.lru.push_back(spec.hash);
-  return *(c.models[spec.hash] = std::move(m));
+  c.lru.push_back(key);
+  return *(c.models[key] = std::move(m));
 }
 
 const std::map<std::string, CharMesh>& CharModel::gear(bool helm, bool chest, const TileSet* ts) const {
@@ -268,6 +280,12 @@ const std::map<std::string, CharMesh>& CharModel::gear(bool helm, bool chest, co
     auto pv = gearPivot.find(part);
     if (pv == gearPivot.end()) continue;
     CharMesh& cm = out[part];
+    if (lowPoly) {   // faceted blocks, not voxels
+      LowPolyMesh lm;
+      if (buildLowPolyShapes(list, [&](const GearShape& s, vec3 p) { return gearColor(L, s.mat, p, ts); }, pv->second, lm)) { cm.gl.upload(lm.md); cm.origin = lm.origin; cm.voxel = lm.voxel; }
+      if (!cm.ready()) out.erase(part);
+      continue;
+    }
     if (!buildShapes(list, [&](const GearShape& s, const PaintPt& p) { return gearColor(L, s.mat, p.p, ts); }, cm, pv->second)) out.erase(part);
   }
   return out;
