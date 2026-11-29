@@ -15,6 +15,7 @@
 #include "sim/land_physics.h"
 #include "sim/physics.h"
 #include "sim/player.h"
+#include "sim/creature.h"
 #include "common/fs.h"
 #include <map>
 #include <functional>
@@ -519,6 +520,30 @@ int main(int argc, char** argv) {
       }
       check(stuck == 0, strFormat("%s: walking onto its mouth from any side you go down or across, never held part way (%d of 4 held)", tag.c_str(), stuck));
     }
+  }
+  printf("[a spider on the land's walls]\n");
+  {   // a steep rock face (rising 6 over a block and a half, curved at its foot and lip): a spider after you on top climbs it
+      // on its surface, held to the rock all the way up, not standing off it or stuck at its foot
+    build([&](float x, float y, float) { return y - std::clamp((x - 6.f) * 4.f, 0.f, 6.f); });
+    for (auto& e : sl->entities()) if (e && e->type != "player") e->removed = true;
+    sl->info.time = 18000;   // (night: it's angry)
+    Player* P = spawnAt(*sl, vec3(10.5f, B + 6.02f, 3.5f));
+    Creature* S = spawnCreature(*sl, P->realm, "spider", vec3(3.5f, B + 0.02f, 3.5f));
+    float top = S ? S->pos.y : 0, worstOff = 0; int onWall = 0;
+    for (int t = 0; S && t < 20 * 12 && !S->removed; t++) {
+      P->pos = vec3(10.5f, B + 6.02f, 3.5f); P->vel = vec3(0); S->panicT = 5;   // (provoked: after you)
+      sl->tick(TICK_DT);
+      top = std::max(top, S->pos.y);
+      if (std::getenv("DQ_SPIDER_TRACE") && t % 20 == 0) printf("  t %d pos %.2f %.2f %.2f surf %d want %.2f wall %d ground %d removed %d hp %.1f\n", t, S->pos.x, S->pos.y - B, S->pos.z, S->surf, S->lastWant, (int)S->hitWall, (int)S->onGround, (int)S->removed, S->hp);
+      if (S->pos.y > B + 1.f && S->pos.y < B + 5.f) {   // (on the face: how far its middle is from the rock)
+        const vec3 c = S->pos + vec3(0, S->h * 0.5f, 0);
+        float off = 9;
+        for (float d = 0; d <= 2.f; d += 0.05f) if (landInsideAt(w, c.x + d, c.y, c.z)) { off = d; break; }
+        onWall++; worstOff = std::max(worstOff, off - S->w);
+      }
+    }
+    check(S && top > B + 5.5f && onWall > 5 && worstOff < 0.45f,
+          strFormat("a spider climbs a rock face of land after you, on its surface (up to %.2f of 6; %d ticks on the face, at most %.2f off it)", S ? top - B : -1.f, onWall, worstOff));
   }
   sl->close();
   printf("\n%d passed, %d failed\n", passes, fails);

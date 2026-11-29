@@ -3,6 +3,7 @@
 // remembering, shade-seeking, wariness), game/skymobs.js (the cockatrice) and the Cinder Golem's
 // telegraphed attacks (game/entities.js bossAI).
 #include "sim/world_life.h"
+#include "sim/land_physics.h"
 #include "sim/rules.h"
 #include "sim/creature.h"
 #include "sim/creature_entities.h"
@@ -281,9 +282,54 @@ static Move spiderAI(Level& lv, Creature& m, Entity* p, float dist, float dyp, f
   float fx = -std::sin(m.yaw), fz = -std::cos(m.yaw), reach = m.w + 0.18f;
   auto front = [&](float dy) { return solidAt(w, m.pos.x + fx * reach, m.pos.y + dy, m.pos.z + fz * reach); };
   auto roofAt = [&](float x, float z) { return solidAt(w, x, m.pos.y + m.h + 0.15f, z); };
-  auto land = [&] { m.surf = 0; m.noGravity = false; m.hasFlyVy = false; m.climbing = false; };
+  auto land = [&] { m.surf = 0; m.noGravity = false; m.hasFlyVy = false; m.climbing = false; m.lockMove = false; };
   if (m.burn > 0 || m.hurtTime > 0.3f) { if (m.surf != 0) land(); }
   OptMove res;
+  // A Smooth world's land: walls, overhangs and ceilings of any slope, crawled along their surface (surf 3): the body's up
+  // along the land's normal, held to it, going the way it wants along it (straight up a wall met head on). (Its blocks'
+  // way, a wall was a cell's face climbed straight up and a ceiling a cell's underside: on curved rock it stood off the
+  // land, stuck, or dropped)
+  float sTp = 0, sTr = 0;
+  if (w.smooth) {
+    const vec3 c = m.pos + vec3(0, m.h * 0.5f, 0);
+    const float reachIn = std::max(m.w, m.h * 0.5f) + 0.45f;
+    auto landBy = [&](vec3 n) { const vec3 q = c - n * reachIn; return landInsideAt(w, q.x, q.y, q.z); };
+    if (m.surf <= 1 && m.lastWant > 0.5f) {   // (walking into a face of land: the land just ahead or against it, steep there)
+      const vec3 f(-std::sin(m.yaw), 0, -std::cos(m.yaw)), q = c + f * (m.w + 0.25f);
+      const vec3 n0 = landNormalAt(w, c);
+      if ((landInsideAt(w, q.x, q.y, q.z) || (m.hitWall && landBy(n0))) && n0.y < 0.75f) { m.surf = 3; m.wallYaw = m.yaw; }
+    }
+    if (m.surf == 3) {
+      const vec3 n = landNormalAt(w, c);
+      // how far the land is under it, along the surface's normal; the body (an upright box) reaches ext that way
+      float d = -1;
+      for (float s = 0; s <= 2.f; s += 0.04f) { const vec3 q = c - n * s; if (landInsideAt(w, q.x, q.y, q.z)) { d = s; break; } }
+      const float ext = m.w * (std::fabs(n.x) + std::fabs(n.z)) + m.h * 0.5f * std::fabs(n.y);
+      if (d < 0 || n.y > 0.8f) land();   // (off the land's edge, or back on ground it walks)
+      else if (p && angry && near && std::hypot(p->pos.x - m.pos.x, p->pos.z - m.pos.z) < 1.5f && dyp < -0.5f && n.y < -0.3f) {
+        land(); m.vel.y = -2; m.pounceCd = 0.4f;   // (from a ceiling, onto you)
+        lv.fx->voice(T.voice.empty() ? "spider" : T.voice, "say", m.pos);
+      } else {
+        vec3 want;
+        if (p && near && angry) want = glm::normalize(p->pos + vec3(0, 0.8f, 0) - c);
+        else { m.wander(dt); want = vec3(-std::sin(m.wanderDir), 0, -std::cos(m.wanderDir)); }
+        vec3 t = want - n * glm::dot(want, n);
+        if (glm::length(t) < 0.3f) t = vec3(0, 1, 0) - n * n.y;   // (straight into it: up it)
+        if (glm::length(t) < 1e-3f) t = vec3(-std::sin(m.yaw), 0, -std::cos(m.yaw)) - n * glm::dot(vec3(-std::sin(m.yaw), 0, -std::cos(m.yaw)), n);
+        t = glm::normalize(t);
+        const float sp = T.speed * (near && angry ? 0.85f : 0.45f);
+        m.noGravity = true; m.climbing = true; m.lockMove = true;
+        // held a hair off the surface (moved there, not pushed: pushed into it, the land took it for a wall and held it
+        // back, or it stood off the rock), and going along it
+        m.pos -= n * std::clamp(d - (ext + 0.04f), -0.25f, 0.25f);
+        m.vel = t * sp;
+        const float hz = std::hypot(t.x, t.z), yaw = hz > 0.2f ? std::atan2(-t.x, -t.z) : m.yaw;
+        const vec3 f(-std::sin(yaw), 0, -std::cos(yaw)), r(std::cos(yaw), 0, -std::sin(yaw));
+        sTp = std::asin(std::clamp(-glm::dot(n, f), -1.f, 1.f)); sTr = std::atan2(glm::dot(n, r), n.y);
+        res = Move{0, yaw};
+      }
+    }
+  }
   if (m.surf == 0 && m.hitWall && m.lastWant > 0.5f && front(0.3f)) { m.surf = 1; m.wallYaw = m.yaw; }
   if (m.surf == 1) {
     m.noGravity = true; m.climbing = true;
@@ -310,7 +356,7 @@ static Move spiderAI(Level& lv, Creature& m, Entity* p, float dist, float dyp, f
       res = Move{T.speed * (near && angry ? 0.85f : 0.4f), dir};
     }
   }
-  float tp = m.surf == 1 ? PI / 2 : 0, tr = m.surf == 2 ? PI : 0, k = std::min(1.f, dt * 9);
+  float tp = m.surf == 1 ? PI / 2 : m.surf == 3 ? sTp : 0, tr = m.surf == 2 ? PI : m.surf == 3 ? sTr : 0, k = std::min(1.f, dt * 9);
   m.tp += (tp - m.tp) * k; m.tr += (tr - m.tr) * k;
   m.hasTilt = std::fabs(m.tp) + std::fabs(m.tr) > 0.01f; m.surfaceTilt = vec2(m.tp, m.tr);
   if (res) return *res;

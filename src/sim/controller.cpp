@@ -1347,7 +1347,8 @@ void PlayerController::dropHeld(bool all) {
 void PlayerController::throwStack(ItemStack s) {
   vec3 L = lookVector(p.yaw, p.pitch);
   vec3 vel = L * 6.f + vec3(0, 1.5f, 0);
-  dropItem(lv, p.realm, s, p.pos + vec3(L.x * 0.4f, p.eye - 0.3f + L.y * 0.4f, L.z * 0.4f), false, 0, &vel, 1.5f);
+  // (what you toss down stays where it lands: kept, not gone after five minutes as mined drops are)
+  if (Entity* e = dropItem(lv, p.realm, s, p.pos + vec3(L.x * 0.4f, p.eye - 0.3f + L.y * 0.4f, L.z * 0.4f), false, 0, &vel, 1.5f)) e->data["kept"] = true;
   swingArm();
 }
 

@@ -829,6 +829,26 @@ int main(int argc, char** argv) {
     }
     check(stairs[0] > 0 && paths[1] > 100 && stairs[1] == 0, strFormat("a village's streets up a slope: steps of path in a cube world (%d), on Smooth land a path the land slopes (%d steps, %d path)", stairs[0], stairs[1], paths[1]));
   }
+  {   // the Overworld and the Underworld under it are one rock: where a cave runs across the border, the land's distances on
+      // either side agree about as well as two rows inside a band do (a rough estimate under the border, the density's
+      // own over it, made a ridge along the cave's walls)
+    auto sl2 = makeLevel("BandSeam", true, pool, bus);
+    DimGenerator* go = sl2->gen->forDim(DIM_OVERWORLD); DimGenerator* gu = sl2->gen->forDim(DIM_UNDER1);
+    double across = 0, inside = 0; int na = 0, ni = 0;
+    for (int c = 0; gu && c < 36; c++) {
+      Chunk co(DIM_OVERWORLD, c % 6 - 3, c / 6 - 3), cu(DIM_UNDER1, c % 6 - 3, c / 6 - 3);
+      go->generateChunk(co); gu->generateChunk(cu);
+      for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+        const i8 a = cu.dens(x, DIM_H - 1, z), b = co.dens(x, 0, z), b2 = co.dens(x, 1, z);
+        auto near = [](i8 v) { return v != 0 && v != LAND_CUBE && std::abs((int)v) < 24; };
+        if (near(a) && near(b)) { across += std::abs(a - b); na++; }
+        if (near(b) && near(b2)) { inside += std::abs(b - b2); ni++; }
+      }
+    }
+    const double ma = na ? across / na : 0, mi = ni ? inside / ni : 0;
+    check(!gu || (na > 50 && ma <= mi * 1.5 + 1), strFormat("the land runs on across the Overworld's floor into the Underworld without a crease (%.1f apart across it, %.1f between two rows over it; %d cells)", ma, mi, na));
+    sl2->close();
+  }
   {   // the End's exit portal (its bedrock bowl and pillar) is built: cubes, not rounded land (the owner: "the end portal
       // needs to remain as blocks not terrain or the portal looks wrong")
     WorldGenOptions o; o.seed = 1387298976; o.genVersion = 28; o.smooth = true; WorldGen g(o);

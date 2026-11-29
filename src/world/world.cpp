@@ -369,6 +369,10 @@ void World::insertChunk(std::unique_ptr<Chunk> c) {
   if (!wasLoaded && !(raw->extra.is_object() && raw->extra.value("populated", false))) needPopulate.insert(k);
   for (auto& s : systems) s->onChunkLoaded(*this, *raw);
   for (int sy = 0; sy < SECS; sy++) markSectionDirty(k.dim, k.cx, sy, k.cz);
+  // the band over and the band under, where they meet this one: their edge sections read this chunk's edge rows (a
+  // Smooth world's land runs on across; meshed before it came, they stood it in with their own edge)
+  if (dimBase(k.dim) + DIM_H < WORLD_H) { const int up = dimOfY(dimBase(k.dim) + DIM_H); for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if (chunk(up, k.cx + dx, k.cz + dz)) markSectionDirty(up, k.cx + dx, 0, k.cz + dz); }
+  if (dimBase(k.dim) > 0) { const int dn = dimOfY(dimBase(k.dim) - 1); for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if (chunk(dn, k.cx + dx, k.cz + dz)) markSectionDirty(dn, k.cx + dx, SECS - 1, k.cz + dz); }
   // neighbours' edge faces can change now
   for (int sy = 0; sy < SECS; sy++) {
     if (chunk(k.dim, k.cx - 1, k.cz)) markSectionDirty(k.dim, k.cx - 1, sy, k.cz);

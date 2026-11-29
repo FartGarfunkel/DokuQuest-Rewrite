@@ -164,7 +164,7 @@ struct WorldForm {
       }
       if (underDepth) {   // (only when the world is made: the land's kind never changes after)
         int sm = ruleOn(rules, "smoothTerrain") ? 1 : 0;
-        if (k.cycle("Terrain", &sm, {"Classic blocks", "Smooth land"}, 0,
+        if (k.cycle("Terrain", &sm, {"Classic blocks", "Smooth land"}, 1,
                     "Classic blocks: the land is made of blocks, as ever. Smooth land: hills, cliffs, caves and shores are smooth natural shapes, "
                     "in every world from the Skylands to the End; buildings, dungeons and what you build stay blocks. Chosen now, kept for good.", 120))
           rules["smoothTerrain"] = sm == 1;

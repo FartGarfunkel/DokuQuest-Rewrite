@@ -611,6 +611,22 @@ int main(int argc, char** argv) {
         check(drew && std::fabs(lowY - land) < 1.f / 16, strFormat("on Smooth land a trunk's foot reaches down to the land's surface (%.3f, the land %.3f)", lowY, land));
       }
     }
+    {   // a band's edge, the band under it not here yet: its rock runs on into it, no lid of land across it at the border (a
+        // crease along every cave there: the owner's "broken seam" where the Underworld meets the Overworld)
+      World& w = sm->world();
+      const int top = dimBase(DIM_OVERWORLD) + DIM_H - 1, over = dimOfY(top + 1);
+      int cx = -9; for (int t = -2; t <= 2 && cx == -9; t++) if (w.chunk(DIM_OVERWORLD, t, 0) && !w.chunk(over, t, 0)) cx = t;
+      if (cx == -9) cx = 0;
+      std::vector<std::pair<ivec3, BlockId>> was;
+      for (int x = cx * 16 - 1; x <= cx * 16 + 16; x++) for (int z = -1; z <= 16; z++) for (int y = top - 3; y <= top; y++) { was.push_back({ivec3(x, y, z), w.getBlock(x, y, z)}); w.setBlock(x, y, z, stone, 0, SetFlags::NoRemesh); w.setDens(x, y, z, LAND_IN, SetFlags::NoRemesh); }
+      auto in = std::make_unique<MeshInput>();
+      gatherMeshInput(w, SectionKey{DIM_OVERWORLD, cx, SECS - 1, 0}, *in);
+      MeshOutput o; MesherOptions opt; opt.greedy = false; buildSectionMesh(*in, o, opt);
+      int lid = 0;
+      for (size_t i = 0; i + 2 < o.land.size(); i += 3) { bool flat = true; for (int k = 0; k < 3; k++) flat = flat && o.land[i + k].py > 15.5f; lid += flat; }
+      check(w.chunk(over, cx, 0) == nullptr && lid == 0, strFormat("a band's edge with the band over it not here yet: no lid of land across the border (%d triangles; over it %s)", lid, w.chunk(over, cx, 0) ? "loaded" : "not here"));
+      for (auto& [p, b] : was) { w.setBlock(p.x, p.y, p.z, b, 0, SetFlags::NoRemesh); w.setDens(p.x, p.y, p.z, LAND_IN, SetFlags::NoRemesh); }
+    }
     printf("[a felled tree falls as it stood]\n");
     {
       World& w = cl->world();

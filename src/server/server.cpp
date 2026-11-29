@@ -43,6 +43,7 @@ bool DedicatedServer::start(std::string* err) {
   level = Level::open(dir, pool.get(), events.get());
   if (!level) {
     LevelInfo info; info.name = cfg.world; info.seedText = cfg.seed; info.mode = cfg.mode; info.difficulty = cfg.difficulty;
+    info.rules = json{{"_v", 1}, {"smoothTerrain", true}};   // (a new world: Smooth land, the default; the rest filled in as ever)
     level = Level::create(userSub("servers"), info, pool.get(), events.get());
   }
   if (!level) { if (err) *err = "The world could not be opened"; DQ_ERR("server: could not open world %s", cfg.world.c_str()); return false; }

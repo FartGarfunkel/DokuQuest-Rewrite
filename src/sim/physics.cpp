@@ -243,7 +243,7 @@ MoveOut moveEntity(const World& w, Entity& e, float dt, const MoveParams& mp) {
       gatherBoxes(w, ex - ew + 0.01, ey - 0.02, ez - ew + 0.01, ex + ew - 0.01, ey, ez + ew - 0.01, bs, ey, mp.sneaking);
       for (auto& b : bs) if (b.y1 > ey - 0.02 && b.y1 <= ey + 0.02 && b.y0 < ey) { onBox = true; break; }
     }
-    const LandHit lh = landResolve(w, ex, ey, ez, ew, eh, fx, fy, fz, stepMax, grounded, dy > 0, !onBox, e.isPlayer());
+    const LandHit lh = landResolve(w, ex, ey, ez, ew, eh, fx, fy, fz, stepMax, grounded, dy > 0, !onBox, true);   // (everyone on the land as drawn: creatures and townsfolk stood in a terrace's bank)
     if (lh.floor) { landed = true; side[1] = -1; dy = 0; e.vel.y = std::min(e.vel.y, 0.f); }
     if (lh.ceiling) { ceil = true; side[1] = 1; dy = std::min(dy, 0.0); }
     if (lh.wallX) { blockedX = true; side[0] = dx > 0 ? 1 : -1; dx = 0; }

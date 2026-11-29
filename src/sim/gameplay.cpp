@@ -176,7 +176,7 @@ public:
       if (age > plantT) { plantT = age + 15 + (float)rnd() * 30; takeRoot(lv, w); if (removed) return; }
     }
     float voidY = realm == REALM_MAIN ? -30.f : dimBase(DIM_OVERWORLD) - 30.f;
-    if ((age > 300 && !KEEP_DROPS.count(stack.id)) || pos.y < voidY) removed = true;
+    if ((age > 300 && !KEEP_DROPS.count(stack.id) && !data.value("kept", false)) || pos.y < voidY) removed = true;   // (kept: tossed down by a player)
   }
 };
 

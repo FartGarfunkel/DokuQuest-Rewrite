@@ -266,8 +266,12 @@ bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
         int d = dimOfY(gy);
         const Chunk* vc = c;
         if (d != k.dim) { if (!otherDone[d]) { other[d] = w.chunk(d, k.cx + dx, k.cz + dz); otherDone[d] = true; } vc = other[d]; }
-        if (!vc) { in.ids[i] = AIR; in.light[i] = 0; in.rgb[i] = LightRgb{}; continue; }
         int ly = gy & 255;
+        // (a Smooth world: the band over or under not here yet stands in as this band's edge row, so its rock runs on into
+        // it; read as air, the rock at the band's edge was given a lid of land across it, a crease along every cave there.
+        // Meshed again when it arrives: World marks the sections over and under a band's edge when a chunk comes)
+        if (!vc && in.smooth && c) { vc = c; ly = gy < dimBase(k.dim) ? 0 : DIM_H - 1; }
+        if (!vc) { in.ids[i] = AIR; in.light[i] = 0; in.rgb[i] = LightRgb{}; continue; }
         if (in.smooth) in.dens[i] = vc->dens(x, ly, z);
         const Section* s = vc->section(ly >> 4);
         if (!s) { in.ids[i] = AIR; in.light[i] = vc->airLight[ly >> 4]; in.rgb[i] = vc->airRgb[ly >> 4]; continue; }
