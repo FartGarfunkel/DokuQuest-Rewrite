@@ -13,6 +13,7 @@ public:
   void onBlockEntityChanged(World& w, int x, int y, int z) override;
   void onAttachmentsChanged(World& w, int x, int y, int z) override;
   void onLandChanged(World& w, int x, int y, int z) override;
+  void onPlaceChanged(World& w, int x, int y, int z) override;
   ServerHost& host;
 };
 

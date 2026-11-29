@@ -49,6 +49,7 @@ struct MeshInput {
   u8 climate[N * N * 2];                       // temp, humidity per apron column (x,z)
   i8 dens[N * N * NY];                         // a Smooth world's land (world/land.h, as read through the blocks)
   bool smooth = false;                         // a Smooth world: land cells are drawn as the land's surface (land_mesh.h), not cubes
+  std::vector<std::pair<int, PlaceRec>> recs;  // where things sit in this section's cells (world/placement.h): idx -> record
   std::vector<std::pair<int, BlockId>> potPlants;   // idx -> plant in a flower pot (block entities)
   struct Part { i8 x, y, z; BlockId id; u8 meta; };
   std::vector<Part> parts;                     // the section's attachments (world/attach.h): drawn in their cell beside its main block

@@ -1424,6 +1424,13 @@ int main(int argc, char** argv) {
       check(both(4, [&] { return hw.getBlock(hx, hy + 2, hz) == dirt && hw.getDens(hx, hy + 2, hz) == LAND_CUBE; }), "dirt the friend sets down as a cube is a cube in the host's world");
       cw.setBlock(hx, hy + 3, hz, dirt, 0, SetFlags::Urgent);
       check(both(4, [&] { return hw.getBlock(hx, hy + 3, hz) == dirt && landInside(hw.getDens(hx, hy + 3, hz)); }), "dirt the friend puts down as land is land in the host's world");
+      // where a thing sits in its cell (world/placement.h) goes both ways too
+      const BlockId lantern = reg().blockId("lantern");
+      hw.setBlock(hx + 1, hy, hz, lantern, 0, SetFlags::Urgent);
+      PlaceRec pr; pr.dx = 3; pr.yaw = 5; hw.setPlaceRec(hx + 1, hy, hz, pr, SetFlags::Urgent);
+      check(both(4, [&] { const PlaceRec* q = cw.placeRec(hx + 1, hy, hz); return cw.getBlock(hx + 1, hy, hz) == lantern && q && q->dx == 3 && q->yaw == 5; }), "where the host set a lantern in its cell reaches the friend");
+      PlaceRec pr2; pr2.dz = -2; cw.setPlaceRec(hx + 1, hy, hz, pr2, SetFlags::Urgent);
+      check(both(4, [&] { const PlaceRec* q = hw.placeRec(hx + 1, hy, hz); return q && q->dz == -2 && q->dx == 0; }), "...and the friend moving it reaches the host");
     }
     sh->stop("The host closed the world.");
     lv->net.reset();

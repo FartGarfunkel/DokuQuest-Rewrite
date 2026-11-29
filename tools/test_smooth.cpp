@@ -14,6 +14,8 @@
 #include "sim/land_physics.h"
 #include "sim/physics.h"
 #include "sim/controller.h"
+#include "world/placement.h"
+#include "world/shapes.h"
 namespace dq { float npcStandAt(const World& w, int x, int y, int z, float bodyW, float bodyH); }   // (sim/villagers_internal.h: its header clashes with gameplay.h's)
 #include "sim/player.h"
 #include <functional>
@@ -434,6 +436,38 @@ int main(int argc, char** argv) {
       check(w.getBlock(9, B, 4) == planks && w.getDens(9, B, 4) == LAND_CUBE, "planks are always a cube");
     }
     sl->close();
+  }
+
+  printf("[placement records]\n");
+  {   // world/placement.h: where a thing sits in its cell (any world): offset, turn, tilt; kept, saved, sent, its boxes follow
+    auto cl = makeLevel("PlaceRecs", false, pool, bus);
+    World& w = cl->world();
+    const int B = dimBase(DIM_OVERWORLD) + 200;
+    for (int i = 0; i < 3000 && !w.chunk(DIM_OVERWORLD, 0, 0); i++) { w.stream({{vec3(8, B, 8), 1, false}}, 20); std::this_thread::sleep_for(std::chrono::milliseconds(20)); }
+    const BlockId lantern = reg().blockId("lantern"), stone = reg().blockId("stone");
+    w.setBlock(5, B - 1, 5, stone); w.setBlock(5, B, 5, lantern);
+    std::vector<PixBox> before, after; worldBoxes(w, 5, B, 5, lantern, ShapePurpose::Select, before);
+    PlaceRec r; r.dx = 3; r.dz = -2;
+    w.setPlaceRec(5, B, 5, r);
+    const PlaceRec* got = w.placeRec(5, B, 5);
+    check(got && got->dx == 3 && got->dz == -2, "a thing's place in its cell is kept");
+    worldBoxes(w, 5, B, 5, lantern, ShapePurpose::Select, after);
+    check(!before.empty() && after.size() == before.size() && std::fabs(after[0].x0 + after[0].x1 - (before[0].x0 + before[0].x1) - 6.f) < 0.01f,
+          "its boxes move with it (3 sixteenths east)");
+    PlaceRec q; q.yaw = 4; w.setPlaceRec(5, B, 5, q);   // a quarter turn: its boxes' widths swap
+    worldBoxes(w, 5, B, 5, lantern, ShapePurpose::Select, after);
+    check(!after.empty() && !before.empty() && w.placeRec(5, B, 5)->yaw == 4 && std::fabs((after[0].x1 - after[0].x0) - (before[0].z1 - before[0].z0)) < 0.01f, "...and turn with it");
+    PlaceRec far; far.dx = 15; w.setPlaceRec(5, B, 5, far);
+    worldBoxes(w, 5, B, 5, lantern, ShapePurpose::Select, after);
+    bool inside = true; for (auto& b : after) inside = inside && b.x0 >= -0.01f && b.x1 <= 16.01f && b.z0 >= -0.01f && b.z1 <= 16.01f;
+    check(inside && w.placeRec(5, B, 5)->dx < 15, strFormat("pushed too far it stops at its cell's side (dx %d)", w.placeRec(5, B, 5)->dx));
+    Chunk* c = w.chunk(DIM_OVERWORLD, 0, 0);
+    auto rec = encodeChunk(*c); Chunk d(DIM_OVERWORLD, 0, 0); decodeChunk(d, rec.data(), rec.size());
+    const int ci = colIdx(5, B & 255, 5);
+    check(d.placeRecs.count((u16)ci) && d.placeRecs[(u16)ci].dx == w.placeRec(5, B, 5)->dx, "...saved with its chunk");
+    w.setBlock(5, B, 5, AIR);
+    check(w.placeRec(5, B, 5) == nullptr, "the block taken away: its place goes with it");
+    cl->close();
   }
 
   if (const char* pr = std::getenv("DQ_LAND_PROBE")) {   // (debugging: what a chunk's cells are, by block)

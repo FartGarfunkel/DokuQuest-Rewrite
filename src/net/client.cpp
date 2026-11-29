@@ -40,6 +40,11 @@ public:
     cl.blkOut[r].push_back(std::move(b));
     cl.stats.blocksOut++;
   }
+  void onPlaceChanged(World& w, int x, int y, int z) override {   // where a thing sits in its cell (world/placement.h): [x,y,z,"p",rec]
+    if (cl.applying || (w.changeFlags & (SetFlags::NoModify | SetFlags::FromNet))) return;
+    cl.blkOut[std::to_string(w.realm)].push_back(json::array({x, y, z, "p", placeRecToJson(w.placeRec(x, y, z))}));
+    cl.stats.blocksOut++;
+  }
   void onLandChanged(World& w, int x, int y, int z) override {   // the land alone (a cube set down, land put back): [x,y,z,"d",dens]
     if (cl.applying || (w.changeFlags & (SetFlags::NoModify | SetFlags::FromNet))) return;
     cl.blkOut[std::to_string(w.realm)].push_back(json::array({x, y, z, "d", (int)w.getDens(x, y, z)}));
@@ -537,6 +542,7 @@ void NetClient::handle(u8 ty, json& m) {
           if (w && w->isLoaded(x, y, z)) {
             applying = true;
             if (land) { if (b[4].is_number()) w->setDens(x, y, z, (i8)std::clamp(b[4].get<int>(), -128, 127), SetFlags::FromNet | SetFlags::Urgent); }
+            else if (b[3] == "p") w->setPlaceRec(x, y, z, placeRecFromJson(b[4]), SetFlags::FromNet | SetFlags::Urgent);
             else w->setAttachments(x, y, z, attachmentsFromJson(b[4]), SetFlags::FromNet | SetFlags::Urgent);
             applying = false;
           }

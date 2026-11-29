@@ -109,6 +109,11 @@ std::vector<u8> encodeChunk(const Chunk& c) {
     for (size_t i = 0; i < v.size();) { size_t j = i + 1; while (j < v.size() && v[j] == v[j - 1] + 1) j++; r.push_back(v[i]); r.push_back(j - i); i = j; }
     head["pl"] = {{"v", 1}, {"r", r}};
   }
+  if (!c.placeRecs.empty()) {   // where things sit in their cells (world/placement.h): [index, dx, dy, dz, yaw, tiltX, tiltZ] (v1)
+    json pr = json::array();
+    for (auto& [i, r] : c.placeRecs) pr.push_back(json::array({i, r.dx, r.dy, r.dz, r.yaw, r.tiltX, r.tiltZ}));
+    head["pr"] = pr; head["prv"] = 1;
+  }
   std::string hs = head.dump();
   putVar(raw, (u32)hs.size()); raw.insert(raw.end(), hs.begin(), hs.end());
   bool wide = palette.size() > 255;
@@ -222,6 +227,15 @@ bool decodeChunk(Chunk& c, const u8* data, size_t n) {
     const json& r = (*pl)["r"];
     for (size_t i = 0; i + 1 < r.size(); i += 2) if (r[i].is_number_integer() && r[i + 1].is_number_integer())
       for (int k = r[i].get<int>(), n = r[i + 1].get<int>(), e = std::min(65536, k + n); k < e && k >= 0; k++) c.placed.insert((u16)k);
+  }
+  if (auto pr = head.find("pr"); pr != head.end() && pr->is_array() && head.value("prv", 0) == 1) {   // where things sit (world/placement.h)
+    for (auto& e : *pr) {
+      if (!e.is_array() || e.size() < 7) continue;
+      const int i = e[0].get<int>(); if (i < 0 || i > 65535) continue;
+      PlaceRec r; r.dx = (i8)e[1].get<int>(); r.dy = (i8)e[2].get<int>(); r.dz = (i8)e[3].get<int>(); r.yaw = (u8)e[4].get<int>();
+      r.tiltX = (i8)e[5].get<int>(); r.tiltZ = (i8)e[6].get<int>();
+      if (!r.empty()) c.placeRecs[(u16)i] = r;
+    }
   }
   c.savedAt = head.value("t", (i64)0);
   c.modified = true;

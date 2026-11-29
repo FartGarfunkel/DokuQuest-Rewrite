@@ -250,6 +250,22 @@ int main(int argc, char** argv) {
       if (cx > 3 && cx < 4 && cz > 5 && cz < 6) over++;   // (the land cell at x 3, z 5: west of the pool)
     }
     check(over == 2, "the sea reaches the shore: the water's surface is laid over the land beside it, once (both faces: " + std::to_string(over) + ")");
+    // a lantern set a quarter block east in its cell (world/placement.h) is drawn there
+    {
+      World& w = cl->world();
+      w.setBlock(10, Y + 1, 10, R.blockId("lantern"));
+      auto centre = [&]() {
+        MeshOutput o; meshAt(w, o);
+        double sx = 0; int n = 0;
+        for (auto& v : o.cutout) { const float x = (float)(v.a & 16383u) / 256.f - 16.f, y = (float)((v.a >> 14) & 16383u) / 256.f - 16.f;
+          if (x > 9.5f && x < 11.5f && y > (Y & 15) + 0.9f) { sx += x; n++; } }
+        return n ? sx / n : -1.0;
+      };
+      const double c0 = centre();
+      PlaceRec r; r.dx = 4; w.setPlaceRec(10, Y + 1, 10, r);
+      const double c1 = centre();
+      check(c0 > 0 && std::fabs(c1 - c0 - 0.25) < 0.02, strFormat("a lantern set a quarter block east in its cell is drawn there (%.3f)", c1 - c0));
+    }
     sm->close(); cl->close();
   }
 

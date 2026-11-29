@@ -61,6 +61,7 @@ bool worldBoxes(const World& w, int x, int y, int z, BlockId id, int purpose, st
     if (stretch && b.b[4] >= 15.5f) y1 += 8.f;   // the top link reaches an upper underside
     out.push_back({b.b[0] + ox, b.b[1] + oy, b.b[2] + oz, b.b[3] + ox, y1 + oy, b.b[5] + oz});
   }
+  if (const PlaceRec* pr = w.placeRec(x, y, z)) placeRecApply(*pr, out);   // where it sits in its cell (world/placement.h)
   return true;
 }
 bool hasShapeBoxes(BlockId id) { float sb[6]; return reg().tShape[id] || !reg().block(id).str("shape").empty() || stationBounds(id, 0, sb); }

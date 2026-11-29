@@ -1,0 +1,32 @@
+// world/placement.h — where a thing sits in its cell (any world): set down where it was aimed, not at the cell's middle,
+// turned by its setter's look, tilted to the land under it. Kept per cell (Chunk::placeRecs), saved with the chunk ("pr"),
+// sent with block changes, cleared when the block changes; the shapes' boxes (world/shapes_compat.cpp) and the mesher
+// (render/mesher.cpp) both apply it, so it is drawn, collides and is aimed at where it sits.
+#pragma once
+#include "common/common.h"
+#include "common/fs.h"
+#include <vector>
+
+namespace dq {
+
+struct PixBox;
+
+struct PlaceRec {
+  i8 dx = 0, dy = 0, dz = 0;   // offset, sixteenths of a block
+  u8 yaw = 0;                  // turn about the cell's upright middle, sixteenths of a turn (22.5 degrees), counter-clockwise seen from above
+  i8 tiltX = 0, tiltZ = 0;     // lean, degrees (about x, about z: to a slope under it)
+  bool empty() const { return !dx && !dy && !dz && !yaw && !tiltX && !tiltZ; }
+  bool operator==(const PlaceRec& o) const { return dx == o.dx && dy == o.dy && dz == o.dz && yaw == o.yaw && tiltX == o.tiltX && tiltZ == o.tiltZ; }
+};
+
+// turn a cell's boxes (pixels) by the record about the cell's middle (each turned box's bounds), then move them
+void placeRecApply(const PlaceRec& r, std::vector<PixBox>& boxes);
+// the record, its offset cut back so the turned boxes stay inside the cell
+PlaceRec placeRecClamp(PlaceRec r, const std::vector<PixBox>& boxes);
+// a point of the cell (block units, 0..1 in the cell) as the record places it
+void placeRecPoint(const PlaceRec& r, float& x, float& y, float& z);
+// for the network: [dx, dy, dz, yaw, tiltX, tiltZ] (none: all 0)
+json placeRecToJson(const PlaceRec* r);
+PlaceRec placeRecFromJson(const json& j);
+
+} // namespace dq

@@ -128,6 +128,10 @@ void NetWatch::onBlockChanged(World& w, int x, int y, int z, BlockId, BlockId ne
   if (w.changeFlags & SetFlags::NoModify) return;   // world generation: every game makes that itself
   host.blockQ.push_back({w.realm, x, y, z, newId, w.getMeta(x, y, z), json(), w.smooth ? (int)w.getDens(x, y, z) : 1000});
 }
+void NetWatch::onPlaceChanged(World& w, int x, int y, int z) {   // where a thing sits in its cell (world/placement.h)
+  if (w.changeFlags & SetFlags::NoModify) return;
+  host.blockQ.push_back({w.realm, x, y, z, 0, 0, json::array({"p", placeRecToJson(w.placeRec(x, y, z))})});
+}
 void NetWatch::onLandChanged(World& w, int x, int y, int z) {   // a Smooth world's land alone (a cube set down, land put back)
   if (w.changeFlags & SetFlags::NoModify) return;
   host.blockQ.push_back({w.realm, x, y, z, 0, 0, json(), (int)w.getDens(x, y, z), true});
@@ -158,6 +162,11 @@ void ServerHost::applyBlocks(Peer& p, const json& m) {
       const int x = b[0], y = b[1], z = b[2];
       if (!inWorldY(y) || !w.isLoaded(x, y, z)) continue;
       const bool nearby = realm == p.pl->realm && glm::distance(vec3(x + 0.5f, y + 0.5f, z + 0.5f), p.pl->pos) <= 24;
+      if (b[3] == "p") {   // where a thing sits in its cell (world/placement.h)
+        if (!nearby) { fix.push_back(json::array({x, y, z, "p", placeRecToJson(w.placeRec(x, y, z))})); continue; }
+        w.setPlaceRec(x, y, z, placeRecFromJson(b[4]), SetFlags::FromNet | SetFlags::Urgent);
+        continue;
+      }
       if (b[3] == "d") {
         if (!w.smooth || !b[4].is_number()) continue;
         if (!nearby) { fix.push_back(json::array({x, y, z, "d", (int)w.getDens(x, y, z)})); continue; }
@@ -206,7 +215,9 @@ void ServerHost::flushBlocks() {
   if (blockQ.empty()) return;
   std::map<int, json> byRealm;
   for (auto& b : blockQ) {
+    const bool place = b.att.is_array() && b.att.size() == 2 && b.att[0] == "p";   // (a place record: see onPlaceChanged)
     json e = b.land ? json::array({b.x, b.y, b.z, "d", b.dens})
+           : place ? json::array({b.x, b.y, b.z, "p", b.att[1]})
            : !b.att.is_null() ? json::array({b.x, b.y, b.z, "a", b.att})
            : json::array({b.x, b.y, b.z, b.id, b.meta});
     if (!b.land && b.att.is_null() && b.dens != 1000) e.push_back(b.dens);   // a Smooth world's land at the cell

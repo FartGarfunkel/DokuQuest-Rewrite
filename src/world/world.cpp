@@ -128,6 +128,7 @@ bool World::setBlock(int x, int y, int z, BlockId id, u8 meta, u32 flags) {
   const i8 oldDens = smooth ? c->dens(lx, ly, lz) : LAND_OPEN;
   c->set(lx, ly, lz, id, meta);
   if (old != id && !c->placed.empty() && (id == AIR || reg().tLiquid[id])) c->placed.erase((u16)colIdx(lx, ly, lz));   // broken: no longer a player's block
+  if (old != id && !c->placeRecs.empty()) c->placeRecs.erase((u16)colIdx(lx, ly, lz));   // (where the old thing sat goes with it)
   if (setCarveTo) c->setCarve(lx, ly, lz, setCarveTo);
   else if (old == id && oldCarve) c->setCarve(lx, ly, lz, oldCarve);   // same block (waterlog, a seat): keep its octants
   if (old == id && oldCoat) c->setCoat(lx, ly, lz, oldCoat);
@@ -288,6 +289,31 @@ void World::setDens(int x, int y, int z, i8 v, u32 flags) {
   if (!(flags & SetFlags::NoModify)) { c->modified = true; c->dirty = true; }
   if (!(flags & SetFlags::NoRemesh)) markLandDirty(x, y, z, flags & SetFlags::Urgent);
   if (!(flags & SetFlags::NoNotify)) { u32 pf = changeFlags; changeFlags = flags; for (auto& s : systems) s->onLandChanged(*this, x, y, z); changeFlags = pf; }
+}
+const PlaceRec* World::placeRec(int x, int y, int z) const {
+  if (!inWorldY(y)) return nullptr;
+  const Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
+  if (!c || c->placeRecs.empty()) return nullptr;
+  auto it = c->placeRecs.find((u16)colIdx(x & 15, y & 255, z & 15));
+  return it == c->placeRecs.end() ? nullptr : &it->second;
+}
+void World::setPlaceRec(int x, int y, int z, PlaceRec r, u32 flags) {
+  if (!inWorldY(y)) return;
+  Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
+  if (!c) return;
+  const u16 i = (u16)colIdx(x & 15, y & 255, z & 15);
+  const BlockId id = c->get(x & 15, y & 255, z & 15);
+  if (id && !r.empty()) {   // (its boxes, unplaced, keep it inside the cell)
+    static thread_local std::vector<PixBox> bs;
+    c->placeRecs.erase(i);
+    if (worldBoxes(*this, x, y, z, id, ShapePurpose::Select, bs)) r = placeRecClamp(r, bs);
+  }
+  auto it = c->placeRecs.find(i);
+  if (r.empty() || !id) { if (it == c->placeRecs.end()) return; c->placeRecs.erase(it); }
+  else { if (it != c->placeRecs.end() && it->second == r) return; c->placeRecs[i] = r; }
+  if (!(flags & SetFlags::NoModify)) { c->modified = true; c->dirty = true; }
+  if (!(flags & SetFlags::NoRemesh)) markBlockDirty(x, y, z, flags & SetFlags::Urgent);
+  if (!(flags & SetFlags::NoNotify)) { u32 pf = changeFlags; changeFlags = flags; for (auto& s : systems) s->onPlaceChanged(*this, x, y, z); changeFlags = pf; }
 }
 std::vector<SectionKey> World::drainDirtySections() {
   std::vector<SectionKey> out = std::move(urgentSecs);

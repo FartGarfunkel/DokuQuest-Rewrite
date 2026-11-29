@@ -1,0 +1,75 @@
+// world/placement.cpp — where a thing sits in its cell (world/placement.h)
+#include "world/placement.h"
+#include "world/shapes.h"
+#include <cmath>
+
+namespace dq {
+
+namespace {
+constexpr float TURN = 6.2831853f / 16.f;
+inline void turnXZ(float a, float cx, float cz, float& x, float& z) {
+  const float s = std::sin(a), c = std::cos(a), dx = x - cx, dz = z - cz;
+  x = cx + dx * c + dz * s; z = cz - dx * s + dz * c;
+}
+}  // namespace
+
+void placeRecApply(const PlaceRec& r, std::vector<PixBox>& boxes) {
+  if (r.empty()) return;
+  const float a = r.yaw * TURN;
+  for (PixBox& b : boxes) {
+    if (r.yaw) {
+      float lo[2] = {1e9f, 1e9f}, hi[2] = {-1e9f, -1e9f};
+      for (int k = 0; k < 4; k++) {
+        float x = (k & 1) ? b.x1 : b.x0, z = (k & 2) ? b.z1 : b.z0;
+        turnXZ(a, 8.f, 8.f, x, z);
+        lo[0] = std::min(lo[0], x); hi[0] = std::max(hi[0], x); lo[1] = std::min(lo[1], z); hi[1] = std::max(hi[1], z);
+      }
+      b.x0 = lo[0]; b.x1 = hi[0]; b.z0 = lo[1]; b.z1 = hi[1];
+    }
+    b.x0 += r.dx; b.x1 += r.dx; b.y0 += r.dy; b.y1 += r.dy; b.z0 += r.dz; b.z1 += r.dz;
+  }
+}
+
+PlaceRec placeRecClamp(PlaceRec r, const std::vector<PixBox>& boxes) {
+  if (boxes.empty()) return r;
+  PlaceRec t = r; t.dx = t.dy = t.dz = 0;
+  std::vector<PixBox> turned = boxes; placeRecApply(t, turned);
+  float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
+  for (auto& b : turned) {
+    lo[0] = std::min(lo[0], b.x0); hi[0] = std::max(hi[0], b.x1); lo[1] = std::min(lo[1], b.y0); hi[1] = std::max(hi[1], b.y1);
+    lo[2] = std::min(lo[2], b.z0); hi[2] = std::max(hi[2], b.z1);
+  }
+  auto clampI = [](int v, float a, float b) { return (i8)std::clamp(v, (int)std::ceil(std::min(a, b)), (int)std::floor(std::max(a, b))); };
+  r.dx = clampI(r.dx, -lo[0], 16.f - hi[0]);
+  r.dz = clampI(r.dz, -lo[2], 16.f - hi[2]);
+  r.dy = clampI(r.dy, -lo[1] - 8.f, 16.f - hi[1]);   // (it may sink up to half a block: into the land under it)
+  return r;
+}
+
+json placeRecToJson(const PlaceRec* r) {
+  const PlaceRec z = r ? *r : PlaceRec{};
+  return json::array({z.dx, z.dy, z.dz, z.yaw, z.tiltX, z.tiltZ});
+}
+PlaceRec placeRecFromJson(const json& j) {
+  PlaceRec r;
+  if (!j.is_array() || j.size() < 6) return r;
+  for (auto& e : j) if (!e.is_number_integer()) return r;
+  r.dx = (i8)std::clamp(j[0].get<int>(), -127, 127); r.dy = (i8)std::clamp(j[1].get<int>(), -127, 127); r.dz = (i8)std::clamp(j[2].get<int>(), -127, 127);
+  r.yaw = (u8)(j[3].get<int>() & 15); r.tiltX = (i8)std::clamp(j[4].get<int>(), -90, 90); r.tiltZ = (i8)std::clamp(j[5].get<int>(), -90, 90);
+  return r;
+}
+
+void placeRecPoint(const PlaceRec& r, float& x, float& y, float& z) {
+  if (r.empty()) return;
+  if (r.tiltX || r.tiltZ) {   // lean about the cell's bottom middle
+    const float ax = r.tiltX * 0.0174533f, az = r.tiltZ * 0.0174533f;
+    float dy = y, dz = z - 0.5f, dx = x - 0.5f;
+    { const float c = std::cos(ax), s = std::sin(ax); const float ny = dy * c - dz * s, nz = dy * s + dz * c; dy = ny; dz = nz; }
+    { const float c = std::cos(az), s = std::sin(az); const float nx = dx * c - dy * s, ny = dx * s + dy * c; dx = nx; dy = ny; }
+    x = 0.5f + dx; y = dy; z = 0.5f + dz;
+  }
+  if (r.yaw) turnXZ(r.yaw * TURN, 0.5f, 0.5f, x, z);
+  x += r.dx / 16.f; y += r.dy / 16.f; z += r.dz / 16.f;
+}
+
+} // namespace dq

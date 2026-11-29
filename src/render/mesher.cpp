@@ -216,7 +216,12 @@ bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
   in.dim = k.dim; in.cx = k.cx; in.sy = k.sy; in.cz = k.cz;
   in.potPlants.clear();
   in.parts.clear();
+  in.recs.clear();
   in.smooth = w.smooth;
+  for (auto& [ci, r] : center->placeRecs) {   // (where things sit in this section's cells)
+    const int ly = ci >> 8;
+    if ((ly >> 4) == k.sy) in.recs.push_back({MeshInput::idx(ci & 15, ly & 15, (ci >> 4) & 15), r});
+  }
   const Section* cs = center->section(k.sy);
   in.empty = !cs || cs->solidCount == 0;
   if (in.empty && in.smooth) {
@@ -922,8 +927,28 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
   if (opt.greedy) { if (!tlMasks) tlMasks = std::make_unique<GreedyMasks>(); gm = tlMasks.get(); for (bool& a : gm->any) a = false; }
   BlockId waterId = R.blockId("water"), endPool = R.blockId("end_portal"), grassBlock = R.blockId("grass_block");
   bool tufts = opt.detail && meshGrassTufts() > 0 && grassBlock;
+  // a thing set down off its cell's middle (world/placement.h): what its cell drew is moved, turned and tilted after
+  auto placeAfter = [&](int x, int y, int z, size_t n0, size_t n1, size_t n2) {
+    if (in.recs.empty()) return;
+    const int ii = MeshInput::idx(x, y, z);
+    const PlaceRec* pr = nullptr;
+    for (auto& [k, r] : in.recs) if (k == ii) { pr = &r; break; }
+    if (!pr) return;
+    std::vector<ChunkVertex>* lists[3] = {&out.opaque, &out.cutout, &out.trans};
+    const size_t from[3] = {n0, n1, n2};
+    for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
+      ChunkVertex& v = (*lists[l])[i];
+      float px = (float)(v.a & 16383u) / 256.f - 16.f - x, py = (float)((v.a >> 14) & 16383u) / 256.f - 16.f - y, pz = (float)(v.b & 16383u) / 256.f - 16.f - z;
+      placeRecPoint(*pr, px, py, pz);
+      auto enc = [](float p) { return (u32)std::clamp((int)std::lround((p + 16.f) * 256.f), 0, 16383); };
+      v.a = (v.a & ~((16383u) | (16383u << 14))) | enc(px + x) | (enc(py + y) << 14) | (1u << 31);   // (no relief: its faces aren't on the grid now)
+      v.b = (v.b & ~16383u) | enc(pz + z);
+    }
+  };
   for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
     BlockId id = c.at(x, y, z);
+    struct PlaceAfter { decltype(placeAfter)& f; int x, y, z; size_t n0, n1, n2; ~PlaceAfter() { f(x, y, z, n0, n1, n2); } }
+      placeAt{placeAfter, x, y, z, out.opaque.size(), out.cutout.size(), out.trans.size()};
     if (const u8 under = c.coatAt(x, y - 1, z); isRugCoat(under) && !c.carveAt(x, y - 1, z) && !R.tOpaque[id])   // a rug on the floor under this cell
       if (const BlockId rug = rugBlockOf(under)) emitShapeBlock(c, out.cutout, rug, x, y, z, 0);
     if (!id) continue;

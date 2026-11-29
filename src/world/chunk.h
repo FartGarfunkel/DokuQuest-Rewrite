@@ -3,6 +3,7 @@
 // with the height doubled to 256 and all-air sections left unallocated.
 #pragma once
 #include "world/dims.h"
+#include "world/placement.h"
 #include "core/registry.h"
 #include <array>
 #include <atomic>
@@ -95,6 +96,8 @@ public:
   const i8* densSection(int sy) const { return densS[sy].get(); }
   i8* ensureDens(int sy);         // (filled with 0, "nothing stored", when new)
   std::array<std::unique_ptr<i8[]>, SECS> densS;
+  // where things sit in their cells (world/placement.h), colIdx -> record (sparse; saved as "pr")
+  std::unordered_map<u16, PlaceRec> placeRecs;
 
   std::array<std::unique_ptr<Section>, SECS> secs;
   std::array<u8, SECS> airLight;  // nibble of unallocated sections
