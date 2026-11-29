@@ -32,15 +32,24 @@ void buildLandMesh(const LandInput& in, LandMesh& out) {
     d.ok = landDualVertex(D, x, y, z, d.p);
     if (!d.ok) return d;
     // its normal: the distance's slope across the 8 cells (cubes count as a little inside)
-    float g[3] = {0, 0, 0}; int topY = -99; BlockId mat = 0; int mx = x, mz = z; LightRgb L{};
+    float g[3] = {0, 0, 0}; int topY = -99; BlockId mat = 0; int mx = x, mz = z; LightRgb L{}; bool matGround = false;
     for (int i = 0; i < 8; i++) {
       const int cx = x + (i & 1), cy = y + ((i >> 1) & 1), cz = z + ((i >> 2) & 1);
       const i8 v = D(cx, cy, cz);
       const float f = v == LAND_CUBE ? -0.5f : std::clamp(landDecode(v), -1.f, 1.f);
       g[0] += (i & 1) ? f : -f; g[1] += ((i >> 1) & 1) ? f : -f; g[2] += ((i >> 2) & 1) ? f : -f;
       const int ci = LandInput::idx(cx, cy, cz);
-      if (landInside(v) && cy > topY) { topY = cy; mat = in.ids[ci]; mx = cx; mz = cz; }   // (the highest ground: grass over dirt)
+      // the highest ground: grass over dirt. Ground first: a flower or snow the land runs into (world/land.h landSeated) is
+      // not what the land is made of (its slope was painted with the flower)
+      if (landInside(v)) {
+        const bool ground = landBlock(in.ids[ci]);
+        if (ground ? (!matGround || cy > topY) : (!matGround && cy > topY)) { topY = cy; mat = in.ids[ci]; mx = cx; mz = cz; matGround = ground; }
+      }
       if (v > 0) for (int c = 0; c < 3; c++) { L.s[c] = std::max(L.s[c], in.rgb[ci].s[c]); L.b[c] = std::max(L.b[c], in.rgb[ci].b[c]); }
+    }
+    if (mat && !matGround && topY - 1 >= -1) {   // (only a seated thing's cell among the 8: the ground under it)
+      const BlockId under = in.ids[LandInput::idx(mx, topY - 1, mz)];
+      if (landBlock(under)) mat = under;
     }
     const float l = std::sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);
     for (int a = 0; a < 3; a++) d.n[a] = (i8)std::lround(l > 1e-6f ? g[a] / l * 127.f : (a == 1 ? 127.f : 0.f));

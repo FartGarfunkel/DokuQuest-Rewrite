@@ -60,6 +60,29 @@ mesh upload 1.35× Classic's.
 - Verification on this branch: every test suite green but the 6 white_bed checks; CI smoke (new world, reopen, tree,
   menu keys, launcher tabs, server) exits 0 with no [error]; test_npc_paths 95.4% of errands reached on foot.
 
+## After the owner's first playtest (night of 28–29 November 2026)
+Fixed from the owner's screenshots, each with a test that failed first (test_smooth, test_land, test_trees):
+- Falling through the land when landing (landResolve searched from the step's end).
+- Stray cubes of natural ground (mossy cobblestone, packed mud and some 30 more marked terrain).
+- Plants, litter, snow, loose stones, bamboo, sea pickles and candles sit on the land's top, a stack by its foot; the land
+  runs into their cells (`landSeated`, world/land.h; `placeAfter`, render/mesher.cpp). A fallen adventurer lies on it.
+- Village ground: a structure's soil (`landSoil`) is land, not fixed; dirt paths and farmland are terrain; streets on Smooth
+  land are path the land slopes, not stairs of path.
+- Shore foam by depth (`smoothShoreFoam`): full at the waterline, none 0.3 under.
+- Loose stones drawn in stone (their tile was dark soil with pebbles).
+- Square trees: from terrain 28 no grown wood is thicker than its cell; shrubs grow by species. Terrain 27 is unchanged
+  (test_structures' fingerprints of ten version-27 places check that), and side-by-side whole-block wood stays a cube.
+- The audits in test_smooth now make chunks with `generateChunk` (with their land), not `generate` (without).
+
+Merged the same night: `structures-overhaul` (terrain 28: Labyrinth, Nether fortress, mineshafts, dungeons; design in
+docs/superpowers/specs/2026-11-29-structures-overhaul-design.md) and `rpg-overhaul` (re-paced skills and talents, 40-node
+trees, one gear ladder, armour weight, PROTO 5; design in docs/superpowers/specs/2026-11-29-rpg-overhaul-design.md).
+
+Still open: the owner's own test world (terrain 27, made before these fixes) keeps its saved chunks as they were, so a new
+world shows the fixes; small models are dark under sun shadows (shaderLevel 4: seen on loose stones, fine with shadows off);
+the tree page's stat list runs off the bottom of its page below Luck; a snow layer patch reads as a flat white sheet on a
+slope; the seated things' collision boxes stay in their cells.
+
 ## Deferred by the owner (next projects)
 - Mechanical parts (lift, gears and the rest) studied and improved.
 - The character model with our skins and new animations (sitting cross-legged).

@@ -343,6 +343,36 @@ int main(int argc, char** argv) {
         check(std::fabs(plo - land) < 1.f / 16, strFormat("a sea pickle sits on it (%.3f)", plo));
         w.setBlock(14, Y + 2, 2, AIR); w.setBlock(14, Y + 1, 2, AIR); w.setBlock(10, Y + 1, 2, AIR);
       }
+      {   // what isn't set on the ground stays where it is: a torch over the land with air between, a vine hanging from a
+          // ceiling (both slid down onto the land under them)
+        for (int x = 9; x <= 11; x++) for (int z = 9; z <= 11; z++) { w.setDens(x, Y, z, landEncode(-0.75f)); w.setDens(x, Y + 1, z, landEncode(0.25f)); }
+        auto lowIn = [&](const MeshOutput& m, float x0, float z0) { float lo = 1e9f; for (auto* L : {&m.opaque, &m.cutout}) for (auto& v : *L) {
+          const float x = (float)(v.a & 16383u) / 256.f - 16.f, z = (float)(v.b & 16383u) / 256.f - 16.f, y = (float)((v.a >> 14) & 16383u) / 256.f - 16.f;
+          if (x >= x0 && x <= x0 + 1 && z >= z0 && z <= z0 + 1) lo = std::min(lo, y); } return lo; };
+        const float row2 = (float)((Y + 2) & 15);
+        w.setBlock(10, Y + 2, 10, R.blockId("torch"));
+        { MeshOutput m; meshAt(w, m); const float lo = lowIn(m, 10.f, 10.f); check(lo >= row2 - 0.01f, strFormat("a torch over the land with air between stays in its cell (%.3f, its floor %.3f)", lo, row2)); }
+        w.setBlock(10, Y + 3, 10, stone); w.setBlock(10, Y + 2, 10, R.blockId("cave_vines"));
+        { MeshOutput m; meshAt(w, m); const float lo = lowIn(m, 10.f, 10.f); check(lo >= row2 - 0.01f, strFormat("  nor does a vine hanging from a ceiling (%.3f)", lo)); }
+        w.setBlock(10, Y + 2, 10, AIR); w.setBlock(10, Y + 3, 10, AIR);
+        // a flower in a cell the land rises past the middle of: the land isn't painted with the flower, and picking it
+        // leaves the land as it was, not a hollow
+        const BlockId flower = R.blockId("flower_red");
+        w.setBlock(10, Y + 1, 10, flower); w.setDens(10, Y + 1, 10, landEncode(-0.2f)); w.setDens(10, Y + 2, 10, landEncode(0.8f));
+        { MeshOutput m; meshAt(w, m); int painted = 0; for (auto& v : m.land) for (int k = 0; k < 3; k++) painted += v.mat[k] == flower;
+          check(painted == 0, strFormat("the land the flower stands in is drawn as ground, not the flower (%d corners)", painted)); }
+        w.setBlock(10, Y + 1, 10, AIR);
+        { const i8 d = w.getDens(10, Y + 1, 10); check(d > 0 && d <= 2, strFormat("  picking it leaves the land where it was, not a hollow (%d)", (int)d)); }
+        // farmland on the land: the land, not a box drawn over it as well
+        w.setBlock(10, Y, 10, R.blockId("farmland"));
+        { MeshOutput m; meshAt(w, m); int boxTop = 0; const float top = (float)(Y & 15) + 15.f / 16;
+          for (auto* L : {&m.opaque, &m.cutout}) for (size_t i = 0; i + 3 < L->size(); i += 4) { bool on = true;
+            for (int k = 0; k < 4; k++) { const ChunkVertex& v = (*L)[i + k]; const float x = (float)(v.a & 16383u) / 256.f - 16.f, z = (float)(v.b & 16383u) / 256.f - 16.f, y = (float)((v.a >> 14) & 16383u) / 256.f - 16.f;
+              on = on && x >= 10.f && x <= 11.f && z >= 10.f && z <= 11.f && std::fabs(y - top) < 0.01f; }
+            boxTop += on; }
+          check(boxTop == 0, strFormat("farmland on Smooth land is the land, not a box drawn over it too (%d box tops)", boxTop)); }
+        w.setBlock(10, Y, 10, stone);
+      }
     }
     // a lantern set a quarter block east in its cell (world/placement.h) is drawn there
     {

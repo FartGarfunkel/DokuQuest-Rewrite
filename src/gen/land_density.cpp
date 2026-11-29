@@ -60,6 +60,14 @@ void landFill(const GenBuf& b, Chunk& c) {
             if (std::isnan(f)) f = (0.5f - n / 27.f) * 3.f;   // (no shape of the band's own here: the estimate)
             if (landBlock(id)) f = std::min(f, -1.f / LAND_SCALE);   // the block wins: ground is inside...
             else if (!landSeated(id)) f = std::max(f, 1.f / LAND_SCALE);   // ...and anything else outside (a plant or a cover lies on the land's top: the land runs on into its cell)
+            else {   // ...to its top in the cell, never on over it: in a corridor or room hollowed after the land's shape
+                     // (a mineshaft's torch, a carpet), the shape still says rock, and the thing would be a lump of land
+              const BlockId up = y + 1 < DIM_H ? b.blocks[colIdx(x, y + 1, z)] : AIR;
+              float fu = y + 1 < DIM_H && b.landField ? b.landField(x, y + 1, z) : std::numeric_limits<float>::quiet_NaN();
+              if (std::isnan(fu)) fu = y + 1 < DIM_H ? landEstimate(b, x, y + 1, z) : 1.f;
+              const bool openOver = fu > 0 && !(up && (landBlock(up) || landCubeBlock(up, 0)));
+              f = openOver ? std::max(f, -0.45f) : std::max(f, 1.f / LAND_SCALE);
+            }
             v = landEncode(f);
           }
         }

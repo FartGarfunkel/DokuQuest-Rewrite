@@ -633,6 +633,7 @@ int main(int argc, char** argv) {
     int spawners = 0, shallow = 0, rests = 0, gaps = 0;
     std::map<std::string, std::map<std::string, int>> exposed; std::vector<std::string> exposedAt;
     std::map<std::string, int> gapKeys;
+    std::map<std::string, int> buriedKeys; int seatedIn = 0, buried = 0;
     const Registry& R = reg();
     WorldGenOptions o; o.seed = 388454256;   /* (the owner's first Smooth world, played 2026-11-29) */ o.genVersion = 27; o.smooth = true; WorldGen g(o);
     struct Area { int dim, n, step, ox, oz; } areas[] = {{DIM_OVERWORLD, 196, 1, 25, 23}, {DIM_OVERWORLD, 120, 23, 0, 0}, {DIM_SKYLANDS, 40, 11, 0, 0}, {DIM_END, 60, 17, 0, 0}, {DIM_NETHER, 40, 13, 0, 0}};   // (round where its owner first played, then far and wide)
@@ -655,6 +656,10 @@ int main(int argc, char** argv) {
           spawners++; bool deep = true; for (int k = 5; k <= 7; k++) deep = deep && R.tSolid[ch.get(x, y + k, z)] && !R.tLiquid[ch.get(x, y + k, z)];
           if (!deep) shallow++;
         }
+          if (landSeated(id) && landInside(ch.dens(x, y, z))) {   // (the land may run into its cell, to its top: never on over it, a lump drawn in a corridor or room)
+            seatedIn++; const BlockId up = ch.get(x, y + 1, z); const i8 du = ch.dens(x, y + 1, z);
+            if (landInside(du) || du == LAND_CUBE || (up && R.tSolid[up] && !landSeated(up))) { buried++; buriedKeys[R.block(id).key]++; }
+          }
         if (id && R.tSolid[id] && !R.tLiquid[id] && !R.tLeaves[id] && !landBlock(id) && !landSeated(id) && !traits(id).branch && landInside(ch.dens(x, y - 1, z)) && landBlock(ch.get(x, y - 1, z))) {
           if (!R.block(id).str("remains").empty()) continue;   // (a fallen adventurer: render/fallen_layer.cpp stands it on the land's top)
           rests++; if (ch.dens(x, y, z) != LAND_CUBE && ch.dens(x, y - 1, z) > -LAND_SCALE / 2) { gaps++; gapKeys[R.block(id).key]++; }   // (its top at the cell's top: half a block inside at its middle. A cube can't: the land meets its corners)
@@ -711,6 +716,7 @@ int main(int argc, char** argv) {
     for (auto& s : exposedAt) printf("     (at %s)\n", s.c_str());
     check(spawners == 0 || shallow == 0, strFormat("a dungeon in a Smooth world lies well under the land: three blocks of ground over its roof (%d of %d too shallow)", shallow, spawners));
     { std::string s; for (auto& [k, n] : gapKeys) s += " " + k + "=" + std::to_string(n); printf("     (a gap under:%s)\n", s.c_str()); }
+    { std::string s; for (auto& [k, n] : buriedKeys) s += " " + k + "=" + std::to_string(n); check(seatedIn > 0 && buried == 0, strFormat("a plant, cover or small thing the land runs into has the land's top in its cell, never land over it (%d of %d buried:%s)", buried, seatedIn, s.c_str())); }
     check(rests > 100 && gaps == 0, strFormat("the land meets what rests on it (logs, pumpkins, foundations, walls): no gap under them (%d of %d)", gaps, rests));
   }
   {   // a village's streets climbing the land: stairs of path in a cube world; on Smooth land the land slopes them (they stood as steps)

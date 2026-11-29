@@ -26,6 +26,11 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - You walk up gentle slopes, and a slope too steep to climb stops you.
 - Dirt, stone, and the rest of the land you dig can be put back as land or as a cube. While holding ground, the placing-mode key switches between the two. Your hand shows a lump or a cube.
 - Far away, the land is smooth too.
+- You no longer fall through the land when landing from a height.
+- Natural ground no longer leaves stray cubes standing in the open (mossy cobblestone, packed mud and the like are land now).
+- A village's ground is part of the land: its levelled grass, paths and farm plots follow the slopes, and its streets slope instead of climbing in steps.
+- Plants, leaf litter, snow, loose stones, bamboo and the like sit on the land's surface, and tall plants stay whole.
+- Foam runs along the waterline instead of whitening the shallows.
 
 **Things set down where you aim:**
 - Furniture, furnaces, anvils, lanterns, pots, candles, plants and the like sit where you aim them in the block, turned the way you face. A chest turns the way you face but stays in the middle of its block, so two chests still join.
@@ -34,13 +39,14 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 
 **Trees that grow:**
 - New worlds grow real trees in every land, the Skylands and the End too. Each has a trunk that tapers and leans, branches, and a crown that fits its kind. Mushrooms and fungi keep their shapes.
-- The wood is round and thins toward the tips. The leaves are leafy sprays. Foliage, in the video options, sets how full they are; Low draws leaf blocks, as before.
+- The wood is round and thins toward the tips, even the thickest trunks. Shrubs grow as a short stem in a round bush. The leaves are leafy sprays. Foliage, in the video options, sets how full they are; Low draws leaf blocks, as before.
 - A sapling grows into its kind's shape.
 - A tree you fell comes down whole, with its hanging leaves.
 - Worlds you already have keep their land and their trees as they are.
 
 **Plants:**
 - Grass, flowers and bushes each grow to their own height and lean a little. On Smooth land they lean with the slope.
+- Loose stones look like stones instead of black lumps.
 
 **Places to explore (new worlds):**
 - The Labyrinth is now a true maze, two or three levels deep and about a hundred blocks across. A stone gatehouse on the surface stands over a well with a stair down. Inside are stairs between levels, pillared galleries, cisterns, fire halls, gardens and libraries. Every dead end holds something. The Minotaur waits by the hoard in a great hall in the middle of the lowest level.

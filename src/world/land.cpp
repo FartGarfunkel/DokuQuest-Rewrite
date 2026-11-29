@@ -30,6 +30,9 @@ i8 landAfterSet(i8 old, BlockId oldId, BlockId id, u8 carve) {
     if (old == LAND_CUBE && landBlock(oldId)) return LAND_CUBE;   // one ground block becoming another (grass spreading) keeps its form
     return landEncode(-0.5f);
   }
+  // a plant or a cover the land ran into, picked or melted: the land stays as it was, its cell just open at its middle (it
+  // opened to a hollow as if dug)
+  if (landInside(old) && landSeated(oldId)) return landSeated(id) ? old : (i8)1;   // (another plant in its place: as it was)
   if (landInside(old) || old == LAND_CUBE) return LAND_OPEN_FAR;   // dug out: its hollow opens to the full block (a shaft wide enough)
   return old > 0 ? old : landEncode(0.5f);   // open (air, water, plants, torches, ...)
 }
@@ -57,6 +60,8 @@ bool landSoil(BlockId id) {
 bool landSeated(BlockId id) {
   const Registry& R = reg();
   if (!id) return false;
+  // (not what hangs from a ceiling or is held by a wall: a vine, a torch, a sign. They'd slide down onto the land under them)
+  if (bhas(id, BF::Hangs) || bhas(id, BF::Attached) || R.tRender[id] == (u8)Render::Torch) return false;
   if (R.tRender[id] == (u8)Render::Cross) return !traits(id).fire;
   const u8 k = R.tShape[id];
   if (k == ShapeKind::Layer || k == ShapeKind::Carpet || k == ShapeKind::Petals) return true;

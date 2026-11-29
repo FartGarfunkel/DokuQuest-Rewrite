@@ -7,6 +7,8 @@
 #include "render/ore_overlay.h"
 #include "world/rug.h"
 #include "world/land.h"
+#include "world/shapes.h"
+#include "sim/blockinfo.h"
 #include "world/light_color.h"
 #include "render/chest_layer.h"
 #include "assets/tileset.h"
@@ -983,14 +985,15 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
     if (!pr && in.smooth) {   // a plant or a cover the land runs under (not set down by hand: that's its record's): onto its top
       const BlockId id = in.ids[ii];
       const u8 rt = c.R.tRender[id], sk = c.R.tShape[id];
+      // (not what hangs from a ceiling: a vine, a lantern on its chain. They'd slide down onto the land under them)
+      if (bhas(id, BF::Hangs) || hangingLantern(id, c.metaAt(x, y, z))) return;
       const bool plant = rt == (u8)Render::Cross, cover = sk == ShapeKind::Layer || sk == ShapeKind::Carpet || sk == ShapeKind::Petals || landSeated(id);   // (and small things on the ground: they lie along it)
       if (!plant && !cover) return;
       // a stack (sugar cane, a tall plant's upper half) moves as one, by its foot: every piece by where the land is under the
       // lowest (an upper piece found the land in the cell under it and sank onto the lower)
       int yb = y;
       while (yb - 1 > MeshInput::Y0) {
-        const BlockId b = in.ids[MeshInput::idx(x, yb - 1, z)];
-        if (!b || !(c.R.tRender[b] == (u8)Render::Cross || landSeated(b))) break;
+        if (in.ids[MeshInput::idx(x, yb - 1, z)] != id) break;   // (the same plant: not a vine over a flower)
         yb--;
       }
       // the land's top in column (ax, az) over the foot's floor: in its row, or where the land rises past the cell's middle
@@ -1020,7 +1023,8 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
         ChunkVertex& v = (*lists[l])[i];
         const float px = (float)(v.a & 16383u) / 256.f - 16.f, py = (float)((v.a >> 14) & 16383u) / 256.f - 16.f, pz = (float)(v.b & 16383u) / 256.f - 16.f;
-        const float up = py - yb, off = landUnder(px, pz);   // (off: from the foot's floor, the same for every piece)
+        // (off: from the foot's floor, the same for every piece. The lean: the foot piece's, the rest of the stack stood on it)
+        const float up = std::min(py - (float)yb, 1.f), off = landUnder(px, pz);
         v.a = (v.a & ~(16383u | (16383u << 14))) | enc(px + up * lx) | (enc(py + off) << 14);
         v.b = (v.b & ~16383u) | enc(pz + up * lz);
       }
@@ -1115,6 +1119,8 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       case Render::Model: if (fallenDrawnAt(id)) break;   // (a fallen adventurer: render/fallen_layer.cpp draws the skeleton)
         if (!chestHiddenAt(wp.x, wp.y, wp.z)) emitModel(c, out.cutout, id, x, y, z, meta); break;   // (an open cabinet: render/chest_layer.cpp)
       case Render::Shape:
+        // ground drawn as a shape in a cube world (farmland, a path): on a Smooth world's land, the land is it
+        if (in.smooth && landBlock(id) && landInside(in.dens[MeshInput::idx(x, y, z)])) { emitShoreSheet(c, out.trans, x, y, z); break; }
         if (T.branch && emitTreeWood(c, out.opaque, id, x, y, z, meta)) break;   // a growing tree's wood: round, tapered (render/tree_mesh.h)
         emitShapeBlock(c, R.tTrans[id] || isPuddle(R, id) ? out.trans : out.cutout, id, x, y, z, meta); break;
       default: break;
