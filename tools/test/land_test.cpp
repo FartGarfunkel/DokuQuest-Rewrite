@@ -424,6 +424,24 @@ int main(int argc, char** argv) {
         check(std::fabs(plo - land) < 1.f / 16, strFormat("a sea pickle sits on it (%.3f)", plo));
         w.setBlock(14, Y + 2, 2, AIR); w.setBlock(14, Y + 1, 2, AIR); w.setBlock(10, Y + 1, 2, AIR);
       }
+      {   // a solid thing (a lantern) set on a slope is moved whole, not torn apart corner by corner (a shrine's cap and feet
+          // stood askew); a button on the floor (a small rock) sits on the land too
+        auto extent = [&]() { MeshOutput m; meshAt(w, m); float lo = 1e9f, hi = -1e9f;
+          for (auto* L : {&m.opaque, &m.cutout}) for (auto& v : *L) { const float x = (float)(v.a & 16383u) / 256.f - 16.f, z = (float)(v.b & 16383u) / 256.f - 16.f, y = (float)((v.a >> 14) & 16383u) / 256.f - 16.f;
+            if (x >= 10.f && x <= 11.f && z >= 2.f && z <= 3.f) { lo = std::min(lo, y); hi = std::max(hi, y); } } return std::make_pair(lo, hi); };
+        w.setBlock(10, Y + 1, 2, R.blockId("lantern"));
+        const auto flat = extent();
+        const float tops[3] = {0.0f, 0.25f, 0.5f};   // (the land rising east under it)
+        for (int i = 0; i < 3; i++) for (int z = 1; z <= 3; z++) { w.setDens(9 + i, Y, z, landEncode(0.5f - tops[i] - 1.f)); w.setDens(9 + i, Y + 1, z, landEncode(0.5f - tops[i])); }
+        w.setBlock(10, Y + 1, 2, R.blockId("lantern"));
+        const auto sl = extent();
+        check(std::fabs((sl.second - sl.first) - (flat.second - flat.first)) < 0.02f, strFormat("a lantern set on a slope keeps its shape (%.3f tall, %.3f on the flat)", sl.second - sl.first, flat.second - flat.first));
+        w.setBlock(10, Y + 1, 2, R.blockId("stone_button"), 0);
+        const auto bt = extent();
+        check(std::fabs(bt.first - (float)((Y + 1) & 15) - tops[1]) < 1.f / 16, strFormat("a button on the floor (a small rock) sits on the land (%.3f, the land %.3f)", bt.first, (float)((Y + 1) & 15) + tops[1]));
+        w.setBlock(10, Y + 1, 2, AIR);
+        for (int x = 9; x <= 11; x++) for (int z = 1; z <= 3; z++) { w.setDens(x, Y, z, landEncode(-0.75f)); w.setDens(x, Y + 1, z, landEncode(0.25f)); }
+      }
       {   // a hollow log and a sculk vein lying in the woods (models with nothing to say they need holding up): on the land too
         w.setBlock(14, Y + 1, 2, R.blockId("hollow_poplar_log")); w.setDens(14, Y + 1, 2, landEncode(0.25f));
         w.setBlock(10, Y + 1, 2, R.blockId("sculk_vein")); w.setDens(10, Y + 1, 2, landEncode(0.25f));

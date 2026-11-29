@@ -996,7 +996,13 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       const u8 rt = c.R.tRender[id], sk = c.R.tShape[id];
       // (not what hangs from a ceiling: a vine, a lantern on its chain. They'd slide down onto the land under them)
       if (bhas(id, BF::Hangs) || hangingLantern(id, c.metaAt(x, y, z))) return;
-      const bool plant = rt == (u8)Render::Cross, cover = sk == ShapeKind::Layer || sk == ShapeKind::Carpet || sk == ShapeKind::Petals || landSeated(id);   // (and small things on the ground: they lie along it)
+      // (a button on the floor: a small rock set on the ground. Others held by a wall or a ceiling stay where they are)
+      const bool floorButton = sk == ShapeKind::Button && (c.metaAt(x, y, z) & 7) == 0;
+      const bool plant = rt == (u8)Render::Cross, sheet = sk == ShapeKind::Layer || sk == ShapeKind::Carpet || sk == ShapeKind::Petals;
+      const bool cover = sheet || landSeated(id) || floorButton;   // (and small things on the ground)
+      // a cover lies along the land, corner by corner; a solid thing (a model, a candle, a rock) is set down whole, by the
+      // land under its middle: moved corner by corner it was torn apart on a slope (a shrine's cap and feet askew)
+      const bool rigid = !plant && !sheet;
       if (!plant && !cover) return;
       // a stack (sugar cane, a tall plant's upper half) moves as one, by its foot: every piece by where the land is under the
       // lowest (an upper piece found the land in the cell under it and sank onto the lower)
@@ -1028,12 +1034,13 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
         }
         return ws > 0 ? s / ws : own;
       };
+      const float offMid = landUnder(x + 0.5f, z + 0.5f);   // (where a solid thing stands)
       auto enc = [](float p) { return (u32)std::clamp((int)std::lround((p + 16.f) * 256.f), 0, 16383); };
       for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
         ChunkVertex& v = (*lists[l])[i];
         const float px = (float)(v.a & 16383u) / 256.f - 16.f, py = (float)((v.a >> 14) & 16383u) / 256.f - 16.f, pz = (float)(v.b & 16383u) / 256.f - 16.f;
         // (off: from the foot's floor, the same for every piece. The lean: the foot piece's, the rest of the stack stood on it)
-        const float up = std::min(py - (float)yb, 1.f), off = landUnder(px, pz);
+        const float up = std::min(py - (float)yb, 1.f), off = rigid ? offMid : landUnder(px, pz);
         v.a = (v.a & ~(16383u | (16383u << 14))) | enc(px + up * lx) | (enc(py + off) << 14);
         v.b = (v.b & ~16383u) | enc(pz + up * lz);
       }
