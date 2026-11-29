@@ -61,6 +61,13 @@ bool landSoil(BlockId id) {
   return id < soil.size() && soil[id];
 }
 
+bool landPaintCover(BlockId id, u8 meta) {
+  if (!id) return false;
+  const Registry& R = reg();
+  if (R.tShape[id] == ShapeKind::Layer) return (meta & 7) <= 2;   // (a snow or ash layer up to 3/8 of a block)
+  return R.block(id).key == "moss_carpet";
+}
+
 bool landSeated(BlockId id) {
   const Registry& R = reg();
   if (!id) return false;

@@ -1032,6 +1032,38 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
     const int ii = MeshInput::idx(x, y, z);
     const PlaceRec* pr = nullptr;
     for (auto& [k, r] : in.recs) if (k == ii) { pr = &r; break; }
+    // turn what was drawn so the way it grows (a) points along n, its pivot at P (a surface point)
+    auto growOut = [&](vec3 a, vec3 n, vec3 P, vec3 pivot) {
+      const vec3 ax = glm::cross(a, n); const float s = glm::length(ax), cth = glm::dot(a, n);
+      mat3 Rm(1.f);
+      if (s > 1e-4f) { const vec3 k = ax / s; const mat3 K(0, k.z, -k.y, -k.z, 0, k.x, k.y, -k.x, 0); Rm = mat3(1.f) + s * K + (1 - cth) * (K * K); }
+      else if (cth < 0) Rm = mat3(1, 0, 0, 0, -1, 0, 0, 0, -1);
+      auto enc = [](float p) { return (u32)std::clamp((int)std::lround((p + 16.f) * 256.f), 0, 16383); };
+      for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
+        ChunkVertex& v = (*lists[l])[i];
+        const vec3 p((float)(v.a & 16383u) / 256.f - 16.f, (float)((v.a >> 14) & 16383u) / 256.f - 16.f, (float)(v.b & 16383u) / 256.f - 16.f);
+        const vec3 q = P + Rm * (p - pivot);
+        v.a = (v.a & ~(16383u | (16383u << 14) | (7u << 28))) | enc(q.x) | (enc(q.y) << 14) | ((u32)NORMAL_NONE << 28) | (1u << 31);
+        v.b = (v.b & ~16383u) | enc(q.z);
+      }
+    };
+    // a crystal or a growth with nothing under it, beside or under a solid block (a crystal wall's face, a cave's roof):
+    // out of that face, its foot on it (it stood upright in the air beside the block)
+    if (!pr && surfaceGrower(in.ids[ii]) == 1) {
+      auto solidAt = [&](int ax, int ay, int az) {
+        if (ax < -1 || ax > 16 || az < -1 || az > 16 || ay < MeshInput::Y0 || ay > 16) return false;
+        const int j = MeshInput::idx(ax, ay, az); const BlockId b = in.ids[j];
+        return (b && c.R.tSolid[b] && c.R.tOpaque[b]) || (in.smooth && landInside(in.dens[j]));
+      };
+      if (!solidAt(x, y - 1, z)) {
+        static const int D[5][3] = {{0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
+        for (auto& d : D) if (solidAt(x + d[0], y + d[1], z + d[2]) && !(in.smooth && landInside(in.dens[MeshInput::idx(x + d[0], y + d[1], z + d[2])]))) {
+          const vec3 n(-(float)d[0], -(float)d[1], -(float)d[2]);
+          growOut(vec3(0, 1, 0), n, vec3(x + 0.5f, y + 0.5f, z + 0.5f) - n * 0.5f, vec3(x + 0.5f, y, z + 0.5f));
+          return;
+        }
+      }
+    }
     if (!pr && in.smooth) {   // a plant or a cover the land runs under (not set down by hand: that's its record's): onto its top
       const BlockId id = in.ids[ii];
       const u8 rt = c.R.tRender[id], sk = c.R.tShape[id];
@@ -1065,19 +1097,7 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
           if (lo.x > hi.x) return;
           pivot = (lo + hi) * 0.5f;
         }
-        // the turn taking a to n (about their cross; none or half a turn when they line up)
-        const vec3 ax = glm::cross(a, n); const float s = glm::length(ax), cth = glm::dot(a, n);
-        mat3 Rm(1.f);
-        if (s > 1e-4f) { const vec3 k = ax / s; const mat3 K(0, k.z, -k.y, -k.z, 0, k.x, k.y, -k.x, 0); Rm = mat3(1.f) + s * K + (1 - cth) * (K * K); }
-        else if (cth < 0) Rm = mat3(1, 0, 0, 0, -1, 0, 0, 0, -1);
-        auto enc = [](float p) { return (u32)std::clamp((int)std::lround((p + 16.f) * 256.f), 0, 16383); };
-        for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
-          ChunkVertex& v = (*lists[l])[i];
-          const vec3 p((float)(v.a & 16383u) / 256.f - 16.f, (float)((v.a >> 14) & 16383u) / 256.f - 16.f, (float)(v.b & 16383u) / 256.f - 16.f);
-          const vec3 q = P + Rm * (p - pivot);
-          v.a = (v.a & ~(16383u | (16383u << 14) | (7u << 28))) | enc(q.x) | (enc(q.y) << 14) | ((u32)NORMAL_NONE << 28) | (1u << 31);
-          v.b = (v.b & ~16383u) | enc(q.z);
-        }
+        growOut(a, n, P, pivot);   // (the turn taking a to n)
         return;
       }
       // (a button on the floor: a small rock set on the ground. Others held by a wall or a ceiling stay where they are)
@@ -1222,6 +1242,8 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       case Render::Shape:
         // ground drawn as a shape in a cube world (farmland, a path): on a Smooth world's land, the land is it
         if (in.smooth && landBlock(id) && landInside(in.dens[MeshInput::idx(x, y, z)])) { emitShoreSheet(c, out.trans, x, y, z); break; }
+        // a thin cover lying on the land (snow, ash, moss): the land is drawn as it (land_mesh.cpp), no plate of its own
+        if (in.smooth && landPaintCover(id, meta) && (landInside(in.dens[MeshInput::idx(x, y, z)]) || (y - 1 >= MeshInput::Y0 && landInside(in.dens[MeshInput::idx(x, y - 1, z)])))) break;
         if (T.branch && emitTreeWood(c, out.opaque, id, x, y, z, meta)) break;   // a growing tree's wood: round, tapered (render/tree_mesh.h)
         emitShapeBlock(c, R.tTrans[id] || isPuddle(R, id) ? out.trans : out.cutout, id, x, y, z, meta); break;
       default: break;
@@ -1260,7 +1282,7 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
     thread_local std::unique_ptr<LandInput> li; if (!li) li = std::make_unique<LandInput>();
     for (int y = -1; y <= 16; y++) for (int z = -1; z <= 16; z++) for (int x = -1; x <= 16; x++) {
       const int s = MeshInput::idx(x, y, z), d = LandInput::idx(x, y, z);
-      li->dens[d] = in.dens[s]; li->ids[d] = in.ids[s]; li->carve[d] = in.carve[s]; li->rgb[d] = in.rgb[s];
+      li->dens[d] = in.dens[s]; li->ids[d] = in.ids[s]; li->carve[d] = in.carve[s]; li->meta[d] = in.meta[s]; li->rgb[d] = in.rgb[s];
     }
     std::memcpy(li->climate, in.climate, sizeof li->climate);
     LandMesh lm; buildLandMesh(*li, lm);

@@ -18,6 +18,7 @@ struct LandInput {
   i8 dens[N * N * N];        // as read (Chunk::dens: through the block)
   BlockId ids[N * N * N];
   u8 carve[N * N * N];
+  u8 meta[N * N * N];        // (a cover's height: a thin one is painted on the land, world/land.h landPaintCover)
   LightRgb rgb[N * N * N];   // sun + block RGB (as the chunk mesher has it)
   u8 climate[N * N * 2];     // temp, humidity per column (x, z)
 };

@@ -51,7 +51,7 @@ static int openEdges(const LandMesh& m, const std::vector<std::array<P3, 4>>& qu
 static void fill(LandInput& in, const std::function<void(int, int, int, i8&, BlockId&, u8&)>& f) {
   for (int y = -1; y <= 16; y++) for (int z = -1; z <= 16; z++) for (int x = -1; x <= 16; x++) {
     const int i = LandInput::idx(x, y, z);
-    in.ids[i] = AIR; in.carve[i] = 0; in.rgb[i] = fullSunRgb(); in.dens[i] = LAND_OPEN;
+    in.ids[i] = AIR; in.carve[i] = 0; in.meta[i] = 0; in.rgb[i] = fullSunRgb(); in.dens[i] = LAND_OPEN;
     f(x, y, z, in.dens[i], in.ids[i], in.carve[i]);
   }
   for (auto& c : in.climate) c = 128;
@@ -436,7 +436,8 @@ int main(int argc, char** argv) {
       };
       const float land = (float)((Y + 1) & 15) + 0.25f, fl = lowest(2.f, 3.f), sn = lowest(6.f, 7.f);
       check(std::fabs(fl - land) < 1.f / 16, strFormat("a flower on Smooth land stands on its surface (%.3f, the land %.3f)", fl, land));
-      check(std::fabs(sn - land) < 1.f / 16, strFormat("a snow layer on it lies on its surface (%.3f)", sn));
+      { const BlockId snowB = R.blockId("snow_layer"); int painted = 0; for (auto& v : o.land) if (v.px >= 6.f && v.px <= 7.f && v.pz >= 2.f && v.pz <= 3.f) for (int k = 0; k < 3; k++) painted += v.mat[k] == snowB;
+        check(sn > 1e8f && painted > 0, strFormat("a thin snow layer on it is the land's own surface there: no plate over it (%s), the land drawn as snow (%d corners)", sn > 1e8f ? "none" : "a plate", painted)); }
       const float st = lowest(10.f, 11.f);
       check(std::fabs(st - land) < 1.f / 16, strFormat("loose stones on it lie on its surface, not floating over it (%.3f)", st));
       {   // a stack of plants moves as one, by its foot: the upper piece stays on the lower (it found the land in the lower's cell and sank onto it)
@@ -611,6 +612,22 @@ int main(int argc, char** argv) {
         check(drew && std::fabs(lowY - land) < 1.f / 16, strFormat("on Smooth land a trunk's foot reaches down to the land's surface (%.3f, the land %.3f)", lowY, land));
       }
     }
+    {   // a crystal growing under a ceiling of blocks (air under it) hangs from it, its foot on the ceiling's face; on a floor
+        // it stands on it (it stood upright in the air under the ceiling, floating)
+      World& w = cl->world();
+      const BlockId cry = R.blockId("red_crystal_cluster");
+      for (int x = 3; x <= 5; x++) for (int z = 12; z <= 14; z++) for (int y = Y + 1; y <= Y + 5; y++) w.setBlock(x, y, z, AIR);
+      w.setBlock(4, Y + 4, 13, stone); w.setBlock(4, Y + 3, 13, cry);
+      auto feet = [&](float at) { MeshOutput m; meshAt(w, m); int n = 0; for (auto* L : {&m.cutout}) for (auto& v : *L) {   // (the crystal's: not the stone's faces)
+        const float x = (float)(v.a & 16383u) / 256.f - 16.f, z = (float)(v.b & 16383u) / 256.f - 16.f, y = (float)((v.a >> 14) & 16383u) / 256.f - 16.f;
+        if (x >= 4.f && x <= 5.f && z >= 13.f && z <= 14.f && std::fabs(y - at) < 0.02f) n++; } return n; };
+      const float ly = (float)((Y + 3) & 15);
+      const int hung = feet(ly + 1.f), floorFeet = feet(ly);
+      w.setBlock(4, Y + 4, 13, AIR); w.setBlock(4, Y + 2, 13, stone);
+      const int stood = feet(ly);
+      check(cry && hung >= 4 && floorFeet < hung && stood >= 4, strFormat("a crystal under a ceiling hangs from it, its foot on it (%d corners there, %d of its tip at the floor); on a floor it stands (%d)", hung, floorFeet, stood));
+      w.setBlock(4, Y + 3, 13, AIR); w.setBlock(4, Y + 2, 13, AIR);
+    }
     {   // a band's edge, the band under it not here yet: its rock runs on into it, no lid of land across it at the border (a
         // crease along every cave there: the owner's "broken seam" where the Underworld meets the Overworld)
       World& w = sm->world();
@@ -765,7 +782,8 @@ int main(int argc, char** argv) {
         s.setBlock(2, Y + 1, 13, R.blockId("snow_layer"), 0); s.setDens(2, Y + 1, 13, landEncode(-0.3f));
         MeshOutput o; meshAt(s, o);
         float lo = 1e9f; for (auto& v : o.cutout) { const vec3 p = P(v); if (p.x >= 2.f && p.x <= 3.f && p.z >= 13.f && p.z <= 14.f) lo = std::min(lo, p.y); }
-        check(std::fabs(lo - 0.125f - (ly + 0.8f)) < 1.f / 16, strFormat("  snow where the land rises past its cell's middle lies on its top (its top face %.3f, a layer over the land %.3f)", lo, ly + 0.8f));
+        { const BlockId snowB = R.blockId("snow_layer"); int painted = 0; for (auto& v : o.land) if (v.px >= 2.f && v.px <= 3.f && v.pz >= 13.f && v.pz <= 14.f) for (int k = 0; k < 3; k++) painted += v.mat[k] == snowB;
+          check(lo > 1e8f && painted > 0, strFormat("  snow where the land rises past its cell's middle is the land's surface there (%s plate, %d corners as snow)", lo > 1e8f ? "no" : "a", painted)); }
       }
     }
     printf("[the far land]\n");

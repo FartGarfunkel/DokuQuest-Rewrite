@@ -42,6 +42,9 @@ bool landSeated(BlockId id);
 // structure's fixed cube (a village's levelled ground, its roads and fields follow the land); stone, snow and clay it builds with
 // stay cubes (walls, igloos)
 bool landSoil(BlockId id);
+// a thin cover lying on the land (a snow or ash layer up to 3/8 of a block, moss): a Smooth world draws it as the land's own
+// surface there (render/land_mesh.cpp), not as plates of its own (on a steep slope they broke apart with gaps between)
+bool landPaintCover(BlockId id, u8 meta);
 
 // What a cell's distance becomes when its block changes in a Smooth world (World::setBlock): open things open it, cubes
 // make it a cube, land blocks make it land unless it already was (or was a ground block set down as a cube: grass spreading

@@ -47,6 +47,16 @@ void buildLandMesh(const LandInput& in, LandMesh& out) {
       }
       if (v > 0) for (int c = 0; c < 3; c++) { L.s[c] = std::max(L.s[c], in.rgb[ci].s[c]); L.b[c] = std::max(L.b[c], in.rgb[ci].b[c]); }
     }
+    {   // a thin cover lying on the land here (snow, ash, moss): the land is drawn as it (landPaintCover)
+      int cy = -99; BlockId cover = 0;
+      for (int i = 0; i < 8; i++) {
+        const int qx = x + (i & 1), qy = y + ((i >> 1) & 1), qz = z + ((i >> 2) & 1), qi = LandInput::idx(qx, qy, qz);
+        if (qy <= cy || !landPaintCover(in.ids[qi], in.meta[qi])) continue;
+        const bool on = landInside(D(qx, qy, qz)) || (qy - 1 >= -1 && landInside(D(qx, qy - 1, qz)));
+        if (on) { cy = qy; cover = in.ids[qi]; }
+      }
+      if (cover) { mat = cover; matGround = true; }
+    }
     if (mat && !matGround && topY - 1 >= -1) {   // (only a seated thing's cell among the 8: the ground under it)
       const BlockId under = in.ids[LandInput::idx(mx, topY - 1, mz)];
       if (landBlock(under)) mat = under;
