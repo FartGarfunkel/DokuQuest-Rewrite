@@ -5,6 +5,7 @@
 #include "render/mesh_ctx.h"
 #include "render/ore_overlay.h"
 #include "world/rug.h"
+#include "world/land.h"
 #include "world/light_color.h"
 #include "render/chest_layer.h"
 #include "assets/tileset.h"
@@ -215,8 +216,16 @@ bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
   in.dim = k.dim; in.cx = k.cx; in.sy = k.sy; in.cz = k.cz;
   in.potPlants.clear();
   in.parts.clear();
+  in.smooth = w.smooth;
   const Section* cs = center->section(k.sy);
   in.empty = !cs || cs->solidCount == 0;
+  if (in.empty && in.smooth) {
+    // an empty section still owns the land's faces between its cells and the land just over or beside it (the underside
+    // of an overhang whose rock starts in the section above): look at the sections it shares those with
+    auto has = [&](const Chunk* c, int sy) { if (!c) return false; if (sy >= SECS) return false; const Section* s = c->section(sy); return s && s->solidCount > 0; };
+    const Chunk* up = k.sy + 1 < SECS ? center : (dimAbove(k.dim) >= 0 ? w.chunk(dimAbove(k.dim), k.cx, k.cz) : nullptr);
+    in.empty = !has(up, (k.sy + 1) % SECS) && !has(w.chunk(k.dim, k.cx + 1, k.cz), k.sy) && !has(w.chunk(k.dim, k.cx, k.cz + 1), k.sy);
+  }
   if (in.empty) return true;
   if (!center->attach.empty()) for (auto& [ci, parts] : center->attach) {
     const int ly = ci >> 8;
@@ -228,23 +237,30 @@ bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
   int baseY = dimBase(k.dim) + k.sy * 16;
   for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
     Chunk* c = w.chunk(k.dim, k.cx + dx, k.cz + dz);
+    // a Smooth world: a neighbour not here yet stands in as the centre's edge (the land runs on to it, not down into a
+    // wall; meshed again when it arrives)
+    const bool standIn = !c && in.smooth;
+    if (standIn) c = center;
     Chunk* other[DIM_COUNT] = {};
     bool otherDone[DIM_COUNT] = {};
     int x0 = dx < 0 ? 15 : 0, x1 = dx > 0 ? 0 : 15, z0 = dz < 0 ? 15 : 0, z1 = dz > 0 ? 0 : 15;
-    for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
-      int ox = x + dx * 16, oz = z + dz * 16;   // -1..16
+    for (int zz = z0; zz <= z1; zz++) for (int xx = x0; xx <= x1; xx++) {
+      int ox = xx + dx * 16, oz = zz + dz * 16;   // -1..16
+      const int x = standIn ? std::clamp(ox, 0, 15) : xx, z = standIn ? std::clamp(oz, 0, 15) : zz;   // (the cell read)
       if (c) { in.climate[((oz + 1) * N + (ox + 1)) * 2] = c->climate[(z * 16 + x) * 2]; in.climate[((oz + 1) * N + (ox + 1)) * 2 + 1] = c->climate[(z * 16 + x) * 2 + 1]; }
       for (int y = MeshInput::Y0; y <= 16; y++) {
         int gy = baseY + y, i = MeshInput::idx(ox, y, oz);
         in.meta[i] = 0;
         in.carve[i] = 0;
         in.coat[i] = 0;
+        in.dens[i] = LAND_OPEN;
         if (!inWorldY(gy)) { in.ids[i] = AIR; in.light[i] = gy < 0 ? 0 : 0xF0; in.rgb[i] = gy < 0 ? LightRgb{} : fullSunRgb(); continue; }
         int d = dimOfY(gy);
         const Chunk* vc = c;
         if (d != k.dim) { if (!otherDone[d]) { other[d] = w.chunk(d, k.cx + dx, k.cz + dz); otherDone[d] = true; } vc = other[d]; }
         if (!vc) { in.ids[i] = AIR; in.light[i] = 0; in.rgb[i] = LightRgb{}; continue; }
         int ly = gy & 255;
+        if (in.smooth) in.dens[i] = vc->dens(x, ly, z);
         const Section* s = vc->section(ly >> 4);
         if (!s) { in.ids[i] = AIR; in.light[i] = vc->airLight[ly >> 4]; in.rgb[i] = vc->airRgb[ly >> 4]; continue; }
         int si = secIdx(x, ly & 15, z);
@@ -262,7 +278,7 @@ bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
   auto hideAt = [&](const ivec3& h) {
     const int ox = h.x - k.cx * 16, oz = h.z - k.cz * 16, oy = h.y - baseY;
     if (ox < -1 || ox > 16 || oz < -1 || oz > 16 || oy < MeshInput::Y0 || oy > 16) return;
-    const int i = MeshInput::idx(ox, oy, oz); in.ids[i] = AIR; in.meta[i] = 0; in.carve[i] = 0; in.coat[i] = 0;
+    const int i = MeshInput::idx(ox, oy, oz); in.ids[i] = AIR; in.meta[i] = 0; in.carve[i] = 0; in.coat[i] = 0; in.dens[i] = LAND_OPEN;
   };
   for (const ivec3& h : meshHiddenBlocks()) hideAt(h);   // drawn elsewhere for now
   // a part sharing a cell with a solid main block (a trapdoor behind a chest): that cell holds no light of its own, so
@@ -677,6 +693,36 @@ void emitLiquid(MeshCtx& c, std::vector<ChunkVertex>& dst, BlockId id, int x, in
     }
     c.quad(dst, v, tile, f, mat);
     if (top || isPortal) { MV r[4] = {v[1], v[0], v[3], v[2]}; c.quad(dst, r, tile, f, mat); }   // visible from below / inside
+    // a Smooth world's shore: the land beside the water can dip under its surface inside its own cell, so the surface is
+    // laid over the land cell too (by one of the water cells beside it: the first, west, east, north, south); the land
+    // rising out of it under the depth test is the shoreline
+    if (top && water && !isPortal && c.in.smooth) {
+      static const int SD[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+      auto surfaceWater = [&](int ax, int az) { return c.water(ax, y, az) && !c.water(ax, y + 1, az); };
+      for (auto& d : SD) {
+        const int lx = x + d[0], lz = z + d[1];
+        if (lx < -1 || lx > 16 || lz < -1 || lz > 16) continue;
+        if (!landInside(c.in.dens[MeshInput::idx(lx, y, lz)]) || c.water(lx, y + 1, lz)) continue;
+        int first = -1;
+        for (int e = 0; e < 4 && first < 0; e++) {
+          const int ax = lx + SD[e][0], az = lz + SD[e][1];
+          if (ax < -1 || ax > 16 || az < -1 || az > 16) continue;
+          if (surfaceWater(ax, az)) first = e;
+        }
+        if (first < 0 || SD[first][0] != -d[0] || SD[first][1] != -d[1]) continue;   // (another water cell lays it)
+        MV e4[4];
+        for (int k = 0; k < 4; k++) {
+          const int* cc = F.c[k];
+          // the land cell's corner takes the height of the water cell's corner on their shared side
+          const int wcx = d[0] ? (d[0] > 0 ? 1 : 0) : cc[0], wcz = d[1] ? (d[1] > 0 ? 1 : 0) : cc[2];
+          const float hc = ch[wcx + wcz * 2];
+          e4[k] = v[k]; e4[k].p = vec3(lx + cc[0], y + hc, lz + cc[2]);
+          e4[k].shade = 1.f;
+        }
+        c.quad(dst, e4, tile, f, mat);
+        MV r[4] = {e4[1], e4[0], e4[3], e4[2]}; c.quad(dst, r, tile, f, mat);
+      }
+    }
   }
   c.tint = 0xFFFFFF; c.tintKind = 0; c.extraMat = 0;
 }
@@ -860,7 +906,7 @@ u16 sectionVisibility(const MeshInput& in) {
 }
 
 void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions& opt) {
-  out.opaque.clear(); out.cutout.clear(); out.trans.clear(); out.fx = MeshFx(); out.detail = opt.detail;
+  out.opaque.clear(); out.cutout.clear(); out.trans.clear(); out.land.clear(); out.fx = MeshFx(); out.detail = opt.detail;
   out.vis = 0x7FFF;
   if (in.empty) return;
   out.vis = sectionVisibility(in);
@@ -894,6 +940,7 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
     struct TallyAt { const std::vector<ChunkVertex>& v; size_t n0; BlockId id; bool on; ~TallyAt() { if (on) meshTally(id, v.size() - n0); } } tallyAt{out.cutout, cut0, id, tally};
     switch (rt) {
       case Render::Cube: case Render::Cutout: {
+        if (in.smooth && landInside(in.dens[MeshInput::idx(x, y, z)])) break;   // a Smooth world's land: the land's surface, below
         if (chestHiddenAt(wp.x, wp.y, wp.z)) break;   // the open chest is drawn by render/chest_layer.cpp
         if (u8 cm = c.carveAt(x, y, z)) {
           emitCarvedBlock(c, out.opaque, id, x, y, z, cm);
@@ -980,6 +1027,16 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
     if (traits(id).emitsParticles) out.fx.emitters.push_back({ivec3(c.wx0 + x, c.wy0 + y, c.wz0 + z), id});
   }
   if (gm) flushGreedy(c, *gm);
+  if (in.smooth) {   // the land's surface (render/land_mesh.h): its cells and one more each side, out of the copy
+    thread_local std::unique_ptr<LandInput> li; if (!li) li = std::make_unique<LandInput>();
+    for (int y = -1; y <= 16; y++) for (int z = -1; z <= 16; z++) for (int x = -1; x <= 16; x++) {
+      const int s = MeshInput::idx(x, y, z), d = LandInput::idx(x, y, z);
+      li->dens[d] = in.dens[s]; li->ids[d] = in.ids[s]; li->carve[d] = in.carve[s]; li->rgb[d] = in.rgb[s];
+    }
+    std::memcpy(li->climate, in.climate, sizeof li->climate);
+    LandMesh lm; buildLandMesh(*li, lm);
+    out.land = std::move(lm.tris);
+  }
   out.ms = (nowSeconds() - t0) * 1000;
 }
 

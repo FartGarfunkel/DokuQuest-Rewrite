@@ -15,7 +15,7 @@ namespace {
 constexpr int ND = 17;   // dual cells -1..15 on each axis (the lowest corner cell of each)
 inline int di(int x, int y, int z) { return ((y + 1) * ND + (z + 1)) * ND + (x + 1); }
 
-struct Dual { float p[3]; i8 n[3]; BlockId mat; u8 temp, humid, sky, block; bool ok = false; };
+struct Dual { float p[3]; i8 n[3]; BlockId mat; u8 temp, humid; u32 lit; bool ok = false; };
 }  // namespace
 
 void buildLandMesh(const LandInput& in, LandMesh& out) {
@@ -32,7 +32,7 @@ void buildLandMesh(const LandInput& in, LandMesh& out) {
     d.ok = landDualVertex(D, x, y, z, d.p);
     if (!d.ok) return d;
     // its normal: the distance's slope across the 8 cells (cubes count as a little inside)
-    float g[3] = {0, 0, 0}; int topY = -99; BlockId mat = 0; int mx = x, mz = z; u8 sky = 0, blk = 0;
+    float g[3] = {0, 0, 0}; int topY = -99; BlockId mat = 0; int mx = x, mz = z; LightRgb L{};
     for (int i = 0; i < 8; i++) {
       const int cx = x + (i & 1), cy = y + ((i >> 1) & 1), cz = z + ((i >> 2) & 1);
       const i8 v = D(cx, cy, cz);
@@ -40,14 +40,14 @@ void buildLandMesh(const LandInput& in, LandMesh& out) {
       g[0] += (i & 1) ? f : -f; g[1] += ((i >> 1) & 1) ? f : -f; g[2] += ((i >> 2) & 1) ? f : -f;
       const int ci = LandInput::idx(cx, cy, cz);
       if (landInside(v) && cy > topY) { topY = cy; mat = in.ids[ci]; mx = cx; mz = cz; }   // (the highest ground: grass over dirt)
-      if (v > 0) { sky = std::max<u8>(sky, in.light[ci] >> 4); blk = std::max<u8>(blk, in.light[ci] & 15); }
+      if (v > 0) for (int c = 0; c < 3; c++) { L.s[c] = std::max(L.s[c], in.rgb[ci].s[c]); L.b[c] = std::max(L.b[c], in.rgb[ci].b[c]); }
     }
     const float l = std::sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);
     for (int a = 0; a < 3; a++) d.n[a] = (i8)std::lround(l > 1e-6f ? g[a] / l * 127.f : (a == 1 ? 127.f : 0.f));
     d.mat = mat;
     const int ck = ((std::clamp(mz, -1, 16) + 1) * LandInput::N + (std::clamp(mx, -1, 16) + 1)) * 2;
     d.temp = in.climate[ck]; d.humid = in.climate[ck + 1];
-    d.sky = sky; d.block = blk;
+    d.lit = packRgbLight(L);
     return d;
   };
   auto emit = [&](const Dual* q[4], BlockId flatMat) {
@@ -57,7 +57,7 @@ void buildLandMesh(const LandInput& in, LandMesh& out) {
       v.nx = d.n[0]; v.ny = d.n[1]; v.nz = d.n[2];
       v.corner = corner; v.mat[0] = m3[0]; v.mat[1] = m3[1]; v.mat[2] = m3[2];
       v.tint[0] = d.temp; v.tint[1] = d.humid; v.tint[2] = traits(m3[corner]).tint;
-      v.sky = d.sky; v.block = d.block;
+      v.lit = d.lit;
       out.tris.push_back(v);
     };
     auto tri = [&](const Dual& a, const Dual& b, const Dual& c) {

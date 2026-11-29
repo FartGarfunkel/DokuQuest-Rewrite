@@ -90,6 +90,62 @@ void applyGrassSetting(const Settings& s) {
 void WorldRenderer::reloadShaders() {
   std::vector<std::string> defs = {"MICRO_VOXELS " + std::to_string(microVoxels)};
   shader.load("chunk.glsl", "chunk.glsl", defs);
+  landShader.load("land.glsl", "land.glsl", defs);
+}
+
+WorldRenderer::LandBuf::~LandBuf() {
+  if (gfx.gone) return;   // (the context is gone at quit)
+  if (vbo) glDeleteBuffers(1, &vbo);
+  if (vao) glDeleteVertexArrays(1, &vao);
+}
+
+void WorldRenderer::uploadLand(SecMesh& m, const std::vector<LandVertex>& v) {
+  LandBuf& L = m.land;
+  L.n = (u32)v.size();
+  if (v.empty()) return;
+  if (!L.vao) {
+    glGenVertexArrays(1, &L.vao); glGenBuffers(1, &L.vbo);
+    glBindVertexArray(L.vao); glBindBuffer(GL_ARRAY_BUFFER, L.vbo);
+    const GLsizei S = sizeof(LandVertex);
+    glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, S, (void*)offsetof(LandVertex, px));
+    glEnableVertexAttribArray(1); glVertexAttribPointer(1, 4, GL_BYTE, GL_TRUE, S, (void*)offsetof(LandVertex, nx));        // normal, corner
+    glEnableVertexAttribArray(2); glVertexAttribIPointer(2, 3, GL_UNSIGNED_SHORT, S, (void*)offsetof(LandVertex, mat));     // the three blocks
+    glEnableVertexAttribArray(3); glVertexAttribIPointer(3, 3, GL_UNSIGNED_BYTE, S, (void*)offsetof(LandVertex, tint));     // temp, humid, tint kind
+    glEnableVertexAttribArray(4); glVertexAttribIPointer(4, 1, GL_UNSIGNED_INT, S, (void*)offsetof(LandVertex, lit));       // sun, block RGB
+    glBindVertexArray(0);
+  }
+  glBindBuffer(GL_ARRAY_BUFFER, L.vbo);
+  if (L.cap < L.n || L.cap > L.n * 2 + 3072) { L.cap = L.n; glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(L.cap * sizeof(LandVertex)), v.data(), GL_STATIC_DRAW); }
+  else glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)(L.n * sizeof(LandVertex)), v.data());
+  glBindBuffer(GL_ARRAY_BUFFER, 0);
+}
+
+void WorldRenderer::drawLand(const FrameCtx& f, bool shadow) {
+  bool any = false; for (auto& v : visible) if (v.second->land.n) { any = true; break; }
+  if (!any) return;
+  landShader.use();
+  f.apply(landShader);
+  landShader.set("uViewProj", f.cam.viewProj);
+  glm::dvec3 wo = glm::mod(f.cam.origin, glm::dvec3(4096.0));
+  landShader.set("uWorldOrigin", vec3(wo));
+  landShader.set("uCamFrac", vec3(f.cam.pos - f.cam.origin));
+  landShader.set("uShadowPass", shadow ? 1 : 0);
+  tex.bind(landShader);
+  glActiveTexture(GL_TEXTURE0 + 13); glBindTexture(GL_TEXTURE_2D_ARRAY, climateTex);
+  glActiveTexture(GL_TEXTURE0 + 14); glBindTexture(GL_TEXTURE_2D_ARRAY, tintLut);
+  glActiveTexture(GL_TEXTURE0);
+  landShader.set("uClimate", 13); landShader.set("uTintLut", 14);
+  if (!shadow) worldFxBind(landShader, f, 0);
+  const GLint ol = landShader.loc("uOrigin");
+  for (auto& v : visible) {
+    SecMesh* m = v.second;
+    if (!m->land.n) continue;
+    const vec3 rel = vec3(glm::dvec3(m->origin) - f.cam.origin);
+    glUniform3fv(ol, 1, &rel[0]);
+    glBindVertexArray(m->land.vao);
+    glDrawArrays(GL_TRIANGLES, 0, (GLsizei)m->land.n);
+  }
+  glBindVertexArray(0);
 }
 void WorldRenderer::setWorld(World* nw) {
   if (nw == w) return;
@@ -373,7 +429,8 @@ void WorldRenderer::upload(Result& r) {
   u32 nv = (nq[0] + nq[1] + nq[2]) * 4;
   auto& m = meshes[r.k];
   if (!m) m = std::make_unique<SecMesh>();
-  if (m->cap < nv || m->cap > nv * 2 + 4096) {
+  if (!nv) { release(m->base, m->cap); m->cap = 0; m->base = 0; }   // (a Smooth world's section with only land)
+  else if (m->cap < nv || m->cap > nv * 2 + 4096) {
     release(m->base, m->cap); m->cap = 0;
     m->base = alloc(nv); m->cap = nv;
   }
@@ -381,6 +438,8 @@ void WorldRenderer::upload(Result& r) {
   if (maxQuads > 16384) quadIndexBuffer(maxQuads);
   m->origin = vec3(r.k.cx * 16, dimBase(r.k.dim) + r.k.sy * 16, r.k.cz * 16);
   m->fx = std::move(r.out.fx); m->detail = r.out.detail;
+  uploadLand(*m, r.out.land);
+  if (!nv) return;
   if (m->base / PAGE_V >= pages.size()) return;
   glBindBuffer(GL_ARRAY_BUFFER, pages[m->base / PAGE_V].vbo);
   size_t off = (size_t)(m->base % PAGE_V) * sizeof(ChunkVertex);
@@ -559,6 +618,7 @@ void WorldRenderer::drawPass(const FrameCtx& f, int pass) {
     }
   }
   emitSections(f, pass, gfx.mdi ? -1 : shader.loc("uOrigin"));
+  if (pass == 0) { drawLand(f); shader.use(); }   // a Smooth world's land, with the solid blocks (the chunk shader bound again after)
 }
 
 void WorldRenderer::emitSections(const FrameCtx& f, int pass, GLint originLoc) {

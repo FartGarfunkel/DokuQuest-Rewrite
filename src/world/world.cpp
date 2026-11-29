@@ -349,6 +349,8 @@ void World::insertChunk(std::unique_ptr<Chunk> c) {
     if (chunk(k.dim, k.cx + 1, k.cz)) markSectionDirty(k.dim, k.cx + 1, sy, k.cz);
     if (chunk(k.dim, k.cx, k.cz - 1)) markSectionDirty(k.dim, k.cx, sy, k.cz - 1);
     if (chunk(k.dim, k.cx, k.cz + 1)) markSectionDirty(k.dim, k.cx, sy, k.cz + 1);
+    if (smooth) for (int dz = -1; dz <= 1; dz += 2) for (int dx = -1; dx <= 1; dx += 2)   // (a Smooth world's land reads the corner ones too)
+      if (chunk(k.dim, k.cx + dx, k.cz + dz)) markSectionDirty(k.dim, k.cx + dx, sy, k.cz + dz);
   }
   loadedQ.push_back(k);
   // populate this chunk and any neighbour that just became surrounded

@@ -6,6 +6,7 @@
 #pragma once
 #include "common/common.h"
 #include "core/registry.h"
+#include "world/chunk.h"
 #include <vector>
 
 namespace dq {
@@ -17,7 +18,7 @@ struct LandInput {
   i8 dens[N * N * N];        // as read (Chunk::dens: through the block)
   BlockId ids[N * N * N];
   u8 carve[N * N * N];
-  u8 light[N * N * N];       // sky << 4 | block
+  LightRgb rgb[N * N * N];   // sun + block RGB (as the chunk mesher has it)
   u8 climate[N * N * 2];     // temp, humidity per column (x, z)
 };
 
@@ -28,10 +29,11 @@ struct LandVertex {
   u8 corner;                 // which of the triangle's 3 corners this is (0..2): the shader's blend weights
   u16 mat[3];                // the triangle's three corners' blocks (the same in all three of its vertices)
   u8 tint[3];                // temp, humidity of the column, the block's tint kind (Tint::)
-  u8 sky, block, pad;        // light 0..15
+  u8 pad[3];
+  u32 lit;                   // sun RGB, block RGB, 5 bits each (world/chunk.h packRgbLight): the brightest open cell round it
 };
 #pragma pack(pop)
-static_assert(sizeof(LandVertex) == 28, "land vertex must be 28 bytes");
+static_assert(sizeof(LandVertex) == 32, "land vertex must be 32 bytes");
 
 struct LandMesh { std::vector<LandVertex> tris; };   // 3 vertices to a triangle, counter-clockwise from outside
 

@@ -7,6 +7,7 @@
 // mesh_shapes.cpp (shaped blocks, models, redstone, rails), mesh_plants.cpp (3D voxel plants).
 #pragma once
 #include "world/world.h"
+#include "render/land_mesh.h"
 
 namespace dq {
 
@@ -46,6 +47,8 @@ struct MeshInput {
   u8 light[N * N * NY];
   LightRgb rgb[N * N * NY];                // sun + block RGB the smooth bias samples (parallel to light)
   u8 climate[N * N * 2];                       // temp, humidity per apron column (x,z)
+  i8 dens[N * N * NY];                         // a Smooth world's land (world/land.h, as read through the blocks)
+  bool smooth = false;                         // a Smooth world: land cells are drawn as the land's surface (land_mesh.h), not cubes
   std::vector<std::pair<int, BlockId>> potPlants;   // idx -> plant in a flower pot (block entities)
   struct Part { i8 x, y, z; BlockId id; u8 meta; };
   std::vector<Part> parts;                     // the section's attachments (world/attach.h): drawn in their cell beside its main block
@@ -68,11 +71,12 @@ u16 sectionVisibility(const MeshInput& in);   // flood fill of the open cells (m
 std::vector<ivec3>& meshHiddenBlocks();
 struct MeshOutput {
   std::vector<ChunkVertex> opaque, cutout, trans;   // quads (4 vertices each)
+  std::vector<LandVertex> land;                     // a Smooth world's land surface (triangles)
   MeshFx fx;
   bool detail = true;          // built with 3D plants
   u16 vis = 0x7FFF;            // cave culling: which pairs of the section's 6 faces see each other through it (sectionVisPair)
   double ms = 0;               // time spent meshing
-  bool empty() const { return opaque.empty() && cutout.empty() && trans.empty(); }
+  bool empty() const { return opaque.empty() && cutout.empty() && trans.empty() && land.empty(); }
 };
 
 struct MesherOptions {

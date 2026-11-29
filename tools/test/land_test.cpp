@@ -4,7 +4,13 @@
 #include "core/init.h"
 #include "core/registry.h"
 #include "render/land_mesh.h"
+#include "render/mesher.h"
+#include "assets/tileset.h"
 #include "world/land.h"
+#include "sim/level.h"
+#include "sim/events.h"
+#include "common/threadpool.h"
+#include <thread>
 #include <cmath>
 #include <cstdio>
 #include <functional>
@@ -36,15 +42,16 @@ static int openEdges(const LandMesh& m, const std::vector<std::array<P3, 4>>& qu
 static void fill(LandInput& in, const std::function<void(int, int, int, i8&, BlockId&, u8&)>& f) {
   for (int y = -1; y <= 16; y++) for (int z = -1; z <= 16; z++) for (int x = -1; x <= 16; x++) {
     const int i = LandInput::idx(x, y, z);
-    in.ids[i] = AIR; in.carve[i] = 0; in.light[i] = 0xF0; in.dens[i] = LAND_OPEN;
+    in.ids[i] = AIR; in.carve[i] = 0; in.rgb[i] = fullSunRgb(); in.dens[i] = LAND_OPEN;
     f(x, y, z, in.dens[i], in.ids[i], in.carve[i]);
   }
   for (auto& c : in.climate) c = 128;
 }
 
 int main(int argc, char** argv) {
-  CoreOptions co; co.userDirOverride = "/tmp/dq-land-test";
+  CoreOptions co; co.server = true; co.userDirOverride = "/tmp/dq-land-test";
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) co.userDirOverride = argv[++i];
+  { std::error_code ec; fs::remove_all(co.userDirOverride, ec); }   // (a fresh start: an old run's worlds would load instead)
   if (!initCore(co)) { printf("initCore failed\n"); return 2; }
   const Registry& R = reg();
   const BlockId stone = R.blockId("stone"), bricks = R.blockId("stone_bricks"), planks = R.blockId("planks");
@@ -195,6 +202,55 @@ int main(int argc, char** argv) {
     }
     const int open = openEdges(all);
     check(all.tris.size() > 300 && open == 0, "a ball where eight sections meet, each meshed alone, is one closed surface (" + std::to_string(open) + " open edges)");
+  }
+
+  printf("[in a world]\n");
+  {   // the mesher on a Smooth world's section: its land is the land's surface, not cubes; the sea reaches the shore
+    TileSet ts; loadBuiltinTiles(ts); setMeshTiles(ts);
+    ThreadPool pool{8}; EventBus bus;
+    auto lvFor = [&](bool smooth) {
+      LevelInfo li; li.name = smooth ? "LandMeshS" : "LandMeshC"; li.seedText = "land mesh"; li.rules = json{{"_v", 1}};
+      if (smooth) li.rules["smoothTerrain"] = true;
+      return Level::create(userSub("saves"), li, &pool, &bus);
+    };
+    auto sm = lvFor(true), cl = lvFor(false);
+    const int Y = dimBase(DIM_OVERWORLD) + 200;   // high up: our own floor, nothing generated near (after the level: its layout places the bands)
+    auto setUp = [&](World& w) {
+      for (int i = 0; i < 3000 && !(w.chunk(DIM_OVERWORLD, -1, -1) && w.chunk(DIM_OVERWORLD, 1, 1)); i++) { w.stream({{vec3(8, Y, 8), 2, false}}, 20); std::this_thread::sleep_for(std::chrono::milliseconds(20)); }
+      for (int x = -4; x < 20; x++) for (int z = -4; z < 20; z++) for (int y = Y - 2; y <= Y + 6; y++) w.setBlock(x, y, z, y <= Y ? stone : AIR);
+      // a pool: water in a dip, one land cell its shore
+      for (int x = 4; x < 8; x++) for (int z = 4; z < 8; z++) w.setBlock(x, Y, z, R.blockId("water"));
+    };
+    auto meshAt = [&](World& w, MeshOutput& out) {
+      auto in = std::make_unique<MeshInput>();
+      SectionKey k{DIM_OVERWORLD, 0, ((Y & 255) >> 4), 0};
+      gatherMeshInput(w, k, *in);
+      MesherOptions opt; opt.greedy = false; buildSectionMesh(*in, out, opt);
+      return (Y & 15);
+    };
+    setUp(sm->world()); setUp(cl->world());
+    MeshOutput os, oc; const int ly = meshAt(sm->world(), os); meshAt(cl->world(), oc);
+    auto topQuads = [&](const std::vector<ChunkVertex>& v, float h) {   // quads lying flat at height h (section-relative)
+      int n = 0;
+      for (size_t i = 0; i + 3 < v.size(); i += 4) {
+        bool flat = true; for (int k = 0; k < 4; k++) { const float y = (float)((v[i + k].a >> 14) & 16383u) / 256.f - 16.f; flat = flat && std::fabs(y - h) < 0.01f; }
+        n += flat;
+      }
+      return n;
+    };
+    printf("     (classic: %zu opaque quads, %d on top; smooth: %zu opaque; chunks %d %d)\n", oc.opaque.size() / 4, topQuads(oc.opaque, ly + 1.f), os.opaque.size() / 4,
+           cl->world().chunk(DIM_OVERWORLD, 0, 0) != nullptr, sm->world().chunk(DIM_OVERWORLD, 0, 0) != nullptr);
+    check(topQuads(oc.opaque, ly + 1.f) > 50 && os.land.size() > 300, "a Classic floor is cube tops; a Smooth one is the land's surface (" + std::to_string(os.land.size() / 3) + " triangles)");
+    check(topQuads(os.opaque, ly + 1.f) == 0, "...and no cube tops are drawn for it");
+    // the pool's surface is drawn over the land cells beside it too (one water cell each), so the shore is where the land rises out of it
+    int over = 0;
+    for (size_t i = 0; i + 3 < os.trans.size(); i += 4) {
+      float cx = 0, cz = 0; for (int k = 0; k < 4; k++) { cx += (float)(os.trans[i + k].a & 16383u) / 256.f - 16.f; cz += (float)(os.trans[i + k].b & 16383u) / 256.f - 16.f; }
+      cx /= 4; cz /= 4;
+      if (cx > 3 && cx < 4 && cz > 5 && cz < 6) over++;   // (the land cell at x 3, z 5: west of the pool)
+    }
+    check(over == 2, "the sea reaches the shore: the water's surface is laid over the land beside it, once (both faces: " + std::to_string(over) + ")");
+    sm->close(); cl->close();
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);

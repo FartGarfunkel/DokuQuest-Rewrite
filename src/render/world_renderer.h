@@ -80,7 +80,12 @@ private:
   struct Loose { GLuint vao = 0, vbo = 0; u32 nq[3] = {0, 0, 0}; };
   std::map<u32, Loose> loose; u32 looseNext = 1;
   void bindPass(const FrameCtx& f, int pass);
-  struct SecMesh { u32 base = 0, cap = 0; u32 nq[3] = {0, 0, 0}; vec3 origin{0}; MeshFx fx; bool detail = true; };
+  // a Smooth world's land surface for a section: its own buffer of triangles (render/land_mesh.h), freed with the section
+  struct LandBuf { GLuint vao = 0, vbo = 0; u32 n = 0, cap = 0; LandBuf() = default; LandBuf(const LandBuf&) = delete; ~LandBuf(); };
+  struct SecMesh { u32 base = 0, cap = 0; u32 nq[3] = {0, 0, 0}; vec3 origin{0}; MeshFx fx; bool detail = true; LandBuf land; };
+  void uploadLand(SecMesh& m, const std::vector<LandVertex>& v);
+  void drawLand(const FrameCtx& f, bool shadow = false);
+  Shader landShader;
   struct Result { SectionKey k; MeshOutput out; u32 gen = 0; };
   u32 generation = 0;   // bumped by setWorld: results from the world before are dropped
   struct Shared { std::mutex mx; std::vector<Result> done; };
