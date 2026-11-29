@@ -398,6 +398,23 @@ RayHit raycastBlocks(const World& w, glm::dvec3 o, vec3 dirf, float maxDist, boo
   };
   for (int i = 0; i < 256 && t <= maxDist; i++) {
     BlockId id = w.getBlock(x, y, z);
+    if (w.smooth) {   // a Smooth world's land: where the ray goes into it along this cell's stretch (sim/land_physics.h)
+      double tl;
+      const double tEnd = std::min({tmx, tmy, tmz, (double)maxDist});
+      if (landRayHit(w, o, d, t, tEnd, tl)) {
+        const vec3 P = vec3(o + d * tl);
+        ivec3 lc;
+        if (landCellOf(w, P, lc)) {
+          const vec3 sn = landNormalAt(w, P);
+          const vec3 an = glm::abs(sn);
+          const ivec3 nn = an.y >= an.x && an.y >= an.z ? ivec3(0, sn.y > 0 ? 1 : -1, 0) : an.x >= an.z ? ivec3(sn.x > 0 ? 1 : -1, 0, 0) : ivec3(0, 0, sn.z > 0 ? 1 : -1);
+          finish(lc.x, lc.y, lc.z, w.getBlock(lc.x, lc.y, lc.z), nn, tl);
+          h.surfNormal = sn;
+          return h;
+        }
+      }
+      if (landInside(w.getDens(x, y, z))) id = 0;   // (its own cell's box isn't it: the ray goes on over the land's top)
+    }
     if (id && w.hasAttachments(x, y, z)) {   // a cell shared with attachments: the nearest part's own boxes (world/attach.h)
       int part = -1; double tt = 0; ivec3 nn(0);
       if (attachRayCell(w, o, d, x, y, z, maxDist, part, tt, nn)) {

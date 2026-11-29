@@ -13,6 +13,7 @@
 #include "world/chunk.h"
 #include "sim/land_physics.h"
 #include "sim/physics.h"
+#include "sim/villagers_internal.h"
 #include "sim/player.h"
 #include <functional>
 #include "net/protocol.h"
@@ -362,6 +363,30 @@ int main(int argc, char** argv) {
     vec3 cp(10.5f, slope(10.5f, 2.5f) + 0.02f, 2.5f); const float cy0 = cp.y;
     for (int i = 0; i < 90; i++) moveBox(w, cp, 0.45f, 1.3f, vec3(0, -0.05f, -0.09f), 0.6f, true);
     check(cp.y - cy0 > 1.5f && std::fabs(cp.y - slope(cp.x, cp.z)) < 0.1f, strFormat("a creature walks up the slope on its surface (%.2f up, %.3f over it)", cp.y - cy0, cp.y - slope(cp.x, cp.z)));
+
+    printf("[aiming at land]\n");
+    {   // the crosshair finds the land where it's drawn; townsfolk stand on it
+      ground(slope);
+      const vec3 aim(6.3f, slope(6.3f, -7.4f), -7.4f);
+      const glm::dvec3 eye(6.3, aim.y + 3.0, -4.4);
+      const vec3 dir = glm::normalize(aim - vec3(eye));
+      const RayHit hh = raycastBlocks(w, eye, dir, 8.f);
+      // (the cells keep their distance to 1/16 of a block; along a slanting ray that's a few hundredths)
+      check(hh.hit && glm::distance(hh.point, aim) < 0.08f, strFormat("a ray at the slope hits its surface (%.3f off)", hh.hit ? glm::distance(hh.point, aim) : -1.f));
+      check(hh.hit && landInside(w.getDens(hh.block.x, hh.block.y, hh.block.z)) && std::fabs(hh.block.y + 0.5f - hh.point.y) < 1.1f,
+            strFormat("...and names the land cell under it (%d %d %d)", hh.block.x, hh.block.y, hh.block.z));
+      check(hh.surfNormal.y > 0.9f && hh.surfNormal.z > 0.2f && hh.normal == ivec3(0, 1, 0), strFormat("...with the slope's own normal (%.2f %.2f %.2f) and the nearest face's (up)", hh.surfNormal.x, hh.surfNormal.y, hh.surfNormal.z));
+      // just over the land, inside the top land cell's box: no hit there (the land is lower than its cell)
+      const float hs = slope(10.5f, -9.0f);   // (the land's top at the middle of a cell whose box reaches over it)
+      const int cyTop = (int)std::floor(hs - 0.5f);
+      const glm::dvec3 o2(9.0, hs + 0.08, -9.0);
+      const RayHit h2 = raycastBlocks(w, o2, vec3(1, 0, 0), 2.5f);
+      check(!h2.hit || h2.dist > 1.0f, strFormat("a ray skimming just over the land isn't stopped by its cells' boxes (%s at %.2f; top cell %d)", h2.hit ? "hit" : "no hit", h2.dist, cyTop));
+      // a townsperson's footing on the slope is its surface
+      const int sx = 3, sz = -9; const float want = slope(sx + 0.5f, sz + 0.5f);
+      const float f = npcStandAt(w, sx, (int)std::floor(want + 0.5f), sz);
+      check(std::fabs(f - want) < 0.05f, strFormat("a townsperson stands on the slope's surface (%.3f, the land %.3f)", f, want));
+    }
     sl->close();
   }
 

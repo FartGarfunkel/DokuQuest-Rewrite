@@ -9,6 +9,13 @@ namespace dq {
 
 // is the point inside the land? (Classic worlds: never)
 bool landInsideAt(const World& w, float x, float y, float z);
+// the walked land's value at a point (negative inside), its slope there (pointing out), and the land cell a point on its
+// surface belongs to (the land cell nearest it among the 27 round it)
+float landField(const World& w, float x, float y, float z);
+vec3 landNormalAt(const World& w, vec3 p);
+bool landCellOf(const World& w, vec3 p, ivec3& cell);
+// the first point along the ray (from o, unit d, between t0 and t1) where it goes into the land; false if it doesn't
+bool landRayHit(const World& w, glm::dvec3 o, glm::dvec3 d, double t0, double t1, double& t);
 // the height of the land's top under (x, z) at or below y, looking down at most `depth` blocks; -INFINITY if none
 float landSurfaceBelow(const World& w, float x, float y, float z, float depth = 3.f);
 // the height of the land's underside over (x, z) at or above y, looking up at most `height` blocks; +INFINITY if none

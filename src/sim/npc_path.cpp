@@ -7,6 +7,7 @@
 // goal says so (partial) and ends where it got closest along the way, not at a wall beside the goal.
 #include "sim/villagers_internal.h"
 #include "sim/physics.h"
+#include "sim/land_physics.h"
 #include "world/attach.h"
 #include "core/registry.h"
 #include <queue>
@@ -314,7 +315,12 @@ float npcStandAt(const World& w, int x, int y, int z, float bodyW, float bodyH) 
   tables();
   Finder F(w, bodyW, bodyH); bool cl; int wt;
   const float f = stand(F, x, y, z, &cl, &wt);
-  return f == NONE || cl || wt == 2 ? NAN : f;   // (out of their depth: nowhere to stand)
+  if (f == NONE || cl || wt == 2) return NAN;   // (out of their depth: nowhere to stand)
+  if (w.smooth) {   // a Smooth world's land: its own top here, within a step of the cell's (sim/land_physics.h)
+    const float g = landSurfaceBelow(w, x + 0.5f, f + 0.6f, z + 0.5f, 1.2f);
+    if (g > -INFINITY && std::fabs(g - f) <= 0.6f) return g;
+  }
+  return f;
 }
 
 bool npcOpenGround(const World& w, vec3 near, vec3 square, float bodyW, float bodyH, vec3& out, int maxR) {

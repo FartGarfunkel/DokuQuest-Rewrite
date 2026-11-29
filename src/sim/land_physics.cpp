@@ -29,6 +29,42 @@ float field(const World& w, float x, float y, float z) {
 }  // namespace
 
 bool landInsideAt(const World& w, float x, float y, float z) { return w.smooth && field(w, x, y, z) < 0; }
+float landField(const World& w, float x, float y, float z) { return w.smooth ? field(w, x, y, z) : 1.f; }
+vec3 landNormalAt(const World& w, vec3 p) {
+  const float e = 0.05f;
+  vec3 g(field(w, p.x + e, p.y, p.z) - field(w, p.x - e, p.y, p.z), field(w, p.x, p.y + e, p.z) - field(w, p.x, p.y - e, p.z),
+         field(w, p.x, p.y, p.z + e) - field(w, p.x, p.y, p.z - e));
+  const float l = glm::length(g);
+  return l > 1e-6f ? g / l : vec3(0, 1, 0);
+}
+bool landCellOf(const World& w, vec3 p, ivec3& cell) {
+  const ivec3 c((int)std::floor(p.x), (int)std::floor(p.y), (int)std::floor(p.z));
+  float best = 1e9f; bool any = false;
+  for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+    const ivec3 q = c + ivec3(dx, dy, dz);
+    if (!landInside(w.getDens(q.x, q.y, q.z))) continue;
+    const vec3 dv = vec3(q) + vec3(0.5f) - p;
+    const float d2 = glm::dot(dv, dv);
+    if (d2 < best) { best = d2; cell = q; any = true; }
+  }
+  return any;
+}
+bool landRayHit(const World& w, glm::dvec3 o, glm::dvec3 d, double t0, double t1, double& t) {
+  if (!w.smooth || t1 <= t0) return false;
+  auto f = [&](double tt) { const glm::dvec3 p = o + d * tt; return field(w, (float)p.x, (float)p.y, (float)p.z); };
+  const int n = std::max(2, (int)std::ceil((t1 - t0) / 0.2));   // (steps a fifth of a block: thinner than that is missed)
+  double a = t0; float fa = f(a);
+  for (int i = 1; i <= n; i++) {
+    const double b = t0 + (t1 - t0) * i / n; const float fb = f(b);
+    if (fa >= 0 && fb < 0) {   // going in between a and b: narrow it down
+      double lo = a, hi = b; float flo = fa;
+      for (int k = 0; k < 16; k++) { const double m = (lo + hi) * 0.5; const float fm = f(m); if (fm >= 0) { lo = m; flo = fm; } else hi = m; }
+      (void)flo; t = hi; return true;
+    }
+    a = b; fa = fb;
+  }
+  return false;
+}
 
 // (down a column the blend is straight between the cells' centre heights: the crossing found exactly from those)
 float landSurfaceBelow(const World& w, float x, float y, float z, float depth) {
