@@ -50,7 +50,7 @@ public:
       if (n >= 7 && !testWeather) { testWeather = true; if (WeatherSystem* W = weatherOf(*s.level)) { std::string k = wk; if (k == "front") W->startFront("thunder"); else { W->set(k); W->rain = k == "clear" ? 0.f : 1.f; W->thunderK = k == "thunder" ? 1.f : 0.f; } } }
     }
     // the terrain memory budget (MB; 0 = none) and how far the chunks are meshed under it: the far land fills the rest
-    const int mb = s.app.settings.extra.value("terrainMemoryMB", 0);
+    const int mb = s.app.settings.extra.value("terrainMemoryMB", 2048);   // (2 GB by default: with none, a far view with 3D plants filled 4.5 GB and stalled)
     s.worldRenderer.budgetBytes = mb > 0 ? (size_t)mb << 20 : 0;
     lod.realR = s.worldRenderer.budgetR;
     lod.update(*s.level, s.world(), s.frame, *s.app.pool, dt, s.app.tiles);

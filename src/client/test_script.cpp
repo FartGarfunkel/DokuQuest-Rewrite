@@ -497,6 +497,7 @@ void runStep(App& a, const json& st) {
     DQ_LOG("test perf: %.1f ms/frame (%.0f fps) | chunks %zu | sections drawn %d of %d | mesh jobs %d | entities %zu",
            a.dt * 1000, 1.0 / std::max(1e-4, a.dt), s->world().chunks().size(), s->worldRenderer.drawnSections, s->worldRenderer.totalSections,
            s->worldRenderer.pendingJobs, s->level->entities().size());
+    DQ_LOG("test perf arena: %.0f MB in pages, %.0f MB in use, %zu free blocks", s->worldRenderer.arenaBytes / 1048576.0, s->worldRenderer.usedBytes / 1048576.0, s->worldRenderer.freeBlocks());
     if (st.value("items", false)) { std::map<std::string, int> n; for (auto& e : s->level->entities()) if (e && !e->removed && e->type == "item") n[(e->data.is_object() && e->data.contains("stack") ? e->data["stack"].value("id", std::string("?")) : std::string("?")) + strFormat(" y%d", displayY(ifloor(e->pos.y)) / 50 * 50)]++;
       for (auto& [k, c] : n) DQ_LOG("test perf item: %d %s", c, k.c_str()); }
   } else if (op == "shot") {

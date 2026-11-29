@@ -16,6 +16,7 @@
 #include "sim/physics.h"
 #include "sim/player.h"
 #include "common/fs.h"
+#include <map>
 #include <functional>
 #include <thread>
 #include <cstdio>
@@ -200,9 +201,64 @@ static int trace(const std::string& folder, vec3 at, float yaw, int ticks, Threa
   return 0;
 }
 
+// built floors round a point of a saved world (--survey <folder> --floors --at x z --r n): every open cell over a cube (a
+// dungeon's or a house's floor) with room over it; where the walk finds land in it (an invisible bump), what's round it
+static int floors(const std::string& folder, float ax, float az, int r, ThreadPool& pool, EventBus& bus) {
+  auto lv = Level::open(folder, &pool, &bus);
+  if (!lv) { printf("not a world: %s\n", folder.c_str()); return 1; }
+  World& w = lv->world();
+  const int B = dimBase(DIM_OVERWORLD);
+  if (!loadAround(w, vec3(ax, B + 70, az), r / 16 + 3)) { printf("the land did not load\n"); return 1; }
+  const Registry& R = reg();
+  int n = 0, bumps = 0; std::map<std::string, int> why;
+  for (int z = (int)az - r; z <= (int)az + r; z++) for (int x = (int)ax - r; x <= (int)ax + r; x++) for (int y = B + 1; y < B + 250; y++) {
+    const BlockId fl = w.getBlock(x, y - 1, z), here = w.getBlock(x, y, z), up = w.getBlock(x, y + 1, z);
+    if (!fl || !R.tSolid[fl] || w.getDens(x, y - 1, z) != LAND_CUBE) continue;   // (a built floor)
+    if ((here && R.tSolid[here]) || (up && R.tSolid[up]) || R.tLiquid[here]) continue;
+    n++;
+    const float top = landSurfaceBelow(w, x + 0.5f, y + 1.2f, z + 0.5f, 1.4f);
+    const bool in = landInsideAt(w, x + 0.5f, y + 0.3f, z + 0.5f);
+    if ((top > -INFINITY && top > y + 0.05f) || in) {
+      bumps++;
+      std::string k = R.block(here).key + " dens " + std::to_string((int)w.getDens(x, y, z));
+      for (int d = 0; d < 4; d++) { static const int DX4[4] = {1, -1, 0, 0}, DZ4[4] = {0, 0, 1, -1}; const int nx = x + DX4[d], nz = z + DZ4[d]; const i8 dn = w.getDens(nx, y, nz); if (landInside(dn)) k += " | beside: " + R.block(w.getBlock(nx, y, nz)).key + " " + std::to_string((int)dn); }
+      why[k]++;
+      if (bumps <= 10) printf("  bump at %d %d %d over %s: land top %.2f, inside %d; cell %s\n", x, y, z, R.block(fl).key.c_str(), top - y, (int)in, k.c_str());
+    }
+  }
+  printf("floors: %d open cells over built floors, %d with land in them\n", n, bumps);
+  {   // walking across built floors: on a flat floor the body should never rise (an invisible bump lifts it)
+    int walks = 0, rises = 0;
+    for (int z = (int)az - r; z <= (int)az + r; z += 2) for (int x = (int)ax - r; x <= (int)ax + r; x += 2) for (int y = B + 1; y < B + 250; y++) {
+      const BlockId fl = w.getBlock(x, y - 1, z), here = w.getBlock(x, y, z), up = w.getBlock(x, y + 1, z);
+      if (!fl || !R.tSolid[fl] || w.getDens(x, y - 1, z) != LAND_CUBE || (here && R.tSolid[here]) || (up && R.tSolid[up]) || R.tLiquid[here]) continue;
+      for (int d = 0; d < 4; d++) {
+        // (only along a run of flat floor two blocks on: the floor ahead is a cube at the same height, room over it)
+        static const int DX4[4] = {1, -1, 0, 0}, DZ4[4] = {0, 0, 1, -1};
+        bool flat = true;
+        for (int s = 1; s <= 2 && flat; s++) {
+          const int fx = x + DX4[d] * s, fz = z + DZ4[d] * s; const BlockId f2 = w.getBlock(fx, y - 1, fz), h2 = w.getBlock(fx, y, fz), u2 = w.getBlock(fx, y + 1, fz);
+          flat = f2 && R.tSolid[f2] && w.getDens(fx, y - 1, fz) == LAND_CUBE && !(h2 && R.tSolid[h2]) && !(u2 && R.tSolid[u2]) && !R.tLiquid[h2] && !w.getBlock(fx, y, fz);
+        }
+        if (!flat || w.getBlock(x, y, z)) continue;
+        walks++;
+        const float yaw = std::atan2(-(float)DX4[d], -(float)DZ4[d]);
+        Player* Q = spawnAt(*lv, vec3(x + 0.5f, y + 0.001f, z + 0.5f), yaw);
+        float hi = Q->pos.y; vec3 at = Q->pos;
+        for (int t = 0; t < 40; t++) { PlayerInput in; in.mz = -1; Q->move(w, in, 1 / 60.f, MoveOpts{}); if (Q->pos.y > hi) { hi = Q->pos.y; at = Q->pos; } if (glm::distance(vec2(Q->pos.x, Q->pos.z), vec2(x + 0.5f, z + 0.5f)) > 1.6f) break; }
+        Q->removed = true;
+        if (hi - (y + 0.001f) > 0.06f) { rises++; if (rises <= 10) printf("  walking %d from %d %d %d rose %.2f at %.2f %.2f %.2f\n", d, x, y, z, hi - y, at.x, at.y, at.z); }
+      }
+    }
+    printf("floors walked: %d runs, %d rose\n", walks, rises);
+  }
+  int shown = 0; for (auto& [k, c] : why) if (shown++ < 12) printf("   %d x %s\n", c, k.c_str());
+  return 0;
+}
+
 int main(int argc, char** argv) {
   std::string ud = (fs::temp_directory_path() / "dq-test-smooth-move").string(), surveyDir;
-  float ax = 0, az = 0; int r = 32; bool tr = false, lad = false; vec3 tAt(0); float tYaw = 0; int tTicks = 60;
+  float ax = 0, az = 0; int r = 32; bool tr = false, lad = false, flo = false; vec3 tAt(0); float tYaw = 0; int tTicks = 60;
   for (int i = 1; i < argc; i++) {
     const std::string a = argv[i];
     if (a == "--userdir" && i + 1 < argc) ud = argv[++i];
@@ -211,6 +267,7 @@ int main(int argc, char** argv) {
     else if (a == "--trace" && i + 4 < argc) { tr = true; tAt = vec3(std::stof(argv[i + 1]), std::stof(argv[i + 2]), std::stof(argv[i + 3])); tYaw = std::stof(argv[i + 4]); i += 4; }
     else if (a == "--ticks" && i + 1 < argc) tTicks = std::stoi(argv[++i]);
     else if (a == "--ladders") lad = true;
+    else if (a == "--floors") flo = true;
     else if (a == "--r" && i + 1 < argc) r = std::stoi(argv[++i]);
   }
   std::error_code ec;
@@ -219,6 +276,7 @@ int main(int argc, char** argv) {
   if (!initCore(co)) { printf("FAIL initCore\n"); return 1; }
   ThreadPool pool{4}; EventBus bus;
   if (!surveyDir.empty() && lad) return ladders(surveyDir, ax, az, r, pool, bus);
+  if (!surveyDir.empty() && flo) return floors(surveyDir, ax, az, r, pool, bus);
   if (!surveyDir.empty() && tr) return trace(surveyDir, tAt, tYaw, tTicks, pool, bus);
   if (!surveyDir.empty()) return survey(surveyDir, ax, az, r, pool, bus);
 

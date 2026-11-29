@@ -64,6 +64,7 @@ public:
   // stats
   int drawnSections = 0, totalSections = 0, pendingJobs = 0;
   size_t arenaBytes = 0, usedBytes = 0;
+  size_t freeBlocks() const { return freeList.size(); }
   // the terrain's memory budget (Options > Terrain memory; 0 = none): past it, the sections farthest out are let go and
   // the ring is drawn by the far land instead (render/distant.cpp), the meshed radius pulled in a chunk at a time; it
   // reaches back out as memory frees up

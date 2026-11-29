@@ -288,9 +288,11 @@ void WorldRenderer::addFree(u32 base, u32 n) {
 // ---------------------------------------------------------------- meshing
 bool WorldRenderer::wantDetail(const SectionKey& k, const vec3& cam) const {
   if (plantDetail == 0) return false;
-  if (plantDetail == 2) return true;
+  // (All: two and a half times as far as Near, not the whole view: past that a plant is a few pixels, and full 3D plants
+  // out to a far view were gigabytes of terrain memory and a meshing backlog that held the game up: seagrass alone 19M quads)
+  const float R = plantDetail == 2 ? PLANT_DETAIL_R * 2.5f : PLANT_DETAIL_R;
   float dx = k.cx * 16 + 8 - cam.x, dz = k.cz * 16 + 8 - cam.z;
-  return std::sqrt(dx * dx + dz * dz) < PLANT_DETAIL_R + 12;
+  return std::sqrt(dx * dx + dz * dz) < R + 12;
 }
 
 bool WorldRenderer::wanted(const SectionKey& k) const {

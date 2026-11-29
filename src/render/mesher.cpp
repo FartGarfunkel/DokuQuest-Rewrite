@@ -26,7 +26,7 @@ void meshTally(BlockId id, size_t verts) {
   const double now = nowSeconds(); if (now - g_tallyT < 5) return; g_tallyT = now;
   std::vector<std::pair<u64, BlockId>> v; for (auto& [k, n] : g_tally) v.push_back({n, k}); std::sort(v.rbegin(), v.rend());
   std::string s; for (size_t i = 0; i < v.size() && i < 12; i++) s += " " + reg().block(v[i].second).key + "=" + std::to_string(v[i].first / 4);
-  DQ_LOG("mesh tally (cutout quads):%s", s.c_str());
+  DQ_LOG("mesh tally (quads, all passes):%s", s.c_str());
 }
 bool fallenDrawnAt(BlockId id);   // render/fallen_layer.cpp
 
@@ -1074,7 +1074,7 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
     const BlockTraits& T = traits(id);
     static const bool tally = std::getenv("DQ_MESH_TALLY") != nullptr;   // (dev: which blocks make the cutout quads)
     const size_t cut0 = out.cutout.size();
-    struct TallyAt { const std::vector<ChunkVertex>& v; size_t n0; BlockId id; bool on; ~TallyAt() { if (on) meshTally(id, v.size() - n0); } } tallyAt{out.cutout, cut0, id, tally};
+    struct TallyAt { const MeshOutput& o; size_t n0; BlockId id; bool on; ~TallyAt() { if (on) meshTally(id, o.opaque.size() + o.cutout.size() + o.trans.size() - n0); } } tallyAt{out, out.opaque.size() + out.cutout.size() + out.trans.size(), id, tally};
     switch (rt) {
       case Render::Cube: case Render::Cutout: {
         if (in.smooth && landInside(in.dens[MeshInput::idx(x, y, z)])) { emitShoreSheet(c, out.trans, x, y, z); break; }   // a Smooth world's land: the land's surface (below), water laid over its shore
