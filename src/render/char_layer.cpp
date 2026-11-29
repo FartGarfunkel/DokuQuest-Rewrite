@@ -2,6 +2,7 @@
 #include <algorithm>
 // render/char_layer.cpp — players drawn as voxel characters (render/skins.js avatarDraws, game/anim.js,
 // game/capes.js, game/carried.js, game/charparts.js, render/gear3d.js gearDraws).
+#include "sim/land_physics.h"
 #include "ui/cinematic.h"
 #include "sim/attack_moves.h"
 #include "render/book_model.h"
@@ -686,13 +687,9 @@ void CharacterLayer::update(GameSession& s, double dt) {
           const vec3 right(c, 0, -sn), fwd(-sn, 0, -c);
           // walking, each foot where its stride puts it (the leg forward reaches for the next step)
           const float stride = std::sin(st.bob * 1.4f) * std::min(1.f, hs / 3.f) * 0.32f;
-          auto groundAt = [&](vec3 at) -> float {
-            thread_local std::vector<DBox> bx; bx.clear();
-            gatherBoxes(s.world(), at.x - 0.07, e->pos.y - 0.65, at.z - 0.07, at.x + 0.07, e->pos.y + 0.6, at.z + 0.07, bx);
-            float top = -0.6f;
-            for (auto& b : bx) if (b.y1 <= e->pos.y + 0.6 && (float)(b.y1 - e->pos.y) > top) top = (float)(b.y1 - e->pos.y);
-            return std::clamp(top, -0.6f, 0.6f);
-          };
+          // (the blocks' tops and, in a Smooth world, the land: sim/land_physics.h. With the blocks alone the land read as a
+          // pit under both feet, and the hips dropped 0.6 into it: sunk to the waist to everyone but yourself)
+          auto groundAt = [&](vec3 at) -> float { return landFootingAt(s.world(), at.x, e->pos.y, at.z); };
           st.footTL = groundAt(e->pos - right * 0.13f - fwd * stride); st.footTR = groundAt(e->pos + right * 0.13f + fwd * stride);
           static const bool dbg = std::getenv("DQ_FOOT_LOG") != nullptr;
           if (dbg) DQ_LOG("feet %s: L %.2f R %.2f", p->name.c_str(), st.footTL, st.footTR);
