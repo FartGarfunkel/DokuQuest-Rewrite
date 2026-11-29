@@ -640,7 +640,7 @@ float shoreAt(const MeshCtx& c, int x, int y, int z, int cx, int cz) {
 }
 // A Smooth world's foam at a corner of the water's surface (the corner in section coordinates; level: the water's height
 // in row y): along the waterline, where the land round the corner rises to the surface — full there, none where the land
-// under it all lies 0.3 of a block deep. (Counting the solid cells beside it, as the cube world does,
+// under it all lies 0.15 of a block deep. (Counting the solid cells beside it, as the cube world does,
 // whitened all the water laid over a gentle shore, and drew a line of foam out at the cells' edges.)
 static float smoothShoreFoam(const MeshCtx& c, int y, float level, int cx, int cz) {
   float top = -1.f;   // the highest land round the corner, in the row's units
@@ -657,7 +657,7 @@ static float smoothShoreFoam(const MeshCtx& c, int y, float level, int cx, int c
     }
     top = std::max(top, t);
   }
-  return std::clamp(1.f - (level - top) / 0.3f, 0.f, 1.f);
+  return std::clamp(1.f - (level - top) / 0.15f, 0.f, 1.f);   // (a thin line: 0.3 whitened all of a shallow pool)
 }
 
 void emitLiquid(MeshCtx& c, std::vector<ChunkVertex>& dst, BlockId id, int x, int y, int z, u8 meta) {
@@ -721,15 +721,20 @@ void emitLiquid(MeshCtx& c, std::vector<ChunkVertex>& dst, BlockId id, int x, in
       v[k] = {vec3(x + cc[0], y + hc, z + cc[2]), vec2(u, vv), sk, bl, shade, sway, lit};
     }
     c.quad(dst, v, tile, f, mat);
-    if (top || isPortal) { MV r[4] = {v[1], v[0], v[3], v[2]}; c.quad(dst, r, tile, f, mat); }   // visible from below / inside
+    // visible from below / inside. A Smooth world's water where it stops in the air (a pool's edge over a drop, a stream's
+    // end): its sides and underside too, or the water's edge vanished for someone who went under
+    if (top || isPortal || (c.in.smooth && water && !R.tOpaque[nb])) { MV r[4] = {v[1], v[0], v[3], v[2]}; c.quad(dst, r, tile, f, mat); }
   }
   c.tint = 0xFFFFFF; c.tintKind = 0; c.extraMat = 0;
 }
 
 // A Smooth world's shore: land beside the water can lie under its surface inside its own cell, so the water's surface is laid
 // over the land cell too; the land rising out of it, under the depth test, is the shoreline. The land cell's own section lays
-// it (once, however many sections' water touch it): over land touching surface water at a side or a corner, and over land one
-// further in while its top is still under the water's surface (a gentle beach).
+// it (once, however many sections' water touch it): over land touching surface water at a side or a corner. Its corners at
+// the water are the water's; a corner with no water at it stays level where the land there is up out of the water (the land
+// hides it: the waterline is where they cross), and goes down into the land where the land there is still under the water's
+// level, so the water ends in the ground at a waterline. (Left level it ended in the air at the cell's edge: over flat
+// ground just under the water's level, a straight edge of water and foam hanging over the grass.)
 void emitShoreSheet(MeshCtx& c, std::vector<ChunkVertex>& dst, int x, int y, int z) {
   const Registry& R = c.R;
   if (c.water(x, y + 1, z)) return;   // (under the water: its own cells draw it)
@@ -744,19 +749,22 @@ void emitShoreSheet(MeshCtx& c, std::vector<ChunkVertex>& dst, int x, int y, int
     return s / 4;
   };
   BlockId wid = 0; float level = -1;
-  for (int ring = 1; ring <= 2 && !wid; ring++)
-    for (int dz = -ring; dz <= ring; dz++) for (int dx = -ring; dx <= ring; dx++) {
-      if (std::max(std::abs(dx), std::abs(dz)) != ring || !surfaceWater(x + dx, z + dz)) continue;
-      const float l = levelOf(x + dx, z + dz);
-      if (l > level) { level = l; wid = c.at(x + dx, y, z + dz); }
-      if (ring == 2 && wid) {   // one further in: only while the land's top is under the water's surface
-        const i8 a = c.in.dens[MeshInput::idx(x, y, z)], b = c.inside(y + 1) ? c.in.dens[MeshInput::idx(x, y + 1, z)] : (i8)0;
-        if (b <= 0) { wid = 0; level = -1; continue; }
-        const float fa = std::clamp(landDecode(a), -1.f, 1.f), fb = std::clamp(landDecode(b), -1.f, 1.f);
-        if (0.5f + fa / (fa - fb) >= level - 0.01f) { wid = 0; level = -1; }
-      }
-    }
+  for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+    if ((!dx && !dz) || !surfaceWater(x + dx, z + dz)) continue;
+    const float l = levelOf(x + dx, z + dz);
+    if (l > level) { level = l; wid = c.at(x + dx, y, z + dz); }
+  }
   if (!wid) return;
+  // the land's top in a column, over the row's floor (-0.5 .. 1.5: from the row under to the row over)
+  auto colTop = [&](int ax, int az) {
+    auto D = [&](int ay) { return c.inside(ay) ? c.in.dens[MeshInput::idx(ax, ay, az)] : LAND_OPEN; };
+    auto cross = [](i8 in, i8 out) { const float fa = std::clamp(landDecode(in), -1.f, 1.f), fb = std::clamp(landDecode(out), -1.f, 1.f); return fa / (fa - fb); };
+    const i8 a = D(y), up = D(y + 1);
+    if (a == LAND_CUBE) return up == LAND_CUBE || landInside(up) ? 1.5f : 1.f;
+    if (landInside(a)) return up == LAND_CUBE || landInside(up) ? 1.5f : 0.5f + cross(a, up);
+    const i8 dn = D(y - 1);
+    return dn == LAND_CUBE ? 0.f : landInside(dn) ? -0.5f + cross(dn, a) : -0.5f;
+  };
   const int tile = R.block(wid).faces[0];
   const u8 mat = Mat::NoRelief | Mat::Liquid | Mat::Translucent;
   c.tint = c.cornerTint((float)x + 1, (float)z + 1, 2); c.tintKind = Tint::Water; c.extraMat = Mat::TintAll;
@@ -765,7 +773,14 @@ void emitShoreSheet(MeshCtx& c, std::vector<ChunkVertex>& dst, int x, int y, int
   const float sk = (float)(max3u(L.s[0], L.s[1], L.s[2]) >> 4), bl = (float)(max3u(L.b[0], L.b[1], L.b[2]) >> 4);
   const FaceDef& F = FACES[2];
   MV v[4];
-  for (int k = 0; k < 4; k++) { const int* cc = F.c[k]; v[k] = {vec3(x + cc[0], y + level, z + cc[2]), vec2((float)cc[0], (float)cc[2]), sk, bl, smoothShoreFoam(c, y, level, x + cc[0], z + cc[2]), (u8)32, lit}; }   // (foam along the waterline only)
+  for (int k = 0; k < 4; k++) {
+    const int* cc = F.c[k]; const int cx = x + cc[0], cz = z + cc[2];
+    bool atWater = false; float land = 0;
+    for (int dz = -1; dz <= 0; dz++) for (int dx = -1; dx <= 0; dx++) { atWater = atWater || surfaceWater(cx + dx, cz + dz); land += colTop(cx + dx, cz + dz) * 0.25f; }
+    const float h = atWater ? level : std::min(level, land - 0.08f);
+    const float foam = atWater ? smoothShoreFoam(c, y, level, cx, cz) : 1.f;   // (foam along the waterline only)
+    v[k] = {vec3(cx, y + h, cz), vec2((float)cc[0], (float)cc[2]), sk, bl, foam, (u8)(atWater ? 32 : 0), lit};
+  }
   c.quad(dst, v, tile, 2, mat);
   MV r[4] = {v[1], v[0], v[3], v[2]}; c.quad(dst, r, tile, 2, mat);
   c.tint = 0xFFFFFF; c.tintKind = 0; c.extraMat = 0;
