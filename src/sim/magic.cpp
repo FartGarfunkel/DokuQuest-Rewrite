@@ -1,7 +1,10 @@
 // sim/magic.cpp — mana, learning and choosing spells, the Alteration spells at work, the damage hooks, item
 // uses, creature statuses, summons' time running out, brewing stands; the MagicSystem that runs them.
 // (game/magic.js, arcana.js, spellcraft.js, paths.js schools, brewing.js, monsters.js venom, stable.js spirits)
+#include "sim/gear_model.h"
 #include "sim/magic.h"
+#include "sim/progression.h"
+#include "sim/balance.h"
 #include "world/shapes.h"
 #include "sim/blockfx.h"
 #include "sim/spell_items.h"
@@ -73,9 +76,11 @@ float manaRegen(const Player& p) {
   const ItemStack& h = const_cast<Player&>(p).held();
   if (const json* st = heldStaff(p)) r += st->value("regen", 0.f);
   r += 0.3f * enchLv(h, "flow");                                         // enchanting.js Mana Flow
+  if (p.sneaking && glm::length(vec2(p.vel.x, p.vel.z)) < 0.15f && hasPerk(p, "magic", prog::PERK_EARLY)) r *= bal::PERK_MEDITATION;   // Meditation: crouched and still
   if (hasPerk(p, "magic", 30)) r *= 1.25f;                                // rpg.js Mana Flow perk
   if (hasEffect(p, "clarity")) r *= 1.8f + 0.4f * effectLevel(p, "clarity");   // arcana.js Clarity
   if (hasTal(p, "flow")) r *= 1.5f;
+  r *= burdenManaRegen(p);   // (armour weighs on the weave: sim/gear_model.h)
   r *= (1 + treeAttrPct(p, "mana_regen") + treeAttr(p, "mana_regen") * 0.1f) * manaRegenFactor(p);   // paths.js Archmage's Flow; Intelligence
   return r;
 }
@@ -205,9 +210,12 @@ float magicIncomingDamage(Level& lv, Player& p, float amount, json& src) {
   if (!bypass) {
     if (hasTal(p, "shieldwall") && !bypassArmor) amount *= 0.92f;
     if (hasTal(p, "ironwill") && src.contains("attacker") && src.value("knock", 1.f) != 0) src["knock"] = src.value("knock", 5.f) * 0.5f;
-    if (hasTal(p, "shield") && m.mana > 0) { float part = amount / 3, cost = std::min(m.mana, part); m.mana -= cost; amount -= cost; }
+    // (the Mage's Mana Shield and the trees' mana_shield: that share of the harm is paid in mana while there is any)
+    if (const float share = std::min(0.6f, (hasTal(p, "shield") ? 1 / 3.f : 0.f) + talent(p, "mana_shield")); share > 0 && m.mana > 0) { float part = amount * share, cost = std::min(m.mana, part); m.mana -= cost; amount -= cost; }
   }
   // rpg.js: Surefooted, Thick Skin
+  if (t == "fall" && amount <= bal::PERK_SURE_STEP && hasPerk(p, "exploring", prog::PERK_EARLY)) amount = 0;   // Sure Step
+  if (t == "fall") amount *= 1 - talent(p, "fall_soft");   // (the trees)
   if (t == "fall" && hasPerk(p, "exploring", 60)) amount = std::floor(amount * 0.67f * 2) / 2;
   if (amount > 0 && amount <= 2 && hasPerk(p, "defence", 30) && t != "fall" && t != "void") amount = std::max(0.5f, amount - 0.5f);
   src["_raw"] = amount;   // fairplay.js: a fifth always gets through (of what the ward lets past)
@@ -247,7 +255,7 @@ void afterPlayerHurt(Level& lv, Player& p, float took, const json& src) {
   std::string t = src.value("type", "");
   bool worn = false; for (auto& s : p.armor) worn |= !s.empty();
   if (worn && t != "fall" && t != "void" && t != "drown" && t != "starve") {   // skills.js: only a blow that lands teaches
-    skillGain(lv, p, "defence", std::round(took * 3));
+    skillGain(lv, p, "defence", std::round(took * bal::DEFENCE_XP_PER_HARM));
     for (auto& s : p.armor) if (!s.empty()) gearGain(lv, p, s, std::ceil(took));
   }
   Entity* a = src.contains("attacker") && src["attacker"].is_number() ? lv.entity(src["attacker"].get<u32>()) : nullptr;
@@ -265,6 +273,7 @@ float magicOutgoingDamage(Level& lv, Player& p, float amount, const json& src) {
   if (amount <= 0 || (t != "magic" && t != "spell")) return amount;
   std::string el = src.value("element", "");
   if (hasTal(p, "focus") && (el == "fire" || el == "frost")) amount *= 1.15f;
+  if (const float sc = talent(p, "spell_crit"); sc > 0 && rnd() < sc) { amount *= bal::SPELL_CRIT_MUL; lv.fx->particles("text", p.pos + vec3(0, 2.1f, 0), 1, json{{"text", "Surge!"}, {"col", "#ffd070"}}); }
   if (hasTal(p, "overload") && rnd() < 0.15) { amount *= 2; lv.fx->particles("text", p.pos + vec3(0, 2.1f, 0), 1, json{{"text", "Overload!"}, {"col", "#c8a0ff"}}); }
   return amount;
 }

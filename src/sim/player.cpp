@@ -1,5 +1,6 @@
 // sim/player.cpp — port of game/player.js (Player.move, climbStep, health, XP, save) and
 // game/movement.js (ledge shimmy, coyote time, jump buffering).
+#include "sim/progression.h"
 #include "sim/player.h"
 #include "sim/skilltree.h"
 #include "sim/land_physics.h"
@@ -17,7 +18,7 @@ Player::Player() {
   type = "player"; w = PLAYER_W; h = PLAYER_H; hp = maxHp = 20;
   inv.resize(INV_MAIN); armor.resize(INV_ARMOR); offhand.resize(INV_OFFHAND);
   back.resize(1); shield.resize(1); hook.resize(1); charm.resize(1); cape.resize(1); quiver.resize(1); ender.resize(INV_ENDER);
-  stats = {{"blocksMined", 0}, {"mobsKilled", 0}, {"bossesKilled", 0}, {"deaths", 0}};
+  stats = {{"blocksMined", 0}, {"mobsKilled", 0}, {"bossesKilled", 0}, {"deaths", 0}, {"rpgv", prog::RPG_VERSION}};
 }
 
 float armSwingRate(const std::string& id, bool digging) {
@@ -383,7 +384,11 @@ void Player::load(const json& j) {
   else if (j.contains("spawnPoint") && j["spawnPoint"].is_array()) spawnPoint = {j["spawnPoint"][0], j["spawnPoint"][1], j["spawnPoint"][2]};
   spawnRealm = j.value("spawnRealm", 0);
   pocketReturn = j.value("pocketReturn", json());
-  if (j.contains("stats") && j["stats"].is_object()) for (auto& [k, v] : j["stats"].items()) stats[k] = v;
+  if (j.contains("stats") && j["stats"].is_object()) {
+    for (auto& [k, v] : j["stats"].items()) stats[k] = v;
+    // a save from before the long road was re-paced: its skills onto our curve, what it learnt kept (sim/progression.h)
+    if (!j["stats"].contains("rpgv")) { stats.erase("rpgv"); progressionMigrate(*this); }
+  }
   carrying = j.value("carrying", json());
   grave = j.value("grave", json());
   if (!grave.is_object() && stats.contains("grave") && stats["grave"].is_object()) grave = stats["grave"];   // (sim/corpse.cpp keeps the two the same)

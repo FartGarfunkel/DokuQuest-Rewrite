@@ -61,6 +61,7 @@ static void exploreTick(Level& lv, Player& p, MagicState& m, double dt) {
   E["at"] = {p.pos.x, p.pos.y, p.pos.z, dim};
   int steps = (int)std::floor(E.value("walked", 0.0) / 64);
   if (steps > 0) { E["walked"] = E.value("walked", 0.0) - steps * 64; xp += steps * 4; st["walkedKm"] = st.value("walkedKm", 0.0) + steps * 0.064; }
+  if (xp >= 60) perkOnDiscovery(lv, p);   // (Second Sight: a place, a land or a world found, not the miles walked)
   if (xp > 0) skillGain(lv, p, "exploring", xp);
 }
 

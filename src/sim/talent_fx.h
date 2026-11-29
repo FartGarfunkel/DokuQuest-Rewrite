@@ -9,6 +9,8 @@ namespace dq {
 
 // `roll` < 0: each chance rolled on its own; 0..1: that roll for all of them (tests: 0 = every chance there comes up)
 void talentOnHit(Level& lv, Player& p, Entity& foe, float dealt, double roll = -1);
+// a hostile creature you brought down: what the trees give for it (kill_heal, kill_stamina, kill_mana)
+void talentOnKill(Level& lv, Player& p);
 // a creature's bleeding (Entity::data "bleedT"): ticks through armour while it lasts (sim/creature.cpp)
 float bleedLeft(const Entity& e);
 

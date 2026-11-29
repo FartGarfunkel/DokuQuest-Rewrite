@@ -463,14 +463,18 @@ void tickMelee(Level& lv, Player& p, float dt, const PlayerInput& in, bool allow
     }
   }
   if ((int)p.atkHit.size() < (int)m.strikes) {
-    for (auto& e : lv.entities()) {
+    // (a list of our own: a blow that lands spawns things — drops, a body — and the level's list growing under the loop
+    // left it reading freed memory: a crash now and then in the melee test, and in play)
+    std::vector<Entity*> candidates; candidates.reserve(lv.entities().size());
+    for (auto& up : lv.entities()) candidates.push_back(up.get());
+    for (Entity* e : candidates) {
       if ((int)p.atkHit.size() >= (int)m.strikes) break;
       if (e->removed || e->id == p.id || e->realm != p.realm || e->hp <= 0 || (!isMob(*e) && !e->isPlayer())) continue;
       if (std::find(p.atkHit.begin(), p.atkHit.end(), e->id) != p.atkHit.end()) continue;
       vec3 ep = e->pos;
       const float reach = sore ? m.reach * 0.35f : m.reach;
       const bool left = p.atkOff;
-      if (auto* hitP = dynamic_cast<Player*>(e.get())) {
+      if (auto* hitP = dynamic_cast<Player*>(e)) {
         ShieldBox guard;
         if (hitP->blockT > 0 && playerGuardBox(*hitP, guard) &&
             bladeSweepHitsShield(p.atkMove, t0, p.atkT, p.pos, p.atkYaw, p.atkPitch, guard, reach, left)) {

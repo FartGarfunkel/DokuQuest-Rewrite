@@ -220,6 +220,9 @@ int main(int argc, char** argv) {
   printf("[movement]\n");
   {
     const float hpBefore = r.p->hp;
+    // (an unhurt walker: the ghoul of the melee test now and then lands a 4-point blow, and a hurt leg limps for 14 s,
+    // which failed the walking and sprinting speeds below about one run in three)
+    r.p->data.erase("hurtLimbT"); r.p->data.erase("hurtLeg"); r.p->data.erase("hurtArm");
     r.put(0.5f, Y + 5.5f, 0.5f);
     r.step(1.5);
     CHECK(r.p->onGround && std::fabs(r.p->pos.y - Y) < 1e-3f, "falls and lands on the floor (y=%.3f)", r.p->pos.y);

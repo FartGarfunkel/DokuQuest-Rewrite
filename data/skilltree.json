@@ -3,7 +3,11 @@
     "warrior": {
       "name": "Knight",
       "limits": {
-        "Keystone": 1
+        "Keystone": [
+          0,
+          20,
+          32
+        ]
       },
       "nodes": [
         {
@@ -125,7 +129,8 @@
           ],
           "links": [
             "w_might3",
-            "w_might5"
+            "w_might5",
+            "w_might_s1"
           ],
           "one": [],
           "tags": [],
@@ -175,7 +180,8 @@
             }
           ],
           "links": [
-            "w_might5"
+            "w_might5",
+            "w_might7"
           ],
           "one": [],
           "tags": [
@@ -274,7 +280,8 @@
           ],
           "links": [
             "w_guard3",
-            "w_guard5"
+            "w_guard5",
+            "w_guard_s1"
           ],
           "one": [],
           "tags": [],
@@ -324,7 +331,8 @@
             }
           ],
           "links": [
-            "w_guard5"
+            "w_guard5",
+            "w_guard7"
           ],
           "one": [],
           "tags": [
@@ -418,7 +426,8 @@
           ],
           "links": [
             "w_wound3",
-            "w_wound5"
+            "w_wound5",
+            "w_wound_s1"
           ],
           "one": [],
           "tags": [],
@@ -468,11 +477,545 @@
             }
           ],
           "links": [
-            "w_wound5"
+            "w_wound5",
+            "w_wound7"
           ],
           "one": [],
           "tags": [
             "Keystone"
+          ],
+          "start": false,
+          "col": "a03030"
+        },
+        {
+          "id": "w_might_s1",
+          "title": "Finish It",
+          "desc": "Foes on their last legs take harder blows.",
+          "x": 280.0,
+          "y": -224.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "execute",
+              "v": 0.1,
+              "op": 1
+            }
+          ],
+          "links": [
+            "w_might4",
+            "w_might_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "c45c26"
+        },
+        {
+          "id": "w_might_s2",
+          "title": "Heavy Arm",
+          "desc": "Your blows shove and shake a stance.",
+          "x": 336.0,
+          "y": -224.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "knockback",
+              "v": 0.1,
+              "op": 1
+            },
+            {
+              "attr": "posture_damage",
+              "v": 0.08,
+              "op": 1
+            }
+          ],
+          "links": [
+            "w_might_s1",
+            "w_might_s3"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "c45c26"
+        },
+        {
+          "id": "w_might_s3",
+          "title": "Headsman",
+          "desc": "The last blow is the hardest one.",
+          "x": 392.0,
+          "y": -224.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "execute",
+              "v": 0.15,
+              "op": 1
+            },
+            {
+              "attr": "crit_damage",
+              "v": 0.1,
+              "op": 1
+            }
+          ],
+          "links": [
+            "w_might_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "c45c26"
+        },
+        {
+          "id": "w_might7",
+          "title": "Opening Blow",
+          "desc": "The first blow on an unhurt foe hits harder.",
+          "x": 392.0,
+          "y": -392.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "first_strike",
+              "v": 0.12,
+              "op": 1
+            }
+          ],
+          "links": [
+            "w_might6",
+            "w_might8"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "c45c26"
+        },
+        {
+          "id": "w_might8",
+          "title": "Long Swing",
+          "desc": "The next swing comes sooner still.",
+          "x": 448.0,
+          "y": -448.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "attack_speed",
+              "v": 0.06,
+              "op": 1
+            }
+          ],
+          "links": [
+            "w_might7",
+            "w_might9"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "c45c26"
+        },
+        {
+          "id": "w_might9",
+          "title": "Sunder",
+          "desc": "Armour splits under your blows.",
+          "x": 504.0,
+          "y": -504.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "armor_pierce",
+              "v": 0.1,
+              "op": 1
+            },
+            {
+              "attr": "damage",
+              "v": 0.06,
+              "op": 1
+            }
+          ],
+          "links": [
+            "w_might8",
+            "w_might10"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "c45c26"
+        },
+        {
+          "id": "w_might10",
+          "title": "Warbringer",
+          "desc": "Every foe felled gives you breath for the next, and your blows hit harder.",
+          "x": 560.0,
+          "y": -560.0,
+          "size": 2,
+          "bonus": [
+            {
+              "attr": "damage",
+              "v": 0.1,
+              "op": 1
+            },
+            {
+              "attr": "kill_stamina",
+              "v": 10.0,
+              "op": 0
+            }
+          ],
+          "links": [
+            "w_might9"
+          ],
+          "one": [],
+          "tags": [
+            "Mastery"
+          ],
+          "start": false,
+          "col": "c45c26"
+        },
+        {
+          "id": "w_guard_s1",
+          "title": "Shield Arm",
+          "desc": "A raised guard lets less of a blow through.",
+          "x": 42.0,
+          "y": -280.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "guard",
+              "v": 0.1,
+              "op": 1
+            }
+          ],
+          "links": [
+            "w_guard4",
+            "w_guard_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "6a8ad0"
+        },
+        {
+          "id": "w_guard_s2",
+          "title": "Quick Guard",
+          "desc": "The moment for a parry lasts longer.",
+          "x": 84.0,
+          "y": -322.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "parry",
+              "v": 0.15,
+              "op": 1
+            }
+          ],
+          "links": [
+            "w_guard_s1",
+            "w_guard_s3"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "6a8ad0"
+        },
+        {
+          "id": "w_guard_s3",
+          "title": "Wall",
+          "desc": "Little gets through your guard, and less moves you.",
+          "x": 126.0,
+          "y": -364.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "guard",
+              "v": 0.12,
+              "op": 1
+            },
+            {
+              "attr": "knock_resist",
+              "v": 0.1,
+              "op": 1
+            }
+          ],
+          "links": [
+            "w_guard_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "6a8ad0"
+        },
+        {
+          "id": "w_guard7",
+          "title": "Worn Plate",
+          "desc": "Armour weighs on you less.",
+          "x": 0.0,
+          "y": -392.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "burden",
+              "v": 0.15,
+              "op": 1
+            }
+          ],
+          "links": [
+            "w_guard6",
+            "w_guard8"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "6a8ad0"
+        },
+        {
+          "id": "w_guard8",
+          "title": "Deep Chest",
+          "desc": "More health to lose.",
+          "x": 0.0,
+          "y": -448.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "health",
+              "v": 6.0,
+              "op": 0
+            }
+          ],
+          "links": [
+            "w_guard7",
+            "w_guard9"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "6a8ad0"
+        },
+        {
+          "id": "w_guard9",
+          "title": "Mending Flesh",
+          "desc": "Your wounds close faster on their own, and healing does more.",
+          "x": 0.0,
+          "y": -504.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "regen",
+              "v": 0.25,
+              "op": 1
+            },
+            {
+              "attr": "heal_received",
+              "v": 0.08,
+              "op": 1
+            }
+          ],
+          "links": [
+            "w_guard8",
+            "w_guard10"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "6a8ad0"
+        },
+        {
+          "id": "w_guard10",
+          "title": "Iron Keep",
+          "desc": "Plate sits on you like a coat, and turns more aside.",
+          "x": 0.0,
+          "y": -560.0,
+          "size": 2,
+          "bonus": [
+            {
+              "attr": "burden",
+              "v": 0.2,
+              "op": 1
+            },
+            {
+              "attr": "armor",
+              "v": 2.0,
+              "op": 0
+            }
+          ],
+          "links": [
+            "w_guard9"
+          ],
+          "one": [],
+          "tags": [
+            "Mastery"
+          ],
+          "start": false,
+          "col": "6a8ad0"
+        },
+        {
+          "id": "w_wound_s1",
+          "title": "Red Harvest",
+          "desc": "A foe felled gives a little health back.",
+          "x": -280.0,
+          "y": -224.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "kill_heal",
+              "v": 1.0,
+              "op": 0
+            }
+          ],
+          "links": [
+            "w_wound4",
+            "w_wound_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "a03030"
+        },
+        {
+          "id": "w_wound_s2",
+          "title": "Thick Blood",
+          "desc": "More of you to bleed.",
+          "x": -336.0,
+          "y": -224.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "health",
+              "v": 0.06,
+              "op": 1
+            }
+          ],
+          "links": [
+            "w_wound_s1",
+            "w_wound_s3"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "a03030"
+        },
+        {
+          "id": "w_wound_s3",
+          "title": "Reaver",
+          "desc": "Each kill feeds you, and your blade opens wounds.",
+          "x": -392.0,
+          "y": -224.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "kill_heal",
+              "v": 2.0,
+              "op": 0
+            },
+            {
+              "attr": "bleed_chance",
+              "v": 0.08,
+              "op": 1
+            }
+          ],
+          "links": [
+            "w_wound_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "a03030"
+        },
+        {
+          "id": "w_wound7",
+          "title": "Bloodied",
+          "desc": "Hurt, you hit harder.",
+          "x": -392.0,
+          "y": -392.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "rage",
+              "v": 0.1,
+              "op": 1
+            }
+          ],
+          "links": [
+            "w_wound6",
+            "w_wound8"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "a03030"
+        },
+        {
+          "id": "w_wound8",
+          "title": "Hard to Kill",
+          "desc": "A little less of everything reaches you.",
+          "x": -448.0,
+          "y": -448.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "damage_reduction",
+              "v": 0.05,
+              "op": 1
+            }
+          ],
+          "links": [
+            "w_wound7",
+            "w_wound9"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "a03030"
+        },
+        {
+          "id": "w_wound9",
+          "title": "Blood Price",
+          "desc": "Your blows give health back and find the weak place more often.",
+          "x": -504.0,
+          "y": -504.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "lifesteal",
+              "v": 0.04,
+              "op": 1
+            },
+            {
+              "attr": "crit_chance",
+              "v": 0.04,
+              "op": 1
+            }
+          ],
+          "links": [
+            "w_wound8",
+            "w_wound10"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "a03030"
+        },
+        {
+          "id": "w_wound10",
+          "title": "Deathless",
+          "desc": "Your wounds close fast, and the nearer death the harder you hit.",
+          "x": -560.0,
+          "y": -560.0,
+          "size": 2,
+          "bonus": [
+            {
+              "attr": "regen",
+              "v": 0.5,
+              "op": 1
+            },
+            {
+              "attr": "rage",
+              "v": 0.15,
+              "op": 1
+            }
+          ],
+          "links": [
+            "w_wound9"
+          ],
+          "one": [],
+          "tags": [
+            "Mastery"
           ],
           "start": false,
           "col": "a03030"
@@ -482,7 +1025,11 @@
     "ranger": {
       "name": "Ranger",
       "limits": {
-        "Keystone": 1
+        "Keystone": [
+          0,
+          20,
+          32
+        ]
       },
       "nodes": [
         {
@@ -599,7 +1146,8 @@
           ],
           "links": [
             "r_shot3",
-            "r_shot5"
+            "r_shot5",
+            "r_shot_s1"
           ],
           "one": [],
           "tags": [],
@@ -649,7 +1197,8 @@
             }
           ],
           "links": [
-            "r_shot5"
+            "r_shot5",
+            "r_shot7"
           ],
           "one": [],
           "tags": [
@@ -748,7 +1297,8 @@
           ],
           "links": [
             "r_hunt3",
-            "r_hunt5"
+            "r_hunt5",
+            "r_hunt_s1"
           ],
           "one": [],
           "tags": [],
@@ -798,7 +1348,8 @@
             }
           ],
           "links": [
-            "r_hunt5"
+            "r_hunt5",
+            "r_hunt7"
           ],
           "one": [],
           "tags": [
@@ -897,7 +1448,8 @@
           ],
           "links": [
             "r_gift3",
-            "r_gift5"
+            "r_gift5",
+            "r_gift_s1"
           ],
           "one": [],
           "tags": [],
@@ -947,11 +1499,545 @@
             }
           ],
           "links": [
-            "r_gift5"
+            "r_gift5",
+            "r_gift7"
           ],
           "one": [],
           "tags": [
             "Keystone"
+          ],
+          "start": false,
+          "col": "6ab04a"
+        },
+        {
+          "id": "r_shot_s1",
+          "title": "Long Sight",
+          "desc": "Arrows from far off hit harder.",
+          "x": 280.0,
+          "y": -224.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "far_shot",
+              "v": 0.1,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_shot4",
+            "r_shot_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "4a8a50"
+        },
+        {
+          "id": "r_shot_s2",
+          "title": "Fletcher",
+          "desc": "Arrows fly a little faster and hit a little harder.",
+          "x": 336.0,
+          "y": -224.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "arrow_speed",
+              "v": 0.06,
+              "op": 1
+            },
+            {
+              "attr": "arrow_damage",
+              "v": 0.04,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_shot_s1",
+            "r_shot_s3"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "4a8a50"
+        },
+        {
+          "id": "r_shot_s3",
+          "title": "Marksman",
+          "desc": "The long shot is your shot.",
+          "x": 392.0,
+          "y": -224.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "far_shot",
+              "v": 0.15,
+              "op": 1
+            },
+            {
+              "attr": "crit_chance",
+              "v": 0.05,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_shot_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "4a8a50"
+        },
+        {
+          "id": "r_shot7",
+          "title": "First Arrow",
+          "desc": "An arrow into an unhurt foe hits harder.",
+          "x": 392.0,
+          "y": -392.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "first_strike",
+              "v": 0.15,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_shot6",
+            "r_shot8"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "4a8a50"
+        },
+        {
+          "id": "r_shot8",
+          "title": "Deep Quiver",
+          "desc": "More arrows are still yours after the shot.",
+          "x": 448.0,
+          "y": -448.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "arrow_return",
+              "v": 0.1,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_shot7",
+            "r_shot9"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "4a8a50"
+        },
+        {
+          "id": "r_shot9",
+          "title": "Hail",
+          "desc": "A second arrow more often, and the string comes back sooner.",
+          "x": 504.0,
+          "y": -504.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "multishot",
+              "v": 0.1,
+              "op": 1
+            },
+            {
+              "attr": "draw_speed",
+              "v": 0.08,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_shot8",
+            "r_shot10"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "4a8a50"
+        },
+        {
+          "id": "r_shot10",
+          "title": "Storm of Shafts",
+          "desc": "Every foe felled gives you breath for the next, and arrows hit harder.",
+          "x": 560.0,
+          "y": -560.0,
+          "size": 2,
+          "bonus": [
+            {
+              "attr": "arrow_damage",
+              "v": 0.15,
+              "op": 1
+            },
+            {
+              "attr": "kill_stamina",
+              "v": 10.0,
+              "op": 0
+            }
+          ],
+          "links": [
+            "r_shot9"
+          ],
+          "one": [],
+          "tags": [
+            "Mastery"
+          ],
+          "start": false,
+          "col": "4a8a50"
+        },
+        {
+          "id": "r_hunt_s1",
+          "title": "Soft Landing",
+          "desc": "Falls hurt less.",
+          "x": 42.0,
+          "y": -280.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "fall_soft",
+              "v": 0.25,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_hunt4",
+            "r_hunt_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "8a6a3a"
+        },
+        {
+          "id": "r_hunt_s2",
+          "title": "Tumble",
+          "desc": "A roll costs less stamina.",
+          "x": 84.0,
+          "y": -322.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "roll_cost",
+              "v": 0.12,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_hunt_s1",
+            "r_hunt_s3"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "8a6a3a"
+        },
+        {
+          "id": "r_hunt_s3",
+          "title": "Windrunner",
+          "desc": "Quicker on your feet, and your breath comes back sooner.",
+          "x": 126.0,
+          "y": -364.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "speed",
+              "v": 0.04,
+              "op": 1
+            },
+            {
+              "attr": "stamina_regen",
+              "v": 0.12,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_hunt_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "8a6a3a"
+        },
+        {
+          "id": "r_hunt7",
+          "title": "Ambush",
+          "desc": "Sneaking, your blows and arrows hit harder.",
+          "x": 0.0,
+          "y": -392.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "backstab",
+              "v": 0.15,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_hunt6",
+            "r_hunt8"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "8a6a3a"
+        },
+        {
+          "id": "r_hunt8",
+          "title": "Deep Lungs",
+          "desc": "More stamina to spend.",
+          "x": 0.0,
+          "y": -448.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "stamina",
+              "v": 12.0,
+              "op": 0
+            }
+          ],
+          "links": [
+            "r_hunt7",
+            "r_hunt9"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "8a6a3a"
+        },
+        {
+          "id": "r_hunt9",
+          "title": "Unseen",
+          "desc": "Harder to notice, and the first hit on an unhurt foe is worse for it.",
+          "x": 0.0,
+          "y": -504.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "stealth",
+              "v": 0.1,
+              "op": 1
+            },
+            {
+              "attr": "first_strike",
+              "v": 0.1,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_hunt8",
+            "r_hunt10"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "8a6a3a"
+        },
+        {
+          "id": "r_hunt10",
+          "title": "Wild Heart",
+          "desc": "You learn Haste, and your breath comes back sooner.",
+          "x": 0.0,
+          "y": -560.0,
+          "size": 2,
+          "bonus": [
+            {
+              "attr": "grant_spell.haste",
+              "v": 1.0,
+              "op": 0
+            },
+            {
+              "attr": "stamina_regen",
+              "v": 0.15,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_hunt9"
+          ],
+          "one": [],
+          "tags": [
+            "Mastery"
+          ],
+          "start": false,
+          "col": "8a6a3a"
+        },
+        {
+          "id": "r_gift_s1",
+          "title": "Angler",
+          "desc": "The water gives up better things.",
+          "x": -280.0,
+          "y": -224.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "fishing",
+              "v": 0.15,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_gift4",
+            "r_gift_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "6ab04a"
+        },
+        {
+          "id": "r_gift_s2",
+          "title": "Hardy",
+          "desc": "Your wounds close faster on their own.",
+          "x": -336.0,
+          "y": -224.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "regen",
+              "v": 0.2,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_gift_s1",
+            "r_gift_s3"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "6ab04a"
+        },
+        {
+          "id": "r_gift_s3",
+          "title": "Beast Kin",
+          "desc": "Your called allies hit harder, and healing does more for you.",
+          "x": -392.0,
+          "y": -224.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "summon_damage",
+              "v": 0.15,
+              "op": 1
+            },
+            {
+              "attr": "heal_received",
+              "v": 0.08,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_gift_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "6ab04a"
+        },
+        {
+          "id": "r_gift7",
+          "title": "Keen Student",
+          "desc": "You learn a little faster.",
+          "x": -392.0,
+          "y": -392.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "xp_gain",
+              "v": 0.08,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_gift6",
+            "r_gift8"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "6ab04a"
+        },
+        {
+          "id": "r_gift8",
+          "title": "Lucky Find",
+          "desc": "A kill sometimes drops its loot twice.",
+          "x": -448.0,
+          "y": -448.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "loot_double",
+              "v": 0.08,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_gift7",
+            "r_gift9"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "6ab04a"
+        },
+        {
+          "id": "r_gift9",
+          "title": "Herbalist",
+          "desc": "Good potions last longer on you and healing does more.",
+          "x": -504.0,
+          "y": -504.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "effect_duration",
+              "v": 0.12,
+              "op": 1
+            },
+            {
+              "attr": "heal_received",
+              "v": 0.1,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_gift8",
+            "r_gift10"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "6ab04a"
+        },
+        {
+          "id": "r_gift10",
+          "title": "Call of the Wild",
+          "desc": "You learn to call a spirit wolf, and your allies hit harder.",
+          "x": -560.0,
+          "y": -560.0,
+          "size": 2,
+          "bonus": [
+            {
+              "attr": "grant_spell.familiar",
+              "v": 1.0,
+              "op": 0
+            },
+            {
+              "attr": "summon_damage",
+              "v": 0.2,
+              "op": 1
+            }
+          ],
+          "links": [
+            "r_gift9"
+          ],
+          "one": [],
+          "tags": [
+            "Mastery"
           ],
           "start": false,
           "col": "6ab04a"
@@ -961,7 +2047,11 @@
     "rogue": {
       "name": "Rogue",
       "limits": {
-        "Keystone": 1
+        "Keystone": [
+          0,
+          20,
+          32
+        ]
       },
       "nodes": [
         {
@@ -1078,7 +2168,8 @@
           ],
           "links": [
             "g_edge3",
-            "g_edge5"
+            "g_edge5",
+            "g_edge_s1"
           ],
           "one": [],
           "tags": [],
@@ -1133,7 +2224,8 @@
             }
           ],
           "links": [
-            "g_edge5"
+            "g_edge5",
+            "g_edge7"
           ],
           "one": [],
           "tags": [
@@ -1232,7 +2324,8 @@
           ],
           "links": [
             "g_shad3",
-            "g_shad5"
+            "g_shad5",
+            "g_shad_s1"
           ],
           "one": [],
           "tags": [],
@@ -1282,7 +2375,8 @@
             }
           ],
           "links": [
-            "g_shad5"
+            "g_shad5",
+            "g_shad7"
           ],
           "one": [],
           "tags": [
@@ -1381,7 +2475,8 @@
           ],
           "links": [
             "g_fort3",
-            "g_fort5"
+            "g_fort5",
+            "g_fort_s1"
           ],
           "one": [],
           "tags": [],
@@ -1431,11 +2526,540 @@
             }
           ],
           "links": [
-            "g_fort5"
+            "g_fort5",
+            "g_fort7"
           ],
           "one": [],
           "tags": [
             "Keystone"
+          ],
+          "start": false,
+          "col": "d8a04a"
+        },
+        {
+          "id": "g_edge_s1",
+          "title": "Hamstring",
+          "desc": "Your cuts slow what they hit more often.",
+          "x": 280.0,
+          "y": -224.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "slow_chance",
+              "v": 0.1,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_edge4",
+            "g_edge_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "d84a3a"
+        },
+        {
+          "id": "g_edge_s2",
+          "title": "Bleeder",
+          "desc": "Your cuts sometimes open a bleed.",
+          "x": 336.0,
+          "y": -224.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "bleed_chance",
+              "v": 0.12,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_edge_s1",
+            "g_edge_s3"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "d84a3a"
+        },
+        {
+          "id": "g_edge_s3",
+          "title": "Coated Blade",
+          "desc": "Poison on the edge, and the edge finds the seam.",
+          "x": 392.0,
+          "y": -224.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "poison_chance",
+              "v": 0.15,
+              "op": 1
+            },
+            {
+              "attr": "armor_pierce",
+              "v": 0.06,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_edge_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "d84a3a"
+        },
+        {
+          "id": "g_edge7",
+          "title": "Cut Deep",
+          "desc": "Your blows bite deeper.",
+          "x": 392.0,
+          "y": -392.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "damage",
+              "v": 0.08,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_edge6",
+            "g_edge8"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "d84a3a"
+        },
+        {
+          "id": "g_edge8",
+          "title": "Finisher",
+          "desc": "Foes on their last legs take harder blows.",
+          "x": 448.0,
+          "y": -448.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "execute",
+              "v": 0.12,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_edge7",
+            "g_edge9"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "d84a3a"
+        },
+        {
+          "id": "g_edge9",
+          "title": "Twist the Knife",
+          "desc": "Criticals hurt more, and wounds stay open.",
+          "x": 504.0,
+          "y": -504.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "crit_damage",
+              "v": 0.15,
+              "op": 1
+            },
+            {
+              "attr": "bleed_chance",
+              "v": 0.1,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_edge8",
+            "g_edge10"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "d84a3a"
+        },
+        {
+          "id": "g_edge10",
+          "title": "Kingsbane",
+          "desc": "The weakened die quickly, and your poison finds them often.",
+          "x": 560.0,
+          "y": -560.0,
+          "size": 2,
+          "bonus": [
+            {
+              "attr": "execute",
+              "v": 0.15,
+              "op": 1
+            },
+            {
+              "attr": "poison_chance",
+              "v": 0.12,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_edge9"
+          ],
+          "one": [],
+          "tags": [
+            "Mastery"
+          ],
+          "start": false,
+          "col": "d84a3a"
+        },
+        {
+          "id": "g_shad_s1",
+          "title": "Knife in the Dark",
+          "desc": "Sneaking, your blows and arrows hit harder.",
+          "x": 42.0,
+          "y": -280.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "backstab",
+              "v": 0.15,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_shad4",
+            "g_shad_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "4a4a6a"
+        },
+        {
+          "id": "g_shad_s2",
+          "title": "Roll With It",
+          "desc": "A roll costs less stamina.",
+          "x": 84.0,
+          "y": -322.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "roll_cost",
+              "v": 0.15,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_shad_s1",
+            "g_shad_s3"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "4a4a6a"
+        },
+        {
+          "id": "g_shad_s3",
+          "title": "Marked",
+          "desc": "From the shadows, the first hit is the worst one.",
+          "x": 126.0,
+          "y": -364.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "backstab",
+              "v": 0.2,
+              "op": 1
+            },
+            {
+              "attr": "first_strike",
+              "v": 0.1,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_shad_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "4a4a6a"
+        },
+        {
+          "id": "g_shad7",
+          "title": "Light Landing",
+          "desc": "Falls hurt much less.",
+          "x": 0.0,
+          "y": -392.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "fall_soft",
+              "v": 0.3,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_shad6",
+            "g_shad8"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "4a4a6a"
+        },
+        {
+          "id": "g_shad8",
+          "title": "Fade",
+          "desc": "Sneaking, you are noticed later still.",
+          "x": 0.0,
+          "y": -448.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "stealth",
+              "v": 0.12,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_shad7",
+            "g_shad9"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "4a4a6a"
+        },
+        {
+          "id": "g_shad9",
+          "title": "Quicksilver",
+          "desc": "Quicker on your feet and harder to hit.",
+          "x": 0.0,
+          "y": -504.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "speed",
+              "v": 0.05,
+              "op": 1
+            },
+            {
+              "attr": "dodge",
+              "v": 0.04,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_shad8",
+            "g_shad10"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "4a4a6a"
+        },
+        {
+          "id": "g_shad10",
+          "title": "Smoke and Shadow",
+          "desc": "You learn Invisibility, and every kill gives you breath to slip away.",
+          "x": 0.0,
+          "y": -560.0,
+          "size": 2,
+          "bonus": [
+            {
+              "attr": "grant_spell.invisibility",
+              "v": 1.0,
+              "op": 0
+            },
+            {
+              "attr": "kill_stamina",
+              "v": 12.0,
+              "op": 0
+            }
+          ],
+          "links": [
+            "g_shad9"
+          ],
+          "one": [],
+          "tags": [
+            "Mastery"
+          ],
+          "start": false,
+          "col": "4a4a6a"
+        },
+        {
+          "id": "g_fort_s1",
+          "title": "Pickings",
+          "desc": "A kill sometimes drops its loot twice.",
+          "x": -280.0,
+          "y": -224.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "loot_double",
+              "v": 0.06,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_fort4",
+            "g_fort_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "d8a04a"
+        },
+        {
+          "id": "g_fort_s2",
+          "title": "Quick Learner",
+          "desc": "You learn a little faster.",
+          "x": -336.0,
+          "y": -224.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "xp_gain",
+              "v": 0.08,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_fort_s1",
+            "g_fort_s3"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "d8a04a"
+        },
+        {
+          "id": "g_fort_s3",
+          "title": "Charmed Life",
+          "desc": "Luck turns a blow aside now and then, and fills your pockets.",
+          "x": -392.0,
+          "y": -224.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "dodge",
+              "v": 0.04,
+              "op": 1
+            },
+            {
+              "attr": "luck",
+              "v": 0.06,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_fort_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "d8a04a"
+        },
+        {
+          "id": "g_fort7",
+          "title": "Killer's Calm",
+          "desc": "A foe felled gives a little health back.",
+          "x": -392.0,
+          "y": -392.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "kill_heal",
+              "v": 1.0,
+              "op": 0
+            }
+          ],
+          "links": [
+            "g_fort6",
+            "g_fort8"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "d8a04a"
+        },
+        {
+          "id": "g_fort8",
+          "title": "Sharp Odds",
+          "desc": "Critical hits more often.",
+          "x": -448.0,
+          "y": -448.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "crit_chance",
+              "v": 0.06,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_fort7",
+            "g_fort9"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "d8a04a"
+        },
+        {
+          "id": "g_fort9",
+          "title": "Blood Money",
+          "desc": "Your blows give health back, and luck stays with you.",
+          "x": -504.0,
+          "y": -504.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "lifesteal",
+              "v": 0.04,
+              "op": 1
+            },
+            {
+              "attr": "luck",
+              "v": 0.08,
+              "op": 1
+            }
+          ],
+          "links": [
+            "g_fort8",
+            "g_fort10"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "d8a04a"
+        },
+        {
+          "id": "g_fort10",
+          "title": "Jackpot",
+          "desc": "Criticals hit hardest of all, and each kill feeds you.",
+          "x": -560.0,
+          "y": -560.0,
+          "size": 2,
+          "bonus": [
+            {
+              "attr": "crit_damage",
+              "v": 0.25,
+              "op": 1
+            },
+            {
+              "attr": "kill_heal",
+              "v": 2.0,
+              "op": 0
+            }
+          ],
+          "links": [
+            "g_fort9"
+          ],
+          "one": [],
+          "tags": [
+            "Mastery"
           ],
           "start": false,
           "col": "d8a04a"
@@ -1445,7 +3069,11 @@
     "mage": {
       "name": "Mage",
       "limits": {
-        "Keystone": 1
+        "Keystone": [
+          0,
+          20,
+          32
+        ]
       },
       "nodes": [
         {
@@ -1567,7 +3195,8 @@
           ],
           "links": [
             "m_fire3",
-            "m_fire5"
+            "m_fire5",
+            "m_fire_s1"
           ],
           "one": [],
           "tags": [],
@@ -1617,7 +3246,8 @@
             }
           ],
           "links": [
-            "m_fire5"
+            "m_fire5",
+            "m_fire7"
           ],
           "one": [],
           "tags": [
@@ -1716,7 +3346,8 @@
           ],
           "links": [
             "m_frost3",
-            "m_frost5"
+            "m_frost5",
+            "m_frost_s1"
           ],
           "one": [],
           "tags": [],
@@ -1766,7 +3397,8 @@
             }
           ],
           "links": [
-            "m_frost5"
+            "m_frost5",
+            "m_frost7"
           ],
           "one": [],
           "tags": [
@@ -1865,7 +3497,8 @@
           ],
           "links": [
             "m_word3",
-            "m_word5"
+            "m_word5",
+            "m_word_s1"
           ],
           "one": [],
           "tags": [],
@@ -1915,11 +3548,540 @@
             }
           ],
           "links": [
-            "m_word5"
+            "m_word5",
+            "m_word7"
           ],
           "one": [],
           "tags": [
             "Keystone"
+          ],
+          "start": false,
+          "col": "9a6ad8"
+        },
+        {
+          "id": "m_fire_s1",
+          "title": "Wild Surge",
+          "desc": "Now and then a spell strikes half again as hard.",
+          "x": 280.0,
+          "y": -224.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "spell_crit",
+              "v": 0.08,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_fire4",
+            "m_fire_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "ff7a2a"
+        },
+        {
+          "id": "m_fire_s2",
+          "title": "Cheap Spark",
+          "desc": "Spells cost a little less mana.",
+          "x": 336.0,
+          "y": -224.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "spell_cost",
+              "v": 0.06,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_fire_s1",
+            "m_fire_s3"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "ff7a2a"
+        },
+        {
+          "id": "m_fire_s3",
+          "title": "Wildfire",
+          "desc": "Spells surge more often, and fire hits harder.",
+          "x": 392.0,
+          "y": -224.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "spell_crit",
+              "v": 0.1,
+              "op": 1
+            },
+            {
+              "attr": "spell_power.fire",
+              "v": 0.08,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_fire_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "ff7a2a"
+        },
+        {
+          "id": "m_fire7",
+          "title": "Kindled Soul",
+          "desc": "A foe felled gives mana back.",
+          "x": 392.0,
+          "y": -392.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "kill_mana",
+              "v": 3.0,
+              "op": 0
+            }
+          ],
+          "links": [
+            "m_fire6",
+            "m_fire8"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "ff7a2a"
+        },
+        {
+          "id": "m_fire8",
+          "title": "Storm Tongue",
+          "desc": "Storm spells hit harder.",
+          "x": 448.0,
+          "y": -448.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "spell_power.storm",
+              "v": 0.15,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_fire7",
+            "m_fire9"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "ff7a2a"
+        },
+        {
+          "id": "m_fire9",
+          "title": "Thunderhead",
+          "desc": "You learn Chain Lightning, and storm spells hit harder.",
+          "x": 504.0,
+          "y": -504.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "grant_spell.chainlight",
+              "v": 1.0,
+              "op": 0
+            },
+            {
+              "attr": "spell_power.storm",
+              "v": 0.1,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_fire8",
+            "m_fire10"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "ff7a2a"
+        },
+        {
+          "id": "m_fire10",
+          "title": "Cataclysm",
+          "desc": "Spells surge often, and every school hits harder.",
+          "x": 560.0,
+          "y": -560.0,
+          "size": 2,
+          "bonus": [
+            {
+              "attr": "spell_crit",
+              "v": 0.12,
+              "op": 1
+            },
+            {
+              "attr": "spell_power",
+              "v": 0.08,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_fire9"
+          ],
+          "one": [],
+          "tags": [
+            "Mastery"
+          ],
+          "start": false,
+          "col": "ff7a2a"
+        },
+        {
+          "id": "m_frost_s1",
+          "title": "Mana Skin",
+          "desc": "Some of the harm you take is paid in mana while you have it.",
+          "x": 42.0,
+          "y": -280.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "mana_shield",
+              "v": 0.1,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_frost4",
+            "m_frost_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "8ad8ff"
+        },
+        {
+          "id": "m_frost_s2",
+          "title": "War Caster",
+          "desc": "Armour weighs on you and your spells less.",
+          "x": 84.0,
+          "y": -322.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "burden",
+              "v": 0.25,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_frost_s1",
+            "m_frost_s3"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "8ad8ff"
+        },
+        {
+          "id": "m_frost_s3",
+          "title": "Frozen Aegis",
+          "desc": "More harm goes to your mana, and less reaches you at all.",
+          "x": 126.0,
+          "y": -364.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "mana_shield",
+              "v": 0.12,
+              "op": 1
+            },
+            {
+              "attr": "damage_reduction",
+              "v": 0.04,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_frost_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "8ad8ff"
+        },
+        {
+          "id": "m_frost7",
+          "title": "Deep Winter",
+          "desc": "Frost spells hit harder again.",
+          "x": 0.0,
+          "y": -392.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "spell_power.frost",
+              "v": 0.14,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_frost6",
+            "m_frost8"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "8ad8ff"
+        },
+        {
+          "id": "m_frost8",
+          "title": "Still Mind",
+          "desc": "Long spells take less time to speak.",
+          "x": 0.0,
+          "y": -448.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "cast_time",
+              "v": 0.08,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_frost7",
+            "m_frost9"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "8ad8ff"
+        },
+        {
+          "id": "m_frost9",
+          "title": "Glacial Poise",
+          "desc": "Spells ready sooner, and others' spells hurt you less.",
+          "x": 0.0,
+          "y": -504.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "cooldown",
+              "v": 0.08,
+              "op": 1
+            },
+            {
+              "attr": "spell_resist",
+              "v": 0.06,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_frost8",
+            "m_frost10"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "8ad8ff"
+        },
+        {
+          "id": "m_frost10",
+          "title": "Heart of Winter",
+          "desc": "You learn Ward, and more of the harm you take goes to your mana.",
+          "x": 0.0,
+          "y": -560.0,
+          "size": 2,
+          "bonus": [
+            {
+              "attr": "grant_spell.ward",
+              "v": 1.0,
+              "op": 0
+            },
+            {
+              "attr": "mana_shield",
+              "v": 0.1,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_frost9"
+          ],
+          "one": [],
+          "tags": [
+            "Mastery"
+          ],
+          "start": false,
+          "col": "8ad8ff"
+        },
+        {
+          "id": "m_word_s1",
+          "title": "Green Word",
+          "desc": "Life spells do more.",
+          "x": -280.0,
+          "y": -224.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "spell_power.life",
+              "v": 0.15,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_word4",
+            "m_word_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "9a6ad8"
+        },
+        {
+          "id": "m_word_s2",
+          "title": "Mender",
+          "desc": "Healing does more for you.",
+          "x": -336.0,
+          "y": -224.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "heal_received",
+              "v": 0.1,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_word_s1",
+            "m_word_s3"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "9a6ad8"
+        },
+        {
+          "id": "m_word_s3",
+          "title": "Lifebinder",
+          "desc": "You learn Regrowth, and life spells do more.",
+          "x": -392.0,
+          "y": -224.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "grant_spell.regrowth",
+              "v": 1.0,
+              "op": 0
+            },
+            {
+              "attr": "spell_power.life",
+              "v": 0.1,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_word_s2"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "9a6ad8"
+        },
+        {
+          "id": "m_word7",
+          "title": "Frugal Word",
+          "desc": "Spells cost less mana.",
+          "x": -392.0,
+          "y": -392.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "spell_cost",
+              "v": 0.08,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_word6",
+            "m_word8"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "9a6ad8"
+        },
+        {
+          "id": "m_word8",
+          "title": "Dark Study",
+          "desc": "Necromancy does more.",
+          "x": -448.0,
+          "y": -448.0,
+          "size": 0,
+          "bonus": [
+            {
+              "attr": "spell_power.death",
+              "v": 0.15,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_word7",
+            "m_word9"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "9a6ad8"
+        },
+        {
+          "id": "m_word9",
+          "title": "Wellspring",
+          "desc": "A deeper well, and each foe felled tops it up.",
+          "x": -504.0,
+          "y": -504.0,
+          "size": 1,
+          "bonus": [
+            {
+              "attr": "mana",
+              "v": 20.0,
+              "op": 0
+            },
+            {
+              "attr": "kill_mana",
+              "v": 2.0,
+              "op": 0
+            }
+          ],
+          "links": [
+            "m_word8",
+            "m_word10"
+          ],
+          "one": [],
+          "tags": [],
+          "start": false,
+          "col": "9a6ad8"
+        },
+        {
+          "id": "m_word10",
+          "title": "Archon",
+          "desc": "Spells cost much less, and mana pours back.",
+          "x": -560.0,
+          "y": -560.0,
+          "size": 2,
+          "bonus": [
+            {
+              "attr": "spell_cost",
+              "v": 0.1,
+              "op": 1
+            },
+            {
+              "attr": "mana_regen",
+              "v": 0.15,
+              "op": 1
+            }
+          ],
+          "links": [
+            "m_word9"
+          ],
+          "one": [],
+          "tags": [
+            "Mastery"
           ],
           "start": false,
           "col": "9a6ad8"
