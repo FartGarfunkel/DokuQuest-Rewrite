@@ -2,6 +2,7 @@
 // game/movement.js (ledge shimmy, coyote time, jump buffering).
 #include "sim/player.h"
 #include "sim/skilltree.h"
+#include "sim/land_physics.h"
 #include "sim/balance.h"
 #include "sim/attack_moves.h"
 #include "sim/inventory.h"
@@ -156,7 +157,7 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
   if (!flying) speed *= moveFactor(*this);   // Agility, speed talents, load (sim/balance.h)
   if (!flying && (bowPull > 0 || blockT > 0)) speed *= useMoveFactor(*this);   // (the trees: on the move with a bow drawn or a shield up)
   speed *= opts.slow;
-  BlockId under = wd.getBlock(ifloor(pos.x), ifloor(pos.y - 0.1f), ifloor(pos.z));
+  BlockId under = groundUnder(wd, pos, nullptr, 0.1f);
   if (onGround && !flying) speed *= binfo(under).slow;   // soul sand and honey drag at your feet
   // desired horizontal velocity in world space
   float s = std::sin(yaw), co = std::cos(yaw);
@@ -246,13 +247,13 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
   hitWall = mo.hitWall; hitCeiling = mo.hitCeiling;
   // slime blocks throw you back up (sneak to land softly)
   if (!wasGround && onGround && vyBefore < -2.5f && !sneaking) {
-    BlockId ub = wd.getBlock(ifloor(pos.x), ifloor(pos.y - 0.1f), ifloor(pos.z));
+    BlockId ub = groundUnder(wd, pos, nullptr, 0.1f);
     if (bhas(ub, BF::Bouncy)) { vel.y = -vyBefore * 0.82f; onGround = false; hasFallStart = false; bounced = true; }
   }
   // a blue bounce cloud throws you up whenever you stand on it (sneak to stay)
   if (onGround && !sneaking && !flying) {
     static const BlockId bounceCloud = reg().blockId("bounce_cloud");
-    if (bounceCloud && wd.getBlock(ifloor(pos.x), ifloor(pos.y - 0.1f), ifloor(pos.z)) == bounceCloud) { vel.y = 15; onGround = false; hasFallStart = false; bounced = true; }
+    if (bounceCloud && groundUnder(wd, pos, nullptr, 0.1f) == bounceCloud) { vel.y = 15; onGround = false; hasFallStart = false; bounced = true; }
   }
   if (flying && onGround && !inp.jump) flying = false;
   hitWallLast = hitWall;
@@ -290,7 +291,7 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
     }
   }
   eye = swimming || crawling ? SWIM_EYE : sneaking ? EYE_SNEAK : EYE;
-  if (onGround && !contacts.lava && R.tSolid[wd.getBlock(ifloor(pos.x), ifloor(pos.y - 0.1f), ifloor(pos.z))]) { lastSafe = pos; hasLastSafe = true; }
+  if (onGround && !contacts.lava && R.tSolid[groundUnder(wd, pos, nullptr, 0.1f)]) { lastSafe = pos; hasLastSafe = true; }
   // view bob and the stroke of arms and legs in the water
   float hs = std::hypot(vel.x, vel.z);
   bobAmt += ((onGround ? std::min(1.f, hs / WALK) : 0.f) - bobAmt) * std::min(1.f, dt * 8);

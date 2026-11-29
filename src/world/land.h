@@ -14,6 +14,7 @@ namespace dq {
 constexpr i8 LAND_CUBE = -128;    // a cube the land meets (never land itself)
 constexpr i8 LAND_OPEN = 8;       // open, half a block out: what an open cell with nothing better known reads
 constexpr i8 LAND_IN = -8;        // land, half a block in: what a land cell with nothing better known reads
+constexpr i8 LAND_OPEN_FAR = 127; // open and well away from the land: a dug-out cell (its hollow opens to the full block)
 constexpr float LAND_SCALE = 16.f;   // i8 units to a block
 // (a cell's distance is always read through its block, landReconcile: what's stored can't contradict what's there, so a
 // block changed by any path — a mod, a late generation pass — still meshes and collides as what it is)

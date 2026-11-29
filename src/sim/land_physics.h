@@ -1,0 +1,27 @@
+// sim/land_physics.h — walking on a Smooth world's land (world/land.h). The land's cells have no boxes; instead its
+// shape is the distances blended between the cell centres round a point (each cube left out: its boxes are its own), the
+// same surface the land is drawn as to within a little. Bodies stand on it, step up its slopes as they come (no jumps), are
+// stopped by land steeper than they can step, and by its ceilings (sim/physics.cpp moveEntity calls landResolve).
+#pragma once
+#include "world/world.h"
+
+namespace dq {
+
+// is the point inside the land? (Classic worlds: never)
+bool landInsideAt(const World& w, float x, float y, float z);
+// the height of the land's top under (x, z) at or below y, looking down at most `depth` blocks; -INFINITY if none
+float landSurfaceBelow(const World& w, float x, float y, float z, float depth = 3.f);
+// the height of the land's underside over (x, z) at or above y, looking up at most `height` blocks; +INFINITY if none
+float landSurfaceAbove(const World& w, float x, float y, float z, float height = 3.f);
+// the block an entity stands on: in a Smooth world the land cell whose top is under its feet (that top can be up to half a
+// block into the cell over it), else the cell just under the feet
+BlockId groundUnder(const World& w, vec3 feet, ivec3* cell = nullptr, float below = 0.05f);   // below: how far under the feet a Classic world looks
+
+// After a step of the box sweep: the body (centre x, z; feet y; half-width hw; height h) against the land. `from`: where the
+// step started. step: how high it may step up; grounded: it was on the ground (it keeps to a slope going down). Moves the
+// body back out of land it walked into, onto the land's top it stands on, under a ceiling it rose into. Returns what it met.
+struct LandHit { bool floor = false, wallX = false, wallZ = false, ceiling = false; };
+LandHit landResolve(const World& w, double& x, double& y, double& z, double hw, double h, double fromX, double fromY, double fromZ,
+                    double step, bool grounded, bool rising);
+
+} // namespace dq

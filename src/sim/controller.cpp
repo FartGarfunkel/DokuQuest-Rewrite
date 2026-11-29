@@ -4,6 +4,7 @@
 #include "sim/attach_play.h"
 #include "sim/item_uses.h"
 #include "sim/deeds.h"
+#include "sim/land_physics.h"
 #include "sim/dyntree.h"
 #include "sim/weather.h"
 #include "sim/controller.h"
@@ -236,7 +237,7 @@ void PlayerController::tickSurvival(float dt, const MoveInfo& mv) {
   if (p.onGround && mv.horizSpeed > 1) {
     const float foot = std::floor((p.bob * 1.4f - (float)PI / 2) / (float)PI);
     if (foot != p.stepAcc) {
-      p.stepAcc = foot; BlockId id = w.getBlock(ifloor(p.pos.x), ifloor(p.pos.y - 0.2f), ifloor(p.pos.z));
+      p.stepAcc = foot; BlockId id = groundUnder(w, p.pos, nullptr, 0.2f);
       if (id) {
         const BlockDef& sb = R.block(id);
         sfxMaterial(lv, sb.sound, "step", p.pos);
@@ -246,7 +247,7 @@ void PlayerController::tickSurvival(float dt, const MoveInfo& mv) {
     }
     if (!c.water && (p.dustAcc += dt) > (p.sprinting ? 0.06f : 0.22f)) {   // bits of what you're running on kicked up behind you
       p.dustAcc = 0;
-      BlockId under = w.getBlock(ifloor(p.pos.x), ifloor(p.pos.y - 0.2f), ifloor(p.pos.z));
+      BlockId under = groundUnder(w, p.pos, nullptr, 0.2f);
       if (p.sprinting && under && R.tSolid[under]) lv.fx->particles("crumbs", p.pos + vec3(0, 0.1f, 0), 1, {{"block", R.block(under).key}, {"speed", 0.5f}, {"grav", 12}});
       else lv.fx->particles("dust", p.pos, 2, {{"speed", mv.horizSpeed}});
     }
@@ -270,7 +271,7 @@ void PlayerController::tickSurvival(float dt, const MoveInfo& mv) {
     float fall = p.fallStart - p.pos.y;
     p.hasFallStart = false;
     if (fall > 1.2f) landT = 0.2f;
-    BlockId landId = w.getBlock(ifloor(p.pos.x), ifloor(p.pos.y - 0.2f), ifloor(p.pos.z));
+    BlockId landId = groundUnder(w, p.pos, nullptr, 0.2f);
     if (fall > 2.5f && landId && R.tSolid[landId] && !c.water)   // a hard landing throws up a ring of what you land on
       lv.fx->particles("crumbs", p.pos + vec3(0, 0.1f, 0), std::min(28, (int)(fall * 3)), {{"block", R.block(landId).key}, {"speed", std::min(3.f, 0.8f + fall * 0.12f)}, {"grav", 14}});
     // beds, hay, slime and honey break a fall (and the jellyfish mushroom, landed in)

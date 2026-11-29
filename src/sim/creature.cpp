@@ -20,6 +20,7 @@
 #include "sim/hallow.h"
 #include "sim/mob_combat.h"
 #include "sim/physics.h"
+#include "sim/land_physics.h"
 #include "sim/player.h"
 #include "sim/combat.h"
 #include "sim/attack_moves.h"
@@ -1293,7 +1294,7 @@ void creatureSounds(Level& lv, Creature& m, vec3 from, float soundT0, float dt) 
       else if (*own) lv.fx->voice(own, "step", m.pos);
       else if (m.w >= 0.25f) {
         World& w = lv.world(m.realm);
-        BlockId id = w.getBlock(ifloor(m.pos.x), ifloor(m.pos.y - 0.2f), ifloor(m.pos.z));
+        BlockId id = groundUnder(w, m.pos, nullptr, 0.2f);
         if (id) lv.fx->material(reg().block(id).sound, "step", m.pos);
       }
     }

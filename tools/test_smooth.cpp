@@ -11,6 +11,10 @@
 #include "gen/generator.h"
 #include "world/land.h"
 #include "world/chunk.h"
+#include "sim/land_physics.h"
+#include "sim/physics.h"
+#include "sim/player.h"
+#include <functional>
 #include "net/protocol.h"
 #include "common/fs.h"
 #include "gen/structures.h"
@@ -278,6 +282,86 @@ int main(int argc, char** argv) {
       }
       check(stored > 300 && forced * 4 < stored, strFormat("%s: its own shape fits its blocks (%d of %d surface cells forced)", bd.name, forced, stored));
     }
+    sl->close();
+  }
+
+  printf("[walking on land]\n");
+  {   // sim/land_physics.h: you stand on the land as it's drawn, walk up its slopes without jumping, and it stops you
+    auto sl = makeLevel("SmoothWalk", true, pool, bus);
+    World& w = sl->world();
+    const int B = dimBase(DIM_OVERWORLD) + 200;   // our own ground, high over the generated land
+    for (int i = 0; i < 3000 && !(w.chunk(DIM_OVERWORLD, -3, -3) && w.chunk(DIM_OVERWORLD, 2, 2)); i++) {
+      w.stream({{vec3(0, B, 0), 3, false}}, 20); std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    const BlockId stone = reg().blockId("stone"), soul = reg().blockId("soul_sand");
+    // land from a height function over the test area (signed distance: up the column)
+    auto ground = [&](const std::function<float(float, float)>& h) {
+      for (int x = -40; x < 24; x++) for (int z = -40; z < 24; z++) for (int y = B - 6; y < B + 20; y++) {
+        const float s = (y + 0.5f) - h(x + 0.5f, z + 0.5f);
+        w.setBlock(x, y, z, s < 0 ? stone : AIR, 0, SetFlags::NoRemesh | SetFlags::NoNotify);
+        w.setDens(x, y, z, landEncode(s), SetFlags::NoRemesh | SetFlags::NoNotify);
+      }
+    };
+    auto spawn = [&](vec3 at) {
+      for (auto& e : sl->entities()) if (dynamic_cast<Player*>(e.get())) e->removed = true;
+      auto p = std::make_unique<Player>(); p->name = "Walker"; p->pos = at; p->yaw = 0; p->pitch = 0;
+      Player* P = static_cast<Player*>(sl->spawn(std::move(p)));
+      return P;
+    };
+    auto walk = [&](Player* P, float secs, float mz, int* airTicks = nullptr) {
+      int air = 0, worst = 0;
+      for (float t = 0; t < secs; t += 1 / 60.f) {
+        PlayerInput in; in.mz = mz; P->move(w, in, 1 / 60.f, MoveOpts{});
+        air = P->onGround ? 0 : air + 1; worst = std::max(worst, air);
+      }
+      if (airTicks) *airTicks = worst;
+    };
+    // a slope up one block in three, rising toward -z (where yaw 0 looks)
+    auto slope = [&](float x, float z) { return (float)B + std::max(0.f, -z) / 3.f; };
+    ground(slope);
+    Player* P = spawn(vec3(4.5f, slope(4.5f, 3.5f) + 0.02f, 3.5f));
+    walk(P, 0.5f, 0);
+    check(std::fabs(P->pos.y - slope(P->pos.x, P->pos.z)) < 0.05f, strFormat("you stand on the land's surface (%.3f over it)", P->pos.y - slope(P->pos.x, P->pos.z)));
+    const float y0 = P->pos.y; int air = 0;
+    walk(P, 3.f, -1.f, &air);
+    check(P->pos.y - y0 >= 0.8f && air <= 6, strFormat("you walk up a slope of one in three without jumping (%.2f up, at most %d ticks off the ground)", P->pos.y - y0, air));
+    check(std::fabs(P->pos.y - slope(P->pos.x, P->pos.z)) < 0.05f, strFormat("...on its surface all the way (%.3f over it at the top)", P->pos.y - slope(P->pos.x, P->pos.z)));
+    check(std::fabs(landSurfaceBelow(w, P->pos.x, P->pos.y + 0.5f, P->pos.z) - slope(P->pos.x, P->pos.z)) < 0.02f, "landSurfaceBelow finds the drawn surface under you");
+
+    // a gentle bump 0.3 high across the way: you go over it at your pace
+    auto flat = [&](float, float) { return (float)B; };
+    auto bump = [&](float x, float z) { const float d = std::hypot(x - 4.5f, z + 6.f); return (float)B + (d < 2.5f ? 0.15f * (1 + std::cos(d / 2.5f * 3.14159f)) : 0.f); };
+    ground(flat); P = spawn(vec3(4.5f, B + 0.02f, 3.5f)); walk(P, 0.3f, 0);
+    float z0 = P->pos.z; walk(P, 1.5f, -1.f); const float flatGo = z0 - P->pos.z;
+    ground(bump); P = spawn(vec3(4.5f, B + 0.02f, 3.5f)); walk(P, 0.3f, 0);
+    z0 = P->pos.z; walk(P, 1.5f, -1.f); const float bumpGo = z0 - P->pos.z;
+    check(bumpGo >= flatGo * 0.9f, strFormat("no snag on a gentle bump (%.2f blocks against %.2f on the flat)", bumpGo, flatGo));
+
+    // a cliff of 70 degrees ahead: it stops you
+    auto cliff = [&](float x, float z) { return (float)B + (z < -2.f ? std::min(8.f, (-2.f - z) * 2.75f) : 0.f); };
+    ground(cliff); P = spawn(vec3(4.5f, B + 0.02f, 3.5f)); walk(P, 0.3f, 0);
+    walk(P, 3.f, -1.f);
+    check(P->pos.z > -2.6f && P->pos.y < B + 1.f, strFormat("a steep cliff stops you (you got to z %.2f, %.2f up)", P->pos.z, P->pos.y - B));
+
+    // a shaft one block across, dug down four: you drop into it
+    ground(flat);
+    for (int y = B - 4; y < B; y++) { w.setBlock(4, y, -6, AIR, 0, SetFlags::NoRemesh); w.setDens(4, y, -6, LAND_OPEN_FAR, SetFlags::NoRemesh); }
+    P = spawn(vec3(4.5f, B + 0.5f, -5.5f));
+    for (int i = 0; i < 120; i++) P->move(w, PlayerInput{}, 1 / 60.f, MoveOpts{});
+    check(P->pos.y < B - 3.f, strFormat("a shaft a block across is wide enough to drop into (you're %.2f down)", B - P->pos.y));
+
+    // the block you stand on is the land's under you, even when the land's top rises inside the cell over it
+    ground(flat);
+    w.setBlock(2, B - 1, 2, soul, 0, SetFlags::NoRemesh); w.setDens(2, B - 1, 2, landEncode(-0.9f), SetFlags::NoRemesh);   // (its top 0.4 over the cell)
+    w.setDens(2, B, 2, landEncode(0.1f), SetFlags::NoRemesh);
+    ivec3 gc; const BlockId under = groundUnder(w, vec3(2.5f, B + 0.4f, 2.5f), &gc);
+    check(under == soul && gc == ivec3(2, B - 1, 2), "the ground under you is the land's (soul sand, its top risen into the cell over it)");
+
+    // a creature walks up the slope too
+    ground(slope);
+    vec3 cp(10.5f, slope(10.5f, 2.5f) + 0.02f, 2.5f); const float cy0 = cp.y;
+    for (int i = 0; i < 90; i++) moveBox(w, cp, 0.45f, 1.3f, vec3(0, -0.05f, -0.09f), 0.6f, true);
+    check(cp.y - cy0 > 1.5f && std::fabs(cp.y - slope(cp.x, cp.z)) < 0.1f, strFormat("a creature walks up the slope on its surface (%.2f up, %.3f over it)", cp.y - cy0, cp.y - slope(cp.x, cp.z)));
     sl->close();
   }
 

@@ -1,5 +1,7 @@
 // sim/physics.cpp — port of game/physics.js (gatherBoxes, clipAxis, moveEntity, sampleContacts, raycastBlocks).
 #include "sim/physics.h"
+#include "sim/land_physics.h"
+#include "world/land.h"
 #include "world/attach.h"
 #include "world/shapes.h"
 #include "world/carve_faces.h"
@@ -71,6 +73,7 @@ void gatherBoxes(const World& w, double minX, double minY, double minZ, double m
   int z0 = (int)std::floor(minZ), z1 = (int)std::floor(maxZ - 1e-7);
   for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
     BlockId id = w.getBlockPhys(x, y, z);
+    if (w.smooth && landInside(w.getDens(x, y, z))) continue;   // a Smooth world's land: its surface, not a box (sim/land_physics.h)
     if (takeSpike(w, x, y, z, id, minX, minY, minZ, maxX, maxY, maxZ, &out)) continue;
     if (!R.tSolid[id] || (t_itemMove && meshBlock(id) && meshLets(w, x, y, z, id))) continue;
     if (bhas(id, BF::IsLeaves)) continue;   // you push through leaves, every world (sampleContacts slows you)
@@ -217,7 +220,17 @@ MoveOut moveEntity(const World& w, Entity& e, float dt, const MoveParams& mp) {
   dx /= n; dy /= n; dz /= n;
   bool blockedX = false, blockedZ = false, landed = false, ceil = false;
   double r[3];
+  // a Smooth world's land after each step: its walls, the top it stands on, its ceilings (sim/land_physics.h)
+  auto onLand = [&](double fx, double fy, double fz, double stepMax, bool grounded) {
+    if (!w.smooth) return;
+    const LandHit lh = landResolve(w, ex, ey, ez, ew, eh, fx, fy, fz, stepMax, grounded, dy > 0);
+    if (lh.floor) { landed = true; side[1] = -1; dy = 0; e.vel.y = std::min(e.vel.y, 0.f); }
+    if (lh.ceiling) { ceil = true; side[1] = 1; dy = std::min(dy, 0.0); }
+    if (lh.wallX) { blockedX = true; side[0] = dx > 0 ? 1 : -1; dx = 0; }
+    if (lh.wallZ) { blockedZ = true; side[2] = dz > 0 ? 1 : -1; dz = 0; }
+  };
   for (int i = 0; i < n; i++) {
+    const double fx0 = ex, fy0 = ey, fz0 = ez;
     sweep(dx, dy, dz, r);
     double rx = r[0], ry = r[1], rz = r[2];
     bool hitX = std::fabs(rx - dx) > 1e-6, hitZ = std::fabs(rz - dz) > 1e-6;
@@ -247,12 +260,13 @@ MoveOut moveEntity(const World& w, Entity& e, float dt, const MoveParams& mp) {
         ex -= s2[0]; ez -= s2[2]; ey = sy;
         if (lift >= maxUp - 1e-6) break;
       }
-      if (stepped) continue;
+      if (stepped) { onLand(fx0, fy0, fz0, stepMax, true); continue; }
     }
     ex += rx; ey += ry; ez += rz;
     if (std::fabs(ry - dy) > 1e-6) { if (dy < 0) { landed = true; side[1] = -1; } else { ceil = true; side[1] = 1; } dy = 0; }
     if (hitX) { blockedX = true; side[0] = dx > 0 ? 1 : -1; dx = 0; }
     if (hitZ) { blockedZ = true; side[2] = dz > 0 ? 1 : -1; dz = 0; }
+    onLand(fx0, fy0, fz0, stepMax, grounded);
   }
   if (landed) { e.onGround = true; e.vel.y = 0; res.landed = true; }
   if (ceil) { res.hitCeiling = true; e.vel.y = std::min(0.f, e.vel.y); }
@@ -263,6 +277,7 @@ MoveOut moveEntity(const World& w, Entity& e, float dt, const MoveParams& mp) {
     std::vector<DBox> bs;
     gatherBoxes(w, ex - ew + 0.01, ey - 0.02, ez - ew + 0.01, ex + ew - 0.01, ey, ez + ew - 0.01, bs, ey, mp.sneaking);
     for (auto& b : bs) if (b.x1 > ex - ew + 0.01 && b.x0 < ex + ew - 0.01 && b.y1 > ey - 0.02 && b.y1 <= ey + 0.02 && b.y0 < ey && b.z1 > ez - ew + 0.01 && b.z0 < ez + ew - 0.01) { e.onGround = true; break; }   // (a floor: a top at the feet. A wall the body is pressed a hair into is not one: it had let a body jump again from mid-air)
+    if (!e.onGround && w.smooth) { const float g = landSurfaceBelow(w, (float)ex, (float)ey + 0.02f, (float)ez, 0.1f); if (g > -INFINITY && ey - g <= 0.02) e.onGround = true; }   // (the land's top at the feet)
   }
   e.pos = {storeToward(ex, side[0]), storeToward(ey, side[1]), storeToward(ez, side[2])};
   return res;
@@ -296,7 +311,7 @@ Contacts sampleContacts(const World& w, const Entity& e, float eye) {
     if (bi.f & BF::Fire) r.fire = true;
   }
   if (!r.ladder) for (ExtraClimbFn f : g_extraClimb) if (f(w, e)) { r.ladder = true; break; }
-  BlockId under = w.getBlock(ifloor(e.pos.x), ifloor(e.pos.y - 0.05f), ifloor(e.pos.z));
+  BlockId under = groundUnder(w, e.pos);
   if (bhas(under, BF::Hot)) r.hot = true;
   // cactus (and thorn leaves) are touched from the sides
   BlockId cactus = KB().cactus;
@@ -305,7 +320,7 @@ Contacts sampleContacts(const World& w, const Entity& e, float eye) {
     const float off[4][2] = {{e.w + 0.05f, 0}, {-e.w - 0.05f, 0}, {0, e.w + 0.05f}, {0, -e.w - 0.05f}};
     for (auto& o : off) { BlockId b = w.getBlock(ifloor(e.pos.x + o[0]), y, ifloor(e.pos.z + o[1])); if (b == cactus || (thorns && b == thorns)) r.cactus = true; }
   }
-  if (thorns && w.getBlock(ifloor(e.pos.x), ifloor(e.pos.y - 0.05f), ifloor(e.pos.z)) == thorns) r.cactus = true;   // standing in a thorn crown
+  if (thorns && groundUnder(w, e.pos) == thorns) r.cactus = true;   // standing in a thorn crown
   if (eye >= 0) {
     int ex = ifloor(e.pos.x), ey = ifloor(e.pos.y + eye), ez = ifloor(e.pos.z);
     BlockId id = w.getBlock(ex, ey, ez);

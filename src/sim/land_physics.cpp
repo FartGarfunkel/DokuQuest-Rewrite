@@ -1,0 +1,118 @@
+// sim/land_physics.cpp — walking on a Smooth world's land (sim/land_physics.h)
+#include "sim/land_physics.h"
+#include "world/land.h"
+#include <cmath>
+
+namespace dq {
+
+namespace {
+// the walkable land's value at a cell: its distance (within a block either way), or NaN for a cube (its own boxes)
+inline float cellVal(const World& w, int x, int y, int z) {
+  const i8 d = w.getDens(x, y, z);
+  return d == LAND_CUBE ? NAN : std::clamp(landDecode(d), -1.f, 1.f);
+}
+// the distances blended between the 8 cell centres round the point (the cubes among them left out)
+float field(const World& w, float x, float y, float z) {
+  const float fx = x - 0.5f, fy = y - 0.5f, fz = z - 0.5f;
+  const int ix = (int)std::floor(fx), iy = (int)std::floor(fy), iz = (int)std::floor(fz);
+  const float tx = fx - ix, ty = fy - iy, tz = fz - iz;
+  float sum = 0, ws = 0;
+  for (int i = 0; i < 8; i++) {
+    const int dx = i & 1, dy = (i >> 1) & 1, dz = (i >> 2) & 1;
+    const float v = cellVal(w, ix + dx, iy + dy, iz + dz);
+    if (std::isnan(v)) continue;
+    const float wt = (dx ? tx : 1 - tx) * (dy ? ty : 1 - ty) * (dz ? tz : 1 - tz);
+    sum += v * wt; ws += wt;
+  }
+  return ws > 1e-4f ? sum / ws : 1.f;
+}
+}  // namespace
+
+bool landInsideAt(const World& w, float x, float y, float z) { return w.smooth && field(w, x, y, z) < 0; }
+
+// (down a column the blend is straight between the cells' centre heights: the crossing found exactly from those)
+float landSurfaceBelow(const World& w, float x, float y, float z, float depth) {
+  if (!w.smooth) return -INFINITY;
+  float hiY = y, hi = field(w, x, y, z);
+  float py = std::floor(y - 0.5f) + 0.5f;   // the next centre height at or below y
+  if (py >= y) py -= 1;
+  for (; py >= y - depth - 1; py -= 1) {
+    const float lo = field(w, x, py, z);
+    if (hi >= 0 && lo < 0) return py + (hiY - py) * (0 - lo) / (hi - lo);
+    hiY = py; hi = lo;
+  }
+  return -INFINITY;
+}
+float landSurfaceAbove(const World& w, float x, float y, float z, float height) {
+  if (!w.smooth) return INFINITY;
+  float loY = y, lo = field(w, x, y, z);
+  float py = std::floor(y - 0.5f) + 1.5f;   // the next centre height above y
+  for (; py <= y + height + 1; py += 1) {
+    const float hi = field(w, x, py, z);
+    if (lo >= 0 && hi < 0) return loY + (py - loY) * lo / (lo - hi);
+    loY = py; lo = hi;
+  }
+  return INFINITY;
+}
+
+BlockId groundUnder(const World& w, vec3 feet, ivec3* cell, float below) {
+  if (w.smooth) {
+    const float g = landSurfaceBelow(w, feet.x, feet.y + 0.1f, feet.z, 0.7f);
+    if (g > -INFINITY) {
+      // the land cell under that top: its centre is under it, within a block
+      for (int cy = (int)std::floor(g - 0.5f); cy >= (int)std::floor(g - 1.5f); cy--) {
+        const int cx = (int)std::floor(feet.x), cz = (int)std::floor(feet.z);
+        if (landInside(w.getDens(cx, cy, cz))) { if (cell) *cell = ivec3(cx, cy, cz); return w.getBlock(cx, cy, cz); }
+      }
+    }
+  }
+  const ivec3 c((int)std::floor(feet.x), (int)std::floor(feet.y - below), (int)std::floor(feet.z));
+  if (cell) *cell = c;
+  return w.getBlock(c.x, c.y, c.z);
+}
+
+LandHit landResolve(const World& w, double& x, double& y, double& z, double hw, double h, double fromX, double fromY, double fromZ,
+                    double step, bool grounded, bool rising) {
+  LandHit r;
+  if (!w.smooth) return r;
+  const float in = (float)std::min(hw - 0.02, hw * 0.9);
+  // the body's sides: land in them above what it can step up is a wall
+  auto blocked = [&](double bx, double by, double bz) {
+    const float lo = (float)(by + std::max(step, 0.05) + 0.05), hi = (float)(by + h - 0.05);
+    if (hi <= lo) return false;
+    const float ys[3] = {lo, (lo + hi) * 0.5f, hi};
+    for (int c = 0; c < 4; c++) {
+      const float cx = (float)bx + ((c & 1) ? in : -in), cz = (float)bz + ((c & 2) ? in : -in);
+      for (float yy : ys) if (landInsideAt(w, cx, yy, cz)) return true;
+    }
+    for (float yy : ys) if (landInsideAt(w, (float)bx, yy, (float)bz)) return true;
+    return false;
+  };
+  if ((x != fromX || z != fromZ) && blocked(x, y, z)) {
+    if (!blocked(fromX, y, z)) { x = fromX; r.wallX = true; }
+    else if (!blocked(x, y, fromZ)) { z = fromZ; r.wallZ = true; }
+    else { x = fromX; z = fromZ; r.wallX = r.wallZ = true; }
+  }
+  // what it stands on: the land's top under its middle, up to a step over its feet (walking up a slope is stepping up it
+  // as it comes); going down a slope it keeps to it, a step at a time
+  float top = landSurfaceBelow(w, (float)x, (float)(y + std::max(step, 0.05)), (float)z, (float)std::max(step, 0.05) + 2.f);
+  // walking, land that rises faster than about 50 degrees ahead is a wall, not a slope (a step at a time it would climb a cliff)
+  if (top > -INFINITY && grounded && !rising && (x != fromX || z != fromZ)) {
+    const double hmove = std::hypot(x - fromX, z - fromZ), rise = top - y;
+    if (rise > 0.02 && rise > hmove * 1.2 + 0.02) {
+      if (x != fromX) { x = fromX; r.wallX = true; }
+      if (z != fromZ) { z = fromZ; r.wallZ = true; }
+      top = landSurfaceBelow(w, (float)x, (float)(y + std::max(step, 0.05)), (float)z, (float)std::max(step, 0.05) + 2.f);
+    }
+  }
+  if (top > -INFINITY) {
+    if (top >= y - 1e-4 && !(rising && top < y + 0.02)) { y = top; r.floor = true; }
+    else if (grounded && !rising && y - top <= std::max(step, 0.05)) { y = top; r.floor = true; }
+  }
+  // its head: the land's underside over it
+  const float ceil = landSurfaceAbove(w, (float)x, (float)(y + 0.05), (float)z, (float)h + 1.f);
+  if (ceil < y + h) { y = std::max((double)ceil - h, r.floor ? y : fromY); r.ceiling = true; }
+  return r;
+}
+
+} // namespace dq
