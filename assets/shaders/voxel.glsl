@@ -76,7 +76,10 @@ void main() {
   // the sky reaches. Never much brighter than a lit top face, so pale skins keep their colour.
   if (vFlat > 0.5) {
     float ndv = max(dot(n, normalize(uCamFrac - vRel)), 0.0);
-    shade = 0.50 + 0.44 * ndv + 0.07 * n.y + 0.16 * max(dot(n, uSunDir), 0.0) * (uNeutral > 0.5 ? 1.0 : uLight.x * uDaylight);
+    // (a key light up and to one side of where you stand, so planes that face you still differ: the forms read)
+    vec3 e = normalize(uCamFrac - vRel), side = cross(vec3(0.0, 1.0, 0.0), e);
+    vec3 key = normalize(e + vec3(0.0, 0.6, 0.0) + (dot(side, side) > 1e-4 ? normalize(side) * 0.5 : vec3(0.0)));
+    shade = 0.45 + 0.40 * max(dot(n, key), 0.0) + 0.13 * ndv + 0.05 * n.y + 0.16 * max(dot(n, uSunDir), 0.0) * (uNeutral > 0.5 ? 1.0 : uLight.x * uDaylight);
   }
   float a8 = vCol.a * 255.0;
   bool glass = abs(a8 - 253.0) < 0.5, liquid = abs(a8 - 252.0) < 0.5;

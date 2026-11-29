@@ -18,7 +18,7 @@
 namespace dq {
 
 constexpr u8 VOXEL_FACE_FLAT = 7;            // VoxelVertex::nao face: shade by the triangle's own normal (voxel.glsl)
-constexpr float LOWPOLY_HEAD_SCALE = 1.25f;  // the head bigger than the classic 8 px, sunk into the shoulders so the height stays 32
+constexpr float LOWPOLY_HEAD_SCALE = 1.06f;  // the head a little bigger than the classic 8 px, sunk into the shoulders so the height stays 32
 constexpr size_t LOWPOLY_TRI_BUDGET = 11000; // the whole body with a full outer layer (a plain skin is about 4,200)
 constexpr size_t LOWPOLY_TRI_MAX = 14000;    // the worst there can be: an outer layer that is all holes, every pixel walled
 
@@ -34,10 +34,17 @@ struct LowPolyBody {
   LowPolyMesh base[CP_COUNT], ovl[CP_COUNT];
   float headScale = 1, headDrop = 0;   // drawn head = pivot + (0, headDrop, 0) + headScale * (its part space)
   int handRows[2] = {0, 0}, bootRows[2] = {0, 0};   // right, left: skin rows shaped as the hand / the boot (boot 0 = bare foot)
+  int hatBrim = -1;                    // the head's row (from the jaw) a hat's brim stands out at, -1: no hat
+  LowPolyMesh arm;                     // the whole right arm in one piece, hand and sleeve: the first-person arm.
+                                       // Part space: model pixels from the middle of the arm's box at its hand end (y 0..12 up to the shoulder)
   size_t triangles() const { size_t n = 0; for (int i = 0; i < CP_COUNT; i++) n += base[i].tris() + ovl[i].tris(); return n; }
 };
 // any thread, no GL
 void buildLowPolyBody(const SkinImage& skin, const BodyShape& shape, LowPolyBody& out);
+
+// the first-person arm of a skin: the low-poly body's own right arm (LowPolyBody::arm), in the first-person arm's frame
+// (render/item_layers firstPersonArm: a skin pixel 1/16 block, the hand's end at y -0.34375, centred in x and z)
+void lowPolyArm(const SkinImage& skin, VoxelMeshData& md, VoxelFrame& frame);
 
 // gear3d's shapes (hair, beards, hats, ears, robes) as faceted blocks, origin relative to pivot; col = a facet's colour
 // at a point (0: leave it out). False if nothing was made.

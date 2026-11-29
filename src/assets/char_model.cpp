@@ -737,9 +737,20 @@ const CharMesh* quiverWornMesh(const std::string& key, int fill, const TileSet& 
 // ------------------------------------------------------------------ the first-person arm
 const VoxelModel* skinArmModel(const CharacterSpec& spec) {
   Cache& c = C();
-  auto it = c.arms.find(spec.hash);
+  const bool lowPoly = charLook() == 1;
+  const u64 key = lowPoly ? spec.hash ^ 0x6c6f77706f6c7921ull : spec.hash;   // (both looks of a skin can be cached)
+  auto it = c.arms.find(key);
   if (it != c.arms.end()) return it->second->ready() ? it->second.get() : nullptr;
   const SkinImage& s = spec.skin;
+  if (lowPoly) {   // the low-poly body's own arm: its sleeve, cuff and hand
+    auto vm = std::make_unique<VoxelModel>();
+    VoxelMeshData md; lowPolyArm(s, md, vm->frame);
+    vm->gl.upload(md);
+    vm->size = ivec3(8, 24, 8); vm->kind = VoxelModel::Block; vm->built = true; vm->key = "player_arm";
+    const VoxelModel* r = vm->ready() ? vm.get() : nullptr;
+    c.arms[key] = std::move(vm);
+    return r;
+  }
   const SkinPartDef& d = skinParts(s.slim)[2];
   const int V = CHAR_VPP;
   ivec3 n = d.sz * V;
@@ -774,7 +785,7 @@ const VoxelModel* skinArmModel(const CharacterSpec& spec) {
   vm->frame.voxel = 1.f / 32; vm->frame.origin = vec3(-g.size.x / 64.f, -0.34375f - 1.f / 32, -g.size.z / 64.f);
   vm->size = g.size; vm->kind = VoxelModel::Block; vm->built = true; vm->key = "player_arm";
   const VoxelModel* r = vm->ready() ? vm.get() : nullptr;
-  c.arms[spec.hash] = std::move(vm);
+  c.arms[key] = std::move(vm);
   return r;
 }
 

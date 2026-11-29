@@ -19,6 +19,7 @@
 #include "assets/char_creator.h"
 #include "assets/item_models.h"
 #include "assets/tileset.h"
+#include "assets/pack_fs.h"
 #include "client/app.h"
 #include "render/tile_box.h"
 #include "render/mesher.h"
@@ -222,55 +223,74 @@ static Interp interp(const Entity& e, float a) {
 // of the ten standard boxes whose arms reach for you) are drawn on the shared body, in a skin painted from their model's
 // own tiles: each box's tile laid over that part of the 64x64 layout, the lower boxes over the limbs' lower halves.
 // Null: not such a model (its own rig draws it).
-static std::shared_ptr<const CharacterSpec> bodySpecFor(const std::string& key) {
+// the ten parts of a two-legged creature that the shared body stands in for, and the body's part each one is
+static const std::pair<const char*, int> BODY_PARTS[10] = {{"head", CP_HEAD}, {"body", CP_BODY}, {"armR", CP_ARMR_U}, {"foreR", CP_ARMR_D}, {"armL", CP_ARML_U}, {"foreL", CP_ARML_D},
+                                                           {"legR", CP_LEGR_U}, {"shinR", CP_LEGR_D}, {"legL", CP_LEGL_U}, {"shinL", CP_LEGL_D}};
+void creatureSkinFromPics(const RigModel& M, const std::vector<std::array<std::vector<u32>, 6>>& pics, SkinImage& img);
+// Can this model wear the shared body? A person-sized biped whose arms reach, with the ten parts in the player's sizes;
+// anything more it has must be a look's own trappings ("v_": a hat, a pack, growths) or its glowing eyes, which are
+// drawn on the body as they are (a snout, a tail, a cloak: no, that creature keeps its own rig)
+bool creatureWearsSharedBody(const RigModel& M) {
+  if (M.rig != "biped" || !M.armsReach || M.scale != 1.f) return false;
+  for (auto& bp : BODY_PARTS) if (M.find(bp.first) < 0) return false;
+  for (const RigPart& p : M.parts) {
+    bool core = false; for (auto& bp : BODY_PARTS) core = core || p.name == bp.first;
+    if (!core && p.name.rfind("v_", 0) != 0 && p.name != "eyes") return false;
+  }
+  const RigPart& b = M.parts[M.find("body")]; const RigPart& a = M.parts[M.find("armR")];
+  return std::fabs((b.max.x - b.min.x) * 16 - 8) < 0.01f && std::fabs((a.max.x - a.min.x) * 16 - 4) < 0.01f;
+}
+// The skin a creature's model makes: its parts' own pictures (render/creature_models creaturePartPics: the resource
+// pack's skin of that look when it has one, else the look's own tiles) laid out as a 64 x 64 skin, so every ghoul,
+// husk and drowned, whatever its look, is the shared body in its own colours. Null: that model keeps its own rig.
+std::shared_ptr<const CharacterSpec> creatureBodySpec(const std::string& key) {
   static std::unordered_map<std::string, std::shared_ptr<const CharacterSpec>> cache;
-  static const TileSet* cacheTs = nullptr; static size_t cacheN = 0;
+  static std::string cacheFor;
   const TileSet& ts = app().tiles;
-  if (cacheTs != &ts || cacheN != ts.index.size()) { cache.clear(); cacheTs = &ts; cacheN = ts.index.size(); }
+  PackFS* pk = activePack();
+  const std::string stamp = ts.packName + "#" + std::to_string(ts.count) + "#" + (pk ? pk->name() : "");
+  if (stamp != cacheFor) { cache.clear(); cacheFor = stamp; }
   if (auto it = cache.find(key); it != cache.end()) return it->second;
   auto& slot = cache[key];
-  if (!reg().models.contains(key)) return slot;
-  const json& d = reg().models[key];
-  if (!d.is_object() || d.value("rig", "") != "biped" || !d.value("armsReach", false) || d.value("scale", 1.f) != 1.f || !d.contains("parts") || d["parts"].size() != 10) return slot;
-  std::map<std::string, const json*> part;
-  for (auto& p : d["parts"]) if (p.is_object()) part[p.value("name", "")] = &p;
-  static const char* NAMES[6][2] = {{"head", "head"}, {"body", "body"}, {"armR", "foreR"}, {"armL", "foreL"}, {"legR", "shinR"}, {"legL", "shinL"}};
-  for (auto& n : NAMES) for (const char* q : n) if (!part.count(q) || !part[q]->contains("tex")) return slot;
-  const json& bb = (*part["body"])["box"]; const json& ab = (*part["armR"])["box"];
-  if (!bb.is_array() || bb.size() != 6 || bb[3].get<float>() - bb[0].get<float>() != 8 || !ab.is_array() || ab.size() != 6 || ab[3].get<float>() - ab[0].get<float>() != 4) return slot;
-  auto tileOf = [&](const json& tex, int f) {
-    std::string name;
-    if (tex.is_string()) name = tex.get<std::string>();
-    else if (tex.is_object()) {
-      static const char* FN[6] = {"right", "left", "top", "bottom", "back", "front"};
-      name = tex.value(FN[f], tex.value(f < 2 ? "side" : FN[f], tex.value("all", std::string())));
-    }
-    auto it = ts.index.find(name);
-    return it == ts.index.end() ? -1 : it->second;
-  };
+  const RigModel* RM = rigModel(key);
+  if (!RM || !creatureWearsSharedBody(*RM)) return slot;
+  std::vector<std::array<std::vector<u32>, 6>> pics; std::vector<u8> hidden;
+  if (!creaturePartPics(key, pics, hidden)) return slot;
   auto sp = std::make_shared<CharacterSpec>();
-  SkinImage& img = sp->skin;
+  creatureSkinFromPics(*RM, pics, sp->skin);
+  sp->ref = "mob:" + key; sp->hash = sp->skin.hash() ^ 0x6d6f623a626f6479ull;
+  return slot = sp;
+}
+void creatureSkinFromPics(const RigModel& M, const std::vector<std::array<std::vector<u32>, 6>>& pics, SkinImage& img) {
+  const RigModel* RM = &M;
   auto& D = skinParts(false);
+  const int T = 32;
   for (int pi = 0; pi < 6; pi++) {
     auto R = skinRects(D[pi].uv.x, D[pi].uv.y, D[pi].sz.x, D[pi].sz.y, D[pi].sz.z);
     const bool limb = pi >= 2;
+    const int up = RM->find(BODY_PARTS[limb ? 2 + (pi - 2) * 2 : pi].first), lo = limb ? RM->find(BODY_PARTS[3 + (pi - 2) * 2].first) : up;
+    // what a clear texel takes: the part's own mean colour (the inner layer of a skin is solid)
+    u32 mean = voxRGBA(96, 118, 92);
+    { u64 r = 0, g = 0, b = 0, n = 0;
+      for (int q : {up, lo}) for (auto& pic : pics[q]) for (u32 c : pic) if (c) { r += c & 255; g += (c >> 8) & 255; b += (c >> 16) & 255; n++; }
+      if (n) mean = voxRGBA((int)(r / n), (int)(g / n), (int)(b / n)); }
     for (int f = 0; f < 6; f++) for (int y = 0; y < R[f].h; y++) for (int x = 0; x < R[f].w; x++) {
       const bool sideFace = f != 2 && f != 3;
       const int half = limb && sideFace ? R[f].h / 2 : R[f].h;
       const bool lower = limb && (sideFace ? y >= half : f == 3);
-      const int tile = tileOf((*part[NAMES[pi][lower ? 1 : 0]])["tex"], f);
-      u32 c = tile >= 0 ? tileVoxel(ts, tile, clampv((int)((x + 0.5f) / R[f].w * ts.size), 0, ts.size - 1), clampv((int)(((sideFace ? y % half : y) + 0.5f) / half * ts.size), 0, ts.size - 1)) : 0;
-      if (!c) c = voxRGBA(96, 118, 92);
+      const std::vector<u32>& pic = pics[lower ? lo : up][f];
+      float u = (x + 0.5f) / R[f].w, v = ((sideFace ? y % half : y) + 0.5f) / half;
+      if (f == 2) { u = 1 - u; v = 1 - v; }   // (the top's picture is kept turned half round: render/creature_models pmFaces)
+      u32 c = pic.size() == (size_t)T * T ? pic[(size_t)clampv((int)(v * T), 0, T - 1) * T + clampv((int)(u * T), 0, T - 1)] : 0;
+      if (!c) c = mean;
       u8* o = img.at(R[f].x + x, R[f].y + y);
       o[0] = (u8)(c & 255); o[1] = (u8)((c >> 8) & 255); o[2] = (u8)((c >> 16) & 255); o[3] = 255;
     }
   }
-  sp->ref = "mob:" + key; sp->hash = img.hash() ^ 0x6d6f623a626f6479ull;
-  return slot = sp;
 }
 static std::shared_ptr<const CharacterSpec> lowPolyBodyOf(const Creature& m) {
   if (charLook() != 1 || m.T->explicitSkin) return nullptr;
-  return bodySpecFor(m.modelKey());
+  return creatureBodySpec(m.modelKey());
 }
 
 // a mob dressed in a player skin (mobs.json "skin": "<file>.png"): the voxel-character pipeline from
@@ -338,6 +358,25 @@ void drawSkinMobBody(const Creature& m, float yaw, const mat4& base, VoxelLight 
   };
   drawSkinHeld(wear.held, CP_ARMR_D, R.toolR);
   drawSkinHeld(wear.off, CP_ARML_D, R.toolL);
+  // a look's own trappings (a miner's helmet and pick, a farmer's hat, growths, a drowned one's lit eyes): its rig's
+  // extra parts as they are, each fixed to the body's part its parent is
+  if (body) if (const RigModel* RM = rigModel(m.modelKey())) if (const CreatureModelGL* CM = creatureModel(m.modelKey())) {
+    const size_t n = RM->parts.size();
+    std::vector<mat4> X(n); std::vector<u8> ok(n, 0), core(n, 0);
+    for (auto& bp : BODY_PARTS) if (int i = RM->find(bp.first); i >= 0) { X[i] = R.part[bp.second] * R.scale[bp.second]; ok[i] = core[i] = 1; }
+    for (size_t i = 0; i < n && i < CM->parts.size(); i++) {
+      const RigPart& p = RM->parts[i];
+      if (core[i] || p.parent < 0 || !ok[p.parent]) continue;
+      mat4 mm = glm::translate(X[p.parent], p.pivot * 16.f);   // (the rig counts in blocks, the body in model pixels)
+      if (p.rest.y) mm = glm::rotate(mm, p.rest.y, vec3(0, 1, 0));
+      if (p.rest.x) mm = glm::rotate(mm, p.rest.x, vec3(1, 0, 0));
+      if (p.rest.z) mm = glm::rotate(mm, p.rest.z, vec3(0, 0, 1));
+      X[i] = mm; ok[i] = 1;
+      const CreaturePartMesh& pm = *CM->parts[i];
+      if (pm.hidden || !pm.gl.ready() || p.alpha < 1) continue;
+      VR.draw(pm.gl, glm::scale(mm, vec3(16.f)) * pm.local, p.glow ? VoxelLight{1, 1} : L, tint);
+    }
+  }
 }
 
 static void drawSkinMob(const Creature& m, const Interp& ip, World& w, const FrameCtx& f, bool& begun, vec3 jitter = vec3(0), float headTurn = 0) {

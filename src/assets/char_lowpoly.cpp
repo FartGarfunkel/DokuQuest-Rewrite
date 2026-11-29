@@ -12,7 +12,8 @@ namespace {
 int g_look = 1;
 
 // one key of a profile: at model height y the cross-section is scaled (sx, sz) about the box's middle, moved ox outward
-struct Key { float y, sx, sz, ox; };
+// rf / rb: the front / the back pushed out this far along its middle line (a ridge: two planes instead of one); oz: moved back
+struct Key { float y, sx, sz, ox, rf = 0, rb = 0, oz = 0; };
 struct Shape {
   vec3 mn{0}, mx{0};             // the skin box (model pixels)
   std::vector<Key> prof[2];      // 0 the part, 1 its end (hand / boot): rows below endRows
@@ -24,26 +25,8 @@ struct Shape {
   // sloped shoulders: above slopeY the top comes down by slope0 at the inner edge (the middle, for the torso) and by
   // slope0 + slope1 at the outer edge
   float slopeY = 1e9f, slope0 = 0, slope1 = 0; bool slopeMid = false;
-  float facet = 0;               // how far the surface wanders in and out between facets (a share of its width)
+  float hemY = -1e9f, hemDrop = 0;   // below hemY the part is drawn down, by hemDrop at its bottom edge (a hem hanging over the hips)
 };
-
-// a value in -1..1 at a lattice point (the same on both sides of the body: x mirrored)
-float latticeAt(int x, int y, int z) {
-  u32 h = (u32)x * 374761393u + (u32)y * 668265263u + (u32)z * 2147483647u;
-  h = (h ^ (h >> 13)) * 1274126177u; h ^= h >> 16;
-  return (float)(h & 0xFFFF) / 32767.5f - 1.f;
-}
-// facets: the surface pushed in and out on a lattice two pixels wide, straight between its points
-float facetNoise(vec3 p) {
-  vec3 q(std::fabs(p.x) * 0.5f, p.y * 0.5f + 0.25f, p.z * 0.5f);
-  ivec3 i = ivec3(glm::floor(q)); vec3 f = q - vec3(i);
-  float v = 0;
-  for (int c = 0; c < 8; c++) {
-    ivec3 o(c & 1, c >> 1 & 1, c >> 2 & 1);
-    v += latticeAt(i.x + o.x, i.y + o.y, i.z + o.z) * (o.x ? f.x : 1 - f.x) * (o.y ? f.y : 1 - f.y) * (o.z ? f.z : 1 - f.z);
-  }
-  return v;
-}
 
 Key keyAt(const std::vector<Key>& P, float y) {
   if (P.empty()) return {y, 1, 1, 0};
@@ -52,7 +35,7 @@ Key keyAt(const std::vector<Key>& P, float y) {
   for (size_t i = 1; i < P.size(); i++) if (y <= P[i].y) {
     const Key& a = P[i - 1]; const Key& b = P[i];
     float k = (y - a.y) / std::max(1e-5f, b.y - a.y);
-    return {y, a.sx + (b.sx - a.sx) * k, a.sz + (b.sz - a.sz) * k, a.ox + (b.ox - a.ox) * k};
+    return {y, a.sx + (b.sx - a.sx) * k, a.sz + (b.sz - a.sz) * k, a.ox + (b.ox - a.ox) * k, a.rf + (b.rf - a.rf) * k, a.rb + (b.rb - a.rb) * k, a.oz + (b.oz - a.oz) * k};
   }
   return P.back();
 }
@@ -61,6 +44,7 @@ Key keyAt(const std::vector<Key>& P, float y) {
 vec3 deform(const Shape& S, vec3 p, int seg) {
   const vec3 c = (S.mn + S.mx) * 0.5f, h = (S.mx - S.mn) * 0.5f;
   float x = p.x - c.x, z = p.z - c.z;
+  const float w = clampv(z / h.z, -1.3f, 1.3f);
   if (S.chamfer > 0) {   // the corner column of pixels on each side turns in: an eight-sided section
     float eu = clampv(std::fabs(x) - (h.x - 1), 0.f, 1.5f), ev = clampv(std::fabs(z) - (h.z - 1), 0.f, 1.5f);
     float pull = S.chamfer * eu * ev;
@@ -68,18 +52,21 @@ vec3 deform(const Shape& S, vec3 p, int seg) {
   }
   const Key k = keyAt(S.prof[seg], p.y);
   x *= k.sx; z *= k.sz;
-  if (S.facet > 0) { float w = 1 + S.facet * facetNoise(p); x *= w; z *= w; }
+  // (the ridge measured across the shaped part against one width, so each half of the front stays one plane as the part
+  // widens and narrows up its height)
+  z += w * (w < 0 ? k.rf : k.rb) * (1 - std::min(1.f, std::fabs(x) / (h.x * 1.15f)));
   float y = p.y;
   if (p.y > S.slopeY) {
     float up = clampv((p.y - S.slopeY) / std::max(0.01f, S.mx.y - S.slopeY), 0.f, 1.3f);
     float out = S.slopeMid ? std::min(1.2f, std::fabs(p.x - c.x) / h.x) : clampv(((p.x - c.x) * S.side / h.x + 1) * 0.5f, 0.f, 1.f);
     y -= up * (S.slope0 + S.slope1 * out);
   }
+  if (p.y < S.hemY) y -= S.hemDrop * (S.hemY - p.y) / std::max(0.01f, S.hemY - S.mn.y);
   if (S.toe > 0 && p.y < S.toeTop && z < 0) {   // a toe cap one pixel high, the instep sloping back up to the ankle
     float t = clampv((S.toeTop - p.y) / std::max(0.01f, S.toeTop - 1), 0.f, 1.f);
     z -= S.toe * t * std::min(1.2f, -z / (h.z * k.sz));
   }
-  return vec3(c.x + x + k.ox * S.side, y, c.z + z);
+  return vec3(c.x + x + k.ox * S.side, y, c.z + z + k.oz);
 }
 
 struct Out {
@@ -115,6 +102,8 @@ struct PartBuild {
   float t;                                  // the shell's thickness (pixels)
   float tFront = -1;                        // ... over the front face, if different (the head: a fringe lies close on the face)
   std::vector<u32> shell;                   // (n + 2)^3: the outer layer's cells, 0 = none
+  int brimRow = -99; float brimT = 0;       // a row of the shell that stands further out all round (a hat's brim)
+  float tDown = -1;                         // the shell's thickness below the part, if different (hair and a beard hang past the jaw)
 
   PartBuild(const SkinImage& s_, const SkinPartDef& d_, const Shape& S_, float t_) : s(s_), d(d_), S(S_), n(d_.sz), t(t_) {
     RB = skinRects(d.uv.x, d.uv.y, d.sz.x, d.sz.y, d.sz.z);
@@ -145,7 +134,10 @@ struct PartBuild {
     return voxShade(base(f, i, j, k), 0.82f);
   }
   // a cell's corner on axis a at grid line g (-1 .. n + 1): the shell's cells are t thick, not a pixel
-  float line(int a, int g) const { return g < 0 ? S.mn[a] - (a == 2 && tFront >= 0 ? tFront : t) : g > n[a] ? S.mx[a] + t : S.mn[a] + (float)g; }
+  float line(int a, int g, int j = -50) const {
+    if (j == brimRow && a != 1) return g < 0 ? S.mn[a] - brimT : g > n[a] ? S.mx[a] + brimT : S.mn[a] + (float)g;
+    return g < 0 ? S.mn[a] - (a == 2 && tFront >= 0 ? tFront : a == 1 && tDown >= 0 ? tDown : t) : g > n[a] ? S.mx[a] + t : S.mn[a] + (float)g;
+  }
   // a band standing out round the part between two heights (a sole, a turned cuff): thick pixels proud of the box
   void band(Out& o, float y0, float y1, float thick, int seg, const std::function<u32(int f, int i, int k)>& col) const {
     auto lx = [&](int a, int g) { return g < 0 ? S.mn[a] - thick : g > n[a] ? S.mx[a] + thick : S.mn[a] + (float)g; };
@@ -167,7 +159,7 @@ struct PartBuild {
   int segOf(int j) const { return j < S.endRows ? 1 : 0; }
 
   void cellFace(Out& o, int i, int j, int k, int f, u32 col, bool ledgeBelow) const {
-    vec3 a(line(0, i), line(1, j), line(2, k)), b(line(0, i + 1), line(1, j + 1), line(2, k + 1)), q[4];
+    vec3 a(line(0, i, j), line(1, j), line(2, k, j)), b(line(0, i + 1, j), line(1, j + 1), line(2, k + 1, j)), q[4];
     faceCorners(a, b, f, q);
     const int seg = segOf(j);
     vec3 w[4]; for (int c = 0; c < 4; c++) w[c] = deform(S, q[c], seg);
@@ -202,7 +194,7 @@ struct PartBuild {
       u32 col = shellAt(i, j, k);
       for (int f = 0; f < 6; f++) {
         ivec3 q = ivec3(i, j, k) + DIR[f];
-        if (inBox(q.x, q.y, q.z) || solid(q.x, q.y, q.z)) continue;
+        if (inBox(q.x, q.y, q.z) || (solid(q.x, q.y, q.z) && !((f == 2 || f == 3) && (j == brimRow || q.y == brimRow)))) continue;
         cellFace(o, i, j, k, f, col, S.ledge && j == S.endRows && solid(i, j - 1, k));
       }
     }
@@ -249,7 +241,7 @@ SkinImage facetColours(const SkinImage& s) {
     const SkinPartDef& d = D[pi];
     auto R = skinRects(layer ? d.ov.x : d.uv.x, layer ? d.ov.y : d.uv.y, d.sz.x, d.sz.y, d.sz.z);
     for (int f = 0; f < 6; f++) {
-      if (pi == 0 && f == 5) continue;
+      if (pi == 0 && f == 5) continue;   // (the face, and whatever lies over it: a fringe, glasses, a beard's edge)
       const SkinRect& r = R[f];
       std::vector<int> reg((size_t)r.w * r.h, -1);
       auto on = [&](int x, int y) { return layer == 0 || s.at(r.x + x, r.y + y)[3] >= 100; };
@@ -277,6 +269,32 @@ SkinImage facetColours(const SkinImage& s) {
   }
   return out;
 }
+// a hat on the head's outer layer: the rows from the crown down that go all the way round, over a face left open. Its
+// lowest row is the brim (-1: no hat; hair comes down the back in its own colour, a hood covers the whole head)
+int hatBrim(const PartBuild& B) {
+  const ivec3 n = B.n;
+  auto ring = [&](int j, const std::function<void(int f, int i, int k)>& fn) {
+    for (int i = 0; i < n.x; i++) { fn(5, i, 0); fn(4, i, n.z - 1); }
+    for (int k = 0; k < n.z; k++) { fn(0, n.x - 1, k); fn(1, 0, k); }
+    (void)j;
+  };
+  auto on = [&](int f, int i, int j, int k) { return B.px(B.RO, f, i, j, k)[3] >= 100; };
+  int top = 0;
+  for (int k = 0; k < n.z; k++) for (int i = 0; i < n.x; i++) top += on(2, i, n.y - 1, k);
+  if (top < n.x * n.z * 85 / 100) return -1;
+  const int all = 2 * (n.x + n.z);
+  int r = n.y - 1;
+  for (; r >= 0; r--) { int c = 0; ring(r, [&](int f, int i, int k) { c += on(f, i, r, k); }); if (c < all * 85 / 100) break; }
+  const int brim = r + 1;
+  if (brim >= n.y || brim < 3) return -1;
+  int same = 0;   // the row under it carrying on in the same colour: hair, not a brim
+  ring(brim - 1, [&](int f, int i, int k) {
+    if (!on(f, i, brim - 1, k)) return;
+    const u8* a = B.px(B.RO, f, i, brim - 1, k); const u8* b = B.px(B.RO, f, i, brim, k);
+    if (std::abs(a[0] - b[0]) + std::abs(a[1] - b[1]) + std::abs(a[2] - b[2]) < 70) same++;
+  });
+  return same > all * 40 / 100 ? -1 : brim;
+}
 } // namespace
 
 int charLook() { return g_look; }
@@ -289,94 +307,126 @@ void buildLowPolyBody(const SkinImage& skin, const BodyShape& shape, LowPolyBody
   for (int i = 0; i < CP_COUNT; i++) out.pivot[i] = P[i];
   out.headScale = LOWPOLY_HEAD_SCALE; out.headDrop = -8 * (LOWPOLY_HEAD_SCALE - 1);
   auto& D = skinParts(s.slim);
-  const float FACET = 0.07f, SHOULDER = 1.2f;
+  const float SHOULDER = 0.55f;
 
-  // ---- the head: the pixel face kept flat and square; the jaw a little narrower
+  // ---- the head: a block, the pixel face kept flat and square, the jaw narrower; a hat's brim stands out, hair and a
+  // beard hang past the jaw
   {
     Shape S; S.mn = D[0].mn; S.mx = D[0].mx;
-    S.prof[0] = {{24, 0.88f, 1, 0}, {26.5f, 1, 1, 0}, {31, 1, 1, 0}, {32, 0.95f, 1, 0}};
+    S.prof[0] = {{24, 0.86f, 1, 0}, {26, 1, 1, 0}, {31, 1, 1, 0}, {32, 0.93f, 1, 0}};
     if (shape.headShape == "round") S.chamfer = 0.9f;
-    PartBuild B(s, D[0], S, 0.75f);
-    B.tFront = 0.4f;
+    PartBuild B(s, D[0], S, 0.8f);
+    B.tFront = 0.45f; B.tDown = 1.3f;
+    const int brim = hatBrim(B);
+    if (brim >= 0) { B.brimRow = brim; B.brimT = 2.1f; }
+    out.hatBrim = brim;
     Out ob{&out.base[CP_HEAD], P[CP_HEAD]}, oo{&out.ovl[CP_HEAD], P[CP_HEAD]};
     startMesh(*ob.m, S, P[CP_HEAD]); startMesh(*oo.m, S, P[CP_HEAD]);
     B.emitBase(ob, 0, 8, 0); B.emitShell(oo, 0, 8, true, true, -1);
   }
-  // ---- the torso: sloped shoulders, a chest, a waist, hips
+  // ---- the torso: a neck, shoulders, a chest with a ridge down its middle, a waist pulled in at the belt, and below it
+  // a hem that flares and hangs over the hips
   {
-    Shape S; S.mn = D[1].mn; S.mx = D[1].mx; S.chamfer = 0.55f; S.facet = FACET * 0.6f;
-    S.prof[0] = {{12, 0.96f, 1.0f, 0}, {14.5f, 0.82f, 0.9f, 0}, {19.5f, 1.04f, 1.14f, 0}, {22, 1.04f, 1.04f, 0}, {24, 0.94f, 0.8f, 0}};
-    S.slopeY = 21.5f; S.slope0 = 0; S.slope1 = SHOULDER; S.slopeMid = true;
+    Shape S; S.mn = D[1].mn; S.mx = D[1].mx; S.chamfer = 0.5f;
+    S.prof[0] = {{12, 1.13f, 1.42f, 0, 0.1f, 0.05f}, {13, 1.07f, 1.30f, 0, 0.1f, 0.05f}, {14, 0.93f, 1.08f, 0, 0.3f, 0.15f}, {15, 0.91f, 1.06f, 0, 0.3f, 0.15f},
+                 {19, 1.03f, 1.22f, 0, 0.3f, 0.15f}, {22, 1.08f, 1.2f, 0, 0.3f, 0.15f}, {23, 1.07f, 1.1f, 0, 0.15f, 0.1f}, {24, 0.62f, 0.86f, 0, 0, 0}};
+    S.slopeY = 22; S.slope0 = 0; S.slope1 = SHOULDER; S.slopeMid = true;
+    S.hemY = 14; S.hemDrop = 1.0f;
     PartBuild B(s, D[1], S, 0.5f);
     Out ob{&out.base[CP_BODY], P[CP_BODY]}, oo{&out.ovl[CP_BODY], P[CP_BODY]};
     startMesh(*ob.m, S, P[CP_BODY]); startMesh(*oo.m, S, P[CP_BODY]);
     B.emitBase(ob, 0, 12, 0); B.emitShell(oo, 0, 12, true, true, -1);
   }
-  // ---- arms: a shoulder cap, the upper arm, elbow, a thick forearm narrowing to the wrist, then a mitt with a thumb
+  // ---- arms, held a little out from the body: a shoulder cap, the upper arm narrowing to the elbow, a forearm that
+  // opens into a cuff where the sleeve ends, then a hand: a palm, four fingers curled in, a thumb
   for (int side = 0; side < 2; side++) {
     const SkinPartDef& d = D[2 + side];
     const int up = side ? CP_ARML_U : CP_ARMR_U, dn = up + 1;
-    Shape S; S.mn = d.mn; S.mx = d.mx; S.chamfer = 0.5f; S.side = side ? -1.f : 1.f; S.facet = FACET;
-    S.slopeY = 21.5f; S.slope0 = SHOULDER; S.slope1 = 0.7f;
+    Shape S; S.mn = d.mn; S.mx = d.mx; S.chamfer = 0.5f; S.side = side ? -1.f : 1.f;
+    S.slopeY = 22; S.slope0 = SHOULDER; S.slope1 = 0.5f;
     PartBuild probe(s, d, S, 0.5f);
     int cuff = endRow(probe, 2, 4, 60);
     const int rows = cuff ? cuff : 2;
     out.handRows[side] = rows;
     const float yh = 12.f + rows;
+    auto out_ = [](float y) { return (24 - y) / 12 * 0.7f; };   // how far out the arm hangs at a height
     S.endRows = rows; S.ledge = cuff != 0;
-    S.prof[0] = {{yh, cuff ? 0.92f : 0.66f, cuff ? 0.94f : 0.78f, 0}, {16.6f, 1.04f, 1.06f, 0}, {18, 0.9f, 0.92f, 0}, {20.5f, 1.04f, 1.06f, 0}, {22.8f, 1.06f, 1.1f, 0}, {24, 0.86f, 0.86f, 0}};
-    S.prof[1] = {{11.f, 0.5f, 0.78f, 0}, {12.4f, 0.72f, 1.0f, 0}, {yh, 0.66f, 0.78f, 0}};
+    S.prof[0] = {{yh, cuff ? 1.08f : 0.7f, cuff ? 1.12f : 0.8f, out_(yh)}, {yh + 1, cuff ? 0.98f : 0.84f, cuff ? 1.02f : 0.9f, out_(yh + 1)}, {17, 0.95f, 1.0f, out_(17)},
+                 {18, 0.87f, 0.91f, out_(18)}, {19, 0.95f, 1.0f, out_(19)}, {21, 1.03f, 1.08f, out_(21)}, {23, 1.08f, 1.12f, out_(23)}, {24, 0.88f, 0.9f, 0}};
+    S.prof[1] = {{11.1f, 0.42f, 0.84f, out_(12) - 0.35f}, {11.9f, 0.52f, 1.0f, out_(12) - 0.1f}, {12.8f, 0.64f, 1.06f, out_(12.8f)}, {13.7f, 0.58f, 0.78f, out_(13.7f)}};
+    if (yh > 13.8f) S.prof[1].push_back({yh, 0.6f, 0.8f, out_(yh)});
     PartBuild B(s, d, S, 0.5f);
     Out ou{&out.base[up], P[up]}, od{&out.base[dn], P[dn]}, su{&out.ovl[up], P[up]}, sd{&out.ovl[dn], P[dn]};
     for (Out* o : {&ou, &od, &su, &sd}) startMesh(*o->m, S, o->pivot);
     // halves overlapping by two pixels at the elbow (a bent arm never opens a gap); the outer layer splits there
     B.emitBase(ou, 4, 12, 0); B.emitBase(od, 0, 8, 1);
     B.emitShell(su, 6, 12, true, false, -1); B.emitShell(sd, 0, 6, false, false, 1);
-    // the mitt: the hand's last row drawn out a little past the arm's box (the grip is inside it)
-    const int nx = B.n.x, nz = B.n.z;
-    for (int k = 0; k < nz; k++) {
-      u32 c[6] = {B.shown(0, nx - 1, 0, k), B.shown(1, 0, 0, k), 0, B.shown(3, nx / 2, 0, k), B.shown(4, nx / 2, 0, k), B.shown(5, nx / 2, 0, k)};
-      B.box(od, vec3(d.mn.x, 11.f, d.mn.z + k), vec3(d.mx.x, 13.f, d.mn.z + k + 1), c, 0b001011 | (k == 0 ? 0b100000 : 0) | (k == nz - 1 ? 0b010000 : 0));
-    }
-    // the thumb: forward of the palm
-    {
+    auto hand = [&](Out& o) {
+      const int nx = B.n.x, nz = B.n.z;
+      // the palm: the hand's last row drawn out a little past the arm's box (the grip is inside it); then the fingers,
+      // one a pixel of the skin, apart from each other
+      for (int k = 0; k < nz; k++) {
+        u32 c[6] = {B.shown(0, nx - 1, 0, k), B.shown(1, 0, 0, k), 0, B.shown(3, nx / 2, 0, k), B.shown(4, nx / 2, 0, k), B.shown(5, nx / 2, 0, k)};
+        B.box(o, vec3(d.mn.x, 12.f, d.mn.z + k), vec3(d.mx.x, 13.f, d.mn.z + k + 1), c, 0b001011 | (k == 0 ? 0b100000 : 0) | (k == nz - 1 ? 0b010000 : 0));
+        for (u32& q : c) q = voxShade(q, 0.93f);
+        B.box(o, vec3(d.mn.x, 11.1f, d.mn.z + k + 0.08f), vec3(d.mx.x, 12.f, d.mn.z + k + 0.92f), c, 0b111011);
+      }
+      // the thumb: forward of the palm
       u32 tc = B.shown(5, nx / 2, 1, 0), c[6] = {tc, tc, tc, tc, tc, tc};
-      const float cx = (d.mn.x + d.mx.x) * 0.5f, hw = (d.mx.x - d.mn.x) * 0.3f;
-      B.box(od, vec3(cx - hw, 12.1f, d.mn.z - 1.1f), vec3(cx + hw, std::min(yh - 0.1f, 13.7f), d.mn.z + 0.3f), c, 0b101111);
+      const float cx = (d.mn.x + d.mx.x) * 0.5f, hw = (d.mx.x - d.mn.x) * 0.36f;
+      B.box(o, vec3(cx - hw, 11.9f, d.mn.z - 1.2f), vec3(cx + hw, std::min(yh - 0.1f, 13.6f), d.mn.z + 0.3f), c, 0b101111);
+      // a sleeve that ends at the wrist: its cuff turned back
+      if (cuff) B.band(o, yh, yh + 1.0f, 0.3f, 0, [&](int f, int i, int k) { return voxShade(B.shown(f, i, rows, k), 0.86f); });
+    };
+    hand(od);
+    if (side == 0) {   // the whole right arm in one piece, measured from the middle of its hand end: the first-person arm
+      Out oa{&out.arm, vec3(ax, 12, 0)};
+      startMesh(out.arm, S, oa.pivot);
+      B.emitBase(oa, 0, 12, 1); B.emitShell(oa, 0, 12, true, false, 1);
+      hand(oa);
     }
-    // a sleeve that ends at the wrist: its cuff turned back
-    if (cuff) B.band(od, yh, yh + 0.9f, 0.3f, 0, [&](int f, int i, int k) { return voxShade(B.shown(f, i, rows, k), 0.86f); });
   }
-  // ---- legs: thigh, a crease at the knee, calf, ankle, then a boot (when the skin has one) or a bare foot, both with a toe
+  // ---- legs, a little apart: thigh, a crease at the knee, calf, then a boot (when the skin has one: a turned top, a
+  // sole, a toe cap) or an ankle and a bare foot
   for (int side = 0; side < 2; side++) {
     const SkinPartDef& d = D[4 + side];
     const int up = side ? CP_LEGL_U : CP_LEGR_U, dn = up + 1;
-    Shape S; S.mn = d.mn; S.mx = d.mx; S.chamfer = 0.5f; S.side = side ? -1.f : 1.f; S.facet = FACET;
+    Shape S; S.mn = d.mn; S.mx = d.mx; S.chamfer = 0.5f; S.side = side ? -1.f : 1.f;
     PartBuild probe(s, d, S, 0.5f);
     const int boot = endRow(probe, 1, 5, 60);
     out.bootRows[side] = boot;
-    S.toe = 1.3f;
-    const std::vector<Key> thigh = {{5.3f, 0.92f, 0.96f, 0.34f}, {6, 0.84f, 0.86f, 0.3f}, {6.9f, 0.95f, 1.0f, 0.26f}, {9.5f, 1.0f, 1.04f, 0.1f}, {12, 1, 1, 0}};
+    S.toe = 1.7f;
+    auto out_ = [](float y) { return 0.12f + (12 - y) / 12 * 0.5f; };   // how far apart the legs stand at a height
+    const std::vector<Key> thigh = {{5, 0.97f, 1.04f, out_(5), 0.05f, 0.25f}, {6, 0.9f, 0.94f, out_(6), 0.2f, 0}, {7, 0.95f, 1.0f, out_(7), 0.25f, 0.05f},
+                                    {10, 1.04f, 1.1f, out_(10), 0.3f, 0.2f}, {12, 1.0f, 1.06f, out_(12), 0.1f, 0.1f}};
     if (boot) {
       const float yb = (float)boot;
       S.endRows = boot; S.ledge = true; S.toeTop = std::max(1.5f, std::min(yb, 3.f));
-      S.prof[0] = {{yb, boot >= 5 ? 0.88f : 0.8f, boot >= 5 ? 0.9f : 0.84f, boot >= 5 ? 0.36f : 0.45f}};
-      S.prof[1] = {{0, 0.98f, 1.0f, 0.45f}, {std::max(1.f, yb - 1), 0.92f, 0.94f, 0.45f}, {yb, 1.02f, 1.04f, 0.45f}};
+      if (boot < 5) S.prof[0] = {{yb, 0.84f, 0.88f, out_(yb)}, {yb + 1, 0.9f, 0.96f, out_(yb + 1)}};
+      else S.prof[0] = {{yb, 0.86f, 0.9f, out_(yb)}};
+      S.prof[1] = {{0, 1.1f, 1.08f, out_(0)}, {1, 1.06f, 1.04f, out_(1)}, {std::max(1.5f, yb - 1.5f), 0.98f, 1.0f, out_(yb - 1.5f)}, {yb, 1.14f, 1.18f, out_(yb)}};
     } else {
       S.toeTop = 2.f;
-      S.prof[0] = {{0, 0.86f, 0.92f, 0.45f}, {1, 0.8f, 0.86f, 0.45f}, {2, 0.72f, 0.76f, 0.45f}, {4.4f, 0.92f, 0.96f, 0.38f}};
+      S.prof[0] = {{0, 0.98f, 1.02f, out_(0)}, {1, 0.9f, 0.96f, out_(1)}, {2, 0.76f, 0.8f, out_(2)}, {4, 0.92f, 0.98f, out_(4), 0, 0.2f}};
     }
-    S.prof[0].insert(S.prof[0].end(), thigh.begin(), thigh.end());
+    for (const Key& k : thigh) if (S.prof[0].empty() || k.y > S.prof[0].back().y) S.prof[0].push_back(k);
     PartBuild B(s, d, S, 0.5f);
     Out ou{&out.base[up], P[up]}, od{&out.base[dn], P[dn]}, su{&out.ovl[up], P[up]}, sd{&out.ovl[dn], P[dn]};
     for (Out* o : {&ou, &od, &su, &sd}) startMesh(*o->m, S, o->pivot);
     B.emitBase(ou, 4, 12, 0); B.emitBase(od, 0, 8, 0);
     B.emitShell(su, 6, 12, true, false, -1); B.emitShell(sd, 0, 6, false, true, -1);
     if (boot) {   // a sole under it, and a tall boot's top turned down
-      B.band(od, 0, 0.55f, 0.28f, 1, [&](int f, int i, int k) { return voxShade(B.shown(f, i, 0, k), 0.5f); });
-      if (boot >= 3) B.band(od, (float)boot - 1.1f, (float)boot + 0.1f, 0.38f, 1, [&](int f, int i, int k) { return voxShade(B.shown(f, i, boot - 1, k), 1.16f); });
+      B.band(od, 0, 0.7f, 0.32f, 1, [&](int f, int i, int k) { return voxShade(B.shown(f, i, 0, k), 0.5f); });
+      if (boot >= 3) B.band(od, (float)boot - 1.3f, (float)boot + 0.15f, 0.5f, 1, [&](int f, int i, int k) { return voxShade(B.shown(f, i, boot - 1, k), 1.14f); });
     }
   }
+}
+
+void lowPolyArm(const SkinImage& skin, VoxelMeshData& md, VoxelFrame& frame) {
+  LowPolyBody B; buildLowPolyBody(skin, BodyShape(), B);
+  md = std::move(B.arm.md);
+  frame.voxel = B.arm.voxel / 16.f;
+  frame.origin = B.arm.origin / 16.f + vec3(0, -0.34375f, 0);
 }
 
 // gear3d's shapes (hair, beards, hats, ears, robes...) as faceted blocks: each six-sided shape drawn by its own faces, cut
