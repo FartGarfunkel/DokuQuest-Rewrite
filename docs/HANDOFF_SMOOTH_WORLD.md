@@ -89,6 +89,40 @@ world takes the round template. From the structures work: gear quality in chests
 (core/tool_parts.cpp stampGearQuality), and a classic monster room under a mineshaft can keep its spawner data without
 its cage (both older than this branch).
 
+## After the owner's second playtest (29 November 2026)
+Done (each seen in game; tests named in the commits):
+- Smooth land is the default; tossed items are kept (`data["kept"]`); spiders crawl land walls and ceilings (`surf 3`);
+  every creature resolves against the drawn land (`landResolve(..., drawn=true)`).
+- The band-edge lid (a chunk meshed when the band over or under wasn't loaded) is gone: `gatherMeshInput` stands in for
+  a missing band, `World::insertChunk` re-marks the bands over and under. Overworld and Underworld are drawn together
+  within 200 blocks of the border.
+- Memory: plant detail out to the view edge took 2.4–3 GB; now `terrainMemoryMB` (default 2048) and plant detail at 2.5× the
+  Near radius. This is the likely cause of the owner's minute-long freezes (not reproduced since).
+- Water banks the land next to it; held lights light the holder; ash and thin snow are painted on the land
+  (`landPaintCover`); crystals grow on block faces; End portal stays blocks; dragon healing beams.
+- Round cactus, pumpkins and melons (`emitOrganic`, render/mesh_organic.cpp; blocks.json `organic`).
+- Village streets, lanes, doorsteps and roads are worn ground on Smooth land (`smoothPaths`, gen/structures_common.h).
+- Kilns and the desk: data/local_models/hands/models/furnace.json and blast_furnace.json from tools/models/kiln.py; the
+  crafting table's shape from tools/models/desk_shape.py.
+- Fireplace and cooking grill (tools/models/fireplace.py writes shapes, item models, block, item, recipe). One flag says
+  "a fire to cook on": blocks.json `campfireKind` → `Registry::tCampfire`.
+- A torch on a block's side takes a `PlaceRec` where aimed; torch, candle and fire particles follow any `PlaceRec`.
+- Player model third pass merged (player-model-3: textured planes, sculpted hat/hair/beard, jointed hands).
+
+Looked into, not changed:
+- Audio "cutting out": the mixer's worst block is 0.6 ms of 10.7; music and rain have their own buses (no voice can take
+  them); the music plays on through a 5 s main-thread stall (`dq-sfx stall`). The silences between pieces are the
+  original's (20–50 s at Music Frequency "often"); rain follows the weather and is muffled under cover.
+- Underwater freeze: a dive into a 24×24 lake runs at a 5.3 ms median, no stall; the view under water is right.
+- Townsfolk hopping on slopes: walking up land steps instead of jumping (villager_ai.cpp) made it worse in
+  `test_npc_paths --smooth` (1766 hop-ticks against 596, 5 stuck against 1), so it was dropped.
+
+Still open: water doesn't flow down the land's slopes like a fluid (it spreads by cells as before); invisible bumps in
+dungeons (a survey of the dungeon by the village found 0 land cells and 0 rises); the owner's images 25/26 ("weird
+bug", not identified); a deep cave showing sky (fixed by the band-edge work as far as headless shots can tell); the
+player model still short of the renders (hair as flat slabs, plain hat crown, single-wedge beard, straight fingers);
+other mobs (skeletons and the rest) still the old look.
+
 ## Deferred by the owner (next projects)
 - Mechanical parts (lift, gears and the rest) studied and improved.
 - The character model with our skins and new animations (sitting cross-legged).

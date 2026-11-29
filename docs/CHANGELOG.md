@@ -20,7 +20,7 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - Fixed a rare crash when a melee blow killed a creature.
 
 **Smooth land:**
-- A new world can have Smooth land. On the create-world screen, open World Settings and set Terrain to Smooth land. It is chosen when the world is made and kept for good.
+- New worlds have Smooth land unless you choose otherwise. On the create-world screen, open World Settings to set Terrain back to blocks. It is chosen when the world is made and kept for good.
 - In a Smooth world the ground of every band rolls in slopes instead of steps: the Overworld, the Skylands, the Nether and the End. It is drawn with your resource pack's own pictures.
 - Villages, dungeons, cities and anything you build stay as blocks.
 - You walk up gentle slopes, and a slope too steep to climb stops you.
@@ -37,10 +37,23 @@ mention Herobrine and every entry ends with "Removed Herobrine."
   keep the lake's flat surface round them.
 - Digging and building go where you aim on a slope, not on the block beside it.
 - Torches, lanterns and candles go exactly where you aim on the land, on cave walls and steep banks too.
+- A village's streets and the roads between villages are worn ground (dirt paths and gravel; sand in the desert)
+  instead of paving laid over the land. Towns and cities keep their paved streets.
+- Spiders climb the land's walls and run across cave ceilings. Every creature walks on the ground as it is drawn.
+- The Nether's ash and thin snow cover the land as one surface instead of floating plates. Crystals grow flush on
+  the faces of blocks.
+- No more gap or lid in the land where the Overworld meets the Underworld below it.
 - A torch or lantern in your hand lights the land around you as well as blocks.
 - Pumpkins grow beside their stems instead of floating on top of them. Trees no longer grow into each other. Hollow logs
   and sculk lie on the ground.
 - A tree you chop falls looking as it stood, not as cubes.
+- A cactus is a ribbed column with a rounded top. Pumpkins are squat ribbed gourds with a stem; melons are round
+  and striped.
+- Things you toss on the ground stay there instead of vanishing after a while. What you mine is still picked up.
+- In the End, the beams and sparks that heal the dragon from its crystals are brighter and easier to follow.
+- Less memory used, and no long stalls, when plants are drawn all the way to the edge of the view. Video options →
+  Terrain Memory sets how much the land may use.
+- The Master volume now turns the music down too.
 
 **Characters:**
 - A new low-poly look for players, villagers and ghouls: a shaped body in big clean planes, painted from your
@@ -48,9 +61,17 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 
 **Workshops:**
 - The smoker and blast furnace have no doors in the way of what's inside.
+- The furnace is a domed stone kiln with its fire hatch and cooking shelf open in front. The blast furnace is a tall
+  brick kiln with a chimney.
+- The crafting table is a wooden desk with a white cloth draped over it and the crafting grid on top.
+- The campfire burns inside a ring of stones.
+- New: the cooking grill, a stone fire pit with an iron grate. Cook on it just as on a campfire. Make it from a
+  campfire between two cobblestone, under three iron bars.
 
 **Things set down where you aim:**
 - Furniture, furnaces, anvils, lanterns, pots, candles, plants and the like sit where you aim them in the block, turned the way you face. A chest turns the way you face but stays in the middle of its block, so two chests still join.
+- A torch on the side of a block goes where on the face you aim, not always in its middle. Flames and smoke come from
+  wherever a torch, candle or fire sits.
 - Swords, tools, sticks and bows lean against a wall.
 - On Smooth land, things sit on the ground's surface. Small things tilt with the slope.
 
