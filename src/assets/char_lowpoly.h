@@ -1,12 +1,15 @@
 // assets/char_lowpoly.h — the low-poly character body: the same ten animated parts as the voxel body (assets/char_model.h),
-// same pivots, same model pixels, but each part a faceted shape instead of a box of voxels: a tapered, chamfered torso,
-// limbs that narrow to the elbow, wrist, knee and ankle, hands with a thumb and four fingers, feet with a toe.
+// same pivots, same model pixels, but each part a sculpted shape in big flat planes instead of a box of voxels: a neck
+// and shoulders, a chest with a ridge down it, a waist, a hem that flares and hangs over the hips; arms held a little
+// out, narrowing to the elbow and opening into a cuff, hands with a palm, four fingers and a thumb; legs a little apart
+// with a crease at the knee, boots with a turned top, a sole and a toe.
 //
-// The skin still textures it. Every skin pixel is one small facet: the part's box is cut into one cell per pixel, the
-// cells' outer faces take their pixel (the standard 64x64 layout, skinFacePixel), and each corner is then moved by the
-// part's shape (a profile of widths up the part, corners cut, shoulders sloped, the toe pushed forward, the surface
-// broken into facets two pixels wide). The skin's pixel noise is gathered into patches of one colour first (not the face). The outer layer is a shell of
-// cells half a pixel proud of that surface, so a hat, hair, a jacket and cuffs stand out in 3D as before.
+// The skin textures it pixel for pixel: the part's box is cut into one cell per pixel, the cells' outer faces take their
+// pixel (the standard 64x64 layout, skinFacePixel), and each corner is then moved by the part's shape (a profile of
+// widths, ridges and offsets up the part, straight between its keys, so the pixels between two keys lie in one plane;
+// corners cut; shoulders sloped; the toe pushed forward). The skin's pixel noise is gathered into patches of one
+// colour first (not the face). The outer layer is a shell of cells proud of that surface, so hair, a jacket and cuffs
+// stand out in 3D; a hat on it gets a brim, and hair and a beard hang past the jaw.
 // Hands and boots are found from the skin: the rows at the end of an arm or leg up to the strongest change of colour.
 //
 // The meshes use the voxel vertex (assets/voxel.h) with face 7 = "flat": the voxel shader takes the facet's own normal
