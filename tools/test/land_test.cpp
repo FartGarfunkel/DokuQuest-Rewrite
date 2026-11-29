@@ -300,8 +300,86 @@ int main(int argc, char** argv) {
       const int corner = sheets(0, 11, 14), second = sheets(0, 10, 12), dry = sheets(0, 10, 13);
       const int border = sheets(0, 15, 15) + sheets(1, -1, 15);
       check(corner == 2, strFormat("the water reaches over land at an inside corner of the shore (%d faces)", corner));
-      check(second == 2 && dry == 0, strFormat("  and over the next land in while it's under the water's surface (%d faces), not where it rises out (%d)", second, dry));
+      check(second == 0 && dry == 0, strFormat("  and over that land only: the water ends in it at a waterline, none is laid over the land further in (%d faces, %d)", second, dry));
       check(border == 2, strFormat("  and once over land between two chunks' water, not twice (%d faces)", border));
+    }
+    {   // a plant standing in the water (cattails, seagrass: the water is its cell's too) is moved onto the lake's bed with all
+        // its cell drew; the water in its cell is not the plant's: it stays the lake's flat surface (it went with the plant: a
+        // tilted square of water by every cattail, and a hole in the lake over it)
+      World& w = sm->world();
+      w.setBlock(5, Y, 5, R.blockId("cattail"), WLOG); w.setBlock(5, Y + 1, 5, R.blockId("cattail"), 1);
+      w.setDens(5, Y, 5, landEncode(0.1f)); w.setDens(6, Y, 5, landEncode(0.3f));   // (the bed just under its cell's middle, sloping)
+      MeshOutput o; const int py = meshAt(w, o);
+      int flat = 0, moved = 0;
+      for (size_t i = 0; i + 3 < o.trans.size(); i += 4) {
+        float cx = 0, cz = 0; bool lvl = true;
+        for (int k = 0; k < 4; k++) {
+          cx += (float)(o.trans[i + k].a & 16383u) / 256.f - 16.f; cz += (float)(o.trans[i + k].b & 16383u) / 256.f - 16.f;
+          lvl = lvl && std::fabs((float)((o.trans[i + k].a >> 14) & 16383u) / 256.f - 16.f - (py + 0.875f)) < 0.01f;
+        }
+        cx /= 4; cz /= 4;
+        if (cx > 5 && cx < 6 && cz > 5 && cz < 6) (lvl ? flat : moved)++;
+      }
+      check(flat == 2 && moved == 0, strFormat("the water round a cattail standing in it stays the lake's flat surface (%d flat faces, %d moved with the plant)", flat, moved));
+      w.setBlock(5, Y + 1, 5, AIR); w.setBlock(5, Y, 5, R.blockId("water")); w.setDens(5, Y, 5, LAND_OPEN); w.setDens(6, Y, 5, LAND_OPEN);
+    }
+    {   // a cell of water is open to its middle at least: a channel a structure dug where the land's shape says ground (stored:
+        // just outside, 1) is a channel with a bed and banks, not a film of water over ground filled back in to its middle
+      const BlockId water = R.blockId("water");
+      check(landReconcile(1, true, water, 0) == LAND_OPEN && landReconcile(4, true, water, 0) == LAND_OPEN && landReconcile(40, true, water, 0) == 40 && landReconcile(1, true, AIR, 0) == 1,
+            strFormat("a cell of water reads open by half a block at least (stored 1 reads %d; 40 reads %d; air keeps 1: %d)", (int)landReconcile(1, true, water, 0), (int)landReconcile(40, true, water, 0), (int)landReconcile(1, true, AIR, 0)));
+    }
+    {   // a pond brim-full between level banks (a village's channel): the foam is a line at the waterline up the bank, not all
+        // the water's edge white (the bank beside a corner being up out of the water whitened the corner, a block deep or not)
+      MeshOutput o; meshAt(sm->world(), o);
+      float edge = 0; int n = 0;
+      for (size_t i = 0; i + 3 < o.trans.size(); i += 4) {
+        float cx = 0, cz = 0; for (int k = 0; k < 4; k++) { cx += (float)(o.trans[i + k].a & 16383u) / 256.f - 16.f; cz += (float)(o.trans[i + k].b & 16383u) / 256.f - 16.f; }
+        cx /= 4; cz /= 4; if (cx < 5 || cx > 6 || cz < 4 || cz > 5) continue;   // (the water cell at 5, 4: the pool's north bank is beside it)
+        for (int k = 0; k < 4; k++) if (std::fabs((float)(o.trans[i + k].b & 16383u) / 256.f - 16.f - 4.f) < 0.01f) { edge = std::max(edge, (float)((o.trans[i + k].d >> 16) & 0xFEu) / 255.f); n++; }
+      }
+      check(n && edge < 0.3f, strFormat("a pond's edge at a level bank a block deep isn't white with foam (%.2f)", edge));
+    }
+    {   // flat ground lying a little under the water's level for cells on end (a levelled village street by a channel, a wide
+        // beach): the water laid over the land ends in the land, at a waterline, never at a cell's edge in the air over it
+        // (a straight white edge of water hanging over the grass)
+      World& w = sm->world();
+      for (int x = 8; x <= 11; x++) for (int z = 3; z <= 8; z++) { w.setDens(x, Y, z, landEncode(0.5f - 0.6f)); w.setDens(x, Y + 1, z, landEncode(1.5f - 0.6f)); }
+      MeshOutput o; const int py = meshAt(w, o);
+      int nearN = 0, farN = 0, hang = 0, beyond = 0; float nearLo = 1e9f, farHi = -1e9f;
+      for (size_t i = 0; i + 3 < o.trans.size(); i += 4) {
+        float cx = 0, cz = 0; for (int k = 0; k < 4; k++) { cx += (float)(o.trans[i + k].a & 16383u) / 256.f - 16.f; cz += (float)(o.trans[i + k].b & 16383u) / 256.f - 16.f; }
+        cx /= 4; cz /= 4; if (cz < 5 || cz > 6) continue;
+        for (int k = 0; k < 4; k++) {
+          const float vx = (float)(o.trans[i + k].a & 16383u) / 256.f - 16.f, vy = (float)((o.trans[i + k].a >> 14) & 16383u) / 256.f - 16.f - py;
+          if (cx > 8 && cx < 9 && std::fabs(vx - 8.f) < 0.01f) { nearN++; nearLo = std::min(nearLo, vy); }   // (the sheet's edge at the water)
+          if (cx > 8 && cx < 9 && std::fabs(vx - 9.f) < 0.01f) { farN++; farHi = std::max(farHi, vy); if (vy > 0.6f) hang++; }   // (its edge a cell inland: the land's top there is 0.6)
+          if (cx > 9 && cx < 11 && vy > 0.6f) beyond++;   // (and no water over the land further in)
+        }
+      }
+      check(nearN && farN && std::fabs(nearLo - 0.875f) < 0.01f && hang == 0 && beyond == 0,
+            strFormat("water laid over ground under its level ends in the land, not in the air over it (at the water %.3f, a cell inland %.3f over land at 0.6; %d corners in the air, %d further in)", nearLo, farHi, hang, beyond));
+      for (int x = 8; x <= 11; x++) for (int z = 3; z <= 8; z++) { w.setDens(x, Y, z, LAND_IN); w.setDens(x, Y + 1, z, LAND_OPEN); }
+    }
+    {   // water that stops in the air (a pool's edge over a drop): its side is drawn for someone in the water too, so going
+        // under doesn't make the water's edge vanish (it had a face for the outside only)
+      World& w = sm->world();
+      w.setBlock(8, Y, 5, AIR);
+      MeshOutput o; meshAt(w, o);
+      int out = 0, in = 0;
+      for (size_t i = 0; i + 3 < o.trans.size(); i += 4) {
+        float p[4][3]; bool wall = true; float cz = 0;
+        for (int k = 0; k < 4; k++) {
+          p[k][0] = (float)(o.trans[i + k].a & 16383u) / 256.f - 16.f; p[k][1] = (float)((o.trans[i + k].a >> 14) & 16383u) / 256.f - 16.f; p[k][2] = (float)(o.trans[i + k].b & 16383u) / 256.f - 16.f;
+          wall = wall && std::fabs(p[k][0] - 8.f) < 0.01f; cz += p[k][2] / 4;
+        }
+        if (!wall || cz < 5 || cz > 6) continue;
+        // which way it faces: (p1 - p0) x (p2 - p0), along x
+        const float nx = (p[1][1] - p[0][1]) * (p[2][2] - p[0][2]) - (p[1][2] - p[0][2]) * (p[2][1] - p[0][1]);
+        (nx > 0 ? out : in)++;
+      }
+      check(out == 1 && in == 1, strFormat("water that stops in the air has its side drawn from outside and from in the water (%d, %d)", out, in));
+      w.setBlock(8, Y, 5, stone);
     }
     // a flower and a snow layer on a Smooth world's land whose top is a quarter block up in their cells: drawn on it
     {

@@ -285,6 +285,19 @@ void runStep(App& a, const json& st) {
       if (Mechanics* M = mechanicsOf(*s->level, p->realm)) for (auto& [mk, n] : M->nodes()) if (n.p == ivec3(x, y, z))
         DQ_LOG("probe:   machine %s axis %d power %.2f blocked %d speed %.2f", n.kind.c_str(), n.axis, n.power, (int)n.blocked, M->speedAt(x, y, z));
     }
+  } else if (op == "cells" && s) {   // cells{from,to}: each layer of the box as a grid, a cell "kk:m:dens" (block key's first 2 letters, meta, land distance): water against a Smooth world's land
+    const ivec3 a0 = at(st, "from"), a1 = at(st, "to"); World& w = s->world();
+    for (int y = std::max(a0.y, a1.y); y >= std::min(a0.y, a1.y); y--) {
+      DQ_LOG("cells: y %d (x %d..%d across, z %d..%d down)", y, std::min(a0.x, a1.x), std::max(a0.x, a1.x), std::min(a0.z, a1.z), std::max(a0.z, a1.z));
+      for (int z = std::min(a0.z, a1.z); z <= std::max(a0.z, a1.z); z++) {
+        std::string row;
+        for (int x = std::min(a0.x, a1.x); x <= std::max(a0.x, a1.x); x++) {
+          const BlockId id = w.getBlock(x, y, z); const std::string& k = reg().block(id).key;
+          row += strFormat(" %-2.2s:%x:%4d", id ? k.c_str() : "..", w.getMeta(x, y, z), (int)w.getDens(x, y, z));
+        }
+        DQ_LOG("cells:%s", row.c_str());
+      }
+    }
   } else if (op == "rigprobe" && s && p) {   // rigprobe{r}: each rigged creature within r: its posed parts' reach against its box (feet gap, height, width)
     const float r = st.value("r", 12.f);
     for (auto& e : s->level->entities()) {
@@ -563,11 +576,12 @@ void runStep(App& a, const json& st) {
     if (st.contains("max")) result(D.is_array() && (int)D.size() <= st.value("max", 0), "village damage mended to <= " + std::to_string(st.value("max", 0)) + " (left " + std::to_string(D.is_array() ? (int)D.size() : 0) + ")");
   } else if (op == "find" && p && s) {   // the first few blocks of a kind within "r" of you (logged): where to look
     const BlockId want = reg().blockId(st.value("key", "stone")); const int r = st.value("r", 48);
+    const int nMax = st.value("max", 8);   // "max": how many to list
     const bool rugs = st.value("key", "") == "rug";   // key "rug": floors with a rug on them (world/rug.h)
     std::string out; int n = 0; World& w = s->world(); ivec3 first(0, -1, 0);
     const int yLo = st.contains("y0") ? st.value("y0", 0) : ifloor(p->pos.y) - 16;   // "y0": no lower than that (the surface's water, not the sea floor's)
-    for (int y = std::max(yLo, ifloor(p->pos.y) - 16); y <= ifloor(p->pos.y) + 16 && n < 8; y++) for (int z = ifloor(p->pos.z) - r; z <= ifloor(p->pos.z) + r && n < 8; z++)
-      for (int x = ifloor(p->pos.x) - r; x <= ifloor(p->pos.x) + r && n < 8; x++) if (w.isLoaded(x, y, z) && (rugs ? isRugCoat(w.getCoat(x, y, z)) : w.getBlock(x, y, z) == want)) { if (first.y < 0) first = ivec3(x, y, z); out += " " + std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(z) + "/m" + std::to_string(w.getMeta(x, y, z));
+    for (int y = std::max(yLo, ifloor(p->pos.y) - 16); y <= ifloor(p->pos.y) + 16 && n < nMax; y++) for (int z = ifloor(p->pos.z) - r; z <= ifloor(p->pos.z) + r && n < nMax; z++)
+      for (int x = ifloor(p->pos.x) - r; x <= ifloor(p->pos.x) + r && n < nMax; x++) if (w.isLoaded(x, y, z) && (rugs ? isRugCoat(w.getCoat(x, y, z)) : w.getBlock(x, y, z) == want)) { if (first.y < 0) first = ivec3(x, y, z); out += " " + std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(z) + "/m" + std::to_string(w.getMeta(x, y, z));
           if (const json* e = w.blockEntity(x, y, z); e && e->contains("items") && (*e)["items"].is_array()) { int k = 0; for (auto& it : (*e)["items"]) k += !it.is_null(); out += "/items" + std::to_string(k); }   // (what it holds)
           n++; }
     DQ_LOG("test: find %s:%s", st.value("key", "stone").c_str(), out.c_str());
