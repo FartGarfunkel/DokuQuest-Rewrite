@@ -84,6 +84,7 @@ struct WorldGenOptions {
                                        //     the Labyrinth a true maze on two or three levels (gen/structures_labyrinth.cpp), the Nether
                                        //     fortress a keep with wings, towers and bridges (gen/structures_citadel.cpp), mineshafts on
                                        //     several levels with cave-ins and working faces, dungeons with stairs and dressed passages
+                                       //     (and trees: no wood thicker than its cell, drawn round; shrubs grown by their species)
   bool looseGround = false;            // immersive worlds (sim/immersive.h): loose rocks, flint and twigs on the ground
   bool smooth = false;                 // Smooth land worlds (rules.smoothTerrain): each chunk's land distances too (gen/land_density.h)
   std::string worldType = "default";   // default | flat | amplified | ... (from the create-world screen)

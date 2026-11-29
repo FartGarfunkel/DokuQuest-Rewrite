@@ -985,9 +985,17 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       const u8 rt = c.R.tRender[id], sk = c.R.tShape[id];
       const bool plant = rt == (u8)Render::Cross, cover = sk == ShapeKind::Layer || sk == ShapeKind::Carpet || sk == ShapeKind::Petals || landSeated(id);   // (and small things on the ground: they lie along it)
       if (!plant && !cover) return;
-      // the land's top in column (ax, az) over this cell's floor: in this row, or where the land rises past the cell's middle
+      // a stack (sugar cane, a tall plant's upper half) moves as one, by its foot: every piece by where the land is under the
+      // lowest (an upper piece found the land in the cell under it and sank onto the lower)
+      int yb = y;
+      while (yb - 1 > MeshInput::Y0) {
+        const BlockId b = in.ids[MeshInput::idx(x, yb - 1, z)];
+        if (!b || !(c.R.tRender[b] == (u8)Render::Cross || landSeated(b))) break;
+        yb--;
+      }
+      // the land's top in column (ax, az) over the foot's floor: in its row, or where the land rises past the cell's middle
       // (found in the row over) or falls under its floor (the row under); NaN if no land runs there
-      auto colTop = [&](int ax, int az) { for (int dy : {0, 1, -1}) { const float t = landTop(ax, y + dy, az); if (!std::isnan(t)) return t + dy; } return (float)NAN; };
+      auto colTop = [&](int ax, int az) { for (int dy : {0, 1, -1}) { const float t = landTop(ax, yb + dy, az); if (!std::isnan(t)) return t + dy; } return (float)NAN; };
       const float own = colTop(x, z);
       if (std::isnan(own)) return;
       auto topAt = [&](int ax, int az) { const float t = colTop(ax, az); return std::isnan(t) ? own : t; };
@@ -1012,7 +1020,7 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
         ChunkVertex& v = (*lists[l])[i];
         const float px = (float)(v.a & 16383u) / 256.f - 16.f, py = (float)((v.a >> 14) & 16383u) / 256.f - 16.f, pz = (float)(v.b & 16383u) / 256.f - 16.f;
-        const float up = py - y, off = landUnder(px, pz);
+        const float up = py - yb, off = landUnder(px, pz);   // (off: from the foot's floor, the same for every piece)
         v.a = (v.a & ~(16383u | (16383u << 14))) | enc(px + up * lx) | (enc(py + off) << 14);
         v.b = (v.b & ~16383u) | enc(pz + up * lz);
       }

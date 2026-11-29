@@ -4,6 +4,8 @@
 // selecting and standing on, but the mesher leaves it undrawn (fallenDrawnAt); this layer draws the bones instead.
 #include "client/session.h"
 #include "sim/fallen.h"
+#include "sim/land_physics.h"
+#include <cmath>
 #include "client/app.h"
 #include "render/item_layers.h"
 #include "render/creature_models.h"
@@ -91,7 +93,9 @@ public:
       const FallenVariant var = fallenVariant(at, *kd);
       Shown* sh = shownFor(kind, dimOfY(at.y), var.pose, var.jitter);
       if (!sh || !sh->c) continue;
-      vec3 rel = f.cam.rel(glm::dvec3(at.x + 0.5, at.y, at.z + 0.5));
+      double baseY = at.y;   // (on a Smooth world's land: on the land's top under it, not its cell's floor)
+      if (w.smooth) { const float s = landSurfaceBelow(w, at.x + 0.5f, at.y + 0.6f, at.z + 0.5f, 1.6f); if (std::isfinite(s)) baseY = s; }
+      vec3 rel = f.cam.rel(glm::dvec3(at.x + 0.5, baseY, at.z + 0.5));
       if (glm::dot(rel, rel) > 64.f * 64.f || !f.cam.frustum.sphere(rel + vec3(0, 0.5f, 0), 1.6f)) continue;
       if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
       u8 l = w.getLight(at.x, at.y, at.z);

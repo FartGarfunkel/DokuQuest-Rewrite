@@ -632,13 +632,23 @@ int main(int argc, char** argv) {
     std::map<std::string, int> cubes;
     int spawners = 0, shallow = 0, rests = 0, gaps = 0;
     std::map<std::string, std::map<std::string, int>> exposed; std::vector<std::string> exposedAt;
+    std::map<std::string, int> gapKeys;
     const Registry& R = reg();
     WorldGenOptions o; o.seed = 388454256;   /* (the owner's first Smooth world, played 2026-11-29) */ o.genVersion = 27; o.smooth = true; WorldGen g(o);
     struct Area { int dim, n, step, ox, oz; } areas[] = {{DIM_OVERWORLD, 196, 1, 25, 23}, {DIM_OVERWORLD, 120, 23, 0, 0}, {DIM_SKYLANDS, 40, 11, 0, 0}, {DIM_END, 60, 17, 0, 0}, {DIM_NETHER, 40, 13, 0, 0}};   // (round where its owner first played, then far and wide)
     for (const Area& a : areas) for (int c = 0; c < a.n; c++) {
       const int side = a.step == 1 ? 14 : 12;
       Chunk ch(a.dim, a.ox + (c % side) * a.step - side / 2 * a.step, a.oz + (c / side) * a.step - side / 2 * a.step + (a.step == 1 ? 0 : a.dim * 3));
-      g.forDim(a.dim)->generate(ch);
+      g.forDim(a.dim)->generateChunk(ch);   // (generateChunk: with its land, as the game makes it)
+      std::vector<ivec3> spawnersHere;   // (a dungeon's cage: its walls round it are built)
+      std::vector<const StructurePlan*> plansHere; if (const StructureIndex* si = structureIndexOf(g.forDim(a.dim))) si->near(ch.cx * 16 + 8, ch.cz * 16 + 8, 16, plansHere);
+      auto built = [&](int x, int y, int z) {   // (in a structure, or by a dungeon's cage: its walls are built, cubes)
+        const int wx = ch.cx * 16 + x, wz = ch.cz * 16 + z;
+        for (const StructurePlan* p : plansHere) if (wx >= p->x0 - 2 && wx <= p->x1 + 2 && wz >= p->z0 - 2 && wz <= p->z1 + 2) return true;
+        for (auto& s : spawnersHere) if (std::abs(s.x - x) <= 5 && std::abs(s.y - y) <= 5 && std::abs(s.z - z) <= 5) return true;
+        return false;
+      };
+      for (int y = 1; y < DIM_H; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) if (ch.get(x, y, z) == R.blockId("monster_spawner")) spawnersHere.push_back(ivec3(x, y, z));
       for (int y = 1; y < DIM_H - 8; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
         const BlockId id = ch.get(x, y, z);
         if (a.dim == DIM_OVERWORLD && id == R.blockId("monster_spawner") && R.block(ch.get(x, y - 1, z)).key.find("cobblestone") != std::string::npos) {   // (a dungeon's: on its cobbled floor)
@@ -646,7 +656,8 @@ int main(int argc, char** argv) {
           if (!deep) shallow++;
         }
         if (id && R.tSolid[id] && !R.tLiquid[id] && !R.tLeaves[id] && !landBlock(id) && !landSeated(id) && !traits(id).branch && landInside(ch.dens(x, y - 1, z)) && landBlock(ch.get(x, y - 1, z))) {
-          rests++; if (ch.dens(x, y - 1, z) > -LAND_SCALE / 2) gaps++;   // (its top at the cell's top: half a block inside at its middle)
+          if (!R.block(id).str("remains").empty()) continue;   // (a fallen adventurer: render/fallen_layer.cpp stands it on the land's top)
+          rests++; if (ch.dens(x, y, z) != LAND_CUBE && ch.dens(x, y - 1, z) > -LAND_SCALE / 2) { gaps++; gapKeys[R.block(id).key]++; }   // (its top at the cell's top: half a block inside at its middle. A cube can't: the land meets its corners)
         }
       }
       if (static const char* fk = std::getenv("DQ_FIND"); fk && a.step == 1) {   // (debugging: where a block is, round where its owner played)
@@ -682,6 +693,7 @@ int main(int argc, char** argv) {
         const BlockId id = ch.get(x, y, z);
         if (!id || ch.dens(x, y, z) != LAND_CUBE || !R.tSolid[id] || !R.tOpaque[id] || R.tLeaves[id]) continue;
         if (!(open(x + 1, y, z) || open(x - 1, y, z) || open(x, y + 1, z) || open(x, y - 1, z) || open(x, y, z + 1) || open(x, y, z - 1))) continue;
+        if (built(x, y, z)) continue;
         cubes[R.block(id).key]++;
       }
     }
@@ -698,7 +710,24 @@ int main(int argc, char** argv) {
     for (auto& [who, m] : exposed) { std::string s; int n = 0; for (auto& [k, c] : m) { n += c; if (c > 3) s += " " + k + "=" + std::to_string(c); } printf("     (open to the sky: %s %d:%s)\n", who.c_str(), n, s.c_str()); }
     for (auto& s : exposedAt) printf("     (at %s)\n", s.c_str());
     check(spawners == 0 || shallow == 0, strFormat("a dungeon in a Smooth world lies well under the land: three blocks of ground over its roof (%d of %d too shallow)", shallow, spawners));
+    { std::string s; for (auto& [k, n] : gapKeys) s += " " + k + "=" + std::to_string(n); printf("     (a gap under:%s)\n", s.c_str()); }
     check(rests > 100 && gaps == 0, strFormat("the land meets what rests on it (logs, pumpkins, foundations, walls): no gap under them (%d of %d)", gaps, rests));
+  }
+  {   // a village's streets climbing the land: stairs of path in a cube world; on Smooth land the land slopes them (they stood as steps)
+    int stairs[2] = {0, 0}, paths[2] = {0, 0};
+    for (int sm = 0; sm < 2; sm++) {
+      WorldGenOptions o; o.seed = 388454256; o.genVersion = 28; o.smooth = sm == 1; WorldGen g(o);
+      const StructurePlan* v = locateStructure(g, DIM_OVERWORLD, "village", -152, 803, 2);
+      if (!v) continue;
+      for (int cx = v->x0 >> 4; cx <= v->x1 >> 4; cx++) for (int cz = v->z0 >> 4; cz <= v->z1 >> 4; cz++) {
+        Chunk ch(DIM_OVERWORLD, cx, cz); g.forDim(DIM_OVERWORLD)->generateChunk(ch);
+        for (int y = 1; y < DIM_H; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+          const BlockId id = ch.get(x, y, z);
+          if (id == reg().blockId("dirt_path_stairs")) stairs[sm]++; else if (id == reg().blockId("dirt_path")) paths[sm]++;
+        }
+      }
+    }
+    check(stairs[0] > 0 && paths[1] > 100 && stairs[1] == 0, strFormat("a village's streets up a slope: steps of path in a cube world (%d), on Smooth land a path the land slopes (%d steps, %d path)", stairs[0], stairs[1], paths[1]));
   }
   printf("[a long walk over generated Smooth land]\n");
   {   // roaming the real land two minutes: turning, sprinting, jumping, crawling, swimming. It never ends up inside the land

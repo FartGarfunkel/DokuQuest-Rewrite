@@ -58,9 +58,11 @@ bool landSeated(BlockId id) {
   const Registry& R = reg();
   if (!id) return false;
   if (R.tRender[id] == (u8)Render::Cross) return !traits(id).fire;
-  if (R.tRender[id] == (u8)Render::Model) return !R.tSolid[id] && bhas(id, BF::NeedsSupport);   // (loose stones, twigs, a lantern on the ground)
   const u8 k = R.tShape[id];
-  return k == ShapeKind::Layer || k == ShapeKind::Carpet || k == ShapeKind::Petals;
+  if (k == ShapeKind::Layer || k == ShapeKind::Carpet || k == ShapeKind::Petals) return true;
+  // a thing set on the ground that the land doesn't meet as a cube (loose stones, twigs, a lantern, bamboo, sea pickles,
+  // candles): a model, or set down where aimed; not a torch (one on a wall is held there by the wall)
+  return bhas(id, BF::NeedsSupport) && (R.tRender[id] == (u8)Render::Model || freePlaceBlock(id)) && !landCubeBlock(id, 0);
 }
 
 } // namespace dq

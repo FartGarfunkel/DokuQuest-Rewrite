@@ -311,6 +311,8 @@ int main(int argc, char** argv) {
       for (int x = 9; x <= 11; x++) for (int z = 1; z <= 3; z++) { w.setDens(x, Y, z, landEncode(-0.75f)); w.setDens(x, Y + 1, z, landEncode(0.25f)); }
       w.setBlock(10, Y + 1, 2, R.blockId("loose_stones")); w.setDens(10, Y + 1, 2, landEncode(0.25f));   // (a small model on the ground)
       w.setBlock(6, Y + 1, 2, R.blockId("snow_layer"), 1); w.setDens(6, Y + 1, 2, landEncode(0.25f));
+      for (int x = 13; x <= 15; x++) for (int z = 1; z <= 3; z++) { w.setDens(x, Y, z, landEncode(-0.75f)); w.setDens(x, Y + 1, z, landEncode(0.25f)); }
+      w.setBlock(14, Y + 1, 2, R.blockId("sugar_cane")); w.setDens(14, Y + 1, 2, landEncode(0.25f)); w.setBlock(14, Y + 2, 2, R.blockId("sugar_cane"));   // (a stack two high)
       MeshOutput o; meshAt(w, o);
       auto lowest = [&](float x0, float x1) {
         float lo = 1e9f;
@@ -323,6 +325,24 @@ int main(int argc, char** argv) {
       check(std::fabs(sn - land) < 1.f / 16, strFormat("a snow layer on it lies on its surface (%.3f)", sn));
       const float st = lowest(10.f, 11.f);
       check(std::fabs(st - land) < 1.f / 16, strFormat("loose stones on it lie on its surface, not floating over it (%.3f)", st));
+      {   // a stack of plants moves as one, by its foot: the upper piece stays on the lower (it found the land in the lower's cell and sank onto it)
+        float lo = 1e9f, hi = -1e9f;
+        for (auto& v : o.cutout) { const float x = (float)(v.a & 16383u) / 256.f - 16.f, z = (float)(v.b & 16383u) / 256.f - 16.f, y = (float)((v.a >> 14) & 16383u) / 256.f - 16.f;
+          if (x >= 14.f && x <= 15.f && z >= 2.f && z <= 3.f) { lo = std::min(lo, y); hi = std::max(hi, y); } }
+        check(std::fabs(lo - land) < 1.f / 16 && hi > lo + 1.7f, strFormat("a stack of sugar cane two high stands on the land, its upper piece on the lower (foot %.3f, top %.3f)", lo, hi));
+      }
+      w.setBlock(14, Y + 2, 2, AIR); w.setBlock(14, Y + 1, 2, AIR);
+      {   // bamboo two high and a sea pickle (solid things set on the ground, not cubes): on the land too, not floating over it
+        w.setBlock(14, Y + 1, 2, R.blockId("bamboo")); w.setDens(14, Y + 1, 2, landEncode(0.25f)); w.setBlock(14, Y + 2, 2, R.blockId("bamboo"));
+        w.setBlock(10, Y + 1, 2, R.blockId("sea_pickle")); w.setDens(10, Y + 1, 2, landEncode(0.25f));
+        MeshOutput o2; meshAt(w, o2);
+        auto span = [&](float x0, float &lo, float &hi) { lo = 1e9f; hi = -1e9f; for (auto* L : {&o2.opaque, &o2.cutout}) for (auto& v : *L) { const float x = (float)(v.a & 16383u) / 256.f - 16.f, z = (float)(v.b & 16383u) / 256.f - 16.f, y = (float)((v.a >> 14) & 16383u) / 256.f - 16.f;
+          if (x >= x0 && x <= x0 + 1 && z >= 2.f && z <= 3.f) { lo = std::min(lo, y); hi = std::max(hi, y); } } };
+        float blo, bhi, plo, phi; span(14.f, blo, bhi); span(10.f, plo, phi);
+        check(std::fabs(blo - land) < 1.f / 16 && bhi > blo + 1.7f, strFormat("bamboo two high stands on the land as one (foot %.3f, top %.3f)", blo, bhi));
+        check(std::fabs(plo - land) < 1.f / 16, strFormat("a sea pickle sits on it (%.3f)", plo));
+        w.setBlock(14, Y + 2, 2, AIR); w.setBlock(14, Y + 1, 2, AIR); w.setBlock(10, Y + 1, 2, AIR);
+      }
     }
     // a lantern set a quarter block east in its cell (world/placement.h) is drawn there
     {

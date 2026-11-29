@@ -8,6 +8,7 @@
 // living village (sim/villager*.cpp) finds what it needs: the plan's buildings, beds, jobs and workplaces come from the
 // pieces themselves (their beds, job blocks, doors and pens).
 #include "gen/town_mine.h"
+#include "world/land.h"
 #include <cstdlib>
 #include <cstring>
 #include "core/tool_parts.h"
@@ -1055,7 +1056,7 @@ void jigsawTownBuild(SP& P, const Town& v, const JigsawTown& J) {
           if (id == PATH && lr() < 0.04 && !st.path.empty()) { const BlockId w2 = bid(st.path[jsFloor(lr() * st.path.size())]); if (w2 != NOBLOCK && w2 != AIR) id = w2; }   // a worn stone now and then
         }
         if (k.y == 0 && id != PLANKS && (id == PATH || (reg().tSolid[id] && !reg().tShape[id]))) {
-          const int f = stairFace(x, z, g);
+          const int f = P.w.buf.landOn && landSoil(id) ? -1 : stairFace(x, z, g);   // (a Smooth world: a path is land, and the land slopes it)
           if (f >= 0) { const BlockId sb = stairOf(id); if (sb != NOBLOCK && sb != AIR) { id = sb; stairMeta = f; } }
         }
       } else {
@@ -1138,7 +1139,7 @@ void jigsawTownBuild(SP& P, const Town& v, const JigsawTown& J) {
     int g = P.ground(x, z); BlockId pv = PATH;
     if (g < SEA_LEVEL && tLiquid(P.get(x, g + 1, z))) { g = SEA_LEVEL; pv = PLANKS; }
     if (pv == PATH && vbase(v.style) == VS_DESERT && !st.path.empty()) { const BlockId sp = bid(st.path[0]); if (sp != NOBLOCK && sp != AIR) pv = sp; }
-    const int f = pv != PLANKS ? stairFace(x, z, g) : -1;
+    const int f = pv != PLANKS && !(P.w.buf.landOn && landSoil(pv)) ? stairFace(x, z, g) : -1;   // (a Smooth world: the land slopes a path)
     if (f >= 0) P.putId(x, g, z, stairOf(pv), (u8)f); else P.putId(x, g, z, pv);
     for (int yy = g + 1; yy <= g + 4; yy++) { const BlockId u = P.get(x, yy, z); if (u != AIR && u != NOBLOCK && softBlock(u) && !tLiquid(u)) P.put(x, yy, z, "air"); }
   }
