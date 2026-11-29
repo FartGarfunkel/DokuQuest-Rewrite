@@ -7,6 +7,18 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 
 ## Unreleased (draft for the owner: not released until it has been played)
 
+**Skills, talents, gear and magic, re-paced:**
+- Your skill tree no longer fills in the first half hour. A talent point now comes at every tenth level of each skill, and for your deeds. A new character starts with none.
+- The four trees are longer: forty nodes each. Every arm has a side branch that teaches a technique, and a road on past its capstone. A second capstone opens once 20 of a tree are learnt, the third at 32, and another tree may be begun after 24.
+- Skills level a little slower at the start and much faster near the top, so levels 60, 90 and 99 can be reached in a long game.
+- Every skill has two new perks, at 15 and 45. Meditation: crouch and stand still and your mana comes back twice as fast. Sure Step: short falls don't hurt. Follow Through: a kill gives a breath of stamina back. And 25 more.
+- Tools, weapons, armour and staffs follow one rule. Iron asks level 10 of its skill, steel and diamond 25, mithril 40, adamantite 55: Mining for a pickaxe, Melee for a weapon, Defence for armour, Magic for a staff. Below that the piece still works, a little clumsily. Well past it, a little better. The tooltip says what a piece asks.
+- Armour has weight. Heavy armour makes spells cost more mana and slows your mana and stamina coming back. Robes and leather weigh nothing, mithril half. Defence makes armour sit lighter.
+- A school of magic you cast a lot in costs less mana, up to a quarter less.
+- Older saves keep their skill levels and everything learnt on the tree.
+- Multiplayer: everyone needs this version to play together.
+- Fixed a rare crash when a melee blow killed a creature.
+
 **Smooth land:**
 - A new world can have Smooth land. On the create-world screen, open World Settings and set Terrain to Smooth land. It is chosen when the world is made and kept for good.
 - In a Smooth world the ground of every band rolls in slopes instead of steps: the Overworld, the Skylands, the Nether and the End. It is drawn with your resource pack's own pictures.
