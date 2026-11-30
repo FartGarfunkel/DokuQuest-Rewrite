@@ -1,6 +1,7 @@
 // sim/ragdoll.cpp — see ragdoll.h.
 #include "sim/ragdoll.h"
 #include "sim/physics.h"
+#include "sim/land_physics.h"
 #include "sim/level.h"
 #include "sim/creature.h"
 #include "sim/creature_rig.h"
@@ -139,11 +140,15 @@ void Ragdoll::snap(int b) {
 struct SolidQuery { virtual ~SolidQuery() = default; virtual bool inside(vec3 P) const = 0; };
 static bool insideSolid(const World& w, vec3 P);
 struct WorldSolid : SolidQuery { const World& w; explicit WorldSolid(const World& ww) : w(ww) {} bool inside(vec3 P) const override { return insideSolid(w, P); } };
+// (a Smooth world's land is no box: a body that died on it or in a cave under it, measured only against the blocks' boxes,
+//  fell through it. Its land counts as solid too, wherever the land's field says inside: sim/land_physics.h)
 struct CachedSolid : SolidQuery {
   std::unordered_map<u64, std::vector<AABB>> cells; std::vector<AABB> all;
+  const World* wld = nullptr; bool smooth = false;
   static u64 key(int x, int y, int z) { return ((u64)(u32)(x + (1 << 20)) << 42) ^ ((u64)(u32)y << 21) ^ (u64)(u32)(z + (1 << 20)); }
   void gather(const World& w, vec3 lo, vec3 hi) {
     cells.clear(); all.clear();
+    wld = &w; smooth = w.smooth;
     thread_local std::vector<DBox> boxes;
     gatherBoxes(w, lo.x, std::max(0.f, lo.y), lo.z, hi.x, std::min((float)WORLD_H, hi.y), hi.z, boxes);
     for (const DBox& b : boxes) {
@@ -154,12 +159,20 @@ struct CachedSolid : SolidQuery {
     }
   }
   bool inside(vec3 P) const override {
+    if (smooth && landInsideAt(*wld, P.x, P.y, P.z)) return true;
     auto it = cells.find(key(ifloor(P.x), ifloor(P.y), ifloor(P.z)));
     if (it == cells.end()) return false;
     for (const AABB& b : it->second) if (P.x > b.lo.x && P.x < b.hi.x && P.y > b.lo.y && P.y < b.hi.y && P.z > b.lo.z && P.z < b.hi.z) return true;
     return false;
   }
-  bool overlaps(vec3 lo, vec3 hi) const { for (const AABB& b : all) if (lo.x < b.hi.x && hi.x > b.lo.x && lo.y < b.hi.y && hi.y > b.lo.y && lo.z < b.hi.z && hi.z > b.lo.z) return true; return false; }
+  bool overlaps(vec3 lo, vec3 hi) const {
+    for (const AABB& b : all) if (lo.x < b.hi.x && hi.x > b.lo.x && lo.y < b.hi.y && hi.y > b.lo.y && lo.z < b.hi.z && hi.z > b.lo.z) return true;
+    if (smooth) for (int k = 0; k < 9; k++) {   // (the land: its corners and middle into it)
+      const vec3 q = k == 8 ? (lo + hi) * 0.5f : vec3(k & 1 ? hi.x : lo.x, k & 2 ? hi.y : lo.y, k & 4 ? hi.z : lo.z);
+      if (landInsideAt(*wld, q.x, q.y, q.z)) return true;
+    }
+    return false;
+  }
 };
 static thread_local CachedSolid t_solid;
 
@@ -167,6 +180,7 @@ static thread_local CachedSolid t_solid;
 // test, a tiny box round the point, touched that face and called every way out along a floor blocked, so a point by a
 // step was shoved up a whole block, or counted as a whole block deep)
 static bool insideSolid(const World& w, vec3 P) {
+  if (w.smooth && landInsideAt(w, P.x, P.y, P.z)) return true;   // (a Smooth world's land)
   thread_local std::vector<AABB> boxes;
   const int bx = ifloor(P.x), by = ifloor(P.y), bz = ifloor(P.z);
   if (by < 0 || by >= WORLD_H || !reg().tSolid[w.getBlockPhys(bx, by, bz)]) return false;

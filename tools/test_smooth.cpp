@@ -5,6 +5,8 @@
 #include "core/registry.h"
 #include "sim/level.h"
 #include "sim/gameplay.h"
+#include "sim/creature.h"
+#include "sim/ragdoll.h"
 #include "sim/rules.h"
 #include "sim/events.h"
 #include "common/threadpool.h"
@@ -472,6 +474,17 @@ int main(int argc, char** argv) {
           w.setBlock(cx, cy, cz, AIR, 0, SetFlags::NoRemesh | SetFlags::NoNotify);
         }
         check(tested >= 3 && met == tested, strFormat("a torch standing on the slope where the land's top crosses its cell is aimed at, not the land (%d of %d%s)", met, tested, eg.c_str()));
+      }
+      {   // a body falls onto the land and lies on it (the land is no box: bodies measured only against the blocks fell
+          // through it, out of the caves)
+        Creature* c = spawnCreature(*sl, REALM_MAIN, "pig", vec3(8.5f, slope(8.5f, -6.5f) + 1.2f, -6.5f));
+        Ragdoll rd;
+        if (c && ragdollFromCreature(*c, rd)) {
+          c->removed = true;
+          for (int i = 0; i < 60 * 8 && !rd.frozen; i++) rd.step(w, 1.f / 60);
+          const float low = rd.origin.y + rd.lowest(), land = slope(rd.origin.x, rd.origin.z);
+          check(low > land - 0.35f && low < land + 0.6f, strFormat("a body falls onto the slope and lies on it (its lowest %.2f, the land %.2f)", low, land));
+        } else check(false, "a body falls onto the slope and lies on it (no ragdoll made)");
       }
       {   // a thing dropped a little downhill of you on the slope is picked up as you stand beside it
         Player* Q = spawn(vec3(6.5f, slope(6.5f, -6.5f) + 0.02f, -6.5f));
