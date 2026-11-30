@@ -331,6 +331,36 @@ void spyglass(Ctx& C) {
   K.loft(S, seg, true, true);
 }
 
+// the hand cannon: a thick barrel banded with rings and flared at the muzzle, a touch-hole and its fuse at the breech, on
+// a wooden stock; the rocket launcher: a long tube flared at both ends, a grip and trigger guard under it, a sight on top.
+// Both painted from their pictures along the diagonal, as the voxel ones lie
+void gun(Ctx& C, bool launcher) {
+  Kit& K = C.K;
+  const int metal = K.paint(pic()), ring = K.paint(pic(1.12f)), dark = K.paint(pic(0.7f)), wood = K.paint(pic(0.95f));
+  if (!launcher) {
+    struct St { float u, r; int p; };
+    const St st[] = {{0.42f, 0.085f, ring}, {0.47f, 0.095f, ring}, {0.5f, 0.088f, metal}, {0.74f, 0.08f, metal}, {0.75f, 0.09f, ring},
+                     {0.8f, 0.09f, ring}, {0.81f, 0.078f, metal}, {1.08f, 0.072f, metal}, {1.12f, 0.09f, ring}, {1.18f, 0.092f, ring}, {1.19f, 0.06f, dark}};
+    std::vector<Sec> S; std::vector<int> seg;
+    for (const St& q : st) { S.push_back(station(diag(q.u), DU, ngon(8, q.r, q.r, PI / 8))); seg.push_back(q.p); }
+    seg.pop_back();
+    K.loft(S, seg, true, true);
+    spike(K, diag(0.5f, 0.08f), diag(0.53f, 0.17f), 0.012f, 0.012f, dark, 4);   // the fuse
+    K.box(diag(0.2f, -0.03f), DU, DV, DZ, vec3(0.24f, 0.07f, 0.05f), 0.02f, wood);   // the stock
+    K.box(diag(-0.03f, -0.07f), DU, DV, DZ, vec3(0.05f, 0.09f, 0.055f), 0.02f, wood);   // its butt
+    return;
+  }
+  struct St { float u, r; int p; };
+  const St st[] = {{-0.02f, 0.1f, ring}, {0.05f, 0.1f, ring}, {0.06f, 0.08f, metal}, {1.12f, 0.08f, metal}, {1.13f, 0.1f, ring}, {1.22f, 0.105f, ring}, {1.23f, 0.06f, dark}};
+  std::vector<Sec> S; std::vector<int> seg;
+  for (const St& q : st) { S.push_back(station(diag(q.u), DU, ngon(8, q.r, q.r, PI / 8))); seg.push_back(q.p); }
+  seg.pop_back();
+  K.loft(S, seg, true, true);
+  K.box(diag(0.42f, -0.17f), DU, DV, DZ, vec3(0.035f, 0.1f, 0.035f), 0.012f, dark);   // the grip
+  K.box(diag(0.5f, -0.12f), DU, DV, DZ, vec3(0.05f, 0.012f, 0.02f), 0.004f, dark);   // the trigger guard
+  K.box(diag(0.62f, 0.1f), DU, DV, DZ, vec3(0.05f, 0.025f, 0.02f), 0.008f, ring);   // the sight
+}
+
 void grapplingHook(Ctx& C) {
   Kit& K = C.K;
   K.shaft(diag(0.3f), diag(0.97f), 0.032f, 0.03f, K.paint(pic()), 6, true, true);
@@ -440,6 +470,8 @@ const std::unordered_map<std::string, std::string>& kinds() {
     out["bow"] = "bow"; out["fishing_rod"] = "rod";
     for (const char* w : {"we_wand", "summoning_wand"}) if (reg().item(w)) out[w] = "wand";
     if (reg().item("paintbrush")) out["paintbrush"] = "brush";
+    if (reg().item("handcannon")) out["handcannon"] = "gun";
+    if (reg().item("rocket_launcher")) out["rocket_launcher"] = "launcher";
     return out;
   }();
   return K;
@@ -506,6 +538,7 @@ bool build(const std::string& key, const TileSet& ts, VoxelModel& out) {
   else if (kind == "rod") fishingRod(C, base == "fishing_rod");
   else if (kind == "wand") wand(C);
   else if (kind == "brush") paintbrush(C);
+  else if (kind == "gun" || kind == "launcher") gun(C, kind == "launcher");
   else if (!buildWeapon(kind, C)) return false;
   if (K.quads.empty()) return false;
   if (pt) C.fin.mix = &mx;
