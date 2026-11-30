@@ -9,8 +9,11 @@
 #include "client/app.h"
 #include "render/item_layers.h"
 #include "render/creature_models.h"
+#include "render/creature_layer.h"
 #include "assets/voxel.h"
 #include "assets/char_model.h"
+#include "assets/char_lowpoly.h"
+#include "assets/char_creator.h"
 #include "sim/creature_rig.h"
 #include "core/registry.h"
 #include "assets/item_models.h"
@@ -105,6 +108,44 @@ public:
       const mat4 T0 = glm::rotate(glm::translate(mat4(1), rel), -rf * PI / 2, vec3(0, 1, 0));
       const Creature& m = *sh->c;
       const RigModel& RM = *sh->RM;
+      // in the low-poly look the bones are the shared body's (render/creature_layer.cpp creatureWearsBones), each part on its
+      // rig part's frame as posed; its arms hang from the body's shoulders, a pixel further out than the rig's
+      const auto spec = creatureOnSharedBody(RM, charLook()) ? creatureBodySpec(m.modelKey()) : nullptr;
+      std::vector<mat4> pf(RM.parts.size());   // each rig part's frame where it lies
+      for (size_t i = 0; i < RM.parts.size() && i < m.mats.size(); i++) {
+        pf[i] = T0 * m.mats[i];
+        if (!spec) continue;
+        for (int q = (int)i; q >= 0; q = RM.parts[q].parent) {   // (the arm, the forearm and what hangs from them)
+          const std::string& n = RM.parts[q].name;
+          if (n != "armR" && n != "armL") continue;
+          const int bi = RM.find("body");
+          const float dx = (n == "armR" ? 1.f : -1.f) * (4 + charModel(*spec).aw / 2) - RM.parts[q].pivot.x * 16;
+          if (bi >= 0) pf[i] = glm::translate(mat4(1), vec3(T0 * m.mats[bi] * vec4(dx / 16, 0, 0, 0))) * pf[i];
+          break;
+        }
+      }
+      if (spec) {
+        const CharModel& CM = charModel(*spec);
+        static const std::pair<const char*, int> CORE[10] = {{"head", CP_HEAD}, {"body", CP_BODY}, {"armR", CP_ARMR_U}, {"foreR", CP_ARMR_D}, {"armL", CP_ARML_U}, {"foreL", CP_ARML_D},
+                                                             {"legR", CP_LEGR_U}, {"shinR", CP_LEGR_D}, {"legL", CP_LEGL_U}, {"shinL", CP_LEGL_D}};
+        std::vector<u8> core(RM.parts.size(), 0);
+        for (auto& [n, cp] : CORE) {
+          const int ri = RM.find(n);
+          if (ri < 0) continue;
+          core[ri] = 1;
+          if ((ri < (int)sh->hide.size() && sh->hide[ri]) || !CM.base[cp].ready()) continue;
+          mat4 pm = glm::scale(pf[ri], vec3(1.f / 16));   // (the rig counts in blocks, the body in model pixels)
+          if (cp == CP_HEAD) pm = glm::scale(glm::translate(pm, vec3(0, CM.headDrop, 0)), vec3(CM.headScale));
+          VR.draw(CM.base[cp].gl, pm * CM.base[cp].local(), L);
+        }
+        if (int si = RM.find("spine"); si >= 0) core[si] = 1;   // (the body has its own)
+        for (size_t i = 0; i < RM.parts.size() && i < sh->CM->parts.size(); i++) {   // a look's trappings, as they are
+          const CreaturePartMesh& pm = *sh->CM->parts[i];
+          const RigPart& p = RM.parts[i];
+          if (core[i] || pm.hidden || p.alpha < 1 || p.glow || !rigPartShown(m, p) || (i < sh->hide.size() && sh->hide[i])) continue;
+          VR.draw(pm.gl, pf[i] * pm.local, L);
+        }
+      } else
       for (size_t i = 0; i < RM.parts.size() && i < sh->CM->parts.size(); i++) {
         const CreaturePartMesh& pm = *sh->CM->parts[i];
         const RigPart& p = RM.parts[i];
@@ -133,7 +174,7 @@ public:
           const RigPart& rp = RM.parts[pi];
           const vec3 pt = rp.min + (rp.max - rp.min) * vec3(0.2f + 0.6f * (float)ar(), 0.15f + 0.7f * (float)ar(), (float)ar() < 0.5f ? 0.1f : 0.9f);
           const float yaw = (float)ar() * TAU, pitch = ((float)ar() - 0.5f) * 1.6f;
-          mat4 am4 = glm::translate(T0 * m.mats[pi], pt);
+          mat4 am4 = glm::translate(pf[pi], pt);
           am4 = glm::rotate(am4, yaw, vec3(0, 1, 0)); am4 = glm::rotate(am4, pitch, vec3(1, 0, 0));
           am4 = glm::translate(am4, vec3(0, 0, 0.16f));   // (half its length in the bone)
           am4 = glm::rotate(am4, PI / 2, vec3(0, 1, 0)); am4 = glm::rotate(am4, -PI / 4, vec3(0, 0, 1)); am4 = glm::scale(am4, vec3(0.6f));
@@ -146,7 +187,8 @@ public:
         if (hi >= 0 && im.ready()) {
           const RigPart& hp = RM.parts[hi];
           vec3 hand = hp.hasHand ? hp.hand : vec3(0, -5, 0);
-          mat4 hm = glm::translate(T0 * m.mats[hi], vec3(hand.x / 16, hand.y / 16, -0.5f / 16));
+          const vec3 grip = spec ? vec3(0, -6, -1) : vec3(hand.x, hand.y, -0.5f);   // (the body's fist is round the grip)
+          mat4 hm = glm::translate(pf[hi], grip / 16.f);
           hm = glm::rotate(hm, -PI / 2, vec3(1, 0, 0));
           hm = glm::rotate(hm, PI / 2, vec3(0, 1, 0));
           VR.draw(im.gl, hm * im.matrix(), L);

@@ -43,7 +43,12 @@ std::shared_ptr<const CharacterSpec> creatureBodySpec(const std::string& key);
 // its two halves, without the game running (tools/test/lowpoly_test.cpp): can this rig wear the shared body, and the
 // skin its parts' pictures make (creaturePartPics' pictures, RigModel::parts order)
 bool creatureWearsSharedBody(const RigModel& M);
-void creatureSkinFromPics(const RigModel& M, const std::vector<std::array<std::vector<u32>, 6>>& pics, SkinImage& img);
+// a skeleton (our skeleton models and their looks: the biped of thin bones with a spine): it wears the shared body as
+// bones (BodyShape::bones). Whether a rig is drawn on the shared body in a look (Settings::charLook: 0 voxel, 1 low-poly)
+bool creatureWearsBones(const RigModel& M);
+bool creatureOnSharedBody(const RigModel& M, int look);
+// (over: an outer layer's pictures, the same way, laid into the skin's outer layer: a skeleton's rags)
+void creatureSkinFromPics(const RigModel& M, const std::vector<std::array<std::vector<u32>, 6>>& pics, SkinImage& img, const std::vector<std::array<std::vector<u32>, 6>>* over = nullptr);
 // the same body with the voxelRenderer already begun: base = its feet in render space (the bestiary's picture)
 void drawSkinMobBody(const Creature& m, float yaw, const mat4& base, VoxelLight L, vec4 tint, float headTurn = 0);
 // is this creature drawn from a player skin (mobs.json "skin") rather than a voxel model

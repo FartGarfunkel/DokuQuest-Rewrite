@@ -542,6 +542,214 @@ void sculptHead(Out& o, const PartBuild& B, const Shape& S, const HeadPlan& hp) 
     o.quad(qk, uv, -NRM[5], 1);
   }
 }
+
+// ------------------------------------------------------------------ the skeleton (BodyShape::bones)
+// The same ten parts, pivots and part spaces as the body above, so it walks, aims and holds things the same way; in place
+// of flesh, bones: the skull is the head's block (its face flat and texel for texel, the jaw narrower, the crown and the
+// back rounded off), the limbs thin bones (the limb's box drawn in to about 1.3 px, knobs at the shoulder, elbow, wrist,
+// hip, knee and ankle, a kneecap), and the torso a spine of vertebrae, four pairs of curved rib bands meeting a sternum,
+// collarbones out to the shoulders, shoulder blades, and a pelvis of two curved wings over the hips. Hands are the
+// body's hands in bone: the same curl of four fingers and a thumb round the same grip, each finger a thin bone with a gap
+// to the next. Feet are a heel, an arch and three toes. Everything is painted from the skeleton's own picture: the limbs
+// as the body's limbs are, each other bone one texel of its part's picture where it lies.
+
+// a length of bone through the points p: at each a section square to the line, 2 half.x wide along `wide` and 2 half.y
+// thick, its corners cut by bev (eight sides; none: four); the sections joined by planes and the ends closed. Stretch i
+// (point i to i + 1) is painted the texel px[i]; the ends the first and last.
+void rod(Out& o, const std::vector<vec3>& p, vec3 wide, const std::vector<vec2>& half, float bev, const std::vector<vec2>& px, bool capA = true, bool capB = true) {
+  const size_t n = p.size();
+  if (n < 2) return;
+  const int sides = bev > 0 ? 8 : 4;
+  std::vector<std::array<vec3, 8>> ring(n);
+  for (size_t i = 0; i < n; i++) {
+    const vec3 t = glm::normalize(p[std::min(i + 1, n - 1)] - p[i ? i - 1 : 0]);
+    vec3 a = wide - t * glm::dot(wide, t);
+    a = glm::length(a) > 1e-4f ? glm::normalize(a) : glm::normalize(glm::cross(t, std::fabs(t.y) < 0.9f ? vec3(0, 1, 0) : vec3(1, 0, 0)));
+    const vec3 b = glm::cross(t, a);
+    const float A = half[i].x, H = half[i].y, e = std::min(bev, std::min(A, H) * 0.6f);
+    const vec2 c8[8] = {{A, H - e}, {A - e, H}, {-(A - e), H}, {-A, H - e}, {-A, -(H - e)}, {-(A - e), -H}, {A - e, -H}, {A, -(H - e)}};
+    const vec2 c4[4] = {{A, H}, {-A, H}, {-A, -H}, {A, -H}};
+    for (int k = 0; k < sides; k++) { const vec2 c = sides == 8 ? c8[k] : c4[k]; ring[i][k] = p[i] + a * c.x + b * c.y; }
+  }
+  for (size_t i = 0; i + 1 < n; i++) {
+    const vec2 uv[4] = {px[std::min(i, px.size() - 1)], px[std::min(i, px.size() - 1)], px[std::min(i, px.size() - 1)], px[std::min(i, px.size() - 1)]};
+    const vec3 mid = (p[i] + p[i + 1]) * 0.5f;
+    for (int k = 0; k < sides; k++) {
+      const int k2 = (k + 1) % sides;
+      vec3 q[4] = {ring[i][k], ring[i][k2], ring[i + 1][k2], ring[i + 1][k]};
+      o.quad(q, uv, (q[0] + q[1] + q[2] + q[3]) * 0.25f - mid);
+    }
+  }
+  auto cap = [&](size_t i, vec3 out, vec2 c) {
+    const vec2 uv[4] = {c, c, c, c};
+    const auto& r = ring[i];
+    if (sides == 4) { vec3 q[4] = {r[0], r[1], r[2], r[3]}; o.quad(q, uv, out, 2); return; }
+    vec3 q0[4] = {r[0], r[1], r[2], r[3]}, q1[4] = {r[4], r[5], r[6], r[7]}, q2[4] = {r[0], r[3], r[4], r[7]};
+    o.quad(q0, uv, out, 2); o.quad(q1, uv, out, 2); o.quad(q2, uv, out, 2);
+  };
+  if (capA) cap(0, p[0] - p[1], px.front());
+  if (capB) cap(n - 1, p[n - 1] - p[n - 2], px[std::min(n - 2, px.size() - 1)]);
+}
+
+void buildBones(const VoxelTexture& T, const std::shared_ptr<VoxelTexture>& TP, const vec3 P[CP_COUNT], bool slim, LowPolyBody& out) {
+  auto& D = skinParts(slim);
+  out.bones = true;
+  // the outer layer stays (rags hung round the bones: both sides drawn, as there is no body inside them to hide their
+  // inside), but not on the head (a skull wears no hair) and no first-person arm
+  out.hatBrim = -1; out.hair = out.beard = false; out.arm.md.verts.clear(); out.handRows[0] = out.handRows[1] = out.bootRows[0] = out.bootRows[1] = 0;
+  for (int i = 0; i < CP_COUNT; i++) {
+    out.base[i].md.verts.clear();
+    auto& v = out.ovl[i].md.verts;
+    if (i == CP_HEAD) { v.clear(); continue; }
+    const size_t n = v.size();
+    v.reserve(n * 2);
+    for (size_t q = 0; q + 3 < n; q += 4) {
+      if ((v[q].nao >> 3 & 3) != 3) continue;   // (the cloth's own planes; its hems, drawn darker, are edges)
+      const VoxelVertex a = v[q], b = v[q + 1], c = v[q + 2], d = v[q + 3];
+      for (VoxelVertex w : {a, d, c, b}) { w.nao = (u8)((w.nao & 7) | 1 << 3); v.push_back(w); }   // (its inside, darker)
+    }
+  }
+  // ---- the skull: the head's block, the face flat (the jaw drawn in behind and at the sides, so the front stays one
+  // plane), the cranium rounded at the crown and the back
+  {
+    Shape S; S.mn = D[0].mn; S.mx = D[0].mx; S.chamfer = 0.6f;
+    // (oz keeps the front where it is while the depth narrows: front = -4 sz + oz)
+    S.prof[0] = {{24, 0.76f, 0.78f, 0, 0, 0, -0.88f}, {25.4f, 0.82f, 0.84f, 0, 0, 0, -0.64f}, {27, 1, 1, 0, 0, 0.25f, 0}, {30.6f, 1, 1, 0, 0, 0.3f, 0},
+                 {32, 0.86f, 0.88f, 0, 0, 0, -0.48f}};
+    PartBuild B(T, D[0], S, false, false);
+    Out ob{&out.base[CP_HEAD], P[CP_HEAD]};
+    startMesh(*ob.m, S, P[CP_HEAD], TP);
+    B.skin(ob, B.RB, 0, 0, 8, true, true, true);
+  }
+  // ---- the torso, every bone one texel of the body's picture where it lies (the ribs' picture is see-through between
+  // its ribs: those texels are the picture's own bone colour)
+  {
+    Shape S; S.mn = D[1].mn; S.mx = D[1].mx;
+    PartBuild B(T, D[1], S, false, false);
+    Out o{&out.base[CP_BODY], P[CP_BODY]};
+    startMesh(*o.m, S, P[CP_BODY], TP);
+    // the texel of the face a point looks out of (d: which way), at its height
+    auto tx = [&](vec3 p, vec3 d) {
+      const int j = (int)std::floor(p.y - S.mn.y);
+      if (std::fabs(d.x) > std::fabs(d.z)) return d.x > 0 ? B.pix(B.RB, 0, (int)std::floor(S.mx.z - p.z), j) : B.pix(B.RB, 1, (int)std::floor(p.z - S.mn.z), j);
+      return d.z < 0 ? B.pix(B.RB, 5, (int)std::floor(S.mx.x - p.x), j) : B.pix(B.RB, 4, (int)std::floor(p.x - S.mn.x), j);
+    };
+    const vec3 X(1, 0, 0), Y(0, 1, 0), Z(0, 0, 1);
+    // the spine: lumbar, chest and neck vertebrae up the back, a gap between each
+    const float SZ = 0.75f;
+    struct V { float y0, y1, hx, hz; };
+    const V vert[] = {{13.95f, 15.0f, 0.74f, 0.6f}, {15.15f, 16.2f, 0.7f, 0.58f}, {16.35f, 17.45f, 0.6f, 0.52f}, {17.6f, 18.7f, 0.58f, 0.5f}, {18.85f, 19.95f, 0.56f, 0.5f},
+                      {20.1f, 21.2f, 0.54f, 0.48f}, {21.35f, 22.4f, 0.5f, 0.46f}, {22.55f, 23.4f, 0.44f, 0.42f}, {23.55f, 24.45f, 0.42f, 0.4f}};
+    for (const V& v : vert) {   // (closed at the column's two ends: between them the gaps are too thin to see into)
+      const vec2 c = tx(vec3(0, (v.y0 + v.y1) * 0.5f, 2), Z);
+      rod(o, {vec3(0, v.y0, SZ), vec3(0, v.y1, SZ)}, X, {vec2(v.hx, v.hz), vec2(v.hx, v.hz)}, 0.18f, {c}, &v == &vert[0], &v == &vert[std::size(vert) - 1]);
+    }
+    // the ribs: four pairs of bands from the spine round the sides to the sternum, sloping down to the front, the cage
+    // widest a little below the middle
+    struct R { float y, w, drop; };
+    const R ribs[] = {{22.3f, 2.75f, 1.0f}, {20.7f, 3.35f, 1.15f}, {19.1f, 3.6f, 1.25f}, {17.5f, 3.45f, 1.35f}};
+    const float zc = -0.25f, dz = 1.62f, th0 = 0.3f, th1 = PI - 0.17f;
+    for (const R& r : ribs) for (int sd = -1; sd <= 1; sd += 2) {
+      std::vector<vec3> pts; std::vector<vec2> half, px;
+      const int N = 5;
+      for (int k = 0; k < N; k++) {
+        const float u = (float)k / (N - 1), th = th0 + (th1 - th0) * u;
+        const float w = r.w * (1 - 0.12f * u * u);   // (narrowing a little toward the front)
+        pts.push_back(vec3(sd * w * std::sin(th), r.y - r.drop * u * u * 0.6f - r.drop * 0.4f * u, zc + dz * std::cos(th)));
+        half.push_back(vec2(0.36f - 0.06f * u, 0.22f));
+      }
+      for (int k = 0; k + 1 < N; k++) { const vec3 m = (pts[k] + pts[k + 1]) * 0.5f; px.push_back(tx(m, vec3(m.x, 0, m.z - zc))); }
+      rod(o, pts, Y, half, 0, px, false, false);   // (its ends in the spine and the sternum)
+    }
+    // the sternum down the front, its top a little broader
+    rod(o, {vec3(0, 22.1f, -1.88f), vec3(0, 19.8f, -1.95f), vec3(0, 17.1f, -1.85f)}, X, {vec2(0.7f, 0.2f), vec2(0.55f, 0.2f), vec2(0.38f, 0.18f)}, 0.1f,
+        {tx(vec3(0, 21, -2), -Z), tx(vec3(0, 18.5f, -2), -Z)});
+    // collarbones from the top of the sternum out to the shoulders, shoulder blades on the back
+    for (int sd = -1; sd <= 1; sd += 2) {
+      const float s = (float)sd;
+      rod(o, {vec3(s * 0.55f, 22.35f, -1.75f), vec3(s * 2.7f, 22.85f, -1.45f), vec3(s * 4.95f, 23.25f, -0.45f)}, Z, {vec2(0.3f, 0.26f), vec2(0.26f, 0.24f), vec2(0.32f, 0.28f)}, 0.08f,
+          {tx(vec3(s * 1.5f, 23.5f, -2), -Z), tx(vec3(s * 3.5f, 23.5f, -2), -Z)});
+      rod(o, {vec3(s * 2.75f, 22.9f, 1.6f), vec3(s * 2.6f, 21.5f, 1.7f), vec3(s * 2.25f, 19.9f, 1.64f)}, X, {vec2(1.05f, 0.16f), vec2(0.72f, 0.16f), vec2(0.18f, 0.14f)}, 0,
+          {tx(vec3(s * 3, 22, 2), Z), tx(vec3(s * 2.5f, 20, 2), Z)});
+    }
+    // the pelvis: the sacrum at the base of the spine, a curved wing over each hip, the two halves meeting at the front
+    rod(o, {vec3(0, 14.0f, 0.95f), vec3(0, 12.3f, 1.08f), vec3(0, 11.3f, 0.75f)}, X, {vec2(0.95f, 0.3f), vec2(0.7f, 0.28f), vec2(0.25f, 0.22f)}, 0.1f,
+        {tx(vec3(0, 13, 2), Z), tx(vec3(0, 12, 2), Z)});
+    for (int sd = -1; sd <= 1; sd += 2) {
+      const float s = (float)sd;
+      // the wing: a band round from beside the sacrum and forward over the hip, flaring out at its top (a bowl)
+      rod(o, {vec3(s * 0.95f, 13.35f, 1.1f), vec3(s * 2.35f, 13.75f, 0.85f), vec3(s * 3.05f, 13.6f, -0.05f), vec3(s * 2.8f, 13.15f, -0.95f)}, vec3(-s * 0.55f, -1, 0),
+          {vec2(0.6f, 0.2f), vec2(0.88f, 0.22f), vec2(0.82f, 0.22f), vec2(0.45f, 0.2f)}, 0,
+          {tx(vec3(s * 2, 13, 2), Z), tx(vec3(s * 3.5f, 13, 0), vec3(s, 0, 0)), tx(vec3(s * 3, 13, -2), -Z)});
+      // down from the wing round the hip socket to the front, where the two halves meet
+      rod(o, {vec3(s * 2.75f, 12.85f, -0.55f), vec3(s * 2.0f, 12.15f, -1.2f), vec3(s * 0.25f, 11.45f, -1.45f)}, Y, {vec2(0.32f, 0.24f), vec2(0.3f, 0.24f), vec2(0.36f, 0.24f)}, 0.08f,
+          {tx(vec3(s * 2.5f, 12.5f, -2), -Z), tx(vec3(s * 1, 12, -2), -Z)});
+    }
+  }
+  // ---- the limbs: each the limb's box drawn in to a thin bone, knobs at its ends (the same outward lean as the body's,
+  // so the hands and feet are where the body's are)
+  for (int side = 0; side < 2; side++) {
+    const SkinPartDef& d = D[2 + side];
+    const int up = side ? CP_ARML_U : CP_ARMR_U, dn = up + 1;
+    Shape S; S.mn = d.mn; S.mx = d.mx; S.chamfer = 0.5f; S.side = side ? -1.f : 1.f;
+    auto out_ = [](float y) { return (24 - y) / 12 * 0.7f; };
+    // (humerus: a head at the shoulder, the shaft, the elbow's knob wide across; forearm: its knob over the elbow, the
+    //  shaft a little flat, a knob at the wrist and the wrist's small bones under it)
+    S.prof[0] = {{13.0f, 0.38f, 0.52f, out_(13)}, {13.75f, 0.46f, 0.5f, out_(13.75f)}, {14.8f, 0.31f, 0.37f, out_(14.8f)}, {17.0f, 0.32f, 0.31f, out_(17)},
+                 {18.25f, 0.52f, 0.43f, out_(18.25f)}, {19.2f, 0.33f, 0.32f, out_(19.2f)}, {22.3f, 0.34f, 0.34f, out_(22.3f)}, {23.3f, 0.53f, 0.51f, out_(23.3f)},
+                 {24.0f, 0.4f, 0.4f, 0}};
+    PartBuild B(T, d, S, false, false);
+    Out ou{&out.base[up], P[up]}, od{&out.base[dn], P[dn]};
+    for (Out* o : {&ou, &od}) startMesh(*o->m, S, o->pivot, TP);
+    // (closed only where an end shows: the shoulder and the wrist; at the elbow each end is inside the other bone)
+    B.skin(ou, B.RB, 0, 5, 12, true, false, false); B.skin(od, B.RB, 0, 1, 7, false, true, false);
+    // the hand: the body's hand in bone (its fingers on the same curl round the grip), the back of the hand a fan of thin
+    // bones from the wrist to the knuckles
+    const float sg = S.side, xc = (d.mn.x + d.mx.x) * 0.5f + sg * out_(12.8f);
+    auto H = [&](float a, float y, float z) { return vec3(xc + sg * a, y, z); };
+    const int fo = side ? 1 : 0;
+    static const float LEN[4] = {0.95f, 1.07f, 1.0f, 0.82f};
+    for (int kz = 0; kz < 4; kz++) {
+      const float z = d.mn.z + kz + 0.5f, L = LEN[kz];
+      const vec2 px = B.pix(B.RB, fo, fo == 0 ? 3 - kz : kz, 0);
+      const vec3 p0 = H(0.72f, 13.05f, z), p1 = H(0.8f, 13.05f - 1.15f * L, z), p2 = H(-0.3f, 13.05f - 1.7f * L, z), p3 = H(-0.98f, 13.05f - 1.05f * L, z);
+      const vec3 Zr(0, 0, 1);
+      bar(od, H(0.25f, 13.55f, z * 0.45f), p0 + (p0 - H(0.25f, 13.55f, z * 0.45f)) * 0.15f, Zr, 0.2f, 0.2f, px, false, false);
+      bar(od, p0, p1 + (p1 - p0) * 0.2f, Zr, 0.23f, 0.25f, px, false, false);   // (each joint's end inside the next)
+      bar(od, p1 + (p1 - p2) * 0.25f, p2 + (p2 - p1) * 0.25f, Zr, 0.21f, 0.23f, px, false, false);
+      bar(od, p2, p3, Zr, 0.19f, 0.2f, px, false, true);
+    }
+    const vec2 tp = B.pix(B.RB, 5, 2, 1);
+    const float zf = d.mn.z;
+    const vec3 t0 = H(0.25f, 13.6f, zf + 0.5f), t1 = H(0.2f, 12.55f, zf - 0.7f), t2 = H(-0.85f, 12.0f, zf - 0.55f);
+    bar(od, t0, t1 + (t1 - t0) * 0.2f, vec3(sg, 0, 0), 0.24f, 0.24f, tp, false, false);
+    bar(od, t1 + (t1 - t2) * 0.25f, t2, vec3(0, 0, 1), 0.22f, 0.22f, tp, false, true);
+  }
+  for (int side = 0; side < 2; side++) {
+    const SkinPartDef& d = D[4 + side];
+    const int up = side ? CP_LEGL_U : CP_LEGR_U, dn = up + 1;
+    Shape S; S.mn = d.mn; S.mx = d.mx; S.chamfer = 0.5f; S.side = side ? -1.f : 1.f;
+    auto out_ = [](float y) { return 0.12f + (12 - y) / 12 * 0.5f; };
+    // (shin: an ankle knob, the shaft, the knee's broad top; thigh: the knee's knob with the kneecap in front, the shaft,
+    //  the ball of the hip)
+    S.prof[0] = {{1.0f, 0.36f, 0.36f, out_(1)}, {1.35f, 0.44f, 0.42f, out_(1.35f)}, {2.2f, 0.29f, 0.3f, out_(2.2f)}, {5.0f, 0.34f, 0.34f, out_(5)},
+                 {6.2f, 0.53f, 0.46f, out_(6.2f), 0.32f}, {7.2f, 0.33f, 0.33f, out_(7.2f)}, {10.6f, 0.33f, 0.33f, out_(10.6f)}, {11.4f, 0.48f, 0.47f, out_(11.4f)},
+                 {12.0f, 0.42f, 0.42f, out_(12)}};
+    PartBuild B(T, d, S, false, false);
+    Out ou{&out.base[up], P[up]}, od{&out.base[dn], P[dn]};
+    for (Out* o : {&ou, &od}) startMesh(*o->m, S, o->pivot, TP);
+    // (closed at the hip and the ankle; at the knee each end is inside the other bone)
+    B.skin(ou, B.RB, 0, 5, 12, true, false, false); B.skin(od, B.RB, 0, 1, 7, false, true, false);
+    // the foot under the ankle: a heel, the arch out to the ball of the foot, three toes
+    const float sg = S.side, xf = (d.mn.x + d.mx.x) * 0.5f + sg * out_(0);
+    const vec2 c0 = B.pix(B.RB, 5, 2, 0), c1 = B.pix(B.RB, 5, 1, 0), cb = B.pix(B.RB, 4, 2, 0);
+    rod(od, {vec3(xf, 0.5f, 1.25f), vec3(xf, 0.55f, -0.1f)}, vec3(1, 0, 0), {vec2(0.5f, 0.5f), vec2(0.62f, 0.55f)}, 0.15f, {cb});
+    rod(od, {vec3(xf, 0.62f, -0.1f), vec3(xf + sg * 0.05f, 0.32f, -1.75f)}, vec3(1, 0, 0), {vec2(0.62f, 0.38f), vec2(0.92f, 0.32f)}, 0.12f, {c0});
+    for (int t = -1; t <= 1; t++)   // (four-sided, their roots in the arch)
+      rod(od, {vec3(xf + sg * 0.05f + t * 0.62f, 0.28f, -1.6f), vec3(xf + sg * 0.05f + t * 0.66f, 0.2f, -2.85f + std::abs(t) * 0.3f)}, vec3(1, 0, 0),
+          {vec2(0.2f, 0.2f), vec2(0.17f, 0.17f)}, 0, {c1}, false, true);
+  }
+}
 } // namespace
 
 int charLook() { return g_look; }
@@ -557,6 +765,12 @@ u32 lowPolyQuadColour(const LowPolyMesh& m, size_t quad) {
 }
 
 void buildLowPolyBody(const SkinImage& s, const BodyShape& shape, LowPolyBody& out) {
+  if (shape.bones) {   // a skeleton: the body as it would be, for its outer layer (a stray's rags), then bones in place of flesh
+    BodyShape flesh = shape; flesh.bones = false;
+    buildLowPolyBody(s, flesh, out);
+    buildBones(*out.tex, out.tex, out.pivot, s.slim, out);
+    return;
+  }
   const float aw = s.slim ? 3.f : 4.f, ax = 4 + aw / 2;
   const vec3 P[CP_COUNT] = {{0, 24, 0}, {0, 12, 0}, {ax, 22, 0}, {ax, 18, 0}, {-ax, 22, 0}, {-ax, 18, 0}, {2, 12, 0}, {2, 6, 0}, {-2, 12, 0}, {-2, 6, 0}};
   for (int i = 0; i < CP_COUNT; i++) out.pivot[i] = P[i];

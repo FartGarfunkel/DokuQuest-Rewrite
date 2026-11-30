@@ -31,7 +31,8 @@ struct SkinImage {
 struct BodyShape {
   float height = 1, build = 1, head = 1, legs = 1;   // overall height, breadth, head size, leg length
   std::string headShape = "square";                 // square | round | long | wide
-  bool operator==(const BodyShape& o) const { return height == o.height && build == o.build && head == o.head && legs == o.legs && headShape == o.headShape; }
+  bool bones = false;                               // the low-poly body made of bones, no flesh (assets/char_lowpoly: skeletons; never saved)
+  bool operator==(const BodyShape& o) const { return height == o.height && build == o.build && head == o.head && legs == o.legs && headShape == o.headShape && bones == o.bones; }
   bool plain() const { return *this == BodyShape(); }
   json toJson() const;
   static BodyShape fromJson(const json& j);

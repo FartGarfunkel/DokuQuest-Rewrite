@@ -409,7 +409,7 @@ static void tintImg(Img& im, const json& t) {
   }
 }
 // The faces of every part the pack has a picture for; hidden = parts to put away.
-static bool packSkin(const RigModel& M, const std::string& key, std::vector<std::array<Pic, 6>>& faces, std::vector<u8>& hidden, std::string& used) {
+static bool packSkin(const RigModel& M, const std::string& key, std::vector<std::array<Pic, 6>>& faces, std::vector<u8>& hidden, std::string& used, std::vector<std::array<Pic, 6>>* overOut = nullptr) {
   PackFS* pk = activePack();
   if (!pk || !pk->hasTextures()) return false;
   auto it = packMobs().find(key);
@@ -442,7 +442,10 @@ static bool packSkin(const RigModel& M, const std::string& key, std::vector<std:
       if (o.legStrip >= 0) { reg = {pp.box.u + pp.box.d, pp.box.v + pp.box.d, pp.box.w, pp.box.h}; xf = o.legStrip ? CW : ID; }
       Pic px; pmPatch(src, kk, reg, xf, px, false, F[f].slice);
       if (o.hasOver) pmPatch(src, kk, pmFaces(o.over, o)[f].reg, xf, px, true, F[f].slice);
-      if (over.ok() && !o.wool && !o.under) pmPatch(over, over.w / 64.f, reg, xf, px, true, F[f].slice);
+      if (over.ok() && !o.wool && !o.under) {
+        if (!overOut) pmPatch(over, over.w / 64.f, reg, xf, px, true, F[f].slice);
+        else { Pic op; pmPatch(over, over.w / 64.f, reg, xf, op, true, F[f].slice); if (overOut->size() > (size_t)pi) (*overOut)[pi][f] = std::move(op); }   // (kept apart: an outer layer of its own)
+      }
       if (o.slimeFace && f == 5) {   // the slime's eyes and mouth are little boxes of their own in front of the core
         const int E[3][6] = {{34, 2, 2, 2, 10, 18}, {34, 6, 2, 2, 60, 18}, {33, 9, 1, 1, 45, 62}};
         for (auto& e : E) {
@@ -677,8 +680,8 @@ void creatureModelsReset() { cache().clear(); }
 
 // the faces of every part drawn from a picture (the resource pack's skin of this look, or the model's own picture);
 // false: none, its parts take their tiles
-static bool pictureFaces(const RigModel& M, const std::string& key, std::vector<std::array<Pic, 6>>& faces, std::vector<u8>& hidden, std::string& packUsed) {
-  bool pack = packSkin(M, key, faces, hidden, packUsed);
+static bool pictureFaces(const RigModel& M, const std::string& key, std::vector<std::array<Pic, 6>>& faces, std::vector<u8>& hidden, std::string& packUsed, std::vector<std::array<Pic, 6>>* overOut = nullptr) {
+  bool pack = packSkin(M, key, faces, hidden, packUsed, overOut);
   if (!M.uvTex.empty()) {   // the model's own picture: its parts' faces cut out of it by box uv
     Img img; int w = 0, h = 0;
     if (loadPng(dataDir() / M.uvTex, w, h, img.px) && w > 0) { img.w = w; img.h = h; }
@@ -695,12 +698,13 @@ static bool pictureFaces(const RigModel& M, const std::string& key, std::vector<
   return pack;
 }
 
-bool creaturePartPics(const std::string& key, std::vector<std::array<std::vector<u32>, 6>>& out, std::vector<u8>& hidden) {
+bool creaturePartPics(const std::string& key, std::vector<std::array<std::vector<u32>, 6>>& out, std::vector<u8>& hidden, std::vector<std::array<std::vector<u32>, 6>>* overlay) {
   const RigModel* M = rigModel(key);
   if (!M) return false;
   out.assign(M->parts.size(), {}); hidden.assign(M->parts.size(), 0);
+  if (overlay) overlay->assign(M->parts.size(), {});
   std::string used;
-  const bool pack = pictureFaces(*M, key, out, hidden, used);
+  const bool pack = pictureFaces(*M, key, out, hidden, used, overlay);
   const TileSet& ts = app().tiles;
   for (size_t i = 0; i < M->parts.size(); i++) {
     const RigPart& p = M->parts[i];

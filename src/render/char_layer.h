@@ -105,6 +105,10 @@ bool playerPalms(u32 playerId, glm::dvec3 out[2]);
 // skins.js skinFace: the lid down over the eyes now and then (always in sleep) and, while ps.talk, the mouth opening and closing.
 // head = the head's matrix (part * scale); VoxelRenderer already begun.
 void drawCharFace(const CharModel& M, const CharPose& ps, const mat4& head, VoxelLight light, vec4 tint);
+// what a player's fist holds, for a creature on the shared body (fore = gripTurn of its forearm's frame; side -1 the left
+// hand), and a bow drawn between its two hands (charRig's bowDrawArms put them there); the voxel renderer begun
+void charHeldInHand(const mat4& fore, const std::string& id, float side, VoxelLight light, vec4 tint);
+void charDrawnBow(const CharRig& R, VoxelLight light, vec4 tint);
 // Carry On (render/carry_draw.cpp): what Player::carrying {kind:'block'|'mob'} holds in the arms. at = the chest frame in blocks
 // (x right, y up, z back, the thing sits at its origin); fp = the hand view's size. VoxelRenderer already begun.
 void drawCarriedThing(const json& carrying, const mat4& at, bool fp, VoxelLight light, vec4 tint);

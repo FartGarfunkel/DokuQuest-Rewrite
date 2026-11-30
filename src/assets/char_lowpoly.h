@@ -42,6 +42,7 @@ struct LowPolyBody {
   int handRows[2] = {0, 0}, bootRows[2] = {0, 0};   // right, left: skin rows shaped as the hand / the boot (boot 0 = bare foot)
   int hatBrim = -1;                    // the head's row (from the jaw) a hat's brim stands out at, -1: no hat
   bool hair = false, beard = false;    // a cap of hair was built; a beard hangs from the jaw
+  bool bones = false;                  // built as a skeleton (BodyShape::bones): see buildLowPolyBones
   std::shared_ptr<VoxelTexture> tex;   // the picture every part is painted with: the skin (and, below it, what is only printed on the head)
   LowPolyMesh arm;                     // the whole right arm in one piece, hand and sleeve: the first-person arm.
                                        // Part space: model pixels from the middle of the arm's box at its hand end (y 0..12 up to the shoulder)

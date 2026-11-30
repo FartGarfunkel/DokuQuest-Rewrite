@@ -429,6 +429,10 @@ std::string toolType(const std::string& id) { const ItemDef* d = reg().item(id);
 bool rx(const std::string& s, std::initializer_list<const char*> parts) { for (auto p : parts) if (s.find(p) != std::string::npos) return true; return false; }
 }
 
+// creatures on the shared body (render/creature_layer.cpp: the skeletons) hold things as a player does
+void charHeldInHand(const mat4& fore, const std::string& id, float side, VoxelLight light, vec4 tint) { heldInHand(fore, id, side, light, tint); }
+void charDrawnBow(const CharRig& R, VoxelLight light, vec4 tint) { drawnBow(R, light, tint, false); }
+
 // ------------------------------------------------------------------ test switches
 void CharacterLayer::devSwitches(GameSession& s) {
   devFrames++;
