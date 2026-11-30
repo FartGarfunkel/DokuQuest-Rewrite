@@ -1,6 +1,7 @@
 // sim/furnace_grid.h — the hands-on furnace, smoker and blast furnace cook on a grid of their own: each piece laid in a
-// cell of its own, heating where it lies (ore glowing, food browning) until it turns into what it makes right there (an
-// ingot where the ore lay, the steak where the beef was), and left in its cell until it's taken. The fuel stacks and
+// cell of its own, heating where it lies (ore glowing and melting down in its ingot mould, food browning on the rack)
+// until it turns into what it makes right there (the ingot in its mould, the steak where the beef was), and left in its
+// cell until it's taken. The fuel stacks and
 // burns as before, for the whole grid, faster the more is cooking.
 // The classic three slots stay as they were, so hoppers and the furnace screen still work: what comes in at slot 0 (a
 // hopper, the screen) is dealt out into free cells one at a time, and what those make goes on out to slot 2.
@@ -13,7 +14,7 @@
 namespace dq {
 class Player;
 
-int furnaceGridSize(const std::string& kind);   // the furnace and the smoker 6 (3 across, 2 deep); the blast furnace's crucible 4; 0 others
+int furnaceGridSize(const std::string& kind);   // the furnace's and the blast furnace's moulds, the smoker's rack: 6 (3 across, 2 deep); 0 others
 int furnaceGridCols(const std::string& kind);
 // make the grid if it has none (an older save's four spots and their outputs go into it, nothing lost)
 void furnaceGridEnsure(json& e, const std::string& kind);

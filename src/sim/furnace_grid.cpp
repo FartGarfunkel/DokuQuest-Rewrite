@@ -7,14 +7,19 @@
 
 namespace dq {
 
-int furnaceGridSize(const std::string& kind) { return kind == "furnace" || kind == "smoker" ? 6 : kind == "blast" ? 4 : 0; }
-int furnaceGridCols(const std::string& kind) { return kind == "blast" ? 2 : 3; }
+int furnaceGridSize(const std::string& kind) { return kind == "furnace" || kind == "smoker" || kind == "blast" ? 6 : 0; }
+int furnaceGridCols(const std::string&) { return 3; }
 
 vec3 furnaceGridSpot(const std::string& kind, int k) {
-  const int cols = furnaceGridCols(kind), col = k % cols, row = k / cols;
-  if (kind == "blast") return vec3(col ? 9.5f : 6.5f, 14.1f, row ? 11.5f : 8.5f);   // (the crucible's floor in the chimney: tools/models/kiln.py)
-  static const float X[3] = {5.3f, 8.f, 10.7f};
-  return vec3(X[col], 9.1f, row ? 7.2f : 3.2f);   // (the cooking shelf in the front opening, two rows deep)
+  const int col = k % 3, row = k / 3;
+  if (kind == "smoker") {   // (its rack in the smoke chamber's opening, two rows deep)
+    static const float X[3] = {5.3f, 8.f, 10.7f};
+    return vec3(X[col], 9.1f, row ? 7.2f : 3.2f);
+  }
+  // the furnace's and the blast furnace's ingot moulds, on the plate in the chamber behind the front opening: each spot the
+  // floor of a mould's hollow (tools/models/kiln.py MOULD_X, MOULD_Z)
+  static const float X[3] = {4.6f, 8.f, 11.4f};
+  return vec3(X[col], kind == "blast" ? 6.5f : 6.9f, row ? 9.f : 4.4f);
 }
 
 namespace {

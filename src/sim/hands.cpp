@@ -18,6 +18,7 @@
 #include "sim/slot_work.h"
 #include "sim/furnace_grid.h"
 #include "sim/crafting.h"
+#include "sim/physics.h"
 
 namespace dq {
 
@@ -54,15 +55,6 @@ bool handsDoorOpen(World& w, ivec3 at) {
   return e && e->is_object() && e->value("door", false);
 }
 
-namespace {
-bool inBox(vec3 n, const float b[6]) {   // (pixels, the hands-on boxes)
-  auto within = [](float v, float lo, float hi) { return v >= lo / 16.f - 1e-4f && v <= hi / 16.f + 1e-4f; };
-  return within(n.x, b[0], b[3]) && within(n.y, b[1], b[4]) && within(n.z, b[2], b[5]);
-}
-// (FumoirBlock, HautFourneauBlock: the door's box shut and open, the mould's)
-const float SMOKER_DOOR_SHUT[6] = {3, 8, -1, 13, 12, 2}, SMOKER_DOOR_OPEN[6] = {-6, 8, -4, 4, 12, 2};
-const float BLAST_DOOR_SHUT[6] = {3, 14, 3, 13, 22, 7}, BLAST_DOOR_OPEN[6] = {-2, 14, -3, 5, 22, 6}, BLAST_MOLD[6] = {5, 10, -4, 11, 13, 2};
-}  // namespace
 
 bool handsFurnaceUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStack& held, bool all) {
   const ivec3 at = hit.block;
@@ -108,7 +100,18 @@ bool handsFurnaceUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStac
     return true;
   };
   const int cells = furnaceGridSize(kind);
-  const vec3 aim = n * 16.f;   // (where you look, in the north frame's sixteenths)
+  // where you look, in the north frame's sixteenths: on through the front opening to the floor the cells lie on (the
+  // station is aimed at as one box, so what's hit is its front; the moulds and the rack lie further in, two rows deep)
+  vec3 aim = n * 16.f;
+  {
+    const vec3 d = handsLocal(w, at, f, hit.point + lookVector(p.yaw, p.pitch)) * 16.f - aim;
+    const float floorY = furnaceGridSpot(kind, 0).y;
+    if (d.y < -1e-3f && aim.y > floorY) {
+      const float t = (floorY - aim.y) / d.y;
+      const vec3 q = aim + d * t;
+      if (q.z >= 0 && q.z <= 14) aim = q;   // (looked in over the cells; past them, the front's spot stands)
+    }
+  }
   // an empty hand: the cell you look at (what's done first if you look at none), then an older save's spots, then the
   // classic slots
   auto takeBack = [&](bool doneOnly) {
@@ -124,10 +127,8 @@ bool handsFurnaceUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStac
     for (int k : {6, 7, 8, 3, 4, 5}) if (take(k)) return true;
     return take(2) || (!doneOnly && take(0));
   };
-  // the blast furnace's mould: what it has made taken from it
-  if (kind == "blast" && inBox(n, BLAST_MOLD)) return held.empty() ? takeBack(true) : false;
-  // (the low part: the fuel hatch; over it, the shelf, the smoker's chamber over its firebox from 5 px, the crucible)
-  const bool upper = n.y >= (kind == "blast" ? 0.6f : kind == "smoker" ? 0.3f : 0.45f);
+  // (the low part: the fuel hatch; over it the moulds' chamber, the smoker's over its firebox from 5 px)
+  const bool upper = n.y >= (kind == "smoker" ? 0.3f : 0.34f);
   if (!held.empty()) {
     if (upper) {
       // (what cooks here, as the furnace's own tick will judge it; the gate put back as it was)

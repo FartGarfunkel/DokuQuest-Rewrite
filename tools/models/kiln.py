@@ -3,18 +3,19 @@
 # turned round to its place (two turns: assets/pack_models.h), so a drum bellies and a dome closes in without steps;
 # panels left out where the hands-on furnace has its openings, framed in smooth stone (render/hands_furnaces.cpp,
 # sim/furnace_grid.h furnaceGridSpot):
-#   furnace: a stone kiln, a round drum with a dome over it: the fuel hatch (x 4..12, y 1..4) and the cooking shelf (x 3..13,
-#            y 9..12; its grid two rows deep, 3.2 and 7.2 in), both 12 deep, in the front (z 0)
-#   blast:   a taller brick kiln with a hollow chimney: the fuel hatch (x 4..12, y 3..9) 12 deep; the crucible floor at y 14
-#            inside the chimney (the ore at x 6.5..9.5, z 8.5..11.5); a spout lip at the front (y 11..12) the mould sits on
+#   furnace: a stone kiln a block and a half tall, a round drum with a dome over it: the fuel hatch (x 4..12, y 1..5) low in
+#            front; over it the moulds' chamber, open wide in front (y 6.5..14.5), six clay ingot moulds on a plate there
+#            (MOULD_X, MOULD_Z: the ore laid in a mould melts into its ingot there)
+#   blast:   an eight-sided brick tower two blocks tall on a stone plinth (its fuel hatch, y 1..5): the same moulds, of iron,
+#            in a chamber open across its three front faces (y 6..13.5), a chimney
 #   smoker:  a smokehouse: a stone firebox (its hatch x 4..12, y 1..4) under a wooden smoke chamber, open in front over an
 #            iron rack (x 3..13, y 9, 1..12 deep: the same grid as the furnace's shelf), a pitched roof and a vent
 #   python3 tools/models/kiln.py data/local_models/hands/models/furnace.json furnace   (blast_furnace.json blast, smoker.json smoker)
 import json, math, sys
 p, kind = sys.argv[1], sys.argv[2]
 d = json.load(open(p))
-TEX = {"furnace": {"k": "cobblestone", "t": "smooth_stone"},
-       "blast": {"k": "bricks", "t": "smooth_stone"},
+TEX = {"furnace": {"k": "cobblestone", "t": "smooth_stone", "m": "terracotta"},
+       "blast": {"k": "bricks", "t": "smooth_stone", "s": "stone_bricks", "i": "iron_block", "m": "anvil"},
        "smoker": {"k": "cobblestone", "t": "smooth_stone", "w": "spruce_planks", "r": "dark_oak_planks", "l": "stripped_spruce_log", "i": "iron_block"}}[kind]
 d["textures"] = dict(TEX, particle="#k")   # (only our own tiles: nothing of the model this file was before)
 d.pop("format_version", None)
@@ -58,42 +59,57 @@ def panel(theta, y0, y1, r0, r1, t=1.6, cx=8.0, cz=8.0, n=N, side="#k", top="#t"
     # edge lands at r0 (the box put where that brings it), then turned round to theta (0: toward +z, the back)
     phi = math.atan2(r1 - r0, y1 - y0)
     L = (y1 - y0) / math.cos(phi) + 0.04
-    w = 2 * math.pi * max(r0, r1) / n + 0.25
+    w = 2 * max(r0, r1) * math.tan(math.pi / n) + 0.25
     ys, zc = y0 + r0 * math.sin(phi), r0 * math.cos(phi)
     box(cx - w / 2, ys, cz + zc - t, cx + w / 2, ys + L, cz + zc, side, top,
         rot={"angle": round(math.degrees(phi), 3), "axis": "x", "origin": [cx, y0, cz], "then": {"axis": "y", "angle": theta}})
-def shell(tiers, holes=(), cx=8.0, cz=8.0, n=N, t=1.6, side="#k", top="#t"):
-    # tiers: (y0, y1, r0, r1); holes: (y0, y1, half-angle) round the front (theta 180) left open
+def shell(tiers, holes=(), cx=8.0, cz=8.0, n=N, t=1.6, side="#k", top="#t", trims=()):
+    # tiers: (y0, y1, r0, r1); holes: (y0, y1, half-angle) round the front (theta 180) left open; trims: (y0, y1,
+    # half-angle) round the front where the panels are of the frame's stone (round an opening)
     for (y0, y1, r0, r1) in tiers:
         for k in range(n):
             th = k * 360.0 / n
             front = abs(((th - 180) + 180) % 360 - 180)
             if any(h0 <= y0 and y1 <= h1 and front < ha for (h0, h1, ha) in holes): continue
-            panel(th, y0, y1, r0, r1, t, cx, cz, n, side, top)
+            trim = any(h0 <= y0 and y1 <= h1 and front < ha for (h0, h1, ha) in trims)
+            panel(th, y0, y1, r0, r1, t, cx, cz, n, "#t" if trim else side, top)
 def disc(y0, y1, r, cx=8.0, cz=8.0, side="#t", top="#t"):   # a round slab: an octagon of crossed boxes
     a, b = r, r * 0.42
     box(cx - a, y0, cz - b, cx + a, y1, cz + b, side, top); box(cx - b, y0, cz - a, cx + b, y1, cz + a, side, top)
     box(cx - a * 0.72, y0, cz - a * 0.72, cx + a * 0.72, y1, cz + a * 0.72, side, top)
+# the moulds both furnaces melt ore in (sim/furnace_grid.h furnaceGridSpot): six trays, three across and two deep, on a
+# plate in the chamber behind the wide front opening; each tray's hollow 2.2 across and 3 deep, its floor MOULD_FLOOR up
+MOULD_X, MOULD_Z, MOULD_W, MOULD_D = (4.6, 8.0, 11.4), (4.4, 9.0), 3.2, 4.0
+def moulds(y0, tex):   # the trays standing on y0: a base and a rim round the hollow
+    for cx in MOULD_X:
+        for cz in MOULD_Z:
+            x0, x1, z0, z1 = cx - MOULD_W / 2, cx + MOULD_W / 2, cz - MOULD_D / 2, cz + MOULD_D / 2
+            box(x0, y0, z0, x1, y0 + 0.5, z1, tex, tex)                        # its bottom (the hollow's floor at y0 + 0.5)
+            box(x0, y0 + 0.5, z0, x1, y0 + 1.4, z0 + 0.5, tex, tex); box(x0, y0 + 0.5, z1 - 0.5, x1, y0 + 1.4, z1, tex, tex)
+            box(x0, y0 + 0.5, z0 + 0.5, x0 + 0.5, y0 + 1.4, z1 - 0.5, tex, tex); box(x1 - 0.5, y0 + 0.5, z0 + 0.5, x1, y0 + 1.4, z1 - 0.5, tex, tex)
 if kind == "furnace":
-    # the drum to y 9 (the fuel hatch, x 4..12, y 1..4, open in front), the dome over it closing in to a little flue
-    # (the cooking shelf's mouth, y 9..12, open in front)
-    shell([(0, 1, 7.0, 7.4), (1, 4, 7.4, 7.4), (4, 9, 7.4, 7.4), (9, 12, 7.4, 6.6), (12, 14, 6.6, 5.0), (14, 15.4, 5.0, 2.6)],
-          holes=[(1, 4, 34), (9, 12, 40)])
-    shell([(15.4, 17, 1.8, 1.5)], n=8, t=0.8)                     # the flue
-    disc(0, 0.6, 7.0)                                             # the hearth
-    box(2.6, 8, 0.8, 13.4, 9, 12.5, "#t", "#t")                   # the cooking shelf (its grid at 9)
-    box(3.8, 0.4, 0.3, 12.2, 1.0, 2.0, "#t", "#t"); box(3.4, 4, 0.3, 12.6, 4.8, 2.0, "#t", "#t")   # the hatch's sill and lintel
-    box(2.6, 12, 0.7, 13.4, 12.8, 2.4, "#t", "#t")                # the shelf mouth's lintel
+    # a stone kiln, a block and a half tall: the drum (the fuel hatch low in front, x 4..12, y 1..5; over it the moulds'
+    # chamber, open wide in front, y 6.5..14.5, framed in smooth stone), a dome closing in over it, a little flue
+    shell([(0, 1, 7.4, 7.8), (1, 5, 7.8, 7.8), (5, 6.5, 7.8, 7.8), (6.5, 14.5, 7.8, 7.6), (14.5, 17, 7.6, 7.0),
+           (17, 19.5, 7.0, 5.4), (19.5, 21.5, 5.4, 3.0)], holes=[(1, 5, 34), (6.5, 14.5, 60)],
+          trims=[(5, 6.5, 70), (14.5, 17, 70), (6.5, 14.5, 80)])
+    shell([(21.5, 24, 2.0, 1.7)], n=8, t=0.8)                     # the flue
+    disc(0, 0.6, 7.2)                                             # the firebox's floor
+    disc(5.4, 6.4, 7.0, side="#k")                                # the chamber's floor over the fire
+    box(2.6, 5.4, 2.0, 13.4, 6.4, 11.8, "#t", "#t")               # the plate the moulds stand on
+    moulds(6.4, "#m")
 elif kind == "blast":
-    # a taller brick kiln: the drum (its hatch x 4..12, y 3..9, open in front), a shoulder closing in to the chimney's foot,
-    # the hollow chimney set back over the crucible (x 6.5..9.5, z 8.5..11.5 at y 14), the spout's lip in front
-    shell([(0, 3, 7.4, 7.4), (3, 8, 7.4, 7.4), (8, 11, 7.4, 6.6), (11, 14, 6.6, 5.6)], holes=[(3, 8, 34)])
-    box(3.4, 8, 0.3, 12.6, 9, 2.0, "#t", "#t"); box(3.8, 2.4, 0.3, 12.2, 3.0, 2.0, "#t", "#t")   # the hatch's lintel and sill
-    disc(0, 0.6, 7.0, side="#k")                                  # the floor
-    disc(13.2, 14, 4.6, 8, 10, side="#k")                         # the crucible's floor, in the chimney
-    disc(13.6, 14.4, 6.2, 8, 9, side="#k", top="#t")              # the ledge the chimney stands on
-    shell([(14, 18, 5.0, 4.8), (18, 22, 4.8, 4.4), (22, 24, 4.4, 4.2)], cx=8, cz=10, n=12, t=1.2)   # the chimney
-    box(6, 11, -2, 10, 12, 1.5)                                   # the spout's lip in front, the mould sits on it
+    # a brick tower two blocks tall, eight-sided: a stone plinth (the fuel hatch in its front face, y 1..5), the moulds'
+    # chamber on it open across its three front faces (y 6..13.5) under a smooth stone lintel, the tower closing in over
+    # it to a hollow chimney
+    shell([(0, 1, 7.8, 7.8), (1, 5, 7.8, 7.8), (5, 6, 7.8, 7.8)], holes=[(1, 5, 20)], n=8, t=2.0, side="#s")
+    shell([(6, 13.5, 7.5, 7.4), (13.5, 15, 7.4, 7.2), (15, 18, 7.2, 6.5), (18, 21, 6.5, 5.6), (21, 24, 5.6, 4.7), (24, 26, 4.7, 4.1)],
+          holes=[(6, 13.5, 50)], trims=[(13.5, 15, 50)], n=8, t=1.6)
+    shell([(26, 30, 3.0, 2.9)], n=8, t=1.0)                        # the chimney
+    disc(0, 0.6, 6.4, side="#s")                                   # the firebox's floor
+    disc(5.0, 6.0, 6.6, side="#s")                                 # the chamber's floor over the fire
+    box(2.6, 5.4, 2.0, 13.4, 6.0, 11.8, "#i", "#i")                # the iron plate the moulds stand on
+    moulds(6.0, "#m")
 else:
     # the firebox: a low stone ring, chamfered, its hatch in front; a stone slab over it the chamber stands on
     shell([(0, 1, 7.0, 7.4), (1, 4, 7.4, 7.6), (4, 5, 7.6, 7.8)], holes=[(1, 4, 34)])
