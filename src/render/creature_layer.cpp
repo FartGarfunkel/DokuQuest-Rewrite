@@ -422,9 +422,10 @@ void drawSkinMobBody(const Creature& m, float yaw, const mat4& base0, VoxelLight
     if (M.base[i].ready()) VR.draw(M.base[i].gl, pm * M.base[i].local(), glowPart(i) ? VoxelLight{1, 1} : L, tint);
     if (!hid[i] && M.ovl[i].ready()) VR.draw(M.ovl[i].gl, pm * M.ovl[i].local(), glowPart(i) ? VoxelLight{1, 1} : L, tint);
     if (i == CP_HEAD) {
-      // the classic net's white eye pixels, unlit like the stock rig's eyes (a skinned herobrine glows only in the
-      // eyes); mobs.json "skinGlow" parts stay fully unlit instead — a pumpkin-headed skin wants that.
-      if (!glowPart(i) && M.eyesBand.ready()) VR.draw(M.eyesBand.gl, pm * M.eyesBand.local(), VoxelLight{1, 1}, tint);
+      // the classic net's white eye pixels, unlit like the stock rig's eyes, for a creature whose eyes glow (mobs.json
+      // "eyeGlow": a skinned herobrine glows only in the eyes); mobs.json "skinGlow" parts stay fully unlit instead — a
+      // pumpkin-headed skin wants that. (Every skinned creature's had glowed: a ghoul's pale eyes shone in the dark)
+      if (!glowPart(i) && m.T->eyeGlow && M.eyesBand.ready()) VR.draw(M.eyesBand.gl, pm * M.eyesBand.local(), VoxelLight{1, 1}, tint);
       drawCharFace(M, ps, pm, glowPart(i) ? VoxelLight{1, 1} : L, tint);   // the blink and the talking mouth (endstory dialogue)
     }
   }

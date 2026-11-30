@@ -45,6 +45,7 @@ struct CreatureType {
   bool tamesWith(const std::string& item) const { return std::find(tameFoods.begin(), tameFoods.end(), item) != tameFoods.end(); }
   bool hasTint = false; vec4 tint{0};
   std::vector<std::string> skinGlowParts;      // mobs.json "skinGlow": ["head"] — skin parts drawn unlit (herobrine's white eyes)
+  bool eyeGlow = false;                        // mobs.json "eyeGlow": its skin's white eye pixels drawn unlit (herobrine's, by default)
   struct Drop { std::string id; int lo = 0, hi = 0; float chance = 1; };
   std::vector<Drop> drops;
   struct OnHit { float slow = 0, chill = 0, poison = 0, fire = 0, wither = 0; bool any = false; } onHit;
