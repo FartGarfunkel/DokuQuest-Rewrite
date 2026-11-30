@@ -367,6 +367,7 @@ int App::run(int argc, char** argv) {
   audio = std::make_unique<AudioEngine>();
   audio->init(settings);
   registerAudioLayers();
+  setCharLook(settings.charLook);   // (before the icons are drawn: some items are drawn in the look)
   reloadTiles();
   registerEnvironmentLayers();   // distant terrain, clouds, weather, particles (render/env_layers.cpp)
   registerUi(*this);
@@ -405,7 +406,10 @@ void App::frameLoop() {
     time += dt;
     input.dt = dt;
     input.beginFrame();
-    setCharLook(settings.charLook);   // the body characters are built in (assets/char_lowpoly.h)
+    if ((settings.charLook ? 1 : 0) != charLook()) {   // the body characters are built in (assets/char_lowpoly.h)
+      setCharLook(settings.charLook);
+      itemIcons().build(tiles);   // (armour, shields and mount armour are drawn in the look too: their icons again)
+    }
     testScriptFrame(*this);   // --smoke-script: scripted keys/pad/commands (client/test_script.cpp)
     if (args.bridge || settings.extra.value("engineBridge", false)) engineBridgeFrame(*this, args.bridge ? args.bridge : 25590);   // the launcher's Engine page, Strata
     SDL_Event e;

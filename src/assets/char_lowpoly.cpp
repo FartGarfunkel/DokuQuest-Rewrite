@@ -78,6 +78,7 @@ const int RING[4] = {5, 1, 4, 0};   // the upright faces going round to the righ
 
 struct Out {
   LowPolyMesh* m; vec3 pivot;
+  bool inward = false;   // every plane turned to face the other way, at most shade 1: a shell's inside (an armour item)
   void vert(vec3 p, u8 nao, u32 rgba) {
     vec3 g = (p - pivot - m->origin) / m->voxel;
     VoxelVertex v;
@@ -90,7 +91,8 @@ struct Out {
   void quad(const vec3 q[4], const vec2 uv[4], vec3 hint, int shade = 3) {
     vec3 n = glm::cross(q[1] - q[0], q[2] - q[0]) + glm::cross(q[2] - q[0], q[3] - q[0]);
     if (glm::dot(n, n) < 1e-9f) return;
-    const bool flip = glm::dot(n, hint) < 0;
+    const bool flip = (glm::dot(n, hint) < 0) != inward;
+    if (inward) shade = std::min(shade, 1);
     const vec2 c = (uv[0] + uv[1] + uv[2] + uv[3]) * 0.25f;
     for (int k = 0; k < 4; k++) {
       const int i = flip ? (4 - k) & 3 : k;
@@ -674,8 +676,9 @@ Shape boneBootShapeOf(const SkinPartDef& d, int side) {
 // ------------------------------------------------------------------ worn armour on the low-poly body
 // one slot's pieces: each a shell round a part's shape (the body's, or the bones'), t proud of it, painted from the armour
 // picture A (rows j0..j1 of the part's skin box; top / bot: that end closed by the picture's own top or bottom; the
-// others closed by a hem back to the part)
-void buildArmourShells(const std::shared_ptr<VoxelTexture>& A, int slot, bool slim, bool bones, LowPolyArmour& out) {
+// others closed by a hem back to the part). inside: each also gets its inside, the same planes at the part's own surface
+// facing in and darker (a piece standing on its own, an item: hollow, its hems the thickness of its edges)
+void buildArmourShells(const std::shared_ptr<VoxelTexture>& A, int slot, bool slim, bool bones, LowPolyArmour& out, bool inside = false) {
   auto& D = skinParts(slim);
   const float aw = slim ? 3.f : 4.f, ax = 4 + aw / 2;
   const vec3 P[CP_COUNT] = {{0, 24, 0}, {0, 12, 0}, {ax, 22, 0}, {ax, 18, 0}, {-ax, 22, 0}, {-ax, 18, 0}, {2, 12, 0}, {2, 6, 0}, {-2, 12, 0}, {-2, 6, 0}};
@@ -685,7 +688,15 @@ void buildArmourShells(const std::shared_ptr<VoxelTexture>& A, int slot, bool sl
   //  pieces stand three times as far out there to sit about half a pixel off the bone)
   const float BT = 1.5f;
   switch (slot) {
-    case 0:   // a helmet: over the head (the skull), its crown closed, open at the neck and where its picture is clear
+    case 0:   // a helmet: over the head (the skull), its crown closed, open at the neck and where its picture is clear (on its
+              // own, its corners rounded off: it reads as a helmet, not a box)
+      if (inside && !bones) {   // (the item: its corners and crown bevelled, a lip at its rim)
+        Shape S = headShapeOf(D[0], true);
+        S.chamfer = 1.0f;
+        S.prof[0] = {{24, 1.04f, 1.04f, 0}, {24.8f, 0.97f, 0.98f, 0}, {26, 1, 1, 0}, {30.3f, 1, 1, 0}, {31.4f, 0.9f, 0.9f, 0}, {32, 0.7f, 0.72f, 0}};
+        pcs.push_back({CP_HEAD, 0, S, 0, 8, 0.85f, true, false, false});
+        break;
+      }
       pcs.push_back({CP_HEAD, 0, bones ? skullShapeOf(D[0]) : headShapeOf(D[0], false), 0, 8, bones ? 0.75f : 0.85f, true, false, false});
       break;
     case 1:   // a chestplate: the torso over the shoulders (on bones, the rib cage), a pauldron and a vambrace each arm
@@ -700,7 +711,8 @@ void buildArmourShells(const std::shared_ptr<VoxelTexture>& A, int slot, bool sl
     case 2:   // leggings: the belt round the hips, the legs to the ankle
       pcs.push_back({CP_BODY, 1, torsoShapeOf(D[1]), 0, 12, bones ? 0.42f : 0.5f, false, false, true});
       for (int s = 0; s < 2; s++) {
-        const Shape S = bones ? boneLegShapeOf(D[4 + s], s) : legShapeOf(D[4 + s], s);
+        Shape S = bones ? boneLegShapeOf(D[4 + s], s) : legShapeOf(D[4 + s], s);
+        if (inside) S.toe = 0;   // (on their own, leggings end straight at the ankle: no boot's toe under them)
         const int up = s ? CP_LEGL_U : CP_LEGR_U;
         pcs.push_back({up, 4 + s, S, 6, 12, bones ? BT : 0.5f, false, false, false});
         pcs.push_back({up + 1, 4 + s, S, 0, 6, bones ? BT : 0.5f, false, false, false});
@@ -721,6 +733,7 @@ void buildArmourShells(const std::shared_ptr<VoxelTexture>& A, int slot, bool sl
     Out o{&m, P[p.cp]};
     B.skin(o, B.RB, p.t, p.j0, p.j1, p.top, p.bot, false);
     B.rims(o, p.t, p.j0, p.j1, p.top, p.bot, true);
+    if (inside) { Out oi{&m, P[p.cp], true}; B.skin(oi, B.RB, 0, p.j0, p.j1, p.top, p.bot, false); }
     if (m.md.verts.empty()) out.byPart.erase(charPartName(p.cp));
   }
 }
@@ -1100,6 +1113,10 @@ void lowPolyArmour(const std::string& itemKey, const std::string& dyeTrim, int s
   wornArmourGrids(itemKey, dyeTrim, slot, slim, ts, grids, info);
   out.tex = armourPicture(grids, slim);
   buildArmourShells(out.tex, slot, slim, fit == ARMOR_BONES, out);
+}
+void lowPolyArmourShells(const std::shared_ptr<VoxelTexture>& picture, int slot, bool slim, int fit, bool inside, LowPolyArmour& out) {
+  out.byPart.clear(); out.tex = picture;
+  if (picture) buildArmourShells(picture, slot, slim, fit == ARMOR_BONES, out, inside);
 }
 
 void lowPolyArm(const SkinImage& skin, VoxelMeshData& md, VoxelFrame& frame) {

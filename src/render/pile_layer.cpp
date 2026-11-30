@@ -18,6 +18,7 @@
 #include "core/item_glint.h"
 #include "render/hands_kit.h"
 #include "assets/local_models.h"
+#include "assets/item_lowpoly_armour.h"
 #include "sim/hands.h"
 #include "sim/brewing.h"
 #include "client/app.h"
@@ -63,7 +64,10 @@ namespace {
 
 // a stack's model: a mixed tool, a cast head, a filled mold... by its makeup (core/tool_parts.h), else its item's
 }  // namespace
-std::string stackModelKey(const ItemStack& s) { const std::string k = partToolModelKey(s); return k.empty() ? s.id : k; }   // (render/chest_layer.cpp too)
+std::string stackModelKey(const ItemStack& s) {   // (render/chest_layer.cpp too)
+  if (std::string a = lowPolyArmourStackKey(s); !a.empty()) return a;   // (the low-poly look: an armour piece with its dye and trim)
+  const std::string k = partToolModelKey(s); return k.empty() ? s.id : k;
+}
 namespace {
 
 // furniture.js bookMesh: a small book standing on a bookcase shelf, 0.22 x 0.38 x 0.4 blocks; cover colour per index

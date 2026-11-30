@@ -5,6 +5,8 @@
 #include "assets/icons.h"
 #include "assets/tileset.h"
 #include "assets/item_models.h"
+#include "assets/item_lowpoly_armour.h"
+#include "assets/char_lowpoly.h"
 #include "core/registry.h"
 #include "render/gl.h"
 #include "client/app.h"
@@ -108,6 +110,7 @@ void ItemIcons::build(const TileSet& ts) {
   auto mix = [&](const void* p, size_t k) { const u8* b = (const u8*)p; for (size_t q = 0; q < k; q++) { h ^= b[q]; h *= 1099511628211ull; } };
   const char* VERSION = "dq-item-icons-36";   // 36: mount gear (barding, wolf armour, whistle, saddle, saddle bags) and the carriage are modelled, a sleeping bag keeps its height   // 35: a chisel is short, like a throwing knife   // 34: a shovel's haft is a handle, not the head's metal   // 33: Vulkan drew none of the models at start-up (only the flat ones), and that was cached   // 32: a blank read-back (an ES 3.0 phone) was cached as the icons   // 8: rods drawn from their sheets; 11: the modelled pottery, molds and hammers (assets/pottery3d)
   mix(VERSION, std::strlen(VERSION)); mix(&size, sizeof size); mix(ts.rgba.data(), ts.rgba.size()); mix(ts.res.data(), ts.res.size());
+  { const int look = charLook(); mix(&look, sizeof look); }   // (the low-poly look draws armour, shields and mount armour its own way)
   for (auto& it : R.items) { mix(it.key.data(), it.key.size()); mix(it.icon.data(), it.icon.size()); mix(it.block.data(), it.block.size()); h ^= 0xFF; }
   fs::path cacheDir = userSub("cache"), cacheFile = cacheDir / strFormat("icons-%016llx.png", (unsigned long long)h);
   int cw = 0, ch = 0; std::vector<u8> cached;
@@ -172,7 +175,7 @@ void ItemIcons::render3D(const TileSet& ts, std::vector<u8>& px) {
       for (auto& m : models) m = std::make_unique<VoxelModel>();
       // build the batch on the workers, the main thread helping
       std::atomic<size_t> next{0};
-      auto work = [&]() { for (size_t i; (i = next++) < nb;) buildItemModel(keys[b0 + i], *models[i]); };
+      auto work = [&]() { for (size_t i; (i = next++) < nb;) buildItemModel(lowPolyArmourItemKey(keys[b0 + i]), *models[i]); };   // (in the look's own models)
       int helpers = pool ? std::min(pool->threads(), 3) : 0;
       std::atomic<int> running{helpers};
       for (int h = 0; h < helpers; h++) pool->submit([&]() { work(); running--; }, -100.f);
@@ -283,7 +286,7 @@ IconRef ItemIcons::dynamic(const std::string& key) {
   if (dynMade >= 2 || !voxelRenderer().init()) return {};
   dynMade++;
   VoxelModel m;
-  if (!buildItemModel(key, m) || m.data.verts.empty()) { dynSlot[key] = -1; return {}; }
+  if (!buildItemModel(lowPolyArmourItemKey(key), m) || m.data.verts.empty()) { dynSlot[key] = -1; return {}; }
   if (!dynTex) {
     std::vector<u8> zero((size_t)W * W * 4, 0);
     dynTex = makeTexRGBA(W, W, zero.data(), false, false);
@@ -345,6 +348,7 @@ void ItemIcons::release() {
   if (tex) { glDeleteTextures(1, (GLuint*)&tex); tex = 0; }
   if (tileTex) { glDeleteTextures(1, (GLuint*)&tileTex); tileTex = 0; }
   slot.clear();
+  dynSlot.clear(); std::fill(dynKeys.begin(), dynKeys.end(), std::string());   // (made again when next asked: the look may have changed)
 }
 
 } // namespace dq
