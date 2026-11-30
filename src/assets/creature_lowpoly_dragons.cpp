@@ -150,8 +150,7 @@ void shapeHead(Build& B, const Look& K) {
   }
   if (Part* P = B.part("brow")) {   // a heavy ridge over each eye, sloping down to it, pinched between them
     Loft L; L.axis = 0; L.bevU = 0.5f; L.bevV = 0.45f; L.round = 1;
-    L.keys = {{0, 0.35f, 0.4f, 0.4f, -1.5f}, {0.2f, 1, 1, 0, -0.6f}, {0.36f, 0.7f, 0.6f, 0, -0.3f}, {0.5f, 0.2f, 0.2f, 0, -0.9f}, {0.64f, 0.7f, 0.6f, 0, -0.3f},
-              {0.8f, 1, 1, 0, -0.6f}, {1, 0.35f, 0.4f, 0.4f, -1.5f}};
+    L.keys = {{0, 0.35f, 0.4f, 0.4f, -1.5f}, {0.22f, 1, 1, 0, -0.55f}, {0.5f, 0.25f, 0.2f, 0, -0.9f}, {0.78f, 1, 1, 0, -0.55f}, {1, 0.35f, 0.4f, 0.4f, -1.5f}};
     P->loft(L);
   }
   if (Part* P = B.part("snout")) {   // a long muzzle with a ridge along its top, its nose domed
@@ -389,7 +388,7 @@ void shapeLegs(Build& B) {
     P.loft(L);
   });
   B.each(is("thigh"), [](Part& P) {   // the muscle over it
-    Loft L; L.axis = 1; L.bevU = L.bevV = 2.0f; L.round = 1; L.puff = 0.2f; L.dome[1] = 0.8f;
+    Loft L; L.axis = 1; L.bevU = L.bevV = 2.0f; L.round = 1; L.dome[1] = 0.8f;
     L.keys = {{0, 0.48f, 0.5f, 0, 0.2f}, {0.3f, 0.86f, 0.9f}, {0.62f, 1.06f, 1.06f}, {1, 1, 1}};
     P.loft(L);
   });
@@ -413,10 +412,10 @@ void shapeLegs(Build& B) {
 void shapeWings(Build& B) {
   for (const char* S : {"R", "L"}) {
     const std::string w = std::string("wing") + S;
-    if (Part* P = B.part(w)) P->loft(outward(*P, {{0, 1, 1}, {0.5f, 0.72f, 0.72f}, {0.88f, 0.86f, 0.86f}, {1, 0.7f, 0.7f}}, 0.6f, 0.5f, 0.4f));
-    if (Part* P = B.part(w + "2")) P->loft(outward(*P, {{0, 1, 1}, {0.5f, 0.68f, 0.68f}, {0.92f, 0.86f, 0.86f}, {1, 0.62f, 0.62f}}, 0.45f, 0.4f, 0.3f));
+    if (Part* P = B.part(w)) P->loft(outward(*P, {{0, 1, 1}, {0.5f, 0.6f, 0.6f}, {0.88f, 0.82f, 0.82f}, {1, 0.66f, 0.66f}}, 0.6f, 0.5f, 0.4f));
+    if (Part* P = B.part(w + "2")) P->loft(outward(*P, {{0, 0.9f, 0.9f}, {0.5f, 0.56f, 0.56f}, {0.92f, 0.82f, 0.82f}, {1, 0.6f, 0.6f}}, 0.45f, 0.4f, 0.3f));
     for (const char* f : {"f0", "f1", "f2"}) if (Part* P = B.part(w + f))   // a finger: tapering to a point
-      P->loft(outward(*P, {{0, 1, 1}, {0.15f, 0.8f, 0.8f}, {0.9f, 0.4f, 0.4f}, {1, 0.08f, 0.08f}}, 0.3f, 0.2f, 0, 0));
+      P->loft(outward(*P, {{0, 0.9f, 0.9f}, {0.15f, 0.8f, 0.8f}, {0.9f, 0.4f, 0.4f}, {1, 0.08f, 0.08f}}, 0, 0.2f, 0, 0));
     if (Part* P = B.part(w + "c")) {   // the thumb's hooked claw at the wrist
       const u32 c = P->mean();
       pointed(*P, {{0, 0, 0.2f}, {0, 0.15f, -1.4f}, {0, -0.25f, -2.6f}, {0, -0.7f, -3.2f}}, vec3(1, 0, 0), 0.55f, 0.5f, c, shadeCol(c, 0.75f), 4, 0, mat3(1), 0.4f);
@@ -466,11 +465,13 @@ void shapeDragon(Build& B) {
 }
 } // namespace
 
-// budgets: the whole creature, every part built (a drake counts its saddle and girth), a little over what each is now
+// budgets: the whole creature, every part built (a drake counts its saddle and girth; a scarred one's arrows are voxels),
+// about 10% over the most any of them is now (dragons 5,300 - 5,800, drakes 5,550 - 6,020). Big bosses, so about three
+// times a farm animal; for scale, the voxel dragon is many times that.
 void dragonSpecies(std::vector<Species>& out) {
   static const char* const KEYS[16] = {"frost_dragon", "frost_drake", "ember_dragon", "ember_drake", "ender_dragon", "ender_drake", "bog_dragon", "bog_drake",
                                        "verdant_dragon", "verdant_drake", "sand_dragon", "sand_drake", "storm_dragon", "storm_drake", "tide_dragon", "tide_drake"};
-  for (int i = 0; i < 16; i++) out.push_back({KEYS[i], i & 1 ? 9300u : 9000u, shapeDragon});
+  for (int i = 0; i < 16; i++) out.push_back({KEYS[i], i & 1 ? 6600u : 6400u, shapeDragon});
 }
 
 } // namespace dq::lpc
