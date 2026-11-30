@@ -238,6 +238,8 @@ void charModelsReset() {
 }
 
 // ------------------------------------------------------------------ the body
+bool charFaceMoves(const CharacterSpec& spec) { return !spec.body.bones; }
+
 const CharModel& charModel(const CharacterSpec& spec) {
   Cache& c = C();
   const bool lowPoly = charLook() == 1;
@@ -283,8 +285,10 @@ const CharModel& charModel(const CharacterSpec& spec) {
     buildOverlay(s, d, d.mn.y, l.mid, false, true, 1, false, m->ovl[l.dn], P[l.dn]);
   }
   }
-  buildFace(s, spec.ref, *m);
-  buildEyeBand(s, m->eyesBand);   // the face is at the same place on 64x32 and 64x64 nets; no standout eye pixels = no band
+  if (charFaceMoves(spec)) {   // (a skull has no lids or lips: its sockets stay as they are painted)
+    buildFace(s, spec.ref, *m);
+    buildEyeBand(s, m->eyesBand);   // the face is at the same place on 64x32 and 64x64 nets; no standout eye pixels = no band
+  }
   m->skinColor = skinAverage(s, 44, 29, (int)aw, 3);
   m->sleeveColor = skinAverage(s, 44, 20, (int)aw, 3);
   c.lru.push_back(key);

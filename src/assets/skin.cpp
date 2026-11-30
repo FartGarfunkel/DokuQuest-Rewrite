@@ -26,7 +26,7 @@ BodyShape BodyShape::fromJson(const json& j) {
   b.headShape = j.value("headShape", std::string("square"));
   return b;
 }
-u64 BodyShape::hash() const { float v[4] = {height, build, head, legs}; return fnv(headShape.data(), headShape.size(), fnv(v, sizeof v)); }
+u64 BodyShape::hash() const { float v[4] = {height, build, head, legs}; return fnv(headShape.data(), headShape.size(), fnv(v, sizeof v)) ^ (bones ? 0x626f6e6573ull : 0); }
 
 // ------------------------------------------------------------------ layout
 std::array<SkinRect, 6> skinRects(int u, int v, int w, int h, int d) {

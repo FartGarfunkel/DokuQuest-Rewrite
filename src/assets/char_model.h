@@ -63,6 +63,8 @@ struct CharModel {
 
 // the model for a character (GL thread; cached by spec hash, the oldest dropped past a few dozen)
 const CharModel& charModel(const CharacterSpec& spec);
+// does this character's face move (the blink, a talking mouth)? Not a skull's (BodyShape::bones)
+bool charFaceMoves(const CharacterSpec& spec);
 
 // worn armour: the pieces for one item on one slot (0 helmet .. 3 boots), by part (charPartName), in the
 // resource pack's pictures when it has that material, else the game's armour tile. look3d adds gear3d's

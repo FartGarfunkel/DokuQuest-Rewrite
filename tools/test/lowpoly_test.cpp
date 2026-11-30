@@ -2,7 +2,8 @@
 // with the voxel body's pivots, the triangle budget, few big planes a part, the skin's face on the head texel for texel,
 // a hat, hair and a beard built as solid pieces, the same height as
 // the voxel body, hands and boots found from the skin; its sculpt (big planes, a waist, a hem, arms held out); the
-// first-person arm made from it; every ghoul, husk and drowned look and the villagers on it in their own colours.
+// first-person arm made from it; every ghoul, husk and drowned look and the villagers on it in their own colours; the
+// skeletons on it as bones (thin knobby limbs, an open rib cage, a spine, a pelvis, bony hands round the same grip, a skull).
 // No GL. Run: ./build/test_lowpoly [--userdir dir] (exit code = failures)
 #include "assets/char_lowpoly.h"
 #include "assets/skin.h"
@@ -198,9 +199,204 @@ static void checkCreatures() {
     else good++;
   }
   CHECK(looks >= 15 && good == looks, "%d ghoul, husk and drowned looks, %d on the shared body in their own pictures", looks, good);
-  // a creature with more to it than a person keeps its own rig
+  // a creature with more to it than a person keeps its own rig; a skeleton wears the shared body as bones (checkBones)
   const RigModel* W = rigModel("werewolf"); const RigModel* S = rigModel("skeleton");
-  CHECK(W && !creatureWearsSharedBody(*W) && S && !creatureWearsSharedBody(*S), "a werewolf and a skeleton keep their own rigs");
+  CHECK(W && !creatureWearsSharedBody(*W) && !creatureWearsBones(*W), "a werewolf keeps its own rig");
+  CHECK(S && creatureWearsSharedBody(*S) && creatureWearsBones(*S), "a skeleton wears the shared body, as bones");
+  const RigModel* G = rigModel("ghoul");
+  CHECK(G && creatureWearsSharedBody(*G) && !creatureWearsBones(*G), "a ghoul wears it in flesh");
+}
+
+// ------------------------------------------------------------------ the skeleton: the shared body made of bones
+// a ray along dir from o against a mesh's planes (model space): the distances it meets them at
+static void rayHits(const LowPolyBody& B, int part, const LowPolyMesh& m, vec3 o, vec3 dir, std::vector<float>& out) {
+  for (size_t q = 0; q + 3 < m.md.verts.size(); q += 4) {
+    vec3 c[4]; for (int k = 0; k < 4; k++) c[k] = modelPos(B, part, m, m.md.verts[q + k]);
+    for (int t = 0; t < 2; t++) {
+      const vec3 a = c[0], b = c[t ? 2 : 1], d = c[t ? 3 : 2];
+      const vec3 e1 = b - a, e2 = d - a, pv = glm::cross(dir, e2);
+      const float det = glm::dot(e1, pv);
+      if (std::fabs(det) < 1e-7f) continue;
+      const vec3 tv = o - a; const float u = glm::dot(tv, pv) / det;
+      if (u < 0 || u > 1) continue;
+      const vec3 qv = glm::cross(tv, e1); const float v = glm::dot(dir, qv) / det;
+      if (v < 0 || u + v > 1) continue;
+      const float s = glm::dot(e2, qv) / det;
+      if (s > 0) out.push_back(s);
+    }
+  }
+}
+static bool rayMeets(const LowPolyBody& B, int part, vec3 o, vec3 dir, float maxDist = 1e9f) {
+  std::vector<float> h; rayHits(B, part, B.base[part], o, dir, h);
+  for (float s : h) if (s < maxDist) return true;
+  return false;
+}
+// the runs of heights y0..y1 (step dy) where a ray across the body along dir (from x, z) meets something / meets nothing
+static void runs(const LowPolyBody& B, int part, float x, float z, vec3 dir, float y0, float y1, float maxDist, int& hits, int& gaps, float& widestGap) {
+  hits = gaps = 0; widestGap = 0;
+  int state = -1; float runStart = y0;
+  for (float y = y0; y <= y1 + 1e-4f; y += 0.05f) {
+    const int s = rayMeets(B, part, vec3(x, y, z), dir, maxDist) ? 1 : 0;
+    if (s != state) {
+      if (state == 0 && runStart > y0) { gaps++; widestGap = std::max(widestGap, y - runStart); }
+      if (s == 1) hits++;
+      state = s; runStart = y;
+    }
+  }
+}
+// the width (x) and depth (z) of a part's mesh cut across at a height (where its planes' edges cross it)
+static vec2 sectionAt(const LowPolyBody& B, int part, float y) {
+  vec2 lo(1e9f), hi(-1e9f);
+  const LowPolyMesh& m = B.base[part];
+  for (size_t q = 0; q + 3 < m.md.verts.size(); q += 4) for (int k = 0; k < 4; k++) {
+    const vec3 a = modelPos(B, part, m, m.md.verts[q + k]), b = modelPos(B, part, m, m.md.verts[q + (k + 1) % 4]);
+    if ((a.y - y) * (b.y - y) > 0 || std::fabs(a.y - b.y) < 1e-5f) continue;
+    const vec3 c = glm::mix(a, b, (y - a.y) / (b.y - a.y));
+    lo = glm::min(lo, vec2(c.x, c.z)); hi = glm::max(hi, vec2(c.x, c.z));
+  }
+  return hi.x >= lo.x ? hi - lo : vec2(0);
+}
+// the middle of a hand: its vertices below the wrist (model y under 13.2) in the forearm part
+static vec3 handMiddle(const LowPolyBody& B, int part, vec3& lo, vec3& hi) {
+  vec3 sum(0); int n = 0; lo = vec3(1e9f); hi = vec3(-1e9f);
+  for (auto& v : B.base[part].md.verts) { vec3 p = modelPos(B, part, B.base[part], v); if (p.y < 13.2f) { sum += p; n++; lo = glm::min(lo, p); hi = glm::max(hi, p); } }
+  return n ? sum / (float)n : vec3(0);
+}
+static const char* SKELETONS[] = {"skeleton", "stray", "wither_skeleton", "skeleton_pincushion", "skeleton_miner", "skeleton_mossy", "skeleton_sunken", "skeleton_webbed",
+                                  "skeleton_knight", "skeleton_ranger", "stray_icicle", "stray_snowcapped", "stray_lantern", "scorched_skeleton_obsidian",
+                                  "scorched_skeleton_chained", "wither_skeleton_crowned", "wither_skeleton_cracked", "jungle_skeleton"};
+static void checkBones() {
+  printf("skeletons: the shared body made of bones\n");
+  // every skeleton look wears the bones in the low-poly look, and keeps its own rig in the voxel look
+  int wear = 0, voxel = 0, n = 0;
+  for (const char* k : SKELETONS) {
+    const RigModel* M = rigModel(k);
+    if (!M) { CHECK(false, "%s has a rig", k); continue; }
+    n++;
+    if (creatureWearsBones(*M) && creatureOnSharedBody(*M, 1)) wear++; else printf("    %s does not wear the bones\n", k);
+    if (!creatureOnSharedBody(*M, 0)) voxel++;
+  }
+  CHECK(n == 18 && wear == n, "all %d skeleton looks wear the bones in the low-poly look (%d)", n, wear);
+  CHECK(voxel == n, "in the voxel look all %d keep their own rig", voxel);
+  for (const char* boss : {"wither", "wither_storm"}) if (const RigModel* M = rigModel(boss)) CHECK(!creatureWearsBones(*M) && !creatureOnSharedBody(*M, 1), "the %s keeps its own rig", boss);
+
+  // the skeleton's skin from its parts' pictures, each part its own colour
+  const RigModel* M = rigModel("skeleton");
+  if (!M) return;
+  std::vector<std::array<std::vector<u32>, 6>> pics(M->parts.size());
+  auto colOf = [](int i) { return voxRGBA(40 + i * 20, 250 - i * 17, 30 + (i * 53) % 200); };
+  for (size_t i = 0; i < M->parts.size(); i++) for (auto& f : pics[i]) { f.assign(32 * 32, colOf((int)i)); f[5] = f[700] = 0; }
+  // the face: a bone-white skull with two dark eye sockets and a dark nose (rows 2..4 of 8) on the head's front picture
+  const int hi = M->find("head");
+  for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
+    const int px = x / 4, py = y / 4;
+    const bool socket = (py == 3 || py == 4) && (px == 1 || px == 2 || px == 5 || px == 6), nose = py == 5 && (px == 3 || px == 4);
+    pics[hi][5][(size_t)y * 32 + x] = socket || nose ? voxRGBA(20, 18, 18) : voxRGBA(230, 226, 214);
+  }
+  CharacterSpec spec; creatureSkinFromPics(*M, pics, spec.skin); spec.body.bones = true; spec.ref = "mob:skeleton";
+  LowPolyBody B; buildLowPolyBody(spec.skin, spec.body, B);
+  LowPolyBody P; buildLowPolyBody(paintDefaultSkin(), BodyShape(), P);
+  CHECK(B.bones && !P.bones, "it is built as bones (a skin's body is not)");
+  bool all = true, piv = true, flat = true;
+  for (int i = 0; i < CP_COUNT; i++) {
+    all = all && B.base[i].md.quads() > 0; piv = piv && glm::length(B.pivot[i] - P.pivot[i]) < 1e-4f;
+    for (auto* m : {&B.base[i], &B.ovl[i]}) for (auto& v : m->md.verts) flat = flat && lowPolyFace(v);
+  }
+  CHECK(all && piv, "the same ten parts on the player's pivots (the same rig and part spaces)");
+  CHECK(flat, "every vertex flat-shaded, as the player body is");
+  CHECK(B.triangles() > 800 && B.triangles() <= LOWPOLY_TRI_BUDGET, "triangles %zu within the shared body's budget %zu", B.triangles(), LOWPOLY_TRI_BUDGET);
+  vec3 lo(1e9f), hi3(-1e9f);
+  for (int i = 0; i < CP_COUNT; i++) for (auto& v : B.base[i].md.verts) { vec3 p = modelPos(B, i, B.base[i], v); lo = glm::min(lo, p); hi3 = glm::max(hi3, p); }
+  CHECK(std::fabs(lo.y) < 0.05f && std::fabs(hi3.y - 32) < 0.3f, "stands 0..32 px like the player's body (%.2f..%.2f)", lo.y, hi3.y);
+  // thin bones, knobby at the joints: the shafts well under the player's 4 px arm, the elbow and knee wider than them
+  struct Bone { const char* name; int part; float shaft, joint; };
+  const Bone bones[] = {{"upper arm", CP_ARMR_U, 20.6f, 18.2f}, {"forearm", CP_ARMR_D, 15.8f, 17.9f}, {"thigh", CP_LEGR_U, 9.2f, 6.3f}, {"shin", CP_LEGR_D, 3.6f, 5.9f}};
+  for (const Bone& b : bones) {
+    const vec2 s = sectionAt(B, b.part, b.shaft), j = sectionAt(B, b.part, b.joint), pl = sectionAt(P, b.part, b.shaft);
+    CHECK(s.x > 0.6f && s.x < 1.9f && s.y > 0.6f && s.y < 1.9f && s.x < pl.x * 0.5f, "the %s is a thin bone (%.2f x %.2f px; the player's %.2f)", b.name, s.x, s.y, pl.x);
+    CHECK(j.x > s.x + 0.35f, "with a knob at the joint (%.2f px against the shaft's %.2f)", j.x, s.x);
+  }
+  // the rib cage: open between the ribs (from the front, across one side of it), the sternum down the middle
+  int hits, gaps; float wide;
+  runs(B, CP_BODY, 2.3f, -10.f, vec3(0, 0, 1), 15.f, 23.5f, 9.f, hits, gaps, wide);
+  CHECK(hits >= 3 && gaps >= 2 && wide >= 0.5f, "a rib cage open between its ribs (%d ribs, %d gaps, the widest %.2f px)", hits, gaps, wide);
+  runs(B, CP_BODY, 0.f, -10.f, vec3(0, 0, 1), 17.6f, 21.4f, 9.f, hits, gaps, wide);
+  CHECK(hits == 1 && gaps == 0, "a sternum down its middle (%d runs)", hits);
+  runs(B, CP_BODY, 0.f, 10.f, vec3(0, 0, -1), 13.f, 23.5f, 10.f, hits, gaps, wide);
+  CHECK(hits >= 3 && wide < 0.6f, "a spine up the back in vertebrae (%d, the widest gap %.2f px)", hits, wide);
+  // a pelvis below the waist and a shoulder girdle out to the shoulders
+  bool pelvis = false, girdle = false;
+  for (auto& v : B.base[CP_BODY].md.verts) {
+    vec3 p = modelPos(B, CP_BODY, B.base[CP_BODY], v);
+    if (p.y < 14.6f && p.y > 10.5f && std::fabs(p.x) > 2.8f) pelvis = true;
+    if (p.y > 22.f && std::fabs(p.x) > 4.3f) girdle = true;
+  }
+  CHECK(pelvis && girdle, "a pelvis (%d) and a shoulder girdle (%d)", (int)pelvis, (int)girdle);
+  // the hands: bony, and closed round the same grip as the player's (a held thing is drawn at the fist, 0,-6,-1 of the forearm)
+  vec3 bl, bh, pl, ph;
+  const vec3 bm = handMiddle(B, CP_ARMR_D, bl, bh), pm = handMiddle(P, CP_ARMR_D, pl, ph), grip = P.pivot[CP_ARMR_D] + vec3(0, -6, -1);
+  CHECK(glm::length(bm - pm) < 0.6f, "the hand closes where the player's does (%.2f px from it)", glm::length(bm - pm));
+  CHECK(grip.y > bl.y && grip.y < bh.y && grip.z > bl.z && grip.z < bh.z && grip.x > bl.x - 0.3f && grip.x < bh.x + 0.3f, "round the grip (the fist %.1f %.1f %.1f in %.1f..%.1f, %.1f..%.1f, %.1f..%.1f)", grip.x, grip.y, grip.z, bl.x, bh.x, bl.y, bh.y, bl.z, bh.z);
+  int pq = 0, bq = 0;
+  for (size_t q = 0; q + 3 < P.base[CP_ARMR_D].md.verts.size(); q += 4) pq += modelPos(P, CP_ARMR_D, P.base[CP_ARMR_D], P.base[CP_ARMR_D].md.verts[q]).y < 13.2f;
+  for (size_t q = 0; q + 3 < B.base[CP_ARMR_D].md.verts.size(); q += 4) bq += modelPos(B, CP_ARMR_D, B.base[CP_ARMR_D], B.base[CP_ARMR_D].md.verts[q]).y < 13.2f;
+  {   // open between the fingers: rays through the curled fingers (along x, under the palm) meet them apart across z,
+      // each thin, with clear gaps between (the player's fingers lie close side by side)
+    auto fingers = [&](const LowPolyBody& L, vec3 flo, vec3 fhi, float& narrowGap, float& widest) {
+      int bestHits = 0; narrowGap = 0; widest = 0;
+      for (float y = 11.3f; y <= 12.31f; y += 0.2f) {
+        int h = 0; bool st = false; float runAt = 0; float ng = 1e9f, wd = 0;
+        for (float z = flo.z - 0.3f; z <= fhi.z + 0.3f; z += 0.025f) {
+          const bool s = rayMeets(L, CP_ARMR_D, vec3(flo.x - 2, y, z), vec3(1, 0, 0), fhi.x - flo.x + 4);
+          if (s != st) { if (s && h > 0) ng = std::min(ng, z - runAt); if (!s) wd = std::max(wd, z - runAt); if (s) h++; runAt = z; }
+          st = s;
+        }
+        if (h > bestHits) { bestHits = h; narrowGap = ng; widest = wd; }
+      }
+      return bestHits;
+    };
+    float bg, bw, pg, pw;
+    const int bn = fingers(B, bl, bh, bg, bw), pn = fingers(P, pl, ph, pg, pw);
+    CHECK(bn >= 4 && bg >= 0.3f && bw <= 0.75f && bq > 30, "bony fingers apart round the grip (%d, gaps from %.2f px, each up to %.2f thick; the player's %d, %.2f, %.2f), %d planes", bn, bg, bw, pn, pg, pw, bq);
+    (void)pq;
+  }
+  // the feet: on the ground, the toes forward
+  float toe = 1e9f, sole = 1e9f;
+  for (auto& v : B.base[CP_LEGR_D].md.verts) { vec3 p = modelPos(B, CP_LEGR_D, B.base[CP_LEGR_D], v); toe = std::min(toe, p.z); sole = std::min(sole, p.y); }
+  CHECK(toe < -2.f && toe > -4.5f && std::fabs(sole) < 0.05f, "feet on the ground (%.2f), the toes forward to %.2f", sole, toe);
+  // the skull: the head picture's face flat and texel for texel (its dark sockets as painted), nothing built over it
+  const LowPolyMesh& H = B.base[CP_HEAD];
+  float frontZ = 1e9f; for (auto& v : H.md.verts) frontZ = std::min(frontZ, modelPos(B, CP_HEAD, H, v).z);
+  int nface = 0; bool exact = true; vec2 ulo(1e9f), uhi(-1e9f);
+  for (size_t q = 0; q + 3 < H.md.verts.size(); q += 4) {
+    bool front = true; for (int k = 0; k < 4; k++) front = front && modelPos(B, CP_HEAD, H, H.md.verts[q + k]).z < frontZ + 0.02f;
+    if (!front) continue;
+    nface++;
+    for (int k = 0; k < 4; k++) {
+      const VoxelVertex& v = H.md.verts[q + k]; const vec3 p = modelPos(B, CP_HEAD, H, v); const vec2 uv = voxelUV(v.rgba);
+      // (rows as the head's are, columns on the picture's texel edges, all of it within the face's 8 x 8)
+      exact = exact && (v.nao & 7) == 6 && std::fabs(uv.y - (8 + (32 - p.y))) < 0.08f && std::fabs(uv.x - std::round(uv.x)) < 0.05f && uv.x > 7.9f && uv.x < 16.1f;
+      ulo = glm::min(ulo, uv); uhi = glm::max(uhi, uv);
+    }
+  }
+  CHECK(nface >= 1 && nface <= 6 && exact && ulo.x < 9.2f && uhi.x > 14.8f && ulo.y < 9.2f && uhi.y > 15.f, "a skull whose face is flat, painted texel for texel (%d planes, %.1f..%.1f, %.1f..%.1f)", nface, ulo.x, uhi.x, ulo.y, uhi.y);
+  CHECK(B.ovl[CP_HEAD].md.quads() == 0 && B.hatBrim < 0 && !B.hair && !B.beard, "no hair, hat or beard read into a skull");
+  CHECK(!charFaceMoves(spec), "a skull does not blink or talk");
+  { CharacterSpec ps; ps.skin = paintDefaultSkin(); CHECK(charFaceMoves(ps), "a player's face still does"); }
+  // in the skeleton's own colours: the bones of the arm in the arm's pictures, the ribs in the body's
+  auto partCol = [&](int cp) { std::set<u32> c = partColours(B, cp); return c; };
+  bool armOwn = true; for (u32 c : partCol(CP_ARMR_U)) armOwn = armOwn && (near(c, colOf(M->find("armR")), 70) || near(c, colOf(M->find("foreR")), 70));
+  bool ribsOwn = false; for (u32 c : partCol(CP_BODY)) ribsOwn = ribsOwn || near(c, colOf(M->find("body")), 2);
+  CHECK(armOwn && ribsOwn, "in its own pictures (the arm %d, the ribs %d)", (int)armOwn, (int)ribsOwn);
+  // every look's skin builds within the budget
+  size_t worst = 0;
+  for (const char* k : SKELETONS) if (const RigModel* R = rigModel(k)) {
+    std::vector<std::array<std::vector<u32>, 6>> pc(R->parts.size());
+    for (size_t i = 0; i < R->parts.size(); i++) for (auto& f : pc[i]) f.assign(32 * 32, colOf((int)i));
+    SkinImage sk; creatureSkinFromPics(*R, pc, sk); BodyShape bs; bs.bones = true;
+    LowPolyBody L; buildLowPolyBody(sk, bs, L); worst = std::max(worst, L.triangles());
+  }
+  CHECK(worst <= LOWPOLY_TRI_BUDGET, "every look within the budget (the most %zu)", worst);
 }
 
 // villagers: the body in each one's own painted skin
@@ -358,6 +554,7 @@ int main(int argc, char** argv) {
   checkSkin("slim arms", slim);
   checkArm("slim arms", slim);
   checkCreatures();
+  checkBones();
   checkVillagers();
   checkHeadPieces();
   checkEyes();
