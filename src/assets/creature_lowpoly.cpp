@@ -170,6 +170,7 @@ float Part::side() const {
   return piv.x + (p.min.x + p.max.x) * 0.5f < 0 ? -1.f : 1.f;
 }
 u32 Part::colour(int f, float s, float t) const { const u32 c = picAt(picsOf(B, idx)[clampv(f, 0, 5)], s, t); return c ? c : mean(); }
+u32 Part::texel(int f, float s, float t) const { return picAt(picsOf(B, idx)[clampv(f, 0, 5)], s, t); }
 u32 Part::mean() const { return B.I->P[idx].mean; }
 void Part::flat(const vec3 q[4], u32 col, vec3 hint, int shade) { quadOut(B.I->P[idx], q, nullptr, col, hint, shade); }
 
@@ -362,6 +363,7 @@ static const std::vector<lpc::Species>& speciesList() {
     lpc::farmSpecies(v);
     lpc::quadSpecies(v);
     lpc::dragonSpecies(v);
+    lpc::smallSpecies(v);
     return v;
   }();
   return S;

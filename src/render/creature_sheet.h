@@ -9,6 +9,7 @@
 // (default: the current one). span: blocks from the bottom of a cell to its top (a cell may give its own).
 // fly: in the air (a dragon's or bird's flying pose); phase: where a dragon's wing beat is (3.14: level and open);
 // saddled: wearing its saddle. focus: a part's name, to centre the cell on it (with a small span: a close look at a head).
+// water: swimming (a fish upright, a squid hanging under its mantle).
 #pragma once
 #include "common/fs.h"
 

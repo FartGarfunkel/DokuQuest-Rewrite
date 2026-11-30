@@ -77,6 +77,7 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
       if (e.value("fly", false)) { m.onGround = false; m.noGravity = true; }   // fly: in the air (a dragon's wings spread)
       if (e.contains("phase")) m.life.tilt = e.value("phase", 0.f);   // where its wings are in their beat (a dragon: 3.14 level and open)
       m.saddled = e.value("saddled", false);
+      m.inWater = e.value("water", false);   // water: swimming (a fish upright, a squid's arms spread)
       const RigModel* RM = rigModel(m.modelKey());
       const CreatureModelGL* CM = creatureModel(m.modelKey());
       if (!RM || !CM) continue;
