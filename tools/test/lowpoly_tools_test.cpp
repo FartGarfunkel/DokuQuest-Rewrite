@@ -289,6 +289,18 @@ static void checkMixed() {
   }
 }
 
+// a loose head ("iron_pickaxe_head"): low-poly, its tool's shape without the haft, smaller than the tool
+static void checkHeads() {
+  printf("-- loose heads: their tools' heads, no haft\n");
+  for (const char* k : {"iron_pickaxe_head", "iron_axe_head", "iron_shovel_head", "iron_hoe_head", "iron_sword_head"}) {
+    if (!reg().item(k)) continue;
+    const std::string tool = std::string(k).substr(0, std::strlen(k) - 5);
+    VoxelModel h, t; build(k, h, 1); build(tool, t, 1);
+    CHECK(lowPolyItemKey(k) && !h.data.verts.empty() && !voxelOnly(h), "%s is low-poly", k);
+    CHECK(!t.data.verts.empty() && h.data.quads() < t.data.quads(), "%s: fewer planes than the %s (%zu of %zu: no haft)", k, tool.c_str(), h.data.quads(), t.data.quads());
+  }
+}
+
 static void checkLoose() {
   printf("-- a flail's chain swings loose\n");
   for (const char* k : {"mixed_mace", "pt:mace:iron;gold;iron:stick:"}) {
@@ -308,7 +320,7 @@ static void checkVoxelLook() {
     VoxelModel m; build(k, m, 0);
     CHECK(voxelOnly(m) && std::fabs(m.data.glintScale - 1) < 1e-6f, "%s in the voxel look: a voxel model (%zu quads)", k, m.data.quads());
   }
-  for (const char* k : {"apple", "stone", "potion_healing", "iron_ingot", "torch", "iron_pickaxe_head", "bucket", "bread", "oak_log"}) {
+  for (const char* k : {"apple", "stone", "potion_healing", "iron_ingot", "torch", "bucket", "bread", "oak_log"}) {
     if (!reg().item(k)) continue;
     VoxelModel a, b; build(k, a, 0); build(k, b, 1);
     bool same = a.data.verts.size() == b.data.verts.size();
@@ -340,6 +352,7 @@ int main(int argc, char** argv) {
   checkPicture(g_ts, "the built-in pack");
   checkPlanes();
   checkMixed();
+  checkHeads();
   checkLoose();
   checkVoxelLook();
   printf("%d passed, %d failed\n", passes, fails);

@@ -51,7 +51,9 @@ void haft(Kit& K, float to, float w, bool wood, float wrap0, float wrap1) {
   std::vector<Sec> S;
   const int n = (int)(sizeof st / sizeof st[0]);
   for (int i = 0; i < n; i++) S.push_back(station(diag(st[i].u), DU, ngon(6, st[i].r, st[i].r), (st[i].u + 0.05f) / (to + 0.05f)));
+  const int g = K.group; K.group = HAFT_GROUP;   // (a loose head leaves it off)
   K.loft(S, std::vector<int>(seg, seg + n - 1), true, true);
+  K.group = g;
 }
 
 // a sleeve round the haft (a collar, an axe's eye): u0..u1, half width r, its ends chamfered
@@ -159,7 +161,9 @@ void shovel(Ctx& C) {
   Kit& K = C.K;
   // (the shovel picture's stick is grey: the shaft and the grip are a haft all the same, in a stick's brown)
   haft(K, 0.8f, 0.09f, true);
-  K.shaft(diag(-0.02f, -0.12f), diag(-0.02f, 0.12f), 0.032f, 0.032f, K.paint(woodP(0.85f)), 6, true, true, 0.038f, 0.038f);   // a crossbar grip
+  { const int g = K.group; K.group = HAFT_GROUP;
+    K.shaft(diag(-0.02f, -0.12f), diag(-0.02f, 0.12f), 0.032f, 0.032f, K.paint(woodP(0.85f)), 6, true, true, 0.038f, 0.038f);   // a crossbar grip
+    K.group = g; }
   // the socket: a tapered sleeve up into the blade, flattening as it goes
   K.loft({station(diag(0.73f), DU, ngon(6, 0.047f, 0.047f, PI / 6)), station(diag(0.8f), DU, ngon(6, 0.055f, 0.042f, PI / 6)),
           station(diag(0.9f), DU, ngon(6, 0.07f, 0.03f, PI / 6))}, {K.paint(pic(0.85f))}, true, true);
@@ -500,6 +504,14 @@ const std::unordered_map<std::string, std::string>& kinds() {
     for (const char* w : {"we_wand", "summoning_wand"}) if (reg().item(w)) out[w] = "wand";
     if (reg().item("paintbrush")) out["paintbrush"] = "brush";
     if (reg().item("handcannon")) out["handcannon"] = "gun";
+    // a loose head (a pickaxe's, an axe's...: "<material>_<kind>_head"): its tool's shape with the haft left off
+    for (const ItemDef& d : reg().items) {
+      if (d.key.size() < 6 || d.key.compare(d.key.size() - 5, 5, "_head") != 0) continue;
+      const std::string base = d.key.substr(0, d.key.size() - 5);
+      const size_t us = base.rfind('_');
+      const std::string k = out.count(base) ? out[base] : us == std::string::npos ? "" : base.substr(us + 1);
+      if (k == "pickaxe" || k == "axe" || k == "shovel" || k == "hoe" || k == "sword") out[d.key] = "head:" + k;
+    }
     if (reg().item("ember_crown")) out["ember_crown"] = "crown";
     if (reg().item("ice_skates")) out["ice_skates"] = "skates";
     if (reg().item("rocket_launcher")) out["rocket_launcher"] = "launcher";
@@ -540,15 +552,21 @@ bool isOurs(const std::string& key) {
 
 bool build(const std::string& key, const TileSet& ts, VoxelModel& out) {
   std::string base = key; MixSpec mx; const bool pt = parsePt(key, base, mx);
-  const std::string kind = kindOf(base);
+  std::string kind = kindOf(base);
   if (kind.empty()) return false;
+  const bool head = startsWith(kind, "head:");   // (a loose head: its tool's shape, painted from its own picture, no haft)
+  if (head) kind = kind.substr(5);
   std::string itemKey = base;
   if (kind == "bow") itemKey = "bow";
   if (kind == "rod") itemKey = "fishing_rod";
   const ItemDef* def = reg().item(itemKey);
   if (!def) return false;
   auto tileOf = [&](const std::string& n) { auto it = ts.index.find(n == "white_wool" ? "wool" : n); return it == ts.index.end() ? -1 : it->second; };
-  const SpriteInfo I = SpriteInfo::of(ts, tileOf(def->icon));
+  // a loose head is painted from its tool's picture where there is one (the head lies where it does on the tool there;
+  // the head's own picture draws it in the middle of its square)
+  const ItemDef* paintDef = def;
+  if (head) if (const ItemDef* tool = reg().item(base.substr(0, base.size() - 5)); tool && !tool->icon.empty() && tileOf(tool->icon) >= 0) paintDef = tool;
+  const SpriteInfo I = SpriteInfo::of(ts, tileOf(paintDef->icon));
   const bool tiles = kind == "bow" || kind == "rod";   // (painted from tiles, as their voxel models are)
   if (I.empty() && !tiles) return false;
   Kit K(ts, I);
@@ -573,6 +591,14 @@ bool build(const std::string& key, const TileSet& ts, VoxelModel& out) {
   else if (kind == "crown") crown(C);
   else if (kind == "skates") skate(C);
   else if (!buildWeapon(kind, C)) return false;
+  if (head) {   // the haft gone, the head moved to the middle and made bigger, as its picture fills more of its square
+    K.quads.erase(std::remove_if(K.quads.begin(), K.quads.end(), [](const LQuad& q) { return q.group == HAFT_GROUP; }), K.quads.end());
+    vec3 lo(1e9f), hi(-1e9f);
+    for (const LQuad& q : K.quads) for (const LVert& v : q.v) { lo = glm::min(lo, v.p); hi = glm::max(hi, v.p); }
+    const vec3 mid = (lo + hi) * 0.5f;
+    const float span = std::max({hi.x - lo.x, hi.y - lo.y, 1e-3f}), k = std::min(1.6f, 0.78f / span);
+    for (LQuad& q : K.quads) for (LVert& v : q.v) v.p = vec3((v.p.x - mid.x) * k, (v.p.y - mid.y) * k, (v.p.z - mid.z) * k);
+  } else for (LQuad& q : K.quads) if (q.group == HAFT_GROUP) q.group = 0;   // (the haft is the whole's first piece: a flail's chain swings off it)
   if (K.quads.empty()) return false;
   if (pt) C.fin.mix = &mx;
   K.finish(out, C.fin);

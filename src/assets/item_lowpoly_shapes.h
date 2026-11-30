@@ -17,6 +17,7 @@ struct Ctx {
   int tile(const std::string& n) const { auto it = ts.index.find(n == "white_wool" ? "wool" : n); return it == ts.index.end() ? 0 : it->second; }
 };
 
+constexpr int HAFT_GROUP = -100;   // the planes of a haft (haft()): what a loose head leaves off
 std::vector<vec3> tangents(const std::vector<vec3>& p);
 // a loft along points (each its own section; paints per segment), its frames following the path (across: in the plane
 // square to ref)

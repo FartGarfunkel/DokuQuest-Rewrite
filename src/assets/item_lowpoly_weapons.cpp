@@ -20,6 +20,7 @@ std::vector<vec2> bladeSec(float W, float T, float B, float F, float G) {
 // half span, gripTo where the grip ends (the guard just past it, the blade after)
 void sword(Ctx& C, float L, float bw, float guard, float gripTo = 0.25f) {
   Kit& K = C.K;
+  const int g0 = K.group; K.group = HAFT_GROUP;   // (the pommel and grip: what a loose blade leaves off)
   K.ball(diag(-0.008f), vec3(0.054f, 0.048f, 0.054f), K.paint(pic(0.9f)), 3, 6, DU);   // the pommel: a faceted knob
   {   // the grip: wrapped (its facets turn round it as a wrap does), a ferrule at each end
     const int grip = K.paint(pic()), fer = K.paint(pic(0.78f));
@@ -32,6 +33,7 @@ void sword(Ctx& C, float L, float bw, float guard, float gripTo = 0.25f) {
     seg.pop_back();
     K.loft(S, seg, true, true);
   }
+  K.group = g0;
   const float gu = gripTo + 0.02f;
   {   // the crossguard: its quillons turned up a touch toward the blade, flared at their ends
     const int gp = K.paint(pic(0.88f)), gt = K.paint(pic(1.04f));
