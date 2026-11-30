@@ -275,6 +275,7 @@ static int jumps(const std::string& folder, float ax, float ay, float az, int r,
       const float top = landSurfaceBelow(w, x + 0.5f, y + 0.5f, z + 0.5f, 3), dtop = landDrawnTopBelow(w, x + 0.5f, y + 0.5f, z + 0.5f, 3);
       const BlockId bid = w.getBlock(x, y - 1, z);
       if (!landInside(below)) openBelow[reg().block(bid).key + (below == LAND_CUBE ? " (cube)" : "")]++;
+      if (getenv("DQ_GAP_FLOWING") && (w.getMeta(x, y, z) & 15) && landInside(below) && !reg().tLiquid[w.getBlock(x, y + 1, z)]) printf("  flowing %s at %d %d %d meta %d\n", reg().block(id).key.c_str(), x, y, z, (int)w.getMeta(x, y, z));
       if (getenv("DQ_GAP_CORNERS") && y - std::max(top, dtop) > 0.15f) {
         float c[4]; for (int q = 0; q < 4; q++) c[q] = landDrawnTopBelow(w, x + (q & 1 ? 0.96f : 0.04f), y + 0.5f, z + (q & 2 ? 0.96f : 0.04f), 3) - y;
         printf("    corners %.2f %.2f %.2f %.2f middle %.2f\n", c[0], c[1], c[2], c[3], dtop - y);

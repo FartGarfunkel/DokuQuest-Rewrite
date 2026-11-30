@@ -214,7 +214,22 @@ void faceCorners(const MeshCtx& c, int x, int y, int z, int f, FaceCorners& fc) 
 // ---------------------------------------------------------------- gathering (main thread)
 std::vector<ivec3>& meshHiddenBlocks() { static std::vector<ivec3> v; return v; }
 
-namespace { static int surfaceGrower(BlockId id); }   // (below: what grows out of whatever surface it is on)
+namespace { static int surfaceGrower(BlockId id); }
+// A Smooth world: liquid running over the land (flowing, not a source nor a fall, nothing of it over it, land under it) is
+// drawn as a layer over the land, its surface a little over the ground (emitLiquid), the land under it left as it lies.
+// Drawn as boxes to their cells' floors on the land banked up under them, a stream down a slope stood out over the land
+// step after step, sheets hung in the air (the owner's caves of lava)
+static bool liquidLayer(const MeshInput& in, int x, int y, int z) {
+  if (!in.smooth || x < -1 || x > 16 || z < -1 || z > 16 || y - 1 < MeshInput::Y0 || y + 1 > 16) return false;
+  const Registry& R = reg();
+  const int i = MeshInput::idx(x, y, z);
+  const BlockId id = in.ids[i];
+  if (!R.tLiquid[id] || R.tPortal[id]) return false;
+  const u8 m = in.meta[i];
+  if ((m & 15) == 0 || (m & 8)) return false;
+  if (R.tLiquid[in.ids[MeshInput::idx(x, y + 1, z)]] == R.tLiquid[id]) return false;
+  return landInside(in.dens[MeshInput::idx(x, y - 1, z)]);
+}   // (below: what grows out of whatever surface it is on)
 bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
   constexpr int N = MeshInput::N;
   Chunk* center = w.chunk(k.dim, k.cx, k.cz);
@@ -308,7 +323,7 @@ bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
       for (auto& n : NB) {
         const int nx = x + n[0], ny = y + n[1], nz = z + n[2];
         if (nx < -1 || nx > 16 || nz < -1 || nz > 16 || ny < MeshInput::Y0 || ny > 16) continue;
-        if (R.tLiquid[in.ids[MeshInput::idx(nx, ny, nz)]]) { in.dens[i] = full; break; }
+        if (R.tLiquid[in.ids[MeshInput::idx(nx, ny, nz)]] && !liquidLayer(in, nx, ny, nz)) { in.dens[i] = full; break; }   // (a layer lies on the land as it is)
       }
     }
     // A block standing on the land (a sculk sensor, a chest, a slab or a stair; not a cube, which the land meets as it is,
@@ -717,6 +732,24 @@ static float smoothShoreFoam(const MeshCtx& c, int y, float level, int cx, int c
   return std::clamp(1.f - (level - landCornerTop(c, y, cx, cz)) / 0.2f, 0.f, 1.f);
 }
 
+// A Smooth world: how far under the floor of row y the land's top is in column (x, z), down to two rows; 0 when it is at or
+// over the floor, or there's nothing that near under it (a real drop: the liquid falls into it, its own cells draw that)
+static float landDropBeyond(const MeshCtx& c, int x, int y, int z) {
+  if (x < -1 || x > 16 || z < -1 || z > 16) return 0;
+  for (int k = 1; k <= 2; k++) {
+    if (!c.inside(y - k)) return 0;
+    const i8 a = c.in.dens[MeshInput::idx(x, y - k, z)], up = c.inside(y - k + 1) ? c.in.dens[MeshInput::idx(x, y - k + 1, z)] : LAND_OPEN;
+    const BlockId b = c.at(x, y - k, z);
+    if (a == LAND_CUBE || (c.R.tOpaque[b] && !landInside(a))) return (float)(k - 1);   // (a cube's or a block's top)
+    if (landInside(a)) {
+      const float fa = std::clamp(landDecode(a), -1.f, 1.f), fb = up == LAND_CUBE || landInside(up) ? -fa : std::clamp(landDecode(up), -1.f, 1.f);
+      return std::max(0.f, (float)k - 0.5f - fa / (fa - fb));   // (its top: the middle of the cell, and on to where it crosses)
+    }
+    if (c.R.tLiquid[b]) return std::max(0.f, (float)k - 1);   // (it has run on down there: onto that)
+  }
+  return 0;
+}
+
 void emitLiquid(MeshCtx& c, std::vector<ChunkVertex>& dst, BlockId id, int x, int y, int z, u8 meta) {
   const Registry& R = c.R;
   bool water = R.tLiquid[id] == 1;
@@ -730,6 +763,23 @@ void emitLiquid(MeshCtx& c, std::vector<ChunkVertex>& dst, BlockId id, int x, in
   if (full) ch[0] = ch[1] = ch[2] = ch[3] = 1;
   else if ((meta & 15) == 0 && flatPool(c, x, y, z, id, water)) ch[0] = ch[1] = ch[2] = ch[3] = 0.875f;
   else for (int k = 0; k < 4; k++) ch[k] = cornerH(c, x, y, z, id, water, k & 1, k >> 1);
+  // a layer on the land (liquidLayer): its surface over the land at each corner, thicker the nearer its source; its sides
+  // from the land up. A corner it shares with a pool or a fall keeps their surface's height (no crack between them)
+  const bool layer = !full && liquidLayer(c.in, x, y, z);
+  float floorH[4] = {0, 0, 0, 0};
+  if (layer) for (int k = 0; k < 4; k++) {
+    const int dx = k & 1, dz = k >> 1;
+    const float land = landCornerTop(c, y, x + dx, z + dz);
+    bool shared = false;
+    for (int j = 0; j < 4 && !shared; j++) {
+      const int ax = x + dx - 1 + (j & 1), az = z + dz - 1 + (j >> 1);
+      if (ax < -1 || ax > 16 || az < -1 || az > 16) continue;
+      const BlockId b = c.at(ax, y, az);
+      shared = (water ? R.tLiquid[b] == 1 : b == id) && !liquidLayer(c.in, ax, y, az);
+    }
+    floorH[k] = std::min(land, ch[k] - 0.02f);
+    if (!shared) { ch[k] = land + 0.06f + ch[k] * 0.22f; floorH[k] = std::min(land, ch[k] - 0.02f); }
+  }
   // which way it runs: from the high corners to the low ones
   float fx = (ch[0] + ch[2]) - (ch[1] + ch[3]), fz = (ch[0] + ch[1]) - (ch[2] + ch[3]);
   bool runs = !full && !isPortal && (std::fabs(fx) + std::fabs(fz) > 0.03f);
@@ -758,6 +808,10 @@ void emitLiquid(MeshCtx& c, std::vector<ChunkVertex>& dst, BlockId id, int x, in
     const u32 lit = markRgbLit(packRgbLight(L));
     float sk = (float)(max3u(L.s[0], L.s[1], L.s[2]) >> 4), bl = (float)(max3u(L.b[0], L.b[1], L.b[2]) >> 4);
     bool top = f == 2, side = f != 2 && f != 3;
+    // A Smooth world: a still pool's or a fall's side over land lower than its floor (a spring on a slope, a pool's
+    // downhill edge) goes on down to that land, so it pours over its edge onto the ground below; it had stood out over
+    // the slope like a sheet hung in the air. (A layer on the land has its sides from the land up already)
+    const float drop = c.in.smooth && side && !layer && !R.tLiquid[nb] && !R.tOpaque[nb] ? landDropBeyond(c, ox, y, oz) : 0.f;
     // A still source beside ice (the ice is clear) must not wear the downward-flow picture.
     bool calm = (meta & 15) == 0;
     int tile = isPortal ? stillT : top ? (runs ? flowT : stillT) : side ? (calm ? stillT : flowT) : stillT;
@@ -765,14 +819,14 @@ void emitLiquid(MeshCtx& c, std::vector<ChunkVertex>& dst, BlockId id, int x, in
     MV v[4];
     for (int k = 0; k < 4; k++) {
       const int* cc = F.c[k]; const int* t = FACE_UV[k];
-      float hc = cc[1] ? ch[cc[0] + cc[2] * 2] : 0;
+      float hc = cc[1] ? ch[cc[0] + cc[2] * 2] : layer ? floorH[cc[0] + cc[2] * 2] : -drop;
       u8 sway = water && cc[1] && hc < 1 ? (u8)(32 + waterOpen(c, x, y, z, cc[0], cc[2])) : 0;
       float u, vv;
       if (top) {
         // turn the picture so its ripples run downstream
         float ox2 = cc[0] - 0.5f, oz2 = cc[2] - 0.5f;
         u = (cosA * ox2 - sinA * oz2) * scl + 0.5f; vv = (sinA * ox2 + cosA * oz2) * scl + 0.5f;
-      } else if (side) { u = (float)t[0]; vv = cc[1] ? (1 - hc) : 1.f; }
+      } else if (side) { u = (float)t[0]; vv = cc[1] ? std::clamp(1 - hc, 0.f, 1.f) : 1.f; }   // (a layer's corners can lie under its floor)
       else { u = (float)t[0]; vv = (float)t[1]; }
       float shade = top && water && !isPortal ? (c.in.smooth ? smoothShoreFoam(c, y, hc, x + cc[0], z + cc[2]) : shoreAt(c, x, y, z, cc[0], cc[2])) : 1.f;
       v[k] = {vec3(x + cc[0], y + hc, z + cc[2]), vec2(u, vv), sk, bl, shade, sway, lit};
