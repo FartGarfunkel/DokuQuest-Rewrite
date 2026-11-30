@@ -307,6 +307,12 @@ add_executable(test_lowpoly_animals tools/test/lowpoly_animals_test.cpp)
 target_link_libraries(test_lowpoly_animals PRIVATE dqclient)
 add_test(NAME lowpoly_animals COMMAND test_lowpoly_animals)
 add_dependencies(test_lowpoly_animals dq_runtime_data)
+# the birds, fish and other small animals in the low-poly look (tools/test/lowpoly_small_test.cpp): the same checks, and
+# each shaped like its animal (beaks, wings, fins, flukes, bells, arms, segments, legs, shells); no GL
+add_executable(test_lowpoly_small tools/test/lowpoly_small_test.cpp)
+target_link_libraries(test_lowpoly_small PRIVATE dqclient)
+add_test(NAME lowpoly_small COMMAND test_lowpoly_small)
+add_dependencies(test_lowpoly_small dq_runtime_data)
 # Dying (headless: the player's body keeps every slot and gives it back, the death compass with two bodies, saving,
 # lava and the void, a creature going limp). Run: build/test_death
 add_executable(test_death tools/test_death.cpp)
