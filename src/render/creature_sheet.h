@@ -1,0 +1,16 @@
+// render/creature_sheet.h — a sheet of creatures posed still, for looking at models side by side (smoke scripts:
+// {"do":"creatureSheet", ...}, client/test_script.cpp). Each cell is one creature (or the local player's body, for
+// scale) seen from a turn about it, all at one scale, lit as the world lights them at noon, drawn the way the world
+// draws them (render/creature_layer.cpp's shader and models), into a PNG.
+//   {"do":"creatureSheet", "path":"sheet.png", "cell":[320,320], "span":2.4,
+//    "rows":[[{"player":true,"yaw":135}, {"type":"pig","yaw":90}, {"type":"sheep","yaw":135,"sheared":true},
+//             {"type":"sheep","color":"red","baby":true,"look":0}]]}
+// yaw in degrees: 90 its side (facing left), 135 three-quarter front, 45 three-quarter back. look: 0 voxel, 1 low-poly
+// (default: the current one). span: blocks from the bottom of a cell to its top.
+#pragma once
+#include "common/fs.h"
+
+namespace dq {
+class GameSession;
+bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& path);
+} // namespace dq
