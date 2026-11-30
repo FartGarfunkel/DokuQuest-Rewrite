@@ -4,6 +4,7 @@
 #include "sim/chest_work.h"
 #include "core/registry.h"
 #include "sim/level.h"
+#include "sim/gameplay.h"
 #include "sim/rules.h"
 #include "sim/events.h"
 #include "common/threadpool.h"
@@ -454,6 +455,32 @@ int main(int argc, char** argv) {
       const int sx = 3, sz = -9; const float want = slope(sx + 0.5f, sz + 0.5f);
       const float f = npcStandAt(w, sx, (int)std::floor(want + 0.5f), sz, 0.3f, 1.8f);
       check(std::fabs(f - want) < 0.05f, strFormat("a townsperson stands on the slope's surface (%.3f, the land %.3f)", f, want));
+      {   // a thing standing on the land in a cell the land's top crosses (a torch on the slope): aimed at, it's the thing,
+          // not the land behind it in that cell (the land had always won there: things lying on the land were hard to aim at)
+        const BlockId torch = reg().blockId("torch");
+        int tested = 0, met = 0; std::string eg;
+        for (int cx = 3; cx <= 11 && tested < 6; cx += 2) for (int cz = -9; cz <= -6 && tested < 6; cz++) {
+          const float sf = slope(cx + 0.5f, cz + 0.5f); const int cy = (int)std::floor(sf);
+          if (sf - cy < 0.1f || sf - cy > 0.45f || landInside(w.getDens(cx, cy, cz))) continue;
+          w.setBlock(cx, cy, cz, torch, 0, SetFlags::NoRemesh | SetFlags::NoNotify);
+          const vec3 at(cx + 0.5f, cy + 0.55f, cz + 0.5f);
+          const glm::dvec3 e(cx + 0.5, cy + 2.2, cz + 2.0);
+          const RayHit r = raycastBlocks(w, e, glm::normalize(at - vec3(e)), 6.f);
+          tested++;
+          if (r.hit && r.block == ivec3(cx, cy, cz) && r.id == torch) met++;
+          else if (eg.empty()) eg = strFormat(" (at %d %d %d: %s %d %d %d)", cx, cy, cz, r.hit ? "hit" : "no hit", r.block.x, r.block.y, r.block.z);
+          w.setBlock(cx, cy, cz, AIR, 0, SetFlags::NoRemesh | SetFlags::NoNotify);
+        }
+        check(tested >= 3 && met == tested, strFormat("a torch standing on the slope where the land's top crosses its cell is aimed at, not the land (%d of %d%s)", met, tested, eg.c_str()));
+      }
+      {   // a thing dropped a little downhill of you on the slope is picked up as you stand beside it
+        Player* Q = spawn(vec3(6.5f, slope(6.5f, -6.5f) + 0.02f, -6.5f));
+        for (auto& e : sl->entities()) if (e->type == "item") e->removed = true;
+        Entity* it = dropItem(*sl, Q->realm, ItemStack("iron_sword", 1), vec3(6.5f, slope(6.5f, -5.6f) + 0.05f, -5.6f), false, 0.f, nullptr, 0.01f);
+        for (int i = 0; i < 90 && it && !it->removed; i++) { sl->tick(1 / 60.0); Q->vel = vec3(0); }
+        int swords = 0; for (auto& st : Q->inv) if (st.id == "iron_sword") swords += st.n;
+        check(swords == 1, strFormat("a sword lying a little downhill of you on the slope is picked up (%d in the bag)", swords));
+      }
     }
 
     printf("[digging and placing]\n");

@@ -414,7 +414,12 @@ RayHit raycastBlocks(const World& w, glm::dvec3 o, vec3 dirf, float maxDist, boo
   double tmz = d.z > 0 ? (z + 1 - o.z) * tdz : d.z < 0 ? (o.z - z) * tdz : INFINITY;
   ivec3 n(0); double t = 0;
   std::vector<PixBox> bx, ub;
+  // (a Smooth world: the land met in a cell that also holds something sitting on it, a torch, a flower, a pile, a thing set
+  //  down: that thing is tested too, and whichever the ray meets first is the hit; the land had always won, so things
+  //  lying on the land were hard to aim at)
+  bool pendingLand = false; double landT = 0; RayHit landH;
   auto finish = [&](int bx_, int by_, int bz_, BlockId id, ivec3 nn, double dist) {
+    if (pendingLand && dist > landT) { h = landH; return; }
     h.hit = true; h.block = {bx_, by_, bz_}; h.normal = nn; h.dist = (float)dist; h.id = id; h.point = vec3(o + d * dist);
   };
   for (int i = 0; i < 256 && t <= maxDist; i++) {
@@ -439,7 +444,8 @@ RayHit raycastBlocks(const World& w, glm::dvec3 o, vec3 dirf, float maxDist, boo
           const ivec3 nn = an.y >= an.x && an.y >= an.z ? ivec3(0, sn.y > 0 ? 1 : -1, 0) : an.x >= an.z ? ivec3(sn.x > 0 ? 1 : -1, 0, 0) : ivec3(0, 0, sn.z > 0 ? 1 : -1);
           finish(lc.x, lc.y, lc.z, w.getBlock(lc.x, lc.y, lc.z), nn, tl);
           h.surfNormal = sn;
-          return h;
+          if (!id || landInside(w.getDens(x, y, z))) return h;
+          landH = h; landT = tl; pendingLand = true; h = RayHit();   // (something in this cell too: tested below)
         }
       }
       if (landInside(w.getDens(x, y, z))) id = 0;   // (its own cell's box isn't it: the ray goes on over the land's top)
@@ -535,6 +541,7 @@ RayHit raycastBlocks(const World& w, glm::dvec3 o, vec3 dirf, float maxDist, boo
         if (any && best <= maxDist) { finish(x, y, z, id, bn, best); return h; }
       }
     }
+    if (pendingLand) { h = landH; return h; }   // (the thing in the cell wasn't met before the land)
     if (tmx < tmy && tmx < tmz) { x += sx; t = tmx; tmx += tdx; n = {-sx, 0, 0}; }
     else if (tmy < tmz) { y += sy; t = tmy; tmy += tdy; n = {0, -sy, 0}; }
     else { z += sz; t = tmz; tmz += tdz; n = {0, 0, -sz}; }

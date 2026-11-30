@@ -152,17 +152,21 @@ public:
     vel.x -= vel.x * k; vel.z -= vel.z * k;
     // any player nearby pulls the item in
     if (pickupDelay <= 0) {
+      // (how far from the player's body, feet to head: on a slope a thing lying below your feet, or up beside your head,
+      //  is as near as one at your waist on flat ground; it was measured to the waist, and on Smooth land's slopes
+      //  things lying a little downhill stayed out of reach)
+      auto nearest = [&](const Player& q) { return vec3(q.pos.x, std::clamp(pos.y, q.pos.y - 0.4f, q.pos.y + std::max(0.6f, q.h - 0.2f)), q.pos.z); };
       Player* best = nullptr; float bd = 2.4f;
       for (Player* q : playersIn(lv, realm)) {
         if (q->dead || !q->carrying.is_null()) continue;
-        float d = glm::distance(q->pos + vec3(0, 0.8f, 0), pos);
+        float d = glm::distance(nearest(*q), pos);
         if (d < bd) { bd = d; best = q; }
       }
       if (best) {
-        vec3 dv = best->pos + vec3(0, 0.8f, 0) - pos; float d = std::max(bd, 0.01f);
-        float s = (2.4f - d) * 10 * dt;
+        vec3 dv = best->pos + vec3(0, 0.8f, 0) - pos; float d = std::max(glm::length(dv), 0.01f);
+        float s = (2.4f - bd) * 10 * dt;
         vel += dv / d * s * 8.f;
-        if (d < 0.9f) {
+        if (bd < 1.0f) {
           int left = giveItem(lv, *best, stack);
           if (left <= 0) { removed = true; return; }
           stack.n = left; pickupDelay = 1; sync();
