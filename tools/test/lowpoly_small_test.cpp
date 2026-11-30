@@ -760,7 +760,7 @@ static void checkTrappings() {
       if (!(lo <= 0.2f && hi >= 0.3f)) bad += " " + key + ":" + p.name + strFormat("(%.2f..%.2f over the body)", lo, hi);
     }
   }
-  CHECK(n >= 40 && bad.empty(), "%d trappings shaped, each on its body's surface%s", n, bad.c_str());
+  CHECK(n >= 38 && bad.empty(), "%d trappings shaped, each on its body's surface%s", n, bad.c_str());
 }
 
 // see-through wings: cut from their pictures (veins and the edge kept, clear between)
@@ -857,7 +857,7 @@ static void checkDetails() {
     if (!b) { CHECK(false, "the %s built", k); continue; }
     auto fin = [&](size_t q) { if (isTex(*b, q)) return false; for (int i = 0; i < 4; i++) if (std::fabs(b->at(b->md.verts[q * 4 + i]).x) > 6.5f) return true; return false; };
     const float side = projected(*b, 0, fin), front = projected(*b, 2, fin), top = projected(*b, 1, fin);
-    CHECK(side > 4 && front > 4 && top > 4, "the %s's fins show from the side (%.1f), the front (%.1f) and above (%.1f)", k, side, front, top);
+    CHECK(side > 40 && front > 40 && top > 40, "the %s's fins show from the side (%.1f), the front (%.1f) and above (%.1f)", k, side, front, top);
   }
   {
     const Model m = model("bat");

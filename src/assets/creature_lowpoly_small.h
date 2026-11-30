@@ -30,7 +30,15 @@ void toes(Part& P, vec3 from, const std::vector<vec3>& tips, float r, u32 col);
 
 // a species on its rig: a model of the name on another rig (one imported on this computer, data/local_models) is not it,
 // and keeps its own look in both looks
-inline Species on(const char* rig, const char* name, size_t budget, void (*shape)(Build&)) { Species s{name, budget, shape}; s.rig = rig; return s; }
+// babyHead / babyLegs: a baby's own proportions (Species): its head this much bigger, its legs this much shorter
+inline Species on(const char* rig, const char* name, size_t budget, void (*shape)(Build&), float babyHead = 0, float babyLegs = 1) {
+  Species s{name, budget, shape}; s.rig = rig;
+  if (babyHead > 0) { s.babyHead = babyHead; s.babyLegs = babyLegs; }
+  return s;
+}
+// a look's own trappings ("v_" parts: moss, barnacles, crystals, an egg sac...), each set on the shaped surface of the
+// part it grows from (assets/creature_lowpoly_trappings.cpp): call after that part is shaped
+void shapeTrappings(Build& B);
 
 // the species of each file (all listed by smallSpecies, creature_lowpoly_build.h)
 void birdSpecies(std::vector<Species>& out);

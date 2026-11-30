@@ -49,7 +49,7 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
       bool aimY = false;   // (focused on a part: at its height)
       auto aim = [&](vec3 ctr) {
         const vec3 target(ctr.x, aimY ? ctr.y : cspan * 0.42f, ctr.z);
-        const float fov = 0.32f, dist = cspan * 0.5f / std::tan(fov * 0.5f), pitch = 0.2f;
+        const float fov = 0.32f, dist = cspan * 0.5f / std::tan(fov * 0.5f), pitch = e.value("camPitch", 0.2f);   // (camPitch: from higher up)
         const vec3 eye = target + vec3(0, std::sin(pitch), std::cos(pitch)) * dist;
         f.cam.pos = glm::dvec3(eye); f.cam.origin = glm::dvec3(0);
         f.cam.viewProj = glm::perspective(fov, (float)cw / ch, 0.05f, dist * 3) * glm::lookAt(eye, target, vec3(0, 1, 0));
@@ -78,6 +78,10 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
       if (e.contains("phase")) m.life.tilt = e.value("phase", 0.f);   // where its wings are in their beat (a dragon: 3.14 level and open)
       m.saddled = e.value("saddled", false);
       m.inWater = e.value("water", false);   // water: swimming (a fish upright, a squid's arms spread)
+      m.puffed = e.value("puffed", false);   // puffed: a pufferfish blown up
+      if (e.contains("tilt") && e["tilt"].is_array() && e["tilt"].size() == 2) {   // tilt: [pitch, roll] on a wall or a ceiling, as a spider climbs
+        m.hasTilt = true; m.surfaceTilt = vec2(e["tilt"][0].get<float>(), e["tilt"][1].get<float>()); m.tp = m.surfaceTilt.x; m.tr = m.surfaceTilt.y; m.climbing = true;
+      }
       const RigModel* RM = rigModel(m.modelKey());
       const CreatureModelGL* CM = creatureModel(m.modelKey());
       if (!RM || !CM) continue;
@@ -101,7 +105,8 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
         const RigPart& p = RM->parts[i];
         const CreaturePartMesh& pm = *CM->parts[i];
         if (pm.hidden || !rigPartPosed(m, (int)i) || !rigPartShown(m, p) || p.alpha < 1) continue;
-        D.draw(pm.gl, m.mats[i] * pm.localFor(m.baby), p.glow ? VoxelLight{1, 1} : VoxelLight{1, 0}, (p.wool || p.undercoat) && wool.a > 0 ? wool : vec4(0));
+        const vec4 tint = (p.wool || p.undercoat) && wool.a > 0 ? wool : m.T->hasTint ? m.T->tint : vec4(0);   // (a creature's own tint: a cockatrice's)
+        D.draw(pm.gl, m.mats[i] * pm.localFor(m.baby), p.glow ? VoxelLight{1, 1} : VoxelLight{1, 0}, tint);
       }
       D.end();
     }

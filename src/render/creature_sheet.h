@@ -9,7 +9,9 @@
 // (default: the current one). span: blocks from the bottom of a cell to its top (a cell may give its own).
 // fly: in the air (a dragon's or bird's flying pose); phase: where a dragon's wing beat is (3.14: level and open);
 // saddled: wearing its saddle. focus: a part's name, to centre the cell on it (with a small span: a close look at a head).
-// water: swimming (a fish upright, a squid hanging under its mantle).
+// water: swimming (a fish upright, a squid hanging under its mantle). puffed: a pufferfish blown up. tilt: [pitch, roll]
+// radians, on a wall (1.57, 0) or a ceiling (0, 3.14) as a spider climbs. camPitch: the camera's look down (0.2; higher
+// sees a flier's wings from above). A creature's own tint (mobs.json "tint") shows.
 #pragma once
 #include "common/fs.h"
 

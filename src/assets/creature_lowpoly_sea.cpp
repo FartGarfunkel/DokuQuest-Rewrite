@@ -164,6 +164,7 @@ void shapeFish(Build& B) {
       P->loft(L);
     }
   }
+  shapeTrappings(B);   // (a look's own moss, barnacles, crystals...)
 }
 
 // ------------------------------------------------------------------ squid and jellyfish
@@ -179,9 +180,13 @@ void shapeSquid(Build& B) {
       Loft L = loftOf(1, {{0, 0.8f, 0.8f}, {0.12f, 0.9f, 0.9f}, {0.35f, 1, 1}, {0.75f, 0.8f, 0.8f}, {1, 0.35f, 0.35f}}, h.x * 0.55f, h.z * 0.55f);
       L.dome[0] = 0.5f; L.dome[1] = 2.0f; L.puff = 0.5f;
       P->loft(L);
-      const u32 c = shadeCol(P->mean(), 0.85f);   // the fins, an arrowhead either side of the tip
-      for (float s : {-1.f, 1.f})
-        P->plate({{s * h.x * 0.25f, P->mx.y - h.y * 0.9f, 0}, {s * (h.x + 2.6f), P->mx.y - h.y * 0.38f, 0}, {s * (h.x * 0.75f), P->mx.y - h.y * 0.05f, 0}, {s * h.x * 0.15f, P->mx.y + 1.5f, 0}}, vec3(0, 0, 1), 0.5f, c);
+      const u32 c = shadeCol(P->mean(), 0.85f);   // the fins, an arrowhead either side of the tip: swept and drooping a
+      for (float s : {-1.f, 1.f}) {                 // little, so they show from the side and from above, not edge on
+        const vec3 n = glm::normalize(vec3(s * 0.45f, 0.5f, 0.75f));
+        std::vector<vec3> O = {{s * h.x * 0.25f, P->mx.y - h.y * 0.9f, 0}, {s * (h.x + 2.6f), P->mx.y - h.y * 0.38f, 0}, {s * (h.x * 0.75f), P->mx.y - h.y * 0.05f, 0}, {s * h.x * 0.15f, P->mx.y + 1.5f, 0}};
+        for (vec3& p : O) p.z = O[0].z - (n.x * (p.x - O[0].x) + n.y * (p.y - O[0].y)) / n.z;   // (onto the tilted plane, its outline kept)
+        P->plate(O, n, 0.6f, c);
+      }
     } else {
       Loft L = box ? loftOf(1, {{0, 1.0f, 1.0f}, {0.08f, 0.9f, 0.9f}, {0.5f, 0.96f, 0.96f}, {0.85f, 0.85f, 0.85f}, {1, 0.6f, 0.6f}}, h.x * 0.3f, h.z * 0.3f, 0.5f)
                    : loftOf(1, {{0, 1.05f, 1.05f}, {0.1f, 0.95f, 0.95f}, {0.45f, 1, 1}, {0.8f, 0.85f, 0.85f}, {1, 0.55f, 0.55f}}, h.x * 0.55f, h.z * 0.55f);
@@ -239,6 +244,7 @@ void shapeTurtle(Build& B) {
       P->loft(L);
     }
   }
+  shapeTrappings(B);   // (a look's own moss, barnacles, crystals...)
 }
 
 // ------------------------------------------------------------------ the aerwhale
@@ -281,6 +287,7 @@ void shapeAerwhale(Build& B) {
     const std::vector<Key> K = {{0, 0.85f, 0.85f}, {0.3f, 1, 1, 0.1f * h.z}, {1, 0.3f, 0.5f, 0.5f * h.z}};
     P->loft(loftOf(0, P->side() > 0 ? K : flipped(K), h.z * 0.3f, h.y * 0.5f));
   }
+  shapeTrappings(B);   // (a look's own moss, barnacles, crystals...)
 }
 } // namespace
 
@@ -288,15 +295,16 @@ void seaSpecies(std::vector<Species>& out) {
   // budgets: the whole creature, every part built, about 10% over what it is now (a cod 312, a reef fish 262, the
   // pufferfish 808 with its puffed-up body and spines, a dolphin 506, the shark 312, the orca 794 with its patches; a
   // squid 984, a jellyfish 900; the turtle 738; the aerwhale 706)
-  for (const char* k : {"cod", "salmon", "end_fish", "shark"}) out.push_back(on("fish", k, 350, shapeFish));
+  for (const char* k : {"cod", "salmon", "end_fish"}) out.push_back(on("fish", k, 350, shapeFish));
+  out.push_back(on("fish", "shark", 450, shapeFish));   // (its scarred look's harpoon)
   for (const char* k : {"tropical_orange", "tropical_blue", "tropical_pink"}) out.push_back(on("fish", k, 290, shapeFish));
   out.push_back(on("fish", "pufferfish", 890, shapeFish));
   out.push_back(on("fish", "dolphin", 560, shapeFish));
   out.push_back(on("fish", "orca", 880, shapeFish));
   for (const char* k : {"squid", "glow_squid"}) out.push_back(on("squid", k, 1090, shapeSquid));
   for (const char* k : {"cubozoa", "hydrogen_jellyfish"}) out.push_back(on("squid", k, 990, shapeSquid));
-  out.push_back(on("turtle", "turtle", 810, shapeTurtle));
-  out.push_back(on("aerwhale", "aerwhale", 780, shapeAerwhale));
+  out.push_back(on("turtle", "turtle", 1020, shapeTurtle, 1.3f));   // (its barnacled look)
+  out.push_back(on("aerwhale", "aerwhale", 1100, shapeAerwhale));   // (its barnacled look)
 }
 
 } // namespace dq::lpc::sm

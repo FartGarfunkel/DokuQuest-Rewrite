@@ -47,6 +47,7 @@ struct PartData {
   std::shared_ptr<VoxelTexture> tex;
   Rect rect[6];
   u32 mean = 0;
+  int sheer = 0;   // Loft::sheer, as its first loft set it
   std::unique_ptr<Part> obj;
 };
 
@@ -116,10 +117,31 @@ static void makeAtlas(PartData& D, const CreaturePics& F, vec3 boxN) {
         for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) { const u32 q = pic[(size_t)y * PIC + x]; if (q && lum(q) < dl) { dl = lum(q); dark = q; } }
         if (dark && dl < med * 0.55f) c = dark;
       }
+      const bool clear = !c;
       if (!c) c = D.mean;
       u8* t = T->px.data() + ((size_t)(r.y + j) * T->w + r.x + i) * 4;
-      t[0] = (u8)(c & 255); t[1] = (u8)((c >> 8) & 255); t[2] = (u8)((c >> 16) & 255); t[3] = 255;
+      t[0] = (u8)(c & 255); t[1] = (u8)((c >> 8) & 255); t[2] = (u8)((c >> 16) & 255); t[3] = clear && D.sheer ? 0 : 255;
     }
+    if (D.sheer < 2) continue;
+    // a membrane: of what is not clear, only its edge (a texel by a clear one or the face's border) and its veins (texels
+    // well off the face's own tone) are kept
+    std::vector<u8> keep((size_t)r.w * r.h, 0);
+    std::vector<float> ls;
+    auto at = [&](int i, int j) { return T->px.data() + ((size_t)(r.y + j) * T->w + r.x + i) * 4; };
+    for (int j = 0; j < r.h; j++) for (int i = 0; i < r.w; i++) if (at(i, j)[3]) ls.push_back(at(i, j)[0] * 0.3f + at(i, j)[1] * 0.59f + at(i, j)[2] * 0.11f);
+    if (ls.empty()) continue;
+    std::nth_element(ls.begin(), ls.begin() + ls.size() / 2, ls.end());
+    const float tone = std::max(1.f, ls[ls.size() / 2]);
+    for (int j = 0; j < r.h; j++) for (int i = 0; i < r.w; i++) {
+      const u8* p = at(i, j);
+      if (!p[3]) continue;
+      bool edge = r.w < 3 || r.h < 3;   // (a thin face, the wing's edge: all of it)
+      const int nb[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+      for (auto& d : nb) { const int a = i + d[0], b = j + d[1]; if (a < 0 || b < 0 || a >= r.w || b >= r.h || !at(a, b)[3]) edge = true; }
+      const float l = p[0] * 0.3f + p[1] * 0.59f + p[2] * 0.11f;
+      keep[(size_t)j * r.w + i] = edge || std::fabs(l - tone) > tone * 0.12f;
+    }
+    for (int j = 0; j < r.h; j++) for (int i = 0; i < r.w; i++) if (!keep[(size_t)j * r.w + i]) at(i, j)[3] = 0;
   }
   D.tex = T;
 }
@@ -171,6 +193,22 @@ float Part::side() const {
 }
 u32 Part::colour(int f, float s, float t) const { const u32 c = picAt(picsOf(B, idx)[clampv(f, 0, 5)], s, t); return c ? c : mean(); }
 u32 Part::texel(int f, float s, float t) const { return picAt(picsOf(B, idx)[clampv(f, 0, 5)], s, t); }
+float Part::hit(vec3 o, vec3 d) const {
+  const PartData& D = B.I->P[idx];
+  float best = -1;
+  for (size_t q = 0; q + 3 < D.v.size(); q += 4) for (int k = 0; k < 2; k++) {   // (each plane as its two triangles)
+    const vec3 a = D.v[q].p, b = D.v[q + 1 + k].p, c = D.v[q + 2 + k].p, e1 = b - a, e2 = c - a, pv = glm::cross(d, e2);
+    const float det = glm::dot(e1, pv);
+    if (std::fabs(det) < 1e-9f) continue;
+    const vec3 tv = o - a; const float u = glm::dot(tv, pv) / det;
+    if (u < 0 || u > 1) continue;
+    const vec3 qv = glm::cross(tv, e1); const float w = glm::dot(d, qv) / det;
+    if (w < 0 || u + w > 1) continue;
+    const float s = glm::dot(e2, qv) / det;
+    if (s >= 0 && (best < 0 || s < best)) best = s;
+  }
+  return best;
+}
 u32 Part::mean() const { return B.I->P[idx].mean; }
 void Part::flat(const vec3 q[4], u32 col, vec3 hint, int shade) { quadOut(B.I->P[idx], q, nullptr, col, hint, shade); }
 
@@ -178,6 +216,7 @@ void Part::loft(const Loft& L) {
   PartData& D = B.I->P[idx];
   const vec3 bmn = L.ownBox ? L.mn : mn, bmx = L.ownBox ? L.mx : mx;
   const vec3 n = glm::max(bmx - bmn, vec3(1e-3f));
+  if (!D.tex) D.sheer = L.sheer;
   makeAtlas(D, picsOf(B, idx), glm::max(mx - mn, vec3(1e-3f)));
   const int a = clampv(L.axis, 0, 2), u = a == 0 ? 2 : 0, v = a == 1 ? 2 : 1;
   const vec3 c = (bmn + bmx) * 0.5f, h = n * 0.5f;
@@ -427,7 +466,8 @@ static void babyTransforms(const RigModel& M, float head, float legs, std::vecto
       if (p.rest.z) A = glm::rotate(A, p.rest.z, vec3(0, 0, 1));
       B = glm::inverse(A) * out[p.parent] * A;
     }
-    if (p.role == "qhead" || p.role == "bhead") B = B * glm::scale(mat4(1), vec3(head));
+    // (a frog's, a turtle's, a spider's head too)
+    if (p.role == "qhead" || p.role == "bhead" || p.role == "fhead" || p.role == "thead" || p.role == "shead") B = B * glm::scale(mat4(1), vec3(head));
     out[i] = B;
   }
 }
