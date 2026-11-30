@@ -463,13 +463,20 @@ void WeatherFxLayer::emitters(GameSession& s, double dt, double step) {
   for (int bd : {dimBelow(pd), pd, dimAbove(pd)}) {
     if (bd < 0) continue;
     if (std::abs(pp.y - (dimBase(bd) + DIM_H / 2)) > DIM_H / 2 + 24) continue;
-    for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) {
+    // (out to four chunks for fires, which show their flames to 64 blocks: render/fire_fx.h; the outer ring is scanned on
+    //  the frame's budget, a chunk or two at a time, so walking into a new place never stalls a frame)
+    for (int dz = -4; dz <= 4; dz++) for (int dx = -4; dx <= 4; dx++) {
       const Chunk* c = w.chunk(bd, pcx + dx, pcz + dz); if (!c) continue;
+      const bool outer = std::abs(dx) > 2 || std::abs(dz) > 2;
       ChunkEm& ce = emit[c->key()];
-      if (ce.ptr != c || (clock - ce.at > 1.5 && rescans > 0)) { if (ce.ptr == c) rescans--; scanChunk(w, *c, ce); }
+      if ((ce.ptr != c && (!outer || rescans > 0)) || (clock - ce.at > (outer ? 4.0 : 1.5) && rescans > 0)) { if (ce.ptr == c || outer) rescans--; scanChunk(w, *c, ce); }
+      if (ce.ptr != c) continue;
       for (const Emitter& e : ce.em) {
         float x = c->cx * 16.f + e.x, z = c->cz * 16.f + e.z, y = e.y;
-        if (std::abs(x - pp.x) > 32 || std::abs(z - pp.z) > 32 || std::abs(y - pp.y) > 24) continue;
+        const bool fireKind = e.kind == EM_FIRE || e.kind == EM_CAMPFIRE || e.kind == EM_BRAZIER;
+        if (std::abs(x - pp.x) > 32 || std::abs(z - pp.z) > 32 || std::abs(y - pp.y) > 24) {
+          if (!fireKind || std::abs(x - pp.x) > 64 || std::abs(z - pp.z) > 64 || std::abs(y - pp.y) > 48) continue;
+        }
         u8 kind = e.kind, meta = e.meta;
         // a torch, candle or fire set down where it was aimed (world/placement.h): its flame and smoke where it sits
         const PlaceRec* pr = (kind == EM_TORCH || kind == EM_SOUL_TORCH || kind == EM_CANDLE || kind == EM_CAMPFIRE || kind == EM_BRAZIER) ? w.placeRec((int)x, (int)y, (int)z) : nullptr;
