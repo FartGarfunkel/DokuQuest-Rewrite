@@ -76,8 +76,23 @@ mention Herobrine and every entry ends with "Removed Herobrine."
   tapering snakes, jointed legs. Spiders still climb walls and ceilings.
 - Dragons and drakes of every element are shaped: long tapering necks and tails, horned heads with jaws, membrane wings
   on finger bones, spines and frills of their element, glowing eyes and embers kept.
+- The bison, brown bear, crocodile, elephant, gazelle, kangaroo, moose, raccoon, snow leopard and tiger, the crow,
+  toucan, hummingbird, roadrunner, bald eagle and seagull, the orca, the lobster and both snakes are shaped in the same
+  style. Legs bend at the knee and hock. The lion has a full mane, a horse a full mane and tail, the axolotl feathery gills.
+- Small animals carry their moss, barnacles, crystals, ferns, cobwebs and lily pads as part of their shape. Insect wings
+  are see-through. Babies have their own proportions. The seagull, roadrunner and bald eagle have their own colours
+  instead of coming out black.
+- Dragons stand on bent hind legs, fold their wings against their sides at rest and keep their jaws shut until they
+  bite. Hatchlings are small and big-headed.
 - Worn armour is fitted to the shaped body in every material, with dyes and trims, and to the bones on skeletons.
   Skeletons fall in their bones when they die, still wearing their armour. Strays wear their rags close, with the hood up.
+- Cloth hoods keep their own colour instead of turning mauve. On a skeleton a chestplate fits the rib cage, with caps
+  over the shoulders. Armour with crowns, horns, wings, crests or capes keeps them in the shaped look. A body that falls
+  limp stays the size it was alive.
+- Tools and weapons are shaped in the same style, painted from their pictures. Mixed tools keep each of their
+  materials, their gems and their glow, and a flail's chain swings.
+- Armour you hold or drop is a hollow shell like the armour you wear, with its dye and trim. Shields are wooden planks
+  with an iron rim, a boss and straps; horse and wolf armour are plates. Icons follow the look you choose.
 - How to Play has a new Players & skins section: how skins work, and how to paint eyes, hair, hats and beards so the
   body reads them right.
 - Characters blink with their own eyes, wherever a skin draws them: big eyes, eyes drawn low, eyes on the outer layer.
