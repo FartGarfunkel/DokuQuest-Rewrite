@@ -380,9 +380,23 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
   const VoxelModel& arm = firstPersonArm();
   // the arm, and the sleeve of a worn chestplate over it (the rest of your armour shows on the first-person body)
   auto drawArm = [&](const mat4& m) { VR.draw(arm.gl, m * arm.matrix(), L); drawFirstPersonSleeve(m, L); };
-  // a hand holding a book's lower corner: a quarter turn round its forearm, so its grip runs along the book's edge: the thumb
-  // up over the page, the fingers behind the book, the back of the hand away (as a fist's it faced you, fingers round the front)
-  auto bookGrip = [](const mat4& m) { return glm::rotate(m, -PI / 2, vec3(0, 1, 0)); };
+  // hands holding a book by its sides, as a person holds one open to read: each at the side a little under the middle, the
+  // forearm in from below and outside, the hand a quarter turn round it so the grip runs up the book's edge: the thumb in
+  // over the page toward you, the fingers behind the book (as a fist's frame it faced you, fingers round the front)
+  // The hand closes round a grip that runs across its knuckles, the forearm pointing into it: so the forearm comes at the
+  // book from in front (from you, a little below and outside), the knuckles outward, the finger row up the book's edge.
+  // Then the fingers curl round behind the book and the thumb lies on the page. (From below, in the page's own plane, the
+  // fingers curled over its front whichever way the hand turned.) The arm's frame puts its grip at `at`.
+  static constexpr float GRIP_OUT = 0.96f, GRIP_DOWN = 0.3f;   // (just in from the edge, the thumb on the page; how far under the middle, of the half height)
+  auto sideGrip = [](vec3 at, int sd) {
+    const vec3 y = glm::normalize(vec3(sd * 0.2f, -0.45f, 0.85f));   // toward the shoulder
+    const vec3 x = glm::normalize(vec3(1, 0, 0) - y * y.x);            // the knuckles' side (outward once mirrored for the left)
+    const vec3 z = glm::cross(x, y);                                   // the finger row, down the edge (the thumb's end up)
+    mat4 m(1); m[0] = vec4(x, 0); m[1] = vec4(y, 0); m[2] = vec4(z, 0); m[3] = vec4(at, 1);
+    m = glm::translate(m, vec3(0, 0.30f, 0));
+    if (sd < 0) m = glm::scale(m, vec3(-1, 1, 1));
+    return m;
+  };
 
   auto holdIn = [&](float side, const ItemStack& stack, float lift, const std::string& modelOver = std::string()) {
     // a fishing rod with its float out has no line hanging from the tip (fishing.js: fishing_rod_cast)
@@ -586,17 +600,8 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
       const vec3 c(0, -0.08f, -D);
       const mat4 F = glm::translate(mat4(1), c - vec3(0, 0, jh * 0.045f));
       drawJournalBody(VR, F, jw, jh, bend, L, false);
-      for (int sd : {1, -1}) {   // your two hands at its lower corners
-        const vec3 fist = c + vec3(sd * (jw * 0.46f), -jh * 0.5f + 0.02f, 0.03f);
-        const vec3 shoulder = fist + vec3(sd * 0.1f, -0.55f, 0.32f);
-        const vec3 y = glm::normalize(shoulder - fist);
-        const vec3 x = glm::normalize(glm::cross(y, vec3(0, 0, 1))), zz = glm::cross(x, y);
-        mat4 m(1); m[0] = vec4(x, 0); m[1] = vec4(y, 0); m[2] = vec4(zz, 0); m[3] = vec4(fist, 1);
-        m = glm::translate(m, vec3(0, 0.30f, 0));
-        if (sd < 0) m = glm::scale(m, vec3(-1, 1, 1));
-        m = bookGrip(m);
-        drawArm(m);
-      }
+      for (int sd : {1, -1})   // your two hands holding its sides
+        drawArm(sideGrip(c + vec3(sd * (jw * 0.5f), -jh * 0.5f * GRIP_DOWN, 0.f), sd));   // (right at the edge: held closer, the hands are bigger on it)
       VR.end();
       {
         const vec3 o = vec3(F[3]), hx(jw * 0.5f, 0, 0), hy(0, jh * 0.5f, 0);
@@ -651,18 +656,10 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
     mat4 F(1); F[0] = vec4(SX, 0, 0, 0); F[1] = vec4(0, 0, 1, 0); F[2] = vec4(0, 1, 0, 0); F[3] = vec4(0, 0, -top, 1);
     const mat4 Rl = glm::rotate(mat4(1), roll, vec3(0, 0, 1)) * glm::scale(mat4(1), vec3(kz));
     F = glm::translate(mat4(1), c) * Rl * F;
-    for (int sd : {1, -1}) {   // your own two hands holding its lower corners, the arms up from below the view (the right comes later)
-      const vec3 corner = c + vec3(Rl * vec4(sd * (hw * 0.93f - 0.01f), -hl + 0.02f, 0.03f, 0));
+    for (int sd : {1, -1}) {   // your own two hands holding its sides (the right comes later)
+      const vec3 side = c + vec3(Rl * vec4(sd * (hw * GRIP_OUT), -hl * GRIP_DOWN, 0.f, 0));
       if (sd > 0 && pb <= 0.02f) continue;   // (the right hand not up yet)
-      const vec3 fist = sd > 0 ? glm::mix(home + vec3(0.5f, -0.8f, 0.12f), corner, pb) : corner;
-      const vec3 shoulder = fist + vec3(sd * 0.1f, -0.55f, 0.32f);
-      const vec3 y = glm::normalize(shoulder - fist);
-      vec3 x = glm::normalize(glm::cross(y, vec3(0, 0, 1))); const vec3 z = glm::cross(x, y);
-      mat4 m(1); m[0] = vec4(x, 0); m[1] = vec4(y, 0); m[2] = vec4(z, 0); m[3] = vec4(fist, 1);
-      m = glm::translate(m, vec3(0, 0.30f, 0));
-      if (sd < 0) m = glm::scale(m, vec3(-1, 1, 1));
-      m = bookGrip(m);
-      drawArm(m);
+      drawArm(sideGrip(sd > 0 ? glm::mix(home + vec3(0.5f, -0.8f, 0.12f), side, pb) : side, sd));
     }
     const float leaf = f.time - flipAt < 0.6 ? (float)((f.time - flipAt) / 0.6) : -1.f;
     // the drawn book as a real one: its spread on the pages, the boards, page block and spine under them, the ribbons cloth
@@ -741,17 +738,8 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
     offJM = glm::rotate(offJM, glm::mix(-0.42f, -0.22f, e), vec3(1, 0, 0));   // (its top tipped away, as a book held low; raised to read, more upright)
     offJM = glm::rotate(offJM, 0.06f, vec3(0, 0, 1));
     drawJournalBody(VR, offJM, offW, offH, 0.35f, L, bookUiDark(s.app));
-    {   // the off hand under its spine side, the arm up from below the view
-      const vec3 fist = vec3(offJM * vec4(-offW * 0.44f, -offH * 0.5f + 0.02f, -0.02f, 1));   // (its lower outer corner, as the journal at a menu)
-      const vec3 shoulder = fist + vec3(-0.1f, -0.55f, 0.32f);
-      const vec3 y = glm::normalize(shoulder - fist);
-      const vec3 x = glm::normalize(glm::cross(y, vec3(0, 0, 1))), zz = glm::cross(x, y);
-      mat4 m(1); m[0] = vec4(x, 0); m[1] = vec4(y, 0); m[2] = vec4(zz, 0); m[3] = vec4(fist, 1);
-      m = glm::translate(m, vec3(0, 0.30f, 0));
-      m = glm::scale(m, vec3(-1, 1, 1));
-      m = bookGrip(m);
-      drawArm(m);
-    }
+    // the off hand holding its outer side
+    drawArm(sideGrip(vec3(offJM * vec4(-offW * 0.5f * GRIP_OUT, -offH * 0.5f * GRIP_DOWN, 0.f, 1)), -1));
     offBook = true;
     drew |= 2;
   }
