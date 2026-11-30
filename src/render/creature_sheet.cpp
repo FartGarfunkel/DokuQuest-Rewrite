@@ -45,9 +45,11 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
       glViewport((int)c * cw, H - (int)(r + 1) * ch, cw, ch);
       glClear(GL_DEPTH_BUFFER_BIT);
       // the camera: a little above, looking down at a span-tall view of the ground under the creature (centred on it)
+      const float cspan = e.value("span", span);   // (a cell's own span: a dragon beside its hatchling)
+      bool aimY = false;   // (focused on a part: at its height)
       auto aim = [&](vec3 ctr) {
-        const vec3 target(ctr.x, span * 0.42f, ctr.z);
-        const float fov = 0.32f, dist = span * 0.5f / std::tan(fov * 0.5f), pitch = 0.2f;
+        const vec3 target(ctr.x, aimY ? ctr.y : cspan * 0.42f, ctr.z);
+        const float fov = 0.32f, dist = cspan * 0.5f / std::tan(fov * 0.5f), pitch = 0.2f;
         const vec3 eye = target + vec3(0, std::sin(pitch), std::cos(pitch)) * dist;
         f.cam.pos = glm::dvec3(eye); f.cam.origin = glm::dvec3(0);
         f.cam.viewProj = glm::perspective(fov, (float)cw / ch, 0.05f, dist * 3) * glm::lookAt(eye, target, vec3(0, 1, 0));
@@ -71,19 +73,24 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
       m.variant = e.value("variant", std::string());
       m.baby = e.value("baby", false); m.sheared = e.value("sheared", false); m.color = e.value("color", std::string());
       m.pos = vec3(0); m.yaw = yaw; m.age = e.value("time", 1.f); m.onGround = true; m.walkAmt = 0;
+      if (e.value("fly", false)) { m.onGround = false; m.noGravity = true; }   // fly: in the air (a dragon's wings spread)
+      if (e.contains("phase")) m.life.tilt = e.value("phase", 0.f);   // where its wings are in their beat (a dragon: 3.14 level and open)
+      m.saddled = e.value("saddled", false);
       const RigModel* RM = rigModel(m.modelKey());
       const CreatureModelGL* CM = creatureModel(m.modelKey());
       if (!RM || !CM) continue;
       rigPose(m, *RM, creatureBase(m, true));
       vec3 lo(1e9f), hi(-1e9f);
+      const int focus = RM->find(e.value("focus", std::string()));   // focus: a part to look at (a dragon's head) instead of the whole
       for (size_t i = 0; i < RM->parts.size() && i < m.mats.size(); i++) {
-        if (!rigPartPosed(m, (int)i) || !rigPartShown(m, RM->parts[i])) continue;
+        if (!rigPartPosed(m, (int)i) || !rigPartShown(m, RM->parts[i]) || (focus >= 0 && (int)i != focus)) continue;
         for (int k = 0; k < 8; k++) {
           const RigPart& p = RM->parts[i];
           const vec3 q = vec3(m.mats[i] * vec4((k & 1) ? p.max.x : p.min.x, (k & 2) ? p.max.y : p.min.y, (k & 4) ? p.max.z : p.min.z, 1));
           lo = glm::min(lo, q); hi = glm::max(hi, q);
         }
       }
+      aimY = focus >= 0;
       if (lo.x <= hi.x) aim((lo + hi) * 0.5f);
       CreatureDraw& D = creatureDraw();
       if (!D.begin(f)) continue;

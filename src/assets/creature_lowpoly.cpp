@@ -140,7 +140,7 @@ void quadOut(PartData& D, const vec3 q[4], const vec2* uv, u32 col, vec3 hint, i
       t.x += t.x > c.x + 0.02f ? -1.f / 32 : t.x < c.x - 0.02f ? 1.f / 32 : 0;
       t.y += t.y > c.y + 0.02f ? -1.f / 32 : t.y < c.y - 0.02f ? 1.f / 32 : 0;
       put(D, q[i], (u8)(VOXEL_FACE_TEX | clampv(shade, 0, 3) << 3), voxelPackUV(t));
-    } else put(D, q[i], (u8)(VOXEL_FACE_FLAT | clampv(shade, 0, 3) << 3), (col & 0xFFFFFFu) | 0xFF000000u);
+    } else put(D, q[i], (u8)(VOXEL_FACE_FLAT | clampv(shade, 0, 3) << 3), (col & 0xFFFFFFu) | ((col >> 24) == VOXEL_GLOW ? (u32)VOXEL_GLOW << 24 : 0xFF000000u));   // (glowCol: unlit)
   }
 }
 Key keyAt(const std::vector<Key>& K, float t) {
@@ -356,7 +356,7 @@ u32 Build::meanOf(const std::string& name, u32 fallback) const {
 
 // ------------------------------------------------------------------ the species
 static const std::vector<lpc::Species>& speciesList() {
-  static const std::vector<lpc::Species> S = [] { std::vector<lpc::Species> v; lpc::farmSpecies(v); return v; }();
+  static const std::vector<lpc::Species> S = [] { std::vector<lpc::Species> v; lpc::farmSpecies(v); lpc::dragonSpecies(v); return v; }();
   return S;
 }
 static const lpc::Species* speciesFor(const RigModel& M) {
