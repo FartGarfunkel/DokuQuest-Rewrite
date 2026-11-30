@@ -3,6 +3,7 @@
 // and mounts, elytra, the stable, finding places, the watering can and rice.
 //   test_content [--userdir DIR]       exit code 0 = everything passed
 #include "core/init.h"
+#include "sim/chest_work.h"
 #include "sim/combat_rpg.h"
 #include "sim/maps.h"
 #include "sim/fishing.h"
@@ -958,12 +959,14 @@ int main(int argc, char** argv) {
     wc.setBlockEntity(ch.x, ch.y, ch.z, json{{"type", "chest"}, {"items", empty}});
     wc.setBlockEntity(far.x, far.y, far.z, json{{"type", "chest"}, {"items", farItems}});
     InvSession D(*P, &wc, o, false);
-    check(canCraft(D.bags(), reg().recipes[ri]), "the far half of a double chest counts too");
-    D.bookPick(ri, false, true);
-    int fromFar = 0; for (auto& g : D.grid) if (g.id == "planks") fromFar += g.n;
-    int farLeft = 0; for (auto& it : (*wc.blockEntity(far.x, far.y, far.z))["items"]) if (!it.is_null()) farLeft += ItemStack::fromJson(it).n;
-    int nearLeft = 0; for (auto& it : (*wc.blockEntity(ch.x, ch.y, ch.z))["items"]) if (!it.is_null()) nearLeft += ItemStack::fromJson(it).n;
-    check(fromFar == 4 && farLeft == 4 && nearLeft == 0, "picking it takes the planks from the far half (" + std::to_string(fromFar) + " laid, " + std::to_string(farLeft) + " left)");
+    if (DOUBLE_CHESTS) {
+      check(canCraft(D.bags(), reg().recipes[ri]), "the far half of a double chest counts too");
+      D.bookPick(ri, false, true);
+      int fromFar = 0; for (auto& g : D.grid) if (g.id == "planks") fromFar += g.n;
+      int farLeft = 0; for (auto& it : (*wc.blockEntity(far.x, far.y, far.z))["items"]) if (!it.is_null()) farLeft += ItemStack::fromJson(it).n;
+      int nearLeft = 0; for (auto& it : (*wc.blockEntity(ch.x, ch.y, ch.z))["items"]) if (!it.is_null()) nearLeft += ItemStack::fromJson(it).n;
+      check(fromFar == 4 && farLeft == 4 && nearLeft == 0, "picking it takes the planks from the far half (" + std::to_string(fromFar) + " laid, " + std::to_string(farLeft) + " left)");
+    } else check(!canCraft(D.bags(), reg().recipes[ri]), "a chest beside the one by the table is a chest of its own, not counted (large chests are off: sim/chest_work.h)");
     for (auto& g : D.grid) g.clear();
     wc.setBlock(far.x, far.y, far.z, AIR);
     wc.setBlock(ch.x, ch.y, ch.z, AIR); wc.setBlock(tb.x, tb.y, tb.z, AIR);
