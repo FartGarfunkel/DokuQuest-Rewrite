@@ -313,6 +313,12 @@ add_executable(test_lowpoly_small tools/test/lowpoly_small_test.cpp)
 target_link_libraries(test_lowpoly_small PRIVATE dqclient)
 add_test(NAME lowpoly_small COMMAND test_lowpoly_small)
 add_dependencies(test_lowpoly_small dq_runtime_data)
+# the dragons and drakes in the low-poly look (tools/test/lowpoly_dragons_test.cpp): every model on the dragon rig builds
+# within its budget, shaped like a dragon, each element its own, its eyes glowing; no GL
+add_executable(test_lowpoly_dragons tools/test/lowpoly_dragons_test.cpp)
+target_link_libraries(test_lowpoly_dragons PRIVATE dqclient)
+add_test(NAME lowpoly_dragons COMMAND test_lowpoly_dragons)
+add_dependencies(test_lowpoly_dragons dq_runtime_data)
 # Dying (headless: the player's body keeps every slot and gives it back, the death compass with two bodies, saving,
 # lava and the void, a creature going limp). Run: build/test_death
 add_executable(test_death tools/test_death.cpp)

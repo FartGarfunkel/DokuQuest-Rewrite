@@ -2,11 +2,14 @@
 // {"do":"creatureSheet", ...}, client/test_script.cpp). Each cell is one creature (or the local player's body, for
 // scale) seen from a turn about it, all at one scale, lit as the world lights them at noon, drawn the way the world
 // draws them (render/creature_layer.cpp's shader and models), into a PNG.
-//   {"do":"creatureSheet", "path":"sheet.png", "cell":[320,320], "span":2.4,   (a cell may add "water":true or "air":true)
+//   {"do":"creatureSheet", "path":"sheet.png", "cell":[320,320], "span":2.4,
 //    "rows":[[{"player":true,"yaw":135}, {"type":"pig","yaw":90}, {"type":"sheep","yaw":135,"sheared":true},
 //             {"type":"sheep","color":"red","baby":true,"look":0}]]}
 // yaw in degrees: 90 its side (facing left), 135 three-quarter front, 45 three-quarter back. look: 0 voxel, 1 low-poly
-// (default: the current one). span: blocks from the bottom of a cell to its top.
+// (default: the current one). span: blocks from the bottom of a cell to its top (a cell may give its own).
+// fly: in the air (a dragon's or bird's flying pose); phase: where a dragon's wing beat is (3.14: level and open);
+// saddled: wearing its saddle. focus: a part's name, to centre the cell on it (with a small span: a close look at a head).
+// water: swimming (a fish upright, a squid hanging under its mantle).
 #pragma once
 #include "common/fs.h"
 

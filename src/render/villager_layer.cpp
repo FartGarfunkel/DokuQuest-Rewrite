@@ -215,7 +215,7 @@ public:
                                                       {"armL_d", CP_ARML_D}, {"legR_u", CP_LEGR_U}, {"legR_d", CP_LEGR_D}, {"legL_u", CP_LEGL_U}, {"legL_d", CP_LEGL_D}};
       for (int slot = 0; slot < 4; slot++) {
         if (AR[slot].empty() || !reg().item(AR[slot])) continue;
-        const ArmorSet& A = armorMeshes(AR[slot], "", slot, M.slim, false, ts);
+        const ArmorSet& A = armorMeshes(AR[slot], "", slot, M.slim, false, ts, armourFitOf(M));
         for (auto& [pn, list] : A.byPart) { auto it = PART.find(pn); if (it == PART.end()) continue; mat4 m = R.part[it->second] * R.scale[it->second]; for (const CharMesh* cm : list) VR.draw(cm->gl, m * cm->local(), light, tint); }
       }
       if (halloween()) {

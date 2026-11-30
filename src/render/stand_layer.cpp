@@ -8,6 +8,7 @@
 #include "render/tile_box.h"
 #include "client/app.h"
 #include "assets/char_model.h"
+#include "assets/char_lowpoly.h"
 #include "assets/item_models.h"
 #include "core/itemstack.h"
 #include "core/item_glint.h"
@@ -104,7 +105,7 @@ public:
         const ItemStack& g = o.gear[slot];
         if (g.empty() || !reg().item(g.id)) continue;
         const std::string dye = armourWornDye(g);   // (its dye and its trim)
-        const ArmorSet& A = armorMeshes(partArmorWornLook(g), dye, slot, false, false, a.tiles);   // (a mixed piece: its cells' materials)
+        const ArmorSet& A = armorMeshes(partArmorWornLook(g), dye, slot, false, false, a.tiles, charLook() == 1 ? ARMOR_LOWPOLY : ARMOR_VOXEL);   // (a mixed piece: its cells' materials; the low-poly look: shaped to a body)
         for (auto& [pn, meshes] : A.byPart) {
           mat4 pm = partMat(pn);
           if (pm[3][3] == 0) continue;

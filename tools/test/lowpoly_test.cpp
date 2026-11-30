@@ -13,6 +13,8 @@
 #include "sim/villagers.h"
 #include "core/registry.h"
 #include "core/init.h"
+#include "assets/tileset.h"
+#include <cstring>
 #include <set>
 #include <cstdio>
 #include <cmath>
@@ -392,7 +394,7 @@ static void checkBones() {
   // both sides of it drawn; the bones under it as before. Without one: nothing round the bones.
   {
     std::vector<std::array<std::vector<u32>, 6>> over(M->parts.size());
-    for (const char* n : {"body", "armR", "legR"}) for (int f : {0, 1, 4, 5}) {
+    for (const char* n : {"head", "body", "armR", "legR"}) for (int f : {0, 1, 4, 5}) {
       auto& pc = over[M->find(n)][f]; pc.assign(32 * 32, 0);
       for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) if ((x / 8 + y / 8) % 2 == 0) pc[(size_t)y * 32 + x] = voxRGBA(70, 90, 110);
     }
@@ -410,8 +412,13 @@ static void checkBones() {
     }
     const bool twoSided = cloth > 20 && inside == cloth;
     const vec2 s = sectionAt(RB, CP_ARMR_U, 20.6f);
-    CHECK(twoSided && RB.ovl[CP_ARMR_U].md.quads() > 0 && RB.ovl[CP_LEGR_U].md.quads() > 0 && RB.ovl[CP_HEAD].md.quads() == 0 && s.x < 1.9f,
+    CHECK(twoSided && RB.ovl[CP_ARMR_U].md.quads() > 0 && RB.ovl[CP_LEGR_U].md.quads() > 0 && s.x < 1.9f,
           "rags in the outer layer hang round the bones, both sides drawn (%zu planes on the body), the bones still thin (%.2f)", RB.ovl[CP_BODY].md.quads(), s.x);
+    // close on the bones, not a person's clothes: a sleeve round the humerus, the cloth over the rib cage; a hood on the skull
+    LowPolyBody RO; RO.pivot[CP_ARMR_U] = RB.pivot[CP_ARMR_U]; RO.base[CP_ARMR_U] = RB.ovl[CP_ARMR_U]; RO.pivot[CP_BODY] = RB.pivot[CP_BODY]; RO.base[CP_BODY] = RB.ovl[CP_BODY];
+    const vec2 sl = sectionAt(RO, CP_ARMR_U, 20.6f), ch = sectionAt(RO, CP_BODY, 19.5f), fl = sectionAt(P, CP_ARMR_U, 20.6f);
+    CHECK(sl.x > s.x + 0.6f && sl.x < 3.4f && ch.x < 9.f, "close on the bones: a sleeve %.2f px round the bone's %.2f (a person's arm is %.2f), the cloth %.2f over the ribs", sl.x, s.x, fl.x, ch.x);
+    CHECK(RB.ovl[CP_HEAD].md.quads() > 0, "a hood over the skull (%zu planes)", RB.ovl[CP_HEAD].md.quads());
     bool bare = true; for (int i = 0; i < CP_COUNT; i++) bare = bare && B.ovl[i].md.quads() == 0;
     CHECK(bare, "without an outer layer, nothing round the bones");
   }
@@ -424,6 +431,104 @@ static void checkBones() {
     LowPolyBody L; buildLowPolyBody(sk, bs, L); worst = std::max(worst, L.triangles());
   }
   CHECK(worst <= LOWPOLY_TRI_BUDGET, "every look within the budget (the most %zu)", worst);
+}
+
+// ------------------------------------------------------------------ worn armour in the low-poly look
+static vec2 meshSectionAt(const LowPolyMesh& m, vec3 pivot, float y) {   // sectionAt for a mesh of its own (model px: pivot + part space)
+  LowPolyBody B; B.pivot[CP_BODY] = pivot; B.base[CP_BODY] = m;
+  return sectionAt(B, CP_BODY, y);
+}
+static int partIndex(const std::string& n) { for (int i = 0; i < CP_COUNT; i++) if (n == charPartName(i)) return i; return -1; }
+static u32 lum(u32 c) { return ((c & 255) * 3 + ((c >> 8) & 255) * 6 + ((c >> 16) & 255)) / 10; }
+static void checkArmour(const TileSet& ts) {
+  printf("worn armour, low-poly\n");
+  // the projection: a box of red voxels round the head paints the head's faces red and nothing else
+  {
+    WornArmourGrid W; W.part = "head"; W.lo = vec3(-5, -1, -5); W.g.resize(ivec3(20, 20, 20));
+    for (int z = 0; z < 20; z++) for (int y = 0; y < 20; y++) for (int x = 0; x < 20; x++) if (x == 0 || y == 19 || z == 0 || x == 19 || z == 19) W.g.set(x, y, z, voxRGBA(200, 30, 30));
+    auto T = armourPicture({W}, false);
+    int red = 0, other = 0;
+    for (int y = 0; y < T->h; y++) for (int x = 0; x < T->w; x++) { const u8* p = T->at(x, y); if (p[3] < 128) continue; if (x < 32 * ARMOUR_K && y < 16 * ARMOUR_K && p[0] == 200) red++; else other++; }
+    CHECK(T->w == 64 * ARMOUR_K && red >= 5 * 64 * ARMOUR_K * ARMOUR_K && other == 0, "the armour's voxels seen from outside paint the head's faces (%d texels) and nothing else (%d)", red, other);
+  }
+  // every piece the game has, on the shaped body and on the bones
+  std::set<std::string> mats;
+  for (const ItemDef& d : reg().items) for (const char* sfx : {"_helmet", "_chestplate", "_leggings", "_boots"})
+    if (const std::string& k = d.key; k.size() > strlen(sfx) && k.compare(k.size() - strlen(sfx), std::string::npos, sfx) == 0 && k.rfind("mixed_", 0) != 0) mats.insert(k.substr(0, k.size() - strlen(sfx)));
+  static const char* SFX[4] = {"_helmet", "_chestplate", "_leggings", "_boots"};
+  int pieces = 0, built = 0, painted = 0, flat = 0, inBudget = 0; size_t worst = 0, worstSet = 0; std::string worstKey;
+  for (const std::string& m : mats) {
+    size_t set = 0;
+    for (int slot = 0; slot < 4; slot++) {
+      const std::string key = m + SFX[slot];
+      if (!reg().item(key)) continue;
+      for (int fit : {ARMOR_LOWPOLY, ARMOR_BONES}) {
+        pieces++;
+        LowPolyArmour L; lowPolyArmour(key, "", slot, false, fit, ts, L);
+        if (L.byPart.empty()) { printf("    %s on %s: nothing\n", key.c_str(), fit == ARMOR_BONES ? "bones" : "the body"); continue; }
+        built++;
+        bool f = true; std::set<u32> cols;
+        for (auto& [p, lm] : L.byPart) { for (auto& v : lm.md.verts) f = f && (v.nao & 7) == 6; for (size_t q = 0; q < lm.md.quads(); q++) cols.insert(lowPolyQuadColour(lm, q)); }
+        flat += f; painted += cols.size() >= 3;
+        inBudget += L.tris() <= ARMOUR_TRI_BUDGET;
+        if (L.tris() > worst) { worst = L.tris(); worstKey = key + (fit == ARMOR_BONES ? " (bones)" : ""); }
+        if (fit == ARMOR_LOWPOLY) set += L.tris();
+      }
+    }
+    worstSet = std::max(worstSet, set);
+  }
+  CHECK(pieces >= 200 && built == pieces, "every worn piece (%d of %zu materials, on the body and the bones) is built (%d)", pieces, mats.size(), built);
+  CHECK(flat == built && painted == built, "all painted from their pictures in planes (%d flat, %d in their colours)", flat, painted);
+  CHECK(inBudget == built && worstSet <= 3 * ARMOUR_TRI_BUDGET, "each within %zu triangles (the most %zu, %s), a whole set within %zu (the most %zu)", ARMOUR_TRI_BUDGET, worst, worstKey.c_str(), 3 * ARMOUR_TRI_BUDGET, worstSet);
+  // shaped to the body and close on it: the chestplate's waist under its chest as the body's is, a little proud of the
+  // body all round; the helmet over the head; on the bones, close on the bones
+  LowPolyBody P; buildLowPolyBody(paintDefaultSkin(), BodyShape(), P);
+  LowPolyArmour C, H, G, Bt, CB, GB, BB;
+  lowPolyArmour("iron_chestplate", "", 1, false, ARMOR_LOWPOLY, ts, C); lowPolyArmour("iron_helmet", "", 0, false, ARMOR_LOWPOLY, ts, H);
+  lowPolyArmour("iron_leggings", "", 2, false, ARMOR_LOWPOLY, ts, G); lowPolyArmour("iron_boots", "", 3, false, ARMOR_LOWPOLY, ts, Bt);
+  lowPolyArmour("iron_chestplate", "", 1, false, ARMOR_BONES, ts, CB); lowPolyArmour("iron_leggings", "", 2, false, ARMOR_BONES, ts, GB); lowPolyArmour("iron_boots", "", 3, false, ARMOR_BONES, ts, BB);
+  auto sec = [&](const LowPolyArmour& L, int part, float y) { auto it = L.byPart.find(charPartName(part)); return it == L.byPart.end() ? vec2(0) : meshSectionAt(it->second, P.pivot[part], y); };
+  const vec2 cw = sec(C, CP_BODY, 15), cc = sec(C, CP_BODY, 19.5f), bw = sectionAt(P, CP_BODY, 15), bc = sectionAt(P, CP_BODY, 19.5f);
+  CHECK(cc.x > cw.x + 0.3f && cw.x > bw.x + 0.6f && cw.x < bw.x + 3.f && cc.x > bc.x + 0.6f && cc.x < bc.x + 3.f && cc.y > bc.y + 0.6f && cc.y < bc.y + 3.f,
+        "a chestplate shaped to the body: its waist (%.2f) under its chest (%.2f), each a little over the body's (%.2f, %.2f)", cw.x, cc.x, bw.x, bc.x);
+  std::set<int> facings;
+  if (auto it = C.byPart.find("body"); it != C.byPart.end()) {
+    const LowPolyMesh& m = it->second;
+    for (size_t q = 0; q + 3 < m.md.verts.size(); q += 4) {
+      const vec3 a = m.at(m.md.verts[q]), b = m.at(m.md.verts[q + 1]), c = m.at(m.md.verts[q + 2]);
+      vec3 n = glm::cross(b - a, c - a); if (glm::length(n) < 1e-5f || n.z > -0.4f * glm::length(n)) continue;
+      n = glm::normalize(n); facings.insert((int)std::lround(n.x * 10) * 1000 + (int)std::lround(n.y * 10) * 10 + (int)std::lround(n.z * 10));
+    }
+  }
+  CHECK(facings.size() >= 5 && facings.size() <= 40, "its front in bevelled planes, not a box's face (%zu ways they face)", facings.size());
+  const vec2 ha = sec(H, CP_HEAD, 28), hb = sectionAt(P, CP_HEAD, 28), aa = sec(C, CP_ARMR_U, 20.5f), ab = sectionAt(P, CP_ARMR_U, 20.5f);
+  CHECK(ha.x > hb.x + 0.8f && ha.x < hb.x + 2.6f && aa.x > ab.x + 0.6f && aa.x < ab.x + 2.6f, "the helmet (%.2f over the head's %.2f) and the sleeve (%.2f over the arm's %.2f) close over the body", ha.x, hb.x, aa.x, ab.x);
+  const vec2 lg = sec(G, CP_LEGR_U, 9), lb = sectionAt(P, CP_LEGR_U, 9), bt = sec(Bt, CP_LEGR_D, 2), bb = sectionAt(P, CP_LEGR_D, 2);
+  CHECK(lg.x > lb.x + 0.5f && lg.x < lb.x + 2.f && bt.x > bb.x + 0.8f && bt.x < bb.x + 2.6f && bt.x > lg.x - 0.5f, "leggings (%.2f) and boots (%.2f) over the legs (%.2f, %.2f)", lg.x, bt.x, lb.x, bb.x);
+  // on the bones: a vambrace and a greave close on a thin bone, a boot round the bony foot
+  SkinImage bs = paintDefaultSkin(); BodyShape bsh; bsh.bones = true;
+  LowPolyBody SK; buildLowPolyBody(bs, bsh, SK);
+  const vec2 va = sec(CB, CP_ARMR_D, 15.8f), vb = sectionAt(SK, CP_ARMR_D, 15.8f), ga = sec(GB, CP_LEGR_U, 9), gb = sectionAt(SK, CP_LEGR_U, 9);
+  CHECK(va.x > vb.x + 0.5f && va.x < 3.f && ga.x > gb.x + 0.5f && ga.x < 3.f, "on the bones: a vambrace (%.2f round the forearm's %.2f) and a greave (%.2f round %.2f), not a person's sleeve (%.2f)", va.x, vb.x, ga.x, gb.x, aa.x);
+  float toeB = 1e9f, toeA = 1e9f, soleA = 1e9f;
+  for (auto& v : SK.base[CP_LEGR_D].md.verts) toeB = std::min(toeB, modelPos(SK, CP_LEGR_D, SK.base[CP_LEGR_D], v).z);
+  if (auto it = BB.byPart.find("legR_d"); it != BB.byPart.end()) for (auto& v : it->second.md.verts) { vec3 p = it->second.at(v) + SK.pivot[CP_LEGR_D]; toeA = std::min(toeA, p.z); soleA = std::min(soleA, p.y); }
+  CHECK(toeA < toeB - 0.2f && toeA > toeB - 1.5f && soleA < 0.05f && soleA > -0.8f, "a boot round the bony foot: its toe at %.2f past the toes at %.2f, its sole at %.2f", toeA, toeB, soleA);
+  // dyed, trimmed and mixed pieces still show what they are
+  auto colours = [](const LowPolyArmour& L) { std::vector<u32> c; for (int y = 0; y < L.tex->h; y++) for (int x = 0; x < L.tex->w; x++) { const u8* p = L.tex->at(x, y); if (p[3] >= 128) c.push_back(voxRGBA(p[0], p[1], p[2])); } return c; };
+  LowPolyArmour red, plain, trim, mixed;
+  lowPolyArmour("leather_chestplate", "CC2020", 1, false, ARMOR_LOWPOLY, ts, red); lowPolyArmour("leather_chestplate", "", 1, false, ARMOR_LOWPOLY, ts, plain);
+  lowPolyArmour("iron_chestplate", "|trim:coast:gold", 1, false, ARMOR_LOWPOLY, ts, trim);
+  lowPolyArmour("pa:chestplate:gold;iron;gold;iron;gold;iron;gold;iron", "", 1, false, ARMOR_LOWPOLY, ts, mixed);
+  int reddish = 0, n = 0; for (u32 c : colours(red)) { n++; reddish += (c & 255) > ((c >> 8) & 255) + 40; }
+  int plainRed = 0, pn = 0; for (u32 c : colours(plain)) { pn++; plainRed += (c & 255) > ((c >> 8) & 255) + 40; }
+  CHECK(n && reddish * 2 > n && plainRed * 4 < pn, "dyed leather is its dye (%d of %d texels red; undyed %d of %d)", reddish, n, plainRed, pn);
+  const std::vector<u32> ti = colours(trim), pl = colours(C);
+  std::set<u32> tset(ti.begin(), ti.end()), pset(pl.begin(), pl.end()); int fresh = 0; for (u32 c : tset) fresh += !pset.count(c);
+  CHECK(fresh >= 3, "a trim shows on it (%d colours the plain one hasn't)", fresh);
+  int gold = 0, grey = 0; for (u32 c : colours(mixed)) { const int r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255; if (r > b + 50 && g > b + 25) gold++; else if (std::abs(r - b) < 25) grey++; }
+  CHECK(gold > 50 && grey > 50, "a mixed piece shows both its metals (%d gold texels, %d iron)", gold, grey);
+  (void)lum;
 }
 
 // villagers: the body in each one's own painted skin
@@ -600,6 +705,7 @@ int main(int argc, char** argv) {
     for (SkinImage* im : {&full, &holes}) { u8* p = im->at(x, y); p[0] = (x + y) & 1 ? 200 : 40; p[1] = 90; p[2] = 60; p[3] = 255; }
     if ((x + y) % 3 == 0) holes.at(x, y)[3] = 0;
   }
+  { TileSet ts; if (!loadBuiltinTiles(ts)) CHECK(false, "the built-in tiles load"); applyResourcePack(ts, ""); checkArmour(ts); }
   checkSkin("a full outer layer", full);
   checkSkin("an outer layer full of holes", holes, LOWPOLY_TRI_MAX);
   printf("%d passed, %d failed\n", passes, fails);

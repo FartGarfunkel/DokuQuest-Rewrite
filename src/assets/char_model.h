@@ -47,6 +47,7 @@ struct CharModel {
   std::optional<GearLook> look;                // a 3D character's look (gearRead of the skin)
   BodyShape body;
   bool lowPoly = false;                        // built as the low-poly body (assets/char_lowpoly.h)
+  bool bones = false;                          // ... as the skeleton made of bones (BodyShape::bones)
   float headScale = 1, headDrop = 0;           // the low-poly head: a little bigger, sunk so the height stays (render/char_anim charRig)
   vec2 stature{1, 1};                          // [height, breadth] of its people (gearStature) times the body shape's
   vec3 pivot[CP_COUNT];
@@ -72,7 +73,18 @@ bool charFaceMoves(const CharacterSpec& spec);
 struct ArmorSet { std::map<std::string, std::vector<const CharMesh*>> byPart; std::vector<std::unique_ptr<CharMesh>> meshes; bool pack = false; };
 // what's passed as armorMeshes' dye for a worn piece: its dye ("RRGGBB" or "") and its trim after a bar ("|trim:coast:gold")
 std::string armourWornDye(const ItemStack& s);
-const ArmorSet& armorMeshes(const std::string& itemKey, const std::string& dye, int slot, bool slim, bool look3d, const TileSet& ts);
+// fit: what the pieces are made for. ARMOR_VOXEL the voxel body (shells of voxels); ARMOR_LOWPOLY the low-poly body and
+// ARMOR_BONES the skeleton made of bones (assets/char_lowpoly.h lowPolyArmour: shaped pieces fitted to them)
+enum ArmorFit { ARMOR_VOXEL = 0, ARMOR_LOWPOLY = 1, ARMOR_BONES = 2 };
+const ArmorSet& armorMeshes(const std::string& itemKey, const std::string& dye, int slot, bool slim, bool look3d, const TileSet& ts, int fit = ARMOR_VOXEL);
+// the fit for a character's model (its look and whether it is bones)
+int armourFitOf(const CharModel& m);
+// the voxel pieces of one slot of worn armour before they are meshed (any thread, no GL): each a grid (CHAR_VPP voxels a
+// skin pixel) in its body part's frame (part = charPartName), made as armorMeshes' voxel pieces are: the pack's pictures,
+// our 3D sets or our tiles, with its dye, its trim and a mixed piece's cells. info: what it was made from
+struct WornArmourGrid { std::string part; VoxelGrid g; vec3 lo{0}; };
+struct WornArmourInfo { std::string mat, dye; bool pack = false, set3d = false; int tMain = -1; vec3 dyeC{-1}; };
+bool wornArmourGrids(const std::string& itemKey, const std::string& dyeTrim, int slot, bool slim, const TileSet& ts, std::vector<WornArmourGrid>& out, WornArmourInfo* info = nullptr);
 
 // a worn cape (game/capes.js): seg 0 = the whole cape (10 x 16 x 1 px, hung from its top edge at the origin,
 // toward +z behind the body), 1 = its top 11 rows lying under a backpack, 2 = the 5-row hem below it

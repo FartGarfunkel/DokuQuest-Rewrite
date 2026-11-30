@@ -47,15 +47,19 @@ static const CreatureModelGL* modelFor(const Creature& m) {
 static constexpr float RPX = 1.f / 16;
 
 // a mount's gear (sim/mount_gear.h) as boxes of a picture, 32 voxels to the block, kept per picture and size
-struct GearBox { VoxelMeshGL gl; vec3 n{1}; };
+struct GearBox { VoxelMeshGL gl; vec3 n{1}; mat4 lp{1}; bool lowPoly = false; };
 static const GearBox& gearBox(const std::string& tile, vec3 size) {
   static auto& cache = *new std::unordered_map<std::string, std::unique_ptr<GearBox>>();   // (never freed: GL is gone by exit)
   const ivec3 n = glm::max(ivec3(glm::round(size * 32.f)), ivec3(1));
-  const std::string key = tile + "|" + std::to_string(n.x) + "," + std::to_string(n.y) + "," + std::to_string(n.z);
+  const bool lowPoly = charLook() == 1;   // (the low-poly look: a bevelled box, assets/creature_lowpoly.h buildLowPolyBox)
+  const std::string key = tile + "|" + std::to_string(n.x) + "," + std::to_string(n.y) + "," + std::to_string(n.z) + (lowPoly ? "|lp" : "");
   auto& slot = cache[key];
   if (!slot) {
-    slot = std::make_unique<GearBox>(); slot->n = vec3(n);
-    VoxelGrid g; buildTileBox(g, n, tile); VoxelMeshData md; buildVoxelMesh(g, md); slot->gl.upload(md);
+    slot = std::make_unique<GearBox>(); slot->n = vec3(n); slot->lowPoly = lowPoly;
+    VoxelMeshData md;
+    if (lowPoly) lowPolyGearBox(tile, vec3(n) / 32.f, md, slot->lp);
+    else { VoxelGrid g; buildTileBox(g, n, tile); buildVoxelMesh(g, md); }
+    slot->gl.upload(md);
   }
   return *slot;
 }
@@ -64,6 +68,7 @@ static void drawGearBox(CreatureDraw& D, const mat4& partM, vec3 lo, vec3 hi, co
   const vec3 size = glm::max(hi - lo, vec3(0.01f));
   const GearBox& B = gearBox(tile, size);
   if (!B.gl.ready()) return;
+  if (B.lowPoly) { D.draw(B.gl, partM * glm::translate(mat4(1), (lo + hi) * 0.5f) * glm::scale(mat4(1), size * 32.f / B.n) * B.lp, L, tint); return; }
   D.draw(B.gl, partM * glm::scale(glm::translate(mat4(1), lo), size / B.n), L, tint);
 }
 
@@ -285,10 +290,10 @@ void creatureSkinFromPics(const RigModel& M, const std::vector<std::array<std::v
   const RigModel* RM = &M;
   auto& D = skinParts(false);
   const int T = 32;
-  const bool bones = creatureWearsBones(M);
+  const bool bones = creatureWearsBones(M);   // (a ghoul's face stays crisp nearest-sampled: averaged it went muddy)
   for (int pi = 0; pi < 6; pi++) {
     // the outer layer from the overlay's pictures: a texel where most of its patch is drawn, see-through elsewhere
-    if (over && pi > 0) {
+    if (over) {   // (the head's too: a stray's hood)
       auto RO = skinRects(D[pi].ov.x, D[pi].ov.y, D[pi].sz.x, D[pi].sz.y, D[pi].sz.z);
       const bool limb = pi >= 2;
       const int up = M.find(BODY_PARTS[limb ? 2 + (pi - 2) * 2 : pi].first), lo = limb ? M.find(BODY_PARTS[3 + (pi - 2) * 2].first) : up;
@@ -437,7 +442,7 @@ void drawSkinMobBody(const Creature& m, float yaw, const mat4& base0, VoxelLight
   if (body) for (int slot = 0; slot < 4; slot++) {
     const std::string& key = wear.armor[slot];
     if (key.empty() || !reg().item(key)) continue;
-    const ArmorSet& A = armorMeshes(key, "", slot, false, false, app().tiles);
+    const ArmorSet& A = armorMeshes(key, "", slot, false, false, app().tiles, armourFitOf(M));   // (fitted to the body it wears: a skeleton's to its bones)
     for (auto& [pn, list] : A.byPart) for (int i = 0; i < CP_COUNT; i++) if (pn == charPartName(i) && !gone[i]) for (const CharMesh* cm : list) VR.draw(cm->gl, R.part[i] * R.scale[i] * cm->local(), L, tint);
   }
   // Halloween: a carved pumpkin or jack-o'-lantern over the head (rolled in sim/creature.cpp tick); the jack glows
@@ -468,6 +473,54 @@ void drawSkinMobBody(const Creature& m, float yaw, const mat4& base0, VoxelLight
       VR.draw(pm.gl, glm::scale(mm, vec3(16.f)) * pm.local, p.glow ? VoxelLight{1, 1} : L, tint);
     }
   }
+}
+
+bool drawSharedBodyOnRig(const std::string& modelKey, const RigModel& RM, const std::function<mat4(int)>& frame, const std::function<bool(int)>& shown, VoxelLight L, vec4 tint, const std::string* armour) {
+  const auto spec = creatureOnSharedBody(RM, charLook()) ? creatureBodySpec(modelKey) : nullptr;
+  const CreatureModelGL* CM = spec ? creatureModel(modelKey) : nullptr;
+  if (!spec || !CM) return false;
+  const CharModel& M = charModel(*spec);
+  VoxelRenderer& VR = voxelRenderer();
+  // each rig part's frame; the arms (and what hangs from them) from the body's shoulders, a pixel further out than the rig's
+  const size_t n = RM.parts.size();
+  std::vector<mat4> pf(n);
+  const int bi = RM.find("body");
+  for (size_t i = 0; i < n; i++) {
+    pf[i] = frame((int)i);
+    for (int q = (int)i; q >= 0 && bi >= 0; q = RM.parts[q].parent) {
+      const std::string& pn = RM.parts[q].name;
+      if (pn != "armR" && pn != "armL") continue;
+      const float dx = (pn == "armR" ? 1.f : -1.f) * (4 + M.aw / 2) - RM.parts[q].pivot.x * 16;
+      pf[i] = glm::translate(mat4(1), vec3(frame(bi) * vec4(dx / 16, 0, 0, 0))) * pf[i];
+      break;
+    }
+  }
+  std::vector<u8> core(n, 0);
+  mat4 partAt[CP_COUNT]; bool on[CP_COUNT] = {};
+  for (auto& [pn, cp] : BODY_PARTS) {
+    const int ri = RM.find(pn);
+    if (ri < 0) continue;
+    core[ri] = 1;
+    if (!shown(ri)) continue;
+    mat4 pm = glm::scale(pf[ri], vec3(1.f / 16));   // (the rig counts in blocks, the body in model pixels)
+    if (cp == CP_HEAD) pm = glm::scale(glm::translate(pm, vec3(0, M.headDrop, 0)), vec3(M.headScale));
+    partAt[cp] = pm; on[cp] = true;
+    if (M.base[cp].ready()) VR.draw(M.base[cp].gl, pm * M.base[cp].local(), L, tint);
+    if (M.ovl[cp].ready() && !(armour && !armour[cp == CP_HEAD ? 0 : 1].empty() && cp <= CP_ARML_D)) VR.draw(M.ovl[cp].gl, pm * M.ovl[cp].local(), L, tint);
+  }
+  if (armour) for (int slot = 0; slot < 4; slot++) {   // what it wore, still on it (fitted to it: a skeleton's to its bones)
+    if (armour[slot].empty() || !reg().item(armour[slot])) continue;
+    const ArmorSet& A = armorMeshes(armour[slot], "", slot, false, false, app().tiles, armourFitOf(M));
+    for (auto& [pn, list] : A.byPart) for (int i = 0; i < CP_COUNT; i++) if (on[i] && pn == charPartName(i)) for (const CharMesh* cm : list) VR.draw(cm->gl, partAt[i] * cm->local(), L, tint);
+  }
+  if (const int si = RM.find("spine"); si >= 0) core[si] = 1;   // (a skeleton's spine is the body's own)
+  for (size_t i = 0; i < n && i < CM->parts.size(); i++) {      // a look's trappings, as they are (nothing glowing: dead)
+    const CreaturePartMesh& pm = *CM->parts[i];
+    const RigPart& p = RM.parts[i];
+    if (core[i] || pm.hidden || !pm.gl.ready() || p.alpha < 1 || p.glow || !shown((int)i)) continue;
+    VR.draw(pm.gl, pf[i] * pm.local, L, tint);
+  }
+  return true;
 }
 
 static void drawSkinMob(const Creature& m, const Interp& ip, World& w, const FrameCtx& f, bool& begun, vec3 jitter = vec3(0), float headTurn = 0) {
@@ -542,7 +595,7 @@ void CreatureLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
         const RigPart& p = RM->parts[i];
         const CreaturePartMesh& pm = *CM->parts[i];
         if (pm.hidden || !rigPartPosed(*m, (int)i) || !rigPartShown(*m, p) || p.alpha < 1) continue;
-        mat4 model = T0 * m->mats[i] * pm.local;
+        mat4 model = T0 * m->mats[i] * pm.localFor(m->baby);
         if (p.glow) { D.draw(pm.gl, model, {1, 1}, m->hurtTime > 0 ? tint : vec4(0)); continue; }
         D.draw(pm.gl, model, L, (p.wool || p.undercoat) && wool.a > 0 && tint.a == 0 ? wool : tint);
       }
@@ -694,10 +747,11 @@ void CreatureLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
           for (float sx : {-1.f, 1.f}) {
             const float x0 = sx > 0 ? b.max.x : b.min.x;
             if (pack == "chest") {   // a chest, 8 long, 7 high, 3 thick, its front to the outside
-              const VoxelModel& im = itemModel("chest");
-              if (!im.ready()) continue;
               const vec3 ctr(x0 + sx * 1.5f * RPX, b.max.y - 4.5f * RPX, zc + 1.5f * RPX);
               mat4 cm = glm::rotate(glm::translate(PM, ctr), sx * PI * 0.5f, vec3(0, 1, 0));
+              if (charLook() == 1) { drawGearBox(D, cm, vec3(-4, -3.5f, -1.5f) * RPX, vec3(4, 3.5f, 1.5f) * RPX, "chest", L, tint); continue; }   // (low-poly)
+              const VoxelModel& im = itemModel("chest");
+              if (!im.ready()) continue;
               D.draw(im.gl, glm::scale(cm, vec3(8, 7, 3) * RPX) * im.matrix(), L, tint);
             } else {                 // a leather pouch with a brass buckle, behind the saddle
               const float zb = zc + 1.f * RPX;

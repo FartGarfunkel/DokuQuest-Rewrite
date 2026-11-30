@@ -63,6 +63,7 @@ public:
   // shape every part whose name passes (a family of parts: every leg), each with fn
   void each(const std::function<bool(const RigPart&)>& which, const std::function<void(Part&)>& fn);
   u32 meanOf(const std::string& name, u32 fallback) const;   // a part's mean colour (it may be hidden or absent)
+  bool isShaped(int part) const;                              // shaped already (part() was called for it)
   struct Impl; std::unique_ptr<Impl> I;
 };
 
@@ -70,10 +71,16 @@ public:
 u32 shadeCol(u32 c, float k);                // darker (k < 1) or lighter
 u32 mixCol(u32 a, u32 b, float k);
 inline u32 rgbCol(int r, int g, int b) { return voxRGBA(r, g, b); }
+inline u32 glowCol(u32 c) { return (c & 0xFFFFFFu) | (u32)VOXEL_GLOW << 24; }   // a sculpted piece in this colour glows (unlit)
 
-// A species: its name (a model key; variants find it by packBase), its triangle budget, its shaper
-struct Species { const char* name; size_t budget; void (*shape)(Build&); };
+// A species: its name (a model key; variants find it by packBase), its triangle budget, its shaper; prefix: also every
+// model keyed "<name>_..." (looks that are models of their own: horse_black, cat_black); babyHead / babyLegs: a baby's
+// head this much bigger and its legs this much shorter (0: a baby is the grown model, smaller: LowPolyCreature::baby)
+// rig: only models of this rig (null: any; an imported body of another rig keeps its voxels)
+struct Species { const char* name; size_t budget; void (*shape)(Build&); bool prefix = false; float babyHead = 0, babyLegs = 0; const char* rig = nullptr; };
 void farmSpecies(std::vector<Species>& out);   // assets/creature_lowpoly_farm.cpp: pig, cow, sheep, chicken
+void quadSpecies(std::vector<Species>& out);   // assets/creature_lowpoly_quads.cpp: every other four-legged animal
+void dragonSpecies(std::vector<Species>& out); // assets/creature_lowpoly_dragons.cpp: the dragons and drakes of every element
 void smallSpecies(std::vector<Species>& out);  // assets/creature_lowpoly_small*.cpp, _sea.cpp, _crawl.cpp: birds, fish, squid, snakes, insects, bats, turtle, frog, spiders, aerwhale
 
 } // namespace dq::lpc

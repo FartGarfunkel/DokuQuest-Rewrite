@@ -24,6 +24,10 @@ using CreaturePics = std::array<std::vector<u32>, 6>;   // a part's face picture
 struct LowPolyCreature {
   std::vector<LowPolyMesh> part;   // RigModel::parts order; part space = model pixels from the part's pivot (the rig's min/max x 16)
   std::vector<u8> shaped;          // 1: built here (an empty mesh: nothing to draw); 0: not shaped, the voxel part stands
+  // a baby's proportions (its species' Species::babyHead / babyLegs; empty: a baby is the grown model, smaller): per
+  // part, part space (blocks) -> part space, applied before the posed part matrix: the head bigger, the legs shorter,
+  // the body lowered onto them so the feet stay on the ground (creatureBase still makes the whole baby small)
+  std::vector<mat4> baby;
   size_t triangles() const { size_t n = 0; for (auto& m : part) n += m.tris(); return n; }
 };
 
@@ -36,5 +40,8 @@ inline bool lowPolyCreatureFor(const RigModel& M, int look) { return look == 1 &
 // Build it (any thread, no GL). pics: per part, as creaturePartPics gives them; hidden: parts the skin puts away
 // (never shaped). False: no shaper for it.
 bool buildLowPolyCreature(const RigModel& M, const std::vector<CreaturePics>& pics, const std::vector<u8>& hidden, LowPolyCreature& out);
+// a box of gear (a saddle bag, a chest, a horse's armour) in the low-poly look: size in model pixels, centred on the
+// origin, bevelled, painted from its six pictures (like a part's; one picture on all six is fine)
+void buildLowPolyBox(const CreaturePics& pics, vec3 sizePx, LowPolyMesh& out);
 
 } // namespace dq

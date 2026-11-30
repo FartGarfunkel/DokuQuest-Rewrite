@@ -1255,7 +1255,7 @@ void drawCharacter(const CharacterSpec& spec, const CharPose& ps, const CharWear
   for (int slot = 0; slot < 4; slot++) {
     if (AR[slot].empty() || (slot == 0 && (fp || hatItem))) continue;
     if (!reg().item(AR[slot]) && AR[slot].rfind("pa:", 0) != 0) continue;
-    const ArmorSet& A = armorMeshes(AR[slot], dye[slot], slot, M.slim, L != nullptr, ts);
+    const ArmorSet& A = armorMeshes(AR[slot], dye[slot], slot, M.slim, L != nullptr, ts, armourFitOf(M));
     for (auto& [pn, list] : A.byPart) {
       auto pit = PART.find(pn);
       if (pit == PART.end() || !shows(pit->second)) continue;
@@ -1558,7 +1558,7 @@ void drawFirstPersonSleeve(const mat4& arm, VoxelLight light) {
   const CharModel& M = charModel(*spec);
   std::string dye;
   if (p.armor[1].tag.is_object() && p.armor[1].tag.contains("col") && p.armor[1].tag["col"].is_string()) { std::string c = p.armor[1].tag["col"]; dye = c.size() == 7 ? c.substr(1) : ""; }
-  const ArmorSet& A = armorMeshes(partArmorWornLook(p.armor[1]), dye, 1, M.slim, M.look.has_value(), a.tiles);
+  const ArmorSet& A = armorMeshes(partArmorWornLook(p.armor[1]), dye, 1, M.slim, M.look.has_value(), a.tiles, armourFitOf(M));   // (the low-poly look: the body arm's own sleeve)
   // the first-person arm model (assets/char_model skinArmModel): 1/16 block a skin pixel, the hand's end at y -0.34375,
   // centred on the arm in x and z; the skin's right arm runs from y 12 (hand) to 24 (shoulder) about x = pivot.x
   using PP = std::pair<const char*, int>;

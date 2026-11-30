@@ -8,6 +8,7 @@
 #include "render/gl.h"
 #include "assets/char_model.h"
 #include "assets/char_creator.h"
+#include "assets/char_lowpoly.h"
 #include "sim/creature.h"
 #include "sim/creature_rig.h"
 #include "sim/player.h"
@@ -87,6 +88,7 @@ public:
       r.tint = m.T->hasTint ? m.T->tint : vec4(0);
       r.wool = creatureWoolTint(m);
       r.glows = m.T->glows > 0;
+      for (int k = 0; k < 4; k++) r.armour[k] = m.armourPiece(k);
     };
     R.update(*s.level, s.player->realm, s.player->pos, (float)dt);
     // players' bodies
@@ -119,9 +121,24 @@ public:
     if (!R.list.empty()) {
       CreatureDraw& D = creatureDraw();
       if (D.begin(f)) {
-        for (auto& r : R.list) drawCreature(r, w, f, D, false);
+        for (auto& r : R.list) if (!onSharedBody(r)) drawCreature(r, w, f, D, false);
         D.end();
       }
+      // those that wear the shared body (a skeleton's bones, a ghoul) go limp in it, not in their rig
+      bool vb = false;
+      for (auto& r : R.list) {
+        if (!onSharedBody(r)) continue;
+        const RigModel* RM = rigModel(r.model);
+        const float k = clampv((r.t - (R.life - R.fade)) / R.fade, 0.f, 1.f);
+        const vec3 rel = f.cam.rel(glm::dvec3(r.rd.origin)) - vec3(0, k * k * 0.9f, 0);
+        if (!f.cam.frustum.sphere(rel + r.rd.centre(), 3)) continue;
+        const mat4 T0 = glm::translate(mat4(1), rel);
+        const VoxelLight L = r.glows ? VoxelLight{1, 1} : lightAt(w, r.rd.origin + r.rd.centre() + vec3(0, 0.3f, 0));
+        const vec4 tint = r.t < 0.3f ? vec4(1, 0.15f, 0.1f, 0.45f) : k > 0 ? vec4(0, 0, 0, 0.6f * k) : r.tint;
+        if (!vb) { voxelRenderer().begin(f, f.cam.viewProj); vb = true; }
+        drawSharedBodyOnRig(r.model, *RM, [&](int i) { return T0 * r.rd.partMatrix(i); }, [&](int i) { return r.rd.posed(i) && (i >= (int)r.shown.size() || r.shown[i]); }, L, tint, r.armour);
+      }
+      if (vb) voxelRenderer().end();
     }
     if (bodies.empty()) return;
     bool begun = false;
@@ -155,7 +172,7 @@ public:
     if (!D.begin(f)) return;
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
-    for (auto& r : clientRagdolls().list) drawCreature(r, s.world(), f, D, true);
+    for (auto& r : clientRagdolls().list) if (!onSharedBody(r)) drawCreature(r, s.world(), f, D, true);
     glDepthMask(GL_TRUE); glDisable(GL_BLEND);
     D.end();
   }
@@ -164,6 +181,11 @@ private:
   std::unordered_map<std::string, BodyDoll> bodies;   // by the body's cid
   Level* lastLevel = nullptr;
 
+  // does this body wear the shared body in this look (drawn by drawSharedBodyOnRig, not its rig)?
+  static bool onSharedBody(const CreatureRagdoll& r) {
+    const RigModel* RM = rigModel(r.model);
+    return RM && (int)RM->parts.size() == r.rd.parts() && creatureOnSharedBody(*RM, charLook()) && creatureBodySpec(r.model);
+  }
   void drawCreature(const CreatureRagdoll& r, World& w, const FrameCtx& f, CreatureDraw& D, bool seeThrough) {
     const RagdollSet& R = clientRagdolls();
     const RigModel* RM = rigModel(r.model);

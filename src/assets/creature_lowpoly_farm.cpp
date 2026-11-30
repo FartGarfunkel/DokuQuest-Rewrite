@@ -1,64 +1,22 @@
 // assets/creature_lowpoly_farm.cpp — the farm animals in the low-poly look (see creature_lowpoly.h): the pig, the cow,
-// the sheep and the chicken, and every look of theirs (a variant shapes the same parts; its own trappings stay voxels).
-// Profiles are along each part's box from its low end (t 0) to its high end (t 1): along z a body or head runs from its
-// front (0) to its back, along y a leg from its foot (0) up. Sizes in model pixels.
-#include "assets/creature_lowpoly_build.h"
+// the sheep and the chicken, and every look of theirs (a variant shapes the same parts; its own pieces, bells, rings,
+// mud, by what they are: assets/creature_lowpoly_kit.h). Profiles are along each part's box from its low end (t 0) to
+// its high end (t 1): along z a body or head runs from its front (0) to its back, along y a leg from its foot (0) up.
+// Sizes in model pixels.
+#include "assets/creature_lowpoly_kit.h"
 
 namespace dq::lpc {
 namespace {
 
 bool isLeg(const RigPart& p, const char* role) { return p.role == role; }
+void shapeCoats(Build& B) { B.each(isCoat, [](Part& P) { coat(P); }); }
 
-// a leg: a thigh tapering to the knee or a shank to the ankle, a hoof flaring under it
-Loft legLoft(float top, float mid, float ankle, float hoof, float hoofT, float bev) {
-  Loft L; L.axis = 1; L.bevU = L.bevV = bev; L.round = 0.6f;
-  L.keys = {{0, hoof, hoof + 0.04f}, {hoofT, hoof - 0.02f, hoof + 0.02f}, {hoofT + 0.05f, ankle, ankle + 0.04f}};
-  if (mid > 0) L.keys.push_back({0.6f, mid, mid + 0.04f});   // (mid < 0: straight from the ankle to the top)
-  L.keys.push_back({1, top, top + 0.02f});
-  return L;
-}
-Loft thighLoft(float knee, float top, float bev) {
-  Loft L; L.axis = 1; L.bevU = L.bevV = bev; L.round = 0.6f;
-  L.keys = {{0, knee, knee + 0.04f}, {0.55f, (knee + top) * 0.5f, (knee + top) * 0.5f + 0.04f}, {1, top, top + 0.02f}};
-  return L;
-}
-// a flat flap (an ear): root -> mid -> tip, its width lying along w
-void flap(Part& P, vec3 root, vec3 mid, vec3 tip, vec3 w, float wRoot, float wMid, float thick, u32 col) {
-  P.tube({{root, w, wRoot, thick, col}, {mid, w, wMid, thick * 0.9f, shadeCol(col, 0.96f)}, {tip, w, 0.12f, thick * 0.6f, shadeCol(col, 0.96f)}}, 4, true, true);
-}
-// where a point of the box lies across a face's picture (for picking an add-on's colour off the part it grows from)
-vec2 st(const Part& P, int f, vec3 p) {
-  const vec3 q = (p - P.mn) / glm::max(P.mx - P.mn, vec3(1e-3f));
-  switch (f) {
-    case 0: return {1 - q.z, 1 - q.y};
-    case 1: return {q.z, 1 - q.y};
-    case 2: return {q.x, q.z};
-    case 4: return {q.x, 1 - q.y};
-    default: return {1 - q.x, 1 - q.y};
-  }
-}
-u32 colAt(const Part& P, int f, vec3 p) { const vec2 s = st(P, f, p); return P.colour(f, clampv(s.x, 0.02f, 0.98f), clampv(s.y, 0.02f, 0.98f)); }
+} // namespace
 
-// a look's own coat, fluff or fringe (the shaggy cow's coat, the fluffy chicken's): a puffy rounded shell over its box,
-// along its longest side, in its own picture. A look's other trappings (bells, rings, horns, mud) stay voxels.
-bool isCoat(const RigPart& p) {
-  return p.name.rfind("v_coat", 0) == 0 || p.name.rfind("v_puff", 0) == 0 || p.name.rfind("v_fringe", 0) == 0;
-}
-void shapeCoats(Build& B) {
-  B.each(isCoat, [](Part& P) {
-    const vec3 n = P.mx - P.mn;
-    Loft L; L.axis = n.z >= n.x && n.z >= n.y ? 2 : n.x >= n.y ? 0 : 1;
-    const int u = L.axis == 0 ? 2 : 0, v = L.axis == 1 ? 2 : 1;
-    L.bevU = std::min(3.f, n[u] * 0.3f); L.bevV = std::min(3.f, n[v] * 0.3f); L.round = 1;
-    L.dome[0] = L.dome[1] = std::min(0.6f, n[L.axis] * 0.08f);
-    L.keys = {{0, 0.86f, 0.86f}, {0.18f, 1, 1}, {0.82f, 1, 1}, {1, 0.86f, 0.86f}};
-    P.loft(L);
-  });
-}
-
-// ------------------------------------------------------------------ pig: a barrel on short legs, a round snout, ears
-// flopping forward, a curly tail
+// ------------------------------------------------------------------ pig: a barrel on short legs growing out of it, a round
+// snout, ears flopping forward, a curly tail
 void shapePig(Build& B) {
+  dropDoubles(B);
   shapeCoats(B);
   if (Part* P = B.part("body")) {
     Loft L; L.bevU = 2.4f; L.bevV = 2.2f; L.round = 0.85f; L.dome[1] = 0.7f; L.puff = 0.35f;
@@ -84,20 +42,24 @@ void shapePig(Build& B) {
     L.keys = {{0, 0.92f, 0.9f}, {0.45f, 1, 1}, {1, 1, 1}};
     P->loft(L);
   }
-  B.each([](const RigPart& p) { return isLeg(p, "qleg"); }, [](Part& P) { P.loft(legLoft(1.0f, -1, 0.76f, 0.86f, 0.14f, 1.0f)); });
-  if (Part* P = B.part("tail")) {   // a curl, sticking out behind (laid out upright and back from the rump, the rig's rest tilt undone)
-    const u32 c = P->mean();
-    const vec3 pts[8] = {{0, 0, -0.2f}, {0, 0.5f, 0.9f}, {0.3f, 0.3f, 1.8f}, {0.5f, -0.6f, 2.0f}, {0.4f, -1.1f, 1.3f}, {0.1f, -0.6f, 0.8f}, {-0.1f, 0.1f, 1.2f}, {-0.25f, 0.35f, 1.9f}};
+  const float rise = legRise(B.M);
+  LegStyle leg; leg.top = 1; leg.ankle = 0.76f; leg.foot = 0.86f; leg.footT = 0.14f;
+  B.each([](const RigPart& p) { return isLeg(p, "qleg"); }, [&](Part& P) { lowerLeg(P, leg, P.rig().parent < 0 ? rise : 0); });
+  if (Part* P = B.part("tail")) {   // a curl standing out behind the rump (laid out upright and back from it, the rig's rest tilt undone)
+    const u32 c = shadeCol(P->mean(), 0.9f);
+    const vec3 pts[8] = {{0, 0, -0.3f}, {0, 0.7f, 1.2f}, {0.4f, 0.45f, 2.5f}, {0.7f, -0.8f, 2.8f}, {0.55f, -1.5f, 1.8f}, {0.15f, -0.85f, 1.1f}, {-0.15f, 0.15f, 1.6f}, {-0.35f, 0.5f, 2.6f}};
     const mat3 undo = mat3(glm::rotate(mat4(1), -P->rig().rest.x, vec3(1, 0, 0)));
     std::vector<Ring> R;
-    for (int i = 0; i < 8; i++) { const float r = 0.46f - 0.03f * i; R.push_back({undo * pts[i], vec3(1, 0, 0), r, r, i & 1 ? shadeCol(c, 0.95f) : c}); }
+    for (int i = 0; i < 8; i++) { const float r = 0.58f - 0.035f * i; R.push_back({undo * pts[i], vec3(1, 0, 0), r, r, i & 1 ? shadeCol(c, 0.95f) : c}); }
     P->tube(R, 4, false, true);
   }
+  shapeRest(B);
 }
 
 // ------------------------------------------------------------------ cow: a deep body with a straight back, a muzzle,
-// horns, ears out to the sides, legs with knees and hooves, an udder, a tail with a tuft
+// horns, ears out to the sides, legs with knees and hooves growing out of the body, an udder, a tail with a tuft
 void shapeCow(Build& B) {
+  dropDoubles(B);
   shapeCoats(B);
   if (Part* P = B.part("body")) {
     Loft L; L.bevU = 2.8f; L.bevV = 2.5f; L.round = 0.7f; L.dome[1] = 0.5f; L.puff = 0.35f;
@@ -126,26 +88,20 @@ void shapeCow(Build& B) {
     P->tube({{vec3(0, y0 - 0.3f, 0), vec3(0, 0, 1), 0.62f, 0.62f, c}, {vec3(s * 0.35f, y0 + H * 0.42f, 0), vec3(0, 0, 1), 0.5f, 0.5f, c},
              {vec3(s * 0.9f, y0 + H * 0.76f, -0.1f), vec3(0, 0, 1), 0.36f, 0.36f, tip}, {vec3(s * 1.0f, y0 + H * 1.03f, -0.35f), vec3(0, 0, 1), 0.08f, 0.08f, tip}}, 6, true, true);
   }
-  B.each([](const RigPart& p) { return isLeg(p, "qleg"); }, [](Part& P) { P.loft(thighLoft(0.8f, 1.0f, 1.0f)); });
-  B.each([](const RigPart& p) { return isLeg(p, "qshin"); }, [](Part& P) { P.loft(legLoft(0.8f, 0.72f, 0.76f, 0.94f, 0.15f, 1.0f)); });
-  if (Part* P = B.part("udder")) {
-    Loft L; L.bevU = 0.9f; L.bevV = 0.6f; L.round = 1;
-    L.keys = {{0, 0.82f, 0.85f, 0, 0, 1, 0.9f}, {0.3f, 1, 1, 0, 0, 1, 0.9f}, {0.7f, 1, 1, 0, 0, 1, 0.9f}, {1, 0.82f, 0.85f, 0, 0, 1, 0.9f}};
-    P->loft(L);
-    const u32 c = shadeCol(P->mean(), 0.92f);
-    const vec3 n = P->mx - P->mn, ctr = (P->mn + P->mx) * 0.5f;
-    for (float sx : {-1.f, 1.f}) for (float sz : {-1.f, 1.f}) {
-      const vec3 top(ctr.x + sx * n.x * 0.22f, P->mn.y + 0.2f, ctr.z + sz * n.z * 0.22f);
-      P->tube({{top, vec3(1, 0, 0), 0.34f, 0.34f, c}, {top - vec3(0, 1.0f, 0), vec3(1, 0, 0), 0.24f, 0.24f, c}}, 4, false, true);
-    }
-  }
+  const float rise = legRise(B.M);
+  LegStyle leg; leg.top = 1; leg.knee = 0.8f; leg.ankle = 0.76f; leg.foot = 0.94f; leg.footT = 0.15f;
+  B.each([](const RigPart& p) { return isLeg(p, "qleg"); }, [&](Part& P) { thigh(P, leg, P.rig().parent < 0 ? rise : 0); });
+  B.each([](const RigPart& p) { return isLeg(p, "qshin"); }, [&](Part& P) { lowerLeg(P, leg, 0); });
+  if (Part* P = B.part("udder")) udder(*P);
   if (Part* P = B.part("tail")) {   // a rope ending in a tuft
     Loft L; L.axis = 1; L.bevU = L.bevV = 0.45f; L.round = 1;
     L.keys = {{0, 0.45f, 0.45f}, {0.06f, 0.95f, 0.95f}, {0.18f, 1.0f, 1.0f}, {0.26f, 0.6f, 0.6f}, {1, 0.72f, 0.72f}};
     P->loft(L);
   }
+  shapeRest(B);
 }
 
+namespace {
 // ------------------------------------------------------------------ sheep: a slim body on thin legs under a puffy coat
 // of wool (a cap of it on the head, cuffs on the legs); shorn, a short undercoat close over the body
 Loft sheepBody(float bev, float puff) {
@@ -154,6 +110,7 @@ Loft sheepBody(float bev, float puff) {
   return L;
 }
 void shapeSheep(Build& B) {
+  dropDoubles(B);
   shapeCoats(B);
   if (Part* P = B.part("body")) P->loft(sheepBody(1.8f, 0));
   if (Part* P = B.part("under")) P->loft(sheepBody(2.0f, 0));
@@ -179,8 +136,10 @@ void shapeSheep(Build& B) {
       flap(*P, root, root + vec3(s * 1.9f, -0.35f, -0.3f), root + vec3(s * 3.4f, -1.0f, -0.4f), vec3(0, 0.3f, 1), 0.8f, 0.9f, 0.24f, c);
     }
   }
-  B.each([](const RigPart& p) { return isLeg(p, "qleg"); }, [](Part& P) { P.loft(thighLoft(0.62f, 0.86f, 0.8f)); });
-  B.each([](const RigPart& p) { return isLeg(p, "qshin"); }, [](Part& P) { P.loft(legLoft(0.62f, 0.6f, 0.56f, 0.7f, 0.14f, 0.8f)); });
+  const float rise = legRise(B.M);
+  LegStyle leg; leg.top = 0.86f; leg.knee = 0.62f; leg.ankle = 0.56f; leg.foot = 0.7f; leg.footT = 0.14f; leg.bev = 0.2f;
+  B.each([](const RigPart& p) { return isLeg(p, "qleg"); }, [&](Part& P) { thigh(P, leg, P.rig().parent < 0 ? rise : 0); });
+  B.each([](const RigPart& p) { return isLeg(p, "qshin"); }, [&](Part& P) { lowerLeg(P, leg, 0); });
   B.each([](const RigPart& p) { return p.name.rfind("legWool", 0) == 0 || p.name.rfind("legUnder", 0) == 0; }, [](Part& P) {
     const bool wool = P.rig().wool;
     Loft L; L.axis = 1; L.bevU = L.bevV = wool ? 1.6f : 1.2f; L.round = 1; L.puff = wool ? 0.25f : 0; L.dome[0] = wool ? 0.4f : 0;
@@ -192,11 +151,13 @@ void shapeSheep(Build& B) {
     L.keys = {{0, 0.7f, 0.8f}, {0.4f, 1, 1}, {1, 0.85f, 0.9f}};
     P->loft(L);
   }
+  shapeRest(B);
 }
 
 // ------------------------------------------------------------------ chicken: a round body rising to a tail, a head on top
 // with a beak, a comb and a wattle, folded wings, thin legs on three toes and one behind
 void shapeChicken(Build& B) {
+  dropDoubles(B);
   shapeCoats(B);
   if (Part* P = B.part("body")) {
     Loft L; L.bevU = 2.0f; L.bevV = 2.0f; L.round = 1; L.dome[0] = 0.7f; L.dome[1] = 0.35f; L.puff = 0.25f;
@@ -247,19 +208,19 @@ void shapeChicken(Build& B) {
     const vec3 tips[4] = {{-1.7f, 0.1f, -2.6f}, {0, 0.1f, -3.1f}, {1.7f, 0.1f, -2.6f}, {0, 0.15f, 1.3f}};
     for (const vec3& t : tips) P->tube({{o, vec3(1, 0, 0), 0.36f, 0.24f, c}, {t, vec3(1, 0, 0), 0.14f, 0.12f, c}}, 4, false, true);
   }
+  shapeRest(B);
 }
 } // namespace
 
-// budgets: the whole creature, every part built, in every look of it (a look's coat counts: the shaggy cow is the
-// biggest cow, the fluffy chicken the biggest chicken), about 10% over what they are now (pig 858, cow 1504 / shaggy
-// 1720, sheep 2570, chicken 980 / fluffy 1196). A sheep counts its coat and its undercoat both, though only one shows
-// at a time (about 2,000 drawn in its wool, 1,700 shorn). For scale: the low-poly character body is about 2,000 with a
-// plain skin (char_lowpoly.h LOWPOLY_TRI_BUDGET 4,200 with a full outer layer).
+// budgets: the whole creature, every part built, in every look of it (a look's own pieces count: the shaggy cow is the
+// biggest cow, the fluffy chicken the biggest chicken). A sheep counts its coat and its undercoat both, though only one
+// shows at a time. For scale: the low-poly character body is about 2,000 with a plain skin (char_lowpoly.h
+// LOWPOLY_TRI_BUDGET 4,200 with a full outer layer). Babies: a bigger head on shorter legs (LowPolyCreature::baby).
 void farmSpecies(std::vector<Species>& out) {
-  out.push_back({"pig", 950, shapePig});
-  out.push_back({"cow", 1900, shapeCow});
-  out.push_back({"sheep", 2800, shapeSheep});
-  out.push_back({"chicken", 1320, shapeChicken});
+  out.push_back({"pig", 1650, shapePig, false, 1.35f, 0.75f});
+  out.push_back({"cow", 2500, shapeCow, false, 1.3f, 0.78f});
+  out.push_back({"sheep", 3600, shapeSheep, false, 1.3f, 0.78f});
+  out.push_back({"chicken", 1400, shapeChicken, false, 1.4f, 0.8f});
 }
 
 } // namespace dq::lpc

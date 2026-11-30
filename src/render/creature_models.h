@@ -18,6 +18,11 @@ struct CreaturePartMesh {
   mat4 local{1};           // grid units -> part space (the box min..max)
   vec3 lo{0}, size{0};     // that box in part space (blocks)
   bool hidden = false;     // put away while the resource pack is on (packmobs.js `hide`) or nothing to draw
+  // a baby's proportions in the low-poly look (assets/creature_lowpoly.h LowPolyCreature::baby): draw a baby with
+  // babyLocal in place of local (its head bigger, its legs shorter); babyShape false: a baby is the grown model, smaller
+  mat4 babyLocal{1};
+  bool babyShape = false;
+  const mat4& localFor(bool baby) const { return baby && babyShape ? babyLocal : local; }
 };
 struct CreatureModelGL {
   std::string key, packSkin;   // packSkin: the pack picture used ("" = the original's tiles)
@@ -37,6 +42,9 @@ struct TileSet;
 bool creaturePartPicsFrom(const TileSet& ts, const std::string& key, std::vector<std::array<std::vector<u32>, 6>>& out, std::vector<u8>& hidden, std::vector<std::array<std::vector<u32>, 6>>* overlay = nullptr);
 // A free-standing voxel box from a tile (fauna, projectiles): size in voxels, picture per face like a part.
 void buildTileBox(VoxelGrid& g, ivec3 n, const std::string& tile, bool glow = false);
+// the same box of gear in the low-poly look (assets/creature_lowpoly.h buildLowPolyBox): size in blocks; local maps the
+// mesh's grid to the box's space, centred on its middle (blocks). tile "chest": a chest, its front on the +z side
+void lowPolyGearBox(const std::string& tile, vec3 size, VoxelMeshData& md, mat4& local);
 // A creature's head as a mob head (placed or worn): its head part and everything fixed to it (eyes, horns, fronds),
 // fitted into the unit cube standing on (0.5, 0, 0.5) and facing -z. Each entry: part index into CM->parts, matrix.
 // false: that creature has no head (a slime, a fish).
