@@ -24,6 +24,7 @@ bool handsPorted(const std::string& key);       // its hands-on port is whole (d
 const PackModel* handsPart(const std::string& name);   // a hands-on model by name (parts: "grindstone_wheel", "jukebox_arm")
 void loadStationModels(TileSet& ts);
 const StationModel* stationModel(BlockId id);   // null: drawn the game's own way
+u64 stationModelsStamp();   // a hash of the model files read (the item icons' cache is made again when they change)
 // a cube block drawn from a model leaves the cells round it open (its neighbours keep their faces toward it)
 bool stationModelOpen(BlockId id);
 // the model's top at a spot on the block (block-local x, z in 0..1; meta's facing as the mesher turns it), in blocks over its

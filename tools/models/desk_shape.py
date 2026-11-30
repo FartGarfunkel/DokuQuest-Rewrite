@@ -7,8 +7,8 @@ sp, bp = sys.argv[1], sys.argv[2]
 s = json.load(open(sp))
 wood, leg = "dark_oak_planks", "log_side"
 boxes = [
-    {"b": [0, 13, 0, 16, 15.8, 16], "side": wood, "end": wood},                                # the desk's top board
-    {"b": [0, 15.8, 0, 16, 16, 16], "side": wood, "end": "table_top"},                         # its top: the picture
+    {"b": [0, 13, 0, 16, 15.5, 16], "side": wood, "end": wood},                                # the desk's top board
+    {"b": [0, 15.5, 0, 16, 16, 16], "side": wood, "end": "table_top"},                         # its top: the picture (half a pixel thick: the item's voxels catch it)
     {"b": [1.5, 11, 1.5, 14.5, 13, 2.5], "side": wood, "end": wood},                           # the apron under it
     {"b": [1.5, 11, 13.5, 14.5, 13, 14.5], "side": wood, "end": wood},
     {"b": [1.5, 11, 2.5, 2.5, 13, 13.5], "side": wood, "end": wood},

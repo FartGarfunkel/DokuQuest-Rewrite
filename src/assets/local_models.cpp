@@ -5,6 +5,7 @@
 #include "world/world.h"
 #include "common/common.h"
 #include <atomic>
+#include <algorithm>
 #include <unordered_set>
 #include <memory>
 #include <stb_image.h>
@@ -15,6 +16,7 @@ struct Stations { std::vector<u8> has; std::unordered_map<BlockId, StationModel>
 // read on every cube the mesher draws (its neighbours' faces): a plain pointer, the old ones kept (a reload's worth each)
 std::atomic<const Stations*> g_st{nullptr};
 std::vector<std::shared_ptr<const Stations>> g_keep;
+std::atomic<u64> g_stamp{0};
 
 // the hands-on chest picture in one of our chests' own colour (its paint, the party chest's gold, the ender chest's dark): the
 // wood keeps the hands-on grain and shading, tinted to the colour of our picture's painted part (its coloured pixels, the
@@ -89,9 +91,19 @@ const PackModel* handsPart(const std::string& name) {   // a part drawn on its o
   auto it = s->models.find(name);
   return it == s->models.end() || !it->second || it->second->boxes.empty() ? nullptr : it->second.get();
 }
+u64 stationModelsStamp() { return g_stamp.load(); }
 void loadStationModels(TileSet& ts) {
   auto S = std::make_shared<Stations>();
   const fs::path dir = dataDir() / "local_models" / "hands";
+  {   // (what's read, for the icons' cache: the manifest and every model file)
+    u64 h = 1469598103934665603ull;
+    auto mix = [&](const std::vector<u8>& b) { for (u8 c : b) { h ^= c; h *= 1099511628211ull; } h ^= 0xFF; h *= 1099511628211ull; };
+    if (auto b = readBinary(dir / "stations.json")) mix(*b);
+    std::vector<fs::path> files = listDataFiles(dir / "models");
+    std::sort(files.begin(), files.end());
+    for (const fs::path& f : files) if (auto b = readBinary(f)) mix(*b);
+    g_stamp.store(h);
+  }
   if (const auto man = readJson(dir / "stations.json"); man && man->is_object()) {
     for (auto& [key, v] : man->items()) {
       const BlockId id = reg().blockId(key);

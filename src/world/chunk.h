@@ -111,7 +111,7 @@ public:
   bool dirty = false;             // unsaved changes
   bool lightReady = false;
   i64 savedAt = 0;
-  u32 sectionDirty = 0;           // bit per section needing a remesh
+  u32 edits = 0;                  // counts its blocks changing (what reads it now and then sees it change: render/env_layers.cpp)
   std::atomic<int> refs{0};       // background readers (meshing gathers on the main thread, so rarely used)
   json extra;                     // per-chunk data for systems (structures placed, etc.)
   // cells whose block a player put down (colIdx; World::placedAt): saved with the chunk ("pl", runs of indices), cleared

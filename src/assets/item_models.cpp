@@ -3,6 +3,7 @@
 #include "assets/item_build.h"
 #include "assets/item_lowpoly.h"
 #include "assets/pack_models.h"
+#include "assets/local_models.h"
 #include "assets/pottery3d.h"
 #include "assets/shield3d.h"
 #include "assets/item_lowpoly_armour.h"
@@ -523,6 +524,61 @@ std::string eatModelKey(const std::string& model, float progress) {
   return "eat" + std::to_string(n) + ":" + model;
 }
 
+// a station drawn in the world from a model of its own (assets/local_models.h: the furnaces, chests, barrels, anvils...):
+// that very model as the item, shut, its front turned toward +z (the icon's right-hand face), two voxels to its pixel, each
+// voxel the colour of its box's nearest face there
+static bool buildStationItem(const TileSet& ts, const PackModel& PM, VoxelModel& out) {
+  constexpr int K = 2;
+  if (PM.boxes.empty()) return false;
+  auto round = [](vec3 p) { return vec3(16 - p.x, p.y, 16 - p.z); };   // (its front, at z 0, turned round to +z)
+  auto corners = [&](const PackModelBox& bx, vec3& lo, vec3& hi) {
+    lo = vec3(1e9f); hi = vec3(-1e9f);
+    for (int c = 0; c < 8; c++) {
+      vec3 p(c & 1 ? bx.to.x : bx.from.x, c & 2 ? bx.to.y : bx.from.y, c & 4 ? bx.to.z : bx.from.z);
+      if (packBoxTurned(bx)) p = packBoxTurn(bx, p);
+      p = round(p); lo = glm::min(lo, p); hi = glm::max(hi, p);
+    }
+  };
+  vec3 lo(1e9f), hi(-1e9f);
+  for (auto& bx : PM.boxes) { vec3 a, b; corners(bx, a, b); lo = glm::min(lo, a); hi = glm::max(hi, b); }
+  lo = glm::floor(lo); hi = glm::ceil(hi);
+  const ivec3 n((hi - lo) * (float)K);
+  if (n.x <= 0 || n.y <= 0 || n.z <= 0 || (long)n.x * n.y * n.z > 4000000) return false;
+  VoxelGrid g(n);
+  const int S = ts.size;
+  for (auto& bx : PM.boxes) {
+    vec3 blo, bhi; corners(bx, blo, bhi);
+    const ivec3 i0 = glm::max(ivec3(0), ivec3(glm::floor((blo - lo) * (float)K))), i1 = glm::min(n - 1, ivec3(glm::ceil((bhi - lo) * (float)K)));
+    const vec3 a0 = glm::min(bx.from, bx.to), a1 = glm::max(bx.from, bx.to);
+    for (int z = i0.z; z <= i1.z; z++) for (int y = i0.y; y <= i1.y; y++) for (int x = i0.x; x <= i1.x; x++) {
+      vec3 p = round(lo + (vec3(x, y, z) + 0.5f) / (float)K);
+      if (packBoxTurned(bx)) p = packBoxUnturn(bx, p);   // into the box's own frame
+      // (a box thinner than a voxel still shows: its middle counts)
+      const float hx = a1.x - a0.x < 1.f / K ? 0.5f / K : 0.f, hy = a1.y - a0.y < 1.f / K ? 0.5f / K : 0.f, hz = a1.z - a0.z < 1.f / K ? 0.5f / K : 0.f;
+      if (p.x < a0.x - hx || p.x > a1.x + hx || p.y < a0.y - hy || p.y > a1.y + hy || p.z < a0.z - hz || p.z > a1.z + hz) continue;
+      // the nearest face that has a picture: north, south, west, east, up, down
+      const float dist[6] = {p.z - a0.z, a1.z - p.z, p.x - a0.x, a1.x - p.x, a1.y - p.y, p.y - a0.y};
+      int f = -1; for (int i = 0; i < 6; i++) if (bx.face[i].tile >= 0 && (f < 0 || dist[i] < dist[f])) f = i;
+      if (f < 0) continue;
+      const PackModelFace& fc = bx.face[f];
+      auto fr = [](float q, float l, float h) { return h - l > 1e-3f ? clampv((q - l) / (h - l), 0.f, 0.999f) : 0.5f; };
+      const float fx = fr(p.x, a0.x, a1.x), fy = fr(p.y, a0.y, a1.y), fz = fr(p.z, a0.z, a1.z);
+      float u = f <= 1 ? (f == 0 ? 1 - fx : fx) : f <= 3 ? (f == 2 ? fz : 1 - fz) : fx;
+      float v = f <= 3 ? 1 - fy : (f == 4 ? fz : 1 - fz);
+      const int rq = ((fc.rot / 90) % 4 + 4) % 4;   // (the picture turned on its face)
+      for (int r = 0; r < rq; r++) { const float t = u; u = v; v = 1 - t; }
+      const float uu = fc.uv.x + (fc.uv.z - fc.uv.x) * u, vv = fc.uv.y + (fc.uv.w - fc.uv.y) * v;
+      const u32 col = tileVoxel(ts, fc.tile, clampv((int)(uu / 16 * S), 0, S - 1), clampv((int)(vv / 16 * S), 0, S - 1));
+      if ((col >> 24) < 128) continue;
+      g.set(x, y, z, col | 0xFF000000u);
+    }
+  }
+  VoxelFrame fr; fr.voxel = 1.f / (16 * K); fr.origin = vec3(-0.5f) + lo / 16.f;
+  out.kind = VoxelModel::Block; out.depth = 0.5f;
+  finishGrid(out, g, fr, nullptr);
+  return true;
+}
+
 bool buildItemModel(const std::string& key, VoxelModel& out) {
   // the low-poly look's tools and weapons (assets/item_lowpoly.h); not while a voxel recolouring is on its way down (a loose
   // head, a cast one: their voxel models)
@@ -713,6 +769,15 @@ bool buildItemModel(const std::string& key, VoxelModel& out) {
     }
   }
   // ---- block items
+  if (def && !def->block.empty()) {   // a station drawn from a model of its own: that model, shut
+    if (const StationModel* SM = stationModel(reg().blockId(def->block))) {
+      PackModel M = SM->closed && !SM->closed->boxes.empty() ? *SM->closed : SM->model;
+      // (with the parts the world draws on their own, at rest: the grindstone's wheel, the jukebox's arm)
+      const char* part = def->block == "grindstone" ? "grindstone_wheel" : def->block == "jukebox" ? "jukebox_arm" : nullptr;
+      if (const PackModel* P = part ? handsPart(part) : nullptr) M.boxes.insert(M.boxes.end(), P->boxes.begin(), P->boxes.end());
+      if (buildStationItem(ts, M, out)) return true;
+    }
+  }
   if (def && !def->block.empty()) {
     const BlockId cb = reg().blockId(def->block);
     if (cb && reg().block(cb).render == Render::Cutout && key.find("crystal") != std::string::npos && !reg().tLeaves[cb]) {   // crystal blocks: a cluster of crystals, not a see-through cube
@@ -753,7 +818,8 @@ bool buildItemModel(const std::string& key, VoxelModel& out) {
       const BlockId rb = reg().blockId(def->block);
       const bool rod = rb && reg().tShape[rb] == ShapeKind::Rod;   // (their pictures are sheets: itemshapes.json's boxes read the wrong part)
       const bool bedLike = rb && (reg().tShape[rb] == ShapeKind::Bed || reg().block(rb).has("bed") || reg().block(rb).has("bag"));   // (a sleeping bag's own boxes are one cell of the two)
-      if ((k == "sprite" || rod || bedLike) && shapedBlockBoxes(*def, sbx)) {
+      const bool shaped = rb && k == "cube" && reg().block(rb).has("shape");   // (a table drawn in the world as its shape, not the cube it once was)
+      if ((k == "sprite" || rod || bedLike || shaped) && shapedBlockBoxes(*def, sbx)) {
         buildBoxes(ts, sbx, g, fc);
         ivec3 lo(0);
         for (auto& b : sbx) lo = glm::min(lo, ivec3(glm::floor(vec3(b.b[0], b.b[1], b.b[2]) * 2.f)));

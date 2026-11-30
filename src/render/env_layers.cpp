@@ -111,7 +111,7 @@ private:
   std::vector<u8> leafTile;
   BlockId grass = 0, mud = 0, moss = 0;
   int tileStreak = 0, tileSnow = 0;
-  struct ChunkEm { const Chunk* ptr = nullptr; double at = -1; std::vector<Emitter> em; };
+  struct ChunkEm { const Chunk* ptr = nullptr; double at = -1; u32 edits = 0; std::vector<Emitter> em; };
   std::unordered_map<ChunkKey, ChunkEm, ChunkKeyHash> emit;
   double clock = 0, ambAcc = 0;
   bool gusting = false;
@@ -165,7 +165,7 @@ void WeatherFxLayer::buildKinds() {
 
 // where a chunk's torches, fires and drips are (worked out again every second or so)
 void WeatherFxLayer::scanChunk(const World& w, const Chunk& c, ChunkEm& out) {
-  out.em.clear(); out.ptr = &c; out.at = clock;
+  out.em.clear(); out.ptr = &c; out.at = clock; out.edits = c.edits;
   auto& R = reg();
   int base = c.baseY(), leafDrips = 0;
   for (int sy = 0; sy < SECS; sy++) {
@@ -469,7 +469,9 @@ void WeatherFxLayer::emitters(GameSession& s, double dt, double step) {
       const Chunk* c = w.chunk(bd, pcx + dx, pcz + dz); if (!c) continue;
       const bool outer = std::abs(dx) > 2 || std::abs(dz) > 2;
       ChunkEm& ce = emit[c->key()];
-      if ((ce.ptr != c && (!outer || rescans > 0)) || (clock - ce.at > (outer ? 4.0 : 1.5) && rescans > 0)) { if (ce.ptr == c || outer) rescans--; scanChunk(w, *c, ce); }
+      // (and at once when a block of it changed near you: a torch, a grindstone, a jukebox just set down shows its flame,
+      //  wheel or arm straight away)
+      if ((ce.ptr != c && (!outer || rescans > 0)) || ((clock - ce.at > (outer ? 4.0 : 1.5) || (!outer && ce.edits != c->edits)) && rescans > 0)) { if (ce.ptr == c || outer) rescans--; scanChunk(w, *c, ce); }
       if (ce.ptr != c) continue;
       for (const Emitter& e : ce.em) {
         float x = c->cx * 16.f + e.x, z = c->cz * 16.f + e.z, y = e.y;
