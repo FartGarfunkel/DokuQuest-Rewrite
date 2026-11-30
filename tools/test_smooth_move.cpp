@@ -257,9 +257,56 @@ static int floors(const std::string& folder, float ax, float az, int r, ThreadPo
   return 0;
 }
 
+// ---- a saved world's caves: jumping up at their walls, every way, from every floor; where the body ends up in the land ----
+static int jumps(const std::string& folder, float ax, float ay, float az, int r, ThreadPool& pool, EventBus& bus) {
+  auto lv = Level::open(folder, &pool, &bus);
+  if (!lv) { printf("not a world: %s\n", folder.c_str()); return 1; }
+  World& w = lv->world();
+  if (!loadAround(w, vec3(ax, ay, az), r / 16 + 2)) { printf("the land did not load\n"); return 1; }
+  int spots = 0, bad = 0, grabbed = 0;
+  if (const char* tj = getenv("DQ_TRACE_JUMP")) {   // "x y z yaw": that one jump, tick by tick
+    float x, y, z, yaw; if (sscanf(tj, "%f %f %f %f", &x, &y, &z, &yaw) != 4) return 1;
+    Player* P = spawnAt(*lv, vec3(x, y + 0.05f, z), yaw);
+    for (int t = 0; t < 10; t++) { PlayerInput in; P->move(w, in, 1 / 60.f, MoveOpts{}); }
+    for (int t = 0; t < 150; t++) {
+      PlayerInput in; in.mz = -1; in.jump = true; P->move(w, in, 1 / 60.f, MoveOpts{});
+      const float m = landField(w, P->pos.x, P->pos.y + 0.9f, P->pos.z), hd = landField(w, P->pos.x, P->pos.y + 1.7f, P->pos.z), f = landField(w, P->pos.x, P->pos.y + 0.3f, P->pos.z);
+      printf("%3d pos %.3f %.3f %.3f vel %.2f %.2f %.2f gnd %d wall %d ceil %d hang %d crawl %d | field feet %.2f mid %.2f head %.2f top %.2f under %.2f\n", t, P->pos.x, P->pos.y, P->pos.z, P->vel.x, P->vel.y, P->vel.z,
+             (int)P->onGround, (int)P->hitWall, (int)P->hitCeiling, (int)(bool)P->hang, (int)P->crawling, f, m, hd, landSurfaceBelow(w, P->pos.x, P->pos.y + 1.f, P->pos.z, 3) - P->pos.y, landSurfaceAbove(w, P->pos.x, P->pos.y + 0.05f, P->pos.z, 3) - P->pos.y);
+    }
+    return 0;
+  }
+  for (float z = az - r; z <= az + r; z += 2.f) for (float x = ax - r; x <= ax + r; x += 2.f) for (float y = ay + 16; y > ay - 16; y -= 1.f) {
+    const float g = landSurfaceBelow(w, x, y, z, 1.f);
+    if (!(g > -INFINITY) || g < y - 1.f) continue;
+    if (!landHeadroom(w, x, g, z, PLAYER_H) || collides(w, x - 0.3, g + 0.05, z - 0.3, x + 0.3, g + 1.8, z + 0.3)) continue;
+    if (reg().tLiquid[w.getBlock((int)std::floor(x), (int)std::floor(g + 0.5f), (int)std::floor(z))]) continue;
+    spots++;
+    for (int d = 0; d < 8; d++) {
+      const float yaw = d * 0.7853982f;
+      Player* P = spawnAt(*lv, vec3(x, g + 0.05f, z), yaw);
+      for (int t = 0; t < 10; t++) { PlayerInput in; P->move(w, in, 1 / 60.f, MoveOpts{}); }
+      float worst = 0, worstFeet = 0; vec3 at(0); bool hung = false; int deepT = 0;
+      for (int t = 0; t < 150; t++) {
+        PlayerInput in; in.mz = -1; in.jump = true; P->move(w, in, 1 / 60.f, MoveOpts{});
+        hung = hung || P->hang || P->climb;
+        const float m = -landField(w, P->pos.x, P->pos.y + 0.9f, P->pos.z), f = -landField(w, P->pos.x, P->pos.y + 0.3f, P->pos.z);
+        if (m > 0.2f || f > 0.3f) deepT++;
+        if (m > worst) { worst = m; at = P->pos; }
+        worstFeet = std::max(worstFeet, f);
+      }
+      if (hung) grabbed++;
+      if (deepT > 3) { bad++; if (bad <= 30) printf("  in the land: from %.2f %.2f %.2f yaw %.2f: %d ticks, middle %.2f deep at %.2f %.2f %.2f (feet %.2f) hung %d crawl %d end %.2f %.2f %.2f\n", x, g, z, yaw, deepT, worst, at.x, at.y, at.z, worstFeet, (int)hung, (int)P->crawling, P->pos.x, P->pos.y, P->pos.z); }
+    }
+    y = g - 1.8f;   // (on down to the next floor under this one)
+  }
+  printf("%d floors, %d jumps ended in the land, %d grabbed a ledge\n", spots, bad, grabbed);
+  return 0;
+}
+
 int main(int argc, char** argv) {
   std::string ud = (fs::temp_directory_path() / "dq-test-smooth-move").string(), surveyDir;
-  float ax = 0, az = 0; int r = 32; bool tr = false, lad = false, flo = false; vec3 tAt(0); float tYaw = 0; int tTicks = 60;
+  float ax = 0, az = 0, ay = 0; int r = 32; bool tr = false, lad = false, flo = false, jmp = false; vec3 tAt(0); float tYaw = 0; int tTicks = 60;
   for (int i = 1; i < argc; i++) {
     const std::string a = argv[i];
     if (a == "--userdir" && i + 1 < argc) ud = argv[++i];
@@ -269,6 +316,7 @@ int main(int argc, char** argv) {
     else if (a == "--ticks" && i + 1 < argc) tTicks = std::stoi(argv[++i]);
     else if (a == "--ladders") lad = true;
     else if (a == "--floors") flo = true;
+    else if (a == "--jumps" && i + 1 < argc) { jmp = true; ay = std::stof(argv[++i]); }
     else if (a == "--r" && i + 1 < argc) r = std::stoi(argv[++i]);
   }
   std::error_code ec;
@@ -278,6 +326,7 @@ int main(int argc, char** argv) {
   ThreadPool pool{4}; EventBus bus;
   if (!surveyDir.empty() && lad) return ladders(surveyDir, ax, az, r, pool, bus);
   if (!surveyDir.empty() && flo) return floors(surveyDir, ax, az, r, pool, bus);
+  if (!surveyDir.empty() && jmp) return jumps(surveyDir, ax, ay, az, r, pool, bus);
   if (!surveyDir.empty() && tr) return trace(surveyDir, tAt, tYaw, tTicks, pool, bus);
   if (!surveyDir.empty()) return survey(surveyDir, ax, az, r, pool, bus);
 
@@ -544,6 +593,57 @@ int main(int argc, char** argv) {
     }
     check(S && top > B + 5.5f && onWall > 5 && worstOff < 0.45f,
           strFormat("a spider climbs a rock face of land after you, on its surface (up to %.2f of 6; %d ticks on the face, at most %.2f off it)", S ? top - B : -1.f, onWall, worstOff));
+  }
+  printf("[jumping up at a ledge of land]\n");
+  {   // a cave's floor, a ledge of land ahead (its lip rounded or sharp), a roof over it or none; run and jump at it: up
+      // onto it, never in the land on the way
+    int bad = 0, tried = 0, topped = 0;
+    for (int roof = 0; roof < 2; roof++) for (int round = 0; round < 2; round++) for (float H : {1.2f, 1.5f, 1.8f, 2.2f}) for (float yaw : {0.f, 0.45f}) {
+      build([&](float, float y, float z) {
+        float ledge = std::max(z + 2.f, y - (4.f + H));
+        if (round) { const float qz = z + 2.f + 0.6f, qy = y - (4.f + H) + 0.6f; if (qz > 0 && qy > 0) ledge = std::hypot(qz, qy) - 0.6f; }
+        float d = std::min(y - 4.f, ledge);
+        if (roof) d = std::min(d, (4.f + H + 2.6f) - y);
+        return d;
+      });
+      Player* P = spawnAt(*sl, vec3(4.5f, B + 4.05f, 2.5f), yaw);
+      int deep = 0; float worst = 0, sideW = 0;
+      for (float t = 0; t < 4.f; t += 1 / 60.f) {
+        PlayerInput in; if (P->pos.z > -3.f && t < 3.f) { in = fwd; in.jump = true; }   // (on top: let go)
+        P->move(w, in, 1 / 60.f, MoveOpts{});
+        // (its sides: how far its corners are in the land, over its knees; a graze of a fifth of a block is no matter)
+        float side = 0;
+        for (int c = 0; c < 4; c++) for (float hy : {0.5f, 0.9f, 1.4f}) side = std::max(side, -landField(w, P->pos.x + ((c & 1) ? 1 : -1) * (P->w - 0.05f), P->pos.y + hy, P->pos.z + ((c & 2) ? 1 : -1) * (P->w - 0.05f)));
+        if (side > 0.2f) { deep++; sideW = std::max(sideW, side); }   // (pulled up over a lip on the slant, a corner brushes it a moment)
+        worst = std::max(worst, -landField(w, P->pos.x, P->pos.y + 0.9f, P->pos.z));
+      }
+      tried++;
+      const bool up = P->pos.z < -2.3f && P->onGround && std::fabs(P->pos.y - (B + 4 + H)) < 0.3f;
+      if (up) topped++;
+      if (deep > 6 || worst > 0.15f) { bad++; printf("     roof %d round %d H %.1f yaw %.2f: %d ticks a side in the land (%.2f; its middle %.2f), now %.2f %.2f %.2f\n", roof, round, H, yaw, deep, sideW, worst, P->pos.x, P->pos.y - B, P->pos.z); }
+      if (!up) printf("     roof %d round %d H %.1f yaw %.2f: not up (now %.2f %.2f %.2f ground %d)\n", roof, round, H, yaw, P->pos.x, P->pos.y - B, P->pos.z, (int)P->onGround);
+    }
+    check(bad == 0, strFormat("jumping up at a ledge of land in a cave or out, never in the land (%d of %d were)", bad, tried));
+    check(topped == tried, strFormat("...and up onto it (%d of %d)", topped, tried));
+  }
+  {   // a cave narrowing ahead: its floor rising and its roof coming down to meet it. Walking or jumping on into it you stop
+      // where it gets too low for you, never wedged on in with your head in the roof (the floor lifted you into it)
+    auto flo = [](float z) { return 4.f + 0.3f * std::max(0.f, 1.f - z); };
+    auto rf = [](float z) { return 7.f - 0.4f * std::max(0.f, 1.f - z); };
+    build([&](float, float y, float z) { return std::min(y - flo(z), rf(z) - y); });
+    int bad = 0;
+    for (int jump = 0; jump < 2; jump++) for (float yaw : {0.f, 0.3f, -0.3f}) {
+      Player* P = spawnAt(*sl, vec3(4.5f, B + 4.05f, 3.5f), yaw);
+      PlayerInput in = fwd; in.jump = jump;
+      float head = 0, mid = 0;
+      for (float t = 0; t < 3.f; t += 1 / 60.f) {
+        P->move(w, in, 1 / 60.f, MoveOpts{});
+        head = std::max(head, -landField(w, P->pos.x, P->pos.y + P->h - 0.1f, P->pos.z));
+        mid = std::max(mid, -landField(w, P->pos.x, P->pos.y + 0.9f, P->pos.z));
+      }
+      if (head > 0.2f || mid > 0.05f) { bad++; printf("     %s yaw %.2f: head %.2f into the roof, middle %.2f, now z %.2f (room there %.2f)\n", jump ? "jumping" : "walking", yaw, head, mid, P->pos.z, rf(P->pos.z) - flo(P->pos.z)); }
+    }
+    check(bad == 0, strFormat("walking or jumping into a cave that narrows, you stop where it's too low, not wedged in its roof (%d of 6 were)", bad));
   }
   sl->close();
   printf("\n%d passed, %d failed\n", passes, fails);

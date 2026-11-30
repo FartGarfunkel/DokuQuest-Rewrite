@@ -263,6 +263,22 @@ LandHit landResolve(const World& w, double& x, double& y, double& z, double hw, 
       return field(w, (float)(fromX + (tx - fromX) / l * look), (float)(base + look * 1.2 + 0.02), (float)(fromZ + (tz - fromZ) / l * look)) < -WALL_IN;
     });
   }
+  // A gap too low for the body ahead: the land's top there and its underside over that leave it less room than its height
+  // (and less than it has where it is): a wall, as a block's gap is. Walking up a slope under a roof coming down, the floor
+  // lifted it on into the roof, the roof could not push it down off the floor, and it was wedged in the land to its chest.
+  // (Out of a tight spot, toward more room, it goes as it likes)
+  if (x != fromX || z != fromZ) {
+    const double c0 = landSurfaceAbove(w, (float)x, (float)y + 0.05f, (float)z, (float)h + 1.f);
+    if (c0 < y + h + std::max(step, 0.05) + 0.05) {
+      auto room = [&](double tx, double tz) {
+        const float t = topAt(tx, tz);
+        const double fl = t > -INFINITY ? (double)t : y;
+        return (double)landSurfaceAbove(w, (float)tx, (float)fl + 0.05f, (float)tz, (float)h + 1.f) - fl;
+      };
+      const double here = room(fromX, fromZ);
+      wall([&](double tx, double tz) { const double q = room(tx, tz); return q < h - 0.02 && q < here - 1e-3; });
+    }
+  }
   const float top = topAt(x, z);
   if (top > -INFINITY) {
     if (top >= y - 1e-4 && !(rising && top < y + 0.02)) { y = top; r.floor = true; }
