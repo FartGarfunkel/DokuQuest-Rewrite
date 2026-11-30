@@ -35,9 +35,10 @@ struct CharMesh {
   bool ready() const { return gl.ready(); }
 };
 
-// skins.js skinFace: the face that moves. The lid is the cheek row drawn up over the eye row (a blink, and shut in sleep);
+// skins.js skinFace: the face that moves. The lid is the skin over each eye drawn down over it (a blink, and shut in sleep):
+// wherever the skin's eyes are (assets/skin.h findSkinEyes: one to three rows, on either layer), else the cheek row over the eye row;
 // villagers (and anyone whose skin has one) also get a mouth that opens while they talk. Thin voxel slabs just off the face.
-struct CharFace { CharMesh lid, mouth; float seed = 0, period = 4; bool has = false; };
+struct CharFace { CharMesh lid, lidHalf, mouth; float seed = 0, period = 4; bool has = false; };   // (lidHalf: its top half, the blink coming down)
 
 struct CharModel {
   u64 hash = 0;

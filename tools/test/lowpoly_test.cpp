@@ -307,6 +307,46 @@ static void checkHeadPieces() {
   }
 }
 
+static int cdistTest(const u8* a, const u8* b) { return std::abs(a[0] - b[0]) + std::abs(a[1] - b[1]) + std::abs(a[2] - b[2]); }
+// the blink finds each skin's eyes: where they are, how tall, on which layer, and the lid's colour
+static std::string eyeCols(const SkinEyes& E, int r) { std::string o; for (int i = 0; i < 8; i++) if (E.eye[r][i]) o += char('0' + i); return o; }
+static void checkEyes() {
+  printf("eyes for the blink\n");
+  auto put = [](SkinImage& s, int x, int y, const u8* c) { u8* p = s.at(x, y); p[0] = c[0]; p[1] = c[1]; p[2] = c[2]; p[3] = 255; };
+  // the default skin: one row of eyes (white and blue), a nose and a mouth under them, brown hair over them
+  const SkinImage d = paintDefaultSkin();
+  SkinEyes E = findSkinEyes(d);
+  CHECK(E.found && E.top == 3 && E.rows == 1 && eyeCols(E, 0) == "1256" && !E.front, "the default skin's eyes: row %d, %d tall, columns %s", E.top, E.rows, E.found ? eyeCols(E, 0).c_str() : "-");
+  CHECK(cdistTest(E.lid[1], d.at(9, 10)) < 30, "its lid is the skin over the eye");
+  // a hat over it and a white beard under it (the owner's look): still the eye row
+  SkinImage hb = d;
+  const u8 HAT[3] = {110, 70, 40}, WH[3] = {235, 235, 235};
+  for (int x = 8; x < 16; x++) { for (int y = 8; y < 11; y++) put(hb, x, y, HAT); for (int y = 13; y < 16; y++) put(hb, x, y, WH); }
+  for (int x = 8; x < 16; x++) for (int y = 0; y < 8; y++) put(hb, x, y, HAT);
+  E = findSkinEyes(hb);
+  CHECK(E.found && E.top == 3 && E.rows == 1 && eyeCols(E, 0) == "1256", "under a hat, over a beard: row %d, %d tall", E.top, E.rows);
+  // big eyes drawn low (two rows), under a fringe row close to the skin's colour: the eyes, and the lid the skin's colour
+  SkinImage k = d;
+  const u8 SK[3] = {252, 208, 194}, HA[3] = {226, 170, 169}, EY[3] = {125, 100, 106}, IR[3] = {206, 219, 212};
+  for (int x = 8; x < 16; x++) { for (int y = 0; y < 8; y++) put(k, x, y, HA); for (int y = 8; y < 16; y++) put(k, x, y, SK); put(k, x, 11, HA); }
+  for (int x : {8, 15}) for (int y = 8; y < 16; y++) put(k, x, y, HA);
+  for (int x : {9, 10, 13, 14}) { put(k, x, 12, EY); put(k, x, 13, IR); }
+  for (int y = 28; y < 32; y++) for (int x = 40; x < 56; x++) put(k, x, y, SK);
+  E = findSkinEyes(k);
+  CHECK(E.found && E.top == 4 && E.rows == 2 && eyeCols(E, 0) == "1256" && eyeCols(E, 1) == "1256", "big eyes under a fringe: row %d, %d tall", E.top, E.rows);
+  CHECK(E.found && cdistTest(E.lid[1], SK) < 30, "their lid is the skin, not the fringe over them");
+  // eyes drawn on the outer layer over a plain face: found, the lid in front of that layer
+  SkinImage o = d;
+  for (int x = 8; x < 16; x++) put(o, x, 11, d.at(8 + 3, 11));
+  for (int x : {1, 2, 5, 6}) put(o, 40 + x, 11, d.at(8 + x, 11));
+  E = findSkinEyes(o);
+  CHECK(E.found && E.top == 3 && E.front, "eyes on the outer layer: row %d, in front %d", E.top, (int)E.front);
+  // a face with nothing on it: no eyes
+  SkinImage b = d;
+  for (int x = 8; x < 16; x++) for (int y = 8; y < 16; y++) put(b, x, y, d.at(12, 14));
+  CHECK(!findSkinEyes(b).found, "a blank face has no eyes to blink");
+}
+
 int main(int argc, char** argv) {
   std::string ud = (fs::temp_directory_path() / "dq-test-lowpoly").string();
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) ud = argv[++i];
@@ -320,6 +360,7 @@ int main(int argc, char** argv) {
   checkCreatures();
   checkVillagers();
   checkHeadPieces();
+  checkEyes();
   {   // a slim skin worn as "#classic" (the editor saved it with Classic chosen) keeps its slim arms: as classic arms its
       // empty strips were drawn, black stripes down each arm (Kait's). "#slim" on a classic skin is still the wearer's
     std::error_code ec; fs::create_directories(skinsDir(), ec);

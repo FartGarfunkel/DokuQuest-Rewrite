@@ -165,16 +165,40 @@ void buildFace(const SkinImage& s, const std::string& ref, CharModel& m) {
   }
   auto covered = [&](int c, int row) { return s.at(40 + c, 8 + row)[3] >= 100; };
   const vec3 pivot(0, 24, 0);
-  VoxelGrid g(ivec3(16, 2, 1));
-  for (int gi = 0; gi < 16; gi++) {
-    int c = 7 - gi / 2;   // the face's column, counted from the viewer's left (the character's right is +x)
-    if (covered(c, eye)) continue;
-    const u8* q = col(c, std::min(eye + 1, 7));
-    for (int gj = 0; gj < 2; gj++) g.set(gi, gj, 0, voxRGBA(q[0], q[1], q[2]));
-  }
-  if (g.count()) {
-    VoxelMeshData md; buildVoxelMesh(g, md);
-    upload(m.face.lid, md, vec3(-4, 32 - eye - 1, -4.5f) - pivot);
+  // on the low-poly body the face is lit as its planes are (from where you stand): the lid and mouth too, else a shut
+  // eye shows darker than the face round it (the world's face shade of a front face, 0.65)
+  auto faceLit = [&](VoxelMeshData& md) { if (m.lowPoly) for (auto& v : md.verts) v.nao = (u8)(VOXEL_FACE_FLAT | 3 << 3); };
+  if (const SkinEyes E = findSkinEyes(s); E.found) {
+    // the skin's own eyes: a lid over each eye pixel, all its rows, the skin over the eye's colour; two voxels deep, the
+    // front one in front of the outer layer where the eye is drawn on it. The half lid: the top half of those rows
+    const int H = E.rows * 2;
+    for (int half = 0; half < 2; half++) {
+      VoxelGrid g(ivec3(16, H, 2));
+      for (int r = 0; r < E.rows; r++) for (int gi = 0; gi < 16; gi++) {
+        const int c = 7 - gi / 2;   // the face's column, counted from the viewer's left (the character's right is +x)
+        const u8 k = E.eye[r][c];
+        if (!k) continue;
+        for (int sub = 0; sub < 2; sub++) {
+          if (half && r * 2 + sub >= E.rows) continue;
+          g.set(gi, H - 1 - (r * 2 + sub), k == 2 ? 0 : 1, voxRGBA(E.lid[c][0], E.lid[c][1], E.lid[c][2]));
+        }
+      }
+      if (!g.count()) continue;
+      VoxelMeshData md; buildVoxelMesh(g, md); faceLit(md);
+      upload(half ? m.face.lidHalf : m.face.lid, md, vec3(-4, 32 - E.top - E.rows, -5.f) - pivot);
+    }
+  } else {   // no eyes found: the cheek row drawn up over the eye row (skins.js)
+    VoxelGrid g(ivec3(16, 2, 1));
+    for (int gi = 0; gi < 16; gi++) {
+      int c = 7 - gi / 2;   // the face's column, counted from the viewer's left (the character's right is +x)
+      if (covered(c, eye)) continue;
+      const u8* q = col(c, std::min(eye + 1, 7));
+      for (int gj = 0; gj < 2; gj++) g.set(gi, gj, 0, voxRGBA(q[0], q[1], q[2]));
+    }
+    if (g.count()) {
+      VoxelMeshData md; buildVoxelMesh(g, md); faceLit(md);
+      upload(m.face.lid, md, vec3(-4, 32 - eye - 1, -4.5f) - pivot);
+    }
   }
   if (mouth >= 0) {
     int w = (mxb - mxa) * 2;
@@ -187,7 +211,7 @@ void buildFace(const SkinImage& s, const std::string& ref, CharModel& m) {
       for (int gj = 0; gj < 3; gj++) mg.set(gi, gj, 0, mc);
     }
     if (mg.count()) {
-      VoxelMeshData md; buildVoxelMesh(mg, md);
+      VoxelMeshData md; buildVoxelMesh(mg, md); faceLit(md);
       upload(m.face.mouth, md, vec3(4 - mxb, 32 - 8 + 6 - mouth, -4.5f) - pivot + vec3(0, 0, 0));
     }
   }

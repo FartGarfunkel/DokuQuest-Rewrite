@@ -66,6 +66,16 @@ void skinFromLegacy(u8* px64x64);                      // a 64x32 picture in the
 // the average colour of a part's front (for the first-person arm etc.), 0 if none
 u32 skinAverage(const SkinImage& s, int x, int y, int w, int h);
 
+// The face read from a skin. Its skin's colour: the commonest across the eye rows, unless the bare hands show another the
+// lower face shares (a face drawn low under a fringe). False when the hands said nothing.
+bool skinTone(const SkinImage& s, u8 out[3]);
+// Where its eyes are, for the blink: rows of the face (0 = the crown's row) under the hair and over the nose, a pair of
+// eyes mirrored across it in the face's inner columns, not the hair's colours (brows, a fringe); up to three rows tall.
+// eye[row - top][column]: columns of the picture's face (x 8..15 -> 0..7). lid: the colour per column that closes over
+// them, the skin above the eye (else the skin's colour). front: eyes drawn on the outer layer (the lid goes in front of it).
+struct SkinEyes { bool found = false, front = false; int top = 0, rows = 0; u8 eye[3][8] = {}; u8 lid[8][3] = {}; };   // (eye: 1 on the face, 2 on the outer layer)
+SkinEyes findSkinEyes(const SkinImage& s);
+
 fs::path skinsDir();                                   // userDir()/skins
 std::vector<std::string> listSkins();                  // *.png file names there
 // "name.png#slim" -> ("name.png", "slim")

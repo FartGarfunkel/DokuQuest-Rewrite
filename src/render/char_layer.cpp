@@ -1154,7 +1154,11 @@ void drawCharFace(const CharModel& M, const CharPose& ps, const mat4& head, Voxe
   if (!F.has || ps.deathT > 0) return;
   VoxelRenderer& VR = voxelRenderer();
   float t = ps.time, ph = std::fmod(t + F.seed, F.period);
-  if (ps.sleep || ph < 0.13f || (ph > 1.6f && ph < 1.7f && F.period > 4.5f)) VR.draw(F.lid.gl, head * F.lid.local(), light, tint);   // a blink (now and then a double one)
+  // a blink (now and then a double one): the lid comes down halfway, shut, halfway up again; asleep, shut
+  auto blink = [&](float a, float b) -> int { if (ph < a || ph >= b) return 0; const float u = (ph - a) / (b - a); return u < 0.3f || u >= 0.75f ? 1 : 2; };
+  int lid = ps.sleep ? 2 : std::max(blink(0.f, 0.13f), F.period > 4.5f ? blink(1.6f, 1.7f) : 0);
+  if (lid == 1 && !F.lidHalf.ready()) lid = 2;
+  if (lid) { const CharMesh& L = lid == 2 ? F.lid : F.lidHalf; VR.draw(L.gl, head * L.local(), light, tint); }
   // the mouth: talking; a gasp when hit; chewing; open to drink; puffing on a long run
   bool open = ps.talk && std::sin(t * 13 + F.seed * 3) + std::sin(t * 7.7f) * 0.7f > 0.25f;
   if (ps.hurt > 0 && ps.hurt < 0.35f) open = true;
