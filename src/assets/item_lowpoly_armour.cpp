@@ -137,12 +137,54 @@ void fillCracks(VoxelTexture& T) {
   }
 }
 
+// a pair of leggings' hem: their pictures leave the shin to the boots (a few stray texels, a dark band where the boots'
+// tops would cover it); worn, the boots or the legs fill it in, but on its own that's a ragged edge. The legs' rows from the
+// bottom up are left out while they're less covered than the legs' rows higher up, or far darker than the legs (a third
+// of the way up at most)
+void trimHem(VoxelTexture& T) {
+  const int K = ARMOUR_K;
+  auto lum = [](const u8* p) { return 0.3f * p[0] + 0.59f * p[1] + 0.11f * p[2]; };
+  for (int leg : {4, 5}) {
+    const SkinPartDef& d = skinParts(false)[leg];
+    const auto R = skinRects(d.uv.x, d.uv.y, d.sz.x, d.sz.y, d.sz.z);
+    const int rows = d.sz.y * K;
+    auto at = [&](int f, int tx, int ty) -> u8* {
+      const int x = R[f].x * K + tx, y = R[f].y * K + ty;
+      return x >= 0 && y >= 0 && x < T.w && y < T.h ? T.px.data() + ((size_t)y * T.w + x) * 4 : nullptr;
+    };
+    // the legs' own shade: the middle of their covered texels
+    std::vector<float> ls;
+    for (int f : {0, 1, 4, 5}) for (int ty = 0; ty < rows; ty++) for (int tx = 0; tx < R[f].w * K; tx++) if (u8* p = at(f, tx, ty); p && p[3] >= 128) ls.push_back(lum(p));
+    if (ls.size() < 8) continue;
+    std::nth_element(ls.begin(), ls.begin() + ls.size() / 2, ls.end());
+    const float mid = ls[ls.size() / 2];
+    // (a row partly covered: against the legs' own rows higher up, so a mail of holes isn't cut away)
+    auto cover = [&](int ty, float* mean) {
+      int n = 0, on = 0; float sum = 0;
+      for (int f : {0, 1, 4, 5}) for (int tx = 0; tx < R[f].w * K; tx++) if (u8* p = at(f, tx, ty)) { n++; if (p[3] >= 128) { on++; sum += lum(p); } }
+      if (mean) *mean = on ? sum / on : 0.f;
+      return n ? (float)on / n : 0.f;
+    };
+    std::vector<float> cv; for (int ty = 0; ty < rows * 2 / 3; ty++) cv.push_back(cover(ty, nullptr));
+    std::nth_element(cv.begin(), cv.begin() + cv.size() / 2, cv.end());
+    const float typical = cv[cv.size() / 2];
+    for (int ty = rows - 1; ty >= rows / 3; ty--) {
+      float mean = 0;
+      const float c = cover(ty, &mean);
+      const bool partly = c < typical * 0.85f, dark = c > 0 && mean < mid * 0.66f;
+      if (!partly && !dark) break;   // (a whole row of its own shade: the hem from here up)
+      for (int f : {0, 1, 4, 5}) for (int tx = 0; tx < R[f].w * K; tx++) if (u8* p = at(f, tx, ty)) p[3] = 0;
+    }
+  }
+}
+
 bool buildPiece(const std::string& wornKey, const std::string& dyeTrim, int slot, const TileSet& ts, VoxelModel& out) {
   std::vector<WornArmourGrid> grids;
   if (!wornArmourGrids(wornKey, dyeTrim, slot, false, ts, grids) || grids.empty()) return false;
   auto pic = armourPicture(grids, false);
   fillCracks(*pic);
   if (slot == 1) cutNeck(*pic);
+  if (slot == 2) trimHem(*pic);
   LowPolyArmour L; lowPolyArmourShells(pic, slot, false, ARMOR_LOWPOLY, true, L);
   if (slot == 1) { L.byPart.erase("armR_d"); L.byPart.erase("armL_d"); }   // (its shoulder guards, not its sleeves)
   // as worn, the body taken out of it, turned round to face you (+z, the front of an item)

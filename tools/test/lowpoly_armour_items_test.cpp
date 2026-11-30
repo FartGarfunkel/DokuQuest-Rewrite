@@ -7,6 +7,7 @@
 // No GL. Run: ./build/test_lowpoly_armour_items [--userdir dir] (exit code = failures)
 #include "assets/item_lowpoly_armour.h"
 #include "assets/char_lowpoly.h"
+#include "assets/skin.h"
 #include "assets/shield3d.h"
 #include "assets/tileset.h"
 #include "core/registry.h"
@@ -215,7 +216,18 @@ static void checkPaint(const TileSet& ts) {
     for (int y = 0; y < W.tex->h; y++) for (int x = 0; x < W.tex->w; x++) {
       const u8* a = m.data.tex->at(x, y); const u8* b = W.tex->at(x, y);
       if (b[3] < 128) { filled += a[3] >= 128; continue; }
-      n++; same += (a[3] >= 128 && a[0] == b[0] && a[1] == b[1] && a[2] == b[2]) || (slot == 1 && a[3] < 128 && y >= 16 * ARMOUR_K && y < 20 * ARMOUR_K && x >= 20 * ARMOUR_K && x < 28 * ARMOUR_K);
+      // (a leggings' hem left out on its own: the legs' sides, their lower two thirds: item_lowpoly_armour.cpp trimHem)
+      auto hem = [&] {
+        if (slot != 2) return false;
+        for (int leg : {4, 5}) {
+          const SkinPartDef& d = skinParts(false)[leg];
+          const auto R = skinRects(d.uv.x, d.uv.y, d.sz.x, d.sz.y, d.sz.z);
+          for (int f : {0, 1, 4, 5}) if (x >= R[f].x * ARMOUR_K && x < (R[f].x + R[f].w) * ARMOUR_K && y >= (R[f].y + d.sz.y / 3) * ARMOUR_K && y < (R[f].y + R[f].h) * ARMOUR_K) return true;
+        }
+        return false;
+      };
+      n++; same += (a[3] >= 128 && a[0] == b[0] && a[1] == b[1] && a[2] == b[2]) || (slot == 1 && a[3] < 128 && y >= 16 * ARMOUR_K && y < 20 * ARMOUR_K && x >= 20 * ARMOUR_K && x < 28 * ARMOUR_K)
+              || (a[3] < 128 && hem());
     }
     return std::make_pair(same, n);
   };
