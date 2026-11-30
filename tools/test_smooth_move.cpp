@@ -264,6 +264,27 @@ static int jumps(const std::string& folder, float ax, float ay, float az, int r,
   World& w = lv->world();
   if (!loadAround(w, vec3(ax, ay, az), r / 16 + 2)) { printf("the land did not load\n"); return 1; }
   int spots = 0, bad = 0, grabbed = 0;
+  if (const char* bk = getenv("DQ_GAPS_UNDER")) {   // "key[,key...]": each of those blocks round here, and the land under it
+    std::vector<BlockId> ids; { std::string all = bk; size_t a = 0; while (a <= all.size()) { size_t b = all.find(',', a); if (b == std::string::npos) b = all.size(); if (BlockId id = reg().blockId(all.substr(a, b - a))) ids.push_back(id); a = b + 1; } }
+    int n = 0, gapN = 0; std::map<std::string, int> openBelow;
+    for (int z = (int)az - r; z <= (int)az + r; z++) for (int x = (int)ax - r; x <= (int)ax + r; x++) for (int y = (int)ay - 40; y < (int)ay + 40; y++) {
+      const BlockId id = w.getBlock(x, y, z);
+      if (std::find(ids.begin(), ids.end(), id) == ids.end()) continue;
+      n++;
+      const i8 below = w.getDens(x, y - 1, z), own = w.getDens(x, y, z);
+      const float top = landSurfaceBelow(w, x + 0.5f, y + 0.5f, z + 0.5f, 3), dtop = landDrawnTopBelow(w, x + 0.5f, y + 0.5f, z + 0.5f, 3);
+      const BlockId bid = w.getBlock(x, y - 1, z);
+      if (!landInside(below)) openBelow[reg().block(bid).key + (below == LAND_CUBE ? " (cube)" : "")]++;
+      if (getenv("DQ_GAP_CORNERS") && y - std::max(top, dtop) > 0.15f) {
+        float c[4]; for (int q = 0; q < 4; q++) c[q] = landDrawnTopBelow(w, x + (q & 1 ? 0.96f : 0.04f), y + 0.5f, z + (q & 2 ? 0.96f : 0.04f), 3) - y;
+        printf("    corners %.2f %.2f %.2f %.2f middle %.2f\n", c[0], c[1], c[2], c[3], dtop - y);
+      }
+      if (y - std::max(top, dtop) > 0.15f) { gapN++; if (gapN <= 25) printf("  %s at %d %d %d: gap %.2f (blend top %.2f drawn %.2f) below %s dens %d own dens %d\n", reg().block(id).key.c_str(), x, y, z, y - std::max(top, dtop), top - y, dtop - y, reg().block(bid).key.c_str(), (int)below, (int)own); }
+    }
+    printf("%d found, %d with a gap over 0.15 under them\n", n, gapN);
+    for (auto& [k, c] : openBelow) printf("  not land under it: %s x%d\n", k.c_str(), c);
+    return 0;
+  }
   if (const char* tj = getenv("DQ_TRACE_JUMP")) {   // "x y z yaw": that one jump, tick by tick
     float x, y, z, yaw; if (sscanf(tj, "%f %f %f %f", &x, &y, &z, &yaw) != 4) return 1;
     Player* P = spawnAt(*lv, vec3(x, y + 0.05f, z), yaw);

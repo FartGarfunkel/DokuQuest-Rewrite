@@ -214,6 +214,7 @@ void faceCorners(const MeshCtx& c, int x, int y, int z, int f, FaceCorners& fc) 
 // ---------------------------------------------------------------- gathering (main thread)
 std::vector<ivec3>& meshHiddenBlocks() { static std::vector<ivec3> v; return v; }
 
+namespace { static int surfaceGrower(BlockId id); }   // (below: what grows out of whatever surface it is on)
 bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
   constexpr int N = MeshInput::N;
   Chunk* center = w.chunk(k.dim, k.cx, k.cz);
@@ -309,6 +310,20 @@ bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
         if (nx < -1 || nx > 16 || nz < -1 || nz > 16 || ny < MeshInput::Y0 || ny > 16) continue;
         if (R.tLiquid[in.ids[MeshInput::idx(nx, ny, nz)]]) { in.dens[i] = full; break; }
       }
+    }
+    // A block standing on the land (a sculk sensor, a chest, a slab or a stair; not a cube, which the land meets as it is,
+    // nor what is set down onto the land's top already: plants, covers, small loose things, whatever was placed by hand):
+    // the land under it fills its cell, so the land's top meets the block's foot. Rounded off under it on a slope or a
+    // hump, the land had left it standing in the air with its underside showing.
+    for (int y = MeshInput::Y0 + 1; y <= 16; y++) for (int z = -1; z <= 16; z++) for (int x = -1; x <= 16; x++) {
+      const int i = MeshInput::idx(x, y, z), j = MeshInput::idx(x, y - 1, z);
+      const BlockId id = in.ids[i];
+      if (!id || R.tLiquid[id] || R.tRender[id] == (u8)Render::None || in.dens[i] == LAND_CUBE || landInside(in.dens[i])) continue;
+      if (!landInside(in.dens[j]) || in.dens[j] <= full) continue;
+      if (R.tRender[id] == (u8)Render::Cross || R.tRender[id] == (u8)Render::Torch || R.tShape[id] == ShapeKind::Ladder || bhas(id, BF::Hangs) || bhas(id, BF::Attached)) continue;
+      if (landSeated(id) || landPaintCover(id, in.meta[i]) || surfaceGrower(id)) continue;
+      bool rec = false; for (auto& [k, r] : in.recs) if (k == i) { rec = true; break; }
+      if (!rec) in.dens[j] = full;
     }
   }
   // a part sharing a cell with a solid main block (a trapdoor behind a chest): that cell holds no light of its own, so
@@ -1020,6 +1035,44 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
     const float fa = std::clamp(landDecode(a), -1.f, 1.f), fb = std::clamp(landDecode(b), -1.f, 1.f);
     return -0.5f + fa / (fa - fb);
   };
+  // the land's top AS DRAWN under (px, pz) (section blocks) at or below yTop, `depth` down; -INFINITY if none: the surface
+  // net's own faces (render/land_mesh.cpp; as sim/land_physics.cpp landDrawnTopBelow finds it). Where the stored distances
+  // are rough the drawn top lies a good way off the blend between the columns' middles (landTop)
+  auto drawnTop = [&](float px, float pz, float yTop, float depth) -> float {
+    auto D = [&](int ax, int ay, int az) -> i8 {
+      if (ay < MeshInput::Y0 || ay > 16) return LAND_OPEN;
+      return in.dens[MeshInput::idx(std::clamp(ax, -1, 16), ay, std::clamp(az, -1, 16))];
+    };
+    const int cx = (int)std::floor(px), cz = (int)std::floor(pz);
+    float best = -INFINITY;
+    auto tri = [&](const float* a, const float* b, const float* cc, int ax, bool landLower) {
+      const float d = (b[2] - cc[2]) * (a[0] - cc[0]) + (cc[0] - b[0]) * (a[2] - cc[2]);
+      if (std::fabs(d) < 1e-9f) return;
+      const float u = ((b[2] - cc[2]) * (px - cc[0]) + (cc[0] - b[0]) * (pz - cc[2])) / d, v = ((cc[2] - a[2]) * (px - cc[0]) + (a[0] - cc[0]) * (pz - cc[2])) / d;
+      if (u < -1e-4f || v < -1e-4f || u + v > 1 + 1e-4f) return;
+      const float e1[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, e2[3] = {cc[0] - a[0], cc[1] - a[1], cc[2] - a[2]};
+      float n[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
+      if ((n[ax] > 0) != landLower) { n[0] = -n[0]; n[1] = -n[1]; n[2] = -n[2]; }
+      if (!(n[1] > 1e-6f)) return;
+      const float yy = u * a[1] + v * b[1] + (1 - u - v) * cc[1];
+      if (yy <= yTop && yy >= yTop - depth && yy > best) best = yy;
+    };
+    for (int yy = (int)std::floor(yTop) + 1; yy >= (int)std::floor(yTop - depth) - 1; yy--) for (int z = cz - 1; z <= cz + 1; z++) for (int x = cx - 1; x <= cx + 1; x++) {
+      const i8 a = D(x, yy, z);
+      for (int ax = 0; ax < 3; ax++) {
+        const i8 b = D(x + (ax == 0), yy + (ax == 1), z + (ax == 2));
+        if (a == LAND_CUBE || b == LAND_CUBE || landInside(a) == landInside(b)) continue;
+        float q[4][3]; bool ok = true;
+        for (int k = 0; k < 4 && ok; k++) {
+          const int i = k & 1, j = (k >> 1) & 1;
+          ok = landDualVertex(D, ax == 0 ? x : x - 1 + i, ax == 1 ? yy : (ax == 0 ? yy - 1 + i : yy - 1 + j), ax == 2 ? z : z - 1 + j, q[k]);
+        }
+        if (!ok) continue;
+        tri(q[0], q[1], q[3], ax, landInside(a)); tri(q[0], q[3], q[2], ax, landInside(a));
+      }
+    }
+    return best;
+  };
   auto placeAfter = [&](int x, int y, int z, size_t n0, size_t n1, size_t n2) {
     std::vector<ChunkVertex>* lists[3] = {&out.opaque, &out.cutout, &out.trans};
     const size_t from[3] = {n0, n1, n2};
@@ -1111,7 +1164,8 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       }
       // the land's top in column (ax, az) over the foot's floor: in its row, or where the land rises past the cell's middle
       // (found in the row over) or falls under its floor (the row under); NaN if no land runs there
-      auto colTop = [&](int ax, int az) { for (int dy : {0, 1, -1}) { const float t = landTop(ax, yb + dy, az); if (!std::isnan(t)) return t + dy; } return (float)NAN; };
+      // (and two rows under: the column beside it on a steep slope, where a solid thing's downhill corner stands)
+      auto colTop = [&](int ax, int az) { for (int dy : {0, 1, -1, -2}) { const float t = landTop(ax, yb + dy, az); if (!std::isnan(t)) return t + dy; } return (float)NAN; };
       const float own = colTop(x, z);
       if (std::isnan(own)) return;
       auto topAt = [&](int ax, int az) { const float t = colTop(ax, az); return std::isnan(t) ? own : t; };
@@ -1132,7 +1186,27 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
         }
         return ws > 0 ? s / ws : own;
       };
-      const float offMid = landUnder(x + 0.5f, z + 0.5f);   // (where a solid thing stands)
+      // where a solid thing stands: on the lowest of the land under it (its corners and middle), so on a slope its downhill
+      // side is on the ground; its uphill side goes into the land, half a block under the middle at most. (Set by the
+      // land under its middle only, a sculk sensor on a slope stood out over the land falling away, its underside showing)
+      float offMid = landUnder(x + 0.5f, z + 0.5f);
+      if (rigid) {
+        vec2 lo(1e9f), hi(-1e9f);
+        for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
+          const ChunkVertex& v = (*lists[l])[i];
+          const vec2 p((float)(v.a & 16383u) / 256.f - 16.f, (float)(v.b & 16383u) / 256.f - 16.f);
+          lo = glm::min(lo, p); hi = glm::max(hi, p);
+        }
+        if (lo.x <= hi.x) {
+          lo = glm::max(lo + 0.04f, vec2(x, z)); hi = glm::min(hi - 0.04f, vec2(x + 1, z + 1));
+          // (the land as drawn there: under a corner it can lie a third of a block under the blend between the columns)
+          auto under = [&](float qx, float qz) { const float t = drawnTop(qx, qz, yb + offMid + 0.7f, 1.4f); return t > -INFINITY ? t - yb : landUnder(qx, qz); };
+          const float mid = under((lo.x + hi.x) * 0.5f, (lo.y + hi.y) * 0.5f);
+          float low = mid;
+          for (int q = 0; q < 4; q++) low = std::min(low, under(q & 1 ? hi.x : lo.x, q & 2 ? hi.y : lo.y));
+          offMid = std::max(low, mid - 0.5f);
+        }
+      }
       auto enc = [](float p) { return (u32)std::clamp((int)std::lround((p + 16.f) * 256.f), 0, 16383); };
       for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
         ChunkVertex& v = (*lists[l])[i];
