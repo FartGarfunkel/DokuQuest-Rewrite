@@ -13,6 +13,7 @@
 #include "ui/world_canvas.h"
 #include "ui/theme.h"
 #include "sim/ench_work.h"
+#include "assets/local_models.h"
 #include "sim/anvil_work.h"
 #include "sim/enchanting.h"
 #include "sim/player.h"
@@ -68,9 +69,47 @@ public:
   // the offers' tablets as they're drawn (eased toward hover / the rite)
   float lift[3] = {0, 0, 0};
   std::vector<ivec3> shelves; ivec3 shelvesAt{INT32_MIN}; double shelvesT = -10;
+  // the hands-on tables about you with something laid on them: their offers float over them in the world (no screen:
+  // sim/ench_work.h enchCardPos; an empty hand aimed at one enchants with it), the one you look at lifted
+  struct WorldTable { ivec3 at; bool plain = true; double ritualAt = -1; };
+  std::vector<WorldTable> worldTables; double worldScanT = 0;
+  ivec3 hoverAt{INT32_MIN}; int hoverK = -1;
+  void updateWorldTables(GameSession& s, double dt) {
+    World& w = s.world(); Player& p = *s.player;
+    if (!s.app.settings.handsStations) { worldTables.clear(); return; }
+    if ((worldScanT -= dt) <= 0) {
+      worldScanT = 0.5;
+      std::vector<WorldTable> found;
+      const ivec3 c(ifloor(p.pos.x), ifloor(p.pos.y), ifloor(p.pos.z));
+      const BlockId et = reg().blockId("enchanting_table");
+      for (int y = -3; y <= 3; y++) for (int z = -8; z <= 8; z++) for (int x = -8; x <= 8; x++) {
+        const ivec3 q = c + ivec3(x, y, z);
+        const BlockId b = w.getBlock(q.x, q.y, q.z);
+        if (!b || b != et || !stationModel(b) || enchWorkItems(w, q)[0].empty()) continue;
+        WorldTable t; t.at = q;
+        for (const WorldTable& o : worldTables) if (o.at == q) t = o;   // (what it was: its rite under way)
+        found.push_back(t);
+      }
+      worldTables.swap(found);
+    }
+    const vec3 eye = p.pos + vec3(0, p.eye, 0), dir = lookVector(p.yaw, p.pitch);
+    hoverAt = ivec3(INT32_MIN); hoverK = -1; float bt = 6.f;
+    for (WorldTable& t : worldTables) {
+      const std::vector<ItemStack> v = enchWorkItems(w, t.at);
+      const bool plain = v[0].empty() || !v[0].tag.is_object() || !v[0].tag.contains("en") || v[0].tag["en"].empty();
+      if (t.plain && !plain && !v[0].empty()) t.ritualAt = s.frame.time;   // (just enchanted: the burst of glyphs)
+      t.plain = plain;
+      float tt; const int k = enchCardHit(t.at, eye, dir, &tt);
+      if (k >= 0 && tt < bt) { bt = tt; hoverAt = t.at; hoverK = k; }
+    }
+  }
   void update(GameSession& s, double dt) override {
+    if (s.player) updateWorldTables(s, dt);
     EnchantView ev;
-    if (!s.player || !cinematicEnchantView(ev)) { for (float& l : lift) l = 0; return; }
+    if (!s.player || !cinematicEnchantView(ev)) {
+      for (int k = 0; k < 3; k++) lift[k] += (((hoverK == k) ? 1.f : 0.f) - lift[k]) * std::min(1.f, (float)dt * 10);
+      return;
+    }
     for (int k = 0; k < 3; k++) lift[k] += ((ev.hover == k ? 1.f : 0.f) - lift[k]) * std::min(1.f, (float)dt * 10);
     const double now = s.frame.time;
     if (ev.at != shelvesAt || now - shelvesT > 1.0) {   // (the shelves round the table: the glyphs come from them)
@@ -88,10 +127,16 @@ public:
     if (!s.player) return;
     EnchantView ev; AnvilView av;
     const bool en = cinematicEnchantView(ev), an = cinematicAnvilView(av);
-    if (!en && !an) return;
+    if (!en && !an && worldTables.empty()) return;
     ContentDraw& cd = contentDraw();
     if (!cd.begin(f, f.cam.viewProj)) return;
     if (en) drawEnchant(s, f, cd, ev);
+    else for (const WorldTable& t : worldTables) {   // (the hands-on tables: their offers over them, where you are)
+      EnchantView wv; wv.at = t.at; wv.world = true; wv.hover = hoverAt == t.at ? hoverK : -1;
+      wv.ritualT = t.ritualAt < 0 ? -1 : f.time - t.ritualAt; wv.pick = -1;
+      if (wv.ritualT > 1.6) wv.ritualT = -1;
+      drawEnchant(s, f, cd, wv);
+    }
     if (an) drawAnvil(s, f, cd, av);
     cd.end();
   }
@@ -101,11 +146,13 @@ public:
     std::array<EnchOffer, 3> offers{};
     const bool has = enchWorkOffers(w, ev.at, p, offers);
     const std::vector<ItemStack> v = enchWorkItems(w, ev.at);
-    const double clock = cinematicClock();
+    const double clock = ev.world ? f.time : cinematicClock();
     const vec3 itemAt = vec3(ev.at) + vec3(0.5f, 0.75f + 0.42f, 0.5f);
     const CanvasPic gs = glyphStrip();
-    // the glyphs from the shelves into the book (EnchantFx): a few in the air from each, always
-    {
+    const vec3 eye = p.pos + vec3(0, p.eye, 0);
+    // the glyphs from the shelves into the book (EnchantFx): a few in the air from each, always (the hands-on table's own
+    // drift in as particles: render/magic_fx.cpp)
+    if (!ev.world) {
       const vec3 book = vec3(ev.at) + vec3(0.5f, 1.15f, 0.5f);
       for (size_t i = 0; i < shelves.size(); i++) for (int k = 0; k < 2; k++) {
         const float ph = (float)std::fmod(clock * 0.55 + i * 0.37 + k * 0.5, 1.0);
@@ -119,10 +166,11 @@ public:
         billboard(cd, f, gs.tex, at, sz, sz, vec4(0.78f, 0.62f, 1.f, 1), vec4(letter / 26.f, 0, (letter + 1) / 26.f, 1));
       }
     }
-    if (!has) return;
-    // the rite: the chosen tablet drawn down into the item (RITUAL_PEAK 0.5), the others dropping away; then a burst
     const double rt = ev.ritualT;
-    for (int k = 0; k < 3; k++) {
+    if (!has && !(ev.world && rt >= 0)) return;
+    // the rite: the chosen tablet drawn down into the item (RITUAL_PEAK 0.5), the others dropping away; then a burst
+    // (in the world the offers are gone once it's enchanted: the burst alone, from the item)
+    for (int k = 0; k < 3 && has; k++) {
       const EnchOffer& o = offers[k];
       const bool can = p.creative() || (p.level >= o.level && v[1].id == "lapis_lazuli" && v[1].n >= o.cost);
       const bool hot = ev.hover == k && rt < 0;
@@ -142,8 +190,9 @@ public:
         ui::drawItem(dl, ItemStack("lapis_lazuli", 1), ImVec2(S.x * 0.6f, S.y - 100), 64, can ? 1.f : 0.5f, false);
         text(dl, ui::F_BIG, -64, ImVec2(S.x * 0.6f + 70, S.y - 96), IM_COL32(140, 180, 255, 255), std::to_string(o.cost));
       });
-      vec3 c = cinematicOfferPos(ev.at, ev.viewYaw, k, clock) + vec3(0, 0.06f * lift[k], 0);
-      float sc = 1.f + 0.18f * lift[k];
+      const float lk = ev.world && ev.hover < 0 ? 0.f : lift[k];
+      vec3 c = (ev.world ? enchCardPos(ev.at, eye, k) + vec3(0, 0.02f * std::sin((float)clock * 1.3f + k * 2.1f), 0) : cinematicOfferPos(ev.at, ev.viewYaw, k, clock)) + vec3(0, 0.06f * lk, 0);
+      float sc = 1.f + 0.18f * lk;
       vec4 tint = vec4(1);
       if (rt >= 0) {
         if (k == ev.pick) { const float u = (float)std::min(1.0, rt / 0.5); c = c + (itemAt - c) * (u * u); sc *= 1 - u * 0.85f; if (rt > 0.5) continue; }
@@ -152,8 +201,9 @@ public:
       if (hot) tint = vec4(1.15f, 1.1f, 1.15f, 1);
       billboard(cd, f, pic.tex, c, 0.4f * sc, 0.32f * sc, tint);
     }
-    if (rt >= 0.5 && rt < 1.5) {   // the burst: glyphs flung out from the item
-      const float u = (float)((rt - 0.5) / 1.0);
+    const double rb = ev.world ? rt + 0.5 : rt;   // (in the world it bursts at once)
+    if (rb >= 0.5 && rb < 1.5) {   // the burst: glyphs flung out from the item
+      const float u = (float)((rb - 0.5) / 1.0);
       for (int i = 0; i < 24; i++) {
         const float a = i * 0.2618f + (float)rt, r = 0.15f + u * 0.9f;
         const vec3 at = itemAt + vec3(std::cos(a) * r, 0.25f * std::sin(i * 1.7f) + u * 0.4f, std::sin(a) * r);

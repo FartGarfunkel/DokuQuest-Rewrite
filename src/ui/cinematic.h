@@ -98,7 +98,7 @@ bool cinematicAimPoint(vec3& p);
 // what the enchanting and anvil scenes show in the world (render/station_cards.cpp draws it; the scenes pick by it)
 vec3 cinematicOfferPos(ivec3 at, float viewYaw, int k, double clock);   // offer k's tablet (0 left, 1 the middle, 2 right)
 double cinematicClock();
-struct EnchantView { ivec3 at{0}; float viewYaw = 0; int hover = -1; double ritualT = -1; int pick = 0; };
+struct EnchantView { ivec3 at{0}; float viewYaw = 0; int hover = -1; double ritualT = -1; int pick = 0; bool world = false; };   // world: a hands-on table's offers in the world (no scene: sim/ench_work.h)
 bool cinematicEnchantView(EnchantView& v);
 struct AnvilView { ivec3 at{0}; float viewYaw = 0; int hover = -1; double denyT = -1, forgeT = -1; };
 bool cinematicAnvilView(AnvilView& v);

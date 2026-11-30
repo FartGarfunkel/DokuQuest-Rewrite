@@ -307,7 +307,7 @@ public:
     if (b.key == "enchanting_table") {
       // the hands-on table (worked by hand: sim/controller.cpp): what's held is laid in; an empty hand with something on it
       // brings up the offers over it
-      if (s.app.settings.handsStations && stationModel(s.world().getBlock(at.x, at.y, at.z)) && (!s.player->held().empty() || enchWorkItems(s.world(), at)[0].empty())) return true;
+      if (s.app.settings.handsStations && stationModel(s.world().getBlock(at.x, at.y, at.z))) return true;   // (its offers float over it in the world: no screen)
       s.app.pushScreen(cine ? makeCinematicEnchantScreen(at) : makeEnchantScreen(at)); return false;
     }
     if (b.key == "brewing_stand") {
@@ -505,10 +505,12 @@ void MagicLayer::ambient(double dt) {
     a.yaw += dy * std::min(1.f, fdt * 3);
     a.open = clampv(a.open + (near ? fdt * 1.5f : -fdt * 1.2f), 0.f, 1.f);
     a.flip -= fdt;
-    if (a.open > 0.8f && a.flip <= 0) { a.flip = 0.6f + frand() * 2.2f; a.leaf = 0; if (frand() < 0.5f && s.app.audio) s.app.audio->playAt("book_page", vec3(T) + vec3(0.5f, 1, 0.5f), 8); }
+    // (the hands-on table has no book: the thing laid on it floats there, its offers over it; no pages turn)
+    const bool noBook = s.app.settings.handsStations && stationModel(w.getBlock(T.x, T.y, T.z));
+    if (!noBook && a.open > 0.8f && a.flip <= 0) { a.flip = 0.6f + frand() * 2.2f; a.leaf = 0; if (frand() < 0.5f && s.app.audio) s.app.audio->playAt("book_page", vec3(T) + vec3(0.5f, 1, 0.5f), 8); }
     if (a.leaf >= 0) { a.leaf += fdt * 2.4f; if (a.leaf >= 1) a.leaf = -1; }
-    // glyphs drift in from the shelves
-    if (near && d2 < 36 && chance(6)) {
+    // glyphs drift in from the shelves (more of them to the hands-on table, to what floats over it)
+    if (near && d2 < 36 && chance(noBook ? 16 : 6)) {
       if ((a.shelfT -= 1) <= 0 || a.shelves.empty()) {
         a.shelfT = 40; a.shelves.clear();
         BlockId shelf = reg().blockId("bookshelf");
@@ -565,6 +567,7 @@ void MagicLayer::drawBooks(const FrameCtx& f) {
   const float HALF_W = 6 / 16.f, LEN = 10 / 16.f, COVER_T = 1 / 64.f, PAGE_T = 1.5f / 32;
   auto boxM = [](const mat4& frame, vec3 lo, vec3 hi, vec3 n) { return glm::scale(glm::translate(frame, lo), (hi - lo) / n); };
   for (auto& T : tables) {
+    if (s.app.settings.handsStations && stationModel(w.getBlock(T.x, T.y, T.z))) continue;   // (the hands-on table: no book)
     // the hands-on table: the book floats over its model's top (it was left out while its pages still turned, heard
     // and not seen); the old table: over its slab top. Where the table was set down in its cell (world/placement.h)
     float top = 0.75f;

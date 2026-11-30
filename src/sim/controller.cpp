@@ -906,6 +906,13 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
     const float maxT = hit ? glm::distance(eye, hit->point) + 0.05f : 5.f;
     ivec3 tab;
     if (worktableResultAlong(w, eye, dir, maxT, p.yaw, tab) && worktableCraft(lv, p, w, tab)) { swingArm(); return; }
+    // an offer floating over a hands-on enchanting table, aimed at: enchanted with it (sim/ench_work.h; no screen)
+    int card = -1;
+    if (handsStations && enchCardAlong(w, eye, dir, maxT, tab, card)) {
+      const std::string why = enchWorkApply(lv, p, w, tab, card);
+      if (!why.empty()) toastMsg(why); else swingArm();
+      return;
+    }
   }
   // an attachment aimed at (a lever beside a ladder, a trapdoor behind a chest): it's the part that's used (sim/attach_play.h)
   if (!fromOff && !repeat && hit && hit->part >= 0 && !te && !(p.sneaking && def && !def->block.empty()) && useAttachment(lv, p, w, *hit, held.empty() ? nullptr : &held)) { swingArm(); return; }
@@ -985,11 +992,13 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
     if (handsJukeboxUse(lv, p, w, *hit, held)) swingArm();
     return;
   }
-  // Hands-on Stations: the enchanting table: the item into its socket, lapis into its reservoir; an empty hand takes the lapis
-  // back (with something on it, the offers come up: render/magic_fx.cpp)
+  // Hands-on Stations: the enchanting table: the item over it, lapis on it; an empty hand takes the item back, then the
+  // lapis (its offers float over it while something's there: render/station_cards.cpp)
   if (!fromOff && !repeat && hit && !te && handsStations && !p.sneaking && R.block(hit->id).key == "enchanting_table") {
     if (!held.empty()) { if (enchWorkPut(lv, p, w, hit->block, held)) swingArm(); return; }
-    if (enchWorkItems(w, hit->block)[0].empty()) { if (enchWorkTake(lv, p, w, hit->block, 1)) swingArm(); return; }
+    // an empty hand on the table: what's over it back, then the lapis (the offers float over it: aimed at, above)
+    if (enchWorkTake(lv, p, w, hit->block, enchWorkItems(w, hit->block)[0].empty() ? 1 : 0)) swingArm();
+    return;
   }
   // Hands-on Stations: the grindstone (sim/hands.h): what's held is held to the wheel while use is held
   if (!fromOff && hit && !te && handsStations && !p.sneaking && R.block(hit->id).str("station") == "grindstone") {
