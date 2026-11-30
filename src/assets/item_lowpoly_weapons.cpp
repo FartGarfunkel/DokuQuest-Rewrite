@@ -38,7 +38,9 @@ void sword(Ctx& C, float L, float bw, float guard, float gripTo = 0.25f) {
     auto gsec = [](float a, float d) { return ngon(6, a, d, PI / 6); };
     std::vector<vec3> p = {diag(gu + 0.024f, -guard), diag(gu + 0.018f, -guard * 0.82f), diag(gu + 0.006f, -guard * 0.45f), diag(gu, 0),
                            diag(gu + 0.006f, guard * 0.45f), diag(gu + 0.018f, guard * 0.82f), diag(gu + 0.024f, guard)};
-    std::vector<std::vector<vec2>> s = {gsec(0.03f, 0.044f), gsec(0.032f, 0.048f), gsec(0.03f, 0.046f), gsec(0.04f, 0.058f), gsec(0.03f, 0.046f), gsec(0.032f, 0.048f), gsec(0.03f, 0.044f)};
+    const float gk = clampv(bw / 0.15f, 0.6f, 1.25f);   // (a knife's guard is a small one)
+    std::vector<std::vector<vec2>> s = {gsec(0.03f * gk, 0.044f * gk), gsec(0.032f * gk, 0.048f * gk), gsec(0.03f * gk, 0.046f * gk), gsec(0.04f * gk, 0.058f * gk),
+                                        gsec(0.03f * gk, 0.046f * gk), gsec(0.032f * gk, 0.048f * gk), gsec(0.03f * gk, 0.044f * gk)};
     pathLoft(K, p, s, {gt, gp, gp, gp, gp, gt}, true, true);
   }
   {   // the blade: bevelled to both edges, a fuller down it, narrowing to the point

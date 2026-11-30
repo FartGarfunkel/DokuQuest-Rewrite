@@ -33,9 +33,13 @@ struct Paint {
   u32 col = 0;                 // Flat: its colour (alpha VOXEL_GLOW: unlit)
   int tile = -1; vec4 rect{0, 0, 16, 16};   // Tile: which, and the patch of it (16-pixel units: x0, y0, x1, y1)
   Role role = R_COLOUR;
-  bool operator==(const Paint& o) const { return mode == o.mode && k == o.k && col == o.col && tile == o.tile && rect == o.rect && role == o.role; }
+  vec2 zs{0}, off{0};          // Pic: where a point reads the picture: its x, y moved by zs for each unit out of it, and by off (a
+                               // plate lying through the picture, a hoe's blade, reads the picture's blade, not one line of it)
+  vec2 at(vec3 p) const { return vec2(p) + zs * p.z + off; }
+  bool operator==(const Paint& o) const { return mode == o.mode && k == o.k && col == o.col && tile == o.tile && rect == o.rect && role == o.role && zs == o.zs && off == o.off; }
 };
 inline Paint pic(float k = 1, Role r = R_COLOUR) { Paint p; p.k = k; p.role = r; return p; }
+inline Paint picZ(vec2 zs, vec2 off, float k = 1) { Paint p; p.k = k; p.zs = zs; p.off = off; return p; }
 inline Paint flatP(u32 c, float k = 1, Role r = R_KEEP) { Paint p; p.mode = Paint::Flat; p.col = c; p.k = k; p.role = r; return p; }
 inline Paint glowP(u32 c) { Paint p; p.mode = Paint::Flat; p.col = (c & 0xFFFFFFu) | (u32)VOXEL_GLOW << 24; p.role = R_KEEP; return p; }
 inline Paint woodP(float k = 1) { return flatP(voxRGBA(122, 86, 48), k, R_HAFT); }   // a stick's brown: always the haft

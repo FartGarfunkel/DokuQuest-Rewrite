@@ -185,13 +185,22 @@ void hoe(Ctx& C) {
   // the blade: a plate lying level as it is swung into the ground (thin across the picture, broad through it), its edge
   // at the far end bevelled bright
   const vec3 a = diag(0.86f, 0.3f), b = diag(0.6f, 0.34f), A = glm::normalize(b - a);
-  const int face = K.paint(pic()), bev = K.paint(pic(1.04f)), edge = K.paint(pic(1.12f));
-  const float L = glm::length(b - a), T = 0.034f;
+  // (lying through the picture, it reads the picture's blade as if laid flat into it: round the middle of the picture's
+  //  head, the pixels near its top that are neither the wooden handle nor the outline)
+  const vec2 zs = glm::normalize(vec2(-A.y, A.x)) * 0.55f;
+  vec2 head(0); float hn = 0;
+  for (const SpritePx& q : C.I.px) {
+    if (q.lum < C.I.edge || stickBrown(voxRGBA(q.r, q.g, q.b)) || C.I.tPos(q) < 0.55f) continue;
+    head += vec2((q.i + 0.5f) / C.I.R - 0.5f, 0.5f - (q.j + 0.5f) / C.I.R); hn++;
+  }
+  const vec2 off = hn > 0 ? head / hn - vec2((a + b) * 0.5f) : vec2(0);
+  const int face = K.paint(picZ(zs, off)), bev = K.paint(picZ(zs, off, 1.04f)), edge = K.paint(picZ(zs, off, 1.12f));
+  const float L = glm::length(b - a), T = 0.017f;
   std::vector<Kit::PlatePt> pp = {{{0, -0.12f}, T, T * 0.6f, 0.012f}, {{0, 0.12f}, T, T * 0.6f, 0.012f}, {{L * 0.75f, 0.13f}, T * 0.6f, T * 0.25f, 0.02f},
                                   {{L, 0.1f}, T * 0.3f, 0, 0.04f, edge}, {{L * 1.04f, 0}, T * 0.3f, 0, 0.045f, edge}, {{L, -0.1f}, T * 0.3f, 0, 0.04f},
                                   {{L * 0.75f, -0.13f}, T * 0.6f, T * 0.25f, 0.02f}};
   pp[3].edgePaint = edge; pp[4].edgePaint = edge;
-  K.plate(a, A, DZ, vec2(L * 0.3f, 0), T, pp, face, bev, K.paint(pic(0.9f)));
+  K.plate(a, A, DZ, vec2(L * 0.3f, 0), T, pp, face, bev, K.paint(picZ(zs, off, 0.9f)));
   C.fin.gemAt = diag(0.84f, 0.15f); C.fin.gemR = 0.045f;
 }
 
@@ -332,7 +341,8 @@ void grapplingHook(Ctx& C) {
     std::vector<std::vector<vec2>> s = {ngon(4, 0.026f, 0.026f, PI / 4), ngon(4, 0.024f, 0.024f, PI / 4), ngon(4, 0.021f, 0.021f, PI / 4), ngon(4, 0.014f, 0.014f, PI / 4), std::vector<vec2>(4, vec2(0))};
     pathLoft(K, p, s, {hk}, true, false, glm::normalize(glm::cross(DU, DV * (float)v + DZ * (v ? 0.f : 1.f)) + DZ * 0.001f));
   }
-  loop(K, diag(0.12f), DU, DV, 0.18f, 0.18f, 8, 0.036f, 0.036f, K.paint(pic(0.95f)), 5);   // a coil of rope
+  for (int i = 0; i < 2; i++)   // a coil of rope, two turns
+    loop(K, diag(0.12f + i * 0.02f, -i * 0.015f, (i ? -1.f : 1.f) * 0.022f), DU, DV, 0.17f - i * 0.015f, 0.17f - i * 0.015f, 8, 0.042f, 0.042f, K.paint(pic(i ? 0.88f : 1.f)), 5);
 }
 
 // the fishing rod (the voxel one's parts and their tiles): a butt cap, a cork grip in rings, a reel seat, a tapering blank
@@ -402,13 +412,14 @@ void wand(Ctx& C) {   // a slim tapered rod, banded near its grip, a tip that ca
           station(diag(1.08f), DU, std::vector<vec2>(6, vec2(0)), 1)}, {K.paint(pic(1.06f)), K.paint(pic(1.12f)), K.paint(pic(1.12f))}, false, false);
 }
 
-void paintbrush(Ctx& C) {   // a turned handle, a metal ferrule, a tuft of bristles
+void paintbrush(Ctx& C) {   // a turned handle, a metal ferrule, a broad flat head of bristles
   Kit& K = C.K;
-  K.loft({station(diag(-0.02f), DU, ngon(6, 0.03f, 0.03f), 0), station(diag(0.05f), DU, ngon(6, 0.04f, 0.04f), 0.1f), station(diag(0.4f), DU, ngon(6, 0.032f, 0.032f), 0.6f),
-          station(diag(0.6f), DU, ngon(6, 0.04f, 0.036f), 1)}, {K.paint(pic())}, true, false);
-  sleeve(K, 0.58f, 0.74f, 0.055f, K.paint(pic(1.08f)), 0.04f);
-  K.loft({station(diag(0.73f), DU, ngon(6, 0.06f, 0.036f), 0), station(diag(0.88f), DU, ngon(6, 0.075f, 0.034f), 0.5f), station(diag(0.98f), DU, ngon(6, 0.05f, 0.022f), 0.9f),
-          station(diag(1.0f), DU, std::vector<vec2>(6, vec2(0)), 1)}, {K.paint(pic())}, true, false);
+  K.loft({station(diag(-0.03f), DU, ngon(6, 0.03f, 0.03f), 0), station(diag(0.03f), DU, ngon(6, 0.042f, 0.042f), 0.1f), station(diag(0.36f), DU, ngon(6, 0.033f, 0.033f), 0.6f),
+          station(diag(0.5f), DU, ngon(6, 0.04f, 0.036f), 1)}, {K.paint(pic())}, true, false);
+  sleeve(K, 0.48f, 0.62f, 0.075f, K.paint(pic(1.08f)), 0.042f);
+  auto flat = [](float W, float T) { const float c = std::min(W, T) * 0.45f; return std::vector<vec2>{{W, T - c}, {W - c, T}, {-W + c, T}, {-W, T - c}, {-W, -T + c}, {-W + c, -T}, {W - c, -T}, {W, -T + c}}; };
+  K.loft({station(diag(0.61f), DU, flat(0.1f, 0.034f), 0), station(diag(0.72f), DU, flat(0.165f, 0.044f), 0.3f), station(diag(1.0f), DU, flat(0.17f, 0.04f), 0.8f),
+          station(diag(1.1f), DU, flat(0.13f, 0.026f), 0.95f), station(diag(1.14f), DU, flat(0.07f, 0.01f), 1)}, {K.paint(pic()), K.paint(pic()), K.paint(pic(1.06f)), K.paint(pic(1.06f))}, true, true);
 }
 } // namespace
 

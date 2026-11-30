@@ -179,7 +179,7 @@ void Kit::finish(VoxelModel& out, const Finish& f) {
   const int R = std::max(1, I.R);
   // the picture's extent: a long blade reaches past it (its padding takes the picture's edge, as the voxel models read it)
   bool anyPic = false; vec2 plo(-0.5f), phi(0.5f);
-  for (auto& q : quads) if (paints[(size_t)q.paint].mode == Paint::Pic) { anyPic = true; for (auto& v : q.v) { plo = glm::min(plo, vec2(v.p)); phi = glm::max(phi, vec2(v.p)); } }
+  for (auto& q : quads) if (paints[(size_t)q.paint].mode == Paint::Pic) { anyPic = true; for (auto& v : q.v) { const vec2 xy = paints[(size_t)q.paint].at(v.p); plo = glm::min(plo, xy); phi = glm::max(phi, xy); } }
   if (I.fill.empty()) anyPic = false;
   const int pad = anyPic ? clampv((int)std::ceil(std::max({-0.5f - plo.x, -0.5f - plo.y, phi.x - 0.5f, phi.y - 0.5f, 0.f}) * R) + 1, 1, 40) : 0;
   const int Bw = anyPic ? R + 2 * pad : 0;
@@ -195,7 +195,7 @@ void Kit::finish(VoxelModel& out, const Finish& f) {
       const Paint& p = paints[(size_t)q.paint];
       if (p.mode != Paint::Pic || p.role == R_KEEP) continue;
       for (int t = 0; t < 2; t++) {
-        const vec2 a(q.v[0].p), b(q.v[t ? 2 : 1].p), c(q.v[t ? 3 : 2].p);
+        const vec2 a = p.at(q.v[0].p), b = p.at(q.v[t ? 2 : 1].p), c = p.at(q.v[t ? 3 : 2].p);
         const vec2 lo = glm::min(a, glm::min(b, c)), hi = glm::max(a, glm::max(b, c));
         const int i0 = clampv((int)std::floor((lo.x + 0.5f) * R) + pad, 0, Bw - 1), i1 = clampv((int)std::ceil((hi.x + 0.5f) * R) + pad, 0, Bw - 1);
         const int j0 = clampv((int)std::floor((0.5f - hi.y) * R) + pad, 0, Bw - 1), j1 = clampv((int)std::ceil((0.5f - lo.y) * R) + pad, 0, Bw - 1);
@@ -383,7 +383,7 @@ void Kit::finish(VoxelModel& out, const Finish& f) {
     if (texd) {
       const Band& b = bands[(size_t)bi];
       for (int k = 0; k < 4; k++) {
-        if (b.kind == 0) uv[k] = vec2(b.x + (q.v[k].p.x + 0.5f) * R + pad, b.y + (0.5f - q.v[k].p.y) * R + pad);
+        if (b.kind == 0) { const vec2 xy = p.at(q.v[k].p); uv[k] = vec2(b.x + (xy.x + 0.5f) * R + pad, b.y + (0.5f - xy.y) * R + pad); }
         else uv[k] = vec2(b.x + clampv(q.v[k].st.x, 0.f, 1.f) * b.w, b.y + clampv(q.v[k].st.y, 0.f, 1.f) * b.h);
         uv[k] = glm::clamp(uv[k], vec2(b.x, b.y) + 0.02f, vec2(b.x + b.w, b.y + b.h) - 0.02f);
       }
