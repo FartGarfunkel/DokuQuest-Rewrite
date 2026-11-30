@@ -120,8 +120,10 @@ mention Herobrine and every entry ends with "Removed Herobrine."
   basin), the smithing table (a heavy bench, an anvil plate, tongs), the cartography table (a drafting slope, an ink
   pot) and the brewing stand (a still: a glass flask over a burner, a copper condenser, the recipe book open in front).
 - The smoker is a little smokehouse: a stone firebox under a wooden smoke chamber with an iron rack and a pitched roof.
-- The furnace is a domed stone kiln with its fire hatch and cooking shelf open in front. The blast furnace is a tall
-  brick kiln with a chimney.
+- The furnace is a domed stone kiln a block and a half tall, and the blast furnace an eight-sided brick tower two blocks
+  tall on a stone base. Each has a fuel hatch low in front and over it a chamber open wide in front with six ingot
+  moulds. Put ore in a mould: it glows, slumps and melts down into a pool that sets as the ingot, still glowing as it
+  cools. Take the ingot from its mould. You load the blast furnace from the front now, not down its chimney.
 - The crafting table is a plain wooden desk with its picture on top, nothing draped over it to bury what you lay on it.
 - The campfire is three logs and three sticks leaned together into a little teepee inside its ring of stones, with a
   cook rack over it: food hangs on the spit, turning as it roasts.
@@ -142,6 +144,26 @@ mention Herobrine and every entry ends with "Removed Herobrine."
   turned chest in the air beside its corners.
 - The enchanting table shows its book again, floating over it, where you hear its pages turn.
 - A record on the jukebox is round and sits in the middle of the platter.
+- Stations in your bag, in your hand and dropped on the ground look like the stations themselves: the furnaces, the
+  smoker, chests, barrels, anvils, the grindstone with its wheel, the jukebox with its arm, the enchanting, smithing and
+  cartography tables, the still and the desk.
+- A grindstone or jukebox you just placed has its wheel or arm at once, and a torch its flame.
+- With Hands-on Stations off, your chests and barrels open with their own lids instead of turning into the old box.
+
+**Smooth land:**
+- Torches, flowers, piles and anything set down on the land can be aimed at, even where the ground rises behind them.
+- Things you drop are picked up as you reach them on a slope, even a little downhill of you.
+
+**Animals:**
+- The kangaroo looks like a kangaroo: it stands up on big haunches and long feet, with short arms, tall ears and a
+  long thick tail. Rabbits and kangaroos hop with both hind legs together.
+- Fallen adventurers' outlines fit the bodies you see, cloaks and packs included.
+
+**Fire, looks and play together:**
+- Fires show their flames out to 128 blocks: a burning wood across the valley flickers.
+- Switching Character Look no longer stalls the game while the item pictures are redrawn.
+- The gold leggings item has a clean hem.
+- Other players' dyed or trimmed armour shows its colours, worn or held.
 
 **Trees that grow:**
 - New worlds grow real trees in every land, the Skylands and the End too. Each has a trunk that tapers and leans, branches, and a crown that fits its kind. Mushrooms and fungi keep their shapes.

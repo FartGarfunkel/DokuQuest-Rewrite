@@ -63,18 +63,24 @@ clearly separate.** Read CLAUDE.md first, then this file, then `docs/HANDOFF_SMO
 - Checked: dragons under the legacy GL 3.3 renderer; frame-time bench with four dragons (+0.4 ms avg, p99 same).
 
 ## Still open (in rough order of value)
-1. **The black carried animal**: not reproduced (pig, chicken, sheep, cow, duck, rabbit; both looks; flat floor and Smooth
-   land). Ask the owner which animal and where. A real fault on the path was fixed (the carried pose per look).
-2. Fallen remains: the drawn low-poly bodies (a traveller's cloak) reach past their outline boxes (sim/fallen.cpp
-   remainsBoxes uses the rig's parts; the drawn shape is client-side: needs a hook).
-3. Gold leggings item: a ragged hem of stray bits (several rows of its picture), iron a dark sliver under it.
-4. Water on Smooth land's slopes still looks stepped (the sim now runs it down; the surface could hug the land).
-5. quads-2 left: a part knocked off shows only on the import; seats ~0.25 over the brown bear's lower back.
-6. Network players' held armour without its dye; icons rebuild on a look change (one stall); with Hands-on Stations
-   off an open station chest/barrel is drawn as the old cube; fires past 64 blocks show only their light.
-7. Older: invisible bumps in dungeons (not reproduced), audio dropouts (no cause found).
-8. **Later (D)**: structures, villages and dungeons decorated (taverns, crypts, alchemy and mage rooms, storage), the
-   owner's forgecdn reference shots (look only).
+1. **The black carried animal**: still not reproduced (deer, cow, pig, chicken, sheep, duck, rabbit; both looks; flat and
+   Smooth land; the owner's renderer, pack and GPU). The owner says it happens picking up and setting down animals. Ask:
+   which animal, carried or after setting it down, day or night, indoors or out, a screenshot. (The carried animal is
+   drawn from a fresh one of its kind, render/carry_draw.cpp restCreature: not its own coat or variant.)
+2. Water on Smooth land's slopes still looks stepped (the sim now runs it down; the surface could hug the land).
+3. quads-2 left: a part knocked off shows only on the import; seats ~0.25 over the brown bear's lower back.
+4. Older: invisible bumps in dungeons (not reproduced), audio dropouts (no cause found).
+5. **Later (D)**: structures, villages and dungeons decorated (taverns, crypts, alchemy and mage rooms, storage), the
+   owner's forgecdn reference shots (look only). Only tavern_4 is known so far: ask for the others.
+
+Done in the session of 2026-11-30 (afternoon): the furnace and blast furnace with ingot moulds (tools/models/kiln.py,
+sim/furnace_grid, render/hands_furnaces), station items drawn from their models (assets/item_models.cpp
+buildStationItem; the icon cache keyed on the shape and model files), chunks counting their edits (render/env_layers.cpp
+rescans at once), chests and barrels lifting their own lids with Hands-on off, dye and trim tags over the network,
+the look switch redrawing icons in the background (assets/icons.cpp update), the leggings item's hem (trimHem), fallen
+remains' drawn boxes (sim/fallen.h setFallenDrawnBoxes), fires to 128 blocks, things on Smooth land aimable over the land
+in their cell (sim/physics.cpp pendingLand), pickup by body distance, the kangaroo's own rig (tools/port/kangaroo_rig.py)
+and hoppers' hop.
 
 ## Changelog
 docs/CHANGELOG.md "Unreleased" has everything merged so far; keep "Removed Herobrine." last.
