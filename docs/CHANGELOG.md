@@ -60,7 +60,16 @@ mention Herobrine and every entry ends with "Removed Herobrine."
   skin pixel for pixel, with boots, hands that have fingers and a thumb, and hats, hair and beards sculpted in 3D. Options → Character Look switches back to the voxel look.
 - A skin whose face is drawn low, under a fringe close to its colour, keeps its face clear instead of growing a beard
   and hair over it. A slim skin keeps its slim arms even when it was saved with Classic chosen.
-- Your hands hold a book with the thumbs on the pages and the fingers behind it.
+- Your hands hold a book open by its sides, the thumbs on the pages and the fingers behind it.
+- Skeletons, strays, wither skeletons and all their looks are built on the same body as players, as bones: a skull, a
+  spine, an open rib cage, a pelvis, thin bones with knobbly joints and bony hands, in their own colours. They walk, aim
+  and hold weapons as players do, and keep their helmets, hoods and gear. The fallen adventurers lying in the world are
+  the same bones.
+- Pigs, cows, chickens and sheep are shaped like animals instead of boxes: rounded bodies, tapered legs, snouts, horns,
+  udders, beaks, combs and a puffy wool coat that comes off when sheared. Their colours, markings, babies and dyed wool
+  are as before. (The rest of the animals follow.)
+- How to Play has a new Players & skins section: how skins work, and how to paint eyes, hair, hats and beards so the
+  body reads them right.
 - Characters blink with their own eyes, wherever a skin draws them: big eyes, eyes drawn low, eyes on the outer layer.
   The lid comes down in the skin's colour, halfway, then shut.
 
