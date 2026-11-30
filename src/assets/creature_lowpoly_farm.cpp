@@ -39,9 +39,27 @@ vec2 st(const Part& P, int f, vec3 p) {
 }
 u32 colAt(const Part& P, int f, vec3 p) { const vec2 s = st(P, f, p); return P.colour(f, clampv(s.x, 0.02f, 0.98f), clampv(s.y, 0.02f, 0.98f)); }
 
+// a look's own coat, fluff or fringe (the shaggy cow's coat, the fluffy chicken's): a puffy rounded shell over its box,
+// along its longest side, in its own picture. A look's other trappings (bells, rings, horns, mud) stay voxels.
+bool isCoat(const RigPart& p) {
+  return p.name.rfind("v_coat", 0) == 0 || p.name.rfind("v_puff", 0) == 0 || p.name.rfind("v_fringe", 0) == 0;
+}
+void shapeCoats(Build& B) {
+  B.each(isCoat, [](Part& P) {
+    const vec3 n = P.mx - P.mn;
+    Loft L; L.axis = n.z >= n.x && n.z >= n.y ? 2 : n.x >= n.y ? 0 : 1;
+    const int u = L.axis == 0 ? 2 : 0, v = L.axis == 1 ? 2 : 1;
+    L.bevU = std::min(3.f, n[u] * 0.3f); L.bevV = std::min(3.f, n[v] * 0.3f); L.round = 1;
+    L.dome[0] = L.dome[1] = std::min(0.6f, n[L.axis] * 0.08f);
+    L.keys = {{0, 0.86f, 0.86f}, {0.18f, 1, 1}, {0.82f, 1, 1}, {1, 0.86f, 0.86f}};
+    P.loft(L);
+  });
+}
+
 // ------------------------------------------------------------------ pig: a barrel on short legs, a round snout, ears
 // flopping forward, a curly tail
 void shapePig(Build& B) {
+  shapeCoats(B);
   if (Part* P = B.part("body")) {
     Loft L; L.bevU = 2.4f; L.bevV = 2.2f; L.round = 0.85f; L.dome[1] = 0.7f;
     L.keys = {{0, 0.82f, 0.84f, 0, 0.1f}, {0.12f, 0.97f, 0.98f}, {0.45f, 1.03f, 1.04f, 0, -0.28f, 1, 0.93f}, {0.78f, 1.0f, 1.0f, 0, -0.1f}, {0.93f, 0.94f, 0.94f, 0, 0.05f}, {1, 0.76f, 0.78f, 0, 0.15f}};
@@ -80,6 +98,7 @@ void shapePig(Build& B) {
 // ------------------------------------------------------------------ cow: a deep body with a straight back, a muzzle,
 // horns, ears out to the sides, legs with knees and hooves, an udder, a tail with a tuft
 void shapeCow(Build& B) {
+  shapeCoats(B);
   if (Part* P = B.part("body")) {
     Loft L; L.bevU = 2.8f; L.bevV = 2.5f; L.round = 0.7f; L.dome[1] = 0.5f;
     L.keys = {{0, 0.86f, 0.9f, 0, 0.2f}, {0.12f, 1, 1, 0, 0, 0.95f}, {0.5f, 0.98f, 1.04f, 0, -0.35f, 0.92f, 0.9f}, {0.82f, 1.02f, 1, 0, 0, 0.95f}, {0.94f, 0.96f, 0.95f}, {1, 0.82f, 0.84f, 0, 0.1f}};
@@ -135,6 +154,7 @@ Loft sheepBody(float bev, float puff) {
   return L;
 }
 void shapeSheep(Build& B) {
+  shapeCoats(B);
   if (Part* P = B.part("body")) P->loft(sheepBody(1.8f, 0));
   if (Part* P = B.part("under")) P->loft(sheepBody(2.0f, 0));
   if (Part* P = B.part("wool")) {
@@ -177,6 +197,7 @@ void shapeSheep(Build& B) {
 // ------------------------------------------------------------------ chicken: a round body rising to a tail, a head on top
 // with a beak, a comb and a wattle, folded wings, thin legs on three toes and one behind
 void shapeChicken(Build& B) {
+  shapeCoats(B);
   if (Part* P = B.part("body")) {
     Loft L; L.bevU = 2.0f; L.bevV = 2.0f; L.round = 1; L.dome[0] = 0.7f; L.dome[1] = 0.35f;
     L.keys = {{0, 0.64f, 0.7f, 0, -0.5f}, {0.2f, 0.98f, 1, 0, -0.2f}, {0.55f, 1.02f, 1}, {0.85f, 0.86f, 0.84f, 0, 0.45f}, {1, 0.6f, 0.58f, 0, 0.95f}};
@@ -229,14 +250,16 @@ void shapeChicken(Build& B) {
 }
 } // namespace
 
-// budgets: the whole creature, every part built (about 10% over what each is now: pig 792, cow 1446, sheep 2570,
-// chicken 920). A sheep counts its coat and its undercoat both, though only one shows at a time (about 2,000 drawn in
-// its wool, 1,700 shorn). For scale: the low-poly character body is about 2,000 with a plain skin (LOWPOLY_TRI_BUDGET).
+// budgets: the whole creature, every part built, in every look of it (a look's coat counts: the shaggy cow is the
+// biggest cow, the fluffy chicken the biggest chicken), about 10% over what they are now (pig 792, cow 1446 / shaggy
+// 1662, sheep 2570, chicken 920 / fluffy 1136). A sheep counts its coat and its undercoat both, though only one shows
+// at a time (about 2,000 drawn in its wool, 1,700 shorn). For scale: the low-poly character body is about 2,000 with a
+// plain skin (char_lowpoly.h LOWPOLY_TRI_BUDGET 4,200 with a full outer layer).
 void farmSpecies(std::vector<Species>& out) {
   out.push_back({"pig", 900, shapePig});
-  out.push_back({"cow", 1600, shapeCow});
+  out.push_back({"cow", 1800, shapeCow});
   out.push_back({"sheep", 2800, shapeSheep});
-  out.push_back({"chicken", 1000, shapeChicken});
+  out.push_back({"chicken", 1250, shapeChicken});
 }
 
 } // namespace dq::lpc

@@ -85,8 +85,9 @@ static void checkBuilds() {
     std::string bad;
     for (size_t i = 0; i < M->parts.size(); i++) {
       const RigPart& p = M->parts[i];
-      const bool trapping = p.name.rfind("v_", 0) == 0;
-      if (trapping) { if (C.shaped[i]) bad += " " + p.name + "(a trapping shaped)"; continue; }
+      // a look's trappings stay voxels, but for a coat, a puff of fluff or a fringe: shells shaped like the wool
+      const bool coat = p.name.rfind("v_coat", 0) == 0 || p.name.rfind("v_puff", 0) == 0 || p.name.rfind("v_fringe", 0) == 0;
+      if (p.name.rfind("v_", 0) == 0 && !coat) { if (C.shaped[i]) bad += " " + p.name + "(a trapping shaped)"; continue; }
       if (!C.shaped[i] || C.part[i].md.verts.empty()) { bad += " " + p.name + "(not built)"; continue; }
       const LowPolyMesh& m = C.part[i];
       // painted from its own pictures: every plane its own colour (a comb takes the wattle's red, toes their leg's)
