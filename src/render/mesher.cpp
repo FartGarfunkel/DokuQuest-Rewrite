@@ -1134,7 +1134,8 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
     const PlaceRec* pr = nullptr;
     for (auto& [k, r] : in.recs) if (k == ii) { pr = &r; break; }
     // turn what was drawn so the way it grows (a) points along n, its pivot at P (a surface point)
-    auto growOut = [&](vec3 a, vec3 n, vec3 P, vec3 pivot) {
+    // (flat < 1: what was drawn is pressed thinner along n about P, a panel laid flat on its surface)
+    auto growOut = [&](vec3 a, vec3 n, vec3 P, vec3 pivot, float flat = 1.f) {
       const vec3 ax = glm::cross(a, n); const float s = glm::length(ax), cth = glm::dot(a, n);
       mat3 Rm(1.f);
       if (s > 1e-4f) { const vec3 k = ax / s; const mat3 K(0, k.z, -k.y, -k.z, 0, k.x, k.y, -k.x, 0); Rm = mat3(1.f) + s * K + (1 - cth) * (K * K); }
@@ -1143,7 +1144,8 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
         ChunkVertex& v = (*lists[l])[i];
         const vec3 p((float)(v.a & 16383u) / 256.f - 16.f, (float)((v.a >> 14) & 16383u) / 256.f - 16.f, (float)(v.b & 16383u) / 256.f - 16.f);
-        const vec3 q = P + Rm * (p - pivot);
+        vec3 q = P + Rm * (p - pivot);
+        if (flat < 1.f) q -= n * (glm::dot(q - P, n) * (1.f - flat));
         v.a = (v.a & ~(16383u | (16383u << 14) | (7u << 28))) | enc(q.x) | (enc(q.y) << 14) | ((u32)NORMAL_NONE << 28) | (1u << 31);
         v.b = (v.b & ~16383u) | enc(q.z);
       }
@@ -1182,10 +1184,30 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
         vec3 g(F(x + 1, y, z) - F(x - 1, y, z), F(x, y + 1, z) - F(x, y - 1, z), F(x, y, z + 1) - F(x, y, z - 1));
         if (glm::dot(g, g) < 0.04f) return;   // (no land round it: as it is)
         const vec3 n = glm::normalize(g);    // (out of the land)
-        const float d = std::clamp(F(x, y, z), 0.f, 1.f);
-        const vec3 P = vec3(x + 0.5f, y + 0.5f, z + 0.5f) - n * d + n * 0.03f;   // (the surface, a hair out)
+        // the surface as drawn there: the surface net's own points round the cell (render/land_mesh.cpp), averaged; set by
+        // the stored distance at its middle instead, a lichen on a cave wall stood out from it in the air, a crystal off
+        // a ledge (the stored distances are rough: the drawn surface lies a good way off them)
+        vec3 P(0); int pn = 0;
+        {
+          auto D = [&](int ax, int ay, int az) -> i8 {
+            if (ay < MeshInput::Y0 || ay > 16) return LAND_OPEN;
+            return in.dens[MeshInput::idx(std::clamp(ax, -1, 16), ay, std::clamp(az, -1, 16))];
+          };
+          for (int k = 0; k < 8; k++) {
+            float q[3];
+            if (landDualVertex(D, x - 1 + (k & 1), y - 1 + ((k >> 1) & 1), z - 1 + (k >> 2), q)) { P += vec3(q[0], q[1], q[2]); pn++; }
+          }
+        }
+        if (pn) {
+          P /= (float)pn;
+          P += n * 0.03f;   // (a hair out)
+        } else {
+          const float d = std::clamp(F(x, y, z), 0.f, 1.f);
+          P = vec3(x + 0.5f, y + 0.5f, z + 0.5f) - n * d + n * 0.03f;
+        }
         // the axis it grows along as drawn: up for a plant; out of its wall for a vine's panel
         vec3 a(0, 1, 0), pivot(x + 0.5f, y, z + 0.5f);
+        float flat = 1.f;
         if (hug == 2) {
           const int f = c.metaAt(x, y, z) & 3;
           a = -vec3((float)DIRX[f], 0.f, (float)DIRZ[f]);
@@ -1197,8 +1219,12 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
           }
           if (lo.x > hi.x) return;
           pivot = (lo + hi) * 0.5f;
+          // a vine's or lichen's panel lies on the land as a thin layer, its back on the surface: drawn as thick as its
+          // picture's relief, it stood out from a cave wall like a raised strip
+          flat = 0.3f;
+          P += n * (std::fabs(glm::dot(hi - lo, a)) * flat * 0.5f);
         }
-        growOut(a, n, P, pivot);   // (the turn taking a to n)
+        growOut(a, n, P, pivot, flat);   // (the turn taking a to n)
         return;
       }
       // (a button on the floor: a small rock set on the ground. Others held by a wall or a ceiling stay where they are)
