@@ -19,7 +19,7 @@ Creature* restCreature(const std::string& type) {
   std::unique_ptr<Creature> c;
   if (reg().mobs.contains(type)) {
     c = std::make_unique<Creature>(type);
-    if (const RigModel* RM = rigModel(c->modelKey())) rigPose(*c, *RM, creatureBase(*c, false));
+    if (const RigModel* RM = creatureDrawRig(c->modelKey())) rigPose(*c, *RM, creatureBase(*c, false));
     else c.reset();
   }
   return (cache[type] = std::move(c)).get();
@@ -43,7 +43,7 @@ void drawCarriedThing(const json& c, const mat4& at, bool fp, VoxelLight light, 
   std::string type = c.value("type", std::string());
   Creature* cr = restCreature(type);
   if (!cr || cr->mats.empty()) return;
-  const RigModel* RM = rigModel(cr->modelKey());
+  const RigModel* RM = creatureDrawRig(cr->modelKey());
   const CreatureModelGL* CM = creatureModel(cr->modelKey());
   if (!RM || !CM) return;
   float sc = reg().mobs[type].value("carryScale", type == "deer" ? 0.45f : type == "rabbit" ? 1.f : fp ? 0.7f : 0.6f);

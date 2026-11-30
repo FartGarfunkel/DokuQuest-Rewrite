@@ -571,7 +571,7 @@ void CreatureLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
       // userDir()/skins — dresses it. Its render rig is always the biped, whatever the skin's arms are.
       if (drawnFromSkin(*m)) { drawSkinMob(*m, ip, w, f, skinBegun); continue; }
       if (!f.cam.frustum.sphere(rel + vec3(0, m->h * 0.5f, 0), std::max(m->h, m->w * 2) + 1)) continue;
-      const RigModel* RM = rigModel(m->modelKey());
+      const RigModel* RM = creatureDrawRig(m->modelKey());
       const CreatureModelGL* CM = modelFor(*m);
       if (!RM || !CM) continue;
       // pose at the interpolated moment
@@ -836,7 +836,7 @@ void CreatureLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
       D.draw(im.gl, m * im.matrix(), lightAt(w, ip.pos));
     } else if (t == "gib") {
       const CreatureModelGL* CM = creatureModel(e.data.value("model", ""));
-      const RigModel* RM = rigModel(e.data.value("model", ""));
+      const RigModel* RM = creatureDrawRig(e.data.value("model", ""));
       if (!CM || !RM) continue;
       int pi = RM->find(e.data.value("part", ""));
       if (pi < 0 || CM->parts[pi]->hidden) continue;
@@ -873,7 +873,7 @@ void CreatureLayer::drawTranslucent(GameSession& s, const FrameCtx& f) {
     Interp ip = interp(*m, a);
     vec3 rel = f.cam.rel(glm::dvec3(ip.pos));
     if (glm::dot(rel, rel) > 64.f * 64.f || !f.cam.frustum.sphere(rel + vec3(0, m->h * 0.5f, 0), std::max(m->h, m->w * 2) + 1)) continue;
-    const RigModel* RM = rigModel(m->modelKey());
+    const RigModel* RM = creatureDrawRig(m->modelKey());
     const CreatureModelGL* CM = modelFor(*m);
     if (!RM || !CM || CM->parts.size() != m->mats.size()) continue;
     VoxelLight L = lightAt(w, ip.pos + vec3(0, std::min(1.5f, m->h * 0.6f), 0));

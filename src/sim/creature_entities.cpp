@@ -49,7 +49,7 @@ static Creature* creatureHit(Level& lv, int realm, vec3 p, u32 skip, float pad, 
       float len = glm::length(dir);
       if (len > 1e-4f) {
         float t = -1.f;
-        if (rigHitPart(*c, *M, *from, dir / len, &t) >= 0 && t >= -pad && t <= len + pad && t < bestT) { bestT = t; best = c; }
+        if (rigHitPartAny(*c, *M, *from, dir / len, &t) >= 0 && t >= -pad && t <= len + pad && t < bestT) { bestT = t; best = c; }
         continue;
       }
     }

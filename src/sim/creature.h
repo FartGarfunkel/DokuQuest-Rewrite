@@ -127,6 +127,7 @@ public:
   float headYawRel = 0, headPitch = 0;
   u32 lookAt = 0;
   RigLife life;
+  RigLife ownLife;   // the life layer of its own body (sim/creature_rig.h ownRigModel) when an imported one replaced it
   std::vector<mat4> mats;              // last pose (part matrices, model space; empty = none)
 
   // ---- life ----

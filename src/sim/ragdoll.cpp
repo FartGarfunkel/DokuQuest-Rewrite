@@ -423,8 +423,8 @@ bool creatureRagdolls(const Creature& m) {
   const RigModel* M = rigModel(m.modelKey());
   return M && !M->parts.empty();
 }
-bool ragdollFromCreature(Creature& m, Ragdoll& out) {
-  const RigModel* M = rigModel(m.modelKey());
+bool ragdollFromCreature(Creature& m, Ragdoll& out, const RigModel* rig) {
+  const RigModel* M = rig ? rig : rigModel(m.modelKey());
   if (!M || M->parts.empty()) return false;
   rigPose(m, *M, creatureBase(m, false));   // the pose it died in (the topple is ours now)
   if (m.mats.size() != M->parts.size()) return false;
@@ -454,9 +454,11 @@ void RagdollSet::update(Level& lv, int realm, vec3 focus, float dt) {
     if (glm::distance(c->pos, focus) > range) continue;
     seen[c->id] = 0;
     if (!creatureRagdolls(*c)) continue;
-    CreatureRagdoll r; r.id = c->id; r.type = c->type; r.model = c->modelKey(); r.realm = realm;
-    if (!ragdollFromCreature(*c, r.rd)) continue;
-    if (const RigModel* M = rigModel(r.model)) { r.shown.resize(M->parts.size()); for (size_t i = 0; i < M->parts.size(); i++) r.shown[i] = rigPartShown(*c, M->parts[i]) ? 1 : 0; }
+    CreatureRagdoll r; r.realm = realm;
+    creatureRagdollFields(r, *c);
+    const RigModel* M = rigFor ? rigFor(r.model) : rigModel(r.model);   // (the rig it is drawn on: its own body in the low-poly look)
+    if (!ragdollFromCreature(*c, r.rd, M)) continue;
+    if (M) { r.shown.resize(M->parts.size()); for (size_t i = 0; i < M->parts.size(); i++) r.shown[i] = rigPartShown(*c, M->parts[i]) ? 1 : 0; }
     if (onNew) onNew(r, *c);
     while ((int)list.size() >= cap && !list.empty()) list.erase(list.begin());
     list.push_back(std::move(r));
@@ -469,3 +471,7 @@ void RagdollSet::update(Level& lv, int realm, vec3 focus, float dt) {
 }
 
 } // namespace dq
+
+namespace dq {
+void creatureRagdollFields(CreatureRagdoll& r, const Creature& c) { r.id = c.id; r.type = c.type; r.model = c.modelKey(); r.baby = c.baby; }
+}

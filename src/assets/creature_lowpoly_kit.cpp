@@ -111,15 +111,30 @@ static void topOff(Loft& L, const LegStyle& s, float tTop, float top, float rise
   L.keys.push_back({tTop, top, top + 0.03f});
   if (rise > 0) L.keys.push_back({1, top * 0.86f, top * s.flare});   // the shoulder or haunch, in under the body
 }
+// the joint's offset front to back: a hind leg's hock behind (+z), a front leg's knee a little forward
+static float jointOffset(const Part& P, const LegStyle& s) { return (P.rig().front ? -0.75f : 1.f) * s.bend * std::max(0.1f, P.mx.y - P.mn.y); }
+// a leg bent where it meets the next: a thigh slants back down to its hock (or forward to its knee), its shin back up to it
+// from the foot; a leg in one piece bows at its middle. (key t: 0 the foot end; tTop the leg's own top, above it the
+// shoulder grown into the body, never bent)
+enum class Seg { Thigh, Shin, Whole };
+static void bendKeys(Loft& L, float tTop, float J, Seg seg) {
+  for (Key& k : L.keys) {
+    const float u = std::min(1.f, k.t / std::max(1e-3f, tTop));
+    if (k.t > tTop + 1e-4f) continue;
+    k.ov += seg == Seg::Thigh ? J * (1 - u) : seg == Seg::Shin ? J * u : J * std::sin(PI * u);
+  }
+}
 
-void thigh(Part& P, const LegStyle& s, float rise) {
+Loft thighLoft(const Part& P, const LegStyle& s, float rise) {
   float tTop; Loft L = legBase(P, s, rise, tTop);
   L.keys = {{0, s.knee, s.knee + 0.04f}, {tTop * 0.55f, (s.knee + s.top) * 0.5f, (s.knee + s.top) * 0.5f + 0.04f}};
   topOff(L, s, tTop, s.top, rise);
-  P.loft(L);
+  bendKeys(L, tTop, jointOffset(P, s), Seg::Thigh);
+  return L;
 }
+void thigh(Part& P, const LegStyle& s, float rise) { P.loft(thighLoft(P, s, rise)); }
 
-void lowerLeg(Part& P, const LegStyle& s, float rise) {
+Loft lowerLegLoft(const Part& P, const LegStyle& s, float rise) {
   float tTop; Loft L = legBase(P, s, rise, tTop);
   const float h = std::max(0.1f, P.mx.y - P.mn.y), ft = s.footT * tTop, up = rise > 0 ? s.top : s.knee;
   const float px = 1.f / (h + rise);   // (one model pixel in t)
@@ -139,9 +154,46 @@ void lowerLeg(Part& P, const LegStyle& s, float rise) {
   }
   if (tTop * 0.6f > L.keys.back().t + 0.02f) L.keys.push_back({tTop * 0.6f, (s.ankle + up) * 0.5f, (s.ankle + up) * 0.5f + 0.04f});
   topOff(L, s, tTop, up, rise);
-  P.loft(L);
+  // a shin (a leg's lower half) bends up to its knee; a leg in one piece bows
+  const bool shin = P.rig().role == "qshin" || P.rig().parent >= 0;
+  bendKeys(L, tTop, jointOffset(P, s), shin ? Seg::Shin : Seg::Whole);
+  return L;
 }
+void lowerLeg(Part& P, const LegStyle& s, float rise) { P.loft(lowerLegLoft(P, s, rise)); }
 
+// a look's band round a leg (a cuff, a hoof's feathering): hugging the leg as it is shaped, a little proud of it
+static Key keyAtT(const std::vector<Key>& K, float t) {
+  if (K.empty()) return Key{t};
+  if (t <= K.front().t) return K.front();
+  if (t >= K.back().t) return K.back();
+  for (size_t i = 1; i < K.size(); i++) if (t <= K[i].t) {
+    const Key& a = K[i - 1]; const Key& b = K[i];
+    const float k = (t - a.t) / std::max(1e-5f, b.t - a.t);
+    auto Lp = [&](float x, float y) { return x + (y - x) * k; };
+    return {t, Lp(a.su, b.su), Lp(a.sv, b.sv), Lp(a.ou, b.ou), Lp(a.ov, b.ov), Lp(a.wTop, b.wTop), Lp(a.wBot, b.wBot)};
+  }
+  return K.back();
+}
+void fitBands(Build& B, const LegStyle& s, float rise) {
+  for (const RigPart& r : B.M.parts) {
+    if (r.name.rfind("v_band", 0) != 0 || r.parent < 0 || B.isShaped(B.M.find(r.name))) continue;
+    const RigPart& lp = B.M.parts[r.parent];
+    if (lp.role != "qleg" && lp.role != "qshin") continue;
+    Part* leg = B.part(lp.name); Part* band = B.part(r.name);
+    if (!leg || !band) continue;
+    const bool knee = lp.role == "qleg" && B.M.find("shin" + lp.name.substr(3)) >= 0, root = lp.parent < 0;
+    const Loft LL = knee ? thighLoft(*leg, s, root ? rise : 0) : lowerLegLoft(*leg, s, root ? rise : 0);
+    const vec3 lh = (LL.mx - LL.mn) * 0.5f, bh = glm::max((band->mx - band->mn) * 0.5f, vec3(1e-3f));
+    Loft L; L.axis = 1; L.ownBox = true; L.mn = band->mn; L.mx = band->mx;
+    L.bevU = L.bevV = LL.bevU + 0.15f; L.round = 0.7f;
+    for (float t : {0.f, 0.5f, 1.f}) {
+      const float y = band->mn.y + (band->mx.y - band->mn.y) * t;
+      const Key K = keyAtT(LL.keys, (y - LL.mn.y) / std::max(1e-3f, LL.mx.y - LL.mn.y));
+      L.keys.push_back({t, (lh.x * K.su + 0.25f) / bh.x, (lh.z * K.sv + 0.25f) / bh.z, K.ou, K.ov});
+    }
+    band->loft(L);
+  }
+}
 void udder(Part& P) {
   Loft L; L.bevU = 0.9f; L.bevV = 0.6f; L.round = 1;
   L.keys = {{0, 0.82f, 0.85f, 0, 0, 1, 0.9f}, {0.3f, 1, 1, 0, 0, 1, 0.9f}, {0.7f, 1, 1, 0, 0, 1, 0.9f}, {1, 0.82f, 0.85f, 0, 0, 1, 0.9f}};

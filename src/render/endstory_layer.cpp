@@ -113,7 +113,7 @@ public:
       return;
     }
     Creature& M = dummy("boar");
-    const RigModel* RM = rigModel(M.modelKey());
+    const RigModel* RM = creatureDrawRig(M.modelKey());
     const CreatureModelGL* CM = creatureModel(M.modelKey());
     if (!RM || !CM) return;
     M.pos = ip; M.yaw = e.yaw; M.age = e.age; M.walk = jf(e.data, "walk"); M.walkAmt = leaving > 0 ? 1 : 0;
@@ -130,7 +130,7 @@ public:
     if (boar) {
       // the boar's eyes are white too
       Creature& H = dummy("herobrine");
-      const RigModel* HM = rigModel(H.modelKey());
+      const RigModel* HM = creatureDrawRig(H.modelKey());
       const CreatureModelGL* HC = creatureModel(H.modelKey());
       if (!HM || !HC) return;
       for (size_t i = 0; i < HM->parts.size(); i++) if (HM->parts[i].eyes || HM->parts[i].name == "eyes") {

@@ -30,6 +30,9 @@ struct CreatureModelGL {
 };
 // The voxel model for a model key (MODEL_DEFS key: a creature type's model or variant). nullptr if unknown.
 const CreatureModelGL* creatureModel(const std::string& key);
+// The rig a creature model key is drawn on in a look (-1: the current one): its own body in the low-poly look where an
+// imported body replaced it (sim/creature_rig.h ownRigModel), else its rig. creatureModel's parts follow this rig.
+const RigModel* creatureDrawRig(const std::string& key, int look = -1);
 void creatureModelsReset();   // the tiles or the resource pack changed
 // The pictures a model's parts are drawn from, by the choice creatureModel makes (the resource pack's skin of this look,
 // the model's own picture, else its tiles): per part (RigModel::parts order) six pictures of 32 x 32 voxel colours, faces

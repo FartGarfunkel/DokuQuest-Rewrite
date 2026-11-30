@@ -45,6 +45,7 @@ void shapePig(Build& B) {
   const float rise = legRise(B.M);
   LegStyle leg; leg.top = 1; leg.ankle = 0.76f; leg.foot = 0.86f; leg.footT = 0.14f;
   B.each([](const RigPart& p) { return isLeg(p, "qleg"); }, [&](Part& P) { lowerLeg(P, leg, P.rig().parent < 0 ? rise : 0); });
+  fitBands(B, leg, rise);
   if (Part* P = B.part("tail")) {   // a curl standing out behind the rump (laid out upright and back from it, the rig's rest tilt undone)
     const u32 c = shadeCol(P->mean(), 0.9f);
     const vec3 pts[8] = {{0, 0, -0.3f}, {0, 0.7f, 1.2f}, {0.4f, 0.45f, 2.5f}, {0.7f, -0.8f, 2.8f}, {0.55f, -1.5f, 1.8f}, {0.15f, -0.85f, 1.1f}, {-0.15f, 0.15f, 1.6f}, {-0.35f, 0.5f, 2.6f}};
@@ -92,6 +93,7 @@ void shapeCow(Build& B) {
   LegStyle leg; leg.top = 1; leg.knee = 0.8f; leg.ankle = 0.76f; leg.foot = 0.94f; leg.footT = 0.15f;
   B.each([](const RigPart& p) { return isLeg(p, "qleg"); }, [&](Part& P) { thigh(P, leg, P.rig().parent < 0 ? rise : 0); });
   B.each([](const RigPart& p) { return isLeg(p, "qshin"); }, [&](Part& P) { lowerLeg(P, leg, 0); });
+  fitBands(B, leg, rise);
   if (Part* P = B.part("udder")) udder(*P);
   if (Part* P = B.part("tail")) {   // a rope ending in a tuft
     Loft L; L.axis = 1; L.bevU = L.bevV = 0.45f; L.round = 1;

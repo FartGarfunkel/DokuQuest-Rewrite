@@ -78,7 +78,7 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
       if (e.contains("phase")) m.life.tilt = e.value("phase", 0.f);   // where its wings are in their beat (a dragon: 3.14 level and open)
       m.saddled = e.value("saddled", false);
       m.inWater = e.value("water", false);   // water: swimming (a fish upright, a squid's arms spread)
-      const RigModel* RM = rigModel(m.modelKey());
+      const RigModel* RM = creatureDrawRig(m.modelKey());
       const CreatureModelGL* CM = creatureModel(m.modelKey());
       if (!RM || !CM) continue;
       rigPose(m, *RM, creatureBase(m, true));

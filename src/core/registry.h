@@ -70,6 +70,8 @@ public:
   std::unordered_map<std::string, int> tileIndex;                  // tile name -> atlas layer
   json mobs;      // MOB_TYPES (data/mobs.json)
   json models;    // MODEL_DEFS (rigs)
+  json ownModels; // the game's own models that an imported body (data/local_models) replaced, by key: the low-poly look
+                  // draws these (sim/creature_rig.h ownRigModel), the voxel look the import
   json clips;     // imported animation clips by model (data/local_models/*.json "clips": sim/geo_anim.cpp)
   json kits;      // imported bosses' attack tables by model (data/local_models/*.json "kits": sim/boss_kit.cpp)
 
