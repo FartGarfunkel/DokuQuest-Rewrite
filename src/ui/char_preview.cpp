@@ -108,7 +108,7 @@ GLuint CharPreview::render(const CharacterSpec& spec, int w, int h, const CharPr
                                                   {"armL_d", CP_ARML_D}, {"legR_u", CP_LEGR_U}, {"legR_d", CP_LEGR_D}, {"legL_u", CP_LEGL_U}, {"legL_d", CP_LEGL_D}};
   for (int slot = 0; slot < 4; slot++) {
     if (AR[slot].empty() || (!reg().item(AR[slot]) && AR[slot].rfind("pa:", 0) != 0)) continue;
-    const ArmorSet& A = armorMeshes(AR[slot], "", slot, M.slim, L != nullptr, ts);
+    const ArmorSet& A = armorMeshes(AR[slot], "", slot, M.slim, L != nullptr, ts, armourFitOf(M));
     for (auto& [pn, list] : A.byPart) { auto pit = PART.find(pn); if (pit == PART.end()) continue; int pi = pit->second; for (const CharMesh* cm : list) VR.draw(cm->gl, R.part[pi] * R.scale[pi] * cm->local(), light); }
   }
   if (!cape.empty() && o.isolate < 0) if (const CharMesh* cm = capeMesh(cape, 0, ts)) {
