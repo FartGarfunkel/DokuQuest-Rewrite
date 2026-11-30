@@ -340,6 +340,17 @@ void ParticleSystem::update(World* w, double dtd, double time) {
     // smoke and mist take the light of where they've drifted to (out of the firelight into the night...)
     if (p.soft && !p.glow && p.light != 0xFF && ((i + relightTick) & 7) == 0) p.light = lightAt(p.p);
     if (p.flutter > 0) { float t = p.life * 2.4f + p.ph; p.p.x += std::sin(t) * p.flutter * dt; p.p.z += std::cos(t * 0.8f) * p.flutter * 0.7f * dt; }
+    if (p.fire) {   // a tongue of flame: hot at its root, cooling as it rises; it wavers, stretches and thins to nothing
+      const float a = 1.f - clampv(p.life / std::max(1e-4f, p.max), 0.f, 1.f);   // 0 new .. 1 gone
+      static const float HOT[2][3][3] = {{{255, 226, 110}, {255, 128, 24}, {176, 34, 8}}, {{170, 245, 255}, {50, 180, 255}, {20, 60, 190}}};
+      const auto& C = HOT[p.fire == 2 ? 1 : 0];
+      const float u = a < 0.4f ? a / 0.4f : (a - 0.4f) / 0.6f; const int s0 = a < 0.4f ? 0 : 1;
+      for (int c = 0; c < 3; c++) p.tint[c] = (u8)clampv(C[s0][c] + (C[s0 + 1][c] - C[s0][c]) * u, 0.f, 255.f);
+      p.v.x += rs() * 2.4f * dt; p.v.z += rs() * 2.4f * dt;   // (wavering)
+      p.v.x *= 1 - dt * 3.f; p.v.z *= 1 - dt * 3.f;
+      p.size = p.size0 * 0.8f * (a < 0.2f ? 0.7f + a * 1.5f : 1.f - (a - 0.2f) * 1.05f);
+      p.vert = p.size * (1.9f + a * 1.6f);   // (a tongue: taller than wide, more so as it goes)
+    }
     p.v.y -= p.grav * dt;
     // smoke: rises, and when it meets a ceiling it spreads out underneath and gathers there
     if (p.rise) {
@@ -407,11 +418,12 @@ void ParticleSystem::draw(const FrameCtx& f, const TileTextures& tex) {
     put(c - A - B, p.uv[0], p.uv[3]); put(c + A - B, p.uv[2], p.uv[3]); put(c + A + B, p.uv[2], p.uv[1]); put(c - A + B, p.uv[0], p.uv[1]);
   };
   // the solid ones (crumbs, sparks, drops): alpha-tested, in any order; none right in your face
-  softList.clear();
+  softList.clear(); addList.clear();
   for (const Particle& p : list) {
     if (p.size <= 0.0005f) continue;
     vec3 c = vec3(glm::dvec3(p.p) - o);
     float d = glm::length(c - eye);
+    if (p.add) { addList.push_back({d, &p}); continue; }
     if (p.soft) { softList.push_back({d, &p}); continue; }
     if (d < p.size * 1.5f + 0.08f) continue;
     quad(p, c, 255);
@@ -427,8 +439,17 @@ void ParticleSystem::draw(const FrameCtx& f, const TileTextures& tex) {
     if (a < 0.01f) continue;
     quad(p, vec3(glm::dvec3(p.p) - o), (u8)clampv((int)(a * 255), 1, 255));
   }
-  if (verts.empty()) return;
   const size_t softQuads = verts.size() / 4 - hardQuads;
+  // the flames: adding their light (a fire's heart is white where its tongues cross), fading in, thinning out
+  for (auto& [d, pp] : addList) {
+    const Particle& p = *pp;
+    const float k = p.max > 0 ? clampv(p.life / p.max, 0.f, 1.f) : 1.f;
+    const float a = p.alpha * smoothstepf(1.f, 0.85f, k) * smoothstepf(0.f, 0.5f, k) * smoothstepf(0.1f, 0.5f, d);
+    if (a < 0.01f) continue;
+    quad(p, vec3(glm::dvec3(p.p) - o), (u8)clampv((int)(a * 255), 1, 255));
+  }
+  if (verts.empty()) return;
+  const size_t addQuads = verts.size() / 4 - hardQuads - softQuads;
   mesh.uploadQuads(verts.data(), verts.size() * sizeof(Vtx), verts.size() / 4, GL_STREAM_DRAW);
   shader.use();
   f.apply(shader);
@@ -441,6 +462,13 @@ void ParticleSystem::draw(const FrameCtx& f, const TileTextures& tex) {
     GLboolean blend = glIsEnabled(GL_BLEND); GLboolean dm; glGetBooleanv(GL_DEPTH_WRITEMASK, &dm);
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(GL_FALSE);
     mesh.drawRange(hardQuads * 6, softQuads * 6);
+    glDepthMask(dm); if (!blend) glDisable(GL_BLEND);
+  }
+  if (addQuads) {
+    GLboolean blend = glIsEnabled(GL_BLEND); GLboolean dm; glGetBooleanv(GL_DEPTH_WRITEMASK, &dm);
+    glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE); glDepthMask(GL_FALSE);
+    mesh.drawRange((hardQuads + softQuads) * 6, addQuads * 6);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(dm); if (!blend) glDisable(GL_BLEND);
   }
   glEnable(GL_CULL_FACE);

@@ -7,8 +7,10 @@
 #include "sim/physics.h"
 
 namespace dq {
+vec3 campfireSpot(const World& w, ivec3 at, int k);   // sim/station_work.h (its header brings a giveOrDrop of its own)
+bool campfireSpit(const World& w, ivec3 at);
 
-const vec2 CAMP_SPOTS[4] = {{0.28f, 0.2f}, {0.72f, 0.2f}, {0.72f, 0.8f}, {0.28f, 0.8f}};
+
 
 namespace {
 struct Ids { BlockId campfire = 0, soul = 0, rope = 0, anchor = 0, bag = 0, hay = 0; };
@@ -449,8 +451,8 @@ void campingTick(Level& lv, double dt) {
           items[k] = nullptr; (*e)["t"][k] = 0;
           auto sm = reg().smelting.find(s.id);
           if (sm != reg().smelting.end()) {
-            vec2 sp = CAMP_SPOTS[k];
-            dropItem(lv, realm, ItemStack(sm->second, 1), vec3(c.x + sp.x, c.y + 0.7f, c.z + sp.y), vec3((sp.x - 0.5f) * 2, 3, (sp.y - 0.5f) * 2));
+            const vec3 at = campfireSpot(*w, c, k), out = at - (vec3(c) + vec3(0.5f, at.y - c.y, 0.5f));   // (off its spot, outward)
+            dropItem(lv, realm, ItemStack(sm->second, 1), at + vec3(0, 0.15f, 0), vec3(out.x * 2, 3, out.z * 2 + (campfireSpit(*w, c) ? (k & 1 ? 0.6f : -0.6f) : 0.f)));
             workXpNear(lv, realm, vec3(c) + vec3(0.5f), 10, "cooking", workxp::CAMPFIRE);   // the cook by the fire (sim/deeds.h)
           }
           sfxAt(lv, "pop", vec3(c.x + 0.5f, c.y + 0.6f, c.z + 0.5f));

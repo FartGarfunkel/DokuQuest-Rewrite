@@ -16,7 +16,6 @@ namespace dq {
 
 constexpr u8 CAMPFIRE_OUT = 8, CAMPFIRE_KIT = 16, HOOK_ROPE = 1;
 constexpr float CAMP_COOK = 24, HOOK_RANGE = 30;
-extern const vec2 CAMP_SPOTS[4];   // where the food sits on the fire (x, z within the block)
 
 struct IVec3Hash { size_t operator()(const ivec3& v) const { return (size_t)((u32)v.x * 73856093u) ^ (size_t)((u32)v.y * 19349663u) ^ (size_t)((u32)v.z * 83492791u); } };
 using CellSet = std::unordered_set<ivec3, IVec3Hash>;

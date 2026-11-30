@@ -9,6 +9,7 @@
 #include "client/app.h"
 #include "render/be_scan.h"
 #include "render/particles.h"
+#include "render/fire_fx.h"
 #include "render/hands_kit.h"
 #include "render/content_draw.h"
 #include "assets/local_models.h"
@@ -43,12 +44,9 @@ public:
     for (const Furn& f : list) {
       if (!f.lit) continue;
       // (FourBlockEntity.clientTick: two flames a tick about the fire, smoke now and then)
-      const vec3 c = handsWorld(s.world(), f.at, f.facing, vec3(0.5f, 0.125f, f.kind == "blast" ? 0.5f : 0.25f));
-      static u32 seq = 1;
-      if (rnd01(seq = seq * 1664525u + 1013904223u) < dt * 20) {
-        const vec3 p = c + vec3((rnd01(seq * 7) - 0.5f) * 0.5f, rnd01(seq * 13) * 0.06f, (rnd01(seq * 29) - 0.5f) * 0.5f);
-        P.spawn("flame", p, 1, {{"vel", {0, 0.16f, 0}}, {"life", 0.5f}, {"size", 0.04f}, {"shrink", true}, {"glow", true}, {"grav", 0}});
-      }
+      // the fire in its firebox, licking up round the fuel (render/fire_fx.h)
+      const vec3 c = handsWorld(s.world(), f.at, f.facing, vec3(0.5f, 0.075f, f.kind == "blast" ? 0.5f : 0.3f));
+      fireEmit({c, f.kind == "blast" ? 0.2f : 0.16f, f.kind == "blast" ? 0.32f : 0.2f, 26, 1, 0.5f, 0.f}, (float)dt);
     }
   }
   void drawOpaque(GameSession& s, const FrameCtx& f) override {

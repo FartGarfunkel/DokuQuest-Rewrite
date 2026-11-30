@@ -80,6 +80,13 @@ void loadModels() {
       b.only = (u8)x.value("only", 63);   // faces drawn (0: collides and picks, drawn by a render layer)
       b.lift = x.value("lift", 0.f);
       b.link = x.value("link", false);
+      if (x.contains("rot") && x["rot"].is_object()) {
+        auto axis = [](const json& r) { const std::string a = r.value("axis", std::string("y")); return (u8)(a == "x" ? 1 : a == "y" ? 2 : 3); };
+        const json& r = x["rot"];
+        b.turnAx[0] = axis(r); b.turnDeg[0] = r.value("angle", 0.f);
+        if (r.contains("origin")) for (int i = 0; i < 3; i++) b.pivot[i] = r["origin"][i].get<float>();
+        if (r.contains("then") && r["then"].is_object()) { b.turnAx[1] = axis(r["then"]); b.turnDeg[1] = r["then"].value("angle", 0.f); }
+      }
       boxes.push_back(b);
     }
     g_modelIdx[name] = (int)g_models.size();
@@ -290,11 +297,24 @@ int modelShapeIndex(const std::string& name) { auto it = g_modelIdx.find(name); 
 // ---------------------------------------------------------------- box helpers
 void rotBox(ShapeBox& b, int f) {
   if (!f) return;
+  b.fq = (u8)((b.fq + f) & 3);
   float x0 = b.b[0], z0 = b.b[2], x1 = b.b[3], z1 = b.b[5], ax, az, bx, bz;
   if (f == 1) { ax = 16 - z0; az = x0; bx = 16 - z1; bz = x1; }
   else if (f == 2) { ax = 16 - x0; az = 16 - z0; bx = 16 - x1; bz = 16 - z1; }
   else { ax = z0; az = 16 - x0; bx = z1; bz = 16 - x1; }
   b.b[0] = std::min(ax, bx); b.b[2] = std::min(az, bz); b.b[3] = std::max(ax, bx); b.b[5] = std::max(az, bz);
+}
+vec3 shapeBoxTurn(const ShapeBox& b, vec3 p) {
+  auto quarter = [](vec3 q, int n) { for (int i = 0; i < (n & 3); i++) q = vec3(16 - q.z, q.y, q.x); return q; };   // (rotBox's f 1, n times)
+  vec3 d = quarter(p, 4 - b.fq) - vec3(b.pivot[0], b.pivot[1], b.pivot[2]);
+  for (int k = 0; k < 2; k++) {
+    if (!b.turnAx[k] || b.turnDeg[k] == 0) continue;
+    const float r = b.turnDeg[k] * 0.0174532925f, cs = std::cos(r), sn = std::sin(r);
+    if (b.turnAx[k] == 1) d = vec3(d.x, d.y * cs - d.z * sn, d.y * sn + d.z * cs);
+    else if (b.turnAx[k] == 2) d = vec3(d.x * cs + d.z * sn, d.y, -d.x * sn + d.z * cs);
+    else d = vec3(d.x * cs - d.y * sn, d.x * sn + d.y * cs, d.z);
+  }
+  return quarter(d + vec3(b.pivot[0], b.pivot[1], b.pivot[2]), b.fq);
 }
 u8 rotOnly(u8 only, int f) {
   if (!f || only == 63) return only;
@@ -989,10 +1009,10 @@ bool shapeBoxes(BlockId id, u8 meta, const ShapeNb& nb, int purpose, std::vector
     const std::vector<ShapeBox>* boxes = modelShape(hangingLantern(id, meta) && T.modelHang >= 0 ? T.modelHang : T.model);
     if (purpose == ShapePurpose::Collide) {
       if (!def.solid) return false;
-      for (auto& x : *boxes) if (!x.nocol) pushRot(x, f);
+      for (auto& x : *boxes) if (!x.nocol && !shapeBoxTurned(x)) pushRot(x, f);
       return true;
     }
-    for (auto& x : *boxes) pushRot(x, f);
+    for (auto& x : *boxes) if (purpose == ShapePurpose::Draw || !shapeBoxTurned(x)) pushRot(x, f);   // (turned ones are drawn only)
     return true;
   }
   if (purpose == ShapePurpose::Select) {

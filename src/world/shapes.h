@@ -62,6 +62,14 @@ struct ShapeBox {
   u8 kind = 0;                          // cloth sway: 0 none, 1 len, 2 depth, 3 pen, 4 rope, 5 hang
   u8 glow = 0;                          // light the part gives itself (lit torches on repeaters)
   float tv = 0, lift = 0;               // model: shift down the picture; cloth: lift (pixels)
+  // model boxes turned (data/shapes.json "rot": {"axis", "angle", "origin", "then": {"axis", "angle"}}: a campfire's logs
+  // leaned in to a teepee): drawn turned, each turn right-handed about its axis through the origin (pixels), in the box's
+  // own frame before the facing's quarters (fq, kept by rotBox). Collision and aiming leave them out: a shape with them
+  // gives a box of its own for that (only 0)
+  u8 turnAx[2] = {0, 0};                // 1 x, 2 y, 3 z; 0 none
+  float turnDeg[2] = {0, 0};
+  float pivot[3] = {8, 0, 8};
+  u8 fq = 0;
   ShapeBox() = default;
   ShapeBox(float x0, float y0, float z0, float x1, float y1, float z1) { b[0] = x0; b[1] = y0; b[2] = z0; b[3] = x1; b[4] = y1; b[5] = z1; }
 };
@@ -110,6 +118,8 @@ constexpr u8 WLOG = 0x80;   // waterlogged meta bit
 #endif
 inline bool isWaterlogged(BlockId id, u8 meta);
 void rotBox(ShapeBox& b, int f);                       // north-facing box turned to face f (0 N, 1 E, 2 S, 3 W)
+inline bool shapeBoxTurned(const ShapeBox& b) { return b.turnAx[0] || b.turnAx[1]; }
+vec3 shapeBoxTurn(const ShapeBox& b, vec3 p);           // a corner of a turned box (pixels, as b.b is) where it's drawn
 u8 rotOnly(u8 only, int f);                            // ShapeBox::only, turned the same way rotBox turns the box
 // One-block model placed as a bed (a coffin, a sleeping bag). Low Z is the head end; flipZ when the
 // authored head (the bag's pillow) sits at high Z. Each cell gets its half, stretched to fill the cell.

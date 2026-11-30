@@ -33,6 +33,9 @@ struct Particle {
   bool shrink = false, rise = false, pooled = false, flat = false, fell = false, glow = false;
   bool soft = false;            // smoke, breath, mist, poofs: see-through and blended, fading in and out (drawn after the rest)
   float alpha = 1;              // a soft particle's opacity at its thickest
+  u8 fire = 0;                  // a tongue of flame (render/fire_fx.h): 1 fire, 2 soul fire. Its colour runs from white-hot
+                                // through orange to red (soul: pale to deep blue) as it rises, it flickers, stretches and thins
+  bool add = false;             // drawn adding its light (flames): bright where they overlap, after the soft ones
 };
 
 class ParticleSystem {
@@ -68,7 +71,7 @@ private:
   double now = 0;
   u32 relightTick = 0;
   struct Vtx { float x, y, z; u16 layer; u8 u, v; u8 light, r, g, b; u8 flags, a, pad[2]; };
-  std::vector<std::pair<float, const Particle*>> softList;
+  std::vector<std::pair<float, const Particle*>> softList, addList;
   std::vector<Vtx> verts;
 };
 

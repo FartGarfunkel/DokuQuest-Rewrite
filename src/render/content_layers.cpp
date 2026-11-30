@@ -2,6 +2,7 @@
 // hook and its rope, campfire smoke and sparks (Level::fx particles), the live instruments, the elytra glide for
 // the local player, the M (map) and H (stable) keys, and opening the content screens.
 #include "sim/creature.h"
+#include "sim/station_work.h"
 #include "render/content_layers.h"
 #include "render/content_draw.h"
 #include "render/map_render.h"
@@ -324,7 +325,7 @@ private:
       json* e = w.blockEntity(q.x, q.y, q.z);
       if (e && e->is_object() && (*e)["items"].is_array() && R() < step * 3)
         for (int k = 0; k < 4 && k < (int)(*e)["items"].size(); k++) if (!(*e)["items"][k].is_null()) {
-          lv.fx->particles("smoke_puff", vec3(q.x + CAMP_SPOTS[k].x, q.y + 0.5f, q.z + CAMP_SPOTS[k].y), 1, {{"vel", {0, 0.5, 0}}, {"life", 1.4}, {"size", 0.06}, {"grow", 1.5}, {"grav", -0.05}, {"rise", true}});
+          lv.fx->particles("smoke_puff", campfireSpot(w, ivec3(q.x, q.y, q.z), k), 1, {{"vel", {0, 0.5, 0}}, {"life", 1.4}, {"size", 0.06}, {"grow", 1.5}, {"grav", -0.05}, {"rise", true}});
           break;
         }
     }

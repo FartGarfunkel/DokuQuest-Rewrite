@@ -63,6 +63,7 @@ void registerNetherFxLayer();   // render/nether_fx_layer.cpp
 void registerWeaponTrailLayer();   // render/weapon_trail_layer.cpp
 void registerFurnaceLayer();   // render/furnace_layer.cpp
 void registerHandsFurnaces();   // render/hands_furnaces.cpp
+void registerBurningFx();       // render/fire_fx.cpp
 void registerHandsChests();     // render/hands_chests.cpp
 
 void registerItemLayers() {
@@ -99,6 +100,7 @@ void registerItemLayers() {
   registerActivityLayer();  // what the others are up to: typing, in a menu, dozing (render/activity_layer.cpp)
   registerTroughLayer();    // the food lying in a feeding trough (render/trough_layer.cpp)
   registerHandsFurnaces();   // the hands-on stations' furnace, smoker and blast furnace (render/hands_furnaces.cpp)
+  registerBurningFx();       // creatures, players and arrows on fire (render/fire_fx.cpp)
   registerHandsChests();     // the hands-on stations' chest: its lid, buttons, tray and heap (render/hands_chests.cpp)
   registerWaystoneLayer();  // the waystones' runes lit for the ones you know, motes, their names (render/waystone_layer.cpp)
   registerHeadLayer();      // placed mob heads (render/head_layer.cpp)

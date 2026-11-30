@@ -76,7 +76,8 @@ float campfireCooked(World& w, ivec3 at, int k);                                
 bool campfireCooks(const ItemStack& s);                                                     // raw food that cooks into food
 bool campfirePut(Level& lv, Player& p, World& w, ivec3 at, int k, ItemStack& held);         // one of it on spot k (-1: the first free)
 bool campfireTake(Level& lv, Player& p, World& w, ivec3 at, int k);                         // back into the bag
-vec3 campfireSpot(const World& w, ivec3 at, int k);                                                         // where food k lies on the logs
+vec3 campfireSpot(const World& w, ivec3 at, int k);
+bool campfireSpit(const World& w, ivec3 at);   // its food hangs on a spit (a campfire's cook rack), not laid on a grate                                                         // where food k lies on the logs
 
 // where the pieces lie, in the block's own frame (out toward the side its placer stood, or for a plain block the side
 // the first piece was laid from, kept in the entity as "f"; right across it), so everyone sees them in the same places

@@ -236,7 +236,16 @@ public:
         for (int k = 0; k < 4; k++) {
           if (food[k].empty()) continue;
           const float done = campfireCooked(w, at, k), lift = fireOn && fv.at == at && fv.hover == k ? 0.02f + 0.006f * std::sin(t * 4.f) : 0.f;
-          lay(food[k], campfireSpot(w, at, k) + vec3(0, lift, 0), k * PI / 2 + 0.4f, 0.3f, L, vec4(0.22f, 0.1f, 0.03f, 0.6f * done));
+          if (campfireSpit(w, at)) {   // hung on the spit, upright, turning a little as it roasts, browning
+            const ItemStack& st = food[k];
+            const VoxelModel& im = itemModel(stackModelKey(st));
+            if (!im.ready()) continue;
+            begin();
+            mat4 m = glm::translate(mat4(1), f.cam.rel(glm::dvec3(campfireSpot(w, at, k) + vec3(0, lift, 0))));
+            m = glm::rotate(m, placeYaw(w, at) + 0.25f * std::sin(t * 0.7f + k * 1.9f), vec3(0, 1, 0));
+            m = glm::scale(m, vec3(0.3f));
+            VR.draw(im.gl, m * im.matrix(), L, vec4(0.22f, 0.1f, 0.03f, 0.6f * done));
+          } else lay(food[k], campfireSpot(w, at, k) + vec3(0, lift, 0), k * PI / 2 + 0.4f, 0.3f, L, vec4(0.22f, 0.1f, 0.03f, 0.6f * done));
         }
         return;
       }

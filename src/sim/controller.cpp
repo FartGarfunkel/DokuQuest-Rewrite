@@ -1384,7 +1384,7 @@ public:
     if (age > 30) { removed = true; return; }
     u32 owner = data.value("owner", 0u);
     const float grav = data.value("grav", 1.0f);   // the golden arrow barely drops
-    if (data.value("fire", false) && (int)(age * 20) % 2 == 0) lv.fx->particles("flame", pos, 1);   // the flaming arrow
+    // (the flaming arrow's fire: render/fire_fx.cpp)
     for (int s = 0; s < 4; s++) {
       float h2 = dt / 4;
       vel.y -= 20 * grav * h2;

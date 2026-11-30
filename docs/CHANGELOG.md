@@ -108,7 +108,11 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - The furnace is a domed stone kiln with its fire hatch and cooking shelf open in front. The blast furnace is a tall
   brick kiln with a chimney.
 - The crafting table is a plain wooden desk with its picture on top, nothing draped over it to bury what you lay on it.
-- The campfire burns inside a ring of stones.
+- The campfire is three logs and three sticks leaned together into a little teepee inside its ring of stones, with a
+  cook rack over it: food hangs on the spit, turning as it roasts.
+- Fire is real flames instead of flat pictures: tongues of flame rise from what burns, waver and cool from yellow
+  through orange to red as they go, with embers drifting up and a glow at the heart. Campfires, fire, braziers, lit
+  furnaces, torches up close, flaming arrows, and creatures and players on fire all burn this way. Soul fire burns blue.
 - New: the cooking grill, a stone fire pit with an iron grate. Cook on it just as on a campfire. Make it from a
   campfire between two cobblestone, under three iron bars.
 

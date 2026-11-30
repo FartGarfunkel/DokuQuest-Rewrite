@@ -790,6 +790,7 @@ static void emitCrossBody(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, i
 // or shorter (0.85..1.15 of itself), leaning up to 6 degrees, about its foot. Not the halves of a two-tall plant (they'd
 // part), strands, hanging plants, crops (a field grows even), fire or dripstone.
 void emitCross(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta) {
+  if (traits(id).fire) return;   // (fire is particles now: render/fire_fx.h, from render/env_layers.cpp)
   const size_t n0 = d.size();
   emitCrossBody(c, d, id, x, y, z, meta);
   const BlockTraits& T = traits(id);

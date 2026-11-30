@@ -441,7 +441,14 @@ bool campfireTake(Level& lv, Player& p, World& w, ivec3 at, int k) {
   give(lv, p, s);
   return true;
 }
-vec3 campfireSpot(const World& w, ivec3 at, int k) { return placeWorld(w, at, vec3(SPOTS[k & 3].x, 0.46f, SPOTS[k & 3].y)); }
+bool campfireSpit(const World& w, ivec3 at) {   // a campfire's cook rack (tools/models/fireplace.py): not the cooking grill's grate
+  const BlockId id = w.getBlock(at.x, at.y, at.z);
+  return id && reg().tCampfire[id] && reg().block(id).key != "cooking_grill";
+}
+vec3 campfireSpot(const World& w, ivec3 at, int k) {
+  if (campfireSpit(w, at)) { static const float X[4] = {0.27f, 0.42f, 0.58f, 0.73f}; return placeWorld(w, at, vec3(X[k & 3], 0.79f, 0.5f)); }   // (hung along the spit, under it)
+  return placeWorld(w, at, vec3(SPOTS[k & 3].x, 0.46f, SPOTS[k & 3].y));
+}
 
 // ---- where things lie ----
 void stationWorkFrame(World& w, ivec3 at, vec3& out, vec3& right) {

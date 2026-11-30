@@ -119,7 +119,14 @@ Src drawUnion(BlockId id, u8 meta, const Nb& nb, U& d, U* solidOnly = nullptr) {
     if (r == Render::Cube || r == Render::Cutout) { d.full(); return DRAWN; }
     return NOT_DRAWN_HERE;
   }
-  for (auto& b : bx) if (b.only && !b.spin) { d.add(b.b); if (!b.nocol && solidOnly) solidOnly->add(b.b); }
+  for (auto& b : bx) {
+    if (!b.only || b.spin) continue;
+    if (shapeBoxTurned(b)) {   // (a turned box: where its corners are drawn, world/shapes.h shapeBoxTurn)
+      for (int c = 0; c < 8; c++) { const vec3 p = shapeBoxTurn(b, vec3(b.b[c & 1 ? 3 : 0], b.b[c & 2 ? 4 : 1], b.b[c & 4 ? 5 : 2])); const float f[6] = {p.x, p.y, p.z, p.x, p.y, p.z}; d.add(f); }
+      continue;
+    }
+    d.add(b.b); if (!b.nocol && solidOnly) solidOnly->add(b.b);
+  }
   if (R.tShape[id] == ShapeKind::Lever) {   // the handle: an upright stick drawn on its own (render/mesh_shapes.cpp emitLeverHandle)
     const float a = 0.7f * ((meta & 8) ? 1 : -1);
     const vec3 dir(0, std::cos(a), std::sin(a)), ctr = attachPoint(vec3(8, 1.5f, 8) + dir * 5.f, meta, false);
@@ -187,6 +194,7 @@ std::string allowed(BlockId id, u8 meta, const std::string& what, const std::str
   if (k == ShapeKind::PistonHead) return "piston heads: the rod reaches back into its base when drawn (no gap); its own cell's box is what you hit";
   if (b.key == "spike_trap") return "spike traps: physics gives extended spikes a 3 px plate on their face (sim/physics.cpp spikeDBox): you step onto the points";
   if (b.key == "end_gateway") return "end gateways: you walk into them to travel";
+  if (R.tCampfire[id] && b.key != "cooking_grill" && col) return "campfires: you bump its stones and logs (7 px, as the campfire was), not up its teepee and cook rack";
   if (b.has("remains") && col) return "fallen adventurers: bones lying past their own cell are picked there, but bumped only inside it (the next cell may be a wall)";
   (void)problem;
   return "";
