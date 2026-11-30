@@ -626,7 +626,7 @@ void MagicLayer::drawOpaque(GameSession& gs, const FrameCtx& f) {
     if (b.age >= 99) continue;
     const char* mk = isbBoltModel(b.spell);
     const CreatureModelGL* CM = mk ? creatureModel(mk) : nullptr;
-    const RigModel* RM = mk ? rigModel(mk) : nullptr;
+    const RigModel* RM = mk ? creatureDrawRig(mk) : nullptr;
     if (!CM || !RM || CM->parts.empty() || RM->parts.empty()) continue;
     const float v = std::max(1e-3f, glm::length(b.vel));
     const float yaw = std::atan2(-b.vel.x, -b.vel.z), pitch = std::asin(std::clamp(b.vel.y / v, -1.f, 1.f));

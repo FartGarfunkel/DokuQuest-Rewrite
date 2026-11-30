@@ -19,13 +19,7 @@ static vec3 v3(const json& a, vec3 d = vec3(0)) { return a.is_array() && a.size(
 static float num(const json& j, const char* k, float d) { auto it = j.find(k); return it != j.end() && it->is_number() ? it->get<float>() : d; }
 static bool flag(const json& j, const char* k) { auto it = j.find(k); return it != j.end() && !it->is_null() && *it != false && *it != 0; }
 
-const RigModel* rigModel(const std::string& key) {
-  auto& C = rigCache();
-  auto it = C.find(key);
-  if (it != C.end()) return &it->second;
-  const json& all = reg().models;
-  if (!all.is_object() || !all.contains(key)) return nullptr;
-  const json& d = all[key];
+static RigModel parseRig(const std::string& key, const json& d) {
   RigModel M; M.key = key;
   M.rig = d.value("rig", ""); M.post = d.value("post", "");
   M.scale = num(d, "scale", 1); M.hipY = num(d, "hipY", 0); M.hasRollY = d.contains("rollY"); M.rollY = num(d, "rollY", 0);
@@ -57,6 +51,24 @@ const RigModel* rigModel(const std::string& key) {
     M.index[p.name] = (int)M.parts.size();
     M.parts.push_back(std::move(p));
   }
+  return M;
+}
+const RigModel* rigModel(const std::string& key) {
+  auto& C = rigCache();
+  auto it = C.find(key);
+  if (it != C.end()) return &it->second;
+  const json& all = reg().models;
+  if (!all.is_object() || !all.contains(key)) return nullptr;
+  return &(C[key] = parseRig(key, all[key]));
+}
+const RigModel* ownRigModel(const std::string& key) {
+  static std::unordered_map<std::string, RigModel> C;
+  auto it = C.find(key);
+  if (it != C.end()) return &it->second;
+  const json& own = reg().ownModels;
+  if (!own.is_object() || !own.contains(key)) return nullptr;
+  RigModel M = parseRig(key, own[key]);
+  M.own = true;
   return &(C[key] = std::move(M));
 }
 
@@ -700,7 +712,14 @@ static void rigBlend(Creature& m, Pose& P) {
 static std::unordered_map<std::string, RigAnimFn>& rigAnims() { static std::unordered_map<std::string, RigAnimFn> m; return m; }
 void registerRigAnim(const std::string& rig, RigAnimFn f) { rigAnims()[rig] = f; }
 
+static void rigPoseImpl(Creature& m, const RigModel& M, const mat4& base);
 void rigPose(Creature& m, const RigModel& M, const mat4& base) {
+  if (!M.own) { rigPoseImpl(m, M, base); return; }
+  std::swap(m.life, m.ownLife);   // (its own body's tail springs, blends and lying down are its own: they never fight the import's)
+  rigPoseImpl(m, M, base);
+  std::swap(m.life, m.ownLife);
+}
+static void rigPoseImpl(Creature& m, const RigModel& M, const mat4& base) {
   Pose P(M);
   const std::string& k = M.rig;
   auto custom = rigAnims().empty() ? rigAnims().end() : rigAnims().find(k);
@@ -929,3 +948,62 @@ void Creature::tryDismember(Level& lv, const DamageSrc& src, float dealt) {
 }
 
 } // namespace dq
+
+namespace dq {
+// the import's part nearest a point (posed in m.mats)
+static int nearestPart(const Creature& m, const RigModel& M, vec3 p) {
+  int best = -1; float bd = 1e9f;
+  for (size_t i = 0; i < M.parts.size() && i < m.mats.size(); i++) {
+    if (!rigPartPosed(m, (int)i)) continue;
+    const vec3 q = vec3(glm::inverse(m.mats[i]) * vec4(p, 1));
+    const vec3 c = glm::clamp(q, M.parts[i].min, M.parts[i].max);
+    const float d = glm::length(vec3(m.mats[i] * vec4(c, 1)) - p);
+    if (d < bd) { bd = d; best = (int)i; }
+  }
+  return best;
+}
+float rigBackTop(const std::string& type, const RigModel& M) {
+  static std::unordered_map<const RigModel*, float> cache;
+  if (auto it = cache.find(&M); it != cache.end()) return it->second;
+  float top = 0;
+  if (creatureType(type)) {
+    Creature c(type); c.pos = vec3(0); c.yaw = 0; c.age = 0; c.onGround = true; c.walkAmt = 0;
+    rigPose(c, M, creatureBase(c, false));
+    for (size_t i = 0; i < M.parts.size() && i < c.mats.size(); i++) {
+      const std::string& n = M.parts[i].name;
+      if (!rigPartPosed(c, (int)i) || !(n == "body" || n == "torso" || n == "upper_body" || n == "midbody" || n == "chest" || n == "back")) continue;
+      const RigPart& p = M.parts[i];
+      top = std::max(top, vec3(c.mats[i] * vec4((p.min.x + p.max.x) * 0.5f, p.max.y, (p.min.z + p.max.z) * 0.5f, 1)).y);
+    }
+  }
+  return cache[&M] = top;
+}
+int rigHitPartAny(Creature& m, const RigModel& M, vec3 o, vec3 d, float* outT) {
+  rigPose(m, M, creatureBase(m, false));
+  float t = -1; int pi = rigHitPart(m, M, o, d, &t);
+  if (const RigModel* O = ownRigModel(M.key)) {
+    std::vector<mat4> keep = m.mats;
+    rigPose(m, *O, creatureBase(m, false));
+    float t2 = -1; const int oi = rigHitPart(m, *O, o, d, &t2);
+    m.mats.swap(keep);
+    if (oi >= 0 && (pi < 0 || t2 < t)) { const int ni = nearestPart(m, M, o + d * t2); if (ni >= 0) { pi = ni; t = t2; } }
+  }
+  if (outT) *outT = t;
+  return pi;
+}
+int rigSegHitPartAny(Creature& m, const RigModel& M, vec3 a, vec3 b, float r) {
+  rigPose(m, M, creatureBase(m, false));
+  int pi = rigSegHitPart(m, M, a, b, r);
+  if (pi >= 0) return pi;
+  if (const RigModel* O = ownRigModel(M.key)) {
+    std::vector<mat4> keep = m.mats;
+    rigPose(m, *O, creatureBase(m, false));
+    const int oi = rigSegHitPart(m, *O, a, b, r);
+    vec3 at = (a + b) * 0.5f;
+    if (oi >= 0) at = vec3(m.mats[oi] * vec4((O->parts[oi].min + O->parts[oi].max) * 0.5f, 1));
+    m.mats.swap(keep);
+    if (oi >= 0) pi = nearestPart(m, M, at);
+  }
+  return pi;
+}
+}

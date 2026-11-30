@@ -26,7 +26,7 @@ GLuint CreaturePortrait::render(const std::string& type, int w, int h, float yaw
   Creature& m = *cp;
   // a creature dressed in a player skin (herobrine.png...) is pictured in that skin, as it is drawn in the world
   const bool skin = drawnFromSkin(m);
-  const RigModel* RM = skin ? nullptr : rigModel(m.modelKey());
+  const RigModel* RM = skin ? nullptr : creatureDrawRig(m.modelKey());
   const CreatureModelGL* CM = skin ? nullptr : creatureModel(m.modelKey());
   if (!skin && (!RM || !CM)) return 0;
   w = std::max(16, w); h = std::max(16, h);

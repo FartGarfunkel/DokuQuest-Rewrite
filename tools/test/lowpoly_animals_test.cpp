@@ -16,6 +16,7 @@
 #include "core/init.h"
 #include "common/fs.h"
 #include "sim/creature.h"
+#include "sim/ragdoll.h"
 #include <set>
 #include <map>
 #include <cstdio>
@@ -72,7 +73,16 @@ static std::vector<CreaturePics> synthPics(const RigModel& M) {
 static const char* QUADS[] = {"aerbunny", "armadillo", "axolotl", "bison", "boar", "brown_bear", "camel", "cat", "crocodile", "deer", "donkey",
   "elephant", "flying_cow", "flying_pig", "fox", "gazelle", "goat", "horse", "kangaroo", "lion", "lioness", "llama", "moose", "mouse", "ocelot",
   "panda", "panther", "phyg", "polar_bear", "rabbit", "raccoon", "sheepuff", "snow_fox", "snow_leopard", "spirit_wolf", "tiger", "wolf"};
-static const RigModel* modelOfType(const char* type) { const CreatureType* T = creatureType(type); return T ? rigModel(T->model) : nullptr; }
+// the rig the low-poly look draws a model key on (its own body where an import replaced it)
+static const RigModel* drawRig(const std::string& key) { return creatureDrawRig(key, 1); }
+static const RigModel* modelOfType(const char* type) { const CreatureType* T = creatureType(type); return T ? drawRig(T->model) : nullptr; }
+// every model key there is, and the game's own of those an import replaced
+static std::vector<std::string> allKeys() {
+  std::vector<std::string> v;
+  for (auto& [k, d] : reg().models.items()) v.push_back(k);
+  for (auto& [k, d] : reg().ownModels.items()) if (!reg().models.contains(k)) v.push_back(k);
+  return v;
+}
 static bool has(const RigModel& M, const char* n) { return M.find(n) >= 0; }
 static bool starts(const std::string& s, const char* p) { return s.rfind(p, 0) == 0; }
 // a look's horns or antlers that double the head's own (a cow's long horns over its own; antlers over a moose's palms or a
@@ -90,8 +100,8 @@ static void checkBuilds() {
   printf("every look of every shaped animal builds low-poly\n");
   std::set<std::string> found;
   int looks = 0, good = 0;
-  for (auto& [key, def] : reg().models.items()) {
-    const RigModel* M = rigModel(key);
+  for (const std::string& key : allKeys()) {
+    const RigModel* M = drawRig(key);
     if (!M) continue;
     const std::string sp = lowPolySpeciesOf(*M);
     const bool ours = std::find(std::begin(SPECIES), std::end(SPECIES), sp) != std::end(SPECIES) || std::any_of(std::begin(QUADS), std::end(QUADS), [&](const char* q) { return sp == q; });
@@ -140,13 +150,13 @@ static void checkBuilds() {
   for (const char* t : QUADS) { const RigModel* M = modelOfType(t); if (!M || lowPolySpeciesOf(*M).empty()) { all = false; missing += std::string(" ") + t; } }
   CHECK(all, "the farm animals and every other four-legged one are shaped (%zu species;%s not)", found.size(), missing.empty() ? " none" : missing.c_str());
   CHECK(looks >= 140 && good == looks, "%d looks of theirs, %d with every part shaped in its own colours within budget", looks, good);
-  for (const char* s : SPECIES) printf("    %s: %zu triangles (budget %zu)\n", s, triCounts[s], rigModel(s) ? lowPolyCreatureBudget(*rigModel(s)) : 0);
+  for (const char* s : SPECIES) printf("    %s: %zu triangles (budget %zu)\n", s, triCounts[s], drawRig(s) ? lowPolyCreatureBudget(*drawRig(s)) : 0);
 }
 // --budgets: each species' triangles, its plainest look and its biggest
 static void printBudgets() {
   std::map<std::string, std::pair<size_t, std::string>> most; std::map<std::string, size_t> base;
-  for (auto& [key, def] : reg().models.items()) {
-    const RigModel* M = rigModel(key);
+  for (const std::string& key : allKeys()) {
+    const RigModel* M = drawRig(key);
     if (!M) continue;
     const std::string sp = lowPolySpeciesOf(*M);
     if (sp.empty()) continue;
@@ -154,14 +164,14 @@ static void printBudgets() {
     if (C.triangles() > most[sp].first) most[sp] = {C.triangles(), key};
     if (!base.count(sp) || C.triangles() < base[sp]) base[sp] = C.triangles();
   }
-  for (auto& [sp, m] : most) printf("%-14s %5zu .. %5zu (%s)  budget %zu\n", sp.c_str(), base[sp], m.first, m.second.c_str(), lowPolyCreatureBudget(*rigModel(m.second)));
+  for (auto& [sp, m] : most) printf("%-14s %5zu .. %5zu (%s)  budget %zu\n", sp.c_str(), base[sp], m.first, m.second.c_str(), lowPolyCreatureBudget(*drawRig(m.second)));
 }
 // --table: each part's triangles
 static void printTable() {
   std::vector<std::string> keys = {"pig", "cow", "sheep", "chicken", "cow_wooly", "chicken_silkie"};
   for (const char* t : QUADS) if (const CreatureType* T = creatureType(t)) keys.push_back(T->model);
   for (const std::string& key : keys) {
-    const RigModel* M = rigModel(key);
+    const RigModel* M = drawRig(key);
     if (!M) continue;
     LowPolyCreature C; buildLowPolyCreature(*M, synthPics(*M), std::vector<u8>(M->parts.size(), 0), C);
     printf("%s (%zu of %zu):", key.c_str(), C.triangles(), lowPolyCreatureBudget(*M));
@@ -172,7 +182,7 @@ static void printTable() {
 
 // ------------------------------------------------------------------ shaped like the animals
 static LowPolyCreature buildSynth(const char* key) {
-  const RigModel* M = rigModel(key);
+  const RigModel* M = drawRig(key);
   LowPolyCreature C;
   if (M) buildLowPolyCreature(*M, synthPics(*M), std::vector<u8>(M->parts.size(), 0), C);
   return C;
@@ -203,7 +213,7 @@ static bool tapered(const LowPolyMesh& m, const RigPart& p, bool hoof) {
 static void checkShapes() {
   printf("shaped like the animals\n");
   {   // pig
-    const RigModel& M = *rigModel("pig"); const LowPolyCreature C = buildSynth("pig");
+    const RigModel& M = *drawRig("pig"); const LowPolyCreature C = buildSynth("pig");
     const LowPolyMesh *head = meshOf(C, M, "head"), *snout = meshOf(C, M, "snout"), *body = meshOf(C, M, "body"), *tail = meshOf(C, M, "tail");
     const RigPart& hp = M.parts[M.find("head")]; const RigPart& sp = M.parts[M.find("snout")];
     CHECK(snout && meshBox(*snout).lo.z < boxMin(sp).z - 0.4f, "the pig's snout stands out of its face");
@@ -219,7 +229,7 @@ static void checkShapes() {
     CHECK(tail && meshBox(*tail).hi.z - meshBox(*tail).lo.z > 1.0f && meshBox(*tail).hi.x - meshBox(*tail).lo.x > 0.8f, "its tail curls");
   }
   {   // cow
-    const RigModel& M = *rigModel("cow"); const LowPolyCreature C = buildSynth("cow");
+    const RigModel& M = *drawRig("cow"); const LowPolyCreature C = buildSynth("cow");
     bool horns = true;
     for (const char* h : {"hornR", "hornL"}) {
       const LowPolyMesh* m = meshOf(C, M, h); const RigPart& p = M.parts[M.find(h)];
@@ -248,7 +258,7 @@ static void checkShapes() {
     else CHECK(false, "its tail built");
   }
   {   // chicken
-    const RigModel& M = *rigModel("chicken"); const LowPolyCreature C = buildSynth("chicken");
+    const RigModel& M = *drawRig("chicken"); const LowPolyCreature C = buildSynth("chicken");
     const LowPolyMesh* bk = meshOf(C, M, "beak"); const RigPart& bp = M.parts[M.find("beak")];
     if (bk) { const Box tip = sliceZ(*bk, meshBox(*bk).lo.z, 0.05f);
       CHECK(tip.ok() && tip.hi.x - tip.lo.x < (boxMax(bp).x - boxMin(bp).x) * 0.4f, "the chicken's beak comes to a point"); }
@@ -273,7 +283,7 @@ static void checkShapes() {
 // ------------------------------------------------------------------ the sheep's coat
 static void checkSheep() {
   printf("the sheep's coat\n");
-  const RigModel& M = *rigModel("sheep"); const LowPolyCreature C = buildSynth("sheep");
+  const RigModel& M = *drawRig("sheep"); const LowPolyCreature C = buildSynth("sheep");
   const LowPolyMesh *body = meshOf(C, M, "body"), *wool = meshOf(C, M, "wool"), *under = meshOf(C, M, "under");
   if (!body || !wool || !under) { CHECK(false, "the sheep's body, wool and undercoat built"); return; }
   const Box b = meshBox(*body), w = meshBox(*wool), u = meshBox(*under);   // (all three in the body's space: the coats' pivots are the body's)
@@ -302,7 +312,7 @@ static void checkPictures(const TileSet& ts, const char* what) {
   printf("painted from %s\n", what);
   for (const char* key : {"pig", "cow", "sheep", "chicken", "pig_piebald", "cow_dairy", "chicken_amber", "sheep_patched", "wolf", "horse_chestnut", "cat_tabby",
                           "fox", "panda", "llama_cream", "rabbit", "camel", "deer", "lion", "elephant", "axolotl_pink"}) {
-    const RigModel* M = rigModel(key);
+    const RigModel* M = drawRig(key);
     std::vector<CreaturePics> pics; std::vector<u8> hidden;
     if (!M || !creaturePartPicsFrom(ts, key, pics, hidden)) { CHECK(false, "%s has pictures", key); continue; }
     LowPolyCreature C;
@@ -320,7 +330,7 @@ static void checkPictures(const TileSet& ts, const char* what) {
     CHECK(bad.empty() && planes > 100, "%s: its %zu painted planes in its own pictures' colours%s", key, planes, bad.c_str());
   }
   // the face: the pig's eyes (its face picture's darkest texels) are on the front of its head
-  const RigModel& M = *rigModel("pig");
+  const RigModel& M = *drawRig("pig");
   std::vector<CreaturePics> pics; std::vector<u8> hidden;
   if (creaturePartPicsFrom(ts, "pig", pics, hidden)) {
     LowPolyCreature C; buildLowPolyCreature(M, pics, hidden, C);
@@ -398,7 +408,7 @@ static void checkQuadShapes() {
   // a cow, in every look, draws only its own two small horns (a long-horned look's voxel horns are dropped)
   bool cows = true; int looked = 0;
   for (auto& [key, def] : reg().models.items()) {
-    const RigModel* M = rigModel(key);
+    const RigModel* M = drawRig(key);
     if (!M || lowPolySpeciesOf(*M) != "cow") continue;
     looked++;
     const LowPolyCreature C = buildSynth(key.c_str());
@@ -412,7 +422,7 @@ static void checkQuadShapes() {
   CHECK(cows && looked >= 10, "a shaped cow, in every one of its %d looks, draws only its own two horns", looked);
   // the pig's tail curls out behind the rump where it can be seen
   {
-    const RigModel& M = *rigModel("pig"); const LowPolyCreature C = buildSynth("pig");
+    const RigModel& M = *drawRig("pig"); const LowPolyCreature C = buildSynth("pig");
     const RigPart& tp = M.parts[M.find("tail")];
     mat4 A = glm::translate(mat4(1), tp.pivot * 16.f);
     if (tp.rest.x) A = glm::rotate(A, tp.rest.x, vec3(1, 0, 0));
@@ -441,7 +451,7 @@ static void checkBabyAndLook() {
   for (const char* t : QUADS) if (const CreatureType* T = creatureType(t)) kinds.push_back({t, T->model});
   int good = 0; std::string bad;
   for (auto& [type, key] : kinds) {
-    const RigModel* MP = rigModel(key);
+    const RigModel* MP = drawRig(key);
     if (!MP) { bad += " " + type; continue; }
     const RigModel& M = *MP; const LowPolyCreature C = buildSynth(key.c_str());
     Creature m(type); m.baby = true; m.pos = vec3(0); m.yaw = 0; m.age = 0; m.onGround = true; m.walkAmt = 0;
@@ -466,28 +476,176 @@ static void checkBabyAndLook() {
   }
   CHECK(bad.empty(), "%d babies with a bigger head on shorter legs, their feet on the ground%s", good, bad.c_str());
   bool voxel = true;
-  for (auto& [type, key] : kinds) if (const RigModel* M = rigModel(key)) voxel = voxel && !lowPolyCreatureFor(*M, 0) && lowPolyCreatureFor(*M, 1);
+  for (auto& [type, key] : kinds) if (const RigModel* M = drawRig(key)) voxel = voxel && !lowPolyCreatureFor(*M, 0) && lowPolyCreatureFor(*M, 1);
   CHECK(voxel, "the voxel look keeps the voxel animals; the low-poly look shapes them");
   bool others = true;
   for (const char* key : {"skeleton", "zombie_pigman", "ghast"}) if (const RigModel* M = rigModel(key)) others = others && !lowPolyCreatureFor(*M, 1) && lowPolyCreatureBudget(*M) == 0;
   CHECK(others, "a creature not shaped yet keeps its voxel model in both looks");
 }
 
-// Kinds that wear an imported body here (data/local_models, rig "beast": a voxel list, not ours to reshape) keep it in
-// both looks; the test then puts our own body of theirs (data/models.json) back in its place, so every listed animal's
-// own low-poly shape is checked whatever is installed.
-static int ownBodies() {
-  auto own = readJson(dataDir() / "models.json");
-  if (!own || !own->is_object()) return -1;
-  int n = 0; bool kept = true;
-  for (auto& [key, def] : own->items()) {
-    if (!reg().models.contains(key) || reg().models[key].value("rig", "") == def.value("rig", "")) continue;
-    RigModel imported; imported.key = key; imported.rig = reg().models[key].value("rig", "");
-    kept = kept && lowPolySpeciesOf(imported).empty();
-    reg().models[key] = def; n++;
+// ------------------------------------------------------------------ the kinds an import replaces
+// An imported body (data/local_models, rig "beast": a voxel list, not ours to reshape) is drawn in the voxel look exactly as
+// it was; the low-poly look draws the game's own body of that kind, shaped. The sim keeps to the import's rig (everyone
+// agrees on it) and takes blows on either body, so what any look shows can be hit; a rider sits on the higher back.
+static const char* IMPORTED[] = {"bison", "brown_bear", "crocodile", "elephant", "gazelle", "kangaroo", "moose", "raccoon", "snow_leopard", "tiger",
+  "crow", "toucan", "hummingbird", "roadrunner", "bald_eagle", "seagull", "orca", "lobster", "rattlesnake", "rattlesnake_desert", "green_snake", "green_snake_emerald"};
+static vec3 partCentre(const Creature& c, const RigModel& M, int i) { const RigPart& p = M.parts[i]; return vec3(c.mats[i] * vec4((p.min + p.max) * 0.5f, 1)); }
+static void checkImported() {
+  printf("the kinds an imported body replaces: our own, shaped, in the low-poly look\n");
+  int imports = 0, drawn = 0, shaped = 0; std::string bad;
+  for (const char* k : IMPORTED) {
+    const RigModel* I = rigModel(k);
+    if (!I || I->rig != "beast") { bad += std::string(" ") + k + "(no import here)"; continue; }
+    imports++;
+    if (!lowPolySpeciesOf(*I).empty()) bad += std::string(" ") + k + "(the import reshaped)";
+    const RigModel* O = ownRigModel(k);
+    if (!O || !O->own || O->rig == "beast") { bad += std::string(" ") + k + "(no own body)"; continue; }
+    if (creatureDrawRig(k, 0) == I && creatureDrawRig(k, 1) == O) drawn++; else bad += std::string(" ") + k + "(drawn on the wrong rig)";
+    LowPolyCreature C;
+    if (lowPolySpeciesOf(*O).empty() || !buildLowPolyCreature(*O, synthPics(*O), std::vector<u8>(O->parts.size(), 0), C)) { bad += std::string(" ") + k + "(own body not shaped)"; continue; }
+    bool all = true;
+    for (size_t i = 0; i < O->parts.size(); i++) if (!(O->parts[i].vox.is_object() || O->parts[i].vox.is_array()) && (!C.shaped[i] || C.part[i].md.verts.empty()) && !doubled(*O, O->parts[i].name)) all = false;
+    if (all) shaped++; else bad += std::string(" ") + k + "(a part of its own body unshaped)";
   }
-  CHECK(kept, "an imported body (%d here) is never reshaped: it keeps its voxels in both looks", n);
-  return n;
+  CHECK(bad.empty() && imports == 22 && drawn == 22 && shaped == 22, "%d imported bodies: the voxel look draws the import, the low-poly look our own body (%d), shaped (%d)%s", imports, drawn, shaped, bad.c_str());
+  // blows: a ray at any part of either body lands (an own-body hit counts as one of the import's parts); beside it, misses
+  int rays = 0, hits = 0; bad.clear();
+  for (const char* k : IMPORTED) {
+    const RigModel* I = rigModel(k); const RigModel* O = ownRigModel(k);
+    if (!I || !O || !creatureType(k)) continue;
+    Creature c(k); c.pos = vec3(0); c.yaw = 0; c.age = 0; c.onGround = true; c.walkAmt = 0;
+    for (const RigModel* R : {O, I}) {
+      rigPose(c, *R, creatureBase(c, false));
+      std::vector<vec3> aims;
+      for (size_t i = 0; i < R->parts.size(); i++) {
+        const vec3 n = (R->parts[i].max - R->parts[i].min) * 16.f;
+        if (rigPartPosed(c, (int)i) && rigPartShown(c, R->parts[i]) && n.x > 0.6f && n.y > 0.6f && n.z > 0.6f) aims.push_back(partCentre(c, *R, (int)i));
+      }
+      for (const vec3& a : aims) {
+        rays++;
+        const vec3 o = a + vec3(0, 0, -14);   // (well clear of the longest body)
+        if (R == I) { rigPose(c, *I, creatureBase(c, false)); if (rigHitPart(c, *I, o, vec3(0, 0, 1)) < 0) { rays--; continue; } }   // (what the import alone can't be hit at)
+        float t = -1; const int pi = rigHitPartAny(c, *I, o, vec3(0, 0, 1), &t);
+        if (pi >= 0 && pi < (int)I->parts.size() && t > 0 && t < 14.5f) hits++;
+        else if (bad.size() < 400) bad += std::string(" ") + k + (R == O ? "(own part missed)" : "(import part missed)");
+      }
+    }
+    rigPose(c, *I, creatureBase(c, false));
+    const float side = std::max(c.w, c.h) * 3 + 4;
+    if (rigHitPartAny(c, *I, vec3(side, c.h * 0.5f, -6), vec3(0, 0, 1)) >= 0) bad += std::string(" ") + k + "(hit beside it)";
+    // a blade through the own body's middle lands
+    rigPose(c, *O, creatureBase(c, false));
+    const int ob = O->find("body") >= 0 ? O->find("body") : 0;
+    const vec3 m = partCentre(c, *O, ob);
+    if (rigSegHitPartAny(c, *I, m + vec3(-2, 0, 0), m + vec3(2, 0, 0)) < 0) bad += std::string(" ") + k + "(blade missed its body)";
+  }
+  CHECK(bad.empty() && rays > 100, "a blow at what either look shows lands (%d of %d rays), beside it misses%s", hits, rays, bad.c_str());
+  // riding: the seat is on the higher of the two backs (neither body swallows the rider)
+  bad.clear(); int mounts = 0;
+  for (const char* k : IMPORTED) {
+    const CreatureType* T = creatureType(k);
+    const RigModel* I = rigModel(k); const RigModel* O = ownRigModel(k);
+    if (!T || !T->mount || !I || !O) continue;
+    mounts++;
+    Creature c(k); c.pos = vec3(0); c.yaw = 0; c.age = 0; c.onGround = true;
+    auto back = [&](const RigModel& R) {   // the top of the body over its middle
+      rigPose(c, R, creatureBase(c, false));
+      float top = 0;
+      for (size_t i = 0; i < R.parts.size(); i++) {
+        const std::string& n = R.parts[i].name;
+        if (!rigPartPosed(c, (int)i) || !(n == "body" || n == "torso" || n == "upper_body" || n == "midbody" || n == "chest" || n == "back")) continue;
+        const RigPart& p = R.parts[i];
+        top = std::max(top, vec3(c.mats[i] * vec4((p.min.x + p.max.x) * 0.5f, p.max.y, (p.min.z + p.max.z) * 0.5f, 1)).y);
+      }
+      return top;
+    };
+    const float bi = back(*I), bo = back(*O), seat = c.riderSeatY();
+    if (bi <= 0 || bo <= 0 || seat < std::max(bi, bo) - 0.12f || seat > std::max(bi, bo) + 0.35f) bad += std::string(" ") + k + strFormat("(seat %.2f, backs %.2f / %.2f)", seat, bi, bo);
+  }
+  CHECK(bad.empty() && mounts >= 3, "%d mounts: a rider sits on the higher back%s", mounts, bad.c_str());
+}
+
+// ------------------------------------------------------------------ the second pass: bends, manes, gills, bands, ragdolls
+static float centreZAt(const LowPolyMesh& m, float y) {   // the middle (front to back) of where the plane at height y cuts it
+  float lo = 1e9f, hi = -1e9f;
+  for (size_t q = 0; q + 3 < m.md.verts.size(); q += 4) for (int k = 0; k < 4; k++) {
+    const vec3 a = m.at(m.md.verts[q + k]), b = m.at(m.md.verts[q + (k + 1) % 4]);
+    if ((a.y - y) * (b.y - y) > 0 || a.y == b.y) continue;
+    const float z = a.z + (b.z - a.z) * (y - a.y) / (b.y - a.y);
+    lo = std::min(lo, z); hi = std::max(hi, z);
+  }
+  return (lo + hi) * 0.5f;
+}
+static void checkSecondPass() {
+  printf("knees and hocks, manes, gills, bands, ragdolls\n");
+  // a hind leg bends back at the hock: its thigh slants back down to it, its shin forward again to the foot; a front leg is
+  // not a straight column either (a knee forward)
+  int bent = 0, legs = 0; std::string bad;
+  for (const char* t : QUADS) {
+    const RigModel* M = modelOfType(t);
+    if (!M) continue;
+    const LowPolyCreature C = buildSynth(M->key.c_str());
+    for (size_t i = 0; i < M->parts.size(); i++) {
+      const RigPart& p = M->parts[i];
+      if (p.role != "qleg" || p.parent >= 0 || !C.shaped[i] || C.part[i].md.verts.empty()) continue;
+      legs++;
+      const LowPolyMesh& m = C.part[i];
+      const float lo = boxMin(p).y, hi = boxMax(p).y;
+      const float len = hi - lo;
+      const bool knee = M->find("shin" + p.name.substr(3)) >= 0;
+      const float zTop = centreZAt(m, hi - 0.1f), zBot = centreZAt(m, lo + (knee ? 0.1f : len * 0.4f)), zMid = centreZAt(m, lo + len * 0.55f);
+      const float off = knee ? zBot - zTop : zMid - (zTop + zBot) * 0.5f;   // (+: back)
+      const bool ok = p.front ? off <= -0.02f * len : off >= 0.04f * len;
+      if (ok) bent++; else if (bad.size() < 300) bad += std::string(" ") + t + "." + p.name + strFormat("(%.2f)", off);
+    }
+  }
+  CHECK(bad.empty() && legs > 80, "legs bend at the knee and the hock (%d of %d)%s", bent, legs, bad.c_str());
+  // the lion's mane and the horse's mane and tail have volume
+  {
+    const RigModel& L = *modelOfType("lion"); const LowPolyCreature C = buildSynth(L.key.c_str());
+    const LowPolyMesh* m = meshOf(C, L, "mane"); const RigPart& p = L.parts[L.find("mane")];
+    const Box b = m ? meshBox(*m) : Box();
+    CHECK(m && planeCount(*m) >= 60 && b.hi.x > boxMax(p).x + 0.5f && b.lo.x < boxMin(p).x - 0.5f, "the lion's mane is full: locks standing out round its face (%zu planes)", m ? planeCount(*m) : 0);
+  }
+  {
+    const RigModel& H = *modelOfType("horse"); const LowPolyCreature C = buildSynth(H.key.c_str());
+    const LowPolyMesh* mane = meshOf(C, H, "mane"); const LowPolyMesh* tail = meshOf(C, H, "tail");
+    const RigPart& tp = H.parts[H.find("tail")];
+    const float tw = tail ? widthAt(*tail, boxMin(tp).y + (boxMax(tp).y - boxMin(tp).y) * 0.4f) : 0;
+    CHECK(mane && meshBox(*mane).hi.x - meshBox(*mane).lo.x >= 2.6f && planeCount(*mane) >= 40, "the horse's mane has volume (%.2f across)", mane ? meshBox(*mane).hi.x - meshBox(*mane).lo.x : 0.f);
+    CHECK(tail && tw >= (boxMax(tp).x - boxMin(tp).x) * 1.1f, "its tail is full (%.2f across where the box is %.2f)", tw, boxMax(tp).x - boxMin(tp).x);
+  }
+  // the axolotl's gills are feathery: fronds, each with barbs
+  {
+    const RigModel& A = *modelOfType("axolotl"); const LowPolyCreature C = buildSynth(A.key.c_str());
+    bool ok = true; size_t least = 1000;
+    for (const char* g : {"gillT", "gillL", "gillR"}) { const LowPolyMesh* m = meshOf(C, A, g); const size_t n = m ? planeCount(*m) : 0; least = std::min(least, n); ok = ok && n >= 40; }
+    CHECK(ok, "the axolotl's gills are feathery (at least %zu planes each)", least);
+  }
+  // a look's leg bands hug the slimmer legs
+  {
+    std::string bb; int bands = 0;
+    for (const char* key : {"pig_pinkfooted", "cow_wooly", "horse_draft"}) {
+      const RigModel* M = drawRig(key);
+      if (!M) { bb += std::string(" ") + key; continue; }
+      const LowPolyCreature C = buildSynth(key);
+      for (size_t i = 0; i < M->parts.size(); i++) {
+        const RigPart& p = M->parts[i];
+        if (p.name.rfind("v_band", 0) != 0 || p.parent < 0 || !C.shaped[i] || C.part[i].md.verts.empty()) continue;
+        const LowPolyMesh& leg = C.part[p.parent]; const LowPolyMesh& band = C.part[i];
+        const float y = (boxMin(p).y + boxMax(p).y) * 0.5f, wl = widthAt(leg, y), wb = widthAt(band, y);
+        bands++;
+        if (!(wb > wl && wb < wl + 0.9f)) bb += std::string(" ") + key + "." + p.name + strFormat("(band %.2f, leg %.2f)", wb, wl);
+      }
+    }
+    CHECK(bb.empty() && bands >= 12, "%d leg bands fit snug round the legs%s", bands, bb.c_str());
+  }
+  // a baby's ragdoll keeps its baby proportions
+  {
+    Creature c("pig"); c.baby = true;
+    CreatureRagdoll r; creatureRagdollFields(r, c);
+    CHECK(r.baby && r.model == c.modelKey(), "a baby's ragdoll is drawn a baby");
+  }
 }
 
 int main(int argc, char** argv) {
@@ -495,7 +653,6 @@ int main(int argc, char** argv) {
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) ud = argv[++i];
   CoreOptions co; co.server = true; co.userDirOverride = ud;
   if (!initCore(co)) { printf("FAIL initCore\n"); return 1; }
-  ownBodies();
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--table") { printTable(); return 0; }
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--budgets") { printBudgets(); return 0; }
   checkBuilds();
@@ -503,6 +660,8 @@ int main(int argc, char** argv) {
   checkSheep();
   checkQuadShapes();
   checkBabyAndLook();
+  checkImported();
+  checkSecondPass();
   TileSet ts;
   if (loadBuiltinTiles(ts)) checkPictures(ts, "our own tiles"); else CHECK(false, "the built-in tiles load");
   applyResourcePack(ts, "");

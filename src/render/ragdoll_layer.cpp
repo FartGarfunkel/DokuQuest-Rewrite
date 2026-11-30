@@ -83,6 +83,7 @@ public:
     if (s.level.get() != lastLevel) { clientRagdolls().clear(); bodies.clear(); lastLevel = s.level.get(); }
     if (s.paused()) return;
     RagdollSet& R = clientRagdolls();
+    if (!R.rigFor) R.rigFor = [](const std::string& model) { return creatureDrawRig(model); };
     if (!R.onNew) R.onNew = [](CreatureRagdoll& r, Creature& m) {
       r.drawKey = creatureDrawKey(m);
       r.tint = m.T->hasTint ? m.T->tint : vec4(0);
@@ -128,7 +129,7 @@ public:
       bool vb = false;
       for (auto& r : R.list) {
         if (!onSharedBody(r)) continue;
-        const RigModel* RM = rigModel(r.model);
+        const RigModel* RM = creatureDrawRig(r.model);
         const float k = clampv((r.t - (R.life - R.fade)) / R.fade, 0.f, 1.f);
         const vec3 rel = f.cam.rel(glm::dvec3(r.rd.origin)) - vec3(0, k * k * 0.9f, 0);
         if (!f.cam.frustum.sphere(rel + r.rd.centre(), 3)) continue;
@@ -183,12 +184,12 @@ private:
 
   // does this body wear the shared body in this look (drawn by drawSharedBodyOnRig, not its rig)?
   static bool onSharedBody(const CreatureRagdoll& r) {
-    const RigModel* RM = rigModel(r.model);
+    const RigModel* RM = creatureDrawRig(r.model);
     return RM && (int)RM->parts.size() == r.rd.parts() && creatureOnSharedBody(*RM, charLook()) && creatureBodySpec(r.model);
   }
   void drawCreature(const CreatureRagdoll& r, World& w, const FrameCtx& f, CreatureDraw& D, bool seeThrough) {
     const RagdollSet& R = clientRagdolls();
-    const RigModel* RM = rigModel(r.model);
+    const RigModel* RM = creatureDrawRig(r.model);
     const CreatureModelGL* CM = creatureModel(r.drawKey.empty() ? r.model : r.drawKey);
     if (!RM || !CM || CM->parts.size() != RM->parts.size() || (int)RM->parts.size() != r.rd.parts()) return;
     // the last seconds: it settles into the ground and darkens away
@@ -203,7 +204,7 @@ private:
       const CreaturePartMesh& pm = *CM->parts[i];
       if (pm.hidden || !r.rd.posed((int)i) || (i < r.shown.size() && !r.shown[i])) continue;
       if (seeThrough != (p.alpha < 1)) continue;
-      const mat4 model = T0 * r.rd.partMatrix((int)i) * pm.local;
+      const mat4 model = T0 * r.rd.partMatrix((int)i) * pm.localFor(r.baby);
       if (seeThrough) { D.draw(pm.gl, model, p.glow ? VoxelLight{1, 1} : L, tint, p.alpha * (1 - k)); continue; }
       if (p.glow) { D.draw(pm.gl, model, {1, 1}, k > 0 ? tint : vec4(0)); continue; }
       D.draw(pm.gl, model, L, (p.wool || p.undercoat) && r.wool.a > 0 && tint.a == 0 ? r.wool : tint);

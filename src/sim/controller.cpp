@@ -434,9 +434,8 @@ void PlayerController::updateTarget() {
         rigged = true;
         float span = std::max(c->w, c->h) * 4.f + 4.f;
         if (glm::distance(vec3(o), c->pos + vec3(0, c->h * 0.5f, 0)) < (double)REACH + span) {
-          rigPose(*c, *M, creatureBase(*c, false));
-          float partT = -1.f;
-          if (rigHitPart(*c, *M, vec3(o), d, &partT) >= 0) tt = partT;
+          float partT = -1.f;   // (either body: what any look shows: sim/creature_rig.h rigHitPartAny)
+          if (rigHitPartAny(*c, *M, vec3(o), d, &partT) >= 0) tt = partT;
         }
       }
     }

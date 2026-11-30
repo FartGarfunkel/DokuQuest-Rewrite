@@ -719,7 +719,7 @@ static void fillPartPics(const TileSet& ts, const RigModel& M, bool pack, std::v
   }
 }
 bool creaturePartPicsFrom(const TileSet& ts, const std::string& key, std::vector<std::array<std::vector<u32>, 6>>& out, std::vector<u8>& hidden, std::vector<std::array<std::vector<u32>, 6>>* overlay) {
-  const RigModel* M = rigModel(key);
+  const RigModel* M = creatureDrawRig(key);
   if (!M) return false;
   out.assign(M->parts.size(), {}); hidden.assign(M->parts.size(), 0);
   if (overlay) overlay->assign(M->parts.size(), {});
@@ -732,6 +732,12 @@ bool creaturePartPics(const std::string& key, std::vector<std::array<std::vector
   return creaturePartPicsFrom(app().tiles, key, out, hidden, overlay);
 }
 
+const RigModel* creatureDrawRig(const std::string& key, int look) {
+  const std::string base = key.substr(0, key.find('#'));
+  if ((look < 0 ? charLook() : look) == 1) if (const RigModel* O = ownRigModel(base)) return O;
+  return rigModel(base);
+}
+
 const CreatureModelGL* creatureModel(const std::string& key) {
   const TileSet& ts = app().tiles;
   PackFS* pk = activePack();
@@ -739,7 +745,7 @@ const CreatureModelGL* creatureModel(const std::string& key) {
   if (stamp != builtFor) { cache().clear(); builtFor = stamp; }
   auto it = cache().find(key);
   if (it != cache().end()) return it->second.get();
-  const RigModel* M = rigModel(key.substr(0, key.find('#')));   // "<model>#<state>": the same rig in another pack picture (a ghast firing)
+  const RigModel* M = creatureDrawRig(key);   // ("<model>#<state>": the same rig in another pack picture, a ghast firing; its own body in the low-poly look)
   if (!M) return nullptr;
   if (key.find('#') != std::string::npos && !packMobs().count(key)) return nullptr;
   auto out = std::make_unique<CreatureModelGL>();
@@ -786,7 +792,7 @@ bool creatureHeadParts(const std::string& mob, const CreatureModelGL*& CM, std::
   out.clear(); CM = nullptr;
   const CreatureType* T = creatureType(mob);
   if (!T) return false;
-  const RigModel* M = rigModel(T->model);
+  const RigModel* M = creatureDrawRig(T->model);
   CM = creatureModel(T->model);
   if (!M || !CM || CM->parts.size() != M->parts.size()) return false;
   int head = M->find("head");

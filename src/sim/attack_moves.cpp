@@ -196,7 +196,7 @@ int bladeSweepHitsCreature(u8 id, float t0, float t1, const vec3& feet, float ya
     tp = h + (tp - h) * reach;
     const vec3 sh(h.x < 0 ? -SHOULDER_X : SHOULDER_X, SHOULDER_Y, 0);
     const vec3 S = attackFrameToWorld(sh + (h - sh) * 0.4f, feet, yaw, pitch), T = attackFrameToWorld(tp, feet, yaw, pitch);
-    const int pi = rigSegHitPart(c, M, S, T, 0.08f);
+    const int pi = rigSegHitPartAny(c, M, S, T, 0.08f);   // (either body: sim/creature_rig.h)
     if (pi >= 0) { best = pi; at = S; dir = T - S; break; }
   }
   if (best >= 0) { if (hitAt) *hitAt = at; if (part) *part = best; if (hitDir) *hitDir = dir; }

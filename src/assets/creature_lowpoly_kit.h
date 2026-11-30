@@ -35,9 +35,14 @@ void head(Part& P, const HeadStyle& s);
 // legs: a thigh grows out of the body (rise px up into it, wider front to back there, tucked in at the sides), narrows to
 // the knee; the lowest segment narrows to the ankle and stands on a foot
 enum class Foot { Hoof, Paw, Pad, Plain };
-struct LegStyle { float top = 1, knee = 0.8f, ankle = 0.72f, foot = 0.9f, footT = 0.14f, bev = 0.25f, flare = 1.2f; Foot kind = Foot::Hoof; };
+// bend: how far the joint stands off (a fraction of the segment): a hind leg's hock behind, a front knee forward (0.75 as far)
+struct LegStyle { float top = 1, knee = 0.8f, ankle = 0.72f, foot = 0.9f, footT = 0.14f, bev = 0.25f, flare = 1.2f; Foot kind = Foot::Hoof; float bend = 0.14f; };
 void thigh(Part& P, const LegStyle& s, float rise);   // the upper half of a leg with a knee
 void lowerLeg(Part& P, const LegStyle& s, float rise); // a whole leg (rise > 0: it grows out of the body too) or a shin (rise 0)
+Loft thighLoft(const Part& P, const LegStyle& s, float rise);      // (the same, as lofts)
+Loft lowerLegLoft(const Part& P, const LegStyle& s, float rise);
+// a look's bands round the legs (v_band...), hugging the legs as this style shapes them (call before shapeRest)
+void fitBands(Build& B, const LegStyle& s, float rise);
 // how far a leg's top grows up into the body (model px): about half the body's lower half
 float legRise(const RigModel& M);
 

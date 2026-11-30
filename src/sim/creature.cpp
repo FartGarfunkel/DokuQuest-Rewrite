@@ -470,6 +470,11 @@ float Creature::riderSeatY() const {
   if (T->mountSeatY > 0) return T->mountSeatY * (baby ? 0.55f : 1.f);
   float s = h * 0.7f;
   if (reg().models.contains(modelKey())) s = reg().models[modelKey()].value("seatY", s);
+  if (const RigModel* O = ownRigModel(modelKey())) {   // two bodies (the import's, its own in the low-poly look): on the higher back
+    const RigModel* I = rigModel(modelKey());
+    const float k = baby ? 0.55f : 1.f;
+    s = std::max({s, I ? rigBackTop(type, *I) * k : 0.f, rigBackTop(type, *O) * k});
+  }
   return s;
 }
 void Creature::adoptDataOwner() {

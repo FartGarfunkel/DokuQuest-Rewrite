@@ -28,8 +28,72 @@ void tuftTail(Part& P) {
   P.loft(L);
 }
 
+// a tail of long hair: full from just below the root, swinging a little this way and that, to a point
+void hairTail(Part& P) {
+  const vec3 n = glm::max(P.mx - P.mn, vec3(1e-3f));
+  int a = 1; if (n.z > n.y * 1.08f) a = 2;
+  const bool far = std::fabs(P.mx[a]) >= std::fabs(P.mn[a]);
+  const int u = a == 0 ? 2 : 0, v = a == 1 ? 2 : 1;
+  Loft L; L.axis = a; L.ownBox = true; L.mn = P.mn; L.mx = P.mx; L.mn[u] -= 0.5f; L.mx[u] += 0.5f; L.mn[v] -= 0.4f; L.mx[v] += 0.4f;
+  L.bevU = 0.42f * (L.mx[u] - L.mn[u]); L.bevV = 0.42f * (L.mx[v] - L.mn[v]); L.round = 1; L.puff = 0.4f;
+  const float S[6] = {0, 0.22f, 0.48f, 0.7f, 0.82f, 1}, K[6] = {0.55f, 1.15f, 1.3f, 1.2f, 0.85f, 0.3f}, O[6] = {0, 0.3f, -0.25f, 0.3f, 0.1f, 0};
+  for (int i = 0; i < 6; i++) L.keys.push_back({far ? S[i] : 1 - S[i], K[i], K[i], O[i], 0});
+  std::sort(L.keys.begin(), L.keys.end(), [](const Key& x, const Key& y) { return x.t < y.t; });
+  P.loft(L);
+}
+// a mane down a neck: a crest of locks, fuller than the strip it grows from, falling a little to one side
+void crestMane(Part& P) {
+  Loft L; L.axis = 1; L.ownBox = true; L.mn = P.mn - vec3(0.6f, 0, 0); L.mx = P.mx + vec3(0.6f, 0, 0.7f);
+  L.bevU = 0.45f * (L.mx.x - L.mn.x); L.bevV = 0.4f * (L.mx.z - L.mn.z); L.round = 1; L.puff = 0.35f;
+  const float S[9] = {0, 0.12f, 0.25f, 0.38f, 0.5f, 0.63f, 0.76f, 0.88f, 1}, K[9] = {0.85f, 1.1f, 0.8f, 1.12f, 0.82f, 1.1f, 0.8f, 1.0f, 0.6f};
+  const float O[9] = {0, 0.3f, 0, -0.2f, 0, 0.3f, 0, 0.1f, 0};
+  for (int i = 0; i < 9; i++) L.keys.push_back({S[i], K[i], K[i], O[i], 0});
+  P.loft(L);
+}
+// a lion's mane: a full ruff round the face (the head through it), locks standing out and back all round
+void ruffMane(Part& P) {
+  const vec3 n = P.mx - P.mn, c = (P.mn + P.mx) * 0.5f;
+  Loft L; L.axis = 2; L.bevU = n.x * 0.32f; L.bevV = n.y * 0.32f; L.round = 1; L.puff = 0.7f; L.dome[1] = 0.8f;
+  L.keys = {{0, 1, 1}, {0.45f, 1.05f, 1.05f}, {1, 0.72f, 0.72f}};
+  P.loft(L);
+  for (int i = 0; i < 10; i++) {
+    const float a = (i + 0.5f) / 10 * 2 * PI;
+    const vec3 dir(std::cos(a), std::sin(a), 0), w(-dir.y, dir.x, 0);
+    const vec3 root(c.x + dir.x * n.x * 0.36f, c.y + dir.y * n.y * 0.36f, P.mn.z + n.z * 0.3f);
+    const vec3 tip(c.x + dir.x * (n.x * 0.5f + 1.2f), c.y + dir.y * (n.y * 0.5f + 1.2f) - 0.4f, P.mn.z + n.z * 0.78f);
+    const u32 col = shadeCol(colAt(P, 5, root), i & 1 ? 0.9f : 1.0f);
+    P.tube({{root, w, 1.3f, 0.8f, col}, {(root + tip) * 0.5f + dir * 0.3f, w, 1.0f, 0.6f, col}, {tip, w, 0.15f, 0.15f, col}}, 4, false, true);
+  }
+}
+// an axolotl's gill: three fronds fanning out from its root, each with barbs along it
+void featherGill(Part& P) {
+  const vec3 n = glm::max(P.mx - P.mn, vec3(1e-3f));
+  const u32 col = P.mean(), dark = shadeCol(col, 0.86f);
+  const float z = (P.mn.z + P.mx.z) * 0.5f;
+  // the root: the box's point nearest its pivot; the tips: along the far side (the top for the crown gill, outward for a side one)
+  const bool top = n.x > n.y * 1.5f;
+  const vec3 root = top ? vec3(0, P.mn.y + 0.3f, z) : vec3(std::fabs(P.mn.x) < std::fabs(P.mx.x) ? P.mn.x + 0.3f : P.mx.x - 0.3f, P.mn.y + n.y * 0.4f, z);
+  std::vector<vec3> tips;
+  if (top) tips = {{P.mn.x + 0.4f, P.mx.y - 0.4f, z}, {0, P.mx.y, z}, {P.mx.x - 0.4f, P.mx.y - 0.4f, z}};
+  else { const float fx = std::fabs(P.mn.x) > std::fabs(P.mx.x) ? P.mn.x : P.mx.x; tips = {{fx, P.mx.y - 0.2f, z}, {fx, P.mn.y + n.y * 0.55f, z}, {fx * 0.85f, P.mn.y + 0.1f, z}}; }
+  for (const vec3& t : tips) {
+    const vec3 d = t - root, w = glm::normalize(vec3(-d.y, d.x, 0) + vec3(0, 0, 1e-4f));
+    P.tube({{root, vec3(0, 0, 1), 0.32f, 0.16f, col}, {root + d * 0.55f, vec3(0, 0, 1), 0.24f, 0.13f, col}, {t, vec3(0, 0, 1), 0.06f, 0.06f, col}}, 4, false, true);
+    for (int b = 0; b < 3; b++) {   // barbs, alternate sides
+      const vec3 at = root + d * (0.35f + 0.22f * b), side = w * ((b & 1) ? 1.f : -1.f);
+      P.tube({{at, vec3(0, 0, 1), 0.12f, 0.08f, dark}, {at + side * 0.55f + d * 0.08f, vec3(0, 0, 1), 0.03f, 0.03f, dark}}, 4, false, true);
+    }
+  }
+}
+
 void shapeQuad(Build& B, const QuadStyle& S) {
   dropDoubles(B);
+  for (const RigPart& r : B.M.parts) {   // manes with volume, feathery gills
+    if (B.isShaped(B.M.find(r.name))) continue;
+    if (r.name == "mane" && r.parent >= 0 && B.M.parts[r.parent].name == "neck") { if (Part* P = B.part(r.name)) crestMane(*P); }
+    else if (r.name == "mane" && r.parent >= 0 && B.M.parts[r.parent].role == "qhead") { if (Part* P = B.part(r.name)) ruffMane(*P); }
+    else if (r.name.rfind("gill", 0) == 0) { if (Part* P = B.part(r.name)) featherGill(*P); }
+  }
   B.each(isCoat, [](Part& P) { coat(P); });
   const float rise = legRise(B.M);
   for (const RigPart& r : B.M.parts) {
@@ -52,12 +116,13 @@ void shapeQuad(Build& B, const QuadStyle& S) {
       switch (S.tail) {
         case Tail::Bushy: generic(*P, {0.42f, 1, 0.3f, 0.88f, 0, 1.35f}); break;
         case Tail::Tuft: tuftTail(*P); break;
-        case Tail::Hair: generic(*P, {0.4f, 1, 0.55f, 0.88f, 0.2f, 1.15f}); break;
+        case Tail::Hair: hairTail(*P); break;
         case Tail::Stub: generic(*P, {0.45f, 1, -1, 0.8f}); break;
         default: generic(*P, {0.35f, 0.9f, S.tailTip}); break;
       }
     }
   }
+  fitBands(B, S.leg, rise);
   shapeRest(B);
 }
 
@@ -177,7 +242,7 @@ void quadSpecies(std::vector<Species>& out) {
   out.push_back({"raccoon", 1550, raccoon, false, 1.35f, 0.8f, "quad"});
   out.push_back({"kangaroo", 1400, kangaroo, false, 1.3f, 0.8f, "quad"});
   out.push_back({"armadillo", 1550, armadillo, false, 1.35f, 0.8f, "quad"});
-  out.push_back({"axolotl", 1400, axolotl, true, 1.35f, 0.8f, "quad"});
+  out.push_back({"axolotl", 1550, axolotl, true, 1.35f, 0.8f, "quad"});
   out.push_back({"crocodile", 1550, crocodile, false, 1.3f, 0.8f, "quad"});
   out.push_back({"flying_pig", 1400, shapePig, false, 1.35f, 0.75f, "quad"});
   out.push_back({"phyg", 1400, shapePig, false, 1.35f, 0.75f, "quad"});
