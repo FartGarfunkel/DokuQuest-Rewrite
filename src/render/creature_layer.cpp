@@ -371,7 +371,12 @@ void drawSkinMobBody(const Creature& m, float yaw, const mat4& base0, VoxelLight
   for (int i : {CP_BODY, CP_ARMR_U, CP_ARMR_D, CP_ARML_U, CP_ARML_D}) hid[i] = !wear.armor[1].empty();
   hid[CP_LEGR_U] = hid[CP_LEGL_U] = !wear.armor[2].empty();
   hid[CP_LEGR_D] = hid[CP_LEGL_D] = !wear.armor[2].empty() || !wear.armor[3].empty();
+  // a part knocked off (sim's Creature::lost: a skull, an arm) is gone with what hangs from it, as on its own rig
+  bool gone[CP_COUNT] = {};
+  if (body) for (auto& bp : BODY_PARTS) gone[bp.second] = m.lost.count(bp.first) > 0;
+  for (int i : {CP_ARMR_U, CP_ARML_U, CP_LEGR_U, CP_LEGL_U}) gone[i + 1] = gone[i + 1] || gone[i];
   for (int i = 0; i < CP_COUNT; i++) {
+    if (gone[i]) continue;
     mat4 pm = R.part[i] * R.scale[i];
     if (M.base[i].ready()) VR.draw(M.base[i].gl, pm * M.base[i].local(), glowPart(i) ? VoxelLight{1, 1} : L, tint);
     if (!hid[i] && M.ovl[i].ready()) VR.draw(M.ovl[i].gl, pm * M.ovl[i].local(), glowPart(i) ? VoxelLight{1, 1} : L, tint);
@@ -395,17 +400,19 @@ void drawSkinMobBody(const Creature& m, float yaw, const mat4& base0, VoxelLight
     } else hm = glm::scale(hm, vec3(1.f / CHAR_PX)) * heldMat(id);
     VR.draw(im.gl, hm * im.matrix(), L, tint);
   };
-  if (ps.bow > 0) charDrawnBow(R, L, tint);   // (the bow in the left fist, the string back to the right)
+  if (ps.bow > 0) { if (!gone[CP_ARMR_D] && !gone[CP_ARML_D]) charDrawnBow(R, L, tint); }   // (the bow in the left fist, the string back to the right)
+  else if (gone[CP_ARMR_D]) {}
   else if (bones) { if (!wear.held.empty() && reg().item(wear.held)) charHeldInHand(gripTurn(R.part[CP_ARMR_D], R.toolR), wear.held, 1.f, L, tint); }
   else drawSkinHeld(wear.held, CP_ARMR_D, R.toolR);
-  if (bones && ps.bow <= 0) { if (!wear.off.empty() && reg().item(wear.off)) charHeldInHand(gripTurn(R.part[CP_ARML_D], R.toolL), wear.off, -1.f, L, tint); }
-  else if (!bones) drawSkinHeld(wear.off, CP_ARML_D, R.toolL);
+  if (gone[CP_ARML_D] || ps.bow > 0) {}
+  else if (bones) { if (!wear.off.empty() && reg().item(wear.off)) charHeldInHand(gripTurn(R.part[CP_ARML_D], R.toolL), wear.off, -1.f, L, tint); }
+  else drawSkinHeld(wear.off, CP_ARML_D, R.toolL);
   // armour (an armoured ghoul or skeleton, sim Creature::rollArmour): the players' own pieces, on the body's parts
   if (body) for (int slot = 0; slot < 4; slot++) {
     const std::string& key = wear.armor[slot];
     if (key.empty() || !reg().item(key)) continue;
     const ArmorSet& A = armorMeshes(key, "", slot, false, false, app().tiles);
-    for (auto& [pn, list] : A.byPart) for (int i = 0; i < CP_COUNT; i++) if (pn == charPartName(i)) for (const CharMesh* cm : list) VR.draw(cm->gl, R.part[i] * R.scale[i] * cm->local(), L, tint);
+    for (auto& [pn, list] : A.byPart) for (int i = 0; i < CP_COUNT; i++) if (pn == charPartName(i) && !gone[i]) for (const CharMesh* cm : list) VR.draw(cm->gl, R.part[i] * R.scale[i] * cm->local(), L, tint);
   }
   // Halloween: a carved pumpkin or jack-o'-lantern over the head (rolled in sim/creature.cpp tick); the jack glows
   if (body && m.data.is_object() && m.data.contains("hat") && m.data["hat"].is_string() && !m.lost.count("head")) {
@@ -421,7 +428,7 @@ void drawSkinMobBody(const Creature& m, float yaw, const mat4& base0, VoxelLight
   if (body) if (const RigModel* RM = rigModel(m.modelKey())) if (const CreatureModelGL* CM = creatureModel(m.modelKey())) {
     const size_t n = RM->parts.size();
     std::vector<mat4> X(n); std::vector<u8> ok(n, 0), core(n, 0);
-    for (auto& bp : BODY_PARTS) if (int i = RM->find(bp.first); i >= 0) { X[i] = R.part[bp.second] * R.scale[bp.second]; ok[i] = core[i] = 1; }
+    for (auto& bp : BODY_PARTS) if (int i = RM->find(bp.first); i >= 0) { X[i] = R.part[bp.second] * R.scale[bp.second]; core[i] = 1; ok[i] = !gone[bp.second]; }   // (what hung from a lost part went with it)
     for (size_t i = 0; i < n && i < CM->parts.size(); i++) {
       const RigPart& p = RM->parts[i];
       if (core[i] || p.parent < 0 || !ok[p.parent] || (bones && p.name == "spine")) continue;   // (a skeleton's spine is the body's own)

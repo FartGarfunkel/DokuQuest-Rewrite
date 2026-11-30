@@ -563,7 +563,8 @@ void runStep(App& a, const json& st) {
     if (best) { best->data[st.value("key", "")] = st.contains("value") ? st["value"] : json(); if (st.contains("calm")) best->calm = st.value("calm", false); if (st.contains("yaw")) best->yaw = best->prevYaw = st.value("yaw", 0.f) * PI / 180;
       if (st.contains("held")) best->heldItem = st.value("held", std::string());   // held{item}: what it holds
       if (st.contains("aim")) { best->aiming = st.value("aim", 0.f) >= 0; best->shootT = st.value("aim", 0.f); }   // aim{shootT}: an archer held drawing (a calm one keeps it; < 0: not aiming)
-      if (st.contains("pitch")) best->headPitch = st.value("pitch", 0.f) * PI / 180; }
+      if (st.contains("pitch")) best->headPitch = st.value("pitch", 0.f) * PI / 180;
+      if (st.contains("lose")) best->lost.insert(st.value("lose", std::string())); }   // lose{part}: a part knocked off (a skull, an arm)
     else result(false, "mobData: no " + st.value("entity", std::string()) + " near");
   } else if (op == "explode" && s) {   // a blast there ("power", default 3; "at": "rug" the first rug "find" found)
     ivec3 b = at(st); if (st.value("at", std::string()) == "found" || st.value("at", std::string()) == "rug") b = R.lastFound;
