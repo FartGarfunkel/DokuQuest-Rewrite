@@ -125,6 +125,7 @@ void VoxelMeshGL::upload(const VoxelMeshData& d) {
   }
   mesh->uploadQuads(d.verts.data(), d.verts.size() * sizeof(VoxelVertex), d.quads());
   quads = d.quads();
+  flat = false; for (const VoxelVertex& v : d.verts) if ((v.nao & 7) > 5) { flat = true; break; }
   tex = d.tex;
   glintScale = d.glintScale;
   if (tex && !tex->gl && tex->w > 0 && tex->px.size() == (size_t)tex->w * tex->h * 4) tex->gl = makeTexture2D(tex->w, tex->h, tex->px.data(), true, false, false);
@@ -151,15 +152,30 @@ bool VoxelRenderer::init() {
   return true;
 }
 
+void VoxelRenderer::ownCheck() {   // (a pack's voxel.glsl without the low-poly planes: those meshes drawn with ours)
+  if (ownFor == shaderPack()) return;
+  ownFor = shaderPack();
+  own.reset();
+  if (!shaderPackLacks("voxel.glsl", "vFlat")) return;
+  own = std::make_unique<Shader>();
+  if (!own->load("builtin:voxel.glsl", "builtin:voxel.glsl")) own.reset();
+  else DQ_LOG("shader pack '%s': its voxel.glsl draws no low-poly planes; those are drawn with the game's own", ownFor.c_str());
+}
+
 void VoxelRenderer::begin(const FrameCtx& f, const mat4& viewProj, bool fog) {
   if (!init()) return;
-  sh->use();
-  f.apply(*sh);
-  if (!fog) { sh->set("uFogStart", 1e6f); sh->set("uFogEnd", 2e6f); }
-  sh->set("uViewProj", viewProj);
-  sh->set("uCamFrac", vec3(f.cam.pos - f.cam.origin));
-  sh->set("uNeutral", 0.f);
-  sh->set("uSkin", VOXEL_SKIN_UNIT);
+  ownCheck();
+  for (Shader* s : {own.get(), sh.get()}) {
+    if (!s) continue;
+    s->use();
+    f.apply(*s);
+    if (!fog) { s->set("uFogStart", 1e6f); s->set("uFogEnd", 2e6f); }
+    s->set("uViewProj", viewProj);
+    s->set("uCamFrac", vec3(f.cam.pos - f.cam.origin));
+    s->set("uNeutral", 0.f);
+    s->set("uSkin", VOXEL_SKIN_UNIT);
+  }
+  cur = sh.get();
   time = f.time;
   // The hand and the map pass a different projection. Only the world camera matches terrain depth.
   // The hand list is armed by the first-person layer for this begin only.
@@ -170,14 +186,19 @@ void VoxelRenderer::begin(const FrameCtx& f, const mat4& viewProj, bool fog) {
 
 void VoxelRenderer::beginNeutral(const mat4& viewProj, vec3 lightDir) {
   if (!init()) return;
-  sh->use();
-  sh->set("uTime", 0.f); sh->set("uDaylight", 1.f); sh->set("uBrightness", 1.f); sh->set("uAmbient", vec3(1.f));
-  sh->set("uFogStart", 1e6f); sh->set("uFogEnd", 2e6f); sh->set("uFogColor", vec3(0)); sh->set("uSkyColor", vec3(1));
-  sh->set("uSunDir", glm::normalize(lightDir)); sh->set("uBlockLightColor", vec3(1));
-  sh->set("uViewProj", viewProj);
-  sh->set("uCamFrac", vec3(0, 0, 10));
-  sh->set("uNeutral", 1.f);
-  sh->set("uSkin", VOXEL_SKIN_UNIT);
+  ownCheck();
+  for (Shader* s : {own.get(), sh.get()}) {
+    if (!s) continue;
+    s->use();
+    s->set("uTime", 0.f); s->set("uDaylight", 1.f); s->set("uBrightness", 1.f); s->set("uAmbient", vec3(1.f));
+    s->set("uFogStart", 1e6f); s->set("uFogEnd", 2e6f); s->set("uFogColor", vec3(0)); s->set("uSkyColor", vec3(1));
+    s->set("uSunDir", glm::normalize(lightDir)); s->set("uBlockLightColor", vec3(1));
+    s->set("uViewProj", viewProj);
+    s->set("uCamFrac", vec3(0, 0, 10));
+    s->set("uNeutral", 1.f);
+    s->set("uSkin", VOXEL_SKIN_UNIT);
+  }
+  cur = sh.get();
   time = 0;
   noteWorld = false;
   noteHand = false;
@@ -186,6 +207,8 @@ void VoxelRenderer::beginNeutral(const mat4& viewProj, vec3 lightDir) {
 
 void VoxelRenderer::draw(const VoxelMeshGL& m, const mat4& model, VoxelLight light, vec4 tint, float glint) {
   if (!sh || !sh->ok() || !m.ready()) return;
+  Shader* sh = m.flat && own ? own.get() : this->sh.get();   // (planes under a pack that doesn't know them: ours)
+  if (sh != cur) { sh->use(); cur = sh; }
   sh->set("uModel", model);
   sh->set("uLight", vec2(light.sky, light.block));
   sh->set("uTint", tint);

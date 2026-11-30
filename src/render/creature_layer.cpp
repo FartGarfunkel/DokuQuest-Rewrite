@@ -77,17 +77,27 @@ CreatureDraw& creatureDraw() { static CreatureDraw* d = new CreatureDraw(); retu
 bool CreatureDraw::begin(const FrameCtx& f) {
   if (!sh && !tried) { tried = true; sh = std::make_unique<Shader>(); if (!sh->load("creature.glsl", "creature.glsl")) { DQ_ERR("creature.glsl failed to compile"); sh.reset(); } }
   if (!sh || !sh->ok()) return false;
-  sh->use();
-  f.apply(*sh);
-  sh->set("uViewProj", f.cam.viewProj);
-  sh->set("uCamFrac", vec3(f.cam.pos - f.cam.origin));
-  sh->set("uNeutral", 0.f);
-  sh->set("uGlint", vec2(0));
-  sh->set("uSkin", 15);   // a low-poly part's picture (assets/voxel.cpp VOXEL_SKIN_UNIT)
+  if (ownFor != shaderPack()) {   // (a pack's creature.glsl without the low-poly planes: those parts drawn with ours)
+    ownFor = shaderPack(); own.reset();
+    if (shaderPackLacks("creature.glsl", "vFlat")) { own = std::make_unique<Shader>(); if (!own->load("builtin:creature.glsl", "builtin:creature.glsl")) own.reset(); }
+  }
+  for (Shader* s : {own.get(), sh.get()}) {
+    if (!s) continue;
+    s->use();
+    f.apply(*s);
+    s->set("uViewProj", f.cam.viewProj);
+    s->set("uCamFrac", vec3(f.cam.pos - f.cam.origin));
+    s->set("uNeutral", 0.f);
+    s->set("uGlint", vec2(0));
+    s->set("uSkin", 15);   // a low-poly part's picture (assets/voxel.cpp VOXEL_SKIN_UNIT)
+  }
+  cur = sh.get();
   return true;
 }
 void CreatureDraw::draw(const VoxelMeshGL& m, const mat4& model, VoxelLight light, vec4 tint, float alpha) {
   if (!sh || !m.ready()) return;
+  Shader* sh = m.flat && own ? own.get() : this->sh.get();   // (planes under a pack that doesn't know them: ours)
+  if (sh != cur) { sh->use(); cur = sh; }
   sh->set("uModel", model);
   sh->set("uLight", vec2(light.sky, light.block));
   sh->set("uTint", tint);

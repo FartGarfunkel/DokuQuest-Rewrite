@@ -27,6 +27,11 @@ void setShaderPack(const std::string& name) {
   DQ_LOG("shader pack '%s': replaces %s", name.c_str(), files.empty() ? "nothing (no .glsl files)" : files.c_str());
 }
 const std::string& shaderPack() { return g_shaderPack; }
+bool shaderPackLacks(const std::string& file, const std::string& needle) {
+  if (g_shaderPack.empty()) return false;
+  const auto src = readFile(userDir() / "shaderpacks" / g_shaderPack / file);
+  return src && src->find(needle) == std::string::npos;
+}
 std::vector<std::string> listShaderPacks() {
   std::vector<std::string> out;
   std::error_code ec;

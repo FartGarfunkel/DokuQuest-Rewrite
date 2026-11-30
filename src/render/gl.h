@@ -31,6 +31,10 @@ extern GfxCaps gfx;
 bool gfxInit(RendererKind kind);           // after the context is current (loads GL with glad)
 std::string shaderSource(const std::string& file);   // assets/shaders or the shader pack, #include resolved
 void setShaderPack(const std::string& name);
+// the pack replaces this shader file with one that hasn't `needle` in it (a feature of the game's own it doesn't know:
+// "vFlat", the low-poly look's planes): what needs it is drawn with the game's own shader
+bool shaderPackLacks(const std::string& file, const std::string& needle);
+const std::string& shaderPack();   // the pack in use ("" none)
 
 class Shader {
 public:

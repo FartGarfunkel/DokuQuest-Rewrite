@@ -92,6 +92,7 @@ struct VoxelMeshGL {
   bool ready() const { return quads > 0; }
   size_t quads = 0;
   bool glass = false;              // has glass faces (drawn in a second, blended pass)
+  bool flat = false;               // has low-poly planes (a face past the six): drawn with the game's own shader under a pack that doesn't know them
   std::shared_ptr<VoxelTexture> tex;   // the picture its textured planes take (null: none)
   vec4 liquidXZ{0}; vec2 liquidY{0};   // the liquid's box in grid units (x0, x1, z0, z1; y0, y1); y1 == y0: none
   float glintScale = 1;                // VoxelMeshData::glintScale
@@ -117,6 +118,10 @@ public:
   vec4 clip{0, 0, 0, -1};   // draw only where dot(clip.xyz, p) + clip.w <= 0 (render space; the default cuts nothing)
 private:
   std::unique_ptr<Shader> sh;
+  std::unique_ptr<Shader> own;   // the game's own voxel.glsl, for meshes with planes when a shader pack's doesn't know them
+  std::string ownFor = "?";      // the pack `own` was decided for
+  Shader* cur = nullptr;         // the one in use since begin
+  void ownCheck();
   bool tried = false;
   bool noteWorld = false;
   bool noteHand = false;

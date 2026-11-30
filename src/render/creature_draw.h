@@ -15,6 +15,9 @@ public:
   void end();
 private:
   std::unique_ptr<Shader> sh;
+  std::unique_ptr<Shader> own;   // the game's own creature.glsl, for low-poly parts when a shader pack's doesn't know their planes
+  std::string ownFor = "?";
+  Shader* cur = nullptr;
   bool tried = false;
 };
 CreatureDraw& creatureDraw();
