@@ -215,10 +215,9 @@ public:
     const float fdt = (float)std::min(dt, 0.1);
     // what's open: yours (and each one's other half), the others' at work at a chest
     std::set<std::tuple<int, int, int>> want;
-    const bool handsOn = s.app.settings.handsStations;
     auto add = [&](ivec3 p) {
       if (!isChest(w.getBlock(p.x, p.y, p.z))) return;
-      if (handsOn && stationModel(w.getBlock(p.x, p.y, p.z)) && (handsChest(w, p) || handsBarrel(w, p))) return;   // (drawn hands-on: render/hands_chests.cpp)
+      if (stationModel(w.getBlock(p.x, p.y, p.z)) && (handsChest(w, p) || handsBarrel(w, p))) return;   // (our own chest or barrel, its lid lifted: render/hands_chests.cpp, Hands-on Stations on or off)
       ivec3 hs[2]; const int n = chestHalves(w, p, hs);
       if (!n) { want.insert({p.x, p.y, p.z}); return; }
       for (int i = 0; i < n; i++) want.insert({hs[i].x, hs[i].y, hs[i].z});
@@ -459,6 +458,16 @@ void chestScreenOpened(ivec3 pos, bool open) {
   c = std::max(0, c + (open ? 1 : -1));
   if (!c) g_wanted.erase({pos.x, pos.y, pos.z});
 }
+bool chestScreenLiftsLid(World& w, ivec3 at) {
+  const BlockId id = w.getBlock(at.x, at.y, at.z);
+  return reg().block(id).key == "oak_coffin" || (stationModel(id) && (handsChest(w, at) || handsBarrel(w, at)));
+}
+bool chestScreenLiftLid(World& w, ivec3 at) {
+  if (!chestScreenLiftsLid(w, at) || chestLidOpen(w, at)) return false;
+  setChestLidOpen(w, at, true);
+  return true;
+}
+void chestScreenDropLid(World& w, ivec3 at) { if (chestScreenLiftsLid(w, at)) setChestLidOpen(w, at, false); }
 void registerChestLayer() { registerRenderLayer([](GameSession&) { return std::make_shared<ChestLayer>(); }); }
 
 } // namespace dq

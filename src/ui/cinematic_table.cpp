@@ -870,11 +870,14 @@ public:
     S.at = at; S.t = 0; S.phase = 1; S.kind = 5;
     leanPose(S, p.pos + vec3(0, p.eye, 0));
     chestScreenOpened(at, true); opened = true;   // (render/chest_layer.cpp: the lid up, both halves of a large chest)
+    liftedLid = chestScreenLiftLid(a.session->world(), at);   // (our own chest's or barrel's: its own, in the world)
   }
   void onClose(App& a) override {
     Scene& S = scene(); if (S.phase == 1 || S.phase == 2) { S.phase = 3; S.t = 0; }
     cinematicSetAimPoint(false);
     if (opened) { chestScreenOpened(at, false); opened = false; if (a.audio) a.audio->playAt("chest_close", vec3(at) + vec3(0.5f)); }
+    if (liftedLid && a.session) chestScreenDropLid(a.session->world(), at);
+    liftedLid = false;
   }
   bool onBack(App&) override { if (bag.on) { bag.on = false; return true; } return false; }
   void update(App& a, double) override {
@@ -1019,7 +1022,7 @@ public:
   }
 private:
   ivec3 at; ivec3 halves[2]{}; int nh = 0, per = 27;
-  int cursor = -1; bool pad = false, showBag = true, opened = false;
+  int cursor = -1; bool pad = false, showBag = true, opened = false, liftedLid = false;
   BagPad bag;
   // the hand into a slot: put in what's in it (empty hand: take the stack); one: just one; toBag: the stack to your bag
   void act(App& a, int slot, bool one, bool toBag) {

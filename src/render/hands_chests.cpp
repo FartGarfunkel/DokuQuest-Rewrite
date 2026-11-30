@@ -91,7 +91,11 @@ public:
     return &it->second;
   }
   void drawOpaque(GameSession& s, const FrameCtx& f) override {
-    if (!s.player || !s.app.settings.handsStations) return;
+    // (our own chests and barrels: drawn here with Hands-on Stations off too, their lids lifted by the screen: the
+    //  mesher draws them from their models either way, so the old cube's lid never swaps in. Their buttons and the slot
+    //  looked at are the hands-on way's alone)
+    if (!s.player) return;
+    const bool handsOn = s.app.settings.handsStations;
     World& w = s.world();
     list.clear();
     const vec3 eye(s.player->pos.x, s.player->pos.y + s.player->eye, s.player->pos.z);
@@ -105,6 +109,7 @@ public:
       Chest c; c.at = at; c.place = placeMatrixAt(w, at); c.facing = barrel ? handsBarrelFacing(w, at) : handsFacing(w, at); c.barrel = barrel;
       if (barrel) { c.lr = chestLidRow(w, at) / 2.f; c.trayY = c.lr - 1.f; c.floorY = chestFloorY(w, at) * 16 + 1.f; } c.open = chestLidOpen(w, at);
       fill(s, w, c, &e, eye, dir);
+      if (!handsOn) { c.hover = -1; c.lay.buttons = false; }
       list.push_back(c);
     });
     // a large chest's half with no record of its own yet (never opened by itself): drawn as its partner is, empty
