@@ -46,8 +46,9 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
       glClear(GL_DEPTH_BUFFER_BIT);
       // the camera: a little above, looking down at a span-tall view of the ground under the creature (centred on it)
       auto aim = [&](vec3 ctr) {
-        const vec3 target(ctr.x, span * 0.42f, ctr.z);
-        const float fov = 0.32f, dist = span * 0.5f / std::tan(fov * 0.5f), pitch = 0.2f;
+        const float sp = e.value("span", span);
+        const vec3 target(ctr.x, sp * 0.42f, ctr.z);
+        const float fov = 0.32f, dist = sp * 0.5f / std::tan(fov * 0.5f), pitch = 0.2f;
         const vec3 eye = target + vec3(0, std::sin(pitch), std::cos(pitch)) * dist;
         f.cam.pos = glm::dvec3(eye); f.cam.origin = glm::dvec3(0);
         f.cam.viewProj = glm::perspective(fov, (float)cw / ch, 0.05f, dist * 3) * glm::lookAt(eye, target, vec3(0, 1, 0));
@@ -70,6 +71,7 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
       Creature m(type);
       m.variant = e.value("variant", std::string());
       m.baby = e.value("baby", false); m.sheared = e.value("sheared", false); m.color = e.value("color", std::string());
+      m.saddled = e.value("saddled", false); m.stag = e.value("stag", false);
       m.pos = vec3(0); m.yaw = yaw; m.age = e.value("time", 1.f); m.onGround = true; m.walkAmt = 0;
       const RigModel* RM = rigModel(m.modelKey());
       const CreatureModelGL* CM = creatureModel(m.modelKey());
@@ -92,7 +94,7 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
         const RigPart& p = RM->parts[i];
         const CreaturePartMesh& pm = *CM->parts[i];
         if (pm.hidden || !rigPartPosed(m, (int)i) || !rigPartShown(m, p) || p.alpha < 1) continue;
-        D.draw(pm.gl, m.mats[i] * pm.local, p.glow ? VoxelLight{1, 1} : VoxelLight{1, 0}, (p.wool || p.undercoat) && wool.a > 0 ? wool : vec4(0));
+        D.draw(pm.gl, m.mats[i] * pm.localFor(m.baby), p.glow ? VoxelLight{1, 1} : VoxelLight{1, 0}, (p.wool || p.undercoat) && wool.a > 0 ? wool : vec4(0));
       }
       D.end();
     }
