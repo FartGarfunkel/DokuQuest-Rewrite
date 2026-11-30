@@ -5,6 +5,7 @@
 #include "assets/pack_models.h"
 #include "assets/pottery3d.h"
 #include "assets/shield3d.h"
+#include "assets/item_lowpoly_armour.h"
 #include <cstring>
 #include <cstdlib>
 #include "core/tool_parts.h"
@@ -649,6 +650,12 @@ bool buildItemModel(const std::string& key, VoxelModel& out) {
   { std::lock_guard<std::mutex> lk(g_snapMx); tsp = tilesSnap(); }
   if (!tsp) return false;
   const TileSet& ts = *tsp;
+  if (startsWith(key, "lpa:")) {   // the low-poly look's armour, shields and mount armour (assets/item_lowpoly_armour.h); else the voxel model
+    if (buildLowPolyArmourItem(key, ts, out)) return true;
+    const bool ok = buildItemModel(key.substr(4, key.find('#') == std::string::npos ? std::string::npos : key.find('#') - 4), out);
+    out.key = key;
+    return ok;
+  }
   out.key = key; out.built = true;
   std::string base = key;
   if (startsWith(key, "bow_pulling_") || startsWith(key, "bow_pq")) base = "bow";   // bow_pqN: drawn N/8 of the way (first person)
@@ -1065,7 +1072,8 @@ std::string torchFlameKey(const std::string& key, const VoxelModel& plain, doubl
   return f == 0 ? key : "flame" + std::to_string(f) + ":" + key;
 }
 
-const VoxelModel& itemModel(const std::string& key) {
+const VoxelModel& itemModel(const std::string& itemKey) {
+  const std::string key = lowPolyArmourItemKey(itemKey);   // (the low-poly look: armour, shields and mount armour of their own)
   static const VoxelModel* empty = new VoxelModel();
   Cache& C = cache();
   C.tick++;

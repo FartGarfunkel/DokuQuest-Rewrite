@@ -25,6 +25,7 @@
 #include "assets/tileset.h"
 #include "assets/voxel_paint.h"
 #include "assets/gui_textures.h"
+#include "assets/item_lowpoly_armour.h"
 #include "core/registry.h"
 #include "core/item_glint.h"
 #include "render/rod_tip.h"
@@ -402,7 +403,8 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
     // a fishing rod with its float out has no line hanging from the tip (fishing.js: fishing_rod_cast)
     bool rod = stack.id == "fishing_rod";
     float wind = rod ? castWindOf(*p) : 0.f;
-    const std::string pk = partToolModelKey(stack);
+    std::string pk = lowPolyArmourStackKey(stack);   // (the low-poly look: an armour piece with its dye and trim)
+    if (pk.empty()) pk = partToolModelKey(stack);
     const std::string lump = modelOver.empty() && pk.empty() && !rod ? landHeldModel(smoothWorld, p->landCubes, stack.id) : "";   // (a Smooth world's ground going into the land: a lump)
     const std::string imKey = !modelOver.empty() ? modelOver : rod ? std::string("fishing_rod_cast") : !pk.empty() ? pk : !lump.empty() ? lump : stack.id;   // (the hanging float is drawn live from the tip)
     const VoxelModel& im0 = itemModel(imKey);
@@ -824,7 +826,8 @@ void DroppedItemLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
     if (st.empty()) continue;
     vec3 rel = f.cam.rel(glm::dvec3(e->pos));
     if (glm::dot(rel, rel) > 96.f * 96.f || !f.cam.frustum.sphere(rel + vec3(0, 0.25f, 0), 0.8f)) continue;
-    const std::string pk = partToolModelKey(st); const VoxelModel& im = itemModel(pk.empty() ? st.id : pk);
+    std::string pk = lowPolyArmourStackKey(st); if (pk.empty()) pk = partToolModelKey(st);   // (the low-poly look: an armour piece with its dye and trim)
+    const VoxelModel& im = itemModel(pk.empty() ? st.id : pk);
     if (!im.ready()) continue;
     if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
     const ivec3 lc = lightCellOf(w, e->pos + vec3(0, 0.2f, 0)); u8 l = w.getLight(lc.x, lc.y, lc.z);   // (on Smooth land: the open cell over it)

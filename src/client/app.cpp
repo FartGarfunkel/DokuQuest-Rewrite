@@ -368,6 +368,7 @@ int App::run(int argc, char** argv) {
   audio = std::make_unique<AudioEngine>();
   audio->init(settings);
   registerAudioLayers();
+  setCharLook(settings.charLook);   // (before the icons are drawn: some items are drawn in the look)
   reloadTiles();
   registerEnvironmentLayers();   // distant terrain, clouds, weather, particles (render/env_layers.cpp)
   registerUi(*this);

@@ -82,6 +82,10 @@ struct LowPolyArmour {
 void lowPolyArmour(const std::string& itemKey, const std::string& dyeTrim, int slot, bool slim, int fit, const TileSet& ts, LowPolyArmour& out, WornArmourInfo* info = nullptr);
 // the armour picture of some voxel pieces (tools/test)
 std::shared_ptr<VoxelTexture> armourPicture(const std::vector<WornArmourGrid>& grids, bool slim, bool calm = true);   // (calm: its small noise flattened)
+// one slot's shells painted from an armour picture made already (lowPolyArmour is wornArmourGrids + armourPicture + this).
+// inside: each shell gets its inside too, facing in and darker: hollow pieces that stand on their own (an armour item,
+// assets/item_lowpoly_armour.h)
+void lowPolyArmourShells(const std::shared_ptr<VoxelTexture>& picture, int slot, bool slim, int fit, bool inside, LowPolyArmour& out);
 
 // the look characters are built in: 0 voxel, 1 low-poly (Settings::charLook; the client sets it each frame)
 int charLook();

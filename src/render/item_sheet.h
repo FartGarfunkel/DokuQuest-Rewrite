@@ -3,7 +3,8 @@
 // from a turn about it, lit as the world lights things at noon, drawn the way the world draws items, into a PNG.
 //   {"do":"itemSheet", "path":"sheet.png", "cell":[256,256],
 //    "rows":[[{"key":"iron_pickaxe","look":1,"yaw":-30,"pitch":15}, {"key":"pt:pickaxe:diamond;gold;copper:stick:"}]]}
-// yaw / pitch in degrees (0, 0: face on to its picture); glint: the enchantment's shimmer; zoom: closer (> 1).
+// yaw / pitch in degrees (0, 0: face on to its picture); glint: the enchantment's shimmer; zoom: closer (> 1);
+// icon: lit as the icons are. Armour, shields and mount armour take their "lpa:" key in the low-poly look (or ask for one).
 #pragma once
 #include "common/fs.h"
 

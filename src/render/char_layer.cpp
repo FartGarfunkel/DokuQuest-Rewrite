@@ -19,6 +19,7 @@
 #include "render/char_layer.h"
 #include "render/spell_hands.h"
 #include "assets/shield3d.h"
+#include "assets/item_lowpoly_armour.h"
 #include "sim/shield_shape.h"
 #include "assets/item_build.h"
 #include "sim/blockinfo.h"
@@ -859,15 +860,15 @@ CharWear charWearOf(const Player& p, const CharacterSpec& spec, bool withCarried
       else w.cape = spec.cape;
     }
   }
-  if (!p.inv.empty() && p.selected >= 0 && p.selected < (int)p.inv.size() && !p.inv[p.selected].empty()) { w.held = p.inv[p.selected].id; w.heldModel = partToolModelKey(p.inv[p.selected]); if (w.heldModel.empty() && p.data.is_object() && p.data.contains("hm") && p.data["hm"].is_string()) w.heldModel = p.data["hm"]; w.heldGlint = itemGlints(p.inv[p.selected]); if (w.held == "fishing_rod") { w.rodOwner = p.id; if (p.data.value("rodOut", false)) w.held = "fishing_rod_cast"; } }
+  if (!p.inv.empty() && p.selected >= 0 && p.selected < (int)p.inv.size() && !p.inv[p.selected].empty()) { w.held = p.inv[p.selected].id; w.heldModel = lowPolyArmourStackKey(p.inv[p.selected]); if (w.heldModel.empty()) w.heldModel = partToolModelKey(p.inv[p.selected]); if (w.heldModel.empty() && p.data.is_object() && p.data.contains("hm") && p.data["hm"].is_string()) w.heldModel = p.data["hm"]; w.heldGlint = itemGlints(p.inv[p.selected]); if (w.held == "fishing_rod") { w.rodOwner = p.id; if (p.data.value("rodOut", false)) w.held = "fishing_rod_cast"; } }
   if (w.heldModel.empty() && !w.held.empty()) w.heldModel = landHeldModel(HeldItemLayer::smoothWorld, p.landCubes, w.held);   // (a Smooth world's ground: a lump)
   if (p.eatT > 0 && !p.eatId.empty() && !isDrinkItem(p.eatId) && reg().item(p.eatId)) { w.held = p.eatId; w.heldModel = eatModelKey(p.eatId, 1 - p.eatT); w.heldGlint = false; }   // the food they're eating, bitten down
-  if (!p.offhand.empty() && !p.offhand[0].empty()) { w.off = p.offhand[0].id; w.offModel = partToolModelKey(p.offhand[0]); if (w.offModel.empty() && p.data.is_object() && p.data.contains("om") && p.data["om"].is_string()) w.offModel = p.data["om"]; w.offGlint = itemGlints(p.offhand[0]); }   // (its own model: a mixed or gemmed blade had shown the plain one's colours)
+  if (!p.offhand.empty() && !p.offhand[0].empty()) { w.off = p.offhand[0].id; w.offModel = lowPolyArmourStackKey(p.offhand[0]); if (w.offModel.empty()) w.offModel = partToolModelKey(p.offhand[0]); if (w.offModel.empty() && p.data.is_object() && p.data.contains("om") && p.data["om"].is_string()) w.offModel = p.data["om"]; w.offGlint = itemGlints(p.offhand[0]); }   // (its own model: a mixed or gemmed blade had shown the plain one's colours)
   if (!p.shield.empty() && !p.shield[0].empty() && !isShieldItem(w.held) && !isShieldItem(w.off)) {   // the shield slot's (sim/shield_shape.h shieldSide)
     const int side = shieldSide(p);
     if (side) { w.strap = p.shield[0].id; w.strapRight = side > 0; }
   }
-  if (withCarried) for (int i = 0; i < 9 && i < (int)p.inv.size(); i++) if (i != p.selected && !p.inv[i].empty()) { w.carried.push_back(p.inv[i].id); w.carriedModel.push_back(partToolModelKey(p.inv[i])); }
+  if (withCarried) for (int i = 0; i < 9 && i < (int)p.inv.size(); i++) if (i != p.selected && !p.inv[i].empty()) { w.carried.push_back(p.inv[i].id); w.carriedModel.push_back(lowPolyArmourStackKey(p.inv[i]).empty() ? partToolModelKey(p.inv[i]) : lowPolyArmourStackKey(p.inv[i])); }
   return w;
 }
 

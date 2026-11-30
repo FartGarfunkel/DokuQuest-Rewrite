@@ -4,6 +4,8 @@
 #include "render/gl.h"
 #include "assets/item_models.h"
 #include "assets/item_lowpoly.h"
+#include "assets/item_lowpoly_armour.h"
+#include "assets/voxel.h"
 #include "assets/tileset.h"
 #include "client/session.h"
 
@@ -42,9 +44,10 @@ bool renderItemSheet(GameSession& s, const json& spec, const std::string& path) 
       glClear(GL_DEPTH_BUFFER_BIT);
       VoxelModel m;
       setItemModelLookOverride(e.value("look", itemModelLook()));
-      const bool built = buildItemModel(e["key"].get<std::string>(), m);
+      const std::string key = lowPolyArmourItemKey(e["key"].get<std::string>());   // (armour, shields and mount armour: "lpa:" in the low-poly look)
+      const bool built = buildItemModel(key, m);
       setItemModelLookOverride(-1);
-      if (!built || m.data.verts.empty()) continue;
+      if (!built || m.data.verts.empty()) { DQ_WARN("item sheet: %s built nothing", key.c_str()); continue; }
       VoxelMeshGL gm; gm.upload(m.data);
       const vec3 lo = m.frame.origin, hi = m.frame.origin + vec3(m.size) * m.frame.voxel, ctr = (lo + hi) * 0.5f;
       const float ext = std::max({hi.x - lo.x, hi.y - lo.y, hi.z - lo.z}) / std::max(0.2f, e.value("zoom", 1.f));
@@ -55,7 +58,8 @@ bool renderItemSheet(GameSession& s, const json& spec, const std::string& path) 
       f.cam.pos = glm::dvec3(eye); f.cam.origin = glm::dvec3(0);
       f.cam.viewProj = glm::perspective(fov, (float)cw / ch, 0.01f, dist * 4) * glm::lookAt(eye, ctr, vec3(0, 1, 0));
       VoxelRenderer& VR = voxelRenderer();
-      VR.begin(f, f.cam.viewProj, false);
+      if (e.value("icon", spec.value("icon", false))) VR.beginNeutral(f.cam.viewProj);   // (lit as the icons are)
+      else VR.begin(f, f.cam.viewProj, false);
       VR.draw(gm, m.matrix(), VoxelLight{1, 0}, vec4(0), e.value("glint", false) ? 1.f : 0.f);
       for (size_t i = 0; i < m.loose.size(); i++) (void)i;   // (the whole model holds its chain at rest)
       VR.end();

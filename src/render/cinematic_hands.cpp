@@ -10,6 +10,7 @@
 #include "render/item_layers.h"
 #include "render/char_layer.h"
 #include "assets/item_models.h"
+#include "assets/item_lowpoly_armour.h"
 #include "assets/voxel.h"
 #include "assets/item_build.h"
 #include "core/tool_parts.h"
@@ -196,7 +197,7 @@ public:
     // what you're working with, in the working hand (the station scenes' held-item point)
     const ItemStack& held = s.player->held();
     if (!held.empty() && forging < 0 && cinematicLeaning()) {
-      const std::string pk = partToolModelKey(held);
+      std::string pk = lowPolyArmourStackKey(held); if (pk.empty()) pk = partToolModelKey(held);   // (the low-poly look: an armour piece with its dye and trim)
       const VoxelModel& im = itemModel(pk.empty() ? held.id : pk);
       if (im.ready()) {
         const vec3 H = hand[work], S = shoulder[work];

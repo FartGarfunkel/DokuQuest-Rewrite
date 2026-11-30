@@ -63,6 +63,7 @@ extern "C" void SDL_SetKeyboardFocus(SDL_Window* window);
 
 namespace dq {
 bool localSitOn(GameSession& s, int x, int y, int z);   // client/play.cpp (its header brings the sim's controller: a clash here)
+Entity* dropItem(Level& lv, int realm, ItemStack s, vec3 pos, bool scatter, float speed, const vec3* vel, float delay);   // sim/gameplay.h (the same clash)
 
 std::unique_ptr<Screen> makeGuideScreen(const std::string& item);
 void primeFormidi(Level& lv, World& w, int x, int y, int z, const std::string& key);   // sim/wither_storm.cpp
@@ -262,6 +263,12 @@ void runStep(App& a, const json& st) {
     if (st.value("hand", false) && p->selected < (int)p->inv.size()) { p->inv[p->selected] = gs; return; }   // straight into the held slot
     int left = p->give(gs);
     if (left) DQ_WARN("test: give %s left %d", st.value("item", "").c_str(), left);
+  } else if (op == "dropItem" && s && p) {   // dropItem{item, tag?, x,y,z (rel)}: an item lying there, left where it lies (not picked up for a minute)
+    ItemStack gs(st.value("item", "stone"), st.value("n", 1));
+    if (st.contains("tag") && st["tag"].is_object()) gs.tag = st["tag"];
+    const ivec3 b = at(st);
+    const vec3 still(0);
+    dropItem(*s->level, p->realm, gs, vec3(b) + vec3(st.value("fx", 0.5f), 0.1f, st.value("fz", 0.5f)), false, 0.f, &still, 60.f);
   } else if (op == "be" && s) {   // set a block entity (a monster cage: {"type":"spawner","mob":"zombie"})
     ivec3 b = at(st);
     if (json* e = s->world().blockEntity(b.x, b.y, b.z, true)) *e = st.value("data", json::object());
