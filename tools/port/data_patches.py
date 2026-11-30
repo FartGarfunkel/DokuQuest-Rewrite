@@ -138,6 +138,7 @@ _sHG = _u.spec_from_file_location('horse_gear', pathlib.Path(__file__).with_name
 
 # ---- forged tools: heads and hafts, the Tool Forge (tools/port/forging.py) ----
 _s = _u.spec_from_file_location('forging', pathlib.Path(__file__).with_name('forging.py')); _m = _u.module_from_spec(_s); _s.loader.exec_module(_m); _m.main(d)
+_s = _u.spec_from_file_location('smith_hammer', pathlib.Path(__file__).with_name('smith_hammer.py')); _m = _u.module_from_spec(_s); _s.loader.exec_module(_m); _m.main(d)   # the smith's hammer's recipe
 # ---- moving structures: the Hinge, the Slider and Glue (tools/port/moving_parts.py) ----
 _s = _u.spec_from_file_location('moving_parts', pathlib.Path(__file__).with_name('moving_parts.py')); _m = _u.module_from_spec(_s); _s.loader.exec_module(_m); _m.main(d)
 # ---- what a village gives back: the Shrine of Renewal, each trade's wants (tools/port/village_life.py) ----
