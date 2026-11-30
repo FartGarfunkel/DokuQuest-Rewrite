@@ -111,7 +111,6 @@ void loadStationModels(TileSet& ts) {
         tTop = tile("top"); tSide = tile("side"); tFront = tile("front");
         if (tFront < 0) tFront = tSide;
       }
-      const int woodTile = chest ? localTile(ts, dir, "hands:block/chest_wood") : -1;
       // our own chest's wood (tools/models/chest.py "dq:chest_wood"): painted with the chest's own pictures below; a chest
       // without pictures of its own gets oak planks
       constexpr int OUR_WOOD = -7;
@@ -136,7 +135,7 @@ void loadStationModels(TileSet& ts) {
           return localTile(ts, dir, ref); });
         if (chest && tSide >= 0 && tTop >= 0) for (PackModelBox& bx : pm->boxes) for (int f = 0; f < 6; f++) {
           PackModelFace& fc = bx.face[f];
-          if (fc.tile != woodTile && fc.tile != OUR_WOOD) continue;
+          if (fc.tile != OUR_WOOD) continue;
           // our picture over the block (a cube's mapping: x across, y down; the lid's, as it lies shut)
           const vec3 lo = glm::min(bx.from, bx.to), hi = glm::max(bx.from, bx.to);
           if (f < 2) fc.uv = f == 0 ? vec4(16 - hi.x, 16 - hi.y, 16 - lo.x, 16 - lo.y) : vec4(lo.x, 16 - hi.y, hi.x, 16 - lo.y);

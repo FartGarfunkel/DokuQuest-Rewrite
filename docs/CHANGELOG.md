@@ -109,6 +109,12 @@ mention Herobrine and every entry ends with "Removed Herobrine."
   opens as its two halves, nothing lost.
 - Barrels are round: bellied staves in three iron hoops, in each barrel's own wood. The top board swings up on its
   hinge when you open one.
+- The furnace is a round beehive kiln with its fire hatch and cooking shelf, the blast furnace a round brick kiln under
+  its chimney, the smoker's firebox round too.
+- New looks for the anvil (forged, with a horn), the grindstone (a timber frame, a round stone wheel and a crank), the
+  jukebox (a framed cabinet with a dark platter), the enchanting table (an obsidian pedestal, diamond corners, a lapis
+  basin), the smithing table (a heavy bench, an anvil plate, tongs), the cartography table (a drafting slope, an ink
+  pot) and the brewing stand (a still: a glass flask over a burner, a copper condenser, the recipe book open in front).
 - The smoker is a little smokehouse: a stone firebox under a wooden smoke chamber with an iron rack and a pitched roof.
 - The furnace is a domed stone kiln with its fire hatch and cooking shelf open in front. The blast furnace is a tall
   brick kiln with a chimney.
