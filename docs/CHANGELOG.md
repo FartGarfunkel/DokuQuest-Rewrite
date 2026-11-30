@@ -102,7 +102,7 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - The smoker and blast furnace have no doors in the way of what's inside.
 - The furnace is a domed stone kiln with its fire hatch and cooking shelf open in front. The blast furnace is a tall
   brick kiln with a chimney.
-- The crafting table is a wooden desk with a white cloth draped over it and the crafting grid on top.
+- The crafting table is a plain wooden desk with its picture on top, nothing draped over it to bury what you lay on it.
 - The campfire burns inside a ring of stones.
 - New: the cooking grill, a stone fire pit with an iron grate. Cook on it just as on a campfire. Make it from a
   campfire between two cobblestone, under three iron bars.
@@ -113,6 +113,11 @@ mention Herobrine and every entry ends with "Removed Herobrine."
   wherever a torch, candle or fire sits.
 - Swords, tools, sticks and bows lean against a wall.
 - On Smooth land, things sit on the ground's surface. Small things tilt with the slope.
+- Things set down at an angle stay whole: a chest's lid opens on its body, the crafting table's squares and what lies
+  on them, a furnace's slots, a campfire's food and the outline you aim at all turn with it. You can no longer hit a
+  turned chest in the air beside its corners.
+- The enchanting table shows its book again, floating over it, where you hear its pages turn.
+- A record on the jukebox is round and sits in the middle of the platter.
 
 **Trees that grow:**
 - New worlds grow real trees in every land, the Skylands and the End too. Each has a trunk that tapers and leans, branches, and a crown that fits its kind. Mushrooms and fungi keep their shapes.
