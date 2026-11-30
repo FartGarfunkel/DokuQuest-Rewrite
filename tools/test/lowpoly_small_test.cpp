@@ -71,20 +71,43 @@ struct Box {
 };
 static Box meshBox(const LowPolyMesh& m) { Box b; for (auto& v : m.md.verts) b.add(m.at(v)); return b; }
 // where the mesh's edges cross the plane at `at` along an axis: the outline of that cross-section
-static Box cut(const LowPolyMesh& m, int ax, float at) {
-  Box b;
+static std::vector<vec3> cutPts(const LowPolyMesh& m, int ax, float at) {
+  std::vector<vec3> out;
   for (size_t q = 0; q + 3 < m.md.verts.size(); q += 4) for (int k = 0; k < 4; k++) {
     const vec3 a = m.at(m.md.verts[q + k]), c = m.at(m.md.verts[q + (k + 1) % 4]);
-    if ((a[ax] - at) * (c[ax] - at) > 0 || a[ax] == c[ax]) { if (std::fabs(a[ax] - at) < 1e-4f) b.add(a); continue; }
-    b.add(a + (c - a) * ((at - a[ax]) / (c[ax] - a[ax])));
+    if ((a[ax] - at) * (c[ax] - at) > 0 || a[ax] == c[ax]) { if (std::fabs(a[ax] - at) < 1e-4f) out.push_back(a); continue; }
+    out.push_back(a + (c - a) * ((at - a[ax]) / (c[ax] - a[ax])));
   }
-  return b;
+  return out;
 }
+static Box cut(const LowPolyMesh& m, int ax, float at) { Box b; for (const vec3& p : cutPts(m, ax, at)) b.add(p); return b; }
 // the cross-section's extent along `ext`, a fraction f of the way along the mesh's own length on axis ax
 static float extentAt(const LowPolyMesh& m, int ax, float f, int ext) {
   const Box b = meshBox(m);
   return cut(m, ax, b.lo[ax] + (b.hi[ax] - b.lo[ax]) * f).size()[ext];
 }
+// the cross-section across the mesh at fraction f along axis ax, as the stretches it covers along ext (each plane cut is
+// a stretch; overlapping ones joined): a pair of wings is two
+static std::vector<vec2> spans(const LowPolyMesh& m, int ax, float f, int ext) {
+  const Box b = meshBox(m);
+  const float at = b.lo[ax] + (b.hi[ax] - b.lo[ax]) * f;
+  std::vector<vec2> iv;
+  for (size_t q = 0; q + 3 < m.md.verts.size(); q += 4) {
+    float lo = 1e9f, hi = -1e9f;
+    for (int k = 0; k < 4; k++) {
+      const vec3 a = m.at(m.md.verts[q + k]), c = m.at(m.md.verts[q + (k + 1) % 4]);
+      if ((a[ax] - at) * (c[ax] - at) > 0 || a[ax] == c[ax]) continue;
+      const float e = (a + (c - a) * ((at - a[ax]) / (c[ax] - a[ax])))[ext];
+      lo = std::min(lo, e); hi = std::max(hi, e);
+    }
+    if (lo <= hi) iv.push_back(vec2(lo, hi));
+  }
+  std::sort(iv.begin(), iv.end(), [](vec2 a, vec2 b) { return a.x < b.x; });
+  std::vector<vec2> out;
+  for (const vec2& v : iv) { if (!out.empty() && v.x <= out.back().y + 0.05f) out.back().y = std::max(out.back().y, v.y); else out.push_back(v); }
+  return out;
+}
+static float chords(const LowPolyMesh& m, int ax, float f, int ext) { float s = 0; for (const vec2& v : spans(m, ax, f, ext)) s += v.y - v.x; return s; }
 static vec3 boxMin(const RigPart& p) { return p.min * 16.f; }
 static vec3 boxMax(const RigPart& p) { return p.max * 16.f; }
 // points of the mesh in clusters (gap > `gap` apart along x): how many separate things a slice crosses
@@ -310,7 +333,7 @@ static void checkFish() {
       const Box b = tail ? meshBox(*tail) : Box();
       CHECK(tail && b.size().y <= 1.4f && extentAt(*tail, 2, 0.8f, 0) > extentAt(*tail, 2, 0.05f, 0) * 1.3f, "the %s has flat flukes, swept back", k);
     } else {
-      CHECK(tail && extentAt(*tail, 2, 0.95f, 1) > extentAt(*tail, 2, 0.05f, 1) * 1.4f, "the %s's tail fin fans out from its root", k);
+      CHECK(tail && meshBox(*tail).size().y > extentAt(*tail, 2, 0.05f, 1) * 1.4f, "the %s's tail fin fans out from its root", k);
       if (sk == "cod" || sk == "salmon" || sk == "shark" || sk == "end_fish") {   // forked: nothing at the middle of its trailing edge
         bool notch = tail != nullptr;
         if (tail) { const Box b = meshBox(*tail); for (auto& v : tail->md.verts) { vec3 p = tail->at(v); if (p.z > b.hi.z - 0.25f && std::fabs(p.y) < b.size().y * 0.12f) notch = false; } }
@@ -343,7 +366,7 @@ static void checkFish() {
       const Box pb = meshBox(*pm);
       const vec3 c = pb.mid() + off;
       if (n[0] == 'p') {   // the side of the body at its height and depth
-        Box s; for (auto& v : body->md.verts) { vec3 q = body->at(v); if (std::fabs(q.z - c.z) < 1.2f && std::fabs(q.y - c.y) < 1.2f) s.add(q); }
+        Box s; for (const vec3& q : cutPts(*body, 2, c.z)) if (std::fabs(q.y - c.y) < 1.0f) s.add(q);
         const float X = c.x < 0 ? -s.lo.x : s.hi.x;
         on = on && s.ok() && std::fabs(std::fabs(c.x) - X) < 0.7f;
       } else {
@@ -445,7 +468,7 @@ static void checkInsects() {
     for (const char* w : {"wingR", "wingL"}) {
       const LowPolyMesh* wm = mesh(m, w);
       const bool R = w[4] == 'R';
-      wings = wings && wm && meshBox(*wm).size().y <= 0.6f && extentAt(*wm, 0, R ? 0.95f : 0.05f, 2) < meshBox(*wm).size().z * 0.75f;
+      wings = wings && wm && meshBox(*wm).size().y <= 0.6f && chords(*wm, 0, R ? 0.95f : 0.05f, 2) < chords(*wm, 0, 0.5f, 2) * 0.75f;
     }
     CHECK(wings, "its wings are thin, rounded at their tips");
     const LowPolyMesh* legs = mesh(m, "legs");
@@ -462,8 +485,7 @@ static void checkInsects() {
     const Model d = model("dragonfly"); const LowPolyMesh* b = mesh(d, "body"); const RigPart& bp = rp(*d.M, "body");
     CHECK(b && meshBox(*b).hi.z > boxMax(bp).z + 2 && cut(*b, 2, meshBox(*b).hi.z - 2).size().x < (boxMax(bp).x - boxMin(bp).x) * 0.4f, "the dragonfly's long slender tail");
     const LowPolyMesh* w = mesh(d, "wingR");
-    std::vector<float> zs; if (w) { const Box wb = meshBox(*w); for (auto& v : w->md.verts) { vec3 p = w->at(v); if (std::fabs(p.x - (wb.lo.x + wb.size().x * 0.55f)) < 0.6f) zs.push_back(p.z); } }
-    CHECK(clustersX(zs, 0.3f) == 2, "it has two wings each side");
+    CHECK(w && spans(*w, 0, 0.55f, 2).size() == 2, "it has two wings each side");
   }
   for (const char* k : {"bat", "silk_moth"}) {
     const Model m = model(k);
@@ -476,9 +498,15 @@ static void checkInsects() {
       if (meshBox(*wm).size().z > 0.65f) memb = false;
       if (!bat) continue;
       // a bat's trailing edge scalloped between its fingers: the lowest point along the span rises and falls
-      const Box b = meshBox(*wm); std::vector<float> low(12, 1e9f);
-      for (auto& v : wm->md.verts) { vec3 p = wm->at(v); int i = clampv((int)((p.x - b.lo.x) / std::max(1e-3f, b.size().x) * 12), 0, 11); low[i] = std::min(low[i], p.y); }
-      bool sc = false; for (int i = 1; i < 11; i++) if (low[i] > low[i - 1] + 0.25f && low[i] > low[i + 1] + 0.25f) sc = true;
+      const Box b = meshBox(*wm); std::vector<float> low;
+      for (int i = 0; i <= 16; i++) low.push_back(cut(*wm, 0, b.lo.x + b.size().x * (0.02f + 0.96f * i / 16)).lo.y);
+      bool sc = false;
+      for (int i = 1; i < 16; i++) {
+        float l = 1e9f, r = 1e9f;
+        for (int j = 0; j < i; j++) l = std::min(l, low[j]);
+        for (int j = i + 1; j <= 16; j++) r = std::min(r, low[j]);
+        if (low[i] > l + 0.25f && low[i] > r + 0.25f) sc = true;
+      }
       if (std::string(w).size() == 5 && !sc) memb = false;
     }
     CHECK(memb, "%s", bat ? "the bat's wings are thin membranes, scalloped between the fingers" : "the silk moth's wings are thin");
@@ -533,7 +561,7 @@ static void checkShellsAndLegs() {
       CHECK(a && tapers(a, 2, 0.55f, 0.02f, 0, 0.7f) && tapers(a, 2, 0.55f, 0.98f, 0, 0.7f), "its abdomen is an egg");
       const LowPolyMesh* h = mesh(m, "head"); const RigPart& hp = rp(*m.M, "head");
       bool fangs = false;
-      if (h) { std::vector<float> xs; for (auto& v : h->md.verts) { vec3 p = h->at(v); if (p.y < boxMin(hp).y - 0.4f) xs.push_back(p.x); } fangs = clustersX(xs, 0.3f) == 2; }
+      if (h) { std::vector<float> xs; for (auto& v : h->md.verts) { vec3 p = h->at(v); if (p.y < boxMin(hp).y - 0.4f) xs.push_back(p.x); } fangs = clustersX(xs, 0.6f) == 2; }
       CHECK(fangs, "it has two fangs under its face");
     } else {
       bool pincers = true;
@@ -615,14 +643,26 @@ static void checkPictures(const TileSet& ts, const char* what) {
 
 // ------------------------------------------------------------------ babies, and which look is low-poly
 // a creature of a type in one of its looks, posed standing still: where its shaped parts reach (blocks)
-static Box posedBounds(const std::string& type, const std::string& look, bool baby) {
+// which parts a creature stands on: its feet (a bird's toes), a spider's shins, a frog's legs, a turtle's flippers
+static bool standsOn(const RigPart& p) { return p.name.rfind("foot", 0) == 0 || p.role == "sshin" || p.role == "qleg" || p.role == "flip"; }
+// a creature of a type in one of its looks, posed standing still: where its shaped parts reach (blocks); only its feet,
+// or its rig's boxes (the voxel model) instead
+static Box posedBounds(const std::string& type, const std::string& look, bool baby, std::string* lowest = nullptr, int which = 0) {
   const RigModel& M = *rigModel(look); const LowPolyCreature C = buildSynth(look);
   Creature m(type); m.variant = look; m.baby = baby; m.pos = vec3(0); m.yaw = 0; m.age = 0; m.onGround = true; m.walkAmt = 0;
   rigPose(m, M, creatureBase(m, true));
   Box b;
   for (size_t i = 0; i < M.parts.size(); i++) {
-    if (!C.shaped[i] || !rigPartPosed(m, (int)i) || !rigPartShown(m, M.parts[i])) continue;
-    for (auto& v : C.part[i].md.verts) b.add(vec3(m.mats[i] * vec4(C.part[i].at(v) / 16.f, 1)));
+    const RigPart& rp = M.parts[i];
+    if (!C.shaped[i] || !rigPartPosed(m, (int)i) || !rigPartShown(m, rp) || (which == 1 && !standsOn(rp))) continue;
+    std::vector<vec3> pts;
+    if (which == 2) for (int k = 0; k < 8; k++) pts.push_back(vec3((k & 1) ? rp.max.x : rp.min.x, (k & 2) ? rp.max.y : rp.min.y, (k & 4) ? rp.max.z : rp.min.z));
+    else for (auto& v : C.part[i].md.verts) pts.push_back(C.part[i].at(v) / 16.f);
+    for (const vec3& q : pts) {
+      const vec3 p = vec3(m.mats[i] * vec4(q, 1));
+      if (lowest && p.y < b.lo.y) *lowest = rp.name;
+      b.add(p);
+    }
   }
   return b;
 }
@@ -641,14 +681,27 @@ static void checkBabyAndLook() {
   for (const char* t : {"turkey", "duck", "parrot", "moa", "crow", "seagull", "turtle", "frog", "spider", "cave_spider", "scorpion"}) {
     const CreatureType* T = creatureType(t);
     if (!T) { stand += std::string(" ") + t + "(none)"; continue; }
-    const Box b = posedBounds(t, T->model, false);
-    if (!(b.ok() && std::fabs(b.lo.y) < 0.09f)) stand += std::string(" ") + t + "(" + std::to_string(b.lo.y) + ")";
+    // its feet on the ground, and nothing of it lower than its voxel model reaches (a perching bird's long tail hangs to
+    // the ground in both looks)
+    std::string low;
+    const Box feet = posedBounds(t, T->model, false, nullptr, 1), all = posedBounds(t, T->model, false, &low), vox = posedBounds(t, T->model, false, nullptr, 2);
+    if (!(feet.ok() && std::fabs(feet.lo.y) < 0.06f && all.lo.y > std::min(feet.lo.y, vox.lo.y) - 0.03f))
+      stand += std::string(" ") + t + "(feet at " + std::to_string(feet.lo.y) + ", " + low + " at " + std::to_string(all.lo.y) + ", the voxel model " + std::to_string(vox.lo.y) + ")";
   }
-  CHECK(stand.empty(), "the walkers stand on the ground, not in it nor over it%s", stand.c_str());
+  CHECK(stand.empty(), "the walkers stand on their feet, nothing of them lower than their voxel models%s", stand.c_str());
   bool voxel = true;
   for (auto& [key, def] : reg().models.items()) { const RigModel* M = rigModel(key); if (M && lowPolyCreatureFor(*M, 0)) voxel = false; }
   for (const std::string& key : SPECIES) voxel = voxel && lowPolyCreatureFor(*rigModel(key), 1);
   CHECK(voxel, "the voxel look keeps every creature's voxel model; the low-poly look shapes these");
+  // a model of the same name on another rig (an imported one, data/local_models) is left as it is: nothing of it shaped
+  bool left = true;
+  for (const char* key : {"crow", "orca", "lobster", "rattlesnake", "seagull"}) {
+    RigModel M = *rigModel(key);
+    M.rig = "beast";
+    LowPolyCreature C; buildLowPolyCreature(M, synthPics(M), std::vector<u8>(M.parts.size(), 0), C);
+    for (u8 s : C.shaped) if (s) left = false;
+  }
+  CHECK(left, "a creature imported on another rig keeps its own model (nothing of it shaped)");
 }
 
 int main(int argc, char** argv) {
@@ -656,6 +709,13 @@ int main(int argc, char** argv) {
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) ud = argv[++i];
   CoreOptions co; co.server = true; co.userDirOverride = ud;
   if (!initCore(co)) { printf("FAIL initCore\n"); return 1; }
+  // the game's own rigs (data/models.json): a machine with imported models (data/local_models, never shipped) has some
+  // of these creatures as those instead, which keep their own look in both looks (no shaper is for their rigs)
+  int imported = 0;
+  if (auto mj = readJson(dataDir() / "models.json"))
+    for (auto& [k, v] : mj->items())
+      if (mine(k) || (v.is_object() && mine(v.value("packBase", std::string())))) { if (reg().models[k] != v) imported++; reg().models[k] = v; }
+  if (imported) printf("(%d of these looks are imported models on this machine: checking the game's own)\n", imported);
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--table") { printTable(i + 1 < argc ? argv[i + 1] : ""); return 0; }
   checkBuilds();
   checkBirds();

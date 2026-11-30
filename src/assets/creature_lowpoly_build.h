@@ -42,6 +42,7 @@ public:
   float side() const;           // +1 the right of the creature (+x), -1 the left: which way "out" is
   // its pictures: face f (0 +x, 1 -x, 2 top, 3 bottom, 4 back +z, 5 front -z) at (s, t) 0..1 across and down it
   u32 colour(int f, float s, float t) const;
+  u32 texel(int f, float s, float t) const;   // the same, but 0 where the picture is clear (or it has none)
   u32 mean() const;             // the mean of all its pictures (a voxel list's commonest colour)
   void loft(const Loft& L);
   void tube(const std::vector<Ring>& rings, int sides, bool capStart = true, bool capEnd = true);
@@ -73,5 +74,6 @@ inline u32 rgbCol(int r, int g, int b) { return voxRGBA(r, g, b); }
 // A species: its name (a model key; variants find it by packBase), its triangle budget, its shaper
 struct Species { const char* name; size_t budget; void (*shape)(Build&); };
 void farmSpecies(std::vector<Species>& out);   // assets/creature_lowpoly_farm.cpp: pig, cow, sheep, chicken
+void smallSpecies(std::vector<Species>& out);  // assets/creature_lowpoly_small*.cpp, _sea.cpp, _crawl.cpp: birds, fish, squid, snakes, insects, bats, turtle, frog, spiders, aerwhale
 
 } // namespace dq::lpc

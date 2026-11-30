@@ -70,7 +70,8 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
       Creature m(type);
       m.variant = e.value("variant", std::string());
       m.baby = e.value("baby", false); m.sheared = e.value("sheared", false); m.color = e.value("color", std::string());
-      m.pos = vec3(0); m.yaw = yaw; m.age = e.value("time", 1.f); m.onGround = true; m.walkAmt = 0;
+      m.pos = vec3(0); m.yaw = yaw; m.age = e.value("time", 1.f); m.onGround = !e.value("air", false); m.walkAmt = 0;
+      m.inWater = e.value("water", false);   // (in the water: a fish or a squid as it swims; "air": a bird or a bat in flight)
       const RigModel* RM = rigModel(m.modelKey());
       const CreatureModelGL* CM = creatureModel(m.modelKey());
       if (!RM || !CM) continue;
