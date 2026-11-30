@@ -323,6 +323,29 @@ HeadPlan planHead(const SkinImage& s, const PartBuild& B, VoxelTexture& T) {
   for (int j = 3; j <= 4; j++) for (int i = 0; i < N; i++) face.push_back(at(B.RB, 5, i, j));
   const u8* ref = face[0]; int best = -1;
   for (const u8* a : face) { int c = 0; for (const u8* b : face) c += cdist(a, b) < 40; if (c > best) { best = c; ref = a; } }
+  // ...unless the hands say otherwise: a face drawn low (big eyes near the chin, a fringe across those rows) gave the hair's
+  // colour, and its own face was then read as hair and its chin as a beard (Kait's skin). The skin is the colour of the
+  // bare hands, when the lower face shows it at least three times (gloves leave the rule above)
+  {
+    const int aw = s.slim ? 3 : 4;
+    std::vector<const u8*> hands;
+    auto hand = [&](int x, int y, int ox, int oy) { const u8* p = s.at(x, y); if (p[3] >= 200 && s.at(x + ox, y + oy)[3] < 100) hands.push_back(p); };
+    for (int y = 30; y < 32; y++) for (int x = 44; x < 44 + aw; x++) hand(x, y, 0, 16);    // the right hand's front (its sleeve layer 16 below)
+    for (int y = 62; y < 64; y++) for (int x = 36; x < 36 + aw; x++) hand(x, y, 16, 0);    // the left's (its sleeve layer 16 across)
+    const u8* hc = nullptr; int hn = 0;
+    for (const u8* a : hands) { int c = 0; for (const u8* b : hands) c += cdist(a, b) < 40; if (c > hn) { hn = c; hc = a; } }
+    if (hc && hn * 2 >= (int)hands.size()) {
+      std::vector<const u8*> low;
+      for (int j = 0; j <= 5; j++) for (int i = 0; i < N; i++) low.push_back(at(B.RB, 5, i, j));
+      const u8* pick = nullptr; int pn = 0;
+      for (const u8* a : low) {
+        if (cdist(a, hc) > 60) continue;
+        int c = 0; for (const u8* b : low) c += cdist(a, b) < 40;
+        if (c > pn) { pn = c; pick = a; }
+      }
+      if (pick && pn >= 3) ref = pick;
+    }
+  }
   auto isSkin = [&](const u8* p) { return cdist(p, ref) <= 70; };
   const SkinRect &tb = B.RB[2], &to = B.RO[2];
   int topO = 0, topB = 0, topAny = 0;

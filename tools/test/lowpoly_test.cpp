@@ -6,6 +6,7 @@
 // No GL. Run: ./build/test_lowpoly [--userdir dir] (exit code = failures)
 #include "assets/char_lowpoly.h"
 #include "assets/skin.h"
+#include "assets/char_creator.h"
 #include "render/creature_layer.h"
 #include "sim/creature_rig.h"
 #include "sim/villagers.h"
@@ -280,6 +281,30 @@ static void checkHeadPieces() {
     CHECK(BH.hatBrim < 0 && hi.y > 32.5f && hi.z > 4.6f && hi.x > 4.6f, "hair painted on %s is a cap over the head (up to %.2f, back to %.2f)", where, hi.y, hi.z);
     CHECK(lo.y < 23.f && fringe > 29.5f && fringe < 30.5f, "with locks down the back past the jaw (%.2f) and a fringe over the brow (to %.2f)", lo.y, fringe);
   }
+  // a face drawn low (big eyes near the chin, a full row of fringe across where eyes usually are), pink hair over a peach
+  // skin close to it: the face is the skin's colour (its hands'), not the hair's. (Kait's skin: her face was read as hair
+  // and her chin as a beard, slabs over her face.)
+  {
+    SkinImage s = paintDefaultSkin();
+    for (int y = 0; y < 16; y++) for (int x = 32; x < 64; x++) s.at(x, y)[3] = 0;
+    const u8 SK[3] = {252, 208, 194}, HA[3] = {226, 170, 169}, HD[3] = {213, 141, 154}, OL[3] = {199, 134, 152}, EY[3] = {125, 100, 106};
+    paintHead(s, 0, 4, 0, 7, 0, 7, HA[0], HA[1], HA[2]);
+    for (int f : {0, 2, 3}) paintHead(s, 0, f, 0, 7, 0, 7, HA[0], HA[1], HA[2]);
+    paintHead(s, 0, 1, 0, 7, 5, 7, HD[0], HD[1], HD[2]);   // the crown's rows
+    paintHead(s, 0, 1, 0, 7, 4, 4, HA[0], HA[1], HA[2]);   // the fringe, a whole row
+    paintHead(s, 0, 1, 0, 0, 0, 3, OL[0], OL[1], OL[2]); paintHead(s, 0, 1, 7, 7, 0, 3, OL[0], OL[1], OL[2]);   // hair down the sides
+    paintHead(s, 0, 1, 1, 6, 0, 3, SK[0], SK[1], SK[2]);   // the face
+    paintHead(s, 0, 1, 1, 2, 2, 3, EY[0], EY[1], EY[2]); paintHead(s, 0, 1, 5, 6, 2, 3, EY[0], EY[1], EY[2]);   // the eyes, low
+    for (int y = 28; y < 32; y++) for (int x = 40; x < 56; x++) { u8* p = s.at(x, y); p[0] = SK[0]; p[1] = SK[1]; p[2] = SK[2]; p[3] = 255; }   // the hands
+    for (int y = 60; y < 64; y++) for (int x = 32; x < 48; x++) { u8* p = s.at(x, y); p[0] = SK[0]; p[1] = SK[1]; p[2] = SK[2]; p[3] = 255; }
+    LowPolyBody B; buildLowPolyBody(s, BodyShape(), B);
+    bool clear = true; const LowPolyMesh& m = B.ovl[CP_HEAD];
+    for (size_t q = 0; q + 3 < m.md.verts.size(); q += 4) {
+      vec3 c(0); for (int k = 0; k < 4; k++) c += modelPos(B, CP_HEAD, m, m.md.verts[q + k]) * 0.25f;
+      if (c.z < -4.f && std::fabs(c.x) < 2.5f && c.y > 24.5f && c.y < 27.5f) clear = false;
+    }
+    CHECK(!B.beard && beardDepth(B) < 0.3f && clear, "a face drawn low under a fringe close to its colour is a face: no beard, nothing over it (beard %d, %.2f in front)", (int)B.beard, beardDepth(B));
+  }
 }
 
 int main(int argc, char** argv) {
@@ -295,6 +320,15 @@ int main(int argc, char** argv) {
   checkCreatures();
   checkVillagers();
   checkHeadPieces();
+  {   // a slim skin worn as "#classic" (the editor saved it with Classic chosen) keeps its slim arms: as classic arms its
+      // empty strips were drawn, black stripes down each arm (Kait's). "#slim" on a classic skin is still the wearer's
+    std::error_code ec; fs::create_directories(skinsDir(), ec);
+    SkinImage sl = paintDefaultSkin(); skinConvertArms(sl, true); sl.slim = true;
+    const bool saved = saveSkinPng(skinsDir() / "t_slim.png", sl) && saveSkinPng(skinsDir() / "t_classic.png", paintDefaultSkin());
+    CHECK(saved && resolveCharacter("t_slim.png#classic")->skin.slim && resolveCharacter("t_slim.png")->skin.slim,
+          "a slim skin worn as classic keeps its slim arms");
+    CHECK(resolveCharacter("t_classic.png#slim")->skin.slim && !resolveCharacter("t_classic.png#classic")->skin.slim, "the arms asked for on a classic skin are kept");
+  }
   // the budget's case: the whole outer layer on, a checker of two colours; and the worst there is: that layer full of holes
   SkinImage full = paintDefaultSkin(), holes = full;
   for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) if (!skinIsBasePixel(x, y)) {
