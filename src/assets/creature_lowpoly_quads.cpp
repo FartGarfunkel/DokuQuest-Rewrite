@@ -50,19 +50,22 @@ void crestMane(Part& P) {
   for (int i = 0; i < 9; i++) L.keys.push_back({S[i], K[i], K[i], O[i], 0});
   P.loft(L);
 }
-// a lion's mane: a full ruff round the face (the head through it), locks standing out and back all round
+// a lion's mane: a full ruff round the face (the head through it), deep back over the neck, and locks all round it standing
+// out and back, a second ring of them further back
 void ruffMane(Part& P) {
   const vec3 n = P.mx - P.mn, c = (P.mn + P.mx) * 0.5f;
-  Loft L; L.axis = 2; L.bevU = n.x * 0.32f; L.bevV = n.y * 0.32f; L.round = 1; L.puff = 0.7f; L.dome[1] = 0.8f;
-  L.keys = {{0, 1, 1}, {0.45f, 1.05f, 1.05f}, {1, 0.72f, 0.72f}};
+  Loft L; L.axis = 2; L.ownBox = true; L.mn = P.mn - vec3(0, 0, 0.4f); L.mx = P.mx + vec3(0, 0, 2.5f);
+  L.bevU = n.x * 0.34f; L.bevV = n.y * 0.34f; L.round = 1; L.puff = 1.0f; L.dome[1] = 1.0f;
+  L.keys = {{0, 0.96f, 0.96f}, {0.35f, 1.1f, 1.1f}, {0.7f, 0.95f, 0.95f}, {1, 0.66f, 0.66f}};
   P.loft(L);
-  for (int i = 0; i < 10; i++) {
-    const float a = (i + 0.5f) / 10 * 2 * PI;
-    const vec3 dir(std::cos(a), std::sin(a), 0), w(-dir.y, dir.x, 0);
-    const vec3 root(c.x + dir.x * n.x * 0.36f, c.y + dir.y * n.y * 0.36f, P.mn.z + n.z * 0.3f);
-    const vec3 tip(c.x + dir.x * (n.x * 0.5f + 1.2f), c.y + dir.y * (n.y * 0.5f + 1.2f) - 0.4f, P.mn.z + n.z * 0.78f);
-    const u32 col = shadeCol(colAt(P, 5, root), i & 1 ? 0.9f : 1.0f);
-    P.tube({{root, w, 1.3f, 0.8f, col}, {(root + tip) * 0.5f + dir * 0.3f, w, 1.0f, 0.6f, col}, {tip, w, 0.15f, 0.15f, col}}, 4, false, true);
+  for (int ring = 0; ring < 2; ring++) for (int i = 0; i < 12; i++) {
+    const float a = (i + 0.5f * ring + 0.25f) / 12 * 2 * PI;
+    const vec3 dir(std::cos(a), std::sin(a) * 0.95f, 0), w(-dir.y, dir.x, 0);
+    const float zr = L.mn.z + (L.mx.z - L.mn.z) * (ring ? 0.55f : 0.2f), reach = ring ? 1.8f : 2.6f;
+    const vec3 root(c.x + dir.x * n.x * 0.4f, c.y + dir.y * n.y * 0.4f, zr);
+    const vec3 tip(c.x + dir.x * (n.x * 0.5f + reach), c.y + dir.y * (n.y * 0.5f + reach) - 0.6f, zr + 2.2f);
+    const u32 col = shadeCol(colAt(P, 5, glm::clamp(root, P.mn, P.mx)), (i + ring) & 1 ? 0.86f : 1.0f);
+    P.tube({{root, w, 1.4f, 0.9f, col}, {(root + tip) * 0.5f + dir * 0.4f, w, 1.05f, 0.65f, col}, {tip, w, 0.12f, 0.12f, col}}, 4, false, true);
   }
 }
 // an axolotl's gill: three fronds fanning out from its root, each with barbs along it
@@ -217,7 +220,7 @@ void quadSpecies(std::vector<Species>& out) {
   out.push_back({"snow_fox", 1400, fox, false, 1.35f, 0.78f, "quad"});
   out.push_back({"cat", 1700, cat, true, 1.35f, 0.78f, "quad"});
   out.push_back({"ocelot", 1400, cat, false, 1.35f, 0.78f, "quad"});
-  out.push_back({"lion", 2300, lion, false, 1.3f, 0.8f, "quad"});
+  out.push_back({"lion", 2750, lion, false, 1.3f, 0.8f, "quad"});
   out.push_back({"lioness", 2000, lion, false, 1.3f, 0.8f, "quad"});
   out.push_back({"tiger", 1950, bigCat, false, 1.3f, 0.8f, "quad"});
   out.push_back({"panther", 1950, bigCat, false, 1.3f, 0.8f, "quad"});
