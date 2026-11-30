@@ -441,6 +441,11 @@ static vec2 meshSectionAt(const LowPolyMesh& m, vec3 pivot, float y) {   // sect
 static int partIndex(const std::string& n) { for (int i = 0; i < CP_COUNT; i++) if (n == charPartName(i)) return i; return -1; }
 static u32 lum(u32 c) { return ((c & 255) * 3 + ((c >> 8) & 255) * 6 + ((c >> 16) & 255)) / 10; }
 static void dumpArmour(const TileSet& ts, const char* dir) {   // (dev: DQ_DUMP_ARMOUR=dir: pictures and the helmets' voxels seen from behind)
+  for (const char* k : {"gold_chestplate", "diamond_chestplate"}) {
+    std::vector<WornArmourGrid> G; wornArmourGrids(k, "", 1, false, ts, G);
+    auto R = armourPicture(G, false, false), C = armourPicture(G, false, true);
+    savePng(fs::path(dir) / (std::string(k) + "_raw.png"), R->w, R->h, R->px.data()); savePng(fs::path(dir) / (std::string(k) + "_calm.png"), C->w, C->h, C->px.data());
+  }
   for (const char* m : {"gravitite", "zanite", "thallasium", "iron", "gold"}) {
     LowPolyArmour L; lowPolyArmour(std::string(m) + "_helmet", "", 0, false, ARMOR_LOWPOLY, ts, L);
     savePng(fs::path(dir) / (std::string(m) + "_pic.png"), L.tex->w, L.tex->h, L.tex->px.data());
@@ -545,6 +550,44 @@ static void checkArmour(const TileSet& ts) {
   for (auto& v : SK.base[CP_LEGR_D].md.verts) toeB = std::min(toeB, modelPos(SK, CP_LEGR_D, SK.base[CP_LEGR_D], v).z);
   if (auto it = BB.byPart.find("legR_d"); it != BB.byPart.end()) for (auto& v : it->second.md.verts) { vec3 p = it->second.at(v) + SK.pivot[CP_LEGR_D]; toeA = std::min(toeA, p.z); soleA = std::min(soleA, p.y); }
   CHECK(toeA < toeB - 0.2f && toeA > toeB - 1.5f && soleA < 0.05f && soleA > -0.8f, "a boot round the bony foot: its toe at %.2f past the toes at %.2f, its sole at %.2f", toeA, toeB, soleA);
+  // what the 3D sets have standing off the body (crowns, horns, wings, spikes, crests, capes) is there as boxes, painted from
+  // the set's own picture; and the pictures flattened onto the shells are calm, not a busy pattern of baked-in shading
+  {
+    int withExtras = 0, sets = 0, painted = 0, quads = 0;
+    for (const char* m : {"iron", "gold", "diamond", "cinderite", "copper", "bronze", "silver", "steel", "mithril", "adamantite", "emerald", "zanite", "gravitite", "thallasium"}) {
+      sets++; bool any = false;
+      for (int slot = 0; slot < 4; slot++) {
+        LowPolyArmour L; lowPolyArmour(std::string(m) + SFX[slot], "", slot, false, ARMOR_LOWPOLY, ts, L);
+        for (auto& [p, lm] : L.extras) {
+          any = any || lm.md.quads() > 0;
+          for (size_t q = 0; q < lm.md.quads(); q++) {
+            vec2 c(0); for (int k = 0; k < 4; k++) c += voxelUV(lm.md.verts[q * 4 + k].rgba) * 0.25f;
+            quads++; painted += lm.md.tex && lm.md.tex->at((int)c.x, (int)c.y)[3] >= 128;
+          }
+        }
+      }
+      withExtras += any;
+    }
+    LowPolyArmour gh; lowPolyArmour("gold_helmet", "", 0, false, ARMOR_LOWPOLY, ts, gh);
+    float top = -1e9f;
+    for (auto& [p, lm] : gh.extras) for (auto& v : lm.md.verts) top = std::max(top, lm.at(v).y + 24);
+    CHECK(withExtras >= 8 && quads > 0 && painted * 20 >= quads * 11 && top > 33.f, "the sets' extras stand off the armour (%d of %d sets have some; %d of %d of their planes painted; the gold helm's crown to %.2f)", withExtras, sets, painted, quads, top);
+    auto busy = [](const VoxelTexture& T) {   // the mean step in lightness from a texel to the next drawn one beside it
+      double s = 0; int n = 0;
+      for (int y = 0; y < T.h; y++) for (int x = 0; x + 1 < T.w; x++) {
+        const u8* a = T.at(x, y); const u8* b = T.at(x + 1, y);
+        if (a[3] < 128 || b[3] < 128) continue;
+        s += std::fabs((0.3f * a[0] + 0.59f * a[1] + 0.11f * a[2]) - (0.3f * b[0] + 0.59f * b[1] + 0.11f * b[2])); n++;
+      }
+      return n ? s / n : 0.0;
+    };
+    double raw = 0, calm = 0;
+    for (const char* k : {"gold_chestplate", "diamond_chestplate", "iron_chestplate", "emerald_chestplate"}) {
+      std::vector<WornArmourGrid> G; wornArmourGrids(k, "", 1, false, ts, G);
+      raw += busy(*armourPicture(G, false, false)); calm += busy(*armourPicture(G, false, true));
+    }
+    CHECK(calm <= raw * 0.8, "the pictures on the shells calmer than the shading baked into the sets (%.1f against %.1f)", calm / 4, raw / 4);
+  }
   // a helmet's cloth (the sets' hoods) in a clear colour: the metal's own hue, or its own red under a grey metal; not a
   // dull mauve (half the red and half a pale metal)
   {

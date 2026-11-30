@@ -5,6 +5,7 @@
 // by a small ledge (a cuff over a wrist, a boot top round a trouser leg). The head's hair, hat and beard are found in
 // the skin's head pixels and built as solid pieces round the head (planHead, sculptHead).
 #include "assets/char_lowpoly.h"
+#include "assets/armor3d.h"
 #include <cmath>
 #include <algorithm>
 #include <functional>
@@ -1095,9 +1096,84 @@ void buildLowPolyBody(const SkinImage& s, const BodyShape& shape, LowPolyBody& o
   }
 }
 
-size_t LowPolyArmour::tris() const { size_t n = 0; for (auto& [p, m] : byPart) n += m.tris(); return n; }
+size_t LowPolyArmour::tris() const { size_t n = 0; for (auto& [p, m] : byPart) n += m.tris(); for (auto& [p, m] : extras) n += m.tris(); return n; }
 
-std::shared_ptr<VoxelTexture> armourPicture(const std::vector<WornArmourGrid>& grids, bool slim) {
+// a picture's small noise calmed: each texel that is near the middle colour of the drawn texels round it takes that
+// colour (the shading a set baked into its little cubes, flattened onto one plane, read as a busy pattern); edges,
+// trims and slits, far from it, stay as they are
+static void calmPicture(VoxelTexture& T) {
+  const float P[4] = {2, 40, 100, 2};   // (the median's radius, how near in lightness and in colour a texel must be to take it, passes)
+  const int R = (int)P[0];
+  auto lum = [](const u8* p) { return 0.3f * p[0] + 0.59f * p[1] + 0.11f * p[2]; };
+  {   // small dark blotches (a set's black seams, the dark layer under its plates showing between them) among the metal: a
+      // shadow of the metal round them instead; a dark area as big as the metal round it is the design, and stays
+    const std::vector<u8> src = T.px;
+    for (int y = 0; y < T.h; y++) for (int x = 0; x < T.w; x++) {
+      const u8* c = &src[((size_t)y * T.w + x) * 4];
+      if (c[3] < 128 || lum(c) >= 45) continue;
+      u8 ch[3][49]; int n = 0, all = 0;
+      for (int dy = -3; dy <= 3; dy++) for (int dx = -3; dx <= 3; dx++) {
+        const int xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= T.w || yy >= T.h) continue;
+        const u8* q = &src[((size_t)yy * T.w + xx) * 4];
+        if (q[3] < 128) continue;
+        all++;
+        if (lum(q) < 45) continue;
+        for (int k = 0; k < 3; k++) ch[k][n] = q[k];
+        n++;
+      }
+      if (all < 25 || n * 10 < all * 3) continue;   // (at least three tenths of the 7 x 7 round it the metal)
+      u8* o = &T.px[((size_t)y * T.w + x) * 4];
+      for (int k = 0; k < 3; k++) { std::nth_element(ch[k], ch[k] + n / 2, ch[k] + n); o[k] = (u8)(ch[k][n / 2] * 0.55f); }
+    }
+  }
+  for (int pass = 0; pass < (int)P[3]; pass++) {
+    const std::vector<u8> src = T.px;
+    for (int y = 0; y < T.h; y++) for (int x = 0; x < T.w; x++) {
+      const u8* c = &src[((size_t)y * T.w + x) * 4];
+      if (c[3] < 128) continue;
+      u8 ch[3][25]; int n = 0;
+      for (int dy = -R; dy <= R; dy++) for (int dx = -R; dx <= R; dx++) {
+        const int xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= T.w || yy >= T.h) continue;
+        const u8* q = &src[((size_t)yy * T.w + xx) * 4];
+        if (q[3] < 128) continue;
+        for (int k = 0; k < 3; k++) ch[k][n] = q[k];
+        n++;
+      }
+      if (n * 2 < (2 * R + 1) * (2 * R + 1)) continue;
+      u8 med[3];
+      for (int k = 0; k < 3; k++) { std::nth_element(ch[k], ch[k] + n / 2, ch[k] + n); med[k] = ch[k][n / 2]; }
+      if (std::fabs(lum(c) - lum(med)) >= P[1] || std::abs(c[0] - med[0]) + std::abs(c[1] - med[1]) + std::abs(c[2] - med[2]) >= P[2]) continue;
+      u8* o = &T.px[((size_t)y * T.w + x) * 4];
+      o[0] = med[0]; o[1] = med[1]; o[2] = med[2];
+    }
+  }
+}
+
+// the boxes of a 3D set that stand off the body (armor3dExtras), each a plain box painted from the set's own picture; on
+// bones those on a limb are drawn in toward the bone
+static void buildArmourExtras(const std::vector<Armor3dBox>& boxes, const std::shared_ptr<VoxelTexture>& pic, bool bones, LowPolyArmour& out) {
+  std::map<std::string, std::vector<const Armor3dBox*>> byPart;
+  for (const Armor3dBox& b : boxes) byPart[b.part].push_back(&b);
+  for (auto& [part, list] : byPart) {
+    const bool limb = part != "head" && part != "body";
+    auto at = [&](vec3 p) { return bones && limb ? vec3(p.x * 0.6f, p.y, p.z * 0.6f) : p; };
+    vec3 lo(1e9f);
+    for (auto* b : list) for (auto& c : b->c) lo = glm::min(lo, at(c));
+    LowPolyMesh& m = out.extras[part];
+    m.md.verts.clear(); m.md.tex = pic; m.voxel = 1.f / 64.f; m.origin = lo - vec3(1);
+    Out o{&m, vec3(0)};
+    for (auto* b : list) for (const auto& f : b->face) {
+      vec3 q[4]; vec3 c(0);
+      for (int k = 0; k < 4; k++) { q[k] = at(f.p[k]); c += q[k] * 0.25f; }
+      o.quad(q, f.uv, c - at(b->mid));
+    }
+    if (m.md.verts.empty()) out.extras.erase(part);
+  }
+}
+
+std::shared_ptr<VoxelTexture> armourPicture(const std::vector<WornArmourGrid>& grids, bool slim, bool calm) {
   const int K = ARMOUR_K;
   auto T = std::make_shared<VoxelTexture>();
   T->w = 64 * K; T->h = 64 * K; T->px.assign((size_t)T->w * T->h * 4, 0);
@@ -1114,15 +1190,21 @@ std::shared_ptr<VoxelTexture> armourPicture(const std::vector<WornArmourGrid>& g
     const vec3 mn = d.mn, mx = d.mx, n = vec3(d.sz);
     // the first armour voxel met coming in toward a point of the box from just over 2 px out (its parts that stand off
     // further, a horn or a crest, are left out: the piece is a shell that follows the body)
+    // (past a near-black voxel, a set's seam or the dark under its plates, to the plate behind it when there is one: flat
+    //  on the shell, those read as black blotches; with nothing behind, the dark is kept)
     auto colourAt = [&](vec3 p, vec3 out) -> u32 {
+      u32 dark = 0;
       for (float s = 2.2f; s >= -0.4f; s -= 0.25f) {
         const vec3 q = p + out * s;
         for (auto& [W, pv] : mine) {
           const vec3 g = (q - pv - W->lo) * (float)CHAR_VPP;
-          if (u32 c = W->g.at((int)std::floor(g.x), (int)std::floor(g.y), (int)std::floor(g.z))) return c;
+          if (u32 c = W->g.at((int)std::floor(g.x), (int)std::floor(g.y), (int)std::floor(g.z))) {
+            if (!calm || 0.3f * (c & 255) + 0.59f * ((c >> 8) & 255) + 0.11f * ((c >> 16) & 255) >= 40) return c;
+            if (!dark) dark = c;
+          }
         }
       }
-      return 0;
+      return dark;
     };
     for (int f = 0; f < 6; f++) for (int ty = 0; ty < R[f].h * K; ty++) for (int tx = 0; tx < R[f].w * K; tx++) {
       const float u = (tx + 0.5f) / K, r = (ty + 0.5f) / K;   // (columns from the face's left as seen, rows from its top)
@@ -1141,15 +1223,25 @@ std::shared_ptr<VoxelTexture> armourPicture(const std::vector<WornArmourGrid>& g
       t[0] = (u8)(c & 255); t[1] = (u8)((c >> 8) & 255); t[2] = (u8)((c >> 16) & 255); t[3] = 255;
     }
   }
+  if (calm) calmPicture(*T);
   return T;
 }
 
 void lowPolyArmour(const std::string& itemKey, const std::string& dyeTrim, int slot, bool slim, int fit, const TileSet& ts, LowPolyArmour& out, WornArmourInfo* info) {
-  out.byPart.clear();
+  out.byPart.clear(); out.extras.clear();
   std::vector<WornArmourGrid> grids;
-  wornArmourGrids(itemKey, dyeTrim, slot, slim, ts, grids, info);
+  WornArmourInfo inf;
+  wornArmourGrids(itemKey, dyeTrim, slot, slim, ts, grids, &inf);
+  if (info) *info = inf;
   out.tex = armourPicture(grids, slim);
   buildArmourShells(out.tex, slot, slim, fit == ARMOR_BONES, out);
+  // a 3D set's crowns, horns, wings, spikes, crests and capes: its own boxes, standing off the shells (a mixed piece's
+  // cells colour its shells; its extras would be the set's own colours, so it has none)
+  if (inf.set3d && !inf.mixed) {
+    auto pic = std::make_shared<VoxelTexture>();
+    std::vector<Armor3dBox> boxes;
+    if (armor3dExtras(inf.mat, slot, slim ? 3.f : 4.f, inf.tint3d, ARMOUR_EXTRA_REACH, boxes, *pic)) buildArmourExtras(boxes, pic, fit == ARMOR_BONES, out);
+  }
 }
 
 void lowPolyArm(const SkinImage& skin, VoxelMeshData& md, VoxelFrame& frame) {

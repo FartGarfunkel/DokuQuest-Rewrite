@@ -456,7 +456,7 @@ bool wornArmourGrids(const std::string& itemKey, const std::string& dyeTrim, int
       stamp(A.g, A.lo, part, paP && !paMats.empty() ? paMats[0] : mat);
       out.push_back({part, std::move(A.g), A.lo});
     }
-    inf.mat = mat; inf.pack = inf.set3d = true;
+    inf.mat = mat; inf.pack = inf.set3d = true; inf.tint3d = tint; inf.mixed = paP != nullptr;
     if (info) *info = inf;
     return !out.empty();
   }
@@ -510,7 +510,7 @@ const ArmorSet& armorMeshes(const std::string& itemKey, const std::string& dyeTr
   WornArmourInfo inf;
   if (fit) {   // the low-poly look: pieces fitted to the body (or the bones) they're worn on (lowPolyArmour)
     LowPolyArmour L; lowPolyArmour(itemKey, dyeTrim, slot, slim, fit, ts, L, &inf);
-    for (auto& [part, lm] : L.byPart) {
+    for (auto* M : {&L.byPart, &L.extras}) for (auto& [part, lm] : *M) {   // (the shells, then what stands off them)
       if (lm.md.verts.empty()) continue;
       auto cm = std::make_unique<CharMesh>();
       cm->gl.upload(lm.md); cm->origin = lm.origin; cm->voxel = lm.voxel;

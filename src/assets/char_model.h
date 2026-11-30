@@ -83,7 +83,7 @@ int armourFitOf(const CharModel& m);
 // skin pixel) in its body part's frame (part = charPartName), made as armorMeshes' voxel pieces are: the pack's pictures,
 // our 3D sets or our tiles, with its dye, its trim and a mixed piece's cells. info: what it was made from
 struct WornArmourGrid { std::string part; VoxelGrid g; vec3 lo{0}; };
-struct WornArmourInfo { std::string mat, dye; bool pack = false, set3d = false; int tMain = -1; vec3 dyeC{-1}; };
+struct WornArmourInfo { std::string mat, dye; bool pack = false, set3d = false, mixed = false; int tMain = -1; vec3 dyeC{-1}, tint3d{-1}; };   // (tint3d: a 3D set's colour)
 bool wornArmourGrids(const std::string& itemKey, const std::string& dyeTrim, int slot, bool slim, const TileSet& ts, std::vector<WornArmourGrid>& out, WornArmourInfo* info = nullptr);
 
 // a worn cape (game/capes.js): seg 0 = the whole cape (10 x 16 x 1 px, hung from its top edge at the origin,
