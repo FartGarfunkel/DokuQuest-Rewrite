@@ -740,8 +740,9 @@ void buildArmourShells(const std::shared_ptr<VoxelTexture>& A, int slot, bool sl
               // own, its corners rounded off: it reads as a helmet, not a box)
       if (inside && !bones) {   // (the item: its corners and crown bevelled, a lip at its rim)
         Shape S = headShapeOf(D[0], true);
-        S.chamfer = 1.0f;
-        S.prof[0] = {{24, 1.04f, 1.04f, 0}, {24.8f, 0.97f, 0.98f, 0}, {26, 1, 1, 0}, {30.3f, 1, 1, 0}, {31.4f, 0.9f, 0.9f, 0}, {32, 0.7f, 0.72f, 0}};
+        S.chamfer = 1.0f;   // (a domed crown over a flared rim: a helmet, not a bucket)
+        S.prof[0] = {{24, 1.08f, 1.08f, 0}, {24.7f, 1.0f, 1.0f, 0}, {26, 1, 1, 0}, {28.2f, 1, 1, 0}, {29.6f, 0.96f, 0.97f, 0},
+                     {30.7f, 0.88f, 0.9f, 0}, {31.5f, 0.74f, 0.77f, 0}, {32, 0.52f, 0.56f, 0}};
         pcs.push_back({CP_HEAD, 0, S, 0, 8, 0.85f, true, false, false});
         break;
       }
