@@ -112,7 +112,8 @@ mention Herobrine and every entry ends with "Removed Herobrine."
   each chest's own wood or paint. Two chests side by side stay two chests for now; a large chest you already have
   opens as its two halves, nothing lost.
 - Barrels are round: bellied staves in three iron hoops, in each barrel's own wood. The top board swings up on its
-  hinge when you open one.
+  hinge at its own back edge when you open one, and its three buttons sit on it where they fit.
+- A chest or barrel on a half slab: its buttons and lid work where you see them.
 - The furnace is a round beehive kiln with its fire hatch and cooking shelf, the blast furnace a round brick kiln under
   its chimney, the smoker's firebox round too.
 - New looks for the anvil (forged, with a horn), the grindstone (a timber frame, a round stone wheel and a crank), the
@@ -124,6 +125,7 @@ mention Herobrine and every entry ends with "Removed Herobrine."
   tall on a stone base. Each has a fuel hatch low in front and over it a chamber open wide in front with six ingot
   moulds. Put ore in a mould: it glows, slumps and melts down into a pool that sets as the ingot, still glowing as it
   cools. Take the ingot from its mould. You load the blast furnace from the front now, not down its chimney.
+- The blast furnace is the fast one: it melts as quickly as the furnace used to, and the furnace takes twice as long.
 - The crafting table is a plain wooden desk with its picture on top, nothing draped over it to bury what you lay on it.
 - The campfire is three logs and three sticks leaned together into a little teepee inside its ring of stones, with a
   cook rack over it: food hangs on the spit, turning as it roasts.
@@ -142,7 +144,9 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - Things set down at an angle stay whole: a chest's lid opens on its body, the crafting table's squares and what lies
   on them, a furnace's slots, a campfire's food and the outline you aim at all turn with it. You can no longer hit a
   turned chest in the air beside its corners.
-- The enchanting table shows its book again, floating over it, where you hear its pages turn.
+- Enchanting happens on the table itself, with no screen and no book. Lay the item on it and it floats over the table.
+  Put lapis down beside it, and the three enchantments you can have float above it. Use one to enchant. Take the item
+  back with an empty hand. More glyphs drift in from the bookshelves around it.
 - A record on the jukebox is round and sits in the middle of the platter.
 - Stations in your bag, in your hand and dropped on the ground look like the stations themselves: the furnaces, the
   smoker, chests, barrels, anvils, the grindstone with its wheel, the jukebox with its arm, the enchanting, smithing and
@@ -151,12 +155,26 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - With Hands-on Stations off, your chests and barrels open with their own lids instead of turning into the old box.
 
 **Smooth land:**
+- The title screen shows a Smooth world.
 - Torches, flowers, piles and anything set down on the land can be aimed at, even where the ground rises behind them.
 - Things you drop are picked up as you reach them on a slope, even a little downhill of you.
+- Stations and the enchanting table stand on the ground on a slope instead of floating over its low side. (Ones you
+  already placed: pick them up and put them down again.)
+- Sculk sensors, shriekers and other things on the ground sit on it on a slope, not standing out over it.
+- Lava and water running over the land lie on it as a stream instead of a staircase of sheets in the air. A pool's
+  edge on a slope pours down onto the ground.
+- Jumping into a cave that narrows no longer wedges you into its roof: where it's too low for you, you stop.
+- Crouch at the land's edge and you lean out over it and stay on top, as at a block's edge. Aim down at the lip and
+  the block goes out beside it, so you can bridge across. A block put where your feet just dip in lifts you onto it.
+- Creatures killed on the land, in caves most of all, lie on it instead of falling through.
 
 **Animals:**
 - The kangaroo looks like a kangaroo: it stands up on big haunches and long feet, with short arms, tall ears and a
   long thick tail. Rabbits and kangaroos hop with both hind legs together.
+- Faces: rabbits, jackalopes, goats and deer have proper faces and eyes, ears sit on heads instead of floating, the
+  axolotl has its feathery gills (no stray triangles or extra eyes), and the ram's horns curl round from its head.
+- Wolf and cat leaders no longer wear eyepatches.
+- Ghouls' eyes are no longer a glowing white band.
 - Fallen adventurers' outlines fit the bodies you see, cloaks and packs included.
 
 **Fire, looks and play together:**
@@ -164,6 +182,8 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - Switching Character Look no longer stalls the game while the item pictures are redrawn.
 - The gold leggings item has a clean hem.
 - Other players' dyed or trimmed armour shows its colours, worn or held.
+- Your hearts turn green while you're poisoned and black while you're withered.
+- The smith's hammer can be made: five iron ingots and two sticks.
 
 **Trees that grow:**
 - New worlds grow real trees in every land, the Skylands and the End too. Each has a trunk that tapers and leans, branches, and a crown that fits its kind. Mushrooms and fungi keep their shapes.
