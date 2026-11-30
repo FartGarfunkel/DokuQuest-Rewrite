@@ -440,8 +440,26 @@ static vec2 meshSectionAt(const LowPolyMesh& m, vec3 pivot, float y) {   // sect
 }
 static int partIndex(const std::string& n) { for (int i = 0; i < CP_COUNT; i++) if (n == charPartName(i)) return i; return -1; }
 static u32 lum(u32 c) { return ((c & 255) * 3 + ((c >> 8) & 255) * 6 + ((c >> 16) & 255)) / 10; }
+static void dumpArmour(const TileSet& ts, const char* dir) {   // (dev: DQ_DUMP_ARMOUR=dir: pictures and the helmets' voxels seen from behind)
+  for (const char* m : {"gravitite", "zanite", "thallasium", "iron", "gold"}) {
+    LowPolyArmour L; lowPolyArmour(std::string(m) + "_helmet", "", 0, false, ARMOR_LOWPOLY, ts, L);
+    savePng(fs::path(dir) / (std::string(m) + "_pic.png"), L.tex->w, L.tex->h, L.tex->px.data());
+    std::vector<WornArmourGrid> G; wornArmourGrids(std::string(m) + "_helmet", "", 0, false, ts, G);
+    for (auto& W : G) {
+      const ivec3 n = W.g.size; std::vector<u8> img((size_t)n.x * n.y * 4, 0), deep((size_t)n.x * n.y * 4, 0);
+      for (int y = 0; y < n.y; y++) for (int x = 0; x < n.x; x++) for (int z = n.z - 1; z >= 0; z--) if (u32 c = W.g.at(x, y, z)) {
+        u8* p = &img[((size_t)(n.y - 1 - y) * n.x + x) * 4]; p[0] = c & 255; p[1] = (c >> 8) & 255; p[2] = (c >> 16) & 255; p[3] = 255;
+        u8* q = &deep[((size_t)(n.y - 1 - y) * n.x + x) * 4]; q[0] = q[1] = q[2] = (u8)(255 * z / std::max(1, n.z - 1)); q[3] = 255; break;
+      }
+      savePng(fs::path(dir) / (std::string(m) + "_" + W.part + "_back.png"), n.x, n.y, img.data());
+      savePng(fs::path(dir) / (std::string(m) + "_" + W.part + "_backdepth.png"), n.x, n.y, deep.data());
+      printf("    %s %s grid %d %d %d lo %.1f %.1f %.1f\n", m, W.part.c_str(), n.x, n.y, n.z, W.lo.x, W.lo.y, W.lo.z);
+    }
+  }
+}
 static void checkArmour(const TileSet& ts) {
   printf("worn armour, low-poly\n");
+  if (const char* d = std::getenv("DQ_DUMP_ARMOUR")) dumpArmour(ts, d);
   // the projection: a box of red voxels round the head paints the head's faces red and nothing else
   {
     WornArmourGrid W; W.part = "head"; W.lo = vec3(-5, -1, -5); W.g.resize(ivec3(20, 20, 20));
@@ -514,6 +532,25 @@ static void checkArmour(const TileSet& ts) {
   for (auto& v : SK.base[CP_LEGR_D].md.verts) toeB = std::min(toeB, modelPos(SK, CP_LEGR_D, SK.base[CP_LEGR_D], v).z);
   if (auto it = BB.byPart.find("legR_d"); it != BB.byPart.end()) for (auto& v : it->second.md.verts) { vec3 p = it->second.at(v) + SK.pivot[CP_LEGR_D]; toeA = std::min(toeA, p.z); soleA = std::min(soleA, p.y); }
   CHECK(toeA < toeB - 0.2f && toeA > toeB - 1.5f && soleA < 0.05f && soleA > -0.8f, "a boot round the bony foot: its toe at %.2f past the toes at %.2f, its sole at %.2f", toeA, toeB, soleA);
+  // a helmet's cloth (the sets' hoods) in a clear colour: the metal's own hue, or its own red under a grey metal; not a
+  // dull mauve (half the red and half a pale metal)
+  {
+    auto backHsv = [&](const char* item, float& sat, float& hue) {
+      LowPolyArmour L; lowPolyArmour(item, "", 0, false, ARMOR_LOWPOLY, ts, L);
+      double s = 0, hx = 0, hy = 0; int n = 0;
+      for (int y = 8 * ARMOUR_K; y < 16 * ARMOUR_K; y++) for (int x = 24 * ARMOUR_K; x < 32 * ARMOUR_K; x++) {
+        const u8* p = L.tex->at(x, y); if (p[3] < 128) continue;
+        const float mx = std::max({p[0], p[1], p[2]}) / 255.f, mn = std::min({p[0], p[1], p[2]}) / 255.f, d = mx - mn;
+        s += mx > 0 ? d / mx : 0; n++;
+        if (d > 0.02f) { float h = mx * 255 == p[0] ? std::fmod((p[1] - p[2]) / 255.f / d + 6, 6.f) : mx * 255 == p[1] ? (p[2] - p[0]) / 255.f / d + 2 : (p[0] - p[1]) / 255.f / d + 4; hx += std::cos(h / 6 * TAU); hy += std::sin(h / 6 * TAU); }
+      }
+      sat = n ? (float)(s / n) : 0; hue = (float)std::fmod(std::atan2(hy, hx) / TAU + 1, 1.0);
+    };
+    bool clear = true; std::string what;
+    for (const char* m : {"gravitite_helmet", "zanite_helmet", "thallasium_helmet"}) { float s, h; backHsv(m, s, h); clear = clear && s >= 0.38f; what += strFormat(" %s %.2f", m, s); }
+    float is, ih; backHsv("iron_helmet", is, ih);
+    CHECK(clear && is >= 0.38f && (ih < 0.06f || ih > 0.94f), "helmet hoods in a clear colour (saturation%s; iron's own red %.2f at hue %.2f)", what.c_str(), is, ih);
+  }
   // dyed, trimmed and mixed pieces still show what they are
   auto colours = [](const LowPolyArmour& L) { std::vector<u32> c; for (int y = 0; y < L.tex->h; y++) for (int x = 0; x < L.tex->w; x++) { const u8* p = L.tex->at(x, y); if (p[3] >= 128) c.push_back(voxRGBA(p[0], p[1], p[2])); } return c; };
   LowPolyArmour red, plain, trim, mixed;
