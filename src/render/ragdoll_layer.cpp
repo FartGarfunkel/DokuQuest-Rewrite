@@ -88,6 +88,7 @@ public:
       r.tint = m.T->hasTint ? m.T->tint : vec4(0);
       r.wool = creatureWoolTint(m);
       r.glows = m.T->glows > 0;
+      for (int k = 0; k < 4; k++) r.armour[k] = m.armourPiece(k);
     };
     R.update(*s.level, s.player->realm, s.player->pos, (float)dt);
     // players' bodies
@@ -135,7 +136,7 @@ public:
         const VoxelLight L = r.glows ? VoxelLight{1, 1} : lightAt(w, r.rd.origin + r.rd.centre() + vec3(0, 0.3f, 0));
         const vec4 tint = r.t < 0.3f ? vec4(1, 0.15f, 0.1f, 0.45f) : k > 0 ? vec4(0, 0, 0, 0.6f * k) : r.tint;
         if (!vb) { voxelRenderer().begin(f, f.cam.viewProj); vb = true; }
-        drawSharedBodyOnRig(r.model, *RM, [&](int i) { return T0 * r.rd.partMatrix(i); }, [&](int i) { return r.rd.posed(i) && (i >= (int)r.shown.size() || r.shown[i]); }, L, tint);
+        drawSharedBodyOnRig(r.model, *RM, [&](int i) { return T0 * r.rd.partMatrix(i); }, [&](int i) { return r.rd.posed(i) && (i >= (int)r.shown.size() || r.shown[i]); }, L, tint, r.armour);
       }
       if (vb) voxelRenderer().end();
     }

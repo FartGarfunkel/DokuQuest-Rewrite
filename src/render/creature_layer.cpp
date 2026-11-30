@@ -470,7 +470,7 @@ void drawSkinMobBody(const Creature& m, float yaw, const mat4& base0, VoxelLight
   }
 }
 
-bool drawSharedBodyOnRig(const std::string& modelKey, const RigModel& RM, const std::function<mat4(int)>& frame, const std::function<bool(int)>& shown, VoxelLight L, vec4 tint) {
+bool drawSharedBodyOnRig(const std::string& modelKey, const RigModel& RM, const std::function<mat4(int)>& frame, const std::function<bool(int)>& shown, VoxelLight L, vec4 tint, const std::string* armour) {
   const auto spec = creatureOnSharedBody(RM, charLook()) ? creatureBodySpec(modelKey) : nullptr;
   const CreatureModelGL* CM = spec ? creatureModel(modelKey) : nullptr;
   if (!spec || !CM) return false;
@@ -491,6 +491,7 @@ bool drawSharedBodyOnRig(const std::string& modelKey, const RigModel& RM, const 
     }
   }
   std::vector<u8> core(n, 0);
+  mat4 partAt[CP_COUNT]; bool on[CP_COUNT] = {};
   for (auto& [pn, cp] : BODY_PARTS) {
     const int ri = RM.find(pn);
     if (ri < 0) continue;
@@ -498,8 +499,14 @@ bool drawSharedBodyOnRig(const std::string& modelKey, const RigModel& RM, const 
     if (!shown(ri)) continue;
     mat4 pm = glm::scale(pf[ri], vec3(1.f / 16));   // (the rig counts in blocks, the body in model pixels)
     if (cp == CP_HEAD) pm = glm::scale(glm::translate(pm, vec3(0, M.headDrop, 0)), vec3(M.headScale));
+    partAt[cp] = pm; on[cp] = true;
     if (M.base[cp].ready()) VR.draw(M.base[cp].gl, pm * M.base[cp].local(), L, tint);
-    if (M.ovl[cp].ready()) VR.draw(M.ovl[cp].gl, pm * M.ovl[cp].local(), L, tint);
+    if (M.ovl[cp].ready() && !(armour && !armour[cp == CP_HEAD ? 0 : 1].empty() && cp <= CP_ARML_D)) VR.draw(M.ovl[cp].gl, pm * M.ovl[cp].local(), L, tint);
+  }
+  if (armour) for (int slot = 0; slot < 4; slot++) {   // what it wore, still on it (fitted to it: a skeleton's to its bones)
+    if (armour[slot].empty() || !reg().item(armour[slot])) continue;
+    const ArmorSet& A = armorMeshes(armour[slot], "", slot, false, false, app().tiles, armourFitOf(M));
+    for (auto& [pn, list] : A.byPart) for (int i = 0; i < CP_COUNT; i++) if (on[i] && pn == charPartName(i)) for (const CharMesh* cm : list) VR.draw(cm->gl, partAt[i] * cm->local(), L, tint);
   }
   if (const int si = RM.find("spine"); si >= 0) core[si] = 1;   // (a skeleton's spine is the body's own)
   for (size_t i = 0; i < n && i < CM->parts.size(); i++) {      // a look's trappings, as they are (nothing glowing: dead)

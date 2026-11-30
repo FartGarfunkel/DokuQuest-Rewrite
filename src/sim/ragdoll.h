@@ -76,6 +76,7 @@ struct CreatureRagdoll {
   u32 id = 0; int realm = 0; std::string type, model; Ragdoll rd; float t = 0;
   std::vector<u8> shown;                       // which parts were showing (wool, antlers...)
   std::string drawKey; vec4 tint{0}, wool{0};  // filled in by the drawer (onNew) while the creature is still there
+  std::string armour[4];                       // ... and what it wore (0 helmet .. 3 boots)
   bool glows = false;
 };
 class RagdollSet {

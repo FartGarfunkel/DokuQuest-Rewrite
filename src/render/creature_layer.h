@@ -55,7 +55,7 @@ void drawSkinMobBody(const Creature& m, float yaw, const mat4& base, VoxelLight 
 // a creature that wears the shared body (in this look) drawn on its own rig's part frames (block units, as its rig poses
 // them: a body gone limp, one lying where it fell): frame(i) the frame of rig part i, shown(i) whether that part is there.
 // Its trappings come too; nothing glows. The voxelRenderer already begun. false: it doesn't wear the shared body.
-bool drawSharedBodyOnRig(const std::string& modelKey, const RigModel& RM, const std::function<mat4(int)>& frame, const std::function<bool(int)>& shown, VoxelLight L, vec4 tint);
+bool drawSharedBodyOnRig(const std::string& modelKey, const RigModel& RM, const std::function<mat4(int)>& frame, const std::function<bool(int)>& shown, VoxelLight L, vec4 tint, const std::string* armour = nullptr);   // armour: what it wears, 0 helmet .. 3 boots
 // is this creature drawn from a player skin (mobs.json "skin") rather than a voxel model
 bool drawnFromSkin(const Creature& m);
 // the voxel model key a creature is drawn with right now (a "#state" face, a climate's coat), and its wool's dye tint
