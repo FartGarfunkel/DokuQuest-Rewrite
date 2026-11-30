@@ -71,5 +71,6 @@ def write(name, els):
 
 write("barrel", body())
 write("barrel_full", body() + top_board())
-# the top board in the lid's frame: the barrel's hinge (y 13.5, z 16) is the chest lid's (y 10, z 12)
-write("barrel_lid", top_board(dy=10 - 13.5, dz=12 - 16))
+# the top board in the lid's frame, hinged at its own back edge, its underside (y TOP[0], z 8 + its radius: sim/hands.h
+# BARREL_HINGE_Y, BARREL_HINGE_Z), at the chest lid's hinge (y 10, z 12)
+write("barrel_lid", top_board(dy=10 - TOP[0], dz=12 - (8 + R_END - 0.7)))

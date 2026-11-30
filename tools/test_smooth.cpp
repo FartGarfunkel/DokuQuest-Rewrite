@@ -544,8 +544,11 @@ int main(int argc, char** argv) {
       const ivec3 bc = setOnLand(6.5f, -7.5f, "oak_bench");
       const PlaceRec* br = w.placeRec(bc.x, bc.y, bc.z);
       const float want = slope(bc.x + 0.5f + (br ? br->dx : 0) / 16.f, bc.z + 0.5f + (br ? br->dz : 0) / 16.f);
-      check(w.getBlock(bc.x, bc.y, bc.z) == reg().blockId("oak_bench") && br && std::fabs(bc.y + br->dy / 16.f - want) <= 1.5f / 16 && br->tiltX == 0 && br->tiltZ == 0,
-            strFormat("a bench set on the slope stands on its surface, level (base %.3f, land %.3f)", br ? bc.y + br->dy / 16.f : -1.f, want));
+      // (seated on the lowest of the land under it, so its downhill side doesn't stand off the ground: never over the land at
+      //  its middle, a third of a block under it at most)
+      const float base = br ? bc.y + br->dy / 16.f : -1.f;
+      check(w.getBlock(bc.x, bc.y, bc.z) == reg().blockId("oak_bench") && br && base <= want + 1.f / 16 && base >= want - 0.34f - 1.f / 16 && br->tiltX == 0 && br->tiltZ == 0,
+            strFormat("a bench set on the slope stands on it, level, its downhill side on the ground (base %.3f, land at its middle %.3f)", base, want));
       const ivec3 cc = setOnLand(9.5f, -10.5f, "candle");
       const PlaceRec* cr = w.placeRec(cc.x, cc.y, cc.z);
       check(w.getBlock(cc.x, cc.y, cc.z) == reg().blockId("candle") && cr && cr->tiltX > 5 && cr->tiltX <= 30,

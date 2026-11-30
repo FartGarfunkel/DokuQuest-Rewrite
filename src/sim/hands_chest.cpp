@@ -2,6 +2,7 @@
 // fifteen inside (the other fifteen heaped loose at the bottom), things put in and taken out where you look, its two buttons
 #include "sim/hands.h"
 #include "world/placement.h"
+#include "world/shapes.h"
 #include "sim/chest_work.h"
 #include "sim/gameplay.h"
 #include "sim/player.h"
@@ -100,7 +101,7 @@ int barrelFacing(World& w, ivec3 at) { return w.getMeta(at.x, at.y, at.z) & 3; }
 // a rim button's box (k 0 sort, 1 next layer) on the raised top's underside, in the north frame (sixteenths)
 void barrelButtonBox(World& w, ivec3 at, int k, float out[6]) {
   const vec3 c = handsBarrelButton(w, at, k) * 16.f;
-  const float r = 2.8f;   // (drawn bigger than the chest's: render/hands_chests.cpp BARREL_BUTTON)
+  const float r = 1.6f;   // (drawn a little bigger than the chest's: render/hands_chests.cpp; the three apart on the round board)
   out[0] = c.x - r; out[1] = c.y - r; out[2] = c.z - r; out[3] = c.x + r; out[4] = c.y + r; out[5] = c.z + r;
 }
 }  // namespace
@@ -108,11 +109,10 @@ void barrelButtonBox(World& w, ivec3 at, int k, float out[6]) {
 namespace {
 // the raised top's box (north frame, sixteenths): its four corners as shut (the board over lidRow, all across), swung up
 void barrelLidBox(World& w, ivec3 at, float out[6]) {
-  const float lr = chestLidRow(w, at) / 2.f;
   vec3 lo(1e9f), hi(-1e9f);
   for (int k = 0; k < 8; k++) {
-    // (a chest-lid point is given as if hinged at y 10, z 12: shift the barrel's own corners there)
-    const vec3 q(k & 1 ? 16.f : 0.f, (k & 2 ? 16.f : lr) - lr + 10, (k & 4 ? 16.f : 0.f) - 4);
+    // (the round board's box in the chest lid's frame: tools/models/barrel.py barrel_lid)
+    const vec3 q(k & 1 ? 13.6f : 2.4f, k & 2 ? 10.8f : 10.f, k & 4 ? 12.f : 0.8f);
     const vec3 p = handsBarrelLidPoint(w, at, q) * 16.f;
     lo = glm::min(lo, p); hi = glm::max(hi, p);
   }
@@ -193,12 +193,22 @@ struct AllItems {
 };
 }  // namespace
 
+// where a chest or barrel sits as it's drawn: lowered onto a bottom half, or nestled into a vertical slab's gap (world/shapes.h
+// restShift; render/hands_chests.cpp draws it so), in its north frame's blocks. Its lid, buttons and tray are aimed at
+// there (on a slab, they had been aimed at where it would stand on a whole block: the buttons couldn't be pressed)
+static vec3 restAt(World& w, ivec3 at) {
+  int ox = 0, oy = 0, oz = 0;
+  WorldShapeNb nb(w, at.x, at.y, at.z);
+  restShift(w.getBlock(at.x, at.y, at.z), nb, ox, oy, oz);
+  return vec3(ox, oy, oz) / 16.f;
+}
+
 HandsChestAim handsChestAim(World& w, ivec3 at, vec3 eye, vec3 dir) {
   HandsChestAim r;
   if (!handsChest(w, at)) return r;
   const int f = handsFacing(w, at);
   // the ray in the chest's north frame (the turn undone about the block's middle)
-  const vec3 o = handsLocal(w, at, f, eye), o2 = handsLocal(w, at, f, eye + dir);
+  const vec3 o = handsLocal(w, at, f, eye) - restAt(w, at), o2 = handsLocal(w, at, f, eye + dir) - restAt(w, at);
   const vec3 d = o2 - o;
   if (!chestLidOpen(w, at)) { r.what = HandsChestAim::Shut; return r; }
   float best = 1e9f;
@@ -219,7 +229,7 @@ HandsChestAim handsChestAim(World& w, ivec3 at, vec3 eye, vec3 dir) {
 float handsChestLidRay(World& w, ivec3 at, vec3 eye, vec3 dir) {
   if (!handsChest(w, at) || !chestLidOpen(w, at)) return -1;
   const int f = handsFacing(w, at);
-  const vec3 o = handsLocal(w, at, f, eye), d = handsLocal(w, at, f, eye + dir) - o;
+  const vec3 o = handsLocal(w, at, f, eye) - restAt(w, at), d = handsLocal(w, at, f, eye + dir) - restAt(w, at) - o;
   float best = -1;
   const bool btn = handsChestLayout(w, at).buttons;
   for (const float* b : {LID_BOX, LID_POKE, BTN_SORT, BTN_SWAP, BTN_TAKE}) { if (!btn && (b == BTN_SORT || b == BTN_SWAP || b == BTN_TAKE)) continue; const float t = rayBox(o, d, b); if (t >= 0 && (best < 0 || t < best)) best = t; }
@@ -231,7 +241,7 @@ bool handsChestOutline(World& w, ivec3 at, std::vector<std::pair<vec3, vec3>>& o
   const int f = handsFacing(w, at);
   static const float BOXES[2][6] = {{0, 0, 0, 16, 10, 16}, {0, 10, 11, 16, 22, 16}};   // (the body; the lid standing up at the back)
   for (auto& b : BOXES) out.push_back({vec3(b[0], b[1], b[2]) / 16.f, vec3(b[3], b[4], b[5]) / 16.f});
-  frame = handsFrame(w, at, f);
+  frame = handsFrame(w, at, f) * glm::translate(mat4(1), restAt(w, at));   // (where it sits: on a slab, lowered)
   return true;
 }
 
@@ -240,7 +250,7 @@ float handsExtraRay(World& w, ivec3 at, vec3 eye, vec3 dir) {
   if (t >= 0) return t;
   if (handsBarrel(w, at) && chestLidOpen(w, at)) {   // (an open barrel's rim buttons stand up over it)
     const int f = barrelFacing(w, at);
-    const vec3 o = handsLocal(w, at, f, eye), d = handsLocal(w, at, f, eye + dir) - o;
+    const vec3 o = handsLocal(w, at, f, eye) - restAt(w, at), d = handsLocal(w, at, f, eye + dir) - restAt(w, at) - o;
     float best = -1;
     float bs[6], bw[6], lb[6]; barrelButtonBox(w, at, 0, bs); barrelButtonBox(w, at, 1, bw); barrelLidBox(w, at, lb);
     for (const float* b : {(const float*)bs, (const float*)bw, (const float*)lb}) { const float t = rayBox(o, d, b); if (t >= 0 && (best < 0 || t < best)) best = t; }
@@ -356,13 +366,15 @@ bool handsChestTake(Level& lv, Player& p, World& w, ivec3 at, vec3 eye, vec3 dir
 vec3 handsBarrelLidPoint(World& w, ivec3 at, vec3 chestLidPx) {
   // a point of the chest's lid (its own sixteenths, as shut: hinge at y 10, z 12) on the barrel's top: its hinge at the top's
   // underside at the back (y lidRow, z 16), swung up 1.25 as render/chest_layer.cpp swings it
-  const float lr = chestLidRow(w, at) / 2.f, ang = 1.25f;
+  // (hinged at the board's own back edge, its underside: BARREL_HINGE_Y, BARREL_HINGE_Z)
+  (void)w; (void)at;
+  const float ang = 1.25f;
   const vec3 rel = (chestLidPx - vec3(0, 10, 12)) / 16.f;
   const float y = rel.y * std::cos(ang) - rel.z * std::sin(ang), z = rel.y * std::sin(ang) + rel.z * std::cos(ang);
-  return vec3(rel.x, lr / 16 + y, 1 + z);
+  return vec3(rel.x, BARREL_HINGE_Y / 16 + y, BARREL_HINGE_Z / 16 + z);
 }
 vec3 handsBarrelButton(World& w, ivec3 at, int k) {   // (the chest lid's buttons' middles: sort 12.5,10.25,8.65; next 12.5,10.25,4.5; take all 3.5,10.25,4.5)
-  return handsBarrelLidPoint(w, at, k == 0 ? vec3(12.5f, 10.25f, 8.65f) : k == 1 ? vec3(12.5f, 10.25f, 4.5f) : vec3(3.5f, 10.25f, 4.5f));
+  return handsBarrelLidPoint(w, at, barrelButtonAt(k));
 }
 bool handsBarrel(World& w, ivec3 at) {
   const BlockDef& b = reg().block(w.getBlock(at.x, at.y, at.z));
@@ -375,7 +387,7 @@ HandsChestAim handsBarrelAim(World& w, ivec3 at, vec3 eye, vec3 dir) {
   if (!handsBarrel(w, at)) return r;
   if (!chestLidOpen(w, at)) { r.what = HandsChestAim::Shut; return r; }
   const int f = barrelFacing(w, at);
-  const vec3 o = handsLocal(w, at, f, eye), d = handsLocal(w, at, f, eye + dir) - o;
+  const vec3 o = handsLocal(w, at, f, eye) - restAt(w, at), d = handsLocal(w, at, f, eye + dir) - restAt(w, at) - o;
   float best = 1e9f;
   auto test = [&](const float b[6], int what) { const float t = rayBox(o, d, b); if (t >= 0 && t < best) { best = t; r.what = what; } };
   float bs[6], bw[6], bt[6]; barrelButtonBox(w, at, 0, bs); barrelButtonBox(w, at, 1, bw); barrelButtonBox(w, at, 2, bt);

@@ -467,12 +467,12 @@ int main(int argc, char** argv) {
     const vec3 btn = vec3(at) + handsFromNorth(f, handsBarrelButton(w, at, 1));
     check(btn.x > at.x + 0.5f && btn.y > at.y + 1.f, "its buttons are up on the top, on the far side (" + std::to_string(btn.x - at.x) + ", " + std::to_string(btn.y - at.y) + ")");
     check(handsBarrelAim(w, at, eye, glm::normalize(btn - eye)).what == HandsChestAim::Swap, "aimed at the upper button: the next layer");
-    const vec3 topMid = vec3(at) + handsFromNorth(f, handsBarrelLidPoint(w, at, vec3(8, 10.8f, 2)));
+    const vec3 topMid = vec3(at) + handsFromNorth(f, handsBarrelLidPoint(w, at, vec3(8, 10.8f, 10.2f)));   // (the round board's back, clear of its buttons: sim/hands.h barrelButtonAt)
     check(handsBarrelAim(w, at, eye, glm::normalize(topMid - eye)).what == HandsChestAim::Lid, "aimed at the raised top: it shuts");
     check(handsBarrelAim(w, at, eye, glm::normalize(vec3(at) + vec3(0.5f, 0.3f, 0.5f) - eye)).what < HandsChestAim::Tray, "aimed at its side: not the tray (it can be broken)");
     check(handsBarrelAim(w, at, eye, glm::normalize(vec3(at) + vec3(0.5f, 0.75f, 0.5f) - eye)).what == HandsChestAim::Tray, "aimed into it: the tray");
-    // a little off the button's middle (2.5 sixteenths up; the chest-sized box reached 1.6): still the button (they're drawn big enough to find)
-    check(handsBarrelAim(w, at, eye, glm::normalize(btn + vec3(0, 2.5f / 16, 0) - eye)).what == HandsChestAim::Swap, "a little off the button: still the button");
+    // a little off the button's middle (1.2 sixteenths up): still the button (its box a little bigger than it's drawn)
+    check(handsBarrelAim(w, at, eye, glm::normalize(btn + vec3(0, 1.2f / 16, 0) - eye)).what == HandsChestAim::Swap, "a little off the button: still the button");
     // loot rolled anywhere in its 27 slots: opened, it lies on the first layer
     const ivec3 b2(14, im.Y + 1, 12);
     w.setBlock(b2.x, b2.y, b2.z, reg().blockId("barrel"));

@@ -85,6 +85,11 @@ bool handsJukeboxPlaying(World& w, ivec3 at);
 // the next layer, use on the rim shuts it
 bool handsBarrel(World& w, ivec3 at);
 int handsBarrelFacing(World& w, ivec3 at);
+// the barrel's top board hinged at its own back edge (tools/models/barrel.py barrel_lid), its three buttons on its underside
+// where they fit on it: sort and next layer to either side, take all toward its front. Points in the chest lid's frame
+// (sixteenths, hinge at y 10, z 12), as render/hands_chests.cpp draws the lid and its buttons
+constexpr float BARREL_HINGE_Y = 14.6f, BARREL_HINGE_Z = 13.6f;
+inline vec3 barrelButtonAt(int k) { return k == 0 ? vec3(10.8f, 10.25f, 7.4f) : k == 1 ? vec3(5.2f, 10.25f, 7.4f) : vec3(8.f, 10.25f, 3.2f); }
 vec3 handsBarrelButton(World& w, ivec3 at, int k);
 vec3 handsBarrelLidPoint(World& w, ivec3 at, vec3 chestLidPx);   // a chest-lid point (its sixteenths, hinge at y 10, z 12) on the barrel's raised top   // a rim button's middle on the raised top (north frame, blocks): 0 sort, 1 next layer
 HandsChestAim handsBarrelAim(World& w, ivec3 at, vec3 eye, vec3 dir);
