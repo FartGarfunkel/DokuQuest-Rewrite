@@ -197,7 +197,16 @@ void boar(Build& B) { QuadStyle s = hoofed(1, 0.9f); s.body.chest = 0.92f; s.bod
 void rabbit(Build& B) { shapeQuad(B, small(0.45f, Tail::Stub)); }
 void mouse(Build& B) { QuadStyle s = small(0.8f, Tail::Thin); s.head.front = 0.7f; s.head.muzzle = 0.75f; s.tailTip = 0.35f; s.leg.kind = Foot::Plain; s.earBev = 0.35f; shapeQuad(B, s); }
 void raccoon(Build& B) { QuadStyle s = small(0.45f, Tail::Bushy); s.body.bev = 0.33f; shapeQuad(B, s); }
-void kangaroo(Build& B) { QuadStyle s = small(0.4f, Tail::Stub); s.head.front = 0.86f; shapeQuad(B, s); }
+// a kangaroo (its own rig, tools/port/kangaroo_rig.py): stood up, the body a pear over big haunches tapering to the knee,
+// long flat feet, a tapering muzzle and tall pointed ears, a long thick tail thinning to its tip
+void kangaroo(Build& B) {
+  QuadStyle s = small(0.35f, Tail::Thin);
+  s.body.bev = 0.36f; s.body.chest = 0.78f; s.body.rump = 0.95f; s.body.belly = 0.15f; s.body.puff = 0.2f;
+  s.head.bev = 0.3f; s.head.front = 0.66f; s.head.muzzle = 0.72f; s.head.back = 0.95f;
+  s.leg.kind = Foot::Pad; s.leg.top = 1.f; s.leg.knee = 0.62f; s.leg.ankle = 0.55f; s.leg.foot = 0.9f; s.leg.footT = 0.2f; s.leg.bev = 0.34f;
+  s.earBev = 0.32f; s.tailTip = 0.3f;
+  shapeQuad(B, s);
+}
 void armadillo(Build& B) { QuadStyle s = small(0.4f, Tail::Thin); s.body.puff = 0.45f; s.head.front = 0.78f; s.head.muzzle = 0.8f; s.tailTip = 0.3f; shapeQuad(B, s); }
 void axolotl(Build& B) {
   QuadStyle s = small(0.4f, Tail::Thin); s.body.rump = 0.72f; s.body.belly = 0; s.head.bev = 0.35f; s.head.front = 0.95f;

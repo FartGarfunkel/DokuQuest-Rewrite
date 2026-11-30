@@ -451,8 +451,15 @@ static void babyTransforms(const RigModel& M, float head, float legs, std::vecto
   const size_t n = M.parts.size();
   out.assign(n, mat4(1));
   auto isLeg = [](const RigPart& p) { return p.parent < 0 && (p.role == "qleg" || p.role == "bleg"); };
-  float hip = 0;
-  for (const RigPart& p : M.parts) if (isLeg(p)) hip = std::max(hip, p.pivot.y);
+  // (the hips of the legs it stands on: a kangaroo's arms, held up off the ground, aren't what it's lowered onto)
+  float hip = 0, anyHip = 0;
+  for (const RigPart& p : M.parts) if (isLeg(p)) {
+    anyHip = std::max(anyHip, p.pivot.y);
+    float low = p.pivot.y + p.min.y;
+    for (const RigPart& q : M.parts) if (q.parent >= 0 && &M.parts[q.parent] == &p) low = std::min(low, p.pivot.y + q.pivot.y + q.min.y);   // (a shin under it)
+    if (low < 0.06f) hip = std::max(hip, p.pivot.y);
+  }
+  if (hip <= 0) hip = anyHip;
   const float drop = hip * (1 - legs);
   for (size_t i = 0; i < n; i++) {
     const RigPart& p = M.parts[i];

@@ -201,11 +201,12 @@ static void animQuad(Creature& m, const RigModel& d, Pose& P) {
   }
   const float gw = ease01(m.life.gallopW);
   bool gallop = gw > 0.5f;
+  const bool hop = m.T && m.T->hopper;   // (a rabbit, a kangaroo: both hind legs together, the front ones together)
   for (size_t i = 0; i < d.parts.size(); i++) {
     const RigPart& p = d.parts[i];
     if (p.role != "qleg") continue;
     const float offT = (p.front == (p.side > 0)) ? 0 : PI, offG = (p.front ? 0 : PI) + (p.side > 0 ? 0.45f : 0);
-    const float off = offT + wrapAngle(offG - offT) * gw;
+    const float off = hop ? (p.front ? 0 : PI) : offT + wrapAngle(offG - offT) * gw;
     float s = std::sin(warp(ph + off)), c = std::cos(warp(ph + off));
     P.atI((int)i) = vec3(s * (0.65f + 0.25f * run) * a, 0, 0);
     std::string shin = "shin" + p.name.substr(3);
