@@ -173,6 +173,17 @@ void netAttack(dq::Player& p, const json& m) {
 // sn arm swings begun (a count), mn [x,y,z,percent] the block being dug, bw the bow's draw, lc a ledge climb's progress,
 // cy what's carried in the arms, xf flags (below)
 enum : int { XF_SLEEP = 1, XF_GLIDE = 2, XF_SCOPE = 4, XF_HANG = 8, XF_SHIMMY = 16, XF_LADDER = 32, XF_WATER = 64, XF_EYEWATER = 128, XF_HOSTS = 256 };   // (HOSTS: played on the host itself, so its effects come as the host's)
+json stackLookTag(const dq::ItemStack& s) {
+  if (s.empty() || !s.tag.is_object()) return json();
+  json t = json::object();
+  for (const char* k : {"col", "trim"}) if (s.tag.contains(k)) t[k] = s.tag[k];
+  return t.empty() ? json() : t;
+}
+json lookTagsOf(const std::vector<dq::ItemStack>& v) {
+  json a = json::array(); bool any = false;
+  for (auto& s : v) { json t = stackLookTag(s); any |= !t.is_null(); a.push_back(std::move(t)); }
+  return any ? a : json();
+}
 void playerPoseInto(const dq::Player& p, json& s) {
   if (p.swingN) s["sn"] = p.swingN;
   if (p.mineP > 0) s["mn"] = json::array({p.mineAt.x, p.mineAt.y, p.mineAt.z, (int)std::lround(p.mineP * 100)});
@@ -228,9 +239,14 @@ void applyReplicaState(Entity* e, const json& s, u32 myEid, Player* me) {
     p->name = s.value("n", p->name); p->skin = s.value("sk", p->skin); p->mode = s.value("md", p->mode);
     p->selected = 0;
     p->inv[0] = s.contains("hd") ? ItemStack(s["hd"].get<std::string>(), 1) : ItemStack();
+    if (!p->inv[0].empty() && s.contains("hdt") && s["hdt"].is_object()) p->inv[0].tag = s["hdt"];   // (its dye and trim: stackLookTag)
     if (s.contains("hm")) p->data["hm"] = s["hm"]; else if (p->data.is_object()) p->data.erase("hm");   // (the look of what's in their hands: render/char_layer.cpp)
-    for (int i = 0; i < INV_ARMOR; i++) p->armor[i] = s.contains("ar") && i < (int)s["ar"].size() && s["ar"][i].is_string() ? ItemStack(s["ar"][i].get<std::string>(), 1) : ItemStack();
+    for (int i = 0; i < INV_ARMOR; i++) {
+      p->armor[i] = s.contains("ar") && i < (int)s["ar"].size() && s["ar"][i].is_string() ? ItemStack(s["ar"][i].get<std::string>(), 1) : ItemStack();
+      if (!p->armor[i].empty() && s.contains("art") && s["art"].is_array() && i < (int)s["art"].size() && s["art"][i].is_object()) p->armor[i].tag = s["art"][i];
+    }
     p->offhand[0] = s.contains("of") ? ItemStack(s["of"].get<std::string>(), 1) : ItemStack();
+    if (!p->offhand[0].empty() && s.contains("oft") && s["oft"].is_object()) p->offhand[0].tag = s["oft"];
     if (s.contains("om")) p->data["om"] = s["om"]; else if (p->data.is_object()) p->data.erase("om");
     if (p->shield.empty()) p->shield.resize(1);
     p->shield[0] = s.contains("sh") ? ItemStack(s["sh"].get<std::string>(), 1) : ItemStack();

@@ -487,6 +487,10 @@ void NetClient::sendMe() {
     const bool off = !p.offhand.empty() && !p.offhand[0].empty();
     m["of"] = off ? p.offhand[0].id : std::string(); if (off) if (std::string k = partToolModelKey(p.offhand[0]); !k.empty()) m["om"] = k;
     json ar = json::array(); for (auto& a : p.armor) ar.push_back(a.empty() ? json() : json(a.id)); m["ar"] = ar;
+    // (their dyes and trims: the others draw them so)
+    if (json t = stackLookTag(h); !t.is_null()) m["hdt"] = std::move(t);
+    if (off) if (json t = stackLookTag(p.offhand[0]); !t.is_null()) m["oft"] = std::move(t);
+    if (json t = lookTagsOf(p.armor); !t.is_null()) m["art"] = std::move(t);
   }
   // the combat batch (sim/combat_rpg.h): our game rolls and raises the shield, the host's decides the hits, so it has to know
   m["st"] = std::round(p.stamina * 10) / 10;

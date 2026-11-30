@@ -987,7 +987,8 @@ int main(int argc, char** argv) {
     // delay), and her drawn place must lag her by about the same (state and body together).
     {
       struct Field { const char* name; std::function<std::string(const Player&)> get; };
-      auto held = [](const Player& p) { return p.ghost ? p.inv[0].id : p.inv[clampv(p.selected, 0, (int)p.inv.size() - 1)].id; };
+      auto dyeOf = [](const ItemStack& a) { return a.tag.is_object() && a.tag.contains("col") ? "/" + a.tag["col"].get<std::string>() : std::string(); };   // (its colour: the others draw it so)
+      auto held = [dyeOf](const Player& p) { const ItemStack& h = p.ghost ? p.inv[0] : p.inv[clampv(p.selected, 0, (int)p.inv.size() - 1)]; return h.id + dyeOf(h); };
       const std::vector<Field> fields = {
         {"sneak", [](const Player& p) { return std::to_string(p.sneaking); }}, {"sprint", [](const Player& p) { return std::to_string(p.sprinting); }},
         {"swim", [](const Player& p) { return std::to_string(p.swimming); }}, {"fly", [](const Player& p) { return std::to_string(p.flying); }},
@@ -1004,7 +1005,7 @@ int main(int argc, char** argv) {
         {"station work", [](const Player& p) { return p.stationKind < 0 ? std::string("-") : std::to_string(p.stationKind) + "/" + std::to_string(p.workTap); }},
         {"digging", [](const Player& p) { return p.mineP > 0 ? strFormat("%d,%d,%d", p.mineAt.x, p.mineAt.y, p.mineAt.z) : std::string(); }},
         {"weapon swing", [](const Player& p) { return std::to_string(p.atkMove); }}, {"dodge roll", [](const Player& p) { return std::to_string(p.dodgeT > 0); }},
-        {"armour", [](const Player& p) { std::string s; for (auto& a : p.armor) s += a.id + ","; return s; }},
+        {"armour", [dyeOf](const Player& p) { std::string s; for (auto& a : p.armor) s += a.id + dyeOf(a) + ","; return s; }},
       };
       const ItemStack heldWas = A.me->held(), chestWas = A.me->armor[1];
       A.me->armor[1] = ItemStack("elytra", 1);
@@ -1033,6 +1034,8 @@ int main(int argc, char** argv) {
         {"weapon swing", [mv, mvLen](Player& p, double t) { if (t < mvLen) { p.atkMove = mv; p.atkT = (float)t; p.atkYaw = p.yaw; } }},
         {"roll", [](Player& p, double t) { p.dodgeT = (float)std::max(0.0, 0.4 - t); p.dodgeYaw = p.yaw; }},   // (counting down, as a roll does)
         {"armour", [](Player& p, double) { p.armor[0] = ItemStack("iron_helmet", 1); }},
+        {"dyed armour", [](Player& p, double) { p.armor[0] = ItemStack("leather_helmet", 1); p.armor[0].tag = {{"col", "#3366cc"}}; }},
+        {"dyed held", [](Player& p, double) { p.held() = ItemStack("leather_chestplate", 1); p.held().tag = {{"col", "#aa2233"}}; }},
         {"stand", [](Player&, double) {}},
       };
       auto neutral = [&](Player& p) {
@@ -1082,7 +1085,7 @@ int main(int argc, char** argv) {
             bad += std::string(" ") + fields[k].name + ": hers " + a + " seen " + b + ";";
             continue;
           }
-          for (size_t j = 1; j < mine.at[k].size(); j++) { const double late = tr.at[k][j] - mine.at[k][j]; maxLate = std::max(maxLate, late); sumLate += late; n++; }
+          for (size_t j = 1; j < mine.at[k].size(); j++) { const double late = tr.at[k][j] - mine.at[k][j]; if (late > 0.9) bad += strFormat(" %s late %.0f ms at [%s];", fields[k].name, late * 1000, mine.runs[k][j].c_str()); maxLate = std::max(maxLate, late); sumLate += late; n++; }
         }
         double dl = 0; for (double d : delays[v]) dl += d; dl /= std::max<size_t>(1, delays[v].size());
         const char* how2 = v == &B ? "directly" : v == &C ? "over the bad UDP link" : "over TCP through the jittery link";

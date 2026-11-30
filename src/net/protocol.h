@@ -3,6 +3,7 @@
 // object with short keys, like the original's JSON messages). Unknown types and unknown fields are ignored, so
 // later versions can add both; PROTO only changes when an old peer could no longer understand a new one.
 #pragma once
+#include "core/itemstack.h"
 #include <functional>
 #include "world/world.h"
 
@@ -90,6 +91,10 @@ void netAttack(dq::Player& p, const json& m);
 // the rest of what a player's body is doing (swings, digging, the bow, gliding, the spyglass, a ledge, a ladder, the water,
 // what's in their arms, asleep): written into a ME or a snapshot, and read back onto a replica (fromOwner: from their own
 // game's ME, whose word on sleeping isn't taken)
+// a stack's look beyond its id, for the others to draw it (its dye and its trim: render/char_layer.cpp, the low-poly look's
+// held armour): null when it has none. lookTagsOf: the armour's, null when none has any
+json stackLookTag(const dq::ItemStack& s);
+json lookTagsOf(const std::vector<dq::ItemStack>& v);
 void playerPoseInto(const dq::Player& p, json& s);
 void applyPlayerPose(dq::Player& p, const json& m, bool fromOwner);
 // one snapshot entry's state put on a replica (net/protocol.cpp): the guest's replicas and the host's drawing of its guests
