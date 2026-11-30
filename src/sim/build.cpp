@@ -1,4 +1,5 @@
 #include "sim/world_life.h"
+#include "sim/chest_work.h"
 #include "sim/dyntree.h"
 #include "world/land.h"
 #include "world/placement.h"
@@ -51,7 +52,7 @@ json* containerEntity(World& w, int x, int y, int z) {
 static bool chestKind(BlockId id) { return id && (id == KB().chest || reg().block(id).str("paintOf") == "chest"); }   // a chest or a painted one
 bool chestPartner(World& w, int x, int y, int z, ivec3& out) {
   BlockId chest = w.getBlock(x, y, z);   // (two of the same colour join)
-  if (!chestKind(chest)) return false;
+  if (!DOUBLE_CHESTS || !chestKind(chest)) return false;
   int m = w.getMeta(x, y, z) & 3, ax = (m & 1) ? 0 : 1, az = (m & 1) ? 1 : 0;
   auto same = [&](int k) { return w.getBlock(x + ax * k, y, z + az * k) == chest && (w.getMeta(x + ax * k, y, z + az * k) & 3) == m; };
   int below = 0; while (below < 16 && same(-(below + 1))) below++;
@@ -210,7 +211,7 @@ bool PlayerController::placement(const RayHit& hit, BlockId bid, Placement& out)
   } else if (bhas(bid, BF::FacingFront)) {
     meta = (u8)facingMeta(p);
     // a chest set beside a lone chest turns to match it so the two join
-    if (chestKind(bid)) {
+    if (DOUBLE_CHESTS && chestKind(bid)) {
       int pick = -1;
       for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
         int ax = x + dx, az = z + dz;

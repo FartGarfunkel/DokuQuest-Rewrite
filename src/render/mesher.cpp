@@ -1,4 +1,5 @@
 #include <algorithm>
+#include "sim/chest_work.h"
 #include <unordered_map>
 // render/mesher.cpp — the section mesher: gathering, climate tints, cubes (with greedy merging of
 // flat, evenly lit faces), liquids, torches and the per-section loop. Port of world/mesher.js.
@@ -462,7 +463,7 @@ void emitCube(MeshCtx& c, GreedyMasks* gm, int pass, std::vector<ChunkVertex>& d
     return;
   }
   // a large chest: two of the same, side by side, facing the same way — each drawn as its half of one (assets/pack_models.h)
-  const DoubleChestTiles* DC = T.hasFront ? doubleChestFor(faces[4]) : nullptr;
+  const DoubleChestTiles* DC = DOUBLE_CHESTS && T.hasFront ? doubleChestFor(faces[4]) : nullptr;
   int dcHalf = -1;
   if (DC) {
     const int fd = meta & 3;

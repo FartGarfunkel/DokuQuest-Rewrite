@@ -111,15 +111,19 @@ void loadStationModels(TileSet& ts) {
         if (tFront < 0) tFront = tSide;
       }
       const int woodTile = chest ? localTile(ts, dir, "hands:block/chest_wood") : -1;
+      // our own chest's wood (tools/models/chest.py "dq:chest_wood"): painted with the chest's own pictures below; a chest
+      // without pictures of its own gets oak planks
+      constexpr int OUR_WOOD = -7;
+      const int plainWood = localTile(ts, dir, "oak_planks");
       auto model = [&](const std::string& name) -> std::shared_ptr<PackModel> {
         const std::string ck = chest && tSide >= 0 ? name + "@" + key : name;
         auto it = S->models.find(ck);
         if (it != S->models.end()) return it->second;
         auto pm = std::make_shared<PackModel>();
-        if (const auto mj = readJson(dir / "models" / (name + ".json"))) *pm = parseBlockModel(*mj, [&](const std::string& ref) { return localTile(ts, dir, ref); });
+        if (const auto mj = readJson(dir / "models" / (name + ".json"))) *pm = parseBlockModel(*mj, [&](const std::string& ref) { return ref == "dq:chest_wood" ? OUR_WOOD : localTile(ts, dir, ref); });
         if (chest && tSide >= 0 && tTop >= 0) for (PackModelBox& bx : pm->boxes) for (int f = 0; f < 6; f++) {
           PackModelFace& fc = bx.face[f];
-          if (fc.tile != woodTile) continue;
+          if (fc.tile != woodTile && fc.tile != OUR_WOOD) continue;
           // our picture over the block (a cube's mapping: x across, y down; the lid's, as it lies shut)
           const vec3 lo = glm::min(bx.from, bx.to), hi = glm::max(bx.from, bx.to);
           if (f < 2) fc.uv = f == 0 ? vec4(16 - hi.x, 16 - hi.y, 16 - lo.x, 16 - lo.y) : vec4(lo.x, 16 - hi.y, hi.x, 16 - lo.y);
@@ -129,6 +133,7 @@ void loadStationModels(TileSet& ts) {
           fc.rot = 0;
           fc.tile = f >= 4 ? tTop : f == 0 && lo.z < 1.5f ? tFront : tSide;   // (the front picture on the chest's front, not inside the back wall)
         }
+        for (PackModelBox& bx : pm->boxes) for (PackModelFace& fc : bx.face) if (fc.tile == OUR_WOOD) fc.tile = plainWood;
         return S->models[ck] = pm;
       };
       if (v.value("state", std::string()) == "chest") for (const char* part : {"chest_lid", "chest_button_sort", "chest_button_page"}) sm.parts[part] = model(part);
@@ -151,7 +156,7 @@ void loadStationModels(TileSet& ts) {
       const std::string name = f.stem().string();
       if (f.extension() != ".json" || S->models.count(name)) continue;
       auto pm = std::make_shared<PackModel>();
-      if (const auto mj = readJson(f)) *pm = parseBlockModel(*mj, [&](const std::string& ref) { return localTile(ts, dir, ref); });
+      if (const auto mj = readJson(f)) *pm = parseBlockModel(*mj, [&](const std::string& ref) { return localTile(ts, dir, ref == "dq:chest_wood" ? "oak_planks" : ref); });
       S->models[name] = pm;
     }
   }

@@ -387,7 +387,7 @@ public:
         drawInside(s, w, VR, o, pos, glm::translate(placed, vec3(cx / 16.f, cy / 16.f, cz / 16.f)), L, (float)f.time);
         continue;
       }
-      const int half = reg().block(o.id).str("shape").empty() && doubleChestFor(reg().block(o.id).faces[4])
+      const int half = DOUBLE_CHESTS && reg().block(o.id).str("shape").empty() && doubleChestFor(reg().block(o.id).faces[4])
         ? doubleChestHalf(o.facing, pos.x, pos.z, [&](int dx, int dz) { return w.getBlock(pos.x + dx, pos.y, pos.z + dz) == o.id && (w.getMeta(pos.x + dx, pos.y, pos.z + dz) & 3) == o.facing; }) : -1;
       ChestModels& cm = modelsFor(o.id, o.facing, o.lidRow, half);
       if (!cm.base.ready()) continue;

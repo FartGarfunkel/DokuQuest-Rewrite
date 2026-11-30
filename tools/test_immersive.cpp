@@ -359,8 +359,17 @@ int main(int argc, char** argv) {
     check(handsChestOutline(w, at, ol, olFrame) && ol.size() == 2 && (olFrame * vec4(ol[1].second, 1)).y > at.y + 1.3f, "open, its outline takes in the lid standing up over it");
   }
 
+  if (!DOUBLE_CHESTS) {   // (large chests are off for now: sim/chest_work.h)
+    printf("[two chests side by side stay two chests]\n");
+    World& w = im.lv->world();
+    ivec3 A(4, im.Y + 1, 18), B(5, im.Y + 1, 18), hs[2];
+    int most = 0;
+    for (u8 m = 0; m < 4; m++) { w.setBlock(A.x, A.y, A.z, reg().blockId("chest"), m); w.setBlock(B.x, B.y, B.z, reg().blockId("chest"), m); most = std::max(most, chestHalves(w, A, hs)); }
+    check(most == 1, "however they face, each is a chest on its own");
+    const ChestLayout LA = handsChestLayout(w, A), LB = handsChestLayout(w, B);
+    check(LA.slots == 27 && LB.slots == 27 && LA.sheet && LB.sheet && LA.buttons && LB.buttons, "each its own 27, its own sheet and buttons");
+  } else {
   printf("[a large chest: each half worked as the hands-on chest, its own 27]\n");
-  {
     World& w = im.lv->world();
     ivec3 A(4, im.Y + 1, 18), B(5, im.Y + 1, 18), hs[2];
     int n = 0;

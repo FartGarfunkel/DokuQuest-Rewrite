@@ -104,6 +104,9 @@ mention Herobrine and every entry ends with "Removed Herobrine."
   then turn into its ingot right where it lay, waiting for you to take it. The smoker's rack does the same with food,
   browning it. The blast furnace's ore melts on its crucible and runs into the mould as ingots. Fuel stacks below and
   burns for the whole grid. Hold the button to fill every free spot. Hoppers and the furnace screen work as before.
+- Chests are wooden chests of their own, bound in iron, with a raised lid on hinges, a lock plate and little feet, in
+  each chest's own wood or paint. Two chests side by side stay two chests for now; a large chest you already have
+  opens as its two halves, nothing lost.
 - The smoker is a little smokehouse: a stone firebox under a wooden smoke chamber with an iron rack and a pitched roof.
 - The furnace is a domed stone kiln with its fire hatch and cooking shelf open in front. The blast furnace is a tall
   brick kiln with a chimney.
