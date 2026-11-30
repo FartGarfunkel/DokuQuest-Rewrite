@@ -18,6 +18,7 @@
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
 #include "sim/creature_rig.h"
+#include "world/land.h"
 #include "world/placement.h"
 #include "sim/vehicles.h"
 #include "sim/minecart.h"
@@ -234,6 +235,17 @@ void runStep(App& a, const json& st) {
     if (!id && st.value("key", "air") != "air") { result(false, "fill: no block called " + st.value("key", "")); return; }
     for (int x = std::min(a0.x, a1.x); x <= std::max(a0.x, a1.x); x++) for (int y = std::min(a0.y, a1.y); y <= std::max(a0.y, a1.y); y++)
       for (int z = std::min(a0.z, a1.z); z <= std::max(a0.z, a1.z); z++) s->world().setBlock(x, y, z, id, (u8)st.value("meta", 0));
+  } else if (op == "landRamp" && s) {   // landRamp{from, to (rel), slope, key}: Smooth land from `from` (its surface at from.y) rising `slope` a block along +x, over the box
+    ivec3 a0 = at(st, "from"), a1 = at(st, "to"); BlockId id = reg().blockId(st.value("key", "grass"));
+    if (!id) id = reg().blockId("stone");
+    const float slope = st.value("slope", 0.5f);
+    World& w = s->world();
+    const int x0 = std::min(a0.x, a1.x), x1 = std::max(a0.x, a1.x), z0 = std::min(a0.z, a1.z), z1 = std::max(a0.z, a1.z), y0 = std::min(a0.y, a1.y), y1 = std::max(a0.y, a1.y);
+    for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) for (int y = y0 - 4; y <= y1; y++) {
+      const float surf = a0.y + (x + 0.5f - x0) * slope, d = (y + 0.5f) - surf;
+      w.setBlock(x, y, z, d < 0 ? id : AIR, 0);
+      if (w.smooth) w.setDens(x, y, z, landEncode(d));
+    }
   } else if (op == "lookAt" && p) {
     ivec3 b = at(st);
     vec3 t(b.x + st.value("fx", 0.5f), b.y + st.value("fy", 0.5f), b.z + st.value("fz", 0.5f));   // fx/fy/fz: where in the cell to aim
