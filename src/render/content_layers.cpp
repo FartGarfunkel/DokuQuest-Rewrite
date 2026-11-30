@@ -17,6 +17,10 @@
 #include "sim/fishing.h"
 #include "render/rod_tip.h"
 #include "sim/camping.h"
+#include "sim/player.h"
+#include "sim/physics.h"
+#include "sim/land_physics.h"
+#include "sim/rope_swing.h"
 #include "sim/elytra.h"
 #include "sim/stable.h"
 #include "ui/cinematic.h"
@@ -70,6 +74,45 @@ std::vector<vec3> sagLine(vec3 a, vec3 b, float sag, int N, const Camera& cam) {
     out.push_back(cam.rel(glm::dvec3(q)));
   }
   return out;
+}
+
+// ---- a grappling hook's free rope (sim/rope_swing.h): a chain of short pieces, each frame let fall and held to its length
+// (verlet), pinned where it hangs and at the hands of whoever holds it, kept out of blocks and the land (it lies on the
+// ground where it's longer than the drop); drawn as a strip of twisted rope turned to face you
+struct RopeSim { std::vector<vec3> p, q; float seg = 0.25f; bool seen = false; };
+std::unordered_map<u32, RopeSim>& ropeSims() { static std::unordered_map<u32, RopeSim> m; return m; }
+void stepRope(World& w, RopeSim& R, vec3 top, int held, vec3 hand, float dt) {
+  const int N = (int)R.p.size();
+  const float h = std::min(dt, 1 / 30.f) * 0.5f;
+  auto inside = [&](vec3 a) { return collides(w, a.x - 0.03f, a.y - 0.03f, a.z - 0.03f, a.x + 0.03f, a.y + 0.03f, a.z + 0.03f) || (w.smooth && landInsideAt(w, a.x, a.y, a.z)); };
+  for (int sub = 0; sub < 2; sub++) {
+    for (int i = 1; i < N; i++) {
+      const vec3 v = (R.p[i] - R.q[i]) * 0.985f;
+      R.q[i] = R.p[i];
+      R.p[i] += v + vec3(0, -22.f * h * h, 0);
+    }
+    for (int it = 0; it < 14; it++) {
+      R.p[0] = top;
+      if (held > 0 && held < N) R.p[held] = hand;
+      for (int i = 0; i + 1 < N; i++) {
+        vec3 d = R.p[i + 1] - R.p[i]; const float L = glm::length(d);
+        if (L < 1e-5f) continue;
+        const vec3 c = d * ((L - R.seg) / L);
+        const bool pinA = i == 0 || i == held, pinB = i + 1 == held;
+        if (pinA && pinB) continue;
+        if (pinA) R.p[i + 1] -= c; else if (pinB) R.p[i] += c; else { R.p[i] += c * 0.5f; R.p[i + 1] -= c * 0.5f; }
+      }
+    }
+    // out of the ground: up onto what it lies on, and it lies still there
+    for (int i = 1; i < N; i++) {
+      if (i == held || !inside(R.p[i])) continue;
+      vec3& a = R.p[i];
+      float up = (float)std::floor(a.y) + 1.03f;
+      if (w.smooth && landInsideAt(w, a.x, a.y, a.z)) { const float g = landSurfaceBelow(w, a.x, a.y + 1.2f, a.z, 1.5f); if (g > -INFINITY) up = g + 0.03f; }
+      if (!inside(vec3(a.x, up, a.z))) a.y = up; else a = R.q[i];
+      R.q[i] = vec3(a.x - (a.x - R.q[i].x) * 0.2f, a.y, a.z - (a.z - R.q[i].z) * 0.2f);
+    }
+  }
 }
 
 // ---- a client's stable answers come as messages: catch them before the chat does
@@ -262,9 +305,66 @@ public:
       for (auto& [pts, cl] : lines) contentDraw().lines(pts, cl.first, cl.second);
       contentDraw().end();
     }
+    drawRopes(s, f, w);
   }
 
 private:
+  // the free ropes (sim/rope_swing.h): let fall, held, drawn
+  void drawRopes(GameSession& s, const FrameCtx& f, World& w) {
+    Level& lv = *s.level;
+    auto& sims = ropeSims();
+    for (auto& [k, R] : sims) R.seen = false;
+    static double lastT = 0;
+    const float dt = (float)std::clamp(f.time - lastT, 0.0, 0.1); lastT = f.time;
+    struct Quad { mat4 m; vec4 col; vec2 L; };
+    std::vector<Quad> quads;
+    for (auto& e : lv.entities()) {
+      auto* r = dynamic_cast<RopeLine*>(e.get());
+      if (!r || r->removed || r->realm != s.player->realm) continue;
+      if (glm::distance(r->pos, s.player->pos) > 96) continue;
+      const float len = r->len();
+      const int N = std::clamp((int)std::ceil(len / 0.25f), 2, 200) + 1;
+      RopeSim& R = sims[r->id];
+      R.seen = true;
+      if ((int)R.p.size() != N) {   // (new: hanging straight down from where it hangs)
+        R.seg = len / (N - 1); R.p.resize(N); R.q.resize(N);
+        for (int i = 0; i < N; i++) R.p[i] = R.q[i] = r->pos - vec3(0, R.seg * i, 0);
+      }
+      // held: by you, or another player (their data says which rope: sim/rope_swing.cpp ropeGrab)
+      int held = -1; vec3 hand(0);
+      for (auto& o : lv.entities()) if (auto* pl = dynamic_cast<Player*>(o.get())) {
+        if (pl->removed || pl->dead || pl->realm != r->realm) continue;
+        const bool mine = pl->ropeHold && pl->ropeHold->rope == r->id;
+        if (!mine && !(pl->data.is_object() && pl->data.value("rope", 0u) == r->id)) continue;
+        hand = pl->pos + vec3(0, ROPE_HANDS, 0);
+        held = std::clamp((int)std::lround(glm::distance(r->pos, hand) / R.seg), 1, N - 1);
+        break;
+      }
+      stepRope(w, R, r->pos, held, hand, dt);
+      // the strip: each piece a quad along it, turned to face you, two tones by turns (the twist)
+      for (int i = 0; i + 1 < N; i++) {
+        const vec3 a = R.p[i], b = R.p[i + 1], c = (a + b) * 0.5f;
+        vec3 dir = b - a; const float L = glm::length(dir);
+        if (L < 1e-4f) continue;
+        dir /= L;
+        const vec3 rel = f.cam.rel(glm::dvec3(c));
+        vec3 side = glm::cross(dir, -rel);
+        if (glm::dot(side, side) < 1e-8f) side = glm::cross(dir, vec3(0, 0, 1));
+        side = glm::normalize(side);
+        const vec3 nrm = glm::cross(side, dir);
+        mat4 m(1);
+        m[0] = vec4(side * 0.075f, 0); m[1] = vec4(dir * (L + 0.02f), 0); m[2] = vec4(nrm, 0); m[3] = vec4(rel, 1);
+        const vec4 col = (i & 1) ? vec4(0.66f, 0.52f, 0.33f, 1) : vec4(0.56f, 0.43f, 0.27f, 1);
+        quads.push_back({m, col, lightAt(w, c + vec3(0, 0.3f, 0))});
+      }
+    }
+    for (auto it = sims.begin(); it != sims.end();) if (!it->second.seen) it = sims.erase(it); else ++it;
+    if (quads.empty()) return;
+    if (!contentDraw().begin(f, f.cam.viewProj)) return;
+    for (auto& Q : quads) contentDraw().picture(0, Q.m, vec4(0, 0, 1, 1), Q.col, Q.L, true);   // (its colour alone)
+    contentDraw().end();
+  }
+
   App& app;
   Level* lvp;
   int hScreen = 0;

@@ -49,7 +49,7 @@ public:
   float castWaitR = -1, castWaitL = -1; bool castHoldR = false, castHoldL = false;   // the spell hands (interact)
   double t = 0;                  // this controller's clock (the original's g.time)
   double lastJump = -10, interactAt = -10, carryHint = -10;
-  bool ledgeTip = false, chewTip = false;
+  bool ledgeTip = false, chewTip = false, ropeTip = false;
   float fallDistSeen = 0;
   float breathAcc = 0;           // a breath of fog in the cold, every few seconds        // the fall we last wrote to Entity::fallDist
   json we = json::object();      // world editing: pos1, pos2, clip, undo, redo

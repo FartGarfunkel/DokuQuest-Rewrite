@@ -4,6 +4,7 @@
 #include "sim/player.h"
 #include "sim/skilltree.h"
 #include "sim/land_physics.h"
+#include "sim/rope_swing.h"
 #include "world/land.h"
 #include "sim/balance.h"
 #include "sim/attack_moves.h"
@@ -102,6 +103,41 @@ MoveInfo Player::climbStep(const World& wd, float dt) {
   return {0, k >= 1};
 }
 
+// Hanging on a free rope (sim/rope_swing.h): a pendulum under where it hangs. Gravity and the movement keys (pushing
+// along your look: you pump the swing) move you; walls and ceilings stop you as ever; the rope never lets your hands get
+// further from where it hangs than its length down to them (what would take them out is turned along it). Jump held
+// climbs it, sneak held slides down it (past its end you drop off), standing on the ground you let go.
+MoveInfo Player::ropeStep(const World& wd, const PlayerInput& inp, float dt) {
+  RopeHold& R = *ropeHold;
+  R.t += dt;
+  sneaking = false; crawling = false; swimming = false; h = PLAYER_H; eye = EYE;
+  hasFallStart = false; fallDist = 0;
+  if (inp.jump) R.len = std::max(0.9f, R.len - 2.4f * dt);
+  if (inp.sneak) {
+    R.len += 3.2f * dt;
+    if (R.len > R.maxLen) { ropeHold.reset(); data.erase("rope"); ropeAgain = 0.6f; return {0, false}; }   // (off its end)
+  }
+  vel.y -= GRAVITY * dt;
+  const float s0 = std::sin(yaw), c0 = std::cos(yaw);
+  const float dx = c0 * inp.mx + s0 * inp.mz, dz = -s0 * inp.mx + c0 * inp.mz;
+  // (pumping: the push counts while you're swinging its way, hardly against it: held, a swing grows each time round, as a
+  //  body on a rope throws its weight with the swing. A steady push only held you leaning out a little)
+  const float with = dx * vel.x + dz * vel.z >= 0 ? 1.f : 0.2f;
+  vel.x += dx * 14.f * with * dt; vel.z += dz * 14.f * with * dt;
+  vel *= std::pow(0.85f, dt);   // (the air takes a little of it, so a swing dies down unless you pump it)
+  // where the move would take the hands: past the rope's length, back onto it, so the body swings round where it hangs
+  const vec3 hand = pos + vec3(0, ROPE_HANDS, 0), next = hand + vel * dt, d = next - R.top;
+  const float L = glm::length(d);
+  if (L > R.len && L > 1e-4f) vel = (R.top + d / L * R.len - hand) / dt;
+  if (const float sp = glm::length(vel); sp > 24.f) vel *= 24.f / sp;
+  const bool wasGround = onGround;
+  const MoveOut mo = moveEntity(wd, *this, dt, {0.f, 0.f, false});
+  hitWall = mo.hitWall; hitCeiling = mo.hitCeiling;
+  if (onGround && !inp.jump) { ropeHold.reset(); data.erase("rope"); ropeAgain = 0.4f; }   // (on your feet: you let go)
+  bobAmt *= 0.9f;
+  return {std::hypot(vel.x, vel.z), !wasGround && onGround};
+}
+
 MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, const MoveOpts& opts) {
   const Registry& R = reg();
   sneaking = inp.sneak;
@@ -112,6 +148,7 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
   if (inp.crawl) crawlWant = !crawlWant;
   if (crawlWant && (inWater || flying)) crawlWant = false;
   if (climb) return climbStep(wd, dt);
+  if (ropeHold) return ropeStep(wd, inp, dt);
   if (hang) {
     LedgeHang& H = *hang;
     H.t += dt;

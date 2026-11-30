@@ -9,6 +9,7 @@
 #include "sim/fishing.h"
 #include "sim/skills.h"
 #include "sim/camping.h"
+#include "sim/rope_swing.h"
 #include "sim/travel.h"
 #include "sim/elytra.h"
 #include "sim/stable.h"
@@ -313,10 +314,38 @@ int main(int argc, char** argv) {
     check(def && left == 0 && countEntities("item", "rope") == r0 + 1, "cut it and the rest below comes down with it");
     // the grappling hook on the side of the floor
     check(grappleLodge(*L, *P, ItemStack("grappling_hook", 1, 1).toJson(), -12, Y, 5, ivec3(-1, 0, 0)), "the hook catches on a wall");
-    check(w.getBlock(-13, Y, 5) == B("grapple_anchor") && w.getBlock(-13, Y - 5, 5) == B("rope") && (w.getMeta(-13, Y - 5, 5) & HOOK_ROPE), "  ...and its rope drops to the ground");
+    RopeLine* rope = nullptr;
+    for (auto& e : L->entities()) if (auto* r = dynamic_cast<RopeLine*>(e.get()); r && !r->removed) rope = r;
+    check(w.getBlock(-13, Y, 5) == B("grapple_anchor") && rope && rope->len() > 4.f && w.getBlock(-13, Y - 5, 5) != B("rope"),
+          strFormat("  ...and its rope drops free from it, down to the ground (%.1f blocks)", rope ? rope->len() : 0.f));
+    if (rope) {
+      // jump into it: you hold it; the movement keys swing you; hold jump and you climb; use and you let go, flying on
+      const vec3 top = rope->pos;
+      auto tick = [&](PlayerInput in, int n) { for (int i = 0; i < n; i++) { ropeTick(*L, *P, 1 / 60.f); P->move(w, in, 1 / 60.f, MoveOpts{}); } };
+      P->pos = vec3(top.x + 0.2f, top.y - 5.5f, top.z); P->vel = vec3(0, 1, 0); P->onGround = false; P->ropeHold.reset();
+      tick(PlayerInput{}, 1);
+      check((bool)P->ropeHold && P->ropeHold->rope == rope->id, "jump into the hook's rope and you hold it");
+      const float len0 = P->ropeHold ? P->ropeHold->len : 0;
+      P->yaw = 0; PlayerInput fw; fw.mz = -1;   // (pumping toward -z)
+      float far = 0;
+      for (int i = 0; i < 240; i++) { tick(fw, 1); far = std::max(far, std::fabs(P->pos.z - top.z)); }
+      const float off = glm::distance(top, P->pos + vec3(0, ROPE_HANDS, 0));
+      check(far > 2.f && off <= (P->ropeHold ? P->ropeHold->len : 0) + 0.05f, strFormat("  ...the movement keys swing you out under it, held by it (%.2f out at the most; %.2f from its top)", far, off));
+      PlayerInput up; up.jump = true; tick(up, 30);
+      check(P->ropeHold && P->ropeHold->len < len0 - 0.5f, "  ...hold jump and you climb it");
+      PlayerInput none; tick(none, 20);
+      const float vz = std::fabs(P->vel.z) + std::fabs(P->vel.x);
+      P->held().clear();
+      ropeLetGo(*P);
+      check(!P->ropeHold && vz > 0.f, strFormat("  ...let go and you fly on as you swung (%.1f a second across)", vz));
+      tick(none, 10);
+      check(!P->ropeHold, "  ...and aren't caught by it again at once");
+    }
     P->held().clear();
-    use("", ivec3(-13, Y - 5, 5), FACE_PX);
-    check(w.getBlock(-13, Y, 5) == AIR && w.getBlock(-13, Y - 5, 5) == AIR && countItem(*P, "grappling_hook") == 1, "use its rope to take it back");
+    P->ropeHold.reset();
+    use("", ivec3(-13, Y, 5), FACE_PX);
+    bool gone = true; for (auto& e : L->entities()) if (auto* r = dynamic_cast<RopeLine*>(e.get()); r && !r->removed) gone = false;
+    check(w.getBlock(-13, Y, 5) == AIR && gone && countItem(*P, "grappling_hook") == 1, "use the hook to take it back, rope and all");
     // the sleeping bag
     w.setBlock(20, Y + 1, 20, B("sleeping_bag"), 0);
     L->info.time = DAY_LEN * 0.7;

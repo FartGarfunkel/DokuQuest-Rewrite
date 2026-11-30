@@ -5,6 +5,7 @@
 #include "sim/item_uses.h"
 #include "sim/deeds.h"
 #include "sim/land_physics.h"
+#include "sim/rope_swing.h"
 #include "world/land.h"
 #include "sim/felled.h"
 #include "sim/dyntree.h"
@@ -209,7 +210,11 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   bool wasHang = (bool)p.hang, wasClimb = (bool)p.climb;
   MoveOpts mo; mo.slow = (p.carrying.is_null() ? 1.f : CARRY_SLOW) * (p.scoping ? 0.25f : 1.f);   // (a spyglass to your eye: you edge along) mo.noLedge = !p.carrying.is_null(); mo.noSprint = !rule(lv, "allowSprinting");
   mo.slow *= gearMoveFactor(lv, p);   // a dragon set's footing (sim/item_uses.h)
+  ropeTick(lv, p, (float)dt);   // (jumped into a free rope: holding it; held to where it hangs: sim/rope_swing.h)
+  const bool wasRope = (bool)p.ropeHold;
   MoveInfo mv = p.move(w, in, dt, mo);
+  if (p.ropeHold && !ropeTip) { ropeTip = true; toastMsg("On the rope \xE2\x80\x94 move to swing, hold jump to climb, sneak to slide down, use to let go"); }
+  if (p.ropeHold && !wasRope) sfxAt(lv, "rope_place", p.pos + vec3(0, ROPE_HANDS, 0), 12);
   if (in.crawl) toastMsg(p.crawlWant ? "Crawling" : "Standing up");
   if (p.hang && !wasHang) { sfxMaterial(lv, "stone", "step", p.pos); if (!ledgeTip) { ledgeTip = true; toastMsg("Hanging on \xE2\x80\x94 move left or right along the ledge, jump to climb up, sneak to drop"); } }
   if (p.climb && !wasClimb) sfxMaterial(lv, "stone", "step", p.pos);
@@ -920,6 +925,12 @@ bool interactable(BlockId id) {
 
 void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
   useFromOff = fromOff;
+  // a free rope (sim/rope_swing.h): use lets go of the one you hang on, flying on as you swung; with an empty hand by
+  // one, you take hold of it
+  if (p.ropeHold) { if (!repeat) ropeLetGo(p); return; }
+  static const BlockId hookBlock = reg().blockId("grapple_anchor");
+  if (!repeat && !fromOff && p.held().empty() && p.carrying.is_null() && !(target.hit && target.id == hookBlock))   // (aimed at the hook: it's taken back)
+    if (RopeLine* r = ropeNear(lv, p.realm, p.pos + vec3(0, ROPE_HANDS - 0.3f, 0), 1.1f)) { ropeGrab(lv, p, *r); return; }
   // a held sneak key/button always counts when using: flying (creative) and gliding clear p.sneaking (there sneak
   // means "down"), so a block in hand would open the chest instead of going against it (furnish.js)
   struct SneakScope { bool& r; bool old; ~SneakScope() { r = old; } } sneakScope{p.sneaking, p.sneaking};

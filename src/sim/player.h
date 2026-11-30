@@ -49,6 +49,8 @@ struct MoveInfo { float horizSpeed = 0; bool landed = false; };
 
 struct LedgeHang { int bx = 0, bz = 0, cy = 0; float surf = 0; int dx = 0, dz = 0; float t = 0, x = 0, z = 0; bool water = false; float shimPh = 0, shimT = 0, scrapeT = 0; };
 struct LedgeClimb { float t = 0; vec3 from{0}, to{0}; float up = 0; };
+// hanging on a free rope (sim/rope_swing.h): which, where it hangs from, how far down it your hands are, how long it is
+struct RopeHold { u32 rope = 0; vec3 top{0}; float len = 1, maxLen = 1, t = 0; };
 
 // how fast the arm's swing runs (swings a second) with this in the hand: a heavy axe, mace or hammer slower, a dagger or
 // a knife quicker; digging never slower than a pick (the hand view and the body both play the player's one swing)
@@ -130,6 +132,8 @@ public:
   // movement state
   std::optional<LedgeHang> hang;
   std::optional<LedgeClimb> climb;
+  std::optional<RopeHold> ropeHold;
+  u32 ropeLast = 0; float ropeAgain = 0;   // (just let go of that one: not caught again at once)
   bool hitWall = false, hitWallLast = false, hitCeiling = false, bounced = false, justGrabbed = false;
   float airStep = 0, airT = 0, jumpBuf = 0, crawlHold = 0;
   bool jumpHeld = false, mvJumpHeld = false, jumped = false, shimSound = false;
@@ -161,6 +165,7 @@ public:
 private:
   MoveInfo baseMove(const World& w, const PlayerInput& in, float dt, const MoveOpts& opts);
   MoveInfo climbStep(const World& w, float dt);
+  MoveInfo ropeStep(const World& w, const PlayerInput& in, float dt);
 };
 
 // ledges by the blocks' real heights (player.js 0.9.0.41)

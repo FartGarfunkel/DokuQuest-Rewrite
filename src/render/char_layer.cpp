@@ -891,7 +891,7 @@ void CharacterLayer::drawPlayer(GameSession& s, const FrameCtx& f, Player& p, An
   ps.crawl = p.crawling && !p.swimming;   // on the belly (it was the swim on dry land)
   ps.swimPitch = p.swimming ? p.pitch : 0;
   // ledge grab (player.cpp LedgeHang / LedgeClimb): hands up on the edge, hauling yourself over, the shimmy
-  ps.hang = (bool)p.hang || p.data.value("hang", false);
+  ps.hang = (bool)p.hang || p.data.value("hang", false) || (bool)p.ropeHold || (p.data.is_object() && p.data.contains("rope"));   // (on a free rope too: arms up)
   ps.climb = p.climb ? std::min(1.f, p.climb->t / 0.55f) : p.data.value("climb", 0.f);
   if (p.hang) { ps.shimPh = p.hang->shimPh; ps.shimMv = p.hang->shimT > 0 ? 1.f : 0.f; }
   // on a ladder or vines: hand over hand as you go up or down
