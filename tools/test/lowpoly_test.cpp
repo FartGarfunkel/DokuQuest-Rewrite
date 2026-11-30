@@ -440,8 +440,31 @@ static vec2 meshSectionAt(const LowPolyMesh& m, vec3 pivot, float y) {   // sect
 }
 static int partIndex(const std::string& n) { for (int i = 0; i < CP_COUNT; i++) if (n == charPartName(i)) return i; return -1; }
 static u32 lum(u32 c) { return ((c & 255) * 3 + ((c >> 8) & 255) * 6 + ((c >> 16) & 255)) / 10; }
+static void dumpArmour(const TileSet& ts, const char* dir) {   // (dev: DQ_DUMP_ARMOUR=dir: pictures and the helmets' voxels seen from behind)
+  for (const char* k : {"gold_chestplate", "diamond_chestplate"}) {
+    std::vector<WornArmourGrid> G; wornArmourGrids(k, "", 1, false, ts, G);
+    auto R = armourPicture(G, false, false), C = armourPicture(G, false, true);
+    savePng(fs::path(dir) / (std::string(k) + "_raw.png"), R->w, R->h, R->px.data()); savePng(fs::path(dir) / (std::string(k) + "_calm.png"), C->w, C->h, C->px.data());
+  }
+  for (const char* m : {"gravitite", "zanite", "thallasium", "iron", "gold"}) {
+    LowPolyArmour L; lowPolyArmour(std::string(m) + "_helmet", "", 0, false, ARMOR_LOWPOLY, ts, L);
+    savePng(fs::path(dir) / (std::string(m) + "_pic.png"), L.tex->w, L.tex->h, L.tex->px.data());
+    std::vector<WornArmourGrid> G; wornArmourGrids(std::string(m) + "_helmet", "", 0, false, ts, G);
+    for (auto& W : G) {
+      const ivec3 n = W.g.size; std::vector<u8> img((size_t)n.x * n.y * 4, 0), deep((size_t)n.x * n.y * 4, 0);
+      for (int y = 0; y < n.y; y++) for (int x = 0; x < n.x; x++) for (int z = n.z - 1; z >= 0; z--) if (u32 c = W.g.at(x, y, z)) {
+        u8* p = &img[((size_t)(n.y - 1 - y) * n.x + x) * 4]; p[0] = c & 255; p[1] = (c >> 8) & 255; p[2] = (c >> 16) & 255; p[3] = 255;
+        u8* q = &deep[((size_t)(n.y - 1 - y) * n.x + x) * 4]; q[0] = q[1] = q[2] = (u8)(255 * z / std::max(1, n.z - 1)); q[3] = 255; break;
+      }
+      savePng(fs::path(dir) / (std::string(m) + "_" + W.part + "_back.png"), n.x, n.y, img.data());
+      savePng(fs::path(dir) / (std::string(m) + "_" + W.part + "_backdepth.png"), n.x, n.y, deep.data());
+      printf("    %s %s grid %d %d %d lo %.1f %.1f %.1f\n", m, W.part.c_str(), n.x, n.y, n.z, W.lo.x, W.lo.y, W.lo.z);
+    }
+  }
+}
 static void checkArmour(const TileSet& ts) {
   printf("worn armour, low-poly\n");
+  if (const char* d = std::getenv("DQ_DUMP_ARMOUR")) dumpArmour(ts, d);
   // the projection: a box of red voxels round the head paints the head's faces red and nothing else
   {
     WornArmourGrid W; W.part = "head"; W.lo = vec3(-5, -1, -5); W.g.resize(ivec3(20, 20, 20));
@@ -510,10 +533,80 @@ static void checkArmour(const TileSet& ts) {
   LowPolyBody SK; buildLowPolyBody(bs, bsh, SK);
   const vec2 va = sec(CB, CP_ARMR_D, 15.8f), vb = sectionAt(SK, CP_ARMR_D, 15.8f), ga = sec(GB, CP_LEGR_U, 9), gb = sectionAt(SK, CP_LEGR_U, 9);
   CHECK(va.x > vb.x + 0.5f && va.x < 3.f && ga.x > gb.x + 0.5f && ga.x < 3.f, "on the bones: a vambrace (%.2f round the forearm's %.2f) and a greave (%.2f round %.2f), not a person's sleeve (%.2f)", va.x, vb.x, ga.x, gb.x, aa.x);
+  {   // a chestplate made for a rib cage (no person's waist and hem: it ends at the lowest ribs), close over the cage; a
+      // pauldron capping the shoulder's knob
+    float low = 1e9f;
+    if (auto it = CB.byPart.find("body"); it != CB.byPart.end()) for (auto& v : it->second.md.verts) low = std::min(low, it->second.at(v).y + SK.pivot[CP_BODY].y);
+    vec2 cage(0);   // (the rib cage's width and depth: its ribs from y 16 to 21.5, under the collarbones)
+    { vec2 a(1e9f), b(-1e9f); for (auto& v : SK.base[CP_BODY].md.verts) { const vec3 p = modelPos(SK, CP_BODY, SK.base[CP_BODY], v); if (p.y > 16 && p.y < 21.5f) { a = glm::min(a, vec2(p.x, p.z)); b = glm::max(b, vec2(p.x, p.z)); } } cage = b - a; }
+    const vec2 cp = sec(CB, CP_BODY, 19.5f);
+    CHECK(low > 14.5f && cp.x > cage.x + 0.5f && cp.x < cage.x + 2.5f, "on the bones a chestplate for a rib cage: down to %.2f (the cage's foot), %.2f over the cage's %.2f", low, cp.x, cage.x);
+    const vec2 knob = sectionAt(SK, CP_ARMR_U, 23.2f), pk = sec(CB, CP_ARMR_U, 23.2f), ps = sec(CB, CP_ARMR_U, 20.f);
+    float top = -1e9f; vec2 topXZ(0);
+    if (auto it = CB.byPart.find("armR_u"); it != CB.byPart.end()) for (auto& v : it->second.md.verts) { const vec3 p = it->second.at(v) + SK.pivot[CP_ARMR_U]; if (p.y > top) { top = p.y; topXZ = vec2(p.x, p.z); } }
+    CHECK(pk.x > knob.x + 0.6f && pk.x < knob.x + 2.2f && pk.x > ps.x + 0.8f && top > 24.3f, "a pauldron capping the shoulder's knob (%.2f round its %.2f, %.2f below it, its crown at %.2f)", pk.x, knob.x, ps.x, top);
+  }
   float toeB = 1e9f, toeA = 1e9f, soleA = 1e9f;
   for (auto& v : SK.base[CP_LEGR_D].md.verts) toeB = std::min(toeB, modelPos(SK, CP_LEGR_D, SK.base[CP_LEGR_D], v).z);
   if (auto it = BB.byPart.find("legR_d"); it != BB.byPart.end()) for (auto& v : it->second.md.verts) { vec3 p = it->second.at(v) + SK.pivot[CP_LEGR_D]; toeA = std::min(toeA, p.z); soleA = std::min(soleA, p.y); }
   CHECK(toeA < toeB - 0.2f && toeA > toeB - 1.5f && soleA < 0.05f && soleA > -0.8f, "a boot round the bony foot: its toe at %.2f past the toes at %.2f, its sole at %.2f", toeA, toeB, soleA);
+  // what the 3D sets have standing off the body (crowns, horns, wings, spikes, crests, capes) is there as boxes, painted from
+  // the set's own picture; and the pictures flattened onto the shells are calm, not a busy pattern of baked-in shading
+  {
+    int withExtras = 0, sets = 0, painted = 0, quads = 0;
+    for (const char* m : {"iron", "gold", "diamond", "cinderite", "copper", "bronze", "silver", "steel", "mithril", "adamantite", "emerald", "zanite", "gravitite", "thallasium"}) {
+      sets++; bool any = false;
+      for (int slot = 0; slot < 4; slot++) {
+        LowPolyArmour L; lowPolyArmour(std::string(m) + SFX[slot], "", slot, false, ARMOR_LOWPOLY, ts, L);
+        for (auto& [p, lm] : L.extras) {
+          any = any || lm.md.quads() > 0;
+          for (size_t q = 0; q < lm.md.quads(); q++) {
+            vec2 c(0); for (int k = 0; k < 4; k++) c += voxelUV(lm.md.verts[q * 4 + k].rgba) * 0.25f;
+            quads++; painted += lm.md.tex && lm.md.tex->at((int)c.x, (int)c.y)[3] >= 128;
+          }
+        }
+      }
+      withExtras += any;
+    }
+    LowPolyArmour gh; lowPolyArmour("gold_helmet", "", 0, false, ARMOR_LOWPOLY, ts, gh);
+    float top = -1e9f;
+    for (auto& [p, lm] : gh.extras) for (auto& v : lm.md.verts) top = std::max(top, lm.at(v).y + 24);
+    CHECK(withExtras >= 8 && quads > 0 && painted * 20 >= quads * 11 && top > 33.f, "the sets' extras stand off the armour (%d of %d sets have some; %d of %d of their planes painted; the gold helm's crown to %.2f)", withExtras, sets, painted, quads, top);
+    auto busy = [](const VoxelTexture& T) {   // the mean step in lightness from a texel to the next drawn one beside it
+      double s = 0; int n = 0;
+      for (int y = 0; y < T.h; y++) for (int x = 0; x + 1 < T.w; x++) {
+        const u8* a = T.at(x, y); const u8* b = T.at(x + 1, y);
+        if (a[3] < 128 || b[3] < 128) continue;
+        s += std::fabs((0.3f * a[0] + 0.59f * a[1] + 0.11f * a[2]) - (0.3f * b[0] + 0.59f * b[1] + 0.11f * b[2])); n++;
+      }
+      return n ? s / n : 0.0;
+    };
+    double raw = 0, calm = 0;
+    for (const char* k : {"gold_chestplate", "diamond_chestplate", "iron_chestplate", "emerald_chestplate"}) {
+      std::vector<WornArmourGrid> G; wornArmourGrids(k, "", 1, false, ts, G);
+      raw += busy(*armourPicture(G, false, false)); calm += busy(*armourPicture(G, false, true));
+    }
+    CHECK(calm <= raw * 0.8, "the pictures on the shells calmer than the shading baked into the sets (%.1f against %.1f)", calm / 4, raw / 4);
+  }
+  // a helmet's cloth (the sets' hoods) in a clear colour: the metal's own hue, or its own red under a grey metal; not a
+  // dull mauve (half the red and half a pale metal)
+  {
+    auto backHsv = [&](const char* item, float& sat, float& hue) {
+      LowPolyArmour L; lowPolyArmour(item, "", 0, false, ARMOR_LOWPOLY, ts, L);
+      double s = 0, hx = 0, hy = 0; int n = 0;
+      for (int y = 8 * ARMOUR_K; y < 16 * ARMOUR_K; y++) for (int x = 24 * ARMOUR_K; x < 32 * ARMOUR_K; x++) {
+        const u8* p = L.tex->at(x, y); if (p[3] < 128) continue;
+        const float mx = std::max({p[0], p[1], p[2]}) / 255.f, mn = std::min({p[0], p[1], p[2]}) / 255.f, d = mx - mn;
+        s += mx > 0 ? d / mx : 0; n++;
+        if (d > 0.02f) { float h = mx * 255 == p[0] ? std::fmod((p[1] - p[2]) / 255.f / d + 6, 6.f) : mx * 255 == p[1] ? (p[2] - p[0]) / 255.f / d + 2 : (p[0] - p[1]) / 255.f / d + 4; hx += std::cos(h / 6 * TAU); hy += std::sin(h / 6 * TAU); }
+      }
+      sat = n ? (float)(s / n) : 0; hue = (float)std::fmod(std::atan2(hy, hx) / TAU + 1, 1.0);
+    };
+    bool clear = true; std::string what;
+    for (const char* m : {"gravitite_helmet", "zanite_helmet", "thallasium_helmet"}) { float s, h; backHsv(m, s, h); clear = clear && s >= 0.38f; what += strFormat(" %s %.2f", m, s); }
+    float is, ih; backHsv("iron_helmet", is, ih);
+    CHECK(clear && is >= 0.38f && (ih < 0.06f || ih > 0.94f), "helmet hoods in a clear colour (saturation%s; iron's own red %.2f at hue %.2f)", what.c_str(), is, ih);
+  }
   // dyed, trimmed and mixed pieces still show what they are
   auto colours = [](const LowPolyArmour& L) { std::vector<u32> c; for (int y = 0; y < L.tex->h; y++) for (int x = 0; x < L.tex->w; x++) { const u8* p = L.tex->at(x, y); if (p[3] >= 128) c.push_back(voxRGBA(p[0], p[1], p[2])); } return c; };
   LowPolyArmour red, plain, trim, mixed;
@@ -529,6 +622,29 @@ static void checkArmour(const TileSet& ts) {
   int gold = 0, grey = 0; for (u32 c : colours(mixed)) { const int r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255; if (r > b + 50 && g > b + 25) gold++; else if (std::abs(r - b) < 25) grey++; }
   CHECK(gold > 50 && grey > 50, "a mixed piece shows both its metals (%d gold texels, %d iron)", gold, grey);
   (void)lum;
+}
+
+// an outer layer open down a side (a jacket open at the front) has its edges closed back to the body there, not paper-thin
+static void checkOpenEdges() {
+  printf("open edges of the outer layer\n");
+  SkinImage s = paintDefaultSkin();
+  const auto R = skinRects(16, 32, 8, 12, 4);
+  for (int f = 0; f < 6; f++) for (int y = 0; y < R[f].h; y++) for (int x = 0; x < R[f].w; x++) { u8* p = s.at(R[f].x + x, R[f].y + y); p[0] = 60; p[1] = 70; p[2] = 120; p[3] = 255; }
+  for (int y = 1; y < 12; y++) for (int x = 3; x < 5; x++) s.at(R[5].x + x, R[5].y + y)[3] = 0;   // the front open down its middle
+  LowPolyBody B; buildLowPolyBody(s, BodyShape(), B);
+  const LowPolyMesh& m = B.ovl[CP_BODY];
+  int strips = 0; float tall = 0;
+  for (size_t q = 0; q + 3 < m.md.verts.size(); q += 4) {
+    vec3 c[4]; for (int k = 0; k < 4; k++) c[k] = modelPos(B, CP_BODY, m, m.md.verts[q + k]);
+    vec3 n = glm::cross(c[1] - c[0], c[2] - c[0]) + glm::cross(c[2] - c[0], c[3] - c[0]);
+    if (glm::length(n) < 1e-5f) continue;
+    n = glm::normalize(n);
+    const vec3 mid = (c[0] + c[1] + c[2] + c[3]) * 0.25f;
+    if (std::fabs(n.x) < 0.8f || mid.z > -1.6f || std::fabs(mid.x) > 1.6f) continue;
+    float lo = 1e9f, hi = -1e9f; for (auto& p : c) { lo = std::min(lo, p.y); hi = std::max(hi, p.y); }
+    strips++; tall = std::max(tall, hi - lo);
+  }
+  CHECK(strips >= 2 && tall >= 4.f, "an outer layer open down its front is closed back to the body along the opening (%d edges, the tallest %.2f px)", strips, tall);
 }
 
 // villagers: the body in each one's own painted skin
@@ -687,6 +803,7 @@ int main(int argc, char** argv) {
   checkArm("slim arms", slim);
   checkCreatures();
   checkBones();
+  checkOpenEdges();
   checkVillagers();
   checkHeadPieces();
   checkEyes();

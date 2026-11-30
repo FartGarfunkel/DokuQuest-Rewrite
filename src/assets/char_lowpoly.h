@@ -69,16 +69,19 @@ bool buildLowPolyShapes(const std::vector<const GearShape*>& shapes, const std::
 // pixel of the body, clear where it doesn't cover — made by looking at the armour's own voxel pieces (char_model.h
 // wornArmourGrids: the pack's pictures, our 3D sets or our tiles, with dye, trims and a mixed piece's cells) from outside.
 constexpr int ARMOUR_K = 2;
-constexpr size_t ARMOUR_TRI_BUDGET = 1200;   // one slot's pieces (a chestplate is the most)
+constexpr size_t ARMOUR_TRI_BUDGET = 1600;   // one slot's pieces with what stands off them (a chestplate is the most)
+constexpr float ARMOUR_EXTRA_REACH = 2.0f;   // a 3D set's box standing further off the body than this (skin px) is drawn as itself
 struct LowPolyArmour {
   std::map<std::string, LowPolyMesh> byPart;   // by charPartName
   std::shared_ptr<VoxelTexture> tex;           // the armour picture they're painted with
+  std::map<std::string, LowPolyMesh> extras;   // what stands off the body (a 3D set's crowns, horns, wings, spikes, crests,
+                                               // capes): boxes as the set has them, painted from the set's own picture
   size_t tris() const;
 };
 // any thread, no GL: fit ARMOR_LOWPOLY (the shaped body) or ARMOR_BONES (the skeleton)
 void lowPolyArmour(const std::string& itemKey, const std::string& dyeTrim, int slot, bool slim, int fit, const TileSet& ts, LowPolyArmour& out, WornArmourInfo* info = nullptr);
 // the armour picture of some voxel pieces (tools/test)
-std::shared_ptr<VoxelTexture> armourPicture(const std::vector<WornArmourGrid>& grids, bool slim);
+std::shared_ptr<VoxelTexture> armourPicture(const std::vector<WornArmourGrid>& grids, bool slim, bool calm = true);   // (calm: its small noise flattened)
 
 // the look characters are built in: 0 voxel, 1 low-poly (Settings::charLook; the client sets it each frame)
 int charLook();

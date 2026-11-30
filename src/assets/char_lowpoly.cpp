@@ -5,6 +5,7 @@
 // by a small ledge (a cuff over a wrist, a boot top round a trouser leg). The head's hair, hat and beard are found in
 // the skin's head pixels and built as solid pieces round the head (planHead, sculptHead).
 #include "assets/char_lowpoly.h"
+#include "assets/armor3d.h"
 #include <cmath>
 #include <algorithm>
 #include <functional>
@@ -250,6 +251,38 @@ struct PartBuild {
             }
             i = e;
           }
+        }
+      }
+    }
+  }
+  // the outer layer's edges up and down a part, where it stops part way round (a jacket open at the front, the sides of
+  // a helmet's face): closed back to the part as rims() closes its hems. Only edges at least minRun rows long (a
+  // pattern of small holes is left as it is)
+  void edges(Out& o, float t, int j0, int j1, int minRun = 2) const {
+    const int K = std::max(1, (int)std::lround(k));
+    auto opT = [&](int f, int ti, int tj) {   // texel column ti (from the face's left as seen), texel row tj (from the part's bottom)
+      if (ti < 0 || ti >= nf(f) * K || tj < 0 || tj >= n.y * K) return false;
+      return T.at(RO[f].x * K + ti, RO[f].y * K + n.y * K - 1 - tj)[3] >= 128;
+    };
+    for (int fi = 0; fi < 4; fi++) {
+      const int f = RING[fi], fn = RING[(fi + 1) % 4], W = nf(f) * K;
+      const vec3 U = P(f, 1, 0, 0, false) - P(f, 0, 0, 0, false);   // (the face's way along)
+      for (int ti = 1; ti <= W; ti++) {   // between texel columns ti - 1 and ti (ti == W: round the corner onto the next face)
+        auto side = [&](int tj) { const bool a = opT(f, ti - 1, tj), b = ti < W ? opT(f, ti, tj) : opT(fn, 0, tj); return a == b ? 0 : a ? 1 : 2; };
+        for (int tj = j0 * K; tj < j1 * K;) {
+          const int s = side(tj);
+          int e = tj + 1;
+          while (e < j1 * K && side(e) == s) e++;
+          if (s && e - tj >= minRun * K) {
+            const float u = (float)ti / K, y0 = S.mn.y + (float)tj / K, y1 = S.mn.y + (float)e / K;
+            const int seg = segAt((y0 + y1) * 0.5f);
+            vec3 q[4] = {P(f, u, y0, t), P(f, u, y1, t), P(f, u, y1, 0), P(f, u, y0, 0)};
+            for (vec3& p : q) p = deform(S, p, seg);
+            const int cf = s == 1 || ti < W ? f : fn, ci = s == 1 ? ti - 1 : ti < W ? ti : 0, cj = (tj + e) / 2;   // (the drawn side's texel)
+            const vec2 m(RO[cf].x * K + ci + 0.5f, RO[cf].y * K + n.y * K - 1 - cj + 0.5f), uv[4] = {m, m, m, m};
+            o.quad(q, uv, s == 1 ? U : -U, 2);
+          }
+          tj = e;
         }
       }
     }
@@ -661,6 +694,21 @@ Shape boneLegShapeOf(const SkinPartDef& d, int side) {
                {12.0f, 0.42f, 0.42f, legOut(12)}};
   return S;
 }
+// armour over a rib cage: from the lowest ribs up, as broad as the cage at its middle, over the collarbones to sloped
+// shoulders (no waist, no hem over hips that aren't there)
+Shape cageShapeOf(const SkinPartDef& d) {
+  Shape S; S.mn = d.mn; S.mx = d.mx; S.chamfer = 0.5f;
+  S.prof[0] = {{15.f, 0.8f, 0.84f, 0, 0.1f, 0.05f, -0.2f}, {17, 0.9f, 0.92f, 0, 0.25f, 0.1f, -0.2f}, {19.5f, 0.93f, 0.94f, 0, 0.3f, 0.1f, -0.2f},
+               {22, 0.9f, 0.9f, 0, 0.25f, 0.1f, -0.15f}, {23, 1.0f, 0.88f, 0, 0.15f, 0.1f, -0.1f}, {24, 0.62f, 0.76f, 0, 0, 0, -0.1f}};
+  S.slopeY = 22; S.slope0 = 0; S.slope1 = SHOULDER_SLOPE; S.slopeMid = true;
+  return S;
+}
+// a pauldron's cap over the shoulder's knob (the head of the humerus): round over it, open below
+Shape shoulderCapShapeOf(const SkinPartDef& d, int side) {
+  Shape S; S.mn = d.mn; S.mx = d.mx; S.chamfer = 0.5f; S.side = side ? -1.f : 1.f;
+  S.prof[0] = {{21.f, 0.46f, 0.44f, armOut(21)}, {22.3f, 0.62f, 0.6f, armOut(22.3f)}, {23.4f, 0.65f, 0.62f, armOut(23.4f)}, {24.f, 0.46f, 0.46f, 0}};
+  return S;
+}
 // a boot round a bony foot: close round the ankle's bone, down to a sole that takes in the heel and, pushed forward,
 // the toes
 Shape boneBootShapeOf(const SkinPartDef& d, int side) {
@@ -688,12 +736,15 @@ void buildArmourShells(const std::shared_ptr<VoxelTexture>& A, int slot, bool sl
     case 0:   // a helmet: over the head (the skull), its crown closed, open at the neck and where its picture is clear
       pcs.push_back({CP_HEAD, 0, bones ? skullShapeOf(D[0]) : headShapeOf(D[0], false), 0, 8, bones ? 0.75f : 0.85f, true, false, false});
       break;
-    case 1:   // a chestplate: the torso over the shoulders (on bones, the rib cage), a pauldron and a vambrace each arm
-      pcs.push_back({CP_BODY, 1, torsoShapeOf(D[1]), 0, 12, bones ? 0.55f : 0.8f, true, false, true});
+    case 1:   // a chestplate: the torso over the shoulders (on bones: over the rib cage, from its lowest ribs), a pauldron
+              // and a vambrace each arm (on bones: a cap round the shoulder's knob over a brace on the bone)
+      if (bones) pcs.push_back({CP_BODY, 1, cageShapeOf(D[1]), 3, 12, 0.55f, true, false, true});
+      else pcs.push_back({CP_BODY, 1, torsoShapeOf(D[1]), 0, 12, 0.8f, true, false, true});
       for (int s = 0; s < 2; s++) {
         const Shape S = bones ? boneArmShapeOf(D[2 + s], s) : sleeveShapeOf(D[2 + s], s);
         const int up = s ? CP_ARML_U : CP_ARMR_U;
-        pcs.push_back({up, 2 + s, S, 6, 12, bones ? BT : 0.8f, true, false, false});
+        if (bones) { pcs.push_back({up, 2 + s, shoulderCapShapeOf(D[2 + s], s), 9, 12, 0.8f, true, false, false}); pcs.push_back({up, 2 + s, S, 6, 9, BT, false, false, false}); }
+        else pcs.push_back({up, 2 + s, S, 6, 12, 0.8f, true, false, false});
         pcs.push_back({up + 1, 2 + s, S, 2, 6, bones ? BT : 0.7f, false, false, false});
       }
       break;
@@ -717,12 +768,12 @@ void buildArmourShells(const std::shared_ptr<VoxelTexture>& A, int slot, bool sl
     B.k = (float)ARMOUR_K; B.RO = B.RB;
     if (slot == 3) B.capOut = 0.25f;   // (a boot's sole just under the foot, not into the ground)
     LowPolyMesh& m = out.byPart[charPartName(p.cp)];
-    startMesh(m, p.S, P[p.cp], A);
+    if (m.md.verts.empty()) startMesh(m, p.S, P[p.cp], A);   // (a part can take two pieces: a cap over a brace)
     Out o{&m, P[p.cp]};
     B.skin(o, B.RB, p.t, p.j0, p.j1, p.top, p.bot, false);
-    B.rims(o, p.t, p.j0, p.j1, p.top, p.bot, true);
-    if (m.md.verts.empty()) out.byPart.erase(charPartName(p.cp));
+    B.rims(o, p.t, p.j0, p.j1, p.top, p.bot, true); B.edges(o, p.t, p.j0, p.j1);
   }
+  for (auto it = out.byPart.begin(); it != out.byPart.end();) it = it->second.md.verts.empty() ? out.byPart.erase(it) : std::next(it);
 }
 
 void buildBones(const VoxelTexture& T, const std::shared_ptr<VoxelTexture>& TP, const vec3 P[CP_COUNT], bool slim, LowPolyBody& out) {
@@ -739,7 +790,7 @@ void buildBones(const VoxelTexture& T, const std::shared_ptr<VoxelTexture>& TP, 
       if (m.md.verts.empty()) startMesh(m, S, P[cp], TP);
       Out o{&m, P[cp]};
       B.skin(o, B.RO, t, j0, j1, top, false, false);
-      B.rims(o, t, j0, j1, top, false, true);
+      B.rims(o, t, j0, j1, top, false, true); B.edges(o, t, j0, j1);
     };
     for (int i = 0; i < CP_COUNT; i++) out.ovl[i].md.verts.clear();
     rag(CP_HEAD, 0, skullShapeOf(D[0]), 0.55f, 0, 8, true, false);
@@ -947,7 +998,7 @@ void buildLowPolyBody(const SkinImage& s, const BodyShape& shape, LowPolyBody& o
     Out ob{&out.base[CP_BODY], P[CP_BODY]}, oo{&out.ovl[CP_BODY], P[CP_BODY]};
     startMesh(*ob.m, S, P[CP_BODY], T); startMesh(*oo.m, S, P[CP_BODY], T);
     B.skin(ob, B.RB, 0, 0, 12, true, true, true);
-    B.skin(oo, B.RO, SHELL, 0, 12, true, true, false); B.rims(oo, SHELL, 0, 12, true, true);
+    B.skin(oo, B.RO, SHELL, 0, 12, true, true, false); B.rims(oo, SHELL, 0, 12, true, true); B.edges(oo, SHELL, 0, 12);
   }
   // ---- arms, held a little out from the body: a shoulder cap, the upper arm narrowing to the elbow, a forearm that
   // opens into a cuff where the sleeve ends, then a hand: a palm, four fingers curled round what it holds, a thumb
@@ -973,8 +1024,8 @@ void buildLowPolyBody(const SkinImage& s, const BodyShape& shape, LowPolyBody& o
     // halves overlapping by two pixels at the elbow (a bent arm never opens a gap); the outer layer splits there. The
     // lowest row is the fingers'.
     B.skin(ou, B.RB, 0, 4, 12, true, false, true); B.skin(od, B.RB, 0, 1, 8, false, false, true);
-    B.skin(su, B.RO, SHELL, 6, 12, true, false, false); B.rims(su, SHELL, 6, 12, true, false);
-    B.skin(sd, B.RO, SHELL, 1, 6, false, false, false); B.rims(sd, SHELL, 1, 6, false, false);
+    B.skin(su, B.RO, SHELL, 6, 12, true, false, false); B.rims(su, SHELL, 6, 12, true, false); B.edges(su, SHELL, 6, 12);
+    B.skin(sd, B.RO, SHELL, 1, 6, false, false, false); B.rims(sd, SHELL, 1, 6, false, false); B.edges(sd, SHELL, 1, 6);
     auto hand = [&](Out& o) {
       const int nz = B.n.z, fo = side ? 1 : 0;   // (fo: the face on the back of the hand)
       const float sg = S.side, k = B.n.x / 4.f, xc = (d.mn.x + d.mx.x) * 0.5f + sg * out_(12.8f);
@@ -1006,7 +1057,7 @@ void buildLowPolyBody(const SkinImage& s, const BodyShape& shape, LowPolyBody& o
       Out oa{&out.arm, vec3(ax, 12, 0)};
       startMesh(out.arm, S, oa.pivot, T);
       B.skin(oa, B.RB, 0, 1, 12, true, false, true);
-      B.skin(oa, B.RO, SHELL, 1, 12, true, false, false); B.rims(oa, SHELL, 1, 12, true, false);
+      B.skin(oa, B.RO, SHELL, 1, 12, true, false, false); B.rims(oa, SHELL, 1, 12, true, false); B.edges(oa, SHELL, 1, 12);
       hand(oa);
     }
   }
@@ -1036,8 +1087,8 @@ void buildLowPolyBody(const SkinImage& s, const BodyShape& shape, LowPolyBody& o
     Out ou{&out.base[up], P[up]}, od{&out.base[dn], P[dn]}, su{&out.ovl[up], P[up]}, sd{&out.ovl[dn], P[dn]};
     for (Out* o : {&ou, &od, &su, &sd}) startMesh(*o->m, S, o->pivot, T);
     B.skin(ou, B.RB, 0, 4, 12, true, false, true); B.skin(od, B.RB, 0, 0, 8, false, true, true);
-    B.skin(su, B.RO, SHELL, 6, 12, true, false, false); B.rims(su, SHELL, 6, 12, true, false);
-    B.skin(sd, B.RO, SHELL, 0, 6, false, true, false); B.rims(sd, SHELL, 0, 6, false, true);
+    B.skin(su, B.RO, SHELL, 6, 12, true, false, false); B.rims(su, SHELL, 6, 12, true, false); B.edges(su, SHELL, 6, 12);
+    B.skin(sd, B.RO, SHELL, 0, 6, false, true, false); B.rims(sd, SHELL, 0, 6, false, true); B.edges(sd, SHELL, 0, 6);
     if (boot) {   // a sole under it, and a tall boot's top turned down
       B.band(od, 0, 0.7f, 0.32f, 1, 0, 0);
       if (boot >= 3) B.band(od, (float)boot - 1.3f, (float)boot + 0.15f, 0.5f, 1, boot - 1, 3);
@@ -1045,9 +1096,84 @@ void buildLowPolyBody(const SkinImage& s, const BodyShape& shape, LowPolyBody& o
   }
 }
 
-size_t LowPolyArmour::tris() const { size_t n = 0; for (auto& [p, m] : byPart) n += m.tris(); return n; }
+size_t LowPolyArmour::tris() const { size_t n = 0; for (auto& [p, m] : byPart) n += m.tris(); for (auto& [p, m] : extras) n += m.tris(); return n; }
 
-std::shared_ptr<VoxelTexture> armourPicture(const std::vector<WornArmourGrid>& grids, bool slim) {
+// a picture's small noise calmed: each texel that is near the middle colour of the drawn texels round it takes that
+// colour (the shading a set baked into its little cubes, flattened onto one plane, read as a busy pattern); edges,
+// trims and slits, far from it, stay as they are
+static void calmPicture(VoxelTexture& T) {
+  const float P[4] = {2, 40, 100, 2};   // (the median's radius, how near in lightness and in colour a texel must be to take it, passes)
+  const int R = (int)P[0];
+  auto lum = [](const u8* p) { return 0.3f * p[0] + 0.59f * p[1] + 0.11f * p[2]; };
+  {   // small dark blotches (a set's black seams, the dark layer under its plates showing between them) among the metal: a
+      // shadow of the metal round them instead; a dark area as big as the metal round it is the design, and stays
+    const std::vector<u8> src = T.px;
+    for (int y = 0; y < T.h; y++) for (int x = 0; x < T.w; x++) {
+      const u8* c = &src[((size_t)y * T.w + x) * 4];
+      if (c[3] < 128 || lum(c) >= 45) continue;
+      u8 ch[3][49]; int n = 0, all = 0;
+      for (int dy = -3; dy <= 3; dy++) for (int dx = -3; dx <= 3; dx++) {
+        const int xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= T.w || yy >= T.h) continue;
+        const u8* q = &src[((size_t)yy * T.w + xx) * 4];
+        if (q[3] < 128) continue;
+        all++;
+        if (lum(q) < 45) continue;
+        for (int k = 0; k < 3; k++) ch[k][n] = q[k];
+        n++;
+      }
+      if (all < 25 || n * 10 < all * 3) continue;   // (at least three tenths of the 7 x 7 round it the metal)
+      u8* o = &T.px[((size_t)y * T.w + x) * 4];
+      for (int k = 0; k < 3; k++) { std::nth_element(ch[k], ch[k] + n / 2, ch[k] + n); o[k] = (u8)(ch[k][n / 2] * 0.55f); }
+    }
+  }
+  for (int pass = 0; pass < (int)P[3]; pass++) {
+    const std::vector<u8> src = T.px;
+    for (int y = 0; y < T.h; y++) for (int x = 0; x < T.w; x++) {
+      const u8* c = &src[((size_t)y * T.w + x) * 4];
+      if (c[3] < 128) continue;
+      u8 ch[3][25]; int n = 0;
+      for (int dy = -R; dy <= R; dy++) for (int dx = -R; dx <= R; dx++) {
+        const int xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= T.w || yy >= T.h) continue;
+        const u8* q = &src[((size_t)yy * T.w + xx) * 4];
+        if (q[3] < 128) continue;
+        for (int k = 0; k < 3; k++) ch[k][n] = q[k];
+        n++;
+      }
+      if (n * 2 < (2 * R + 1) * (2 * R + 1)) continue;
+      u8 med[3];
+      for (int k = 0; k < 3; k++) { std::nth_element(ch[k], ch[k] + n / 2, ch[k] + n); med[k] = ch[k][n / 2]; }
+      if (std::fabs(lum(c) - lum(med)) >= P[1] || std::abs(c[0] - med[0]) + std::abs(c[1] - med[1]) + std::abs(c[2] - med[2]) >= P[2]) continue;
+      u8* o = &T.px[((size_t)y * T.w + x) * 4];
+      o[0] = med[0]; o[1] = med[1]; o[2] = med[2];
+    }
+  }
+}
+
+// the boxes of a 3D set that stand off the body (armor3dExtras), each a plain box painted from the set's own picture; on
+// bones those on a limb are drawn in toward the bone
+static void buildArmourExtras(const std::vector<Armor3dBox>& boxes, const std::shared_ptr<VoxelTexture>& pic, bool bones, LowPolyArmour& out) {
+  std::map<std::string, std::vector<const Armor3dBox*>> byPart;
+  for (const Armor3dBox& b : boxes) byPart[b.part].push_back(&b);
+  for (auto& [part, list] : byPart) {
+    const bool limb = part != "head" && part != "body";
+    auto at = [&](vec3 p) { return bones && limb ? vec3(p.x * 0.6f, p.y, p.z * 0.6f) : p; };
+    vec3 lo(1e9f);
+    for (auto* b : list) for (auto& c : b->c) lo = glm::min(lo, at(c));
+    LowPolyMesh& m = out.extras[part];
+    m.md.verts.clear(); m.md.tex = pic; m.voxel = 1.f / 64.f; m.origin = lo - vec3(1);
+    Out o{&m, vec3(0)};
+    for (auto* b : list) for (const auto& f : b->face) {
+      vec3 q[4]; vec3 c(0);
+      for (int k = 0; k < 4; k++) { q[k] = at(f.p[k]); c += q[k] * 0.25f; }
+      o.quad(q, f.uv, c - at(b->mid));
+    }
+    if (m.md.verts.empty()) out.extras.erase(part);
+  }
+}
+
+std::shared_ptr<VoxelTexture> armourPicture(const std::vector<WornArmourGrid>& grids, bool slim, bool calm) {
   const int K = ARMOUR_K;
   auto T = std::make_shared<VoxelTexture>();
   T->w = 64 * K; T->h = 64 * K; T->px.assign((size_t)T->w * T->h * 4, 0);
@@ -1064,15 +1190,21 @@ std::shared_ptr<VoxelTexture> armourPicture(const std::vector<WornArmourGrid>& g
     const vec3 mn = d.mn, mx = d.mx, n = vec3(d.sz);
     // the first armour voxel met coming in toward a point of the box from just over 2 px out (its parts that stand off
     // further, a horn or a crest, are left out: the piece is a shell that follows the body)
+    // (past a near-black voxel, a set's seam or the dark under its plates, to the plate behind it when there is one: flat
+    //  on the shell, those read as black blotches; with nothing behind, the dark is kept)
     auto colourAt = [&](vec3 p, vec3 out) -> u32 {
+      u32 dark = 0;
       for (float s = 2.2f; s >= -0.4f; s -= 0.25f) {
         const vec3 q = p + out * s;
         for (auto& [W, pv] : mine) {
           const vec3 g = (q - pv - W->lo) * (float)CHAR_VPP;
-          if (u32 c = W->g.at((int)std::floor(g.x), (int)std::floor(g.y), (int)std::floor(g.z))) return c;
+          if (u32 c = W->g.at((int)std::floor(g.x), (int)std::floor(g.y), (int)std::floor(g.z))) {
+            if (!calm || 0.3f * (c & 255) + 0.59f * ((c >> 8) & 255) + 0.11f * ((c >> 16) & 255) >= 40) return c;
+            if (!dark) dark = c;
+          }
         }
       }
-      return 0;
+      return dark;
     };
     for (int f = 0; f < 6; f++) for (int ty = 0; ty < R[f].h * K; ty++) for (int tx = 0; tx < R[f].w * K; tx++) {
       const float u = (tx + 0.5f) / K, r = (ty + 0.5f) / K;   // (columns from the face's left as seen, rows from its top)
@@ -1091,15 +1223,25 @@ std::shared_ptr<VoxelTexture> armourPicture(const std::vector<WornArmourGrid>& g
       t[0] = (u8)(c & 255); t[1] = (u8)((c >> 8) & 255); t[2] = (u8)((c >> 16) & 255); t[3] = 255;
     }
   }
+  if (calm) calmPicture(*T);
   return T;
 }
 
 void lowPolyArmour(const std::string& itemKey, const std::string& dyeTrim, int slot, bool slim, int fit, const TileSet& ts, LowPolyArmour& out, WornArmourInfo* info) {
-  out.byPart.clear();
+  out.byPart.clear(); out.extras.clear();
   std::vector<WornArmourGrid> grids;
-  wornArmourGrids(itemKey, dyeTrim, slot, slim, ts, grids, info);
+  WornArmourInfo inf;
+  wornArmourGrids(itemKey, dyeTrim, slot, slim, ts, grids, &inf);
+  if (info) *info = inf;
   out.tex = armourPicture(grids, slim);
   buildArmourShells(out.tex, slot, slim, fit == ARMOR_BONES, out);
+  // a 3D set's crowns, horns, wings, spikes, crests and capes: its own boxes, standing off the shells (a mixed piece's
+  // cells colour its shells; its extras would be the set's own colours, so it has none)
+  if (inf.set3d && !inf.mixed) {
+    auto pic = std::make_shared<VoxelTexture>();
+    std::vector<Armor3dBox> boxes;
+    if (armor3dExtras(inf.mat, slot, slim ? 3.f : 4.f, inf.tint3d, ARMOUR_EXTRA_REACH, boxes, *pic)) buildArmourExtras(boxes, pic, fit == ARMOR_BONES, out);
+  }
 }
 
 void lowPolyArm(const SkinImage& skin, VoxelMeshData& md, VoxelFrame& frame) {

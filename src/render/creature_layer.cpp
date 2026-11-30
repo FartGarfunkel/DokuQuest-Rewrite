@@ -506,7 +506,11 @@ bool drawSharedBodyOnRig(const std::string& modelKey, const RigModel& RM, const 
     if (cp == CP_HEAD) pm = glm::scale(glm::translate(pm, vec3(0, M.headDrop, 0)), vec3(M.headScale));
     partAt[cp] = pm; on[cp] = true;
     if (M.base[cp].ready()) VR.draw(M.base[cp].gl, pm * M.base[cp].local(), L, tint);
-    if (M.ovl[cp].ready() && !(armour && !armour[cp == CP_HEAD ? 0 : 1].empty() && cp <= CP_ARML_D)) VR.draw(M.ovl[cp].gl, pm * M.ovl[cp].local(), L, tint);
+    // (its outer layer under what it wears: a helmet over the head, a chestplate over the torso and arms, leggings over the
+    //  legs, boots over the shins too)
+    const bool under = armour && (cp == CP_HEAD ? !armour[0].empty() : cp <= CP_ARML_D ? !armour[1].empty()
+                                 : cp == CP_LEGR_U || cp == CP_LEGL_U ? !armour[2].empty() : !armour[2].empty() || !armour[3].empty());
+    if (M.ovl[cp].ready() && !under) VR.draw(M.ovl[cp].gl, pm * M.ovl[cp].local(), L, tint);
   }
   if (armour) for (int slot = 0; slot < 4; slot++) {   // what it wore, still on it (fitted to it: a skeleton's to its bones)
     if (armour[slot].empty() || !reg().item(armour[slot])) continue;

@@ -77,9 +77,23 @@ u32 boxTexel(const Set& S, const Cube& C, int f, float s, float t) {
   return voxRGBA(q[0], q[1], q[2]);
 }
 
+// hue (0..6), saturation and value of a colour 0..255, and back
+vec3 toHsv(vec3 c) {
+  const float mx = std::max({c.r, c.g, c.b}), mn = std::min({c.r, c.g, c.b}), d = mx - mn;
+  float h = 0;
+  if (d > 1e-3f) h = mx == c.r ? std::fmod((c.g - c.b) / d + 6.f, 6.f) : mx == c.g ? (c.b - c.r) / d + 2 : (c.r - c.g) / d + 4;
+  return vec3(h, mx > 0 ? d / mx : 0.f, mx);
+}
+vec3 fromHsv(vec3 h) {
+  const float c = h.z * h.y, x = c * (1 - std::fabs(std::fmod(h.x, 2.f) - 1)), m = h.z - c;
+  vec3 o = h.x < 1 ? vec3(c, x, 0) : h.x < 2 ? vec3(x, c, 0) : h.x < 3 ? vec3(0, c, x) : h.x < 4 ? vec3(0, x, c) : h.x < 5 ? vec3(x, 0, c) : vec3(c, 0, x);
+  return o + vec3(m);
+}
 // the piece's own colour (its icon's) over the set: its grey metal turned to it, light and shade kept; coloured parts (cloth,
-// trims) pulled part way toward it so the whole reads as the item in your bag; the darkest lines kept
-u32 recolour(u32 c, vec3 tint, float meanGrey) {
+// trims) take the metal's own hue at their own strength and lightness, so the whole reads as the item in your bag (a grey
+// metal leaves them their own colours; mixed half and half with a pale metal a red hood went a dull mauve); the darkest
+// lines kept
+u32 recolour(u32 c, vec3 tint, float meanGrey, bool leather) {   // (leather: its dye goes into all of it, half over its own colours)
   if (tint.x < 0) return c;
   const int r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255, mx = std::max({r, g, b}), mn = std::min({r, g, b});
   const float lum = 0.3f * r + 0.59f * g + 0.11f * b;
@@ -87,8 +101,45 @@ u32 recolour(u32 c, vec3 tint, float meanGrey) {
   const float k = std::clamp(lum / std::max(meanGrey, 1.f), 0.3f, 1.6f);
   const vec3 t = glm::min(tint * k, vec3(255));
   const bool grey = !(mx > 24 && (mx - mn) > mx * 0.22f);
-  const vec3 o = grey ? t : glm::mix(vec3(r, g, b), t, 0.5f);
+  vec3 o = t;
+  if (!grey) {
+    const vec3 th = toHsv(tint), ch = toHsv(vec3(r, g, b));
+    o = leather ? glm::mix(vec3(r, g, b), t, 0.5f) : th.y < 0.15f ? vec3(r, g, b) : fromHsv(vec3(th.x, std::max(ch.y, 0.35f), ch.z));
+  }
   return voxRGBA((int)o.r, (int)o.g, (int)o.b);
+}
+
+// the set's root piece a bone hangs from ("armorHead", "armorBody" ...; "" none), the slot that piece is worn in
+std::string rootOf(const Set& S, const Bone& b) {
+  const Bone* c = &b;
+  for (int guard = 0; c && guard < 32; guard++) {
+    const std::string& n = c->name;
+    if (n == "armorHead" || n == "armorBody" || n == "armorCape" || n == "armorRightArm" || n == "armorLeftArm" || n == "armorRightLeg" || n == "armorLeftLeg" ||
+        n == "armorRightLegCloth" || n == "armorLeftLegCloth" || n == "armorRightBoot" || n == "armorLeftBoot") return n;
+    const Bone* p = nullptr; for (auto& x : S.bones) if (x.name == c->parent) { p = &x; break; }
+    c = p;
+  }
+  return "";
+}
+int slotOfRoot(const std::string& r) {
+  if (r == "armorHead") return 0;
+  if (r == "armorBody" || r == "armorCape" || r == "armorRightArm" || r == "armorLeftArm") return 1;
+  if (r == "armorRightBoot" || r == "armorLeftBoot") return 3;
+  return r.empty() ? -1 : 2;
+}
+// a bone's whole transform (its own rotation and its parents')
+mat4 boneMatrix(const Set& S, const Bone& b) {
+  std::vector<const Bone*> chain;
+  const Bone* c = &b;
+  for (int guard = 0; c && guard < 32; guard++) { chain.push_back(c); const Bone* p = nullptr; for (auto& x : S.bones) if (x.name == c->parent) { p = &x; break; } c = p; }
+  mat4 m(1);
+  for (auto i = chain.rbegin(); i != chain.rend(); ++i) if ((*i)->rot != vec3(0)) m = m * rotAbout((*i)->pivot, (*i)->rot);
+  return m;
+}
+float setMeanGrey(const Set& S) {   // (the grey's own mean: the recolour keeps the set's light and dark)
+  float sum = 0; int n = 0;
+  for (size_t i = 0; i + 3 < S.rgba.size(); i += 4) { const u8* q = &S.rgba[i]; if (q[3] < 128) continue; sum += 0.3f * q[0] + 0.59f * q[1] + 0.11f * q[2]; n++; }
+  return n ? sum / n : 128.f;
 }
 
 bool readSet(const PackFS& P, const std::string& name, Set& S) {
@@ -194,7 +245,7 @@ std::map<std::string, Armor3dPart> armor3dSlot(const std::string& mat, int slot,
         if (!col) continue;
         // a helmet's black (the visor's slits, eye holes): open, the face shows through
         if (slot == 0) { const int r0 = col & 255, g0 = (col >> 8) & 255, b0 = (col >> 16) & 255; if (0.3f * r0 + 0.59f * g0 + 0.11f * b0 < 34) continue; }
-        col = recolour(col, tint, meanGrey);
+        col = recolour(col, tint, meanGrey, mat == "leather");
         vec3 q = vec3(M2 * vec4(p, 1));
         q.x = -q.x;   // (the set's right is -x; ours +x)
         // which of our parts, and its pivot
@@ -225,6 +276,99 @@ std::map<std::string, Armor3dPart> armor3dSlot(const std::string& mat, int slot,
     out[part] = std::move(P);
   }
   return out;
+}
+
+bool armor3dExtras(const std::string& mat, int slot, float armW, vec3 tint, float reach, std::vector<Armor3dBox>& out, VoxelTexture& pic) {
+  out.clear();
+  auto it = g_sets.find(mat);
+  if (it == g_sets.end() || !metalOf(mat)) return false;
+  const Set& S = it->second;
+  const float meanGrey = setMeanGrey(S), ax = 4 + armW / 2;
+  // the picture, recoloured as the voxels are, its black slits open (no bigger than a plane's place in it can reach)
+  const int sh = std::max(1, (std::max(S.w, S.h) + 127) / 128);
+  pic.w = S.w / sh; pic.h = S.h / sh; pic.px.assign((size_t)pic.w * pic.h * 4, 0);
+  for (int y = 0; y < pic.h; y++) for (int x = 0; x < pic.w; x++) {
+    const u8* q = S.rgba.data() + ((size_t)(y * sh) * S.w + x * sh) * 4;
+    if (q[3] < 128) continue;
+    if (slot == 0 && 0.3f * q[0] + 0.59f * q[1] + 0.11f * q[2] < 34) continue;
+    const u32 c = recolour(voxRGBA(q[0], q[1], q[2]), tint, meanGrey, mat == "leather");
+    u8* o = pic.px.data() + ((size_t)y * pic.w + x) * 4;
+    o[0] = (u8)(c & 255); o[1] = (u8)((c >> 8) & 255); o[2] = (u8)((c >> 16) & 255); o[3] = 255;
+  }
+  const float kx = (float)pic.w / S.texW, ky = (float)pic.h / S.texH;
+  for (const Bone& b : S.bones) {
+    const std::string root = rootOf(S, b);
+    if (slotOfRoot(root) != slot || b.cubes.empty()) continue;
+    const mat4 BM = boneMatrix(S, b);
+    const bool right = root.find("Right") != std::string::npos, arm = root.find("Arm") != std::string::npos;
+    for (const Cube& C : b.cubes) {
+      const mat4 M2 = C.hasRot ? BM * rotAbout(C.pivot, C.rot) : BM;
+      const vec3 lo = C.o - vec3(C.inflate), hi = C.o + C.sz + vec3(C.inflate);
+      vec3 q[8];
+      for (int i = 0; i < 8; i++) { q[i] = vec3(M2 * vec4(i & 1 ? hi.x : lo.x, i & 2 ? hi.y : lo.y, i & 4 ? hi.z : lo.z, 1)); q[i].x = -q[i].x; }   // (the set's right is -x)
+      vec3 mid(0); for (auto& p : q) mid += p * 0.125f;
+      // which of our parts, its pivot, and the part's own box (skin px from the pivot)
+      Armor3dBox B; vec3 pv(0), bl(0), bh(0);
+      const float sx2 = right ? 1.f : -1.f;
+      if (root == "armorHead") { B.part = "head"; pv = vec3(0, 24, 0); bl = vec3(-4, 0, -4); bh = vec3(4, 8, 4); }
+      else if (root == "armorBody" || root == "armorCape") { B.part = "body"; pv = vec3(0, 12, 0); bl = vec3(-4, 0, -2); bh = vec3(4, 12, 2); }
+      else if (arm) {
+        for (auto& p : q) p.x -= sx2 * (6 - ax);
+        mid.x -= sx2 * (6 - ax);
+        if (mid.y < 14.5f) continue;   // (the hand is bare)
+        const bool up = mid.y >= 18;
+        B.part = std::string(right ? "armR" : "armL") + (up ? "_u" : "_d"); pv = vec3(sx2 * ax, up ? 22 : 18, 0);
+        bl = vec3(-armW / 2, up ? -4 : -6, -2); bh = vec3(armW / 2, up ? 2 : 0, 2);
+      } else {
+        const bool up = mid.y >= 6 && slot != 3;
+        B.part = std::string(right ? "legR" : "legL") + (up ? "_u" : "_d"); pv = vec3(sx2 * 2, up ? 12 : 6, 0);
+        bl = vec3(-2, -6, -2); bh = vec3(2, 0, 2);
+      }
+      // only what stands off the part further than the armour's shell follows it
+      float off = 0;
+      for (auto& p : q) { const vec3 l = p - pv; off = std::max({off, bl.x - l.x, l.x - bh.x, bl.y - l.y, l.y - bh.y, bl.z - l.z, l.z - bh.z}); }
+      if (off < reach) continue;
+      for (int i = 0; i < 8; i++) B.c[i] = q[i] - pv;
+      // each face: its corners (as the voxels read the box: s along, t down its picture) and their places in the picture
+      for (int f = 0; f < 6; f++) {
+        static const int AX[6] = {0, 0, 1, 1, 2, 2};
+        const int fixedAxis = AX[f], fixedBit = f == 1 || f == 2 || f == 5 ? 1 : 0;   // (-x +x top bottom front back)
+        const int a1 = fixedAxis == 0 ? 1 : 0, a2 = fixedAxis == 2 ? 1 : 2;
+        static const int CYC[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+        int ff = f; bool mir = C.mirror;
+        if (mir) { if (ff == 0) ff = 1; else if (ff == 1) ff = 0; }
+        const float w = C.sz.x, h = C.sz.y, d = C.sz.z, u = C.uv.x, v = C.uv.y;
+        float x0, y0, fw, fh;
+        switch (ff) {
+          case 0: x0 = u; y0 = v + d; fw = d; fh = h; break;
+          case 1: x0 = u + d + w; y0 = v + d; fw = d; fh = h; break;
+          case 2: x0 = u + d; y0 = v; fw = w; fh = d; break;
+          case 3: x0 = u + d + w; y0 = v; fw = w; fh = d; break;
+          case 4: x0 = u + d; y0 = v + d; fw = w; fh = h; break;
+          default: x0 = u + 2 * d + w; y0 = v + d; fw = w; fh = h; break;
+        }
+        for (int k = 0; k < 4; k++) {
+          int bit[3]; bit[fixedAxis] = fixedBit; bit[a1] = CYC[k][0]; bit[a2] = CYC[k][1];
+          const float sx = (float)bit[0], sy = (float)bit[1], sz = (float)bit[2];
+          float s, t;
+          switch (f) {
+            case 0: s = 1 - sz; t = 1 - sy; break;
+            case 1: s = sz; t = 1 - sy; break;
+            case 2: s = sx; t = 1 - sz; break;
+            case 3: s = sx; t = sz; break;
+            case 4: s = sx; t = 1 - sy; break;
+            default: s = 1 - sx; t = 1 - sy; break;
+          }
+          if (mir) s = 1 - s;
+          B.face[f].p[k] = B.c[bit[0] | bit[1] << 1 | bit[2] << 2];
+          B.face[f].uv[k] = vec2((x0 + s * fw) * kx, (y0 + t * fh) * ky);
+        }
+      }
+      B.mid = mid - pv;
+      out.push_back(B);
+    }
+  }
+  return !out.empty();
 }
 
 } // namespace dq
