@@ -64,6 +64,7 @@ public:
   void each(const std::function<bool(const RigPart&)>& which, const std::function<void(Part&)>& fn);
   u32 meanOf(const std::string& name, u32 fallback) const;   // a part's mean colour (it may be hidden or absent)
   bool isShaped(int part) const;                              // shaped already (part() was called for it)
+  float calm = 0;   // each part's picture eased this far toward its mean colour (a busy pattern calmed); set before shaping
   struct Impl; std::unique_ptr<Impl> I;
 };
 
@@ -77,7 +78,9 @@ inline u32 glowCol(u32 c) { return (c & 0xFFFFFFu) | (u32)VOXEL_GLOW << 24; }   
 // model keyed "<name>_..." (looks that are models of their own: horse_black, cat_black); babyHead / babyLegs: a baby's
 // head this much bigger and its legs this much shorter (0: a baby is the grown model, smaller: LowPolyCreature::baby)
 // rig: only models of this rig (null: any; an imported body of another rig keeps its voxels)
-struct Species { const char* name; size_t budget; void (*shape)(Build&); bool prefix = false; float babyHead = 0, babyLegs = 0; const char* rig = nullptr; };
+// baby: a baby's proportions of its own (per part, as LowPolyCreature::baby; for a rig babyHead / babyLegs do not fit: a dragon)
+struct Species { const char* name; size_t budget; void (*shape)(Build&); bool prefix = false; float babyHead = 0, babyLegs = 0; const char* rig = nullptr;
+                 void (*baby)(const RigModel&, std::vector<mat4>&) = nullptr; };
 void farmSpecies(std::vector<Species>& out);   // assets/creature_lowpoly_farm.cpp: pig, cow, sheep, chicken
 void quadSpecies(std::vector<Species>& out);   // assets/creature_lowpoly_quads.cpp: every other four-legged animal
 void dragonSpecies(std::vector<Species>& out); // assets/creature_lowpoly_dragons.cpp: the dragons and drakes of every element

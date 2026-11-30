@@ -43,6 +43,18 @@ u32 darkest(const Part& P) { return bestCol(P, [](u32 c) { return -lumOf(c); });
 u32 vividest(const Part& P) { return bestCol(P, vividOf); }
 // down a part's side picture (t 0 its top, 1 its bottom): a horn's gradient
 u32 sideAt(const Part& P, float t) { return P.colour(0, 0.5f, t); }
+// on face f (0 +x, 1 -x, 2 top, 3 bottom, 4 back, 5 front) at a point of the part's box
+u32 colAt3(const Part& P, int f, vec3 p) {
+  const vec3 q = glm::clamp((p - P.mn) / glm::max(P.mx - P.mn, vec3(1e-3f)), vec3(0.02f), vec3(0.98f));
+  switch (f) {
+    case 0: return P.colour(0, 1 - q.z, 1 - q.y);
+    case 1: return P.colour(1, q.z, 1 - q.y);
+    case 2: return P.colour(2, q.x, q.z);
+    case 3: return P.colour(3, 1 - q.x, q.z);
+    case 4: return P.colour(4, q.x, 1 - q.y);
+    default: return P.colour(5, 1 - q.x, 1 - q.y);
+  }
+}
 
 // the creature's look: its element, and the colour its glowing pieces take (0: none glow but its eyes)
 struct Look { int el = ENDER; u32 glow = 0; };
@@ -104,27 +116,29 @@ Loft segment(float f, float b, float top, float bev, float dome0, float dome1) {
 }
 
 // ------------------------------------------------------------------ the body
+// One torso: the body's loft over the whole of the chest, the waist and the haunches (the chest, haunch and belly parts
+// are shaped as nothing of their own, so there is one surface and no seam where their boxes met; its underside is
+// painted from the belly's picture as the body's is). Deep and rounded at the chest, rising at the front to the neck,
+// slimmer and tucked up at the waist, wide over the hind legs, rising again into the tail.
 void shapeTorso(Build& B) {
-  if (Part* P = B.part("body")) {   // the middle: a slimmer waist between the chest and the haunches, which hide its ends
-    Loft L; L.bevU = 3.0f; L.bevV = 2.8f; L.round = 1; L.puff = 0.3f; L.dome[0] = L.dome[1] = 0.6f;
-    L.keys = {{0, 0.8f, 0.85f}, {0.32f, 0.96f, 1}, {0.5f, 0.86f, 0.93f, 0, -0.3f, 0.9f, 0.9f}, {0.7f, 0.96f, 1}, {1, 0.8f, 0.85f}};
-    P->loft(L);
-  }
-  if (Part* P = B.part("chest")) {   // deep, rounded, rising at the front to the neck, narrowing under to the keel
-    Loft L; L.bevU = 3.6f; L.bevV = 3.4f; L.round = 1; L.puff = 0.35f; L.dome[0] = 1.6f; L.dome[1] = 1.0f;
-    L.keys = {{0, 0.6f, 0.64f, 0, 1.3f, 0.85f, 0.7f}, {0.3f, 0.95f, 1, 0, 0.2f, 0.9f, 0.8f}, {0.62f, 1, 1, 0, 0, 0.9f, 0.78f}, {1, 0.8f, 0.84f, 0, 0.1f, 0.9f, 0.85f}};
-    P->loft(L);
-  }
-  if (Part* P = B.part("haunch")) {   // the hips: widest over the thighs, tapering back and up into the tail
-    Loft L; L.bevU = 3.2f; L.bevV = 3.0f; L.round = 1; L.puff = 0.3f; L.dome[0] = 0.9f; L.dome[1] = 1.2f;
-    L.keys = {{0, 0.8f, 0.84f}, {0.45f, 1, 1, 0, 0, 0.86f, 0.82f}, {0.8f, 0.88f, 0.9f, 0, 0.35f, 0.85f, 0.8f}, {1, 0.6f, 0.64f, 0, 1.1f, 0.85f, 0.8f}};
-    P->loft(L);
-  }
-  if (Part* P = B.part("belly")) {   // the plated underside
-    Loft L; L.bevU = 2.2f; L.bevV = 1.0f; L.round = 1; L.dome[0] = L.dome[1] = 0.4f;
-    L.keys = {{0, 0.72f, 0.6f, 0, 0.35f}, {0.22f, 1, 1, 0, 0, 1, 0.88f}, {0.78f, 1, 1, 0, 0, 1, 0.88f}, {1, 0.72f, 0.6f, 0, 0.35f}};
-    P->loft(L);
-  }
+  Part* P = B.part("body");
+  Part* C = B.part("chest");
+  Part* H = B.part("haunch");
+  B.part("belly");
+  if (!P) return;
+  vec3 lo = P->mn, hi = P->mx;
+  for (const Part* q : {C, H}) if (q) { lo = glm::min(lo, q->mn); hi = glm::max(hi, q->mx); }
+  lo.z -= 0.6f; hi.z += 0.5f;
+  Loft L; L.ownBox = true; L.mn = lo; L.mx = hi;
+  L.bevU = 3.6f; L.bevV = 3.4f; L.round = 1; L.puff = 0.3f; L.dome[0] = 1.2f; L.dome[1] = 0.6f;
+  const float hx = (hi.x - lo.x) * 0.5f, hy = (hi.y - lo.y) * 0.5f, cy = (hi.y + lo.y) * 0.5f, len = hi.z - lo.z;
+  // (z, half width, half height, middle's height, the back's and the belly's width) along it, from the neck to the tail
+  struct Sec { float z, w, h, y, top, bot; };
+  const Sec S[] = {{-17.6f, 4.4f, 4.1f, 2.6f, 0.85f, 0.7f}, {-14, 7.4f, 6.6f, 0.9f, 0.88f, 0.76f}, {-9, 8.7f, 7.45f, 0.35f, 0.88f, 0.78f}, {-4, 7.9f, 6.9f, 0.6f, 0.88f, 0.84f},
+                   {0, 6.4f, 6.0f, 1.0f, 0.9f, 0.88f}, {4.5f, 7.1f, 6.3f, 0.85f, 0.88f, 0.86f}, {8.5f, 7.8f, 6.6f, 0.7f, 0.86f, 0.82f}, {12.6f, 5.6f, 4.6f, 1.4f, 0.85f, 0.8f},
+                   {14.2f, 3.6f, 3.4f, 2.0f, 0.85f, 0.8f}};
+  for (const Sec& s : S) L.keys.push_back({clampv((s.z - lo.z) / len, 0.f, 1.f), s.w / hx, s.h / hy, 0, s.y - cy, s.top, s.bot});
+  P->loft(L);
   if (Part* P = B.part("keel")) {   // the breastbone: a ridge under the chest
     Loft L; L.bevU = 1.3f; L.bevV = 1.3f; L.round = 0.7f; L.dome[0] = L.dome[1] = 0.6f;
     L.keys = {{0, 0.55f, 0.5f, 0, 0.9f, 1, 0.35f}, {0.4f, 1, 1, 0, 0, 1, 0.3f}, {1, 0.45f, 0.4f, 0, 1.1f, 1, 0.3f}};
@@ -136,10 +150,14 @@ void shapeTorso(Build& B) {
 void shapeHead(Build& B, const Look& K) {
   if (Part* P = B.part("neck1")) P->loft(segment(0.86f, 1.0f, 0.84f, 2.4f, 1.0f, 0.5f));
   if (Part* P = B.part("neck2")) P->loft(segment(0.86f, 1.0f, 0.84f, 2.1f, 1.0f, 1.0f));
-  if (Part* P = B.part("head")) {   // a skull narrowing to the snout, a ridge over the eyes, rounded at the back
-    Loft L; L.bevU = 2.2f; L.bevV = 2.0f; L.round = 1; L.dome[1] = 0.8f;
-    L.keys = {{0, 0.6f, 0.72f, 0, -0.5f, 0.8f, 0.95f}, {0.47f, 0.86f, 0.95f, 0, 0, 0.8f, 1}, {0.8f, 1, 1, 0, 0, 0.82f, 1}, {1, 0.9f, 0.92f, 0, 0, 0.85f, 1}};
+  if (Part* P = B.part("head")) {   // a domed skull narrowing to the snout, rounded at the back, cheekbones under the eyes
+    Loft L; L.bevU = 2.6f; L.bevV = 2.4f; L.round = 1; L.dome[1] = 0.9f;
+    L.keys = {{0, 0.62f, 0.74f, 0, -0.4f, 0.72f, 0.9f}, {0.47f, 0.84f, 0.95f, 0, 0, 0.7f, 0.96f}, {0.8f, 0.98f, 1, 0, 0, 0.72f, 1}, {1, 0.88f, 0.9f, 0, 0, 0.75f, 1}};
     P->loft(L);
+    const u32 cheek = shadeCol(P->colour(0, 0.5f, 0.6f), 0.94f);
+    for (float s : {-1.f, 1.f})   // a cheekbone: a ridge from under the eye back to the jaw's hinge
+      tubeOf(*P, {{{s * 4.0f, -0.5f, -6.4f}, 0.55f, 0.35f, cheek}, {{s * 4.95f, -0.85f, -3.6f}, 0.75f, 0.55f, cheek}, {{s * 5.0f, -1.25f, -0.9f}, 0.65f, 0.5f, cheek},
+                  {{s * 4.5f, -1.5f, 0.6f}, 0.3f, 0.3f, cheek}}, vec3(0, 1, 0), 4, true, true);
     if (K.el == BOG) {   // weed hanging from a bog dragon's jowls
       const u32 c = darkest(*P), c2 = mixCol(c, P->mean(), 0.5f);
       for (float s : {-1.f, 1.f}) for (int i = 0; i < 2; i++) {
@@ -153,14 +171,15 @@ void shapeHead(Build& B, const Look& K) {
     L.keys = {{0, 0.35f, 0.4f, 0.4f, -1.5f}, {0.22f, 1, 1, 0, -0.55f}, {0.5f, 0.25f, 0.2f, 0, -0.9f}, {0.78f, 1, 1, 0, -0.55f}, {1, 0.35f, 0.4f, 0.4f, -1.5f}};
     P->loft(L);
   }
-  if (Part* P = B.part("snout")) {   // a long muzzle with a ridge along its top, its nose domed
+  if (Part* P = B.part("snout")) {   // a wedge of a muzzle: deep where it leaves the skull, its ridge sloping down to a rounded nose
     Loft L; L.bevU = 1.4f; L.bevV = 1.0f; L.round = 0.8f; L.dome[0] = 0.5f;
-    L.keys = {{0, 0.74f, 0.72f, 0, -0.3f, 0.64f}, {0.15f, 0.86f, 0.86f, 0, -0.15f, 0.64f}, {0.6f, 0.9f, 0.95f, 0, 0, 0.68f}, {1, 1.1f, 1.1f, 0, 0.2f, 0.8f}};
+    L.keys = {{0, 0.66f, 0.64f, 0, -0.55f, 0.62f}, {0.12f, 0.76f, 0.74f, 0, -0.4f, 0.62f}, {0.55f, 0.86f, 0.92f, 0, 0, 0.66f}, {1, 1.08f, 1.22f, 0, 0.35f, 0.8f}};
     P->loft(L);
   }
-  if (Part* P = B.part("jaw")) {   // the lower jaw: a V under it, narrowing to the chin, deeper at its hinge
-    Loft L; L.bevU = 1.2f; L.bevV = 0.8f; L.round = 0.8f; L.dome[0] = 0.4f;
-    L.keys = {{0, 0.58f, 0.62f, 0, 0.15f, 1, 0.6f}, {0.2f, 0.84f, 0.92f, 0, 0, 1, 0.66f}, {0.7f, 1, 1, 0, 0, 1, 0.72f}, {1, 1, 1.2f, 0, -0.25f, 1, 0.75f}};
+  if (Part* P = B.part("jaw")) {   // the lower jaw: a V under it, narrowing to the chin, deeper at its hinge, its top up to the snout's
+    Loft L; L.ownBox = true; L.mn = P->mn; L.mx = P->mx; L.mx.y += 0.35f;
+    L.bevU = 1.2f; L.bevV = 0.8f; L.round = 0.8f; L.dome[0] = 0.4f;
+    L.keys = {{0, 0.5f, 0.6f, 0, 0.15f, 1, 0.6f}, {0.2f, 0.84f, 0.92f, 0, 0, 1, 0.66f}, {0.7f, 1, 1, 0, 0, 1, 0.72f}, {1, 1, 1.2f, 0, -0.25f, 1, 0.75f}};
     P->loft(L);
     if (K.el == FROST) {   // icicles under a frost dragon's jaw
       const u32 c = lightest(*P), c2 = shadeCol(c, 0.92f);
@@ -241,6 +260,7 @@ void shapeFrills(Build& B, const Look& K) {
   for (const char* n : {"frillL", "frillR"}) if (Part* P = B.part(n)) {
     const float s = P->side();
     const u32 c = P->mean(), lt = lightest(*P), dk = darkest(*P);
+    const u32 web = B.meanOf(s > 0 ? "wingRm" : "wingLm", c), rib = shadeCol(web, 0.72f);   // (a webbed frill: its wings' skin)
     const vec3 N(1, 0, 0), W(0, 1, 0);
     switch (K.el) {
       case FROST:   // three crystal shards
@@ -257,11 +277,11 @@ void shapeFrills(Build& B, const Look& K) {
           pointed(*P, {{0, y, 0}, {s * 0.3f, y - 1.2f, 1.8f}, {s * 0.4f, y - 2.8f, 2.6f}, {s * 0.3f, y - 4.0f, 2.4f}}, vec3(1, 0, 0), 0.55f, 0.45f, c, dk, 4, 0, mat3(1), 0.4f); }
         break;
       case VERDANT:   // a leaf, with its midrib
-        P->plate({{0, 0, 0}, {0, -1.3f, 0.6f}, {0, -1.9f, 2.0f}, {0, -1.4f, 4.2f}, {0, 0.3f, 6.2f}, {0, 1.8f, 4.0f}, {0, 2.0f, 1.8f}, {0, 1.3f, 0.5f}}, N, 0.24f, c);
-        pointed(*P, {{0, 0, 0.2f}, {0, 0.1f, 3.0f}, {0, 0.3f, 5.6f}}, vec3(1, 0, 0), 0.22f, 0.22f, dk, dk, 4, 0, mat3(1), 0.6f);
+        P->plate({{0, 0, 0}, {0, -1.3f, 0.6f}, {0, -1.9f, 2.0f}, {0, -1.4f, 4.2f}, {0, 0.3f, 6.2f}, {0, 1.8f, 4.0f}, {0, 2.0f, 1.8f}, {0, 1.3f, 0.5f}}, N, 0.24f, web);
+        pointed(*P, {{0, 0, 0.2f}, {0, 0.1f, 3.0f}, {0, 0.3f, 5.6f}}, vec3(1, 0, 0), 0.22f, 0.22f, rib, rib, 4, 0, mat3(1), 0.6f);
         break;
       case SAND:   // a wide rounded fan, ribbed
-        P->plate({{0, 0, 0}, {0, -2.2f, 0.4f}, {0, -3.0f, 2.4f}, {0, -1.8f, 4.4f}, {0, 0, 5.0f}, {0, 1.8f, 4.4f}, {0, 3.0f, 2.4f}, {0, 2.2f, 0.4f}}, N, 0.24f, c);
+        P->plate({{0, 0, 0}, {0, -2.2f, 0.4f}, {0, -3.0f, 2.4f}, {0, -1.8f, 4.4f}, {0, 0, 5.0f}, {0, 1.8f, 4.4f}, {0, 3.0f, 2.4f}, {0, 2.2f, 0.4f}}, N, 0.24f, web);
         for (float a : {-0.9f, 0.0f, 0.9f}) pointed(*P, {{0, 0, 0}, {0, std::sin(a) * 4.8f, std::cos(a) * 4.8f}}, vec3(1, 0, 0), 0.24f, 0.24f, dk, dk, 4, 0, mat3(1), 0.7f);
         break;
       case STORM:   // jagged prongs
@@ -269,11 +289,11 @@ void shapeFrills(Build& B, const Look& K) {
           pointed(*P, {{0, y * 0.5f, 0}, {0, y + v * 0.4f, 2.0f}, {0, y - v * 0.6f, 3.4f}, {0, y + v * 1.3f, 5.4f}}, W, 0.5f, 0.32f, c, lt, 4, K.glow ? glowCol(K.glow) : 0); }
         break;
       case TIDE:   // a webbed fin, tall and swept back, its rays standing out past the web
-        P->plate({{0, -0.4f, 0}, {0, -2.4f, 1.2f}, {0, -2.8f, 3.6f}, {0, -1.0f, 5.6f}, {0, 1.6f, 5.8f}, {0, 3.2f, 3.8f}, {0, 2.4f, 0.6f}}, N, 0.2f, c);
-        for (float a : {-1.0f, -0.35f, 0.3f, 0.95f}) pointed(*P, {{0, 0, 0}, {0, std::sin(a) * 6.0f, std::cos(a) * 6.0f}}, vec3(1, 0, 0), 0.22f, 0.22f, dk, dk, 4, 0, mat3(1), 0.5f);
+        P->plate({{0, -0.4f, 0}, {0, -2.4f, 1.2f}, {0, -2.8f, 3.6f}, {0, -1.0f, 5.6f}, {0, 1.6f, 5.8f}, {0, 3.2f, 3.8f}, {0, 2.4f, 0.6f}}, N, 0.2f, web);
+        for (float a : {-1.0f, -0.35f, 0.3f, 0.95f}) pointed(*P, {{0, 0, 0}, {0, std::sin(a) * 6.0f, std::cos(a) * 6.0f}}, vec3(1, 0, 0), 0.22f, 0.22f, rib, rib, 4, 0, mat3(1), 0.5f);
         break;
       default:   // the End's: three sharp spikes, a dark web between
-        P->plate({{0, -1.8f, 0}, {0, -2.0f, 2.4f}, {0, 0, 3.0f}, {0, 2.0f, 2.4f}, {0, 1.8f, 0}}, N, 0.2f, dk);
+        P->plate({{0, -1.8f, 0}, {0, -2.0f, 2.4f}, {0, 0, 3.0f}, {0, 2.0f, 2.4f}, {0, 1.8f, 0}}, N, 0.2f, shadeCol(web, 0.8f));
         for (int i = 0; i < 3; i++) { const float y = -1.6f + i * 1.6f, len = 4.2f + (i == 1) * 0.9f;
           pointed(*P, {{0, y * 0.7f, 0}, {0, y * 1.1f, len * 0.6f}, {0, y * 1.5f, len}}, W, 0.6f, 0.3f, c, shadeCol(c, 0.8f), 4, K.glow ? glowCol(K.glow) : 0); }
     }
@@ -334,16 +354,15 @@ void shapeTail(Build& B, const Look& K) {
   Part* P = B.part("spade");
   if (!P) return;
   const u32 c = P->mean(), lt = lightest(*P), dk = darkest(*P);
-  const float y = 0.2f;
-  const vec3 Ny(0, 1, 0);
-  auto flat = [&](std::vector<vec2> xz, float thick, u32 col) { std::vector<vec3> o; for (vec2 p : xz) o.push_back({p.x, y, p.y}); P->plate(o, Ny, thick, col); };
-  // a ridge along the middle of a flat tip (so it reads from the side too)
-  auto ridge = [&](float len) { pointed(*P, {{0, y, -0.4f}, {0, y, len * 0.45f}, {0, y, len * 0.85f}}, vec3(1, 0, 0), 0.8f, 0.7f, shadeCol(c, 0.9f), c, 4, 0, mat3(1), 0.6f); };
-  if (K.el == EMBER || K.el == SAND || K.el == TIDE || K.el == ENDER) ridge(K.el == TIDE ? 5.5f : 8.0f);
+  // the tip stands upright, a fin at the end of the tail, so it reads from the side: outlines given as (across, along) are
+  // laid up and down (y) and along (z)
+  const float y = 0.2f, up = 0.75f;
+  const vec3 Nx(1, 0, 0);
+  auto flat = [&](std::vector<vec2> az, float thick, u32 col) { std::vector<vec3> o; for (vec2 p : az) o.push_back({0, y + p.x * up, p.y}); P->plate(o, Nx, thick, col); };
   switch (K.el) {
     case FROST:   // a spray of crystals
-      pointed(*P, {{0, y, -0.4f}, {0, y + 0.2f, 5}, {0, y + 0.3f, 8.8f}}, vec3(1, 0, 0), 1.0f, 0.8f, lt, mixCol(lt, c, 0.3f), 4, 0, mat3(1), 0.8f);
-      for (float s : {-1.f, 1.f}) pointed(*P, {{s * 0.4f, y, 0.2f}, {s * 2.8f, y + 0.2f, 3.6f}, {s * 5.0f, y + 0.3f, 6.2f}}, vec3(0, 1, 0), 0.7f, 0.6f, lt, mixCol(lt, c, 0.4f), 4, 0, mat3(1), 0.8f);
+      pointed(*P, {{0, y, -0.4f}, {0, y + 0.2f, 5}, {0, y + 0.3f, 8.8f}}, vec3(0, 1, 0), 1.0f, 0.8f, lt, mixCol(lt, c, 0.3f), 4, 0, mat3(1), 0.8f);
+      for (float s : {-1.f, 1.f}) pointed(*P, {{0, y + s * 0.4f, 0.2f}, {0, y + s * 2.4f, 3.6f}, {0, y + s * 4.2f, 6.2f}}, vec3(1, 0, 0), 0.7f, 0.6f, lt, mixCol(lt, c, 0.4f), 4, 0, mat3(1), 0.8f);
       break;
     case EMBER:   // a flame, its heart glowing through it
       flat({{0, -0.3f}, {1.0f, 0.2f}, {3.6f, 2.6f}, {4.8f, 6.6f}, {2.0f, 5.2f}, {0, 9.2f}, {-2.0f, 5.2f}, {-4.8f, 6.6f}, {-3.6f, 2.6f}, {-1.0f, 0.2f}}, 0.8f, c);
@@ -361,14 +380,14 @@ void shapeTail(Build& B, const Look& K) {
     }
     case VERDANT:   // a broad leaf, with its midrib
       flat({{0, -0.3f}, {2.4f, 1.0f}, {4.6f, 3.6f}, {4.8f, 6.0f}, {2.6f, 8.4f}, {0, 10.0f}, {-2.6f, 8.4f}, {-4.8f, 6.0f}, {-4.6f, 3.6f}, {-2.4f, 1.0f}}, 0.5f, c);
-      pointed(*P, {{0, y, -0.2f}, {0, y, 5}, {0, y, 9.4f}}, vec3(1, 0, 0), 0.4f, 0.35f, dk, dk, 4, 0, mat3(1), 0.6f);
+      pointed(*P, {{0, y, -0.2f}, {0, y, 5}, {0, y, 9.4f}}, vec3(0, 1, 0), 0.35f, 0.4f, dk, dk, 4, 0, mat3(1), 0.6f);
       break;
     case SAND:   // a flat rounded paddle
       flat({{0, -0.3f}, {4.2f, 2.0f}, {6.2f, 4.2f}, {3.2f, 7.2f}, {0, 8.6f}, {-3.2f, 7.2f}, {-6.2f, 4.2f}, {-4.2f, 2.0f}}, 1.1f, c);
       break;
     case STORM:   // a forked bolt, its prongs crackling
-      pointed(*P, {{0, y, -0.3f}, {0.9f, y, 3.0f}, {-0.6f, y, 5.6f}, {0.4f, y, 9.0f}}, vec3(0, 1, 0), 0.9f, 0.6f, c, lt, 4, K.glow ? glowCol(K.glow) : 0, mat3(1), 0.35f);
-      for (float s : {-1.f, 1.f}) pointed(*P, {{s * 0.4f, y, 1.0f}, {s * 3.0f, y, 2.4f}, {s * 2.4f, y, 4.6f}, {s * 6.0f, y, 7.0f}}, vec3(0, 1, 0), 0.7f, 0.5f, c, lt, 4, K.glow ? glowCol(K.glow) : 0, mat3(1), 0.35f);
+      pointed(*P, {{0, y, -0.3f}, {0, y + 0.9f, 3.0f}, {0, y - 0.6f, 5.6f}, {0, y + 0.4f, 9.0f}}, vec3(1, 0, 0), 0.9f, 0.6f, c, lt, 4, K.glow ? glowCol(K.glow) : 0, mat3(1), 0.35f);
+      for (float s : {-1.f, 1.f}) pointed(*P, {{0, y + s * 0.4f, 1.0f}, {0, y + s * 2.4f, 2.4f}, {0, y + s * 1.9f, 4.6f}, {0, y + s * 4.6f, 7.0f}}, vec3(1, 0, 0), 0.7f, 0.5f, c, lt, 4, K.glow ? glowCol(K.glow) : 0, mat3(1), 0.35f);
       break;
     case TIDE:   // a fish's fluke
       flat({{0, -0.3f}, {1.4f, 1.2f}, {5.0f, 4.0f}, {6.6f, 7.6f}, {3.6f, 6.6f}, {0, 4.8f}, {-3.6f, 6.6f}, {-6.6f, 7.6f}, {-5.0f, 4.0f}, {-1.4f, 1.2f}}, 0.7f, c);
@@ -379,28 +398,40 @@ void shapeTail(Build& B, const Look& K) {
   }
 }
 
-// ------------------------------------------------------------------ legs: thighs, shins, feet and hooked claws
+// ------------------------------------------------------------------ legs: bent at the knee and the hock, on digitigrade feet
+// The rig's legs are straight columns of boxes; each segment is laid along a slant of its own so the leg reads bent: a
+// hind leg's thigh forward and down to the knee, its shin back to a raised hock and forward again to the ankle, its foot
+// the long toes it stands on, the heel up off the ground; a foreleg's upper arm back to the elbow, its forearm forward to
+// the wrist, its forefoot the same. ov: where each cross-section's middle lies front to back (z, -: forward).
 void shapeLegs(Build& B) {
   auto is = [](const char* pre) { return [pre](const RigPart& p) { return p.name.rfind(pre, 0) == 0 && p.name.size() == std::string(pre).size() + 2; }; };
-  B.each(is("leg"), [](Part& P) {   // the upper leg: tapering to the knee
-    Loft L; L.axis = 1; L.bevU = L.bevV = 1.3f; L.round = 1; L.dome[0] = 0.6f;
-    L.keys = {{0, 0.8f, 0.84f, 0, -0.45f}, {0.25f, 0.72f, 0.78f, 0, -0.3f}, {0.7f, 0.9f, 0.94f}, {1, 1, 1}};
+  auto hind = [](const Part& P) { return P.rig().name.find('B') != std::string::npos; };
+  B.each(is("leg"), [&](Part& P) {   // the thigh (a hind leg's, forward to the knee) or the upper arm (back to the elbow)
+    Loft L; L.axis = 1; L.bevU = L.bevV = 1.4f; L.round = 1; L.dome[0] = 0.6f;
+    if (hind(P)) L.keys = {{0, 0.74f, 0.8f, 0, -1.8f}, {0.12f, 0.72f, 0.78f, 0, -1.6f}, {0.55f, 0.86f, 0.95f, 0, -0.6f}, {1, 1, 1.15f}};
+    else L.keys = {{0, 0.74f, 0.8f, 0, 1.5f}, {0.12f, 0.72f, 0.78f, 0, 1.4f}, {0.5f, 0.82f, 0.9f, 0, 0.6f}, {1, 1, 1.1f}};
     P.loft(L);
   });
-  B.each(is("thigh"), [](Part& P) {   // the muscle over it
+  B.each(is("thigh"), [&](Part& P) {   // the muscle over it, following its slant
+    const float k = hind(P) ? -1.f : 1.f;
     Loft L; L.axis = 1; L.bevU = L.bevV = 2.0f; L.round = 1; L.dome[1] = 0.8f;
-    L.keys = {{0, 0.48f, 0.5f, 0, 0.2f}, {0.3f, 0.86f, 0.9f}, {0.62f, 1.06f, 1.06f}, {1, 1, 1}};
+    L.keys = {{0, 0.5f, 0.55f, 0, k * 0.9f}, {0.4f, 0.95f, 1.0f, 0, k * 0.4f}, {0.75f, 1.05f, 1.05f}, {1, 0.95f, 0.95f}};
     P.loft(L);
   });
-  B.each(is("shin"), [](Part& P) {   // the shin: from the knee down to a slim ankle
+  B.each(is("shin"), [&](Part& P) {   // a hind shin back to the hock and down to the ankle; a forearm forward to the wrist
+    const float c = -(P.mn.z + P.mx.z) * 0.5f;   // (offsets from the box's middle line, which is off the knee's)
     Loft L; L.axis = 1; L.bevU = L.bevV = 1.1f; L.round = 1;
-    L.keys = {{0, 0.6f, 0.68f, 0, 0.85f}, {0.3f, 0.68f, 0.76f, 0, 0.5f}, {0.75f, 0.84f, 0.88f, 0, -0.2f}, {1, 0.8f, 0.84f, 0, -0.4f}};
+    if (hind(P)) L.keys = {{0, 0.55f, 0.58f, 0, c + 0.5f}, {0.42f, 0.66f, 0.7f, 0, c + 1.6f}, {0.5f, 0.6f, 0.62f, 0, c + 1.6f}, {1, 0.78f, 0.8f, 0, c - 1.8f}};
+    else L.keys = {{0, 0.62f, 0.66f, 0, c - 0.4f}, {0.15f, 0.6f, 0.62f, 0, c - 0.3f}, {0.5f, 0.66f, 0.7f, 0, c + 0.6f}, {1, 0.78f, 0.8f, 0, c + 1.5f}};
     P.loft(L);
   });
-  B.each(is("foot"), [](Part& P) {   // the foot: low and broad at the toes, a heel behind
-    Loft L; L.bevU = 0.9f; L.bevV = 0.6f; L.round = 0.8f; L.dome[0] = 0.4f; L.dome[1] = 0.5f;
-    L.keys = {{0, 1.05f, 0.7f, 0, -0.25f, 0.7f}, {0.35f, 0.95f, 0.9f, 0, 0, 0.72f}, {0.75f, 0.8f, 1, 0, 0, 0.75f}, {1, 0.6f, 0.75f, 0, 0.1f, 0.8f}};
+  B.each(is("foot"), [](Part& P) {   // the foot: long toes on the ground, the heel raised behind the ankle; digits out to the claws
+    Loft L; L.bevU = 0.8f; L.bevV = 0.5f; L.round = 0.8f; L.dome[0] = 0.3f; L.dome[1] = 0.4f;
+    L.keys = {{0, 0.95f, 0.5f, 0, -0.35f, 0.7f}, {0.3f, 0.8f, 0.6f, 0, -0.15f, 0.72f}, {0.62f, 0.62f, 0.7f, 0, 0.25f, 0.75f}, {1, 0.5f, 0.5f, 0, 0.6f, 0.8f}};
     P.loft(L);
+    const u32 c = shadeCol(colAt3(P, 2, vec3(0, P.mx.y, P.mn.z + 1)), 0.95f);
+    for (float x : {-1.55f, 0.f, 1.55f})
+      tubeOf(P, {{{x * 0.45f, -0.25f, -1.4f}, 0.5f, 0.38f, c}, {{x * 0.85f, -0.5f, -3.4f}, 0.48f, 0.36f, c}, {{x, -0.6f, -4.75f}, 0.38f, 0.32f, c}}, vec3(1, 0, 0), 4, false, true);
   });
   B.each([](const RigPart& p) { return p.name.rfind("claw", 0) == 0; }, [](Part& P) {   // a talon hooking down to a point
     const u32 c = P.mean(), tip = shadeCol(c, 0.72f);
@@ -421,7 +452,7 @@ void shapeWings(Build& B) {
       pointed(*P, {{0, 0, 0.2f}, {0, 0.15f, -1.4f}, {0, -0.25f, -2.6f}, {0, -0.7f, -3.2f}}, vec3(1, 0, 0), 0.55f, 0.5f, c, shadeCol(c, 0.75f), 4, 0, mat3(1), 0.4f);
     }
     // the skins, from the root (t 0) out: as deep as the box (1) where they reach the next bone, cut in between
-    if (Part* P = B.part(w + "m")) membrane(*P, {{0, 1}, {0.55f, 0.76f}, {1, 0.86f}});
+    if (Part* P = B.part(w + "m")) membrane(*P, {{0, 1}, {0.5f, 0.76f}, {1, 0.6f}});
     if (Part* P = B.part(w + "2m")) membrane(*P, {{0, 1}, {0.5f, 0.78f}, {1, 0.7f}});
     if (Part* P = B.part(w + "f0m")) membrane(*P, {{0, 0.12f}, {0.5f, 0.46f}, {0.86f, 0.82f}, {1, 0.56f}});
     if (Part* P = B.part(w + "f1m")) membrane(*P, {{0, 0.1f}, {0.5f, 0.36f}, {0.84f, 0.62f}, {1, 0.36f}});
@@ -431,24 +462,27 @@ void shapeWings(Build& B) {
 
 // ------------------------------------------------------------------ a drake's saddle and girth
 void shapeSaddle(Build& B) {
-  if (Part* P = B.part("saddle")) {   // a seat dipping between a pommel and a cantle, flaps down the sides
-    Loft L; L.bevU = 1.2f; L.bevV = 0.5f; L.round = 1;
-    L.keys = {{0, 0.62f, 1.6f, 0, 0.6f, 0.8f}, {0.2f, 0.9f, 1.0f, 0, 0.25f, 0.8f}, {0.55f, 1, 0.8f, 0, -0.1f, 0.8f}, {0.85f, 0.95f, 1.1f, 0, 0.05f, 0.8f}, {1, 0.8f, 1.7f, 0, 0.45f, 0.8f}};
+  if (Part* P = B.part("saddle")) {   // a seat dipping between a pommel and a cantle, on the torso's back; flaps down the sides
+    Loft L; L.ownBox = true; L.mn = P->mn + vec3(0, 1.1f, 0); L.mx = P->mx + vec3(0, 1.1f, 0);
+    L.bevU = 1.2f; L.bevV = 0.5f; L.round = 1;
+    L.keys = {{0, 0.62f, 1.6f, 0, 1.0f, 0.8f}, {0.2f, 0.9f, 1.0f, 0, 0.55f, 0.8f}, {0.55f, 1, 0.8f, 0, 0.0f, 0.8f}, {0.85f, 0.95f, 1.1f, 0, -0.1f, 0.8f}, {1, 0.8f, 1.7f, 0, 0.2f, 0.8f}};
     P->loft(L);
     const u32 c = shadeCol(P->colour(0, 0.5f, 0.5f), 0.92f);
-    for (float s : {-1.f, 1.f}) {
-      const float x = s * 6.4f;
-      P->plate({{x, P->mn.y + 0.3f, -4.2f}, {x, P->mn.y + 0.3f, 0.6f}, {x, P->mn.y - 3.2f, 0.0f}, {x, P->mn.y - 3.4f, -3.6f}}, vec3(1, 0, 0), 0.3f, c);
+    for (float s : {-1.f, 1.f}) {   // (leaning out as the torso widens under them)
+      auto at = [&](float y, float z) { return vec3(s * (6.2f + (7.6f - y) * 0.47f), y, z); };
+      P->plate({at(7.6f, -4.4f), at(7.6f, 0.6f), at(4.2f, 0.0f), at(4.0f, -3.8f)}, glm::normalize(vec3(s, 0.47f, 0)), 0.3f, c);
     }
   }
-  if (Part* P = B.part("girth")) {   // the strap round the waist
-    Loft L; L.axis = 1; L.bevU = 0.6f; L.bevV = 0.4f; L.round = 1;
-    L.keys = {{0, 0.62f, 1}, {0.2f, 0.9f, 1}, {0.6f, 0.98f, 1}, {1, 0.9f, 1}};
+  if (Part* P = B.part("girth")) {   // the strap round the waist, close over the torso
+    Loft L; L.axis = 1; L.ownBox = true; L.mn = vec3(-8.4f, -6.6f, P->mn.z); L.mx = vec3(8.4f, 7.8f, P->mx.z);
+    L.bevU = 0.6f; L.bevV = 0.4f; L.round = 1;
+    L.keys = {{0, 0.55f, 1}, {0.12f, 0.85f, 1}, {0.45f, 1, 1}, {0.8f, 0.95f, 1}, {1, 0.62f, 1}};
     P->loft(L);
   }
 }
 
 void shapeDragon(Build& B) {
+  B.calm = 0.45f;   // (the scales' pictures are a busy checker up close: eased toward each part's own colour)
   Look K; K.el = elementOf(B.M);
   if (K.el == EMBER) { if (Part* e = B.part("eyeL")) K.glow = vividest(*e); }
   else if (K.el == STORM) { if (Part* e = B.part("eyeL")) K.glow = lightest(*e); }
@@ -463,6 +497,53 @@ void shapeDragon(Build& B) {
   shapeWings(B);
   shapeSaddle(B);
 }
+// A hatchling's proportions (LowPolyCreature::baby; creatureBase makes the whole of it small): a big head on a short neck,
+// stubby wings, a shorter tail, short thick legs (the body lowered onto them so its feet stay on the ground), nubs of
+// horns and spines. Per part, in its own space (blocks): its "shape" changes only its own pieces and moves where its
+// children hang from it; its "grow" is carried down to everything that hangs from it (a head's horns grow with it).
+void dragonBaby(const RigModel& M, std::vector<mat4>& out) {
+  constexpr float LEGS = 0.78f;
+  auto legSeg = [](const std::string& n, const char* pre) { return n.rfind(pre, 0) == 0 && n.size() == std::string(pre).size() + 2; };
+  auto shapeOf = [&](const RigPart& p) -> vec3 {
+    const std::string& n = p.name;
+    if (n == "neck1" || n == "neck2") return vec3(0.86f, 0.86f, 0.62f);
+    if (legSeg(n, "leg") || legSeg(n, "shin") || legSeg(n, "thigh")) return vec3(1.12f, LEGS, 1.12f);
+    if (legSeg(n, "foot")) return vec3(1.1f, 1, 1.1f);
+    if (n.rfind("spine", 0) == 0 || n == "hornL" || n == "hornR") return vec3(0.55f);
+    if (n.rfind("frill", 0) == 0) return vec3(0.8f);
+    return vec3(1);
+  };
+  auto growOf = [](const RigPart& p) {
+    const std::string& n = p.name;
+    return n == "head" ? 1.5f : n == "wingR" || n == "wingL" ? 0.62f : n == "tail1" ? 0.85f : 1.f;
+  };
+  auto restOf = [](const RigPart& p) {
+    mat4 R(1);
+    if (p.rest.y) R = glm::rotate(R, p.rest.y, vec3(0, 1, 0));
+    if (p.rest.x) R = glm::rotate(R, p.rest.x, vec3(1, 0, 0));
+    if (p.rest.z) R = glm::rotate(R, p.rest.z, vec3(0, 0, 1));
+    return R;
+  };
+  const size_t n = M.parts.size();
+  const float drop = 12.f * (1 - LEGS) / 16;   // (a thigh and a shin, 6 px each, shortened)
+  std::vector<mat4> carry(n, mat4(1));
+  out.assign(n, mat4(1));
+  for (size_t i = 0; i < n; i++) {
+    const RigPart& p = M.parts[i];
+    mat4 C;
+    if (p.parent < 0 || p.parent >= (int)i) C = glm::translate(mat4(1), vec3(0, -drop, 0));
+    else {
+      const mat4 R = restOf(p), A = glm::translate(mat4(1), p.pivot) * R;
+      C = glm::inverse(A) * carry[p.parent] * A;
+      const vec3 d = p.pivot * (shapeOf(M.parts[p.parent]) - vec3(1));   // (the parent's shape moves where it hangs)
+      if (glm::dot(d, d) > 1e-12f) C = C * glm::translate(mat4(1), vec3(glm::inverse(R) * vec4(d, 0)));
+    }
+    C = C * glm::scale(mat4(1), vec3(growOf(p)));
+    carry[i] = C;
+    out[i] = C * glm::scale(mat4(1), shapeOf(p));
+  }
+}
+
 } // namespace
 
 // budgets: the whole creature, every part built (a drake counts its saddle and girth; a scarred one's arrows are voxels),
@@ -471,7 +552,11 @@ void shapeDragon(Build& B) {
 void dragonSpecies(std::vector<Species>& out) {
   static const char* const KEYS[16] = {"frost_dragon", "frost_drake", "ember_dragon", "ember_drake", "ender_dragon", "ender_drake", "bog_dragon", "bog_drake",
                                        "verdant_dragon", "verdant_drake", "sand_dragon", "sand_drake", "storm_dragon", "storm_drake", "tide_dragon", "tide_drake"};
-  for (int i = 0; i < 16; i++) out.push_back({KEYS[i], i & 1 ? 6600u : 6400u, shapeDragon});
+  for (int i = 0; i < 16; i++) {
+    Species sp{KEYS[i], i & 1 ? 6600u : 6400u, shapeDragon};
+    sp.baby = dragonBaby;   // (a drake hatches; a dragon never is a baby, but the same proportions would do)
+    out.push_back(sp);
+  }
 }
 
 } // namespace dq::lpc

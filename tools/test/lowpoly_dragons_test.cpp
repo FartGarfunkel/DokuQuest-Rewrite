@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cmath>
 #include <algorithm>
+#include <functional>
 
 using namespace dq;
 static int fails = 0, passes = 0;
@@ -86,6 +87,8 @@ static const LowPolyMesh* meshOf(const LowPolyCreature& C, const RigModel& M, co
 }
 static bool isDragon(const RigModel& M) { return M.rig == "dragon"; }
 static bool trapping(const RigPart& p) { return p.name.rfind("v_", 0) == 0; }
+// the chest, the haunches and the belly: one torso with the body (its single loft), shaped as nothing of their own
+static bool mergedIntoBody(const RigPart& p) { return p.name == "chest" || p.name == "haunch" || p.name == "belly"; }
 
 // ------------------------------------------------------------------ every look builds, every part shaped, in budget, no box
 static std::map<std::string, size_t> triCounts;
@@ -108,15 +111,18 @@ static void checkBuilds() {
     for (size_t i = 0; i < M->parts.size(); i++) {
       const RigPart& p = M->parts[i];
       if (trapping(p)) { if (C.shaped[i]) bad += " " + p.name + "(a trapping shaped)"; continue; }
+      if (mergedIntoBody(p)) { if (!C.shaped[i] || !C.part[i].md.verts.empty()) bad += " " + p.name + "(not merged into the body)"; continue; }
       if (!C.shaped[i] || C.part[i].md.verts.empty()) { bad += " " + p.name + "(not built)"; continue; }
       const LowPolyMesh& m = C.part[i];
-      // painted from its own pictures (a glowing piece, and the rim of one, may take its eyes' or horns' colour)
+      // painted from its own pictures (a glowing piece, and the rim of one, may take its eyes' or horns' colour; a webbed
+      // frill its wing membranes' picture)
       bool glows = false;
       for (size_t q = 0; q < m.md.quads(); q++) glows = glows || isGlow(m, q);
       for (size_t q = 0; q < m.md.quads(); q++) {
         const u32 c = quadCol(m, q);
         bool ok = isTex(m, q) ? c == (colOf((int)i) & 0xFFFFFFu) : shadeOf(c, colOf((int)i));
         if (!ok && glows && !isTex(m, q)) for (int e : eyes) if (e >= 0 && shadeOf(c, colOf(e))) ok = true;
+        if (!ok && p.name.rfind("frill", 0) == 0 && !isTex(m, q)) for (const char* w : {"wingRm", "wingLm"}) if (M->find(w) >= 0 && shadeOf(c, colOf(M->find(w)))) ok = true;
         if (!ok) { bad += " " + p.name + "(a plane not its colour)"; break; }
       }
       // not a box: the box's corners cut away, and more than a box's planes (a small piece: a point or a lens of 5)
@@ -169,12 +175,24 @@ static void checkShapes(const std::string& key) {
   }
   CHECK(neck && tail, "%s: its neck tapers to its head (%.2f -> %.2f), its tail to its tip (%.2f -> %.2f)", key.c_str(), widthAt("neck1", 0.96f), widthAt("neck2", 0.04f), widthAt("tail1", 0.04f), widthAt("tail4", 0.96f));
   CHECK(flow, "%s: each segment of its neck and tail starts about as wide as the one before it ends", key.c_str());
-  // a deep chest: lower than the body's box, a slimmer waist between the chest and the haunches
-  const LowPolyMesh *chest = mesh("chest"), *body = mesh("body"), *haunch = mesh("haunch");
-  if (chest && body && haunch) {
-    const float waist = across(*body, 2, -0.5f).x, cw = meshBox(*chest).size().x, hw = meshBox(*haunch).size().x;
-    CHECK(meshBox(*chest).lo.y < boxMin(rp("body")).y - 0.5f && waist < cw * 0.85f && waist < hw * 0.9f, "%s: a deep chest and haunches either side of a slimmer waist (%.1f / %.1f / %.1f)", key.c_str(), cw, waist, hw);
-  } else CHECK(false, "%s: its chest, body and haunches built", key.c_str());
+  // one torso: a deep chest and haunches either side of a slimmer waist, from the chest's front to the haunches' back,
+  // its outline changing smoothly all along it (no seam where a chest box met a body box)
+  const LowPolyMesh* body = mesh("body");
+  if (body) {
+    const RigPart &cp = rp("chest"), &hp = rp("haunch");
+    const float cz = (boxMin(cp).z + boxMax(cp).z) * 0.5f - 1, hz = (boxMin(hp).z + boxMax(hp).z) * 0.5f;
+    const float waist = across(*body, 2, -0.5f).x, cw = across(*body, 2, cz).x, hw = across(*body, 2, hz).x;
+    const Box b = meshBox(*body);
+    CHECK(cut(*body, 2, cz).lo.y < boxMin(rp("body")).y - 0.5f && waist < cw * 0.88f && waist < hw * 0.94f && cw > (boxMax(cp).x - boxMin(cp).x) * 0.9f,
+          "%s: a deep chest and haunches either side of a slimmer waist (%.1f / %.1f / %.1f)", key.c_str(), cw, waist, hw);
+    float step = 0, where = 0;
+    for (float z = boxMin(cp).z + 1.5f; z < boxMax(hp).z - 1.5f; z += 0.5f) {
+      const Box a = cut(*body, 2, z), c = cut(*body, 2, z + 0.5f);
+      const float d = a.ok() && c.ok() ? std::max({std::fabs(a.size().x - c.size().x), std::fabs(a.lo.y - c.lo.y), std::fabs(a.hi.y - c.hi.y)}) : 0.f;
+      if (d > step) { step = d; where = z; }
+    }
+    CHECK(b.lo.z < boxMin(cp).z + 1 && b.hi.z > boxMax(hp).z - 1 && step < 0.9f, "%s: the torso is one piece from chest to haunches, its outline smooth (largest step %.2f px a half pixel, at z %.1f)", key.c_str(), step, where);
+  } else CHECK(false, "%s: its body built", key.c_str());
   // the head: a snout narrowing to its nose, a jaw to its chin, horns tapering to a point
   const LowPolyMesh *snout = mesh("snout"), *jaw = mesh("jaw");
   CHECK(snout && jaw && across(*snout, 2, boxMin(rp("snout")).z + 0.3f).x < across(*snout, 2, boxMax(rp("snout")).z - 0.5f).x
@@ -263,6 +281,17 @@ static void checkElements() {
 }
 
 // ------------------------------------------------------------------ the real pictures
+// one of its pictures' colours, or one of them eased toward the part's mean (the scales calmed: Build::calm)
+static bool onPicture(u32 c, const std::set<u32>& cols, vec3 mean) {
+  if (cols.count(c)) return true;
+  const vec3 x = rgbOf(c);
+  for (u32 p : cols) {
+    const vec3 a = rgbOf(p), d = mean - a;
+    const float k = glm::dot(d, d) > 1e-6f ? clampv(glm::dot(x - a, d) / glm::dot(d, d), 0.f, 1.f) : 0.f;
+    if (glm::length(x - (a + d * k)) < 2.5f) return true;
+  }
+  return false;
+}
 static void checkPictures(const TileSet& ts, const char* what) {
   printf("painted from %s\n", what);
   std::map<std::string, vec3> bodyCol;
@@ -281,7 +310,8 @@ static void checkPictures(const TileSet& ts, const char* what) {
       for (auto& f : pics[i]) for (u32 c : f) if (c) { cols.insert(c & 0xFFFFFFu); r += c & 255; g += (c >> 8) & 255; b += (c >> 16) & 255; n++; }
       if (n) cols.insert(voxRGBA((int)(r / n), (int)(g / n), (int)(b / n)) & 0xFFFFFFu);
       const LowPolyMesh& m = C.part[i];
-      for (size_t q = 0; q < m.md.quads(); q++) if (isTex(m, q)) { planes++; if (!cols.count(quadCol(m, q))) { bad += " " + M->parts[i].name; break; } }
+      const vec3 mean = n ? vec3(r, g, b) / (float)n : vec3(0);
+      for (size_t q = 0; q < m.md.quads(); q++) if (isTex(m, q)) { planes++; if (!onPicture(quadCol(m, q), cols, mean)) { bad += " " + M->parts[i].name; break; } }
       if (M->parts[i].name == "body" && n) bodyCol[e] += vec3(r, g, b) / (float)n;
     }
     if (std::string(kind) != "_drake") continue;
@@ -290,6 +320,174 @@ static void checkPictures(const TileSet& ts, const char* what) {
   std::set<std::array<int, 3>> distinct;
   for (auto& [e, c] : bodyCol) distinct.insert({(int)c.x / 12, (int)c.y / 12, (int)c.z / 12});
   CHECK(distinct.size() == 8, "the eight elements' scales each a colour of their own (%zu)", distinct.size());
+}
+
+// ------------------------------------------------------------------ posed: the parts' meshes where the rig puts them
+static Box posedBox(const Creature& m, const RigModel& M, const LowPolyCreature& C, int i, bool babyShape = false) {
+  Box b;
+  if (i < 0 || !C.shaped[i] || !rigPartPosed(m, i) || !rigPartShown(m, M.parts[i])) return b;
+  const mat4 X = babyShape && C.baby.size() == M.parts.size() ? m.mats[i] * C.baby[i] : m.mats[i];
+  for (auto& v : C.part[i].md.verts) b.add(vec3(X * vec4(C.part[i].at(v) / 16.f, 1)));
+  return b;
+}
+static Box posedAll(const Creature& m, const RigModel& M, const LowPolyCreature& C, bool babyShape, const std::function<bool(const RigPart&)>& which) {
+  Box b;
+  for (size_t i = 0; i < M.parts.size(); i++) if (which(M.parts[i])) { const Box p = posedBox(m, M, C, (int)i, babyShape); if (p.ok()) { b.add(p.lo); b.add(p.hi); } }
+  return b;
+}
+static bool isWing(const RigPart& p) { return p.limb == "wingR" || p.limb == "wingL"; }
+static void pose(Creature& m, const RigModel& M, bool fly, float age = 1) {
+  m.pos = vec3(0); m.yaw = 0; m.age = age; m.walkAmt = 0; m.onGround = !fly; m.noGravity = fly;
+  m.life.sqAge = -1; m.life.tilt = fly ? 3.14f : -1;
+  rigPose(m, M, creatureBase(m, true));
+}
+
+// ------------------------------------------------------------------ legs that bend: thigh, knee, hock, a digitigrade foot
+static float zMid(const LowPolyMesh& m, float y) { const Box b = cut(m, 1, y); return b.ok() ? (b.lo.z + b.hi.z) * 0.5f : 0; }
+static void checkLegs(const std::string& key) {
+  const RigModel& M = *rigModel(key); const LowPolyCreature C = buildSynth(key);
+  bool bent = true; std::string why;
+  for (const char* s : {"FR", "FL", "BR", "BL"}) {
+    const LowPolyMesh *leg = meshOf(C, M, std::string("leg") + s), *shin = meshOf(C, M, std::string("shin") + s), *foot = meshOf(C, M, std::string("foot") + s);
+    if (!leg || !shin || !foot) { bent = false; why += " (missing)"; continue; }
+    const bool hind = s[0] == 'B';
+    // the upper leg: a hind knee forward of the hip, a fore elbow behind the shoulder; the shin back to the hock (hind) and
+    // forward again to the ankle, a forearm forward to the wrist
+    const float lt = zMid(*leg, -0.8f), lb = zMid(*leg, -5.3f), st = zMid(*shin, -0.6f), sm = zMid(*shin, -3.0f), sb = zMid(*shin, -5.6f);
+    bool ok = hind ? (lb < lt - 1.0f && sm > st + 1.5f && sb < sm - 0.6f) : (lb > lt + 0.8f && sb < st - 0.8f);
+    // a digitigrade foot: its heel off the ground, standing on long toes
+    const Box fb = meshBox(*foot), heel = cut(*foot, 2, fb.hi.z - 0.6f), toes = cut(*foot, 2, fb.lo.z + 1.2f);
+    size_t digits = 0; for (size_t q = 0; q < foot->md.quads(); q++) digits += !isTex(*foot, q);
+    ok = ok && heel.ok() && toes.ok() && heel.lo.y > toes.lo.y + 0.4f && digits >= 12;
+    if (!ok) {
+      bent = false; char b[200];
+      snprintf(b, sizeof b, " %s(upper %.1f->%.1f shin %.1f/%.1f/%.1f heel %.2f toes %.2f digits %zu)", s, lt, lb, st, sm, sb, heel.ok() ? heel.lo.y : 99.f, toes.ok() ? toes.lo.y : 99.f, digits);
+      why += b;
+    }
+  }
+  CHECK(bent, "%s: legs bent at the knee and hock, on digitigrade feet with toes%s", key.c_str(), why.c_str());
+}
+
+// ------------------------------------------------------------------ the folded wings lie against the body; spread in flight
+static void checkWings(const std::string& key) {
+  const RigModel& M = *rigModel(key); const LowPolyCreature C = buildSynth(key);
+  const float px = M.scale / 16;
+  bool folded = true; std::string why;
+  for (float age : {0.5f, 2.f, 3.7f}) {
+    Creature m(key); pose(m, M, false, age);
+    const Box body = posedBox(m, M, C, M.find("body"));
+    const Box bones = posedAll(m, M, C, false, [](const RigPart& p) { return isWing(p) && !p.noCull; });
+    const Box skins = posedAll(m, M, C, false, [](const RigPart& p) { return isWing(p) && p.noCull; });
+    const float out = std::max(std::max(-bones.lo.x, -skins.lo.x), std::max(bones.hi.x, skins.hi.x));
+    const bool ok = body.ok() && bones.ok() && skins.ok() && bones.hi.y <= body.hi.y + 2.5f * px && skins.hi.y <= body.hi.y + 2.5f * px &&
+                    skins.lo.y >= body.lo.y - 0.5f * px && out <= body.hi.x + 4.5f * px;
+    if (!ok) {
+      folded = false; char b[220];
+      snprintf(b, sizeof b, " (at %.1f, px over the body: bones top %.1f, skins top %.1f, skins bottom %.1f, out %.1f)", age, (bones.hi.y - body.hi.y) / px, (skins.hi.y - body.hi.y) / px,
+               (skins.lo.y - body.lo.y) / px, (out - body.hi.x) / px);
+      why += b;
+    }
+  }
+  CHECK(folded, "%s: on the ground its wings fold against its sides: not over its back, not hanging under its belly%s", key.c_str(), why.c_str());
+  Creature f(key); pose(f, M, true);
+  const Box body = posedBox(f, M, C, M.find("body")), wings = posedAll(f, M, C, false, isWing);
+  CHECK(wings.ok() && body.ok() && wings.size().x > body.size().x * 3, "%s: in flight its wings spread (%.1f across, the body %.1f)", key.c_str(), wings.size().x, body.size().x);
+}
+
+// ------------------------------------------------------------------ the jaw shut at rest, open to breathe fire or bite
+static void checkJaw() {
+  const RigModel& M = *rigModel("frost_drake");
+  const int h = M.find("head"), j = M.find("jaw");
+  const RigPart& jp = M.parts[j];
+  const vec3 rest = jp.pivot + vec3(0, 0, jp.min.z);
+  float worst = 0;
+  for (float age = 0; age < 20; age += 0.37f) {
+    Creature m("frost_drake"); pose(m, M, false, age);
+    const vec3 tip = vec3(glm::inverse(m.mats[h]) * m.mats[j] * vec4(0, 0, jp.min.z, 1));
+    worst = std::max(worst, std::fabs(tip.y - rest.y) * 16);
+  }
+  Creature m("frost_drake"); m.breathT = 1; pose(m, M, false, 1);
+  const vec3 open = vec3(glm::inverse(m.mats[h]) * m.mats[j] * vec4(0, 0, jp.min.z, 1));
+  CHECK(worst < 0.2f && (rest.y - open.y) * 16 > 3, "a dragon's jaw is shut at rest (its tip moves %.2f px), open breathing fire (%.1f px)", worst, (rest.y - open.y) * 16);
+}
+
+// ------------------------------------------------------------------ a head with a brow, cheekbones and a snout
+static void checkHead(const std::string& key) {
+  const RigModel& M = *rigModel(key); const LowPolyCreature C = buildSynth(key);
+  const LowPolyMesh *head = meshOf(C, M, "head"), *snout = meshOf(C, M, "snout");
+  if (!head || !snout) { CHECK(false, "%s: its head and snout built", key.c_str()); return; }
+  const RigPart& hp = M.parts[M.find("head")]; const RigPart& sp = M.parts[M.find("snout")];
+  float cheek = 0;
+  for (size_t q = 0; q < head->md.quads(); q++) if (!isTex(*head, q)) for (int k = 0; k < 4; k++) {
+    const vec3 p = head->at(head->md.verts[q * 4 + k]);
+    if (p.z > -5.5f && p.z < 0.5f && p.y > -3 && p.y < 1) cheek = std::max(cheek, std::fabs(p.x));
+  }
+  const float back = cut(*snout, 2, boxMax(sp).z - 1.5f).hi.y, nose = cut(*snout, 2, boxMin(sp).z + 1.0f).hi.y;
+  CHECK(cheek > boxMax(hp).x * 0.92f && back - nose > 0.5f, "%s: cheekbones out to %.1f (the head %.1f), the snout sloping %.1f px down to its nose", key.c_str(), cheek, boxMax(hp).x, back - nose);
+}
+
+// ------------------------------------------------------------------ tail tips that read from the side; frills from the right picture
+static void checkTipsAndFrills() {
+  printf("tail tips and frills\n");
+  for (const char* e : ELEMENTS) {
+    const std::string k = std::string(e) + "_dragon"; const RigModel& M = *rigModel(k); const LowPolyCreature C = buildSynth(k);
+    const LowPolyMesh* sp = meshOf(C, M, "spade");
+    CHECK(sp && meshBox(*sp).size().y >= 4.0f, "%s: its tail tip stands %.1f px tall (it reads from the side)", k.c_str(), sp ? meshBox(*sp).size().y : 0.f);
+  }
+  for (const char* k : {"verdant_dragon", "tide_dragon"}) {
+    const RigModel& M = *rigModel(k); const LowPolyCreature C = buildSynth(k);
+    size_t web = 0, all = 0;
+    for (const char* f : {"frillL", "frillR"}) if (const LowPolyMesh* m = meshOf(C, M, f))
+      for (size_t q = 0; q < m->md.quads(); q++) if (!isTex(*m, q)) {
+        all++;
+        for (const char* w : {"wingRm", "wingLm"}) if (shadeOf(quadCol(*m, q), colOf(M.find(w)))) { web++; break; }
+      }
+    CHECK(all && web * 2 >= all, "%s: its frills webbed in its wings' skin (%zu of %zu planes), not its pale horn", k, web, all);
+  }
+}
+
+// ------------------------------------------------------------------ calmer scales: the busy picture's contrast eased
+static void checkCalm(const TileSet& ts) {
+  const RigModel& M = *rigModel("frost_drake");
+  std::vector<CreaturePics> pics; std::vector<u8> hidden;
+  if (!creaturePartPicsFrom(ts, "frost_drake", pics, hidden)) { CHECK(false, "frost_drake has pictures"); return; }
+  LowPolyCreature C; buildLowPolyCreature(M, pics, hidden, C);
+  const int b = M.find("body");
+  auto sd = [](const std::vector<float>& v) {
+    double m = 0, s = 0;
+    for (float x : v) m += x;
+    m /= std::max<size_t>(1, v.size());
+    for (float x : v) s += (x - m) * (x - m);
+    return (float)std::sqrt(s / std::max<size_t>(1, v.size()));
+  };
+  auto lum = [](int r, int g, int bb) { return r * 0.299f + g * 0.587f + bb * 0.114f; };
+  std::vector<float> src, out;
+  for (auto& f : pics[b]) for (u32 c : f) if (c) src.push_back(lum(c & 255, (c >> 8) & 255, (c >> 16) & 255));
+  const LowPolyMesh& m = C.part[b];
+  if (m.md.tex) for (int y = 0; y < m.md.tex->h; y++) for (int x = 0; x < m.md.tex->w; x++) { const u8* p = m.md.tex->at(x, y); if (p[3]) out.push_back(lum(p[0], p[1], p[2])); }
+  CHECK(!out.empty() && sd(out) < sd(src) * 0.75f, "a dragon's scales calmer than their busy picture (contrast %.1f of %.1f)", out.empty() ? 0.f : sd(out), sd(src));
+}
+
+// ------------------------------------------------------------------ hatchlings: a big head, a short neck, stubby wings
+static void checkHatchling(const std::string& key) {
+  const RigModel& M = *rigModel(key); const LowPolyCreature C = buildSynth(key);
+  CHECK(C.baby.size() == M.parts.size(), "%s: a hatchling has proportions of its own", key.c_str());
+  auto measure = [&](bool baby, bool fly) {
+    Creature m(key); m.baby = baby; pose(m, M, fly);
+    const Box body = posedBox(m, M, C, M.find("body"), baby), head = posedBox(m, M, C, M.find("head"), baby);
+    const Box wings = posedAll(m, M, C, baby, isWing), all = posedAll(m, M, C, baby, [](const RigPart&) { return true; });
+    auto at = [&](const char* n) {
+      const int i = M.find(n);
+      const mat4 X = baby && C.baby.size() == M.parts.size() ? m.mats[i] * C.baby[i] : m.mats[i];
+      return vec3(X * vec4(0, 0, 0, 1));
+    };
+    const float L = std::max(1e-4f, body.size().z);
+    return std::array<float, 5>{head.size().y / L, glm::length(at("head") - at("neck1")) / L, wings.size().x / L, all.lo.y, all.size().y};
+  };
+  const auto g = measure(false, false), b = measure(true, false), gf = measure(false, true), bf = measure(true, true);
+  CHECK(b[0] > g[0] * 1.3f && b[1] < g[1] * 0.85f && bf[2] < gf[2] * 0.8f, "%s: a hatchling's head %.2fx as big, its neck %.2fx as long, its wings %.2fx as wide (to its body)", key.c_str(),
+        b[0] / g[0], b[1] / g[1], bf[2] / gf[2]);
+  CHECK(std::fabs(b[3]) < 0.06f && b[4] < g[4] * 0.8f, "%s: a hatchling stands on its feet (lowest %.3f), smaller (%.2f of a grown one's height)", key.c_str(), b[3], b[4] / g[4]);
 }
 
 // ------------------------------------------------------------------ a hatchling, and the looks
@@ -328,9 +526,17 @@ int main(int argc, char** argv) {
   for (const char* e : ELEMENTS) checkShapes(std::string(e) + "_dragon");
   checkShapes("frost_drake");
   checkElements();
+  printf("legs, wings, jaw, head\n");
+  for (const char* k : {"frost_dragon", "ember_drake", "ender_dragon"}) checkLegs(k);
+  for (const char* k : {"frost_drake", "ender_dragon", "sand_dragon"}) checkWings(k);
+  checkJaw();
+  for (const char* k : {"frost_dragon", "tide_drake"}) checkHead(k);
+  checkTipsAndFrills();
+  printf("hatchlings\n");
+  for (const char* k : {"frost_drake", "ember_drake"}) checkHatchling(k);
   checkBabyAndLook();
   TileSet ts;
-  if (loadBuiltinTiles(ts)) checkPictures(ts, "our own tiles"); else CHECK(false, "the built-in tiles load");
+  if (loadBuiltinTiles(ts)) { checkPictures(ts, "our own tiles"); checkCalm(ts); } else CHECK(false, "the built-in tiles load");
   printf("%d passed, %d failed\n", passes, fails);
   return fails;
 }
