@@ -96,6 +96,7 @@ struct VoxelMeshGL {
   std::shared_ptr<VoxelTexture> tex;   // the picture its textured planes take (null: none)
   vec4 liquidXZ{0}; vec2 liquidY{0};   // the liquid's box in grid units (x0, x1, z0, z1; y0, y1); y1 == y0: none
   float glintScale = 1;                // VoxelMeshData::glintScale
+  vec3 lo{0}, hi{0};                   // its vertices' box (grid units): what it covers, for an outline round what's drawn
   std::unique_ptr<Mesh> mesh;
 };
 

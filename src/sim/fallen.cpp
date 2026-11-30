@@ -239,16 +239,45 @@ const FallenPose* fallenPose(const std::string& kind, int dim, int pose, int jit
 
 namespace {
 // the bones' boxes: each part's box where the pose puts it, turned as the block faces (meta & 3 quarter turns)
+std::mutex g_drawnMx;
+std::unordered_map<std::string, std::vector<std::pair<vec3, vec3>>> g_drawn;   // (setFallenDrawnBoxes)
+std::string drawnKey(const std::string& kind, int dim, int pose, int jitter) { return kind + "#" + std::to_string(dim) + "#" + std::to_string(pose) + "#" + std::to_string(jitter); }
+
 bool remainsBoxes(BlockId id, u8 meta, ivec3 at, int purpose, std::vector<ShapeBox>& out) {
   const std::string kind = reg().block(id).str("remains");
   const FallenKind* K = fallenKind(kind);
   if (!K) return false;
   const FallenVariant v = fallenVariant(at, *K);
+  const mat4 T0 = glm::rotate(mat4(1), -(float)(meta & 3) * PI / 2, vec3(0, 1, 0));
+  // bumped within its own cell (the floor under it), picked where it lies even past the cell's edge
+  const bool col = purpose == ShapePurpose::Collide;
+  const float l0 = col ? 0.f : -8.f, l1 = col ? 16.f : 24.f;
+  auto put = [&](vec3 lo, vec3 hi) {
+    const float top = col ? 16.f : 24.f;   // (a pack on a sitting one's back stands higher than the cell)
+    ShapeBox b(std::clamp(lo.x, l0, l1), std::clamp(lo.y, 0.f, top), std::clamp(lo.z, l0, l1), std::clamp(hi.x, l0, l1), std::clamp(hi.y, 0.f, top), std::clamp(hi.z, l0, l1));
+    if (b.b[3] - b.b[0] < 0.1f || b.b[4] - b.b[1] < 0.1f || b.b[5] - b.b[2] < 0.1f) return;
+    out.push_back(b);
+  };
+  {   // the body as it's drawn, once that's known
+    std::lock_guard<std::mutex> lk(g_drawnMx);
+    auto it = g_drawn.find(drawnKey(kind, dimOfY(at.y), v.pose, v.jitter));
+    if (it != g_drawn.end()) {
+      for (auto& [a, b] : it->second) {
+        vec3 lo(1e9f), hi(-1e9f);
+        for (int c = 0; c < 8; c++) {
+          const vec3 q((c & 1) ? b.x : a.x, (c & 2) ? b.y : a.y, (c & 4) ? b.z : a.z);
+          const vec3 w = vec3(T0 * vec4(q, 1)) * 16.f + vec3(8, 0, 8);
+          lo = glm::min(lo, w); hi = glm::max(hi, w);
+        }
+        put(lo, hi);
+      }
+      if (!out.empty()) return true;
+    }
+  }
   const FallenPose* P = fallenPose(kind, dimOfY(at.y), v.pose, v.jitter);
   if (!P || !P->c) return false;
   const RigModel& M = *P->RM;
   const Creature& m = *P->c;
-  const mat4 T0 = glm::rotate(mat4(1), -(float)(meta & 3) * PI / 2, vec3(0, 1, 0));
   for (size_t i = 0; i < M.parts.size() && i < m.mats.size(); i++) {
     const RigPart& p = M.parts[i];
     if (p.alpha < 1 || p.glow || !rigPartShown(m, p) || (i < P->hide.size() && P->hide[i])) continue;
@@ -260,16 +289,16 @@ bool remainsBoxes(BlockId id, u8 meta, ivec3 at, int purpose, std::vector<ShapeB
       const vec3 w = vec3(T0 * m.mats[i] * vec4(q, 1)) * 16.f + vec3(8, 0, 8);
       lo = glm::min(lo, w); hi = glm::max(hi, w);
     }
-    // bumped within its own cell (the floor under it), picked where it lies even past the cell's edge
-    const bool col = purpose == ShapePurpose::Collide;
-    const float l0 = col ? 0.f : -8.f, l1 = col ? 16.f : 24.f;
-    ShapeBox b(std::clamp(lo.x, l0, l1), std::clamp(lo.y, 0.f, 16.f), std::clamp(lo.z, l0, l1), std::clamp(hi.x, l0, l1), std::clamp(hi.y, 0.f, 16.f), std::clamp(hi.z, l0, l1));
-    if (b.b[3] - b.b[0] < 0.1f || b.b[4] - b.b[1] < 0.1f || b.b[5] - b.b[2] < 0.1f) continue;
-    out.push_back(b);
+    put(lo, hi);
   }
   return !out.empty();
 }
 }  // namespace
+
+void setFallenDrawnBoxes(const std::string& kind, int dim, int pose, int jitter, std::vector<std::pair<vec3, vec3>> boxes) {
+  std::lock_guard<std::mutex> lk(g_drawnMx);
+  g_drawn[drawnKey(kind, dim, pose, jitter)] = std::move(boxes);
+}
 
 void registerFallen() {
   for (const BlockDef& b : reg().blocks) if (b.has("remains")) setPlacedShapes(b.id, &remainsBoxes);

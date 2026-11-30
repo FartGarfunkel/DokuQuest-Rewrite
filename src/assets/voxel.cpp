@@ -126,6 +126,8 @@ void VoxelMeshGL::upload(const VoxelMeshData& d) {
   mesh->uploadQuads(d.verts.data(), d.verts.size() * sizeof(VoxelVertex), d.quads());
   quads = d.quads();
   flat = false; for (const VoxelVertex& v : d.verts) if ((v.nao & 7) > 5) { flat = true; break; }
+  lo = vec3(1e9f); hi = vec3(-1e9f);
+  for (const VoxelVertex& v : d.verts) { const vec3 p(v.x, v.y, v.z); lo = glm::min(lo, p); hi = glm::max(hi, p); }
   tex = d.tex;
   glintScale = d.glintScale;
   if (tex && !tex->gl && tex->w > 0 && tex->px.size() == (size_t)tex->w * tex->h * 4) tex->gl = makeTexture2D(tex->w, tex->h, tex->px.data(), true, false, false);
