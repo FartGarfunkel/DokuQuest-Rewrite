@@ -541,7 +541,7 @@ static void checkImported() {
   }
   CHECK(bad.empty() && rays > 100, "a blow at what either look shows lands (%d of %d rays), beside it misses%s", hits, rays, bad.c_str());
   // riding: the seat is on the higher of the two backs (neither body swallows the rider)
-  bad.clear(); int mounts = 0;
+  bad.clear(); int mounts = 0; std::string badOwn;
   for (const char* k : IMPORTED) {
     const CreatureType* T = creatureType(k);
     const RigModel* I = rigModel(k); const RigModel* O = ownRigModel(k);
@@ -561,8 +561,12 @@ static void checkImported() {
     };
     const float bi = back(*I), bo = back(*O), seat = c.riderSeatY();
     if (bi <= 0 || bo <= 0 || seat < std::max(bi, bo) - 0.12f || seat > std::max(bi, bo) + 0.35f) bad += std::string(" ") + k + strFormat("(seat %.2f, backs %.2f / %.2f)", seat, bi, bo);
+    // drawn on its own body in the low-poly look, a rider comes down onto that back (render/char_layer.cpp)
+    const float own = c.riderSeatYIn(true);
+    if (own > seat + 1e-4f || own < bo - 0.12f || own > bo + 0.35f) badOwn += std::string(" ") + k + strFormat("(own seat %.2f, its back %.2f)", own, bo);
   }
   CHECK(bad.empty() && mounts >= 3, "%d mounts: a rider sits on the higher back%s", mounts, bad.c_str());
+  CHECK(badOwn.empty(), "drawn on its own body, a rider sits on that back%s", badOwn.c_str());
 }
 
 // ------------------------------------------------------------------ the second pass: bends, manes, gills, bands, ragdolls

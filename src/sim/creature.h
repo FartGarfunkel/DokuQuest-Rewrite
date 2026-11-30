@@ -244,6 +244,9 @@ public:
   // stable's book, a spell's summon, a mod) is taken in here and the data keys dropped, so there is one place to look
   void adoptDataOwner();
   float riderSeatY() const;   // where a rider sits, over its feet (blocks): "mount" seatY, else its model's seatY, else 0.7 of its height
+  // the same on one of its two bodies (the import's, or its own in the low-poly look): riderSeatY takes the higher, and a
+  // rider is drawn down onto the one it's drawn as (render/char_layer.cpp)
+  float riderSeatYIn(bool ownBody) const;
 
 private:
   void update(Level& lv, float dt);

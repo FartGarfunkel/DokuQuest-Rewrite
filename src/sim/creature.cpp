@@ -477,6 +477,15 @@ float Creature::riderSeatY() const {
   }
   return s;
 }
+float Creature::riderSeatYIn(bool ownBody) const {
+  const RigModel* O = ownRigModel(modelKey());
+  if (T->mountSeatY > 0 || !O) return riderSeatY();
+  float s = h * 0.7f;
+  if (reg().models.contains(modelKey())) s = reg().models[modelKey()].value("seatY", s);
+  const RigModel* I = rigModel(modelKey());
+  const float k = baby ? 0.55f : 1.f;
+  return std::max(s, ownBody ? rigBackTop(type, *O) * k : I ? rigBackTop(type, *I) * k : 0.f);
+}
 void Creature::adoptDataOwner() {
   if (!data.is_object()) return;
   auto it = data.find("owner");

@@ -1,4 +1,6 @@
 #include <chrono>
+#include "assets/char_lowpoly.h"
+#include "sim/creature.h"
 #include <algorithm>
 // render/char_layer.cpp — players drawn as voxel characters (render/skins.js avatarDraws, game/anim.js,
 // game/capes.js, game/carried.js, game/charparts.js, render/gear3d.js gearDraws).
@@ -1071,6 +1073,8 @@ void CharacterLayer::drawPlayer(GameSession& s, const FrameCtx& f, Player& p, An
   if (carrying) { ps.carry = true; ps.held = ps.off = false; wear.held.clear(); wear.off.clear(); wear.carried.clear(); ps.fpLeftArm = false; }
   if (p.data.value("invisible", false)) return;
   vec3 rel = f.cam.rel(glm::dvec3(p.pos));
+  // on a mount with two bodies: down onto the back it's drawn with (the sim seats riders on the higher of the two)
+  if (p.riding && s.level) if (const auto* mount = dynamic_cast<const Creature*>(s.level->entity(p.riding))) rel.y -= mount->riderSeatY() - mount->riderSeatYIn(charLook() == 1);
   // getting into bed (bedFrame): the body on it, turned and laid back by the sequence (render/char_poses.cpp bedPose)
   vec3 bedFeet(0); bool inBed = false;
   if (st.bedFound && st.bedU > 0 && !p.dead) {
