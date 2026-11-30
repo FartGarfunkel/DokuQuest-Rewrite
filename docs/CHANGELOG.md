@@ -61,6 +61,8 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - A skin whose face is drawn low, under a fringe close to its colour, keeps its face clear instead of growing a beard
   and hair over it. A slim skin keeps its slim arms even when it was saved with Classic chosen.
 - Your hands hold a book with the thumbs on the pages and the fingers behind it.
+- Characters blink with their own eyes, wherever a skin draws them: big eyes, eyes drawn low, eyes on the outer layer.
+  The lid comes down in the skin's colour, halfway, then shut.
 
 **Workshops:**
 - The smoker and blast furnace have no doors in the way of what's inside.
