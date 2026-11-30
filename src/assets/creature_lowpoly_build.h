@@ -27,6 +27,10 @@ struct Loft {
   float puff = 0;               // the middle of each long face pushed out this far (a crease down it: rounder, woolly)
   bool cap[2] = {true, true};   // close the ends
   bool ownBox = false; vec3 mn{0}, mx{0};   // a box of its own instead of the part's (its pictures stretched onto it)
+  // see-through (the part's first loft sets it for its whole picture): 0 solid (clear texels take the part's colour);
+  // 1 cut where its pictures are clear (a cobweb); 2 a membrane: only its edge and its veins (texels well off the
+  // picture's own tone) kept, clear between (an insect's wing)
+  int sheer = 0;
 };
 // a ring of a tube: its centre, the way its width lies (w, any length), half its width and half its thickness, the colour
 // of the segment from it to the next
@@ -48,6 +52,9 @@ public:
   void tube(const std::vector<Ring>& rings, int sides, bool capStart = true, bool capEnd = true);
   void plate(const std::vector<vec3>& outline, vec3 normal, float thick, u32 col);
   void flat(const vec3 q[4], u32 col, vec3 hint, int shade = 3);
+  // how far along d (any length: in its units) a ray from p first meets the planes built on this part so far; -1: none
+  // (to set a piece on a shaped surface: moss on a shell, a crest on a head)
+  float hit(vec3 p, vec3 d) const;
 private:
   Build& B; int idx;
   friend class Build;

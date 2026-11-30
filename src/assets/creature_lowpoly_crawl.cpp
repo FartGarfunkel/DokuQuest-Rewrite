@@ -218,6 +218,7 @@ void shapeSpider(Build& B) {
       limb(*P, {{0, -0.25f, 0.8f}, {0, -1.1f, 1.2f}, {0, -1.95f, 0.75f}}, 0.34f, 0.05f, shadeCol(c, 0.75f), 5);
     }
   }
+  shapeTrappings(B);   // (a look's own moss, barnacles, crystals...)
 }
 
 // ------------------------------------------------------------------ the frog
@@ -235,6 +236,27 @@ void shapeFrog(Build& B) {
     Loft L = loftOf(2, {{0, 0.68f, 0.55f, 0, -0.3f, 0.85f}, {0.3f, 0.92f, 0.85f, 0, -0.05f, 0.85f}, {0.75f, 1, 1, 0, 0, 0.85f}, {1, 0.95f, 0.95f, 0, 0, 0.85f}}, h.x * 0.55f, h.y * 0.6f);
     L.dome[0] = 0.6f;
     P->loft(L);
+    // the mouth: a dark line round the jaw from cheek to cheek, laid on the head where it is
+    const float ym = P->mn.y + h.y * 0.62f, zc = (P->mn.z + P->mx.z) * 0.5f;
+    std::vector<vec3> line;
+    for (int i = 0; i <= 8; i++) {
+      const float a = -1.75f + 3.5f * i / 8;
+      const vec3 d(std::sin(a), 0, -std::cos(a)), from = vec3(0, ym, zc) + d * 20.f;
+      const float s = P->hit(from, -d);
+      if (s >= 0) line.push_back(from - d * (s - 0.04f));
+    }
+    if (line.size() >= 2) limb(*P, line, 0.13f, 0.13f, shadeCol(colAt(*P, 5, vec3(0, ym, P->mn.z)), 0.6f), 4);
+    // brows: the head raised under each eye
+    for (const char* e : {"eyeL", "eyeR"}) {
+      const int ei = B.M.find(e);
+      if (ei < 0) continue;
+      const vec3 at = B.M.parts[ei].pivot * 16.f;
+      const float s = P->hit(vec3(at.x, P->mx.y + 10, at.z), vec3(0, -1, 0));
+      if (s < 0) continue;
+      const vec3 top(at.x, P->mx.y + 10 - s, at.z);
+      const u32 c = colAt(*P, 2, top);
+      P->tube({{top - vec3(0, 0.4f, 0), vec3(1, 0, 0), 1.25f, 1.1f, c}, {top + vec3(0, 0.4f, 0), vec3(1, 0, 0), 1.05f, 0.9f, c}, {top + vec3(0, 0.75f, 0), vec3(1, 0, 0), 0.6f, 0.5f, shadeCol(c, 0.95f)}}, 6, false, true);
+    }
   }
   for (const char* e : {"eyeL", "eyeR"}) if (Part* P = B.part(e)) {
     const vec3 h = half(*P);
@@ -270,6 +292,7 @@ void shapeFrog(Build& B) {
                vec3(0, 1, 0), 0.16f, c);
     }
   }
+  shapeTrappings(B);   // (a look's own moss, barnacles, crystals...)
 }
 } // namespace
 
@@ -280,10 +303,10 @@ void crawlSpecies(std::vector<Species>& out) {
   for (const char* k : {"green_snake", "adder"}) out.push_back(on("segmented", k, 890, shapeSegmented));
   out.push_back(on("segmented", "rattlesnake", 1080, shapeSegmented));
   out.push_back(on("segmented", "stone_mite", 990, shapeSegmented));
-  for (const char* k : {"spider", "cave_spider", "broodmother"}) out.push_back(on("spider", k, 1350, shapeSpider));
-  out.push_back(on("spider", "scorpion", 2440, shapeSpider));
-  out.push_back(on("spider", "lobster", 2520, shapeSpider));
-  out.push_back(on("frog", "frog", 1100, shapeFrog));
+  for (const char* k : {"spider", "cave_spider", "broodmother"}) out.push_back(on("spider", k, 1670, shapeSpider, 1.25f));   // (its mossy and webbed looks)
+  out.push_back(on("spider", "scorpion", 2440, shapeSpider, 1.15f));
+  out.push_back(on("spider", "lobster", 2520, shapeSpider, 1.15f));
+  out.push_back(on("frog", "frog", 1300, shapeFrog, 1.3f, 0.8f));   // (its lily pad)
 }
 
 } // namespace dq::lpc::sm

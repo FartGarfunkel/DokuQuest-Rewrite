@@ -169,7 +169,7 @@ static void checkBuilds() {
     std::string bad;
     for (size_t i = 0; i < M->parts.size(); i++) {
       const RigPart& p = M->parts[i];
-      if (isTrapping(p)) { if (C.shaped[i]) bad += " " + p.name + "(a trapping shaped)"; continue; }
+      // (a look's own trappings too: moss, barnacles, crystals, an egg sac, a lily pad, a harpoon)
       // a spider's glowing eyes are cut from its eye picture's spots (a plain synthetic picture has none to cut)
       if (p.name == "eyes" && p.glow) { if (!C.shaped[i]) bad += " eyes(not shaped)"; continue; }
       if (!C.shaped[i] || C.part[i].md.verts.empty()) { bad += " " + p.name + "(not built)"; continue; }
@@ -704,6 +704,221 @@ static void checkBabyAndLook() {
   CHECK(left, "a creature imported on another rig keeps its own model (nothing of it shaped)");
 }
 
+// ------------------------------------------------------------------ the second pass: trappings, wings, babies, coats
+// where a ray first meets a mesh's planes (distance along d; -1: it misses)
+static float rayHit(const LowPolyMesh& m, vec3 o, vec3 d) {
+  float best = -1;
+  for (size_t q = 0; q + 3 < m.md.verts.size(); q += 4) {
+    vec3 v[4]; for (int k = 0; k < 4; k++) v[k] = m.at(m.md.verts[q + k]);
+    for (int t = 0; t < 2; t++) {
+      const vec3 a = v[0], b = v[t ? 2 : 1], c = v[t ? 3 : 2], e1 = b - a, e2 = c - a, pv = glm::cross(d, e2);
+      const float det = glm::dot(e1, pv);
+      if (std::fabs(det) < 1e-9f) continue;
+      const vec3 tv = o - a; const float u = glm::dot(tv, pv) / det;
+      if (u < 0 || u > 1) continue;
+      const vec3 qv = glm::cross(tv, e1); const float w = glm::dot(d, qv) / det;
+      if (w < 0 || u + w > 1) continue;
+      const float s = glm::dot(e2, qv) / det;
+      if (s >= 0 && (best < 0 || s < best)) best = s;
+    }
+  }
+  return best;
+}
+// a part's space (model pixels) into its parent's: its pivot, turned by its rest pose
+static mat4 toParent(const RigPart& p) {
+  mat4 r = glm::translate(mat4(1), p.pivot * 16.f);
+  if (p.rest.y) r = glm::rotate(r, p.rest.y, vec3(0, 1, 0));
+  if (p.rest.x) r = glm::rotate(r, p.rest.x, vec3(1, 0, 0));
+  if (p.rest.z) r = glm::rotate(r, p.rest.z, vec3(0, 0, 1));
+  return r;
+}
+// a look's own trappings, shaped and sitting on the rounded body they grow from: touching it (or sunk a little into it)
+// and standing proud of it, not floating where the voxel box's top was
+static void checkTrappings() {
+  printf("a look's own trappings sit on the shaped body\n");
+  int n = 0; std::string bad;
+  for (auto& [key, def] : reg().models.items()) {
+    const RigModel* M = rigModel(key);
+    if (!M || !mine(lowPolySpeciesOf(*M))) continue;
+    LowPolyCreature C; buildLowPolyCreature(*M, synthPics(*M), std::vector<u8>(M->parts.size(), 0), C);
+    for (size_t i = 0; i < M->parts.size(); i++) {
+      const RigPart& p = M->parts[i];
+      if (!isTrapping(p) || p.parent < 0) continue;
+      n++;
+      if (!C.shaped[i] || C.part[i].md.verts.empty()) { bad += " " + key + ":" + p.name + "(not shaped)"; continue; }
+      if (isTrapping(M->parts[p.parent])) continue;   // (a piece of another trapping: the harpoon's flights)
+      const LowPolyMesh& pm = C.part[p.parent];
+      const mat4 X = toParent(p);
+      float lo = 1e9f, hi = -1e9f;
+      for (auto& v : C.part[i].md.verts) {
+        const vec3 q = vec3(X * vec4(C.part[i].at(v), 1));
+        const float s = rayHit(pm, vec3(q.x, 60, q.z), vec3(0, -1, 0));
+        if (s < 0) continue;
+        const float gap = q.y - (60 - s);
+        lo = std::min(lo, gap); hi = std::max(hi, gap);
+      }
+      if (!(lo <= 0.2f && hi >= 0.3f)) bad += " " + key + ":" + p.name + strFormat("(%.2f..%.2f over the body)", lo, hi);
+    }
+  }
+  CHECK(n >= 38 && bad.empty(), "%d trappings shaped, each on its body's surface%s", n, bad.c_str());
+}
+
+// see-through wings: cut from their pictures (veins and the edge kept, clear between)
+static void checkWings(const TileSet& ts, const char* what) {
+  std::string bad; int wings = 0;
+  for (const char* key : {"bee", "dragonfly", "firefly", "silk_moth"}) {
+    const RigModel* M = rigModel(key);
+    std::vector<CreaturePics> pics; std::vector<u8> hidden;
+    if (!M || !creaturePartPicsFrom(ts, key, pics, hidden)) { bad += std::string(" ") + key + "(no pictures)"; continue; }
+    LowPolyCreature C; buildLowPolyCreature(*M, pics, hidden, C);
+    for (size_t i = 0; i < M->parts.size(); i++) {
+      const RigPart& p = M->parts[i];
+      if ((p.role != "beewing" && p.role != "wing" && p.role != "wing2") || hidden[i]) continue;
+      const LowPolyMesh& m = C.part[i];
+      wings++;
+      if (!m.md.tex) { bad += std::string(" ") + key + ":" + p.name + "(no picture)"; continue; }
+      // over its broad faces (a bee's wing lies flat: y; a moth's stands up: z), how many of the texels they show are clear
+      size_t clear = 0, all = 0;
+      for (size_t q = 0; q < m.md.quads(); q++) {
+        if (!isTex(m, q)) continue;
+        vec3 a = m.at(m.md.verts[q * 4]), b = m.at(m.md.verts[q * 4 + 1]), c = m.at(m.md.verts[q * 4 + 2]);
+        vec3 nn = glm::cross(b - a, c - a); if (glm::length(nn) < 1e-6f) continue; nn = glm::normalize(nn);
+        if (std::fabs(p.role == "beewing" ? nn.y : nn.z) < 0.9f) continue;
+        vec2 lo(1e9f), hi(-1e9f); for (int k = 0; k < 4; k++) { const vec2 t = voxelUV(m.md.verts[q * 4 + k].rgba); lo = glm::min(lo, t); hi = glm::max(hi, t); }
+        for (int y = (int)lo.y; y < (int)std::ceil(hi.y); y++) for (int x = (int)lo.x; x < (int)std::ceil(hi.x); x++) { all++; clear += m.md.tex->at(x, y)[3] < 128; }
+      }
+      const float k = all ? (float)clear / all : 0;
+      if (!(all > 20 && k > 0.25f && k < 0.97f)) bad += std::string(" ") + key + ":" + p.name + strFormat("(%.0f%% clear of %zu)", k * 100, all);
+    }
+  }
+  CHECK(bad.empty() && wings == 10, "%d insect and moth wings see-through, painted from %s: veins and edge kept, clear between%s", wings, what, bad.c_str());
+}
+
+// a baby's own proportions: a bigger head, shorter legs (a bird, the frog), its feet still on the ground
+static void checkBabyShape() {
+  printf("babies with their own proportions\n");
+  struct B { const char* type; bool legs; };
+  int good = 0; std::string bad;
+  for (const B& k : std::vector<B>{{"parrot", true}, {"crow", true}, {"duck", true}, {"turkey", true}, {"moa", true}, {"seagull", true}, {"frog", true}, {"turtle", false},
+                                   {"spider", false}, {"cave_spider", false}, {"bat", false}}) {
+    const CreatureType* T = creatureType(k.type);
+    const RigModel* MP = T ? rigModel(T->model) : nullptr;
+    if (!MP) { bad += std::string(" ") + k.type; continue; }
+    const RigModel& M = *MP; const LowPolyCreature C = buildSynth(T->model);
+    Creature m(k.type); m.baby = true; m.pos = vec3(0); m.yaw = 0; m.age = 0; m.onGround = true; m.walkAmt = 0;
+    rigPose(m, M, creatureBase(m, true));
+    auto bounds = [&](bool own, int only) {
+      Box b;
+      for (size_t i = 0; i < M.parts.size(); i++) {
+        if ((only >= 0 && (int)i != only) || !C.shaped[i] || !rigPartPosed(m, (int)i) || !rigPartShown(m, M.parts[i])) continue;
+        const mat4 X = m.mats[i] * (own && i < C.baby.size() ? C.baby[i] : mat4(1));
+        for (auto& v : C.part[i].md.verts) b.add(vec3(X * vec4(C.part[i].at(v) / 16.f, 1)));
+      }
+      return b;
+    };
+    int head = M.find("head"), body = M.find("body");
+    if (body < 0) body = M.find("thorax");
+    if (C.baby.size() != M.parts.size() || head < 0 || body < 0) { bad += std::string(" ") + k.type + "(no proportions)"; continue; }
+    const Box all0 = bounds(false, -1), all1 = bounds(true, -1), h0 = bounds(false, head), h1 = bounds(true, head), b0 = bounds(false, body), b1 = bounds(true, body);
+    const float headK = (h1.hi.x - h1.lo.x) / std::max(1e-4f, h0.hi.x - h0.lo.x), legK = b1.lo.y / std::max(1e-4f, b0.lo.y);
+    if (headK > 1.15f && (!k.legs || legK < 0.92f) && std::fabs(all1.lo.y - all0.lo.y) < 0.04f) good++;
+    else bad += std::string(" ") + k.type + strFormat("(head x%.2f, legs x%.2f, feet %.3f -> %.3f)", headK, legK, all0.lo.y, all1.lo.y);
+  }
+  CHECK(bad.empty(), "%d babies with a bigger head (and shorter legs on a bird or a frog), their feet on the ground%s", good, bad.c_str());
+}
+
+// the frog's head, the squid's fins, the bat's fingers
+static float projected(const LowPolyMesh& m, int ax, const std::function<bool(size_t)>& which) {
+  float s = 0;
+  for (size_t q = 0; q < m.md.quads(); q++) {
+    if (!which(q)) continue;
+    const vec3 a = m.at(m.md.verts[q * 4]), b = m.at(m.md.verts[q * 4 + 1]), c = m.at(m.md.verts[q * 4 + 2]), d = m.at(m.md.verts[q * 4 + 3]);
+    const vec3 n = glm::cross(b - a, c - a) + glm::cross(c - a, d - a);
+    s += std::fabs(n[ax]) * 0.5f;
+  }
+  return s;
+}
+static void checkDetails() {
+  printf("the frog's head, the squid's fins, the bat's fingers\n");
+  {
+    const Model m = model("frog"); const LowPolyMesh* h = mesh(m, "head"); const RigPart& hp = rp(*m.M, "head");
+    const u32 col = colOf(m.M->find("head"));
+    Box mouth;
+    if (h) for (size_t q = 0; q < h->md.quads(); q++) if (!isTex(*h, q) && rgbOf(quadCol(*h, q)).x + rgbOf(quadCol(*h, q)).y + rgbOf(quadCol(*h, q)).z < (rgbOf(col).x + rgbOf(col).y + rgbOf(col).z) * 0.8f)
+      for (int k = 0; k < 4; k++) mouth.add(h->at(h->md.verts[q * 4 + k]));
+    const float W = boxMax(hp).x - boxMin(hp).x;
+    CHECK(h && tapers(h, 2, 0.8f, 0.03f, 0, 0.8f) && tapers(h, 2, 0.8f, 0.03f, 1, 0.8f), "the frog's head is rounded to its snout");
+    CHECK(mouth.ok() && mouth.size().x > W * 0.6f && mouth.lo.z < boxMin(hp).z + 2.5f && mouth.hi.y < (boxMin(hp).y + boxMax(hp).y) * 0.5f + 0.4f, "it has a mouth line round its jaw");
+    float bumps = 0; if (h) for (auto& v : h->md.verts) bumps = std::max(bumps, h->at(v).y);
+    CHECK(h && bumps > boxMax(hp).y + 0.3f, "and brows raised under its eyes");
+  }
+  for (const char* k : {"squid", "glow_squid"}) {
+    const Model m = model(k); const LowPolyMesh* b = mesh(m, "body");
+    if (!b) { CHECK(false, "the %s built", k); continue; }
+    auto fin = [&](size_t q) { if (isTex(*b, q)) return false; for (int i = 0; i < 4; i++) if (std::fabs(b->at(b->md.verts[q * 4 + i]).x) > 6.5f) return true; return false; };
+    const float side = projected(*b, 0, fin), front = projected(*b, 2, fin), top = projected(*b, 1, fin);
+    CHECK(side > 40 && front > 40 && top > 40, "the %s's fins show from the side (%.1f), the front (%.1f) and above (%.1f)", k, side, front, top);
+  }
+  {
+    const Model m = model("bat");
+    bool fingers = true;
+    for (const char* w : {"wingR", "wingR2", "wingL", "wingL2"}) {
+      const LowPolyMesh* wm = mesh(m, w);
+      std::vector<vec2> pts;
+      if (wm) for (size_t q = 0; q < wm->md.quads(); q++) if (!isTex(*wm, q)) for (int i = 0; i < 4; i++) { const vec3 p = wm->at(wm->md.verts[q * 4 + i]); if (p.y < -2) pts.push_back(vec2(p.x, p.y)); }
+      fingers = fingers && wm && clusters2(pts, 0.5f) >= 2;
+    }
+    CHECK(fingers, "the bat's wings are spread on finger bones");
+  }
+}
+
+// the birds' own pictures: a white gull with grey wings and a yellow bill, a streaked brown-and-cream roadrunner, a
+// brown eagle with a white head and a yellow bill, eyes on their faces; and no animal here is black by mistake
+static vec3 meanOf(const std::vector<u32>& p) { vec3 s(0); int n = 0; for (u32 c : p) if (c) { s += rgbOf(c); n++; } return n ? s / (float)n : vec3(0); }
+static float lumv(vec3 c) { return c.x * 0.3f + c.y * 0.59f + c.z * 0.11f; }
+static void checkCoats(const TileSet& ts) {
+  printf("the birds' own pictures\n");
+  auto picsOf = [&](const std::string& key) { std::vector<CreaturePics> p; std::vector<u8> h; if (!creaturePartPicsFrom(ts, key, p, h)) p.clear(); return p; };
+  auto part = [&](const std::vector<CreaturePics>& P, const std::string& key, const char* n) -> const CreaturePics* { const RigModel* M = rigModel(key); const int i = M ? M->find(n) : -1; return i >= 0 && i < (int)P.size() ? &P[i] : nullptr; };
+  {
+    const auto P = picsOf("seagull"); const CreaturePics *b = part(P, "seagull", "body"), *w = part(P, "seagull", "wingR"), *k = part(P, "seagull", "beak");
+    const vec3 bc = b ? meanOf((*b)[0]) : vec3(0), wc = w ? meanOf((*w)[0]) : vec3(0), kc = k ? meanOf((*k)[0]) : vec3(0);
+    CHECK(lumv(bc) > 170 && lumv(wc) < lumv(bc) - 25 && lumv(wc) > 80 && kc.x > 170 && kc.y > 130 && kc.z < 120,
+          "the seagull is white (%.0f) with grey wings (%.0f) and a yellow bill (%.0f %.0f %.0f)", lumv(bc), lumv(wc), kc.x, kc.y, kc.z);
+  }
+  {
+    const auto P = picsOf("roadrunner"); const CreaturePics* b = part(P, "roadrunner", "body");
+    float sd = 0; vec3 bc(0);
+    if (b) { bc = meanOf((*b)[0]); int n = 0; for (u32 c : (*b)[0]) if (c) { const float d = lumv(rgbOf(c)) - lumv(bc); sd += d * d; n++; } sd = std::sqrt(sd / std::max(1, n)); }
+    CHECK(bc.x > bc.y && bc.y > bc.z && lumv(bc) > 90 && lumv(bc) < 200 && sd > 18, "the roadrunner is streaked brown and cream (%.0f %.0f %.0f, streaks %.0f)", bc.x, bc.y, bc.z, sd);
+  }
+  {
+    const auto P = picsOf("bald_eagle"); const CreaturePics *b = part(P, "bald_eagle", "body"), *k = part(P, "bald_eagle", "beak");
+    const vec3 bc = b ? meanOf((*b)[0]) : vec3(0), kc = k ? meanOf((*k)[0]) : vec3(0);
+    CHECK(bc.x > bc.z + 18 && lumv(bc) > 45 && lumv(bc) < 130 && kc.y > 140 && kc.x > 180, "the bald eagle is brown (%.0f %.0f %.0f) with a yellow bill", bc.x, bc.y, bc.z);
+  }
+  std::string noEyes;
+  for (const char* key : {"crow", "roadrunner", "seagull", "bald_eagle"}) {
+    const auto P = picsOf(key); const CreaturePics* h = part(P, key, "head");
+    int left = 0, right = 0;
+    if (h) for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
+      const u32 f = (*h)[5][y * 32 + x], s = (*h)[0][y * 32 + x];
+      if (f && s && glm::length(rgbOf(f) - rgbOf(s)) > 40) { if (x < 12) left++; else if (x >= 20) right++; }
+    }
+    if (!(left >= 2 && right >= 2)) noEyes += std::string(" ") + key;
+  }
+  CHECK(noEyes.empty(), "the crow, the roadrunner, the seagull and the eagle have eyes on their faces%s", noEyes.c_str());
+  std::string dark;
+  for (const std::string& key : SPECIES) {
+    if (key == "crow" || key == "toucan" || key == "orca") continue;   // (black by nature)
+    const auto P = picsOf(key);
+    vec3 s(0); int n = 0;
+    for (auto& f : P) for (auto& pic : f) for (u32 c : pic) if (c) { s += rgbOf(c); n++; }
+    if (n && lumv(s / (float)n) < 30) dark += " " + key + strFormat("(%.0f)", lumv(s / (float)n));
+  }
+  CHECK(dark.empty(), "no animal here is black for want of its pictures%s", dark.c_str());
+}
+
 int main(int argc, char** argv) {
   std::string ud = (fs::temp_directory_path() / "dq-test-lowpoly-small").string();
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) ud = argv[++i];
@@ -725,10 +940,14 @@ int main(int argc, char** argv) {
   checkInsects();
   checkShellsAndLegs();
   checkBabyAndLook();
+  checkBabyShape();
+  checkTrappings();
+  checkDetails();
   TileSet ts;
-  if (loadBuiltinTiles(ts)) checkPictures(ts, "our own tiles"); else CHECK(false, "the built-in tiles load");
+  if (loadBuiltinTiles(ts)) { checkPictures(ts, "our own tiles"); checkWings(ts, "our own tiles"); checkCoats(ts); } else CHECK(false, "the built-in tiles load");
   applyResourcePack(ts, "");
   checkPictures(ts, "the built-in pack's skins");
+  checkWings(ts, "the built-in pack's skins");
   printf("%d passed, %d failed\n", passes, fails);
   return fails;
 }

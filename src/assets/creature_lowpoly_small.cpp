@@ -236,18 +236,34 @@ void shapeBird(Build& B) {
     const vec3 h = half(*P);
     P->loft(loftOf(2, {{0, 0.97f, 0.97f}, {0.5f, 1, 1}, {1, 0.97f, 0.97f}}, h.x * 0.68f, h.y * 0.68f));
   }
+  shapeTrappings(B);
 }
 
 // ------------------------------------------------------------------ bees, dragonflies, fireflies
 // The bee's rig: a body, feelers, six legs under it (one part), a pair of wings, a sting. A bee is a fuzzy round body;
 // a dragonfly a big-eyed thorax with a long slender tail and two wings a side; a firefly a beetle with domed wing cases.
+// see-through: the wing's membrane cut away from its picture (its edge and the picture's own veins kept, Loft::sheer),
+// and veins of its own: thin ribs from the root out across it (the leading edge, the middle, toward the trailing edge)
+void wingVeins(Part& P, const std::vector<Key>& K, float zc, float hz) {
+  const bool R = P.side() > 0;
+  const float x0 = R ? P.mn.x : P.mx.x, span = P.mx.x - P.mn.x, y = (P.mn.y + P.mx.y) * 0.5f;
+  const u32 c = shadeCol(P.mean(), 0.7f);
+  auto at = [&](float t, float across) { const Key k = keyAt(K, t); return vec3(x0 + (R ? 1 : -1) * span * t, y, zc + k.ou + across * k.su * hz); };
+  const vec3 root = at(0.04f, 0);
+  P.tube({{root, vec3(0, 1, 0), 0.13f, 0.13f, c}, {at(0.5f, -0.85f), vec3(0, 1, 0), 0.11f, 0.11f, c}, {at(0.96f, -0.3f), vec3(0, 1, 0), 0.08f, 0.08f, c}}, 4, false, false);
+  P.tube({{root, vec3(0, 1, 0), 0.11f, 0.11f, c}, {at(0.85f, 0.15f), vec3(0, 1, 0), 0.08f, 0.08f, c}}, 4, false, false);
+  P.tube({{root, vec3(0, 1, 0), 0.1f, 0.1f, c}, {at(0.6f, 0.75f), vec3(0, 1, 0), 0.07f, 0.07f, c}}, 4, false, false);
+}
 void insectWing(Part& P, bool pairOf, float chord = 1) {
   const vec3 h = half(P);
   const bool R = P.side() > 0;
   if (!pairOf) {
     std::vector<Key> K = {{0, 0.35f, 0.8f, -0.3f * h.z}, {0.25f, 0.85f, 1, -0.1f * h.z}, {0.6f, 1, 1}, {0.88f, 0.8f, 1, 0.15f * h.z}, {1, 0.35f, 0.8f, 0.2f * h.z}};
     for (Key& q : K) { q.su *= chord; q.ou += (1 - chord) * 0.5f * h.z; }   // (a narrower wing kept to the back)
-    P.loft(loftOf(0, R ? K : flipped(K), h.z * 0.4f, h.y * 0.45f, 0.4f));
+    Loft L = loftOf(0, R ? K : flipped(K), h.z * 0.4f, h.y * 0.45f, 0.4f);
+    L.sheer = 2;
+    P.loft(L);
+    wingVeins(P, K, (P.mn.z + P.mx.z) * 0.5f, h.z);
     return;
   }
   // two long narrow wings, the front one a little forward, the hind one a little back
@@ -258,7 +274,9 @@ void insectWing(Part& P, bool pairOf, float chord = 1) {
     const float c = (L.mx.z - L.mn.z) * 0.5f;
     std::vector<Key> K = {{0, 0.4f, 0.8f, (w ? 0.2f : -0.1f) * c}, {0.15f, 0.85f, 1}, {0.7f, 1, 1, (w ? 0.15f : -0.05f) * c}, {0.9f, 0.75f, 1, (w ? 0.3f : 0.0f) * c}, {1, 0.3f, 0.8f, (w ? 0.35f : 0.05f) * c}};
     L.keys = R ? K : flipped(K);
+    L.sheer = 2;
     P.loft(L);
+    wingVeins(P, K, (L.mn.z + L.mx.z) * 0.5f, c);
   }
 }
 void shapeInsect(Build& B) {
@@ -344,7 +362,22 @@ void shapeBat(Build& B) {
     std::vector<Key> K;
     if (moth) K = outer ? std::vector<Key>{k(0, 0.98f), k(0.5f, 0.85f), k(0.85f, 0.6f), k(1, 0.3f)} : std::vector<Key>{k(0, 0.85f), k(0.4f, 1), k(0.8f, 0.95f), k(1, 0.85f)};
     else K = outer ? std::vector<Key>{k(0, 0.98f), k(0.4f, 0.72f), k(0.7f, 0.78f), k(1, 0.12f)} : std::vector<Key>{k(0, 0.98f), k(0.35f, 0.76f), k(0.65f, 0.9f), k(1, 0.83f)};
-    P->loft(loftOf(0, P->side() > 0 ? K : flipped(K), h.z * 0.4f, moth ? h.y * 0.25f : h.y * 0.08f, moth ? 1.f : 0.3f));
+    Loft L = loftOf(0, P->side() > 0 ? K : flipped(K), h.z * 0.4f, moth ? h.y * 0.25f : h.y * 0.08f, moth ? 1.f : 0.3f);
+    L.sheer = moth ? 2 : 0;   // (a moth's wing: its pattern's veins, clear between; a bat's membrane is skin)
+    P->loft(L);
+    if (moth) return;
+    // a bat's fingers: bones from the wrist across the membrane to the trailing edge between its scallops (the arm's
+    // section: the last finger and the leg's edge)
+    const bool R = P->side() > 0;
+    const float x0 = R ? P->mn.x : P->mx.x, span = P->mx.x - P->mn.x, top = P->mx.y - 0.35f;
+    auto edgeAt = [&](float t) { const Key q = keyAt(K, t); return vec3(x0 + (R ? 1 : -1) * span * t, P->mx.y - h.y * 2 * q.sv + 0.35f, 0); };   // (K runs from the body out)
+    const u32 c = shadeCol(P->mean(), 0.7f);
+    const std::vector<float> ends = outer ? std::vector<float>{0.4f, 0.72f, 0.98f} : std::vector<float>{0.66f, 0.99f};
+    for (float t : ends) {
+      const vec3 from = outer ? vec3(x0 + (R ? 1 : -1) * 0.3f, top, 0) : vec3(x0 + (R ? 1 : -1) * span * (t - 0.08f), top, 0);
+      P->tube({{from, vec3(0, 0, 1), 0.2f, 0.2f, c}, {edgeAt(t), vec3(0, 0, 1), 0.12f, 0.12f, c}}, 4, false, true);
+    }
+    P->tube({{vec3(x0, top, 0), vec3(0, 0, 1), 0.22f, 0.22f, c}, {vec3(x0 + (R ? 1 : -1) * (span - 0.15f), top, 0), vec3(0, 0, 1), 0.2f, 0.2f, c}}, 4, false, false);   // (the arm along its top)
   };
   wing("wingR", false); wing("wingL", false); wing("wingR2", true); wing("wingL2", true);
 }
@@ -355,15 +388,15 @@ void birdSpecies(std::vector<Species>& out) {
   // what it is now (a parrot 974, a crow 878, a duck 924, the turkey 1234, the moa 1364 with its saddle; a bee 816, a
   // dragonfly 748, a firefly 848; a bat 828, the silk moth 828). For scale: the chicken is 980, the low-poly character
   // body about 2,000.
-  for (const char* k : {"parrot_red", "parrot_green", "parrot_blue", "parrot_gray", "crow", "toucan", "hummingbird", "roadrunner", "bald_eagle", "seagull"}) out.push_back(on("bird", k, 1070, shapeBird));
-  for (const char* k : {"duck", "mallard"}) out.push_back(on("bird", k, 1020, shapeBird));
-  out.push_back(on("bird", "turkey", 1360, shapeBird));
-  out.push_back(on("bird", "moa", 1500, shapeBird));
-  out.push_back(on("bee", "bee", 900, shapeInsect));
-  out.push_back(on("bee", "dragonfly", 830, shapeInsect));
-  out.push_back(on("bee", "firefly", 930, shapeInsect));
-  out.push_back(on("bat", "bat", 910, shapeBat));
-  out.push_back(on("bat", "silk_moth", 910, shapeBat));
+  for (const char* k : {"parrot_red", "parrot_green", "parrot_blue", "parrot_gray", "crow", "toucan", "hummingbird", "roadrunner", "bald_eagle", "seagull"}) out.push_back(on("bird", k, 1070, shapeBird, 1.3f, 0.75f));
+  for (const char* k : {"duck", "mallard"}) out.push_back(on("bird", k, 1020, shapeBird, 1.3f, 0.75f));
+  out.push_back(on("bird", "turkey", 1360, shapeBird, 1.3f, 0.75f));
+  out.push_back(on("bird", "moa", 1500, shapeBird, 1.3f, 0.75f));
+  out.push_back(on("bee", "bee", 980, shapeInsect));
+  out.push_back(on("bee", "dragonfly", 960, shapeInsect));
+  out.push_back(on("bee", "firefly", 1010, shapeInsect));
+  out.push_back(on("bat", "bat", 1060, shapeBat, 1.3f));
+  out.push_back(on("bat", "silk_moth", 910, shapeBat, 1.3f));
 }
 
 } // namespace sm
