@@ -473,9 +473,22 @@ void PlayerController::placeBlock(const RayHit& hit, const ItemDef& def, ItemSta
         const float px = x + 0.5f + rec.dx / 16.f, pz = z + 0.5f + rec.dz / 16.f;
         const float g = landSurfaceBelow(w, px, y + 1.f, pz, 1.6f);
         if (g > -INFINITY && g > y - 0.55f) {
-          rec.dy = (i8)std::clamp((int)std::lround((g - y) * 16.f), -8, 8);
           const BlockTraits& T = traits(bid);
           const bool small = R.tRender[bid] == (u8)Render::Cross || R.tRender[bid] == (u8)Render::Torch || R.tShape[bid] == ShapeKind::Candle || T.lantern || T.pot;
+          // a thing the width of its cell (a furnace, a table, a chest) on a slope: down to the land's lowest point under
+          // it, so its downhill side doesn't stand off the ground (the owner: furnaces floating on the land); its uphill
+          // side goes into the land, a third of a block at most
+          float seat = g;
+          if (!small) {
+            for (int k = 0; k < 8; k++) {
+              const float ox = (k == 0 || k == 3 || k == 5) ? -0.42f : (k == 2 || k == 4 || k == 7) ? 0.42f : 0.f;
+              const float oz = k < 3 ? -0.42f : k > 4 ? 0.42f : 0.f;
+              const float gk = landSurfaceBelow(w, px + ox, y + 1.f, pz + oz, 1.6f);
+              if (gk > -INFINITY && gk > y - 1.f) seat = std::min(seat, gk);
+            }
+            seat = std::max(seat, g - 0.34f);
+          }
+          rec.dy = (i8)std::clamp((int)std::lround((seat - y) * 16.f), -8, 8);
           if (small) {
             const vec3 n = landNormalAt(w, vec3(px, g, pz));
             rec.tiltX = (i8)std::clamp((int)std::lround(glm::degrees(std::atan2(n.z, n.y))), -30, 30);
