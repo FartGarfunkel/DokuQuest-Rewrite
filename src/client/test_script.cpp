@@ -44,6 +44,7 @@
 #include "sim/combat.h"
 #include "render/instruments.h"
 #include "render/creature_sheet.h"
+#include "render/item_sheet.h"
 #include "core/registry.h"
 #include "core/tool_parts.h"
 #include "sim/crafting.h"
@@ -62,6 +63,7 @@ extern "C" void SDL_SetKeyboardFocus(SDL_Window* window);
 
 namespace dq {
 bool localSitOn(GameSession& s, int x, int y, int z);   // client/play.cpp (its header brings the sim's controller: a clash here)
+Entity* dropItem(Level& lv, int realm, ItemStack s, vec3 pos, bool scatter, float speed, const vec3* vel, float delay);   // sim/gameplay.h (the same clash)
 
 std::unique_ptr<Screen> makeGuideScreen(const std::string& item);
 void primeFormidi(Level& lv, World& w, int x, int y, int z, const std::string& key);   // sim/wither_storm.cpp
@@ -261,6 +263,12 @@ void runStep(App& a, const json& st) {
     if (st.value("hand", false) && p->selected < (int)p->inv.size()) { p->inv[p->selected] = gs; return; }   // straight into the held slot
     int left = p->give(gs);
     if (left) DQ_WARN("test: give %s left %d", st.value("item", "").c_str(), left);
+  } else if (op == "dropItem" && s && p) {   // dropItem{item, tag?, x,y,z (rel)}: an item lying there, left where it lies (not picked up for a minute)
+    ItemStack gs(st.value("item", "stone"), st.value("n", 1));
+    if (st.contains("tag") && st["tag"].is_object()) gs.tag = st["tag"];
+    const ivec3 b = at(st);
+    const vec3 still(0);
+    dropItem(*s->level, p->realm, gs, vec3(b) + vec3(st.value("fx", 0.5f), 0.1f, st.value("fz", 0.5f)), false, 0.f, &still, 60.f);
   } else if (op == "be" && s) {   // set a block entity (a monster cage: {"type":"spawner","mob":"zombie"})
     ivec3 b = at(st);
     if (json* e = s->world().blockEntity(b.x, b.y, b.z, true)) *e = st.value("data", json::object());
@@ -506,6 +514,8 @@ void runStep(App& a, const json& st) {
     a.takeScreenshot(st.value("path", "/tmp/dq_test.png"));
   } else if (op == "creatureSheet" && s) {   // creatures posed still side by side, into a PNG (render/creature_sheet.h)
     renderCreatureSheet(*s, st, st.value("path", "/tmp/dq_sheet.png"));
+  } else if (op == "itemSheet" && s) {   // item models side by side, into a PNG (render/item_sheet.h)
+    renderItemSheet(*s, st, st.value("path", "/tmp/dq_items.png"));
   } else if (op == "drop") {   // a file dragged onto the window
     std::string f = st.value("path", "");
     SDL_Event e{}; e.type = SDL_DROPFILE; e.drop.file = SDL_strdup(f.c_str()); e.drop.windowID = SDL_GetWindowID(a.window);
