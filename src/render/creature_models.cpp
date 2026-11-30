@@ -5,6 +5,7 @@
 #include "assets/pack_fs.h"
 #include "client/app.h"
 #include "sim/creature.h"
+#include "assets/creature_lowpoly.h"
 #include <mutex>
 
 namespace dq {
@@ -698,27 +699,33 @@ static bool pictureFaces(const RigModel& M, const std::string& key, std::vector<
   return pack;
 }
 
-bool creaturePartPics(const std::string& key, std::vector<std::array<std::vector<u32>, 6>>& out, std::vector<u8>& hidden, std::vector<std::array<std::vector<u32>, 6>>* overlay) {
+// every part's six pictures: the skin's (pack) where it has them, else the part's tiles; none for a voxel list
+static void fillPartPics(const TileSet& ts, const RigModel& M, bool pack, std::vector<std::array<Pic, 6>>& out) {
+  for (size_t i = 0; i < M.parts.size(); i++) {
+    const RigPart& p = M.parts[i];
+    if (p.vox.is_object() || p.vox.is_array()) { out[i] = {}; continue; }
+    const bool packed = pack && std::any_of(out[i].begin(), out[i].end(), [](const Pic& x) { return !x.empty(); });
+    if (!packed) out[i] = tilesOf(ts, p.tex);
+  }
+}
+bool creaturePartPicsFrom(const TileSet& ts, const std::string& key, std::vector<std::array<std::vector<u32>, 6>>& out, std::vector<u8>& hidden, std::vector<std::array<std::vector<u32>, 6>>* overlay) {
   const RigModel* M = rigModel(key);
   if (!M) return false;
   out.assign(M->parts.size(), {}); hidden.assign(M->parts.size(), 0);
   if (overlay) overlay->assign(M->parts.size(), {});
   std::string used;
   const bool pack = pictureFaces(*M, key, out, hidden, used, overlay);
-  const TileSet& ts = app().tiles;
-  for (size_t i = 0; i < M->parts.size(); i++) {
-    const RigPart& p = M->parts[i];
-    if (p.vox.is_object() || p.vox.is_array()) { out[i] = {}; continue; }
-    const bool packed = pack && std::any_of(out[i].begin(), out[i].end(), [](const Pic& x) { return !x.empty(); });
-    if (!packed) out[i] = tilesOf(ts, p.tex);
-  }
+  fillPartPics(ts, *M, pack, out);
   return true;
+}
+bool creaturePartPics(const std::string& key, std::vector<std::array<std::vector<u32>, 6>>& out, std::vector<u8>& hidden, std::vector<std::array<std::vector<u32>, 6>>* overlay) {
+  return creaturePartPicsFrom(app().tiles, key, out, hidden, overlay);
 }
 
 const CreatureModelGL* creatureModel(const std::string& key) {
   const TileSet& ts = app().tiles;
   PackFS* pk = activePack();
-  std::string stamp = ts.packName + "#" + std::to_string(ts.count) + "#" + (pk ? pk->name() : "");
+  std::string stamp = ts.packName + "#" + std::to_string(ts.count) + "#" + (pk ? pk->name() : "") + "#" + std::to_string(charLook());   // (the look changed: rebuilt)
   if (stamp != builtFor) { cache().clear(); builtFor = stamp; }
   auto it = cache().find(key);
   if (it != cache().end()) return it->second.get();
@@ -731,9 +738,24 @@ const CreatureModelGL* creatureModel(const std::string& key) {
   std::vector<u8> hidden(M->parts.size(), 0);
   const bool pack = pictureFaces(*M, key, faces, hidden, out->packSkin);
   for (size_t i = 0; i < M->parts.size(); i++) out->parts.push_back(std::make_unique<CreaturePartMesh>());
+  // the low-poly look: the parts its species shapes, from the same pictures (assets/creature_lowpoly.h)
+  LowPolyCreature LP;
+  if (lowPolyCreatureFor(*M, charLook())) {
+    std::vector<std::array<Pic, 6>> pics = faces;
+    fillPartPics(ts, *M, pack, pics);
+    buildLowPolyCreature(*M, pics, hidden, LP);
+  }
   for (size_t i = 0; i < M->parts.size(); i++) {
     CreaturePartMesh& pm = *out->parts[i];
     if (hidden[i]) { pm.hidden = true; continue; }
+    if (i < LP.shaped.size() && LP.shaped[i]) {   // part space: model pixels from its pivot -> blocks
+      const LowPolyMesh& lm = LP.part[i];
+      if (lm.md.verts.empty()) { pm.hidden = true; continue; }
+      pm.gl.upload(lm.md);
+      pm.local = glm::scale(mat4(1), vec3(1.f / 16)) * glm::translate(mat4(1), lm.origin) * glm::scale(mat4(1), vec3(lm.voxel));
+      pm.lo = M->parts[i].min; pm.size = glm::max(M->parts[i].max - M->parts[i].min, vec3(1e-3f));
+      continue;
+    }
     VoxelGrid g; vec3 lo, size;
     partGrid(ts, *M, key, i, faces, pack, g, lo, size);
     VoxelMeshData md; buildVoxelMesh(g, md);
