@@ -361,6 +361,35 @@ void gun(Ctx& C, bool launcher) {
   K.box(diag(0.62f, 0.1f), DU, DV, DZ, vec3(0.05f, 0.025f, 0.02f), 0.008f, ring);   // the sight
 }
 
+// the ember crown: a band round, its points rising from it, a stone set in the front; the ice skate: a boot laced up the
+// front on a sole, two struts down to a long blade curling up at the toe. Painted from their pictures
+void crown(Ctx& C) {
+  Kit& K = C.K;
+  const int band = K.paint(pic()), bright = K.paint(pic(1.15f)), deep = K.paint(pic(0.8f));
+  const vec3 c(0, -0.14f, 0), X(1, 0, 0), Y(0, 0, 1);
+  loop(K, c, X, Y, 0.3f, 0.3f, 12, 0.05f, 0.045f, band, 4);                 // the band
+  loop(K, c + vec3(0, 0.07f, 0), X, Y, 0.31f, 0.31f, 12, 0.02f, 0.02f, bright, 4);   // its rim
+  for (int i = 0; i < 6; i++) {                                              // the points, every other one taller
+    const float a = TAU * i / 6 + PI / 6, h = i % 2 ? 0.2f : 0.3f;
+    const vec3 at = c + vec3(std::cos(a) * 0.3f, 0.06f, std::sin(a) * 0.3f);
+    spike(K, at, at + vec3(0, h, 0), 0.06f, 0.035f, i % 2 ? band : bright, 4);
+    K.ball(at + vec3(0, h + 0.015f, 0), vec3(0.025f), deep, 2, 4);
+  }
+  K.ball(c + vec3(0, 0.0f, 0.33f), vec3(0.05f, 0.05f, 0.03f), deep, 3, 6, vec3(0, 0, 1));   // the stone in front
+}
+void skate(Ctx& C) {
+  Kit& K = C.K;
+  const int boot = K.paint(pic()), lace = K.paint(pic(1.15f)), sole = K.paint(pic(0.75f)), blade = K.paint(pic(1.2f));
+  const vec3 X(1, 0, 0), Y(0, 1, 0), Z(0, 0, 1);
+  K.box(vec3(-0.02f, -0.06f, 0), X, Y, Z, vec3(0.22f, 0.04f, 0.1f), 0.02f, sole);             // the sole
+  K.box(vec3(-0.1f, 0.12f, 0), X, Y, Z, vec3(0.12f, 0.16f, 0.095f), 0.03f, boot);             // the ankle
+  K.box(vec3(0.1f, 0.02f, 0), X, Y, Z, vec3(0.12f, 0.06f, 0.09f), 0.03f, boot);              // the toes
+  for (int i = 0; i < 3; i++) K.box(vec3(0.0f - i * 0.05f, 0.08f + i * 0.07f, 0), X, Y, Z, vec3(0.015f, 0.012f, 0.1f), 0.f, lace);   // the laces
+  for (float x : {-0.16f, 0.12f}) K.box(vec3(x, -0.15f, 0), X, Y, Z, vec3(0.02f, 0.05f, 0.015f), 0.f, sole);   // the struts
+  K.box(vec3(0.0f, -0.21f, 0), X, Y, Z, vec3(0.28f, 0.015f, 0.012f), 0.f, blade);          // the blade
+  K.box(vec3(0.3f, -0.18f, 0), vec3(0.7071f, 0.7071f, 0), vec3(-0.7071f, 0.7071f, 0), Z, vec3(0.05f, 0.012f, 0.012f), 0.f, blade);   // its toe curl
+}
+
 void grapplingHook(Ctx& C) {
   Kit& K = C.K;
   K.shaft(diag(0.3f), diag(0.97f), 0.032f, 0.03f, K.paint(pic()), 6, true, true);
@@ -471,6 +500,8 @@ const std::unordered_map<std::string, std::string>& kinds() {
     for (const char* w : {"we_wand", "summoning_wand"}) if (reg().item(w)) out[w] = "wand";
     if (reg().item("paintbrush")) out["paintbrush"] = "brush";
     if (reg().item("handcannon")) out["handcannon"] = "gun";
+    if (reg().item("ember_crown")) out["ember_crown"] = "crown";
+    if (reg().item("ice_skates")) out["ice_skates"] = "skates";
     if (reg().item("rocket_launcher")) out["rocket_launcher"] = "launcher";
     return out;
   }();
@@ -539,6 +570,8 @@ bool build(const std::string& key, const TileSet& ts, VoxelModel& out) {
   else if (kind == "wand") wand(C);
   else if (kind == "brush") paintbrush(C);
   else if (kind == "gun" || kind == "launcher") gun(C, kind == "launcher");
+  else if (kind == "crown") crown(C);
+  else if (kind == "skates") skate(C);
   else if (!buildWeapon(kind, C)) return false;
   if (K.quads.empty()) return false;
   if (pt) C.fin.mix = &mx;
