@@ -810,16 +810,9 @@ bool buildItemModel(const std::string& key, VoxelModel& out) {
               out.flameFrames = (u8)std::min<size_t>(an.frames.size(), 255); out.flameMs = (u16)std::clamp(an.frameTime, 1, 65535);
             }
           }
-          const float c = std::cos(glm::radians(bx.rotAngle)), sn = std::sin(glm::radians(bx.rotAngle));
           for (int z = 0; z < tg.size.z; z++) for (int y = 0; y < tg.size.y; y++) for (int x = 0; x < tg.size.x; x++) {
             vec3 p = (vec3(x, y, z) + 0.5f) / (float)K;
-            if (bx.rotAxis >= 0 && bx.rotAngle != 0) {   // into the box's own frame
-              vec3 d = p - bx.rotOrigin;
-              if (bx.rotAxis == 0) d = vec3(d.x, d.y * c + d.z * sn, -d.y * sn + d.z * c);
-              else if (bx.rotAxis == 1) d = vec3(d.x * c - d.z * sn, d.y, d.x * sn + d.z * c);
-              else d = vec3(d.x * c + d.y * sn, -d.x * sn + d.y * c, d.z);
-              p = bx.rotOrigin + d;
-            }
+            if (packBoxTurned(bx)) p = packBoxUnturn(bx, p);   // into the box's own frame
             const float hx = thinX ? 0.5f / K : 0.f, hz = thinZ ? 0.5f / K : 0.f;
             if (p.x < a0.x - hx || p.x > a1.x + hx || p.y < a0.y || p.y > a1.y || p.z < a0.z - hz || p.z > a1.z + hz) continue;
             // the nearest face that has a picture: north, south, west, east, up, down

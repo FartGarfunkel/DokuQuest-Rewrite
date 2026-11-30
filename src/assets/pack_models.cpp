@@ -11,6 +11,18 @@
 #include <stb_image.h>
 
 namespace dq {
+
+static vec3 turnAbout(int axis, float deg, vec3 d) {
+  if (axis < 0 || deg == 0) return d;
+  const float r = glm::radians(deg), cs = std::cos(r), sn = std::sin(r);
+  if (axis == 0) return vec3(d.x, d.y * cs - d.z * sn, d.y * sn + d.z * cs);
+  if (axis == 1) return vec3(d.x * cs + d.z * sn, d.y, -d.x * sn + d.z * cs);
+  return vec3(d.x * cs - d.y * sn, d.x * sn + d.y * cs, d.z);
+}
+bool packBoxTurned(const PackModelBox& b) { return (b.rotAxis >= 0 && b.rotAngle != 0) || (b.rotAxis2 >= 0 && b.rotAngle2 != 0); }
+vec3 packBoxTurnDir(const PackModelBox& b, vec3 d) { return turnAbout(b.rotAxis2, b.rotAngle2, turnAbout(b.rotAxis, b.rotAngle, d)); }
+vec3 packBoxUnturnDir(const PackModelBox& b, vec3 d) { return turnAbout(b.rotAxis, -b.rotAngle, turnAbout(b.rotAxis2, -b.rotAngle2, d)); }
+
 namespace {
 std::shared_ptr<const std::map<std::string, PackModel>> g_models;
 
@@ -76,6 +88,10 @@ PackModel parseBlockModel(const json& j, const std::function<int(const std::stri
       const json& r = e["rotation"];
       const std::string ax = r.value("axis", std::string("y"));
       b.rotAxis = ax == "x" ? 0 : ax == "y" ? 1 : 2; b.rotAngle = r.value("angle", 0.f);
+      if (r.contains("then") && r["then"].is_object()) {
+        const std::string a2 = r["then"].value("axis", std::string("y"));
+        b.rotAxis2 = a2 == "x" ? 0 : a2 == "y" ? 1 : 2; b.rotAngle2 = r["then"].value("angle", 0.f);
+      }
       if (r.contains("origin")) b.rotOrigin = vec3(r["origin"][0].get<float>(), r["origin"][1].get<float>(), r["origin"][2].get<float>());
     }
     if (e.contains("faces")) for (int f = 0; f < 6; f++) {

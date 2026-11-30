@@ -16,6 +16,8 @@
 #include "sim/enchanting.h"
 #include "sim/stations.h"
 #include "sim/slot_work.h"
+#include "sim/furnace_grid.h"
+#include "sim/crafting.h"
 
 namespace dq {
 
@@ -69,72 +71,86 @@ bool handsFurnaceUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStac
   if (kind != "furnace" && kind != "smoker" && kind != "blast") return false;
   json* e = containerEntity(w, at.x, at.y, at.z);
   if (!e) return false;
-  if (!e->contains("items") || !(*e)["items"].is_array()) (*e)["items"] = json::array({nullptr, nullptr, nullptr});
-  while ((*e)["items"].size() < 9) (*e)["items"].push_back(nullptr);   // (the hands-on furnace's spots: sim/worldsys.cpp tickFurnace)
+  furnaceGridEnsure(*e, kind);   // (its cooking grid: sim/furnace_grid.h)
   const int f = handsFacing(w, at);
   const vec3 n = handsLocal(w, at, f, hit.point);
   const vec3 c = vec3(at) + vec3(0.5f);
   auto changed = [&] { w.blockEntityChanged(at.x, at.y, at.z); };
-  // (the smoker's door and the blast furnace's hatch are gone: nothing to open before loading them)
   json& items = (*e)["items"];
-  auto slot = [&](int k) { return ItemStack::fromJson(items[k]); };
-  auto take = [&](int k) {
+  auto slot = [&](int k) { return k < (int)items.size() ? ItemStack::fromJson(items[k]) : ItemStack(); };
+  auto give = [&](ItemStack s) { if (int left = giveItem(lv, p, s); left > 0) { s.n = left; dropItem(lv, p.realm, s, p.pos + vec3(0, 1, 0), true, 0.f); } };
+  auto take = [&](int k) {   // a classic slot (or an older save's spot) back into the bag
     ItemStack s = slot(k); if (s.empty()) return false;
     items[k] = nullptr;
-    static const int SPOT[9] = {0, -1, -1, 1, 2, 3, -1, -1, -1};   // (an input spot's cooking starts over)
     if (k == 0) (*e)["cook"] = 0.0;
-    if (SPOT[k] >= 0 && e->contains("cooks") && (*e)["cooks"].is_array() && (int)(*e)["cooks"].size() > SPOT[k]) (*e)["cooks"][SPOT[k]] = 0.0;
     if (k == 2 || k >= 6) onSmeltedTaken(lv, p, s.id, s.n);   // its output taken by hand: Cooking / Smithing, as from its screen (sim/skills.h)
-    if (int left = giveItem(lv, p, s); left > 0) { s.n = left; dropItem(lv, p.realm, s, p.pos + vec3(0, 1, 0), true, 0.f); }
-    changed(); sfxAt(lv, "pop", c);
+    give(s); changed(); sfxAt(lv, "pop", c);
+    return true;
+  };
+  auto takeCell = [&](int k) {
+    const bool done = furnaceCellDone(*e, k);
+    ItemStack s = furnaceCellTake(*e, k);
+    if (s.empty()) return false;
+    if (done) onSmeltedTaken(lv, p, s.id, s.n);
+    give(s); changed(); sfxAt(lv, "pop", c);
     return true;
   };
   auto put = [&](int k) {   // one of what's held (all: as much as there's room for)
     ItemStack s = slot(k);
     if (!s.empty() && !(s.id == held.id && s.canMerge(held))) return false;
     const int room = s.empty() ? held.maxStack() : s.maxStack() - s.n;
-    const int n = std::min(all ? room : std::min(room, 1), held.n);
-    if (n <= 0) return false;
+    const int m = std::min(all ? room : std::min(room, 1), held.n);
+    if (m <= 0) return false;
     if (s.empty()) { s = held; s.n = 0; }
-    s.n += n; items[k] = s.toJson();
-    if ((held.n -= n) <= 0) held = ItemStack();
+    s.n += m; items[k] = s.toJson();
+    if ((held.n -= m) <= 0) held = ItemStack();
     changed(); sfxAt(lv, "pop", c);
     return true;
   };
-  static const int IN[4] = {0, 3, 4, 5}, OUT[4] = {2, 6, 7, 8};
-  // (FourBlockEntity.placeOneIngredient: one at a time, onto the first spot that's free or holds the same, 16 a spot)
-  auto putCook = [&] {
-    int placed = 0;
-    for (int n = 0; n < (all ? 64 : 1) && !held.empty(); n++) {
-      bool ok = false;
-      for (int k : IN) {
-        ItemStack sl = slot(k);
-        if (sl.empty()) { sl = held; sl.n = 1; items[k] = sl.toJson(); ok = true; break; }
-        if (sl.id == held.id && sl.canMerge(held) && sl.n < 16) { sl.n++; items[k] = sl.toJson(); ok = true; break; }
-      }
-      if (!ok) break;
-      if (--held.n <= 0) held = ItemStack();
-      placed++;
+  const int cells = furnaceGridSize(kind);
+  const vec3 aim = n * 16.f;   // (where you look, in the north frame's sixteenths)
+  // an empty hand: the cell you look at (what's done first if you look at none), then an older save's spots, then the
+  // classic slots
+  auto takeBack = [&](bool doneOnly) {
+    int best = -1; float bd = 3.2f;
+    for (int k = 0; k < cells; k++) {
+      if (furnaceCellItem(*e, k).empty() || (doneOnly && !furnaceCellDone(*e, k))) continue;
+      const float d = glm::distance(vec2(aim.x, aim.z), vec2(furnaceGridSpot(kind, k).x, furnaceGridSpot(kind, k).z));
+      if (d < bd) { bd = d; best = k; }
     }
-    if (placed) { changed(); sfxAt(lv, "pop", c); }
-    return placed > 0;
+    if (best >= 0) return takeCell(best);
+    for (int k = 0; k < cells; k++) if (furnaceCellDone(*e, k)) return takeCell(k);
+    if (!doneOnly) for (int k = 0; k < cells; k++) if (!furnaceCellItem(*e, k).empty()) return takeCell(k);
+    for (int k : {6, 7, 8, 3, 4, 5}) if (take(k)) return true;
+    return take(2) || (!doneOnly && take(0));
   };
-  auto takeFirst = [&](const int (&ks)[4]) { for (int k : ks) if (take(k)) return true; return false; };
-  // the blast furnace's mould: its ingots taken from it
-  if (kind == "blast" && inBox(n, BLAST_MOLD)) return held.empty() ? takeFirst(OUT) : false;
-  const bool upper = n.y >= (kind == "blast" ? 0.6f : 0.45f);
+  // the blast furnace's mould: what it has made taken from it
+  if (kind == "blast" && inBox(n, BLAST_MOLD)) return held.empty() ? takeBack(true) : false;
+  // (the low part: the fuel hatch; over it, the shelf, the smoker's chamber over its firebox from 5 px, the crucible)
+  const bool upper = n.y >= (kind == "blast" ? 0.6f : kind == "smoker" ? 0.3f : 0.45f);
   if (!held.empty()) {
     if (upper) {
-      if (smeltResult(held.id, kind).empty()) {   // (hands-on says nothing; a word on why helps)
+      // (what cooks here, as the furnace's own tick will judge it; the gate put back as it was)
+      const bool gate = recipeGate().immersive;
+      recipeGate().immersive = w.immersive;
+      const bool cooks = !smeltResult(held.id, kind).empty();
+      recipeGate().immersive = gate;
+      if (!cooks) {   // (a word on why helps)
         if (fuelValue(held.id) <= 0) toast(lv, p, std::string("That won't cook in the ") + (kind == "blast" ? "blast furnace" : kind));
         return false;
       }
-      return putCook();
+      int placed = 0;
+      recipeGate().immersive = w.immersive;
+      while (!held.empty() && (placed == 0 || all) && furnaceCellPut(*e, kind, -1, held, aim)) placed++;
+      recipeGate().immersive = gate;   // (one where you look; held: one in every free cell)
+      if (!placed) { toast(lv, p, "There's no room left in it: take something out first"); return true; }
+      changed(); sfxAt(lv, "pop", c);
+      return true;
     }
     if (fuelValue(held.id) <= 0) return false;
     return put(1);
   }
-  if (upper) return takeFirst(OUT) || takeFirst(IN);
+  if (upper) return takeBack(false);
   return take(1);
 }
 

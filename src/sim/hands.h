@@ -24,10 +24,11 @@ vec3 handsWorld(const World& w, ivec3 at, int facing, vec3 north);
 // the north frame -> the world (block units; render/hands_kit.cpp handsBlockPose is this from the camera)
 mat4 handsFrame(const World& w, ivec3 at, int facing);
 
-// a furnace, smoker or blast furnace used where you look (the hands-on furnace, smoker and blast furnace): the low part takes fuel,
-// the high part what cooks (the smoker's and the blast furnace's door opened first: use the door), an empty hand takes back
-// (what's done first, then what cooks; the fuel down low; the blast furnace's ingots from its mould). all: the whole stack.
-// false: not one of them (or nothing to do there)
+// a furnace, smoker or blast furnace used where you look: the low part takes fuel; the high part (the shelf, the rack, the
+// blast furnace's crucible) takes what cooks, one piece in the free cell of its grid nearest where you look (all: one in
+// every free cell; sim/furnace_grid.h), where it heats and turns into what it makes; an empty hand takes back the cell
+// you look at (what's done first if none), the blast furnace's ingots from its mould, the fuel down low. false: not one of
+// them (or nothing to do there)
 bool handsFurnaceUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStack& held, bool all);
 // the trommel, worked where it stands: the top takes what sifts, the lower front takes fuel, an empty hand takes back. No screen.
 bool handsTrommelUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStack& held);

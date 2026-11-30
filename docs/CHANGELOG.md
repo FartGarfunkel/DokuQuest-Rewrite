@@ -100,6 +100,11 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 
 **Workshops:**
 - The smoker and blast furnace have no doors in the way of what's inside.
+- Furnaces cook on a grid: lay each piece of ore in a spot of its own on the shelf and watch it glow as it heats,
+  then turn into its ingot right where it lay, waiting for you to take it. The smoker's rack does the same with food,
+  browning it. The blast furnace's ore melts on its crucible and runs into the mould as ingots. Fuel stacks below and
+  burns for the whole grid. Hold the button to fill every free spot. Hoppers and the furnace screen work as before.
+- The smoker is a little smokehouse: a stone firebox under a wooden smoke chamber with an iron rack and a pitched roof.
 - The furnace is a domed stone kiln with its fire hatch and cooking shelf open in front. The blast furnace is a tall
   brick kiln with a chimney.
 - The crafting table is a plain wooden desk with its picture on top, nothing draped over it to bury what you lay on it.

@@ -13,6 +13,9 @@
 #include "render/content_draw.h"
 #include "assets/local_models.h"
 #include "sim/hands.h"
+#include <map>
+#include <tuple>
+#include "sim/furnace_grid.h"
 #include "sim/blockinfo.h"
 #include "core/registry.h"
 #include "world/world.h"
@@ -23,12 +26,15 @@ namespace dq {
 namespace {
 float rnd01(u32 h) { return (h & 0xFFFF) / 65535.f; }
 
-struct Furn { ivec3 at; int facing; mat4 place{1}; std::string kind; bool lit, door; ItemStack in[4], fuel, out[4]; float cook[4] = {0, 0, 0, 0}; std::string burn; VoxelLight L; };
+// a furnace, smoker or blast furnace to draw: its grid's cells (sim/furnace_grid.h), each with how hot it is (eased
+// between what reaches us), what it made out at slot 2, its fuel and what burns
+struct Furn { ivec3 at; int facing; mat4 place{1}; std::string kind; bool lit, door; ItemStack cell[6], fuel, out; float heat[6] = {0, 0, 0, 0, 0, 0}; bool done[6] = {}; int cells = 0; std::string burn; VoxelLight L; };
 
 class HandsFurnaces : public RenderLayer {
 public:
   const char* name() const override { return "hands-furnaces"; }
   std::vector<Furn> list;
+  std::map<std::tuple<int, int, int, int>, float> heats;   // (each cell's heat as shown)
   double dtLast = 0;
   void update(GameSession& s, double dt) override {
     dtLast = dt;
@@ -58,12 +64,14 @@ public:
       fu.lit = reg().block(id).light > 0; fu.door = e.value("door", false);
       const json& it = e.contains("items") && e["items"].is_array() ? e["items"] : json::array();
       auto at = [&](size_t k) { return k < it.size() ? ItemStack::fromJson(it[k]) : ItemStack(); };
-      static const int IN[4] = {0, 3, 4, 5}, OUT[4] = {2, 6, 7, 8};   // (the hands-on furnace's spots: sim/worldsys.cpp tickFurnace)
-      for (int k = 0; k < 4; k++) { fu.in[k] = at(IN[k]); fu.out[k] = at(OUT[k]); }
-      fu.fuel = at(1);
-      for (int k = 0; k < 4; k++) {   // (how far each spot has cooked: sim/worldsys.cpp tickFurnace)
-        const double c = e.contains("cooks") && e["cooks"].is_array() && (int)e["cooks"].size() > k ? e["cooks"][k].get<double>() : k == 0 ? e.value("cook", 0.0) : 0.0;
-        fu.cook[k] = std::clamp((float)(c / SMELT_TIME), 0.f, 1.f);
+      fu.fuel = at(1); fu.out = at(2);
+      fu.cells = std::min(6, furnaceGridSize(fu.kind));
+      for (int k = 0; k < fu.cells; k++) {   // (each cell: what lies there and how hot; the heat eased toward what reached us)
+        fu.cell[k] = furnaceCellItem(e, k); fu.done[k] = furnaceCellDone(e, k);
+        float& shown = heats[{x, y, z, k}];
+        const float want = fu.cell[k].empty() ? 0.f : furnaceCellHeat(e, k);
+        shown = fu.done[k] || want < shown - 0.3f ? want : shown + (want - shown) * std::min(1.f, (float)dtLast * 3.f);
+        fu.heat[k] = shown;
       }
       fu.burn = fu.lit ? e.value("burnId", std::string()) : std::string();
       fu.L = handsLight(w, fu.at);
@@ -79,7 +87,7 @@ public:
     // the blast furnace's melt: down the trough from the crucible into the mould, a pool there as the ingot forms
     if (const GLuint lava = tileTexture(s.app, "lava")) for (const Furn& fu : list) {
       if (fu.kind != "blast" || !fu.lit) continue;
-      float c = 0; for (float k : fu.cook) c = std::max(c, k);
+      float c = 0; for (int k = 0; k < fu.cells; k++) if (!fu.done[k] && !fu.cell[k].empty()) c = std::max(c, fu.heat[k]);
       if (c < 0.25f) continue;
       const float flow = std::min(1.f, (c - 0.25f) / 0.2f);   // (it starts to run a quarter of the way in)
       const vec2 hot(fu.L.sky, 1.f);
@@ -101,24 +109,32 @@ public:
   void drawItems(const FrameCtx& f, const Furn& fu) {
     const TPose base = handsBlockPose(f, fu.place, fu.at, fu.facing);
     const VoxelLight glow{fu.L.sky, 1.f};
-    if (fu.kind == "blast") {   // (the raw on the crucible, the mould's top, the fuel)
-      static const float RAW[4][2] = {{6.5f, 8.5f}, {9.5f, 8.5f}, {6.5f, 11.5f}, {9.5f, 11.5f}};
-      // the ore heating on the crucible: glowing as it goes, melting down to nothing as its piece runs off to the mould
-      for (int i = 0; i < 4; i++) {
-        if (fu.in[i].empty()) continue;
-        const float c = fu.lit ? fu.cook[i] : 0.f, k = 1.f - 0.55f * c;
-        TPose p = base; p.t(RAW[i][0] / 16, 0.88125f - 0.02f * c, RAW[i][1] / 16).rx(90).s(0.3f * k, 0.3f * k, 0.75f * k);
-        handsItem(fu.in[i], p.m, fu.lit ? glow : fu.L, c > 0 ? vec4(1.f, 0.45f, 0.08f, 0.25f + 0.5f * c) : vec4(0));
+    const bool food = fu.kind == "smoker";
+    // a cell's piece where it lies, flat: heating, ore glows from dull red to orange and slumps a little as it melts;
+    // food browns. Done, it's what it made, still hot a moment in a lit furnace
+    auto piece = [&](int k, vec3 at, float size) {
+      const ItemStack& it = fu.cell[k];
+      if (it.empty()) return;
+      const float h = fu.done[k] ? 0.f : fu.heat[k];
+      vec4 tint(0);
+      if (h > 0.02f) tint = food ? vec4(0.32f, 0.16f, 0.05f, 0.5f * h) : vec4(1.f, 0.38f + 0.25f * h, 0.06f, 0.2f + 0.6f * h);
+      const bool hot = !food && fu.lit && h > 0.15f;
+      const float slump = food ? 1.f : 1.f - 0.25f * h * h;
+      TPose p = base; p.t(at.x / 16, (at.y + 0.1f) / 16, at.z / 16).ry(k * 37.f).rx(90).s(size, size, 0.75f * size * slump);
+      handsItem(it, p.m, hot ? VoxelLight{fu.L.sky, std::min(1.f, 0.4f + h)} : fu.L, tint);
+    };
+    if (fu.kind == "blast") {   // (the ore on the crucible; what it made poured into the mould, a little stack of it)
+      int poured = 0;
+      for (int k = 0; k < fu.cells; k++) {
+        if (fu.done[k]) {
+          if (fu.cell[k].empty()) continue;
+          TPose p = base; p.t(0.5f, 0.75625f + poured * 0.035f, -0.0625f).ry(poured * 9.f).rx(90).s(0.3f, 0.3f, 0.75f);
+          handsItem(fu.cell[k], p.m, fu.L);
+          poured++;
+        } else piece(k, furnaceGridSpot(fu.kind, k), 0.3f);
       }
-      for (int i = 0; i < 4; i++) if (!fu.out[i].empty()) { TPose p = base; p.t(0.5f, 0.75625f, -0.0625f).rx(90).s(0.3f, 0.3f, 0.75f); handsItem(fu.out[i], p.m, fu.L); break; }   // (the mould shows its top)
-    } else {   // (Four/its renderer: four spots a tier, what cooks on the shelf, what's done above)
-      const bool smoker = fu.kind == "smoker";
-      static const float FOUR[4][2] = {{5.5f, 5.f}, {10.5f, 5.f}, {5.5f, 9.5f}, {10.5f, 9.5f}}, FUMOIR[4][2] = {{5.5f, 3.f}, {10.5f, 3.f}, {5.5f, 7.f}, {10.5f, 7.f}};
-      const float (*POS)[2] = smoker ? FUMOIR : FOUR;
-      const float inY = 9.f, outY = smoker ? 9.5f : 10.f;
-      for (int i = 0; i < 4; i++) { TPose p = base; p.t(POS[i][0] / 16, (inY + 0.1f) / 16, POS[i][1] / 16).rx(90).s(0.3f, 0.3f, 0.75f); handsItem(fu.in[i], p.m, fu.L); }
-      for (int i = 0; i < 4; i++) { TPose p = base; p.t(POS[i][0] / 16, (outY + 0.1f) / 16, POS[i][1] / 16).rx(90).s(0.3f, 0.3f, 0.75f); handsItem(fu.out[i], p.m, fu.L); }
-    }
+      if (!poured && !fu.out.empty()) { TPose p = base; p.t(0.5f, 0.75625f, -0.0625f).rx(90).s(0.3f, 0.3f, 0.75f); handsItem(fu.out, p.m, fu.L); }
+    } else for (int k = 0; k < fu.cells; k++) piece(k, furnaceGridSpot(fu.kind, k), 0.26f);
     // the fuel tossed on the floor, up to eight, each where the block's own seed throws it (what burns, glowing, first)
     std::vector<ItemStack> fuel;
     if (!fu.burn.empty()) fuel.push_back(ItemStack(fu.burn, 1));

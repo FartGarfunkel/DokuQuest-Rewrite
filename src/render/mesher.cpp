@@ -834,15 +834,7 @@ static void emitPackModel(MeshCtx& c, std::vector<ChunkVertex>& dst, const PackM
   };
   for (const PackModelBox& b : M.boxes) {
     const vec3 a = b.from, z = b.to;
-    auto rot = [&](vec3 p) {
-      if (b.rotAxis < 0 || b.rotAngle == 0) return p;
-      const float r = glm::radians(b.rotAngle), cs = std::cos(r), sn = std::sin(r);
-      vec3 d = p - b.rotOrigin;
-      if (b.rotAxis == 0) d = vec3(d.x, d.y * cs - d.z * sn, d.y * sn + d.z * cs);
-      else if (b.rotAxis == 1) d = vec3(d.x * cs + d.z * sn, d.y, -d.x * sn + d.z * cs);
-      else d = vec3(d.x * cs - d.y * sn, d.x * sn + d.y * cs, d.z);
-      return b.rotOrigin + d;
-    };
+    auto rot = [&](vec3 p) { return packBoxTurned(b) ? packBoxTurn(b, p) : p; };
     auto W = [&](float px, float py, float pz) { return at + turn(rot(vec3(px, py, pz))) * P; };
     // corners seen from outside: bottom-left, bottom-right, top-right, top-left
     const vec3 F[6][4] = {

@@ -177,15 +177,7 @@ bool stationTopAt(BlockId id, u8 meta, vec2 xz, float& top) {
   for (const PackModelBox& b : SM->model.boxes) {
     // the ray (straight down) into the box's frame: its rotation undone about its origin
     vec3 ro = o - b.rotOrigin, rd(0, -1, 0);
-    if (b.rotAxis >= 0 && b.rotAngle != 0) {
-      const float r = -glm::radians(b.rotAngle), cs = std::cos(r), sn = std::sin(r);
-      auto rot = [&](vec3 d) {
-        if (b.rotAxis == 0) return vec3(d.x, d.y * cs - d.z * sn, d.y * sn + d.z * cs);
-        if (b.rotAxis == 1) return vec3(d.x * cs + d.z * sn, d.y, -d.x * sn + d.z * cs);
-        return vec3(d.x * cs - d.y * sn, d.x * sn + d.y * cs, d.z);
-      };
-      ro = rot(ro); rd = rot(rd);
-    }
+    if (packBoxTurned(b)) { ro = packBoxUnturnDir(b, ro); rd = packBoxUnturnDir(b, rd); }
     ro += b.rotOrigin;
     float t0 = -1e9f, t1 = 1e9f; bool miss = false;
     for (int a = 0; a < 3 && !miss; a++) {

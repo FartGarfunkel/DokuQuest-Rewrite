@@ -17,11 +17,21 @@ struct PackModelFace { int tile = -1; vec4 uv{0, 0, 16, 16}; int rot = 0; };   /
 struct PackModelBox {
   vec3 from{0}, to{16};
   int rotAxis = -1; float rotAngle = 0; vec3 rotOrigin{8};   // axis 0 x, 1 y, 2 z (-1 none); degrees
+  int rotAxis2 = -1; float rotAngle2 = 0;   // our own models: a second turn after the first, about the same origin
+                                            // ("rotation": {"axis", "angle", "origin", "then": {"axis", "angle"}}: a log
+                                            // leaned, then turned round to where it stands)
   bool shade = true;
   bool flame = false;      // a flame's crossed planes (its picture a flame / fire)
   PackModelFace face[6];   // 0 north (-z), 1 south (+z), 2 west (-x), 3 east (+x), 4 up, 5 down; tile -1 = no face
 };
 struct PackModel { std::vector<PackModelBox> boxes; };
+// a box's turns (the first, then the second, each right-handed about its axis through rotOrigin): a point of the box as
+// it's drawn, and back into the box's own frame; the Dir forms turn a direction (no origin)
+bool packBoxTurned(const PackModelBox& b);
+vec3 packBoxTurnDir(const PackModelBox& b, vec3 d);
+vec3 packBoxUnturnDir(const PackModelBox& b, vec3 d);
+inline vec3 packBoxTurn(const PackModelBox& b, vec3 p) { return b.rotOrigin + packBoxTurnDir(b, p - b.rotOrigin); }
+inline vec3 packBoxUnturn(const PackModelBox& b, vec3 p) { return b.rotOrigin + packBoxUnturnDir(b, p - b.rotOrigin); }
 
 // the pack's models for these blocks (by model name, e.g. "torch", "wall_torch"); their textures added to the tiles
 void loadPackModels(TileSet& ts, const PackFS& P, const std::vector<std::string>& names);
