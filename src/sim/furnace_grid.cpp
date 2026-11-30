@@ -123,7 +123,7 @@ bool furnaceGridTick(json& e, double dt, const std::string& kind) {
   furnaceGridEnsure(e, kind);
   json& items = e["items"];
   json& g = cells(e, kind);
-  if (kind == "smoker" || kind == "blast") dt *= 2;
+  dt *= furnaceSpeed(kind);
   bool changed = false;
   // slot 0 (a hopper, the screen) dealt into the free cells, one each
   {

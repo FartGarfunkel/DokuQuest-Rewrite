@@ -697,7 +697,7 @@ bool tickFurnace(json& e, double dt, const std::string& kind) {
   json& items = e["items"];
   while (items.size() < 3) items.push_back(nullptr);
   ItemStack in = ItemStack::fromJson(items[0]), fuel = ItemStack::fromJson(items[1]), out = ItemStack::fromJson(items[2]);
-  if (kind == "smoker" || kind == "blast") dt *= 2;
+  dt *= furnaceSpeed(kind);
   const std::string result = in.empty() ? "" : smeltResult(in.id, kind);
   const bool can = !result.empty() && (out.empty() || (out.id == result && out.n < maxStackOf(result)));
   bool changed = false;

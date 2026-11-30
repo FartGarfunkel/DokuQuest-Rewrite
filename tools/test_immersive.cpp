@@ -227,15 +227,17 @@ int main(int argc, char** argv) {
     printf("  (flint: %d)\n", flint);
   }
 
+  const double FT = SMELT_TIME / furnaceSpeed("furnace");   // (the furnace's time a piece: slower than the blast furnace's)
   printf("[a furnace's front shows the cooking: its stages reach the players]\n");
   {
     json e = {{"type", "furnace"}, {"items", json::array({ItemStack("beef", 2).toJson(), ItemStack("coal", 4).toJson(), nullptr})}};
     check(tickFurnace(e, 0.1, "furnace"), "lighting it is sent");
     int sent = 0; double t = 0.1;
-    while (t < SMELT_TIME * 0.9) { const bool ch = tickFurnace(e, 0.25, "furnace"); t += 0.25; if (ch) sent++; }
+    while (t < FT * 0.9) { const bool ch = tickFurnace(e, 0.25, "furnace"); t += 0.25; if (ch) sent++; }
     check(sent == 2, "browning: two updates before it's done (ore glows, food turns cooked), got " + std::to_string(sent));
-    check(e.value("cook", 0.0) > SMELT_TIME * 0.55, "the cooking time is in the record");
+    check(e.value("cook", 0.0) > SMELT_TIME * 0.55, "the cooking time is in the record");   // (how far along, in a piece's SMELT_TIME)
     check(smeltResult("beef", "smoker") == "cooked_beef", "beef smokes into cooked beef (what the smoker shows it turning into)");
+    check(furnaceSpeed("blast") == 2 * furnaceSpeed("furnace") && furnaceSpeed("smoker") == 2 * furnaceSpeed("blast"), "the blast furnace cooks twice as fast as the furnace (the smoker faster still)");
   }
 
   printf("[a hands-on furnace cooks on its grid: each piece in its own cell, made into what it makes where it lay]\n");
@@ -243,7 +245,7 @@ int main(int argc, char** argv) {
     // an older save's four spots: beef dealt in from slot 0, a porkchop laid by hand on spot 3
     json e = {{"type", "furnace"}, {"items", json::array({ItemStack("beef", 2).toJson(), ItemStack("coal", 4).toJson(), nullptr,
                                                           ItemStack("porkchop", 1).toJson(), nullptr, nullptr, nullptr, nullptr, nullptr})}};
-    double t = 0; while (t < SMELT_TIME * 1.05) { tickFurnace(e, 0.25, "furnace"); t += 0.25; }
+    double t = 0; while (t < FT * 1.05) { tickFurnace(e, 0.25, "furnace"); t += 0.25; }
     const ItemStack out = ItemStack::fromJson(e["items"][2]);
     int pork = -1; for (int k = 0; k < furnaceGridSize("furnace"); k++) if (furnaceCellItem(e, k).id == "cooked_porkchop" && furnaceCellDone(e, k)) pork = k;
     check(out.id == "cooked_beef" && out.n == 2, "an older save's furnace: both beef dealt into the grid, cooked together, on out at slot 2 (" + out.id + " x" + std::to_string(out.n) + ")");
@@ -255,10 +257,10 @@ int main(int argc, char** argv) {
     ItemStack ore("iron_ore", 3);
     int laid = 0; while (furnaceCellPut(f, "furnace", -1, ore, vec3(8, 9, 3))) laid++;
     check(laid == 3 && ore.empty(), "three ore laid, one to a cell");
-    t = 0; while (t < SMELT_TIME * 0.5) { tickFurnace(f, 0.25, "furnace"); t += 0.25; }
+    t = 0; while (t < FT * 0.5) { tickFurnace(f, 0.25, "furnace"); t += 0.25; }
     const float mid = furnaceCellHeat(f, 0);
     check(mid > 0.3f && mid < 0.7f && furnaceCellItem(f, 0).id == "iron_ore", "half way: still ore, half hot (" + std::to_string(mid) + ")");
-    while (t < SMELT_TIME * 1.05) { tickFurnace(f, 0.25, "furnace"); t += 0.25; }
+    while (t < FT * 1.05) { tickFurnace(f, 0.25, "furnace"); t += 0.25; }
     int ingots = 0; for (int k = 0; k < furnaceGridSize("furnace"); k++) ingots += furnaceCellDone(f, k) && furnaceCellItem(f, k).id == "iron_ingot";
     check(ingots == 3 && ItemStack::fromJson(f["items"][2]).empty(), "three ingots where the ore lay, slot 2 untouched");
     const ItemStack back = furnaceCellTake(f, 0);
@@ -270,18 +272,18 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 100 && g.value("burn", 0.0) > 0; i++) tickFurnace(g, 0.25, "furnace");
     auto hottest = [&] { float h = 0; for (int k = 0; k < furnaceGridSize("furnace"); k++) h = std::max(h, furnaceCellHeat(g, k)); return h; };
     const float warm = hottest();
-    t = 0; while (t < SMELT_TIME) { tickFurnace(g, 0.25, "furnace"); t += 0.25; }
+    t = 0; while (t < FT) { tickFurnace(g, 0.25, "furnace"); t += 0.25; }
     check(warm > 0 && warm < 1 && hottest() < warm, "a stick burns out part way through two ore: they cool off (" + std::to_string(warm) + " -> " + std::to_string(hottest()) + ")");
     // the smoker takes food only; a hopper's ore comes in at slot 0 and goes on out at slot 2
     json sm = {{"type", "furnace"}, {"items", json::array({nullptr, nullptr, nullptr})}};
     ItemStack o1("iron_ore", 1);
     check(!furnaceCellPut(sm, "smoker", -1, o1) && o1.n == 1, "the smoker won't take ore");
     json hp = {{"type", "furnace"}, {"grid", json::array()}, {"items", json::array({ItemStack("copper_ore", 8).toJson(), ItemStack("coal", 8).toJson(), nullptr})}};
-    t = 0; while (t < SMELT_TIME * 2.1) { tickFurnace(hp, 0.25, "furnace"); t += 0.25; }
+    t = 0; while (t < FT * 2.1) { tickFurnace(hp, 0.25, "furnace"); t += 0.25; }
     const ItemStack co = ItemStack::fromJson(hp["items"][2]);
     check(co.id == "copper_ingot" && co.n == 8 && ItemStack::fromJson(hp["items"][0]).empty(), "eight copper ore from slot 0: six cells, then two more, all out at slot 2 (" + std::to_string(co.n) + ")");
     json c = {{"type", "furnace"}, {"items", json::array({ItemStack("beef", 1).toJson(), ItemStack("coal", 4).toJson(), nullptr})}};
-    t = 0; while (t < SMELT_TIME * 1.05) { tickFurnace(c, 0.25, "furnace"); t += 0.25; }
+    t = 0; while (t < FT * 1.05) { tickFurnace(c, 0.25, "furnace"); t += 0.25; }
     check(c["items"].size() == 3 && !c.contains("grid") && ItemStack::fromJson(c["items"][2]).id == "cooked_beef", "a classic furnace keeps its three slots and cooks as ever");
   }
 
