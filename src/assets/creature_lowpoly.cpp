@@ -347,6 +347,7 @@ Part* Build::part(const std::string& name) {
 void Build::each(const std::function<bool(const RigPart&)>& which, const std::function<void(Part&)>& fn) {
   for (const RigPart& p : M.parts) if (which(p)) if (Part* q = part(p.name)) fn(*q);
 }
+bool Build::isShaped(int part) const { return part >= 0 && part < (int)I->P.size() && I->P[part].used; }
 u32 Build::meanOf(const std::string& name, u32 fallback) const {
   const int i = M.find(name);
   return i < 0 ? fallback : I->P[i].mean;
@@ -356,25 +357,27 @@ u32 Build::meanOf(const std::string& name, u32 fallback) const {
 
 // ------------------------------------------------------------------ the species
 static const std::vector<lpc::Species>& speciesList() {
-  static const std::vector<lpc::Species> S = [] { std::vector<lpc::Species> v; lpc::farmSpecies(v); return v; }();
+  static const std::vector<lpc::Species> S = [] {
+    std::vector<lpc::Species> v;
+    lpc::farmSpecies(v);
+    lpc::quadSpecies(v);
+    return v;
+  }();
   return S;
 }
 static const lpc::Species* speciesFor(const RigModel& M) {
-  for (const auto& s : speciesList()) if (M.key == s.name) return &s;
-  if (!M.packBase.empty()) for (const auto& s : speciesList()) if (M.packBase == s.name) return &s;
+  auto fits = [&](const lpc::Species& s) { return !s.rig || M.rig == s.rig; };
+  for (const auto& s : speciesList()) if (M.key == s.name && fits(s)) return &s;
+  if (!M.packBase.empty()) for (const auto& s : speciesList()) if (M.packBase == s.name && fits(s)) return &s;
+  for (const auto& s : speciesList()) if (s.prefix && M.key.rfind(std::string(s.name) + "_", 0) == 0 && fits(s)) return &s;
   return nullptr;
 }
 std::string lowPolySpeciesOf(const RigModel& M) { const lpc::Species* s = speciesFor(M); return s ? s->name : ""; }
 size_t lowPolyCreatureBudget(const RigModel& M) { const lpc::Species* s = speciesFor(M); return s ? s->budget : 0; }
 
-bool buildLowPolyCreature(const RigModel& M, const std::vector<CreaturePics>& pics, const std::vector<u8>& hidden, LowPolyCreature& out) {
-  const lpc::Species* sp = speciesFor(M);
-  out.part.assign(M.parts.size(), LowPolyMesh());
-  out.shaped.assign(M.parts.size(), 0);
-  if (!sp) return false;
-  lpc::Build B(M, pics, hidden, out);
-  sp->shape(B);
-  for (size_t i = 0; i < M.parts.size(); i++) {
+// every part built: its planes on the mesh grid (part space, model pixels), its picture
+static void finishParts(lpc::Build& B, LowPolyCreature& out) {
+  for (size_t i = 0; i < B.M.parts.size(); i++) {
     lpc::PartData& D = B.I->P[i];
     if (!D.used) continue;
     out.shaped[i] = 1;
@@ -396,7 +399,66 @@ bool buildLowPolyCreature(const RigModel& M, const std::vector<CreaturePics>& pi
     }
     if (tex) m.md.tex = D.tex;
   }
+}
+
+// a baby's proportions: the rig's root legs shortened to `legs` along themselves, every other root (the body) lowered
+// onto them by as much, the head `head` times bigger about its neck; each part's change carried down to it in its own
+// part space from its parent's (what hangs from the head grows with it, a shin shortens with its thigh)
+static void babyTransforms(const RigModel& M, float head, float legs, std::vector<mat4>& out) {
+  const size_t n = M.parts.size();
+  out.assign(n, mat4(1));
+  auto isLeg = [](const RigPart& p) { return p.parent < 0 && (p.role == "qleg" || p.role == "bleg"); };
+  float hip = 0;
+  for (const RigPart& p : M.parts) if (isLeg(p)) hip = std::max(hip, p.pivot.y);
+  const float drop = hip * (1 - legs);
+  for (size_t i = 0; i < n; i++) {
+    const RigPart& p = M.parts[i];
+    mat4 B(1);
+    if (p.parent < 0 || p.parent >= (int)i) {
+      B = glm::translate(mat4(1), vec3(0, -drop, 0));
+      if (isLeg(p)) B = B * glm::scale(mat4(1), vec3(1, legs, 1));
+    } else {
+      mat4 A = glm::translate(mat4(1), p.pivot);
+      if (p.rest.y) A = glm::rotate(A, p.rest.y, vec3(0, 1, 0));
+      if (p.rest.x) A = glm::rotate(A, p.rest.x, vec3(1, 0, 0));
+      if (p.rest.z) A = glm::rotate(A, p.rest.z, vec3(0, 0, 1));
+      B = glm::inverse(A) * out[p.parent] * A;
+    }
+    if (p.role == "qhead" || p.role == "bhead") B = B * glm::scale(mat4(1), vec3(head));
+    out[i] = B;
+  }
+}
+
+bool buildLowPolyCreature(const RigModel& M, const std::vector<CreaturePics>& pics, const std::vector<u8>& hidden, LowPolyCreature& out) {
+  const lpc::Species* sp = speciesFor(M);
+  out.part.assign(M.parts.size(), LowPolyMesh());
+  out.shaped.assign(M.parts.size(), 0);
+  out.baby.clear();
+  if (!sp) return false;
+  lpc::Build B(M, pics, hidden, out);
+  sp->shape(B);
+  finishParts(B, out);
+  if (sp->babyHead > 0 && sp->babyLegs > 0) babyTransforms(M, sp->babyHead, sp->babyLegs, out.baby);
   return true;
+}
+
+void buildLowPolyBox(const CreaturePics& pics, vec3 n, LowPolyMesh& out) {
+  RigModel M; M.key = "box";
+  RigPart p; p.name = "box"; p.min = -n / 32.f; p.max = n / 32.f;
+  M.parts.push_back(p); M.index["box"] = 0;
+  LowPolyCreature C; C.part.assign(1, LowPolyMesh()); C.shaped.assign(1, 0);
+  const std::vector<CreaturePics> P{pics}; const std::vector<u8> H{0};
+  lpc::Build B(M, P, H, C);
+  if (lpc::Part* q = B.part("box")) {
+    lpc::Loft L;
+    L.axis = n.z >= n.x && n.z >= n.y ? 2 : n.y >= n.x ? 1 : 0;
+    const int u = L.axis == 0 ? 2 : 0, v = L.axis == 1 ? 2 : 1;
+    L.bevU = std::min(1.2f, n[u] * 0.18f); L.bevV = std::min(1.2f, n[v] * 0.18f); L.round = 0.5f;
+    L.keys = {{0, 0.94f, 0.94f}, {std::min(0.3f, 1.f / std::max(1.f, n[L.axis])), 1, 1}, {1 - std::min(0.3f, 1.f / std::max(1.f, n[L.axis])), 1, 1}, {1, 0.94f, 0.94f}};
+    q->loft(L);
+  }
+  finishParts(B, C);
+  out = std::move(C.part[0]);
 }
 
 } // namespace dq

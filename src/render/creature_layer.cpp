@@ -47,15 +47,19 @@ static const CreatureModelGL* modelFor(const Creature& m) {
 static constexpr float RPX = 1.f / 16;
 
 // a mount's gear (sim/mount_gear.h) as boxes of a picture, 32 voxels to the block, kept per picture and size
-struct GearBox { VoxelMeshGL gl; vec3 n{1}; };
+struct GearBox { VoxelMeshGL gl; vec3 n{1}; mat4 lp{1}; bool lowPoly = false; };
 static const GearBox& gearBox(const std::string& tile, vec3 size) {
   static auto& cache = *new std::unordered_map<std::string, std::unique_ptr<GearBox>>();   // (never freed: GL is gone by exit)
   const ivec3 n = glm::max(ivec3(glm::round(size * 32.f)), ivec3(1));
-  const std::string key = tile + "|" + std::to_string(n.x) + "," + std::to_string(n.y) + "," + std::to_string(n.z);
+  const bool lowPoly = charLook() == 1;   // (the low-poly look: a bevelled box, assets/creature_lowpoly.h buildLowPolyBox)
+  const std::string key = tile + "|" + std::to_string(n.x) + "," + std::to_string(n.y) + "," + std::to_string(n.z) + (lowPoly ? "|lp" : "");
   auto& slot = cache[key];
   if (!slot) {
-    slot = std::make_unique<GearBox>(); slot->n = vec3(n);
-    VoxelGrid g; buildTileBox(g, n, tile); VoxelMeshData md; buildVoxelMesh(g, md); slot->gl.upload(md);
+    slot = std::make_unique<GearBox>(); slot->n = vec3(n); slot->lowPoly = lowPoly;
+    VoxelMeshData md;
+    if (lowPoly) lowPolyGearBox(tile, vec3(n) / 32.f, md, slot->lp);
+    else { VoxelGrid g; buildTileBox(g, n, tile); buildVoxelMesh(g, md); }
+    slot->gl.upload(md);
   }
   return *slot;
 }
@@ -64,6 +68,7 @@ static void drawGearBox(CreatureDraw& D, const mat4& partM, vec3 lo, vec3 hi, co
   const vec3 size = glm::max(hi - lo, vec3(0.01f));
   const GearBox& B = gearBox(tile, size);
   if (!B.gl.ready()) return;
+  if (B.lowPoly) { D.draw(B.gl, partM * glm::translate(mat4(1), (lo + hi) * 0.5f) * glm::scale(mat4(1), size * 32.f / B.n) * B.lp, L, tint); return; }
   D.draw(B.gl, partM * glm::scale(glm::translate(mat4(1), lo), size / B.n), L, tint);
 }
 
@@ -542,7 +547,7 @@ void CreatureLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
         const RigPart& p = RM->parts[i];
         const CreaturePartMesh& pm = *CM->parts[i];
         if (pm.hidden || !rigPartPosed(*m, (int)i) || !rigPartShown(*m, p) || p.alpha < 1) continue;
-        mat4 model = T0 * m->mats[i] * pm.local;
+        mat4 model = T0 * m->mats[i] * pm.localFor(m->baby);
         if (p.glow) { D.draw(pm.gl, model, {1, 1}, m->hurtTime > 0 ? tint : vec4(0)); continue; }
         D.draw(pm.gl, model, L, (p.wool || p.undercoat) && wool.a > 0 && tint.a == 0 ? wool : tint);
       }
@@ -694,10 +699,11 @@ void CreatureLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
           for (float sx : {-1.f, 1.f}) {
             const float x0 = sx > 0 ? b.max.x : b.min.x;
             if (pack == "chest") {   // a chest, 8 long, 7 high, 3 thick, its front to the outside
-              const VoxelModel& im = itemModel("chest");
-              if (!im.ready()) continue;
               const vec3 ctr(x0 + sx * 1.5f * RPX, b.max.y - 4.5f * RPX, zc + 1.5f * RPX);
               mat4 cm = glm::rotate(glm::translate(PM, ctr), sx * PI * 0.5f, vec3(0, 1, 0));
+              if (charLook() == 1) { drawGearBox(D, cm, vec3(-4, -3.5f, -1.5f) * RPX, vec3(4, 3.5f, 1.5f) * RPX, "chest", L, tint); continue; }   // (low-poly)
+              const VoxelModel& im = itemModel("chest");
+              if (!im.ready()) continue;
               D.draw(im.gl, glm::scale(cm, vec3(8, 7, 3) * RPX) * im.matrix(), L, tint);
             } else {                 // a leather pouch with a brass buckle, behind the saddle
               const float zb = zc + 1.f * RPX;

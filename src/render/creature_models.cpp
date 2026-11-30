@@ -581,6 +581,16 @@ static void toothCrown(VoxelGrid& g, ivec3 n) {
   for (int z = 1; z < n.z - 1; z++) for (int x = 1; x < n.x - 1; x++) if (g.solid(x, n.y - th - 1, z)) g.set(x, n.y - th - 1, z, mouth);   // the dark inside
 }
 
+void lowPolyGearBox(const std::string& tile, vec3 size, VoxelMeshData& md, mat4& local) {
+  const TileSet& ts = app().tiles;
+  std::array<Pic, 6> F;
+  if (tile == "chest") { const Pic s = tilePic(ts, "chest_side"), t = tilePic(ts, "chest_top"); F = {s, s, t, t, tilePic(ts, "chest_front"), s}; }
+  else { const Pic p = tilePic(ts, tile); for (auto& f : F) f = p; }
+  LowPolyMesh m; buildLowPolyBox(F, size * 16.f, m);
+  md = std::move(m.md);
+  local = glm::scale(mat4(1), vec3(1.f / 16)) * glm::translate(mat4(1), m.origin) * glm::scale(mat4(1), vec3(m.voxel));
+}
+
 void buildTileBox(VoxelGrid& g, ivec3 n, const std::string& tile, bool glow) {
   std::array<Pic, 6> F; Pic p = tilePic(app().tiles, tile); for (auto& f : F) f = p;
   voxelPart(g, n, F, glow, false);
@@ -764,6 +774,8 @@ const CreatureModelGL* creatureModel(const std::string& key) {
     pm.local = glm::scale(glm::translate(mat4(1), lo), size / vec3(g.size));
     pm.lo = lo; pm.size = size;
   }
+  if (LP.baby.size() == M->parts.size())   // (a baby's own proportions: every part, voxel ones too, follows)
+    for (size_t i = 0; i < M->parts.size(); i++) { CreaturePartMesh& pm = *out->parts[i]; pm.babyLocal = LP.baby[i] * pm.local; pm.babyShape = true; }
   auto* raw = out.get();
   cache()[key] = std::move(out);
   return raw;
