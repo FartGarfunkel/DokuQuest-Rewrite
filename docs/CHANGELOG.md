@@ -167,6 +167,8 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - Crouch at the land's edge and you lean out over it and stay on top, as at a block's edge. Aim down at the lip and
   the block goes out beside it, so you can bridge across. A block put where your feet just dip in lifts you onto it.
 - Creatures killed on the land, in caves most of all, lie on it instead of falling through.
+- Vines and glow lichen lie flat on the land's walls and slopes instead of standing off them; crystals sit on the
+  rock they grow from.
 
 **Animals:**
 - The kangaroo looks like a kangaroo: it stands up on big haunches and long feet, with short arms, tall ears and a
@@ -182,6 +184,10 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - Switching Character Look no longer stalls the game while the item pictures are redrawn.
 - The gold leggings item has a clean hem.
 - Other players' dyed or trimmed armour shows its colours, worn or held.
+- The grappling hook's rope hangs free from where it catches, down to the ground. Jump into it, or use it with an
+  empty hand, and you hang on it and swing: move to pump the swing, hold jump to climb, sneak to slide down, use to
+  let go and fly on. Use the hook to take it back.
+- Sculk sensors' tendrils sway as they listen, and flick and glow when they hear something.
 - Your hearts turn green while you're poisoned and black while you're withered.
 - The smith's hammer can be made: five iron ingots and two sticks.
 

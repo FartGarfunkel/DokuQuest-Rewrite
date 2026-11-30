@@ -67,7 +67,11 @@ clearly separate.** Read CLAUDE.md first, then this file, then `docs/HANDOFF_SMO
    Smooth land; the owner's renderer, pack and GPU). The owner says it happens picking up and setting down animals. Ask:
    which animal, carried or after setting it down, day or night, indoors or out, a screenshot. (The carried animal is
    drawn from a fresh one of its kind, render/carry_draw.cpp restCreature: not its own coat or variant.)
-2. Water on Smooth land's slopes still looks stepped (the sim now runs it down; the surface could hug the land).
+2. The rope item still hangs as rope blocks (climbable); only the grappling hook's rope hangs free (sim/rope_swing.h).
+   The owner also asked for chains with real physics: not started. The table/bench "glitchy when walking near or against
+   them" is not reproduced (ask what it looks like).
+2b. test_mesher has 6 failures (carve cc, white_bed at face 2) from before 2026-11-30's mesher work (checked against the
+   mesher of the commit before it).
 3. quads-2 left: a part knocked off shows only on the import; seats ~0.25 over the brown bear's lower back.
 4. Older: invisible bumps in dungeons (not reproduced), audio dropouts (no cause found).
 4b. Test robustness: on a busy machine (four suites at once while other work runs) test_content, test_life and test_net
@@ -84,6 +88,17 @@ the look switch redrawing icons in the background (assets/icons.cpp update), the
 remains' drawn boxes (sim/fallen.h setFallenDrawnBoxes), fires to 128 blocks, things on Smooth land aimable over the land
 in their cell (sim/physics.cpp pendingLand), pickup by body distance, the kangaroo's own rig (tools/port/kangaroo_rig.py)
 and hoppers' hop.
+
+Done in the session of 2026-11-30 (evening): chests on slabs and barrels' buttons where they're drawn (sim/hands.h
+BARREL_HINGE_*, barrelButtonAt; restAt), the smith's hammer recipe (tools/port/smith_hammer.py), bodies on Smooth land
+(sim/ragdoll.cpp counts the land), a gap too low for you is a wall (sim/land_physics.cpp landResolve; test_smooth_move
+--jumps surveys a saved world's caves), hearts tinted by the effects where they are kept (ui/hud.cpp), things seated by the
+land as drawn under their corners and the land banked under other blocks (render/mesher.cpp drawnTop, seat), flowing
+liquid on Smooth land a layer over it (render/mesher.cpp liquidLayer; pools' edges pour down: landDropBeyond), ghouls'
+eyes not glowing (mobs.json "eyeGlow", sim/creature.h), bridging on Smooth land (sim/player.cpp sneaking corners and the
+lip; sim/controller.cpp the lip's side, liftBodiesOnto), vines and lichen on the drawn surface and flat, sculk sensors'
+tendrils (Sway::Tendril, the shader's 96..127; glow and light while their signal is up), the grappling hook's free rope
+(sim/rope_swing.h, Player::ropeHold/ropeStep, render/content_layers.cpp drawRopes).
 
 ## Changelog
 docs/CHANGELOG.md "Unreleased" has everything merged so far; keep "Removed Herobrine." last.
