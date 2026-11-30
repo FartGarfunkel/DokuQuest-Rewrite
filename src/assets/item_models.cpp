@@ -1,6 +1,7 @@
 // assets/item_models.cpp — the item model cache, block items, the sculpt, and which builder each item gets
 // (the original's itemMesh chain: models3d.js -> sculpt.js -> items3d.js -> models.js).
 #include "assets/item_build.h"
+#include "assets/item_lowpoly.h"
 #include "assets/pack_models.h"
 #include "assets/pottery3d.h"
 #include "assets/shield3d.h"
@@ -250,6 +251,18 @@ static thread_local const std::function<void(VoxelGrid&)>* g_recolour = nullptr;
 static thread_local int g_flameFrame = 0;   // a torch's flame: which frame of the pack's animated flame ("flame<n>:")
 // a mix's flecks come in clumps of 2x2x2 voxels (streaks of each metal, not single-voxel noise)
 static u32 clumpHash(int x, int y, int z) { return (u32)(x >> 1) * 73856093u ^ (u32)(y >> 1) * 19349663u ^ (u32)(z >> 1) * 83492791u; }
+const vec3* partToolHaftColour(const std::string& haft) {
+  static const std::map<std::string, vec3> HAFT = {{"bone", vec3(0.91f, 0.89f, 0.8f)}, {"cinder_rod", vec3(0.82f, 0.36f, 0.16f)}, {"steel_ingot", vec3(0.59f, 0.63f, 0.7f)}};
+  auto it = HAFT.find(haft);
+  return it == HAFT.end() ? nullptr : &it->second;
+}
+const vec3* partToolGemColour(const std::string& gem) {
+  static const std::map<std::string, vec3> GEM = {{"diamond", vec3(0.4f, 0.95f, 0.9f)}, {"emerald", vec3(0.2f, 0.88f, 0.42f)}, {"amethyst_shard", vec3(0.68f, 0.44f, 0.92f)},
+    {"ruby", vec3(0.92f, 0.16f, 0.24f)}, {"sapphire", vec3(0.22f, 0.36f, 0.92f)}, {"quartz", vec3(0.96f, 0.94f, 0.9f)}, {"red_crystal", vec3(0.88f, 0.2f, 0.24f)},
+    {"charged_crystal", vec3(1.f, 0.5f, 0.3f)}, {"cinderite_shard", vec3(0.95f, 0.45f, 0.16f)}};
+  auto it = GEM.find(gem);
+  return it == GEM.end() ? nullptr : &it->second;
+}
 static void recolourPartTool(VoxelGrid& g, const std::string& kind, const std::vector<std::string>& mats, const std::string& haft, const std::string& gem) {
   struct V { size_t i; vec2 p; float lum; bool head; u32 clump; };
   std::vector<V> vs; vs.reserve(4096);
@@ -285,12 +298,9 @@ static void recolourPartTool(VoxelGrid& g, const std::string& kind, const std::v
     if (kind == "sword") sec = n - 1 - sec;   // the grid's first is the sword's tip, the far end from the hilt
     if (toolMaterial(mats[sec])) g.c[v.i] = colour(paint[sec].at(v.clump), clampv(v.lum / std::max(lh, 0.05f), 0.35f, 1.7f), g.c[v.i]);
   }
-  static const std::map<std::string, vec3> HAFT = {{"bone", vec3(0.91f, 0.89f, 0.8f)}, {"cinder_rod", vec3(0.82f, 0.36f, 0.16f)}, {"steel_ingot", vec3(0.59f, 0.63f, 0.7f)}};
-  if (auto hi = HAFT.find(haft); hi != HAFT.end() && ns) for (auto& v : vs) if (!v.head) g.c[v.i] = colour(hi->second, clampv(v.lum / std::max(ls, 0.05f), 0.4f, 1.6f), g.c[v.i]);
-  static const std::map<std::string, vec3> GEM = {{"diamond", vec3(0.4f, 0.95f, 0.9f)}, {"emerald", vec3(0.2f, 0.88f, 0.42f)}, {"amethyst_shard", vec3(0.68f, 0.44f, 0.92f)},
-    {"ruby", vec3(0.92f, 0.16f, 0.24f)}, {"sapphire", vec3(0.22f, 0.36f, 0.92f)}, {"quartz", vec3(0.96f, 0.94f, 0.9f)}, {"red_crystal", vec3(0.88f, 0.2f, 0.24f)},
-    {"charged_crystal", vec3(1.f, 0.5f, 0.3f)}, {"cinderite_shard", vec3(0.95f, 0.45f, 0.16f)}};
-  if (auto gi = GEM.find(gem); gi != GEM.end()) {   // the gem: set in the middle of the head
+  if (const vec3* hc = partToolHaftColour(haft); hc && ns) for (auto& v : vs) if (!v.head) g.c[v.i] = colour(*hc, clampv(v.lum / std::max(ls, 0.05f), 0.4f, 1.6f), g.c[v.i]);
+  if (const vec3* gc = partToolGemColour(gem)) {   // the gem: set in the middle of the head
+    const vec3 gemRgb = *gc;
     // (set in the middle of a tool's head; a sword's or a dagger's at its guard, where the blade meets the crossguard: the
     //  ricasso, as a jeweller sets one)
     float tm = (t0 + t1) * 0.5f;
@@ -316,14 +326,14 @@ static void recolourPartTool(VoxelGrid& g, const std::string& kind, const std::v
     for (auto& v : vs) if (v.head) {
       const vec2 d = v.p - hm; const float along = glm::dot(d, e) - tm, across = glm::dot(d, vec2(-e.y, e.x)), r2 = along * along + across * across;
       if (r2 > 9.f) continue;
-      g.c[v.i] = colour(gi->second * 0.8f, 1.f, hiA);   // (its seat)
+      g.c[v.i] = colour(gemRgb * 0.8f, 1.f, hiA);   // (its seat)
       const int x = (int)v.p.x, y = (int)v.p.y;
       auto it = zr.find({x, y}); if (it == zr.end()) continue;
       const int rise = r2 <= 1.5f ? 2 : r2 <= 5.f ? 1 : 0;   // (higher in the middle: a cabochon)
       for (int k = 1; k <= rise; k++) {
         const float shade = k == rise ? 1.25f : 1.0f;   // (its crown catches the light)
         for (int zz : {it->second.first - k, it->second.second + k})
-          if (zz >= 0 && zz < g.size.z) g.set(x, y, zz, colour(gi->second, shade * (along + across < 0 ? 1.1f : 0.9f), hiA));
+          if (zz >= 0 && zz < g.size.z) g.set(x, y, zz, colour(gemRgb, shade * (along + across < 0 ? 1.1f : 0.9f), hiA));
       }
     }
   }
@@ -459,6 +469,7 @@ bool shapedBlockBoxes(const ItemDef& def, std::vector<PxBox>& out) {
 }
 
 namespace { std::shared_ptr<const TileSet>& tilesSnap() { static std::shared_ptr<const TileSet> t; return t; } std::mutex g_snapMx; }
+std::shared_ptr<const TileSet> itemTilesSnapshot() { std::lock_guard<std::mutex> lk(g_snapMx); return tilesSnap(); }
 
 // the bitten frames (an "eat" predicate picks <food>_eating_0..2 by use progress), carved from our own
 // model instead of drawn: bite n takes n round bites out of the top corner, the scalloped edge of each showing the paler
@@ -512,6 +523,10 @@ std::string eatModelKey(const std::string& model, float progress) {
 }
 
 bool buildItemModel(const std::string& key, VoxelModel& out) {
+  // the low-poly look's tools and weapons (assets/item_lowpoly.h); not while a voxel recolouring is on its way down (a loose
+  // head, a cast one: their voxel models)
+  if (itemModelLook() == 1 && !g_recolour && lowPolyItemKey(key))
+    if (auto tsp = itemTilesSnapshot()) if (buildLowPolyItem(key, *tsp, out)) return true;
   if (key.size() > 5 && startsWith(key, "eat") && key[4] == ':' && key[3] >= '1' && key[3] <= '3') {   // "eat<n>:<model>": bitten n times
     const int n = key[3] - '0';
     const std::function<void(VoxelGrid&)> fn = [n](VoxelGrid& g) { biteVoxelGrid(g, n); };
@@ -1055,14 +1070,22 @@ const VoxelModel& itemModel(const std::string& key) {
   Cache& C = cache();
   C.tick++;
   itemModelsUpdate();
-  auto it = C.models.find(key);
-  if (it != C.models.end()) { C.lastUse[key] = C.tick; return *it->second; }
-  if (C.pending.count(key)) return *empty;
-  C.pending.insert(key);
+  // a tool or weapon in the low-poly look is a model of its own, cached beside its voxel one (assets/item_lowpoly.h)
+  const int look = itemModelLook() == 1 && lowPolyItemKey(key) ? 1 : 0;
+  thread_local std::string lpKey;
+  if (look) { lpKey.assign("\x01lp:"); lpKey += key; }
+  const std::string& ck = look ? lpKey : key;
+  auto it = C.models.find(ck);
+  if (it != C.models.end()) { C.lastUse[ck] = C.tick; return *it->second; }
+  if (C.pending.count(ck)) return *empty;
+  C.pending.insert(ck);
   u64 gen = C.gen;
-  auto job = [key, gen]() {
+  auto job = [key, ck = std::string(ck), look, gen]() {
     auto m = std::make_unique<VoxelModel>();
+    setItemModelLookOverride(look);
     buildItemModel(key, *m);
+    setItemModelLookOverride(-1);
+    m->key = ck;
     Cache& C = cache();
     std::lock_guard<std::mutex> lk(C.mx);
     if (gen == C.gen) C.done.push_back(std::move(m));

@@ -27,6 +27,7 @@ public:
   IconRef dynamic(const std::string& modelKey);
   void release();
   int iconSize() const { return size; }     // pixels per icon in the atlas
+  int builtLook() const { return look; }    // the character look the models were drawn in (-1: not built): tools and weapons differ
 private:
   void render3D(const TileSet& tiles, std::vector<u8>& out);   // out = the finished atlas (empty if it failed)
   unsigned tex = 0;                          // item icons
@@ -34,6 +35,7 @@ private:
   std::unordered_map<std::string, int> slot;   // item key -> slot
   unsigned tileTex = 0;                      // raw tiles
   int tileCols = 64, tileSize = 32, tileW = 0, tileH = 0, tileCount = 0;
+  int look = -1;
   unsigned dynTex = 0; int dynCols = 8; std::unordered_map<std::string, int> dynSlot; std::vector<std::string> dynKeys; int dynNext = 0; double dynFrame = -1; int dynMade = 0;
 };
 

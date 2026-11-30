@@ -44,6 +44,7 @@
 #include "sim/combat.h"
 #include "render/instruments.h"
 #include "render/creature_sheet.h"
+#include "render/item_sheet.h"
 #include "core/registry.h"
 #include "core/tool_parts.h"
 #include "sim/crafting.h"
@@ -506,6 +507,8 @@ void runStep(App& a, const json& st) {
     a.takeScreenshot(st.value("path", "/tmp/dq_test.png"));
   } else if (op == "creatureSheet" && s) {   // creatures posed still side by side, into a PNG (render/creature_sheet.h)
     renderCreatureSheet(*s, st, st.value("path", "/tmp/dq_sheet.png"));
+  } else if (op == "itemSheet" && s) {   // item models side by side, into a PNG (render/item_sheet.h)
+    renderItemSheet(*s, st, st.value("path", "/tmp/dq_items.png"));
   } else if (op == "drop") {   // a file dragged onto the window
     std::string f = st.value("path", "");
     SDL_Event e{}; e.type = SDL_DROPFILE; e.drop.file = SDL_strdup(f.c_str()); e.drop.windowID = SDL_GetWindowID(a.window);

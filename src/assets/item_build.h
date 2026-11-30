@@ -42,5 +42,10 @@ bool buildModel3d(const std::string& kind, ItemBuild& b);   // T3D families (too
 bool buildModelM3d(const std::string& kind, ItemBuild& b);  // potion, bucket, bowl, book, armor, arrow
 // items3d.js: ingots/bars, bows ("bow", "bow_pulling_N"), fishing rods, backpacks. false = not one of them
 bool buildItems3d(ItemBuild& b);
+// the colours a mixed tool's haft and set gem take (item_models.cpp; the low-poly tools use them too: item_lowpoly_kit.cpp).
+// null: a haft drawn as it is (a stick), not a gem
+const vec3* partToolHaftColour(const std::string& haft);
+const vec3* partToolGemColour(const std::string& gem);
+std::shared_ptr<const TileSet> itemTilesSnapshot();   // the tiles item models are built from now (null before itemModelsReset)
 
 } // namespace dq
