@@ -1,4 +1,4 @@
-# Handoff for the next session (30 November 2026)
+# Handoff for the next session (30 November 2026, updated after the merge-and-queue session)
 
 One Opus 5.5 session takes over everything from here. The owner moved off parallel agents because eight at once used
 30% of his 5-hour allowance in minutes: **work alone, or with at most one agent at a time, and only when a piece is
@@ -37,108 +37,44 @@ clearly separate.** Read CLAUDE.md first, then this file, then `docs/HANDOFF_SMO
 - Direction: everything moves from cubes to the game's own **low-poly style** (Options → Player → Character Look =
   Low-Poly, `charLook()==1`; the voxel look stays as it was).
 
-## Merged on smooth-world this round (all tested, in the test build)
-Smooth land default; round cactus/pumpkin/melon; worn-ground village paths; stone kilns, cloth desk (now to be changed,
-see below), fireplace ring + cooking grill (to be changed); torches where aimed on walls; book held by its sides; the
-skins guide (How to Play → Players & skins); blink finds each skin's eyes (`findSkinEyes`, `skinTone` in assets/skin.cpp);
-Kait's skin (face read from the hands; slim arms kept); player model third pass; skeletons and fallen adventurers as
-bones on the shared body; worn armour fitted to body and bones; every four-legged animal, the small animals (birds,
-fish, squid, snakes, insects, bats, turtle, frog, spiders, aerwhale) and the dragons/drakes in the low-poly style;
-cow double horns fixed; smoker/blast furnace no longer ask to "open the hatch".
-Low-poly creature code: `src/assets/creature_lowpoly*.{h,cpp}` (builder, kit, farm, quads, dragons, small/sea/crawl),
-species registered in `creature_lowpoly.cpp` (farm, quad, dragon, small); tests `test_lowpoly`, `test_lowpoly_animals`,
-`test_lowpoly_dragons`, `test_lowpoly_small`; sheets via the `creatureSheet` smoke step.
+## Done since the first handoff (all on smooth-world, tested, in the test build; nothing pushed)
+- The six branches merged (quads-2, small-2, dragons-2, armour-2, tools, armour-items); the scratch sheets of each in its
+  agent worktree's build/scratch. Conflicts resolved as the old notes said; the icon cache key has the tile pictures again.
+- Things set down at an angle (world/placement.h placeRecMatrix/placeLocal/placeWorld; sim/hands.h handsLocal/handsWorld/
+  handsFrame; worldBoxes SHAPE_UNPLACED): lids, grids, slots, outlines, cracks and aim follow the turn. test_placement.
+- The crafting table a plain desk (tools/models/desk_shape.py); the enchanting book shows over the hands-on table; the
+  jukebox record round and centred.
+- Furnaces cook on a grid (sim/furnace_grid.h): one piece a cell, heating and becoming its ingot in place; slot 0 from
+  hoppers deals into the grid and out to slot 2; old saves' four spots fold in.
+- Box models turn twice ("rotation": {..., "then"}: assets/pack_models.h packBoxTurn); shape boxes turn too ("rot":
+  world/shapes.h shapeBoxTurn, drawn only; a shape gives its own box for collision and aim).
+- Campfire: a teepee of logs and sticks with a cook rack; food hangs on the spit (tools/models/fireplace.py,
+  station_work campfireSpit).
+- Fire is particles (render/fire_fx.h): campfires, grill, braziers, fire blocks, lit furnaces, torches within 24 blocks,
+  flaming arrows, burning creatures and players; out to 64 blocks; flame pictures gone.
+- Our own station models for everything (tools/models/kiln.py furnace/blast/smoker as round panel shells, chest.py,
+  barrel.py, stations.py anvil/grindstone/jukebox/enchanting/smithing/cartography/still + recipe book); the imported
+  geometry and its 41 pictures are gone. Station pictures by marker "dq:tex_top|side|bottom|front".
+- Large chests off (sim/chest_work.h DOUBLE_CHESTS); older doubles open as two halves.
+- Low-poly items: hand cannon, rocket launcher, ember crown, ice skates, loose tool heads (their tool's shape without the
+  haft, HAFT_GROUP); helmet items domed. A shader pack without the low-poly planes: those meshes use the game's own shader.
+- Caves fade into dark fog; townsfolk walk up Smooth land's slopes (hops 1442 -> 591 in the smooth audit); Smooth land's
+  running water makes for the nearest drop (a stream, not a fan). Changelog has all of it.
+- Checked: dragons under the legacy GL 3.3 renderer; frame-time bench with four dragons (+0.4 ms avg, p99 same).
 
-## Unmerged branches (local, in this repo; each was cut from smooth-world)
-Merge each into smooth-world in the order below, rebuild, run the suites named, look at it in game, refresh the test
-build. Expected conflict spots: species registration lines in `creature_lowpoly.cpp`/`creature_lowpoly_build.h` (keep
-every family's line), `render/creature_sheet.cpp` (cell options: keep all), `item_models.cpp` `itemModel()` and
-`ui/icons.cpp` (tools vs armour items both rewrite item keys), `tools/test/lowpoly_animals_test.cpp` (it counts only farm +
-four-legged species), and `data/models.json` (one line: take theirs, then rerun `python3 -I tools/port/bird_coats.py data`,
-idempotent). The agents' scratch scripts and sheets are in each worktree's `build/scratch`
-(`.claude/worktrees/agent-<id>/build/scratch`; the worktree names are in `git worktree list`).
-
-1. **`lowpoly-quads-2`** (last 05b4e6b4). Done and tested at 3648f887: the 20 creatures that `data/local_models` imports
-   replace (bison, brown bear, crocodile, elephant, gazelle, kangaroo, moose, raccoon, snow leopard, tiger, crow, toucan,
-   hummingbird, roadrunner, bald eagle, seagull, orca, lobster, rattlesnake, green snake) draw our own low-poly bodies in
-   the low-poly look (the sim keeps the import's rig; hits on our body count as the import's nearest part; riders sit on
-   the higher back); knee/hock bends, lion ruff, horse mane/tail volume, feathery axolotl gills, leg bands, baby ragdolls.
-   WIP 05b4e6b4 (fuller lion mane, stronger hocks) builds, test_lowpoly_animals 87/0; rerun the other suites
-   (test_lowpoly_small, test_lowpoly_dragons, test_lowpoly, test_anim, test_mobs, dq-test-gameplay, test_life).
-   Gotchas: a part knocked off shows only on the import; seats can float ~0.25 over the lower back (brown bear).
-2. **`lowpoly-small-2`** (last 4e9fdf10 WIP on aff9e83c). Builds; test_lowpoly_small 225/225. Trappings (moss,
-   barnacles, crystals, ferns, cobwebs, egg sac, lily pad, crest, harpoon) shaped on the body; see-through insect wings;
-   baby proportions; frog mouth/brows; squid fins; bat finger bones; seagull/roadrunner/eagle/crow painted coats
-   (`tools/port/bird_coats.py`, run from data_patches.py). Not yet seen rendered: render the sheet, check by eye, run the
-   other suites, take an in-game spider wall/ceiling shot.
-3. **`lowpoly-dragons-2`** (last 1425929f WIP). Bent digitigrade legs, wings folded against the flank (new `foldWing()`
-   in sim/dragons.cpp, also changes the voxel look's folded pose), one smooth torso, a new head with the jaw shut at rest,
-   upright tail tips, calmer scales, frill colours, hatchling proportions (`Species::baby` hook). test_lowpoly_dragons
-   149/149 before the last tweak (arm membrane taper): rebuild, rerun it and the seven other suites (test_anim and
-   test_endstory may check the dragon pose), check by eye, run the legacy GL 3.3 renderer and the frame-time bench with
-   dragons (tools/bench/run.sh with /summon steps added to a route copy).
-4. **`lowpoly-armour-2`** (last 8b3a3e2c WIP). Done: the "mauve" was cloth hoods mixed with the metal's tint (now fixed,
-   also in the voxel look), chestplate shaped for a rib cage on bones, pauldron caps, closed vertical hems
-   (`PartBuild::edges`), the 3D sets' crowns/horns/wings/crests/capes back as low-poly pieces (slot budget 1,600).
-   test_lowpoly 175/0. WIP: a limp body at its living size; leggings hide leg rags (not checked in game). To do: fallen
-   hit boxes (plan: `sim/fallen.cpp remainsBoxes` = union of rig box and drawn box, test first); **shader packs** (a pack
-   overriding voxel.glsl/creature.glsl loses the low-poly planes: detect and fall back for low-poly meshes); sheet; suites.
-5. **`lowpoly-tools`** (last 0f0792dd WIP). Done at 7dab20a0: every tool/weapon kind low-poly in look 1, painted from its
-   picture; mixed tools keep section order, haft colour, gems, charged glow; flail chain swings; voxel look unchanged.
-   test_lowpoly_tools 140/0 (392 items, 36 kinds). WIP shape fixes (hoe, knife guard, paintbrush, grapple rope) not
-   retested. To do: rerun the seven suites, dropped-items shot, sheet. Left: hand cannon and rocket launcher still voxel;
-   loose/forged heads voxel; icons rebuild on look change (one stall).
-6. **`lowpoly-armour-items`** (last 8e191ff6, all built and tested). Armour items as hollow shells from the worn shells
-   (dye/trim/mixed as worn), shields in planes with rim/boss/straps, horse and wolf armour; icons follow the look.
-   test_lowpoly_armour_items 44/44, test_lowpoly 169, test_attachments 125, test_immersive 116, dq-test-gameplay 181,
-   test_metal 166. Left: ember crown and ice skates voxel; stray bits under gold/diamond leggings; network players' held
-   armour without dye; helmets read as bucket helms. Smoke ops `itemSheet`, `dropItem` come with it.
-7. **`lowpoly-stations`** and **`fire-and-fixes`**: no code yet (just set up). Their findings are in the queue below.
-
-## Work queue after merging (the owner's latest test, 30 Nov; in his words where it matters)
-**A. Workstations (his priority).**
-- Furnace and blast furnace: "fuel should stack in how it used, still sure, but then have the grid of slots like Rising
-  World where you load up your ore for smelting into ingots where you see it heat up and melt into ingots". Smoker the
-  same with food. Keep slots 0/1/2 as the classic input/fuel/output so hoppers and the screen still work. (sim/hands.cpp,
-  sim/worldsys.cpp tickFurnace, render/hands_furnaces.cpp; models from tools/models/kiln.py.)
-- Crafting table: "does not need the bulky white cloth, I meant the white cloth from my texture" (the table-top picture);
-  the cloth boxes bury items on it. Make it a plain desk with the table_top picture on top (tools/models/desk_shape.py).
-- "The chest lid breaks on the angles. All benches and stuff their grids and hitboxes don't align on angles."
-  Cause found: PlaceRec (offset/yaw/tilt) is applied only by the mesher and collision boxes; `handsBlockPose`,
-  `handsNorthLocal`, `handsFromNorth` ignore it (used by hands*.cpp, pile_layer.cpp, station_work_layer.cpp,
-  magic_fx.cpp, hands_carto.cpp, build.cpp), and `placeRecApply` takes the box round each turned box (too big). Fix: a
-  placement matrix + inverse in world/placement (tilt, yaw about the cell middle, offset), `handsLocal/handsWorld`
-  combining it with the facing turn, switch every caller; in raycastBlocks test unturned boxes by turning the ray.
-- Campfire: "should have more like small logs or sticks in a triangle shape in a 3D way like one expects a campfire to
-  look like"; "cooking is done on the campfire like in Rising World over the cook rack". (tools/models/fireplace.py,
-  sim/camping.cpp, station_work.cpp campfireSpot.) References: https://rising-world.fandom.com/wiki/Category:Crafting_Station ,
-  .../Primitive_furnace , .../Cooking_Grill (look only; never name it in code).
-- Chests: overhaul to a low-poly wooden chest with bands and a hinged lid, our wood textures; "maybe we don't need double
-  chests for now" (keep saved doubles working as two singles). Barrels "more barrel like". Furnace, blast furnace, smoker
-  "and all the work stations" less blocky. The tracked hands models in data/local_models/hands include imported
-  third-party geometry: replace with our own models, don't edit them.
-**B. Fire and three bugs.**
-- "Fire should be less a texture card and more real particle fire, this goes for anything on fire" (campfires, fire
-  blocks, lit furnaces, torches, burning mobs/players, fire arrows): rising, flickering, fading flames, embers, smoke,
-  keep the light; cheap (budgets, distance). Fire planes today: render/mesh_shapes.cpp (campfire/brazier), fire blocks;
-  torch flame particle in render/env_layers.cpp. Tests needing particles/meshes must link dqclient (test_fire etc. are
-  dqcore only).
-- Enchanting table "shows no book but I hear one": render/magic_fx.cpp MagicLayer::drawBooks skips the book when
-  settings.handsStations is on (default) while the update still plays "book_page". Draw it above the hands-on model's top.
-- Jukebox "records are more oval and don't sit in the centre": render/station_work_layer.cpp ~465 scales the disc
-  (0.55, 0.864, 0.055): use one scale and centre on the disc model (item_parts.cpp "disc", built centred).
-- "Picking up an animal and putting it back down makes it go completely black": not found yet. Suspects: a low-poly part
-  texture left 0 (shader samples an unbound unit); setDownCarriedCreature (sim/mob_carry.cpp) reloading with another
-  model/variant key; restCreature (render/carry_draw.cpp). Reproduce headless with charLook 1, test first.
-**C. Then:** the rest of each branch's "left" list above; the older open items: water flowing down Smooth land's slopes
-like a fluid (it spreads by cells; owner: "water should simulate actual fluid to a certain degree"), invisible bumps in
-dungeons (not reproduced), deep caves showing sky (check in game), townsfolk hopping on slopes (a land-step jump rule
-made it worse; see test_npc_paths --smooth), audio dropouts (investigated: no code cause found; music gaps are by design).
-**D. Later (he said "after we get the ground work done"):** overhaul structures, villages and dungeons to be decorated,
-immersive and fun to explore, like his reference shots of taverns, crypts, alchemy/mage rooms and storage
-(https://media.forgecdn.net/attachments/1517/257/tavern_4-png.png and the other forgecdn links in the 30 Nov message:
-storage_example1/2, crypt_area, alchemy_area, mage_area, tavern_1..9_6).
+## Still open (in rough order of value)
+1. **The black carried animal**: not reproduced (pig, chicken, sheep, cow, duck, rabbit; both looks; flat floor and Smooth
+   land). Ask the owner which animal and where. A real fault on the path was fixed (the carried pose per look).
+2. Fallen remains: the drawn low-poly bodies (a traveller's cloak) reach past their outline boxes (sim/fallen.cpp
+   remainsBoxes uses the rig's parts; the drawn shape is client-side: needs a hook).
+3. Gold leggings item: a ragged hem of stray bits (several rows of its picture), iron a dark sliver under it.
+4. Water on Smooth land's slopes still looks stepped (the sim now runs it down; the surface could hug the land).
+5. quads-2 left: a part knocked off shows only on the import; seats ~0.25 over the brown bear's lower back.
+6. Network players' held armour without its dye; icons rebuild on a look change (one stall); with Hands-on Stations
+   off an open station chest/barrel is drawn as the old cube; fires past 64 blocks show only their light.
+7. Older: invisible bumps in dungeons (not reproduced), audio dropouts (no cause found).
+8. **Later (D)**: structures, villages and dungeons decorated (taverns, crypts, alchemy and mage rooms, storage), the
+   owner's forgecdn reference shots (look only).
 
 ## Changelog
-docs/CHANGELOG.md "Unreleased" has everything merged so far; add each merged branch's lines (plain words, no other game
-names) and keep "Removed Herobrine." last.
+docs/CHANGELOG.md "Unreleased" has everything merged so far; keep "Removed Herobrine." last.
