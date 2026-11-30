@@ -339,6 +339,20 @@ void SkyRenderer::computeFrame(const Level& clv, FrameCtx& f, int rd, bool prima
     if (liq) { e.fog = liq == 1 ? vec3(0.09f, 0.23f, 0.48f) : vec3(1, 0.35f, 0.04f); e.fogStart = 0; e.underwater = true; eyeLiq = liq; }
     // the classic Nether: its water a murky red, its lava all but opaque
     if (liq && e.emberFog) e.fog = liq == 1 ? vec3(0.5f, 0.098f, 0.063f) * 0.8f : vec3(0.6f, 0.1f, 0.f);
+    // down in the caves the far end of a tunnel fades into the dark, not into the day's sky-coloured fog (it showed the
+    // sky down there): the fog darkens as the skylight at your eye falls (the eye's cell and the two over it, eased)
+    if (d == DIM_OVERWORLD && !liq) {
+      const int ex = ifloor(f.cam.pos.x), ey = ifloor(f.cam.pos.y), ez = ifloor(f.cam.pos.z);
+      int sky = 0; for (int k = 0; k < 3; k++) sky = std::max(sky, w->getLight(ex, ey + k, ez) >> 4);
+      const float want = 1.f - smoothstepf(2.f, 11.f, (float)sky);
+      static float cave = 0; static double caveT = -1;
+      if (primary) { const float dt = caveT < 0 ? 1.f : (float)std::clamp(f.time - caveT, 0.0, 0.25); caveT = f.time; cave += (want - cave) * std::min(1.f, dt * 1.2f); }
+      const float k = primary ? cave : want;
+      if (k > 0.001f) {
+        const vec3 dark(0.03f, 0.033f, 0.042f);
+        e.fog = glm::mix(e.fog, dark, 0.92f * k); e.horizon = glm::mix(e.horizon, dark, 0.92f * k);
+      }
+    }
   }
   // the fog: at the edge of the land you can see (renderer.js render)
   float far = std::max(48.f, rd * 16.f);
