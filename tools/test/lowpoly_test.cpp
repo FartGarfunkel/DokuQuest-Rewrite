@@ -388,6 +388,33 @@ static void checkBones() {
   bool armOwn = true; for (u32 c : partCol(CP_ARMR_U)) armOwn = armOwn && (near(c, colOf(M->find("armR")), 70) || near(c, colOf(M->find("foreR")), 70));
   bool ribsOwn = false; for (u32 c : partCol(CP_BODY)) ribsOwn = ribsOwn || near(c, colOf(M->find("body")), 2);
   CHECK(armOwn && ribsOwn, "in its own pictures (the arm %d, the ribs %d)", (int)armOwn, (int)ribsOwn);
+  // rags (a pack skin's outer layer, kept apart from the bones' pictures): hung round the bones as the body's outer layer,
+  // both sides of it drawn; the bones under it as before. Without one: nothing round the bones.
+  {
+    std::vector<std::array<std::vector<u32>, 6>> over(M->parts.size());
+    for (const char* n : {"body", "armR", "legR"}) for (int f : {0, 1, 4, 5}) {
+      auto& pc = over[M->find(n)][f]; pc.assign(32 * 32, 0);
+      for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) if ((x / 8 + y / 8) % 2 == 0) pc[(size_t)y * 32 + x] = voxRGBA(70, 90, 110);
+    }
+    CharacterSpec rs; creatureSkinFromPics(*M, pics, rs.skin, &over); rs.body.bones = true;
+    LowPolyBody RB; buildLowPolyBody(rs.skin, rs.body, RB);
+    // (every plane of the cloth, drawn full, has its inside: the same corners turned the other way)
+    const LowPolyMesh& O = RB.ovl[CP_BODY];
+    auto nrm = [&](size_t q) { const vec3 a = O.at(O.md.verts[q * 4]), b = O.at(O.md.verts[q * 4 + 1]), c = O.at(O.md.verts[q * 4 + 2]), d = O.at(O.md.verts[q * 4 + 3]); return glm::cross(b - a, c - a) + glm::cross(c - a, d - a); };
+    auto mid = [&](size_t q) { vec3 m(0); for (int k = 0; k < 4; k++) m += O.at(O.md.verts[q * 4 + k]) * 0.25f; return m; };
+    size_t cloth = 0, inside = 0;
+    for (size_t q = 0; q < O.md.quads(); q++) {
+      if ((O.md.verts[q * 4].nao >> 3 & 3) != 3) continue;
+      cloth++;
+      for (size_t r = 0; r < O.md.quads(); r++) if (r != q && glm::length(mid(r) - mid(q)) < 1e-3f && glm::dot(nrm(r), nrm(q)) < 0) { inside++; break; }
+    }
+    const bool twoSided = cloth > 20 && inside == cloth;
+    const vec2 s = sectionAt(RB, CP_ARMR_U, 20.6f);
+    CHECK(twoSided && RB.ovl[CP_ARMR_U].md.quads() > 0 && RB.ovl[CP_LEGR_U].md.quads() > 0 && RB.ovl[CP_HEAD].md.quads() == 0 && s.x < 1.9f,
+          "rags in the outer layer hang round the bones, both sides drawn (%zu planes on the body), the bones still thin (%.2f)", RB.ovl[CP_BODY].md.quads(), s.x);
+    bool bare = true; for (int i = 0; i < CP_COUNT; i++) bare = bare && B.ovl[i].md.quads() == 0;
+    CHECK(bare, "without an outer layer, nothing round the bones");
+  }
   // every look's skin builds within the budget
   size_t worst = 0;
   for (const char* k : SKELETONS) if (const RigModel* R = rigModel(k)) {

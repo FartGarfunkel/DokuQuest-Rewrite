@@ -47,7 +47,8 @@ bool creatureWearsSharedBody(const RigModel& M);
 // bones (BodyShape::bones). Whether a rig is drawn on the shared body in a look (Settings::charLook: 0 voxel, 1 low-poly)
 bool creatureWearsBones(const RigModel& M);
 bool creatureOnSharedBody(const RigModel& M, int look);
-void creatureSkinFromPics(const RigModel& M, const std::vector<std::array<std::vector<u32>, 6>>& pics, SkinImage& img);
+// (over: an outer layer's pictures, the same way, laid into the skin's outer layer: a skeleton's rags)
+void creatureSkinFromPics(const RigModel& M, const std::vector<std::array<std::vector<u32>, 6>>& pics, SkinImage& img, const std::vector<std::array<std::vector<u32>, 6>>* over = nullptr);
 // the same body with the voxelRenderer already begun: base = its feet in render space (the bestiary's picture)
 void drawSkinMobBody(const Creature& m, float yaw, const mat4& base, VoxelLight L, vec4 tint, float headTurn = 0);
 // is this creature drawn from a player skin (mobs.json "skin") rather than a voxel model

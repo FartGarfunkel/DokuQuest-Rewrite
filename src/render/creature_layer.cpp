@@ -226,7 +226,6 @@ static Interp interp(const Entity& e, float a) {
 // the ten parts of a two-legged creature that the shared body stands in for, and the body's part each one is
 static const std::pair<const char*, int> BODY_PARTS[10] = {{"head", CP_HEAD}, {"body", CP_BODY}, {"armR", CP_ARMR_U}, {"foreR", CP_ARMR_D}, {"armL", CP_ARML_U}, {"foreL", CP_ARML_D},
                                                            {"legR", CP_LEGR_U}, {"shinR", CP_LEGR_D}, {"legL", CP_LEGL_U}, {"shinL", CP_LEGL_D}};
-void creatureSkinFromPics(const RigModel& M, const std::vector<std::array<std::vector<u32>, 6>>& pics, SkinImage& img);
 // Can this model wear the shared body? A person-sized biped whose arms reach, with the ten parts in the player's sizes;
 // anything more it has must be a look's own trappings ("v_": a hat, a pack, growths) or its glowing eyes, which are
 // drawn on the body as they are (a snout, a tail, a cloak: no, that creature keeps its own rig)
@@ -269,20 +268,44 @@ std::shared_ptr<const CharacterSpec> creatureBodySpec(const std::string& key) {
   auto& slot = cache[key];
   const RigModel* RM = rigModel(key);
   if (!RM || !creatureWearsSharedBody(*RM)) return slot;
-  std::vector<std::array<std::vector<u32>, 6>> pics; std::vector<u8> hidden;
-  if (!creaturePartPics(key, pics, hidden)) return slot;
+  const bool bones = creatureWearsBones(*RM);   // a skeleton: the body in bone, painted from its own pictures
+  std::vector<std::array<std::vector<u32>, 6>> pics, over; std::vector<u8> hidden;
+  // (a skeleton's pack skin's outer layer, a stray's rags, is its skin's outer layer: hung round the bones, not painted on them)
+  if (!creaturePartPics(key, pics, hidden, bones ? &over : nullptr)) return slot;
   auto sp = std::make_shared<CharacterSpec>();
-  creatureSkinFromPics(*RM, pics, sp->skin);
-  sp->body.bones = creatureWearsBones(*RM);   // a skeleton: the body in bone, painted from its own pictures
+  creatureSkinFromPics(*RM, pics, sp->skin, bones ? &over : nullptr);
+  sp->body.bones = bones;
   sp->ref = "mob:" + key; sp->hash = sp->skin.hash() ^ 0x6d6f623a626f6479ull ^ sp->body.hash();
   return slot = sp;
 }
-void creatureSkinFromPics(const RigModel& M, const std::vector<std::array<std::vector<u32>, 6>>& pics, SkinImage& img) {
+void creatureSkinFromPics(const RigModel& M, const std::vector<std::array<std::vector<u32>, 6>>& pics, SkinImage& img, const std::vector<std::array<std::vector<u32>, 6>>* over) {
   const RigModel* RM = &M;
   auto& D = skinParts(false);
   const int T = 32;
   const bool bones = creatureWearsBones(M);
   for (int pi = 0; pi < 6; pi++) {
+    // the outer layer from the overlay's pictures: a texel where most of its patch is drawn, see-through elsewhere
+    if (over && pi > 0) {
+      auto RO = skinRects(D[pi].ov.x, D[pi].ov.y, D[pi].sz.x, D[pi].sz.y, D[pi].sz.z);
+      const bool limb = pi >= 2;
+      const int up = M.find(BODY_PARTS[limb ? 2 + (pi - 2) * 2 : pi].first), lo = limb ? M.find(BODY_PARTS[3 + (pi - 2) * 2].first) : up;
+      for (int f = 0; f < 6; f++) for (int y = 0; y < RO[f].h; y++) for (int x = 0; x < RO[f].w; x++) {
+        const bool sideFace = f != 2 && f != 3;
+        const int half = limb && sideFace ? RO[f].h / 2 : RO[f].h;
+        const int q = limb && (sideFace ? y >= half : f == 3) ? lo : up;
+        if (q < 0 || (size_t)q >= over->size() || (*over)[q][f].size() != (size_t)T * T) continue;
+        const std::vector<u32>& pic = (*over)[q][f];
+        float u0 = (float)x / RO[f].w, u1 = (x + 1.f) / RO[f].w, v0 = (float)(sideFace ? y % half : y) / half, v1 = v0 + 1.f / half;
+        if (f == 2) { std::swap(u0, u1); u0 = 1 - u0; u1 = 1 - u1; std::swap(v0, v1); v0 = 1 - v0; v1 = 1 - v1; }
+        const int x0 = clampv((int)std::floor(u0 * T + 0.01f), 0, T - 1), x1 = clampv((int)std::ceil(u1 * T - 0.01f), x0 + 1, T);
+        const int y0 = clampv((int)std::floor(v0 * T + 0.01f), 0, T - 1), y1 = clampv((int)std::ceil(v1 * T - 0.01f), y0 + 1, T);
+        u32 r = 0, g = 0, b = 0, n = 0;
+        for (int yy = y0; yy < y1; yy++) for (int xx = x0; xx < x1; xx++) if (u32 c = pic[(size_t)yy * T + xx]) { r += c & 255; g += (c >> 8) & 255; b += (c >> 16) & 255; n++; }
+        if (n * 2 < (u32)((x1 - x0) * (y1 - y0))) continue;
+        u8* o = img.at(RO[f].x + x, RO[f].y + y);
+        o[0] = (u8)(r / n); o[1] = (u8)(g / n); o[2] = (u8)(b / n); o[3] = 255;
+      }
+    }
     auto R = skinRects(D[pi].uv.x, D[pi].uv.y, D[pi].sz.x, D[pi].sz.y, D[pi].sz.z);
     const bool limb = pi >= 2;
     const int up = RM->find(BODY_PARTS[limb ? 2 + (pi - 2) * 2 : pi].first), lo = limb ? RM->find(BODY_PARTS[3 + (pi - 2) * 2].first) : up;
