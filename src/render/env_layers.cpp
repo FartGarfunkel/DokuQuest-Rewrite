@@ -463,21 +463,40 @@ void WeatherFxLayer::emitters(GameSession& s, double dt, double step) {
   for (int bd : {dimBelow(pd), pd, dimAbove(pd)}) {
     if (bd < 0) continue;
     if (std::abs(pp.y - (dimBase(bd) + DIM_H / 2)) > DIM_H / 2 + 24) continue;
-    // (out to four chunks for fires, which show their flames to 64 blocks: render/fire_fx.h; the outer ring is scanned on
-    //  the frame's budget, a chunk or two at a time, so walking into a new place never stalls a frame)
-    for (int dz = -4; dz <= 4; dz++) for (int dx = -4; dx <= 4; dx++) {
+    // (out to eight chunks for fires, which show their flames to 128 blocks: render/fire_fx.h; the outer rings are scanned
+    //  on the frame's budget, a chunk or two at a time, so walking into a new place never stalls a frame: past four chunks
+    //  only now and then, and only their fires are seen)
+    for (int dz = -8; dz <= 8; dz++) for (int dx = -8; dx <= 8; dx++) {
+      const bool far = std::abs(dx) > 4 || std::abs(dz) > 4;
+      if (far && P.level <= 0) continue;
       const Chunk* c = w.chunk(bd, pcx + dx, pcz + dz); if (!c) continue;
       const bool outer = std::abs(dx) > 2 || std::abs(dz) > 2;
       ChunkEm& ce = emit[c->key()];
+      if (far) {   // (the far rings: their fires alone, each chunk's looked at every eight seconds)
+        if ((ce.ptr != c || clock - ce.at > 8.0 || ce.edits != c->edits) && rescans > 0) { rescans--; scanChunk(w, *c, ce); }
+        if (ce.ptr != c) continue;
+        for (const Emitter& e : ce.em) {
+          if (e.kind != EM_FIRE && e.kind != EM_CAMPFIRE && e.kind != EM_BRAZIER) continue;
+          const float x = c->cx * 16.f + e.x, z = c->cz * 16.f + e.z, y = e.y;
+          if (std::abs(y - pp.y) > 64) continue;
+          if (e.kind == EM_CAMPFIRE && (e.meta & 8)) continue;   // (put out)
+          const BlockId id = w.getBlock((int)x, (int)y, (int)z);
+          const bool soul = e.kind == EM_FIRE ? reg().block(id).key == "soul_fire" : e.kind == EM_CAMPFIRE && reg().tCampfire[id] == 2;
+          // (as near, without the embers: at this distance only the flames show)
+          fireEmit({vec3(x + 0.5f, y + (e.kind == EM_BRAZIER ? 9.5f / 16 : 0.05f), z + 0.5f), e.kind == EM_FIRE ? 0.42f : e.kind == EM_CAMPFIRE ? 0.24f : 0.2f,
+                    e.kind == EM_FIRE ? 0.95f : e.kind == EM_CAMPFIRE ? 1.1f : 0.45f, e.kind == EM_FIRE ? 42.f : e.kind == EM_CAMPFIRE ? 60.f : 34.f, (u8)(soul ? 2 : 1), 0.f, 0.f}, (float)dt);
+        }
+        continue;
+      }
       // (and at once when a block of it changed near you: a torch, a grindstone, a jukebox just set down shows its flame,
       //  wheel or arm straight away)
-      if ((ce.ptr != c && (!outer || rescans > 0)) || ((clock - ce.at > (outer ? 4.0 : 1.5) || (!outer && ce.edits != c->edits)) && rescans > 0)) { if (ce.ptr == c || outer) rescans--; scanChunk(w, *c, ce); }
+      if ((ce.ptr != c && (!outer || rescans > 0)) || ((clock - ce.at > (outer ? 4.0 : 1.5) || ce.edits != c->edits) && rescans > 0)) { if (ce.ptr == c || outer) rescans--; scanChunk(w, *c, ce); }
       if (ce.ptr != c) continue;
       for (const Emitter& e : ce.em) {
         float x = c->cx * 16.f + e.x, z = c->cz * 16.f + e.z, y = e.y;
         const bool fireKind = e.kind == EM_FIRE || e.kind == EM_CAMPFIRE || e.kind == EM_BRAZIER;
         if (std::abs(x - pp.x) > 32 || std::abs(z - pp.z) > 32 || std::abs(y - pp.y) > 24) {
-          if (!fireKind || std::abs(x - pp.x) > 64 || std::abs(z - pp.z) > 64 || std::abs(y - pp.y) > 48) continue;
+          if (!fireKind || std::abs(x - pp.x) > 80 || std::abs(z - pp.z) > 80 || std::abs(y - pp.y) > 64) continue;
         }
         u8 kind = e.kind, meta = e.meta;
         // a torch, candle or fire set down where it was aimed (world/placement.h): its flame and smoke where it sits

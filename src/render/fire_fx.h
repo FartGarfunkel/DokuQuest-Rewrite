@@ -25,6 +25,7 @@ void fireFrame(vec3 eye, int level);
 void fireEmit(const FireSpec& f, float dt);
 // the near range fires are drawn as particles in (blocks); past it a fire's own picture stands in (torches)
 constexpr float FIRE_NEAR = 24.f;
+constexpr float FIRE_FAR = 128.f;   // (and none past this: their light alone)
 float fireDistance(vec3 p);   // from this frame's eye
 
 void registerBurningFx();   // creatures, players and arrows on fire (a render layer)

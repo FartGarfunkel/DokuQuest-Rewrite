@@ -27,17 +27,18 @@ void fireFrame(vec3 eye, int level) {
 void fireEmit(const FireSpec& f, float dt) {
   if (g_fire.level <= 0 || dt <= 0) return;
   ParticleSystem& P = particles();
-  // fewer far away (and none past 64 blocks), fewer on the "few" setting
+  // fewer far away (a few still out to 128 blocks: a burning wood seen across the valley), fewer on the "few" setting
   const float d = fireDistance(f.base);
-  if (d > 64.f) return;
-  const float lod = d < 12.f ? 1.f : d < 48.f ? 1.f - (d - 12.f) / 36.f * 0.8f : 0.2f * (1.f - (d - 48.f) / 16.f);
+  if (d > FIRE_FAR) return;
+  const float lod = d < 12.f ? 1.f : d < 48.f ? 1.f - (d - 12.f) / 36.f * 0.8f : 0.2f - 0.1f * std::min(1.f, (d - 48.f) / (FIRE_FAR - 48.f));
   const float want = f.rate * dt * lod * (g_fire.level == 1 ? 0.5f : 1.f);
   int n = (int)want; if (R01() < want - n) n++;
   n = std::min(n, g_fire.budget);
   g_fire.budget -= n;
   static const u16 white = (u16)P.tile("white"), spark = (u16)P.tile("ember_spark");
-  // far off, fewer but fuller tongues: the fire keeps its size
-  const float fill = 1.f / std::sqrt(std::max(0.2f, lod));
+  // far off, fewer but fuller tongues: the fire keeps its size (and past 48 blocks fuller still: a few pixels each, a
+  // fire across the valley still reads as one)
+  const float fill = 1.f / std::sqrt(std::max(0.2f, lod)) * (d > 48.f ? 1.f + std::min(1.f, (d - 48.f) / 40.f) : 1.f);
   for (int i = 0; i < n; i++) {
     Particle q;
     // from the fuel, most near the middle (the heart burns hottest and highest)
@@ -45,7 +46,7 @@ void fireEmit(const FireSpec& f, float dt) {
     q.p = f.base + vec3(std::cos(a) * r, R01() * f.height * 0.12f, std::sin(a) * r);
     q.life = q.max = (0.3f + R01() * 0.3f) * (0.75f + 0.5f * central) * std::sqrt(std::max(0.05f, f.height) / 0.6f);
     q.v = vec3(R2() * 0.12f, f.height / q.max * (0.75f + R01() * 0.4f) * (0.7f + 0.5f * central), R2() * 0.12f);
-    q.size = q.size0 = std::max(0.012f, f.radius * (0.45f + R01() * 0.35f) * (0.7f + 0.4f * central)) * std::min(1.6f, fill);
+    q.size = q.size0 = std::max(0.012f, f.radius * (0.45f + R01() * 0.35f) * (0.7f + 0.4f * central)) * std::min(d > 48.f ? 3.2f : 1.6f, fill);
     q.tile = white; q.light = 0xFF; q.glow = true; q.soft = true; q.fire = f.kind == 2 ? 2 : 1;   // (blended: flame by day)
     q.alpha = 0.8f + 0.15f * central; q.grav = -f.height * 0.6f;   // (buoyant: it hurries upward as it goes)
     q.ph = R01() * 6.f;
