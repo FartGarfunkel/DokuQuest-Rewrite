@@ -218,6 +218,17 @@ void crocodile(Build& B) {
   s.leg.kind = Foot::Paw; s.leg.top = 0.95f; s.leg.ankle = 0.75f; s.leg.foot = 1.0f; s.leg.footT = 0.2f;
   s.tailTip = 0.22f; shapeQuad(B, s);
 }
+// a joey: a bigger head on shorter legs, as the others' young; its tail, lying on the ground as the grown one's, lifted
+// by as much as its body was lowered onto those legs, so it doesn't go into the ground
+void kangarooBaby(const RigModel& M, std::vector<mat4>& out) {
+  const float LEGS = 0.8f;
+  babyTransforms(M, 1.3f, LEGS, out);
+  const int t = M.find("tail"), b = M.find("body"), leg = M.find("legBR");
+  if (t < 0 || b < 0 || leg < 0 || t >= (int)out.size()) return;
+  const float drop = M.parts[leg].pivot.y * (1 - LEGS), len = M.parts[t].max.z - M.parts[t].min.z;
+  const float net = M.parts[t].rest.x + M.parts[b].rest.x, lifted = std::asin(std::clamp(std::sin(net) - drop / std::max(len, 1e-3f), -1.f, 1.f));
+  out[t] = out[t] * glm::rotate(mat4(1), lifted - net, vec3(1, 0, 0));
+}
 } // namespace
 
 // budgets: the whole creature, every part built, in every look of it (a look's own pieces count). For scale: the
@@ -252,7 +263,7 @@ void quadSpecies(std::vector<Species>& out) {
   out.push_back({"aerbunny", 1450, rabbit, false, 1.35f, 0.8f, "quad"});
   out.push_back({"mouse", 1250, mouse, false, 1.35f, 0.8f, "quad"});
   out.push_back({"raccoon", 1550, raccoon, false, 1.35f, 0.8f, "quad"});
-  out.push_back({"kangaroo", 1400, kangaroo, false, 1.3f, 0.8f, "quad"});
+  out.push_back({"kangaroo", 1800, kangaroo, false, 0, 0, "quad", kangarooBaby});   // (a joey: its own proportions, its tail on the ground)
   out.push_back({"armadillo", 1550, armadillo, false, 1.35f, 0.8f, "quad"});
   out.push_back({"axolotl", 1550, axolotl, true, 1.35f, 0.8f, "quad"});
   out.push_back({"crocodile", 1550, crocodile, false, 1.3f, 0.8f, "quad"});

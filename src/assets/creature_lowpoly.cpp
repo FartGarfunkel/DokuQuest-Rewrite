@@ -447,7 +447,7 @@ static void finishParts(lpc::Build& B, LowPolyCreature& out) {
 // a baby's proportions: the rig's root legs shortened to `legs` along themselves, every other root (the body) lowered
 // onto them by as much, the head `head` times bigger about its neck; each part's change carried down to it in its own
 // part space from its parent's (what hangs from the head grows with it, a shin shortens with its thigh)
-static void babyTransforms(const RigModel& M, float head, float legs, std::vector<mat4>& out) {
+void lpc::babyTransforms(const RigModel& M, float head, float legs, std::vector<mat4>& out) {
   const size_t n = M.parts.size();
   out.assign(n, mat4(1));
   auto isLeg = [](const RigPart& p) { return p.parent < 0 && (p.role == "qleg" || p.role == "bleg"); };
@@ -489,7 +489,7 @@ bool buildLowPolyCreature(const RigModel& M, const std::vector<CreaturePics>& pi
   lpc::Build B(M, pics, hidden, out);
   sp->shape(B);
   finishParts(B, out);
-  if (sp->babyHead > 0 && sp->babyLegs > 0) babyTransforms(M, sp->babyHead, sp->babyLegs, out.baby);
+  if (sp->babyHead > 0 && sp->babyLegs > 0) lpc::babyTransforms(M, sp->babyHead, sp->babyLegs, out.baby);
   else if (sp->baby) sp->baby(M, out.baby);   // (a rig of its own kind: the species' own proportions)
   return true;
 }

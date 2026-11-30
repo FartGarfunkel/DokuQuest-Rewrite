@@ -36,20 +36,27 @@ if NOSE not in tj['names']:
 
 # (name, parent, at: model pixels, its parent's pivot the origin, box about it, extra fields)
 PARTS = [
-    ('body', None, [0, 4.4, 0.4], [-1.6, -1.6, -1.5, 1.6, 2.6, 1.5], dict(role='qbody', rest=[-0.3, 0, 0])),
-    ('head', 'body', [0, 2.5, -0.5], [-0.85, -0.6, -2.4, 0.85, 1.0, 0.4], dict(role='qhead', limb='head', rest=[0.3, 0, 0], tex={'all': FUR, 'front': NOSE})),
-    ('eyeL', 'head', [-0.84, 0.45, -1.15], [-0.1, -0.16, -0.2, 0.1, 0.16, 0.2], dict(tex=DARK)),
-    ('eyeR', 'head', [0.84, 0.45, -1.15], [-0.1, -0.16, -0.2, 0.1, 0.16, 0.2], dict(tex=DARK)),
-    ('earL', 'head', [-0.45, 0.9, -0.1], [-0.35, 0, -0.2, 0.35, 1.8, 0.2], dict(role='ear', rest=[-0.15, 0, -0.18])),
-    ('earR', 'head', [0.45, 0.9, -0.1], [-0.35, 0, -0.2, 0.35, 1.8, 0.2], dict(role='ear', rest=[-0.15, 0, 0.18])),
-    ('legFR', None, [0.9, 5.6, -1.5], [-0.3, -1.9, -0.3, 0.3, 0, 0.3], dict(role='qleg', front=True, side=1, limb='legFR', rest=[-0.4, 0, 0])),
-    ('legFL', None, [-0.9, 5.6, -1.5], [-0.3, -1.9, -0.3, 0.3, 0, 0.3], dict(role='qleg', front=True, side=-1, limb='legFL', rest=[-0.4, 0, 0])),
-    # (the haunches slope forward from the hip to the knee; the feet turned back level on the ground)
-    ('legBR', None, [1.25, 3.2, 0.7], [-0.85, -2.9, -1.5, 0.85, 0.6, 1.2], dict(role='qleg', front=False, side=1, limb='legBR', rest=[0.45, 0, 0])),
-    ('legBL', None, [-1.25, 3.2, 0.7], [-0.85, -2.9, -1.5, 0.85, 0.6, 1.2], dict(role='qleg', front=False, side=-1, limb='legBL', rest=[0.45, 0, 0])),
-    ('shinBR', 'legBR', [0, -2.7, 0.6], [-0.4, -0.5, -3.1, 0.4, 0, 0.5], dict(role='qshin', limb='legBR', rest=[-0.45, 0, 0])),
-    ('shinBL', 'legBL', [0, -2.7, 0.6], [-0.4, -0.5, -3.1, 0.4, 0, 0.5], dict(role='qshin', limb='legBL', rest=[-0.45, 0, 0])),
-    ('tail', 'body', [0, -1.4, 1.4], [-0.7, -0.7, 0, 0.7, 0.7, 5.4], dict(role='tail', limb='tail', rest=[0.9, 0, 0])),
+    # the body stood up tall, leaning forward a little; a neck lifting the head well over the shoulders
+    ('body', None, [0, 4.2, 0.6], [-1.5, -1.5, -1.4, 1.5, 4.2, 1.4], dict(role='qbody', rest=[-0.18, 0, 0])),
+    ('neck', 'body', [0, 3.8, -0.4], [-0.6, 0, -0.6, 0.6, 1.6, 0.6], dict(role='neck', rest=[0.1, 0, 0])),
+    ('head', 'neck', [0, 1.4, -0.2], [-0.8, -0.5, -2.6, 0.8, 0.9, 0.3], dict(role='qhead', limb='head', rest=[0.08, 0, 0], tex={'all': FUR, 'front': NOSE})),
+    ('eyeL', 'head', [-0.79, 0.35, -1.0], [-0.1, -0.15, -0.2, 0.1, 0.15, 0.2], dict(tex=DARK)),
+    ('eyeR', 'head', [0.79, 0.35, -1.0], [-0.1, -0.15, -0.2, 0.1, 0.15, 0.2], dict(tex=DARK)),
+    # big ears, spread out to the sides
+    ('earL', 'head', [-0.55, 0.85, 0.05], [-0.5, 0, -0.14, 0.5, 2.0, 0.14], dict(role='ear', rest=[-0.15, 0.25, -0.5])),
+    ('earR', 'head', [0.55, 0.85, 0.05], [-0.5, 0, -0.14, 0.5, 2.0, 0.14], dict(role='ear', rest=[-0.15, -0.25, 0.5])),
+    # the arms hang down in front of the chest, bent a little at the elbow, the paws about the haunches' height
+    ('legFR', None, [0.95, 7.0, -1.1], [-0.28, -1.8, -0.28, 0.28, 0, 0.28], dict(role='qleg', front=True, side=1, limb='legFR', rest=[0.3, 0, 0.05])),
+    ('legFL', None, [-0.95, 7.0, -1.1], [-0.28, -1.8, -0.28, 0.28, 0, 0.28], dict(role='qleg', front=True, side=-1, limb='legFL', rest=[0.3, 0, -0.05])),
+    ('shinFR', 'legFR', [0, -1.8, 0], [-0.25, -1.7, -0.3, 0.25, 0, 0.25], dict(role='qshin', limb='legFR', rest=[-0.45, 0, 0])),
+    ('shinFL', 'legFL', [0, -1.8, 0], [-0.25, -1.7, -0.3, 0.25, 0, 0.25], dict(role='qshin', limb='legFL', rest=[-0.45, 0, 0])),
+    # the haunches slope forward from the hip to the knee; the long feet turned back level on the ground
+    ('legBR', None, [1.25, 3.4, 0.9], [-0.9, -3.0, -1.6, 0.9, 0.6, 1.2], dict(role='qleg', front=False, side=1, limb='legBR', rest=[0.45, 0, 0])),
+    ('legBL', None, [-1.25, 3.4, 0.9], [-0.9, -3.0, -1.6, 0.9, 0.6, 1.2], dict(role='qleg', front=False, side=-1, limb='legBL', rest=[0.45, 0, 0])),
+    ('shinBR', 'legBR', [0, -2.85, 0.6], [-0.4, -0.5, -3.3, 0.4, 0, 0.5], dict(role='qshin', limb='legBR', rest=[-0.45, 0, 0])),
+    ('shinBL', 'legBL', [0, -2.85, 0.6], [-0.4, -0.5, -3.3, 0.4, 0, 0.5], dict(role='qshin', limb='legBL', rest=[-0.45, 0, 0])),
+    # a long thick tail, drooping to the ground behind
+    ('tail', 'body', [0, -1.3, 1.3], [-0.75, -0.75, 0, 0.75, 0.75, 7.0], dict(role='tail', limb='tail', rest=[0.61, 0, 0])),   # (its tip just over the ground)
 ]
 parts = []
 for name, parent, at, box, extra in PARTS:
@@ -60,10 +67,10 @@ for name, parent, at, box, extra in PARTS:
     p['max'] = [round(v / 16, 6) for v in box[3:]]
     parts.append(p)
 m['parts'] = parts
-m.update(scale=3.4, gallop=False, bodyY=4.4, bodyLen=4.2, legH=3.0, height=9.7)   # (about a block and a half stood up)
+m.update(scale=3.1, gallop=False, bodyY=4.2, bodyLen=5.7, legH=3.4, height=12.3)   # (about a block and a half stood up, its ears higher)
 models['kangaroo'] = m
 mobs['kangaroo']['w'] = 0.55
-mobs['kangaroo']['h'] = 1.6
+mobs['kangaroo']['h'] = 1.75
 (d / 'models.json').write_text(json.dumps(models, separators=(',', ':'), ensure_ascii=False))
 (d / 'mobs.json').write_text(json.dumps(mobs, separators=(',', ':'), ensure_ascii=False))
 (d / 'tiles.json').write_text(json.dumps(tj, separators=(',', ':')))

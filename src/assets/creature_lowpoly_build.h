@@ -88,6 +88,9 @@ inline u32 glowCol(u32 c) { return (c & 0xFFFFFFu) | (u32)VOXEL_GLOW << 24; }   
 // baby: a baby's proportions of its own (per part, as LowPolyCreature::baby; for a rig babyHead / babyLegs do not fit: a dragon)
 struct Species { const char* name; size_t budget; void (*shape)(Build&); bool prefix = false; float babyHead = 0, babyLegs = 0; const char* rig = nullptr;
                  void (*baby)(const RigModel&, std::vector<mat4>&) = nullptr; };
+// a baby's proportions over the grown rig: the head `head` times bigger, the root legs it stands on `legs` as long, the body
+// lowered onto them (assets/creature_lowpoly.cpp; a species' own baby can start from it)
+void babyTransforms(const RigModel& M, float head, float legs, std::vector<mat4>& out);
 void farmSpecies(std::vector<Species>& out);   // assets/creature_lowpoly_farm.cpp: pig, cow, sheep, chicken
 void quadSpecies(std::vector<Species>& out);   // assets/creature_lowpoly_quads.cpp: every other four-legged animal
 void dragonSpecies(std::vector<Species>& out); // assets/creature_lowpoly_dragons.cpp: the dragons and drakes of every element
