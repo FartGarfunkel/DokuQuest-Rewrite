@@ -18,6 +18,7 @@
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
 #include "sim/creature_rig.h"
+#include "world/placement.h"
 #include "sim/vehicles.h"
 #include "sim/minecart.h"
 #include "sim/atlas.h"
@@ -354,6 +355,7 @@ void runStep(App& a, const json& st) {
     BlockId id = reg().blockId(st.value("key", "air")); ivec3 b = at(st);
     s->world().setBlock(b.x, b.y, b.z, id, (u8)st.value("meta", 0));
     if (st.contains("carve")) s->world().setCarve(b.x, b.y, b.z, (u8)st.value("carve", 0));   // octants cut away (bit (x<<2)|(y<<1)|z)
+    if (st.contains("place")) s->world().setPlaceRec(b.x, b.y, b.z, placeRecFromJson(st["place"]));   // where it sits: [dx, dy, dz, yaw, tiltX, tiltZ] (world/placement.h)
   } else if (op == "expect") {
     if (st.contains("screen")) {
       std::string want = st["screen"].is_null() ? "(none)" : st["screen"].get<std::string>();

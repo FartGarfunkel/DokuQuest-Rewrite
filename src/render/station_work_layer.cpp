@@ -3,6 +3,7 @@
 // the other side, the shapes it cuts into on a dial over the blade (the grindstone scene's /
 // stonecutter scene)
 #include "assets/local_models.h"
+#include "world/placement.h"
 #include "render/item_layers.h"
 #include "render/env_layers.h"
 #include "render/hands_kit.h"
@@ -99,7 +100,7 @@ public:
     const u8 l = w.getLight(grindAt.x, grindAt.y, grindAt.z);
     const vec2 light((l >> 4) / 15.f, (l & 15) / 15.f);
     const int m = w.getMeta(grindAt.x, grindAt.y, grindAt.z) & 3;
-    mat4 M = glm::translate(mat4(1), f.cam.rel(glm::dvec3(grindAt)) + vec3(0.5f, 0, 0.5f));
+    mat4 M = glm::translate(glm::translate(mat4(1), f.cam.rel(glm::dvec3(grindAt))) * placeMatrixAt(w, grindAt), vec3(0.5f, 0, 0.5f));
     M = glm::rotate(M, -m * PI / 2, vec3(0, 1, 0));
     M = glm::translate(M, vec3(-0.5f, 0, -0.5f));
     drawTileBox(cd, M, vec3(0, 0, 6), vec3(2, 13, 10), leg, leg, leg, light);
@@ -166,7 +167,7 @@ public:
     if (!sawsNear().empty()) {
       const VoxelMeshGL& blade = sawBlade(s);
       if (blade.ready()) for (const glm::ivec4& q : sawsNear()) {
-        const vec3 c = vec3(q.x, q.y, q.z) + vec3(0.5f, 10.5f / 16, 0.5f);
+        const vec3 c = placeWorld(w, ivec3(q.x, q.y, q.z), vec3(0.5f, 10.5f / 16, 0.5f));
         const vec3 rel = f.cam.rel(glm::dvec3(c));
         if (!f.cam.frustum.sphere(rel, 0.5f)) continue;
         begin();
@@ -235,7 +236,7 @@ public:
         for (int k = 0; k < 4; k++) {
           if (food[k].empty()) continue;
           const float done = campfireCooked(w, at, k), lift = fireOn && fv.at == at && fv.hover == k ? 0.02f + 0.006f * std::sin(t * 4.f) : 0.f;
-          lay(food[k], campfireSpot(at, k) + vec3(0, lift, 0), k * PI / 2 + 0.4f, 0.3f, L, vec4(0.22f, 0.1f, 0.03f, 0.6f * done));
+          lay(food[k], campfireSpot(w, at, k) + vec3(0, lift, 0), k * PI / 2 + 0.4f, 0.3f, L, vec4(0.22f, 0.1f, 0.03f, 0.6f * done));
         }
         return;
       }
@@ -272,7 +273,7 @@ public:
         const vec3 rel = f.cam.rel(glm::dvec3(x, y, z));
         if (!f.cam.frustum.sphere(rel + vec3(0.5f), 1.2f) || !e.contains("disc") || !e["disc"].is_string()) return;
         const u8 l = w.getLight(x, y + 1, z);
-        record(e["disc"].get<std::string>(), vec3(x, y, z) + vec3(0.5f, 1.06f, 0.5f), 0, -t * 1.6f, 0.5f, VoxelLight{(l >> 4) / 15.f, (l & 15) / 15.f});
+        record(e["disc"].get<std::string>(), placeWorld(w, ivec3(x, y, z), vec3(0.5f, 1.06f, 0.5f)), placeYaw(w, ivec3(x, y, z)), -t * 1.6f, 0.5f, VoxelLight{(l >> 4) / 15.f, (l & 15) / 15.f});
         return;
       }
       // the hands-on smithing table: the gear tilted on the anvil plate, the material on the
@@ -280,7 +281,7 @@ public:
       if (type == "smithwork" && stationModel(w.getBlock(x, y, z)) && s.app.settings.handsStations && !(pairOn && pv.at == ivec3(x, y, z))) {
         const ivec3 at(x, y, z);
         const VoxelLight L = handsLight(w, at);
-        const TPose base = handsBlockPose(f, at, handsFacing(w, at));
+        const TPose base = handsBlockPose(f, w, at, handsFacing(w, at));
         const std::vector<ItemStack> v = pairWorkItems(w, at);
         begin();
         auto item = [&](const ItemStack& st, float px, float py, float pz, float pitch, float yaw, float sc) {
@@ -305,7 +306,7 @@ public:
         const ivec3 at(x, y, z);
         const int fc = handsCartoFacing(handsFacing(w, at));
         const VoxelLight L = handsLight(w, at);
-        const TPose base = handsBlockPose(f, at, fc);
+        const TPose base = handsBlockPose(f, w, at, fc);
         const json& it = e.contains("items") && e["items"].is_array() ? e["items"] : json::array();
         static const float POS[3][4] = {{3.95f, 14.9f, 3.45f, 22.5f}, {3.95f, 14.9f, 12.45f, 22.5f}, {10.95f, 16.2f, 10.95f, 0.f}};
         for (int k = 0; k < 3 && k < (int)it.size(); k++) {
@@ -341,7 +342,7 @@ public:
         const StationResult r = pairWorkResult(*s.level, w, at);
         if (r.ok && !r.out.empty()) if (const VoxelModel& im = itemModel(stackModelKey(r.out)); im.ready()) {
           begin();
-          mat4 m = glm::translate(mat4(1), f.cam.rel(glm::dvec3(vec3(at) + vec3(0.5f, 1.38f + 0.03f * std::sin(t * 2.f), 0.5f))));
+          mat4 m = glm::translate(mat4(1), f.cam.rel(glm::dvec3(placeWorld(w, at, vec3(0.5f, 1.38f + 0.03f * std::sin(t * 2.f), 0.5f)))));
           m = glm::rotate(m, t * 0.9f, vec3(0, 1, 0));
           m = glm::scale(m, vec3(im.kind == VoxelModel::Block ? 0.22f : 0.36f));
           VR.draw(im.gl, m * im.matrix(), VoxelLight{L.sky, std::max(L.block, 0.6f)}, vec4(0.75f, 0.9f, 1.f, 0.35f), itemGlints(r.out) ? 1.f : 0.f);
@@ -443,7 +444,7 @@ public:
           wh.speed = wh.speed < goal ? std::min(goal, wh.speed + step) : std::max(goal, wh.speed - step);
           wh.angle = std::fmod(wh.angle + wh.speed * (float)lastDt, 360.f);
           const VoxelLight L = handsLight(w, at);
-          TPose p = handsBlockPose(f, at, handsFacing(w, at));
+          TPose p = handsBlockPose(f, w, at, handsFacing(w, at));
           p.t(0.5f, 0.5625f, 0.5f).rx(wh.angle).t(-0.5f, -0.5625f, -0.5f);
           handsPartDraw(s.app, cd, *wheel, p.m, vec2(L.sky, L.block));
         }
@@ -463,9 +464,15 @@ public:
         if (!vr) { VR.begin(f, f.cam.viewProj); vr = true; }
         Wheel& sp = wheels[{at.x, at.y + 4096, at.z}];
         if (handsJukeboxPlaying(w, at)) sp.angle = std::fmod(sp.angle + 120.f * (float)lastDt, 360.f);
-        TPose p = handsBlockPose(f, at, handsFacing(w, at));
-        p.t(0.5f, 1.01875f, 0.5f).ry(sp.angle).rx(90).s(0.55f, 0.8642857f, 0.055f);
-        handsItem(ItemStack(disc, 1), p.m, handsLight(w, at));
+        TPose p = handsBlockPose(f, w, at, handsFacing(w, at));
+        // (round and in the platter's middle: one scale for all of it, the disc model built about its own middle,
+        // assets/item_parts.cpp "disc"; it was squeezed to an oval off the middle)
+        p.t(0.5f, 1.01875f, 0.5f).ry(sp.angle).rx(90).s(0.62f);
+        const VoxelModel& dm = itemModel(stackModelKey(ItemStack(disc, 1)));
+        if (dm.ready()) {   // (its own middle on the platter's: the model's grid isn't built about its origin, and it sat to the back)
+          const vec3 mid = dm.frame.origin + vec3(dm.size) * dm.frame.voxel * 0.5f;
+          VR.draw(dm.gl, p.m * glm::translate(mat4(1), -mid) * dm.matrix(), handsLight(w, at));
+        }
       }
       if (vr) VR.end();
       ContentDraw& cd = contentDraw();
@@ -475,7 +482,7 @@ public:
           if (!stationModel(w.getBlock(at.x, at.y, at.z))) continue;
           const float a = handsEase(at, 3, handsJukeboxPlaying(w, at), lastDt);
           const VoxelLight L = handsLight(w, at);
-          TPose p = handsBlockPose(f, at, handsFacing(w, at));
+          TPose p = handsBlockPose(f, w, at, handsFacing(w, at));
           p.t(0.1203125f, 1.03125f, 0.5f).rz(-22.5f * a).t(-0.1203125f, -1.03125f, -0.5f);
           handsPartDraw(s.app, cd, *arm, p.m, vec2(L.sky, L.block));
         }

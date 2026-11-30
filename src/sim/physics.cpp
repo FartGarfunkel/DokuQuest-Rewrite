@@ -1,5 +1,6 @@
 // sim/physics.cpp — port of game/physics.js (gatherBoxes, clipAxis, moveEntity, sampleContacts, raycastBlocks).
 #include "sim/physics.h"
+#include "world/placement.h"
 #include "sim/land_physics.h"
 #include "world/land.h"
 #include "world/attach.h"
@@ -492,10 +493,26 @@ RayHit raycastBlocks(const World& w, glm::dvec3 o, vec3 dirf, float maxDist, boo
         }
         if (full) { finish(x, y, z, id, n, t); return h; }
         double best = INFINITY; ivec3 bn(0); bool any = false;
+        // a thing set down turned or leaning (world/placement.h): its own boxes, met by the ray turned into its frame (the
+        // boxes round its turned boxes are bigger than it, and missed its corners' slots and lids)
+        const PlaceRec* pr = w.placeRec(x, y, z);
+        glm::dvec3 ro = o, rd = d;
+        mat3 turnBack(1);
+        if (pr && (pr->yaw || pr->tiltX || pr->tiltZ) && worldBoxes(w, x, y, z, id, SHAPE_SELECT | SHAPE_UNPLACED, bx)) {
+          const mat4 M = placeRecMatrix(*pr), Mi = glm::inverse(M);
+          const glm::dvec3 cell(x, y, z);
+          ro = cell + glm::dvec3(vec3(Mi * vec4(vec3(o - cell), 1)));
+          rd = glm::dvec3(mat3(Mi) * vec3(d));
+          turnBack = mat3(M);
+        }
         for (auto& b : bx) {
           double mn[3] = {x + b.x0 / 16.0, y + b.y0 / 16.0, z + b.z0 / 16.0}, mx[3] = {x + b.x1 / 16.0, y + b.y1 / 16.0, z + b.z1 / 16.0};
-          ivec3 nn; double tt = rayBoxN(o, d, mn, mx, nn);
+          ivec3 nn; double tt = rayBoxN(ro, rd, mn, mx, nn);
           if (tt >= 0 && tt < best) { best = tt; bn = nn; any = true; }
+        }
+        if (any && turnBack != mat3(1)) {   // (the face it met, turned back out: the nearest of the six)
+          const vec3 wn = turnBack * vec3(bn), an = glm::abs(wn);
+          bn = an.y >= an.x && an.y >= an.z ? ivec3(0, wn.y > 0 ? 1 : -1, 0) : an.x >= an.z ? ivec3(wn.x > 0 ? 1 : -1, 0, 0) : ivec3(0, 0, wn.z > 0 ? 1 : -1);
         }
         // something sunk onto a bottom half, or onto a chiseled step, pokes down into that cell.
         // A chain seated on a low octant straddles the support cell too.

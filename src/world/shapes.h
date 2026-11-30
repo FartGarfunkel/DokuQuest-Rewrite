@@ -172,7 +172,8 @@ inline bool isWaterlogged(BlockId id, u8 meta) { return reg().tWlog[id] && (meta
 // ---- gameplay compatibility (sim/physics, player, build...): the same shapes as pixel boxes ----------------
 namespace dq {
 struct PixBox { float x0, y0, z0, x1, y1, z1; };   // block-local, 1/16-block pixels
-enum : int { SHAPE_DRAW = ShapePurpose::Draw, SHAPE_COLLIDE = ShapePurpose::Collide, SHAPE_SELECT = ShapePurpose::Select };
+enum : int { SHAPE_DRAW = ShapePurpose::Draw, SHAPE_COLLIDE = ShapePurpose::Collide, SHAPE_SELECT = ShapePurpose::Select,
+             SHAPE_UNPLACED = 0x100 };   // (or'ed in: the boxes as if set down square in the middle, world/placement.h not applied)
 // boxes of block `id` at (x,y,z) (sinking onto bottom slabs and wall torches set back included); false = a plain full cube
 bool carveBoxes(std::vector<ShapeBox>& out, u8 carve, const ShapeNb& nb);  // full block minus carved corners (meta>>4 = 8 corner bits)
 bool worldBoxes(const World& w, int x, int y, int z, BlockId id, int purpose, std::vector<PixBox>& out);

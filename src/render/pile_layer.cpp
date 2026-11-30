@@ -3,6 +3,7 @@
 // the rest in a little heap) and placed backpacks. The blocks themselves are invisible (render NONE); their
 // block entities carry the stacks. Item frames show their item the same way.
 #include "sim/piles.h"
+#include "world/placement.h"
 #include "sim/worktable.h"
 #include "sim/anvil_work.h"
 #include "sim/ench_work.h"
@@ -167,13 +168,13 @@ public:
         BlockId bl = w.getBlock(x, y - 1, z);
         if (bl && reg().tShape[bl] == ShapeKind::Slab && !(w.getMeta(x, y - 1, z) & 7)) yOff = -0.5f;
       }
-      mat4 base = glm::translate(mat4(1), rel + vec3(0, yOff, 0));
+      mat4 base = glm::translate(mat4(1), rel + vec3(0, yOff, 0)) * placeMatrixAt(w, ivec3(x, y, z));   // (where it was set down: as the mesher draws it)
       if (type == "brew" && stationModel(w.getBlock(x, y, z)) && s.app.settings.handsStations) {
         // the hands-on still: the ingredient in its dome, the powder in its burner, a few
         // of each tossed where the block's own seed throws them (the bottles on its rack: render/magic_fx.cpp)
         begin();
         const ivec3 at(x, y, z);
-        const TPose base = handsBlockPose(f, at, handsFacing(w, at));
+        const TPose base = handsBlockPose(f, w, at, handsFacing(w, at));
         const VoxelLight TL = handsLight(w, at);
         const json& items = e.contains("items") && e["items"].is_array() ? e["items"] : json::array();
         auto pile = [&](int k, float cx, float cy, float cz) {
@@ -233,7 +234,7 @@ public:
         begin();
         const ivec3 at(x, y, z);
         const std::vector<ItemStack> v = enchWorkItems(w, at);
-        const TPose base = handsBlockPose(f, at, handsFacing(w, at));
+        const TPose base = handsBlockPose(f, w, at, handsFacing(w, at));
         const VoxelLight TL = handsLight(w, at);
         const float age = (float)f.time * 20.f;
         if (!v[0].empty()) {
@@ -266,7 +267,7 @@ public:
         begin();
         const ivec3 at(x, y, z);
         const std::vector<ItemStack> v = anvilWorkItems(w, at);
-        const TPose base = handsBlockPose(f, at, handsFacing(w, at));
+        const TPose base = handsBlockPose(f, w, at, handsFacing(w, at));
         const VoxelLight TL = handsLight(w, at);
         const int req = std::max(1, e.value("req", 2)), hits = e.value("hits", 0);
         const float sink = std::min(1.f, (float)hits / req);
@@ -321,7 +322,7 @@ public:
           if (g[k].empty()) continue;
           const VoxelModel& im = itemModel(stackModelKey(g[k]));
           if (!im.ready()) continue;
-          const vec3 cc = worktableCellCenter(ivec3(x, y, z), k) - vec3(x, y, z);   // (on the drawn squares)
+          const vec3 cc = worktableCellSpot(k);   // (on the drawn squares)
           const float cs = (worktableGridRect().z - worktableGridRect().x) / 3 * 3;   // the squares' size against thirds of the block
           mat4 m = glm::translate(base, cc);
           if (im.kind == VoxelModel::Block) m = glm::scale(glm::translate(m, vec3(0, 0.08f * cs, 0)), vec3(0.16f * cs));   // (a block a little under a square)
@@ -589,7 +590,7 @@ public:
     if (!handsWater.empty()) {
       ContentDraw& cd = contentDraw();
       if (const PackModel* water = handsPart("still_water")) if (cd.begin(f, f.cam.viewProj)) {
-        for (auto& sw : handsWater) handsPartDraw(s.app, cd, *water, handsBlockPose(f, sw.at, sw.facing).m, sw.light);
+        for (auto& sw : handsWater) handsPartDraw(s.app, cd, *water, handsBlockPose(f, w, sw.at, sw.facing).m, sw.light);
         cd.end();
       }
       handsWater.clear();
@@ -597,7 +598,7 @@ public:
     if (!handsLapis.empty()) {
       ContentDraw& cd = contentDraw();
       if (const PackModel* lp = handsPart("enchanting_lapis")) if (cd.begin(f, f.cam.viewProj)) {
-        for (auto& l : handsLapis) { TPose p = handsBlockPose(f, l.at, l.facing); p.t(0, 0.975f, 0).s(1, l.fill, 1).t(0, -0.975f, 0); handsPartDraw(s.app, cd, *lp, p.m, l.light); }
+        for (auto& l : handsLapis) { TPose p = handsBlockPose(f, w, l.at, l.facing); p.t(0, 0.975f, 0).s(1, l.fill, 1).t(0, -0.975f, 0); handsPartDraw(s.app, cd, *lp, p.m, l.light); }
         cd.end();
       }
       handsLapis.clear();
@@ -609,7 +610,7 @@ public:
         auto name = [](const std::string& id) { const ItemDef* d = reg().item(id); std::string n = d ? d->name : id; for (const char* pre : {"Potion of ", "Splash Potion of ", "Lingering Potion of "}) if (n.rfind(pre, 0) == 0) n = n.substr(std::string(pre).size()); return n; };
         const int pages = std::max(1, ((int)R.size() + 9) / 10);
         for (auto& b : handsBooks) {
-          const TPose base = handsBlockPose(f, b.at, b.facing);
+          const TPose base = handsBlockPose(f, w, b.at, b.facing);
           auto part = [&](const char* n, float tilt) {
             if (const PackModel* m = handsPart(n)) { TPose p = base; if (tilt != 0) p.t(0.5f, 0.0875f, 0.21875f).rz(tilt).t(-0.5f, -0.0875f, -0.21875f); handsPartDraw(s.app, cd, *m, p.m, b.light); }
           };

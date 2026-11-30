@@ -5,6 +5,7 @@
 // tossed loose on the floor; (no doors: the smoker's and the blast furnace's fronts stand open); flames while it burns.
 // Worked by hand in the world: sim/hands.h handsFurnaceUse.
 #include "client/session.h"
+#include "world/placement.h"
 #include "client/app.h"
 #include "render/be_scan.h"
 #include "render/particles.h"
@@ -22,7 +23,7 @@ namespace dq {
 namespace {
 float rnd01(u32 h) { return (h & 0xFFFF) / 65535.f; }
 
-struct Furn { ivec3 at; int facing; std::string kind; bool lit, door; ItemStack in[4], fuel, out[4]; float cook[4] = {0, 0, 0, 0}; std::string burn; VoxelLight L; };
+struct Furn { ivec3 at; int facing; mat4 place{1}; std::string kind; bool lit, door; ItemStack in[4], fuel, out[4]; float cook[4] = {0, 0, 0, 0}; std::string burn; VoxelLight L; };
 
 class HandsFurnaces : public RenderLayer {
 public:
@@ -36,7 +37,7 @@ public:
     for (const Furn& f : list) {
       if (!f.lit) continue;
       // (FourBlockEntity.clientTick: two flames a tick about the fire, smoke now and then)
-      const vec3 c = vec3(f.at) + handsFromNorth(f.facing, vec3(0.5f, 0.125f, f.kind == "blast" ? 0.5f : 0.25f));
+      const vec3 c = handsWorld(s.world(), f.at, f.facing, vec3(0.5f, 0.125f, f.kind == "blast" ? 0.5f : 0.25f));
       static u32 seq = 1;
       if (rnd01(seq = seq * 1664525u + 1013904223u) < dt * 20) {
         const vec3 p = c + vec3((rnd01(seq * 7) - 0.5f) * 0.5f, rnd01(seq * 13) * 0.06f, (rnd01(seq * 29) - 0.5f) * 0.5f);
@@ -53,7 +54,7 @@ public:
       if (!stationModel(id)) return;
       const BlockInfo& bi = binfo(id);
       if (bi.furnace != "furnace" && bi.furnace != "smoker" && bi.furnace != "blast") return;
-      Furn fu; fu.at = ivec3(x, y, z); fu.facing = handsFacing(w, fu.at); fu.kind = bi.furnace;
+      Furn fu; fu.at = ivec3(x, y, z); fu.facing = handsFacing(w, fu.at); fu.place = placeMatrixAt(w, fu.at); fu.kind = bi.furnace;
       fu.lit = reg().block(id).light > 0; fu.door = e.value("door", false);
       const json& it = e.contains("items") && e["items"].is_array() ? e["items"] : json::array();
       auto at = [&](size_t k) { return k < it.size() ? ItemStack::fromJson(it[k]) : ItemStack(); };
@@ -84,12 +85,12 @@ public:
       const vec2 hot(fu.L.sky, 1.f);
       const vec3 a(8.f / 16, 14.7f / 16, 6.0f / 16), b(8.f / 16, 12.4f / 16, 0.55f / 16);   // (the trough's sloped floor between its rails, north frame)
       const vec3 e2 = a + (b - a) * flow, mid = (a + e2) * 0.5f, d = e2 - a;
-      TPose st = handsBlockPose(f, fu.at, fu.facing);
+      TPose st = handsBlockPose(f, fu.place, fu.at, fu.facing);
       st.t(mid.x, mid.y + 0.002f, mid.z).rx(-90.f + glm::degrees(std::atan2(d.y, -d.z)));
       st.s(1.9f / 16, glm::length(d), 1);
       cd.picture(lava, st.m, vec4(0.4f, 0.f, 0.6f, 1.f), vec4(1.f, 0.85f, 0.7f, 1.f), hot, false);
       if (flow >= 1.f) {   // (the pool in the mould, filling as the piece melts in)
-        TPose pool = handsBlockPose(f, fu.at, fu.facing);
+        TPose pool = handsBlockPose(f, fu.place, fu.at, fu.facing);
         pool.t(0.5f, (11.2f + 1.2f * c) / 16, -1.f / 16).rx(-90).s(5.f / 16, 5.f / 16, 1);
         cd.picture(lava, pool.m, vec4(0, 0, 1, 1), vec4(1.f, 0.8f, 0.6f, 1.f), hot, false);
       }
@@ -98,7 +99,7 @@ public:
     cd.end();
   }
   void drawItems(const FrameCtx& f, const Furn& fu) {
-    const TPose base = handsBlockPose(f, fu.at, fu.facing);
+    const TPose base = handsBlockPose(f, fu.place, fu.at, fu.facing);
     const VoxelLight glow{fu.L.sky, 1.f};
     if (fu.kind == "blast") {   // (the raw on the crucible, the mould's top, the fuel)
       static const float RAW[4][2] = {{6.5f, 8.5f}, {9.5f, 8.5f}, {6.5f, 11.5f}, {9.5f, 11.5f}};

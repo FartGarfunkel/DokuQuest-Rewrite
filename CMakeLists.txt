@@ -319,6 +319,12 @@ add_executable(test_lowpoly_tools tools/test/lowpoly_tools_test.cpp)
 target_link_libraries(test_lowpoly_tools PRIVATE dqclient)
 add_test(NAME lowpoly_tools COMMAND test_lowpoly_tools)
 add_dependencies(test_lowpoly_tools dq_runtime_data)
+# things set down turned, moved or leaning (tools/test/placement_test.cpp): the placement matrix is the mesher's, the
+# crosshair meets a turned thing's own boxes, stations' frames and the crafting table's squares follow it; no GL
+add_executable(test_placement tools/test/placement_test.cpp)
+target_link_libraries(test_placement PRIVATE dqcore)
+add_test(NAME placement COMMAND test_placement)
+add_dependencies(test_placement dq_runtime_data)
 # the dragons and drakes in the low-poly look (tools/test/lowpoly_dragons_test.cpp): every model on the dragon rig builds
 # within its budget, shaped like a dragon, each element its own, its eyes glowing; no GL
 add_executable(test_lowpoly_dragons tools/test/lowpoly_dragons_test.cpp)

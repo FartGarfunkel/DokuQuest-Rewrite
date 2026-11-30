@@ -16,6 +16,13 @@ float handsFacingDegrees(int facing);   // the hands-on turn of its renderer abo
 // a point in the block (0..1) turned back into the hands-on north-facing frame (x across its front, z into it), and back
 vec3 handsNorthLocal(int facing, vec3 inBlock);
 vec3 handsFromNorth(int facing, vec3 north);
+// the same from and to the world, through where the station was set down in its cell (world/placement.h: offset, turn,
+// lean) and then its facing: a world point -> the north frame (0..1 over the block), and back. Everything aimed at or
+// drawn on a station goes through these, so its slots, lids and grids stay on it however it was turned
+vec3 handsLocal(const World& w, ivec3 at, int facing, vec3 worldPoint);
+vec3 handsWorld(const World& w, ivec3 at, int facing, vec3 north);
+// the north frame -> the world (block units; render/hands_kit.cpp handsBlockPose is this from the camera)
+mat4 handsFrame(const World& w, ivec3 at, int facing);
 
 // a furnace, smoker or blast furnace used where you look (the hands-on furnace, smoker and blast furnace): the low part takes fuel,
 // the high part what cooks (the smoker's and the blast furnace's door opened first: use the door), an empty hand takes back
@@ -59,7 +66,7 @@ float handsChestLidRay(World& w, ivec3 at, vec3 eye, vec3 dir);
 // any hands-on part that stands out of its block's own shape (a chest's lid, the still's recipe book): how far along the ray
 float handsExtraRay(World& w, ivec3 at, vec3 eye, vec3 dir);
 // an open hands-on chest's outline (its body and its raised lid, world boxes): false when it isn't one
-bool handsChestOutline(World& w, ivec3 at, std::vector<std::pair<vec3, vec3>>& out);
+bool handsChestOutline(World& w, ivec3 at, std::vector<std::pair<vec3, vec3>>& out, mat4& frame);   // (boxes in the chest's north frame, block units; frame: handsFrame)
 bool handsChestTake(Level& lv, Player& p, World& w, ivec3 at, vec3 eye, vec3 dir, bool whole);
 
 // the brewing stand worked as the hands-on still (over our brewing record: bottles 0-2, the ingredient 3, cinder powder 4):

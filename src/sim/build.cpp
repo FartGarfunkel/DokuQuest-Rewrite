@@ -860,7 +860,7 @@ bool PlayerController::useBlockAt(const RayHit& hit, ItemStack* held, const Item
       int slot = 0;   // the spot pointed at: the nearer of the two places things lie
       if (glm::distance(pairLiePos(w, hit.block, 1), hit.point) < glm::distance(pairLiePos(w, hit.block, 0), hit.point)) slot = 1;
       if (b.str("station") == "smithing") {   // (TableDeForgeBlockEntity.slotForHit: across its front, the material left, the template right)
-        const float x = handsNorthLocal(handsFacing(w, hit.block), hit.point - vec3(hit.block)).x;
+        const float x = handsLocal(w, hit.block, handsFacing(w, hit.block), hit.point).x;
         slot = x < 0.3f ? 1 : x > 0.7f ? 2 : 0;
       }
       if (held && !held->empty()) { if (pairWorkPut(lv, p, w, hit.block, slot, *held)) swingArm(); return true; }

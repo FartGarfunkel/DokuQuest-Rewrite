@@ -3,6 +3,7 @@
 // gliding back to the eyes), its crafting table worked on the table's own top. Ours sets the pieces on the in-world grid
 // of sim/worktable.h (one at a time, read from where you stand, synced like any block entity).
 #include "ui/cinematic.h"
+#include "world/placement.h"
 #include "ui/cinematic_internal.h"
 #include "ui/book_ui.h"
 #include "ui/screen.h"
@@ -188,16 +189,14 @@ public:
       const mat4 inv = glm::inverse(cam.viewProj);
       vec4 n0 = inv * vec4(ndc, -1, 1), n1 = inv * vec4(ndc, 1, 1);
       const vec3 a0 = vec3(n0) / n0.w, a1 = vec3(n1) / n1.w;
-      const float topY = (float)(at.y + 1 - cam.origin.y);
-      if (std::fabs(a1.y - a0.y) > 1e-5f) {
-        const float u = (topY - a0.y) / (a1.y - a0.y);
-        const vec3 hitRel = a0 + (a1 - a0) * u;
-        const vec3 hp = vec3(glm::dvec3(hitRel) + cam.origin);
+      // (the ray into the table's own frame: it may have been set down turned or moved in its cell)
+      const vec3 l0 = placeLocal(w, at, vec3(glm::dvec3(a0) + cam.origin)), l1 = placeLocal(w, at, vec3(glm::dvec3(a1) + cam.origin));
+      if (std::fabs(l1.y - l0.y) > 1e-5f) {
+        const float u = (1.f - l0.y) / (l1.y - l0.y);
+        const vec3 lp = l0 + (l1 - l0) * u;
         const vec4 gr = worktableGridRect();
-        if (u > 0 && hp.x >= at.x + gr.x - 0.02f && hp.x < at.x + gr.z + 0.02f && hp.z >= at.z + gr.y - 0.02f && hp.z < at.z + gr.w + 0.02f) {
-          RayHit h; h.hit = true; h.block = at; h.normal = ivec3(0, 1, 0); h.point = hp;
-          hover = worktableCell(h);
-        }
+        if (u > 0 && lp.x >= gr.x - 0.02f && lp.x < gr.z + 0.02f && lp.z >= gr.y - 0.02f && lp.z < gr.w + 0.02f)
+          hover = worktableCellAt(vec3(std::clamp(lp.x, gr.x, gr.z - 1e-4f), 1.f, std::clamp(lp.z, gr.y, gr.w - 1e-4f)));
       }
     }
     const int shown = padMode ? cursor : hover;

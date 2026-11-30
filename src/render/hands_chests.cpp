@@ -3,6 +3,7 @@
 // wall behind), the two buttons on the lid pressing in, the page on the tray in its five by three, the other page heaped
 // loose at the bottom, the one you look at lifted and larger with its name and lines written inside the lid
 #include "client/session.h"
+#include "world/placement.h"
 #include "client/app.h"
 #include "render/be_scan.h"
 #include "render/hands_kit.h"
@@ -27,7 +28,7 @@ std::vector<std::string> itemTooltipLines(const ItemStack& s);   // the item's n
 namespace {
 const float COL_X[5] = {2.4f, 5.2f, 8.0f, 10.8f, 13.6f}, ROW_Z[3] = {9.5f, 6.5f, 3.5f};
 
-struct Chest { ivec3 at; int facing; bool open; int page; std::vector<ItemStack> items; int press[3]; VoxelLight L; int hover = -1;
+struct Chest { ivec3 at; int facing; mat4 place{1}; bool open; int page; std::vector<ItemStack> items; int press[3]; VoxelLight L; int hover = -1;
                ChestLayout lay;   // (a large chest: one chest over both halves, sim/hands.h)
                bool barrel = false; float trayY = 9.5f, floorY = 2.f, lr = 10.f;
                int ox = 0, oy = 0, oz = 0; };   // sit on a bottom half / nestle into a vertical slab, pixels
@@ -51,7 +52,7 @@ public:
 
   // the chest's lid frame (its own sixteenths, as shut, hinge at y 10, z 12) where it is now; a barrel's on its own top
   static TPose lidPose(const FrameCtx& f, const Chest& c, float lidDeg) {
-    TPose p = handsBlockPose(f, c.at, c.facing);
+    TPose p = handsBlockPose(f, c.place, c.at, c.facing);
     p.t(c.ox / 16.f, c.oy / 16.f, c.oz / 16.f);
     if (c.barrel) p.t(0, c.lr / 16, 1).rx(lidDeg).t(0, -10.f / 16, -12.f / 16);
     else p.t(0.5f, 0.625f, 0.75f).rx(lidDeg).t(-0.5f, -0.625f, -0.75f);
@@ -101,7 +102,7 @@ public:
       if (glm::dot(rel, rel) > 24.f * 24.f || !f.cam.frustum.sphere(rel, 1.f)) return;
       const bool barrel = handsBarrel(w, at);
       if (!barrel && (!stationModel(w.getBlock(x, y, z)) || !handsChest(w, at))) return;
-      Chest c; c.at = at; c.facing = barrel ? handsBarrelFacing(w, at) : handsFacing(w, at); c.barrel = barrel;
+      Chest c; c.at = at; c.place = placeMatrixAt(w, at); c.facing = barrel ? handsBarrelFacing(w, at) : handsFacing(w, at); c.barrel = barrel;
       if (barrel) { c.lr = chestLidRow(w, at) / 2.f; c.trayY = c.lr - 1.f; c.floorY = chestFloorY(w, at) * 16 + 1.f; } c.open = chestLidOpen(w, at);
       fill(s, w, c, &e, eye, dir);
       list.push_back(c);
@@ -112,7 +113,7 @@ public:
       ivec3 hs[2]; if (chestHalves(w, list[i].at, hs) != 2) continue;
       const ivec3 o = hs[0] == list[i].at ? hs[1] : hs[0];
       if (w.blockEntity(o.x, o.y, o.z)) continue;
-      Chest c; c.at = o; c.facing = handsFacing(w, o); c.open = chestLidOpen(w, o);
+      Chest c; c.at = o; c.place = placeMatrixAt(w, o); c.facing = handsFacing(w, o); c.open = chestLidOpen(w, o);
       fill(s, w, c, nullptr, eye, dir);
       list.push_back(c);
     }
@@ -123,7 +124,7 @@ public:
     for (const Chest& c : list) {
       const float lid = handsEase(c.at, 2, c.open, 0);
       if (lid <= 0.001f) continue;
-      TPose base = handsBlockPose(f, c.at, c.facing);
+      TPose base = handsBlockPose(f, c.place, c.at, c.facing);
       base.t(c.ox / 16.f, c.oy / 16.f, c.oz / 16.f);
       for (int i = 0; i < 15; i++) {   // (renderGrid: the page on the tray)
         const int k = c.page * c.lay.pg + c.lay.off + i;

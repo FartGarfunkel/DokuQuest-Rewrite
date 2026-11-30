@@ -321,8 +321,8 @@ int main(int argc, char** argv) {
       int apples = 0; for (auto& q : im.P->inv) if (q.id == "apple") apples += q.n;
       check(left == 0 && apples == 16, "take all: the chest empty, everything in your bag");
     }
-    std::vector<std::pair<vec3, vec3>> ol;
-    check(handsChestOutline(w, at, ol) && ol.size() == 2 && ol[1].second.y > at.y + 1.3f, "open, its outline takes in the lid standing up over it");
+    std::vector<std::pair<vec3, vec3>> ol; mat4 olFrame;
+    check(handsChestOutline(w, at, ol, olFrame) && ol.size() == 2 && (olFrame * vec4(ol[1].second, 1)).y > at.y + 1.3f, "open, its outline takes in the lid standing up over it");
   }
 
   printf("[a large chest: each half worked as the hands-on chest, its own 27]\n");

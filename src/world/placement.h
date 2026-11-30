@@ -26,6 +26,16 @@ void placeRecApply(const PlaceRec& r, std::vector<PixBox>& boxes);
 PlaceRec placeRecClamp(PlaceRec r, const std::vector<PixBox>& boxes);
 // a point of the cell (block units, 0..1 in the cell) as the record places it
 void placeRecPoint(const PlaceRec& r, float& x, float& y, float& z);
+// the same as a matrix over the cell (block units, 0..1): lean about the bottom middle, turn about the upright middle,
+// then the offset (identity when the record is empty). Everything drawn or aimed at on a thing set down goes through it,
+// so its parts, slots and lids stay on it however it was turned
+mat4 placeRecMatrix(const PlaceRec& r);
+class World;
+mat4 placeMatrixAt(const World& w, ivec3 at);   // the cell's (identity where nothing is recorded)
+float placeYaw(const World& w, ivec3 at);        // its turn, radians (counter-clockwise seen from above; 0 where nothing is recorded)
+// a world point -> the cell's own frame before it was placed (block units, 0..1 over the cell), and back
+vec3 placeLocal(const World& w, ivec3 at, vec3 worldPoint);
+vec3 placeWorld(const World& w, ivec3 at, vec3 local);
 // Things set down where they're aimed (any world): models (furniture, lanterns, pots, anvils, campfires...), plants and
 // saplings (not crops, not two-tall plants), candles, a torch on the floor
 bool freePlaceBlock(BlockId id);

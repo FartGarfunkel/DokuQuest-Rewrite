@@ -5,6 +5,7 @@
 #include "sim/player.h"
 #include "sim/events.h"
 #include "core/registry.h"
+#include "world/placement.h"
 #include <cmath>
 #include <algorithm>
 #include <array>
@@ -21,25 +22,30 @@ std::vector<ItemStack> worktableGrid(const json& be) {
 namespace { vec4 g_grid(0, 0, 1, 1); }   // the grid drawn on the table's top (x0, z0, x1, z1 of the block): thirds by default
 void setWorktableGrid(vec4 rect) { if (rect.z - rect.x > 0.2f && rect.w - rect.y > 0.2f) g_grid = rect; }
 vec4 worktableGridRect() { return g_grid; }
-vec3 worktableCellCenter(ivec3 at, int cell) {
+vec3 worktableCellSpot(int cell) {
   const float w = (g_grid.z - g_grid.x) / 3, d = (g_grid.w - g_grid.y) / 3;
-  return vec3(at) + vec3(g_grid.x + (cell % 3 + 0.5f) * w, 1.f, g_grid.y + (cell / 3 + 0.5f) * d);
+  return vec3(g_grid.x + (cell % 3 + 0.5f) * w, 1.f, g_grid.y + (cell / 3 + 0.5f) * d);
 }
-bool worktableOffGrid(const RayHit& hit) {
-  if (!hit.hit || hit.normal.y != 1) return false;
-  const float fx = hit.point.x - std::floor(hit.point.x), fz = hit.point.z - std::floor(hit.point.z), e = 0.015f;
-  return fx < g_grid.x - e || fx > g_grid.z + e || fz < g_grid.y - e || fz > g_grid.w + e;
+vec3 worktableCellCenter(const World& w, ivec3 at, int cell) { return placeWorld(w, at, worktableCellSpot(cell)); }
+static bool offGridAt(vec3 l) {
+  const float e = 0.015f;
+  return l.x < g_grid.x - e || l.x > g_grid.z + e || l.z < g_grid.y - e || l.z > g_grid.w + e;
 }
-
-int worktableCell(const RayHit& hit) {
-  if (!hit.hit || hit.normal.y != 1) return -1;
+int worktableCellAt(vec3 l) {
   // the table's rim round the drawn squares is not a square: it takes what the grid makes (a full grid left nowhere to
   // take it from: every spot was a square, and an empty hand on a filled square gives that piece back)
-  if (worktableOffGrid(hit)) return -1;
-  const float fx = hit.point.x - std::floor(hit.point.x), fz = hit.point.z - std::floor(hit.point.z);
+  if (offGridAt(l)) return -1;
   // the drawn squares (a click just on a line between two takes the nearer)
-  const int cx = std::clamp((int)std::floor((fx - g_grid.x) / (g_grid.z - g_grid.x) * 3), 0, 2), cz = std::clamp((int)std::floor((fz - g_grid.y) / (g_grid.w - g_grid.y) * 3), 0, 2);
+  const int cx = std::clamp((int)std::floor((l.x - g_grid.x) / (g_grid.z - g_grid.x) * 3), 0, 2), cz = std::clamp((int)std::floor((l.z - g_grid.y) / (g_grid.w - g_grid.y) * 3), 0, 2);
   return cz * 3 + cx;
+}
+bool worktableOffGrid(const World& w, const RayHit& hit) {
+  if (!hit.hit || hit.normal.y != 1) return false;
+  return offGridAt(placeLocal(w, hit.block, hit.point));   // (in the table's own frame: it may have been set down turned)
+}
+int worktableCell(const World& w, const RayHit& hit) {
+  if (!hit.hit || hit.normal.y != 1) return -1;
+  return worktableCellAt(placeLocal(w, hit.block, hit.point));
 }
 
 std::array<int, 9> worktableOrder(float yaw) {
@@ -103,7 +109,7 @@ std::string worktableLayout(Level& lv, Player& p, World& w, ivec3 at, int recipe
     if (!got) { const std::string why = "You haven't got all it takes: " + ingredientLabel(want); toast(lv, p, why); return why; }
   }
   for (int c = 0; c < 9; c++) worktableTake(lv, p, w, at, c);
-  const std::array<int, 9> order = worktableOrder(p.yaw);
+  const std::array<int, 9> order = worktableOrder(p.yaw - placeYaw(w, at));
   for (int k = 0; k < 9; k++) {
     if (lay[k].empty()) continue;
     for (auto& b : p.inv) if (matches(lay[k], b)) { worktablePut(lv, p, w, at, order[k], b); break; }
@@ -135,7 +141,7 @@ CraftMatch worktableMatch(World& w, ivec3 at, float yaw, bool immersiveWorld) {
   std::vector<ItemStack> g = gridAt(w, at);
   recipeGate().immersive = immersiveWorld;
   std::array<int, 9> ord;
-  return matchAround(g, yaw, ord);
+  return matchAround(g, yaw - placeYaw(w, at), ord);
 }
 
 bool worktableCraft(Level& lv, Player& p, World& w, ivec3 at) {
@@ -144,7 +150,7 @@ bool worktableCraft(Level& lv, Player& p, World& w, ivec3 at) {
   if (empty) return false;
   recipeGate().immersive = w.immersive;
   std::array<int, 9> ord;
-  CraftMatch r = matchAround(g, p.yaw, ord);
+  CraftMatch r = matchAround(g, p.yaw - placeYaw(w, at), ord);
   if (!r) { toast(lv, p, "Those make nothing yet"); return false; }
   std::vector<ItemStack> rg(9); for (int i = 0; i < 9; i++) rg[i] = g[ord[i]];
   ItemStack out = r.result();
@@ -162,11 +168,11 @@ bool worktableCraft(Level& lv, Player& p, World& w, ivec3 at) {
 
 bool worktableUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStack& held) {
   const ivec3 at = hit.block;
-  if (worktableOffGrid(hit)) {   // the rim: an empty hand takes what's made; anything else, the crafting screen as ever
+  if (worktableOffGrid(w, hit)) {   // the rim: an empty hand takes what's made; anything else, the crafting screen as ever
     if (!held.empty() || !worktableMatch(w, at, p.yaw, w.immersive)) return false;
     return worktableCraft(lv, p, w, at);
   }
-  const int cell = worktableCell(hit);
+  const int cell = worktableCell(w, hit);
   if (cell < 0) return false;
   std::vector<ItemStack> g = gridAt(w, at);
   bool empty = true; for (auto& s : g) if (!s.empty()) empty = false;
@@ -183,7 +189,7 @@ bool worktableResultAlong(World& w, vec3 eye, vec3 dir, float maxT, float yaw, i
     const vec3 q = eye + dir * t;
     const ivec3 b((int)std::floor(q.x), (int)std::floor(q.y) - 1, (int)std::floor(q.z));
     if (!reg().block(w.getBlock(b.x, b.y, b.z)).has("table")) continue;
-    if (glm::distance(q, vec3(b) + vec3(0.5f, 1.38f, 0.5f)) > 0.3f) continue;
+    if (glm::distance(q, placeWorld(w, b, vec3(0.5f, 1.38f, 0.5f))) > 0.3f) continue;
     if (!worktableMatch(w, b, yaw, w.immersive)) continue;
     at = b; return true;
   }

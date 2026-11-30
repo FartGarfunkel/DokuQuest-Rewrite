@@ -1,5 +1,6 @@
 // sim/hands.cpp — see hands-on.h
 #include "sim/hands.h"
+#include "world/placement.h"
 #include "sim/skills.h"
 #include "sim/blockinfo.h"
 #include "sim/worldsys.h"
@@ -37,6 +38,14 @@ vec3 handsFromNorth(int f, vec3 p) {
   const float x = p.x - 0.5f, z = p.z - 0.5f;
   return vec3(0.5f + x * c + z * s, p.y, 0.5f - x * s + z * c);
 }
+vec3 handsLocal(const World& w, ivec3 at, int facing, vec3 p) { return handsNorthLocal(facing, placeLocal(w, at, p)); }
+vec3 handsWorld(const World& w, ivec3 at, int facing, vec3 north) { return placeWorld(w, at, handsFromNorth(facing, north)); }
+mat4 handsFrame(const World& w, ivec3 at, int facing) {
+  mat4 m = glm::translate(mat4(1), vec3(at)) * placeMatrixAt(w, at);
+  m = glm::translate(m, vec3(0.5f, 0, 0.5f));
+  m = glm::rotate(m, glm::radians(handsFacingDegrees(facing)), vec3(0, 1, 0));   // (handsFromNorth's turn)
+  return glm::translate(m, vec3(-0.5f, 0, -0.5f));
+}
 
 bool handsDoorOpen(World& w, ivec3 at) {
   const json* e = w.blockEntity(at.x, at.y, at.z);
@@ -63,7 +72,7 @@ bool handsFurnaceUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStac
   if (!e->contains("items") || !(*e)["items"].is_array()) (*e)["items"] = json::array({nullptr, nullptr, nullptr});
   while ((*e)["items"].size() < 9) (*e)["items"].push_back(nullptr);   // (the hands-on furnace's spots: sim/worldsys.cpp tickFurnace)
   const int f = handsFacing(w, at);
-  const vec3 n = handsNorthLocal(f, hit.point - vec3(at));
+  const vec3 n = handsLocal(w, at, f, hit.point);
   const vec3 c = vec3(at) + vec3(0.5f);
   auto changed = [&] { w.blockEntityChanged(at.x, at.y, at.z); };
   // (the smoker's door and the blast furnace's hatch are gone: nothing to open before loading them)
@@ -235,7 +244,7 @@ bool handsBrewUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStack& 
   const ivec3 at = hit.block;
   if (reg().block(w.getBlock(at.x, at.y, at.z)).key != "brewing_stand") return false;
   // (AlambicBlockEntity.zoneAt / bottleIndexAt: the rack left of 7.5, its spots split at 2 and 4; the dome over 0.16 up)
-  const vec3 n = handsNorthLocal(handsFacing(w, at), hit.point - vec3(at));
+  const vec3 n = handsLocal(w, at, handsFacing(w, at), hit.point);
   const float lx = n.x * 16;
   // (its recipe book, lying in front: AlambicBookLayout's buttons turn its pages)
   if (lx >= 1 && lx <= 15 && n.y * 16 <= 2.2f && n.z * 16 <= 7.6f) {
@@ -287,7 +296,7 @@ bool handsJukeboxUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStac
     return true;
   }
   // (JukeboxBlock.isNeedleHit: on the top, the arm's strip at the left)
-  const vec3 n = handsNorthLocal(handsFacing(w, at), hit.point - vec3(at));
+  const vec3 n = handsLocal(w, at, handsFacing(w, at), hit.point);
   const bool needle = n.y * 16 >= 15.9f && n.x * 16 >= 1 && n.x * 16 <= 7 && n.z * 16 >= 6 && n.z * 16 <= 10;
   if (needle) {
     json* e = w.blockEntity(at.x, at.y, at.z);

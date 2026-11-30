@@ -28,14 +28,18 @@ CraftMatch worktableMatch(World& w, ivec3 at, float yaw, bool immersiveWorld);  
 // the 3 x 3 grid on a table (empty stacks where nothing lies), and what it makes now ("" if nothing)
 std::vector<ItemStack> worktableGrid(const json& be);
 // where the 3 x 3 is drawn on the table's top (x0, z0, x1, z1 of the block; the client measures it from the texture:
-// render/pile_layer.cpp), each square's middle on the top, and the square a point on the top falls in
+// render/pile_layer.cpp), each square's middle on the top, and the square a point on the top falls in. The grid is the
+// table's own: it turns and moves with the table as it was set down (world/placement.h)
 void setWorktableGrid(vec4 rect);
 vec4 worktableGridRect();
-vec3 worktableCellCenter(ivec3 at, int cell);
-int worktableCell(const RayHit& hit);   // 0..8 (row-major from the north-west), -1 if not on the grid
-bool worktableOffGrid(const RayHit& hit);   // on the top, but on the rim round the drawn squares
+vec3 worktableCellSpot(int cell);                            // a square's middle on the top, in the table's own frame (0..1)
+vec3 worktableCellCenter(const World& w, ivec3 at, int cell);   // ... in the world
+int worktableCellAt(vec3 local);       // the square a point on the top (the table's own frame) falls in, -1 if not on the grid
+int worktableCell(const World& w, const RayHit& hit);   // 0..8 (row-major from the north-west), -1 if not on the grid
+bool worktableOffGrid(const World& w, const RayHit& hit);   // on the top, but on the rim round the drawn squares
 // the made thing hovering over a table, met along a look before maxT (true: at = that table)
 bool worktableResultAlong(World& w, vec3 eye, vec3 dir, float maxT, float yaw, ivec3& at);
-// recipe slot (row-major, row 0 the side away from someone looking along yaw) -> the table's cell
+// recipe slot (row-major, row 0 the side away from someone looking along yaw, the yaw in the table's own frame: world/
+// placement.h placeYaw taken off) -> the table's cell
 std::array<int, 9> worktableOrder(float yaw);
 }

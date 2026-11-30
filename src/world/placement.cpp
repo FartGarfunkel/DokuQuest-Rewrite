@@ -1,6 +1,7 @@
 // world/placement.cpp — where a thing sits in its cell (world/placement.h)
 #include "world/placement.h"
 #include "world/shapes.h"
+#include "world/world.h"
 #include <cmath>
 
 namespace dq {
@@ -99,6 +100,39 @@ void placeRecPoint(const PlaceRec& r, float& x, float& y, float& z) {
   }
   if (r.yaw) turnXZ(r.yaw * TURN, 0.5f, 0.5f, x, z);
   x += r.dx / 16.f; y += r.dy / 16.f; z += r.dz / 16.f;
+}
+
+mat4 placeRecMatrix(const PlaceRec& r) {
+  if (r.empty()) return mat4(1);
+  // placeRecPoint step by step: about the bottom middle, x's lean then z's (each a right-handed turn), then the yaw (turnXZ
+  // is a right-handed turn about +y), then the offset
+  mat4 m = glm::translate(mat4(1), vec3(0.5f + r.dx / 16.f, r.dy / 16.f, 0.5f + r.dz / 16.f));
+  if (r.yaw) m = glm::rotate(m, r.yaw * TURN, vec3(0, 1, 0));
+  if (r.tiltZ) m = glm::rotate(m, r.tiltZ * 0.0174533f, vec3(0, 0, 1));
+  if (r.tiltX) m = glm::rotate(m, r.tiltX * 0.0174533f, vec3(1, 0, 0));
+  return glm::translate(m, vec3(-0.5f, 0, -0.5f));
+}
+
+mat4 placeMatrixAt(const World& w, ivec3 at) {
+  const PlaceRec* r = w.placeRec(at.x, at.y, at.z);
+  return r ? placeRecMatrix(*r) : mat4(1);
+}
+
+float placeYaw(const World& w, ivec3 at) {
+  const PlaceRec* r = w.placeRec(at.x, at.y, at.z);
+  return r ? r->yaw * TURN : 0.f;
+}
+
+vec3 placeLocal(const World& w, ivec3 at, vec3 p) {
+  const PlaceRec* r = w.placeRec(at.x, at.y, at.z);
+  if (!r || r->empty()) return p - vec3(at);
+  return vec3(glm::inverse(placeRecMatrix(*r)) * vec4(p - vec3(at), 1));
+}
+
+vec3 placeWorld(const World& w, ivec3 at, vec3 local) {
+  const PlaceRec* r = w.placeRec(at.x, at.y, at.z);
+  if (!r || r->empty()) return vec3(at) + local;
+  return vec3(at) + vec3(placeRecMatrix(*r) * vec4(local, 1));
 }
 
 } // namespace dq

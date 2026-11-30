@@ -8,6 +8,7 @@
 #include "client/app.h"
 #include "world/world.h"
 #include "world/light.h"
+#include "world/placement.h"
 #include <map>
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -17,12 +18,13 @@
 namespace dq {
 std::string stackModelKey(const ItemStack& s);   // render/pile_layer.cpp
 
-TPose handsBlockPose(const FrameCtx& f, ivec3 at, int facing) {
+TPose handsBlockPose(const FrameCtx& f, const mat4& place, ivec3 at, int facing) {
   static const float D[4] = {180.f, -90.f, 0.f, 90.f};   // (the hands-on turn: south, east, north, west)
-  TPose p; p.m = glm::translate(mat4(1), f.cam.rel(glm::dvec3(at)));
+  TPose p; p.m = glm::translate(mat4(1), f.cam.rel(glm::dvec3(at))) * place;   // (where it was set down: as the mesher draws it)
   p.t(0.5f, 0.5f, 0.5f).ry(D[facing & 3]).t(-0.5f, -0.5f, -0.5f);
   return p;
 }
+TPose handsBlockPose(const FrameCtx& f, const World& w, ivec3 at, int facing) { return handsBlockPose(f, placeMatrixAt(w, at), at, facing); }
 
 void handsItem(const ItemStack& s, const mat4& pose, VoxelLight L, vec4 tint) {
   if (s.empty()) return;
