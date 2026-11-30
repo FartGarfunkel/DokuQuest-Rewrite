@@ -1,0 +1,40 @@
+// assets/creature_lowpoly.h — rig creatures (data/models.json) in the low-poly look (Options -> Character Look,
+// charLook() == 1), the look of the low-poly character body (assets/char_lowpoly.h). The same rig: the same parts,
+// pivots, boxes (so the same hit boxes), the same animation (sim/creature_rig.cpp) and the same pictures (the resource
+// pack's skin cut up per box, else our own tiles: render/creature_models creaturePartPics), but each part shaped like
+// the animal instead of a box of voxels: big flat planes cut only where the shape bends, bevelled and tapered, painted
+// texel for texel from the part's six face pictures (one small picture per part, each face at two texels a model pixel,
+// the voxel creatures' own density), and a few sculpted pieces in one colour taken from those pictures (ears, horns,
+// toes, a comb).
+//
+// The builder (assets/creature_lowpoly.cpp) is general; the shaping is per species (assets/creature_lowpoly_*.cpp:
+// the farm animals first). A species shapes the parts it knows by name; a part it leaves alone (a look's own
+// trappings: a bell, a ring, mud) keeps its voxel model in both looks, and so does every creature with no shaper yet.
+// To shape another animal: write its shaper (a function from part names to lofts, tubes and plates, see
+// assets/creature_lowpoly_build.h), list it with its triangle budget in lowPolySpecies(), and add it to the test
+// (tools/test/lowpoly_animals_test.cpp).
+#pragma once
+#include "assets/char_lowpoly.h"
+#include "sim/creature_rig.h"
+
+namespace dq {
+
+using CreaturePics = std::array<std::vector<u32>, 6>;   // a part's face pictures (+x -x top bottom back front), 32 x 32 voxel colours, 0 clear; empty: none
+
+struct LowPolyCreature {
+  std::vector<LowPolyMesh> part;   // RigModel::parts order; part space = model pixels from the part's pivot (the rig's min/max x 16)
+  std::vector<u8> shaped;          // 1: built here (an empty mesh: nothing to draw); 0: not shaped, the voxel part stands
+  size_t triangles() const { size_t n = 0; for (auto& m : part) n += m.tris(); return n; }
+};
+
+// The species a model is shaped as (its key, or its packBase for a variant): "" if none yet
+std::string lowPolySpeciesOf(const RigModel& M);
+// That species' triangle budget (every part built, the whole creature); 0: none
+size_t lowPolyCreatureBudget(const RigModel& M);
+// Is this model drawn low-poly in this look? (look 1 and a species that is shaped; look 0 is always the voxel model)
+inline bool lowPolyCreatureFor(const RigModel& M, int look) { return look == 1 && !lowPolySpeciesOf(M).empty(); }
+// Build it (any thread, no GL). pics: per part, as creaturePartPics gives them; hidden: parts the skin puts away
+// (never shaped). False: no shaper for it.
+bool buildLowPolyCreature(const RigModel& M, const std::vector<CreaturePics>& pics, const std::vector<u8>& hidden, LowPolyCreature& out);
+
+} // namespace dq

@@ -78,6 +78,7 @@ bool CreatureDraw::begin(const FrameCtx& f) {
   sh->set("uCamFrac", vec3(f.cam.pos - f.cam.origin));
   sh->set("uNeutral", 0.f);
   sh->set("uGlint", vec2(0));
+  sh->set("uSkin", 15);   // a low-poly part's picture (assets/voxel.cpp VOXEL_SKIN_UNIT)
   return true;
 }
 void CreatureDraw::draw(const VoxelMeshGL& m, const mat4& model, VoxelLight light, vec4 tint, float alpha) {
@@ -87,11 +88,13 @@ void CreatureDraw::draw(const VoxelMeshGL& m, const mat4& model, VoxelLight ligh
   sh->set("uTint", tint);
   sh->set("uAlpha", alpha);
   bool mirrored = glm::determinant(mat3(model)) < 0;
+  const GLuint skin = m.tex ? m.tex->gl : 0;   // (a low-poly creature's part: assets/creature_lowpoly.h)
+  if (skin) { glActiveTexture(GL_TEXTURE0 + 15); glBindTexture(GL_TEXTURE_2D, skin); glActiveTexture(GL_TEXTURE0); }
   if (mirrored) glFrontFace(GL_CW);
   m.mesh->draw();
   if (mirrored) glFrontFace(GL_CCW);
   // Translucent decals (blob shadows, telegraphs) did not write a depth the pack can match.
-  if (alpha >= 0.99f && m.mesh) packVoxelNote(m.mesh.get(), model, light.sky, light.block, tint);
+  if (alpha >= 0.99f && m.mesh) packVoxelNote(m.mesh.get(), model, light.sky, light.block, tint, skin);
 }
 void CreatureDraw::end() { glBindVertexArray(0); }
 VoxelLight lightAt(const World& w, vec3 p) { const ivec3 c = lightCellOf(w, p); u8 l = w.getLight(c.x, c.y, c.z); return {(l >> 4) / 15.f, (l & 15) / 15.f}; }   // (on Smooth land: the open cell over it, sim/land_physics.h)

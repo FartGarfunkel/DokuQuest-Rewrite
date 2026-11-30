@@ -301,6 +301,12 @@ foreach(t dokuquest dokuquest-launcher dokuquest-server dq-gentool dq-creature-t
     add_dependencies(${t} dq_runtime_data)
   endif()
 endforeach()
+# the farm animals in the low-poly look (tools/test/lowpoly_animals_test.cpp): every look builds with all its parts, within
+# its triangle budget, shaped (no plain boxes), painted from its own pictures; the sheep's coat; babies; no GL
+add_executable(test_lowpoly_animals tools/test/lowpoly_animals_test.cpp)
+target_link_libraries(test_lowpoly_animals PRIVATE dqclient)
+add_test(NAME lowpoly_animals COMMAND test_lowpoly_animals)
+add_dependencies(test_lowpoly_animals dq_runtime_data)
 # Dying (headless: the player's body keeps every slot and gives it back, the death compass with two bodies, saving,
 # lava and the void, a creature going limp). Run: build/test_death
 add_executable(test_death tools/test_death.cpp)

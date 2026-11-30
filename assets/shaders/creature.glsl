@@ -13,6 +13,7 @@ uniform vec4 uTint;          // rgb, amount (hurt flash)
 uniform vec2 uGlint;         // enchantment glint amount, time
 uniform float uNeutral;      // 1 = icon/preview lighting (fixed light, no fog)
 uniform float uAlpha;        // 1 = opaque
+uniform sampler2D uSkin;     // the picture a mesh's textured planes take (face 6: a low-poly creature's part, assets/creature_lowpoly.h)
 
 #ifdef VERTEX
 layout(location = 0) in vec3 aPos;
@@ -24,15 +25,25 @@ out vec3 vRel;
 out vec3 vN;
 out float vAO;
 out vec3 vLocal;
+out float vFlat;      // 1 = a low-poly plane (face 6, 7): the fragment stage takes the normal from the surface
+out vec3 vUV;         // face 6: its place in uSkin (texels), z = 1
 
 const vec3 NRM[6] = vec3[6](vec3(1, 0, 0), vec3(-1, 0, 0), vec3(0, 1, 0), vec3(0, -1, 0), vec3(0, 0, 1), vec3(0, 0, -1));
 
 void main() {
   vec4 w = uModel * vec4(aPos, 1.0);
   vRel = w.xyz;
-  vN = normalize(mat3(uModel) * NRM[int(aNA & 7u)]);
+  int fi = int(aNA & 7u);
+  vFlat = fi > 5 ? 1.0 : 0.0;
+  vN = normalize(mat3(uModel) * NRM[fi > 5 ? 2 : fi]);
   vAO = float((aNA >> 3) & 3u) / 3.0;
   vCol = aCol;
+  vUV = vec3(0.0);
+  if (fi == 6) {   // u | v << 12 in 1/32 texel
+    ivec3 b = ivec3(aCol.rgb * 255.0 + 0.5);
+    vUV = vec3(float(b.r + (b.g & 15) * 256) / 32.0, float((b.g >> 4) + b.b * 16) / 32.0, 1.0);
+    vCol = vec4(1.0);
+  }
   vLocal = aPos;
   gl_Position = uViewProj * w;
 }
@@ -44,14 +55,36 @@ in vec3 vRel;
 in vec3 vN;
 in float vAO;
 in vec3 vLocal;
+in float vFlat;
+in vec3 vUV;
 out vec4 fragColor;
 
 void main() {
   vec3 n = normalize(vN);
+  if (vFlat > 0.5) {   // flat shading: the triangle's own normal, turned to face the eye
+    vec3 fn = cross(dFdx(vRel), dFdy(vRel));
+    if (dot(fn, fn) > 0.0) {
+      n = normalize(fn);
+      if (uNeutral < 0.5 && dot(n, vRel - uCamFrac) > 0.0) n = -n;
+    }
+  }
   // the world's face shading (top 1, sides 0.8 / 0.65, bottom 0.5), smooth as a model turns
   float shade = n.x * n.x * 0.8 + n.z * n.z * 0.65 + n.y * n.y * (n.y > 0.0 ? 1.0 : 0.5);
+  // low-poly facets lit from where you stand, as voxel.glsl lights them
+  if (vFlat > 0.5) {
+    float ndv = max(dot(n, normalize(uCamFrac - vRel)), 0.0);
+    vec3 e = normalize(uCamFrac - vRel), side = cross(vec3(0.0, 1.0, 0.0), e);
+    vec3 key = normalize(e + vec3(0.0, 0.6, 0.0) + (dot(side, side) > 1e-4 ? normalize(side) * 0.5 : vec3(0.0)));
+    shade = 0.45 + 0.40 * max(dot(n, key), 0.0) + 0.13 * ndv + 0.05 * n.y + 0.16 * max(dot(n, uSunDir), 0.0) * (uNeutral > 0.5 ? 1.0 : uLight.x * uDaylight);
+  }
   bool glow = vCol.a < 0.999;
   vec3 c = vCol.rgb;
+  if (vUV.z > 0.5) {   // the part's picture, texel for texel
+    vec4 t = texelFetch(uSkin, clamp(ivec2(floor(vUV.xy)), ivec2(0), textureSize(uSkin, 0) - 1), 0);
+    if (t.a < 0.5) discard;
+    c = t.rgb;
+    glow = false;
+  }
   float ao = mix(0.55, 1.0, vAO);
   vec3 lit;
   if (uNeutral > 0.5) {

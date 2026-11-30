@@ -1,0 +1,77 @@
+// assets/creature_lowpoly_build.h — the pieces a species' low-poly shaper builds its parts from (assets/creature_lowpoly.h).
+// Internal to assets/creature_lowpoly*.cpp. All sizes in model pixels (1/16 block), in the part's own space (the rig
+// part's box is min..max x 16 about its pivot), models facing -z.
+//
+//   loft  the part's box, bevelled along its long edges and shaped by a profile of cross-sections along one axis (a
+//         barrel of a body, a tapering leg with a hoof, a muzzle), its planes painted from the part's own six pictures
+//         exactly where the box's faces have them; its ends capped flat or domed out.
+//   tube  rings joined by straight sides, in one colour a segment (horns, a curly tail, toes, teats, a flat flap of an
+//         ear when its rings are wide and thin)
+//   plate an outline (a few points round a flat shape, in order) given a thickness, in one colour (a comb)
+#pragma once
+#include "assets/creature_lowpoly.h"
+#include <functional>
+
+namespace dq::lpc {
+
+// one cross-section of a loft at t along its axis: scaled (su, sv) about the box's middle line and moved (ou, ov); the
+// half toward +v this much wider (wTop) or narrower at its edge, the half toward -v by wBot (a back narrower than the
+// belly, a beak's top). Straight between keys; before the first and after the last, as those.
+struct Key { float t, su = 1, sv = 1, ou = 0, ov = 0, wTop = 1, wBot = 1; };
+struct Loft {
+  int axis = 2;                 // the axis the keys run along: 0 x, 1 y, 2 z. The cross axes (u, v): z->(x, y), y->(x, z), x->(z, y)
+  std::vector<Key> keys;
+  float bevU = 0, bevV = 0;     // the long edges cut in this far across u and across v (0: a square edge)
+  float round = 0;              // 0: one flat bevel at 45 degrees; 1: two facets, near a quarter circle
+  float dome[2] = {0, 0};       // the end caps' middles pushed out this far (the end at the axis' low side, then high)
+  float puff = 0;               // the middle of each long face pushed out this far (a crease down it: rounder, woolly)
+  bool cap[2] = {true, true};   // close the ends
+  bool ownBox = false; vec3 mn{0}, mx{0};   // a box of its own instead of the part's (its pictures stretched onto it)
+};
+// a ring of a tube: its centre, the way its width lies (w, any length), half its width and half its thickness, the colour
+// of the segment from it to the next
+struct Ring { vec3 c; vec3 w; float rw, rt; u32 col = 0; };
+
+class Build;
+class Part {
+public:
+  Part(Build& b, int index);
+  const RigPart& rig() const;
+  int index() const { return idx; }
+  vec3 mn, mx;                  // the part's box
+  float side() const;           // +1 the right of the creature (+x), -1 the left: which way "out" is
+  // its pictures: face f (0 +x, 1 -x, 2 top, 3 bottom, 4 back +z, 5 front -z) at (s, t) 0..1 across and down it
+  u32 colour(int f, float s, float t) const;
+  u32 mean() const;             // the mean of all its pictures (a voxel list's commonest colour)
+  void loft(const Loft& L);
+  void tube(const std::vector<Ring>& rings, int sides, bool capStart = true, bool capEnd = true);
+  void plate(const std::vector<vec3>& outline, vec3 normal, float thick, u32 col);
+  void flat(const vec3 q[4], u32 col, vec3 hint, int shade = 3);
+private:
+  Build& B; int idx;
+  friend class Build;
+};
+
+// the creature being built: its parts by name (null if it has none, or the skin puts it away)
+class Build {
+public:
+  Build(const RigModel& M, const std::vector<CreaturePics>& pics, const std::vector<u8>& hidden, LowPolyCreature& out);
+  ~Build();
+  const RigModel& M;
+  Part* part(const std::string& name);
+  // shape every part whose name passes (a family of parts: every leg), each with fn
+  void each(const std::function<bool(const RigPart&)>& which, const std::function<void(Part&)>& fn);
+  u32 meanOf(const std::string& name, u32 fallback) const;   // a part's mean colour (it may be hidden or absent)
+  struct Impl; std::unique_ptr<Impl> I;
+};
+
+// colour helpers
+u32 shadeCol(u32 c, float k);                // darker (k < 1) or lighter
+u32 mixCol(u32 a, u32 b, float k);
+inline u32 rgbCol(int r, int g, int b) { return voxRGBA(r, g, b); }
+
+// A species: its name (a model key; variants find it by packBase), its triangle budget, its shaper
+struct Species { const char* name; size_t budget; void (*shape)(Build&); };
+void farmSpecies(std::vector<Species>& out);   // assets/creature_lowpoly_farm.cpp: pig, cow, sheep, chicken
+
+} // namespace dq::lpc
