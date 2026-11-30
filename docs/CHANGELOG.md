@@ -71,6 +71,9 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - Every other four-legged animal is shaped too: horses, donkeys, llamas, camels, goats, deer, moose, wolves, foxes, cats,
   big cats, bears, boars, rabbits and the rest, with their saddles, chests, horse armour, manes, tusks and antlers. Babies
   have bigger heads and shorter legs. The cow has only its two small horns.
+- Birds, fish, squid and jellyfish, snakes, bees, dragonflies, fireflies, bats and moths, the turtle, the frog, spiders,
+  scorpions, lobsters and the aerwhale are shaped too: beaks, wings and tails, fins, soft bells and trailing tentacles,
+  tapering snakes, jointed legs. Spiders still climb walls and ceilings.
 - Dragons and drakes of every element are shaped: long tapering necks and tails, horned heads with jaws, membrane wings
   on finger bones, spines and frills of their element, glowing eyes and embers kept.
 - Worn armour is fitted to the shaped body in every material, with dyes and trims, and to the bones on skeletons.
