@@ -62,6 +62,24 @@ void lowPolyArm(const SkinImage& skin, VoxelMeshData& md, VoxelFrame& frame);
 // at a point (0: leave it out). False if nothing was made.
 bool buildLowPolyShapes(const std::vector<const GearShape*>& shapes, const std::function<u32(const GearShape&, vec3)>& col, vec3 pivot, LowPolyMesh& out);
 
+// ---- worn armour in the low-poly look
+// Each slot's pieces are shells round the body's own parts (the shaped body's planes, or the skeleton's bones), a little
+// proud of them, bevelled as the body is, closed by a hem where they stop. They're painted from an armour picture: a
+// picture in the skin's 64 x 64 layout (ARMOUR_K texels a skin pixel), each texel the colour of the armour over that
+// pixel of the body, clear where it doesn't cover — made by looking at the armour's own voxel pieces (char_model.h
+// wornArmourGrids: the pack's pictures, our 3D sets or our tiles, with dye, trims and a mixed piece's cells) from outside.
+constexpr int ARMOUR_K = 2;
+constexpr size_t ARMOUR_TRI_BUDGET = 1200;   // one slot's pieces (a chestplate is the most)
+struct LowPolyArmour {
+  std::map<std::string, LowPolyMesh> byPart;   // by charPartName
+  std::shared_ptr<VoxelTexture> tex;           // the armour picture they're painted with
+  size_t tris() const;
+};
+// any thread, no GL: fit ARMOR_LOWPOLY (the shaped body) or ARMOR_BONES (the skeleton)
+void lowPolyArmour(const std::string& itemKey, const std::string& dyeTrim, int slot, bool slim, int fit, const TileSet& ts, LowPolyArmour& out, WornArmourInfo* info = nullptr);
+// the armour picture of some voxel pieces (tools/test)
+std::shared_ptr<VoxelTexture> armourPicture(const std::vector<WornArmourGrid>& grids, bool slim);
+
 // the look characters are built in: 0 voxel, 1 low-poly (Settings::charLook; the client sets it each frame)
 int charLook();
 void setCharLook(int look);

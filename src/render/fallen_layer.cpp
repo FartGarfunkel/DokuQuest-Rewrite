@@ -111,16 +111,18 @@ public:
       // in the low-poly look the bones are the shared body's (render/creature_layer.cpp creatureWearsBones), each part on its
       // rig part's frame as posed; its arms hang from the body's shoulders, a pixel further out than the rig's
       const auto spec = creatureOnSharedBody(RM, charLook()) ? creatureBodySpec(m.modelKey()) : nullptr;
+      // (as big as a live skeleton on the body: scaled about the cell's floor, so what lay on the floor still does)
+      const mat4 TS = spec ? glm::scale(T0, vec3(CHAR_PX * 16)) : T0;
       std::vector<mat4> pf(RM.parts.size());   // each rig part's frame where it lies
       for (size_t i = 0; i < RM.parts.size() && i < m.mats.size(); i++) {
-        pf[i] = T0 * m.mats[i];
+        pf[i] = TS * m.mats[i];
         if (!spec) continue;
         for (int q = (int)i; q >= 0; q = RM.parts[q].parent) {   // (the arm, the forearm and what hangs from them)
           const std::string& n = RM.parts[q].name;
           if (n != "armR" && n != "armL") continue;
           const int bi = RM.find("body");
           const float dx = (n == "armR" ? 1.f : -1.f) * (4 + charModel(*spec).aw / 2) - RM.parts[q].pivot.x * 16;
-          if (bi >= 0) pf[i] = glm::translate(mat4(1), vec3(T0 * m.mats[bi] * vec4(dx / 16, 0, 0, 0))) * pf[i];
+          if (bi >= 0) pf[i] = glm::translate(mat4(1), vec3(TS * m.mats[bi] * vec4(dx / 16, 0, 0, 0))) * pf[i];
           break;
         }
       }
@@ -155,12 +157,12 @@ public:
       // what they still wear and hold
       if (*sh->K->helmet && reg().item(sh->K->helmet)) {
         int hi = RM.find("head");
-        const ArmorSet& A = armorMeshes(sh->K->helmet, "", 0, false, false, app().tiles);
+        const ArmorSet& A = armorMeshes(sh->K->helmet, "", 0, false, false, app().tiles, spec ? ARMOR_BONES : ARMOR_VOXEL);
         auto pit = A.byPart.find("head");
         if (hi >= 0 && pit != A.byPart.end()) {
           const RigPart& rp = RM.parts[hi];
           const vec3 lo(-4, 0, -4), hiB(4, 8, 4), k = (rp.max - rp.min) / (hiB - lo);
-          mat4 pm = glm::translate(T0 * m.mats[hi], rp.min) * glm::scale(mat4(1), k) * glm::translate(mat4(1), -lo);
+          mat4 pm = glm::translate(pf[hi], rp.min) * glm::scale(mat4(1), k) * glm::translate(mat4(1), -lo);
           for (const CharMesh* cm : pit->second) VR.draw(cm->gl, pm * cm->local(), L);
         }
       }
