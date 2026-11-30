@@ -73,6 +73,7 @@ public:
   vec3 hitFrac(const RayHit& hit) const;
   ivec3 placeTarget(const RayHit& hit) const;
   bool blockedByBody(int x, int y, int z);
+  void liftBodiesOnto(int x, int y, int z);   // (a Smooth world: whoever's feet dip into a block just put down stands on its top)
   void pickBlock(const RayHit& hit);
   void dropHeld(bool all);
   void throwStack(ItemStack s);

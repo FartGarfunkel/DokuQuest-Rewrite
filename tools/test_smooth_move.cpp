@@ -15,6 +15,7 @@
 #include "sim/land_physics.h"
 #include "sim/physics.h"
 #include "sim/player.h"
+#include "sim/controller.h"
 #include "sim/creature.h"
 #include "common/fs.h"
 #include <map>
@@ -525,6 +526,25 @@ int main(int argc, char** argv) {
     Player* S = spawnAt(*sl, vec3(4.5f, B + 8.05f, 2.5f));
     PlayerInput sn = fwd; sn.sneak = true; walk(S, 3.f, sn); const float sy = S->pos.y; walk(S, 2.f, sn);
     check(S->onGround && S->pos.y > B + 6.f && S->pos.z < 1.f && std::fabs(S->pos.y - sy) < 0.01f, strFormat("sneaking to the edge of a drop you stop on its brink, and stay (z %.2f, %.2f under the top, %.3f lower two seconds on)", S->pos.z, (B + 8) - S->pos.y, sy - S->pos.y));
+    // ...leaning out over it, as at a block's edge: held by the land under any of your corners, your middle past its lip
+    // (held only by the land under your middle, you stopped half a body short and couldn't build out from it)
+    // (where its top turns down into the lip: steeper than about 45 degrees on)
+    float zEdge = 2, zLip = 0, yLip = 0;
+    for (float z = 2.f; z > -1.f; z -= 0.02f) { const float t = landSurfaceBelow(w, 4.5f, B + 8.5f, z, 7); if (t > -INFINITY && landNormalAt(w, vec3(4.5f, t, z)).y < 0.7f) { zEdge = z; break; } }
+    for (float z = zEdge; z > -1.f; z -= 0.02f) { const float t = landSurfaceBelow(w, 4.5f, B + 8.5f, z, 7); if (t > -INFINITY && std::fabs(landNormalAt(w, vec3(4.5f, t, z)).z) >= 0.5f) { zLip = z; yLip = t; break; } }
+    check(S->pos.z < zEdge - 0.15f && S->pos.y > B + 7.7f, strFormat("...leaning out over its lip, as at a block's edge, on its top (your middle at z %.2f, the top turns down at %.2f; %.2f under the top)", S->pos.z, zEdge, (B + 8) - S->pos.y));
+    {   // bridging: facing out over the drop, looking down at the land's lip under you, a block goes out beside it
+      const vec3 eye = S->pos + vec3(0, S->eye, 0), to = vec3(4.5f, yLip - 0.05f, zLip) - eye;
+      S->yaw = std::atan2(-to.x, -to.z); S->pitch = std::atan2(to.y, std::hypot(to.x, to.z));
+      S->inv[0] = ItemStack("cobblestone", 4); S->selected = 0; S->sneaking = true;
+      PlayerController pc(*sl, *S);
+      pc.updateTarget();
+      const RayHit t = pc.target;
+      pc.use(false, PlayerInput{});
+      const ivec3 at = t.block + t.normal;
+      check(t.hit && t.normal == ivec3(0, 0, -1) && w.getBlock(at.x, at.y, at.z) == reg().blockId("cobblestone"),
+            strFormat("sneaking at the land's edge and aiming down at its lip, the block goes out beside it, not on top (aimed at %d %d %d face %d %d %d)", t.block.x, t.block.y - (int)B, t.block.z, t.normal.x, t.normal.y, t.normal.z));
+    }
     // sneaking under leaves low over the land: pushed through standing, not laid down
     build([&](float, float y, float) { return y - 8.f; });
     for (int z = -8; z < 0; z++) for (int x = 3; x < 6; x++) w.setBlock(x, B + 9, z, leaves, 0, SetFlags::NoRemesh | SetFlags::NoNotify);

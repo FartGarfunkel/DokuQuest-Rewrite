@@ -304,9 +304,24 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
   if (sneaking && wasGround && vel.y <= 0) {
     // (a Smooth world's land has no boxes: there it is the land's top under your middle, no more than a step down. Without
     // it every sneaking step on the land was taken back: you could not move)
+    // (the land under any of its corners holds it, as a block's box under any of it does: you lean out over the land's
+    //  edge to build beyond it. Held only by the land under its middle, you stopped half a body short of the edge. Land
+    //  steeper than about 45 degrees there is the edge's lip, not ground: on it you crept on down the lip, off the top)
+    const float landFrom = std::max(pos.y, oy) + 0.3f, landIn = (float)w - 0.05f;   // (from a little over your feet: you stand on the land as drawn, a hair under its top here and there)
+    auto landHeld = [&](float x, float z, float* best) {
+      bool any = false;
+      for (int k = 0; k < 5; k++) {
+        const float cx = x + (k == 4 ? 0.f : (k & 1) ? landIn : -landIn), cz = z + (k == 4 ? 0.f : (k & 2) ? landIn : -landIn);
+        const float t = landSurfaceBelow(wd, cx, landFrom, cz, 0.95f);
+        if (!(t > -INFINITY) || landNormalAt(wd, vec3(cx, t, cz)).y < 0.7f) continue;
+        any = true;
+        if (best) *best = std::max(*best, t);
+      }
+      return any;
+    };
     auto supported = [&](float x, float z) {
-      return collides(wd, x - w + 0.05, pos.y - 0.6, z - w + 0.05, x + w - 0.05, pos.y - 0.01, z + w - 0.05)
-          || (wd.smooth && landSurfaceBelow(wd, x, std::max(pos.y, oy) + 0.05f, z, 0.7f) > -INFINITY);
+      if (collides(wd, x - w + 0.05, pos.y - 0.6, z - w + 0.05, x + w - 0.05, pos.y - 0.01, z + w - 0.05)) return true;
+      return wd.smooth && landHeld(x, z, nullptr);
     };
     // the half-reverted spot is checked against walls too (it was never swept): never end up inside a block
     auto clear = [&](float x, float z) { return !collides(wd, x - w, pos.y + 0.01, z - w, x + w, pos.y + h, z + w); };
@@ -315,8 +330,21 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
       else if (supported(pos.x, oz) && clear(pos.x, oz)) pos.z = oz;
       else { pos.x = ox; pos.z = oz; }
       onGround = true; vel.y = 0;
-      // (back on the land's top there: the step off it had begun to fall, and held at the edge you sank a little every tick)
+      // (back on the land's top there: the step off it had begun to fall, and held at the edge you sank a little every tick;
+      //  taken back whole, where you stood before)
       if (wd.smooth) { const float g = landSurfaceBelow(wd, pos.x, std::max(pos.y, oy) + 0.05f, pos.z, 0.7f); if (g > pos.y) pos.y = g; }
+      if (wd.smooth && pos.x == ox && pos.z == oz) pos.y = std::max(pos.y, oy);
+    }
+    // A Smooth world: leaning out over the land's edge you stay on its top, held there by the corners still over it (as a
+    // block's top holds you at its edge); stood on the land under your middle you went on down the lip. Not on a slope
+    // you're sneaking along: only where your middle's land has dropped away under the top your corners are on
+    if (wd.smooth && onGround) {
+      float best = -INFINITY;
+      const float mid = landSurfaceBelow(wd, pos.x, landFrom, pos.z, 0.95f);
+      const bool dropped = !(mid > -INFINITY) || landNormalAt(wd, vec3(pos.x, mid, pos.z)).y < 0.7f;   // (your middle over the lip)
+      if (dropped && landHeld(pos.x, pos.z, &best) && best > pos.y + 0.01f && best - pos.y < 0.6f && !collides(wd, pos.x - w, best + 0.01, pos.z - w, pos.x + w, best + h, pos.z + w)) {
+        pos.y = best; vel.y = 0; onGround = true;
+      }
     }
   }
   eye = swimming || crawling ? SWIM_EYE : sneaking ? EYE_SNEAK : EYE;

@@ -453,6 +453,7 @@ void PlayerController::placeBlock(const RayHit& hit, const ItemDef& def, ItemSta
   ItemStack placed = held;   // (contents travel with chests and barrels)
   if (stepAside) { attachStepAside(w, x, y, z); seat = 0; }
   w.setBlock(x, y, z, bid, meta, SetFlags::Urgent);
+  if (R.tSolid[bid] && !door) liftBodiesOnto(x, y, z);   // (feet a hair into its top on a Smooth world's land: onto it)
   if (seat) w.setCarve(x, y, z, seat, SetFlags::Urgent);
   if (w.smooth && p.landCubes && landBlock(bid)) w.setDens(x, y, z, LAND_CUBE, SetFlags::Urgent);   // (ground put down as a cube; else it went into the land)
   // a torch on a block's side: fixed where on the face it was aimed (up, down, along), not at the face's middle (the owner:

@@ -400,6 +400,18 @@ void PlayerController::updateTarget() {
     if (l > 0.3) d = vec3(P / l);
   }
   RayHit hit = raycastBlocks(w, o, d, REACH);
+  // A Smooth world: sneaking at the land's edge to build out over it (bridging), aimed at its rounded lip: the block goes
+  // beside it, out over the drop, not on top. The lip curves away under you, so the land's side as a block's side was
+  // all but never in the aim; aimed at a lip leaning out a little, its side is taken
+  if (w.smooth && p.sneaking && hit.hit && hit.normal.y == 1 && landInside(w.getDens(hit.block.x, hit.block.y, hit.block.z))) {
+    const vec2 hn(hit.surfNormal.x, hit.surfNormal.z);
+    if (glm::length(hn) >= 0.3f) {
+      const ivec3 side = std::fabs(hn.x) >= std::fabs(hn.y) ? ivec3(hn.x > 0 ? 1 : -1, 0, 0) : ivec3(0, 0, hn.y > 0 ? 1 : -1);
+      const ivec3 c = hit.block + side;
+      const BlockId b = w.getBlock(c.x, c.y, c.z);
+      if (!landInside(w.getDens(c.x, c.y, c.z)) && (b == AIR || reg().tReplaceable[b])) hit.normal = side;
+    }
+  }
   // an open hands-on chest's lid and buttons stand up out of its block: aimed at, they're the chest
   if (handsStations) {
     const double lim = hit.hit ? hit.dist : REACH;
@@ -464,16 +476,34 @@ ivec3 PlayerController::placeTarget(const RayHit& hit) const {
   if (R.tReplaceable[hit.id] && !R.tLiquid[hit.id]) return hit.block;
   return hit.block + hit.normal;
 }
+// (a Smooth world: a body stands on the land as drawn, which lies up to a third of a block under its cells' tops here
+//  and there; its feet that far into a cell's top don't keep a block out of it: put there, the block takes the body up
+//  onto its top (liftBodiesOnto). Bridging out from the land's edge, your feet a hair into the row beside you, the block
+//  you aimed was refused)
+static float landDip(const World& w) { return w.smooth ? 0.35f : 0.f; }
 bool PlayerController::blockedByBody(int x, int y, int z) {
+  const float dip = landDip(world());
   for (auto& e : lv.entities()) {
     if (e->removed || e->realm != p.realm) continue;
     float ew, eh;
     if (e->isPlayer()) { if (static_cast<Player*>(e.get())->dead) continue; ew = PLAYER_W; eh = PLAYER_H; }
     else if (isMob(*e) && e->hp > 0) { ew = e->w; eh = e->h; }
     else continue;
-    if (x + 1 > e->pos.x - ew && x < e->pos.x + ew && y + 1 > e->pos.y && y < e->pos.y + eh && z + 1 > e->pos.z - ew && z < e->pos.z + ew) return true;
+    if (x + 1 > e->pos.x - ew && x < e->pos.x + ew && y + 1 - dip > e->pos.y && y < e->pos.y + eh && z + 1 > e->pos.z - ew && z < e->pos.z + ew) return true;
   }
   return false;
+}
+void PlayerController::liftBodiesOnto(int x, int y, int z) {
+  const float dip = landDip(world());
+  if (dip <= 0) return;
+  for (auto& e : lv.entities()) {
+    if (e->removed || e->realm != p.realm) continue;
+    float ew;
+    if (e->isPlayer()) ew = PLAYER_W; else if (isMob(*e) && e->hp > 0) ew = e->w; else continue;
+    if (x + 1 > e->pos.x - ew && x < e->pos.x + ew && z + 1 > e->pos.z - ew && z < e->pos.z + ew && e->pos.y < y + 1 && e->pos.y >= y + 1 - dip - 1e-4f) {
+      e->pos.y = (float)(y + 1); e->vel.y = std::max(e->vel.y, 0.f); e->onGround = true;
+    }
+  }
 }
 
 bool deflectFireball(Level& lv, Entity& by, vec3 eye, vec3 look, float reach);   // sim/creature_entities.cpp
