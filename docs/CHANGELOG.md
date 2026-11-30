@@ -58,6 +58,9 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 **Characters:**
 - A new low-poly look for players, villagers and ghouls: a shaped body in big clean planes, painted from your
   skin pixel for pixel, with boots, hands that have fingers and a thumb, and hats, hair and beards sculpted in 3D. Options → Character Look switches back to the voxel look.
+- A skin whose face is drawn low, under a fringe close to its colour, keeps its face clear instead of growing a beard
+  and hair over it. A slim skin keeps its slim arms even when it was saved with Classic chosen.
+- Your hands hold a book with the thumbs on the pages and the fingers behind it.
 
 **Workshops:**
 - The smoker and blast furnace have no doors in the way of what's inside.
