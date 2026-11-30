@@ -2,6 +2,7 @@
 // both arms. A block shows as its item model; an animal as its creature model in the rest pose (the original's modelStillDraws).
 // Player::carrying is {kind:'block', key, meta, ent} or {kind:'mob', type, hp, data}.
 #include "render/char_layer.h"
+#include "assets/char_lowpoly.h"
 #include "render/creature_models.h"
 #include "assets/item_models.h"
 #include "core/registry.h"
@@ -13,8 +14,10 @@ namespace dq {
 namespace {
 // one creature per type, posed once at rest (age 0, not walking): its part matrices are the carried animal
 Creature* restCreature(const std::string& type) {
+  // (per look too: posed on one look's rig, its part matrices didn't fit the other's model once the look was changed)
   static std::unordered_map<std::string, std::unique_ptr<Creature>> cache;
-  auto it = cache.find(type);
+  const std::string key = type + "#" + std::to_string(charLook());
+  auto it = cache.find(key);
   if (it != cache.end()) return it->second.get();
   std::unique_ptr<Creature> c;
   if (reg().mobs.contains(type)) {
@@ -22,7 +25,7 @@ Creature* restCreature(const std::string& type) {
     if (const RigModel* RM = creatureDrawRig(c->modelKey())) rigPose(*c, *RM, creatureBase(*c, false));
     else c.reset();
   }
-  return (cache[type] = std::move(c)).get();
+  return (cache[key] = std::move(c)).get();
 }
 }
 
