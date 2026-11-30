@@ -380,6 +380,9 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
   const VoxelModel& arm = firstPersonArm();
   // the arm, and the sleeve of a worn chestplate over it (the rest of your armour shows on the first-person body)
   auto drawArm = [&](const mat4& m) { VR.draw(arm.gl, m * arm.matrix(), L); drawFirstPersonSleeve(m, L); };
+  // a hand holding a book's lower corner: a quarter turn round its forearm, so its grip runs along the book's edge: the thumb
+  // up over the page, the fingers behind the book, the back of the hand away (as a fist's it faced you, fingers round the front)
+  auto bookGrip = [](const mat4& m) { return glm::rotate(m, -PI / 2, vec3(0, 1, 0)); };
 
   auto holdIn = [&](float side, const ItemStack& stack, float lift, const std::string& modelOver = std::string()) {
     // a fishing rod with its float out has no line hanging from the tip (fishing.js: fishing_rod_cast)
@@ -591,6 +594,7 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
         mat4 m(1); m[0] = vec4(x, 0); m[1] = vec4(y, 0); m[2] = vec4(zz, 0); m[3] = vec4(fist, 1);
         m = glm::translate(m, vec3(0, 0.30f, 0));
         if (sd < 0) m = glm::scale(m, vec3(-1, 1, 1));
+        m = bookGrip(m);
         drawArm(m);
       }
       VR.end();
@@ -657,6 +661,7 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
       mat4 m(1); m[0] = vec4(x, 0); m[1] = vec4(y, 0); m[2] = vec4(z, 0); m[3] = vec4(fist, 1);
       m = glm::translate(m, vec3(0, 0.30f, 0));
       if (sd < 0) m = glm::scale(m, vec3(-1, 1, 1));
+      m = bookGrip(m);
       drawArm(m);
     }
     const float leaf = f.time - flipAt < 0.6 ? (float)((f.time - flipAt) / 0.6) : -1.f;
@@ -744,6 +749,7 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
       mat4 m(1); m[0] = vec4(x, 0); m[1] = vec4(y, 0); m[2] = vec4(zz, 0); m[3] = vec4(fist, 1);
       m = glm::translate(m, vec3(0, 0.30f, 0));
       m = glm::scale(m, vec3(-1, 1, 1));
+      m = bookGrip(m);
       drawArm(m);
     }
     offBook = true;
