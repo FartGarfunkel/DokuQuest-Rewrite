@@ -61,7 +61,7 @@ void shapeCoats(Build& B) {
 void shapePig(Build& B) {
   shapeCoats(B);
   if (Part* P = B.part("body")) {
-    Loft L; L.bevU = 2.4f; L.bevV = 2.2f; L.round = 0.85f; L.dome[1] = 0.7f;
+    Loft L; L.bevU = 2.4f; L.bevV = 2.2f; L.round = 0.85f; L.dome[1] = 0.7f; L.puff = 0.35f;
     L.keys = {{0, 0.82f, 0.84f, 0, 0.1f}, {0.12f, 0.97f, 0.98f}, {0.45f, 1.03f, 1.04f, 0, -0.28f, 1, 0.93f}, {0.78f, 1.0f, 1.0f, 0, -0.1f}, {0.93f, 0.94f, 0.94f, 0, 0.05f}, {1, 0.76f, 0.78f, 0, 0.15f}};
     P->loft(L);
   }
@@ -100,7 +100,7 @@ void shapePig(Build& B) {
 void shapeCow(Build& B) {
   shapeCoats(B);
   if (Part* P = B.part("body")) {
-    Loft L; L.bevU = 2.8f; L.bevV = 2.5f; L.round = 0.7f; L.dome[1] = 0.5f;
+    Loft L; L.bevU = 2.8f; L.bevV = 2.5f; L.round = 0.7f; L.dome[1] = 0.5f; L.puff = 0.35f;
     L.keys = {{0, 0.86f, 0.9f, 0, 0.2f}, {0.12f, 1, 1, 0, 0, 0.95f}, {0.5f, 0.98f, 1.04f, 0, -0.35f, 0.92f, 0.9f}, {0.82f, 1.02f, 1, 0, 0, 0.95f}, {0.94f, 0.96f, 0.95f}, {1, 0.82f, 0.84f, 0, 0.1f}};
     P->loft(L);
   }
@@ -199,8 +199,8 @@ void shapeSheep(Build& B) {
 void shapeChicken(Build& B) {
   shapeCoats(B);
   if (Part* P = B.part("body")) {
-    Loft L; L.bevU = 2.0f; L.bevV = 2.0f; L.round = 1; L.dome[0] = 0.7f; L.dome[1] = 0.35f;
-    L.keys = {{0, 0.64f, 0.7f, 0, -0.5f}, {0.2f, 0.98f, 1, 0, -0.2f}, {0.55f, 1.02f, 1}, {0.85f, 0.86f, 0.84f, 0, 0.45f}, {1, 0.6f, 0.58f, 0, 0.95f}};
+    Loft L; L.bevU = 2.0f; L.bevV = 2.0f; L.round = 1; L.dome[0] = 0.7f; L.dome[1] = 0.35f; L.puff = 0.25f;
+    L.keys = {{0, 0.58f, 0.66f, 0, -0.5f}, {0.2f, 0.98f, 1, 0, -0.2f}, {0.55f, 1.02f, 1}, {0.85f, 0.86f, 0.84f, 0, 0.45f}, {1, 0.6f, 0.58f, 0, 0.95f}};
     P->loft(L);
     const vec3 n = P->mx - P->mn;   // the tail: feathers up and back from the rump
     const u32 c = shadeCol(colAt(*P, 4, vec3(0, P->mx.y - 1, P->mx.z)), 0.94f);
@@ -251,15 +251,15 @@ void shapeChicken(Build& B) {
 } // namespace
 
 // budgets: the whole creature, every part built, in every look of it (a look's coat counts: the shaggy cow is the
-// biggest cow, the fluffy chicken the biggest chicken), about 10% over what they are now (pig 792, cow 1446 / shaggy
-// 1662, sheep 2570, chicken 920 / fluffy 1136). A sheep counts its coat and its undercoat both, though only one shows
+// biggest cow, the fluffy chicken the biggest chicken), about 10% over what they are now (pig 858, cow 1504 / shaggy
+// 1720, sheep 2570, chicken 980 / fluffy 1196). A sheep counts its coat and its undercoat both, though only one shows
 // at a time (about 2,000 drawn in its wool, 1,700 shorn). For scale: the low-poly character body is about 2,000 with a
 // plain skin (char_lowpoly.h LOWPOLY_TRI_BUDGET 4,200 with a full outer layer).
 void farmSpecies(std::vector<Species>& out) {
-  out.push_back({"pig", 900, shapePig});
-  out.push_back({"cow", 1800, shapeCow});
+  out.push_back({"pig", 950, shapePig});
+  out.push_back({"cow", 1900, shapeCow});
   out.push_back({"sheep", 2800, shapeSheep});
-  out.push_back({"chicken", 1250, shapeChicken});
+  out.push_back({"chicken", 1320, shapeChicken});
 }
 
 } // namespace dq::lpc

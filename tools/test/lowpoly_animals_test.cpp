@@ -122,7 +122,7 @@ static void checkBuilds() {
 }
 // --table: each part's triangles
 static void printTable() {
-  for (const char* key : SPECIES) {
+  for (const char* key : {"pig", "cow", "sheep", "chicken", "cow_wooly", "chicken_silkie"}) {
     const RigModel& M = *rigModel(key);
     LowPolyCreature C; buildLowPolyCreature(M, synthPics(M), std::vector<u8>(M.parts.size(), 0), C);
     printf("%s (%zu):", key, C.triangles());
