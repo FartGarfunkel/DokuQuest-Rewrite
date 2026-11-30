@@ -9,6 +9,7 @@ uniform vec3 uCamFrac;       // camera position inside its block (fog distance)
 uniform vec2 uLight;         // sky, block light 0..1 where the model is
 uniform vec4 uTint;          // rgb, amount (hurt flash)
 uniform vec2 uGlint;         // enchantment glint amount, time
+uniform float uGlintScale;   // the mesh's grid units to the voxel models' 1/32 block (a low-poly item's grid is finer)
 uniform float uNeutral;      // 1 = icon/preview lighting (fixed light, no fog)
 uniform float uPass;         // 0 all, 1 all but glass, 2 only glass (assets/voxel.cpp VoxelRenderer::draw)
 uniform vec4 uLiquidXZ;      // a vessel's liquid: its box in grid units (x0, x1, z0, z1)
@@ -112,7 +113,7 @@ void main() {
   }
   c *= glow ? vec3(1.0) : lit * ao;
   if (uGlint.x > 0.0) {
-    float g = fract((vLocal.x + vLocal.y * 0.7 - vLocal.z * 0.4) * 0.045 - uGlint.y * 0.35);
+    float g = fract((vLocal.x + vLocal.y * 0.7 - vLocal.z * 0.4) * 0.045 * uGlintScale - uGlint.y * 0.35);
     g = smoothstep(0.0, 0.25, g) * (1.0 - smoothstep(0.25, 0.5, g));
     c += vec3(0.45, 0.22, 0.75) * g * uGlint.x;
   }

@@ -267,6 +267,7 @@ void App::reloadTiles() {
     tileTex.normal[p] = makeTextureArray(tiles.size, tiles.size, n, tiles.normal.data() + first * tsz * 4, false, true);
   }
   applyTextureFiltering();
+  setCharLook(settings.charLook);   // (the icons draw tools and weapons in the look you play in)
   itemIcons().build(tiles);
   DQ_LOG("tiles: %d micro-voxel tiles (%s)", tiles.count, tiles.packName.empty() ? "built-in Doku" : tiles.packName.c_str());
 }
@@ -406,6 +407,7 @@ void App::frameLoop() {
     input.dt = dt;
     input.beginFrame();
     setCharLook(settings.charLook);   // the body characters are built in (assets/char_lowpoly.h)
+    if (itemIcons().builtLook() >= 0 && itemIcons().builtLook() != charLook()) itemIcons().build(tiles);   // (tools and weapons are drawn in it too)
     testScriptFrame(*this);   // --smoke-script: scripted keys/pad/commands (client/test_script.cpp)
     if (args.bridge || settings.extra.value("engineBridge", false)) engineBridgeFrame(*this, args.bridge ? args.bridge : 25590);   // the launcher's Engine page, Strata
     SDL_Event e;

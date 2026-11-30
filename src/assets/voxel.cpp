@@ -126,6 +126,7 @@ void VoxelMeshGL::upload(const VoxelMeshData& d) {
   mesh->uploadQuads(d.verts.data(), d.verts.size() * sizeof(VoxelVertex), d.quads());
   quads = d.quads();
   tex = d.tex;
+  glintScale = d.glintScale;
   if (tex && !tex->gl && tex->w > 0 && tex->px.size() == (size_t)tex->w * tex->h * 4) tex->gl = makeTexture2D(tex->w, tex->h, tex->px.data(), true, false, false);
   glass = false; liquidY = vec2(0);
   vec3 lo(1e9f), hi(-1e9f);
@@ -189,6 +190,7 @@ void VoxelRenderer::draw(const VoxelMeshGL& m, const mat4& model, VoxelLight lig
   sh->set("uLight", vec2(light.sky, light.block));
   sh->set("uTint", tint);
   sh->set("uGlint", vec2(glint, (float)std::fmod(time, 1000.0)));
+  sh->set("uGlintScale", m.glintScale);
   sh->set("uLiquidXZ", m.liquidXZ); sh->set("uLiquidY", m.liquidY); sh->set("uSlosh", vec3(slosh, (float)std::fmod(time, 1000.0))); sh->set("uClip", clip);
   bool mirrored = glm::determinant(mat3(model)) < 0;
   const GLuint skin = m.tex ? m.tex->gl : 0;

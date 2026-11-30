@@ -1,0 +1,37 @@
+// assets/item_lowpoly.h — tools and weapons in the low-poly look (Options -> Player -> Character Look: Low-Poly), the
+// same look as the low-poly bodies (assets/char_lowpoly.h) and creatures: big clean planes cut only where a shape bends,
+// bevels and chamfers instead of square edges, tapering profiles, flat-lit facets (VOXEL_FACE_FLAT, voxel.glsl).
+//
+// Every tool and weapon kind has its own shape, laid over its picture where the voxel model lies (assets/item_parts.cpp),
+// so the same transforms hold it, drop it and frame it: a sword's blade bevelled to its edges with a fuller down it, a
+// guard, a wrapped grip and a pommel; an axe's wedge fanned out to a bright crescent edge; a pickaxe's arms curving and
+// tapering to points; a shovel's dished blade; hafts as tapered six-sided shafts with a butt, a wrap and binding rings;
+// a bow's limbs, grip, nocks and string; a fishing rod's cork grip, reel and line; a flail's chain.
+// Planes are painted from the item's picture texel for texel (a per-mesh VoxelTexture: the resource pack's sprite when
+// there is one, else ours), so materials and packs show as they do on the voxel model. A mixed tool ("pt:" keys,
+// core/tool_parts.h) takes the same encoding as the voxel one: each head section in its material's colour along the head,
+// the haft in its haft item's colour, a set gem standing out from both faces (the charged crystal glowing).
+//
+// The voxel look builds the voxel models exactly as before; buildItemModel (assets/item_models.cpp) asks this first only
+// in the low-poly look.
+#pragma once
+#include "assets/item_models.h"
+
+namespace dq {
+
+struct TileSet;
+
+constexpr size_t LOWPOLY_ITEM_TRI_BUDGET = 700;    // an ordinary tool or weapon (triangles as drawn: two a quad)
+constexpr size_t LOWPOLY_ITEM_TRI_MAX = 1200;      // the busiest: a flail with its chain, a drawn bow with its arrow, a rod and its reel
+
+// a key the low-poly look builds itself: a tool or weapon item, a drawn bow ("bow_pulling_N", "bow_pqN"), a fishing rod's
+// other states, a mixed tool or a tool with a gem set in it ("pt:..."). Cheap (a lookup): itemModel asks it every draw.
+bool lowPolyItemKey(const std::string& key);
+// build it (any thread, no GL); false: not one of ours (or its picture is missing): use the voxel model
+bool buildLowPolyItem(const std::string& key, const TileSet& ts, VoxelModel& out);
+
+// the look item models are built in now (charLook(), or the one a worker was asked to build in)
+int itemModelLook();
+void setItemModelLookOverride(int look);   // this thread only; -1 = charLook()
+
+} // namespace dq
