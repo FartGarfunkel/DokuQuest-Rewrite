@@ -2,6 +2,7 @@
 // golems, "accidents happen" — the warning and the sword; towns3.js: nobody stays stuck, the watch at the gates;
 // hearth.js: the missing villager who waits, waves and follows you home).
 #include "sim/villagers_internal.h"
+#include "world/land.h"
 #include "sim/blockfx.h"
 #include "sim/mob_combat.h"
 #include "core/registry.h"
@@ -203,7 +204,9 @@ OptMove npcGo(Level& lv, Creature& e, NpcMind& M, vec3 t, float dt, float speed)
   }
   npcUnclimb(e, M);
   // up: a jump onto anything over a half step (stairs are walked: their low half is the step to the high one)
-  if (nd.floor - e.pos.y > 0.6f && e.onGround && near(nd, 1.6f)) {
+  // (on a Smooth world's land the body steps up its slopes as they come, sim/land_physics.h: a jump only for a real ledge)
+  const bool landRise = w.smooth && landInside(w.getDens(nd.at.x, nd.at.y - 1, nd.at.z));
+  if (nd.floor - e.pos.y > (landRise ? 1.05f : 0.6f) && e.onGround && near(nd, 1.6f)) {
     const BlockId under = w.getBlock(nd.at.x, nd.at.y - 1, nd.at.z);
     if (reg().tShape[under] != ShapeKind::Stairs || nd.floor - e.pos.y > 1.05f) e.wantJump = true;
   }
