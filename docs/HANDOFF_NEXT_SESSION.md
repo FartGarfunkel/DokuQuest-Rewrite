@@ -70,6 +70,9 @@ clearly separate.** Read CLAUDE.md first, then this file, then `docs/HANDOFF_SMO
 2. Water on Smooth land's slopes still looks stepped (the sim now runs it down; the surface could hug the land).
 3. quads-2 left: a part knocked off shows only on the import; seats ~0.25 over the brown bear's lower back.
 4. Older: invisible bumps in dungeons (not reproduced), audio dropouts (no cause found).
+4b. Test robustness: on a busy machine (four suites at once while other work runs) test_content, test_life and test_net
+   crashed and test_death failed because their test chunks hadn't loaded within their wait (the crashes are in the tests'
+   own code past that wait: wayGo, main). Each passes on its own. test_ragdoll now stops in that case; the others could too.
 5. **Later (D)**: structures, villages and dungeons decorated (taverns, crypts, alchemy and mage rooms, storage), the
    owner's forgecdn reference shots (look only). Only tavern_4 is known so far: ask for the others.
 
