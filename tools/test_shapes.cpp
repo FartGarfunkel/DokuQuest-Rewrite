@@ -67,13 +67,10 @@ void loadStations() {
     for (int k = 0; k < 4; k++) {
       std::string name = v["model"].is_array() ? (k < (int)v["model"].size() ? v["model"][k].get<std::string>() : std::string()) : v["model"].get<std::string>();
       if (v.value("state", std::string()) == "chest") name = "chest_full";
+      if (v.value("state", std::string()) == "barrel") name = "barrel_full";
       auto mj = readJson(dir / "models" / (name + ".json"));
       if (!mj || !mj->contains("elements")) continue;
-      for (auto& e : (*mj)["elements"]) {
-        std::array<float, 6> b;
-        for (int i = 0; i < 3; i++) { float a = e["from"][i].get<float>(), c = e["to"][i].get<float>(); b[i] = std::min(a, c); b[i + 3] = std::max(a, c); }
-        st.boxes[k].push_back(b);
-      }
+      for (auto& e : (*mj)["elements"]) st.boxes[k].push_back(modelElementBox(e));   // (turned as it's drawn)
     }
     if (st.boxes[0].empty()) continue;
     const BlockDef& bd = reg().block(id);

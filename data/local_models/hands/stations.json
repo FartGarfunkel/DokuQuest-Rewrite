@@ -523,5 +523,95 @@
    0,
    270
   ]
+ },
+ "barrel": {
+  "state": "barrel",
+  "model": [
+   "barrel",
+   "barrel",
+   "barrel",
+   "barrel"
+  ],
+  "y": [
+   180,
+   90,
+   0,
+   270
+  ]
+ },
+ "pythadendron_barrel": {
+  "state": "barrel",
+  "model": [
+   "barrel",
+   "barrel",
+   "barrel",
+   "barrel"
+  ],
+  "y": [
+   180,
+   90,
+   0,
+   270
+  ]
+ },
+ "mossy_glowshroom_barrel": {
+  "state": "barrel",
+  "model": [
+   "barrel",
+   "barrel",
+   "barrel",
+   "barrel"
+  ],
+  "y": [
+   180,
+   90,
+   0,
+   270
+  ]
+ },
+ "umbrella_tree_barrel": {
+  "state": "barrel",
+  "model": [
+   "barrel",
+   "barrel",
+   "barrel",
+   "barrel"
+  ],
+  "y": [
+   180,
+   90,
+   0,
+   270
+  ]
+ },
+ "dragon_tree_barrel": {
+  "state": "barrel",
+  "model": [
+   "barrel",
+   "barrel",
+   "barrel",
+   "barrel"
+  ],
+  "y": [
+   180,
+   90,
+   0,
+   270
+  ]
+ },
+ "lucernia_barrel": {
+  "state": "barrel",
+  "model": [
+   "barrel",
+   "barrel",
+   "barrel",
+   "barrel"
+  ],
+  "y": [
+   180,
+   90,
+   0,
+   270
+  ]
  }
 }

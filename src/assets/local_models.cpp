@@ -104,6 +104,7 @@ void loadStationModels(TileSet& ts) {
       // painted from its chest picture takes our top, front or side, mapped over the block as a cube's faces are (the lock
       // where the front's lock is); the lid's buttons and their marks kept
       const bool chest = v.value("state", std::string()) == "chest";
+      const bool barrel = v.value("state", std::string()) == "barrel";   // (our own barrel, tools/models/barrel.py: in each barrel's pictures)
       int tTop = -1, tSide = -1, tFront = -1;
       if (chest && bdef.props.contains("tex") && bdef.props["tex"].is_object()) {
         auto tile = [&](const char* k) { auto it = ts.index.find(bdef.props["tex"].value(k, std::string())); return it == ts.index.end() ? -1 : it->second; };
@@ -116,11 +117,21 @@ void loadStationModels(TileSet& ts) {
       constexpr int OUR_WOOD = -7;
       const int plainWood = localTile(ts, dir, "oak_planks");
       auto model = [&](const std::string& name) -> std::shared_ptr<PackModel> {
-        const std::string ck = chest && tSide >= 0 ? name + "@" + key : name;
+        const std::string ck = (chest && tSide >= 0) || barrel ? name + "@" + key : name;
         auto it = S->models.find(ck);
         if (it != S->models.end()) return it->second;
         auto pm = std::make_shared<PackModel>();
-        if (const auto mj = readJson(dir / "models" / (name + ".json"))) *pm = parseBlockModel(*mj, [&](const std::string& ref) { return ref == "dq:chest_wood" ? OUR_WOOD : localTile(ts, dir, ref); });
+        auto barrelTile = [&](const char* k) {   // (its own picture of that face: the block's "tex")
+          const json& t = bdef.props.contains("tex") ? bdef.props["tex"] : json();
+          const std::string n = t.is_object() ? t.value(k, t.value("side", std::string())) : t.is_string() ? t.get<std::string>() : std::string("oak_planks");
+          return localTile(ts, dir, n);
+        };
+        if (const auto mj = readJson(dir / "models" / (name + ".json"))) *pm = parseBlockModel(*mj, [&](const std::string& ref) {
+          if (ref == "dq:chest_wood") return OUR_WOOD;
+          if (ref == "dq:barrel_side") return barrelTile("side");
+          if (ref == "dq:barrel_top") return barrelTile("top");
+          if (ref == "dq:barrel_bottom") return barrelTile("bottom");
+          return localTile(ts, dir, ref); });
         if (chest && tSide >= 0 && tTop >= 0) for (PackModelBox& bx : pm->boxes) for (int f = 0; f < 6; f++) {
           PackModelFace& fc = bx.face[f];
           if (fc.tile != woodTile && fc.tile != OUR_WOOD) continue;
@@ -142,6 +153,7 @@ void loadStationModels(TileSet& ts) {
       if (!sm.models[0] || sm.models[0]->boxes.empty()) continue;
       sm.model = *sm.models[0];
       if (v.value("state", std::string()) == "chest") sm.closed = model("chest_full");   // (shut: the whole chest; open: render/hands_chests.cpp swings its lid)
+      if (barrel) { sm.closed = model("barrel_full"); sm.parts["barrel_lid"] = model("barrel_lid"); }   // (open: render/hands_chests.cpp swings its top)
       { const BlockDef& bd = reg().block(id);
         sm.facingKind = bd.props.contains("tex") && bd.props["tex"].is_object() && bd.props["tex"].contains("front") ? 1 : bd.has("facingModel") ? 2 : 0;
         sm.faceBack = key == "brewing_stand" || key == "enchanting_table"; }
@@ -156,7 +168,9 @@ void loadStationModels(TileSet& ts) {
       const std::string name = f.stem().string();
       if (f.extension() != ".json" || S->models.count(name)) continue;
       auto pm = std::make_shared<PackModel>();
-      if (const auto mj = readJson(f)) *pm = parseBlockModel(*mj, [&](const std::string& ref) { return localTile(ts, dir, ref == "dq:chest_wood" ? "oak_planks" : ref); });
+      if (const auto mj = readJson(f)) *pm = parseBlockModel(*mj, [&](const std::string& ref) {
+        const bool ours = ref.rfind("dq:", 0) == 0;   // (our markers, painted per block above: plain wood here)
+        return localTile(ts, dir, ours ? (ref == "dq:barrel_top" || ref == "dq:barrel_bottom" ? "barrel_top" : ref == "dq:barrel_side" ? "barrel_side" : "oak_planks") : ref); });
       S->models[name] = pm;
     }
   }

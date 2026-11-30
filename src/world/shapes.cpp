@@ -189,8 +189,29 @@ void chainLinks(float y0, int n, bool zyFirst, std::vector<ShapeBox>& out) {
 bool handsPorted(const std::string& key) {
   if (key.size() > 13 && key.compare(key.size() - 13, 13, "painted_chest") == 0) return true;
   if (key == "ender_chest" || key == "party_chest" || key == "jukebox" || key == "enchanting_table") return true;   // (every painted chest: the hands-on in its paint)
+  if (key.size() >= 6 && key.compare(key.size() - 6, 6, "barrel") == 0) return true;   // (our own barrel, tools/models/barrel.py; the manifest names which)
   static const std::unordered_set<std::string> DONE = {"smithing_table", "cartography_table", "furnace", "lit_furnace", "smoker", "lit_smoker", "blast_furnace", "lit_blast_furnace", "anvil", "chipped_anvil", "damaged_anvil", "grindstone", "chest", "brewing_stand"};
   return DONE.count(key) > 0;
+}
+std::array<float, 6> modelElementBox(const json& e, bool* turnedOut) {
+  std::array<float, 6> eb;
+  for (int i = 0; i < 3; i++) { const float a = e["from"][i].get<float>(), c = e["to"][i].get<float>(); eb[i] = std::min(a, c); eb[i + 3] = std::max(a, c); }
+  const json* r = e.contains("rotation") && e["rotation"].is_object() ? &e["rotation"] : nullptr;
+  const bool turned = r && (r->value("angle", 0.f) != 0 || r->contains("then"));
+  if (turnedOut) *turnedOut = turned;
+  if (!turned) return eb;
+  // the box round its turned corners (its "rotation", and its "then": assets/pack_models.h)
+  ShapeBox t(eb[0], eb[1], eb[2], eb[3], eb[4], eb[5]);
+  auto axis = [](const json& q) { const std::string a = q.value("axis", std::string("y")); return (u8)(a == "x" ? 1 : a == "y" ? 2 : 3); };
+  t.turnAx[0] = axis(*r); t.turnDeg[0] = r->value("angle", 0.f);
+  if (r->contains("origin")) for (int i = 0; i < 3; i++) t.pivot[i] = (*r)["origin"][i].get<float>();
+  if (r->contains("then")) { t.turnAx[1] = axis((*r)["then"]); t.turnDeg[1] = (*r)["then"].value("angle", 0.f); }
+  eb = {1e9f, 1e9f, 1e9f, -1e9f, -1e9f, -1e9f};
+  for (int c = 0; c < 8; c++) {
+    const vec3 q = shapeBoxTurn(t, vec3(t.b[c & 1 ? 3 : 0], t.b[c & 2 ? 4 : 1], t.b[c & 4 ? 5 : 2]));
+    for (int i = 0; i < 3; i++) { eb[i] = std::min(eb[i], q[i]); eb[i + 3] = std::max(eb[i + 3], q[i]); }
+  }
+  return eb;
 }
 namespace {
 // per block: the model's bounds for each facing (meta & 3), turned as the mesher turns it (assets/local_models.cpp: the
@@ -234,16 +255,16 @@ void loadStationBounds() {
       };
       std::array<float, 6> b = {1e9f, 1e9f, 1e9f, -1e9f, -1e9f, -1e9f};
       std::vector<std::array<float, 6>> es;
+      bool anyTurned = false;
       for (auto& e : (*mj)["elements"]) {
-        std::array<float, 6> eb;
-        for (int i = 0; i < 3; i++) {
-          const float a = e["from"][i].get<float>(), c = e["to"][i].get<float>();
-          eb[i] = std::min(a, c); eb[i + 3] = std::max(a, c);
-          b[i] = std::min(b[i], eb[i]); b[i + 3] = std::max(b[i + 3], eb[i + 3]);
-        }
+        bool turnedEl = false;
+        const std::array<float, 6> eb = modelElementBox(e, &turnedEl);
+        anyTurned = anyTurned || turnedEl;
+        for (int i = 0; i < 3; i++) { b[i] = std::min(b[i], eb[i]); b[i + 3] = std::max(b[i + 3], eb[i + 3]); }
         es.push_back(eb);
       }
       per[m] = turned(b);
+      if (anyTurned) { parts[m].push_back(per[m]); continue; }   // (a model of turned pieces, a barrel: aimed at as one box round it all)
       // the pieces you'd aim at: each element, less the ones inside another and the little trims (under 4 px across all
       // told: a lock, a button, a rivet), which an outline of every one would only clutter
       for (size_t i = 0; i < es.size(); i++) {

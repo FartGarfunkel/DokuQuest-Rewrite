@@ -107,6 +107,8 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - Chests are wooden chests of their own, bound in iron, with a raised lid on hinges, a lock plate and little feet, in
   each chest's own wood or paint. Two chests side by side stay two chests for now; a large chest you already have
   opens as its two halves, nothing lost.
+- Barrels are round: bellied staves in three iron hoops, in each barrel's own wood. The top board swings up on its
+  hinge when you open one.
 - The smoker is a little smokehouse: a stone firebox under a wooden smoke chamber with an iron rack and a pitched roof.
 - The furnace is a domed stone kiln with its fire hatch and cooking shelf open in front. The blast furnace is a tall
   brick kiln with a chimney.

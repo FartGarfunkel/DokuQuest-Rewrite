@@ -168,7 +168,8 @@ public:
       };
       // shut: the mesher already drew chest_full (lid included). Drawing it again here with ContentDraw
       // lit the lid as noon while the body stayed the mesh's cave light.
-      if (!c.barrel && (c.open || lid > 0.1f)) part(c.lay.sheet ? lidM : bareLid(lidM), 0);   // (a barrel's own top is render/chest_layer.cpp's; a large chest's right lid has no sheet)
+      if (!c.barrel && (c.open || lid > 0.1f)) part(c.lay.sheet ? lidM : bareLid(lidM), 0);   // (a large chest's right lid has no sheet)
+      if (c.barrel && (c.open || lid > 0.1f) && SM) part(partOf("barrel_lid"), 0);   // (our own barrel's top board, swung on its hinge; without its model: render/chest_layer.cpp's)
       if (lid > 0.1f && c.lay.sheet) {   // (the sheet inside the lid in our own paper: the maps' parchment, both faces, over hands-on's)
         TPose p = lidPose(f, c, lid);
         p.t(6.f / 16, 10.75f / 16, 7.f / 16).rx(90).s(6.f / 16, 8.f / 16, 1);

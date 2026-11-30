@@ -218,7 +218,7 @@ public:
     const bool handsOn = s.app.settings.handsStations;
     auto add = [&](ivec3 p) {
       if (!isChest(w.getBlock(p.x, p.y, p.z))) return;
-      if (handsOn && stationModel(w.getBlock(p.x, p.y, p.z)) && handsChest(w, p)) return;   // (drawn hands-on: render/hands_chests.cpp)
+      if (handsOn && stationModel(w.getBlock(p.x, p.y, p.z)) && (handsChest(w, p) || handsBarrel(w, p))) return;   // (drawn hands-on: render/hands_chests.cpp)
       ivec3 hs[2]; const int n = chestHalves(w, p, hs);
       if (!n) { want.insert({p.x, p.y, p.z}); return; }
       for (int i = 0; i < n; i++) want.insert({hs[i].x, hs[i].y, hs[i].z});

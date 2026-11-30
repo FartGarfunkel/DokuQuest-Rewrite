@@ -120,6 +120,8 @@ inline bool isWaterlogged(BlockId id, u8 meta);
 void rotBox(ShapeBox& b, int f);                       // north-facing box turned to face f (0 N, 1 E, 2 S, 3 W)
 inline bool shapeBoxTurned(const ShapeBox& b) { return b.turnAx[0] || b.turnAx[1]; }
 vec3 shapeBoxTurn(const ShapeBox& b, vec3 p);           // a corner of a turned box (pixels, as b.b is) where it's drawn
+// a block model's element (its "from", "to", "rotation"): the box round it as drawn, turned if it turns (turned: whether)
+std::array<float, 6> modelElementBox(const json& element, bool* turned = nullptr);
 u8 rotOnly(u8 only, int f);                            // ShapeBox::only, turned the same way rotBox turns the box
 // One-block model placed as a bed (a coffin, a sleeping bag). Low Z is the head end; flipZ when the
 // authored head (the bag's pillow) sits at high Z. Each cell gets its half, stretched to fill the cell.
