@@ -353,7 +353,7 @@ void shapeBat(Build& B) {
 void birdSpecies(std::vector<Species>& out) {
   // budgets: the whole creature, every part built (a variant's own trappings are voxels: not counted), about 10% over
   // what it is now (a parrot 974, a crow 878, a duck 924, the turkey 1234, the moa 1364 with its saddle; a bee 816, a
-  // dragonfly 748, a firefly 848; a bat 828, the silk moth 876). For scale: the chicken is 980, the low-poly character
+  // dragonfly 748, a firefly 848; a bat 828, the silk moth 828). For scale: the chicken is 980, the low-poly character
   // body about 2,000.
   for (const char* k : {"parrot_red", "parrot_green", "parrot_blue", "parrot_gray", "crow", "toucan", "hummingbird", "roadrunner", "bald_eagle", "seagull"}) out.push_back(on("bird", k, 1070, shapeBird));
   for (const char* k : {"duck", "mallard"}) out.push_back(on("bird", k, 1020, shapeBird));
@@ -363,7 +363,7 @@ void birdSpecies(std::vector<Species>& out) {
   out.push_back(on("bee", "dragonfly", 830, shapeInsect));
   out.push_back(on("bee", "firefly", 930, shapeInsect));
   out.push_back(on("bat", "bat", 910, shapeBat));
-  out.push_back(on("bat", "silk_moth", 960, shapeBat));
+  out.push_back(on("bat", "silk_moth", 910, shapeBat));
 }
 
 } // namespace sm
