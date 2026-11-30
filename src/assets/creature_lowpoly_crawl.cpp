@@ -16,7 +16,6 @@ vec3 boxSize(const Build& B, const std::string& n) { const int i = B.M.find(n); 
 // each running into the next, tapering to a pointed tail (or a rattle of beads), a forked tongue. The stone mite:
 // arched shell plates on short legs, long feelers, two tails.
 void shapeSegmented(Build& B) {
-  if (B.M.rig != "segmented") return;   // (a model of the name imported on another rig keeps its own look)
   const bool mite = kindOf(B) == "stone_mite";
   std::vector<std::string> segs;
   for (int i = 1; i <= 12; i++) if (B.M.find("seg" + std::to_string(i)) >= 0) segs.push_back("seg" + std::to_string(i));
@@ -112,7 +111,6 @@ void spiderEyes(Part& P) {
 }
 
 void shapeSpider(Build& B) {
-  if (B.M.rig != "spider") return;
   const std::string k = kindOf(B);
   const bool armoured = k == "scorpion" || k == "lobster", lobster = k == "lobster";
   if (Part* P = B.part("thorax")) {
@@ -226,7 +224,6 @@ void shapeSpider(Build& B) {
 // A squat body broadest at the haunches, a wide flat head with a round snout, bulging eyes on top, a pouch of a throat,
 // thin front legs on splayed fingers, folded back legs on webbed feet.
 void shapeFrog(Build& B) {
-  if (B.M.rig != "frog") return;
   if (Part* P = B.part("body")) {
     const vec3 h = half(*P);
     Loft L = loftOf(2, {{0, 0.85f, 0.9f, 0, 0, 0.85f}, {0.35f, 0.95f, 1, 0, 0, 0.85f}, {0.75f, 1.08f, 0.95f, 0, 0, 0.85f}, {1, 0.85f, 0.7f, 0, -0.4f, 0.85f}}, h.x * 0.5f, h.y * 0.4f);
@@ -280,13 +277,13 @@ void crawlSpecies(std::vector<Species>& out) {
   // budgets: the whole creature, every part built, about 10% over what it is now (a snake 810, the rattlesnake 978
   // with its rattle and tongue, the stone mite 902; a spider 1226: sixteen leg parts; the scorpion 2218 and the lobster
   // 2292 with their pincers and tails; the frog 1000 with its tongue)
-  for (const char* k : {"green_snake", "adder"}) out.push_back({k, 890, shapeSegmented});
-  out.push_back({"rattlesnake", 1080, shapeSegmented});
-  out.push_back({"stone_mite", 990, shapeSegmented});
-  for (const char* k : {"spider", "cave_spider", "broodmother"}) out.push_back({k, 1350, shapeSpider});
-  out.push_back({"scorpion", 2440, shapeSpider});
-  out.push_back({"lobster", 2520, shapeSpider});
-  out.push_back({"frog", 1100, shapeFrog});
+  for (const char* k : {"green_snake", "adder"}) out.push_back(on("segmented", k, 890, shapeSegmented));
+  out.push_back(on("segmented", "rattlesnake", 1080, shapeSegmented));
+  out.push_back(on("segmented", "stone_mite", 990, shapeSegmented));
+  for (const char* k : {"spider", "cave_spider", "broodmother"}) out.push_back(on("spider", k, 1350, shapeSpider));
+  out.push_back(on("spider", "scorpion", 2440, shapeSpider));
+  out.push_back(on("spider", "lobster", 2520, shapeSpider));
+  out.push_back(on("frog", "frog", 1100, shapeFrog));
 }
 
 } // namespace dq::lpc::sm

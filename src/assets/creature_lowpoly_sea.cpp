@@ -105,7 +105,6 @@ BodyAt dolphinAt(const RigPart& body, float z) {
 }
 
 void shapeFish(Build& B) {
-  if (B.M.rig != "fish") return;   // (a model of the name imported on another rig keeps its own look)
   const std::string k = kindOf(B);
   const bool fl = B.M.flukes;
   for (const char* b : {"body", "big"}) if (Part* P = B.part(b)) fishBody(*P, k, fl);
@@ -172,7 +171,6 @@ void shapeFish(Build& B) {
 // its tip, arms tapering and curling out at their tips. A jellyfish: a bell, domed and hollow underneath, its rim
 // flared, thin tentacles trailing in waves.
 void shapeSquid(Build& B) {
-  if (B.M.rig != "squid") return;
   const std::string k = kindOf(B);
   const bool jelly = k == "cubozoa" || k == "hydrogen_jellyfish", box = k == "cubozoa";
   if (Part* P = B.part("body")) {
@@ -212,7 +210,6 @@ void shapeSquid(Build& B) {
 // A domed shell with a ridge along its back over a flat underside, a rounded head with a beaked mouth, flat flippers
 // tapering to points (the front ones long, swept back; the back ones rounded paddles).
 void shapeTurtle(Build& B) {
-  if (B.M.rig != "turtle") return;
   if (Part* P = B.part("body")) {
     const vec3 h = half(*P);
     Loft L = loftOf(2, {{0, 0.78f, 0.65f, 0, -0.6f, 0.72f}, {0.2f, 0.97f, 0.92f, 0, 0, 0.72f}, {0.5f, 1, 1, 0, 0, 0.72f}, {0.8f, 0.95f, 0.9f, 0, 0, 0.72f}, {1, 0.7f, 0.6f, 0, -0.6f, 0.72f}},
@@ -248,7 +245,6 @@ void shapeTurtle(Build& B) {
 // A whale of the skies: a blunt rounded head, a great body with a low hump, narrowing through the tail to broad flat
 // flukes swept back, long flippers.
 void shapeAerwhale(Build& B) {
-  if (B.M.rig != "aerwhale") return;
   if (Part* P = B.part("body")) {
     const vec3 h = half(*P);
     Loft L = loftOf(2, {{0, 0.95f, 0.95f, 0, 0, 0.92f, 1.05f}, {0.3f, 1.02f, 1.02f, 0, 0, 0.92f, 1.05f}, {0.7f, 0.95f, 0.95f, 0, 0, 0.92f, 1.05f}, {1, 0.66f, 0.6f, 0, 0.8f}}, h.x * 0.62f, h.y * 0.64f);
@@ -292,15 +288,15 @@ void seaSpecies(std::vector<Species>& out) {
   // budgets: the whole creature, every part built, about 10% over what it is now (a cod 312, a reef fish 262, the
   // pufferfish 808 with its puffed-up body and spines, a dolphin 506, the shark 312, the orca 794 with its patches; a
   // squid 984, a jellyfish 900; the turtle 738; the aerwhale 706)
-  for (const char* k : {"cod", "salmon", "end_fish", "shark"}) out.push_back({k, 350, shapeFish});
-  for (const char* k : {"tropical_orange", "tropical_blue", "tropical_pink"}) out.push_back({k, 290, shapeFish});
-  out.push_back({"pufferfish", 890, shapeFish});
-  out.push_back({"dolphin", 560, shapeFish});
-  out.push_back({"orca", 880, shapeFish});
-  for (const char* k : {"squid", "glow_squid"}) out.push_back({k, 1090, shapeSquid});
-  for (const char* k : {"cubozoa", "hydrogen_jellyfish"}) out.push_back({k, 990, shapeSquid});
-  out.push_back({"turtle", 810, shapeTurtle});
-  out.push_back({"aerwhale", 780, shapeAerwhale});
+  for (const char* k : {"cod", "salmon", "end_fish", "shark"}) out.push_back(on("fish", k, 350, shapeFish));
+  for (const char* k : {"tropical_orange", "tropical_blue", "tropical_pink"}) out.push_back(on("fish", k, 290, shapeFish));
+  out.push_back(on("fish", "pufferfish", 890, shapeFish));
+  out.push_back(on("fish", "dolphin", 560, shapeFish));
+  out.push_back(on("fish", "orca", 880, shapeFish));
+  for (const char* k : {"squid", "glow_squid"}) out.push_back(on("squid", k, 1090, shapeSquid));
+  for (const char* k : {"cubozoa", "hydrogen_jellyfish"}) out.push_back(on("squid", k, 990, shapeSquid));
+  out.push_back(on("turtle", "turtle", 810, shapeTurtle));
+  out.push_back(on("aerwhale", "aerwhale", 780, shapeAerwhale));
 }
 
 } // namespace dq::lpc::sm

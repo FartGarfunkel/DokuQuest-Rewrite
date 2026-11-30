@@ -28,6 +28,10 @@ void leaf(Part& P, vec3 root, vec3 tip, vec3 n, float w, float thick, u32 col, f
 // a bird's foot: toes from the ankle out to each tip
 void toes(Part& P, vec3 from, const std::vector<vec3>& tips, float r, u32 col);
 
+// a species on its rig: a model of the name on another rig (one imported on this computer, data/local_models) is not it,
+// and keeps its own look in both looks
+inline Species on(const char* rig, const char* name, size_t budget, void (*shape)(Build&)) { Species s{name, budget, shape}; s.rig = rig; return s; }
+
 // the species of each file (all listed by smallSpecies, creature_lowpoly_build.h)
 void birdSpecies(std::vector<Species>& out);
 void seaSpecies(std::vector<Species>& out);

@@ -155,7 +155,6 @@ void crest(Part& P, float tall) {
 }
 
 void shapeBird(Build& B) {
-  if (B.M.rig != "bird") return;   // (a model of the name imported on another rig keeps its own look)
   const std::string k = kindOf(B);
   const bool perch = B.M.find("tailP") >= 0;
   const bool duck = k == "duck" || k == "mallard";
@@ -263,7 +262,6 @@ void insectWing(Part& P, bool pairOf, float chord = 1) {
   }
 }
 void shapeInsect(Build& B) {
-  if (B.M.rig != "bee") return;
   const std::string k = kindOf(B);
   if (Part* P = B.part("body")) {
     const vec3 h = half(*P);
@@ -311,7 +309,6 @@ void shapeInsect(Build& B) {
 // snouted head, tall pointed ears, membranes scalloped between the fingers; the moth: a plump furry body, feathery
 // feelers, broad rounded wings.
 void shapeBat(Build& B) {
-  if (B.M.rig != "bat") return;
   const bool moth = kindOf(B) == "silk_moth";
   if (Part* P = B.part("body")) {
     const vec3 h = half(*P);
@@ -329,9 +326,11 @@ void shapeBat(Build& B) {
   for (const char* e : {"earL", "earR"}) if (Part* P = B.part(e)) {
     const vec3 h = half(*P);
     const float out = (e[3] == 'L' ? -1.f : 1.f);
-    if (moth) {   // a feathery feeler: a long comb, curving out
-      Loft L = loftOf(1, {{0, 0.25f, 0.5f}, {0.3f, 0.8f, 0.35f, out * 0.8f}, {0.7f, 0.7f, 0.3f, out * 2.6f}, {1, 0.15f, 0.3f, out * 3.6f}}, h.x * 0.3f, h.z * 0.3f, 0.6f);
+    if (moth) {   // a feathery feeler: a long comb (its edge notched between the barbs), sweeping out to the side
+      Loft L = loftOf(1, {}, 0, 0);   // (thin: no bevel)
       L.ownBox = true; L.mn = P->mn; L.mx = vec3(P->mx.x, P->mx.y + 1.5f, P->mx.z);
+      const float T[9] = {0, 0.14f, 0.25f, 0.37f, 0.49f, 0.61f, 0.73f, 0.86f, 1}, S[9] = {0.2f, 0.75f, 0.45f, 0.95f, 0.55f, 0.85f, 0.45f, 0.6f, 0.1f};
+      for (int i = 0; i < 9; i++) L.keys.push_back({T[i], S[i], 0.3f, out * 4.4f * T[i] * T[i] + out * 0.6f * T[i]});
       P->loft(L);
     } else P->loft(loftOf(1, {{0, 0.9f, 0.9f}, {0.5f, 0.75f, 0.7f, out * 0.1f}, {1, 0.12f, 0.25f, out * 0.45f}}, h.x * 0.4f, h.z * 0.4f, 0.5f));
   }
@@ -356,15 +355,15 @@ void birdSpecies(std::vector<Species>& out) {
   // what it is now (a parrot 974, a crow 878, a duck 924, the turkey 1234, the moa 1364 with its saddle; a bee 816, a
   // dragonfly 748, a firefly 848; a bat 828, the silk moth 876). For scale: the chicken is 980, the low-poly character
   // body about 2,000.
-  for (const char* k : {"parrot_red", "parrot_green", "parrot_blue", "parrot_gray", "crow", "toucan", "hummingbird", "roadrunner", "bald_eagle", "seagull"}) out.push_back({k, 1070, shapeBird});
-  for (const char* k : {"duck", "mallard"}) out.push_back({k, 1020, shapeBird});
-  out.push_back({"turkey", 1360, shapeBird});
-  out.push_back({"moa", 1500, shapeBird});
-  out.push_back({"bee", 900, shapeInsect});
-  out.push_back({"dragonfly", 830, shapeInsect});
-  out.push_back({"firefly", 930, shapeInsect});
-  out.push_back({"bat", 910, shapeBat});
-  out.push_back({"silk_moth", 960, shapeBat});
+  for (const char* k : {"parrot_red", "parrot_green", "parrot_blue", "parrot_gray", "crow", "toucan", "hummingbird", "roadrunner", "bald_eagle", "seagull"}) out.push_back(on("bird", k, 1070, shapeBird));
+  for (const char* k : {"duck", "mallard"}) out.push_back(on("bird", k, 1020, shapeBird));
+  out.push_back(on("bird", "turkey", 1360, shapeBird));
+  out.push_back(on("bird", "moa", 1500, shapeBird));
+  out.push_back(on("bee", "bee", 900, shapeInsect));
+  out.push_back(on("bee", "dragonfly", 830, shapeInsect));
+  out.push_back(on("bee", "firefly", 930, shapeInsect));
+  out.push_back(on("bat", "bat", 910, shapeBat));
+  out.push_back(on("bat", "silk_moth", 960, shapeBat));
 }
 
 } // namespace sm
