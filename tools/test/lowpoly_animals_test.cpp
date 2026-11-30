@@ -94,7 +94,8 @@ static void checkBuilds() {
     const RigModel* M = rigModel(key);
     if (!M) continue;
     const std::string sp = lowPolySpeciesOf(*M);
-    if (sp.empty()) continue;
+    const bool ours = std::find(std::begin(SPECIES), std::end(SPECIES), sp) != std::end(SPECIES) || std::any_of(std::begin(QUADS), std::end(QUADS), [&](const char* q) { return sp == q; });
+    if (sp.empty() || !ours) continue;   // (the farm animals and the other four-legged ones; other families have tests of their own)
     looks++; found.insert(sp);
     LowPolyCreature C;
     const auto pics = synthPics(*M);

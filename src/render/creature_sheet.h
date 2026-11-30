@@ -6,7 +6,9 @@
 //    "rows":[[{"player":true,"yaw":135}, {"type":"pig","yaw":90}, {"type":"sheep","yaw":135,"sheared":true},
 //             {"type":"sheep","color":"red","baby":true,"look":0}]]}
 // yaw in degrees: 90 its side (facing left), 135 three-quarter front, 45 three-quarter back. look: 0 voxel, 1 low-poly
-// (default: the current one). span: blocks from the bottom of a cell to its top.
+// (default: the current one). span: blocks from the bottom of a cell to its top (a cell may give its own).
+// fly: in the air (a dragon's or bird's flying pose); phase: where a dragon's wing beat is (3.14: level and open);
+// saddled: wearing its saddle. focus: a part's name, to centre the cell on it (with a small span: a close look at a head).
 #pragma once
 #include "common/fs.h"
 

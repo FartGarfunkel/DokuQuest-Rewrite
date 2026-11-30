@@ -70,6 +70,7 @@ public:
 u32 shadeCol(u32 c, float k);                // darker (k < 1) or lighter
 u32 mixCol(u32 a, u32 b, float k);
 inline u32 rgbCol(int r, int g, int b) { return voxRGBA(r, g, b); }
+inline u32 glowCol(u32 c) { return (c & 0xFFFFFFu) | (u32)VOXEL_GLOW << 24; }   // a sculpted piece in this colour glows (unlit)
 
 // A species: its name (a model key; variants find it by packBase), its triangle budget, its shaper; prefix: also every
 // model keyed "<name>_..." (looks that are models of their own: horse_black, cat_black); babyHead / babyLegs: a baby's
@@ -78,5 +79,6 @@ inline u32 rgbCol(int r, int g, int b) { return voxRGBA(r, g, b); }
 struct Species { const char* name; size_t budget; void (*shape)(Build&); bool prefix = false; float babyHead = 0, babyLegs = 0; const char* rig = nullptr; };
 void farmSpecies(std::vector<Species>& out);   // assets/creature_lowpoly_farm.cpp: pig, cow, sheep, chicken
 void quadSpecies(std::vector<Species>& out);   // assets/creature_lowpoly_quads.cpp: every other four-legged animal
+void dragonSpecies(std::vector<Species>& out); // assets/creature_lowpoly_dragons.cpp: the dragons and drakes of every element
 
 } // namespace dq::lpc
