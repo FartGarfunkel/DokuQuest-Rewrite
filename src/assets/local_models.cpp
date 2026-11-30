@@ -117,7 +117,7 @@ void loadStationModels(TileSet& ts) {
       constexpr int OUR_WOOD = -7;
       const int plainWood = localTile(ts, dir, "oak_planks");
       auto model = [&](const std::string& name) -> std::shared_ptr<PackModel> {
-        const std::string ck = (chest && tSide >= 0) || barrel ? name + "@" + key : name;
+        const std::string ck = name + "@" + key;   // (each block's own: its pictures through the markers below)
         auto it = S->models.find(ck);
         if (it != S->models.end()) return it->second;
         auto pm = std::make_shared<PackModel>();
@@ -128,9 +128,11 @@ void loadStationModels(TileSet& ts) {
         };
         if (const auto mj = readJson(dir / "models" / (name + ".json"))) *pm = parseBlockModel(*mj, [&](const std::string& ref) {
           if (ref == "dq:chest_wood") return OUR_WOOD;
-          if (ref == "dq:barrel_side") return barrelTile("side");
-          if (ref == "dq:barrel_top") return barrelTile("top");
-          if (ref == "dq:barrel_bottom") return barrelTile("bottom");
+          // a block's own picture (tools/models/*.py): "dq:tex_top|side|bottom|front", the barrel's by its old names
+          if (ref == "dq:barrel_side" || ref == "dq:tex_side") return barrelTile("side");
+          if (ref == "dq:barrel_top" || ref == "dq:tex_top") return barrelTile("top");
+          if (ref == "dq:barrel_bottom" || ref == "dq:tex_bottom") return barrelTile("bottom");
+          if (ref == "dq:tex_front") return barrelTile("front");
           return localTile(ts, dir, ref); });
         if (chest && tSide >= 0 && tTop >= 0) for (PackModelBox& bx : pm->boxes) for (int f = 0; f < 6; f++) {
           PackModelFace& fc = bx.face[f];
@@ -169,8 +171,8 @@ void loadStationModels(TileSet& ts) {
       if (f.extension() != ".json" || S->models.count(name)) continue;
       auto pm = std::make_shared<PackModel>();
       if (const auto mj = readJson(f)) *pm = parseBlockModel(*mj, [&](const std::string& ref) {
-        const bool ours = ref.rfind("dq:", 0) == 0;   // (our markers, painted per block above: plain wood here)
-        return localTile(ts, dir, ours ? (ref == "dq:barrel_top" || ref == "dq:barrel_bottom" ? "barrel_top" : ref == "dq:barrel_side" ? "barrel_side" : "oak_planks") : ref); });
+        const bool ours = ref.rfind("dq:", 0) == 0;   // (our markers, painted per block above: a plain picture here, a part drawn on its own)
+        return localTile(ts, dir, ours ? (ref == "dq:barrel_top" || ref == "dq:barrel_bottom" ? "barrel_top" : ref == "dq:barrel_side" ? "barrel_side" : ref == "dq:tex_top" ? "anvil_top" : ref == "dq:tex_side" ? "grindstone_side" : "oak_planks") : ref); });
       S->models[name] = pm;
     }
   }
