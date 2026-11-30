@@ -315,33 +315,88 @@ bool buildShield(VoxelModel& out) {
 }
 
 // ------------------------------------------------------------------ horse and wolf armour
-// the voxel models' plates (assets/item_parts.cpp "barding", "wolf_armor") as bevelled plates, each in the colour of
-// the item's picture where it lies
+// Plates that arch over the animal as worn: a profile (an arch over the top, its edges hanging down as a skirt) swept along
+// the body, the neck, the head; hollow, their insides darker; in the colours of the item's picture (its main colour, the
+// trim on the bands and edges). Laid out as the voxel models are (assets/item_parts.cpp "barding", "wolf_armor"): the
+// head toward -x, the back up.
+struct Arch { float A = 1.95f; int n = 6; float skirt = 0; float flare = 0.1f; };
+// the profile (s across, t up) of an arch of radius 1 over the top, from -A to +A radians, and a skirt hanging below its ends
+std::vector<vec2> archProfile(const Arch& a) {
+  std::vector<vec2> p;
+  if (a.skirt > 0) p.push_back(vec2(-std::sin(a.A) - a.flare, std::cos(a.A) - a.skirt));
+  for (int i = 0; i <= a.n; i++) { const float th = -a.A + 2 * a.A * i / a.n; p.push_back(vec2(std::sin(th), std::cos(th))); }
+  if (a.skirt > 0) p.push_back(vec2(std::sin(a.A) + a.flare, std::cos(a.A) - a.skirt));
+  return p;
+}
+// the profile swept from a to b (its top toward up), scaled r0 at a and r1 at b, thick deep: outside, inside, the ends
+// and the long edges
+void sweep(Planes& S, const std::vector<vec2>& prof, vec3 a, vec3 b, vec3 up, float r0, float r1, float thick, u32 col) {
+  const vec3 dir = glm::normalize(b - a);
+  up = glm::normalize(up - dir * glm::dot(up, dir));
+  const vec3 w = glm::cross(dir, up);
+  const size_t n = prof.size();
+  std::vector<vec2> nrm(n);   // (each point's outward normal in the profile: left of the way along it)
+  for (size_t i = 0; i < n; i++) {
+    const vec2 d0 = glm::normalize(prof[std::min(i + 1, n - 1)] - prof[i > 0 ? i - 1 : 0]);
+    nrm[i] = vec2(-d0.y, d0.x);
+  }
+  auto P = [&](size_t i, int end, bool inner) {
+    const float r = end ? r1 : r0;
+    const vec2 q = prof[i] * r - (inner ? nrm[i] * thick : vec2(0));
+    return (end ? b : a) + w * q.x + up * q.y;
+  };
+  const u32 in = voxShade(col, 0.62f), edge = voxShade(col, 0.85f);
+  for (size_t i = 0; i + 1 < n; i++) {
+    const vec2 m = (nrm[i] + nrm[i + 1]) * 0.5f;
+    const vec3 out = w * m.x + up * m.y;
+    S.quad(P(i, 0, false), P(i + 1, 0, false), P(i + 1, 1, false), P(i, 1, false), col, out);
+    S.quad(P(i, 0, true), P(i + 1, 0, true), P(i + 1, 1, true), P(i, 1, true), in, -out, 1);
+    S.quad(P(i, 0, false), P(i + 1, 0, false), P(i + 1, 0, true), P(i, 0, true), edge, -dir, 2);
+    S.quad(P(i, 1, false), P(i + 1, 1, false), P(i + 1, 1, true), P(i, 1, true), edge, dir, 2);
+  }
+  for (size_t i : {(size_t)0, n - 1}) {
+    const vec2 d = i ? prof[n - 1] - prof[n - 2] : prof[0] - prof[1];
+    S.quad(P(i, 0, false), P(i, 1, false), P(i, 1, true), P(i, 0, true), edge, w * d.x + up * d.y, 2);
+  }
+}
+
 bool buildMount(const std::string& key, const TileSet& ts, VoxelModel& out) {
   const ItemDef* d = reg().item(key);
   if (!d) return false;
   auto it = ts.index.find(d->icon);
   const SpriteInfo I = SpriteInfo::of(ts, it == ts.index.end() ? -1 : it->second);
+  // its colours: the picture's main one, and a trim (the most saturated that differs from it; else the main one darker)
+  const SpritePx* mp = I.empty() ? nullptr : I.common([](const SpritePx& p) { return p.lum > 30 && p.lum < 235; });
+  if (!mp && !I.empty()) mp = I.common();
+  const u32 main = mp ? voxRGBA(mp->r, mp->g, mp->b) : voxRGBA(170, 172, 178);
+  const SpritePx* tp = mp ? I.best([](const SpritePx& p) { return p.sat * 255; }, [&](const SpritePx& p) { return std::abs(p.r - mp->r) + std::abs(p.g - mp->g) + std::abs(p.b - mp->b) > 80 && p.lum > 40; }) : nullptr;
+  const u32 trim = tp ? voxRGBA(tp->r, tp->g, tp->b) : voxShade(main, 0.72f);
   Planes S;
-  auto plate = [&](float x0, float y0, float z0, float x1, float y1, float z1, float k = 1) {
-    u32 c = I.empty() ? voxRGBA(170, 172, 178) : I.fillAt((x0 + x1) * 0.5f, (y0 + y1) * 0.5f);
-    if (!(c >> 24)) if (const SpritePx* p = I.common()) c = voxRGBA(p->r, p->g, p->b);
-    S.box(vec3(x0, y0, z0), vec3(x1, y1, z1), 0.022f, voxShade(c | 0xFF000000u, k));
-  };
-  if (d->props.contains("horseArmor")) {   // a body plate, a skirt, the crupper, the neck and the chanfron, a girth band
-    plate(-0.34f, -0.08f, -0.16f, 0.36f, 0.16f, 0.16f);
-    plate(-0.36f, -0.24f, -0.18f, 0.38f, -0.06f, 0.18f, 0.9f);
-    plate(0.28f, -0.04f, -0.12f, 0.48f, 0.16f, 0.12f, 0.92f);
-    plate(-0.2f, 0.1f, -0.1f, 0.02f, 0.34f, 0.1f);
-    plate(-0.44f, 0.18f, -0.11f, -0.16f, 0.36f, 0.11f, 0.95f);
-    plate(-0.08f, -0.02f, -0.2f, 0.1f, 0.04f, 0.2f, 0.8f);
-    out.depth = 0.2f;
-  } else {   // a coat, a cap over the head, a strap and a short tail guard
-    plate(-0.26f, -0.12f, -0.12f, 0.22f, 0.14f, 0.12f);
-    plate(-0.44f, 0.0f, -0.13f, -0.2f, 0.22f, 0.13f, 0.95f);
-    plate(-0.06f, -0.02f, -0.16f, 0.1f, 0.05f, 0.16f, 0.8f);
-    plate(0.18f, -0.02f, -0.04f, 0.4f, 0.1f, 0.04f, 0.9f);
-    out.depth = 0.16f;
+  const vec3 Y(0, 1, 0);
+  if (d->props.contains("horseArmor")) {   // the body's plate and its skirt, the crupper, a girth band, the neck's plate, the chanfron
+    Arch body; body.A = 2.05f; body.n = 7; body.skirt = 0.5f; body.flare = 0.12f;
+    sweep(S, archProfile(body), vec3(-0.3f, -0.06f, 0), vec3(0.34f, -0.06f, 0), Y, 0.19f, 0.2f, 0.03f, main);
+    Arch rump; rump.A = 1.9f; rump.n = 6;
+    sweep(S, archProfile(rump), vec3(0.34f, -0.06f, 0), vec3(0.47f, -0.13f, 0), Y + vec3(0.3f, 0, 0), 0.2f, 0.13f, 0.03f, voxShade(main, 0.94f));
+    Arch band; band.A = 2.2f; band.n = 7;
+    sweep(S, archProfile(band), vec3(0.0f, -0.06f, 0), vec3(0.07f, -0.06f, 0), Y, 0.218f, 0.218f, 0.035f, trim);
+    Arch neck; neck.A = 1.75f; neck.n = 5;
+    sweep(S, archProfile(neck), vec3(-0.24f, 0.04f, 0), vec3(-0.34f, 0.27f, 0), vec3(0.9f, 0.4f, 0), 0.12f, 0.09f, 0.025f, voxShade(main, 0.96f));
+    // (the chanfron down the face from the poll, where the neck's plate ends, to the nose)
+    Arch face; face.A = 1.45f; face.n = 4;
+    sweep(S, archProfile(face), vec3(-0.31f, 0.27f, 0), vec3(-0.5f, 0.18f, 0), vec3(-0.43f, 0.9f, 0), 0.095f, 0.07f, 0.02f, voxShade(main, 1.05f));
+    sweep(S, archProfile(Arch{0.3f, 2, 0, 0}), vec3(-0.31f, 0.275f, 0), vec3(-0.49f, 0.19f, 0), vec3(-0.43f, 0.9f, 0), 0.108f, 0.08f, 0.015f, trim);   // (its ridge)
+    out.depth = 0.24f;
+  } else {   // a coat over the back, a strap round it, a cap over the head, a short guard down the tail
+    Arch coat; coat.A = 2.0f; coat.n = 7; coat.skirt = 0.3f; coat.flare = 0.08f;
+    sweep(S, archProfile(coat), vec3(-0.26f, -0.05f, 0), vec3(0.22f, -0.05f, 0), Y, 0.15f, 0.14f, 0.025f, main);
+    Arch band; band.A = 2.25f; band.n = 7;
+    sweep(S, archProfile(band), vec3(-0.04f, -0.05f, 0), vec3(0.04f, -0.05f, 0), Y, 0.168f, 0.166f, 0.03f, trim);
+    Arch cap; cap.A = 1.7f; cap.n = 5;
+    sweep(S, archProfile(cap), vec3(-0.22f, 0.08f, 0), vec3(-0.44f, 0.05f, 0), Y, 0.1f, 0.08f, 0.022f, voxShade(main, 1.04f));
+    Arch tail; tail.A = 2.2f; tail.n = 5;
+    sweep(S, archProfile(tail), vec3(0.22f, 0.0f, 0), vec3(0.42f, 0.07f, 0), Y, 0.05f, 0.032f, 0.015f, voxShade(main, 0.92f));
+    out.depth = 0.17f;
   }
   S.finish(out, 1.f / 2048);
   return !out.data.verts.empty();
