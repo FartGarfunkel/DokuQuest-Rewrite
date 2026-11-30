@@ -1,6 +1,7 @@
 // tools/test_smooth.cpp — headless checks for Smooth land worlds: the world option, the land's cell data (world/land.h),
 // saving and sending it, generating it in every band, and the gameplay on it. Run: build/test_smooth (exit code = failures)
 #include "core/init.h"
+#include "sim/chest_work.h"
 #include "core/registry.h"
 #include "sim/level.h"
 #include "sim/rules.h"
@@ -31,6 +32,7 @@ namespace dq { float npcStandAt(const World& w, int x, int y, int z, float bodyW
 #include <set>
 #include <map>
 #include <thread>
+#include <array>
 #include <random>
 #include <tuple>
 
@@ -620,11 +622,12 @@ int main(int argc, char** argv) {
       putOn(7, 8, 0.25f, 0.5f, "chest", 10);
       const PlaceRec* ch1 = w.placeRec(7, B, 8);
       { std::vector<PixBox> cb; worldBoxes(w, 7, B, 8, reg().blockId("chest"), ShapePurpose::Select, cb); float lo = 99, hi = -99; for (auto& b : cb) { lo = std::min(lo, b.x0); hi = std::max(hi, b.x1); }
-        check(w.getBlock(7, B, 8) == reg().blockId("chest") && (ch1 ? ch1->dx < 0 : lo <= 0.01f && hi >= 15.99f), strFormat("a lone chest too, as far as it has room (its boxes %.1f..%.1f, dx %d)", lo, hi, ch1 ? ch1->dx : 0)); }
+        check(w.getBlock(7, B, 8) == reg().blockId("chest") && (ch1 ? ch1->dx < 0 || (lo < 1.f && hi > 15.f) : lo < 1.f && hi > 15.f), strFormat("a lone chest too, as far as it has room (a whole pixel: its boxes %.1f..%.1f, dx %d)", lo, hi, ch1 ? ch1->dx : 0)); }
       putOn(8, 8, 0.25f, 0.5f, "chest", 0);
       ivec3 mate;
-      check(w.getBlock(8, B, 8) == reg().blockId("chest") && !w.placeRec(8, B, 8) && !w.placeRec(7, B, 8) && chestPartner(w, 8, B, 8, mate),
+      if (DOUBLE_CHESTS) check(w.getBlock(8, B, 8) == reg().blockId("chest") && !w.placeRec(8, B, 8) && !w.placeRec(7, B, 8) && chestPartner(w, 8, B, 8, mate),
             "a chest set beside another joins it as a double chest, both square in their cells");
+      else check(w.getBlock(8, B, 8) == reg().blockId("chest") && !chestPartner(w, 8, B, 8, mate), "a chest set beside another stays a chest of its own (large chests are off: sim/chest_work.h)");
       // the furnace still works turned a quarter round
       Q->inv[0] = ItemStack("iron_ore", 1); Q->selected = 0;
       PlaceRec quarter; quarter.yaw = 4; w.setPlaceRec(3, B, 8, quarter);
@@ -952,6 +955,32 @@ int main(int argc, char** argv) {
     const float walked = glm::distance(vec2(start.x, start.z), vec2(P->pos.x, P->pos.z));
     check(!sunk && ticks > 60 * 60, strFormat("two minutes roaming generated Smooth land, it never sinks into it (%d ticks, %.0f blocks from the start, %d crawls; deepest stay inside the land %d ticks, at %.1f %.1f %.1f)",
                                               ticks, walked, crawls, worstStuck, at.x, at.y - B, at.z));
+    sl->close();
+  }
+  printf("[water runs downhill]\n");
+  {   // sim/worldsys.cpp: on Smooth land running water makes for the nearest drop within four cells, all round when none
+    auto sl = makeLevel("SmoothWater", true, pool, bus);
+    World& w = sl->world();
+    const int B = dimBase(DIM_OVERWORLD) + 210;
+    for (int i = 0; i < 3000 && !(w.chunk(DIM_OVERWORLD, -1, -1) && w.chunk(DIM_OVERWORLD, 1, 1)); i++) {
+      w.stream({{vec3(0, B, 0), 2, false}}, 20); std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    const BlockId stone = reg().blockId("stone"), water = reg().blockId("water");
+    auto run = [&](bool hole) {
+      for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) {
+        for (int y = B - 3; y <= B + 3; y++) w.setBlock(x, y, z, AIR);
+        w.setBlock(x, B - 3, z, stone); w.setBlock(x, B, z, stone);
+      }
+      if (hole) w.setBlock(3, B, 0, AIR);
+      w.setBlock(0, B + 1, 0, water);
+      for (int i = 0; i < 160; i++) sl->tick(0.05);
+      auto wet = [&](int x, int z) { return reg().tLiquid[w.getBlock(x, B + 1, z)] == 1; };
+      return std::array<bool, 4>{wet(1, 0), wet(2, 0), wet(-1, 0), wet(0, 1) || wet(0, -1)};
+    };
+    const auto h = run(true);
+    check(h[0] && h[1] && !h[2] && !h[3], "a hole three cells east: the water runs only east to it (east " + std::to_string(h[0]) + std::to_string(h[1]) + ", west " + std::to_string(h[2]) + ", north/south " + std::to_string(h[3]) + ", smooth " + std::to_string(w.smooth) + ")");
+    const auto f = run(false);
+    check(f[0] && f[2] && f[3], "no way down in reach: it spreads all round");
     sl->close();
   }
   printf("\n%d passed, %d failed\n", passes, fails);

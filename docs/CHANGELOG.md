@@ -56,6 +56,8 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - The Master volume now turns the music down too.
 - Deep in the caves the far end of a tunnel fades into darkness instead of the day's sky-coloured haze.
 - Townsfolk walk up the slopes of Smooth land instead of hopping up them.
+- On Smooth land running water makes for the way down: it runs toward the nearest drop as a stream down a slope
+  instead of fanning out in wide steps over it.
 
 **Characters:**
 - A new low-poly look for players, villagers and ghouls: a shaped body in big clean planes, painted from your

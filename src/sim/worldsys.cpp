@@ -247,7 +247,38 @@ public:
     BlockId below = w.getBlockPhys(x, y - 1, z);
     if (!R.tSolid[below] && !R.tLiquid[below] && below != AIR) return;
     int next = lvl + 1;
-    for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (canFlowInto(w, x + dx, y, z + dz, kind, next)) flowInto(w, x + dx, y, z + dz, kind, (u8)next);
+    // on Smooth land running water makes for the way down: only toward the nearest drop within four cells (two for lava),
+    // as a stream runs down a slope; all round only when there's none in reach (it fanned out over every slope in wide
+    // steps). The blocky worlds spread as the original does
+    bool toward[4] = {true, true, true, true};
+    if (w.smooth) {
+      int dist[4], best = 99;
+      for (int i = 0; i < 4; i++) {
+        dist[i] = 99;
+        // (a way already running with it still counts: the way down it found stays the way it goes)
+        if (!canFlowInto(w, x + D4[i][0], y, z + D4[i][1], kind, next) && R.tLiquid[w.getBlockPhys(x + D4[i][0], y, z + D4[i][1])] != kind) continue;
+        dist[i] = dropDistance(w, x + D4[i][0], y, z + D4[i][1], kind, i, 1, kind == 1 ? 4 : 2);
+        best = std::min(best, dist[i]);
+      }
+      if (best < 99) for (int i = 0; i < 4; i++) toward[i] = dist[i] == best;
+    }
+    for (int i = 0; i < 4; i++) if (toward[i] && canFlowInto(w, x + D4[i][0], y, z + D4[i][1], kind, next)) flowInto(w, x + D4[i][0], y, z + D4[i][1], kind, (u8)next);
+  }
+  static constexpr int D4[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};   // (i ^ 1: the way back)
+  // how many cells on (along open cells, never back the way it came) to where it can fall: d at a cell open below, 99 none
+  int dropDistance(World& w, int x, int y, int z, int kind, int from, int d, int maxD) {
+    const Registry& R = reg();
+    if (inWorldY(y - 1) && !landFloorAt(y) && (canFlowInto(w, x, y - 1, z, kind, 0) || R.tLiquid[w.getBlockPhys(x, y - 1, z)] == kind)) return d;
+    if (d >= maxD) return 99;
+    int best = 99;
+    for (int i = 0; i < 4; i++) {
+      if (i == (from ^ 1)) continue;
+      const int nx = x + D4[i][0], nz = z + D4[i][1];
+      if (!canFlowInto(w, nx, y, nz, kind, 7) && R.tLiquid[w.getBlockPhys(nx, y, nz)] != kind) continue;
+      best = std::min(best, dropDistance(w, nx, y, nz, kind, i, d + 1, maxD));
+      if (best == d + 1) break;
+    }
+    return best;
   }
   void tick(World& w, double dt) override {
     acc += dt;
