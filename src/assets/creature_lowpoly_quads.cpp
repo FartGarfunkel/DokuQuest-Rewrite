@@ -69,22 +69,30 @@ void ruffMane(Part& P) {
   }
 }
 // an axolotl's gill: three fronds fanning out from its root, each with barbs along it
+// an axolotl's gills: three feathery stalks a side growing out from behind its head and sweeping back (the crown gill the
+// top pair, a side gill the other two), each tapering, short filaments along it in its own colour, a little lighter (fanned
+// out flat to the sides and above, its fronds had looked like coral, edge on like floating triangles)
 void featherGill(Part& P) {
   const vec3 n = glm::max(P.mx - P.mn, vec3(1e-3f));
-  const u32 col = P.mean(), dark = shadeCol(col, 0.86f);
-  const float z = (P.mn.z + P.mx.z) * 0.5f;
-  // the root: the box's point nearest its pivot; the tips: along the far side (the top for the crown gill, outward for a side one)
+  const u32 col = P.mean(), fil = shadeCol(col, 1.1f);
+  const float z = P.mn.z;   // (the root: at the head's back, where the box stands)
   const bool top = n.x > n.y * 1.5f;
-  const vec3 root = top ? vec3(0, P.mn.y + 0.3f, z) : vec3(std::fabs(P.mn.x) < std::fabs(P.mx.x) ? P.mn.x + 0.3f : P.mx.x - 0.3f, P.mn.y + n.y * 0.4f, z);
-  std::vector<vec3> tips;
-  if (top) tips = {{P.mn.x + 0.4f, P.mx.y - 0.4f, z}, {0, P.mx.y, z}, {P.mx.x - 0.4f, P.mx.y - 0.4f, z}};
-  else { const float fx = std::fabs(P.mn.x) > std::fabs(P.mx.x) ? P.mn.x : P.mx.x; tips = {{fx, P.mx.y - 0.2f, z}, {fx, P.mn.y + n.y * 0.55f, z}, {fx * 0.85f, P.mn.y + 0.1f, z}}; }
-  for (const vec3& t : tips) {
-    const vec3 d = t - root, w = glm::normalize(vec3(-d.y, d.x, 0) + vec3(0, 0, 1e-4f));
-    P.tube({{root, vec3(0, 0, 1), 0.32f, 0.16f, col}, {root + d * 0.55f, vec3(0, 0, 1), 0.24f, 0.13f, col}, {t, vec3(0, 0, 1), 0.06f, 0.06f, col}}, 4, false, true);
-    for (int b = 0; b < 3; b++) {   // barbs, alternate sides
-      const vec3 at = root + d * (0.35f + 0.22f * b), side = w * ((b & 1) ? 1.f : -1.f);
-      P.tube({{at, vec3(0, 0, 1), 0.12f, 0.08f, dark}, {at + side * 0.55f + d * 0.08f, vec3(0, 0, 1), 0.03f, 0.03f, dark}}, 4, false, true);
+  std::vector<std::pair<vec3, vec3>> stalks;   // root, tip
+  if (top) for (float s : {-1.f, 1.f}) stalks.push_back({vec3(s * n.x * 0.28f, P.mn.y + 0.2f, z), vec3(s * (n.x * 0.5f + 0.5f), P.mx.y, z + 2.4f)});
+  else {
+    const float out = std::fabs(P.mn.x) > std::fabs(P.mx.x) ? -1.f : 1.f, rx = out > 0 ? P.mn.x + 0.25f : P.mx.x - 0.25f;
+    stalks.push_back({vec3(rx, P.mn.y + n.y * 0.62f, z), vec3(rx + out * (n.x + 0.4f), P.mn.y + n.y * 0.8f, z + 2.3f)});
+    stalks.push_back({vec3(rx, P.mn.y + n.y * 0.25f, z), vec3(rx + out * (n.x + 0.2f), P.mn.y + n.y * 0.05f, z + 2.2f)});
+  }
+  for (const auto& [root, tip] : stalks) {
+    const vec3 d = tip - root, up(0, 1, 0), side = glm::normalize(glm::cross(d, up) + vec3(1e-4f, 0, 0));
+    P.tube({{root, side, 0.42f, 0.32f, col}, {root + d * 0.5f, side, 0.32f, 0.25f, col}, {tip, side, 0.12f, 0.1f, col}}, 5, false, true);
+    for (int k = 0; k < 5; k++) {   // filaments, both ways along the stalk's outer two thirds: its feathery fringe
+      const vec3 at = root + d * (0.3f + 0.15f * k);
+      for (float sg : {-1.f, 1.f}) {
+        const vec3 f = at + (side * sg * 0.8f + glm::normalize(d) * 0.35f) * (1.f - 0.12f * k);
+        P.tube({{at, side, 0.14f, 0.1f, fil}, {f, side, 0.05f, 0.04f, fil}}, 3, false, true);
+      }
     }
   }
 }
@@ -112,7 +120,7 @@ void shapeQuad(Build& B, const QuadStyle& S) {
       }
     }
     else if (r.role == "qshin") { if (Part* P = B.part(r.name)) lowerLeg(*P, S.leg, 0); }
-    else if (r.role == "ear" || r.name == "earL" || r.name == "earR") { if (Part* P = B.part(r.name)) generic(*P, {S.earBev, 0.8f, S.earTip}); }
+    else if (r.role == "ear" || r.name == "earL" || r.name == "earR") { if (Part* P = B.part(r.name)) ear(*P, {S.earBev, 0.8f, S.earTip}); }
     else if (r.name == "tail") {
       Part* P = B.part(r.name);
       if (!P) continue;
@@ -178,8 +186,9 @@ void bigCat(Build& B) { shapeQuad(B, feline(true)); }
 void snowLeopard(Build& B) { QuadStyle s = feline(true); s.tail = Tail::Bushy; shapeQuad(B, s); }
 void bears(Build& B) { shapeQuad(B, bear()); }
 void horse(Build& B) { shapeQuad(B, hoofed(1, 0.9f)); }
-void deer(Build& B) { QuadStyle s = hoofed(0.95f, 0.85f); s.body.bev = 0.3f; s.tail = Tail::Stub; s.earTip = 0.32f; shapeQuad(B, s); }
-void goat(Build& B) { QuadStyle s = hoofed(1, 0.88f); s.tail = Tail::Thin; s.tailTip = 0.5f; s.earTip = 0.32f; shapeQuad(B, s); }
+// (a deer's and a goat's head narrowing to a muzzle: square to the nose, their faces had looked flat)
+void deer(Build& B) { QuadStyle s = hoofed(0.95f, 0.8f); s.head.front = 0.58f; s.head.taper = 0.58f; s.head.drop = 0.3f; s.body.bev = 0.3f; s.tail = Tail::Stub; s.earTip = 0.32f; shapeQuad(B, s); }
+void goat(Build& B) { QuadStyle s = hoofed(1, 0.82f); s.head.front = 0.62f; s.head.taper = 0.55f; s.head.drop = 0.28f; s.tail = Tail::Thin; s.tailTip = 0.5f; s.earTip = 0.32f; shapeQuad(B, s); }
 void llama(Build& B) { QuadStyle s = hoofed(1, 0.9f); s.body.bev = 0.3f; s.body.puff = 0.35f; s.tail = Tail::Thin; s.tailTip = 0.6f; shapeQuad(B, s); }
 void camel(Build& B) { QuadStyle s = hoofed(1, 0.88f); s.leg.kind = Foot::Pad; s.leg.foot = 0.95f; s.leg.ankle = 0.62f; s.tail = Tail::Hair; shapeQuad(B, s); }
 void bison(Build& B) {
@@ -194,7 +203,7 @@ void elephant(Build& B) {
   shapeQuad(B, s);
 }
 void boar(Build& B) { QuadStyle s = hoofed(1, 0.9f); s.body.chest = 0.92f; s.body.rump = 0.78f; s.body.bev = 0.3f; s.tail = Tail::Thin; s.tailTip = 0.45f; shapeQuad(B, s); }
-void rabbit(Build& B) { shapeQuad(B, small(0.45f, Tail::Stub)); }
+void rabbit(Build& B) { QuadStyle s = small(0.45f, Tail::Stub); s.head.front = 0.72f; s.head.muzzle = 0.85f; s.head.taper = 0.45f; s.head.drop = 0.15f; shapeQuad(B, s); }   // (its eyes and nose: tools/port/face_details.py)
 void mouse(Build& B) { QuadStyle s = small(0.8f, Tail::Thin); s.head.front = 0.7f; s.head.muzzle = 0.75f; s.tailTip = 0.35f; s.leg.kind = Foot::Plain; s.earBev = 0.35f; shapeQuad(B, s); }
 void raccoon(Build& B) { QuadStyle s = small(0.45f, Tail::Bushy); s.body.bev = 0.33f; shapeQuad(B, s); }
 // a kangaroo (its own rig, tools/port/kangaroo_rig.py): stood up, the body a pear over big haunches tapering to the knee,
@@ -265,7 +274,7 @@ void quadSpecies(std::vector<Species>& out) {
   out.push_back({"raccoon", 1550, raccoon, false, 1.35f, 0.8f, "quad"});
   out.push_back({"kangaroo", 1800, kangaroo, false, 0, 0, "quad", kangarooBaby});   // (a joey: its own proportions, its tail on the ground)
   out.push_back({"armadillo", 1550, armadillo, false, 1.35f, 0.8f, "quad"});
-  out.push_back({"axolotl", 1550, axolotl, true, 1.35f, 0.8f, "quad"});
+  out.push_back({"axolotl", 1900, axolotl, true, 1.35f, 0.8f, "quad"});   // (its six feathery gills)
   out.push_back({"crocodile", 1550, crocodile, false, 1.3f, 0.8f, "quad"});
   out.push_back({"flying_pig", 1400, shapePig, false, 1.35f, 0.75f, "quad"});
   out.push_back({"phyg", 1400, shapePig, false, 1.35f, 0.75f, "quad"});

@@ -22,6 +22,9 @@ struct Gen {
   bool openFront = false;   // no end over its front (a hood)
 };
 void generic(Part& P, const Gen& g = Gen());
+// an ear: shaped as generic, its root reaching down into the head it stands on (the head is rounded under it: an ear left
+// on the old square head's top floated over it)
+void ear(Part& P, const Gen& g = Gen());
 void decal(Part& P);   // a thin piece: a flat rounded slab in its colour (an eye, a blaze, a patch of mud)
 
 // a barrel of a body along z: chest (its front end) and rump scaled down, the belly hanging lower in the middle, the back
@@ -29,7 +32,9 @@ void decal(Part& P);   // a thin piece: a flat rounded slab in its colour (an ey
 struct BodyStyle { float bev = 0.26f, round = 0.8f, chest = 0.84f, rump = 0.8f, belly = 0.3f, puff = 0.3f, wTop = 1, wBot = 0.94f, rumpDome = 0.5f; };
 void body(Part& P, const BodyStyle& s);
 // a head along z, its face (the front) a clean plane for its picture, narrower toward the neck
-struct HeadStyle { float bev = 0.16f, front = 0.97f, back = 0.88f, jowl = 1.0f, muzzle = 1.0f; };
+// taper: how far back from the front the head narrows to its front (a muzzle: a deer's half its head); drop: the front let
+// down that much of the head's height (the forehead sloping down to the nose)
+struct HeadStyle { float bev = 0.16f, front = 0.97f, back = 0.88f, jowl = 1.0f, muzzle = 1.0f, taper = 0.15f, drop = 0.f; };
 void head(Part& P, const HeadStyle& s);
 
 // legs: a thigh grows out of the body (rise px up into it, wider front to back there, tucked in at the sides), narrows to

@@ -340,6 +340,13 @@ class Kit:
         self.add('patch', pname, (ex, ey, z0), (-1.3, -1.1, -0.35, 1.3, 1.1, 0.05), 'black_wool')
         self.add('strap', pname, (0, ey + 0.6, 0), (x0 - 0.2, -0.3, z0 - 0.25, x1 + 0.2, 0.3, z1 + 0.2), 'black_wool', rest=(0, 0, side * 0.25))
 
+    def scar(self, pname='head', side=1):
+        """An old wound across one eye: a thin pale line down the face, slanting (an animal's, where a person wears a patch)."""
+        if not has(self.m, pname): return
+        x0, y0, z0, x1, y1, z1 = P(self.m, pname)['box']
+        ex = (x1 if side > 0 else x0) * 0.45; ey = y0 + (y1 - y0) * 0.62
+        self.add('scar', pname, (ex, ey, z0), (-0.18, -1.4, -0.12, 0.18, 1.4, 0.04), 'pink_wool', rest=(0, 0, side * 0.45))
+
     def beard(self, tex, pname='head', h=3.0):
         if not has(self.m, pname): return
         x0, y0, z0, x1, y1, z1 = P(self.m, pname)['box']
@@ -768,7 +775,7 @@ def catalogue():
     look('wolf', 'pug', 'a pug', 0.4, village=True, tint={'mix': [0.86, 0.68, 0.45, 0.65]}, edit=pug,
          build=lambda k, m, r: k.add('mask', 'head', (0, 0, P(m, 'head')['box'][2]), (-2.6, -2.6, -0.3, 2.6, 1.6, 0.05), 'black_wool'))
     look('wolf', 'leader', 'a pack leader', 0.25, lands=COLD + WOODS, scale=1.15, tint={'sat': 0.6, 'val': 0.75},
-         build=lambda k, m, r: (k.eyepatch(), k.add('ruff', 'body', (0, 0.5, -3), (-4.6, -4.2, -4.0, 4.6, 4.2, 4.0), 'gray_wool')))
+         build=lambda k, m, r: (k.scar(), k.add('ruff', 'body', (0, 0.5, -3), (-4.6, -4.2, -4.0, 4.6, 4.2, 4.0), 'gray_wool')))
 
     # ===== the wild =====
     def feathered(k, m, r):   # the long hair over a draft horse's hooves, its mane's colour (white wool read as leg wraps)
@@ -794,24 +801,24 @@ def catalogue():
     look('deer', 'fawnspot', 'a dappled deer', 1.0, pattern=pat_spots(WHITE, n=9, r=1.4), lands=['forest', 'birch_forest'])
     look('deer', 'mossantler', 'a moss-antlered deer', 0.5, lands=WOODS, build=lambda k, m, r: (k.antlers('spruce_log_side'), k.lumps(spots_on(m, [('head', 'top', 1)], r), 'moss_block', size=(1.4, 1.2))))
     look('boar', 'tusker', 'an old tusker', 0.8, scale=1.1, build=lambda k, m, r: (k.horns_long('bone_block_side', reach=2.2, up=2.0), k.crest('brown_wool', pname='body', h=2.2, n=5)))
-    look('boar', 'scarred', 'a scarred boar', 1.0, build=lambda k, m, r: (k.eyepatch(), k.arrows(spots_on(m, [('body', 'left', 1), ('body', 'top', 1)], r))), drops=[['arrow', 1, 2, 0.6]])
+    look('boar', 'scarred', 'a scarred boar', 1.0, build=lambda k, m, r: (k.scar(), k.arrows(spots_on(m, [('body', 'left', 1), ('body', 'top', 1)], r))), drops=[['arrow', 1, 2, 0.6]])
     look('brown_bear', 'honeypaw', 'a honey-pawed bear', 0.8, lands=['forest', 'plains', 'birch_forest'], build=lambda k, m, r: (k.lumps(spots_on(m, [('legFR', 'front', 1), ('head', 'front', 1)], r), 'honeycomb_block', size=(1.4, 1.2), thick=0.5),
                                                                                                                          k.add('bee', 'head', (2, P(m, 'head')['box'][4] + 2, 0), (-0.5, -0.4, -0.6, 0.5, 0.4, 0.6), 'yellow_wool')),
          drops=[['honeycomb', 1, 2, 0.6]])
     look('brown_bear', 'black', 'a black bear', 1.0, tint={'sat': 0.3, 'val': 0.4})
     look('brown_bear', 'cinnamon', 'a cinnamon bear', 0.8, tint={'hue': 8, 'sat': 1.5, 'val': 1.25})
-    look('polar_bear', 'scarred', 'a scarred polar bear', 0.8, build=lambda k, m, r: k.eyepatch())
+    look('polar_bear', 'scarred', 'a scarred polar bear', 0.8, build=lambda k, m, r: k.scar())
     look('polar_bear', 'snowcap', 'a snow-dusted polar bear', 1.0, build=lambda k, m, r: k.lumps(spots_on(m, [('body', 'top', 3), ('head', 'top', 1)], r), 'snow', size=(2.6, 2.0), thick=0.7))
     look('panda', 'brown', 'a brown panda', 0.6, tint={'hue': 25, 'sat': 2.5, 'val': 1.4, 'mix': [0.45, 0.3, 0.2, 0.25]})
     look('panda', 'bamboo', 'a bamboo-chewing panda', 1.0, held='bamboo', drops=[['bamboo', 1, 2, 0.6]])
     for c, lbl, t, pat in (('calico', 'a calico cat', None, [pat_patches(GINGER, 0.35), pat_patches(BLACK, 0.25, 5)]), ('ginger', 'a ginger cat', {'hue': 15, 'sat': 2.5, 'val': 1.2}, None),
                            ('siamese', 'a siamese cat', {'sat': 0.25, 'val': 1.35}, None), ('tuxedo', 'a tuxedo cat', {'sat': 0, 'val': 0.25}, pat_low(WHITE, 0.4))):
         look('cat', c, lbl, 1.0, tint=t, pattern=pat, village=True)
-    look('cat', 'shipcat', "a ship's cat", 0.5, lands=COAST, build=lambda k, m, r: (k.ring_z('red_wool', 'head', 0.8, 1.0, pad=0.3), k.eyepatch()))
+    look('cat', 'shipcat', "a ship's cat", 0.5, lands=COAST, build=lambda k, m, r: k.ring_z('red_wool', 'head', 0.8, 1.0, pad=0.3))   # (a collar; animals wear no eyepatches)
     look('ocelot', 'jungle', 'a dark ocelot', 1.0, tint={'val': 0.7, 'sat': 1.2})
     look('lion', 'darkmane', 'a dark-maned lion', 0.8, build=lambda k, m, r: k.mane('brown_wool', pad=1.6, frac=0.38))
     look('lion', 'white', 'a white lion', 0.2, tint={'sat': 0.15, 'val': 1.3})
-    look('lioness', 'scarred', 'a scarred lioness', 1.0, build=lambda k, m, r: k.eyepatch())
+    look('lioness', 'scarred', 'a scarred lioness', 1.0, build=lambda k, m, r: k.scar())
     look('tiger', 'white', 'a white tiger', 0.25, tint={'sat': 0.05, 'val': 1.35})
     look('tiger', 'golden', 'a golden tiger', 0.3, tint={'hue': 15, 'sat': 0.6, 'val': 1.3})
     look('panther', 'jaguar', 'a jaguar', 1.0, tint={'hue': 30, 'sat': 4.0, 'val': 3.0, 'mix': [0.8, 0.55, 0.25, 0.4]}, pattern=pat_spots(BLACK, n=10, r=1.6))

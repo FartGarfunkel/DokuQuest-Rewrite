@@ -47,7 +47,17 @@ void decal(Part& P) {
   P.tube({{c - A * h, W, n[u] * 0.5f, n[v] * 0.5f, col}, {c + A * h, W, n[u] * 0.5f, n[v] * 0.5f, col}}, 8, true, true);
 }
 
-void generic(Part& P, const Gen& g) {
+static Loft genericLoft(const Part& P, const Gen& g, int* axisOut = nullptr, bool* farOut = nullptr);
+void generic(Part& P, const Gen& g) { P.loft(genericLoft(P, g)); }
+void ear(Part& P, const Gen& g) {
+  int a = 1; bool far = true;
+  Loft L = genericLoft(P, g, &a, &far);
+  const float n = std::max(P.mx[a] - P.mn[a], 1e-3f), sink = std::max(1.f, 0.3f * n);
+  L.ownBox = true; L.mn = P.mn; L.mx = P.mx;
+  if (far) L.mn[a] -= sink; else L.mx[a] += sink;   // (the root, down into the head)
+  P.loft(L);
+}
+static Loft genericLoft(const Part& P, const Gen& g, int* axisOut, bool* farOut) {
   const vec3 n = glm::max(P.mx - P.mn, vec3(1e-3f));
   int a = g.axis;
   if (a < 0) {   // its longest side (near ties: upright, then front to back)
@@ -75,7 +85,9 @@ void generic(Part& P, const Gen& g) {
     if (n[a] >= 2) L.dome[0] = L.dome[1] = std::min(0.4f, n[a] * 0.06f);
   }
   if (g.openFront && a == 2) L.cap[0] = false;
-  P.loft(L);
+  if (axisOut) *axisOut = a;
+  if (farOut) *farOut = far;
+  return L;
 }
 
 // ------------------------------------------------------------------ bodies, heads, legs
@@ -91,7 +103,9 @@ void body(Part& P, const BodyStyle& s) {
 void head(Part& P, const HeadStyle& s) {
   const vec3 n = P.mx - P.mn;
   Loft L; L.bevU = L.bevV = clampv(s.bev * std::min(n.x, n.y), 0.4f, 2.f); L.round = 0.7f;
-  L.keys = {{0, s.front * s.muzzle, s.front}, {0.15f, std::max(s.muzzle, 0.98f) , 1}, {0.7f, 1, 1, 0, 0, 1, s.jowl}, {1, s.back, s.back - 0.02f, 0, -0.1f}};
+  const float tp = clampv(s.taper, 0.1f, 0.65f), dv = -s.drop * n.y * 0.5f;
+  L.keys = {{0, s.front * s.muzzle, s.front, 0, dv}, {tp, std::max(s.muzzle, 0.98f), 1}, {std::max(0.7f, tp + 0.05f), 1, 1, 0, 0, 1, s.jowl}, {1, s.back, s.back - 0.02f, 0, -0.1f}};
+  if (tp > 0.2f) L.keys.insert(L.keys.begin() + 1, Key{tp * 0.5f, (s.front * s.muzzle + 1) * 0.5f, (s.front + 1) * 0.5f, 0, dv * 0.45f});   // (a muzzle: narrowing all along it)
   P.loft(L);
 }
 
@@ -229,7 +243,42 @@ void dropDoubles(Build& B) {
   for (const RigPart& p : B.M.parts) if (doubledHorn(B.M, p.name)) B.part(p.name);   // (shaped as nothing: not drawn)
 }
 
+// a ram's horn, the look's three pieces (back, down, forward) as one: a thick ridged horn curling back from the top of the
+// head, round and down past the ear and forward under it, thinning as it goes, built in the first piece's frame (the
+// others stay empty). Shaped as three cones it had looked like three spikes
+static void ramHorns(Build& B) {
+  for (const RigPart& r : B.M.parts) {
+    if (r.name.rfind("v_horn", 0) != 0 || r.parent < 0 || B.M.parts[r.parent].name != "head") continue;
+    int c1 = -1, c2 = -1;
+    for (size_t i = 0; i < B.M.parts.size(); i++) if (B.M.parts[i].parent >= 0 && B.M.parts[B.M.parts[i].parent].name == r.name) c1 = (int)i;
+    for (size_t i = 0; c1 >= 0 && i < B.M.parts.size(); i++) if (B.M.parts[i].parent == c1) c2 = (int)i;
+    if (c1 < 0 || c2 < 0) continue;
+    Part* P[3] = {B.part(r.name), B.part(B.M.parts[c1].name), B.part(B.M.parts[c2].name)};
+    if (!P[0] || !P[1] || !P[2]) continue;
+    // (each piece's frame from the first's: the pieces hang from one another unturned, each at its pivot)
+    const vec3 off[3] = {vec3(0), B.M.parts[c1].pivot * 16.f, (B.M.parts[c1].pivot + B.M.parts[c2].pivot) * 16.f};
+    const float out = std::fabs(P[0]->mx.x) >= std::fabs(P[0]->mn.x) ? 1.f : -1.f;
+    const u32 col = P[0]->mean();
+    std::vector<Ring> rings;
+    const int N = 24;
+    for (int k = 0; k <= N; k++) {
+      const float u = k / (float)N, a = glm::radians(-35.f + 335.f * u), rad = 1.6f + 0.55f * u;
+      const vec3 c(out * (0.4f + 2.7f * u), -1.4f + rad * std::cos(a), 0.9f + rad * std::sin(a));
+      const float w = (1.05f - 0.8f * u) * ((k & 1) ? 0.9f : 1.f);   // (thinning, ridged)
+      rings.push_back({c, vec3(1, 0, 0), w, w * 0.85f, (k & 1) ? shadeCol(col, 0.9f) : col});
+    }
+    // a third of the curl in each piece, the rings where they meet shared (one horn, no seam)
+    for (int sgm = 0; sgm < 3; sgm++) {
+      std::vector<Ring> part;
+      const u32 own = P[sgm]->mean();   // (each piece in its own picture's colour)
+      for (int k = sgm * 8; k <= std::min(N, sgm * 8 + 8); k++) { Ring q = rings[k]; q.c -= off[sgm]; q.col = (k & 1) ? shadeCol(own, 0.9f) : own; part.push_back(q); }
+      P[sgm]->tube(part, 6, sgm == 0, sgm == 2);
+    }
+  }
+}
+
 void shapeRest(Build& B) {
+  if (B.M.key.rfind("sheep", 0) == 0) ramHorns(B);
   const float rise = legRise(B.M);
   const LegStyle leg;
   for (size_t i = 0; i < B.M.parts.size(); i++) {
@@ -253,7 +302,7 @@ void shapeRest(Build& B) {
     else if (r.role == "jaw" || n == "jaw") generic(*P, {0.25f, 0.8f, 0.8f, 0.88f, 0, 1, vec2(0), 2});
     else if (starts(n, "hoof")) generic(*P, {0.22f, 0.7f, 1.08f, 0.95f, 0, 1, vec2(0), 1});
     else if (r.role == "tail" || starts(n, "tail")) generic(*P, {0.35f, 0.9f, 0.45f});
-    else if (r.role == "ear" || starts(n, "ear")) generic(*P, {0.3f, 0.8f, 0.32f});
+    else if (r.role == "ear" || starts(n, "ear")) ear(*P, {0.3f, 0.8f, 0.32f});
     else if (startsAny(n, {"hornTip", "horn", "v_horn", "v_lhorn"})) generic(*P, {0.45f, 1, 0.18f});
     else if (startsAny(n, {"antler"})) generic(*P, {0.35f, 1, -1, 0.75f, 0.15f});
     else if (startsAny(n, {"ant", "tine", "v_ant"})) generic(*P, {0.45f, 1, 0.3f});
