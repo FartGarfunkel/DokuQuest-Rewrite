@@ -528,6 +528,19 @@ static void checkArmour(const TileSet& ts) {
   LowPolyBody SK; buildLowPolyBody(bs, bsh, SK);
   const vec2 va = sec(CB, CP_ARMR_D, 15.8f), vb = sectionAt(SK, CP_ARMR_D, 15.8f), ga = sec(GB, CP_LEGR_U, 9), gb = sectionAt(SK, CP_LEGR_U, 9);
   CHECK(va.x > vb.x + 0.5f && va.x < 3.f && ga.x > gb.x + 0.5f && ga.x < 3.f, "on the bones: a vambrace (%.2f round the forearm's %.2f) and a greave (%.2f round %.2f), not a person's sleeve (%.2f)", va.x, vb.x, ga.x, gb.x, aa.x);
+  {   // a chestplate made for a rib cage (no person's waist and hem: it ends at the lowest ribs), close over the cage; a
+      // pauldron capping the shoulder's knob
+    float low = 1e9f;
+    if (auto it = CB.byPart.find("body"); it != CB.byPart.end()) for (auto& v : it->second.md.verts) low = std::min(low, it->second.at(v).y + SK.pivot[CP_BODY].y);
+    vec2 cage(0);   // (the rib cage's width and depth: its ribs from y 16 to 21.5, under the collarbones)
+    { vec2 a(1e9f), b(-1e9f); for (auto& v : SK.base[CP_BODY].md.verts) { const vec3 p = modelPos(SK, CP_BODY, SK.base[CP_BODY], v); if (p.y > 16 && p.y < 21.5f) { a = glm::min(a, vec2(p.x, p.z)); b = glm::max(b, vec2(p.x, p.z)); } } cage = b - a; }
+    const vec2 cp = sec(CB, CP_BODY, 19.5f);
+    CHECK(low > 14.5f && cp.x > cage.x + 0.5f && cp.x < cage.x + 2.5f, "on the bones a chestplate for a rib cage: down to %.2f (the cage's foot), %.2f over the cage's %.2f", low, cp.x, cage.x);
+    const vec2 knob = sectionAt(SK, CP_ARMR_U, 23.2f), pk = sec(CB, CP_ARMR_U, 23.2f), ps = sec(CB, CP_ARMR_U, 20.f);
+    float top = -1e9f; vec2 topXZ(0);
+    if (auto it = CB.byPart.find("armR_u"); it != CB.byPart.end()) for (auto& v : it->second.md.verts) { const vec3 p = it->second.at(v) + SK.pivot[CP_ARMR_U]; if (p.y > top) { top = p.y; topXZ = vec2(p.x, p.z); } }
+    CHECK(pk.x > knob.x + 0.6f && pk.x < knob.x + 2.2f && pk.x > ps.x + 0.8f && top > 24.3f, "a pauldron capping the shoulder's knob (%.2f round its %.2f, %.2f below it, its crown at %.2f)", pk.x, knob.x, ps.x, top);
+  }
   float toeB = 1e9f, toeA = 1e9f, soleA = 1e9f;
   for (auto& v : SK.base[CP_LEGR_D].md.verts) toeB = std::min(toeB, modelPos(SK, CP_LEGR_D, SK.base[CP_LEGR_D], v).z);
   if (auto it = BB.byPart.find("legR_d"); it != BB.byPart.end()) for (auto& v : it->second.md.verts) { vec3 p = it->second.at(v) + SK.pivot[CP_LEGR_D]; toeA = std::min(toeA, p.z); soleA = std::min(soleA, p.y); }
@@ -566,6 +579,29 @@ static void checkArmour(const TileSet& ts) {
   int gold = 0, grey = 0; for (u32 c : colours(mixed)) { const int r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255; if (r > b + 50 && g > b + 25) gold++; else if (std::abs(r - b) < 25) grey++; }
   CHECK(gold > 50 && grey > 50, "a mixed piece shows both its metals (%d gold texels, %d iron)", gold, grey);
   (void)lum;
+}
+
+// an outer layer open down a side (a jacket open at the front) has its edges closed back to the body there, not paper-thin
+static void checkOpenEdges() {
+  printf("open edges of the outer layer\n");
+  SkinImage s = paintDefaultSkin();
+  const auto R = skinRects(16, 32, 8, 12, 4);
+  for (int f = 0; f < 6; f++) for (int y = 0; y < R[f].h; y++) for (int x = 0; x < R[f].w; x++) { u8* p = s.at(R[f].x + x, R[f].y + y); p[0] = 60; p[1] = 70; p[2] = 120; p[3] = 255; }
+  for (int y = 1; y < 12; y++) for (int x = 3; x < 5; x++) s.at(R[5].x + x, R[5].y + y)[3] = 0;   // the front open down its middle
+  LowPolyBody B; buildLowPolyBody(s, BodyShape(), B);
+  const LowPolyMesh& m = B.ovl[CP_BODY];
+  int strips = 0; float tall = 0;
+  for (size_t q = 0; q + 3 < m.md.verts.size(); q += 4) {
+    vec3 c[4]; for (int k = 0; k < 4; k++) c[k] = modelPos(B, CP_BODY, m, m.md.verts[q + k]);
+    vec3 n = glm::cross(c[1] - c[0], c[2] - c[0]) + glm::cross(c[2] - c[0], c[3] - c[0]);
+    if (glm::length(n) < 1e-5f) continue;
+    n = glm::normalize(n);
+    const vec3 mid = (c[0] + c[1] + c[2] + c[3]) * 0.25f;
+    if (std::fabs(n.x) < 0.8f || mid.z > -1.6f || std::fabs(mid.x) > 1.6f) continue;
+    float lo = 1e9f, hi = -1e9f; for (auto& p : c) { lo = std::min(lo, p.y); hi = std::max(hi, p.y); }
+    strips++; tall = std::max(tall, hi - lo);
+  }
+  CHECK(strips >= 2 && tall >= 4.f, "an outer layer open down its front is closed back to the body along the opening (%d edges, the tallest %.2f px)", strips, tall);
 }
 
 // villagers: the body in each one's own painted skin
@@ -724,6 +760,7 @@ int main(int argc, char** argv) {
   checkArm("slim arms", slim);
   checkCreatures();
   checkBones();
+  checkOpenEdges();
   checkVillagers();
   checkHeadPieces();
   checkEyes();
