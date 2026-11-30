@@ -29,7 +29,7 @@ struct ChunkVertex { u32 a = 0, b = 0, c = 0, d = 0, e = 0; };   // e: sun RGB, 
 static_assert(sizeof(ChunkVertex) == 20, "vertex must be 20 bytes");
 namespace Tint { enum : u8 { None = 0, Grass = 1, Foliage = 2, Water = 3, Dust = 4 }; }
 
-namespace Sway { enum : u8 { None = 0, Plant = 1, Leaves = 2, Water = 3, Hang = 4 }; }
+namespace Sway { enum : u8 { None = 0, Plant = 1, Leaves = 2, Water = 3, Hang = 4, Tendril = 96 }; }   // (Tendril + 0..15: a sculk sensor's, by how far up it)
 // Emissive: lit at full brightness; Liquid: water/lava/portal surface; Cutout: alpha-tested; Translucent: blended;
 // NoRelief: no micro-voxel relief (plants, tilted parts); Lava: glows; Flowing: the flow picture scrolls (rivers,
 // waterfalls); TintAll: the whole picture takes the tint (water, dust) instead of only its tint-marked pixels.

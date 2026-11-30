@@ -214,7 +214,7 @@ void Registry::finalize() {
     { const std::string sh = b.str("shape");
       if (sh == "sleeping_bag" || sh == "oak_coffin" || b.key == "sleeping_bag" || b.key == "oak_coffin") b.shapeKind = ShapeKind::Bed; }
     tShape[i] = b.shapeKind; tWlog[i] = b.has("wlog") || b.has("isLeaves"); tSink[i] = b.has("sink"); tTrans[i] = b.has("translucent") || b.key == "ice";   // ice is see-through too (its tile carries the alpha); the JS data only flags the glass family
-    tLMeta[i] = b.has("lightMeta"); tLeaves[i] = b.has("isLeaves");
+    tLMeta[i] = b.has("lightMeta") || b.key == "sculk_sensor"; tLeaves[i] = b.has("isLeaves");   // (a sculk sensor brightens while it hears: metaLight)
     tTerrain[i] = b.has("terrain") && b.solid;
     tOrganic[i] = b.has("organic");
     tCampfire[i] = (u8)b.num("campfireKind");
@@ -255,6 +255,7 @@ u8 Registry::metaLight(BlockId id, u8 meta) const {
   if (lm == "candle") return (meta & 4) ? 3 * n : 0;
   if (lm == "pickle") return (meta & 0x80) ? 3 + 3 * n : 0;
   if (lm == "campfire") return (meta & 8) ? 0 : b.light;
+  if (b.key == "sculk_sensor") return (meta & 15) ? 6 : b.light;   // (it heard something: its signal is up, sim/redstone.cpp vibration)
   if (lm == "cauldron") return (meta & 4) && (meta & 3) ? 13 : 0;   // a cauldron of lava (sim/cave_drips.h)   // camping.js: a fire that's out gives no light
   return b.light;
 }

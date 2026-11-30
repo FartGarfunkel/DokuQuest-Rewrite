@@ -567,6 +567,11 @@ void emitModel(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y
       for (auto& s : more) addShapeBox(c, d, s, o, 1 / 16.f, sk, bl, lift, rf, mat, nullptr);
     }
   }
+  // a sculk sensor's tendrils (what rises over its half-block base) sway of their own, listening: the shader's Tendril
+  static const BlockId sensorId = reg().blockId("sculk_sensor");
+  // (while it hears something, its signal up: they flick, and glow: sim/redstone.cpp vibration)
+  const bool heard = id == sensorId && (meta & 15);
+  std::function<u8(vec3)> tendrilFn = [&](vec3 p) -> u8 { const float up = p.y - y - lift / 16.f; return up > 0.52f ? (u8)(Sway::Tendril + (heard ? 16 : 0) + std::lround(clampv((up - 0.5f) / 0.5f, 0.f, 1.f) * 15)) : (u8)0; };
   thread_local std::vector<ShapeBox> bedHalf;
   const std::vector<ShapeBox>* drawn = boxes;
   if (R.tShape[id] == ShapeKind::Bed) {   // one model, two cells: the same halves collision uses
@@ -580,7 +585,8 @@ void emitModel(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y
     ShapeBox b = b0; if (rf) { rotBox(b, rf); b.only = rotOnly(b0.only, rf); }
     bool topLink = chainTile >= 0 && b.side == chainTile && b.b[4] >= 15.5f;
     if (stretchTop && topLink && !extra) b.b[4] += 8.f;   // the top link reaches an upper underside
-    addShapeBox(c, d, b, o, 1 / 16.f, sk, bl, lift, rf, mat, hang ? &hangFn : nullptr);
+    const bool tendril = id == sensorId && b.b[4] > 8.5f;
+    addShapeBox(c, d, b, o, 1 / 16.f, sk, tendril && heard ? 15.f : bl, lift, rf, tendril && heard ? (u8)(mat | Mat::Emissive) : mat, hang ? &hangFn : tendril ? &tendrilFn : nullptr);
     if (extra && chainTile >= 0 && b.side == chainTile)
       for (float a = 16; a < 16 + extra * 8; a += 16) {   // the rest of it, a block at a time
         ShapeBox s = b; s.b[1] = a; s.b[4] = std::min(16.f + extra * 8, a + 16);

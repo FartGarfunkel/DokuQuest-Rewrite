@@ -401,6 +401,18 @@ vec3 dqWave(float sway, vec3 world) {
   float t = uTime;
   vec2 w = world.xz;
   float gust = 0.6 + 0.4 * sin(t * 0.35 + w.x * 0.02 + w.y * 0.015);
+  if (sway > 95.5) {
+    // a sculk sensor's tendril (render/mesh_shapes.cpp): listening, a slow searching sway of its own, wind or none (in the
+    // deep dark there is none), the tip the most; each sensor its own time
+    // (112 and over: it has just heard something: its tendrils flick, quick and wide)
+    bool heard = sway > 111.5;
+    float k = (sway - (heard ? 112.0 : 96.0)) / 15.0;
+    float ph = floor(world.x) * 1.9 + floor(world.z) * 2.7 + floor(world.y) * 0.6;
+    float f = heard ? 4.2 : 1.0, a = heard ? 2.2 : 1.0;
+    o.x += (sin(t * 1.3 * f + ph) + 0.35 * sin(t * 3.7 * f + ph * 1.7)) * 0.045 * k * a;
+    o.z += (cos(t * 1.1 * f + ph * 0.8) + 0.3 * sin(t * 2.9 * f - ph)) * 0.04 * k * a;
+    return o;
+  }
   if (sway > 79.5) {
     float k = (sway - 80.0) / 15.0;
     o.x += (sin(t * 2.3 + w.x * 0.9 + w.y * 0.4) + 0.5 * sin(t * 4.1 + w.x * 2.3 - w.y * 1.7)) * 0.05 * uWind * gust * k;
@@ -546,7 +558,7 @@ void main() {
   }
 #ifndef DQ_TRANSLUCENT
   vec3 wo = dqWave(sw, world);
-  if (sw > 79.5) {
+  if (sw > 79.5 && sw < 95.5) {
     float fade = smoothstep(uGrassFade.x, uGrassFade.y, length(rel));
     wo *= 1.0 - fade;
     rel.y -= (fract(world.y) + 0.04) * fade;

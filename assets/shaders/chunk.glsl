@@ -56,7 +56,7 @@ void main() {
     tint = textureLod(uTintLut, vec3((cl * 255.0 + 0.5) / 256.0, float(tk - 1u)), 0.0).rgb;
   }
   vec3 wo = waveOffset(sw, world);
-  if (sw > 79.5) {
+  if (sw > 79.5 && sw < 95.5) {   // (a grass blade's tip: not a sculk sensor's tendril)
     // a grass blade's tip: sinks into the ground as you go away from it (gone well before the detail ring)
     float fade = smoothstep(uGrassFade.x, uGrassFade.y, length(rel));
     wo *= 1.0 - fade;
