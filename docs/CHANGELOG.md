@@ -67,7 +67,14 @@ mention Herobrine and every entry ends with "Removed Herobrine."
   the same bones.
 - Pigs, cows, chickens and sheep are shaped like animals instead of boxes: rounded bodies, tapered legs, snouts, horns,
   udders, beaks, combs and a puffy wool coat that comes off when sheared. Their colours, markings, babies and dyed wool
-  are as before. (The rest of the animals follow.)
+  are as before.
+- Every other four-legged animal is shaped too: horses, donkeys, llamas, camels, goats, deer, moose, wolves, foxes, cats,
+  big cats, bears, boars, rabbits and the rest, with their saddles, chests, horse armour, manes, tusks and antlers. Babies
+  have bigger heads and shorter legs. The cow has only its two small horns.
+- Dragons and drakes of every element are shaped: long tapering necks and tails, horned heads with jaws, membrane wings
+  on finger bones, spines and frills of their element, glowing eyes and embers kept.
+- Worn armour is fitted to the shaped body in every material, with dyes and trims, and to the bones on skeletons.
+  Skeletons fall in their bones when they die, still wearing their armour. Strays wear their rags close, with the hood up.
 - How to Play has a new Players & skins section: how skins work, and how to paint eyes, hair, hats and beards so the
   body reads them right.
 - Characters blink with their own eyes, wherever a skin draws them: big eyes, eyes drawn low, eyes on the outer layer.
