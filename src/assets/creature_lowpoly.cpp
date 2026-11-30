@@ -85,7 +85,7 @@ u32 meanColour(const RigPart& rp, const CreaturePics& F) {
 // ------------------------------------------------------------------ the part's picture
 // each face's picture resampled to the face's own size (texel-exact for a 32-a-block picture), clear texels the part's
 // mean (its planes are solid), a dark feature thinner than a texel kept where a picture is shrunk (a pair of eyes)
-static void makeAtlas(PartData& D, const CreaturePics& F, vec3 boxN) {
+static void makeAtlas(PartData& D, const CreaturePics& F, vec3 boxN, float calm = 0) {
   if (D.tex) return;
   Rect rc[6]; int W = 0, H = 0;
   for (int R2 : {4, 2, 1}) {   // texels per model pixel x 2: two (a 32-a-block picture texel for texel), else one, else half
@@ -119,6 +119,7 @@ static void makeAtlas(PartData& D, const CreaturePics& F, vec3 boxN) {
       }
       const bool clear = !c;
       if (!c) c = D.mean;
+      if (calm > 0) c = mixCol(c, D.mean, calm);   // (Build::calm: a busy picture eased toward the part's mean)
       u8* t = T->px.data() + ((size_t)(r.y + j) * T->w + r.x + i) * 4;
       t[0] = (u8)(c & 255); t[1] = (u8)((c >> 8) & 255); t[2] = (u8)((c >> 16) & 255); t[3] = clear && D.sheer ? 0 : 255;
     }
@@ -217,7 +218,7 @@ void Part::loft(const Loft& L) {
   const vec3 bmn = L.ownBox ? L.mn : mn, bmx = L.ownBox ? L.mx : mx;
   const vec3 n = glm::max(bmx - bmn, vec3(1e-3f));
   if (!D.tex) D.sheer = L.sheer;
-  makeAtlas(D, picsOf(B, idx), glm::max(mx - mn, vec3(1e-3f)));
+  makeAtlas(D, picsOf(B, idx), glm::max(mx - mn, vec3(1e-3f)), B.calm);
   const int a = clampv(L.axis, 0, 2), u = a == 0 ? 2 : 0, v = a == 1 ? 2 : 1;
   const vec3 c = (bmn + bmx) * 0.5f, h = n * 0.5f;
   const float bu = std::min(L.bevU, h[u] * 0.9f), bv = std::min(L.bevV, h[v] * 0.9f);
@@ -482,6 +483,7 @@ bool buildLowPolyCreature(const RigModel& M, const std::vector<CreaturePics>& pi
   sp->shape(B);
   finishParts(B, out);
   if (sp->babyHead > 0 && sp->babyLegs > 0) babyTransforms(M, sp->babyHead, sp->babyLegs, out.baby);
+  else if (sp->baby) sp->baby(M, out.baby);   // (a rig of its own kind: the species' own proportions)
   return true;
 }
 
