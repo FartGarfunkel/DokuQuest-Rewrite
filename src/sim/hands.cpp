@@ -66,16 +66,7 @@ bool handsFurnaceUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStac
   const vec3 n = handsNorthLocal(f, hit.point - vec3(at));
   const vec3 c = vec3(at) + vec3(0.5f);
   auto changed = [&] { w.blockEntityChanged(at.x, at.y, at.z); };
-  // the door (the smoker's on its front, the blast furnace's hatch on top): used, it opens or shuts
-  if (kind != "furnace") {
-    const bool open = e->value("door", false);
-    const float* box = kind == "smoker" ? (open ? SMOKER_DOOR_OPEN : SMOKER_DOOR_SHUT) : (open ? BLAST_DOOR_OPEN : BLAST_DOOR_SHUT);
-    if (inBox(n, box)) {
-      (*e)["door"] = !open; changed();
-      sfxAt(lv, open ? "door_close" : "door_open", c);
-      return true;
-    }
-  }
+  // (the smoker's door and the blast furnace's hatch are gone: nothing to open before loading them)
   json& items = (*e)["items"];
   auto slot = [&](int k) { return ItemStack::fromJson(items[k]); };
   auto take = [&](int k) {
@@ -120,7 +111,6 @@ bool handsFurnaceUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStac
     return placed > 0;
   };
   auto takeFirst = [&](const int (&ks)[4]) { for (int k : ks) if (take(k)) return true; return false; };
-  const bool doorOpen = kind == "furnace" || e->value("door", false);
   // the blast furnace's mould: its ingots taken from it
   if (kind == "blast" && inBox(n, BLAST_MOLD)) return held.empty() ? takeFirst(OUT) : false;
   const bool upper = n.y >= (kind == "blast" ? 0.6f : 0.45f);
@@ -130,16 +120,12 @@ bool handsFurnaceUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStac
         if (fuelValue(held.id) <= 0) toast(lv, p, std::string("That won't cook in the ") + (kind == "blast" ? "blast furnace" : kind));
         return false;
       }
-      if (!doorOpen) { toast(lv, p, kind == "blast" ? "Open its hatch first (use it)" : "Open its door first (use it)"); return true; }
       return putCook();
     }
     if (fuelValue(held.id) <= 0) return false;
     return put(1);
   }
-  if (upper) {
-    if (!doorOpen) return false;
-    return takeFirst(OUT) || takeFirst(IN);
-  }
+  if (upper) return takeFirst(OUT) || takeFirst(IN);
   return take(1);
 }
 
