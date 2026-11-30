@@ -143,6 +143,29 @@ int main(int argc, char** argv) {
     check(any, "a full grid on the turned table makes its thing");
   }
 
+  printf("[walking up to a turned table]\n");
+  {   // a table turned a sixteenth of a turn: what's bumped stays in its own cell, so you come up against it cleanly
+    const ivec3 D(12, Y + 1, 12);
+    w.setBlock(D.x, D.y, D.z, table);
+    { PlaceRec r; r.yaw = 1; w.setPlaceRec(D.x, D.y, D.z, r); }
+    P->pos = vec3(D.x + 2.6f, Y + 1, D.z + 0.5f); P->vel = vec3(0); P->yaw = 1.5707963f; P->pitch = 0;   // (looking toward -x, at its side)
+    float worstJump = 0, lastX = P->pos.x, minX = 1e9f;
+    for (int t = 0; t < 90; t++) {
+      PlayerInput in; in.mz = -1; P->move(w, in, 1 / 60.f, MoveOpts{});
+      if (t > 50) worstJump = std::max(worstJump, std::fabs(P->pos.x - lastX));
+      lastX = P->pos.x; minX = std::min(minX, P->pos.x - P->w);
+    }
+    check(minX >= D.x + 1 - 0.02f && P->pos.x - P->w <= D.x + 1 + 0.03f && worstJump < 0.005f && std::fabs(P->pos.y - (Y + 1)) < 0.01f,
+          strFormat("pressing against a turned table's side stops you at its cell, still (%.3f from it, nearest %.3f, moved %.4f a frame, %.3f up)", P->pos.x - P->w - (D.x + 1), minX - (D.x + 1), worstJump, P->pos.y - (Y + 1)));
+    // and along its side, still pressing against it (its corners turned out past its cell had caught you and shoved you)
+    float worstX = 0; const float x0 = P->pos.x;
+    for (int t = 0; t < 96; t++) {   // (back and forth along its side, a few steps each way: never past its ends)
+      PlayerInput in; in.mz = -0.3f; in.mx = (t / 12) % 2 ? -0.35f : 0.35f; P->move(w, in, 1 / 60.f, MoveOpts{});
+      if (std::fabs(P->pos.z - (D.z + 0.5f)) < 0.45f) worstX = std::max(worstX, std::fabs(P->pos.x - x0));
+    }
+    check(worstX < 0.03f && std::fabs(P->pos.y - (Y + 1)) < 0.01f, strFormat("walking along it you slide by smoothly, not shoved off it or up onto it (%.3f off, %.3f up)", worstX, P->pos.y - (Y + 1)));
+  }
+
   printf("\n%d passed, %d failed\n", passes, fails);
   return fails;
 }

@@ -1,6 +1,7 @@
 // world/shapes_compat.cpp — the gameplay code's pixel-box view of the shared block shapes (world/shapes.cpp).
 #include "world/shapes.h"
 #include "world/carve_faces.h"
+#include <algorithm>
 
 namespace dq {
 
@@ -63,7 +64,16 @@ bool worldBoxes(const World& w, int x, int y, int z, BlockId id, int purpose, st
     if (stretch && b.b[4] >= 15.5f) y1 += 8.f;   // the top link reaches an upper underside
     out.push_back({b.b[0] + ox, b.b[1] + oy, b.b[2] + oz, b.b[3] + ox, y1 + oy, b.b[5] + oz});
   }
-  if (const PlaceRec* pr = placed ? w.placeRec(x, y, z) : nullptr) placeRecApply(*pr, out);   // where it sits in its cell (world/placement.h)
+  if (const PlaceRec* pr = placed ? w.placeRec(x, y, z) : nullptr) {
+    placeRecApply(*pr, out);   // where it sits in its cell (world/placement.h)
+    // what's bumped stays in its own cell across: a table turned a sixteenth of a turn has boxes round its turned top
+    // reaching a few pixels into the cells beside it, met only once you were already in its own (walking along one you
+    // caught on it, were shoved and shook: the owner's "glitchy" tables and benches)
+    if (purpose == ShapePurpose::Collide && (pr->yaw || pr->dx || pr->dz)) {
+      for (PixBox& b : out) { b.x0 = std::clamp(b.x0, 0.f, 16.f); b.x1 = std::clamp(b.x1, 0.f, 16.f); b.z0 = std::clamp(b.z0, 0.f, 16.f); b.z1 = std::clamp(b.z1, 0.f, 16.f); }
+      out.erase(std::remove_if(out.begin(), out.end(), [](const PixBox& b) { return b.x1 - b.x0 < 0.05f || b.z1 - b.z0 < 0.05f; }), out.end());
+    }
+  }
   return true;
 }
 bool hasShapeBoxes(BlockId id) { float sb[6]; return reg().tShape[id] || !reg().block(id).str("shape").empty() || stationBounds(id, 0, sb); }
