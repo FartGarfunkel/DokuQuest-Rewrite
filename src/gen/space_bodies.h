@@ -48,6 +48,11 @@ const std::vector<StarSystem>& starSystems();
 const StarSystem* starSystem(const std::string& key);
 const StarSystem* systemOfWorld(const std::string& worldKey);   // a far world's star; null for the home system's
 
+// weather on other worlds (gen/space_systems.cpp): what storms a world has (0 none, 1 dust, 2 snow), and how hard one blows
+// now (0..1) by its own clock: about a third of the ten-minute stretches bring one, building and fading over a minute
+int bodyStormKind(const BodyCard& b);
+float bodyStorm(const BodyCard& b, i32 seed, i64 day, double time, int& kind);
+
 void registerPlanetWorldGen();                // world type "planet" (gen/planet_gen.cpp)
 
 } // namespace dq

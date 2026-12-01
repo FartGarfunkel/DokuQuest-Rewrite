@@ -122,6 +122,16 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       e.zenith = mixc(rgb(0x050308), vec3(body->haze) * 0.55f, dayF); e.horizon = mixc(vec3(body->night) + rgb(0x0a0606), vec3(body->haze), dayF);
       e.fog = mixc(vec3(body->night) * 2.f, vec3(body->haze) * 0.9f, dayF); e.fogStart = 0.5f;
       e.stars = 1.f - dayF * 0.85f; e.minLight = std::max(e.minLight, 0.08f);
+      int sk = 0; float storm = bodyStorm(*body, lv.info.seed, lv.info.day, lv.info.time, sk);   // a dust storm or a blizzard: the air thick with it
+      if (storm > 0.01f) {
+        static float open = 1;   // (eased: under a roof the storm's haze gives way)
+        if (World* w = lv.worldIfOpen(realm)) { const float want = std::clamp(((w->getLight(ifloor(g_cam.x), ifloor(g_cam.y), ifloor(g_cam.z)) >> 4) - 3) / 9.f, 0.f, 1.f); open += (want - open) * 0.05f; }
+        storm *= open;
+        const vec3 sc = sk == 2 ? mixc(vec3(0.12f, 0.13f, 0.16f), vec3(0.86f, 0.88f, 0.92f), dayF) : mixc(vec3(body->night) * 2.f, vec3(body->haze) * 0.8f, dayF);
+        e.fog = mixc(e.fog, sc, storm); e.horizon = mixc(e.horizon, sc, storm); e.zenith = mixc(e.zenith, sc, storm * 0.8f);
+        e.fogStart = e.fogStart + (0.04f - e.fogStart) * storm; e.stars *= 1 - storm; e.mist = std::max(e.mist, storm * 0.9f);
+        if (storm > 0.6f) e.showSun = false;
+      }
     } else {   // no air: black sky and stars by day; the sun hard and white; a world hanging in the sky
       e.day = 0.06f + 0.94f * dayF;
       e.zenith = rgb(0x000003); e.horizon = mixc(rgb(0x020306), vec3(body->dust) * 0.12f, dayF); e.fog = mixc(rgb(0x000000), vec3(body->dust) * 0.18f, dayF);

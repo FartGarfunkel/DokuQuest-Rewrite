@@ -160,6 +160,26 @@ public:
       static const bool stats = std::getenv("DQ_FRAME_STATS") != nullptr; static bool told = false;
       if (stats && sc.roof > 0.2f && !told) { told = true; DQ_LOG("audio: rain on the roof over you (muffled, %.2f)", sc.roof); }
     }
+    // another world's storm (gen/space_bodies.h bodyStorm): its sound out in it, and the sand or snow blowing round you
+    if (const BodyCard* body = bodyOfRealm(p.realm)) {
+      int sk = 0; const float storm = bodyStorm(*body, s.level->info.seed, s.level->info.day, s.level->info.time, sk);
+      const float out = std::clamp((sc.skyAtHead - 3) / 9.f, 0.f, 1.f);
+      if (storm > 0.01f && out > 0.05f) {
+        if (sk == 1) sc.sandK = storm * out; else sc.snowK = storm * out;
+        static double blowT = 0;
+        if ((blowT -= dt) <= 0) {
+          blowT = 0.08;
+          const std::string blk = sk == 2 ? "snow_block" : body->land.is_object() && body->land.contains("surface") && body->land["surface"].is_array() && !body->land["surface"].empty()
+                                                           && body->land["surface"][0].is_array() ? body->land["surface"][0][0].get<std::string>() : "sand";
+          const int n = (int)std::ceil(storm * out * 5);
+          for (int k = 0; k < n; k++) {
+            const float a = (float)(std::fmod(s.level->info.time * 7.3 + k * 2.39, 6.2831853)), r = 3.f + (float)std::fmod(k * 4.7 + s.level->info.time * 13.1, 9.0);
+            const vec3 at = sc.head + vec3(std::cos(a) * r, -1.f + (float)std::fmod(k * 1.3, 3.0), std::sin(a) * r);
+            s.level->fx->particles("crumbs", at, 1, {{"block", blk}, {"speed", 2.5f + storm * 3}, {"grav", sk == 2 ? 2 : 4}});
+          }
+        }
+      }
+    }
     // the nearest boss within 40 blocks (music2.js bossNear); (sleeping dragons and tamed ones don't count)
     float bd = 40;
     for (auto& e : s.level->entities()) {

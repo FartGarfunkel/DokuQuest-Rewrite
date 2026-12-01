@@ -1,0 +1,10 @@
+{"steps": [
+  {"wait": 120, "do": "cmd", "text": "/gamemode creative"},
+  {"do": "cmd", "text": "/tp rust 100 100"},
+  {"wait": 1500, "do": "stormNow"},
+  {"do": "look", "yaw": 40, "pitch": 0},
+  {"do": "cmd", "text": "/tp s1p1 0 0"},
+  {"wait": 1500, "do": "stormNow"},
+  {"do": "look", "yaw": 40, "pitch": 0},
+  {"wait": 3, "do": "quit"}
+]}

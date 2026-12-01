@@ -172,3 +172,28 @@ const BodyCard* farCardOfRealm(int realm) {
 }
 
 } // namespace dq
+
+namespace dq {
+
+// ---- weather on other worlds: storms by the world's own clock (the same on every game in it) ----
+int bodyStormKind(const BodyCard& b) {
+  if (b.skyKind != "thin" || b.air == "breathable" && b.tempDay > 0) return 0;   // (airless worlds have no weather; garden worlds the home world's calm)
+  if (b.tempDay < 0) return 2;                                                   // frozen: blizzards
+  if (b.land.is_object() && (b.land.contains("canyons") || b.land.contains("caps"))) return 1;   // dry and windswept: dust storms
+  return 0;
+}
+float bodyStorm(const BodyCard& b, i32 seed, i64 day, double time, int& kind) {
+  kind = bodyStormKind(b);
+  if (!kind) return 0;
+  const double t = (double)day * 1200.0 + time;   // (DAY_LEN seconds a day)
+  const double period = 600, into = std::fmod(t, period);
+  const i64 n = (i64)std::floor(t / period);
+  const u32 h = hash32(seed, b.realm, (int)n, 0x570A3);
+  if (h % 100 >= 33) return 0;
+  const double len = 200 + (h >> 8) % 200;       // 200 to 400 seconds of it
+  if (into > len) return 0;
+  const double ramp = std::min({into / 60.0, (len - into) / 60.0, 1.0});
+  return (float)(ramp * (0.6 + 0.4 * ((h >> 16) % 100) / 100.0));
+}
+
+} // namespace dq

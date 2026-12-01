@@ -490,6 +490,20 @@ void runStep(App& a, const json& st) {
     }
   } else if (op == "fault" && s) {   // fault{kind}: a fault in flight, now (sim/ship.h)
     shipStartFault(*s->level, st.value("kind", std::string("breaker")));
+  } else if (op == "stormNow" && s && p) {   // stormNow: the clock moved on to the next storm on this world, two minutes in (gen/space_bodies.h)
+    const BodyCard* b = bodyOfRealm(p->realm);
+    bool found = false;
+    if (b) for (int k = 0; k < 2000 && !found; k++) {
+      const double t = std::floor(((double)s->level->info.day * DAY_LEN + s->level->info.time) / 600.0 + k / 4) * 600.0 + 100.0 + 60.0 * (k % 4);
+      int kind = 0;
+      const double sunT = std::fmod(t / ((double)DAY_LEN * std::max(0.05f, b->dayDays)), 1.0);
+      if (st.value("day", true) && std::sin(sunT * 6.2831853) < 0.4) continue;   // (by day, so it can be seen)
+      if (bodyStorm(*b, s->level->info.seed, (i64)std::floor(t / DAY_LEN), std::fmod(t, (double)DAY_LEN), kind) > 0.3f) {
+        s->level->info.day = (i64)std::floor(t / DAY_LEN); s->level->info.time = std::fmod(t, (double)DAY_LEN); found = true;
+        DQ_LOG("test: a %s on %s, day %lld", kind == 2 ? "blizzard" : "dust storm", b->name.c_str(), (long long)s->level->info.day);
+      }
+    }
+    result(found, "a storm to be had on this world");
   } else if (op == "deal" && s && p) {   // deal{stall, index}: buy (or sell) once at the waystation (sim/station.h)
     const bool ok = stationDeal(*s->level, *p, st.value("stall", std::string("depot")), st.value("index", 0));
     result(ok == st.value("expect", true), "a deal at the " + st.value("stall", std::string("depot")) + (ok ? " made" : " refused"));

@@ -89,6 +89,7 @@ PlaceClimate placeClimate(Level& lv, const Player& p) {
   const BodyCard* body = bodyOfRealm(p.realm);
   if (!body) return c;
   if (inLifeSupportedRoom(lv.world(p.realm), ivec3(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z)))) return c;   // (a base's sealed room: warm, shielded)
+  int stormKind = 0; const float storm = bodyStorm(*body, lv.info.seed, lv.info.day, lv.info.time, stormKind);   // (a blizzard: colder out in it)
   c.harmless = false;
   const World& w = lv.world(p.realm);
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
@@ -100,6 +101,7 @@ PlaceClimate placeClimate(Level& lv, const Player& p) {
   c.rad = sky >= 9 ? body->rad : 0;   // (rock over you shields you)
   if (sky < 4) c.temp = body->tempDeep;   // deep under the rock
   if (body->land.contains("caps") && std::abs(ifloor(p.pos.z)) >= body->land["caps"].value("from", 1 << 30)) c.temp = std::min(c.temp, body->tempCaps);
+  if (stormKind == 2 && sky >= 9) c.temp -= 25 * storm;   // (out in a blizzard)
   return c;
 }
 
