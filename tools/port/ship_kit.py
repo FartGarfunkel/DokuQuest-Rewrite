@@ -199,18 +199,19 @@ RESTYLE = {
 # in pools, azure screens and strips, green text screens dimmer still; the trough's warm white only down corridors and
 # holds. key -> (level, colour)
 AMBER, AZURE, GREEN, WARM, RED = [1.0, 0.706, 0.361], [0.561, 0.839, 1.0], [0.42, 1.0, 0.54], [1.0, 0.886, 0.722], [1.0, 0.23, 0.19]
-LIGHTS = {'sk_wall_lamp': (11, AMBER), 'sk_ceiling_light': (9, WARM), 'sk_lit_amber': (8, AMBER), 'sk_lit_azure': (8, AZURE),
+LIGHTS = {'sk_wall_lamp': (10, AMBER), 'sk_ceiling_light': (8, WARM), 'sk_lit_amber': (8, AMBER), 'sk_lit_azure': (8, AZURE),
           'sk_ceiling_amber': (8, AMBER), 'sk_ceiling_azure': (8, AZURE), 'sk_runner_amber': (5, AMBER), 'sk_runner_azure': (5, AZURE),
-          'sk_helm_console': (6, AZURE), 'sk_desk_monitor': (6, AZURE), 'sk_holo_panel': (6, AZURE), 'sk_star_table': (6, AZURE),
-          'sk_server_wall': (3, AZURE), 'sk_cryo_pod': (4, AZURE), 'teleporter_pad': (8, AZURE), 'sk_drive_nozzle': (10, AZURE),
-          'sk_wall_terminal': (4, GREEN), 'sk_status_screen': (4, GREEN), 'sk_console_wall': (4, GREEN), 'ship_computer': (3, GREEN),
+          'sk_helm_console': (4, AZURE), 'sk_desk_monitor': (4, AZURE), 'sk_holo_panel': (4, AZURE), 'sk_star_table': (5, AZURE),
+          'sk_server_wall': (3, AZURE), 'sk_cryo_pod': (4, AZURE), 'teleporter_pad': (6, AZURE), 'sk_drive_nozzle': (10, AZURE),
+          'sk_wall_terminal': (3, GREEN), 'sk_status_screen': (3, GREEN), 'sk_console_wall': (3, GREEN), 'ship_computer': (2, GREEN),
           'sk_power_board': (4, AMBER), 'sk_emergency_beacon': (8, RED), 'sk_beacon_red': (8, RED)}
 # lamps the rooms' skin dresses as a trough in the ceiling where they're set into frame blocks (render/skin_mesh.h): the
 # trough light, and a ship's lamps while they're dark
 SKIN_LAMPS = ('sk_ceiling_light', 'redstone_lamp')
 
 # the fittings drawn as low-poly props (src/assets/prop_lowpoly.cpp), by their prop's name
-PROPS = {'sk_canopy_bay': 'canopy_bay',
+PROPS = {'sk_canopy_bay': 'canopy_bay', 'sk_wall_lamp': 'wall_lantern', 'sk_tool_rack': 'tool_rack', 'sk_wood_crate': 'wood_crate',
+         'sk_container_teal': 'container_teal', 'sk_container_red': 'container_red', 'sk_container_ochre': 'container_ochre',
          'sk_captain_seat': 'captain_seat', 'sk_crew_seat': 'crew_seat', 'sk_helm_console': 'helm_console', 'sk_cargo_crate': 'cargo_crate',
          'sk_bunk': 'bunk_foot', 'sk_bunk_top': 'bunk_top_foot', 'sk_kit_locker': 'kit_locker'}
 
@@ -285,15 +286,15 @@ def pieces():
     add('sk_framed_glass', 'Framed Hull Glass', 'sk_framed_glass', 'glass', GL, (['GGG', 'GIG', 'GGG'], {'G': 'hull_glass', 'I': 'iron_ingot'}), glow=True, n=8, base='hull_glass')
     add('sk_strut', 'Strutted Glass', 'sk_strut', 'glass', GL, (['FIF'], {'F': F, 'I': 'iron_ingot'}), glow=True, n=3, base='hull_glass')
     add('sk_strut_diag', 'Cross-Strutted Glass', 'sk_strut_diag', 'glass', GL, (['FI', 'IF'], {'F': F, 'I': 'iron_ingot'}), glow=True, n=2, base='hull_glass')
-    add('sk_frame_glass', 'Framed Window', 'sk_framed_glass', 'glass', dict(GL, skin='window'), (['FIF', 'I I', 'FIF'], {'F': 'sk_framed_glass', 'I': 'iron_ingot'}), glow=True, n=4, base='hull_glass')
+    add('sk_frame_glass', 'Framed Window', 'sk_framed_glass', 'glass', dict(GL, skin='window', lightAtt=6), (['FIF', 'I I', 'FIF'], {'F': 'sk_framed_glass', 'I': 'iron_ingot'}), glow=True, n=4, base='hull_glass')
     # the faceted canopy bay (src/gen/canopy_bay.h): its glass cells, solid and sealed but drawn as nothing (the glass is the
     # bay's model), and the bay itself, anchored under its centre pane's sill (drawn as src/assets/prop_hull.cpp's model)
-    add('sk_canopy', 'Canopy Glass Cell', 'sk_framed_glass', 'glass', dict(GL, render=0, opaque=False, skin='canopy', lightAtt=7), (['GG', 'GG'], {'G': 'sk_framed_glass'}), glow=True, n=4, base='hull_glass')
+    add('sk_canopy', 'Canopy Glass Cell', 'sk_framed_glass', 'glass', dict(GL, render=0, opaque=False, skin='canopy', lightAtt=9), (['GG', 'GG'], {'G': 'sk_framed_glass'}), glow=True, n=4, base='hull_glass')
     add('sk_canopy_bay', 'Canopy Bay', 'sk_metal_dark', 'glass', dict({"render": 6, "opaque": False, "lightAtt": 0}, sound='glass', hardness=5, hull=True, facingModel=True), (['FFF', 'FIF'], {'F': 'sk_framed_glass', 'I': 'iron_ingot'}), n=1, base='hull_glass', model='sk_canopy_bay')
     add('sk_porthole', 'Porthole', 'sk_porthole', 'glass', GL, (['PPP', 'PGP', 'PPP'], {'P': Pn, 'G': 'hull_glass'}), glow=True, n=8, base='hull_glass')
     for kind, nm, rec in (('bulkhead', 'Bulkhead Door', (['PP', 'PP', 'PP'], {'P': Pn})),
                           ('airlock', 'Airlock Door', (['PY', 'PR', 'PP'], {'P': Pn, 'Y': 'yellow_dye', 'R': 'redstone'}))):
-        add('sk_%s_door' % kind, nm, {'side': 'sk_%s_door_lower' % kind, 'top': 'sk_%s_door_lower' % kind}, 'door', {'hardness': 5},
+        add('sk_%s_door' % kind, nm, {'side': 'sk_%s_door_lower' % kind, 'top': 'sk_%s_door_lower' % kind}, 'door', {'hardness': 5, 'lightAtt': 14},   # (a ship's door keeps the outside's light out)
             rec, glow=False, n=2, base='iron_door', upper='sk_%s_door_upper' % kind, icon='sk_%s_door_item' % kind)
     add('sk_floor_hatch', 'Floor Hatch', 'sk_floor_hatch', 'door', {'hardness': 5}, (['PP', 'PP'], {'P': Pn}), n=2, base='iron_trapdoor')
     add('sk_ceiling_light', 'Ceiling Light Panel', 'sk_ceiling_light', 'light', {'light': 14}, (['PPP', 'GGG'], {'P': Pn, 'G': 'glowstone_dust'}), glow=True, n=3)
@@ -316,6 +317,10 @@ def pieces():
     add('sk_cryo_pod', 'Cryo Pod', 'sk_frost', 'living', dict(MODEL, light=4, sound='glass', hardness=4), (['GGG', 'GKG', 'PPP'], {'G': 'hull_glass', 'K': 'circuit_board', 'P': Pn}), n=1, model='sk_cryo_pod')
     add('sk_kit_locker', 'Kit Locker', 'sk_locker_front', 'storage', dict(CONT), (['PPP', 'PCP', 'PPP'], {'P': Pn, 'C': 'chest'}), n=1, model='sk_kit_locker')
     add('sk_cargo_crate', 'Cargo Crate', 'sk_crate_side', 'storage', dict(CONT), (['PDP', 'PCP', 'PPP'], {'P': Pn, 'D': 'orange_dye', 'C': 'chest'}), n=1, model='sk_cargo_crate')
+    # more crates for stacks (DIRECTION_NOTES B7): a wooden one, and dyed cargo containers that give a hold its colour
+    add('sk_wood_crate', 'Wooden Crate', 'sk_wood_crate', 'storage', dict(CONT, sound='wood'), (['WWW', 'WCW', 'WWW'], {'W': 'stick', 'C': 'chest'}), n=1, model='sk_cargo_crate')
+    for col, dye in (('teal', 'cyan_dye'), ('red', 'red_dye'), ('ochre', 'yellow_dye')):
+        add('sk_container_' + col, col.capitalize() + ' Container', 'sk_container_' + col, 'storage', dict(CONT), (['PDP', 'PCP', 'PPP'], {'P': Pn, 'D': dye, 'C': 'chest'}), n=1, model='sk_cargo_crate')
     add('sk_bulk_crate', 'Bulk Crate', 'sk_bulk_side', 'storage', dict(METAL, container=27, carry=True, hardness=4), (['PPP', 'YCY', 'PPP'], {'P': Pn, 'Y': 'yellow_dye', 'C': 'chest'}), n=1)
     add('sk_galley_counter', 'Galley Counter', 'sk_galley_front', 'living', dict(MODEL, table=True, carry=True, sound='metal', hardness=3), (['III', 'PTP', 'PPP'], {'I': 'iron_ingot', 'T': 'crafting_table', 'P': Pn}), n=1, base='crafting_table', model='sk_galley_counter')
     add('sk_pallet_rack', 'Pallet Rack', 'sk_grating', 'storage', dict(MODEL, sound='metal', hardness=3), (['I I', 'GGG', 'I I'], {'I': 'iron_ingot', 'G': 'sk_grating'}), n=2, model='sk_pallet_rack')

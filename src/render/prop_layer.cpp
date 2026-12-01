@@ -54,7 +54,10 @@ public:
       const u8 meta = w.getMeta(p.x, p.y, p.z);
       const VoxelModel& im = itemModel(R.tShape[b] == ShapeKind::Bed && (meta & 4) ? headKeys[b] : keys[b]);
       if (!im.ready()) continue;
-      const u8 l = w.getLight(p.x, p.y, p.z);
+      // its light: its own cell's; a piece bigger than its cell (a canopy bay, its anchor under glass open to the sky)
+      // takes the light a little way into the room it faces, where you see it from
+      u8 l = w.getLight(p.x, p.y, p.z);
+      if (radius[b] > 1.5f) { static const int FX[4] = {0, -1, 0, 1}, FZ[4] = {1, 0, -1, 0}; const int t = meta & 3; l = w.getLight(p.x + 2 * FX[t], p.y + 1, p.z + 2 * FZ[t]); }
       const VoxelLight L{(l >> 4) / 15.f, (l & 15) / 15.f};
       const WorldShapeNb nb(w, p.x, p.y, p.z);
       const mat4 m = glm::translate(mat4(1), rel) * propCellMatrix(w.placeRec(p.x, p.y, p.z), sinkOffset(b, nb), meta);

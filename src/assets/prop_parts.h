@@ -3,6 +3,8 @@
 // into a low-poly kit in the props' model space (assets/prop_lowpoly.h).
 #pragma once
 #include "assets/item_lowpoly_kit.h"
+#include "assets/prop_lowpoly.h"
+#include <vector>
 
 namespace dq::prop {
 
@@ -10,5 +12,12 @@ namespace dq::prop {
 int tilePaint(lpi::Kit& K, const char* tile, vec4 rect, u32 fallback, float k = 1.f);
 
 void canopyBay(lpi::Kit& K);    // the bridge's faceted window (gen/canopy_bay.h), anchored under its centre pane's sill
+// the ship's fittings (assets/prop_ship.cpp)
+void captainSeat(lpi::Kit& K); void crewSeat(lpi::Kit& K); void helmConsole(lpi::Kit& K); void cargoCrate(lpi::Kit& K);
+void woodCrateP(lpi::Kit& K); void containerTealP(lpi::Kit& K); void containerRedP(lpi::Kit& K); void containerOchreP(lpi::Kit& K);
+void bunkFootP(lpi::Kit& K); void bunkHeadP(lpi::Kit& K); void bunkTopFootP(lpi::Kit& K); void bunkTopHeadP(lpi::Kit& K);
+void kitLocker(lpi::Kit& K); void wallLantern(lpi::Kit& K); void toolRackP(lpi::Kit& K);
+
+const std::vector<dq::PropScreen>& helmScreens();
 
 } // namespace dq::prop

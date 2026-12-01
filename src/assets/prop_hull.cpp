@@ -50,14 +50,14 @@ void canopyBay(Kit& K) {
   using namespace bay;
   const auto& R = rings();
   const int glass = K.paint(glassP(voxRGBA(150, 190, 214))), streak = K.paint(glassP(voxRGBA(196, 216, 232)));
-  const int strutP = tilePaint(K, "sk_metal_dark", vec4(0, 0, 16, 16), voxRGBA(43, 48, 54), 0.85f);
-  const int strutEnd = tilePaint(K, "sk_metal_light", vec4(0, 0, 16, 16), voxRGBA(140, 147, 154));
+  const int strutP = tilePaint(K, "sk_skin_dark", vec4(0, 0, 16, 16), voxRGBA(43, 48, 54));
+  const int strutEnd = tilePaint(K, "sk_skin_light", vec4(0, 0, 16, 16), voxRGBA(140, 147, 154));
   const int amber = K.paint(glowP(voxRGBA(255, 180, 92))), azure = K.paint(glowP(voxRGBA(143, 214, 255)));
-  const int dashFront = tilePaint(K, "sk_panel_vent", vec4(0, 0, 16, 16), voxRGBA(58, 64, 72), 0.9f);
-  const int dashTop = tilePaint(K, "sk_metal_dark", vec4(0, 0, 16, 16), voxRGBA(43, 48, 54));
-  const int lip = tilePaint(K, "sk_metal_light", vec4(0, 0, 16, 4), voxRGBA(169, 176, 182), 1.08f);
-  const int roof = tilePaint(K, "sk_hull_panel_b", vec4(0, 0, 16, 16), voxRGBA(50, 55, 62), 0.8f);
-  const int cheek = tilePaint(K, "sk_hull_panel", vec4(0, 0, 16, 16), voxRGBA(58, 64, 72), 0.85f);
+  const int dashFront = tilePaint(K, "sk_skin_lower_m", vec4(0, 0, 16, 16), voxRGBA(58, 64, 72));
+  const int dashTop = tilePaint(K, "sk_skin_dark", vec4(0, 0, 16, 16), voxRGBA(43, 48, 54));
+  const int lip = tilePaint(K, "sk_skin_light", vec4(0, 0, 16, 4), voxRGBA(169, 176, 182));
+  const int roof = tilePaint(K, "sk_skin_ceil_ma", vec4(0, 0, 16, 16), voxRGBA(50, 55, 62), 0.8f);
+  const int cheek = tilePaint(K, "sk_skin_dark", vec4(0, 0, 16, 16), voxRGBA(58, 64, 72));
 
   // ---- the glass: two bands of five panes, each a little tinted, a pale streak across it
   for (int b = 0; b < 2; b++) for (int i = 0; i + 1 < N; i++) {

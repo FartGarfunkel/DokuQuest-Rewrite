@@ -27,7 +27,7 @@ const char* skinPicTile(int pic) {
   static const char* N[SP_COUNT] = {"sk_skin_skirt", "sk_skin_lower_l", "sk_skin_lower_m", "sk_skin_lower_r", "sk_skin_upper_l", "sk_skin_upper_m",
       "sk_skin_upper_r", "sk_skin_wood_l", "sk_skin_wood_m", "sk_skin_wood_r", "sk_skin_ceil_la", "sk_skin_ceil_ma", "sk_skin_ceil_ra", "sk_skin_ceil_lb",
       "sk_skin_ceil_mb", "sk_skin_ceil_rb", "sk_skin_plate_tl", "sk_skin_plate_tr", "sk_skin_plate_bl", "sk_skin_plate_br", "sk_skin_rib",
-      "sk_skin_twill", "sk_skin_dark", "sk_skin_light", "sk_skin_hazard"};
+      "sk_skin_twill", "sk_skin_dark", "sk_skin_light", "sk_skin_hazard", "sk_ship_wood"};
   return pic >= 0 && pic < SP_COUNT ? N[pic] : "";
 }
 
@@ -233,7 +233,12 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
         const int s = (int)std::floor(glm::dot(vec3(c), alx)), w = (int)std::floor(glm::dot(vec3(c), acx));
         const int col = ((s % 3) + 3) % 3, row = w & 1;
         static const int PIECE[2][3] = {{SP_CEIL_LA, SP_CEIL_MA, SP_CEIL_RA}, {SP_CEIL_LB, SP_CEIL_MB, SP_CEIL_RB}};
-        O.paint(fc, alx, acx, n, 0.02f, -0.5f, 0.5f, -0.5f, 0.5f, PIECE[row][col], 0, 32, 0, 32);
+        const bool timber = kind == SKIN_WALL_WOOD;
+        O.paint(fc, alx, acx, n, 0.02f, -0.5f, 0.5f, -0.5f, 0.5f, timber ? SP_TIMBER : PIECE[row][col], 0, 32, 0, 32);
+        if (col == 0) {   // a beam across, over the walls' ribs: timber in a cabin, light steel elsewhere
+          const float b0 = air(a - longAx) ? -0.7f : -0.5f;   // (straddling the joint, unless a wall ends there)
+          O.block(fc, alx, acx, n, b0, b0 + 0.4f, -0.5f, 0.5f, 0.02f, 0.24f, timber ? SP_TIMBER : SP_RIB, 0, 32, 0, 32, timber ? SP_TIMBER : SP_LIGHT);
+        }
         bool toward[2] = {false, false};
         for (int sg = 0; sg < 2; sg++) for (int k = 1; k <= 3; k++) {
           const int kk = skinAt(c + longAx * (sg ? k : -k));
@@ -260,7 +265,9 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
       const int along = (int)std::floor(glm::dot(vec3(c), u)), sRun = flip ? -along : along;
       auto continuing = [&](int side) { const ivec3 h = ivec3(u) * (flip ? -side : side); return wallKind(skinAt(c + h)) && air(a + h) && rooms.inside(a + h) == room; };
       const bool prevOn = continuing(-1), nextOn = continuing(1);
-      int piece = ((sRun % 3) + 3) % 3;
+      const int m3 = ((along % 3) + 3) % 3;
+      int piece = flip ? 2 - m3 : m3;   // (the plates run between the ribs, which stand where along is a multiple of three)
+      (void)sRun;
       if (!nextOn) piece = 2; else if (!prevOn) piece = 0;
       auto tx = [&](float uu) { return flip ? (0.5f - uu) * 32.f : (uu + 0.5f) * 32.f; };
       auto hv = [&](float h) { return h - k - 0.5f; };   // (height over the floor -> the face's v)
@@ -300,13 +307,14 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
         band(0.f, H, LOW[piece], 32, 3.2f, LIFT);
       }
       // the rib, every third block, standing on the joint at the left end of its plate (its foot plate at the floor)
-      if (piece == 0 && H >= 2.f) {
-        const float edge = flip ? 0.5f : -0.5f, sgn = flip ? -1.f : 1.f;
-        const float c0 = prevOn ? edge - sgn * RIB_W * 0.5f : edge, c1 = c0 + sgn * RIB_W;
+      const bool lowOn = flip ? nextOn : prevOn;   // (the wall carries on past its low end along u)
+      if (m3 == 0 && H >= 2.f) {
+        const float edge = -0.5f, sgn = 1.f;
+        const float c0 = lowOn ? edge - sgn * RIB_W * 0.5f : edge, c1 = c0 + sgn * RIB_W;
         const float u0 = std::min(c0, c1), u1 = std::max(c0, c1);
         const float r0 = std::max(FILLET, (float)k), r1 = std::min(H - CHAMFER, (float)k + 1);
         if (r1 > r0) O.block(fc, u, v, n, u0, u1, hv(r0), hv(r1), LIFT, LIFT + RIB_D, SP_RIB, 0, 32, (k + 1 - r0) * 32, (k + 1 - r1) * 32, SP_LIGHT);
-        const float f0 = prevOn || flip ? u0 - 0.05f : u0, f1 = prevOn || !flip ? u1 + 0.05f : u1;   // (at a corner: not into the wall beside)
+        const float f0 = lowOn ? u0 - 0.05f : u0, f1 = u1 + 0.05f;   // (at a corner: not into the wall beside)
         if (k == 0) O.block(fc, u, v, n, f0, f1, hv(0.f), hv(0.16f), LIFT, LIFT + RIB_D + 0.06f, SP_DARK, 0, 16, 5, 0, SP_DARK);
       }
       if (k == 0) {   // the fillet down to the floor

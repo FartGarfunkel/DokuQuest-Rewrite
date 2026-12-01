@@ -111,9 +111,9 @@ struct Kit {
 //   bridge  z -9..-5, 7 wide, 3 high: the helm console between the computer and its monitor on the dash, the captain's
 //           seat behind it and a crew seat each side, desk monitors, the airlock in the left wall, the status board,
 //           consoles, lockers and crates along the walls, caged amber lamps on them; no ceiling light
-//   cabin   z -3..5, 7 wide, 4 high, round the pad: the workshop along the left wall (fabricator, galley counter, kit
-//           locker, tool rack, crates), the bunk bed and lockers along the right, a window strip each side, lamps in a
-//           trough down the middle
+//   cabin   z -3..5, 7 wide, 3 high under timber and beams: the common room round the pad (the workshop along the left
+//           wall, lockers, a seat by the window and crates along the right, a window strip each side), then through a
+//           partition the bunk room (the bunk bed, lockers, crates); lamps in a trough down the middle
 //   engines z 7..9 behind a bulkhead: the breaker, the drive core, the fuel tank and the life support
 void scout(Design& d) {
   Kit K(d);
@@ -121,28 +121,32 @@ void scout(Design& d) {
   L.key = "scout"; L.name = "Scout";
   L.blurb = "A small scout: a faceted glass bay over the bridge, a cabin round the pad, an engine room behind.";
   const BlockId frame = K.B("sk_frame"), cabin = K.B("sk_frame_wood"), cell = K.B("sk_canopy"), window = K.B("sk_frame_glass");
-  auto top = [](int z) { return z <= -4 ? D + 3 : D + 4; };   // the ceiling: the bridge 3 high, the rest 4
-  // ---- the shell behind the bay: deck, keel, side walls, ceiling, the back wall
+  auto top = [](int z) { return z <= 5 ? D + 3 : D + 4; };   // the ceiling: the bridge and cabin 3 high (snug), the engines 4
+  // ---- the shell behind the bay: deck, keel, side walls, ceiling, the back wall; the cabin's walls and ceiling in wood
+  // frames (timber overhead, wood infill in its walls)
   for (int z = -8; z <= 10; z++) for (int x = -4; x <= 4; x++) {
+    const bool inCabin = z >= -3 && z <= 5;
     K.set(x, F - 1, z, frame); K.set(x, F, z, frame);
-    K.set(x, top(z), z, frame);
-    if (std::abs(x) == 4 || z == 10) for (int y = D; y < top(z); y++) K.set(x, y, z, z >= -3 && z <= 5 && std::abs(x) == 4 ? cabin : frame);   // (the cabin's walls: wood in their frames)
+    K.set(x, top(z), z, inCabin ? cabin : frame);
+    if (std::abs(x) == 4 || z == 10) for (int y = D; y < top(z); y++) K.set(x, y, z, inCabin && std::abs(x) == 4 ? cabin : frame);
   }
-  for (int x = -4; x <= 4; x++) K.set(x, D + 3, -4, frame);   // (the step up from the bridge's ceiling to the cabin's)
   // ---- the bay over the bridge: its glass cells in front of the glass, under the ledge and over it; air behind
   for (int z = -10; z <= -7; z++) for (int x = -3; x <= 3; x++) {
     K.set(x, F - 1, z, frame); K.set(x, F, z, frame);
     for (int y = D; y <= D + 3; y++) K.set(x, y, z, bay::solidCell(vec3((float)x, y - D + 0.5f, (float)(z + 10))) ? cell : AIR);
   }
   K.set(0, D, -10, "sk_canopy_bay", 0);
-  // ---- bulkheads: bridge | cabin at z -4 (an opening 5 wide), cabin | engines at z 6 (a doorway 3 wide, 3 high)
+  // ---- bulkheads: bridge | cabin at z -4 (an opening 5 wide), the bunk room's partition at z 2 (a doorway 3 wide, 2
+  // high), cabin | engines at z 6 (a doorway 3 wide, 3 high)
   for (int x = -3; x <= 3; x++) for (int y = D; y <= D + 2; y++) if (std::abs(x) > 2) K.set(x, y, -4, frame);   // (open: the bridge seen from the cabin)
+  for (int x = -3; x <= 3; x++) for (int y = D; y <= D + 2; y++) if (std::abs(x) > 1 || y > D + 1) K.set(x, y, 2, cabin);
   for (int x = -3; x <= 3; x++) for (int y = D; y <= D + 3; y++) if (std::abs(x) > 1 || y > D + 2) K.set(x, y, 6, frame);
-  // windows: a strip of three each side of the cabin, high
+  // windows: a strip of three each side of the common room, high
   for (int z = -1; z <= 1; z++) { K.set(-4, D + 2, z, window); K.set(4, D + 2, z, window); }
 
   // ---- the bridge (z -9 the walkway along the glass, the nav core in the dash's middle; z -8 the console row; z -7 the
-  // captain's seat; behind, the status board, a crew seat, lockers and crates; the airlock's door in the left wall)
+  // captain's seat; behind, the status board, a crew seat, lockers, a tool rack, containers and crates stacked; the
+  // airlock's door in the left wall; caged lanterns on the walls)
   K.set(0, D, -7, "sk_captain_seat", 2);                     // (its back toward the cabin: you face the bay)
   K.set(0, D, -8, "sk_helm_console", 0);
   K.set(-1, D, -8, "ship_computer", 0); K.set(1, D, -8, "computer_monitor", 0);
@@ -150,30 +154,34 @@ void scout(Design& d) {
   L.computer = {-1, D, -8};
   K.set(-1, D, -7, "computer_keyboard");                    // (by the pilot's left hand: typing to the computer)
   K.set(2, D, -6, "sk_crew_seat", 2);
-  K.set(-3, D, -8, "sk_cargo_crate", 0); K.set(-3, D + 1, -8, "sk_cargo_crate", 1); K.set(3, D, -8, "sk_cargo_crate", 1);
-  K.set(-3, D, -7, "sk_holo_panel", 3); K.set(3, D, -7, "sk_wall_terminal", 1); K.set(3, D, -6, "sk_kit_locker", 1);
-  K.set(3, D, -5, "sk_cargo_crate", 0); K.set(3, D + 1, -5, "sk_cargo_crate", 1);
+  K.set(-3, D, -8, "sk_container_teal", 0); K.set(-3, D + 1, -8, "sk_container_red", 1);
+  K.set(-3, D, -7, "sk_holo_panel", 3);
+  K.set(3, D, -8, "sk_wood_crate", 0); K.set(3, D + 1, -8, "sk_container_ochre", 0);
+  K.set(3, D, -7, "sk_wall_terminal", 1); K.set(3, D, -6, "sk_kit_locker", 1); K.set(3, D + 1, -6, "sk_tool_rack", 1);
+  K.set(3, D, -5, "sk_container_teal", 1); K.set(3, D + 1, -5, "sk_wood_crate", 1);
   K.set(-3, D + 2, -5, "sk_wall_lamp", 3); K.set(3, D + 2, -7, "sk_wall_lamp", 1);
   L.status = {-2, D, -6};
   K.set(L.status.x, L.status.y, L.status.z, "sk_status_screen", 3);
   { const char* S[4]; shipStatusLines(false, S); d.built.entities[{L.status.x, L.status.y, L.status.z}] = json{{"type", "sign"}, {"lines", {S[0], S[1], S[2], S[3]}}}; }
   K.airlock(-4, -6, -1, frame, frame, "sk_airlock_door");
 
-  // ---- the cabin
+  // ---- the common room round the pad (z -3..1): the workshop along the left wall (fabricator, galley counter and the
+  // tool rack over it, the kit locker, stacked crates), lockers, a seat by the window and crates along the right
   K.set(0, D, 0, "teleporter_pad");
   K.fabricator(-3, -3);
-  K.set(-3, D, -2, "sk_galley_counter", 3); K.set(-3, D + 2, -2, "sk_tool_rack", 3);
+  K.set(-3, D, -2, "sk_galley_counter", 3); K.set(-3, D + 1, -2, "sk_tool_rack", 3);
   K.locker(-3, D, -1, 3, "sk_kit_locker");
-  for (int z : {0, 1}) K.set(-3, D, z, "sk_cargo_crate", (u8)z);
-  K.set(-3, D + 1, 0, "sk_cargo_crate", 1);
-  K.set(-3, D, 2, "sk_bulk_crate"); K.set(-3, D, 3, "sk_cargo_crate", 0); K.set(-3, D + 1, 3, "sk_cargo_crate", 1);
-  K.set(-3, D, 5, "sk_cargo_crate", 1);
+  K.set(-3, D, 0, "sk_wood_crate", 0); K.set(-3, D + 1, 0, "sk_container_ochre", 1); K.set(-3, D, 1, "sk_container_red", 0);
   K.set(3, D, -3, "sk_kit_locker", 1); K.set(3, D, -2, "sk_kit_locker", 1);
   K.set(3, D, -1, "sk_crew_seat", 1);
-  K.set(3, D, 3, "sk_bunk", 0); K.set(3, D, 2, "sk_bunk", 4);   // (the head toward the bow)
-  K.set(3, D + 1, 3, "sk_bunk_top", 0); K.set(3, D + 1, 2, "sk_bunk_top", 4);
-  K.set(3, D, 4, "sk_cargo_crate", 0); K.set(3, D, 5, "sk_bulk_crate"); K.set(3, D + 1, 5, "sk_cargo_crate", 1);
-  K.set(-3, D + 2, 3, "sk_wall_lamp", 3); K.set(3, D + 2, 0, "sk_wall_lamp", 1); K.set(3, D + 2, 4, "sk_wall_lamp", 1);
+  K.set(3, D, 0, "sk_container_teal", 0); K.set(3, D + 1, 0, "sk_wood_crate", 1); K.set(3, D, 1, "sk_wood_crate", 0);
+  K.set(-3, D + 2, -3, "sk_wall_lamp", 3); K.set(3, D + 2, -3, "sk_wall_lamp", 1);
+  // ---- the bunk room (z 3..5), through the partition: the bunk bed along the right wall, lockers and crates, lanterns
+  K.set(3, D, 4, "sk_bunk", 0); K.set(3, D, 3, "sk_bunk", 4);   // (the head toward the bow)
+  K.set(3, D + 1, 4, "sk_bunk_top", 0); K.set(3, D + 1, 3, "sk_bunk_top", 4);
+  K.set(3, D, 5, "sk_kit_locker", 1); K.set(2, D, 5, "sk_wood_crate", 0);
+  K.set(-3, D, 3, "sk_kit_locker", 3); K.set(-3, D, 5, "sk_container_red", 0); K.set(-3, D + 1, 5, "sk_wood_crate", 1);
+  K.set(-3, D + 2, 3, "sk_wall_lamp", 3); K.set(3, D + 2, 5, "sk_wall_lamp", 1);
 
   // ---- the engine room
   L.breaker = {-4, D + 1, 7};
@@ -185,7 +193,7 @@ void scout(Design& d) {
 
   // ---- lamps: a trough down the cabin and one in the engine room (dark till the breaker's thrown); the red emergency
   // lights on the walls
-  L.lamps = {{0, D + 4, -1}, {0, D + 4, 3}, {0, D + 4, 8}, {0, D + 4, 1}};
+  L.lamps = {{0, D + 3, -2}, {0, D + 3, 4}, {0, D + 4, 8}, {0, D + 3, 0}};
   L.mainLamps = 2;
   L.litLamp = "sk_ceiling_light";
   L.emergency = {{-3, D + 1, 4}, {3, D + 1, -1}};

@@ -486,6 +486,50 @@
    "turns": false
   },
   {
+   "key": "sk_wood_crate",
+   "group": "storage",
+   "glow": false,
+   "model": "sk_cargo_crate",
+   "container": 27,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_container_teal",
+   "group": "storage",
+   "glow": false,
+   "model": "sk_cargo_crate",
+   "container": 27,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_container_red",
+   "group": "storage",
+   "glow": false,
+   "model": "sk_cargo_crate",
+   "container": 27,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_container_ochre",
+   "group": "storage",
+   "glow": false,
+   "model": "sk_cargo_crate",
+   "container": 27,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
    "key": "sk_bulk_crate",
    "group": "storage",
    "glow": false,

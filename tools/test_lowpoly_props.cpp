@@ -37,8 +37,14 @@ int main(int argc, char** argv) {
     vec3 blo, bhi; propBounds(n, blo, bhi);
     check(lo.x >= blo.x - e && lo.z >= blo.z - e && hi.x <= bhi.x + e && hi.z <= bhi.z + e && hi.y <= bhi.y + e,
           n + ": within its cell (" + std::to_string(lo.x) + ".." + std::to_string(hi.x) + ", " + std::to_string(lo.z) + ".." + std::to_string(hi.z) + ", top " + std::to_string(hi.y) + ")");
-    check(std::fabs(lo.y + 0.5f) <= e, n + ": stands on the floor (foot " + std::to_string(lo.y) + ")");
+    if (!propOnWall(n)) check(std::fabs(lo.y + 0.5f) <= e, n + ": stands on the floor (foot " + std::to_string(lo.y) + ")");
     check(propKey("prop:" + n), n + ": its item model key");
+    int flatFaces = 0;   // painted from the ship's pictures: only its lights (glowing) and its glass are a plain colour
+    for (size_t q = 0; q + 3 < m.data.verts.size(); q += 4) {
+      const auto& v = m.data.verts[q]; const u8 a = (u8)(v.rgba >> 24);
+      if ((v.nao & 7) != VOXEL_FACE_TEX && a != VOXEL_GLOW && a != VOXEL_GLASS) flatFaces++;
+    }
+    check(flatFaces == 0, n + ": painted, no flat faces but its lights and glass (" + std::to_string(flatFaces) + " flat)");
   }
   int named = 0;
   for (size_t i = 1; i < R.blocks.size(); i++) {

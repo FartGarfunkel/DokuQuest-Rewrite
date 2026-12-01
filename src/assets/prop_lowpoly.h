@@ -19,7 +19,13 @@ bool propKey(const std::string& key);                  // "prop:<name>" with a b
 bool buildProp(const std::string& name, const TileSet& ts, VoxelModel& out);
 const std::vector<std::string>& propNames();
 size_t propBudget(const std::string& name);           // triangles: 600 a fitting, 1,200 a machine, 2,400 a hull piece
-bool propBounds(const std::string& name, vec3& lo, vec3& hi);   // what it spans (model space): its cell, or more for a hull piece
+bool propBounds(const std::string& name, vec3& lo, vec3& hi);
+bool propOnWall(const std::string& name);              // hung on a wall (its foot isn't on the floor)   // what it spans (model space): its cell, or more for a hull piece
+// a prop's live screens (model space): each a rectangle (its middle, half its width along `right`, half its height along
+// `up`, its face toward right x up) and what it shows (1 the ship's status, 2 its power, 3 the system map: render/
+// ship_screens_layer.cpp)
+struct PropScreen { vec3 c, right, up; int kind = 0; };
+const std::vector<PropScreen>& propScreens(const std::string& name);
 u64 propModelsStamp(const TileSet& ts);                // a hash of every prop as built (the item icons' cache is made again when one changes)
 void registerPropLayer();                              // render/prop_layer.cpp
 // where a prop is drawn over its cell (block units, the cell's low corner at 0): its model (foot at y = -0.5, back toward
