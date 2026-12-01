@@ -1,5 +1,6 @@
 // ui/magic_screens.cpp — spellbook, skills, journal, enchanting table and brewing stand (plain ImGui; the
 // wording, order and numbers are the original's — see ui/magic_screens.h).
+#include "sim/gear_model.h"
 #include "sim/spell_items.h"
 #include "ui/magic_screens.h"
 #include "client/app.h"
@@ -277,6 +278,10 @@ public:
       book.heading(r, (*sch[s])[1], inkOf((*sch[s])[2]));
       book.para(r, "School level " + std::to_string(schoolLv(*p, (*sch[s])[0])) + " \xC2\xB7 Magic " + std::to_string(lvl) + " \xC2\xB7 " +
         std::to_string((int)std::floor(m.mana < 0 ? manaMax(*p) : m.mana)) + " / " + std::to_string((int)manaMax(*p)) + " mana", ui::ink::muted, ui::F_SMALL);
+      // what this school's spells cost you: your attunement to it, and the armour you wear (sim/gear_model.h)
+      if (const float att = attunementCost(*p, (*sch[s])[0]), bur = burdenSpellCost(*p); att < 0.995f || bur > 1.005f)
+        book.para(r, (att < 0.995f ? "Attuned: its spells cost " + std::to_string((int)std::lround((1 - att) * 100)) + "% less" : std::string()) + (att < 0.995f && bur > 1.005f ? " \xC2\xB7 " : "") +
+                         (bur > 1.005f ? "Your armour: every spell costs " + std::to_string((int)std::lround((bur - 1) * 100)) + "% more" : std::string()), ui::ink::muted, ui::F_SMALL);
       for (auto& k : lists[s]) {
         const SpellDef& S = md.spells.at(k);
         const bool kn = knows(k), R = k == active, Lh = kn && k == left, Q = kn && k == quick && p->stats.contains("spellQuick");
@@ -350,7 +355,7 @@ public:
     const float z = ui::Z(), lh = ui::textSize(ui::F_BODY, "Ag").y + 2 * z;
     ui::BookRows sk, pk;
     book.heading(sk, "Skills");
-    book.para(sk, "Total level " + std::to_string(totalLevel(*p)) + ". Skills grow by doing (Magic: casting spells, beating foes with them, learning tomes); each one's perks come as it levels.", ui::ink::muted, ui::F_SMALL);
+    book.para(sk, "Total level " + std::to_string(totalLevel(*p)) + ". Skills grow by doing (Magic: casting spells, beating foes with them, learning tomes). Each has perks at 15, 30, 45, 60 and 90, and every tenth level is a talent point for your tree.", ui::ink::muted, ui::F_SMALL);
     for (auto& s : md.skills) {
       const double xp = skillXp(*p, s.key);
       const int L = skillLevel(xp);

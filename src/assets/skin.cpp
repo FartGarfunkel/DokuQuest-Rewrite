@@ -26,7 +26,7 @@ BodyShape BodyShape::fromJson(const json& j) {
   b.headShape = j.value("headShape", std::string("square"));
   return b;
 }
-u64 BodyShape::hash() const { float v[4] = {height, build, head, legs}; return fnv(headShape.data(), headShape.size(), fnv(v, sizeof v)); }
+u64 BodyShape::hash() const { float v[4] = {height, build, head, legs}; return fnv(headShape.data(), headShape.size(), fnv(v, sizeof v)) ^ (bones ? 0x626f6e6573ull : 0); }
 
 // ------------------------------------------------------------------ layout
 std::array<SkinRect, 6> skinRects(int u, int v, int w, int h, int d) {
@@ -246,6 +246,87 @@ u32 skinAverage(const SkinImage& s, int x0, int y0, int w, int h) {
   int r = 0, g = 0, b = 0, n = 0;
   for (int y = y0; y < y0 + h; y++) for (int x = x0; x < x0 + w; x++) { const u8* p = s.at(x, y); if (p[3] < 128) continue; r += p[0]; g += p[1]; b += p[2]; n++; }
   return n ? (u32)(r / n) | (u32)(g / n) << 8 | (u32)(b / n) << 16 | 0xFF000000u : 0;
+}
+
+// ------------------------------------------------------------------ the face: its skin's colour, its eyes
+static int faceDist(const u8* a, const u8* b) { return std::abs(a[0] - b[0]) + std::abs(a[1] - b[1]) + std::abs(a[2] - b[2]); }
+
+bool skinTone(const SkinImage& s, u8 out[3]) {
+  auto common = [](const std::vector<const u8*>& v, int& n) {   // the colour with the most others near it
+    const u8* best = v.empty() ? nullptr : v[0]; n = -1;
+    for (const u8* a : v) { int c = 0; for (const u8* b : v) c += faceDist(a, b) < 40; if (c > n) { n = c; best = a; } }
+    return best;
+  };
+  // the commonest across the eyes and cheeks (a fringe above and a beard below leave those rows)
+  std::vector<const u8*> face;
+  for (int y = 11; y <= 12; y++) for (int x = 8; x < 16; x++) face.push_back(s.at(x, y));
+  int n = 0; const u8* ref = common(face, n);
+  bool byHands = false;
+  // ...unless the bare hands show a colour the lower face shares at least three times: a face drawn low (big eyes near
+  // the chin, a fringe across those rows) gave the hair's colour (Kait's skin). Gloves leave the rule above.
+  const int aw = s.slim ? 3 : 4;
+  std::vector<const u8*> hands;
+  auto hand = [&](int x, int y, int ox, int oy) { const u8* p = s.at(x, y); if (p[3] >= 200 && s.at(x + ox, y + oy)[3] < 100) hands.push_back(p); };
+  for (int y = 30; y < 32; y++) for (int x = 44; x < 44 + aw; x++) hand(x, y, 0, 16);    // the right hand's front (its sleeve layer 16 below)
+  for (int y = 62; y < 64; y++) for (int x = 36; x < 36 + aw; x++) hand(x, y, 16, 0);    // the left's (its sleeve layer 16 across)
+  int hn = 0; const u8* hc = common(hands, hn);
+  if (hc && hn * 2 >= (int)hands.size()) {
+    std::vector<const u8*> low;
+    for (int y = 10; y < 16; y++) for (int x = 8; x < 16; x++) if (faceDist(s.at(x, y), hc) <= 60) low.push_back(s.at(x, y));
+    int pn = 0; const u8* pick = common(low, pn);
+    if (pick && pn >= 3) { ref = pick; byHands = true; }
+  }
+  out[0] = ref[0]; out[1] = ref[1]; out[2] = ref[2];
+  return byHands;
+}
+
+SkinEyes findSkinEyes(const SkinImage& s) {
+  SkinEyes E;
+  u8 tone[3]; skinTone(s, tone);
+  auto outerAt = [&](int i, int y) { return s.at(40 + i, y); };
+  auto shown = [&](int i, int y) -> const u8* { const u8* o = outerAt(i, y); return o[3] >= 100 ? o : s.at(8 + i, y); };
+  // the hair's colours: the crown, both layers, where they aren't the skin's (so brows and strands in them aren't eyes). Not
+  // the back of the head (an outline there is the lashes' colour too, Kait's), and never near-white (the whites of eyes;
+  // a hat's white band put them in it, the owner's)
+  std::vector<const u8*> hair;
+  for (int x0 : {8, 40}) for (int y = 0; y < 8; y++) for (int x = x0; x < x0 + 8; x++) { const u8* p = s.at(x, y); if (p[3] >= 100 && faceDist(p, tone) > 45) hair.push_back(p); }
+  auto hairy = [&](const u8* p) {
+    if (std::min({p[0], p[1], p[2]}) >= 215) return false;
+    for (const u8* c : hair) if (faceDist(c, p) < 40) return true;
+    return false;
+  };
+  auto eyeish = [&](int i, int y) { const u8* p = shown(i, y); return faceDist(p, tone) > 45 && !hairy(p); };
+  // a row of one colour all across the face's inner columns (a fringe, a hat's band, hair) isn't eyes (eyes with their
+  // whites and hair beside them aren't one colour); an eye row has a pair mirrored across the face's middle, in its
+  // inner columns (1 and 6, or 2 and 5): a nose or a mouth in the middle alone isn't one
+  auto full = [&](int y) {
+    const u8* a = shown(1, y);
+    for (int i = 1; i <= 6; i++) if (faceDist(shown(i, y), tone) <= 45 || faceDist(shown(i, y), a) >= 40) return false;
+    return true;
+  };
+  auto eyeRow = [&](int y) { return !full(y) && ((eyeish(1, y) && eyeish(6, y)) || (eyeish(2, y) && eyeish(5, y))); };
+  int top = -1;
+  for (int r = 1; r <= 6 && top < 0; r++) if (eyeRow(8 + r)) top = r;
+  if (top < 0) return E;
+  int rows = 1;
+  while (rows < 3 && top + rows <= 6 && eyeRow(8 + top + rows)) rows++;
+  bool any = false;
+  for (int r = 0; r < rows; r++) {
+    const int y = 8 + top + r;
+    bool m[8] = {};
+    for (int i : {1, 2, 5, 6}) m[i] = eyeish(i, y);
+    m[3] = m[2] && eyeish(3, y); m[4] = m[5] && eyeish(4, y);   // (the middle only as part of an eye beside it)
+    for (int i = 0; i < 8; i++) if (m[i]) { E.eye[r][i] = outerAt(i, y)[3] >= 100 ? 2 : 1; E.front |= E.eye[r][i] == 2; any = true; }
+  }
+  if (!any) { E.front = false; return E; }
+  // the lid: the skin just over the eye where there is some, else the skin's colour
+  for (int i = 0; i < 8; i++) {
+    const u8* a = top >= 1 ? shown(i, 8 + top - 1) : tone;
+    const u8* c = faceDist(a, tone) <= 45 ? a : tone;
+    E.lid[i][0] = c[0]; E.lid[i][1] = c[1]; E.lid[i][2] = c[2];
+  }
+  E.found = true; E.top = top; E.rows = rows;
+  return E;
 }
 
 // ------------------------------------------------------------------ where skins live

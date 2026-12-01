@@ -1,4 +1,5 @@
 #include "render/world_renderer.h"
+#include "render/land_materials.h"
 #include "render/mesh_ctx.h"
 #include "render/tile_anim.h"
 #include "render/sky.h"
@@ -76,7 +77,7 @@ bool WorldRenderer::init(const Settings& s, const TileTextures& t) {
   tex = t;
   if (const char* e = std::getenv("DQ_ARENA_PAGE_MB")) if (pages.empty()) PAGE_V = (u32)(std::max(4, std::atoi(e)) * 1048576.0 / sizeof(ChunkVertex));
   microVoxels = s.microVoxels; microDist = (float)s.microVoxelDist;
-  mopt.fancyLeaves = s.fancyLeaves; mopt.wavingPlants = s.wavingPlants;
+  mopt.fancyLeaves = s.fancyLeaves; mopt.wavingPlants = s.wavingPlants; mopt.foliage = foliageLevelOf(s.foliageDetail);
   plantDetail = s.plantDetail == "off" || s.plantDetail == "flat" ? 0 : s.plantDetail == "all" ? 2 : 1;
   applyGrassSetting(s);
   reloadShaders();
@@ -90,6 +91,63 @@ void applyGrassSetting(const Settings& s) {
 void WorldRenderer::reloadShaders() {
   std::vector<std::string> defs = {"MICRO_VOXELS " + std::to_string(microVoxels)};
   shader.load("chunk.glsl", "chunk.glsl", defs);
+  landShader.load("land.glsl", "land.glsl", defs);
+}
+
+WorldRenderer::LandBuf::~LandBuf() {
+  if (gfx.gone) return;   // (the context is gone at quit)
+  if (vbo) glDeleteBuffers(1, &vbo);
+  if (vao) glDeleteVertexArrays(1, &vao);
+}
+
+void WorldRenderer::uploadLand(SecMesh& m, const std::vector<LandVertex>& v) {
+  LandBuf& L = m.land;
+  L.n = (u32)v.size();
+  if (v.empty()) return;
+  if (!L.vao) {
+    glGenVertexArrays(1, &L.vao); glGenBuffers(1, &L.vbo);
+    glBindVertexArray(L.vao); glBindBuffer(GL_ARRAY_BUFFER, L.vbo);
+    const GLsizei S = sizeof(LandVertex);
+    glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, S, (void*)offsetof(LandVertex, px));
+    glEnableVertexAttribArray(1); glVertexAttribPointer(1, 4, GL_BYTE, GL_TRUE, S, (void*)offsetof(LandVertex, nx));        // normal, corner
+    glEnableVertexAttribArray(2); glVertexAttribIPointer(2, 3, GL_UNSIGNED_SHORT, S, (void*)offsetof(LandVertex, mat));     // the three blocks
+    glEnableVertexAttribArray(3); glVertexAttribIPointer(3, 3, GL_UNSIGNED_BYTE, S, (void*)offsetof(LandVertex, tint));     // temp, humid, tint kind
+    glEnableVertexAttribArray(4); glVertexAttribIPointer(4, 1, GL_UNSIGNED_INT, S, (void*)offsetof(LandVertex, lit));       // sun, block RGB
+    glBindVertexArray(0);
+  }
+  glBindBuffer(GL_ARRAY_BUFFER, L.vbo);
+  if (L.cap < L.n || L.cap > L.n * 2 + 3072) { L.cap = L.n; glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(L.cap * sizeof(LandVertex)), v.data(), GL_STATIC_DRAW); }
+  else glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)(L.n * sizeof(LandVertex)), v.data());
+  glBindBuffer(GL_ARRAY_BUFFER, 0);
+}
+
+void WorldRenderer::drawLand(const FrameCtx& f, bool shadow) {
+  bool any = false; for (auto& v : visible) if (v.second->land.n) { any = true; break; }
+  if (!any) return;
+  landShader.use();
+  f.apply(landShader);
+  landShader.set("uViewProj", f.cam.viewProj);
+  glm::dvec3 wo = glm::mod(f.cam.origin, glm::dvec3(4096.0));
+  landShader.set("uWorldOrigin", vec3(wo));
+  landShader.set("uCamFrac", vec3(f.cam.pos - f.cam.origin));
+  landShader.set("uShadowPass", shadow ? 1 : 0);
+  tex.bind(landShader);
+  glActiveTexture(GL_TEXTURE0 + 13); glBindTexture(GL_TEXTURE_2D_ARRAY, climateTex);
+  glActiveTexture(GL_TEXTURE0 + 14); glBindTexture(GL_TEXTURE_2D_ARRAY, tintLut);
+  glActiveTexture(GL_TEXTURE0);
+  landShader.set("uClimate", 13); landShader.set("uTintLut", 14);
+  bindLandMaterials(landShader, 11, landMatsDirty); landMatsDirty = false;
+  if (!shadow) worldFxBind(landShader, f, 0);
+  const GLint ol = landShader.loc("uOrigin");
+  for (auto& v : visible) {
+    SecMesh* m = v.second;
+    if (!m->land.n) continue;
+    const vec3 rel = vec3(glm::dvec3(m->origin) - f.cam.origin);
+    glUniform3fv(ol, 1, &rel[0]);
+    glBindVertexArray(m->land.vao);
+    glDrawArrays(GL_TRIANGLES, 0, (GLsizei)m->land.n);
+  }
+  glBindVertexArray(0);
 }
 void WorldRenderer::setWorld(World* nw) {
   if (nw == w) return;
@@ -114,6 +172,7 @@ void WorldRenderer::setPackGeometry(bool on) {
 }
 
 void WorldRenderer::rebuildAtlas(const TileSet& ts) {
+  landMatsDirty = true;
   if (atlasTex) { glDeleteTextures(1, &atlasTex); atlasTex = 0; }
   atlasGridN = 1; atlasTile = std::max(1, ts.size);
   const size_t need = (size_t)ts.count * (size_t)ts.size * (size_t)ts.size * 4;
@@ -229,9 +288,11 @@ void WorldRenderer::addFree(u32 base, u32 n) {
 // ---------------------------------------------------------------- meshing
 bool WorldRenderer::wantDetail(const SectionKey& k, const vec3& cam) const {
   if (plantDetail == 0) return false;
-  if (plantDetail == 2) return true;
+  // (All: two and a half times as far as Near, not the whole view: past that a plant is a few pixels, and full 3D plants
+  // out to a far view were gigabytes of terrain memory and a meshing backlog that held the game up: seagrass alone 19M quads)
+  const float R = plantDetail == 2 ? PLANT_DETAIL_R * 2.5f : PLANT_DETAIL_R;
   float dx = k.cx * 16 + 8 - cam.x, dz = k.cz * 16 + 8 - cam.z;
-  return std::sqrt(dx * dx + dz * dz) < PLANT_DETAIL_R + 12;
+  return std::sqrt(dx * dx + dz * dz) < R + 12;
 }
 
 bool WorldRenderer::wanted(const SectionKey& k) const {
@@ -242,7 +303,9 @@ bool WorldRenderer::wanted(const SectionKey& k) const {
   int band = dimOfY(clampv((int)std::floor(camPos.y), 0, WORLD_H - 1));
   if (k.dim == band) return true;
   float cy = (float)(dimBase(k.dim) + k.sy * 16 + 8);
-  if (std::abs(cy - camPos.y) < 56) return true;
+  // (the Overworld and the Underworld under it are one rock: meshed as far up or down as they're drawn, drawPass)
+  const bool joined = (isUnderworld(k.dim) || isUnderworld(band)) && std::abs(dimBase(k.dim) - dimBase(band)) <= 256;
+  if (std::abs(cy - camPos.y) < (joined ? 200.f : 56.f)) return true;
   for (auto& p : keepNear) if (dimOfY(clampv((int)std::floor(p.y), 0, WORLD_H - 1)) == k.dim && std::abs(cy - p.y) < 72) return true;
   return false;
 }
@@ -373,7 +436,8 @@ void WorldRenderer::upload(Result& r) {
   u32 nv = (nq[0] + nq[1] + nq[2]) * 4;
   auto& m = meshes[r.k];
   if (!m) m = std::make_unique<SecMesh>();
-  if (m->cap < nv || m->cap > nv * 2 + 4096) {
+  if (!nv) { release(m->base, m->cap); m->cap = 0; m->base = 0; }   // (a Smooth world's section with only land)
+  else if (m->cap < nv || m->cap > nv * 2 + 4096) {
     release(m->base, m->cap); m->cap = 0;
     m->base = alloc(nv); m->cap = nv;
   }
@@ -381,6 +445,8 @@ void WorldRenderer::upload(Result& r) {
   if (maxQuads > 16384) quadIndexBuffer(maxQuads);
   m->origin = vec3(r.k.cx * 16, dimBase(r.k.dim) + r.k.sy * 16, r.k.cz * 16);
   m->fx = std::move(r.out.fx); m->detail = r.out.detail;
+  uploadLand(*m, r.out.land);
+  if (!nv) return;
   if (m->base / PAGE_V >= pages.size()) return;
   glBindBuffer(GL_ARRAY_BUFFER, pages[m->base / PAGE_V].vbo);
   size_t off = (size_t)(m->base % PAGE_V) * sizeof(ChunkVertex);
@@ -532,7 +598,11 @@ void WorldRenderer::drawPass(const FrameCtx& f, int pass) {
     if (cull) caveWalk(f, band);
     for (auto& [k, m] : meshes) {
       vec3 rel = vec3(glm::dvec3(m->origin) - f.cam.origin);
-      if (k.dim != band && band >= 0 && band < DIM_COUNT && std::abs(m->origin.y + 8 - (float)f.cam.pos.y) >= 56) continue;   // the land next door: only near its edge
+      // the land next door: only near its edge. But the Overworld and the Underworld under it are one rock, its caves running
+      // on into the other's: drawn as far as the view goes up or down (from a deep cave, the ceiling over 56 blocks up, in
+      // the band over, was left out and the sky showed through it)
+      const bool joined = k.dim != band && (isUnderworld(k.dim) || isUnderworld(band)) && std::abs(dimBase(k.dim) - dimBase(band)) <= 256;
+      if (k.dim != band && band >= 0 && band < DIM_COUNT && std::abs(m->origin.y + 8 - (float)f.cam.pos.y) >= (joined ? 200.f : 56.f)) continue;
       if (cull && k.dim == band && !reached(k)) continue;   // shut away behind rock
       if (!f.cam.frustum.box(rel, rel + vec3(16))) continue;
       if (clip && glm::dot(vec3(clipPlane), rel + vec3(8)) + clipPlane.w < -14) continue;   // entirely behind the portal plane
@@ -559,6 +629,7 @@ void WorldRenderer::drawPass(const FrameCtx& f, int pass) {
     }
   }
   emitSections(f, pass, gfx.mdi ? -1 : shader.loc("uOrigin"));
+  if (pass == 0) { drawLand(f); shader.use(); }   // a Smooth world's land, with the solid blocks (the chunk shader bound again after)
 }
 
 void WorldRenderer::emitSections(const FrameCtx& f, int pass, GLint originLoc) {
@@ -662,6 +733,30 @@ void WorldRenderer::drawShadowMap(const FrameCtx& f, const mat4& lightVP, vec3 c
   shader.set("uPass", 0); drawShadowSections(f, 0, radius, centre, true);
   if (cutout) { shader.set("uPass", 1); drawShadowSections(f, 1, radius, centre, true); }
   shader.set("uShadowPass", 0);
+  drawLandShadow(f, lightVP, centre, radius);
+  shader.use();
+}
+
+void WorldRenderer::drawLandShadow(const FrameCtx& f, const mat4& lightVP, vec3 centre, float radius) {
+  const float r = radius + 12.f, r2 = r * r;   // (the same sections the blocks' shadow takes, drawShadowSections)
+  bool begun = false; GLint ol = -1;
+  for (auto& [k, m] : meshes) {
+    if (k.dim != f.dim || !m->land.n) continue;
+    const vec3 rel = vec3(glm::dvec3(m->origin) - f.cam.origin), c = rel + vec3(8.f) - centre;
+    if (c.x * c.x + c.z * c.z > r2 || c.y < -r * 0.6f || c.y > r * 1.2f) continue;
+    if (!begun) {
+      landShader.use(); f.apply(landShader);
+      landShader.set("uViewProj", lightVP);
+      landShader.set("uWorldOrigin", vec3(glm::mod(f.cam.origin, glm::dvec3(4096.0))));
+      landShader.set("uCamFrac", vec3(f.cam.pos - f.cam.origin));
+      landShader.set("uShadowPass", 1);
+      ol = landShader.loc("uOrigin"); begun = true;
+    }
+    glUniform3fv(ol, 1, &rel[0]);
+    glBindVertexArray(m->land.vao);
+    glDrawArrays(GL_TRIANGLES, 0, (GLsizei)m->land.n);
+  }
+  if (begun) { glBindVertexArray(0); landShader.set("uShadowPass", 0); }
 }
 
 void WorldRenderer::drawOpaque(const FrameCtx& f) {
@@ -731,12 +826,12 @@ void WorldRenderer::looseFree(u32 id) {
   loose.erase(it);
 }
 
-void WorldRenderer::drawLoose(const FrameCtx& f, int pass, u32 id, const mat4& model) {
+void WorldRenderer::drawLoose(const FrameCtx& f, int pass, u32 id, const mat4& model, bool tipped) {
   auto it = loose.find(id);
   if (it == loose.end() || !it->second.nq[pass] || !w) return;
   bindPass(f, pass);
   if (pass == 2) shader.set("uTransPart", 0);
-  shader.set("uUseModel", 1); shader.set("uModel", model);
+  shader.set("uUseModel", tipped ? 2 : 1); shader.set("uModel", model);
   u32 first = 0; for (int i = 0; i < pass; i++) first += it->second.nq[i] * 4;
   glBindVertexArray(it->second.vao);
   glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)(it->second.nq[pass] * 6), GL_UNSIGNED_INT, nullptr, (GLint)first);

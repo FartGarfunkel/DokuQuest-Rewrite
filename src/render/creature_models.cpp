@@ -5,6 +5,7 @@
 #include "assets/pack_fs.h"
 #include "client/app.h"
 #include "sim/creature.h"
+#include "assets/creature_lowpoly.h"
 #include <mutex>
 
 namespace dq {
@@ -409,7 +410,7 @@ static void tintImg(Img& im, const json& t) {
   }
 }
 // The faces of every part the pack has a picture for; hidden = parts to put away.
-static bool packSkin(const RigModel& M, const std::string& key, std::vector<std::array<Pic, 6>>& faces, std::vector<u8>& hidden, std::string& used) {
+static bool packSkin(const RigModel& M, const std::string& key, std::vector<std::array<Pic, 6>>& faces, std::vector<u8>& hidden, std::string& used, std::vector<std::array<Pic, 6>>* overOut = nullptr) {
   PackFS* pk = activePack();
   if (!pk || !pk->hasTextures()) return false;
   auto it = packMobs().find(key);
@@ -442,7 +443,10 @@ static bool packSkin(const RigModel& M, const std::string& key, std::vector<std:
       if (o.legStrip >= 0) { reg = {pp.box.u + pp.box.d, pp.box.v + pp.box.d, pp.box.w, pp.box.h}; xf = o.legStrip ? CW : ID; }
       Pic px; pmPatch(src, kk, reg, xf, px, false, F[f].slice);
       if (o.hasOver) pmPatch(src, kk, pmFaces(o.over, o)[f].reg, xf, px, true, F[f].slice);
-      if (over.ok() && !o.wool && !o.under) pmPatch(over, over.w / 64.f, reg, xf, px, true, F[f].slice);
+      if (over.ok() && !o.wool && !o.under) {
+        if (!overOut) pmPatch(over, over.w / 64.f, reg, xf, px, true, F[f].slice);
+        else { Pic op; pmPatch(over, over.w / 64.f, reg, xf, op, true, F[f].slice); if (overOut->size() > (size_t)pi) (*overOut)[pi][f] = std::move(op); }   // (kept apart: an outer layer of its own)
+      }
       if (o.slimeFace && f == 5) {   // the slime's eyes and mouth are little boxes of their own in front of the core
         const int E[3][6] = {{34, 2, 2, 2, 10, 18}, {34, 6, 2, 2, 60, 18}, {33, 9, 1, 1, 45, 62}};
         for (auto& e : E) {
@@ -577,6 +581,16 @@ static void toothCrown(VoxelGrid& g, ivec3 n) {
   for (int z = 1; z < n.z - 1; z++) for (int x = 1; x < n.x - 1; x++) if (g.solid(x, n.y - th - 1, z)) g.set(x, n.y - th - 1, z, mouth);   // the dark inside
 }
 
+void lowPolyGearBox(const std::string& tile, vec3 size, VoxelMeshData& md, mat4& local) {
+  const TileSet& ts = app().tiles;
+  std::array<Pic, 6> F;
+  if (tile == "chest") { const Pic s = tilePic(ts, "chest_side"), t = tilePic(ts, "chest_top"); F = {s, s, t, t, tilePic(ts, "chest_front"), s}; }
+  else { const Pic p = tilePic(ts, tile); for (auto& f : F) f = p; }
+  LowPolyMesh m; buildLowPolyBox(F, size * 16.f, m);
+  md = std::move(m.md);
+  local = glm::scale(mat4(1), vec3(1.f / 16)) * glm::translate(mat4(1), m.origin) * glm::scale(mat4(1), vec3(m.voxel));
+}
+
 void buildTileBox(VoxelGrid& g, ivec3 n, const std::string& tile, bool glow) {
   std::array<Pic, 6> F; Pic p = tilePic(app().tiles, tile); for (auto& f : F) f = p;
   voxelPart(g, n, F, glow, false);
@@ -675,38 +689,89 @@ static std::unordered_map<std::string, std::unique_ptr<CreatureModelGL>>& cache(
 static std::string builtFor;
 void creatureModelsReset() { cache().clear(); }
 
+// the faces of every part drawn from a picture (the resource pack's skin of this look, or the model's own picture);
+// false: none, its parts take their tiles
+static bool pictureFaces(const RigModel& M, const std::string& key, std::vector<std::array<Pic, 6>>& faces, std::vector<u8>& hidden, std::string& packUsed, std::vector<std::array<Pic, 6>>* overOut = nullptr) {
+  bool pack = packSkin(M, key, faces, hidden, packUsed, overOut);
+  if (!M.uvTex.empty()) {   // the model's own picture: its parts' faces cut out of it by box uv
+    Img img; int w = 0, h = 0;
+    if (loadPng(dataDir() / M.uvTex, w, h, img.px) && w > 0) { img.w = w; img.h = h; }
+    if (img.ok()) for (size_t i = 0; i < M.parts.size(); i++) {
+      const RigPart& rp = M.parts[i];
+      if (!rp.uv.is_array() || rp.uv.size() < 5) continue;
+      PM b{rp.uv[0].get<int>(), rp.uv[1].get<int>(), rp.uv[2].get<int>(), rp.uv[3].get<int>(), rp.uv[4].get<int>()};
+      PMo o; o.mirror = rp.uvMirror;
+      auto F = pmFaces(b, o);
+      for (int f = 0; f < 6; f++) { Pic px; pmPatch(img, img.w / (float)M.uvTexW, F[f].reg, F[f].xf, px, false, F[f].slice); faces[i][f] = std::move(px); }
+      pack = true;
+    }
+  }
+  return pack;
+}
+
+// every part's six pictures: the skin's (pack) where it has them, else the part's tiles; none for a voxel list
+static void fillPartPics(const TileSet& ts, const RigModel& M, bool pack, std::vector<std::array<Pic, 6>>& out) {
+  for (size_t i = 0; i < M.parts.size(); i++) {
+    const RigPart& p = M.parts[i];
+    if (p.vox.is_object() || p.vox.is_array()) { out[i] = {}; continue; }
+    const bool packed = pack && std::any_of(out[i].begin(), out[i].end(), [](const Pic& x) { return !x.empty(); });
+    if (!packed) out[i] = tilesOf(ts, p.tex);
+  }
+}
+bool creaturePartPicsFrom(const TileSet& ts, const std::string& key, std::vector<std::array<std::vector<u32>, 6>>& out, std::vector<u8>& hidden, std::vector<std::array<std::vector<u32>, 6>>* overlay) {
+  const RigModel* M = creatureDrawRig(key);
+  if (!M) return false;
+  out.assign(M->parts.size(), {}); hidden.assign(M->parts.size(), 0);
+  if (overlay) overlay->assign(M->parts.size(), {});
+  std::string used;
+  const bool pack = pictureFaces(*M, key, out, hidden, used, overlay);
+  fillPartPics(ts, *M, pack, out);
+  return true;
+}
+bool creaturePartPics(const std::string& key, std::vector<std::array<std::vector<u32>, 6>>& out, std::vector<u8>& hidden, std::vector<std::array<std::vector<u32>, 6>>* overlay) {
+  return creaturePartPicsFrom(app().tiles, key, out, hidden, overlay);
+}
+
+const RigModel* creatureDrawRig(const std::string& key, int look) {
+  const std::string base = key.substr(0, key.find('#'));
+  if ((look < 0 ? charLook() : look) == 1) if (const RigModel* O = ownRigModel(base)) return O;
+  return rigModel(base);
+}
+
 const CreatureModelGL* creatureModel(const std::string& key) {
   const TileSet& ts = app().tiles;
   PackFS* pk = activePack();
-  std::string stamp = ts.packName + "#" + std::to_string(ts.count) + "#" + (pk ? pk->name() : "");
+  std::string stamp = ts.packName + "#" + std::to_string(ts.count) + "#" + (pk ? pk->name() : "") + "#" + std::to_string(charLook());   // (the look changed: rebuilt)
   if (stamp != builtFor) { cache().clear(); builtFor = stamp; }
   auto it = cache().find(key);
   if (it != cache().end()) return it->second.get();
-  const RigModel* M = rigModel(key.substr(0, key.find('#')));   // "<model>#<state>": the same rig in another pack picture (a ghast firing)
+  const RigModel* M = creatureDrawRig(key);   // ("<model>#<state>": the same rig in another pack picture, a ghast firing; its own body in the low-poly look)
   if (!M) return nullptr;
   if (key.find('#') != std::string::npos && !packMobs().count(key)) return nullptr;
   auto out = std::make_unique<CreatureModelGL>();
   out->key = key;
   std::vector<std::array<Pic, 6>> faces(M->parts.size());
   std::vector<u8> hidden(M->parts.size(), 0);
-  bool pack = packSkin(*M, key, faces, hidden, out->packSkin);
-  if (!M->uvTex.empty()) {   // the model's own picture: its parts' faces cut out of it by box uv
-    Img img; int w = 0, h = 0;
-    if (loadPng(dataDir() / M->uvTex, w, h, img.px) && w > 0) { img.w = w; img.h = h; }
-    if (img.ok()) for (size_t i = 0; i < M->parts.size(); i++) {
-      const RigPart& rp = M->parts[i];
-      if (!rp.uv.is_array() || rp.uv.size() < 5) continue;
-      PM b{rp.uv[0].get<int>(), rp.uv[1].get<int>(), rp.uv[2].get<int>(), rp.uv[3].get<int>(), rp.uv[4].get<int>()};
-      PMo o; o.mirror = rp.uvMirror;
-      auto F = pmFaces(b, o);
-      for (int f = 0; f < 6; f++) { Pic px; pmPatch(img, img.w / (float)M->uvTexW, F[f].reg, F[f].xf, px, false, F[f].slice); faces[i][f] = std::move(px); }
-      pack = true;
-    }
-  }
+  const bool pack = pictureFaces(*M, key, faces, hidden, out->packSkin);
   for (size_t i = 0; i < M->parts.size(); i++) out->parts.push_back(std::make_unique<CreaturePartMesh>());
+  // the low-poly look: the parts its species shapes, from the same pictures (assets/creature_lowpoly.h)
+  LowPolyCreature LP;
+  if (lowPolyCreatureFor(*M, charLook())) {
+    std::vector<std::array<Pic, 6>> pics = faces;
+    fillPartPics(ts, *M, pack, pics);
+    buildLowPolyCreature(*M, pics, hidden, LP);
+  }
   for (size_t i = 0; i < M->parts.size(); i++) {
     CreaturePartMesh& pm = *out->parts[i];
     if (hidden[i]) { pm.hidden = true; continue; }
+    if (i < LP.shaped.size() && LP.shaped[i]) {   // part space: model pixels from its pivot -> blocks
+      const LowPolyMesh& lm = LP.part[i];
+      if (lm.md.verts.empty()) { pm.hidden = true; continue; }
+      pm.gl.upload(lm.md);
+      pm.local = glm::scale(mat4(1), vec3(1.f / 16)) * glm::translate(mat4(1), lm.origin) * glm::scale(mat4(1), vec3(lm.voxel));
+      pm.lo = M->parts[i].min; pm.size = glm::max(M->parts[i].max - M->parts[i].min, vec3(1e-3f));
+      continue;
+    }
     VoxelGrid g; vec3 lo, size;
     partGrid(ts, *M, key, i, faces, pack, g, lo, size);
     VoxelMeshData md; buildVoxelMesh(g, md);
@@ -715,6 +780,8 @@ const CreatureModelGL* creatureModel(const std::string& key) {
     pm.local = glm::scale(glm::translate(mat4(1), lo), size / vec3(g.size));
     pm.lo = lo; pm.size = size;
   }
+  if (LP.baby.size() == M->parts.size())   // (a baby's own proportions: every part, voxel ones too, follows)
+    for (size_t i = 0; i < M->parts.size(); i++) { CreaturePartMesh& pm = *out->parts[i]; pm.babyLocal = LP.baby[i] * pm.local; pm.babyShape = true; }
   auto* raw = out.get();
   cache()[key] = std::move(out);
   return raw;
@@ -725,7 +792,7 @@ bool creatureHeadParts(const std::string& mob, const CreatureModelGL*& CM, std::
   out.clear(); CM = nullptr;
   const CreatureType* T = creatureType(mob);
   if (!T) return false;
-  const RigModel* M = rigModel(T->model);
+  const RigModel* M = creatureDrawRig(T->model);
   CM = creatureModel(T->model);
   if (!M || !CM || CM->parts.size() != M->parts.size()) return false;
   int head = M->find("head");

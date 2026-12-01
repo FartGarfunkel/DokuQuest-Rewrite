@@ -19,6 +19,7 @@
 #include "sim/lift.h"
 #include "sim/creature.h"
 #include "sim/felled.h"
+#include "sim/dyntree.h"
 #include "sim/player.h"
 #include "core/registry.h"
 #include "world/world.h"
@@ -229,13 +230,11 @@ int fell(Level& lv, World& w, ivec3 base, std::string& logKey, vec3 from) {
   // its logs go to the stores (no drops along its fall)
   std::vector<std::array<int, 4>> logs, leaves;
   if (scanTreeAt(w, w.realm, base.x, base.y, base.z, logs, leaves)) {
-    std::vector<std::array<int, 4>> blocks;
-    for (auto& l : logs) blocks.push_back(l);
-    for (auto& l : leaves) if (blocks.size() < 360) blocks.push_back(l);
+    const std::vector<FelledBlock> fallen = felledBlocks(w, logs, leaves);   // (as they stand: each branch its thickness)
     for (auto& l : logs) w.setBlock(l[0], l[1], l[2], AIR, 0, SetFlags::Urgent);
     for (auto& l : leaves) w.setBlock(l[0], l[1], l[2], AIR, 0, SetFlags::Urgent);
     const float dirYaw = std::atan2(-(base.x + 0.5f - from.x), -(base.z + 0.5f - from.z));
-    spawnFallingTree(lv, w.realm, blocks, base, dirYaw, {});
+    spawnFallingTree(lv, w.realm, fallen, base, dirYaw, {});
     if (sid && isSoil(w.getBlock(base.x, base.y - 1, base.z))) w.setBlock(base.x, base.y, base.z, sid, 0);
     lv.fx->material("wood", "break", vec3(base) + vec3(0.5f, 1, 0.5f));
     return (int)logs.size();
@@ -249,6 +248,7 @@ int fell(Level& lv, World& w, ivec3 base, std::string& logKey, vec3 from) {
     for (int dy = 0; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if (dx || dy || dz) q.push_back(p + ivec3(dx, dy, dz));
   }
   for (auto& p : got) w.setBlock(p.x, p.y, p.z, AIR, 0);
+  dropLooseBranches(lv, w, got, false);   // a growing tree's crown cut off from its trunk does not stay in the air
   if (sid && isSoil(w.getBlock(base.x, base.y - 1, base.z))) w.setBlock(base.x, base.y, base.z, sid, 0);
   lv.fx->material("wood", "break", vec3(base) + vec3(0.5f, 1, 0.5f));
   lv.fx->particles("burst", vec3(base) + vec3(0.5f, 1.5f, 0.5f), 12, json{{"block", logKey}, {"speed", 0.6}});

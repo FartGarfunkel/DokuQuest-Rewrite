@@ -2,6 +2,7 @@
 #include "sim/attack_moves.h"
 #include "sim/maps.h"
 #include "sim/treasure_maps.h"
+#include "sim/land_physics.h"
 #include "render/char_anim.h"
 #include "ui/book_ui.h"
 #include "render/content_draw.h"
@@ -13,6 +14,7 @@
 #include "render/content_draw.h"
 #include "core/tool_parts.h"
 #include "render/item_layers.h"
+#include "world/land.h"
 #include "render/place_pop.h"
 #include "sim/piles.h"
 #include "render/pack_geom.h"
@@ -23,6 +25,7 @@
 #include "assets/tileset.h"
 #include "assets/voxel_paint.h"
 #include "assets/gui_textures.h"
+#include "assets/item_lowpoly_armour.h"
 #include "core/registry.h"
 #include "core/item_glint.h"
 #include "render/rod_tip.h"
@@ -45,6 +48,7 @@ u32 bookCoverOf(const std::string& id) {
 void registerPaintingLayer();
 void registerSwingLayer();
 void registerMovingLayer();   // render/moving_layer.cpp
+void registerFelledLayer();   // render/felled_layer.cpp
 void registerSignLayer();
 void registerStandLayer();
 void registerHeldLightFx();
@@ -59,6 +63,7 @@ void registerNetherFxLayer();   // render/nether_fx_layer.cpp
 void registerWeaponTrailLayer();   // render/weapon_trail_layer.cpp
 void registerFurnaceLayer();   // render/furnace_layer.cpp
 void registerHandsFurnaces();   // render/hands_furnaces.cpp
+void registerBurningFx();       // render/fire_fx.cpp
 void registerHandsChests();     // render/hands_chests.cpp
 
 void registerItemLayers() {
@@ -72,6 +77,7 @@ void registerItemLayers() {
   registerPaintingLayer();   // render/painting_layer.cpp
   registerSwingLayer();
   registerMovingLayer();
+  registerFelledLayer();
   registerSignLayer();           // render/sign_layer.cpp
   registerStandLayer();         // render/stand_layer.cpp         // render/swing_layer.cpp
   registerHeldLightFx();       // render/held_light_fx.cpp
@@ -94,6 +100,7 @@ void registerItemLayers() {
   registerActivityLayer();  // what the others are up to: typing, in a menu, dozing (render/activity_layer.cpp)
   registerTroughLayer();    // the food lying in a feeding trough (render/trough_layer.cpp)
   registerHandsFurnaces();   // the hands-on stations' furnace, smoker and blast furnace (render/hands_furnaces.cpp)
+  registerBurningFx();       // creatures, players and arrows on fire (render/fire_fx.cpp)
   registerHandsChests();     // the hands-on stations' chest: its lid, buttons, tray and heap (render/hands_chests.cpp)
   registerWaystoneLayer();  // the waystones' runes lit for the ones you know, motes, their names (render/waystone_layer.cpp)
   registerHeadLayer();      // placed mob heads (render/head_layer.cpp)
@@ -138,19 +145,20 @@ const vec3 FP_HAND(0.56f, -0.5f, -0.72f);   // where the first-person arms sit (
 inline float wrapA(float a) { return std::fmod(std::fmod(a + PI * 3, TAU) + TAU, TAU) - PI; }
 // the classic first-person swing, turned about the fist: the item chops forward and down and eases back
 // (an empty hand punches instead)
-mat4 armSwing(const mat4& am, float side, float sp, bool empty, bool mining = false, bool pick = false, float look = 0) {
+mat4 armSwing(const mat4& am, float side, float sp, bool empty, bool mining = false, bool pick = false, float look = 0, float pumpK = 0) {
   float r = std::sqrt(sp), f = std::sin(sp * sp * PI), f1 = std::sin(r * PI), D = PI / 180;
   float k = empty ? -0.3f : 0.35f;
   vec3 pv = vec3(am[1]) * k + vec3(am[3]);   // turn about the shoulder end
   mat4 S(1);
+  const float pk = pumpK > 0 ? pumpK : (mining && pick ? 1.f : 0.f);   // a dig or a place keeps the pump for the whole swing
   if (empty) S = glm::translate(S, vec3(side * -0.3f * f1, 0.1f * std::sin(r * TAU) + 0.05f * f1, -0.38f * std::sin(sp * PI)));
-  else if (mining && pick) {
+  else if (pk > 0) {
     // the elbow pumps. The shoulder tips with the look (up raises the pick, down lowers it).
     const float aim = std::clamp(look, -1.1f, 1.1f) * 0.38f;
     const vec3 along = vec3(am[1]), origin = vec3(am[3]);
     const vec3 shoulder = origin + along * 0.36f, elbow0 = origin + along * 0.12f;
     const vec3 elbow = shoulder + vec3(glm::rotate(mat4(1), aim, vec3(1, 0, 0)) * vec4(elbow0 - shoulder, 0));
-    const float pump = std::sin(sp * PI) * -62.f * D + f1 * -8.f * D;
+    const float pump = (std::sin(sp * PI) * -62.f * D + f1 * -8.f * D) * pk;
     S = glm::translate(mat4(1), elbow);
     S = glm::rotate(S, pump, vec3(1, 0, 0));
     S = glm::translate(S, -elbow);
@@ -264,22 +272,18 @@ void HeldItemLayer::update(GameSession& s, double dt) {
   static const std::string devPose = [] { const char* v = std::getenv("DQ_DEV_POSE"); return std::string(v ? v : ""); }();
   if (devPose == "drink" || devPose == "eat") eatAnim = 0.3f;   // (screenshots: the hand held mid-drink / mid-bite)
   if (devPose == "run") p->sprinting = true;
-  // swings: attacking the air, placing and using, mining (held)
-  if (!menu) {
-    Input& in = s.app.input;
-    if (in.pressed(Act::Attack)) swingArm();   // every attack swings: the air, a creature in front of a wall, a block (mining keeps it going)
-    if (in.pressed(Act::Use) && s.target.hit && p->blockT <= 0) swingArm();   // a guard is not a chop
-    else if (in.pressed(Act::Use) && p->held().id == "fishing_rod") swingArm();   // cast / reel in
-    if (s.breaking) { swinging = true; if (swing == 0) swing = 0.0001f; }
-    // holding Use places again and again: each placement restarts the player's swing, so the arm keeps looping
-    if (p->swing > 0 && (simSwing == 0 || p->swing < simSwing)) swingArm();
+  // the arm's swing is the player's own (Player::startSwing; sim/controller.cpp runs it at the held thing's pace). The hand
+  // plays that one clock and what started it (Player::armJob), as the body does (render/char_layer.cpp): a tap at a
+  // block is one dig, a block set down one place pump, a blow the classic swing, and nothing here starts a second one.
+  {   // setting a thing down or taking it at a station (the cinematic scene's tap) is a use the scene makes, not the sim
+    static double lastTap = -1; const double t = cinematicTapTime();
+    if (t != lastTap) { if (lastTap >= 0 || t > 0) p->startSwing(2); lastTap = t; }
   }
-  simSwing = p->swing;
-  { static double lastTap = -1; const double t = cinematicTapTime(); if (t != lastTap) { if (lastTap >= 0 || t > 0) swingArm(); lastTap = t; } }   // (setting a thing down at a station: your arm's own swing)
-  if (swinging || swing > 0) { swing += fdt * fpSwingRate(p->held().id, s.breaking); if (swing >= 1) swing = 0; }
-  swinging = false;
+  if (!menu && s.app.input.pressed(Act::Use) && p->held().id == "fishing_rod") p->startSwing(0);   // cast / reel in
+  swing = p->swing; swingJob = p->armJob;
   // a light for the hand: where your eyes are, and what you carry
   World& w = s.world();
+  smoothWorld = w.smooth;   // (held ground is a lump in a Smooth world: holdIn below, and the body: char_layer.cpp)
   u8 l = w.getLight(ifloor(p->pos.x), ifloor(p->pos.y + 1.62f), ifloor(p->pos.z));
   int carried = 0;
   for (const ItemStack* st : {&p->held(), p->offhand.empty() ? nullptr : &p->offhand[0]}) {
@@ -290,7 +294,20 @@ void HeldItemLayer::update(GameSession& s, double dt) {
   light = vec2((l >> 4) / 15.f, std::max<int>(l & 15, carried) / 15.f);
 }
 
+// the open book's corners (view space, in order round it) onto the window, for the light passes (HeldItemLayer::bookOn)
+static void bookOnWindow(const mat4& proj, const vec3 c[4], float W, float H) {
+  vec2 q[4];
+  for (int k = 0; k < 4; k++) {
+    const vec4 p = proj * vec4(c[k], 1);
+    if (p.w <= 1e-4f) return;
+    q[k] = vec2((p.x / p.w * 0.5f + 0.5f) * W, (1 - (p.y / p.w * 0.5f + 0.5f)) * H);
+  }
+  for (int k = 0; k < 4; k++) HeldItemLayer::bookQuad[k] = q[k];
+  HeldItemLayer::bookOn = true;
+}
+
 void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
+  bookOn = false;   // (set again below while a book is open in the hands)
   armsDrawn = 0;   // (set again below for the hands this view draws)
   // leaning over a station: the hands are the scene's. Sat by the campfire in seamless (immersive) first person: your own
   // body's arms, as the others see them (render/char_layer.cpp), so no hand view; it stays when the body isn't drawn
@@ -366,13 +383,32 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
   const VoxelModel& arm = firstPersonArm();
   // the arm, and the sleeve of a worn chestplate over it (the rest of your armour shows on the first-person body)
   auto drawArm = [&](const mat4& m) { VR.draw(arm.gl, m * arm.matrix(), L); drawFirstPersonSleeve(m, L); };
+  // hands holding a book by its sides, as a person holds one open to read: each at the side a little under the middle, the
+  // forearm in from below and outside, the hand a quarter turn round it so the grip runs up the book's edge: the thumb in
+  // over the page toward you, the fingers behind the book (as a fist's frame it faced you, fingers round the front)
+  // The hand closes round a grip that runs across its knuckles, the forearm pointing into it: so the forearm comes at the
+  // book from in front (from you, a little below and outside), the knuckles outward, the finger row up the book's edge.
+  // Then the fingers curl round behind the book and the thumb lies on the page. (From below, in the page's own plane, the
+  // fingers curled over its front whichever way the hand turned.) The arm's frame puts its grip at `at`.
+  static constexpr float GRIP_OUT = 0.96f, GRIP_DOWN = 0.3f;   // (just in from the edge, the thumb on the page; how far under the middle, of the half height)
+  auto sideGrip = [](vec3 at, int sd) {
+    const vec3 y = glm::normalize(vec3(sd * 0.2f, -0.45f, 0.85f));   // toward the shoulder
+    const vec3 x = glm::normalize(vec3(1, 0, 0) - y * y.x);            // the knuckles' side (outward once mirrored for the left)
+    const vec3 z = glm::cross(x, y);                                   // the finger row, down the edge (the thumb's end up)
+    mat4 m(1); m[0] = vec4(x, 0); m[1] = vec4(y, 0); m[2] = vec4(z, 0); m[3] = vec4(at, 1);
+    m = glm::translate(m, vec3(0, 0.30f, 0));
+    if (sd < 0) m = glm::scale(m, vec3(-1, 1, 1));
+    return m;
+  };
 
   auto holdIn = [&](float side, const ItemStack& stack, float lift, const std::string& modelOver = std::string()) {
     // a fishing rod with its float out has no line hanging from the tip (fishing.js: fishing_rod_cast)
     bool rod = stack.id == "fishing_rod";
     float wind = rod ? castWindOf(*p) : 0.f;
-    const std::string pk = partToolModelKey(stack);
-    const std::string imKey = !modelOver.empty() ? modelOver : rod ? std::string("fishing_rod_cast") : !pk.empty() ? pk : stack.id;   // (the hanging float is drawn live from the tip)
+    std::string pk = lowPolyArmourStackKey(stack);   // (the low-poly look: an armour piece with its dye and trim)
+    if (pk.empty()) pk = partToolModelKey(stack);
+    const std::string lump = modelOver.empty() && pk.empty() && !rod ? landHeldModel(smoothWorld, p->landCubes, stack.id) : "";   // (a Smooth world's ground going into the land: a lump)
+    const std::string imKey = !modelOver.empty() ? modelOver : rod ? std::string("fishing_rod_cast") : !pk.empty() ? pk : !lump.empty() ? lump : stack.id;   // (the hanging float is drawn live from the tip)
     const VoxelModel& im0 = itemModel(imKey);
     const VoxelModel& imF = im0.torch3d ? itemModel(torchFlameKey(imKey, im0, nowSeconds())) : im0;   // (a torch: its flame's frame now)
     const VoxelModel& im = imF.ready() ? imF : im0;
@@ -380,7 +416,7 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
     // and the tool grip made it small)
     bool tool = im.kind != VoxelModel::Block && isHandheld(stack.id) && model3dKind(stack.id, stack.def()) != "hammer";
     const bool bowItem = im.kind != VoxelModel::Block && (stack.id == "bow" || stack.id == "crossbow");   // at rest the size it is drawn (render/fp_bow.cpp)
-    float e = side > 0 ? eat : 0, pitch = 1.62f + e * 0.35f, yaw = side * 0.32f;
+    float e = side > 0 ? eat : 0, pitch = 1.62f + e * 0.35f, yaw = side * 0.32f, roll = 0.f;
     mat4 am = glm::translate(mat4(1), vec3(side * (FP_HAND.x + (side > 0 ? bx - e * 0.32f : -bx * 0.6f)),
       FP_HAND.y + by - (side > 0 ? eqMain * 0.55f : eq * 0.3f) + lift + (side > 0 ? e * 0.13f : std::sin((float)time * 1.3f) * 0.006f), FP_HAND.z + e * 0.12f));
     if (side > 0) {
@@ -390,6 +426,15 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
     } else am = glm::translate(am, vec3(0, fo.dy * 0.8f, 0));
     am = glm::rotate(am, yaw, vec3(0, 1, 0));
     am = glm::rotate(am, pitch, vec3(1, 0, 0));
+    if (isCarriedLantern(stack.id)) {   // the arm low in the corner, the cage hung under the fist
+      pitch = 1.05f;
+      yaw = side * 0.18f;
+      roll = side * 0.22f;
+      am = glm::translate(mat4(1), vec3(side * 0.50f, -0.46f, -0.60f));
+      am = glm::rotate(am, roll, vec3(0, 0, 1));
+      am = glm::rotate(am, yaw, vec3(0, 1, 0));
+      am = glm::rotate(am, pitch, vec3(1, 0, 0));
+    }
     if (const ItemDef* sd = stack.def(); stack.id == "shield" || (sd && sd->has("shield"))) {
       // a shield (sim/combat_rpg.h) strapped on the forearm: carried with the forearm level, raised while you block (the
       // hand it's in, the main hand's first); a parry knocks it back
@@ -439,12 +484,13 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
       am = glm::rotate(am, side * (pair ? 0.85f : 0.35f), vec3(0, 0, 1));
       am = glm::rotate(am, pair ? 0.7f : 0.85f, vec3(1, 0, 0));
       am = glm::rotate(am, side * (pair ? -0.45f : -0.15f), vec3(0, 1, 0));
-    } else if (side > 0 && swing > 0) am = armSwing(am, 1, swing, false, s.breaking, pickMine, p->pitch);
+    } else if (side > 0 && swing > 0) am = armSwing(am, 1, swing, false, s.breaking, pickMine, p->pitch, swingJob == 1 ? 1.f : swingJob == 2 ? 0.55f : 0.f);
     if (side > 0 && wind > 0) { am = glm::translate(am, vec3(0, 0.1f * wind, 0.05f * wind)); am = glm::rotate(am, -0.75f * std::sin(wind * PI / 2), vec3(1, 0, 0)); }   // the rod comes back over the shoulder before the cast
     drawArm(am);
     // the fist, turned back to face the way you look
     mat4 m = glm::translate(am, vec3(0, 0.3f - 0.6f, -0.02f));
     m = glm::rotate(m, -pitch, vec3(1, 0, 0)); m = glm::rotate(m, -yaw, vec3(0, 1, 0));
+    if (roll != 0.f) m = glm::rotate(m, -roll, vec3(0, 0, 1));   // a carried lantern stays upright; the arm's roll does not tip it
     if (im.torch3d) {   // held upright in the fist like the ones on the wall, leaning a little away
       m = glm::translate(m, vec3(-side * 0.02f, 0.05f, -0.05f));
       m = glm::rotate(m, -0.3f, vec3(1, 0, 0)); m = glm::rotate(m, side * 0.2f, vec3(0, 0, 1)); m = glm::rotate(m, side * 0.6f, vec3(0, 1, 0));
@@ -455,6 +501,14 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
         const int h = side > 0 ? 0 : 1;
         torchTip[h] = f.cam.origin + glm::dvec3(vec3(rs)); torchTipOn[h] = true;
       }
+    } else if (isCarriedLantern(stack.id)) {
+      const float sway = std::sin((float)time * 1.7f) * 0.07f;
+      const float lean = std::sin((float)time * 1.1f) * 0.03f;
+      m = glm::rotate(m, sway, vec3(1, 0, 0));
+      m = glm::rotate(m, lean, vec3(0, 0, 1));
+      m = glm::scale(m, vec3(0.50f));
+      const vec3 hook = vec3(im.matrix() * vec4(16.f, 22.f, 16.f, 1.f));
+      m = glm::translate(m, -hook);
     } else if (im.kind == VoxelModel::Block) {
       m = glm::translate(m, vec3(-side * 0.03f, 0.1f, -0.06f));
       m = glm::rotate(m, side * 0.78f, vec3(0, 1, 0)); m = glm::scale(m, vec3(0.4f));
@@ -501,7 +555,10 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
       return;
     }
     VR.slosh = slosh;
-    if (im.ready() && !drawSwingingMace(im, m, L, vec4(0), glint ? 1.f : 0.f)) VR.draw(im.gl, m * im.matrix(), L, vec4(0), glint ? 1.f : 0.f);
+    static const char fpMaceKey = 0;   // (your own mace in the hand view: its chain swung in the world's, about your eye)
+    const glm::mat3 toWorld = glm::transpose(glm::mat3(f.cam.view));
+    const glm::dvec3 eyeAt = f.cam.pos;
+    if (im.ready() && !drawSwingingMace(im, m, L, vec4(0), glint ? 1.f : 0.f, &fpMaceKey, &toWorld, &eyeAt)) VR.draw(im.gl, m * im.matrix(), L, vec4(0), glint ? 1.f : 0.f);
     VR.slosh = vec2(0);
     if (itemHook && im.ready()) over.push_back({stack, m});
     if (rod && im.ready() && side > 0) {   // the line leaves the tip of the rod: view space -> world
@@ -550,17 +607,14 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
       const vec3 c(0, -0.08f, -D);
       const mat4 F = glm::translate(mat4(1), c - vec3(0, 0, jh * 0.045f));
       drawJournalBody(VR, F, jw, jh, bend, L, false);
-      for (int sd : {1, -1}) {   // your two hands at its lower corners
-        const vec3 fist = c + vec3(sd * (jw * 0.46f), -jh * 0.5f + 0.02f, 0.03f);
-        const vec3 shoulder = fist + vec3(sd * 0.1f, -0.55f, 0.32f);
-        const vec3 y = glm::normalize(shoulder - fist);
-        const vec3 x = glm::normalize(glm::cross(y, vec3(0, 0, 1))), zz = glm::cross(x, y);
-        mat4 m(1); m[0] = vec4(x, 0); m[1] = vec4(y, 0); m[2] = vec4(zz, 0); m[3] = vec4(fist, 1);
-        m = glm::translate(m, vec3(0, 0.30f, 0));
-        if (sd < 0) m = glm::scale(m, vec3(-1, 1, 1));
-        drawArm(m);
-      }
+      for (int sd : {1, -1})   // your two hands holding its sides
+        drawArm(sideGrip(c + vec3(sd * (jw * 0.5f), -jh * 0.5f * GRIP_DOWN, 0.f), sd));   // (right at the edge: held closer, the hands are bigger on it)
       VR.end();
+      {
+        const vec3 o = vec3(F[3]), hx(jw * 0.5f, 0, 0), hy(0, jh * 0.5f, 0);
+        const vec3 corners[4] = {o - hx - hy, o + hx - hy, o + hx + hy, o - hx + hy};
+        bookOnWindow(proj, corners, (float)s.app.width, (float)s.app.height);
+      }
       ContentDraw& cd = contentDraw();
       if (cd.begin(f, proj, false)) {
         drawJournalPages(cd, F, jw, jh, bend, hc, f.time, vec2(L.sky, L.block) * 0.5f + vec2(0.5f, 0.5f), false, hleaf >= 0 ? &hp : nullptr, hdir);
@@ -609,17 +663,10 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
     mat4 F(1); F[0] = vec4(SX, 0, 0, 0); F[1] = vec4(0, 0, 1, 0); F[2] = vec4(0, 1, 0, 0); F[3] = vec4(0, 0, -top, 1);
     const mat4 Rl = glm::rotate(mat4(1), roll, vec3(0, 0, 1)) * glm::scale(mat4(1), vec3(kz));
     F = glm::translate(mat4(1), c) * Rl * F;
-    for (int sd : {1, -1}) {   // your own two hands holding its lower corners, the arms up from below the view (the right comes later)
-      const vec3 corner = c + vec3(Rl * vec4(sd * (hw * 0.93f - 0.01f), -hl + 0.02f, 0.03f, 0));
+    for (int sd : {1, -1}) {   // your own two hands holding its sides (the right comes later)
+      const vec3 side = c + vec3(Rl * vec4(sd * (hw * GRIP_OUT), -hl * GRIP_DOWN, 0.f, 0));
       if (sd > 0 && pb <= 0.02f) continue;   // (the right hand not up yet)
-      const vec3 fist = sd > 0 ? glm::mix(home + vec3(0.5f, -0.8f, 0.12f), corner, pb) : corner;
-      const vec3 shoulder = fist + vec3(sd * 0.1f, -0.55f, 0.32f);
-      const vec3 y = glm::normalize(shoulder - fist);
-      vec3 x = glm::normalize(glm::cross(y, vec3(0, 0, 1))); const vec3 z = glm::cross(x, y);
-      mat4 m(1); m[0] = vec4(x, 0); m[1] = vec4(y, 0); m[2] = vec4(z, 0); m[3] = vec4(fist, 1);
-      m = glm::translate(m, vec3(0, 0.30f, 0));
-      if (sd < 0) m = glm::scale(m, vec3(-1, 1, 1));
-      drawArm(m);
+      drawArm(sideGrip(sd > 0 ? glm::mix(home + vec3(0.5f, -0.8f, 0.12f), side, pb) : side, sd));
     }
     const float leaf = f.time - flipAt < 0.6 ? (float)((f.time - flipAt) / 0.6) : -1.f;
     // the drawn book as a real one: its spread on the pages, the boards, page block and spine under them, the ribbons cloth
@@ -659,6 +706,10 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
         }
         cd.end();
       }
+      {
+        const vec3 corners[4] = {c + vec3(-qw, -qh, 0), c + vec3(qw, -qh, 0), c + vec3(qw, qh, 0), c + vec3(-qw, qh, 0)};
+        bookOnWindow(proj, corners, (float)s.app.width, (float)s.app.height);
+      }
       vec2 lo(1e9f), hi(-1e9f);
       for (vec3 k : {c + vec3(-qw, qh, 0), c + vec3(qw, -qh, 0)}) {
         const vec4 q = proj * vec4(k, 1);
@@ -694,16 +745,8 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
     offJM = glm::rotate(offJM, glm::mix(-0.42f, -0.22f, e), vec3(1, 0, 0));   // (its top tipped away, as a book held low; raised to read, more upright)
     offJM = glm::rotate(offJM, 0.06f, vec3(0, 0, 1));
     drawJournalBody(VR, offJM, offW, offH, 0.35f, L, bookUiDark(s.app));
-    {   // the off hand under its spine side, the arm up from below the view
-      const vec3 fist = vec3(offJM * vec4(-offW * 0.44f, -offH * 0.5f + 0.02f, -0.02f, 1));   // (its lower outer corner, as the journal at a menu)
-      const vec3 shoulder = fist + vec3(-0.1f, -0.55f, 0.32f);
-      const vec3 y = glm::normalize(shoulder - fist);
-      const vec3 x = glm::normalize(glm::cross(y, vec3(0, 0, 1))), zz = glm::cross(x, y);
-      mat4 m(1); m[0] = vec4(x, 0); m[1] = vec4(y, 0); m[2] = vec4(zz, 0); m[3] = vec4(fist, 1);
-      m = glm::translate(m, vec3(0, 0.30f, 0));
-      m = glm::scale(m, vec3(-1, 1, 1));
-      drawArm(m);
-    }
+    // the off hand holding its outer side
+    drawArm(sideGrip(vec3(offJM * vec4(-offW * 0.5f * GRIP_OUT, -offH * 0.5f * GRIP_DOWN, 0.f, 1)), -1));
     offBook = true;
     drew |= 2;
   }
@@ -721,7 +764,7 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
     mat4 m = glm::translate(mat4(1), vec3(0.5f + bx, -0.39f + by - eqMain * 0.55f - eat * 0.1f + fo.dy, -0.5f));
     m = glm::rotate(m, 0.33f, vec3(0, 1, 0));
     m = glm::rotate(m, 1.9f, vec3(1, 0, 0));
-    if (swing > 0) m = armSwing(m, 1, swing, true);
+    if (swing > 0) m = swingJob == 2 ? armSwing(m, 1, swing, false, false, false, p->pitch, 0.55f) : armSwing(m, 1, swing, true);   // (a use: the place pump; a blow or a dig: the punch)
     drawArm(m);
   }
   // the off hand, mirrored on the left
@@ -741,6 +784,8 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
       q[k] = vec2((n.x * 0.5f + 0.5f) * s.app.width, (1 - (n.y * 0.5f + 0.5f)) * s.app.height);
     }
     bookUiSetQuad(q);
+    for (int k = 0; k < 4; k++) bookQuad[k] = q[k];
+    bookOn = true;
     bookUiSetBook(proj, offJM, offW, offH, top, 0.35f * 0.16f);   // (the mouse cast onto the pages exactly: render/journal_model.cpp geo's tilt)
   }
   for (auto& [st2, m2] : over) itemHook(s, f, proj, st2, m2, itemModel(st2.id));
@@ -786,10 +831,11 @@ void DroppedItemLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
     if (st.empty()) continue;
     vec3 rel = f.cam.rel(glm::dvec3(e->pos));
     if (glm::dot(rel, rel) > 96.f * 96.f || !f.cam.frustum.sphere(rel + vec3(0, 0.25f, 0), 0.8f)) continue;
-    const std::string pk = partToolModelKey(st); const VoxelModel& im = itemModel(pk.empty() ? st.id : pk);
+    std::string pk = lowPolyArmourStackKey(st); if (pk.empty()) pk = partToolModelKey(st);   // (the low-poly look: an armour piece with its dye and trim)
+    const VoxelModel& im = itemModel(pk.empty() ? st.id : pk);
     if (!im.ready()) continue;
     if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
-    u8 l = w.getLight(ifloor(e->pos.x), ifloor(e->pos.y + 0.2f), ifloor(e->pos.z));
+    const ivec3 lc = lightCellOf(w, e->pos + vec3(0, 0.2f, 0)); u8 l = w.getLight(lc.x, lc.y, lc.z);   // (on Smooth land: the open cell over it)
     VoxelLight L{(l >> 4) / 15.f, (l & 15) / 15.f};
     float age = e->age, spin = (float)((e->id * 2654435761u) % 6283) / 1000.f;
     bool floating = e->inWater || e->data.value("floating", false);

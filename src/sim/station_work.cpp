@@ -1,5 +1,6 @@
 // sim/station_work.cpp — see station_work.h
 #include "sim/station_work.h"
+#include "world/placement.h"
 #include "sim/stations.h"
 #include "sim/gameplay.h"
 #include "sim/player.h"
@@ -353,7 +354,7 @@ std::string inscribeWorkWrite(Level& lv, Player& p, World& w, ivec3 at, const st
 vec3 inscribeLiePos(World& w, ivec3 at, int k) {
   vec3 out, right; stationWorkFrame(w, at, out, right);
   static const vec2 O[4] = {{-0.17f, 0.02f}, {0.13f, -0.16f}, {0.14f, 0.15f}, {0.33f, 0.f}};   // (all well inside its edge)
-  return vec3(at) + vec3(0.5f, 15.f / 16, 0.5f) + right * O[k & 3].x + out * O[k & 3].y;
+  return placeWorld(w, at, vec3(0.5f, 15.f / 16, 0.5f) + right * O[k & 3].x + out * O[k & 3].y);
 }
 
 // ---- the jukebox ----
@@ -389,7 +390,7 @@ bool jukeboxUse(Level& lv, Player& p, World& w, ivec3 at) {
 namespace {
 const vec2 SPOTS[4] = {{0.28f, 0.2f}, {0.72f, 0.2f}, {0.72f, 0.8f}, {0.28f, 0.8f}};   // (sim/camping.cpp CAMP_SPOTS)
 constexpr float COOK = 24;                                                             // (CAMP_COOK)
-bool isFire(World& w, ivec3 at) { const std::string s = reg().block(w.getBlock(at.x, at.y, at.z)).str("shape"); return s == "campfire" || s == "soul_campfire"; }
+bool isFire(World& w, ivec3 at) { return reg().tCampfire[w.getBlock(at.x, at.y, at.z)] != 0; }   // (a campfire, a soul campfire, a cooking grill)
 json fireEntity(World& w, ivec3 at) {   // a copy, in camping.cpp's campEntity form (its other fields kept: the firepit's fuel)
   const json* e0 = w.blockEntity(at.x, at.y, at.z);
   json e = e0 && e0->is_object() ? *e0 : json::object();
@@ -440,7 +441,14 @@ bool campfireTake(Level& lv, Player& p, World& w, ivec3 at, int k) {
   give(lv, p, s);
   return true;
 }
-vec3 campfireSpot(ivec3 at, int k) { return vec3(at) + vec3(SPOTS[k & 3].x, 0.46f, SPOTS[k & 3].y); }
+bool campfireSpit(const World& w, ivec3 at) {   // a campfire's cook rack (tools/models/fireplace.py): not the cooking grill's grate
+  const BlockId id = w.getBlock(at.x, at.y, at.z);
+  return id && reg().tCampfire[id] && reg().block(id).key != "cooking_grill";
+}
+vec3 campfireSpot(const World& w, ivec3 at, int k) {
+  if (campfireSpit(w, at)) { static const float X[4] = {0.27f, 0.42f, 0.58f, 0.73f}; return placeWorld(w, at, vec3(X[k & 3], 0.79f, 0.5f)); }   // (hung along the spit, under it)
+  return placeWorld(w, at, vec3(SPOTS[k & 3].x, 0.46f, SPOTS[k & 3].y));
+}
 
 // ---- where things lie ----
 void stationWorkFrame(World& w, ivec3 at, vec3& out, vec3& right) {
@@ -462,7 +470,7 @@ vec3 pairLiePos(World& w, ivec3 at, int slot) {
   else if (st == "loom") o = slot == 0 ? vec2(0.06f, 0.04f) : vec2(0.32f, -0.22f);
   else if (st == "fletching") o = slot == 0 ? vec2(-0.16f, 0.04f) : vec2(0.16f, 0.04f);
   else if (st == "cartography") o = slot == 0 ? vec2(-0.04f, 0.04f) : vec2(0.34f, -0.1f);
-  return vec3(at) + vec3(0.5f, 1.f, 0.5f) + right * o.x + out * o.y;
+  return placeWorld(w, at, vec3(0.5f, 1.f, 0.5f) + right * o.x + out * o.y);   // (the board's own frame: as it was set down)
 }
 float pairLieSize(const std::string& st, int slot) {
   if (st == "smithing" || st == "forge") return slot == 0 ? 0.34f : 0.2f;
@@ -472,7 +480,7 @@ float pairLieSize(const std::string& st, int slot) {
 }
 vec3 cutLiePos(World& w, ivec3 at) {
   vec3 out, right; stationWorkFrame(w, at, out, right);
-  return vec3(at) + vec3(0.5f, 0.5625f, 0.5f) - right * 0.25f + out * 0.24f;
+  return placeWorld(w, at, vec3(0.5f, 0.5625f, 0.5f) - right * 0.25f + out * 0.24f);
 }
 
 } // namespace dq

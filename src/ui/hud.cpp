@@ -9,6 +9,8 @@
 #include "sim/weather.h"
 #include "sim/magic.h"
 #include "sim/magic_data.h"
+#include "sim/effects.h"
+#include "sim/mob_combat.h"
 #include "sim/atlas.h"
 #include "sim/maps.h"
 #include "render/map_render.h"
@@ -566,7 +568,10 @@ public:
     y -= 10 * z + 4 * z;
     // hearts (wrap upward, ten to a row) and armour (right, glowing past twenty)
     int hearts = (int)std::ceil(p.maxHp / 2), hp = (int)std::ceil(p.hp);
-    int tint = p.data.value("wither", 0.0) > 0 ? HT_WITHER : p.data.value("poison", 0.0) > 0 ? HT_POISON : p.data.value("chill", 0.0) > 0 ? HT_CHILL : HT_NONE;
+    // (under it by a potion or spell: sim/effects.h, its stats' "fx"; by a creature's bite or sting: sim/mob_combat.h, its
+    //  data's "fx". The hearts had looked for it straight in its data, where neither is kept, and never changed colour)
+    auto under = [&](const char* k) { return effectTime(p, k) > 0 || playerEffect(p, k) > 0; };
+    int tint = under("wither") ? HT_WITHER : under("poison") ? HT_POISON : under("chill") ? HT_CHILL : HT_NONE;
     int rows = (hearts + 9) / 10;
     float shake = p.hp <= 4 && !p.dead ? (std::sin((float)a.time * 30) > 0 ? -1.f : 1.f) * z : 0;
     for (int i = 0; i < hearts; i++) {

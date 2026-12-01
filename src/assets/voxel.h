@@ -55,8 +55,25 @@ struct VoxelFrame {
 
 // one vertex of a voxel quad: 12 bytes. Positions in grid units (0..65535).
 struct VoxelVertex { u16 x, y, z; u8 nao; u8 pad; u32 rgba; };   // nao = face (0..5: +x -x +y -y +z -z) | ao << 3 (0 dark .. 3 open)
+// A picture a mesh's flat planes are painted with (a character's skin), sampled texel for texel. A vertex whose face is
+// 6 carries a place in it instead of a colour: rgba = u | v << 12, in 1/32 texel (voxelUV / voxelPackUV).
+constexpr u8 VOXEL_FACE_TEX = 6;
+struct VoxelTexture {
+  int w = 0, h = 0;
+  std::vector<u8> px;                 // w * h * 4; alpha under 128 is a hole
+  u32 gl = 0;                         // made on the first upload
+  ~VoxelTexture();
+  const u8* at(int x, int y) const { return px.data() + ((size_t)clampv(y, 0, h - 1) * w + clampv(x, 0, w - 1)) * 4; }
+};
+inline u32 voxelPackUV(vec2 uv) {
+  const u32 U = (u32)clampv((int)(uv.x * 32 + 0.5f), 0, 4095), V = (u32)clampv((int)(uv.y * 32 + 0.5f), 0, 4095);
+  return U | V << 12 | 0xFF000000u;
+}
+inline vec2 voxelUV(u32 rgba) { return vec2((float)(rgba & 4095), (float)((rgba >> 12) & 4095)) / 32.f; }
 struct VoxelMeshData {
   std::vector<VoxelVertex> verts;     // 4 per quad, counter-clockwise from outside
+  std::shared_ptr<VoxelTexture> tex;  // what its face-6 planes are painted with
+  float glintScale = 1;               // its grid units to the voxel models' (1/32 block): the glint's stripes stay as wide (a low-poly item's finer grid)
   size_t quads() const { return verts.size() / 4; }
 };
 // greedy-merge the exposed faces of the solid voxels (thread-safe, no GL). By default a face takes its
@@ -75,7 +92,11 @@ struct VoxelMeshGL {
   bool ready() const { return quads > 0; }
   size_t quads = 0;
   bool glass = false;              // has glass faces (drawn in a second, blended pass)
+  bool flat = false;               // has low-poly planes (a face past the six): drawn with the game's own shader under a pack that doesn't know them
+  std::shared_ptr<VoxelTexture> tex;   // the picture its textured planes take (null: none)
   vec4 liquidXZ{0}; vec2 liquidY{0};   // the liquid's box in grid units (x0, x1, z0, z1; y0, y1); y1 == y0: none
+  float glintScale = 1;                // VoxelMeshData::glintScale
+  vec3 lo{0}, hi{0};                   // its vertices' box (grid units): what it covers, for an outline round what's drawn
   std::unique_ptr<Mesh> mesh;
 };
 
@@ -98,6 +119,10 @@ public:
   vec4 clip{0, 0, 0, -1};   // draw only where dot(clip.xyz, p) + clip.w <= 0 (render space; the default cuts nothing)
 private:
   std::unique_ptr<Shader> sh;
+  std::unique_ptr<Shader> own;   // the game's own voxel.glsl, for meshes with planes when a shader pack's doesn't know them
+  std::string ownFor = "?";      // the pack `own` was decided for
+  Shader* cur = nullptr;         // the one in use since begin
+  void ownCheck();
   bool tried = false;
   bool noteWorld = false;
   bool noteHand = false;

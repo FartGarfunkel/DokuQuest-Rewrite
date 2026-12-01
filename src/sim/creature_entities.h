@@ -5,7 +5,7 @@
 //   "arrow"         data.owner, data.damage, data.pickup, data.item (picked up as this; "arrow" if absent), data.stuck, data.burning
 //   "projectile"    data.kind ("fireball" | "spit" | "snow"), data.owner
 //   "hex_flask"     data.kind ("poison" | "slow"), data.owner
-//   "falling_tree"  data.blocks [[x,y,z,blockKey]...] relative to pos (the stump), data.dirYaw, data.drops [stack...], data.t
+//   "falling_tree"  data.blocks [[x,y,z,blockKey,radius?,meta?]...] relative to pos (the stump), data.dirYaw, data.drops [stack...], data.t
 //   "gib"           data.model, data.part, data.rot (16 floats, the part's turn), data.ax, data.az, data.rest, data.tint
 #pragma once
 #include "sim/creature.h"

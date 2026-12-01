@@ -25,6 +25,7 @@
 #include "sim/glue.h"
 #include "sim/strung.h"
 #include "sim/lift.h"
+#include "sim/weather.h"
 #include <thread>
 #include <cstdio>
 #include <functional>
@@ -168,6 +169,7 @@ int main(int argc, char** argv) {
   json plan = {{"kind", "village"}, {"id", "t5000_5000"}, {"name", "Testbury"}, {"style", "plains"}, {"tier", "village"}, {"x", 8}, {"z", 0}, {"y", ly}, {"P", 7}, {"hw", 1}, {"r", 20},
                {"board", json::array({10, ly + 1, 2})}, {"bell", json::array({8, ly + 1, 2})}, {"folk", folk}, {"guards", 1}, {"golems", 0}, {"seats", json::array({json::array({2, ly + 1, 10, 0})})},
                {"blds", json::array()}, {"roads", json::array({{{"d", 1}, {"L", 12}, {"hw", 1}}})}, {"seed", 12345}};
+  if (WeatherSystem* W = weatherOf(*L)) W->set("clear", 1e9);   // (fair all through: the rainy-day plans have their own checks)
   addVillage(*L, plan);
   VillageRef v = villageById(*L, "t5000_5000");
   check(v && v->name == "Testbury" && v->y == Y && v->folk.size() == 3 + 4 && v->folk[0].work == ivec3(14, Y + 1, -6), "a village plan is read (band-local y made global; its 3 folk and the 4 hands every village gets)");
@@ -199,6 +201,98 @@ int main(int argc, char** argv) {
     bool used = useOnCreature(*L, *P, *farmer, false);
     check(used && fx.heard("fast asleep"), "using a sleeping villager: \"is fast asleep\"");
   }
+  // ------------------------------------------------------------ supper at home: a table by the farmer's bed and a chair at it;
+  // when the day's work is done the farmer goes home, sits at the table facing it, and eats (docs/RESEARCH_IDEAS.md A1.3)
+  {
+    const BlockId table = reg().blockId("oak_table"), chair = reg().blockId("oak_chair");
+    w.setBlock(-4, Y + 1, -6, table, 0); w.setBlock(-4, Y + 1, -5, chair, 0);
+    // breakfast first thing: up from bed to the table, a dish from the village's stores (one fewer of it there)
+    const json before = villageStock(*L, *v);
+    setPhase(0.002);
+    tick(14);
+    {
+      const json* BN = farmer ? npcOf(*farmer) : nullptr;
+      const std::string dish = BN && BN->contains("meal") && (*BN)["meal"].is_array() && (*BN)["meal"][3].is_string() ? (*BN)["meal"][3].get<std::string>() : std::string();
+      const json& after = villageStock(*L, *v);
+      check(farmer && std::hypot(farmer->pos.x + 3.5f, farmer->pos.z + 4.5f) < 0.2f && !dish.empty() && after.value(dish, 0) == before.value(dish, 0) - 1,
+            strFormat("at breakfast the farmer sits at the table at home with a dish from the stores (%s: %d left of %d)", dish.c_str(), after.value(dish, 0), before.value(dish, 0)));
+    }
+    // bare stores: they still sit, nothing on the table, and grumble
+    {
+      json& st = villageStock(*L, *v); const json keep = st;
+      setPhase(0.462);
+      for (int k = 0; k < 72; k++) { for (auto it = st.begin(); it != st.end(); ++it) it.value() = 0; tick(0.5); }   // (kept bare: the baker bakes on)
+      const json* BN = farmer ? npcOf(*farmer) : nullptr;
+      const bool sat = farmer && std::hypot(farmer->pos.x + 3.5f, farmer->pos.z + 4.5f) < 0.2f && BN && (BN->value("p", 0) & NP_EAT);
+      const bool bare = BN && BN->contains("meal") && (*BN)["meal"][3] == "";
+      check(sat && bare, strFormat("with the stores bare they still sit down to supper, nothing on the table (sat %d, bare %d)", (int)sat, (int)bare));
+      st = keep;
+      setPhase(0.51); tick(3);
+    }
+    setPhase(0.462);   // (the farmer keeps a stall: supper once it's shut)
+    tick(36);
+    const json* FN = farmer ? npcOf(*farmer) : nullptr;
+    const bool atTable = farmer && std::hypot(farmer->pos.x + 3.5f, farmer->pos.z + 4.5f) < 0.2f && std::fabs(farmer->pos.y - (Y + 1.25f)) < 0.05f;   // (sat in the chair, not lifted out on top of it)
+    const bool eating = FN && (FN->value("p", 0) & NP_EAT) && FN->contains("meal") && (*FN)["meal"].is_array() && (*FN)["meal"][0] == -4 && (*FN)["meal"][2] == -6;
+    const float faceX = farmer ? -std::sin(farmer->yaw) : 0, faceZ = farmer ? -std::cos(farmer->yaw) : 0;
+    check(atTable && eating && faceZ < -0.7f, strFormat("at supper the farmer sits in the chair at the table at home, facing it (a turn to whoever speaks), eating (at %.2f %.2f, %.2f over the floor, eating %d, facing %.2f %.2f)", farmer ? farmer->pos.x : 0.f, farmer ? farmer->pos.z : 0.f, farmer ? farmer->pos.y - (Y + 1) : 0.f, (int)eating, faceX, faceZ));
+    setPhase(0.505);
+    tick(0.2);
+    check(farmer && std::fabs(farmer->pos.y - (Y + 1)) < 0.1f && std::hypot(farmer->pos.x + 3.5f, farmer->pos.z + 4.5f) > 0.6f && std::hypot(farmer->pos.x + 3.5f, farmer->pos.z + 4.5f) < 1.6f,
+          strFormat("getting up from supper they step off the chair onto the floor (at %.2f %.2f %.2f over the floor)", farmer ? farmer->pos.x : 0.f, farmer ? farmer->pos.z : 0.f, farmer ? farmer->pos.y - (Y + 1) : 0.f));
+    tick(4);
+    FN = farmer ? npcOf(*farmer) : nullptr;
+    check(FN && !(FN->value("p", 0) & NP_EAT) && !FN->contains("meal"), "after supper the plate's cleared and they're up and about");
+    // you sat in the farmer's chair at supper: it's left to you; they say so (once), and don't sit in your lap
+    {
+      auto seatE = createEntity("seat"); seatE->realm = REALM_MAIN; seatE->pos = vec3(-3.5f, Y + 1.5f, -4.5f);
+      seatE->data = {{"bx", -4}, {"by", Y + 1}, {"bz", -5}, {"block", "oak_chair"}, {"rider", P->id}};
+      Entity* se = L->spawn(std::move(seatE));
+      const vec3 pWas = P->pos; if (se) P->riding = se->id;
+      const auto bag0 = P->inv;   // (the story's first-village keepsake, an emerald, may come while they sit: the shop's test below wants an empty purse)
+      setPhase(0.462);
+      const double saidBefore = farmer && vsys(*L) ? vsys(*L)->mind(farmer->id).seatTakenSaid : 0;
+      std::string said;   // (what they said along the way: a line shows a few seconds, and a talk may talk over it)
+      for (int k = 0; k < 60; k++) {
+        tick(0.5);
+        const json* SN = farmer ? npcOf(*farmer) : nullptr;
+        if (SN && SN->contains("say") && (*SN)["say"].is_object()) { const std::string t = (*SN)["say"].value("t", std::string()); if (t.find("seat") != std::string::npos || t.find("chair") != std::string::npos || t.find("sit") != std::string::npos) said = t; }
+      }
+      const json* SN = farmer ? npcOf(*farmer) : nullptr;
+      const bool inChair = farmer && std::hypot(farmer->pos.x + 3.5f, farmer->pos.z + 4.5f) < 0.3f;
+      if (said.empty() && farmer && vsys(*L) && vsys(*L)->mind(farmer->id).seatTakenSaid > saidBefore) said = "(said, then talked over)";
+      check(!inChair && !(SN && SN->contains("meal")) && !said.empty(),
+            "with you in their chair at supper they leave it to you and say so (\"" + said + "\"" + strFormat("; at %.2f %.2f %.2f, meal %d)", farmer ? farmer->pos.x : 0.f, farmer ? farmer->pos.y - Y : 0.f, farmer ? farmer->pos.z : 0.f, (int)(SN && SN->contains("meal"))));
+      if (se) se->removed = true;
+      P->riding = 0; P->pos = pWas;
+      P->inv = bag0;
+      setPhase(0.51); tick(2);
+    }
+    // the day as data (data/villager_days.json): a wet working day the farmer mends at the kitchen table, wheat in hand;
+    // a thunderstorm sends them home; fair again, they go back to the day
+    {
+      WeatherSystem* W = weatherOf(*L);
+      W->set("rain", 1e9);
+      setPhase(0.15);
+      tick(30);
+      const json* RN = farmer ? npcOf(*farmer) : nullptr;
+      const bool atTable = farmer && std::hypot(farmer->pos.x + 3.5f, farmer->pos.z + 4.5f) < 0.2f;
+      check(atTable && RN && RN->value("pa", std::string()) == "rain_mending" && RN->value("sh", std::string()) == "wheat" && (RN->value("p", 0) & NP_WORK),
+            strFormat("on a rainy working day the farmer mends at the kitchen table, wheat in hand (at %.2f %.2f, doing %s, holding %s)", farmer ? farmer->pos.x : 0.f, farmer ? farmer->pos.z : 0.f,
+                      RN ? RN->value("pa", std::string("-")).c_str() : "-", RN ? RN->value("sh", std::string("-")).c_str() : "-"));
+      W->set("thunder", 1e9);
+      tick(20);
+      RN = farmer ? npcOf(*farmer) : nullptr;
+      check(RN && RN->value("pa", std::string()) == "storm_shelter" && std::hypot(farmer->pos.x + 5.5f, farmer->pos.z + 5.5f) < 3.f,
+            strFormat("in a thunderstorm they shelter at home (doing %s, at %.2f %.2f)", RN ? RN->value("pa", std::string("-")).c_str() : "-", farmer ? farmer->pos.x : 0.f, farmer ? farmer->pos.z : 0.f));
+      W->set("clear", 1e9);
+      tick(25);
+      RN = farmer ? npcOf(*farmer) : nullptr;
+      check(RN && !RN->contains("pa") && std::hypot(farmer->pos.x - 14.5f, farmer->pos.z + 5.5f) < 2.5f, strFormat("fair again, the farmer is back at work (at %.2f %.2f)", farmer ? farmer->pos.x : 0.f, farmer ? farmer->pos.z : 0.f));
+    }
+    w.setBlock(-4, Y + 1, -6, AIR, 0); w.setBlock(-4, Y + 1, -5, AIR, 0);
+    setPhase(0.7); tick(20);   // (back to bed, as the bench's test below expects)
+  }
   // ------------------------------------------------------------ a bench boxed in on three sides (its front blocked): the farmer
   // still gets to it from the open side and sits, and stays sat (no circling, no hopping on and off)
   {
@@ -208,7 +302,8 @@ int main(int argc, char** argv) {
     setPhase(0.45);
     tick(40);
     auto sat = [&]() { return farmer && (npcOf(*farmer)->value("p", 0) & NP_SIT) && std::hypot(farmer->pos.x - 2.5f, farmer->pos.z - 10.5f) < 0.2f; };
-    check(sat(), "in the afternoon the farmer sits on the bench, even with its front walled in (" + std::to_string(farmer ? farmer->pos.x : 0) + ", " + std::to_string(farmer ? farmer->pos.z : 0) + ")");
+    check(sat(), "in the afternoon the farmer sits on the bench, even with its front walled in (" + std::to_string(farmer ? farmer->pos.x : 0) + ", " + std::to_string(farmer ? farmer->pos.z : 0) + ")"
+                 + (farmer && npcOf(*farmer)->contains("pa") ? " doing " + npcOf(*farmer)->value("pa", std::string()) : std::string()));
     int stays = 0; for (int i = 0; i < 20; i++) { tick(0.5); if (sat()) stays++; }
     check(stays == 20, "and stays sat (" + std::to_string(stays) + "/20)");
   }
@@ -228,7 +323,7 @@ int main(int argc, char** argv) {
   for (auto& o : t.opts) if (o.act == "shop") { talkChoose(*L, *P, t, (int)(&o - &t.opts[0])); break; }
   check(t.mode == "shop", "\"Let me see your wares\" opens the shop");
   auto lines = shopLines(*L, *P, *v, npcOf(*lib)->value("i", 0), "librarian", "buy");
-  check(!lines.empty() && lines[0].id == "book" && lines[0].price == 1 && lines[0].left == 12 && !lines[0].can, "the book for 1 emerald, 12 a day; can't afford it yet");
+  check(!lines.empty() && lines[0].id == "book" && lines[0].price == 1 && lines[0].left == 12 && !lines[0].can, "the book for 1 emerald, 12 a day; can't afford it yet" + (lines.empty() ? std::string(" (none)") : strFormat(" (%s %d, %d left, can %d)", lines[0].id.c_str(), lines[0].price, lines[0].left, (int)lines[0].can)));
   P->give(ItemStack("emerald", 30));
   int books = count("book"), em = count("emerald");
   talkShopTrade(*L, *P, t, 0);

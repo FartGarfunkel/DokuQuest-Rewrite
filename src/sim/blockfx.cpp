@@ -1,6 +1,7 @@
 // sim/blockfx.cpp — port of game/blockfx.js (FallingBlock, PrimedTNT, checkFall, checkHarden,
 // primeTNT, explode, trySleep) and game.js onBlockChanged.
 #include "sim/blockfx.h"
+#include "world/dirs.h"
 #include "sim/catchup.h"
 #include "sim/endstory.h"
 #include "sim/rules.h"
@@ -24,6 +25,33 @@ bool villageDamage(Level& lv, const Village& v, int x, int y, int z, BlockId id,
 void villageSeatChanged(Level& lv, World& w, int x, int y, int z, BlockId oldId, BlockId newId);   // sim/villagers.cpp
 
 static double rnd() { static thread_local std::mt19937 g{std::random_device{}()}; return std::uniform_real_distribution<double>(0, 1)(g); }
+
+void setDoorOpen(World& w, int x, int y, int z, bool open, int powered) {
+  const BlockId id = w.getBlock(x, y, z);
+  if (!bhas(id, BF::Door)) return;
+  const u8 meta = w.getMeta(x, y, z);
+  const int lower = (meta & 16) ? y - 1 : y;
+  if (!inWorldY(lower) || w.getBlock(x, lower, z) != id) return;
+  const u8 lm = w.getMeta(x, lower, z);
+  auto write = [&](int ax, int az, u8 base) {
+    u8 m = (u8)(base & ~(4 | 16 | (powered >= 0 ? 0x20 : 0)));
+    if (open) m |= 4;
+    if (powered > 0) m |= 0x20;
+    w.setBlock(ax, lower, az, id, m, SetFlags::Urgent);
+    w.setBlock(ax, lower + 1, az, id, (u8)(m | 16), SetFlags::Urgent);
+  };
+  write(x, z, lm);
+  const int f = lm & 3;
+  const int side = (lm & 8) ? (f + 3) & 3 : (f + 1) & 3;   // the free edge, where the other door stands
+  const int px = x + DIRX[side], pz = z + DIRZ[side];
+  if (w.getBlock(px, lower, pz) != id || w.getBlock(px, lower + 1, pz) != id) return;
+  const u8 pm = w.getMeta(px, lower, pz);
+  if ((pm & 3) != f || ((pm & 8) != 0) == ((lm & 8) != 0)) return;   // same way, hinge on the other side
+  const int keep = powered;
+  powered = -1;
+  write(px, pz, pm);
+  powered = keep;
+}
 
 // ---- a block in mid-air: lands where it stops ----
 class FallingBlock : public Entity {
@@ -247,7 +275,7 @@ void riseFromBed(Player& p) {
     p.pos = vec3(a[0].get<float>(), a[1].get<float>(), a[2].get<float>());
     p.vel = vec3(0);
   }
-  p.data.erase("bedFrom"); p.data.erase("bedHead"); p.data.erase("bedMoved"); p.data.erase("sleepT");
+  p.data.erase("bedFrom"); p.data.erase("bedHead"); p.data.erase("bedMoved"); p.data.erase("bedBag"); p.data.erase("sleepT");
 }
 static void parkOnBed(Player& p) {
   if (p.data.value("bedMoved", false) || !p.data.contains("bedHead") || !p.data["bedHead"].is_array() || p.data["bedHead"].size() < 4) return;
@@ -255,7 +283,8 @@ static void parkOnBed(Player& p) {
   int x = h[0].get<int>(), y = h[1].get<int>(), z = h[2].get<int>(), meta = h[3].get<int>();
   const int f = meta & 3;
   if (!(meta & 4)) { x += DIRX[f]; z += DIRZ[f]; }   // the pillow half
-  p.pos = vec3(x + 0.5f - DIRX[f] * 0.4f, y + 0.56f, z + 0.5f - DIRZ[f] * 0.4f);
+  const float lift = p.data.value("bedBag", false) ? 0.02f : 0.56f;   // a bag lies on the floor; a bed's mattress is nine pixels up
+  p.pos = vec3(x + 0.5f - DIRX[f] * 0.4f, y + lift, z + 0.5f - DIRZ[f] * 0.4f);
   p.vel = vec3(0);
   p.data["bedMoved"] = true;
 }

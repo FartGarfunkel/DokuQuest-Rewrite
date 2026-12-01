@@ -10,6 +10,7 @@
 #include "client/app.h"
 #include "client/session.h"
 #include "assets/icons.h"
+#include "assets/item_lowpoly_armour.h"
 #include "assets/font_files.h"
 #include "assets/gui_textures.h"
 #include "audio/audio.h"
@@ -743,7 +744,8 @@ void drawIcon(ImDrawList* dl, const std::string& key, ImVec2 p, float s, float a
 void drawItem(ImDrawList* dl, const ItemStack& st, ImVec2 p, float s, float alpha, bool count) {
   if (st.empty()) return;
   float in = s * 0.12f;
-  const std::string pk = partToolModelKey(st);   // a mixed tool or a gem set in one: its own icon (core/tool_parts.h)
+  std::string pk = lowPolyArmourStackKey(st);   // (the low-poly look: an armour piece with its dye and trim)
+  if (pk.empty()) pk = partToolModelKey(st);   // a mixed tool or a gem set in one: its own icon (core/tool_parts.h)
   IconRef dyn = pk.empty() ? IconRef() : itemIcons().dynamic(pk);
   if (dyn.valid()) dl->AddImage((ImTextureID)(intptr_t)dyn.tex, p + ImVec2(in, in), p + ImVec2(s - in, s - in), ImVec2(dyn.uv0.x, dyn.uv0.y), ImVec2(dyn.uv1.x, dyn.uv1.y), IM_COL32(255, 255, 255, (int)(255 * alpha)));
   else drawIcon(dl, st.id, p + ImVec2(in, in), s - in * 2, alpha);

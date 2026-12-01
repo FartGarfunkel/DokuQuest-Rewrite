@@ -1,9 +1,12 @@
 // assets/item_models.cpp — the item model cache, block items, the sculpt, and which builder each item gets
 // (the original's itemMesh chain: models3d.js -> sculpt.js -> items3d.js -> models.js).
 #include "assets/item_build.h"
+#include "assets/item_lowpoly.h"
 #include "assets/pack_models.h"
+#include "assets/local_models.h"
 #include "assets/pottery3d.h"
 #include "assets/shield3d.h"
+#include "assets/item_lowpoly_armour.h"
 #include <cstring>
 #include <cstdlib>
 #include "core/tool_parts.h"
@@ -66,7 +69,7 @@ std::string sculptKind(const std::string& key, const ItemDef* def) {
   if (re("paper|map$|feather|^string$|_cape$|name_tag|pattern|^lore_")) return "flat";
   if (re("^leather$|^pelt$|hide$|saddle|music_disc|compass|clock|charm$|_scale$|^turtle_scute$|minecart|boat$|ship$")) return "thin";
   if ((def->hasTool && def->tool.type == "sword" && key != "smith_hammer") || re("dagger|blade$")) return "blade";
-  if (def->hasTool || def->has("staff") || re("stick|rod$|bone$|^cinder_rod$|spyglass|horn$|whistle|tooth$|shard$")) return "tool";
+  if (def->hasTool || def->has("staff") || re("stick|rod$|bone$|^cinder_rod$|spyglass|horn$|tooth$|shard$")) return "tool";
   if (def->has("food") || re("ball$|egg|snowball|pearl|eye|seeds|berries|nugget|dust|powder|diamond|emerald|ruby|sapphire|quartz|crystal|lapis|coal|flint|bone_meal|_dye$|beans|wart|slime|cream|sac$|core$|heart|sugar|flour|crushed_|gunpowder|honeycomb|puff$|petal|ectoplasm")) return "round";
   return "default";
 }
@@ -80,7 +83,7 @@ float itemSize(const std::string& key) {
 bool isHandheld(const std::string& key) {
   const ItemDef* d = reg().item(key);
   if (!d) return false;
-  static const std::unordered_set<std::string> TYPES = {"pickaxe", "axe", "shovel", "sword", "hoe"};
+  static const std::unordered_set<std::string> TYPES = {"pickaxe", "axe", "shovel", "sword", "hoe", "chisel"};
   if (d->hasTool && TYPES.count(d->tool.type)) return true;
   static const std::regex re("stick|rod|wand|spear|staff|trident|mace");
   return std::regex_search(d->key, re);
@@ -250,6 +253,18 @@ static thread_local const std::function<void(VoxelGrid&)>* g_recolour = nullptr;
 static thread_local int g_flameFrame = 0;   // a torch's flame: which frame of the pack's animated flame ("flame<n>:")
 // a mix's flecks come in clumps of 2x2x2 voxels (streaks of each metal, not single-voxel noise)
 static u32 clumpHash(int x, int y, int z) { return (u32)(x >> 1) * 73856093u ^ (u32)(y >> 1) * 19349663u ^ (u32)(z >> 1) * 83492791u; }
+const vec3* partToolHaftColour(const std::string& haft) {
+  static const std::map<std::string, vec3> HAFT = {{"bone", vec3(0.91f, 0.89f, 0.8f)}, {"cinder_rod", vec3(0.82f, 0.36f, 0.16f)}, {"steel_ingot", vec3(0.59f, 0.63f, 0.7f)}};
+  auto it = HAFT.find(haft);
+  return it == HAFT.end() ? nullptr : &it->second;
+}
+const vec3* partToolGemColour(const std::string& gem) {
+  static const std::map<std::string, vec3> GEM = {{"diamond", vec3(0.4f, 0.95f, 0.9f)}, {"emerald", vec3(0.2f, 0.88f, 0.42f)}, {"amethyst_shard", vec3(0.68f, 0.44f, 0.92f)},
+    {"ruby", vec3(0.92f, 0.16f, 0.24f)}, {"sapphire", vec3(0.22f, 0.36f, 0.92f)}, {"quartz", vec3(0.96f, 0.94f, 0.9f)}, {"red_crystal", vec3(0.88f, 0.2f, 0.24f)},
+    {"charged_crystal", vec3(1.f, 0.5f, 0.3f)}, {"cinderite_shard", vec3(0.95f, 0.45f, 0.16f)}};
+  auto it = GEM.find(gem);
+  return it == GEM.end() ? nullptr : &it->second;
+}
 static void recolourPartTool(VoxelGrid& g, const std::string& kind, const std::vector<std::string>& mats, const std::string& haft, const std::string& gem) {
   struct V { size_t i; vec2 p; float lum; bool head; u32 clump; };
   std::vector<V> vs; vs.reserve(4096);
@@ -285,12 +300,9 @@ static void recolourPartTool(VoxelGrid& g, const std::string& kind, const std::v
     if (kind == "sword") sec = n - 1 - sec;   // the grid's first is the sword's tip, the far end from the hilt
     if (toolMaterial(mats[sec])) g.c[v.i] = colour(paint[sec].at(v.clump), clampv(v.lum / std::max(lh, 0.05f), 0.35f, 1.7f), g.c[v.i]);
   }
-  static const std::map<std::string, vec3> HAFT = {{"bone", vec3(0.91f, 0.89f, 0.8f)}, {"cinder_rod", vec3(0.82f, 0.36f, 0.16f)}, {"steel_ingot", vec3(0.59f, 0.63f, 0.7f)}};
-  if (auto hi = HAFT.find(haft); hi != HAFT.end() && ns) for (auto& v : vs) if (!v.head) g.c[v.i] = colour(hi->second, clampv(v.lum / std::max(ls, 0.05f), 0.4f, 1.6f), g.c[v.i]);
-  static const std::map<std::string, vec3> GEM = {{"diamond", vec3(0.4f, 0.95f, 0.9f)}, {"emerald", vec3(0.2f, 0.88f, 0.42f)}, {"amethyst_shard", vec3(0.68f, 0.44f, 0.92f)},
-    {"ruby", vec3(0.92f, 0.16f, 0.24f)}, {"sapphire", vec3(0.22f, 0.36f, 0.92f)}, {"quartz", vec3(0.96f, 0.94f, 0.9f)}, {"red_crystal", vec3(0.88f, 0.2f, 0.24f)},
-    {"charged_crystal", vec3(1.f, 0.5f, 0.3f)}, {"cinderite_shard", vec3(0.95f, 0.45f, 0.16f)}};
-  if (auto gi = GEM.find(gem); gi != GEM.end()) {   // the gem: set in the middle of the head
+  if (const vec3* hc = partToolHaftColour(haft); hc && ns) for (auto& v : vs) if (!v.head) g.c[v.i] = colour(*hc, clampv(v.lum / std::max(ls, 0.05f), 0.4f, 1.6f), g.c[v.i]);
+  if (const vec3* gc = partToolGemColour(gem)) {   // the gem: set in the middle of the head
+    const vec3 gemRgb = *gc;
     // (set in the middle of a tool's head; a sword's or a dagger's at its guard, where the blade meets the crossguard: the
     //  ricasso, as a jeweller sets one)
     float tm = (t0 + t1) * 0.5f;
@@ -316,14 +328,14 @@ static void recolourPartTool(VoxelGrid& g, const std::string& kind, const std::v
     for (auto& v : vs) if (v.head) {
       const vec2 d = v.p - hm; const float along = glm::dot(d, e) - tm, across = glm::dot(d, vec2(-e.y, e.x)), r2 = along * along + across * across;
       if (r2 > 9.f) continue;
-      g.c[v.i] = colour(gi->second * 0.8f, 1.f, hiA);   // (its seat)
+      g.c[v.i] = colour(gemRgb * 0.8f, 1.f, hiA);   // (its seat)
       const int x = (int)v.p.x, y = (int)v.p.y;
       auto it = zr.find({x, y}); if (it == zr.end()) continue;
       const int rise = r2 <= 1.5f ? 2 : r2 <= 5.f ? 1 : 0;   // (higher in the middle: a cabochon)
       for (int k = 1; k <= rise; k++) {
         const float shade = k == rise ? 1.25f : 1.0f;   // (its crown catches the light)
         for (int zz : {it->second.first - k, it->second.second + k})
-          if (zz >= 0 && zz < g.size.z) g.set(x, y, zz, colour(gi->second, shade * (along + across < 0 ? 1.1f : 0.9f), hiA));
+          if (zz >= 0 && zz < g.size.z) g.set(x, y, zz, colour(gemRgb, shade * (along + across < 0 ? 1.1f : 0.9f), hiA));
       }
     }
   }
@@ -446,12 +458,20 @@ bool shapedBlockBoxes(const ItemDef& def, std::vector<PxBox>& out) {
     gid = uid; gather(0, 16, ub.faces[0], ub.faces[2], ub.faces[3]); gid = id; tall = true;
   }
   if (tall) for (auto& b : out) for (int i = 0; i < 6; i++) b.b[i] = i % 3 == 1 ? b.b[i] * 0.5f : 8 + (b.b[i] - 8) * 0.5f;
-  if (bed) for (auto& b : out) for (int i = 0; i < 6; i++) b.b[i] = i % 3 == 2 ? b.b[i] * 0.5f : i % 3 == 0 ? 8 + (b.b[i] - 8) * 0.5f : b.b[i] * 0.5f;   // (the whole bed in a block's room)
+  if (bed) {   // two blocks long, folded into the space of one. A sleeping bag keeps its height and its width (halving that short pad smears it).
+    const bool bag = bd.has("bag");
+    for (auto& b : out) for (int i = 0; i < 6; i++) {
+      if (i % 3 == 2) b.b[i] *= 0.5f;
+      else if (!bag && i % 3 == 0) b.b[i] = 8 + (b.b[i] - 8) * 0.5f;
+      else if (!bag) b.b[i] *= 0.5f;
+    }
+  }
   return true;
 }
 }
 
 namespace { std::shared_ptr<const TileSet>& tilesSnap() { static std::shared_ptr<const TileSet> t; return t; } std::mutex g_snapMx; }
+std::shared_ptr<const TileSet> itemTilesSnapshot() { std::lock_guard<std::mutex> lk(g_snapMx); return tilesSnap(); }
 
 // the bitten frames (an "eat" predicate picks <food>_eating_0..2 by use progress), carved from our own
 // model instead of drawn: bite n takes n round bites out of the top corner, the scalloped edge of each showing the paler
@@ -484,16 +504,97 @@ void biteVoxelGrid(VoxelGrid& g, int n) {
   }
 }
 
+// a block's model rounded into a lump of ground: only what lies inside a soft, slightly uneven ball-and-cube shape stays
+void lumpVoxelGrid(VoxelGrid& g) {
+  ivec3 lo, hi;
+  if (!g.bounds(lo, hi)) return;
+  const vec3 c = (vec3(lo) + vec3(hi) + vec3(1)) * 0.5f, r = (vec3(hi) - vec3(lo) + vec3(1)) * 0.5f;
+  for (int z = 0; z < g.size.z; z++) for (int y = 0; y < g.size.y; y++) for (int x = 0; x < g.size.x; x++) {
+    if (!g.solid(x, y, z)) continue;
+    const vec3 p = (vec3(x, y, z) + vec3(0.5f) - c) / r;   // -1..1 across the block
+    const float bump = 0.08f * std::sin(p.x * 5.1f + 1.3f) * std::sin(p.z * 4.3f + 0.7f) + 0.06f * std::sin(p.y * 6.7f + p.x * 2.f);
+    const float q = std::pow(std::fabs(p.x), 2.4f) + std::pow(std::fabs(p.y * 1.15f), 2.4f) + std::pow(std::fabs(p.z), 2.4f);
+    if (q > 0.85f + bump) g.set(x, y, z, 0);
+  }
+}
+
 std::string eatModelKey(const std::string& model, float progress) {
   if (model.empty() || progress <= 0) return model;
   const int n = std::min(3, 1 + (int)(progress * 3));
   return "eat" + std::to_string(n) + ":" + model;
 }
 
+// a station drawn in the world from a model of its own (assets/local_models.h: the furnaces, chests, barrels, anvils...):
+// that very model as the item, shut, its front turned toward +z (the icon's right-hand face), two voxels to its pixel, each
+// voxel the colour of its box's nearest face there
+static bool buildStationItem(const TileSet& ts, const PackModel& PM, VoxelModel& out) {
+  constexpr int K = 2;
+  if (PM.boxes.empty()) return false;
+  auto round = [](vec3 p) { return vec3(16 - p.x, p.y, 16 - p.z); };   // (its front, at z 0, turned round to +z)
+  auto corners = [&](const PackModelBox& bx, vec3& lo, vec3& hi) {
+    lo = vec3(1e9f); hi = vec3(-1e9f);
+    for (int c = 0; c < 8; c++) {
+      vec3 p(c & 1 ? bx.to.x : bx.from.x, c & 2 ? bx.to.y : bx.from.y, c & 4 ? bx.to.z : bx.from.z);
+      if (packBoxTurned(bx)) p = packBoxTurn(bx, p);
+      p = round(p); lo = glm::min(lo, p); hi = glm::max(hi, p);
+    }
+  };
+  vec3 lo(1e9f), hi(-1e9f);
+  for (auto& bx : PM.boxes) { vec3 a, b; corners(bx, a, b); lo = glm::min(lo, a); hi = glm::max(hi, b); }
+  lo = glm::floor(lo); hi = glm::ceil(hi);
+  const ivec3 n((hi - lo) * (float)K);
+  if (n.x <= 0 || n.y <= 0 || n.z <= 0 || (long)n.x * n.y * n.z > 4000000) return false;
+  VoxelGrid g(n);
+  const int S = ts.size;
+  for (auto& bx : PM.boxes) {
+    vec3 blo, bhi; corners(bx, blo, bhi);
+    const ivec3 i0 = glm::max(ivec3(0), ivec3(glm::floor((blo - lo) * (float)K))), i1 = glm::min(n - 1, ivec3(glm::ceil((bhi - lo) * (float)K)));
+    const vec3 a0 = glm::min(bx.from, bx.to), a1 = glm::max(bx.from, bx.to);
+    for (int z = i0.z; z <= i1.z; z++) for (int y = i0.y; y <= i1.y; y++) for (int x = i0.x; x <= i1.x; x++) {
+      vec3 p = round(lo + (vec3(x, y, z) + 0.5f) / (float)K);
+      if (packBoxTurned(bx)) p = packBoxUnturn(bx, p);   // into the box's own frame
+      // (a box thinner than a voxel still shows: its middle counts)
+      const float hx = a1.x - a0.x < 1.f / K ? 0.5f / K : 0.f, hy = a1.y - a0.y < 1.f / K ? 0.5f / K : 0.f, hz = a1.z - a0.z < 1.f / K ? 0.5f / K : 0.f;
+      if (p.x < a0.x - hx || p.x > a1.x + hx || p.y < a0.y - hy || p.y > a1.y + hy || p.z < a0.z - hz || p.z > a1.z + hz) continue;
+      // the nearest face that has a picture: north, south, west, east, up, down
+      const float dist[6] = {p.z - a0.z, a1.z - p.z, p.x - a0.x, a1.x - p.x, a1.y - p.y, p.y - a0.y};
+      int f = -1; for (int i = 0; i < 6; i++) if (bx.face[i].tile >= 0 && (f < 0 || dist[i] < dist[f])) f = i;
+      if (f < 0) continue;
+      const PackModelFace& fc = bx.face[f];
+      auto fr = [](float q, float l, float h) { return h - l > 1e-3f ? clampv((q - l) / (h - l), 0.f, 0.999f) : 0.5f; };
+      const float fx = fr(p.x, a0.x, a1.x), fy = fr(p.y, a0.y, a1.y), fz = fr(p.z, a0.z, a1.z);
+      float u = f <= 1 ? (f == 0 ? 1 - fx : fx) : f <= 3 ? (f == 2 ? fz : 1 - fz) : fx;
+      float v = f <= 3 ? 1 - fy : (f == 4 ? fz : 1 - fz);
+      const int rq = ((fc.rot / 90) % 4 + 4) % 4;   // (the picture turned on its face)
+      for (int r = 0; r < rq; r++) { const float t = u; u = v; v = 1 - t; }
+      const float uu = fc.uv.x + (fc.uv.z - fc.uv.x) * u, vv = fc.uv.y + (fc.uv.w - fc.uv.y) * v;
+      const u32 col = tileVoxel(ts, fc.tile, clampv((int)(uu / 16 * S), 0, S - 1), clampv((int)(vv / 16 * S), 0, S - 1));
+      if ((col >> 24) < 128) continue;
+      g.set(x, y, z, col | 0xFF000000u);
+    }
+  }
+  VoxelFrame fr; fr.voxel = 1.f / (16 * K); fr.origin = vec3(-0.5f) + lo / 16.f;
+  out.kind = VoxelModel::Block; out.depth = 0.5f;
+  finishGrid(out, g, fr, nullptr);
+  return true;
+}
+
 bool buildItemModel(const std::string& key, VoxelModel& out) {
+  // the low-poly look's tools and weapons (assets/item_lowpoly.h); not while a voxel recolouring is on its way down (a loose
+  // head, a cast one: their voxel models)
+  if (itemModelLook() == 1 && !g_recolour && lowPolyItemKey(key))
+    if (auto tsp = itemTilesSnapshot()) if (buildLowPolyItem(key, *tsp, out)) return true;
   if (key.size() > 5 && startsWith(key, "eat") && key[4] == ':' && key[3] >= '1' && key[3] <= '3') {   // "eat<n>:<model>": bitten n times
     const int n = key[3] - '0';
     const std::function<void(VoxelGrid&)> fn = [n](VoxelGrid& g) { biteVoxelGrid(g, n); };
+    const auto* prev = g_recolour; g_recolour = &fn;
+    const bool ok = buildItemModel(key.substr(5), out);
+    g_recolour = prev;
+    out.key = key;
+    return ok;
+  }
+  if (startsWith(key, "lump:")) {   // "lump:<ground block>": a Smooth world's ground in hand, put down into the land: a rounded lump of it
+    const std::function<void(VoxelGrid&)> fn = [](VoxelGrid& g) { lumpVoxelGrid(g); };
     const auto* prev = g_recolour; g_recolour = &fn;
     const bool ok = buildItemModel(key.substr(5), out);
     g_recolour = prev;
@@ -605,6 +706,12 @@ bool buildItemModel(const std::string& key, VoxelModel& out) {
   { std::lock_guard<std::mutex> lk(g_snapMx); tsp = tilesSnap(); }
   if (!tsp) return false;
   const TileSet& ts = *tsp;
+  if (startsWith(key, "lpa:")) {   // the low-poly look's armour, shields and mount armour (assets/item_lowpoly_armour.h); else the voxel model
+    if (buildLowPolyArmourItem(key, ts, out)) return true;
+    const bool ok = buildItemModel(key.substr(4, key.find('#') == std::string::npos ? std::string::npos : key.find('#') - 4), out);
+    out.key = key;
+    return ok;
+  }
   out.key = key; out.built = true;
   std::string base = key;
   if (startsWith(key, "bow_pulling_") || startsWith(key, "bow_pq")) base = "bow";   // bow_pqN: drawn N/8 of the way (first person)
@@ -662,6 +769,15 @@ bool buildItemModel(const std::string& key, VoxelModel& out) {
     }
   }
   // ---- block items
+  if (def && !def->block.empty()) {   // a station drawn from a model of its own: that model, shut
+    if (const StationModel* SM = stationModel(reg().blockId(def->block))) {
+      PackModel M = SM->closed && !SM->closed->boxes.empty() ? *SM->closed : SM->model;
+      // (with the parts the world draws on their own, at rest: the grindstone's wheel, the jukebox's arm)
+      const char* part = def->block == "grindstone" ? "grindstone_wheel" : def->block == "jukebox" ? "jukebox_arm" : nullptr;
+      if (const PackModel* P = part ? handsPart(part) : nullptr) M.boxes.insert(M.boxes.end(), P->boxes.begin(), P->boxes.end());
+      if (buildStationItem(ts, M, out)) return true;
+    }
+  }
   if (def && !def->block.empty()) {
     const BlockId cb = reg().blockId(def->block);
     if (cb && reg().block(cb).render == Render::Cutout && key.find("crystal") != std::string::npos && !reg().tLeaves[cb]) {   // crystal blocks: a cluster of crystals, not a see-through cube
@@ -701,7 +817,9 @@ bool buildItemModel(const std::string& key, VoxelModel& out) {
       std::vector<PxBox> sbx;
       const BlockId rb = reg().blockId(def->block);
       const bool rod = rb && reg().tShape[rb] == ShapeKind::Rod;   // (their pictures are sheets: itemshapes.json's boxes read the wrong part)
-      if ((k == "sprite" || rod) && shapedBlockBoxes(*def, sbx)) {
+      const bool bedLike = rb && (reg().tShape[rb] == ShapeKind::Bed || reg().block(rb).has("bed") || reg().block(rb).has("bag"));   // (a sleeping bag's own boxes are one cell of the two)
+      const bool shaped = rb && k == "cube" && reg().block(rb).has("shape");   // (a table drawn in the world as its shape, not the cube it once was)
+      if ((k == "sprite" || rod || bedLike || shaped) && shapedBlockBoxes(*def, sbx)) {
         buildBoxes(ts, sbx, g, fc);
         ivec3 lo(0);
         for (auto& b : sbx) lo = glm::min(lo, ivec3(glm::floor(vec3(b.b[0], b.b[1], b.b[2]) * 2.f)));
@@ -758,16 +876,9 @@ bool buildItemModel(const std::string& key, VoxelModel& out) {
               out.flameFrames = (u8)std::min<size_t>(an.frames.size(), 255); out.flameMs = (u16)std::clamp(an.frameTime, 1, 65535);
             }
           }
-          const float c = std::cos(glm::radians(bx.rotAngle)), sn = std::sin(glm::radians(bx.rotAngle));
           for (int z = 0; z < tg.size.z; z++) for (int y = 0; y < tg.size.y; y++) for (int x = 0; x < tg.size.x; x++) {
             vec3 p = (vec3(x, y, z) + 0.5f) / (float)K;
-            if (bx.rotAxis >= 0 && bx.rotAngle != 0) {   // into the box's own frame
-              vec3 d = p - bx.rotOrigin;
-              if (bx.rotAxis == 0) d = vec3(d.x, d.y * c + d.z * sn, -d.y * sn + d.z * c);
-              else if (bx.rotAxis == 1) d = vec3(d.x * c - d.z * sn, d.y, d.x * sn + d.z * c);
-              else d = vec3(d.x * c + d.y * sn, -d.x * sn + d.y * c, d.z);
-              p = bx.rotOrigin + d;
-            }
+            if (packBoxTurned(bx)) p = packBoxUnturn(bx, p);   // into the box's own frame
             const float hx = thinX ? 0.5f / K : 0.f, hz = thinZ ? 0.5f / K : 0.f;
             if (p.x < a0.x - hx || p.x > a1.x + hx || p.y < a0.y || p.y > a1.y || p.z < a0.z - hz || p.z > a1.z + hz) continue;
             // the nearest face that has a picture: north, south, west, east, up, down
@@ -842,7 +953,27 @@ bool buildItemModel(const std::string& key, VoxelModel& out) {
 
   // ---- everything else: built from parts, or sculpted from the picture
   int t = def ? tileOf(def->icon) : -1;
+  if (def && def->has("spawnEgg") && t < 0) t = tileOf("egg");
   SpriteInfo I = SpriteInfo::of(ts, t);
+  // no drawn egg of its own: the plain egg, in a colour of the creature, so the compendium can tell them apart
+  if (def && def->has("spawnEgg") && (def->icon == "egg" || tileOf(def->icon) < 0) && !I.empty()) {
+    u32 hsh = 2166136261u;
+    for (unsigned char c : def->str("spawnEgg")) { hsh ^= c; hsh *= 16777619u; }
+    const float hue = (hsh % 360) / 360.f * 6.f;
+    const int hi = (int)hue;
+    const float f = hue - (float)hi, q = 1.f - f;
+    float rr = 1, gg = 1, bb = 1;
+    if (hi == 0) { gg = f; bb = 0; } else if (hi == 1) { rr = q; bb = 0; } else if (hi == 2) { rr = 0; bb = f; }
+    else if (hi == 3) { rr = 0; gg = q; } else if (hi == 4) { rr = f; gg = 0; } else { gg = 0; bb = q; }
+    rr = (rr * 0.55f + 0.45f) * 0.95f; gg = (gg * 0.55f + 0.45f) * 0.95f; bb = (bb * 0.55f + 0.45f) * 0.95f;
+    auto mul = [&](u32 c) {
+      if (!(c >> 24)) return c;
+      return voxRGBA((int)((c & 255) * rr), (int)(((c >> 8) & 255) * gg), (int)(((c >> 16) & 255) * bb), (u8)(c >> 24));
+    };
+    for (u32& c : I.raw) c = mul(c);
+    for (u32& c : I.fill) c = mul(c);
+    for (auto& px : I.px) { px.r = (int)(px.r * rr); px.g = (int)(px.g * gg); px.b = (int)(px.b * bb); }
+  }
   if (def && !I.empty() && model3dKind(base, def) == "hammer") {
     // a hammer, a real one: a straight haft with a leather grip, the squared head across its top (the smith's with a
     // cross-peen), coloured from its own picture (the wood of its handle, the stone, flint or iron of its head). Built
@@ -1000,19 +1131,28 @@ std::string torchFlameKey(const std::string& key, const VoxelModel& plain, doubl
   return f == 0 ? key : "flame" + std::to_string(f) + ":" + key;
 }
 
-const VoxelModel& itemModel(const std::string& key) {
+const VoxelModel& itemModel(const std::string& itemKey) {
+  const std::string key = lowPolyArmourItemKey(itemKey);   // (the low-poly look: armour, shields and mount armour of their own)
   static const VoxelModel* empty = new VoxelModel();
   Cache& C = cache();
   C.tick++;
   itemModelsUpdate();
-  auto it = C.models.find(key);
-  if (it != C.models.end()) { C.lastUse[key] = C.tick; return *it->second; }
-  if (C.pending.count(key)) return *empty;
-  C.pending.insert(key);
+  // a tool or weapon in the low-poly look is a model of its own, cached beside its voxel one (assets/item_lowpoly.h)
+  const int look = itemModelLook() == 1 && lowPolyItemKey(key) ? 1 : 0;
+  thread_local std::string lpKey;
+  if (look) { lpKey.assign("\x01lp:"); lpKey += key; }
+  const std::string& ck = look ? lpKey : key;
+  auto it = C.models.find(ck);
+  if (it != C.models.end()) { C.lastUse[ck] = C.tick; return *it->second; }
+  if (C.pending.count(ck)) return *empty;
+  C.pending.insert(ck);
   u64 gen = C.gen;
-  auto job = [key, gen]() {
+  auto job = [key, ck = std::string(ck), look, gen]() {
     auto m = std::make_unique<VoxelModel>();
+    setItemModelLookOverride(look);
     buildItemModel(key, *m);
+    setItemModelLookOverride(-1);
+    m->key = ck;
     Cache& C = cache();
     std::lock_guard<std::mutex> lk(C.mx);
     if (gen == C.gen) C.done.push_back(std::move(m));

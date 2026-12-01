@@ -49,7 +49,8 @@ public:
   float castWaitR = -1, castWaitL = -1; bool castHoldR = false, castHoldL = false;   // the spell hands (interact)
   double t = 0;                  // this controller's clock (the original's g.time)
   double lastJump = -10, interactAt = -10, carryHint = -10;
-  bool ledgeTip = false, chewTip = false;
+  bool ledgeTip = false, chewTip = false, ropeTip = false;
+  bool usedOnEntity = false;   // (the use held down was spent on a creature or a cart: use())
   float fallDistSeen = 0;
   float breathAcc = 0;           // a breath of fog in the cold, every few seconds        // the fall we last wrote to Entity::fallDist
   json we = json::object();      // world editing: pos1, pos2, clip, undo, redo
@@ -64,13 +65,16 @@ public:
   float breakTime(BlockId id, const RayHit* hit);
   bool canHarvest(BlockId id);
   void breakBlock(int x, int y, int z);
-  void swingArm();
+  void swingArm();                 // the arm's swing for a use (Player::armJob 2, the place pump)
+  void swingAttack();              // the arm's swing for a blow at the air or a cast (armJob 0, the classic swing)
+  void swingPlace();               // swingArm, and that swing is setting a block down
   void swingThrow(bool offhand);   // swingArm, and that swing is an overhand throw (Player::throwArm)
   bool useFromOff = false;         // use() is the off hand's stack this call (swapped into the main hand)
   int targetQuarter() const;
   vec3 hitFrac(const RayHit& hit) const;
   ivec3 placeTarget(const RayHit& hit) const;
   bool blockedByBody(int x, int y, int z);
+  void liftBodiesOnto(int x, int y, int z);   // (a Smooth world: whoever's feet dip into a block just put down stands on its top)
   void pickBlock(const RayHit& hit);
   void dropHeld(bool all);
   void throwStack(ItemStack s);
@@ -94,6 +98,7 @@ public:
   bool sitOn(int x, int y, int z);
   void dismount();
   bool putDown(const RayHit& hit, ItemStack& held);
+  bool leanDown(const RayHit& hit, ItemStack& held);   // a long thing set down against a wall leans on it
   void usePile(const RayHit& hit, ItemStack* held);
   void pickUpBlock(int x, int y, int z);
   void placeCarried();

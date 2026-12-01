@@ -320,7 +320,9 @@ std::shared_ptr<const CharacterSpec> resolveCharacter(const std::string& ref) {
     if (!fs::path(file).is_absolute() && !fs::exists(p)) p = dataDir() / file;   // (read with readBinary: the archive too)
     if (loadSkinFile(p, spec->skin, &err)) {
       DQ_LOG("skin '%s': loaded from %s", ref.c_str(), p.string().c_str());
-      if (!arms.empty() && !spec->skin.legacy) spec->skin.slim = arms == "slim";
+      // the arms asked for, but never classic arms on a skin seen to be slim (the strips a slim arm leaves are empty or one
+      // flat colour): drawn as classic, those strips were black stripes down each arm (Kait's, saved with Classic chosen)
+      if (!arms.empty() && !spec->skin.legacy && !(arms == "classic" && spec->skin.slim)) spec->skin.slim = arms == "slim";
       ok = true;
     } else DQ_WARN("skin '%s': %s", ref.c_str(), err.c_str());
   }

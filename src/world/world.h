@@ -34,6 +34,8 @@ public:
   virtual void onChunkLoaded(class World& w, Chunk& c) {}
   virtual void onChunkUnloading(class World& w, Chunk& c) {}
   virtual void onBlockEntityChanged(class World& w, int x, int y, int z) {}   // setBlockEntity / blockEntityChanged
+  virtual void onLandChanged(class World& w, int x, int y, int z) {}   // a Smooth world's cell distance changed alone (World::setDens)
+  virtual void onPlaceChanged(class World& w, int x, int y, int z) {}  // where a thing sits in its cell changed (World::setPlaceRec)
   virtual void onAttachmentsChanged(class World& w, int x, int y, int z) {}   // a cell's attachments changed (added, removed, meta, entity)
 };
 
@@ -43,6 +45,7 @@ namespace SetFlags { enum : u32 { None = 0, NoNotify = 1, NoRemesh = 2, NoModify
 class World {
 public:
   bool immersive = false;   // sim/immersive.h: the level's rule, copied every tick (leaves don't hold you up, classic-only recipes are off)
+  bool smooth = false;      // a Smooth land world (rules.smoothTerrain, chosen at creation): natural ground is a smooth surface (world/land.h)
   World(int realm, std::shared_ptr<WorldGen> gen, const fs::path& saveDir, ThreadPool* pool);
   ~World();
   const int realm;
@@ -78,6 +81,17 @@ public:
   // takes its place; a full solid block set over them buries them (they're gone). KeepAttach skips both.
   // These do no gameplay checks (room, support): sim/attach_play.h does.
   const std::vector<Attachment>* attachments(int x, int y, int z) const;   // null = none
+  // ---- Smooth land worlds (world/land.h): each cell's signed distance to the land (global y) ----
+  // getDens reads LAND_OPEN where there's no land data or nothing is loaded. setDens remeshes every section whose land
+  // surface reads that cell (its own and the ones beside it, diagonals too). In a Smooth world setBlock keeps the distance
+  // right for the new block (landAfterSet) for every caller.
+  i8 getDens(int x, int y, int z) const;
+  void setDens(int x, int y, int z, i8 v, u32 flags = 0);
+  void markLandDirty(int x, int y, int z, bool urgent = false);   // every section reading the cell (x..x±1 on each axis)
+  // ---- where a thing sits in its cell (world/placement.h; any world). Cleared when the cell's block changes. setPlaceRec
+  // cuts the offset back so the thing's boxes stay in its cell. ----
+  const PlaceRec* placeRec(int x, int y, int z) const;
+  void setPlaceRec(int x, int y, int z, PlaceRec r, u32 flags = 0);
   // ---- player-placed cells (Chunk::placed; saved with the chunk) ----
   bool placedAt(int x, int y, int z) const;
   void setPlacedAt(int x, int y, int z, bool on);

@@ -11,6 +11,7 @@
 #include "sim/redstone_entities.h"
 #include "sim/minecart.h"
 #include "sim/vehicles.h"
+#include "sim/magic_combat.h"
 #include "sim/machines.h"
 #include "sim/crafting.h"
 #include "sim/gameplay.h"
@@ -304,6 +305,60 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 30; i++) { vehicleInput(*lv, p, vec2(0, 1), false, false); run(1); }
     check(key(ifloor(r0.x), Y, ifloor(r0.z) - 2) != "lily_pad" || true, "lily pads don't snag");
     vehicleInput(*lv, p, vec2(0), false, true); vehicleInput(*lv, p, vec2(0), false, false);
+    // a carriage: no horse, no drive. A tamed horse hitched to the shafts by two ropes pulls it (the ropes taut), and
+    // pushes it back on the shafts; the driver on the front bench drives the horse. A lead takes the horse off it again.
+    {
+      const int CX = SX - 30, CZ = SZ + 20;
+      clearArea(CX - 14, CX + 14, CZ - 40, CZ + 8, 6);
+      for (int x = CX - 14; x <= CX + 14; x++) for (int z = CZ - 40; z <= CZ + 8; z++) set(x, Y - 1, z, "stone");
+      Boat* cart = static_cast<Boat*>(spawnBoat(*lv, 0, "carriage", vec3(CX + 0.5f, Y + 0.02f, CZ + 0.5f), 0));
+      check(cart && cart->kind == "carriage", "a carriage is set down on the ground");
+      if (cart && cart->kind == "carriage") {
+        auto flat = [](vec3 a, vec3 b) { return glm::distance(vec2(a.x, a.z), vec2(b.x, b.z)); };
+        auto wrapA = [](float a) { return std::fmod(std::fmod(a + PI * 3, TAU) + TAU, TAU) - PI; };
+        const vec2 W(0, 1), S(0, -1), A(-1, 1);
+        cart->mount(*lv, p);
+        vec3 c0 = cart->pos;
+        for (int i = 0; i < 40; i++) { vehicleInput(*lv, p, W, false, false); run(1); }
+        check(flat(cart->pos, c0) < 0.2f, "with no horse the bench drives nothing (" + std::to_string(flat(cart->pos, c0)) + " blocks)");
+        vehicleInput(*lv, p, vec2(0), false, true); vehicleInput(*lv, p, vec2(0), false, false);
+        check(p.riding == 0 && flat(p.pos, cart->pos) > 0.9f, "getting out sets you down beside it");
+        // your tamed horse, hitched to the shafts
+        Entity* horse = spawnCreature(*lv, "horse", 0, cart->pos + vec3(2.5f, 0.1f, -2.5f));
+        if (horse) { horse->data["owner"] = p.name; run(2); }
+        check(horse && carriageHitch(*lv, *cart, *horse), "your tamed horse is hitched to the carriage's shafts");
+        check(horse && cart->data.value("hitchId", 0u) == horse->id, "  and every player's game is told (it's in the carriage's data)");
+        if (horse && cart->data.value("hitchId", 0u) == horse->id) {
+          const float gap0 = carriageHitchGap(*lv, *cart);
+          check(gap0 >= HITCH_SHAFT - 0.05f && gap0 <= HITCH_ROPE + 0.05f, "  the horse stands in the shafts, the ropes to its collar (" + std::to_string(gap0) + ")");
+          cart->mount(*lv, p);
+          vec3 h0 = horse->pos; c0 = cart->pos;
+          float worst = 0;
+          for (int i = 0; i < 80; i++) { vehicleInput(*lv, p, W, false, false); run(1); const float g = carriageHitchGap(*lv, *cart); worst = std::max(worst, std::max(g - HITCH_ROPE, HITCH_SHAFT - g)); }
+          check(flat(horse->pos, h0) > 2 && flat(cart->pos, c0) > 2, "the driver drives the horse, and the ropes pull the carriage (" + std::to_string(flat(horse->pos, h0)) + " / " + std::to_string(flat(cart->pos, c0)) + ")");
+          check(worst < 0.15f, "  the ropes hold it: never further than the ropes reach or nearer than the shafts (" + std::to_string(worst) + " over)");
+          const float y0 = cart->yaw;
+          for (int i = 0; i < 80; i++) { vehicleInput(*lv, p, A, false, false); run(1); }
+          check(std::fabs(wrapA(cart->yaw - y0)) > 0.4f, "steering turns the horse, and the carriage comes round after it (" + std::to_string(wrapA(cart->yaw - y0)) + " rad)");
+          for (int i = 0; i < 30; i++) { vehicleInput(*lv, p, vec2(0), false, false); run(1); }
+          c0 = cart->pos;
+          const vec3 fwd(-std::sin(cart->yaw), 0, -std::cos(cart->yaw));
+          for (int i = 0; i < 40; i++) { vehicleInput(*lv, p, S, false, false); run(1); }
+          check(glm::dot(cart->pos - c0, fwd) < -0.2f, "backing the horse pushes the carriage back on its shafts (" + std::to_string(glm::dot(cart->pos - c0, fwd)) + ")");
+          vehicleInput(*lv, p, vec2(0), false, true); vehicleInput(*lv, p, vec2(0), false, false);
+          // kept with the carriage when saved
+          const json saved = cart->save();
+          check(saved["data"].value("hitch", std::string()) == horse->data.value("uid", std::string()) && !saved["data"].value("hitch", std::string()).empty(),
+                "the hitch is saved with the carriage (by the horse's own id)");
+          // a lead takes the horse off, onto the lead
+          ItemStack lead("lead", 1);
+          cart->use(*lv, p, &lead);
+          check(!cart->data.contains("hitchId") && horse->data.value("leash", std::string()) == p.name, "a lead used on the carriage takes the horse out of the shafts, onto your lead");
+          cart->use(*lv, p, &lead);
+          check(cart->data.value("hitchId", 0u) == horse->id && !horse->data.contains("leash"), "  and used again with your horse on it, puts it back");
+        }
+      }
+    }
   }
 
   // =============================================================== machines (mech.js)

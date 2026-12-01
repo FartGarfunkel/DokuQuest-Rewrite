@@ -24,8 +24,13 @@ struct M {
   VoxelPainter& P;
   const SpriteInfo& I;
   bool glow = false;
+  bool wood = false;   // paint a stick's brown, so a haft is found even when the picture's handle is grey
   explicit M(ItemBuild& bb) : b(bb), P(bb.P), I(bb.I) {}
-  PaintFn F(float k) { bool g = glow; return [this, k, g](const PaintPt& p) { u32 c = voxShade(I.fillAt(p.p.x, p.p.y), kk(k)); return g && c ? (c & 0x00FFFFFFu) | (u32)VOXEL_GLOW << 24 : c; }; }
+  PaintFn F(float k) {
+    bool g = glow;
+    if (wood) return [k, g](const PaintPt&) { u32 c = voxShade(voxRGBA(122, 86, 48), kk(k)); return g && c ? (c & 0x00FFFFFFu) | (u32)VOXEL_GLOW << 24 : c; };
+    return [this, k, g](const PaintPt& p) { u32 c = voxShade(I.fillAt(p.p.x, p.p.y), kk(k)); return g && c ? (c & 0x00FFFFFFu) | (u32)VOXEL_GLOW << 24 : c; };
+  }
   // sseg: a segment cut into short pieces, widths and depths easing from one end to the other
   void sseg(vec3 a, vec3 c, float w0, float w1, float d0, float d1, float k = 1, float step = 0.07f, float bevel = 0) {
     float L = std::hypot(c.x - a.x, c.y - a.y);
@@ -115,6 +120,7 @@ std::string model3dKind(const std::string& key, const ItemDef* def) {
   if (t == "axe") return "axe";
   if (t == "shovel") return "shovel";
   if (t == "hoe") return "hoe";
+  if (t == "chisel") return "chisel";
   if (key == "ogre_club") return "club";
   if (key.find("dagger") != std::string::npos) return "dagger";
   if (t == "greatsword" || key.find("greatsword") != std::string::npos) return "greatsword";
@@ -190,14 +196,26 @@ bool buildModel3d(const std::string& k, ItemBuild& b) {
     m.sseg(diag(0.75f, -0.02f), diag(0.75f, -0.13f), 0.12f, 0.1f, 0.1f, 0.09f, 0.85f, 0.2f);     // the poll
     depth = 0.06f;
   } else if (k == "shovel") {
+    // the shovel picture's stick is grey, so the whole tool was read as the head's metal. The shaft and the
+    // grip are a haft, the same way a pick's brown handle is, and take the haft's material.
+    m.wood = true;
     handle(m, 0.8f);
     m.sseg(diag(-0.02f, -0.11f), diag(-0.02f, 0.11f), 0.06f, 0.06f, 0.08f, 0.08f, 0.8f);  // a crossbar grip
+    m.wood = false;
     m.sseg(diag(0.74f), diag(0.88f), 0.09f, 0.12f, 0.09f, 0.07f, 0.85f);                  // the socket
     m.sseg(diag(0.88f), diag(1.12f), 0.3f, 0.3f, 0.05f, 0.045f, 1, 0.06f);                // the blade
     for (float v : {-0.14f, 0.14f}) m.sseg(diag(0.89f, v, 0.02f), diag(1.1f, v, 0.02f), 0.035f, 0.03f, 0.05f, 0.045f, 0.92f);   // its sides turned up: a dished blade
     m.sseg(diag(1.12f), diag(1.18f), 0.21f, 0.12f, 0.04f, 0.035f, 1.1f);                  // rounded off at the tip
     m.sseg(diag(0.9f, 0, 0.03f), diag(1.08f, 0, 0.03f), 0.03f, 0.03f, 0.02f, 0.02f, 0.75f);   // a rib
     depth = 0.05f;
+  } else if (k == "chisel") {   // short, like a throwing knife: a grip and a small flat blade
+    m.wood = true;
+    handle(m, 0.36f, 0.07f);
+    m.wood = false;
+    m.sseg(diag(0.32f), diag(0.40f), 0.08f, 0.10f, 0.06f, 0.05f, 0.85f);                 // the socket
+    m.sseg(diag(0.40f), diag(0.62f), 0.10f, 0.08f, 0.04f, 0.028f, 1.f, 0.05f);           // the blade
+    m.sseg(diag(0.62f), diag(0.70f), 0.08f, 0.06f, 0.028f, 0.012f, 1.12f, 0.04f);        // the edge
+    depth = 0.04f;
   } else if (k == "hoe") {
     handle(m, 0.9f);
     m.sseg(diag(0.76f), diag(0.9f), 0.1f, 0.1f, 0.1f, 0.1f, 0.8f);
@@ -496,7 +514,7 @@ bool buildModel3d(const std::string& k, ItemBuild& b) {
     depth = 0.09f;
   } else return false;
   // (the tools and weapons the same on both faces: an axe's head, a sword's blade, a hoe's...)
-  static const std::set<std::string> SYM = {"pickaxe", "axe", "shovel", "hoe", "sword", "dagger", "greatsword", "spear", "mace", "saw", "scythe", "javelin", "club", "hammer", "longsword", "battleaxe", "warhammer", "throwing_knife", "throwing_axe"};
+  static const std::set<std::string> SYM = {"pickaxe", "axe", "shovel", "hoe", "chisel", "sword", "dagger", "greatsword", "spear", "mace", "saw", "scythe", "javelin", "club", "hammer", "longsword", "battleaxe", "warhammer", "throwing_knife", "throwing_axe"};
   if (SYM.count(k)) {   // both faces alike: the grid has no middle layer (its centres sit half a voxel either side of the blade's plane),
         // so where the blade thins to its edges one layer was left on one side: that face flat, the other stepped
       VoxelGrid& G = b.P.g; const int Z = G.size.z;
@@ -522,6 +540,11 @@ std::string modelKind(const std::string& key, const ItemDef* def) {
     int slot = def->props["armor"].value("slot", -1);
     if (slot >= 0 && slot <= 3) return "armor";
   }
+  if (def->props.contains("horseArmor")) return "barding";
+  if (def->props.contains("wolfArmor")) return "wolf_armor";
+  if (key == "whistle") return "whistle";
+  if (key == "saddle") return "saddle";
+  if (key == "saddle_bags") return "saddle_bags";
   if (key == "arrow") return "arrow";
   if (key == "ale_mug") return "mug";   // towns.js: a tankard
   return "";
@@ -679,6 +702,43 @@ bool buildModelM3d(const std::string& k, ItemBuild& b) {
     m.seg(at(0.78f), at(0.93f), 0.1f, 0.04f); m.seg(at(0.93f), at(1.0f), 0.05f, 0.03f);   // the head
     m.seg(at(0.03f), at(0.2f), 0.12f, 0.012f); m.seg(at(0.03f), at(0.2f), 0.012f, 0.12f); // the fletching
     b.depth = 0.06f;
+  } else if (k == "barding") {   // horse armour, as it's worn: a body plate, a skirt, the crupper, the neck and the chanfron
+    m.cbox(-0.34f, -0.08f, -0.16f, 0.36f, 0.16f, 0.16f);
+    m.cbox(-0.36f, -0.24f, -0.18f, 0.38f, -0.06f, 0.18f, 0.9f);
+    m.cbox(0.28f, -0.04f, -0.12f, 0.48f, 0.16f, 0.12f, 0.92f);
+    m.cbox(-0.2f, 0.1f, -0.1f, 0.02f, 0.34f, 0.1f);
+    m.cbox(-0.44f, 0.18f, -0.11f, -0.16f, 0.36f, 0.11f, 0.95f);
+    m.cbox(-0.08f, -0.02f, -0.2f, 0.1f, 0.04f, 0.2f, 0.8f);
+    b.depth = 0.2f;
+  } else if (k == "wolf_armor") {   // a coat, a cap over the head, a strap and a short tail guard
+    m.cbox(-0.26f, -0.12f, -0.12f, 0.22f, 0.14f, 0.12f);
+    m.cbox(-0.44f, 0.0f, -0.13f, -0.2f, 0.22f, 0.13f, 0.95f);
+    m.cbox(-0.06f, -0.02f, -0.16f, 0.1f, 0.05f, 0.16f, 0.8f);
+    m.cbox(0.18f, -0.02f, -0.04f, 0.4f, 0.1f, 0.04f, 0.9f);
+    b.depth = 0.16f;
+  } else if (k == "whistle") {   // a pipe: the tube, the mouthpiece, a ring on a short cord
+    m.seg(vec3(-0.42f, 0.02f, 0), vec3(0.3f, 0.08f, 0), 0.042f, 0.042f);
+    m.cbox(0.24f, 0.0f, -0.05f, 0.46f, 0.12f, 0.05f, 0.85f);
+    m.seg(vec3(-0.32f, 0.0f, 0), vec3(-0.32f, -0.12f, 0), 0.018f, 0.018f, 0.9f);
+    m.disc(-0.32f, -0.18f, -0.012f, 0.012f, 0.055f, 0.9f);
+    b.depth = 0.08f;
+  } else if (k == "saddle") {   // seat, pommel, cantle, the leathers and the stirrup irons
+    m.cbox(-0.22f, -0.02f, -0.16f, 0.22f, 0.08f, 0.16f);
+    m.cbox(-0.2f, 0.06f, -0.18f, -0.02f, 0.18f, 0.18f, 0.95f);
+    m.cbox(0.06f, 0.06f, -0.18f, 0.24f, 0.16f, 0.18f, 0.9f);
+    m.cbox(-0.28f, -0.22f, -0.035f, -0.18f, 0.02f, 0.035f, 0.85f);
+    m.cbox(0.18f, -0.22f, -0.035f, 0.28f, 0.02f, 0.035f, 0.85f);
+    m.cbox(-0.3f, -0.32f, -0.05f, -0.18f, -0.2f, 0.05f, 0.75f);
+    m.cbox(0.18f, -0.32f, -0.05f, 0.3f, -0.2f, 0.05f, 0.75f);
+    m.cbox(-0.16f, -0.06f, -0.22f, 0.16f, 0.0f, 0.22f, 0.8f);
+    b.depth = 0.22f;
+  } else if (k == "saddle_bags") {   // a strap and two pouches with flaps
+    m.cbox(-0.05f, 0.14f, -0.22f, 0.05f, 0.22f, 0.22f, 0.85f);
+    m.cbox(-0.34f, -0.22f, -0.18f, -0.06f, 0.16f, 0.18f);
+    m.cbox(0.06f, -0.22f, -0.18f, 0.34f, 0.16f, 0.18f);
+    m.cbox(-0.32f, 0.1f, -0.16f, -0.08f, 0.18f, 0.16f, 0.9f);
+    m.cbox(0.08f, 0.1f, -0.16f, 0.32f, 0.18f, 0.16f, 0.9f);
+    b.depth = 0.22f;
   } else return false;
   return true;
 }

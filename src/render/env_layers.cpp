@@ -8,8 +8,10 @@
 #include "render/distant.h"
 #include "render/clouds.h"
 #include "sim/cave_drips.h"
+#include "world/placement.h"
 #include "render/clouds_volume.h"
 #include "render/pack_geom.h"
+#include "render/fire_fx.h"
 #include "render/particles.h"
 #include "render/sky.h"
 #include "client/session.h"
@@ -50,7 +52,7 @@ public:
       if (n >= 7 && !testWeather) { testWeather = true; if (WeatherSystem* W = weatherOf(*s.level)) { std::string k = wk; if (k == "front") W->startFront("thunder"); else { W->set(k); W->rain = k == "clear" ? 0.f : 1.f; W->thunderK = k == "thunder" ? 1.f : 0.f; } } }
     }
     // the terrain memory budget (MB; 0 = none) and how far the chunks are meshed under it: the far land fills the rest
-    const int mb = s.app.settings.extra.value("terrainMemoryMB", 0);
+    const int mb = s.app.settings.extra.value("terrainMemoryMB", 2048);   // (2 GB by default: with none, a far view with 3D plants filled 4.5 GB and stalled)
     s.worldRenderer.budgetBytes = mb > 0 ? (size_t)mb << 20 : 0;
     lod.realR = s.worldRenderer.budgetR;
     lod.update(*s.level, s.world(), s.frame, *s.app.pool, dt, s.app.tiles);
@@ -95,7 +97,7 @@ public:
 
 // ---- weather and ambient effects (spawn particles; the particle layer moves and draws them) ----------------
 struct Emitter { i16 x, y, z; u8 kind, meta; float h; };   // x,z chunk-local, y global
-enum EmKind : u8 { EM_TORCH = 1, EM_SOUL_TORCH, EM_FIRE, EM_LAVA, EM_FURNACE, EM_CANDLE, EM_END_ROD, EM_CRYING, EM_SPORE, EM_PORTAL, EM_RS_TORCH, EM_RS_WIRE, EM_RS_ORE, EM_CAMPFIRE, EM_FIREFLY_JAR, EM_BUTTERFLY_JAR, EM_PN_SMOKER, EM_PN_GLOW, EM_SAW, EM_GRIND, EM_JUKE,
+enum EmKind : u8 { EM_TORCH = 1, EM_SOUL_TORCH, EM_FIRE, EM_LAVA, EM_FURNACE, EM_CANDLE, EM_END_ROD, EM_CRYING, EM_SPORE, EM_PORTAL, EM_RS_TORCH, EM_RS_WIRE, EM_RS_ORE, EM_CAMPFIRE, EM_FIREFLY_JAR, EM_BUTTERFLY_JAR, EM_PN_SMOKER, EM_PN_GLOW, EM_SAW, EM_GRIND, EM_JUKE, EM_BRAZIER,
                    EM_DRIP_WATER = 32, EM_DRIP_LAVA, EM_DRIP_LEAF, EM_DRIP_HONEY, EM_DRIP_TIP };   // TIP: a stalactite's point
 
 class WeatherFxLayer : public RenderLayer {
@@ -109,7 +111,7 @@ private:
   std::vector<u8> leafTile;
   BlockId grass = 0, mud = 0, moss = 0;
   int tileStreak = 0, tileSnow = 0;
-  struct ChunkEm { const Chunk* ptr = nullptr; double at = -1; std::vector<Emitter> em; };
+  struct ChunkEm { const Chunk* ptr = nullptr; double at = -1; u32 edits = 0; std::vector<Emitter> em; };
   std::unordered_map<ChunkKey, ChunkEm, ChunkKeyHash> emit;
   double clock = 0, ambAcc = 0;
   bool gusting = false;
@@ -142,7 +144,8 @@ void WeatherFxLayer::buildKinds() {
     else if (R.tPortal[b.id]) k = EM_PORTAL;
     else if (rs == "wire") k = EM_RS_WIRE;
     else if (b.key == "redstone_ore_lit") k = EM_RS_ORE;
-    else if (b.str("shape") == "campfire" || b.str("shape") == "soul_campfire") k = EM_CAMPFIRE;
+    else if (R.tCampfire[b.id]) k = EM_CAMPFIRE;
+    else if (b.key == "brazier") k = EM_BRAZIER;                    // its fire in the dish (render/fire_fx.h)
     else if (b.key == "stonecutter") k = EM_SAW;                    // its blade turned by render/station_work_layer.cpp
     else if (b.str("station") == "grindstone") k = EM_GRIND;        // its hands-on wheel turned there too
     else if (b.has("jukebox")) k = EM_JUKE;                         // its hands-on arm and record
@@ -162,7 +165,7 @@ void WeatherFxLayer::buildKinds() {
 
 // where a chunk's torches, fires and drips are (worked out again every second or so)
 void WeatherFxLayer::scanChunk(const World& w, const Chunk& c, ChunkEm& out) {
-  out.em.clear(); out.ptr = &c; out.at = clock;
+  out.em.clear(); out.ptr = &c; out.at = clock; out.edits = c.edits;
   auto& R = reg();
   int base = c.baseY(), leafDrips = 0;
   for (int sy = 0; sy < SECS; sy++) {
@@ -446,6 +449,7 @@ void WeatherFxLayer::ambient(GameSession& s, WeatherSystem* W, double step) {
 void WeatherFxLayer::emitters(GameSession& s, double dt, double step) {
   g_saws.clear(); g_grinds.clear(); g_jukes.clear();
   ParticleSystem& P = particles();
+  fireFrame(vec3(s.frame.cam.pos), P.level);   // (this frame's fires: render/fire_fx.h)
   World& w = s.world(); vec3 pp = s.player->pos;
   WeatherSystem* W = weatherOf(*s.level);
   bool raining = W && W->rain > 0.3f;
@@ -459,14 +463,45 @@ void WeatherFxLayer::emitters(GameSession& s, double dt, double step) {
   for (int bd : {dimBelow(pd), pd, dimAbove(pd)}) {
     if (bd < 0) continue;
     if (std::abs(pp.y - (dimBase(bd) + DIM_H / 2)) > DIM_H / 2 + 24) continue;
-    for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) {
+    // (out to eight chunks for fires, which show their flames to 128 blocks: render/fire_fx.h; the outer rings are scanned
+    //  on the frame's budget, a chunk or two at a time, so walking into a new place never stalls a frame: past four chunks
+    //  only now and then, and only their fires are seen)
+    for (int dz = -8; dz <= 8; dz++) for (int dx = -8; dx <= 8; dx++) {
+      const bool far = std::abs(dx) > 4 || std::abs(dz) > 4;
+      if (far && P.level <= 0) continue;
       const Chunk* c = w.chunk(bd, pcx + dx, pcz + dz); if (!c) continue;
+      const bool outer = std::abs(dx) > 2 || std::abs(dz) > 2;
       ChunkEm& ce = emit[c->key()];
-      if (ce.ptr != c || (clock - ce.at > 1.5 && rescans > 0)) { if (ce.ptr == c) rescans--; scanChunk(w, *c, ce); }
+      if (far) {   // (the far rings: their fires alone, each chunk's looked at every eight seconds)
+        if ((ce.ptr != c || clock - ce.at > 8.0 || ce.edits != c->edits) && rescans > 0) { rescans--; scanChunk(w, *c, ce); }
+        if (ce.ptr != c) continue;
+        for (const Emitter& e : ce.em) {
+          if (e.kind != EM_FIRE && e.kind != EM_CAMPFIRE && e.kind != EM_BRAZIER) continue;
+          const float x = c->cx * 16.f + e.x, z = c->cz * 16.f + e.z, y = e.y;
+          if (std::abs(y - pp.y) > 64) continue;
+          if (e.kind == EM_CAMPFIRE && (e.meta & 8)) continue;   // (put out)
+          const BlockId id = w.getBlock((int)x, (int)y, (int)z);
+          const bool soul = e.kind == EM_FIRE ? reg().block(id).key == "soul_fire" : e.kind == EM_CAMPFIRE && reg().tCampfire[id] == 2;
+          // (as near, without the embers: at this distance only the flames show)
+          fireEmit({vec3(x + 0.5f, y + (e.kind == EM_BRAZIER ? 9.5f / 16 : 0.05f), z + 0.5f), e.kind == EM_FIRE ? 0.42f : e.kind == EM_CAMPFIRE ? 0.24f : 0.2f,
+                    e.kind == EM_FIRE ? 0.95f : e.kind == EM_CAMPFIRE ? 1.1f : 0.45f, e.kind == EM_FIRE ? 42.f : e.kind == EM_CAMPFIRE ? 60.f : 34.f, (u8)(soul ? 2 : 1), 0.f, 0.f}, (float)dt);
+        }
+        continue;
+      }
+      // (and at once when a block of it changed near you: a torch, a grindstone, a jukebox just set down shows its flame,
+      //  wheel or arm straight away)
+      if ((ce.ptr != c && (!outer || rescans > 0)) || ((clock - ce.at > (outer ? 4.0 : 1.5) || ce.edits != c->edits) && rescans > 0)) { if (ce.ptr == c || outer) rescans--; scanChunk(w, *c, ce); }
+      if (ce.ptr != c) continue;
       for (const Emitter& e : ce.em) {
         float x = c->cx * 16.f + e.x, z = c->cz * 16.f + e.z, y = e.y;
-        if (std::abs(x - pp.x) > 32 || std::abs(z - pp.z) > 32 || std::abs(y - pp.y) > 24) continue;
+        const bool fireKind = e.kind == EM_FIRE || e.kind == EM_CAMPFIRE || e.kind == EM_BRAZIER;
+        if (std::abs(x - pp.x) > 32 || std::abs(z - pp.z) > 32 || std::abs(y - pp.y) > 24) {
+          if (!fireKind || std::abs(x - pp.x) > 80 || std::abs(z - pp.z) > 80 || std::abs(y - pp.y) > 64) continue;
+        }
         u8 kind = e.kind, meta = e.meta;
+        // a torch, candle or fire set down where it was aimed (world/placement.h): its flame and smoke where it sits
+        const PlaceRec* pr = (kind == EM_TORCH || kind == EM_SOUL_TORCH || kind == EM_CANDLE || kind == EM_CAMPFIRE || kind == EM_BRAZIER) ? w.placeRec((int)x, (int)y, (int)z) : nullptr;
+        auto placed = [&](vec3 p) { if (!pr) return p; float lx = p.x - x, ly = p.y - y, lz = p.z - z; placeRecPoint(*pr, lx, ly, lz); return vec3(x + lx, y + ly, z + lz); };
         if (kind == EM_SAW) { g_saws.push_back(glm::ivec4((int)x, (int)y, (int)z, meta)); continue; }
         if (kind == EM_GRIND) { g_grinds.push_back(glm::ivec4((int)x, (int)y, (int)z, meta)); continue; }
         if (kind == EM_JUKE) { g_jukes.push_back(glm::ivec4((int)x, (int)y, (int)z, meta)); continue; }
@@ -478,8 +513,14 @@ void WeatherFxLayer::emitters(GameSession& s, double dt, double step) {
             tx = x + 0.5f - wx * (0.5f - 1.6f / 16) + wx * L * std::sin(0.4f); tz = z + 0.5f - wz * (0.5f - 1.6f / 16) + wz * L * std::sin(0.4f);
             ty = y + 3.5f / 16 + L * std::cos(0.4f);
           }
+          // up close, a small fire of its own on the tip (render/fire_fx.h); further off its picture of a flame stands in
+          if (P.level > 0 && fireDistance(placed(vec3(tx, ty, tz))) < FIRE_NEAR) {
+            fireEmit({placed(vec3(tx, ty - 0.035f, tz)), 0.032f, 0.15f, 28, (u8)(kind == EM_SOUL_TORCH ? 2 : 1), 0.25f, 0.f}, (float)dt);
+            if (step > 0 && rnd() <= step * 2.4f && rnd() < 0.85f) P.spawn("torch_smoke", placed(vec3(tx, ty + 0.1f, tz)), 1);
+            continue;
+          }
           float ph = t * 6 + e.h; int frame = (int)std::floor(ph + std::sin(ph * 1.9f) * 0.6f) & 1;
-          Particle q; q.p = vec3(tx + std::sin(t * 11 + e.h) * 0.006f, ty, tz + std::cos(t * 9 + e.h) * 0.006f);
+          Particle q; q.p = placed(vec3(tx + std::sin(t * 11 + e.h) * 0.006f, ty, tz + std::cos(t * 9 + e.h) * 0.006f));
           q.size = 0.072f + std::sin(t * 23 + e.h * 3) * 0.007f + std::sin(t * 37 + e.h) * 0.005f; q.p.y += q.size * 0.3f;
           q.tile = kind == EM_SOUL_TORCH ? tSoul : frame ? tFlB : tFlA; q.light = 0xFF; q.life = q.max = (float)dt * 1.5f + 1e-3f;
           P.add(q);
@@ -490,12 +531,34 @@ void WeatherFxLayer::emitters(GameSession& s, double dt, double step) {
           }
           continue;
         }
+        // fires, every frame: flames from what burns (render/fire_fx.h)
+        if (kind == EM_FIRE) {   // the fire itself: from the floor, or up the wall it climbs
+          const int ix = (int)x, iy = (int)y, iz = (int)z;
+          vec3 b(x + 0.5f, y + 0.02f, z + 0.5f); float rad = 0.42f, hgt = 0.95f;
+          if (!reg().tSolid[w.getBlock(ix, iy - 1, iz)]) {
+            const int D[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+            for (auto& dd : D) if (reg().tSolid[w.getBlock(ix + dd[0], iy, iz + dd[1])]) { b = vec3(x + 0.5f + dd[0] * 0.38f, y + 0.05f, z + 0.5f + dd[1] * 0.38f); rad = 0.3f; hgt = 0.85f; break; }
+          }
+          fireEmit({b, rad, hgt, 42, (u8)(reg().block(w.getBlock(ix, iy, iz)).key == "soul_fire" ? 2 : 1), 1.f, 0.f}, (float)dt);
+        } else if (kind == EM_CAMPFIRE) {   // up through the teepee, or under the cooking grill's grate (its smoke: content_layers' campfireFx)
+          if (meta & 8) continue;   // (put out: sim/camping.h CAMPFIRE_OUT)
+          const BlockId id = w.getBlock((int)x, (int)y, (int)z);
+          const bool grill = reg().block(id).key == "cooking_grill";
+          fireEmit(grill ? FireSpec{placed(vec3(x + 0.5f, y + 0.04f, z + 0.5f)), 0.3f, 0.34f, 40, 1, 0.8f, 0.f}
+                         : FireSpec{placed(vec3(x + 0.5f, y + 0.05f, z + 0.5f)), 0.24f, 1.1f, 60, (u8)(reg().tCampfire[id] == 2 ? 2 : 1), 1.f, 0.f}, (float)dt);
+          continue;
+        } else if (kind == EM_BRAZIER) {   // in its dish
+          fireEmit({placed(vec3(x + 0.5f, y + 9.5f / 16, z + 0.5f)), 0.2f, 0.45f, 34, 1, 0.8f, 0.4f}, (float)dt);
+          continue;
+        }
         if (step <= 0) continue;
         switch (kind) {
           case EM_FIRE: case EM_LAVA: {
             if (rnd() > step * (kind == EM_LAVA ? 0.4f : 2.f)) break;
-            Particle q; q.p = vec3(x + rnd(), y + (kind == EM_LAVA ? 0.95f : 0.6f), z + rnd()); q.v = vec3((rnd() - 0.5f) * 1.5f, 2 + rnd() * 2, (rnd() - 0.5f) * 1.5f);
-            q.life = q.max = 0.7f; q.size = 0.05f; q.tile = (u16)P.tile("flame"); q.light = 0xFF; q.grav = 6; P.add(q);
+            if (kind == EM_LAVA) {
+              Particle q; q.p = vec3(x + rnd(), y + 0.95f, z + rnd()); q.v = vec3((rnd() - 0.5f) * 1.5f, 2 + rnd() * 2, (rnd() - 0.5f) * 1.5f);
+              q.life = q.max = 0.7f; q.size = 0.05f; q.tile = (u16)P.tile("flame"); q.light = 0xFF; q.grav = 6; P.add(q);
+            }
             if (kind == EM_FIRE && rnd() < 0.8f) P.spawn("fire_smoke", vec3(x + 0.5f, y + 0.8f, z + 0.5f), 1);
             if (kind == EM_FIRE && rnd() < 0.1f) s.level->fx->sound("fire_crackle", vec3(x + 0.5f, y + 0.5f, z + 0.5f), 14);
             if (kind == EM_LAVA && rnd() < 0.15f) s.level->fx->sound("lava_pop", vec3(x + 0.5f, y + 1, z + 0.5f), 16);
@@ -507,7 +570,7 @@ void WeatherFxLayer::emitters(GameSession& s, double dt, double step) {
               P.spawn("torch_flame", vec3(x + 0.5f + ox + (rnd() - 0.5f) * 0.3f * (oz != 0), y + 0.2f + rnd() * 0.2f, z + 0.5f + oz + (rnd() - 0.5f) * 0.3f * (ox != 0)), 1); }
             break;
           case EM_CANDLE:
-            if ((meta & 4) && rnd() < step * 2) { Particle q; q.p = vec3(x + 0.5f + (rnd() - 0.5f) * 0.3f, y + 0.55f, z + 0.5f + (rnd() - 0.5f) * 0.3f); q.v = vec3(0, 0.3f, 0); q.life = q.max = 1; q.size = 0.025f; q.tile = (u16)P.tile("smoke"); q.light = 0xFF; q.grav = -0.2f; P.add(q); }
+            if ((meta & 4) && rnd() < step * 2) { Particle q; q.p = placed(vec3(x + 0.5f + (rnd() - 0.5f) * 0.3f, y + 0.55f, z + 0.5f + (rnd() - 0.5f) * 0.3f)); q.v = vec3(0, 0.3f, 0); q.life = q.max = 1; q.size = 0.025f; q.tile = (u16)P.tile("smoke"); q.light = 0xFF; q.grav = -0.2f; P.add(q); }
             break;
           case EM_END_ROD:
             if (rnd() < step * 1.2f) { Particle q; q.p = vec3(x + 0.5f + (rnd() - 0.5f) * 0.3f, y + 0.5f + (rnd() - 0.5f) * 0.6f, z + 0.5f + (rnd() - 0.5f) * 0.3f); q.v = vec3(rnd() - 0.5f, rnd() - 0.5f, rnd() - 0.5f) * 0.3f; q.life = q.max = 1.6f; q.size = 0.04f; q.size0 = 0.05f; q.shrink = true; q.tile = (u16)P.tile("sparkle"); q.light = 0xFF; P.add(q); }
@@ -548,11 +611,6 @@ void WeatherFxLayer::emitters(GameSession& s, double dt, double step) {
           case EM_PN_GLOW:
             if (rnd() < step * 0.8f) { Particle q; q.p = vec3(x + 0.2f + rnd() * 0.6f, y + 0.3f + rnd() * 0.5f, z + 0.2f + rnd() * 0.6f); q.v = vec3((rnd() - 0.5f) * 0.1f, 0.12f, (rnd() - 0.5f) * 0.1f);
               q.life = q.max = 2.f; q.size = q.size0 = 0.025f; q.shrink = true; q.tile = (u16)P.tile("sparkle"); q.light = 0xFF; q.flutter = 0.3f; q.ph = rnd() * 6; P.add(q); }
-            break;
-          case EM_CAMPFIRE:
-            // (the smoke is content_layers' campfireFx: up the chimney when it's a hearth. This one puffed it out at the
-            // fire itself, inside the house and up through its roof)
-            if (rnd() < step * 2) P.spawn("flame", vec3(x + 0.3f + rnd() * 0.4f, y + 0.3f, z + 0.3f + rnd() * 0.4f), 1);
             break;
           case EM_DRIP_TIP: {   // a stalactite drips what lies over the stone it hangs from (sim/cave_drips.h), quicker the longer it is
             if (w.getBlock((int)x, (int)y - 1, (int)z) != AIR) break;

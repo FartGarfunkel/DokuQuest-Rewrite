@@ -70,10 +70,15 @@ public:
   std::unordered_map<std::string, int> tileIndex;                  // tile name -> atlas layer
   json mobs;      // MOB_TYPES (data/mobs.json)
   json models;    // MODEL_DEFS (rigs)
+  json ownModels; // the game's own models that an imported body (data/local_models) replaced, by key: the low-poly look
+                  // draws these (sim/creature_rig.h ownRigModel), the voxel look the import
   json clips;     // imported animation clips by model (data/local_models/*.json "clips": sim/geo_anim.cpp)
   json kits;      // imported bosses' attack tables by model (data/local_models/*.json "kits": sim/boss_kit.cpp)
 
   // hot-loop tables (indexed by block id)
+  u8 tTerrain[MAX_BLOCKS]{};   // natural ground that can be a Smooth world's land (blocks.json "terrain": world/land.h)
+  u8 tOrganic[MAX_BLOCKS]{};   // drawn as a round shape of its own: a pumpkin, a melon, a cactus (blocks.json "organic": render/mesh_organic.h)
+  u8 tCampfire[MAX_BLOCKS]{};  // a fire to cook on: 1 a campfire or a cooking grill, 2 a soul campfire (blocks.json "campfireKind")
   u8 tOpaque[MAX_BLOCKS]{}, tSolid[MAX_BLOCKS]{}, tRender[MAX_BLOCKS]{}, tLight[MAX_BLOCKS]{}, tAtt[MAX_BLOCKS]{},
      tReplaceable[MAX_BLOCKS]{}, tLiquid[MAX_BLOCKS]{}, tPortal[MAX_BLOCKS]{}, tShape[MAX_BLOCKS]{}, tWlog[MAX_BLOCKS]{},
      tSink[MAX_BLOCKS]{}, tTrans[MAX_BLOCKS]{}, tLMeta[MAX_BLOCKS]{}, tTick[MAX_BLOCKS]{}, tGrassy[MAX_BLOCKS]{}, tLeaves[MAX_BLOCKS]{};
@@ -85,6 +90,7 @@ public:
   bool loadDataPack(const fs::path& dir, const std::string& modId);   // same file names, merged in
   BlockId registerBlock(BlockDef def);                       // returns id (existing key -> replaced)
   u16 registerItem(ItemDef def);
+  void ensureSpawnEggs();   // an egg for every creature that has none yet (the compendium, the creative list, a monster cage)
   void addRecipe(Recipe r) { recipes.push_back(std::move(r)); }
   void finalize();                                           // rebuild tables, resolve faces/drops
 

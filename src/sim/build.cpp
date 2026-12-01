@@ -1,11 +1,16 @@
 #include "sim/world_life.h"
+#include "sim/chest_work.h"
 #include "sim/dyntree.h"
+#include "world/land.h"
+#include "world/placement.h"
+#include "sim/land_physics.h"
 #include "sim/fallen.h"
 #include "world/rug.h"
 // sim/build.cpp — building rules (port of game/build.js, the player side of game/blocks2.js,
 // blockfx.js flint and steel, furniture.js sitting and shelves, local.js carrying things / ground storage).
 #include "sim/controller.h"
 #include "sim/vehicles.h"
+#include "sim/minecart.h"
 #include "sim/rules.h"
 #include "sim/blockfx.h"
 #include "world/carve_faces.h"
@@ -48,7 +53,7 @@ json* containerEntity(World& w, int x, int y, int z) {
 static bool chestKind(BlockId id) { return id && (id == KB().chest || reg().block(id).str("paintOf") == "chest"); }   // a chest or a painted one
 bool chestPartner(World& w, int x, int y, int z, ivec3& out) {
   BlockId chest = w.getBlock(x, y, z);   // (two of the same colour join)
-  if (!chestKind(chest)) return false;
+  if (!DOUBLE_CHESTS || !chestKind(chest)) return false;
   int m = w.getMeta(x, y, z) & 3, ax = (m & 1) ? 0 : 1, az = (m & 1) ? 1 : 0;
   auto same = [&](int k) { return w.getBlock(x + ax * k, y, z + az * k) == chest && (w.getMeta(x + ax * k, y, z + az * k) & 3) == m; };
   int below = 0; while (below < 16 && same(-(below + 1))) below++;
@@ -56,6 +61,27 @@ bool chestPartner(World& w, int x, int y, int z, ivec3& out) {
   if (!k) return false;
   out = {x + ax * k, y, z + az * k};
   return true;
+}
+
+// The other leaf of a double door stands on this one's free edge. If it faces the same way but its hinge is not
+// the mirror (both hinges on the outside, against the frame), flip it so the two meet.
+static void mirrorDoorBeside(World& w, int x, int y, int z) {
+  const BlockId id = w.getBlock(x, y, z);
+  if (!bhas(id, BF::Door)) return;
+  const u8 meta = w.getMeta(x, y, z);
+  const int lower = (meta & 16) ? y - 1 : y;
+  if (!inWorldY(lower) || w.getBlock(x, lower, z) != id) return;
+  const u8 lm = w.getMeta(x, lower, z);
+  const int f = lm & 3;
+  const bool right = lm & 8;
+  const int side = right ? (f + 3) & 3 : (f + 1) & 3;
+  const int px = x + DIRX[side], pz = z + DIRZ[side];
+  if (w.getBlock(px, lower, pz) != id || w.getBlock(px, lower + 1, pz) != id) return;
+  u8 pm = w.getMeta(px, lower, pz);
+  if ((pm & 3) != f || ((pm & 8) != 0) != right) return;
+  pm = (u8)((pm ^ 8) & ~16);
+  w.setBlock(px, lower, pz, id, pm, SetFlags::Urgent);
+  w.setBlock(px, lower + 1, pz, id, (u8)(pm | 16), SetFlags::Urgent);
 }
 
 static std::string doorSound(BlockId id, bool open) {
@@ -139,10 +165,22 @@ bool PlayerController::placement(const RayHit& hit, BlockId bid, Placement& out)
     if (!inWorldY(y + 1) || (!R.tReplaceable[up] && up != AIR)) return false;
     if (!R.tSolid[w.getBlock(x, y - 1, z)]) return false;
     int f = look, right = (f + 1) & 3, left = (f + 3) & 3;
-    BlockId ln = w.getBlock(x + DIRX[left], y, z + DIRZ[left]), rn = w.getBlock(x + DIRX[right], y, z + DIRZ[right]);
+    auto sameDoor = [&](int dir) {
+      const int ax = x + DIRX[dir], az = z + DIRZ[dir];
+      if (w.getBlock(ax, y, az) != bid) return false;
+      const u8 nm = w.getMeta(ax, y, az);
+      return (nm & 16) == 0 && (nm & 3) == (u8)f;   // the lower half, facing the same way
+    };
+    auto framed = [&](int dir) {   // a solid block beside the door: the hinge hangs against it
+      const int ax = x + DIRX[dir], az = z + DIRZ[dir];
+      if (w.getBlock(ax, y, az) == bid) return false;
+      return R.tSolid[w.getBlock(ax, y, az)] || R.tSolid[w.getBlock(ax, y + 1, az)];
+    };
     bool hingeRight;
-    if (bhas(ln, BF::Door)) hingeRight = true;
-    else if (bhas(rn, BF::Door)) hingeRight = false;
+    if (sameDoor(left)) hingeRight = true;    // the other leaf is on the left, so this hinge is on the right
+    else if (sameDoor(right)) hingeRight = false;
+    else if (framed(right) && !framed(left)) hingeRight = true;
+    else if (framed(left) && !framed(right)) hingeRight = false;
     else hingeRight = DIRX[right] * (fr.x - 0.5f) + DIRZ[right] * (fr.z - 0.5f) > 0;
     meta = (u8)(f | (hingeRight ? 8 : 0));
     out.also.push_back({x, y + 1, z, bid, meta | 16});
@@ -174,7 +212,7 @@ bool PlayerController::placement(const RayHit& hit, BlockId bid, Placement& out)
   } else if (bhas(bid, BF::FacingFront)) {
     meta = (u8)facingMeta(p);
     // a chest set beside a lone chest turns to match it so the two join
-    if (chestKind(bid)) {
+    if (DOUBLE_CHESTS && chestKind(bid)) {
       int pick = -1;
       for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
         int ax = x + dx, az = z + dz;
@@ -258,7 +296,7 @@ void PlayerController::placeBlock(const RayHit& hit, const ItemDef& def, ItemSta
     RayHit h = raycastBlocks(w, glm::dvec3(p.pos.x, p.pos.y + p.eye, p.pos.z), L, 5, true);
     if (!h.hit || R.tLiquid[h.id] != 1 || w.getBlock(h.block.x, h.block.y + 1, h.block.z) != AIR) return;
     w.setBlock(h.block.x, h.block.y + 1, h.block.z, bid, 0, SetFlags::Urgent);
-    consumeHeld(); swingArm(); sfxMaterial(lv, "grass", "place", vec3(h.block));
+    consumeHeld(); swingPlace(); sfxMaterial(lv, "grass", "place", vec3(h.block));
     return;
   }
   if (const u8 rc = rugCodeOf(bid)) {
@@ -272,8 +310,47 @@ void PlayerController::placeBlock(const RayHit& hit, const ItemDef& def, ItemSta
     if (f.y != -999 && inWorldY(f.y) && !R.tOpaque[w.getBlock(f.x, f.y + 1, f.z)]) {
       if (isRugCoat(w.getCoat(f.x, f.y, f.z))) { toastMsg("There's a rug there already"); return; }
       w.setCoat(f.x, f.y, f.z, rc, SetFlags::Urgent);
-      consumeHeld(); swingArm(); sfxMaterial(lv, bdef.sound.empty() ? "cloth" : bdef.sound, "place", vec3(f) + vec3(0.5f, 1.05f, 0.5f));
+      consumeHeld(); swingPlace(); sfxMaterial(lv, bdef.sound.empty() ? "cloth" : bdef.sound, "place", vec3(f) + vec3(0.5f, 1.05f, 0.5f));
       return;
+    }
+  }
+  // A Smooth world's land: a torch, lantern or candle set down where it's aimed goes in the open cell at that point of the
+  // surface and sits on it there, a cave wall or a steep bank too, leaning out with it. (Fixed to a block's face or a
+  // cell's floor, it stood off a curved wall or sank into a slope: the owner, "it should place seamlessly on the surface")
+  if (w.smooth && glm::dot(hit.surfNormal, hit.surfNormal) > 0.5f && hit.surfNormal.y > -0.35f &&
+      (R.tRender[bid] == (u8)Render::Torch || traits(bid).lantern || R.tShape[bid] == ShapeKind::Candle)) {
+    const vec3 n = glm::normalize(hit.surfNormal), P = hit.point + n * 0.04f;
+    const ivec3 c((int)std::floor(P.x), (int)std::floor(P.y), (int)std::floor(P.z));
+    const bool inY = inWorldY(c.y);
+    const BlockId cur = inY ? w.getBlock(c.x, c.y, c.z) : AIR;
+    if (inY && (cur == AIR || R.tReplaceable[cur]) && !R.tLiquid[cur] && !landInside(w.getDens(c.x, c.y, c.z))) {
+      // standing on a floor or a gentle bank; on a steep one or a wall, held by the land beside it the way the surface faces
+      u8 meta = 0; ivec3 hold = c - ivec3(0, 1, 0);
+      if (n.y < 0.6f) {
+        const bool alongX = std::fabs(n.x) >= std::fabs(n.z);
+        const ivec3 ax = alongX ? ivec3(n.x > 0 ? 1 : -1, 0, 0) : ivec3(0, 0, n.z > 0 ? 1 : -1);
+        hold = c - ax;
+        if (R.tRender[bid] == (u8)Render::Torch) meta = ax.x == 1 ? 1 : ax.x == -1 ? 2 : ax.z == 1 ? 3 : 4;
+      }
+      const BlockId h = w.getBlock(hold.x, hold.y, hold.z);
+      if (R.tSolid[h] || landInside(w.getDens(hold.x, hold.y, hold.z))) {
+        if (lv.events && !lv.events->emit("blockPlace", json::array({p.name, c.x, c.y, c.z, bdef.key}))) return;
+        w.setBlock(c.x, c.y, c.z, bid, meta, SetFlags::Urgent);
+        PlaceRec rec = placeRecFor(bid, hit.point, c, p.yaw, false);
+        if (meta) {   // (a wall torch's foot is at its cell's face: moved to where the wall is)
+          rec.dx = (i8)std::clamp((int)std::lround((P.x - (c.x + 0.5f + (meta == 1 ? -0.5f : meta == 2 ? 0.5f : 0.f))) * 16.f), -12, 12);
+          rec.dz = (i8)std::clamp((int)std::lround((P.z - (c.z + 0.5f + (meta == 3 ? -0.5f : meta == 4 ? 0.5f : 0.f))) * 16.f), -12, 12);
+          rec.yaw = 0;
+        }
+        rec.dy = (i8)std::clamp((int)std::lround((hit.point.y - c.y - (meta ? 0.35f : 0.f)) * 16.f), -8, 15);   // (a wall torch fixes a third of the way up its cell)
+        if (!meta) {   // (standing: it leans out with the surface under it)
+          rec.tiltX = (i8)std::clamp((int)std::lround(glm::degrees(std::atan2(n.z, n.y))), -40, 40);
+          rec.tiltZ = (i8)std::clamp((int)std::lround(-glm::degrees(std::atan2(n.x, n.y))), -40, 40);
+        }
+        w.setPlaceRec(c.x, c.y, c.z, rec, SetFlags::Urgent);
+        consumeHeld(); swingPlace(); sfxMaterial(lv, bdef.sound.empty() ? "wood" : bdef.sound, "place", vec3(c) + vec3(0.5f));
+        return;
+      }
     }
   }
   ivec3 t = placeTarget(hit);
@@ -292,10 +369,12 @@ void PlayerController::placeBlock(const RayHit& hit, const ItemDef& def, ItemSta
     if (ny == 1 || (R.tReplaceable[hit.id] && R.tSolid[below])) { if (!belowTop) { if (R.tSolid[below]) toastMsg("Torches stand on a whole top face"); return; } meta = 0; }
     else if (ny == -1) return;
     else {
-      // a full block's face is enough: the seat picks the centre or the aimed corner. Fences, panes and odd shapes still refuse.
+      // a full face, a clean slab, or the side of a fence, wall or pane. The seat picks the centre or the
+      // corner that is still there. The torch stands in the next cell and steps back onto a post or a slab's inner face.
       BlockId sid = hit.id; int sk = R.tShape[sid]; int sm = w.getMeta(hit.block.x, hit.block.y, hit.block.z) & 7;
       Render rr = (Render)R.tRender[sid];
-      bool whole = fullSolid(sid) || (R.tSolid[sid] && (!sk ? (rr == Render::Cube || rr == Render::Cutout) && carveFaceDepth(w.getCarve(hit.block.x, hit.block.y, hit.block.z), nx, ny, nz) >= 0
+      const bool post = sk == ShapeKind::Fence || sk == ShapeKind::Wall || sk == ShapeKind::Pane;
+      bool whole = post || fullSolid(sid) || (R.tSolid[sid] && (!sk ? (rr == Render::Cube || rr == Render::Cutout) && carveFaceDepth(w.getCarve(hit.block.x, hit.block.y, hit.block.z), nx, ny, nz) >= 0
                                          : sk == ShapeKind::Slab && (sm == 6 || (sm >= 2 && (sm - 2 == dirOf((float)-nx, (float)-nz) || sm - 2 == dirOf((float)nx, (float)nz))))));
       if (!whole) { toastMsg("Torches fix to the full face of a block \xE2\x80\x94 or stand one on top"); return; }
       meta = nx == 1 ? 1 : nx == -1 ? 2 : nz == 1 ? 3 : 4;
@@ -341,7 +420,7 @@ void PlayerController::placeBlock(const RayHit& hit, const ItemDef& def, ItemSta
       if (partBlocked(w, x, y, z, -1, bid, meta)) { toastMsg("There's no room for it there"); return; }   // (more candles beside a cell's other parts)
       if (lv.events && !lv.events->emit("blockPlace", json::array({p.name, x, y, z, bdef.key}))) return;
       w.setBlock(x, y, z, bid, meta, SetFlags::Urgent);
-      consumeHeld(); swingArm(); sfxMaterial(lv, bdef.sound, "place", vec3(x, y, z) + vec3(0.5f));
+      consumeHeld(); swingPlace(); sfxMaterial(lv, bdef.sound, "place", vec3(x, y, z) + vec3(0.5f));
       if (bdef.key == "rift_core" || bdef.key == "command_block") tryWitherSummon(lv, p.realm, ivec3(x, y, z));   // sim/wither.cpp: the Wither Storm
       return;
     }
@@ -351,7 +430,7 @@ void PlayerController::placeBlock(const RayHit& hit, const ItemDef& def, ItemSta
   if ((cur != AIR && !R.tReplaceable[cur]) || w.hasAttachments(x, y, z)) {   // an occupied cell: a part sharing it (sim/attach_play.h)
     const int r = placeAttachment(lv, &p, w, x, y, z, bid, meta);
     if (r == 1) {
-      consumeHeld(); swingArm();
+      consumeHeld(); swingPlace();
       if (bhas(bid, BF::Sign)) if (const auto* parts = w.attachments(x, y, z)) openScreen(lv, p, "sign", {{"pos", {x, y, z}}, {"slot", (int)parts->size() - 1}});
       return;
     }
@@ -375,8 +454,55 @@ void PlayerController::placeBlock(const RayHit& hit, const ItemDef& def, ItemSta
   ItemStack placed = held;   // (contents travel with chests and barrels)
   if (stepAside) { attachStepAside(w, x, y, z); seat = 0; }
   w.setBlock(x, y, z, bid, meta, SetFlags::Urgent);
+  if (R.tSolid[bid] && !door) liftBodiesOnto(x, y, z);   // (feet a hair into its top on a Smooth world's land: onto it)
   if (seat) w.setCarve(x, y, z, seat, SetFlags::Urgent);
+  if (w.smooth && p.landCubes && landBlock(bid)) w.setDens(x, y, z, LAND_CUBE, SetFlags::Urgent);   // (ground put down as a cube; else it went into the land)
+  // a torch on a block's side: fixed where on the face it was aimed (up, down, along), not at the face's middle (the owner:
+  // "where I look it should place seamlessly on the surface"); a wall torch's foot is a third of the way up its cell
+  if (!seat && !stepAside && also.empty() && R.tRender[bid] == (u8)Render::Torch && meta >= 1 && meta <= 4 && hit.normal.y == 0 && fullSolid(hit.id)) {
+    PlaceRec rec;
+    if (hit.normal.x != 0) rec.dz = (i8)std::clamp((int)std::lround((hit.point.z - (z + 0.5f)) * 16.f), -6, 6);
+    else rec.dx = (i8)std::clamp((int)std::lround((hit.point.x - (x + 0.5f)) * 16.f), -6, 6);
+    rec.dy = (i8)std::clamp((int)std::lround((hit.point.y - y - 0.35f) * 16.f), -5, 6);
+    if (!rec.empty()) w.setPlaceRec(x, y, z, rec, SetFlags::Urgent);
+  }
+  if (!seat && !stepAside && also.empty() && hit.normal == ivec3(0, 1, 0) && freePlaceBlock(bid)) {   // set down where it was aimed, turned to the look (world/placement.h)
+    ivec3 mate;
+    if (chestKind(bid) && chestPartner(w, x, y, z, mate)) w.setPlaceRec(mate.x, mate.y, mate.z, PlaceRec{}, SetFlags::Urgent);   // (a double chest: both square in their cells)
+    else {
+      PlaceRec rec = placeRecFor(bid, hit.point, ivec3(x, y, z), p.yaw, traits(bid).facingModel || bhas(bid, BF::FacingFront) || chestKind(bid));
+      if (w.smooth) {   // on a Smooth world's land: on its surface there; a small thing leans with it (sim/land_physics.h)
+        const float px = x + 0.5f + rec.dx / 16.f, pz = z + 0.5f + rec.dz / 16.f;
+        const float g = landRestBelow(w, px, y + 1.f, pz, 1.6f);
+        if (g > -INFINITY && g > y - 0.55f) {
+          const BlockTraits& T = traits(bid);
+          const bool small = R.tRender[bid] == (u8)Render::Cross || R.tRender[bid] == (u8)Render::Torch || R.tShape[bid] == ShapeKind::Candle || T.lantern || T.pot;
+          // a thing the width of its cell (a furnace, a table, a chest) on a slope: down to the land's lowest point under
+          // it, so its downhill side doesn't stand off the ground (the owner: furnaces floating on the land); its uphill
+          // side goes into the land, a third of a block at most
+          float seat = g;
+          if (!small) {
+            for (int k = 0; k < 8; k++) {
+              const float ox = (k == 0 || k == 3 || k == 5) ? -0.42f : (k == 2 || k == 4 || k == 7) ? 0.42f : 0.f;
+              const float oz = k < 3 ? -0.42f : k > 4 ? 0.42f : 0.f;
+              const float gk = landRestBelow(w, px + ox, y + 1.f, pz + oz, 1.6f);
+              if (gk > -INFINITY && gk > y - 1.f) seat = std::min(seat, gk);
+            }
+            seat = std::max(seat, g - 0.34f);
+          }
+          rec.dy = (i8)std::clamp((int)std::lround((seat - y) * 16.f), -8, 8);
+          if (small) {
+            const vec3 n = landNormalAt(w, vec3(px, g, pz));
+            rec.tiltX = (i8)std::clamp((int)std::lround(glm::degrees(std::atan2(n.z, n.y))), -30, 30);
+            rec.tiltZ = (i8)std::clamp((int)std::lround(-glm::degrees(std::atan2(n.x, n.y))), -30, 30);
+          }
+        }
+      }
+      w.setPlaceRec(x, y, z, rec, SetFlags::Urgent);
+    }
+  }
   for (auto& a : also) w.setBlock(a[0], a[1], a[2], (BlockId)a[3], (u8)a[4], SetFlags::Urgent);
+  if (door) mirrorDoorBeside(w, x, y, z);
   if (chestKind(bid) || bid == B.barrel) {
     json items = json::array();
     if (placed.tag.is_object() && placed.tag.contains("c") && placed.tag["c"].is_array()) items = placed.tag["c"];
@@ -389,7 +515,7 @@ void PlayerController::placeBlock(const RayHit& hit, const ItemDef& def, ItemSta
   if (bdef.has("painting")) w.setBlockEntity(x, y, z, {{"type", "painting"}, {"n", (int)(rnd() * 30)}});   // a picture of its own (render/painting_layer.cpp)
   if (bdef.key == "rift_core" || bdef.key == "command_block") tryWitherSummon(lv, p.realm, ivec3(x, y, z));   // sim/wither.cpp: the Wither Storm
   consumeHeld();
-  swingArm();
+  swingPlace();
   sfxMaterial(lv, bdef.sound, "place", vec3(x, y, z) + vec3(0.5f));
   if (bhas(bid, BF::Falls)) checkFall(lv, w, x, y, z);
   if (bhas(bid, BF::HardensTo)) checkHarden(lv, w, x, y, z);
@@ -536,7 +662,7 @@ void PlayerController::useFlint(const RayHit* hit, ItemStack& held) {
   if (const std::string& bk = reg().block(hit->id).key; bk == "super_tnt" || bk == "formidibomb") { w.setBlock(hit->block.x, hit->block.y, hit->block.z, AIR); primeFormidi(lv, w, hit->block.x, hit->block.y, hit->block.z, bk); wearHeld(lv, p, 1); return; }
   if (bhas(hit->id, BF::Tnt)) { w.setBlock(hit->block.x, hit->block.y, hit->block.z, AIR); primeTNT(lv, w, hit->block.x, hit->block.y, hit->block.z, 4); wearHeld(lv, p, 1); return; }
   const std::string& hk = R.block(hit->id).key;
-  if (hk == "campfire" || hk == "soul_campfire") return;
+  if (R.tCampfire[hit->id]) return;   // (a fire to cook on: a campfire, a cooking grill)
   ivec3 t = placeTarget(*hit);
   vec3 c = vec3(t) + vec3(0.5f);
   if (hooks().ignitePortal && hooks().ignitePortal(w, t.x, t.y, t.z, "ember")) { sfxAt(lv, "ignite", c); sfxUi(lv, p, "portal"); toastMsg("The portal roars open", "boss"); swingArm(); wearHeld(lv, p, 1); return; }
@@ -750,7 +876,7 @@ bool PlayerController::useBlockAt(const RayHit& hit, ItemStack* held, const Item
       int slot = 0;   // the spot pointed at: the nearer of the two places things lie
       if (glm::distance(pairLiePos(w, hit.block, 1), hit.point) < glm::distance(pairLiePos(w, hit.block, 0), hit.point)) slot = 1;
       if (b.str("station") == "smithing") {   // (TableDeForgeBlockEntity.slotForHit: across its front, the material left, the template right)
-        const float x = handsNorthLocal(handsFacing(w, hit.block), hit.point - vec3(hit.block)).x;
+        const float x = handsLocal(w, hit.block, handsFacing(w, hit.block), hit.point).x;
         slot = x < 0.3f ? 1 : x > 0.7f ? 2 : 0;
       }
       if (held && !held->empty()) { if (pairWorkPut(lv, p, w, hit.block, slot, *held)) swingArm(); return true; }
@@ -831,9 +957,9 @@ bool PlayerController::useBlockAt(const RayHit& hit, ItemStack* held, const Item
   // ---- build.js ----
   if (bhas(id, BF::Door)) {
     int lower = (meta & 16) ? y - 1 : y;
-    u8 m0 = w.getMeta(x, lower, z) ^ 4;
-    w.setBlock(x, lower, z, id, m0 & ~16, SetFlags::Urgent); w.setBlock(x, lower + 1, z, id, m0 | 16, SetFlags::Urgent);
-    sfxAt(lv, doorSound(id, m0 & 4), vec3(x + 0.5f, lower + 1, z + 0.5f)); swingArm(); return true;
+    const bool open = !(w.getMeta(x, lower, z) & 4);
+    setDoorOpen(w, x, lower, z, open);
+    sfxAt(lv, doorSound(id, open), vec3(x + 0.5f, lower + 1, z + 0.5f)); swingArm(); return true;
   }
   if (bhas(id, BF::Trapdoor) || R.tShape[id] == ShapeKind::Gate) {
     u8 m = meta ^ 4;
@@ -909,6 +1035,7 @@ bool PlayerController::useBlockAt(const RayHit& hit, ItemStack* held, const Item
   // collide them as octant boxes. The crosshair raycast's entry point is the geometry under the cursor, and a hit through
   // a carved notch still lands inside the aimed octant, so the same click toggles it back. Each octant toggles on its own.
   if (tool == "chisel") {
+    if (p.sneaking) return false;   // shift sets it down, the same as any other item
     bool chiselable = R.tSolid[id] && R.tOpaque[id] && !R.tShape[id] && !R.tWlog[id] && !(b.has("family") || b.has("base"))
                       && !b.has("table") && b.key.find("crafting_table") == std::string::npos;   // a crafting table is a workplace, not a block to carve; wlog blocks carry live meta
     u8 carve = w.getCarve(x, y, z);
@@ -970,6 +1097,9 @@ void PlayerController::afterBreak(int x, int y, int z, BlockId id, u8 meta) {
     int f = meta & 3, s = (meta & 4) ? -1 : 1, ox = x + DIRX[f] * s, oz = z + DIRZ[f] * s;
     if (w.getBlock(ox, y, oz) == id) w.setBlock(ox, y, oz, AIR, 0, SetFlags::Urgent);
   }
+  // one block of a growing tree (a sneak chop, a young tree that doesn't fall): the wood it held up comes down, its logs
+  // with it, and nothing is left hanging in the air (sim/dyntree.h)
+  if ((meta & DYN_BRANCH) && R.block(id).has("dynTree")) dropLooseBranches(lv, w, {ivec3(x, y, z)}, !p.creative());
   for (auto& h : hooks().afterBreak) h(*this, x, y, z, id, meta);
 }
 
@@ -995,6 +1125,7 @@ void PlayerController::sleep(int x, int y, int z, u8 meta) {
   p.vel.x = p.vel.z = 0;
   p.data["bedFrom"] = {p.pos.x, p.pos.y, p.pos.z};
   p.data["bedHead"] = {x, y, z, (int)meta};
+  p.data["bedBag"] = reg().block(world().getBlock(x, y, z)).has("bag");
   p.data["sleepT"] = 0.0;
   p.data["bedMoved"] = false;
   toastMsg("Sleeping\xE2\x80\xA6 spawn point set", "good");
@@ -1055,6 +1186,8 @@ bool PlayerController::sitOn(int x, int y, int z) {
   BlockId above = w.getBlock(x, y + 1, z);
   if (reg().tSolid[above] && !reg().block(above).has("furniture")) { toastMsg("No room to sit there"); return true; }
   for (auto& e : lv.entities()) if (!e->removed && e->type == "seat" && e->data.value("bx", 0) == x && e->data.value("by", 0) == y && e->data.value("bz", 0) == z) { toastMsg("Someone is sitting there"); return true; }
+  for (auto& e : lv.entities()) if (!e->removed && e->realm == p.realm && e->type == "villager" && ifloor(e->pos.x) == x && ifloor(e->pos.z) == z && std::fabs(e->pos.y - (y + 0.25f)) < 0.3f)   // (a townsfolk sat in it)
+    if (e->data.is_object() && e->data.contains("npc") && e->data["npc"].is_object() && (e->data["npc"].value("p", 0) & 2)) { toastMsg("Someone is sitting there"); return true; }   // (its pose sitting: sim/villagers.h NP_SIT)
   BlockId id = w.getBlock(x, y, z);
   auto s = std::make_unique<SeatEntity>();
   s->realm = p.realm; s->yaw = hasYaw ? yaw : p.yaw;
@@ -1088,6 +1221,26 @@ bool PlayerController::putDown(const RayHit& hit, ItemStack& held) {
   int q = std::max(0, targetQuarter());
   items[q] = held.toJson(); rot[q] = std::round(-p.yaw / (PI / 8)) * (PI / 8);
   w.setBlockEntity(x, y, z, {{"type", "pile"}, {"items", items}, {"rot", rot}});
+  held.clear();
+  swingArm(); sfxMaterial(lv, "wood", "place", vec3(x, y, z));
+  return true;
+}
+// a long thing (a sword, a tool, a staff, a bow...) set down against a wall leans on it: a pile in the cell in front of the
+// wall, standing on the floor there, its top toward the wall ("lean": the way to the wall; render/pile_layer.cpp)
+bool PlayerController::leanDown(const RayHit& hit, ItemStack& held) {
+  World& w = world();
+  const Registry& R = reg();
+  const ItemDef* def = held.def();
+  if (!def || !def->block.empty() || hit.normal.y != 0 || !KB().item_pile) return false;
+  bool longThing = def->hasTool;
+  for (const char* k : {"sword", "stick", "bow", "rod", "staff", "spear", "trident", "pole", "club", "mace"}) longThing = longThing || held.id.find(k) != std::string::npos;
+  if (!longThing) return false;
+  const int x = hit.block.x + hit.normal.x, y = hit.block.y, z = hit.block.z + hit.normal.z;
+  const BlockId cur = w.getBlock(x, y, z), below = w.getBlock(x, y - 1, z);
+  if (cur != AIR && !(R.tReplaceable[cur] && !R.tLiquid[cur])) return false;
+  if (!R.tSolid[below] || !R.tSolid[hit.id]) return false;
+  w.setBlock(x, y, z, KB().item_pile, 0, SetFlags::Urgent);
+  w.setBlockEntity(x, y, z, {{"type", "pile"}, {"items", {held.toJson(), nullptr, nullptr, nullptr}}, {"rot", {0, 0, 0, 0}}, {"lean", {-hit.normal.x, -hit.normal.z}}});
   held.clear();
   swingArm(); sfxMaterial(lv, "wood", "place", vec3(x, y, z));
   return true;
@@ -1151,8 +1304,36 @@ void PlayerController::placeCarried() {
   World& w = world();
   const Registry& R = reg();
   json c = p.carrying;
-  if (!target.hit) { toastMsg("Look at the ground to set it down"); return; }
+  // a chest, a furnace, a hopper or TNT in your arms goes into the cart you're looking at (its contents with it)
+  if (c.value("kind", "") == "block") {
+    float vd = 0;
+    if (Vehicle* v = vehiclePick(lv, p, 5.f, &vd); v && dynamic_cast<Minecart*>(v)) {
+      const float bd = target.hit ? glm::distance(vec3(p.pos.x, p.pos.y + p.eye, p.pos.z), target.point) : 1e9f;
+      if (vd <= bd + 0.01f) {
+        if (loadVehicle(lv, *v, c)) { p.carrying = nullptr; toastMsg("Set in \xE2\x80\x94 sneak and use with empty hands to lift it out", "good"); swingArm(); return; }
+        toastMsg("That won't go in the cart"); swingArm(); return;
+      }
+    }
+  }
+  if (!target.hit && c.value("kind", "") != "mob") { toastMsg("Look at the ground to set it down"); return; }
   if (lv.isRemote() && c.value("kind", "") == "mob") { useOnHost(*this, "block", &target); return; }   // (the host sets it down: sim/basket.cpp)
+  // a creature in your arms goes into the cart or the boat you are looking at
+  if (c.value("kind", "") == "mob") {
+    float vd = 0;
+    if (Vehicle* v = vehiclePick(lv, p, 5.f, &vd)) {
+      Entity* cr = setDownCarried(lv, p, v->pos + vec3(0, 0.15f, 0), p.yaw);
+      json load = json::object(); load["kind"] = "mob"; if (cr) load["id"] = cr->id;
+      if (cr && loadVehicle(lv, *v, load)) {
+        toastMsg("Set in \xE2\x80\x94 sneak and use to lift it out", "good");
+        swingArm();
+        return;
+      }
+      toastMsg(cr ? "No room for it there" : "It won't go in");
+      swingArm();
+      return;
+    }
+  }
+  if (!target.hit) { toastMsg("Look at the ground to set it down"); return; }
   ivec3 t = placeTarget(target);
   if (!inWorldY(t.y) || !R.tReplaceable[w.getBlock(t.x, t.y, t.z)]) { toastMsg("No room to set it down there"); return; }
   if (c.value("kind", "") == "block") {

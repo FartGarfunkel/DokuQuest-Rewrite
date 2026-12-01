@@ -1,6 +1,7 @@
 // world/shapes_compat.cpp — the gameplay code's pixel-box view of the shared block shapes (world/shapes.cpp).
 #include "world/shapes.h"
 #include "world/carve_faces.h"
+#include <algorithm>
 
 namespace dq {
 
@@ -8,6 +9,8 @@ bool hasShapeBoxes(BlockId id);
 
 bool worldBoxes(const World& w, int x, int y, int z, BlockId id, int purpose, std::vector<PixBox>& out) {
   out.clear();
+  const bool placed = !(purpose & SHAPE_UNPLACED);
+  purpose &= ~SHAPE_UNPLACED;
   u8 meta = w.getMeta(x, y, z);
   u8 carve = w.getCarve(x, y, z);
   if (carve && fullSolid(id)) {   // chisel geometry. A seat mark on a torch is not this.
@@ -44,17 +47,32 @@ bool worldBoxes(const World& w, int x, int y, int z, BlockId id, int purpose, st
     int ix = 0, iy = 0, iz = 0;
     restShift(id, nb, ix, iy, iz);
     ox = (float)ix; oy = (float)iy; oz = (float)iz;
-    if (reg().tRender[id] == (u8)Render::Torch) {
-      int m = meta & 7;
-      if (torchSetBack((u8)m, nb) > 0) { ox = m == 1 ? -8.f : m == 2 ? 8.f : 0; oz = m == 3 ? -8.f : m == 4 ? 8.f : 0; }
-    }
     if (reg().block(id).str("shape") == "chain" && fullSolid(w.getBlock(x, y + 1, z)) && carveFaceDepth(w.getCarve(x, y + 1, z), 0, -1, 0) == 8) stretch = true;
+  }
+  if (reg().tRender[id] == (u8)Render::Torch) {
+    int m = meta & 7;
+    const float back = torchSetBack((u8)m, nb);
+    if (m && back > 0) {
+      const float px = back * 16.f;
+      const float sx = m == 1 ? -px : m == 2 ? px : 0, sz = m == 3 ? -px : m == 4 ? px : 0;
+      if (sh.micro) { ox += sx; oz += sz; } else { ox = sx; oz = sz; }
+    }
   }
   for (auto& b : boxes) {
     if (purpose == ShapePurpose::Collide && b.nocol) continue;
     float y1 = b.b[4];
     if (stretch && b.b[4] >= 15.5f) y1 += 8.f;   // the top link reaches an upper underside
     out.push_back({b.b[0] + ox, b.b[1] + oy, b.b[2] + oz, b.b[3] + ox, y1 + oy, b.b[5] + oz});
+  }
+  if (const PlaceRec* pr = placed ? w.placeRec(x, y, z) : nullptr) {
+    placeRecApply(*pr, out);   // where it sits in its cell (world/placement.h)
+    // what's bumped stays in its own cell across: a table turned a sixteenth of a turn has boxes round its turned top
+    // reaching a few pixels into the cells beside it, met only once you were already in its own (walking along one you
+    // caught on it, were shoved and shook: the owner's "glitchy" tables and benches)
+    if (purpose == ShapePurpose::Collide && (pr->yaw || pr->dx || pr->dz)) {
+      for (PixBox& b : out) { b.x0 = std::clamp(b.x0, 0.f, 16.f); b.x1 = std::clamp(b.x1, 0.f, 16.f); b.z0 = std::clamp(b.z0, 0.f, 16.f); b.z1 = std::clamp(b.z1, 0.f, 16.f); }
+      out.erase(std::remove_if(out.begin(), out.end(), [](const PixBox& b) { return b.x1 - b.x0 < 0.05f || b.z1 - b.z0 < 0.05f; }), out.end());
+    }
   }
   return true;
 }

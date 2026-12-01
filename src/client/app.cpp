@@ -1,3 +1,4 @@
+#include "assets/char_lowpoly.h"
 #include "assets/pack_models.h"
 #include "assets/local_models.h"
 #include "client/app.h"
@@ -43,6 +44,7 @@ namespace dq {
 
 static App* g_app = nullptr;
 App& app() { return *g_app; }
+App* appIfAny() { return g_app; }
 static double g_runStart = 0;   // (when App::run began: the first frame's log line)
 static bool g_testNoVulkan = false;   // --renderer vulkan-missing (initWindow)
 
@@ -94,6 +96,14 @@ void App::parseArgs(int argc, char** argv) {
     else if (a == "--create") args.createWorld = next();
     else if (a == "--seed") args.seed = next();
     else if (a == "--world-type") args.worldType = next();
+    else if (a == "--rule") {
+      const std::string kv = next(); const size_t eq = kv.find('=');
+      if (eq != std::string::npos && eq > 0) {
+        const std::string k = kv.substr(0, eq), v = kv.substr(eq + 1);
+        if (v == "true" || v == "false") args.rules[k] = v == "true";
+        else { char* end = nullptr; const double d = std::strtod(v.c_str(), &end); if (end && *end == 0 && !v.empty()) args.rules[k] = d; else args.rules[k] = v; }
+      }
+    }
     else if (a == "--userdir") args.userDir = next();
     else if (a == "--connect") args.server = next();
     else if (a == "--smoke-frames") args.smokeFrames = std::stoi(next());
@@ -343,6 +353,7 @@ void App::reloadTiles() {
     tileTex.normal[p] = makeTextureArray(tiles.size, tiles.size, n, tiles.normal.data() + first * tsz * 4, false, true);
   }
   applyTextureFiltering();
+  setCharLook(settings.charLook);   // (the icons draw tools and weapons in the look you play in)
   itemIcons().build(tiles);
   DQ_LOG("tiles: %d micro-voxel tiles (%s)", tiles.count, tiles.packName.empty() ? "built-in Doku" : tiles.packName.c_str());
 }
@@ -413,7 +424,7 @@ void App::applySettings() {
   if (gfx.vulkan) gfxVulkanSetVsync(settings.vsync != 0);
   else SDL_GL_SetSwapInterval(settings.vsync ? 1 : 0);
   if (audio) audio->setVolumes(settings);
-  if (session) { session->worldRenderer.mopt.fancyLeaves = settings.fancyLeaves; session->worldRenderer.mopt.wavingPlants = settings.wavingPlants;
+  if (session) { session->worldRenderer.mopt.fancyLeaves = settings.fancyLeaves; session->worldRenderer.mopt.wavingPlants = settings.wavingPlants; session->worldRenderer.mopt.foliage = foliageLevelOf(settings.foliageDetail);
     if (session->worldRenderer.microVoxels != settings.microVoxels) { session->worldRenderer.microVoxels = settings.microVoxels; session->worldRenderer.reloadShaders(); }
     applyGrassSetting(settings);   // render/world_renderer.cpp: 3D grass on or off
     session->worldRenderer.remeshAll(); }
@@ -467,13 +478,14 @@ int App::run(int argc, char** argv) {
   audio = std::make_unique<AudioEngine>();
   audio->init(settings);
   registerAudioLayers();
+  setCharLook(settings.charLook);   // (before the icons are drawn: some items are drawn in the look)
   reloadTiles();
   registerEnvironmentLayers();   // distant terrain, clouds, weather, particles (render/env_layers.cpp)
   registerUi(*this);
   // start: straight into a world (launcher "Play world", smoke tests) or the title screen
   if (!args.world.empty()) { if (!openWorld(savesDir() / args.world)) setScreen(makeTitleScreen()); }
   else if (!args.server.empty()) { if (!joinServer(args.server)) setScreen(makeTitleScreen()); }
-  else if (!args.createWorld.empty()) { LevelInfo li; li.name = args.createWorld; li.seedText = args.seed; if (!args.worldType.empty()) li.worldType = args.worldType; createWorld(li); }
+  else if (!args.createWorld.empty()) { LevelInfo li; li.name = args.createWorld; li.seedText = args.seed; if (!args.worldType.empty()) li.worldType = args.worldType; if (!args.rules.empty()) li.rules = args.rules; createWorld(li); }
   else setScreen(makeTitleScreen());
 #ifdef __ANDROID__
   if (g_vulkanFellBack) toast("Vulkan stopped DokuQuest last time, so it draws with OpenGL ES now (Options \xE2\x86\x92 Video \xE2\x86\x92 Renderer)", "warn");
@@ -489,6 +501,7 @@ int App::run(int argc, char** argv) {
   screens.clear();   // screens own GL objects (shaders, textures): free them while the GL context still exists
   particles().releaseGl();   // the particle engine is a static, destroyed after main returns
   ImGui_ImplOpenGL3_Shutdown(); ImGui_ImplSDL2_Shutdown(); ImGui::DestroyContext();
+  gfx.gone = true;   // (render/gl.h: statics destroyed after this don't call into the driver; the rope models were one)
   if (gfx.vulkan) gfxShutdownVulkan();
   else SDL_GL_DeleteContext(glctx);
   SDL_DestroyWindow(window); SDL_Quit();
@@ -510,6 +523,9 @@ void App::frameLoop() {
     time += dt;
     input.dt = dt;
     input.beginFrame();
+    setCharLook(settings.charLook);   // the body characters are built in (assets/char_lowpoly.h)
+    if (itemIcons().builtLook() >= 0 && itemIcons().builtLook() != charLook()) itemIcons().switchLook(tiles);   // (tools, weapons and armour are drawn in it too: only those drawn again)
+    itemIcons().update();   // (a look's icons drawn again a few a frame)
     testScriptFrame(*this);   // --smoke-script: scripted keys/pad/commands (client/test_script.cpp)
     if (args.bridge || settings.extra.value("engineBridge", false)) engineBridgeFrame(*this, args.bridge ? args.bridge : 25590);   // the launcher's Engine page, Strata
     SDL_Event e;

@@ -29,6 +29,7 @@ struct RigModel {
   float scale = 1, hipY = 0, rollY = 0, bodyDepth = 4, height = 16, bodyY = 0, bodyLen = 12, legH = 6, pitch0 = 0, seatY = 0;
   bool hasRollY = false, gallop = false, armsReach = false, heavy = false, flukes = false, hasNeck = false;
   bool zyx = false;   // "rotOrder": "zyx": turns applied z, then y, then x (imported keyframe models: tools/local/boss_import.py)
+  bool own = false;   // the game's own model of a kind an imported body replaced (ownRigModel): posed with Creature::ownLife
   std::vector<RigPart> parts;     // parents before children
   // a variant's model (tools/port/mob_variants.py): with a resource pack it wears its base's pack skin (packBase), the
   // pack's own picture for it when there is one (packTex), else the base's tinted (packTint {hue, sat, val, colVal, mix})
@@ -38,6 +39,9 @@ struct RigModel {
   int find(const std::string& n) const { auto it = index.find(n); return it == index.end() ? -1 : it->second; }
 };
 const RigModel* rigModel(const std::string& key);   // data/models.json (MODEL_DEFS); nullptr if unknown
+// The game's own model of a kind whose body an import (data/local_models) replaced: what the low-poly look draws (the
+// voxel look draws the import). nullptr: no import replaced it. The sim keeps to rigModel's: everyone agrees on it.
+const RigModel* ownRigModel(const std::string& key);
 
 // The creature's base transform (entities.js draws): baby/slime/fuse scaling, yaw, the death topple and
 // the surface tilt of a climbing spider. `full` = with the drawing-only parts (squash, topple).
@@ -53,6 +57,14 @@ bool rigPartShown(const Creature& m, const RigPart& p);
 int rigHitPart(const Creature& m, const RigModel& M, vec3 o, vec3 d, float* outT = nullptr);
 // A blade segment (world) against the posed parts: closest part it overlaps, -1 for none. r is half the blade's thickness.
 int rigSegHitPart(const Creature& m, const RigModel& M, vec3 a, vec3 b, float r = 0.08f);
+// The same against what any look shows: M's parts posed (into m.mats), and its own body's too when an import replaced
+// it (ownRigModel), so a blow at what you see lands whichever look you play in. A hit on the own body counts as M's part
+// nearest the hit. m.mats is left posed on M.
+int rigHitPartAny(Creature& m, const RigModel& M, vec3 o, vec3 d, float* outT = nullptr);
+// The top of a body's back (blocks above its feet, a grown one standing at rest): the highest middle of its body parts
+// (body, torso, chest...). Kept per model. 0: none.
+float rigBackTop(const std::string& type, const RigModel& M);
+int rigSegHitPartAny(Creature& m, const RigModel& M, vec3 a, vec3 b, float r = 0.08f);
 // Walk parents until a part carries a limb tag. -1 means the blow landed on the torso.
 int rigLimbPart(const RigModel& M, int part);
 

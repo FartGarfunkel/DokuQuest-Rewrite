@@ -2,6 +2,7 @@
 // falling trees, XP, and the per-level gameplay system (clock, item merging, crowding, world systems).
 #include "sim/gameplay.h"
 #include "sim/felled.h"
+#include "sim/dyntree.h"
 #include "sim/rules.h"
 #include "sim/worldsys.h"
 #include "sim/catchup.h"
@@ -151,17 +152,21 @@ public:
     vel.x -= vel.x * k; vel.z -= vel.z * k;
     // any player nearby pulls the item in
     if (pickupDelay <= 0) {
+      // (how far from the player's body, feet to head: on a slope a thing lying below your feet, or up beside your head,
+      //  is as near as one at your waist on flat ground; it was measured to the waist, and on Smooth land's slopes
+      //  things lying a little downhill stayed out of reach)
+      auto nearest = [&](const Player& q) { return vec3(q.pos.x, std::clamp(pos.y, q.pos.y - 0.4f, q.pos.y + std::max(0.6f, q.h - 0.2f)), q.pos.z); };
       Player* best = nullptr; float bd = 2.4f;
       for (Player* q : playersIn(lv, realm)) {
         if (q->dead || !q->carrying.is_null()) continue;
-        float d = glm::distance(q->pos + vec3(0, 0.8f, 0), pos);
+        float d = glm::distance(nearest(*q), pos);
         if (d < bd) { bd = d; best = q; }
       }
       if (best) {
-        vec3 dv = best->pos + vec3(0, 0.8f, 0) - pos; float d = std::max(bd, 0.01f);
-        float s = (2.4f - d) * 10 * dt;
+        vec3 dv = best->pos + vec3(0, 0.8f, 0) - pos; float d = std::max(glm::length(dv), 0.01f);
+        float s = (2.4f - bd) * 10 * dt;
         vel += dv / d * s * 8.f;
-        if (d < 0.9f) {
+        if (bd < 1.0f) {
           int left = giveItem(lv, *best, stack);
           if (left <= 0) { removed = true; return; }
           stack.n = left; pickupDelay = 1; sync();
@@ -175,7 +180,7 @@ public:
       if (age > plantT) { plantT = age + 15 + (float)rnd() * 30; takeRoot(lv, w); if (removed) return; }
     }
     float voidY = realm == REALM_MAIN ? -30.f : dimBase(DIM_OVERWORLD) - 30.f;
-    if ((age > 300 && !KEEP_DROPS.count(stack.id)) || pos.y < voidY) removed = true;
+    if ((age > 300 && !KEEP_DROPS.count(stack.id) && !data.value("kept", false)) || pos.y < voidY) removed = true;   // (kept: tossed down by a player)
   }
 };
 
@@ -307,6 +312,7 @@ void spillEntity(Level& lv, World& w, const json& ent, int x, int y, int z) {
   if (ent.contains("item")) { ItemStack is = ItemStack::fromJson(ent["item"]); if (!is.empty()) st.push_back(is); }
   if (ent.contains("rack") && ent["rack"].is_array()) for (auto& s : ent["rack"]) { ItemStack is = ItemStack::fromJson(s); if (!is.empty()) st.push_back(is); }   // weapon racks
   if (ent.contains("out") && ent["out"].is_array()) for (auto& s : ent["out"]) { ItemStack is = ItemStack::fromJson(s); if (!is.empty()) st.push_back(is); }   // a sluice's finds
+  if (ent.contains("grid") && ent["grid"].is_array()) for (auto& c : ent["grid"]) if (c.is_object() && c.contains("i")) { ItemStack is = ItemStack::fromJson(c["i"]); if (!is.empty()) st.push_back(is); }   // a furnace's cooking grid (sim/furnace_grid.h)
   if (ent.contains("disc") && ent["disc"].is_string()) st.push_back(ItemStack(ent["disc"], 1));
   if (ent.value("book", false)) st.push_back(ItemStack("book", 1));
   for (auto& s : st) dropItem(lv, w.realm, s, vec3(x + 0.5f, y + 0.5f, z + 0.5f), true);
@@ -314,6 +320,17 @@ void spillEntity(Level& lv, World& w, const json& ent, int x, int y, int z) {
 
 // ---- a felled tree topples, then its logs and leaves land as drops -------------------------------
 // One entity kind for it: sim/creature_entities.cpp's "falling_tree" (the renderer reads its data layout).
+std::vector<FelledBlock> felledBlocks(const World& w, const std::vector<std::array<int, 4>>& logs, const std::vector<std::array<int, 4>>& leaves, size_t cap) {
+  std::vector<FelledBlock> out;
+  const Registry& R = reg();
+  for (auto& l : logs) {
+    const u8 m = w.getMeta(l[0], l[1], l[2]);
+    const bool grown = (m & DYN_BRANCH) && R.block((BlockId)l[3]).has("dynTree");
+    out.push_back({ivec3(l[0], l[1], l[2]), (BlockId)l[3], (u8)(grown ? dynRadius(m) : 0), m});
+  }
+  for (auto& l : leaves) if (out.size() < cap) out.push_back({ivec3(l[0], l[1], l[2]), (BlockId)l[3], 0, w.getMeta(l[0], l[1], l[2])});
+  return out;
+}
 Entity* spawnFallingTree(Level& lv, int realm, const std::vector<std::array<int, 4>>& blocks, ivec3 pivot, float dirYaw, const std::vector<ItemStack>& drops) {
   std::vector<FelledBlock> fb; fb.reserve(blocks.size());
   for (auto& b : blocks) fb.push_back({ivec3(b[0], b[1], b[2]), (BlockId)b[3]});

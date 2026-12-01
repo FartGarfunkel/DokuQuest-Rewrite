@@ -373,6 +373,7 @@ void drawOptions(Launcher& L) {
     case 1:
       if (k.category("Player")) {
         if (k.toggle("Body in First Person", &s.fpBody, D.fpBody, "Look down to see your chest, legs and armour.")) changed = true;
+        if (k.cycle("Character Look", &s.charLook, {"Voxel", "Low-Poly"}, D.charLook, "How people are built from their skins. Low-Poly: a shaped body with hands and boots. Voxel: the blocky body.")) changed = true;
         if (k.toggle("Held Item Sway", &s.heldSway, D.heldSway, "What you hold lags a touch behind when you turn.")) changed = true;
       }
       break;

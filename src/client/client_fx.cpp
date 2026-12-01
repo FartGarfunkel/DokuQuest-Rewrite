@@ -90,7 +90,7 @@ public:
     vec3 mv = p.pos - lastPos; lastPos = p.pos;
     float hs = std::sqrt(mv.x * mv.x + mv.z * mv.z) / (float)dt;
     if (hs > 50) hs = 0;   // teleported
-    if (p.onGround && !p.flying && hs > 1 && !s.paused()) {
+    if (p.onGround && !p.flying && !p.riding && hs > 1 && !s.paused()) {   // (riding a cart or a boat: its sounds, not your feet)
       stepAcc += hs * (float)dt;
       if (stepAcc > 2.2f) {
         stepAcc = 0;

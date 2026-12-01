@@ -3,6 +3,7 @@
 // object with short keys, like the original's JSON messages). Unknown types and unknown fields are ignored, so
 // later versions can add both; PROTO only changes when an old peer could no longer understand a new one.
 #pragma once
+#include "core/itemstack.h"
 #include <functional>
 #include "world/world.h"
 
@@ -13,7 +14,9 @@ struct _ENetHost;
 namespace dq { class Player; class Entity; }
 namespace dq::net {
 
-constexpr int PROTO = 3;                 // 3: attachments (blk entries [x,y,z,"a",parts]; chunk records carry them)
+constexpr int PROTO = 5;                 // 5: the re-paced road (sim/progression.h): the same messages, but a player's skill experience in "stats" means other levels, points and perks than before, so an older game and this one would disagree about what each may do
+// was 4                 // 4: Smooth land and placement (blk entries [x,y,z,"d",dens], [x,y,z,"p",rec], a block's land sixth; chunk records' 'D'), terrain 27
+// was 3                 // 3: attachments (blk entries [x,y,z,"a",parts]; chunk records carry them)
 // was 2                 // 2: timed, unreliable movement on its own channel; more of the players' state
 constexpr int DEFAULT_PORT = 25580;      // like the original LAN server's first port
 constexpr int DISCOVERY_PORT = 25581;    // LAN announcements (launcher/desktop/lan.js)
@@ -88,6 +91,10 @@ void netAttack(dq::Player& p, const json& m);
 // the rest of what a player's body is doing (swings, digging, the bow, gliding, the spyglass, a ledge, a ladder, the water,
 // what's in their arms, asleep): written into a ME or a snapshot, and read back onto a replica (fromOwner: from their own
 // game's ME, whose word on sleeping isn't taken)
+// a stack's look beyond its id, for the others to draw it (its dye and its trim: render/char_layer.cpp, the low-poly look's
+// held armour): null when it has none. lookTagsOf: the armour's, null when none has any
+json stackLookTag(const dq::ItemStack& s);
+json lookTagsOf(const std::vector<dq::ItemStack>& v);
 void playerPoseInto(const dq::Player& p, json& s);
 void applyPlayerPose(dq::Player& p, const json& m, bool fromOwner);
 // one snapshot entry's state put on a replica (net/protocol.cpp): the guest's replicas and the host's drawing of its guests

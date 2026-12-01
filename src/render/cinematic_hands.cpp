@@ -10,6 +10,7 @@
 #include "render/item_layers.h"
 #include "render/char_layer.h"
 #include "assets/item_models.h"
+#include "assets/item_lowpoly_armour.h"
 #include "assets/voxel.h"
 #include "assets/item_build.h"
 #include "core/tool_parts.h"
@@ -66,7 +67,7 @@ public:
     vec3 aimPt(0);
     const bool pointAim = aim < 0 && cinematicAimPoint(aimPt);   // (a chest's slot: no table squares)
     if (aim >= 0 || pointAim) {
-      const vec3 a = aim >= 0 ? worktableCellCenter(at, aim) : aimPt;
+      const vec3 a = aim >= 0 ? worktableCellCenter(s.world(), at, aim) : aimPt;
       const float lateral = glm::dot(a - top, right);
       if (!leftWorks && lateral < -0.13f && !bookUiStationOn(s.app)) leftWorks = true; else if (leftWorks && lateral > -0.07f) leftWorks = false;
       if (bookUiStationOn(s.app)) leftWorks = false;   // (the off hand holds the journal at a station)
@@ -74,7 +75,7 @@ public:
     const int w = leftWorks ? 1 : 0;
     vec3 working = rest[w];
     if (aim >= 0 || pointAim) {
-      const vec3 a = aim >= 0 ? worktableCellCenter(at, aim) : aimPt;
+      const vec3 a = aim >= 0 ? worktableCellCenter(s.world(), at, aim) : aimPt;
       vec3 reach(a.x - shoulder[w].x, 0, a.z - shoulder[w].z); reach = glm::length(reach) > 1e-4f ? glm::normalize(reach) : fwd;
       working = vec3(a.x, (aim >= 0 ? top.y : a.y) + HAND_Y + (carrying ? 0.075f : 0.045f) - 0.06f * tap, a.z) - reach * ITEM_REACH;
     } else working += vec3(0, (carrying ? 0.05f : 0.f) - 0.02f * tap, 0);
@@ -196,7 +197,7 @@ public:
     // what you're working with, in the working hand (the station scenes' held-item point)
     const ItemStack& held = s.player->held();
     if (!held.empty() && forging < 0 && cinematicLeaning()) {
-      const std::string pk = partToolModelKey(held);
+      std::string pk = lowPolyArmourStackKey(held); if (pk.empty()) pk = partToolModelKey(held);   // (the low-poly look: an armour piece with its dye and trim)
       const VoxelModel& im = itemModel(pk.empty() ? held.id : pk);
       if (im.ready()) {
         const vec3 H = hand[work], S = shoulder[work];

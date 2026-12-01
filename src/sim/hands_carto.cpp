@@ -23,7 +23,7 @@ bool handsCartographyUse(Level& lv, Player& p, World& w, const RayHit& hit, Item
   auto changed = [&] { w.blockEntityChanged(at.x, at.y, at.z); };
   auto slot = [&](int k) { return ItemStack::fromJson(items[k]); };
   // the zone (CartographeBlockEntity.zoneAt): in the desk's own north frame, sixteenths
-  const vec3 n = handsNorthLocal(handsCartoFacing(handsFacing(w, at)), hit.point - vec3(at));
+  const vec3 n = handsLocal(w, at, handsCartoFacing(handsFacing(w, at)), hit.point);
   const float lx = n.x * 16, lz = n.z * 16;
   enum { IN, BLANK, QUILL, INK, COMPASS, PILE } zone = lx < 7.5f ? (lz < 6.5f ? IN : lz < 9.5f ? QUILL : BLANK) : lz < 7.5f ? (lx < 12.f ? INK : COMPASS) : PILE;
   int ink = e->value("ink", 0), feather = e->value("feather", 0);

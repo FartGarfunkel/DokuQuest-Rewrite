@@ -148,6 +148,7 @@ void registerUi(App& a) {
 
 std::unique_ptr<Screen> makeScreenByName(App& a, const std::string& n) {
   if (n == "worlds") return makeWorldsScreen();
+  if (n == "newworld") return makeNewWorldSettingsScreen();
   if (n == "options" || n == "settings") return makeOptionsScreen();
   if (n == "controls") return makeControlsScreen();
   if (n == "padsetup") return makePadSetupScreen();
@@ -245,7 +246,7 @@ json ruleDefaults(bool creative) {
     {"mobGriefing", true}, {"tntExplodes", true}, {"fireSpread", true}, {"blockDrops", true}, {"fallDamage", true}, {"drowning", true},
     {"fireDamage", true}, {"naturalRegen", false}, {"grassSpread", true}, {"saplingsPlant", true}, {"showCoords", false}, {"commands", creative},
     {"downed", true}, {"treeFelling", true}, {"allowSprinting", true}, {"allowSleeping", true}, {"nightmares", true}, {"weatherCycle", true},
-    {"hostileSpawns", true}, {"passiveSpawns", true}, {"_v", 1}};
+    {"hostileSpawns", true}, {"passiveSpawns", true}, {"smoothTerrain", true}, {"_v", 1}};   // (Smooth land is the default for new worlds; a save keeps its own)
 }
 
 void throwStackFromPlayer(App& a, const ItemStack& s) {
@@ -257,7 +258,7 @@ void throwStackFromPlayer(App& a, const ItemStack& s) {
   if (!a.events.emit("throwStack", json::array({p.name, s.toJson(), at.x, at.y, at.z, vel.x, vel.y, vel.z}))) return;
   auto e = createEntity("item");
   e->type = "item"; e->realm = p.realm; e->pos = at; e->vel = vel; e->w = 0.125f; e->h = 0.25f;
-  e->data["stack"] = s.toJson(); e->data["pickupDelay"] = 1.5;
+  e->data["stack"] = s.toJson(); e->data["pickupDelay"] = 1.5; e->data["kept"] = true;   // (tossed down: it stays)
   a.session->level->spawn(std::move(e));
 }
 

@@ -138,6 +138,7 @@ _sHG = _u.spec_from_file_location('horse_gear', pathlib.Path(__file__).with_name
 
 # ---- forged tools: heads and hafts, the Tool Forge (tools/port/forging.py) ----
 _s = _u.spec_from_file_location('forging', pathlib.Path(__file__).with_name('forging.py')); _m = _u.module_from_spec(_s); _s.loader.exec_module(_m); _m.main(d)
+_s = _u.spec_from_file_location('smith_hammer', pathlib.Path(__file__).with_name('smith_hammer.py')); _m = _u.module_from_spec(_s); _s.loader.exec_module(_m); _m.main(d)   # the smith's hammer's recipe
 # ---- moving structures: the Hinge, the Slider and Glue (tools/port/moving_parts.py) ----
 _s = _u.spec_from_file_location('moving_parts', pathlib.Path(__file__).with_name('moving_parts.py')); _m = _u.module_from_spec(_s); _s.loader.exec_module(_m); _m.main(d)
 # ---- what a village gives back: the Shrine of Renewal, each trade's wants (tools/port/village_life.py) ----
@@ -515,7 +516,7 @@ _s20 = _u.spec_from_file_location('dragon_shape', pathlib.Path(__file__).with_na
 
 # ---- the Skylands' and the End's ores as materials, then the forge and mixed tools again so they take them up
 #      (tools/port/new_materials.py; forging.py and tool_parts.py are idempotent) ----
-for _n in ('new_materials', 'forging', 'tool_parts', 'armor_art', 'elytra_art', 'trommel', 'classic_extras', 'tool_parts', 'magic_rework', 'village_rework', 'village_builder', 'bird_feet', 'polish_data', 'new_mobs', 'nether_biome_blocks', 'dynamic_trees', 'limb_tags'):   # (tool_parts again: chainlinks, olivine)
+for _n in ('new_materials', 'forging', 'tool_parts', 'armor_art', 'elytra_art', 'trommel', 'classic_extras', 'tool_parts', 'magic_rework', 'village_rework', 'village_builder', 'bird_feet', 'polish_data', 'new_mobs', 'bird_coats', 'nether_biome_blocks', 'dynamic_trees', 'limb_tags'):   # (tool_parts again: chainlinks, olivine)
     _s21 = _u.spec_from_file_location(_n, pathlib.Path(__file__).with_name(_n + '.py')); _m21 = _u.module_from_spec(_s21); _s21.loader.exec_module(_m21); _m21.main(d)
 
 # ---- everything stacks unless stacking would break it (tools/port/stacking.py) ----

@@ -20,8 +20,10 @@ struct TPose {
   TPose& s(float x, float y, float z) { m = glm::scale(m, vec3(x, y, z)); return *this; }
   TPose& s(float k) { return s(k, k, k); }
 };
-// the block at `at`, turned to the hands-on facing (sim/hands.h handsFacing): the renderers' first three steps
-TPose handsBlockPose(const FrameCtx& f, ivec3 at, int facing);
+// the block at `at`, where it was set down in its cell (world/placement.h) and turned to the hands-on facing (sim/hands.h
+// handsFacing, handsFrame): the renderers' first steps
+TPose handsBlockPose(const FrameCtx& f, const World& w, ivec3 at, int facing);
+TPose handsBlockPose(const FrameCtx& f, const mat4& place, ivec3 at, int facing);   // (place: world/placement.h placeMatrixAt, kept)
 // an item drawn as an item frame shows it, at the pose (VoxelRenderer begun by the caller)
 void handsItem(const ItemStack& s, const mat4& pose, VoxelLight L, vec4 tint = vec4(0));
 // a model's faces at the pose (block space 0..1 = the model's 0..16), each its own picture (ContentDraw begun by the caller)

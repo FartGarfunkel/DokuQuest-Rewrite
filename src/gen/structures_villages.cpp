@@ -529,8 +529,12 @@ static void townBuild(ChunkWriter& w, const StructurePlan& S) {
     return faceMeta(fx, fz);
   };
   static const json& PAVE = SD()["TOWN_PAVE"];
-  const std::vector<std::string> pave = vbase(v.style) == VS_DESERT ? strList(PAVE["desert"]) : v.tier == TIER_VILLAGE ? st.path : strList(PAVE[TIER_NAMES[v.tier]]);
-  const std::vector<std::string> lanePave = vbase(v.style) == VS_DESERT ? strList(PAVE["desert"]) : v.tier == TIER_CITY ? strList(PAVE["town"]) : st.path;
+  std::vector<std::string> pave = vbase(v.style) == VS_DESERT ? strList(PAVE["desert"]) : v.tier == TIER_VILLAGE ? st.path : strList(PAVE[TIER_NAMES[v.tier]]);
+  std::vector<std::string> lanePave = vbase(v.style) == VS_DESERT ? strList(PAVE["desert"]) : v.tier == TIER_CITY ? strList(PAVE["town"]) : st.path;
+  // a Smooth world: a village's streets and lanes are worn ground the land runs through (paths, sand, gravel), not paving
+  // laid in blocks over it (the owner: "I thought we were doing paths with terrain not blocks"). A town's and a city's
+  // paved streets stay paving
+  if (w.buf.landOn && v.tier == TIER_VILLAGE) pave = lanePave = smoothPaths(vbase(v.style) == VS_DESERT);
   auto paveAt = [&](int x, int z, const std::vector<std::string>& list) -> const std::string& {
     if (list.empty()) return st.path[0];
     return list[jsFloor(hashFloat(x, z, (i32)v.seed, 7) * list.size())];
@@ -783,6 +787,10 @@ static void townWall(SP& P, const Town& v, const VStyle& st) {
       auto walkFrom = [&](int ex, int ez, int ox, int oz, int wx, int wz) {
         if (ox <= W.x0 || ox >= W.x1 || oz <= W.z0 || oz >= W.z1 || gate(wx, wz)) return;
         const int ws = ground(wx, wz) + H, fl = h + H + 1;   // (where you stand on the walk; on the room's floor)
+        // two apart (the land under that bit of wall a block off the tower's): a step between them. The walk two below:
+        // a block on the walk beside the way out. The walk two above: the way out keeps its sill as the step.
+        if (fl - ws == 2 && P.in(ox, oz)) { P.put(ox, ws, oz, wb(ox, ws, oz)); doorway(ex, ez, fl - 1, fl + 1); return; }
+        if (ws - fl == 2) { doorway(ex, ez, fl + 1, ws + 1); return; }
         if (std::abs(ws - fl) > 1) return;
         doorway(ex, ez, std::min(ws, fl), std::max(ws, fl) + 1);
       };

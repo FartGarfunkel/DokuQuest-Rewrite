@@ -79,5 +79,12 @@ float foodWaitFactor(const Player& p);         // Quick Bite: the wait between b
 float feastRegenSecs(const Player& p);         // Feast: seconds of Regeneration after eating (0 = none)
 bool armourSavesWear(const Player& p);         // Unbreakable: this blow doesn't wear the armour
 float exploringSpeedFactor(const Player& p);   // Pathfinder, Wayfarer: walking and running x this
+// ours, at 15 and 45 (sim/progression.h)
+bool toolSavesWear(const Player& p, const BlockDef& b);   // Sure Grip (stone and ore), Soft Hands (dirt, sand, gravel): this block doesn't wear the tool
+bool fishingRerollsJunk(const Player& p);      // Clean Line: this junk is cast back, roll the catch again
+void perkOnDiscovery(Level& lv, Player& p);    // Second Sight: a new land, place or world found
+void perkOnEat(Level& lv, Player& p);          // Warm Belly: eating clears poison
+float perkWorkFactor(const Player& p, const std::string& skill);   // Sound Work, Shared Road: work experience x this
+float perkParryCost(const Player& p);          // Riposte: a parry's stamina cost x this (0: free)
 
 } // namespace dq

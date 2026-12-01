@@ -80,6 +80,13 @@ void loadModels() {
       b.only = (u8)x.value("only", 63);   // faces drawn (0: collides and picks, drawn by a render layer)
       b.lift = x.value("lift", 0.f);
       b.link = x.value("link", false);
+      if (x.contains("rot") && x["rot"].is_object()) {
+        auto axis = [](const json& r) { const std::string a = r.value("axis", std::string("y")); return (u8)(a == "x" ? 1 : a == "y" ? 2 : 3); };
+        const json& r = x["rot"];
+        b.turnAx[0] = axis(r); b.turnDeg[0] = r.value("angle", 0.f);
+        if (r.contains("origin")) for (int i = 0; i < 3; i++) b.pivot[i] = r["origin"][i].get<float>();
+        if (r.contains("then") && r["then"].is_object()) { b.turnAx[1] = axis(r["then"]); b.turnDeg[1] = r["then"].value("angle", 0.f); }
+      }
       boxes.push_back(b);
     }
     g_modelIdx[name] = (int)g_models.size();
@@ -124,7 +131,7 @@ void initBlockTraits() {
     t.cloth = cloth == "flag" ? 1 : cloth == "banner" ? 2 : cloth == "bunting" ? 3 : cloth == "line" ? 4 : cloth == "shopsign" ? 5 : 0;
     t.clothTex = tileOf(b.str("clothTex"));
     std::string shape = b.str("shape");
-    t.campfire = shape == "campfire" ? 1 : shape == "soul_campfire" ? 2 : 0;
+    t.campfire = shape == "campfire" || shape == "cooking_grill" ? 1 : shape == "soul_campfire" ? 2 : 0;   // (its flames drawn)
     t.brazier = b.key == "brazier";
     t.lantern = shape == "lantern" || shape == "soul_lantern" || shape == "firefly_lantern";
     t.bamboo = b.key == "bamboo";
@@ -132,7 +139,7 @@ void initBlockTraits() {
       auto it = g_modelIdx.find(shape); if (it != g_modelIdx.end()) t.model = it->second;
       it = g_modelIdx.find(shape + "_hang"); if (it != g_modelIdx.end()) t.modelHang = it->second;
     }
-    if (t.campfire) { auto it = g_modelIdx.find("campfire_out"); if (it != g_modelIdx.end()) t.modelOut = it->second; }
+    if (t.campfire) { auto it = g_modelIdx.find(shape + "_out"); if (it == g_modelIdx.end()) it = g_modelIdx.find("campfire_out"); if (it != g_modelIdx.end()) t.modelOut = it->second; }   // (its own unlit look: data/shapes.json "<shape>_out")
     t.branch = b.has("branch"); t.logLike = b.has("isLog");
     t.pickle = b.has("pickle"); t.chorus = b.has("chorus"); t.chorusFlower = b.key == "chorus_flower"; t.tripwire = b.has("tripwire");
     t.door = b.has("door"); t.candle = b.has("candle"); t.cauldron = b.has("cauldron"); t.pot = b.has("pot");
@@ -182,8 +189,29 @@ void chainLinks(float y0, int n, bool zyFirst, std::vector<ShapeBox>& out) {
 bool handsPorted(const std::string& key) {
   if (key.size() > 13 && key.compare(key.size() - 13, 13, "painted_chest") == 0) return true;
   if (key == "ender_chest" || key == "party_chest" || key == "jukebox" || key == "enchanting_table") return true;   // (every painted chest: the hands-on in its paint)
+  if (key.size() >= 6 && key.compare(key.size() - 6, 6, "barrel") == 0) return true;   // (our own barrel, tools/models/barrel.py; the manifest names which)
   static const std::unordered_set<std::string> DONE = {"smithing_table", "cartography_table", "furnace", "lit_furnace", "smoker", "lit_smoker", "blast_furnace", "lit_blast_furnace", "anvil", "chipped_anvil", "damaged_anvil", "grindstone", "chest", "brewing_stand"};
   return DONE.count(key) > 0;
+}
+std::array<float, 6> modelElementBox(const json& e, bool* turnedOut) {
+  std::array<float, 6> eb;
+  for (int i = 0; i < 3; i++) { const float a = e["from"][i].get<float>(), c = e["to"][i].get<float>(); eb[i] = std::min(a, c); eb[i + 3] = std::max(a, c); }
+  const json* r = e.contains("rotation") && e["rotation"].is_object() ? &e["rotation"] : nullptr;
+  const bool turned = r && (r->value("angle", 0.f) != 0 || r->contains("then"));
+  if (turnedOut) *turnedOut = turned;
+  if (!turned) return eb;
+  // the box round its turned corners (its "rotation", and its "then": assets/pack_models.h)
+  ShapeBox t(eb[0], eb[1], eb[2], eb[3], eb[4], eb[5]);
+  auto axis = [](const json& q) { const std::string a = q.value("axis", std::string("y")); return (u8)(a == "x" ? 1 : a == "y" ? 2 : 3); };
+  t.turnAx[0] = axis(*r); t.turnDeg[0] = r->value("angle", 0.f);
+  if (r->contains("origin")) for (int i = 0; i < 3; i++) t.pivot[i] = (*r)["origin"][i].get<float>();
+  if (r->contains("then")) { t.turnAx[1] = axis((*r)["then"]); t.turnDeg[1] = (*r)["then"].value("angle", 0.f); }
+  eb = {1e9f, 1e9f, 1e9f, -1e9f, -1e9f, -1e9f};
+  for (int c = 0; c < 8; c++) {
+    const vec3 q = shapeBoxTurn(t, vec3(t.b[c & 1 ? 3 : 0], t.b[c & 2 ? 4 : 1], t.b[c & 4 ? 5 : 2]));
+    for (int i = 0; i < 3; i++) { eb[i] = std::min(eb[i], q[i]); eb[i + 3] = std::max(eb[i + 3], q[i]); }
+  }
+  return eb;
 }
 namespace {
 // per block: the model's bounds for each facing (meta & 3), turned as the mesher turns it (assets/local_models.cpp: the
@@ -227,16 +255,16 @@ void loadStationBounds() {
       };
       std::array<float, 6> b = {1e9f, 1e9f, 1e9f, -1e9f, -1e9f, -1e9f};
       std::vector<std::array<float, 6>> es;
+      bool anyTurned = false;
       for (auto& e : (*mj)["elements"]) {
-        std::array<float, 6> eb;
-        for (int i = 0; i < 3; i++) {
-          const float a = e["from"][i].get<float>(), c = e["to"][i].get<float>();
-          eb[i] = std::min(a, c); eb[i + 3] = std::max(a, c);
-          b[i] = std::min(b[i], eb[i]); b[i + 3] = std::max(b[i + 3], eb[i + 3]);
-        }
+        bool turnedEl = false;
+        const std::array<float, 6> eb = modelElementBox(e, &turnedEl);
+        anyTurned = anyTurned || turnedEl;
+        for (int i = 0; i < 3; i++) { b[i] = std::min(b[i], eb[i]); b[i + 3] = std::max(b[i + 3], eb[i + 3]); }
         es.push_back(eb);
       }
       per[m] = turned(b);
+      if (anyTurned) { parts[m].push_back(per[m]); continue; }   // (a model of turned pieces, a barrel: aimed at as one box round it all)
       // the pieces you'd aim at: each element, less the ones inside another and the little trims (under 4 px across all
       // told: a lock, a button, a rivet), which an outline of every one would only clutter
       for (size_t i = 0; i < es.size(); i++) {
@@ -290,11 +318,24 @@ int modelShapeIndex(const std::string& name) { auto it = g_modelIdx.find(name); 
 // ---------------------------------------------------------------- box helpers
 void rotBox(ShapeBox& b, int f) {
   if (!f) return;
+  b.fq = (u8)((b.fq + f) & 3);
   float x0 = b.b[0], z0 = b.b[2], x1 = b.b[3], z1 = b.b[5], ax, az, bx, bz;
   if (f == 1) { ax = 16 - z0; az = x0; bx = 16 - z1; bz = x1; }
   else if (f == 2) { ax = 16 - x0; az = 16 - z0; bx = 16 - x1; bz = 16 - z1; }
   else { ax = z0; az = 16 - x0; bx = z1; bz = 16 - x1; }
   b.b[0] = std::min(ax, bx); b.b[2] = std::min(az, bz); b.b[3] = std::max(ax, bx); b.b[5] = std::max(az, bz);
+}
+vec3 shapeBoxTurn(const ShapeBox& b, vec3 p) {
+  auto quarter = [](vec3 q, int n) { for (int i = 0; i < (n & 3); i++) q = vec3(16 - q.z, q.y, q.x); return q; };   // (rotBox's f 1, n times)
+  vec3 d = quarter(p, 4 - b.fq) - vec3(b.pivot[0], b.pivot[1], b.pivot[2]);
+  for (int k = 0; k < 2; k++) {
+    if (!b.turnAx[k] || b.turnDeg[k] == 0) continue;
+    const float r = b.turnDeg[k] * 0.0174532925f, cs = std::cos(r), sn = std::sin(r);
+    if (b.turnAx[k] == 1) d = vec3(d.x, d.y * cs - d.z * sn, d.y * sn + d.z * cs);
+    else if (b.turnAx[k] == 2) d = vec3(d.x * cs + d.z * sn, d.y, -d.x * sn + d.z * cs);
+    else d = vec3(d.x * cs - d.y * sn, d.x * sn + d.y * cs, d.z);
+  }
+  return quarter(d + vec3(b.pivot[0], b.pivot[1], b.pivot[2]), b.fq);
 }
 u8 rotOnly(u8 only, int f) {
   if (!f || only == 63) return only;
@@ -456,8 +497,23 @@ u8 faceSeat(const World& w, vec3 point, bool aimed, int sx, int sy, int sz, int 
   if (!aimed) return 0xFF;                              // a broken face we did not aim at would float in the middle
   int oct = aimedOctant(point, sx, sy, sz, nx, ny, nz);
   int hx = (oct >> 2) & 1, hy = (oct >> 1) & 1, hz = oct & 1;
-  if (!octPresent(cv, hx, hy, hz)) return 0xFF;
-  return packSeat(oct);
+  if (octPresent(cv, hx, hy, hz)) return packSeat(oct);
+  // the crosshair landed just off the stone (a face split on an octant boundary). Take the corner
+  // that is still there when it is the one under the click, and refuse a click in the open part.
+  const float fx = clampv(point.x - (float)sx - (float)nx * 0.001f, 0.f, 0.999f);
+  const float fy = clampv(point.y - (float)sy - (float)ny * 0.001f, 0.f, 0.999f);
+  const float fz = clampv(point.z - (float)sz - (float)nz * 0.001f, 0.f, 0.999f);
+  int best = -1; float bestD = 0.36f;
+  for (int o = 0; o < 8; o++) {
+    int x = (o >> 2) & 1, y = (o >> 1) & 1, z = o & 1;
+    if (!octPresent(cv, x, y, z)) continue;
+    float d = std::fabs(fx - (x ? 0.75f : 0.25f));
+    d = std::max(d, std::fabs(fy - (y ? 0.75f : 0.25f)));
+    d = std::max(d, std::fabs(fz - (z ? 0.75f : 0.25f)));
+    if (d < bestD) { bestD = d; best = o; }
+  }
+  if (best < 0) return 0xFF;
+  return packSeat(best);
 }
 
 u8 inheritColumn(const World& w, int x, int y, int z, u8 seat) {
@@ -974,10 +1030,10 @@ bool shapeBoxes(BlockId id, u8 meta, const ShapeNb& nb, int purpose, std::vector
     const std::vector<ShapeBox>* boxes = modelShape(hangingLantern(id, meta) && T.modelHang >= 0 ? T.modelHang : T.model);
     if (purpose == ShapePurpose::Collide) {
       if (!def.solid) return false;
-      for (auto& x : *boxes) if (!x.nocol) pushRot(x, f);
+      for (auto& x : *boxes) if (!x.nocol && !shapeBoxTurned(x)) pushRot(x, f);
       return true;
     }
-    for (auto& x : *boxes) pushRot(x, f);
+    for (auto& x : *boxes) if (purpose == ShapePurpose::Draw || !shapeBoxTurned(x)) pushRot(x, f);   // (turned ones are drawn only)
     return true;
   }
   if (purpose == ShapePurpose::Select) {
@@ -1103,7 +1159,29 @@ float torchSetBack(u8 m, const ShapeNb& nb) {
   if (m < 1 || m > 4) return 0;
   int wx = m == 1 ? 1 : m == 2 ? -1 : 0, wz = m == 3 ? 1 : m == 4 ? -1 : 0;
   static const int side[4] = {3, 1, 0, 2};
-  return slabGap(nb.id(-wx, 0, -wz), nb.meta(-wx, 0, -wz), side[m - 1], nb.carve(-wx, 0, -wz)) ? 0.5f : 0.f;
+  const BlockId id = nb.id(-wx, 0, -wz);
+  const u8 meta = nb.meta(-wx, 0, -wz);
+  const u8 carve = nb.carve(-wx, 0, -wz);
+  if (slabGap(id, meta, side[m - 1], carve)) return 0.5f;
+  // a post stands in from the cell face. A rail only runs toward a neighbour, so the side you can
+  // put a torch on is the post itself.
+  const int sk = reg().tShape[id];
+  if (sk == ShapeKind::Fence) return 6.f / 16.f;
+  if (sk == ShapeKind::Wall) return 4.f / 16.f;
+  if (sk == ShapeKind::Pane) return 7.f / 16.f;
+  // a corner seat on a column whose near half is carved: the stone is half a block in
+  if (u8 seat = nb.carve(0, 0, 0); seatMark(seat)) {
+    const int o = seat & 7;
+    const int hx = (o >> 2) & 1, hy = (o >> 1) & 1, hz = o & 1;
+    auto bit = [](int x, int y, int z) { return 1 << ((x << 2) | (y << 1) | z); };
+    int near = -1, far = -1;
+    if (m == 1 && hx == 0) { near = bit(1, hy, hz); far = bit(0, hy, hz); }
+    else if (m == 2 && hx == 1) { near = bit(0, hy, hz); far = bit(1, hy, hz); }
+    else if (m == 3 && hz == 0) { near = bit(hx, hy, 1); far = bit(hx, hy, 0); }
+    else if (m == 4 && hz == 1) { near = bit(hx, hy, 0); far = bit(hx, hy, 1); }
+    if (near >= 0 && (carve & near) && !(carve & far)) return 0.5f;
+  }
+  return 0;
 }
 
 bool blockShapeBoxes(const World& w, int x, int y, int z, int purpose, std::vector<BoxF>& out) {
@@ -1119,9 +1197,13 @@ bool blockShapeBoxes(const World& w, int x, int y, int z, int purpose, std::vect
   if (!sh.micro) restShift(id, nb, rx, ry, rz);
   float sink = sh.micro ? sh.y : (float)ry;
   vec3 off(sh.micro ? sh.x : (float)rx, 0, sh.micro ? sh.z : (float)rz);
-  if (!sh.micro && reg().tRender[id] == (u8)Render::Torch) {
+  if (reg().tRender[id] == (u8)Render::Torch) {
     int m = meta & 7; float back = torchSetBack((u8)m, nb);
-    if (back > 0) off = vec3(m == 1 ? -8 : m == 2 ? 8 : 0, 0, m == 3 ? -8 : m == 4 ? 8 : 0);
+    if (m && back > 0) {
+      const float px = back * 16.f;
+      const vec3 step(m == 1 ? -px : m == 2 ? px : 0, 0, m == 3 ? -px : m == 4 ? px : 0);
+      if (sh.micro) off += step; else off = step;
+    }
   }
   bool stretch = sh.micro && sh.hang && sh.hy == 1;
   vec3 base(x, y, z);

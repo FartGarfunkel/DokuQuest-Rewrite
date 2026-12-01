@@ -18,6 +18,7 @@ namespace dq {
 
 class Level;
 class Creature;
+struct RigModel;
 
 // One drawable part at the moment of death. m: part space -> model space (relative to the ragdoll's origin, block
 // units, any scale included); lo/hi: the part's box in part space. Parents come before children. simulate = false:
@@ -68,7 +69,7 @@ private:
 
 // Creatures: which die limp, and their ragdoll from their pose right now.
 bool creatureRagdolls(const Creature& m);
-bool ragdollFromCreature(Creature& m, Ragdoll& out);
+bool ragdollFromCreature(Creature& m, Ragdoll& out, const RigModel* rig = nullptr);   // rig: the rig it is drawn on (null: its model's)
 
 // The client's set of creature ragdolls (cosmetic): a creature that has just died near `focus` gets one, at most `cap`
 // at a time (the oldest go first); each lies there `life` seconds and fades over the last `fade`.
@@ -76,8 +77,12 @@ struct CreatureRagdoll {
   u32 id = 0; int realm = 0; std::string type, model; Ragdoll rd; float t = 0;
   std::vector<u8> shown;                       // which parts were showing (wool, antlers...)
   std::string drawKey; vec4 tint{0}, wool{0};  // filled in by the drawer (onNew) while the creature is still there
+  std::string armour[4];                       // ... and what it wore (0 helmet .. 3 boots)
   bool glows = false;
+  bool baby = false;                           // drawn in a baby's proportions (render: CreaturePartMesh::localFor)
 };
+// a creature's ragdoll's own fields from it: its type, model, which parts showed, whether a baby
+void creatureRagdollFields(CreatureRagdoll& r, const Creature& c);
 class RagdollSet {
 public:
   int cap = 8; float life = 14, fade = 2.5f, range = 64;
@@ -86,6 +91,7 @@ public:
   const CreatureRagdoll* find(u32 id) const { for (auto& r : list) if (r.id == id) return &r; return nullptr; }
   void clear() { list.clear(); seen.clear(); }
   std::function<void(CreatureRagdoll&, Creature&)> onNew;
+  std::function<const RigModel*(const std::string& model)> rigFor;   // the rig a model is drawn on (the drawer's look); null: rigModel
 private:
   std::unordered_map<u32, float> seen;   // ids already given a body (an entity lingers after death; never twice)
 };

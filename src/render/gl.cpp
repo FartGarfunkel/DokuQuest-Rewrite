@@ -30,6 +30,11 @@ void setShaderPack(const std::string& name) {
   DQ_LOG("shader pack '%s': replaces %s", name.c_str(), files.empty() ? "nothing (no .glsl files)" : files.c_str());
 }
 const std::string& shaderPack() { return g_shaderPack; }
+bool shaderPackLacks(const std::string& file, const std::string& needle) {
+  if (g_shaderPack.empty()) return false;
+  const auto src = readFile(userDir() / "shaderpacks" / g_shaderPack / file);
+  return src && src->find(needle) == std::string::npos;
+}
 std::vector<std::string> listShaderPacks() {
   std::vector<std::string> out;
   std::error_code ec;
@@ -275,7 +280,7 @@ GLuint buildProgram(const std::string& vs, const std::string& fsrc, const std::s
   return p;
 }
 
-Shader::~Shader() { liveShaders().erase(this); if (prog) glDeleteProgram(prog); }
+Shader::~Shader() { liveShaders().erase(this); if (prog && !gfx.gone) glDeleteProgram(prog); }
 bool Shader::load(const std::string& vs, const std::string& fs, const std::vector<std::string>& defines) {
   vsf = vs; fsf = fs; defs = defines;
   liveShaders().insert(this);
@@ -327,9 +332,11 @@ GLuint quadIndexBuffer(size_t quads) {
 
 Mesh::~Mesh() { release(); }
 void Mesh::release() {
-  if (vao) glDeleteVertexArrays(1, &vao);
-  if (vbo) glDeleteBuffers(1, &vbo);
-  if (ibo && !sharedIbo) glDeleteBuffers(1, &ibo);
+  if (!gfx.gone) {   // (after quit the context took them with it)
+    if (vao) glDeleteVertexArrays(1, &vao);
+    if (vbo) glDeleteBuffers(1, &vbo);
+    if (ibo && !sharedIbo) glDeleteBuffers(1, &ibo);
+  }
   vao = vbo = ibo = 0; count = 0;
 }
 void Mesh::setup(GLsizei stride, const std::vector<VertexAttrib>& attribs) { stride_ = stride; attrs = attribs; }

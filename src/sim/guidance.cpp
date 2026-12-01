@@ -1,4 +1,5 @@
 // sim/guidance.cpp — the journal's "What next" and the first-time hints (sim/guidance.h).
+#include "sim/progression.h"
 #include "sim/guidance.h"
 #include "sim/rpg.h"
 #include "sim/skills.h"
@@ -18,7 +19,7 @@ int treeLeft(const Player& p) { return skillTrees().empty() ? 0 : std::max(0, tr
 int pathLeft(const Player& p) { return onAnyPath(p) ? std::max(0, pathPoints(p) - pathSpent(p)) : 0; }
 bool pathReady(const Player& p) { return !onAnyPath(p) && pathPoints(p) > 0; }
 bool anyRep(const Player& p) { for (auto& [k, v] : sub(p.stats, "vrep").items()) if (v.is_number() && v.get<double>() != 0) return true; return false; }
-bool anyPerk(const Player& p) { for (auto& s : magicData().skills) if (skillLv(p, s.key) >= 30) return true; return false; }
+bool anyPerk(const Player& p) { for (auto& s : magicData().skills) if (skillLv(p, s.key) >= prog::PERK_EARLY) return true; return false; }
 std::string plural(int n, const std::string& one, const std::string& many) { return std::to_string(n) + " " + (n == 1 ? one : many); }
 }
 
@@ -29,7 +30,7 @@ const char* hintText(const std::string& k) {
   if (k == "path") return "Tip: you're ready to walk a path. Ask a village guard (Knight), fletcher (Ranger) or librarian (Mage) to teach you; each step on it brings talent points to spend with them.";
   if (k == "rep") return "Tip: villages remember you. Jobs, trade and defending them raise your standing; Friends, the Trusted and the Honoured see more in the shops, and the best of them pay less. Harm a village and it falls.";
   if (k == "board") return "Tip: the quest board holds the day's bounties and supply runs. Take one (click, or A), do it, then come back here or to the villager for coins, experience and standing. New notes go up each day.";
-  if (k == "perk") return "Tip: your first perk! Every skill earns one at levels 30, 60 and 90. Your skills book (K, or LB / RB in the menus) lists them all.";
+  if (k == "perk") return "Tip: your first perk! Every skill earns one at levels 15, 30, 45, 60 and 90, and every tenth level of a skill is a talent point. Your skills book (K, or LB / RB in the menus) lists them all.";
   if (k == "tame") return "Tip: a companion! It follows you and joins your stable (H, or a whistle). With an empty hand, sneak and use it to carry it; a War Horn calls all of yours to you.";
   return "";
 }

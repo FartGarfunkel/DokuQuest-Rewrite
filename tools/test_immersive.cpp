@@ -13,6 +13,7 @@
 #include "sim/knapping.h"
 #include "sim/crafting.h"
 #include "sim/worldsys.h"
+#include "sim/furnace_grid.h"
 #include "sim/hands.h"
 #include "sim/brewing.h"
 #include "sim/chest_work.h"
@@ -226,29 +227,64 @@ int main(int argc, char** argv) {
     printf("  (flint: %d)\n", flint);
   }
 
+  const double FT = SMELT_TIME / furnaceSpeed("furnace");   // (the furnace's time a piece: slower than the blast furnace's)
   printf("[a furnace's front shows the cooking: its stages reach the players]\n");
   {
     json e = {{"type", "furnace"}, {"items", json::array({ItemStack("beef", 2).toJson(), ItemStack("coal", 4).toJson(), nullptr})}};
     check(tickFurnace(e, 0.1, "furnace"), "lighting it is sent");
     int sent = 0; double t = 0.1;
-    while (t < SMELT_TIME * 0.9) { const bool ch = tickFurnace(e, 0.25, "furnace"); t += 0.25; if (ch) sent++; }
+    while (t < FT * 0.9) { const bool ch = tickFurnace(e, 0.25, "furnace"); t += 0.25; if (ch) sent++; }
     check(sent == 2, "browning: two updates before it's done (ore glows, food turns cooked), got " + std::to_string(sent));
-    check(e.value("cook", 0.0) > SMELT_TIME * 0.55, "the cooking time is in the record");
+    check(e.value("cook", 0.0) > SMELT_TIME * 0.55, "the cooking time is in the record");   // (how far along, in a piece's SMELT_TIME)
     check(smeltResult("beef", "smoker") == "cooked_beef", "beef smokes into cooked beef (what the smoker shows it turning into)");
+    check(furnaceSpeed("blast") == 2 * furnaceSpeed("furnace") && furnaceSpeed("smoker") == 2 * furnaceSpeed("blast"), "the blast furnace cooks twice as fast as the furnace (the smoker faster still)");
   }
 
-  printf("[a hands-on furnace cooks on four spots at once]\n");
+  printf("[a hands-on furnace cooks on its grid: each piece in its own cell, made into what it makes where it lay]\n");
   {
+    // an older save's four spots: beef dealt in from slot 0, a porkchop laid by hand on spot 3
     json e = {{"type", "furnace"}, {"items", json::array({ItemStack("beef", 2).toJson(), ItemStack("coal", 4).toJson(), nullptr,
                                                           ItemStack("porkchop", 1).toJson(), nullptr, nullptr, nullptr, nullptr, nullptr})}};
-    double t = 0; while (t < SMELT_TIME * 1.05) { tickFurnace(e, 0.25, "furnace"); t += 0.25; }
-    std::vector<ItemStack> out; for (int k : {2, 6, 7, 8}) out.push_back(ItemStack::fromJson(e["items"][k]));
-    bool beef = false, pork = false; for (auto& o : out) { beef |= o.id == "cooked_beef"; pork |= o.id == "cooked_porkchop"; }
-    check(beef && pork, "beef and pork cooked side by side in one smelting time");
-    check(ItemStack::fromJson(e["items"][0]).n == 1 && ItemStack::fromJson(e["items"][3]).empty(), "one of each taken from its spot");
+    double t = 0; while (t < FT * 1.05) { tickFurnace(e, 0.25, "furnace"); t += 0.25; }
+    const ItemStack out = ItemStack::fromJson(e["items"][2]);
+    int pork = -1; for (int k = 0; k < furnaceGridSize("furnace"); k++) if (furnaceCellItem(e, k).id == "cooked_porkchop" && furnaceCellDone(e, k)) pork = k;
+    check(out.id == "cooked_beef" && out.n == 2, "an older save's furnace: both beef dealt into the grid, cooked together, on out at slot 2 (" + out.id + " x" + std::to_string(out.n) + ")");
+    check(pork >= 0, "the porkchop laid by hand is cooked where it lay, left in its cell");
+    check(e["items"].size() == 3 && ItemStack::fromJson(e["items"][0]).empty(), "its old spots folded into the grid, the classic three left");
+    // laid by hand: three iron ore heat on the shelf and turn to ingots there
+    json f = {{"type", "furnace"}, {"items", json::array({nullptr, ItemStack("coal", 4).toJson(), nullptr})}};
+    furnaceGridEnsure(f, "furnace");
+    ItemStack ore("iron_ore", 3);
+    int laid = 0; while (furnaceCellPut(f, "furnace", -1, ore, vec3(8, 9, 3))) laid++;
+    check(laid == 3 && ore.empty(), "three ore laid, one to a cell");
+    t = 0; while (t < FT * 0.5) { tickFurnace(f, 0.25, "furnace"); t += 0.25; }
+    const float mid = furnaceCellHeat(f, 0);
+    check(mid > 0.3f && mid < 0.7f && furnaceCellItem(f, 0).id == "iron_ore", "half way: still ore, half hot (" + std::to_string(mid) + ")");
+    while (t < FT * 1.05) { tickFurnace(f, 0.25, "furnace"); t += 0.25; }
+    int ingots = 0; for (int k = 0; k < furnaceGridSize("furnace"); k++) ingots += furnaceCellDone(f, k) && furnaceCellItem(f, k).id == "iron_ingot";
+    check(ingots == 3 && ItemStack::fromJson(f["items"][2]).empty(), "three ingots where the ore lay, slot 2 untouched");
+    const ItemStack back = furnaceCellTake(f, 0);
+    check(back.id == "iron_ingot" && furnaceCellItem(f, 0).empty(), "an ingot taken back from its cell");
+    // the fire out: what's half done cools off
+    json g = {{"type", "furnace"}, {"items", json::array({nullptr, ItemStack("stick", 1).toJson(), nullptr})}};
+    ItemStack two("iron_ore", 2); furnaceCellPut(g, "furnace", -1, two); furnaceCellPut(g, "furnace", -1, two);
+    tickFurnace(g, 0.25, "furnace");
+    for (int i = 0; i < 100 && g.value("burn", 0.0) > 0; i++) tickFurnace(g, 0.25, "furnace");
+    auto hottest = [&] { float h = 0; for (int k = 0; k < furnaceGridSize("furnace"); k++) h = std::max(h, furnaceCellHeat(g, k)); return h; };
+    const float warm = hottest();
+    t = 0; while (t < FT) { tickFurnace(g, 0.25, "furnace"); t += 0.25; }
+    check(warm > 0 && warm < 1 && hottest() < warm, "a stick burns out part way through two ore: they cool off (" + std::to_string(warm) + " -> " + std::to_string(hottest()) + ")");
+    // the smoker takes food only; a hopper's ore comes in at slot 0 and goes on out at slot 2
+    json sm = {{"type", "furnace"}, {"items", json::array({nullptr, nullptr, nullptr})}};
+    ItemStack o1("iron_ore", 1);
+    check(!furnaceCellPut(sm, "smoker", -1, o1) && o1.n == 1, "the smoker won't take ore");
+    json hp = {{"type", "furnace"}, {"grid", json::array()}, {"items", json::array({ItemStack("copper_ore", 8).toJson(), ItemStack("coal", 8).toJson(), nullptr})}};
+    t = 0; while (t < FT * 2.1) { tickFurnace(hp, 0.25, "furnace"); t += 0.25; }
+    const ItemStack co = ItemStack::fromJson(hp["items"][2]);
+    check(co.id == "copper_ingot" && co.n == 8 && ItemStack::fromJson(hp["items"][0]).empty(), "eight copper ore from slot 0: six cells, then two more, all out at slot 2 (" + std::to_string(co.n) + ")");
     json c = {{"type", "furnace"}, {"items", json::array({ItemStack("beef", 1).toJson(), ItemStack("coal", 4).toJson(), nullptr})}};
-    t = 0; while (t < SMELT_TIME * 1.05) { tickFurnace(c, 0.25, "furnace"); t += 0.25; }
-    check(c["items"].size() == 3 && ItemStack::fromJson(c["items"][2]).id == "cooked_beef", "a classic furnace keeps its three slots and cooks as ever");
+    t = 0; while (t < FT * 1.05) { tickFurnace(c, 0.25, "furnace"); t += 0.25; }
+    check(c["items"].size() == 3 && !c.contains("grid") && ItemStack::fromJson(c["items"][2]).id == "cooked_beef", "a classic furnace keeps its three slots and cooks as ever");
   }
 
   printf("[the hands-on grindstone: a worn piece held to the wheel]\n");
@@ -321,12 +357,21 @@ int main(int argc, char** argv) {
       int apples = 0; for (auto& q : im.P->inv) if (q.id == "apple") apples += q.n;
       check(left == 0 && apples == 16, "take all: the chest empty, everything in your bag");
     }
-    std::vector<std::pair<vec3, vec3>> ol;
-    check(handsChestOutline(w, at, ol) && ol.size() == 2 && ol[1].second.y > at.y + 1.3f, "open, its outline takes in the lid standing up over it");
+    std::vector<std::pair<vec3, vec3>> ol; mat4 olFrame;
+    check(handsChestOutline(w, at, ol, olFrame) && ol.size() == 2 && (olFrame * vec4(ol[1].second, 1)).y > at.y + 1.3f, "open, its outline takes in the lid standing up over it");
   }
 
+  if (!DOUBLE_CHESTS) {   // (large chests are off for now: sim/chest_work.h)
+    printf("[two chests side by side stay two chests]\n");
+    World& w = im.lv->world();
+    ivec3 A(4, im.Y + 1, 18), B(5, im.Y + 1, 18), hs[2];
+    int most = 0;
+    for (u8 m = 0; m < 4; m++) { w.setBlock(A.x, A.y, A.z, reg().blockId("chest"), m); w.setBlock(B.x, B.y, B.z, reg().blockId("chest"), m); most = std::max(most, chestHalves(w, A, hs)); }
+    check(most == 1, "however they face, each is a chest on its own");
+    const ChestLayout LA = handsChestLayout(w, A), LB = handsChestLayout(w, B);
+    check(LA.slots == 27 && LB.slots == 27 && LA.sheet && LB.sheet && LA.buttons && LB.buttons, "each its own 27, its own sheet and buttons");
+  } else {
   printf("[a large chest: each half worked as the hands-on chest, its own 27]\n");
-  {
     World& w = im.lv->world();
     ivec3 A(4, im.Y + 1, 18), B(5, im.Y + 1, 18), hs[2];
     int n = 0;
@@ -422,12 +467,12 @@ int main(int argc, char** argv) {
     const vec3 btn = vec3(at) + handsFromNorth(f, handsBarrelButton(w, at, 1));
     check(btn.x > at.x + 0.5f && btn.y > at.y + 1.f, "its buttons are up on the top, on the far side (" + std::to_string(btn.x - at.x) + ", " + std::to_string(btn.y - at.y) + ")");
     check(handsBarrelAim(w, at, eye, glm::normalize(btn - eye)).what == HandsChestAim::Swap, "aimed at the upper button: the next layer");
-    const vec3 topMid = vec3(at) + handsFromNorth(f, handsBarrelLidPoint(w, at, vec3(8, 10.8f, 2)));
+    const vec3 topMid = vec3(at) + handsFromNorth(f, handsBarrelLidPoint(w, at, vec3(8, 10.8f, 10.2f)));   // (the round board's back, clear of its buttons: sim/hands.h barrelButtonAt)
     check(handsBarrelAim(w, at, eye, glm::normalize(topMid - eye)).what == HandsChestAim::Lid, "aimed at the raised top: it shuts");
     check(handsBarrelAim(w, at, eye, glm::normalize(vec3(at) + vec3(0.5f, 0.3f, 0.5f) - eye)).what < HandsChestAim::Tray, "aimed at its side: not the tray (it can be broken)");
     check(handsBarrelAim(w, at, eye, glm::normalize(vec3(at) + vec3(0.5f, 0.75f, 0.5f) - eye)).what == HandsChestAim::Tray, "aimed into it: the tray");
-    // a little off the button's middle (2.5 sixteenths up; the chest-sized box reached 1.6): still the button (they're drawn big enough to find)
-    check(handsBarrelAim(w, at, eye, glm::normalize(btn + vec3(0, 2.5f / 16, 0) - eye)).what == HandsChestAim::Swap, "a little off the button: still the button");
+    // a little off the button's middle (1.2 sixteenths up): still the button (its box a little bigger than it's drawn)
+    check(handsBarrelAim(w, at, eye, glm::normalize(btn + vec3(0, 1.2f / 16, 0) - eye)).what == HandsChestAim::Swap, "a little off the button: still the button");
     // loot rolled anywhere in its 27 slots: opened, it lies on the first layer
     const ivec3 b2(14, im.Y + 1, 12);
     w.setBlock(b2.x, b2.y, b2.z, reg().blockId("barrel"));

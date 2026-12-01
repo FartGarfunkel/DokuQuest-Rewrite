@@ -2,7 +2,10 @@
 // (the schools: half a percent a level, a sixth less mana from 50; the Mage path), rpg.js (Thrift, Archmage) and
 // spellcraft.js castNew (thirteen more, bare-handed casting, per-spell cooldowns). Numbers are the original's;
 // so are its quirks (Arcane Might counts twice for the newer spells, Archmage's free cast earns no school xp).
+#include "sim/gear_model.h"
 #include "sim/spell_items.h"
+#include "sim/progression.h"
+#include "sim/balance.h"
 #include "sim/magic.h"
 #include "sim/blockfx.h"
 #include "sim/skilltree.h"
@@ -61,7 +64,7 @@ static void castFx(Level& lv, Player& p, const SpellDef& S, CastCtx& c, const st
 static void schoolXp(Level& lv, Player& p, const std::string& sc, double xp, int before) {
   json& S = p.stats["schools"];
   if (!S.is_object()) S = json::object();
-  S[sc] = S.value(sc, 0.0) + xp;
+  S[sc] = S.value(sc, 0.0) + xp * (hasPerk(p, "magic", prog::PERK_MID) ? bal::PERK_ATTUNED : 1.f);   // (Attuned)
   int after = schoolLv(p, sc);
   if (after > before) {
     std::string n = magicData().schoolName(sc);
@@ -105,7 +108,8 @@ bool castSpellKey(Level& lv, Player& p, const std::string& k) {
   }
   bool cr = p.creative();
   const int erank = effectiveSpellRank(p, k);   // (yours, or the off-hand book's when it's written higher)
-  const float rankP = (1 + 0.05f * (erank - 1)) * HM.power, cost = S->mana * HM.mana * (1 - 0.03f * (erank - 1));
+  // its price: the hand's share and its rank, then what your armour, your attunement to its school and the trees make of it (sim/gear_model.h)
+  const float rankP = (1 + 0.05f * (erank - 1)) * HM.power, cost = spellManaCost(p, k, HM.mana, erank);
   if (m.mana < cost && !cr) { toast(lv, p, "Not enough mana", "warn"); ui(lv, p, "spell_fizzle"); m.castCd = 0.4f; return true; }
   // a long cast (the cast types): from one hand's plain cast it winds up first; the magic system's tick casts it when
   // the time is up (sim/magic.cpp tickPlayer), with what it was begun with (staff or bare hands)
@@ -120,7 +124,7 @@ bool castSpellKey(Level& lv, Player& p, const std::string& k) {
   ItemStack& held = p.held();
   json st = staff ? *staff : json{{"power", 0.7}};
   int arcane = enchLv(held, "arcane");
-  float stPower = st.value("power", 1.f) * (staff ? 1 + 0.15f * arcane : 1.f);   // enchanting.js: heldStaff with Arcane Might
+  float stPower = st.value("power", 1.f) * (staff ? 1 + 0.15f * arcane : 1.f) * (staff ? handlingStaffFactor(p, held) : 1.f);   // (a staff past your Magic: sim/gear_model.h)   // enchanting.js: heldStaff with Arcane Might
   std::string sc = S->school;
   int slv = schoolLv(p, sc), lvl = skillLv(p, "magic");
   float skill = 1 + (lvl - 1) / 98.f * 0.6f, school = 1 + (slv - 1) * 0.005f, robe = robeBoost(p, k);

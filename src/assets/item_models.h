@@ -68,6 +68,7 @@ void itemModelsUpdate();
 // The model key of a food being eaten (progress 0..1 through the bite): "eat<1..3>:<model>" (the eating frames)
 std::string eatModelKey(const std::string& model, float progress);
 void biteVoxelGrid(VoxelGrid& g, int n);   // n (1..3) round bites out of a picture model's top corner, the bitten edge paler
+void lumpVoxelGrid(VoxelGrid& g);          // a block's model rounded into a lump of ground ("lump:<block>": a Smooth world's held ground)
 
 bool isHandheld(const std::string& key);   // skins.js isHandheld: tools held by the handle, sticks, rods, staffs
 float itemSize(const std::string& key);    // sculpt.js itemSize: how big each thing is next to the others

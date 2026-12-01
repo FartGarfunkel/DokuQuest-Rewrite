@@ -100,7 +100,7 @@ std::string creativeTabOf(const std::string& key) {
         b.has("station") || b.has("machine") || (b.light > 0 && !b.solid) || k.find("sign") != std::string::npos || k.find("ladder") != std::string::npos ||
         k.find("banner") != std::string::npos || k == "crafting_table" || k == "anvil" || k == "enchanting_table" || k == "brewing_stand" || k == "cauldron" ||
         k == "loom" || k == "smithing_table" || k == "fletching_table" || k == "cartography_table" || k == "stonecutter" || k == "grindstone" || k == "lectern" ||
-        k == "composter" || k == "bell" || k == "beacon" || k == "jukebox" || k == "campfire" || k == "flower_pot" || k == "scaffolding") return "func";
+        k == "composter" || k == "bell" || k == "beacon" || k == "jukebox" || k == "campfire" || k == "cooking_grill" || k == "flower_pot" || k == "scaffolding") return "func";
     if (b.has("skylands")) return "sky";
     if (b.has("endLands")) return "end";
     static const std::regex NETHER("(^|_)(nether|netherrack|crimson|warped|soul|blackstone|magma|glowstone|shroomlight|ancient_debris|brimsand|brimthaw|ember|rubyglass|gloomstone|cinderite|nylium|wart)(_|$)");

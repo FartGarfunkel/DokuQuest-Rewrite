@@ -24,6 +24,8 @@ static const BoatType BOATS[] = {
   {"sailboat", "sailboat", 8, 1.f, false, {vec3(0.44f, 0.9f, 1.55f), vec3(-0.49f, 0.9f, 1.55f)}},
   {"ship", "sailing_ship", 14, 1.f, true, {vec3(0, 1.3f, 3.75f), vec3(0.9f, 1.35f, -1.4f)}},
   {"galleon", "galleon", 24, 1.6f, true, {vec3(0, 2.08f, 6.0f), vec3(1.44f, 2.16f, -2.24f)}},   // the bigger ship
+  // a land cart: two benches (the front one drives), shafts toward -Z. Not a boat.
+  {"carriage", "carriage", 6, 1.f, false, {vec3(0, 0.66f, -0.32f), vec3(0, 0.66f, 0.28f)}},
 };
 const BoatType& boatType(const std::string& k) { for (auto& b : BOATS) if (k == b.key) return b; return BOATS[0]; }
 float shipHalfAt(float lz, const ShipDims& D) { const float k = D.halfW / SHIP.halfW, run = 2.4f * k; return lz < D.bow + run ? D.halfW * clampv((lz - D.bow) / run, 0.15f, 1.f) : D.halfW; }
@@ -147,12 +149,15 @@ bool Boat::mount(Level& lv, Player& p) {
     return true;
   }
   bool loaded = pet || !cargo.is_null() || items.is_array();
-  if (loaded && riders[0]) { vehToast(lv, p, "The boat is full"); return false; }
+  if (loaded && riders[0]) { vehToast(lv, p, kind == "carriage" ? "The carriage is full" : "The boat is full"); return false; }
   int i = riders[0] ? (riders[1] || loaded ? -1 : 1) : 0;
-  if (i < 0) { vehToast(lv, p, "The boat is full"); return false; }
+  if (i < 0) { vehToast(lv, p, kind == "carriage" ? "The carriage is full" : "The boat is full"); return false; }
   riders[i] = p.id; p.riding = id; p.vel = vec3(0);
   st.yawSet = false; st.onBoat = 0;
-  vehToast(lv, p, i == 0 ? "W/S row \xC2\xB7 A/D steer \xC2\xB7 sneak to get out" : "Sneak to get out");
+  vehToast(lv, p, kind == "carriage" ? (i == 0 ? (data.is_object() && data.contains("hitch") ? "W drive the horse \xC2\xB7 A/D steer \xC2\xB7 S back \xC2\xB7 sneak to get out"
+                                                                                       : "No horse in the shafts: set the carriage down beside your tamed horse, or use a lead on it")
+                                              : "Sneak to get out")
+                                     : (i == 0 ? "W/S row \xC2\xB7 A/D steer \xC2\xB7 sneak to get out" : "Sneak to get out"));
   lv.fx->soundUi(p.id, "door_close");
   return true;
 }
@@ -170,14 +175,20 @@ void Boat::dismount(Level& lv, Player& p) {
     st.aboard = id; st.shipPose = vec4(pos, yaw);
     return;
   }
-  // getting out leaves you standing on it (boats2.js)
+  // getting out leaves you standing on it (boats2.js). A carriage sets you down beside it.
+  if (kind == "carriage") {
+    vec2 wp = toWorld(1.15f, 0);
+    p.pos = vec3(wp.x, pos.y, wp.y); p.vel = vec3(0); p.fallDist = 0;
+    st.onBoat = id; st.boatPose = vec4(pos, yaw);
+    return;
+  }
   vec3 s = seatPos(i);
   p.pos = vec3(s.x, pos.y + SMALL_BOAT.top * scale() + 0.01f, s.z); p.vel = vec3(0); p.fallDist = 0;
   st.onBoat = id; st.boatPose = vec4(pos, yaw);
 }
 bool Boat::use(Level& lv, Player& p, ItemStack* held) {
+  if (!p.riding && carriageLeadUse(lv, *this, p, held)) return true;   // (a carriage: its horse out of the shafts, or yours in)
   if (p.sneaking || p.riding) return false;
-  (void)held;
   mount(lv, p);
   return true;
 }
@@ -193,6 +204,7 @@ void Boat::hurt(Level& lv, Player* by, bool blast) {
 }
 void Boat::breakApart(Level& lv, bool) {
   if (removed) return;
+  if (kind == "carriage") carriageUnhitch(lv, *this);   // (its horse out of the shafts)
   VehicleSystem* vs = vehicleSystem(lv);
   for (auto& [pid, st] : vs->players) { if (st.aboard == id) st.aboard = 0; if (st.onBoat == id) st.onBoat = 0; }
   vec3 at = pos + vec3(0, 0.8f, 0);
@@ -216,7 +228,8 @@ bool Boat::pick(vec3 eye, vec3 dir, float& t) const {
   float c = std::cos(yaw), n = std::sin(yaw);
   vec3 ld(dir.x * c - dir.z * n, dir.y, dir.x * n + dir.z * c), lo(o.x, eye.y - pos.y, o.y);
   vec3 bmin, bmax;
-  if (hasDeck()) { const ShipDims D = dims(); bmin = vec3(-D.halfW - 0.2f, 0, D.bow - 0.45f); bmax = vec3(D.halfW + 0.2f, D.deck + 1.6f, D.stern + 0.4f); }
+  if (kind == "carriage") { bmin = vec3(-0.95f, 0, -2.3f); bmax = vec3(0.95f, 1.15f, 1.05f); }
+  else if (hasDeck()) { const ShipDims D = dims(); bmin = vec3(-D.halfW - 0.2f, 0, D.bow - 0.45f); bmax = vec3(D.halfW + 0.2f, D.deck + 1.6f, D.stern + 0.4f); }
   else { float sc = scale(); bmin = vec3(-0.72f, 0, SMALL_BOAT.bow - 0.05f) * sc; bmax = vec3(0.72f, 0.62f, SMALL_BOAT.stern + 0.07f) * sc; }
   float t0 = 0, t1 = 1e9f;
   for (int a = 0; a < 3; a++) {
@@ -274,6 +287,7 @@ void Boat::tick(Level& lv, double dtd) {
   World& w = lv.world(realm);
   const BoatType& BT = T();
   if (kind == "sailboat") { this->w = 1.45f; h = 1.05f; }
+  else if (kind == "carriage") { this->w = 0.9f; h = 1.2f; }
   else if (BT.ship) { this->w = 1.3f * BT.scale; h = 1.6f * BT.scale; heel *= BT.scale > 1 ? 0.45f : 0.6f; }
   else if (BT.scale != 1 && !scaled) { scaled = true; this->w = 0.65f * BT.scale; }
   // (lilypads.js) a hull pushes through lily pads, breaking them off
@@ -292,44 +306,53 @@ void Boat::tick(Level& lv, double dtd) {
   bob += dt;
   float surf = waterSurface(w);
   bool floating = !std::isnan(surf) && pos.y < surf + 0.3f;
-  // the helmsman's controls
-  bool helm = riders[0] != 0;
-  float steer = helm ? -inp.mx : 0;
-  turn += (steer * (floating ? 1.6f : 0.6f) - turn) * std::min(1.f, dt * 4);
-  yaw += turn * dt * (0.4f + std::min(1.f, std::fabs(speed) / 3));
-  float target = 0;
-  if (kind == "rowboat" || kind == "lava_rowboat") {   // rowed; the sailboat and the ship sail
-    if (helm) target = inp.mz < -0.3f ? 4.6f : inp.mz > 0.3f ? -2.f : 0.f;
-    if (!floating) target *= 0.15f;
+  if (kind == "carriage") {
+    // on the ground, pulled by its horse (sim/carriage.cpp): the driver drives the horse, the ropes and the shafts move it,
+    // and it stays on the road even where the road runs into the shallows
+    carriageStep(lv, *this, dt);   // (hitched: it stands still here; the horse's step pulls it, carriageFollow)
+    if (!data.is_object() || !data.contains("hitchId")) wheel += speed * dt / 0.38f;
+    vel.y = std::max(-30.f, vel.y - 22 * dt);
+    moveVehicle(lv, *this, dt, &hitWall);
   } else {
-    if (helm) sail = clampv(sail + (inp.mz < -0.3f ? 0.7f : inp.mz > 0.3f ? -0.7f : 0.f) * dt, 0.f, 1.f);
-    Wind& wind = windOf(lv);
-    float hx = -std::sin(yaw), hz = -std::cos(yaw), wx = -std::sin(wind.dir), wz = -std::cos(wind.dir);   // where the wind blows to
-    float th = std::acos(clampv(hx * wx + hz * wz, -1.f, 1.f));                                         // 0 = wind straight behind
-    const float P = PI;
-    eff = th < P / 2 ? lerpf(0.72f, 1, th / (P / 2)) : th < 0.78f * P ? lerpf(1, 0.42f, (th - P / 2) / (0.28f * P)) : std::max(0.f, lerpf(0.42f, 0, (th - 0.78f * P) / (0.1f * P)));
-    target = floating ? sail * wind.strength * eff * (kind == "galleon" ? 11.5f : 10) : 0;   // the galleon's two sails carry it a little faster
-    // the boom swings out to leeward, more the further off the wind
-    float cr = hx * wz - hz * wx, side = cr > 0 ? 1.f : cr < 0 ? -1.f : 1.f;
-    float wantBoom = side * clampv((P - th) * 0.55f, 0.12f, 1.35f);
-    boom += (wantBoom - boom) * std::min(1.f, dt * 2);
-    float wantHeel = floating ? -side * sail * eff * wind.strength * 0.18f * clampv(th / (P / 2), 0.f, 1.f) * (th < P / 2 ? 1 : 1.3f) : 0;
-    heel += (wantHeel - heel) * std::min(1.f, dt * 1.5f);
+    bool helm = riders[0] != 0;
+    float steer = helm ? -inp.mx : 0;
+    const float steerK = floating ? 1.6f : 0.6f;
+    turn += (steer * steerK - turn) * std::min(1.f, dt * 4);
+    yaw += turn * dt * (0.4f + std::min(1.f, std::fabs(speed) / 3));
+    float target = 0;
+    if (kind == "rowboat" || kind == "lava_rowboat") {   // rowed; the sailboat and the ship sail
+      if (helm) target = inp.mz < -0.3f ? 4.6f : inp.mz > 0.3f ? -2.f : 0.f;
+      if (!floating) target *= 0.15f;
+    } else {
+      if (helm) sail = clampv(sail + (inp.mz < -0.3f ? 0.7f : inp.mz > 0.3f ? -0.7f : 0.f) * dt, 0.f, 1.f);
+      Wind& wind = windOf(lv);
+      float hx = -std::sin(yaw), hz = -std::cos(yaw), wx = -std::sin(wind.dir), wz = -std::cos(wind.dir);   // where the wind blows to
+      float th = std::acos(clampv(hx * wx + hz * wz, -1.f, 1.f));                                         // 0 = wind straight behind
+      const float P = PI;
+      eff = th < P / 2 ? lerpf(0.72f, 1, th / (P / 2)) : th < 0.78f * P ? lerpf(1, 0.42f, (th - P / 2) / (0.28f * P)) : std::max(0.f, lerpf(0.42f, 0, (th - 0.78f * P) / (0.1f * P)));
+      target = floating ? sail * wind.strength * eff * (kind == "galleon" ? 11.5f : 10) : 0;   // the galleon's two sails carry it a little faster
+      // the boom swings out to leeward, more the further off the wind
+      float cr = hx * wz - hz * wx, side = cr > 0 ? 1.f : cr < 0 ? -1.f : 1.f;
+      float wantBoom = side * clampv((P - th) * 0.55f, 0.12f, 1.35f);
+      boom += (wantBoom - boom) * std::min(1.f, dt * 2);
+      float wantHeel = floating ? -side * sail * eff * wind.strength * 0.18f * clampv(th / (P / 2), 0.f, 1.f) * (th < P / 2 ? 1 : 1.3f) : 0;
+      heel += (wantHeel - heel) * std::min(1.f, dt * 1.5f);
+    }
+    float accel = target > speed ? 1.2f : 2.2f;
+    speed += (target - speed) * std::min(1.f, dt * accel);
+    if (!floating && std::fabs(speed) > 0.5f) speed *= std::max(0.f, 1 - dt * 4);
+    vel.x = -std::sin(yaw) * speed; vel.z = -std::cos(yaw) * speed;
+    // float
+    if (!std::isnan(surf) && pos.y < surf + 0.4f) {
+      // the sailboat's floor is at local y 0. Sitting deeper than that puts the river in the hold.
+      float sit = kind == "sailboat" ? -0.05f : 0.32f;
+      float want = surf - sit + std::sin(bob * 1.7f) * 0.03f;
+      vel.y += (want - pos.y) * 18 * dt;
+      vel.y *= std::max(0.f, 1 - dt * 5);
+    } else vel.y = std::max(-30.f, vel.y - 22 * dt);
+    moveVehicle(lv, *this, dt, &hitWall);
+    if (hitWall) speed *= 0.4f;
   }
-  float accel = target > speed ? 1.2f : 2.2f;
-  speed += (target - speed) * std::min(1.f, dt * accel);
-  if (!floating && std::fabs(speed) > 0.5f) speed *= std::max(0.f, 1 - dt * 4);
-  vel.x = -std::sin(yaw) * speed; vel.z = -std::cos(yaw) * speed;
-  // float
-  if (!std::isnan(surf) && pos.y < surf + 0.4f) {
-    // the sailboat's floor is at local y 0. Sitting deeper than that puts the river in the hold.
-    float sit = kind == "sailboat" ? -0.05f : 0.32f;
-    float want = surf - sit + std::sin(bob * 1.7f) * 0.03f;
-    vel.y += (want - pos.y) * 18 * dt;
-    vel.y *= std::max(0.f, 1 - dt * 5);
-  } else vel.y = std::max(-30.f, vel.y - 22 * dt);
-  moveVehicle(lv, *this, dt, &hitWall);
-  if (hitWall) speed *= 0.4f;
   if (floating && std::fabs(speed) > 2 && rnd() < dt * 8) {
     vec3 back = seatPos(0);
     lv.fx->particles("splash", vec3(back.x + (rnd() - 0.5f) * 0.6f, surf + 0.02f, back.z + (rnd() - 0.5f) * 0.6f), 1);
@@ -392,14 +415,18 @@ bool placeBoatItem(Level& lv, Player& p, ItemStack& held) {
   RayHit hit = raycastBlocks(w, eye, dir, 5.f, true);
   if (!hit.hit) return false;
   if (def->str("boat") == "ship" || def->str("boat") == "galleon") { vehToast(lv, p, "The big ships are laid up until the sailboat is right"); return false; }
+  bool carriage = def->str("boat") == "carriage";
   bool lavaBoat = def->str("boat") == "lava_rowboat";
   bool water = reg().tLiquid[hit.id] == 1 || (lavaBoat && reg().tLiquid[hit.id] == 2);
-  if (!water && !(hit.normal.y == 1 && reg().tSolid[hit.id])) { vehToast(lv, p, lavaBoat ? "Set a lava boat on lava, water or the shore" : "Set a boat on water or on the shore"); return false; }
+  if (carriage) {
+    if (!(hit.normal.y == 1 && reg().tSolid[hit.id])) { vehToast(lv, p, "Set the carriage on the ground"); return false; }
+  } else if (!water && !(hit.normal.y == 1 && reg().tSolid[hit.id])) { vehToast(lv, p, lavaBoat ? "Set a lava boat on lava, water or the shore" : "Set a boat on water or on the shore"); return false; }
   float t = hit.dist;
-  vec3 at((float)eye.x + dir.x * t, water ? hit.block.y + 0.6f : hit.block.y + 1.05f, (float)eye.z + dir.z * t);
-  spawnBoat(lv, p.realm, def->str("boat"), at, p.yaw);
+  vec3 at((float)eye.x + dir.x * t, carriage ? hit.block.y + 1.02f : water ? hit.block.y + 0.6f : hit.block.y + 1.05f, (float)eye.z + dir.z * t);
+  Entity* placed = spawnBoat(lv, p.realm, def->str("boat"), at, p.yaw);
   held.n--; if (held.n <= 0) held.clear();
-  lv.fx->soundUi(p.id, "splash");
+  if (carriage) if (auto* cb = dynamic_cast<Boat*>(placed)) carriageAutoHitch(lv, *cb, p);   // (beside your tamed horse: hitched)
+  if (carriage) lv.fx->material("wood", "place", at); else lv.fx->soundUi(p.id, "splash");
   return true;
 }
 
@@ -459,6 +486,23 @@ void vehiclesAfterPlayerMove(Level& lv, Player& p, double dt) {
   for (auto& ep : lv.entities()) {
     Boat* e = dynamic_cast<Boat*>(ep.get());
     if (!e || e->removed || e->realm != p.realm) continue;
+    if (e->kind == "carriage") {
+      if (std::fabs(e->pos.x - p.pos.x) > 4 || std::fabs(e->pos.z - p.pos.z) > 4) continue;
+      vec2 l = e->toLocal(p.pos.x, p.pos.z);
+      const float bed = e->pos.y + 0.55f;
+      const bool over = l.y > -1.4f && l.y < 1.0f && std::fabs(l.x) < 0.8f;
+      if (over && p.pos.y >= bed - 0.45f && p.pos.y <= bed + 0.45f && p.vel.y <= 0.5f) { p.pos.y = bed; p.vel.y = 0; p.onGround = true; p.fallDist = 0; onBoat = e->id; continue; }
+      if (over && p.pos.y < bed - 0.45f && p.pos.y + 1.7f > e->pos.y) {
+        vec2 wp = e->toWorld(l.x < 0 ? -1.15f : 1.15f, l.y);
+        // no horse in its shafts: walking into it shoves it along a little (sim/carriage.cpp)
+        if (!e->data.is_object() || !e->data.contains("hitch")) {
+          const vec2 pv(p.vel.x, p.vel.z);
+          if (glm::length(pv) > 0.5f) e->push = glm::normalize(pv) * 0.9f;
+        }
+        p.pos.x = wp.x; p.pos.z = wp.y;
+      }
+      continue;
+    }
     if (!e->hasDeck()) {
       // (boats2.js) standing on a boat, and bumping into one
       if (std::fabs(e->pos.x - p.pos.x) > 4 || std::fabs(e->pos.z - p.pos.z) > 4) continue;

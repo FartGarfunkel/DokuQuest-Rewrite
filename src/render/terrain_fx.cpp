@@ -8,6 +8,7 @@
 #include "client/app.h"
 namespace dq { class PlayerController; PlayerController* localController(GameSession& s); }   // client/play.h
 #include "render/tile_anim.h"
+#include "world/placement.h"
 #include "world/shapes.h"
 #include "world/light.h"
 #include "sim/controller.h"
@@ -18,6 +19,13 @@ namespace dq {
 void registerShowcaseWorld();   // world/showcase.cpp
 
 namespace {
+// a cell's world boxes (world/shapes.h blockShapeBoxes: as if set down square in the middle) -> where it was set down
+mat4 cellFrame(const World& w, ivec3 at) {
+  const PlaceRec* pr = w.placeRec(at.x, at.y, at.z);
+  if (!pr || pr->empty()) return mat4(1);
+  return glm::translate(mat4(1), vec3(at)) * placeRecMatrix(*pr) * glm::translate(mat4(1), -vec3(at));
+}
+
 struct FxVert { vec3 p; vec2 uv; };
 
 class TerrainFx : public RenderLayer {
@@ -107,14 +115,16 @@ public:
     }
   }
 
-  // boxes of the targeted block (select boxes), world space
-  bool targetBoxes(GameSession& s, std::vector<BoxF>& boxes) {
+  // boxes of the targeted block (select boxes) and the frame they stand in (world space; turned and moved as the thing was
+  // set down, world/placement.h, so the outline sits on what's drawn)
+  bool targetBoxes(GameSession& s, std::vector<BoxF>& boxes, mat4& frame) {
+    frame = mat4(1);
     if (!s.target.hit) return false;
     ivec3 b = s.target.block;
     World& w = s.world();
     if (s.app.settings.handsStations) {   // (an open hands-on chest: its body and its raised lid, so the lid is plainly there to shut)
       std::vector<std::pair<vec3, vec3>> tb;
-      if (handsChestOutline(w, b, tb)) { boxes.clear(); for (auto& [lo, hi] : tb) boxes.push_back({lo, hi}); return true; }
+      if (handsChestOutline(w, b, tb, frame)) { boxes.clear(); for (auto& [lo, hi] : tb) boxes.push_back({lo, hi}); return true; }
     }
     if (w.hasAttachments(b.x, b.y, b.z)) {   // a cell shared with attachments: the aimed part's own boxes (world/attach.h)
       if (!partWorldBoxes(w, b.x, b.y, b.z, s.target.part, ShapePurpose::Select, boxes) || boxes.empty()) { boxes.clear(); boxes.push_back({vec3(b), vec3(b) + vec3(1)}); }
@@ -122,6 +132,7 @@ public:
     }
     if (!blockShapeBoxes(w, b.x, b.y, b.z, ShapePurpose::Select, boxes)) { boxes.clear(); boxes.push_back({vec3(b), vec3(b) + vec3(1)}); }
     if (boxes.empty()) boxes.push_back({vec3(b), vec3(b) + vec3(1)});
+    frame = cellFrame(w, b);
     return true;
   }
 
@@ -145,6 +156,7 @@ public:
       if (!blockShapeBoxes(w, c.x, c.y, c.z, ShapePurpose::Select, boxes) || boxes.empty()) { boxes.clear(); boxes.push_back({vec3(c.x, c.y, c.z), vec3(c.x, c.y, c.z) + vec3(1)}); }
       std::vector<FxVert> v;
       vec3 base(c.x, c.y, c.z);
+      const mat4 fr = cellFrame(w, ivec3(c.x, c.y, c.z));
       for (auto& bx : boxes) {
         vec3 lo = bx.lo - vec3(0.002f), hi = bx.hi + vec3(0.002f);
         for (int fi = 0; fi < 6; fi++) {
@@ -155,7 +167,7 @@ public:
             vec3 p(C[fi][k][0] ? hi.x : lo.x, C[fi][k][1] ? hi.y : lo.y, C[fi][k][2] ? hi.z : lo.z);
             vec3 l = p - base; vec2 uv;
             switch (fi) { case 0: uv = {1 - l.z, 1 - l.y}; break; case 1: uv = {l.z, 1 - l.y}; break; case 2: uv = {l.x, l.z}; break; case 3: uv = {1 - l.x, l.z}; break; case 4: uv = {l.x, 1 - l.y}; break; default: uv = {1 - l.x, 1 - l.y}; }
-            q[k] = {p + o, uv};
+            q[k] = {vec3(fr * vec4(p, 1)) + o, uv};
           }
           v.push_back(q[0]); v.push_back(q[1]); v.push_back(q[2]); v.push_back(q[0]); v.push_back(q[2]); v.push_back(q[3]);
         }
@@ -170,13 +182,15 @@ public:
     // the outline of the block under the crosshair (its real select boxes: slabs, stairs, fences...)
     if (s.hudHidden || s.app.topScreen()) return;
     std::vector<BoxF> boxes;
-    if (!targetBoxes(s, boxes)) return;
+    mat4 frame;
+    if (!targetBoxes(s, boxes, frame)) return;
     std::vector<FxVert> v;
     vec3 o = vec3(glm::dvec3(0) - f.cam.origin);
     static const int E[12][2] = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
     for (auto& b : boxes) {
-      vec3 a = b.lo - vec3(0.002f) + o, c = b.hi + vec3(0.002f) + o;
+      vec3 a = b.lo - vec3(0.002f), c = b.hi + vec3(0.002f);
       vec3 C[8] = {{a.x, a.y, a.z}, {c.x, a.y, a.z}, {c.x, a.y, c.z}, {a.x, a.y, c.z}, {a.x, c.y, a.z}, {c.x, c.y, a.z}, {c.x, c.y, c.z}, {a.x, c.y, c.z}};
+      for (vec3& q : C) q = vec3(frame * vec4(q, 1)) + o;
       for (auto& e : E) { v.push_back({C[e[0]], vec2(0)}); v.push_back({C[e[1]], vec2(0)}); }
     }
     sh.use(); f.apply(sh);

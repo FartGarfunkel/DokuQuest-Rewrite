@@ -81,7 +81,10 @@ bool Registry::loadBase(const fs::path& dir) {
     for (const fs::path& ep : listDataFiles(dir / "local_models")) {   // (the archive's too: a release keeps them there)
       if (ep.extension() != ".json") continue;
       auto j = readJson(ep); if (!j || !j->is_object()) continue;
-      if (j->contains("models")) for (auto& [k, v] : (*j)["models"].items()) models[k] = v;
+      if (j->contains("models")) for (auto& [k, v] : (*j)["models"].items()) {
+        if (models.contains(k) && !ownModels.contains(k)) ownModels[k] = models[k];   // (ours, kept for the low-poly look)
+        models[k] = v;
+      }
       if (j->contains("clips")) for (auto& [k, v] : (*j)["clips"].items()) clips[k] = v;
       if (j->contains("kits")) for (auto& [k, v] : (*j)["kits"].items()) kits[k] = v;
       // whole creatures (the creature import): new kinds only; a kind we have keeps its own ways (and wears the model)
@@ -95,6 +98,7 @@ bool Registry::loadBase(const fs::path& dir) {
     for (auto& [k, v] : t->items()) if (mobs.contains(k) && v.is_object()) mobs[k].update(v);
   // a creature the traits say is "removed" is not in the game at all (no spawning, no egg, no entry in the book)
   if (mobs.is_object()) for (auto it = mobs.begin(); it != mobs.end();) { if (it->is_object() && it->value("removed", false)) it = mobs.erase(it); else ++it; }
+  ensureSpawnEggs();
   finalize();
   DQ_LOG("registry: %zu blocks, %zu items, %zu recipes, %zu tiles", blocks.size(), items.size(), recipes.size(), tileIndex.size());
   return true;
@@ -133,6 +137,35 @@ BlockId Registry::registerBlock(BlockDef def) {
   blocks.push_back(std::move(def));
   return blocks.back().id;
 }
+void Registry::ensureSpawnEggs() {
+  // a spawn egg for every creature, so the compendium, the creative list and a monster cage can all call one up.
+  // kinds that already have their own egg keep it. The story's figure and its climax stay out. Called again after
+  // the seasonal creatures are added (they are not in mobs.json).
+  if (!mobs.is_object()) return;
+  int made = 0;
+  for (auto& [k, m] : mobs.items()) {
+    if (!m.is_object() || m.value("npc", false)) continue;
+    if (k == "herobrine" || k == "wither_storm" || k == "end_crystal") continue;
+    if (item(k + "_spawn_egg")) continue;
+    std::string n = m.value("name", std::string());
+    if (n.empty()) n = m.value("label", std::string());
+    if (n.rfind("a ", 0) == 0) n = n.substr(2);
+    else if (n.rfind("an ", 0) == 0) n = n.substr(3);
+    else if (n.rfind("the ", 0) == 0) n = n.substr(4);
+    if (n.empty()) { n = k; for (char& c : n) if (c == '_') c = ' '; }
+    if (!n.empty()) n[0] = (char)std::toupper((unsigned char)n[0]);
+    ItemDef egg;
+    egg.key = k + "_spawn_egg";
+    egg.name = n + " Spawn Egg";
+    egg.maxStack = 64;
+    egg.icon = tile(std::string("spawn_egg_") + k) >= 0 ? std::string("spawn_egg_") + k : "egg";
+    egg.props = json{{"spawnEgg", k}};
+    registerItem(std::move(egg));
+    made++;
+  }
+  if (made) DQ_LOG("registry: %d creatures gained a spawn egg", made);
+}
+
 u16 Registry::registerItem(ItemDef def) {
   auto it = itemIds.find(def.key);
   if (it != itemIds.end()) { def.id = it->second; items[def.id] = std::move(def); return it->second; }
@@ -181,7 +214,10 @@ void Registry::finalize() {
     { const std::string sh = b.str("shape");
       if (sh == "sleeping_bag" || sh == "oak_coffin" || b.key == "sleeping_bag" || b.key == "oak_coffin") b.shapeKind = ShapeKind::Bed; }
     tShape[i] = b.shapeKind; tWlog[i] = b.has("wlog") || b.has("isLeaves"); tSink[i] = b.has("sink"); tTrans[i] = b.has("translucent") || b.key == "ice";   // ice is see-through too (its tile carries the alpha); the JS data only flags the glass family
-    tLMeta[i] = b.has("lightMeta"); tLeaves[i] = b.has("isLeaves");
+    tLMeta[i] = b.has("lightMeta") || b.key == "sculk_sensor"; tLeaves[i] = b.has("isLeaves");   // (a sculk sensor brightens while it hears: metaLight)
+    tTerrain[i] = b.has("terrain") && b.solid;
+    tOrganic[i] = b.has("organic");
+    tCampfire[i] = (u8)b.num("campfireKind");
     bool tick = b.has("tree") || b.has("crop") || b.has("fire") || b.has("oxidizes") || b.has("hive") || b.has("randomTick") || b.has("refill");
     for (auto* k : tickKeys) if (b.key == k) tick = true;
     tTick[i] = tick;
@@ -219,6 +255,7 @@ u8 Registry::metaLight(BlockId id, u8 meta) const {
   if (lm == "candle") return (meta & 4) ? 3 * n : 0;
   if (lm == "pickle") return (meta & 0x80) ? 3 + 3 * n : 0;
   if (lm == "campfire") return (meta & 8) ? 0 : b.light;
+  if (b.key == "sculk_sensor") return (meta & 15) ? 6 : b.light;   // (it heard something: its signal is up, sim/redstone.cpp vibration)
   if (lm == "cauldron") return (meta & 4) && (meta & 3) ? 13 : 0;   // a cauldron of lava (sim/cave_drips.h)   // camping.js: a fire that's out gives no light
   return b.light;
 }

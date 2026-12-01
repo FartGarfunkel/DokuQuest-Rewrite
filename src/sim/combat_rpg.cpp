@@ -196,7 +196,7 @@ float combatRpgIncoming(Level& lv, Player& p, float amount, DamageSource& src) {
   const bool locational = src.armorSlot >= 0 && !src.metGuard;
   if (locational) return amount * (1 - conReduction(p)) * damageTakenFactor(p);
   if (p.blockT > 0 && p.blockT < guardWindow(p) && p.stamina >= PARRY_COST * mashStam(p) && src.attacker) {
-    spend(p, PARRY_COST * mashStam(p));
+    spend(p, PARRY_COST * mashStam(p) * perkParryCost(p));   // (Riposte, Melee 45: a parry is free)
     p.parryFlash = 0.35f;
     p.blockT = PARRY_WINDOW;
     clearMash(p);
@@ -228,6 +228,7 @@ float combatRpgOutgoing(Level& lv, Player& p, Entity& e, float dmg, bool& finish
   if (finishing) dmg = std::ceil(dmg * 1.75f);
   dmg *= strDamageFactor(p);
   dmg = (dmg + treeAttr(p, "damage")) * (1 + talent(p, "damage"));   // (the skill tree)
+  dmg *= meleeTechniqueFactor(p, e);                                   // (the trees: execute, first strike, backstab)
   dmg *= rageFactor(p);                                                // (the Berserker's rage: more as your health runs out)
   const float crit = critChance(p) + meleeCritBonus(p);   // (Keen Edge, on top of the stats' cap: sim/skills.h)
   if (crit > 0 && rnd() < crit) dmg = std::ceil(dmg * critMultiplier(p));
@@ -278,7 +279,7 @@ bool arrowStrikeShield(Level& lv, Entity& arrow, const vec3& from, const vec3& t
   const float parryCost = PARRY_COST * mashStam(*hit);
   const bool parry = hit->blockT > 0 && hit->blockT < guardWindow(*hit) && hit->stamina >= parryCost;
   if (parry) {
-    hit->stamina = std::max(0.f, hit->stamina - parryCost);
+    hit->stamina = std::max(0.f, hit->stamina - parryCost * perkParryCost(*hit));   // (Riposte)
     hit->data["stamIdle"] = 0;
     hit->parryFlash = 0.35f;
     hit->blockT = PARRY_WINDOW;
@@ -323,15 +324,17 @@ static bool canWeaponGuard(const Player& p) {
   }
 }
 float guardKeep(const Player& p) {
-  if (holdingShield(p) && !twoHandWeapon(p)) return BLOCK_KEEP;
-  if (twoHandWeapon(p)) return BLOCK_KEEP + 0.25f * (1.f - BLOCK_KEEP);
-  return BLOCK_KEEP + 0.5f * (1.f - BLOCK_KEEP);
+  const float g = 1 - talent(p, "guard");   // (the trees: a surer guard lets less through)
+  if (holdingShield(p) && !twoHandWeapon(p)) return BLOCK_KEEP * g;
+  if (twoHandWeapon(p)) return (BLOCK_KEEP + 0.25f * (1.f - BLOCK_KEEP)) * g;
+  return (BLOCK_KEEP + 0.5f * (1.f - BLOCK_KEEP)) * g;
 }
 float guardWindow(const Player& p) {
   float w = PARRY_WINDOW;
   if (holdingShield(p) && !twoHandWeapon(p)) w = PARRY_WINDOW;
   else if (twoHandWeapon(p)) w = PARRY_WINDOW * 0.8f;
   else w = PARRY_WINDOW * 0.6f;
+  w *= 1 + talent(p, "parry");   // (the trees: a longer moment)
   const int extra = std::max(0, mashCount(p) - MASH_FREE);
   if (extra) w *= std::pow(0.5f, (float)extra);
   return std::max(MASH_FLOOR, w);

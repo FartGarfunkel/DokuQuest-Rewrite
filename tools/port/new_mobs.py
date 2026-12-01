@@ -33,7 +33,7 @@ MOBS = {
                  mob=dict(hp=40, xp=10, drops=[['cod', 1, 3, 1]], spawnInWater=[['ocean', 1, 1, 2], ['cold', 2, 1, 2]]),
                  extra=[('patchL', 'body', [-4, 1, -4], [-0.1, -1, -1.5, 0, 1, 1.5], 'ivory'), ('patchR', 'body', [4, 1, -4], [0, -1, -1.5, 0.1, 1, 1.5], 'ivory'),
                         ('belly', 'body', [0, -3.5, 0], [-3, -0.1, -6, 3, 0, 5], 'ivory')]),
-    'kangaroo': dict(base='rabbit', scale=2.6, coat=((196, 132, 82), (128, 80, 44)),
+    'kangaroo': dict(base='rabbit', scale=2.6, own_rig=True, coat=((196, 132, 82), (128, 80, 44)),   # (its rig: kangaroo_rig.py)
                      mob=dict(hp=20, xp=6, drops=[['leather', 1, 2, 1]], spawnIn=[['savanna', 3, 2, 3], ['desert', 2, 1, 3]]),
                      extra=[('tailK', 'body', [0, -1, 4], [-0.8, -0.8, 0, 0.8, 0.8, 6], 'coat')]),
     'toucan': dict(base='parrot', scale=1.0, coat=((40, 40, 44), (12, 12, 14)),
@@ -160,11 +160,12 @@ def main(d):
             mdl['parts'] = [q for q in mdl['parts'] if q['name'] != pname]
             mdl['parts'].append({'name': pname, 'parent': parent, 'at': at, 'box': box, 'tex': t,
                                  'pivot': [v / 16 for v in at], 'min': [v / 16 for v in box[:3]], 'max': [v / 16 for v in box[3:]]})
-        models[key] = mdl
+        if not (M.get('own_rig') and key in models): models[key] = mdl   # (a rig of its own kept: tools/port/kangaroo_rig.py)
         mob = copy.deepcopy(base)
         mob.pop('variantDefs', None)
         mob['model'] = key
         mob['w'] = round(base.get('w', 0.6) * M['scale'], 3); mob['h'] = round(base.get('h', 1) * M['scale'], 3)
+        if M.get('own_rig') and key in mobs: mob['w'], mob['h'] = mobs[key]['w'], mobs[key]['h']   # (its own rig's size)
         mob['name'] = key.replace('_', ' ').title()
         for k2, v in M['mob'].items(): mob[k2] = v
         mob['drops'] = [dr for dr in mob.get('drops', []) if dr[0] in items]

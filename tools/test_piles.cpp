@@ -199,7 +199,7 @@ int main(int argc, char** argv) {
       auto made = [&] { int n = 0; for (auto& st : P->inv) if (st.id == "iron_block") n += st.n; return n; };
       fill();
       RayHit rim; rim.hit = true; rim.block = T; rim.id = w.getBlock(T.x, T.y, T.z); rim.normal = ivec3(0, 1, 0); rim.point = vec3(T) + vec3(0.06f, 1, 0.5f);
-      check(worktableCell(rim) < 0 && worktableOffGrid(rim), "the rim round the drawn squares is not a square");
+      check(worktableCell(w, rim) < 0 && worktableOffGrid(w, rim), "the rim round the drawn squares is not a square");
       RayHit sq = rim; sq.point = vec3(T) + vec3(0.5f, 1, 0.5f);
       ItemStack none;
       check(worktableUse(*L, *P, w, sq, none) && made() == 0 && P->inv[0].id == "iron_ingot", "an empty hand on a filled square takes that piece back");

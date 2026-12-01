@@ -20,6 +20,7 @@
 #include "sim/hallow.h"
 #include "sim/mob_combat.h"
 #include "sim/physics.h"
+#include "sim/land_physics.h"
 #include "sim/player.h"
 #include "sim/combat.h"
 #include "sim/attack_moves.h"
@@ -54,6 +55,7 @@ static CreatureType parseType(const std::string& key, const json& j) {
   if (j.contains("skin") && j["skin"].is_string()) { t.skin = j["skin"].get<std::string>(); t.explicitSkin = true; }
   else { std::string m = s("model"); if (m.empty()) m = key; if (m.find(".png") != std::string::npos) t.skin = m; }
   if (j.contains("skinGlow") && j["skinGlow"].is_array()) for (auto& v : j["skinGlow"]) if (v.is_string()) t.skinGlowParts.push_back(v.get<std::string>());
+  t.eyeGlow = j.contains("eyeGlow") ? b("eyeGlow") : key == "herobrine";
   t.family = s("family"); t.element = s("element"); t.ride = s("ride");
   t.variants = list("variants"); t.food = list("food"); t.prey = list("prey");
   if (t.model.empty()) t.model = t.variants.empty() ? key : t.variants[0];
@@ -469,7 +471,21 @@ float Creature::riderSeatY() const {
   if (T->mountSeatY > 0) return T->mountSeatY * (baby ? 0.55f : 1.f);
   float s = h * 0.7f;
   if (reg().models.contains(modelKey())) s = reg().models[modelKey()].value("seatY", s);
+  if (const RigModel* O = ownRigModel(modelKey())) {   // two bodies (the import's, its own in the low-poly look): on the higher back
+    const RigModel* I = rigModel(modelKey());
+    const float k = baby ? 0.55f : 1.f;
+    s = std::max({s, I ? rigBackTop(type, *I) * k : 0.f, rigBackTop(type, *O) * k});
+  }
   return s;
+}
+float Creature::riderSeatYIn(bool ownBody) const {
+  const RigModel* O = ownRigModel(modelKey());
+  if (T->mountSeatY > 0 || !O) return riderSeatY();
+  float s = h * 0.7f;
+  if (reg().models.contains(modelKey())) s = reg().models[modelKey()].value("seatY", s);
+  const RigModel* I = rigModel(modelKey());
+  const float k = baby ? 0.55f : 1.f;
+  return std::max(s, ownBody ? rigBackTop(type, *O) * k : I ? rigBackTop(type, *I) * k : 0.f);
 }
 void Creature::adoptDataOwner() {
   if (!data.is_object()) return;
@@ -821,8 +837,20 @@ void Creature::tick(Level& lv, double dtd) {
   Creature* mnt = jockeyOf ? dynamic_cast<Creature*>(ent(lv, jockeyOf)) : nullptr;
   if (jockeyOf && (!mnt || !mnt->alive() || !alive())) { if (mnt && mnt->jockeyRider == id) mnt->jockeyRider = 0; jockeyOf = 0; mnt = nullptr; }
   if (jockeyRider) { auto* r = dynamic_cast<Creature*>(ent(lv, jockeyRider)); if (!r || r->jockeyOf != id) jockeyRider = 0; }
+  // riding in a minecart or a boat (Vehicle::seatPet puts it in the seat). It stays there; a step of its own
+  // would walk it off between the cart's ticks.
+  if (!data.value("mountedOn", std::string()).empty()) {
+    auto* ride = dynamic_cast<Vehicle*>(ent(lv, riding));
+    if (ride && !ride->removed && ride->pet == id) {
+      vel = vec3(0); onGround = true; fallDist = 0;
+      return;
+    }
+    data.erase("mountedOn");
+    riding = 0;
+  }
   vec3 from = pos; float st0 = soundT;
   update(lv, dt);
+  if (!removed && data.is_object() && data.contains("hitchTo")) carriageFollow(lv, *this, dt);   // in a carriage's shafts (sim/carriage.cpp)
   if (!removed && alive() && T->j.value("whirlwind", false)) whirlwindTick(lv, *this, dt);
   if (!removed && alive()) creatureSounds(lv, *this, from, st0, dt);
   if (mnt) { pos = mnt->pos + vec3(0, mnt->h * 0.8f, 0); vel = vec3(mnt->vel.x, 0, mnt->vel.z); onGround = true; }
@@ -1008,9 +1036,16 @@ void Creature::update(Level& lv, float dt) {
   if (crawling) want *= 0.35f;
   if (limp) want *= std::max(0.3f, 1 - limp * 0.25f);
   lastWant = want;
-  float turn = wrapAngle(dir - yaw);
-  yaw += turn * std::min(1.f, dt * 8);
-  float tx = -std::sin(yaw) * want, tz = -std::cos(yaw) * want;
+  float tx, tz;
+  if (!std::isnan(aimYaw)) {   // aiming: turned to its mark, its feet going the move's way (a strafe, a step back)
+    yaw += wrapAngle(aimYaw - yaw) * std::min(1.f, dt * 6);
+    tx = -std::sin(dir) * want; tz = -std::cos(dir) * want;
+    aimYaw = NAN;
+  } else {
+    float turn = wrapAngle(dir - yaw);
+    yaw += turn * std::min(1.f, dt * 8);
+    tx = -std::sin(yaw) * want; tz = -std::cos(yaw) * want;
+  }
   if (T->hopper) {
     hopT -= dt;
     if (!onGround || want < 0.1f) { tx *= onGround ? 0 : 1; tz *= onGround ? 0 : 1; }
@@ -1056,7 +1091,7 @@ void Creature::update(Level& lv, float dt) {
   {
     vec3 before = pos;
     // a creature hiding inside a block (the October pumpkin creature) stays put: no move, no push out of the block
-    MoveResult r = data.value("inBlock", false) ? MoveResult{} : type == "wither_storm" ? (pos += vel * dt, MoveResult{}) : T->phase ? phaseMove(wd, pos, w, h, vel * dt) : moveBox(wd, pos, w, h, vel * dt, onGround || wasGround ? (riddenBy ? 1.05f : 0.6f) : 0.f, !T->flyer);   // (ridden: up stairs and slabs at a run, as ridden pigs keep their momentum)
+    MoveResult r = data.value("inBlock", false) ? MoveResult{} : seatedPin ? MoveResult{false, false, false, true} : type == "wither_storm" ? (pos += vel * dt, MoveResult{}) : T->phase ? phaseMove(wd, pos, w, h, vel * dt) : moveBox(wd, pos, w, h, vel * dt, onGround || wasGround ? (riddenBy ? 1.05f : 0.6f) : 0.f, !T->flyer);   // (ridden: up stairs and slabs at a run, as ridden pigs keep their momentum)
     hitWall = r.hitX || r.hitZ; hitCeiling = r.hitY && vel.y > 0;
     if (r.hitX) vel.x = 0;
     if (r.hitZ) vel.z = 0;
@@ -1126,6 +1161,12 @@ void Creature::idleHabits(Level& lv, float dt, float want) {
   if (peckT > 0) peckT -= dt;
   else if ((type == "chicken" || T->pecker) && onGround && want < 0.1f && frand() < dt * 0.5f) peckT = 0.35f;
   if (flutterT > 0) flutterT -= dt;
+}
+
+bool Creature::facingTo(vec3 at, float within) const {
+  const float dx = at.x - pos.x, dz = at.z - pos.z;
+  if (dx * dx + dz * dz < 1e-4f) return true;
+  return std::fabs(wrapAngle(std::atan2(-dx, -dz) - yaw)) <= within;
 }
 
 // ------------------------------------------------------------------ saving & snapshots
@@ -1281,7 +1322,7 @@ void creatureSounds(Level& lv, Creature& m, vec3 from, float soundT0, float dt) 
       else if (*own) lv.fx->voice(own, "step", m.pos);
       else if (m.w >= 0.25f) {
         World& w = lv.world(m.realm);
-        BlockId id = w.getBlock(ifloor(m.pos.x), ifloor(m.pos.y - 0.2f), ifloor(m.pos.z));
+        BlockId id = groundUnder(w, m.pos, nullptr, 0.2f);
         if (id) lv.fx->material(reg().block(id).sound, "step", m.pos);
       }
     }

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstring>
 #include "sim/blockinfo.h"
+#include "world/land.h"
 
 namespace dq {
 
@@ -27,6 +28,24 @@ void Chunk::set(int x, int y, int z, BlockId id, u8 meta) {
   int hi = z * 16 + x;
   if (id != AIR) { if (y + 1 > maxY) maxY = y + 1; if (y > heightMap[hi]) heightMap[hi] = (u8)y; }
   else if (y == heightMap[hi]) { int yy = y; while (yy > 0 && get(x, yy, z) == AIR) yy--; heightMap[hi] = (u8)yy; }
+}
+
+i8* Chunk::ensureDens(int sy) {
+  if (!densS[sy]) { densS[sy] = std::make_unique<i8[]>(4096); std::memset(densS[sy].get(), 0, 4096); }   // (0: nothing stored)
+  return densS[sy].get();
+}
+i8 Chunk::dens(int x, int y, int z) const {
+  if ((unsigned)y >= DIM_H) return LAND_OPEN;
+  const Section* s = secs[y >> 4].get();
+  const int i = secIdx(x, y & 15, z);
+  const BlockId id = s ? s->blocks[i] : AIR; const u8 cv = s ? s->carve[i] : 0;
+  const i8* d = densS[y >> 4].get();
+  return landReconcile(d ? d[i] : 0, d != nullptr, id, cv);
+}
+void Chunk::setDens(int x, int y, int z, i8 v) {
+  if ((unsigned)y >= DIM_H) return;
+  if (!densS[y >> 4] && v == dens(x, y, z)) return;   // (what it reads already: no land data needed)
+  ensureDens(y >> 4)[secIdx(x, y & 15, z)] = v;
 }
 
 void Chunk::recomputeMaxY() {
@@ -90,6 +109,11 @@ std::vector<u8> encodeChunk(const Chunk& c) {
     for (size_t i = 0; i < v.size();) { size_t j = i + 1; while (j < v.size() && v[j] == v[j - 1] + 1) j++; r.push_back(v[i]); r.push_back(j - i); i = j; }
     head["pl"] = {{"v", 1}, {"r", r}};
   }
+  if (!c.placeRecs.empty()) {   // where things sit in their cells (world/placement.h): [index, dx, dy, dz, yaw, tiltX, tiltZ] (v1)
+    json pr = json::array();
+    for (auto& [i, r] : c.placeRecs) pr.push_back(json::array({i, r.dx, r.dy, r.dz, r.yaw, r.tiltX, r.tiltZ}));
+    head["pr"] = pr; head["prv"] = 1;
+  }
   std::string hs = head.dump();
   putVar(raw, (u32)hs.size()); raw.insert(raw.end(), hs.begin(), hs.end());
   bool wide = palette.size() > 255;
@@ -107,6 +131,17 @@ std::vector<u8> encodeChunk(const Chunk& c) {
   // the columns' climate (the grass, leaves and water colours): 'C' and 512 bytes, after the coat (old readers stop
   // before it; saves from before it had none, and a loaded chunk came back with every column at its coldest)
   raw.push_back('C'); raw.insert(raw.end(), c.climate.begin(), c.climate.end());
+  // a Smooth world's land (world/land.h): 'D', then for each section that has it its index and its 4096 distances as runs
+  // (count, value), ended by 0xFF. Classic chunks have none and write nothing (old readers stop before it).
+  bool anyDens = false; for (int sy = 0; sy < SECS; sy++) anyDens = anyDens || c.hasDens(sy);
+  if (anyDens) {
+    raw.push_back('D');
+    for (int sy = 0; sy < SECS; sy++) if (const i8* d = c.densSection(sy)) {
+      raw.push_back((u8)sy);
+      for (int i = 0; i < 4096;) { int j = i + 1; while (j < 4096 && d[j] == d[i]) j++; putVar(raw, (u32)(j - i)); raw.push_back((u8)d[i]); i = j; }
+    }
+    raw.push_back(0xFF);
+  }
   auto z = zCompress(raw.data(), raw.size(), 6);
   std::vector<u8> out = {'D', 'Q', 'C', '1'};
   u32 rs = (u32)raw.size();
@@ -148,6 +183,18 @@ bool decodeChunk(Chunk& c, const u8* data, size_t n) {
   if (!unrle([&](int k, int v) { carve[k] = (u8)v; }, false)) return false;
   if (p < e && !unrle([&](int k, int v) { coat[k] = (u8)v; }, false)) std::fill(coat.begin(), coat.end(), 0);   // a short old save has no coat
   if (p < e && *p == 'C' && (size_t)(e - p) >= 1 + c.climate.size()) { std::memcpy(c.climate.data(), p + 1, c.climate.size()); p += 1 + c.climate.size(); }
+  if (p < e && *p == 'D') {   // a Smooth world's land (see encodeChunk); a damaged run leaves the rest open
+    p++;
+    while (p < e && *p != 0xFF) {
+      const int sy = *p++;
+      if (sy >= SECS) return false;
+      i8* d = c.ensureDens(sy);
+      int i = 0;
+      while (i < 4096 && p < e) { u32 run; if (!getVar(p, e, run) || p >= e) return false; const i8 v = (i8)*p++; for (u32 r = 0; r < run && i < 4096; r++) d[i++] = v; }
+      if (i < 4096) return false;
+    }
+    if (p < e) p++;   // (the 0xFF)
+  }
   int k = 0;
   for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) for (int y = 0; y < DIM_H; y++, k++) {
     BlockId id = pal[k] < ids.size() ? ids[pal[k]] : AIR;
@@ -180,6 +227,15 @@ bool decodeChunk(Chunk& c, const u8* data, size_t n) {
     const json& r = (*pl)["r"];
     for (size_t i = 0; i + 1 < r.size(); i += 2) if (r[i].is_number_integer() && r[i + 1].is_number_integer())
       for (int k = r[i].get<int>(), n = r[i + 1].get<int>(), e = std::min(65536, k + n); k < e && k >= 0; k++) c.placed.insert((u16)k);
+  }
+  if (auto pr = head.find("pr"); pr != head.end() && pr->is_array() && head.value("prv", 0) == 1) {   // where things sit (world/placement.h)
+    for (auto& e : *pr) {
+      if (!e.is_array() || e.size() < 7) continue;
+      const int i = e[0].get<int>(); if (i < 0 || i > 65535) continue;
+      PlaceRec r; r.dx = (i8)e[1].get<int>(); r.dy = (i8)e[2].get<int>(); r.dz = (i8)e[3].get<int>(); r.yaw = (u8)e[4].get<int>();
+      r.tiltX = (i8)e[5].get<int>(); r.tiltZ = (i8)e[6].get<int>();
+      if (!r.empty()) c.placeRecs[(u16)i] = r;
+    }
   }
   c.savedAt = head.value("t", (i64)0);
   c.modified = true;

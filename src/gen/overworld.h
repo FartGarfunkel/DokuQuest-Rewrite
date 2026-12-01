@@ -77,6 +77,7 @@ public:
   bool villageStyles = false;    // terrain version 10: villages in every style (beach, jungle, swamp, mesa, igloo, festive...) by the land
   bool looseGround = false;      // immersive worlds only: loose rocks, flint and twigs (gen/decorate.cpp)
   bool dynTrees = false;         // terrain version 13: grown trees (gen/dyntree_gen.cpp, sim/dyntree.h)
+  bool grownTrees = false;       // terrain version 27: trees grown by their species (gen/tree_grow.h)
   bool strata = false;          // our rock layers painted through the land (12..20; 21: the land's plain stone and its rock blobs)
   bool rockLayers = false;       // terrain version 12: rock layers and ores in their rocks (gen/rock_layers.cpp)
   std::vector<u8> zincRep_, bismuthRep_, tinRep_, silverRep_, goldRep_;
@@ -91,7 +92,11 @@ public:
   double deepZone(int x, int z) const;          // 0..1, how far into the Deep Dark (game/deepdark.js)
   SurfaceMat surface(const OwColumn& c, int wx, int wz) const;   // the column's top/filler/under blocks
   void treesForChunk(int cx, int cz, std::vector<TreeSpec>& out) const;
+  // how many trees a chunk tries and its wood's kind (the first draw of the chunk's tree dice: treesForChunk takes it the same)
+  struct ChunkWood { OwColumn mid; bool jungle = false, savanna = false, bare = false; int n = 0; };
+  ChunkWood chunkWood(int cx, int cz) const;
   bool treeGroundOk(const TreeSpec& t) const;   // would the generator plant it (soil under it)
+  bool treePartsFor(const TreeSpec& t, std::vector<TreePart>& parts) const;   // its blocks as planted: true when grown (terrain 27, gen/tree_grow.h)
   const GenBlocks& blocks() const { return B; }
 
   StructureIndex structures;
@@ -105,6 +110,8 @@ public:
   // terrain version 14 (docs/WORLDGEN_MERGE.md): the land shaped by the imported noise router (gen/density.h)
   bool v14 = false;
   int v14Surface(int x, int z) const;
+  double v14SurfaceF(int x, int z) const;   // the same, not rounded to the block (a Smooth world's land: its even slopes)
+  void v14LandField(GenBuf& b, int cx, int cz) const;   // a Smooth world: the land's own shape for this chunk (gen/land_density.h)
   int debugTopScan(int x, int z, bool finalD) const;
   double debugDensity(int x, int y, int z) const;   // (dq-gentool: the highest solid by a full scan, sloped_cheese or final_density)   // band y of the land's top here (its terrain without the caves)
 

@@ -1,5 +1,6 @@
 // sim/hands.cpp — see hands-on.h
 #include "sim/hands.h"
+#include "world/placement.h"
 #include "sim/skills.h"
 #include "sim/blockinfo.h"
 #include "sim/worldsys.h"
@@ -14,6 +15,10 @@
 #include "sim/magic_combat.h"
 #include "sim/enchanting.h"
 #include "sim/stations.h"
+#include "sim/slot_work.h"
+#include "sim/furnace_grid.h"
+#include "sim/crafting.h"
+#include "sim/physics.h"
 
 namespace dq {
 
@@ -36,21 +41,20 @@ vec3 handsFromNorth(int f, vec3 p) {
   const float x = p.x - 0.5f, z = p.z - 0.5f;
   return vec3(0.5f + x * c + z * s, p.y, 0.5f - x * s + z * c);
 }
+vec3 handsLocal(const World& w, ivec3 at, int facing, vec3 p) { return handsNorthLocal(facing, placeLocal(w, at, p)); }
+vec3 handsWorld(const World& w, ivec3 at, int facing, vec3 north) { return placeWorld(w, at, handsFromNorth(facing, north)); }
+mat4 handsFrame(const World& w, ivec3 at, int facing) {
+  mat4 m = glm::translate(mat4(1), vec3(at)) * placeMatrixAt(w, at);
+  m = glm::translate(m, vec3(0.5f, 0, 0.5f));
+  m = glm::rotate(m, glm::radians(handsFacingDegrees(facing)), vec3(0, 1, 0));   // (handsFromNorth's turn)
+  return glm::translate(m, vec3(-0.5f, 0, -0.5f));
+}
 
 bool handsDoorOpen(World& w, ivec3 at) {
   const json* e = w.blockEntity(at.x, at.y, at.z);
   return e && e->is_object() && e->value("door", false);
 }
 
-namespace {
-bool inBox(vec3 n, const float b[6]) {   // (pixels, the hands-on boxes)
-  auto within = [](float v, float lo, float hi) { return v >= lo / 16.f - 1e-4f && v <= hi / 16.f + 1e-4f; };
-  return within(n.x, b[0], b[3]) && within(n.y, b[1], b[4]) && within(n.z, b[2], b[5]);
-}
-// (FumoirBlock, HautFourneauBlock: the door's box shut and open, the mould's)
-const float SMOKER_DOOR_SHUT[6] = {3, 8, -1, 13, 12, 2}, SMOKER_DOOR_OPEN[6] = {-6, 8, -4, 4, 12, 2};
-const float BLAST_DOOR_SHUT[6] = {3, 14, 3, 13, 22, 7}, BLAST_DOOR_OPEN[6] = {-2, 14, -3, 5, 22, 6}, BLAST_MOLD[6] = {5, 10, -4, 11, 13, 2};
-}  // namespace
 
 bool handsFurnaceUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStack& held, bool all) {
   const ivec3 at = hit.block;
@@ -59,87 +63,105 @@ bool handsFurnaceUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStac
   if (kind != "furnace" && kind != "smoker" && kind != "blast") return false;
   json* e = containerEntity(w, at.x, at.y, at.z);
   if (!e) return false;
-  if (!e->contains("items") || !(*e)["items"].is_array()) (*e)["items"] = json::array({nullptr, nullptr, nullptr});
-  while ((*e)["items"].size() < 9) (*e)["items"].push_back(nullptr);   // (the hands-on furnace's spots: sim/worldsys.cpp tickFurnace)
+  furnaceGridEnsure(*e, kind);   // (its cooking grid: sim/furnace_grid.h)
   const int f = handsFacing(w, at);
-  const vec3 n = handsNorthLocal(f, hit.point - vec3(at));
+  const vec3 n = handsLocal(w, at, f, hit.point);
   const vec3 c = vec3(at) + vec3(0.5f);
   auto changed = [&] { w.blockEntityChanged(at.x, at.y, at.z); };
-  // the door (the smoker's on its front, the blast furnace's hatch on top): used, it opens or shuts
-  if (kind != "furnace") {
-    const bool open = e->value("door", false);
-    const float* box = kind == "smoker" ? (open ? SMOKER_DOOR_OPEN : SMOKER_DOOR_SHUT) : (open ? BLAST_DOOR_OPEN : BLAST_DOOR_SHUT);
-    if (inBox(n, box)) {
-      (*e)["door"] = !open; changed();
-      sfxAt(lv, open ? "door_close" : "door_open", c);
-      return true;
-    }
-  }
   json& items = (*e)["items"];
-  auto slot = [&](int k) { return ItemStack::fromJson(items[k]); };
-  auto take = [&](int k) {
+  auto slot = [&](int k) { return k < (int)items.size() ? ItemStack::fromJson(items[k]) : ItemStack(); };
+  auto give = [&](ItemStack s) { if (int left = giveItem(lv, p, s); left > 0) { s.n = left; dropItem(lv, p.realm, s, p.pos + vec3(0, 1, 0), true, 0.f); } };
+  auto take = [&](int k) {   // a classic slot (or an older save's spot) back into the bag
     ItemStack s = slot(k); if (s.empty()) return false;
     items[k] = nullptr;
-    static const int SPOT[9] = {0, -1, -1, 1, 2, 3, -1, -1, -1};   // (an input spot's cooking starts over)
     if (k == 0) (*e)["cook"] = 0.0;
-    if (SPOT[k] >= 0 && e->contains("cooks") && (*e)["cooks"].is_array() && (int)(*e)["cooks"].size() > SPOT[k]) (*e)["cooks"][SPOT[k]] = 0.0;
     if (k == 2 || k >= 6) onSmeltedTaken(lv, p, s.id, s.n);   // its output taken by hand: Cooking / Smithing, as from its screen (sim/skills.h)
-    if (int left = giveItem(lv, p, s); left > 0) { s.n = left; dropItem(lv, p.realm, s, p.pos + vec3(0, 1, 0), true, 0.f); }
-    changed(); sfxAt(lv, "pop", c);
+    give(s); changed(); sfxAt(lv, "pop", c);
+    return true;
+  };
+  auto takeCell = [&](int k) {
+    const bool done = furnaceCellDone(*e, k);
+    ItemStack s = furnaceCellTake(*e, k);
+    if (s.empty()) return false;
+    if (done) onSmeltedTaken(lv, p, s.id, s.n);
+    give(s); changed(); sfxAt(lv, "pop", c);
     return true;
   };
   auto put = [&](int k) {   // one of what's held (all: as much as there's room for)
     ItemStack s = slot(k);
     if (!s.empty() && !(s.id == held.id && s.canMerge(held))) return false;
     const int room = s.empty() ? held.maxStack() : s.maxStack() - s.n;
-    const int n = std::min(all ? room : std::min(room, 1), held.n);
-    if (n <= 0) return false;
+    const int m = std::min(all ? room : std::min(room, 1), held.n);
+    if (m <= 0) return false;
     if (s.empty()) { s = held; s.n = 0; }
-    s.n += n; items[k] = s.toJson();
-    if ((held.n -= n) <= 0) held = ItemStack();
+    s.n += m; items[k] = s.toJson();
+    if ((held.n -= m) <= 0) held = ItemStack();
     changed(); sfxAt(lv, "pop", c);
     return true;
   };
-  static const int IN[4] = {0, 3, 4, 5}, OUT[4] = {2, 6, 7, 8};
-  // (FourBlockEntity.placeOneIngredient: one at a time, onto the first spot that's free or holds the same, 16 a spot)
-  auto putCook = [&] {
-    int placed = 0;
-    for (int n = 0; n < (all ? 64 : 1) && !held.empty(); n++) {
-      bool ok = false;
-      for (int k : IN) {
-        ItemStack sl = slot(k);
-        if (sl.empty()) { sl = held; sl.n = 1; items[k] = sl.toJson(); ok = true; break; }
-        if (sl.id == held.id && sl.canMerge(held) && sl.n < 16) { sl.n++; items[k] = sl.toJson(); ok = true; break; }
-      }
-      if (!ok) break;
-      if (--held.n <= 0) held = ItemStack();
-      placed++;
+  const int cells = furnaceGridSize(kind);
+  // where you look, in the north frame's sixteenths: on through the front opening to the floor the cells lie on (the
+  // station is aimed at as one box, so what's hit is its front; the moulds and the rack lie further in, two rows deep)
+  vec3 aim = n * 16.f;
+  {
+    const vec3 d = handsLocal(w, at, f, hit.point + lookVector(p.yaw, p.pitch)) * 16.f - aim;
+    const float floorY = furnaceGridSpot(kind, 0).y;
+    if (d.y < -1e-3f && aim.y > floorY) {
+      const float t = (floorY - aim.y) / d.y;
+      const vec3 q = aim + d * t;
+      if (q.z >= 0 && q.z <= 14) aim = q;   // (looked in over the cells; past them, the front's spot stands)
     }
-    if (placed) { changed(); sfxAt(lv, "pop", c); }
-    return placed > 0;
+  }
+  // an empty hand: the cell you look at (what's done first if you look at none), then an older save's spots, then the
+  // classic slots
+  auto takeBack = [&](bool doneOnly) {
+    int best = -1; float bd = 3.2f;
+    for (int k = 0; k < cells; k++) {
+      if (furnaceCellItem(*e, k).empty() || (doneOnly && !furnaceCellDone(*e, k))) continue;
+      const float d = glm::distance(vec2(aim.x, aim.z), vec2(furnaceGridSpot(kind, k).x, furnaceGridSpot(kind, k).z));
+      if (d < bd) { bd = d; best = k; }
+    }
+    if (best >= 0) return takeCell(best);
+    for (int k = 0; k < cells; k++) if (furnaceCellDone(*e, k)) return takeCell(k);
+    if (!doneOnly) for (int k = 0; k < cells; k++) if (!furnaceCellItem(*e, k).empty()) return takeCell(k);
+    for (int k : {6, 7, 8, 3, 4, 5}) if (take(k)) return true;
+    return take(2) || (!doneOnly && take(0));
   };
-  auto takeFirst = [&](const int (&ks)[4]) { for (int k : ks) if (take(k)) return true; return false; };
-  const bool doorOpen = kind == "furnace" || e->value("door", false);
-  // the blast furnace's mould: its ingots taken from it
-  if (kind == "blast" && inBox(n, BLAST_MOLD)) return held.empty() ? takeFirst(OUT) : false;
-  const bool upper = n.y >= (kind == "blast" ? 0.6f : 0.45f);
+  // (the low part: the fuel hatch; over it the moulds' chamber, the smoker's over its firebox from 5 px)
+  const bool upper = n.y >= (kind == "smoker" ? 0.3f : 0.34f);
   if (!held.empty()) {
     if (upper) {
-      if (smeltResult(held.id, kind).empty()) {   // (hands-on says nothing; a word on why helps)
+      // (what cooks here, as the furnace's own tick will judge it; the gate put back as it was)
+      const bool gate = recipeGate().immersive;
+      recipeGate().immersive = w.immersive;
+      const bool cooks = !smeltResult(held.id, kind).empty();
+      recipeGate().immersive = gate;
+      if (!cooks) {   // (a word on why helps)
         if (fuelValue(held.id) <= 0) toast(lv, p, std::string("That won't cook in the ") + (kind == "blast" ? "blast furnace" : kind));
         return false;
       }
-      if (!doorOpen) { toast(lv, p, kind == "blast" ? "Open its hatch first (use it)" : "Open its door first (use it)"); return true; }
-      return putCook();
+      int placed = 0;
+      recipeGate().immersive = w.immersive;
+      while (!held.empty() && (placed == 0 || all) && furnaceCellPut(*e, kind, -1, held, aim)) placed++;
+      recipeGate().immersive = gate;   // (one where you look; held: one in every free cell)
+      if (!placed) { toast(lv, p, "There's no room left in it: take something out first"); return true; }
+      changed(); sfxAt(lv, "pop", c);
+      return true;
     }
     if (fuelValue(held.id) <= 0) return false;
     return put(1);
   }
-  if (upper) {
-    if (!doorOpen) return false;
-    return takeFirst(OUT) || takeFirst(IN);
-  }
+  if (upper) return takeBack(false);
   return take(1);
+}
+
+bool handsTrommelUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStack& held) {
+  if (binfo(w.getBlock(hit.block.x, hit.block.y, hit.block.z)).furnace != "trommel") return false;
+  const bool firebox = hit.normal.y <= 0 && (hit.point.y - hit.block.y) < 0.45f;   // the opening low in the front
+  const int spot = firebox ? 1 : 0;   // 0 the hopper on top, 1 the firebox
+  if (held.empty()) slotTake(lv, p, w, hit.block, spot);
+  else slotPut(lv, p, w, hit.block, spot, held);
+  return true;
 }
 
 bool handsAnvilUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStack& held) {
@@ -239,7 +261,7 @@ bool handsBrewUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStack& 
   const ivec3 at = hit.block;
   if (reg().block(w.getBlock(at.x, at.y, at.z)).key != "brewing_stand") return false;
   // (AlambicBlockEntity.zoneAt / bottleIndexAt: the rack left of 7.5, its spots split at 2 and 4; the dome over 0.16 up)
-  const vec3 n = handsNorthLocal(handsFacing(w, at), hit.point - vec3(at));
+  const vec3 n = handsLocal(w, at, handsFacing(w, at), hit.point);
   const float lx = n.x * 16;
   // (its recipe book, lying in front: AlambicBookLayout's buttons turn its pages)
   if (lx >= 1 && lx <= 15 && n.y * 16 <= 2.2f && n.z * 16 <= 7.6f) {
@@ -291,7 +313,7 @@ bool handsJukeboxUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStac
     return true;
   }
   // (JukeboxBlock.isNeedleHit: on the top, the arm's strip at the left)
-  const vec3 n = handsNorthLocal(handsFacing(w, at), hit.point - vec3(at));
+  const vec3 n = handsLocal(w, at, handsFacing(w, at), hit.point);
   const bool needle = n.y * 16 >= 15.9f && n.x * 16 >= 1 && n.x * 16 <= 7 && n.z * 16 >= 6 && n.z * 16 <= 10;
   if (needle) {
     json* e = w.blockEntity(at.x, at.y, at.z);

@@ -4,6 +4,7 @@
 // turns about its back edge. Opened by the container screen and the chest scene (yours: both halves of a large chest),
 // and by the others working a chest (Player::stationKind 5, the chest nearest their hand).
 #include "render/chest_layer.h"
+#include "world/placement.h"
 #include "render/item_layers.h"
 #include "client/app.h"
 #include "client/session.h"
@@ -214,10 +215,9 @@ public:
     const float fdt = (float)std::min(dt, 0.1);
     // what's open: yours (and each one's other half), the others' at work at a chest
     std::set<std::tuple<int, int, int>> want;
-    const bool handsOn = s.app.settings.handsStations;
     auto add = [&](ivec3 p) {
       if (!isChest(w.getBlock(p.x, p.y, p.z))) return;
-      if (handsOn && stationModel(w.getBlock(p.x, p.y, p.z)) && handsChest(w, p)) return;   // (drawn hands-on: render/hands_chests.cpp)
+      if (stationModel(w.getBlock(p.x, p.y, p.z)) && (handsChest(w, p) || handsBarrel(w, p))) return;   // (our own chest or barrel, its lid lifted: render/hands_chests.cpp, Hands-on Stations on or off)
       ivec3 hs[2]; const int n = chestHalves(w, p, hs);
       if (!n) { want.insert({p.x, p.y, p.z}); return; }
       for (int i = 0; i < n; i++) want.insert({hs[i].x, hs[i].y, hs[i].z});
@@ -372,7 +372,8 @@ public:
         WorldShapeNb cnb(w, pos.x, pos.y, pos.z);
         int cx = 0, cy = 0, cz = 0;
         restShift(o.id, cnb, cx, cy, cz);
-        mat4 m = glm::translate(mat4(1), rel + vec3(0.5f + cx / 16.f, cy / 16.f, 0.5f + cz / 16.f));
+        const mat4 placed = glm::translate(mat4(1), rel) * placeMatrixAt(w, pos);   // (where it was set down: as the mesher draws it)
+        mat4 m = glm::translate(placed, vec3(0.5f + cx / 16.f, cy / 16.f, 0.5f + cz / 16.f));
         m = glm::rotate(m, -(o.facing & 3) * PI / 2, vec3(0, 1, 0));   // (the mesher's turn, world/shapes.cpp rotBox: +z to -x for meta 1)
         m = glm::translate(m, vec3(-0.5f, 0, -0.5f));
         VR.draw(cab.base.gl, m * cab.base.matrix(), L);
@@ -382,10 +383,10 @@ public:
         VR.draw(cab.lid.gl, dm * cab.lid.matrix(), L);
         if (s.app.settings.handsStations && e > 0.6f) doorThings.push_back({pos, dm, L, e});   // (the note and sort button on its inside: below)
         if (o.settling || o.t < 0.2f) continue;
-        drawInside(s, w, VR, o, pos, glm::translate(mat4(1), rel + vec3(cx / 16.f, cy / 16.f, cz / 16.f)), L, (float)f.time);
+        drawInside(s, w, VR, o, pos, glm::translate(placed, vec3(cx / 16.f, cy / 16.f, cz / 16.f)), L, (float)f.time);
         continue;
       }
-      const int half = reg().block(o.id).str("shape").empty() && doubleChestFor(reg().block(o.id).faces[4])
+      const int half = DOUBLE_CHESTS && reg().block(o.id).str("shape").empty() && doubleChestFor(reg().block(o.id).faces[4])
         ? doubleChestHalf(o.facing, pos.x, pos.z, [&](int dx, int dz) { return w.getBlock(pos.x + dx, pos.y, pos.z + dz) == o.id && (w.getMeta(pos.x + dx, pos.y, pos.z + dz) & 3) == o.facing; }) : -1;
       ChestModels& cm = modelsFor(o.id, o.facing, o.lidRow, half);
       if (!cm.base.ready()) continue;
@@ -397,7 +398,7 @@ public:
       WorldShapeNb nb(w, pos.x, pos.y, pos.z);
       int ox = 0, oy = 0, oz = 0;
       restShift(o.id, nb, ox, oy, oz);
-      const mat4 m = glm::translate(mat4(1), rel + vec3(ox / 16.f, oy / 16.f, oz / 16.f));
+      const mat4 m = glm::translate(mat4(1), rel) * placeMatrixAt(w, pos) * glm::translate(mat4(1), vec3(ox / 16.f, oy / 16.f, oz / 16.f));   // (turned as it was set down, as the mesher draws it shut: the lid stays on it)
       VR.draw(cm.base.gl, m * cm.base.matrix(), L);
       // the lid turns about its back edge: the front rises
       const vec3 d = FRONT[o.facing & 3];
@@ -418,7 +419,7 @@ public:
       const u8 cl = aroundAirLight(w, pos.x, pos.y, pos.z);
       const VoxelLight CL{(cl >> 4) / 15.f, (cl & 15) / 15.f};
       Open co; co.facing = w.getMeta(pos.x, pos.y, pos.z) & 3; co.mine = true; co.t = 1;
-      drawInside(s, w, VR, co, pos, glm::translate(mat4(1), rel), CL, (float)f.time);
+      drawInside(s, w, VR, co, pos, glm::translate(mat4(1), rel) * placeMatrixAt(w, pos), CL, (float)f.time);
     }
     if (begun) VR.end();
     // a cupboard door's inside (the hands-on chest lid, on the door): our parchment with the name of what you look at, the sort button
@@ -457,6 +458,16 @@ void chestScreenOpened(ivec3 pos, bool open) {
   c = std::max(0, c + (open ? 1 : -1));
   if (!c) g_wanted.erase({pos.x, pos.y, pos.z});
 }
+bool chestScreenLiftsLid(World& w, ivec3 at) {
+  const BlockId id = w.getBlock(at.x, at.y, at.z);
+  return reg().block(id).key == "oak_coffin" || (stationModel(id) && (handsChest(w, at) || handsBarrel(w, at)));
+}
+bool chestScreenLiftLid(World& w, ivec3 at) {
+  if (!chestScreenLiftsLid(w, at) || chestLidOpen(w, at)) return false;
+  setChestLidOpen(w, at, true);
+  return true;
+}
+void chestScreenDropLid(World& w, ivec3 at) { if (chestScreenLiftsLid(w, at)) setChestLidOpen(w, at, false); }
 void registerChestLayer() { registerRenderLayer([](GameSession&) { return std::make_shared<ChestLayer>(); }); }
 
 } // namespace dq

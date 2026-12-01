@@ -162,6 +162,15 @@ struct WorldForm {
                     "Islands: the seas risen over most of the land. Floating Islands: the land in islands hanging over the void. Endless Winter: snow everywhere, the lakes frozen. "
                     "Hell: a world that ended long ago, scorched, its seas turned to lava. Flat: an endless field of grass. (The Nether, Skylands and End are as ever.)", 120)) *worldType = wt;
       }
+      if (underDepth) {   // (only when the world is made: the land's kind never changes after)
+        int sm = ruleOn(rules, "smoothTerrain") ? 1 : 0;
+        if (k.cycle("Terrain", &sm, {"Classic blocks", "Smooth land"}, 1,
+                    "Classic blocks: the land is made of blocks, as ever. Smooth land: hills, cliffs, caves and shores are smooth natural shapes, "
+                    "in every world from the Skylands to the End; buildings, dungeons and what you build stay blocks. Chosen now, kept for good.", 120))
+          rules["smoothTerrain"] = sm == 1;
+      } else if (k.category("Terrain")) {
+        k.note(ruleOn(rules, "smoothTerrain") ? "Smooth land (chosen when the world was made)." : "Classic blocks (chosen when the world was made).");
+      }
       if (underDepth && worldType && (*worldType == 0 || *worldType == 2 || *worldType == 3)) {   // (the deep world's: docs/WORLD_DEPTH.md)
         int ud = clampv(*underDepth, 1, 4) - 1;
         if (k.cycle("Underworld Depth", &ud, {"256 blocks", "512 blocks", "768 blocks", "1024 blocks"}, 3,
@@ -255,8 +264,9 @@ public:
   WorldEntry* sel() { return selected >= 0 && selected < (int)worlds.size() ? &worlds[selected] : nullptr; }
   void onOpen(App& a) override {
     worlds = listWorlds(); form.init(json(), false, nullptr, nullptr);
-    view = LIST; selected = worlds.empty() ? -1 : 0;
+    view = startSettings ? SETTINGS : LIST; selected = worlds.empty() ? -1 : 0;
   }
+  bool startSettings = false;
   bool onBack(App&) override {
     if (backConsumedByText()) return true;
     if (view == SETTINGS) { view = CREATE; return true; }
@@ -445,6 +455,12 @@ public:
   }
 };
 std::unique_ptr<Screen> makeWorldsScreen() { return std::make_unique<WorldsScreen>(); }
+// (--screen newworld: straight to a new world's settings, for tests and screenshots)
+std::unique_ptr<Screen> makeNewWorldSettingsScreen() {
+  auto s = std::make_unique<WorldsScreen>();
+  s->startSettings = true;
+  return s;
+}
 
 // ---- World Settings of a saved world, or the one being played (pause menu) -------------------------------------
 class WorldSettingsScreen : public Screen {

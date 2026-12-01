@@ -29,7 +29,8 @@ bool isClutterRockKey(std::string_view key);
 class BiomeFeatures {
 public:
   // dir: data/worldgen. False without the data.
-  bool load(const fs::path& dir, const LandBiomes& biomes, u64 seed, bool groundCover = false);   // groundCover (terrain 26): the leaf litter under the woods (data/worldgen/ground_cover.json)
+  // sideColumns (terrain 28): a block column laid the way its data says (a pumpkin beside its stem, east), not always up
+  bool load(const fs::path& dir, const LandBiomes& biomes, u64 seed, bool groundCover = false, bool sideColumns = false);   // groundCover (terrain 26): the leaf litter under the woods (data/worldgen/ground_cover.json)
   bool ok() const { return loaded_; }
   // a chunk's features. biome: each column's biome at its ground (LandBiomes index, z*16+x); builtOn: true where a
   // structure will stand (no bamboo or cactus columns poking through its roofs)
@@ -72,6 +73,7 @@ private:
 
   bool loaded_ = false;
   u64 seed_ = 0;
+  bool sideColumns_ = false;   // (terrain 28: block columns laid their way)
   const LandBiomes* bio_ = nullptr;
   std::vector<IntP> ints_;
   std::vector<Prov> provs_;

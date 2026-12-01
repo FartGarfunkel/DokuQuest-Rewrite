@@ -35,6 +35,8 @@ json vLoot(const std::string& kind, Mulberry32& rnd);
 void convertLootGear(json& items);   // mixed-ore pieces in a chest's 27 slots
 const std::vector<std::string>& loreKeys();
 std::vector<std::string> strList(const json& j);   // a JSON array of strings
+// a Smooth world's village paths: worn ground the land runs through (dirt paths and coarse dirt; in the desert, sand and gravel)
+inline std::vector<std::string> smoothPaths(bool desert) { return desert ? std::vector<std::string>{"sand", "sand", "gravel", "coarse_dirt"} : std::vector<std::string>{"dirt_path", "dirt_path", "dirt_path", "coarse_dirt", "gravel"}; }
 
 // how even the land is over a footprint (structures.js sLand): band heights and the original's
 struct Land { int lo, hi, mean, jlo, jhi, jmean; };

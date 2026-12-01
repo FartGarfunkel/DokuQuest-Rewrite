@@ -18,5 +18,11 @@ bool armor3dHas(const std::string& mat);             // a 3D set for this metal?
 struct Armor3dPart { VoxelGrid g; vec3 lo{0}; };
 // tint: the piece's colour (its icon's average; x < 0 keeps the set's own)
 std::map<std::string, Armor3dPart> armor3dSlot(const std::string& mat, int slot, float armW, int vpp, vec3 tint = vec3(-1));
+// the set's boxes in one slot that stand off our body part further than reach (skin px): its crowns, horns, wings,
+// spikes, crests and capes, for armour drawn as shells round the body (assets/char_lowpoly.h). Each box: its corners in
+// our part's frame (skin px from its pivot), and each face's corners with their places in pic (the set's picture,
+// recoloured as the voxels are; at most 128 texels across)
+struct Armor3dBox { std::string part; vec3 c[8]; vec3 mid{0}; struct Face { vec3 p[4]; vec2 uv[4]; } face[6]; };
+bool armor3dExtras(const std::string& mat, int slot, float armW, vec3 tint, float reach, std::vector<Armor3dBox>& out, VoxelTexture& pic);
 
 } // namespace dq

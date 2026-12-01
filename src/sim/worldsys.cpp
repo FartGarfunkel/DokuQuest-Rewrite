@@ -4,6 +4,8 @@
 #include "sim/crafting.h"
 #include "core/metals.h"
 #include "sim/worldsys.h"
+#include "gen/tree_grow.h"
+#include "sim/furnace_grid.h"
 #include "sim/catchup.h"
 #include "sim/cave_drips.h"
 #include "sim/trommel.h"
@@ -246,7 +248,38 @@ public:
     BlockId below = w.getBlockPhys(x, y - 1, z);
     if (!R.tSolid[below] && !R.tLiquid[below] && below != AIR) return;
     int next = lvl + 1;
-    for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (canFlowInto(w, x + dx, y, z + dz, kind, next)) flowInto(w, x + dx, y, z + dz, kind, (u8)next);
+    // on Smooth land running water makes for the way down: only toward the nearest drop within four cells (two for lava),
+    // as a stream runs down a slope; all round only when there's none in reach (it fanned out over every slope in wide
+    // steps). The blocky worlds spread as the original does
+    bool toward[4] = {true, true, true, true};
+    if (w.smooth) {
+      int dist[4], best = 99;
+      for (int i = 0; i < 4; i++) {
+        dist[i] = 99;
+        // (a way already running with it still counts: the way down it found stays the way it goes)
+        if (!canFlowInto(w, x + D4[i][0], y, z + D4[i][1], kind, next) && R.tLiquid[w.getBlockPhys(x + D4[i][0], y, z + D4[i][1])] != kind) continue;
+        dist[i] = dropDistance(w, x + D4[i][0], y, z + D4[i][1], kind, i, 1, kind == 1 ? 4 : 2);
+        best = std::min(best, dist[i]);
+      }
+      if (best < 99) for (int i = 0; i < 4; i++) toward[i] = dist[i] == best;
+    }
+    for (int i = 0; i < 4; i++) if (toward[i] && canFlowInto(w, x + D4[i][0], y, z + D4[i][1], kind, next)) flowInto(w, x + D4[i][0], y, z + D4[i][1], kind, (u8)next);
+  }
+  static constexpr int D4[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};   // (i ^ 1: the way back)
+  // how many cells on (along open cells, never back the way it came) to where it can fall: d at a cell open below, 99 none
+  int dropDistance(World& w, int x, int y, int z, int kind, int from, int d, int maxD) {
+    const Registry& R = reg();
+    if (inWorldY(y - 1) && !landFloorAt(y) && (canFlowInto(w, x, y - 1, z, kind, 0) || R.tLiquid[w.getBlockPhys(x, y - 1, z)] == kind)) return d;
+    if (d >= maxD) return 99;
+    int best = 99;
+    for (int i = 0; i < 4; i++) {
+      if (i == (from ^ 1)) continue;
+      const int nx = x + D4[i][0], nz = z + D4[i][1];
+      if (!canFlowInto(w, nx, y, nz, kind, 7) && R.tLiquid[w.getBlockPhys(nx, y, nz)] != kind) continue;
+      best = std::min(best, dropDistance(w, nx, y, nz, kind, i, d + 1, maxD));
+      if (best == d + 1) break;
+    }
+    return best;
   }
   void tick(World& w, double dt) override {
     acc += dt;
@@ -353,6 +386,23 @@ bool growTree(Level& lv, World& w, int x, int y, int z, double r) {
     return placeParts(cp);
   }
   if (hooks().growTree) return hooks().growTree(w, x, y, z, type, r);
+  // a world of grown trees (terrain 27): its kind's grown shape, round wood and all, as the generator grows them (the
+  // azalea an oak's shape in its own leaves, the gum a birch's...). Grown from this fallback's cube logs, a lush cave's
+  // azaleas came up as square-trunked trees among the round ones
+  if (lv.info.genVersion >= 27) {
+    std::string k = type == "azalea" ? "oak" : type;
+    if (const TreeSpecies* sp = treeSpecies(k)) {
+      BlockId leaves = 0;
+      if (type == "azalea") leaves = r < 0.3 ? R.blockId("flowering_azalea_leaves") : R.blockId("azalea_leaves");
+      std::vector<GrownBlock> gb;
+      grownTreeBlocks(*sp, hash32(x, y, z, (i32)lv.info.seed ^ 0x7EE5), treeSizeOf(r), gb, TREE_REACH, leaves, false, lv.info.genVersion >= 28);
+      if (!gb.empty()) {
+        std::vector<std::array<int, 6>> parts;
+        for (const GrownBlock& g : gb) parts.push_back({x + g.at.x, y + g.at.y, z + g.at.z, (int)g.id, g.leaf ? 1 : 0, (int)g.meta});
+        return placeParts(parts);
+      }
+    }
+  }
   auto pick = [&](std::initializer_list<std::string> keys) { for (auto& k : keys) { BlockId id = R.blockId(k); if (id) return id; } return (BlockId)0; };
   BlockId log = pick({type + "_log", "log"}), leaves = pick({type + "_leaves", type + "_needles", "leaves"});
   if (!log || !leaves) return false;
@@ -657,66 +707,42 @@ std::string smeltResult(const std::string& in, const std::string& kind) {
   return out;
 }
 bool tickFurnace(json& e, double dt, const std::string& kind) {
+  // the hands-on furnace, smoker and blast furnace cook on their grid (sim/furnace_grid.h; an older save's four spots,
+  // nine slots, become one)
+  if (furnaceGridSize(kind) && ((e.contains("grid") && e["grid"].is_array()) || (e.contains("items") && e["items"].is_array() && e["items"].size() >= 9)))
+    return furnaceGridTick(e, dt, kind);
   if (!e.contains("items") || !e["items"].is_array()) e["items"] = json::array({nullptr, nullptr, nullptr});
   json& items = e["items"];
   while (items.size() < 3) items.push_back(nullptr);
-  // a hands-on furnace (sim/hands.h) has four spots to cook on and four for what's done: slots 0, 3, 4, 5 and 2, 6, 7, 8
-  // (the classic three — input, fuel, output — are the first of each, so the screen and hoppers see what they always did)
-  const bool multi = items.size() >= 9;
-  static const int IN[4] = {0, 3, 4, 5}, OUT[4] = {2, 6, 7, 8};
-  const int spots = multi ? 4 : 1;
-  ItemStack fuel = ItemStack::fromJson(items[1]);
-  if (kind == "smoker" || kind == "blast") dt *= 2;
-  // what each spot makes, and whether there's room for it among what's done
-  std::string result[4]; bool can[4] = {false, false, false, false}; int active = 0;
-  auto room = [&](const std::string& r) {
-    for (int k = 0; k < spots; k++) { const ItemStack o = ItemStack::fromJson(items[OUT[k]]); if (o.empty() || (o.id == r && o.n < maxStackOf(r))) return true; }
-    return false;
-  };
-  for (int k = 0; k < spots; k++) {
-    const ItemStack in = ItemStack::fromJson(items[IN[k]]);
-    result[k] = in.empty() ? "" : smeltResult(in.id, kind);
-    can[k] = !result[k].empty() && room(result[k]);
-    active += can[k];
-  }
+  ItemStack in = ItemStack::fromJson(items[0]), fuel = ItemStack::fromJson(items[1]), out = ItemStack::fromJson(items[2]);
+  dt *= furnaceSpeed(kind);
+  const std::string result = in.empty() ? "" : smeltResult(in.id, kind);
+  const bool can = !result.empty() && (out.empty() || (out.id == result && out.n < maxStackOf(result)));
   bool changed = false;
-  double burn = e.value("burn", 0.0);
-  json cooks = e.contains("cooks") && e["cooks"].is_array() ? e["cooks"] : json::array({0.0, 0.0, 0.0, 0.0});
-  while (cooks.size() < 4) cooks.push_back(0.0);
-  cooks[0] = e.value("cook", 0.0);
-  if (burn <= 0 && active > 0 && !fuel.empty() && fuelValue(fuel.id) > 0) {
+  double burn = e.value("burn", 0.0), cook = e.value("cook", 0.0);
+  if (burn <= 0 && can && !fuel.empty() && fuelValue(fuel.id) > 0) {
     burn = fuelValue(fuel.id) * SMELT_TIME; e["burnMax"] = burn; e["burnId"] = fuel.id;   // (what burns: drawn in the fire, burning down: render/furnace_layer.cpp)
     if (fuel.id == "lava_bucket") items[1] = ItemStack("bucket", 1).toJson();
     else { fuel.n--; items[1] = fuel.n <= 0 ? json() : fuel.toJson(); }
     changed = true;
   }
   if (burn > 0) {
-    burn = std::max(0.0, burn - dt * std::max(1, active));   // (hands-on: the more cooking, the faster the fire goes)
-    for (int k = 0; k < spots; k++) {
-      double cook = cooks[k].get<double>();
-      if (!can[k]) { cooks[k] = 0.0; continue; }
+    burn = std::max(0.0, burn - dt);
+    if (can) {
       const double was = cook;
       cook += dt;
       // the stages the furnace's front shows (render/furnace_layer.cpp: ore glowing, food turned cooked) reach players too
-      if (k == 0) for (double at : {SMELT_TIME * 0.3, SMELT_TIME * 0.55}) if (was < at && cook >= at) changed = true;
-      if (cook >= SMELT_TIME && room(result[k])) {
+      for (double at : {SMELT_TIME * 0.3, SMELT_TIME * 0.55}) if (was < at && cook >= at) changed = true;
+      if (cook >= SMELT_TIME) {
         cook = 0;
-        ItemStack in = ItemStack::fromJson(items[IN[k]]); in.n--; items[IN[k]] = in.n <= 0 ? json() : in.toJson();
-        for (int o = 0; o < spots; o++) {   // (the hands-on placeOneOutput: onto the same, else the first free)
-          ItemStack out = ItemStack::fromJson(items[OUT[o]]);
-          if (!out.empty() && !(out.id == result[k] && out.n < maxStackOf(result[k]))) continue;
-          if (out.empty()) { bool same = false; for (int q = o + 1; q < spots; q++) { const ItemStack x = ItemStack::fromJson(items[OUT[q]]); if (x.id == result[k] && x.n < maxStackOf(result[k])) { same = true; break; } } if (same) continue; }
-          if (out.empty()) items[OUT[o]] = ItemStack(result[k], 1).toJson(); else { out.n++; items[OUT[o]] = out.toJson(); }
-          break;
-        }
+        in.n--; items[0] = in.n <= 0 ? json() : in.toJson();
+        if (out.empty()) items[2] = ItemStack(result, 1).toJson(); else { out.n++; items[2] = out.toJson(); }
         changed = true;
       }
-      cooks[k] = cook;
-    }
+    } else cook = 0;
     if (burn <= 0) changed = true;
-  } else for (int k = 0; k < spots; k++) { const double c = cooks[k].get<double>(); if (c > 0) cooks[k] = std::max(0.0, c - dt * 2); }
-  e["burn"] = burn; e["cook"] = cooks[0];
-  if (multi) e["cooks"] = cooks;
+  } else if (cook > 0) cook = std::max(0.0, cook - dt * 2);
+  e["burn"] = burn; e["cook"] = cook;
   return changed;
 }
 void tickFurnaces(Level& lv, double dt) {

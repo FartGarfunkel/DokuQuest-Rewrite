@@ -19,7 +19,7 @@ struct ModelPart { vec3 c{0}, h{0}; mat3 R{1}; std::array<std::string, 6> tile; 
 bool partsGrid(const std::vector<ModelPart>& parts, float vox, const TileSet& ts, VoxelGrid& g, vec3& lo, VoxelFaceColor& fc);
 
 // the parts of a vehicle or machine item, sat on its base (y 0) and centred: minecarts (with what they carry), the
-// rowboats, the sailboat, the sailing ship, the waterwheel, the windmill. Empty if the item isn't one of them.
+// rowboats, the sailboat, the sailing ship, the carriage, the waterwheel, the windmill. Empty if the item isn't one of them.
 std::vector<ModelPart> vehicleItemParts(const std::string& item);
 
 // a rowboat's oar handles where the rower holds them, as render/vehicle_layer.cpp draws the oars (rel: the boat's place

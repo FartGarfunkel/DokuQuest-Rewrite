@@ -44,6 +44,9 @@ public:
   // the Nether of terrain version 5 (the classic Nether: open land under a high roof): its structures stand on the ground there
   virtual bool openNether() const { return false; }
   virtual int genVersion() const { return 0; }   // (the world's terrain version: plans that changed keep the old way in older worlds)
+  // the terrain version the built places go by (terrain 28 on): every band answers this one, the Depths too — their
+  // genVersion() stays 0 as it always was, so nothing older changes its mind there
+  virtual int placesVersion() const { return genVersion(); }
 };
 
 struct StructurePlan {
@@ -97,6 +100,8 @@ struct StructureType {
   double chance = 0.5;             // chance a region has one
   int clearance = 6;               // later types keep this far (plus their own radius) from this one
   int separation = 0;               // minimum centre-to-centre distance from other places (0 = no extra rule)
+  bool route = false;               // a road: long and thin, laid round what is there by its own router, so the keep-clear
+                                    // rules (a box half its length wide) never apply to it
   u32 dims = 1u << DIM_OVERWORLD;  // bit per stacked band (DIM_*)
   u32 realms = 1u << REALM_MAIN;   // bit per realm (side worlds have their own generators)
   u32 flags = 0;                   // SF_*

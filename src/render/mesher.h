@@ -7,6 +7,7 @@
 // mesh_shapes.cpp (shaped blocks, models, redstone, rails), mesh_plants.cpp (3D voxel plants).
 #pragma once
 #include "world/world.h"
+#include "render/land_mesh.h"
 
 namespace dq {
 
@@ -28,7 +29,7 @@ struct ChunkVertex { u32 a = 0, b = 0, c = 0, d = 0, e = 0; };   // e: sun RGB, 
 static_assert(sizeof(ChunkVertex) == 20, "vertex must be 20 bytes");
 namespace Tint { enum : u8 { None = 0, Grass = 1, Foliage = 2, Water = 3, Dust = 4 }; }
 
-namespace Sway { enum : u8 { None = 0, Plant = 1, Leaves = 2, Water = 3, Hang = 4 }; }
+namespace Sway { enum : u8 { None = 0, Plant = 1, Leaves = 2, Water = 3, Hang = 4, Tendril = 96 }; }   // (Tendril + 0..15: a sculk sensor's, by how far up it)
 // Emissive: lit at full brightness; Liquid: water/lava/portal surface; Cutout: alpha-tested; Translucent: blended;
 // NoRelief: no micro-voxel relief (plants, tilted parts); Lava: glows; Flowing: the flow picture scrolls (rivers,
 // waterfalls); TintAll: the whole picture takes the tint (water, dust) instead of only its tint-marked pixels.
@@ -46,9 +47,13 @@ struct MeshInput {
   u8 light[N * N * NY];
   LightRgb rgb[N * N * NY];                // sun + block RGB the smooth bias samples (parallel to light)
   u8 climate[N * N * 2];                       // temp, humidity per apron column (x,z)
+  i8 dens[N * N * NY];                         // a Smooth world's land (world/land.h, as read through the blocks)
+  bool smooth = false;                         // a Smooth world: land cells are drawn as the land's surface (land_mesh.h), not cubes
+  std::vector<std::pair<int, PlaceRec>> recs;  // where things sit in this section's cells (world/placement.h): idx -> record
   std::vector<std::pair<int, BlockId>> potPlants;   // idx -> plant in a flower pot (block entities)
   struct Part { i8 x, y, z; BlockId id; u8 meta; };
   std::vector<Part> parts;                     // the section's attachments (world/attach.h): drawn in their cell beside its main block
+  std::vector<std::pair<int, float>> feet;     // a felled tree's wood cut from what it stood on (render/felled_mesh.h): idx -> how far under its cell's floor its foot reached
   bool empty = true;                           // nothing to draw
   vec3 origin() const { return vec3(cx * 16, dimBase(dim) + sy * 16, cz * 16); }
 };
@@ -68,11 +73,12 @@ u16 sectionVisibility(const MeshInput& in);   // flood fill of the open cells (m
 std::vector<ivec3>& meshHiddenBlocks();
 struct MeshOutput {
   std::vector<ChunkVertex> opaque, cutout, trans;   // quads (4 vertices each)
+  std::vector<LandVertex> land;                     // a Smooth world's land surface (triangles)
   MeshFx fx;
   bool detail = true;          // built with 3D plants
   u16 vis = 0x7FFF;            // cave culling: which pairs of the section's 6 faces see each other through it (sectionVisPair)
   double ms = 0;               // time spent meshing
-  bool empty() const { return opaque.empty() && cutout.empty() && trans.empty(); }
+  bool empty() const { return opaque.empty() && cutout.empty() && trans.empty() && land.empty(); }
 };
 
 struct MesherOptions {
@@ -80,8 +86,10 @@ struct MesherOptions {
   bool wavingPlants = true;
   bool detail = true;          // 3D voxel plants (settings.plantDetail near/all decides per section)
   bool greedy = true;          // merge flat, evenly lit faces
+  u8 foliage = 1;              // leaves: 0 cubes (Low), 1 up to three leafy cards (Medium), 2 up to five (High) (settings.foliageDetail, render/tree_mesh.h)
 };
 
+inline u8 foliageLevelOf(const std::string& s) { return s == "low" ? 0 : s == "medium" ? 1 : 2; }   // settings.foliageDetail -> MesherOptions::foliage
 bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in);   // false if the chunk isn't loaded
 void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions& opt);
 

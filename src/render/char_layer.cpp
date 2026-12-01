@@ -1,10 +1,14 @@
 #include <chrono>
+#include "assets/char_lowpoly.h"
+#include "sim/creature.h"
 #include <algorithm>
 // render/char_layer.cpp — players drawn as voxel characters (render/skins.js avatarDraws, game/anim.js,
 // game/capes.js, game/carried.js, game/charparts.js, render/gear3d.js gearDraws).
+#include "sim/land_physics.h"
 #include "ui/cinematic.h"
 #include "sim/attack_moves.h"
 #include "render/book_model.h"
+#include "sim/physics.h"
 #include "render/journal_model.h"
 #include "ui/book_ui.h"
 #include "ui/held_book.h"
@@ -18,6 +22,7 @@
 #include "render/char_layer.h"
 #include "render/spell_hands.h"
 #include "assets/shield3d.h"
+#include "assets/item_lowpoly_armour.h"
 #include "sim/shield_shape.h"
 #include "assets/item_build.h"
 #include "sim/blockinfo.h"
@@ -26,6 +31,7 @@
 #include "render/rod_tip.h"
 #include "assets/cape_tex.h"
 #include "render/item_layers.h"
+#include "world/land.h"
 #include "render/fp_motion.h"
 #include "client/app.h"
 #include "render/creature_models.h"
@@ -106,6 +112,7 @@ static mat4 swingAlign(vec3 ra, vec3 rb, vec3 wa, vec3 wb) {
   return glm::translate(mat4(1), wa) * R * glm::translate(mat4(1), -ra);
 }
 
+static World* maceWorld() { App* A = appIfAny(); return A && A->session && A->session->level ? &A->session->world() : nullptr; }
 void maceChainStep(MaceChain& c, vec3 anchor, const float* seg, int n, glm::dvec3 origin, double tnow) {
   if (n <= 0 || !seg) return;
   auto hang = [&] {
@@ -161,10 +168,24 @@ void maceChainStep(MaceChain& c, vec3 anchor, const float* seg, int n, glm::dvec
         from = c.p[i];
       }
     }
+    // the chain and its ball rest on what's under them, a block or the land, instead of swinging down through it
+    if (World* W = maceWorld()) for (int i = 0; i < n; i++) {
+      const glm::dvec3 P = origin + glm::dvec3(c.p[i]);
+      const float r = i + 1 == n ? 0.09f : 0.03f;
+      auto solidAt = [&](double y) {
+        return collides(*W, P.x - r, y - r, P.z - r, P.x + r, y + r, P.z + r) || (W->smooth && landInsideAt(*W, (float)P.x, (float)y - r, (float)P.z));
+      };
+      if (!solidAt(P.y)) continue;
+      double up = std::floor(P.y - r) + 1 + r + 0.002;
+      if (W->smooth) if (const float g = landSurfaceBelow(*W, (float)P.x, (float)P.y + 1.f, (float)P.z, 1.5f); g > -INFINITY && g + r > up - 1) up = std::max((double)g + r + 0.002, up - 1);
+      if (solidAt(up)) continue;   // (in a wall, not on a floor: left)
+      c.p[i].y = (float)(up - origin.y);
+      c.prev[i] = c.p[i] - (c.p[i] - c.prev[i]) * vec3(0.5f, 0.f, 0.5f);   // (it lands: no bounce, a little roll on)
+    }
   }
 }
 
-bool drawSwingingMace(const VoxelModel& im, const mat4& placed, VoxelLight light, vec4 tint, float glint) {
+bool drawSwingingMace(const VoxelModel& im, const mat4& placed, VoxelLight light, vec4 tint, float glint, const void* key, const glm::mat3* toWorld, const glm::dvec3* eye) {
   if (!im.haftGl.ready() || im.loose.empty()) return false;
   const int n = (int)im.loose.size();
   for (int i = 0; i < n; i++) if (!im.loose[i].gl || !im.loose[i].gl->ready()) return false;
@@ -174,25 +195,31 @@ bool drawSwingingMace(const VoxelModel& im, const mat4& placed, VoxelLight light
     const vec3 ra = vec3(placed * vec4(im.loose[i].a, 1)), rb = vec3(placed * vec4(im.loose[i].b, 1));
     seg[i] = std::max(0.02f, glm::length(rb - ra));
   }
-  const vec3 anchor = vec3(placed * vec4(im.loose[0].a, 1));
+  // (the hand view's mace is drawn in the view's own space: its chain is swung in the world's, about the eye, so it hangs down
+  //  and lags as you turn and walk, not stuck to the view; each holder's chain its own, each hand's: one shared by every
+  //  mace of a kind had been yanked from hand to hand and reset)
+  const glm::mat3 W = toWorld ? *toWorld : glm::mat3(1), Wi = glm::transpose(W);
+  const vec3 anchorD = vec3(placed * vec4(im.loose[0].a, 1)), anchor = W * anchorD;
   struct Slot { const void* key; MaceChain c; };
   static std::vector<Slot> C;
+  const void* K = key ? key : &im;
   const double tnow = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
   glm::dvec3 origin{0};
-  if (App& A = app(); A.session) origin = A.session->frame.cam.origin;
+  if (eye) origin = *eye; else if (App* A = appIfAny(); A && A->session) origin = A->session->frame.cam.origin;
   Slot* me = nullptr;
-  for (auto& q : C) if (q.key == &im && tnow - q.c.t < 0.5) { me = &q; break; }
+  for (auto& q : C) if (q.key == K && tnow - q.c.t < 0.5) { me = &q; break; }
   if (!me) {
     C.erase(std::remove_if(C.begin(), C.end(), [&](const Slot& q) { return tnow - q.c.t > 1.0; }), C.end());
-    C.push_back({&im, MaceChain{}});
+    C.push_back({K, MaceChain{}});
     me = &C.back();
   }
   maceChainStep(me->c, anchor, seg.data(), n, origin, tnow);
-  vec3 from = anchor;
+  vec3 from = anchorD;
   for (int i = 0; i < n; i++) {
     const vec3 ra = vec3(placed * vec4(im.loose[i].a, 1)), rb = vec3(placed * vec4(im.loose[i].b, 1));
-    voxelRenderer().draw(*im.loose[i].gl, swingAlign(ra, rb, from, me->c.p[i]) * placed * im.haftFrame.matrix(), light, tint, glint);
-    from = me->c.p[i];
+    const vec3 to = Wi * me->c.p[i];
+    voxelRenderer().draw(*im.loose[i].gl, swingAlign(ra, rb, from, to) * placed * im.haftFrame.matrix(), light, tint, glint);
+    from = to;
   }
   return true;
 }
@@ -296,6 +323,7 @@ void shieldInHand(const CharRig& R, int part, const std::string& id, float side,
   voxelRenderer().draw(im.gl, shieldPlacement(R, part, side, k) * im.matrix(), light, tint, glint ? 1.f : 0.f);
 }
 // skins.js held(): an item in a fist (fore = the forearm's frame, model pixels about the elbow; side -1 = the left hand)
+static const void* g_maceKey = nullptr;   // (whose hands: a mace's chain swung for each holder: drawCharacter sets it)
 void heldInHand(const mat4& fore, std::string id, float side, VoxelLight light, vec4 tint, bool glint = false, u32 rodOwner = 0, double now = 0, glm::dvec3 camPos = glm::dvec3(0), const std::string& modelKey = "", vec3* headOut = nullptr, const float* fpYaw = nullptr) {
   if (id == "fishing_rod") id = "fishing_rod_tp";
   const VoxelModel& im0 = itemModel(modelKey.empty() ? id : modelKey);
@@ -309,6 +337,12 @@ void heldInHand(const mat4& fore, std::string id, float side, VoxelLight light, 
   mat4 hm = glm::translate(fore, vec3(0, -6 + T[0], -1 + T[1]));
   const ItemDef* fd = reg().item(id);
   const bool armTool = isHandheld(id) || (fd && fd->hasTool);   // (swords and tools: along the arm, full size, as third person holds them)
+  if (isCarriedLantern(id)) {   // hung from the fist by its bail, upright, not tipped in the hand like a block
+    hm = lanternHang(fore, (float)now, im.matrix());
+    if (headOut) *headOut = vec3(hm * im.matrix() * vec4(16.f, 8.f, 16.f, 1.f));
+    voxelRenderer().draw(im.gl, hm * im.matrix(), light, tint, glint ? 1.f : 0.f);
+    return;
+  }
   if (fpYaw && !armTool && !im.torch3d && !im.stand && !isBowKey(id) && id.rfind("fishing_rod", 0) != 0) {   // (a torch: held as a pickaxe, below)   // seamless first person: the old hand view's grip, at your own fist, turned with you
     // (turned with you and tipped with your look, as the old hand view held things; the fist is nearer the eye than that
     // view's was, so all a little smaller: DQ_DEV_FPGRIPK)
@@ -373,7 +407,7 @@ void heldInHand(const mat4& fore, std::string id, float side, VoxelLight light, 
     hm = glm::scale(hm, vec3((1 + T[2]) / CHAR_PX)) * heldMat(id);
   }
   (void)side;
-  if ((id.find("mace") != std::string::npos || modelKey.rfind("pt:mace", 0) == 0) && drawSwingingMace(im, hm, light, tint, glint ? 1.f : 0.f)) {
+  if ((id.find("mace") != std::string::npos || modelKey.rfind("pt:mace", 0) == 0) && drawSwingingMace(im, hm, light, tint, glint ? 1.f : 0.f, g_maceKey ? (const char*)g_maceKey + (side < 0 ? 1 : 0) : nullptr)) {
     if (headOut) *headOut = vec3(hm * vec4(0, 0.15f, 0, 1));
     return;
   }
@@ -420,6 +454,10 @@ void drawnBow(const CharRig& R, VoxelLight light, vec4 tint, bool glint) {
 std::string toolType(const std::string& id) { const ItemDef* d = reg().item(id); return d && d->hasTool ? d->tool.type : std::string(); }
 bool rx(const std::string& s, std::initializer_list<const char*> parts) { for (auto p : parts) if (s.find(p) != std::string::npos) return true; return false; }
 }
+
+// creatures on the shared body (render/creature_layer.cpp: the skeletons) hold things as a player does
+void charHeldInHand(const mat4& fore, const std::string& id, float side, VoxelLight light, vec4 tint) { heldInHand(fore, id, side, light, tint); }
+void charDrawnBow(const CharRig& R, VoxelLight light, vec4 tint) { drawnBow(R, light, tint, false); }
 
 // ------------------------------------------------------------------ test switches
 void CharacterLayer::devSwitches(GameSession& s) {
@@ -479,13 +517,13 @@ void CharacterLayer::update(GameSession& s, double dt) {
   time += dt;
   float fdt = (float)std::min(dt, 0.1);
   if (fdt <= 0) return;
-  // the local player's arm timers (the hand view keeps them)
-  if (Player* lp = s.player) if (HeldItemLayer* h = s.layer<HeldItemLayer>()) {
-    lp->swingT = h->swing;
-    // each swing begun is counted: the count goes to the others (net/protocol.cpp "sn"), whose games play it
+  // the local player's arm: the one swing (Player::startSwing, run by sim/controller.cpp), the same clock the hand view
+  // plays. Each swing begun is counted: the count goes to the others (net/protocol.cpp "sn"), whose games play it.
+  if (Player* lp = s.player) {
     Anim& a = anims[lp->id];
-    if (h->swing > 0 && (a.lastOwnSwing <= 0 || h->swing < a.lastOwnSwing - 0.05f)) lp->swingN++;
-    a.lastOwnSwing = h->swing;
+    lp->swingT = lp->swing;
+    if (lp->swing > 0 && (a.lastOwnSwing <= 0 || lp->swing < a.lastOwnSwing - 0.05f)) lp->swingN++;
+    a.lastOwnSwing = lp->swing;
   }
   for (auto& up : s.level->entities()) {
     Entity* e = up.get();
@@ -590,8 +628,17 @@ void CharacterLayer::update(GameSession& s, double dt) {
         }
       } else st.digT = 0;
     }
-    // weapon combos: a swing begun within 0.8 s of the last is the next of the chain (the combo window)
-    if (p->swingT > 0 && (st.lastSwing <= 0 || p->swingT < st.lastSwing - 0.05f)) {
+    // weapon combos: a swing begun within 0.8 s of the last is the next of the chain (the combo window).
+    // only an attack or a throw. A pickup, a place, and setting something on a station are the arm pump.
+    // What started the swing says how the arm plays it: yours is known (Player::armJob: 1 the dig pump, 2 the place pump,
+    // 0 a blow). Another player's is not sent: a swing of theirs with no blow or throw in it is taken as a use, and that
+    // is held until the swing ends.
+    const bool attackSwing = p->atkMove || p->throwArm;
+    if (p == s.player) st.armLatch = p->swingT > 0 ? p->armJob : 0;
+    else if (!attackSwing && p->swingT > 0) st.armLatch = 2;
+    else if (p->swingT <= 0) st.armLatch = 0;
+    if (st.armLatch) { st.swingU = 0; st.throwArm = 0; }
+    else if (attackSwing && p->swingT > 0 && (st.lastSwing <= 0 || p->swingT < st.lastSwing - 0.05f)) {
       st.swingN = time - st.swingAt < 0.8 ? (u8)((st.swingN + 1) % 3) : 0; st.swingAt = time; st.swingU = 0.0001f;
       st.throwArm = p->throwArm; if (p->throwArm) p->throwArm = 0;   // the throw that started this swing (the arm that let it go)
     }
@@ -605,13 +652,13 @@ void CharacterLayer::update(GameSession& s, double dt) {
         for (int dy = -1; dy <= 1; dy++) for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) {
           const int x = c0.x + dx, y = c0.y + dy, z = c0.z + dz;
           const BlockId id = bw.getBlock(x, y, z);
-          if (!bhas(id, BF::Bed) || reg().block(id).has("bag")) continue;
+          if (!bhas(id, BF::Bed)) continue;
           const u8 m = bw.getMeta(x, y, z); const int f = m & 3;
           const ivec3 head = (m & 4) ? ivec3(x, y, z) : ivec3(x + DIRX[f], y, z + DIRZ[f]);
           if (!bhas(bw.getBlock(head.x, head.y, head.z), BF::Bed)) continue;
           const vec3 H = vec3(head) + vec3(0.5f, 0, 0.5f), Dd((float)DIRX[f], 0, (float)DIRZ[f]);
           const float d = glm::distance(vec3(p->pos.x, 0, p->pos.z), vec3(H.x, 0, H.z) - Dd * 0.5f);
-          if (d < best) { best = d; st.bedHead = H; st.bedDir = Dd; st.bedTop = (float)head.y + 0.5625f; st.bedFound = true; }
+          if (d < best) { best = d; st.bedHead = H; st.bedDir = Dd; st.bedTop = (float)head.y + (reg().block(id).has("bag") ? 3.2f / 16.f : 0.5625f); st.bedFound = true; }
         }
         if (st.bedFound) {   // the near side: they sit on the edge they came to it from
           const vec3 mid = st.bedHead - st.bedDir * 0.5f, side(-st.bedDir.z, 0, st.bedDir.x);
@@ -619,7 +666,7 @@ void CharacterLayer::update(GameSession& s, double dt) {
           if (st.bedU <= 0) { st.standPos = p->pos; st.standYaw = p->yaw; }
           if (st.bedU <= 0 && p->pos.y > st.bedTop - 0.1f) {   // (already on it, sim/blockfx.cpp parkOnBed: someone who came in
             st.bedU = 1;                                       //  or looked round once they'd lain down sees them lying there)
-            st.standPos = vec3(mid.x, st.bedTop - 0.5625f, mid.z) + st.bedSide * 0.9f; st.standYaw = yawFacing(-st.bedSide);
+            st.standPos = vec3(mid.x, st.bedHead.y, mid.z) + st.bedSide * 0.9f; st.standYaw = yawFacing(-st.bedSide);
           }
         }
       }
@@ -670,13 +717,9 @@ void CharacterLayer::update(GameSession& s, double dt) {
           const vec3 right(c, 0, -sn), fwd(-sn, 0, -c);
           // walking, each foot where its stride puts it (the leg forward reaches for the next step)
           const float stride = std::sin(st.bob * 1.4f) * std::min(1.f, hs / 3.f) * 0.32f;
-          auto groundAt = [&](vec3 at) -> float {
-            thread_local std::vector<DBox> bx; bx.clear();
-            gatherBoxes(s.world(), at.x - 0.07, e->pos.y - 0.65, at.z - 0.07, at.x + 0.07, e->pos.y + 0.6, at.z + 0.07, bx);
-            float top = -0.6f;
-            for (auto& b : bx) if (b.y1 <= e->pos.y + 0.6 && (float)(b.y1 - e->pos.y) > top) top = (float)(b.y1 - e->pos.y);
-            return std::clamp(top, -0.6f, 0.6f);
-          };
+          // (the blocks' tops and, in a Smooth world, the land: sim/land_physics.h. With the blocks alone the land read as a
+          // pit under both feet, and the hips dropped 0.6 into it: sunk to the waist to everyone but yourself)
+          auto groundAt = [&](vec3 at) -> float { return landFootingAt(s.world(), at.x, e->pos.y, at.z); };
           st.footTL = groundAt(e->pos - right * 0.13f - fwd * stride); st.footTR = groundAt(e->pos + right * 0.13f + fwd * stride);
           static const bool dbg = std::getenv("DQ_FOOT_LOG") != nullptr;
           if (dbg) DQ_LOG("feet %s: L %.2f R %.2f", p->name.c_str(), st.footTL, st.footTR);
@@ -842,14 +885,15 @@ CharWear charWearOf(const Player& p, const CharacterSpec& spec, bool withCarried
       else w.cape = spec.cape;
     }
   }
-  if (!p.inv.empty() && p.selected >= 0 && p.selected < (int)p.inv.size() && !p.inv[p.selected].empty()) { w.held = p.inv[p.selected].id; w.heldModel = partToolModelKey(p.inv[p.selected]); if (w.heldModel.empty() && p.data.is_object() && p.data.contains("hm") && p.data["hm"].is_string()) w.heldModel = p.data["hm"]; w.heldGlint = itemGlints(p.inv[p.selected]); if (w.held == "fishing_rod") { w.rodOwner = p.id; if (p.data.value("rodOut", false)) w.held = "fishing_rod_cast"; } }
+  if (!p.inv.empty() && p.selected >= 0 && p.selected < (int)p.inv.size() && !p.inv[p.selected].empty()) { w.held = p.inv[p.selected].id; w.heldModel = lowPolyArmourStackKey(p.inv[p.selected]); if (w.heldModel.empty()) w.heldModel = partToolModelKey(p.inv[p.selected]); if (w.heldModel.empty() && p.data.is_object() && p.data.contains("hm") && p.data["hm"].is_string()) w.heldModel = p.data["hm"]; w.heldGlint = itemGlints(p.inv[p.selected]); if (w.held == "fishing_rod") { w.rodOwner = p.id; if (p.data.value("rodOut", false)) w.held = "fishing_rod_cast"; } }
+  if (w.heldModel.empty() && !w.held.empty()) w.heldModel = landHeldModel(HeldItemLayer::smoothWorld, p.landCubes, w.held);   // (a Smooth world's ground: a lump)
   if (p.eatT > 0 && !p.eatId.empty() && !isDrinkItem(p.eatId) && reg().item(p.eatId)) { w.held = p.eatId; w.heldModel = eatModelKey(p.eatId, 1 - p.eatT); w.heldGlint = false; }   // the food they're eating, bitten down
-  if (!p.offhand.empty() && !p.offhand[0].empty()) { w.off = p.offhand[0].id; w.offModel = partToolModelKey(p.offhand[0]); if (w.offModel.empty() && p.data.is_object() && p.data.contains("om") && p.data["om"].is_string()) w.offModel = p.data["om"]; w.offGlint = itemGlints(p.offhand[0]); }   // (its own model: a mixed or gemmed blade had shown the plain one's colours)
+  if (!p.offhand.empty() && !p.offhand[0].empty()) { w.off = p.offhand[0].id; w.offModel = lowPolyArmourStackKey(p.offhand[0]); if (w.offModel.empty()) w.offModel = partToolModelKey(p.offhand[0]); if (w.offModel.empty() && p.data.is_object() && p.data.contains("om") && p.data["om"].is_string()) w.offModel = p.data["om"]; w.offGlint = itemGlints(p.offhand[0]); }   // (its own model: a mixed or gemmed blade had shown the plain one's colours)
   if (!p.shield.empty() && !p.shield[0].empty() && !isShieldItem(w.held) && !isShieldItem(w.off)) {   // the shield slot's (sim/shield_shape.h shieldSide)
     const int side = shieldSide(p);
     if (side) { w.strap = p.shield[0].id; w.strapRight = side > 0; }
   }
-  if (withCarried) for (int i = 0; i < 9 && i < (int)p.inv.size(); i++) if (i != p.selected && !p.inv[i].empty()) { w.carried.push_back(p.inv[i].id); w.carriedModel.push_back(partToolModelKey(p.inv[i])); }
+  if (withCarried) for (int i = 0; i < 9 && i < (int)p.inv.size(); i++) if (i != p.selected && !p.inv[i].empty()) { w.carried.push_back(p.inv[i].id); w.carriedModel.push_back(lowPolyArmourStackKey(p.inv[i]).empty() ? partToolModelKey(p.inv[i]) : lowPolyArmourStackKey(p.inv[i])); }
   return w;
 }
 
@@ -870,7 +914,7 @@ void CharacterLayer::drawPlayer(GameSession& s, const FrameCtx& f, Player& p, An
   ps.crawl = p.crawling && !p.swimming;   // on the belly (it was the swim on dry land)
   ps.swimPitch = p.swimming ? p.pitch : 0;
   // ledge grab (player.cpp LedgeHang / LedgeClimb): hands up on the edge, hauling yourself over, the shimmy
-  ps.hang = (bool)p.hang || p.data.value("hang", false);
+  ps.hang = (bool)p.hang || p.data.value("hang", false) || (bool)p.ropeHold || (p.data.is_object() && p.data.contains("rope"));   // (on a free rope too: arms up)
   ps.climb = p.climb ? std::min(1.f, p.climb->t / 0.55f) : p.data.value("climb", 0.f);
   if (p.hang) { ps.shimPh = p.hang->shimPh; ps.shimMv = p.hang->shimT > 0 ? 1.f : 0.f; }
   // on a ladder or vines: hand over hand as you go up or down
@@ -909,6 +953,8 @@ void CharacterLayer::drawPlayer(GameSession& s, const FrameCtx& f, Player& p, An
   ps.hasBodyYaw = true; ps.bodyYaw = st.bodyYaw + devTurn; ps.headTurn = wrapAngle(p.yaw - st.bodyYaw); ps.legTurn = st.legTurn;
   // the shield up, a dodge roll (sim/combat_rpg.h): the roll turns the body the way it goes (back to it on a step back)
   ps.block = st.block; ps.blockMain = isShieldItem(wear.held); ps.guardHit = st.guardHit;
+  if (p.armJob && p.swing > 0) ps.dig = p.armJob;
+  else if (st.armLatch && p.swingT > 0) ps.dig = st.armLatch;
   if (const ItemDef* hd = reg().item(wear.held)) {
     ps.twoHand = hd->num("hands") >= 2.f;
     ps.pick = hd->hasTool && hd->tool.type == "pickaxe";
@@ -1050,6 +1096,8 @@ void CharacterLayer::drawPlayer(GameSession& s, const FrameCtx& f, Player& p, An
   if (carrying) { ps.carry = true; ps.held = ps.off = false; wear.held.clear(); wear.off.clear(); wear.carried.clear(); ps.fpLeftArm = false; }
   if (p.data.value("invisible", false)) return;
   vec3 rel = f.cam.rel(glm::dvec3(p.pos));
+  // on a mount with two bodies: down onto the back it's drawn with (the sim seats riders on the higher of the two)
+  if (p.riding && s.level) if (const auto* mount = dynamic_cast<const Creature*>(s.level->entity(p.riding))) rel.y -= mount->riderSeatY() - mount->riderSeatYIn(charLook() == 1);
   // getting into bed (bedFrame): the body on it, turned and laid back by the sequence (render/char_poses.cpp bedPose)
   vec3 bedFeet(0); bool inBed = false;
   if (st.bedFound && st.bedU > 0 && !p.dead) {
@@ -1094,12 +1142,12 @@ void CharacterLayer::drawPlayer(GameSession& s, const FrameCtx& f, Player& p, An
   ps.runAmt = st.runAmt; ps.sneakAmt = ps.sneak && !p.sneaking ? 1.f : st.sneakAmt; ps.hurtDir = st.hurtDir;
   u8 devMove = 0; float devT = 0;
   if (&p == s.player && devAttackPose(devMove, devT)) { ps.atkMove = devMove; ps.atkT = devT; ps.swing = 0; ps.swingKind = 0; if (!fp) { ps.bodyYaw = p.yaw; ps.hasBodyYaw = true; } }
-  else if (p.atkMove && p.atkT < attackMove(p.atkMove).len) {   // an attack move (sim/attack_moves.h, the rules' own clock): drawn from its keys, the body turned to the blow
+  else if (p.atkMove && p.atkT < attackMove(p.atkMove).len && !ps.dig && !(p.armJob && p.swing > 0)) {   // an attack move turns the body. A dig or a place keeps the arm pump.
     ps.atkMove = p.atkMove; ps.atkT = p.atkT; ps.atkOff = p.atkOff; ps.swing = 0; ps.swingKind = 0;
     ps.headPitch = p.atkPitch;   // the drawn cut uses the frozen look, same as the blade's hit (sim/combat.cpp)
     if (!fp) { ps.bodyYaw = p.atkYaw; ps.hasBodyYaw = true; }
   } else if (st.swingU > 0 && st.throwArm && !p.swinging) { ps.swingKind = st.throwArm == 2 ? (u8)5 : (u8)4; ps.swing = st.swingU; }
-  else if (st.swingU > 0 && ps.armed && !isShieldItem(wear.held) && !p.swinging) { ps.swingKind = (u8)(1 + st.swingN); ps.swing = st.swingU; }
+  else if (st.swingU > 0 && ps.armed && !isShieldItem(wear.held) && !p.swinging && !ps.dig) { ps.swingKind = (u8)(1 + st.swingN); ps.swing = st.swingU; }
   {   // a spell held up in a free hand after a cast (render/spell_hands.h)
     float rdy[2], thr[2]; spellHandPose(p.id, rdy, thr);
     auto freeHand = [&](const std::string& it) { const ItemDef* d = it.empty() ? nullptr : reg().item(it); return it.empty() || (d && d->props.contains("staff")); };
@@ -1138,7 +1186,11 @@ void drawCharFace(const CharModel& M, const CharPose& ps, const mat4& head, Voxe
   if (!F.has || ps.deathT > 0) return;
   VoxelRenderer& VR = voxelRenderer();
   float t = ps.time, ph = std::fmod(t + F.seed, F.period);
-  if (ps.sleep || ph < 0.13f || (ph > 1.6f && ph < 1.7f && F.period > 4.5f)) VR.draw(F.lid.gl, head * F.lid.local(), light, tint);   // a blink (now and then a double one)
+  // a blink (now and then a double one): the lid comes down halfway, shut, halfway up again; asleep, shut
+  auto blink = [&](float a, float b) -> int { if (ph < a || ph >= b) return 0; const float u = (ph - a) / (b - a); return u < 0.3f || u >= 0.75f ? 1 : 2; };
+  int lid = ps.sleep ? 2 : std::max(blink(0.f, 0.13f), F.period > 4.5f ? blink(1.6f, 1.7f) : 0);
+  if (lid == 1 && !F.lidHalf.ready()) lid = 2;
+  if (lid) { const CharMesh& L = lid == 2 ? F.lid : F.lidHalf; VR.draw(L.gl, head * L.local(), light, tint); }
   // the mouth: talking; a gasp when hit; chewing; open to drink; puffing on a long run
   bool open = ps.talk && std::sin(t * 13 + F.seed * 3) + std::sin(t * 7.7f) * 0.7f > 0.25f;
   if (ps.hurt > 0 && ps.hurt < 0.35f) open = true;
@@ -1171,7 +1223,10 @@ void drawCharacter(const CharacterSpec& spec, const CharPose& ps, const CharWear
   if (L && !back.empty()) ov = gearPackOver(L, AR[1], AR[0], !cape.empty());
   bool cloak = L && L->cloak && cape.empty();
   CharRig R;
-  charRig(M, ps, base, R, cloak, !back.empty());
+  CharPose rig = ps;
+  rig.lanternR = rig.lanternR || isCarriedLantern(wear.held);
+  rig.lanternL = rig.lanternL || isCarriedLantern(wear.off);
+  charRig(M, rig, base, R, cloak, !back.empty());
   if (o.palms) {   // (the fists, where a held thing's grip is: the bow's)
     o.palms[0] = o.camPos + glm::dvec3(vec3(R.part[CP_ARMR_D] * vec4(0, -BOW_FIST, 0, 1)));
     o.palms[1] = o.camPos + glm::dvec3(vec3(R.part[CP_ARML_D] * vec4(0, -BOW_FIST, 0, 1)));
@@ -1213,10 +1268,14 @@ void drawCharacter(const CharacterSpec& spec, const CharPose& ps, const CharWear
     if (i == CP_HEAD) return false;
     // reaching to the work at a station: your forearms only (the upper arms, right by the eye, filled the view: an arm in an arm)
     if ((ps.reach || fpSwimArms) && (i == CP_ARMR_U || i == CP_ARML_U)) return false;   // (swimming too: the forearms at the stroke)
-    if (ps.reach && (i == CP_ARMR_D || i == CP_ARML_D)) return true;
+    if (ps.reach && i == CP_ARMR_D) return !(hv & 1);
+    if (ps.reach && i == CP_ARML_D) return !(hv & 2);
     // sat on the ground: your forearms over your knees, as the others see them (the upper arms are by the eye)
     if ((ps.sitGround || ps.bed >= 0) && (i == CP_ARMR_U || i == CP_ARML_U)) return false;
-    if ((ps.sitGround || ps.bed >= 0) && (i == CP_ARMR_D || i == CP_ARML_D)) return !o.fpNoArms;
+    // (but a hand the hand view drew: its own, holding your book or map up to read. Both pairs had shown, sat in a cart or by
+    //  the fire: four hands)
+    if ((ps.sitGround || ps.bed >= 0) && i == CP_ARMR_D) return !o.fpNoArms && !(hv & 1);
+    if ((ps.sitGround || ps.bed >= 0) && i == CP_ARML_D) return !o.fpNoArms && !(hv & 2);
     if (i == CP_ARMR_U || i == CP_ARMR_D) return fpArmR;
     if (i == CP_ARML_U || i == CP_ARML_D) return fpArmL;
     if (i == CP_BODY) return R.fpTorso;
@@ -1228,7 +1287,7 @@ void drawCharacter(const CharacterSpec& spec, const CharPose& ps, const CharWear
   for (int slot = 0; slot < 4; slot++) {
     if (AR[slot].empty() || (slot == 0 && (fp || hatItem))) continue;
     if (!reg().item(AR[slot]) && AR[slot].rfind("pa:", 0) != 0) continue;
-    const ArmorSet& A = armorMeshes(AR[slot], dye[slot], slot, M.slim, L != nullptr, ts);
+    const ArmorSet& A = armorMeshes(AR[slot], dye[slot], slot, M.slim, L != nullptr, ts, armourFitOf(M));
     for (auto& [pn, list] : A.byPart) {
       auto pit = PART.find(pn);
       if (pit == PART.end() || !shows(pit->second)) continue;
@@ -1377,6 +1436,7 @@ void drawCharacter(const CharacterSpec& spec, const CharPose& ps, const CharWear
     else if (isShieldItem(wear.held)) shieldInHand(R, CP_ARMR_D, wear.held, 1.f, ps.blockMain ? ps.block : 0.f, light, tint, wear.heldGlint);
     else if (!wear.held.empty()) {
       vec3 head;
+      g_maceKey = o.blend;
       heldInHand(gripTurn(R.part[CP_ARMR_D], R.toolR), wear.held, 1.f, light, tint, wear.heldGlint, wear.rodOwner, o.time, o.camPos, wear.heldModel, fp ? &head : nullptr, fp && !ps.atkMove ? fpYawV : nullptr);
       if (fp) { HeldItemLayer::torchTip[0] = o.camPos + glm::dvec3(head); HeldItemLayer::torchTipOn[0] = true; }   // (your own torch's flame, at its head)
     }
@@ -1388,7 +1448,8 @@ void drawCharacter(const CharacterSpec& spec, const CharPose& ps, const CharWear
     else if (!wear.off.empty() && isShieldItem(wear.off) && !twoHandBlock) shieldInHand(R, CP_ARML_D, wear.off, -1.f, ps.blockMain ? 0.f : ps.block, light, tint, wear.offGlint);
     else if (!wear.off.empty()) {
       vec3 head;
-      heldInHand(gripTurn(R.part[CP_ARML_D], R.toolL), wear.off, -1.f, light, tint, wear.offGlint, 0, 0, glm::dvec3(0), wear.offModel, fp ? &head : nullptr, fp ? fpYawV : nullptr);
+      g_maceKey = o.blend;
+      heldInHand(gripTurn(R.part[CP_ARML_D], R.toolL), wear.off, -1.f, light, tint, wear.offGlint, 0, o.time, glm::dvec3(0), wear.offModel, fp ? &head : nullptr, fp ? fpYawV : nullptr);
       if (fp) { HeldItemLayer::torchTip[1] = o.camPos + glm::dvec3(head); HeldItemLayer::torchTipOn[1] = true; }
     }
   }
@@ -1531,7 +1592,7 @@ void drawFirstPersonSleeve(const mat4& arm, VoxelLight light) {
   const CharModel& M = charModel(*spec);
   std::string dye;
   if (p.armor[1].tag.is_object() && p.armor[1].tag.contains("col") && p.armor[1].tag["col"].is_string()) { std::string c = p.armor[1].tag["col"]; dye = c.size() == 7 ? c.substr(1) : ""; }
-  const ArmorSet& A = armorMeshes(partArmorWornLook(p.armor[1]), dye, 1, M.slim, M.look.has_value(), a.tiles);
+  const ArmorSet& A = armorMeshes(partArmorWornLook(p.armor[1]), dye, 1, M.slim, M.look.has_value(), a.tiles, armourFitOf(M));   // (the low-poly look: the body arm's own sleeve)
   // the first-person arm model (assets/char_model skinArmModel): 1/16 block a skin pixel, the hand's end at y -0.34375,
   // centred on the arm in x and z; the skin's right arm runs from y 12 (hand) to 24 (shoulder) about x = pivot.x
   using PP = std::pair<const char*, int>;

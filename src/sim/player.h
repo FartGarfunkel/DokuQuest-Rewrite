@@ -50,6 +50,12 @@ struct MoveInfo { float horizSpeed = 0; bool landed = false; };
 
 struct LedgeHang { int bx = 0, bz = 0, cy = 0; float surf = 0; int dx = 0, dz = 0; float t = 0, x = 0, z = 0; bool water = false; float shimPh = 0, shimT = 0, scrapeT = 0; };
 struct LedgeClimb { float t = 0; vec3 from{0}, to{0}; float up = 0; };
+// hanging on a free rope (sim/rope_swing.h): which, where it hangs from, how far down it your hands are, how long it is
+struct RopeHold { u32 rope = 0; vec3 top{0}; float len = 1, maxLen = 1, t = 0; };
+
+// how fast the arm's swing runs (swings a second) with this in the hand: a heavy axe, mace or hammer slower, a dagger or
+// a knife quicker; digging never slower than a pick (the hand view and the body both play the player's one swing)
+float armSwingRate(const std::string& heldId, bool digging);
 
 class Player : public Entity {
 public:
@@ -65,6 +71,7 @@ public:
   ItemStack cursor;                 // stack held by the mouse in inventory screens
   int selected = 0;                 // hotbar slot
   bool flying = false, sneaking = false, sprinting = false, swimming = false, crawling = false, crawlWant = false;
+  bool landCubes = false;   // a Smooth world: ground blocks go down as cubes, not into the land (the placing-mode key, held ground)
   bool dead = false;
   float eye = EYE;
   float air = AIR_MAX;
@@ -89,7 +96,7 @@ public:
   json netCarry;                    // what a remote player carries in their arms, for drawing only (their own game has `carrying`)
   // a guest's hands and armour as their own game has them this moment (net/: the host draws and passes on these; its copy of
   // their bags only changes when their game saves them)
-  bool netHands = false; std::string netHeld, netHeldModel, netOffItem, netOffItemModel; json netArmor;
+  bool netHands = false; std::string netHeld, netHeldModel, netOffItem, netOffItemModel; json netArmor, netHeldTag, netOffTag, netArmorTags;   // (the tags: their dyes and trims, net/protocol.h stackLookTag)
   // the host's drawing of a guest (net/server_host.cpp applyMe, client/session.cpp showReplicas): their news queued with its
   // moment and put on this copy when their smoothed body gets there, so what they do is seen with where they are
   std::shared_ptr<Player> netView; std::deque<std::pair<double, json>> netViewQ;
@@ -126,6 +133,8 @@ public:
   // movement state
   std::optional<LedgeHang> hang;
   std::optional<LedgeClimb> climb;
+  std::optional<RopeHold> ropeHold;
+  u32 ropeLast = 0; float ropeAgain = 0;   // (just let go of that one: not caught again at once)
   bool hitWall = false, hitWallLast = false, hitCeiling = false, bounced = false, justGrabbed = false;
   float airStep = 0, airT = 0, jumpBuf = 0, crawlHold = 0;
   bool jumpHeld = false, mvJumpHeld = false, jumped = false, shimSound = false;
@@ -134,6 +143,12 @@ public:
   bool swinging = false, wasWater = false;
   // an overhand throw just begun (render/char_layer.cpp copies it onto that swing): 1 the main hand, 2 the off hand
   u8 throwArm = 0; float throwArmFor = 0;
+  // what started this swing (not saved, not sent), so the hand view and the body draw the one clock the same way:
+  // 0 an attack (a blow at the air or a creature, a cast, a throw: the classic swing), 1 digging a block (the dig
+  // pump), 2 a use (a block set down, a door, a pickup, a station: the place pump)
+  u8 armJob = 0;
+  // start the arm's swing (one at a time: a new one only once this one is past 0.6); job as armJob
+  void startSwing(u8 job) { if (swing == 0 || swing > 0.6f) { swing = 0.0001f; armJob = job; } }
 
   ItemStack& held() { return inv[selected]; }
   bool creative() const { return mode == "creative"; }
@@ -151,6 +166,7 @@ public:
 private:
   MoveInfo baseMove(const World& w, const PlayerInput& in, float dt, const MoveOpts& opts);
   MoveInfo climbStep(const World& w, float dt);
+  MoveInfo ropeStep(const World& w, const PlayerInput& in, float dt);
 };
 
 // ledges by the blocks' real heights (player.js 0.9.0.41)

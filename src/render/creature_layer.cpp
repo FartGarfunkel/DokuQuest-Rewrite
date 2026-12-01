@@ -2,6 +2,7 @@
 // Ports the drawing half of game/entities.js (Mob.draws / drawRig: tints, wool colours, the death topple,
 // held items; Projectile.glow; FallingTree.draws; telegraphDecal), game/dismember.js Gib.draws and
 // game/blocks2.js Arrow.draws.
+#include "sim/land_physics.h"
 #include "render/creature_layer.h"
 #include "render/pack_geom.h"
 #include "sim/hallow.h"
@@ -12,9 +13,13 @@
 #include "render/char_layer.h"
 #include "sim/attack_moves.h"
 #include "assets/char_model.h"
+#include "assets/char_lowpoly.h"
+#include "assets/voxel_paint.h"
+#include "assets/skin.h"
 #include "assets/char_creator.h"
 #include "assets/item_models.h"
 #include "assets/tileset.h"
+#include "assets/pack_fs.h"
 #include "client/app.h"
 #include "render/tile_box.h"
 #include "render/mesher.h"
@@ -42,15 +47,19 @@ static const CreatureModelGL* modelFor(const Creature& m) {
 static constexpr float RPX = 1.f / 16;
 
 // a mount's gear (sim/mount_gear.h) as boxes of a picture, 32 voxels to the block, kept per picture and size
-struct GearBox { VoxelMeshGL gl; vec3 n{1}; };
+struct GearBox { VoxelMeshGL gl; vec3 n{1}; mat4 lp{1}; bool lowPoly = false; };
 static const GearBox& gearBox(const std::string& tile, vec3 size) {
   static auto& cache = *new std::unordered_map<std::string, std::unique_ptr<GearBox>>();   // (never freed: GL is gone by exit)
   const ivec3 n = glm::max(ivec3(glm::round(size * 32.f)), ivec3(1));
-  const std::string key = tile + "|" + std::to_string(n.x) + "," + std::to_string(n.y) + "," + std::to_string(n.z);
+  const bool lowPoly = charLook() == 1;   // (the low-poly look: a bevelled box, assets/creature_lowpoly.h buildLowPolyBox)
+  const std::string key = tile + "|" + std::to_string(n.x) + "," + std::to_string(n.y) + "," + std::to_string(n.z) + (lowPoly ? "|lp" : "");
   auto& slot = cache[key];
   if (!slot) {
-    slot = std::make_unique<GearBox>(); slot->n = vec3(n);
-    VoxelGrid g; buildTileBox(g, n, tile); VoxelMeshData md; buildVoxelMesh(g, md); slot->gl.upload(md);
+    slot = std::make_unique<GearBox>(); slot->n = vec3(n); slot->lowPoly = lowPoly;
+    VoxelMeshData md;
+    if (lowPoly) lowPolyGearBox(tile, vec3(n) / 32.f, md, slot->lp);
+    else { VoxelGrid g; buildTileBox(g, n, tile); buildVoxelMesh(g, md); }
+    slot->gl.upload(md);
   }
   return *slot;
 }
@@ -59,6 +68,7 @@ static void drawGearBox(CreatureDraw& D, const mat4& partM, vec3 lo, vec3 hi, co
   const vec3 size = glm::max(hi - lo, vec3(0.01f));
   const GearBox& B = gearBox(tile, size);
   if (!B.gl.ready()) return;
+  if (B.lowPoly) { D.draw(B.gl, partM * glm::translate(mat4(1), (lo + hi) * 0.5f) * glm::scale(mat4(1), size * 32.f / B.n) * B.lp, L, tint); return; }
   D.draw(B.gl, partM * glm::scale(glm::translate(mat4(1), lo), size / B.n), L, tint);
 }
 
@@ -67,29 +77,60 @@ CreatureDraw& creatureDraw() { static CreatureDraw* d = new CreatureDraw(); retu
 bool CreatureDraw::begin(const FrameCtx& f) {
   if (!sh && !tried) { tried = true; sh = std::make_unique<Shader>(); if (!sh->load("creature.glsl", "creature.glsl")) { DQ_ERR("creature.glsl failed to compile"); sh.reset(); } }
   if (!sh || !sh->ok()) return false;
-  sh->use();
-  f.apply(*sh);
-  sh->set("uViewProj", f.cam.viewProj);
-  sh->set("uCamFrac", vec3(f.cam.pos - f.cam.origin));
-  sh->set("uNeutral", 0.f);
-  sh->set("uGlint", vec2(0));
+  if (ownFor != shaderPack()) {   // (a pack's creature.glsl without the low-poly planes: those parts drawn with ours)
+    ownFor = shaderPack(); own.reset();
+    if (shaderPackLacks("creature.glsl", "vFlat")) { own = std::make_unique<Shader>(); if (!own->load("builtin:creature.glsl", "builtin:creature.glsl")) own.reset(); }
+  }
+  for (Shader* s : {own.get(), sh.get()}) {
+    if (!s) continue;
+    s->use();
+    f.apply(*s);
+    s->set("uViewProj", f.cam.viewProj);
+    s->set("uCamFrac", vec3(f.cam.pos - f.cam.origin));
+    s->set("uNeutral", 0.f);
+    s->set("uGlint", vec2(0));
+    s->set("uSkin", 15);   // a low-poly part's picture (assets/voxel.cpp VOXEL_SKIN_UNIT)
+  }
+  cur = sh.get();
   return true;
 }
 void CreatureDraw::draw(const VoxelMeshGL& m, const mat4& model, VoxelLight light, vec4 tint, float alpha) {
   if (!sh || !m.ready()) return;
+  Shader* sh = m.flat && own ? own.get() : this->sh.get();   // (planes under a pack that doesn't know them: ours)
+  if (sh != cur) { sh->use(); cur = sh; }
   sh->set("uModel", model);
   sh->set("uLight", vec2(light.sky, light.block));
   sh->set("uTint", tint);
   sh->set("uAlpha", alpha);
   bool mirrored = glm::determinant(mat3(model)) < 0;
+  const GLuint skin = m.tex ? m.tex->gl : 0;   // (a low-poly creature's part: assets/creature_lowpoly.h)
+  if (skin) { glActiveTexture(GL_TEXTURE0 + 15); glBindTexture(GL_TEXTURE_2D, skin); glActiveTexture(GL_TEXTURE0); }
   if (mirrored) glFrontFace(GL_CW);
   m.mesh->draw();
   if (mirrored) glFrontFace(GL_CCW);
   // Translucent decals (blob shadows, telegraphs) did not write a depth the pack can match.
-  if (alpha >= 0.99f && m.mesh) packVoxelNote(m.mesh.get(), model, light.sky, light.block, tint);
+  if (alpha >= 0.99f && m.mesh) packVoxelNote(m.mesh.get(), model, light.sky, light.block, tint, skin);
 }
 void CreatureDraw::end() { glBindVertexArray(0); }
-VoxelLight lightAt(const World& w, vec3 p) { u8 l = w.getLight(ifloor(p.x), ifloor(p.y), ifloor(p.z)); return {(l >> 4) / 15.f, (l & 15) / 15.f}; }
+// (on Smooth land: the open cell over it, sim/land_physics.h). A point inside a solid block, or one keeping the light out
+// (a creature set down against a post, a wall, a beam or a trough, its middle in it) has no light of its own: the
+// brightest open cell round it lights it, sky and block each. (It had been drawn solid black: the owner's pigs set down
+// by a fence or under a roof. In a dark cave the cells round it are as dark: still dark)
+VoxelLight lightAt(const World& w, vec3 p) {
+  const ivec3 c = lightCellOf(w, p);
+  const Registry& R = reg();
+  const u8 l0 = w.getLight(c.x, c.y, c.z);
+  if (!R.tOpaque[w.getBlock(c.x, c.y, c.z)] && l0 != 0) return {(l0 >> 4) / 15.f, (l0 & 15) / 15.f};
+  // (no light there at all: a solid block, or one that keeps the light out without looking solid, a trough, a hopper)
+  int sky = l0 >> 4, blk = l0 & 15;
+  static const int N[7][3] = {{0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}, {0, 2, 0}};
+  for (auto& n : N) {
+    const int x = c.x + n[0], y = c.y + n[1], z = c.z + n[2];
+    if (R.tOpaque[w.getBlock(x, y, z)]) continue;
+    const u8 l = w.getLight(x, y, z); sky = std::max(sky, l >> 4); blk = std::max(blk, l & 15);
+  }
+  return {sky / 15.f, blk / 15.f};
+}
 
 // ------------------------------------------------------------------ small meshes (shadow disc, square, glowing balls)
 struct SmallMeshes {
@@ -117,24 +158,6 @@ struct SmallMeshes {
   }
 };
 static SmallMeshes& small() { static SmallMeshes* m = new SmallMeshes(); m->build(); return *m; }
-
-// the foliage colour the chunk shader looks up for this climate (render/world_renderer.cpp's tint table)
-static void drawFallingTrees(GameSession& s, const FrameCtx& f, float a);
-static vec3 foliageTintAt(const World& w, int x, int y, int z) {
-  u8 t = 128, h = 128;
-  if (Chunk* ch = w.chunkAtBlock(x, y, z)) {
-    int i = ((z & 15) * 16 + (x & 15)) * 2;
-    t = ch->climate[i]; h = ch->climate[i + 1];
-  }
-  bool ok = false;
-  u32 c = packTint("foliage", t, h, ok);
-  if (!ok) {
-    u32 g = climateTint("grass", t, h);
-    auto sc = [](unsigned v, float k) { return clampv((int)std::lround(v * k), 0, 255) / 255.f; };
-    return vec3(sc(g & 255u, 0.8f * 0.82f), sc((g >> 8) & 255u, 0.8f * 0.86f), sc((g >> 16) & 255u, 0.8f * 0.8f));
-  }
-  return vec3((c & 255) / 255.f, ((c >> 8) & 255) / 255.f, ((c >> 16) & 255) / 255.f);
-}
 
 // ------------------------------------------------------------------ helpers
 static vec4 dyeTint(const std::string& c) {
@@ -232,13 +255,151 @@ static Interp interp(const Entity& e, float a) {
   return {glm::mix(e.prevPos, e.pos, a), e.prevYaw + wrapAngle(e.yaw - e.prevYaw) * a, e.age + a * (float)TICK_DT};
 }
 
+// The low-poly look (assets/char_lowpoly.h): the undead that are a plain person in shape (the ghoul and its like: a biped
+// of the ten standard boxes whose arms reach for you) are drawn on the shared body, in a skin painted from their model's
+// own tiles: each box's tile laid over that part of the 64x64 layout, the lower boxes over the limbs' lower halves.
+// Null: not such a model (its own rig draws it).
+// the ten parts of a two-legged creature that the shared body stands in for, and the body's part each one is
+static const std::pair<const char*, int> BODY_PARTS[10] = {{"head", CP_HEAD}, {"body", CP_BODY}, {"armR", CP_ARMR_U}, {"foreR", CP_ARMR_D}, {"armL", CP_ARML_U}, {"foreL", CP_ARML_D},
+                                                           {"legR", CP_LEGR_U}, {"shinR", CP_LEGR_D}, {"legL", CP_LEGL_U}, {"shinL", CP_LEGL_D}};
+// Can this model wear the shared body? A person-sized biped whose arms reach, with the ten parts in the player's sizes;
+// anything more it has must be a look's own trappings ("v_": a hat, a pack, growths) or its glowing eyes, which are
+// drawn on the body as they are (a snout, a tail, a cloak: no, that creature keeps its own rig)
+bool creatureWearsSharedBody(const RigModel& M) {
+  if (creatureWearsBones(M)) return true;
+  if (M.rig != "biped" || !M.armsReach || M.scale != 1.f) return false;
+  for (auto& bp : BODY_PARTS) if (M.find(bp.first) < 0) return false;
+  for (const RigPart& p : M.parts) {
+    bool core = false; for (auto& bp : BODY_PARTS) core = core || p.name == bp.first;
+    if (!core && p.name.rfind("v_", 0) != 0 && p.name != "eyes") return false;
+  }
+  const RigPart& b = M.parts[M.find("body")]; const RigPart& a = M.parts[M.find("armR")];
+  return std::fabs((b.max.x - b.min.x) * 16 - 8) < 0.01f && std::fabs((a.max.x - a.min.x) * 16 - 4) < 0.01f;
+}
+// A skeleton: the biped of our skeleton models (and every look of theirs), the ten parts with a person's head and ribs
+// (8 px) on limbs that are bare bones (2 px), and a spine. It wears the body as bones (BodyShape::bones); the spine is the
+// body's own, a stray's cloak and a look's trappings are drawn over it. Any size (the wither skeleton stands taller).
+bool creatureWearsBones(const RigModel& M) {
+  if (M.rig != "biped" || M.armsReach || M.find("spine") < 0) return false;
+  for (auto& bp : BODY_PARTS) if (M.find(bp.first) < 0) return false;
+  for (const RigPart& p : M.parts) {
+    bool core = false; for (auto& bp : BODY_PARTS) core = core || p.name == bp.first;
+    if (!core && p.name.rfind("v_", 0) != 0 && p.name != "eyes" && p.name != "spine" && p.name != "cloak") return false;
+  }
+  auto px = [&](const char* n) { const RigPart& p = M.parts[M.find(n)]; return (p.max.x - p.min.x) * 16; };
+  return std::fabs(px("body") - 8) < 0.01f && std::fabs(px("head") - 8) < 0.01f && std::fabs(px("armR") - 2) < 0.01f && std::fabs(px("legR") - 2) < 0.01f;
+}
+bool creatureOnSharedBody(const RigModel& M, int look) { return look == 1 && creatureWearsSharedBody(M); }
+// The skin a creature's model makes: its parts' own pictures (render/creature_models creaturePartPics: the resource
+// pack's skin of that look when it has one, else the look's own tiles) laid out as a 64 x 64 skin, so every ghoul,
+// husk and drowned, whatever its look, is the shared body in its own colours. Null: that model keeps its own rig.
+std::shared_ptr<const CharacterSpec> creatureBodySpec(const std::string& key) {
+  static std::unordered_map<std::string, std::shared_ptr<const CharacterSpec>> cache;
+  static std::string cacheFor;
+  const TileSet& ts = app().tiles;
+  PackFS* pk = activePack();
+  const std::string stamp = ts.packName + "#" + std::to_string(ts.count) + "#" + (pk ? pk->name() : "");
+  if (stamp != cacheFor) { cache.clear(); cacheFor = stamp; }
+  if (auto it = cache.find(key); it != cache.end()) return it->second;
+  auto& slot = cache[key];
+  const RigModel* RM = rigModel(key);
+  if (!RM || !creatureWearsSharedBody(*RM)) return slot;
+  const bool bones = creatureWearsBones(*RM);   // a skeleton: the body in bone, painted from its own pictures
+  std::vector<std::array<std::vector<u32>, 6>> pics, over; std::vector<u8> hidden;
+  // (a skeleton's pack skin's outer layer, a stray's rags, is its skin's outer layer: hung round the bones, not painted on them)
+  if (!creaturePartPics(key, pics, hidden, bones ? &over : nullptr)) return slot;
+  auto sp = std::make_shared<CharacterSpec>();
+  creatureSkinFromPics(*RM, pics, sp->skin, bones ? &over : nullptr);
+  sp->body.bones = bones;
+  sp->ref = "mob:" + key; sp->hash = sp->skin.hash() ^ 0x6d6f623a626f6479ull ^ sp->body.hash();
+  return slot = sp;
+}
+void creatureSkinFromPics(const RigModel& M, const std::vector<std::array<std::vector<u32>, 6>>& pics, SkinImage& img, const std::vector<std::array<std::vector<u32>, 6>>* over) {
+  const RigModel* RM = &M;
+  auto& D = skinParts(false);
+  const int T = 32;
+  const bool bones = creatureWearsBones(M);   // (a ghoul's face stays crisp nearest-sampled: averaged it went muddy)
+  for (int pi = 0; pi < 6; pi++) {
+    // the outer layer from the overlay's pictures: a texel where most of its patch is drawn, see-through elsewhere
+    if (over) {   // (the head's too: a stray's hood)
+      auto RO = skinRects(D[pi].ov.x, D[pi].ov.y, D[pi].sz.x, D[pi].sz.y, D[pi].sz.z);
+      const bool limb = pi >= 2;
+      const int up = M.find(BODY_PARTS[limb ? 2 + (pi - 2) * 2 : pi].first), lo = limb ? M.find(BODY_PARTS[3 + (pi - 2) * 2].first) : up;
+      for (int f = 0; f < 6; f++) for (int y = 0; y < RO[f].h; y++) for (int x = 0; x < RO[f].w; x++) {
+        const bool sideFace = f != 2 && f != 3;
+        const int half = limb && sideFace ? RO[f].h / 2 : RO[f].h;
+        const int q = limb && (sideFace ? y >= half : f == 3) ? lo : up;
+        if (q < 0 || (size_t)q >= over->size() || (*over)[q][f].size() != (size_t)T * T) continue;
+        const std::vector<u32>& pic = (*over)[q][f];
+        float u0 = (float)x / RO[f].w, u1 = (x + 1.f) / RO[f].w, v0 = (float)(sideFace ? y % half : y) / half, v1 = v0 + 1.f / half;
+        if (f == 2) { std::swap(u0, u1); u0 = 1 - u0; u1 = 1 - u1; std::swap(v0, v1); v0 = 1 - v0; v1 = 1 - v1; }
+        const int x0 = clampv((int)std::floor(u0 * T + 0.01f), 0, T - 1), x1 = clampv((int)std::ceil(u1 * T - 0.01f), x0 + 1, T);
+        const int y0 = clampv((int)std::floor(v0 * T + 0.01f), 0, T - 1), y1 = clampv((int)std::ceil(v1 * T - 0.01f), y0 + 1, T);
+        u32 r = 0, g = 0, b = 0, n = 0;
+        for (int yy = y0; yy < y1; yy++) for (int xx = x0; xx < x1; xx++) if (u32 c = pic[(size_t)yy * T + xx]) { r += c & 255; g += (c >> 8) & 255; b += (c >> 16) & 255; n++; }
+        if (n * 2 < (u32)((x1 - x0) * (y1 - y0))) continue;
+        u8* o = img.at(RO[f].x + x, RO[f].y + y);
+        o[0] = (u8)(r / n); o[1] = (u8)(g / n); o[2] = (u8)(b / n); o[3] = 255;
+      }
+    }
+    auto R = skinRects(D[pi].uv.x, D[pi].uv.y, D[pi].sz.x, D[pi].sz.y, D[pi].sz.z);
+    const bool limb = pi >= 2;
+    const int up = RM->find(BODY_PARTS[limb ? 2 + (pi - 2) * 2 : pi].first), lo = limb ? RM->find(BODY_PARTS[3 + (pi - 2) * 2].first) : up;
+    // what a clear texel takes: the part's own mean colour (the inner layer of a skin is solid)
+    u32 mean = voxRGBA(96, 118, 92);
+    { u64 r = 0, g = 0, b = 0, n = 0;
+      for (int q : {up, lo}) for (auto& pic : pics[q]) for (u32 c : pic) if (c) { r += c & 255; g += (c >> 8) & 255; b += (c >> 16) & 255; n++; }
+      if (n) mean = voxRGBA((int)(r / n), (int)(g / n), (int)(b / n)); }
+    for (int f = 0; f < 6; f++) for (int y = 0; y < R[f].h; y++) for (int x = 0; x < R[f].w; x++) {
+      const bool sideFace = f != 2 && f != 3;
+      const int half = limb && sideFace ? R[f].h / 2 : R[f].h;
+      const bool lower = limb && (sideFace ? y >= half : f == 3);
+      const std::vector<u32>& pic = pics[lower ? lo : up][f];
+      float u = (x + 0.5f) / R[f].w, v = ((sideFace ? y % half : y) + 0.5f) / half;
+      if (f == 2) { u = 1 - u; v = 1 - v; }   // (the top's picture is kept turned half round: render/creature_models pmFaces)
+      u32 c = 0;
+      if (pic.size() != (size_t)T * T) {}
+      else if (!bones) c = pic[(size_t)clampv((int)(v * T), 0, T - 1) * T + clampv((int)(u * T), 0, T - 1)];
+      else {   // a skeleton's: each texel the mean of the patch of picture it covers (the small eyes in a skull's sockets
+               // keep their colour; one texel of four missed them)
+        const float du = 0.5f / R[f].w, dv = 0.5f / half;
+        const int x0 = clampv((int)std::floor((u - du) * T + 0.01f), 0, T - 1), x1 = clampv((int)std::ceil((u + du) * T - 0.01f), x0 + 1, T);
+        const int y0 = clampv((int)std::floor((v - dv) * T + 0.01f), 0, T - 1), y1 = clampv((int)std::ceil((v + dv) * T - 0.01f), y0 + 1, T);
+        u32 r = 0, g = 0, b = 0, n = 0;
+        for (int yy = y0; yy < y1; yy++) for (int xx = x0; xx < x1; xx++) if (u32 q = pic[(size_t)yy * T + xx]) { r += q & 255; g += (q >> 8) & 255; b += (q >> 16) & 255; n++; }
+        if (n * 3 >= (u32)((x1 - x0) * (y1 - y0))) c = voxRGBA((int)(r / n), (int)(g / n), (int)(b / n));   // (mostly see-through: the part's own colour)
+      }
+      if (!c) c = mean;
+      u8* o = img.at(R[f].x + x, R[f].y + y);
+      o[0] = (u8)(c & 255); o[1] = (u8)((c >> 8) & 255); o[2] = (u8)((c >> 16) & 255); o[3] = 255;
+    }
+  }
+}
+static std::shared_ptr<const CharacterSpec> lowPolyBodyOf(const Creature& m) {
+  if (m.T->explicitSkin) return nullptr;
+  const RigModel* RM = rigModel(m.modelKey());
+  if (!RM || !creatureOnSharedBody(*RM, charLook())) return nullptr;
+  return creatureBodySpec(m.modelKey());
+}
+
 // a mob dressed in a player skin (mobs.json "skin": "<file>.png"): the voxel-character pipeline from
 // render/char_layer.cpp (the same meshes, rig and face the players get), with the mob's own pose fields.
 // The body itself, the voxelRenderer already begun: base = where its feet are (render space), L its light, tint over it,
 // headTurn a turn of the head alone (the watcher's twitch). The bestiary's picture draws it this way too.
-void drawSkinMobBody(const Creature& m, float yaw, const mat4& base, VoxelLight L, vec4 tint, float headTurn) {
-  auto spec = resolveCharacter(m.T->skin);
+void drawSkinMobBody(const Creature& m, float yaw, const mat4& base0, VoxelLight L, vec4 tint, float headTurn) {
+  auto body = lowPolyBodyOf(m);
+  auto spec = body ? body : resolveCharacter(m.T->skin);
+  const bool bones = body && body->body.bones;   // a skeleton (creatureWearsBones)
+  const RigModel* RMs = body ? rigModel(m.modelKey()) : nullptr;
+  // (a bigger one, the wither skeleton, is the same body scaled about its feet, as its rig is)
+  const mat4 base = RMs && RMs->scale != 1.f ? glm::scale(base0, vec3(RMs->scale)) : base0;
   CharPose ps;
+  if (body && !bones) {   // the arms come up while it hunts you, as its own rig has them (sim/creature_rig.cpp)
+    const bool hunting = m.T->hostile && !m.calm && (m.sees || m.huntT > 0 || m.alertT > 0 || m.swingT > 0);
+    float& ag = const_cast<Creature&>(m).life.aggro;
+    ag = clampv(ag + (hunting ? 1.6f : -2.f) / 60.f, 0.f, 1.f);
+    ps.reachOut = ag * ag * (3 - 2 * ag);
+  }
   ps.yaw = yaw; ps.headTurn = headTurn; ps.walk = m.walk * 1.4f; ps.walkAmt = std::min(1.f, m.walkAmt); ps.time = (float)m.age;
   ps.headPitch = m.headPitch;
   ps.swing = m.swingT > 0 ? std::sin(std::min(1.f, m.swingT / 0.3f) * PI) : 0;   // the same strike curve rigPose gives voxel mobs
@@ -252,6 +413,11 @@ void drawSkinMobBody(const Creature& m, float yaw, const mat4& base, VoxelLight 
   ps.armed = ps.held || ps.off;
   CharWear wear;
   wear.held = m.heldItem; wear.off = m.offItem;
+  if (bones) {   // a skeleton's bow: carried level at its side as a player carries one; aiming, drawn and held out at you as a player draws it
+    ps.bowArm = wear.held == "bow";
+    if (m.aiming && isBowKey(wear.held) && m.deathTime <= 0) ps.bow = std::max(0.02f, clampv(1 - m.shootT / 1.6f, 0.f, 1.f));
+  }
+  if (body) for (int slot = 0; slot < 4; slot++) wear.armor[slot] = m.armourPiece(slot);   // (armour hides the outer layer under it)
   auto glowPart = [&](int i) {   // mobs.json "skinGlow": whole parts of the skin drawn unlit (a pumpkin-headed skin's face)
     for (const std::string& g : m.T->skinGlowParts) { if (g == "head" && i == CP_HEAD) return true; if (g == "body" && i == CP_BODY) return true; }
     return false; };
@@ -264,14 +430,20 @@ void drawSkinMobBody(const Creature& m, float yaw, const mat4& base, VoxelLight 
   for (int i : {CP_BODY, CP_ARMR_U, CP_ARMR_D, CP_ARML_U, CP_ARML_D}) hid[i] = !wear.armor[1].empty();
   hid[CP_LEGR_U] = hid[CP_LEGL_U] = !wear.armor[2].empty();
   hid[CP_LEGR_D] = hid[CP_LEGL_D] = !wear.armor[2].empty() || !wear.armor[3].empty();
+  // a part knocked off (sim's Creature::lost: a skull, an arm) is gone with what hangs from it, as on its own rig
+  bool gone[CP_COUNT] = {};
+  if (body) for (auto& bp : BODY_PARTS) gone[bp.second] = m.lost.count(bp.first) > 0;
+  for (int i : {CP_ARMR_U, CP_ARML_U, CP_LEGR_U, CP_LEGL_U}) gone[i + 1] = gone[i + 1] || gone[i];
   for (int i = 0; i < CP_COUNT; i++) {
+    if (gone[i]) continue;
     mat4 pm = R.part[i] * R.scale[i];
     if (M.base[i].ready()) VR.draw(M.base[i].gl, pm * M.base[i].local(), glowPart(i) ? VoxelLight{1, 1} : L, tint);
     if (!hid[i] && M.ovl[i].ready()) VR.draw(M.ovl[i].gl, pm * M.ovl[i].local(), glowPart(i) ? VoxelLight{1, 1} : L, tint);
     if (i == CP_HEAD) {
-      // the classic net's white eye pixels, unlit like the stock rig's eyes (a skinned herobrine glows only in the
-      // eyes); mobs.json "skinGlow" parts stay fully unlit instead — a pumpkin-headed skin wants that.
-      if (!glowPart(i) && M.eyesBand.ready()) VR.draw(M.eyesBand.gl, pm * M.eyesBand.local(), VoxelLight{1, 1}, tint);
+      // the classic net's white eye pixels, unlit like the stock rig's eyes, for a creature whose eyes glow (mobs.json
+      // "eyeGlow": a skinned herobrine glows only in the eyes); mobs.json "skinGlow" parts stay fully unlit instead — a
+      // pumpkin-headed skin wants that. (Every skinned creature's had glowed: a ghoul's pale eyes shone in the dark)
+      if (!glowPart(i) && m.T->eyeGlow && M.eyesBand.ready()) VR.draw(M.eyesBand.gl, pm * M.eyesBand.local(), VoxelLight{1, 1}, tint);
       drawCharFace(M, ps, pm, glowPart(i) ? VoxelLight{1, 1} : L, tint);   // the blink and the talking mouth (endstory dialogue)
     }
   }
@@ -288,8 +460,100 @@ void drawSkinMobBody(const Creature& m, float yaw, const mat4& base, VoxelLight 
     } else hm = glm::scale(hm, vec3(1.f / CHAR_PX)) * heldMat(id);
     VR.draw(im.gl, hm * im.matrix(), L, tint);
   };
-  drawSkinHeld(wear.held, CP_ARMR_D, R.toolR);
-  drawSkinHeld(wear.off, CP_ARML_D, R.toolL);
+  if (ps.bow > 0) { if (!gone[CP_ARMR_D] && !gone[CP_ARML_D]) charDrawnBow(R, L, tint); }   // (the bow in the left fist, the string back to the right)
+  else if (gone[CP_ARMR_D]) {}
+  else if (bones) { if (!wear.held.empty() && reg().item(wear.held)) charHeldInHand(gripTurn(R.part[CP_ARMR_D], R.toolR), wear.held, 1.f, L, tint); }
+  else drawSkinHeld(wear.held, CP_ARMR_D, R.toolR);
+  if (gone[CP_ARML_D] || ps.bow > 0) {}
+  else if (bones) { if (!wear.off.empty() && reg().item(wear.off)) charHeldInHand(gripTurn(R.part[CP_ARML_D], R.toolL), wear.off, -1.f, L, tint); }
+  else drawSkinHeld(wear.off, CP_ARML_D, R.toolL);
+  // armour (an armoured ghoul or skeleton, sim Creature::rollArmour): the players' own pieces, on the body's parts
+  if (body) for (int slot = 0; slot < 4; slot++) {
+    const std::string& key = wear.armor[slot];
+    if (key.empty() || !reg().item(key)) continue;
+    const ArmorSet& A = armorMeshes(key, "", slot, false, false, app().tiles, armourFitOf(M));   // (fitted to the body it wears: a skeleton's to its bones)
+    for (auto& [pn, list] : A.byPart) for (int i = 0; i < CP_COUNT; i++) if (pn == charPartName(i) && !gone[i]) for (const CharMesh* cm : list) VR.draw(cm->gl, R.part[i] * R.scale[i] * cm->local(), L, tint);
+  }
+  // Halloween: a carved pumpkin or jack-o'-lantern over the head (rolled in sim/creature.cpp tick); the jack glows
+  if (body && m.data.is_object() && m.data.contains("hat") && m.data["hat"].is_string() && !m.lost.count("head")) {
+    const std::string hat = m.data["hat"].get<std::string>();
+    const VoxelModel& im = itemModel(hat);
+    if (im.ready()) {   // (the head's block is x, z -4..4 and y 0..8 of its part; the carved face looks out the front)
+      const mat4 hm = glm::scale(glm::rotate(glm::translate(R.part[CP_HEAD] * R.scale[CP_HEAD], vec3(0, 4.32f, 0)), PI, vec3(0, 1, 0)), vec3(8 * 1.14f));
+      VR.draw(im.gl, hm * im.matrix(), hat == "jack_o_lantern" ? VoxelLight{1, 1} : L, tint);
+    }
+  }
+  // a look's own trappings (a miner's helmet and pick, a farmer's hat, growths, a drowned one's lit eyes): its rig's
+  // extra parts as they are, each fixed to the body's part its parent is
+  if (body) if (const RigModel* RM = rigModel(m.modelKey())) if (const CreatureModelGL* CM = creatureModel(m.modelKey())) {
+    const size_t n = RM->parts.size();
+    std::vector<mat4> X(n); std::vector<u8> ok(n, 0), core(n, 0);
+    for (auto& bp : BODY_PARTS) if (int i = RM->find(bp.first); i >= 0) { X[i] = R.part[bp.second] * R.scale[bp.second]; core[i] = 1; ok[i] = !gone[bp.second]; }   // (what hung from a lost part went with it)
+    for (size_t i = 0; i < n && i < CM->parts.size(); i++) {
+      const RigPart& p = RM->parts[i];
+      if (core[i] || p.parent < 0 || !ok[p.parent] || (bones && p.name == "spine")) continue;   // (a skeleton's spine is the body's own)
+      mat4 mm = glm::translate(X[p.parent], p.pivot * 16.f);   // (the rig counts in blocks, the body in model pixels)
+      if (p.rest.y) mm = glm::rotate(mm, p.rest.y, vec3(0, 1, 0));
+      if (p.rest.x) mm = glm::rotate(mm, p.rest.x, vec3(1, 0, 0));
+      if (p.rest.z) mm = glm::rotate(mm, p.rest.z, vec3(0, 0, 1));
+      X[i] = mm; ok[i] = 1;
+      const CreaturePartMesh& pm = *CM->parts[i];
+      if (pm.hidden || !pm.gl.ready() || p.alpha < 1) continue;
+      VR.draw(pm.gl, glm::scale(mm, vec3(16.f)) * pm.local, p.glow ? VoxelLight{1, 1} : L, tint);
+    }
+  }
+}
+
+bool drawSharedBodyOnRig(const std::string& modelKey, const RigModel& RM, const std::function<mat4(int)>& frame, const std::function<bool(int)>& shown, VoxelLight L, vec4 tint, const std::string* armour) {
+  const auto spec = creatureOnSharedBody(RM, charLook()) ? creatureBodySpec(modelKey) : nullptr;
+  const CreatureModelGL* CM = spec ? creatureModel(modelKey) : nullptr;
+  if (!spec || !CM) return false;
+  const CharModel& M = charModel(*spec);
+  VoxelRenderer& VR = voxelRenderer();
+  // each rig part's frame; the arms (and what hangs from them) from the body's shoulders, a pixel further out than the rig's
+  const size_t n = RM.parts.size();
+  std::vector<mat4> pf(n);
+  const int bi = RM.find("body");
+  for (size_t i = 0; i < n; i++) {
+    pf[i] = frame((int)i);
+    for (int q = (int)i; q >= 0 && bi >= 0; q = RM.parts[q].parent) {
+      const std::string& pn = RM.parts[q].name;
+      if (pn != "armR" && pn != "armL") continue;
+      const float dx = (pn == "armR" ? 1.f : -1.f) * (4 + M.aw / 2) - RM.parts[q].pivot.x * 16;
+      pf[i] = glm::translate(mat4(1), vec3(frame(bi) * vec4(dx / 16, 0, 0, 0))) * pf[i];
+      break;
+    }
+  }
+  std::vector<u8> core(n, 0);
+  mat4 partAt[CP_COUNT]; bool on[CP_COUNT] = {};
+  for (auto& [pn, cp] : BODY_PARTS) {
+    const int ri = RM.find(pn);
+    if (ri < 0) continue;
+    core[ri] = 1;
+    if (!shown(ri)) continue;
+    mat4 pm = glm::scale(pf[ri], vec3(1.f / 16));   // (the rig counts in blocks, the body in model pixels)
+    if (cp == CP_HEAD) pm = glm::scale(glm::translate(pm, vec3(0, M.headDrop, 0)), vec3(M.headScale));
+    partAt[cp] = pm; on[cp] = true;
+    if (M.base[cp].ready()) VR.draw(M.base[cp].gl, pm * M.base[cp].local(), L, tint);
+    // (its outer layer under what it wears: a helmet over the head, a chestplate over the torso and arms, leggings over the
+    //  legs, boots over the shins too)
+    const bool under = armour && (cp == CP_HEAD ? !armour[0].empty() : cp <= CP_ARML_D ? !armour[1].empty()
+                                 : cp == CP_LEGR_U || cp == CP_LEGL_U ? !armour[2].empty() : !armour[2].empty() || !armour[3].empty());
+    if (M.ovl[cp].ready() && !under) VR.draw(M.ovl[cp].gl, pm * M.ovl[cp].local(), L, tint);
+  }
+  if (armour) for (int slot = 0; slot < 4; slot++) {   // what it wore, still on it (fitted to it: a skeleton's to its bones)
+    if (armour[slot].empty() || !reg().item(armour[slot])) continue;
+    const ArmorSet& A = armorMeshes(armour[slot], "", slot, false, false, app().tiles, armourFitOf(M));
+    for (auto& [pn, list] : A.byPart) for (int i = 0; i < CP_COUNT; i++) if (on[i] && pn == charPartName(i)) for (const CharMesh* cm : list) VR.draw(cm->gl, partAt[i] * cm->local(), L, tint);
+  }
+  if (const int si = RM.find("spine"); si >= 0) core[si] = 1;   // (a skeleton's spine is the body's own)
+  for (size_t i = 0; i < n && i < CM->parts.size(); i++) {      // a look's trappings, as they are (nothing glowing: dead)
+    const CreaturePartMesh& pm = *CM->parts[i];
+    const RigPart& p = RM.parts[i];
+    if (core[i] || pm.hidden || !pm.gl.ready() || p.alpha < 1 || p.glow || !shown((int)i)) continue;
+    VR.draw(pm.gl, pf[i] * pm.local, L, tint);
+  }
+  return true;
 }
 
 static void drawSkinMob(const Creature& m, const Interp& ip, World& w, const FrameCtx& f, bool& begun, vec3 jitter = vec3(0), float headTurn = 0) {
@@ -309,7 +573,7 @@ static void drawSkinMob(const Creature& m, const Interp& ip, World& w, const Fra
   drawSkinMobBody(m, ip.yaw, glm::translate(mat4(1), rel) * staggerOf(m, ip.yaw), L, tint, headTurn);
 }
 
-bool drawnFromSkin(const Creature& m) { return m.T->explicitSkin || (!m.T->skin.empty() && !reg().models.contains(m.modelKey())); }
+bool drawnFromSkin(const Creature& m) { return m.T->explicitSkin || (!m.T->skin.empty() && !reg().models.contains(m.modelKey())) || lowPolyBodyOf(m); }
 
 void drawSkinFigure(const Creature& m, vec3 pos, float yaw, World& w, const FrameCtx& f, vec3 jitter, float headTurn) {
   bool begun = false;
@@ -340,7 +604,7 @@ void CreatureLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
       // userDir()/skins — dresses it. Its render rig is always the biped, whatever the skin's arms are.
       if (drawnFromSkin(*m)) { drawSkinMob(*m, ip, w, f, skinBegun); continue; }
       if (!f.cam.frustum.sphere(rel + vec3(0, m->h * 0.5f, 0), std::max(m->h, m->w * 2) + 1)) continue;
-      const RigModel* RM = rigModel(m->modelKey());
+      const RigModel* RM = creatureDrawRig(m->modelKey());
       const CreatureModelGL* CM = modelFor(*m);
       if (!RM || !CM) continue;
       // pose at the interpolated moment
@@ -364,7 +628,7 @@ void CreatureLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
         const RigPart& p = RM->parts[i];
         const CreaturePartMesh& pm = *CM->parts[i];
         if (pm.hidden || !rigPartPosed(*m, (int)i) || !rigPartShown(*m, p) || p.alpha < 1) continue;
-        mat4 model = T0 * m->mats[i] * pm.local;
+        mat4 model = T0 * m->mats[i] * pm.localFor(m->baby);
         if (p.glow) { D.draw(pm.gl, model, {1, 1}, m->hurtTime > 0 ? tint : vec4(0)); continue; }
         D.draw(pm.gl, model, L, (p.wool || p.undercoat) && wool.a > 0 && tint.a == 0 ? wool : tint);
       }
@@ -516,10 +780,11 @@ void CreatureLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
           for (float sx : {-1.f, 1.f}) {
             const float x0 = sx > 0 ? b.max.x : b.min.x;
             if (pack == "chest") {   // a chest, 8 long, 7 high, 3 thick, its front to the outside
-              const VoxelModel& im = itemModel("chest");
-              if (!im.ready()) continue;
               const vec3 ctr(x0 + sx * 1.5f * RPX, b.max.y - 4.5f * RPX, zc + 1.5f * RPX);
               mat4 cm = glm::rotate(glm::translate(PM, ctr), sx * PI * 0.5f, vec3(0, 1, 0));
+              if (charLook() == 1) { drawGearBox(D, cm, vec3(-4, -3.5f, -1.5f) * RPX, vec3(4, 3.5f, 1.5f) * RPX, "chest", L, tint); continue; }   // (low-poly)
+              const VoxelModel& im = itemModel("chest");
+              if (!im.ready()) continue;
               D.draw(im.gl, glm::scale(cm, vec3(8, 7, 3) * RPX) * im.matrix(), L, tint);
             } else {                 // a leather pouch with a brass buckle, behind the saddle
               const float zb = zc + 1.f * RPX;
@@ -604,7 +869,7 @@ void CreatureLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
       D.draw(im.gl, m * im.matrix(), lightAt(w, ip.pos));
     } else if (t == "gib") {
       const CreatureModelGL* CM = creatureModel(e.data.value("model", ""));
-      const RigModel* RM = rigModel(e.data.value("model", ""));
+      const RigModel* RM = creatureDrawRig(e.data.value("model", ""));
       if (!CM || !RM) continue;
       int pi = RM->find(e.data.value("part", ""));
       if (pi < 0 || CM->parts[pi]->hidden) continue;
@@ -621,55 +886,9 @@ void CreatureLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
   }
   fauna->draw(s, f);
   D.end();
-  drawFallingTrees(s, f, a);
 }
 
-// A felled tree used to be a nearest-face voxel copy: the top of a log wore the end-grain picture, and a leaf's
-// holes became missing voxels with a flat green multiply. Each block stays a box of its own side, top and bottom tiles.
-static void drawFallingTrees(GameSession& s, const FrameCtx& f, float a) {
-  World& w = s.world();
-  ContentDraw& cd = contentDraw();
-  bool begun = false;
-  const Registry& R = reg();
-  for (auto& up : s.level->entities()) {
-    Entity& e = *up;
-    if (e.removed || e.type != "falling_tree" || e.realm != s.player->realm) continue;
-    const json& bl = e.data.value("blocks", json::array());
-    if (!bl.is_array() || bl.empty()) continue;
-    Interp ip = interp(e, a);
-    vec3 rel = f.cam.rel(glm::dvec3(ip.pos));
-    if (glm::dot(rel, rel) > 160.f * 160.f) continue;
-    if (!f.cam.frustum.sphere(rel + vec3(0, 8, 0), 18.f)) continue;
-    if (!begun && !cd.begin(f, f.cam.viewProj)) return;
-    begun = true;
-    float k = std::min(1.f, e.data.value("t", 0.f) / 1.1f), ang = k * k * PI / 2, dy = e.data.value("dirYaw", 0.f);
-    mat4 m = glm::translate(mat4(1), rel + vec3(0.5f, 0, 0.5f));
-    m = glm::rotate(m, dy, vec3(0, 1, 0));
-    m = glm::rotate(m, -ang, vec3(1, 0, 0));
-    m = glm::rotate(m, -dy, vec3(0, 1, 0));
-    m = glm::translate(m, vec3(-0.5f, 0, -0.5f));
-    vec3 leaf = foliageTintAt(w, ifloor(e.pos.x), ifloor(e.pos.y), ifloor(e.pos.z));
-    u8 lit = w.getLight(ifloor(ip.pos.x), ifloor(ip.pos.y) + 1, ifloor(ip.pos.z));
-    vec2 light((lit >> 4) / 15.f, (lit & 15) / 15.f);
-    for (auto& b : bl) {
-      if (!b.is_array() || b.size() < 4 || !b[3].is_string()) continue;
-      BlockId id = R.blockId(b[3].get<std::string>());
-      if (!id) continue;
-      const BlockDef& d = R.block(id);
-      int sideI = d.faces[0], topI = d.faces[2], botI = d.faces[3];
-      if (topI < 0) topI = sideI;
-      if (botI < 0) botI = topI;
-      GLuint side = tileTexture(s.app, sideI), top = tileTexture(s.app, topI), bot = tileTexture(s.app, botI);
-      if (!side) continue;
-      if (!top) top = side;
-      if (!bot) bot = top;
-      vec3 p((float)b[0].get<int>(), (float)b[1].get<int>(), (float)b[2].get<int>());
-      bool leaves = R.tLeaves[id] || traits(id).tint == 2;
-      drawTileBox(cd, m, p, p + vec3(1), side, top, bot, light, vec3(1), false, true, leaves ? leaf : vec3(1));
-    }
-  }
-  if (begun) cd.end();
-}
+// (a felled tree: render/felled_layer.cpp)
 
 void CreatureLayer::drawTranslucent(GameSession& s, const FrameCtx& f) {
   if (!s.player) return;
@@ -687,7 +906,7 @@ void CreatureLayer::drawTranslucent(GameSession& s, const FrameCtx& f) {
     Interp ip = interp(*m, a);
     vec3 rel = f.cam.rel(glm::dvec3(ip.pos));
     if (glm::dot(rel, rel) > 64.f * 64.f || !f.cam.frustum.sphere(rel + vec3(0, m->h * 0.5f, 0), std::max(m->h, m->w * 2) + 1)) continue;
-    const RigModel* RM = rigModel(m->modelKey());
+    const RigModel* RM = creatureDrawRig(m->modelKey());
     const CreatureModelGL* CM = modelFor(*m);
     if (!RM || !CM || CM->parts.size() != m->mats.size()) continue;
     VoxelLight L = lightAt(w, ip.pos + vec3(0, std::min(1.5f, m->h * 0.6f), 0));

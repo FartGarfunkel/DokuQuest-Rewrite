@@ -19,11 +19,9 @@ public:
   void update(GameSession& s, double dt) override;
   void drawOverlay(GameSession& s, const FrameCtx& f) override;
   // gameplay hooks (local.js): swing the arm (attack, place, use), start the eating/drinking motion
-  void swingArm() { if (swing == 0 || swing > 0.6f) swing = 0.0001f; }
-  float simSwing = 0;   // the player's own swing last frame (a placement while Use is held restarts it)
   void eat() { eatAnim = 0.45f; }
-  void setSwinging(bool on) { swinging = on; }   // held swing while mining (set every frame)
   float swing = 0, equip = 1, eatAnim = 0, bob = 0, bobAmt = 0, atkDown = 0;   // atkDown: the weapon down out of view while your body's arm swings it (first person)
+  u8 swingJob = 0;   // what started the swing (Player::armJob, copied each frame): 1 the dig pump, 2 the place pump, 0 the chop
   // other areas may take over a hand (a map held up, render/map_render.cpp): the hook draws it and returns the
   // hands it took (1 = main, 2 = off); or draw over the item in a hand (the live compass and clock dials,
   // render/instruments.cpp): m maps the item model's space (before VoxelModel::matrix()) to view space
@@ -37,8 +35,11 @@ public:
   inline static std::function<void(GameSession&, const FrameCtx&, const mat4& proj, const ItemStack&, const mat4& m, const VoxelModel&)> itemHook;
   // where the flame of a torch held in each hand was last drawn (world space; render/held_light_fx.cpp)
   inline static glm::dvec3 torchTip[2]{}; inline static bool torchTipOn[2]{};
+  // the open book in the hands this frame: its page corners on the window (logical pixels). The light passes leave it
+  // clear (render/post_layer.cpp GradeLayer: no bloom, sun rays or flare over the paper); they take it each frame.
+  inline static bool bookOn = false; inline static vec2 bookQuad[4]{};
+  inline static bool smoothWorld = false;   // the world shown is a Smooth one (held ground is drawn as a lump: world/land.h landHeldModel)
 private:
-  bool swinging = false;
   std::string lastHeld = "\x01";
   // render/fp_motion.h: the swap (the old thing going down), and the hand's place by what you're doing
   ItemStack lastStack, swapOld; float swapT = 1;

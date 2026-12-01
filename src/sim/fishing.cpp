@@ -259,7 +259,10 @@ void endFishing(Level& lv, Player& p, bool reel) {
   if (b->state == Bobber::Float) sfxAt(lv, "splash_small", b->pos, 16);
   if (bite) {
     FishCatch c{b->catchId, b->catchKind, b->catchCm};
-    if (c.id.empty()) c = fishingCatch(lv, b->realm, b->pos, fishingLuck(p), fishingTreasureFactor(p));
+    if (c.id.empty()) {
+      c = fishingCatch(lv, b->realm, b->pos, fishingLuck(p), fishingTreasureFactor(p));
+      if (c.kind == "junk" && fishingRerollsJunk(p)) c = fishingCatch(lv, b->realm, b->pos, fishingLuck(p), fishingTreasureFactor(p));   // (Clean Line)
+    }
     const int caught = fishingCatchCount(p, c.kind);   // (Double Catch: now and then a second fish)
     if (Entity* f = b->fish ? lv.entity(b->fish) : nullptr) { f->data.erase("hooked"); f->removed = true; }
     b->fish = 0;

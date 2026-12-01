@@ -1,10 +1,16 @@
 #include <algorithm>
+#include "sim/chest_work.h"
 #include <unordered_map>
 // render/mesher.cpp — the section mesher: gathering, climate tints, cubes (with greedy merging of
 // flat, evenly lit faces), liquids, torches and the per-section loop. Port of world/mesher.js.
 #include "render/mesh_ctx.h"
+#include "render/tree_mesh.h"
+#include "render/mesh_organic.h"
 #include "render/ore_overlay.h"
 #include "world/rug.h"
+#include "world/land.h"
+#include "world/shapes.h"
+#include "sim/blockinfo.h"
 #include "world/light_color.h"
 #include "render/chest_layer.h"
 #include "assets/tileset.h"
@@ -22,7 +28,7 @@ void meshTally(BlockId id, size_t verts) {
   const double now = nowSeconds(); if (now - g_tallyT < 5) return; g_tallyT = now;
   std::vector<std::pair<u64, BlockId>> v; for (auto& [k, n] : g_tally) v.push_back({n, k}); std::sort(v.rbegin(), v.rend());
   std::string s; for (size_t i = 0; i < v.size() && i < 12; i++) s += " " + reg().block(v[i].second).key + "=" + std::to_string(v[i].first / 4);
-  DQ_LOG("mesh tally (cutout quads):%s", s.c_str());
+  DQ_LOG("mesh tally (quads, all passes):%s", s.c_str());
 }
 bool fallenDrawnAt(BlockId id);   // render/fallen_layer.cpp
 
@@ -208,6 +214,22 @@ void faceCorners(const MeshCtx& c, int x, int y, int z, int f, FaceCorners& fc) 
 // ---------------------------------------------------------------- gathering (main thread)
 std::vector<ivec3>& meshHiddenBlocks() { static std::vector<ivec3> v; return v; }
 
+namespace { static int surfaceGrower(BlockId id); }
+// A Smooth world: liquid running over the land (flowing, not a source nor a fall, nothing of it over it, land under it) is
+// drawn as a layer over the land, its surface a little over the ground (emitLiquid), the land under it left as it lies.
+// Drawn as boxes to their cells' floors on the land banked up under them, a stream down a slope stood out over the land
+// step after step, sheets hung in the air (the owner's caves of lava)
+static bool liquidLayer(const MeshInput& in, int x, int y, int z) {
+  if (!in.smooth || x < -1 || x > 16 || z < -1 || z > 16 || y - 1 < MeshInput::Y0 || y + 1 > 16) return false;
+  const Registry& R = reg();
+  const int i = MeshInput::idx(x, y, z);
+  const BlockId id = in.ids[i];
+  if (!R.tLiquid[id] || R.tPortal[id]) return false;
+  const u8 m = in.meta[i];
+  if ((m & 15) == 0 || (m & 8)) return false;
+  if (R.tLiquid[in.ids[MeshInput::idx(x, y + 1, z)]] == R.tLiquid[id]) return false;
+  return landInside(in.dens[MeshInput::idx(x, y - 1, z)]);
+}   // (below: what grows out of whatever surface it is on)
 bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
   constexpr int N = MeshInput::N;
   Chunk* center = w.chunk(k.dim, k.cx, k.cz);
@@ -215,8 +237,21 @@ bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
   in.dim = k.dim; in.cx = k.cx; in.sy = k.sy; in.cz = k.cz;
   in.potPlants.clear();
   in.parts.clear();
+  in.recs.clear();
+  in.smooth = w.smooth;
+  for (auto& [ci, r] : center->placeRecs) {   // (where things sit in this section's cells)
+    const int ly = ci >> 8;
+    if ((ly >> 4) == k.sy) in.recs.push_back({MeshInput::idx(ci & 15, ly & 15, (ci >> 4) & 15), r});
+  }
   const Section* cs = center->section(k.sy);
   in.empty = !cs || cs->solidCount == 0;
+  if (in.empty && in.smooth) {
+    // an empty section still owns the land's faces between its cells and the land just over or beside it (the underside
+    // of an overhang whose rock starts in the section above): look at the sections it shares those with
+    auto has = [&](const Chunk* c, int sy) { if (!c) return false; if (sy >= SECS) return false; const Section* s = c->section(sy); return s && s->solidCount > 0; };
+    const Chunk* up = k.sy + 1 < SECS ? center : (dimAbove(k.dim) >= 0 ? w.chunk(dimAbove(k.dim), k.cx, k.cz) : nullptr);
+    in.empty = !has(up, (k.sy + 1) % SECS) && !has(w.chunk(k.dim, k.cx + 1, k.cz), k.sy) && !has(w.chunk(k.dim, k.cx, k.cz + 1), k.sy);
+  }
   if (in.empty) return true;
   if (!center->attach.empty()) for (auto& [ci, parts] : center->attach) {
     const int ly = ci >> 8;
@@ -228,23 +263,34 @@ bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
   int baseY = dimBase(k.dim) + k.sy * 16;
   for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
     Chunk* c = w.chunk(k.dim, k.cx + dx, k.cz + dz);
+    // a Smooth world: a neighbour not here yet stands in as the centre's edge (the land runs on to it, not down into a
+    // wall; meshed again when it arrives)
+    const bool standIn = !c && in.smooth;
+    if (standIn) c = center;
     Chunk* other[DIM_COUNT] = {};
     bool otherDone[DIM_COUNT] = {};
     int x0 = dx < 0 ? 15 : 0, x1 = dx > 0 ? 0 : 15, z0 = dz < 0 ? 15 : 0, z1 = dz > 0 ? 0 : 15;
-    for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
-      int ox = x + dx * 16, oz = z + dz * 16;   // -1..16
+    for (int zz = z0; zz <= z1; zz++) for (int xx = x0; xx <= x1; xx++) {
+      int ox = xx + dx * 16, oz = zz + dz * 16;   // -1..16
+      const int x = standIn ? std::clamp(ox, 0, 15) : xx, z = standIn ? std::clamp(oz, 0, 15) : zz;   // (the cell read)
       if (c) { in.climate[((oz + 1) * N + (ox + 1)) * 2] = c->climate[(z * 16 + x) * 2]; in.climate[((oz + 1) * N + (ox + 1)) * 2 + 1] = c->climate[(z * 16 + x) * 2 + 1]; }
       for (int y = MeshInput::Y0; y <= 16; y++) {
         int gy = baseY + y, i = MeshInput::idx(ox, y, oz);
         in.meta[i] = 0;
         in.carve[i] = 0;
         in.coat[i] = 0;
+        in.dens[i] = LAND_OPEN;
         if (!inWorldY(gy)) { in.ids[i] = AIR; in.light[i] = gy < 0 ? 0 : 0xF0; in.rgb[i] = gy < 0 ? LightRgb{} : fullSunRgb(); continue; }
         int d = dimOfY(gy);
         const Chunk* vc = c;
         if (d != k.dim) { if (!otherDone[d]) { other[d] = w.chunk(d, k.cx + dx, k.cz + dz); otherDone[d] = true; } vc = other[d]; }
-        if (!vc) { in.ids[i] = AIR; in.light[i] = 0; in.rgb[i] = LightRgb{}; continue; }
         int ly = gy & 255;
+        // (a Smooth world: the band over or under not here yet stands in as this band's edge row, so its rock runs on into
+        // it; read as air, the rock at the band's edge was given a lid of land across it, a crease along every cave there.
+        // Meshed again when it arrives: World marks the sections over and under a band's edge when a chunk comes)
+        if (!vc && in.smooth && c) { vc = c; ly = gy < dimBase(k.dim) ? 0 : DIM_H - 1; }
+        if (!vc) { in.ids[i] = AIR; in.light[i] = 0; in.rgb[i] = LightRgb{}; continue; }
+        if (in.smooth) in.dens[i] = vc->dens(x, ly, z);
         const Section* s = vc->section(ly >> 4);
         if (!s) { in.ids[i] = AIR; in.light[i] = vc->airLight[ly >> 4]; in.rgb[i] = vc->airRgb[ly >> 4]; continue; }
         int si = secIdx(x, ly & 15, z);
@@ -262,9 +308,39 @@ bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
   auto hideAt = [&](const ivec3& h) {
     const int ox = h.x - k.cx * 16, oz = h.z - k.cz * 16, oy = h.y - baseY;
     if (ox < -1 || ox > 16 || oz < -1 || oz > 16 || oy < MeshInput::Y0 || oy > 16) return;
-    const int i = MeshInput::idx(ox, oy, oz); in.ids[i] = AIR; in.meta[i] = 0; in.carve[i] = 0; in.coat[i] = 0;
+    const int i = MeshInput::idx(ox, oy, oz); in.ids[i] = AIR; in.meta[i] = 0; in.carve[i] = 0; in.coat[i] = 0; in.dens[i] = LAND_OPEN;
   };
   for (const ivec3& h : meshHiddenBlocks()) hideAt(h);   // drawn elsewhere for now
+  // A Smooth world's land under or beside water or lava fills its cell: the liquid fills whole cells, and the land rounded
+  // off under a cell's edge left it standing in the air over a dip, with gaps under it (the cave pools hanging in the air).
+  // Banked like this it holds the liquid as the blocks did. (Here as the land is drawn, so saved worlds have it too)
+  if (in.smooth) {
+    static const int NB[5][3] = {{0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
+    const i8 full = landEncode(-0.5f);
+    for (int y = MeshInput::Y0; y <= 16; y++) for (int z = -1; z <= 16; z++) for (int x = -1; x <= 16; x++) {
+      const int i = MeshInput::idx(x, y, z);
+      if (!landInside(in.dens[i]) || in.dens[i] <= full) continue;
+      for (auto& n : NB) {
+        const int nx = x + n[0], ny = y + n[1], nz = z + n[2];
+        if (nx < -1 || nx > 16 || nz < -1 || nz > 16 || ny < MeshInput::Y0 || ny > 16) continue;
+        if (R.tLiquid[in.ids[MeshInput::idx(nx, ny, nz)]] && !liquidLayer(in, nx, ny, nz)) { in.dens[i] = full; break; }   // (a layer lies on the land as it is)
+      }
+    }
+    // A block standing on the land (a sculk sensor, a chest, a slab or a stair; not a cube, which the land meets as it is,
+    // nor what is set down onto the land's top already: plants, covers, small loose things, whatever was placed by hand):
+    // the land under it fills its cell, so the land's top meets the block's foot. Rounded off under it on a slope or a
+    // hump, the land had left it standing in the air with its underside showing.
+    for (int y = MeshInput::Y0 + 1; y <= 16; y++) for (int z = -1; z <= 16; z++) for (int x = -1; x <= 16; x++) {
+      const int i = MeshInput::idx(x, y, z), j = MeshInput::idx(x, y - 1, z);
+      const BlockId id = in.ids[i];
+      if (!id || R.tLiquid[id] || R.tRender[id] == (u8)Render::None || in.dens[i] == LAND_CUBE || landInside(in.dens[i])) continue;
+      if (!landInside(in.dens[j]) || in.dens[j] <= full) continue;
+      if (R.tRender[id] == (u8)Render::Cross || R.tRender[id] == (u8)Render::Torch || R.tShape[id] == ShapeKind::Ladder || bhas(id, BF::Hangs) || bhas(id, BF::Attached)) continue;
+      if (landSeated(id) || landPaintCover(id, in.meta[i]) || surfaceGrower(id)) continue;
+      bool rec = false; for (auto& [k, r] : in.recs) if (k == i) { rec = true; break; }
+      if (!rec) in.dens[j] = full;
+    }
+  }
   // a part sharing a cell with a solid main block (a trapdoor behind a chest): that cell holds no light of its own, so
   // the parts are lit by the brightest open cell beside it (this copy only)
   for (const MeshInput::Part& pt : in.parts) {
@@ -417,7 +493,7 @@ void emitCube(MeshCtx& c, GreedyMasks* gm, int pass, std::vector<ChunkVertex>& d
     return;
   }
   // a large chest: two of the same, side by side, facing the same way — each drawn as its half of one (assets/pack_models.h)
-  const DoubleChestTiles* DC = T.hasFront ? doubleChestFor(faces[4]) : nullptr;
+  const DoubleChestTiles* DC = DOUBLE_CHESTS && T.hasFront ? doubleChestFor(faces[4]) : nullptr;
   int dcHalf = -1;
   if (DC) {
     const int fd = meta & 3;
@@ -614,6 +690,65 @@ float shoreAt(const MeshCtx& c, int x, int y, int z, int cx, int cz) {
   }
   return std::min(1.f, n * 0.5f);
 }
+// A Smooth world: the land's top in the column (x, z), over the floor of row y (-0.5 .. 1.5: from the middle of the row
+// under to the middle of the row over; a lake's bed under a cell of water, a bank's top beside it)
+// what grows out of whatever surface it's on, a wall or a slope as much as a floor (placeAfter): 2 a flat vine panel on its
+// wall (vines, glow lichen), 1 a plant (crystals, vines that stand, coral fans, lichen), 0 anything else
+static int surfaceGrower(BlockId id) {
+  static const std::vector<u8> kind = [] {
+    const Registry& R = reg(); std::vector<u8> v(R.blocks.size(), 0);
+    for (size_t i = 0; i < v.size(); i++) {
+      const BlockId b = (BlockId)i; const std::string& k = R.block(b).key;
+      if (R.tShape[b] == ShapeKind::Ladder && (k == "vine" || k == "glow_lichen")) { v[i] = 2; continue; }
+      if (R.tRender[b] != (u8)Render::Cross || bhas(b, BF::Hangs)) continue;
+      for (const char* s : {"crystal_cluster", "crystal_shard", "_growth", "_bud", "amethyst_cluster", "coral_fan", "lichen", "blue_vine", "twisting_vines"})
+        if (k.find(s) != std::string::npos) { v[i] = 1; break; }
+    }
+    return v;
+  }();
+  return id < kind.size() ? kind[id] : 0;
+}
+static float landColTop(const MeshCtx& c, int x, int y, int z) {
+  auto D = [&](int ay) { return c.inside(ay) ? c.in.dens[MeshInput::idx(x, ay, z)] : LAND_OPEN; };
+  auto cross = [](i8 in, i8 out) { const float fa = std::clamp(landDecode(in), -1.f, 1.f), fb = std::clamp(landDecode(out), -1.f, 1.f); return fa / (fa - fb); };
+  const i8 a = D(y), up = D(y + 1);
+  if (a == LAND_CUBE) return up == LAND_CUBE || landInside(up) ? 1.5f : 1.f;
+  if (landInside(a)) return up == LAND_CUBE || landInside(up) ? 1.5f : 0.5f + cross(a, up);
+  const i8 dn = D(y - 1);
+  return dn == LAND_CUBE ? 0.f : landInside(dn) ? -0.5f + cross(dn, a) : -0.5f;
+}
+// the land's top at a corner of the cells (section coordinates) in row y: between the four columns round it
+static float landCornerTop(const MeshCtx& c, int y, int cx, int cz) {
+  float t = 0;
+  for (int dz = -1; dz <= 0; dz++) for (int dx = -1; dx <= 0; dx++) t += landColTop(c, cx + dx, y, cz + dz) * 0.25f;
+  return t;
+}
+// A Smooth world's foam at a corner of the water's surface (the corner in section coordinates; level: the water's height
+// in row y): along the waterline, where the land at the corner comes up to the surface — full there, none where it lies
+// 0.2 of a block deep. (Counting the solid cells beside it, as the cube world does, whitened all the water laid over a
+// gentle shore, and drew a line of foam out at the cells' edges; so did going by the highest land round the corner: a
+// pond brim-full between level banks was white from edge to edge.)
+static float smoothShoreFoam(const MeshCtx& c, int y, float level, int cx, int cz) {
+  return std::clamp(1.f - (level - landCornerTop(c, y, cx, cz)) / 0.2f, 0.f, 1.f);
+}
+
+// A Smooth world: how far under the floor of row y the land's top is in column (x, z), down to two rows; 0 when it is at or
+// over the floor, or there's nothing that near under it (a real drop: the liquid falls into it, its own cells draw that)
+static float landDropBeyond(const MeshCtx& c, int x, int y, int z) {
+  if (x < -1 || x > 16 || z < -1 || z > 16) return 0;
+  for (int k = 1; k <= 2; k++) {
+    if (!c.inside(y - k)) return 0;
+    const i8 a = c.in.dens[MeshInput::idx(x, y - k, z)], up = c.inside(y - k + 1) ? c.in.dens[MeshInput::idx(x, y - k + 1, z)] : LAND_OPEN;
+    const BlockId b = c.at(x, y - k, z);
+    if (a == LAND_CUBE || (c.R.tOpaque[b] && !landInside(a))) return (float)(k - 1);   // (a cube's or a block's top)
+    if (landInside(a)) {
+      const float fa = std::clamp(landDecode(a), -1.f, 1.f), fb = up == LAND_CUBE || landInside(up) ? -fa : std::clamp(landDecode(up), -1.f, 1.f);
+      return std::max(0.f, (float)k - 0.5f - fa / (fa - fb));   // (its top: the middle of the cell, and on to where it crosses)
+    }
+    if (c.R.tLiquid[b]) return std::max(0.f, (float)k - 1);   // (it has run on down there: onto that)
+  }
+  return 0;
+}
 
 void emitLiquid(MeshCtx& c, std::vector<ChunkVertex>& dst, BlockId id, int x, int y, int z, u8 meta) {
   const Registry& R = c.R;
@@ -628,6 +763,23 @@ void emitLiquid(MeshCtx& c, std::vector<ChunkVertex>& dst, BlockId id, int x, in
   if (full) ch[0] = ch[1] = ch[2] = ch[3] = 1;
   else if ((meta & 15) == 0 && flatPool(c, x, y, z, id, water)) ch[0] = ch[1] = ch[2] = ch[3] = 0.875f;
   else for (int k = 0; k < 4; k++) ch[k] = cornerH(c, x, y, z, id, water, k & 1, k >> 1);
+  // a layer on the land (liquidLayer): its surface over the land at each corner, thicker the nearer its source; its sides
+  // from the land up. A corner it shares with a pool or a fall keeps their surface's height (no crack between them)
+  const bool layer = !full && liquidLayer(c.in, x, y, z);
+  float floorH[4] = {0, 0, 0, 0};
+  if (layer) for (int k = 0; k < 4; k++) {
+    const int dx = k & 1, dz = k >> 1;
+    const float land = landCornerTop(c, y, x + dx, z + dz);
+    bool shared = false;
+    for (int j = 0; j < 4 && !shared; j++) {
+      const int ax = x + dx - 1 + (j & 1), az = z + dz - 1 + (j >> 1);
+      if (ax < -1 || ax > 16 || az < -1 || az > 16) continue;
+      const BlockId b = c.at(ax, y, az);
+      shared = (water ? R.tLiquid[b] == 1 : b == id) && !liquidLayer(c.in, ax, y, az);
+    }
+    floorH[k] = std::min(land, ch[k] - 0.02f);
+    if (!shared) { ch[k] = land + 0.06f + ch[k] * 0.22f; floorH[k] = std::min(land, ch[k] - 0.02f); }
+  }
   // which way it runs: from the high corners to the low ones
   float fx = (ch[0] + ch[2]) - (ch[1] + ch[3]), fz = (ch[0] + ch[1]) - (ch[2] + ch[3]);
   bool runs = !full && !isPortal && (std::fabs(fx) + std::fabs(fz) > 0.03f);
@@ -656,6 +808,10 @@ void emitLiquid(MeshCtx& c, std::vector<ChunkVertex>& dst, BlockId id, int x, in
     const u32 lit = markRgbLit(packRgbLight(L));
     float sk = (float)(max3u(L.s[0], L.s[1], L.s[2]) >> 4), bl = (float)(max3u(L.b[0], L.b[1], L.b[2]) >> 4);
     bool top = f == 2, side = f != 2 && f != 3;
+    // A Smooth world: a still pool's or a fall's side over land lower than its floor (a spring on a slope, a pool's
+    // downhill edge) goes on down to that land, so it pours over its edge onto the ground below; it had stood out over
+    // the slope like a sheet hung in the air. (A layer on the land has its sides from the land up already)
+    const float drop = c.in.smooth && side && !layer && !R.tLiquid[nb] && !R.tOpaque[nb] ? landDropBeyond(c, ox, y, oz) : 0.f;
     // A still source beside ice (the ice is clear) must not wear the downward-flow picture.
     bool calm = (meta & 15) == 0;
     int tile = isPortal ? stillT : top ? (runs ? flowT : stillT) : side ? (calm ? stillT : flowT) : stillT;
@@ -663,21 +819,76 @@ void emitLiquid(MeshCtx& c, std::vector<ChunkVertex>& dst, BlockId id, int x, in
     MV v[4];
     for (int k = 0; k < 4; k++) {
       const int* cc = F.c[k]; const int* t = FACE_UV[k];
-      float hc = cc[1] ? ch[cc[0] + cc[2] * 2] : 0;
+      float hc = cc[1] ? ch[cc[0] + cc[2] * 2] : layer ? floorH[cc[0] + cc[2] * 2] : -drop;
       u8 sway = water && cc[1] && hc < 1 ? (u8)(32 + waterOpen(c, x, y, z, cc[0], cc[2])) : 0;
       float u, vv;
       if (top) {
         // turn the picture so its ripples run downstream
         float ox2 = cc[0] - 0.5f, oz2 = cc[2] - 0.5f;
         u = (cosA * ox2 - sinA * oz2) * scl + 0.5f; vv = (sinA * ox2 + cosA * oz2) * scl + 0.5f;
-      } else if (side) { u = (float)t[0]; vv = cc[1] ? (1 - hc) : 1.f; }
+      } else if (side) { u = (float)t[0]; vv = cc[1] ? std::clamp(1 - hc, 0.f, 1.f) : 1.f; }   // (a layer's corners can lie under its floor)
       else { u = (float)t[0]; vv = (float)t[1]; }
-      float shade = top && water && !isPortal ? shoreAt(c, x, y, z, cc[0], cc[2]) : 1.f;
+      float shade = top && water && !isPortal ? (c.in.smooth ? smoothShoreFoam(c, y, hc, x + cc[0], z + cc[2]) : shoreAt(c, x, y, z, cc[0], cc[2])) : 1.f;
       v[k] = {vec3(x + cc[0], y + hc, z + cc[2]), vec2(u, vv), sk, bl, shade, sway, lit};
     }
     c.quad(dst, v, tile, f, mat);
-    if (top || isPortal) { MV r[4] = {v[1], v[0], v[3], v[2]}; c.quad(dst, r, tile, f, mat); }   // visible from below / inside
+    // visible from below / inside. A Smooth world's water where it stops in the air (a pool's edge over a drop, a stream's
+    // end): its sides and underside too, or the water's edge vanished for someone who went under
+    if (top || isPortal || (c.in.smooth && water && !R.tOpaque[nb])) { MV r[4] = {v[1], v[0], v[3], v[2]}; c.quad(dst, r, tile, f, mat); }
   }
+  c.tint = 0xFFFFFF; c.tintKind = 0; c.extraMat = 0;
+}
+
+// A Smooth world's shore: land beside the water can lie under its surface inside its own cell, so the water's surface is laid
+// over the land cell too; the land rising out of it, under the depth test, is the shoreline. The land cell's own section lays
+// it (once, however many sections' water touch it): over land touching surface water at a side or a corner. Its corners at
+// the water are the water's; a corner with no water at it stays level where the land there is up out of the water (the land
+// hides it: the waterline is where they cross), and goes down into the land where the land there is still under the water's
+// level, so the water ends in the ground at a waterline. (Left level it ended in the air at the cell's edge: over flat
+// ground just under the water's level, a straight edge of water and foam hanging over the grass.)
+void emitShoreSheet(MeshCtx& c, std::vector<ChunkVertex>& dst, int x, int y, int z) {
+  const Registry& R = c.R;
+  if (c.water(x, y + 1, z)) return;   // (under the water: its own cells draw it)
+  auto surfaceWater = [&](int ax, int az) {
+    if (ax < -1 || ax > 16 || az < -1 || az > 16) return false;
+    return R.tLiquid[c.at(ax, y, az)] == 1 && !c.water(ax, y + 1, az);
+  };
+  auto levelOf = [&](int ax, int az) {   // the water's surface in its cell (still: a pool's)
+    const BlockId id = c.at(ax, y, az); const u8 m = c.metaAt(ax, y, az);
+    if ((m & 15) == 0 && flatPool(c, ax, y, az, id, true)) return 0.875f;
+    float s = 0; for (int k = 0; k < 4; k++) s += cornerH(c, ax, y, az, id, true, k & 1, k >> 1);
+    return s / 4;
+  };
+  // the water's surface carries on, flat, over the land cell beside it (banked: the land beside water fills its cell,
+  // gatherMeshInput); the land, drawn before it, hides it where it rises out: the shore is where the land meets a flat
+  // surface, as real water's is. Only its far corners, away from the water, go down into the land, so it ends inside the
+  // land. (Further cells in can't be seen the same from both sides of a section's edge: one cell of the next is all the
+  // mesher has)
+  BlockId wid = 0; float level = -1;
+  for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+    if ((!dx && !dz) || !surfaceWater(x + dx, z + dz)) continue;
+    const float l = levelOf(x + dx, z + dz);
+    if (l > level) { level = l; wid = c.at(x + dx, y, z + dz); }
+  }
+  if (!wid) return;
+  const int tile = R.block(wid).faces[0];
+  const u8 mat = Mat::NoRelief | Mat::Liquid | Mat::Translucent;
+  c.tint = c.cornerTint((float)x + 1, (float)z + 1, 2); c.tintKind = Tint::Water; c.extraMat = Mat::TintAll;
+  const LightRgb L = biasedRgb(c, x, y + 1, z, 0, 1, 0);
+  const u32 lit = markRgbLit(packRgbLight(L));
+  const float sk = (float)(max3u(L.s[0], L.s[1], L.s[2]) >> 4), bl = (float)(max3u(L.b[0], L.b[1], L.b[2]) >> 4);
+  const FaceDef& F = FACES[2];
+  MV v[4];
+  for (int k = 0; k < 4; k++) {
+    const int* cc = F.c[k]; const int cx = x + cc[0], cz = z + cc[2];
+    bool atWater = false;
+    for (int dz = -1; dz <= 0; dz++) for (int dx = -1; dx <= 0; dx++) atWater = atWater || surfaceWater(cx + dx, cz + dz);
+    const float h = atWater ? level : std::min(level, landCornerTop(c, y, cx, cz) - 0.08f);
+    const float foam = smoothShoreFoam(c, y, level, cx, cz);   // (foam along the waterline only)
+    v[k] = {vec3(cx, y + h, cz), vec2((float)cc[0], (float)cc[2]), sk, bl, foam, (u8)(atWater ? 32 : 0), lit};
+  }
+  c.quad(dst, v, tile, 2, mat);
+  MV r[4] = {v[1], v[0], v[3], v[2]}; c.quad(dst, r, tile, 2, mat);
   c.tint = 0xFFFFFF; c.tintKind = 0; c.extraMat = 0;
 }
 
@@ -693,15 +904,7 @@ static void emitPackModel(MeshCtx& c, std::vector<ChunkVertex>& dst, const PackM
   };
   for (const PackModelBox& b : M.boxes) {
     const vec3 a = b.from, z = b.to;
-    auto rot = [&](vec3 p) {
-      if (b.rotAxis < 0 || b.rotAngle == 0) return p;
-      const float r = glm::radians(b.rotAngle), cs = std::cos(r), sn = std::sin(r);
-      vec3 d = p - b.rotOrigin;
-      if (b.rotAxis == 0) d = vec3(d.x, d.y * cs - d.z * sn, d.y * sn + d.z * cs);
-      else if (b.rotAxis == 1) d = vec3(d.x * cs + d.z * sn, d.y, -d.x * sn + d.z * cs);
-      else d = vec3(d.x * cs - d.y * sn, d.x * sn + d.y * cs, d.z);
-      return b.rotOrigin + d;
-    };
+    auto rot = [&](vec3 p) { return packBoxTurned(b) ? packBoxTurn(b, p) : p; };
     auto W = [&](float px, float py, float pz) { return at + turn(rot(vec3(px, py, pz))) * P; };
     // corners seen from outside: bottom-left, bottom-right, top-right, top-left
     const vec3 F[6][4] = {
@@ -738,7 +941,7 @@ void emitTorch(MeshCtx& c, std::vector<ChunkVertex>& dst, BlockId id, int x, int
       vec3 at((float)x, (float)y, (float)z);
       if (sh.micro) at += vec3(sh.x, sh.y, sh.z) / 16.f;
       else if (!m) at.y += sinkOffset(id, nb) / 16.f;
-      else {   // on a wall that stands back (a vertical slab, a carved face): the torch steps back onto it
+      if (m) {   // onto a face that stands back: a vertical slab, a carved column, a fence post
         const float back = torchSetBack((u8)m, nb);
         const float wx = m == 1 ? 1.f : m == 2 ? -1.f : 0.f, wz = m == 3 ? 1.f : m == 4 ? -1.f : 0.f;
         at -= vec3(wx, 0, wz) * back;
@@ -761,7 +964,7 @@ void emitTorch(MeshCtx& c, std::vector<ChunkVertex>& dst, BlockId id, int x, int
   SeatShift sh = seatShiftOf(id, (u8)meta, c.carveAt(x, y, z), nb);
   float bx = x + 0.5f, by = (float)y, bz = z + 0.5f;
   if (m) {
-    float back = sh.micro ? 0.f : torchSetBack((u8)m, nb);   // a clean slab steps back; a corner seat does not
+    float back = torchSetBack((u8)m, nb);   // a clean slab, an inset corner, or a post
     bx = x + 0.5f - wx * (0.5f + back - 1.6f * P); bz = z + 0.5f - wz * (0.5f + back - 1.6f * P); by = y + 3.5f * P;
   } else if (!sh.micro) by += sinkOffset(id, nb) / 16.f;
   if (sh.micro) { bx += sh.x * P; by += sh.y * P; bz += sh.z * P; }
@@ -860,7 +1063,7 @@ u16 sectionVisibility(const MeshInput& in) {
 }
 
 void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions& opt) {
-  out.opaque.clear(); out.cutout.clear(); out.trans.clear(); out.fx = MeshFx(); out.detail = opt.detail;
+  out.opaque.clear(); out.cutout.clear(); out.trans.clear(); out.land.clear(); out.fx = MeshFx(); out.detail = opt.detail;
   out.vis = 0x7FFF;
   if (in.empty) return;
   out.vis = sectionVisibility(in);
@@ -876,8 +1079,286 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
   if (opt.greedy) { if (!tlMasks) tlMasks = std::make_unique<GreedyMasks>(); gm = tlMasks.get(); for (bool& a : gm->any) a = false; }
   BlockId waterId = R.blockId("water"), endPool = R.blockId("end_portal"), grassBlock = R.blockId("grass_block");
   bool tufts = opt.detail && meshGrassTufts() > 0 && grassBlock;
+  // a thing set down off its cell's middle (world/placement.h): what its cell drew is moved, turned and tilted after
+  // a Smooth world: how far over (or under) its cell's floor the land's top is in the column (x, z) at row y; NaN if no land
+  // runs under that cell
+  auto landTop = [&](int x, int y, int z) -> float {
+    if (y - 1 < MeshInput::Y0 || x < -1 || x > 16 || z < -1 || z > 16) return NAN;
+    const i8 a = in.dens[MeshInput::idx(x, y - 1, z)], b = in.dens[MeshInput::idx(x, y, z)];
+    if (!landInside(a) || b <= 0) return NAN;
+    const float fa = std::clamp(landDecode(a), -1.f, 1.f), fb = std::clamp(landDecode(b), -1.f, 1.f);
+    return -0.5f + fa / (fa - fb);
+  };
+  // the land's top AS DRAWN under (px, pz) (section blocks) at or below yTop, `depth` down; -INFINITY if none: the surface
+  // net's own faces (render/land_mesh.cpp; as sim/land_physics.cpp landDrawnTopBelow finds it). Where the stored distances
+  // are rough the drawn top lies a good way off the blend between the columns' middles (landTop)
+  auto drawnTop = [&](float px, float pz, float yTop, float depth) -> float {
+    auto D = [&](int ax, int ay, int az) -> i8 {
+      if (ay < MeshInput::Y0 || ay > 16) return LAND_OPEN;
+      return in.dens[MeshInput::idx(std::clamp(ax, -1, 16), ay, std::clamp(az, -1, 16))];
+    };
+    const int cx = (int)std::floor(px), cz = (int)std::floor(pz);
+    float best = -INFINITY;
+    auto tri = [&](const float* a, const float* b, const float* cc, int ax, bool landLower) {
+      const float d = (b[2] - cc[2]) * (a[0] - cc[0]) + (cc[0] - b[0]) * (a[2] - cc[2]);
+      if (std::fabs(d) < 1e-9f) return;
+      const float u = ((b[2] - cc[2]) * (px - cc[0]) + (cc[0] - b[0]) * (pz - cc[2])) / d, v = ((cc[2] - a[2]) * (px - cc[0]) + (a[0] - cc[0]) * (pz - cc[2])) / d;
+      if (u < -1e-4f || v < -1e-4f || u + v > 1 + 1e-4f) return;
+      const float e1[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, e2[3] = {cc[0] - a[0], cc[1] - a[1], cc[2] - a[2]};
+      float n[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
+      if ((n[ax] > 0) != landLower) { n[0] = -n[0]; n[1] = -n[1]; n[2] = -n[2]; }
+      if (!(n[1] > 1e-6f)) return;
+      const float yy = u * a[1] + v * b[1] + (1 - u - v) * cc[1];
+      if (yy <= yTop && yy >= yTop - depth && yy > best) best = yy;
+    };
+    for (int yy = (int)std::floor(yTop) + 1; yy >= (int)std::floor(yTop - depth) - 1; yy--) for (int z = cz - 1; z <= cz + 1; z++) for (int x = cx - 1; x <= cx + 1; x++) {
+      const i8 a = D(x, yy, z);
+      for (int ax = 0; ax < 3; ax++) {
+        const i8 b = D(x + (ax == 0), yy + (ax == 1), z + (ax == 2));
+        if (a == LAND_CUBE || b == LAND_CUBE || landInside(a) == landInside(b)) continue;
+        float q[4][3]; bool ok = true;
+        for (int k = 0; k < 4 && ok; k++) {
+          const int i = k & 1, j = (k >> 1) & 1;
+          ok = landDualVertex(D, ax == 0 ? x : x - 1 + i, ax == 1 ? yy : (ax == 0 ? yy - 1 + i : yy - 1 + j), ax == 2 ? z : z - 1 + j, q[k]);
+        }
+        if (!ok) continue;
+        tri(q[0], q[1], q[3], ax, landInside(a)); tri(q[0], q[3], q[2], ax, landInside(a));
+      }
+    }
+    return best;
+  };
+  auto placeAfter = [&](int x, int y, int z, size_t n0, size_t n1, size_t n2) {
+    std::vector<ChunkVertex>* lists[3] = {&out.opaque, &out.cutout, &out.trans};
+    const size_t from[3] = {n0, n1, n2};
+    const int ii = MeshInput::idx(x, y, z);
+    const PlaceRec* pr = nullptr;
+    for (auto& [k, r] : in.recs) if (k == ii) { pr = &r; break; }
+    // turn what was drawn so the way it grows (a) points along n, its pivot at P (a surface point)
+    // (flat < 1: what was drawn is pressed thinner along n about P, a panel laid flat on its surface)
+    auto growOut = [&](vec3 a, vec3 n, vec3 P, vec3 pivot, float flat = 1.f) {
+      const vec3 ax = glm::cross(a, n); const float s = glm::length(ax), cth = glm::dot(a, n);
+      mat3 Rm(1.f);
+      if (s > 1e-4f) { const vec3 k = ax / s; const mat3 K(0, k.z, -k.y, -k.z, 0, k.x, k.y, -k.x, 0); Rm = mat3(1.f) + s * K + (1 - cth) * (K * K); }
+      else if (cth < 0) Rm = mat3(1, 0, 0, 0, -1, 0, 0, 0, -1);
+      auto enc = [](float p) { return (u32)std::clamp((int)std::lround((p + 16.f) * 256.f), 0, 16383); };
+      for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
+        ChunkVertex& v = (*lists[l])[i];
+        const vec3 p((float)(v.a & 16383u) / 256.f - 16.f, (float)((v.a >> 14) & 16383u) / 256.f - 16.f, (float)(v.b & 16383u) / 256.f - 16.f);
+        vec3 q = P + Rm * (p - pivot);
+        if (flat < 1.f) q -= n * (glm::dot(q - P, n) * (1.f - flat));
+        v.a = (v.a & ~(16383u | (16383u << 14) | (7u << 28))) | enc(q.x) | (enc(q.y) << 14) | ((u32)NORMAL_NONE << 28) | (1u << 31);
+        v.b = (v.b & ~16383u) | enc(q.z);
+      }
+    };
+    // a crystal or a growth with nothing under it, beside or under a solid block (a crystal wall's face, a cave's roof):
+    // out of that face, its foot on it (it stood upright in the air beside the block)
+    if (!pr && surfaceGrower(in.ids[ii]) == 1) {
+      auto solidAt = [&](int ax, int ay, int az) {
+        if (ax < -1 || ax > 16 || az < -1 || az > 16 || ay < MeshInput::Y0 || ay > 16) return false;
+        const int j = MeshInput::idx(ax, ay, az); const BlockId b = in.ids[j];
+        return (b && c.R.tSolid[b] && c.R.tOpaque[b]) || (in.smooth && landInside(in.dens[j]));
+      };
+      if (!solidAt(x, y - 1, z)) {
+        static const int D[5][3] = {{0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
+        for (auto& d : D) if (solidAt(x + d[0], y + d[1], z + d[2]) && !(in.smooth && landInside(in.dens[MeshInput::idx(x + d[0], y + d[1], z + d[2])]))) {
+          const vec3 n(-(float)d[0], -(float)d[1], -(float)d[2]);
+          growOut(vec3(0, 1, 0), n, vec3(x + 0.5f, y + 0.5f, z + 0.5f) - n * 0.5f, vec3(x + 0.5f, y, z + 0.5f));
+          return;
+        }
+      }
+    }
+    if (!pr && in.smooth) {   // a plant or a cover the land runs under (not set down by hand: that's its record's): onto its top
+      const BlockId id = in.ids[ii];
+      const u8 rt = c.R.tRender[id], sk = c.R.tShape[id];
+      // (not what hangs from a ceiling: a vine, a lantern on its chain. They'd slide down onto the land under them)
+      if (bhas(id, BF::Hangs) || hangingLantern(id, c.metaAt(x, y, z))) return;
+      // what grows on whatever surface it's on (vines, lichen, crystals, coral fans): out of the land's surface where it is,
+      // a cave wall or a slope as much as a floor: turned to stand along the surface's normal (a vine's panel laid flat
+      // on it), its foot on it. (Seated only on land under them, on a wall they stood out from it, a vine a cell off)
+      if (const int hug = surfaceGrower(id)) {
+        auto F = [&](int ax, int ay, int az) {
+          if (ax < -1 || ax > 16 || az < -1 || az > 16 || ay < MeshInput::Y0 || ay > 16) return 1.f;
+          const i8 v = in.dens[MeshInput::idx(ax, ay, az)];
+          return v == LAND_CUBE ? -0.5f : std::clamp(landDecode(v), -1.f, 1.f);
+        };
+        vec3 g(F(x + 1, y, z) - F(x - 1, y, z), F(x, y + 1, z) - F(x, y - 1, z), F(x, y, z + 1) - F(x, y, z - 1));
+        // A vine with nothing behind it (the wall it grew on rounded away by the land, a column of it hanging down a cave
+        // from its roof), or one that would be laid flat on a floor: a strand hanging free, two crossed panels in the middle
+        // of its cell. (It had stood as a lone flat panel in the air, floor to roof, or lay on the floor like a mat.) Glow
+        // lichen lies on any surface, floors too.
+        if (hug == 2 && c.R.block(id).key == "vine") {
+          const int f = c.metaAt(x, y, z) & 3;
+          const int bx = x + DIRX[f], bz = z + DIRZ[f];
+          bool held = false;   // (land, a cube, or a solid block behind it: on its wall)
+          if (bx >= -1 && bx <= 16 && bz >= -1 && bz <= 16) {
+            const int j = MeshInput::idx(bx, y, bz); const BlockId b = in.ids[j];
+            held = landInside(in.dens[j]) || in.dens[j] == LAND_CUBE || (b && c.R.tSolid[b] && c.R.tOpaque[b]);
+          }
+          const bool floorMat = glm::dot(g, g) >= 0.04f && glm::normalize(g).y > 0.7f;
+          if ((glm::dot(g, g) < 0.04f || floorMat) && !held) {
+            vec3 lo(1e9f), hi(-1e9f);
+            for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
+              const ChunkVertex& v = (*lists[l])[i];
+              const vec3 p((float)(v.a & 16383u) / 256.f - 16.f, (float)((v.a >> 14) & 16383u) / 256.f - 16.f, (float)(v.b & 16383u) / 256.f - 16.f);
+              lo = glm::min(lo, p); hi = glm::max(hi, p);
+            }
+            if (lo.x > hi.x) return;
+            const vec3 mid = (lo + hi) * 0.5f, C(x + 0.5f, mid.y, z + 0.5f);
+            auto enc = [](float q) { return (u32)std::clamp((int)std::lround((q + 16.f) * 256.f), 0, 16383); };
+            for (int l = 0; l < 3; l++) {
+              const size_t n0 = lists[l]->size();
+              for (size_t i = from[l]; i < n0; i++) {
+                ChunkVertex& v = (*lists[l])[i];
+                vec3 q((float)(v.a & 16383u) / 256.f - 16.f, (float)((v.a >> 14) & 16383u) / 256.f - 16.f, (float)(v.b & 16383u) / 256.f - 16.f);
+                q += C - vec3(mid.x, mid.y, mid.z);   // (to the middle of its cell)
+                v.a = (v.a & ~(16383u | (16383u << 14) | (7u << 28))) | enc(q.x) | (enc(q.y) << 14) | ((u32)NORMAL_NONE << 28) | (1u << 31);
+                v.b = (v.b & ~16383u) | enc(q.z);
+                ChunkVertex u = v;   // (and a quarter turned: the second panel of the cross)
+                const float rx = -(q.z - C.z), rz = q.x - C.x;
+                u.a = (u.a & ~16383u) | enc(C.x + rx);
+                u.b = (u.b & ~16383u) | enc(C.z + rz);
+                lists[l]->push_back(u);
+              }
+            }
+            return;
+          }
+        }
+        if (glm::dot(g, g) < 0.04f) return;   // (no land round it: as it is)
+        const vec3 n = glm::normalize(g);    // (out of the land)
+        // the surface as drawn there: the surface net's own points round the cell (render/land_mesh.cpp), averaged; set by
+        // the stored distance at its middle instead, a lichen on a cave wall stood out from it in the air, a crystal off
+        // a ledge (the stored distances are rough: the drawn surface lies a good way off them)
+        vec3 P(0); int pn = 0;
+        {
+          auto D = [&](int ax, int ay, int az) -> i8 {
+            if (ay < MeshInput::Y0 || ay > 16) return LAND_OPEN;
+            return in.dens[MeshInput::idx(std::clamp(ax, -1, 16), ay, std::clamp(az, -1, 16))];
+          };
+          for (int k = 0; k < 8; k++) {
+            float q[3];
+            if (landDualVertex(D, x - 1 + (k & 1), y - 1 + ((k >> 1) & 1), z - 1 + (k >> 2), q)) { P += vec3(q[0], q[1], q[2]); pn++; }
+          }
+        }
+        if (pn) {
+          P /= (float)pn;
+          P += n * 0.03f;   // (a hair out)
+        } else {
+          const float d = std::clamp(F(x, y, z), 0.f, 1.f);
+          P = vec3(x + 0.5f, y + 0.5f, z + 0.5f) - n * d + n * 0.03f;
+        }
+        // the axis it grows along as drawn: up for a plant; out of its wall for a vine's panel
+        vec3 a(0, 1, 0), pivot(x + 0.5f, y, z + 0.5f);
+        float flat = 1.f;
+        if (hug == 2) {
+          const int f = c.metaAt(x, y, z) & 3;
+          a = -vec3((float)DIRX[f], 0.f, (float)DIRZ[f]);
+          vec3 lo(1e9f), hi(-1e9f);
+          for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
+            const ChunkVertex& v = (*lists[l])[i];
+            const vec3 p((float)(v.a & 16383u) / 256.f - 16.f, (float)((v.a >> 14) & 16383u) / 256.f - 16.f, (float)(v.b & 16383u) / 256.f - 16.f);
+            lo = glm::min(lo, p); hi = glm::max(hi, p);
+          }
+          if (lo.x > hi.x) return;
+          pivot = (lo + hi) * 0.5f;
+          // a vine's or lichen's panel lies on the land as a thin layer, its back on the surface: drawn as thick as its
+          // picture's relief, it stood out from a cave wall like a raised strip
+          flat = 0.3f;
+          P += n * (std::fabs(glm::dot(hi - lo, a)) * flat * 0.5f);
+        }
+        growOut(a, n, P, pivot, flat);   // (the turn taking a to n)
+        return;
+      }
+      // (a button on the floor: a small rock set on the ground. Others held by a wall or a ceiling stay where they are)
+      const bool floorButton = sk == ShapeKind::Button && (c.metaAt(x, y, z) & 7) == 0;
+      const bool plant = rt == (u8)Render::Cross, sheet = sk == ShapeKind::Layer || sk == ShapeKind::Carpet || sk == ShapeKind::Petals;
+      const bool cover = sheet || landSeated(id) || floorButton;   // (and small things on the ground)
+      // a cover lies along the land, corner by corner; a solid thing (a model, a candle, a rock) is set down whole, by the
+      // land under its middle: moved corner by corner it was torn apart on a slope (a shrine's cap and feet askew)
+      const bool rigid = !plant && !sheet;
+      if (!plant && !cover) return;
+      // a stack (sugar cane, a tall plant's upper half) moves as one, by its foot: every piece by where the land is under the
+      // lowest (an upper piece found the land in the cell under it and sank onto the lower)
+      // (and a thing set on another set on the land: a waystone's upper half on its lower, a lantern on a table: moved by the
+      //  land under the one at the foot. Each seated on the land by itself, a waystone's upper half had come down into its
+      //  lower, and a lantern on a table into the table)
+      int yb = y;
+      while (yb - 1 > MeshInput::Y0) {
+        const int j = MeshInput::idx(x, yb - 1, z);
+        const BlockId bb = in.ids[j];
+        if (bb != id && !(bb && !landInside(in.dens[j]) && in.dens[j] != LAND_CUBE && landSeated(bb) && !bhas(bb, BF::Hangs) && !(c.R.tRender[bb] == (u8)Render::Cross))) break;   // (the same plant: not a vine over a flower)
+        yb--;
+      }
+      // the land's top in column (ax, az) over the foot's floor: in its row, or where the land rises past the cell's middle
+      // (found in the row over) or falls under its floor (the row under); NaN if no land runs there
+      // (and two rows under: the column beside it on a steep slope, where a solid thing's downhill corner stands)
+      auto colTop = [&](int ax, int az) { for (int dy : {0, 1, -1, -2}) { const float t = landTop(ax, yb + dy, az); if (!std::isnan(t)) return t + dy; } return (float)NAN; };
+      const float own = colTop(x, z);
+      if (std::isnan(own)) return;
+      auto topAt = [&](int ax, int az) { const float t = colTop(ax, az); return std::isnan(t) ? own : t; };
+      // a plant leans a little with the land (a quarter of the way its surface faces, at most 15 degrees): it grows up
+      float lx = 0, lz = 0;
+      if (plant) {
+        lx = std::clamp(-(topAt(x + 1, z) - topAt(x - 1, z)) * 0.25f, -0.27f, 0.27f);
+        lz = std::clamp(-(topAt(x, z + 1) - topAt(x, z - 1)) * 0.25f, -0.27f, 0.27f);
+      }
+      // the land's top under a point, between the middles of the columns round it: a cover lies along it, a plant's foot
+      // follows it
+      auto landUnder = [&](float px, float pz) {
+        const float gx = px - 0.5f, gz = pz - 0.5f; const int ix = (int)std::floor(gx), iz = (int)std::floor(gz);
+        const float tx = gx - ix, tz = gz - iz; float s = 0, ws = 0;
+        for (int k = 0; k < 4; k++) {
+          const float wt = ((k & 1) ? tx : 1 - tx) * ((k >> 1) ? tz : 1 - tz);
+          s += topAt(ix + (k & 1), iz + (k >> 1)) * wt; ws += wt;
+        }
+        return ws > 0 ? s / ws : own;
+      };
+      // where a solid thing stands: on the lowest of the land under it (its corners and middle), so on a slope its downhill
+      // side is on the ground; its uphill side goes into the land, half a block under the middle at most. (Set by the
+      // land under its middle only, a sculk sensor on a slope stood out over the land falling away, its underside showing)
+      float offMid = landUnder(x + 0.5f, z + 0.5f);
+      if (rigid) {
+        vec2 lo(1e9f), hi(-1e9f);
+        for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
+          const ChunkVertex& v = (*lists[l])[i];
+          const vec2 p((float)(v.a & 16383u) / 256.f - 16.f, (float)(v.b & 16383u) / 256.f - 16.f);
+          lo = glm::min(lo, p); hi = glm::max(hi, p);
+        }
+        if (lo.x <= hi.x) {
+          lo = glm::max(lo + 0.04f, vec2(x, z)); hi = glm::min(hi - 0.04f, vec2(x + 1, z + 1));
+          // (the land as drawn there: under a corner it can lie a third of a block under the blend between the columns)
+          auto under = [&](float qx, float qz) { const float t = drawnTop(qx, qz, yb + offMid + 0.7f, 1.4f); return t > -INFINITY ? t - yb : landUnder(qx, qz); };
+          const float mid = under((lo.x + hi.x) * 0.5f, (lo.y + hi.y) * 0.5f);
+          float low = mid;
+          for (int q = 0; q < 4; q++) low = std::min(low, under(q & 1 ? hi.x : lo.x, q & 2 ? hi.y : lo.y));
+          offMid = std::max(low, mid - 0.5f);
+        }
+      }
+      auto enc = [](float p) { return (u32)std::clamp((int)std::lround((p + 16.f) * 256.f), 0, 16383); };
+      for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
+        ChunkVertex& v = (*lists[l])[i];
+        const float px = (float)(v.a & 16383u) / 256.f - 16.f, py = (float)((v.a >> 14) & 16383u) / 256.f - 16.f, pz = (float)(v.b & 16383u) / 256.f - 16.f;
+        // (off: from the foot's floor, the same for every piece. The lean: the foot piece's, the rest of the stack stood on it)
+        const float up = std::min(py - (float)yb, 1.f), off = rigid ? offMid : landUnder(px, pz);
+        v.a = (v.a & ~(16383u | (16383u << 14))) | enc(px + up * lx) | (enc(py + off) << 14);
+        v.b = (v.b & ~16383u) | enc(pz + up * lz);
+      }
+      return;
+    }
+    if (!pr) return;
+    for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
+      ChunkVertex& v = (*lists[l])[i];
+      float px = (float)(v.a & 16383u) / 256.f - 16.f - x, py = (float)((v.a >> 14) & 16383u) / 256.f - 16.f - y, pz = (float)(v.b & 16383u) / 256.f - 16.f - z;
+      placeRecPoint(*pr, px, py, pz);
+      auto enc = [](float p) { return (u32)std::clamp((int)std::lround((p + 16.f) * 256.f), 0, 16383); };
+      v.a = (v.a & ~((16383u) | (16383u << 14))) | enc(px + x) | (enc(py + y) << 14) | (1u << 31);   // (no relief: its faces aren't on the grid now)
+      v.b = (v.b & ~16383u) | enc(pz + z);
+    }
+  };
+  std::vector<u16> wetLater;   // a Smooth world's cells of water with something standing in them: drawn after the cells
   for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
     BlockId id = c.at(x, y, z);
+    struct PlaceAfter { decltype(placeAfter)& f; int x, y, z; size_t n0, n1, n2; ~PlaceAfter() { f(x, y, z, n0, n1, n2); } }
+      placeAt{placeAfter, x, y, z, out.opaque.size(), out.cutout.size(), out.trans.size()};
     if (const u8 under = c.coatAt(x, y - 1, z); isRugCoat(under) && !c.carveAt(x, y - 1, z) && !R.tOpaque[id])   // a rug on the floor under this cell
       if (const BlockId rug = rugBlockOf(under)) emitShapeBlock(c, out.cutout, rug, x, y, z, 0);
     if (!id) continue;
@@ -891,15 +1372,18 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
     const BlockTraits& T = traits(id);
     static const bool tally = std::getenv("DQ_MESH_TALLY") != nullptr;   // (dev: which blocks make the cutout quads)
     const size_t cut0 = out.cutout.size();
-    struct TallyAt { const std::vector<ChunkVertex>& v; size_t n0; BlockId id; bool on; ~TallyAt() { if (on) meshTally(id, v.size() - n0); } } tallyAt{out.cutout, cut0, id, tally};
+    struct TallyAt { const MeshOutput& o; size_t n0; BlockId id; bool on; ~TallyAt() { if (on) meshTally(id, o.opaque.size() + o.cutout.size() + o.trans.size() - n0); } } tallyAt{out, out.opaque.size() + out.cutout.size() + out.trans.size(), id, tally};
     switch (rt) {
       case Render::Cube: case Render::Cutout: {
+        if (R.tOrganic[id] && emitOrganic(c, out.opaque, id, x, y, z)) break;   // a pumpkin, a melon: round (render/mesh_organic.h)
+        if (in.smooth && landInside(in.dens[MeshInput::idx(x, y, z)])) { emitShoreSheet(c, out.trans, x, y, z); break; }   // a Smooth world's land: the land's surface (below), water laid over its shore
         if (chestHiddenAt(wp.x, wp.y, wp.z)) break;   // the open chest is drawn by render/chest_layer.cpp
         if (u8 cm = c.carveAt(x, y, z)) {
           emitCarvedBlock(c, out.opaque, id, x, y, z, cm);
           if (c.coatAt(x, y, z) & 0x0F) emitSnowCaps(c, out.cutout, id, x, y, z, cm);
           break;
         }
+        if (T.leaves && emitLeafCluster(c, out.cutout, id, x, y, z, meta)) break;   // leafy cards (render/tree_mesh.h); Low: a cube
         if (surroundedCovered(c, x, y, z)) break;   // every opaque neighbour must itself be carved: a plain neighbour would leave the shared plane undrawn on both sides
         if (const int sp = ores->specks(id); sp >= 0) {   // an ore: drawn as the rock round it, its specks over that
           BlockId cand[6]; int cn[6] = {}, k = 0;
@@ -950,12 +1434,21 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       case Render::Torch: emitTorch(c, out.cutout, id, x, y, z, meta); break;
       case Render::Model: if (fallenDrawnAt(id)) break;   // (a fallen adventurer: render/fallen_layer.cpp draws the skeleton)
         if (!chestHiddenAt(wp.x, wp.y, wp.z)) emitModel(c, out.cutout, id, x, y, z, meta); break;   // (an open cabinet: render/chest_layer.cpp)
-      case Render::Shape: emitShapeBlock(c, R.tTrans[id] || isPuddle(R, id) ? out.trans : out.cutout, id, x, y, z, meta); break;
+      case Render::Shape:
+        if (R.tOrganic[id] && emitOrganic(c, out.opaque, id, x, y, z)) break;   // a cactus: a ribbed column (render/mesh_organic.h)
+        // ground drawn as a shape in a cube world (farmland, a path): on a Smooth world's land, the land is it
+        if (in.smooth && landBlock(id) && landInside(in.dens[MeshInput::idx(x, y, z)])) { emitShoreSheet(c, out.trans, x, y, z); break; }
+        // a thin cover lying on the land (snow, ash, moss): the land is drawn as it (land_mesh.cpp), no plate of its own
+        if (in.smooth && landPaintCover(id, meta) && (landInside(in.dens[MeshInput::idx(x, y, z)]) || (y - 1 >= MeshInput::Y0 && landInside(in.dens[MeshInput::idx(x, y - 1, z)])))) break;
+        if (T.branch && emitTreeWood(c, out.opaque, id, x, y, z, meta)) break;   // a growing tree's wood: round, tapered (render/tree_mesh.h)
+        emitShapeBlock(c, R.tTrans[id] || isPuddle(R, id) ? out.trans : out.cutout, id, x, y, z, meta); break;
       default: break;
     }
     if ((meta & WLOG) && waterId) {
       if (R.tOpaque[id] && c.carveAt(x, y, z)) emitNotchWater(c, out.trans, x, y, z);
-      else if (R.tWlog[id]) emitLiquid(c, out.trans, waterId, x, y, z, 0);
+      // (a Smooth world: after the cells, below. What a cell draws is moved onto the land's top with its plant; the water it
+      // stands in is the lake's, and stays where the lake is)
+      else if (R.tWlog[id]) { if (in.smooth) wetLater.push_back((u16)((y << 8) | (z << 4) | x)); else emitLiquid(c, out.trans, waterId, x, y, z, 0); }
     }
     if (T.emitsParticles) out.fx.emitters.push_back({wp, id});
     // where drips form: under a block with water or lava on it, and under leaves (rain comes through)
@@ -965,6 +1458,7 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       else if (T.leaves) out.fx.drips.push_back(ivec4(wp, 3));
     }
   }
+  for (const u16 k : wetLater) emitLiquid(c, out.trans, waterId, k & 15, k >> 8, (k >> 4) & 15, 0);   // the water plants stand in (a Smooth world)
   // attachments (world/attach.h): each part drawn in its cell as the block would be alone; they never hide a neighbour's faces
   for (const MeshInput::Part& pt : in.parts) {
     const int x = pt.x, y = pt.y, z = pt.z;
@@ -980,6 +1474,16 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
     if (traits(id).emitsParticles) out.fx.emitters.push_back({ivec3(c.wx0 + x, c.wy0 + y, c.wz0 + z), id});
   }
   if (gm) flushGreedy(c, *gm);
+  if (in.smooth) {   // the land's surface (render/land_mesh.h): its cells and one more each side, out of the copy
+    thread_local std::unique_ptr<LandInput> li; if (!li) li = std::make_unique<LandInput>();
+    for (int y = -1; y <= 16; y++) for (int z = -1; z <= 16; z++) for (int x = -1; x <= 16; x++) {
+      const int s = MeshInput::idx(x, y, z), d = LandInput::idx(x, y, z);
+      li->dens[d] = in.dens[s]; li->ids[d] = in.ids[s]; li->carve[d] = in.carve[s]; li->meta[d] = in.meta[s]; li->rgb[d] = in.rgb[s];
+    }
+    std::memcpy(li->climate, in.climate, sizeof li->climate);
+    LandMesh lm; buildLandMesh(*li, lm);
+    out.land = std::move(lm.tris);
+  }
   out.ms = (nowSeconds() - t0) * 1000;
 }
 

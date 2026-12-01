@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(DokuQuest VERSION 1.0.0 LANGUAGES C CXX)
 # DokuQuest C++ — game client, launcher (with dedicated server + Mod Studio) and headless server.
-set(DQ_VERSION "1.0.0-alpha.38" CACHE STRING "Full game version shown in game and launcher")
+set(DQ_VERSION "1.0.0-alpha.42" CACHE STRING "Full game version shown in game and launcher")
 # the launcher's own version: always the game's. The launcher holds the dedicated server (all the game's world and network
 # code), so every release changes it; an update installs the whole package and the new launcher takes over at its next
 # start (launcher/updater.cpp, launcher_main.cpp handOff). (It was set apart once and never raised: updates fetched only
@@ -116,10 +116,20 @@ add_test(NAME weather COMMAND test_weather)
 add_executable(test_anim tools/test/anim_test.cpp)
 target_link_libraries(test_anim PRIVATE dqclient)
 add_test(NAME anim COMMAND test_anim)
+# the low-poly character body (tools/test/lowpoly_test.cpp): parts, pivots, triangle budget, the face; no GL
+add_executable(test_lowpoly tools/test/lowpoly_test.cpp)
+target_link_libraries(test_lowpoly PRIVATE dqclient)
+add_test(NAME lowpoly COMMAND test_lowpoly)
 # chiseled blocks keep their faces beside chests, barrels, beds... (tools/test/mesher_carve_test.cpp): one section meshed, no GL
 add_executable(test_mesher tools/test/mesher_carve_test.cpp)
 target_link_libraries(test_mesher PRIVATE dqclient)
 add_test(NAME mesher COMMAND test_mesher)
+# a Smooth world's land surface (tools/test/land_test.cpp): closed, seamless across sections, joined to cubes; no GL
+add_executable(test_land tools/test/land_test.cpp)
+target_link_libraries(test_land PRIVATE dqclient)
+add_test(NAME land COMMAND test_land)
+# the new shaders compile as GLSL ES 3.00 too (the phone's): tools/check_shader_es.sh (skipped without glslangValidator)
+add_test(NAME land_shader_es COMMAND ${CMAKE_SOURCE_DIR}/tools/check_shader_es.sh land.glsl)
 
 # every item used and every block placed/used/broken through the player controller; prints anything odd (tools/sweep.cpp)
 add_executable(dq-sweep tools/sweep.cpp)
@@ -211,6 +221,25 @@ add_test(NAME materials COMMAND test_materials)
 add_executable(test_world tools/test_world.cpp)
 target_link_libraries(test_world PRIVATE dqcore)
 add_test(NAME world COMMAND test_world)
+# The built places of terrain 28 (headless: the Labyrinth, the Nether fortress, mineshafts, dungeons: the same from a seed,
+# walkable, whole across chunks, buried or seated, real loot; older worlds keep theirs). Run: build/test_structures
+add_executable(test_structures tools/test_structures.cpp)
+target_link_libraries(test_structures PRIVATE dqcore)
+add_test(NAME structures COMMAND test_structures)
+# Smooth land worlds (headless: the option, the land's cell data, saving and sending it, generating it in every band,
+# walking on it, aiming at it, digging and placing it). Run: build/test_smooth
+add_executable(test_smooth tools/test_smooth.cpp)
+target_link_libraries(test_smooth PRIVATE dqcore)
+add_test(NAME smooth COMMAND test_smooth)
+# Moving over Smooth land (headless: down steep slopes and off ledges, into hollows, standing on the land as drawn, never
+# laid down on open land). Run: build/test_smooth_move
+add_executable(test_smooth_move tools/test_smooth_move.cpp)
+target_link_libraries(test_smooth_move PRIVATE dqcore)
+add_test(NAME smooth_move COMMAND test_smooth_move)
+# The trees' grower (headless: every species whole, leafy, within reach, the same from the same seed). Run: build/test_trees
+add_executable(test_trees tools/test_trees.cpp)
+target_link_libraries(test_trees PRIVATE dqcore)
+add_test(NAME trees COMMAND test_trees)
 # The living world (headless: lightning changing creatures, the enderman carrying blocks, mushrooms and vines). Run: build/test_life
 add_executable(test_life tools/test_life.cpp)
 target_link_libraries(test_life PRIVATE dqcore)
@@ -234,6 +263,16 @@ set_tests_properties(progression PROPERTIES RUN_SERIAL TRUE)   # (heavy: run on 
 add_executable(test_balance tools/test_balance.cpp)
 target_link_libraries(test_balance PRIVATE dqcore)
 add_test(NAME balance COMMAND test_balance)
+# The pace of progression (headless): a scripted typical hour of play, hour after hour, through the game's own experience
+# hooks; skills, talent points and perks against the design's targets. Run: build/test_pace [--report]
+add_executable(test_pace tools/test_pace.cpp)
+target_link_libraries(test_pace PRIVATE dqcore)
+add_test(NAME pace COMMAND test_pace)
+# The re-paced road, the longer trees and the gear model (headless): the curve and older saves, talent points, the trees'
+# rules, every perk of ours and every new talent, the ladder, armour's burden, attunement. Run: build/test_rpg
+add_executable(test_rpg tools/test_rpg.cpp)
+target_link_libraries(test_rpg PRIVATE dqcore)
+add_test(NAME rpg COMMAND test_rpg)
 # The End, dragons, the Deep Dark's guardian, the watcher and the story (headless). Run: build/test_endstory
 add_executable(test_endstory tools/test_endstory.cpp)
 target_link_libraries(test_endstory PRIVATE dqcore)
@@ -268,11 +307,54 @@ add_executable(test_redstone tools/test_redstone.cpp)
 target_link_libraries(test_redstone PRIVATE dqcore)
 
 # every program finds data/ and assets/ next to it
-foreach(t dokuquest dokuquest-launcher dokuquest-server dq-gentool dq-creature-test dq-sweep dq-test-gameplay test_magic test_net dq-sfx test_content test_endstory test_villagers test_village_life test_redstone test_attachments test_piles test_immersive test_fire test_metal test_materials test_world test_life test_progression test_anim test_mesher test_weather test_balance test_npc_paths test_shapes test_catchup)
+foreach(t dokuquest dokuquest-launcher dokuquest-server dq-gentool dq-creature-test dq-sweep dq-test-gameplay test_magic test_net dq-sfx test_content test_endstory test_villagers test_village_life test_redstone test_attachments test_piles test_immersive test_fire test_metal test_materials test_world test_structures test_smooth test_smooth_move test_trees test_life test_progression test_anim test_lowpoly test_mesher test_land test_weather test_balance test_pace test_rpg test_npc_paths test_shapes test_catchup)
   if(TARGET ${t})
     add_dependencies(${t} dq_runtime_data)
   endif()
 endforeach()
+# the farm animals in the low-poly look (tools/test/lowpoly_animals_test.cpp): every look builds with all its parts, within
+# its triangle budget, shaped (no plain boxes), painted from its own pictures; the sheep's coat; babies; no GL
+add_executable(test_lowpoly_animals tools/test/lowpoly_animals_test.cpp)
+target_link_libraries(test_lowpoly_animals PRIVATE dqclient)
+add_test(NAME lowpoly_animals COMMAND test_lowpoly_animals)
+add_dependencies(test_lowpoly_animals dq_runtime_data)
+# the birds, fish and other small animals in the low-poly look (tools/test/lowpoly_small_test.cpp): the same checks, and
+# each shaped like its animal (beaks, wings, fins, flukes, bells, arms, segments, legs, shells); no GL
+add_executable(test_lowpoly_small tools/test/lowpoly_small_test.cpp)
+target_link_libraries(test_lowpoly_small PRIVATE dqclient)
+add_test(NAME lowpoly_small COMMAND test_lowpoly_small)
+add_dependencies(test_lowpoly_small dq_runtime_data)
+# tools and weapons in the low-poly look (tools/test/lowpoly_tools_test.cpp): every kind builds low-poly within its budget,
+# in planes and bevels, painted from its picture; mixed tools' sections, hafts and gems; the voxel look unchanged; no GL
+add_executable(test_lowpoly_tools tools/test/lowpoly_tools_test.cpp)
+target_link_libraries(test_lowpoly_tools PRIVATE dqclient)
+add_test(NAME lowpoly_tools COMMAND test_lowpoly_tools)
+add_dependencies(test_lowpoly_tools dq_runtime_data)
+# things set down turned, moved or leaning (tools/test/placement_test.cpp): the placement matrix is the mesher's, the
+# crosshair meets a turned thing's own boxes, stations' frames and the crafting table's squares follow it; no GL
+add_executable(test_placement tools/test/placement_test.cpp)
+target_link_libraries(test_placement PRIVATE dqcore)
+add_test(NAME placement COMMAND test_placement)
+add_dependencies(test_placement dq_runtime_data)
+# the dragons and drakes in the low-poly look (tools/test/lowpoly_dragons_test.cpp): every model on the dragon rig builds
+# within its budget, shaped like a dragon, each element its own, its eyes glowing; no GL
+add_executable(test_lowpoly_dragons tools/test/lowpoly_dragons_test.cpp)
+target_link_libraries(test_lowpoly_dragons PRIVATE dqclient)
+add_test(NAME lowpoly_dragons COMMAND test_lowpoly_dragons)
+add_dependencies(test_lowpoly_dragons dq_runtime_data)
+# the monsters in the low-poly look (tools/test/lowpoly_monsters_test.cpp): fuselings, slimes, the ghast, shulker, end
+# crystal, wisps, whirlwinds, the skull, zephyr, wraith, wither and the rest: every look builds within its budget, shaped
+# (no plain boxes), painted from its own pictures, its glowing parts still glowing; what is still voxels; no GL
+add_executable(test_lowpoly_monsters tools/test/lowpoly_monsters_test.cpp)
+target_link_libraries(test_lowpoly_monsters PRIVATE dqclient)
+add_test(NAME lowpoly_monsters COMMAND test_lowpoly_monsters)
+add_dependencies(test_lowpoly_monsters dq_runtime_data)
+# armour, shields and mount armour as items in the low-poly look (tools/test/lowpoly_armour_items_test.cpp): every piece of
+# every material builds within its budget, hollow, painted as worn (dye, trims, mixed); the shield's straps; no GL
+add_executable(test_lowpoly_armour_items tools/test/lowpoly_armour_items_test.cpp)
+target_link_libraries(test_lowpoly_armour_items PRIVATE dqclient)
+add_test(NAME lowpoly_armour_items COMMAND test_lowpoly_armour_items)
+add_dependencies(test_lowpoly_armour_items dq_runtime_data)
 # Dying (headless: the player's body keeps every slot and gives it back, the death compass with two bodies, saving,
 # lava and the void, a creature going limp). Run: build/test_death
 add_executable(test_death tools/test_death.cpp)

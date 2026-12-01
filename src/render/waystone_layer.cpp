@@ -1,5 +1,4 @@
-// render/waystone_layer.cpp — the waystones (a pillar two blocks tall: tools/port/polish_data.py) as the Waystones mod's
-// look them: the runes cut down the shaft light up on the ones you're attuned to (a glowing inlay over each groove,
+// render/waystone_layer.cpp — the waystones (a pillar two blocks tall: tools/port/polish_data.py): the runes cut down the shaft light up on the ones you're attuned to (a glowing inlay over each groove,
 // breathing slowly), violet motes drift up round them, and close by the stone's name stands over it. One you haven't
 // found keeps its runes dark, a mote now and then the only sign it's more than stone. The record of which ones you know
 // is Player::stats["ways"] (sim/travel.h wayKnown); the stone's name and id are its block entity {type:"waystone"}.
@@ -9,6 +8,7 @@
 #include "render/item_layers.h"
 #include "assets/voxel.h"
 #include "sim/travel.h"
+#include "render/land_seat.h"
 #include "core/registry.h"
 #include "ui/theme.h"
 
@@ -95,7 +95,10 @@ public:
       const vec3 rel = f.cam.rel(glm::dvec3(st.at.x, st.at.y, st.at.z));
       if (!f.cam.frustum.sphere(rel + vec3(0.5f, 1, 0.5f), 1.4f)) continue;
       if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
-      VR.draw(*runes, glm::scale(glm::translate(mat4(1), rel), vec3(1.f / 32)), VoxelLight{1, 1}, vec4(0.85f, 0.97f, 1.f, 0.15f + 0.3f * breath));
+      // (on Smooth land the stone is drawn set down on the land: render/mesher.cpp seats it by the land under its foot, the
+      //  lowest of its corners as drawn, half a block under its middle at most; its runes with it)
+      const float sy = landSeatOffset(s.world(), st.at);
+      VR.draw(*runes, glm::scale(glm::translate(mat4(1), rel + vec3(0, sy, 0)), vec3(1.f / 32)), VoxelLight{1, 1}, vec4(0.85f, 0.97f, 1.f, 0.15f + 0.3f * breath));
     }
     if (begun) VR.end();
   }

@@ -14,7 +14,10 @@
 
 namespace dq {
 
-constexpr float SMELT_TIME = 5;   // seconds per item
+constexpr float SMELT_TIME = 5;   // seconds per item at speed 1
+// how fast each kind cooks: the smoker its food in half the time, the blast furnace its ore in SMELT_TIME, the furnace
+// anything in twice that (the owner: the furnace slower than the blast furnace, half as fast as it had been)
+inline double furnaceSpeed(const std::string& kind) { return kind == "smoker" ? 2.0 : kind == "blast" ? 1.0 : 0.5; }
 void attachWorldSystems(Level& lv, World& w);
 // While one of these lives, block changes are still reported (saving, net sync) but the gameplay reactions
 // (fluids waking, supports, falling, hardening) stay quiet: world editing, lit/unlit furnace swaps.

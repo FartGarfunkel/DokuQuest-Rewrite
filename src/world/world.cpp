@@ -5,6 +5,7 @@
 #include "world/light.h"
 #include "world/shapes.h"
 #include "world/attach.h"
+#include "world/land.h"
 
 namespace dq {
 
@@ -13,6 +14,7 @@ World::World(int realm, std::shared_ptr<WorldGen> gen, const fs::path& saveDir, 
   store = std::make_shared<RegionStore>(saveDir);
   shared = std::make_shared<Shared>();
   shared->store = store; shared->gen = this->gen;
+  smooth = this->gen && this->gen->opts.smooth;
   initBlockTraits();
   addSystem(std::make_shared<LightEngine>());   // sky + block light across chunk/band borders, incremental (world/light.h)
 }
@@ -123,14 +125,18 @@ bool World::setBlock(int x, int y, int z, BlockId id, u8 meta, u32 flags) {
   if (old == id && oldMeta == meta && !oldCarve && !setCarveTo && !oldCoat) return false;   // set() clears carve and coat, so a carved block must fall through (and stairs over their own planks must carve)
   // carve-bit trace is now off: the layout moved to a full carve byte (meta&0x7F) on plain blocks,
   // which share bits with facing states on shape blocks, so an unconditional gate would be noisy.
+  const i8 oldDens = smooth ? c->dens(lx, ly, lz) : LAND_OPEN;
   c->set(lx, ly, lz, id, meta);
+  if (old != id) c->edits++;
   if (old != id && !c->placed.empty() && (id == AIR || reg().tLiquid[id])) c->placed.erase((u16)colIdx(lx, ly, lz));   // broken: no longer a player's block
+  if (old != id && !c->placeRecs.empty()) c->placeRecs.erase((u16)colIdx(lx, ly, lz));   // (where the old thing sat goes with it)
   if (setCarveTo) c->setCarve(lx, ly, lz, setCarveTo);
   else if (old == id && oldCarve) c->setCarve(lx, ly, lz, oldCarve);   // same block (waterlog, a seat): keep its octants
   if (old == id && oldCoat) c->setCoat(lx, ly, lz, oldCoat);
+  if (smooth) { const i8 nd = landAfterSet(oldDens, old, id, c->getCarve(lx, ly, lz)); if (nd != oldDens) c->setDens(lx, ly, lz, nd); }
   if (old != id) { auto it = c->blockEntities.find(colIdx(lx, ly, lz)); if (it != c->blockEntities.end() && !(flags & SetFlags::NoNotify)) c->blockEntities.erase(it); }
   if (!(flags & SetFlags::NoModify)) { c->modified = true; c->dirty = true; }
-  if (!(flags & SetFlags::NoRemesh)) markBlockDirty(x, y, z, flags & SetFlags::Urgent);
+  if (!(flags & SetFlags::NoRemesh)) { if (smooth) markLandDirty(x, y, z, flags & SetFlags::Urgent); else markBlockDirty(x, y, z, flags & SetFlags::Urgent); }
   if (!(flags & SetFlags::NoNotify)) { u32 pf = changeFlags; changeFlags = flags; changeOldMeta = oldMeta; for (auto& s : systems) s->onBlockChanged(*this, x, y, z, old, id); changeFlags = pf; }
   if (!(flags & SetFlags::KeepAttach) && !c->attach.empty()) {
     auto it = c->attach.find(colIdx(lx, ly, lz));
@@ -260,6 +266,56 @@ void World::markBlockDirty(int x, int y, int z, bool urgent) {
   if (ly == 0) markSectionDirty(d, cx, sy - 1, cz, urgent);
   if (ly == 15) markSectionDirty(d, cx, sy + 1, cz, urgent);
 }
+void World::markLandDirty(int x, int y, int z, bool urgent) {
+  // a section's land surface reads its cells and one more on every side: the sections of the cells x-1..x+1 (each axis)
+  int xs[2], ys[2], zs[2]; int nx = 0, ny = 0, nz = 0;
+  xs[nx++] = x >> 4; if ((x & 15) == 0) xs[nx++] = (x - 1) >> 4; else if ((x & 15) == 15) xs[nx++] = (x + 1) >> 4;
+  zs[nz++] = z >> 4; if ((z & 15) == 0) zs[nz++] = (z - 1) >> 4; else if ((z & 15) == 15) zs[nz++] = (z + 1) >> 4;
+  ys[ny++] = y; if ((y & 15) == 0) ys[ny++] = y - 1; else if ((y & 15) == 15) ys[ny++] = y + 1;
+  for (int a = 0; a < nx; a++) for (int b = 0; b < ny; b++) for (int e = 0; e < nz; e++) {
+    if (!inWorldY(ys[b])) continue;
+    markSectionDirty(dimOfY(ys[b]), xs[a], (ys[b] & 255) >> 4, zs[e], urgent);
+  }
+}
+i8 World::getDens(int x, int y, int z) const {
+  if (!inWorldY(y)) return LAND_OPEN;
+  const Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
+  return c ? c->dens(x & 15, y & 255, z & 15) : LAND_OPEN;
+}
+void World::setDens(int x, int y, int z, i8 v, u32 flags) {
+  if (!inWorldY(y)) return;
+  Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
+  if (!c || c->dens(x & 15, y & 255, z & 15) == v) return;
+  c->setDens(x & 15, y & 255, z & 15, v);
+  if (!(flags & SetFlags::NoModify)) { c->modified = true; c->dirty = true; }
+  if (!(flags & SetFlags::NoRemesh)) markLandDirty(x, y, z, flags & SetFlags::Urgent);
+  if (!(flags & SetFlags::NoNotify)) { u32 pf = changeFlags; changeFlags = flags; for (auto& s : systems) s->onLandChanged(*this, x, y, z); changeFlags = pf; }
+}
+const PlaceRec* World::placeRec(int x, int y, int z) const {
+  if (!inWorldY(y)) return nullptr;
+  const Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
+  if (!c || c->placeRecs.empty()) return nullptr;
+  auto it = c->placeRecs.find((u16)colIdx(x & 15, y & 255, z & 15));
+  return it == c->placeRecs.end() ? nullptr : &it->second;
+}
+void World::setPlaceRec(int x, int y, int z, PlaceRec r, u32 flags) {
+  if (!inWorldY(y)) return;
+  Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
+  if (!c) return;
+  const u16 i = (u16)colIdx(x & 15, y & 255, z & 15);
+  const BlockId id = c->get(x & 15, y & 255, z & 15);
+  if (id && !r.empty()) {   // (its boxes, unplaced, keep it inside the cell)
+    static thread_local std::vector<PixBox> bs;
+    c->placeRecs.erase(i);
+    if (worldBoxes(*this, x, y, z, id, ShapePurpose::Select, bs)) r = placeRecClamp(r, bs);
+  }
+  auto it = c->placeRecs.find(i);
+  if (r.empty() || !id) { if (it == c->placeRecs.end()) return; c->placeRecs.erase(it); }
+  else { if (it != c->placeRecs.end() && it->second == r) return; c->placeRecs[i] = r; }
+  if (!(flags & SetFlags::NoModify)) { c->modified = true; c->dirty = true; }
+  if (!(flags & SetFlags::NoRemesh)) markBlockDirty(x, y, z, flags & SetFlags::Urgent);
+  if (!(flags & SetFlags::NoNotify)) { u32 pf = changeFlags; changeFlags = flags; for (auto& s : systems) s->onPlaceChanged(*this, x, y, z); changeFlags = pf; }
+}
 std::vector<SectionKey> World::drainDirtySections() {
   std::vector<SectionKey> out = std::move(urgentSecs);
   urgentSecs.clear();
@@ -285,7 +341,7 @@ void World::requestChunk(int dim, int cx, int cz, float priority) {
     std::vector<u8> blob;
     bool loaded = sh->store->load(k, blob) && decodeChunk(*c, blob.data(), blob.size());
     if (!loaded) {
-      if (DimGenerator* g = sh->gen ? sh->gen->forDim(k.dim) : nullptr) g->generate(*c);
+      if (DimGenerator* g = sh->gen ? sh->gen->forDim(k.dim) : nullptr) g->generateChunk(*c);
       c->modified = false;
     } else if (std::all_of(c->climate.begin(), c->climate.end(), [](u8 v) { return v == 0; })) {
       // saved before chunks kept their climate: it comes from the generator again (once: it's saved with it from now on)
@@ -314,12 +370,18 @@ void World::insertChunk(std::unique_ptr<Chunk> c) {
   if (!wasLoaded && !(raw->extra.is_object() && raw->extra.value("populated", false))) needPopulate.insert(k);
   for (auto& s : systems) s->onChunkLoaded(*this, *raw);
   for (int sy = 0; sy < SECS; sy++) markSectionDirty(k.dim, k.cx, sy, k.cz);
+  // the band over and the band under, where they meet this one: their edge sections read this chunk's edge rows (a
+  // Smooth world's land runs on across; meshed before it came, they stood it in with their own edge)
+  if (dimBase(k.dim) + DIM_H < WORLD_H) { const int up = dimOfY(dimBase(k.dim) + DIM_H); for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if (chunk(up, k.cx + dx, k.cz + dz)) markSectionDirty(up, k.cx + dx, 0, k.cz + dz); }
+  if (dimBase(k.dim) > 0) { const int dn = dimOfY(dimBase(k.dim) - 1); for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if (chunk(dn, k.cx + dx, k.cz + dz)) markSectionDirty(dn, k.cx + dx, SECS - 1, k.cz + dz); }
   // neighbours' edge faces can change now
   for (int sy = 0; sy < SECS; sy++) {
     if (chunk(k.dim, k.cx - 1, k.cz)) markSectionDirty(k.dim, k.cx - 1, sy, k.cz);
     if (chunk(k.dim, k.cx + 1, k.cz)) markSectionDirty(k.dim, k.cx + 1, sy, k.cz);
     if (chunk(k.dim, k.cx, k.cz - 1)) markSectionDirty(k.dim, k.cx, sy, k.cz - 1);
     if (chunk(k.dim, k.cx, k.cz + 1)) markSectionDirty(k.dim, k.cx, sy, k.cz + 1);
+    if (smooth) for (int dz = -1; dz <= 1; dz += 2) for (int dx = -1; dx <= 1; dx += 2)   // (a Smooth world's land reads the corner ones too)
+      if (chunk(k.dim, k.cx + dx, k.cz + dz)) markSectionDirty(k.dim, k.cx + dx, sy, k.cz + dz);
   }
   loadedQ.push_back(k);
   // populate this chunk and any neighbour that just became surrounded

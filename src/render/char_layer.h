@@ -48,6 +48,7 @@ public:
     vec2 hurtDir{0};                                   // where the last blow came from: x their right, y their front (-1..1)
     float lastSwing = 0, swingU = 0; double swingAt = -10; u8 swingN = 0;
     u8 throwArm = 0;   // this swing is an overhand throw: 1 the right arm, 2 the left (Player::throwArm, copied as it starts)
+    u8 armLatch = 0;   // 1 digging, 2 placing: held until that one swing is over, so the body does not flail in after it
     // getting into bed (render/char_layer.cpp bedFrame): 0 standing beside it .. 1 lying in it; the bed found under them,
     // where they stood, which side they sat on
     float bedU = 0; bool bedFound = false; vec3 bedHead{0}, bedDir{0}, bedSide{0}, standPos{0}; float standYaw = 0, bedTop = 0;   // weapon combos: the cut in the chain and how far through it (its own clock: render/char_anim.cpp)
@@ -104,6 +105,10 @@ bool playerPalms(u32 playerId, glm::dvec3 out[2]);
 // skins.js skinFace: the lid down over the eyes now and then (always in sleep) and, while ps.talk, the mouth opening and closing.
 // head = the head's matrix (part * scale); VoxelRenderer already begun.
 void drawCharFace(const CharModel& M, const CharPose& ps, const mat4& head, VoxelLight light, vec4 tint);
+// what a player's fist holds, for a creature on the shared body (fore = gripTurn of its forearm's frame; side -1 the left
+// hand), and a bow drawn between its two hands (charRig's bowDrawArms put them there); the voxel renderer begun
+void charHeldInHand(const mat4& fore, const std::string& id, float side, VoxelLight light, vec4 tint);
+void charDrawnBow(const CharRig& R, VoxelLight light, vec4 tint);
 // Carry On (render/carry_draw.cpp): what Player::carrying {kind:'block'|'mob'} holds in the arms. at = the chest frame in blocks
 // (x right, y up, z back, the thing sits at its origin); fp = the hand view's size. VoxelRenderer already begun.
 void drawCarriedThing(const json& carrying, const mat4& at, bool fp, VoxelLight light, vec4 tint);
@@ -119,7 +124,9 @@ bool fpGuardFrames(const Player& p, bool shieldLeft, const std::string& weapon, 
 // a mace drawn at `placed` (the same matrix as the whole item): the haft stays put and each link swings from the one
 // above. false when this model has no chain, so the caller draws the mesh as it stands.
 struct VoxelModel;
-bool drawSwingingMace(const VoxelModel& im, const mat4& placed, VoxelLight light, vec4 tint, float glint);
+// key: whose chain (each holder's, each hand's; null: the model's own); toWorld / eye: drawn in the hand view's own space,
+// the view's turn into the world's and the eye's place (the chain swung in the world's, about the eye)
+bool drawSwingingMace(const VoxelModel& im, const mat4& placed, VoxelLight light, vec4 tint, float glint, const void* key = nullptr, const glm::mat3* toWorld = nullptr, const glm::dvec3* eye = nullptr);
 // the flail's hanging chain (world, origin-relative). Slow hand motion (a walk, a look) is
 // carried so the ball stays under the haft; a fast swing is not, so the head lags.
 struct MaceChain {

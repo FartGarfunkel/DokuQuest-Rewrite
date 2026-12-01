@@ -390,6 +390,7 @@ int main(int argc, char** argv) {
     if (disk.playerName != L.settings.playerName) { disk.playerName = L.settings.playerName; disk.save(); }
   }
   ImGui_ImplOpenGL3_Shutdown(); ImGui_ImplSDL2_Shutdown(); ImGui::DestroyContext();
+  gfx.gone = true;   // (render/gl.h)
   SDL_GL_DeleteContext(L.gl); SDL_DestroyWindow(L.window); SDL_Quit();
   return 0;
 }

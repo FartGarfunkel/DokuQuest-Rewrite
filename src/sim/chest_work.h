@@ -9,6 +9,10 @@
 #include "core/itemstack.h"
 
 namespace dq {
+
+// two chests side by side join into one large chest (off for now, the owner's call: each chest stands on its own; a
+// large chest from an older save opens as its two halves, each with its own 27)
+constexpr bool DOUBLE_CHESTS = false;
 class Player;
 
 // the chest's halves (1, or 2 for a large chest) in slot order; 0 when `at` isn't a chest worked this way

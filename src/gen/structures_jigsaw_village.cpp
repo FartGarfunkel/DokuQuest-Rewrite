@@ -8,6 +8,7 @@
 // living village (sim/villager*.cpp) finds what it needs: the plan's buildings, beds, jobs and workplaces come from the
 // pieces themselves (their beds, job blocks, doors and pens).
 #include "gen/town_mine.h"
+#include "world/land.h"
 #include <cstdlib>
 #include <cstring>
 #include "core/tool_parts.h"
@@ -1055,7 +1056,10 @@ void jigsawTownBuild(SP& P, const Town& v, const JigsawTown& J) {
           if (id == PATH && lr() < 0.04 && !st.path.empty()) { const BlockId w2 = bid(st.path[jsFloor(lr() * st.path.size())]); if (w2 != NOBLOCK && w2 != AIR) id = w2; }   // a worn stone now and then
         }
         if (k.y == 0 && id != PLANKS && (id == PATH || (reg().tSolid[id] && !reg().tShape[id]))) {
-          const int f = stairFace(x, z, g);
+          // (a Smooth world: a path is land, and the land slopes it. A paved street's stones on a slope are worn ground there,
+          //  the land too: kept cubes and turned into stair blocks, a street climbed a hill in cube steps between dirt walls)
+          int f = P.w.buf.landOn && landSoil(id) ? -1 : stairFace(x, z, g);
+          if (P.w.buf.landOn && f >= 0) { id = PATH; f = -1; }
           if (f >= 0) { const BlockId sb = stairOf(id); if (sb != NOBLOCK && sb != AIR) { id = sb; stairMeta = f; } }
         }
       } else {
@@ -1091,7 +1095,28 @@ void jigsawTownBuild(SP& P, const Town& v, const JigsawTown& J) {
         if (et == "pile") {
           json rot = json::array(); for (int k2 = 0; k2 < (int)items.size(); k2++) rot.push_back(((int)(hash32(x, z, k2, 911) & 15) - 8) * 3.14159265 / 16);
           P.setEntity(idx, json{{"type", "pile"}, {"items", items}, {"rot", rot}});
-        } else if (et == "frame") { if (!items.empty() && !items[0].is_null()) P.setEntity(idx, json{{"type", "frame"}, {"item", items[0]}, {"rot", 0}}); }
+        } else if (et == "frame") {
+          if (!items.empty() && !items[0].is_null()) {
+            // a weapon, a tool or a shield hangs on a rack on the wall, not in a picture frame: the frame becomes a wall
+            // weapon rack (its wall the same), the piece's one and one or two more of its kind from the town's racks
+            const ItemStack it0 = ItemStack::fromJson(items[0]);
+            const ItemDef* d0 = it0.def();
+            static const BlockId WALLRACK = bid("wall_weapon_rack");
+            const bool arm = d0 && (d0->hasTool || d0->props.contains("shield") || d0->props.contains("bow") || it0.id.find("shield") != std::string::npos || it0.id.find("bow") != std::string::npos);
+            if (arm && WALLRACK != NOBLOCK && WALLRACK != AIR) {
+              P.w.buf.blocks[idx] = WALLRACK;
+              json rack = json::array({items[0]});
+              const auto& more = townDecor(d0->hasTool && d0->tool.type != "sword" && d0->tool.type != "mace" ? "tools" : "weapons");
+              const int extra = (int)(hash32(x, z, idx, 4421) % 3);
+              for (int k2 = 0; k2 < extra && !more.empty(); k2++) {
+                const std::string& m = more[hash32(x, z, k2, 4422) % more.size()];
+                rack.push_back(reg().item(m) && (reg().item(m)->hasTool || m.find("shield") != std::string::npos) ? proceduralOf(m, 1).toJson() : json(nullptr));
+              }
+              while (rack.size() < 3) rack.push_back(nullptr);
+              P.setEntity(idx, json{{"type", "rack"}, {"rack", rack}});
+            } else P.setEntity(idx, json{{"type", "frame"}, {"item", items[0]}, {"rot", 0}});
+          }
+        }
         else if (et == "rack") { while (items.size() < 3) items.push_back(nullptr); P.setEntity(idx, json{{"type", "rack"}, {"rack", items}}); }
         else if (et == "stand") { while (items.size() < 5) items.push_back(nullptr); while (items.size() > 5) items.erase(items.size() - 1); P.setEntity(idx, json{{"type", "stand"}, {"items", items}, {"pose", 0}}); }   // (sim/build.cpp's stand)
         else if (et == "cabinet") {
@@ -1137,8 +1162,9 @@ void jigsawTownBuild(SP& P, const Town& v, const JigsawTown& J) {
     if (!P.in(x, z)) continue;
     int g = P.ground(x, z); BlockId pv = PATH;
     if (g < SEA_LEVEL && tLiquid(P.get(x, g + 1, z))) { g = SEA_LEVEL; pv = PLANKS; }
-    if (pv == PATH && vbase(v.style) == VS_DESERT && !st.path.empty()) { const BlockId sp = bid(st.path[0]); if (sp != NOBLOCK && sp != AIR) pv = sp; }
-    const int f = pv != PLANKS ? stairFace(x, z, g) : -1;
+    if (pv == PATH && vbase(v.style) == VS_DESERT && !st.path.empty()) { const BlockId sp = bid(P.w.buf.landOn ? std::string("sand") : st.path[0]); if (sp != NOBLOCK && sp != AIR) pv = sp; }   // (Smooth: worn ground)
+    int f = pv != PLANKS && !(P.w.buf.landOn && landSoil(pv)) ? stairFace(x, z, g) : -1;   // (a Smooth world: the land slopes a path)
+    if (P.w.buf.landOn && f >= 0) { pv = PATH; f = -1; }   // (and a paved way on a slope: worn ground, the land, not steps)
     if (f >= 0) P.putId(x, g, z, stairOf(pv), (u8)f); else P.putId(x, g, z, pv);
     for (int yy = g + 1; yy <= g + 4; yy++) { const BlockId u = P.get(x, yy, z); if (u != AIR && u != NOBLOCK && softBlock(u) && !tLiquid(u)) P.put(x, yy, z, "air"); }
   }

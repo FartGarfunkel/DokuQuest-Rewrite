@@ -24,6 +24,9 @@ struct GfxCaps {
   float maxAniso = 1;
   int maxArrayLayers = 256;
   int maxTexUnits = 16;   // fragment texture units (GL_MAX_TEXTURE_IMAGE_UNITS)
+  // the context is gone (set just before it's destroyed at quit): a mesh or shader freed after that, by a static
+  // destroyed after main returns, must not call into the driver, which may be unloaded by then
+  bool gone = false;
   std::string vendor, renderer, version;
 };
 extern GfxCaps gfx;
@@ -31,6 +34,10 @@ extern GfxCaps gfx;
 bool gfxInit(RendererKind kind);           // after the context is current (loads GL with glad)
 std::string shaderSource(const std::string& file);   // assets/shaders or the shader pack, #include resolved
 void setShaderPack(const std::string& name);
+// the pack replaces this shader file with one that hasn't `needle` in it (a feature of the game's own it doesn't know:
+// "vFlat", the low-poly look's planes): what needs it is drawn with the game's own shader
+bool shaderPackLacks(const std::string& file, const std::string& needle);
+const std::string& shaderPack();   // the pack in use ("" none)
 
 class Shader {
 public:

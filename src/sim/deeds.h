@@ -42,10 +42,11 @@ constexpr double BLOOMERY_LIT = 30;                   // a bloomery fired
 constexpr double CAST_POUR = 15, CAST_OPEN = 15;      // metal poured into a mold; a cast piece broken out
 constexpr double ANVIL_WORK = 30, ANVIL_EXACT = 15;   // a piece finished on the anvil; more for exact work
 constexpr double TABLE_METAL = 20;                    // a metal tool or armour made at the crafting table
-// Taming (breeding is 25)
-constexpr double TAME = 50;                           // a wild creature tamed
-constexpr double RIDE_PER = 50, RIDE_XP = 3;          // every 50 blocks ridden
-constexpr double CARE = 5;                            // a companion fed back to health, a farm animal's daily feed
+// Taming (2026-11-29: doubled, it trailed every other skill)
+constexpr double BREED = 50;                          // a pair bred
+constexpr double TAME = 100;                          // a wild creature tamed
+constexpr double RIDE_PER = 50, RIDE_XP = 6;          // every 50 blocks ridden
+constexpr double CARE = 10;                           // a companion fed back to health, a farm animal's daily feed
 constexpr double HATCH_CHICK = 8, HATCH_DRAKE = 150;  // an egg that hatches: a chick, a dragon's drake
 // Cooking (a cooked food out of a furnace is 12)
 constexpr double CAMPFIRE = 10;                       // food cooked on a campfire or firepit

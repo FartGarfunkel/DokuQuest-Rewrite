@@ -138,7 +138,8 @@ public:
     set(lx, 0, z, st.stone); set(lx, 1, z, "campfire"); set(lx, 2, z, st.stone);
     for (int s : {-1, 1}) if (lx + s > 0 && lx + s < (W ? W : 99) - 1) { set(lx + s, 1, z, st.stone); set(lx + s, 0, z, st.stone); }
   }
-  void frontPath(int lx) { const std::string& p = st.path[0]; set(lx, 0, -1, p); set(lx, 1, -1, "air"); set(lx, 2, -1, "air"); set(lx, 0, -2, p); set(lx, 1, -2, "air"); }
+  void frontPath(int lx) { const std::string p = P.w.buf.landOn ? smoothPaths(st.path[0].find("sandstone") != std::string::npos)[0] : st.path[0];   // (Smooth: worn ground)
+    set(lx, 0, -1, p); set(lx, 1, -1, "air"); set(lx, 2, -1, "air"); set(lx, 0, -2, p); set(lx, 1, -2, "air"); }
   // the porch: a little canopy over the door with lanterns hanging under it
   void porch(int dx) {
     if (!st.flat) { for (int k : {-1, 0, 1}) set(dx + k, 3, -1, st.slab, 1); set(dx - 1, 2, -1, "lantern", 1); set(dx + 1, 2, -1, "lantern", 1); }
@@ -189,9 +190,25 @@ public:
   void bedAt(int lx, int ly, int lz, int f, std::string_view key) { const int m = d(f); set(lx, ly, lz, key, m); set(lx + DXL[f], ly, lz + DZL[f], key, m | 4); }
   void rug(int x0, int z0, int x1, int z1, const std::string& key, int ly = 1) { if (!hasBlock(key)) return; for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) if (get(x, ly, z) == AIR) set(x, ly, z, key); }
   void plant(int lx, int ly, int lz) { static const char* K[3] = {"flowering_azalea", "azalea", "flower_pot"}; set(lx, ly, lz, VB(K[hash32((i32)b.seed, lx, lz, 9) % 3], "flower_pot")); }
-  void armourStand(int lx, int lz) {
-    set(lx, 1, lz, VB("polished_andesite_slab", st.stoneSlab)); set(lx, 2, lz, VB(fw + "_fence", st.fence));
-    std::string a = pick("chest"), h = pick("helm"); pile(lx, 3, lz, {a, h, "", ""});
+  // an armour stand (the wooden figure, render/stand_layer.cpp) in a whole set of one metal, facing f: helmet, chest,
+  // legs, boots, and a weapon in its hand now and then; posed a little differently each
+  void armourStand(int lx, int lz, int f = 3) {
+    const std::string a = pick("chest");
+    const std::string metal = a.substr(0, a.find('_'));
+    auto piece = [&](const char* part) { const std::string k = metal + "_" + part; return hasItem(k) ? stack(k) : json(nullptr); };
+    const int i = set(lx, 1, lz, VB("armor_stand", "oak_fence"), (d(f) + 2) & 3);
+    if (i < 0 || reg().block(P.w.buf.blocks[i]).key != "armor_stand") return;
+    const u32 h = hash32((i32)b.seed, lx, lz, 4423);
+    json items = json::array({piece("helmet"), stack(a), piece("leggings"), piece("boots"), h % 3 == 0 ? stack(pick("weapons")) : json(nullptr)});
+    P.setEntity(i, json{{"type", "stand"}, {"items", items}, {"pose", (int)(h >> 8) % 5}});
+  }
+  // a weapon rack on the wall facing f, up to three weapons, tools or shields resting on it
+  void rack(int lx, int ly, int lz, int f, const std::vector<std::string>& ids) {
+    const int i = set(lx, ly, lz, VB("wall_weapon_rack", "item_frame"), (d(f) + 2) & 3);
+    if (i < 0) return;
+    if (reg().block(P.w.buf.blocks[i]).key != "wall_weapon_rack") { if (!ids.empty()) P.setEntity(i, json{{"type", "frame"}, {"item", stack(ids[0])}, {"rot", 2}}); return; }
+    json r = json::array(); for (int k = 0; k < 3; k++) r.push_back(k < (int)ids.size() && !ids[k].empty() ? stack(ids[k]) : json(nullptr));
+    P.setEntity(i, json{{"type", "rack"}, {"rack", r}});
   }
   // a gable roof, ridge front to back over z0..z1, eaves all round; the gables filled, a beam up the middle
   int roofG(int W, int z0, int z1, int ly0, const std::string& rs, const std::string& rsl, const std::string& fillK, const std::string& frame) {
@@ -533,13 +550,13 @@ static void bSmithy(VS& S) {
   const json& js = SD()["JOB_STATION"];
   S.set(4, 1, 2, "anvil"); S.face(7, 1, 3, js.contains(b.job) ? js[b.job].get<std::string>() : std::string("smithing_table"), 3); S.set(7, 1, 5, "barrel"); S.set(6, 1, 4, "cauldron"); S.set(2, 1, 4, VS::VB("grindstone", "stonecutter"));
   S.chest(1, 1, 1, 1, "smithy");
-  // weapons on the walls, shields and helms over the forge
-  for (int z : {3, 4, 5}) S.hang(1, 2, z, 1, S.pick("weapons"), 2);
-  for (int z : {3, 4, 5, 6}) S.hang(1, 3, z, 1, S.pick("weapons"), 2);
-  for (int x : {3, 4, 5}) S.hang(x, 3, 6, 0, x == 4 ? S.pick("shields") : S.pick("helm"), 0);
-  for (int z : {4, 5}) S.hang(7, 2, z, 3, S.pick("weapons"), 2);
-  // armour on stands, a table of blades
-  S.armourStand(7, 1); S.armourStand(7, 2);
+  // weapons and tools on racks on the walls (not in picture frames), shields over the forge
+  for (int z : {3, 5}) S.rack(1, 2, z, 1, {S.pick("weapons"), S.pick("weapons"), S.pick("weapons")});
+  S.rack(1, 3, 4, 1, {S.pick("tools"), S.pick("tools"), S.pick("tools")});
+  S.rack(4, 3, 6, 0, {S.pick("shields"), S.pick("shields")});
+  S.rack(7, 2, 4, 3, {S.pick("weapons"), S.pick("tools")});
+  // armour on stands, the wooden figures in whole sets, a table of blades
+  S.armourStand(7, 1, 3); S.armourStand(7, 2, 3);
   S.table(5, 2); S.pile(5, 2, 2, {S.pick("weapons"), S.pick("weapons"), S.pick("weapons"), S.pick("tools")});
   S.torch(1, 3, 2, 3); S.torch(5, 3, 6, 2);
   S.set(-1, 1, 2, "hay_bale"); S.set(9, 1, 1, st.log, 1); S.set(9, 1, 2, st.log, 1); S.set(9, 2, 1, st.log, 1);
@@ -647,13 +664,13 @@ static void bTower(VS& S) {
   for (int ly = 1; ly <= 15; ly++) S.set(3, ly, 5, "ladder", S.d(2));
   S.set(3, 16, 5, "air");
   // the guardroom
-  for (int z : {1, 2, 3}) S.hang(5, 2, z, 3, z == 2 ? S.pick("shields") : S.pick("weapons"), 2);
+  S.rack(5, 2, 2, 3, {S.pick("weapons"), S.pick("shields"), S.pick("weapons")});   // (a rack, not frames)
   S.set(5, 1, 5, "barrel"); S.set(5, 2, 5, "barrel"); S.chest(1, 1, 5, 1, "smithy"); S.set(5, 1, 4, "crafting_table");
   S.table(1, 4); { std::string wp = S.pick("weapons"); S.pile(1, 2, 4, {"paper", wp, "", "ale_mug"}); }
   S.torch(1, 3, 3, 3); S.torch(5, 3, 3, 1); S.torch(3, 3, 1, 0);
   // bunks upstairs, the armoury above that
   S.bedAt(1, 6, 1, 2, st.bed[0]); S.bedAt(5, 6, 1, 2, st.bed[0]); S.chest(1, 6, 5, 1, "smithy"); S.torch(1, 8, 3, 3);
-  for (int z : {1, 2, 3}) S.hang(1, 12, z, 1, S.pick("weapons"), 2);
+  S.rack(1, 12, 2, 1, {S.pick("weapons"), S.pick("weapons"), S.pick("weapons")});
   S.set(5, 11, 4, "barrel"); S.set(5, 11, 5, "barrel"); S.torch(5, 13, 3, 1);
   // the lookout: lanterns and the town's banner, a flag in the wind (towns3.js, alpha 3)
   S.set(1, 16, 1, "lantern"); S.set(5, 16, 5, "lantern");

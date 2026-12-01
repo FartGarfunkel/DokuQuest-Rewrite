@@ -4,6 +4,7 @@
 // (crystals set out, the dragon roused, the exit portal, the egg and a gateway when it falls), the gateways round
 // the main island, thrown ender pearls and eyes, chorus fruit, snowballs, and chorus plants coming down when cut.
 #include "sim/world_life.h"
+#include "world/land.h"
 #include "sim/endstory_int.h"
 #include "sim/explosion.h"
 #include "sim/creature_entities.h"
@@ -177,16 +178,25 @@ static OptMove enderDragonAI(Level& lv, Creature& m, Entity*, float, float, floa
   dragonUnstick(lv, m, M, dt);
   // healed by the crystals: a beam from each one still standing, written here for this engine
   Creature* C = crystalFor(lv, m);
-  if (C && m.hp < m.maxHp) m.hp = std::min(m.maxHp, m.hp + dt * 2.5f);
-  if ((M.beamT -= dt) <= 0) {
-    M.beamT = 0.12f;
-    for (auto& u : lv.entities()) if (auto* c = dynamic_cast<Creature*>(u.get()))
-      if (c->type == "end_crystal" && c->alive() && !c->removed && c->realm == m.realm && glm::distance(c->pos, m.pos) < 90)
-        sfx::beam(lv, c->pos + vec3(0, 0.8f, 0), m.pos + vec3(0, 3.f, 0), "end_mote", 0.16f, 0.34f, 0.45f);
+  const bool healing = C && m.hp < m.maxHp;
+  if (healing) m.hp = std::min(m.maxHp, m.hp + dt * 2.5f);
+  // the healing, plain to see: one beam, from the crystal that heals it, a bright core in a soft glow; while it heals,
+  // motes stream along it into the dragon, and a pulse runs out from both ends. (Every crystal's beam all the time, in
+  // sparse sparks, didn't read as healing at all)
+  if (C && (M.beamT -= dt) <= 0) {
+    M.beamT = 0.1f;
+    const vec3 a = C->pos + vec3(0, 1.1f, 0), b = m.pos + vec3(0, 3.f, 0), dir = glm::normalize(b - a);
+    sfx::beam(lv, a, b, "end_mote", 0.09f, 0.06f, 0.22f);       // the core
+    sfx::beam(lv, a, b, "mana_arcane", 0.24f, 0.42f, 0.3f);     // its glow
+    if (healing) for (int i = 0; i < 3; i++) {
+      const vec3 p = a + (b - a) * (float)rnd(), v = dir * 11.f;
+      sfx::spark(lv, p, "end_mote", json{{"vx", v.x}, {"vy", v.y}, {"vz", v.z}, {"life", 0.4f}, {"size", 0.3f}, {"grav", 0}});
+    }
   }
-  if (C && rnd() < dt * 8) {
-    float k = rnd(); vec3 a = C->pos + vec3(0, 1.2f, 0), b = m.pos + vec3(0, 1.5f, 0);
-    sfx::spark(lv, a + (b - a) * k, "end_mote", json{{"life", 0.5f}, {"size", 0.22f}});
+  if (healing && (M.pulseT -= dt) <= 0) {
+    M.pulseT = 0.9f;
+    sfx::ring(lv, C->pos + vec3(0, 1.1f, 0), "end_mote", 0.4f, 14, json{{"speed", 2.5f}, {"life", 0.6f}, {"size", 0.25f}});
+    sfx::ring(lv, m.pos + vec3(0, 3.f, 0), "mana_heal", 1.5f, 20, json{{"speed", 4.f}, {"life", 0.7f}, {"size", 0.35f}});
   }
   if ((M.flapT -= dt) <= 0) { M.flapT = 0.9f; lv.fx->sound("dragon_flap", m.pos + vec3(0, 2, 0), 70); }
   Entity* p = nearestPawn(lv, m.realm, m.pos, 200);
@@ -283,6 +293,7 @@ vec3 gatewaySpot(int k) { float a = k * 2.399f + 0.6f; return vec3(jsRound(std::
 static void placeGateway(World& w, ivec3 g) {
   w.setBlock(g.x, g.y, g.z, B("end_gateway"), 0);
   w.setBlock(g.x, g.y - 1, g.z, B("bedrock"), 0); w.setBlock(g.x, g.y + 1, g.z, B("bedrock"), 0);
+  if (w.smooth) { w.setDens(g.x, g.y - 1, g.z, LAND_CUBE); w.setDens(g.x, g.y + 1, g.z, LAND_CUBE); }   // (built: cubes, not rounded land)
 }
 static void gatewayOpen(Level& lv) {
   json& E = endRec(lv);
@@ -463,6 +474,9 @@ void endOnDeath(Level& lv, EndStory& S, Creature& c, Entity*) {
     if (idx >= 0) { bool have = false; for (auto& g : E["crystalsGone"]) if (g.is_number() && g.get<int>() == idx) have = true; if (!have) E["crystalsGone"].push_back(idx); }
     vec3 at = c.pos; int realm = c.realm;
     int left = crystalsAlive(lv, &c);
+    // its light going out: a burst of its motes and a ring across the pillar's top (the beam it fed stops with it)
+    sfx::burst(lv, at + vec3(0, 1.1f, 0), "end_mote", 40, 6.f, json{{"life", 0.9f}, {"size", 0.35f}});
+    sfx::ring(lv, at + vec3(0, 0.6f, 0), "mana_arcane", 0.5f, 24, json{{"speed", 7.f}, {"life", 0.7f}, {"size", 0.3f}, {"flat", true}});
     S.later(0, [at, realm](Level& l) { ExplodeOpts o; o.noBlocks = true; explode(l, realm, at + vec3(0, 1, 0), 3, o); });
     for (Player* l : livePlayers(lv, realm)) if (std::hypot(l->pos.x - at.x, l->pos.z - at.z) < 120)
       say(lv, l->id, left ? "A crystal shatters \xE2\x80\x94 " + std::to_string(left) + " left" : "The last crystal shatters! Nothing heals the dragon now", left ? "info" : "good");

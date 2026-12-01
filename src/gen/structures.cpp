@@ -1,5 +1,6 @@
 #include "gen/structures.h"
 #include "world/rug.h"
+#include "world/land.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -16,6 +17,12 @@ int ChunkWriter::put(int x, int y, int z, BlockId id, u8 meta) {
   if (!in(x, z) || y < minY || y >= DIM_H) return -1;
   int i = colIdx(x - bx, y, z - bz);
   buf.blocks[i] = id; buf.meta[i] = meta; buf.coat[i] = 0;
+  // (a Smooth world: what a structure builds is a cube to the land; a writer on a plan with no structure behind it — the
+  // End's own lands, its moss and crystals — paints natural ground, which stays land)
+  // (but the soil it lays down as ground — levelled grass, paths, farm plots — is land: it follows the land round it)
+  // (2: an open cell it made, air or water where the land's shape says rock: a passage, a stairwell, a room it dug; its hollow
+  //  opens to the cell's faces, gen/land_density.cpp, as a cell a player digs out does)
+  buf.fixed[i] = !buf.landOn || S.type < 0 ? 0 : reg().tSolid[id] ? (landSoil(id) ? 0 : 1) : (landSeated(id) ? 0 : 2);
   ch.blockEntities.erase(i);
   return i;
 }
@@ -126,7 +133,7 @@ const StructurePlan* StructureIndex::at(int k, int rx, int rz) const {
   }
   const StructurePlan* p = raw(k, rx, rz);
   bool clear = p != nullptr;
-  if (p) {
+  if (p && !T.route) {
     // keep clear of everything registered before it (structures.js structAt, in the original's float maths).
     // T.place kinds (village, dungeon, lair) go through the same rule; place() already ran inside raw().
     const double cx = (p->x0 + p->x1) / 2.0, cz = (p->z0 + p->z1) / 2.0, rad = std::max(p->x1 - p->x0, p->z1 - p->z0) / 2.0;
@@ -137,7 +144,9 @@ const StructurePlan* StructureIndex::at(int k, int rx, int rz) const {
       if (j >= k || !clear) break;
       const StructureType& J = structureTypes()[j];
       const double pad = rad + J.clearance;
-      const double apart = std::max(T.separation, J.separation);
+      // the centre-to-centre gap is between places that both keep one: a road (0) runs to the villages it joins and a
+      // deep mineshaft (0) lies under them, so only the overlap rule above holds for those
+      const double apart = T.separation > 0 && J.separation > 0 ? std::max(T.separation, J.separation) : 0;
       auto hit = [&](const StructurePlan* o) {
         if (!o) return false;
         if (cx >= o->x0 - pad && cx <= o->x1 + pad && cz >= o->z0 - pad && cz <= o->z1 + pad) return true;

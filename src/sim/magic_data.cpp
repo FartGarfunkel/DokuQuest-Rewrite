@@ -1,4 +1,5 @@
 #include "sim/magic_data.h"
+#include "sim/progression.h"
 #include <random>
 #include <fstream>
 
@@ -68,6 +69,7 @@ bool loadMagicData(const fs::path& file) {
   auto plain = [&](const char* k) { return j.contains(k) ? json::parse(j[k].dump()) : json(); };
   d.robes = plain("robes"); d.paths = plain("paths"); d.fragFoes = plain("fragFoes"); d.dimLabel = plain("dimLabel");
   d.spiritWolf = plain("spiritWolf"); d.pathAt = j.value("pathAt", 20);
+  progressionExtend(d);   // our perks beside the original's (sim/progression.h)
   d.loaded = true;
   g_md = std::move(d);
   return true;

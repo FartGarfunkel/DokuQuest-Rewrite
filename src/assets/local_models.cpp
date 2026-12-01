@@ -5,6 +5,7 @@
 #include "world/world.h"
 #include "common/common.h"
 #include <atomic>
+#include <algorithm>
 #include <unordered_set>
 #include <memory>
 #include <stb_image.h>
@@ -15,6 +16,7 @@ struct Stations { std::vector<u8> has; std::unordered_map<BlockId, StationModel>
 // read on every cube the mesher draws (its neighbours' faces): a plain pointer, the old ones kept (a reload's worth each)
 std::atomic<const Stations*> g_st{nullptr};
 std::vector<std::shared_ptr<const Stations>> g_keep;
+std::atomic<u64> g_stamp{0};
 
 // the hands-on chest picture in one of our chests' own colour (its paint, the party chest's gold, the ender chest's dark): the
 // wood keeps the hands-on grain and shading, tinted to the colour of our picture's painted part (its coloured pixels, the
@@ -89,9 +91,19 @@ const PackModel* handsPart(const std::string& name) {   // a part drawn on its o
   auto it = s->models.find(name);
   return it == s->models.end() || !it->second || it->second->boxes.empty() ? nullptr : it->second.get();
 }
+u64 stationModelsStamp() { return g_stamp.load(); }
 void loadStationModels(TileSet& ts) {
   auto S = std::make_shared<Stations>();
   const fs::path dir = dataDir() / "local_models" / "hands";
+  {   // (what's read, for the icons' cache: the manifest and every model file)
+    u64 h = 1469598103934665603ull;
+    auto mix = [&](const std::vector<u8>& b) { for (u8 c : b) { h ^= c; h *= 1099511628211ull; } h ^= 0xFF; h *= 1099511628211ull; };
+    if (auto b = readBinary(dir / "stations.json")) mix(*b);
+    std::vector<fs::path> files = listDataFiles(dir / "models");
+    std::sort(files.begin(), files.end());
+    for (const fs::path& f : files) if (auto b = readBinary(f)) mix(*b);
+    g_stamp.store(h);
+  }
   if (const auto man = readJson(dir / "stations.json"); man && man->is_object()) {
     for (auto& [key, v] : man->items()) {
       const BlockId id = reg().blockId(key);
@@ -104,22 +116,40 @@ void loadStationModels(TileSet& ts) {
       // painted from its chest picture takes our top, front or side, mapped over the block as a cube's faces are (the lock
       // where the front's lock is); the lid's buttons and their marks kept
       const bool chest = v.value("state", std::string()) == "chest";
+      const bool barrel = v.value("state", std::string()) == "barrel";   // (our own barrel, tools/models/barrel.py: in each barrel's pictures)
       int tTop = -1, tSide = -1, tFront = -1;
       if (chest && bdef.props.contains("tex") && bdef.props["tex"].is_object()) {
         auto tile = [&](const char* k) { auto it = ts.index.find(bdef.props["tex"].value(k, std::string())); return it == ts.index.end() ? -1 : it->second; };
         tTop = tile("top"); tSide = tile("side"); tFront = tile("front");
         if (tFront < 0) tFront = tSide;
       }
-      const int woodTile = chest ? localTile(ts, dir, "hands:block/chest_wood") : -1;
+      // our own chest's wood (tools/models/chest.py "dq:chest_wood"): painted with the chest's own pictures below; a chest
+      // without pictures of its own gets oak planks
+      constexpr int OUR_WOOD = -7;
+      const int plainWood = localTile(ts, dir, "oak_planks");
       auto model = [&](const std::string& name) -> std::shared_ptr<PackModel> {
-        const std::string ck = chest && tSide >= 0 ? name + "@" + key : name;
+        const std::string ck = name + "@" + key;   // (each block's own: its pictures through the markers below)
         auto it = S->models.find(ck);
         if (it != S->models.end()) return it->second;
         auto pm = std::make_shared<PackModel>();
-        if (const auto mj = readJson(dir / "models" / (name + ".json"))) *pm = parseBlockModel(*mj, [&](const std::string& ref) { return localTile(ts, dir, ref); });
+        auto barrelTile = [&](const char* k) {   // (its own picture of that face: the block's "tex")
+          const json& t = bdef.props.contains("tex") ? bdef.props["tex"] : json();
+          const std::string n = t.is_object() ? t.value(k, t.value("side", std::string())) : t.is_string() ? t.get<std::string>() : std::string("oak_planks");
+          return localTile(ts, dir, n);
+        };
+        if (const auto mj = readJson(dir / "models" / (name + ".json"))) *pm = parseBlockModel(*mj, [&](const std::string& ref) {
+          // (stations.json "retex": the model's pictures swapped for this block's: a copper anvil the forged anvil in copper)
+          if (v.contains("retex") && v["retex"].is_object() && v["retex"].contains(ref) && v["retex"][ref].is_string()) return localTile(ts, dir, v["retex"][ref].get<std::string>());
+          if (ref == "dq:chest_wood") return OUR_WOOD;
+          // a block's own picture (tools/models/*.py): "dq:tex_top|side|bottom|front", the barrel's by its old names
+          if (ref == "dq:barrel_side" || ref == "dq:tex_side") return barrelTile("side");
+          if (ref == "dq:barrel_top" || ref == "dq:tex_top") return barrelTile("top");
+          if (ref == "dq:barrel_bottom" || ref == "dq:tex_bottom") return barrelTile("bottom");
+          if (ref == "dq:tex_front") return barrelTile("front");
+          return localTile(ts, dir, ref); });
         if (chest && tSide >= 0 && tTop >= 0) for (PackModelBox& bx : pm->boxes) for (int f = 0; f < 6; f++) {
           PackModelFace& fc = bx.face[f];
-          if (fc.tile != woodTile) continue;
+          if (fc.tile != OUR_WOOD) continue;
           // our picture over the block (a cube's mapping: x across, y down; the lid's, as it lies shut)
           const vec3 lo = glm::min(bx.from, bx.to), hi = glm::max(bx.from, bx.to);
           if (f < 2) fc.uv = f == 0 ? vec4(16 - hi.x, 16 - hi.y, 16 - lo.x, 16 - lo.y) : vec4(lo.x, 16 - hi.y, hi.x, 16 - lo.y);
@@ -129,6 +159,7 @@ void loadStationModels(TileSet& ts) {
           fc.rot = 0;
           fc.tile = f >= 4 ? tTop : f == 0 && lo.z < 1.5f ? tFront : tSide;   // (the front picture on the chest's front, not inside the back wall)
         }
+        for (PackModelBox& bx : pm->boxes) for (PackModelFace& fc : bx.face) if (fc.tile == OUR_WOOD) fc.tile = plainWood;
         return S->models[ck] = pm;
       };
       if (v.value("state", std::string()) == "chest") for (const char* part : {"chest_lid", "chest_button_sort", "chest_button_page"}) sm.parts[part] = model(part);
@@ -137,6 +168,7 @@ void loadStationModels(TileSet& ts) {
       if (!sm.models[0] || sm.models[0]->boxes.empty()) continue;
       sm.model = *sm.models[0];
       if (v.value("state", std::string()) == "chest") sm.closed = model("chest_full");   // (shut: the whole chest; open: render/hands_chests.cpp swings its lid)
+      if (barrel) { sm.closed = model("barrel_full"); sm.parts["barrel_lid"] = model("barrel_lid"); }   // (open: render/hands_chests.cpp swings its top)
       { const BlockDef& bd = reg().block(id);
         sm.facingKind = bd.props.contains("tex") && bd.props["tex"].is_object() && bd.props["tex"].contains("front") ? 1 : bd.has("facingModel") ? 2 : 0;
         sm.faceBack = key == "brewing_stand" || key == "enchanting_table"; }
@@ -151,7 +183,9 @@ void loadStationModels(TileSet& ts) {
       const std::string name = f.stem().string();
       if (f.extension() != ".json" || S->models.count(name)) continue;
       auto pm = std::make_shared<PackModel>();
-      if (const auto mj = readJson(f)) *pm = parseBlockModel(*mj, [&](const std::string& ref) { return localTile(ts, dir, ref); });
+      if (const auto mj = readJson(f)) *pm = parseBlockModel(*mj, [&](const std::string& ref) {
+        const bool ours = ref.rfind("dq:", 0) == 0;   // (our markers, painted per block above: a plain picture here, a part drawn on its own)
+        return localTile(ts, dir, ours ? (ref == "dq:barrel_top" || ref == "dq:barrel_bottom" ? "barrel_top" : ref == "dq:barrel_side" ? "barrel_side" : ref == "dq:tex_top" ? "anvil_top" : ref == "dq:tex_side" ? "grindstone_side" : "oak_planks") : ref); });
       S->models[name] = pm;
     }
   }
@@ -177,15 +211,7 @@ bool stationTopAt(BlockId id, u8 meta, vec2 xz, float& top) {
   for (const PackModelBox& b : SM->model.boxes) {
     // the ray (straight down) into the box's frame: its rotation undone about its origin
     vec3 ro = o - b.rotOrigin, rd(0, -1, 0);
-    if (b.rotAxis >= 0 && b.rotAngle != 0) {
-      const float r = -glm::radians(b.rotAngle), cs = std::cos(r), sn = std::sin(r);
-      auto rot = [&](vec3 d) {
-        if (b.rotAxis == 0) return vec3(d.x, d.y * cs - d.z * sn, d.y * sn + d.z * cs);
-        if (b.rotAxis == 1) return vec3(d.x * cs + d.z * sn, d.y, -d.x * sn + d.z * cs);
-        return vec3(d.x * cs - d.y * sn, d.x * sn + d.y * cs, d.z);
-      };
-      ro = rot(ro); rd = rot(rd);
-    }
+    if (packBoxTurned(b)) { ro = packBoxUnturnDir(b, ro); rd = packBoxUnturnDir(b, rd); }
     ro += b.rotOrigin;
     float t0 = -1e9f, t1 = 1e9f; bool miss = false;
     for (int a = 0; a < 3 && !miss; a++) {

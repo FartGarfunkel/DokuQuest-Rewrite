@@ -2,6 +2,7 @@
 // gear look's shapes (render/gear3d.js gearMeshes), worn armour (skins.js armorMeshes, render/packarmor.js),
 // capes (skins.js capeMesh / capeSegMesh) and the worn backpack (render/items3d.js buildPack3D).
 #include "assets/char_model.h"
+#include "assets/char_lowpoly.h"
 #include "assets/cape_tex.h"
 #include "assets/voxel_paint.h"
 #include "assets/pack_armor.h"
@@ -164,16 +165,40 @@ void buildFace(const SkinImage& s, const std::string& ref, CharModel& m) {
   }
   auto covered = [&](int c, int row) { return s.at(40 + c, 8 + row)[3] >= 100; };
   const vec3 pivot(0, 24, 0);
-  VoxelGrid g(ivec3(16, 2, 1));
-  for (int gi = 0; gi < 16; gi++) {
-    int c = 7 - gi / 2;   // the face's column, counted from the viewer's left (the character's right is +x)
-    if (covered(c, eye)) continue;
-    const u8* q = col(c, std::min(eye + 1, 7));
-    for (int gj = 0; gj < 2; gj++) g.set(gi, gj, 0, voxRGBA(q[0], q[1], q[2]));
-  }
-  if (g.count()) {
-    VoxelMeshData md; buildVoxelMesh(g, md);
-    upload(m.face.lid, md, vec3(-4, 32 - eye - 1, -4.5f) - pivot);
+  // on the low-poly body the face is lit as its planes are (from where you stand): the lid and mouth too, else a shut
+  // eye shows darker than the face round it (the world's face shade of a front face, 0.65)
+  auto faceLit = [&](VoxelMeshData& md) { if (m.lowPoly) for (auto& v : md.verts) v.nao = (u8)(VOXEL_FACE_FLAT | 3 << 3); };
+  if (const SkinEyes E = findSkinEyes(s); E.found) {
+    // the skin's own eyes: a lid over each eye pixel, all its rows, the skin over the eye's colour; two voxels deep, the
+    // front one in front of the outer layer where the eye is drawn on it. The half lid: the top half of those rows
+    const int H = E.rows * 2;
+    for (int half = 0; half < 2; half++) {
+      VoxelGrid g(ivec3(16, H, 2));
+      for (int r = 0; r < E.rows; r++) for (int gi = 0; gi < 16; gi++) {
+        const int c = 7 - gi / 2;   // the face's column, counted from the viewer's left (the character's right is +x)
+        const u8 k = E.eye[r][c];
+        if (!k) continue;
+        for (int sub = 0; sub < 2; sub++) {
+          if (half && r * 2 + sub >= E.rows) continue;
+          g.set(gi, H - 1 - (r * 2 + sub), k == 2 ? 0 : 1, voxRGBA(E.lid[c][0], E.lid[c][1], E.lid[c][2]));
+        }
+      }
+      if (!g.count()) continue;
+      VoxelMeshData md; buildVoxelMesh(g, md); faceLit(md);
+      upload(half ? m.face.lidHalf : m.face.lid, md, vec3(-4, 32 - E.top - E.rows, -5.f) - pivot);
+    }
+  } else {   // no eyes found: the cheek row drawn up over the eye row (skins.js)
+    VoxelGrid g(ivec3(16, 2, 1));
+    for (int gi = 0; gi < 16; gi++) {
+      int c = 7 - gi / 2;   // the face's column, counted from the viewer's left (the character's right is +x)
+      if (covered(c, eye)) continue;
+      const u8* q = col(c, std::min(eye + 1, 7));
+      for (int gj = 0; gj < 2; gj++) g.set(gi, gj, 0, voxRGBA(q[0], q[1], q[2]));
+    }
+    if (g.count()) {
+      VoxelMeshData md; buildVoxelMesh(g, md); faceLit(md);
+      upload(m.face.lid, md, vec3(-4, 32 - eye - 1, -4.5f) - pivot);
+    }
   }
   if (mouth >= 0) {
     int w = (mxb - mxa) * 2;
@@ -186,7 +211,7 @@ void buildFace(const SkinImage& s, const std::string& ref, CharModel& m) {
       for (int gj = 0; gj < 3; gj++) mg.set(gi, gj, 0, mc);
     }
     if (mg.count()) {
-      VoxelMeshData md; buildVoxelMesh(mg, md);
+      VoxelMeshData md; buildVoxelMesh(mg, md); faceLit(md);
       upload(m.face.mouth, md, vec3(4 - mxb, 32 - 8 + 6 - mouth, -4.5f) - pivot + vec3(0, 0, 0));
     }
   }
@@ -213,11 +238,16 @@ void charModelsReset() {
 }
 
 // ------------------------------------------------------------------ the body
+bool charFaceMoves(const CharacterSpec& spec) { return !spec.body.bones; }
+int armourFitOf(const CharModel& m) { return !m.lowPoly ? ARMOR_VOXEL : m.bones ? ARMOR_BONES : ARMOR_LOWPOLY; }
+
 const CharModel& charModel(const CharacterSpec& spec) {
   Cache& c = C();
-  auto it = c.models.find(spec.hash);
+  const bool lowPoly = charLook() == 1;
+  const u64 key = lowPoly ? spec.hash ^ 0x6c6f77706f6c7921ull : spec.hash;   // (both looks of a skin can be cached)
+  auto it = c.models.find(key);
   if (it != c.models.end()) {
-    c.lru.remove(spec.hash); c.lru.push_back(spec.hash);
+    c.lru.remove(key); c.lru.push_back(key);
     return *it->second;
   }
   while (c.models.size() >= 48 && !c.lru.empty()) { c.models.erase(c.lru.front()); c.lru.pop_front(); }
@@ -233,6 +263,14 @@ const CharModel& charModel(const CharacterSpec& spec) {
   m->gearPivot = gearPivots(aw);
   auto& D = skinParts(s.slim);
   bool round = spec.body.headShape == "round";
+  if (lowPoly) {
+    LowPolyBody B; buildLowPolyBody(s, spec.body, B);
+    m->lowPoly = true; m->bones = B.bones; m->headScale = B.headScale; m->headDrop = B.headDrop;
+    for (int i = 0; i < CP_COUNT; i++) for (int l = 0; l < 2; l++) {
+      const LowPolyMesh& src = l ? B.ovl[i] : B.base[i]; CharMesh& dst = l ? m->ovl[i] : m->base[i];
+      dst.gl.upload(src.md); dst.origin = src.origin; dst.voxel = src.voxel;
+    }
+  } else {
   buildBase(s, D[0], 24, 32, round, m->base[CP_HEAD], P[CP_HEAD]);
   buildOverlay(s, D[0], 24, 32, true, true, 2, round, m->ovl[CP_HEAD], P[CP_HEAD]);
   buildBase(s, D[1], 12, 24, false, m->base[CP_BODY], P[CP_BODY]);
@@ -247,12 +285,15 @@ const CharModel& charModel(const CharacterSpec& spec) {
     buildOverlay(s, d, l.mid, d.mx.y, true, false, 1, false, m->ovl[l.up], P[l.up]);
     buildOverlay(s, d, d.mn.y, l.mid, false, true, 1, false, m->ovl[l.dn], P[l.dn]);
   }
-  buildFace(s, spec.ref, *m);
-  buildEyeBand(s, m->eyesBand);   // the face is at the same place on 64x32 and 64x64 nets; no standout eye pixels = no band
+  }
+  if (charFaceMoves(spec)) {   // (a skull has no lids or lips: its sockets stay as they are painted)
+    buildFace(s, spec.ref, *m);
+    buildEyeBand(s, m->eyesBand);   // the face is at the same place on 64x32 and 64x64 nets; no standout eye pixels = no band
+  }
   m->skinColor = skinAverage(s, 44, 29, (int)aw, 3);
   m->sleeveColor = skinAverage(s, 44, 20, (int)aw, 3);
-  c.lru.push_back(spec.hash);
-  return *(c.models[spec.hash] = std::move(m));
+  c.lru.push_back(key);
+  return *(c.models[key] = std::move(m));
 }
 
 const std::map<std::string, CharMesh>& CharModel::gear(bool helm, bool chest, const TileSet* ts) const {
@@ -268,6 +309,12 @@ const std::map<std::string, CharMesh>& CharModel::gear(bool helm, bool chest, co
     auto pv = gearPivot.find(part);
     if (pv == gearPivot.end()) continue;
     CharMesh& cm = out[part];
+    if (lowPoly) {   // faceted blocks, not voxels
+      LowPolyMesh lm;
+      if (buildLowPolyShapes(list, [&](const GearShape& s, vec3 p) { return gearColor(L, s.mat, p, ts); }, pv->second, lm)) { cm.gl.upload(lm.md); cm.origin = lm.origin; cm.voxel = lm.voxel; }
+      if (!cm.ready()) out.erase(part);
+      continue;
+    }
     if (!buildShapes(list, [&](const GearShape& s, const PaintPt& p) { return gearColor(L, s.mat, p.p, ts); }, cm, pv->second)) out.erase(part);
   }
   return out;
@@ -345,12 +392,9 @@ std::string armourWornDye(const ItemStack& s) {
   if (s.tag.is_object() && s.tag.contains("trim") && s.tag["trim"].is_object()) d += "|trim:" + s.tag["trim"].value("p", std::string()) + ":" + s.tag["trim"].value("m", std::string());
   return d;
 }
-const ArmorSet& armorMeshes(const std::string& itemKey, const std::string& dyeTrim, int slot, bool slim, bool look3d, const TileSet& ts) {
-  std::string key = itemKey + "#" + dyeTrim + "|" + std::to_string(slot) + (slim ? "s" : "c") + (look3d ? "3" : "");
-  Cache& c = C();
-  auto it = c.armor.find(key);
-  if (it != c.armor.end()) return *it->second;
-  auto set = std::make_unique<ArmorSet>();
+bool wornArmourGrids(const std::string& itemKey, const std::string& dyeTrim, int slot, bool slim, const TileSet& ts, std::vector<WornArmourGrid>& out, WornArmourInfo* info) {
+  out.clear();
+  WornArmourInfo inf;
   // a trim riding after the dye ("RRGGBB|trim:pattern:material", armourWornDye): laid over every piece built below
   const size_t bar = dyeTrim.find('|');
   const std::string dye = dyeTrim.substr(0, bar);
@@ -410,18 +454,13 @@ const ArmorSet& armorMeshes(const std::string& itemKey, const std::string& dyeTr
       if (!A.g.count()) continue;
       if (paP) recolourWorn(A.g, A.lo, part, slot, slim ? 3.f : 4.f, *paP, paMats);
       stamp(A.g, A.lo, part, paP && !paMats.empty() ? paMats[0] : mat);
-      auto cm = std::make_unique<CharMesh>();
-      VoxelMeshData md; buildVoxelMesh(A.g, md);
-      upload(*cm, md, A.lo);
-      if (!cm->ready()) continue;
-      set->byPart[part].push_back(cm.get());
-      set->meshes.push_back(std::move(cm));
+      out.push_back({part, std::move(A.g), A.lo});
     }
-    set->pack = true;
-    return *(c.armor[key] = std::move(set));
+    inf.mat = mat; inf.pack = inf.set3d = true; inf.tint3d = tint; inf.mixed = paP != nullptr;
+    if (info) *info = inf;
+    return !out.empty();
   }
   bool pack = packArmorHas(mat), bare = pack && packArmorBareArms(mat);
-  set->pack = pack;
   static const std::map<std::string, std::pair<int, std::string>> PIECE = {
     {"helmet", {0, "head"}}, {"chest", {1, "body"}}, {"pad", {1, "armR_u"}}, {"padL", {1, "armL_u"}}, {"cuff", {1, "armR_d"}}, {"cuffL", {1, "armL_d"}},
     {"waist", {2, "body"}}, {"thigh", {2, "legR_u"}}, {"thighL", {2, "legL_u"}}, {"knee", {2, "legR_d"}}, {"kneeL", {2, "legL_d"}},
@@ -450,15 +489,50 @@ const ArmorSet& armorMeshes(const std::string& itemKey, const std::string& dyeTr
     }
     if (paP) recolourWorn(g, lo, pi->second.second, slot, aw, *paP, paMats);
     stamp(g, lo, pi->second.second, paP && !paMats.empty() ? paMats[0] : mat);
-    auto cm = std::make_unique<CharMesh>();
-    VoxelMeshData md; buildVoxelMesh(g, md);
-    upload(*cm, md, lo);
-    if (!cm->ready()) continue;
-    set->byPart[pi->second.second].push_back(cm.get());
-    set->meshes.push_back(std::move(cm));
+    out.push_back({pi->second.second, std::move(g), lo});
   }
-  // a 3D character's armour grows its own pieces over the shell (pauldrons, a crest, a gorget, tassets, cuffs)
-  if (look3d) {
+  inf.mat = mat; inf.pack = pack; inf.dye = dye; inf.tMain = tMain; inf.dyeC = dyeC;
+  if (info) *info = inf;
+  return !out.empty();
+}
+
+const ArmorSet& armorMeshes(const std::string& itemKey, const std::string& dyeTrim, int slot, bool slim, bool look3d, const TileSet& ts, int fit) {
+  std::string key = itemKey + "#" + dyeTrim + "|" + std::to_string(slot) + (slim ? "s" : "c") + (look3d ? "3" : "") + (fit ? "f" + std::to_string(fit) : "");
+  Cache& c = C();
+  auto it = c.armor.find(key);
+  if (it != c.armor.end()) return *it->second;
+  auto set = std::make_unique<ArmorSet>();
+  auto keep = [&](std::unique_ptr<CharMesh> cm, const std::string& part) {
+    if (!cm->ready()) return;
+    set->byPart[part].push_back(cm.get());
+    set->meshes.push_back(std::move(cm));
+  };
+  WornArmourInfo inf;
+  if (fit) {   // the low-poly look: pieces fitted to the body (or the bones) they're worn on (lowPolyArmour)
+    LowPolyArmour L; lowPolyArmour(itemKey, dyeTrim, slot, slim, fit, ts, L, &inf);
+    for (auto* M : {&L.byPart, &L.extras}) for (auto& [part, lm] : *M) {   // (the shells, then what stands off them)
+      if (lm.md.verts.empty()) continue;
+      auto cm = std::make_unique<CharMesh>();
+      cm->gl.upload(lm.md); cm->origin = lm.origin; cm->voxel = lm.voxel;
+      keep(std::move(cm), part);
+    }
+  } else {
+    std::vector<WornArmourGrid> grids;
+    wornArmourGrids(itemKey, dyeTrim, slot, slim, ts, grids, &inf);
+    for (WornArmourGrid& W : grids) {
+      auto cm = std::make_unique<CharMesh>();
+      VoxelMeshData md; buildVoxelMesh(W.g, md);
+      upload(*cm, md, W.lo);
+      keep(std::move(cm), W.part);
+    }
+  }
+  set->pack = inf.pack;
+  const std::string& mat = inf.mat; const std::string& dye = inf.dye; const bool pack = inf.pack; const int tMain = inf.tMain; const vec3 dyeC = inf.dyeC;
+  const float aw = slim ? 3.f : 4.f;
+  // a 3D character's armour grows its own pieces over the shell (pauldrons, a crest, a gorget, tassets, cuffs): the voxel
+  // look's. The low-poly look's armour is shaped whole, its own pauldrons and plates with it (lowPolyArmour): these boxes
+  // over it doubled it up, blocky, and the cuffs stood stiff while the arms bent
+  if (look3d && !inf.set3d && !mat.empty() && !fit) {
     u32 avg = tMain >= 0 ? ts.avgColor(tMain) : voxRGBA(168, 172, 180);
     vec3 am((avg & 255), (avg >> 8) & 255, (avg >> 16) & 255);
     if (pack) if (const ArmorLayer* A = packArmorLayer(mat, 1, mat == "leather" ? dye : "")) {   // the pack's chestplate front
@@ -485,9 +559,12 @@ const ArmorSet& armorMeshes(const std::string& itemKey, const std::string& dyeTr
         return voxRGBA((int)(am.r * k), (int)(am.g * k), (int)(am.b * k));
       };
       // gear armour parts turn about their own pivot, which is the skin part's pivot for these
-      if (!buildShapes(list, col, *cm, pv->second)) continue;
-      set->byPart[to->second].push_back(cm.get());
-      set->meshes.push_back(std::move(cm));
+      if (fit) {   // (the low-poly look: faceted blocks, as the look's own shapes are)
+        LowPolyMesh lm;
+        if (!buildLowPolyShapes(list, [&](const GearShape& s, vec3 p) { return col(s, PaintPt{p}); }, pv->second, lm)) continue;
+        cm->gl.upload(lm.md); cm->origin = lm.origin; cm->voxel = lm.voxel;
+      } else if (!buildShapes(list, col, *cm, pv->second)) continue;
+      keep(std::move(cm), to->second);
     }
   }
   return *(c.armor[key] = std::move(set));
@@ -719,9 +796,20 @@ const CharMesh* quiverWornMesh(const std::string& key, int fill, const TileSet& 
 // ------------------------------------------------------------------ the first-person arm
 const VoxelModel* skinArmModel(const CharacterSpec& spec) {
   Cache& c = C();
-  auto it = c.arms.find(spec.hash);
+  const bool lowPoly = charLook() == 1;
+  const u64 key = lowPoly ? spec.hash ^ 0x6c6f77706f6c7921ull : spec.hash;   // (both looks of a skin can be cached)
+  auto it = c.arms.find(key);
   if (it != c.arms.end()) return it->second->ready() ? it->second.get() : nullptr;
   const SkinImage& s = spec.skin;
+  if (lowPoly) {   // the low-poly body's own arm: its sleeve, cuff and hand
+    auto vm = std::make_unique<VoxelModel>();
+    VoxelMeshData md; lowPolyArm(s, md, vm->frame);
+    vm->gl.upload(md);
+    vm->size = ivec3(8, 24, 8); vm->kind = VoxelModel::Block; vm->built = true; vm->key = "player_arm";
+    const VoxelModel* r = vm->ready() ? vm.get() : nullptr;
+    c.arms[key] = std::move(vm);
+    return r;
+  }
   const SkinPartDef& d = skinParts(s.slim)[2];
   const int V = CHAR_VPP;
   ivec3 n = d.sz * V;
@@ -756,7 +844,7 @@ const VoxelModel* skinArmModel(const CharacterSpec& spec) {
   vm->frame.voxel = 1.f / 32; vm->frame.origin = vec3(-g.size.x / 64.f, -0.34375f - 1.f / 32, -g.size.z / 64.f);
   vm->size = g.size; vm->kind = VoxelModel::Block; vm->built = true; vm->key = "player_arm";
   const VoxelModel* r = vm->ready() ? vm.get() : nullptr;
-  c.arms[spec.hash] = std::move(vm);
+  c.arms[key] = std::move(vm);
   return r;
 }
 

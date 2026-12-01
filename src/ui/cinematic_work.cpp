@@ -636,7 +636,7 @@ public:
     if (!s || !s->player) { a.popScreen(); return; }
     Player& p = *s->player; World& w = s->world(); Input& in = a.input;
     const std::string sh = reg().block(w.getBlock(at.x, at.y, at.z)).str("shape");
-    if ((sh != "campfire" && sh != "soul_campfire") || !sceneKeys(a, at, false, showBag)) { a.popScreen(); return; }
+    if ((sh != "campfire" && sh != "soul_campfire" && sh != "cooking_grill") || !sceneKeys(a, at, false, showBag)) { a.popScreen(); return; }
     if (bagPadUpdate(in, p, bag)) return;
     const ivec2 nav = in.navStep();
     if (nav.x || nav.y) { pad = true; padSpot = ((padSpot + (nav.x ? nav.x : nav.y * 2)) % 4 + 4) % 4; }
@@ -654,13 +654,13 @@ public:
     const bool cooks = campfireCooks(p.held()), lit = !(w.getMeta(at.x, at.y, at.z) & 8);
     if (mouseTookOver(a)) pad = false; else if (a.input.usingPad()) pad = true;   // (the controller in hand: A acts on its spot from the start, no d-pad press first)
     int hover = -1;
-    if (!pad && !overUi && scene().phase == 2) { for (int k = 0; k < 4 && hover < 0; k++) if (under(a, campfireSpot(at, k), 0.14f)) hover = k; }
+    if (!pad && !overUi && scene().phase == 2) { for (int k = 0; k < 4 && hover < 0; k++) if (under(a, campfireSpot(w, at, k), 0.14f)) hover = k; }
     else if (pad) hover = padSpot;
-    cinematicSetAimPoint(scene().phase == 2 && hover >= 0, hover >= 0 ? campfireSpot(at, hover) : vec3(at) + vec3(0.5f));
+    cinematicSetAimPoint(scene().phase == 2 && hover >= 0, hover >= 0 ? campfireSpot(w, at, hover) : vec3(at) + vec3(0.5f));
     // the rings: how done each piece is; the spot under the mouse
     for (int k = 0; k < 4 && scene().phase == 2; k++) {
       ImVec2 sp;
-      if (!toScreen(a, campfireSpot(at, k), sp)) continue;
+      if (!toScreen(a, campfireSpot(w, at, k), sp)) continue;
       if (!food[k].empty()) {
         const float done = campfireCooked(w, at, k), r = 18 * z;
         dl->PathArcTo(sp, r, -PI / 2, -PI / 2 + TAU * std::max(0.02f, done), 24);

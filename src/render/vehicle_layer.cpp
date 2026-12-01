@@ -3,6 +3,7 @@
 // pistons on the move (redstone.js PistonAnim) and lit TNT (blockfx.js), as voxel models built from the
 // original's box lists and coloured from the tiles, animated like the original. Also the client glue:
 // riding input (sim/vehicles.h vehicleInput / vehiclesAfterPlayerMove) and container screens ("screenOpen").
+#include "sim/land_physics.h"
 #include "render/vehicle_layer.h"
 #include "render/vehicle_parts.h"
 #include "client/session.h"
@@ -121,7 +122,7 @@ std::vector<Part> waterwheelParts() {
   return v;
 }
 
-VoxelLight lightAt(World& w, vec3 p) { u8 l = w.getLight(ifloor(p.x), ifloor(p.y), ifloor(p.z)); return {std::max(l >> 4, 4) / 15.f, (l & 15) / 15.f}; }
+VoxelLight lightAt(World& w, vec3 p) { const ivec3 c = lightCellOf(w, p); u8 l = w.getLight(c.x, c.y, c.z); return {std::max(l >> 4, 4) / 15.f, (l & 15) / 15.f}; }   // (sim/land_physics.h)
 mat4 T(vec3 v) { return glm::translate(mat4(1), v); }
 mat4 RX(mat4 m, float a) { return glm::rotate(m, a, vec3(1, 0, 0)); }
 mat4 RY(mat4 m, float a) { return glm::rotate(m, a, vec3(0, 1, 0)); }
@@ -456,6 +457,41 @@ private:
   // ---------------------------------------------------------------- boats and the ship
 public:   // (the hulls are their items' models too: vehicleItemParts)
   static std::vector<Part> hullParts() { return hullOf("boat_planks", "boat_rail", "planks"); }
+  // a carriage: spruce bed, dark-oak rails, two benches, a chest, shafts and a yoke toward -Z (the way it travels)
+  static std::vector<Part> carriageBody() {
+    const char* bed = "spruce_planks";
+    const char* wood = "dark_oak_planks";
+    const char* shaft = "stripped_oak_log_side";
+    std::vector<Part> v;
+    v.push_back(box({-0.7f, 0.42f, -1.35f}, {0.7f, 0.52f, 0.95f}, bed));
+    v.push_back(box({-0.7f, 0.52f, -1.35f}, {-0.58f, 0.78f, 0.95f}, wood));
+    v.push_back(box({0.58f, 0.52f, -1.35f}, {0.7f, 0.78f, 0.95f}, wood));
+    v.push_back(box({-0.58f, 0.52f, -1.35f}, {0.58f, 0.92f, -1.23f}, wood));
+    v.push_back(box({-0.58f, 0.52f, 0.83f}, {0.58f, 0.86f, 0.95f}, wood));
+    v.push_back(box({-0.52f, 0.52f, -0.52f}, {0.52f, 0.60f, -0.12f}, bed));                 // the driver's bench
+    v.push_back(box({-0.52f, 0.60f, -0.26f}, {0.52f, 0.96f, -0.12f}, "red_wool"));
+    v.push_back(box({-0.52f, 0.52f, 0.12f}, {0.52f, 0.60f, 0.52f}, bed));                   // the passenger's
+    v.push_back(box({-0.52f, 0.60f, 0.38f}, {0.52f, 0.98f, 0.52f}, "red_wool"));
+    Part chest = box({-0.28f, 0.52f, 0.56f}, {0.28f, 0.90f, 0.82f}, "chest_side");
+    chest.tile[2] = "chest_top"; chest.tile[4] = "chest_front";
+    v.push_back(chest);
+    v.push_back(box({-0.42f, 0.48f, -2.15f}, {-0.30f, 0.58f, -1.23f}, shaft));
+    v.push_back(box({0.30f, 0.48f, -2.15f}, {0.42f, 0.58f, -1.23f}, shaft));
+    v.push_back(box({-0.48f, 0.50f, -2.18f}, {0.48f, 0.60f, -2.02f}, shaft));               // the yoke
+    v.push_back(box({-0.78f, 0.36f, -0.90f}, {0.78f, 0.44f, -0.78f}, shaft));
+    v.push_back(box({-0.78f, 0.36f, 0.48f}, {0.78f, 0.44f, 0.60f}, shaft));
+    return v;
+  }
+  static std::vector<Part> carriageWheel() {   // one wheel, hub at the origin, axle along X, sitting on y = -0.38
+    std::vector<Part> v;
+    v.push_back(boxEnds({-0.05f, -0.07f, -0.07f}, {0.05f, 0.07f, 0.07f}, "stripped_oak_log_side", "stripped_oak_log_top", 0));
+    const float R = 0.38f, seg = 2 * PI * R / 8 * 0.55f;
+    for (int k = 0; k < 8; k++) {
+      v.push_back(turned(box({-0.025f, 0.06f, -0.02f}, {0.025f, R - 0.03f, 0.02f}, "stripped_oak_log_side"), k * PI / 4, {1, 0, 0}));
+      v.push_back(turned(box({-0.035f, R - 0.04f, -seg}, {0.035f, R + 0.015f, seg}, "dark_oak_planks"), (k + 0.5f) * PI / 4, {1, 0, 0}));
+    }
+    return v;
+  }
   static std::vector<Part> sailHull() { return sailBoxes(kSailHull, kSailHull_N); }
   static std::vector<Part> sailCloth() { return sailBoxes(kSailCloth, kSailCloth_N); }
   static std::vector<Part> hullOf(const std::string& P, const std::string& R, const std::string& IN) {   // boats2.js: the clinker rowboat hull (the sailboat's too, scaled)
@@ -595,6 +631,17 @@ private:
       }
       if (!b.cargo.is_null() || b.items.is_array())
         drawItem(!b.cargo.is_null() ? b.cargo.value("key", "chest") : (b.cargoKey.empty() ? "chest" : b.cargoKey), base * T(vec3(0, D.deck + 0.35f, 0.2f)), L);
+      return;
+    }
+    if (b.kind == "carriage") {   // on the ground: no bob, no heel, no oars. The wheels roll with it.
+      VoxelLight L = lightAt(w, b.pos + vec3(0, 0.7f, 0));
+      mat4 base = RY(T(rel), b.yaw);
+      if (b.shakeT > 0) base = RZ(base, std::sin(b.age * 60) * 0.02f);
+      Model& body = model("carriage", 1.f / 32, carriageBody, ts);
+      Model& wheelM = model("carriage_wheel", 1.f / 32, carriageWheel, ts);
+      draw(body, base, L);
+      for (int sx : {-1, 1}) for (float sz : {-0.84f, 0.54f})
+        draw(wheelM, base * RX(T(vec3(sx * 0.78f, 0.38f, sz)), b.wheel), L);
       return;
     }
     VoxelLight L = lightAt(w, b.pos + vec3(0, 0.8f, 0));
@@ -745,6 +792,9 @@ std::vector<ModelPart> vehicleItemParts(const std::string& item) {
       v.push_back(box({-0.09f, SHIP.deck, z - 0.09f}, {0.09f, SHIP.deck + 5.2f, z + 0.09f}, "axle"));
       v.push_back(box({-2.f, SHIP.deck + 1.6f, z + 0.1f}, {2.f, SHIP.deck + 4.6f, z + 0.14f}, "sail"));
     }
+  } else if (item == "carriage") {
+    add(VehicleLayer::carriageBody());
+    for (int sx : {-1, 1}) for (float sz : {-0.84f, 0.54f}) add(VehicleLayer::carriageWheel(), vec3(sx * 0.78f, 0.38f, sz));
   } else if (item == "waterwheel") add(waterwheelParts());
   else if (item == "windmill") {
     v.push_back(box({-0.22f, -0.22f, -0.5f}, {0.22f, 0.22f, 0.5f}, "axle_end"));
@@ -761,7 +811,7 @@ void registerVehicleLayers() {
 }
 
 bool boatOarGrips(const Boat& b, vec3 rel, vec3 out[2]) {
-  if (b.ship() || b.kind == "sailboat" || b.kind == "lava_rowboat") return false;   // (the lava cart has no oars: hands on its rim)
+  if (b.ship() || b.kind == "sailboat" || b.kind == "lava_rowboat" || b.kind == "carriage") return false;   // (no oars: hands rest)
   for (int k = 0; k < 2; k++) out[k] = vec3(oarFrame(b, rel, k == 0 ? 1 : -1) * vec4(0, 0, 0.47f, 1));
   return true;
 }

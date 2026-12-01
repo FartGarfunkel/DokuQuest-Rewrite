@@ -133,7 +133,7 @@ void Ambience::update(double dtIn, const AudioScene& s) {
   if (!s.inWorld || !s.world || s.paused) {
     if (windG > 0) { windG = 0; wind(0, 420); }
     { AudioCmd c; c.t = AudioCmd::Rain; c.a = 0; e.send(c); }
-    if (f.valid) { f.valid = false; AudioCmd c; c.t = AudioCmd::Verb; c.a = 0; c.b = 0; e.send(c); }
+    if (f.valid) { f.valid = false; AudioCmd c; c.t = AudioCmd::Verb; c.a = -1; c.b = 0; e.send(c); }   // (a < 0: stop the halls now)
     return;
   }
   // ---- sound3.js: the air around you and the ring of the room ----

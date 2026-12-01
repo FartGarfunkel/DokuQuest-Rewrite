@@ -74,15 +74,17 @@ json entitySnapshot(const Entity& e) {
     s["n"] = p->name; s["md"] = p->mode;
     { auto& A = netSkinAliases(); auto a = A.find(p->skin); s["sk"] = a != A.end() ? a->second : p->skin; }   // the host's own skins by their net names
     const ItemStack& h = p->inv[clampv(p->selected, 0, INV_MAIN - 1)];
-    if (p->ghost && p->netHands) { if (!p->netHeld.empty()) { s["hd"] = p->netHeld; if (!p->netHeldModel.empty()) s["hm"] = p->netHeldModel; } }   // (a guest's hands as their game says, at once: their bags reach us only when saved)
-    else if (!h.empty()) { s["hd"] = h.id; if (const std::string mk = partToolModelKey(h); !mk.empty()) s["hm"] = mk; }   // (its look's key only: a mixed blade's colours. Its whole tag had made each update too big for one packet, and the others' movement stuttered)
+    if (p->ghost && p->netHands) { if (!p->netHeld.empty()) { s["hd"] = p->netHeld; if (!p->netHeldModel.empty()) s["hm"] = p->netHeldModel; if (p->netHeldTag.is_object()) s["hdt"] = p->netHeldTag; } }   // (a guest's hands as their game says, at once: their bags reach us only when saved)
+    else if (!h.empty()) { s["hd"] = h.id; if (const std::string mk = partToolModelKey(h); !mk.empty()) s["hm"] = mk; if (json t = stackLookTag(h); !t.is_null()) s["hdt"] = std::move(t); }   // (and its dye and trim: a coloured piece of armour in their hand)   // (its look's key only: a mixed blade's colours. Its whole tag had made each update too big for one packet, and the others' movement stuttered)
     json ar = json::array(); bool anyAr = false;
     if (p->ghost && p->netHands && p->netArmor.is_array()) { for (auto& a : p->netArmor) anyAr |= a.is_string(); ar = p->netArmor; }
     else
     for (auto& a : p->armor) { ar.push_back(a.empty() ? json() : json(a.id)); anyAr |= !a.empty(); }
     if (anyAr) s["ar"] = ar;
+    if (anyAr) { json t = p->ghost && p->netHands ? p->netArmorTags : lookTagsOf(p->armor); if (t.is_array()) s["art"] = std::move(t); }   // (the armour's dyes and trims)
     if (p->ghost && p->netHands) { if (!p->netOffItem.empty()) { s["of"] = p->netOffItem; if (!p->netOffItemModel.empty()) s["om"] = p->netOffItemModel; } }
-    else if (!p->offhand.empty() && !p->offhand[0].empty()) { s["of"] = p->offhand[0].id; if (const std::string mk = partToolModelKey(p->offhand[0]); !mk.empty()) s["om"] = mk; }
+    else if (!p->offhand.empty() && !p->offhand[0].empty()) { s["of"] = p->offhand[0].id; if (const std::string mk = partToolModelKey(p->offhand[0]); !mk.empty()) s["om"] = mk; if (json t = stackLookTag(p->offhand[0]); !t.is_null()) s["oft"] = std::move(t); }
+    if (p->ghost && p->netHands && !p->netOffItem.empty() && p->netOffTag.is_object()) s["oft"] = p->netOffTag;
     if (!p->shield.empty() && !p->shield[0].empty()) s["sh"] = p->shield[0].id;   // (the shield slot's: on their forearm)
     {   // the backpack and the quiver on their back (unless they hide them), so the others see them
       const json& hg = p->data.is_object() ? p->data.value("hideGear", json::array()) : json::array();
@@ -126,7 +128,15 @@ json entitySnapshot(const Entity& e) {
 // ---- changes, wherever they come from ----
 void NetWatch::onBlockChanged(World& w, int x, int y, int z, BlockId, BlockId newId) {
   if (w.changeFlags & SetFlags::NoModify) return;   // world generation: every game makes that itself
-  host.blockQ.push_back({w.realm, x, y, z, newId, w.getMeta(x, y, z)});
+  host.blockQ.push_back({w.realm, x, y, z, newId, w.getMeta(x, y, z), json(), w.smooth ? (int)w.getDens(x, y, z) : 1000});
+}
+void NetWatch::onPlaceChanged(World& w, int x, int y, int z) {   // where a thing sits in its cell (world/placement.h)
+  if (w.changeFlags & SetFlags::NoModify) return;
+  host.blockQ.push_back({w.realm, x, y, z, 0, 0, json::array({"p", placeRecToJson(w.placeRec(x, y, z))})});
+}
+void NetWatch::onLandChanged(World& w, int x, int y, int z) {   // a Smooth world's land alone (a cube set down, land put back)
+  if (w.changeFlags & SetFlags::NoModify) return;
+  host.blockQ.push_back({w.realm, x, y, z, 0, 0, json(), (int)w.getDens(x, y, z), true});
 }
 void NetWatch::onAttachmentsChanged(World& w, int x, int y, int z) {
   if (w.changeFlags & SetFlags::NoModify) return;
@@ -149,11 +159,22 @@ void ServerHost::applyBlocks(Peer& p, const json& m) {
   const auto& R = reg();
   for (auto& b : m["l"]) {
     if (!b.is_array() || b.size() < 5) continue;
-    if (b[3].is_string()) {   // [x,y,z,"a",parts]: the cell's attachments (world/attach.h)
+    if (b[3].is_string()) {   // [x,y,z,"a",parts]: the cell's attachments (world/attach.h); [x,y,z,"d",dens]: a Smooth world's land
       if (!b[0].is_number() || !b[1].is_number() || !b[2].is_number()) continue;
       const int x = b[0], y = b[1], z = b[2];
       if (!inWorldY(y) || !w.isLoaded(x, y, z)) continue;
       const bool nearby = realm == p.pl->realm && glm::distance(vec3(x + 0.5f, y + 0.5f, z + 0.5f), p.pl->pos) <= 24;
+      if (b[3] == "p") {   // where a thing sits in its cell (world/placement.h)
+        if (!nearby) { fix.push_back(json::array({x, y, z, "p", placeRecToJson(w.placeRec(x, y, z))})); continue; }
+        w.setPlaceRec(x, y, z, placeRecFromJson(b[4]), SetFlags::FromNet | SetFlags::Urgent);
+        continue;
+      }
+      if (b[3] == "d") {
+        if (!w.smooth || !b[4].is_number()) continue;
+        if (!nearby) { fix.push_back(json::array({x, y, z, "d", (int)w.getDens(x, y, z)})); continue; }
+        w.setDens(x, y, z, (i8)std::clamp(b[4].get<int>(), -128, 127), SetFlags::FromNet | SetFlags::Urgent);
+        continue;
+      }
       if (!nearby) { fix.push_back(json::array({x, y, z, "a", attachmentsToJson(w.attachments(x, y, z))})); continue; }
       w.setAttachments(x, y, z, attachmentsFromJson(b[4]), SetFlags::FromNet | SetFlags::Urgent);
       continue;
@@ -173,6 +194,7 @@ void ServerHost::applyBlocks(Peer& p, const json& m) {
     }
     if (!ok) { fix.push_back({x, y, z, old, oldMeta}); continue; }
     w.setBlock(x, y, z, (BlockId)id, meta, SetFlags::FromNet | SetFlags::Urgent);
+    if (w.smooth && b.size() >= 6 && b[5].is_number()) w.setDens(x, y, z, (i8)std::clamp(b[5].get<int>(), -128, 127), SetFlags::FromNet | SetFlags::Urgent);
     // everyone else nearby hears it (their own game already played it for them)
     bool broke = id == AIR;
     std::string mat = R.block(broke ? old : (BlockId)id).sound;
@@ -194,7 +216,15 @@ void ServerHost::applyBlockEntity(Peer& p, const json& m) {
 void ServerHost::flushBlocks() {
   if (blockQ.empty()) return;
   std::map<int, json> byRealm;
-  for (auto& b : blockQ) byRealm[b.realm].push_back(b.att.is_null() ? json::array({b.x, b.y, b.z, b.id, b.meta}) : json::array({b.x, b.y, b.z, "a", b.att}));
+  for (auto& b : blockQ) {
+    const bool place = b.att.is_array() && b.att.size() == 2 && b.att[0] == "p";   // (a place record: see onPlaceChanged)
+    json e = b.land ? json::array({b.x, b.y, b.z, "d", b.dens})
+           : place ? json::array({b.x, b.y, b.z, "p", b.att[1]})
+           : !b.att.is_null() ? json::array({b.x, b.y, b.z, "a", b.att})
+           : json::array({b.x, b.y, b.z, b.id, b.meta});
+    if (!b.land && b.att.is_null() && b.dens != 1000) e.push_back(b.dens);   // a Smooth world's land at the cell
+    byRealm[b.realm].push_back(std::move(e));
+  }
   blockQ.clear();
   for (auto& [r, l] : byRealm) toAll(BLK, {{"rl", r}, {"l", l}});
 }

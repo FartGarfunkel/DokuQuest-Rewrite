@@ -1,5 +1,8 @@
 // sim/physics.cpp — port of game/physics.js (gatherBoxes, clipAxis, moveEntity, sampleContacts, raycastBlocks).
 #include "sim/physics.h"
+#include "world/placement.h"
+#include "sim/land_physics.h"
+#include "world/land.h"
 #include "world/attach.h"
 #include "world/shapes.h"
 #include "world/carve_faces.h"
@@ -69,8 +72,12 @@ void gatherBoxes(const World& w, double minX, double minY, double minZ, double m
   int x0 = (int)std::floor(minX), x1 = (int)std::floor(maxX - 1e-7);
   int yb = (int)std::floor(minY), y0 = yb - 1, y1 = (int)std::floor(maxY - 1e-7);
   int z0 = (int)std::floor(minZ), z1 = (int)std::floor(maxZ - 1e-7);
-  for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
+  // (a Smooth world: the row over the space too, for a cover there lying on land lower than its cell's floor, below)
+  const int yTop = y1 + (w.smooth ? 1 : 0);
+  for (int y = y0; y <= yTop; y++) for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
     BlockId id = w.getBlockPhys(x, y, z);
+    if (y > y1) { const u8 k = R.tShape[id]; if (k != ShapeKind::Layer && k != ShapeKind::Carpet && k != ShapeKind::Petals) continue; }
+    if (w.smooth && landInside(w.getDens(x, y, z))) continue;   // a Smooth world's land: its surface, not a box (sim/land_physics.h)
     if (takeSpike(w, x, y, z, id, minX, minY, minZ, maxX, maxY, maxZ, &out)) continue;
     if (!R.tSolid[id] || (t_itemMove && meshBlock(id) && meshLets(w, x, y, z, id))) continue;
     if (bhas(id, BF::IsLeaves)) continue;   // you push through leaves, every world (sampleContacts slows you)
@@ -81,8 +88,16 @@ void gatherBoxes(const World& w, double minX, double minY, double minZ, double m
     // a walking creature meets a fence, wall or gate a whole block taller than it is drawn: never onto it or over it, even
     // from the top of a jump with a step or a shove on top (birds perch on the posts: they move as flyers, sim/creature.cpp)
     const bool pen = t_creature && penBlock(id, w.getMeta(x, y, z));
+    // a Smooth world: a snow layer, carpet or petals the land runs under lies on the land's top, as it's drawn there
+    // (render/mesher.cpp); one set down by hand sits by its own record
+    double lift = 0;
+    if (w.smooth) {
+      const u8 k = R.tShape[id];
+      if ((k == ShapeKind::Layer || k == ShapeKind::Carpet || k == ShapeKind::Petals) && !w.placeRec(x, y, z))
+        if (const float t = landTopInCell(w, x, y, z); !std::isnan(t)) lift = t;
+    }
     for (auto& b : t_pix) {
-      DBox d{x + b.x0 / 16.0, y + b.y0 / 16.0, z + b.z0 / 16.0, x + b.x1 / 16.0, y + (pen && b.y1 >= 13 ? 32.0 : b.y1) / 16.0, z + b.z1 / 16.0};
+      DBox d{x + b.x0 / 16.0, y + b.y0 / 16.0 + lift, z + b.z0 / 16.0, x + b.x1 / 16.0, y + (pen && b.y1 >= 13 ? 32.0 : b.y1) / 16.0 + lift, z + b.z1 / 16.0};
       if (d.x1 <= minX || d.x0 >= maxX || d.y1 <= minY || d.y0 >= maxY || d.z1 <= minZ || d.z0 >= maxZ) continue;
       out.push_back(d);
     }
@@ -181,14 +196,34 @@ static void pushOut(const World& w, double& ex, double& ey, double& ez, double e
       // put half into a wall came out on the wall's far side)
       if (AX[k] != 1 && need[k] > ew + 0.1) continue;
       double p[3] = {ex, ey, ez}; p[AX[k]] += SG[k] * (need[k] + 1e-3);
+      // (a Smooth world: not down into the land, which has no boxes to say it's there: sim/land_physics.h)
+      if (k == 3 && landInsideAt(w, (float)p[0], (float)p[1] + 0.1f, (float)p[2])) continue;
       if (!collides(w, p[0] - ew + E, p[1] + E, p[2] - ew + E, p[0] + ew - E, p[1] + eh - E, p[2] + ew - E)) { ex = p[0]; ey = p[1]; ez = p[2]; done = true; break; }
     }
     if (done) return;
     int k = -1;   // nowhere free in one step: take the shortest allowed and look again from there
-    for (int o : order) if (need[o] <= 1.25 && (AX[o] == 1 || need[o] <= ew + 0.1)) { k = o; break; }
+    for (int o : order) if (need[o] <= 1.25 && (AX[o] == 1 || need[o] <= ew + 0.1) && !(o == 3 && landInsideAt(w, (float)ex, (float)(ey - need[o]) + 0.1f, (float)ez))) { k = o; break; }
     if (k < 0) return;
     (AX[k] == 0 ? ex : AX[k] == 1 ? ey : ez) += SG[k] * (need[k] + 1e-3);
   }
+}
+
+// furniture (blocks.json "furniture": benches, chairs, stools, tables, shelves; and the work tables) in the cells a body's feet
+// would move into, from its feet up a step
+static bool furnitureAhead(const World& w, double ex, double ey, double ez, double ew, double mx, double mz, double up) {
+  static const std::vector<u8> furn = [] {
+    const Registry& R = reg(); std::vector<u8> v(R.blocks.size(), 0);
+    for (size_t i = 0; i < v.size(); i++) { const auto& b = R.blocks[i]; v[i] = b.has("furniture") || b.has("table"); }
+    return v;
+  }();
+  const int x0 = (int)std::floor(ex - ew + std::min(0.0, mx) - 0.02), x1 = (int)std::floor(ex + ew + std::max(0.0, mx) + 0.02);
+  const int z0 = (int)std::floor(ez - ew + std::min(0.0, mz) - 0.02), z1 = (int)std::floor(ez + ew + std::max(0.0, mz) + 0.02);
+  const int y0 = (int)std::floor(ey + 0.01), y1 = (int)std::floor(ey + up + 0.01);
+  for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
+    const BlockId b = w.getBlock(x, y, z);
+    if (b < furn.size() && furn[b]) return true;
+  }
+  return false;
 }
 
 MoveOut moveEntity(const World& w, Entity& e, float dt, const MoveParams& mp) {
@@ -217,13 +252,34 @@ MoveOut moveEntity(const World& w, Entity& e, float dt, const MoveParams& mp) {
   dx /= n; dy /= n; dz /= n;
   bool blockedX = false, blockedZ = false, landed = false, ceil = false;
   double r[3];
+  // a Smooth world's land after each step: its walls, the top it stands on, its ceilings (sim/land_physics.h)
+  auto onLand = [&](double fx, double fy, double fz, double stepMax, bool grounded) {
+    if (!w.smooth) return;
+    // standing on a block's box over the land (a snow layer on it, a slab): going down the slope doesn't drop it through
+    bool onBox = false;
+    if (grounded) {
+      std::vector<DBox> bs;
+      gatherBoxes(w, ex - ew + 0.01, ey - 0.02, ez - ew + 0.01, ex + ew - 0.01, ey, ez + ew - 0.01, bs, ey, mp.sneaking);
+      for (auto& b : bs) if (b.y1 > ey - 0.02 && b.y1 <= ey + 0.02 && b.y0 < ey) { onBox = true; break; }
+    }
+    const LandHit lh = landResolve(w, ex, ey, ez, ew, eh, fx, fy, fz, stepMax, grounded, dy > 0, !onBox, true);   // (everyone on the land as drawn: creatures and townsfolk stood in a terrace's bank)
+    if (lh.floor) { landed = true; side[1] = -1; dy = 0; e.vel.y = std::min(e.vel.y, 0.f); }
+    if (lh.ceiling) { ceil = true; side[1] = 1; dy = std::min(dy, 0.0); }
+    if (lh.wallX) { blockedX = true; side[0] = dx > 0 ? 1 : -1; dx = 0; }
+    if (lh.wallZ) { blockedZ = true; side[2] = dz > 0 ? 1 : -1; dz = 0; }
+  };
   for (int i = 0; i < n; i++) {
+    const double fx0 = ex, fy0 = ey, fz0 = ez;
     sweep(dx, dy, dz, r);
     double rx = r[0], ry = r[1], rz = r[2];
     bool hitX = std::fabs(rx - dx) > 1e-6, hitZ = std::fabs(rz - dz) > 1e-6;
     // step up: bumped into something low while on the ground; a body just off the ground may still step a small lip
     bool grounded = wasGround || landed || (dy < 0 && std::fabs(ry - dy) > 1e-6);
     double stepMax = grounded ? step : std::min(step, (double)mp.airStep);
+    // (not up onto furniture: a bench's seat and then its backrest, a low table, a stool. Bumped into, it stops you as a
+    //  block does; jump onto it if you mean to. Stepped up onto them you were lifted onto the seat and over the back in
+    //  sudden hops, shoved about walking up against them)
+    if ((hitX || hitZ) && stepMax > 0 && furnitureAhead(w, ex, ey, ez, ew, hitX ? dx : 0, hitZ ? dz : 0, stepMax)) stepMax = 0;
     if ((hitX || hitZ) && stepMax > 0) {
       // lift no higher than needed: a doorway's lintel can stop a full-height lift from fitting through
       double sy = ey, up[3]; sweep(0, stepMax, 0, up); double maxUp = up[1];
@@ -247,12 +303,13 @@ MoveOut moveEntity(const World& w, Entity& e, float dt, const MoveParams& mp) {
         ex -= s2[0]; ez -= s2[2]; ey = sy;
         if (lift >= maxUp - 1e-6) break;
       }
-      if (stepped) continue;
+      if (stepped) { onLand(fx0, fy0, fz0, stepMax, true); continue; }
     }
     ex += rx; ey += ry; ez += rz;
     if (std::fabs(ry - dy) > 1e-6) { if (dy < 0) { landed = true; side[1] = -1; } else { ceil = true; side[1] = 1; } dy = 0; }
     if (hitX) { blockedX = true; side[0] = dx > 0 ? 1 : -1; dx = 0; }
     if (hitZ) { blockedZ = true; side[2] = dz > 0 ? 1 : -1; dz = 0; }
+    onLand(fx0, fy0, fz0, stepMax, grounded);
   }
   if (landed) { e.onGround = true; e.vel.y = 0; res.landed = true; }
   if (ceil) { res.hitCeiling = true; e.vel.y = std::min(0.f, e.vel.y); }
@@ -263,6 +320,7 @@ MoveOut moveEntity(const World& w, Entity& e, float dt, const MoveParams& mp) {
     std::vector<DBox> bs;
     gatherBoxes(w, ex - ew + 0.01, ey - 0.02, ez - ew + 0.01, ex + ew - 0.01, ey, ez + ew - 0.01, bs, ey, mp.sneaking);
     for (auto& b : bs) if (b.x1 > ex - ew + 0.01 && b.x0 < ex + ew - 0.01 && b.y1 > ey - 0.02 && b.y1 <= ey + 0.02 && b.y0 < ey && b.z1 > ez - ew + 0.01 && b.z0 < ez + ew - 0.01) { e.onGround = true; break; }   // (a floor: a top at the feet. A wall the body is pressed a hair into is not one: it had let a body jump again from mid-air)
+    if (!e.onGround && w.smooth) { const float g = landSurfaceBelow(w, (float)ex, (float)ey + 0.02f, (float)ez, 0.1f); if (g > -INFINITY && ey - g <= 0.02) e.onGround = true; }   // (the land's top at the feet)
   }
   e.pos = {storeToward(ex, side[0]), storeToward(ey, side[1]), storeToward(ez, side[2])};
   return res;
@@ -296,7 +354,7 @@ Contacts sampleContacts(const World& w, const Entity& e, float eye) {
     if (bi.f & BF::Fire) r.fire = true;
   }
   if (!r.ladder) for (ExtraClimbFn f : g_extraClimb) if (f(w, e)) { r.ladder = true; break; }
-  BlockId under = w.getBlock(ifloor(e.pos.x), ifloor(e.pos.y - 0.05f), ifloor(e.pos.z));
+  BlockId under = groundUnder(w, e.pos);
   if (bhas(under, BF::Hot)) r.hot = true;
   // cactus (and thorn leaves) are touched from the sides
   BlockId cactus = KB().cactus;
@@ -305,7 +363,7 @@ Contacts sampleContacts(const World& w, const Entity& e, float eye) {
     const float off[4][2] = {{e.w + 0.05f, 0}, {-e.w - 0.05f, 0}, {0, e.w + 0.05f}, {0, -e.w - 0.05f}};
     for (auto& o : off) { BlockId b = w.getBlock(ifloor(e.pos.x + o[0]), y, ifloor(e.pos.z + o[1])); if (b == cactus || (thorns && b == thorns)) r.cactus = true; }
   }
-  if (thorns && w.getBlock(ifloor(e.pos.x), ifloor(e.pos.y - 0.05f), ifloor(e.pos.z)) == thorns) r.cactus = true;   // standing in a thorn crown
+  if (thorns && groundUnder(w, e.pos) == thorns) r.cactus = true;   // standing in a thorn crown
   if (eye >= 0) {
     int ex = ifloor(e.pos.x), ey = ifloor(e.pos.y + eye), ez = ifloor(e.pos.z);
     BlockId id = w.getBlock(ex, ey, ez);
@@ -378,11 +436,42 @@ RayHit raycastBlocks(const World& w, glm::dvec3 o, vec3 dirf, float maxDist, boo
   double tmz = d.z > 0 ? (z + 1 - o.z) * tdz : d.z < 0 ? (o.z - z) * tdz : INFINITY;
   ivec3 n(0); double t = 0;
   std::vector<PixBox> bx, ub;
+  // (a Smooth world: the land met in a cell that also holds something sitting on it, a torch, a flower, a pile, a thing set
+  //  down: that thing is tested too, and whichever the ray meets first is the hit; the land had always won, so things
+  //  lying on the land were hard to aim at)
+  bool pendingLand = false; double landT = 0; RayHit landH;
   auto finish = [&](int bx_, int by_, int bz_, BlockId id, ivec3 nn, double dist) {
+    if (pendingLand && dist > landT) { h = landH; return; }
     h.hit = true; h.block = {bx_, by_, bz_}; h.normal = nn; h.dist = (float)dist; h.id = id; h.point = vec3(o + d * dist);
   };
   for (int i = 0; i < 256 && t <= maxDist; i++) {
     BlockId id = w.getBlock(x, y, z);
+    if (w.smooth) {   // a Smooth world's land: where the ray goes into it along this cell's stretch (sim/land_physics.h)
+      double tl;
+      const double tEnd = std::min({tmx, tmy, tmz, (double)maxDist});
+      if (landRayHit(w, o, d, t, tEnd, tl)) {
+        const vec3 P = vec3(o + d * tl);
+        ivec3 lc;
+        // the block you're looking at: the first land cell the ray goes on into past the surface (the land cell whose
+        // middle was nearest the point named the one beside it on a slope: the owner's digs and blocks landed off the aim)
+        bool found = false;
+        for (double s = 0.02; s <= 1.5 && !found; s += 0.05) {
+          const glm::dvec3 q = o + d * (tl + s);
+          const ivec3 qc((int)std::floor(q.x), (int)std::floor(q.y), (int)std::floor(q.z));
+          if (landInside(w.getDens(qc.x, qc.y, qc.z))) { lc = qc; found = true; }
+        }
+        if (found || landCellOf(w, P, lc)) {
+          const vec3 sn = landNormalAt(w, P);
+          const vec3 an = glm::abs(sn);
+          const ivec3 nn = an.y >= an.x && an.y >= an.z ? ivec3(0, sn.y > 0 ? 1 : -1, 0) : an.x >= an.z ? ivec3(sn.x > 0 ? 1 : -1, 0, 0) : ivec3(0, 0, sn.z > 0 ? 1 : -1);
+          finish(lc.x, lc.y, lc.z, w.getBlock(lc.x, lc.y, lc.z), nn, tl);
+          h.surfNormal = sn;
+          if (!id || landInside(w.getDens(x, y, z))) return h;
+          landH = h; landT = tl; pendingLand = true; h = RayHit();   // (something in this cell too: tested below)
+        }
+      }
+      if (landInside(w.getDens(x, y, z))) id = 0;   // (its own cell's box isn't it: the ray goes on over the land's top)
+    }
     if (id && w.hasAttachments(x, y, z)) {   // a cell shared with attachments: the nearest part's own boxes (world/attach.h)
       int part = -1; double tt = 0; ivec3 nn(0);
       if (attachRayCell(w, o, d, x, y, z, maxDist, part, tt, nn)) {
@@ -432,10 +521,26 @@ RayHit raycastBlocks(const World& w, glm::dvec3 o, vec3 dirf, float maxDist, boo
         }
         if (full) { finish(x, y, z, id, n, t); return h; }
         double best = INFINITY; ivec3 bn(0); bool any = false;
+        // a thing set down turned or leaning (world/placement.h): its own boxes, met by the ray turned into its frame (the
+        // boxes round its turned boxes are bigger than it, and missed its corners' slots and lids)
+        const PlaceRec* pr = w.placeRec(x, y, z);
+        glm::dvec3 ro = o, rd = d;
+        mat3 turnBack(1);
+        if (pr && (pr->yaw || pr->tiltX || pr->tiltZ) && worldBoxes(w, x, y, z, id, SHAPE_SELECT | SHAPE_UNPLACED, bx)) {
+          const mat4 M = placeRecMatrix(*pr), Mi = glm::inverse(M);
+          const glm::dvec3 cell(x, y, z);
+          ro = cell + glm::dvec3(vec3(Mi * vec4(vec3(o - cell), 1)));
+          rd = glm::dvec3(mat3(Mi) * vec3(d));
+          turnBack = mat3(M);
+        }
         for (auto& b : bx) {
           double mn[3] = {x + b.x0 / 16.0, y + b.y0 / 16.0, z + b.z0 / 16.0}, mx[3] = {x + b.x1 / 16.0, y + b.y1 / 16.0, z + b.z1 / 16.0};
-          ivec3 nn; double tt = rayBoxN(o, d, mn, mx, nn);
+          ivec3 nn; double tt = rayBoxN(ro, rd, mn, mx, nn);
           if (tt >= 0 && tt < best) { best = tt; bn = nn; any = true; }
+        }
+        if (any && turnBack != mat3(1)) {   // (the face it met, turned back out: the nearest of the six)
+          const vec3 wn = turnBack * vec3(bn), an = glm::abs(wn);
+          bn = an.y >= an.x && an.y >= an.z ? ivec3(0, wn.y > 0 ? 1 : -1, 0) : an.x >= an.z ? ivec3(wn.x > 0 ? 1 : -1, 0, 0) : ivec3(0, 0, wn.z > 0 ? 1 : -1);
         }
         // something sunk onto a bottom half, or onto a chiseled step, pokes down into that cell.
         // A chain seated on a low octant straddles the support cell too.
@@ -458,6 +563,7 @@ RayHit raycastBlocks(const World& w, glm::dvec3 o, vec3 dirf, float maxDist, boo
         if (any && best <= maxDist) { finish(x, y, z, id, bn, best); return h; }
       }
     }
+    if (pendingLand) { h = landH; return h; }   // (the thing in the cell wasn't met before the land)
     if (tmx < tmy && tmx < tmz) { x += sx; t = tmx; tmx += tdx; n = {-sx, 0, 0}; }
     else if (tmy < tmz) { y += sy; t = tmy; tmy += tdy; n = {0, -sy, 0}; }
     else { z += sz; t = tmz; tmz += tdz; n = {0, 0, -sz}; }

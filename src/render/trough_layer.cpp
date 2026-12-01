@@ -1,5 +1,6 @@
 // render/trough_layer.cpp — the food in a feeding trough (sim/trough.h): its own 3D item models lying in the trough, three
-// more for each level it's filled to (a 16 of them a level, as the mod shows it), heaped a little higher as it fills.
+// more for each level it's filled to (16 of them a level), heaped a little higher as it fills; on a Smooth world's land in
+// the trough as the land sets it down (render/land_seat.h).
 #include "client/session.h"
 #include "client/app.h"
 #include "render/be_scan.h"
@@ -7,6 +8,7 @@
 #include "assets/item_models.h"
 #include "assets/voxel.h"
 #include "sim/trough.h"
+#include "render/land_seat.h"
 #include "core/registry.h"
 
 namespace dq {
@@ -27,7 +29,7 @@ public:
     forBlockEntities(w, s.frame, 32.f, [&](const Chunk&, json& e, int x, int y, int z) {
       if (e.value("type", "") != "trough" || w.getBlock(x, y, z) != trough) return;
       const ItemStack st = troughStack(w, x, y, z);
-      if (!st.empty()) found.push_back({ivec3(x, y, z), st.id, troughLevel(st.n)});
+      if (!st.empty()) found.push_back({ivec3(x, y, z), st.id, troughLevel(st.n), landSeatOffset(w, ivec3(x, y, z))});
     });
   }
   void drawOpaque(GameSession& s, const FrameCtx& f) override {
@@ -38,7 +40,7 @@ public:
     for (auto& t : found) {
       const VoxelModel& m = itemModel(t.food);
       if (!m.ready()) continue;
-      const vec3 rel = f.cam.rel(glm::dvec3(t.at.x, t.at.y, t.at.z));
+      const vec3 rel = f.cam.rel(glm::dvec3(t.at.x, t.at.y, t.at.z)) + vec3(0, t.seat, 0);
       if (!f.cam.frustum.sphere(rel + vec3(0.5f), 1.f)) continue;
       if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
       const u8 l = w.getLight(t.at.x, t.at.y + 1, t.at.z);
@@ -62,7 +64,7 @@ public:
   }
 
 private:
-  struct Trough { ivec3 at; std::string food; int level = 0; };
+  struct Trough { ivec3 at; std::string food; int level = 0; float seat = 0; };
   std::vector<Trough> found;
   double scanT = 0;
 };

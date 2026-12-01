@@ -358,7 +358,9 @@ void addShapeBox(MeshCtx& c, std::vector<ChunkVertex>& d, const ShapeBox& box, v
       vec2 st = shapeST(f, sX, Y, sZ);
       if (box.tv && f != 2 && f != 3) st.y += box.tv;
       if (turn) std::swap(st.x, st.y);
-      vec3 p = o + vec3(X, Y + lift, Z) * unit;
+      vec3 P(X, Y, Z);
+      if (shapeBoxTurned(box)) P = shapeBoxTurn(box, P);   // (a turned box: a campfire's leaning logs)
+      vec3 p = o + vec3(P.x, P.y + lift, P.z) * unit;
       v[k] = {p, st / 16.f, sk, bl, FACES[f].shade, swayFn ? (*swayFn)(p) : (u8)0};
     }
     if (fitF) {   // stretch the picture over the face
@@ -565,6 +567,11 @@ void emitModel(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y
       for (auto& s : more) addShapeBox(c, d, s, o, 1 / 16.f, sk, bl, lift, rf, mat, nullptr);
     }
   }
+  // a sculk sensor's tendrils (what rises over its half-block base) sway of their own, listening: the shader's Tendril
+  static const BlockId sensorId = reg().blockId("sculk_sensor");
+  // (while it hears something, its signal up: they flick, and glow: sim/redstone.cpp vibration)
+  const bool heard = id == sensorId && (meta & 15);
+  std::function<u8(vec3)> tendrilFn = [&](vec3 p) -> u8 { const float up = p.y - y - lift / 16.f; return up > 0.52f ? (u8)(Sway::Tendril + (heard ? 16 : 0) + std::lround(clampv((up - 0.5f) / 0.5f, 0.f, 1.f) * 15)) : (u8)0; };
   thread_local std::vector<ShapeBox> bedHalf;
   const std::vector<ShapeBox>* drawn = boxes;
   if (R.tShape[id] == ShapeKind::Bed) {   // one model, two cells: the same halves collision uses
@@ -578,7 +585,8 @@ void emitModel(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y
     ShapeBox b = b0; if (rf) { rotBox(b, rf); b.only = rotOnly(b0.only, rf); }
     bool topLink = chainTile >= 0 && b.side == chainTile && b.b[4] >= 15.5f;
     if (stretchTop && topLink && !extra) b.b[4] += 8.f;   // the top link reaches an upper underside
-    addShapeBox(c, d, b, o, 1 / 16.f, sk, bl, lift, rf, mat, hang ? &hangFn : nullptr);
+    const bool tendril = id == sensorId && b.b[4] > 8.5f;
+    addShapeBox(c, d, b, o, 1 / 16.f, sk, tendril && heard ? 15.f : bl, lift, rf, tendril && heard ? (u8)(mat | Mat::Emissive) : mat, hang ? &hangFn : tendril ? &tendrilFn : nullptr);
     if (extra && chainTile >= 0 && b.side == chainTile)
       for (float a = 16; a < 16 + extra * 8; a += 16) {   // the rest of it, a block at a time
         ShapeBox s = b; s.b[1] = a; s.b[4] = std::min(16.f + extra * 8, a + 16);
@@ -586,15 +594,7 @@ void emitModel(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y
         addShapeBox(c, d, s, o, 1 / 16.f, sk, bl, lift, rf, mat, nullptr);
       }
   }
-  if (T.campfire && !out) {
-    int ft = R.tile(T.campfire == 1 ? "campfire_fire" : "soul_campfire_fire");
-    if (ft >= 0) emitPlanes(c, d, ft, o.x, y + lift / 16, o.z, 0.08f, 1, 15, 15, false);
-  }
-  if (T.brazier) {
-    int ft = R.tile("campfire_fire");
-    // bowl inner 3..13/16, magma plate at y 8.5..9.5; keep the flame inside the dish
-    if (ft >= 0) emitPlanes(c, d, ft, o.x, y + (lift + 9) / 16.f, o.z, 0.06f, 0.38f, 15, 15, false, 10 / 16.f);
-  }
+  // (a campfire's and a brazier's flames are particles now: render/fire_fx.h, from render/env_layers.cpp)
   if (T.cauldron && (meta & 3) && (meta & 4)) {   // lava in a cauldron (sim/cave_drips.h): glowing, opaque, the lava's own picture
     ShapeBox lb(2, 4, 2, 14, 4 + (meta & 3) * 3.6f, 14); lb.side = lb.end = R.tile("lava");
     addShapeBox(c, c.out.cutout, lb, o, 1 / 16.f, sk, 15, 0, 0, (u8)(Mat::NoRelief));

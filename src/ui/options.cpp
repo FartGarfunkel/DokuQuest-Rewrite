@@ -221,6 +221,7 @@ private:
     case P_PLAYER: {
       if (kit.category("Player")) {
         if (kit.toggle("Body in First Person", &s.fpBody, D.fpBody, "Look down to see your chest, legs and armour.")) applyNow = true;
+        { int cur = clampv(s.charLook, 0, 1); if (kit.cycle("Character Look", &cur, {"Voxel", "Low-Poly"}, D.charLook, "How people are built from their skins. Low-Poly: a shaped body with hands and boots. Voxel: the blocky body.")) { s.charLook = cur; applyNow = true; } }
         if (kit.toggle("Held Item Sway", &s.heldSway, D.heldSway, "What you hold lags a touch behind when you turn.")) applyNow = true;
       }
       break;
@@ -285,6 +286,8 @@ private:
         { bool vc = s.extra.value("volumetricClouds", true);
           if (kit.toggle("Volumetric Clouds", &vc, true, "Clouds as real volumes that thicken and darken into the storms. Off: the voxel heaps (lighter on old GPUs).")) { s.extra["volumetricClouds"] = vc; applyNow = true; } }
         if (kit.toggle("Fancy Leaves", &s.fancyLeaves, D.fancyLeaves, "See through tree canopies. Costs some speed.")) applyNow = true;
+        { static const char* v[] = {"low", "medium", "high"}; int cur = indexOfStr(v, 3, s.foliageDetail);
+          if (kit.cycle("Foliage", &cur, {"Low", "Medium", "High"}, indexOfStr(v, 3, D.foliageDetail), "Leaves as leafy sprays round the branches (High the fullest). Low: leaf blocks, the fastest.")) { s.foliageDetail = v[cur]; applyNow = true; } }
         { static const char* v[] = {"near", "all", "flat"}; int cur = indexOfStr(v, 3, s.plantDetail);
           if (kit.cycle("3D Plants", &cur, {"Near You", "Everywhere", "Flat"}, 0, "Solid 3D grass, flowers and crops near you; flat further out. Everywhere is the slowest.")) { s.plantDetail = v[cur]; applyNow = true; } }
         { bool g = s.extra.value("grass3d", s.preset != "potato"); if (kit.toggle("3D Grass", &g, s.preset != "potato", "Blades of grass waving near you.")) { s.extra["grass3d"] = g; applyNow = true; } }

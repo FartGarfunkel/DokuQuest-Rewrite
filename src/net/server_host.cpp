@@ -691,6 +691,11 @@ void ServerHost::applyMe(Peer& p, const json& m) {
     pl.netHeld = m.value("hd", std::string()); pl.netHeldModel = m.value("hm", std::string());
     pl.netOffItem = m.value("of", std::string()); pl.netOffItemModel = m.value("om", std::string());
     pl.netArmor = m.contains("ar") && m["ar"].is_array() && m["ar"].size() <= 8 ? m["ar"] : json();
+    // (their dyes and trims, small: a colour and a trim's two names each)
+    auto look = [](const json& t) { return t.is_object() && t.dump().size() < 200 ? t : json(); };
+    pl.netHeldTag = m.contains("hdt") ? look(m["hdt"]) : json(); pl.netOffTag = m.contains("oft") ? look(m["oft"]) : json();
+    pl.netArmorTags = json();
+    if (m.contains("art") && m["art"].is_array() && m["art"].size() <= 8) { pl.netArmorTags = json::array(); for (auto& t : m["art"]) pl.netArmorTags.push_back(look(t)); }
   }
   int f = m.value("f", 0);
   pl.onGround = f & 1; pl.inWater = f & 2; pl.sneaking = f & 4; pl.sprinting = f & 8; pl.flying = f & 16; pl.swimming = f & 32; pl.crawling = f & 64;

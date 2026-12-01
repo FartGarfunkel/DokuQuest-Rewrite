@@ -22,7 +22,7 @@ Creature* showCreature(const std::string& type) {
   std::unique_ptr<Creature> c;
   if (reg().mobs.contains(type)) {
     c = std::make_unique<Creature>(type);
-    if (const RigModel* RM = rigModel(c->modelKey())) rigPose(*c, *RM, creatureBase(*c, false));
+    if (const RigModel* RM = creatureDrawRig(c->modelKey())) rigPose(*c, *RM, creatureBase(*c, false));
     else c.reset();
   }
   return (cache[type] = std::move(c)).get();
@@ -74,7 +74,7 @@ public:
     for (auto& [at, mob] : cages) {
       Creature* cr = showCreature(mob);
       if (!cr || cr->mats.empty()) continue;
-      const RigModel* RM = rigModel(cr->modelKey());
+      const RigModel* RM = creatureDrawRig(cr->modelKey());
       const CreatureModelGL* CM = creatureModel(cr->modelKey());
       const CreatureType* T = creatureType(mob);
       if (!RM || !CM || !T) continue;

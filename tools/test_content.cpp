@@ -3,11 +3,14 @@
 // and mounts, elytra, the stable, finding places, the watering can and rice.
 //   test_content [--userdir DIR]       exit code 0 = everything passed
 #include "core/init.h"
+#include "sim/chest_work.h"
 #include "sim/combat_rpg.h"
 #include "sim/maps.h"
 #include "sim/fishing.h"
 #include "sim/skills.h"
 #include "sim/camping.h"
+#include "sim/rope_swing.h"
+#include "sim/mob_carry.h"
 #include "sim/travel.h"
 #include "sim/elytra.h"
 #include "sim/stable.h"
@@ -274,6 +277,24 @@ int main(int argc, char** argv) {
     tick(1.7);
     check(P->hp < hp0, "stepping on a lit fire burns");
     P->hp = 20; P->pos = vec3(8.5f, Y + 1, 8.5f);
+    // the cooking grill: a fire to cook on like the campfire (food on its grate), lit and put out the same way
+    {
+      const BlockId gr = B("cooking_grill");
+      w.setBlock(10, Y + 1, 14, gr, 0);
+      P->held() = ItemStack("beef", 2);
+      use("beef", ivec3(10, Y + 1, 14), FACE_PY);
+      json* g = w.blockEntity(10, Y + 1, 14);
+      check(gr && g && (*g)["items"][0].value("id", "") == "beef" && reg().metaLight(gr, 0) > 0, "raw food goes on a cooking grill's grate");
+      const int c0 = countEntities("item", "cooked_beef");
+      tick(24.5);
+      check(countEntities("item", "cooked_beef") == c0 + 1, "the grill cooks it as a campfire does");
+      P->held() = ItemStack("iron_shovel", 1);
+      use("iron_shovel", ivec3(10, Y + 1, 14), FACE_PY);
+      check((w.getMeta(10, Y + 1, 14) & CAMPFIRE_OUT) && reg().metaLight(gr, w.getMeta(10, Y + 1, 14)) == 0, "a shovel puts the grill's fire out");
+      const auto* rec = [&]() -> const Recipe* { for (const auto& r : reg().recipes) if (r.out == "cooking_grill") return &r; return nullptr; }();
+      check(rec && rec->shape.size() == 2 && rec->key.count('F') && rec->key.at('F') == "campfire", "a cooking grill is made from a campfire under iron bars, in cobblestone");
+      w.setBlock(10, Y + 1, 14, AIR, 0);
+    }
     // the kit
     P->held() = ItemStack("campfire_kit", 1);
     use("campfire_kit", ivec3(15, Y, 15), FACE_PY);
@@ -294,10 +315,57 @@ int main(int argc, char** argv) {
     check(def && left == 0 && countEntities("item", "rope") == r0 + 1, "cut it and the rest below comes down with it");
     // the grappling hook on the side of the floor
     check(grappleLodge(*L, *P, ItemStack("grappling_hook", 1, 1).toJson(), -12, Y, 5, ivec3(-1, 0, 0)), "the hook catches on a wall");
-    check(w.getBlock(-13, Y, 5) == B("grapple_anchor") && w.getBlock(-13, Y - 5, 5) == B("rope") && (w.getMeta(-13, Y - 5, 5) & HOOK_ROPE), "  ...and its rope drops to the ground");
+    RopeLine* rope = nullptr;
+    for (auto& e : L->entities()) if (auto* r = dynamic_cast<RopeLine*>(e.get()); r && !r->removed) rope = r;
+    check(w.getBlock(-13, Y, 5) == B("grapple_anchor") && rope && rope->len() > 4.f && w.getBlock(-13, Y - 5, 5) != B("rope"),
+          strFormat("  ...and its rope drops free from it, down to the ground (%.1f blocks)", rope ? rope->len() : 0.f));
+    if (rope) {
+      // jump into it: you hold it; the movement keys swing you; hold jump and you climb; use and you let go, flying on
+      const vec3 top = rope->pos;
+      auto tick = [&](PlayerInput in, int n) { for (int i = 0; i < n; i++) { ropeTick(*L, *P, 1 / 60.f); P->move(w, in, 1 / 60.f, MoveOpts{}); } };
+      P->pos = vec3(top.x + 0.2f, top.y - 5.5f, top.z); P->vel = vec3(0, 1, 0); P->onGround = false; P->ropeHold.reset();
+      tick(PlayerInput{}, 1);
+      check((bool)P->ropeHold && P->ropeHold->rope == rope->id, "jump into the hook's rope and you hold it");
+      const float len0 = P->ropeHold ? P->ropeHold->len : 0;
+      P->yaw = 0; PlayerInput fw; fw.mz = -1;   // (pumping toward -z)
+      float far = 0;
+      for (int i = 0; i < 240; i++) { tick(fw, 1); far = std::max(far, std::fabs(P->pos.z - top.z)); }
+      const float off = glm::distance(top, P->pos + vec3(0, ROPE_HANDS, 0));
+      check(far > 2.f && off <= (P->ropeHold ? P->ropeHold->len : 0) + 0.05f, strFormat("  ...the movement keys swing you out under it, held by it (%.2f out at the most; %.2f from its top)", far, off));
+      PlayerInput up; up.jump = true; tick(up, 30);
+      check(P->ropeHold && P->ropeHold->len < len0 - 0.5f, "  ...hold jump and you climb it");
+      PlayerInput none; tick(none, 20);
+      const float vz = std::fabs(P->vel.z) + std::fabs(P->vel.x);
+      P->held().clear();
+      ropeLetGo(*P);
+      check(!P->ropeHold && vz > 0.f, strFormat("  ...let go and you fly on as you swung (%.1f a second across)", vz));
+      tick(none, 10);
+      check(!P->ropeHold, "  ...and aren't caught by it again at once");
+    }
     P->held().clear();
-    use("", ivec3(-13, Y - 5, 5), FACE_PX);
-    check(w.getBlock(-13, Y, 5) == AIR && w.getBlock(-13, Y - 5, 5) == AIR && countItem(*P, "grappling_hook") == 1, "use its rope to take it back");
+    P->ropeHold.reset();
+    use("", ivec3(-13, Y, 5), FACE_PX);
+    bool gone = true; for (auto& e : L->entities()) if (auto* r = dynamic_cast<RopeLine*>(e.get()); r && !r->removed) gone = false;
+    check(w.getBlock(-13, Y, 5) == AIR && gone && countItem(*P, "grappling_hook") == 1, "use the hook to take it back, rope and all");
+    {   // an animal picked up and set down is the same animal: its coat, colour, size and age as they were
+      int changed = 0, tried = 0; std::string what;
+      for (const char* type : {"pig", "cow", "sheep", "chicken", "rabbit", "deer", "goat"}) for (int k = 0; k < 12; k++) {
+        Creature* c = spawnCreature(*L, P->realm, type, P->pos + vec3(1.5f, 0, 0));
+        if (!c) continue;
+        if (k % 3 == 1) c->makeBaby();
+        const std::string v0 = c->variant, col0 = c->color; const bool baby0 = c->baby; const int size0 = c->size;
+        P->carrying = nullptr;
+        std::string why;
+        if (!pickUpCreature(*L, *P, *c, &why)) { P->carrying = nullptr; c->removed = true; continue; }
+        Creature* d = setDownCarriedCreature(*L, *P, P->pos + vec3(1.5f, 0, 0), 0);
+        tried++;
+        if (!d || d->variant != v0 || d->color != col0 || d->baby != baby0 || d->size != size0) {
+          changed++; if (what.size() < 200) what += strFormat(" %s %s->%s %s->%s;", type, v0.c_str(), d ? d->variant.c_str() : "?", col0.c_str(), d ? d->color.c_str() : "?");
+        }
+        if (d) d->removed = true;
+      }
+      check(tried > 20 && changed == 0, strFormat("an animal picked up and set down keeps its coat, colour, size and age (%d of %d changed:%s)", changed, tried, what.c_str()));
+    }
     // the sleeping bag
     w.setBlock(20, Y + 1, 20, B("sleeping_bag"), 0);
     L->info.time = DAY_LEN * 0.7;
@@ -940,12 +1008,14 @@ int main(int argc, char** argv) {
     wc.setBlockEntity(ch.x, ch.y, ch.z, json{{"type", "chest"}, {"items", empty}});
     wc.setBlockEntity(far.x, far.y, far.z, json{{"type", "chest"}, {"items", farItems}});
     InvSession D(*P, &wc, o, false);
-    check(canCraft(D.bags(), reg().recipes[ri]), "the far half of a double chest counts too");
-    D.bookPick(ri, false, true);
-    int fromFar = 0; for (auto& g : D.grid) if (g.id == "planks") fromFar += g.n;
-    int farLeft = 0; for (auto& it : (*wc.blockEntity(far.x, far.y, far.z))["items"]) if (!it.is_null()) farLeft += ItemStack::fromJson(it).n;
-    int nearLeft = 0; for (auto& it : (*wc.blockEntity(ch.x, ch.y, ch.z))["items"]) if (!it.is_null()) nearLeft += ItemStack::fromJson(it).n;
-    check(fromFar == 4 && farLeft == 4 && nearLeft == 0, "picking it takes the planks from the far half (" + std::to_string(fromFar) + " laid, " + std::to_string(farLeft) + " left)");
+    if (DOUBLE_CHESTS) {
+      check(canCraft(D.bags(), reg().recipes[ri]), "the far half of a double chest counts too");
+      D.bookPick(ri, false, true);
+      int fromFar = 0; for (auto& g : D.grid) if (g.id == "planks") fromFar += g.n;
+      int farLeft = 0; for (auto& it : (*wc.blockEntity(far.x, far.y, far.z))["items"]) if (!it.is_null()) farLeft += ItemStack::fromJson(it).n;
+      int nearLeft = 0; for (auto& it : (*wc.blockEntity(ch.x, ch.y, ch.z))["items"]) if (!it.is_null()) nearLeft += ItemStack::fromJson(it).n;
+      check(fromFar == 4 && farLeft == 4 && nearLeft == 0, "picking it takes the planks from the far half (" + std::to_string(fromFar) + " laid, " + std::to_string(farLeft) + " left)");
+    } else check(!canCraft(D.bags(), reg().recipes[ri]), "a chest beside the one by the table is a chest of its own, not counted (large chests are off: sim/chest_work.h)");
     for (auto& g : D.grid) g.clear();
     wc.setBlock(far.x, far.y, far.z, AIR);
     wc.setBlock(ch.x, ch.y, ch.z, AIR); wc.setBlock(tb.x, tb.y, tb.z, AIR);

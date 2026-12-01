@@ -21,6 +21,7 @@
 //    a film grade and vignette, then bloom, then sun rays and sharpening. These run after the hand.
 //    The pack's #version 120 GLSL is brought up to 330 core here (texture2D, varying, gl_FragData, gl_TexCoord, ftransform...).
 #include "client/session.h"
+#include "render/item_layers.h"
 #include "client/app.h"
 #include "render/gl.h"
 #include "render/pack_geom.h"
@@ -400,6 +401,18 @@ vec3 dqWave(float sway, vec3 world) {
   float t = uTime;
   vec2 w = world.xz;
   float gust = 0.6 + 0.4 * sin(t * 0.35 + w.x * 0.02 + w.y * 0.015);
+  if (sway > 95.5) {
+    // a sculk sensor's tendril (render/mesh_shapes.cpp): listening, a slow searching sway of its own, wind or none (in the
+    // deep dark there is none), the tip the most; each sensor its own time
+    // (112 and over: it has just heard something: its tendrils flick, quick and wide)
+    bool heard = sway > 111.5;
+    float k = (sway - (heard ? 112.0 : 96.0)) / 15.0;
+    float ph = floor(world.x) * 1.9 + floor(world.z) * 2.7 + floor(world.y) * 0.6;
+    float f = heard ? 4.2 : 1.0, a = heard ? 2.2 : 1.0;
+    o.x += (sin(t * 1.3 * f + ph) + 0.35 * sin(t * 3.7 * f + ph * 1.7)) * 0.045 * k * a;
+    o.z += (cos(t * 1.1 * f + ph * 0.8) + 0.3 * sin(t * 2.9 * f - ph)) * 0.04 * k * a;
+    return o;
+  }
   if (sway > 79.5) {
     float k = (sway - 80.0) / 15.0;
     o.x += (sin(t * 2.3 + w.x * 0.9 + w.y * 0.4) + 0.5 * sin(t * 4.1 + w.x * 2.3 - w.y * 1.7)) * 0.05 * uWind * gust * k;
@@ -545,7 +558,7 @@ void main() {
   }
 #ifndef DQ_TRANSLUCENT
   vec3 wo = dqWave(sw, world);
-  if (sw > 79.5) {
+  if (sw > 79.5 && sw < 95.5) {
     float fade = smoothstep(uGrassFade.x, uGrassFade.y, length(rel));
     wo *= 1.0 - fade;
     rel.y -= (fract(world.y) + 0.04) * fade;
@@ -692,6 +705,7 @@ void main() {
   vec4 world = dqEntModel * vec4(dqEntPos, 1.0);
   dqGbRel = world.xyz - uEyeRel;
   int fn = int(dqEntNA & 7u);
+  bool dqSkin = fn == 6;   // a plane painted from the model's picture: its colour bytes are a place in it (assets/voxel.h)
   if (fn > 5) fn = 2;
   const vec3 NRM[6] = vec3[6](vec3(1.0, 0.0, 0.0), vec3(-1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), vec3(0.0, -1.0, 0.0), vec3(0.0, 0.0, 1.0), vec3(0.0, 0.0, -1.0));
   vec3 n = normalize(mat3(dqEntModel) * NRM[fn]);
@@ -699,12 +713,18 @@ void main() {
   vec3 T = abs(n.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), n));
   dqGbTangent = vec4(T, 1.0);
   dqGbUV = vec2(0.5);
-  dqGbMid = vec2(0.5);
+  vec3 dqOwn = dqEntCol.rgb;
+  if (dqSkin) {
+    ivec3 b = ivec3(dqEntCol.rgb * 255.0 + 0.5);
+    dqGbUV = vec2(float(b.r + (b.g & 15) * 256), float((b.g >> 4) + b.b * 16)) / 32.0 / vec2(64.0, 128.0);
+    dqOwn = vec3(1.0);
+  }
+  dqGbMid = dqGbUV;
   float sky = clamp(dqEntLight.x, 0.0, 1.0);
   float block = clamp(dqEntLight.y, 0.0, 1.0);
   if (dqEntCol.a < 0.999) { sky = 1.0; block = 1.0; }
   dqGbLM = vec4(block * 240.0, sky * 240.0, 0.0, 1.0);
-  vec3 tint = mix(dqEntCol.rgb, dqEntTint.rgb, clamp(dqEntTint.a, 0.0, 1.0));
+  vec3 tint = mix(dqOwn, dqEntTint.rgb, clamp(dqEntTint.a, 0.0, 1.0));
   dqGbColor = vec4(tint, 1.0);
   dqFrontColor = dqGbColor;
   dqTC[0] = vec4(dqGbUV, 0.0, 1.0);
@@ -2787,9 +2807,11 @@ private:
         DQ_LOG("shader pack: held light %d (id %d) off %d (id %d)", heldLv, heldId, heldLv2, heldId2);
       }
     }
+    int entAlbedoUnit = -1;   // where a voxel model's own picture goes (a character's skin), -1: this program samples none
     auto bindUniforms = [&](PackPass& P, bool geomDraw, bool flatAlbedo) -> bool {
       glUseProgram(P.prog);
       int unit = 0;
+      entAlbedoUnit = -1;
       bool fed = false;
       auto bindTex = [&](GLint loc, GLenum target, GLuint tex) {
         if (unit >= 31 || !tex) return;
@@ -2814,6 +2836,7 @@ private:
           if (geomDraw && (n == "tex" || n == "texture" || n == "gtexture")) {
             // Voxel models have no atlas UV. A white texel times gl_Color is the voxel's own colour.
             GLuint albedo = flatAlbedo && whiteTex ? whiteTex : (s.worldRenderer.blockAtlas() ? s.worldRenderer.blockAtlas() : blackTex);
+            if (flatAlbedo && whiteTex) entAlbedoUnit = unit;
             bindTex(loc, GL_TEXTURE_2D, albedo);
             continue;
           }
@@ -3034,6 +3057,7 @@ private:
             if (locL >= 0) glUniform2f(locL, d.sky, d.block);
             if (locT >= 0) glUniform4fv(locT, 1, &d.tint.x);
             if (d.mirrored) glFrontFace(GL_CW);
+            if (entAlbedoUnit >= 0) { glActiveTexture(GL_TEXTURE0 + entAlbedoUnit); glBindTexture(GL_TEXTURE_2D, d.tex ? d.tex : whiteTex); }
             d.mesh->draw();
             if (d.mirrored) glFrontFace(GL_CCW);
             shadowEnts++;
@@ -3114,6 +3138,7 @@ private:
               if (locL >= 0) glUniform2f(locL, d.sky, d.block);
               if (locT >= 0) glUniform4fv(locT, 1, &d.tint.x);
               if (d.mirrored) glFrontFace(GL_CW);
+              if (entAlbedoUnit >= 0) { glActiveTexture(GL_TEXTURE0 + entAlbedoUnit); glBindTexture(GL_TEXTURE_2D, d.tex ? d.tex : whiteTex); }
               d.mesh->draw();
               if (d.mirrored) glFrontFace(GL_CCW);
               drew++;
@@ -3183,6 +3208,7 @@ private:
                 if (locL >= 0) glUniform2f(locL, d.sky, d.block);
                 if (locT >= 0) glUniform4fv(locT, 1, &d.tint.x);
                 if (d.mirrored) glFrontFace(GL_CW);
+                if (entAlbedoUnit >= 0) { glActiveTexture(GL_TEXTURE0 + entAlbedoUnit); glBindTexture(GL_TEXTURE_2D, d.tex ? d.tex : whiteTex); }
                 d.mesh->draw();
                 if (d.mirrored) glFrontFace(GL_CCW);
                 drew++;
@@ -3342,6 +3368,7 @@ private:
         if (locL >= 0) glUniform2f(locL, d.sky, d.block);
         if (locT >= 0) glUniform4fv(locT, 1, &d.tint.x);
         if (d.mirrored) glFrontFace(GL_CW);
+        if (entAlbedoUnit >= 0) { glActiveTexture(GL_TEXTURE0 + entAlbedoUnit); glBindTexture(GL_TEXTURE_2D, d.tex ? d.tex : whiteTex); }
         d.mesh->draw();
         if (d.mirrored) glFrontFace(GL_CCW);
         drew++;
@@ -3522,6 +3549,19 @@ private:
     post->set("uSharpK", SHARP[level]); post->set("uGradeK", level >= 1 ? 1.f : 0.f); post->set("uVignetteK", level >= 1 ? 0.22f : 0.f);
     post->set("uExpOn", eyes ? 1.f : 0.f);
     post->set("uWarp", f.eyeFluid == 1 ? 1.f : f.eyeFluid == 2 ? 0.7f : 0.f); post->set("uTime", (float)std::fmod(f.time, 3600.0));
+    {   // the open book in the hands: paper in front of your eyes, not the sky behind it. The bloom, the sun rays and the
+        // flare are light in the eye from the bright world; none of it is drawn over the book (its outline, a little past
+        // the paper for the cover). The grade and the exposure still run over everything alike.
+      vec4 ab(0), cd(0); float on = 0;
+      if (HeldItemLayer::bookOn && !s.split() && s.app.width > 0 && s.app.height > 0) {
+        vec2 q[4], mid(0);
+        for (int k = 0; k < 4; k++) { q[k] = vec2(HeldItemLayer::bookQuad[k].x / s.app.width, 1.f - HeldItemLayer::bookQuad[k].y / s.app.height); mid += q[k] * 0.25f; }
+        for (vec2& v : q) v = mid + (v - mid) * 1.07f;
+        ab = vec4(q[0], q[1]); cd = vec4(q[2], q[3]); on = 1;
+      }
+      HeldItemLayer::bookOn = false;   // (the hand view says so again next frame)
+      post->set("uBookOn", on); post->set("uBookAB", ab); post->set("uBookCD", cd);
+    }
     tri();
     glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, 0); glActiveTexture(GL_TEXTURE0);
     (void)s;

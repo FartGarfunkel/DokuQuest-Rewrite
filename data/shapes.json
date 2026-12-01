@@ -76,74 +76,419 @@
   "campfire": [
    {
     "b": [
-     1,
-     0,
+     5,
      0,
      5,
-     4,
-     16
-    ],
-    "side": "campfire_log",
-    "end": "campfire_log",
-    "fit": true,
-    "z": "campfire_log_end",
-    "grain": "z"
-   },
-   {
-    "b": [
      11,
-     0,
-     0,
-     15,
-     4,
-     16
+     0.7,
+     11
     ],
-    "side": "campfire_log",
-    "end": "campfire_log",
-    "fit": true,
-    "z": "campfire_log_end",
-    "grain": "z"
+    "side": "campfire_embers",
+    "nocol": true
    },
    {
     "b": [
+     7.0,
+     -2.441,
+     11.591,
+     9.0,
+     9.359,
+     13.591
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log_end",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -28,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 30
+     }
+    }
+   },
+   {
+    "b": [
+     7.0,
+     -2.441,
+     11.591,
+     9.0,
+     9.359,
+     13.591
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log_end",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -28,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 150
+     }
+    }
+   },
+   {
+    "b": [
+     7.0,
+     -2.441,
+     11.591,
+     9.0,
+     9.359,
+     13.591
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log_end",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -28,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 270
+     }
+    }
+   },
+   {
+    "b": [
+     7.4,
+     -1.708,
+     11.237,
+     8.6,
+     8.292,
+     12.437
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 90
+     }
+    }
+   },
+   {
+    "b": [
+     7.4,
+     -1.708,
+     11.237,
+     8.6,
+     8.292,
+     12.437
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 210
+     }
+    }
+   },
+   {
+    "b": [
+     7.4,
+     -1.708,
+     11.237,
+     8.6,
+     8.292,
+     12.437
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 330
+     }
+    }
+   },
+   {
+    "b": [
+     0.6,
      0,
+     7.4,
+     1.7999999999999998,
+     14.2,
+     8.6
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true
+   },
+   {
+    "b": [
+     0.7,
+     13.4,
+     7.5,
+     1.7,
+     16,
+     8.5
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": 24,
+     "origin": [
+      1.2,
+      13.4,
+      8
+     ]
+    }
+   },
+   {
+    "b": [
+     0.7,
+     13.4,
+     7.5,
+     1.7,
+     16,
+     8.5
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      1.2,
+      13.4,
+      8
+     ]
+    }
+   },
+   {
+    "b": [
+     14.200000000000001,
+     0,
+     7.4,
+     15.4,
+     14.2,
+     8.6
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true
+   },
+   {
+    "b": [
+     14.3,
+     13.4,
+     7.5,
+     15.3,
+     16,
+     8.5
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": 24,
+     "origin": [
+      14.8,
+      13.4,
+      8
+     ]
+    }
+   },
+   {
+    "b": [
+     14.3,
+     13.4,
+     7.5,
+     15.3,
+     16,
+     8.5
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      14.8,
+      13.4,
+      8
+     ]
+    }
+   },
+   {
+    "b": [
+     0.4,
+     14.2,
+     7.55,
+     15.6,
+     15.1,
+     8.45
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true
+   },
+   {
+    "b": [
+     5.8,
+     0,
+     0.0,
+     10.2,
      3,
+     2.8
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     13.2,
+     0,
+     5.8,
+     16.0,
+     3.5,
+     10.2
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     5.8,
+     0,
+     13.2,
+     10.2,
+     2.5,
+     16.0
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     0.0,
+     0,
+     5.8,
+     2.8,
+     3,
+     10.2
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     1.0,
+     0,
+     1.0,
+     4.2,
+     2.5,
+     4.2
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     11.8,
+     0,
+     1.0,
+     15.0,
+     3,
+     4.2
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     11.8,
+     0,
+     11.8,
+     15.0,
+     2.5,
+     15.0
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     1.0,
+     0,
+     11.8,
+     4.2,
+     3.5,
+     15.0
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
      1,
-     16,
-     7,
-     5
-    ],
-    "side": "campfire_log",
-    "end": "campfire_log",
-    "fit": true,
-    "x": "campfire_log_end",
-    "grain": "x"
-   },
-   {
-    "b": [
      0,
-     3,
-     11,
-     16,
+     1,
+     15,
      7,
      15
     ],
-    "side": "campfire_log",
-    "end": "campfire_log",
-    "fit": true,
-    "x": "campfire_log_end",
-    "grain": "x"
+    "side": "cobblestone",
+    "only": 0
    },
    {
     "b": [
-     5,
+     0.5,
      0,
-     3,
-     11,
-     1,
-     13
+     0.5,
+     15.5,
+     16,
+     15.5
     ],
-    "side": "campfire_embers"
+    "side": "cobblestone",
+    "only": 0,
+    "nocol": true
    }
   ],
   "chain": [
@@ -485,74 +830,419 @@
   "soul_campfire": [
    {
     "b": [
-     1,
-     0,
+     5,
      0,
      5,
-     4,
-     16
-    ],
-    "side": "campfire_log",
-    "end": "campfire_log",
-    "fit": true,
-    "z": "campfire_log_end",
-    "grain": "z"
-   },
-   {
-    "b": [
      11,
-     0,
-     0,
-     15,
-     4,
-     16
+     0.7,
+     11
     ],
-    "side": "campfire_log",
-    "end": "campfire_log",
-    "fit": true,
-    "z": "campfire_log_end",
-    "grain": "z"
+    "side": "campfire_embers",
+    "nocol": true
    },
    {
     "b": [
+     7.0,
+     -2.441,
+     11.591,
+     9.0,
+     9.359,
+     13.591
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log_end",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -28,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 30
+     }
+    }
+   },
+   {
+    "b": [
+     7.0,
+     -2.441,
+     11.591,
+     9.0,
+     9.359,
+     13.591
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log_end",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -28,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 150
+     }
+    }
+   },
+   {
+    "b": [
+     7.0,
+     -2.441,
+     11.591,
+     9.0,
+     9.359,
+     13.591
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log_end",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -28,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 270
+     }
+    }
+   },
+   {
+    "b": [
+     7.4,
+     -1.708,
+     11.237,
+     8.6,
+     8.292,
+     12.437
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 90
+     }
+    }
+   },
+   {
+    "b": [
+     7.4,
+     -1.708,
+     11.237,
+     8.6,
+     8.292,
+     12.437
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 210
+     }
+    }
+   },
+   {
+    "b": [
+     7.4,
+     -1.708,
+     11.237,
+     8.6,
+     8.292,
+     12.437
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 330
+     }
+    }
+   },
+   {
+    "b": [
+     0.6,
      0,
+     7.4,
+     1.7999999999999998,
+     14.2,
+     8.6
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true
+   },
+   {
+    "b": [
+     0.7,
+     13.4,
+     7.5,
+     1.7,
+     16,
+     8.5
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": 24,
+     "origin": [
+      1.2,
+      13.4,
+      8
+     ]
+    }
+   },
+   {
+    "b": [
+     0.7,
+     13.4,
+     7.5,
+     1.7,
+     16,
+     8.5
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      1.2,
+      13.4,
+      8
+     ]
+    }
+   },
+   {
+    "b": [
+     14.200000000000001,
+     0,
+     7.4,
+     15.4,
+     14.2,
+     8.6
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true
+   },
+   {
+    "b": [
+     14.3,
+     13.4,
+     7.5,
+     15.3,
+     16,
+     8.5
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": 24,
+     "origin": [
+      14.8,
+      13.4,
+      8
+     ]
+    }
+   },
+   {
+    "b": [
+     14.3,
+     13.4,
+     7.5,
+     15.3,
+     16,
+     8.5
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      14.8,
+      13.4,
+      8
+     ]
+    }
+   },
+   {
+    "b": [
+     0.4,
+     14.2,
+     7.55,
+     15.6,
+     15.1,
+     8.45
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true
+   },
+   {
+    "b": [
+     5.8,
+     0,
+     0.0,
+     10.2,
      3,
+     2.8
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     13.2,
+     0,
+     5.8,
+     16.0,
+     3.5,
+     10.2
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     5.8,
+     0,
+     13.2,
+     10.2,
+     2.5,
+     16.0
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     0.0,
+     0,
+     5.8,
+     2.8,
+     3,
+     10.2
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     1.0,
+     0,
+     1.0,
+     4.2,
+     2.5,
+     4.2
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     11.8,
+     0,
+     1.0,
+     15.0,
+     3,
+     4.2
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     11.8,
+     0,
+     11.8,
+     15.0,
+     2.5,
+     15.0
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     1.0,
+     0,
+     11.8,
+     4.2,
+     3.5,
+     15.0
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
      1,
-     16,
-     7,
-     5
-    ],
-    "side": "campfire_log",
-    "end": "campfire_log",
-    "fit": true,
-    "x": "campfire_log_end",
-    "grain": "x"
-   },
-   {
-    "b": [
      0,
-     3,
-     11,
-     16,
+     1,
+     15,
      7,
      15
     ],
-    "side": "campfire_log",
-    "end": "campfire_log",
-    "fit": true,
-    "x": "campfire_log_end",
-    "grain": "x"
+    "side": "cobblestone",
+    "only": 0
    },
    {
     "b": [
-     5,
+     0.5,
      0,
-     3,
-     11,
-     1,
-     13
+     0.5,
+     15.5,
+     16,
+     15.5
     ],
-    "side": "campfire_embers"
+    "side": "cobblestone",
+    "only": 0,
+    "nocol": true
    }
   ],
   "grave": [
@@ -1393,8 +2083,8 @@
      2,
      6
     ],
-    "side": "pebbles",
-    "end": "pebbles"
+    "side": "stone",
+    "end": "stone"
    },
    {
     "b": [
@@ -1405,8 +2095,8 @@
      3,
      6
     ],
-    "side": "pebbles",
-    "end": "pebbles"
+    "side": "cobblestone",
+    "end": "cobblestone"
    },
    {
     "b": [
@@ -1417,8 +2107,8 @@
      2,
      12
     ],
-    "side": "pebbles",
-    "end": "pebbles"
+    "side": "stone",
+    "end": "stone"
    },
    {
     "b": [
@@ -1429,8 +2119,8 @@
      1.5,
      13
     ],
-    "side": "pebbles",
-    "end": "pebbles"
+    "side": "andesite",
+    "end": "andesite"
    }
   ],
   "oak_chair": [
@@ -12288,62 +12978,407 @@
   "campfire_out": [
    {
     "b": [
-     1,
-     0,
-     0,
-     5,
-     4,
-     16
+     7.0,
+     -2.441,
+     11.591,
+     9.0,
+     9.359,
+     13.591
     ],
     "side": "campfire_log",
-    "end": "campfire_log_end"
+    "end": "campfire_log_end",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -28,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 30
+     }
+    }
    },
    {
     "b": [
-     11,
+     7.0,
+     -2.441,
+     11.591,
+     9.0,
+     9.359,
+     13.591
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log_end",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -28,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 150
+     }
+    }
+   },
+   {
+    "b": [
+     7.0,
+     -2.441,
+     11.591,
+     9.0,
+     9.359,
+     13.591
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log_end",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -28,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 270
+     }
+    }
+   },
+   {
+    "b": [
+     7.4,
+     -1.708,
+     11.237,
+     8.6,
+     8.292,
+     12.437
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 90
+     }
+    }
+   },
+   {
+    "b": [
+     7.4,
+     -1.708,
+     11.237,
+     8.6,
+     8.292,
+     12.437
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 210
+     }
+    }
+   },
+   {
+    "b": [
+     7.4,
+     -1.708,
+     11.237,
+     8.6,
+     8.292,
+     12.437
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 330
+     }
+    }
+   },
+   {
+    "b": [
+     0.6,
      0,
+     7.4,
+     1.7999999999999998,
+     14.2,
+     8.6
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true
+   },
+   {
+    "b": [
+     0.7,
+     13.4,
+     7.5,
+     1.7,
+     16,
+     8.5
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": 24,
+     "origin": [
+      1.2,
+      13.4,
+      8
+     ]
+    }
+   },
+   {
+    "b": [
+     0.7,
+     13.4,
+     7.5,
+     1.7,
+     16,
+     8.5
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      1.2,
+      13.4,
+      8
+     ]
+    }
+   },
+   {
+    "b": [
+     14.200000000000001,
      0,
+     7.4,
+     15.4,
+     14.2,
+     8.6
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true
+   },
+   {
+    "b": [
+     14.3,
+     13.4,
+     7.5,
+     15.3,
+     16,
+     8.5
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": 24,
+     "origin": [
+      14.8,
+      13.4,
+      8
+     ]
+    }
+   },
+   {
+    "b": [
+     14.3,
+     13.4,
+     7.5,
+     15.3,
+     16,
+     8.5
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      14.8,
+      13.4,
+      8
+     ]
+    }
+   },
+   {
+    "b": [
+     0.4,
+     14.2,
+     7.55,
+     15.6,
+     15.1,
+     8.45
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true
+   },
+   {
+    "b": [
+     5.8,
+     0,
+     0.0,
+     10.2,
+     3,
+     2.8
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     13.2,
+     0,
+     5.8,
+     16.0,
+     3.5,
+     10.2
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     5.8,
+     0,
+     13.2,
+     10.2,
+     2.5,
+     16.0
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     0.0,
+     0,
+     5.8,
+     2.8,
+     3,
+     10.2
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     1.0,
+     0,
+     1.0,
+     4.2,
+     2.5,
+     4.2
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     11.8,
+     0,
+     1.0,
+     15.0,
+     3,
+     4.2
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     11.8,
+     0,
+     11.8,
+     15.0,
+     2.5,
+     15.0
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     1.0,
+     0,
+     11.8,
+     4.2,
+     3.5,
+     15.0
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     1,
+     0,
+     1,
      15,
-     4,
-     16
-    ],
-    "side": "campfire_log",
-    "end": "campfire_log_end"
-   },
-   {
-    "b": [
-     0,
-     3,
-     1,
-     16,
-     7,
-     5
-    ],
-    "side": "campfire_log",
-    "end": "campfire_log_end"
-   },
-   {
-    "b": [
-     0,
-     3,
-     11,
-     16,
      7,
      15
     ],
-    "side": "campfire_log",
-    "end": "campfire_log_end"
+    "side": "cobblestone",
+    "only": 0
    },
    {
     "b": [
-     5,
+     0.5,
      0,
-     3,
-     11,
-     1,
-     13
+     0.5,
+     15.5,
+     16,
+     15.5
     ],
-    "side": "campfire_ash"
+    "side": "cobblestone",
+    "only": 0,
+    "nocol": true
    }
   ],
   "rope": [
@@ -17344,6 +18379,753 @@
     "side": "fire",
     "end": "fire",
     "nocol": true
+   }
+  ],
+  "crafting_table": [
+   {
+    "b": [
+     0,
+     13,
+     0,
+     16,
+     15.5,
+     16
+    ],
+    "side": "dark_oak_planks",
+    "end": "dark_oak_planks"
+   },
+   {
+    "b": [
+     0,
+     15.5,
+     0,
+     16,
+     16,
+     16
+    ],
+    "side": "dark_oak_planks",
+    "end": "table_top"
+   },
+   {
+    "b": [
+     1.5,
+     11,
+     1.5,
+     14.5,
+     13,
+     2.5
+    ],
+    "side": "dark_oak_planks",
+    "end": "dark_oak_planks"
+   },
+   {
+    "b": [
+     1.5,
+     11,
+     13.5,
+     14.5,
+     13,
+     14.5
+    ],
+    "side": "dark_oak_planks",
+    "end": "dark_oak_planks"
+   },
+   {
+    "b": [
+     1.5,
+     11,
+     2.5,
+     2.5,
+     13,
+     13.5
+    ],
+    "side": "dark_oak_planks",
+    "end": "dark_oak_planks"
+   },
+   {
+    "b": [
+     13.5,
+     11,
+     2.5,
+     14.5,
+     13,
+     13.5
+    ],
+    "side": "dark_oak_planks",
+    "end": "dark_oak_planks"
+   },
+   {
+    "b": [
+     1,
+     0,
+     1,
+     3,
+     13,
+     3
+    ],
+    "side": "log_side",
+    "end": "log_side"
+   },
+   {
+    "b": [
+     13,
+     0,
+     1,
+     15,
+     13,
+     3
+    ],
+    "side": "log_side",
+    "end": "log_side"
+   },
+   {
+    "b": [
+     1,
+     0,
+     13,
+     3,
+     13,
+     15
+    ],
+    "side": "log_side",
+    "end": "log_side"
+   },
+   {
+    "b": [
+     13,
+     0,
+     13,
+     15,
+     13,
+     15
+    ],
+    "side": "log_side",
+    "end": "log_side"
+   },
+   {
+    "b": [
+     3,
+     3,
+     1.5,
+     13,
+     4,
+     2.5
+    ],
+    "side": "dark_oak_planks",
+    "end": "dark_oak_planks"
+   },
+   {
+    "b": [
+     3,
+     3,
+     13.5,
+     13,
+     4,
+     14.5
+    ],
+    "side": "dark_oak_planks",
+    "end": "dark_oak_planks"
+   }
+  ],
+  "cooking_grill": [
+   {
+    "b": [
+     0.5,
+     0,
+     0.5,
+     15.5,
+     6,
+     2.5
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     0.5,
+     0,
+     13.5,
+     15.5,
+     6,
+     15.5
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     0.5,
+     0,
+     2.5,
+     2.5,
+     6,
+     13.5
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     13.5,
+     0,
+     2.5,
+     15.5,
+     6,
+     13.5
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     4,
+     0,
+     5,
+     12,
+     2.5,
+     7.5
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "x": "campfire_log_end",
+    "grain": "x"
+   },
+   {
+    "b": [
+     4,
+     0,
+     8.5,
+     12,
+     2.5,
+     11
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "x": "campfire_log_end",
+    "grain": "x"
+   },
+   {
+    "b": [
+     3,
+     0,
+     3,
+     13,
+     0.5,
+     13
+    ],
+    "side": "campfire_embers"
+   },
+   {
+    "b": [
+     1,
+     6,
+     1,
+     15,
+     7,
+     15
+    ],
+    "side": "iron_bars",
+    "end": "iron_bars"
+   }
+  ],
+  "soul_campfire_out": [
+   {
+    "b": [
+     7.0,
+     -2.441,
+     11.591,
+     9.0,
+     9.359,
+     13.591
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log_end",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -28,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 30
+     }
+    }
+   },
+   {
+    "b": [
+     7.0,
+     -2.441,
+     11.591,
+     9.0,
+     9.359,
+     13.591
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log_end",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -28,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 150
+     }
+    }
+   },
+   {
+    "b": [
+     7.0,
+     -2.441,
+     11.591,
+     9.0,
+     9.359,
+     13.591
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log_end",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -28,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 270
+     }
+    }
+   },
+   {
+    "b": [
+     7.4,
+     -1.708,
+     11.237,
+     8.6,
+     8.292,
+     12.437
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 90
+     }
+    }
+   },
+   {
+    "b": [
+     7.4,
+     -1.708,
+     11.237,
+     8.6,
+     8.292,
+     12.437
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 210
+     }
+    }
+   },
+   {
+    "b": [
+     7.4,
+     -1.708,
+     11.237,
+     8.6,
+     8.292,
+     12.437
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      8,
+      0,
+      8
+     ],
+     "then": {
+      "axis": "y",
+      "angle": 330
+     }
+    }
+   },
+   {
+    "b": [
+     0.6,
+     0,
+     7.4,
+     1.7999999999999998,
+     14.2,
+     8.6
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true
+   },
+   {
+    "b": [
+     0.7,
+     13.4,
+     7.5,
+     1.7,
+     16,
+     8.5
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": 24,
+     "origin": [
+      1.2,
+      13.4,
+      8
+     ]
+    }
+   },
+   {
+    "b": [
+     0.7,
+     13.4,
+     7.5,
+     1.7,
+     16,
+     8.5
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      1.2,
+      13.4,
+      8
+     ]
+    }
+   },
+   {
+    "b": [
+     14.200000000000001,
+     0,
+     7.4,
+     15.4,
+     14.2,
+     8.6
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true
+   },
+   {
+    "b": [
+     14.3,
+     13.4,
+     7.5,
+     15.3,
+     16,
+     8.5
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": 24,
+     "origin": [
+      14.8,
+      13.4,
+      8
+     ]
+    }
+   },
+   {
+    "b": [
+     14.3,
+     13.4,
+     7.5,
+     15.3,
+     16,
+     8.5
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true,
+    "rot": {
+     "axis": "x",
+     "angle": -24,
+     "origin": [
+      14.8,
+      13.4,
+      8
+     ]
+    }
+   },
+   {
+    "b": [
+     0.4,
+     14.2,
+     7.55,
+     15.6,
+     15.1,
+     8.45
+    ],
+    "side": "stripped_spruce_log",
+    "end": "spruce_log_top",
+    "nocol": true
+   },
+   {
+    "b": [
+     5.8,
+     0,
+     0.0,
+     10.2,
+     3,
+     2.8
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     13.2,
+     0,
+     5.8,
+     16.0,
+     3.5,
+     10.2
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     5.8,
+     0,
+     13.2,
+     10.2,
+     2.5,
+     16.0
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     0.0,
+     0,
+     5.8,
+     2.8,
+     3,
+     10.2
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     1.0,
+     0,
+     1.0,
+     4.2,
+     2.5,
+     4.2
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     11.8,
+     0,
+     1.0,
+     15.0,
+     3,
+     4.2
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     11.8,
+     0,
+     11.8,
+     15.0,
+     2.5,
+     15.0
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     1.0,
+     0,
+     11.8,
+     4.2,
+     3.5,
+     15.0
+    ],
+    "side": "blackstone",
+    "end": "blackstone"
+   },
+   {
+    "b": [
+     1,
+     0,
+     1,
+     15,
+     7,
+     15
+    ],
+    "side": "cobblestone",
+    "only": 0
+   },
+   {
+    "b": [
+     0.5,
+     0,
+     0.5,
+     15.5,
+     16,
+     15.5
+    ],
+    "side": "cobblestone",
+    "only": 0,
+    "nocol": true
+   }
+  ],
+  "cooking_grill_out": [
+   {
+    "b": [
+     0.5,
+     0,
+     0.5,
+     15.5,
+     6,
+     2.5
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     0.5,
+     0,
+     13.5,
+     15.5,
+     6,
+     15.5
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     0.5,
+     0,
+     2.5,
+     2.5,
+     6,
+     13.5
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     13.5,
+     0,
+     2.5,
+     15.5,
+     6,
+     13.5
+    ],
+    "side": "cobblestone",
+    "end": "stone"
+   },
+   {
+    "b": [
+     4,
+     0,
+     5,
+     12,
+     2.5,
+     7.5
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "x": "campfire_log_end",
+    "grain": "x"
+   },
+   {
+    "b": [
+     4,
+     0,
+     8.5,
+     12,
+     2.5,
+     11
+    ],
+    "side": "campfire_log",
+    "end": "campfire_log",
+    "fit": true,
+    "x": "campfire_log_end",
+    "grain": "x"
+   },
+   {
+    "b": [
+     1,
+     6,
+     1,
+     15,
+     7,
+     15
+    ],
+    "side": "iron_bars",
+    "end": "iron_bars"
    }
   ]
  }

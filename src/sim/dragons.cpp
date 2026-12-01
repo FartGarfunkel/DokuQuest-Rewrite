@@ -293,7 +293,7 @@ static json& dragonRec(Level& lv, const std::string& id) { return sub(sub(lv.inf
 
 static bool eggHeat(BlockId id) {
   static std::vector<BlockId> H;
-  if (H.empty()) for (const char* k : {"fire", "soul_fire", "lava", "campfire", "soul_campfire", "magma_block", "lit_furnace", "lit_smoker", "lit_blast_furnace"}) if (BlockId b = B(k)) H.push_back(b);
+  if (H.empty()) for (const char* k : {"fire", "soul_fire", "lava", "campfire", "soul_campfire", "cooking_grill", "magma_block", "lit_furnace", "lit_smoker", "lit_blast_furnace"}) if (BlockId b = B(k)) H.push_back(b);
   return std::find(H.begin(), H.end(), id) != H.end();
 }
 static Player* nearestPlayer(Level& lv, int realm, vec3 at, float maxD) {
@@ -449,6 +449,16 @@ struct PW {
   void set(const std::string& n, float x, float y, float z) { at(n) = vec3(x, y, z); }
   void add(const std::string& n, float x, float y, float z) { at(n) += vec3(x, y, z); }
 };
+// a wing folded on the ground, laid against the flank: the arm down the side from the shoulder (its elbow out a little),
+// the forearm back up along it to the wrist by the shoulder, the fingers back along the top of the flank. The skins lie
+// down the side between them like a cloak: the arm's and forearm's trailing back, the fingers' hanging down, each a hair
+// further out than the one under it.
+void foldWing(PW& P, const std::string& S, float s, float breathe) {
+  static const float FAN[3] = {0.16f, 0.02f, -0.14f};   // the fingers fanned from the top of the flank down
+  P.set("wing" + S, 0, 0, -s * (1.22f + breathe * 0.015f));
+  P.set("wing" + S + "2", -0.1f, s * 0.04f, s * PI);
+  for (int k = 0; k < 3; k++) P.set("wing" + S + "f" + std::to_string(k), 0.1f + 0.04f * k, s * (-PI * 0.5f + FAN[k] - FINGER[k][0]), 0);
+}
 }
 static void animDragon(Creature& m, const RigModel& d, RigAnimOut& R) {
   PW P{d, R};
@@ -509,16 +519,14 @@ static void animDragon(Creature& m, const RigModel& d, RigAnimOut& R) {
     P.add("tail1", -R.pitch * 0.4f + down * 0.04f, std::sin(tw) * 0.08f - m.life.sqRoll * 0.4f, 0);
     P.add("tail2", 0, std::sin(tw - 0.7f) * 0.14f, 0); P.add("tail3", 0, std::sin(tw - 1.4f) * 0.2f, 0);
   } else {
-    // on the ground: four-footed, wings folded in a Z along its sides (arm back, forearm forward, fingers back)
+    // on the ground: four-footed, wings folded against its sides (foldWing)
     float sw = std::sin(ph) * 0.5f * a, lift = std::max(0.f, -std::cos(ph)) * 0.6f * a, lift2 = std::max(0.f, std::cos(ph)) * 0.6f * a;
     P.set("legFR", sw, 0, 0); P.set("legBL", sw, 0, 0); P.set("legFL", -sw, 0, 0); P.set("legBR", -sw, 0, 0);
     P.set("shinFR", -lift, 0, 0); P.set("shinBL", -lift, 0, 0); P.set("shinFL", -lift2, 0, 0); P.set("shinBR", -lift2, 0, 0);
     float breathe = std::sin(t * 1.3f + seed);
     for (int side = 0; side < 2; side++) {
       std::string S = side ? "L" : "R"; float s = side ? -1.f : 1.f;
-      P.set("wing" + S, 0.95f, -s * 1.42f, s * (0.42f + breathe * 0.02f));
-      P.set("wing" + S + "2", 0, 0, s * 2.8f);
-      for (int k = 0; k < 3; k++) P.set("wing" + S + "f" + std::to_string(k), 0, -s * FINGER[k][0] * 0.85f, -s * 2.75f);
+      foldWing(P, S, s, breathe);
     }
     float tw = t * 0.9f + seed;
     P.add("tail1", 0, std::sin(tw) * 0.1f * (1 + a), 0); P.add("tail2", 0, std::sin(tw - 0.6f) * 0.16f, 0); P.add("tail3", 0, std::sin(tw - 1.2f) * 0.22f, 0);
@@ -540,18 +548,17 @@ static void animDragon(Creature& m, const RigModel& d, RigAnimOut& R) {
     if ((hurt == "wingR" || hurt == "wingL") && m.age < m.data.value("wingHurtUntil", 0.0)) {
       const int side = hurt == "wingL" ? 1 : 0;
       const std::string S = side ? "L" : "R"; const float s = side ? -1.f : 1.f;
-      P.set("wing" + S, 0.95f, -s * 1.42f, s * 0.42f);
-      P.set("wing" + S + "2", 0, 0, s * 2.8f);
-      for (int k = 0; k < 3; k++) P.set("wing" + S + "f" + std::to_string(k), 0, -s * FINGER[k][0] * 0.85f, -s * 2.75f);
+      foldWing(P, S, s, 0);
     }
   }
-  // the jaw hangs on the head. A bite brings the head down as the mouth opens; breath still gaps the jaw.
+  // the jaw hangs on the head, shut at rest. A bite brings the head down as the mouth opens; breath gaps it.
   if (m.data.is_object() && m.data.contains("biteT")) {
     const float u = 1.f - std::clamp(m.data.value("biteT", 0.f) / 0.62f, 0.f, 1.f);
     P.set("jaw", -(0.2f + u * 0.85f), 0, 0);
     P.add("head", -0.45f * u, 0, 0);
   } else if (m.breathT > 0 || m.swingT > 0) { P.set("jaw", -0.6f, 0, 0); P.add("head", -0.15f, 0, 0); }
-  else P.set("jaw", -0.04f - std::max(0.f, std::sin(t * 0.6f + seed)) * 0.06f, 0, 0);
+  else if (m.state == "takeoff") P.set("jaw", -0.5f, 0, 0);   // (roaring as it wakes and takes off)
+  else P.set("jaw", 0, 0, 0);   // (shut at rest)
 }
 static void animCrystal(Creature& m, const RigModel& d, RigAnimOut& R) {
   PW P{d, R};

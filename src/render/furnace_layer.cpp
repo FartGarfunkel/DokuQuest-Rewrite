@@ -4,6 +4,7 @@
 // fire, an iron grill across the opening (the hands-on furnace and smoker): what's cooking (the input slot) lies on it, browning
 // as it cooks (food) or glowing as it heats (ore), turning into what it makes; what's done (the output slot) waits at the back.
 #include "client/session.h"
+#include "world/placement.h"
 #include "render/be_scan.h"
 #include "render/particles.h"
 #include "assets/item_models.h"
@@ -58,11 +59,15 @@ public:
       const int fd = w.getMeta(x, y, z) & 3, q = Q[fd];
       Spot sp;
       const float mx = (FM->floorX0 + FM->floorX1) * 0.5f, dz = FURNACE_DEPTH * 0.5f;
-      sp.at = vec3(x, y, z) + turn(vec3(mx, FM->floorY, dz), q) / 16.f;
-      sp.right = (turn(vec3(mx - 1, FM->floorY, dz), q) - turn(vec3(mx, FM->floorY, dz), q));   // (model -x: to the picture's right)
-      sp.in = (turn(vec3(mx, FM->floorY, dz + 1), q) - turn(vec3(mx, FM->floorY, dz), q));
+      const ivec3 cell(x, y, z);
+      const mat3 pturn = mat3(placeMatrixAt(w, cell));   // (where it was set down: as the mesher draws it)
+      sp.at = placeWorld(w, cell, turn(vec3(mx, FM->floorY, dz), q) / 16.f);
+      sp.right = pturn * (turn(vec3(mx - 1, FM->floorY, dz), q) - turn(vec3(mx, FM->floorY, dz), q));   // (model -x: to the picture's right)
+      sp.in = pturn * (turn(vec3(mx, FM->floorY, dz + 1), q) - turn(vec3(mx, FM->floorY, dz), q));
       sp.width = std::max(0.08f, (FM->floorX1 - FM->floorX0) / 16.f - 0.08f);
-      const json& it = e.contains("items") && e["items"].is_array() && e["items"].size() > 1 ? e["items"][1] : json();
+      const bool trom = binfo(id).furnace == "trommel";
+      const json& it = e.contains("items") && e["items"].is_array() && (trom ? e["items"].size() > 4 : e["items"].size() > 1)
+                       ? e["items"][trom ? 4 : 1] : json();
       const ItemStack fuel = ItemStack::fromJson(it);
       sp.fuel = fuel.empty() ? "" : fuel.id; sp.n = fuel.n;
       sp.burning = b.light > 0;
@@ -74,13 +79,23 @@ public:
         const float fy = FM->up ? FM->upFloorY : FM->floorY, ty = FM->up ? FM->upTopY : FM->topY;
         const float x0 = FM->up ? FM->upX0 : FM->floorX0, x1 = FM->up ? FM->upX1 : FM->floorX1;
         sp.rack = true;
-        sp.rackAt = vec3(x, y, z) + turn(vec3((x0 + x1) * 0.5f, fy, FM->up ? 4.5f : 2.5f), q) / 16.f;
+        sp.rackAt = placeWorld(w, cell, turn(vec3((x0 + x1) * 0.5f, fy, FM->up ? 4.5f : 2.5f), q) / 16.f);
         sp.rackW = (x1 - x0) / 16.f; sp.rackH = (ty - fy) / 16.f;
       }
-      const ItemStack in = ItemStack::fromJson(e["items"].is_array() && !e["items"].empty() ? e["items"][0] : json());
-      const ItemStack out = ItemStack::fromJson(e["items"].is_array() && e["items"].size() > 2 ? e["items"][2] : json());
-      if (!in.empty()) { sp.input = in.id; sp.inN = in.n; sp.makes = smeltResult(in.id, binfo(id).furnace); }
-      if (!out.empty()) { sp.output = out.id; sp.outN = out.n; }
+      if (trom) {   // what was set in the hopper, lying in the mouth; the fuel is already the firebox slot
+        sp.rackAt = placeWorld(w, cell, turn(vec3(8.f, 11.15f, 8.f), q) / 16.f);
+        sp.rackW = 0.32f; sp.rackH = 0.2f;
+        if (e.contains("items") && e["items"].is_array()) for (int k = 0; k < 4 && k < (int)e["items"].size(); k++) {
+          const ItemStack s = ItemStack::fromJson(e["items"][k]);
+          if (s.empty()) continue;
+          sp.inN += s.n; if (sp.input.empty()) sp.input = s.id;
+        }
+      } else {
+        const ItemStack in = ItemStack::fromJson(e["items"].is_array() && !e["items"].empty() ? e["items"][0] : json());
+        const ItemStack out = ItemStack::fromJson(e["items"].is_array() && e["items"].size() > 2 ? e["items"][2] : json());
+        if (!in.empty()) { sp.input = in.id; sp.inN = in.n; sp.makes = smeltResult(in.id, binfo(id).furnace); }
+        if (!out.empty()) { sp.output = out.id; sp.outN = out.n; }
+      }
       sp.cook = std::clamp((float)(e.value("cook", 0.0) / SMELT_TIME), 0.f, 1.f);
       if (sp.fuel.empty() && !sp.burning && sp.input.empty() && sp.output.empty()) return;
       const u8 l = w.getLight(x + DX[fd], y, z + DZ[fd]);

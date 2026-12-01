@@ -45,6 +45,7 @@ struct CreatureType {
   bool tamesWith(const std::string& item) const { return std::find(tameFoods.begin(), tameFoods.end(), item) != tameFoods.end(); }
   bool hasTint = false; vec4 tint{0};
   std::vector<std::string> skinGlowParts;      // mobs.json "skinGlow": ["head"] — skin parts drawn unlit (herobrine's white eyes)
+  bool eyeGlow = false;                        // mobs.json "eyeGlow": its skin's white eye pixels drawn unlit (herobrine's, by default)
   struct Drop { std::string id; int lo = 0, hi = 0; float chance = 1; };
   std::vector<Drop> drops;
   struct OnHit { float slow = 0, chill = 0, poison = 0, fire = 0, wither = 0; bool any = false; } onHit;
@@ -122,11 +123,13 @@ public:
   u32 atkTarget = 0;
   std::vector<u32> atkHit;
   bool hitWall = false, hitCeiling = false, wantJump = false, lockMove = false;
+  bool seatedPin = false;   // sat on a seat (a townsfolk at a table, on a bench): held where it's put, not pushed up out of a chair's box
   float flyVy = 0, swimVy = 0, swimPitch = 0; bool hasFlyVy = false;
   float breathT = 0, hoverT = 0;       // dragons (sim/dragons.cpp): breathing / hovering, for the wing beat
   float headYawRel = 0, headPitch = 0;
   u32 lookAt = 0;
   RigLife life;
+  RigLife ownLife;   // the life layer of its own body (sim/creature_rig.h ownRigModel) when an imported one replaced it
   std::vector<mat4> mats;              // last pose (part matrices, model space; empty = none)
 
   // ---- life ----
@@ -150,6 +153,10 @@ public:
   float armourPoints() const;
   // the night crowd
   bool aiming = false, sees = false, yelled = false; float shootT = -1, strafeT = 0, losT = 0, huntT = 0, alertT = 0, quarrelT = 0; int strafe = 1;
+  // set by a ranged attacker's AI each tick it aims: its body turns to face this while its feet go the move's way (strafing,
+  // backing off) — it shoots only once it faces its mark (facingTo). NAN: it faces the way it goes
+  float aimYaw = NAN;
+  bool facingTo(vec3 at, float within = 0.4f) const;
   u32 quarrel = 0, leader = 0, wary = 0; float waryT = 0;
   bool hasShade = false; vec3 shade{0}; float shadeT = 0;
   float fuse = 0; int size = 0;
@@ -172,6 +179,9 @@ public:
   std::string owner, petName; bool tamed = false, saddled = false, stay = false;
   u32 petFoe = 0, riddenBy = 0, jockeyOf = 0, jockeyRider = 0;
   struct RideInput { float fwd = 0, strafe = 0; bool jump = false, sprint = false, descend = false; } rideIn;   // descend: sneak on a flying mount in the air
+  // in a carriage's shafts (data "hitchTo", sim/carriage.cpp): the driver's say, set by the carriage each tick and good
+  // until `until` (this creature's own age): fwd 1 on, below 0 backing, 0 stand; turn the way to turn
+  struct HitchDrive { float fwd = 0, turn = 0, until = -1; bool sprint = false; } hitchIn;
   // bees
   bool hasHive = false, hasFlower = false, pollen = false; ivec3 hive{0}, flower{0}; int beeState = 0, visits = 0, wantVisits = -1; float beeSeekT = 0, workT = 0, beeWanderT = 0;   // 0 seek 1 work 2 home
   // path finding (mobai.cpp)
@@ -240,6 +250,9 @@ public:
   // stable's book, a spell's summon, a mod) is taken in here and the data keys dropped, so there is one place to look
   void adoptDataOwner();
   float riderSeatY() const;   // where a rider sits, over its feet (blocks): "mount" seatY, else its model's seatY, else 0.7 of its height
+  // the same on one of its two bodies (the import's, or its own in the low-poly look): riderSeatY takes the higher, and a
+  // rider is drawn down onto the one it's drawn as (render/char_layer.cpp)
+  float riderSeatYIn(bool ownBody) const;
 
 private:
   void update(Level& lv, float dt);

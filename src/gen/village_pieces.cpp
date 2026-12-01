@@ -209,6 +209,7 @@ int propI(const json& P, const char* k, int def) { const std::string s = prop(P,
 
 std::unordered_map<std::string, int>& missing() { static std::unordered_map<std::string, int> m; return m; }
 int furnN[2] = {0, 0};
+int tableSetsAdded = 0;   // lived-in houses given a table and chairs (logged)
 int emptyFurnished = 0;   // houses that came empty, furnished (logged)   // chairs and tables of ours put in for the builders' stand-ins (logged)
 std::map<std::string, std::array<int, 2>> furnBy;   // (by style)
 
@@ -426,7 +427,7 @@ static std::string spawnerMob(const std::string& id) {
 // here, as a villager would have it. On the main floor inside its walls: a bed with its head to a wall, a chest by
 // another, the work block its name asks for (a bakery's smoker, a library's lectern...), a table in the room with a chair
 // at it and a lantern on it. Nothing goes in a doorway or the cell before one.
-static void furnishEmpty(VPPiece& P) {
+static void furnishEmpty(VPPiece& P, bool tableOnly = false) {   // tableOnly: a lived-in house without a table set (only that)
   const int SX = P.sx, SY = P.sy, SZ = P.sz;
   if (SX < 4 || SZ < 4 || SY < 3) return;
   std::vector<int> g((size_t)SX * SY * SZ, -1);
@@ -443,6 +444,7 @@ static void furnishEmpty(VPPiece& P) {
   std::map<int, std::vector<C>> byY;
   for (int y = 1; y < SY - 1; y++) for (int z = 0; z < SZ; z++) for (int x = 0; x < SX; x++) {
     if (!free(x, y, z) || !free(x, y + 1, z) || !solid(x, y - 1, z)) continue;
+    if (keyAt(x, y - 1, z).find("bed") != std::string::npos) continue;   // (over a futon sunk in the floor: not floor)
     bool roof = false; for (int k = y + 2; k < SY && k <= y + 9 && !roof; k++) roof = at(x, k, z) >= 0;
     if (!roof) continue;
     bool walled = true;
@@ -453,10 +455,12 @@ static void furnishEmpty(VPPiece& P) {
     if (keyAt(x, y, z).find("door") != std::string::npos) byDoor = true;
     if (!byDoor) byY[y].push_back({x, y, z});
   }
-  if (byY.empty()) return;
-  int fy = byY.begin()->first; for (auto& [y, v] : byY) if (v.size() > byY[fy].size()) fy = y;
+  if (tableOnly && std::getenv("DQ_FURN_LOG")) { std::string o; for (auto& [y, v] : byY) o += strFormat(" y%d:%zu", y, v.size()); DQ_LOG("  %s floors:%s", P.name.c_str(), o.c_str());
+    if (std::getenv("DQ_FURN_GRID")) for (int y = 1; y <= 2; y++) for (int z = 0; z < SZ; z++) { std::string row; for (int x = 0; x < SX; x++) { std::string k = keyAt(x, y, z); if (k.empty()) k = "."; else { auto u = k.find('_'); k = k.substr(u != std::string::npos && u + 1 < k.size() ? u + 1 : 0, 6); } row += strFormat("%-7s", k.c_str()); } DQ_LOG("    y%d z%d %s", y, z, row.c_str()); } }
+  if (byY.empty() && !tableOnly) return;
+  int fy = byY.empty() ? 1 : byY.begin()->first; for (auto& [y, v] : byY) if (v.size() > byY[fy].size()) fy = y;
   std::vector<C>& cells = byY[fy];
-  if (cells.size() < 4) return;
+  if (cells.size() < 4 && !tableOnly) return;   // (a table set only: a cramped room still gets its little table, below)
   std::set<long> used;
   auto ck = [](int x, int z) { return (long)x * 4096 + z; };
   auto isCell = [&](int x, int z) { for (auto& c : cells) if (c.x == x && c.z == z) return !used.count(ck(x, z)); return false; };
@@ -469,8 +473,9 @@ static void furnishEmpty(VPPiece& P) {
   auto mc = [](const std::string& n, json props = json::object()) { json e = {{"Name", "main:" + n}}; if (!props.empty()) e["Properties"] = props; return e; };
   u32 h = (u32)std::hash<std::string>()(P.name);
   auto rnd = [&]() { h = h * 1103515245u + 12345u; return (h >> 8) & 0xFFFF; };
-  // 1. the bed: its head to a wall, its foot into the room
-  for (int t = 0; t < (int)cells.size(); t++) {
+  // 1. the bed: its head to a wall, its foot into the room (not when it has one: a futon in the floor is a bed)
+  bool hasBed = false; for (const VPBlock& b : P.blocks) if (reg().block(P.states[b.s].id).has("bed")) hasBed = true;
+  for (int t = 0; t < (int)cells.size() && !tableOnly && !hasBed; t++) {
     const C& c = cells[(t + rnd()) % cells.size()];
     const int w = wallDir(c); if (w < 0 || !isCell(c.x, c.z)) continue;
     const int fx = c.x - DX[w], fz = c.z - DZ[w];
@@ -488,6 +493,7 @@ static void furnishEmpty(VPPiece& P) {
   for (auto& [k, b] : JOBS) if (P.name.find(k) != std::string::npos) { wallThings.push_back(b); break; }
   if (wallThings.empty()) wallThings.push_back("crafting_table");
   wallThings.push_back("chest");
+  if (tableOnly) wallThings.clear();
   for (const std::string& what : wallThings) for (int t = 0; t < (int)cells.size(); t++) {
     const C& c = cells[(t + rnd()) % cells.size()];
     const int w = wallDir(c); if (w < 0 || !isCell(c.x, c.z)) continue;
@@ -500,24 +506,100 @@ static void furnishEmpty(VPPiece& P) {
       for (const char* wd : {"spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry"}) if (k.rfind(std::string(wd) + "_", 0) == 0) wc[wd]++; }
     int best = 0; for (auto& [k, n] : wc) if (n > best) { best = n; wood = k; } }
   const std::string tableKey = findBlock(wood + "_table") != NONE ? wood + "_table" : "oak_table", chairKey = findBlock(wood + "_chair") != NONE ? wood + "_chair" : "oak_chair";
-  for (int pass = 0; pass < 2; pass++) {
+  // a chair beside a table, on side sd of it (a chair keeps a stair's meta: its back on the far side from the table)
+  auto putChair = [&](int x, int z, int sd) {
+    if (findBlock(chairKey) == NONE || !isCell(x, z)) return false;
+    VPState ch; ch.id = findBlock(chairKey); for (int r = 0; r < 4; r++) ch.meta[r] = (u8)((sd + r) & 3); P.states.push_back(ch);
+    P.blocks.push_back({(u8)x, (u8)fy, (u8)z, (u16)(P.states.size() - 1)}); g[((size_t)fy * SZ + z) * SX + x] = (int)P.blocks.size() - 1; used.insert(ck(x, z));
+    return true;
+  };
+  // (a table set put in a lived-in room mustn't wall any of it off: the floor cells reached from its doors, as many after
+  //  as before, less the ones it takes)
+  auto reached = [&](const std::vector<std::pair<int, int>>& taken) {
+    auto blocked = [&](int x, int z) { for (auto& t : taken) if (t.first == x && t.second == z) return true; return false; };
+    auto floorAt = [&](int x, int z) { return free(x, fy, z) && free(x, fy + 1, z) && solid(x, fy - 1, z) && !blocked(x, z); };
+    std::vector<char> seen((size_t)SX * SZ, 0); std::vector<std::pair<int, int>> q;
+    for (int z = 0; z < SZ; z++) for (int x = 0; x < SX; x++) {
+      const std::string k = keyAt(x, fy, z);
+      if (k.find("door") == std::string::npos || k.find("trapdoor") != std::string::npos) continue;
+      for (int d = 0; d < 4; d++) { const int nx = x + DX[d], nz = z + DZ[d]; if (in(nx, fy, nz) && floorAt(nx, nz) && !seen[(size_t)nz * SX + nx]) { seen[(size_t)nz * SX + nx] = 1; q.push_back({nx, nz}); } }
+    }
+    for (size_t k = 0; k < q.size(); k++) for (int d = 0; d < 4; d++) {
+      const int nx = q[k].first + DX[d], nz = q[k].second + DZ[d];
+      if (in(nx, fy, nz) && floorAt(nx, nz) && !seen[(size_t)nz * SX + nx]) { seen[(size_t)nz * SX + nx] = 1; q.push_back({nx, nz}); }
+    }
+    return (int)q.size();
+  };
+  const int reach0 = tableOnly ? reached({}) : 0;
+  auto leavesWay = [&](const std::vector<std::pair<int, int>>& taken) { return !tableOnly || reached(taken) >= reach0 - (int)taken.size(); };
+  if (tableOnly) {   // a table of theirs on the main floor with nothing to sit on at it: two chairs drawn up to it, across from each other when they fit
+    for (int i = 0; i < (int)P.blocks.size(); i++) {
+      const VPBlock b = P.blocks[i];
+      if (b.y != fy || reg().block(P.states[b.s].id).str("furniture") != "table") continue;
+      int added = 0, first = -1;
+      for (int d = 0; d < 4 && added < 2; d++) {
+        const int sd = first < 0 ? d : (first + 2 + (d - first - 1)) & 3;   // (the second across from the first, else beside)
+        if (leavesWay({{b.x + DX[sd], b.z + DZ[sd]}}) && putChair(b.x + DX[sd], b.z + DZ[sd], sd)) { added++; if (first < 0) first = sd; }
+      }
+      if (added) return;
+    }
+  }
+  for (int pass = 0; pass < 2 && !(tableOnly && cells.size() < 4); pass++) {   // (a cramped room: its little table below instead)
     bool done = false;
     for (int t = 0; t < (int)cells.size() && !done; t++) {
       const C& c = cells[(t + rnd()) % cells.size()];
       if (!isCell(c.x, c.z) || (pass == 0 && wallDir(c) >= 0)) continue;
-      int sd = -1; for (int d = 0; d < 4 && sd < 0; d++) if (isCell(c.x + DX[d], c.z + DZ[d])) sd = d;
+      int sd = -1; for (int d = 0; d < 4 && sd < 0; d++) if (isCell(c.x + DX[d], c.z + DZ[d]) && leavesWay({{c.x, c.z}, {c.x + DX[d], c.z + DZ[d]}})) sd = d;
       if (sd < 0 || findBlock(tableKey) == NONE) continue;
       VPState tb; tb.id = findBlock(tableKey); tb.meta = {0, 1, 2, 3}; P.states.push_back(tb);
       P.blocks.push_back({(u8)c.x, (u8)fy, (u8)c.z, (u16)(P.states.size() - 1)}); used.insert(ck(c.x, c.z));
-      if (findBlock(chairKey) != NONE) {   // (a chair keeps a stair's meta: its back on the far side from the table)
-        const int f = sd;   // the chair's back away from the table
-        VPState ch; ch.id = findBlock(chairKey); for (int r = 0; r < 4; r++) ch.meta[r] = (u8)((f + r) & 3); P.states.push_back(ch);
-        P.blocks.push_back({(u8)(c.x + DX[sd]), (u8)fy, (u8)(c.z + DZ[sd]), (u16)(P.states.size() - 1)}); used.insert(ck(c.x + DX[sd], c.z + DZ[sd]));
-      }
+      putChair(c.x + DX[sd], c.z + DZ[sd], sd);   // a chair at it, and a second across from it (else beside) for a household
+      for (int k : {2, 1, 3}) { const int d2 = (sd + k) & 3;
+        if (leavesWay({{c.x + DX[d2], c.z + DZ[d2]}}) && putChair(c.x + DX[d2], c.z + DZ[d2], d2)) break; }
       if (fy + 1 < SY && free(c.x, fy + 1, c.z)) put(c.x, fy + 1, c.z, mc("lantern"));
       done = true;
     }
-    if (done) break;
+    if (done) return;
+  }
+  // a room too cramped for a table set (a cottage's one room: bed, chest and a bench by a potted plant): the plant's
+  // cell a little table with the plant on it, the stair beside it (the right way up) a chair drawn up to it
+  if (tableOnly && findBlock(tableKey) != NONE && findBlock(chairKey) != NONE) {
+    for (int i = 0; i < (int)P.blocks.size(); i++) {
+      const std::string pk = reg().block(P.states[P.blocks[i].s].id).key;
+      const int px = P.blocks[i].x, py = P.blocks[i].y, pz = P.blocks[i].z;
+      const bool pot = P.states[P.blocks[i].s].kind == VPK_POT || pk.find("pot") != std::string::npos;
+      // (or a nightstand: a plain whole block standing in the room, a lantern or nothing on it, not a wall: open over it)
+      bool stand = false;
+      if (!pot && P.states[P.blocks[i].s].kind == VPK_BLOCK && py == fy && solid(px, py - 1, pz) && reg().tRender[P.states[P.blocks[i].s].id] == (u8)Render::Cube) {
+        const BlockDef& bd = reg().block(P.states[P.blocks[i].s].id);
+        const std::string over = keyAt(px, py + 1, pz);
+        const bool plain = !bd.has("container") && !bd.has("station") && !bd.has("furnace") && !bd.has("furniture") && pk.find("bookshelf") == std::string::npos && pk.find("crafting") == std::string::npos && pk.find("glass") == std::string::npos;
+        int floorN = 0; for (int e = 0; e < 4; e++) floorN += free(px + DX[e], py, pz + DZ[e]) && free(px + DX[e], py + 1, pz + DZ[e]) && solid(px + DX[e], py - 1, pz + DZ[e]);
+        stand = plain && floorN >= 1 && (over.empty() || over.find("lantern") != std::string::npos || over.find("candle") != std::string::npos) && !solid(px, py + 1, pz);
+      }
+      if (!pot && !stand) continue;
+      if (std::getenv("DQ_FURN_LOG")) { std::string nb; for (int d = 0; d < 4; d++) { const int j = at(px + DX[d], py, pz + DZ[d]); nb += " " + (j < 0 ? std::string("-") : reg().block(P.states[P.blocks[j].s].id).key + strFormat("(sh%d m%d)", (int)reg().tShape[P.states[P.blocks[j].s].id], P.states[P.blocks[j].s].meta[0])); }
+        DQ_LOG("  pot %s at %d,%d,%d kind %d solid-under %d free-over %d:%s", pk.c_str(), px, py, pz, P.states[P.blocks[i].s].kind, (int)solid(px, py - 1, pz), (int)free(px, py + 1, pz), nb.c_str()); }
+      if (!solid(px, py - 1, pz) || (pot && !free(px, py + 1, pz))) continue;
+      for (int pass = 0; pass < 2; pass++) for (int d = 0; d < 4; d++) {   // (a stair first, else a free cell beside it that's a dead end)
+        const int cx = px + DX[d], cz = pz + DZ[d];
+        const int j = at(cx, py, cz);
+        bool stair = false, cell = false;
+        if (pass == 0) { if (j < 0) continue; const VPState& sj = P.states[P.blocks[j].s]; stair = reg().tShape[sj.id] == ShapeKind::Stairs && !(sj.meta[0] & 4) && free(cx, py + 1, cz); }
+        else {
+          bool byDoor = false; for (int e = 0; e < 4; e++) for (int k = 0; k <= 1; k++) { const std::string kk = keyAt(cx + DX[e], py + k, cz + DZ[e]); if (kk.find("door") != std::string::npos && kk.find("trapdoor") == std::string::npos) byDoor = true; }
+          cell = py == fy && free(cx, py, cz) && free(cx, py + 1, cz) && solid(cx, py - 1, cz) && !byDoor && leavesWay({{cx, cz}});
+        }
+        if (!stair && !cell) continue;
+        const u16 potS = P.blocks[i].s;
+        VPState tb; tb.id = findBlock(tableKey); tb.meta = {0, 1, 2, 3}; P.states.push_back(tb); P.blocks[i].s = (u16)(P.states.size() - 1);
+        VPState ch; ch.id = findBlock(chairKey); for (int r = 0; r < 4; r++) ch.meta[r] = (u8)((d + r) & 3); P.states.push_back(ch);
+        if (stair) P.blocks[j].s = (u16)(P.states.size() - 1);
+        else P.blocks.push_back({(u8)cx, (u8)py, (u8)cz, (u16)(P.states.size() - 1)});
+        if (pot) P.blocks.push_back({(u8)px, (u8)(py + 1), (u8)pz, potS});   // (the plant up on the table; a lantern stays on it)
+        return;
+      }
+    }
   }
 }
 
@@ -969,8 +1051,18 @@ bool makePiece(const std::string& style, const std::string& kind, const std::str
           if (j < 0 || drop[j] || shapeOf(j) != ShapeKind::Stairs || (m0(j) & 4)) return false;
           const VPBlock& b = P.blocks[j];
           if (!isAir(b.x, b.y + 1, b.z) || !onFloor(b.x, b.y, b.z)) return false;
-          if (!ours) { bool roof = false; for (int yy = b.y + 2; yy < std::min(SY, b.y + 9) && !roof; yy++) roof = at2(b.x, yy, b.z) >= 0 && !isAir(b.x, yy, b.z); if (!roof) return false; }
           const int rf = m0(j) & 3, bx = b.x + DX[rf], bz = b.z + DZ[rf];
+          if (!ours) {   // (an imported piece's: under a roof, or out of doors drawn up to a table in front of it: a yard's table set)
+            bool roof = false; for (int yy = b.y + 2; yy < std::min(SY, b.y + 9) && !roof; yy++) roof = at2(b.x, yy, b.z) >= 0 && !isAir(b.x, yy, b.z);
+            bool atTable = false;
+            for (int d = 1; d <= 2 && !atTable; d++) {
+              const int t = at2(b.x - d * DX[rf], b.y, b.z - d * DZ[rf]);
+              if (t < 0) continue;
+              const BlockDef& td = RR.block(idOf(t));
+              atTable = td.str("furniture") == "table" || table.count(ck(P.blocks[t].x, P.blocks[t].y, P.blocks[t].z)) || weak.count(ck(P.blocks[t].x, P.blocks[t].y, P.blocks[t].z));
+            }
+            if (!roof && !atTable) return false;
+          }
           const int up1 = at2(bx, b.y + 1, bz);
           if (shapeOf(up1) == ShapeKind::Stairs || shapeOf(up1) == ShapeKind::Slab) return false;   // a staircase going on up
           if (full(at2(bx, b.y, bz)) && isAir(bx, b.y + 1, bz) && full(at2(bx + DX[rf], b.y, bz + DZ[rf])) && isAir(bx + DX[rf], b.y + 1, bz + DZ[rf])) return false;   // a step up onto a raised floor (a lone block behind, a target or a barrel, isn't one)
@@ -1016,6 +1108,8 @@ bool makePiece(const std::string& style, const std::string& kind, const std::str
             const VPBlock& c = P.blocks[j];
             if (backrest(c, rf, false)) back = true;
             for (int d = 1; d <= 2; d++) { const long long q = ck(c.x + d * DX[front], c.y, c.z + d * DZ[front]); if (table.count(q) || weak.count(q)) { tbl = true; tks.push_back(q); break; } }
+            // (a real table already there, ours: a stair drawn up to it is a chair; the outdoor table sets were left stairs)
+            if (!tbl) for (int d = 1; d <= 2 && !tbl; d++) { const int t = at2(c.x + d * DX[front], c.y, c.z + d * DZ[front]); if (t >= 0 && RR.block(idOf(t)).str("furniture") == "table") tbl = true; }
             // (a long table of plain blocks or top slabs at seat height, open above, on the floor: each cell of it a table)
             if (!tbl) {
               const int t = at2(c.x + DX[front], c.y, c.z + DZ[front]);
@@ -1161,6 +1255,19 @@ bool makePiece(const std::string& style, const std::string& kind, const std::str
     int furn = 0;
     for (const VPBlock& b : P.blocks) { const VPState& st = P.states[b.s]; const BlockDef& d = reg().block(st.id);
       if (st.kind == VPK_CHEST || st.kind == VPK_BED_FOOT || st.kind == VPK_JOB || d.has("furniture") || d.has("table") || d.has("chair")) furn++; }
+    // (lived in, but no table with a seat at it: the household's table set put in, for their meals)
+    bool tableSet = false; int beds = 0;
+    { std::map<long long, int> at; auto ck = [](int x, int y, int z) { return ((long long)x << 40) | ((long long)y << 20) | (long long)z; };
+      for (int i = 0; i < (int)P.blocks.size(); i++) at[ck(P.blocks[i].x, P.blocks[i].y, P.blocks[i].z)] = i;
+      for (const VPBlock& b : P.blocks) {
+        if (P.states[b.s].kind == VPK_BED_FOOT) beds++;
+        if (reg().block(P.states[b.s].id).str("furniture") != "table") continue;
+        for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { auto it = at.find(ck(b.x + dx, b.y, b.z + dz)); if (it != at.end() && reg().block(P.states[P.blocks[it->second].s].id).has("seat")) tableSet = true; }
+      } }
+    (void)beds;   // (a house's beds may come later, from the village's plan: every lived-in kind gets its table)
+    if (furn > 1 && !tableSet) { const size_t before = P.blocks.size(); furnishEmpty(P, true); tableSetsAdded += P.blocks.size() > before;
+      if (std::getenv("DQ_FURN_LOG")) { std::string o; for (size_t i = before; i < P.blocks.size(); i++) o += " " + reg().block(P.states[P.blocks[i].s].id).key + "@" + std::to_string(P.blocks[i].x) + "," + std::to_string(P.blocks[i].y) + "," + std::to_string(P.blocks[i].z);
+        DQ_LOG("table set for %s/%s (%dx%dx%d):%s", P.style.c_str(), P.name.c_str(), P.sx, P.sy, P.sz, o.empty() ? " (no room)" : o.c_str()); } }
     if (furn <= 1) { const size_t before = P.blocks.size(); furnishEmpty(P); emptyFurnished += P.blocks.size() > before;
       if (std::getenv("DQ_FURN_LOG")) { std::string o; for (size_t i = before; i < P.blocks.size(); i++) o += " " + reg().block(P.states[P.blocks[i].s].id).key + "@" + std::to_string(P.blocks[i].x) + "," + std::to_string(P.blocks[i].y) + "," + std::to_string(P.blocks[i].z);
         DQ_LOG("furnished %s/%s (%dx%dx%d):%s", P.style.c_str(), P.name.c_str(), P.sx, P.sy, P.sz, o.c_str()); } }
@@ -1224,7 +1331,7 @@ std::unique_ptr<VillagePieces> finishPack(std::unique_ptr<VillagePieces> pack, i
   }
   for (auto& [k, v] : pack->pools) std::sort(v.begin(), v.end(), [](const VPPiece& a, const VPPiece& b) { return a.name < b.name; });   // the same order on every machine
   { std::string by; for (auto& [st, n] : furnBy) by += " " + st + " " + std::to_string(n[0]) + "/" + std::to_string(n[1]); DQ_LOG("village pieces: chairs/tables by style:%s", by.c_str()); }
-  DQ_LOG("village pieces: %d empty houses furnished", emptyFurnished);
+  DQ_LOG("village pieces: %d empty houses furnished, %d given a table set", emptyFurnished, tableSetsAdded);
   std::string miss; int shown = 0;
   for (auto& [k, c] : missing()) if (shown++ < 40) miss += (miss.empty() ? "" : ", ") + k;
   DQ_LOG("village pieces: %d in %d pools, %d chairs and %d tables of ours%s%s", pieces, (int)pack->pools.size(), furnN[0], furnN[1], miss.empty() ? "" : "; left out (no block of ours): ", miss.c_str());

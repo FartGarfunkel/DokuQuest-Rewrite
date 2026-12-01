@@ -44,11 +44,15 @@ public:
   virtual void trees(int cx, int cz, std::vector<TreeSample>& out) const {}
   // raw terrain queries for structures and gameplay (gen/structures.h); null for void generators
   virtual const class TerrainQuery* terrain() const { return nullptr; }
+  // A chunk made the way the game makes it: generate(), with a Smooth world's land filled in as its blocks are stored
+  // (gen/land_density.h). Use this, not generate(), to make a chunk.
+  void generateChunk(Chunk& c);
+  bool smoothLand = false;   // (set by WorldGen from WorldGenOptions::smooth)
 };
 
 struct WorldGenOptions {
   i32 seed = 0;
-  int genVersion = 26;                 // 4: bigger biomes, 5: heightfield Nether, 6: cave Nether (climate, sea, spawns), 7: the classic Nether, exact, 8: the classic Nether on the open land of 5,
+  int genVersion = 28;                 // 4: bigger biomes, 5: heightfield Nether, 6: cave Nether (climate, sea, spawns), 7: the classic Nether, exact, 8: the classic Nether on the open land of 5
                                        // 9: villages of jigsaw pieces (data/villages: ours, tools/port/village_builder.py),
                                        // 10: villages in every style, chosen by the land (gen/structures_villages.cpp villageStyle10),
                                        // 11: the village plan's fixes: real water for the streets' levels, the deep town mine
@@ -74,7 +78,15 @@ struct WorldGenOptions {
                                        // 24: the towns' ways up: a corner tower's door on its town-side corner, its top room
                                        //     opening onto the wall walks; a lift up to every windmill's millstone floor
                                        // 25: the Shrine of Renewal in every village square, by the quest board (sim/village_life.h)
+                                       // 26: the Dappled Forest and leaf litter under the woods
+                                       // 27: trees grown by their species, whole across the chunks they reach (gen/tree_grow.h)
+                                       // 28: the built places made over (docs/superpowers/specs/2026-11-29-structures-overhaul-design.md):
+                                       //     the Labyrinth a true maze on two or three levels (gen/structures_labyrinth.cpp), the Nether
+                                       //     fortress a keep with wings, towers and bridges (gen/structures_citadel.cpp), mineshafts on
+                                       //     several levels with cave-ins and working faces, dungeons with stairs and dressed passages
+                                       //     (and trees: no wood thicker than its cell, drawn round; shrubs grown by their species)
   bool looseGround = false;            // immersive worlds (sim/immersive.h): loose rocks, flint and twigs on the ground
+  bool smooth = false;                 // Smooth land worlds (rules.smoothTerrain): each chunk's land distances too (gen/land_density.h)
   std::string worldType = "default";   // default | flat | amplified | ... (from the create-world screen)
   json extra;                          // structures on/off, bonus chest, etc.
 };

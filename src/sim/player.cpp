@@ -1,7 +1,11 @@
 // sim/player.cpp — port of game/player.js (Player.move, climbStep, health, XP, save) and
 // game/movement.js (ledge shimmy, coyote time, jump buffering).
+#include "sim/progression.h"
 #include "sim/player.h"
 #include "sim/skilltree.h"
+#include "sim/land_physics.h"
+#include "sim/rope_swing.h"
+#include "world/land.h"
 #include "sim/balance.h"
 #include "sim/attack_moves.h"
 #include "sim/inventory.h"
@@ -16,7 +20,15 @@ Player::Player() {
   type = "player"; w = PLAYER_W; h = PLAYER_H; hp = maxHp = 20;
   inv.resize(INV_MAIN); armor.resize(INV_ARMOR); offhand.resize(INV_OFFHAND);
   back.resize(1); shield.resize(1); hook.resize(1); charm.resize(1); cape.resize(1); quiver.resize(1); ender.resize(INV_ENDER);
-  stats = {{"blocksMined", 0}, {"mobsKilled", 0}, {"bossesKilled", 0}, {"deaths", 0}};
+  stats = {{"blocksMined", 0}, {"mobsKilled", 0}, {"bossesKilled", 0}, {"deaths", 0}, {"rpgv", prog::RPG_VERSION}};
+}
+
+float armSwingRate(const std::string& id, bool digging) {
+  auto has = [&](const char* w) { return id.find(w) != std::string::npos; };
+  float r = 3.6f;
+  if ((has("_axe") && !has("pickaxe")) || has("battleaxe") || has("mace") || has("hammer") || has("halberd") || has("trident")) r = 2.9f;
+  else if (has("dagger") || has("knife")) r = 4.4f;
+  return digging ? std::max(r, 3.6f) : r;
 }
 
 float Player::heal(float n) { float before = hp; hp = std::min(maxHp, hp + n); return hp - before; }
@@ -42,7 +54,18 @@ static float blockTopAt(const World& w, int x, int y, int z, BlockId id) {
   float m = 0; for (auto& b : bs) m = std::max(m, b.y1 / 16.f);
   return m;
 }
+// (a Smooth world's land has no boxes: sim/land_physics.h. Room for the body is asked of the blocks and of the land)
+static bool noRoomToStand(const World& w, const Player& p) {
+  return collides(w, p.pos.x - p.w, p.pos.y, p.pos.z - p.w, p.pos.x + p.w, p.pos.y + PLAYER_H, p.pos.z + p.w) || !landHeadroom(w, p.pos.x, p.pos.y, p.pos.z, PLAYER_H);
+}
 bool ledgeSurface(const World& w, int x, int cy, int z, float& surf) {
+  if (w.smooth && landInside(w.getDens(x, cy, z))) {
+    // a land cell: its ledge is the land's own top over its middle (none if the land goes on up over it)
+    const float t = landSurfaceBelow(w, x + 0.5f, cy + 1.5f, z + 0.5f, 1.5f);
+    if (!(t > cy + 0.25f)) return false;
+    surf = t;
+    return true;
+  }
   BlockId id = w.getBlockPhys(x, cy, z);
   if (!reg().tSolid[id] || bhas(id, BF::Scaffold)) return false;
   float h = blockTopAt(w, x, cy, z, id);
@@ -57,7 +80,7 @@ bool ledgeSurface(const World& w, int x, int cy, int z, float& surf) {
 }
 bool ledgeRoom(const World& w, int bx, int bz, float s, float halfW) {
   double r = halfW - 0.01;
-  return !collides(w, bx + 0.5 - r, s + 0.02, bz + 0.5 - r, bx + 0.5 + r, s + PLAYER_H, bz + 0.5 + r);
+  return !collides(w, bx + 0.5 - r, s + 0.02, bz + 0.5 - r, bx + 0.5 + r, s + PLAYER_H, bz + 0.5 + r) && !landBodyHit(w, bx + 0.5, s + 0.02, bz + 0.5, r, PLAYER_H, 0.35);
 }
 
 // ---- movement -----------------------------------------------------------------------------------
@@ -75,9 +98,44 @@ MoveInfo Player::climbStep(const World& wd, float dt) {
   if (k >= 1) {
     float ty = C.to.y;
     climb.reset(); pos.y = ty; onGround = true;
-    if (collides(wd, pos.x - w, pos.y, pos.z - w, pos.x + w, pos.y + PLAYER_H, pos.z + w)) { crawling = true; h = SWIM_H; eye = SWIM_EYE; }
+    if (noRoomToStand(wd, *this)) { crawling = true; h = SWIM_H; eye = SWIM_EYE; }
   }
   return {0, k >= 1};
+}
+
+// Hanging on a free rope (sim/rope_swing.h): a pendulum under where it hangs. Gravity and the movement keys (pushing
+// along your look: you pump the swing) move you; walls and ceilings stop you as ever; the rope never lets your hands get
+// further from where it hangs than its length down to them (what would take them out is turned along it). Jump held
+// climbs it, sneak held slides down it (past its end you drop off), standing on the ground you let go.
+MoveInfo Player::ropeStep(const World& wd, const PlayerInput& inp, float dt) {
+  RopeHold& R = *ropeHold;
+  R.t += dt;
+  sneaking = false; crawling = false; swimming = false; h = PLAYER_H; eye = EYE;
+  hasFallStart = false; fallDist = 0;
+  if (inp.jump) R.len = std::max(0.9f, R.len - 2.4f * dt);
+  if (inp.sneak) {
+    R.len += 3.2f * dt;
+    if (R.len > R.maxLen) { ropeHold.reset(); data.erase("rope"); ropeAgain = 0.6f; return {0, false}; }   // (off its end)
+  }
+  vel.y -= GRAVITY * dt;
+  const float s0 = std::sin(yaw), c0 = std::cos(yaw);
+  const float dx = c0 * inp.mx + s0 * inp.mz, dz = -s0 * inp.mx + c0 * inp.mz;
+  // (pumping: the push counts while you're swinging its way, hardly against it: held, a swing grows each time round, as a
+  //  body on a rope throws its weight with the swing. A steady push only held you leaning out a little)
+  const float with = dx * vel.x + dz * vel.z >= 0 ? 1.f : 0.2f;
+  vel.x += dx * 14.f * with * dt; vel.z += dz * 14.f * with * dt;
+  vel *= std::pow(0.85f, dt);   // (the air takes a little of it, so a swing dies down unless you pump it)
+  // where the move would take the hands: past the rope's length, back onto it, so the body swings round where it hangs
+  const vec3 hand = pos + vec3(0, ROPE_HANDS, 0), next = hand + vel * dt, d = next - R.top;
+  const float L = glm::length(d);
+  if (L > R.len && L > 1e-4f) vel = (R.top + d / L * R.len - hand) / dt;
+  if (const float sp = glm::length(vel); sp > 24.f) vel *= 24.f / sp;
+  const bool wasGround = onGround;
+  const MoveOut mo = moveEntity(wd, *this, dt, {0.f, 0.f, false});
+  hitWall = mo.hitWall; hitCeiling = mo.hitCeiling;
+  if (onGround && !inp.jump) { ropeHold.reset(); data.erase("rope"); ropeAgain = 0.4f; }   // (on your feet: you let go)
+  bobAmt *= 0.9f;
+  return {std::hypot(vel.x, vel.z), !wasGround && onGround};
 }
 
 MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, const MoveOpts& opts) {
@@ -90,6 +148,7 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
   if (inp.crawl) crawlWant = !crawlWant;
   if (crawlWant && (inWater || flying)) crawlWant = false;
   if (climb) return climbStep(wd, dt);
+  if (ropeHold) return ropeStep(wd, inp, dt);
   if (hang) {
     LedgeHang& H = *hang;
     H.t += dt;
@@ -114,7 +173,7 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
   if (inWater && !flying && !sneaking && inp.sprint && inp.mz < -0.3f && (c.eyeWater || swimming)) swimming = true;
   else if (swimming && (!inWater || inp.mz > -0.2f || flying)) {
     swimming = false;
-    if (collides(wd, pos.x - w, pos.y, pos.z - w, pos.x + w, pos.y + PLAYER_H, pos.z + w)) crawling = true;   // no room to stand up
+    if (noRoomToStand(wd, *this)) crawling = true;   // no room to stand up
   }
   // crawl when you ask to, or sneak into a gap one block high
   if (crawlWant && onGround && !inWater && !flying) crawling = true;
@@ -122,10 +181,18 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
     float s0 = std::sin(yaw), c0 = std::cos(yaw);
     float dx = c0 * inp.mx + s0 * inp.mz, dz = -s0 * inp.mx + c0 * inp.mz, dl = std::hypot(dx, dz); if (dl == 0) dl = 1;
     int ax = ifloor(pos.x + dx / dl * (w + 0.35f)), az = ifloor(pos.z + dz / dl * (w + 0.35f)), fy = ifloor(pos.y + 0.05f);
+    if (wd.smooth) {
+      // a Smooth world: a gap in the land too low to stand in and high enough to crawl; a block over the way as ever, but
+      // not leaves (you push through those standing)
+      const double hx = pos.x + dx / dl * (w + 0.35f), hz = pos.z + dz / dl * (w + 0.35f);
+      const BlockId over = wd.getBlockPhys(ax, fy + 1, az);
+      const bool gap = (!R.tSolid[wd.getBlockPhys(ax, fy, az)] || landInside(wd.getDens(ax, fy, az))) && R.tSolid[over] && !bhas(over, BF::IsLeaves) && !landInside(wd.getDens(ax, fy + 1, az));
+      if (gap || (!landHeadroom(wd, hx, pos.y, hz, PLAYER_H) && landHeadroom(wd, hx, pos.y, hz, SWIM_H) && !landInsideAt(wd, (float)hx, pos.y + 0.3f, (float)hz))) { crawling = true; crawlHold = 0.5f; }
+    } else
     if (!R.tSolid[wd.getBlockPhys(ax, fy, az)] && R.tSolid[wd.getBlockPhys(ax, fy + 1, az)]) { crawling = true; crawlHold = 0.5f; }
   }
   if (crawlHold > 0) crawlHold -= dt;
-  if (crawling && !swimming && !crawlWant && !(crawlHold > 0) && !collides(wd, pos.x - w, pos.y, pos.z - w, pos.x + w, pos.y + PLAYER_H, pos.z + w)) crawling = false;
+  if (crawling && !swimming && !crawlWant && !(crawlHold > 0) && !noRoomToStand(wd, *this)) crawling = false;
   h = swimming || crawling ? SWIM_H : PLAYER_H;
   float speed = flying ? (inp.sprint ? 18.f : 10.f) : sneaking ? SNEAK : (inp.sprint && inp.mz < -0.3f && !opts.noSprint ? SPRINT : WALK);
   if (flying) sneaking = false;
@@ -148,7 +215,7 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
   if (!flying) speed *= moveFactor(*this);   // Agility, speed talents, load (sim/balance.h)
   if (!flying && (bowPull > 0 || blockT > 0)) speed *= useMoveFactor(*this);   // (the trees: on the move with a bow drawn or a shield up)
   speed *= opts.slow;
-  BlockId under = wd.getBlock(ifloor(pos.x), ifloor(pos.y - 0.1f), ifloor(pos.z));
+  BlockId under = groundUnder(wd, pos, nullptr, 0.1f);
   if (onGround && !flying) speed *= binfo(under).slow;   // soul sand and honey drag at your feet
   // desired horizontal velocity in world space
   float s = std::sin(yaw), co = std::cos(yaw);
@@ -228,7 +295,7 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
     }
   }
   if (spikeOverlap(wd, *this)) { if (sneaking) vel.y = 0; else vel = vec3(0); }
-  float ox = pos.x, oz = pos.z, vyBefore = vel.y;
+  float ox = pos.x, oy = pos.y, oz = pos.z, vyBefore = vel.y;
   bool wasGround = onGround;
   // a moment after stepping off a little lip you can still step over the next one
   airStep = !onGround && !flying && !inWater && !inLava && !c.ladder && vel.y <= 0.5f && airT < 0.25f ? 0.26f : 0.f;
@@ -238,23 +305,29 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
   hitWall = mo.hitWall; hitCeiling = mo.hitCeiling;
   // slime blocks throw you back up (sneak to land softly)
   if (!wasGround && onGround && vyBefore < -2.5f && !sneaking) {
-    BlockId ub = wd.getBlock(ifloor(pos.x), ifloor(pos.y - 0.1f), ifloor(pos.z));
+    BlockId ub = groundUnder(wd, pos, nullptr, 0.1f);
     if (bhas(ub, BF::Bouncy)) { vel.y = -vyBefore * 0.82f; onGround = false; hasFallStart = false; bounced = true; }
   }
   // a blue bounce cloud throws you up whenever you stand on it (sneak to stay)
   if (onGround && !sneaking && !flying) {
     static const BlockId bounceCloud = reg().blockId("bounce_cloud");
-    if (bounceCloud && wd.getBlock(ifloor(pos.x), ifloor(pos.y - 0.1f), ifloor(pos.z)) == bounceCloud) { vel.y = 15; onGround = false; hasFallStart = false; bounced = true; }
+    if (bounceCloud && groundUnder(wd, pos, nullptr, 0.1f) == bounceCloud) { vel.y = 15; onGround = false; hasFallStart = false; bounced = true; }
   }
   if (flying && onGround && !inp.jump) flying = false;
   hitWallLast = hitWall;
-  // jumped into a wall: catch the top edge if it's in reach (a ledge up to 2.7 above your feet)
-  if ((!onGround || inWater) && !flying && !inLava && !c.ladder && !crawling && !swimming && hitWall && inp.mz < -0.3f && vel.y < 5 && !sneaking && !opts.noLedge) {
+  // catch a ledge on the way down, once the jump has stopped rising. Grabbing while still going up
+  // stuck you on the side of a wall you had only jumped into.
+  if ((!onGround || inWater) && !flying && !inLava && !c.ladder && !crawling && !swimming && hitWall && inp.mz < -0.3f && vel.y <= 0.2f && !sneaking && !opts.noLedge) {
     vec3 L = lookVector(yaw, pitch);
     int dx = 0, dz = 0;
     if (std::fabs(L.x) > std::fabs(L.z)) dx = L.x > 0 ? 1 : L.x < 0 ? -1 : 0; else dz = L.z > 0 ? 1 : L.z < 0 ? -1 : 0;
     int bx = ifloor(pos.x + dx * (w + 0.2f)), bz = ifloor(pos.z + dz * (w + 0.2f));
-    for (int cy = ifloor(pos.y); cy <= ifloor(pos.y + 2.7f); cy++) {
+    // (a wall in front of the legs: what you'd climb. Open there, what you hit was overhead — a lintel or a roof beam over
+    //  a stairwell you were stepping down into, still dropping off the last step — and you drop on under it: caught on it,
+    //  you were hung from the beam and pulled up out of the stairwell onto the roof)
+    const double ww0 = w - 0.01, ax = pos.x + dx * 0.3, az = pos.z + dz * 0.3;
+    const bool legsBlocked = collides(wd, ax - ww0, pos.y + 0.05, az - ww0, ax + ww0, pos.y + 0.95, az + ww0) || landBodyHit(wd, ax, pos.y + 0.05, az, ww0, 0.9f, 0.05);
+    for (int cy = ifloor(pos.y); cy <= ifloor(pos.y + 2.7f) && legsBlocked; cy++) {
       float S;
       if (!ledgeSurface(wd, bx, cy, bz, S)) continue;
       float reach = S - pos.y;
@@ -262,6 +335,7 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
       if (!ledgeRoom(wd, bx, bz, S, w)) continue;
       float hy = S - 1.75f; double ww = w - 0.01;
       if (collides(wd, pos.x - ww, std::min(pos.y, hy) + 0.001, pos.z - ww, pos.x + ww, S + PLAYER_H, pos.z + ww)) continue;
+      if (landBodyHit(wd, pos.x, hy, pos.z, ww, PLAYER_H, 0.05)) continue;   // (a Smooth world: hung on a slope the body would be in the land)
       LedgeHang H; H.bx = bx; H.bz = bz; H.cy = cy; H.surf = S; H.dx = dx; H.dz = dz; H.x = pos.x; H.z = pos.z; H.water = inWater;
       hang = H;
       vel = vec3(0); pos.y = hy; hasFallStart = false; justGrabbed = true;
@@ -270,7 +344,27 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
   }
   // sneaking keeps you from walking off edges
   if (sneaking && wasGround && vel.y <= 0) {
-    auto supported = [&](float x, float z) { return collides(wd, x - w + 0.05, pos.y - 0.6, z - w + 0.05, x + w - 0.05, pos.y - 0.01, z + w - 0.05); };
+    // (a Smooth world's land has no boxes: there it is the land's top under your middle, no more than a step down. Without
+    // it every sneaking step on the land was taken back: you could not move)
+    // (the land under any of its corners holds it, as a block's box under any of it does: you lean out over the land's
+    //  edge to build beyond it. Held only by the land under its middle, you stopped half a body short of the edge. Land
+    //  steeper than about 45 degrees there is the edge's lip, not ground: on it you crept on down the lip, off the top)
+    const float landFrom = std::max(pos.y, oy) + 0.3f, landIn = (float)w - 0.05f;   // (from a little over your feet: you stand on the land as drawn, a hair under its top here and there)
+    auto landHeld = [&](float x, float z, float* best) {
+      bool any = false;
+      for (int k = 0; k < 5; k++) {
+        const float cx = x + (k == 4 ? 0.f : (k & 1) ? landIn : -landIn), cz = z + (k == 4 ? 0.f : (k & 2) ? landIn : -landIn);
+        const float t = landSurfaceBelow(wd, cx, landFrom, cz, 0.95f);
+        if (!(t > -INFINITY) || landNormalAt(wd, vec3(cx, t, cz)).y < 0.7f) continue;
+        any = true;
+        if (best) *best = std::max(*best, t);
+      }
+      return any;
+    };
+    auto supported = [&](float x, float z) {
+      if (collides(wd, x - w + 0.05, pos.y - 0.6, z - w + 0.05, x + w - 0.05, pos.y - 0.01, z + w - 0.05)) return true;
+      return wd.smooth && landHeld(x, z, nullptr);
+    };
     // the half-reverted spot is checked against walls too (it was never swept): never end up inside a block
     auto clear = [&](float x, float z) { return !collides(wd, x - w, pos.y + 0.01, z - w, x + w, pos.y + h, z + w); };
     if (!supported(pos.x, pos.z)) {
@@ -278,10 +372,25 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
       else if (supported(pos.x, oz) && clear(pos.x, oz)) pos.z = oz;
       else { pos.x = ox; pos.z = oz; }
       onGround = true; vel.y = 0;
+      // (back on the land's top there: the step off it had begun to fall, and held at the edge you sank a little every tick;
+      //  taken back whole, where you stood before)
+      if (wd.smooth) { const float g = landSurfaceBelow(wd, pos.x, std::max(pos.y, oy) + 0.05f, pos.z, 0.7f); if (g > pos.y) pos.y = g; }
+      if (wd.smooth && pos.x == ox && pos.z == oz) pos.y = std::max(pos.y, oy);
+    }
+    // A Smooth world: leaning out over the land's edge you stay on its top, held there by the corners still over it (as a
+    // block's top holds you at its edge); stood on the land under your middle you went on down the lip. Not on a slope
+    // you're sneaking along: only where your middle's land has dropped away under the top your corners are on
+    if (wd.smooth && onGround) {
+      float best = -INFINITY;
+      const float mid = landSurfaceBelow(wd, pos.x, landFrom, pos.z, 0.95f);
+      const bool dropped = !(mid > -INFINITY) || landNormalAt(wd, vec3(pos.x, mid, pos.z)).y < 0.7f;   // (your middle over the lip)
+      if (dropped && landHeld(pos.x, pos.z, &best) && best > pos.y + 0.01f && best - pos.y < 0.6f && !collides(wd, pos.x - w, best + 0.01, pos.z - w, pos.x + w, best + h, pos.z + w)) {
+        pos.y = best; vel.y = 0; onGround = true;
+      }
     }
   }
   eye = swimming || crawling ? SWIM_EYE : sneaking ? EYE_SNEAK : EYE;
-  if (onGround && !contacts.lava && R.tSolid[wd.getBlock(ifloor(pos.x), ifloor(pos.y - 0.1f), ifloor(pos.z))]) { lastSafe = pos; hasLastSafe = true; }
+  if (onGround && !contacts.lava && R.tSolid[groundUnder(wd, pos, nullptr, 0.1f)]) { lastSafe = pos; hasLastSafe = true; }
   // view bob and the stroke of arms and legs in the water
   float hs = std::hypot(vel.x, vel.z);
   bobAmt += ((onGround ? std::min(1.f, hs / WALK) : 0.f) - bobAmt) * std::min(1.f, dt * 8);
@@ -332,7 +441,7 @@ MoveInfo Player::move(const World& wd, const PlayerInput& inp, float dt, const M
 // ---- save record: the original's Player.toJSON keys (+ engine fields) ----------------------------
 json Player::save() const {
   json j = Entity::save();
-  j["name"] = name; j["skin"] = skin; j["mode"] = mode; j["flying"] = flying;
+  j["name"] = name; j["skin"] = skin; j["mode"] = mode; j["flying"] = flying; if (landCubes) j["landCubes"] = true;
   j["x"] = pos.x; j["y"] = pos.y; j["z"] = pos.z; j["dim"] = jsFromDim(dimOfY(ifloor(pos.y)));
   j["health"] = hp; j["maxHealth"] = maxHp; j["xp"] = xp; j["level"] = level; j["hv"] = 2;  j["heartCrystals"] = heartCrystals; j["air"] = air;
   j["stamina"] = stamina; j["secondChance"] = secondChanceCd;
@@ -352,7 +461,7 @@ void Player::load(const json& j) {
   Entity::load(j);
   type = "player";
   auto num = [&](const char* k, float& v) { if (j.contains(k) && j[k].is_number()) v = j[k].get<float>(); };
-  name = j.value("name", name); skin = j.value("skin", skin); mode = j.value("mode", mode); flying = j.value("flying", false);
+  name = j.value("name", name); skin = j.value("skin", skin); mode = j.value("mode", mode); flying = j.value("flying", false); landCubes = j.value("landCubes", false);
   num("x", pos.x); num("y", pos.y); num("z", pos.z); num("yaw", yaw); num("pitch", pitch);
   num("health", hp); num("maxHealth", maxHp); num("fuel", fuel);
   xp = j.value("xp", 0); level = j.value("level", 0);
@@ -373,7 +482,11 @@ void Player::load(const json& j) {
   else if (j.contains("spawnPoint") && j["spawnPoint"].is_array()) spawnPoint = {j["spawnPoint"][0], j["spawnPoint"][1], j["spawnPoint"][2]};
   spawnRealm = j.value("spawnRealm", 0);
   pocketReturn = j.value("pocketReturn", json());
-  if (j.contains("stats") && j["stats"].is_object()) for (auto& [k, v] : j["stats"].items()) stats[k] = v;
+  if (j.contains("stats") && j["stats"].is_object()) {
+    for (auto& [k, v] : j["stats"].items()) stats[k] = v;
+    // a save from before the long road was re-paced: its skills onto our curve, what it learnt kept (sim/progression.h)
+    if (!j["stats"].contains("rpgv")) { stats.erase("rpgv"); progressionMigrate(*this); }
+  }
   carrying = j.value("carrying", json());
   grave = j.value("grave", json());
   if (!grave.is_object() && stats.contains("grave") && stats["grave"].is_object()) grave = stats["grave"];   // (sim/corpse.cpp keeps the two the same)

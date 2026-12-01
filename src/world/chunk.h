@@ -3,6 +3,7 @@
 // with the height doubled to 256 and all-air sections left unallocated.
 #pragma once
 #include "world/dims.h"
+#include "world/placement.h"
 #include "core/registry.h"
 #include <array>
 #include <atomic>
@@ -83,7 +84,20 @@ public:
   const Section* section(int sy) const { return secs[sy].get(); }
   Section* ensure(int sy);
   void recomputeMaxY();
-  void compact();                 // free all-air sections
+  void compact();                 // free all-air sections (their land data, kept apart, stays)
+
+  // Smooth land worlds (world/land.h): each cell's signed distance to the land, per section, only where there is land
+  // near. Read through the cell's block (landReconcile): a section without any reads half a block in or out, by its
+  // blocks. Band-local y.
+  i8 dens(int x, int y, int z) const;
+  void setDens(int x, int y, int z, i8 v);
+  bool hasDens(int sy) const { return (unsigned)sy < (unsigned)SECS && densS[sy] != nullptr; }
+  void dropDens(int sy) { if ((unsigned)sy < (unsigned)SECS) densS[sy].reset(); }
+  const i8* densSection(int sy) const { return densS[sy].get(); }
+  i8* ensureDens(int sy);         // (filled with 0, "nothing stored", when new)
+  std::array<std::unique_ptr<i8[]>, SECS> densS;
+  // where things sit in their cells (world/placement.h), colIdx -> record (sparse; saved as "pr")
+  std::unordered_map<u16, PlaceRec> placeRecs;
 
   std::array<std::unique_ptr<Section>, SECS> secs;
   std::array<u8, SECS> airLight;  // nibble of unallocated sections
@@ -97,7 +111,7 @@ public:
   bool dirty = false;             // unsaved changes
   bool lightReady = false;
   i64 savedAt = 0;
-  u32 sectionDirty = 0;           // bit per section needing a remesh
+  u32 edits = 0;                  // counts its blocks changing (what reads it now and then sees it change: render/env_layers.cpp)
   std::atomic<int> refs{0};       // background readers (meshing gathers on the main thread, so rarely used)
   json extra;                     // per-chunk data for systems (structures placed, etc.)
   // cells whose block a player put down (colIdx; World::placedAt): saved with the chunk ("pl", runs of indices), cleared

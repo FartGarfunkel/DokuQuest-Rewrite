@@ -4,11 +4,15 @@
 #include "sim/immersive.h"
 #include "sim/heat.h"
 #include "sim/camping.h"
+#include "sim/land_physics.h"
+#include "sim/rope_swing.h"
 #include "sim/physics.h"
 
 namespace dq {
+vec3 campfireSpot(const World& w, ivec3 at, int k);   // sim/station_work.h (its header brings a giveOrDrop of its own)
+bool campfireSpit(const World& w, ivec3 at);
 
-const vec2 CAMP_SPOTS[4] = {{0.28f, 0.2f}, {0.72f, 0.2f}, {0.72f, 0.8f}, {0.28f, 0.8f}};
+
 
 namespace {
 struct Ids { BlockId campfire = 0, soul = 0, rope = 0, anchor = 0, bag = 0, hay = 0; };
@@ -69,7 +73,7 @@ CampState& campState(Level& lv) {
 }
 } // namespace
 
-bool isCampfire(BlockId id) { const Ids& I = ids(); return id && (id == I.campfire || id == I.soul); }
+bool isCampfire(BlockId id) { return id && reg().tCampfire[id]; }   // (a campfire, a soul campfire, a cooking grill)
 bool campfireLit(World& w, int x, int y, int z) { return isCampfire(w.getBlock(x, y, z)) && !(w.getMeta(x, y, z) & CAMPFIRE_OUT); }
 const CellSet& campfiresIn(Level& lv, int realm) {
   if (World* w = lv.worldIfOpen(realm)) return campState(lv).attach(*w);
@@ -206,11 +210,22 @@ bool grappleLodge(Level& lv, Player& p, const json& stack, int hx, int hy, int h
     f = n.x > 0 ? 3 : n.x < 0 ? 1 : n.z > 0 ? 0 : 2;   // facing the wall
   }
   w.setBlock(A.x, A.y, A.z, I.anchor, (u8)f);
-  int y = top, k = 0, floorY = landBottomY(top);
-  while (y > floorY && k < 48 && air(rx, y, rz)) { w.setBlock(rx, y, rz, I.rope, HOOK_ROPE); y--; k++; }
-  w.setBlockEntity(A.x, A.y, A.z, {{"type", "grapple"}, {"stack", stack}, {"col", {rx, rz, top, y + 1}}});
-  sfxAt(lv, "rope_place", vec3(rx + 0.5f, (float)top, rz + 0.5f), 20);
-  if (k > 1) toast(lv, p, "The hook catches. " + std::to_string(k) + " blocks of rope drop to the ground", "good");
+  // the rope drops from it, free (sim/rope_swing.h): down to the ground and a little more, lying there; jump into it or
+  // use it to take hold, and swing
+  const vec3 hangAt = n.y == 1 ? vec3(hx + 0.5f + (rx - hx) * 0.5f, (float)hy + 1.02f, hz + 0.5f + (rz - hz) * 0.5f)   // (over the edge)
+                    : n.y == -1 ? vec3(hx + 0.5f, (float)hy - 0.05f, hz + 0.5f)                                          // (under a ceiling)
+                    : vec3(rx + 0.5f - n.x * 0.42f, (float)top + 1.6f, rz + 0.5f - n.z * 0.42f);                         // (on a wall's face)
+  // (down its column to the ground: beside the block from its own height over an edge, else from under the hook)
+  int y = n.y == 1 ? hy : A.y - 1, k = 0;
+  const int floorY = landBottomY(y);
+  while (y > floorY && k < 48 && air(rx, y, rz)) { y--; k++; }
+  float ground = (float)y + 1;
+  if (w.smooth) if (const float g = landSurfaceBelow(w, hangAt.x, hangAt.y - 0.05f, hangAt.z, (float)k + 2); g > -INFINITY) ground = std::max(ground, g);
+  const float len = std::clamp(hangAt.y - ground + 0.8f, 1.5f, HOOK_RANGE + 2.f);
+  spawnRopeLine(lv, p.realm, hangAt, len, A);
+  w.setBlockEntity(A.x, A.y, A.z, {{"type", "grapple"}, {"stack", stack}, {"free", true}});
+  sfxAt(lv, "rope_place", hangAt, 20);
+  toast(lv, p, "The hook catches. The rope drops " + std::to_string((int)std::lround(len)) + " blocks: jump into it or use it to swing", "good");
   return true;
 }
 static void removeHookRope(World& w, const json& col) {
@@ -225,7 +240,8 @@ void grappleTake(Level& lv, Player& p, ivec3 a, bool give) {
   json col = e && e->is_object() ? e->value("col", json()) : json();
   ItemStack st = e && e->is_object() && e->contains("stack") ? ItemStack::fromJson((*e)["stack"]) : ItemStack();
   if (st.empty()) st = ItemStack("grappling_hook", 1);
-  removeHookRope(w, col);
+  removeHookRope(w, col);   // (a hook caught before its rope hung free: a column of rope blocks)
+  removeRopeLinesAt(lv, p.realm, a);
   if (w.getBlock(a.x, a.y, a.z) == ids().anchor) { w.setBlockEntity(a.x, a.y, a.z, nullptr); w.setBlock(a.x, a.y, a.z, AIR); }
   if (give) giveOrDrop(lv, p, st); else dropItem(lv, p.realm, st, vec3(a.x + 0.5f, a.y + 0.3f, a.z + 0.5f));
   sfxAt(lv, "rope_place", C(a.x, a.y, a.z), 16);
@@ -449,8 +465,8 @@ void campingTick(Level& lv, double dt) {
           items[k] = nullptr; (*e)["t"][k] = 0;
           auto sm = reg().smelting.find(s.id);
           if (sm != reg().smelting.end()) {
-            vec2 sp = CAMP_SPOTS[k];
-            dropItem(lv, realm, ItemStack(sm->second, 1), vec3(c.x + sp.x, c.y + 0.7f, c.z + sp.y), vec3((sp.x - 0.5f) * 2, 3, (sp.y - 0.5f) * 2));
+            const vec3 at = campfireSpot(*w, c, k), out = at - (vec3(c) + vec3(0.5f, at.y - c.y, 0.5f));   // (off its spot, outward)
+            dropItem(lv, realm, ItemStack(sm->second, 1), at + vec3(0, 0.15f, 0), vec3(out.x * 2, 3, out.z * 2 + (campfireSpit(*w, c) ? (k & 1 ? 0.6f : -0.6f) : 0.f)));
             workXpNear(lv, realm, vec3(c) + vec3(0.5f), 10, "cooking", workxp::CAMPFIRE);   // the cook by the fire (sim/deeds.h)
           }
           sfxAt(lv, "pop", vec3(c.x + 0.5f, c.y + 0.6f, c.z + 0.5f));
@@ -484,11 +500,11 @@ void campingTick(Level& lv, double dt) {
 
 void registerCampingEntities() {
   registerEntityFactory("grappling_hook", [](const std::string&) { return std::make_unique<GrappleHook>(); });
+  registerRopeLines();   // (the hook's free rope: sim/rope_swing.h)
   registerLevelSystem([](Level&) { return std::make_shared<CampState>(); });
   // an out campfire gives no light (camping.js metaLight)
-  for (const char* k : {"campfire", "soul_campfire"}) {
-    BlockId id = reg().blockId(k);
-    if (!id) continue;
+  for (BlockId id = 1; id < (BlockId)reg().blocks.size(); id++) {   // (every fire to cook on: blocks.json "campfireKind")
+    if (!reg().tCampfire[id]) continue;
     reg().blocks[id].props["lightMeta"] = "campfire";
     reg().tLMeta[id] = 1;
   }

@@ -429,6 +429,22 @@ static void registerBuiltinCommands() {
     }
     return "Summoned " + std::to_string(n) + " " + (!a.empty() && toLower(a[0]) == "spider_jockey" ? std::string("spider jockey") : t);
   });
+  C("tame", "[radius]", "Tame the nearest creature that can be tamed (a pet, a mount, stock), to you", true, [](CommandCtx& c, std::vector<std::string>& a) -> std::string {
+    const double rr = num(a, 0, 6); const float r = std::isfinite(rr) ? (float)clampv(rr, 1.0, 32.0) : 6.f;
+    const json& M = reg().mobs;
+    Entity* best = nullptr; float bd = r;
+    for (auto& e : c.lv.entities()) {
+      if (e->removed || e->isPlayer() || e->realm != c.p.realm || !M.is_object() || !M.contains(e->type)) continue;
+      const json& T = M[e->type];
+      if (T.value("hostile", false) || T.value("boss", false) || T.value("npc", false)) continue;
+      const float d = glm::distance(e->pos, c.p.pos);
+      if (d < bd) { bd = d; best = e.get(); }
+    }
+    if (!best) return "Nothing to tame within " + std::to_string((int)r) + " blocks";
+    if (!best->data.is_object()) best->data = json::object();
+    best->data["owner"] = c.p.name;   // (it takes its owner up on its next step: sim/creature.h adoptDataOwner)
+    return "Tamed " + best->type;
+  });
   C("looks", "<creature>", "Every look a creature comes in, side by side", true, [](CommandCtx& c, std::vector<std::string>& a) -> std::string {
     if (a.empty()) throw CommandUsage{};
     int n = spawnLookRow(c.lv, c.p.realm, c.p.pos, c.p.yaw, toLower(a[0]));

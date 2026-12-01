@@ -11,6 +11,18 @@
 #include <stb_image.h>
 
 namespace dq {
+
+static vec3 turnAbout(int axis, float deg, vec3 d) {
+  if (axis < 0 || deg == 0) return d;
+  const float r = glm::radians(deg), cs = std::cos(r), sn = std::sin(r);
+  if (axis == 0) return vec3(d.x, d.y * cs - d.z * sn, d.y * sn + d.z * cs);
+  if (axis == 1) return vec3(d.x * cs + d.z * sn, d.y, -d.x * sn + d.z * cs);
+  return vec3(d.x * cs - d.y * sn, d.x * sn + d.y * cs, d.z);
+}
+bool packBoxTurned(const PackModelBox& b) { return (b.rotAxis >= 0 && b.rotAngle != 0) || (b.rotAxis2 >= 0 && b.rotAngle2 != 0); }
+vec3 packBoxTurnDir(const PackModelBox& b, vec3 d) { return turnAbout(b.rotAxis2, b.rotAngle2, turnAbout(b.rotAxis, b.rotAngle, d)); }
+vec3 packBoxUnturnDir(const PackModelBox& b, vec3 d) { return turnAbout(b.rotAxis, -b.rotAngle, turnAbout(b.rotAxis2, -b.rotAngle2, d)); }
+
 namespace {
 std::shared_ptr<const std::map<std::string, PackModel>> g_models;
 
@@ -76,6 +88,10 @@ PackModel parseBlockModel(const json& j, const std::function<int(const std::stri
       const json& r = e["rotation"];
       const std::string ax = r.value("axis", std::string("y"));
       b.rotAxis = ax == "x" ? 0 : ax == "y" ? 1 : 2; b.rotAngle = r.value("angle", 0.f);
+      if (r.contains("then") && r["then"].is_object()) {
+        const std::string a2 = r["then"].value("axis", std::string("y"));
+        b.rotAxis2 = a2 == "x" ? 0 : a2 == "y" ? 1 : 2; b.rotAngle2 = r["then"].value("angle", 0.f);
+      }
       if (r.contains("origin")) b.rotOrigin = vec3(r["origin"][0].get<float>(), r["origin"][1].get<float>(), r["origin"][2].get<float>());
     }
     if (e.contains("faces")) for (int f = 0; f < 6; f++) {
@@ -375,6 +391,42 @@ void buildFurnaceModels(TileSet& ts) {
     if (getenv("DQ_DEV_FURNACE")) DQ_LOG("furnace %s: floor %.1f top %.1f x %.1f..%.1f grille %d up %d (%.1f..%.1f)", k, fm.floorY, fm.topY, fm.floorX0, fm.floorX1, (int)fm.grille, (int)fm.up, fm.upFloorY, fm.upTopY);
     (*D)[front] = fm;
     if (lit >= 0) { FurnaceModel fl = fm; fl.back.boxes[0].face[0].tile = lit; (*D)[lit] = fl; }   // (lit: the same holes, its fire behind them)
+  }
+  {   // the trommel keeps its own pictures, with two real openings cut in: the hopper on top, the firebox in the front.
+    // One shell. Nothing floats, and nothing sticks out of the block.
+    const int front = at("trommel_front"), lit = at("trommel_front_lit"), side = at("trommel_side"), top = at("trommel_top"), bot = at("trommel_bottom");
+    if (front >= 0 && side >= 0 && top >= 0) {
+      auto face = [&](int tile, float u0, float v0, float u1, float v1) { PackModelFace f; f.tile = tile; f.uv = vec4(u0, v0, u1, v1); return f; };
+      auto put = [&](FurnaceModel& fm, vec3 a, vec3 b) {
+        PackModelBox bx; bx.from = a; bx.to = b;
+        const PackModelFace inn = face(front, 6, 6, 10, 10);   // the dark of the firebox, on the inside of a hole
+        for (int i = 0; i < 6; i++) bx.face[i] = inn;
+        if (a.z <= 0.01f) bx.face[0] = face(front, 16 - b.x, 16 - b.y, 16 - a.x, 16 - a.y);
+        if (b.z >= 15.99f) bx.face[1] = face(side, a.x, 16 - b.y, b.x, 16 - a.y);
+        if (a.x <= 0.01f) bx.face[2] = face(side, a.z, 16 - b.y, b.z, 16 - a.y);
+        if (b.x >= 15.99f) bx.face[3] = face(side, 16 - b.z, 16 - b.y, 16 - a.z, 16 - a.y);
+        if (b.y >= 15.99f) bx.face[4] = face(top, a.x, a.z, b.x, b.z);
+        if (a.y <= 0.01f && bot >= 0) bx.face[5] = face(bot, a.x, a.z, b.x, b.z);
+        fm.body.boxes.push_back(bx);
+      };
+      FurnaceModel fm;
+      fm.floorY = 4; fm.floorX0 = 4; fm.floorX1 = 12; fm.topY = 11;   // fuel lies on the floor of the front opening
+      fm.up = true; fm.upFloorY = 11; fm.upTopY = 16; fm.upX0 = 5; fm.upX1 = 11;
+      put(fm, {0, 0, 0}, {16, 4, 16});          // the bed, under the firebox
+      put(fm, {0, 4, 0}, {4, 11, 16});          // left of the front opening
+      put(fm, {12, 4, 0}, {16, 11, 16});        // right of it
+      put(fm, {4, 4, 7}, {12, 11, 16});         // the drum, behind the opening
+      put(fm, {4, 11, 0}, {12, 16, 5});         // the front lip over the firebox
+      put(fm, {0, 11, 5}, {5, 16, 11});         // the hopper rim, open in the middle
+      put(fm, {11, 11, 5}, {16, 16, 11});
+      put(fm, {0, 11, 11}, {16, 16, 16});
+      put(fm, {5, 10.6f, 5}, {11, 11, 11});     // the shelf you set things on
+      PackModelBox back; back.from = vec3(4, 4, 6.7f); back.to = vec3(12, 11, 7); back.shade = false;
+      back.face[0] = face(front, 4, 5, 12, 12);                        // the back of the firebox, seen through the opening
+      fm.back.boxes.push_back(back);
+      (*D)[front] = fm;
+      if (lit >= 0) { FurnaceModel fl = fm; fl.back.boxes[0].face[0].tile = lit; (*D)[lit] = fl; }
+    }
   }
   std::atomic_store(&g_furnace, std::shared_ptr<const std::unordered_map<int, FurnaceModel>>(D));
   if (!D->empty()) DQ_LOG("furnaces hollowed: %zu fronts", D->size());

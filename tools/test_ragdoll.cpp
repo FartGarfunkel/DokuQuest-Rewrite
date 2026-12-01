@@ -32,7 +32,7 @@ int main(int argc, char** argv) {
   const int Y = dimBase(DIM_OVERWORLD) + 200;   // high in the sky: nothing but what we build
   const vec3 eye(8.5f, Y + 1, 8.5f);
   double t0 = nowSeconds();
-  while (nowSeconds() - t0 < 60) {
+  while (nowSeconds() - t0 < 120) {   // (a busy machine, several suites at once: given time)
     w.stream({{eye, 2, false}}, 30);
     bool all = true;
     for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) if (!w.chunk(DIM_OVERWORLD, cx, cz)) all = false;
@@ -40,6 +40,10 @@ int main(int argc, char** argv) {
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
   }
   check(w.chunk(DIM_OVERWORLD, 0, 0) != nullptr, "the test chunks load");
+  if (!w.chunk(DIM_OVERWORLD, 0, 0)) {   // (without them every point is in the solid, and measuring how deep took hours)
+    printf("\n%d passed, %d failed\n", passes, fails);
+    return 1;
+  }
   auto B = [](const char* k) { return reg().blockId(k); };
   const BlockId stone = B("stone"), stairs = B("cobblestone_stairs"), slab = B("stone_slab"), water = B("water"), lava = B("lava");
   const int cx = 8, cz = 8;   // where each creature dies (the middle of a 13 x 13 stage)

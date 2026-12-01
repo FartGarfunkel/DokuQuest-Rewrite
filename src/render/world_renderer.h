@@ -25,11 +25,12 @@ public:
   void drawOpaque(const FrameCtx& f);
   void drawCutout(const FrameCtx& f);
   void drawTranslucent(const FrameCtx& f);
-  // loose meshes (render/moving_layer.cpp: a moving piece): meshed once like a section, drawn with a model matrix that
-  // takes its section-local vertices to camera-relative space; 0 = none
+  // loose meshes (render/moving_layer.cpp: a moving piece; render/felled_layer.cpp: a felled tree): meshed once like a
+  // section, drawn with a model matrix that takes its section-local vertices to camera-relative space; 0 = none.
+  // tipped: the matrix tips it off the block axes (a tree falling), so it keeps the shade it was meshed with
   u32 looseBuild(const MeshInput& in);
   void looseFree(u32 id);
-  void drawLoose(const FrameCtx& f, int pass, u32 id, const mat4& model);
+  void drawLoose(const FrameCtx& f, int pass, u32 id, const mat4& model, bool tipped = false);
   void reloadShaders();
   void remeshAll();
   void setTiles(const TileSet& ts);          // the plant builder's copy of the tiles (+ remesh)
@@ -63,6 +64,7 @@ public:
   // stats
   int drawnSections = 0, totalSections = 0, pendingJobs = 0;
   size_t arenaBytes = 0, usedBytes = 0;
+  size_t freeBlocks() const { return freeList.size(); }
   // the terrain's memory budget (Options > Terrain memory; 0 = none): past it, the sections farthest out are let go and
   // the ring is drawn by the far land instead (render/distant.cpp), the meshed radius pulled in a chunk at a time; it
   // reaches back out as memory frees up
@@ -80,7 +82,14 @@ private:
   struct Loose { GLuint vao = 0, vbo = 0; u32 nq[3] = {0, 0, 0}; };
   std::map<u32, Loose> loose; u32 looseNext = 1;
   void bindPass(const FrameCtx& f, int pass);
-  struct SecMesh { u32 base = 0, cap = 0; u32 nq[3] = {0, 0, 0}; vec3 origin{0}; MeshFx fx; bool detail = true; };
+  // a Smooth world's land surface for a section: its own buffer of triangles (render/land_mesh.h), freed with the section
+  struct LandBuf { GLuint vao = 0, vbo = 0; u32 n = 0, cap = 0; LandBuf() = default; LandBuf(const LandBuf&) = delete; ~LandBuf(); };
+  struct SecMesh { u32 base = 0, cap = 0; u32 nq[3] = {0, 0, 0}; vec3 origin{0}; MeshFx fx; bool detail = true; LandBuf land; };
+  void uploadLand(SecMesh& m, const std::vector<LandVertex>& v);
+  void drawLand(const FrameCtx& f, bool shadow = false);
+  void drawLandShadow(const FrameCtx& f, const mat4& lightVP, vec3 centre, float radius);   // a Smooth world's land into the sun's shadow map
+  Shader landShader;
+  bool landMatsDirty = true;   // the blocks' pictures changed: the land shader's table is made again (render/land_materials.h)
   struct Result { SectionKey k; MeshOutput out; u32 gen = 0; };
   u32 generation = 0;   // bumped by setWorld: results from the world before are dropped
   struct Shared { std::mutex mx; std::vector<Result> done; };

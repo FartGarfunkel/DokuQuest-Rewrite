@@ -27,6 +27,10 @@ FallenVariant fallenVariant(ivec3 at, const FallenKind& K);
 // remains' cell's floor centre the origin), which parts are left out, and whether it still holds its thing
 struct FallenPose { std::unique_ptr<Creature> c; const RigModel* RM = nullptr; const FallenKind* K = nullptr; std::vector<u8> hide; bool held = true; };
 const FallenPose* fallenPose(const std::string& kind, int dim, int pose, int jitter);
+// the body as it's drawn, where the game drawing it knows it (render/fallen_layer.cpp: the low-poly look draws a body of its
+// own, bigger than the bones, a cloak on it): its boxes in blocks about the cell's floor centre, unturned. The remains'
+// outline and what's bumped are these once they're known, the bones' boxes until then (and on a server)
+void setFallenDrawnBoxes(const std::string& kind, int dim, int pose, int jitter, std::vector<std::pair<vec3, vec3>> boxes);
 // the remains' bones as boxes (pixels, the block's cell): set as their shapes (world/shapes.h setPlacedShapes)
 void registerFallen();
 

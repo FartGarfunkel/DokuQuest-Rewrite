@@ -366,7 +366,8 @@ void DistantTerrain::update(Level& lv, World& w, const FrameCtx& f, ThreadPool& 
       cacheFile = lv.folder / "lod_far.bin";
       // (the last part is the generators' own revision: bumped when land already made changes, so the cache is made again;
       // 2 = the sky without aercloud blocks)
-      cacheTag = std::string(DQ_VERSION) + "/" + std::to_string(lv.info.genVersion) + "/" + std::to_string(lv.info.seed) + "/2";
+      cacheTag = std::string(DQ_VERSION) + "/" + std::to_string(lv.info.genVersion) + "/" + std::to_string(lv.info.seed) + "/2" +
+                 (lv.gen && lv.gen->opts.smooth ? "/smooth" : "");
       cacheLoaded = false;
       auto sh = shared; fs::path file = cacheFile; std::string tag = cacheTag;
       pool.submit([sh, file, tag] {

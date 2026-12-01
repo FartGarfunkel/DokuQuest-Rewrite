@@ -10,6 +10,8 @@
 //     ground cover: dense grass, white and purple flowers, berry bushes
 #include "gen/dimgens.h"
 #include "gen/isles_noise.h"
+#include "gen/tree_grow.h"
+#include "sim/dyntree.h"
 #include "core/registry.h"
 #include "core/itemstack.h"
 
@@ -174,6 +176,23 @@ void SkylandsGen::generateIsles(Chunk& ch) {
     for (int row = 4; row <= 11; row++) for (int dz = -4; dz <= 4; dz++) for (int dx = -4; dx <= 4; dx++)
       if (dx * dx + (row - 8) * (row - 8) + dz * dz <= 12 + ri(5)) putAir(x + dx, y + row, z + dz, K.goldLeaf);
   };
+  // terrain 27: grown by their species (gen/tree_grow.h). The islands' trees are planted from this chunk's own blocks (the
+  // ground they stand on is found in them), so each keeps inside its chunk: its reach is the way to the nearest edge
+  auto grownTree = [&](int x, int y, int z, const char* key) {
+    const TreeSpecies* sp = treeSpecies(key);
+    if (!sp) return;
+    const u32 hh = hash32(bx + x, y, bz + z, seed_ ^ 0x5C7);
+    std::vector<GrownBlock> gb;
+    grownTreeBlocks(*sp, hh, treeSizeOf(((hh >> 8) & 1023) / 1023.0), gb, std::min({x, 15 - x, z, 15 - z}), 0, false, round_);
+    const Registry& R = reg();
+    for (const GrownBlock& g : gb) {
+      const int X = x + g.at.x, Y = y + g.at.y, Z = z + g.at.z;
+      if (!inb(X, Y, Z)) continue;
+      const int i = colIdx(X, Y, Z); const BlockId cur = b.blocks[i];
+      if (!(cur == AIR || (R.tReplaceable[cur] && !R.tLiquid[cur]) || (!g.leaf && R.tLeaves[cur]))) continue;
+      b.blocks[i] = g.id; b.meta[i] = g.meta;
+    }
+  };
   const int land = skyBiome(bx + 8, bz + 8);
   const double perChunk = land == 1 ? 3.05 : land == 3 ? 2.55 : land == 2 ? 1.05 : 0.5;
   for (int layer = 0; layer < 2; layer++) {
@@ -181,10 +200,12 @@ void SkylandsGen::generateIsles(Chunk& ch) {
     if (layer == 1) n = n / 2;
     for (int t = 0; t < n; t++) {
       const bool gold = rnd() < 0.01;
-      const int x = gold ? 4 + ri(8) : 2 + ri(12), z = gold ? 4 + ri(8) : 2 + ri(12);
+      int x = gold ? 4 + ri(8) : 2 + ri(12), z = gold ? 4 + ri(8) : 2 + ri(12);
+      if (grown_) { x = std::clamp(x, 3, 12); z = std::clamp(z, 3, 12); }   // (a grown tree a little in from the edge: room for its crown)
       const int y = floorTop(x, z, layer);
       if (y < 0) continue;
-      if (gold) goldenOak(x, y, z); else skyroot(x, y, z);
+      if (grown_) grownTree(x, y, z, gold ? "golden_oak" : "skyroot");
+      else if (gold) goldenOak(x, y, z); else skyroot(x, y, z);
     }
   }
   // ---- a crystal tree on its islet, floating (1 chunk in 50) ----
@@ -198,8 +219,17 @@ void SkylandsGen::generateIsles(Chunk& ch) {
         if (m <= 2) { put(x + dx, y, z + dz, K.grass); put(x + dx, y - 1, z + dz, K.holy); }
         if (m <= 1) put(x + dx, y - 2, z + dz, K.holy);
       }
+      const BlockId twig = grown_ ? reg().blockId("skyroot_branch") : 0;
+      if (twig) {   // terrain 27: its wood a growing tree's, tapering up the trunk, thin twigs out to the sides
+        for (int k = 1; k <= 7; k++) { const int i = colIdx(x, y + k, z); b.blocks[i] = twig; b.meta[i] = branchMeta(6 - (k - 1) * 4 / 6); }
+        for (int dy : {3, 6}) for (int k = 0; k < 4; k++) {
+          const int X = x + DIRX[k], Z = z + DIRZ[k];
+          if (inb(X, y + dy, Z) && b.blocks[colIdx(X, y + dy, Z)] == AIR) { b.blocks[colIdx(X, y + dy, Z)] = twig; b.meta[colIdx(X, y + dy, Z)] = branchMeta(1); }
+        }
+      } else {
       for (int k = 1; k <= 7; k++) put(x, y + k, z, K.skyLog);
       for (int dy : {3, 6}) for (int k = 0; k < 4; k++) putAir(x + DIRX[k], y + dy, z + DIRZ[k], K.skyLog);
+      }
       auto layerShape = [&](int dy, int kind) {
         for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) {
           const int m = std::abs(dx) + std::abs(dz);
@@ -235,6 +265,22 @@ void SkylandsGen::generateIsles(Chunk& ch) {
   }
   // the bronze, silver and gold dungeons are structures (gen/structures_skylands.cpp)
   structures.build(b, ch);
+  // a Smooth world's land: the islands' density as a distance (its value over its slope; gen/land_density.h)
+  if (b.landOn) {
+    std::vector<double> cc((size_t)9 * IslesNoise::CY);
+    for (int i = 0; i < 3; i++) for (int k = 0; k < 3; k++) std::copy(C[i][k], C[i][k] + IslesNoise::CY, cc.begin() + (i * 3 + k) * IslesNoise::CY);
+    b.landField = [cc, DY](int x, int y, int z) -> float {
+      auto d = [&](int xx, int yy, int zz) {
+        xx = std::clamp(xx, 0, 15); zz = std::clamp(zz, 0, 15);
+        const int ix = xx >> 3, iz = zz >> 3; const double fx = (xx & 7) / 8.0, fz = (zz & 7) / 8.0;
+        auto col = [&](int i, int k) { return cc.data() + (i * 3 + k) * IslesNoise::CY; };
+        return islesAt(col(ix, iz), col(ix + 1, iz), col(ix, iz + 1), col(ix + 1, iz + 1), fx, fz, yy - DY);
+      };
+      const double v = d(x, y, z);
+      const double gx = (d(x + 1, y, z) - d(x - 1, y, z)) * 0.5, gy = (d(x, y + 1, z) - d(x, y - 1, z)) * 0.5, gz = (d(x, y, z + 1) - d(x, y, z - 1)) * 0.5;
+      return (float)std::clamp(-v / std::max(std::sqrt(gx * gx + gy * gy + gz * gz), 1e-4), -8.0, 8.0);
+    };
+  }
   b.store(ch);
 }
 

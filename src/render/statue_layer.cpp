@@ -31,7 +31,7 @@ public:
       auto& c = dummies[mob];
       if (!c) c = std::make_unique<Creature>(mob);
       Creature& M = *c;
-      const RigModel* RM = rigModel(M.modelKey());
+      const RigModel* RM = creatureDrawRig(M.modelKey());
       const CreatureModelGL* CM = creatureModel(M.modelKey());
       if (!RM || !CM) return;
       if (!begun) { if (!D.begin(f)) return; begun = true; }

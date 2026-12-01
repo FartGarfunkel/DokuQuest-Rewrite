@@ -3,6 +3,7 @@
 // gliding back to the eyes), its crafting table worked on the table's own top. Ours sets the pieces on the in-world grid
 // of sim/worktable.h (one at a time, read from where you stand, synced like any block entity).
 #include "ui/cinematic.h"
+#include "world/placement.h"
 #include "ui/cinematic_internal.h"
 #include "ui/book_ui.h"
 #include "ui/screen.h"
@@ -188,16 +189,14 @@ public:
       const mat4 inv = glm::inverse(cam.viewProj);
       vec4 n0 = inv * vec4(ndc, -1, 1), n1 = inv * vec4(ndc, 1, 1);
       const vec3 a0 = vec3(n0) / n0.w, a1 = vec3(n1) / n1.w;
-      const float topY = (float)(at.y + 1 - cam.origin.y);
-      if (std::fabs(a1.y - a0.y) > 1e-5f) {
-        const float u = (topY - a0.y) / (a1.y - a0.y);
-        const vec3 hitRel = a0 + (a1 - a0) * u;
-        const vec3 hp = vec3(glm::dvec3(hitRel) + cam.origin);
+      // (the ray into the table's own frame: it may have been set down turned or moved in its cell)
+      const vec3 l0 = placeLocal(w, at, vec3(glm::dvec3(a0) + cam.origin)), l1 = placeLocal(w, at, vec3(glm::dvec3(a1) + cam.origin));
+      if (std::fabs(l1.y - l0.y) > 1e-5f) {
+        const float u = (1.f - l0.y) / (l1.y - l0.y);
+        const vec3 lp = l0 + (l1 - l0) * u;
         const vec4 gr = worktableGridRect();
-        if (u > 0 && hp.x >= at.x + gr.x - 0.02f && hp.x < at.x + gr.z + 0.02f && hp.z >= at.z + gr.y - 0.02f && hp.z < at.z + gr.w + 0.02f) {
-          RayHit h; h.hit = true; h.block = at; h.normal = ivec3(0, 1, 0); h.point = hp;
-          hover = worktableCell(h);
-        }
+        if (u > 0 && lp.x >= gr.x - 0.02f && lp.x < gr.z + 0.02f && lp.z >= gr.y - 0.02f && lp.z < gr.w + 0.02f)
+          hover = worktableCellAt(vec3(std::clamp(lp.x, gr.x, gr.z - 1e-4f), 1.f, std::clamp(lp.z, gr.y, gr.w - 1e-4f)));
       }
     }
     const int shown = padMode ? cursor : hover;
@@ -871,11 +870,14 @@ public:
     S.at = at; S.t = 0; S.phase = 1; S.kind = 5;
     leanPose(S, p.pos + vec3(0, p.eye, 0));
     chestScreenOpened(at, true); opened = true;   // (render/chest_layer.cpp: the lid up, both halves of a large chest)
+    liftedLid = chestScreenLiftLid(a.session->world(), at);   // (our own chest's or barrel's: its own, in the world)
   }
   void onClose(App& a) override {
     Scene& S = scene(); if (S.phase == 1 || S.phase == 2) { S.phase = 3; S.t = 0; }
     cinematicSetAimPoint(false);
     if (opened) { chestScreenOpened(at, false); opened = false; if (a.audio) a.audio->playAt("chest_close", vec3(at) + vec3(0.5f)); }
+    if (liftedLid && a.session) chestScreenDropLid(a.session->world(), at);
+    liftedLid = false;
   }
   bool onBack(App&) override { if (bag.on) { bag.on = false; return true; } return false; }
   void update(App& a, double) override {
@@ -1020,7 +1022,7 @@ public:
   }
 private:
   ivec3 at; ivec3 halves[2]{}; int nh = 0, per = 27;
-  int cursor = -1; bool pad = false, showBag = true, opened = false;
+  int cursor = -1; bool pad = false, showBag = true, opened = false, liftedLid = false;
   BagPad bag;
   // the hand into a slot: put in what's in it (empty hand: take the stack); one: just one; toBag: the stack to your bag
   void act(App& a, int slot, bool one, bool toBag) {

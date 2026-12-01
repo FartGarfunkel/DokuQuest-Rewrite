@@ -35,7 +35,19 @@ public:
   void onBlockChanged(World& w, int x, int y, int z, BlockId, BlockId newId) override {
     if (cl.applying || (w.changeFlags & (SetFlags::NoModify | SetFlags::FromNet))) return;
     std::string r = std::to_string(w.realm);
-    cl.blkOut[r].push_back(json::array({x, y, z, cl.toServer(newId), w.getMeta(x, y, z)}));
+    json b = json::array({x, y, z, cl.toServer(newId), w.getMeta(x, y, z)});
+    if (w.smooth) b.push_back((int)w.getDens(x, y, z));   // a Smooth world's: the cell's land too (an older host ignores it)
+    cl.blkOut[r].push_back(std::move(b));
+    cl.stats.blocksOut++;
+  }
+  void onPlaceChanged(World& w, int x, int y, int z) override {   // where a thing sits in its cell (world/placement.h): [x,y,z,"p",rec]
+    if (cl.applying || (w.changeFlags & (SetFlags::NoModify | SetFlags::FromNet))) return;
+    cl.blkOut[std::to_string(w.realm)].push_back(json::array({x, y, z, "p", placeRecToJson(w.placeRec(x, y, z))}));
+    cl.stats.blocksOut++;
+  }
+  void onLandChanged(World& w, int x, int y, int z) override {   // the land alone (a cube set down, land put back): [x,y,z,"d",dens]
+    if (cl.applying || (w.changeFlags & (SetFlags::NoModify | SetFlags::FromNet))) return;
+    cl.blkOut[std::to_string(w.realm)].push_back(json::array({x, y, z, "d", (int)w.getDens(x, y, z)}));
     cl.stats.blocksOut++;
   }
   void onAttachmentsChanged(World& w, int x, int y, int z) override {   // (in the blocks' stream, in order with them)
@@ -475,6 +487,10 @@ void NetClient::sendMe() {
     const bool off = !p.offhand.empty() && !p.offhand[0].empty();
     m["of"] = off ? p.offhand[0].id : std::string(); if (off) if (std::string k = partToolModelKey(p.offhand[0]); !k.empty()) m["om"] = k;
     json ar = json::array(); for (auto& a : p.armor) ar.push_back(a.empty() ? json() : json(a.id)); m["ar"] = ar;
+    // (their dyes and trims: the others draw them so)
+    if (json t = stackLookTag(h); !t.is_null()) m["hdt"] = std::move(t);
+    if (off) if (json t = stackLookTag(p.offhand[0]); !t.is_null()) m["oft"] = std::move(t);
+    if (json t = lookTagsOf(p.armor); !t.is_null()) m["art"] = std::move(t);
   }
   // the combat batch (sim/combat_rpg.h): our game rolls and raises the shield, the host's decides the hits, so it has to know
   m["st"] = std::round(p.stamina * 10) / 10;
@@ -525,12 +541,24 @@ void NetClient::handle(u8 ty, json& m) {
         if (!b.is_array() || b.size() < 5) continue;
         int x = b[0], y = b[1], z = b[2];
         stats.blocksIn++;
-        if (b[3].is_string()) {   // the cell's attachments (world/attach.h)
-          if (w && w->isLoaded(x, y, z)) { applying = true; w->setAttachments(x, y, z, attachmentsFromJson(b[4]), SetFlags::FromNet | SetFlags::Urgent); applying = false; }
+        if (b[3].is_string()) {   // the cell's attachments (world/attach.h), or "d": a Smooth world's land alone
+          const bool land = b[3] == "d";
+          if (w && w->isLoaded(x, y, z)) {
+            applying = true;
+            if (land) { if (b[4].is_number()) w->setDens(x, y, z, (i8)std::clamp(b[4].get<int>(), -128, 127), SetFlags::FromNet | SetFlags::Urgent); }
+            else if (b[3] == "p") w->setPlaceRec(x, y, z, placeRecFromJson(b[4]), SetFlags::FromNet | SetFlags::Urgent);
+            else w->setAttachments(x, y, z, attachmentsFromJson(b[4]), SetFlags::FromNet | SetFlags::Urgent);
+            applying = false;
+          }
           else if (inWorldY(y)) stale.insert(packChunkKey(r, dimOfY(y), x >> 4, z >> 4));
           continue;
         }
-        if (w && w->isLoaded(x, y, z)) { applying = true; w->setBlock(x, y, z, toLocal(b[3].get<u32>()), (u8)b[4].get<int>(), SetFlags::FromNet | SetFlags::Urgent); applying = false; }
+        if (w && w->isLoaded(x, y, z)) {
+          applying = true;
+          w->setBlock(x, y, z, toLocal(b[3].get<u32>()), (u8)b[4].get<int>(), SetFlags::FromNet | SetFlags::Urgent);
+          if (b.size() >= 6 && b[5].is_number() && w->smooth) w->setDens(x, y, z, (i8)std::clamp(b[5].get<int>(), -128, 127), SetFlags::FromNet | SetFlags::Urgent);
+          applying = false;
+        }
         else if (inWorldY(y)) stale.insert(packChunkKey(r, dimOfY(y), x >> 4, z >> 4));   // fetched fresh when it loads
       }
       break;

@@ -4,6 +4,7 @@
 // (give, tp, kick), movement checks, saved players and the server going away.
 //   test_net [--userdir DIR] [--port N]       exit code 0 = everything passed
 #include "sim/attach_play.h"
+#include "world/land.h"
 #include "sim/attack_moves.h"
 #include <set>
 #include "core/init.h"
@@ -986,7 +987,8 @@ int main(int argc, char** argv) {
     // delay), and her drawn place must lag her by about the same (state and body together).
     {
       struct Field { const char* name; std::function<std::string(const Player&)> get; };
-      auto held = [](const Player& p) { return p.ghost ? p.inv[0].id : p.inv[clampv(p.selected, 0, (int)p.inv.size() - 1)].id; };
+      auto dyeOf = [](const ItemStack& a) { return a.tag.is_object() && a.tag.contains("col") ? "/" + a.tag["col"].get<std::string>() : std::string(); };   // (its colour: the others draw it so)
+      auto held = [dyeOf](const Player& p) { const ItemStack& h = p.ghost ? p.inv[0] : p.inv[clampv(p.selected, 0, (int)p.inv.size() - 1)]; return h.id + dyeOf(h); };
       const std::vector<Field> fields = {
         {"sneak", [](const Player& p) { return std::to_string(p.sneaking); }}, {"sprint", [](const Player& p) { return std::to_string(p.sprinting); }},
         {"swim", [](const Player& p) { return std::to_string(p.swimming); }}, {"fly", [](const Player& p) { return std::to_string(p.flying); }},
@@ -1003,7 +1005,7 @@ int main(int argc, char** argv) {
         {"station work", [](const Player& p) { return p.stationKind < 0 ? std::string("-") : std::to_string(p.stationKind) + "/" + std::to_string(p.workTap); }},
         {"digging", [](const Player& p) { return p.mineP > 0 ? strFormat("%d,%d,%d", p.mineAt.x, p.mineAt.y, p.mineAt.z) : std::string(); }},
         {"weapon swing", [](const Player& p) { return std::to_string(p.atkMove); }}, {"dodge roll", [](const Player& p) { return std::to_string(p.dodgeT > 0); }},
-        {"armour", [](const Player& p) { std::string s; for (auto& a : p.armor) s += a.id + ","; return s; }},
+        {"armour", [dyeOf](const Player& p) { std::string s; for (auto& a : p.armor) s += a.id + dyeOf(a) + ","; return s; }},
       };
       const ItemStack heldWas = A.me->held(), chestWas = A.me->armor[1];
       A.me->armor[1] = ItemStack("elytra", 1);
@@ -1032,6 +1034,8 @@ int main(int argc, char** argv) {
         {"weapon swing", [mv, mvLen](Player& p, double t) { if (t < mvLen) { p.atkMove = mv; p.atkT = (float)t; p.atkYaw = p.yaw; } }},
         {"roll", [](Player& p, double t) { p.dodgeT = (float)std::max(0.0, 0.4 - t); p.dodgeYaw = p.yaw; }},   // (counting down, as a roll does)
         {"armour", [](Player& p, double) { p.armor[0] = ItemStack("iron_helmet", 1); }},
+        {"dyed armour", [](Player& p, double) { p.armor[0] = ItemStack("leather_helmet", 1); p.armor[0].tag = {{"col", "#3366cc"}}; }},
+        {"dyed held", [](Player& p, double) { p.held() = ItemStack("leather_chestplate", 1); p.held().tag = {{"col", "#aa2233"}}; }},
         {"stand", [](Player&, double) {}},
       };
       auto neutral = [&](Player& p) {
@@ -1081,7 +1085,7 @@ int main(int argc, char** argv) {
             bad += std::string(" ") + fields[k].name + ": hers " + a + " seen " + b + ";";
             continue;
           }
-          for (size_t j = 1; j < mine.at[k].size(); j++) { const double late = tr.at[k][j] - mine.at[k][j]; maxLate = std::max(maxLate, late); sumLate += late; n++; }
+          for (size_t j = 1; j < mine.at[k].size(); j++) { const double late = tr.at[k][j] - mine.at[k][j]; if (late > 0.9) bad += strFormat(" %s late %.0f ms at [%s];", fields[k].name, late * 1000, mine.runs[k][j].c_str()); maxLate = std::max(maxLate, late); sumLate += late; n++; }
         }
         double dl = 0; for (double d : delays[v]) dl += d; dl /= std::max<size_t>(1, delays[v].size());
         const char* how2 = v == &B ? "directly" : v == &C ? "over the bad UDP link" : "over TCP through the jittery link";
@@ -1375,6 +1379,64 @@ int main(int argc, char** argv) {
     sh->stop("The host closed the world.");
     lv->net.reset();
     check(both(3, [&] { return C.nc && C.nc->lost(); }), "closing LAN lets the friend go");
+    C.leave();
+    g_clients.clear();
+    lv->close();
+  }
+
+  // ---- a Smooth land world shared (world/land.h): the land's distances go with the blocks, both ways ----
+  {
+    EventBus hostBus; RecFx hostFx;
+    LevelInfo li; li.name = "SmoothLan"; li.seedText = "smooth party"; li.rules = json{{"smoothTerrain", true}, {"_v", 1}};
+    auto lv = Level::create(userSub("saves"), li, &pool, &hostBus);
+    lv->fx = &hostFx;
+    auto hp = std::make_unique<Player>(); hp->name = "Hostess";
+    DimGenerator* g = lv->gen->forDim(DIM_OVERWORLD);
+    hp->pos = vec3(0.5f, dimBase(DIM_OVERWORLD) + (g ? g->spawnHeight(0, 0) : 100) + 2, 0.5f);
+    Player* host = static_cast<Player*>(lv->spawn(std::move(hp)));
+    net::HostOptions ho; ho.name = "SmoothLan"; ho.hostName = "Hostess"; ho.port = port + 4; ho.dedicated = false; ho.lan = false; ho.upnp = false;
+    auto sh = std::make_shared<net::ServerHost>(*lv, ho);
+    std::string e2; check(sh->start(&e2), "a Smooth world is served " + e2);
+    lv->net = sh;
+    auto hostStep = [&] {
+      if (lv->net) lv->net->update(*lv, 1.0 / 30);
+      lv->tick(1.0 / 30);
+      std::vector<StreamAnchor> an = {{host->pos, 3, false}};
+      if (lv->net) lv->net->streamAnchors(host->realm, an);
+      lv->world().stream(an, 4);
+    };
+    for (int i = 0; i < 60; i++) { hostStep(); std::this_thread::sleep_for(std::chrono::milliseconds(10)); }
+    Client C; C.name = "Dora";
+    std::atomic<bool> joining{true};
+    std::thread hostThread([&] { while (joining) { hostStep(); std::this_thread::sleep_for(std::chrono::milliseconds(10)); } });
+    bool joined = C.join("127.0.0.1:" + std::to_string(port + 4), &pool);
+    joining = false; hostThread.join();
+    check(joined && C.lv && C.lv->world().smooth, "a friend joins it and their copy is a Smooth world too " + C.err);
+    g_clients = {&C};
+    auto both = [&](double secs, auto done) { double t0 = nowSeconds(); while (nowSeconds() - t0 < secs) { hostStep(); C.step(1.0 / 30); if (done()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(15)); } return done(); };
+    const int hx = ifloor(host->pos.x) + 1, hz = ifloor(host->pos.z) + 2, hy = (int)host->pos.y + 3;
+    if (C.lv) {
+      both(8, [&] { return C.lv->world().isLoaded(hx, hy, hz) && lv->world().isLoaded(hx, hy, hz); });
+      World& hw = lv->world(); World& cw = C.lv->world();
+      const BlockId dirt = reg().blockId("dirt");
+      hw.setDens(hx, hy, hz, 37, SetFlags::Urgent);
+      check(both(4, [&] { return cw.getDens(hx, hy, hz) == 37; }), "the host's land change alone reaches the friend");
+      hw.setBlock(hx, hy + 1, hz, dirt, 0, SetFlags::Urgent); hw.setDens(hx, hy + 1, hz, LAND_CUBE, SetFlags::Urgent);
+      check(both(4, [&] { return cw.getBlock(hx, hy + 1, hz) == dirt && cw.getDens(hx, hy + 1, hz) == LAND_CUBE; }), "dirt the host sets down as a cube is a cube for the friend");
+      cw.setBlock(hx, hy + 2, hz, dirt, 0, SetFlags::Urgent); cw.setDens(hx, hy + 2, hz, LAND_CUBE, SetFlags::Urgent);
+      check(both(4, [&] { return hw.getBlock(hx, hy + 2, hz) == dirt && hw.getDens(hx, hy + 2, hz) == LAND_CUBE; }), "dirt the friend sets down as a cube is a cube in the host's world");
+      cw.setBlock(hx, hy + 3, hz, dirt, 0, SetFlags::Urgent);
+      check(both(4, [&] { return hw.getBlock(hx, hy + 3, hz) == dirt && landInside(hw.getDens(hx, hy + 3, hz)); }), "dirt the friend puts down as land is land in the host's world");
+      // where a thing sits in its cell (world/placement.h) goes both ways too
+      const BlockId lantern = reg().blockId("lantern");
+      hw.setBlock(hx + 1, hy, hz, lantern, 0, SetFlags::Urgent);
+      PlaceRec pr; pr.dx = 3; pr.yaw = 5; hw.setPlaceRec(hx + 1, hy, hz, pr, SetFlags::Urgent);
+      check(both(4, [&] { const PlaceRec* q = cw.placeRec(hx + 1, hy, hz); return cw.getBlock(hx + 1, hy, hz) == lantern && q && q->dx == 3 && q->yaw == 5; }), "where the host set a lantern in its cell reaches the friend");
+      PlaceRec pr2; pr2.dz = -2; cw.setPlaceRec(hx + 1, hy, hz, pr2, SetFlags::Urgent);
+      check(both(4, [&] { const PlaceRec* q = hw.placeRec(hx + 1, hy, hz); return q && q->dz == -2 && q->dx == 0; }), "...and the friend moving it reaches the host");
+    }
+    sh->stop("The host closed the world.");
+    lv->net.reset();
     C.leave();
     g_clients.clear();
     lv->close();

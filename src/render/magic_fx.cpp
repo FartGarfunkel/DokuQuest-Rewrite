@@ -5,6 +5,7 @@
 // the keys G / B / Z / K / J; opening the enchanting table and brewing stand. Sparks arrive through LevelFx
 // (sim/magic_fx.h): this layer wraps the level's fx sink and takes the kinds it draws.
 #include "ui/cinematic.h"
+#include "world/placement.h"
 #include "ui/magic_screens.h"
 #include "client/app.h"
 #include "client/session.h"
@@ -237,7 +238,7 @@ public:
       std::string caster = o.value("caster", "");
       bool mine = s.player && caster == s.player->name;
       if (o.value("relay", false) && mine) return;
-      if (mine) if (auto* h = s.layer<HeldItemLayer>()) h->swingArm();
+      if (mine) s.player->startSwing(0);   // (your arm throws the cast: the classic swing on your one clock)
       for (auto& e : s.level->entities()) if (auto* pl = dynamic_cast<Player*>(e.get()); pl && pl->name == caster) { noteSpellCast(pl->id, o.value("h", -1)); break; }
       if (o.contains("b") && o["b"].is_array()) for (auto& b : o["b"]) if (b.is_array() && b.size() == 6) {
         VBolt v; v.spell = o.value("s", ""); v.pos = vec3(b[0], b[1], b[2]); v.vel = vec3(b[3], b[4], b[5]); v.target = o.value("t", 0u);
@@ -306,7 +307,7 @@ public:
     if (b.key == "enchanting_table") {
       // the hands-on table (worked by hand: sim/controller.cpp): what's held is laid in; an empty hand with something on it
       // brings up the offers over it
-      if (s.app.settings.handsStations && stationModel(s.world().getBlock(at.x, at.y, at.z)) && (!s.player->held().empty() || enchWorkItems(s.world(), at)[0].empty())) return true;
+      if (s.app.settings.handsStations && stationModel(s.world().getBlock(at.x, at.y, at.z))) return true;   // (its offers float over it in the world: no screen)
       s.app.pushScreen(cine ? makeCinematicEnchantScreen(at) : makeEnchantScreen(at)); return false;
     }
     if (b.key == "brewing_stand") {
@@ -504,10 +505,12 @@ void MagicLayer::ambient(double dt) {
     a.yaw += dy * std::min(1.f, fdt * 3);
     a.open = clampv(a.open + (near ? fdt * 1.5f : -fdt * 1.2f), 0.f, 1.f);
     a.flip -= fdt;
-    if (a.open > 0.8f && a.flip <= 0) { a.flip = 0.6f + frand() * 2.2f; a.leaf = 0; if (frand() < 0.5f && s.app.audio) s.app.audio->playAt("book_page", vec3(T) + vec3(0.5f, 1, 0.5f), 8); }
+    // (the hands-on table has no book: the thing laid on it floats there, its offers over it; no pages turn)
+    const bool noBook = s.app.settings.handsStations && stationModel(w.getBlock(T.x, T.y, T.z));
+    if (!noBook && a.open > 0.8f && a.flip <= 0) { a.flip = 0.6f + frand() * 2.2f; a.leaf = 0; if (frand() < 0.5f && s.app.audio) s.app.audio->playAt("book_page", vec3(T) + vec3(0.5f, 1, 0.5f), 8); }
     if (a.leaf >= 0) { a.leaf += fdt * 2.4f; if (a.leaf >= 1) a.leaf = -1; }
-    // glyphs drift in from the shelves
-    if (near && d2 < 36 && chance(6)) {
+    // glyphs drift in from the shelves (more of them to the hands-on table, to what floats over it)
+    if (near && d2 < 36 && chance(noBook ? 16 : 6)) {
       if ((a.shelfT -= 1) <= 0 || a.shelves.empty()) {
         a.shelfT = 40; a.shelves.clear();
         BlockId shelf = reg().blockId("bookshelf");
@@ -526,7 +529,7 @@ void MagicLayer::ambient(double dt) {
     json* e = w.blockEntity(S.x, S.y, S.z);
     if (!e || e->value("t", 0.0) <= 0) continue;
     if (stationModel(w.getBlock(S.x, S.y, S.z)) && s.app.settings.handsStations) {   // (the hands-on still: bubbles in its dome)
-      if (frand() < 0.12f) add("brew_bubble", vec3(S) + handsFromNorth(handsFacing(w, S), vec3(0.7375f + (frand() - 0.5f) * 0.2f, 0.3f, 0.68125f + (frand() - 0.5f) * 0.2f)), vec3(0, 0.25f, 0), 0.7f, 0.035f);
+      if (frand() < 0.12f) add("brew_bubble", handsWorld(w, S, handsFacing(w, S), vec3(0.7375f + (frand() - 0.5f) * 0.2f, 0.3f, 0.68125f + (frand() - 0.5f) * 0.2f)), vec3(0, 0.25f, 0), 0.7f, 0.035f);
       continue;
     }
     static const float pads[3][2] = {{12.5f, 8}, {3.5f, 4}, {3.5f, 12}};
@@ -564,15 +567,20 @@ void MagicLayer::drawBooks(const FrameCtx& f) {
   const float HALF_W = 6 / 16.f, LEN = 10 / 16.f, COVER_T = 1 / 64.f, PAGE_T = 1.5f / 32;
   auto boxM = [](const mat4& frame, vec3 lo, vec3 hi, vec3 n) { return glm::scale(glm::translate(frame, lo), (hi - lo) / n); };
   for (auto& T : tables) {
-    if (s.app.settings.handsStations && stationModel(s.world().getBlock(T.x, T.y, T.z))) continue;   // (the hands-on table: no floating book)
+    if (s.app.settings.handsStations && stationModel(w.getBlock(T.x, T.y, T.z))) continue;   // (the hands-on table: no book)
+    // the hands-on table: the book floats over its model's top (it was left out while its pages still turned, heard
+    // and not seen); the old table: over its slab top. Where the table was set down in its cell (world/placement.h)
+    float top = 0.75f;
+    const BlockId tid = w.getBlock(T.x, T.y, T.z);
+    if (s.app.settings.handsStations && stationModel(tid)) { float t; top = stationTopAt(tid, w.getMeta(T.x, T.y, T.z), vec2(0.5f), t) ? t : 1.f; }
     i64 key = ((i64)T.x * 73856093) ^ ((i64)T.y * 19349663) ^ ((i64)T.z * 83492791);
     BookAnim& a = books[key];
     vec3 rel = f.cam.rel(glm::dvec3(T));
     u8 l = w.getLight(T.x, T.y + 1, T.z);
     VoxelLight L{(l >> 4) / 15.f, std::max(7, l & 15) / 15.f};
     float open = a.open * a.open * (3 - 2 * a.open), ang = 0.04f + open * 1.2f;
-    mat4 base = glm::translate(mat4(1), rel + vec3(0.5f, 0.75f + 0.32f + std::sin((float)time * 1.4f + T.x) * 0.04f, 0.5f));
-    base = glm::rotate(base, a.yaw, vec3(0, 1, 0));
+    mat4 base = glm::translate(glm::translate(mat4(1), rel) * placeMatrixAt(w, T), vec3(0.5f, top + 0.32f + std::sin((float)time * 1.4f + T.x) * 0.04f, 0.5f));
+    base = glm::rotate(base, a.yaw - placeYaw(w, T), vec3(0, 1, 0));   // (the turn it was set down with taken back off: it still faces you)
     // landscape to you: the spine pointing at you, the pages left and right, the far end lifted a little
     base = glm::rotate(base, PI / 2, vec3(0, 1, 0));
     base = glm::rotate(base, 0.12f + 0.22f * open, vec3(1, 0, 0));
@@ -610,7 +618,7 @@ void MagicLayer::drawOpaque(GameSession& gs, const FrameCtx& f) {
         if (!im.ready()) continue;
         if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
         const VoxelLight L = handsLight(w, S);
-        TPose pp = handsBlockPose(f, S, fc);
+        TPose pp = handsBlockPose(f, w, S, fc);
         pp.t(RACK[k][0] / 16, 0.05f + 0.47f * 0.26f, RACK[k][1] / 16).ry(180).s(0.26f);   // (stood on the rack, upright)
         VR.draw(im.gl, pp.m * im.matrix(), L);
       }
@@ -626,7 +634,7 @@ void MagicLayer::drawOpaque(GameSession& gs, const FrameCtx& f) {
     if (b.age >= 99) continue;
     const char* mk = isbBoltModel(b.spell);
     const CreatureModelGL* CM = mk ? creatureModel(mk) : nullptr;
-    const RigModel* RM = mk ? rigModel(mk) : nullptr;
+    const RigModel* RM = mk ? creatureDrawRig(mk) : nullptr;
     if (!CM || !RM || CM->parts.empty() || RM->parts.empty()) continue;
     const float v = std::max(1e-3f, glm::length(b.vel));
     const float yaw = std::atan2(-b.vel.x, -b.vel.z), pitch = std::asin(std::clamp(b.vel.y / v, -1.f, 1.f));

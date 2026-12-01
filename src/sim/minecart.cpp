@@ -65,7 +65,7 @@ bool Minecart::use(Level& lv, Player& p, ItemStack* held) {
     auto* vs = vehicleSystem(lv);
     auto& st = vs->ps(p.id);
     Minecart* a = dynamic_cast<Minecart*>(lv.entity(st.linkFrom));
-    if (!a || a->removed || a == this) { st.linkFrom = id; vehToast(lv, p, "Now use the chain on the cart to join it to"); lv.fx->sound("chain_link", c, 12); return true; }
+    if (!a || a->removed || a == this) { st.linkFrom = id; vehToast(lv, p, "Chain hooked on this cart: now use it on the next cart along to join them"); lv.fx->sound("chain_link", c, 12); return true; }
     st.linkFrom = 0;
     a->ensureUid(); ensureUid();
     if (std::hypot(a->pos.x - pos.x, a->pos.z - pos.z) > 3.5f || std::fabs(a->pos.y - pos.y) > 1.5f) { vehToast(lv, p, "Those carts are too far apart"); return true; }
@@ -273,9 +273,16 @@ void Minecart::baseTick(Level& lv, double dtd, bool driven) {
   // carry the rider
   if (rider) { rider->pos = riderPos(0); rider->vel = vec3(vel.x, 0, vel.z); rider->fallDist = 0; rider->onGround = true; }
   seatPet(lv, pos + vec3(0, 0.3f, 0));
-  // the rails sing as you go
+  // its wheels rumble on the rails as it goes, louder and higher the faster (the pack's rolling cart, "cart_roll"); a click
+  // of a rail joint now and then over it. (It had only the click every three blocks: like footsteps)
   float v = std::hypot(vel.x, vel.z);
-  if (onRail && v > 1) { rollT += dt * v; if (rollT > 3) { rollT = 0; lv.fx->sound("rail", pos, 20); } }
+  if (onRail && v > 0.6f) {
+    if ((rollT -= dt) <= 0) {
+      rollT = 1.1f;
+      lv.fx->sound("cart_roll", pos, 24, std::clamp(0.25f + v * 0.08f, 0.25f, 1.f), std::clamp(0.75f + v * 0.035f, 0.75f, 1.25f));
+    }
+    if ((clackT += dt * v) > 6) { clackT = 0; lv.fx->sound("rail", pos, 14, 0.35f); }
+  } else rollT = 0;
   if (pos.y < -40) removed = true;
 }
 void Minecart::turnTo(float target) {

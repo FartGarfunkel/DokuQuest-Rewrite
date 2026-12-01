@@ -17,6 +17,7 @@ struct PackVoxelDraw {
   float block = 0.f;
   vec4 tint{0.f};
   bool mirrored = false;
+  GLuint tex = 0;      // the picture its textured planes take (a character's skin), 0: none
 };
 
 inline std::vector<PackVoxelDraw>& packVoxelQueue() {
@@ -30,7 +31,7 @@ inline bool& packVoxelCaptureOn() {
 inline void packVoxelSetCapture(bool on) { packVoxelCaptureOn() = on; }
 inline void packVoxelClear() { packVoxelQueue().clear(); }
 
-inline void packVoxelNote(const Mesh* mesh, const mat4& model, float sky, float block, vec4 tint) {
+inline void packVoxelNote(const Mesh* mesh, const mat4& model, float sky, float block, vec4 tint, GLuint tex = 0) {
   if (!packVoxelCaptureOn() || !mesh) return;
   auto& q = packVoxelQueue();
   if (q.size() >= 20000) return;
@@ -40,6 +41,7 @@ inline void packVoxelNote(const Mesh* mesh, const mat4& model, float sky, float 
   d.sky = sky;
   d.block = block;
   d.tint = tint;
+  d.tex = tex;
   d.mirrored = glm::determinant(mat3(model)) < 0.f;
   q.push_back(d);
 }
@@ -71,7 +73,7 @@ inline void packHandEnd() {
 inline bool& packSkipGameClouds() { static bool on = false; return on; }
 inline void packSetSkipClouds(bool on) { packSkipGameClouds() = on; }
 
-inline void packHandNote(const Mesh* mesh, const mat4& model, float sky, float block, vec4 tint) {
+inline void packHandNote(const Mesh* mesh, const mat4& model, float sky, float block, vec4 tint, GLuint tex = 0) {
   if (!packHandCaptureOn() || !mesh) return;
   auto& q = packHandCur().draws;
   if (q.size() >= 256) return;
@@ -81,6 +83,7 @@ inline void packHandNote(const Mesh* mesh, const mat4& model, float sky, float b
   d.sky = sky;
   d.block = block;
   d.tint = tint;
+  d.tex = tex;
   d.mirrored = glm::determinant(mat3(model)) < 0.f;
   q.push_back(d);
 }

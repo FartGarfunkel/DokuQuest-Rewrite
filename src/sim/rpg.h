@@ -1,4 +1,4 @@
-// sim/rpg.h — the long road (game/rpg.js): perks at 30/60/90 in every skill, Exploring experience (places
+// sim/rpg.h — the long road (game/rpg.js): perks at 30/60/90 in every skill (and ours at 15 and 45: sim/progression.h), Exploring experience (places
 // found, new lands, other worlds, ground covered), Alchemy experience (brews, enchantments), the Realm
 // Fragments from great foes, the story as journal chapters with your records; and the Mage path's talents
 // from game/paths.js (the path itself is chosen from villagers — see docs/port/magic.md).

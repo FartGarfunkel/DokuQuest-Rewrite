@@ -1,4 +1,5 @@
 #include "gen/generator.h"
+#include "gen/gendefs.h"
 #include <map>
 #include <mutex>
 
@@ -6,6 +7,14 @@ namespace dq {
 
 static std::map<std::string, WorldGen::Factory>& factories() { static std::map<std::string, WorldGen::Factory> f; return f; }
 static std::mutex g_factMx;
+
+void DimGenerator::generateChunk(Chunk& c) {
+  bool& on = GenBuf::landNext();
+  const bool was = on;
+  on = smoothLand;   // (GenBuf::local picks it up; GenBuf::store fills the land in)
+  generate(c);
+  on = was;
+}
 
 void WorldGen::registerType(const std::string& t, Factory f) { std::lock_guard<std::mutex> lk(g_factMx); factories()[t] = std::move(f); }
 std::vector<std::string> WorldGen::types() {
@@ -77,7 +86,7 @@ WorldGen::WorldGen(const WorldGenOptions& o) : opts(o) {
     if (it == factories().end()) it = factories().find("debug");
     f = it->second;
   }
-  for (int d = 0; d < DIM_COUNT; d++) dims[d] = f(d, o);
+  for (int d = 0; d < DIM_COUNT; d++) { dims[d] = f(d, o); if (dims[d]) dims[d]->smoothLand = o.smooth; }
 }
 
 } // namespace dq

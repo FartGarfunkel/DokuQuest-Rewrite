@@ -22,6 +22,8 @@
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
 #include "sim/creature_rig.h"
+#include "world/land.h"
+#include "world/placement.h"
 #include "sim/vehicles.h"
 #include "sim/minecart.h"
 #include "sim/atlas.h"
@@ -47,6 +49,8 @@
 #include "sim/player.h"
 #include "sim/combat.h"
 #include "render/instruments.h"
+#include "render/creature_sheet.h"
+#include "render/item_sheet.h"
 #include "core/registry.h"
 #include "core/tool_parts.h"
 #include "sim/crafting.h"
@@ -65,6 +69,7 @@ extern "C" void SDL_SetKeyboardFocus(SDL_Window* window);
 
 namespace dq {
 bool localSitOn(GameSession& s, int x, int y, int z);   // client/play.cpp (its header brings the sim's controller: a clash here)
+Entity* dropItem(Level& lv, int realm, ItemStack s, vec3 pos, bool scatter, float speed, const vec3* vel, float delay);   // sim/gameplay.h (the same clash)
 
 std::unique_ptr<Screen> makeGuideScreen(const std::string& item);
 void primeFormidi(Level& lv, World& w, int x, int y, int z, const std::string& key);   // sim/wither_storm.cpp
@@ -273,6 +278,17 @@ void runStep(App& a, const json& st) {
     if (!id && st.value("key", "air") != "air") { result(false, "fill: no block called " + st.value("key", "")); return; }
     for (int x = std::min(a0.x, a1.x); x <= std::max(a0.x, a1.x); x++) for (int y = std::min(a0.y, a1.y); y <= std::max(a0.y, a1.y); y++)
       for (int z = std::min(a0.z, a1.z); z <= std::max(a0.z, a1.z); z++) s->world().setBlock(x, y, z, id, (u8)st.value("meta", 0));
+  } else if (op == "landRamp" && s) {   // landRamp{from, to (rel), slope, key}: Smooth land from `from` (its surface at from.y) rising `slope` a block along +x, over the box
+    ivec3 a0 = at(st, "from"), a1 = at(st, "to"); BlockId id = reg().blockId(st.value("key", "grass"));
+    if (!id) id = reg().blockId("stone");
+    const float slope = st.value("slope", 0.5f);
+    World& w = s->world();
+    const int x0 = std::min(a0.x, a1.x), x1 = std::max(a0.x, a1.x), z0 = std::min(a0.z, a1.z), z1 = std::max(a0.z, a1.z), y0 = std::min(a0.y, a1.y), y1 = std::max(a0.y, a1.y);
+    for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) for (int y = y0 - 4; y <= y1; y++) {
+      const float surf = a0.y + (x + 0.5f - x0) * slope, d = (y + 0.5f) - surf;
+      w.setBlock(x, y, z, d < 0 ? id : AIR, 0);
+      if (w.smooth) w.setDens(x, y, z, landEncode(d));
+    }
   } else if (op == "lookAt" && p) {
     ivec3 b = at(st);
     vec3 t(b.x + st.value("fx", 0.5f), b.y + st.value("fy", 0.5f), b.z + st.value("fz", 0.5f));   // fx/fy/fz: where in the cell to aim
@@ -281,10 +297,18 @@ void runStep(App& a, const json& st) {
       Entity* best = nullptr; float bd = 1e9f;
       for (auto& e : s->level->entities()) if (e && !e->removed && e.get() != p && e->realm == p->realm && e->type == want) {
         if (!job.empty() && !(e->data.is_object() && e->data.contains("npc") && e->data["npc"].is_object() && e->data["npc"].value("j", "") == job)) continue;
+        if (st.value("eating", false) && !(e->data.is_object() && e->data.contains("npc") && e->data["npc"].is_object() && e->data["npc"].contains("meal"))) continue;   // (one at a meal)
         float d = glm::distance(e->pos, p->pos); if (d < bd) { bd = d; best = e.get(); }
       }
       if (!best) { result(false, "lookAt: no " + want + (job.empty() ? "" : " (" + job + ")") + " near"); return; }
-      if (st.contains("dist")) { p->pos = vec3(best->pos.x, (st.value("level", false) ? best->pos.y : p->pos.y) + st.value("up", 0.f), best->pos.z + st.value("dist", 2.5f)); p->vel = vec3(0); }   // ("level": at its height)   // stand that far south of it first ("up": and that far over)
+      if (st.value("eating", false) && best->data["npc"]["meal"].is_array()) {   // across the table from them, a little above it
+        const json& ml = best->data["npc"]["meal"]; const vec3 tc(ml[0].get<int>() + 0.5f, (float)ml[1].get<int>(), ml[2].get<int>() + 0.5f);
+        vec3 away = tc - best->pos; away.y = 0; away = glm::length(away) > 1e-3f ? glm::normalize(away) : vec3(0, 0, 1);
+        p->pos = tc + away * st.value("dist", 1.4f) + vec3(0, st.value("up", 0.2f), 0); p->vel = vec3(0);
+        DQ_LOG("test: lookAt eating %s (%s) at %.1f %.1f %.1f yaw %.0f, the table %.0f %.0f %.0f, %s", best->data["npc"].value("n", std::string()).c_str(), best->data["npc"].value("j", std::string()).c_str(),
+               best->pos.x, best->pos.y, best->pos.z, best->yaw * 180 / PI, tc.x, tc.y, tc.z, ml[3].is_string() ? ml[3].get<std::string>().c_str() : "?");
+      }
+      else if (st.contains("dist")) { p->pos = vec3(best->pos.x, (st.value("level", false) ? best->pos.y : p->pos.y) + st.value("up", 0.f), best->pos.z + st.value("dist", 2.5f)); p->vel = vec3(0); }   // ("level": at its height)   // stand that far south of it first ("up": and that far over)
       t = best->pos + vec3(0, best->h * st.value("eh", 0.9f), 0);   // its head ("eh": that far up it; 0 its feet): stalls and counters stand in front of the chest
     }
     vec3 d = glm::normalize(t - (p->pos + vec3(0, p->eye, 0)));
@@ -303,6 +327,12 @@ void runStep(App& a, const json& st) {
     if (st.value("hand", false) && p->selected < (int)p->inv.size()) { p->inv[p->selected] = gs; return; }   // straight into the held slot
     int left = p->give(gs);
     if (left) DQ_WARN("test: give %s left %d", st.value("item", "").c_str(), left);
+  } else if (op == "dropItem" && s && p) {   // dropItem{item, tag?, x,y,z (rel)}: an item lying there, left where it lies (not picked up for a minute)
+    ItemStack gs(st.value("item", "stone"), st.value("n", 1));
+    if (st.contains("tag") && st["tag"].is_object()) gs.tag = st["tag"];
+    const ivec3 b = at(st);
+    const vec3 still(0);
+    dropItem(*s->level, p->realm, gs, vec3(b) + vec3(st.value("fx", 0.5f), 0.1f, st.value("fz", 0.5f)), false, 0.f, &still, 60.f);
   } else if (op == "be" && s) {   // set a block entity (a monster cage: {"type":"spawner","mob":"zombie"})
     ivec3 b = at(st);
     if (json* e = s->world().blockEntity(b.x, b.y, b.z, true)) *e = st.value("data", json::object());
@@ -327,6 +357,19 @@ void runStep(App& a, const json& st) {
       DQ_LOG("probe: %s at %d %d %d meta %d carve %d | +x -x +z -z:%s", k.c_str(), x, y, z, w.getMeta(x, y, z), w.getCarve(x, y, z), nb.c_str());
       if (Mechanics* M = mechanicsOf(*s->level, p->realm)) for (auto& [mk, n] : M->nodes()) if (n.p == ivec3(x, y, z))
         DQ_LOG("probe:   machine %s axis %d power %.2f blocked %d speed %.2f", n.kind.c_str(), n.axis, n.power, (int)n.blocked, M->speedAt(x, y, z));
+    }
+  } else if (op == "cells" && s) {   // cells{from,to}: each layer of the box as a grid, a cell "kk:m:dens" (block key's first 2 letters, meta, land distance): water against a Smooth world's land
+    const ivec3 a0 = at(st, "from"), a1 = at(st, "to"); World& w = s->world();
+    for (int y = std::max(a0.y, a1.y); y >= std::min(a0.y, a1.y); y--) {
+      DQ_LOG("cells: y %d (x %d..%d across, z %d..%d down)", y, std::min(a0.x, a1.x), std::max(a0.x, a1.x), std::min(a0.z, a1.z), std::max(a0.z, a1.z));
+      for (int z = std::min(a0.z, a1.z); z <= std::max(a0.z, a1.z); z++) {
+        std::string row;
+        for (int x = std::min(a0.x, a1.x); x <= std::max(a0.x, a1.x); x++) {
+          const BlockId id = w.getBlock(x, y, z); const std::string& k = reg().block(id).key;
+          row += strFormat(" %-2.2s:%x:%4d", id ? k.c_str() : "..", w.getMeta(x, y, z), (int)w.getDens(x, y, z));
+        }
+        DQ_LOG("cells:%s", row.c_str());
+      }
     }
   } else if (op == "rigprobe" && s && p) {   // rigprobe{r}: each rigged creature within r: its posed parts' reach against its box (feet gap, height, width)
     const float r = st.value("r", 12.f);
@@ -375,6 +418,7 @@ void runStep(App& a, const json& st) {
     BlockId id = reg().blockId(st.value("key", "air")); ivec3 b = at(st);
     s->world().setBlock(b.x, b.y, b.z, id, (u8)st.value("meta", 0));
     if (st.contains("carve")) s->world().setCarve(b.x, b.y, b.z, (u8)st.value("carve", 0));   // octants cut away (bit (x<<2)|(y<<1)|z)
+    if (st.contains("place")) s->world().setPlaceRec(b.x, b.y, b.z, placeRecFromJson(st["place"]));   // where it sits: [dx, dy, dz, yaw, tiltX, tiltZ] (world/placement.h)
   } else if (op == "expect") {
     if (st.contains("screen")) {
       std::string want = st["screen"].is_null() ? "(none)" : st["screen"].get<std::string>();
@@ -527,11 +571,16 @@ void runStep(App& a, const json& st) {
     DQ_LOG("test perf: %.1f ms/frame (%.0f fps) | chunks %zu | sections drawn %d of %d | mesh jobs %d | entities %zu",
            a.dt * 1000, 1.0 / std::max(1e-4, a.dt), s->world().chunks().size(), s->worldRenderer.drawnSections, s->worldRenderer.totalSections,
            s->worldRenderer.pendingJobs, s->level->entities().size());
+    DQ_LOG("test perf arena: %.0f MB in pages, %.0f MB in use, %zu free blocks", s->worldRenderer.arenaBytes / 1048576.0, s->worldRenderer.usedBytes / 1048576.0, s->worldRenderer.freeBlocks());
     if (st.value("items", false)) { std::map<std::string, int> n; for (auto& e : s->level->entities()) if (e && !e->removed && e->type == "item") n[(e->data.is_object() && e->data.contains("stack") ? e->data["stack"].value("id", std::string("?")) : std::string("?")) + strFormat(" y%d", displayY(ifloor(e->pos.y)) / 50 * 50)]++;
       for (auto& [k, c] : n) DQ_LOG("test perf item: %d %s", c, k.c_str()); }
   } else if (op == "shot") {
     if (p) DQ_LOG("test: shot pos %.2f %.2f %.2f yaw %.1f pitch %.1f", p->pos.x, p->pos.y, p->pos.z, p->yaw * 180.f / (float)PI, p->pitch * 180.f / (float)PI);
     a.takeScreenshot(st.value("path", "/tmp/dq_test.png"));
+  } else if (op == "creatureSheet" && s) {   // creatures posed still side by side, into a PNG (render/creature_sheet.h)
+    renderCreatureSheet(*s, st, st.value("path", "/tmp/dq_sheet.png"));
+  } else if (op == "itemSheet" && s) {   // item models side by side, into a PNG (render/item_sheet.h)
+    renderItemSheet(*s, st, st.value("path", "/tmp/dq_items.png"));
   } else if (op == "drop") {   // a file dragged onto the window
     std::string f = st.value("path", "");
     SDL_Event e{}; e.type = SDL_DROPFILE; e.drop.file = SDL_strdup(f.c_str()); e.drop.windowID = SDL_GetWindowID(a.window);
@@ -589,7 +638,11 @@ void runStep(App& a, const json& st) {
   } else if (op == "mobData" && p && s) {   // mobData{entity,key,value,calm?,yaw? (degrees)}: set data[key] on the nearest creature of that type (a charged fuseling, an enderman's carried block)
     Creature* best = nullptr; float bd = 1e9f;
     for (auto& e : s->level->entities()) if (auto* c = dynamic_cast<Creature*>(e.get()); c && !c->removed && c->type == st.value("entity", "")) { float d = glm::distance(c->pos, p->pos); if (d < bd) { bd = d; best = c; } }
-    if (best) { best->data[st.value("key", "")] = st.contains("value") ? st["value"] : json(); if (st.contains("calm")) best->calm = st.value("calm", false); if (st.contains("yaw")) best->yaw = best->prevYaw = st.value("yaw", 0.f) * PI / 180; }
+    if (best) { best->data[st.value("key", "")] = st.contains("value") ? st["value"] : json(); if (st.contains("calm")) best->calm = st.value("calm", false); if (st.contains("yaw")) best->yaw = best->prevYaw = st.value("yaw", 0.f) * PI / 180;
+      if (st.contains("held")) best->heldItem = st.value("held", std::string());   // held{item}: what it holds
+      if (st.contains("aim")) { best->aiming = st.value("aim", 0.f) >= 0; best->shootT = st.value("aim", 0.f); }   // aim{shootT}: an archer held drawing (a calm one keeps it; < 0: not aiming)
+      if (st.contains("pitch")) best->headPitch = st.value("pitch", 0.f) * PI / 180;
+      if (st.contains("lose")) best->lost.insert(st.value("lose", std::string())); }   // lose{part}: a part knocked off (a skull, an arm)
     else result(false, "mobData: no " + st.value("entity", std::string()) + " near");
   } else if (op == "explode" && s) {   // a blast there ("power", default 3; "at": "rug" the first rug "find" found)
     ivec3 b = at(st); if (st.value("at", std::string()) == "found" || st.value("at", std::string()) == "rug") b = R.lastFound;
@@ -606,11 +659,12 @@ void runStep(App& a, const json& st) {
     if (st.contains("max")) result(D.is_array() && (int)D.size() <= st.value("max", 0), "village damage mended to <= " + std::to_string(st.value("max", 0)) + " (left " + std::to_string(D.is_array() ? (int)D.size() : 0) + ")");
   } else if (op == "find" && p && s) {   // the first few blocks of a kind within "r" of you (logged): where to look
     const BlockId want = reg().blockId(st.value("key", "stone")); const int r = st.value("r", 48);
+    const int nMax = st.value("max", 8);   // "max": how many to list
     const bool rugs = st.value("key", "") == "rug";   // key "rug": floors with a rug on them (world/rug.h)
     std::string out; int n = 0; World& w = s->world(); ivec3 first(0, -1, 0);
     const int yLo = st.contains("y0") ? st.value("y0", 0) : ifloor(p->pos.y) - 16;   // "y0": no lower than that (the surface's water, not the sea floor's)
-    for (int y = std::max(yLo, ifloor(p->pos.y) - 16); y <= ifloor(p->pos.y) + 16 && n < 8; y++) for (int z = ifloor(p->pos.z) - r; z <= ifloor(p->pos.z) + r && n < 8; z++)
-      for (int x = ifloor(p->pos.x) - r; x <= ifloor(p->pos.x) + r && n < 8; x++) if (w.isLoaded(x, y, z) && (rugs ? isRugCoat(w.getCoat(x, y, z)) : w.getBlock(x, y, z) == want)) { if (first.y < 0) first = ivec3(x, y, z); out += " " + std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(z) + "/m" + std::to_string(w.getMeta(x, y, z));
+    for (int y = std::max(yLo, ifloor(p->pos.y) - 16); y <= ifloor(p->pos.y) + 16 && n < nMax; y++) for (int z = ifloor(p->pos.z) - r; z <= ifloor(p->pos.z) + r && n < nMax; z++)
+      for (int x = ifloor(p->pos.x) - r; x <= ifloor(p->pos.x) + r && n < nMax; x++) if (w.isLoaded(x, y, z) && (rugs ? isRugCoat(w.getCoat(x, y, z)) : w.getBlock(x, y, z) == want)) { if (first.y < 0) first = ivec3(x, y, z); out += " " + std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(z) + "/m" + std::to_string(w.getMeta(x, y, z));
           if (const json* e = w.blockEntity(x, y, z); e && e->contains("items") && (*e)["items"].is_array()) { int k = 0; for (auto& it : (*e)["items"]) k += !it.is_null(); out += "/items" + std::to_string(k); }   // (what it holds)
           n++; }
     DQ_LOG("test: find %s:%s", st.value("key", "stone").c_str(), out.c_str());
@@ -706,12 +760,17 @@ void runStep(App& a, const json& st) {
       if (vs.rug) { s->world().setCoat(R.anchor.x + b.x, R.anchor.y + b.y, R.anchor.z + b.z, rugCodeOf(vs.rug)); rugs++; }
     }
     DQ_LOG("test: piece %s %dx%dx%d at %d %d %d, %d rugs", pc->name.c_str(), pc->sx, pc->sy, pc->sz, R.anchor.x, R.anchor.y, R.anchor.z, rugs);
+  } else if (op == "meals" && p && s) {   // the nearest village's homes with a table to eat at, and its inn's tables
+    if (VillageRef v = villageAtPos(*s->level, REALM_MAIN, p->pos, 120)) DQ_LOG("test: meals %s (%s): %s", v->name.c_str(), v->style.c_str(), villageMealSurvey(*s->level, *v).c_str());
+    else DQ_LOG("test: meals: no village");
   } else if (op == "folk" && p && s) {   // every villager within 200: job@x,y,z (who's where, doing their work or not)
     std::string out;
     for (auto& e : s->level->entities()) if (e && !e->removed && e->type == "villager" && glm::distance(e->pos, p->pos) < 200) {
       const std::string j = e->data.is_object() && e->data.contains("npc") && e->data["npc"].is_object() ? e->data["npc"].value("j", std::string("?")) : std::string("?");
       const bool wet = reg().tLiquid[s->world().getBlock(ifloor(e->pos.x), ifloor(e->pos.y + 0.1f), ifloor(e->pos.z))] != 0;
-      char b[96]; snprintf(b, sizeof b, " %s@%.0f,%.0f,%.0f%s", j.c_str(), e->pos.x, e->pos.y, e->pos.z, wet ? "(IN WATER)" : ""); out += b;
+      const bool eating = e->data.is_object() && e->data.contains("npc") && e->data["npc"].is_object() && e->data["npc"].contains("meal");
+      const std::string dbg = e->data.is_object() && e->data.contains("npc") && e->data["npc"].is_object() ? e->data["npc"].value("dbg", std::string()) : std::string();
+      char b[200]; snprintf(b, sizeof b, " %s@%.0f,%.0f,%.0f%s%s%s%s", j.c_str(), e->pos.x, e->pos.y, e->pos.z, wet ? "(IN WATER)" : "", eating ? "(EATING)" : "", dbg.empty() ? "" : "|", dbg.c_str()); out += b;
     }
     DQ_LOG("test: folk%s", out.c_str());
   } else if (op == "tpvillage" && p && s && s->level->gen) {   // to the nearest village (as /locate finds it), "off" [dx, dy, dz] from its centre

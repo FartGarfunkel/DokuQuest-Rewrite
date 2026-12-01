@@ -49,7 +49,10 @@ void AudioEngine::Impl::mix(float* out, int n) {
       case AudioCmd::Wind: wind.target = c.a; wind.ft = c.b; break;
       case AudioCmd::Rain: rain.target = c.a; rain.ft = 1400 - 800 * std::clamp(c.b, 0.f, 1.f); break;
       case AudioCmd::Drone: drone.target = c.a; break;
-      case AudioCmd::Verb: roomT = c.a; under = c.b < 0; caveT = std::max(0.f, c.b); break;   // b < 0: under water
+      case AudioCmd::Verb:   // b < 0: under water; a < 0: stop now (pause, the title)
+        if (c.a < 0) { roomT = caveT = 0; under = false; verbStop = true; }
+        else { roomT = c.a; under = c.b < 0; caveT = std::max(0.f, c.b); }
+        break;
       default: if (music) music->command(c); break;
     }
   }
@@ -111,6 +114,11 @@ void AudioEngine::Impl::mix(float* out, int n) {
   }
   // sound3.js: everything through one bus, with a small room and a cave on sends
   float rs = 1.f / (0.6f * SR);
+  if (verbStop) {
+    // pause, or the title after a world: drop the tail now. Letting it ring (the cave is 2.5 s) under the music on its
+    // own is a warped sound. Walking out into the open still lets the ring fade the usual way.
+    room.clear(); cave.clear(); roomG = caveG = 0; verbStop = false;
+  }
   bool verb = roomG > 1e-4f || caveG > 1e-4f || roomT > 1e-4f || caveT > 1e-4f;
   const float uwK = 0.085f;   // a one-pole low-pass near 700 Hz: the world heard through water
   for (int i = 0; i < n; i++) {
@@ -126,7 +134,7 @@ void AudioEngine::Impl::mix(float* out, int n) {
     dry[2 * i] = L; dry[2 * i + 1] = R;
   }
   // the music bus (its own volume, straight out like music.js)
-  if (music) music->render(dry.data(), n, frames.load(std::memory_order_relaxed) / (double)SR, vMusic.load(std::memory_order_relaxed) * mute);
+  if (music) music->render(dry.data(), n, frames.load(std::memory_order_relaxed) / (double)SR, vMusic.load(std::memory_order_relaxed) * master);   // (Master over Music too: it was the Music slider alone)
   for (int i = 0; i < 2 * n; i++) {   // a soft knee above 0.8 instead of hard clipping
     float x = dry[i], a = std::abs(x);
     out[i] = a < 0.8f ? x : std::copysign(0.8f + 0.2f * std::tanh((a - 0.8f) / 0.2f), x);

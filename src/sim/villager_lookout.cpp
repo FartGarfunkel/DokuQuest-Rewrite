@@ -68,7 +68,16 @@ OptMove npcRideLift(Level& lv, Creature& e, NpcMind& M, ivec3 s, int to, float d
   const int mine = npcLiftFloorOf(w, s, e.pos.y);
   if (mine == to && !on) return done();   // (on that floor already)
   if (M.rideT > RIDE_LIMIT) return quit();
-  if (mine < 0) return quit();   // (not on one of its floors: no ride from here; they walk, or climb, instead)
+  if (mine < 0) {
+    // not level with one of its floors: on the way to it still (a dip in the ground outside the tower), so walk on to the
+    // floor nearest their height. Beside the shaft and still on none of them: no ride from here (they walk, or climb)
+    if (off > 2.5f) {
+      int near = L.stops.front().second; float nd = 1e9f;
+      for (auto& [stop, at2] : L.stops) { const float d = std::fabs(e.pos.y - platY(s, at2)); if (d < nd) { nd = d; near = at2; } }
+      if (OptMove m = npcGo(lv, e, M, vec3(s.x + 0.5f, platY(s, near), s.z + 0.5f), dt, e.T->speed * 0.4f)) return m;
+    }
+    return quit();
+  }
   // the lift to their floor first (and wait clear of the shaft while it comes)
   if (moving) return Move{0, toShaft};
   if (at != mine) { liftCall(lv, e.realm, s, mine); return Move{0, toShaft}; }

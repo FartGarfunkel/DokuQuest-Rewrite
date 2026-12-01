@@ -4,6 +4,8 @@
 // cactus. Searches are capped, and if the goal can't be reached they head for the nearest spot they could
 // get to, so they still come as close as they can.
 #include "sim/mobai.h"
+#include "world/land.h"
+#include "sim/land_physics.h"
 #include "sim/creature.h"
 #include "sim/physics.h"
 #include "core/registry.h"
@@ -18,7 +20,7 @@ static void navTables() {
   navDanger.assign(R.blocks.size(), 0); navNoStand.assign(R.blocks.size(), 0);
   for (auto& b : R.blocks) {
     const std::string& k = b.key;
-    if (b.has("fire") || k == "lava" || k == "cactus" || k == "magma_block" || k == "sweet_berry_bush" || k == "wither_rose" || k == "campfire" || k == "soul_campfire" || k == "fire") navDanger[b.id] = 1;
+    if (b.has("fire") || k == "lava" || k == "cactus" || k == "magma_block" || k == "sweet_berry_bush" || k == "wither_rose" || k == "campfire" || k == "soul_campfire" || k == "cooking_grill" || k == "fire") navDanger[b.id] = 1;
     if (R.tShape[b.id] == ShapeKind::Fence || R.tShape[b.id] == ShapeKind::Wall) navNoStand[b.id] = 1;
   }
 }
@@ -144,6 +146,12 @@ bool Creature::stepAhead(Level& lv) const {
   int x = ifloor(pos.x + fx * r), z = ifloor(pos.z + fz * r), y = ifloor(pos.y + 0.3f);
   BlockId id = wd.getBlock(x, y, z);
   if (!R.tSolid[id]) return false;
+  // a Smooth world's land rising ahead: stepped up as it comes (sim/land_physics.h), no jump, unless it rises more than a
+  // body steps (it hopped up every slope)
+  if (wd.smooth && landInside(wd.getDens(x, y, z))) {
+    const float g = landSurfaceBelow(wd, pos.x + fx * r, pos.y + 1.6f, pos.z + fz * r, 2.f);
+    if (g > -INFINITY && g - pos.y <= 0.75f) return false;
+  }
   u8 k = R.tShape[id];
   if (k == ShapeKind::Fence || k == ShapeKind::Wall || k == ShapeKind::Gate) return false;
   for (int dy = 1; dy <= (int)std::ceil(h); dy++) if (R.tSolid[wd.getBlock(x, y + dy, z)]) return false;

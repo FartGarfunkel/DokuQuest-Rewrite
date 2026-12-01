@@ -72,4 +72,44 @@ std::string enchWorkApply(Level& lv, Player& p, World& w, ivec3 at, int offer) {
   return "";
 }
 
+vec3 enchCardPos(ivec3 at, vec3 eye, int k) {
+  const vec3 top = vec3(at) + vec3(0.5f, 0.75f, 0.5f);
+  vec3 side = eye - top; side.y = 0;
+  side = glm::length(side) > 1e-3f ? glm::normalize(side) : vec3(0, 0, 1);   // (toward whoever looks)
+  const vec3 right(side.z, 0, -side.x);                                     // (their right)
+  return k == 1 ? top + vec3(0, 0.92f, 0) - side * 0.12f : top + vec3(0, 0.74f, 0) + right * (k == 0 ? -0.4f : 0.4f) + side * 0.02f;
+}
+int enchCardHit(ivec3 at, vec3 eye, vec3 dir, float* tOut) {
+  // (each card faces the look, as it's drawn: where the look crosses its plane, within its width and height)
+  const vec3 f = glm::normalize(dir), right = glm::length(vec3(-f.z, 0, f.x)) > 1e-4f ? glm::normalize(vec3(-f.z, 0, f.x)) : vec3(1, 0, 0), up = glm::cross(right, f);
+  int best = -1; float bt = 1e9f;
+  for (int k = 0; k < 3; k++) {
+    const vec3 c = enchCardPos(at, eye, k);
+    const float t = glm::dot(c - eye, f);
+    if (t <= 0.05f) continue;
+    const vec3 q = eye + f * t - c;
+    if (std::fabs(glm::dot(q, right)) <= ENCH_CARD_W * 0.5f && std::fabs(glm::dot(q, up)) <= ENCH_CARD_H * 0.5f && t < bt) { bt = t; best = k; }
+  }
+  if (tOut) *tOut = bt;
+  return best;
+}
+bool enchCardAlong(World& w, vec3 eye, vec3 dir, float maxT, ivec3& table, int& card) {
+  // (the tables under where the look goes: the cards float a block or two over theirs)
+  float bt = maxT; bool any = false;
+  ivec3 last(INT32_MIN);
+  for (float s = 0.5f; s <= maxT + 0.5f; s += 0.25f) {
+    const vec3 pt = eye + dir * s;
+    const ivec3 c((int)std::floor(pt.x), (int)std::floor(pt.y), (int)std::floor(pt.z));
+    if (c == last) continue;
+    last = c;
+    for (int dy = 1; dy <= 2; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+      const ivec3 q = c + ivec3(dx, -dy, dz);
+      if (!isTable(w, q) || enchWorkItems(w, q)[0].empty()) continue;
+      float t; const int k = enchCardHit(q, eye, dir, &t);
+      if (k >= 0 && t < bt) { bt = t; table = q; card = k; any = true; }
+    }
+  }
+  return any;
+}
+
 } // namespace dq

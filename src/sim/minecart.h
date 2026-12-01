@@ -22,7 +22,7 @@ public:
   std::string kind = "minecart";
   std::string cargoBlock;      // a chest-like block set in a plain cart (barrel...): drawn and dropped instead
   json cargo;                  // any other carried block riding along {id, key, meta, ent}
-  float fuel = 0, pushX = 0, pushZ = 0, fuse = -1, roll = 0, rollT = 0, hopT = 0;
+  float fuel = 0, pushX = 0, pushZ = 0, fuse = -1, roll = 0, rollT = 0, hopT = 0, clackT = 0;
   bool locked = false, onRail = false;
   u64 rk = 0; bool rkSet = false;
   std::vector<std::string> links;   // uids of joined carts

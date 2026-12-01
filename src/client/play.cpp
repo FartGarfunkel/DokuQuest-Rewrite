@@ -256,12 +256,16 @@ void clientPlayerCamera(GameSession& s, Camera& cam, double dtd) {
     bool front = s.viewMode == 3;
     float d = front ? 1.f : -1.f;
     glm::dvec3 h(cam.pos.x, p.pos.y + (seated ? 1.2f : p.eye), cam.pos.z);
+    // playtests (--smoke-script setting camOrbit, degrees): the camera swung round you, for a three-quarter look at the body
+    const float orbit = set.extra.is_object() ? glm::radians(set.extra.value("camOrbit", 0.f)) : 0.f;
+    if (orbit != 0) L = lookVector(p.yaw + orbit, p.pitch);
     RayHit hit = raycastBlocks(w, h, L * d, 4.2f);
     float want = std::max(0.6f, (hit.hit ? hit.dist : 4.f) - 0.25f);
     if (!st.hasTp) { st.tpDist = want; st.hasTp = true; }
     st.tpDist = std::min(want, st.tpDist + (want - st.tpDist) * std::min(1.f, dt * 5));
     cam.pos = h + glm::dvec3(L * d * st.tpDist);
     if (front) { cam.yaw = p.yaw + PI; cam.pitch = -p.pitch; }
+    cam.yaw += orbit;
     cam.roll = 0;
   } else st.hasTp = false;
 }

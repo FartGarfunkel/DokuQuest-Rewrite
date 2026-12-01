@@ -2,6 +2,8 @@
 // in a temporary user dir, a test arena is built in the Overworld band, and a Player is driven
 // through PlayerController with scripted input. Prints PASS/FAIL per check; exit code = failures.
 //   ./build/dq-test-gameplay [--userdir DIR] [-v]
+#include "world/shapes.h"
+#include "world/carve_forms.h"
 #include "sim/weather.h"
 #include "sim/wind_field.h"
 #include "core/init.h"
@@ -218,6 +220,9 @@ int main(int argc, char** argv) {
   printf("[movement]\n");
   {
     const float hpBefore = r.p->hp;
+    // (an unhurt walker: the ghoul of the melee test now and then lands a 4-point blow, and a hurt leg limps for 14 s,
+    // which failed the walking and sprinting speeds below about one run in three)
+    r.p->data.erase("hurtLimbT"); r.p->data.erase("hurtLeg"); r.p->data.erase("hurtArm");
     r.put(0.5f, Y + 5.5f, 0.5f);
     r.step(1.5);
     CHECK(r.p->onGround && std::fabs(r.p->pos.y - Y) < 1e-3f, "falls and lands on the floor (y=%.3f)", r.p->pos.y);
@@ -260,6 +265,23 @@ int main(int argc, char** argv) {
     if (hung) { r.step(0.4); PlayerInput j; j.jump = true; r.step(0.05, j); r.step(1.0); }
     CHECK(!r.p->hang && r.p->pos.y > Y + 1.9f, "climbs up and over the ledge (y+%.2f)", r.p->pos.y - Y);
     for (int x = -2; x <= 2; x++) { r.set(x, Y, -3, AIR); r.set(x, Y + 1, -3, AIR); }
+    // a stairwell of whole-block steps going down, a roof beam over each step two blocks over the one before it (a mine's way
+    // in): walked down holding forward, still dropping off a step when the head meets the next beam, you drop on under it.
+    // (Caught on the beam you'd hung from it and been pulled up out onto the roof)
+    {
+      for (int x = -2; x <= 2; x++) for (int k = 1; k <= 5; k++) {
+        const int z = -1 - k;
+        for (int y = Y - 1 - k; y <= Y - 1; y++) r.set(x, y, z, AIR);
+        r.set(x, Y - 1 - k, z, stone);                                             // the step: one down each block on
+        if (k >= 2) r.set(x, Y - k + 3, z, stone);                                 // the beam over it (two over the step before)
+      }
+      r.put(0.5f, Y, 0.5f); r.step(0.2);
+      bool hungB = false;
+      for (int i = 0; i < 240; i++) { r.step(1.0 / 60, fw); hungB = hungB || (bool)r.p->hang; }
+      CHECK(!hungB && r.p->pos.y < Y - 3.5f && r.p->pos.z < -4.5f, "walks on down a stairwell under its roof beams, not hung from them (y%+.2f z=%.2f hung %d)", r.p->pos.y - Y, r.p->pos.z, (int)hungB);
+      for (int x = -2; x <= 2; x++) for (int k = 1; k <= 5; k++) { const int z = -1 - k; for (int y = Y - 7; y <= Y + 3; y++) r.set(x, y, z, y == Y - 1 ? stone : AIR); }
+      r.p->hang.reset();
+    }
     // crawling under a one-block gap
     for (int x = -2; x <= 2; x++) for (int z = -6; z <= -3; z++) r.set(x, Y + 1, z, stone);
     r.put(0.5f, Y, 0.5f); r.step(0.2);
@@ -376,10 +398,70 @@ int main(int argc, char** argv) {
     r.p->inv[0].clear();
     aimFace({0, Y, 1}, {0, 0, 1}); r.step(0.3); r.step(0.05, use);
     CHECK(r.w().getMeta(0, Y, 1) & 4, "using a door opens it");
+    r.step(0.3);
+    CHECK(r.w().getMeta(0, Y, 1) & 4, "a door opened by hand stays open");
+    const u8 shut = (u8)(r.w().getMeta(0, Y, 1) & ~(4 | 16));
+    r.set(0, Y, 1, door, shut); r.set(0, Y + 1, 1, door, (u8)(shut | 16));
+    const u8 dm = r.w().getMeta(0, Y, 1);
+    const int df = dm & 3, dRight = dm & 8;
+    const int hside = dRight ? (df + 1) & 3 : (df + 3) & 3;   // the hinge side: the second door goes here, so the first has to flip
+    const int px = DIRX[hside], pz = 1 + DIRZ[hside];
+    const int back = (df + 2) & 3;
+    r.set(px, Y - 1, pz, stone);
+    r.hold(0, "oak_door", 1);
+    r.put(px + DIRX[back] + 0.5f, Y, pz + DIRZ[back] + 0.5f, 0, 0);   // looking the same way as the first door
+    aimFace({px, Y - 1, pz}, {0, 1, 0}); r.step(0.3); r.step(0.05, use);
+    const u8 pm = r.w().getMeta(px, Y, pz), dm2 = r.w().getMeta(0, Y, 1);
+    CHECK(r.get(px, Y, pz) == door && r.get(px, Y + 1, pz) == door
+          && (pm & 3) == (dm2 & 3) && ((pm & 8) != 0) != ((dm2 & 8) != 0),
+          "the second door mirrors the first, hinges on the outside (first %d, second %d)", dm2 & 15, pm & 15);
+    r.p->inv[0].clear();
+    r.put(0.5f, Y, 2.5f, 0, 0);
+    aimFace({0, Y, 1}, {0, 0, 1}); r.step(0.3); r.step(0.05, use);
+    CHECK((r.w().getMeta(0, Y, 1) & 4) && (r.w().getMeta(px, Y, pz) & 4),
+          "using one door opens both (first %d, second %d at %d,%d)", r.w().getMeta(0, Y, 1) & 15, r.w().getMeta(px, Y, pz) & 15, px, pz);
+    r.step(0.3);
+    CHECK((r.w().getMeta(0, Y, 1) & 4) && (r.w().getMeta(px, Y, pz) & 4), "the pair stays open");
     r.set(0, Y + 1, 1, AIR); r.set(0, Y, 1, AIR);
+    r.set(px, Y + 1, pz, AIR); r.set(px, Y, pz, AIR); r.set(px, Y - 1, pz, AIR);
     r.step(0.3);
     CHECK(r.get(0, Y, 1) == AIR && r.get(0, Y + 1, 1) == AIR, "breaking a door removes both halves");
+    r.put(0.5f, Y, 2.5f, 0, 0);
     r.set(0, Y, 0, AIR);
+    r.set(4, Y, 4, stone);
+    r.hold(0, "iron_chisel", 1);
+    r.put(4.5f, Y, 5.5f, 0, 0);
+    aimFace({4, Y, 4}, {0, 1, 0});
+    PlayerInput sneakUse = use; sneakUse.sneak = true;
+    r.step(0.3); r.step(0.05, sneakUse);
+    CHECK(r.get(4, Y + 1, 4) == r.B("item_pile") && r.w().getCarve(4, Y, 4) == 0 && r.p->inv[0].empty(),
+          "sneak sets a chisel down instead of carving (above %s, carve %d, held %s)",
+          reg().block(r.get(4, Y + 1, 4)).key.c_str(), (int)r.w().getCarve(4, Y, 4), r.p->inv[0].id.c_str());
+    r.set(4, Y + 1, 4, AIR);
+    r.hold(0, "iron_chisel", 1);
+    r.step(0.3); r.step(0.05, use);
+    CHECK(r.w().getCarve(4, Y, 4) != 0, "a plain use still carves (carve %d)", (int)r.w().getCarve(4, Y, 4));
+    r.set(4, Y, 4, AIR);
+    r.p->inv[0].clear();
+    r.set(6, Y, 6, r.B("trommel"), 0);
+    r.hold(0, "gravel", 4);
+    r.put(6.5f, Y, 7.5f, 0, 0);
+    aimFace({6, Y, 6}, {0, 1, 0});
+    r.step(0.2); r.step(0.05, use);
+    json* te = r.w().blockEntity(6, Y, 6);
+    const json* ti = te && te->contains("items") ? &(*te)["items"] : nullptr;
+    const bool hopper = ti && ti->is_array() && ti->size() > 0 && ItemStack::fromJson((*ti)[0]).id == "gravel";
+    CHECK(hopper && r.get(6, Y + 1, 6) != r.B("gravel"), "gravel set on a trommel goes in its hopper, not a menu or a block");
+    r.hold(0, "coal", 3);
+    aimFace({6, Y, 6}, {0, 0, 1}, 0.2f);
+    r.step(0.2); r.step(0.05, use);
+    te = r.w().blockEntity(6, Y, 6);
+    ti = te && te->contains("items") ? &(*te)["items"] : nullptr;
+    CHECK(ti && ti->is_array() && ti->size() > 4 && ItemStack::fromJson((*ti)[4]).id == "coal",
+          "coal set on the trommel's front goes in its firebox (%s)", ti && ti->is_array() && ti->size() > 4 ? ItemStack::fromJson((*ti)[4]).id.c_str() : "empty");
+    r.set(6, Y, 6, AIR);
+    r.p->inv[0].clear();
+    r.put(0.5f, Y, 2.5f, 0, 0);
     r.hold(0, "bed", 1);
     aimFace({0, Y - 1, 1}, {0, 1, 0}); r.step(0.3); r.step(0.05, use);
     int f = lookDir(*r.p);
@@ -400,6 +482,53 @@ int main(int argc, char** argv) {
     CHECK(r.get(0, Y, 1) == r.B("torch") && r.w().getMeta(0, Y, 1) == 3, "a torch fixes to the wall it's put on (meta %d, block %s)", r.w().getMeta(0, Y, 1), reg().block(r.get(0, Y, 1)).key.c_str());
     r.set(0, Y, 0, AIR); r.step(0.2);
     CHECK(r.get(0, Y, 1) == AIR, "and drops when the wall goes");
+    // a torch on a fence post, on a vertical slab (its inner face and its outer face), on the side of a
+    // bottom slab, and on the stone that is left of a chiseled block
+    auto clickTorch = [&](vec3 stand, vec3 at, ivec3 expect, int wantMeta, const char* what) {
+      r.hold(0, "torch", 8);
+      r.put(stand.x, stand.y, stand.z);
+      r.lookAt(at); r.c->updateTarget();
+      r.step(0.15);
+      r.put(stand.x, stand.y, stand.z, r.p->yaw, r.p->pitch);
+      r.lookAt(at); r.c->updateTarget();
+      const RayHit h = r.c->target;
+      r.step(0.05, use);
+      const BlockId got = r.get(expect.x, expect.y, expect.z);
+      const int gm = (int)(r.w().getMeta(expect.x, expect.y, expect.z) & 7);
+      CHECK(got == r.B("torch") && gm == wantMeta,
+            "%s (block %s meta %d; aim hit %d n %d,%d,%d at %d,%d,%d %s)",
+            what, reg().block(got).key.c_str(), gm, (int)h.hit, h.normal.x, h.normal.y, h.normal.z,
+            h.block.x, h.block.y - Y, h.block.z, h.hit ? reg().block(h.id).key.c_str() : "none");
+      r.step(0.25);
+      CHECK(r.get(expect.x, expect.y, expect.z) == r.B("torch"), "%s stays put", what);
+    };
+    r.set(6, Y, -8, r.B("oak_fence"));
+    clickTorch(vec3(6.5f, (float)Y, -6.f), vec3(6.5f, Y + 0.5f, -7.f), {6, Y, -7}, 3, "a torch fixes to the side of a fence");
+    {
+      WorldShapeNb nb(r.w(), 6, Y, -7);
+      const float back = torchSetBack(3, nb);
+      CHECK(back > 0.3f && back < 0.45f, "and steps onto the post (setback %.3f)", back);
+    }
+    r.set(6, Y, -8, AIR); r.step(0.2);
+    CHECK(r.get(6, Y, -7) == AIR, "a torch on a fence drops when the fence goes");
+    r.set(8, Y, -8, r.B("stone_slab"), 2);
+    CHECK(r.get(8, Y, -8) == stone && r.w().getCarve(8, Y, -8) != 0, "a vertical slab is the chiseled block (carve %d, id %s)", (int)r.w().getCarve(8, Y, -8), reg().block(r.get(8, Y, -8)).key.c_str());
+    clickTorch(vec3(8.5f, (float)Y, -6.f), vec3(8.5f, Y + 0.5f, -7.5f), {8, Y, -7}, 3, "a torch fixes to a vertical slab's inner face");
+    {
+      WorldShapeNb nb(r.w(), 8, Y, -7);
+      CHECK(torchSetBack(3, nb) == 0.5f, "and steps back onto that face (%.2f)", torchSetBack(3, nb));
+    }
+    r.set(8, Y, -7, AIR);
+    clickTorch(vec3(8.5f, (float)Y, -10.f), vec3(8.5f, Y + 0.5f, -8.f), {8, Y, -9}, 4, "a torch fixes to a vertical slab's outer face");
+    r.set(8, Y, -8, AIR); r.set(8, Y, -9, AIR);
+    r.set(12, Y, -8, r.B("stone_slab"), 0);
+    clickTorch(vec3(12.5f, (float)Y, -6.f), vec3(12.5f, Y + 0.25f, -7.f), {12, Y, -7}, 3, "a torch fixes to the side of a bottom slab");
+    r.set(12, Y, -8, AIR); r.set(12, Y, -7, AIR);
+    r.set(10, Y, -8, stone);
+    r.w().setCarve(10, Y, -8, octBit(1, 1, 1));
+    clickTorch(vec3(10.5f, (float)Y, -6.f), vec3(10.25f, Y + 0.25f, -7.f), {10, Y, -7}, 3, "a torch fixes to the stone left on a chiseled face");
+    r.set(10, Y, -8, AIR); r.set(10, Y, -7, AIR);
+    r.put(0.5f, (float)Y, 2.5f, 0, 0);
     r.hold(0, "chest", 1);
     aimFace({0, Y - 1, 1}, {0, 1, 0}); r.step(0.3); r.step(0.05, use);
     json* ce = r.w().blockEntity(0, Y, 1);
@@ -479,10 +608,10 @@ int main(int argc, char** argv) {
     (*e)["items"][0] = ItemStack(ore, 2).toJson(); (*e)["items"][1] = ItemStack("coal", 1).toJson();
     r.step(1.0);
     CHECK(r.get(5, Y, -5) == r.B("lit_furnace"), "it lights up while burning");
-    r.step(10.5);
+    r.step(20.5);   // (the furnace: 10 s a piece, half the blast furnace's speed, sim/worldsys.h furnaceSpeed)
     e = r.w().blockEntity(5, Y, -5);
     ItemStack out = e ? ItemStack::fromJson((*e)["items"][2]) : ItemStack();
-    CHECK(out.id == reg().smelting.at(ore) && out.n == 2, "two items smelt in ~10 s (%s x%d)", out.id.c_str(), out.n);
+    CHECK(out.id == reg().smelting.at(ore) && out.n == 2, "two items smelt in ~20 s (%s x%d)", out.id.c_str(), out.n);
     CHECK(tickFurnace(*e, 0, "furnace") || true, "tickFurnace callable");
     r.set(5, Y, -5, AIR);
   }
@@ -791,6 +920,57 @@ int main(int argc, char** argv) {
       ps->removeVirtual("test");
       r.lv->tick(TICK_DT);
     }
+  }
+
+  printf("[the arm's one swing: what started it]\n");
+  {
+    // the player's own swing is the one clock the hand and the body play (render/item_layers.cpp, render/char_layer.cpp).
+    // What started it says how it is drawn: 2 the place pump (a use: a block set down, a door, a pickup), 0 the
+    // classic swing (an attack at the air, a blow), 1 the dig pump.
+    r.clearArena(Y);
+    auto settle = [&] {
+      r.p->swing = 0; r.p->armJob = 0; r.p->atkMove = 0; r.p->atkT = 0; r.p->atkHit.clear(); r.p->attackCd = 0;
+      r.p->data.erase("atkQueue"); r.p->data.erase("atkQueueOff");
+      r.step(0.4);
+    };
+    auto act = [&](bool attack, double secs = 1.0 / 60) {
+      r.step(0.1);   // (the aim taken up first)
+      PlayerInput i; if (attack) i.attack = i.attackPressed = true; else i.use = i.usePressed = true;
+      r.step(secs, i);
+    };
+    const float UP = 1.2f;   // (pitch up: the open sky over the arena)
+    // a door opened
+    r.set(0, Y, -2, r.B("oak_door"), 0); r.set(0, Y + 1, -2, r.B("oak_door"), 16);
+    r.put(0.5f, Y, 0.5f); settle(); r.hold(0, "stick");
+    r.lookAt(vec3(0.5f, Y + 0.5f, -1.5f));
+    act(false);
+    CHECK((r.w().getMeta(0, Y, -2) & 4) && r.p->swing > 0 && r.p->armJob == 2, "opening a door is the place pump (open %d, swing %.3f, job %d)",
+          (int)(r.w().getMeta(0, Y, -2) & 4), r.p->swing, (int)r.p->armJob);
+    // a block set down
+    r.set(0, Y, -2, AIR); r.set(0, Y + 1, -2, AIR); settle(); r.hold(0, "stone", 4);
+    r.lookAt(vec3(0.5f, Y - 0.01f, -1.5f));
+    act(false);
+    CHECK(r.get(0, Y, -2) == r.B("stone") && r.p->armJob == 2, "setting a block down is the place pump (job %d)", (int)r.p->armJob);
+    // the air, with an empty hand
+    settle(); r.p->inv[0] = ItemStack(); r.p->pitch = UP;
+    act(true);
+    CHECK(r.p->swing > 0 && r.p->armJob == 0, "a punch at the air is the classic swing (swing %.3f, job %d)", r.p->swing, (int)r.p->armJob);
+    // a block dug
+    settle(); r.hold(0, "stone_pickaxe");
+    r.lookAt(vec3(0.5f, Y + 0.5f, -1.5f));
+    act(true);
+    CHECK(r.p->swing > 0 && r.p->armJob == 1, "a pick at a block is the dig pump (job %d)", (int)r.p->armJob);
+    // the clock runs at the held thing's pace: an axe's chop is slower than a pick's (a club or a sword starts its own
+    // attack move instead, drawn on that move's clock)
+    r.set(0, Y, -2, AIR);
+    settle(); r.hold(0, "iron_axe"); r.p->pitch = UP;
+    act(true, 0.1);
+    const float axe = r.p->swing;
+    settle(); r.hold(0, "stone_pickaxe"); r.p->pitch = UP;
+    act(true, 0.1);
+    const float pick = r.p->swing;
+    CHECK(axe > 0 && pick > 0 && axe < pick - 0.03f, "an axe swings slower than a pick (%.3f vs %.3f after 0.1 s)", axe, pick);
+    settle();
   }
 
   printf("[save]\n");

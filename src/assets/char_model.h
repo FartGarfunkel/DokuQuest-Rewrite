@@ -35,9 +35,10 @@ struct CharMesh {
   bool ready() const { return gl.ready(); }
 };
 
-// skins.js skinFace: the face that moves. The lid is the cheek row drawn up over the eye row (a blink, and shut in sleep);
+// skins.js skinFace: the face that moves. The lid is the skin over each eye drawn down over it (a blink, and shut in sleep):
+// wherever the skin's eyes are (assets/skin.h findSkinEyes: one to three rows, on either layer), else the cheek row over the eye row;
 // villagers (and anyone whose skin has one) also get a mouth that opens while they talk. Thin voxel slabs just off the face.
-struct CharFace { CharMesh lid, mouth; float seed = 0, period = 4; bool has = false; };
+struct CharFace { CharMesh lid, lidHalf, mouth; float seed = 0, period = 4; bool has = false; };   // (lidHalf: its top half, the blink coming down)
 
 struct CharModel {
   u64 hash = 0;
@@ -45,6 +46,9 @@ struct CharModel {
   float aw = 4;                                // arm width (pixels)
   std::optional<GearLook> look;                // a 3D character's look (gearRead of the skin)
   BodyShape body;
+  bool lowPoly = false;                        // built as the low-poly body (assets/char_lowpoly.h)
+  bool bones = false;                          // ... as the skeleton made of bones (BodyShape::bones)
+  float headScale = 1, headDrop = 0;           // the low-poly head: a little bigger, sunk so the height stays (render/char_anim charRig)
   vec2 stature{1, 1};                          // [height, breadth] of its people (gearStature) times the body shape's
   vec3 pivot[CP_COUNT];
   CharMesh base[CP_COUNT], ovl[CP_COUNT];      // the skin's inner layer / the 3D outer layer (hidden under armour)
@@ -60,6 +64,8 @@ struct CharModel {
 
 // the model for a character (GL thread; cached by spec hash, the oldest dropped past a few dozen)
 const CharModel& charModel(const CharacterSpec& spec);
+// does this character's face move (the blink, a talking mouth)? Not a skull's (BodyShape::bones)
+bool charFaceMoves(const CharacterSpec& spec);
 
 // worn armour: the pieces for one item on one slot (0 helmet .. 3 boots), by part (charPartName), in the
 // resource pack's pictures when it has that material, else the game's armour tile. look3d adds gear3d's
@@ -67,7 +73,18 @@ const CharModel& charModel(const CharacterSpec& spec);
 struct ArmorSet { std::map<std::string, std::vector<const CharMesh*>> byPart; std::vector<std::unique_ptr<CharMesh>> meshes; bool pack = false; };
 // what's passed as armorMeshes' dye for a worn piece: its dye ("RRGGBB" or "") and its trim after a bar ("|trim:coast:gold")
 std::string armourWornDye(const ItemStack& s);
-const ArmorSet& armorMeshes(const std::string& itemKey, const std::string& dye, int slot, bool slim, bool look3d, const TileSet& ts);
+// fit: what the pieces are made for. ARMOR_VOXEL the voxel body (shells of voxels); ARMOR_LOWPOLY the low-poly body and
+// ARMOR_BONES the skeleton made of bones (assets/char_lowpoly.h lowPolyArmour: shaped pieces fitted to them)
+enum ArmorFit { ARMOR_VOXEL = 0, ARMOR_LOWPOLY = 1, ARMOR_BONES = 2 };
+const ArmorSet& armorMeshes(const std::string& itemKey, const std::string& dye, int slot, bool slim, bool look3d, const TileSet& ts, int fit = ARMOR_VOXEL);
+// the fit for a character's model (its look and whether it is bones)
+int armourFitOf(const CharModel& m);
+// the voxel pieces of one slot of worn armour before they are meshed (any thread, no GL): each a grid (CHAR_VPP voxels a
+// skin pixel) in its body part's frame (part = charPartName), made as armorMeshes' voxel pieces are: the pack's pictures,
+// our 3D sets or our tiles, with its dye, its trim and a mixed piece's cells. info: what it was made from
+struct WornArmourGrid { std::string part; VoxelGrid g; vec3 lo{0}; };
+struct WornArmourInfo { std::string mat, dye; bool pack = false, set3d = false, mixed = false; int tMain = -1; vec3 dyeC{-1}, tint3d{-1}; };   // (tint3d: a 3D set's colour)
+bool wornArmourGrids(const std::string& itemKey, const std::string& dyeTrim, int slot, bool slim, const TileSet& ts, std::vector<WornArmourGrid>& out, WornArmourInfo* info = nullptr);
 
 // a worn cape (game/capes.js): seg 0 = the whole cape (10 x 16 x 1 px, hung from its top edge at the origin,
 // toward +z behind the body), 1 = its top 11 rows lying under a backpack, 2 = the 5-row hem below it

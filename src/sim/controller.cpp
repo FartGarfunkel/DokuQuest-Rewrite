@@ -4,6 +4,10 @@
 #include "sim/attach_play.h"
 #include "sim/item_uses.h"
 #include "sim/deeds.h"
+#include "sim/land_physics.h"
+#include "sim/rope_swing.h"
+#include "world/land.h"
+#include "sim/felled.h"
 #include "sim/dyntree.h"
 #include "sim/weather.h"
 #include "sim/controller.h"
@@ -116,8 +120,15 @@ void runGuestUse(Level& lv, Player& p, const json& a) {
   p.sneaking = was;
 }
 
-void PlayerController::swingArm() { if (p.swing == 0 || p.swing > 0.6f) p.swing = 0.0001f; }
-void PlayerController::swingThrow(bool off) { p.swing = 0.0001f; p.throwArm = off ? 2 : 1; p.throwArmFor = 0.55f; }
+void PlayerController::swingArm() { p.startSwing(2); }      // a use: the place pump
+void PlayerController::swingAttack() { p.startSwing(0); }   // a blow at the air, a cast: the classic swing
+void PlayerController::swingPlace() {
+  swingArm(); if (p.swing < 0.6f) p.armJob = 2;
+  // a block going down is the arm only. A cut already playing would turn the whole body once this swing ended.
+  if (p.atkMove) { p.atkMove = MV_NONE; p.atkT = 0; p.atkHit.clear(); }
+  p.data.erase("atkQueue"); p.data.erase("atkQueueOff");
+}
+void PlayerController::swingThrow(bool off) { p.swing = 0.0001f; p.armJob = 0; p.throwArm = off ? 2 : 1; p.throwArmFor = 0.55f; }
 void PlayerController::heldBecomes(ItemStack s) { p.inv[p.selected] = std::move(s); }
 void PlayerController::consumeHeld(int n) {
   if (p.creative()) return;
@@ -141,8 +152,16 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   combatRpgInput(lv, p, in, dt);
   p.yaw -= in.lookX; p.pitch = clampv(p.pitch - in.lookY, -1.55f, 1.55f);
   if (in.place) {
-    placeMode ^= 1;
-    toastMsg(placeMode ? "Placing: vertical slabs \xC2\xB7 upside-down stairs and trapdoors" : "Placing: normal");
+    // a Smooth world, ground in hand: the key puts it into the land, or down as cubes (world/land.h); else slabs and stairs
+    const ItemDef* hd = p.held().empty() ? nullptr : reg().item(p.held().id);
+    const BlockId hb = hd && !hd->block.empty() ? reg().blockId(hd->block) : AIR;
+    if (w.smooth && hb && landBlock(hb)) {
+      p.landCubes = !p.landCubes;
+      toastMsg(p.landCubes ? "Placing ground: as cubes" : "Placing ground: into the land");
+    } else {
+      placeMode ^= 1;
+      toastMsg(placeMode ? "Placing: vertical slabs \xC2\xB7 upside-down stairs and trapdoors" : "Placing: normal");
+    }
     sfxUi(lv, p, "tick");
   }
   if (in.pick && target.hit && p.carrying.is_null()) pickBlock(target);
@@ -176,7 +195,8 @@ void PlayerController::update(float dt, const PlayerInput& in) {
     p.contacts = sampleContacts(w, p, p.eye);
     if (p.invuln > 0) p.invuln -= dt;
     if (p.hurtFlash > 0) p.hurtFlash = std::max(0.f, p.hurtFlash - dt * 2.5f);
-    if (p.swinging || p.swing > 0) { p.swing += dt * 3.6f; if (p.swing >= 1) p.swing = 0; }
+    if (p.swinging || p.swing > 0) { p.swing += dt * armSwingRate(p.held().id, p.armJob == 1); if (p.swing >= 1) { p.swing = 0; p.armJob = 0; } }
+    else p.armJob = 0;
     if (p.throwArmFor > 0.f && (p.throwArmFor -= dt) <= 0.f) p.throwArm = 0;
     p.swinging = false; p.bobAmt *= 0.9f;
     if (p.eatAnim > 0) p.eatAnim -= dt;   // (a bite in the saddle ends like one on foot)
@@ -191,7 +211,11 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   MoveOpts mo; mo.slow = (p.carrying.is_null() ? 1.f : CARRY_SLOW) * (p.scoping ? 0.25f : 1.f);   // (a spyglass to your eye: you edge along) mo.noLedge = !p.carrying.is_null(); mo.noSprint = !rule(lv, "allowSprinting");
   mo.autoJump = in.autoJump;
   mo.slow *= gearMoveFactor(lv, p);   // a dragon set's footing (sim/item_uses.h)
+  ropeTick(lv, p, (float)dt);   // (jumped into a free rope: holding it; held to where it hangs: sim/rope_swing.h)
+  const bool wasRope = (bool)p.ropeHold;
   MoveInfo mv = p.move(w, in, dt, mo);
+  if (p.ropeHold && !ropeTip) { ropeTip = true; toastMsg("On the rope \xE2\x80\x94 move to swing, hold jump to climb, sneak to slide down, use to let go"); }
+  if (p.ropeHold && !wasRope) sfxAt(lv, "rope_place", p.pos + vec3(0, ROPE_HANDS, 0), 12);
   if (in.crawl) toastMsg(p.crawlWant ? "Crawling" : "Standing up");
   if (p.hang && !wasHang) { sfxMaterial(lv, "stone", "step", p.pos); if (!ledgeTip) { ledgeTip = true; toastMsg("Hanging on \xE2\x80\x94 move left or right along the ledge, jump to climb up, sneak to drop"); } }
   if (p.climb && !wasClimb) sfxMaterial(lv, "stone", "step", p.pos);
@@ -201,7 +225,8 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   if (p.dead) return;
   if (p.equip < 1) p.equip = std::min(1.f, p.equip + dt * 5);
   if (p.eatAnim > 0) p.eatAnim -= dt;
-  if (p.swinging || p.swing > 0) { p.swing += dt * 3.6f; if (p.swing >= 1) p.swing = 0; }
+  if (p.swinging || p.swing > 0) { p.swing += dt * armSwingRate(p.held().id, p.armJob == 1); if (p.swing >= 1) { p.swing = 0; p.armJob = 0; } }
+  else p.armJob = 0;
   if (p.throwArmFor > 0.f && (p.throwArmFor -= dt) <= 0.f) p.throwArm = 0;
   p.swinging = false;
   updateTarget();
@@ -228,7 +253,7 @@ void PlayerController::tickSurvival(float dt, const MoveInfo& mv) {
   if (p.onGround && mv.horizSpeed > 1) {
     const float foot = std::floor((p.bob * 1.4f - (float)PI / 2) / (float)PI);
     if (foot != p.stepAcc) {
-      p.stepAcc = foot; BlockId id = w.getBlock(ifloor(p.pos.x), ifloor(p.pos.y - 0.2f), ifloor(p.pos.z));
+      p.stepAcc = foot; BlockId id = groundUnder(w, p.pos, nullptr, 0.2f);
       if (id) {
         const BlockDef& sb = R.block(id);
         sfxMaterial(lv, sb.sound, "step", p.pos);
@@ -238,7 +263,7 @@ void PlayerController::tickSurvival(float dt, const MoveInfo& mv) {
     }
     if (!c.water && (p.dustAcc += dt) > (p.sprinting ? 0.06f : 0.22f)) {   // bits of what you're running on kicked up behind you
       p.dustAcc = 0;
-      BlockId under = w.getBlock(ifloor(p.pos.x), ifloor(p.pos.y - 0.2f), ifloor(p.pos.z));
+      BlockId under = groundUnder(w, p.pos, nullptr, 0.2f);
       if (p.sprinting && under && R.tSolid[under]) lv.fx->particles("crumbs", p.pos + vec3(0, 0.1f, 0), 1, {{"block", R.block(under).key}, {"speed", 0.5f}, {"grav", 12}});
       else lv.fx->particles("dust", p.pos, 2, {{"speed", mv.horizSpeed}});
     }
@@ -262,7 +287,7 @@ void PlayerController::tickSurvival(float dt, const MoveInfo& mv) {
     float fall = p.fallStart - p.pos.y;
     p.hasFallStart = false;
     if (fall > 1.2f) landT = 0.2f;
-    BlockId landId = w.getBlock(ifloor(p.pos.x), ifloor(p.pos.y - 0.2f), ifloor(p.pos.z));
+    BlockId landId = groundUnder(w, p.pos, nullptr, 0.2f);
     if (fall > 2.5f && landId && R.tSolid[landId] && !c.water)   // a hard landing throws up a ring of what you land on
       lv.fx->particles("crumbs", p.pos + vec3(0, 0.1f, 0), std::min(28, (int)(fall * 3)), {{"block", R.block(landId).key}, {"speed", std::min(3.f, 0.8f + fall * 0.12f)}, {"grav", 14}});
     // beds, hay, slime and honey break a fall (and the jellyfish mushroom, landed in)
@@ -364,7 +389,7 @@ void PlayerController::breathe(float dt) {
   } else { p.air = std::min(AIR_MAX, p.air + dt * 6); p.drownT = 0; }
   // slow healing, half a heart every four seconds once you've been safe for a while
   if (rule(lv, "naturalRegen") && !p.dead && p.hp < p.maxHp && gameClock(lv) - p.lastHurtT > 8) {
-    if ((p.regenTimer += dt) > 4) { p.regenTimer = 0; p.heal(1); }
+    if ((p.regenTimer += dt) > 4 / regenFactor(p)) { p.regenTimer = 0; p.heal(1); }   // (1 HP / 4 s; the trees' regen talents shorten the wait)
   }
 }
 
@@ -381,6 +406,18 @@ void PlayerController::updateTarget() {
     if (l > 0.3) d = vec3(P / l);
   }
   RayHit hit = raycastBlocks(w, o, d, REACH);
+  // A Smooth world: sneaking at the land's edge to build out over it (bridging), aimed at its rounded lip: the block goes
+  // beside it, out over the drop, not on top. The lip curves away under you, so the land's side as a block's side was
+  // all but never in the aim; aimed at a lip leaning out a little, its side is taken
+  if (w.smooth && p.sneaking && hit.hit && hit.normal.y == 1 && landInside(w.getDens(hit.block.x, hit.block.y, hit.block.z))) {
+    const vec2 hn(hit.surfNormal.x, hit.surfNormal.z);
+    if (glm::length(hn) >= 0.3f) {
+      const ivec3 side = std::fabs(hn.x) >= std::fabs(hn.y) ? ivec3(hn.x > 0 ? 1 : -1, 0, 0) : ivec3(0, 0, hn.y > 0 ? 1 : -1);
+      const ivec3 c = hit.block + side;
+      const BlockId b = w.getBlock(c.x, c.y, c.z);
+      if (!landInside(w.getDens(c.x, c.y, c.z)) && (b == AIR || reg().tReplaceable[b])) hit.normal = side;
+    }
+  }
   // an open hands-on chest's lid and buttons stand up out of its block: aimed at, they're the chest
   if (handsStations) {
     const double lim = hit.hit ? hit.dist : REACH;
@@ -415,9 +452,8 @@ void PlayerController::updateTarget() {
         rigged = true;
         float span = std::max(c->w, c->h) * 4.f + 4.f;
         if (glm::distance(vec3(o), c->pos + vec3(0, c->h * 0.5f, 0)) < (double)REACH + span) {
-          rigPose(*c, *M, creatureBase(*c, false));
-          float partT = -1.f;
-          if (rigHitPart(*c, *M, vec3(o), d, &partT) >= 0) tt = partT;
+          float partT = -1.f;   // (either body: what any look shows: sim/creature_rig.h rigHitPartAny)
+          if (rigHitPartAny(*c, *M, vec3(o), d, &partT) >= 0) tt = partT;
         }
       }
     }
@@ -446,19 +482,38 @@ ivec3 PlayerController::placeTarget(const RayHit& hit) const {
   if (R.tReplaceable[hit.id] && !R.tLiquid[hit.id]) return hit.block;
   return hit.block + hit.normal;
 }
+// (a Smooth world: a body stands on the land as drawn, which lies up to a third of a block under its cells' tops here
+//  and there; its feet that far into a cell's top don't keep a block out of it: put there, the block takes the body up
+//  onto its top (liftBodiesOnto). Bridging out from the land's edge, your feet a hair into the row beside you, the block
+//  you aimed was refused)
+static float landDip(const World& w) { return w.smooth ? 0.35f : 0.f; }
 bool PlayerController::blockedByBody(int x, int y, int z) {
+  const float dip = landDip(world());
   for (auto& e : lv.entities()) {
     if (e->removed || e->realm != p.realm) continue;
     float ew, eh;
     if (e->isPlayer()) { if (static_cast<Player*>(e.get())->dead) continue; ew = PLAYER_W; eh = PLAYER_H; }
     else if (isMob(*e) && e->hp > 0) { ew = e->w; eh = e->h; }
     else continue;
-    if (x + 1 > e->pos.x - ew && x < e->pos.x + ew && y + 1 > e->pos.y && y < e->pos.y + eh && z + 1 > e->pos.z - ew && z < e->pos.z + ew) return true;
+    if (x + 1 > e->pos.x - ew && x < e->pos.x + ew && y + 1 - dip > e->pos.y && y < e->pos.y + eh && z + 1 > e->pos.z - ew && z < e->pos.z + ew) return true;
   }
   return false;
 }
+void PlayerController::liftBodiesOnto(int x, int y, int z) {
+  const float dip = landDip(world());
+  if (dip <= 0) return;
+  for (auto& e : lv.entities()) {
+    if (e->removed || e->realm != p.realm) continue;
+    float ew;
+    if (e->isPlayer()) ew = PLAYER_W; else if (isMob(*e) && e->hp > 0) ew = e->w; else continue;
+    if (x + 1 > e->pos.x - ew && x < e->pos.x + ew && z + 1 > e->pos.z - ew && z < e->pos.z + ew && e->pos.y < y + 1 && e->pos.y >= y + 1 - dip - 1e-4f) {
+      e->pos.y = (float)(y + 1); e->vel.y = std::max(e->vel.y, 0.f); e->onGround = true;
+    }
+  }
+}
 
 bool deflectFireball(Level& lv, Entity& by, vec3 eye, vec3 look, float reach);   // sim/creature_entities.cpp
+void grappleTake(Level& lv, Player& p, ivec3 anchor, bool give);                     // sim/camping.cpp (its header clashes here)
 
 // ---- mining / attacking / using --------------------------------------------------------------
 // a blow on a station's work (the hands-on stations' forge hammer, your own arm's swing): three with a hammer (five without) on the
@@ -516,7 +571,7 @@ void PlayerController::interact(float dt, const PlayerInput& in0) {
   if (!h.empty() && h.id == "we_wand") { if (in.attackPressed) weClick(1); if (in.usePressed) weClick(2); mining.active = false; return; }
   Entity* te = targetEnt ? lv.entity(targetEnt) : nullptr;
   // a ghast's fireball can be punched back: it flies for you then, and finishes off a ghast it hits
-  if (in.attackPressed && deflectFireball(lv, p, vec3(p.pos.x, p.pos.y + p.eye, p.pos.z), lookVector(p.yaw, p.pitch), 4.5f)) { swingArm(); mining.active = false; fightHold = true; return; }
+  if (in.attackPressed && deflectFireball(lv, p, vec3(p.pos.x, p.pos.y + p.eye, p.pos.z), lookVector(p.yaw, p.pitch), 4.5f)) { swingAttack(); mining.active = false; fightHold = true; return; }
   handCasting(dt, inM, te);
   // a combat blade swings on a creature, in the air, or at a block (a pick still digs). Creative swords never break blocks.
   const auto meleeBlade = [&] {
@@ -531,10 +586,27 @@ void PlayerController::interact(float dt, const PlayerInput& in0) {
   const bool allowSwing = te || !target.hit || meleeBlade;
   // the off hand swings from the attack button only when the main hand is empty. Two weapons share that button; use blocks.
   const bool offUse = in.usePressed && offHandSwings(p, false, true) && !(target.hit && interactable(target.id));
+  // a pick, a shovel or an axe on a block is a dig. A blade cut already going would play on after the button
+  // lifts, and that cut turns the whole body. Drop it before it can start.
+  const bool digHit = target.hit && !te && !meleeBlade;
+  if (digHit) {
+    fightHold = false;
+    p.data.erase("atkQueue"); p.data.erase("atkQueueOff");
+    if (p.atkMove) {
+      p.atkMove = MV_NONE; p.atkT = 0; p.atkHit.clear();
+      if (p.swing > 0 && p.armJob != 2) p.armJob = 1;
+    }
+  }
   tickMelee(lv, p, dt, in, allowSwing || offUse, offUse);
-  if (p.atkMove) { mining.active = false; fightHold = true; if (in.attackPressed) return; }
+  if (digHit) {
+    if (p.atkMove) {
+      p.atkMove = MV_NONE; p.atkT = 0; p.atkHit.clear();
+      if (p.swing > 0 && p.armJob != 2) p.armJob = 1;
+    }
+    p.data.erase("atkQueue"); p.data.erase("atkQueueOff");
+  } else if (p.atkMove) { mining.active = false; fightHold = true; if (in.attackPressed) return; }
   if (!in.attack) fightHold = false;
-  if (in.attackPressed && (!target.hit || meleeBlade)) swingArm();
+  if (in.attackPressed && (!target.hit || meleeBlade)) swingAttack();
   // a held swing that hit a creature never digs into the ground behind it; in creative a sword never breaks blocks
   bool noDig = fightHold || (p.creative() && meleeBlade) || p.mode == "adventure";   // adventure: the world stays as it is
   // Hands-on Stations: an open barrel's tray (a strike takes one; sneaking, the stack)
@@ -578,6 +650,7 @@ void PlayerController::interact(float dt, const PlayerInput& in0) {
     const RayHit& tg = target;
     if (mining.active) rememberDamage(lv, mining);
     p.swinging = true; if (p.swing == 0) p.swing = 0.0001f;
+    if (!meleeBlade) { if (p.atkMove) { p.atkMove = MV_NONE; p.atkT = 0; p.atkHit.clear(); } p.data.erase("atkQueue"); p.data.erase("atkQueueOff"); p.armJob = 1; }
     breakBlock(tg.block.x, tg.block.y, tg.block.z); forgetDamage(lv, tg.block.x, tg.block.y, tg.block.z);
     mining.active = false; breakCd = 0.25f;
   } else if (in.attack && target.hit && !te && !noDig) {
@@ -587,6 +660,7 @@ void PlayerController::interact(float dt, const PlayerInput& in0) {
       mining = Mining{true, tg.block.x, tg.block.y, tg.block.z, tg.id, damageFor(lv, tg.block.x, tg.block.y, tg.block.z, tg.id), breakTime(tg.id, &tg), 0};
     }
     p.swinging = true; if (p.swing == 0) p.swing = 0.0001f;
+    if (!meleeBlade) { if (p.atkMove) { p.atkMove = MV_NONE; p.atkT = 0; p.atkHit.clear(); } p.data.erase("atkQueue"); p.data.erase("atkQueueOff"); p.armJob = 1; }
     if (breakCd <= 0 && std::isfinite(mining.time)) {
       mining.progress += mining.time <= 0 ? 1 : dt / mining.time;
       mining.pt += dt;
@@ -625,7 +699,7 @@ void PlayerController::handCasting(float dt, PlayerInput& in, Entity* te) {
   if (lPress) { if (castWaitL < 0) castWaitL = rOk ? 0.09f : 0.f; castHoldL = true; }
   if (castHoldR || castWaitR >= 0) { in.attackPressed = false; in.attack = false; }
   if (castHoldL || castWaitL >= 0) { in.usePressed = false; in.use = false; }
-  if (castWaitR >= 0 && castWaitL >= 0) { castWaitR = castWaitL = -1; castHand(lv, p, 2); swingArm(); return; }
+  if (castWaitR >= 0 && castWaitL >= 0) { castWaitR = castWaitL = -1; castHand(lv, p, 2); swingAttack(); return; }
   bool cast = false;
   if (castWaitR >= 0 && (castWaitR -= dt) < 0) { castWaitR = -1; castHand(lv, p, 0); cast = true; }
   if (castWaitL >= 0 && (castWaitL -= dt) < 0) { castWaitL = -1; castHand(lv, p, 1); cast = true; }
@@ -720,7 +794,7 @@ void PlayerController::breakBlock(int x, int y, int z) {
   if (!p.creative() && bhas(id, BF::IsLeaves) && immersive(lv) && rnd() < LEAF_STICK_CHANCE) dropItem(lv, p.realm, ItemStack("stick", 1), c, true, (const vec3*)nullptr);   // immersive: sticks from leaves
   if (harvest && b.num("xp") > 0) { vec3 at(x + 0.5f, y + 0.8f, z + 0.5f); grantXP(lv, p, (int)b.num("xp"), &at); }
   if (!p.creative()) onBlockBroken(lv, p, x, y, z, b, meta, harvest, placed);   // the gathering skills, their luck and perks (sim/skills.h)
-  wearHeld(lv, p, b.hardness > 0 && !(bhas(id, BF::IsLog) && woodcuttingSavesWear(p)) ? 1 : 0);   // (Heartwood: a log spares the axe half the time)
+  wearHeld(lv, p, b.hardness > 0 && !(bhas(id, BF::IsLog) && woodcuttingSavesWear(p)) && !toolSavesWear(p, b) ? 1 : 0);   // (Heartwood: a log spares the axe half the time)
   p.stats["blocksMined"] = p.stats.value("blocksMined", 0) + 1;
 }
 
@@ -731,6 +805,16 @@ bool scanTreeAt(const World& w, int realm, int x, int y, int z, std::vector<std:
   auto key = [](int a, int b, int c) { return ((u64)(u32)a * 73856093ull) ^ ((u64)(u32)b << 40) ^ ((u64)(u32)c * 19349663ull) ^ ((u64)(u32)c << 20); };
   std::unordered_set<u64> seen;
   std::vector<std::array<int, 3>> q = {{x, y, z}};
+  const BlockId start = w.getBlock(x, y, z);
+  if ((w.getMeta(x, y, z) & DYN_BRANCH) && reg().block(start).has("dynTree")) {
+    // a growing tree: the cut block and all of its wood that would be left with nothing under it. Its crown is wider
+    // than an old trunk's and a branch can dip on its way out; only that tree's own branches, never a log wall it touches
+    std::vector<ivec3> above;
+    looseBranches(w, {ivec3(x, y, z)}, above);
+    logs.push_back({x, y, z, (int)start});
+    for (const ivec3& c : above) logs.push_back({c.x, c.y, c.z, (int)w.getBlock(c.x, c.y, c.z)});
+    q.clear();
+  }
   while (!q.empty() && logs.size() < 140) {
     auto [a, b, c] = q.back(); q.pop_back();
     if (!seen.insert(key(a, b, c)).second) continue;
@@ -746,7 +830,8 @@ bool scanTreeAt(const World& w, int realm, int x, int y, int z, std::vector<std:
   }
   if (logs.size() < 2) return false;
   std::unordered_set<u64> ls;
-  for (auto& l : logs) for (int dy = -1; dy <= 3; dy++) for (int dz = -3; dz <= 3; dz++) for (int dx = -3; dx <= 3; dx++) {
+  // (its leaves round its wood: up to three under it too, for a crown that hangs, a weeping tree's strands)
+  for (auto& l : logs) for (int dy = -3; dy <= 3; dy++) for (int dz = -3; dz <= 3; dz++) for (int dx = -3; dx <= 3; dx++) {
     int nx = l[0] + dx, ny = l[1] + dy, nz = l[2] + dz;
     u64 k = key(nx, ny, nz);
     if (ls.count(k)) continue;
@@ -774,17 +859,16 @@ void PlayerController::fellTree(int x, int y, int z, const std::vector<std::arra
   World& w = world();
   const Registry& R = reg();
   std::map<std::string, int> counts, extras;
-  std::vector<std::array<int, 4>> blocks;
+  const std::vector<FelledBlock> fallen = felledBlocks(w, logs, leaves);   // (as they stand: each branch its thickness)
   std::vector<std::pair<BlockId, u8>> grown;   // a growing tree's branches: their wood by volume (sim/dyntree.h)
   for (auto& l : logs) {
     const u8 m = w.getMeta(l[0], l[1], l[2]);
     if ((m & DYN_BRANCH) && R.block((BlockId)l[3]).has("dynTree")) grown.push_back({(BlockId)l[3], m});
     else counts[R.block((BlockId)l[3]).key]++;
-    blocks.push_back(l);
   }
   if (!grown.empty()) { int sticks = 0; dynTreeYield(grown, counts, sticks); if (sticks) extras["stick"] += sticks; }
   for (auto& l : leaves) {
-    if (blocks.size() < 360) blocks.push_back(l);
+    // (the falling tree takes up to 360 of its blocks: felledBlocks)
     // the sapling of the tree it came from, so every kind can be grown back
     if (rnd() < 0.05) extras[R.block((BlockId)l[3]).str("sapling", "sapling")]++;
     if (l[3] == KB().leaves && rnd() < 0.02) extras["apple"]++;
@@ -811,7 +895,12 @@ void PlayerController::fellTree(int x, int y, int z, const std::vector<std::arra
   for (auto& [k, n] : counts) { int left = n; while (left > 0) { int s = std::min(64, left); drops.push_back(ItemStack(k, s)); left -= s; } }
   for (auto& [k, n] : extras) if (R.item(k)) drops.push_back(ItemStack(k, n));
   float dirYaw = std::atan2(-(x + 0.5f - p.pos.x), -(z + 0.5f - p.pos.z));   // fall away from the chopper
-  spawnFallingTree(lv, p.realm, blocks, ivec3(x, y, z), dirYaw, drops);
+  spawnFallingTree(lv, p.realm, fallen, ivec3(x, y, z), dirYaw, drops);
+  {   // anything of a growing tree the fall did not take (past its size cap): it comes down too, nothing left hanging
+    std::vector<ivec3> cut;
+    for (auto& l : logs) cut.push_back(ivec3(l[0], l[1], l[2]));
+    dropLooseBranches(lv, w, cut, !p.creative());
+  }
   sfxMaterial(lv, "wood", "break", vec3(x, y, z));
   wearHeld(lv, p, woodcuttingFellWear(p, (int)logs.size()));   // (Heartwood halves it)
   p.stats["blocksMined"] = p.stats.value("blocksMined", 0) + (int)logs.size();
@@ -838,6 +927,27 @@ bool interactable(BlockId id) {
 
 void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
   useFromOff = fromOff;
+  // the use held down after it was spent on a creature or a cart: nothing more till it's let go (held, a chain used on a
+  // cart went on trying to hang the chain on the rail under it: "There's no room for it there")
+  if (!repeat) usedOnEntity = false;
+  else if (usedOnEntity) return;
+  // a free rope (sim/rope_swing.h): use lets go of the one you hang on, flying on as you swung; with an empty hand by
+  // one, you take hold of it
+  if (p.ropeHold) { if (!repeat) ropeLetGo(p); return; }
+  static const BlockId hookBlock = reg().blockId("grapple_anchor");
+  if (!repeat && !fromOff && p.held().empty() && p.carrying.is_null() && !(target.hit && target.id == hookBlock))   // (aimed at the hook: it's taken back)
+    if (RopeLine* r = ropeNear(lv, p.realm, p.pos + vec3(0, ROPE_HANDS - 0.3f, 0), 1.1f)) {
+      // sneak and use it: a sharp tug frees the hook, and it drops to you, rope and all (the hook is often far out of reach
+      // up a wall or a cave's roof); else you take hold of it
+      if (in.sneak && r->data.contains("anchor") && r->data["anchor"].is_array() && r->data["anchor"].size() == 3) {
+        const ivec3 a(r->data["anchor"][0].get<int>(), r->data["anchor"][1].get<int>(), r->data["anchor"][2].get<int>());
+        grappleTake(lv, p, a, true);
+        toastMsg("You tug the hook free and coil the rope");
+        swingArm();
+        return;
+      }
+      ropeGrab(lv, p, *r); return;
+    }
   // a held sneak key/button always counts when using: flying (creative) and gliding clear p.sneaking (there sneak
   // means "down"), so a block in hand would open the chest instead of going against it (furnish.js)
   struct SneakScope { bool& r; bool old; ~SneakScope() { r = old; } } sneakScope{p.sneaking, p.sneaking};
@@ -854,6 +964,13 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
     const float maxT = hit ? glm::distance(eye, hit->point) + 0.05f : 5.f;
     ivec3 tab;
     if (worktableResultAlong(w, eye, dir, maxT, p.yaw, tab) && worktableCraft(lv, p, w, tab)) { swingArm(); return; }
+    // an offer floating over a hands-on enchanting table, aimed at: enchanted with it (sim/ench_work.h; no screen)
+    int card = -1;
+    if (handsStations && enchCardAlong(w, eye, dir, maxT, tab, card)) {
+      const std::string why = enchWorkApply(lv, p, w, tab, card);
+      if (!why.empty()) toastMsg(why); else swingArm();
+      return;
+    }
   }
   // an attachment aimed at (a lever beside a ladder, a trapdoor behind a chest): it's the part that's used (sim/attach_play.h)
   if (!fromOff && !repeat && hit && hit->part >= 0 && !te && !(p.sneaking && def && !def->block.empty()) && useAttachment(lv, p, w, *hit, held.empty() ? nullptr : &held)) { swingArm(); return; }
@@ -913,6 +1030,10 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
   }
   // Hands-on Stations: a furnace, smoker or blast furnace worked where you look (sim/hands.h): fuel low, what cooks high,
   // an empty hand takes back; held, one more each moment, and after a second the whole stack. Never its screen (sneak)
+  if (!fromOff && hit && !te && !p.sneaking && binfo(hit->id).furnace == "trommel") {
+    if (!repeat && handsTrommelUse(lv, p, w, *hit, held)) swingArm();
+    return;   // the hopper and the firebox, where it stands. No screen.
+  }
   if (!fromOff && hit && !te && handsStations && !p.sneaking && bhas(hit->id, BF::Furnace) && binfo(hit->id).furnace != "trommel") {
     if (!repeat) handsHoldAt = t;
     if (handsFurnaceUse(lv, p, w, *hit, held, repeat && t - handsHoldAt > 1.0) && !repeat) swingArm();
@@ -929,11 +1050,13 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
     if (handsJukeboxUse(lv, p, w, *hit, held)) swingArm();
     return;
   }
-  // Hands-on Stations: the enchanting table: the item into its socket, lapis into its reservoir; an empty hand takes the lapis
-  // back (with something on it, the offers come up: render/magic_fx.cpp)
+  // Hands-on Stations: the enchanting table: the item over it, lapis on it; an empty hand takes the item back, then the
+  // lapis (its offers float over it while something's there: render/station_cards.cpp)
   if (!fromOff && !repeat && hit && !te && handsStations && !p.sneaking && R.block(hit->id).key == "enchanting_table") {
     if (!held.empty()) { if (enchWorkPut(lv, p, w, hit->block, held)) swingArm(); return; }
-    if (enchWorkItems(w, hit->block)[0].empty()) { if (enchWorkTake(lv, p, w, hit->block, 1)) swingArm(); return; }
+    // an empty hand on the table: what's over it back, then the lapis (the offers float over it: aimed at, above)
+    if (enchWorkTake(lv, p, w, hit->block, enchWorkItems(w, hit->block)[0].empty() ? 1 : 0)) swingArm();
+    return;
   }
   // Hands-on Stations: the grindstone (sim/hands.h): what's held is held to the wheel while use is held
   if (!fromOff && hit && !te && handsStations && !p.sneaking && R.block(hit->id).str("station") == "grindstone") {
@@ -1077,18 +1200,20 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
     const BlockId cc = w.getBlock(c.x, c.y, c.z), ub = w.getBlock(under.x, under.y, under.z);
     if ((cc == AIR || (R.tReplaceable[cc] && !R.tLiquid[cc])) && R.tSolid[ub]) { downHit.block = under; downHit.id = ub; downHit.normal = ivec3(0, 1, 0); }
   }
+  // sneak + use with a long thing on a wall's side: it leans there
+  if (!fromOff && !repeat && p.sneaking && hit && hit->normal.y == 0 && def && def->block.empty() && !te && leanDown(*hit, held)) return;
   if (!fromOff && !repeat && p.sneaking && hit && downHit.normal.y == 1 && def && def->block.empty() && !te && !R.block(downHit.id).has("pile")
       && !isCampfire(downHit.id) && !R.block(downHit.id).has("table") && !R.block(downHit.id).has("trough")) {   // (food on a campfire cooks; a crafting table's top is its grid)
     // tools (tilling, stripping, carving...) and items whose crouched use is their own keep it; a tool with nothing to act on is
     // still set down further on, as ever
     bool aimed = false;
-    if (def->hasTool) for (const char* t : {"hoe", "axe", "shovel", "chisel", "shears", "igniter"}) if (def->tool.type == t) aimed = true;   // (tilling, stripping, paths, carving)
+    if (def->hasTool) for (const char* t : {"hoe", "axe", "shovel", "shears", "igniter"}) if (def->tool.type == t) aimed = true;   // (tilling, stripping, paths; a chisel is set down like any other item)
     if (def->has("hammer") && immersive(lv)) aimed = true;   // (a stone anvil, smithing)
     for (const char* k : {"bucket", "igniter", "plants", "bonemeal", "summon", "summonWand", "paintbrush", "cart", "boat", "disc", "backpack", "bottle", "quiver", "lead", "enderEye"}) if (def->has(k)) aimed = true;
     if (held.id == "glass_bottle" || held.id == "ender_eye" || held.id == "lead" || held.id == "quiver" || held.id == "golden_quiver") aimed = true;
     if (!aimed && held.id != "firestarter" && putDown(downHit, held)) return;
   }
-  if (!fromOff && !repeat && te) for (auto& h : hooks().useEntity) if (h(*this, *te, held.empty() ? nullptr : &held, def)) return;
+  if (!fromOff && !repeat && te) for (auto& h : hooks().useEntity) if (h(*this, *te, held.empty() ? nullptr : &held, def)) { usedOnEntity = true; return; }
   // Carrying: sneak + use with an empty hand picks up containers, stations and animals
   if (!fromOff && !repeat && p.sneaking && held.empty()) {
     if (te && te->hp > 0 && liftInArms(*this, *te)) return;   // a creature (sim/mob_carry.h)
@@ -1139,7 +1264,10 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
       if (b.has("table") && worktableUse(lv, p, w, *hit, held)) { swingArm(); return; }   // sim/worktable.h: the top worked in the world
       if (b.has("trough") && troughUse(lv, p, w, *hit, held)) { swingArm(); return; }   // sim/trough.h: food in, or back out
       if (b.has("table")) { swingArm(); openScreen(lv, p, "table", {{"pos", pos}}); return; }   // (where: the crafting table scene leans over it, ui/cinematic_table.cpp)
-      if (bhas(hit->id, BF::Furnace)) { swingArm(); containerEntity(w, hit->block.x, hit->block.y, hit->block.z); openScreen(lv, p, "furnace", {{"pos", pos}, {"kind", binfo(hit->id).furnace}}); return; }
+      if (bhas(hit->id, BF::Furnace)) {
+        if (binfo(hit->id).furnace != "trommel") { swingArm(); containerEntity(w, hit->block.x, hit->block.y, hit->block.z); openScreen(lv, p, "furnace", {{"pos", pos}, {"kind", binfo(hit->id).furnace}}); }
+        return;   // the trommel is worked at its hopper and its firebox
+      }
       if (b.has("harvest")) {
         swingArm(); sfxMaterial(lv, "grass", "dig", vec3(hit->block));
         dropItem(lv, p.realm, ItemStack(b.str("harvest"), 2 + (rnd() < 0.5 ? 1 : 0)), vec3(hit->block) + vec3(0.5f, 0.6f, 0.5f), true, 0.f);
@@ -1247,6 +1375,7 @@ bool PlayerController::eatFood(ItemStack& held, const ItemDef& def, bool repeat)
   if (--held.n <= 0) held.clear();
   p.eatAnim = EAT_ANIM; sfxUi(lv, p, "eat"); sfxUi(lv, p, "heal");
   p.foodCd = FOOD_CD * foodWaitFactor(p);   // (Quick Bite)
+  perkOnEat(lv, p);   // (Warm Belly)
   if (const float rg = feastRegenSecs(p); rg > 0) giveEffect(lv, p, "regen", rg);   // (Feast: sim/skills.h)
   vec3 L = lookVector(p.yaw, p.pitch);
   burst(lv, p.pos + vec3(L.x * 0.4f, p.eye - 0.25f, L.z * 0.4f), icon, 8, 0.6f);
@@ -1284,7 +1413,8 @@ void PlayerController::dropHeld(bool all) {
 void PlayerController::throwStack(ItemStack s) {
   vec3 L = lookVector(p.yaw, p.pitch);
   vec3 vel = L * 6.f + vec3(0, 1.5f, 0);
-  dropItem(lv, p.realm, s, p.pos + vec3(L.x * 0.4f, p.eye - 0.3f + L.y * 0.4f, L.z * 0.4f), false, 0, &vel, 1.5f);
+  // (what you toss down stays where it lands: kept, not gone after five minutes as mined drops are)
+  if (Entity* e = dropItem(lv, p.realm, s, p.pos + vec3(L.x * 0.4f, p.eye - 0.3f + L.y * 0.4f, L.z * 0.4f), false, 0, &vel, 1.5f)) e->data["kept"] = true;
   swingArm();
 }
 
@@ -1321,7 +1451,7 @@ public:
     if (age > 30) { removed = true; return; }
     u32 owner = data.value("owner", 0u);
     const float grav = data.value("grav", 1.0f);   // the golden arrow barely drops
-    if (data.value("fire", false) && (int)(age * 20) % 2 == 0) lv.fx->particles("flame", pos, 1);   // the flaming arrow
+    // (the flaming arrow's fire: render/fire_fx.cpp)
     for (int s = 0; s < 4; s++) {
       float h2 = dt / 4;
       vel.y -= 20 * grav * h2;
@@ -1344,7 +1474,8 @@ public:
           Entity* o = owner ? lv.entity(owner) : nullptr;
           // the Ranger's path (Eagle Eye, Deadeye at range, Poisoned Tips: sim/villager_quests.cpp)
           float pk = o && o->isPlayer() ? pathArrowFactor(*static_cast<Player*>(o), glm::distance(o->pos, e->pos)) : 1.f;
-          if (o && o->isPlayer()) pk *= skillHitFactor(*static_cast<Player*>(o), "archery", ItemStack()) * archeryRangeFactor(*static_cast<Player*>(o), glm::distance(o->pos, e->pos));   // the Archery skill, Eagle Eye (sim/skills.h)
+          if (o && o->isPlayer()) pk *= skillHitFactor(*static_cast<Player*>(o), "archery", ItemStack()) * archeryRangeFactor(*static_cast<Player*>(o), glm::distance(o->pos, e->pos))
+                                         * arrowTechniqueFactor(*static_cast<Player*>(o), *e, glm::distance(o->pos, e->pos));   // the Archery skill, Eagle Eye (sim/skills.h)
           const float hp0 = e->hp;
           float dealt = damageEntity(lv, *e, std::max(1.f, std::round(data.value("damage", 3.0f) * pk * speed / 30)), src);
           if (dealt <= 0 && (e->type == "wither" || e->type == "wither_storm") && e->hp > 0) {

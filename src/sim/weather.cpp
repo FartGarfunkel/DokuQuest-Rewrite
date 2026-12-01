@@ -39,7 +39,7 @@ struct Ids {
       if (b.has("hot")) { heat[b.id] = 2; continue; }
       bool by = r.tLiquid[b.id] == 2 || b.has("fire");
       if (!by && b.render == Render::Torch && !b.has("rs") && b.key != "old_torch") by = true;
-      if (!by && (b.key == "jack_o_lantern" || b.key == "campfire" || b.key == "brazier")) by = true;
+      if (!by && (b.key == "jack_o_lantern" || b.key == "campfire" || b.key == "cooking_grill" || b.key == "brazier")) by = true;
       if (!by && b.has("furnace") && b.key.rfind("lit_", 0) == 0) by = true;
       if (by) heat[b.id] = 1;
     }
