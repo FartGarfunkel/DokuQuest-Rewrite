@@ -77,6 +77,12 @@
     }
    },
    "orbitGlobe": 1,
+   "radius": {
+    "range": [
+     0.007,
+     0.012
+    ]
+   },
    "notes": "Airless and cratered. Frost fuel in the dark crater floors and deep down; moonsilver in the rock.",
    "land": {
     "base": {
@@ -334,6 +340,12 @@
     ]
    },
    "orbitGlobe": 2,
+   "radius": {
+    "range": [
+     0.009,
+     0.014
+    ]
+   },
    "notes": "Thin air: a helmet's tank lasts longer. Heliotite in the crust; crude frozen in the polar ice.",
    "land": {
     "base": {
@@ -604,6 +616,12 @@
     ]
    },
    "orbitGlobe": 0,
+   "radius": {
+    "range": [
+     0.011,
+     0.018
+    ]
+   },
    "notes": "Bitter cold: a heater module or a good suit. Frost fuel everywhere in the ice; diamonds deep.",
    "land": {
     "base": {
@@ -866,6 +884,12 @@
     }
    },
    "orbitGlobe": 4,
+   "radius": {
+    "range": [
+     0.008,
+     0.013
+    ]
+   },
    "notes": "Lava lakes and gas pockets; fire opal by the lava. Hot, and the radiation is high.",
    "land": {
     "base": {
@@ -1122,6 +1146,12 @@
     ]
    },
    "orbitGlobe": 0,
+   "radius": {
+    "range": [
+     0.011,
+     0.016
+    ]
+   },
    "notes": "Poison air: a spore filter makes it thin enough to breathe from a tank. Emeralds and rubies in the rock.",
    "land": {
     "base": {
@@ -1365,6 +1395,12 @@
     ]
    },
    "orbitGlobe": 0,
+   "radius": {
+    "range": [
+     0.015,
+     0.021
+    ]
+   },
    "notes": "Air you can breathe, and warmth: a rare find. Coal and iron near the top, emeralds deep.",
    "land": {
     "base": {
