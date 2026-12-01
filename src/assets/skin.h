@@ -30,9 +30,13 @@ struct SkinImage {
 // How a voxel character is proportioned (the voxel creator's sliders; 1 = the classic blocky proportions).
 struct BodyShape {
   float height = 1, build = 1, head = 1, legs = 1;   // overall height, breadth, head size, leg length
+  // the low-poly body's own sculpt (the creator's body tab; 1 = as drawn): the shoulders' breadth, the chest's depth, the
+  // waist and the hips' width, the arms' and the legs' thickness
+  float shoulders = 1, chest = 1, waist = 1, hips = 1, arms = 1, thighs = 1;
   std::string headShape = "square";                 // square | round | long | wide
   bool bones = false;                               // the low-poly body made of bones, no flesh (assets/char_lowpoly: skeletons; never saved)
-  bool operator==(const BodyShape& o) const { return height == o.height && build == o.build && head == o.head && legs == o.legs && headShape == o.headShape && bones == o.bones; }
+  bool operator==(const BodyShape& o) const { return height == o.height && build == o.build && head == o.head && legs == o.legs && shoulders == o.shoulders && chest == o.chest && waist == o.waist && hips == o.hips && arms == o.arms && thighs == o.thighs && headShape == o.headShape && bones == o.bones; }
+  bool sculpted() const { return shoulders != 1 || chest != 1 || waist != 1 || hips != 1 || arms != 1 || thighs != 1; }
   bool plain() const { return *this == BodyShape(); }
   json toJson() const;
   static BodyShape fromJson(const json& j);

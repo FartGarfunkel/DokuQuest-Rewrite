@@ -72,12 +72,10 @@ void paintLayer1(const Pal& c, ArmorLayer& L) {
   P.rect(0, 10, 1, 13, c.joint); P.rect(23, 10, 24, 13, c.joint);   // the ear pieces
   // the suit's chest and back
   faces(P, {16, 16, 8, 12, 4}, c.base, c.base, c.dark);
-  P.rect(21, 21, 27, 24, c.accent);                      // the chest panel
-  P.rect(22, 25, 26, 27, c.dark);                        // the control box
-  P.put(22 * k + k / 2, 26 * k, c.glow); P.put(23 * k + k / 2, 26 * k, C(255, 200, 60)); P.put(24 * k + k / 2, 26 * k, C(255, 70, 60));
-  P.rect(33, 21, 39, 29, c.joint);                       // the air pack on the back: two tanks
-  P.rect(34, 22, 36, 28, c.base2); P.rect(36, 22, 38, 28, c.base2);
-  P.rect(34, 27, 38, 28, c.dark);
+  // (the chest unit, its lights and the air pack are solid pieces now: assets/suit_model.cpp) the cloth's seams: a zip
+  // down the front, quilting across the chest and back, a stripe down each side
+  for (int y = 20 * k; y < 32 * k; y++) { P.put(24 * k - 1, y, c.joint); P.put(24 * k, y, c.dark); }
+  for (int y : {23, 26, 29}) for (int x = 16 * k; x < 40 * k; x++) if (x % 3) P.put(x, y * k, c.base2);
   P.rect(16, 21, 20, 23, c.accent); P.rect(28, 21, 32, 23, c.accent);   // a stripe down each side
   P.rect(16, 30, 40, 32, c.joint);                       // the belt
   // the arms: shoulder stripe, padded elbows, gloves
@@ -85,6 +83,7 @@ void paintLayer1(const Pal& c, ArmorLayer& L) {
   P.rect(40, 21, 56, 22, c.accent);
   P.rect(40, 25, 56, 27, c.joint);
   P.rect(40, 29, 56, 32, c.dark);
+  for (int y : {23, 28}) for (int x = 40 * k; x < 56 * k; x++) if (x % 3) P.put(x, y * k, c.base2);   // quilting
   // the boots (the legs' box, worn low): heavy, a toe cap, a darker sole
   faces(P, {0, 16, 4, 12, 4}, 0, c.dark, c.dark);
   P.rect(0, 26, 16, 32, c.dark);

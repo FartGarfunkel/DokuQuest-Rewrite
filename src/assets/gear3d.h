@@ -25,6 +25,9 @@ struct GearLook {
   std::string species = "human", hair = "bald", beard = "none", horns = "none", ears = "round", outfit, hat = "none";
   bool hood = false, cloak = false, tusks = false, snout = false, tail = false, scales = false, nose = false, slim = false;
   bool robe = false, apron = false, tabard = false, helmHide = false, feather = false, elder = false, gloves = false, beltPick = false;
+  // clothes' shapes (assets/garment_paint.h): a skirt (1 to the knee, 2 to the ankle) in the legs' colour, a long coat's
+  // tails, a fur mantle over the shoulders
+  int skirt = 0; bool coatTails = false, mantle = false;
   vec3 hairCol{80, 50, 30}, beardCol{80, 50, 30}, hornCol{70, 60, 50}, skin{220, 180, 140};
   std::array<vec3, 4> cols{vec3(122, 106, 74), vec3(90, 122, 90), vec3(74, 74, 58), vec3(58, 36, 20)};
   vec3 extra{90, 122, 90}, hatCol{122, 106, 74};

@@ -89,6 +89,15 @@ struct CharWear {
 };
 // p's equipment slots (Player::cape/back/hook or the inventory's Player::data copies, whichever holds the stack)
 std::string wornItem(const Player& p, const char* slot);
+// a player's character as drawn: their skin or made body (resolveCharacter) in the clothes they wear (Player::clothes,
+// sim/clothing.h; assets/garment_paint.h dressSkin), the clothes' shapes hidden under the armour and the suit as the layer
+// rules say. Cached by what's worn; the same as resolveCharacter when they wear no clothes.
+std::shared_ptr<const CharacterSpec> playerSpec(const Player& p);
+// what a player has on, for the layer rules (shown armour and suit pieces, their clothes)
+WornSet wornSetOf(const Player& p);
+// the clothes a made character (a version 2 creator file) was made in, put on the first time they play (a new player, or
+// one from before clothes): only into empty slots. False when there was nothing to hand out (a skin's clothes are painted)
+bool giveCreationClothes(Player& p);
 bool gearHidden(const Player& p, int k);      // charparts.js hideGear[k]: 0 helmet .. 3 boots, 4 backpack, 5 cape, 6 quiver
 CharWear charWearOf(const Player& p, const CharacterSpec& spec, bool carried = true);
 // Draw a whole voxel character with the voxel renderer already begun (the world, a menu preview, the doll).

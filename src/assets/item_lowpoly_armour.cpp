@@ -2,6 +2,8 @@
 // (char_lowpoly.cpp lowPolyArmourShells) laid out as worn and turned to face you; the shield and mount armour are built
 // here from planes (Planes: quads in model space, each one colour, lit by their own normals).
 #include "assets/item_lowpoly_armour.h"
+#include "assets/garment_paint.h"
+#include "sim/clothing.h"
 #include "assets/item_lowpoly.h"
 #include "assets/char_lowpoly.h"
 #include "assets/char_model.h"
@@ -180,6 +182,32 @@ void trimHem(VoxelTexture& T) {
   }
 }
 
+bool shellsToItem(const std::shared_ptr<VoxelTexture>& pic, int slot, bool sleeves, VoxelModel& out);
+
+// clothes (sim/clothing.h) as items: the garment's own picture (assets/garment_paint.h garmentPicture) on the shells a piece
+// of armour in that place would have: a shirt or a coat with its sleeves, trousers or a skirt, boots, a hat. Small things
+// (gloves, a belt, a scarf, spectacles, socks) keep the plain item picture
+int garmentShellSlot(const std::string& key) {
+  const ItemDef* d = reg().item(key);
+  switch (garmentItemSlot(d)) {
+    case CL_SHIRT: case CL_COAT: return 1;
+    case CL_LEGS: return 2;
+    case CL_FEET: return 3;
+    case CL_HEAD: return 0;
+    default: return -1;
+  }
+}
+bool buildGarment(const std::string& key, VoxelModel& out) {
+  const int slot = garmentShellSlot(key);
+  if (slot < 0) return false;
+  const ItemDef* d = reg().item(key);
+  const SkinImage g = garmentPicture(makeGarment(d->props["garment"].value("cut", std::string())));
+  auto pic = std::make_shared<VoxelTexture>();
+  pic->w = 64 * ARMOUR_K; pic->h = 64 * ARMOUR_K; pic->px.assign((size_t)pic->w * pic->h * 4, 0);
+  for (int y = 0; y < pic->h; y++) for (int x = 0; x < pic->w; x++) std::copy(g.at(x / ARMOUR_K, y / ARMOUR_K), g.at(x / ARMOUR_K, y / ARMOUR_K) + 4, pic->px.data() + ((size_t)y * pic->w + x) * 4);
+  return shellsToItem(pic, slot, true, out);
+}
+
 bool buildPiece(const std::string& wornKey, const std::string& dyeTrim, int slot, const TileSet& ts, VoxelModel& out) {
   std::vector<WornArmourGrid> grids;
   if (!wornArmourGrids(wornKey, dyeTrim, slot, false, ts, grids) || grids.empty()) return false;
@@ -187,8 +215,13 @@ bool buildPiece(const std::string& wornKey, const std::string& dyeTrim, int slot
   fillCracks(*pic);
   if (slot == 1) cutNeck(*pic);
   if (slot == 2) trimHem(*pic);
+  return shellsToItem(pic, slot, false, out);
+}
+
+// a piece's shells from its picture, standing on their own as an item (sleeves: a chest piece keeps its forearms: a shirt)
+bool shellsToItem(const std::shared_ptr<VoxelTexture>& pic, int slot, bool sleeves, VoxelModel& out) {
   LowPolyArmour L; lowPolyArmourShells(pic, slot, false, ARMOR_LOWPOLY, true, L);
-  if (slot == 1) { L.byPart.erase("armR_d"); L.byPart.erase("armL_d"); }   // (its shoulder guards, not its sleeves)
+  if (slot == 1 && !sleeves) { L.byPart.erase("armR_d"); L.byPart.erase("armL_d"); }   // (its shoulder guards, not its sleeves)
   // as worn, the body taken out of it, turned round to face you (+z, the front of an item)
   // (a pair of legs or boots a little apart, so they read as two: worn, they touch)
   const float spread = slot == 2 ? 0.5f : slot == 3 ? 1.25f : 0.f;
@@ -450,7 +483,7 @@ bool buildMount(const std::string& key, const TileSet& ts, VoxelModel& out) {
 
 bool lowPolyArmourItem(const std::string& key) {
   if (key.empty() || startsWith(key, "lpa:")) return false;
-  return pieceSlot(key) >= 0 || isShield(key) || isMountArmour(key);
+  return pieceSlot(key) >= 0 || isShield(key) || isMountArmour(key) || garmentShellSlot(key) >= 0;
 }
 
 std::string lowPolyArmourItemKey(const std::string& key) {
@@ -471,6 +504,7 @@ bool buildLowPolyArmourItem(const std::string& key, const TileSet& ts, VoxelMode
   if (const size_t h = base.find('#'); h != std::string::npos) { dye = base.substr(h + 1); base.resize(h); }
   out.key = key; out.built = true; out.kind = VoxelModel::Flat; out.stand = false; out.torch3d = false;
   if (isShield(base)) return buildShield(out);
+  if (garmentShellSlot(base) >= 0) return buildGarment(base, out);
   if (isMountArmour(base)) return buildMount(base, ts, out);
   const int slot = pieceSlot(base);
   return slot >= 0 && buildPiece(base, dye, slot, ts, out);

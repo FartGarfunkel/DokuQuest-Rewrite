@@ -20,6 +20,8 @@
 #include "sim/vehicles.h"
 #include "render/vehicle_parts.h"
 #include "render/char_layer.h"
+#include "assets/garment_paint.h"
+#include "assets/suit_model.h"
 #include "render/spell_hands.h"
 #include "assets/shield3d.h"
 #include "assets/item_lowpoly_armour.h"
@@ -91,7 +93,7 @@ void registerCharacterLayers() {
 const VoxelModel* localPlayerArm() {
   App& a = app();
   if (!a.session || !a.session->player) return nullptr;
-  return skinArmModel(*resolveCharacter(a.session->player->skin));
+  return skinArmModel(*playerSpec(*a.session->player));
 }
 
 // turn the segment ra->rb onto wa->wb (lengths already matched)
@@ -859,6 +861,46 @@ std::string wornItem(const Player& p, const char* slot) {
 }
 bool gearHidden(const Player& p, int k) { return hidden(p, k); }
 
+WornSet wornSetOf(const Player& p) {
+  WornSet w;
+  w.clothes = garmentsOf(p.clothes);
+  for (int i = 0; i < 4 && i < (int)p.armor.size(); i++) w.armour[(size_t)i] = !p.armor[i].empty() && !hidden(p, i) && p.armor[i].id != "elytra";
+  if (!hidden(p, 7)) for (int i = 0; i < 3 && i < (int)p.suit.size(); i++) {
+    const ItemDef* d = p.suit[i].empty() ? nullptr : reg().item(p.suit[i].id);
+    w.suit[(size_t)i] = d && d->props.contains("suit") && d->props["suit"].is_object() && !d->props["suit"].value("look", std::string()).empty();
+  }
+  return w;
+}
+
+bool giveCreationClothes(Player& p) {
+  if (p.clothesSet) return false;
+  auto spec = resolveCharacter(p.skin);
+  if (!spec->baseBody) return false;   // (an older character's outfit is painted in its skin until it's remade in the creator)
+  if (p.clothes.size() < CL_COUNT) p.clothes.resize(CL_COUNT);
+  for (int i = 0; i < CL_COUNT; i++) if (p.clothes[i].empty() && !spec->creation[(size_t)i].empty()) p.clothes[i] = garmentStack(spec->creation[(size_t)i]);
+  p.clothesSet = true;
+  return true;
+}
+
+std::shared_ptr<const CharacterSpec> playerSpec(const Player& p) {
+  auto base = resolveCharacter(p.skin);
+  const WornSet w = wornSetOf(p);
+  bool any = false;
+  for (auto& g : w.clothes) any |= !g.empty();
+  if (!any) return base;
+  u64 key = base->hash * 1099511628211ull ^ garmentsHash(w.clothes);
+  for (int i = 0; i < 4; i++) key = key * 31 + (w.armour[(size_t)i] ? 1 : 0);
+  for (int i = 0; i < 3; i++) key = key * 31 + (w.suit[(size_t)i] ? 1 : 0);
+  static std::map<u64, std::shared_ptr<const CharacterSpec>> cache;
+  if (auto it = cache.find(key); it != cache.end()) return it->second;
+  if (cache.size() > 48) cache.clear();
+  auto d = std::make_shared<CharacterSpec>(*base);
+  dressSkin(d->skin, w.clothes, &w);
+  d->hash = d->skin.hash() ^ (d->body.hash() * 31) ^ std::hash<std::string>()(d->cape) ^ 0x636c6f74686573ull;
+  cache[key] = d;
+  return d;
+}
+
 CharWear charWearOf(const Player& p, const CharacterSpec& spec, bool withCarried) {
   CharWear w;
   for (int i = 0; i < 4 && i < (int)p.armor.size(); i++) {
@@ -912,7 +954,7 @@ CharWear charWearOf(const Player& p, const CharacterSpec& spec, bool withCarried
 static float RIDE_HANDS[4] = {0.3f, 0.45f, 0.45f, 0.95f};
 static const bool rideTuned = [] { if (const char* v = std::getenv("DQ_DEV_RIDE")) std::sscanf(v, "%f,%f,%f,%f", &RIDE_HANDS[0], &RIDE_HANDS[1], &RIDE_HANDS[2], &RIDE_HANDS[3]); return true; }();
 void CharacterLayer::drawPlayer(GameSession& s, const FrameCtx& f, Player& p, Anim& st, bool fp) {
-  auto spec = resolveCharacter(p.skin);
+  auto spec = playerSpec(p);
   World& w = s.level->world(p.realm);
   u8 l = w.getLight(ifloor(p.pos.x), ifloor(p.pos.y + 1), ifloor(p.pos.z));
   bool sleeping = p.sleeping || p.data.value("sleeping", false);
@@ -1320,9 +1362,14 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
   };
   static const std::map<std::string, int> PART = {{"head", CP_HEAD}, {"body", CP_BODY}, {"armR_u", CP_ARMR_U}, {"armR_d", CP_ARMR_D}, {"armL_u", CP_ARML_U},
                                                   {"armL_d", CP_ARML_D}, {"legR_u", CP_LEGR_U}, {"legR_d", CP_LEGR_D}, {"legL_u", CP_LEGL_U}, {"legL_d", CP_LEGL_D}};
+  // the space suit's pieces (assets/suit_model.h): its helmet is a bowl with a clear visor (drawn after the face, so the face
+  // is seen through it), its hard parts on the body's own parts over the suit's cloth
+  std::string suitLook[4];
+  for (int i = 0; i < 4; i++) if (!AR[i].empty()) { const std::string m = armorMatOf(AR[i]); if (suitModelLook(m)) suitLook[i] = m; }
   // ---- armour first: it is the outermost shell, so the skin under it fails the depth test early (cheap up close) ----
   for (int slot = 0; slot < 4; slot++) {
     if (AR[slot].empty() || (slot == 0 && (fp || hatItem))) continue;
+    if (slot == 0 && !suitLook[0].empty()) continue;   // (the suit's helmet: its own model, below)
     if (!reg().item(AR[slot]) && AR[slot].rfind("pa:", 0) != 0 && !packArmorHas(armorMatOf(AR[slot]))) continue;   // (a suit's look: its painted material, assets/suit_armour.cpp)
     const ArmorSet& A = armorMeshes(AR[slot], dye[slot], slot, M.slim, L != nullptr, ts, armourFitOf(M));
     for (auto& [pn, list] : A.byPart) {
@@ -1368,6 +1415,32 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
       if (part == "body" || part == "skirtF" || part == "skirtB") voxelRenderer().clip = fpClipLook;
       VR.draw(mesh.gl, fm->second * mesh.local(), light, tint);
       bodyClip(false);
+    }
+  }
+  // ---- the space suit's hard parts: the helmet over the face, the collar, the chest unit and lights, the life-support pack,
+  // shoulder, elbow and knee plates, the cuffs ----
+  {
+    auto piece = [&](const std::string& look, const char* name, int part, bool mirror) {
+      if (look.empty() || !shows(part)) return;
+      const VoxelModel* im = suitPiece(look, name, M.aw, ts);
+      if (!im) return;
+      mat4 m = R.part[part] * R.scale[part];
+      if (mirror) m = glm::scale(m, vec3(-1, 1, 1));
+      bodyClip(part == CP_BODY);
+      VR.draw(im->gl, m * im->matrix(), light, tint);
+      bodyClip(false);
+    };
+    if (!fp && !hatItem) piece(suitLook[0], "helmet", CP_HEAD, false);
+    if (!o.headOnly) {
+      const std::string& sb = suitLook[1];
+      piece(sb, "collar", CP_BODY, false); piece(sb, "chest", CP_BODY, false);
+      if (!fp) piece(sb, "pack", CP_BODY, false);
+      piece(sb, "shoulder", CP_ARMR_U, false); piece(sb, "shoulder", CP_ARML_U, true);
+      piece(sb, "elbow", CP_ARMR_D, false); piece(sb, "elbow", CP_ARML_D, true);
+      piece(sb, "cuff", CP_ARMR_D, false); piece(sb, "cuff", CP_ARML_D, true);
+      piece(suitLook[2], "belt", CP_BODY, false);
+      piece(suitLook[2], "knee", CP_LEGR_D, false); piece(suitLook[2], "knee", CP_LEGL_D, true);
+      piece(suitLook[3], "bootcuff", CP_LEGR_D, false); piece(suitLook[3], "bootcuff", CP_LEGL_D, true);
     }
   }
   if (o.headOnly) return;
@@ -1545,7 +1618,7 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
   if (!wear.pack.empty() && !fp) {
     const VoxelModel& im = itemModel(wear.pack);
     if (im.ready()) {
-      mat4 m = glm::translate(B, vec3(0, 6.2f, (back.empty() ? 3.4f : 6.0f + ov.po) + (AR[1].empty() ? 0.f : 1.f)));
+      mat4 m = glm::translate(B, vec3(0, 6.2f, (back.empty() ? 3.4f : 6.0f + ov.po) + (!suitLook[1].empty() ? 3.4f : AR[1].empty() ? 0.f : 1.f)));   // (on the suit's own pack)
       m = glm::scale(m, vec3(1 / CHAR_PX));
       m = glm::scale(m, vec3(0.62f));
       VR.draw(im.gl, m * im.matrix(), light, tint);
@@ -1635,7 +1708,7 @@ void drawFirstPersonSleeve(const mat4& arm, VoxelLight light) {
   if (!a.session || !a.session->player) return;
   Player& p = *a.session->player;
   if (p.armor.size() < 2 || p.armor[1].empty() || hidden(p, 1) || !reg().item(p.armor[1].id)) return;
-  auto spec = resolveCharacter(p.skin);
+  auto spec = playerSpec(p);
   const CharModel& M = charModel(*spec);
   std::string dye;
   if (p.armor[1].tag.is_object() && p.armor[1].tag.contains("col") && p.armor[1].tag["col"].is_string()) { std::string c = p.armor[1].tag["col"]; dye = c.size() == 7 ? c.substr(1) : ""; }
@@ -1658,13 +1731,13 @@ void drawFirstPersonSleeve(const mat4& arm, VoxelLight light) {
 // first person on guard (render/item_layers.cpp): the third-person guard's own shield and its arm, as the eye
 // sees them — the same rig, the same sizes, so the two views match. View space: x right, y up, -z ahead, blocks.
 void drawFpLimb(const Player& p, int part, const mat4& m, VoxelLight light) {
-  const CharModel& M = charModel(*resolveCharacter(p.skin));
+  const CharModel& M = charModel(*playerSpec(p));
   if (part < 0 || part >= CP_COUNT) return;
   if (M.base[part].ready()) voxelRenderer().draw(M.base[part].gl, m * M.base[part].local(), light);
   if (M.ovl[part].ready()) voxelRenderer().draw(M.ovl[part].gl, m * M.ovl[part].local(), light);
 }
 bool fpGuardFrames(const Player& p, bool shieldLeft, const std::string& weapon, FpGuard& out, float k) {
-  const CharModel& M = charModel(*resolveCharacter(p.skin));
+  const CharModel& M = charModel(*playerSpec(p));
   CharPose ps; ps.block = k; ps.blockMain = !shieldLeft; ps.shieldArm = shieldLeft ? 1 : -1; ps.held = shieldLeft ? !weapon.empty() : true; ps.off = shieldLeft ? true : !weapon.empty();
   CharRig R;
   charRig(M, ps, mat4(1), R, false, false);

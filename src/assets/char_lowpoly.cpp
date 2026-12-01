@@ -1009,7 +1009,14 @@ void buildLowPolyBody(const SkinImage& s, const BodyShape& shape, LowPolyBody& o
   // ---- the torso: a neck, shoulders, a chest with a ridge down its middle, a waist pulled in at the belt, and below it
   // a hem that flares and hangs over the hips
   {
-    const Shape S = torsoShapeOf(D[1]);
+    Shape S = torsoShapeOf(D[1]);
+    if (shape.sculpted()) for (Key& k : S.prof[0]) {   // the creator's sculpt: hips at the hem, the waist at the belt, the chest, the shoulders
+      auto by = [](float v, float amt) { return 1 + (v - 1) * amt; };
+      if (k.y <= 13) k.sx *= by(shape.hips, 0.9f);
+      else if (k.y <= 16) { k.sx *= by(shape.waist, 0.9f); k.sz *= by(shape.waist, 0.7f); }
+      else if (k.y <= 20) { k.sz *= by(shape.chest, 0.9f); k.rf *= by(shape.chest, 2.0f); k.sx *= by(shape.chest, 0.4f); }
+      else if (k.y < 24) k.sx *= by(shape.shoulders, 0.8f);
+    }
     PartBuild B(*T, D[1], S, true, true);
     Out ob{&out.base[CP_BODY], P[CP_BODY]}, oo{&out.ovl[CP_BODY], P[CP_BODY]};
     startMesh(*ob.m, S, P[CP_BODY], T); startMesh(*oo.m, S, P[CP_BODY], T);

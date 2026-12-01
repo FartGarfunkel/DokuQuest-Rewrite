@@ -1,19 +1,26 @@
-// ui/creator_screen.cpp — the voxel character creator (ui/creator.js, grown into a full
-// creator): peoples, body proportions, head shape, face, hair, beards, ears, horns, clothes and
-// their colours, accessories, hats, cloaks and capes, with a live turning 3D model. Saves a character file
-// (userDir()/characters/<name>.json) you can wear (Settings::skin = "creator:<name>") and exports a 64x64 skin.
-// Plain ImGui, self-contained, so the UI theme can restyle it.
+// ui/creator_screen.cpp — the character creator (docs/research/CHARACTER_CREATOR_NOTES.md 5.3): a base body that always
+// wears underwear, then the face, the hair, the peoples' extras and the clothes it starts in, previewed on the low-poly
+// body as it turns, in seven tabs: Start, Body, Face, Hair, Extras, Clothes, Done. Controller first: LB / RB the tabs,
+// the D-pad up and down the rows and left and right through a row's choices, X a random pick for the row, Y the whole tab,
+// LT / RT and the right stick turn and tilt the model, L3 shows the body in its underwear, R3 the camera back, Back undoes
+// and Start goes to Done. The mouse clicks a row's arrows or swatches, drags to turn and wheels to zoom; the keyboard's
+// arrows walk the rows, [ and ] the tabs. The camera follows the tab (the whole body, or the head for Face and Hair).
+// Saves a version 2 character file (userDir()/characters/<name>.json; assets/char_creator.h) you can wear
+// (Settings::skin = "creator:<name>"), the clothes handed out as items the first time you play.
 #include "ui/book.h"
 #include "ui/char_screens.h"
 #include "ui/char_preview.h"
 #include "ui/file_pick.h"
 #include "ui/layout_flow.h"
 #include "assets/cape_tex.h"
+#include "assets/garment_paint.h"
 #include "core/registry.h"
+#include "common/noise.h"
 #include "client/app.h"
 #include "client/session.h"
 #include <imgui.h>
 #include <imgui_stdlib.h>
+#include <imgui_internal.h>
 
 namespace dq {
 
@@ -21,7 +28,7 @@ void wearSkin(App& a, const std::string& ref) {
   a.settings.skin = ref;
   a.settings.save();
   invalidateCharacter(ref);
-  if (a.session && a.session->player) a.session->player->skin = ref;
+  if (a.session && a.session->player) { a.session->player->skin = ref; giveCreationClothes(*a.session->player); }
 }
 
 namespace {
@@ -30,8 +37,12 @@ ImVec4 hexCol(const std::string& h) {
   unsigned v = (unsigned)std::strtoul(h.c_str() + 1, nullptr, 16);
   return ImVec4(((v >> 16) & 255) / 255.f, ((v >> 8) & 255) / 255.f, (v & 255) / 255.f, 1);
 }
+ImU32 hexU32(const std::string& h) { return ImGui::ColorConvertFloat4ToU32(hexCol(h)); }
 std::string colHex(const float* c) { return strFormat("#%02x%02x%02x", clampv((int)std::lround(c[0] * 255), 0, 255), clampv((int)std::lround(c[1] * 255), 0, 255), clampv((int)std::lround(c[2] * 255), 0, 255)); }
-std::string label(const CCList& l, const std::string& v) { for (auto& p : l) if (p.first == v) return p.second; return l.empty() ? v : l[0].second; }
+std::string labelOf(const CCList& l, const std::string& v) { for (auto& p : l) if (p.first == v) return p.second; return v; }
+
+enum Tab { T_START, T_BODY, T_FACE, T_HAIR, T_EXTRAS, T_CLOTHES, T_DONE, T_COUNT };
+const char* TAB_NAMES[T_COUNT] = {"Start", "Body", "Face", "Hair", "Extras", "Clothes", "Done"};
 
 class CreatorScreen : public Screen {
 public:
@@ -43,11 +54,13 @@ public:
     std::string ref = a.settings.skin;
     std::string want = !startChar.empty() ? startChar : startsWith(ref, "creator:") ? ref.substr(8) : "";
     SkinImage s;
-    if (!want.empty() && loadCharacter(want, look, s)) { name = want; status = "Editing " + want; }
-    else {
-      look = ccDefaultLook(std::nullopt);
+    if (!want.empty() && loadCharacter(want, look, s)) {
+      name = want; status = "Editing " + want;
+      if (look.version < 2) { ccClothesFromOutfit(look); status = "Editing " + want + ": its outfit is now clothes it wears (and can take off)"; }
+    } else {
+      look = ccNewLook(std::nullopt);
       name = a.settings.playerName.empty() ? "character" : sanitizeName(a.settings.playerName);
-      status = "A starting look";
+      status = "A new character: change anything, then Done";
     }
     own = resolveCharacter(startsWith(ref, "creator:") ? "" : ref)->skin;   // your own skin, for "wear it under"
     watchDroppedFiles();
@@ -56,22 +69,28 @@ public:
   }
 
   void update(App& a, double dt) override {
-    std::string path;   // creator.js importFile: an imported skin becomes the skin your 3D character wears
+    std::string path;
     if (picker.take(path)) { if (!path.empty()) importOwn(path); else if (!picker.error().empty()) status = picker.error(); }
     if (takeDroppedFile(path, "png")) importOwn(path);
-    // the cape you wear in the world (the Cape slot) shows on the model when the character has none of its own
     wornCape.clear(); wornCapeName.clear();
     if (a.session && a.session->player && !gearHidden(*a.session->player, 5)) {
       std::string k = wornItem(*a.session->player, "cape");
       if (const ItemDef* d = k.empty() ? nullptr : reg().item(k)) { wornCape = d->str("cape").empty() ? k : d->str("cape"); wornCapeName = d->name; }
     }
-    if (wornCape.empty()) { std::string pc = ::dq::wornCapeName(a.settings); if (!pc.empty()) { wornCape = customCapeKey(pc); wornCapeName = "painted " + pc; } }   // the cape editor's
+    if (wornCape.empty()) { std::string pc = ::dq::wornCapeName(a.settings); if (!pc.empty()) { wornCape = customCapeKey(pc); wornCapeName = "painted " + pc; } }
     t += (float)dt;
-    if (spin && !dragging) yaw += (float)dt * 0.5f;
+    if (spin && !dragging) yaw += (float)dt * 0.45f;
+    // the camera follows the tab: the whole body, or close on the head for the face and the hair
+    const bool head = tab == T_FACE || tab == T_HAIR || (tab == T_EXTRAS && headRows);
+    const float wantDist = (head ? 40.f : 70.f) * zoom, wantTarget = head ? 27.5f : 16.f;
+    const float k = 1 - std::exp(-(float)dt * 7);
+    camDist += (wantDist - camDist) * k; camTarget += (wantTarget - camTarget) * k;
   }
 
   bool onBack(App& a) override {
+    (void)a;
     if (confirmLeave) { confirmLeave = false; return true; }
+    if (tab != T_START && !ImGui::GetIO().WantTextInput) { tab = T_START; return true; }   // (B walks back to the first tab, then leaves)
     if (dirty) { confirmLeave = true; return true; }
     return false;
   }
@@ -86,88 +105,71 @@ public:
     auto endWin = [&]() { if (inR) ImGui::EndChild(); inR = false; ImGui::End(); };
     if (bk) { W = bsz.x; H = bsz.y; }
     else {
-    ImGui::SetNextWindowPos(ImVec2(a.width * 0.5f, a.height * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(W, H), ImGuiCond_Always);
+      ImGui::SetNextWindowPos(ImVec2(a.width * 0.5f, a.height * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+      ImGui::SetNextWindowSize(ImVec2(W, H), ImGuiCond_Always);
     }
     if (bk) ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::Begin("Character creator##cc", nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings | (bk ? ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBackground : 0));
     if (bk) ImGui::PopStyleVar();
-    if (bk) ImGui::BeginChild("L##cc", ImVec2(pageW, H), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);   // (in the journal: the top bar and the options on the left page, the model and the foot on the right)
-    // ---- top bar (wraps when the window is narrow) ----
-    ImGui::SetNextItemWidth(std::min(200.f * ui::Z(), W * 0.3f)); ImGui::InputText("Name", &name);
-    flow::Row top; top.first = false;
-    if (top.button("Random")) { CharLook o = look; push(); look = ccDefaultLook(std::nullopt); keep3d(o); apply(); status = "A new face"; }
-    if (top.button("Random (same sex)")) { CharLook o = look; push(); look = ccDefaultLook(std::nullopt, o.sex); keep3d(o); apply(); status = "A new face"; }
-    ImGui::BeginDisabled(undo.empty());
-    if (top.button("Undo")) { redo.push_back(look); look = undo.back(); undo.pop_back(); apply(); }
-    ImGui::EndDisabled(); ImGui::BeginDisabled(redo.empty());
-    if (top.button("Redo")) { undo.push_back(look); look = redo.back(); redo.pop_back(); apply(); }
-    ImGui::EndDisabled();
-    if (top.button(picker.busy() ? "Choosing..." : "Import skin PNG...")) picker.open("Your own skin under the character (64x32 or 64x64 PNG)", "png");
-    if (ImGui::IsItemHovered()) ui::setTooltip("Wear your own skin under a 3D character (or drop a skin .png on the window)");
-    if (top.button("Load...")) ImGui::OpenPopup("load##cc");
-    if (ImGui::BeginPopup("load##cc")) {
-      auto list = listCharacters();
-      if (list.empty()) ImGui::TextDisabled("No saved characters yet");
-      for (auto& n : list) if (ImGui::Selectable(n.c_str())) { SkinImage s; push(); if (loadCharacter(n, look, s)) { name = n; apply(false); status = "Loaded " + n; } }
-      ImGui::EndPopup();
-    }
-    ImGui::Separator();
-    // ---- options (left) and the model (right) ----
-    float left = bk ? pageW : W * 0.48f;
-    // what the bottom bar needs (status line + its rows of buttons) is kept free below the two panels
+    shortcuts(a);
+    if (bk) ImGui::BeginChild("L##cc", ImVec2(pageW, H), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
+    tabBar(bk ? pageW : W);
+    float left = bk ? pageW : W * 0.5f;
     ImGuiStyle& sty = ImGui::GetStyle();
-    int botRows = flow::rowsNeeded({{"Save & wear", 150}, {"Save", 100}, {"Export skin PNG", 150}, {"Paint by hand...", 150}, {"Cape editor...", 150}, {"Back", 100}}, bk ? pageW : ImGui::GetContentRegionAvail().x);
-    float botH = ImGui::GetTextLineHeightWithSpacing() + botRows * (ImGui::GetFrameHeight() + sty.ItemSpacing.y) + sty.WindowPadding.y;
-    float bodyH = std::max(120.f, ImGui::GetContentRegionAvail().y - (bk ? 0 : botH));
+    const float botH = ImGui::GetTextLineHeightWithSpacing() * 2 + (ImGui::GetFrameHeight() + sty.ItemSpacing.y) * (bk ? 2 : 1) + sty.WindowPadding.y;
+    float bodyH = std::max(140.f, ImGui::GetContentRegionAvail().y - (bk ? ImGui::GetTextLineHeightWithSpacing() : botH));
+    ImGui::BeginGroup();
     ImGui::BeginChild("opts##cc", ImVec2(left, bodyH), ImGuiChildFlags_Borders | ImGuiChildFlags_NavFlattened);
-    options();
+    rollTab = rollTabNext; rollTabNext = false;
+    rows(a);
+    if (rollTab) { status = std::string("A new ") + TAB_NAMES[tab] + " tab"; }
+    rollTab = false;
     ImGui::EndChild();
+    ImGui::TextDisabled("LB/RB tabs  X row  Y tab  LT/RT turn  L3 underwear  Start done");
+    ImGui::EndGroup();
     if (bk) {
       ImGui::EndChild(); ImGui::SameLine(0, gutter);
       ImGui::BeginChild("R##cc", ImVec2(pageW, H), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground); inR = true;
       bodyH = H - botH;
-    } else
-    ImGui::SameLine();
+    } else { ImGui::SameLine(); bodyH += ImGui::GetTextLineHeightWithSpacing(); }
+    // ---- the model ----
     ImGui::BeginChild("view##cc", ImVec2(0, bodyH), ImGuiChildFlags_Borders | ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoScrollbar);
     ImVec2 avail = ImGui::GetContentRegionAvail();
-    float ph = std::max(40.f, avail.y - ImGui::GetFrameHeightWithSpacing() - 4);
-    CharPreviewOpts o; o.yaw = yaw; o.elev = elev; o.dist = dist; o.time = t; o.walk = walk;
-    if (showArmor) o.armor = {"iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots"};
-    if (look.cape == "none" && !wornCape.empty()) o.cape = wornCape;
+    const float ph = std::max(40.f, avail.y - ImGui::GetTextLineHeightWithSpacing());
+    CharPreviewOpts o; o.yaw = yaw; o.elev = elev; o.dist = camDist; o.time = t; o.target = camTarget;
+    CharWear wear;
+    if (tryOn == 1) { static const char* IR[4] = {"iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots"}; for (int i = 0; i < 4; i++) wear.armor[i] = IR[i]; }
+    if (tryOn == 2) { static const char* LE[4] = {"", "leather_chestplate", "leather_leggings", "leather_boots"}; for (int i = 0; i < 4; i++) wear.armor[i] = LE[i]; }
+    if (tryOn == 3) { static const char* SU[4] = {"patchwork_helmet", "patchwork_chestplate", "patchwork_leggings", "patchwork_boots"}; for (int i = 0; i < 4; i++) wear.armor[i] = SU[i]; }
+    wear.cape = look.cape != "none" ? look.cape : wornCape;
+    CharPose ps; ps.time = t; ps.capeA = walk ? 0.6f : 0.12f; ps.capeSway = std::sin(t * 2.3f) * 0.03f;
+    if (walk) { ps.walk = t * 4.3f * 1.6f * 1.4f; ps.walkAmt = 1; }
+    o.wear = &wear; o.pose = &ps;
     ImVec2 at = ImGui::GetCursorScreenPos();
-    GLuint tex = preview.render(*spec, (int)(avail.x * io.DisplayFramebufferScale.x), (int)(ph * io.DisplayFramebufferScale.y), o);
+    const bool hatsOff = tab == T_FACE || tab == T_HAIR;   // (the face and the hair are seen without a hat over them)
+    GLuint tex = preview.render(showUnder ? *baseSpec : hatsOff ? *bareSpec : *spec, (int)(avail.x * io.DisplayFramebufferScale.x), (int)(ph * io.DisplayFramebufferScale.y), o);
     previewImage(tex, avail.x, ph);
     ImGui::SetCursorScreenPos(at);
+    ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
     ImGui::InvisibleButton("turn##cc", ImVec2(avail.x, ph));
+    ImGui::PopItemFlag();
     dragging = ImGui::IsItemActive();
     if (dragging) { yaw += io.MouseDelta.x * 0.012f; elev = clampv(elev + io.MouseDelta.y * 0.01f, -1.3f, 1.3f); }
-    if (ImGui::IsItemHovered() && io.MouseWheel != 0) dist = clampv(dist * (io.MouseWheel < 0 ? 1.1f : 1 / 1.1f), 28.f, 140.f);
-    // the right stick turns it (controller)
-    yaw += (padAxis(ImGuiKey_GamepadRStickRight) - padAxis(ImGuiKey_GamepadRStickLeft)) * (float)io.DeltaTime * 2.6f;
-    elev = clampv(elev + (padAxis(ImGuiKey_GamepadRStickDown) - padAxis(ImGuiKey_GamepadRStickUp)) * (float)io.DeltaTime * 1.8f, -1.3f, 1.3f);
-    ImGui::Checkbox("Turn", &spin); ImGui::SameLine(); ImGui::Checkbox("Walk", &walk); ImGui::SameLine(); ImGui::Checkbox("Try on armour", &showArmor);
-    ImGui::SameLine(); if (ImGui::Button("Reset view")) { yaw = PI + 0.45f; elev = 0.15f; dist = 70; }
+    if (ImGui::IsItemHovered() && io.MouseWheel != 0) zoom = clampv(zoom * (io.MouseWheel < 0 ? 1.1f : 1 / 1.1f), 0.5f, 1.8f);
+    ImGui::TextDisabled("%s%s", showUnder ? "In underwear (L3)  " : "", tryOn == 3 ? "Wearing the space suit" : tryOn ? "Trying on armour" : "Drag to turn, wheel to zoom");
     ImGui::EndChild();
-    // ---- bottom bar ----
+    // ---- the foot: what happened, then save and leave ----
     ImGui::TextDisabled("%s", status.c_str());
     flow::Row bot;
-    if (bot.button("Save & wear", 150)) save(a, true);
-    if (bot.button("Save", 100)) save(a, false);
-    if (bot.button("Export skin PNG", 150)) {
-      fs::path p = skinsDir() / (sanitizeName(name) + ".png");
-      status = saveSkinPng(p, skin) ? "Exported " + p.filename().string() + " to your skins folder" : "Could not export the skin";
-    }
-    if (bot.button("Paint by hand...", 150)) {
-      save(a, false);
-      a.pushScreen(makeSkinEditorScreen(skin, sanitizeName(name), sanitizeName(name)));
-      endWin(); return;
-    }
-    if (bot.button("Cape editor...", 150)) {   // paint the cape you wear (cape_screen.cpp)
-      a.pushScreen(makeCapeEditorScreen());
-      endWin(); return;
-    }
-    if (bot.button("Back", 100)) { if (dirty) confirmLeave = true; else { endWin(); a.popScreen(); return; } }
+    if (bot.button("Save & wear", 140)) save(a, true);
+    if (bot.button("Save", 90)) save(a, false);
+    ImGui::BeginDisabled(undo.empty());
+    if (bot.button("Undo", 80)) doUndo();
+    ImGui::EndDisabled(); ImGui::BeginDisabled(redo.empty());
+    if (bot.button("Redo", 80)) doRedo();
+    ImGui::EndDisabled();
+    if (bot.button("Back", 90)) { if (dirty) confirmLeave = true; else { endWin(); a.popScreen(); return; } }
+    if (leaveFor) { auto sc = std::move(leaveFor); leaveFor = nullptr; endWin(); a.pushScreen(std::move(sc)); return; }
     if (confirmLeave) ImGui::OpenPopup("Unsaved changes##cc");
     if (ImGui::BeginPopupModal("Unsaved changes##cc", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
       ImGui::Text("Save this character before leaving?");
@@ -184,148 +186,430 @@ public:
 private:
   std::string startChar, name, status;
   CharLook look;
-  SkinImage skin, own;
-  std::shared_ptr<CharacterSpec> spec = std::make_shared<CharacterSpec>();
+  SkinImage skin, base, own;
+  std::shared_ptr<CharacterSpec> spec = std::make_shared<CharacterSpec>(), baseSpec = std::make_shared<CharacterSpec>(), bareSpec = std::make_shared<CharacterSpec>();
   std::vector<CharLook> undo, redo;
   CharPreview preview;
-  float yaw = PI + 0.45f, elev = 0.15f, dist = 70, t = 0;
-  bool spin = true, walk = false, showArmor = false, dragging = false, dirty = false, confirmLeave = false;
-
+  float yaw = PI + 0.45f, elev = 0.12f, t = 0, zoom = 1, camDist = 70, camTarget = 16;
+  bool spin = true, walk = false, dragging = false, dirty = false, confirmLeave = false, showUnder = false, headRows = false;
+  int tab = T_START, tryOn = 0, startLook = 0, loadPick = 0;
+  bool rollTab = false, rollTabNext = false;
+  std::unique_ptr<Screen> leaveFor;
   FilePicker picker;
   std::string wornCape, wornCapeName;
+
+  // ---- what changes do
+  void push() { undo.push_back(look); if (undo.size() > 100) undo.erase(undo.begin()); redo.clear(); }
+  void doUndo() { if (undo.empty()) return; redo.push_back(look); look = undo.back(); undo.pop_back(); apply(); }
+  void doRedo() { if (redo.empty()) return; undo.push_back(look); look = redo.back(); redo.pop_back(); apply(); }
   void importOwn(const std::string& path) {
     SkinImage s; std::string err;
     if (!loadSkinFile(path, s, &err)) { status = err.empty() ? "That file is not a skin" : err; return; }
     push();
-    own = s;
-    look.model3d = true; look.own = true;
+    own = s; look.model3d = true; look.own = true;
     apply();
-    status = "Imported " + fs::path(path).filename().string() + " as your character's skin";
-  }
-  void push() { undo.push_back(look); if (undo.size() > 100) undo.erase(undo.begin()); redo.clear(); }
-  void keep3d(const CharLook& o) {   // a new face, still the same 3D people
-    if (!o.model3d) { look.model3d = false; return; }
-    look.model3d = true; look.own = o.own; ccSetSpecies(look, o.species);
+    status = "Imported " + fs::path(path).filename().string() + ": your own skin is the body now";
   }
   void apply(bool mark = true) {
-    if (look.model3d && look.own) ccPaintOverOwn(look, own, skin);
-    else ccPaintSkin(look, skin);
-    if (look.own && look.model3d) skin.slim = own.slim;
-    spec = std::make_shared<CharacterSpec>();
-    spec->skin = skin; spec->body = look.shape; spec->cape = look.cape == "none" ? "" : look.cape;
-    spec->hash = skin.hash() ^ (look.shape.hash() * 31) ^ std::hash<std::string>()(spec->cape);
+    look.version = 2;
+    if (look.own && look.model3d) { CharLook K = look; K.accSet.clear(); ccPaintOverOwn(K, own, base); base.slim = own.slim; }
+    else ccPaintBase(look, base);
+    skin = base;
+    dressSkin(skin, look.clothes);
+    auto mk = [&](const SkinImage& s) {
+      auto sp = std::make_shared<CharacterSpec>();
+      sp->skin = s; sp->body = look.shape; sp->cape = look.cape == "none" ? "" : look.cape;
+      sp->hash = s.hash() ^ (look.shape.hash() * 31) ^ std::hash<std::string>()(sp->cape);
+      return sp;
+    };
+    spec = mk(skin); baseSpec = mk(base);
+    SkinImage bare = base;
+    auto noHat = look.clothes; noHat[CL_HEAD] = Garment(); noHat[CL_FACE] = Garment();
+    dressSkin(bare, noHat);
+    bareSpec = mk(bare);
     if (mark) dirty = true;
   }
   void save(App& a, bool wear) {
     name = sanitizeName(name);
-    if (saveCharacter(name, look, skin)) {
+    if (saveCharacter(name, look, skin, look.own ? &own : nullptr)) {
       dirty = false;
       status = "Saved " + name;
       if (wear) { wearSkin(a, "creator:" + name); status = "You are now " + name; }
     } else status = "Could not save";
   }
-  // ---- rows ----
-  void row(const char* lab, const std::string& val, const std::string& key) {
-    ImGui::PushID(key.c_str());
-    ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(lab);
-    ImGui::SameLine(130);
-    if (ImGui::ArrowButton("<", ImGuiDir_Left)) { push(); ccCycle(look, key, -1); apply(); }
-    ImGui::SameLine(); ImGui::SetNextItemWidth(180);
-    ImGui::TextUnformatted(val.c_str());
-    ImGui::SameLine(330);
-    if (ImGui::ArrowButton(">", ImGuiDir_Right)) { push(); ccCycle(look, key, 1); apply(); }
-    ImGui::PopID();
+  void shortcuts(App& a) {
+    (void)a;
+    ImGuiIO& io = ImGui::GetIO();
+    const bool typing = io.WantTextInput;
+    auto pressed = [](ImGuiKey k) { return ImGui::IsKeyPressed(k, false); };
+    if (pressed(ImGuiKey_GamepadL1) || (!typing && pressed(ImGuiKey_LeftBracket))) { tab = (tab + T_COUNT - 1) % T_COUNT; ui::playClick(); }
+    if (pressed(ImGuiKey_GamepadR1) || (!typing && pressed(ImGuiKey_RightBracket))) { tab = (tab + 1) % T_COUNT; ui::playClick(); }
+    if (pressed(ImGuiKey_GamepadStart)) { tab = T_DONE; ui::playClick(); }
+    if (pressed(ImGuiKey_GamepadFaceUp) || (!typing && pressed(ImGuiKey_Y) && io.KeyShift)) rollTabNext = true;
+    if (pressed(ImGuiKey_GamepadL3) || (!typing && pressed(ImGuiKey_U))) { showUnder = !showUnder; ui::playClick(); }
+    if (pressed(ImGuiKey_GamepadR3)) { yaw = PI + 0.45f; elev = 0.12f; zoom = 1; }
+    if (pressed(ImGuiKey_GamepadBack) || (io.KeyCtrl && pressed(ImGuiKey_Z))) doUndo();
+    if (io.KeyCtrl && pressed(ImGuiKey_Y)) doRedo();
+    // the triggers turn the model, the right stick turns and tilts it
+    const float dt = io.DeltaTime;
+    const float turn = padAxis(ImGuiKey_GamepadR2) - padAxis(ImGuiKey_GamepadL2) + padAxis(ImGuiKey_GamepadRStickRight) - padAxis(ImGuiKey_GamepadRStickLeft);
+    if (std::fabs(turn) > 0.05f) { yaw += turn * dt * 2.6f; spin = false; }
+    elev = clampv(elev + (padAxis(ImGuiKey_GamepadRStickDown) - padAxis(ImGuiKey_GamepadRStickUp)) * dt * 1.8f, -1.3f, 1.3f);
   }
-  void listRow(const char* lab, const std::string& key, const std::string& cur) { row(lab, label(ccList(key), cur), key); }
-  void swatches(const char* lab, const std::vector<std::string>& pal, std::string& cur, const char* key, std::function<void()> after = nullptr) {
-    ImGui::PushID(key);
-    ImGui::TextDisabled("%s", lab);
-    int n = 0;
-    for (auto& c : pal) {
-      if (n++ % 12) ImGui::SameLine();
-      ImGui::PushID(n);
-      bool on = toLower(c) == toLower(cur);
-      if (on) ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1, 1, 1, 1));
-      if (ImGui::ColorButton(c.c_str(), hexCol(c), ImGuiColorEditFlags_NoTooltip | (on ? 0 : ImGuiColorEditFlags_NoBorder), ImVec2(20, 20))) { push(); cur = c; if (after) after(); apply(); }
+  void tabBar(float w) {
+    (void)w;
+    ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);   // (the pad changes tabs with LB / RB: down from here goes straight to the rows)
+    ImGui::TextDisabled("LB"); ImGui::SameLine();
+    for (int i = 0; i < T_COUNT; i++) {
+      const bool on = i == tab;
+      if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+      if (ImGui::Button(TAB_NAMES[i])) { tab = i; ui::playClick(); }
       if (on) ImGui::PopStyleColor();
-      ImGui::PopID();
+      ImGui::SameLine();
     }
-    ImGui::SameLine();
-    ImVec4 v = hexCol(cur); float f3[3] = {v.x, v.y, v.z};
-    if (ImGui::ColorEdit3("##custom", f3, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel)) {
-      if (!ImGui::IsItemDeactivated() && !colourEditing) { push(); colourEditing = true; }
-      cur = colHex(f3); if (after) after(); apply();
+    ImGui::TextDisabled("RB");
+    ImGui::PopItemFlag();
+    ImGui::Separator();
+  }
+
+  // ---- rows: one focusable line each; left / right (the pad, the arrow keys, or the arrows' clicks) change it
+  struct RowAt { bool focused = false, hovered = false; int step = 0; ImVec2 a, b; bool clicked = false; };
+  RowAt rowFrame(const char* id, float lines = 1) {
+    RowAt r;
+    ImGui::PushID(id);
+    const float h = ImGui::GetFrameHeight() * (lines > 1 ? lines : 1.1f);
+    const float w = ImGui::GetContentRegionAvail().x;
+    r.a = ImGui::GetCursorScreenPos(); r.b = ImVec2(r.a.x + w, r.a.y + h);
+    r.clicked = ImGui::Selectable("##row", false, ImGuiSelectableFlags_AllowOverlap, ImVec2(w, h));
+    r.focused = ImGui::IsItemFocused(); r.hovered = ImGui::IsItemHovered();
+    const ImGuiID iid = ImGui::GetItemID();
+    ImGui::PopID();
+    if (r.focused && ui::navVisible()) {
+      for (ImGuiKey k : {ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickLeft, ImGuiKey_GamepadLStickRight, ImGuiKey_LeftArrow, ImGuiKey_RightArrow, ImGuiKey_GamepadFaceLeft})
+        ImGui::SetKeyOwner(k, iid);
+      r.step = app().input.navStep().x;
+    }
+    return r;
+  }
+  bool rollRow(const RowAt& r) { return rollTab || (r.focused && (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceLeft, false) || (ImGui::IsKeyPressed(ImGuiKey_R, false) && !ImGui::GetIO().WantTextInput))); }
+  void label(const RowAt& r, const char* text) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float fh = ImGui::GetFontSize();
+    dl->AddText(ImVec2(r.a.x + 6, r.a.y + (std::min(r.b.y - r.a.y, ImGui::GetFrameHeight() * 1.1f) - fh) * 0.5f), ImGui::GetColorU32(ImGuiCol_Text), text);
+  }
+  // "< value >" in the right part of the row; returns -1 / +1 for a click on an arrow
+  int arrows(const RowAt& r, const std::string& value) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float x0 = r.a.x + (r.b.x - r.a.x) * 0.42f, x1 = r.b.x - 6, cy = (r.a.y + r.b.y) * 0.5f, fh = ImGui::GetFontSize();
+    const ImU32 tc = ImGui::GetColorU32(ImGuiCol_Text), dim = ImGui::GetColorU32(r.focused || r.hovered ? ImGuiCol_Text : ImGuiCol_TextDisabled);
+    dl->AddText(ImVec2(x0, cy - fh * 0.5f), dim, "<");
+    dl->AddText(ImVec2(x1 - ImGui::CalcTextSize(">").x, cy - fh * 0.5f), dim, ">");
+    const ImVec2 ts = ImGui::CalcTextSize(value.c_str());
+    dl->AddText(ImVec2((x0 + x1) * 0.5f - ts.x * 0.5f, cy - fh * 0.5f), tc, value.c_str());
+    if (r.hovered && ImGui::IsMouseClicked(0)) {
+      const float mx = ImGui::GetIO().MousePos.x;
+      if (mx >= x0 - 4 && mx < x0 + fh * 1.5f) return -1;
+      if (mx > x1 - fh * 1.5f && mx <= x1 + 4) return 1;
+    }
+    return 0;
+  }
+  // a list's row: its choices in order, round and round
+  void choice(const char* lab, const CCList& list, std::string& v, std::function<void()> after = nullptr) {
+    if (list.empty()) return;
+    RowAt r = rowFrame(lab);
+    label(r, lab);
+    int idx = 0; for (size_t i = 0; i < list.size(); i++) if (list[i].first == v) idx = (int)i;
+    int d = r.step + arrows(r, labelOf(list, v) + strFormat("  %d/%d", idx + 1, (int)list.size()));
+    if (rollRow(r)) { if (!rollTab) push(); v = list[(size_t)(hash32((int)(t * 1000), idx, (int)list.size(), 3) % list.size())].first; if (after) after(); apply(); return; }
+    if (d) { push(); v = list[(size_t)floormod(idx + d, (int)list.size())].first; if (after) after(); apply(); }
+  }
+  // a row of colours: left / right step through them, a click picks one; the last one a colour of your own (the mouse)
+  void swatches(const char* lab, const std::vector<std::string>& pal, std::string& v, const char* noneLabel = nullptr, std::function<void()> after = nullptr) {
+    const float sz = std::round(16 * ui::Z());
+    const float w = ImGui::GetContentRegionAvail().x * 0.58f - 30 * ui::Z();
+    const int perLine = std::max(4, (int)(w / (sz + 3)));
+    const int n = (int)pal.size() + (noneLabel ? 1 : 0);
+    const int lines = (n + perLine - 1) / perLine;
+    RowAt r = rowFrame(lab, std::max(1.1f, lines * (sz + 3) / ImGui::GetFrameHeight() + 0.3f));
+    label(r, lab);
+    std::vector<std::string> all;
+    if (noneLabel) all.push_back("");
+    all.insert(all.end(), pal.begin(), pal.end());
+    int idx = -1; for (size_t i = 0; i < all.size(); i++) if (toLower(all[i]) == toLower(v)) idx = (int)i;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float x0 = r.a.x + (r.b.x - r.a.x) * 0.42f;
+    int clicked = -1;
+    for (int i = 0; i < n; i++) {
+      const ImVec2 p0(x0 + (i % perLine) * (sz + 3), r.a.y + 3 + (i / perLine) * (sz + 3)), p1(p0.x + sz, p0.y + sz);
+      if (all[(size_t)i].empty()) { dl->AddRect(p0, p1, ImGui::GetColorU32(ImGuiCol_TextDisabled)); dl->AddLine(p0, p1, ImGui::GetColorU32(ImGuiCol_TextDisabled)); }
+      else dl->AddRectFilled(p0, p1, hexU32(all[(size_t)i]));
+      if (i == idx) dl->AddRect(ImVec2(p0.x - 2, p0.y - 2), ImVec2(p1.x + 2, p1.y + 2), IM_COL32(255, 255, 255, 255), 0, 0, 2);
+      if (r.hovered && ImGui::IsMouseClicked(0) && ImGui::IsMouseHoveringRect(p0, p1)) clicked = i;
+    }
+    if (idx < 0 && !v.empty()) {   // a colour of its own: shown at the end
+      const ImVec2 p0(x0 + (n % perLine) * (sz + 3), r.a.y + 3 + (n / perLine) * (sz + 3));
+      if (n % perLine || n / perLine < lines) dl->AddRectFilled(p0, ImVec2(p0.x + sz, p0.y + sz), hexU32(v));
+    }
+    // the mouse's own colour: a small picker at the row's end (not a stop for the pad)
+    ImGui::SetCursorScreenPos(ImVec2(r.b.x - sz - 6, r.a.y + 3));
+    ImGui::PushID(lab);
+    ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
+    ImVec4 c = hexCol(v.empty() ? "#808080" : v); float f3[3] = {c.x, c.y, c.z};
+    if (ImGui::ColorEdit3("##own", f3, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel)) {
+      if (!colourEditing) { push(); colourEditing = true; }
+      v = colHex(f3); if (after) after(); apply();
     }
     if (ImGui::IsItemDeactivatedAfterEdit()) colourEditing = false;
+    ImGui::PopItemFlag();
     ImGui::PopID();
+    ImGui::SetCursorScreenPos(ImVec2(r.a.x, r.b.y + ImGui::GetStyle().ItemSpacing.y));
+    ImGui::Dummy(ImVec2(0, 0));
+    if (noneLabel && idx == 0 && r.hovered) ui::setTooltip("%s", noneLabel);
+    int pick = clicked;
+    if (r.step) pick = floormod((idx < 0 ? 0 : idx) + r.step, n);
+    if (rollRow(r)) { if (!rollTab) push(); v = all[(size_t)(hash32((int)(t * 1000), n, idx, 7) % (u32)n)]; if (after) after(); apply(); return; }
+    if (pick >= 0 && pick != idx) { push(); v = all[(size_t)pick]; if (after) after(); apply(); }
   }
   bool colourEditing = false;
-  void slider(const char* lab, float& v, float lo, float hi) {
-    ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(lab); ImGui::SameLine(130);
-    ImGui::SetNextItemWidth(220);
-    float before = v;
-    if (ImGui::SliderFloat((std::string("##") + lab).c_str(), &v, lo, hi, "%.2f")) { if (!sliding) { CharLook o = look; o.shape = look.shape; undo.push_back(o); sliding = true; } apply(); }
-    if (ImGui::IsItemDeactivated()) sliding = false;
-    // the pad: left / right move it straight away, as Options' sliders do (ImGui's own needs A first)
-    if (ui::padSliderAdjust(&v, lo, hi, (hi - lo) / 40)) { CharLook o = look; o.shape = look.shape; undo.push_back(o); apply(); }
-    (void)before;
-  }
-  bool sliding = false;
-
-  void options() {
-    CharLook& L = look;
-    auto sep = [](const char* t) { ImGui::Spacing(); ImGui::SeparatorText(t); };
-    sep("Model");
-    row("Model", L.model3d ? "3D character" : "Classic skin", "model");
-    if (L.model3d) {
-      listRow("People", "species", L.species);
-      row("Skin", L.own ? "Your own skin" : "Creator's look", "own");
-      ImGui::TextWrapped("A 3D character wears real hair, beards, ears, horns, hats, robes and cloaks over the skin, and stands at its people's height. It still works as a normal skin anywhere else.");
-    } else ImGui::TextWrapped("A classic flat skin: everything is painted on the boxes.");
-    sep("Body");
-    row("Sex", L.sex == "f" ? "Female" : "Male", "sex");
-    row("Arms", L.body == "slim" ? "Slender (slim arms)" : "Broad (classic arms)", "body");
-    slider("Height", L.shape.height, 0.8f, 1.2f);
-    slider("Build", L.shape.build, 0.8f, 1.25f);
-    slider("Head size", L.shape.head, 0.85f, 1.25f);
-    slider("Leg length", L.shape.legs, 0.8f, 1.2f);
-    listRow("Head shape", "headShape", L.shape.headShape);
-    swatches("Skin tone", ccPalette("skin"), L.skin, "skin");
-    row("Features", ccFeatName(ccFeatIndex(L)), "feat");
-    sep("Face");
-    listRow("Eyes", "eyes", L.eyes);
-    swatches("Eye colour", ccPalette("eye"), L.eyeCol, "eyeCol");
-    listRow("Brows", "brows", L.brows);
-    row("Nose", L.nose ? "Big" : "Small", "nose");
-    listRow("Mouth", "mouth", L.mouth);
-    listRow("Markings", "marks", L.marks);
-    listRow("Ears", "ears", L.ears);
-    listRow("Horns", "horns", L.horns);
-    if (L.horns != "none") swatches("Horn colour", ccPalette("horn"), L.hornCol, "hornCol");
-    sep("Hair");
-    listRow("Hair", "hair", L.hair);
-    listRow("Beard", "beard", L.beard);
-    swatches("Hair colour", ccPalette("hair"), L.hairCol, "hairCol", [&] { look.beardCol = look.hairCol; });
-    sep("Clothes");
-    {
-      const CCOutfit* o = ccOutfit(L.outfit);
-      row("Outfit", o ? o->name : L.outfit, "outfit");
+  // a slider in steps: left / right a step, a click or a drag along the bar
+  void slider(const char* lab, float& v, float lo, float hi, int steps = 10) {
+    RowAt r = rowFrame(lab);
+    label(r, lab);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float x0 = r.a.x + (r.b.x - r.a.x) * 0.42f, x1 = r.b.x - 50 * ui::Z(), cy = (r.a.y + r.b.y) * 0.5f;
+    dl->AddRectFilled(ImVec2(x0, cy - 2), ImVec2(x1, cy + 2), ImGui::GetColorU32(ImGuiCol_FrameBg));
+    const float u = (v - lo) / (hi - lo);
+    dl->AddRectFilled(ImVec2(x0, cy - 2), ImVec2(x0 + (x1 - x0) * u, cy + 2), ImGui::GetColorU32(ImGuiCol_SliderGrabActive));
+    for (int i = 0; i <= steps; i++) { const float x = x0 + (x1 - x0) * i / steps; dl->AddLine(ImVec2(x, cy + 4), ImVec2(x, cy + 6), ImGui::GetColorU32(ImGuiCol_TextDisabled)); }
+    dl->AddCircleFilled(ImVec2(x0 + (x1 - x0) * u, cy), 6 * ui::Z(), ImGui::GetColorU32(r.focused || r.hovered ? ImGuiCol_Text : ImGuiCol_SliderGrab));
+    const std::string txt = strFormat("%+d%%", (int)std::lround((v - 1) * 100));
+    dl->AddText(ImVec2(x1 + 8, cy - ImGui::GetFontSize() * 0.5f), ImGui::GetColorU32(ImGuiCol_Text), txt.c_str());
+    const float step = (hi - lo) / steps;
+    float nv = v;
+    if (r.step) nv = clampv(std::round((v - lo) / step + r.step) * step + lo, lo, hi);
+    if (r.hovered && ImGui::IsMouseDown(0) && ImGui::GetIO().MousePos.x >= x0 - 6 && ImGui::GetIO().MousePos.x <= x1 + 6) {
+      nv = clampv(lo + (ImGui::GetIO().MousePos.x - x0) / (x1 - x0) * (hi - lo), lo, hi);
+      nv = std::round((nv - lo) / step) * step + lo;
     }
-    static const char* PARTS[4] = {"Main", "Trim", "Legs", "Boots"};
-    for (int i = 0; i < 4; i++) swatches(PARTS[i], ccPalette("outfit"), L.cols[i], PARTS[i]);
-    listRow("Shoes", "shoes", L.shoes);
-    listRow("Belt", "belt", L.belt);
-    listRow("Gloves", "gloves", L.gloves);
-    listRow("Headwear", "hat", L.hat);
-    row("Cloak", L.cloak ? "Yes" : "No", "cloak");
-    listRow("Cape", "cape", L.cape);
-    if (L.cape == "none" && !wornCapeName.empty()) { ImGui::SameLine(); ImGui::TextDisabled("(showing your %s)", wornCapeName.c_str()); }
-    sep("Details");
-    listRow("Neck", "neck", L.neck);
-    listRow("Eyewear", "eyewear", L.eyewear);
-    row("Helmet", L.helm == "hide" ? "Hidden" : "Shown", "helm");
-    ImGui::Spacing();
-    ImGui::TextDisabled("Every change shows on the 3D model straight away. Save keeps the look; Paint by hand opens the skin editor.");
+    if (rollRow(r)) { if (!rollTab) push(); v = lo + step * (float)(hash32((int)(t * 1000), steps, 1, 9) % (u32)(steps + 1)); apply(); return; }
+    if (std::fabs(nv - v) > 1e-5f) { if (!(r.hovered && ImGui::IsMouseDown(0) && !ImGui::IsMouseClicked(0))) push(); v = nv; apply(); }
+  }
+  void toggle(const char* lab, bool& v, const char* on = "Yes", const char* off = "No", bool isLook = true) {
+    RowAt r = rowFrame(lab);
+    label(r, lab);
+    const int d = r.step + arrows(r, v ? on : off);
+    if (isLook && rollRow(r)) { if (!rollTab) push(); v = hash32((int)(t * 1000), 1, 2, 11) % 2; apply(); return; }
+    if (d || (r.clicked && !ui::navVisible() && ImGui::GetIO().MousePos.x < r.a.x + (r.b.x - r.a.x) * 0.42f) || (r.clicked && ui::navVisible())) {
+      if (isLook) push();
+      v = !v;
+      if (isLook) apply();
+    }
+  }
+  // a button row: A (or a click) does it
+  bool action(const char* lab, const char* what) {
+    RowAt r = rowFrame(lab);
+    label(r, lab);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 ts = ImGui::CalcTextSize(what);
+    dl->AddText(ImVec2(r.b.x - ts.x - 8, (r.a.y + r.b.y) * 0.5f - ImGui::GetFontSize() * 0.5f), ImGui::GetColorU32(r.focused || r.hovered ? ImGuiCol_Text : ImGuiCol_TextDisabled), what);
+    return r.clicked;
+  }
+  void heading(const char* t2) { ImGui::Spacing(); ImGui::SeparatorText(t2); }
+  void note(const char* t2) { ImGui::PushTextWrapPos(0); ImGui::TextDisabled("%s", t2); ImGui::PopTextWrapPos(); }
+
+  // a clothing slot: its cut (or none), then its colours
+  void garment(int slot, bool second = true) {
+    Garment& g = look.clothes[(size_t)slot];
+    CCList cuts = {{"", "None"}};
+    for (const GarmentCut* c : garmentCutsFor(slot)) cuts.push_back({c->key, c->name});
+    std::string cur = g.cut;
+    choice(clothSlotName(slot), cuts, cur, nullptr);
+    if (cur != g.cut) {   // (choice changed it: keep the colours when the cut changes, new ones from none)
+      Garment ng = makeGarment(cur);
+      if (!g.empty() && !ng.empty()) ng.cols = g.cols;
+      g = ng; look.kit.clear(); apply();
+    }
+    if (g.empty()) return;
+    const std::string id = std::string(clothSlotName(slot));
+    swatches((id + " colour").c_str(), homespunPalette(), g.cols[0], nullptr, [&] { look.kit.clear(); });
+    if (second) swatches((id + " trim").c_str(), homespunPalette(), g.cols[1], nullptr, [&] { look.kit.clear(); });
+  }
+
+  void rows(App& a) {
+    CharLook& L = look;
+    headRows = false;
+    switch (tab) {
+      case T_START: {
+        ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted("Name"); ImGui::SameLine();
+        ImGui::SetNextItemWidth(-1); ImGui::InputText("##name", &name);
+        heading("Start from");
+        {   // twelve starting looks for each people (the same twelve each time), or one at random
+          RowAt r = rowFrame("Starting look");
+          label(r, "Starting look");
+          int d = r.step + arrows(r, startLook ? strFormat("%d of 12", startLook) : std::string("Your own"));
+          if (d) {
+            push();
+            startLook = floormod(startLook - 1 + d, 12) + 1;
+            const std::string sp = L.species, sx = L.sex; const auto shape = L.shape;
+            look = ccNewLook((u32)(startLook * 7919 + std::hash<std::string>()(sp) % 1000), sx);
+            ccSetSpecies(look, sp); (void)shape;
+            apply();
+            status = "Starting look " + std::to_string(startLook) + ": change anything you like";
+          }
+        }
+        if (action("A whole new character", "A: random")) { push(); const std::string sp = L.species; look = ccNewLook(std::nullopt); ccSetSpecies(look, sp); startLook = 0; apply(); status = "Someone new"; }
+        peopleRow();
+        sexRow();
+        heading("Your own skin");
+        toggle("Wear your own skin", L.own, "Yes: under the 3D look", "No: the made body");
+        if (action("Import a skin picture...", picker.busy() ? "Choosing..." : "A: choose")) picker.open("Your own skin under the character (64x32 or 64x64 PNG)", "png");
+        toggle("Model", L.model3d, "3D character", "Classic flat skin");
+        {
+          auto list = listCharacters();
+          heading("Saved characters");
+          if (list.empty()) note("No saved characters yet.");
+          else {
+            loadPick = clampv(loadPick, 0, (int)list.size() - 1);
+            RowAt r = rowFrame("Load");
+            label(r, "Open a saved one");
+            const int d = r.step + arrows(r, list[(size_t)loadPick]);
+            if (d) loadPick = floormod(loadPick + d, (int)list.size());
+            if (r.clicked && (ui::navVisible() || ImGui::GetIO().MousePos.x < r.a.x + (r.b.x - r.a.x) * 0.42f)) {
+              SkinImage s; push();
+              if (loadCharacter(list[(size_t)loadPick], look, s)) { name = list[(size_t)loadPick]; if (look.version < 2) ccClothesFromOutfit(look); apply(false); status = "Opened " + name; }
+            }
+          }
+        }
+        note("A made character starts in underwear; it is dressed in the clothes you pick under Clothes, and they are real things you wear (and can take off) when you play.");
+        break;
+      }
+      case T_BODY:
+        heading("Body");
+        peopleRow();
+        sexRow();
+        {
+          bool slim = L.body == "slim";
+          toggle("Frame", slim, "Slender (slim arms)", "Broad (classic arms)");
+          if (slim != (L.body == "slim")) { L.body = slim ? "slim" : "broad"; apply(); }
+        }
+        slider("Height", L.shape.height, 0.8f, 1.2f, 8);
+        slider("Build", L.shape.build, 0.8f, 1.2f, 8);
+        slider("Shoulders", L.shape.shoulders, 0.85f, 1.15f, 6);
+        slider("Chest", L.shape.chest, 0.85f, 1.15f, 6);
+        slider("Waist", L.shape.waist, 0.85f, 1.15f, 6);
+        slider("Hips", L.shape.hips, 0.85f, 1.15f, 6);
+        slider("Arms", L.shape.arms, 0.85f, 1.15f, 6);
+        slider("Legs", L.shape.thighs, 0.85f, 1.15f, 6);
+        slider("Leg length", L.shape.legs, 0.85f, 1.15f, 6);
+        slider("Head size", L.shape.head, 0.9f, 1.2f, 6);
+        choice("Head shape", ccList("headShape"), L.shape.headShape);
+        heading("Skin");
+        swatches("Skin tone", ccPalette("skin2"), L.skin);
+        swatches("Other tones", ccPalette("skinFantasy"), L.skin);
+        choice("Skin pattern", ccList2("pattern"), L.pattern);
+        if (L.pattern != "none") swatches("Pattern colour", ccPalette("hair2"), L.patternCol);
+        break;
+      case T_FACE:
+        heading("Eyes");
+        choice("Eyes", ccList2("eyes2"), L.eyes);
+        swatches("Eye colour", ccPalette("eye2"), L.eyeCol);
+        swatches("Other eye", ccPalette("eye2"), L.eyeCol2, "The same as the first");
+        heading("Face");
+        choice("Brows", ccList2("brows2"), L.brows);
+        swatches("Brow colour", ccPalette("hair2"), L.browCol, "The hair's");
+        choice("Nose", ccList2("nose"), L.noseShape);
+        choice("Mouth", ccList2("mouth2"), L.mouth);
+        swatches("Lips", ccPalette("lips"), L.lipCol, "Natural");
+        choice("Cheeks", ccList2("cheeks"), L.cheeks);
+        choice("Age", ccList2("age"), L.age);
+        choice("Ears", ccList("ears"), L.ears);
+        heading("Marks");
+        choice("Face marks", ccList2("marks2"), L.marks);
+        if (L.marks == "paint" || L.marks == "stripes" || L.marks == "dots" || L.marks == "tear") swatches("Mark colour", ccPalette("mark"), L.markCol);
+        break;
+      case T_HAIR:
+        heading("Hair");
+        choice("Style", ccList2("hair2"), L.hair);
+        swatches("Colour", ccPalette("hair2"), L.hairCol, nullptr, [&] { if (look.beardCol.empty() || look.beardCol == look.hairCol) look.beardCol = look.hairCol; });
+        swatches("Tips", ccPalette("hair2"), L.hairTips, "None");
+        heading("Face hair");
+        choice("Beard", ccList2("beard2"), L.beard);
+        if (L.beard != "none") swatches("Beard colour", ccPalette("hair2"), L.beardCol, "The hair's");
+        break;
+      case T_EXTRAS: {
+        heading("Horns, tusks and tails");
+        headRows = true;
+        choice("Horns", ccList("horns"), L.horns);
+        if (L.horns != "none") swatches("Horn colour", ccPalette("horn2"), L.hornCol);
+        toggle("Tusks", L.tusks);
+        toggle("Snout", L.snout);
+        toggle("Scales", L.scales);
+        toggle("Tail", L.tail);
+        toggle("Big nose", L.nose);
+        heading("On the back");
+        choice("Cape", ccList("cape"), L.cape);
+        if (L.cape == "none" && !wornCapeName.empty()) note(("Showing the cape you wear: your " + wornCapeName).c_str());
+        toggle("Cloak", L.cloak);
+        break;
+      }
+      case T_CLOTHES: {
+        heading("Starting clothes");
+        {
+          CCList kits = {{"", "Pick each piece"}};
+          for (auto& k : startKits()) kits.push_back({k.key, k.name});
+          std::string k = L.kit;
+          choice("Starting kit", kits, k);
+          if (k != L.kit) { if (k.empty()) L.kit.clear(); else ccApplyKit(L, k); apply(); }
+        }
+        heading("Underwear (always worn)");
+        choice("Underwear", underwearCuts(), L.underwear);
+        swatches("Underwear colour", underwearPalette(), L.underCol);
+        heading("Clothes");
+        garment(CL_SHIRT); garment(CL_COAT); garment(CL_LEGS); garment(CL_FEET, false); garment(CL_HEAD); garment(CL_NECK, false);
+        garment(CL_HANDS, false); garment(CL_WAIST); garment(CL_FACE, false); garment(CL_SOCKS, false);
+        note("You start in these, homespun. Better clothes are made in the world, and they all go under your armour and the space suit.");
+        break;
+      }
+      default: {   // Done: try things on, then save
+        heading("Try on");
+        {
+          static const char* TRY[4] = {"Nothing over the clothes", "Iron armour", "Leather armour", "The space suit"};
+          RowAt r = rowFrame("Try on");
+          label(r, "Try on");
+          const int d = r.step + arrows(r, TRY[tryOn]);
+          if (d) tryOn = floormod(tryOn + d, 4);
+        }
+        toggle("Underwear only", showUnder, "Yes (L3)", "No", false);
+        toggle("Walk", walk, "Walking", "Standing", false);
+        toggle("Turn by itself", spin, "Turning", "Still", false);
+        heading("Done");
+        ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted("Name"); ImGui::SameLine();
+        ImGui::SetNextItemWidth(-1); ImGui::InputText("##name2", &name);
+        if (action("Save and wear it", "A")) save(a, true);
+        if (action("Save it", "A")) save(a, false);
+        if (action("Export a skin picture", "A")) {
+          fs::path p = skinsDir() / (sanitizeName(name) + ".png");
+          status = saveSkinPng(p, skin) ? "Exported " + p.filename().string() + " to your skins folder" : "Could not export the skin";
+        }
+        if (action("Paint it by hand", "A: the skin editor")) { save(a, false); leaveFor = makeSkinEditorScreen(skin, sanitizeName(name), sanitizeName(name)); }
+        if (action("Paint a cape", "A: the cape editor")) leaveFor = makeCapeEditorScreen();
+        note("Save and wear: you are this character in every world. Its clothes are handed to you the first time you play.");
+      }
+    }
+    (void)a;
+  }
+  // the people: their usual features come and go with them (horns, tusks, a snout...)
+  void peopleRow() {
+    const std::string was = look.species;
+    std::string sp = was;
+    choice("People", ccList("species"), sp);
+    if (sp != was) { look.species = was; ccSetSpecies(look, sp); apply(); }
+  }
+  void sexRow() {
+    const bool was = look.sex == "f";
+    bool fem = was;
+    toggle("Body", fem, "Feminine", "Masculine");
+    if (fem != was) { look.sex = fem ? "f" : "m"; look.body = fem ? "slim" : "broad"; if (fem) look.beard = "none"; apply(); }
   }
 };
 }

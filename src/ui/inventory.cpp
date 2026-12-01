@@ -14,6 +14,7 @@
 #include "render/chest_layer.h"
 #include "sim/chest_work.h"
 #include "sim/machines.h"
+#include "sim/clothing.h"
 #include "sim/trommel.h"
 #include "ui/creative_catalogue.h"
 #include "ui/book.h"
@@ -23,6 +24,9 @@
 #include <imgui_stdlib.h>
 
 namespace dq {
+// the clothing slots' faint pictures, in ClothSlot order
+static const char* CLOTH_PH[CL_COUNT] = {"homespun_cap", "homespun_spectacles", "homespun_scarf", "homespun_tunic", "homespun_jacket",
+                                         "homespun_gloves", "homespun_belt", "homespun_trousers", "homespun_boots", "homespun_socks"};
 using namespace ui;
 
 float drawSheet(ImDrawList* dl, ImVec2 p, float w, float is, const Player& pl, bool paper = false);
@@ -550,8 +554,14 @@ public:
         text(dl, F_BODY, ImVec2(x + (is - cz.x) * 0.5f, y + is + 1 * z), ink::muted, SCAP[i], 0, cs);
       }
     }
-    // your skills and stats
+    // your clothes (sim/clothing.h): ten slots in a row, under the armour and the suit
     float y = p.y + 4 * is + is * 0.75f;
+    {
+      y += inkLbl(dl, ImVec2(p.x, y), "Clothes", ink::head) + 2 * z;
+      const float cs = std::min(is * 0.86f, w / (CL_COUNT + 0.2f));
+      for (int i = 0; i < CL_COUNT; i++) slot(dl, Grp::Clothes, i, ImVec2(p.x + i * cs, y), cs, CLOTH_PH[i]);
+      y += cs + is * 0.2f;
+    }
     y += inkLbl(dl, ImVec2(p.x, y), "Skills & stats", ink::head) + 2 * z;
     drawSheet(dl, ImVec2(p.x, y), w, is * 1.25f, pl, true);
   }
@@ -685,6 +695,11 @@ public:
         text(dl, F_BODY, ImVec2(x + is * 0.5f - ts.x * 0.5f, sy + is + is * 0.01f), col::dim, SCAP[i], 0, cs);
       }
       x += is + is * 0.18f;
+    }
+    {   // the clothes (sim/clothing.h): two columns of five, under the armour and the suit
+      const float cs = is * 0.68f;
+      for (int i = 0; i < CL_COUNT; i++) slot(dl, Grp::Clothes, i, ImVec2(x + (i / 5) * cs, p.y + (i % 5) * cs), cs, CLOTH_PH[i]);
+      x += 2 * cs + is * 0.18f;
     }
     // the character sheet
     drawSheet(dl, ImVec2(x, p.y), is * 2.3f, is, pl);

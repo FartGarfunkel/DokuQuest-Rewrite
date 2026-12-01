@@ -792,7 +792,7 @@ void charRig(const CharModel& M, CharPose pose, const mat4& base0, CharRig& R, b
     int up = side ? CP_ARML_U : CP_ARMR_U, dn = up + 1, lu = side ? CP_LEGL_U : CP_LEGR_U, ld = lu + 1;
     vec3 armA = side ? A.armL : A.armR, foreA = side ? A.foreL : A.foreR, legA = side ? A.legL : A.legR, shinA = side ? A.shinL : A.shinR;
     vec3 pu = M.pivot[up], pl = M.pivot[lu];
-    vec3 armOff(pu.x * b, pu.y - 12, pu.z);
+    vec3 armOff(pu.x * b * S.shoulders, pu.y - 12, pu.z);   // (the shoulders' breadth: the creator's sculpt)
     if (pose.fp && (A.lanternShow & (side ? 2 : 1))) {
       // the carry sits by the hip, under the eyes. Bring that shoulder up and forward so the cage
       // hangs in the lower corner of the view, the bail still in the fist.
@@ -805,10 +805,10 @@ void charRig(const CharModel& M, CharPose pose, const mat4& base0, CharRig& R, b
     // swings out with the bone, past the head. Idle, a swing and a block are left alone.
     if (const float twist = runForeTwist(pose, side == 1); twist != 0.f)
       R.part[dn] = glm::rotate(R.part[dn], twist, vec3(0, 0, 1));
-    R.part[lu] = child(root, vec3(pl.x * b, hip, pl.z), legA);
+    R.part[lu] = child(root, vec3(pl.x * b * (1 + (S.hips - 1) * 0.6f), hip, pl.z), legA);
     R.part[ld] = child(R.part[lu], (M.pivot[ld] - pl) * vec3(1, kl, 1), shinA);
-    R.scale[up] = R.scale[dn] = glm::scale(mat4(1), vec3(b, 1, b));
-    R.scale[lu] = R.scale[ld] = glm::scale(mat4(1), vec3(b, kl, b));
+    R.scale[up] = R.scale[dn] = glm::scale(mat4(1), vec3(b * S.arms, 1, b * S.arms));   // (the arms' and the legs' thickness)
+    R.scale[lu] = R.scale[ld] = glm::scale(mat4(1), vec3(b * S.thighs, kl, b * S.thighs));
   }
   if (twoHandGuardIdle(pose)) {
     const vec3 elbow = vec3(R.part[CP_ARMR_D][3]);
