@@ -261,6 +261,7 @@ def distance(a, b):
 # The original's table (render/packs.js) plus pack events it never listed but this pack has (the user's request:
 # every game sound with an equivalent in the pack uses it). Each: our key -> (pack event, default files).
 EXTRA = {
+    'fx.cart_roll': ('entity.minecart.riding', ['minecart/base']),   # (a cart's wheels rolling: sim/minecart.cpp)
     'fx.anvil': ('block.anvil.use', ['random/anvil_use']), 'fx.anvil_land': ('block.anvil.land', ['random/anvil_land']),
     'fx.fuse': ('entity.creeper.primed', ['random/fuse']), 'fx.drink': ('entity.generic.drink', ['random/drink']),
     'fx.break_tool': ('entity.item.break', ['random/break']), 'fx.portal': ('block.portal.trigger', ['portal/trigger']),

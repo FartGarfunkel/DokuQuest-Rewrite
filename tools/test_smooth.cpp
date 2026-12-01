@@ -5,6 +5,7 @@
 #include "core/registry.h"
 #include "sim/level.h"
 #include "sim/gameplay.h"
+#include "sim/minecart.h"
 #include "sim/creature.h"
 #include "sim/ragdoll.h"
 #include "sim/rules.h"
@@ -574,6 +575,39 @@ int main(int argc, char** argv) {
         pt.use(false, PlayerInput{});
         const PlaceRec* tr = w.placeRec(2, by + 1, -6);
         check(w.getBlock(2, by + 1, -6) == reg().blockId("torch") && (!tr || tr->dy >= 0), strFormat("a torch set on a plank block on the land stands on the planks, not sunk into them (%d sixteenths down)", tr ? -tr->dy : 0));
+      }
+      {   // carts on a rail: looked at from beside, from above, into them, they're what you aim at (a chain used on one joins
+          // it; the rail or the floor under it had been taken: "There's no room for it there")
+        const BlockId rail = reg().blockId("rail");
+        const int ry = (int)std::floor(slope(-26.f, 8.5f)) + 1;
+        for (int x = -32; x <= -22; x++) for (int z = 6; z <= 11; z++) for (int y = ry - 3; y < ry + 5; y++) {
+          w.setBlock(x, y, z, y < ry ? reg().blockId("stone") : AIR); w.setDens(x, y, z, y < ry ? LAND_CUBE : LAND_OPEN);
+        }
+        for (int x = -32; x <= -22; x++) w.setBlock(x, ry, 8, rail, 1);
+        std::vector<Vehicle*> carts;
+        for (int x : {-30, -28, -26}) if (Vehicle* v = placeCart(*sl, Q->realm, "minecart", x, ry, 8, 1)) carts.push_back(v);
+        int missed = 0, tried = 0; std::string why;
+        for (Vehicle* v : carts) for (int k = 0; k < 6; k++) {
+          const vec3 c = v->pos + vec3(0, 0.35f, 0);
+          const vec3 from = k < 3 ? c + vec3(0, 1.0f + 0.5f * k, 2.2f) : c + vec3(k == 3 ? 1.6f : -1.6f, k == 5 ? 2.2f : 1.2f, 0.4f);
+          Q->pos = from - vec3(0, Q->eye, 0); Q->vel = vec3(0);
+          const vec3 d = glm::normalize(c - vec3(0, k == 5 ? 0.25f : 0.f, 0) - from);
+          Q->yaw = std::atan2(-d.x, -d.z); Q->pitch = std::asin(d.y);
+          PlayerController pk(*sl, *Q); pk.updateTarget();
+          tried++;
+          if (pk.targetEnt != v->id) { missed++; if (why.size() < 200) why += strFormat(" cart view %d -> %s;", k, pk.targetEnt ? "another" : pk.target.hit ? reg().block(pk.target.id).key.c_str() : "nothing"); }
+        }
+        check(carts.size() == 3 && missed == 0, strFormat("carts on a rail are what you aim at, from beside, above and into them (%d of %d missed:%s)", missed, tried, why.c_str()));
+        for (Vehicle* v : carts) v->removed = true;
+        {   // five carts in a row, a chain used on each and then the next: one train of five
+          std::vector<Minecart*> row;
+          for (int x : {-31, -29, -27, -25, -23}) if (auto* m = dynamic_cast<Minecart*>(placeCart(*sl, Q->realm, "minecart", x, ry, 8, 1))) row.push_back(m);
+          Q->inv[0] = ItemStack("chain", 8); Q->selected = 0; Q->mode = "survival";
+          for (size_t i = 0; i + 1 < row.size(); i++) { row[i]->use(*sl, *Q, &Q->inv[0]); row[i + 1]->use(*sl, *Q, &Q->inv[0]); }
+          const size_t n = row.empty() ? 0 : trainOf(*sl, row[0]).size();
+          check(row.size() == 5 && n == 5, strFormat("five carts chained one to the next make one train of five (%zu)", n));
+          for (auto* m : row) m->removed = true;
+        }
       }
       const ivec3 cc = setOnLand(9.5f, -10.5f, "candle");
       const PlaceRec* cr = w.placeRec(cc.x, cc.y, cc.z);

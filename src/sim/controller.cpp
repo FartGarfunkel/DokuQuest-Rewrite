@@ -925,6 +925,10 @@ bool interactable(BlockId id) {
 
 void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
   useFromOff = fromOff;
+  // the use held down after it was spent on a creature or a cart: nothing more till it's let go (held, a chain used on a
+  // cart went on trying to hang the chain on the rail under it: "There's no room for it there")
+  if (!repeat) usedOnEntity = false;
+  else if (usedOnEntity) return;
   // a free rope (sim/rope_swing.h): use lets go of the one you hang on, flying on as you swung; with an empty hand by
   // one, you take hold of it
   if (p.ropeHold) { if (!repeat) ropeLetGo(p); return; }
@@ -1196,7 +1200,7 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
     if (held.id == "glass_bottle" || held.id == "ender_eye" || held.id == "lead" || held.id == "quiver" || held.id == "golden_quiver") aimed = true;
     if (!aimed && held.id != "firestarter" && putDown(downHit, held)) return;
   }
-  if (!fromOff && !repeat && te) for (auto& h : hooks().useEntity) if (h(*this, *te, held.empty() ? nullptr : &held, def)) return;
+  if (!fromOff && !repeat && te) for (auto& h : hooks().useEntity) if (h(*this, *te, held.empty() ? nullptr : &held, def)) { usedOnEntity = true; return; }
   // Carrying: sneak + use with an empty hand picks up containers, stations and animals
   if (!fromOff && !repeat && p.sneaking && held.empty()) {
     if (te && te->hp > 0 && liftInArms(*this, *te)) return;   // a creature (sim/mob_carry.h)
