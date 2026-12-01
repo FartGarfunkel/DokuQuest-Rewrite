@@ -6,6 +6,7 @@
 #include "gen/dimgens.h"
 #include "gen/ship_realm.h"
 #include "core/registry.h"
+#include "common/fs.h"
 #include "core/itemstack.h"
 #include <map>
 #include <tuple>
@@ -78,6 +79,10 @@ const ShipPlan& plan() {
     set(-3, SHIP_DECK_Y, 8, B("cauldron")); set(3, SHIP_DECK_Y, 8, B("blast_furnace"), 3);
     // the thrusters out behind
     for (int x : {-2, 0, 2}) { set(x, SHIP_DECK_Y, 11, rust); set(x, SHIP_DECK_Y + 1, 11, copper); }
+    // the burnt-out panels: where each system failed (data/space/repairs.json; sim/ship.cpp mends them)
+    if (auto rj = readJson(dataDir() / "space" / "repairs.json")) if (rj->contains("repairs") && (*rj)["repairs"].is_array())
+      for (const json& r : (*rj)["repairs"]) if (r.contains("spot") && r["spot"].is_array() && r["spot"].size() == 3)
+        set(r["spot"][0].get<int>(), r["spot"][1].get<int>(), r["spot"][2].get<int>(), B("ship_fault"));
     // the locker: what's left aboard
     {
       json items = json::array(); for (int i = 0; i < 27; i++) items.push_back(nullptr);

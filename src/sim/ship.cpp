@@ -10,9 +10,14 @@
 #include "sim/combat.h"
 #include "sim/world_spawn.h"
 #include "gen/ship_realm.h"
+#include "gen/generator.h"
 #include "core/registry.h"
 #include "world/world.h"
+#include "world/land.h"
 #include "world/dims.h"
+#include "sim/crafting.h"
+#include "common/fs.h"
+#include "common/noise.h"
 
 namespace dq {
 
@@ -32,15 +37,213 @@ bool shipLoaded(Level& lv) {
   return true;
 }
 
+// ---- the repairs (data/space/repairs.json): in order, each a burnt-out panel aboard, a salvaged part and materials ----
+struct Repair { int n = 0; std::string key, name, part, fixed, unlocks; ivec3 spot{0}; int site = 0; bool locked = false; std::vector<std::pair<std::string, int>> needs; };
+const std::vector<Repair>& repairs() {
+  static const std::vector<Repair> R = [] {
+    std::vector<Repair> v;
+    auto rj = readJson(dataDir() / "space" / "repairs.json");
+    if (!rj || !rj->contains("repairs")) { DQ_WARN("space: data/space/repairs.json missing"); return v; }
+    for (const json& r : (*rj)["repairs"]) {
+      Repair x; x.n = r.value("n", 0); x.key = r.value("key", std::string()); x.name = r.value("name", std::string());
+      x.part = r.value("part", std::string()); x.fixed = r.value("fixed", std::string()); x.unlocks = r.value("unlocks", std::string());
+      x.site = r.value("site", 0); x.locked = r.value("locked", false);
+      if (r.contains("spot") && r["spot"].is_array() && r["spot"].size() == 3) x.spot = ivec3(r["spot"][0].get<int>(), r["spot"][1].get<int>(), r["spot"][2].get<int>());
+      if (r.contains("needs") && r["needs"].is_object()) for (auto& [k, c] : r["needs"].items()) x.needs.push_back({k, c.get<int>()});
+      v.push_back(x);
+    }
+    return v;
+  }();
+  return R;
+}
+std::string itemLabel(const std::string& k) { const ItemDef* d = reg().item(k); return d ? d->name : k; }
+std::string compassWord(float dx, float dz) {   // (x east, z south)
+  static const char* N[8] = {"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"};
+  const float a = std::atan2(dx, -dz);   // 0 north, clockwise
+  return N[((int)std::lround(a / (PI / 4)) % 8 + 8) % 8];
+}
+
 // the ship's own state, shared by its crew (the world's): power on or not
 json& shipRec(Level& lv) { json& d = lv.info.data["ship"]; if (!d.is_object()) d = json::object(); return d; }
 bool shipPower(Level& lv) { return shipRec(lv).value("power", false); }
+int shipLevel(Level& lv) { return shipRec(lv).value("level", 0); }   // repairs done (after the breaker)
+const Repair* nextRepair(Level& lv) { const auto& R = repairs(); const int l = shipLevel(lv); return l < (int)R.size() ? &R[l] : nullptr; }
+
+// ---- the debris sites: where the ship's lost parts came down, round where you first beamed down ----
+// shipRec "sites": [{n, x, z, placed, found}]; made once the world's start is known, each built when its land is loaded
+void makeSites(Level& lv) {
+  json& rec = shipRec(lv);
+  if (rec.contains("sites") || lv.info.spawn.y < 0) return;
+  json sites = json::array();
+  static const float RING[6][2] = {{180, 520}, {260, 600}, {1000, 1700}, {1200, 2000}, {2000, 3000}, {2400, 3600}};
+  const DimGenerator* g = lv.gen ? lv.gen->forDim(DIM_OVERWORLD) : nullptr;
+  for (int n = 1; n <= 6; n++) {
+    // somewhere in its ring, on dry land (the land's plan: no water over it), a dozen tries
+    int bx = 0, bz = 0;
+    for (int t = 0; t < 12; t++) {
+      const u32 h = hash32((i32)(lv.info.seed & 0x7fffffff), n, 911 + t, 3);
+      const float ang = (h % 10000) / 10000.f * TAU, d = RING[n - 1][0] + ((h >> 14) % 1000) / 1000.f * (RING[n - 1][1] - RING[n - 1][0]);
+      bx = (int)std::lround(lv.info.spawn.x + std::sin(ang) * d); bz = (int)std::lround(lv.info.spawn.z - std::cos(ang) * d);
+      if (!g) break;
+      ColumnSample cs; g->sample(bx, bz, cs);
+      if (cs.water < 0 && cs.height > 0) break;
+    }
+    sites.push_back({{"n", n}, {"x", bx}, {"z", bz}, {"placed", false}, {"found", false}});
+  }
+  rec["sites"] = sites;
+}
+json* siteOf(Level& lv, int n) {
+  json& rec = shipRec(lv);
+  if (!rec.contains("sites")) return nullptr;
+  for (json& s : rec["sites"]) if (s.value("n", 0) == n) return &s;
+  return nullptr;
+}
+// "the wreck 540 blocks north-east of the landing site"
+std::string siteHint(Level& lv, int n) {
+  json* s = siteOf(lv, n);
+  if (!s) return "";
+  const float dx = s->value("x", 0) - lv.info.spawn.x, dz = s->value("z", 0) - lv.info.spawn.z;
+  return "the wreck " + std::to_string((int)std::lround(std::hypot(dx, dz) / 10) * 10) + " blocks " + compassWord(dx, dz) + " of where you first came down";
+}
+
+// the first ground going down a column (a block that's solid, or land): the y over it; a lake's water is gone through to
+// its bed (a wreck half sunk in a lake). -1: nothing
+int groundOver(World& w, int x, int z, int from) {
+  const Registry& R = reg();
+  for (int y = from; y > dimBase(DIM_OVERWORLD) + 1; y--) {
+    const BlockId b = w.getBlock(x, y, z);
+    if ((R.tSolid[b] && !R.block(b).has("isLeaves") && !R.block(b).has("log")) || landInside(w.getDens(x, y, z))) return y + 1;
+  }
+  return -1;
+}
+
+// a piece of the ship down in the land: a scorched crater, torn plating and a salvage crate with the part in it
+void buildSite(Level& lv, json& site) {
+  World& w = lv.world(REALM_MAIN);
+  const int n = site.value("n", 0), x = site.value("x", 0), z = site.value("z", 0);
+  const int top = groundOver(w, x, z, dimBase(DIM_OVERWORLD) + 250);
+  if (top < 0) return;
+  const Registry& R = reg();
+  const BlockId scorch = R.blockId("coal_block"), ash = R.blockId("black_concrete_powder"), plate = R.blockId("gray_concrete"), rust = R.blockId("oxidized_copper"),
+                bars = R.blockId("iron_bars"), ember = R.blockId("magma_block"), gravel = R.blockId("gravel");
+  const int r = 5 + (int)(hash32(x, z, n, 5) % 4);
+  // the trees round it flattened and burnt away: a clearing, the wreck open to the sky (its smoke seen over the woods)
+  // (everything over the ground: trunks, crowns, the snow that lay on them, plants; the ground itself left)
+  for (int dz = -r - 3; dz <= r + 3; dz++) for (int dx = -r - 3; dx <= r + 3; dx++) {
+    if (std::hypot((float)dx, (float)dz) > r + 3.5f) continue;
+    // the ground here: the first solid that isn't a tree (or land) from a little over the crater's own level down (snow
+    // lying up on a crown is no ground); everything over it, to the treetops, swept away
+    int g = top - 4;
+    for (int y = top + 6; y >= top - 4; y--) {
+      const BlockId b = w.getBlock(x + dx, y, z + dz);
+      const BlockDef& bd = R.block(b);
+      const bool tree = bd.has("isLeaves") || bd.has("log") || bd.key.find("_log") != std::string::npos || bd.key.find("leaves") != std::string::npos;
+      if (landInside(w.getDens(x + dx, y, z + dz)) || (!tree && R.tSolid[b] && R.block(w.getBlock(x + dx, y - 1, z + dz)).key.find("leaves") == std::string::npos && !R.block(w.getBlock(x + dx, y - 1, z + dz)).has("isLeaves"))) { g = y + 1; break; }
+    }
+    for (int y = top + 30; y >= g; y--) if (w.getBlock(x + dx, y, z + dz) != AIR) w.setBlock(x + dx, y, z + dz, AIR);
+  }
+  for (int dz = -r; dz <= r; dz++) for (int dx = -r; dx <= r; dx++) {
+    const float d = std::hypot((float)dx, (float)dz);
+    if (d > r + 0.5f) continue;
+    const int depth = (int)std::lround(std::max(0.f, (r - d) * 0.6f));
+    const int gx = x + dx, gz = z + dz;
+    for (int y = top - depth; y <= top + 3; y++) w.setBlock(gx, y, gz, AIR);   // the bowl it dug
+    const u32 hh = hash32(gx, gz, n, 7);
+    // (embers glowing round the middle, not under the crate: reaching it they'd burn you)
+    const BlockId floor = d < 0.5f ? scorch : d < 2.3f && hh % 2 == 0 ? ember : hh % 5 == 0 ? gravel : hh % 3 == 0 ? ash : scorch;
+    w.setBlock(gx, top - depth - 1, gz, floor);
+  }
+  // torn plating thrown about it, and the salvage crate in the middle
+  for (int k = 0; k < 9; k++) {
+    const u32 hh = hash32(x, z, n, 100 + k);
+    const float a = (hh % 1000) / 1000.f * TAU, d = 1.5f + ((hh >> 10) % 100) / 100.f * (r - 1);
+    const int gx = x + (int)std::lround(std::cos(a) * d), gz = z + (int)std::lround(std::sin(a) * d);
+    const int gy = groundOver(w, gx, gz, top + 4);
+    if (gy < 0) continue;
+    w.setBlock(gx, gy, gz, k % 3 == 0 ? rust : k % 4 == 1 ? bars : plate);
+    if (k % 2 == 0) w.setBlock(gx, gy + 1, gz, plate);
+  }
+  const int cy = groundOver(w, x, z, top + 2);
+  if (cy >= 0) {
+    w.setBlock(x, cy, z, R.blockId("chest"), 0);
+    json items = json::array(); for (int i = 0; i < 27; i++) items.push_back(nullptr);
+    int k = 0;
+    for (const Repair& rp : repairs()) if (rp.site == n && !rp.part.empty() && R.item(rp.part)) items[k++] = ItemStack(rp.part, 1).toJson();
+    if (R.item("ship_scrap")) items[k++] = ItemStack("ship_scrap", 4 + (int)(hash32(x, z, n, 9) % 6)).toJson();
+    if (R.item("written_book")) {
+      static const char* LOG[6] = {
+        "Log, day 212. The drive coils ran hot through the asteroid field. We lost the couplings first; the housing tore off the engine room wall and went out through the hull.",
+        "Log, day 212. Emergency beam. The focus lens cracked in its mount and the teleporter lost its range. I set it to throw the lens clear so the next of us could find it.",
+        "Log, day 213. The stern breached. The pressure seal blew out with half the plating. Whoever reads this: patch her before you trust her with air.",
+        "Log, day 213. The cargo coil went with the hold. It was the last of the gold in her.",
+        "Log, day 214. The drive core is gone, down somewhere below the cloud. Without it she won't answer the stick.",
+        "Log, day 214. The tank is holed and the valve with it. If you find this, she can fly again. Fill her deep: the fuel lies low in this world."};
+      ItemStack book("written_book", 1);
+      book.tag = {{"title", "Ship's Log, part " + std::to_string(n)}, {"author", "The ship's last log"}, {"pages", json::array({LOG[(n - 1) % 6]})}};
+      items[k++] = book.toJson();
+    }
+    w.setBlockEntity(x, cy, z, json{{"type", "chest"}, {"items", items}});
+  }
+  site["placed"] = true; site["y"] = top;
+}
 
 void writeStatus(Level& lv) {
   World& w = lv.world(REALM_SHIP);
   const int b = dimBase(DIM_OVERWORLD);
   const char* L[4]; shipStatusLines(shipPower(lv), L);
-  w.setBlockEntity(SHIP_STATUS[0], b + SHIP_STATUS[1], SHIP_STATUS[2], json{{"type", "sign"}, {"lines", {L[0], L[1], L[2], L[3]}}});
+  // (once the power's on: the next repair, and how many are done)
+  std::string l1 = L[1], l2 = L[2], l3 = L[3];
+  if (shipPower(lv)) {
+    const int lvl = shipLevel(lv);
+    if (lvl >= 1) l1 = "POWER: FULL";
+    if (const Repair* r = nextRepair(lv)) { l2 = "NEXT: " + r->name; l3 = "REPAIRS: " + std::to_string(lvl) + "/" + std::to_string(repairs().size()); }
+    else { l2 = "ALL SYSTEMS"; l3 = "READY"; }
+    if (l2.size() > 16) l2 = l2.substr(0, 16);
+  }
+  w.setBlockEntity(SHIP_STATUS[0], b + SHIP_STATUS[1], SHIP_STATUS[2], json{{"type", "sign"}, {"lines", {L[0], l1, l2, l3}}});
+}
+
+// a repair done: the panel becomes working kit, what it brings back comes back
+void finishRepair(Level& lv, Player& p, const Repair& r) {
+  World& w = lv.world(REALM_SHIP);
+  const int b = dimBase(DIM_OVERWORLD);
+  const vec3 at = vec3(r.spot.x + 0.5f, b + r.spot.y + 0.5f, r.spot.z + 0.5f);
+  const BlockId fixed = reg().blockId(r.fixed);
+  w.setBlock(r.spot.x, b + r.spot.y, r.spot.z, fixed ? fixed : reg().blockId("iron_block"));
+  shipRec(lv)["level"] = r.n;
+  if (r.key == "couplings") {   // full power: the last lamps
+    const BlockId lit = reg().blockId("sea_lantern");
+    for (int i = 2; i < 4; i++) w.setBlock(SHIP_LAMPS[i][0], b + SHIP_DECK_Y + 4, SHIP_LAMPS[i][1], lit);
+  }
+  writeStatus(lv);
+  lv.fx->particles("white", at, 30); lv.fx->particles("crit", at, 20);
+  lv.fx->sound("portal", at, 24, 0.6f, 1.8f); lv.fx->sound("anvil_use", at, 16, 0.6f, 1.2f);
+  lv.fx->message(p.id, "Repaired: " + r.name + ". " + r.unlocks, "rare");
+  if (const Repair* nx = nextRepair(lv)) {
+    if (nx->locked) lv.fx->message(p.id, "Next: " + nx->name + ". What it needs isn't to be had on this world yet.");
+    else lv.fx->message(p.id, "Next: " + nx->name + ". The debris scanner puts its part at " + siteHint(lv, nx->site) + ".");
+  }
+}
+
+// using a burnt-out panel: the next repair if it's this one and you have what it takes
+void fitRepair(Level& lv, Player& p, ivec3 hit) {
+  const int b = dimBase(DIM_OVERWORLD);
+  const Repair* r = nullptr;
+  for (const Repair& x : repairs()) if (x.spot + ivec3(0, b, 0) == hit) r = &x;
+  if (!r) { lv.fx->message(p.id, "Burnt out"); return; }
+  if (!shipPower(lv)) { lv.fx->message(p.id, "Dead: there's no power. Throw the main breaker in the engine room first."); return; }
+  const Repair* nx = nextRepair(lv);
+  if (!nx || r->n < nx->n) { lv.fx->message(p.id, "Mended already"); return; }
+  if (r->n > nx->n) { lv.fx->message(p.id, "This waits on the " + nx->name + ": that comes first"); return; }
+  if (r->locked) { lv.fx->message(p.id, r->name + ": what it needs isn't to be had on this world yet"); return; }
+  Bags bags{&p.inv, nullptr};
+  std::string missing;
+  if (!r->part.empty() && bags.count(r->part) < 1) missing += itemLabel(r->part) + " (from " + siteHint(lv, r->site) + ")";
+  for (auto& [k, c] : r->needs) { const int have = bags.count(k); if (have < c) missing += std::string(missing.empty() ? "" : ", ") + std::to_string(c - have) + " " + itemLabel(k); }
+  if (!missing.empty()) { lv.fx->message(p.id, r->name + " still needs: " + missing); return; }
+  if (!r->part.empty()) bags.remove(r->part, 1);
+  for (auto& [k, c] : r->needs) bags.remove(k, c);
+  finishRepair(lv, p, *r);
 }
 
 // the main breaker thrown: the first lamps come up white, the red emergency lights go out, the status board says so
@@ -56,6 +259,8 @@ void powerOn(Level& lv, Player& p) {
   lv.fx->particles("crit", at, 16); lv.fx->sound("click", at, 16, 1, 0.7f); lv.fx->sound("portal", at, 24, 0.4f, 2.f);
   lv.fx->message(p.id, "The main breaker thunks over. The lights come up, the screens wake: the ship has power again.", "rare");
   lv.fx->message(p.id, "Two of its lights are still out: the power couplings burnt through. The drive is dead and the tank empty.");
+  makeSites(lv);
+  if (const Repair* nx = nextRepair(lv)) lv.fx->message(p.id, "The debris scanner puts the " + itemLabel(nx->part) + " at " + siteHint(lv, nx->site) + ".");
 }
 
 // the shimmer of a beam where you stand and where you arrive
@@ -97,8 +302,41 @@ void beamDown(Level& lv, Player& p) {
 
 struct ShipSystem : LevelSystem {
   const char* name() const override { return "ship"; }
+  double siteT = 0, sparkT = 0;
+  void sites(Level& lv) {
+    makeSites(lv);
+    json& rec = shipRec(lv);
+    if (!rec.contains("sites")) return;
+    World& w = lv.world(REALM_MAIN);
+    for (json& st : rec["sites"]) {
+      const int x = st.value("x", 0), z = st.value("z", 0);
+      if (!st.value("placed", false)) { if (w.isLoaded(x, dimBase(DIM_OVERWORLD) + 64, z) && w.isLoaded(x + 9, dimBase(DIM_OVERWORLD) + 64, z + 9) && w.isLoaded(x - 9, dimBase(DIM_OVERWORLD) + 64, z - 9)) buildSite(lv, st); continue; }
+      if (st.value("found", false)) continue;
+      const vec3 at(x + 0.5f, (float)st.value("y", 0) + 1.f, z + 0.5f);
+      for (auto& e : lv.entities()) {
+        if (!e || e->removed || !e->isPlayer() || e->realm != REALM_MAIN) continue;
+        const float d = glm::distance(vec2(e->pos.x, e->pos.z), vec2(at.x, at.z));
+        if (d < 10) { st["found"] = true; lv.fx->message(e->id, "A piece of your ship, down in a scorched crater. The salvage crate is still whole.", "rare"); break; }
+        if (d < 220) { for (int k = 0; k < 3; k++) lv.fx->particles("campfire_smoke", at + vec3(0, 1.5f + k * 2.5f, 0), 2); }   // (smoke rising till it's found)
+      }
+    }
+  }
+  void sparks(Level& lv) {   // the burnt-out panels spark now and then while someone's aboard to see
+    bool aboard = false;
+    for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) aboard = true;
+    if (!aboard) return;
+    World& w = lv.world(REALM_SHIP);
+    const int b = dimBase(DIM_OVERWORLD);
+    for (const Repair& r : repairs()) {
+      if (!reg().block(w.getBlock(r.spot.x, b + r.spot.y, r.spot.z)).has("shipFault")) continue;
+      if (hash32(r.spot.x, r.spot.z, (i32)(lv.info.time * 3), 17) % 3) continue;
+      lv.fx->particles("crit", vec3(r.spot.x + 0.5f, b + r.spot.y + 0.5f, r.spot.z + 0.5f), 4);
+    }
+  }
   void tick(Level& lv, double dt) override {
     if (lv.isRemote() || !shipWorld(lv)) return;
+    if ((siteT -= dt) <= 0) { siteT = 0.5; sites(lv); }
+    if ((sparkT -= dt) <= 0) { sparkT = 0.7; sparks(lv); }
     for (auto& e : lv.entities()) {
       if (!e || e->removed || !e->isPlayer()) continue;
       Player& p = *static_cast<Player*>(e.get());
@@ -156,6 +394,13 @@ void startCharge(Level& lv, Player& p, const char* dir) {
 
 bool shipUse(UseCtx& u) {
   Level& lv = u.lv; Player& p = u.p;
+  // a burnt-out panel: a repair fitted
+  if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("shipFault")) {
+    if (lv.isRemote()) return true;
+    if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "It isn't part of your ship"); return true; }
+    fitRepair(lv, p, u.hit);
+    return true;
+  }
   // the breaker panel: the ship's power back
   if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("breakerPanel")) {
     if (lv.isRemote()) return true;

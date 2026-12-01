@@ -5,6 +5,23 @@ Release notes for the C++ versions of DokuQuest, newest first. The release workf
 GitHub release notes. Keep it in step with `assets/news/news.dqn` (the launcher's news). Patch notes never
 mention Herobrine and every entry ends with "Removed Herobrine."
 
+## Unreleased (draft for the owner: not released until it has been played)
+
+**The sky, as it really turns:**
+- The sun's path follows the year: it rides higher and the days run longer in summer, lower and shorter in winter. Night falls when the sun is really down.
+- The moon goes round on its own tilted orbit, full every eight days or so, its crescent lit from where the sun is. Now and then it crosses the sun by day (an eclipse), or goes a dull red in the world's shadow.
+- Four other planets go round the sun and wander against the stars at night. The stars turn round the pole.
+- /time day <n> moves the world to a day.
+
+**Your ship (new worlds):**
+- A new world begins aboard your ship, broken down in orbit, the world below filling the window. (On the create-world screen, Start: Aboard your ship, or On the ground as before.)
+- You wake in the dark, on emergency power. Throw the main breaker in the engine room and the lights come back. The status board on the bridge shows what's working and what isn't.
+- Stand on the teleporter pad and use it: it charges, and beams you down. The ship's beacon, in your hand from the start, beams you back up.
+- Pieces of the ship came down round where you first land: scorched craters in clearings, smoke rising from them till they're found. Each salvage crate holds one of the ship's lost parts, some scrap and a page of the ship's log.
+- Fit a part, with the materials it needs, to its burnt-out panel aboard, and that system comes back. The power couplings bring every light back. The status board shows the next repair, and the scanner points to its part.
+
+- Removed Herobrine.
+
 ## 1.0.0-alpha.42 (December 2026)
 
 **Skills, talents, gear and magic, re-paced:**

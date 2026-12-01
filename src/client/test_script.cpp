@@ -383,11 +383,38 @@ void runStep(App& a, const json& st) {
     s->world().setBlock(b.x, b.y, b.z, id, (u8)st.value("meta", 0));
     if (st.contains("carve")) s->world().setCarve(b.x, b.y, b.z, (u8)st.value("carve", 0));   // octants cut away (bit (x<<2)|(y<<1)|z)
     if (st.contains("place")) s->world().setPlaceRec(b.x, b.y, b.z, placeRecFromJson(st["place"]));   // where it sits: [dx, dy, dz, yaw, tiltX, tiltZ] (world/placement.h)
+  } else if (op == "tpsite" && p && s) {   // tpsite{n, off}: to the ship's debris site n (sim/ship.cpp), "off" blocks south of it
+    const json& rec = s->level->info.data.contains("ship") ? s->level->info.data["ship"] : json();
+    if (rec.is_object() && rec.contains("sites")) for (const json& site : rec["sites"]) if (site.value("n", 0) == st.value("n", 1)) {
+      p->realm = REALM_MAIN; const float off = st.value("off", 6.f);
+      const float y = site.contains("y") ? (float)site.value("y", 0) + st.value("up", 8.f) : (float)(dimBase(DIM_OVERWORLD) + 200);   // (built: just over it)
+      p->pos = vec3(site.value("x", 0) + 0.5f, y, site.value("z", 0) + 0.5f + off); p->vel = vec3(0); p->hasFallStart = false;
+      DQ_LOG("test: tpsite %d at %d %d", site.value("n", 1), site.value("x", 0), site.value("z", 0));
+      return;
+    }
+    result(false, "tpsite: no such site (the ship's power on yet?)");
+  } else if (op == "tpship" && p) {   // aboard your ship, by its pad
+    p->realm = REALM_SHIP; p->pos = vec3(0.5f, (float)(dimBase(DIM_OVERWORLD) + 128), 1.5f); p->vel = vec3(0); p->hasFallStart = false;
   } else if (op == "rule" && s) {   // rule{key, value}: set a world rule (shipStart, realSky...) on the open world
     if (!s->level->info.rules.is_object()) s->level->info.rules = json::object();
     s->level->info.rules[st.value("key", std::string())] = st.contains("value") ? st["value"] : json(true);
   } else if (op == "expect") {
     if (st.contains("realm") && p) result(p->realm == st.value("realm", 0), "in realm " + std::to_string(st.value("realm", 0)) + " (in " + std::to_string(p->realm) + ")");
+    if (st.contains("shipLevel") && s) {   // the ship's repairs done (sim/ship.cpp)
+      const int lvl = s->level->info.data.contains("ship") ? s->level->info.data["ship"].value("level", 0) : 0;
+      result(lvl == st.value("shipLevel", 0), "ship's repairs " + std::to_string(st.value("shipLevel", 0)) + " (has " + std::to_string(lvl) + ")");
+    }
+    if (st.contains("siteChest") && s && p) {   // a salvage crate at debris site n, holding its part
+      const json& rec = s->level->info.data.contains("ship") ? s->level->info.data["ship"] : json();
+      bool ok = false; std::string what = "no site";
+      if (rec.is_object() && rec.contains("sites")) for (const json& site : rec["sites"]) if (site.value("n", 0) == st.value("siteChest", 1)) {
+        what = site.value("placed", false) ? "placed" : "not placed";
+        World& w = s->level->world(REALM_MAIN);
+        for (int y = dimBase(DIM_OVERWORLD); y < dimBase(DIM_OVERWORLD) + 256 && !ok; y++) if (json* e = w.blockEntity(site.value("x", 0), y, site.value("z", 0)))
+          if (e->contains("items")) for (auto& it : (*e)["items"]) if (it.is_object() && reg().item(it.value("id", std::string())) && reg().item(it.value("id", std::string()))->has("shipPart")) { ok = true; what = "a crate with " + it.value("id", std::string()); }
+      }
+      result(ok, "debris site " + std::to_string(st.value("siteChest", 1)) + ": " + what);
+    }
     if (st.contains("screen")) {
       std::string want = st["screen"].is_null() ? "(none)" : st["screen"].get<std::string>();
       std::string top = a.topScreen() ? a.topScreen()->id() : "(none)";
