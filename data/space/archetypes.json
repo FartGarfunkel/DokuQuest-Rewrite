@@ -1,0 +1,1504 @@
+{
+ "_doc": "Archetypes the worlds of other stars are made from (gen/space_systems.cpp): each a world card (as data/space/bodies.json) where {range:[a,b]} is a number picked between, {rangeInt:[a,b]} a whole one, {pick:[...]} one of the list. rings: the rings of stars it turns up in (1 near, 3 far); weight: how often. Far-ring worlds also carry nebulite.",
+ "archetypes": {
+  "barren": {
+   "rings": [
+    1,
+    2,
+    3
+   ],
+   "weight": 4,
+   "kind": {
+    "pick": [
+     "airless grey rock",
+     "airless cratered rock",
+     "dead stony world"
+    ]
+   },
+   "air": "none",
+   "gravity": {
+    "range": [
+     0.12,
+     0.4
+    ]
+   },
+   "temp": {
+    "day": {
+     "range": [
+      50,
+      130
+     ]
+    },
+    "night": {
+     "range": [
+      -170,
+      -80
+     ]
+    },
+    "deep": {
+     "range": [
+      -40,
+      -10
+     ]
+    }
+   },
+   "rad": {
+    "rangeInt": [
+     0,
+     2
+    ]
+   },
+   "dayDays": {
+    "range": [
+     0.5,
+     6
+    ]
+   },
+   "sky": {
+    "kind": "space",
+    "dust": {
+     "pick": [
+      [
+       0.55,
+       0.55,
+       0.55
+      ],
+      [
+       0.6,
+       0.52,
+       0.42
+      ],
+      [
+       0.45,
+       0.48,
+       0.55
+      ]
+     ]
+    }
+   },
+   "orbitGlobe": 1,
+   "notes": "Airless and cratered. Frost fuel in the dark crater floors and deep down; moonsilver in the rock.",
+   "land": {
+    "base": {
+     "range": [
+      140,
+      160
+     ]
+    },
+    "amp": {
+     "range": [
+      6,
+      16
+     ]
+    },
+    "scale": {
+     "range": [
+      220,
+      320
+     ]
+    },
+    "detail": [
+     3,
+     36
+    ],
+    "craters": {
+     "cell": 112,
+     "count": 2,
+     "rMin": 6,
+     "rMax": {
+      "range": [
+       22,
+       36
+      ]
+     },
+     "depth": 0.45,
+     "rim": 0.2
+    },
+    "surface": {
+     "pick": [
+      [
+       [
+        "regolith",
+        3
+       ]
+      ],
+      [
+       [
+        "gravel",
+        2
+       ]
+      ],
+      [
+       [
+        "regolith",
+        2
+       ]
+      ]
+     ]
+    },
+    "rock": {
+     "pick": [
+      [
+       [
+        "tuff",
+        28
+       ],
+       [
+        "basalt",
+        60
+       ],
+       [
+        "dacite",
+        999
+       ]
+      ],
+      [
+       [
+        "andesite",
+        30
+       ],
+       [
+        "basalt",
+        999
+       ]
+      ],
+      [
+       [
+        "stone",
+        40
+       ],
+       [
+        "slate",
+        999
+       ]
+      ]
+     ]
+    },
+    "craterIce": {
+     "block": "packed_ice",
+     "depth": 0.7
+    },
+    "caves": {
+     "scale": 34,
+     "threshold": 0.66,
+     "from": 6,
+     "under": 10
+    },
+    "ores": [
+     {
+      "block": "iron_ore",
+      "from": 100,
+      "to": 152,
+      "per": 6,
+      "size": 6
+     },
+     {
+      "block": "moonsilver_ore",
+      "from": 8,
+      "to": 110,
+      "per": {
+       "range": [
+        3,
+        6
+       ]
+      },
+      "size": 5
+     },
+     {
+      "block": "frost_fuel",
+      "from": 5,
+      "to": 40,
+      "per": 3,
+      "size": 6
+     },
+     {
+      "block": "frost_fuel",
+      "craterFloor": true,
+      "per": 1,
+      "size": 2
+     },
+     {
+      "block": "mithril_ore",
+      "from": 60,
+      "to": 120,
+      "per": 0.6,
+      "size": 3
+     }
+    ]
+   },
+   "life": [
+    {
+     "type": "regolith_mite",
+     "where": "cave",
+     "weight": 6,
+     "group": [
+      2,
+      4
+     ]
+    },
+    {
+     "type": "crystal_wisp",
+     "where": "cave",
+     "weight": 2,
+     "group": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "dust": {
+   "rings": [
+    1,
+    2,
+    3
+   ],
+   "weight": 4,
+   "kind": {
+    "pick": [
+     "cold dust world",
+     "red desert world",
+     "ochre dust world"
+    ]
+   },
+   "air": "thin",
+   "gravity": {
+    "range": [
+     0.35,
+     0.7
+    ]
+   },
+   "temp": {
+    "day": {
+     "range": [
+      5,
+      30
+     ]
+    },
+    "night": {
+     "range": [
+      -90,
+      -50
+     ]
+    },
+    "deep": {
+     "range": [
+      -40,
+      -15
+     ]
+    },
+    "caps": {
+     "range": [
+      -110,
+      -80
+     ]
+    }
+   },
+   "rad": {
+    "rangeInt": [
+     1,
+     2
+    ]
+   },
+   "dayDays": {
+    "range": [
+     0.8,
+     1.6
+    ]
+   },
+   "sky": {
+    "kind": "thin",
+    "haze": {
+     "pick": [
+      [
+       0.78,
+       0.52,
+       0.38
+      ],
+      [
+       0.8,
+       0.66,
+       0.42
+      ],
+      [
+       0.62,
+       0.5,
+       0.66
+      ]
+     ]
+    },
+    "night": [
+     0.06,
+     0.03,
+     0.03
+    ]
+   },
+   "orbitGlobe": 2,
+   "notes": "Thin air: a helmet's tank lasts longer. Heliotite in the crust; crude frozen in the polar ice.",
+   "land": {
+    "base": {
+     "range": [
+      140,
+      160
+     ]
+    },
+    "amp": {
+     "range": [
+      14,
+      26
+     ]
+    },
+    "scale": {
+     "range": [
+      360,
+      480
+     ]
+    },
+    "detail": [
+     4,
+     48
+    ],
+    "canyons": {
+     "scale": {
+      "range": [
+       420,
+       620
+      ]
+     },
+     "width": 0.07,
+     "depth": {
+      "range": [
+       30,
+       50
+      ]
+     }
+    },
+    "caps": {
+     "from": 2048,
+     "top": "snow_block",
+     "under": "packed_ice",
+     "depth": 12,
+     "crude": 0.06
+    },
+    "surface": {
+     "pick": [
+      [
+       [
+        "red_sand",
+        3
+       ],
+       [
+        "red_sandstone",
+        4
+       ]
+      ],
+      [
+       [
+        "sand",
+        3
+       ],
+       [
+        "sandstone",
+        4
+       ]
+      ],
+      [
+       [
+        "red_sand",
+        2
+       ],
+       [
+        "terracotta",
+        5
+       ]
+      ]
+     ]
+    },
+    "rock": [
+     [
+      "terracotta",
+      14
+     ],
+     [
+      "granite",
+      30
+     ],
+     [
+      "andesite",
+      40
+     ],
+     [
+      "rhyolite",
+      999
+     ]
+    ],
+    "patches": [
+     {
+      "block": "gravel",
+      "scale": 160,
+      "min": 0.62
+     }
+    ],
+    "caves": {
+     "scale": 36,
+     "threshold": 0.68,
+     "from": 8,
+     "under": 12
+    },
+    "ores": [
+     {
+      "block": "copper_ore",
+      "from": 90,
+      "to": 170,
+      "per": 8,
+      "size": 7
+     },
+     {
+      "block": "heliotite_ore",
+      "from": 60,
+      "to": 130,
+      "per": {
+       "range": [
+        2,
+        4
+       ]
+      },
+      "size": 5
+     },
+     {
+      "block": "gold_ore",
+      "from": 8,
+      "to": 60,
+      "per": 2,
+      "size": 5
+     },
+     {
+      "block": "crude_shale",
+      "from": 8,
+      "to": 48,
+      "per": 2,
+      "size": 6
+     }
+    ]
+   },
+   "life": [
+    {
+     "type": "salt_hopper",
+     "where": "surface",
+     "weight": 4,
+     "group": [
+      1,
+      3
+     ],
+     "day": true
+    },
+    {
+     "type": "dust_devil",
+     "where": "surface",
+     "weight": 2,
+     "group": [
+      1,
+      1
+     ],
+     "day": true
+    },
+    {
+     "type": "rust_crawler",
+     "where": "surface",
+     "weight": 5,
+     "group": [
+      1,
+      2
+     ],
+     "night": true
+    },
+    {
+     "type": "rust_crawler",
+     "where": "cave",
+     "weight": 3,
+     "group": [
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  "frost": {
+   "rings": [
+    1,
+    2,
+    3
+   ],
+   "weight": 3,
+   "kind": {
+    "pick": [
+     "frozen world",
+     "ice world",
+     "world of glaciers"
+    ]
+   },
+   "air": "thin",
+   "gravity": {
+    "range": [
+     0.6,
+     1.1
+    ]
+   },
+   "temp": {
+    "day": {
+     "range": [
+      -45,
+      -10
+     ]
+    },
+    "night": {
+     "range": [
+      -130,
+      -70
+     ]
+    },
+    "deep": {
+     "range": [
+      -30,
+      -5
+     ]
+    }
+   },
+   "rad": {
+    "rangeInt": [
+     0,
+     1
+    ]
+   },
+   "dayDays": {
+    "range": [
+     0.7,
+     2
+    ]
+   },
+   "sky": {
+    "kind": "thin",
+    "haze": {
+     "pick": [
+      [
+       0.62,
+       0.74,
+       0.86
+      ],
+      [
+       0.7,
+       0.8,
+       0.82
+      ],
+      [
+       0.56,
+       0.64,
+       0.8
+      ]
+     ]
+    },
+    "night": [
+     0.02,
+     0.03,
+     0.06
+    ]
+   },
+   "orbitGlobe": 0,
+   "notes": "Bitter cold: a heater module or a good suit. Frost fuel everywhere in the ice; diamonds deep.",
+   "land": {
+    "base": {
+     "range": [
+      146,
+      166
+     ]
+    },
+    "amp": {
+     "range": [
+      12,
+      24
+     ]
+    },
+    "scale": {
+     "range": [
+      300,
+      420
+     ]
+    },
+    "detail": [
+     4,
+     40
+    ],
+    "canyons": {
+     "scale": {
+      "range": [
+       500,
+       700
+      ]
+     },
+     "width": 0.05,
+     "depth": {
+      "range": [
+       20,
+       40
+      ]
+     }
+    },
+    "surface": {
+     "pick": [
+      [
+       [
+        "snow_block",
+        2
+       ],
+       [
+        "packed_ice",
+        6
+       ]
+      ],
+      [
+       [
+        "snow_block",
+        3
+       ],
+       [
+        "blue_ice",
+        3
+       ],
+       [
+        "packed_ice",
+        4
+       ]
+      ]
+     ]
+    },
+    "rock": [
+     [
+      "packed_ice",
+      10
+     ],
+     [
+      "stone",
+      40
+     ],
+     [
+      "slate",
+      999
+     ]
+    ],
+    "patches": [
+     {
+      "block": "blue_ice",
+      "scale": 200,
+      "min": 0.6
+     },
+     {
+      "block": "frozen_crude",
+      "scale": 140,
+      "min": 0.72
+     }
+    ],
+    "caves": {
+     "scale": 36,
+     "threshold": 0.67,
+     "from": 8,
+     "under": 10
+    },
+    "ores": [
+     {
+      "block": "frost_fuel",
+      "from": 40,
+      "to": 160,
+      "per": {
+       "range": [
+        5,
+        8
+       ]
+      },
+      "size": 6
+     },
+     {
+      "block": "diamond_ore",
+      "from": 6,
+      "to": 40,
+      "per": 1.2,
+      "size": 4
+     },
+     {
+      "block": "lapis_ore",
+      "from": 20,
+      "to": 90,
+      "per": 2,
+      "size": 5
+     },
+     {
+      "block": "iron_ore",
+      "from": 60,
+      "to": 150,
+      "per": 4,
+      "size": 6
+     }
+    ]
+   },
+   "life": [
+    {
+     "type": "frost_fuseling",
+     "where": "surface",
+     "weight": 3,
+     "group": [
+      1,
+      2
+     ],
+     "night": true
+    },
+    {
+     "type": "polar_bear",
+     "where": "surface",
+     "weight": 2,
+     "group": [
+      1,
+      1
+     ],
+     "day": true
+    },
+    {
+     "type": "snow_fox",
+     "where": "surface",
+     "weight": 3,
+     "group": [
+      1,
+      2
+     ],
+     "day": true
+    },
+    {
+     "type": "frost_golem",
+     "where": "cave",
+     "weight": 1,
+     "group": [
+      1,
+      1
+     ]
+    },
+    {
+     "type": "stray",
+     "where": "cave",
+     "weight": 3,
+     "group": [
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  "ember": {
+   "rings": [
+    2,
+    3
+   ],
+   "weight": 3,
+   "kind": {
+    "pick": [
+     "volcanic world",
+     "world of lava and ash",
+     "molten world"
+    ]
+   },
+   "air": {
+    "pick": [
+     "none",
+     "poison"
+    ]
+   },
+   "gravity": {
+    "range": [
+     0.5,
+     0.95
+    ]
+   },
+   "temp": {
+    "day": {
+     "range": [
+      50,
+      90
+     ]
+    },
+    "night": {
+     "range": [
+      15,
+      40
+     ]
+    },
+    "deep": {
+     "range": [
+      40,
+      70
+     ]
+    },
+    "lava": 250
+   },
+   "rad": {
+    "rangeInt": [
+     2,
+     3
+    ]
+   },
+   "dayDays": {
+    "range": [
+     0.8,
+     2
+    ]
+   },
+   "sky": {
+    "kind": "space",
+    "dust": {
+     "pick": [
+      [
+       0.35,
+       0.28,
+       0.2
+      ],
+      [
+       0.4,
+       0.22,
+       0.16
+      ]
+     ]
+    }
+   },
+   "orbitGlobe": 4,
+   "notes": "Lava lakes and gas pockets; fire opal by the lava. Hot, and the radiation is high.",
+   "land": {
+    "base": {
+     "range": [
+      142,
+      152
+     ]
+    },
+    "amp": {
+     "range": [
+      12,
+      20
+     ]
+    },
+    "scale": {
+     "range": [
+      260,
+      340
+     ]
+    },
+    "detail": [
+     4,
+     30
+    ],
+    "craters": {
+     "cell": 160,
+     "count": 1,
+     "rMin": 10,
+     "rMax": 26,
+     "depth": 0.6,
+     "rim": 0.3
+    },
+    "fluid": {
+     "block": "lava",
+     "level": {
+      "range": [
+       134,
+       140
+      ]
+     }
+    },
+    "surface": {
+     "pick": [
+      [
+       [
+        "blackstone",
+        2
+       ]
+      ],
+      [
+       [
+        "basalt",
+        2
+       ]
+      ],
+      [
+       [
+        "magma_block",
+        1
+       ],
+       [
+        "blackstone",
+        2
+       ]
+      ]
+     ]
+    },
+    "rock": [
+     [
+      "basalt",
+      20
+     ],
+     [
+      "sulphuric_rock",
+      30
+     ],
+     [
+      "blackstone",
+      999
+     ]
+    ],
+    "patches": [
+     {
+      "block": "sulphur_block",
+      "scale": 120,
+      "min": 0.6
+     },
+     {
+      "block": "magma_block",
+      "scale": 70,
+      "min": 0.74
+     }
+    ],
+    "caves": {
+     "scale": 30,
+     "threshold": 0.62,
+     "from": 6,
+     "under": 8,
+     "lava": 30
+    },
+    "ores": [
+     {
+      "block": "fire_opal_ore",
+      "from": 8,
+      "to": 60,
+      "per": {
+       "range": [
+        1.5,
+        2.5
+       ]
+      },
+      "size": 3
+     },
+     {
+      "block": "gas_pocket",
+      "from": 10,
+      "to": 90,
+      "per": 2,
+      "size": 4
+     },
+     {
+      "block": "cinderite_ore",
+      "from": 10,
+      "to": 120,
+      "per": 3,
+      "size": 4
+     },
+     {
+      "block": "gold_ore",
+      "from": 20,
+      "to": 100,
+      "per": 2,
+      "size": 5
+     }
+    ]
+   },
+   "life": [
+    {
+     "type": "magma_slime",
+     "where": "surface",
+     "weight": 4,
+     "group": [
+      1,
+      2
+     ]
+    },
+    {
+     "type": "cinder_wisp",
+     "where": "cave",
+     "weight": 3,
+     "group": [
+      1,
+      2
+     ]
+    },
+    {
+     "type": "ember_fuseling",
+     "where": "surface",
+     "weight": 2,
+     "group": [
+      1,
+      1
+     ],
+     "night": true
+    },
+    {
+     "type": "cinder_golem",
+     "where": "cave",
+     "weight": 1,
+     "group": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "spore": {
+   "rings": [
+    2,
+    3
+   ],
+   "weight": 3,
+   "kind": {
+    "pick": [
+     "fungal world",
+     "world of spores",
+     "damp fungal world"
+    ]
+   },
+   "air": "poison",
+   "gravity": {
+    "range": [
+     0.8,
+     1.2
+    ]
+   },
+   "temp": {
+    "day": {
+     "range": [
+      24,
+      40
+     ]
+    },
+    "night": {
+     "range": [
+      14,
+      24
+     ]
+    },
+    "deep": {
+     "range": [
+      14,
+      22
+     ]
+    }
+   },
+   "rad": {
+    "rangeInt": [
+     0,
+     1
+    ]
+   },
+   "dayDays": {
+    "range": [
+     0.8,
+     1.4
+    ]
+   },
+   "sky": {
+    "kind": "thin",
+    "haze": {
+     "pick": [
+      [
+       0.6,
+       0.72,
+       0.42
+      ],
+      [
+       0.5,
+       0.66,
+       0.5
+      ],
+      [
+       0.7,
+       0.62,
+       0.5
+      ]
+     ]
+    },
+    "night": [
+     0.03,
+     0.05,
+     0.02
+    ]
+   },
+   "orbitGlobe": 0,
+   "notes": "Poison air: a spore filter makes it thin enough to breathe from a tank. Emeralds and rubies in the rock.",
+   "land": {
+    "base": {
+     "range": [
+      146,
+      160
+     ]
+    },
+    "amp": {
+     "range": [
+      8,
+      18
+     ]
+    },
+    "scale": {
+     "range": [
+      240,
+      340
+     ]
+    },
+    "detail": [
+     4,
+     30
+    ],
+    "fluid": {
+     "block": "water",
+     "level": {
+      "range": [
+       140,
+       146
+      ]
+     }
+    },
+    "surface": {
+     "pick": [
+      [
+       [
+        "mycelium",
+        1
+       ],
+       [
+        "dirt",
+        3
+       ]
+      ],
+      [
+       [
+        "moss_block",
+        2
+       ],
+       [
+        "mud",
+        3
+       ]
+      ],
+      [
+       [
+        "podzol",
+        1
+       ],
+       [
+        "mud",
+        3
+       ]
+      ]
+     ]
+    },
+    "rock": [
+     [
+      "mud",
+      6
+     ],
+     [
+      "tuff",
+      30
+     ],
+     [
+      "stone",
+      999
+     ]
+    ],
+    "patches": [
+     {
+      "block": "moss_block",
+      "scale": 120,
+      "min": 0.55
+     },
+     {
+      "block": "slime_block",
+      "scale": 90,
+      "min": 0.8
+     }
+    ],
+    "caves": {
+     "scale": 32,
+     "threshold": 0.64,
+     "from": 6,
+     "under": 8
+    },
+    "ores": [
+     {
+      "block": "emerald_ore",
+      "from": 30,
+      "to": 120,
+      "per": 1.5,
+      "size": 3
+     },
+     {
+      "block": "ruby_ore",
+      "from": 20,
+      "to": 110,
+      "per": 1.2,
+      "size": 4
+     },
+     {
+      "block": "mithril_ore",
+      "from": 10,
+      "to": 80,
+      "per": 0.8,
+      "size": 3
+     },
+     {
+      "block": "coal_ore",
+      "from": 60,
+      "to": 150,
+      "per": 6,
+      "size": 8
+     }
+    ]
+   },
+   "life": [
+    {
+     "type": "slime",
+     "where": "surface",
+     "weight": 4,
+     "group": [
+      1,
+      3
+     ]
+    },
+    {
+     "type": "spider",
+     "where": "surface",
+     "weight": 3,
+     "group": [
+      1,
+      2
+     ],
+     "night": true
+    },
+    {
+     "type": "cave_spider",
+     "where": "cave",
+     "weight": 4,
+     "group": [
+      1,
+      3
+     ]
+    },
+    {
+     "type": "moss_golem",
+     "where": "surface",
+     "weight": 1,
+     "group": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "garden": {
+   "rings": [
+    3
+   ],
+   "weight": 1,
+   "kind": {
+    "pick": [
+     "green world, breathable",
+     "living world with air"
+    ]
+   },
+   "air": "breathable",
+   "gravity": {
+    "range": [
+     0.85,
+     1.1
+    ]
+   },
+   "temp": {
+    "day": {
+     "range": [
+      16,
+      26
+     ]
+    },
+    "night": {
+     "range": [
+      6,
+      14
+     ]
+    },
+    "deep": {
+     "range": [
+      8,
+      14
+     ]
+    }
+   },
+   "rad": {
+    "rangeInt": [
+     0,
+     0
+    ]
+   },
+   "dayDays": {
+    "range": [
+     0.8,
+     1.3
+    ]
+   },
+   "sky": {
+    "kind": "thin",
+    "haze": {
+     "pick": [
+      [
+       0.55,
+       0.72,
+       0.95
+      ],
+      [
+       0.6,
+       0.78,
+       0.9
+      ]
+     ]
+    },
+    "night": [
+     0.01,
+     0.02,
+     0.05
+    ]
+   },
+   "orbitGlobe": 0,
+   "notes": "Air you can breathe, and warmth: a rare find. Coal and iron near the top, emeralds deep.",
+   "land": {
+    "base": {
+     "range": [
+      146,
+      158
+     ]
+    },
+    "amp": {
+     "range": [
+      10,
+      22
+     ]
+    },
+    "scale": {
+     "range": [
+      260,
+      380
+     ]
+    },
+    "detail": [
+     4,
+     36
+    ],
+    "fluid": {
+     "block": "water",
+     "level": {
+      "range": [
+       144,
+       148
+      ]
+     }
+    },
+    "surface": [
+     [
+      "grass",
+      1
+     ],
+     [
+      "dirt",
+      3
+     ]
+    ],
+    "rock": [
+     [
+      "stone",
+      60
+     ],
+     [
+      "slate",
+      999
+     ]
+    ],
+    "patches": [
+     {
+      "block": "moss_block",
+      "scale": 140,
+      "min": 0.66
+     },
+     {
+      "block": "gravel",
+      "scale": 200,
+      "max": -0.7
+     }
+    ],
+    "caves": {
+     "scale": 34,
+     "threshold": 0.66,
+     "from": 6,
+     "under": 10
+    },
+    "ores": [
+     {
+      "block": "coal_ore",
+      "from": 100,
+      "to": 160,
+      "per": 8,
+      "size": 8
+     },
+     {
+      "block": "iron_ore",
+      "from": 60,
+      "to": 140,
+      "per": 6,
+      "size": 6
+     },
+     {
+      "block": "gold_ore",
+      "from": 10,
+      "to": 60,
+      "per": 2,
+      "size": 5
+     },
+     {
+      "block": "emerald_ore",
+      "from": 10,
+      "to": 50,
+      "per": 0.8,
+      "size": 3
+     }
+    ]
+   },
+   "life": [
+    {
+     "type": "cow",
+     "where": "surface",
+     "weight": 3,
+     "group": [
+      2,
+      4
+     ],
+     "day": true
+    },
+    {
+     "type": "sheep",
+     "where": "surface",
+     "weight": 3,
+     "group": [
+      2,
+      4
+     ],
+     "day": true
+    },
+    {
+     "type": "spider",
+     "where": "surface",
+     "weight": 2,
+     "group": [
+      1,
+      2
+     ],
+     "night": true
+    }
+   ]
+  }
+ }
+}

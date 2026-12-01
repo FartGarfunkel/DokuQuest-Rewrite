@@ -105,6 +105,9 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     else if (orbit == "moon") e.globeKind = 1;
     else if (orbit == "rust") e.globeKind = 2;
     else if (orbit == "brimstone") e.globeKind = 4;
+    else if (const BodyCard* far = bodyCard(orbit); far && far->realm >= REALM_FAR0) {   // over a far world: its globe, another star's sky
+      e.globeKind = std::max(0, far->orbitGlobe); e.nPlanets = 0; e.moonSize = 0;
+    }
     return e;
   }
   if (const BodyCard* body = bodyOfRealm(realm)) {   // another world of the home system (gen/space_bodies.h): its own sky
@@ -113,7 +116,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     e.sunDir = glm::normalize(vec3(std::cos(a), std::sin(a), 0.25f));
     const float sh = e.sunDir.y, dayF = smoothstepf(-0.12f, 0.2f, sh);
     e.realSky = true; e.showSun = true; e.voidBelow = false;
-    const SkyView sv = homeSkyView(lv); e.starRot = sv.starRot; e.moonDir = vec3(0, -1, 0); e.moonSize = 0;
+    const SkyView sv = homeSkyView(lv); e.starRot = sv.starRot; e.moonDir = vec3(0, -1, 0); e.moonSize = 0;   // (no home planets either: nPlanets stays 0)
     if (body->skyKind == "thin") {   // thin air: a hazy sky by day, nearly black by night, stars through it
       e.day = 0.12f + 0.88f * dayF;
       e.zenith = mixc(rgb(0x050308), vec3(body->haze) * 0.55f, dayF); e.horizon = mixc(vec3(body->night) + rgb(0x0a0606), vec3(body->haze), dayF);

@@ -562,5 +562,8 @@ _s35 = _u.spec_from_file_location('space_keels', pathlib.Path(__file__).with_nam
 # ---- space: the suit's modules and the suit bench (tools/port/space_modules.py) ----
 _s36 = _u.spec_from_file_location('space_modules', pathlib.Path(__file__).with_name('space_modules.py')); _m36 = _u.module_from_spec(_s36); _s36.loader.exec_module(_m36); _m36.main(d)
 
+# ---- space: nebulite, the Starborn suit, the jump coil (tools/port/space_far.py) ----
+_s37 = _u.spec_from_file_location('space_far', pathlib.Path(__file__).with_name('space_far.py')); _m37 = _u.module_from_spec(_s37); _s37.loader.exec_module(_m37); _m37.main(d)
+
 # ---- space: the space kit's pictures as tiles and its blocks' faces (tools/port/space_faces.py; after the other space patches) ----
 _s33 = _u.spec_from_file_location('space_faces', pathlib.Path(__file__).with_name('space_faces.py')); _m33 = _u.module_from_spec(_s33); _s33.loader.exec_module(_m33); _m33.main(d)

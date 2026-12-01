@@ -23,11 +23,30 @@ struct BodyCard {
   json land;                                   // the generator's (gen/planet_gen.cpp)
   json life;                                   // its creatures (sim/space_life.cpp)
   json places;                                 // its places (gen/planet_gen.cpp builds them; the observatory's warden: sim/space_life.cpp)
+  int orbitGlobe = -1;                         // the globe the ship sees under it in orbit (render/sky.cpp kinds; -1: by its key)
+  std::string system;                          // a far world's star ("s3"); "" for the home system's
 };
 
-const std::vector<BodyCard>& bodyCards();
-const BodyCard* bodyCard(const std::string& key);
+const std::vector<BodyCard>& bodyCards();      // the home system's (data/space/bodies.json)
+const BodyCard* bodyCard(const std::string& key);   // the home system's, or a far world's ("s3p1")
 const BodyCard* bodyOfRealm(int realm);       // null: not one of the worlds (the home world, the ship...)
+BodyCard cardFromJson(const std::string& key, const json& b);   // a card from its data (bodies.json's form)
+
+// ---- the stars past the home system (gen/space_systems.cpp; data/space/archetypes.json): a handful near enough for the
+// jump coil, in three rings outward, each with two to four worlds made from archetypes by the world's seed. A far world is a
+// realm of its own: REALM_FAR0 + its star's index * FAR_PLANETS + its own ----
+constexpr int REALM_FAR0 = 32, FAR_SYSTEMS = 6, FAR_PLANETS = 8;
+struct StarSystem {
+  std::string key, name, star;                 // "s3", "Velor", "a red dwarf"
+  int index = 0, ring = 1;                     // ring 1 near, 3 far: harder worlds, rarer finds
+  vec3 starCol{1};
+  std::vector<std::string> worlds;             // its worlds' keys, "s3p0" ...
+  int jumpCost = 12; float jumpSeconds = 50;   // fuel cells and seconds to jump there (or back home from there)
+};
+void setGalaxySeed(i32 seed);                 // the open world's (sim/level.cpp, before anything asks)
+const std::vector<StarSystem>& starSystems();
+const StarSystem* starSystem(const std::string& key);
+const StarSystem* systemOfWorld(const std::string& worldKey);   // a far world's star; null for the home system's
 
 void registerPlanetWorldGen();                // world type "planet" (gen/planet_gen.cpp)
 

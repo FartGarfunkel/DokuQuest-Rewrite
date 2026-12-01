@@ -136,7 +136,8 @@ struct BusDev : ShipDevice {
       case 1: return (u16)r.value("level", 0);
       case 2: return inSealedRoom(lv->world(realm), pos + ivec3(0, 1, 0)) ? 1 : 0;
       case 3: return (u16)shipFuel(*lv);
-      case 4: { const std::string o = shipOrbitKey(*lv); if (o == "home") return 0; u16 i = 1; for (auto& b : bodyCards()) { if (b.key == o) return i; i++; } return 0; }
+      case 4: { const std::string o = shipOrbitKey(*lv); if (o == "home") return 0; u16 i = 1; for (auto& b : bodyCards()) { if (b.key == o) return i; i++; }
+                if (const BodyCard* f = bodyCard(o); f && f->realm >= REALM_FAR0) return (u16)(64 + f->realm - REALM_FAR0); return 0; }   // (a far world: 64 on)
       case 5: return shipInTransit(*lv) ? 1 : 0;
       case 6: return (u16)((int)(lv->info.time / DAY_LEN * 24 + 6) % 24);
       case 7: { u16 n = 0; for (auto& e : lv->entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) n++; return n; }

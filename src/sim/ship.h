@@ -23,6 +23,8 @@ struct NavDest {
   bool here = false;     // where the ship is now
   bool can = false;      // it can go (fuel enough, the systems mended, nobody left below)
   bool crawl = false;    // home on the generator alone, slowly (no fuel)
+  bool jump = false;     // a jump to another star (or home from one): the jump coil (repair 8)
+  std::string star;      // the star a far world goes round ("Velor, a red dwarf")
   std::string why;       // why not, or a warning
 };
 
@@ -35,6 +37,7 @@ float shipTransitLeft(Level& lv);            // seconds till it arrives
 std::vector<NavDest> navDestinations(Level& lv);
 // set off (the nav table's engage): false and a message to the player if it can't
 bool shipTravel(Level& lv, Player& p, const std::string& to);
+void shipTravelOrSend(Level& lv, Player& p, const std::string& to);   // a guest's course goes to the host (sim/content.cpp)
 
 // the keel (sim/ship_keel.cpp; data/space/keels.json): its Mk, the build zone round the hull (global y), a refit one Mk up
 // (the ship grows its piece for the new Mk; false and a message to the player, if one's given, when it can't)

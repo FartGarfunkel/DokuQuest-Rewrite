@@ -1,0 +1,174 @@
+// gen/space_systems.cpp — the stars past the home system (space: jumps; docs/research/SPACE_IDEAS_2.md d.7): six stars in
+// reach of the jump coil, two in each of three rings outward, each with two to four worlds. All of it follows from the
+// world's seed: the stars' names and kinds, and each world's card, made from an archetype (data/space/archetypes.json:
+// barren rock, dust, frost, ember, spore, garden) with its numbers picked between the archetype's bounds. The far ring's
+// worlds also carry nebulite. A far world's card is made the first time it's asked for and kept; generators ask from
+// their own threads, so the cards are kept under a lock and never move once made.
+#include "gen/space_bodies.h"
+#include "common/fs.h"
+#include "common/noise.h"
+#include "core/registry.h"
+#include <atomic>
+#include <map>
+#include <memory>
+#include <mutex>
+
+namespace dq {
+
+namespace {
+
+std::atomic<i32> g_seed{0};
+std::atomic<bool> g_seedSet{false};
+std::mutex g_mu;
+
+const json& archetypes() {
+  static const json A = [] {
+    auto j = readJson(dataDir() / "space" / "archetypes.json");
+    return j && j->contains("archetypes") ? (*j)["archetypes"] : json::object();
+  }();
+  return A;
+}
+
+struct Rand {   // a small seeded stream
+  u32 s;
+  explicit Rand(u32 seed) : s(seed ? seed : 0x9e3779b9u) {}
+  u32 next() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
+  double f() { return (next() & 0xffffff) / (double)0x1000000; }
+  int i(int lo, int hi) { return lo + (int)(next() % (u32)(hi - lo + 1)); }
+};
+
+// a template resolved: {range:[a,b]} a number between, {rangeInt:[a,b]} a whole one, {pick:[...]} one of them
+json resolve(const json& t, Rand& r) {
+  if (t.is_object()) {
+    if (t.contains("range") && t.size() == 1) { const double a = t["range"][0].get<double>(), b = t["range"][1].get<double>(); return std::round((a + (b - a) * r.f()) * 100) / 100; }
+    if (t.contains("rangeInt") && t.size() == 1) return r.i(t["rangeInt"][0].get<int>(), t["rangeInt"][1].get<int>());
+    if (t.contains("pick") && t.size() == 1 && t["pick"].is_array() && !t["pick"].empty()) return resolve(t["pick"][r.next() % t["pick"].size()], r);
+    json o = json::object(); for (auto& [k, v] : t.items()) o[k] = resolve(v, r); return o;
+  }
+  if (t.is_array()) { json a = json::array(); for (const json& v : t) a.push_back(resolve(v, r)); return a; }
+  return t;
+}
+
+std::string syllableName(Rand& r) {
+  static const char* SY[] = {"ka", "ve", "lor", "an", "tis", "mer", "os", "ul", "dra", "ne", "sha", "qui", "bel", "tor", "ix", "ae", "ren", "vo", "sel", "ma", "ith", "cor", "zan", "eph"};
+  const int n = r.i(2, 3);
+  std::string s;
+  for (int k = 0; k < n; k++) s += SY[r.next() % (sizeof SY / sizeof *SY)];
+  s[0] = (char)std::toupper((unsigned char)s[0]);
+  return s;
+}
+
+struct Galaxy {
+  std::vector<StarSystem> systems;
+  std::map<std::string, json> cardJson;               // each far world's card, as data
+  std::map<std::string, std::unique_ptr<BodyCard>> cards;   // made when first asked for
+};
+std::map<i32, std::unique_ptr<Galaxy>> g_galaxies;   // by seed (kept: references handed out stay good)
+
+Galaxy& galaxyLocked(i32 seed) {
+  auto it = g_galaxies.find(seed);
+  if (it != g_galaxies.end()) return *it->second;
+  auto G = std::make_unique<Galaxy>();
+  const json& A = archetypes();
+  static const char* ROMAN[] = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII"};
+  static const struct { const char* kind; float r, g, b; } STARS[] = {
+    {"a yellow star", 1.f, 0.95f, 0.8f}, {"an orange dwarf", 1.f, 0.78f, 0.55f}, {"a red dwarf", 1.f, 0.55f, 0.42f}, {"a white star", 0.95f, 0.97f, 1.f}, {"a blue giant", 0.7f, 0.8f, 1.f}};
+  for (int i = 0; i < FAR_SYSTEMS; i++) {
+    Rand r(hash32(seed, i, 0, 0x5717A2));
+    StarSystem S; S.index = i; S.key = "s" + std::to_string(i); S.ring = 1 + i / 2;
+    S.name = syllableName(r);
+    const int sk = S.ring >= 3 ? r.i(0, 4) : r.i(0, 3);
+    S.star = STARS[sk].kind; S.starCol = vec3(STARS[sk].r, STARS[sk].g, STARS[sk].b);
+    S.jumpCost = 10 + 2 * S.ring; S.jumpSeconds = 40.f + 15.f * S.ring;
+    // its worlds: archetypes that turn up in its ring, by weight
+    std::vector<std::pair<std::string, int>> pool; int total = 0;
+    for (auto& [k, a] : A.items()) {
+      bool ok = false; for (const json& g : a.value("rings", json::array())) if (g.get<int>() == S.ring) ok = true;
+      if (ok) { pool.push_back({k, a.value("weight", 1)}); total += a.value("weight", 1); }
+    }
+    const int n = std::min(FAR_PLANETS, r.i(2, 4));
+    for (int j = 0; j < n && total > 0; j++) {
+      int w = (int)(r.next() % (u32)total); std::string arch;
+      for (auto& [k, wt] : pool) { if (w < wt) { arch = k; break; } w -= wt; }
+      const json& a = A[arch];
+      Rand rw(hash32(seed, i, j + 1, 0x77A2C1));
+      json c = json::object();
+      const std::string key = S.key + "p" + std::to_string(j);
+      c["name"] = S.name + " " + ROMAN[j]; c["short"] = c["name"];
+      c["realm"] = REALM_FAR0 + i * FAR_PLANETS + j; c["tier"] = 2 + S.ring;
+      c["kind"] = resolve(a.value("kind", json("a world")), rw);
+      c["air"] = resolve(a.value("air", json("none")), rw);
+      c["gravity"] = resolve(a.value("gravity", json(1)), rw);
+      c["temp"] = resolve(a.value("temp", json::object()), rw);
+      c["rad"] = std::min(5, resolve(a.value("rad", json(0)), rw).get<int>() + (S.ring >= 3 ? 1 : 0));
+      c["dayDays"] = resolve(a.value("dayDays", json(1)), rw);
+      c["sky"] = resolve(a.value("sky", json::object()), rw);
+      c["orbitGlobe"] = a.value("orbitGlobe", 0);
+      c["notes"] = a.value("notes", std::string());
+      c["trip"] = {{"seconds", 14 + 8 * j}, {"out", 2 + j / 2}, {"back", 2}};
+      json land = resolve(a.value("land", json::object()), rw);
+      // the far ring's worlds carry nebulite; the middle ring's now and then
+      if (S.ring >= 3 || (S.ring == 2 && rw.f() < 0.3)) {
+        if (!land.contains("ores")) land["ores"] = json::array();
+        land["ores"].push_back({{"block", "nebulite_ore"}, {"from", 6}, {"to", 70}, {"per", S.ring >= 3 ? 1.2 : 0.6}, {"size", 3}});
+        c["notes"] = c["notes"].get<std::string>() + " Nebulite deep in its rock.";
+      }
+      c["land"] = land;
+      c["life"] = a.value("life", json::array());
+      // a place or two to find: an old lander on the bare rock, a camp in the dust and the ice, a rig by the lava
+      static const std::map<std::string, std::string> PLACE = {{"barren", "lander"}, {"dust", "camp"}, {"frost", "camp"}, {"ember", "rig"}};
+      if (auto pk = PLACE.find(arch); pk != PLACE.end()) c["places"] = json::array({{{"kind", pk->second}, {"cell", 512}, {"chance", 0.35}}});
+      c["system"] = S.key;
+      c["archetype"] = arch;
+      G->cardJson[key] = c;
+      S.worlds.push_back(key);
+    }
+    G->systems.push_back(S);
+  }
+  return *g_galaxies.emplace(seed, std::move(G)).first->second;
+}
+
+bool parseKey(const std::string& k, int& sys, int& planet) {
+  if (k.size() < 4 || k[0] != 's') return false;
+  const size_t p = k.find('p');
+  if (p == std::string::npos || p < 2) return false;
+  for (size_t i = 1; i < k.size(); i++) if (i != p && !std::isdigit((unsigned char)k[i])) return false;
+  sys = std::atoi(k.c_str() + 1); planet = std::atoi(k.c_str() + p + 1);
+  return sys >= 0 && sys < FAR_SYSTEMS && planet >= 0 && planet < FAR_PLANETS;
+}
+
+}  // namespace
+
+void setGalaxySeed(i32 seed) { g_seed = seed; g_seedSet = true; }
+
+const std::vector<StarSystem>& starSystems() {
+  static const std::vector<StarSystem> none;
+  if (!g_seedSet) return none;
+  std::lock_guard<std::mutex> lk(g_mu);
+  return galaxyLocked(g_seed).systems;
+}
+const StarSystem* starSystem(const std::string& key) { for (const StarSystem& s : starSystems()) if (s.key == key) return &s; return nullptr; }
+const StarSystem* systemOfWorld(const std::string& worldKey) {
+  int s, p; if (!parseKey(worldKey, s, p)) return nullptr;
+  const auto& S = starSystems();
+  return s < (int)S.size() ? &S[s] : nullptr;
+}
+
+const BodyCard* farCard(const std::string& key) {
+  int s, p;
+  if (!g_seedSet || !parseKey(key, s, p)) return nullptr;
+  std::lock_guard<std::mutex> lk(g_mu);
+  Galaxy& G = galaxyLocked(g_seed);
+  if (auto it = G.cards.find(key); it != G.cards.end()) return it->second.get();
+  auto cj = G.cardJson.find(key);
+  if (cj == G.cardJson.end()) return nullptr;   // (no such world at that star)
+  auto c = std::make_unique<BodyCard>(cardFromJson(key, cj->second));
+  return G.cards.emplace(key, std::move(c)).first->second.get();
+}
+const BodyCard* farCardOfRealm(int realm) {
+  if (realm < REALM_FAR0 || realm >= REALM_FAR0 + FAR_SYSTEMS * FAR_PLANETS) return nullptr;
+  const int i = realm - REALM_FAR0;
+  return farCard("s" + std::to_string(i / FAR_PLANETS) + "p" + std::to_string(i % FAR_PLANETS));
+}
+
+} // namespace dq

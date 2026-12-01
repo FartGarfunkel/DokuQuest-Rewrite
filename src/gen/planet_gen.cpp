@@ -19,33 +19,38 @@
 namespace dq {
 
 // ---- the cards ----
+BodyCard cardFromJson(const std::string& k, const json& b) {
+  BodyCard c; c.key = k;
+  c.name = b.value("name", k); c.shortName = b.value("short", c.name); c.kind = b.value("kind", ""); c.notes = b.value("notes", "");
+  c.realm = b.value("realm", -1); c.tier = b.value("tier", 0); c.gravity = b.value("gravity", 1.f); c.air = b.value("air", "breathable");
+  if (b.contains("temp")) { const json& t = b["temp"]; c.tempDay = t.value("day", 15.f); c.tempNight = t.value("night", 5.f); c.tempDeep = t.value("deep", 10.f); c.tempCaps = t.value("caps", c.tempNight - 20); c.tempLava = t.value("lava", 200.f); }
+  c.rad = b.value("rad", 0); c.dayDays = b.value("dayDays", 1.f);
+  auto v3 = [](const json& a, vec3 d) { return a.is_array() && a.size() >= 3 ? vec3(a[0].get<float>(), a[1].get<float>(), a[2].get<float>()) : d; };
+  if (b.contains("sky")) { const json& s = b["sky"]; c.skyKind = s.value("kind", "space"); c.globe = s.value("globe", ""); c.globeSize = s.value("globeSize", 12.f);
+    c.haze = v3(s.value("haze", json()), vec3(0)); c.night = v3(s.value("night", json()), vec3(0)); c.dust = v3(s.value("dust", json()), vec3(0.5f)); }
+  if (b.contains("trip")) { c.tripSeconds = b["trip"].value("seconds", 30.f); c.tripOut = b["trip"].value("out", 5); c.tripBack = b["trip"].value("back", 5); }
+  c.land = b.value("land", json::object());
+  c.life = b.value("life", json::array());
+  c.places = b.value("places", json::array());
+  c.orbitGlobe = b.value("orbitGlobe", -1); c.system = b.value("system", std::string());
+  return c;
+}
+
 const std::vector<BodyCard>& bodyCards() {
   static const std::vector<BodyCard> V = [] {
     std::vector<BodyCard> v;
     auto j = readJson(dataDir() / "space" / "bodies.json");
     if (!j || !j->contains("bodies")) return v;
-    for (auto& [k, b] : (*j)["bodies"].items()) {
-      BodyCard c; c.key = k;
-      c.name = b.value("name", k); c.shortName = b.value("short", c.name); c.kind = b.value("kind", ""); c.notes = b.value("notes", "");
-      c.realm = b.value("realm", -1); c.tier = b.value("tier", 0); c.gravity = b.value("gravity", 1.f); c.air = b.value("air", "breathable");
-      if (b.contains("temp")) { const json& t = b["temp"]; c.tempDay = t.value("day", 15.f); c.tempNight = t.value("night", 5.f); c.tempDeep = t.value("deep", 10.f); c.tempCaps = t.value("caps", c.tempNight - 20); c.tempLava = t.value("lava", 200.f); }
-      c.rad = b.value("rad", 0); c.dayDays = b.value("dayDays", 1.f);
-      auto v3 = [](const json& a, vec3 d) { return a.is_array() && a.size() >= 3 ? vec3(a[0].get<float>(), a[1].get<float>(), a[2].get<float>()) : d; };
-      if (b.contains("sky")) { const json& s = b["sky"]; c.skyKind = s.value("kind", "space"); c.globe = s.value("globe", ""); c.globeSize = s.value("globeSize", 12.f);
-        c.haze = v3(s.value("haze", json()), vec3(0)); c.night = v3(s.value("night", json()), vec3(0)); c.dust = v3(s.value("dust", json()), vec3(0.5f)); }
-      if (b.contains("trip")) { c.tripSeconds = b["trip"].value("seconds", 30.f); c.tripOut = b["trip"].value("out", 5); c.tripBack = b["trip"].value("back", 5); }
-      c.land = b.value("land", json::object());
-      c.life = b.value("life", json::array());
-      c.places = b.value("places", json::array());
-      v.push_back(std::move(c));
-    }
+    for (auto& [k, b] : (*j)["bodies"].items()) v.push_back(cardFromJson(k, b));
     std::sort(v.begin(), v.end(), [](const BodyCard& a, const BodyCard& b) { return a.realm < b.realm; });
     return v;
   }();
   return V;
 }
-const BodyCard* bodyCard(const std::string& key) { for (auto& c : bodyCards()) if (c.key == key) return &c; return nullptr; }
-const BodyCard* bodyOfRealm(int realm) { for (auto& c : bodyCards()) if (c.realm == realm) return &c; return nullptr; }
+const BodyCard* farCard(const std::string& key);   // gen/space_systems.cpp
+const BodyCard* farCardOfRealm(int realm);
+const BodyCard* bodyCard(const std::string& key) { for (auto& c : bodyCards()) if (c.key == key) return &c; return farCard(key); }
+const BodyCard* bodyOfRealm(int realm) { if (realm >= REALM_FAR0) return farCardOfRealm(realm); for (auto& c : bodyCards()) if (c.realm == realm) return &c; return nullptr; }
 
 namespace {
 

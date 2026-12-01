@@ -25,7 +25,12 @@ struct SpaceLife : LevelSystem {
   void update(Level& lv, double dt) {
     if (lv.isRemote() || (acc += dt) < 1.0) return;
     acc = 0; beat++;
-    for (const BodyCard& body : bodyCards()) {
+    std::vector<const BodyCard*> bodies;   // the home system's worlds, and any far world someone's on
+    for (const BodyCard& b : bodyCards()) bodies.push_back(&b);
+    for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm >= REALM_FAR0)
+      if (const BodyCard* b = bodyOfRealm(e->realm); b && std::find(bodies.begin(), bodies.end(), b) == bodies.end()) bodies.push_back(b);
+    for (const BodyCard* bp : bodies) {
+      const BodyCard& body = *bp;
       if (!body.land.is_object()) continue;
       const json& life = body.life;
       std::vector<Player*> here;

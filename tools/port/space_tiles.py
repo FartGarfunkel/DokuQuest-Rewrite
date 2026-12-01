@@ -290,6 +290,17 @@ def main(d):
         for x in range(14, 19): bench.putpixel((x, y), (60, 140, 200, 255))
     for y in range(8, 24): bench.putpixel((4, y), (90, 94, 102, 255)); bench.putpixel((27, y), (90, 94, 102, 255))
     out['block/suitbench_front'] = bench
+    # nebulite: violet-blue shards with a white glint in dark rock; the shard, a cluster of three blades
+    deep = noise_fill(rng, (46, 44, 58), 0.08)
+    out['block/nebulite_ore'] = specks(rng, deep, [(120, 110, 255), (180, 110, 255), (230, 220, 255)], 7, (1, 3))
+    sh = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    for (cx, top, w) in [(12, 8, 3), (17, 4, 4), (22, 10, 3)]:
+        for y in range(top, 27):
+            half = max(0, int(w * min(1.0, (y - top) / 6.0)))
+            for x in range(cx - half, cx + half + 1):
+                t = (x - (cx - half)) / max(1, 2 * half)
+                sh.putpixel((x, y), (226, 220, 255, 255) if t < 0.3 else (140, 120, 250, 255) if t < 0.7 else (92, 70, 200, 255))
+    out['item/nebulite_shard'] = sh
     # the star chart: a dark map of stars, a route traced across it, on a rolled edge
     im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     r2 = random.Random(9)

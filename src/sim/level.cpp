@@ -64,6 +64,7 @@ Level::Level(LevelInfo i, const fs::path& folder, ThreadPool* pool, EventBus* ev
   : info(std::move(i)), folder(folder), pool(pool), events(events) {
   if (!info.layout) info.layout = 1;
   setWorldLayout(info.layout, info.underDepth);   // (before anything asks where a dimension is)
+  setGalaxySeed(info.seed);                        // (the stars past the home system follow from it: gen/space_systems.cpp)
   WorldGenOptions o; o.seed = info.seed; o.genVersion = info.genVersion; o.worldType = info.worldType;
   if (const char* gv = std::getenv("DQ_FORCE_GENVER")) o.genVersion = std::atoi(gv);   // (tests: compare terrain versions)
   o.looseGround = info.rules.is_object() && info.rules.value("immersive", false);

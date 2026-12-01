@@ -386,13 +386,16 @@ struct ShipSystem : LevelSystem {
     auto tellAboard = [&](const std::string& m, const char* tone) { for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->message(e->id, m, tone); };
     if (t >= 3 && !T.value("cruising", false)) {
       T["cruising"] = true;
-      tellAboard("Under way to " + placeName(to) + (T.value("crawl", false) ? ", crawling on the generator" : "") + ": about " + std::to_string((int)std::lround(cruise)) + " seconds", "rare");
+      tellAboard((T.value("jump", false) ? "The jump coil flares and the stars smear: jumping to " : "Under way to ") + placeName(to) + (T.value("crawl", false) ? ", crawling on the generator" : "") + ": about " + std::to_string((int)std::lround(cruise)) + " seconds", "rare");
       for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->sound("portal", e->pos, 30, 0.5f, 0.5f);
     }
     if (t >= 3 + cruise) {
+      const bool jumped = T.value("jump", false);   // (read before the trip's record goes)
       rec["orbit"] = to; rec.erase("travel");
       writeStatus(lv);
-      tellAboard("In orbit over " + placeName(to) + ". The teleporter can set you down there now.", "rare");
+      if (const StarSystem* S = systemOfWorld(to); S && jumped)
+        tellAboard("Out of the jump at " + S->name + ", " + S->star + ". In orbit over " + placeName(to) + ". The teleporter can set you down there now.", "rare");
+      else tellAboard("In orbit over " + placeName(to) + ". The teleporter can set you down there now.", "rare");
     }
   }
   void sites(Level& lv) {
@@ -621,38 +624,63 @@ std::vector<NavDest> navDestinations(Level& lv) {
   std::vector<NavDest> out;
   const std::string here = orbitKey(lv);
   const BodyCard* from = bodyCard(here);
+  const StarSystem* hereSys = systemOfWorld(here);   // (null: the home system)
   const int fuel = shipFuel(lv);
   // someone still down on a world: the ship won't leave them
   std::string below;
   for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm != REALM_SHIP && !static_cast<Player*>(e.get())->dead) { below = static_cast<Player*>(e.get())->name; break; }
+  auto judge = [&](NavDest& d, int needLevel, const char* notYet) {
+    if (d.here) { d.why = "The ship is here"; return; }
+    if (underWay(lv)) d.why = "Under way already";
+    else if (shipLevel(lv) < needLevel) d.why = notYet;
+    else if (!below.empty()) d.why = below + " is still down on the world below";
+    else if (fuel < d.cost) {
+      if (d.key == "home" && !d.jump) { d.can = true; d.crawl = true; d.why = "Not enough fuel: the ship will crawl home on its generator, slowly"; d.seconds *= 10; }
+      else d.why = "Not enough fuel: " + std::to_string(d.cost) + " cells needed, the tank holds " + std::to_string(fuel);
+    } else {
+      d.can = true;
+      if (d.key != "home" && fuel - d.cost < d.costBack) d.why = "One way: you'll need fuel there to come back";
+    }
+  };
+  auto card = [&](NavDest& d, const BodyCard* b) {
+    d.name = b->name; d.kind = b->kind; d.notes = b->notes; d.tier = b->tier; d.gravity = b->gravity; d.air = b->air; d.tempDay = b->tempDay; d.tempNight = b->tempNight; d.rad = b->rad;
+  };
+  // the worlds of the star the ship is at (the home system's: home is the hub; a far star's: the star is)
   auto add = [&](const std::string& key) {
     NavDest d; d.key = key;
     const BodyCard* b = bodyCard(key);
     const bool way = key == "waystation";
-    if (b) { d.name = b->name; d.kind = b->kind; d.notes = b->notes; d.tier = b->tier; d.gravity = b->gravity; d.air = b->air; d.tempDay = b->tempDay; d.tempNight = b->tempNight; d.rad = b->rad; }
-    else if (way) { d.name = "the waystation"; d.kind = "a trading post in home orbit"; d.notes = "Fuel and refining, a med bay that clears radiation, a workshop and a trader. They take emeralds."; d.tempDay = d.tempNight = 20; }
+    if (b) card(d, b);
+    else if (way) { d.name = "the waystation"; d.kind = "a trading post in home orbit"; d.notes = "Fuel and refining, a med bay that clears radiation, a shipyard, a suit bench, a trader and a job board. They take gold coins."; d.tempDay = d.tempNight = 18; }
     else { d.name = "the home world"; d.kind = "your own world"; d.notes = "Where the landing site is."; }
+    if (hereSys && b) d.star = hereSys->name + ", " + hereSys->star;
     d.here = key == here;
-    // the cost: home is the hub (from a world back home, then out to the next)
     d.cost = (from ? from->tripBack : here == "waystation" ? 1 : 0) + (b ? b->tripOut : way ? 1 : 0);
     d.costBack = b ? b->tripBack : way ? 1 : 0;
     d.seconds = (from ? from->tripSeconds : here == "waystation" ? 8.f : 0.f) + (b ? b->tripSeconds : way ? 8.f : 0.f);
-    if (d.here) { d.why = "The ship is here"; out.push_back(d); return; }
-    if (underWay(lv)) d.why = "Under way already";
-    else if (shipLevel(lv) < 7) d.why = "The drive, the tank and the navigation core must all be mended";
-    else if (!below.empty()) d.why = below + " is still down on the world below";
-    else if (fuel < d.cost) {
-      if (key == "home") { d.can = true; d.crawl = true; d.why = "Not enough fuel: the ship will crawl home on its generator, slowly"; d.seconds *= 10; }
-      else d.why = "Not enough fuel: " + std::to_string(d.cost) + " cells needed, the tank holds " + std::to_string(fuel);
-    } else {
-      d.can = true;
-      if (key != "home" && fuel - d.cost < d.costBack) d.why = "One way: you'll need fuel there to come back";
-    }
+    judge(d, 7, "The drive, the tank and the navigation core must all be mended");
     out.push_back(d);
   };
-  add("home");
-  add("waystation");
-  for (const BodyCard& b : bodyCards()) add(b.key);
+  if (!hereSys) { add("home"); add("waystation"); for (const BodyCard& b : bodyCards()) add(b.key); }
+  else for (const std::string& w : hereSys->worlds) add(w);
+  // jumps: to each other star (arriving over its first world), or home from one (the jump coil, repair 8)
+  auto jump = [&](NavDest d, int cost, float seconds) {
+    d.jump = true; d.cost = cost; d.costBack = cost; d.seconds = seconds;
+    judge(d, 8, "The jump coil must be mended (it needs the Star Chart)");
+    out.push_back(d);
+  };
+  if (hereSys) {
+    NavDest d; d.key = "home"; d.name = "the home world"; d.kind = "a jump home"; d.notes = "Back to the home system, over the home world.";
+    jump(d, hereSys->jumpCost, hereSys->jumpSeconds);
+  }
+  for (const StarSystem& S : starSystems()) {
+    if (&S == hereSys || S.worlds.empty()) continue;
+    NavDest d; d.key = S.worlds[0];
+    if (const BodyCard* b = bodyCard(d.key)) card(d, b);
+    d.star = S.name + ", " + S.star;
+    d.kind = "a jump to " + S.star + " in the " + std::string(S.ring == 1 ? "near" : S.ring == 2 ? "middle" : "far") + " ring: " + std::to_string(S.worlds.size()) + " worlds";
+    jump(d, std::max(S.jumpCost, hereSys ? hereSys->jumpCost : 0), S.jumpSeconds);
+  }
   return out;
 }
 bool shipTravel(Level& lv, Player& p, const std::string& to) {
@@ -660,14 +688,19 @@ bool shipTravel(Level& lv, Player& p, const std::string& to) {
     if (!d.can) { lv.fx->message(p.id, d.why.empty() ? "The ship can't go there" : d.why); return false; }
     json& rec = shipRec(lv);
     if (!d.crawl) rec["fuel"] = shipFuel(lv) - d.cost;
-    rec["travel"] = {{"to", to}, {"t", 0.0}, {"cruise", d.seconds}, {"crawl", d.crawl}};
+    rec["travel"] = {{"to", to}, {"t", 0.0}, {"cruise", d.seconds}, {"crawl", d.crawl}, {"jump", d.jump}};
     writeStatus(lv);
-    lv.fx->message(p.id, "The drive spools up: course for " + d.name, "rare");
+    lv.fx->message(p.id, d.jump ? "The jump coil charges: " + (d.star.empty() ? d.name : d.star) : "The drive spools up: course for " + d.name, "rare");
     for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->sound("portal", e->pos, 30, 0.4f, 0.3f);
     return true;
   }
   lv.fx->message(p.id, "No such place on the charts");
   return false;
+}
+
+void shipTravelOrSend(Level& lv, Player& p, const std::string& to) {
+  if (lv.isRemote()) contentAction(lv, p, "shipTravel", json{{"to", to}});
+  else shipTravel(lv, p, to);
 }
 
 void registerShip() {

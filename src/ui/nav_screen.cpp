@@ -42,29 +42,35 @@ public:
     // up and down choose; A (or the button) sets off
     Input& in = a.input;
     const int n = (int)D.size();
+    bool moved = false;
     if (n) {
-      if (in.pressed(Act::MenuDown) || in.pressed(Act::MenuRight)) sel = (sel + 1) % n;
-      if (in.pressed(Act::MenuUp) || in.pressed(Act::MenuLeft)) sel = (sel + n - 1) % n;
+      if (in.pressed(Act::MenuDown) || in.pressed(Act::MenuRight)) { sel = (sel + 1) % n; moved = true; }
+      if (in.pressed(Act::MenuUp) || in.pressed(Act::MenuLeft)) { sel = (sel + n - 1) % n; moved = true; }
       sel = std::clamp(sel, 0, n - 1);
     }
     const bool ok = in.pressed(Act::MenuOk);
     std::string go;
+    ImGui::BeginChild("##navlist", ImVec2(0, std::max(120.f * z, ImGui::GetContentRegionAvail().y - 8 * z)), false);   // (it scrolls: the jumps make it long)
     for (int i = 0; i < n; i++) {
       const NavDest& d = D[i];
+      if (d.jump && (i == 0 || !D[i - 1].jump)) { ImGui::Dummy(ImVec2(1, 4 * z)); ImGui::TextDisabled("Other stars (the jump coil)"); }
       ImGui::PushID(i);
       const bool chosen = sel == i;
       if (chosen) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered));
-      std::string label = d.name + (d.here ? "  (here)" : "");
+      std::string label = (d.jump ? (d.star.empty() ? "Jump: " + d.name : "Jump: " + d.star) : d.name) + (d.here ? "  (here)" : "");
       if (ImGui::Button(label.c_str(), ImVec2(ImGui::GetContentRegionAvail().x, 30 * z))) sel = i;
+      if (chosen && moved) ImGui::SetScrollHereY(0.4f);
       if (chosen) ImGui::PopStyleColor();
       ImGui::TextDisabled("   %s%s", d.kind.c_str(), d.tier ? (std::string(" \xC2\xB7 ") + tierWord(d.tier)).c_str() : "");
       ImGui::PopID();
     }
+    ImGui::EndChild();
     ui::bookPagesRight("##nav-r");
     if (n) {
       const NavDest& d = D[sel];
       ui::bookPageTitle(a, d.name.c_str());
       ImGui::PushTextWrapPos(0);
+      if (!d.star.empty()) ImGui::TextDisabled("%s%s", d.jump ? "Jump to " : "At ", d.star.c_str());
       if (d.tier) ImGui::TextColored(tierCol(d.tier), "Danger: %s", tierWord(d.tier));
       ImGui::TextUnformatted(d.kind.c_str());
       ImGui::Dummy(ImVec2(1, 4 * z));
@@ -84,7 +90,8 @@ public:
       ImGui::Dummy(ImVec2(1, 8 * z));
       if (!d.here) {
         ImGui::Text("The trip: about %d seconds", (int)std::lround(d.seconds + 3));
-        ImGui::Text("Fuel: %d there%s", d.crawl ? 0 : d.cost, d.key == "home" ? "" : (", " + std::to_string(d.costBack) + " back home").c_str());
+        if (d.jump) ImGui::Text("Fuel: %d for the jump, %d to jump back", d.cost, d.costBack);
+        else ImGui::Text("Fuel: %d there%s", d.crawl ? 0 : d.cost, d.key == "home" ? "" : (", " + std::to_string(d.costBack) + (d.star.empty() ? " back home" : " back to the star")).c_str());
         ImGui::Text("The tank after: %d/%d", d.crawl ? shipFuel(lv) : shipFuel(lv) - d.cost, SHIP_FUEL_MAX);
       }
       if (!d.why.empty()) ImGui::TextColored(d.can ? ImVec4(0.95f, 0.8f, 0.4f, 1) : ImVec4(0.95f, 0.45f, 0.35f, 1), "%s", d.why.c_str());
@@ -96,7 +103,7 @@ public:
       ImGui::PopTextWrapPos();
     }
     ui::bookPagesEnd();
-    if (!go.empty()) { shipTravel(lv, p, go); a.popScreen(); }
+    if (!go.empty()) { shipTravelOrSend(lv, p, go); a.popScreen(); }   // (a guest's goes to the host)
   }
 private:
   int sel = 0;

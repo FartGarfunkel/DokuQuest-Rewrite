@@ -17,6 +17,7 @@
 //            container:[x,y,z],slot,item,n | blockEntity:[x,y,z],has:text | typing (the text box being edited holds it; null: none) | tooltipNear (true: a tooltip beside the pad's highlight; false: none) | nav (the highlight is on an item with this text in its label)} navlog{tag} setting{key,value} lookAt{entity,job?,dist?: aim at (and stand dist south of) the nearest creature of a type} report{near?,ents?: a type, to list where each stands} shot{path} save leave open{world} quit
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
+#include "gen/space_bodies.h"
 #include "sim/rooms.h"
 #include "sim/station.h"
 #include "sim/shipcomp.h"
@@ -434,6 +435,7 @@ void runStep(App& a, const json& st) {
   } else if (op == "shipState" && s) {   // shipState{level, fuel, power}: the ship's record set straight (sim/ship.cpp)
     json& r = s->level->info.data["ship"]; if (!r.is_object()) r = json::object();
     for (const char* k : {"level", "fuel", "power", "orbit"}) if (st.contains(k)) r[k] = st[k];
+    if (st.value("arrive", false) && r.contains("travel") && r["travel"].is_object()) { json& T = r["travel"]; T["t"] = 3.0 + T.value("cruise", 0.0) - 0.05; T["cruising"] = true; }   // (the trip's end, next tick)
   } else if (op == "compRun" && s && p) {   // compRun{x, y, z (rel: from the anchor), src?}: a ship computer runs its program (the example if none)
     std::vector<ShipAsmError> errs;
     const bool ok = compRun(*s->level, p->realm, at(st), st.value("src", std::string(SHIPCOMP_HELLO)), errs);
@@ -478,6 +480,12 @@ void runStep(App& a, const json& st) {
     if (i >= 0 && i < (int)J.size()) {
       if (J[i].kind == "deliver") p->give(ItemStack(J[i].item, J[i].need));
       DQ_LOG("test: jobPrep %d: %s %s %s x%d", i, J[i].kind.c_str(), J[i].item.c_str(), J[i].type.c_str(), J[i].need);
+    }
+  } else if (op == "stars") {   // stars: the stars past the home system and their worlds, logged (gen/space_bodies.h)
+    for (const StarSystem& S : starSystems()) {
+      DQ_LOG("test: star %s %s (%s, ring %d, jump %d cells)", S.key.c_str(), S.name.c_str(), S.star.c_str(), S.ring, S.jumpCost);
+      for (const std::string& w : S.worlds) if (const BodyCard* b = bodyCard(w))
+        DQ_LOG("test:   %s %s: %s, air %s, gravity %.2f, %d/%d C, rad %d, realm %d", w.c_str(), b->name.c_str(), b->kind.c_str(), b->air.c_str(), b->gravity, (int)b->tempDay, (int)b->tempNight, b->rad, b->realm);
     }
   } else if (op == "deal" && s && p) {   // deal{stall, index}: buy (or sell) once at the waystation (sim/station.h)
     const bool ok = stationDeal(*s->level, *p, st.value("stall", std::string("depot")), st.value("index", 0));
