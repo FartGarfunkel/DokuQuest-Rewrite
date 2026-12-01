@@ -615,9 +615,11 @@ static const std::vector<VMealSeat>& tableSeatsIn(Level& lv, i64 key, int x0, in
 static i64 seatKey(ivec3 a) { return ((i64)(a.x & 0x1FFFFF) << 42) | ((i64)(a.y & 0x1FFFFF) << 21) | (i64)(a.z & 0x1FFFFF); }
 // a house's: round its bed (its building's walls when it has one)
 static const std::vector<VMealSeat>& homeTableSeats(Level& lv, const Village& v, ivec3 bed) {
-  int x0 = bed.x - 7, x1 = bed.x + 7, z0 = bed.z - 7, z1 = bed.z + 7;
-  for (const VBld& b : v.blds) if (bed.x >= b.x0 && bed.x <= b.x1 && bed.z >= b.z0 && bed.z <= b.z1) { x0 = b.x0; x1 = b.x1; z0 = b.z0; z1 = b.z1; break; }
-  return tableSeatsIn(lv, seatKey(bed), x0, x1, bed.y - 1, bed.y + 1, z0, z1);
+  int x0 = bed.x - 7, x1 = bed.x + 7, z0 = bed.z - 7, z1 = bed.z + 7, y0 = bed.y - 1, y1 = bed.y + 1;
+  for (const VBld& b : v.blds) if (bed.x >= b.x0 && bed.x <= b.x1 && bed.z >= b.z0 && bed.z <= b.z1) {   // (every floor of it: a bed upstairs, the table down)
+    x0 = b.x0; x1 = b.x1; z0 = b.z0; z1 = b.z1; y0 = std::min(y0, b.y - 1); y1 = std::max(y1, b.y + std::max(2, b.H)); break;
+  }
+  return tableSeatsIn(lv, seatKey(bed), x0, x1, y0, y1, z0, z1);
 }
 // the inn (the innkeeper's building), and its tables (every floor of it)
 static const VBld* innOf(const Village& v) {
@@ -667,16 +669,19 @@ static std::string mealFromStores(Level& lv, const Village& v, int idx, int whic
 
 
 std::string villageMealSurvey(Level& lv, const Village& v) {
-  int homes = 0, withTable = 0;
+  int homes = 0, withTable = 0; std::string missing;
   std::set<i64> seen;
   for (int i = 0; i < (int)v.folk.size(); i++) {
     ivec3 at(0); int f = 0; bool shared = false;
     if (!npcHome(lv, v, i, at, f, shared) || !seen.insert(seatKey(at)).second) continue;
     homes++;
-    if (!homeTableSeats(lv, v, at).empty()) withTable++;
+    if (!homeTableSeats(lv, v, at).empty()) { withTable++; continue; }
+    std::string in = "outside";
+    for (const VBld& b : v.blds) if (at.x >= b.x0 && at.x <= b.x1 && at.z >= b.z0 && at.z <= b.z1) { in = b.type + (b.job.empty() ? "" : ":" + b.job); break; }
+    missing += strFormat(" %s@%d,%d,%d", in.c_str(), at.x, at.y, at.z);
   }
   const VBld* inn = innOf(v);
-  return strFormat("homes %d/%d inn %s %zu", withTable, homes, inn ? inn->type.c_str() : "none", inn ? innTableSeats(lv, *inn).size() : (size_t)0);
+  return strFormat("homes %d/%d inn %s %zu%s%s", withTable, homes, inn ? inn->type.c_str() : "none", inn ? innTableSeats(lv, *inn).size() : (size_t)0, missing.empty() ? "" : "; none at:", missing.c_str());
 }
 
 static Move brainInner(Level& lv, Creature& e, NpcMind& M, json& N, const Village& v, Entity* p, float dist, float dt) {
