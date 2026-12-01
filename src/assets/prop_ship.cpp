@@ -120,19 +120,19 @@ void helm(Kit& K) {
            m.c + F * 0.032f - R * m.half.x + U * m.half.y, M.screen, F);                                // its dark screen
   }
   // the holo card: a projector puck, the card tilted back over it, an outline and lines of light
-  const vec3 puck(0.3f, 0.12f, 0.24f);
+  const vec3 puck(0.34f, 0.12f, 0.3f);   // (to the right, near the desk's edge: the card stays under the screens from the seat)
   K.shaft(puck, puck + vec3(0, 0.03f, 0), 0.06f, 0.05f, M.dark, 8);
   K.shaft(puck + vec3(0, 0.03f, 0), puck + vec3(0, 0.036f, 0), 0.04f, 0.04f, M.azure, 8);
-  const vec3 cc = puck + vec3(0, 0.27f, -0.02f), cr(std::cos(-0.3f), 0, -std::sin(-0.3f)), cu = glm::normalize(vec3(0, std::cos(0.44f), -std::sin(0.44f)));
+  const vec3 cc = puck + vec3(0, 0.12f, -0.03f), cr(std::cos(-0.3f), 0, -std::sin(-0.3f)), cu = glm::normalize(vec3(0, std::cos(0.95f), -std::sin(0.95f)));   // (low, laid well back)
   const vec3 cn = glm::normalize(glm::cross(cr, cu));
   const int holo = K.paint(glassP(voxRGBA(70, 150, 230)));
-  K.quad(cc - cr * 0.2f - cu * 0.13f, cc + cr * 0.2f - cu * 0.13f, cc + cr * 0.2f + cu * 0.13f, cc - cr * 0.2f + cu * 0.13f, holo, cn);
-  K.quad(cc - cr * 0.2f - cu * 0.13f, cc + cr * 0.2f - cu * 0.13f, cc + cr * 0.2f + cu * 0.13f, cc - cr * 0.2f + cu * 0.13f, holo, -cn);
+  K.quad(cc - cr * 0.14f - cu * 0.09f, cc + cr * 0.14f - cu * 0.09f, cc + cr * 0.14f + cu * 0.09f, cc - cr * 0.14f + cu * 0.09f, holo, cn);
+  K.quad(cc - cr * 0.14f - cu * 0.09f, cc + cr * 0.14f - cu * 0.09f, cc + cr * 0.14f + cu * 0.09f, cc - cr * 0.14f + cu * 0.09f, holo, -cn);
   for (float s : {-1.f, 1.f}) {
-    K.box(cc + cu * (0.13f * s), cr, cu, cn, vec3(0.2f, 0.006f, 0.004f), 0.f, M.azure);
-    K.box(cc + cr * (0.2f * s), cr, cu, cn, vec3(0.006f, 0.13f, 0.004f), 0.f, M.azure);
+    K.box(cc + cu * (0.09f * s), cr, cu, cn, vec3(0.14f, 0.006f, 0.004f), 0.f, M.azure);
+    K.box(cc + cr * (0.14f * s), cr, cu, cn, vec3(0.006f, 0.09f, 0.004f), 0.f, M.azure);
   }
-  for (int l = 0; l < 3; l++) K.box(cc + cr * (-0.08f + l * 0.03f) + cu * (0.06f - l * 0.05f), cr, cu, cn, vec3(0.09f - l * 0.02f, 0.005f, 0.003f), 0.f, l == 1 ? M.white : M.azure);
+  for (int l = 0; l < 3; l++) K.box(cc + cr * (-0.05f + l * 0.02f) + cu * (0.04f - l * 0.035f), cr, cu, cn, vec3(0.06f - l * 0.015f, 0.005f, 0.003f), 0.f, l == 1 ? M.white : M.azure);
 }
 
 void crate(Kit& K) {

@@ -13,6 +13,7 @@
 #include "client/app.h"
 #include "assets/prop_lowpoly.h"
 #include "sim/system_model.h"
+#include "gen/space_bodies.h"
 #include "world/placement.h"
 #include "world/shapes.h"
 #include <map>
@@ -45,7 +46,18 @@ std::vector<u8> blank(u32 bg, u32 scan) {
   return px;
 }
 
-std::string upper(std::string s) { for (char& c : s) c = (char)std::toupper((unsigned char)c); return s.size() > 16 ? s.substr(0, 16) : s; }
+// a line for a screen: upper case, at most 15 characters (a character's margin inside the bezel; the texture holds 16)
+std::string upper(std::string s) { for (char& c : s) c = (char)std::toupper((unsigned char)c); return s.size() > 15 ? s.substr(0, 15) : s; }
+// a place's short name for a screen ("HOME", "THE MOON", "RUST"): the body's short name, else its name without "the"
+std::string shortPlace(const std::string& key) {
+  if (key.empty() || key == "home") return "HOME";
+  if (const BodyCard* b = bodyCard(key)) {
+    if (!b->shortName.empty()) return b->shortName;
+    std::string n = b->name; if (n.rfind("the ", 0) == 0 || n.rfind("The ", 0) == 0) n = n.substr(4);
+    return n;
+  }
+  return key;
+}
 
 // what each screen says, as the text that also keys its picture
 std::vector<std::string> statusLines(Level& lv) {
@@ -55,9 +67,9 @@ std::vector<std::string> statusLines(Level& lv) {
   L.push_back(power ? "POWER  ON" : "POWER  OFF");
   L.push_back("FUEL   " + std::to_string(shipFuel(lv)) + "/" + std::to_string(SHIP_FUEL_MAX));
   if (shipInTransit(lv)) L.push_back("UNDER WAY " + std::to_string((int)std::ceil(shipTransitLeft(lv))) + "S");
-  else L.push_back(upper("AT " + shipOrbitName(lv)));
+  else L.push_back(upper("AT " + shortPlace(shipOrbitKey(lv))));
   const std::string f = shipFaultKind(lv);
-  L.push_back(f.empty() ? (power ? "SYSTEMS OK" : "SYSTEMS DOWN") : upper("FAULT: " + (f == "coil" ? std::string("drive") : f == "leak" ? std::string("fuel leak") : f)));
+  L.push_back(f.empty() ? (power ? "SYSTEMS OK" : "SYSTEMS DOWN") : upper("FAULT " + (f == "coil" ? std::string("drive") : f == "leak" ? std::string("fuel leak") : f)));
   L.push_back("REPAIRS " + std::to_string(sh.value("level", 0)) + "/8");
   return L;
 }
@@ -71,7 +83,7 @@ std::vector<Bar> powerBars(Level& lv) {
 
 std::vector<u8> paintStatus(const std::vector<std::string>& L) {
   auto px = blank(0x06140B, 0x0B2414);
-  for (size_t i = 0; i < L.size() && i < 5; i++) glyphs(px, 0, (int)i * 8, L[i], (i == 3 && L[i].rfind("FAULT", 0) == 0) ? 0xFF3B30 : 0x39FF6A);
+  for (size_t i = 0; i < L.size() && i < 5; i++) glyphs(px, 2, (int)i * 8, L[i], (i == 3 && L[i].rfind("FAULT", 0) == 0) ? 0xFF3B30 : 0x39FF6A);
   return px;
 }
 
@@ -79,7 +91,7 @@ std::vector<u8> paintPower(const std::vector<Bar>& B) {
   auto px = blank(0x1A0F00, 0x2A1800);
   for (size_t i = 0; i < B.size(); i++) {
     const int y = 2 + (int)i * 10;
-    glyphs(px, 0, y, B[i].label, 0xFFB000);
+    glyphs(px, 2, y, B[i].label, 0xFFB000);
     const int x0 = 20, x1 = TW - 2, fill = x0 + (int)std::lround((x1 - x0) * B[i].v);
     for (int yy = y + 1; yy < y + 7; yy++) for (int x = x0; x < x1; x++) {
       const bool on = x < fill, edge = yy == y + 1 || yy == y + 6 || x == x0 || x == x1 - 1;
@@ -106,8 +118,8 @@ std::vector<u8> paintMap(Level& lv) {
   const json& sh = lv.info.data.value("ship", json::object());
   const bool moving = shipInTransit(lv);
   const std::string to = moving && sh.contains("travel") ? sh["travel"].value("to", std::string()) : std::string();
-  std::string toName = to; if (const SystemModel* S2 = to.empty() ? nullptr : systemOfPlace(to)) { const int i = S2->find(to); if (i >= 0) toName = S2->bodies[(size_t)i].name; }
-  glyphs(px, 0, 0, upper(moving ? "TO " + toName : "AT " + shipOrbitName(lv)), moving ? 0x39FF6A : 0x8FD6FF);
+  const std::string toName = shortPlace(to);
+  glyphs(px, 2, 0, upper(moving ? "TO " + toName : "AT " + shortPlace(shipOrbitKey(lv))), moving ? 0x39FF6A : 0x8FD6FF);
   if (!S) return px;
   const auto pos = systemPositions(*S, lv.info);
   double amax = 1e-9; for (size_t i = 0; i < S->bodies.size(); i++) if (S->bodies[i].parent < 0) amax = std::max(amax, glm::length(glm::dvec2(pos[i])));
