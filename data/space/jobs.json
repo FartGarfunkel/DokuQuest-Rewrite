@@ -1,0 +1,132 @@
+{
+ "_doc": "The waystation's job board (sim/station_jobs.cpp): three jobs a day, each player taking their own. deliver: bring n (min..max) of the item to the board; bounty: kill n of the creature on that world. Pay in gold coins: base + per x n; xp the same way.",
+ "perDay": 3,
+ "deliver": [
+  {
+   "item": "crude_lump",
+   "min": 8,
+   "max": 16,
+   "base": 4,
+   "per": 1,
+   "xp": 2
+  },
+  {
+   "item": "frost_chunk",
+   "min": 6,
+   "max": 12,
+   "base": 6,
+   "per": 2,
+   "xp": 3
+  },
+  {
+   "item": "raw_moonsilver",
+   "min": 4,
+   "max": 10,
+   "base": 8,
+   "per": 2,
+   "xp": 4
+  },
+  {
+   "item": "heliotite_shard",
+   "min": 4,
+   "max": 8,
+   "base": 10,
+   "per": 3,
+   "xp": 5
+  },
+  {
+   "item": "gas_cell",
+   "min": 2,
+   "max": 5,
+   "base": 10,
+   "per": 4,
+   "xp": 6
+  },
+  {
+   "item": "fire_opal",
+   "min": 1,
+   "max": 3,
+   "base": 12,
+   "per": 10,
+   "xp": 10
+  },
+  {
+   "item": "ship_scrap",
+   "min": 8,
+   "max": 20,
+   "base": 2,
+   "per": 1,
+   "xp": 1
+  },
+  {
+   "item": "fuel_cell",
+   "min": 4,
+   "max": 10,
+   "base": 4,
+   "per": 2,
+   "xp": 2
+  }
+ ],
+ "bounty": [
+  {
+   "type": "regolith_mite",
+   "world": "moon",
+   "name": "regolith mites",
+   "min": 4,
+   "max": 8,
+   "base": 6,
+   "per": 2,
+   "xp": 6
+  },
+  {
+   "type": "crystal_wisp",
+   "world": "moon",
+   "name": "crystal wisps",
+   "min": 2,
+   "max": 4,
+   "base": 8,
+   "per": 4,
+   "xp": 10
+  },
+  {
+   "type": "rust_crawler",
+   "world": "rust",
+   "name": "rust crawlers",
+   "min": 3,
+   "max": 6,
+   "base": 10,
+   "per": 3,
+   "xp": 10
+  },
+  {
+   "type": "dust_devil",
+   "world": "rust",
+   "name": "dust devils",
+   "min": 2,
+   "max": 4,
+   "base": 10,
+   "per": 4,
+   "xp": 12
+  },
+  {
+   "type": "magma_slime",
+   "world": "brimstone",
+   "name": "magma slimes",
+   "min": 4,
+   "max": 8,
+   "base": 12,
+   "per": 3,
+   "xp": 10
+  },
+  {
+   "type": "cinder_wisp",
+   "world": "brimstone",
+   "name": "cinder wisps",
+   "min": 2,
+   "max": 5,
+   "base": 14,
+   "per": 4,
+   "xp": 14
+  }
+ ]
+}

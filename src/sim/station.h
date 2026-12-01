@@ -16,4 +16,15 @@ bool stationDeal(Level& lv, Player& p, const std::string& stall, int index);   /
 int stationPurse(Player& p);   // gold coins, emeralds at their worth (as at a village's shop)
 bool stationUse(UseCtx& u);
 
+// the job board (sim/station_jobs.cpp; data/space/jobs.json): today's jobs, the same for everyone; a player's own state of
+// one; take it, or turn it in (a delivery's goods go from the bag, a bounty's kills are counted on its world)
+struct StationJob { std::string id, kind, title, text, item, type, world; int need = 1, pay = 0, xp = 0; };
+struct JobState { bool taken = false, done = false; int have = 0; };
+std::vector<StationJob> stationJobs(Level& lv);
+JobState stationJobState(Player& p, const StationJob& j, i64 day);
+bool stationJobAct(Level& lv, Player& p, const std::string& id);
+// a guest's deal or job goes to the host (sim/content.cpp's "content" action); the host's own is done at once
+void stationDealOrSend(Level& lv, Player& p, const std::string& stall, int index);
+void stationJobOrSend(Level& lv, Player& p, const std::string& id);
+
 } // namespace dq

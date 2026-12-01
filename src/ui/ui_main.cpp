@@ -40,7 +40,8 @@ std::unique_ptr<Screen> makeHeldBookScreen(int slot);          // ui/held_book.c
 std::unique_ptr<Screen> makeNavScreen();                       // ui/nav_screen.cpp
 std::unique_ptr<Screen> makeComputerScreen(ivec3 pos);         // ui/computer_screen.cpp
 std::unique_ptr<Screen> makeKeysScreen(ivec3 pos);
-std::unique_ptr<Screen> makeTradeScreen(const std::string& stall, const std::string& title);   // ui/trade_screen.cpp   // ui/anvil_screen.cpp
+std::unique_ptr<Screen> makeTradeScreen(const std::string& stall, const std::string& title);   // ui/trade_screen.cpp
+std::unique_ptr<Screen> makeJobsScreen();   // ui/jobs_screen.cpp   // ui/anvil_screen.cpp
 static void onScreenOpen(App& a, const json& args) {
   if (!args.is_array() || args.size() < 2 || !args[1].is_string() || !a.session || !a.session->player) return;
   if (args[0].is_string() && args[0].get<std::string>() != a.session->player->name) return;
@@ -87,6 +88,7 @@ static void onScreenOpen(App& a, const json& args) {
   else if (kind == "nav") make = [] { return makeNavScreen(); };   // the ship's navigation table (ui/nav_screen.cpp)
   else if (kind == "computer" && io.hasPos) { ivec3 p = io.pos; make = [p] { return makeComputerScreen(p); }; }   // a ship computer's program (ui/computer_screen.cpp)
   else if (kind == "keys" && io.hasPos) { ivec3 p = io.pos; make = [p] { return makeKeysScreen(p); }; }           // typing to it
+  else if (kind == "jobs") make = [] { return makeJobsScreen(); };   // the waystation's job board
   else if (kind == "trade") { const std::string st = o.value("stall", std::string("terminal")), nm = o.value("name", std::string("Trade")); make = [st, nm] { return makeTradeScreen(st, nm); }; }   // the waystation's trade (ui/trade_screen.cpp)
   else if (kind == "jukebox") {   // its scene (ui/cinematic_work.cpp); the classic use: a record in, or out
     if (!io.hasPos) return;

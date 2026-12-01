@@ -64,7 +64,7 @@ public:
     ImGui::TextDisabled("Up and down choose \xC2\xB7 A deals once \xC2\xB7 E closes");
     ui::bookPagesEnd();
     if (ok && n) deal = sel;
-    if (deal >= 0 && !lv.isRemote()) stationDeal(lv, p, stall, deal);
+    if (deal >= 0) stationDealOrSend(lv, p, stall, deal);   // (a guest's goes to the host)
   }
 private:
   std::string stall, title; int sel = 0;

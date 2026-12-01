@@ -230,6 +230,17 @@ def main(d):
     for y in range(8, 12): yard.putpixel((16, y), (220, 236, 255, 255))
     for i in range(7): yard.putpixel((20 + i // 2, 21 + i // 2), (240, 200, 60, 255))
     out['block/shipyard_front'] = yard
+    board = panel.copy()   # the job board: notes pinned on a cork panel, a lit strip over it
+    for y in range(3, 29):
+        for x in range(3, 29): board.putpixel((x, y), (150, 110, 70, 255) if (x * 3 + y) % 7 else (130, 94, 58, 255))
+    for x in range(3, 29): board.putpixel((x, 3), (120, 220, 255, 255)); board.putpixel((x, 4), (90, 180, 230, 255))
+    for (nx, ny, w, h) in [(5, 7, 9, 8), (17, 6, 10, 9), (6, 18, 10, 8), (19, 18, 8, 8)]:
+        for y in range(ny, ny + h):
+            for x in range(nx, nx + w): board.putpixel((x, y), (236, 230, 214, 255))
+        for k in range(2, h - 1, 2):
+            for x in range(nx + 1, nx + w - 1): board.putpixel((x, ny + k), (120, 116, 108, 255))
+        board.putpixel((nx + w // 2, ny), (220, 40, 40, 255))
+    out['block/jobboard_front'] = board
     # items
     out['item/crude_lump'] = item_blob(rng, [(46, 40, 34), (24, 21, 18), (10, 9, 8)])
     out['item/frost_chunk'] = item_blob(rng, [(200, 250, 255), (110, 220, 245), (50, 120, 160)], 'gem')

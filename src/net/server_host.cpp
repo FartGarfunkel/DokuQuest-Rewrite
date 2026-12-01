@@ -815,6 +815,11 @@ void ServerHost::diffMirrors() {
       const std::string sig = dd.dump();
       if (sig != p.aDeeds) { if (!dd.is_null() || !p.aDeeds.empty()) s["dd"] = dd; p.aDeeds = sig; }
     }
+    {   // their jobs from the waystation's board (sim/station_jobs.cpp): their board shows them
+      const json jb = pl.data.is_object() && pl.data.contains("jobs") ? pl.data["jobs"] : json();
+      const std::string sig = jb.dump();
+      if (sig != p.aJobs) { if (!jb.is_null() || !p.aJobs.empty()) s["jb"] = jb; p.aJobs = sig; }
+    }
     if (!s.empty()) send(p.enet, SELF, s);
   }
 }

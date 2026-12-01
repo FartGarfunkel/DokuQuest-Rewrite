@@ -458,6 +458,27 @@ void runStep(App& a, const json& st) {
     const ivec3 b = at(st);
     const bool ok = !s->level->events || s->level->events->emit("blockPlace", json::array({p->name, b.x, b.y, b.z, st.value("key", std::string("stone"))}));
     result(ok == st.value("expect", true), std::string("a block put down at ") + std::to_string(b.x) + " " + std::to_string(b.y) + " " + std::to_string(b.z) + (ok ? " allowed" : " refused"));
+  } else if (op == "slay" && s && p) {   // slay{entity, near}: the nearest creature of that type, killed by the player's hand
+    std::string t = st.value("entity", ""); Entity* best = nullptr; float bd = st.value("near", 64.f);
+    for (auto& e : s->level->entities()) if (e && !e->removed && e.get() != p && e->type == t && glm::distance(e->pos, p->pos) < bd) { bd = glm::distance(e->pos, p->pos); best = e.get(); }
+    if (!best) result(false, "slay: no " + t + " near");
+    else { DamageSource ds; ds.attacker = p->id; ds.bypass = true; ds.knock = 0; damageEntity(*s->level, *best, 100000.f, ds); }
+  } else if (op == "job" && s && p) {   // job{index, expect}: take or turn in today's job at the waystation's board (sim/station.h)
+    const auto J = stationJobs(*s->level);
+    const int i = st.value("index", 0);
+    if (i < 0 || i >= (int)J.size()) result(false, "job: no job " + std::to_string(i));
+    else {
+      DQ_LOG("test: job %d is %s (%s, need %d)", i, J[i].title.c_str(), J[i].kind.c_str(), J[i].need);
+      const bool ok = stationJobAct(*s->level, *p, J[i].id);
+      result(ok == st.value("expect", true), "job " + J[i].title + (ok ? " taken or turned in" : " refused"));
+    }
+  } else if (op == "jobPrep" && s && p) {   // jobPrep{index}: what a job needs, handed over (a delivery's goods), or where (a bounty's world, its creature beside you)
+    const auto J = stationJobs(*s->level);
+    const int i = st.value("index", 0);
+    if (i >= 0 && i < (int)J.size()) {
+      if (J[i].kind == "deliver") p->give(ItemStack(J[i].item, J[i].need));
+      DQ_LOG("test: jobPrep %d: %s %s %s x%d", i, J[i].kind.c_str(), J[i].item.c_str(), J[i].type.c_str(), J[i].need);
+    }
   } else if (op == "deal" && s && p) {   // deal{stall, index}: buy (or sell) once at the waystation (sim/station.h)
     const bool ok = stationDeal(*s->level, *p, st.value("stall", std::string("depot")), st.value("index", 0));
     result(ok == st.value("expect", true), "a deal at the " + st.value("stall", std::string("depot")) + (ok ? " made" : " refused"));

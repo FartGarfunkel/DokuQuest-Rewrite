@@ -75,7 +75,8 @@ const Built& station() {
     // the docking room: the pad, a long window north out to space
     set(STATION_PAD_X, D, STATION_PAD_Z, B("teleporter_pad"));
     for (int x = -4; x <= 4; x++) for (int y = D + 1; y <= D + 3; y++) set(x, y, -26, window);
-    set(5, D, -21, B("shipyard"), 3);   // the shipyard's console: ship parts and keel kits (sim/station.cpp)
+    set(5, D, -21, B("shipyard"), 3);
+    set(3, D, -7, B("job_board"), 0); set(3, D + 1, -7, B("job_board"), 0);   // the job board by the docking arm's door (sim/station_jobs.cpp)   // the shipyard's console: ship parts and keel kits (sim/station.cpp)
     // the fuel depot: its counter, two refineries, the tanks
     set(25, D, 0, B("fuel_depot"), 1); set(25, D, -3, B("refinery"), 1); set(25, D, 3, B("refinery"), 1);
     for (int z : {-5, 5}) for (int y = D; y <= D + 1; y++) set(24, y, z, B("fuel_tank"));

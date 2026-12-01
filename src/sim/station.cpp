@@ -53,6 +53,15 @@ bool stationDeal(Level& lv, Player& p, const std::string& stall, int index) {
 
 int stationPurse(Player& p) { return purseOf(p); }
 
+void stationDealOrSend(Level& lv, Player& p, const std::string& stall, int index) {
+  if (lv.isRemote()) contentAction(lv, p, "stationDeal", json{{"stall", stall}, {"index", index}});
+  else stationDeal(lv, p, stall, index);
+}
+void stationJobOrSend(Level& lv, Player& p, const std::string& id) {
+  if (lv.isRemote()) contentAction(lv, p, "stationJob", json{{"id", id}});
+  else stationJobAct(lv, p, id);
+}
+
 bool stationUse(UseCtx& u) {
   if (!u.hasHit()) return false;
   Level& lv = u.lv; Player& p = u.p;
@@ -60,6 +69,10 @@ bool stationUse(UseCtx& u) {
   if (b.has("fuelDepot") || b.has("tradeTerminal") || b.has("shipyard")) {
     const char* stall = b.has("fuelDepot") ? "depot" : b.has("shipyard") ? "shipyard" : "terminal";
     if (!lv.isRemote()) openScreen(lv, p, "trade", {{"stall", stall}, {"name", b.name}});
+    return true;
+  }
+  if (b.has("jobBoard")) {
+    if (!lv.isRemote()) openScreen(lv, p, "jobs", json::object());
     return true;
   }
   if (b.has("medBay")) {
