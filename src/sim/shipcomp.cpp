@@ -142,6 +142,8 @@ struct BusDev : ShipDevice {
       case 5: return shipInTransit(*lv) ? 1 : 0;
       case 6: return (u16)((int)(lv->info.time / DAY_LEN * 24 + 6) % 24);
       case 7: { u16 n = 0; for (auto& e : lv->entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) n++; return n; }
+      case 8: { const std::string f = shipFaultKind(*lv); return f == "breaker" ? 1 : f == "coil" ? 2 : f == "leak" ? 3 : 0; }   // (a fault in flight)
+      case 9: return (u16)shipKeel(*lv);
       case 32: return r.value("lampsOff", false) ? 0 : 1;
     }
     if (ch >= 16 && ch < 32 && realm == REALM_SHIP) { const ivec3 d = door((ch - 16) / 2, (ch - 16) % 2); return d.y > -1000 && doorOpen(d) ? 1 : 0; }

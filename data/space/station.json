@@ -1,5 +1,5 @@
 {
- "_doc": "The waystation's trade (sim/station.cpp, ui/trade_screen.cpp), in gold coins as in the villages (an emerald counts as its worth in coins): what each stall sells (n of the item for price coins) and buys from you (n of the item for price coins).",
+ "_doc": "The waystation's trade (sim/station.cpp, ui/trade_screen.cpp), in gold coins as in the villages (an emerald counts as its worth in coins): what each stall sells (n of the item for price coins) and buys from you (n of the item for price coins). A line with a flag is only offered once the world's data has it (the Star Chart, once the Moon's warden has woken).",
  "depot": {
   "sells": [
    {
@@ -137,6 +137,12 @@
     "item": "breathleaf",
     "n": 4,
     "price": 6
+   },
+   {
+    "item": "star_chart",
+    "n": 1,
+    "price": 240,
+    "flag": "warden_moon"
    }
   ],
   "buys": [

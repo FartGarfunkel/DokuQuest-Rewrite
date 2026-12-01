@@ -15,6 +15,7 @@ namespace dq {
 void openScreen(Level& lv, const Player& p, const std::string& kind, const json& opts);   // sim/gameplay.h
 
 namespace {
+Level* g_tradeLevel = nullptr;   // (the open world, for lines that wait on something in it: stationTradeWorld)
 const json& stock() { static const json S = readJson(dataDir() / "space" / "station.json").value_or(json::object()); return S; }
 }
 
@@ -25,12 +26,16 @@ std::vector<TradeLine> stationTrade(const std::string& stall) {
   for (const char* side : {"sells", "buys"})
     for (const json& l : S[stall].value(side, json::array())) {
       TradeLine t; t.item = l.value("item", std::string()); t.n = l.value("n", 1); t.price = l.value("price", 1); t.stationSells = std::string(side) == "sells";
-      if (reg().item(t.item)) out.push_back(t);
+      t.flag = l.value("flag", std::string());
+      if (reg().item(t.item) && (t.flag.empty() || (g_tradeLevel && g_tradeLevel->info.data.is_object() && g_tradeLevel->info.data.value(t.flag, false)))) out.push_back(t);
     }
   return out;
 }
 
+void stationTradeWorld(Level* lv) { g_tradeLevel = lv; }
+
 bool stationDeal(Level& lv, Player& p, const std::string& stall, int index) {
+  stationTradeWorld(&lv);
   const auto T = stationTrade(stall);
   if (index < 0 || index >= (int)T.size()) return false;
   const TradeLine& t = T[index];
@@ -64,8 +69,18 @@ int stationPrice(const Player& p, const TradeLine& t) {
 }
 
 void stationDealOrSend(Level& lv, Player& p, const std::string& stall, int index) {
-  if (lv.isRemote()) contentAction(lv, p, "stationDeal", json{{"stall", stall}, {"index", index}});
-  else stationDeal(lv, p, stall, index);
+  if (lv.isRemote()) {   // (by what it is, not where it sits in the list: the host's list may differ from ours)
+    stationTradeWorld(&lv);
+    const auto T = stationTrade(stall);
+    if (index < 0 || index >= (int)T.size()) return;
+    contentAction(lv, p, "stationDeal", json{{"stall", stall}, {"item", T[index].item}, {"sells", T[index].stationSells}});
+  } else stationDeal(lv, p, stall, index);
+}
+int stationLineIndex(Level& lv, const std::string& stall, const std::string& item, bool sells) {
+  stationTradeWorld(&lv);
+  const auto T = stationTrade(stall);
+  for (int i = 0; i < (int)T.size(); i++) if (T[i].item == item && T[i].stationSells == sells) return i;
+  return -1;
 }
 void stationJobOrSend(Level& lv, Player& p, const std::string& id) {
   if (lv.isRemote()) contentAction(lv, p, "stationJob", json{{"id", id}});

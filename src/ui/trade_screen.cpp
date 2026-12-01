@@ -27,6 +27,7 @@ public:
     if (!s) { a.popScreen(); return; }
     Level& lv = *s->level; Player& p = *s->player;
     const float z = ui::Z();
+    stationTradeWorld(&lv);
     const auto T = stationTrade(stall);
     const int n = (int)T.size();
     Input& in = a.input;

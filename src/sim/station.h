@@ -10,8 +10,9 @@ class Level;
 class Player;
 struct UseCtx;
 
-struct TradeLine { std::string item; int n = 1, price = 1; bool stationSells = true; };
+struct TradeLine { std::string item; int n = 1, price = 1; bool stationSells = true; std::string flag; };   // flag: only once the world's data has it
 std::vector<TradeLine> stationTrade(const std::string& stall);   // "depot", "terminal" or "shipyard": what it sells, then what it buys
+void stationTradeWorld(Level* lv);   // the world whose data the lines with a flag wait on (the trade screen and a deal set it)
 bool stationDeal(Level& lv, Player& p, const std::string& stall, int index);   // buy it (or sell it) once
 int stationPurse(Player& p);   // gold coins, emeralds at their worth (as at a village's shop)
 // standing at the waystation (Player::data "standing", the host's; jobs done raise it): its name on the villages' ladder
@@ -31,6 +32,7 @@ JobState stationJobState(Player& p, const StationJob& j, i64 day);
 bool stationJobAct(Level& lv, Player& p, const std::string& id);
 // a guest's deal or job goes to the host (sim/content.cpp's "content" action); the host's own is done at once
 void stationDealOrSend(Level& lv, Player& p, const std::string& stall, int index);
+int stationLineIndex(Level& lv, const std::string& stall, const std::string& item, bool sells);   // -1: not on offer here
 void stationJobOrSend(Level& lv, Player& p, const std::string& id);
 
 } // namespace dq

@@ -776,6 +776,12 @@ void runStep(App& a, const json& st) {
     p->hp = clampv(st.value("hp", p->hp), 1.f, p->maxHp);
   } else if (op == "view" && s) {   // view{mode}: 0 first person, 1 over the shoulder, 2 behind, 3 in front
     s->viewMode = std::clamp(st.value("mode", 0), 0, 3);
+  } else if (op == "worldData" && s) {   // worldData{key, value}: set the world's data[key] (a story flag: warden_moon ...)
+    s->level->info.data[st.value("key", "")] = st.contains("value") ? st["value"] : json(true);
+  } else if (op == "dealItem" && s && p) {   // dealItem{stall, item, sells, expect}: a deal named by what it is (as a guest's is)
+    const int i = stationLineIndex(*s->level, st.value("stall", std::string("terminal")), st.value("item", std::string()), st.value("sells", true));
+    const bool ok = i >= 0 && stationDeal(*s->level, *p, st.value("stall", std::string("terminal")), i);
+    result(ok == st.value("expect", true), "a deal for " + st.value("item", std::string()) + (ok ? " made" : " refused or not on offer"));
   } else if (op == "data" && p) {   // set Player::data[key] = value (hideGear, cape ...)
     p->data[st.value("key", "")] = st.contains("value") ? st["value"] : json();
   } else if (op == "mobData" && p && s) {   // mobData{entity,key,value,calm?,yaw? (degrees)}: set data[key] on the nearest creature of that type (a charged fuseling, an enderman's carried block)
