@@ -29,6 +29,22 @@ struct SkyView {
   float yearPhase = 0;       // 0..1 through the year (0: the spring equinox... at equinoxDay)
 };
 
+// the home system's orbits at a moment, in the plane the home world goes round in (x, y in it, z its north; the sun at the
+// origin, the home world's orbit 1 across): both the sky over home (homeSkyView) and the system model every other sky,
+// the view from orbit and the ship's travel read (sim/system_model.h) are made from this
+struct HomeEphemeris {
+  double T = 0;                          // days on the world's clock
+  float yearPhase = 0;
+  glm::dvec3 sunFromHome{1, 0, 0};       // unit, home -> the sun (home is at minus this)
+  glm::dvec3 moonFromHome{-1, 0, 0};     // unit, home -> the moon
+  double moonElong = 0;                  // the moon's angle round from new (radians)
+  glm::dvec3 moonPole{0, 0, 1};          // its orbit's north (it keeps one face to home: its own axis)
+  std::vector<glm::dvec3> planets;       // each sibling planet's place (home_system.json order)
+  std::vector<std::string> planetKeys;
+  glm::dmat3 eqToSky{1}, eclToSky{1};    // a direction in the equator's / the plane's frame -> the sky over the home land
+};
+HomeEphemeris homeEphemeris(const LevelInfo& info, double ahead = 0);
+
 // the world's rule "realSky" (on unless set false): the sky from the orbits; off, the old fixed circle
 bool realSkyOn(const Level& lv);
 // the sky now (or `ahead` seconds on); for the home world's land and its open sky bands

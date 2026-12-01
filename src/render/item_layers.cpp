@@ -70,6 +70,7 @@ void registerFurnaceLayer();   // render/furnace_layer.cpp
 void registerHandsFurnaces();   // render/hands_furnaces.cpp
 void registerBurningFx();       // render/fire_fx.cpp
 void registerHandsChests();     // render/hands_chests.cpp
+void registerSkyBodiesLayer();  // render/sky_bodies.cpp
 
 void registerItemLayers() {
   static bool done = false;
@@ -89,6 +90,7 @@ void registerItemLayers() {
   registerSkinLayer();           // render/skin_layer.cpp: the low-poly skin of rooms walled with frame blocks
   registerShipScreensLayer();    // render/ship_screens_layer.cpp: the ship kit's live status screens and power boards
   registerHoloLayer();           // render/holo_layer.cpp: the ship kit's holo panels and the star table's orrery
+  registerSkyBodiesLayer();      // render/sky_bodies.cpp: the star system's planets and moons in the sky (the Sky Kit)
   registerStandLayer();         // render/stand_layer.cpp         // render/swing_layer.cpp
   registerHeldLightFx();       // render/held_light_fx.cpp
   registerWinterVillageLayer();   // render/winter_village_layer.cpp (December)

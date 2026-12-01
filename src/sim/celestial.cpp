@@ -69,26 +69,25 @@ bool realSkyOn(const LevelInfo& info) {
 }
 
 SkyView homeSkyView(const Level& lv, double ahead) { return homeSkyView(lv.info, ahead); }
-SkyView homeSkyView(const LevelInfo& info, double ahead) {
+HomeEphemeris homeEphemeris(const LevelInfo& info, double ahead) {
   const SystemDef& S = sys();
-  SkyView v;
+  HomeEphemeris E;
   const double secs = std::fmod(std::max(0.0, info.time), (double)DAY_LEN) + ahead;
   const double T = (double)info.day + secs / DAY_LEN;               // days, the world's own clock
   const double frac = std::fmod(secs / DAY_LEN, 1.0);                   // 0 dawn (the old), 0.25 noon, 0.5 dusk
   const double tilt = S.tilt * DEG, lat = S.latitude * DEG, year = std::max(1.f, S.yearDays);
+  E.T = T;
   // the sun as seen from home: once round the year, the spring equinox at equinoxDay (the middle of spring)
   const double lsun = 2 * 3.14159265358979323846 * (T - S.equinoxDay) / year;
-  v.yearPhase = (float)std::fmod(std::fmod((T - S.equinoxDay) / year, 1.0) + 1.0, 1.0);
-  const dvec3 sunEcl(std::cos(lsun), std::sin(lsun), 0);
-  const dvec3 sunEq = toEquator(sunEcl, tilt);
+  E.yearPhase = (float)std::fmod(std::fmod((T - S.equinoxDay) / year, 1.0) + 1.0, 1.0);
+  E.sunFromHome = dvec3(std::cos(lsun), std::sin(lsun), 0);
+  const dvec3 sunEq = toEquator(E.sunFromHome, tilt);
   // the world turns: the sun's hour angle is the clock's own (noon at 0.25), and every other thing's comes from it
   const double raSun = std::atan2(sunEq.y, sunEq.x), Hsun = 2 * 3.14159265358979323846 * (frac - 0.25), lst = raSun + Hsun;
-  v.sunDir = vec3(glm::normalize(toSky(sunEq, lst, lat)));
-  // the stars: a direction in the sky -> the equator's frame (they stand still in it)
-  {
+  {   // columns: where the equator's axes point in the sky; the plane's frame turned by the axis's tilt first
     const dvec3 ex = toSky(dvec3(1, 0, 0), lst, lat), ey = toSky(dvec3(0, 1, 0), lst, lat), ez = toSky(dvec3(0, 0, 1), lst, lat);
-    const glm::dmat3 eqToSky(ex, ey, ez);   // columns: where the equator's axes point in the sky
-    v.starRot = mat3(glm::transpose(eqToSky));
+    E.eqToSky = glm::dmat3(ex, ey, ez);
+    E.eclToSky = E.eqToSky * glm::dmat3(toEquator(dvec3(1, 0, 0), tilt), toEquator(dvec3(0, 1, 0), tilt), toEquator(dvec3(0, 0, 1), tilt));
   }
   // the moon: round the home world on a tilted orbit; full the night of day 0 and every synodic period after (as the old
   // phases were), its node drifting back round the year so its eclipses come in seasons of their own
@@ -97,13 +96,36 @@ SkyView homeSkyView(const LevelInfo& info, double ahead) {
     const double lmoon = lsun + 3.14159265358979323846 + 2 * 3.14159265358979323846 * (T - 0.75) / syn;   // (full at midnight of day 0)
     const double node = startAngle(info, 11) - 2 * 3.14159265358979323846 * T / std::max(1.f, S.moonNodeDays);
     const double beta = S.moonIncl * DEG * std::sin(lmoon - node);
-    const dvec3 moonEcl(std::cos(beta) * std::cos(lmoon), std::cos(beta) * std::sin(lmoon), std::sin(beta));
-    v.moonDir = vec3(glm::normalize(toSky(toEquator(moonEcl, tilt), lst, lat)));
+    E.moonFromHome = dvec3(std::cos(beta) * std::cos(lmoon), std::cos(beta) * std::sin(lmoon), std::sin(beta));
+    E.moonElong = std::fmod(lmoon - lsun, 2 * 3.14159265358979323846); if (E.moonElong < 0) E.moonElong += 2 * 3.14159265358979323846;
+    { const double i = S.moonIncl * DEG; E.moonPole = dvec3(std::sin(i) * std::sin(node), -std::sin(i) * std::cos(node), std::cos(i)); }   // (its orbit's north, the node turning it)
+  }
+  // the sibling planets: round the sun at their own distances (a year of a^1.5)
+  for (size_t i = 0; i < S.planets.size(); i++) {
+    const PlanetDef& P = S.planets[i];
+    const double period = year * std::pow((double)std::max(0.05f, P.a), 1.5);
+    const double ang = startAngle(info, 100 + (int)i) + 2 * 3.14159265358979323846 * T / period;
+    const double inc = P.incl * DEG * std::sin(ang - startAngle(info, 200 + (int)i));
+    E.planets.push_back((double)P.a * dvec3(std::cos(inc) * std::cos(ang), std::cos(inc) * std::sin(ang), std::sin(inc)));
+    E.planetKeys.push_back(P.key);
+  }
+  return E;
+}
+
+SkyView homeSkyView(const LevelInfo& info, double ahead) {
+  const SystemDef& S = sys();
+  const HomeEphemeris E = homeEphemeris(info, ahead);
+  SkyView v;
+  v.yearPhase = E.yearPhase;
+  const dvec3 sunEcl = E.sunFromHome;
+  v.sunDir = vec3(glm::normalize(E.eclToSky * sunEcl));
+  v.starRot = mat3(glm::transpose(E.eqToSky));   // the stars: a direction in the sky -> the equator's frame (they stand still in it)
+  {
+    const dvec3 moonEcl = E.moonFromHome;
+    v.moonDir = vec3(glm::normalize(E.eclToSky * moonEcl));
     v.moonLit = (float)((1 - glm::dot(sunEcl, moonEcl)) * 0.5);
-    {   // (the elongation round from new: 0 new, pi full; the phase numbered as the old was, 0 full and 4 new)
-      double el = std::fmod(lmoon - lsun, 2 * 3.14159265358979323846); if (el < 0) el += 2 * 3.14159265358979323846;
-      v.moonPhase = ((int)std::lround(el / (2 * 3.14159265358979323846) * 8) + 4) % 8;
-    }
+    // (the elongation round from new: 0 new, pi full; the phase numbered as the old was, 0 full and 4 new)
+    v.moonPhase = ((int)std::lround(E.moonElong / (2 * 3.14159265358979323846) * 8) + 4) % 8;
     v.moonSize = S.moonSize;
     // eclipses: the billboards are 80 out, the sun 14 across (a disc of radius ~ 5 degrees), the moon moonSize
     const double rs = std::atan(7.0 / 80.0), rm = std::atan(S.moonSize * 0.5 * 12.0 / 16.0 / 80.0);
@@ -112,19 +134,15 @@ SkyView homeSkyView(const LevelInfo& info, double ahead) {
     const double sepAnti = std::acos(std::clamp((double)glm::dot(-v.sunDir, v.moonDir), -1.0, 1.0)), shadow = rs * 1.4;
     if (sepAnti < shadow + rm) v.lunarEclipse = (float)std::clamp((shadow + rm - sepAnti) / (2 * rm), 0.0, 1.0);
   }
-  // the sibling planets: round the sun at their own distances (a year of a^1.5), seen from where home is now
+  // the sibling planets, seen from where home is now
   {
     const dvec3 home = -sunEcl;   // (home, 1 out from the sun)
-    for (size_t i = 0; i < S.planets.size(); i++) {
+    for (size_t i = 0; i < S.planets.size() && i < E.planets.size(); i++) {
       const PlanetDef& P = S.planets[i];
-      const double period = year * std::pow((double)std::max(0.05f, P.a), 1.5);
-      const double ang = startAngle(info, 100 + (int)i) + 2 * 3.14159265358979323846 * T / period;
-      const double inc = P.incl * DEG * std::sin(ang - startAngle(info, 200 + (int)i));
-      const dvec3 pos = (double)P.a * dvec3(std::cos(inc) * std::cos(ang), std::cos(inc) * std::sin(ang), std::sin(inc));
-      const dvec3 rel = pos - home;
+      const dvec3 rel = E.planets[i] - home;
       const double dist = glm::length(rel);
       SkyPlanet sp; sp.key = P.key; sp.col = P.col; sp.size = P.size;
-      sp.dir = vec3(glm::normalize(toSky(toEquator(rel / dist, tilt), lst, lat)));
+      sp.dir = vec3(glm::normalize(E.eclToSky * (rel / dist)));
       // brighter close (an inner one near the far side of the sun is dimmer, and lost in its glare)
       sp.bright = P.bright * (float)std::clamp(std::pow(std::max(0.5, (double)P.a) / dist, 1.2), 0.25, 1.6);
       v.planets.push_back(sp);

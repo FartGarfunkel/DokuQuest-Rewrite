@@ -26,6 +26,7 @@
 #include "sim/physics.h"
 #include "gen/ship_realm.h"
 #include "sim/celestial.h"
+#include "sim/system_model.h"
 #include "sim/creature_rig.h"
 #include "world/land.h"
 #include "world/placement.h"
@@ -280,6 +281,43 @@ void runStep(App& a, const json& st) {
     }
     vec3 d = glm::normalize(t - (p->pos + vec3(0, p->eye, 0)));
     p->pitch = std::asin(std::clamp(d.y, -1.f, 1.f)); p->yaw = std::atan2(-d.x, -d.z);
+  } else if (op == "lookSky" && p && s && st.value("what", std::string()) == "body") {   // lookSky{what: body, key, dx, dy}: aim at a body of the
+    // star system from where you are (sim/system_model.h: the ship's orbit, a world's land, home), dx/dy degrees aside
+    const BodyCard* here = bodyOfRealm(p->realm);
+    const bool up = p->realm == REALM_SHIP;
+    const std::string place = up ? shipOrbitKey(*s->level) : here ? here->key : std::string("home");
+    const SystemSkyView v = systemSkyView(s->level->info, place, up);
+    const std::string key = st.value("key", std::string("sun"));
+    vec3 d = v.sunDir; float ang = v.sunAngRadius;
+    for (const SkyBody& b : v.bodies) if (v.sys->bodies[b.index].key == key) { d = b.dir; ang = b.angRadius; }
+    p->pitch = std::asin(std::clamp(d.y, -1.f, 1.f)) + st.value("dy", 0.f) * (float)PI / 180.f; p->yaw = std::atan2(-d.x, -d.z) + st.value("dx", 0.f) * (float)PI / 180.f;
+    DQ_LOG("test: lookSky %s from %s%s: at %.2f %.2f %.2f, %.2f degrees across", key.c_str(), place.c_str(), up ? " (orbit)" : "", d.x, d.y, d.z, ang * 2 * 180 / PI);
+  } else if (op == "skyFind" && p && s) {   // skyFind{key, bodyMin, sunMin, sunMax, litMin, litMax}: the clock moved on (in steps of a hundredth
+    // of a day) until, from where you are, that body stands at least bodyMin high (the sine of its height), the sun's height
+    // is between sunMin and sunMax and the body is between litMin and litMax lit; never in a storm on the world
+    const BodyCard* here = bodyOfRealm(p->realm);
+    const bool up = p->realm == REALM_SHIP;
+    const std::string place = up ? shipOrbitKey(*s->level) : here ? here->key : std::string("home"), key = st.value("key", std::string("sun"));
+    LevelInfo I = s->level->info;
+    const double T0 = (double)I.day + I.time / DAY_LEN;
+    bool found = false;
+    for (int k = 0; k < 8000 && !found; k++) {
+      const double T = T0 + k * 0.01;
+      I.day = (i64)std::floor(T); I.time = (T - std::floor(T)) * DAY_LEN;
+      if (here) { int kind = 0; if (bodyStorm(*here, I.seed, I.day, I.time, kind) > 0.02f) continue; }
+      const SystemSkyView v = systemSkyView(I, place, up);
+      if (v.sunDir.y < st.value("sunMin", -1.f) || v.sunDir.y > st.value("sunMax", 1.f)) continue;
+      for (const SkyBody& b : v.bodies) if (v.sys->bodies[b.index].key == key && b.dir.y >= st.value("bodyMin", -1.f) && b.lit >= st.value("litMin", 0.f) && b.lit <= st.value("litMax", 1.f)) {
+        // (a ringed body: ringMin/ringMax how open its rings stand to you, degrees; ringLit: you see their sunlit face)
+        const float open = std::asin(std::min(1.f, std::fabs(glm::dot(b.pole, b.dir)))) * 180.f / (float)PI;
+        if (open < st.value("ringMin", 0.f) || open > st.value("ringMax", 90.f)) continue;
+        if (st.value("ringLit", false) && glm::dot(b.pole, b.light) * glm::dot(b.pole, -b.dir) <= 0) continue;
+        found = true;
+      }
+      if (key == "sun") found = true;
+      if (found) { s->level->info.day = I.day; s->level->info.time = I.time; DQ_LOG("test: skyFind %s from %s: day %lld time %.0f (sun height %.2f)", key.c_str(), place.c_str(), (long long)I.day, I.time, v.sunDir.y); }
+    }
+    result(found, "a moment with " + key + " in view from " + place);
   } else if (op == "lookSky" && p && s) {   // lookSky{what: sun|moon|planet, i}: aim at it in the home system's sky (sim/celestial.h)
     const SkyView v = homeSkyView(*s->level);
     const std::string what = st.value("what", std::string("sun"));

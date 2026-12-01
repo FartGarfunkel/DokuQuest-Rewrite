@@ -5,10 +5,14 @@
 #pragma once
 #include "render/frame.h"
 #include "render/end_sky.h"
+#include "sim/system_model.h"
 
 namespace dq {
 
 class Level;
+
+// a body of the star system drawn as a globe (render/sky_bodies.cpp): where it is, its size from here, how it's lit
+struct SkyGlobe { vec3 dir{0, 1, 0}, light{0, 1, 0}, pole{0, 1, 0}; float angRadius = 0.01f, spin = 0, lit = 1; const BodyLook* look = nullptr; };
 
 // One land's sky and light this frame (the original's `env`).
 struct SkyEnv {
@@ -27,9 +31,20 @@ struct SkyEnv {
   mat3 starRot{1};
   int nPlanets = 0; vec4 planet[6]{}; vec4 planetCol[6]{};   // (dir, size), (colour, brightness)
   bool space = false; float spin = 0;   // in orbit (your ship): black space all round, the home world below turning (spin: radians)
-  // the world hanging in a black sky (space): which (0 the home world, 1 a grey moon, 2 the red world, 3 the banded giant,
-  // 4 a volcanic moon), its direction, and how far off in its own radii (1.16 in a low orbit: it fills half the sky)
+  // in orbit, the world under the ship: its direction and how far off in its own radii (1.16 in a low orbit: it fills half
+  // the sky); painted with its look (belowLook below), or else one of the old painted kinds (0 the home world, 1 a grey
+  // moon, 2 the red world, 3 the banded giant, 4 a volcanic moon)
   int globeKind = 0; vec3 globeDir{0.104f, -0.966f, 0.19f}; float globeDist = 1.16f;
+  // the Sky Kit (sim/system_model.h): the star system's bodies where they really are, at their real size from here
+  std::vector<SkyGlobe> globes;          // big enough to be globes, far to near (the rest are points: planet[])
+  float bodyDay = 0, bodyThick = 0, bodyVis = 1;   // the land's day light over them, the air they're seen through, cloud cover
+  vec3 bodyHaze{0}, sysLight{1};         // that air's haze; the system's light (their night sides keep a little of it)
+  bool spaceGrad = false; vec3 palTop{0}, palMid{0}, palBottom{0}, sysUp{0, 0, -1}; float gradK = 1;   // space's three bands
+  float sunDisc = 0; vec3 sunCol{1};     // the sun as a hot disc and its glow (its radius, radians; 0: the old square sun)
+  bool airSky = false; vec3 skyLow{0}, solar{0};   // a land with air (not home's): its lower sky and the sky round the sun
+  float spaceMix = 0;                    // just down from orbit: space still fading into the land's sky
+  const BodyLook* belowLook = nullptr;   // in orbit: the world under the ship (its paint, axis, turn)
+  vec3 belowPole{0, 1, 0}; float belowSpin = 0;
   float endDensity = 0;      // the End: the land's fog density here (0 elsewhere); the fog closes in to view/density
   double beTicks = 0;       // the End: the world's time in ticks, for the End's turning sky
   int emberFog = 0;           // the classic Nether: 1 flat fog from the camera out, 2 the Old World's closer fog
