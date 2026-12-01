@@ -1036,9 +1036,16 @@ void Creature::update(Level& lv, float dt) {
   if (crawling) want *= 0.35f;
   if (limp) want *= std::max(0.3f, 1 - limp * 0.25f);
   lastWant = want;
-  float turn = wrapAngle(dir - yaw);
-  yaw += turn * std::min(1.f, dt * 8);
-  float tx = -std::sin(yaw) * want, tz = -std::cos(yaw) * want;
+  float tx, tz;
+  if (!std::isnan(aimYaw)) {   // aiming: turned to its mark, its feet going the move's way (a strafe, a step back)
+    yaw += wrapAngle(aimYaw - yaw) * std::min(1.f, dt * 6);
+    tx = -std::sin(dir) * want; tz = -std::cos(dir) * want;
+    aimYaw = NAN;
+  } else {
+    float turn = wrapAngle(dir - yaw);
+    yaw += turn * std::min(1.f, dt * 8);
+    tx = -std::sin(yaw) * want; tz = -std::cos(yaw) * want;
+  }
   if (T->hopper) {
     hopT -= dt;
     if (!onGround || want < 0.1f) { tx *= onGround ? 0 : 1; tz *= onGround ? 0 : 1; }
@@ -1154,6 +1161,12 @@ void Creature::idleHabits(Level& lv, float dt, float want) {
   if (peckT > 0) peckT -= dt;
   else if ((type == "chicken" || T->pecker) && onGround && want < 0.1f && frand() < dt * 0.5f) peckT = 0.35f;
   if (flutterT > 0) flutterT -= dt;
+}
+
+bool Creature::facingTo(vec3 at, float within) const {
+  const float dx = at.x - pos.x, dz = at.z - pos.z;
+  if (dx * dx + dz * dz < 1e-4f) return true;
+  return std::fabs(wrapAngle(std::atan2(-dx, -dz) - yaw)) <= within;
 }
 
 // ------------------------------------------------------------------ saving & snapshots

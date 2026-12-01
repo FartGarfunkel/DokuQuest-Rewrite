@@ -152,6 +152,10 @@ public:
   float armourPoints() const;
   // the night crowd
   bool aiming = false, sees = false, yelled = false; float shootT = -1, strafeT = 0, losT = 0, huntT = 0, alertT = 0, quarrelT = 0; int strafe = 1;
+  // set by a ranged attacker's AI each tick it aims: its body turns to face this while its feet go the move's way (strafing,
+  // backing off) — it shoots only once it faces its mark (facingTo). NAN: it faces the way it goes
+  float aimYaw = NAN;
+  bool facingTo(vec3 at, float within = 0.4f) const;
   u32 quarrel = 0, leader = 0, wary = 0; float waryT = 0;
   bool hasShade = false; vec3 shade{0}; float shadeT = 0;
   float fuse = 0; int size = 0;

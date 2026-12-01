@@ -386,6 +386,31 @@ int main(int argc, char** argv) {
     clearCreatures(*lv);
   }
 
+  {   // a skeleton with its back to you turns to face you before it looses an arrow (it can't shoot over its shoulder)
+    printf("a skeleton faces you to shoot\n");
+    clearCreatures(*lv);
+    p.mode = "survival"; p.hp = p.maxHp; p.pos = vec3(4.5f, Y, 4.5f); p.vel = vec3(0);
+    Creature* sk = spawnCreature(*lv, 0, "skeleton", vec3(4.5f, Y, 12.5f));
+    if (sk) {
+      sk->heldItem = "bow"; sk->yaw = 0;   // (yaw 0 faces -z... toward you: turn it round, its back to you)
+      sk->yaw = std::atan2(-(sk->pos.x - p.pos.x), -(sk->pos.z - p.pos.z));   // (facing away from you)
+      sk->shootT = 0; sk->sees = true; sk->losT = 1;
+      auto arrows = [&] { int n = 0; for (auto& e : lv->entities()) if (!e->removed && e->type == "arrow") n++; return n; };
+      const int a0 = arrows();
+      bool firedAway = false, fired = false;
+      for (int i = 0; i < (int)(4 / TICK_DT) && !sk->removed; i++) {
+        const bool facing = sk->facingTo(p.pos, 0.45f);
+        lv->tick(TICK_DT); p.hp = p.maxHp;
+        const int n = arrows();
+        if (n > a0 && !fired) { fired = true; firedAway = !facing && !sk->facingTo(p.pos, 0.45f); }
+      }
+      CHECK(fired && !firedAway, "it turns to face you, then shoots (shot %d, while facing away %d)", (int)fired, (int)firedAway);
+    } else CHECK(false, "a skeleton spawned");
+    clearCreatures(*lv);
+    for (auto& e : lv->entities()) if (e->type == "arrow") e->removed = true;
+    p.mode = "creative";
+  }
+
   printf(fails ? "\n%d check(s) FAILED\n" : "\nall passed\n", fails);
   return fails ? 1 : 0;
 }

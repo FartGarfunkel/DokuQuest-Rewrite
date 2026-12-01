@@ -395,11 +395,15 @@ static Move nightBase(Level& lv, Creature& m, const std::string& as, Entity* p, 
       std::optional<float> nd; if (dist > 2.2f) nd = m.navDir(lv, p->pos, dt);
       return {dist < 0.9f ? 0 : T.speed * 1.1f, nd ? *nd : toPlayer};
     }
-    if (m.aiming && m.shootT <= 0) { m.shootT = 1.6f + frand() * 1.2f; shootAt(lv, m, *p); }
+    // (it has to face you to shoot, as you do: turned to you while it aims, its feet going their own way; until it faces
+    //  you the bow waits. It had loosed arrows at you over its shoulder, backing off)
+    if (m.aiming) m.aimYaw = toPlayer;
+    if (m.aiming && m.shootT <= 0 && m.facingTo(p->pos)) { m.shootT = 1.6f + frand() * 1.2f; shootAt(lv, m, *p); }
+    else if (m.aiming && m.shootT <= 0) m.shootT = 0.05f;
     m.strafeT -= dt;
     if (m.strafeT <= 0) { m.strafeT = 1.5f + frand() * 2; m.strafe = frand() < 0.5f ? -1 : 1; }
     if (!sees || dist > 11) { auto nd = m.navDir(lv, p->pos, dt); return {T.speed, nd ? *nd : toPlayer}; }
-    if (dist < 5) return {T.speed * 0.9f, toPlayer + PI + m.strafe * 0.4f};
+    if (dist < 5) return {T.speed * 0.7f, toPlayer + PI + m.strafe * 0.4f};   // (backing off, still facing you)
     return {T.speed * 0.45f, toPlayer + m.strafe * PI / 2};
   }
   if (as == "spider") return spiderAI(lv, m, p, dist, dyp, toPlayer, near, dt);
@@ -470,7 +474,8 @@ static OptMove monsterAI(Level& lv, Creature& m, Entity* p, float dist, float dy
     if (m.hp < m.maxHp * 0.5f && m.drinkCd <= 0) { m.drinkT = 1.4f; m.drinkCd = 12; lv.fx->sound("eat", m.pos + vec3(0, 1.5f, 0)); return Move{0, toPlayer}; }
     if (!s.hunting) { m.wander(dt); return m.wanderMove(); }
     m.throwT -= dt;
-    if (s.sees && dist < 11 && m.throwT <= 0) { m.throwT = 2.6f + frand() * 1.2f; throwFlask(lv, m, *p); }
+    if (s.sees && dist < 11) m.aimYaw = toPlayer;   // (faces you to throw)
+    if (s.sees && dist < 11 && m.throwT <= 0 && m.facingTo(p->pos)) { m.throwT = 2.6f + frand() * 1.2f; throwFlask(lv, m, *p); }
     if (dist < 4) return Move{T.speed, toPlayer + PI + std::sin(m.age) * 0.5f};
     if (dist > 8 || !s.sees) return m.chase(lv, *p, dist, toPlayer, dt);
     return Move{T.speed * 0.3f, toPlayer + PI / 2 * (std::sin(m.age * 0.5f) > 0 ? 1 : -1)};
@@ -523,7 +528,8 @@ static OptMove monsterAI(Level& lv, Creature& m, Entity* p, float dist, float dy
     float wantY = std::max(p->pos.y + 2, m.pos.y - floor + 2.5f);
     m.flyVy = clampv((wantY - m.pos.y) * 1.5f, -2.f, 2.f);
     m.volleyT -= dt;
-    if (m.volleyT <= 0 && s.sees && dist < 20) {
+    if (s.sees && dist < 20) m.aimYaw = toPlayer;   // (turned to you as it shoots: it has to face you to)
+    if (m.volleyT <= 0 && s.sees && dist < 20 && m.facingTo(p->pos, 0.6f)) {
       m.shots++;
       vec3 e = m.pos + vec3(0, 0.6f, 0), d = p->pos + vec3(0, 1, 0) - e;
       float l = glm::length(d); if (l < 1e-3f) l = 1;

@@ -179,7 +179,7 @@ OptMove bossFight(Level& lv, Creature& m, Entity* p, float dist, float dyp, floa
   // ---- an attack under way
   if (state == "volley") {   // casting: bolts one after another
     const int shots = two ? 5 : 3, done = m.data.value("bfShots", 0);
-    if (t > 0.45f + done * 0.28f && done < shots) { shoot(lv, m, *p, K.shot.empty() ? "arcane" : K.shot, dmg * (K.shot == "arrow" ? 0.8f : 0.9f), 0.6f); m.data["bfShots"] = done + 1; }
+    if (t > 0.45f + done * 0.28f && done < shots && m.facingTo(p->pos, 0.5f)) { shoot(lv, m, *p, K.shot.empty() ? "arcane" : K.shot, dmg * (K.shot == "arrow" ? 0.8f : 0.9f), 0.6f); m.data["bfShots"] = done + 1; }
     if (done >= shots) finish(1.6f);
     m.lockMove = true; m.vel.x *= 0.7f; m.vel.z *= 0.7f;
     return Move{0, toPlayer};
@@ -250,12 +250,12 @@ OptMove bossFight(Level& lv, Creature& m, Entity* p, float dist, float dyp, floa
   }
   if (state == "throw") {   // you're out of reach: a stone, a web, a shot
     m.lockMove = true; m.vel.x *= 0.7f; m.vel.z *= 0.7f;
-    if (t > 0.5f && !m.data.value("bfHit", false)) {
+    if (t > 0.5f && !m.data.value("bfHit", false) && m.facingTo(p->pos, 0.5f)) {   // (once it faces you)
       m.data["bfHit"] = true;
       const std::string k = K.style == Style::Brood ? "web" : K.style == Style::Caster ? (K.shot.empty() ? "arcane" : K.shot) : "boss_rock";
       shoot(lv, m, *p, k, k == "web" ? 2.f : dmg);
     }
-    if (t > 0.9f) finish(1.1f);
+    if (t > 1.4f) finish(1.1f);
     return Move{0, toPlayer};
   }
 
