@@ -629,7 +629,7 @@ public:
     if (dexGo >= 0) { book.showSel(2000 + dexGo); dexCur = dexGo; dexGo = -1; }
     if (a.input.usingPad()) ui::padHint(14, -1, "Turn pages");
     book.hint(a.input.usingPad() ? "D-pad \xE2\x86\x90 \xE2\x86\x92: turn the pages \xC2\xB7 \xE2\x86\x91 \xE2\x86\x93: choose \xC2\xB7 A: read closer, follow a goal, open a creature \xC2\xB7 X: next bookmark \xC2\xB7 B: close"
-                                 : "J: close \xC2\xB7 K: your skills and perks \xC2\xB7 \xE2\x86\x90 \xE2\x86\x92 or the wheel: turn the pages \xC2\xB7 click a leaf on the tree, or a goal to follow it");
+                                 : "J: close \xC2\xB7 K: your gear stats \xC2\xB7 \xE2\x86\x90 \xE2\x86\x92 or the wheel: turn the pages \xC2\xB7 click a leaf on the tree, or a goal to follow it");
     book.end();
   }
   // ---- What next: a few goals from where you are (sim/guidance.h), each with why; one with points to spend opens your

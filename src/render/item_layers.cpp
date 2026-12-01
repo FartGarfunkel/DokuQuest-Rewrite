@@ -804,7 +804,11 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
     offJM = glm::rotate(offJM, glm::mix(0.55f, 0.30f, e), vec3(0, 1, 0));    // (turned in toward you)
     offJM = glm::rotate(offJM, glm::mix(-0.42f, -0.22f, e), vec3(1, 0, 0));   // (its top tipped away, as a book held low; raised to read, more upright)
     offJM = glm::rotate(offJM, 0.06f, vec3(0, 0, 1));
-    drawJournalBody(VR, offJM, offW, offH, 0.35f, L, bookUiDark(s.app));
+    // (on the tablet: its case in your off hand, its glass the bag's page; render/tablet_glass.h)
+    const float tabS = offW / TABLET_SCREEN_W;
+    const mat4 offT = glm::scale(offJM, vec3(offW / TABLET_SCREEN_W, offH / TABLET_SCREEN_H, tabS));
+    if (ui::tabletMenus()) { tabletGlassCaptureWorld(); drawTabletCase(VR, offT, L); }
+    else drawJournalBody(VR, offJM, offW, offH, 0.35f, L, bookUiDark(s.app));
     // the off hand holding its outer side
     drawArm(sideGrip(vec3(offJM * vec4(-offW * 0.5f * GRIP_OUT, -offH * 0.5f * GRIP_DOWN, 0.f, 1)), -1));
     offBook = true;
@@ -832,9 +836,14 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
   VR.end();
   if (offBook) {   // its pages, and where they are on the window (the mouse goes through them: ui/book_ui.h)
     ContentDraw& cd = contentDraw();
-    if (cd.begin(f, proj, false)) { drawJournalPages(cd, offJM, offW, offH, 0.35f, offJ, f.time, vec2(1, 1), false); cd.end(); }
+    const bool tabOff = ui::tabletMenus();
+    if (tabOff) {   // the glass: the bag's page on it, the world through it
+      const vec4 sp = offJ.spread, tr = offJ.texRect;
+      const vec4 uv(tr.x + sp.x * (tr.z - tr.x), tr.y + sp.y * (tr.w - tr.y), tr.x + sp.z * (tr.z - tr.x), tr.y + sp.w * (tr.w - tr.y));
+      drawTabletGlass(f, proj, tabletScreenMatrix(glm::scale(offJM, vec3(offW / TABLET_SCREEN_W, offH / TABLET_SCREEN_H, offW / TABLET_SCREEN_W))), offJ.tex, uv, true, 1.f);
+    } else if (cd.begin(f, proj, false)) { drawJournalPages(cd, offJM, offW, offH, 0.35f, offJ, f.time, vec2(1, 1), false); cd.end(); }
     const vec4 sp = offJ.spread;
-    const float top = offH * 0.045f;
+    const float top = tabOff ? TABLET_SCREEN_Z * offW / TABLET_SCREEN_W : offH * 0.045f;
     vec2 q[4];
     const vec2 uvs[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
     for (int k = 0; k < 4; k++) {
@@ -846,7 +855,7 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
     bookUiSetQuad(q);
     for (int k = 0; k < 4; k++) bookQuad[k] = q[k];
     bookOn = true;
-    bookUiSetBook(proj, offJM, offW, offH, top, 0.35f * 0.16f);   // (the mouse cast onto the pages exactly: render/journal_model.cpp geo's tilt)
+    bookUiSetBook(proj, offJM, offW, offH, top, tabOff ? 0.f : 0.35f * 0.16f);   // (the mouse cast onto the pages exactly: render/journal_model.cpp geo's tilt)
   }
   for (auto& [st2, m2] : over) itemHook(s, f, proj, st2, m2, itemModel(st2.id));
 }

@@ -198,7 +198,7 @@ private:
         { bool cl = s.extra.value("cinematicLean", false);
           if (kit.toggle("Lean the camera over stations", &cl, false, "Off (seamless first person): your view stays your own while you work a station. On: the camera glides in to lean over it and back out.")) { s.extra["cinematicLean"] = cl; s.save(); } }
         { bool bi = s.extra.value("bookInventory", true);
-          if (kit.toggle("Book Inventory", &bi, true, "Your inventory as an open book: you, your gear and your skills on the left page, crafting and your bag on the right (in Creative, the item catalogue). Chests, furnaces, the trommel, crafting tables and every station open as books too: the block on the left, your bag on the right. Off: the classic panels.")) { s.extra["bookInventory"] = bi; s.save(); } }
+          if (kit.toggle("Book Inventory", &bi, true, "Your inventory as an open book (or on the tablet): you and your gear on one page, crafting and your bag on the right (in Creative, the item catalogue). Chests, furnaces, the trommel, crafting tables and every station open as books too: the block on the left, your bag on the right. Off: the classic panels.")) { s.extra["bookInventory"] = bi; s.save(); } }
         if (a.session) { if (kit.action("HUD Layout", "Edit HUD\xE2\x80\xA6", "Move the HUD's pieces where you like them.")) a.pushScreen(makeHudEditScreen()); }
         else if (s.extra.contains("hudLayout") && !s.extra["hudLayout"].empty()) { if (kit.action("HUD Layout", "Reset", "Put the HUD back where it was.")) { s.extra.erase("hudLayout"); s.save(); } }
       }
