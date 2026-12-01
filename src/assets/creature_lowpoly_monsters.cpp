@@ -392,7 +392,7 @@ static void barFrame(Part& P) {   // a cube of glowing bars, its corners knobbed
 }
 static void crystalCore(Part& P) {   // a long faceted crystal, pointed at both ends, in its glowing colours
   const vec3 c = mid(P), h = half(P);
-  const u32 a = glowCol(vividest(P)), b = glowCol(lightest(P)), m = glowCol(P.mean());
+  const u32 v = vividest(P), a = glowCol(v), b = glowCol(mixCol(v, lightest(P), 0.5f)), m = glowCol(shadeCol(v, 0.82f));   // (its own pink, a lit band round it)
   P.tube({{c - vec3(0, h.y * 1.35f, 0), vec3(1, 0, 0), 0.03f, 0.03f, a}, {c - vec3(0, h.y * 0.3f, 0), vec3(1, 0, 0), h.x * 1.05f, h.z * 1.05f, b},
           {c + vec3(0, h.y * 0.3f, 0), vec3(1, 0, 0), h.x * 1.05f, h.z * 1.05f, m}, {c + vec3(0, h.y * 1.35f, 0), vec3(1, 0, 0), 0.03f, 0.03f, m}}, 6, false, false);
 }

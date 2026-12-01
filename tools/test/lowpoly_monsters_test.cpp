@@ -265,7 +265,11 @@ static void printTable(const std::string& only) {
     for (size_t i = 0; i < M->parts.size(); i++) if (m.C.shaped[i]) {
       const Box b = meshBox(m.C.part[i]);
       printf(" %s %zu", M->parts[i].name.c_str(), m.C.part[i].tris());
-      if (!only.empty()) printf(" [%.1f %.1f %.1f .. %.1f %.1f %.1f]\n  ", b.lo.x, b.lo.y, b.lo.z, b.hi.x, b.hi.y, b.hi.z);
+      if (!only.empty()) {   // (its box, and how many of its planes face in toward its middle: none should)
+        int in = 0; const LowPolyMesh& pm = m.C.part[i];
+        for (size_t q = 0; q < pm.md.quads(); q++) if (glm::dot(quadNormal(pm, q), quadMid(pm, q) - b.mid()) < -0.05f) in++;
+        printf(" [%.1f %.1f %.1f .. %.1f %.1f %.1f] %d facing in\n  ", b.lo.x, b.lo.y, b.lo.z, b.hi.x, b.hi.y, b.hi.z, in);
+      }
     }
     printf("\n");
     if (!only.empty()) {   // (its own tiles' pictures: how much of each part's is solid)
