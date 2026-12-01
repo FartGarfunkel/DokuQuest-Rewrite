@@ -32,6 +32,10 @@
   {"do": "travel", "to": "brimstone"},
   {"wait": 10, "do": "shipState", "arrive": true},
   {"wait": 30, "do": "expect", "orbit": "brimstone", "fuel": 38},
+  {"do": "travel", "to": "thane"},
+  {"wait": 10, "do": "shipState", "arrive": true},
+  {"wait": 30, "do": "expect", "orbit": "thane", "fuel": 36},
+  {"wait": 20, "do": "shot", "path": "scratch/ss_path_messages.png"},
   {"wait": 3, "do": "quit"}
  ]
 }
