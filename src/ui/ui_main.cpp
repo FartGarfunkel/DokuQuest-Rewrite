@@ -423,10 +423,12 @@ void uiAfterScreens(App& a) {
 }
 // each tab's picture on the tablet's strip (an item's icon)
 static std::string tabIcon(const std::string& key) {
-  static const std::pair<const char*, std::initializer_list<const char*>> M[] = {
-    {"inventory", {"chest"}}, {"stats", {"iron_chestplate"}}, {"tech", {"tech_dash", "redstone"}}, {"stable", {"lead"}}, {"guide", {"crafting_table"}},
-    {"map", {"filled_map", "map", "compass"}}, {"journal", {"writable_book", "book"}}, {"spells", {"enchanted_book", "book"}}, {"achievements", {"gold_ingot", "emerald"}}};
-  for (auto& [k, ics] : M) if (key == k) for (const char* i : ics) if (reg().item(i)) return i;
+  struct E { const char* key; const char* icons[3]; };
+  static const E M[] = {
+    {"inventory", {"chest", nullptr, nullptr}}, {"stats", {"iron_chestplate", nullptr, nullptr}}, {"tech", {"tech_dash", "redstone", nullptr}},
+    {"stable", {"lead", nullptr, nullptr}}, {"guide", {"crafting_table", nullptr, nullptr}}, {"map", {"filled_map", "map", "compass"}},
+    {"journal", {"writable_book", "book", nullptr}}, {"spells", {"enchanted_book", "book", nullptr}}, {"achievements", {"gold_ingot", "emerald", nullptr}}};
+  for (const E& e : M) if (key == e.key) for (const char* i : e.icons) if (i && reg().item(i)) return i;
   return "book";
 }
 // on the tablet: the tabs along the top of its glass, each its picture on a slanted key, the open one lit; LB and RB at

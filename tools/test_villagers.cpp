@@ -315,8 +315,8 @@ int main(int argc, char** argv) {
   check(useOnCreature(*L, *P, *lib, false) && opened.is_array() && opened[1] == "talk" && opened[2]["npc"] == lib->id, "using a villager opens the conversation (villagerScreen talk)");
   Talk t; talkOpen(*L, *P, *lib, t);
   check(t.title == "Librarian of Testbury" && !t.text.empty() && t.opts.size() >= 3 && t.opts[0].act == "shop" && t.opts.back().label == "Goodbye", "the librarian greets you; wares first, goodbye last");
-  bool hasPath = false; for (auto& o : t.opts) if (o.act == "path") hasPath = o.label.find("Mage") != std::string::npos;
-  check(hasPath, "the librarian offers the Mage's ways (paths.js)");
+  bool hasPath = false; for (auto& o : t.opts) if (o.act == "path") hasPath = true;
+  check(!hasPath, "no paths to teach (progression is by gear)");
   tick(0.5);
   check(npcOf(*lib)->value("p", 0) & NP_TALK, "they stand and talk while you talk with them");
   for (auto& o : t.opts) if (o.act == "shop") { talkChoose(*L, *P, t, (int)(&o - &t.opts[0])); break; }

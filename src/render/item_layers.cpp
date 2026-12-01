@@ -10,6 +10,9 @@
 #include "assets/item_build.h"
 #include "render/book_model.h"
 #include "render/journal_model.h"
+#include "render/tablet_glass.h"
+#include "assets/tablet_model.h"
+#include "ui/book.h"
 #include "ui/held_book.h"
 #include "render/content_draw.h"
 #include "core/tool_parts.h"
@@ -654,6 +657,51 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
     static JournalPic turnFrom; static bool hasTurn = false;
     if (p->bookFlip != lastFlip) { lastFlip = p->bookFlip; flipAt = f.time; hasTurn = open >= 1 && bookUiSnapshot(turnFrom); }   // (the pages as they were: the page turned over carries them)
     setBookPagesDark(bookUiDark(s.app));
+    if (ui::tabletMenus()) {   // the tablet (render/tablet_glass.h): off your left hip, up before you in both hands
+      const bool ui = bookUiOn(s.app);
+      vec4 crop(0, 0, 1, 1);
+      const bool pic = ui && open >= 1 && bookUiTexture() && bookUiCrop(crop);
+      static float aspect = 292.f / 180.f;   // (the glass's shape: the menus' spread, kept while it's put away)
+      if (pic) { const vec2 ts = bookUiSize(); aspect = (crop.z - crop.x) * ts.x / std::max(1.f, (crop.w - crop.y) * ts.y); }
+      const float D = 0.5f, tanH = 1.f / std::max(0.1f, proj[1][1]);
+      const float gh = 2 * D * tanH * 0.62f, gw = gh * aspect;   // (the glass: well over half the view's height at arm's length, the world round it)
+      const vec3 sc(gw / TABLET_SCREEN_W, gh / TABLET_SCREEN_H, gh / TABLET_SCREEN_H);
+      const vec3 home(0, -0.06f * D, -D - TABLET_SCREEN_Z * sc.z);
+      const vec3 belt = vec3(-0.34f, -0.55f, -0.62f), low = vec3(-0.2f, -0.26f, -0.7f);
+      const float kz = glm::mix(0.38f, 1.f, ph(0.45f, 0.9f));
+      const vec3 c = glm::mix(glm::mix(belt, low, pa), home, ph(0.33f, 0.9f));
+      const float roll = (1 - pb) * 0.55f, tip = (1 - pc) * 0.45f;   // (one-handed it leans; it tips up level as it comes)
+      const mat4 R = glm::rotate(glm::rotate(mat4(1), roll, vec3(0, 0, 1)), -tip, vec3(1, 0, 0));
+      const mat4 F = glm::translate(mat4(1), c) * R * glm::scale(mat4(1), sc * kz);
+      // the world behind it, copied before it goes in (the glass shows it through)
+      if (open > 0.02f) tabletGlassCaptureWorld();
+      drawTabletCase(VR, F, L);
+      const float halfW = sc.x * kz * TABLET_CASE_W * 0.5f, halfH = sc.y * kz * TABLET_CASE_H * 0.5f;
+      for (int sd : {1, -1}) {   // your own two hands round its grips (the right comes up later)
+        const vec3 side = c + vec3(R * vec4(sd * halfW * 0.93f, -halfH * 0.25f, 0.f, 0));
+        if (sd > 0 && pb <= 0.02f) continue;
+        drawArm(sideGrip(sd > 0 ? glm::mix(home + vec3(0.5f, -0.8f, 0.12f), side, pb) : side, sd));
+      }
+      VR.end();
+      const mat4 S = tabletScreenMatrix(F);
+      const float lightK = std::clamp(std::max(L.sky * f.daylight, L.block) * 0.9f + 0.1f, 0.25f, 1.f);
+      // the screen lights as it comes level; the menus on it once it's up
+      drawTabletGlass(f, proj, S, pic ? bookUiTexture() : 0, pic ? vec4(crop.x, 1 - crop.y, crop.z, 1 - crop.w) : vec4(0, 0, 1, 1), open > 0.02f, lightK);
+      if (pic) {   // where the glass is on the window (the mouse goes through it: ui/book_ui.h)
+        const vec3 corners[4] = {vec3(S * vec4(-0.5f, -0.5f, 0, 1)), vec3(S * vec4(0.5f, -0.5f, 0, 1)), vec3(S * vec4(0.5f, 0.5f, 0, 1)), vec3(S * vec4(-0.5f, 0.5f, 0, 1))};
+        bookOnWindow(proj, corners, (float)s.app.width, (float)s.app.height);
+        vec2 lo(1e9f), hi(-1e9f);
+        for (const vec3& k : corners) {
+          const vec4 q = proj * vec4(k, 1);
+          const vec2 n = vec2(q) / q.w;
+          const vec2 px((n.x * 0.5f + 0.5f) * s.app.width, (1 - (n.y * 0.5f + 0.5f)) * s.app.height);
+          lo = glm::min(lo, px); hi = glm::max(hi, px);
+        }
+        const vec2 cs(crop.z - crop.x, crop.w - crop.y), sz = hi - lo;
+        bookUiSetRect(lo - sz * vec2(crop.x, crop.y) / cs, lo + sz * (vec2(1) - vec2(crop.x, crop.y)) / cs);
+      }
+      return;
+    }
     // held up to read, close: the pages square to your view and as tall as most of it, the menus on them (ui/book_ui.h)
     const bool ui = bookUiOn(s.app);
     const float D = 0.5f, tanH = 1.f / std::max(0.1f, proj[1][1]);

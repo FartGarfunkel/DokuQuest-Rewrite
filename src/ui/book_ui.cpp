@@ -404,16 +404,19 @@ void bookUiRender(App& a, bool station) {
       std::vector<u8> out((size_t)ow * oh * 3);
       for (int y = 0; y < oh; y++) for (int x = 0; x < ow; x++) {
         const int sx0 = x * cw / ow, sx1 = std::max(sx0 + 1, (x + 1) * cw / ow), sy0 = (oh - 1 - y) * ch / oh, sy1 = std::max(sy0 + 1, (oh - y) * ch / oh);
-        float acc[4] = {0, 0, 0, 0}; int n = 0;
+        float acc[4] = {0, 0, 0, 0}, raw[3] = {0, 0, 0}; int n = 0;   // (raw: the colours as drawn, already carrying their alpha)
         for (int sy = sy0; sy < sy1 && sy < ch; sy++) for (int sx = sx0; sx < sx1 && sx < cw; sx++) {
           const u8* s = &px[((size_t)sy * cw + sx) * 4];
           const float al = s[3] / 255.f;
-          for (int c = 0; c < 3; c++) acc[c] += s[c] * al;
+          for (int c = 0; c < 3; c++) { acc[c] += s[c] * al; raw[c] += s[c]; }
           acc[3] += al; n++;
         }
         u8* d = &out[((size_t)y * ow + x) * 3];
         const float al = n ? acc[3] / n : 0;
-        if (al < 0.5f) { d[0] = 255; d[1] = 0; d[2] = 255; }
+        if (ui::tabletMenus()) {   // (the tablet's glass: the menus over its own deep blue, every pixel kept)
+          static const float GLASS[3] = {14, 44, 78};
+          for (int c = 0; c < 3; c++) d[c] = (u8)std::clamp(GLASS[c] * (1 - al) + raw[c] / std::max(1, n), 0.f, 255.f);
+        } else if (al < 0.5f) { d[0] = 255; d[1] = 0; d[2] = 255; }
         else for (int c = 0; c < 3; c++) d[c] = (u8)std::clamp(acc[c] / std::max(1e-4f, acc[3]), 0.f, 255.f);
       }
       static size_t lastHash = 0; static std::string lastLay;

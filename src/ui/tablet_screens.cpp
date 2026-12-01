@@ -19,7 +19,7 @@ using namespace ui;
 
 namespace {
 Player* me(App& a) { return a.session && a.session->player && !a.session->player->dead ? a.session->player : nullptr; }
-std::string iconOr(std::initializer_list<const char*> ks) { for (const char* k : ks) if (reg().item(k)) return k; return std::string(); }
+std::string iconOr(std::initializer_list<const char*> ks) { for (const char* k : ks) if (k && reg().item(k)) return k; return std::string(); }   // (called with the list in place: it lives through the call)
 ImU32 kindInk(char k) {
   switch (k) { case 'g': return ink::good; case 'l': return ink::key; case 't': return col::rgb(0x8fe3ff); case 'e': return col::rgb(0xc8a0ff); case 'x': return ink::bad; default: return ink::text; }
 }
@@ -188,10 +188,11 @@ private:
     playClick();
   }
   void slotRow(App& a, Player& p, BookRows& r, int s, float z, bool press) {
-    const float lh = textSize(F_BODY, "Ag").y, box = std::round(lh * 2.4f);
-    BookRow row; row.h = box + 8 * z; row.sel = s;
+    const float lh = textSize(F_BODY, "Ag").y, box = std::round(lh * 2.4f), sh = textSize(F_SMALL, "Ag").y;
     const TechDef* t = techFitted(p, s);
     const std::string icon = t ? t->item : std::string(), name = t ? t->name : std::string("Empty"), does = t ? t->does : std::string(techSlotName(s)) + " tech goes here";
+    const int nl = std::max(1, (int)Book::wrap(F_SMALL, does, book.pageW() - box - 9 * z).size());
+    BookRow row; row.h = std::max(box, lh * 1.75f + nl * sh) + 8 * z; row.sel = s;
     const float cd = techCooldownLeft(p, s);
     if (press && t) pendingOff = s;
     row.draw = [this, s, icon, name, does, cd, box, lh, z, t](ImDrawList* dl, ImVec2 q, float w) {
@@ -204,7 +205,8 @@ private:
       const float x = q.x + box + 7 * z;
       text(dl, F_SMALL, ImVec2(x, q.y), ink::muted, (std::string(techSlotName(s)) + " \xC2\xB7 " + buttonOf(s)).c_str(), w - box - 9 * z);
       text(dl, F_BODY, ImVec2(x, q.y + lh * 0.8f), t ? ink::head : ink::muted, name.c_str(), w - box - 9 * z);
-      text(dl, F_SMALL, ImVec2(x, q.y + lh * 1.75f), ink::text, does.c_str(), w - box - 9 * z);
+      float yy = q.y + lh * 1.75f;
+      for (const std::string& ln : Book::wrap(F_SMALL, does, w - box - 9 * z)) { text(dl, F_SMALL, ImVec2(x, yy), ink::text, ln.c_str()); yy += textSize(F_SMALL, "Ag").y; }
       if (cd > 0.05f) { const std::string c = strFormat("%.1f s", cd); const ImVec2 cs = textSize(F_SMALL, c.c_str()); text(dl, F_SMALL, ImVec2(q.x + w - cs.x, q.y), ink::bad, c.c_str()); }
       if (hot && ImGui::IsMouseClicked(0) && t) pendingOff = s;
     };

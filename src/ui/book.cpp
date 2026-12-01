@@ -450,7 +450,7 @@ void Book::draw(const std::vector<BookRows>& sections) {
   // bookmarks: the chosen one in front of the pages, the rest behind them
   const int nt = (int)tabs_.size();
   const float ts = std::min(k * 0.8f, (bh - 16 * k) / std::max(1, nt) / 30.f), tw = 32 * ts, th = 28 * ts;
-  const float gts = std::min(k * 0.8f, (bh - 40 * k) / std::max(1, nt) / 20.f);   // (on the glass: keys down the right edge, inside it)
+  const float gts = std::min(k * 0.72f, (bh - 40 * k) / std::max(1, nt) / 20.f);   // (on the glass: keys down the right edge, inside it)
   auto tabRect = [&](int i, ImVec2& p0, ImVec2& p1) {
     if (g_glass) { p0 = ImVec2(o.x + bw - 4 * k - std::round(18 * gts), o.y + 24 * k + i * std::round(20 * gts)); p1 = ImVec2(p0.x + std::round(18 * gts), p0.y + std::round(18 * gts)); return; }
     p0 = ImVec2(o.x + bw - 9 * ts, o.y + 8 * k + i * (th + 2 * ts)); p1 = ImVec2(p0.x + tw, p0.y + th);

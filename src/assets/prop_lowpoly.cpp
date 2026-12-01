@@ -60,6 +60,7 @@ const std::map<std::string, Builder>& builders() {
       {"kit_locker", {prop::kitLocker, 600}},
       {"wall_lantern", {prop::wallLantern, 600, vec3(-0.5f), vec3(0.5f), true}},
       {"tool_rack", {prop::toolRackP, 800, vec3(-0.5f), vec3(0.5f), true}},
+      {"menu_tablet", {prop::menuTablet, 1400, vec3(-0.5f), vec3(0.5f), true}},   // (held in the hands, never placed: render/item_layers.cpp; "wall": its foot on no floor)
       {"canopy_bay", {prop::canopyBay, 2400, vec3(-3.75f, -0.5f, -0.3f), vec3(3.75f, 3.3f, 3.65f)}},
   };
   return B;

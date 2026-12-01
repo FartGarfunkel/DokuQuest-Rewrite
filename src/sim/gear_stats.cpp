@@ -87,7 +87,7 @@ StatLine statEnergy(const Player& p) {
   L.src.push_back({"Your own", BASE_ENERGY, 'b'});
   gemSources(p, "stamina", false, L.src);
   if (const float pct = talent(p, "stamina"); std::fabs(pct) > 1e-5f) L.src.push_back({"Gems (all)", pct, 'g', "%"});
-  if (const float r = staminaRegenFactor(p); std::fabs(r - 1) > 0.005f) L.src.push_back({"Comes back", r - 1, r < 1 ? 'p' : 'g', "%"});
+  if (const float r = staminaRegenFactor(p); std::fabs(r - 1) > 0.005f) L.src.push_back({r < 1 ? "comes back slower (your armour's weight)" : "comes back faster", r - 1, r < 1 ? 'p' : 'g', "%"});
   L.total = maxEnergyOf(p);
   return L;
 }
@@ -207,7 +207,6 @@ StatLine statSpeed(const Player& p) {
   L.src.push_back({"Your own", 1, 'b', "%"});
   if (const float s = talent(p, "speed"); std::fabs(s) > 1e-5f) L.src.push_back({"Gems", s, 'g', "%"});
   if (const float w = talent(p, "weight"); std::fabs(w) > 1e-5f) L.src.push_back({"Load", -w, 'g', "%"});
-  if (const float b = armourBurden(p); b > 0.005f) L.src.push_back({"Armour burden (rolls, stamina)", b, 'p', "%"});
   L.total = moveFactor(p);
   return L;
 }
@@ -285,7 +284,7 @@ std::string statValueText(const StatLine& l) {
 }
 std::string statSourceText(const StatSource& s) {
   std::string v;
-  if (s.unit == "%") v = pc(s.v, true);
+  if (s.unit == "%") v = pc(s.v, s.kind != 'b');
   else if (s.unit == "C") v = num(s.v) + " \xC2\xB0" "C";
   else if (s.unit.empty() && s.v == 0) v = "";
   else v = (s.v > 0 && s.kind != 'b' ? "+" : "") + num(s.v) + (s.unit.empty() || s.unit == "armour" ? (s.unit.empty() ? "" : " armour") : " " + s.unit);

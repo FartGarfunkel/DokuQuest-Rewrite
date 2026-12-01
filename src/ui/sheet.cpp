@@ -180,8 +180,10 @@ DollState& doll() { static DollState d; if (!d.view) d.view = new CharPreview();
 }
 void drawDoll(ImDrawList* dl, ImVec2 a, ImVec2 b, const Player& pl, double t) {
   // canvas: radial-gradient(ellipse at 50% 80%, #2c241c, #0a0806) with a sunk border
-  dl->AddRectFilledMultiColor(a, b, col::rgb(0x0a0806), col::rgb(0x0a0806), col::rgb(0x2c241c), col::rgb(0x2c241c));
-  bevel(dl, a, b, col::slLo, col::slHi, 2 * Z());
+  if (!glassUi()) {   // (on the tablet's glass you stand on the glass itself)
+    dl->AddRectFilledMultiColor(a, b, col::rgb(0x0a0806), col::rgb(0x0a0806), col::rgb(0x2c241c), col::rgb(0x2c241c));
+    bevel(dl, a, b, col::slLo, col::slHi, 2 * Z());
+  }
   DollState& D = doll();
   ImGuiIO& io = ImGui::GetIO();
   // dragging turns it; let go and it carries on turning a little this way and that from there

@@ -239,6 +239,20 @@ std::vector<StableEntry> stableList(Level& lv, const std::string& owner) {
     c.dim = live ? jsDimOf(*live) : r.value("dim", 0);
     c.rest = c.state == "resting" ? std::max(0, (int)std::ceil(r.value("restUntil", 0.0) - now)) : 0;
     c.fav = r.value("fav", false); c.mount = stableIsMount(c.type);
+    {   // the Pets panel's: its stats from its kind (and the barding it wears), its gear, what it's doing now
+      const json& T = mobT(c.type);
+      c.attack = T.value("damage", 0.f); c.speed = T.value("speed", 1.f);
+      auto* lc = dynamic_cast<Creature*>(live);
+      if (lc) {
+        c.armour = lc->armourPoints();
+        for (const ItemStack& g : mountGear(*lc)) if (!g.empty()) c.gear.push_back(g.id);
+        const std::string pack = mountPack(*lc); if (!pack.empty()) c.gear.push_back(pack == "chest" ? "chest" : "bundle");
+        c.doing = riderOf(lv, *lc) ? "Ridden" : lc->sleeping ? "Asleep" : lc->sitting ? "Sitting" : lc->stay ? "Staying put" : "Following you";
+      } else {
+        if (c.saddled) c.gear.push_back("saddle");
+        if (r.contains("horseArmor") && r["horseArmor"].is_string()) c.gear.push_back(r["horseArmor"].get<std::string>());
+      }
+    }
     out.push_back(c);
   }
   return out;
@@ -271,7 +285,8 @@ bool stableCreatureDies(Level& lv, Entity& m) {
 json stableListJson(const std::vector<StableEntry>& l) {
   json a = json::array();
   for (auto& c : l) a.push_back({{"uid", c.uid}, {"type", c.type}, {"name", c.name}, {"kind", c.kind}, {"state", c.state}, {"named", c.named}, {"saddled", c.saddled}, {"baby", c.baby},
-                                 {"here", c.here}, {"fav", c.fav}, {"mount", c.mount}, {"hp", c.hp}, {"maxHp", c.maxHp}, {"x", c.x}, {"z", c.z}, {"dim", c.dim}, {"rest", c.rest}, {"variant", c.variant}});
+                                 {"here", c.here}, {"fav", c.fav}, {"mount", c.mount}, {"hp", c.hp}, {"maxHp", c.maxHp}, {"x", c.x}, {"z", c.z}, {"dim", c.dim}, {"rest", c.rest}, {"variant", c.variant},
+                                 {"atk", c.attack}, {"arm", c.armour}, {"spd", c.speed}, {"gear", c.gear}, {"doing", c.doing}});
   return a;
 }
 std::vector<StableEntry> stableListFromJson(const json& j) {
@@ -283,6 +298,8 @@ std::vector<StableEntry> stableListFromJson(const json& j) {
     c.named = o.value("named", false); c.saddled = o.value("saddled", false); c.baby = o.value("baby", false); c.here = o.value("here", false);
     c.fav = o.value("fav", false); c.mount = o.value("mount", false); c.hp = o.value("hp", 0.f); c.maxHp = o.value("maxHp", 1.f);
     c.x = o.value("x", 0.f); c.z = o.value("z", 0.f); c.dim = o.value("dim", 0); c.rest = o.value("rest", 0); c.variant = o.value("variant", "");
+    c.attack = o.value("atk", 0.f); c.armour = o.value("arm", 0.f); c.speed = o.value("spd", 0.f); c.doing = o.value("doing", std::string());
+    if (o.contains("gear") && o["gear"].is_array()) for (auto& g : o["gear"]) if (g.is_string() && c.gear.size() < 6) c.gear.push_back(g.get<std::string>());
     out.push_back(c);
   }
   return out;

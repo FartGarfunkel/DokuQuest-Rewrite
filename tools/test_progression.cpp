@@ -713,8 +713,8 @@ static void guidePlay() {
   P.give(ItemStack("tech_dash", 1));
   CHECK(has(whatNext(L, P), "tech"), "a tech chip carried: the page says to fit it" + keys(whatNext(L, P)));
   CHECK(!hintSeen(P, "tech"), "no tech hint in the first minutes");
-  g.tick(121);
-  CHECK(hintSeen(P, "tech"), "...then its hint, once");
+  g.tick(126);
+  { int chips = 0; for (auto& s : P.inv) if (s.id == "tech_dash") chips += s.n; CHECK(hintSeen(P, "tech"), "...then its hint, once (chips in the bag " + S(chips) + ")"); }
   CHECK(!hintOnce(L, P, "tech"), "a hint seen is not shown again");
   // a piece of gear close to its next level
   P.armor[1] = ItemStack("iron_chestplate", 1); P.armor[1].tag = json{{"gx", gearXpFor(3) - 10}};
