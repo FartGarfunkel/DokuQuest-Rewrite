@@ -8,6 +8,8 @@
 // orbit where it is now, the ship at its world or, under way, along its course to where it's going, the course drawn.
 // Every prop with screens is drawn the same way (the status kiosk, the wall terminal); the terminal scrolls the ship's
 // log, a line a second and a blinking cursor (what a crewed ship's screens do), dark but for its cursor without power.
+// A ship computer's tube monitor (assets/prop_computers.cpp) shows the machine waiting, READY and a cursor, while its
+// computer runs nothing and the ship has power (the program's own picture is render/monitor_layer.cpp's).
 #include "render/item_layers.h"
 #include "render/content_draw.h"
 #include "sim/ship.h"
