@@ -969,8 +969,18 @@ bool makePiece(const std::string& style, const std::string& kind, const std::str
           if (j < 0 || drop[j] || shapeOf(j) != ShapeKind::Stairs || (m0(j) & 4)) return false;
           const VPBlock& b = P.blocks[j];
           if (!isAir(b.x, b.y + 1, b.z) || !onFloor(b.x, b.y, b.z)) return false;
-          if (!ours) { bool roof = false; for (int yy = b.y + 2; yy < std::min(SY, b.y + 9) && !roof; yy++) roof = at2(b.x, yy, b.z) >= 0 && !isAir(b.x, yy, b.z); if (!roof) return false; }
           const int rf = m0(j) & 3, bx = b.x + DX[rf], bz = b.z + DZ[rf];
+          if (!ours) {   // (an imported piece's: under a roof, or out of doors drawn up to a table in front of it: a yard's table set)
+            bool roof = false; for (int yy = b.y + 2; yy < std::min(SY, b.y + 9) && !roof; yy++) roof = at2(b.x, yy, b.z) >= 0 && !isAir(b.x, yy, b.z);
+            bool atTable = false;
+            for (int d = 1; d <= 2 && !atTable; d++) {
+              const int t = at2(b.x - d * DX[rf], b.y, b.z - d * DZ[rf]);
+              if (t < 0) continue;
+              const BlockDef& td = RR.block(idOf(t));
+              atTable = td.str("furniture") == "table" || table.count(ck(P.blocks[t].x, P.blocks[t].y, P.blocks[t].z)) || weak.count(ck(P.blocks[t].x, P.blocks[t].y, P.blocks[t].z));
+            }
+            if (!roof && !atTable) return false;
+          }
           const int up1 = at2(bx, b.y + 1, bz);
           if (shapeOf(up1) == ShapeKind::Stairs || shapeOf(up1) == ShapeKind::Slab) return false;   // a staircase going on up
           if (full(at2(bx, b.y, bz)) && isAir(bx, b.y + 1, bz) && full(at2(bx + DX[rf], b.y, bz + DZ[rf])) && isAir(bx + DX[rf], b.y + 1, bz + DZ[rf])) return false;   // a step up onto a raised floor (a lone block behind, a target or a barrel, isn't one)
@@ -1016,6 +1026,8 @@ bool makePiece(const std::string& style, const std::string& kind, const std::str
             const VPBlock& c = P.blocks[j];
             if (backrest(c, rf, false)) back = true;
             for (int d = 1; d <= 2; d++) { const long long q = ck(c.x + d * DX[front], c.y, c.z + d * DZ[front]); if (table.count(q) || weak.count(q)) { tbl = true; tks.push_back(q); break; } }
+            // (a real table already there, ours: a stair drawn up to it is a chair; the outdoor table sets were left stairs)
+            if (!tbl) for (int d = 1; d <= 2 && !tbl; d++) { const int t = at2(c.x + d * DX[front], c.y, c.z + d * DZ[front]); if (t >= 0 && RR.block(idOf(t)).str("furniture") == "table") tbl = true; }
             // (a long table of plain blocks or top slabs at seat height, open above, on the floor: each cell of it a table)
             if (!tbl) {
               const int t = at2(c.x + DX[front], c.y, c.z + DZ[front]);

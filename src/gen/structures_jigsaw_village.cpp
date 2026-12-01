@@ -1056,7 +1056,10 @@ void jigsawTownBuild(SP& P, const Town& v, const JigsawTown& J) {
           if (id == PATH && lr() < 0.04 && !st.path.empty()) { const BlockId w2 = bid(st.path[jsFloor(lr() * st.path.size())]); if (w2 != NOBLOCK && w2 != AIR) id = w2; }   // a worn stone now and then
         }
         if (k.y == 0 && id != PLANKS && (id == PATH || (reg().tSolid[id] && !reg().tShape[id]))) {
-          const int f = P.w.buf.landOn && landSoil(id) ? -1 : stairFace(x, z, g);   // (a Smooth world: a path is land, and the land slopes it)
+          // (a Smooth world: a path is land, and the land slopes it. A paved street's stones on a slope are worn ground there,
+          //  the land too: kept cubes and turned into stair blocks, a street climbed a hill in cube steps between dirt walls)
+          int f = P.w.buf.landOn && landSoil(id) ? -1 : stairFace(x, z, g);
+          if (P.w.buf.landOn && f >= 0) { id = PATH; f = -1; }
           if (f >= 0) { const BlockId sb = stairOf(id); if (sb != NOBLOCK && sb != AIR) { id = sb; stairMeta = f; } }
         }
       } else {
@@ -1160,7 +1163,8 @@ void jigsawTownBuild(SP& P, const Town& v, const JigsawTown& J) {
     int g = P.ground(x, z); BlockId pv = PATH;
     if (g < SEA_LEVEL && tLiquid(P.get(x, g + 1, z))) { g = SEA_LEVEL; pv = PLANKS; }
     if (pv == PATH && vbase(v.style) == VS_DESERT && !st.path.empty()) { const BlockId sp = bid(P.w.buf.landOn ? std::string("sand") : st.path[0]); if (sp != NOBLOCK && sp != AIR) pv = sp; }   // (Smooth: worn ground)
-    const int f = pv != PLANKS && !(P.w.buf.landOn && landSoil(pv)) ? stairFace(x, z, g) : -1;   // (a Smooth world: the land slopes a path)
+    int f = pv != PLANKS && !(P.w.buf.landOn && landSoil(pv)) ? stairFace(x, z, g) : -1;   // (a Smooth world: the land slopes a path)
+    if (P.w.buf.landOn && f >= 0) { pv = PATH; f = -1; }   // (and a paved way on a slope: worn ground, the land, not steps)
     if (f >= 0) P.putId(x, g, z, stairOf(pv), (u8)f); else P.putId(x, g, z, pv);
     for (int yy = g + 1; yy <= g + 4; yy++) { const BlockId u = P.get(x, yy, z); if (u != AIR && u != NOBLOCK && softBlock(u) && !tLiquid(u)) P.put(x, yy, z, "air"); }
   }
