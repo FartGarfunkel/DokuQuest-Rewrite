@@ -1,6 +1,7 @@
 // client/test_script.cpp — scripted playtests: `dokuquest --smoke-script steps.json` drives the real game the
 // way a person does (keys, mouse, a virtual controller), runs commands, checks state and takes screenshots,
-// so bugs can be reproduced headless. Each step waits `wait` frames (default 1) after the previous one.
+// so bugs can be reproduced headless. Each step waits `wait` frames (default 1) after the previous one, and `secs` real
+// seconds too if given (for what runs on the clock: lying down in bed, the night's fade).
 //   {"steps":[{"wait":120,"do":"give","item":"chest"}, {"do":"key","key":"E","hold":3},
 //             {"do":"pad","button":"a"}, {"do":"expect","screen":"inventory"}, {"do":"shot","path":"/tmp/a.png"}]}
 // do: key{key,hold} type{text} mouse{button,hold,x?,y?} move{dx,dy} pad{button,hold,id?} padaxis{axis,value,hold,id?}
@@ -14,7 +15,7 @@
 //     hurt{entity,amount,tool,type,at} (strike the nearest creature of that type as the player, e.g. tool "axe")
 //     kill (the player / "local" dies)  drop{path} (a file dropped on the window) screen{name} (open a screen; "close" pops) data{key,value} wear{item,slot?}
 //     expect{screen | block:[x,y,z],is | entity,near | held | inv:slot,item,n | count:item,n | cursor:item |
-//            container:[x,y,z],slot,item,n | blockEntity:[x,y,z],has:text | typing (the text box being edited holds it; null: none) | tooltipNear (true: a tooltip beside the pad's highlight; false: none) | nav (the highlight is on an item with this text in its label)} navlog{tag} setting{key,value} lookAt{entity,job?,dist?: aim at (and stand dist south of) the nearest creature of a type} report{near?,ents?: a type, to list where each stands} shot{path} save leave open{world} quit
+//            container:[x,y,z],slot,item,n | blockEntity:[x,y,z],has:text | bedEye:[lo,hi] (lying in bed, your eyes' height; rel: over the anchor) | typing (the text box being edited holds it; null: none) | tooltipNear (true: a tooltip beside the pad's highlight; false: none) | nav (the highlight is on an item with this text in its label)} navlog{tag} setting{key,value} lookAt{entity,job?,dist?: aim at (and stand dist south of) the nearest creature of a type} report{near?,ents?: a type, to list where each stands} shot{path} save leave open{world} quit
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
 #include "gen/space_bodies.h"
@@ -54,6 +55,7 @@
 #include "sim/player.h"
 #include "sim/combat.h"
 #include "render/instruments.h"
+#include "render/char_layer.h"
 #include "render/creature_sheet.h"
 #include "render/item_sheet.h"
 #include "core/registry.h"
@@ -84,6 +86,7 @@ namespace {
 struct Later { u64 frame; std::function<void()> fn; };
 struct Runner {
   std::vector<json> steps; size_t next = 0; u64 due = 0; bool on = false, done = false;
+  double dueT = 0;           // a step's "secs": real seconds to wait as well as its frames (what runs on the clock: sleep, ticks)
   std::vector<Later> later;
   SDL_Joystick* vjoy = nullptr;               // virtual pad 0 (the one every step used before)
   std::vector<SDL_Joystick*> vjoys;           // virtual pads 0..3 (split screen: a step's "id" picks one)
@@ -519,6 +522,12 @@ void runStep(App& a, const json& st) {
   } else if (op == "expect") {
     if (st.contains("realm") && p) result(p->realm == st.value("realm", 0), "in realm " + std::to_string(st.value("realm", 0)) + " (in " + std::to_string(p->realm) + ")");
     if (st.contains("sleeping") && p) result(p->sleeping == st.value("sleeping", false), std::string(st.value("sleeping", false) ? "asleep" : "awake") + (p->sleeping ? " (asleep)" : " (awake)"));
+    if (st.contains("bedEye") && st["bedEye"].is_array() && st["bedEye"].size() == 2) {   // bedEye:[lo, hi]: lying down, your eyes this high (rel: over the anchor)
+      vec3 be; float by = 0, br = 0;
+      const bool lying = bedEyeWorld(be, by, br);
+      const float y = be.y - (st.value("rel", false) ? (float)R.anchor.y : 0.f), lo = st["bedEye"][0].get<float>(), hi = st["bedEye"][1].get<float>();
+      result(lying && y >= lo && y <= hi, lying ? strFormat("in bed, eyes %.2f up (want %.2f..%.2f)", y, lo, hi) : std::string("not lying in a bed"));
+    }
     if (st.contains("riding") && p) result((p->riding != 0) == st.value("riding", false), std::string(st.value("riding", false) ? "sitting or riding" : "on foot") + " (riding " + std::to_string(p->riding) + ")");
     if (st.contains("air") && s && p) {   // the air where you are (sim/suit.h: breathable thin none poison)
       const std::string a = placeAirName(placeAir(*s->level, *p));
@@ -1052,10 +1061,14 @@ void testScriptFrame(App& a) {
     if (R.cHp >= 0 && p.hp < R.cHp - 0.01f) DQ_LOG("test: combat hit -%.1f hp (shield %s, block %.2f, stamina %.0f)", R.cHp - p.hp, p.blockT > 0 ? "up" : "down", p.blockT, p.stamina);
     R.cParry = p.parryFlash; R.cDodge = p.dodgeT; R.cHp = p.hp;
   }
-  while (R.next < R.steps.size() && a.frame >= R.due) {
+  while (R.next < R.steps.size() && a.frame >= R.due && nowSeconds() >= R.dueT) {
     const json st = R.steps[R.next++];
     try { runStep(a, st); } catch (const std::exception& e) { result(false, std::string("step threw: ") + e.what()); }
-    if (R.next < R.steps.size()) { R.due = a.frame + std::max(0, R.steps[R.next].value("wait", 1)); if (R.due > a.frame) break; }
+    if (R.next < R.steps.size()) {
+      R.due = a.frame + std::max(0, R.steps[R.next].value("wait", 1));
+      R.dueT = nowSeconds() + std::max(0.0, R.steps[R.next].value("secs", 0.0));
+      if (R.due > a.frame || R.dueT > nowSeconds()) break;
+    }
   }
   if (R.next >= R.steps.size() && R.later.empty() && !R.done) {
     R.done = true; R.on = false;
