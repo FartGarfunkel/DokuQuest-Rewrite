@@ -2,7 +2,8 @@
 // from where the hook caught, as long as it is, down to the ground and lying there if it's longer; render/content_layers
 // draws it as a chain of short pieces that sways, piles on the ground and follows the hand that holds it.
 //
-// Hold it: jump into it, or stand by it and use it with an empty hand. Hanging on it you swing under where it hangs:
+// Hold it: jump into it, or stand by it and use it with an empty hand. Sneak and use it to tug the hook free: it drops to
+// you, rope and all. Hanging on it you swing under where it hangs:
 // the movement keys push you along your look (pump the swing), hold jump to climb up it, sneak to slide down it (past
 // its end you drop off), use to let go, flying on as you were swinging (Player::ropeHold, sim/player.cpp ropeStep).
 #pragma once

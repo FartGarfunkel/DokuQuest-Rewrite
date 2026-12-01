@@ -268,6 +268,25 @@ static int jumps(const std::string& folder, float ax, float ay, float az, int r,
   World& w = lv->world();
   if (!loadAround(w, vec3(ax, ay, az), r / 16 + 2)) { printf("the land did not load\n"); return 1; }
   int spots = 0, bad = 0, grabbed = 0;
+  if (getenv("DQ_WATER_SURVEY")) {   // water standing with an open side (air beside it, not held by land or a block) on the land
+    int n = 0, open = 0; std::map<int, int> byMeta; std::vector<std::string> eg;
+    const BlockId water = reg().blockId("water");
+    for (int z = (int)az - r; z <= (int)az + r; z++) for (int x = (int)ax - r; x <= (int)ax + r; x++) for (int y = (int)ay - 60; y < (int)ay + 60; y++) {
+      if (w.getBlock(x, y, z) != water) continue;
+      n++;
+      int sides = 0;
+      for (int q = 0; q < 4; q++) { const int nx = x + DIRX[q], nz = z + DIRZ[q]; if (w.getBlock(nx, y, nz) == AIR && !landInside(w.getDens(nx, y, nz)) && w.getBlock(nx, y - 1, nz) == AIR && !landInside(w.getDens(nx, y - 1, nz))) sides++; }   // (over a drop: nothing under the open side either)
+      if (!sides) continue;
+      open++; byMeta[w.getMeta(x, y, z) & 15]++;
+      const bool sky = (w.getLight(x, y + 1, z) >> 4) >= 15 && w.getBlock(x, y + 1, z) == AIR;
+      if (getenv("DQ_WATER_SKY") && !sky) continue;
+      if (eg.size() < 12 && (w.getMeta(x, y, z) & 15) == 0) eg.push_back(strFormat("%d %d %d (open %d, under %s dens %d)", x, y, z, sides, reg().block(w.getBlock(x, y - 1, z)).key.c_str(), (int)w.getDens(x, y - 1, z)));
+    }
+    printf("%d water cells, %d with an open side\n", n, open);
+    for (auto& [m, c] : byMeta) printf("  meta %d: %d\n", m, c);
+    for (auto& e : eg) printf("  source open: %s\n", e.c_str());
+    return 0;
+  }
   if (getenv("DQ_LOG_SURVEY")) {   // the wood round here: drawn round (a growing tree's) or as cubes, by kind
     std::map<std::string, std::array<int, 3>> kinds;   // (round, cube with the branch trait, cube without it)
     std::map<std::string, std::string> where;

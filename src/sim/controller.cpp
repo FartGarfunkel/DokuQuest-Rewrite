@@ -512,6 +512,7 @@ void PlayerController::liftBodiesOnto(int x, int y, int z) {
 }
 
 bool deflectFireball(Level& lv, Entity& by, vec3 eye, vec3 look, float reach);   // sim/creature_entities.cpp
+void grappleTake(Level& lv, Player& p, ivec3 anchor, bool give);                     // sim/camping.cpp (its header clashes here)
 
 // ---- mining / attacking / using --------------------------------------------------------------
 // a blow on a station's work (the hands-on stations' forge hammer, your own arm's swing): three with a hammer (five without) on the
@@ -934,7 +935,18 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
   if (p.ropeHold) { if (!repeat) ropeLetGo(p); return; }
   static const BlockId hookBlock = reg().blockId("grapple_anchor");
   if (!repeat && !fromOff && p.held().empty() && p.carrying.is_null() && !(target.hit && target.id == hookBlock))   // (aimed at the hook: it's taken back)
-    if (RopeLine* r = ropeNear(lv, p.realm, p.pos + vec3(0, ROPE_HANDS - 0.3f, 0), 1.1f)) { ropeGrab(lv, p, *r); return; }
+    if (RopeLine* r = ropeNear(lv, p.realm, p.pos + vec3(0, ROPE_HANDS - 0.3f, 0), 1.1f)) {
+      // sneak and use it: a sharp tug frees the hook, and it drops to you, rope and all (the hook is often far out of reach
+      // up a wall or a cave's roof); else you take hold of it
+      if (in.sneak && r->data.contains("anchor") && r->data["anchor"].is_array() && r->data["anchor"].size() == 3) {
+        const ivec3 a(r->data["anchor"][0].get<int>(), r->data["anchor"][1].get<int>(), r->data["anchor"][2].get<int>());
+        grappleTake(lv, p, a, true);
+        toastMsg("You tug the hook free and coil the rope");
+        swingArm();
+        return;
+      }
+      ropeGrab(lv, p, *r); return;
+    }
   // a held sneak key/button always counts when using: flying (creative) and gliding clear p.sneaking (there sneak
   // means "down"), so a block in hand would open the chest instead of going against it (furnish.js)
   struct SneakScope { bool& r; bool old; ~SneakScope() { r = old; } } sneakScope{p.sneaking, p.sneaking};

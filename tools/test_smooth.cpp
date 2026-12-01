@@ -6,6 +6,7 @@
 #include "sim/level.h"
 #include "sim/gameplay.h"
 #include "sim/minecart.h"
+#include "sim/rope_swing.h"
 #include "sim/creature.h"
 #include "sim/ragdoll.h"
 #include "sim/rules.h"
@@ -41,6 +42,7 @@ namespace dq { float npcStandAt(const World& w, int x, int y, int z, float bodyW
 #include <tuple>
 
 using namespace dq;
+namespace dq { bool grappleLodge(Level& lv, Player& p, const json& stack, int hx, int hy, int hz, ivec3 n); }   // (sim/camping.h: its header clashes here)
 using net::chunkHash;
 static int fails = 0, passes = 0;
 static void check(bool ok, const std::string& what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str()); (ok ? passes : fails)++; }
@@ -618,6 +620,22 @@ int main(int argc, char** argv) {
           check(in1 && out1 && in2, strFormat("a chest goes into a plain cart (sneak and use it), comes up into your arms (sneak, empty hands) and goes back in carried (%d %d %d; the cart a %s)", (int)in1, (int)out1, (int)in2, mc->kind.c_str()));
         }
         for (Vehicle* v : carts) v->removed = true;
+        {   // a grappling hook caught up a wall, out of reach: stand by its rope, sneak and use it, and the hook comes down to you
+          for (int y = ry; y < ry + 8; y++) w.setBlock(-33, y, 10, reg().blockId("stone"));
+          Q->inv[0].clear(); Q->carrying = nullptr; Q->ropeHold.reset();
+          const bool caught = grappleLodge(*sl, *Q, ItemStack("grappling_hook", 1).toJson(), -33, ry + 6, 10, ivec3(1, 0, 0));
+          RopeLine* r2 = nullptr; for (auto& e : sl->entities()) if (auto* r = dynamic_cast<RopeLine*>(e.get()); r && !r->removed) r2 = r;
+          int had = 0; for (auto& st : Q->inv) if (st.id == "grappling_hook") had += st.n;
+          if (r2) {
+            Q->pos = vec3(r2->pos.x + 0.3f, (float)ry, r2->pos.z); Q->vel = vec3(0); Q->onGround = true;
+            Q->yaw = 0; Q->pitch = 0;
+            PlayerController pk(*sl, *Q); pk.updateTarget(); PlayerInput sn; sn.sneak = true;
+            pk.use(false, sn);
+          }
+          int now = 0; for (auto& st : Q->inv) if (st.id == "grappling_hook") now += st.n;
+          bool gone = true; for (auto& e : sl->entities()) if (auto* r = dynamic_cast<RopeLine*>(e.get()); r && !r->removed) gone = false;
+          check(caught && r2 && gone && now == had + 1, strFormat("sneak and use a caught hook's rope from the ground: the hook comes down to you (caught %d, rope %d, gone %d, hooks %d -> %d)", (int)caught, (int)(r2 != nullptr), (int)gone, had, now));
+        }
         {   // five carts in a row, a chain used on each and then the next: one train of five
           std::vector<Minecart*> row;
           for (int x : {-31, -29, -27, -25, -23}) if (auto* m = dynamic_cast<Minecart*>(placeCart(*sl, Q->realm, "minecart", x, ry, 8, 1))) row.push_back(m);
