@@ -590,6 +590,8 @@ void runStep(App& a, const json& st) {
       ivec3 b = at(st, "block");
       std::string got = reg().block(s->world().getBlock(b.x, b.y, b.z)).key;
       result(got == st.value("is", "air"), "block " + st["block"].dump() + " is " + st.value("is", "air") + " (got " + got + ")");
+      if (st.contains("stageAtLeast")) { const int m = s->world().getMeta(b.x, b.y, b.z) & 15; result(m >= st.value("stageAtLeast", 0), "block " + st["block"].dump() + " grown to stage " + std::to_string(st.value("stageAtLeast", 0)) + " (at " + std::to_string(m) + ")"); }
+      if (st.contains("stageAtMost")) { const int m = s->world().getMeta(b.x, b.y, b.z) & 15; result(m <= st.value("stageAtMost", 0), "block " + st["block"].dump() + " no further than stage " + std::to_string(st.value("stageAtMost", 0)) + " (at " + std::to_string(m) + ")"); }
     }
     if (st.contains("entity") && s && p) {
       std::string t = st["entity"]; float r = st.value("near", 16.f); int n = 0;

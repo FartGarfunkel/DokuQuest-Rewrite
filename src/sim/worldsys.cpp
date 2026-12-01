@@ -1,4 +1,6 @@
 // sim/worldsys.cpp — fluids, random ticks, plant growth, furnaces, crowding.
+#include "gen/space_bodies.h"
+#include "sim/rooms.h"
 #include "sim/world_life.h"
 #include "sim/dyntree.h"
 #include "sim/crafting.h"
@@ -598,6 +600,15 @@ void trampleFarmland(Level& lv, World& w, int x, int y, int z) {
   lv.fx->material("gravel", "dig", vec3(x + 0.5f, y + 1, z + 0.5f));
 }
 
+// off the home world crops grow only where there's air for them: aboard the ship or the waystation inside the sealed hull, on a
+// world without breathable air in a sealed room kept by a life support unit or breathleaf (a greenhouse)
+static bool greenhouseOk(World& w, int x, int y, int z) {
+  if (w.realm == REALM_SHIP || w.realm == REALM_STATION) return inSealedRoom(w, ivec3(x, y, z));
+  const BodyCard* b = bodyOfRealm(w.realm);
+  if (!b || b->air == "breathable") return true;
+  return inLifeSupportedRoom(w, ivec3(x, y, z));
+}
+
 void randomTicks(Level& lv, World& w, float px, float pz, int slice, int slices) {
   const double RT = 68.27;
   const Registry& R = reg(); const KnownBlocks& B = KB();
@@ -642,7 +653,10 @@ void randomTicks(Level& lv, World& w, float px, float pz, int slice, int slices)
         }
         bool wet = d.has("soil") || d.has("cocoa") || farmlandMoist(w, x, y - 1, z) || waterNear(w, x, y - 1, z, 4);
         if (seasonOf(lv) == 3 && skyLandOf(dimOfY(y)) == DIM_OVERWORLD && w.realm == REALM_MAIN && rnd() < 0.7) continue;   // winter: crops out in the cold grow slowly
-        if (rnd() < (wet ? 1 / (RT * 4) : 1 / (RT * 8))) w.setBlock(x, y, z, id, (u8)((meta & ~15) | (m + 1)));
+        if (rnd() < (wet ? 1 / (RT * 4) : 1 / (RT * 8))) {
+          if (!greenhouseOk(w, x, y, z)) continue;   // (off the home world: only in a sealed room with air: sim/rooms.h)
+          w.setBlock(x, y, z, id, (u8)((meta & ~15) | (m + 1)));
+        }
       } else if (id == B.sugar_cane || id == B.cactus || id == B.kelp) {
         if (rnd() > (id == B.kelp ? 0.14 / RT : 1 / (RT * 16))) continue;
         int h = 1; while (h < 4 && w.getBlock(x, y - h, z) == id) h++;

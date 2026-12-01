@@ -310,6 +310,16 @@ def main(d):
     for x in (9, 22):
         for y in range(27, 30): life.putpixel((x, y), (90, 255, 140, 255)); life.putpixel((x + 1, y), (60, 200, 110, 255))
     out['block/lifesupport_front'] = life
+    bl = Image.new('RGBA', (S, S), (0, 0, 0, 0))   # breathleaf: broad pale leaves on a stem, their veins glowing faintly
+    import math
+    for leaf, (ang, ln) in enumerate([(-1.1, 13), (-0.5, 15), (0.0, 16), (0.55, 14), (1.15, 12)]):
+        for k in range(ln):
+            cx, cy = 16 + math.sin(ang) * k, 30 - math.cos(ang) * k * 1.1
+            w = max(0, int(3.5 * math.sin(math.pi * k / ln)))
+            for e in range(-w, w + 1):
+                x, y = int(cx + e * math.cos(ang)), int(cy + e * math.sin(ang) * 0.5)
+                if 0 <= x < S and 0 <= y < S: bl.putpixel((x, y), (150, 230, 200, 255) if e == 0 else (70, 170, 140, 255) if abs(e) < w else (40, 120, 100, 255))
+    out['block/breathleaf'] = bl
     # nebulite: violet-blue shards with a white glint in dark rock; the shard, a cluster of three blades
     deep = noise_fill(rng, (46, 44, 58), 0.08)
     out['block/nebulite_ore'] = specks(rng, deep, [(120, 110, 255), (180, 110, 255), (230, 220, 255)], 7, (1, 3))

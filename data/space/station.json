@@ -132,6 +132,11 @@
     "item": "ore_scanner",
     "n": 1,
     "price": 16
+   },
+   {
+    "item": "breathleaf",
+    "n": 4,
+    "price": 6
    }
   ],
   "buys": [

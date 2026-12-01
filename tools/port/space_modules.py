@@ -57,6 +57,18 @@ def main(d):
         bj['faces'].append(list(bj['faces'][bkeys['furnace']['id']]))
     items['life_support'] = {'key': 'life_support', 'name': 'Life Support Unit', 'maxStack': 64, 'icon': 'block:life_support', 'block': 'life_support',
                              'desc': "Set it in the wall or floor of a sealed room on another world: the room's air stays good, warm and shielded. Use it to see whether its room is sealed."}
+    # breathleaf: a plant that keeps a sealed room's air good by itself (a greenhouse on another world, no unit needed)
+    bkeys = {x['key']: x for x in bj['blocks'] if isinstance(x, dict)}
+    b = dict(bkeys['fern']); b.update({'key': 'breathleaf', 'name': 'Breathleaf', 'tex': 'breathleaf', 'drop': 'breathleaf', 'replaceable': False, 'lifeSupport': True, 'light': 3})
+    for k in ('tint', 'natural', 'family', 'base', 'f6'): b.pop(k, None)
+    if 'breathleaf' in bkeys: b['id'] = bkeys['breathleaf']['id']; bj['blocks'][b['id']] = b
+    else:
+        b['id'] = len(bj['blocks']); bj['blocks'].append(b)
+        while len(bj['faces']) < b['id']: bj['faces'].append([0] * 6)
+        bj['faces'].append(list(bj['faces'][bkeys['fern']['id']]))
+    items['breathleaf'] = {'key': 'breathleaf', 'name': 'Breathleaf', 'maxStack': 64, 'icon': 'block:breathleaf', 'block': 'breathleaf',
+                           'desc': "A plant that breathes out good air. Grown in a sealed room on another world it keeps the room's air good, as a life support unit does: a greenhouse that needs nothing else."}
+    rs.append({'out': 'breathleaf', 'n': 2, 'shape': ['VMV', ' S '], 'key': {'V': 'vine', 'M': 'moss_block', 'S': 'slime_ball'}, 'h': 2, 'w': 3, 'idx': idx + 3, 'suitModule': True})
     items['air_canister'] = {'key': 'air_canister', 'name': 'Air Canister', 'maxStack': 16, 'icon': 'air_canister', 'airCanister': 60,
                              'desc': "A minute of air for your helmet's tank. Use it while you wear the helmet."}
     rs.append({'out': 'life_support', 'n': 1, 'shape': ['IGI', 'RCR', 'IGI'], 'key': {'I': 'iron_ingot', 'G': 'glass', 'R': 'redstone', 'C': 'copper_block'}, 'h': 3, 'w': 3,
