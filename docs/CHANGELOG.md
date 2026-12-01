@@ -205,6 +205,11 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - Skeletons, witches and other ranged attackers have to turn and face you before they can shoot.
 - To take back a grappling hook that's caught out of reach, stand by its rope, crouch and use it: the hook drops to you.
 - Every anvil (copper, bronze, steel, mithril and adamantite too) is the new forged anvil, in its own metal.
+- The flail-mace's chain swings as you turn and walk, rests on the ground, and every holder has their own.
+- Village smithies hang weapons, tools and shields on wall racks instead of picture frames, and dress wooden armour
+  stands in whole sets. A trough's food lies inside the trough on sloped land.
+- New villages on Smooth land: streets ramp up hills with the land instead of climbing in cube steps, and stairs
+  drawn up to a table, indoors or out, become chairs and benches.
 - The smith's hammer can be made: five iron ingots and two sticks.
 
 **Trees that grow:**
