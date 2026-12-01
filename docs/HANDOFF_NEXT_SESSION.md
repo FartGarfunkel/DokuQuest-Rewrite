@@ -102,8 +102,15 @@ Built and committed (each with tests or a playtest in tools/playtests/space_*.js
 Playtests for all of it: tools/playtests/space_station.json, space_observatory.json, space_jobs.json, ship_keel.json,
 suit_modules.json, space_jump.json, ship_faults.json, space_base.json, space_tools.json, computer_redstone.json (run them
 with `timeout -k 20`; see below). After a data patch, run ninja before a playtest: the build copies data/ next to the game.
-Next: commissioning ships built in the open (SPACE_IDEAS_2 f.2), weather on other worlds, off-world farming, electronics
-components, factions at stations, creatures of space.
+- Commissioning (sim/ship_commission.cpp: survey from the Ship Keel, rec "commission" carried out by ShipSystem's tick once
+  the ship realm's chunks are there, i.e. when someone boards; design "custom" with rec "custom" = the layout,
+  gen/ship_designs.cpp setCustomShipLayout/customLayoutFromJson; ShipLayout::standOff).
+- Weather on other worlds (gen/space_systems.cpp bodyStorm; render/sky.cpp; client/client_fx.cpp blowing grains and sound;
+  sim/suit.cpp blizzard cold). Greenhouses (sim/worldsys.cpp greenhouseOk; breathleaf in sim/rooms.cpp's fill).
+More playtests: space_storms.json, space_greenhouse.json, ship_commission.json. In playtests on Smooth worlds, an air fill
+doesn't remove the land's own density: build up in clear air. Two uses of a block need a few hundred frames between them.
+test_catchup's "no tick over 4 ms" fails on this PC at the commit before tonight too (6 to 11 ms): a limit, not a regression.
+Next: electronics components, factions at stations, creatures of space, a second ship (each ship its own realm).
 Known:
 - The Android alpha.42 sync is open (memory: dokuquest-ship-android-too).
 - Two smoke runs hung for hours after SIGTERM, each spinning a core (one after a worker's std::bad_alloc at load, one at

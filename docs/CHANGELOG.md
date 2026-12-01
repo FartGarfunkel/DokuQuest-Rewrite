@@ -91,6 +91,12 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - A Life Support Unit in the wall or floor of a sealed room on another world keeps its air good, warm and shielded. Use it to see whether the room is sealed and where the air gets out.
 - Air canisters put a minute of air into your helmet's tank.
 
+**A ship of your own:** build a ship anywhere round a Ship Keel: a teleporter pad, the breaker panel, a fuel tank, the navigation table and a sealed cabin. Use the keel to survey it, and again to commission it: your old ship is broken down for scrap and your hull goes up into orbit in its place, everything in it as it was. The ship's systems then run from your own pad, breaker, tank and lights.
+
+**Weather on other worlds:** dust storms on dry worlds like Rust, blizzards on frozen ones (colder out in them). Indoors the haze gives way.
+
+**Greenhouses:** off the home world, crops grow only where there's air: inside the ship, or in a sealed room with a life support unit or breathleaf, a plant that keeps a room's air good by itself.
+
 **Building:** hull plate (light, armoured, and in all sixteen dye colours), hull glass, deck plate, wall panels with and without pipes, strip lights and status lamps. Made at a crafting table.
 
 **Tools for other worlds:** the Ore Scanner finds the best ores and fuels within 24 blocks and says how far and which way; the Hull Welder welds a plate into a gap from a piece of scrap.
