@@ -91,9 +91,8 @@ static std::vector<PMPart> pmSpider() {
   for (int i = 0; i < 4; i++) for (const char* S : {"R", "L"}) { PMo a; a.legStrip = 0; PMo b; b.legStrip = 1; out.push_back({std::string("sleg") + S + std::to_string(i), {18, 0, 16, 2, 2}, a}); out.push_back({std::string("sshin") + S + std::to_string(i), {18, 0, 16, 2, 2}, b}); }
   return out;
 }
-static const std::unordered_map<std::string, PMSpec>& packMobs() {
-  static std::unordered_map<std::string, PMSpec> M;
-  if (!M.empty()) return M;
+static std::unordered_map<std::string, PMSpec> buildPackMobs() {   // (built once: see packMobs)
+  std::unordered_map<std::string, PMSpec> M;
   auto P = [](std::string n, PM b, PMo o = {}) { return PMPart{std::move(n), b, o}; };
   PMo up; up.upper = true; PMo lo; lo.lower = true; PMo upM = up; upM.mirror = true; PMo loM = lo; loM.mirror = true; PMo mir; mir.mirror = true; PMo ly; ly.lying = true;
   { PMSpec s; s.tex = {"entity/iron_golem/iron_golem", "entity/iron_golem"}; s.texW = 128; s.hide = {"brow", "shoulders"};
@@ -345,6 +344,7 @@ static const std::unordered_map<std::string, PMSpec>& packMobs() {
   }
   return M;
 }
+static const std::unordered_map<std::string, PMSpec>& packMobs() { static const auto M = buildPackMobs(); return M; }   // (thread-safe: models build on workers too)
 
 struct Img { int w = 0, h = 0; std::vector<u8> px; bool ok() const { return w >= 16; } };
 static Img loadPackPic(PackFS* pk, const std::string& rel) {

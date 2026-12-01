@@ -160,10 +160,10 @@ bool packArmorBareArms(const std::string& mat) {
   return S.bare == 1;
 }
 
-const std::vector<ArmorPiece>& packArmorPieces(bool bareArms) {
-  static std::vector<ArmorPiece> M[2];
-  auto& out = M[bareArms ? 1 : 0];
-  if (!out.empty()) return out;
+// (built once for both, the first time either is asked for: item models are built on the worker threads, and two of them
+// filling the same list at once is what the rare "worker job failed: std::bad_alloc" came from)
+static std::vector<ArmorPiece> buildArmorPieces(bool bareArms) {
+  std::vector<ArmorPiece> out;
   auto mk = [&](const char* name, int layer, vec3 lo, vec3 hi, int u, int v, int w, int h, int d, bool mirror, vec2 slice = vec2(0, 1)) {
     out.push_back({name, layer, lo, hi, u, v, w, h, d, mirror, slice});
   };
@@ -180,6 +180,10 @@ const std::vector<ArmorPiece>& packArmorPieces(bool bareArms) {
     mk(("boot" + S).c_str(), 1, {-3, -7, -3}, {3, 0.02f, 3}, 0, 16, 4, 12, 4, mir, {0.5f, 1});
   }
   return out;
+}
+const std::vector<ArmorPiece>& packArmorPieces(bool bareArms) {
+  static const std::vector<ArmorPiece> M[2] = {buildArmorPieces(false), buildArmorPieces(true)};
+  return M[bareArms ? 1 : 0];
 }
 
 u32 skinBoxColor(const ArmorPiece& p, const u8* rgba, int W, int H, int TW, int TH, int face, float s, float t) {
