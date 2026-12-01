@@ -1,5 +1,5 @@
 {
- "_comment": "The ship kit's fittings (tools/port/ship_kit.py Task 2) in the kit room: a strutted window, portholes, the bulkhead and airlock doors, ceiling lights, caged lamps and a beacon on the back wall, ribs against both side walls, a floor hatch, nav lights on the roof. Shots are written where the game is started from.",
+ "_comment": "The ship kit's fittings (tools/port/ship_kit.py Task 2) in the kit room: a strutted window, portholes, the bulkhead and airlock doors, ceiling lights, caged lamps and a beacon on the back wall, ribs against both side walls, a floor hatch, the captain's seat facing the window between two crew seats, a jump seat and a stool, nav lights on the roof. Shots are written where the game is started from.",
  "steps": [
   {
    "wait": 60,
@@ -663,6 +663,51 @@
    "meta": 0
   },
   {
+   "do": "setBlock",
+   "x": 2,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "sk_captain_seat",
+   "meta": 3
+  },
+  {
+   "do": "setBlock",
+   "x": 2,
+   "y": 7,
+   "z": 4,
+   "rel": true,
+   "key": "sk_crew_seat",
+   "meta": 3
+  },
+  {
+   "do": "setBlock",
+   "x": 2,
+   "y": 7,
+   "z": 8,
+   "rel": true,
+   "key": "sk_crew_seat",
+   "meta": 3
+  },
+  {
+   "do": "setBlock",
+   "x": -2,
+   "y": 7,
+   "z": 10,
+   "rel": true,
+   "key": "sk_jump_seat",
+   "meta": 2
+  },
+  {
+   "do": "setBlock",
+   "x": -2,
+   "y": 7,
+   "z": 7,
+   "rel": true,
+   "key": "sk_stool",
+   "meta": 0
+  },
+  {
    "wait": 30,
    "do": "tp",
    "x": 0,
@@ -790,6 +835,30 @@
    "wait": 30,
    "do": "shot",
    "path": "fit_outside.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "do": "tp",
+   "x": -3,
+   "y": 7,
+   "z": 3,
+   "rel": true
+  },
+  {
+   "wait": 40,
+   "do": "lookAt",
+   "x": 2,
+   "y": 7.5,
+   "z": 6,
+   "rel": true
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "fit_seats.png"
   },
   {
    "do": "quit"

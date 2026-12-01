@@ -31,7 +31,7 @@ int main(int argc, char** argv) {
   check(mj.has_value() && mj->contains("pieces"), "data/space/ship_kit.json lists the kit");
   if (!mj || !mj->contains("pieces")) { printf("%d passed, %d failed\n", passes, fails); return 1; }
   const json& P = (*mj)["pieces"];
-  check(P.size() >= 31, "the kit lists at least 31 pieces (" + std::to_string(P.size()) + ")");
+  check(P.size() >= 35, "the kit lists at least 35 pieces (" + std::to_string(P.size()) + ")");
 
   std::unordered_map<int, std::string> tileName;
   for (auto& [n, t] : R.tileIndex) tileName[t] = n;
@@ -96,6 +96,15 @@ int main(int argc, char** argv) {
     const BlockId b = R.blockId(k);
     check(b && R.block(b).num("light") > 0, std::string(k) + ": gives light");
   }
+
+  // seats: the captain's seat is the helm; crew seats, jump seats and stools seat you (sim/build.cpp FURN_SEAT)
+  for (const char* k : {"sk_captain_seat", "sk_crew_seat", "sk_jump_seat", "sk_stool"}) {
+    const BlockId b = R.blockId(k);
+    const std::string f = b ? R.block(b).str("furniture") : "";
+    check(b && (f == "chair" || f == "stool" || f == "bench"), std::string(k) + ": a seat you sit in");
+  }
+  check(R.blockId("sk_captain_seat") && R.block(R.blockId("sk_captain_seat")).has("helm"), "the captain's seat is the helm");
+  check(R.blockId("sk_crew_seat") && !R.block(R.blockId("sk_crew_seat")).has("helm"), "a crew seat is not the helm");
 
   // the hull panel is not one picture repeated: it picks among its looks by where it stands (assets/pack_models.h)
   const int hp = R.tile("sk_hull_panel");

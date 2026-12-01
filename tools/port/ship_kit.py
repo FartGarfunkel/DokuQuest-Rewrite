@@ -119,6 +119,10 @@ def paint_fittings():
     out['sk_beacon_red'] = P.glow_tile(P.hx('FF7A6E'), P.hx('FF3B30'), P.hx('B0201A')); glow['sk_beacon_red'] = P.GLOW['red']
     out['sk_nav_red'] = P.glow_tile(P.hx('FF7A6E'), P.hx('FF3B30'), P.hx('B0201A')); glow['sk_nav_red'] = P.GLOW['red']
     out['sk_nav_green'] = P.glow_tile(P.hx('9CF5B4'), P.hx('3BE36B'), P.hx('1E9A44')); glow['sk_nav_green'] = P.GLOW['green']
+    # seats (Task 3)
+    out['sk_seat_pad'] = P.seat_pad(rng)
+    out['sk_trim_amber'] = P.solid(P.ACCENT['amber']['core']); glow['sk_trim_amber'] = P.GLOW['amber']
+    out['sk_trim_azure'] = P.solid(P.ACCENT['azure']['core']); glow['sk_trim_azure'] = P.GLOW['azure']
     return out, items, glow
 
 # key, name, picture(s), group, extra block props, recipe
@@ -165,6 +169,12 @@ def pieces():
     add('sk_nav_light_red', 'Red Nav Light', 'sk_nav_red', 'light', dict(MODEL, light=6), (['RGR'], {'R': 'red_dye', 'G': 'glowstone_dust'}), glow=True, n=2, model='sk_nav_light_red')
     add('sk_nav_light_green', 'Green Nav Light', 'sk_nav_green', 'light', dict(MODEL, light=6), (['RGR'], {'R': 'lime_dye', 'G': 'glowstone_dust'}), glow=True, n=2, model='sk_nav_light_green')
     add('sk_rib', 'Hull Rib', 'sk_metal_dark', 'wall', dict(MODEL), (['P', 'P', 'P'], {'P': Pn}), n=3, model='sk_rib')
+    # Task 3: seats (sim/build.cpp sits you in any 'furniture' chair or stool); the captain's seat is the helm (sim/ship.cpp)
+    SEAT = dict(MODEL, furniture='chair', seat=7, sound='metal', hardness=3)
+    add('sk_captain_seat', "Captain's Seat", 'sk_seat_pad', 'seat', dict(SEAT, helm=True), (['PLK', 'PLL', 'I I'], {'P': Pn, 'L': 'leather', 'K': 'circuit_board', 'I': 'iron_ingot'}), n=1, model='sk_captain_seat')
+    add('sk_crew_seat', 'Crew Seat', 'sk_seat_pad', 'seat', dict(SEAT), (['PL ', 'PLL', 'I I'], {'P': Pn, 'L': 'leather', 'I': 'iron_ingot'}), n=1, model='sk_crew_seat')
+    add('sk_jump_seat', 'Jump Seat', 'sk_seat_pad', 'seat', dict(SEAT), (['PL', 'PL'], {'P': Pn, 'L': 'leather'}), n=2, model='sk_jump_seat')
+    add('sk_stool', 'Bridge Stool', 'sk_seat_pad', 'seat', dict(MODEL, furniture='stool', seat=10, sound='metal', hardness=2), (['LLL', ' I ', ' I '], {'L': 'leather', 'I': 'iron_ingot'}), n=2, model='sk_stool')
     return D
 
 VARIANTS = {'sk_hull_panel': [['sk_hull_panel', 3], ['sk_hull_panel_b', 5], ['sk_hull_panel_c', 1], ['sk_hull_panel_d', 1]],

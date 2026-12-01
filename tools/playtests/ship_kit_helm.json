@@ -1,0 +1,163 @@
+{
+ "_comment": "The captain's seat is the helm (tools/port/ship_kit.py): aboard a ship with its navigation mended, sit in it with use, use again to open the star charts (the nav screen, as the nav table does), sneak to stand up. Crew seats seat you and do nothing more.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "shipState",
+   "level": 7,
+   "fuel": 20,
+   "power": true
+  },
+  {
+   "do": "anchor"
+  },
+  {
+   "do": "fill",
+   "from": [
+    1,
+    0,
+    0
+   ],
+   "to": [
+    1,
+    1,
+    0
+   ],
+   "rel": true,
+   "key": "air"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -1,
+    0,
+    0
+   ],
+   "to": [
+    -1,
+    1,
+    0
+   ],
+   "rel": true,
+   "key": "air"
+  },
+  {
+   "do": "setBlock",
+   "x": 1,
+   "y": 0,
+   "z": 0,
+   "rel": true,
+   "key": "sk_captain_seat",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": -1,
+   "y": 0,
+   "z": 0,
+   "rel": true,
+   "key": "sk_crew_seat",
+   "meta": 0
+  },
+  {
+   "do": "give",
+   "item": "stick",
+   "n": 1,
+   "clear": true
+  },
+  {
+   "wait": 10,
+   "do": "useBlock",
+   "x": 1,
+   "y": 0,
+   "z": 0,
+   "rel": true
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "riding": true
+  },
+  {
+   "wait": 300,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "screen": "nav"
+  },
+  {
+   "do": "key",
+   "key": "Escape"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "screen": null
+  },
+  {
+   "do": "key",
+   "key": "Left Shift",
+   "hold": 10
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "riding": false
+  },
+  {
+   "wait": 300,
+   "do": "useBlock",
+   "x": -1,
+   "y": 0,
+   "z": 0,
+   "rel": true
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "riding": true
+  },
+  {
+   "wait": 300,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "screen": null
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

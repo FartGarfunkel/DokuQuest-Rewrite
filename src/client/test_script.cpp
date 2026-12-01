@@ -518,6 +518,7 @@ void runStep(App& a, const json& st) {
     s->level->info.rules[st.value("key", std::string())] = st.contains("value") ? st["value"] : json(true);
   } else if (op == "expect") {
     if (st.contains("realm") && p) result(p->realm == st.value("realm", 0), "in realm " + std::to_string(st.value("realm", 0)) + " (in " + std::to_string(p->realm) + ")");
+    if (st.contains("riding") && p) result((p->riding != 0) == st.value("riding", false), std::string(st.value("riding", false) ? "sitting or riding" : "on foot") + " (riding " + std::to_string(p->riding) + ")");
     if (st.contains("air") && s && p) {   // the air where you are (sim/suit.h: breathable thin none poison)
       const std::string a = placeAirName(placeAir(*s->level, *p));
       result(a == st.value("air", std::string()), "the air here is " + st.value("air", std::string()) + " (" + a + ")");

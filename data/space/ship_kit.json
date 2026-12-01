@@ -341,6 +341,50 @@
    "helm": false,
    "seals": true,
    "turns": false
+  },
+  {
+   "key": "sk_captain_seat",
+   "group": "seat",
+   "glow": false,
+   "model": "sk_captain_seat",
+   "container": 0,
+   "seat": 7,
+   "helm": true,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_crew_seat",
+   "group": "seat",
+   "glow": false,
+   "model": "sk_crew_seat",
+   "container": 0,
+   "seat": 7,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_jump_seat",
+   "group": "seat",
+   "glow": false,
+   "model": "sk_jump_seat",
+   "container": 0,
+   "seat": 7,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_stool",
+   "group": "seat",
+   "glow": false,
+   "model": "sk_stool",
+   "container": 0,
+   "seat": 10,
+   "helm": false,
+   "seals": false,
+   "turns": false
   }
  ]
 }

@@ -633,8 +633,12 @@ bool shipUse(UseCtx& u) {
     lv.fx->message(p.id, "The fuel tank holds " + std::to_string(fuel) + "/" + std::to_string(SHIP_FUEL_MAX) + " cells. Use fuel cells on it to fill it.");
     return true;
   }
-  // the nav table (repair 7): the star charts
-  if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("navTable")) {
+  // the nav table (repair 7): the star charts; the captain's seat (tools/port/ship_kit.py) is the helm: use while sitting
+  // in it opens them the same way
+  bool helm = false;
+  if (p.riding) if (Entity* se = lv.entity(p.riding)) if (se->type == "seat" && se->data.is_object())
+    helm = reg().block(reg().blockId(se->data.value("block", std::string()))).has("helm");
+  if (helm || (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("navTable"))) {
     if (lv.isRemote()) return true;
     if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "It shows no ship to steer"); return true; }
     if (shipLevel(lv) < 7) { lv.fx->message(p.id, "The star charts are wiped: mend the navigation core"); return true; }

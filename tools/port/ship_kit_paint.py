@@ -299,3 +299,19 @@ def glow_tile(core, rim, edge):
             r = max(abs(x - 15.5), abs(y - 15.5))
             px(im, x, y, core if r < 9 else rim if r < 14 else edge)
     return im
+
+
+# ---- seats (Task 3) ----
+
+def seat_pad(rng):
+    """Charcoal padding: quilted squares with a stitched seam and a little sheen."""
+    im = brushed(rng, hx('24272B'), 3, streak=False)
+    for y in range(S):
+        for x in range(S):
+            if x % 8 == 0 or y % 8 == 0: px(im, x, y, hx('17191C'))
+            elif x % 8 == 1 or y % 8 == 1: px(im, x, y, hx('30343A'))
+            elif (x % 8 in (3, 5)) and y % 8 == 4: px(im, x, y, hx('3A3F46'))
+    return im
+
+def solid(c):
+    return Image.new('RGBA', (S, S), tuple(c) + (255,))

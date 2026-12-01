@@ -38,6 +38,26 @@ def models():
     # a rib: a frame column standing against the wall, with a foot, a head and a fin, so corridors get their rhythm
     M['sk_rib'] = [box(4, 0, 10, 12, 2, 16, DARK), box(5, 2, 11, 11, 14, 16, PANEL), box(4, 14, 10, 12, 16, 16, DARK),
                    box(7, 2, 9, 9, 14, 11, LIGHT)]
+    # seats (Task 3), the back against +z like the rest
+    PAD, TA, TZ = 'sk_seat_pad', 'sk_trim_amber', 'sk_trim_azure'
+    # the captain's seat: a pedestal, a padded pan and a high back with a headrest, armrests with the flight stick on the
+    # right and the throttle on the left, azure trim down the back's sides
+    M['sk_captain_seat'] = [box(4, 0, 4, 12, 1, 12, DARK), box(6.5, 1, 6.5, 9.5, 4, 9.5, LIGHT), box(2, 4, 2, 14, 7, 14, PAD),
+                            box(2, 7, 12, 14, 15, 14.5, PAD), box(4, 14, 11.5, 12, 16, 14, DARK),
+                            box(0.5, 7, 3, 2.5, 10, 13, DARK), box(13.5, 7, 3, 15.5, 10, 13, DARK),
+                            box(14, 10, 4, 15, 13, 5, LIGHT), box(13.8, 13, 3.8, 15.2, 14, 5.2, 'sk_beacon_red'),
+                            box(1, 10, 4, 2, 11.5, 6, LIGHT), box(0.8, 11.5, 4.5, 2.2, 12.5, 5.5, TA),
+                            box(1.8, 8, 12, 2, 15, 14, TZ), box(14, 8, 12, 14.2, 15, 14, TZ)]
+    # a crew seat: a lower back, plain armrests, one line of trim
+    M['sk_crew_seat'] = [box(3, 0, 3, 13, 1, 13, DARK), box(7, 1, 7, 9, 4, 9, LIGHT), box(3, 4, 3, 13, 7, 13, PAD),
+                         box(3, 7, 12, 13, 14, 14, PAD), box(2, 7, 4, 3, 9, 12, DARK), box(13, 7, 4, 14, 9, 12, DARK),
+                         box(3, 13.5, 11.8, 13, 14, 12, TZ)]
+    # a jump seat: a plate on the wall, the pan folded down on two hinges, two amber harness straps
+    M['sk_jump_seat'] = [box(2, 4, 14, 14, 14, 16, DARK), box(3, 6, 8, 13, 7, 14, PAD), box(2, 6, 13, 3, 7, 14, LIGHT),
+                         box(13, 6, 13, 14, 7, 14, LIGHT), box(5, 7, 13.5, 6, 13, 14, TA), box(10, 7, 13.5, 11, 13, 14, TA)]
+    # a bridge stool: a foot, a post, a round-ish pad
+    M['sk_stool'] = [box(5, 0, 5, 11, 1, 11, DARK), box(7, 1, 7, 9, 8, 9, LIGHT), box(4, 8, 4, 12, 10, 12, PAD),
+                     box(5, 10, 5, 11, 10.5, 11, PAD)]
     for boxes in M.values():   # back to -z, as the furniture's models are
         for b in boxes: z0, z1 = b['b'][2], b['b'][5]; b['b'][2], b['b'][5] = 16 - z1, 16 - z0
     return M
