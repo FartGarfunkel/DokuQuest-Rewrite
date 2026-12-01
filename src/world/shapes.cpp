@@ -1034,7 +1034,6 @@ bool shapeBoxes(BlockId id, u8 meta, const ShapeNb& nb, int purpose, std::vector
       for (auto& x : *boxes) if (!x.nocol && !shapeBoxTurned(x)) pushRot(x, f);
       return true;
     }
-    if (purpose == ShapePurpose::Draw && T.lowpolyProp) return true;   // (render/prop_layer.cpp draws it)
     for (auto& x : *boxes) if (purpose == ShapePurpose::Draw || !shapeBoxTurned(x)) pushRot(x, f);   // (turned ones are drawn only)
     return true;
   }
