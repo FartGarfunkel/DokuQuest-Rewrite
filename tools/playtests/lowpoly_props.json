@@ -107,15 +107,6 @@
   },
   {
    "do": "setBlock",
-   "x": 8,
-   "y": 4,
-   "z": -1,
-   "rel": true,
-   "key": "sk_bunk",
-   "meta": 0
-  },
-  {
-   "do": "setBlock",
    "x": 10,
    "y": 4,
    "z": -1,
@@ -126,11 +117,38 @@
   {
    "do": "setBlock",
    "x": 8,
-   "y": 5,
-   "z": -1,
+   "y": 4,
+   "z": 0,
    "rel": true,
    "key": "sk_bunk",
    "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 8,
+   "y": 4,
+   "z": -1,
+   "rel": true,
+   "key": "sk_bunk",
+   "meta": 4
+  },
+  {
+   "do": "setBlock",
+   "x": 8,
+   "y": 5,
+   "z": 0,
+   "rel": true,
+   "key": "sk_bunk_top",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 8,
+   "y": 5,
+   "z": -1,
+   "rel": true,
+   "key": "sk_bunk_top",
+   "meta": 4
   },
   {
    "do": "tp",

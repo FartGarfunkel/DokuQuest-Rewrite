@@ -412,7 +412,7 @@
    "key": "sk_bunk",
    "group": "living",
    "glow": false,
-   "model": "sk_bunk",
+   "model": null,
    "container": 0,
    "seat": 0,
    "helm": false,

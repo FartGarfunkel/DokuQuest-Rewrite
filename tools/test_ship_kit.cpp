@@ -111,7 +111,11 @@ int main(int argc, char** argv) {
     const BlockId b = R.blockId(k);
     check(b && R.block(b).num("container") == 27, std::string(k) + ": holds 27");
   }
-  { const BlockId b = R.blockId("sk_bunk"); check(b && R.block(b).has("bed") && R.block(b).has("bunk"), "sk_bunk: a one-block bed"); }
+  {   // a bunk bed: two blocks long like a bed, and a second berth over it (placed with it, broken with it)
+    const BlockId b = R.blockId("sk_bunk"), t = R.blockId(R.blockId("sk_bunk") ? R.block(R.blockId("sk_bunk")).str("bunkTop") : std::string("-"));
+    check(b && R.block(b).has("bed") && R.tShape[b] == ShapeKind::Bed, "sk_bunk: a bed two blocks long");
+    check(t && R.block(t).has("bed") && R.tShape[t] == ShapeKind::Bed && R.block(t).str("bunkBase") == "sk_bunk", "sk_bunk: its upper berth is a bed too");
+  }
   { const BlockId b = R.blockId("sk_galley_counter"); check(b && R.block(b).has("table"), "sk_galley_counter: works as a crafting table"); }
 
   // screens: the decorative ones animate (data/tile_anims.json, 4 frames or more), the live ones show the ship's state

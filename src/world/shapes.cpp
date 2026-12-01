@@ -641,6 +641,7 @@ bool shapeBoxes(BlockId id, u8 meta, const ShapeNb& nb, int purpose, std::vector
   int m = meta & 0x7f;
   const BlockDef& def = R.block(id);
   const BlockTraits& T = traits(id);
+  if (purpose == ShapePurpose::Draw && T.lowpolyProp) return true;   // (a low-poly prop, a bed's half too: render/prop_layer.cpp draws it)
   auto push = [&](ShapeBox b) { out.push_back(b); };
   auto pushRot = [&](ShapeBox b, int f) { rotBox(b, f); out.push_back(b); };
   // a block whose boxes depend on where it stands (the remains' posed bones: sim/fallen.cpp)

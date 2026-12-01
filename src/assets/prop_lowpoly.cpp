@@ -8,8 +8,9 @@
 //   helm_console   a cabinet, a desk raked toward you with a row of lit buttons, three screens standing behind it (the
 //                  middle one square on, the side ones turned toward you): green text, amber bars, an azure sweep
 //   cargo_crate    a chamfered steel box, orange guards up its corners, a lid seam, handles, a yellow stencil plate
-//   bunk           one berth on four posts (two stacked make a bunk pair), its frame, a mattress under a navy blanket,
-//                  a pillow at the head and a reading lamp
+//   bunk_*         a bunk bed, two blocks long and two berths high: its four halves (foot and head, lower and upper):
+//                  full-height posts at the ends, rails and decks, white mattresses, a blanket at the foot, a pillow and
+//                  headboard at the head, guard rails and a reading lamp up top, a ladder up the foot end
 //   kit_locker     a tall cabinet, two doors with vents and handles, a number plate each, an amber light over them
 #include "assets/prop_lowpoly.h"
 #include "assets/item_lowpoly_kit.h"
@@ -123,19 +124,42 @@ void cargoCrate(Kit& K) {
   for (float dx : {-0.06f, 0.06f}) K.box(vec3(dx, -0.04f, 0.442f), X, Y, Z, vec3(0.03f, 0.06f, 0.003f), 0.f, P.darkEdge);   // its number
 }
 
-void bunk(Kit& K) {
-  const Pal P(K);
-  const int mattress = K.paint(flatP(voxRGBA(96, 108, 122))), blanket = K.paint(flatP(voxRGBA(34, 50, 76))), pillow = K.paint(flatP(voxRGBA(208, 212, 218)));
-  const int lamp = K.paint(glowP(voxRGBA(255, 226, 176)));
-  for (float sx : {-1.f, 1.f}) for (float sz : {-1.f, 1.f})
-    K.box(vec3(0.455f * sx, 0, 0.455f * sz), X, Y, Z, vec3(0.035f, 0.5f, 0.035f), 0.f, P.light);                  // the posts
-  K.box(vec3(0, -0.15f, 0), X, Y, Z, vec3(0.47f, 0.035f, 0.47f), 0.f, P.dark, P.darkEdge);                        // the frame
-  K.box(vec3(0, -0.07f, 0), X, Y, Z, vec3(0.42f, 0.045f, 0.42f), 0.03f, mattress);                                // the mattress
-  K.box(vec3(0, -0.015f, 0.1f), X, Y, Z, vec3(0.43f, 0.015f, 0.32f), 0.01f, blanket);                             // the blanket
-  K.box(vec3(0, -0.005f, -0.31f), X, Y, Z, vec3(0.24f, 0.035f, 0.08f), 0.03f, pillow);                            // the pillow at the head
-  K.box(vec3(0, -0.36f, 0), X, Y, Z, vec3(0.47f, 0.02f, 0.47f), 0.f, P.darkEdge);                                 // a stowage shelf under it
-  K.box(vec3(0, 0.36f, -0.475f), X, Y, Z, vec3(0.07f, 0.025f, 0.02f), 0.f, P.dark);                               // the reading lamp
-  K.box(vec3(0, 0.345f, -0.455f), X, Y, Z, vec3(0.055f, 0.008f, 0.012f), 0.f, lamp);
+// a bunk bed is two blocks long like a bed and two berths high: four halves, each its own cell, the head toward -z (the
+// lower head and foot halves, and the upper ones placed over them: sim/build.cpp). The posts at each end run the full
+// height, so the halves line up into one frame; the mattresses and rails run across the halves' meeting edge.
+struct BunkPal {
+  int frame, frameDark, mattress, blanket, pillow, lamp;
+  explicit BunkPal(Kit& K)
+      : frame(K.paint(flatP(voxRGBA(150, 157, 164)))), frameDark(K.paint(flatP(voxRGBA(96, 104, 112)))), mattress(K.paint(flatP(voxRGBA(214, 218, 222)))),
+        blanket(K.paint(flatP(voxRGBA(52, 72, 102)))), pillow(K.paint(flatP(voxRGBA(238, 240, 242)))), lamp(K.paint(glowP(voxRGBA(255, 226, 176)))) {}
+};
+// one berth's half: posts at its outer end (z = end * 0.455), the side rails and its deck at deckY, the mattress, then the
+// blanket (foot) or the pillow and headboard (head)
+void berth(Kit& K, const BunkPal& B, bool head, float deckY, bool rails) {
+  const float end = head ? -1.f : 1.f;
+  for (float sx : {-1.f, 1.f}) K.box(vec3(0.455f * sx, 0, 0.455f * end), X, Y, Z, vec3(0.035f, 0.5f, 0.035f), 0.f, B.frame);   // the posts, full height
+  for (float sx : {-1.f, 1.f}) K.box(vec3(0.455f * sx, deckY, 0), X, Y, Z, vec3(0.03f, 0.04f, 0.5f), 0.f, B.frame);          // the side rails
+  K.box(vec3(0, deckY - 0.01f, 0), X, Y, Z, vec3(0.43f, 0.02f, 0.5f), 0.f, B.frameDark);                                       // the deck
+  K.box(vec3(0, deckY + 0.06f, 0), X, Y, Z, vec3(0.41f, 0.05f, 0.5f), 0.f, B.mattress);                                        // the mattress
+  if (head) {
+    K.box(vec3(0, deckY + 0.13f, -0.3f), X, Y, Z, vec3(0.26f, 0.035f, 0.09f), 0.025f, B.pillow);                               // the pillow
+    K.box(vec3(0, deckY + 0.12f, -0.47f), X, Y, Z, vec3(0.42f, 0.14f, 0.015f), 0.f, B.frameDark);                               // the headboard
+  } else K.box(vec3(0, deckY + 0.115f, 0.05f), X, Y, Z, vec3(0.42f, 0.012f, 0.45f), 0.f, B.blanket);                          // the blanket
+  if (rails) for (float sx : {-1.f, 1.f}) K.box(vec3(0.455f * sx, deckY + 0.24f, 0), X, Y, Z, vec3(0.012f, 0.012f, 0.5f), 0.f, B.frame);   // a guard rail up top
+}
+// the ladder up the foot end: two rails and rungs, from y0 to y1 in this cell
+void bunkLadder(Kit& K, const BunkPal& B, float y0, float y1) {
+  for (float sx : {-0.14f, 0.14f}) K.box(vec3(sx, (y0 + y1) * 0.5f, 0.49f), X, Y, Z, vec3(0.018f, (y1 - y0) * 0.5f, 0.012f), 0.f, B.frame);
+  for (float y = y0 + 0.12f; y < y1 - 0.04f; y += 0.24f) K.box(vec3(0, y, 0.49f), X, Y, Z, vec3(0.14f, 0.012f, 0.012f), 0.f, B.frame);
+}
+void bunkFoot(Kit& K) { const BunkPal B(K); berth(K, B, false, -0.25f, false); bunkLadder(K, B, -0.5f, 0.5f); }
+void bunkHead(Kit& K) { const BunkPal B(K); berth(K, B, true, -0.25f, false); }
+void bunkTopFoot(Kit& K) { const BunkPal B(K); berth(K, B, false, -0.1f, true); bunkLadder(K, B, -0.5f, 0.1f); }
+void bunkTopHead(Kit& K) {
+  const BunkPal B(K); berth(K, B, true, -0.1f, true);
+  K.box(vec3(0.25f, 0.25f, -0.47f), X, Y, Z, vec3(0.06f, 0.03f, 0.02f), 0.f, B.frameDark);                                     // a reading lamp
+  K.box(vec3(0.25f, 0.235f, -0.45f), X, Y, Z, vec3(0.045f, 0.008f, 0.01f), 0.f, B.lamp);
+  for (float sx : {-1.f, 1.f}) K.box(vec3(0.455f * sx, 0.5f - 0.02f, -0.455f), X, Y, Z, vec3(0.045f, 0.02f, 0.045f), 0.f, B.frameDark);   // post caps
 }
 
 void kitLocker(Kit& K) {
@@ -158,7 +182,10 @@ const std::map<std::string, Builder>& builders() {
       {"crew_seat", {crewSeat, 600}},
       {"helm_console", {helmConsole, 1200}},
       {"cargo_crate", {cargoCrate, 600}},
-      {"bunk", {bunk, 600}},
+      {"bunk_foot", {bunkFoot, 600}},
+      {"bunk_head", {bunkHead, 600}},
+      {"bunk_top_foot", {bunkTopFoot, 600}},
+      {"bunk_top_head", {bunkTopHead, 600}},
       {"kit_locker", {kitLocker, 600}},
   };
   return B;

@@ -198,6 +198,11 @@ bool PlayerController::placement(const RayHit& hit, BlockId bid, Placement& out)
     if (!freeAt(hx, hz) || !R.tSolid[w.getBlock(x, y - 1, z)] || !R.tSolid[w.getBlock(hx, y - 1, hz)]) { toastMsg("Not enough room for the bed"); return false; }
     meta = (u8)f;
     out.also.push_back({hx, y, hz, bid, f | 4});
+    // a bunk bed (tools/port/ship_kit.py): its upper berth over both halves, where there's room
+    if (const BlockId top = R.blockId(R.block(bid).str("bunkTop")); top && inWorldY(y + 1)) {
+      auto freeUp = [&](int a, int b) { BlockId id = w.getBlock(a, y + 1, b); return id == AIR || R.tReplaceable[id]; };
+      if (freeUp(x, z) && freeUp(hx, hz)) { out.also.push_back({x, y + 1, z, top, f}); out.also.push_back({hx, y + 1, hz, top, f | 4}); }
+    }
   } else if (bhas(bid, BF::Double)) {
     BlockId up = w.getBlock(x, y + 1, z);
     if (!inWorldY(y + 1) || (up && !R.tReplaceable[up])) return false;
@@ -1093,9 +1098,17 @@ void PlayerController::afterBreak(int x, int y, int z, BlockId id, u8 meta) {
     const int oy = (meta & 4) ? y + 1 : y - 1;
     if (w.getBlock(x, oy, z) == id && ((w.getMeta(x, oy, z) & 4) != 0) != ((meta & 4) != 0)) w.setBlock(x, oy, z, AIR, 0, SetFlags::Urgent);
   }
-  if ((bhas(id, BF::Bed) && !R.block(id).has("bunk")) || R.tShape[id] == ShapeKind::Bed) {   // (a ship's bunk is one block: tools/port/ship_kit.py)
+  if (bhas(id, BF::Bed) || R.tShape[id] == ShapeKind::Bed) {
     int f = meta & 3, s = (meta & 4) ? -1 : 1, ox = x + DIRX[f] * s, oz = z + DIRZ[f] * s;
     if (w.getBlock(ox, y, oz) == id) w.setBlock(ox, y, oz, AIR, 0, SetFlags::Urgent);
+    // a bunk bed's other berth, both its halves, goes with it (tools/port/ship_kit.py: the lower names its upper "bunkTop",
+    // the upper its lower "bunkBase")
+    const BlockDef& bd = R.block(id);
+    const std::string other = bd.has("bunkTop") ? bd.str("bunkTop") : bd.str("bunkBase");
+    if (const BlockId ob = other.empty() ? (BlockId)0 : R.blockId(other)) {
+      const int ty = bd.has("bunkTop") ? y + 1 : y - 1;
+      for (auto [cx, cz] : {std::pair{x, z}, std::pair{ox, oz}}) if (inWorldY(ty) && w.getBlock(cx, ty, cz) == ob) w.setBlock(cx, ty, cz, AIR, 0, SetFlags::Urgent);
+    }
   }
   // one block of a growing tree (a sneak chop, a young tree that doesn't fall): the wood it held up comes down, its logs
   // with it, and nothing is left hanging in the air (sim/dyntree.h)

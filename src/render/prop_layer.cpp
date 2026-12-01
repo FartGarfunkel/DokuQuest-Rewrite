@@ -21,7 +21,13 @@ public:
     if (!s.player) return;
     World& w = s.world();
     const Registry& R = reg();
-    if (keys.empty()) { keys.assign(R.blocks.size(), std::string()); for (size_t i = 1; i < R.blocks.size(); i++) { const std::string p = R.blocks[i].str("lowpoly"); if (!p.empty()) keys[i] = "prop:" + p; } }
+    if (keys.empty()) {   // (a bed's head half, meta bit 4, may be its own prop: "lowpolyHead")
+      keys.assign(R.blocks.size(), std::string()); headKeys.assign(R.blocks.size(), std::string());
+      for (size_t i = 1; i < R.blocks.size(); i++) {
+        const std::string p = R.blocks[i].str("lowpoly"), h = R.blocks[i].str("lowpolyHead");
+        if (!p.empty()) { keys[i] = "prop:" + p; headKeys[i] = h.empty() ? keys[i] : "prop:" + h; }
+      }
+    }
     if (frameNo++ % SCAN_EVERY == 0) {
       found.clear();
       const ivec3 c = ivec3(glm::floor(vec3(s.player->pos)));
@@ -39,19 +45,20 @@ public:
       if (b >= keys.size() || keys[b].empty()) continue;
       const vec3 rel = f.cam.rel(glm::dvec3(p.x, p.y, p.z));
       if (!f.cam.frustum.sphere(rel + vec3(0.5f), 0.9f)) continue;
-      const VoxelModel& im = itemModel(keys[b]);
+      const u8 meta = w.getMeta(p.x, p.y, p.z);
+      const VoxelModel& im = itemModel(R.tShape[b] == ShapeKind::Bed && (meta & 4) ? headKeys[b] : keys[b]);
       if (!im.ready()) continue;
       const u8 l = w.getLight(p.x, p.y, p.z);
       const VoxelLight L{(l >> 4) / 15.f, (l & 15) / 15.f};
       mat4 m = glm::translate(mat4(1), rel + vec3(0.5f));
-      m = glm::rotate(m, TURN[w.getMeta(p.x, p.y, p.z) & 3], vec3(0, 1, 0));
+      m = glm::rotate(m, TURN[meta & 3], vec3(0, 1, 0));
       if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
       VR.draw(im.gl, m * im.matrix(), L);
     }
     if (begun) VR.end();
   }
 private:
-  std::vector<std::string> keys;
+  std::vector<std::string> keys, headKeys;
   std::vector<ivec3> found;
   u64 frameNo = 0;
 };

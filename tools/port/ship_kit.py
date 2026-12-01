@@ -175,7 +175,7 @@ RESTYLE = {
 
 # the fittings drawn as low-poly props (src/assets/prop_lowpoly.cpp), by their prop's name
 PROPS = {'sk_captain_seat': 'captain_seat', 'sk_crew_seat': 'crew_seat', 'sk_helm_console': 'helm_console', 'sk_cargo_crate': 'cargo_crate',
-         'sk_bunk': 'bunk', 'sk_kit_locker': 'kit_locker'}
+         'sk_bunk': 'bunk_foot', 'sk_bunk_top': 'bunk_top_foot', 'sk_kit_locker': 'kit_locker'}
 
 def restyled():   # block -> its new pictures, for tools/port/space_faces.py
     return dict(RESTYLE)
@@ -268,7 +268,8 @@ def pieces():
     add('sk_stool', 'Bridge Stool', 'sk_seat_pad', 'seat', dict(MODEL, furniture='stool', seat=10, sound='metal', hardness=2), (['LLL', ' I ', ' I '], {'L': 'leather', 'I': 'iron_ingot'}), n=2, model='sk_stool')
     # Task 4: living and storage
     CONT = dict(MODEL, container=27, carry=True, sound='metal', hardness=3)
-    add('sk_bunk', 'Bunk', 'sk_mattress', 'living', dict(MODEL, bed=True, bunk=True, sound='metal', hardness=2), (['WWW', 'PPP'], {'W': 'white_wool', 'P': Pn}), n=1, model='sk_bunk')
+    # a bunk bed: two blocks long like a bed, its upper berth placed over it (sim/build.cpp), drawn as low-poly halves
+    add('sk_bunk', 'Bunk Bed', 'sk_mattress', 'living', {'sound': 'metal', 'hardness': 2, 'lowpolyHead': 'bunk_head', 'bunkTop': 'sk_bunk_top'}, (['WWW', 'PPP', 'WWW'], {'W': 'white_wool', 'P': Pn}), n=1, base='white_bed')
     add('sk_cryo_pod', 'Cryo Pod', 'sk_frost', 'living', dict(MODEL, light=4, sound='glass', hardness=4), (['GGG', 'GKG', 'PPP'], {'G': 'hull_glass', 'K': 'circuit_board', 'P': Pn}), n=1, model='sk_cryo_pod')
     add('sk_kit_locker', 'Kit Locker', 'sk_locker_front', 'storage', dict(CONT), (['PPP', 'PCP', 'PPP'], {'P': Pn, 'C': 'chest'}), n=1, model='sk_kit_locker')
     add('sk_cargo_crate', 'Cargo Crate', 'sk_crate_side', 'storage', dict(CONT), (['PDP', 'PCP', 'PPP'], {'P': Pn, 'D': 'orange_dye', 'C': 'chest'}), n=1, model='sk_cargo_crate')
@@ -309,7 +310,7 @@ def uppers():   # block -> its upper half's picture (doors), for tools/port/spac
     return {p['key']: p['upper'] for p in pieces() if p['upper']}
 
 def blocks():   # every kit block, for tools/port/space_faces.py
-    return [p['key'] for p in pieces()]
+    return [p['key'] for p in pieces()] + ['sk_bunk_top']
 
 _cache = {}
 def _painted():
@@ -361,7 +362,13 @@ def main(d):
         manifest.append(dict(manifest_extra, **{'key': p['key'], 'group': p['group'], 'glow': p['glow'], 'model': p['model'], 'container': p['props'].get('container', 0),
                          'seat': p['props'].get('seat', 0), 'helm': bool(p['props'].get('helm')),
                          'seals': p['group'] in ('wall', 'hull', 'floor', 'glass', 'door'), 'turns': bool(p['props'].get('axisBlock'))}))
-    for key, prop in PROPS.items():   # (drawn as low-poly props: src/assets/prop_lowpoly.cpp; their boxes stay for collision)
+    # the bunk bed's upper berth: placed and broken with the bunk (sim/build.cpp), no item of its own, the bunk its drop
+    block('sk_bunk_top', 'white_bed', dict(METAL, name='Bunk Bed', tex='sk_mattress', drop='sk_bunk', sound='metal', hardness=2, bunkBase='sk_bunk', lowpolyHead='bunk_top_head'))
+    items.pop('sk_bunk_top', None)
+    for k in ('sk_bunk', 'sk_bunk_top'):
+        for x in ('itemIcon', 'color', 'hull'): bkeys[k].pop(x, None)
+    for key, prop in PROPS.items():
+   # (drawn as low-poly props: src/assets/prop_lowpoly.cpp; their boxes stay for collision)
         if key in bkeys: bkeys[key]['lowpoly'] = prop
     for key, tex in RESTYLE.items():   # (the machines' new pictures; space_faces sets their faces and six-way faces)
         if key in bkeys: bkeys[key]['tex'] = tex
