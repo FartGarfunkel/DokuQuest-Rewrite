@@ -44,7 +44,12 @@ struct PlayerInput {
   bool hotRow = false;   // the hotbar swaps with the next row of the bag (the rows turn round like pages)
   int slot = -1, wheel = 0;
 };
-struct MoveOpts { bool autoJump = false; float slow = 1; bool noLedge = false, noSprint = false; };
+struct MoveOpts { bool autoJump = false; float slow = 1; bool noLedge = false, noSprint = false;
+  // space (sim/space_move.cpp): the place's gravity (1 home; 0 open space: Player::spaceStep), the pack worn in the cape
+  // slot (0 none, 1 jetpack, 2 thruster pack) and its numbers, magnetic boots, a suit's puffs of air to drift by
+  float gravity = 1; bool zeroG = false;
+  int pack = 0; float packLift = 0, packClimb = 0, packAccel = 0, packTop = 0, packBrake = 0;
+  bool magBoots = false, suitPuffs = false; };
 struct MoveInfo { float horizSpeed = 0; bool landed = false; };
 
 struct LedgeHang { int bx = 0, bz = 0, cy = 0; float surf = 0; int dx = 0, dz = 0; float t = 0, x = 0, z = 0; bool water = false; float shimPh = 0, shimT = 0, scrapeT = 0; };
@@ -67,6 +72,8 @@ public:
   std::vector<ItemStack> inv, armor, offhand, back, hook, charm, cape, quiver, ender;
   // the space suit, a second layer over the armour (space, stage 3; sim/suit.h): 0 helmet, 1 suit, 2 boots
   std::vector<ItemStack> suit;
+  float packFuel = 0;               // the pack's burn left, seconds (a canister from the bag fills it when it's out)
+  bool packFiring = false, packWasJump = false, magStuck = false;   // (this step: the pack burning; the jump held last step; held to the hull)
   float suitTank = -1;              // the helmet's tank, seconds of air (-1: full, the next time it's asked)
   bool visorDown = false;           // the helmet's visor, shut against bad air
   float visorT = 0, suitWarn = 0;   // good air breathed since it went bad (the visor lifts after half a second); the next warning chime
@@ -172,6 +179,8 @@ private:
   MoveInfo baseMove(const World& w, const PlayerInput& in, float dt, const MoveOpts& opts);
   MoveInfo climbStep(const World& w, float dt);
   MoveInfo ropeStep(const World& w, const PlayerInput& in, float dt);
+  MoveInfo spaceStep(const World& w, const PlayerInput& in, float dt, const MoveOpts& opts);   // no gravity (sim/space_move.cpp)
+  bool magFooting(const World& w) const;   // magnetic boots: something solid right under your feet to hold to
 };
 
 // ledges by the blocks' real heights (player.js 0.9.0.41)

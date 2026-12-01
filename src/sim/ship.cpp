@@ -382,10 +382,20 @@ struct ShipSystem : LevelSystem {
         if (shipLoaded(lv)) p.data["ship"].erase("arriving");
         else { p.pos = padStand(lv); p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0; }
       }
-      // off the ship's deck into open space (out through a broken canopy): caught by the ship's beam and set back aboard
-      if (p.realm == REALM_SHIP && p.pos.y < dimBase(DIM_OVERWORLD) + SHIP_DECK_Y - 24) {
-        lv.fx->message(p.id, "The ship's teleporter catches you and brings you back aboard");
-        arrive(lv, p, REALM_SHIP, padStand(lv), p.yaw);
+      // adrift in open space round the ship: past 40 blocks its tractor beam draws you back toward it, past 64 its teleporter
+      // catches you and brings you back aboard (and anything that falls far below the deck)
+      if (p.realm == REALM_SHIP) {
+        const ShipLayout& Ly = layout(lv);
+        const vec3 mid = vec3(Ly.lo + Ly.hi) * 0.5f + vec3(0.5f, (float)dimBase(DIM_OVERWORLD), 0.5f);
+        const float d = glm::distance(p.pos, mid);
+        if (d > 64 || p.pos.y < dimBase(DIM_OVERWORLD) + SHIP_DECK_Y - 70) {
+          lv.fx->message(p.id, "The ship's teleporter catches you and brings you back aboard");
+          arrive(lv, p, REALM_SHIP, padStand(lv), p.yaw);
+          p.data["ship"].erase("tractor");
+        } else if (d > 40) {
+          p.vel += glm::normalize(mid - p.pos) * 3.f * (float)dt;
+          if (!p.data["ship"].value("tractor", false)) { p.data["ship"]["tractor"] = true; lv.fx->message(p.id, "Too far out: the ship's tractor beam draws you back"); }
+        } else if (d < 30) p.data["ship"].erase("tractor");
       }
     }
   }

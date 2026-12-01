@@ -1,0 +1,22 @@
+{"steps": [
+  {"wait": 60, "do": "rule", "key": "shipDesign", "value": "scout"},
+  {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
+  {"wait": 120, "do": "expect", "realm": 4},
+  {"do": "wear", "item": "patchwork_helmet"},
+  {"do": "wear", "item": "patchwork_suit"},
+  {"do": "wear", "item": "voidwalker_boots"},
+  {"do": "wear", "item": "thruster_pack"},
+  {"do": "give", "item": "pack_canister", "n": 4, "clear": true},
+  {"wait": 30, "do": "expect", "gravity": 1, "air": "breathable"},
+  {"do": "tp", "x": -12.5, "y": 1665, "z": -5.5},
+  {"do": "look", "yaw": 0, "pitch": 0},
+  {"wait": 30, "do": "expect", "gravity": 0, "air": "none", "visor": true},
+  {"do": "key", "key": "W", "hold": 2500},
+  {"wait": 2000, "do": "expect", "speedAbove": 2, "packFuelBelow": 120},
+  {"wait": 3000, "do": "expect", "speedBelow": 0.3},
+  {"do": "shot", "path": "scratch/eva_out.png"},
+  {"do": "wear", "item": "none", "slot": "cape"},
+  {"do": "tp", "x": -12.5, "y": 1667, "z": -5.5},
+  {"wait": 1500, "do": "expect", "yAbove": 1666.9},
+  {"wait": 3, "do": "quit"}
+]}

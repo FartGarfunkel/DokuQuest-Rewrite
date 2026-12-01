@@ -70,6 +70,20 @@ struct Kit {
     for (int x = xa; x <= xb; x++) for (int y = D; y < D + top; y++) if (std::abs(x) > door || y >= D + 2) set(x, y, z, b);
   }
   void thruster(int x, int z, BlockId nozzle, BlockId body) { set(x, D, z, body); set(x, D + 1, z, nozzle); }
+  // an airlock through the side wall at (xw, z) (dir -1: the left wall, +1 the right): the inner door in the wall, a
+  // chamber of one cell outside it, walled, floored and roofed, the outer door beyond in a frame. Both shut, the ship
+  // holds its air; the inner shut and the outer open, the chamber is open space (sim/rooms.h)
+  void airlock(int xw, int z, int dir, BlockId wall, BlockId frame) {
+    const int xc = xw + dir, xo = xw + 2 * dir;
+    const u8 f = dir < 0 ? 3 : 1;   // (facing west in the left wall, east in the right)
+    auto door = [&](int x) { set(x, D, z, "iron_door", f); set(x, D + 1, z, "iron_door", (u8)(f | 16)); };
+    door(xw); door(xo);
+    set(xc, D, z, AIR); set(xc, D + 1, z, AIR);
+    set(xc, F, z, frame); set(xc, F - 1, z, frame); set(xc, D + 2, z, wall);
+    for (int dz : {-1, 1}) for (int y = F; y <= D + 2; y++) { set(xc, y, z + dz, wall); set(xo, y, z + dz, frame); }
+    set(xo, F, z, frame); set(xo, D + 2, z, frame);
+    d.lay.airlocks.push_back({xw, D, z});
+  }
   void finish() {   // the bounds
     ShipLayout& L = d.lay;
     L.lo = ivec3(1 << 20); L.hi = ivec3(-(1 << 20));
@@ -115,6 +129,7 @@ void scout(Design& d) {
   K.set(-3, D, -2, "crafting_table"); K.set(-3, D, -1, "furnace", 1);
   K.set(3, D, 2, "white_bed", 0); K.set(3, D, 3, "white_bed", 4);
   K.set(3, D, -2, "barrel", 3);
+  K.airlock(-4, -6, -1, hull, trim);
   L.lamps = {{0, TOP, -4}, {0, TOP, 4}, {0, TOP, 0}, {0, TOP, 8}};
   L.emergency = {{-3, D, -4}, {3, D, 5}};
   L.breaker = {-4, D + 1, 7}; L.status = {-2, D, -6};
@@ -164,6 +179,7 @@ void hauler(Design& d) {
   K.set(-4, D, -3, "crafting_table"); K.set(-4, D, -2, "furnace", 1); K.set(-4, D, -4, "smoker", 1);
   K.set(4, D, 1, "orange_bed", 0); K.set(4, D, 2, "orange_bed", 4);
   K.set(4, D, -3, "barrel", 3);
+  K.airlock(-5, -1, -1, P.hull, P.trim);
   // the cargo bay: crates stacked to the sides, a grating floor
   for (int z = 6; z <= 10; z++) for (int x = -1; x <= 1; x++) K.set(x, F, z, "copper_grate");
   for (int z = 6; z <= 10; z++) { K.set(-4, D, z, "barrel", 1); if (z % 2 == 0) K.set(-4, D + 1, z, "barrel", 1); K.set(-3, D, z, z == 8 ? "air" : "barrel", 1); }
@@ -219,6 +235,7 @@ void disc(Design& d) {
   K.set(-7, D, -2, "crafting_table"); K.set(-7, D, -1, "furnace", 1);
   K.set(7, D, 0, "light_blue_bed", 0); K.set(7, D, 1, "light_blue_bed", 4);
   K.set(7, D, -2, "barrel", 3);
+  K.airlock(-8, 0, -1, P.hull, P.trim);
   // the engine at the stern
   const BlockId rust = K.B("oxidized_copper"), copper = K.B("cut_copper");
   for (int x = -1; x <= 1; x++) { K.set(x, D, 7, rust); K.set(x, D + 1, 7, rust); K.set(x, D + 2, 7, copper); }
@@ -264,6 +281,7 @@ void needle(Design& d) {
   K.set(2, D, -3, "barrel", 3);
   K.set(2, D, 5, "black_bed", 0); K.set(2, D, 6, "black_bed", 4);
   K.bulkhead(8, -2, 2, 3, 0, P.hull);
+  K.airlock(-3, -1, -1, P.hull, P.trim);
   // the engine
   const BlockId rust = K.B("oxidized_copper"), copper = K.B("cut_copper");
   for (int x = -1; x <= 1; x++) { K.set(x, D, 11, rust); K.set(x, D + 1, 11, x == 0 ? rust : copper); }
@@ -313,6 +331,7 @@ void clipper(Design& d) {
   K.set(3, D, 3, "barrel", 3);
   K.set(-3, D, 0, "bookshelf");
   K.bulkhead(6, -3, 3, 4, 1, P.hull);
+  K.airlock(-4, 1, -1, P.hull, P.trim);
   // the boiler room
   const BlockId copper = K.B("cut_copper"), cb = K.B("copper_block");
   for (int x = -1; x <= 1; x++) { K.set(x, D, 9, cb); K.set(x, D + 1, 9, copper); }

@@ -83,21 +83,44 @@ int main(int argc, char** argv) {
     check(reachOk, k + ": every panel within reach on foot, in plain sight" + far);
     check(within(L.breaker, 4.5f) && within(L.pad, 3.f) && within(L.status, 4.5f), k + ": the breaker, the pad and the status board within reach");
     check(reach.size() >= 40, k + ": room to walk about (" + std::to_string(reach.size()) + " cells)");
-    // airtight: the air from where you stand never gets out past the hull's bounds
-    std::set<std::tuple<int, int, int>> air; std::deque<std::tuple<int, int, int>> aq; aq.push_back({sx, D + 1, sz}); air.insert({sx, D + 1, sz});
-    bool leak = false; std::tuple<int, int, int> at{0, 0, 0};
-    while (!aq.empty() && !leak) {
-      auto [x, y, z] = aq.front(); aq.pop_front();
-      for (auto [dx, dy, dz] : {std::tuple{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}) {
-        const int nx = x + dx, ny = y + dy, nz = z + dz;
-        if (air.count({nx, ny, nz})) continue;
-        const BlockId b = id(nx, ny, nz);
-        if (b != 0 && (R.tSolid[b] || R.block(b).key.find("glass_pane") != std::string::npos)) continue;   // (a pane: sealed in its frame)
-        if (nx < L.lo.x || nx > L.hi.x || ny < L.lo.y || ny > L.hi.y || nz < L.lo.z || nz > L.hi.z) { leak = true; at = {nx, ny, nz}; break; }
-        air.insert({nx, ny, nz}); aq.push_back({nx, ny, nz});
+    // airtight: the air from where you stand never gets out past the hull's bounds (doors: shut unless opened here)
+    std::set<std::tuple<int, int, int>> opened;
+    auto meta = [&](int x, int y, int z) -> int { auto it = B.cells.find({x, y, z}); return it == B.cells.end() ? 0 : it->second.meta; };
+    auto isDoor = [&](int x, int y, int z) { return R.block(id(x, y, z)).has("door"); };
+    auto seals = [&](int x, int y, int z) {
+      const BlockId b = id(x, y, z);
+      if (b == 0) return false;
+      if (isDoor(x, y, z)) { const int lower = (meta(x, y, z) & 16) ? y - 1 : y; return !opened.count({x, lower, z}) && !(meta(x, lower, z) & 4); }
+      return R.tSolid[b] || R.block(b).key.find("glass_pane") != std::string::npos;   // (a pane: sealed in its frame)
+    };
+    auto airFrom = [&](int sx2, int sy2, int sz2, int& cells) {   // true: sealed
+      std::set<std::tuple<int, int, int>> air; std::deque<std::tuple<int, int, int>> aq; aq.push_back({sx2, sy2, sz2}); air.insert({sx2, sy2, sz2});
+      while (!aq.empty()) {
+        auto [x, y, z] = aq.front(); aq.pop_front();
+        for (auto [dx, dy, dz] : {std::tuple{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}) {
+          const int nx = x + dx, ny = y + dy, nz = z + dz;
+          if (air.count({nx, ny, nz}) || seals(nx, ny, nz)) continue;
+          if (nx < L.lo.x || nx > L.hi.x || ny < L.lo.y || ny > L.hi.y || nz < L.lo.z || nz > L.hi.z) { cells = (int)air.size(); return false; }
+          air.insert({nx, ny, nz}); aq.push_back({nx, ny, nz});
+        }
       }
+      cells = (int)air.size(); return true;
+    };
+    int cells = 0;
+    check(airFrom(sx, D + 1, sz, cells), k + ": the hull airtight, the airlocks shut (" + std::to_string(cells) + " cells of air)");
+    check(!L.airlocks.empty(), k + ": an airlock");
+    for (const ivec3& a : L.airlocks) {
+      const int dir = isDoor(a.x - 2, a.y, a.z) ? -1 : 1;
+      const bool doors = isDoor(a.x, a.y, a.z) && isDoor(a.x, a.y + 1, a.z) && (meta(a.x, a.y + 1, a.z) & 16) && isDoor(a.x + 2 * dir, a.y, a.z) && id(a.x + dir, a.y, a.z) == 0 && id(a.x + dir, a.y + 1, a.z) == 0;
+      check(doors, k + ": the airlock's two doors, its chamber between them");
+      opened = {{a.x + 2 * dir, a.y, a.z}};
+      check(airFrom(sx, D + 1, sz, cells), k + ": the outer door open, the inner shut: the cabin keeps its air");
+      int c2 = 0; check(!airFrom(a.x + dir, a.y, a.z, c2), k + ": ... and the chamber is open space");
+      opened = {{a.x + 2 * dir, a.y, a.z}, {a.x, a.y, a.z}};
+      check(!airFrom(sx, D + 1, sz, cells), k + ": both open: the cabin's air is out");
+      opened.clear();
+      check(within(ivec3(a.x, a.y, a.z), 4.5f), k + ": the airlock's inner door within reach on foot");
     }
-    check(!leak, k + ": the hull airtight" + (leak ? " (air gets out at " + std::to_string(std::get<0>(at)) + "," + std::to_string(std::get<1>(at)) + "," + std::to_string(std::get<2>(at)) + ")" : " (" + std::to_string(air.size()) + " cells of air)"));
     check(L.lo.x >= -16 && L.hi.x <= 15 && L.lo.z >= -16 && L.hi.z <= 15, k + ": in the four chunks round the origin");
   }
   printf("[the world's choice]\n");

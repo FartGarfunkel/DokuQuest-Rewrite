@@ -23,6 +23,12 @@ RECIPES = {
     # choking: two low, rough gasps
     'fx.choke': {'len': 0.7, 'gain': 0.55, 'pv': None, 'takes': [[['noise', 0, 0.22, 'lp', 650, 0.7, 0.55, {'att': 0.02, 'curve': 0.7}], ['noise', 0.3, 0.18, 'lp', 520, 0.7, 0.45, {'att': 0.02, 'curve': 0.7}]],
                                                               [['noise', 0, 0.2, 'lp', 600, 0.7, 0.55, {'att': 0.02, 'curve': 0.7}], ['noise', 0.27, 0.2, 'lp', 560, 0.7, 0.45, {'att': 0.02, 'curve': 0.7}]]]},
+    # a jetpack's burn: a low roar with a crackle in it (played a few times a second while it burns)
+    'fx.jet_burn': {'len': 0.35, 'gain': 0.4, 'pv': None, 'takes': [[['noise', 0, 0.3, 'lp', 900, 0.7, 0.55, {'att': 0.03, 'curve': 0.8}], ['grains', 0, 0.3, 30, 400, 2400, 1.2, 0.2, {'fade': True}]],
+                                                                [['noise', 0, 0.32, 'lp', 820, 0.7, 0.55, {'att': 0.03, 'curve': 0.8}], ['grains', 0, 0.3, 26, 400, 2200, 1.2, 0.2, {'fade': True}]]]},
+    # a thruster's puff of cold gas: short and hissing
+    'fx.thruster_puff': {'len': 0.2, 'gain': 0.3, 'pv': None, 'takes': [[['noise', 0, 0.15, 'bp', 3200, 1.0, 0.4, {'att': 0.005, 'curve': 0.5}]],
+                                                                     [['noise', 0, 0.14, 'bp', 2900, 1.0, 0.4, {'att': 0.005, 'curve': 0.5}]]]},
 }
 
 def main(d):

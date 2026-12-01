@@ -25,6 +25,7 @@ struct ShipLayout {
   ivec3 breaker{0}, status{0};             // the main breaker (in a wall); the status board (a sign)
   std::map<std::string, ivec3> faults;     // repair key (data/space/repairs.json) -> its burnt-out panel
   std::string hullBlock = "light_gray_concrete";   // a mended hull plate ("fixed": "@hull")
+  std::vector<ivec3> airlocks;             // each airlock's inner door (its lower half, in the side wall)
   ivec3 lo{0}, hi{0};                      // the whole ship's bounds, its thrusters and wings too
   vec3 stand() const { return vec3(pad.x + 0.5f, (float)pad.y, pad.z + 1.5f); }   // beside the pad, to its south (band-local: add the band's base)
 };

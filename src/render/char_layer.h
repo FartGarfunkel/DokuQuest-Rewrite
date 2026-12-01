@@ -75,6 +75,7 @@ const VoxelModel* localPlayerArm();           // the local player's skin arm for
 struct CharWear {
   std::string armor[4], dye[4];     // item keys (helmet .. boots), leather dye "rrggbb"
   std::string back, hook, cape;     // backpack item, belt item, cape TILE key ("" = none)
+  std::string pack;                 // a jetpack or thruster pack in the cape slot (its item: drawn on the back, sim/space_move.cpp)
   std::string quiver;               // the worn quiver ("" = none); quiverFill: how many arrows show in its mouth
   int quiverFill = 0;                // 0 empty .. 4 full (sim/quiver.h quiverFill)
   std::string held, off;            // in the hands

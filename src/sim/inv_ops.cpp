@@ -245,7 +245,7 @@ bool InvSession::accepts(Grp g, int i, const ItemStack& s) const {
     case Grp::Hook: return d->has("hook");
     case Grp::Shield: return s.id == "shield" || d->has("shield");
     case Grp::Charm: return d->has("charm");
-    case Grp::Cape: return d->has("cape");
+    case Grp::Cape: return d->has("cape") || d->has("pack");   // (a jetpack or thruster pack goes where wings go)
     case Grp::Suit: return d->has("suit") && d->props["suit"].is_object() && d->props["suit"].value("slot", -1) == i;
     case Grp::Quiver: return isQuiverItem(s);
     case Grp::Qv: return isArrowItem(s);

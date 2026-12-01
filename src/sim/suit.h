@@ -34,6 +34,10 @@ const char* placeAirName(PlaceAir a);
 // support) it does and outside it is open space; a room's own seal decides wherever there's no air outside it
 PlaceAir placeAir(Level& lv, const Player& p);
 
+// the gravity where the player is (1 the home world's): aboard the ship its gravity plating works in its sealed rooms;
+// out past them (open space, a breached room, an airlock open to space) there is none (sim/space_move.cpp)
+float placeGravity(Level& lv, const Player& p);
+
 // a breath of the place, dt seconds (PlayerController::breathe): the tank drawn on or filled, the visor up or down, the
 // warnings. Returns true when the player's own breath is being used (no air and no tank left, or the head under water
 // with none in the tank)

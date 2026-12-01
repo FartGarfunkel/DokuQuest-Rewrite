@@ -123,6 +123,41 @@ void scrap(Kit& K) {
   K.box(vec3(-0.3f, -0.2f, 0.02f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.05f, 0.08f, 0.025f), 0.01f, rust);
 }
 
+// the jetpack: two tanks side by side on a back plate, their nozzles below, a lit gauge between them (its front, +z,
+// faces away from the back it's worn on)
+void jetpack(Kit& K) {
+  const int tank = K.paint(flatP(voxRGBA(196, 70, 46))), tankL = K.paint(flatP(voxRGBA(222, 104, 72))), plate = K.paint(flatP(voxRGBA(96, 100, 110)));
+  const int nozzle = K.paint(flatP(voxRGBA(58, 60, 66))), band = K.paint(flatP(voxRGBA(200, 204, 212))), gauge = K.paint(glowP(voxRGBA(120, 255, 150)));
+  K.box(vec3(0, 0, -0.04f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.3f, 0.36f, 0.04f), 0.02f, plate);
+  for (float x : {-0.15f, 0.15f}) {
+    K.shaft(vec3(x, -0.26f, 0.1f), vec3(x, 0.28f, 0.1f), 0.12f, 0.12f, tank, 10);
+    K.ball(vec3(x, 0.28f, 0.1f), vec3(0.12f, 0.06f, 0.12f), tankL, 3, 10);
+    K.shaft(vec3(x, 0.14f, 0.1f), vec3(x, 0.18f, 0.1f), 0.125f, 0.125f, band, 10);
+    K.shaft(vec3(x, -0.26f, 0.1f), vec3(x, -0.42f, 0.1f), 0.06f, 0.09f, nozzle, 8);   // the nozzle, flaring
+  }
+  K.box(vec3(0, 0.02f, 0.2f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.04f, 0.06f, 0.02f), 0.008f, gauge);
+}
+// the thruster pack: a flat back plate, a small thruster at each corner turned out, a fuel drum across the middle
+void thrusters(Kit& K) {
+  const int plate = K.paint(flatP(voxRGBA(210, 214, 222))), edge = K.paint(flatP(voxRGBA(120, 126, 136))), drum = K.paint(flatP(voxRGBA(54, 140, 190)));
+  const int nozzle = K.paint(flatP(voxRGBA(50, 52, 58))), lit = K.paint(glowP(voxRGBA(110, 220, 255)));
+  K.box(vec3(0, 0, 0), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.32f, 0.38f, 0.05f), 0.03f, plate, edge);
+  K.shaft(vec3(-0.22f, 0, 0.12f), vec3(0.22f, 0, 0.12f), 0.08f, 0.08f, drum, 10);
+  for (float x : {-0.3f, 0.3f}) for (float y : {-0.32f, 0.32f}) {
+    const vec3 at(x, y, 0.05f), out = glm::normalize(vec3(x, y, 0.25f));
+    K.shaft(at, at + out * 0.14f, 0.045f, 0.065f, nozzle, 6);
+    K.ball(at + out * 0.02f, vec3(0.04f), lit, 2, 6);
+  }
+}
+// a pack canister: a short steel bottle, a yellow stripe round it, its valve cap
+void canister(Kit& K) {
+  const int steel = K.paint(flatP(voxRGBA(170, 176, 186))), stripe = K.paint(flatP(voxRGBA(236, 190, 50))), cap = K.paint(flatP(voxRGBA(70, 74, 82)));
+  K.shaft(vec3(0, -0.3f, 0), vec3(0, 0.2f, 0), 0.16f, 0.16f, steel, 10);
+  K.ball(vec3(0, 0.2f, 0), vec3(0.16f, 0.08f, 0.16f), steel, 3, 10);
+  K.shaft(vec3(0, -0.06f, 0), vec3(0, 0.02f, 0), 0.165f, 0.165f, stripe, 10);
+  K.shaft(vec3(0, 0.26f, 0), vec3(0, 0.36f, 0), 0.05f, 0.05f, cap, 6);
+}
+
 }  // namespace
 
 bool spaceItemKey(const std::string& key) { return !spaceKind(key).empty(); }
@@ -140,6 +175,9 @@ bool buildSpaceItem(const std::string& key, const TileSet& ts, VoxelModel& out) 
   else if (k == "core") core(K);
   else if (k == "valve") valve(K);
   else if (k == "scrap") scrap(K);
+  else if (k == "jetpack") jetpack(K);
+  else if (k == "thrusters") thrusters(K);
+  else if (k == "canister") canister(K);
   else return false;
   if (K.quads.empty()) return false;
   Kit::Finish f; f.sz = 1;

@@ -2,6 +2,7 @@
 // felling/breath/fire/falls/drop/pick block), fairplay.js (food over time), itemfix.js (eating for
 // effect, the off hand), blocks2.js (bow and arrows) and blockfx.js (cracks that mend).
 #include "sim/suit.h"
+#include "sim/crafting.h"
 #include "sim/attach_play.h"
 #include "sim/item_uses.h"
 #include "sim/deeds.h"
@@ -211,9 +212,37 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   bool wasHang = (bool)p.hang, wasClimb = (bool)p.climb;
   MoveOpts mo; mo.slow = (p.carrying.is_null() ? 1.f : CARRY_SLOW) * (p.scoping ? 0.25f : 1.f);   // (a spyglass to your eye: you edge along) mo.noLedge = !p.carrying.is_null(); mo.noSprint = !rule(lv, "allowSprinting");
   mo.slow *= gearMoveFactor(lv, p);   // a dragon set's footing (sim/item_uses.h)
+  {   // space (sim/space_move.cpp): the place's gravity, the pack in the cape slot, the suit's boots and puffs
+    const float g = placeGravity(lv, p);
+    mo.gravity = g; mo.zeroG = g <= 0.001f;
+    const SuitStats S = suitOf(p);
+    mo.magBoots = S.mag; mo.suitPuffs = S.mk > 0;
+    if (!p.cape.empty() && !p.cape[0].empty()) if (const ItemDef* d = reg().item(p.cape[0].id); d && d->props.contains("pack") && d->props["pack"].is_object()) {
+      const json& k = d->props["pack"];
+      const std::string kind = k.value("kind", std::string());
+      mo.pack = kind == "jet" ? 1 : kind == "thruster" ? 2 : 0;
+      mo.packLift = k.value("lift", 0.f); mo.packClimb = k.value("climb", 4.f); mo.packAccel = k.value("zeroAccel", 1.f); mo.packTop = k.value("top", 4.f); mo.packBrake = k.value("brake", 0.f);
+      const float tank = k.value("tank", 20.f);
+      p.packFuel = std::min(p.packFuel, tank);
+      if (p.creative()) p.packFuel = tank;
+      else if (p.packFuel <= 0) {   // dry: a canister from the bag, as a bow takes arrows
+        Bags b{&p.inv, nullptr};
+        if (b.count("pack_canister") > 0) { b.remove("pack_canister", 1); p.packFuel = tank; sfxUi(lv, p, "click"); toastMsg("A fresh canister clicks into the pack"); }
+      }
+    }
+  }
   ropeTick(lv, p, (float)dt);   // (jumped into a free rope: holding it; held to where it hangs: sim/rope_swing.h)
   const bool wasRope = (bool)p.ropeHold;
   MoveInfo mv = p.move(w, in, dt, mo);
+  if (p.packFiring && (packFxT -= dt) <= 0) {   // the pack's burn: a jet's flame and smoke, a thruster's puffs of cold gas
+    packFxT = 0.1f;
+    const vec3 back(std::sin(p.yaw) * 0.32f, 0.75f, std::cos(p.yaw) * 0.32f);
+    const ItemDef* pd = !p.cape.empty() && !p.cape[0].empty() ? reg().item(p.cape[0].id) : nullptr;
+    const bool jet = pd && pd->props.contains("pack") && pd->props["pack"].value("kind", std::string()) == "jet";
+    if (jet) { lv.fx->particles("flame", p.pos + back, 3); lv.fx->particles("smoke", p.pos + back - vec3(0, 0.3f, 0), 2); }
+    else lv.fx->particles("white", p.pos + back, 3);
+    if ((int)(gameClock(lv) * 4) % 2 == 0) sfxAt(lv, jet ? "jet_burn" : "thruster_puff", p.pos + back, 14);
+  }
   if (p.ropeHold && !ropeTip) { ropeTip = true; toastMsg("On the rope \xE2\x80\x94 move to swing, hold jump to climb, sneak to slide down, use to let go"); }
   if (p.ropeHold && !wasRope) sfxAt(lv, "rope_place", p.pos + vec3(0, ROPE_HANDS, 0), 12);
   if (in.crawl) toastMsg(p.crawlWant ? "Crawling" : "Standing up");

@@ -436,6 +436,11 @@ void runStep(App& a, const json& st) {
       const std::string a = placeAirName(placeAir(*s->level, *p));
       result(a == st.value("air", std::string()), "the air here is " + st.value("air", std::string()) + " (" + a + ")");
     }
+    if (st.contains("gravity") && s && p) result(std::fabs(placeGravity(*s->level, *p) - st.value("gravity", 1.f)) < 0.01f, "gravity here " + strFormat("%g", st.value("gravity", 1.f)) + " (" + strFormat("%g", placeGravity(*s->level, *p)) + ")");
+    if (st.contains("speedBelow") && p) result(glm::length(p->vel) < st.value("speedBelow", 0.f), "moving slower than " + strFormat("%g", st.value("speedBelow", 0.f)) + " (" + strFormat("%.2f", glm::length(p->vel)) + ")");
+    if (st.contains("speedAbove") && p) result(glm::length(p->vel) > st.value("speedAbove", 0.f), "moving faster than " + strFormat("%g", st.value("speedAbove", 0.f)) + " (" + strFormat("%.2f", glm::length(p->vel)) + ")");
+    if (st.contains("packFuelBelow") && p) result(p->packFuel < st.value("packFuelBelow", 0.f), "the pack's fuel under " + strFormat("%g", st.value("packFuelBelow", 0.f)) + " (" + strFormat("%.1f", p->packFuel) + ")");
+    if (st.contains("yAbove") && p) result(p->pos.y > st.value("yAbove", 0.f), "higher than " + strFormat("%g", st.value("yAbove", 0.f)) + " (" + strFormat("%.2f", p->pos.y) + ")");
     if (st.contains("visor") && p) result(p->visorDown == st.value("visor", false), std::string("the visor ") + (st.value("visor", false) ? "down" : "up") + " (" + (p->visorDown ? "down" : "up") + ")");
     if (st.contains("tankBelow") && p) result(p->suitTank < st.value("tankBelow", 0.f), "the helmet's tank under " + strFormat("%g", st.value("tankBelow", 0.f)) + " (" + strFormat("%.1f", p->suitTank) + ")");
     if (st.contains("tankAbove") && p) result(p->suitTank > st.value("tankAbove", 0.f), "the helmet's tank over " + strFormat("%g", st.value("tankAbove", 0.f)) + " (" + strFormat("%.1f", p->suitTank) + ")");
@@ -896,7 +901,7 @@ void runStep(App& a, const json& st) {
     else if (k == "none") { const std::string g = st.value("slot", "back"); auto* v = g == "back" ? &p->back : g == "quiver" ? &p->quiver : g == "cape" ? &p->cape : nullptr; if (v && !v->empty()) (*v)[0].clear(); }   // take it off
     else if (d && d->props.contains("armor") && d->props["armor"].is_object()) { int sl = d->props["armor"].value("slot", 0); if (sl >= 0 && sl < (int)p->armor.size()) p->armor[sl] = ItemStack(k, 1); }
     else if (d && d->props.contains("suit") && d->props["suit"].is_object()) { const int sl = d->props["suit"].value("slot", 0); if (p->suit.size() < 3) p->suit.resize(3); if (sl >= 0 && sl < 3) p->suit[sl] = ItemStack(k, 1); }   // (a space suit's piece)
-    else if (d) { std::string g = d->has("cape") ? "cape" : d->has("backpack") ? "back" : (k == "quiver" || k == "golden_quiver") ? "quiver" : st.value("slot", "off");
+    else if (d) { std::string g = d->has("cape") || d->has("pack") ? "cape" : d->has("backpack") ? "back" : (k == "quiver" || k == "golden_quiver") ? "quiver" : st.value("slot", "off");
       if (g == "off") { if (!p->offhand.empty()) p->offhand[0] = ItemStack(k, 1); }
       else if (g == "quiver") { if (p->quiver.empty()) p->quiver.resize(1); p->quiver[0] = ItemStack(k, 1); if (st.contains("arrows")) { ItemStack a("arrow", st["arrows"].get<int>()); quiverStow(*p, a); } }   // arrows: put that many in
       else if (g == "cape" && !p->cape.empty()) p->cape[0] = ItemStack(k, 1);

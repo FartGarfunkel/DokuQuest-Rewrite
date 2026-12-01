@@ -885,7 +885,8 @@ CharWear charWearOf(const Player& p, const CharacterSpec& spec, bool withCarried
     w.quiver = wornItem(p, "quiver");
     if (!w.quiver.empty()) w.quiverFill = !p.quiver.empty() && !p.quiver[0].empty() ? quiverFill(p.quiver[0]) : w.quiver == "golden_quiver" ? 4 : clampv(p.data.value("quiverFill", 0), 0, 4);
   }
-  if (!hidden(p, 5)) {
+  if (const std::string c = wornItem(p, "cape"); !c.empty()) if (const ItemDef* cd = reg().item(c); cd && cd->has("pack")) w.pack = c;
+  if (!hidden(p, 5) && w.pack.empty()) {
     std::string c = wornItem(p, "cape");
     if (!c.empty()) { const ItemDef* cd = reg().item(c); w.cape = cd ? cd->str("cape") : ""; if (w.cape.empty() && cd) w.cape = c; }
     if (w.cape.empty() && p.armor.size() > 1 && !p.armor[1].empty() && p.armor[1].id == "elytra") w.cape = "elytra";
@@ -1513,6 +1514,16 @@ void drawCharacter(const CharacterSpec& spec, const CharPose& ps, const CharWear
     mat4 m = B;
     if (!fp) m = glm::rotate(m, std::sin(ps.walk * 2) * 0.02f * ps.walkAmt, vec3(1, 0, 0));
     if (const CharMesh* pm = packWornMesh(back, fp, ov, ts)) VR.draw(pm->gl, m * pm->local(), light, tint);
+  }
+  // ---- a jetpack or thruster pack (the cape slot's; assets/item_lowpoly_space.cpp): on the back, over a backpack if one's worn ----
+  if (!wear.pack.empty() && !fp) {
+    const VoxelModel& im = itemModel(wear.pack);
+    if (im.ready()) {
+      mat4 m = glm::translate(B, vec3(0, 6.2f, (back.empty() ? 3.4f : 6.0f + ov.po) + (AR[1].empty() ? 0.f : 1.f)));
+      m = glm::scale(m, vec3(1 / CHAR_PX));
+      m = glm::scale(m, vec3(0.62f));
+      VR.draw(im.gl, m * im.matrix(), light, tint);
+    }
   }
   // ---- a quiver (assets/quiver3d.h): slung across the back from hip to shoulder, or strapped upright to the backpack's
   // side (the lantern hangs on the other). Empty it's just the case; the fuller it is, the more arrows stand in its mouth ----

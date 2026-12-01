@@ -266,7 +266,16 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
     if (sneaking && vel.y < 0) vel.y = c.scaffold ? -2.2f : 0.f;
     hasFallStart = false;
   } else {
-    vel.y -= GRAVITY * dt;
+    vel.y -= GRAVITY * opts.gravity * dt;
+    // a jetpack (sim/space_move.cpp): jump held in the air, either a fresh press up there or held a moment from the ground,
+    // lifts you (with sneak held too, it holds you where you are at half the burn)
+    const bool freshJump = inp.jump && !packWasJump;
+    packWasJump = inp.jump;
+    if (opts.pack && opts.packLift * 1.f > opts.gravity && !onGround && inp.jump && packFuel > 0 && (airT > 0.3f || freshJump || vel.y < 0)) {
+      if (sneaking) { vel.y += (0.f - vel.y) * std::min(1.f, 6 * dt); packFuel -= dt * 0.5f; }
+      else { vel.y += opts.packLift * GRAVITY * dt; vel.y = std::min(vel.y, opts.packClimb); packFuel -= dt; }
+      packFuel = std::max(0.f, packFuel); packFiring = true; hasFallStart = false;
+    }
     if (vel.y < -60) vel.y = -60;
     if (c.web) vel.y = std::max(vel.y, -1.f);
     if (c.leaves) { vel.y = std::max(vel.y, -5.f); hasFallStart = false; }   // the branches break your fall
@@ -400,6 +409,19 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
 }
 
 MoveInfo Player::move(const World& wd, const PlayerInput& inp, float dt, const MoveOpts& opts) {
+  packFiring = false;
+  if (opts.zeroG && !flying && mode != "spectator" && !ropeHold) {
+    // magnetic boots on the hull: walk held to it, a little slower (jump lets go); else adrift
+    if (opts.magBoots && !inp.jump && magFooting(wd)) {
+      magStuck = true;
+      MoveOpts g = opts; g.zeroG = false; g.gravity = 1; g.slow *= 0.6f; g.pack = 0;
+      return baseMove(wd, inp, dt, g);
+    }
+    if (magStuck && inp.jump) vel.y = std::max(vel.y, 3.f);   // (pushing off the hull)
+    magStuck = false;
+    return spaceStep(wd, inp, dt, opts);
+  }
+  magStuck = false;
   // ---- along the ledge, hand over hand (movement.js) ----
   if (hang && !flying && std::fabs(inp.mx) > 0.3f && !inp.jump && !inp.sneak && !(inp.mz > 0.4f) && !(inp.mz < -0.4f && hang->t > 0.6f)) {
     LedgeHang& H = *hang;
@@ -443,7 +465,7 @@ json Player::save() const {
   json j = Entity::save();
   j["name"] = name; j["skin"] = skin; j["mode"] = mode; j["flying"] = flying; if (landCubes) j["landCubes"] = true;
   j["x"] = pos.x; j["y"] = pos.y; j["z"] = pos.z; j["dim"] = jsFromDim(dimOfY(ifloor(pos.y)));
-  j["health"] = hp; j["maxHealth"] = maxHp; j["xp"] = xp; j["level"] = level; j["hv"] = 2;  j["heartCrystals"] = heartCrystals; j["air"] = air; j["suitTank"] = suitTank;
+  j["health"] = hp; j["maxHealth"] = maxHp; j["xp"] = xp; j["level"] = level; j["hv"] = 2;  j["heartCrystals"] = heartCrystals; j["air"] = air; j["suitTank"] = suitTank; j["packFuel"] = packFuel;
   j["stamina"] = stamina; j["secondChance"] = secondChanceCd;
   j["rpg"] = {{"con", statCon}, {"str", statStr}, {"agi", statAgi}, {"int", statInt}, {"lck", statLck}, {"foc", statFoc}};
   j["inv"] = {{"main", slotsToJson(inv)}, {"armor", slotsToJson(armor)}, {"back", slotsToJson(back)}, {"off", slotsToJson(offhand)},
@@ -464,7 +486,7 @@ void Player::load(const json& j) {
   name = j.value("name", name); skin = j.value("skin", skin); mode = j.value("mode", mode); flying = j.value("flying", false); landCubes = j.value("landCubes", false);
   num("x", pos.x); num("y", pos.y); num("z", pos.z); num("yaw", yaw); num("pitch", pitch);
   num("health", hp); num("maxHealth", maxHp); num("fuel", fuel);
-  suitTank = j.value("suitTank", -1.f);
+  suitTank = j.value("suitTank", -1.f); packFuel = j.value("packFuel", 0.f);
   xp = j.value("xp", 0); level = j.value("level", 0);
   if (j.contains("inv") && j["inv"].is_object()) {
     const json& o = j["inv"];

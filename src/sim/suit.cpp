@@ -42,6 +42,13 @@ PlaceAir placeAir(Level& lv, const Player& p) {
   return inSealedRoom(w, head) ? PlaceAir::Breathable : PlaceAir::None;
 }
 
+float placeGravity(Level& lv, const Player& p) {
+  if (p.realm != REALM_SHIP) return 1.f;
+  const World& w = lv.world(p.realm);
+  const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
+  return inSealedRoom(w, head) ? 1.f : 0.f;
+}
+
 bool suitBreathe(Level& lv, Player& p, float dt, bool eyesUnderWater) {
   const SuitStats S = suitOf(p);
   const PlaceAir here = p.creative() || p.dead ? PlaceAir::Breathable : placeAir(lv, p);
