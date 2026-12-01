@@ -112,7 +112,7 @@ static mat4 swingAlign(vec3 ra, vec3 rb, vec3 wa, vec3 wb) {
   return glm::translate(mat4(1), wa) * R * glm::translate(mat4(1), -ra);
 }
 
-static World* maceWorld() { App& A = app(); return A.session && A.session->level ? &A.session->world() : nullptr; }
+static World* maceWorld() { App* A = appIfAny(); return A && A->session && A->session->level ? &A->session->world() : nullptr; }
 void maceChainStep(MaceChain& c, vec3 anchor, const float* seg, int n, glm::dvec3 origin, double tnow) {
   if (n <= 0 || !seg) return;
   auto hang = [&] {
@@ -205,7 +205,7 @@ bool drawSwingingMace(const VoxelModel& im, const mat4& placed, VoxelLight light
   const void* K = key ? key : &im;
   const double tnow = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
   glm::dvec3 origin{0};
-  if (eye) origin = *eye; else if (App& A = app(); A.session) origin = A.session->frame.cam.origin;
+  if (eye) origin = *eye; else if (App* A = appIfAny(); A && A->session) origin = A->session->frame.cam.origin;
   Slot* me = nullptr;
   for (auto& q : C) if (q.key == K && tnow - q.c.t < 0.5) { me = &q; break; }
   if (!me) {

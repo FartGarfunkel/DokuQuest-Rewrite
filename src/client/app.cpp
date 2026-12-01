@@ -43,6 +43,7 @@ namespace dq {
 
 static App* g_app = nullptr;
 App& app() { return *g_app; }
+App* appIfAny() { return g_app; }
 App::App() = default;
 App::~App() = default;
 

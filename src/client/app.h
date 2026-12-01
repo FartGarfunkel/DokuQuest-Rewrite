@@ -97,5 +97,6 @@ private:
 };
 
 App& app();
+App* appIfAny();   // (null without one: the tests that draw nothing)
 
 } // namespace dq
