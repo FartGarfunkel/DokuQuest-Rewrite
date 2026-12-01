@@ -290,6 +290,15 @@ def main(d):
         for x in range(14, 19): bench.putpixel((x, y), (60, 140, 200, 255))
     for y in range(8, 24): bench.putpixel((4, y), (90, 94, 102, 255)); bench.putpixel((27, y), (90, 94, 102, 255))
     out['block/suitbench_front'] = bench
+    life = panel.copy()   # the life support unit: a round fan grille, two green lights
+    for y in range(4, 26):
+        for x in range(6, 26):
+            dx, dy = x - 15.5, y - 14.5
+            r = (dx * dx + dy * dy) ** 0.5
+            if r < 9.5: life.putpixel((x, y), (40, 44, 52, 255) if r > 8.5 or int(r) % 3 == 0 or abs(dx) < 1 or abs(dy) < 1 else (110, 116, 126, 255))
+    for x in (9, 22):
+        for y in range(27, 30): life.putpixel((x, y), (90, 255, 140, 255)); life.putpixel((x + 1, y), (60, 200, 110, 255))
+    out['block/lifesupport_front'] = life
     # nebulite: violet-blue shards with a white glint in dark rock; the shard, a cluster of three blades
     deep = noise_fill(rng, (46, 44, 58), 0.08)
     out['block/nebulite_ore'] = specks(rng, deep, [(120, 110, 255), (180, 110, 255), (230, 220, 255)], 7, (1, 3))
@@ -311,6 +320,18 @@ def main(d):
     for (x, y) in [(22, 4), (23, 4), (24, 4), (25, 5), (26, 6), (26, 7), (26, 8), (21, 5), (20, 6), (22, 9), (23, 9), (24, 9), (25, 8), (19, 7), (19, 8), (20, 9)]:
         wr.putpixel((x, y), (150, 156, 168, 255))
     out['item/ship_wrench'] = wr
+    # the air canister: a pale blue bottle with a valve
+    ac = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    for y in range(9, 28):
+        for x in range(10, 22):
+            if (y in (9, 27)) and (x in (10, 21)): continue
+            edge = x in (10, 21) or y in (9, 27)
+            ac.putpixel((x, y), (70, 110, 150, 255) if edge else (150, 205, 245, 255) if x < 15 else (110, 170, 220, 255))
+    for y in range(4, 9):
+        for x in range(14, 18): ac.putpixel((x, y), (150, 156, 168, 255))
+    for x in range(12, 20): ac.putpixel((x, 5), (120, 126, 138, 255))
+    for x in range(11, 21): ac.putpixel((x, 18), (240, 240, 250, 255))
+    out['item/air_canister'] = ac
     # the star chart: a dark map of stars, a route traced across it, on a rolled edge
     im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     r2 = random.Random(9)

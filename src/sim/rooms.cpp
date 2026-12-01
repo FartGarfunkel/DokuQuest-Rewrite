@@ -68,18 +68,27 @@ RoomCheck roomAround(const World& w, ivec3 from) {
   return out;
 }
 
-bool inSealedRoom(const World& w, ivec3 cell) {
+static bool lifeSupportAt(const World& w, int x, int y, int z) {
+  static const std::vector<u8> T = [] { const Registry& R = reg(); std::vector<u8> t(R.blocks.size(), 0); for (size_t i = 1; i < R.blocks.size(); i++) t[i] = R.blocks[i].has("lifeSupport"); return t; }();
+  const BlockId b = w.getBlock(x, y, z);
+  return b < T.size() && T[b];
+}
+static bool sealedRoomFill(const World& w, ivec3 cell, bool* life);
+bool inSealedRoom(const World& w, ivec3 cell) { return sealedRoomFill(w, cell, nullptr); }
+bool inLifeSupportedRoom(const World& w, ivec3 cell) { bool life = false; return sealedRoomFill(w, cell, &life) && life; }
+static bool sealedRoomFill(const World& w, ivec3 cell, bool* life) {
   // the last answer per world: the cells the fill went through and whether they were shut in, until the world changes
-  struct Last { u64 serial = ~0ull; std::unordered_set<u64> cells; bool sealed = false; };
+  struct Last { u64 serial = ~0ull; std::unordered_set<u64> cells; bool sealed = false, life = false; };
   static std::mutex mu;
   static std::unordered_map<const World*, Last> last;
   std::lock_guard<std::mutex> lk(mu);
   Last& L = last[&w];
   const u64 k = cellKey(cell.x, cell.y, cell.z);
-  if (L.serial == w.editSerial && L.cells.count(k)) return L.sealed;
-  // fill again, keeping the cells it went through (a leak's fill: all of them open to it)
-  L.serial = w.editSerial; L.cells.clear();
-  if (sealsAir(w, cell.x, cell.y, cell.z)) { L.sealed = true; L.cells.insert(k); return true; }
+  if (L.serial == w.editSerial && L.cells.count(k)) { if (life) *life = L.life; return L.sealed; }
+  // fill again, keeping the cells it went through (a leak's fill: all of them open to it), and whether a life support unit
+  // is in the room's walls or floor
+  L.serial = w.editSerial; L.cells.clear(); L.life = false;
+  if (sealsAir(w, cell.x, cell.y, cell.z)) { L.sealed = true; L.cells.insert(k); if (life) *life = false; return true; }
   std::deque<ivec3> q; q.push_back(cell); L.cells.insert(k);
   static const int D[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
   bool leak = false;
@@ -90,12 +99,13 @@ bool inSealedRoom(const World& w, ivec3 cell) {
       const u64 nk = cellKey(n.x, n.y, n.z);
       if (L.cells.count(nk)) continue;
       if (!inWorldY(n.y) || !w.isLoaded(n.x, n.y, n.z)) { leak = true; break; }
-      if (sealsAir(w, n.x, n.y, n.z)) continue;
+      if (sealsAir(w, n.x, n.y, n.z)) { if (!L.life && lifeSupportAt(w, n.x, n.y, n.z)) L.life = true; continue; }
       if (std::abs(n.x - cell.x) > ROOM_MAX_SPAN || std::abs(n.y - cell.y) > ROOM_MAX_SPAN || std::abs(n.z - cell.z) > ROOM_MAX_SPAN || (int)L.cells.size() >= ROOM_MAX_CELLS) { leak = true; break; }
       L.cells.insert(nk); q.push_back(n);
     }
   }
   L.sealed = !leak;   // (a leak: every cell the fill went through is open to it, so they're all known)
+  if (life) *life = L.life;
   return L.sealed;
 }
 

@@ -11,6 +11,11 @@
     "item": "pack_canister",
     "n": 4,
     "price": 4
+   },
+   {
+    "item": "air_canister",
+    "n": 2,
+    "price": 4
    }
   ],
   "buys": [
@@ -117,6 +122,11 @@
     "item": "suit_bench",
     "n": 1,
     "price": 16
+   },
+   {
+    "item": "life_support",
+    "n": 1,
+    "price": 24
    }
   ],
   "buys": [

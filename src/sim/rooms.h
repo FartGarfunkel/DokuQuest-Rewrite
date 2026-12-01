@@ -19,5 +19,7 @@ bool sealsAir(const World& w, int x, int y, int z);
 RoomCheck roomAround(const World& w, ivec3 from);
 // the same, kept until the world changes (World::editSerial): asked every tick for every player who needs air
 bool inSealedRoom(const World& w, ivec3 cell);
+// sealed, with a life support unit in its walls or floor (a base on another world breathes: sim/suit.cpp)
+bool inLifeSupportedRoom(const World& w, ivec3 cell);
 
 } // namespace dq

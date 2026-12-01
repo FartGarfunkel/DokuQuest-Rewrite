@@ -44,6 +44,26 @@ def main(d):
         while len(bj['faces']) < b['id']: bj['faces'].append([0] * 6)
         bj['faces'].append(list(bj['faces'][bkeys['furnace']['id']]))
     items['suit_bench'] = {'key': 'suit_bench', 'name': 'Suit Bench', 'maxStack': 64, 'icon': 'block:suit_bench', 'block': 'suit_bench'}
+    # the life support unit: set in the wall or floor of a sealed room on another world, it keeps the room's air good, warm and
+    # shielded (sim/rooms.h inLifeSupportedRoom); use it to see whether its room is sealed
+    bkeys = {x['key']: x for x in bj['blocks'] if isinstance(x, dict)}
+    b = dict(bkeys['furnace']); b.update({'key': 'life_support', 'name': 'Life Support Unit', 'drop': 'life_support', 'hardness': 3, 'lifeSupport': True, 'sound': 'metal', 'light': 6,
+                                         'tex': {'top': 'station_side', 'bottom': 'station_side', 'side': 'station_side', 'front': 'lifesupport_front'}})
+    for k in ('furnace', 'carry', 'family', 'base', 'f6'): b.pop(k, None)
+    if 'life_support' in bkeys: b['id'] = bkeys['life_support']['id']; bj['blocks'][b['id']] = b
+    else:
+        b['id'] = len(bj['blocks']); bj['blocks'].append(b)
+        while len(bj['faces']) < b['id']: bj['faces'].append([0] * 6)
+        bj['faces'].append(list(bj['faces'][bkeys['furnace']['id']]))
+    items['life_support'] = {'key': 'life_support', 'name': 'Life Support Unit', 'maxStack': 64, 'icon': 'block:life_support', 'block': 'life_support',
+                             'desc': "Set it in the wall or floor of a sealed room on another world: the room's air stays good, warm and shielded. Use it to see whether its room is sealed."}
+    items['air_canister'] = {'key': 'air_canister', 'name': 'Air Canister', 'maxStack': 16, 'icon': 'air_canister', 'airCanister': 60,
+                             'desc': "A minute of air for your helmet's tank. Use it while you wear the helmet."}
+    rs.append({'out': 'life_support', 'n': 1, 'shape': ['IGI', 'RCR', 'IGI'], 'key': {'I': 'iron_ingot', 'G': 'glass', 'R': 'redstone', 'C': 'copper_block'}, 'h': 3, 'w': 3,
+               'idx': idx + 1, 'suitModule': True, 'fabricator': True, 'shipLevel': 3})
+    rs.append({'out': 'air_canister', 'n': 2, 'shape': [' I ', 'IBI', ' F '], 'key': {'I': 'iron_nugget', 'B': 'glass_bottle', 'F': '#ice_fuel'}, 'h': 3, 'w': 3,
+               'idx': idx + 2, 'suitModule': True, 'fabricator': True, 'shipLevel': 3})
+    rj.setdefault('tags', {}).pop('ice_fuel', None); rj['tags']['#ice_fuel'] = ['ice', 'packed_ice', 'frost_chunk', 'snowball']
     rs.append({'out': 'suit_bench', 'n': 1, 'shape': ['III', 'RTR', 'III'], 'key': {'I': 'iron_ingot', 'R': 'redstone', 'T': 'crafting_table'}, 'h': 3, 'w': 3,
                'idx': idx, 'suitModule': True, 'fabricator': True, 'shipLevel': 3})
     (d / 'blocks.json').write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))

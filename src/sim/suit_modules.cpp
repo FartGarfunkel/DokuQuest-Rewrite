@@ -2,6 +2,8 @@
 // module used from your hand goes into a free socket of the suit you wear (one socket a Mk), kept on the suit piece's
 // stack (its tag "mods"), so it goes where the suit goes. A suit bench takes them all out again, back into your bag.
 #include "sim/suit.h"
+#include "sim/rooms.h"
+#include "world/dims.h"
 #include "sim/content.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -21,6 +23,34 @@ int socketsOf(const ItemStack& piece) {
 
 bool suitModuleUse(UseCtx& u) {
   Level& lv = u.lv; Player& p = u.p;
+  // a life support unit: is its room sealed? (and where the air gets out, if not)
+  if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("lifeSupport")) {
+    if (lv.isRemote()) return true;
+    static const ivec3 N[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    ivec3 best(0); float bd = 1e9f;   // (the side that faces you)
+    for (const ivec3& n : N) { const ivec3 c = u.hit + n; if (sealsAir(u.world(), c.x, c.y, c.z)) continue; const float d = glm::distance(vec3(c) + vec3(0.5f), p.pos + vec3(0, p.eye, 0)); if (d < bd) { bd = d; best = c; } }
+    if (bd > 1e8f) { lv.fx->message(p.id, "It's walled in on every side: give it a room to keep"); return true; }
+    const RoomCheck rc = roomAround(u.world(), best);
+    if (rc.sealed) lv.fx->message(p.id, "The room is sealed (" + std::to_string(rc.cells) + " cells): the life support keeps its air good, warm and shielded", "good");
+    else lv.fx->message(p.id, "The room isn't sealed: the air gets out near " + std::to_string(rc.leak.x) + " " + std::to_string(rc.leak.y - dimBase(DIM_OVERWORLD)) + " " + std::to_string(rc.leak.z) + " (or it's too big: " + std::to_string(ROOM_MAX_CELLS) + " cells at most)", "warn");
+    return true;
+  }
+  // an air canister: a minute of air into the helmet's tank
+  {
+    const ItemDef* held = !p.held().empty() ? reg().item(p.held().id) : nullptr;
+    if (held && held->has("airCanister")) {
+      if (lv.isRemote()) return true;
+      const SuitStats S = suitOf(p);
+      if (S.airMax <= 0) { lv.fx->message(p.id, "Wear a space helmet to fill its tank"); return true; }
+      const float have = p.suitTank < 0 ? S.airMax : p.suitTank;
+      if (have >= S.airMax - 0.5f) { lv.fx->message(p.id, "Your tank is full"); return true; }
+      p.suitTank = std::min(S.airMax, have + (float)held->num("airCanister", 60));
+      if (!p.creative()) { p.held().n--; if (p.held().n <= 0) p.held().clear(); }
+      lv.fx->message(p.id, "Air into your tank: " + std::to_string((int)p.suitTank) + " of " + std::to_string((int)S.airMax) + " seconds", "good");
+      lv.fx->sound("hiss", p.pos, 8, 0.5f, 1.6f);
+      return true;
+    }
+  }
   // the suit bench: every module out of the suit you wear, back into your bag
   if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("suitBench")) {
     const ItemDef* held = !p.held().empty() ? reg().item(p.held().id) : nullptr;
