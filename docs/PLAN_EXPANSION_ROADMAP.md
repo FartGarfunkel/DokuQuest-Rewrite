@@ -41,6 +41,10 @@ them closely and make our own code, models, pictures and sounds to match: the ga
 - **Study every decompile**, not only when reminded: ship systems, planets, tech, computers, items, creatures, the
   character creator, space looks. Some decompiles are being completed by another tool: watch
   ~/Documents/Decompiled/ for finished ones.
+- **Progression by gear, not character levels** (the owner, 2026-12-01: "skill trees don't really work in my mind"): as the
+  references do it, power comes from better gear tiers, gear levelling (kept), tech upgrades and gem setting. The skill
+  trees, the 1–99 skills and their perks, the paths and the six stats go; magic stays as spells and mana with its strength
+  from staffs, robes and gems, not schools levelled by casting. Saved characters keep their gear.
 - **Save notes, plan and handoff as we go** so a usage limit never loses progress.
 
 ## The order (agreed 2026-12-01; each stage gets a short design, then a plan, then the build)
