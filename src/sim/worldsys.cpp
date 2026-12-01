@@ -4,6 +4,7 @@
 #include "sim/crafting.h"
 #include "core/metals.h"
 #include "sim/worldsys.h"
+#include "gen/tree_grow.h"
 #include "sim/furnace_grid.h"
 #include "sim/catchup.h"
 #include "sim/cave_drips.h"
@@ -385,6 +386,23 @@ bool growTree(Level& lv, World& w, int x, int y, int z, double r) {
     return placeParts(cp);
   }
   if (hooks().growTree) return hooks().growTree(w, x, y, z, type, r);
+  // a world of grown trees (terrain 27): its kind's grown shape, round wood and all, as the generator grows them (the
+  // azalea an oak's shape in its own leaves, the gum a birch's...). Grown from this fallback's cube logs, a lush cave's
+  // azaleas came up as square-trunked trees among the round ones
+  if (lv.info.genVersion >= 27) {
+    std::string k = type == "azalea" ? "oak" : type;
+    if (const TreeSpecies* sp = treeSpecies(k)) {
+      BlockId leaves = 0;
+      if (type == "azalea") leaves = r < 0.3 ? R.blockId("flowering_azalea_leaves") : R.blockId("azalea_leaves");
+      std::vector<GrownBlock> gb;
+      grownTreeBlocks(*sp, hash32(x, y, z, (i32)lv.info.seed ^ 0x7EE5), treeSizeOf(r), gb, TREE_REACH, leaves, false, lv.info.genVersion >= 28);
+      if (!gb.empty()) {
+        std::vector<std::array<int, 6>> parts;
+        for (const GrownBlock& g : gb) parts.push_back({x + g.at.x, y + g.at.y, z + g.at.z, (int)g.id, g.leaf ? 1 : 0, (int)g.meta});
+        return placeParts(parts);
+      }
+    }
+  }
   auto pick = [&](std::initializer_list<std::string> keys) { for (auto& k : keys) { BlockId id = R.blockId(k); if (id) return id; } return (BlockId)0; };
   BlockId log = pick({type + "_log", "log"}), leaves = pick({type + "_leaves", type + "_needles", "leaves"});
   if (!log || !leaves) return false;

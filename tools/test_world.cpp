@@ -31,6 +31,7 @@
 #include "sim/blockinfo.h"
 #include "sim/physics.h"
 #include "sim/worldsys.h"
+#include "world/shapes.h"
 #include "world/chunk.h"
 #include <thread>
 #include <map>
@@ -145,6 +146,24 @@ int main(int argc, char** argv) {
     bool grew = false; for (int k = 0; k < 50 && !grew; k++) { growTree(*rg.lv, w, X, Y0, Z, (k % 10) / 10.0); grew = bhas(w.getBlock(X, Y0, Z), BF::IsLog); }
     check(grew, "and grows into a tree there");
     for (int y = Y0; y <= Y0 + 12; y++) for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) w.setBlock(X + dx, y, Z + dz, AIR);
+  }
+  {   // an azalea bush (a lush cave's) grows into a tree of round wood in its own leaves, as the generated ones are: never a
+      // square-trunked one of plain logs
+    const int X = 2, Y0 = rg.Y + 1, Z = 2;
+    for (int y = Y0; y <= Y0 + 14; y++) for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) w.setBlock(X + dx, y, Z + dz, AIR);
+    w.setBlock(X, Y0 - 1, Z, reg().blockId("moss_block"));
+    w.setBlock(X, Y0, Z, reg().blockId("azalea"));
+    bool grew = false; for (int k = 0; k < 20 && !grew; k++) grew = growTree(*rg.lv, w, X, Y0, Z, 0.5);
+    int round = 0, cube = 0, azLeaves = 0;
+    for (int y = Y0; y <= Y0 + 14; y++) for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
+      const BlockId b = w.getBlock(X + dx, y, Z + dz);
+      if (traits(b).branch && (w.getMeta(X + dx, y, Z + dz) & 0x10)) round++;
+      else if (traits(b).logLike) cube++;
+      const std::string& k = reg().block(b).key;
+      if (k == "azalea_leaves" || k == "flowering_azalea_leaves") azLeaves++;
+    }
+    check(grew && round > 2 && cube == 0 && azLeaves > 5, strFormat("an azalea grows into a tree of round wood in azalea leaves (%d round, %d cube logs, %d leaves)", round, cube, azLeaves));
+    for (int y = Y0 - 1; y <= Y0 + 14; y++) for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) w.setBlock(X + dx, y, Z + dz, y < Y0 ? reg().blockId("stone") : AIR);
   }
 
   printf("[movement]\n");
