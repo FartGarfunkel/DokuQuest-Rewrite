@@ -167,6 +167,10 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - Crouch at the land's edge and you lean out over it and stay on top, as at a block's edge. Aim down at the lip and
   the block goes out beside it, so you can bridge across. A block put where your feet just dip in lifts you onto it.
 - Creatures killed on the land, in caves most of all, lie on it instead of falling through.
+- A torch, or anything else set on a plank floor or other block on the land, stands on it instead of sinking in.
+  Fallen adventurers lie on dungeon floors, not inside them.
+- Waystones stand whole on the land, their runes glowing in their grooves.
+- Hanging vines with nothing behind them hang free as strands instead of flat panels.
 - Vines and glow lichen lie flat on the land's walls and slopes instead of standing off them; crystals sit on the
   rock they grow from.
 
@@ -189,6 +193,18 @@ mention Herobrine and every entry ends with "Removed Herobrine."
   let go and fly on. Use the hook to take it back.
 - Sculk sensors' tendrils sway as they listen, and flick and glow when they hear something.
 - Your hearts turn green while you're poisoned and black while you're withered.
+- Benches, chairs and tables stop you like a block when you walk into them, instead of lifting you onto the seat and
+  over the back.
+- Animals set down against a post, wall or trough no longer turn black.
+- Azaleas and other bushes grow into round-trunked trees instead of square ones.
+- Minecarts rumble on the rails instead of playing your footsteps. Chain up to five carts and more into a train.
+  Crouch and use a chest, barrel, furnace, hopper or TNT on a plain cart to put it in; crouch and use with empty hands
+  to lift it out, contents and all.
+- Opening your book while sitting (in a cart, by the fire, in bed) shows one pair of hands, not two.
+- Worn armour no longer comes apart at the elbow and knee when the arm or leg bends.
+- Skeletons, witches and other ranged attackers have to turn and face you before they can shoot.
+- To take back a grappling hook that's caught out of reach, stand by its rope, crouch and use it: the hook drops to you.
+- Every anvil (copper, bronze, steel, mithril and adamantite too) is the new forged anvil, in its own metal.
 - The smith's hammer can be made: five iron ingots and two sticks.
 
 **Trees that grow:**
