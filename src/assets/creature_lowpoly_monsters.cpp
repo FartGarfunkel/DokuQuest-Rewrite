@@ -172,7 +172,8 @@ void patch(const Grow& G, float thick, float bump, int n) {
     G.T.flat(q, G.col(shadeCol(sm::colAt(G.T, G.face(), (base[q0] + base[q2]) * 0.5f), (i + j) & 1 ? 0.93f : 1.0f)), G.out);
   }
 }
-// a shard (ice, glass), a thorn (a cactus spine, flint, a twig) or a stalk standing out of the surface
+// a shard (ice, glass), a thorn (a cactus spine, flint, a twig) or a stalk (a mushroom's, an arrow's shaft) standing out
+// of the surface
 void shard(const Grow& G, int kind) {   // 0 a thorn, 1 a crystal, 2 a stalk
   const int a = (G.k + 1) % 3, b = (G.k + 2) % 3;
   const vec3 root = G.ground(vec3(0)), w = a == 0 || b == 0 ? vec3(1, 0, 0) : vec3(0, 1, 0);
@@ -180,7 +181,7 @@ void shard(const Grow& G, int kind) {   // 0 a thorn, 1 a crystal, 2 a stalk
   const u32 c = G.col(G.T.mean()), lit = G.col(shadeCol(G.T.mean(), kind == 1 ? 1.08f : 0.88f));
   if (kind == 1) G.T.tube({{root - G.out * 0.4f, w, r, r, c}, {root + G.out * (len * 0.72f), w, r, r, lit}, {root + G.out * len, w, 0.06f, 0.06f, lit}}, 6, false, false);
   else if (kind == 2) G.T.tube({{root - G.out * 0.3f, w, r, r, c}, {root + G.out * len, w, r * 0.85f, r * 0.85f, lit}}, 6, false, true);
-  else G.T.tube({{root - G.out * 0.3f, w, r, r, c}, {root + G.out * (len * 0.5f), w, r * 0.6f, r * 0.6f, lit}, {root + G.out * len, w, 0.04f, 0.04f, lit}}, 5, false, false);
+  else G.T.tube({{root - G.out * 0.3f, w, r, r, c}, {root + G.out * (len * 0.45f), w, r * 0.72f, r * 0.72f, lit}, {root + G.out * len, w, 0.04f, 0.04f, lit}}, 5, false, false);
 }
 // a plant (a fern, reeds, seagrass, a flower, a dead bush): blades fanning out of the surface across its flat box
 void sprig(const Grow& G, bool bloom) {
@@ -257,7 +258,7 @@ void growths(Build& B) {
     else if (starts(r.name, "v_crest")) crest(G);
     else if (starts(r.name, "v_c")) capOn(G);
     else if (side < 0.5f && outLen > 1.2f) sprig(G, has(tx, {"orchid", "cornflower", "tulip", "flower", "poppy", "dandelion"}));
-    else if (outLen > 1.5f * std::max(n[(k + 1) % 3], n[(k + 2) % 3])) shard(G, has(tx, {"ice", "glass", "amethyst", "crystal", "quartz"}) ? 1 : tx == "mushroom_stem" ? 2 : 0);
+    else if (outLen > 1.5f * std::max(n[(k + 1) % 3], n[(k + 2) % 3])) shard(G, has(tx, {"ice", "glass", "amethyst", "crystal", "quartz"}) ? 1 : tx == "mushroom_stem" || has(tx, {"planks", "stick"}) ? 2 : 0);   // (a stalk; an arrow's shaft)
     else {
       const bool rock = has(tx, {"cobble", "ore", "stone", "flint", "obsidian", "terracotta", "bone", "andesite", "gravel"});
       patch(G, std::max(0.35f, G.reach() * 0.9f), rock ? 0.4f : 0.22f, 4);
@@ -456,5 +457,6 @@ void monsterSpecies(std::vector<Species>& out) {
   mon::spiritSpecies(out);
   mon::fuseSpecies(out);
   mon::witherSpecies(out);
+  mon::bipedSpecies(out);
 }
 } // namespace dq::lpc

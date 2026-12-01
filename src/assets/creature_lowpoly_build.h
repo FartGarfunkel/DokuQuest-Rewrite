@@ -96,6 +96,6 @@ void farmSpecies(std::vector<Species>& out);   // assets/creature_lowpoly_farm.c
 void quadSpecies(std::vector<Species>& out);   // assets/creature_lowpoly_quads.cpp: every other four-legged animal
 void dragonSpecies(std::vector<Species>& out); // assets/creature_lowpoly_dragons.cpp: the dragons and drakes of every element
 void smallSpecies(std::vector<Species>& out);  // assets/creature_lowpoly_small*.cpp, _sea.cpp, _crawl.cpp: birds, fish, squid, snakes, insects, bats, turtle, frog, spiders, aerwhale
-void monsterSpecies(std::vector<Species>& out); // assets/creature_lowpoly_monsters.cpp, _spirits.cpp, _fuse.cpp, _wither.cpp: slimes, the ghast, shulker, end crystal, wisps, zephyr, wraiths, fuselings, the wither
+void monsterSpecies(std::vector<Species>& out); // assets/creature_lowpoly_monsters.cpp, _spirits.cpp, _fuse.cpp, _wither.cpp, _bipeds.cpp: slimes, the ghast, shulker, end crystal, wisps, zephyr, wraiths, fuselings, the wither, golems and the other two-legged ones
 
 } // namespace dq::lpc

@@ -1,6 +1,7 @@
 // assets/creature_lowpoly_monsters.h — the pieces the monsters' low-poly shapers share (assets/creature_lowpoly_monsters.cpp:
 // slimes, the ghast, the zephyr, the shulker, the end crystal, wisps, whirlwinds and the skull; _spirits.cpp: wraiths,
-// the ghost, the pumpkin creature, the aechor plant; _fuse.cpp: every fuseling; _wither.cpp: the wither and its storm).
+// the ghost, the pumpkin creature, the aechor plant; _fuse.cpp: every fuseling; _wither.cpp: the wither and its storm;
+// _bipeds.cpp: the two-legged ones of a shape of their own).
 // Internal to those files. Sizes in model pixels, in a part's own space, models facing -z (see creature_lowpoly_build.h).
 #pragma once
 #include "assets/creature_lowpoly_small.h"
@@ -47,12 +48,13 @@ void spike(Part& P, float tip = 0.12f);
 // a look's own growths ("v_": moss, stones, mud, snow, ore, crystals of ice, thorns, cactus spines, reeds, ferns, flowers,
 // mushrooms on their stalks, a hanging strip of kelp, a vine, a tear, a rag), each set on the shaped surface of the part
 // it grows from wherever on it (a side as well as a top: cast in along the way it faces out), in its picture's colours
-// (glowing ones glowing); a crest and a piece inside a jelly as the small animals' trappings are. Call last.
+// (glowing ones glowing), a crest standing up out of a crown. Call last.
 void growths(Build& B);
 
 // the species of each file (all listed by monsterSpecies, creature_lowpoly_build.h)
 void spiritSpecies(std::vector<Species>& out);
 void fuseSpecies(std::vector<Species>& out);
 void witherSpecies(std::vector<Species>& out);
+void bipedSpecies(std::vector<Species>& out);   // (_bipeds.cpp: the golems, the enderman, the witch, the raiders...)
 
 } // namespace dq::lpc::mon

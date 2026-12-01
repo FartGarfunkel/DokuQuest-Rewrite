@@ -36,8 +36,10 @@ static const std::vector<std::string> SPECIES = {
   "cinder_wisp", "whirlwind", "evil_whirlwind", "skull", "wraith", "ghost", "pumpkin_creature", "aechor_plant", "wither",
   "wither_storm", "wither_storm_p0", "wither_storm_p1", "wither_storm_p2", "wither_storm_p3", "wither_storm_p5",
   "fuseling", "frost_fuseling", "dune_fuseling", "bog_fuseling", "ember_fuseling", "moss_fuseling", "sky_fuseling", "redlands_fuseling",
-  "jungle_fuseling", "beach_fuseling", "savanna_fuseling", "meadow_fuseling", "mushroom_fuseling", "gravel_fuseling", "swamp_fuseling"};
-static const std::set<std::string> RIGS = {"pod", "slime", "ghast", "zephyr", "shulker", "crystal", "wisp", "wraith", "hw_pumpkin", "aechor", "wither", "wither_storm"};
+  "jungle_fuseling", "beach_fuseling", "savanna_fuseling", "meadow_fuseling", "mushroom_fuseling", "gravel_fuseling", "swamp_fuseling",
+  "iron_golem", "frost_golem", "moss_golem", "sandstone_golem", "savanna_golem", "cinder_golem", "enderman", "witch", "warlock", "hollow_archmage", "raider",
+  "ogre", "minotaur", "werewolf", "naga", "warden", "giant", "rot_king", "fire_minion", "sun_spirit", "valkyrie", "scarecrow", "snow_sentry"};
+static const std::set<std::string> RIGS = {"biped", "pod", "slime", "ghast", "zephyr", "shulker", "crystal", "wisp", "wraith", "hw_pumpkin", "aechor", "wither", "wither_storm"};
 // the creatures the brief names (each look of theirs drawn low-poly)
 static const std::vector<std::string> MOBS = {
   "fuseling", "frost_fuseling", "dune_fuseling", "bog_fuseling", "ember_fuseling", "moss_fuseling", "sky_fuseling", "redlands_fuseling", "jungle_fuseling",
@@ -439,6 +441,34 @@ static void checkFuselings() {
   }
 }
 
+static void checkBipeds() {
+  printf("the golems, the enderman, the witch, the raiders and the other two-legged ones\n");
+  std::string bad;
+  for (const char* k : {"iron_golem", "iron_golem_copper", "frost_golem", "moss_golem", "enderman", "witch", "warlock", "raider", "ogre", "minotaur", "werewolf", "naga", "warden", "giant"}) {
+    const Model m = model(k);
+    if (!m.M) { bad += std::string(" ") + k + "(none)"; continue; }
+    const LowPolyMesh* h = mesh(m, "head"); const LowPolyMesh* b = mesh(m, "body");
+    const RigPart& hp = rp(*m.M, "head");
+    size_t face = 0;
+    if (h) for (size_t q = 0; q < h->md.quads(); q++) if (isTex(*h, q) && quadNormal(*h, q).z < -0.99f && std::fabs(quadMid(*h, q).z - boxMin(hp).z) < 0.06f) face++;
+    if (!h || face < 1) bad += std::string(" ") + k + "(no flat face)";
+    if (!b || !(extentAt(*b, 1, 0.75f, 0) > extentAt(*b, 1, 0.05f, 0))) bad += std::string(" ") + k + "(no chest)";
+    for (const char* f : {"foreR", "foreL"}) if (!tapers(mesh(m, f), 1, 0.6f, 0.01f, 0, 0.9f)) bad += std::string(" ") + k + ":" + f + "(no fist)";
+    for (const char* s : {"shinR", "shinL"}) { const LowPolyMesh* sm = mesh(m, s); if (!sm || std::fabs(meshBox(*sm).lo.y - boxMin(rp(*m.M, s)).y) > 0.05f || meshBox(*sm).lo.z > boxMin(rp(*m.M, s)).z - 0.1f) bad += std::string(" ") + k + ":" + s + "(no boot)"; }
+  }
+  CHECK(bad.empty(), "each has its face on a flat front, a fuller chest, rounded fists, boots standing flat with their toes forward%s", bad.c_str());
+  for (const char* k : {"witch", "raider", "warlock"}) {
+    const Model m = model(k); const LowPolyMesh* hd = mesh(m, "hood"); const RigPart& hp = rp(*m.M, "hood");
+    float front = 1e9f; if (hd) for (const vec3& p : cutPts(*hd, 0, 0.f)) if (std::fabs(p.y - (boxMin(hp).y + boxMax(hp).y) * 0.5f) < 3.f && p.z < 0) front = std::min(front, p.z);
+    CHECK(hd && front > boxMin(rp(*m.M, "head")).z + 0.5f, "the %s's hood is open over its face (sunk %.1f px)", k, front - boxMin(hp).z);
+  }
+  {
+    const Model m = model("enderman"); const LowPolyMesh* e = mesh(m, "eyeglow");
+    size_t g = 0; if (e) for (size_t q = 0; q < e->md.quads(); q++) if (isGlow(*e, q)) g++;
+    CHECK(e && g >= 4, "the enderman's eyes glow");
+  }
+}
+
 static void checkWither() {
   printf("the wither\n");
   const Model m = model("wither");
@@ -507,6 +537,7 @@ int main(int argc, char** argv) {
   checkSpirits();
   checkFuselings();
   checkWither();
+  checkBipeds();
   checkLook();
   TileSet ts;
   if (loadBuiltinTiles(ts)) checkPictures(ts, "our own tiles"); else CHECK(false, "the built-in tiles load");
