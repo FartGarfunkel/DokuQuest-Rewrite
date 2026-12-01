@@ -38,7 +38,7 @@ struct Kit {
     set(x, y, z, "chest", m);
     json items = json::array(); for (int i = 0; i < 27; i++) items.push_back(nullptr);
     int n = 0;
-    for (auto& [k, c] : std::vector<std::pair<const char*, int>>{{"torch", 16}, {"bread", 8}, {"apple", 4}, {"string", 6}, {"stick", 8}})
+    for (auto& [k, c] : std::vector<std::pair<const char*, int>>{{"ship_manual", 1}, {"torch", 16}, {"bread", 8}, {"apple", 4}, {"string", 6}, {"stick", 8}})
       if (R.item(k)) items[n++] = ItemStack(k, c).toJson();
     d.built.entities[{x, y, z}] = json{{"type", "chest"}, {"items", items}};
   }
@@ -91,6 +91,7 @@ struct Kit {
   }
   // the burnt-out panels where the layout says (the repairs' keys)
   void faults() { for (auto& [k, p] : d.lay.faults) set(p.x, p.y, p.z, "ship_fault"); }
+  void fabricator(int x, int z) { set(x, D, z, "fabricator", 2); d.lay.fabricator = {x, D, z}; }
   void lamps() { for (auto& l : d.lay.lamps) set(l.x, l.y, l.z, "redstone_lamp"); for (auto& e : d.lay.emergency) set(e.x, e.y, e.z, "redstone_torch"); }
 };
 
@@ -127,6 +128,7 @@ void scout(Design& d) {
   K.set(0, D, 0, "teleporter_pad");
   K.locker(-3, D, 2, 1);
   K.set(-3, D, -2, "crafting_table"); K.set(-3, D, -1, "furnace", 1);
+  K.fabricator(-3, -3);
   K.set(3, D, 2, "white_bed", 0); K.set(3, D, 3, "white_bed", 4);
   K.set(3, D, -2, "barrel", 3);
   K.airlock(-4, -6, -1, hull, trim);
@@ -179,6 +181,7 @@ void hauler(Design& d) {
   K.set(-4, D, -3, "crafting_table"); K.set(-4, D, -2, "furnace", 1); K.set(-4, D, -4, "smoker", 1);
   K.set(4, D, 1, "orange_bed", 0); K.set(4, D, 2, "orange_bed", 4);
   K.set(4, D, -3, "barrel", 3);
+  K.fabricator(4, -1);
   K.airlock(-5, -1, -1, P.hull, P.trim);
   // the cargo bay: crates stacked to the sides, a grating floor
   for (int z = 6; z <= 10; z++) for (int x = -1; x <= 1; x++) K.set(x, F, z, "copper_grate");
@@ -235,6 +238,7 @@ void disc(Design& d) {
   K.set(-7, D, -2, "crafting_table"); K.set(-7, D, -1, "furnace", 1);
   K.set(7, D, 0, "light_blue_bed", 0); K.set(7, D, 1, "light_blue_bed", 4);
   K.set(7, D, -2, "barrel", 3);
+  K.fabricator(-7, 2);
   K.airlock(-8, 0, -1, P.hull, P.trim);
   // the engine at the stern
   const BlockId rust = K.B("oxidized_copper"), copper = K.B("cut_copper");
@@ -279,6 +283,7 @@ void needle(Design& d) {
   K.locker(-2, D, 2, 1);
   K.set(-2, D, -3, "crafting_table"); K.set(-2, D, -2, "furnace", 1);
   K.set(2, D, -3, "barrel", 3);
+  K.fabricator(2, -2);
   K.set(2, D, 5, "black_bed", 0); K.set(2, D, 6, "black_bed", 4);
   K.bulkhead(8, -2, 2, 3, 0, P.hull);
   K.airlock(-3, -1, -1, P.hull, P.trim);
@@ -329,6 +334,7 @@ void clipper(Design& d) {
   K.set(-3, D, -2, "furnace", 1); K.set(3, D, -3, "crafting_table");
   K.set(3, D, 1, "brown_bed", 0); K.set(3, D, 2, "brown_bed", 4);
   K.set(3, D, 3, "barrel", 3);
+  K.fabricator(3, -2);
   K.set(-3, D, 0, "bookshelf");
   K.bulkhead(6, -3, 3, 4, 1, P.hull);
   K.airlock(-4, 1, -1, P.hull, P.trim);

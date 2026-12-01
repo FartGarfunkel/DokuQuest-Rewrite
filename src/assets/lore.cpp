@@ -14,6 +14,8 @@ const LoreBook* loreBook(const std::string& key) {
   if (!loaded) {
     loaded = true;
     json j = json::parse(LORE_JSON, nullptr, false);
+    // more books from data (data/space/lore.json: the ship's manual, logs found in the wrecks)
+    if (auto extra = readJson(dataDir() / "space" / "lore.json"); extra && extra->is_object() && j.is_object()) for (auto& [k, v] : extra->items()) j[k] = v;
     if (j.is_object()) for (auto& [k, v] : j.items()) {
       if (!v.is_array() || v.size() < 2) continue;
       LoreBook b; b.title = v[0].get<std::string>();

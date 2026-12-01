@@ -147,6 +147,7 @@ void InvSession::refresh() {
     staRes = stationResult(o.kind, sta[0], sta[1]);
   } else if (o.mode == "table") title = "Crafting";
   recipeGate().immersive = w && w->immersive; recipeGate().shipLevel = w ? w->shipLevel : 0;
+  recipeGate().fabricator = o.mode == "table" && o.hasPos && w && reg().block(w->getBlock(o.pos.x, o.pos.y, o.pos.z)).has("fabricator");
   match = matchGrid(grid, W);
 }
 
@@ -513,6 +514,7 @@ int InvSession::takeOutput(bool shift) {
   int made = 0; std::string rare;
   for (int k = 0; k < (shift ? 64 : 1); k++) {
     recipeGate().immersive = w && w->immersive; recipeGate().shipLevel = w ? w->shipLevel : 0;
+    recipeGate().fabricator = o.mode == "table" && o.hasPos && w && reg().block(w->getBlock(o.pos.x, o.pos.y, o.pos.z)).has("fabricator");
     CraftMatch r = matchGrid(grid, W);
     if (!r) break;
     ItemStack out = r.result();

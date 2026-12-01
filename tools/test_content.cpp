@@ -101,7 +101,7 @@ static std::vector<std::string> deadEndItems() {
     "xpBottle", "gustPuff", "grapple", "campKit", "pearl", "light", "holy", "school", "lore", "forged", "pottery", "mold", "template", "wolfArmor",
     "horseArmor", "knife", "arrow", "javelin", "hammer", "scythe", "saw", "enderEye", "chorus", "wateringCan", "paintbrush", "summonWand", "cannonAmmo",
     "charges", "calendar", "label", "propick", "tongs", "shield", "mixedTool", "mixedArmor", "warHorn",
-    "shipPart", "suit", "shipBeacon"};   // (the ship's parts are fitted to its burnt-out panels, a suit is worn: sim/ship.cpp, sim/suit.h)
+    "shipPart", "suit", "shipBeacon", "pack"};   // (the ship's parts are fitted to its burnt-out panels, a suit is worn: sim/ship.cpp, sim/suit.h)
   std::vector<std::string> out;
   for (auto& d : R.items) {
     if (d.has("hidden") || d.has("spawnEgg") || d.key.find("debug") != std::string::npos) continue;

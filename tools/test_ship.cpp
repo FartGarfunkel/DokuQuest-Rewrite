@@ -6,6 +6,7 @@
 #include "gen/ship_realm.h"
 #include "core/init.h"
 #include "core/registry.h"
+#include "sim/crafting.h"
 #include <cstdio>
 #include <deque>
 #include <set>
@@ -39,6 +40,7 @@ int main(int argc, char** argv) {
     auto has = [&](ivec3 p, const char* prop) { return R.block(id(p.x, p.y, p.z)).has(prop); };
     check(is(L.pad, "teleporter_pad"), k + ": the teleporter pad where its layout says");
     check(has(L.breaker, "breakerPanel"), k + ": the breaker panel where its layout says");
+    check(has(L.fabricator, "fabricator"), k + ": the fabricator where its layout says");
     check(B.entities.count({L.status.x, L.status.y, L.status.z}) && B.entities.at({L.status.x, L.status.y, L.status.z}).value("type", "") == "sign", k + ": the status board is a sign");
     check(L.lamps.size() >= 3 && L.mainLamps >= 1 && L.mainLamps < (int)L.lamps.size(), k + ": lamps for the breaker and more for the couplings");
     bool lampsOk = true; for (auto& l : L.lamps) lampsOk &= is(l, "redstone_lamp");
@@ -81,7 +83,7 @@ int main(int argc, char** argv) {
     bool reachOk = true; std::string far;
     for (auto& [rk, p] : L.faults) if (!within(p, 4.5f)) { reachOk = false; far += " " + rk; }
     check(reachOk, k + ": every panel within reach on foot, in plain sight" + far);
-    check(within(L.breaker, 4.5f) && within(L.pad, 3.f) && within(L.status, 4.5f), k + ": the breaker, the pad and the status board within reach");
+    check(within(L.breaker, 4.5f) && within(L.pad, 3.f) && within(L.status, 4.5f) && within(L.fabricator, 4.5f), k + ": the breaker, the pad, the status board and the fabricator within reach");
     check(reach.size() >= 40, k + ": room to walk about (" + std::to_string(reach.size()) + " cells)");
     // airtight: the air from where you stand never gets out past the hull's bounds (doors: shut unless opened here)
     std::set<std::tuple<int, int, int>> opened;
@@ -122,6 +124,26 @@ int main(int argc, char** argv) {
       check(within(ivec3(a.x, a.y, a.z), 4.5f), k + ": the airlock's inner door within reach on foot");
     }
     check(L.lo.x >= -16 && L.hi.x <= 15 && L.lo.z >= -16 && L.hi.z <= 15, k + ": in the four chunks round the origin");
+  }
+  printf("[the fabricator's recipes]\n");
+  {
+    auto recipeFor = [&](const char* out) -> const Recipe* { for (const Recipe& r : R.recipes) if (r.out == out) return &r; return nullptr; };
+    const Recipe* suit = recipeFor("patchwork_suit"); const Recipe* spare = recipeFor("coupling_housing"); const Recipe* pad = recipeFor("beam_pad");
+    check(suit && spare && pad, "the suit, a spare part and the beam pad have recipes");
+    if (suit && spare && pad) {
+      RecipeGate& G = recipeGate(); const RecipeGate keep = G;
+      G = RecipeGate{}; G.shipLevel = 3; G.fabricator = false;
+      check(!recipeOpen(*suit), "the suit isn't made at a plain crafting table");
+      G.shipLevel = 2; G.fabricator = true;
+      check(!recipeOpen(*suit), "... nor at the fabricator before the hull is mended (repair 3)");
+      G.shipLevel = 3;
+      check(recipeOpen(*suit), "... but is once it is");
+      G.shipLevel = 0;
+      check(recipeOpen(*spare) && !recipeOpen(*pad), "spare parts any time at the fabricator; beam pads once the focus is mended");
+      G.shipLevel = 2;
+      check(recipeOpen(*pad), "... and then they are");
+      G = keep;
+    }
   }
   printf("[the world's choice]\n");
   check(chooseShipDesign("random", 12345) == chooseShipDesign("random", 12345), "the same seed, the same ship");

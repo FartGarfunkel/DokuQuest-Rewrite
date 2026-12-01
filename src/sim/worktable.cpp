@@ -139,7 +139,7 @@ static CraftMatch matchAround(const std::vector<ItemStack>& g, float yaw, std::a
 }
 CraftMatch worktableMatch(World& w, ivec3 at, float yaw, bool immersiveWorld) {
   std::vector<ItemStack> g = gridAt(w, at);
-  recipeGate().immersive = immersiveWorld; recipeGate().shipLevel = w.shipLevel;
+  recipeGate().immersive = immersiveWorld; recipeGate().shipLevel = w.shipLevel; recipeGate().fabricator = reg().block(w.getBlock(at.x, at.y, at.z)).has("fabricator");
   std::array<int, 9> ord;
   return matchAround(g, yaw - placeYaw(w, at), ord);
 }
@@ -148,7 +148,7 @@ bool worktableCraft(Level& lv, Player& p, World& w, ivec3 at) {
   std::vector<ItemStack> g = gridAt(w, at);
   bool empty = true; for (auto& s : g) if (!s.empty()) empty = false;
   if (empty) return false;
-  recipeGate().immersive = w.immersive; recipeGate().shipLevel = w.shipLevel;
+  recipeGate().immersive = w.immersive; recipeGate().shipLevel = w.shipLevel; recipeGate().fabricator = reg().block(w.getBlock(at.x, at.y, at.z)).has("fabricator");
   std::array<int, 9> ord;
   CraftMatch r = matchAround(g, p.yaw - placeYaw(w, at), ord);
   if (!r) { toast(lv, p, "Those make nothing yet"); return false; }

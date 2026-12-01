@@ -6,7 +6,7 @@
      "unlocks": "Full power: every light aboard, the stove and the bunk."},
     {"n": 2, "key": "focus", "name": "Teleporter Focus", "part": "focus_lens", "site": 2,
      "needs": {"iron_ingot": 4, "redstone": 8, "glass": 2, "ender_pearl": 1}, "fixed": "sea_lantern",
-     "unlocks": "The teleporter takes you back down to where you last beamed up from, not only the landing site."},
+     "unlocks": "The teleporter reaches further: where you last beamed up from, your beam pads, beside your crewmates (sneak and use the pad to choose). The fabricator makes beam pads."},
     {"n": 3, "key": "hull", "name": "Hull Patch", "part": "pressure_seal", "site": 3,
      "needs": {"iron_ingot": 8, "glass_pane": 4, "slime_ball": 4}, "fixed": "@hull",
      "unlocks": "The stern sealed: the ship holds its air again."},

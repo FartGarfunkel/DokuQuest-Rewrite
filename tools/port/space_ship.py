@@ -53,6 +53,21 @@ def main(d):
     items['ship_scrap'] = {'key': 'ship_scrap', 'name': 'Ship Scrap', 'maxStack': 64, 'icon': 'ship_scrap', 'spaceModel': 'scrap',
                            'desc': "Torn plating from your ship. It smelts down to iron."}
 
+    # the fabricator: the ship's own workbench (a crafting grid that makes the suit kit and spare ship parts; sim/ship.cpp:
+    # dark till the power couplings are mended). Its face the crafter's, none of the crafter's redstone
+    block('fabricator', 'crafter', {'name': 'Fabricator', 'drop': 'fabricator', 'hardness': 5, 'table': True, 'fabricator': True})
+    for k in ('container', 'rs'): bj['blocks'][bkeys['fabricator']['id']].pop(k, None)
+    items['fabricator'] = {'key': 'fabricator', 'name': 'Fabricator', 'maxStack': 1, 'icon': 'block:fabricator', 'block': 'fabricator',
+                           'desc': "The ship's fabricator: a crafting grid for the suit, its packs, and spare parts for the ship."}
+    # a beam pad: set it on the ground; beam up from it once (with the beacon) and the teleporter can set you down on it
+    block('beam_pad', 'sea_lantern', {'render': bkeys['smooth_stone_slab']['render'], 'shapeKind': 1, 'opaque': False, 'hardness': 4,
+                                      'tool': 'pickaxe', 'tier': 1, 'drop': 'beam_pad', 'light': 9, 'name': 'Beam Pad', 'beamPad': True})
+    for k in ('family', 'base'): bj['blocks'][bkeys['beam_pad']['id']].pop(k, None)
+    items['beam_pad'] = {'key': 'beam_pad', 'name': 'Beam Pad', 'maxStack': 16, 'icon': 'block:beam_pad', 'block': 'beam_pad',
+                         'desc': 'Set it down and beam up from it once: from then on the teleporter can set you down on it.'}
+    # the ship's manual (a book: data/space/lore.json "ship_manual"), in the locker from the start
+    items['ship_manual'] = {'key': 'ship_manual', 'name': "Ship's Manual", 'maxStack': 1, 'icon': 'lore_book', 'lore': 'ship_manual', 'rarity': 'uncommon',
+                            'desc': 'Use it to read it: the panels, the repairs, the teleporter.'}
     # the ship's beacon: carried on the ground, used, it beams you back up to your ship's pad
     items['ship_beacon'] = {'key': 'ship_beacon', 'name': "Ship's Beacon", 'maxStack': 1, 'icon': 'ship_beacon', 'spaceModel': 'beacon', 'shipBeacon': True, 'rarity': 'uncommon',
                             'desc': 'Keyed to your ship. Use it to beam back up to its teleporter pad.'}
@@ -65,12 +80,22 @@ def main(d):
     rj = json.loads((d / 'recipes.json').read_text())
     rj.setdefault('smelting', {})['ship_scrap'] = 'iron_nugget'   # (the scrap of the hull melts down to iron)
     rs = rj['recipes']
-    rs[:] = [r for r in rs if not (isinstance(r, dict) and r.get('hollow'))]
+    rs[:] = [r for r in rs if not (isinstance(r, dict) and (r.get('hollow') or r.get('spare')))]
     idx = max(r.get('idx', 0) for r in rs if isinstance(r, dict)) + 1
     for r in [{'out': 'pocket_key', 'n': 1, 'shape': ['AGA', 'AOA', ' G '], 'key': {'A': 'hollow_crystal', 'G': 'gold_ingot', 'O': 'obsidian'}, 'h': 3, 'w': 3},
               {'out': 'ender_chest', 'n': 1, 'shape': ['OOO', 'OAO', 'OOO'], 'key': {'O': 'obsidian', 'A': 'hollow_crystal'}, 'h': 3, 'w': 3},
               {'out': 'end_crystal', 'n': 1, 'shape': ['GGG', 'GEG', 'GAG'], 'key': {'G': 'glass', 'E': 'ender_eye', 'A': 'hollow_crystal'}, 'group': 'misc', 'h': 3, 'w': 3}]:
         r['idx'] = idx; r['hollow'] = True; idx += 1; rs.append(r)
+    for r in [{'out': 'beam_pad', 'n': 2, 'shape': ['GGG', 'IRI', 'III'], 'key': {'G': 'glass', 'I': 'iron_ingot', 'R': 'redstone_block'}, 'h': 3, 'w': 3}]:
+        r.update({'idx': idx, 'spare': True, 'fabricator': True, 'shipLevel': 2}); idx += 1; rs.append(r)
+    # spare parts at the fabricator, for one lost or burnt (about three times what fitting it takes: no dead ends)
+    for r in [{'out': 'coupling_housing', 'shape': ['CRC', 'RBR', 'CRC'], 'key': {'C': 'copper_block', 'R': 'redstone', 'B': 'clay'}},
+              {'out': 'focus_lens', 'shape': ['GQG', 'QEQ', 'GQG'], 'key': {'G': 'glass', 'Q': 'quartz', 'E': 'ender_eye'}},
+              {'out': 'pressure_seal', 'shape': ['SIS', 'I I', 'SIS'], 'key': {'S': 'slime_block', 'I': 'iron_block'}},
+              {'out': 'cargo_coil', 'shape': ['GQG', 'QDQ', 'GQG'], 'key': {'G': 'gold_block', 'Q': 'quartz_block', 'D': 'diamond'}},
+              {'out': 'drive_core', 'shape': ['SMS', 'MCM', 'SMS'], 'key': {'S': 'steel_ingot', 'M': 'mithril_ingot', 'C': 'cinder_powder'}},
+              {'out': 'tank_valve', 'shape': ['S S', 'OSO', 'S S'], 'key': {'S': 'steel_ingot', 'O': 'obsidian'}}]:
+        r.update({'n': 1, 'h': 3, 'w': 3, 'idx': idx, 'spare': True, 'fabricator': True}); idx += 1; rs.append(r)
     (d / 'recipes.json').write_text(json.dumps(rj, separators=(',', ':'), ensure_ascii=False))
     (d / 'blocks.json').write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))
     (d / 'items.json').write_text(json.dumps(items, separators=(',', ':'), ensure_ascii=False))

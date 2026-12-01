@@ -8,6 +8,7 @@
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/combat.h"
+#include "sim/creature.h"
 #include "sim/world_spawn.h"
 #include "gen/ship_realm.h"
 #include "gen/generator.h"
@@ -289,13 +290,40 @@ void arrive(Level& lv, Player& p, int realm, vec3 at, float yaw) {
 
 void beamUp(Level& lv, Player& p) {
   p.data["ship"]["down"] = {{"x", p.pos.x}, {"y", p.pos.y}, {"z", p.pos.z}};
+  // beamed up from a beam pad: it's a place the teleporter can set you down from now on
+  { World& w = lv.world(REALM_MAIN); const ivec3 f(ifloor(p.pos.x), ifloor(p.pos.y - 0.2f), ifloor(p.pos.z));
+    if (reg().block(w.getBlock(f.x, f.y, f.z)).has("beamPad")) {
+      json& pads = shipRec(lv)["pads"]; if (!pads.is_array()) pads = json::array();
+      bool known = false; for (const json& q : pads) known |= q.value("x", 0) == f.x && q.value("y", 0) == f.y && q.value("z", 0) == f.z;
+      if (!known) { pads.push_back({{"x", f.x}, {"y", f.y}, {"z", f.z}}); lv.fx->message(p.id, "The teleporter has this beam pad's place now"); }
+    } }
   loadShip(lv);
   p.data["ship"]["arriving"] = true;   // (held where the pad is till the ship is in: sim/ship tick)
   arrive(lv, p, REALM_SHIP, padStand(lv), 0.f);
 }
 
-void beamDown(Level& lv, Player& p) {
+// where the teleporter can set you down (the console's targets): the landing site always; once its focus is mended
+// (repair 2), where you last beamed up from, each beam pad you've used, and beside each crewmate down on the world
+struct BeamTarget { std::string name; bool spawn = false; vec3 at{0}; };
+std::vector<BeamTarget> beamTargets(Level& lv, Player& p) {
+  std::vector<BeamTarget> T;
+  T.push_back({"the landing site", true, vec3(0)});
+  if (shipLevel(lv) < 2) return T;
   const json d = p.data.contains("ship") ? p.data["ship"].value("down", json()) : json();
+  if (d.is_object()) T.push_back({"where you last beamed up from", false, vec3(d.value("x", 0.f), d.value("y", 0.f), d.value("z", 0.f))});
+  if (shipRec(lv).contains("pads") && shipRec(lv)["pads"].is_array())
+    for (const json& q : shipRec(lv)["pads"]) T.push_back({"the beam pad at " + std::to_string(q.value("x", 0)) + ", " + std::to_string(q.value("z", 0)), false,
+                                                          vec3(q.value("x", 0) + 0.5f, (float)q.value("y", 0) + 1.f, q.value("z", 0) + 0.5f)});
+  for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e.get() != &p && e->realm == REALM_MAIN)
+    T.push_back({"beside " + static_cast<Player*>(e.get())->name, false, e->pos + vec3(0.6f, 0, 0)});
+  return T;
+}
+int beamChoice(Level& lv, Player& p) { const int n = (int)beamTargets(lv, p).size(); return n ? std::clamp(p.data["ship"].value("target", 0), 0, n - 1) : 0; }
+
+void beamDown(Level& lv, Player& p) {
+  const auto T = beamTargets(lv, p);
+  const BeamTarget& t = T[beamChoice(lv, p)];
+  const json d = t.spawn ? json() : json{{"x", t.at.x}, {"y", t.at.y}, {"z", t.at.z}};
   beamFx(lv, p.realm, p.pos);
   if (d.is_object()) {
     const vec3 at(d.value("x", 0.f), d.value("y", 0.f), d.value("z", 0.f));
@@ -429,11 +457,23 @@ bool shipUse(UseCtx& u) {
     powerOn(lv, p);
     return true;
   }
-  // the teleporter pad, stood on (or looked at, close by): down to the world below (whatever's in hand)
-  if (u.hasHit() && !p.sneaking && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("teleporter")) {
+  // the teleporter pad, stood on (or looked at, close by): down to the world below (whatever's in hand); with sneak held,
+  // the next place it can set you down
+  if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("teleporter")) {
     if (lv.isRemote()) return true;
     if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "This pad answers only aboard your ship"); return true; }
+    if (p.sneaking) {
+      const auto T = beamTargets(lv, p);
+      if (T.size() < 2) { lv.fx->message(p.id, "The teleporter reaches only the landing site till its focus is mended"); return true; }
+      const int k = (beamChoice(lv, p) + 1) % (int)T.size();
+      p.data["ship"]["target"] = k;
+      lv.fx->message(p.id, "The teleporter is set for " + T[k].name);
+      lv.fx->sound("click", p.pos, 8, 0.5f, 1.4f);
+      return true;
+    }
     if (glm::distance(p.pos, vec3(u.hit) + vec3(0.5f, 0.5f, 0.5f)) > 2.5f) { lv.fx->message(p.id, "Stand on the pad to beam down"); return true; }
+    if (!p.carrying.is_null() && shipLevel(lv) < 4) { lv.fx->message(p.id, "The teleporter can't take what you're carrying: the cargo beam is out (repair 4)"); return true; }
+    { const auto T = beamTargets(lv, p); lv.fx->message(p.id, "Beaming down to " + T[beamChoice(lv, p)].name); }
     startCharge(lv, p, "down");
     return true;
   }
@@ -444,6 +484,17 @@ bool shipUse(UseCtx& u) {
     if (!shipWorld(lv) && !p.data.contains("ship")) { lv.fx->message(p.id, "It's silent: no ship answers"); return true; }
     if (p.realm == REALM_SHIP) { lv.fx->message(p.id, "You're aboard already"); return true; }
     if (p.realm != REALM_MAIN) { lv.fx->message(p.id, "No signal reaches the ship from here"); return true; }
+    if (!p.creative()) {
+      // the beam reaches only open sky, not the depths; it won't lock with something hostile close by
+      const int land = landOf(dimOfY(ifloor(p.pos.y)));
+      if (land == DIM_NETHER || land == DIM_END) { lv.fx->message(p.id, "Too deep: the beam can't reach you here"); return true; }
+      const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
+      if ((u.world().getLight(head.x, head.y, head.z) >> 4) < 15) { lv.fx->message(p.id, "No signal: the beam needs open sky over you"); return true; }
+      for (auto& e : lv.entities()) if (auto* c = dynamic_cast<Creature*>(e.get()); c && !c->removed && c->realm == p.realm && c->T->hostile && glm::distance(c->pos, p.pos) < 8) {
+        lv.fx->message(p.id, "The beam won't lock: something hostile is too close"); return true;
+      }
+      if (!p.carrying.is_null() && shipLevel(lv) < 4) { lv.fx->message(p.id, "The beam can't take what you're carrying: the cargo beam is out (repair 4)"); return true; }
+    }
     startCharge(lv, p, "up");
     return true;
   }

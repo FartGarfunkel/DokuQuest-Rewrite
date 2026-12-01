@@ -1298,6 +1298,10 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
       }
       if (b.has("table") && worktableUse(lv, p, w, *hit, held)) { swingArm(); return; }   // sim/worktable.h: the top worked in the world
       if (b.has("trough") && troughUse(lv, p, w, *hit, held)) { swingArm(); return; }   // sim/trough.h: food in, or back out
+      if (b.has("fabricator")) {   // the ship's fabricator (sim/ship.cpp): dark till the power couplings are mended
+        if (p.realm == REALM_SHIP && w.shipLevel < 1) { toastMsg("The fabricator's screen is blank: it needs full power (mend the power couplings)"); return; }
+        swingArm(); openScreen(lv, p, "table", {{"pos", pos}, {"classic", true}}); return;
+      }
       if (b.has("table")) { swingArm(); openScreen(lv, p, "table", {{"pos", pos}}); return; }   // (where: the crafting table scene leans over it, ui/cinematic_table.cpp)
       if (bhas(hit->id, BF::Furnace)) {
         if (binfo(hit->id).furnace != "trommel") { swingArm(); containerEntity(w, hit->block.x, hit->block.y, hit->block.z); openScreen(lv, p, "furnace", {{"pos", pos}, {"kind", binfo(hit->id).furnace}}); }

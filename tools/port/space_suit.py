@@ -2,7 +2,7 @@
 """tools/port/space_suit.py — the space suits (space, stage 3; sim/suit.h): a helmet, a suit and boots for each Mk, worn in
 the suit's own three slots over the armour (drawn as an armour material of their own: assets/suit_armour.cpp). Each piece's
 "suit" says its slot (0 helmet, 1 suit, 2 boots), its Mk, the look (the painted material) and what it does. The Mk 1, the
-Patchwork, is made once the ship's hull and life support are mended (repair 3: its recipes' "shipLevel"); the later Mks
+Patchwork, is made at the ship's fabricator once its hull and life support are mended (repair 3: its recipes' "shipLevel"); the later Mks
 wait for the metals of other worlds (idempotent; data_patches.py runs it).
 
   python3 tools/port/space_suit.py [data]"""
@@ -50,7 +50,7 @@ def main(d):
               {'out': 'jetpack', 'n': 1, 'shape': ['ICI', 'IRI', 'P P'], 'key': {'I': 'iron_ingot', 'C': 'copper_ingot', 'R': 'redstone', 'P': 'pack_canister'}, 'h': 3, 'w': 3},
               {'out': 'thruster_pack', 'n': 1, 'shape': ['CIC', 'RGR', 'CIC'], 'key': {'I': 'iron_ingot', 'C': 'copper_ingot', 'R': 'redstone', 'G': 'gold_ingot'}, 'h': 3, 'w': 3},
               {'out': 'pack_canister', 'n': 4, 'shape': [' I ', 'CRC', ' I '], 'key': {'I': 'iron_nugget', 'C': '#coal', 'R': 'redstone'}, 'h': 3, 'w': 3}]:
-        r.update({'idx': idx, 'suitRecipe': True, 'shipLevel': 3, 'group': 'armor'}); idx += 1; rs.append(r)
+        r.update({'idx': idx, 'suitRecipe': True, 'shipLevel': 3, 'fabricator': True, 'group': 'armor'}); idx += 1; rs.append(r)   # (made at the ship's fabricator)
     (d / 'recipes.json').write_text(json.dumps(rj, separators=(',', ':'), ensure_ascii=False))
     (d / 'items.json').write_text(json.dumps(items, separators=(',', ':'), ensure_ascii=False))
     print('space_suit: %d Mks of suit' % len(MKS))
