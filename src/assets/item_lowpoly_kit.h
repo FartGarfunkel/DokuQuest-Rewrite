@@ -42,6 +42,7 @@ inline Paint pic(float k = 1, Role r = R_COLOUR) { Paint p; p.k = k; p.role = r;
 inline Paint picZ(vec2 zs, vec2 off, float k = 1) { Paint p; p.k = k; p.zs = zs; p.off = off; return p; }
 inline Paint flatP(u32 c, float k = 1, Role r = R_KEEP) { Paint p; p.mode = Paint::Flat; p.col = c; p.k = k; p.role = r; return p; }
 inline Paint glowP(u32 c) { Paint p; p.mode = Paint::Flat; p.col = (c & 0xFFFFFFu) | (u32)VOXEL_GLOW << 24; p.role = R_KEEP; return p; }
+inline Paint glassP(u32 c) { Paint p; p.mode = Paint::Flat; p.col = (c & 0xFFFFFFu) | (u32)VOXEL_GLASS << 24; p.role = R_KEEP; return p; }   // see-through (drawn blended after the rest)
 inline Paint woodP(float k = 1) { return flatP(voxRGBA(122, 86, 48), k, R_HAFT); }   // a stick's brown: always the haft
 inline Paint tileP(int tile, vec4 rect, float k = 1) { Paint p; p.mode = Paint::Tile; p.tile = tile; p.rect = rect; p.k = k; p.role = R_KEEP; return p; }
 

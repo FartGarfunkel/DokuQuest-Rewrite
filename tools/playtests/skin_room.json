@@ -1,5 +1,5 @@
 {
- "_comment": "The rooms' low-poly skin (render/skin_layer.cpp): the kit room rebuilt from frame blocks with a framed window, ceiling lights and the low-poly fittings; shots by day and night. Shots are written where the game is started from.",
+ "_comment": "The rooms' low-poly skin (render/skin_layer.cpp): the kit room rebuilt from frame blocks with a framed window, ceiling lights and the low-poly fittings; shots by day and night. Then the world changes far off and right beside the room while the frame times are written: run with DQ_BENCH=frames.csv DQ_BENCH_WATCH=\"room skin.opaque\" and check with tools/bench/watch.py frames.csv (the skin's own time stays near nothing: it only rebuilds when its rooms' chunks change, and then on a worker). Shots are written where the game is started from.",
  "steps": [
   {
    "wait": 60,
@@ -298,6 +298,513 @@
    "wait": 120,
    "do": "shot",
    "path": "skin_bridge_night.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "do": "tp",
+   "x": 0,
+   "y": 7,
+   "z": 6,
+   "rel": true
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "x": 4,
+   "y": 8.5,
+   "z": 6,
+   "rel": true
+  },
+  {
+   "wait": 60,
+   "do": "perf"
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 40,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 41,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 42,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 40,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 41,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 42,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 40,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 41,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 42,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 40,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 41,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 42,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 40,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 41,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 42,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 40,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 41,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 42,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 40,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 41,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 42,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 40,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 41,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 42,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 40,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 41,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 42,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 40,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 41,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 6,
+   "do": "setBlock",
+   "x": 40,
+   "y": 6,
+   "z": 42,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 12,
+   "do": "setBlock",
+   "x": 8,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 12,
+   "do": "setBlock",
+   "x": 8,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 12,
+   "do": "setBlock",
+   "x": 8,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 12,
+   "do": "setBlock",
+   "x": 8,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 12,
+   "do": "setBlock",
+   "x": 8,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 12,
+   "do": "setBlock",
+   "x": 8,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 12,
+   "do": "setBlock",
+   "x": 8,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 12,
+   "do": "setBlock",
+   "x": 8,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 12,
+   "do": "setBlock",
+   "x": 8,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 12,
+   "do": "setBlock",
+   "x": 8,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 12,
+   "do": "setBlock",
+   "x": 8,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 12,
+   "do": "setBlock",
+   "x": 8,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 12,
+   "do": "setBlock",
+   "x": 8,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 12,
+   "do": "setBlock",
+   "x": 8,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 12,
+   "do": "setBlock",
+   "x": 8,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "stone",
+   "meta": 0
+  },
+  {
+   "wait": 12,
+   "do": "setBlock",
+   "x": 8,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "wait": 20,
+   "do": "setBlock",
+   "x": -5,
+   "y": 8,
+   "z": 6,
+   "rel": true,
+   "key": "sk_frame_glass",
+   "meta": 0
+  },
+  {
+   "wait": 40,
+   "do": "setBlock",
+   "x": -5,
+   "y": 8,
+   "z": 6,
+   "rel": true,
+   "key": "sk_frame",
+   "meta": 0
+  },
+  {
+   "wait": 60,
+   "do": "perf"
   },
   {
    "do": "quit"

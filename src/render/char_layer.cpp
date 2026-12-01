@@ -647,11 +647,19 @@ void CharacterLayer::update(GameSession& s, double dt) {
     st.lastSwing = p->swingT;
     {   // getting into bed and out again (bedFrame above): the bed found under them when they lie down
       const bool asleep = p->sleeping || p->data.value("sleeping", false);
+      // lain down, but not on the bed found (a bunk's other berth, found before they were laid on theirs): look again
+      if (asleep && st.bedFound && st.bedU >= 1 && !p->dead && std::fabs(p->pos.y - st.bedTop) > 0.75f) st.bedFound = false;
       if (asleep && !st.bedFound && !p->dead) {
         World& bw = s.level->world(p->realm);
         const ivec3 c0(ifloor(p->pos.x), ifloor(p->pos.y), ifloor(p->pos.z));
+        // the bed they went to bed in, where it's known (sim/blockfx.cpp: "bedHead", the cell they used), else the nearest,
+        // its height counted with its place on the floor: a bunk's berths stand one over the other, and by the floor alone
+        // the upper berth's sleeper was drawn lying in the lower
+        const json& bh = p->data.is_object() && p->data.contains("bedHead") ? p->data["bedHead"] : json();
+        const bool known = bh.is_array() && bh.size() >= 3 && bh[0].is_number() && bh[1].is_number() && bh[2].is_number();
+        const ivec3 used = known ? ivec3(bh[0].get<int>(), bh[1].get<int>(), bh[2].get<int>()) : ivec3(0);
         float best = 99;
-        for (int dy = -1; dy <= 1; dy++) for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) {
+        for (int dy = -1; dy <= 2; dy++) for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) {
           const int x = c0.x + dx, y = c0.y + dy, z = c0.z + dz;
           const BlockId id = bw.getBlock(x, y, z);
           if (!bhas(id, BF::Bed)) continue;
@@ -659,8 +667,11 @@ void CharacterLayer::update(GameSession& s, double dt) {
           const ivec3 head = (m & 4) ? ivec3(x, y, z) : ivec3(x + DIRX[f], y, z + DIRZ[f]);
           if (!bhas(bw.getBlock(head.x, head.y, head.z), BF::Bed)) continue;
           const vec3 H = vec3(head) + vec3(0.5f, 0, 0.5f), Dd((float)DIRX[f], 0, (float)DIRZ[f]);
-          const float d = glm::distance(vec3(p->pos.x, 0, p->pos.z), vec3(H.x, 0, H.z) - Dd * 0.5f);
-          if (d < best) { best = d; st.bedHead = H; st.bedDir = Dd; st.bedTop = (float)head.y + (reg().block(id).has("bag") ? 3.2f / 16.f : 0.5625f); st.bedFound = true; }
+          const float top = (float)head.y + (reg().block(id).has("bag") ? 3.2f / 16.f : 0.5625f);
+          const ivec3 foot = (m & 4) ? ivec3(x - DIRX[f], y, z - DIRZ[f]) : ivec3(x, y, z);
+          float d = glm::distance(vec3(p->pos.x, 0, p->pos.z), vec3(H.x, 0, H.z) - Dd * 0.5f) + std::fabs(p->pos.y - top);
+          if (known) d = (used == head || used == foot) ? 0.f : 99.f;
+          if (d < best) { best = d; st.bedHead = H; st.bedDir = Dd; st.bedTop = top; st.bedFound = true; }
         }
         if (st.bedFound) {   // the near side: they sit on the edge they came to it from
           const vec3 mid = st.bedHead - st.bedDir * 0.5f, side(-st.bedDir.z, 0, st.bedDir.x);

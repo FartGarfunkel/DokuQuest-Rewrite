@@ -211,6 +211,17 @@
    "turns": false
   },
   {
+   "key": "sk_frame_wood",
+   "group": "wall",
+   "glow": false,
+   "model": null,
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": true,
+   "turns": false
+  },
+  {
    "key": "sk_framed_glass",
    "group": "glass",
    "glow": true,
@@ -248,6 +259,28 @@
    "group": "glass",
    "glow": true,
    "model": null,
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": true,
+   "turns": false
+  },
+  {
+   "key": "sk_canopy",
+   "group": "glass",
+   "glow": true,
+   "model": null,
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": true,
+   "turns": false
+  },
+  {
+   "key": "sk_canopy_bay",
+   "group": "glass",
+   "glow": false,
+   "model": "sk_canopy_bay",
    "container": 0,
    "seat": 0,
    "helm": false,
@@ -443,6 +476,50 @@
   },
   {
    "key": "sk_cargo_crate",
+   "group": "storage",
+   "glow": false,
+   "model": "sk_cargo_crate",
+   "container": 27,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_wood_crate",
+   "group": "storage",
+   "glow": false,
+   "model": "sk_cargo_crate",
+   "container": 27,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_container_teal",
+   "group": "storage",
+   "glow": false,
+   "model": "sk_cargo_crate",
+   "container": 27,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_container_red",
+   "group": "storage",
+   "glow": false,
+   "model": "sk_cargo_crate",
+   "container": 27,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_container_ochre",
    "group": "storage",
    "glow": false,
    "model": "sk_cargo_crate",

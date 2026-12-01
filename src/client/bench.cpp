@@ -17,6 +17,7 @@ struct State {
   double t0 = 0, last = 0, inputAt = 0;
   double ph[PhaseCount] = {};
   std::map<std::string, double> scopes;
+  std::string watch;        // DQ_BENCH_WATCH: the scope whose time goes in the last column every frame (0 when it didn't run)
   u64 frame = 0;
   Pending pend[kSlots];
   bool gl = false;
@@ -29,7 +30,8 @@ State& S() {
     State s;
     if (const char* p = std::getenv("DQ_BENCH")) {
       s.f = std::fopen(p, "w");
-      if (s.f) std::fprintf(s.f, "frame,t,total,wait,input,update,render,ui,swap,sync,sleep,gpu,latency,top\n");
+      if (s.f) std::fprintf(s.f, "frame,t,total,wait,input,update,render,ui,swap,sync,sleep,gpu,latency,top,watch\n");
+      if (const char* wv = std::getenv("DQ_BENCH_WATCH")) s.watch = wv;   // one scope written every frame (its own column)
     }
     return s;
   }();
@@ -98,9 +100,11 @@ void frameEnd(bool gl) {
   std::string top;
   for (size_t i = 0; i < v.size() && i < 3; i++) { char b[96]; std::snprintf(b, sizeof b, "%s%s=%.2f", i ? " " : "", v[i].second.c_str(), v[i].first); top += b; }
   const double* P = s.ph;
-  std::fprintf(s.f, "%llu,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%s\n", (unsigned long long)s.frame, s.t0,
+  double watched = 0;
+  if (!s.watch.empty()) if (auto it = s.scopes.find(s.watch); it != s.scopes.end()) watched = it->second;
+  std::fprintf(s.f, "%llu,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%s,%.4f\n", (unsigned long long)s.frame, s.t0,
                (tEnd - s.t0) * 1000, P[Wait] * 1000, P[Input] * 1000, P[Update] * 1000, P[Render] * 1000, P[Ui] * 1000, P[Swap] * 1000,
-               P[Sync] * 1000, P[Sleep] * 1000, s.outGpu, s.outLat, top.c_str());
+               P[Sync] * 1000, P[Sleep] * 1000, s.outGpu, s.outLat, top.c_str(), watched);
   if (s.frame % 240 == 0) std::fflush(s.f);
   s.gl = gl;
   s.frame++;

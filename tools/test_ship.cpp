@@ -4,6 +4,7 @@
 // in), the hull airtight (the air inside never finds open space), and the world's choice of design steady for its seed and
 // spread over all of them. No GL, no world: the designs as built.
 #include "gen/ship_realm.h"
+#include "gen/canopy_bay.h"
 #include "core/init.h"
 #include "core/registry.h"
 #include "sim/crafting.h"
@@ -127,6 +128,21 @@ int main(int argc, char** argv) {
       check(within(ivec3(a.x, a.y, a.z), 4.5f), k + ": the airlock's inner door within reach on foot");
     }
     check(L.lo.x >= -16 && L.hi.x <= 15 && L.lo.z >= -16 && L.hi.z <= 15, k + ": in the four chunks round the origin");
+    if (k == "scout") {   // the faceted canopy bay over the bridge (gen/canopy_bay.h): its glass cells exactly where the bay says
+      check(is(ivec3(0, D, -10), "sk_canopy_bay"), k + ": the canopy bay anchored under its centre pane's sill");
+      int wrong = 0, cells = 0;
+      for (int z = -10; z <= -7; z++) for (int x = -3; x <= 3; x++) for (int y = D; y <= D + 3; y++) {
+        if (x == 0 && y == D && z == -10) continue;
+        const bool want = bay::solidCell(vec3((float)x, y - D + 0.5f, (float)(z + 10)));
+        const bool glassCell = is(ivec3(x, y, z), "sk_canopy");
+        cells += glassCell;
+        if (want != glassCell && !(want == false && id(x, y, z) != 0)) wrong++;   // (behind the glass: air, or a fitting)
+      }
+      check(wrong == 0 && cells > 40, k + ": glass cells in front of the bay's glass, under its ledge and over it; air behind (" + std::to_string(cells) + " cells, " + std::to_string(wrong) + " wrong)");
+      bool vanilla = false; std::string which;
+      for (auto& [p, c] : B.cells) { const std::string& key = R.block(c.id).key; for (const char* v : {"chest", "crafting_table", "furnace", "barrel", "white_bed", "lectern", "spruce", "concrete", "andesite", "cauldron", "blast_furnace", "iron_bars", "copper", "glass_pane", "iron_door", "sea_lantern"}) if (key == v || (std::string(v).size() > 6 && key.find(v) != std::string::npos)) { vanilla = true; which = key; } }
+      check(!vanilla, k + ": nothing of stone, wood or the old kit aboard, only ship parts" + (vanilla ? " (" + which + ")" : std::string()));
+    }
   }
   printf("[the fabricator's recipes]\n");
   {

@@ -3,11 +3,18 @@
 // and the repairs done. Both read the ship's record (lv.info.data["ship"], synced to guests), so every screen aboard
 // agrees. Painted into small pictures (only when what they say changes) and drawn glowing on the block's front face, over
 // the dark screen its picture has there. The blocks are found by a light scan round the camera a few times a second.
+// The helm console (assets/prop_ship.cpp) shows all three on its monitors (assets/prop_lowpoly.h propScreens): the status,
+// the power, and in the middle the system map, live from the system model (sim/system_model.h): the sun, each world on its
+// orbit where it is now, the ship at its world or, under way, along its course to where it's going, the course drawn.
 #include "render/item_layers.h"
 #include "render/content_draw.h"
 #include "sim/ship.h"
 #include "sim/shipcomp_font.h"
 #include "client/app.h"
+#include "assets/prop_lowpoly.h"
+#include "sim/system_model.h"
+#include "world/placement.h"
+#include "world/shapes.h"
 #include <map>
 
 namespace dq {
@@ -83,6 +90,54 @@ std::vector<u8> paintPower(const std::vector<Bar>& B) {
   return px;
 }
 
+// the system map: the sun in the middle, each world on its orbit where it is now (sizes by the square root of their
+// distances, so the inner worlds don't crowd), moons by their worlds, the ship a bright blip at its world or along its
+// course, the course dashed to where it's going; the place it's at, or going to, written along the top
+std::string mapKey(Level& lv) {
+  const json& sh = lv.info.data.value("ship", json::object());
+  std::string to = shipInTransit(lv) && sh.contains("travel") ? sh["travel"].value("to", std::string()) : std::string();
+  return shipOrbitKey(lv) + ">" + to + "@" + std::to_string((long long)(nowSeconds() * 2.0)) + (shipInTransit(lv) ? std::to_string((int)shipTransitLeft(lv)) : std::string());
+}
+std::vector<u8> paintMap(Level& lv) {
+  auto px = blank(0x050B14, 0x081220);
+  auto put = [&](int x, int y, u32 c) { if (x < 0 || y < 0 || x >= TW || y >= TH) return; u8* d = &px[((size_t)y * TW + x) * 4]; d[0] = c >> 16 & 255; d[1] = c >> 8 & 255; d[2] = c & 255; };
+  const std::string here = shipOrbitKey(lv);
+  const SystemModel* S = systemOfPlace(here);
+  const json& sh = lv.info.data.value("ship", json::object());
+  const bool moving = shipInTransit(lv);
+  const std::string to = moving && sh.contains("travel") ? sh["travel"].value("to", std::string()) : std::string();
+  std::string toName = to; if (const SystemModel* S2 = to.empty() ? nullptr : systemOfPlace(to)) { const int i = S2->find(to); if (i >= 0) toName = S2->bodies[(size_t)i].name; }
+  glyphs(px, 0, 0, upper(moving ? "TO " + toName : "AT " + shipOrbitName(lv)), moving ? 0x39FF6A : 0x8FD6FF);
+  if (!S) return px;
+  const auto pos = systemPositions(*S, lv.info);
+  double amax = 1e-9; for (size_t i = 0; i < S->bodies.size(); i++) if (S->bodies[i].parent < 0) amax = std::max(amax, glm::length(glm::dvec2(pos[i])));
+  const vec2 C(TW * 0.5f, 9 + (TH - 9) * 0.5f); const float R = (TH - 11) * 0.5f;
+  auto at = [&](glm::dvec3 p) { const double L = glm::length(glm::dvec2(p)); const double k = L > 1e-12 ? std::sqrt(L / amax) * R / L : 0; return C + vec2((float)(p.x * k), (float)(-p.y * k)); };
+  for (size_t i = 0; i < S->bodies.size(); i++) if (S->bodies[i].parent < 0) {   // the orbits, dotted
+    const float r = glm::length(at(pos[i]) - C);
+    for (int a = 0; a < 64; a += 2) put((int)std::lround(C.x + std::cos(a * 0.0982f) * r), (int)std::lround(C.y + std::sin(a * 0.0982f) * r), 0x1E5A80);
+  }
+  for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) put((int)C.x + dx, (int)C.y + dy, dx || dy ? 0xFF9A3C : 0xFFF0C8);   // the sun
+  auto bodyAt = [&](int i) { const SysBody& b = S->bodies[(size_t)i]; return b.parent < 0 ? at(pos[(size_t)i]) : at(pos[(size_t)b.parent]) + vec2(2, -1); };
+  for (size_t i = 0; i < S->bodies.size(); i++) {
+    const vec2 q = bodyAt((int)i); const vec3 c = S->bodies[i].look.col[0];
+    const u32 col = (u32)std::clamp((int)(c.x * 255), 40, 255) << 16 | (u32)std::clamp((int)(c.y * 255), 40, 255) << 8 | (u32)std::clamp((int)(c.z * 255), 40, 255);
+    put((int)q.x, (int)q.y, col); if (S->bodies[i].parent < 0) { put((int)q.x + 1, (int)q.y, col); put((int)q.x, (int)q.y + 1, col); put((int)q.x + 1, (int)q.y + 1, col); }
+  }
+  const int hi = S->find(here), ti = to.empty() ? -1 : S->find(to);
+  vec2 ship = hi >= 0 ? bodyAt(hi) + vec2(0, -3) : C;
+  if (moving && ti >= 0) {   // along the course, so far as it has come; the rest dashed
+    const vec2 from = ship, dest = bodyAt(ti);
+    const float total = sh["travel"].value("cruise", 1.0f), f = std::clamp(1.f - shipTransitLeft(lv) / std::max(1.f, total), 0.f, 1.f);
+    const int n = (int)glm::length(dest - from) + 1;
+    for (int k = 0; k <= n; k++) { const vec2 q = glm::mix(from, dest, k / (float)n); if ((k / 2) % 2 == 0 || k / (float)n < f) put((int)q.x, (int)q.y, k / (float)n < f ? 0x39FF6A : 0x1E8A3A); }
+    ship = glm::mix(from, dest, f);
+  }
+  const bool blink = ((long long)(nowSeconds() * 3.0)) % 2 == 0;
+  for (auto [dx, dy] : {std::pair{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) put((int)ship.x + dx, (int)ship.y + dy, (dx || dy) ? (blink ? 0xFFB45C : 0x8A5A00) : 0xFFFFFF);
+  return px;
+}
+
 struct Tex { GLuint tex = 0; std::string key; };
 
 class ShipScreensLayer : public RenderLayer {
@@ -95,7 +150,10 @@ public:
     const Registry& R = reg();
     if (kinds.empty()) {   // which blocks are live screens, and of what
       kinds.assign(R.blocks.size(), 0);
-      for (size_t i = 1; i < R.blocks.size(); i++) { const std::string k = R.blocks[i].str("shipScreen"); kinds[i] = k == "status" ? 1 : k == "power" ? 2 : 0; }
+      for (size_t i = 1; i < R.blocks.size(); i++) {
+        const std::string k = R.blocks[i].str("shipScreen");
+        kinds[i] = k == "status" ? 1 : k == "power" ? 2 : R.blocks[i].str("lowpoly") == "helm_console" ? HELM : 0;   // (the helm: all three, on its monitors)
+      }
     }
     if (frameNo++ % SCAN_EVERY == 0) {
       found.clear();
@@ -107,11 +165,13 @@ public:
     }
     if (found.empty()) return;
     Level& lv = *s.level;
-    std::string keys[3];
+    std::string keys[4];
     keys[1] = ""; for (auto& l : statusLines(lv)) keys[1] += l + "\n";
     for (auto& b : powerBars(lv)) keys[2] += b.label + std::to_string((int)(b.v * 100)) + ";";
-    for (int k = 1; k <= 2; k++) if (tex[k].key != keys[k] || !tex[k].tex) {
-      auto px = k == 1 ? paintStatus(statusLines(lv)) : paintPower(powerBars(lv));
+    bool helm = false; for (auto& f2 : found) helm |= f2.second == HELM;
+    if (helm) keys[3] = mapKey(lv);
+    for (int k = 1; k <= (helm ? 3 : 2); k++) if (tex[k].key != keys[k] || !tex[k].tex) {
+      auto px = k == 1 ? paintStatus(statusLines(lv)) : k == 2 ? paintPower(powerBars(lv)) : paintMap(lv);
       if (tex[k].tex) updateTexRGBA(tex[k].tex, TW, TH, px.data(), false); else tex[k].tex = makeTexRGBA(TW, TH, px.data(), true, false);
       tex[k].key = keys[k];
     }
@@ -122,6 +182,17 @@ public:
       if (w.getBlock(p.x, p.y, p.z) >= kinds.size() || kinds[w.getBlock(p.x, p.y, p.z)] != k) continue;   // (gone since the scan)
       const vec3 rel = f.cam.rel(glm::dvec3(p.x, p.y, p.z));
       if (!f.cam.frustum.sphere(rel + vec3(0.5f), 1.f)) continue;
+      if (k == HELM) {   // the helm console's monitors: each its own picture, where the prop's screens are
+        const WorldShapeNb nb(w, p.x, p.y, p.z);
+        const mat4 cell = glm::translate(mat4(1), f.cam.rel(glm::dvec3(p.x, p.y, p.z))) * propCellMatrix(w.placeRec(p.x, p.y, p.z), sinkOffset(w.getBlock(p.x, p.y, p.z), nb), w.getMeta(p.x, p.y, p.z));
+        for (const PropScreen& sc : propScreens("helm_console")) {
+          if (sc.kind < 1 || sc.kind > 3 || !tex[sc.kind].tex) continue;
+          mat4 F(1); F[0] = vec4(sc.right * 2.f, 0); F[1] = vec4(sc.up * 2.f, 0); F[2] = vec4(glm::normalize(glm::cross(sc.right, sc.up)), 0); F[3] = vec4(sc.c, 1);
+          if (!begun) { if (!cd.begin(f, f.cam.viewProj)) return; begun = true; }
+          cd.picture(tex[sc.kind].tex, cell * F, vec4(0, 0, 1, 1), vec4(1), vec2(1, 1), false);
+        }
+        continue;
+      }
       const int meta = w.getMeta(p.x, p.y, p.z) & 3;
       const vec3 n(std::sin(ANG[meta]), 0, std::cos(ANG[meta]));
       if (glm::dot(-(rel + vec3(0.5f) + n * 0.5f), n) < 0) continue;   // (seen from behind)
@@ -137,7 +208,8 @@ public:
 private:
   std::vector<u8> kinds;
   std::vector<std::pair<ivec3, u8>> found;
-  Tex tex[3];
+  Tex tex[4];
+  static constexpr u8 HELM = 10;
   u64 frameNo = 0;
 };
 

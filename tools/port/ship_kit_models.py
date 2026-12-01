@@ -23,6 +23,8 @@ DARK, LIGHT, PANEL = 'sk_metal_dark', 'sk_metal_light', 'sk_hull_panel'
 def models():
     """name -> boxes, for every kit model."""
     M = {}
+    # the canopy bay's anchor: the dash under its centre pane, a whole block (the bay itself is a low-poly model)
+    M['sk_canopy_bay'] = [box(0, 0, 0, 16, 16, 16, DARK)]
     # a caged lamp: a back plate on the wall, the lamp, four corner bars and a cross over its face
     M['sk_wall_lamp'] = [box(4, 4, 14, 12, 12, 16, DARK), box(5, 5, 10, 11, 11, 14, 'sk_lamp_glow'),
                          box(4.5, 4.5, 9.5, 5.5, 5.5, 14, LIGHT), box(10.5, 4.5, 9.5, 11.5, 5.5, 14, LIGHT),

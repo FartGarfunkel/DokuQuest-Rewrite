@@ -198,10 +198,12 @@ bool PlayerController::placement(const RayHit& hit, BlockId bid, Placement& out)
     if (!freeAt(hx, hz) || !R.tSolid[w.getBlock(x, y - 1, z)] || !R.tSolid[w.getBlock(hx, y - 1, hz)]) { toastMsg("Not enough room for the bed"); return false; }
     meta = (u8)f;
     out.also.push_back({hx, y, hz, bid, f | 4});
-    // a bunk bed (tools/port/ship_kit.py): its upper berth over both halves, where there's room
-    if (const BlockId top = R.blockId(R.block(bid).str("bunkTop")); top && inWorldY(y + 1)) {
+    // a bunk bed (tools/port/ship_kit.py): its upper berth over both halves. Both berths or none: a bunk with no room over
+    // it isn't set down (a lower berth alone would stand there with its ladder and tall posts going nowhere)
+    if (const BlockId top = R.blockId(R.block(bid).str("bunkTop"))) {
       auto freeUp = [&](int a, int b) { BlockId id = w.getBlock(a, y + 1, b); return id == AIR || R.tReplaceable[id]; };
-      if (freeUp(x, z) && freeUp(hx, hz)) { out.also.push_back({x, y + 1, z, top, f}); out.also.push_back({hx, y + 1, hz, top, f | 4}); }
+      if (!inWorldY(y + 1) || !freeUp(x, z) || !freeUp(hx, hz)) { toastMsg("Not enough room for the bunk bed"); return false; }
+      out.also.push_back({x, y + 1, z, top, f}); out.also.push_back({hx, y + 1, hz, top, f | 4});
     }
   } else if (bhas(bid, BF::Double)) {
     BlockId up = w.getBlock(x, y + 1, z);

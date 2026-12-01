@@ -20797,6 +20797,20 @@
     "side": "sk_crate_cap",
     "end": "sk_crate_cap"
    }
+  ],
+  "sk_canopy_bay": [
+   {
+    "b": [
+     0,
+     0,
+     0,
+     16,
+     16,
+     16
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
   ]
  }
 }
