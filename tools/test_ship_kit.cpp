@@ -31,7 +31,7 @@ int main(int argc, char** argv) {
   check(mj.has_value() && mj->contains("pieces"), "data/space/ship_kit.json lists the kit");
   if (!mj || !mj->contains("pieces")) { printf("%d passed, %d failed\n", passes, fails); return 1; }
   const json& P = (*mj)["pieces"];
-  check(P.size() >= 51, "the kit lists at least 51 pieces (" + std::to_string(P.size()) + ")");
+  check(P.size() >= 57, "the kit lists at least 57 pieces (" + std::to_string(P.size()) + ")");
 
   std::unordered_map<int, std::string> tileName;
   for (auto& [n, t] : R.tileIndex) tileName[t] = n;
@@ -135,6 +135,23 @@ int main(int argc, char** argv) {
   for (const char* k : {"sk_holo_panel", "sk_star_table"}) {
     const BlockId b = R.blockId(k);
     check(b && !R.block(b).str("holo").empty(), std::string(k) + ": draws a hologram");
+  }
+
+  // the ship's machines wear the kit's pictures (none of the borrowed crafter, observer, cartography table or sea lantern
+  // looks), and keep what they do
+  const std::pair<const char*, const char*> MACHINES[] = {{"fabricator", "fabricator"}, {"breaker_panel", "rs"}, {"fuel_tank", "fuelTank"},
+    {"teleporter_pad", "teleporter"}, {"refinery", "furnace"}, {"life_support", "lifeSupport"}, {"suit_bench", "suitBench"}, {"med_bay", "medBay"},
+    {"nav_table", "navTable"}, {"status_lamp_green", nullptr}, {"status_lamp_amber", nullptr}, {"status_lamp_red", nullptr}};
+  for (auto& [k, flag] : MACHINES) {
+    const BlockId b = R.blockId(k);
+    if (!b) { check(false, std::string(k) + ": a block"); continue; }
+    const BlockDef& B = R.block(b);
+    std::string bad;
+    for (int f = 0; f < 6; f++) { auto it = tileName.find(B.faces[f]); const std::string n = it == tileName.end() ? "?" : it->second; if (n.rfind("sk_", 0) != 0) bad = n; }
+    if (B.props.contains("f6") && B.props["f6"].is_object())
+      for (auto& [fk, fv] : B.props["f6"].items()) if (fv.is_number()) { auto it = tileName.find(fv.get<int>()); const std::string n = it == tileName.end() ? "?" : it->second; if (n.rfind("sk_", 0) != 0) bad = n + " (" + fk + ")"; }
+    check(bad.empty(), std::string(k) + ": wears the kit's pictures" + (bad.empty() ? "" : " (not " + bad + ")"));
+    if (flag) check(B.has(flag), std::string(k) + ": still " + flag);
   }
 
   // the hull panel is not one picture repeated: it picks among its looks by where it stands (assets/pack_models.h)

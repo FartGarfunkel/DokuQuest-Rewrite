@@ -144,7 +144,37 @@ def paint_fittings():
     out['computer_side'] = P.panel(rng, layout='vent')
     mf = P.panel(rng, layout='big'); P.rect(mf, 3, 6, 28, 25, P.PAL['seam']); P.rect(mf, 4, 7, 27, 24, P.PAL['term_bg']); out['monitor_front'] = mf
     out['monitor_side'] = P.panel(rng, layout='big'); out['keyboard_top'] = P.keys(rng)
+    # the ship's machines restyled, and the exterior (Task 6)
+    for k in ('fab', 'breaker', 'tank', 'refinery', 'life', 'suit', 'med', 'nav'): out['sk_%s_front' % k] = P.machine_front(rng, k)
+    glow['sk_fab_front'] = P.GLOW['amber'] + P.GLOW['screen']; glow['sk_breaker_front'] = P.GLOW['leds']; glow['sk_tank_front'] = P.GLOW['amber'] + P.GLOW['amberscreen']
+    glow['sk_refinery_front'] = P.GLOW['amber']; glow['sk_life_front'] = P.GLOW['screen']; glow['sk_suit_front'] = P.GLOW['holo']
+    glow['sk_med_front'] = P.GLOW['leds'] + P.GLOW['screen'] + P.GLOW['azure']; glow['sk_nav_front'] = P.GLOW['screen']
+    out['sk_station_side'] = P.panel(rng, layout='plate'); out['sk_machine_top'] = P.panel(rng, layout='vent')
+    out['sk_chart_top'] = P.chart_top(rng); glow['sk_chart_top'] = P.GLOW['holo'] + P.GLOW['amber']
+    out['sk_pad_top'] = P.pad_top(rng); glow['sk_pad_top'] = P.GLOW['azure']
+    for c, core, rim in (('green', 'ok', 'ok'), ('amber', 'warn', 'warn'), ('red', 'bad', 'bad')):
+        out['sk_lamp_' + c] = P.lamp_lens(rng, P.PAL[core], P.shade(P.PAL[rim], 0.8)); glow['sk_lamp_' + c] = P.GLOW['leds']
+    out['sk_greeble_a'] = P.greeble(rng, 'a'); out['sk_greeble_b'] = P.greeble(rng, 'b')
+    out['sk_engine_glow'] = P.engine_glow(); glow['sk_engine_glow'] = P.GLOW['engine']
+    out['sk_nozzle_side'] = P.nozzle_side(rng)
     return out, items, glow
+
+# the ship's machines keep their keys, shapes and work; only their pictures change (Task 6). f6: six-way machines' faces
+RESTYLE = {
+    'fabricator': {'front': 'sk_fab_front', 'frontV': 'sk_fab_front', 'side': 'sk_station_side', 'top': 'sk_machine_top', 'back': 'sk_panel_pipes', 'backOn': 'sk_panel_pipes'},
+    'breaker_panel': {'front': 'sk_breaker_front', 'frontV': 'sk_breaker_front', 'side': 'sk_station_side', 'top': 'sk_machine_top', 'back': 'sk_panel_cables', 'backOn': 'sk_panel_cables'},
+    'fuel_tank': {'front': 'sk_tank_front', 'side': 'sk_tank_front', 'top': 'sk_machine_top', 'bottom': 'sk_machine_top'},
+    'teleporter_pad': {'top': 'sk_pad_top', 'side': 'sk_metal_dark', 'bottom': 'sk_metal_dark'},
+    'refinery': {'front': 'sk_refinery_front', 'side': 'sk_panel_pipes', 'top': 'sk_machine_top', 'bottom': 'sk_station_side'},
+    'life_support': {'front': 'sk_life_front', 'side': 'sk_station_side', 'top': 'sk_machine_top', 'bottom': 'sk_station_side'},
+    'suit_bench': {'front': 'sk_suit_front', 'side': 'sk_station_side', 'top': 'sk_machine_top', 'bottom': 'sk_station_side'},
+    'med_bay': {'front': 'sk_med_front', 'side': 'sk_station_side', 'top': 'sk_machine_top', 'bottom': 'sk_station_side'},
+    'nav_table': {'front': 'sk_nav_front', 'side': 'sk_station_side', 'top': 'sk_chart_top', 'bottom': 'sk_metal_dark'},
+    'status_lamp_green': 'sk_lamp_green', 'status_lamp_amber': 'sk_lamp_amber', 'status_lamp_red': 'sk_lamp_red',
+}
+
+def restyled():   # block -> its new pictures, for tools/port/space_faces.py
+    return dict(RESTYLE)
 
 ANIMS = {}   # picture -> its frames (the first is the picture itself)
 
@@ -248,6 +278,14 @@ def pieces():
     add('sk_power_board', 'Power Board', {'side': 'sk_hull_panel', 'top': 'sk_hull_panel', 'front': 'sk_power_front'}, 'console', {'light': 4, 'shipScreen': 'power'}, (['PGP', 'PWP'], {'P': Pn, 'G': 'glass_pane', 'W': 'copper_wire'}), glow=True, n=2)
     add('sk_holo_panel', 'Holo Panel', 'sk_trim_azure', 'console', dict(SCR, light=4, holo='panel'), (['DGD', 'PKP'], {'D': 'light_blue_dye', 'G': 'glass_pane', 'K': 'circuit_board', 'P': Pn}), n=2, model='sk_holo_panel')
     add('sk_star_table', 'Star Table', 'sk_trim_azure', 'console', dict(SCR, light=5, holo='globe'), (['DGD', 'KCK', 'PPP'], {'D': 'light_blue_dye', 'G': 'glass_pane', 'K': 'circuit_board', 'C': 'star_chart', 'P': Pn}), n=1, model='sk_star_table')
+    # Task 6: the exterior
+    EXT = dict(MODEL, sound='metal', hardness=4, hull=True)
+    add('sk_drive_nozzle', 'Drive Nozzle', 'sk_engine_glow', 'exterior', dict(EXT, light=10), (['PIP', 'I I', 'PIP'], {'P': Pn, 'I': 'iron_ingot'}), glow=True, n=1, model='sk_drive_nozzle')
+    add('sk_trim_jet', 'Trim Jet', 'sk_trim_azure', 'exterior', dict(EXT, light=3), (['IPI'], {'I': 'iron_ingot', 'P': Pn}), glow=True, n=2, model='sk_trim_jet')
+    add('sk_sensor_mast', 'Sensor Mast', 'sk_metal_light', 'exterior', dict(EXT), (['R', 'I', 'P'], {'R': 'redstone_torch', 'I': 'iron_ingot', 'P': Pn}), n=1, model='sk_sensor_mast')
+    add('sk_greeble_a', 'Hull Vent Panel', 'sk_greeble_a', 'hull', recipe=(['LL', 'LI'], {'L': 'sk_light_hull', 'I': 'iron_ingot'}), n=3)
+    add('sk_greeble_b', 'Hull Conduit Panel', 'sk_greeble_b', 'hull', recipe=(['LL', 'IL'], {'L': 'sk_light_hull', 'I': 'iron_ingot'}), n=3)
+    add('sk_landing_leg', 'Landing Leg', 'sk_metal_light', 'exterior', dict(EXT), (['IPI', ' I ', 'PPP'], {'I': 'iron_ingot', 'P': Pn}), n=1, model='sk_landing_leg')
     return D
 
 VARIANTS = {'sk_hull_panel': [['sk_hull_panel', 3], ['sk_hull_panel_b', 5], ['sk_hull_panel_c', 1], ['sk_hull_panel_d', 1]],
@@ -315,7 +353,10 @@ def main(d):
         manifest.append(dict(manifest_extra, **{'key': p['key'], 'group': p['group'], 'glow': p['glow'], 'model': p['model'], 'container': p['props'].get('container', 0),
                          'seat': p['props'].get('seat', 0), 'helm': bool(p['props'].get('helm')),
                          'seals': p['group'] in ('wall', 'hull', 'floor', 'glass', 'door'), 'turns': bool(p['props'].get('axisBlock'))}))
+    for key, tex in RESTYLE.items():   # (the machines' new pictures; space_faces sets their faces and six-way faces)
+        if key in bkeys: bkeys[key]['tex'] = tex
     (d / 'space').mkdir(exist_ok=True)
+
     (d / 'space' / 'ship_kit.json').write_text(json.dumps({'_comment': 'The ship block kit (tools/port/ship_kit.py): every piece and what it must have; tools/test_ship_kit.cpp checks it.', 'pieces': manifest}, indent=1))
     (d / 'space' / 'ship_glow.json').write_text(json.dumps({'_comment': 'Pictures whose pixels of these colours glow (within 24 of the colour), with how brightly (assets/tileset.cpp).',
                                                             'tiles': {k: [[h, a] for h, a in v] for k, v in glow.items()}}, indent=1))

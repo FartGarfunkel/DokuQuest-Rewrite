@@ -20561,6 +20561,242 @@
     "side": "sk_metal_light",
     "end": "sk_metal_light"
    }
+  ],
+  "sk_drive_nozzle": [
+   {
+    "b": [
+     1,
+     1,
+     0,
+     15,
+     15,
+     2
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   },
+   {
+    "b": [
+     2,
+     2,
+     2,
+     14,
+     14,
+     10
+    ],
+    "side": "sk_nozzle_side",
+    "end": "sk_nozzle_side"
+   },
+   {
+    "b": [
+     3,
+     3,
+     10,
+     13,
+     4,
+     11
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     3,
+     12,
+     10,
+     13,
+     13,
+     11
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     3,
+     4,
+     10,
+     4,
+     12,
+     11
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     12,
+     4,
+     10,
+     13,
+     12,
+     11
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     4,
+     4,
+     10,
+     12,
+     12,
+     10.5
+    ],
+    "side": "sk_engine_glow",
+    "end": "sk_engine_glow"
+   }
+  ],
+  "sk_trim_jet": [
+   {
+    "b": [
+     5,
+     5,
+     0,
+     11,
+     11,
+     4
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   },
+   {
+    "b": [
+     6,
+     6,
+     4,
+     10,
+     10,
+     6
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     6.5,
+     6.5,
+     6,
+     9.5,
+     9.5,
+     6.199999999999999
+    ],
+    "side": "sk_trim_azure",
+    "end": "sk_trim_azure"
+   }
+  ],
+  "sk_sensor_mast": [
+   {
+    "b": [
+     6,
+     0,
+     6,
+     10,
+     2,
+     10
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   },
+   {
+    "b": [
+     7.25,
+     2,
+     7.25,
+     8.75,
+     14,
+     8.75
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     4,
+     9,
+     8,
+     12,
+     12,
+     9
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     5,
+     10,
+     9,
+     11,
+     11,
+     10
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   },
+   {
+    "b": [
+     7,
+     14,
+     7,
+     9,
+     16,
+     9
+    ],
+    "side": "sk_nav_red",
+    "end": "sk_nav_red"
+   }
+  ],
+  "sk_landing_leg": [
+   {
+    "b": [
+     2,
+     0,
+     2,
+     14,
+     1,
+     14
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   },
+   {
+    "b": [
+     6.5,
+     1,
+     6.5,
+     9.5,
+     5,
+     9.5
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     6,
+     5,
+     6,
+     10,
+     16,
+     10
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     5.5,
+     7,
+     5.5,
+     10.5,
+     8,
+     10.5
+    ],
+    "side": "sk_crate_cap",
+    "end": "sk_crate_cap"
+   }
   ]
  }
 }

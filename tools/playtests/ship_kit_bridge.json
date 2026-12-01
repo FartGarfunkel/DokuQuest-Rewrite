@@ -1,5 +1,5 @@
 {
- "_comment": "The ship kit's bridge pieces (tools/port/ship_kit.py Task 5) in the kit room: three helm consoles at the strutted window with the captain's seat, the star table's orrery, two holo panels, a desk monitor and keyboard on crates, and the live status screen, power board and a wall terminal in the back wall. Shots are written where the game is started from.",
+ "_comment": "The ship kit's bridge pieces (tools/port/ship_kit.py Task 5) in the kit room: three helm consoles at the strutted window with the captain's seat, the star table's orrery, two holo panels, a desk monitor and keyboard on crates, and the live status screen, power board and a wall terminal in the back wall; the ship's machines restyled along the left wall, and the exterior (drive nozzles, a trim jet, hull vent and conduit panels, a sensor mast, landing legs). Shots are written where the game is started from.",
  "steps": [
   {
    "wait": 60,
@@ -564,6 +564,213 @@
    "meta": 0
   },
   {
+   "do": "setBlock",
+   "x": -4,
+   "y": 7,
+   "z": 2,
+   "rel": true,
+   "key": "fabricator",
+   "meta": 1
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 7,
+   "z": 3,
+   "rel": true,
+   "key": "refinery",
+   "meta": 1
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 7,
+   "z": 4,
+   "rel": true,
+   "key": "life_support",
+   "meta": 1
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 7,
+   "z": 5,
+   "rel": true,
+   "key": "suit_bench",
+   "meta": 1
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "med_bay",
+   "meta": 1
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 7,
+   "z": 7,
+   "rel": true,
+   "key": "fuel_tank",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 7,
+   "z": 8,
+   "rel": true,
+   "key": "breaker_panel",
+   "meta": 1
+  },
+  {
+   "do": "setBlock",
+   "x": -3,
+   "y": 7,
+   "z": 8,
+   "rel": true,
+   "key": "nav_table",
+   "meta": 2
+  },
+  {
+   "do": "setBlock",
+   "x": -2,
+   "y": 6,
+   "z": 4,
+   "rel": true,
+   "key": "teleporter_pad",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": -3,
+   "y": 9,
+   "z": 10,
+   "rel": true,
+   "key": "status_lamp_green",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": -1,
+   "y": 9,
+   "z": 10,
+   "rel": true,
+   "key": "status_lamp_amber",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 1,
+   "y": 9,
+   "z": 10,
+   "rel": true,
+   "key": "status_lamp_red",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": -6,
+   "y": 8,
+   "z": 5,
+   "rel": true,
+   "key": "sk_drive_nozzle",
+   "meta": 1
+  },
+  {
+   "do": "setBlock",
+   "x": -6,
+   "y": 8,
+   "z": 7,
+   "rel": true,
+   "key": "sk_drive_nozzle",
+   "meta": 1
+  },
+  {
+   "do": "setBlock",
+   "x": -6,
+   "y": 10,
+   "z": 6,
+   "rel": true,
+   "key": "sk_trim_jet",
+   "meta": 1
+  },
+  {
+   "do": "setBlock",
+   "x": -5,
+   "y": 10,
+   "z": 3,
+   "rel": true,
+   "key": "sk_greeble_a",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": -5,
+   "y": 10,
+   "z": 9,
+   "rel": true,
+   "key": "sk_greeble_b",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": -5,
+   "y": 7,
+   "z": 4,
+   "rel": true,
+   "key": "sk_greeble_b",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 0,
+   "y": 12,
+   "z": 3,
+   "rel": true,
+   "key": "sk_sensor_mast",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": -3,
+   "y": 5,
+   "z": 3,
+   "rel": true,
+   "key": "sk_landing_leg",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 3,
+   "y": 5,
+   "z": 3,
+   "rel": true,
+   "key": "sk_landing_leg",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": -3,
+   "y": 5,
+   "z": 9,
+   "rel": true,
+   "key": "sk_landing_leg",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 3,
+   "y": 5,
+   "z": 9,
+   "rel": true,
+   "key": "sk_landing_leg",
+   "meta": 0
+  },
+  {
    "wait": 30,
    "do": "tp",
    "x": -2,
@@ -639,6 +846,58 @@
    "wait": 120,
    "do": "shot",
    "path": "bridge_helm_night.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "do": "tp",
+   "x": 2,
+   "y": 7,
+   "z": 5,
+   "rel": true
+  },
+  {
+   "wait": 40,
+   "do": "lookAt",
+   "x": -4,
+   "y": 7.5,
+   "z": 5,
+   "rel": true
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "bridge_engineering.png"
+  },
+  {
+   "do": "tp",
+   "x": -13,
+   "y": 9,
+   "z": 6,
+   "rel": true
+  },
+  {
+   "wait": 3,
+   "do": "tp",
+   "x": -13,
+   "y": 9,
+   "z": 6,
+   "rel": true
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "x": -5,
+   "y": 8,
+   "z": 6,
+   "rel": true
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "bridge_outside.png"
   },
   {
    "do": "quit"

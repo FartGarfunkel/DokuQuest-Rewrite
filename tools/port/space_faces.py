@@ -24,7 +24,7 @@ def kit():   # the ship block kit (tools/port/ship_kit.py): its pictures and its
     import importlib.util
     sp = importlib.util.spec_from_file_location('ship_kit', pathlib.Path(__file__).with_name('ship_kit.py'))
     m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
-    return m.pictures(), m.blocks(), m.item_pictures(), m.uppers()
+    return m.pictures(), m.blocks() + list(m.restyled()), m.item_pictures(), m.uppers()
 
 def main(d):
     d = pathlib.Path(d)
@@ -60,6 +60,8 @@ def main(d):
             f = [side, side, top, bottom, front, side]
         faces[b['id']] = f
         if key in KIT_UPPERS: b['upperTile'] = names[KIT_UPPERS[key]]   # (a door's upper half)
+        if isinstance(t, dict) and isinstance(b.get('f6'), dict) and 'frontV' in t:   # (a six-way machine restyled by the kit)
+            b['f6'] = {k: names[t[k]] for k in ('front', 'frontV', 'back', 'backOn', 'side', 'top') if k in t}
     (d / 'tiles.json').write_text(json.dumps(tj, separators=(',', ':'), ensure_ascii=False))
     (d / 'packmap.json').write_text(json.dumps(pm, separators=(',', ':'), ensure_ascii=False))
     (d / 'blocks.json').write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))

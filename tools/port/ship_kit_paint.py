@@ -41,6 +41,8 @@ GLOW = {
     # a screen's whole face shines with its own light, its dark background too (so it reads in a dark room)
     'screen': [('06140B', 255), ('0B2414', 255), ('39FF6A', 255), ('1E8A3A', 255), ('2FA8FF', 255), ('1A8CFF', 255)],
     'amberscreen': [('1A0F00', 255), ('2A1800', 255), ('FFB000', 255), ('8A5A00', 255)],
+    'holo': [('4FC3FF', 255), ('BFEAFF', 255), ('0B2A44', 140), ('1E5A80', 200)],
+    'engine': [('FFF1D6', 255), ('FFB45C', 255), ('FF6A0A', 255)],
 }
 
 def px(im, x, y, c, a=255):
@@ -473,3 +475,113 @@ def keys(rng):
 
 def monitor_case(rng):
     return brushed(rng, hx('5E6B52'), 5)
+
+
+# ---- the ship's machines restyled, and the exterior (Task 6) ----
+
+def machine_front(rng, kind):
+    """A machine's face on a hull panel: 'fab' a print bay glowing amber under a small screen, 'breaker' two rows of
+    switches with their lights, 'tank' a fuel tank's band and gauge, 'refinery' a port with the fire behind it and a pipe,
+    'life' a fan grille and an O2 readout, 'suit' a suit's outline on a blue screen, 'med' a green cross over a scanner,
+    'nav' a chart screen."""
+    im = panel(rng, layout='big')
+    if kind == 'fab':
+        screen(im, 6, 3, 25, 8, ['FAB OK'])
+        rect(im, 4, 13, 27, 28, PAL['seam']); rect(im, 5, 14, 26, 27, hx('1A0F00'))
+        for y in range(22, 27): rect(im, 7, y, 24, y, ACCENT['amber']['core'] if y % 2 else ACCENT['amber']['glow'])
+        rect(im, 12, 17, 19, 21, PAL['panel_hi'])
+    elif kind == 'breaker':
+        rect(im, 3, 3, 28, 28, PAL['seam']); rect(im, 4, 4, 27, 27, PAL['deep'])
+        for r, y in enumerate((7, 18)):
+            for x in range(6, 26, 5):
+                rect(im, x, y, x + 2, y + 6, PAL['light_lo']); rect(im, x, y + (0 if (x + r) % 3 else 3), x + 2, y + 3 + (0 if (x + r) % 3 else 3), PAL['light_hi'])
+                px(im, x + 1, y - 2, PAL['ok'] if (x + r) % 3 else PAL['warn'])
+    elif kind == 'tank':
+        im = brushed(rng, hx('2B3036'), 5)
+        for x in range(S): px(im, x, 0, PAL['seam']); px(im, x, 31, PAL['seam'])
+        for x in range(0, S, 8): rect(im, x, 0, x, 31, PAL['deep'])
+        hazard(im, 4, 8)
+        rect(im, 10, 15, 21, 26, PAL['seam']); rect(im, 11, 16, 20, 25, hx('1A0F00'))
+        for y in range(19, 25): rect(im, 12, y, 19, y, ACCENT['amber']['core'])
+        text(im, 12, 16, 'F', hx('FFB000'))
+    elif kind == 'refinery':
+        rect(im, 6, 12, 25, 27, PAL['seam'])
+        for y in range(13, 27):
+            for x in range(7, 25): px(im, x, y, ACCENT['amber']['core'] if (x * 7 + y * 3) % 5 else ACCENT['amber']['glow'])
+        for x in range(7, 25, 3): rect(im, x, 13, x, 26, PAL['seam'])
+        rect(im, 2, 3, 29, 6, PAL['panel_hi']); rect(im, 2, 4, 29, 4, PAL['bevel'])
+    elif kind == 'life':
+        for y in range(S):
+            for x in range(S):
+                r = ((x - 15.5) ** 2 + (y - 18) ** 2) ** 0.5
+                if r < 10: px(im, x, y, PAL['seam'] if int(r) % 3 == 0 or (x + y) % 6 == 0 else PAL['deep'])
+                elif r < 11.5: px(im, x, y, PAL['bevel'])
+        screen(im, 8, 2, 23, 6, ['O2 21'])
+    elif kind == 'suit':
+        rect(im, 4, 3, 27, 28, PAL['seam']); rect(im, 5, 4, 26, 27, hx('0B2A44'))
+        for (x0, y0, x1, y1) in ((13, 6, 18, 10), (11, 11, 20, 19), (11, 20, 14, 26), (17, 20, 20, 26), (8, 11, 10, 18), (21, 11, 23, 18)):
+            for x in range(x0, x1 + 1): px(im, x, y0, hx('4FC3FF')); px(im, x, y1, hx('4FC3FF'))
+            for y in range(y0, y1 + 1): px(im, x0, y, hx('4FC3FF')); px(im, x1, y, hx('4FC3FF'))
+    elif kind == 'med':
+        rect(im, 4, 3, 27, 20, PAL['seam']); rect(im, 5, 4, 26, 19, PAL['term_bg'])
+        rect(im, 13, 6, 18, 17, PAL['ok']); rect(im, 9, 9, 22, 14, PAL['ok'])
+        for x in range(5, 27): px(im, x, 24, ACCENT['azure']['glow']); px(im, x, 25, ACCENT['azure']['core'])
+    elif kind == 'nav':
+        screen(im, 3, 3, 28, 25, ['NAV', 'COURSE', '--'])
+    return im
+
+def chart_top(rng):
+    im = Image.new('RGBA', (S, S), tuple(hx('0B2A44')) + (255,))
+    for i in range(0, S, 6): rect(im, i, 0, i, S - 1, hx('1E5A80')); rect(im, 0, i, S - 1, i, hx('1E5A80'))
+    for a in range(0, 360, 6):
+        import math
+        for r in (5, 10, 14): px(im, int(15.5 + r * math.cos(math.radians(a))), int(15.5 + r * math.sin(math.radians(a))), hx('4FC3FF'))
+    rect(im, 15, 15, 16, 16, ACCENT['amber']['glow'])
+    for (x, y) in ((20, 13), (8, 22), (27, 18)): rect(im, x, y, x + 1, y + 1, hx('BFEAFF'))
+    for i in range(S): px(im, i, 0, PAL['panel']); px(im, 0, i, PAL['panel']); px(im, i, S - 1, PAL['panel']); px(im, S - 1, i, PAL['panel'])
+    return im
+
+def pad_top(rng):
+    im = brushed(rng, PAL['panel'], 3)
+    for y in range(S):
+        for x in range(S):
+            r = ((x - 15.5) ** 2 + (y - 15.5) ** 2) ** 0.5
+            if 9 <= r < 11: px(im, x, y, ACCENT['azure']['core'])
+            elif 11 <= r < 12: px(im, x, y, ACCENT['azure']['glow'])
+            elif r < 7: px(im, x, y, PAL['deep'] if (x + y) % 4 else PAL['panel_hi'])
+            elif x + y < 7 or (31 - x) + (31 - y) < 7 or (31 - x) + y < 7 or x + (31 - y) < 7: px(im, x, y, PAL['hazard'] if (x + y) // 2 % 2 else PAL['hazard_black'])
+    return im
+
+def lamp_lens(rng, core, rim):
+    im = panel(rng, layout='big')
+    for y in range(S):
+        for x in range(S):
+            r = ((x - 15.5) ** 2 + (y - 15.5) ** 2) ** 0.5
+            if r < 7: px(im, x, y, core if r < 4.5 else rim)
+            elif r < 8.5: px(im, x, y, PAL['seam'])
+    return im
+
+def greeble(rng, kind):
+    im = panel(rng, layout='big', light=True)
+    if kind == 'a':
+        rect(im, 4, 13, 27, 26, PAL['light_seam'])
+        for y in range(14, 26, 2): rect(im, 5, y, 26, y, PAL['light_lo'])
+        for (x, y) in ((6, 4), (25, 4)): rect(im, x, y, x + 1, y + 1, PAL['light_seam'])
+    else:
+        rect(im, 0, 5, 31, 9, PAL['light_lo']); rect(im, 0, 6, 31, 6, PAL['light_hi']); rect(im, 0, 9, 31, 9, PAL['light_seam'])
+        rect(im, 6, 16, 25, 27, PAL['light_seam']); hazard(im, 18, 25)
+    return im
+
+def engine_glow():
+    im = Image.new('RGBA', (S, S))
+    for y in range(S):
+        for x in range(S):
+            r = ((x - 15.5) ** 2 + (y - 15.5) ** 2) ** 0.5
+            px(im, x, y, hx('FFF1D6') if r < 6 else hx('FFB45C') if r < 11 else hx('FF6A0A'))
+    return im
+
+def nozzle_side(rng):
+    im = brushed(rng, hx('2B3036'), 5)
+    for y in range(0, S, 5): rect(im, 0, y, S - 1, y, PAL['seam'])
+    for y in range(2, S, 5): rect(im, 0, y, S - 1, y, PAL['panel_hi'])
+    return im

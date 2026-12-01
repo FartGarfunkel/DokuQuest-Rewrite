@@ -98,6 +98,15 @@ def models():
     # the star table: a pedestal, a round-ish top with an azure ring, the projector (the system's globe turns above it)
     M['sk_star_table'] = [box(3, 0, 3, 13, 6, 13, DARK), box(1, 6, 1, 15, 8, 15, DARK), box(2, 8, 2, 14, 8.3, 14, 'sk_trim_azure'),
                           box(6, 8, 6, 10, 9, 10, LIGHT)]
+    # the exterior (Task 6), mounted on the hull behind them (+z)
+    M['sk_drive_nozzle'] = [box(1, 1, 14, 15, 15, 16, DARK), box(2, 2, 6, 14, 14, 14, 'sk_nozzle_side'), box(3, 3, 5, 13, 4, 6, LIGHT),
+                            box(3, 12, 5, 13, 13, 6, LIGHT), box(3, 4, 5, 4, 12, 6, LIGHT), box(12, 4, 5, 13, 12, 6, LIGHT),
+                            box(4, 4, 5.5, 12, 12, 6, 'sk_engine_glow')]
+    M['sk_trim_jet'] = [box(5, 5, 12, 11, 11, 16, DARK), box(6, 6, 10, 10, 10, 12, LIGHT), box(6.5, 6.5, 9.8, 9.5, 9.5, 10, 'sk_trim_azure')]
+    M['sk_sensor_mast'] = [box(6, 0, 6, 10, 2, 10, DARK), box(7.25, 2, 7.25, 8.75, 14, 8.75, LIGHT), box(4, 9, 7, 12, 12, 8, LIGHT),
+                           box(5, 10, 6, 11, 11, 7, DARK), box(7, 14, 7, 9, 16, 9, 'sk_nav_red')]
+    M['sk_landing_leg'] = [box(2, 0, 2, 14, 1, 14, DARK), box(6.5, 1, 6.5, 9.5, 5, 9.5, 'sk_metal_light'), box(6, 5, 6, 10, 16, 10, LIGHT),
+                           box(5.5, 7, 5.5, 10.5, 8, 10.5, 'sk_crate_cap')]
     for boxes in M.values():   # back to -z, as the furniture's models are
         for b in boxes: z0, z1 = b['b'][2], b['b'][5]; b['b'][2], b['b'][5] = 16 - z1, 16 - z0
     return M
