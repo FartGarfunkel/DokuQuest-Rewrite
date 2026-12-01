@@ -524,7 +524,7 @@ void runStep(App& a, const json& st) {
       bool ok = w.empty() ? p->cursor.empty() : p->cursor.id == w;
       result(ok, "cursor " + (w.empty() ? std::string("empty") : w) + " (got " + (p->cursor.empty() ? std::string("empty") : p->cursor.id + " x" + std::to_string(p->cursor.n)) + ")");
     }
-    if (st.contains("count") && p) {
+    if (st.contains("count") && st["count"].is_string() && p) {   // (count{item}: how many in the bags; a number is the entity check's)
       std::string id = st["count"]; int n = 0;
       for (auto& x : p->inv) if (x.id == id) n += x.n;
       int want = st.value("n", 1);

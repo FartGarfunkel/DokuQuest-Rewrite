@@ -21,6 +21,7 @@ struct BodyCard {
   vec3 haze{0}, night{0}, dust{0.5f};
   float tripSeconds = 30; int tripOut = 5, tripBack = 5;   // from home orbit
   json land;                                   // the generator's (gen/planet_gen.cpp)
+  json life;                                   // its creatures (sim/space_life.cpp)
 };
 
 const std::vector<BodyCard>& bodyCards();

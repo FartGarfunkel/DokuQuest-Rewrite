@@ -1,0 +1,94 @@
+// sim/space_life.cpp — the other worlds' creatures (data/space/bodies.json "life"; their kinds: tools/port/space_creatures.py):
+// round each player on another world, now and then a few of that world's creatures turn up out of sight (20 to 44 blocks
+// off): on the open surface or down in its caves, some only by day or only by night, at most ten round a player. Ones
+// that end up far from everyone (past 96 blocks) are taken away again. The home world's creatures never come here.
+#include "sim/level.h"
+#include "sim/creature.h"
+#include "sim/player.h"
+#include "gen/space_bodies.h"
+#include "core/registry.h"
+#include "world/world.h"
+#include "world/dims.h"
+#include "world/land.h"
+#include "common/noise.h"
+
+namespace dq {
+
+void registerSpaceLife();
+
+namespace {
+
+struct SpaceLife : LevelSystem {
+  const char* name() const override { return "spaceLife"; }
+  double acc = 0;
+  u32 beat = 0;
+  void update(Level& lv, double dt) {
+    if (lv.isRemote() || (acc += dt) < 1.0) return;
+    acc = 0; beat++;
+    for (const BodyCard& body : bodyCards()) {
+      if (!body.land.is_object()) continue;
+      const json& life = body.life;
+      std::vector<Player*> here;
+      for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == body.realm && !static_cast<Player*>(e.get())->dead) here.push_back(static_cast<Player*>(e.get()));
+      // the far ones away
+      for (auto& e : lv.entities()) {
+        if (!e || e->removed || e->realm != body.realm || e->isPlayer()) continue;
+        auto* c = dynamic_cast<Creature*>(e.get()); if (!c || c->tamed) continue;
+        bool near = false; for (Player* p : here) near |= glm::distance(p->pos, c->pos) < 96;
+        if (!near) c->removed = true;
+      }
+      if (here.empty() || !life.is_array() || life.empty()) continue;
+      World& w = lv.world(body.realm);
+      const float t = (float)std::fmod(((double)lv.info.day * DAY_LEN + lv.info.time) / ((double)DAY_LEN * std::max(0.05f, body.dayDays)), 1.0);
+      const bool day = std::sin(t * TAU) > -0.05f;
+      for (Player* p : here) {
+        int nearby = 0;
+        for (auto& e : lv.entities()) if (e && !e->removed && e->realm == body.realm && !e->isPlayer() && dynamic_cast<Creature*>(e.get()) && glm::distance(e->pos, p->pos) < 64) nearby++;
+        if (nearby >= 10) continue;
+        Mulberry32 rnd(hash32((i32)lv.info.seed, (i32)beat, (i32)p->id, body.realm));
+        if (rnd() > 0.35) continue;   // (about one try in three a second)
+        // which kind: by weight, among those for this time of day
+        double total = 0;
+        for (const json& l : life) { if ((l.value("day", false) && !day) || (l.value("night", false) && day)) continue; total += l.value("weight", 1.0); }
+        if (total <= 0) continue;
+        double pick = rnd() * total; const json* L = nullptr;
+        for (const json& l : life) { if ((l.value("day", false) && !day) || (l.value("night", false) && day)) continue; pick -= l.value("weight", 1.0); if (pick <= 0) { L = &l; break; } }
+        if (!L) continue;
+        const std::string type = L->value("type", std::string());
+        if (!reg().mobs.is_object() || !reg().mobs.contains(type)) continue;
+        // where: 20 to 44 blocks off; the surface's top, or a hollow in the rock under it
+        const float ang = (float)(rnd() * TAU), dist = 20 + (float)rnd() * 24;
+        const int x = ifloor(p->pos.x + std::cos(ang) * dist), z = ifloor(p->pos.z + std::sin(ang) * dist);
+        if (!w.isLoaded(x, dimBase(DIM_OVERWORLD) + 64, z)) continue;
+        const int base = dimBase(DIM_OVERWORLD);
+        const Registry& R = reg();
+        int top = -1;
+        for (int y = base + 250; y > base + 4; y--) if (R.tSolid[w.getBlock(x, y, z)] || landInside(w.getDens(x, y, z))) { top = y; break; }
+        if (top < 0) continue;
+        int at = -1;
+        if (L->value("where", std::string("surface")) == "cave") {
+          for (int k = 0; k < 12 && at < 0; k++) {
+            const int y = base + 8 + (int)(rnd() * std::max(1, top - base - 20));
+            const bool floor = R.tSolid[w.getBlock(x, y - 1, z)] || landInside(w.getDens(x, y - 1, z));
+            const bool room = !R.tSolid[w.getBlock(x, y, z)] && !R.tSolid[w.getBlock(x, y + 1, z)] && !R.tLiquid[w.getBlock(x, y, z)] && !landInside(w.getDens(x, y, z));
+            if (floor && room && (w.getLight(x, y, z) >> 4) < 4) at = y;
+          }
+        } else if (!R.tLiquid[w.getBlock(x, top + 1, z)] && !R.tLiquid[w.getBlock(x, top, z)]) at = top + 1;
+        if (at < 0) continue;
+        const json g = L->value("group", json::array({1, 1}));
+        const int lo = g.is_array() && g.size() == 2 ? g[0].get<int>() : 1, hi = g.is_array() && g.size() == 2 ? g[1].get<int>() : 1;
+        const int n = lo + (int)(rnd() * (hi - lo + 1));
+        for (int i = 0; i < n; i++) spawnCreature(lv, body.realm, type, vec3(x + 0.5f + (i % 2) * 0.8f, (float)at, z + 0.5f + (i / 2) * 0.8f));
+      }
+    }
+  }
+  void tick(Level& lv, double dt) override { update(lv, dt); }
+};
+
+}  // namespace
+
+void registerSpaceLife() {
+  registerLevelSystem([](Level&) -> std::shared_ptr<LevelSystem> { return std::make_shared<SpaceLife>(); });
+}
+
+} // namespace dq

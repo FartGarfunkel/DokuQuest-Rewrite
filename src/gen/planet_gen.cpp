@@ -34,6 +34,7 @@ const std::vector<BodyCard>& bodyCards() {
         c.haze = v3(s.value("haze", json()), vec3(0)); c.night = v3(s.value("night", json()), vec3(0)); c.dust = v3(s.value("dust", json()), vec3(0.5f)); }
       if (b.contains("trip")) { c.tripSeconds = b["trip"].value("seconds", 30.f); c.tripOut = b["trip"].value("out", 5); c.tripBack = b["trip"].value("back", 5); }
       c.land = b.value("land", json::object());
+      c.life = b.value("life", json::array());
       v.push_back(std::move(c));
     }
     std::sort(v.begin(), v.end(), [](const BodyCard& a, const BodyCard& b) { return a.realm < b.realm; });

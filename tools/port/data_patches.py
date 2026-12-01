@@ -546,3 +546,6 @@ _s29 = _u.spec_from_file_location('space_planets', pathlib.Path(__file__).with_n
 
 # ---- space, stage 4: the other worlds' pictures (tools/port/space_tiles.py; painted, our own) ----
 _s30 = _u.spec_from_file_location('space_tiles', pathlib.Path(__file__).with_name('space_tiles.py')); _m30 = _u.module_from_spec(_s30); _s30.loader.exec_module(_m30); _m30.main(d)
+
+# ---- space, stage 4: the other worlds' creatures (tools/port/space_creatures.py) ----
+_s31 = _u.spec_from_file_location('space_creatures', pathlib.Path(__file__).with_name('space_creatures.py')); _m31 = _u.module_from_spec(_s31); _s31.loader.exec_module(_m31); _m31.main(d)
