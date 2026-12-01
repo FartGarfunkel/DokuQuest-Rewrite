@@ -196,6 +196,9 @@ namespace dq {
 
 // ---- weather on other worlds: storms by the world's own clock (the same on every game in it) ----
 int bodyStormKind(const BodyCard& b) {
+  if (b.storms == "lightning") return 3;   // a giant's storms: lightning in a sky dark with cloud
+  if (b.storms == "dust") return 1;
+  if (b.storms == "snow") return 2;
   if (b.skyKind != "thin" || b.air == "breathable" && b.tempDay > 0) return 0;   // (airless worlds have no weather; garden worlds the home world's calm)
   if (b.tempDay < 0) return 2;                                                   // frozen: blizzards
   if (b.land.is_object() && (b.land.contains("canyons") || b.land.contains("caps"))) return 1;   // dry and windswept: dust storms
@@ -208,7 +211,7 @@ float bodyStorm(const BodyCard& b, i32 seed, i64 day, double time, int& kind) {
   const double period = 600, into = std::fmod(t, period);
   const i64 n = (i64)std::floor(t / period);
   const u32 h = hash32(seed, b.realm, (int)n, 0x570A3);
-  if (h % 100 >= 33) return 0;
+  if (h % 100 >= (kind == 3 ? 70u : 33u)) return 0;   // (a giant storms most of the time)
   const double len = 200 + (h >> 8) % 200;       // 200 to 400 seconds of it
   if (into > len) return 0;
   const double ramp = std::min({into / 60.0, (len - into) / 60.0, 1.0});

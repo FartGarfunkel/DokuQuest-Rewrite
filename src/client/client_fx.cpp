@@ -165,11 +165,11 @@ public:
       int sk = 0; const float storm = bodyStorm(*body, s.level->info.seed, s.level->info.day, s.level->info.time, sk);
       const float out = std::clamp((sc.skyAtHead - 3) / 9.f, 0.f, 1.f);
       if (storm > 0.01f && out > 0.05f) {
-        if (sk == 1) sc.sandK = storm * out; else sc.snowK = storm * out;
+        if (sk == 1 || sk == 3) sc.sandK = storm * out; else sc.snowK = storm * out;   // (a giant's gale howls as a dust storm does)
         static double blowT = 0;
         if ((blowT -= dt) <= 0) {
           blowT = 0.08;
-          const std::string blk = sk == 2 ? "snow_block" : body->land.is_object() && body->land.contains("surface") && body->land["surface"].is_array() && !body->land["surface"].empty()
+          const std::string blk = sk == 2 ? "snow_block" : sk == 3 ? "cloud_deck" : body->land.is_object() && body->land.contains("surface") && body->land["surface"].is_array() && !body->land["surface"].empty()
                                                            && body->land["surface"][0].is_array() ? body->land["surface"][0][0].get<std::string>() : "sand";
           const int n = (int)std::ceil(storm * out * 5);
           for (int k = 0; k < n; k++) {

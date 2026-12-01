@@ -9,7 +9,7 @@ namespace dq {
 
 namespace {
 
-struct PlanetDef { std::string key; float a = 1, incl = 0, size = 2, bright = 1; vec3 col{1}; };
+struct PlanetDef { std::string key; float a = 1, incl = 0, size = 2, bright = 1; vec3 col{1}; int slot = 0; };   // slot: its start in the sky (its place in the list it was first in)
 struct SystemDef {
   float yearDays = 28, tilt = 20, latitude = 32, equinoxDay = 3.5f;
   float moonSynodic = 8, moonIncl = 30, moonNodeDays = 150, moonSize = 14;
@@ -31,7 +31,7 @@ const SystemDef& sys() {
     }
     if (j.contains("planets") && j["planets"].is_array()) for (const json& p : j["planets"]) if (p.is_object()) {
       PlanetDef d; d.key = p.value("key", std::string()); d.a = p.value("a", 1.f); d.incl = p.value("inclination", 0.f);
-      d.size = p.value("size", 2.f); d.bright = p.value("bright", 1.f);
+      d.size = p.value("size", 2.f); d.bright = p.value("bright", 1.f); d.slot = p.value("slot", (int)s.planets.size());
       if (p.contains("col") && p["col"].is_array() && p["col"].size() == 3) d.col = vec3(p["col"][0].get<float>(), p["col"][1].get<float>(), p["col"][2].get<float>());
       s.planets.push_back(d);
     }
@@ -104,8 +104,8 @@ HomeEphemeris homeEphemeris(const LevelInfo& info, double ahead) {
   for (size_t i = 0; i < S.planets.size(); i++) {
     const PlanetDef& P = S.planets[i];
     const double period = year * std::pow((double)std::max(0.05f, P.a), 1.5);
-    const double ang = startAngle(info, 100 + (int)i) + 2 * 3.14159265358979323846 * T / period;
-    const double inc = P.incl * DEG * std::sin(ang - startAngle(info, 200 + (int)i));
+    const double ang = startAngle(info, 100 + P.slot) + 2 * 3.14159265358979323846 * T / period;
+    const double inc = P.incl * DEG * std::sin(ang - startAngle(info, 200 + P.slot));
     E.planets.push_back((double)P.a * dvec3(std::cos(inc) * std::cos(ang), std::cos(inc) * std::sin(ang), std::sin(inc)));
     E.planetKeys.push_back(P.key);
   }

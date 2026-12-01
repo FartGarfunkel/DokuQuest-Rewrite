@@ -34,6 +34,10 @@ bool buildLowPolyItem(const std::string& key, const TileSet& ts, VoxelModel& out
 // built from their shapes alone, in either look
 bool spaceItemKey(const std::string& key);
 bool buildSpaceItem(const std::string& key, const TileSet& ts, VoxelModel& out);
+// the other worlds' materials (assets/item_lowpoly_materials.cpp): "spaceModel" ingot, gem, shard, lump, cell, flask...,
+// built on the item's own picture and painted from it
+bool materialShapeKind(const std::string& kind);
+bool buildMaterialItem(const std::string& key, const std::string& kind, const TileSet& ts, VoxelModel& out);
 // the look item models are built in now (charLook(), or the one a worker was asked to build in)
 int itemModelLook();
 void setItemModelLookOverride(int look);   // this thread only; -1 = charLook()

@@ -63,7 +63,7 @@ public:
     ui::bookPagesBegin(a, "##nav");
     ui::bookPageTitle(a, "Navigation");
     const auto D = navDestinations(lv);
-    ImGui::TextDisabled("In orbit over %s  \xC2\xB7  fuel %d/%d", shipOrbitName(lv).c_str(), shipFuel(lv), SHIP_FUEL_MAX);
+    ImGui::TextDisabled("In orbit over %s  \xC2\xB7  fuel %d/%d", shipOrbitName(lv).c_str(), shipFuel(lv), shipFuelCap(lv));
     if (shipInTransit(lv)) ImGui::TextColored(ImVec4(0.5f, 0.85f, 1, 1), "Under way: %d seconds to go", (int)std::ceil(shipTransitLeft(lv)));
     ImGui::Dummy(ImVec2(1, 6 * z));
     // up and down choose; A (or the button) sets off
@@ -149,7 +149,7 @@ public:
         ImGui::Text("The trip: about %d seconds", (int)std::lround(d.seconds + 3));
         if (d.jump) ImGui::Text("Fuel: %d for the jump, %d to jump back", d.cost, d.costBack);
         else ImGui::Text("Fuel: %d there%s", d.crawl ? 0 : d.cost, d.key == "home" ? "" : (", " + std::to_string(d.costBack) + (d.star.empty() ? " back home" : " back to the star")).c_str());
-        ImGui::Text("The tank after: %d/%d", d.crawl ? shipFuel(lv) : shipFuel(lv) - d.cost, SHIP_FUEL_MAX);
+        ImGui::Text("The tank after: %d/%d", d.crawl ? shipFuel(lv) : shipFuel(lv) - d.cost, shipFuelCap(lv));
       }
       if (!d.why.empty()) ImGui::TextColored(d.can ? ImVec4(0.95f, 0.8f, 0.4f, 1) : ImVec4(0.95f, 0.45f, 0.35f, 1), "%s", d.why.c_str());
       ImGui::Dummy(ImVec2(1, 8 * z));

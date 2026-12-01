@@ -456,7 +456,7 @@
   },
   {
    "do": "skyFind",
-   "key": "vesper",
+   "key": "moon",
    "bodyMin": 0.3,
    "sunMin": 0.2
   },
@@ -471,7 +471,7 @@
    "wait": 5,
    "do": "lookSky",
    "what": "body",
-   "key": "vesper",
+   "key": "moon",
    "dy": 2
   },
   {

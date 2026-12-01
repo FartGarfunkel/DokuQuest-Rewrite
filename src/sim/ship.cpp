@@ -85,6 +85,10 @@ int shipLevel(Level& lv) { return shipRec(lv).value("level", 0); }   // repairs 
 // a repair's burnt-out panel aboard this world's ship (band-local; none: far off, never matched)
 ivec3 spotOf(Level& lv, const Repair& r) { const auto& F = layout(lv).faults; auto it = F.find(r.key); return it == F.end() ? ivec3(0, -1000, 0) : it->second; }
 const Repair* nextRepair(Level& lv) { const auto& R = repairs(); const int l = shipLevel(lv); return l < (int)R.size() ? &R[l] : nullptr; }
+int repairNo(const char* key) { for (const Repair& r : repairs()) if (r.key == key) return r.n; return 99; }
+// what the tank holds now: the reserve bay alone till the fuel tank is mended (the trips to the Moon and to Rust and back
+// fit in it; the giant and its moon need the whole tank)
+int fuelCap(Level& lv) { return shipLevel(lv) >= repairNo("tank") ? SHIP_FUEL_MAX : SHIP_FUEL_RESERVE; }
 
 // where the ship is: in orbit over the home world ("home") or one of the others; under way between them
 std::string orbitKey(Level& lv) { return shipRec(lv).value("orbit", std::string("home")); }
@@ -238,9 +242,8 @@ void writeStatus(Level& lv) {
     if (lvl >= 1) l1 = "POWER: FULL";
     if (const Repair* r = nextRepair(lv)) { l2 = "NEXT: " + r->name; l3 = "REPAIRS: " + std::to_string(lvl) + "/" + std::to_string(repairs().size()); }
     else { l2 = "ALL SYSTEMS"; l3 = "READY"; }
-    const std::string fuelLine = "FUEL: " + std::to_string(shipFuel(lv)) + "/" + std::to_string(SHIP_FUEL_MAX);
-    if (lvl >= 6) l3 = fuelLine;
-    if (lvl >= 7) {   // (the next repair, the fuel, and where the ship is)
+    const std::string fuelLine = "FUEL: " + std::to_string(shipFuel(lv)) + "/" + std::to_string(fuelCap(lv));
+    if (lvl >= repairNo("cargo")) {   // (it cruises: the next repair, the fuel, and where the ship is)
       std::string o = underWay(lv) ? "UNDER WAY" : "ORBIT: " + (bodyCard(orbitKey(lv)) ? bodyCard(orbitKey(lv))->shortName : std::string("HOME"));
       for (char& ch : o) ch = (char)std::toupper((unsigned char)ch);
       l1 = l2; l2 = fuelLine; l3 = o.substr(0, 16);
@@ -280,8 +283,8 @@ void finishRepair(Level& lv, Player& p, const Repair& r) {
   }
 }
 
-// using a burnt-out panel: the next repair if it's this one and you have what it takes
-void fitRepair(Level& lv, Player& p, ivec3 hit) {
+// the repair whose burnt-out panel this is (null: none)
+const Repair* repairAt(Level& lv, ivec3 hit) {
   const int b = dimBase(DIM_OVERWORLD);
   const Repair* r = nullptr;
   for (const Repair& x : repairs()) if (spotOf(lv, x) + ivec3(0, b, 0) == hit) r = &x;
@@ -289,6 +292,13 @@ void fitRepair(Level& lv, Player& p, ivec3 hit) {
     float bd = 1.5f;
     for (const Repair& x : repairs()) { const float d = glm::distance(vec3(spotOf(lv, x) + ivec3(0, b, 0)), vec3(hit)); if (d <= bd) { bd = d; r = &x; } }
   }
+  return r;
+}
+// what a repair still wants from your bags ("" when you have it all)
+std::string stillNeeds(Level& lv, Player& p, const Repair& r);
+// using a burnt-out panel: the next repair if it's this one and you have what it takes
+void fitRepair(Level& lv, Player& p, ivec3 hit) {
+  const Repair* r = repairAt(lv, hit);
   if (!r) { lv.fx->message(p.id, "Burnt out"); return; }
   if (!shipPower(lv)) { lv.fx->message(p.id, "Dead: there's no power. Throw the main breaker in the engine room first."); return; }
   const Repair* nx = nextRepair(lv);
@@ -296,13 +306,30 @@ void fitRepair(Level& lv, Player& p, ivec3 hit) {
   if (r->n > nx->n) { lv.fx->message(p.id, "This waits on the " + nx->name + ": that comes first"); return; }
   if (r->locked) { lv.fx->message(p.id, r->name + ": what it needs isn't to be had on this world yet"); return; }
   Bags bags{&p.inv, nullptr};
-  std::string missing;
-  if (!r->part.empty() && bags.count(r->part) < 1) missing += itemLabel(r->part) + " (from " + siteHint(lv, r->site) + ")";
-  for (auto& [k, c] : r->needs) { const int have = bags.count(k); if (have < c) missing += std::string(missing.empty() ? "" : ", ") + std::to_string(c - have) + " " + itemLabel(k); }
+  const std::string missing = stillNeeds(lv, p, *r);
   if (!missing.empty()) { lv.fx->message(p.id, r->name + " still needs: " + missing); return; }
   if (!r->part.empty()) bags.remove(r->part, 1);
   for (auto& [k, c] : r->needs) bags.remove(k, c);
   finishRepair(lv, p, *r);
+}
+
+std::string stillNeeds(Level& lv, Player& p, const Repair& r) {
+  Bags bags{&p.inv, nullptr};
+  std::string missing;
+  if (!r.part.empty() && bags.count(r.part) < 1) missing += itemLabel(r.part) + " (from " + siteHint(lv, r.site) + ")";
+  for (auto& [k, c] : r.needs) { const int have = bags.count(k); if (have < c) missing += std::string(missing.empty() ? "" : ", ") + std::to_string(c - have) + " " + itemLabel(k); }
+  return missing;
+}
+// fuel cells from your hand into the tank (or, while it's cracked, its reserve bay)
+void pourFuel(Level& lv, Player& p, ivec3 at) {
+  int fuel = shipFuel(lv);
+  const int cap = fuelCap(lv), room = cap - fuel, n = std::min(room, p.held().n);
+  const char* what = cap < SHIP_FUEL_MAX ? "the reserve bay" : "the tank";
+  if (n <= 0) { lv.fx->message(p.id, std::string(cap < SHIP_FUEL_MAX ? "The reserve bay is full (" : "The tank is full (") + std::to_string(fuel) + "/" + std::to_string(cap) + ")"); return; }
+  p.held().n -= n; if (p.held().n <= 0) p.held().clear();
+  fuel += n; shipRec(lv)["fuel"] = fuel; writeStatus(lv);
+  lv.fx->sound("bucket", vec3(at) + vec3(0.5f), 12, 0.6f, 0.8f);
+  lv.fx->message(p.id, "Poured in " + std::to_string(n) + " fuel cell" + (n == 1 ? "" : "s") + ": " + what + " holds " + std::to_string(fuel) + "/" + std::to_string(cap));
 }
 
 // the main breaker thrown: the first lamps come up white, the red emergency lights go out, the status board says so
@@ -620,17 +647,8 @@ bool shipUse(UseCtx& u) {
     if (lv.isRemote()) return true;
     if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "It isn't plumbed to anything here"); return true; }
     if (faultKind(lv) == "leak") { clearFault(lv, p, "shuts the valve on the fuel line: the leak stops."); return true; }
-    int fuel = shipFuel(lv);
-    if (!p.held().empty() && p.held().id == "fuel_cell") {
-      const int room = SHIP_FUEL_MAX - fuel, n = std::min(room, p.held().n);
-      if (n <= 0) { lv.fx->message(p.id, "The tank is full (" + std::to_string(fuel) + "/" + std::to_string(SHIP_FUEL_MAX) + ")"); return true; }
-      p.held().n -= n; if (p.held().n <= 0) p.held().clear();
-      fuel += n; shipRec(lv)["fuel"] = fuel; writeStatus(lv);
-      lv.fx->sound("bucket", vec3(u.hit) + vec3(0.5f), 12, 0.6f, 0.8f);
-      lv.fx->message(p.id, "Poured in " + std::to_string(n) + " fuel cell" + (n == 1 ? "" : "s") + ": the tank holds " + std::to_string(fuel) + "/" + std::to_string(SHIP_FUEL_MAX));
-      return true;
-    }
-    lv.fx->message(p.id, "The fuel tank holds " + std::to_string(fuel) + "/" + std::to_string(SHIP_FUEL_MAX) + " cells. Use fuel cells on it to fill it.");
+    if (!p.held().empty() && p.held().id == "fuel_cell") { pourFuel(lv, p, u.hit); return true; }
+    lv.fx->message(p.id, "The fuel tank holds " + std::to_string(shipFuel(lv)) + "/" + std::to_string(fuelCap(lv)) + " cells. Use fuel cells on it to fill it.");
     return true;
   }
   // the nav table (repair 7): the star charts; the captain's seat (tools/port/ship_kit.py) is the helm: use while sitting
@@ -641,7 +659,7 @@ bool shipUse(UseCtx& u) {
   if (helm || (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("navTable"))) {
     if (lv.isRemote()) return true;
     if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "It shows no ship to steer"); return true; }
-    if (shipLevel(lv) < 7) { lv.fx->message(p.id, "The star charts are wiped: mend the navigation core"); return true; }
+    if (shipLevel(lv) < repairNo("cargo")) { lv.fx->message(p.id, "The ship can't cruise yet: the hull and the cargo beam come first"); return true; }
     openScreen(lv, p, "nav", json::object());
     return true;
   }
@@ -649,6 +667,19 @@ bool shipUse(UseCtx& u) {
   if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("shipFault")) {
     if (lv.isRemote()) return true;
     if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "It isn't part of your ship"); return true; }
+    const Repair* at = repairAt(lv, u.hit);
+    const int lvl = shipLevel(lv);
+    // the cracked tank: its reserve bay takes fuel cells till the tank is mended
+    if (at && at->key == "tank" && lvl < at->n && !p.held().empty() && p.held().id == "fuel_cell") {
+      if (!shipPower(lv)) { lv.fx->message(p.id, "Dead: there's no power. Throw the main breaker in the engine room first."); return true; }
+      pourFuel(lv, p, u.hit); return true;
+    }
+    // the half-burnt navigation core: till it's mended its charts still plot the near places (once the ship can cruise)
+    if (at && at->key == "nav" && lvl >= repairNo("cargo") && lvl < at->n && !(nextRepair(lv) == at && stillNeeds(lv, p, *at).empty())) {
+      lv.fx->message(p.id, "The navigation core is half burnt out: its charts show only the near places. Mending it (" + (nextRepair(lv) == at ? stillNeeds(lv, p, *at) : std::string("after the ") + (nextRepair(lv) ? nextRepair(lv)->name : std::string("rest"))) + ") brings back the far ones.");
+      openScreen(lv, p, "nav", json::object());
+      return true;
+    }
     fitRepair(lv, p, u.hit);
     return true;
   }
@@ -722,6 +753,7 @@ std::string shipOrbitName(Level& lv) { return placeName(orbitKey(lv)); }
 int shipOrbitRealm(Level& lv) { return orbitRealm(lv); }
 int shipFuel(Level& lv) { return shipRec(lv).value("fuel", 0); }
 bool shipInTransit(Level& lv) { return underWay(lv); }
+int shipFuelCap(Level& lv) { return fuelCap(lv); }
 float shipTransitLeft(Level& lv) {
   if (!underWay(lv)) return 0;
   const json& T = shipRec(lv)["travel"];
@@ -765,7 +797,16 @@ std::vector<NavDest> navDestinations(Level& lv) {
     d.cost = (from ? from->tripBack : here == "waystation" ? 1 : 0) + (b ? b->tripOut : way ? 1 : 0);
     d.costBack = b ? b->tripBack : way ? 1 : 0;
     d.seconds = (from ? from->tripSeconds : here == "waystation" ? 8.f : 0.f) + (b ? b->tripSeconds : way ? 8.f : 0.f);
-    judge(d, 7, "The drive, the tank and the navigation core must all be mended");
+    if (from && from->hops.is_object() && from->hops.contains(key) && from->hops[key].is_object()) {   // (a neighbour: the giant and its moon)
+      d.cost = from->hops[key].value("cost", d.cost); d.seconds = from->hops[key].value("seconds", d.seconds);
+    }
+    if (hereSys) judge(d, 7, "The drive, the tank and the navigation core must all be mended");
+    else {
+      const int need = b ? b->reach : repairNo("cargo");
+      judge(d, need, need <= repairNo("cargo") ? "The hull and the cargo beam must be mended first"
+                   : need <= repairNo("drive") ? "The drive must be mended first: its coils want moonsilver from the Moon"
+                   : "The fuel tank and the navigation core must be mended first: what they want is on Rust");
+    }
     out.push_back(d);
   };
   if (!hereSys) { add("home"); add("waystation"); for (const BodyCard& b : bodyCards()) add(b.key); }

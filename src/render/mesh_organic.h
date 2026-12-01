@@ -6,7 +6,9 @@
 
 namespace dq {
 
-// draws the organic block at (x, y, z) into d; false: not one of them
+// draws the organic block at (x, y, z) into d; false: not one of them. The other worlds' plants ("organicShape": crystal,
+// reeds, bulb, root, tuft, bladder, cap) are low-poly shapes, each facet one colour of the plant's own picture
 bool emitOrganic(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z);
+bool organicShapeKnown(const std::string& shape);
 
 } // namespace dq

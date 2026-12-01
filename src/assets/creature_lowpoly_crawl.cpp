@@ -307,6 +307,12 @@ void crawlSpecies(std::vector<Species>& out) {
   out.push_back(on("spider", "scorpion", 2440, shapeSpider, 1.15f));
   out.push_back(on("spider", "lobster", 2520, shapeSpider, 1.15f));
   out.push_back(on("frog", "frog", 1300, shapeFrog, 1.3f, 0.8f));   // (its lily pad)
+  // the other worlds' (tools/port/starting_system.py: models of their own on these body plans): the Moon's regolith
+  // hopper, Rust's six-legged rust beetle with its horn, Brimstone's sulphur crab with crystals on its back and its slug
+  out.push_back(on("frog", "regolith_hopper", 1300, shapeFrog, 1.3f, 0.8f));
+  out.push_back(on("spider", "rust_beetle", 2000, shapeSpider, 1.15f));
+  out.push_back(on("spider", "sulphur_crab", 2600, shapeSpider, 1.15f));
+  out.push_back(on("segmented", "magma_slug", 990, shapeSegmented));
 }
 
 } // namespace dq::lpc::sm
