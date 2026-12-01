@@ -3,6 +3,7 @@
 // colonies (game/husbandry.js), bodies that don't share space (game/crowd.js: not ported by gameplay, so it
 // lives here), item merging (game.js updateEntities), players' status effects; plus registerCreatures().
 // No phantoms, ever.
+#include "gen/space_bodies.h"
 #include "sim/weather.h"
 #include "gen/nether_lands.h"
 #include "gen/nether_painted.h"
@@ -267,6 +268,7 @@ public:
     if (!rule(lv, "mobSpawning") || lv.info.difficulty == "peaceful_all") return;
     if (realm == REALM_DRIFT) return;   // the Drift: only its chickens (sim/drift.cpp)
     if (realm == REALM_SHIP) return;    // your ship: nothing spawns aboard
+    if (bodyOfRealm(realm)) return;     // another world of the home system: none of the home world's creatures (its own to come)
     World& w = lv.world(realm);
     std::vector<Entity*> ps = pawnsOf(lv, realm);
     if (ps.empty()) return;
@@ -856,6 +858,7 @@ public:
     if (!rule(lv, "mobSpawning")) return;
     const Registry& R = reg();
     for (int realm : realmsWithPlayers(lv)) {
+      if (realm == REALM_SHIP || bodyOfRealm(realm)) continue;   // (the ship and the other worlds: no home herds)
       World& w = lv.world(realm);
       std::vector<Entity*> ps = pawnsOf(lv, realm);
       std::vector<Chunk*> todo;

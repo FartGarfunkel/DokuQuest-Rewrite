@@ -235,7 +235,7 @@ float magicIncomingDamage(Level& lv, Player& p, float amount, json& src) {
   }
   // skills.js: Defence and well-worn armour
   bool worn = false; for (auto& s : p.armor) worn |= !s.empty();
-  if (worn && t != "fall" && t != "void" && t != "drown" && t != "suffocate" && t != "starve") {
+  if (worn && t != "fall" && t != "void" && t != "drown" && t != "vacuum" && t != "starve") {
     float k = 1 - skillBonus(p, "defence", 0.12f);
     for (auto& s : p.armor) if (!s.empty()) k -= gearBonus(s, 0.02f);
     amount *= k;
@@ -254,7 +254,7 @@ void afterPlayerHurt(Level& lv, Player& p, float took, const json& src) {
   if (took <= 0) return;
   std::string t = src.value("type", "");
   bool worn = false; for (auto& s : p.armor) worn |= !s.empty();
-  if (worn && t != "fall" && t != "void" && t != "drown" && t != "suffocate" && t != "starve") {   // skills.js: only a blow that lands teaches
+  if (worn && t != "fall" && t != "void" && t != "drown" && t != "vacuum" && t != "starve") {   // skills.js: only a blow that lands teaches
     skillGain(lv, p, "defence", std::round(took * bal::DEFENCE_XP_PER_HARM));
     for (auto& s : p.armor) if (!s.empty()) gearGain(lv, p, s, std::ceil(took));
   }

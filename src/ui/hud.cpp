@@ -630,6 +630,27 @@ public:
       textOutline(dl, F_SMALL, ImVec2(a0.x - ts.x - 4 * z, a0.y + (bh - ts.y) * 0.5f), low ? IM_COL32(255, 150, 120, 255) : IM_COL32(200, 240, 255, 255), t.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
       y -= bh + 5 * z;
     }
+    // the exposure meter (too cold or too hot for your suit) and the radiation taken in: a bar each, only while they matter
+    {
+      auto gauge = [&](float f, ImU32 fill, const std::string& t, bool beat) {
+        const float bw = rowW * 0.5f, bh = sp * 0.55f;
+        const ImVec2 a0(x0 + rowW - bw, y - bh), a1(x0 + rowW, y);
+        const float k = beat ? 0.5f + 0.5f * std::sin((float)now() * 8.f) : 1.f;
+        dl->AddRectFilled(a0 - ImVec2(1, 1) * z, a1 + ImVec2(1, 1) * z, IM_COL32(0, 0, 0, 150), 2 * z);
+        if (f > 0) dl->AddRectFilled(a0, ImVec2(a0.x + bw * clampv(f, 0.f, 1.f), a1.y), (fill & 0x00ffffff) | ((u32)(140 + 115 * k) << 24), 2 * z);
+        const ImVec2 ts = textSize(F_SMALL, t.c_str());
+        textOutline(dl, F_SMALL, ImVec2(a0.x - ts.x - 4 * z, a0.y + (bh - ts.y) * 0.5f), IM_COL32(235, 235, 235, 255), t.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
+        y -= bh + 5 * z;
+      };
+      if (p.exposure > 0.5f) {
+        const bool cold = s.level && placeClimate(*s.level, p).temp < 15;
+        gauge(p.exposure / 100.f, cold ? IM_COL32(120, 190, 255, 255) : IM_COL32(255, 140, 60, 255), std::string(cold ? "COLD " : "HEAT ") + std::to_string((int)p.exposure) + "%", p.exposure >= 100);
+      }
+      if (p.dose > 0.05f) {
+        const int lost = std::min(5, (int)(p.dose / 30));
+        gauge(lost >= 5 ? 1.f : std::fmod(p.dose, 30.f) / 30.f, IM_COL32(160, 230, 80, 255), "RAD" + std::string(lost ? " -" + std::to_string(lost) + "\xE2\x99\xA5" : ""), false);
+      }
+    }
     // held-item name (shown 1.6 s after a change)
     if (!h.heldId.empty() && now() - h.heldAt < 1.6) {
       const ItemDef* d = reg().item(h.heldId);

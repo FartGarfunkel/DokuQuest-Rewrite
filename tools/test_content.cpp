@@ -66,6 +66,7 @@ static std::vector<std::string> deadEndItems() {
   };
   for (auto& r : R.recipes) { for (auto& [c, k] : r.key) addKey(k); for (auto& k : r.items) addKey(k); }
   for (auto& [in, out] : R.smelting) addKey(in);
+  if (auto rj = readJson(dataDir() / "recipes.json"); rj && rj->contains("refining") && (*rj)["refining"].is_object()) for (auto& [k, v] : (*rj)["refining"].items()) addKey(k);   // (the refinery's fuels)
   auto keysOf = [&](const json* j) { if (j && j->is_object()) for (auto& [k, v] : j->items()) addKey(k); };
   auto data = [](const char* f) { return readJson(dataDir() / f).value_or(json()); };
   const json quern = data("quern.json"), mach = data("machines.json"), trom = data("trommel.json"), barrel = data("barrel.json"),

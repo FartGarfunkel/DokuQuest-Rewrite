@@ -1,0 +1,15 @@
+{"steps": [
+  {"wait": 120, "do": "wear", "item": "patchwork_helmet"},
+  {"do": "wear", "item": "patchwork_suit"},
+  {"do": "wear", "item": "patchwork_boots"},
+  {"wait": 20, "do": "expect", "exposureBelow": 0.5, "doseBelow": 0.1},
+  {"do": "cmd", "text": "/tp brimstone"},
+  {"wait": 4000, "do": "expect", "realm": 7, "doseAbove": 1},
+  {"do": "cmd", "text": "/time day 6"},
+  {"do": "cmd", "text": "/tp moon"},
+  {"wait": 4000, "do": "expect", "realm": 5, "exposureAbove": 2},
+  {"wait": 20, "do": "shot", "path": "scratch/hazards_moon_night.png"},
+  {"do": "cmd", "text": "/tp overworld"},
+  {"wait": 4000, "do": "expect", "exposureBelow": 1},
+  {"wait": 3, "do": "quit"}
+]}

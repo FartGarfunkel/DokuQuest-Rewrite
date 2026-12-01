@@ -51,6 +51,14 @@ def main(d):
               {'out': 'thruster_pack', 'n': 1, 'shape': ['CIC', 'RGR', 'CIC'], 'key': {'I': 'iron_ingot', 'C': 'copper_ingot', 'R': 'redstone', 'G': 'gold_ingot'}, 'h': 3, 'w': 3},
               {'out': 'pack_canister', 'n': 4, 'shape': [' I ', 'CRC', ' I '], 'key': {'I': 'iron_nugget', 'C': '#coal', 'R': 'redstone'}, 'h': 3, 'w': 3}]:
         r.update({'idx': idx, 'suitRecipe': True, 'shipLevel': 3, 'fabricator': True, 'group': 'armor'}); idx += 1; rs.append(r)   # (made at the ship's fabricator)
+    # the next Mks from the one before, at the fabricator: the Voidwalker with the Moon's moonsilver and steel, the Pathfinder
+    # with Rust's sunbrass and a geode's amethyst (docs/research/PLANETS_FUEL_TRAVEL_NOTES.md 7.9)
+    for prev, nxt, a, b in [('patchwork', 'voidwalker', 'moonsilver_ingot', 'steel_ingot'), ('voidwalker', 'pathfinder', 'sunbrass_ingot', 'amethyst_shard'),
+                            ('pathfinder', 'deepfarer', 'fire_opal', 'moonsilver_ingot')]:   # (the Deepfarer with Brimstone's fire opal)
+        for r in [{'out': nxt + '_helmet', 'shape': [' A ', 'AHA', ' B '], 'key': {'A': a, 'B': b, 'H': prev + '_helmet'}, 'h': 3, 'w': 3},
+                  {'out': nxt + '_suit', 'shape': ['ABA', 'AHA', 'ABA'], 'key': {'A': a, 'B': b, 'H': prev + '_suit'}, 'h': 3, 'w': 3},
+                  {'out': nxt + '_boots', 'shape': ['AHA', 'B B'], 'key': {'A': a, 'B': b, 'H': prev + '_boots'}, 'h': 2, 'w': 3}]:
+            r.update({'n': 1, 'idx': idx, 'suitRecipe': True, 'shipLevel': 7, 'fabricator': True, 'group': 'armor'}); idx += 1; rs.append(r)
     (d / 'recipes.json').write_text(json.dumps(rj, separators=(',', ':'), ensure_ascii=False))
     (d / 'items.json').write_text(json.dumps(items, separators=(',', ':'), ensure_ascii=False))
     print('space_suit: %d Mks of suit' % len(MKS))

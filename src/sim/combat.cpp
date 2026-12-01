@@ -145,7 +145,7 @@ float damagePlayer(Level& lv, Player& p, float amount, DamageSource src) {
   if (mj.contains("knock") && mj["knock"].is_number()) src.knock = mj["knock"].get<float>();
   float dealt = playerHurtRaw(p, amount, src);
   if (!dealt) return 0;
-  if (dealt >= 4.f && src.attacker && src.type != "magic" && src.type != "fall" && src.type != "drown" && src.type != "suffocate") {
+  if (dealt >= 4.f && src.attacker && src.type != "magic" && src.type != "fall" && src.type != "drown" && src.type != "vacuum") {
     if (Entity* a = lv.entity(src.attacker)) {
       const vec3 to = a->pos - p.pos;
       const float side = to.x * std::cos(p.yaw) - to.z * std::sin(p.yaw);
@@ -562,7 +562,7 @@ void playerDie(Level& lv, Player& p, const DamageSource& src) {
   p.stats["deaths"] = p.stats.value("deaths", 0) + 1;
   sfxUi(lv, p, "death");
   static const std::unordered_map<std::string, std::string> causes = {
-    {"drown", "You drowned"}, {"suffocate", "You ran out of air"}, {"fall", "You fell from a high place"}, {"lava", "You tried to swim in lava"}, {"burn", "You burned to death"},
+    {"drown", "You drowned"}, {"vacuum", "You ran out of air"}, {"fall", "You fell from a high place"}, {"lava", "You tried to swim in lava"}, {"burn", "You burned to death"},
     {"void", "You fell out of the world"}, {"cactus", "You hugged a cactus"}, {"projectile", "You were struck by a fireball"},
     {"acid", "You dissolved in acid"}, {"poison", "You were poisoned"}, {"wither", "You withered away"}, {"magic", "You were killed by magic"},
     {"freeze", "You froze to death"}, {"lightning", "You were struck by lightning"}, {"suffocate", "You suffocated in a wall"},

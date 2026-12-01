@@ -38,6 +38,16 @@ PlaceAir placeAir(Level& lv, const Player& p);
 // out past them (open space, a breached room, an airlock open to space) there is none (sim/space_move.cpp)
 float placeGravity(Level& lv, const Player& p);
 
+// how warm it is where the player is (degrees C) and the radiation reaching them (0-5): the home world's are mild and
+// harmless; another world's come from its card (day and night by its own sun, deep under the rock, its polar caps, beside
+// lava); the ship's sealed rooms are warm, open space round the home world cold
+struct PlaceClimate { float temp = 15; int rad = 0; bool harmless = true; };
+PlaceClimate placeClimate(Level& lv, const Player& p);
+// the suit against the place, dt seconds: the exposure meter rises by the degrees outside your suit's range / 10 a second
+// (no suit: -10 to 40 C) and falls by 20 a second within it; at 100 it hurts. What your suit doesn't shield of the
+// radiation adds to your dose. Returns the harm to do now (a twentieth of your health a second while the meter is full)
+float suitHazards(Level& lv, Player& p, float dt);
+
 // a breath of the place, dt seconds (PlayerController::breathe): the tank drawn on or filled, the visor up or down, the
 // warnings. Returns true when the player's own breath is being used (no air and no tank left, or the head under water
 // with none in the tank)

@@ -452,6 +452,10 @@ void runStep(App& a, const json& st) {
     if (st.contains("tankAbove") && p) result(p->suitTank > st.value("tankAbove", 0.f), "the helmet's tank over " + strFormat("%g", st.value("tankAbove", 0.f)) + " (" + strFormat("%.1f", p->suitTank) + ")");
     if (st.contains("hpBelow") && p) result(p->hp < st.value("hpBelow", 0.f), "health under " + strFormat("%g", st.value("hpBelow", 0.f)) + " (" + strFormat("%.1f", p->hp) + ")");
     if (st.contains("hpAbove") && p) result(p->hp > st.value("hpAbove", 0.f), "health over " + strFormat("%g", st.value("hpAbove", 0.f)) + " (" + strFormat("%.1f", p->hp) + ")");
+    if (st.contains("exposureAbove") && p) result(p->exposure > st.value("exposureAbove", 0.f), "exposure over " + strFormat("%g", st.value("exposureAbove", 0.f)) + " (" + strFormat("%.1f", p->exposure) + ")");
+    if (st.contains("exposureBelow") && p) result(p->exposure < st.value("exposureBelow", 0.f), "exposure under " + strFormat("%g", st.value("exposureBelow", 0.f)) + " (" + strFormat("%.1f", p->exposure) + ")");
+    if (st.contains("doseAbove") && p) result(p->dose > st.value("doseAbove", 0.f), "radiation dose over " + strFormat("%g", st.value("doseAbove", 0.f)) + " (" + strFormat("%.1f", p->dose) + ")");
+    if (st.contains("doseBelow") && p) result(p->dose < st.value("doseBelow", 0.f), "radiation dose under " + strFormat("%g", st.value("doseBelow", 0.f)) + " (" + strFormat("%.1f", p->dose) + ")");
     if (st.contains("orbit") && s) result(shipOrbitKey(*s->level) == st.value("orbit", std::string()), "the ship over " + st.value("orbit", std::string()) + " (over " + shipOrbitKey(*s->level) + ")");
     if (st.contains("fuel") && s) result(shipFuel(*s->level) == st.value("fuel", 0), "the ship's fuel " + std::to_string(st.value("fuel", 0)) + " (has " + std::to_string(shipFuel(*s->level)) + ")");
     if (st.contains("shipLevel") && s) {   // the ship's repairs done (sim/ship.cpp)

@@ -107,7 +107,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     return e;
   }
   if (const BodyCard* body = bodyOfRealm(realm)) {   // another world of the home system (gen/space_bodies.h): its own sky
-    const float t = (float)std::fmod(lv.info.time / ((double)DAY_LEN * std::max(0.05f, body->dayDays)), 1.0);
+    const float t = (float)std::fmod(((double)lv.info.day * DAY_LEN + lv.info.time) / ((double)DAY_LEN * std::max(0.05f, body->dayDays)), 1.0);
     const float a = t * TAU;
     e.sunDir = glm::normalize(vec3(std::cos(a), std::sin(a), 0.25f));
     const float sh = e.sunDir.y, dayF = smoothstepf(-0.12f, 0.2f, sh);

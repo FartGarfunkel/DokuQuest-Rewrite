@@ -210,7 +210,8 @@ void OverworldGen::generateDeep(Chunk& ch, int depth) const {
     struct O { const char* id; double tries; int size; double fromDepth; };
     static const O ORES[] = {{"diamond_ore", 2.5, 6, 0}, {"redstone_ore", 6, 7, 0}, {"gold_ore", 3, 8, 0}, {"lapis_ore", 1.5, 6, 0}, {"iron_ore", 6, 9, 0},
                              {"coal_ore", 3, 12, 0}, {"emerald_ore", 0.4, 3, 0}, {"silver_ore", 2, 7, 0}, {"ruby_ore", 1.2, 5, 0.2}, {"sapphire_ore", 1.2, 5, 0.2},
-                             {"mithril_ore", 1.0, 5, 0.35}, {"mese_ore", 0.8, 5, 0.5}, {"adamantite_ore", 0.6, 4, 0.7}};
+                             {"mithril_ore", 1.0, 5, 0.35}, {"mese_ore", 0.8, 5, 0.5}, {"adamantite_ore", 0.6, 4, 0.7},
+                             {"crude_shale", 1.6, 6, 0.45}};   // (crude shale: the ship's fuel, refined: space, stage 4. Last, so the rest stay where they were)
     for (const O& o : ORES) {
       const BlockId id = reg().blockId(o.id); if (!id) continue;
       for (int y0 = 0; y0 < DIM_H; y0 += 64) {

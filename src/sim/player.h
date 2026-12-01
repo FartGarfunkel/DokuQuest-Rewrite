@@ -73,6 +73,9 @@ public:
   // the space suit, a second layer over the armour (space, stage 3; sim/suit.h): 0 helmet, 1 suit, 2 boots
   std::vector<ItemStack> suit;
   float packFuel = 0;               // the pack's burn left, seconds (a canister from the bag fills it when it's out)
+  float exposure = 0;               // 0..100: too cold or too hot for your suit (sim/suit.h); at 100 it hurts
+  float dose = 0;                   // radiation taken in (every 30: a heart off your maximum, five at most; it drains slowly)
+  float hazardT = 0, hazardHurt = 0; // (the next look round for lava; harm waiting to be a whole point)
   bool packFiring = false, packWasJump = false, magStuck = false;   // (this step: the pack burning; the jump held last step; held to the hull)
   float suitTank = -1;              // the helmet's tank, seconds of air (-1: full, the next time it's asked)
   bool visorDown = false;           // the helmet's visor, shut against bad air

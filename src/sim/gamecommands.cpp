@@ -302,6 +302,7 @@ static void registerBuiltinCommands() {
                     : d == "nether" || d == "depths" || d == "ember" ? DIM_NETHER : d == "end" || d == "the_end" ? DIM_END : -1;
       if (dim >= 0) {
         if (p.realm == REALM_DRIFT) return driftTravel(c.lv, p);
+        if (p.realm == REALM_SHIP || bodyOfRealm(p.realm)) p.realm = REALM_MAIN;   // (back from the ship or another world)
         if (p.realm != REALM_MAIN) return "Only from the main world";
         int x = a.size() >= 3 ? coord(p, a, 1, 0) : ifloor(p.pos.x), z = a.size() >= 3 ? coord(p, a, 2, 2) : ifloor(p.pos.z);
         const DimGenerator* g = c.lv.gen ? c.lv.gen->forDim(dim) : nullptr;

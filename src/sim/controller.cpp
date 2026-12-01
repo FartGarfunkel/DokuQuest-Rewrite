@@ -408,6 +408,10 @@ void PlayerController::breathe(float dt) {
     if (n > 0) { giveItem(lv, p, ItemStack("heart_crystal", n)); toastMsg("Hearts no longer come from levels \xE2\x80\x94 your " + std::to_string(n) + " extra became Heart Crystals. Eat one for a heart that stays.", "rare"); }
   }
   const Contacts& c = p.contacts;
+  // the cold, the heat and the radiation of other worlds against your suit (sim/suit.h): harm while the meter is full
+  if (const float harm = suitHazards(lv, p, dt); harm > 0) {
+    if ((p.hazardHurt += harm) >= 1) { DamageSource s; s.type = placeClimate(lv, p).temp < 0 ? "freeze" : "burn"; s.bypassArmor = true; hurt(std::floor(p.hazardHurt), s); p.hazardHurt -= std::floor(p.hazardHurt); }
+  }
   // under water, or where there's no air (open space: sim/suit.h): the helmet's tank first, then your own breath
   const bool ownBreath = suitBreathe(lv, p, dt, c.eyeWater);
   if (ownBreath && !p.creative() && !p.dead) {
@@ -418,7 +422,7 @@ void PlayerController::breathe(float dt) {
       if ((p.drownT += dt) >= 1) {
         p.drownT = 0; DamageSource s; s.bypassArmor = true;
         if (c.eyeWater) { s.type = "drown"; hurt(2, s); }
-        else { s.type = "suffocate"; hurt(std::max(1.f, p.maxHp * 0.1f), s); sfxUi(lv, p, "choke"); }   // (no air at all: a tenth of your health a second)
+        else { s.type = "vacuum"; hurt(std::max(1.f, p.maxHp * 0.1f), s); sfxUi(lv, p, "choke"); }   // (no air at all: a tenth of your health a second)
       }
     }
   } else { p.air = std::min(AIR_MAX, p.air + dt * 6); p.drownT = 0; }

@@ -9,6 +9,8 @@
 #include "world/world.h"
 #include "world/dims.h"
 
+#include <unordered_map>
+
 namespace dq {
 
 SuitStats suitOf(const Player& p) {
@@ -52,6 +54,60 @@ float placeGravity(Level& lv, const Player& p) {
   const World& w = lv.world(p.realm);
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
   return inSealedRoom(w, head) ? 1.f : 0.f;
+}
+
+PlaceClimate placeClimate(Level& lv, const Player& p) {
+  PlaceClimate c;
+  if (p.realm == REALM_SHIP) {   // the ship: warm in its sealed rooms; open space round the home world cold
+    if (placeGravity(lv, p) > 0) return c;
+    c.temp = -20; c.harmless = false; return c;
+  }
+  const BodyCard* body = bodyOfRealm(p.realm);
+  if (!body) return c;
+  c.harmless = false;
+  const World& w = lv.world(p.realm);
+  const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
+  const int sky = w.getLight(head.x, head.y, head.z) >> 4;
+  // its own sun: the day as the sky draws it (render/sky.cpp)
+  const float t = (float)std::fmod(((double)lv.info.day * DAY_LEN + lv.info.time) / ((double)DAY_LEN * std::max(0.05f, body->dayDays)), 1.0);
+  const float sunH = std::sin(t * TAU), dayF = std::clamp((sunH + 0.1f) / 0.4f, 0.f, 1.f);
+  c.temp = body->tempNight + (body->tempDay - body->tempNight) * dayF;
+  c.rad = sky >= 9 ? body->rad : 0;   // (rock over you shields you)
+  if (sky < 4) c.temp = body->tempDeep;   // deep under the rock
+  if (body->land.contains("caps") && std::abs(ifloor(p.pos.z)) >= body->land["caps"].value("from", 1 << 30)) c.temp = std::min(c.temp, body->tempCaps);
+  return c;
+}
+
+float suitHazards(Level& lv, Player& p, float dt) {
+  if (p.creative() || p.dead) { p.exposure = 0; return 0; }
+  PlaceClimate c = placeClimate(lv, p);
+  // beside lava on another world: its heat (a look round every half second)
+  static thread_local std::unordered_map<u32, bool> nearLava;
+  if (!c.harmless && (p.hazardT -= dt) <= 0) {
+    p.hazardT = 0.5f;
+    const World& w = lv.world(p.realm);
+    bool hot = false;
+    const BlockId lava = reg().blockId("lava");
+    for (int dy = -2; dy <= 2 && !hot; dy++) for (int dz = -4; dz <= 4 && !hot; dz++) for (int dx = -4; dx <= 4 && !hot; dx++)
+      if (w.getBlock(ifloor(p.pos.x) + dx, ifloor(p.pos.y) + dy, ifloor(p.pos.z) + dz) == lava) hot = true;
+    nearLava[p.id] = hot;
+  }
+  if (!c.harmless) if (const BodyCard* body = bodyOfRealm(p.realm); body && nearLava[p.id]) c.temp = std::max(c.temp, body->tempLava);
+  const SuitStats S = suitOf(p);
+  const float lo = S.mk > 0 ? S.warmLo : -10.f, hi = S.mk > 0 ? S.warmHi : 40.f;
+  const float out = c.harmless ? 0.f : std::max(0.f, c.temp - hi) + std::max(0.f, lo - c.temp);
+  const float before = p.exposure;
+  if (out > 0) p.exposure = std::min(100.f, p.exposure + out / 10.f * dt);
+  else p.exposure = std::max(0.f, p.exposure - 20.f * dt);
+  if (before < 50 && p.exposure >= 50) sfxUi(lv, p, "suit_chime");
+  if (p.exposure >= 100 && c.temp < lo) p.slow = std::max(p.slow, 0.3f);   // (the cold slows you)
+  // radiation: what the suit doesn't stop
+  const int through = std::max(0, c.rad - S.rad);
+  const int heartsBefore = (int)(p.dose / 30);
+  if (through > 0) p.dose += through * dt;
+  else p.dose = std::max(0.f, p.dose - dt / 60.f);
+  if ((int)(p.dose / 30) > heartsBefore && heartsBefore < 5) { p.recalcMax(); sfxUi(lv, p, "suit_empty"); }
+  return p.exposure >= 100 ? p.maxHp * 0.05f * dt : 0.f;
 }
 
 bool suitBreathe(Level& lv, Player& p, float dt, bool eyesUnderWater) {
