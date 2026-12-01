@@ -467,7 +467,7 @@ void runStep(App& a, const json& st) {
     if (!best) result(false, "slay: no " + t + " near");
     else { DamageSource ds; ds.attacker = p->id; ds.bypass = true; ds.knock = 0; damageEntity(*s->level, *best, 100000.f, ds); }
   } else if (op == "job" && s && p) {   // job{index, expect}: take or turn in today's job at the waystation's board (sim/station.h)
-    const auto J = stationJobs(*s->level);
+    const auto J = stationJobs(*s->level, p->realm);
     const int i = st.value("index", 0);
     if (i < 0 || i >= (int)J.size()) result(false, "job: no job " + std::to_string(i));
     else {
@@ -476,7 +476,7 @@ void runStep(App& a, const json& st) {
       result(ok == st.value("expect", true), "job " + J[i].title + (ok ? " taken or turned in" : " refused"));
     }
   } else if (op == "jobPrep" && s && p) {   // jobPrep{index}: what a job needs, handed over (a delivery's goods), or where (a bounty's world, its creature beside you)
-    const auto J = stationJobs(*s->level);
+    const auto J = stationJobs(*s->level, p->realm);
     const int i = st.value("index", 0);
     if (i >= 0 && i < (int)J.size()) {
       if (J[i].kind == "deliver") p->give(ItemStack(J[i].item, J[i].need));

@@ -27,7 +27,7 @@ bool stationUse(UseCtx& u);
 // one; take it, or turn it in (a delivery's goods go from the bag, a bounty's kills are counted on its world)
 struct StationJob { std::string id, kind, title, text, item, type, world; int need = 1, pay = 0, xp = 0; };
 struct JobState { bool taken = false, done = false; int have = 0; };
-std::vector<StationJob> stationJobs(Level& lv);
+std::vector<StationJob> stationJobs(Level& lv, int realm = 8);   // the station's (its realm: REALM_STATION, or a far star's)
 JobState stationJobState(Player& p, const StationJob& j, i64 day);
 bool stationJobAct(Level& lv, Player& p, const std::string& id);
 // a guest's deal or job goes to the host (sim/content.cpp's "content" action); the host's own is done at once

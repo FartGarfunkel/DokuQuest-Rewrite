@@ -11,6 +11,8 @@
 #include "sim/crafting.h"
 #include "sim/villagers_internal.h"
 #include "gen/space_bodies.h"
+#include <set>
+#include "sim/creature.h"
 #include "core/registry.h"
 #include "common/fs.h"
 #include "common/noise.h"
@@ -31,21 +33,49 @@ json& jobsOf(Player& p, i64 day) {
 }
 }
 
-std::vector<StationJob> stationJobs(Level& lv) {
+std::vector<StationJob> stationJobs(Level& lv, int realm) {
   std::vector<StationJob> out;
   const json& D = data();
   const i64 day = today(lv);
   const int n = D.value("perDay", 3);
+  // the work at this station: the waystation's from data/space/jobs.json; a far star's made from its own worlds (their
+  // creatures to hunt there, their goods to bring, nebulite in the far ring)
+  const StarSystem* far = realm >= REALM_FAR_STATION0 && realm < REALM_FAR_STATION0 + FAR_SYSTEMS && realm - REALM_FAR_STATION0 < (int)starSystems().size()
+                          ? &starSystems()[realm - REALM_FAR_STATION0] : nullptr;
+  json local = json::object();
+  if (far) {
+    local["deliver"] = json::array(); local["bounty"] = json::array();
+    std::set<std::string> seenOre, seenMob;
+    for (const std::string& wk : far->worlds) {
+      const BodyCard* b = bodyCard(wk); if (!b) continue;
+      if (b->land.contains("ores")) for (const json& o : b->land["ores"]) {
+        const std::string blk = o.value("block", std::string());
+        const BlockDef& bd = reg().block(reg().blockId(blk));
+        const std::string drop = bd.str("drop");
+        if (drop.empty() || !reg().item(drop) || !seenOre.insert(drop).second) continue;
+        local["deliver"].push_back({{"item", drop}, {"min", 3}, {"max", 10}, {"base", 6 + 4 * far->ring}, {"per", 1 + far->ring + bd.tier}, {"xp", 2 + far->ring}});
+      }
+      for (const json& l : b->life) {
+        const std::string t = l.value("type", std::string());
+        const CreatureType* ct = creatureType(t);
+        if (!ct || !seenMob.insert(wk + t).second) continue;
+        std::string nm = ct->label; if (nm.rfind("a ", 0) == 0) nm = nm.substr(2); else if (nm.rfind("an ", 0) == 0) nm = nm.substr(3);
+        local["bounty"].push_back({{"type", t}, {"world", wk}, {"name", nm + "s"}, {"min", 2}, {"max", 6}, {"base", 8 + 4 * far->ring}, {"per", 3 + far->ring}, {"xp", 6 + 3 * far->ring}});
+      }
+    }
+  }
+  const json& J = far ? local : D;
   std::vector<const json*> pool;
-  for (const char* k : {"deliver", "bounty"}) if (D.contains(k)) for (const json& t : D[k]) pool.push_back(&t);
+  for (const char* k : {"deliver", "bounty"}) if (J.contains(k)) for (const json& t : J[k]) pool.push_back(&t);
   if (pool.empty()) return out;
+  const int salt = far ? 9191 + 31 * (far->index + 1) : 9191;
   std::set<size_t> used;
   for (int k = 0; k < n && used.size() < pool.size(); k++) {
-    u32 h = hash32((i32)lv.info.seed, (int)day, k, 9191);
+    u32 h = hash32((i32)lv.info.seed, (int)day, k, salt);
     size_t i = h % pool.size(); while (used.count(i)) i = (i + 1) % pool.size();
     used.insert(i);
     const json& t = *pool[i];
-    StationJob j; j.id = "d" + std::to_string(day) + "j" + std::to_string(k);
+    StationJob j; j.id = "d" + std::to_string(day) + (far ? "s" + std::to_string(far->index) : std::string()) + "j" + std::to_string(k);
     const int lo = t.value("min", 1), hi = std::max(lo, t.value("max", lo));
     j.need = lo + (int)((h >> 12) % (u32)(hi - lo + 1));
     j.pay = t.value("base", 0) + t.value("per", 1) * j.need; j.xp = t.value("xp", 1) * j.need;
@@ -53,7 +83,7 @@ std::vector<StationJob> stationJobs(Level& lv) {
       j.kind = "deliver"; j.item = t.value("item", std::string());
       if (!reg().item(j.item)) continue;
       j.title = "Delivery: " + label(j.item);
-      j.text = "The waystation's stores want " + std::to_string(j.need) + " " + label(j.item) + ". Bring them to the board.";
+      j.text = std::string(far ? "The station's" : "The waystation's") + " stores want " + std::to_string(j.need) + " " + label(j.item) + ". Bring them to the board.";
     } else {
       j.kind = "bounty"; j.type = t.value("type", std::string()); j.world = t.value("world", std::string());
       const BodyCard* b = bodyCard(j.world);
@@ -77,7 +107,7 @@ JobState stationJobState(Player& p, const StationJob& j, i64 day) {
 
 bool stationJobAct(Level& lv, Player& p, const std::string& id) {
   const i64 day = today(lv);
-  const auto jobs = stationJobs(lv);
+  const auto jobs = stationJobs(lv, p.realm);
   const StationJob* j = nullptr; for (auto& x : jobs) if (x.id == id) j = &x;
   if (!j) { lv.fx->message(p.id, "That job's gone from the board"); return false; }
   json& J = jobsOf(p, day);
@@ -119,7 +149,9 @@ struct JobSystem : LevelSystem {
       const std::string type = a[0].value("type", std::string());
       const i64 day = L->info.day;
       json& J = jobsOf(*p, day);
-      for (const StationJob& j : stationJobs(*L)) {
+      std::vector<StationJob> all = stationJobs(*L, REALM_STATION);   // (every station's: a bounty taken at any of them)
+      for (int k = 0; k < (int)starSystems().size(); k++) if (starSystems()[k].station) { auto v = stationJobs(*L, REALM_FAR_STATION0 + k); all.insert(all.end(), v.begin(), v.end()); }
+      for (const StationJob& j : all) {
         if (j.kind != "bounty" || j.type != type || !J["taken"].contains(j.id)) continue;
         const BodyCard* b = bodyCard(j.world);
         if (!b || p->realm != b->realm) continue;

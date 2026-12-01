@@ -23,7 +23,7 @@ public:
     if (!s) { a.popScreen(); return; }
     Level& lv = *s->level; Player& p = *s->player;
     const float z = ui::Z();
-    const auto J = stationJobs(lv);
+    const auto J = stationJobs(lv, p.realm);
     const int n = (int)J.size();
     Input& in = a.input;
     if (n) {
