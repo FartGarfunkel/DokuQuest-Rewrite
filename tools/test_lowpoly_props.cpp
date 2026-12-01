@@ -34,7 +34,8 @@ int main(int argc, char** argv) {
     vec3 lo(1e9f), hi(-1e9f);
     for (auto& v : m.data.verts) { const vec3 p = m.frame.toModel(vec3(v.x, v.y, v.z)); lo = glm::min(lo, p); hi = glm::max(hi, p); }
     const float e = 0.02f;
-    check(lo.x >= -0.5f - e && lo.z >= -0.5f - e && hi.x <= 0.5f + e && hi.z <= 0.5f + e && hi.y <= 0.5f + e,
+    vec3 blo, bhi; propBounds(n, blo, bhi);
+    check(lo.x >= blo.x - e && lo.z >= blo.z - e && hi.x <= bhi.x + e && hi.z <= bhi.z + e && hi.y <= bhi.y + e,
           n + ": within its cell (" + std::to_string(lo.x) + ".." + std::to_string(hi.x) + ", " + std::to_string(lo.z) + ".." + std::to_string(hi.z) + ", top " + std::to_string(hi.y) + ")");
     check(std::fabs(lo.y + 0.5f) <= e, n + ": stands on the floor (foot " + std::to_string(lo.y) + ")");
     check(propKey("prop:" + n), n + ": its item model key");
@@ -74,6 +75,47 @@ int main(int argc, char** argv) {
     check(std::fabs(top - 0.0625f) < 0.025f, std::string(n) + ": its mattress at the bed's height (" + std::to_string(top + 0.5f) + " up its cell, want 0.5625)");
   }
   check(R.blockId("sk_bunk") && R.block(R.blockId("sk_bunk")).str("lowpolyItem") == "bunk_item" && names.count("bunk_item"), "sk_bunk: its item is the whole bunk bed");
+
+  // ---- the canopy bay (gen/canopy_bay.h): from the captain's seat (eyes 1.2 over the deck, 2.5 back from the sill,
+  // looking straight out) glass fills at least 40% of the screen at a 70-degree field of view (16:9): each of the screen's
+  // points sees glass first, not a strut, the ledge or the roof
+  {
+    VoxelModel m;
+    const bool ok = buildProp("canopy_bay", ts, m);
+    check(ok, "canopy_bay: builds");
+    if (ok) {
+      struct Tri { vec3 a, b, c; bool glass; };
+      std::vector<Tri> T;
+      int amberBars = 0, azureBars = 0;
+      for (size_t q = 0; q + 3 < m.data.verts.size(); q += 4) {
+        vec3 P[4];
+        for (int k = 0; k < 4; k++) { auto& v = m.data.verts[q + k]; P[k] = m.frame.toModel(vec3(v.x, v.y, v.z)); }
+        const u32 c = m.data.verts[q].rgba; const u8 a = (u8)(c >> 24);
+        const bool glass = (m.data.verts[q].nao & 7) != VOXEL_FACE_TEX && a == VOXEL_GLASS;
+        if ((m.data.verts[q].nao & 7) != VOXEL_FACE_TEX && a == VOXEL_GLOW) { if ((c & 255) > 200 && ((c >> 16) & 255) < 140) amberBars++; else if (((c >> 16) & 255) > 200) azureBars++; }
+        T.push_back({P[0], P[1], P[2], glass}); T.push_back({P[0], P[2], P[3], glass});
+      }
+      const vec3 eye(0.f, 1.2f - 0.5f, 2.5f);
+      const int W = 160, H = 90; const float th = std::tan(glm::radians(35.f)), tw = th * 16.f / 9.f;
+      int seen = 0;
+      for (int j = 0; j < H; j++) for (int i = 0; i < W; i++) {
+        const vec3 d = glm::normalize(vec3(((i + 0.5f) / W * 2 - 1) * tw, (1 - (j + 0.5f) / H * 2) * th, -1.f));
+        float best = 1e9f; bool g = false;
+        for (const Tri& t : T) {   // (Moller-Trumbore)
+          const vec3 e1 = t.b - t.a, e2 = t.c - t.a, pv = glm::cross(d, e2); const float det = glm::dot(e1, pv);
+          if (std::fabs(det) < 1e-9f) continue;
+          const vec3 tv = eye - t.a; const float u = glm::dot(tv, pv) / det; if (u < 0 || u > 1) continue;
+          const vec3 qv = glm::cross(tv, e1); const float v = glm::dot(d, qv) / det; if (v < 0 || u + v > 1) continue;
+          const float s = glm::dot(e2, qv) / det;
+          if (s > 1e-4f && s < best) { best = s; g = t.glass; }
+        }
+        seen += g;
+      }
+      const float share = (float)seen / (W * H);
+      check(share >= 0.40f, "canopy_bay: glass fills " + std::to_string((int)std::lround(share * 100)) + "% of the screen from the captain's seat (at least 40%)");
+      check(amberBars >= 2 && azureBars >= 2, "canopy_bay: its struts' bars in pairs, amber and azure (" + std::to_string(amberBars) + " amber planes, " + std::to_string(azureBars) + " azure)");
+    }
+  }
 
   // ---- where a prop is drawn in its cell: as the mesher places a model block (world/placement.h, the slab sink)
   {

@@ -398,7 +398,7 @@ void Kit::finish(VoxelModel& out, const Finish& f) {
       v.x = (u16)clampv((int)std::lround(g.x), 0, 65535); v.y = (u16)clampv((int)std::lround(g.y), 0, 65535); v.z = (u16)clampv((int)std::lround(g.z), 0, 65535);
       v.pad = 0;
       if (texd) { v.nao = (u8)(VOXEL_FACE_TEX | shade << 3); v.rgba = voxelPackUV(uv[k]); }
-      else { v.nao = (u8)(VOXEL_FACE_FLAT | 3 << 3); v.rgba = (flatCol & 0xFFFFFFu) | ((flatCol >> 24) == VOXEL_GLOW ? (u32)VOXEL_GLOW << 24 : 0xFF000000u); }
+      else { v.nao = (u8)(VOXEL_FACE_FLAT | 3 << 3); v.rgba = (flatCol & 0xFFFFFFu) | ((flatCol >> 24) == VOXEL_GLOW ? (u32)VOXEL_GLOW << 24 : (flatCol >> 24) == VOXEL_GLASS ? (u32)VOXEL_GLASS << 24 : 0xFF000000u); }
       md.verts.push_back(v);
     }
   };

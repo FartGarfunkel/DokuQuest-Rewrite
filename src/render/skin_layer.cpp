@@ -118,6 +118,7 @@ private:
       const std::string k = b.str("skin");
       const BlockId id = (BlockId)i;
       if (k == "wall") kinds[i] = SKIN_WALL; else if (k == "floor") kinds[i] = SKIN_FLOOR; else if (k == "window") kinds[i] = SKIN_WINDOW;
+      else if (k == "canopy") kinds[i] = SKIN_OTHER;   // (a canopy bay's glass cell: solid, closes its room, dressed by the bay's model)
       else if (i != AIR && (bhas(id, BF::Door) || R.tShape[id] == ShapeKind::Door || R.tShape[id] == ShapeKind::Trapdoor)) kinds[i] = SKIN_DOOR;
       else if (i == AIR || !b.solid || b.has("lowpoly") || (b.render != Render::Cube && b.render != Render::Cutout) || R.tShape[id]) kinds[i] = SKIN_AIR;
       if (!k.empty()) anySkin = true;

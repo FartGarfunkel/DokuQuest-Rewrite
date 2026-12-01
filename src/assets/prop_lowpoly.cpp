@@ -14,6 +14,7 @@
 //   kit_locker     a tall cabinet, two doors with vents and handles, a number plate each, an amber light over them
 #include "assets/prop_lowpoly.h"
 #include "assets/item_lowpoly_kit.h"
+#include "assets/prop_parts.h"
 #include "world/placement.h"
 #include <functional>
 #include <map>
@@ -192,7 +193,8 @@ void kitLocker(Kit& K) {
   K.box(vec3(0, 0.47f, 0.35f), X, Y, Z, vec3(0.035f, 0.012f, 0.008f), 0.f, P.amber);                               // the light over them
 }
 
-struct Builder { void (*fn)(Kit&); size_t budget; };
+// a builder, its triangle budget, and what it spans past its own cell (a hull piece reaches over the cells round it)
+struct Builder { void (*fn)(Kit&); size_t budget; vec3 lo = vec3(-0.5f), hi = vec3(0.5f); };
 const std::map<std::string, Builder>& builders() {
   static const std::map<std::string, Builder> B = {
       {"captain_seat", {captainSeat, 600}},
@@ -204,6 +206,7 @@ const std::map<std::string, Builder>& builders() {
       {"bunk_top_foot", {bunkTopFoot, 600}},
       {"bunk_top_head", {bunkTopHead, 600}},
       {"bunk_item", {bunkItem, 1400}},
+      {"canopy_bay", {prop::canopyBay, 2400, vec3(-3.75f, -0.5f, -0.3f), vec3(3.75f, 3.3f, 3.65f)}},
       {"kit_locker", {kitLocker, 600}},
   };
   return B;
@@ -238,6 +241,11 @@ const std::vector<std::string>& propNames() {
 }
 bool propKey(const std::string& key) { return key.size() > 5 && key.compare(0, 5, "prop:") == 0 && builders().count(key.substr(5)); }
 size_t propBudget(const std::string& name) { auto it = builders().find(name); return it == builders().end() ? 600 : it->second.budget; }
+bool propBounds(const std::string& name, vec3& lo, vec3& hi) {
+  auto it = builders().find(name);
+  if (it == builders().end()) { lo = vec3(-0.5f); hi = vec3(0.5f); return false; }
+  lo = it->second.lo; hi = it->second.hi; return true;
+}
 bool buildProp(const std::string& name, const TileSet& ts, VoxelModel& out) {
   auto it = builders().find(name);
   if (it == builders().end()) return false;

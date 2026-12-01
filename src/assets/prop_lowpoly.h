@@ -18,7 +18,8 @@ struct PlaceRec;
 bool propKey(const std::string& key);                  // "prop:<name>" with a builder
 bool buildProp(const std::string& name, const TileSet& ts, VoxelModel& out);
 const std::vector<std::string>& propNames();
-size_t propBudget(const std::string& name);           // triangles: 600 a fitting, 1,200 a machine
+size_t propBudget(const std::string& name);           // triangles: 600 a fitting, 1,200 a machine, 2,400 a hull piece
+bool propBounds(const std::string& name, vec3& lo, vec3& hi);   // what it spans (model space): its cell, or more for a hull piece
 u64 propModelsStamp(const TileSet& ts);                // a hash of every prop as built (the item icons' cache is made again when one changes)
 void registerPropLayer();                              // render/prop_layer.cpp
 // where a prop is drawn over its cell (block units, the cell's low corner at 0): its model (foot at y = -0.5, back toward

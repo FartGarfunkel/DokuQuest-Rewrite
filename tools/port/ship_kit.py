@@ -157,7 +157,26 @@ def paint_fittings():
     out['sk_greeble_a'] = P.greeble(rng, 'a'); out['sk_greeble_b'] = P.greeble(rng, 'b')
     out['sk_engine_glow'] = P.engine_glow(); glow['sk_engine_glow'] = P.GLOW['engine']
     out['sk_nozzle_side'] = P.nozzle_side(rng)
+    # (pictures added since use their own seeds, so the ones above keep every pixel)
+    out['sk_burnt_panel'] = burnt_panel(random.Random(6161)); glow['sk_burnt_panel'] = P.GLOW['red'] + [('FF8A1F', 200)]
     return out, items, glow
+
+def burnt_panel(rng):
+    """A burnt-out panel (the repairs' faults): a kit panel scorched from a split in its middle, the hole black with two
+    torn wires in it, sparks at their ends, a red fault light in its corner."""
+    im = P.panel(rng, layout='big')
+    for y in range(P.S):
+        for x in range(P.S):
+            d = ((x - 15.5) ** 2 + (y - 17.5) ** 2) ** 0.5
+            if d < 13:
+                r, g, b, a = im.getpixel((x, y)); k = 0.35 + 0.65 * (d / 13) ** 1.6 + (rng.random() - 0.5) * 0.08
+                im.putpixel((x, y), (int(r * k), int(g * k * 0.95), int(b * k * 0.9), 255))
+    P.rect(im, 11, 13, 20, 22, P.PAL['seam']); P.rect(im, 12, 14, 19, 21, (8, 9, 10))
+    for (x, y) in ((10, 12), (21, 12), (10, 23), (21, 23), (14, 12), (18, 23)): P.px(im, x, y, P.PAL['deep'])
+    for i in range(6): P.px(im, 13 + i // 2, 15 + i, P.PAL['livery_dark']); P.px(im, 18 - i // 3, 15 + i, (60, 64, 70))
+    P.px(im, 16, 21, P.hx('FF8A1F')); P.px(im, 15, 20, P.hx('FFB45C')); P.px(im, 17, 20, P.hx('FF8A1F'))
+    P.rect(im, 26, 3, 27, 4, P.PAL['bad']); P.px(im, 26, 3, P.hx('FF7A6E'))
+    return im
 
 # the ship's machines keep their keys, shapes and work; only their pictures change (Task 6). f6: six-way machines' faces
 RESTYLE = {
@@ -171,10 +190,12 @@ RESTYLE = {
     'med_bay': {'front': 'sk_med_front', 'side': 'sk_station_side', 'top': 'sk_machine_top', 'bottom': 'sk_station_side'},
     'nav_table': {'front': 'sk_nav_front', 'side': 'sk_station_side', 'top': 'sk_chart_top', 'bottom': 'sk_metal_dark'},
     'status_lamp_green': 'sk_lamp_green', 'status_lamp_amber': 'sk_lamp_amber', 'status_lamp_red': 'sk_lamp_red',
+    'ship_fault': 'sk_burnt_panel',
 }
 
 # the fittings drawn as low-poly props (src/assets/prop_lowpoly.cpp), by their prop's name
-PROPS = {'sk_captain_seat': 'captain_seat', 'sk_crew_seat': 'crew_seat', 'sk_helm_console': 'helm_console', 'sk_cargo_crate': 'cargo_crate',
+PROPS = {'sk_canopy_bay': 'canopy_bay',
+         'sk_captain_seat': 'captain_seat', 'sk_crew_seat': 'crew_seat', 'sk_helm_console': 'helm_console', 'sk_cargo_crate': 'cargo_crate',
          'sk_bunk': 'bunk_foot', 'sk_bunk_top': 'bunk_top_foot', 'sk_kit_locker': 'kit_locker'}
 
 def restyled():   # block -> its new pictures, for tools/port/space_faces.py
@@ -247,6 +268,10 @@ def pieces():
     add('sk_strut', 'Strutted Glass', 'sk_strut', 'glass', GL, (['FIF'], {'F': F, 'I': 'iron_ingot'}), glow=True, n=3, base='hull_glass')
     add('sk_strut_diag', 'Cross-Strutted Glass', 'sk_strut_diag', 'glass', GL, (['FI', 'IF'], {'F': F, 'I': 'iron_ingot'}), glow=True, n=2, base='hull_glass')
     add('sk_frame_glass', 'Framed Window', 'sk_framed_glass', 'glass', dict(GL, skin='window'), (['FIF', 'I I', 'FIF'], {'F': 'sk_framed_glass', 'I': 'iron_ingot'}), glow=True, n=4, base='hull_glass')
+    # the faceted canopy bay (src/gen/canopy_bay.h): its glass cells, solid and sealed but drawn as nothing (the glass is the
+    # bay's model), and the bay itself, anchored under its centre pane's sill (drawn as src/assets/prop_hull.cpp's model)
+    add('sk_canopy', 'Canopy Glass Cell', 'sk_framed_glass', 'glass', dict(GL, render=0, opaque=False, skin='canopy'), (['GG', 'GG'], {'G': 'sk_framed_glass'}), glow=True, n=4, base='hull_glass')
+    add('sk_canopy_bay', 'Canopy Bay', 'sk_metal_dark', 'glass', dict({"render": 6, "opaque": False, "lightAtt": 0}, sound='glass', hardness=5, hull=True, facingModel=True), (['FFF', 'FIF'], {'F': 'sk_framed_glass', 'I': 'iron_ingot'}), n=1, base='hull_glass', model='sk_canopy_bay')
     add('sk_porthole', 'Porthole', 'sk_porthole', 'glass', GL, (['PPP', 'PGP', 'PPP'], {'P': Pn, 'G': 'hull_glass'}), glow=True, n=8, base='hull_glass')
     for kind, nm, rec in (('bulkhead', 'Bulkhead Door', (['PP', 'PP', 'PP'], {'P': Pn})),
                           ('airlock', 'Airlock Door', (['PY', 'PR', 'PP'], {'P': Pn, 'Y': 'yellow_dye', 'R': 'redstone'}))):

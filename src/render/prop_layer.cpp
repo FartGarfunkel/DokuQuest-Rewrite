@@ -26,10 +26,13 @@ public:
     World& w = s.world();
     const Registry& R = reg();
     if (keys.empty()) {   // (a bed's head half, meta bit 4, may be its own prop: "lowpolyHead")
-      keys.assign(R.blocks.size(), std::string()); headKeys.assign(R.blocks.size(), std::string());
+      keys.assign(R.blocks.size(), std::string()); headKeys.assign(R.blocks.size(), std::string()); radius.assign(R.blocks.size(), 0.9f);
       for (size_t i = 1; i < R.blocks.size(); i++) {
         const std::string p = R.blocks[i].str("lowpoly"), h = R.blocks[i].str("lowpolyHead");
-        if (!p.empty()) { keys[i] = "prop:" + p; headKeys[i] = h.empty() ? keys[i] : "prop:" + h; }
+        if (!p.empty()) {
+          keys[i] = "prop:" + p; headKeys[i] = h.empty() ? keys[i] : "prop:" + h;
+          vec3 lo, hi; propBounds(p, lo, hi); radius[i] = std::max(glm::length(lo), glm::length(hi)) + 0.2f;   // (a hull piece reaches past its cell)
+        }
       }
     }
     if (frameNo++ % SCAN_EVERY == 0) {
@@ -47,7 +50,7 @@ public:
       const BlockId b = w.getBlock(p.x, p.y, p.z);
       if (b >= keys.size() || keys[b].empty()) continue;
       const vec3 rel = f.cam.rel(glm::dvec3(p.x, p.y, p.z));
-      if (!f.cam.frustum.sphere(rel + vec3(0.5f), 0.9f)) continue;
+      if (!f.cam.frustum.sphere(rel + vec3(0.5f), radius[b])) continue;
       const u8 meta = w.getMeta(p.x, p.y, p.z);
       const VoxelModel& im = itemModel(R.tShape[b] == ShapeKind::Bed && (meta & 4) ? headKeys[b] : keys[b]);
       if (!im.ready()) continue;
@@ -62,6 +65,7 @@ public:
   }
 private:
   std::vector<std::string> keys, headKeys;
+  std::vector<float> radius;   // each prop's reach round its cell's middle (for the view's test)
   std::vector<ivec3> found;
   u64 frameNo = 0;
 };
