@@ -6,6 +6,7 @@
 #include "assets/tileset.h"
 #include "assets/item_models.h"
 #include "assets/prop_lowpoly.h"
+#include "world/placement.h"
 #include <cstdio>
 #include <set>
 #include <string>
@@ -50,6 +51,53 @@ int main(int argc, char** argv) {
   for (auto [k, p] : std::vector<std::pair<const char*, const char*>>{{"sk_bunk", "bunk_head"}, {"sk_bunk_top", "bunk_top_head"}})   // (a bed's head half)
     check(R.blockId(k) && R.block(R.blockId(k)).str("lowpolyHead") == p && names.count(p), std::string(k) + ": its head half drawn as the prop " + p);
   check(named >= 6, "blocks are drawn as props (" + std::to_string(named) + ")");
+  // a bunk's berths: each mattress's top where you lie and stand on it (a bed's height, nine sixteenths up its cell); its
+  // item the whole bunk bed
+  for (const char* n : {"bunk_foot", "bunk_head", "bunk_top_foot", "bunk_top_head"}) {
+    VoxelModel m;
+    if (!buildProp(n, ts, m)) continue;
+    // what you lie on: a look straight down the berth's middle (x 0, z 0.1) from under the berth over it hits it first
+    float top = -1;
+    const vec2 at(0.f, 0.1f);
+    for (size_t q = 0; q + 3 < m.data.verts.size(); q += 4) for (int t = 0; t < 2; t++) {
+      vec3 P[3];
+      const int I[2][3] = {{0, 1, 2}, {0, 2, 3}};
+      for (int k = 0; k < 3; k++) { auto& v = m.data.verts[q + I[t][k]]; P[k] = m.frame.toModel(vec3(v.x, v.y, v.z)); }
+      const vec2 a(P[0].x, P[0].z), b(P[1].x, P[1].z), c(P[2].x, P[2].z);
+      const float d = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
+      if (std::fabs(d) < 1e-9f) continue;
+      const float l0 = ((b.y - c.y) * (at.x - c.x) + (c.x - b.x) * (at.y - c.y)) / d, l1 = ((c.y - a.y) * (at.x - c.x) + (a.x - c.x) * (at.y - c.y)) / d, l2 = 1 - l0 - l1;
+      if (l0 < 0 || l1 < 0 || l2 < 0) continue;
+      const float y = l0 * P[0].y + l1 * P[1].y + l2 * P[2].y;
+      if (y < 0.3f) top = std::max(top, y);   // (under the next berth's deck, for the lower)
+    }
+    check(std::fabs(top - 0.0625f) < 0.025f, std::string(n) + ": its mattress at the bed's height (" + std::to_string(top + 0.5f) + " up its cell, want 0.5625)");
+  }
+  check(R.blockId("sk_bunk") && R.block(R.blockId("sk_bunk")).str("lowpolyItem") == "bunk_item" && names.count("bunk_item"), "sk_bunk: its item is the whole bunk bed");
+
+  // ---- where a prop is drawn in its cell: as the mesher places a model block (world/placement.h, the slab sink)
+  {
+    auto apply = [](const mat4& m, vec3 p) { return vec3(m * vec4(p, 1)); };
+    auto near = [](vec3 a, vec3 b) { return glm::distance(a, b) < 1e-4f; };
+    const vec3 foot(0, -0.5f, 0), back(0, -0.5f, -0.5f);
+    check(near(apply(propCellMatrix(nullptr, 0, 0), foot), vec3(0.5f, 0, 0.5f)), "a prop's foot on its cell's floor, in the middle");
+    check(near(apply(propCellMatrix(nullptr, 0, 1), back), vec3(1.f, 0, 0.5f)) && near(apply(propCellMatrix(nullptr, 0, 3), back), vec3(0.f, 0, 0.5f)),
+          "turned as its block: its back toward +x at meta 1, -x at 3");
+    check(near(apply(propCellMatrix(nullptr, -8, 0), foot), vec3(0.5f, -0.5f, 0.5f)), "on a bottom slab: sunk half a block, onto it");
+    // set down by hand: an offset toward where it was aimed, an extra turn, on a Smooth world a height and a lean. Every
+    // point of the model goes where the mesher would put it (its boxes drawn square in the cell, then placeRecPoint)
+    PlaceRec r; r.dx = 5; r.dz = -3; r.yaw = 3; r.dy = 2; r.tiltX = 6; r.tiltZ = -4;
+    bool same = true; float worst = 0;
+    for (u8 meta = 0; meta < 4; meta++) for (int sink : {0, -8}) for (vec3 p : {foot, back, vec3(0.3f, 0.2f, -0.4f), vec3(-0.45f, 0.45f, 0.45f)}) {
+      vec3 sq = apply(propCellMatrix(nullptr, sink, meta), p);   // (square in its cell)
+      placeRecPoint(r, sq.x, sq.y, sq.z);
+      const vec3 got = apply(propCellMatrix(&r, sink, meta), p);
+      worst = std::max(worst, glm::distance(got, sq));
+      same &= near(got, sq);
+    }
+    check(same, "set down by hand (offset, turn, height and lean): drawn where the mesher puts a model block (" + std::to_string(worst) + " off at worst)");
+    check(near(apply(propCellMatrix(&r, 0, 0), foot), vec3(0.5f + 5 / 16.f, 2 / 16.f, 0.5f - 3 / 16.f)), "... its foot where it was aimed, at its height");
+  }
   printf("%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;
 }

@@ -3,6 +3,7 @@
 // fallback, so the atlas is valid even without FBOs.
 #include "render/content_draw.h"
 #include "assets/icons.h"
+#include "assets/prop_lowpoly.h"
 #include "assets/tileset.h"
 #include "assets/item_models.h"
 #include "assets/local_models.h"
@@ -250,12 +251,13 @@ u64 ItemIcons::cacheHash(const TileSet& ts) {
   u64 h = 1469598103934665603ull;
   auto mix = [&](const void* p, size_t k) { const u8* b = (const u8*)p; for (size_t q = 0; q < k; q++) { h ^= b[q]; h *= 1099511628211ull; } };
   const Registry& R = reg();
-  const char* VERSION = "dq-item-icons-38";   // 38: worn armour's arm and leg pieces overlap past the elbow and knee   // 37: stations drawn from their own models (the furnaces, chests, barrels...) are those models; the shapes' and models' files are in the key   // 36: mount gear (barding, wolf armour, whistle, saddle, saddle bags) and the carriage are modelled, a sleeping bag keeps its height   // 35: a chisel is short, like a throwing knife   // 34: a shovel's haft is a handle, not the head's metal   // 33: Vulkan drew none of the models at start-up (only the flat ones), and that was cached   // 32: a blank read-back (an ES 3.0 phone) was cached as the icons   // 8: rods drawn from their sheets; 11: the modelled pottery, molds and hammers (assets/pottery3d)
+  const char* VERSION = "dq-item-icons-39";   // 39: the low-poly props in the key (their builders' output hashed below), a bunk bed's item the whole bunk   // 38: worn armour's arm and leg pieces overlap past the elbow and knee   // 37: stations drawn from their own models (the furnaces, chests, barrels...) are those models; the shapes' and models' files are in the key   // 36: mount gear (barding, wolf armour, whistle, saddle, saddle bags) and the carriage are modelled, a sleeping bag keeps its height   // 35: a chisel is short, like a throwing knife   // 34: a shovel's haft is a handle, not the head's metal   // 33: Vulkan drew none of the models at start-up (only the flat ones), and that was cached   // 32: a blank read-back (an ES 3.0 phone) was cached as the icons   // 8: rods drawn from their sheets; 11: the modelled pottery, molds and hammers (assets/pottery3d)
   mix(VERSION, std::strlen(VERSION)); mix(&size, sizeof size); mix(ts.rgba.data(), ts.rgba.size()); mix(ts.res.data(), ts.res.size());
   if (look == 1) { const char* LP = "lowpoly-items-2"; mix(LP, std::strlen(LP)); }   // (the low-poly look draws tools, weapons, armour, shields and mount armour its own way; the voxel look's cache stays as it was)
   // (the shapes blocks are built from, and the stations' own models: a change to either is a new set of icons)
   for (const char* f : {"itemshapes.json", "shapes.json"}) if (auto b = readBinary(dataDir() / f)) mix(b->data(), b->size());
   { const u64 st = stationModelsStamp(); mix(&st, sizeof st); }
+  { const u64 pr = propModelsStamp(ts); mix(&pr, sizeof pr); }   // (the low-poly props: a builder changed is a new set of icons)
   for (auto& it : R.items) { mix(it.key.data(), it.key.size()); mix(it.icon.data(), it.icon.size()); mix(it.block.data(), it.block.size()); h ^= 0xFF; }
   return h;
 }

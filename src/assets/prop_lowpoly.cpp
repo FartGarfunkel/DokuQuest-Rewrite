@@ -14,6 +14,7 @@
 //   kit_locker     a tall cabinet, two doors with vents and handles, a number plate each, an amber light over them
 #include "assets/prop_lowpoly.h"
 #include "assets/item_lowpoly_kit.h"
+#include "world/placement.h"
 #include <functional>
 #include <map>
 
@@ -152,14 +153,30 @@ void bunkLadder(Kit& K, const BunkPal& B, float y0, float y1) {
   for (float sx : {-0.14f, 0.14f}) K.box(vec3(sx, (y0 + y1) * 0.5f, 0.49f), X, Y, Z, vec3(0.018f, (y1 - y0) * 0.5f, 0.012f), 0.f, B.frame);
   for (float y = y0 + 0.12f; y < y1 - 0.04f; y += 0.24f) K.box(vec3(0, y, 0.49f), X, Y, Z, vec3(0.14f, 0.012f, 0.012f), 0.f, B.frame);
 }
-void bunkFoot(Kit& K) { const BunkPal B(K); berth(K, B, false, -0.25f, false); bunkLadder(K, B, -0.5f, 0.5f); }
-void bunkHead(Kit& K) { const BunkPal B(K); berth(K, B, true, -0.25f, false); }
-void bunkTopFoot(Kit& K) { const BunkPal B(K); berth(K, B, false, -0.1f, true); bunkLadder(K, B, -0.5f, 0.1f); }
+// each berth's deck so its mattress's top is where you lie and stand on it: a bed's height, nine sixteenths over its floor
+// (the bed's own box: world/shapes.cpp; sim/blockfx.cpp parkOnBed), the deck under it
+constexpr float BERTH_DECK = 0.0625f - 0.11f;
+void bunkFoot(Kit& K) { const BunkPal B(K); berth(K, B, false, BERTH_DECK, false); bunkLadder(K, B, -0.5f, 0.5f); }
+void bunkHead(Kit& K) { const BunkPal B(K); berth(K, B, true, BERTH_DECK, false); }
+void bunkTopFoot(Kit& K) { const BunkPal B(K); berth(K, B, false, BERTH_DECK, true); bunkLadder(K, B, -0.5f, BERTH_DECK + 0.11f); }
 void bunkTopHead(Kit& K) {
-  const BunkPal B(K); berth(K, B, true, -0.1f, true);
+  const BunkPal B(K); berth(K, B, true, BERTH_DECK, true);
   K.box(vec3(0.25f, 0.25f, -0.47f), X, Y, Z, vec3(0.06f, 0.03f, 0.02f), 0.f, B.frameDark);                                     // a reading lamp
   K.box(vec3(0.25f, 0.235f, -0.45f), X, Y, Z, vec3(0.045f, 0.008f, 0.01f), 0.f, B.lamp);
   for (float sx : {-1.f, 1.f}) K.box(vec3(0.455f * sx, 0.5f - 0.02f, -0.455f), X, Y, Z, vec3(0.045f, 0.02f, 0.045f), 0.f, B.frameDark);   // post caps
+}
+
+// the bunk bed whole, for its item in a slot or a hand: its four halves where they stand (head toward -z, the upper berth
+// over the lower), shrunk by half into one cell
+void bunkItem(Kit& K) {
+  struct Part { void (*fn)(Kit&); vec3 at; };
+  const Part parts[4] = {{bunkHead, vec3(0, 0, -0.5f)}, {bunkFoot, vec3(0, 0, 0.5f)}, {bunkTopHead, vec3(0, 1, -0.5f)}, {bunkTopFoot, vec3(0, 1, 0.5f)}};
+  for (const Part& pt : parts) {
+    const size_t q0 = K.quads.size();
+    pt.fn(K);
+    for (size_t i = q0; i < K.quads.size(); i++) for (auto& v : K.quads[i].v) v.p += pt.at;
+  }
+  for (auto& q : K.quads) for (auto& v : q.v) v.p = vec3(v.p.x * 0.5f, -0.5f + (v.p.y + 0.5f) * 0.5f, v.p.z * 0.5f);
 }
 
 void kitLocker(Kit& K) {
@@ -186,12 +203,34 @@ const std::map<std::string, Builder>& builders() {
       {"bunk_head", {bunkHead, 600}},
       {"bunk_top_foot", {bunkTopFoot, 600}},
       {"bunk_top_head", {bunkTopHead, 600}},
+      {"bunk_item", {bunkItem, 1400}},
       {"kit_locker", {kitLocker, 600}},
   };
   return B;
 }
 
 } // namespace
+
+u64 propModelsStamp(const TileSet& ts) {
+  u64 h = 1469598103934665603ull;
+  auto mix = [&](const void* p, size_t k) { const u8* b = (const u8*)p; for (size_t q = 0; q < k; q++) { h ^= b[q]; h *= 1099511628211ull; } };
+  for (const std::string& n : propNames()) {
+    VoxelModel m;
+    mix(n.data(), n.size());
+    if (!buildProp(n, ts, m)) continue;
+    mix(m.data.verts.data(), m.data.verts.size() * sizeof(VoxelVertex));
+    if (m.data.tex) mix(m.data.tex->px.data(), m.data.tex->px.size());
+  }
+  return h;
+}
+
+mat4 propCellMatrix(const PlaceRec* placed, int sinkPx, u8 meta) {
+  static const float TURN[4] = {0.f, -PI / 2, PI, PI / 2};
+  // square in its cell: the model's middle over the cell's, its foot on the floor (or the slab under it), turned
+  const mat4 square = glm::rotate(glm::translate(mat4(1), vec3(0.5f, 0.5f + sinkPx / 16.f, 0.5f)), TURN[meta & 3], vec3(0, 1, 0));
+  // then as it was set down: the mesher moves a model's points by placeRecPoint, which is this matrix over the cell
+  return placed ? placeRecMatrix(*placed) * square : square;
+}
 
 const std::vector<std::string>& propNames() {
   static const std::vector<std::string> N = [] { std::vector<std::string> v; for (auto& [k, b] : builders()) v.push_back(k); return v; }();

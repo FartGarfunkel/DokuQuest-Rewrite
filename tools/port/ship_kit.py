@@ -269,7 +269,7 @@ def pieces():
     # Task 4: living and storage
     CONT = dict(MODEL, container=27, carry=True, sound='metal', hardness=3)
     # a bunk bed: two blocks long like a bed, its upper berth placed over it (sim/build.cpp), drawn as low-poly halves
-    add('sk_bunk', 'Bunk Bed', 'sk_mattress', 'living', {'sound': 'metal', 'hardness': 2, 'lowpolyHead': 'bunk_head', 'bunkTop': 'sk_bunk_top'}, (['WWW', 'PPP', 'WWW'], {'W': 'white_wool', 'P': Pn}), n=1, base='white_bed')
+    add('sk_bunk', 'Bunk Bed', 'sk_mattress', 'living', {'sound': 'metal', 'hardness': 2, 'lowpolyHead': 'bunk_head', 'lowpolyItem': 'bunk_item', 'bunkTop': 'sk_bunk_top'}, (['WWW', 'PPP', 'WWW'], {'W': 'white_wool', 'P': Pn}), n=1, base='white_bed')
     add('sk_cryo_pod', 'Cryo Pod', 'sk_frost', 'living', dict(MODEL, light=4, sound='glass', hardness=4), (['GGG', 'GKG', 'PPP'], {'G': 'hull_glass', 'K': 'circuit_board', 'P': Pn}), n=1, model='sk_cryo_pod')
     add('sk_kit_locker', 'Kit Locker', 'sk_locker_front', 'storage', dict(CONT), (['PPP', 'PCP', 'PPP'], {'P': Pn, 'C': 'chest'}), n=1, model='sk_kit_locker')
     add('sk_cargo_crate', 'Cargo Crate', 'sk_crate_side', 'storage', dict(CONT), (['PDP', 'PCP', 'PPP'], {'P': Pn, 'D': 'orange_dye', 'C': 'chest'}), n=1, model='sk_cargo_crate')

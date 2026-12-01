@@ -1,12 +1,16 @@
 // render/prop_layer.cpp — the low-poly props drawn where their blocks stand (assets/prop_lowpoly.h): every block that names
-// a prop ("lowpoly") near the camera is drawn as that prop's model, turned as the block is (its back toward -z at meta 0,
-// +x at 1, +z at 2, -x at 3), lit by the light in its cell. The blocks themselves draw nothing (world/shapes.cpp); their
-// boxes stay for standing on and picking. Found by a light scan round the camera a few times a second; a block broken
-// since is skipped at once.
+// a prop ("lowpoly") near the camera is drawn as that prop's model, placed as the mesher places a model block
+// (assets/prop_lowpoly.h propCellMatrix): turned as the block is (its back toward -z at meta 0, +x at 1, +z at 2, -x at 3),
+// sunk onto a bottom slab under it, and set down where it was aimed with its own turn (and on a Smooth world its height and
+// lean: world/placement.h), lit by the light in its cell. The blocks themselves draw nothing (world/shapes.cpp); their
+// boxes stay for standing on and picking (placed the same way). Found by a light scan round the camera a few times a
+// second; a block broken since is skipped at once.
 #include "render/item_layers.h"
 #include "assets/item_models.h"
 #include "assets/prop_lowpoly.h"
 #include "client/app.h"
+#include "world/placement.h"
+#include "world/shapes.h"
 
 namespace dq {
 namespace {
@@ -39,7 +43,6 @@ public:
     if (found.empty()) return;
     VoxelRenderer& VR = voxelRenderer();
     bool begun = false;
-    static const float TURN[4] = {0.f, -PI / 2, PI, PI / 2};
     for (const ivec3& p : found) {
       const BlockId b = w.getBlock(p.x, p.y, p.z);
       if (b >= keys.size() || keys[b].empty()) continue;
@@ -50,8 +53,8 @@ public:
       if (!im.ready()) continue;
       const u8 l = w.getLight(p.x, p.y, p.z);
       const VoxelLight L{(l >> 4) / 15.f, (l & 15) / 15.f};
-      mat4 m = glm::translate(mat4(1), rel + vec3(0.5f));
-      m = glm::rotate(m, TURN[meta & 3], vec3(0, 1, 0));
+      const WorldShapeNb nb(w, p.x, p.y, p.z);
+      const mat4 m = glm::translate(mat4(1), rel) * propCellMatrix(w.placeRec(p.x, p.y, p.z), sinkOffset(b, nb), meta);
       if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
       VR.draw(im.gl, m * im.matrix(), L);
     }

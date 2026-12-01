@@ -588,7 +588,10 @@ bool buildItemModel(const std::string& key, VoxelModel& out) {
   // the low-poly props (assets/prop_lowpoly.h): "prop:<name>", and a block item whose block is drawn as one, in a slot or a hand
   if (!g_recolour) {
     std::string prop = propKey(key) ? key.substr(5) : std::string();
-    if (prop.empty()) if (const ItemDef* d = reg().item(key)) if (!d->block.empty()) if (const BlockId b = reg().blockId(d->block)) prop = reg().block(b).str("lowpoly");
+    if (prop.empty()) if (const ItemDef* d = reg().item(key)) if (!d->block.empty()) if (const BlockId b = reg().blockId(d->block)) {
+      prop = reg().block(b).str("lowpolyItem");   // (the whole thing, where its block is one part of it: a bunk bed)
+      if (prop.empty()) prop = reg().block(b).str("lowpoly");
+    }
     if (!prop.empty()) if (auto tsp = itemTilesSnapshot()) if (buildProp(prop, *tsp, out)) { out.key = key; return true; }
   }
   if (!g_recolour && spaceItemKey(key))   // (the space kit's things: their shapes alone, in either look)

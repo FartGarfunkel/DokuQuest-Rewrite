@@ -3,7 +3,8 @@
 // (assets/item_lowpoly_kit.h) in the item models' space: one block across, x and z -0.5..0.5, its foot at y = -0.5, its
 // back toward -z (turned as the block is: tools/port/ship_kit_models.py). A block names its prop with "lowpoly": "<name>";
 // its model is the item model "prop:<name>" (built on the item workers), drawn by render/prop_layer.cpp, and the block's
-// own boxes are kept for standing on, bumping into and picking only.
+// own boxes are kept for standing on, bumping into and picking only. Its item takes the same model, or "lowpolyItem"'s
+// (a bunk bed's item is the whole bunk, its block one quarter of it).
 #pragma once
 #include "common/common.h"
 #include <string>
@@ -12,11 +13,18 @@
 namespace dq {
 struct TileSet;
 struct VoxelModel;
+struct PlaceRec;
 
 bool propKey(const std::string& key);                  // "prop:<name>" with a builder
 bool buildProp(const std::string& name, const TileSet& ts, VoxelModel& out);
 const std::vector<std::string>& propNames();
 size_t propBudget(const std::string& name);           // triangles: 600 a fitting, 1,200 a machine
+u64 propModelsStamp(const TileSet& ts);                // a hash of every prop as built (the item icons' cache is made again when one changes)
 void registerPropLayer();                              // render/prop_layer.cpp
+// where a prop is drawn over its cell (block units, the cell's low corner at 0): its model (foot at y = -0.5, back toward
+// -z) turned by its block's quarter turn (meta & 3: its back toward -z, +x, +z, -x), sunk onto a bottom half slab under it
+// (sinkPx: world/shapes.h sinkOffset, sixteenths), then placed as it was set down (placed: world/placement.h, the offset
+// toward the aim, its extra turn, a Smooth world's height and lean; null: none) — as the mesher places a model block
+mat4 propCellMatrix(const PlaceRec* placed, int sinkPx, u8 meta);
 
 } // namespace dq
