@@ -756,8 +756,10 @@ void buildArmourShells(const std::shared_ptr<VoxelTexture>& A, int slot, bool sl
         const Shape S = bones ? boneArmShapeOf(D[2 + s], s) : sleeveShapeOf(D[2 + s], s);
         const int up = s ? CP_ARML_U : CP_ARMR_U;
         if (bones) { pcs.push_back({up, 2 + s, shoulderCapShapeOf(D[2 + s], s), 9, 12, 0.8f, true, false, false}); pcs.push_back({up, 2 + s, S, 6, 9, BT, false, false, false}); }
-        else pcs.push_back({up, 2 + s, S, 6, 12, 0.8f, true, false, false});
-        pcs.push_back({up + 1, 2 + s, S, 2, 6, bones ? BT : 0.7f, false, false, false});
+        // (the upper and lower pieces run a row past the elbow each, as the skin's halves do: the arm bent, they overlap round
+        //  the joint instead of opening a gap there, the sleeve's two halves coming apart)
+        else pcs.push_back({up, 2 + s, S, 5, 12, 0.8f, true, false, false});
+        pcs.push_back({up + 1, 2 + s, S, 2, bones ? 6 : 7, bones ? BT : 0.7f, false, false, false});
       }
       break;
     case 2:   // leggings: the belt round the hips, the legs to the ankle
@@ -766,8 +768,8 @@ void buildArmourShells(const std::shared_ptr<VoxelTexture>& A, int slot, bool sl
         Shape S = bones ? boneLegShapeOf(D[4 + s], s) : legShapeOf(D[4 + s], s);
         if (inside) S.toe = 0;   // (on their own, leggings end straight at the ankle: no boot's toe under them)
         const int up = s ? CP_LEGL_U : CP_LEGR_U;
-        pcs.push_back({up, 4 + s, S, 6, 12, bones ? BT : 0.5f, false, false, false});
-        pcs.push_back({up + 1, 4 + s, S, 0, 6, bones ? BT : 0.5f, false, false, false});
+        pcs.push_back({up, 4 + s, S, bones ? 6 : 5, 12, bones ? BT : 0.5f, false, false, false});   // (past the knee a row each: no gap sat down)
+        pcs.push_back({up + 1, 4 + s, S, 0, bones ? 6 : 7, bones ? BT : 0.5f, false, false, false});
       }
       break;
     default:   // boots: round the foot, the sole closed
