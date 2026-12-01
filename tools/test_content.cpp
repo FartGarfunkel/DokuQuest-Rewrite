@@ -102,7 +102,8 @@ static std::vector<std::string> deadEndItems() {
     "xpBottle", "gustPuff", "grapple", "campKit", "pearl", "light", "holy", "school", "lore", "forged", "pottery", "mold", "template", "wolfArmor",
     "horseArmor", "knife", "arrow", "javelin", "hammer", "scythe", "saw", "enderEye", "chorus", "wateringCan", "paintbrush", "summonWand", "cannonAmmo",
     "charges", "calendar", "label", "propick", "tongs", "shield", "mixedTool", "mixedArmor", "warHorn",
-    "shipPart", "suit", "shipBeacon", "pack", "keelKit", "suitModule", "shipWrench", "airCanister", "oreScanner", "hullWelder"};   // (the ship's parts are fitted to its burnt-out panels, a suit is worn: sim/ship.cpp, sim/suit.h)
+    "shipPart", "suit", "shipBeacon", "pack", "keelKit", "suitModule", "shipWrench", "airCanister", "oreScanner", "hullWelder",
+    "garment"};   // (clothes are worn in the clothing slots: sim/clothing.h)   // (the ship's parts are fitted to its burnt-out panels, a suit is worn: sim/ship.cpp, sim/suit.h)
   // what the ship's repairs ask for (data/space/repairs.json "needs": sim/ship.cpp fits them)
   if (auto rj = readJson(dataDir() / "space" / "repairs.json"))
     if (rj->contains("repairs")) for (const json& r : (*rj)["repairs"]) if (r.contains("needs") && r["needs"].is_object()) for (auto& [k, n] : r["needs"].items()) used.insert(k);
