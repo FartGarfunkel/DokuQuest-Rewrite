@@ -45,6 +45,12 @@ them closely and make our own code, models, pictures and sounds to match: the ga
   references do it, power comes from better gear tiers, gear levelling (kept), tech upgrades and gem setting. The skill
   trees, the 1–99 skills and their perks, the paths and the six stats go; magic stays as spells and mana with its strength
   from staffs, robes and gems, not schools levelled by casting. Saved characters keep their gear.
+- **Working ship computers** (the owner, 2026-12-01: "the helm of the cockpit and computers need actual working
+  information like [the open-space reference's] ship computers"): every console shows the ship's real, live state; the
+  helm's screens first (with the interior work), then a ship computer with an app per system (stage 6).
+- **The inventory reworked** (the owner, 2026-12-01): inspired by the side-on space sandbox: a stats panel (from gear, with
+  the gear-only progression), pet stats, active tech slots; the owner is weighing replacing the held book with a held,
+  semi-transparent tablet in the same layout. Done together with the progression change, after the creator merges.
 - **Save notes, plan and handoff as we go** so a usage limit never loses progress.
 
 ## The order (agreed 2026-12-01; each stage gets a short design, then a plan, then the build)
