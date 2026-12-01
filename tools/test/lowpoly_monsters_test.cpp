@@ -1,6 +1,6 @@
 // tools/test/lowpoly_monsters_test.cpp — headless checks for the monsters in the low-poly look (assets/creature_lowpoly.h,
 // assets/creature_lowpoly_monsters.cpp, _spirits.cpp, _fuse.cpp, _wither.cpp): every look of theirs builds with all its
-// rig parts (a voxel list keeps its voxels) within its triangle budget; no part is a plain box; each is painted from its
+// rig parts (a body given as voxels a faceted skin over them, in their colours) within its triangle budget; no part is a plain box; each is painted from its
 // own pictures (synthetic ones, our own tiles, the built-in pack's skins); every glowing part still glows and nothing
 // else does; each is shaped like the creature (a slime's rounded jelly round its core, the magma slime's plates, a
 // swet's drop, the mimic's teeth and tongue; the ghast's rounded body and tapering tentacles; the shulker's domed hollow
@@ -216,7 +216,13 @@ static void checkBuilds() {
     std::string bad;
     for (size_t i = 0; i < M->parts.size(); i++) {
       const RigPart& p = M->parts[i];
-      if (isVox(p) || !p.item.empty()) { if (C.shaped[i]) bad += " " + p.name + "(a voxel list or a block shaped)"; continue; }
+      if (isVox(p) && p.vox.is_object() && p.vox.contains("c") && !p.vox["c"].empty()) {   // (a body of voxels: a skin over them, in their colours)
+        std::set<u32> cols; for (auto& c : p.vox["c"]) { const u32 rgb = c[6].get<u32>(); cols.insert(voxRGBA((int)((rgb >> 16) & 255), (int)((rgb >> 8) & 255), (int)(rgb & 255)) & 0xFFFFFFu); }
+        if (!C.shaped[i] || C.part[i].md.verts.empty()) { bad += " " + p.name + "(a body of voxels not built)"; continue; }
+        for (size_t q = 0; q < C.part[i].md.quads(); q++) if (!cols.count(quadCol(C.part[i], q))) { bad += " " + p.name + "(a plane not its voxels' colour)"; break; }
+        continue;
+      }
+      if (isVox(p) || !p.item.empty()) { if (C.shaped[i]) bad += " " + p.name + "(an empty voxel list or a block shaped)"; continue; }
       if (!C.shaped[i] || C.part[i].md.verts.empty()) { bad += " " + p.name + "(not built)"; continue; }
       const LowPolyMesh& m = C.part[i];
       for (size_t q = 0; q < m.md.quads(); q++) {
