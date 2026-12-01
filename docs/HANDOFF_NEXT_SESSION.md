@@ -63,6 +63,23 @@ clearly separate.** Read CLAUDE.md first, then this file, then `docs/HANDOFF_SMO
   running water makes for the nearest drop (a stream, not a fan). Changelog has all of it.
 - Checked: dragons under the legacy GL 3.3 renderer; frame-time bench with four dragons (+0.4 ms avg, p99 same).
 
+## The space expansion (2026-12-01, overnight: the owner asked for all of it, working through docs/research/SPACE_IDEAS_2.md)
+Research notes: docs/research/SUIT_AIR_PACK_NOTES.md, PLANETS_FUEL_TRAVEL_NOTES.md (from the owner's decompiles; no names).
+Built and committed (each with tests or a playtest in tools/playtests/space_*.json, ship_*.json, suit_air.json):
+- Ship designs (gen/ship_designs.cpp; 5 hulls, layouts, airlocks, fabricators; test_ship). Space models (assets/item_lowpoly_space.cpp).
+- Suits (sim/suit.*, assets/suit_armour.cpp: painted armour materials per Mk; Grp::Suit; net "su"), air and sealed rooms
+  (sim/rooms.*), zero gravity and packs (sim/space_move.cpp), exposure and radiation (sim/suit.cpp placeClimate/suitHazards).
+- Fabricator, beam targets and pads, beacon limits, the manual (data/space/lore.json).
+- The other worlds (gen/planet_gen.cpp from data/space/bodies.json; realms 5-7; skies in render/sky.cpp + sky.glsl globe),
+  their blocks and pictures (tools/port/space_planets.py, space_tiles.py), refinery (furnace kind), creatures (sim/space_life.cpp).
+- Travel (sim/ship.h/.cpp: orbit, fuel, nav destinations, trips; ui/nav_screen.cpp).
+- Ship computer: processor and assembler (sim/shipcomp_cpu.*, shipcomp_asm.*; test_shipcomp), its font (sim/shipcomp_font.h).
+Next, in order: the ship computer in the world (blocks, devices: monitor/keyboard/clock/ship bus; level system; monitor
+render layer like render/sign_layer.cpp; an editor screen with the on-screen keyboard); stations (SPACE_IDEAS_2 e); places
+on the worlds (old lander, survey camp, the Moon's observatory); taking the Skylands out (needs the Moon's observatory to
+take the Skylands temple's place in the quest chapter "Above the Clouds": sim/rpg.cpp); ship building/growth; the gap report.
+Known: the Android alpha.42 sync is open (memory: dokuquest-ship-android-too); a rare std::bad_alloc now logs its backtrace.
+
 ## Still open (in rough order of value)
 1. **The black carried animal**: still not reproduced (deer, cow, pig, chicken, sheep, duck, rabbit; both looks; flat and
    Smooth land; the owner's renderer, pack and GPU). The owner says it happens picking up and setting down animals. Ask:

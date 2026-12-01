@@ -38,6 +38,23 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - The thruster pack (worn in the cape slot) flies you any way you push and brakes you to a stop when you let go. The jetpack lifts you at home: hold jump in the air (sneak too to hover). Both burn pack canisters from your bag.
 - A suit puffs you along slowly; magnetic boots hold you to the hull. Drift too far and the ship's tractor beam draws you back.
 
+**The ship, more of it:**
+- The fabricator: every ship has one, dark until the power couplings are mended. Suits, packs, pack canisters, beam pads and spare ship parts are made there (a lost part is never a dead end).
+- The teleporter's choices: once its focus is mended, sneak and use the pad to pick where it sets you down: the landing site, where you last beamed up from, a beam pad you've used, or beside a crewmate.
+- The beacon needs open sky, can't reach you in the Ember Depths or the End, and won't lock with something hostile close by. What you carry in your arms waits for the cargo beam.
+- The ship's manual, a book in the locker.
+
+**Other worlds:**
+- Three worlds to go to: the Moon (grey and cratered, a quarter of the gravity, no air, the home world hanging in its black sky), Rust (red dunes and canyons, polar ice, half the gravity, thin air, a hazy pink sky) and Brimstone (a volcanic moon of the giant: black rock, sulphur and lava lakes, no air, the giant filling its sky).
+- Each has its own day, warmth and radiation, its own ores (moonsilver and frost fuel on the Moon, heliotite and frozen crude on Rust, fire opal and gas pockets on Brimstone) and its own creatures.
+- Your suit matters there: an exposure meter fills when it's too cold or hot for your suit, and radiation your suit doesn't stop takes hearts off your maximum until it drains away.
+
+**Flying the ship:**
+- Mend the drive coils, the fuel tank and the navigation core (made with a hollow crystal) and the ship flies.
+- Fuel: crude shale from deep in the Underworld (and the other worlds' frost fuel and gas), refined into fuel cells at a refinery and poured into the ship's tank.
+- At the navigation table, pick a world: its card shows what it's like and what your suit can take, and what the trip costs in time and fuel. The ship spools up, cruises, and settles into orbit; the teleporter then sets you down there. With no fuel the ship can still crawl home.
+- Better suits come from the worlds: the Voidwalker with the Moon's moonsilver, the Pathfinder with Rust's sunbrass, the Deepfarer with Brimstone's fire opal.
+
 **The Pocket Key's new crystal:** a Hollow Crystal grows at the heart of every geode. The Pocket Key, the ender chest and the end crystal can be made with it.
 
 - Removed Herobrine.
