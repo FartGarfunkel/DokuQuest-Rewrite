@@ -11,8 +11,20 @@ armour and space items, built in code from faceted pieces and painted.
 
 ## The rule from now on
 
-Blocks only for what players build as structures. Ships, their fittings and machines, multitools, weapons and props are
-low-poly models in the game's own style.
+Blocks for what players build as structures, and for villages. Ships, their fittings and machines, multitools, weapons and
+props are low-poly models in the game's own style. Inside ships and space stations the rooms are block structures
+underneath, but what you see is the low-poly skin (the owner: "I do want the low poly skin inside the ships and stations if
+we can make it look better than just plain cubes"). Space stations follow the open-space reference: a low-poly station
+outside that you fly into, its inside a skinned structure. Planets keep the main world's smooth terrain, with low-poly
+plants like its trees.
+
+## Step 0: study how the reference builds its ships and stations
+
+The earlier notes read only the open-space reference's data tables; its ship and station models were never opened. Its
+scene files are readable now (about 27,000 converted files: the corvette, fighter, dropship, frigate and shared ship-part
+folders, the space station, outposts). Before any hull or station is shaped, study them: how a ship is assembled from
+parts, its proportions and silhouettes, how a station is laid out (hangar, rooms, docking), and how its rooms are panelled.
+Write it up in docs/research/ (no names) and shape ours from it.
 
 ## Approach (the owner chose)
 
@@ -63,12 +75,15 @@ collision (a new physics engine, months of work, and custom interiors much harde
 
 ## Delivery, each step shown with screenshots
 
+0. The ships-and-stations study (above).
+
 1. The prop layer and the first six models: the captain's seat, a crew seat, the helm console, a cargo crate, a bunk and a
    locker.
 2. The interior skin in a test room built of frame blocks.
 3. The scout's low-poly hull, and the scout rebuilt inside, with frame-block rooms, skin and low-poly fittings.
 4. The rest of the fittings and the machines as models.
 5. The other four designs rebuilt, each with its own hull.
+6. The waystation remade as a low-poly station you fly into, its inside skinned.
 
 ## Left to the builder
 
