@@ -1,4 +1,5 @@
 {"steps": [
+  {"wait": 30, "do": "rule", "key": "shipFaults", "value": 0},
   {"wait": 60, "do": "rule", "key": "shipStart", "value": true},
   {"wait": 120, "do": "expect", "realm": 4},
   {"do": "shipState", "level": 8, "fuel": 40, "power": true},

@@ -112,6 +112,9 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     else if (orbit == "brimstone") e.globeKind = 4;
     else if (const BodyCard* far = bodyCard(orbit); far && far->realm >= REALM_FAR0) {   // over a far world: its globe, another star's sky
       e.globeKind = std::max(0, far->orbitGlobe); e.nPlanets = 0; e.moonSize = 0;
+    } else if (const StarSystem* st = systemOfStation(orbit)) {   // docked at a far star's station: that star's sky, its first world below
+      e.nPlanets = 0; e.moonSize = 0;
+      if (!st->worlds.empty()) if (const BodyCard* f = bodyCard(st->worlds[0])) e.globeKind = std::max(0, f->orbitGlobe);
     }
     return e;
   }

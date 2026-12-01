@@ -80,7 +80,7 @@ Galaxy& galaxyLocked(i32 seed) {
     const int sk = S.ring >= 3 ? r.i(0, 4) : r.i(0, 3);
     S.star = STARS[sk].kind; S.starCol = vec3(STARS[sk].r, STARS[sk].g, STARS[sk].b);
     S.jumpCost = 10 + 2 * S.ring; S.jumpSeconds = 40.f + 15.f * S.ring;
-    S.station = i == 0 || r.f() < 0.6;   // (about three stars in five keep a station; the nearest always does)
+    S.station = i == 0 || hash32(seed, i, 77, 0x57A710) % 100 < 60;   // (about three stars in five keep a station; the nearest always does. Its own hash: the worlds stay as they were)
     // its worlds: archetypes that turn up in its ring, by weight
     std::vector<std::pair<std::string, int>> pool; int total = 0;
     for (auto& [k, a] : A.items()) {

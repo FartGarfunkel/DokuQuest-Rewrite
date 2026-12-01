@@ -109,6 +109,11 @@ struct SpaceLife : LevelSystem {
   // out in open space round the ship, while it's in orbit and someone's aboard: a few drift jellies (gone when it's under way)
   double jellyT = 0;
   void jellies(Level& lv, double dt) {
+    const json& rec0 = lv.info.data.is_object() && lv.info.data.contains("ship") ? lv.info.data["ship"] : json();
+    if (rec0.is_object() && rec0.contains("travel")) {   // (under way: they're left behind at once)
+      for (auto& e : lv.entities()) if (e && !e->removed && e->realm == REALM_SHIP && e->type == "drift_jelly") e->removed = true;
+      jellyT = 0; return;
+    }
     if ((jellyT -= dt) > 0) return;
     jellyT = 4;
     std::vector<Player*> aboard;
