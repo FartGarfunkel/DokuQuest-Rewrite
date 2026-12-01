@@ -1,0 +1,148 @@
+// render/ship_screens_layer.cpp — the ship kit's live screens (tools/port/ship_kit.py): a status screen shows the ship's
+// power, fuel, where it is and any fault, in green; a power board shows amber bars for the power, the fuel, the keel's Mk
+// and the repairs done. Both read the ship's record (lv.info.data["ship"], synced to guests), so every screen aboard
+// agrees. Painted into small pictures (only when what they say changes) and drawn glowing on the block's front face, over
+// the dark screen its picture has there. The blocks are found by a light scan round the camera a few times a second.
+#include "render/item_layers.h"
+#include "render/content_draw.h"
+#include "sim/ship.h"
+#include "sim/shipcomp_font.h"
+#include "client/app.h"
+#include <map>
+
+namespace dq {
+namespace {
+
+constexpr int TW = 64, TH = 40;          // 16 characters by 5 lines of the computers' 4 x 8 font
+constexpr int SCAN_R = 16, SCAN_EVERY = 15;
+
+void glyphs(std::vector<u8>& px, int x0, int y0, const std::string& s, u32 rgb) {
+  for (size_t i = 0; i < s.size() && x0 + (int)i * 4 < TW; i++) {
+    const int ch = (unsigned char)s[i] & 0x7f;
+    const u16 c0 = SHIPCOMP_FONT[ch * 2], c1 = SHIPCOMP_FONT[ch * 2 + 1];
+    const u8 cols[4] = {(u8)(c0 >> 8), (u8)(c0 & 255), (u8)(c1 >> 8), (u8)(c1 & 255)};
+    for (int x = 0; x < 4; x++) for (int y = 0; y < 8; y++) if (cols[x] >> y & 1) {
+      const int X = x0 + (int)i * 4 + x, Y = y0 + y;
+      if (X < 0 || X >= TW || Y < 0 || Y >= TH) continue;
+      u8* d = &px[((size_t)Y * TW + X) * 4]; d[0] = rgb >> 16 & 255; d[1] = rgb >> 8 & 255; d[2] = rgb & 255; d[3] = 255;
+    }
+  }
+}
+
+std::vector<u8> blank(u32 bg, u32 scan) {
+  std::vector<u8> px((size_t)TW * TH * 4, 255);
+  for (int y = 0; y < TH; y++) for (int x = 0; x < TW; x++) {
+    const u32 c = (y & 1) ? scan : bg; u8* d = &px[((size_t)y * TW + x) * 4];
+    d[0] = c >> 16 & 255; d[1] = c >> 8 & 255; d[2] = c & 255;
+  }
+  return px;
+}
+
+std::string upper(std::string s) { for (char& c : s) c = (char)std::toupper((unsigned char)c); return s.size() > 16 ? s.substr(0, 16) : s; }
+
+// what each screen says, as the text that also keys its picture
+std::vector<std::string> statusLines(Level& lv) {
+  const json& sh = lv.info.data.value("ship", json::object());
+  const bool power = sh.value("power", false);
+  std::vector<std::string> L;
+  L.push_back(power ? "POWER  ON" : "POWER  OFF");
+  L.push_back("FUEL   " + std::to_string(shipFuel(lv)) + "/" + std::to_string(SHIP_FUEL_MAX));
+  if (shipInTransit(lv)) L.push_back("UNDER WAY " + std::to_string((int)std::ceil(shipTransitLeft(lv))) + "S");
+  else L.push_back(upper("AT " + shipOrbitName(lv)));
+  const std::string f = shipFaultKind(lv);
+  L.push_back(f.empty() ? (power ? "SYSTEMS OK" : "SYSTEMS DOWN") : upper("FAULT: " + (f == "coil" ? std::string("drive") : f == "leak" ? std::string("fuel leak") : f)));
+  L.push_back("REPAIRS " + std::to_string(sh.value("level", 0)) + "/8");
+  return L;
+}
+
+struct Bar { std::string label; float v; };
+std::vector<Bar> powerBars(Level& lv) {
+  const json& sh = lv.info.data.value("ship", json::object());
+  return {{"PWR", sh.value("power", false) ? 1.f : 0.f}, {"FUEL", std::clamp(shipFuel(lv) / (float)SHIP_FUEL_MAX, 0.f, 1.f)},
+          {"KEEL", std::clamp(shipKeel(lv) / (float)std::max(1, shipKeelMax()), 0.f, 1.f)}, {"REP", std::clamp(sh.value("level", 0) / 8.f, 0.f, 1.f)}};
+}
+
+std::vector<u8> paintStatus(const std::vector<std::string>& L) {
+  auto px = blank(0x06140B, 0x0B2414);
+  for (size_t i = 0; i < L.size() && i < 5; i++) glyphs(px, 0, (int)i * 8, L[i], (i == 3 && L[i].rfind("FAULT", 0) == 0) ? 0xFF3B30 : 0x39FF6A);
+  return px;
+}
+
+std::vector<u8> paintPower(const std::vector<Bar>& B) {
+  auto px = blank(0x1A0F00, 0x2A1800);
+  for (size_t i = 0; i < B.size(); i++) {
+    const int y = 2 + (int)i * 10;
+    glyphs(px, 0, y, B[i].label, 0xFFB000);
+    const int x0 = 20, x1 = TW - 2, fill = x0 + (int)std::lround((x1 - x0) * B[i].v);
+    for (int yy = y + 1; yy < y + 7; yy++) for (int x = x0; x < x1; x++) {
+      const bool on = x < fill, edge = yy == y + 1 || yy == y + 6 || x == x0 || x == x1 - 1;
+      const u32 c = on ? ((x - x0) % 4 == 3 ? 0xB06A00 : 0xFFB000) : edge ? 0x8A5A00 : 0x1A0F00;
+      u8* d = &px[((size_t)yy * TW + x) * 4]; d[0] = c >> 16 & 255; d[1] = c >> 8 & 255; d[2] = c & 255;
+    }
+  }
+  return px;
+}
+
+struct Tex { GLuint tex = 0; std::string key; };
+
+class ShipScreensLayer : public RenderLayer {
+public:
+  const char* name() const override { return "ship screens"; }
+  int order() const override { return 114; }
+  void drawOpaque(GameSession& s, const FrameCtx& f) override {
+    if (!s.player || !s.level) return;
+    World& w = s.world();
+    const Registry& R = reg();
+    if (kinds.empty()) {   // which blocks are live screens, and of what
+      kinds.assign(R.blocks.size(), 0);
+      for (size_t i = 1; i < R.blocks.size(); i++) { const std::string k = R.blocks[i].str("shipScreen"); kinds[i] = k == "status" ? 1 : k == "power" ? 2 : 0; }
+    }
+    if (frameNo++ % SCAN_EVERY == 0) {
+      found.clear();
+      const ivec3 c = ivec3(glm::floor(vec3(s.player->pos)));
+      for (int x = c.x - SCAN_R; x <= c.x + SCAN_R; x++) for (int z = c.z - SCAN_R; z <= c.z + SCAN_R; z++) for (int y = c.y - SCAN_R; y <= c.y + SCAN_R; y++) {
+        const BlockId b = w.getBlock(x, y, z);
+        if (b < kinds.size() && kinds[b]) found.push_back({ivec3(x, y, z), kinds[b]});
+      }
+    }
+    if (found.empty()) return;
+    Level& lv = *s.level;
+    std::string keys[3];
+    keys[1] = ""; for (auto& l : statusLines(lv)) keys[1] += l + "\n";
+    for (auto& b : powerBars(lv)) keys[2] += b.label + std::to_string((int)(b.v * 100)) + ";";
+    for (int k = 1; k <= 2; k++) if (tex[k].key != keys[k] || !tex[k].tex) {
+      auto px = k == 1 ? paintStatus(statusLines(lv)) : paintPower(powerBars(lv));
+      if (tex[k].tex) updateTexRGBA(tex[k].tex, TW, TH, px.data(), false); else tex[k].tex = makeTexRGBA(TW, TH, px.data(), true, false);
+      tex[k].key = keys[k];
+    }
+    ContentDraw& cd = contentDraw();
+    bool begun = false;
+    static const float ANG[4] = {0.f, PI * 0.5f, PI, -PI * 0.5f};   // (a front picture's face: +z, +x, -z, -x: render/mesher.cpp FACING_FACE)
+    for (auto& [p, k] : found) {
+      if (w.getBlock(p.x, p.y, p.z) >= kinds.size() || kinds[w.getBlock(p.x, p.y, p.z)] != k) continue;   // (gone since the scan)
+      const vec3 rel = f.cam.rel(glm::dvec3(p.x, p.y, p.z));
+      if (!f.cam.frustum.sphere(rel + vec3(0.5f), 1.f)) continue;
+      const int meta = w.getMeta(p.x, p.y, p.z) & 3;
+      const vec3 n(std::sin(ANG[meta]), 0, std::cos(ANG[meta]));
+      if (glm::dot(-(rel + vec3(0.5f) + n * 0.5f), n) < 0) continue;   // (seen from behind)
+      mat4 m = glm::translate(mat4(1), rel + vec3(0.5f, 0.5f + 1.f / 32, 0.5f));   // (the screen sits a pixel above the middle)
+      m = glm::rotate(m, ANG[meta], vec3(0, 1, 0));
+      m = glm::translate(m, vec3(0, 0, 0.5f + 0.003f));
+      m = glm::scale(m, vec3(26.f / 32, 22.f / 32, 1));   // (the dark screen in the block's picture: 26 x 22 of its 32 x 32)
+      if (!begun) { if (!cd.begin(f, f.cam.viewProj)) return; begun = true; }
+      cd.picture(tex[k].tex, m, vec4(0, 0, 1, 1), vec4(1), vec2(1, 1), false);   // (a screen: its own light)
+    }
+    if (begun) cd.end();
+  }
+private:
+  std::vector<u8> kinds;
+  std::vector<std::pair<ivec3, u8>> found;
+  Tex tex[3];
+  u64 frameNo = 0;
+};
+
+}  // namespace
+
+void registerShipScreensLayer() { registerRenderLayer([](GameSession&) { return std::make_shared<ShipScreensLayer>(); }); }
+
+} // namespace dq

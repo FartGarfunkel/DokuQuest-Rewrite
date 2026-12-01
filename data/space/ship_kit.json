@@ -473,6 +473,97 @@
    "helm": false,
    "seals": false,
    "turns": false
+  },
+  {
+   "anim": "sk_screen_nav",
+   "key": "sk_helm_console",
+   "group": "console",
+   "glow": true,
+   "model": "sk_helm_console",
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "anim": "sk_screen_text",
+   "key": "sk_desk_monitor",
+   "group": "console",
+   "glow": true,
+   "model": "sk_desk_monitor",
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_desk_keyboard",
+   "group": "console",
+   "glow": false,
+   "model": "sk_desk_keyboard",
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "anim": "sk_terminal_front",
+   "key": "sk_wall_terminal",
+   "group": "console",
+   "glow": true,
+   "model": null,
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_status_screen",
+   "group": "console",
+   "glow": true,
+   "model": null,
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_power_board",
+   "group": "console",
+   "glow": true,
+   "model": null,
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_holo_panel",
+   "group": "console",
+   "glow": false,
+   "model": "sk_holo_panel",
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_star_table",
+   "group": "console",
+   "glow": false,
+   "model": "sk_star_table",
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
   }
  ]
 }

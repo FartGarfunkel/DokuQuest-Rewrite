@@ -38,6 +38,9 @@ GLOW = {
     'red': [('FF3B30', 255), ('FF7A6E', 255), ('B0201A', 160)],
     'green': [('3BE36B', 255), ('9CF5B4', 255), ('1E9A44', 160)],
     'edge': [('2FA8FF', 170)],
+    # a screen's whole face shines with its own light, its dark background too (so it reads in a dark room)
+    'screen': [('06140B', 255), ('0B2414', 255), ('39FF6A', 255), ('1E8A3A', 255), ('2FA8FF', 255), ('1A8CFF', 255)],
+    'amberscreen': [('1A0F00', 255), ('2A1800', 255), ('FFB000', 255), ('8A5A00', 255)],
 }
 
 def px(im, x, y, c, a=255):
@@ -383,3 +386,90 @@ def pegboard(rng):
     for y in range(2, S, 4):
         for x in range(2, S, 4): px(im, x, y, PAL['seam'])
     return im
+
+
+# ---- consoles and screens (Task 5) ----
+import math
+
+WORDS = ['NAV', 'SYS OK', 'HULL 98%', 'O2 21%', 'FUEL', 'DRIVE', 'COIL', 'SCAN', 'PWR 4.2', 'TEMP 19', 'GRID', 'LINK', 'VECTOR',
+         'ORBIT', 'BURN 0', 'DOCK', 'RADAR', 'PING', 'AUX', 'CARGO', 'BAY 2', 'CREW 3', 'LOG 41', 'READY']
+
+def screen_frames(rng, n, kind):
+    """n frames of a screen filling the tile (a 1 px dark rim): 'text' scrolls green lines with a cursor, 'radar' sweeps
+    a line round a ring with a blip, 'bars' moves amber bars, 'wave' runs a waveform under a header."""
+    lines = [rng.choice(WORDS) for _ in range(n + 6)]
+    out = []
+    for f in range(n):
+        im = Image.new('RGBA', (S, S))
+        amber = kind == 'bars'
+        bg, fg, dim, scan = (hx('1A0F00'), hx('FFB000'), hx('8A5A00'), hx('2A1800')) if amber else (PAL['term_bg'], PAL['term'], PAL['term_dim'], PAL['term_scan'])
+        rect(im, 0, 0, S - 1, S - 1, bg)
+        for y in range(0, S, 2): rect(im, 1, y, S - 2, y, scan)
+        if kind == 'text':
+            # (from column 6, five characters: a monitor's screen box shows the middle 20 columns of the picture)
+            for i in range(5): text(im, 6, 2 + i * 6, lines[f + i][:5], fg if i % 3 != 2 else dim)
+            if f % 2 == 0: rect(im, 6 + 4 * len(lines[f + 4][:5]), 26, 8 + 4 * len(lines[f + 4][:5]), 30, fg)
+        elif kind == 'radar':
+            cx = cy = 15.5
+            for a in range(0, 360, 4):
+                for r in (6, 13): px(im, int(cx + r * math.cos(math.radians(a))), int(cy + r * math.sin(math.radians(a))), dim)
+            for k in range(-13, 14): px(im, int(cx + k), int(cy), scan); px(im, int(cx), int(cy + k), scan)
+            ang = 2 * math.pi * f / n
+            for r in range(14):
+                for t in range(4): px(im, int(cx + r * math.cos(ang - t * 0.12)), int(cy + r * math.sin(ang - t * 0.12)), fg if t == 0 else dim)
+            if f % 4 < 2: rect(im, 21, 9, 22, 10, hx('2FA8FF'))
+        elif kind == 'bars':
+            for i in range(6):
+                h = 4 + int(18 * (0.5 + 0.5 * math.sin(f * 0.9 + i * 1.3)))
+                rect(im, 3 + i * 5, 29 - h, 5 + i * 5, 29, fg if i % 2 == 0 else dim)
+            text(im, 2, 1, 'PWR', fg)
+        elif kind == 'wave':
+            text(im, 2, 1, 'SIG', fg)
+            for x in range(1, S - 1):
+                y = int(18 + 7 * math.sin((x + f * 4) * 0.35) * math.cos((x - f * 2) * 0.11))
+                px(im, x, y, fg); px(im, x, y + 1, dim)
+        for i in range(S): px(im, i, 0, PAL['seam']); px(im, 0, i, PAL['seam']); px(im, i, S - 1, PAL['seam']); px(im, S - 1, i, PAL['seam'])
+        out.append(im)
+    return out
+
+def terminal_front(rng, frames):
+    """A wall terminal: a hull panel with a green screen set in its upper half, keys below; one picture per frame."""
+    out = []
+    for fr in frames:
+        im = panel(rng, layout='big')
+        rect(im, 3, 2, 28, 17, PAL['seam'])
+        im.paste(fr.crop((1, 1, 25, 15)), (4, 3))
+        for y in (21, 25):
+            for x in range(5, 27, 4): rect(im, x, y, x + 2, y + 1, PAL['panel_hi'])
+        px(im, 27, 28, PAL['ok'])
+        out.append(im)
+    return out
+
+def framed_screen(rng, amber=False):
+    """A live screen's face: a hull panel round a dark screen (the layer writes on it)."""
+    im = panel(rng, layout='big')
+    rect(im, 2, 3, 29, 26, PAL['seam'])
+    bg, scan = (hx('1A0F00'), hx('2A1800')) if amber else (PAL['term_bg'], PAL['term_scan'])
+    rect(im, 3, 4, 28, 25, bg)
+    for y in range(4, 26, 2): rect(im, 3, y, 28, y, scan)
+    for x in range(2, 30): px(im, x, 27, PAL['bevel'])
+    return im
+
+def buttons(rng):
+    im = brushed(rng, PAL['panel'], 3)
+    cols = [PAL['bad'], ACCENT['amber']['core'], PAL['ok'], ACCENT['azure']['core'], PAL['panel_hi']]
+    for y in range(3, S, 7):
+        for x in range(2, S, 5):
+            c = rng.choice(cols)
+            rect(im, x, y, x + 2, y + 2, c); px(im, x + 1, y + 3, PAL['seam'])
+    return im
+
+def keys(rng):
+    im = brushed(rng, hx('3A4047'), 3)
+    for y in range(2, S, 5):
+        for x in range(2, S, 4):
+            rect(im, x, y, x + 2, y + 3, hx('5E656C')); px(im, x, y, hx('8C939A'))
+    return im
+
+def monitor_case(rng):
+    return brushed(rng, hx('5E6B52'), 5)

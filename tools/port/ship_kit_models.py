@@ -84,6 +84,20 @@ def models():
     # a tool rack: a pegboard on the wall with a wrench, a driver, a spanner and a cutter hung on it
     M['sk_tool_rack'] = [box(1, 2, 15, 15, 14, 16, 'sk_pegboard'), box(3, 6, 14.5, 4, 12, 15, LIGHT), box(2.5, 11, 14.5, 4.5, 12.5, 15, LIGHT),
                          box(6, 7, 14.5, 7, 13, 15, CAP), box(9, 5, 14.5, 10, 12, 15, LIGHT), box(12, 8, 14.5, 13, 13, 15, 'sk_beacon_red')]
+    # consoles and screens (Task 5)
+    # the helm console: a cabinet, a desk with a row of buttons, three screens standing at its back (radar, text, bars)
+    M['sk_helm_console'] = [box(0, 0, 6, 16, 8, 16, DARK), box(0, 8, 0, 16, 9, 10, DARK), box(1, 9, 1, 15, 9.3, 4, 'sk_buttons'),
+                            box(0.5, 9, 10, 15.5, 15.5, 12, DARK), box(1, 9.5, 9.6, 5.3, 15, 10, 'sk_screen_nav'),
+                            box(5.85, 9.5, 9.6, 10.15, 15, 10, 'sk_screen_text'), box(10.7, 9.5, 9.6, 15, 15, 10, 'sk_screen_bars')]
+    # a desk monitor: a foot, a neck, the olive case with its green screen, the tube's bulge behind
+    M['sk_desk_monitor'] = [box(5, 0, 6, 11, 0.5, 11, DARK), box(7, 0.5, 8, 9, 3, 9.5, LIGHT), box(2, 3, 7, 14, 13, 12, 'sk_monitor_case'),
+                            box(3, 4, 6.6, 13, 12, 7, 'sk_screen_text'), box(4, 4, 12, 12, 11, 14, 'sk_monitor_case')]
+    M['sk_desk_keyboard'] = [box(1, 0, 4, 15, 1, 12, 'sk_monitor_case'), box(1.5, 1, 4.5, 14.5, 1.5, 11.5, 'sk_keys')]
+    # a holo panel's projector: a bar on the wall low down with its emitter (render/holo_layer.cpp draws the sheet above it)
+    M['sk_holo_panel'] = [box(2, 0.5, 14.5, 14, 2, 16, DARK), box(3, 2, 15, 13, 2.3, 15.8, 'sk_trim_azure')]
+    # the star table: a pedestal, a round-ish top with an azure ring, the projector (the system's globe turns above it)
+    M['sk_star_table'] = [box(3, 0, 3, 13, 6, 13, DARK), box(1, 6, 1, 15, 8, 15, DARK), box(2, 8, 2, 14, 8.3, 14, 'sk_trim_azure'),
+                          box(6, 8, 6, 10, 9, 10, LIGHT)]
     for boxes in M.values():   # back to -z, as the furniture's models are
         for b in boxes: z0, z1 = b['b'][2], b['b'][5]; b['b'][2], b['b'][5] = 16 - z1, 16 - z0
     return M

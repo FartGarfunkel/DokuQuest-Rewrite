@@ -31,7 +31,7 @@ int main(int argc, char** argv) {
   check(mj.has_value() && mj->contains("pieces"), "data/space/ship_kit.json lists the kit");
   if (!mj || !mj->contains("pieces")) { printf("%d passed, %d failed\n", passes, fails); return 1; }
   const json& P = (*mj)["pieces"];
-  check(P.size() >= 43, "the kit lists at least 43 pieces (" + std::to_string(P.size()) + ")");
+  check(P.size() >= 51, "the kit lists at least 51 pieces (" + std::to_string(P.size()) + ")");
 
   std::unordered_map<int, std::string> tileName;
   for (auto& [n, t] : R.tileIndex) tileName[t] = n;
@@ -113,6 +113,29 @@ int main(int argc, char** argv) {
   }
   { const BlockId b = R.blockId("sk_bunk"); check(b && R.block(b).has("bed") && R.block(b).has("bunk"), "sk_bunk: a one-block bed"); }
   { const BlockId b = R.blockId("sk_galley_counter"); check(b && R.block(b).has("table"), "sk_galley_counter: works as a crafting table"); }
+
+  // screens: the decorative ones animate (data/tile_anims.json, 4 frames or more), the live ones show the ship's state
+  // (render/ship_screens_layer.cpp), holo panels and the star table draw their holograms (render/holo_layer.cpp)
+  {
+    auto anims = readJson(dataDir() / "tile_anims.json");
+    std::unordered_map<std::string, int> frames;
+    if (anims && anims->contains("anims")) for (auto& a : (*anims)["anims"]) frames[a.value("tile", std::string())] = a.value("frames", 0);
+    int animated = 0;
+    for (const json& p : P) if (p.contains("anim") && p["anim"].is_string()) {
+      animated++;
+      const std::string t = p["anim"];
+      check(frames.count(t) && frames[t] >= 4, p.value("key", std::string()) + ": its screen " + t + " animates (" + std::to_string(frames.count(t) ? frames[t] : 0) + " frames)");
+    }
+    check(animated >= 3, "at least three kit screens animate (" + std::to_string(animated) + ")");
+  }
+  for (const char* k : {"sk_status_screen", "sk_power_board"}) {
+    const BlockId b = R.blockId(k);
+    check(b && !R.block(b).str("shipScreen").empty(), std::string(k) + ": a live screen of the ship's state");
+  }
+  for (const char* k : {"sk_holo_panel", "sk_star_table"}) {
+    const BlockId b = R.blockId(k);
+    check(b && !R.block(b).str("holo").empty(), std::string(k) + ": draws a hologram");
+  }
 
   // the hull panel is not one picture repeated: it picks among its looks by where it stands (assets/pack_models.h)
   const int hp = R.tile("sk_hull_panel");

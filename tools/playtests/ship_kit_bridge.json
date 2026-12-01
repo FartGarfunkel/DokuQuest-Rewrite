@@ -1,0 +1,647 @@
+{
+ "_comment": "The ship kit's bridge pieces (tools/port/ship_kit.py Task 5) in the kit room: three helm consoles at the strutted window with the captain's seat, the star table's orrery, two holo panels, a desk monitor and keyboard on crates, and the live status screen, power board and a wall terminal in the back wall. Shots are written where the game is started from.",
+ "steps": [
+  {
+   "wait": 60,
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "do": "anchor"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -8,
+    4,
+    -8
+   ],
+   "to": [
+    8,
+    16,
+    14
+   ],
+   "rel": true,
+   "key": "air"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -5,
+    6,
+    1
+   ],
+   "to": [
+    5,
+    11,
+    11
+   ],
+   "rel": true,
+   "key": "sk_hull_panel"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -4,
+    7,
+    2
+   ],
+   "to": [
+    4,
+    10,
+    10
+   ],
+   "rel": true,
+   "key": "air"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -4,
+    6,
+    2
+   ],
+   "to": [
+    4,
+    6,
+    10
+   ],
+   "rel": true,
+   "key": "sk_carbon_deck"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -4,
+    6,
+    2
+   ],
+   "to": [
+    -4,
+    6,
+    10
+   ],
+   "rel": true,
+   "key": "sk_grating"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -3,
+    6,
+    2
+   ],
+   "to": [
+    4,
+    6,
+    2
+   ],
+   "rel": true,
+   "key": "sk_hazard_deck"
+  },
+  {
+   "do": "fill",
+   "from": [
+    0,
+    6,
+    3
+   ],
+   "to": [
+    0,
+    6,
+    10
+   ],
+   "rel": true,
+   "key": "sk_runner_azure",
+   "meta": 2
+  },
+  {
+   "do": "fill",
+   "from": [
+    -3,
+    6,
+    8
+   ],
+   "to": [
+    4,
+    6,
+    8
+   ],
+   "rel": true,
+   "key": "sk_runner_amber",
+   "meta": 1
+  },
+  {
+   "do": "fill",
+   "from": [
+    -5,
+    8,
+    2
+   ],
+   "to": [
+    -5,
+    8,
+    10
+   ],
+   "rel": true,
+   "key": "sk_lit_azure"
+  },
+  {
+   "do": "fill",
+   "from": [
+    5,
+    8,
+    2
+   ],
+   "to": [
+    5,
+    8,
+    10
+   ],
+   "rel": true,
+   "key": "sk_lit_azure"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -5,
+    10,
+    2
+   ],
+   "to": [
+    -5,
+    10,
+    10
+   ],
+   "rel": true,
+   "key": "sk_ceiling_azure"
+  },
+  {
+   "do": "fill",
+   "from": [
+    5,
+    10,
+    2
+   ],
+   "to": [
+    5,
+    10,
+    10
+   ],
+   "rel": true,
+   "key": "sk_ceiling_azure"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -4,
+    8,
+    11
+   ],
+   "to": [
+    4,
+    8,
+    11
+   ],
+   "rel": true,
+   "key": "sk_lit_amber"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -4,
+    10,
+    11
+   ],
+   "to": [
+    4,
+    10,
+    11
+   ],
+   "rel": true,
+   "key": "sk_ceiling_amber"
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 7,
+   "z": 11,
+   "rel": true,
+   "key": "sk_hazard_panel"
+  },
+  {
+   "do": "setBlock",
+   "x": -3,
+   "y": 7,
+   "z": 11,
+   "rel": true,
+   "key": "sk_panel_vent"
+  },
+  {
+   "do": "setBlock",
+   "x": -2,
+   "y": 7,
+   "z": 11,
+   "rel": true,
+   "key": "sk_console_wall"
+  },
+  {
+   "do": "setBlock",
+   "x": -1,
+   "y": 7,
+   "z": 11,
+   "rel": true,
+   "key": "sk_server_wall"
+  },
+  {
+   "do": "setBlock",
+   "x": 0,
+   "y": 7,
+   "z": 11,
+   "rel": true,
+   "key": "sk_console_wall"
+  },
+  {
+   "do": "setBlock",
+   "x": 1,
+   "y": 7,
+   "z": 11,
+   "rel": true,
+   "key": "sk_server_wall"
+  },
+  {
+   "do": "setBlock",
+   "x": 2,
+   "y": 7,
+   "z": 11,
+   "rel": true,
+   "key": "sk_panel_pipes"
+  },
+  {
+   "do": "setBlock",
+   "x": 3,
+   "y": 7,
+   "z": 11,
+   "rel": true,
+   "key": "sk_panel_cables"
+  },
+  {
+   "do": "setBlock",
+   "x": 4,
+   "y": 7,
+   "z": 11,
+   "rel": true,
+   "key": "sk_hazard_panel"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -4,
+    9,
+    11
+   ],
+   "to": [
+    4,
+    9,
+    11
+   ],
+   "rel": true,
+   "key": "sk_panel_pipes"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -5,
+    6,
+    1
+   ],
+   "to": [
+    5,
+    11,
+    1
+   ],
+   "rel": true,
+   "key": "sk_light_hull"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -5,
+    9,
+    1
+   ],
+   "to": [
+    5,
+    9,
+    1
+   ],
+   "rel": true,
+   "key": "sk_livery_band"
+  },
+  {
+   "do": "setBlock",
+   "x": 5,
+   "y": 8,
+   "z": 4,
+   "rel": true,
+   "key": "sk_framed_glass",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 5,
+   "y": 9,
+   "z": 4,
+   "rel": true,
+   "key": "sk_framed_glass",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 5,
+   "y": 8,
+   "z": 5,
+   "rel": true,
+   "key": "sk_strut",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 5,
+   "y": 9,
+   "z": 5,
+   "rel": true,
+   "key": "sk_strut",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 5,
+   "y": 8,
+   "z": 6,
+   "rel": true,
+   "key": "sk_framed_glass",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 5,
+   "y": 9,
+   "z": 6,
+   "rel": true,
+   "key": "sk_framed_glass",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 5,
+   "y": 8,
+   "z": 7,
+   "rel": true,
+   "key": "sk_strut",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 5,
+   "y": 9,
+   "z": 7,
+   "rel": true,
+   "key": "sk_strut",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 5,
+   "y": 8,
+   "z": 8,
+   "rel": true,
+   "key": "sk_framed_glass",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 5,
+   "y": 9,
+   "z": 8,
+   "rel": true,
+   "key": "sk_framed_glass",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 4,
+   "y": 7,
+   "z": 5,
+   "rel": true,
+   "key": "sk_helm_console",
+   "meta": 1
+  },
+  {
+   "do": "setBlock",
+   "x": 4,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "sk_helm_console",
+   "meta": 1
+  },
+  {
+   "do": "setBlock",
+   "x": 4,
+   "y": 7,
+   "z": 7,
+   "rel": true,
+   "key": "sk_helm_console",
+   "meta": 1
+  },
+  {
+   "do": "setBlock",
+   "x": 3,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "sk_captain_seat",
+   "meta": 3
+  },
+  {
+   "do": "setBlock",
+   "x": 0,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "sk_star_table",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 8,
+   "z": 6,
+   "rel": true,
+   "key": "sk_holo_panel",
+   "meta": 3
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 8,
+   "z": 4,
+   "rel": true,
+   "key": "sk_holo_panel",
+   "meta": 3
+  },
+  {
+   "do": "setBlock",
+   "x": -3,
+   "y": 7,
+   "z": 9,
+   "rel": true,
+   "key": "sk_cargo_crate",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": -3,
+   "y": 8,
+   "z": 9,
+   "rel": true,
+   "key": "sk_desk_monitor",
+   "meta": 2
+  },
+  {
+   "do": "setBlock",
+   "x": -2,
+   "y": 7,
+   "z": 9,
+   "rel": true,
+   "key": "sk_cargo_crate",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": -2,
+   "y": 8,
+   "z": 9,
+   "rel": true,
+   "key": "sk_desk_keyboard",
+   "meta": 2
+  },
+  {
+   "do": "setBlock",
+   "x": -2,
+   "y": 8,
+   "z": 11,
+   "rel": true,
+   "key": "sk_status_screen",
+   "meta": 2
+  },
+  {
+   "do": "setBlock",
+   "x": 0,
+   "y": 8,
+   "z": 11,
+   "rel": true,
+   "key": "sk_power_board",
+   "meta": 2
+  },
+  {
+   "do": "setBlock",
+   "x": 2,
+   "y": 8,
+   "z": 11,
+   "rel": true,
+   "key": "sk_wall_terminal",
+   "meta": 2
+  },
+  {
+   "do": "setBlock",
+   "x": 0,
+   "y": 11,
+   "z": 6,
+   "rel": true,
+   "key": "sk_ceiling_light",
+   "meta": 0
+  },
+  {
+   "wait": 30,
+   "do": "tp",
+   "x": -2,
+   "y": 7,
+   "z": 3,
+   "rel": true
+  },
+  {
+   "wait": 40,
+   "do": "lookAt",
+   "x": 3,
+   "y": 8,
+   "z": 6,
+   "rel": true
+  },
+  {
+   "wait": 120,
+   "do": "shot",
+   "path": "bridge_helm.png"
+  },
+  {
+   "wait": 40,
+   "do": "lookAt",
+   "x": 0,
+   "y": 8,
+   "z": 10,
+   "rel": true
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "bridge_screens.png"
+  },
+  {
+   "wait": 40,
+   "do": "lookAt",
+   "x": -4,
+   "y": 8.5,
+   "z": 5,
+   "rel": true
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "bridge_holo.png"
+  },
+  {
+   "wait": 40,
+   "do": "lookAt",
+   "x": 0,
+   "y": 8,
+   "z": 6,
+   "rel": true
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "bridge_table.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/time set 18000"
+  },
+  {
+   "wait": 40,
+   "do": "lookAt",
+   "x": 3,
+   "y": 8,
+   "z": 6,
+   "rel": true
+  },
+  {
+   "wait": 120,
+   "do": "shot",
+   "path": "bridge_helm_night.png"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

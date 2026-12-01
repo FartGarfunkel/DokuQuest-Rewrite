@@ -128,14 +128,62 @@ def paint_fittings():
     glow['sk_locker_front'] = P.GLOW['amber']
     out['sk_crate_side'] = P.crate_side(rng); out['sk_crate_cap'] = P.crate_cap(rng); out['sk_bulk_side'] = P.bulk_side(rng)
     out['sk_galley_front'] = P.galley_front(rng); out['sk_sink'] = P.sink(rng); out['sk_pegboard'] = P.pegboard(rng)
+    # consoles and screens (Task 5): the first frame of each animated screen is its picture; the rest go to data/tile_anims
+    for name, kind, n in (('sk_screen_text', 'text', 6), ('sk_screen_nav', 'radar', 8), ('sk_screen_bars', 'bars', 6)):
+        fr = P.screen_frames(rng, n, kind); out[name] = fr[0]; ANIMS[name] = fr
+        glow[name] = P.GLOW['amberscreen'] if kind == 'bars' else P.GLOW['screen']
+    tf = P.terminal_front(rng, P.screen_frames(rng, 6, 'text'))
+    out['sk_terminal_front'] = tf[0]; ANIMS['sk_terminal_front'] = tf; glow['sk_terminal_front'] = P.GLOW['screen'] + P.GLOW['leds']
+    out['sk_status_front'] = P.framed_screen(rng); glow['sk_status_front'] = P.GLOW['screen']
+    out['sk_power_front'] = P.framed_screen(rng, amber=True); glow['sk_power_front'] = P.GLOW['amberscreen']
+    out['sk_buttons'] = P.buttons(rng); glow['sk_buttons'] = P.GLOW['leds'] + P.GLOW['amber'] + P.GLOW['azure']
+    out['sk_keys'] = P.keys(rng); out['sk_monitor_case'] = P.monitor_case(rng)
+    # the ship computer, its monitor and keyboard, restyled to match (their keys stay; the monitor's screen lines up with
+    # render/monitor_layer.cpp's picture)
+    out['computer_front'] = P.terminal_front(rng, P.screen_frames(rng, 1, 'wave'))[0]; glow['computer_front'] = P.GLOW['screen'] + P.GLOW['leds']
+    out['computer_side'] = P.panel(rng, layout='vent')
+    mf = P.panel(rng, layout='big'); P.rect(mf, 3, 6, 28, 25, P.PAL['seam']); P.rect(mf, 4, 7, 27, 24, P.PAL['term_bg']); out['monitor_front'] = mf
+    out['monitor_side'] = P.panel(rng, layout='big'); out['keyboard_top'] = P.keys(rng)
     return out, items, glow
+
+ANIMS = {}   # picture -> its frames (the first is the picture itself)
+
+def write_anims(d):
+    """The kit's animated screens into data/tile_anims.png/.json: each picture a row of frames after the game's own rows;
+    a rerun puts them back in the same rows."""
+    from PIL import Image
+    jp, pp = d / 'tile_anims.json', d / 'tile_anims.png'
+    j = json.loads(jp.read_text()); im = Image.open(pp).convert('RGBA')
+    S = j.get('size', 32)
+    ours = {a['tile']: a for a in j['anims'] if a['tile'] in ANIMS}
+    nextRow = max([a['row'] for a in j['anims'] if a['tile'] not in ANIMS] + [-1]) + 1
+    rows = {}
+    for t in ANIMS:
+        if t in ours: rows[t] = ours[t]['row']
+    for t in ANIMS:
+        if t not in rows:
+            used = set(rows.values()) | {a['row'] for a in j['anims']}
+            while nextRow in used: nextRow += 1
+            rows[t] = nextRow; nextRow += 1
+    W = max(im.width, max(len(f) for f in ANIMS.values()) * S); H = max(im.height, (max(rows.values()) + 1) * S)
+    if (W, H) != im.size:
+        big = Image.new('RGBA', (W, H), (0, 0, 0, 0)); big.paste(im, (0, 0)); im = big
+    for t, frames in ANIMS.items():
+        r = rows[t]
+        im.paste(Image.new('RGBA', (W, S), (0, 0, 0, 0)), (0, r * S))
+        for k, f in enumerate(frames): im.paste(f, (k * S, r * S))
+        a = ours.get(t) or {'tile': t}
+        a.update({'tile': t, 'fps': 4, 'frames': len(frames), 'row': r})
+        if t not in ours: j['anims'].append(a)
+    im.save(pp)
+    jp.write_text(json.dumps(j, indent=0))   # (the file's own layout)
 
 # key, name, picture(s), group, extra block props, recipe
 def pieces():
     D = []
-    def add(key, name, tex, group, props=None, recipe=None, glow=False, n=4, base='iron_block', model=None, upper=None, icon=None):
+    def add(key, name, tex, group, props=None, recipe=None, glow=False, n=4, base='iron_block', model=None, upper=None, icon=None, anim=None):
         D.append({'key': key, 'name': name, 'tex': tex, 'group': group, 'props': props or {}, 'recipe': recipe, 'glow': glow, 'n': n,
-                  'base': base, 'model': model, 'upper': upper, 'icon': icon})
+                  'base': base, 'model': model, 'upper': upper, 'icon': icon, 'anim': anim})
     H, Pn, C = 'hull_plate', 'sk_hull_panel', 'sk_carbon_deck'
     add('sk_hull_panel', 'Hull Panel', 'sk_hull_panel', 'wall', recipe=(['HHH', 'HIH', 'HHH'], {'H': H, 'I': 'iron_ingot'}), n=8)
     add('sk_panel_vent', 'Vent Panel', 'sk_panel_vent', 'wall', recipe=(['PBP'], {'P': Pn, 'B': 'iron_bars'}), n=3)
@@ -190,6 +238,16 @@ def pieces():
     add('sk_galley_counter', 'Galley Counter', 'sk_galley_front', 'living', dict(MODEL, table=True, carry=True, sound='metal', hardness=3), (['III', 'PTP', 'PPP'], {'I': 'iron_ingot', 'T': 'crafting_table', 'P': Pn}), n=1, base='crafting_table', model='sk_galley_counter')
     add('sk_pallet_rack', 'Pallet Rack', 'sk_grating', 'storage', dict(MODEL, sound='metal', hardness=3), (['I I', 'GGG', 'I I'], {'I': 'iron_ingot', 'G': 'sk_grating'}), n=2, model='sk_pallet_rack')
     add('sk_tool_rack', 'Tool Rack', 'sk_pegboard', 'storage', dict(MODEL, sound='metal', hardness=2), (['ISI', 'PPP'], {'I': 'iron_ingot', 'S': 'stick', 'P': Pn}), n=1, model='sk_tool_rack')
+    # Task 5: consoles and screens
+    SCR = dict(MODEL, sound='metal', hardness=3)
+    add('sk_helm_console', 'Helm Console', 'sk_screen_nav', 'console', dict(SCR, light=5), (['GGG', 'KLK', 'PPP'], {'G': 'glass_pane', 'K': 'circuit_board', 'L': 'logic_core', 'P': Pn}), glow=True, n=1, model='sk_helm_console', anim='sk_screen_nav')
+    add('sk_desk_monitor', 'Desk Monitor', 'sk_screen_text', 'console', dict(SCR, light=4), (['PGP', 'PKP', ' I '], {'P': Pn, 'G': 'glass_pane', 'K': 'circuit_board', 'I': 'iron_ingot'}), glow=True, n=1, model='sk_desk_monitor', anim='sk_screen_text')
+    add('sk_desk_keyboard', 'Desk Keyboard', 'sk_keys', 'console', dict(SCR, hardness=1), (['BBB', 'PPP'], {'B': 'stone_button', 'P': Pn}), n=1, model='sk_desk_keyboard')
+    add('sk_wall_terminal', 'Wall Terminal', {'side': 'sk_hull_panel', 'top': 'sk_hull_panel', 'front': 'sk_terminal_front'}, 'console', {'light': 4}, (['PGP', 'PKP', 'PPP'], {'P': Pn, 'G': 'glass_pane', 'K': 'circuit_board'}), glow=True, n=2, anim='sk_terminal_front')
+    add('sk_status_screen', 'Status Screen', {'side': 'sk_hull_panel', 'top': 'sk_hull_panel', 'front': 'sk_status_front'}, 'console', {'light': 4, 'shipScreen': 'status'}, (['PGP', 'PRP'], {'P': Pn, 'G': 'glass_pane', 'R': 'redstone'}), glow=True, n=2)
+    add('sk_power_board', 'Power Board', {'side': 'sk_hull_panel', 'top': 'sk_hull_panel', 'front': 'sk_power_front'}, 'console', {'light': 4, 'shipScreen': 'power'}, (['PGP', 'PWP'], {'P': Pn, 'G': 'glass_pane', 'W': 'copper_wire'}), glow=True, n=2)
+    add('sk_holo_panel', 'Holo Panel', 'sk_trim_azure', 'console', dict(SCR, light=4, holo='panel'), (['DGD', 'PKP'], {'D': 'light_blue_dye', 'G': 'glass_pane', 'K': 'circuit_board', 'P': Pn}), n=2, model='sk_holo_panel')
+    add('sk_star_table', 'Star Table', 'sk_trim_azure', 'console', dict(SCR, light=5, holo='globe'), (['DGD', 'KCK', 'PPP'], {'D': 'light_blue_dye', 'G': 'glass_pane', 'K': 'circuit_board', 'C': 'star_chart', 'P': Pn}), n=1, model='sk_star_table')
     return D
 
 VARIANTS = {'sk_hull_panel': [['sk_hull_panel', 3], ['sk_hull_panel_b', 5], ['sk_hull_panel_c', 1], ['sk_hull_panel_d', 1]],
@@ -224,6 +282,7 @@ def main(d):
     idir = d / 'textures' / 'item'; idir.mkdir(parents=True, exist_ok=True)
     for k, im in _cache['items'].items(): im.save(idir / (k + '.png'))
     for name, boxes in M.models().items(): M.add_shape(d, name, boxes)
+    write_anims(d)
     bj = json.loads((d / 'blocks.json').read_text()); items = json.loads((d / 'items.json').read_text())
     bkeys = {b['key']: b for b in bj['blocks'] if isinstance(b, dict)}
     def block(key, base_key, upd):
@@ -251,9 +310,11 @@ def main(d):
         shape, key = p['recipe']
         r = {'out': p['key'], 'n': p['n'], 'shape': shape, 'key': key, 'h': len(shape), 'w': max(len(x) for x in shape), 'idx': idx, 'shipKit': True, 'group': 'building'}
         idx += 1; rs.append(r)
-        manifest.append({'key': p['key'], 'group': p['group'], 'glow': p['glow'], 'model': p['model'], 'container': p['props'].get('container', 0),
+        if p['anim']: manifest_extra = {'anim': p['anim']}
+        else: manifest_extra = {}
+        manifest.append(dict(manifest_extra, **{'key': p['key'], 'group': p['group'], 'glow': p['glow'], 'model': p['model'], 'container': p['props'].get('container', 0),
                          'seat': p['props'].get('seat', 0), 'helm': bool(p['props'].get('helm')),
-                         'seals': p['group'] in ('wall', 'hull', 'floor', 'glass', 'door'), 'turns': bool(p['props'].get('axisBlock'))})
+                         'seals': p['group'] in ('wall', 'hull', 'floor', 'glass', 'door'), 'turns': bool(p['props'].get('axisBlock'))}))
     (d / 'space').mkdir(exist_ok=True)
     (d / 'space' / 'ship_kit.json').write_text(json.dumps({'_comment': 'The ship block kit (tools/port/ship_kit.py): every piece and what it must have; tools/test_ship_kit.cpp checks it.', 'pieces': manifest}, indent=1))
     (d / 'space' / 'ship_glow.json').write_text(json.dumps({'_comment': 'Pictures whose pixels of these colours glow (within 24 of the colour), with how brightly (assets/tileset.cpp).',

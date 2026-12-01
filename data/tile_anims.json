@@ -109,6 +109,30 @@
 "fps": 8,
 "frames": 32,
 "row": 17
+},
+{
+"tile": "sk_screen_text",
+"fps": 4,
+"frames": 6,
+"row": 18
+},
+{
+"tile": "sk_screen_nav",
+"fps": 4,
+"frames": 8,
+"row": 19
+},
+{
+"tile": "sk_screen_bars",
+"fps": 4,
+"frames": 6,
+"row": 20
+},
+{
+"tile": "sk_terminal_front",
+"fps": 4,
+"frames": 6,
+"row": 21
 }
 ]
 }

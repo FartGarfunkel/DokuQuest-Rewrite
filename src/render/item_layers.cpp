@@ -51,6 +51,8 @@ void registerMovingLayer();   // render/moving_layer.cpp
 void registerFelledLayer();   // render/felled_layer.cpp
 void registerSignLayer();
 void registerMonitorLayer();
+void registerShipScreensLayer();
+void registerHoloLayer();
 void registerStandLayer();
 void registerHeldLightFx();
 void registerWinterVillageLayer();
@@ -81,6 +83,8 @@ void registerItemLayers() {
   registerFelledLayer();
   registerSignLayer();           // render/sign_layer.cpp
   registerMonitorLayer();        // render/monitor_layer.cpp: the ship computers' screens
+  registerShipScreensLayer();    // render/ship_screens_layer.cpp: the ship kit's live status screens and power boards
+  registerHoloLayer();           // render/holo_layer.cpp: the ship kit's holo panels and the star table's orrery
   registerStandLayer();         // render/stand_layer.cpp         // render/swing_layer.cpp
   registerHeldLightFx();       // render/held_light_fx.cpp
   registerWinterVillageLayer();   // render/winter_village_layer.cpp (December)
