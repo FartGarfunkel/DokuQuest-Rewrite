@@ -1,19 +1,66 @@
-// render/skin_layer.cpp — the rooms' low-poly skin drawn (render/skin_mesh.h): round the camera, every frame block's face
-// that looks into a room gets its panelling. Built on the main thread when the world changes (World::editSerial) or the
-// camera has moved on, from a scan of the cells round it; quads grouped by the light in the cell each face looks into
-// (one mesh per light, drawn with it, so a lamp's corner is bright and a dark one dark), glowing parts unlit. What counts
-// as open air to the skin: air, and anything that doesn't fill its cell (a fitting, a lamp, a low-poly prop).
+// render/skin_layer.cpp — the rooms' low-poly skin drawn (render/skin_mesh.h). What it costs, and when:
+//   - Each chunk round the camera is looked through once for skin blocks (frame walls, floors, windows) and again only when
+//     its blocks change (Chunk::edits) or it is loaded anew; a world with none near costs a few lookups, and only on a
+//     frame when the world changed or the camera crossed into another chunk.
+//   - The skin is built for the chunks that have skin blocks, plus a ring of one chunk round them (the rooms' fill reads
+//     past their walls; beyond the ring is the unknown: a fill meeting it is no room). It is rebuilt only when one of those
+//     chunks changes or the set of them does, on a worker from a copy of the cells (what each is to the skin, and its
+//     light); the main thread copies and uploads. Walking about a ship rebuilds nothing.
+//   - Light settles a little after a block changes, so a rebuild for a change is followed by one more half a second on.
+// Quads are grouped by the light in the cell each face looks into (one mesh per light, drawn with it, so a lamp's corner is
+// bright and a dark one dark), glowing parts unlit. What counts as open air to the skin: air, and anything that doesn't
+// fill its cell (a fitting, a lamp, a low-poly prop); doors close a room.
 #include "render/item_layers.h"
 #include "render/skin_mesh.h"
 #include "assets/char_lowpoly.h"
 #include "client/app.h"
+#include "world/shapes.h"
+#include "sim/blockinfo.h"
+#include <atomic>
 #include <map>
+#include <unordered_map>
 
 namespace dq {
 namespace {
 
-constexpr int R_SKIN = 20;            // cells round the camera
+constexpr int R_CH = 2;               // chunks round the camera's whose skin is drawn (5 x 5)
 constexpr float GRID = 1.f / 256.f;   // the meshes' grid (a vertex's place, in blocks)
+constexpr int SETTLE_FRAMES = 30;     // the rebuild after a change, once its light has settled
+
+// the cells the worker builds from: what each is to the skin and its light, over a box; past it, the unknown
+struct Snap {
+  ivec3 lo{0}, size{0};
+  std::vector<i8> kind;
+  std::vector<u8> light;
+  ivec3 buildLo{0}, buildHi{-1};   // the skin cells skinned (the chunks with skin blocks)
+  bool in(ivec3 c) const { const ivec3 r = c - lo; return r.x >= 0 && r.y >= 0 && r.z >= 0 && r.x < size.x && r.y < size.y && r.z < size.z; }
+  size_t idx(ivec3 c) const { const ivec3 r = c - lo; return ((size_t)r.y * size.z + r.z) * size.x + r.x; }
+};
+struct Built {
+  std::atomic<bool> done{false};
+  ivec3 origin{0};
+  std::map<u8, VoxelMeshData> parts;
+};
+
+void buildFrom(const Snap& S, Built& B) {
+  auto skinAt = [&](ivec3 c) -> int { return S.in(c) ? S.kind[S.idx(c)] : (int)SKIN_VOID; };
+  std::vector<SkinQuad> Q;
+  buildSkin(skinAt, S.buildLo, S.buildHi, Q);
+  B.origin = S.lo - ivec3(1);
+  for (const SkinQuad& q : Q) {
+    const u8 l = S.in(q.cell) ? S.light[S.idx(q.cell)] : (u8)0xF0;   // (the light of the air the face looks into)
+    VoxelMeshData& md = B.parts[l];
+    for (int k = 0; k < 4; k++) {
+      const vec3 g = (q.p[k] - vec3(B.origin)) / GRID;
+      VoxelVertex v;
+      v.x = (u16)std::clamp((int)std::lround(g.x), 0, 65535); v.y = (u16)std::clamp((int)std::lround(g.y), 0, 65535); v.z = (u16)std::clamp((int)std::lround(g.z), 0, 65535);
+      v.pad = 0; v.nao = (u8)(VOXEL_FACE_FLAT | 3 << 3);
+      v.rgba = (q.rgba & 0xFFFFFFu) | (q.glow ? (u32)VOXEL_GLOW << 24 : 0xFF000000u);
+      md.verts.push_back(v);
+    }
+  }
+  B.done = true;
+}
 
 class SkinLayer : public RenderLayer {
 public:
@@ -23,19 +70,23 @@ public:
     if (!s.player) return;
     World& w = s.world();
     const Registry& R = reg();
-    if (kinds.empty()) {
-      kinds.assign(R.blocks.size(), (i8)SKIN_OTHER);
-      for (size_t i = 0; i < R.blocks.size(); i++) {
-        const BlockDef& b = R.blocks[i];
-        const std::string k = b.str("skin");
-        if (k == "wall") kinds[i] = SKIN_WALL; else if (k == "window") kinds[i] = SKIN_WINDOW;
-        else if (i == AIR || !b.solid || b.has("lowpoly") || (b.render != Render::Cube && b.render != Render::Cutout) || R.tShape[(BlockId)i]) kinds[i] = SKIN_AIR;
-        if (!k.empty()) anySkin = true;
-      }
-    }
+    if (kinds.empty()) classify(R);
     if (!anySkin) return;
+    if (&w != world) { world = &w; seen.clear(); wantSig = builtSig = 0; meshes.clear(); pending.reset(); serial = ~0ull; }
+    if (seen.size() > 4096) seen.clear();   // (the chunks walked past: looked through again when met again)
     const ivec3 cam = ivec3(glm::floor(vec3(s.player->pos)));
-    if (w.editSerial != serial || &w != world || glm::any(glm::greaterThan(glm::abs(cam - centre), ivec3(6)))) rebuild(w, cam);
+    const ChunkKey camCh{dimOfY(std::clamp(cam.y, 0, WORLD_H - 1)), cam.x >> 4, cam.z >> 4};
+    // (nothing changed in the world, the camera in the same chunk: what was decided stands)
+    if (w.editSerial != serial || !(camCh == lastCam)) { serial = w.editSerial; lastCam = camCh; look(w, camCh); }
+    if (pending && pending->done) {
+      meshes.clear();
+      for (auto& [l, md] : pending->parts) { auto g = std::make_unique<VoxelMeshGL>(); g->upload(md); meshes[l] = std::move(g); }
+      origin = pending->origin;
+      pending.reset();
+    }
+    if (!pending && wantSig != builtSig) start(s, w);   // (one build at a time; a change meanwhile waits for it)
+    else if (!pending && settleAt && frameNo >= settleAt) { settleAt = 0; start(s, w); }
+    frameNo++;
     if (meshes.empty()) return;
     const vec3 rel = f.cam.rel(glm::dvec3(origin));
     const mat4 m = glm::scale(glm::translate(mat4(1), rel), vec3(GRID));
@@ -47,39 +98,106 @@ public:
 private:
   std::vector<i8> kinds;
   bool anySkin = false;
-  u64 serial = ~0ull;
   const World* world = nullptr;
-  ivec3 centre{1 << 30}, origin{0};
+  u64 serial = ~0ull, frameNo = 0, settleAt = 0;
+  ChunkKey lastCam{-1, 1 << 30, 1 << 30};
+  struct Seen { const Chunk* c = nullptr; u32 load = 0, edits = 0; u16 skinSecs = 0; };   // (skinSecs: a bit per section with skin blocks)
+  std::unordered_map<ChunkKey, Seen, ChunkKeyHash> seen;
+  // what to build: the chunks with skin round the camera, and the signature of every chunk the build reads
+  std::vector<ChunkKey> skinChunks;
+  int secLo = 0, secHi = -1;
+  u64 wantSig = 0, builtSig = 0;
+  std::shared_ptr<Built> pending;
+  ivec3 origin{0};
   std::map<u8, std::unique_ptr<VoxelMeshGL>> meshes;
 
-  void rebuild(World& w, ivec3 cam) {
-    serial = w.editSerial; world = &w; centre = cam;
-    meshes.clear();
-    const ivec3 lo = cam - ivec3(R_SKIN), hi = cam + ivec3(R_SKIN);
-    origin = lo - ivec3(1);
-    auto skinAt = [&](ivec3 c) -> int { if (!inWorldY(c.y)) return SKIN_AIR; const BlockId b = w.getBlock(c.x, c.y, c.z); return b < kinds.size() ? kinds[b] : SKIN_OTHER; };
-    bool any = false;
-    for (int x = lo.x; x <= hi.x && !any; x++) for (int y = lo.y; y <= hi.y && !any; y++) for (int z = lo.z; z <= hi.z; z++) { const int k = skinAt({x, y, z}); if (k == SKIN_WALL || k == SKIN_WINDOW) { any = true; break; } }
-    if (!any) return;
-    std::vector<SkinQuad> Q;
-    buildSkin(skinAt, lo, hi, Q);
-    std::map<u8, VoxelMeshData> parts;
-    for (const SkinQuad& q : Q) {
-      // the light of the cell the face looks into: a hair out along its face
-      const vec3 mid = (q.p[0] + q.p[1] + q.p[2] + q.p[3]) * 0.25f, n = glm::normalize(glm::cross(q.p[1] - q.p[0], q.p[2] - q.p[0]));
-      const ivec3 a = ivec3(glm::floor(mid + n * 0.2f));
-      const u8 l = inWorldY(a.y) ? w.getLight(a.x, a.y, a.z) : (u8)0xF0;
-      VoxelMeshData& md = parts[l];
-      for (int k = 0; k < 4; k++) {
-        const vec3 g = (q.p[k] - vec3(origin)) / GRID;
-        VoxelVertex v;
-        v.x = (u16)std::clamp((int)std::lround(g.x), 0, 65535); v.y = (u16)std::clamp((int)std::lround(g.y), 0, 65535); v.z = (u16)std::clamp((int)std::lround(g.z), 0, 65535);
-        v.pad = 0; v.nao = (u8)(VOXEL_FACE_FLAT | 3 << 3);
-        v.rgba = (q.rgba & 0xFFFFFFu) | (q.glow ? (u32)VOXEL_GLOW << 24 : 0xFF000000u);
-        md.verts.push_back(v);
+  void classify(const Registry& R) {
+    kinds.assign(R.blocks.size(), (i8)SKIN_OTHER);
+    for (size_t i = 0; i < R.blocks.size(); i++) {
+      const BlockDef& b = R.blocks[i];
+      const std::string k = b.str("skin");
+      const BlockId id = (BlockId)i;
+      if (k == "wall") kinds[i] = SKIN_WALL; else if (k == "floor") kinds[i] = SKIN_FLOOR; else if (k == "window") kinds[i] = SKIN_WINDOW;
+      else if (i != AIR && (bhas(id, BF::Door) || R.tShape[id] == ShapeKind::Door || R.tShape[id] == ShapeKind::Trapdoor)) kinds[i] = SKIN_DOOR;
+      else if (i == AIR || !b.solid || b.has("lowpoly") || (b.render != Render::Cube && b.render != Render::Cutout) || R.tShape[id]) kinds[i] = SKIN_AIR;
+      if (!k.empty()) anySkin = true;
+    }
+  }
+  bool skinKind(BlockId b) const { return b < kinds.size() && kinds[b] >= SKIN_WALL && kinds[b] <= SKIN_WINDOW; }
+  // a chunk's sections with skin blocks (looked through again only when it changed)
+  const Seen& seenOf(World& w, const ChunkKey& k) {
+    const Chunk* c = w.chunk(k.dim, k.cx, k.cz);
+    Seen& S = seen[k];
+    if (S.c == c && (!c || (S.load == c->loadId && S.edits == c->edits))) return S;
+    S.c = c; S.load = c ? c->loadId : 0; S.edits = c ? c->edits : 0; S.skinSecs = 0;
+    if (c) for (int sy = 0; sy < SECS; sy++) if (const Section* sec = c->section(sy)) {
+      for (int i = 0; i < 4096; i++) if (skinKind(sec->blocks[i])) { S.skinSecs |= (u16)(1u << sy); break; }
+    }
+    return S;
+  }
+  static u64 mix(u64 h, u64 v) { h ^= v + 0x9E3779B97F4A7C15ull + (h << 6) + (h >> 2); return h; }
+  void look(World& w, const ChunkKey& cc) {
+    skinChunks.clear(); secLo = SECS; secHi = -1;
+    for (int dz = -R_CH; dz <= R_CH; dz++) for (int dx = -R_CH; dx <= R_CH; dx++) {
+      const ChunkKey k{cc.dim, cc.cx + dx, cc.cz + dz};
+      const Seen& S = seenOf(w, k);
+      if (!S.skinSecs) continue;
+      skinChunks.push_back(k);
+      for (int sy = 0; sy < SECS; sy++) if (S.skinSecs & (1u << sy)) { secLo = std::min(secLo, sy); secHi = std::max(secHi, sy); }
+    }
+    if (skinChunks.empty()) { wantSig = builtSig = 0; meshes.clear(); pending.reset(); return; }
+    // the signature: every chunk the build reads (the skin chunks and the ring round them), as loaded and as edited
+    u64 h = 1469598103934665603ull;
+    int x0 = 1 << 30, x1 = -(1 << 30), z0 = 1 << 30, z1 = -(1 << 30);
+    for (auto& k : skinChunks) { x0 = std::min(x0, k.cx); x1 = std::max(x1, k.cx); z0 = std::min(z0, k.cz); z1 = std::max(z1, k.cz); }
+    for (int cz = z0 - 1; cz <= z1 + 1; cz++) for (int cx = x0 - 1; cx <= x1 + 1; cx++) {
+      const Chunk* c = w.chunk(cc.dim, cx, cz);
+      h = mix(h, c ? c->loadId : 0u); h = mix(h, c ? c->edits : 0u);
+    }
+    h = mix(h, (u64)(u32)cc.dim); h = mix(h, (u64)(u32)x0); h = mix(h, (u64)(u32)z0); h = mix(h, (u64)(u32)x1); h = mix(h, (u64)(u32)z1);
+    h = mix(h, (u64)secLo); h = mix(h, (u64)secHi);
+    if (h != wantSig) { wantSig = h; if (builtSig) settleAt = frameNo + SETTLE_FRAMES; }
+  }
+  // copy the cells the build reads and set it going on a worker
+  void start(GameSession& s, World& w) {
+    builtSig = wantSig;
+    if (skinChunks.empty()) return;
+    const int dim = skinChunks[0].dim;
+    int x0 = 1 << 30, x1 = -(1 << 30), z0 = 1 << 30, z1 = -(1 << 30);
+    for (auto& k : skinChunks) { x0 = std::min(x0, k.cx); x1 = std::max(x1, k.cx); z0 = std::min(z0, k.cz); z1 = std::max(z1, k.cz); }
+    auto S = std::make_shared<Snap>();
+    const int base = dimBase(dim);
+    const int yl = std::max(0, secLo * 16 - 16), yh = std::min(DIM_H - 1, secHi * 16 + 31);   // (band-local: a section's margin over and under)
+    S->lo = ivec3((x0 - 1) * 16, base + yl, (z0 - 1) * 16);
+    S->size = ivec3((x1 - x0 + 3) * 16, yh - yl + 1, (z1 - z0 + 3) * 16);
+    S->buildLo = ivec3(x0 * 16, base + secLo * 16, z0 * 16);
+    S->buildHi = ivec3(x1 * 16 + 15, base + secHi * 16 + 15, z1 * 16 + 15);
+    const size_t n = (size_t)S->size.x * S->size.y * S->size.z;
+    S->kind.assign(n, (i8)SKIN_VOID); S->light.assign(n, 0xF0);
+    for (int cz = z0 - 1; cz <= z1 + 1; cz++) for (int cx = x0 - 1; cx <= x1 + 1; cx++) {
+      const Chunk* c = w.chunk(dim, cx, cz);
+      if (!c) continue;   // (not loaded: the unknown)
+      for (int y = yl; y <= yh; y++) {
+        const Section* sec = c->section(y >> 4);
+        for (int lz = 0; lz < 16; lz++) {
+          const ivec3 at(cx * 16, base + y, cz * 16 + lz);
+          size_t i = S->idx(at);
+          if (!sec) {   // all air: its light the chunk's for an empty section
+            for (int lx = 0; lx < 16; lx++, i++) { S->kind[i] = SKIN_AIR; S->light[i] = c->airLight[y >> 4]; }
+            continue;
+          }
+          const int si = secIdx(0, y & 15, lz);
+          for (int lx = 0; lx < 16; lx++, i++) {
+            const BlockId b = sec->blocks[si + lx];
+            S->kind[i] = b < kinds.size() ? kinds[b] : (i8)SKIN_OTHER;
+            S->light[i] = sec->light[si + lx];
+          }
+        }
       }
     }
-    for (auto& [l, md] : parts) { auto g = std::make_unique<VoxelMeshGL>(); g->upload(md); meshes[l] = std::move(g); }
+    auto B = std::make_shared<Built>();
+    pending = B;
+    s.app.pool->submit([S, B]() { buildFrom(*S, *B); }, -1);
   }
 };
 

@@ -1,4 +1,5 @@
 #include "world/world.h"
+#include <atomic>
 #include <algorithm>
 #include "world/carve_forms.h"
 #include "world/region.h"
@@ -367,6 +368,7 @@ void World::insertChunk(std::unique_ptr<Chunk> c) {
   bool wasLoaded = c->extra.is_object() && c->extra.contains("_loaded");
   if (wasLoaded) c->extra.erase("_loaded");
   Chunk* raw = c.get();
+  { static std::atomic<u32> loads{0}; raw->loadId = ++loads; }
   map[k] = std::move(c);
   lastChunk = nullptr;
   if (!wasLoaded && !(raw->extra.is_object() && raw->extra.value("populated", false))) needPopulate.insert(k);

@@ -112,6 +112,8 @@ public:
   bool lightReady = false;
   i64 savedAt = 0;
   u32 edits = 0;                  // counts its blocks changing (what reads it now and then sees it change: render/env_layers.cpp)
+  u32 loadId = 0;                 // set as it joins the world (World::insertChunk), never the same twice: a chunk loaded anew
+                                  // where one was (even at the same address) is told apart (render/skin_layer.cpp)
   std::atomic<int> refs{0};       // background readers (meshing gathers on the main thread, so rarely used)
   json extra;                     // per-chunk data for systems (structures placed, etc.)
   // cells whose block a player put down (colIdx; World::placedAt): saved with the chunk ("pl", runs of indices), cleared
