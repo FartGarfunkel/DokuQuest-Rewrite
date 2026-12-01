@@ -1,0 +1,16 @@
+{"steps": [
+  {"wait": 120, "do": "cmd", "text": "/tp moon 60 60"},
+  {"wait": 1500, "do": "expect", "realm": 5},
+  {"do": "give", "item": "ore_scanner", "n": 1, "clear": true},
+  {"do": "look", "yaw": 0, "pitch": 70},
+  {"wait": 5, "do": "mouse", "button": "right"},
+  {"wait": 30, "do": "anchor"},
+  {"do": "fill", "from": [-1, 0, 1], "to": [1, 2, 3], "rel": true, "key": "air"},
+  {"do": "setBlock", "x": 0, "y": -1, "z": 2, "rel": true, "key": "stone"},
+  {"do": "give", "item": "hull_welder", "n": 1, "clear": true},
+  {"do": "give", "item": "ship_scrap", "n": 2},
+  {"do": "lookAt", "x": 0, "y": -1, "z": 2, "rel": true, "fy": 1.0},
+  {"wait": 5, "do": "mouse", "button": "right"},
+  {"wait": 10, "do": "expect", "block": [0, 0, 2], "rel": true, "is": "hull_plate", "count": "ship_scrap", "n": 1},
+  {"wait": 3, "do": "quit"}
+]}

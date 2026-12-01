@@ -127,6 +127,11 @@
     "item": "life_support",
     "n": 1,
     "price": 24
+   },
+   {
+    "item": "ore_scanner",
+    "n": 1,
+    "price": 16
    }
   ],
   "buys": [
@@ -183,6 +188,11 @@
     "item": "ship_wrench",
     "n": 1,
     "price": 8
+   },
+   {
+    "item": "hull_welder",
+    "n": 1,
+    "price": 20
    }
   ],
   "buys": [

@@ -246,7 +246,7 @@ Story storyOf(Level& lv, Player& p) {
   else {   // (a world with no Skylands: the way up is the ship's, to the Moon and its observatory)
     const bool moon = p.stats.contains("worlds") && jflag(p.stats["worlds"], "moon"), chart = jflag(lv.info.data, "warden_moon");
     ch("moon", "keepers", -1, "Beyond the Sky", "Reach the Moon, and find what waits in its observatory.", "Mend your ship's drive, tank and navigation core, fill its tank and set a course at the navigation table. On the Moon, the Silent Observatory stands on the plain.",
-       "Your ship was built to fly. The Moon hangs over the world, and something on it keeps a chart of the stars.", "The Moon, and the dome on its plain.", moon, moon || chart, true);
+       "Your ship was built to fly. The Moon hangs over the world, and something on it keeps a chart of the stars.", "The Moon, and the dome on its plain, and what kept it.", moon && chart, moon || chart, true);
   }
   ch("gateway", "keepers", 0, "The Gateway", "Feed the tenth fragment to the rift.", "Stand by the tear with a Realm Fragment in hand and use it (right click, or use/place on a controller). Each one opens the tear a little wider. The tenth makes it a gateway.",
      "Each piece you give, the tear grows. When it is whole, it will be a door.", "The tear is a door now.", stage >= 3);

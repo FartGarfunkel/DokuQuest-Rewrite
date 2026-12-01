@@ -343,6 +343,27 @@ def main(d):
     for x in range(12, 20): ac.putpixel((x, 5), (120, 126, 138, 255))
     for x in range(11, 21): ac.putpixel((x, 18), (240, 240, 250, 255))
     out['item/air_canister'] = ac
+    # the ore scanner: a handset with a green screen of blips and an aerial; the hull welder: a nozzle, a grip, a hot tip
+    sc = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    for y in range(7, 29):
+        for x in range(9, 23): sc.putpixel((x, y), (60, 64, 72, 255) if x in (9, 22) or y in (7, 28) else (120, 126, 136, 255))
+    for y in range(10, 20):
+        for x in range(11, 21): sc.putpixel((x, y), (20, 60, 30, 255))
+    for (x, y) in [(13, 12), (17, 15), (15, 17), (19, 11)]: sc.putpixel((x, y), (120, 255, 140, 255))
+    for x in range(11, 21): sc.putpixel((x, 14), (60, 140, 70, 255))
+    for y in range(2, 8): sc.putpixel((20, y), (150, 156, 168, 255))
+    sc.putpixel((20, 1), (240, 60, 50, 255))
+    for x in (12, 15, 18):
+        for y in (22, 25): sc.putpixel((x, y), (200, 200, 210, 255)); sc.putpixel((x + 1, y), (200, 200, 210, 255))
+    out['item/ore_scanner'] = sc
+    wd = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    for k in range(4, 22):
+        for w in (-2, -1, 0, 1):
+            x, y = k + w, 27 - k
+            if 0 <= x < S and 0 <= y < S: wd.putpixel((x, y), (200, 120, 60, 255) if k < 10 else (150, 156, 168, 255) if w else (190, 196, 206, 255))
+    for (x, y) in [(23, 5), (24, 4), (25, 3), (26, 2), (24, 5), (25, 4)]: wd.putpixel((x, y), (255, 200, 80, 255))
+    wd.putpixel((27, 1), (255, 255, 220, 255))
+    out['item/hull_welder'] = wd
     # the star chart: a dark map of stars, a route traced across it, on a rolled edge
     im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     r2 = random.Random(9)
