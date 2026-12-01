@@ -556,5 +556,8 @@ _s32 = _u.spec_from_file_location('space_computer', pathlib.Path(__file__).with_
 # ---- space: the places on the other worlds, the Lunar Warden, the Star Chart (tools/port/space_places.py) ----
 _s34 = _u.spec_from_file_location('space_places', pathlib.Path(__file__).with_name('space_places.py')); _m34 = _u.module_from_spec(_s34); _s34.loader.exec_module(_m34); _m34.main(d)
 
+# ---- space: the keel kits (tools/port/space_keels.py) ----
+_s35 = _u.spec_from_file_location('space_keels', pathlib.Path(__file__).with_name('space_keels.py')); _m35 = _u.module_from_spec(_s35); _s35.loader.exec_module(_m35); _m35.main(d)
+
 # ---- space: the space kit's pictures as tiles and its blocks' faces (tools/port/space_faces.py; after the other space patches) ----
 _s33 = _u.spec_from_file_location('space_faces', pathlib.Path(__file__).with_name('space_faces.py')); _m33 = _u.module_from_spec(_s33); _s33.loader.exec_module(_m33); _m33.main(d)

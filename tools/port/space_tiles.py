@@ -231,6 +231,19 @@ def main(d):
     out['item/heliotite_shard'] = item_blob(rng, [(255, 200, 100), (230, 140, 50), (130, 70, 26)], 'gem')
     out['item/sunbrass_ingot'] = item_blob(rng, [(255, 226, 130), (224, 168, 60), (140, 96, 30)], 'ingot')
     out['item/fire_opal'] = item_blob(rng, [(255, 110, 60), (90, 230, 200), (110, 30, 24)], 'gem')
+    # the keel kits: a steel beam on a crate's slats, banded moonsilver (Mk 2) or sunbrass (Mk 3)
+    for mk, band in (('mk2', (200, 214, 236)), ('mk3', (232, 176, 60))):
+        im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+        for y in range(18, 28):
+            for x in range(3, 29): im.putpixel((x, y), (122, 90, 52, 255) if (y - 18) % 3 else (86, 62, 36, 255))
+        for y in range(8, 18):
+            for x in range(5, 27):
+                edge = y in (8, 17) or x in (5, 26)
+                im.putpixel((x, y), (70, 74, 82, 255) if edge else (132, 138, 148, 255))
+        for x in (9, 16, 22):
+            for y in range(7, 19): im.putpixel((x, y), band + (255,)); im.putpixel((x + 1, y), tuple(int(c * 0.75) for c in band) + (255,))
+        for x in range(6, 26, 4): im.putpixel((x, 12), (60, 62, 70, 255))
+        out['item/keel_kit_' + mk] = im
     # the star chart: a dark map of stars, a route traced across it, on a rolled edge
     im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     r2 = random.Random(9)

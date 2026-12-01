@@ -1,0 +1,39 @@
+{
+ "_doc": "The ship's keels (sim/ship_keel.cpp): each Mk's build zone round the hull's own bounds (blocks out to each side, below, above, past each end), the kit that refits the keel to it (made at the fabricator), and what the ship grows at that Mk (lowerDeck: a deck under the hull, its hatch near the middle of the deck; wings: a room off each side of the lower deck).",
+ "keels": [
+  {
+   "mk": 1,
+   "name": "Keel Mk 1",
+   "zone": [
+    3,
+    3,
+    4,
+    4
+   ]
+  },
+  {
+   "mk": 2,
+   "name": "Keel Mk 2",
+   "kit": "keel_kit_mk2",
+   "zone": [
+    6,
+    12,
+    5,
+    8
+   ],
+   "grows": "lowerDeck"
+  },
+  {
+   "mk": 3,
+   "name": "Keel Mk 3",
+   "kit": "keel_kit_mk3",
+   "zone": [
+    12,
+    14,
+    6,
+    12
+   ],
+   "grows": "wings"
+  }
+ ]
+}

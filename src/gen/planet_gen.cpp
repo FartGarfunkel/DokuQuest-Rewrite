@@ -212,7 +212,7 @@ public:
     if (kind == "camp") {   // two tents, a crate, a beam pad set in the ground
       for (int t : {-6, 2}) for (int dz = -2; dz <= 2; dz++) {
         const int col[5] = {1, 2, 3, 2, 1};
-        for (int i = 0; i < 5; i++) P.set(x0 + t + i, h + col[i], z0 + dz, B("white_wool"));
+        for (int i = 0; i < 5; i++) P.set(x0 + t + i, h + col[i], z0 + dz, B("wool"));
       }
       P.set(x0, h + 1, z0 + 4, B("chest"), 1);
       P.be(x0, h + 1, z0 + 4, chestOf({{"copper_ingot", 6}, {"heliotite_shard", 2}, {"fuel_cell", 2}, {"beam_pad", 1}, {"bread", 4}, {"lore_survey_notes", 1}}));

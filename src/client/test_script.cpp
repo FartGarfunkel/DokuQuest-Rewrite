@@ -441,6 +441,23 @@ void runStep(App& a, const json& st) {
   } else if (op == "room" && s && p) {   // room: is the air where you stand shut in? (sim/rooms.h) and if not, where it gets out
     const RoomCheck rc = roomAround(s->level->world(p->realm), ivec3(ifloor(p->pos.x), ifloor(p->pos.y + p->eye), ifloor(p->pos.z)));
     DQ_LOG("test: room %s, %d cells, leak at %d %d %d", rc.sealed ? "sealed" : "open", rc.cells, rc.leak.x, rc.leak.y, rc.leak.z);
+  } else if (op == "tpHatch" && s && p) {   // tpHatch{down, wing}: beside the keel's hatch on the deck; (down) on the lower deck's floor; (wing -1/1) in that wing
+    const json& R = s->level->info.data["ship"];
+    const json& h = R["hatch"]; const json& d = R["lowerDeck"];
+    if (!h.is_array() || h.size() != 3 || !d.is_array() || d.size() != 6) result(false, "the ship has a hatch and a lower deck");
+    else {
+      const int base = dimBase(DIM_OVERWORLD);
+      const ivec3 c(h[0].get<int>(), h[1].get<int>(), h[2].get<int>());
+      const int floor = d[1].get<int>() + 1, wing = st.value("wing", 0);
+      if (wing) p->pos = vec3((wing < 0 ? d[0].get<int>() - 3 : d[3].get<int>() + 3) + 0.5f, (float)(base + floor), c.z + 0.5f);
+      else if (st.value("down", false)) p->pos = vec3(c.x + 0.5f, (float)(base + floor), c.z + 2.5f);
+      else p->pos = vec3(c.x + 0.5f, (float)(base + c.y), c.z + 2.5f);
+      p->vel = vec3(0);
+    }
+  } else if (op == "tryPlace" && s && p) {   // tryPlace{x,y,z,key,expect}: as if the player put the block there (the blockPlace event says yes or no)
+    const ivec3 b = at(st);
+    const bool ok = !s->level->events || s->level->events->emit("blockPlace", json::array({p->name, b.x, b.y, b.z, st.value("key", std::string("stone"))}));
+    result(ok == st.value("expect", true), std::string("a block put down at ") + std::to_string(b.x) + " " + std::to_string(b.y) + " " + std::to_string(b.z) + (ok ? " allowed" : " refused"));
   } else if (op == "deal" && s && p) {   // deal{stall, index}: buy (or sell) once at the waystation (sim/station.h)
     result(stationDeal(*s->level, *p, st.value("stall", std::string("depot")), st.value("index", 0)), "a deal at the " + st.value("stall", std::string("depot")));
   } else if (op == "useBlock" && s && p) {   // useBlock{x,y,z}: as if the player used that block (aimed and right-clicked)
@@ -475,6 +492,7 @@ void runStep(App& a, const json& st) {
     if (st.contains("monitorOn") && s) { const ivec3 m = at(st); const json* e = s->world().blockEntity(m.x, m.y, m.z); result(e && e->value("on", false) == st.value("monitorOn", true), std::string("the monitor ") + (st.value("monitorOn", true) ? "on" : "off")); }
     if (st.contains("orbit") && s) result(shipOrbitKey(*s->level) == st.value("orbit", std::string()), "the ship over " + st.value("orbit", std::string()) + " (over " + shipOrbitKey(*s->level) + ")");
     if (st.contains("fuel") && s) result(shipFuel(*s->level) == st.value("fuel", 0), "the ship's fuel " + std::to_string(st.value("fuel", 0)) + " (has " + std::to_string(shipFuel(*s->level)) + ")");
+    if (st.contains("keel") && s) result(shipKeel(*s->level) == st.value("keel", 1), "the ship's keel Mk " + std::to_string(st.value("keel", 1)) + " (Mk " + std::to_string(shipKeel(*s->level)) + ")");
     if (st.contains("shipLevel") && s) {   // the ship's repairs done (sim/ship.cpp)
       const int lvl = s->level->info.data.contains("ship") ? s->level->info.data["ship"].value("level", 0) : 0;
       result(lvl == st.value("shipLevel", 0), "ship's repairs " + std::to_string(st.value("shipLevel", 0)) + " (has " + std::to_string(lvl) + ")");
