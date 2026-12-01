@@ -19,6 +19,26 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - Stand on the teleporter pad and use it: it charges, and beams you down. The ship's beacon, in your hand from the start, beams you back up.
 - Pieces of the ship came down round where you first land: scorched craters in clearings, smoke rising from them till they're found. Each salvage crate holds one of the ship's lost parts, some scrap and a page of the ship's log.
 - Fit a part, with the materials it needs, to its burnt-out panel aboard, and that system comes back. The power couplings bring every light back. The status board shows the next repair, and the scanner points to its part.
+- Not every ship is the same. Each world's ship is one of five, with the same systems in a hull of its own: the Scout, the boxy Hauler with its cargo bay, the round Disc with its teleporter under a glass dome, the long dark Needle with swept wings, and the Clipper of dark wood on copper ribs. Pick one on the create-world screen, or let the world's seed choose.
+- Every ship has an airlock: an iron door, a chamber, an outer door.
+- The ship's beacon and parts have models of their own.
+
+**Space suits:**
+- A second layer of gear over your armour: a space helmet, a spacesuit and space boots, in their own column of the inventory. A suit hides the armour under it.
+- Five Mks: the Patchwork (off-white and orange, sewn from patches), the Voidwalker, the Pathfinder, the Deepfarer and the Starborn. The Patchwork is made once your ship's hull is mended; the rest wait for the metals of other worlds.
+- Each helmet holds air, each suit keeps you warm between its limits and shields you, each pair of boots grips (from the Voidwalker on, magnetic).
+
+**Air:**
+- Out in open space there's no air. You breathe your helmet's tank, then hold your breath, then choke.
+- The visor shuts with a hiss when the air goes bad and lifts again in good air. A soft chime when the tank is half gone, more under a quarter, a gauge by your hotbar.
+- The ship keeps its air while its hull is whole. Knock a hole in it and the air goes; patch it and it's back. Any sealed room works the same way.
+
+**Spacewalks:**
+- No gravity out in open space: you drift.
+- The thruster pack (worn in the cape slot) flies you any way you push and brakes you to a stop when you let go. The jetpack lifts you at home: hold jump in the air (sneak too to hover). Both burn pack canisters from your bag.
+- A suit puffs you along slowly; magnetic boots hold you to the hull. Drift too far and the ship's tractor beam draws you back.
+
+**The Pocket Key's new crystal:** a Hollow Crystal grows at the heart of every geode. The Pocket Key, the ender chest and the end crystal can be made with it.
 
 - Removed Herobrine.
 
