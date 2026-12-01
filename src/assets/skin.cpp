@@ -17,16 +17,27 @@ static u64 fnv(const void* d, size_t n, u64 h = 1469598103934665603ull) {
 }
 u64 SkinImage::hash() const { u64 h = fnv(px.data(), px.size()); u8 s = slim ? 1 : 0; return fnv(&s, 1, h); }
 
-json BodyShape::toJson() const { return json{{"height", height}, {"build", build}, {"head", head}, {"legs", legs}, {"headShape", headShape}}; }
+json BodyShape::toJson() const {
+  json j{{"height", height}, {"build", build}, {"head", head}, {"legs", legs}, {"headShape", headShape}};
+  if (sculpted()) { j["shoulders"] = shoulders; j["chest"] = chest; j["waist"] = waist; j["hips"] = hips; j["arms"] = arms; j["thighs"] = thighs; }   // (only when set: older games read the rest)
+  return j;
+}
 BodyShape BodyShape::fromJson(const json& j) {
   BodyShape b;
   if (!j.is_object()) return b;
   auto f = [&](const char* k, float d) { return clampv(j.value(k, d), 0.5f, 1.6f); };
   b.height = f("height", 1); b.build = f("build", 1); b.head = f("head", 1); b.legs = f("legs", 1);
+  auto g = [&](const char* k) { return clampv(j.value(k, 1.f), 0.8f, 1.25f); };
+  b.shoulders = g("shoulders"); b.chest = g("chest"); b.waist = g("waist"); b.hips = g("hips"); b.arms = g("arms"); b.thighs = g("thighs");
   b.headShape = j.value("headShape", std::string("square"));
   return b;
 }
-u64 BodyShape::hash() const { float v[4] = {height, build, head, legs}; return fnv(headShape.data(), headShape.size(), fnv(v, sizeof v)) ^ (bones ? 0x626f6e6573ull : 0); }
+u64 BodyShape::hash() const {
+  float v[4] = {height, build, head, legs};
+  u64 h = fnv(headShape.data(), headShape.size(), fnv(v, sizeof v)) ^ (bones ? 0x626f6e6573ull : 0);
+  if (sculpted()) { float w[6] = {shoulders, chest, waist, hips, arms, thighs}; h = fnv(w, sizeof w, h); }
+  return h;
+}
 
 // ------------------------------------------------------------------ layout
 std::array<SkinRect, 6> skinRects(int u, int v, int w, int h, int d) {

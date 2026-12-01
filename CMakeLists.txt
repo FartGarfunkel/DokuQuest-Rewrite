@@ -109,6 +109,11 @@ add_test(NAME anim COMMAND test_anim)
 add_executable(test_lowpoly tools/test/lowpoly_test.cpp)
 target_link_libraries(test_lowpoly PRIVATE dqclient)
 add_test(NAME lowpoly COMMAND test_lowpoly)
+# the character's look record and its clothes (tools/test/look_test.cpp): the record round trip, an old outfit mapped to
+# clothes, character files, the clothing items, the layers' order and what hides what, the compositor; no GL
+add_executable(test_look tools/test/look_test.cpp)
+target_link_libraries(test_look PRIVATE dqclient)
+add_test(NAME look COMMAND test_look --userdir ${CMAKE_BINARY_DIR}/test-look-userdir)
 # chiseled blocks keep their faces beside chests, barrels, beds... (tools/test/mesher_carve_test.cpp): one section meshed, no GL
 add_executable(test_mesher tools/test/mesher_carve_test.cpp)
 target_link_libraries(test_mesher PRIVATE dqclient)

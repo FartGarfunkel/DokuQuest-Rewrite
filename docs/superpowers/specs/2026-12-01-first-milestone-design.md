@@ -28,11 +28,29 @@ in tabs, previewed on the low-poly body), the base body in underwear, basic clot
 layers under armour and the suit (the slots and what hides what). Crafting better clothes (from rags up) is the next step
 after this milestone, not in it.
 
+**Built (2026-12-01, branch creator-suit):** the look record is version 2 (`assets/char_creator.h`): the body's sculpt
+(shoulders, chest, waist, hips, arm and leg thickness besides height, build, legs and head), 24 natural and 14 other skin
+tones, skin patterns, 11 eye shapes, 9 brows, 8 noses, 9 mouths, lip, brow and mark colours, cheeks, age, 12 face marks,
+32 hair styles with tips, 12 beards, horns, tusks, snout, scales, tail, the underwear (5 cuts, 15 colours) and the
+creation clothes. Clothes are items (51 homespun cuts, `homespun_<cut>`, `tools/port/clothes_items.py`) in ten slots
+(`sim/clothing.h`: head, face, neck, shirt, coat, hands, waist, legs, feet, socks), painted in layers on the low-poly body
+with their shapes (hood, hats, robe, skirts, coat tails, mantle) by `assets/garment_paint.h`; the layer rules (what hides
+what) are `wornLayers`. The creator (`ui/creator_screen.cpp`) is the seven tabs, controller first, with 8 starting kits.
+Older characters keep their painted outfit until opened in the creator, which turns it into clothes. Left for later:
+crafting better clothes, the clothes' slots over the network (`net/`: guests see their creation clothes), dyes, warmth.
+
 ## 3. The starting space suit, equipped in the ship
 
 A suit on its stand aboard; use it to put it on (and take it off back onto the stand). Remodelled as the direction notes
 say: a clear see-through visor with your face inside, a collar ring, chest lights, shaped shoulders, elbows and knees,
 a pack on the back; its hands and arms whole. It shows over your clothes and armour.
+
+**Built (2026-12-01, branch creator-suit):** `assets/suit_model.h`: a faceted helmet bowl with a clear glass visor (the
+face inside, a reflection streak, a lamp and an aerial), a collar ring, a chest unit with azure, amber and red lights,
+the life-support pack with two tanks and a hose, shoulder, elbow and knee plates, glove cuffs, a belt and boot cuffs,
+painted from the hull plates' pictures in each Mk's colours, over the suit's cloth (repainted with seams and quilting);
+the arms covered to the cuff and the hands gloved; the helmet item is the worn helmet. The suit stand aboard comes with
+the scout's hull.
 
 ## 4. The starting solar system, laid out so progress makes sense
 

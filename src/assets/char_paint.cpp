@@ -1,6 +1,7 @@
 // assets/char_paint.cpp — the creator's skin painter (ui/creator.js ccPaintSkin, same pixels and the same
 // random sequence) and the 3D look it writes into the skin (render/gear3d.js's ccPaintSkin wrapper).
 #include "assets/char_creator.h"
+#include "assets/garment_paint.h"
 #include "common/noise.h"
 
 namespace dq {
@@ -44,14 +45,31 @@ struct Painter {
 
 const std::map<std::string, std::string>& hairBase() {
   static const std::map<std::string, std::string> M = {{"pixie", "crop"}, {"afro", "curly"}, {"dreads", "long"}, {"undercut", "sides"}, {"pigtails", "short"},
-                                                      {"spiky", "short"}, {"slicked", "short"}, {"twinbuns", "bob"}};
+                                                      {"spiky", "short"}, {"slicked", "short"}, {"twinbuns", "bob"},
+                                                      // the full creator's (each painted as the one it grows from, then its own touches)
+                                                      {"buzz", "crop"}, {"sidepart", "short"}, {"fringe", "bob"}, {"mullet", "short"}, {"shag", "wild"},
+                                                      {"waves", "long"}, {"pompadour", "short"}, {"halfup", "long"}, {"crown", "braids"}, {"sidebraid", "long"},
+                                                      {"manbun", "tail"}, {"shortcurls", "curly"}};
   return M;
 }
 }
 
-void ccPaintSkin(const CharLook& Lin, SkinImage& out, std::vector<u8>* accOut) {
+static void paintLook(const CharLook& Lin, SkinImage& out, std::vector<u8>* accOut);
+
+void ccPaintSkin(const CharLook& L, SkinImage& out, std::vector<u8>* accOut) {
+  paintLook(L, out, accOut);
+  if (L.version >= 2) dressSkin(out, L.clothes);   // (the creation clothes over the base: the picture others see, the export)
+}
+void ccPaintBase(const CharLook& L, SkinImage& out) { paintLook(L, out, nullptr); }
+
+static void paintLook(const CharLook& Lin, SkinImage& out, std::vector<u8>* accOut) {
   // the flat picture paints a wizard's or a forked beard as a long one (a 3D character's beard is the real thing)
   CharLook L = Lin;
+  const bool v2 = L.version >= 2;
+  // the full creator's beards painted as the nearest older one, then their own touches on the face below
+  const std::string beard2 = L.beard;
+  if (L.beard == "goatee" || L.beard == "chinstrap" || L.beard == "mutton") L.beard = "none";
+  if (L.beard == "handlebar") L.beard = "moustache";
   if (L.model3d && (L.beard == "wizard" || L.beard == "forked")) L.beard = "long";
   out = SkinImage();
   if (accOut) accOut->assign(4096, 0);
@@ -61,7 +79,20 @@ void ccPaintSkin(const CharLook& Lin, SkinImage& out, std::vector<u8>* accOut) {
   std::array<std::string, 4> cs = L.cols;
   if (cs[0].empty()) if (auto* o = ccOutfit(L.outfit)) cs = o->cols;
   Px cMain = H(cs[0]), cTrim = H(cs[1]), cLegs = H(cs[2]), cBoots = H(cs[3]);
-  auto scaleTint = [&](int x, int y) { return L.scales ? ((x + y) % 2 == 0 ? dark(skin, 0.86f) : skin) : skin; };
+  Px patC = H(L.patternCol);
+  auto scaleTint = [&](int x, int y) {
+    Px c = L.scales ? ((x + y) % 2 == 0 ? dark(skin, 0.86f) : skin) : skin;
+    if (!v2 || L.pattern == "none") return c;
+    const u32 h = hash32(x, y, (int)L.seed, 911);
+    const std::string& pt = L.pattern;
+    if (pt == "freckles") return h % 7 == 0 ? dark(c, 0.8f) : c;
+    if (pt == "spots") return (h % 11 == 0 || ((x / 2 + y / 3) % 4 == 0 && h % 3 == 0)) ? P(patC.c * 0.6f + c.c * 0.4f) : c;
+    if (pt == "stripes") return (y % 4 == 1) ? P(patC.c * 0.55f + c.c * 0.45f) : c;
+    if (pt == "scales") return (x + y) % 2 == 0 ? P(patC.c * 0.35f + c.c * 0.65f) : c;
+    if (pt == "bark") return (x % 3 == 0 || h % 9 == 0) ? P(patC.c * 0.5f + c.c * 0.5f) : c;
+    if (pt == "crystal") return h % 13 == 0 ? light(P(patC.c * 0.6f + c.c * 0.4f), 1.3f) : c;
+    return c;
+  };
   Px white = P(vec3(242, 240, 232));
   bool slim = L.body == "slim";
   const std::string& hx = L.hair;
@@ -79,6 +110,118 @@ void ccPaintSkin(const CharLook& Lin, SkinImage& out, std::vector<u8>* accOut) {
       if (in(hs, {"long", "tail", "braids", "wild", "curly"})) return hair;
       if (hs == "mohawk") return x >= 3 && x <= 4 ? hair : sk;
       return y < (hs == "crop" ? 3 : hs == "sides" ? 4 : hs == "bob" ? 7 : 6) ? hair : sk;
+    }
+    if (f == "front" && v2) {   // the full creator's face (rows: 0 hair, 1 fringe, 2 brows, 3 eyes, 4 nose and cheeks, 5 mouth, 6-7 chin)
+      if (!bald && y == 0 && hs != "mohawk" && hs != "sides" && hx != "buzz") return hair;
+      if (!bald && y == 1 && (hx == "fringe" || hx == "bob" || hx == "shag") ) return hair;
+      if (!bald && y == 1 && hx == "sidepart" && x <= 4) return hair;
+      if (!bald && y == 1 && in(hs, {"long", "wild", "curly", "braids", "short", "bob"}) && hx != "pompadour" && hx != "slicked" && (x <= 1 || x >= 6 || (hs == "wild" && x % 3 == 0))) return hair;
+      if (!bald && in(hs, {"long", "wild", "braids", "bob"}) && hx != "halfup" && (x == 0 || x == 7) && y < (hs == "bob" ? 5 : 6)) return hair;
+      const Px bc = !L.browCol.empty() ? H(L.browCol) : L.species == "orc" || L.species == "dwarf" ? dark(beardC, 0.8f) : L.snout ? dark(sk, 0.8f) : dark(hair, 0.85f);
+      const Px eye = x >= 4 ? eye2 : eye1;
+      const Px lid = dark(sk, 0.8f), lash = P(vec3(34, 24, 22));
+      const std::string& E = L.eyes; const std::string& B = L.brows; const std::string& N = L.noseShape; const std::string& M = L.mouth;
+      const bool elder = L.age == "elder", weathered = L.age == "weathered" || elder;
+      if (y == 1) {   // the brows' raised ends
+        if (B == "angry" && (x == 1 || x == 6)) return bc;
+        if (B == "worried" && (x == 2 || x == 5)) return bc;
+        if (B == "bushy" && (x == 1 || x == 2 || x == 5 || x == 6)) return dark(bc, 1.1f);
+        if (B == "arched" && (x == 2 || x == 5)) return bc;
+        return sk;
+      }
+      if (y == 2) {   // the brows
+        const Px b2 = elder ? light(bc, 1.6f) : bc;
+        if (B == "none") return sk;
+        if (B == "thick" || B == "bushy") return x <= 2 || x >= 5 ? b2 : sk;
+        if (B == "thin") return x == 2 || x == 5 ? b2 : sk;
+        if (B == "joined") return x >= 1 && x <= 6 ? b2 : sk;
+        if (B == "angry") return x == 2 || x == 3 || x == 4 || x == 5 ? b2 : sk;
+        if (B == "worried") return x == 1 || x == 6 ? b2 : sk;
+        if (B == "arched") return x == 1 || x == 3 || x == 4 || x == 6 ? (x == 3 || x == 4 ? sk : b2) : sk;
+        if ((x >= 1 && x <= 2) || (x >= 5 && x <= 6)) return b2;
+        if (L.marks == "dots" && (x == 3 || x == 4)) return H(L.markCol);
+        return sk;
+      }
+      if (y == 3) {   // the eyes (the blink's row)
+        if (fem && (x == 0 || x == 7) && E != "glow") return lash;
+        if (L.marks == "kohl" && (x == 0 || x == 7)) return P(vec3(28, 22, 22));
+        if (N == "long" && (x == 3 || x == 4)) return dark(sk, 0.9f);
+        if (N == "hooked" && x == 4) return dark(sk, 0.86f);
+        if (L.marks == "scarL" && x == 2) return P(vec3(std::min(255.f, sk.c.r * 1.15f), sk.c.g * 0.75f, sk.c.b * 0.75f));
+        if (E == "glow") return (x == 1 || x == 2 || x == 5 || x == 6) ? light(eye, 1.4f) : sk;
+        if (E == "slit") return x == 1 || x == 6 ? eye : x == 2 || x == 5 ? P(vec3(20, 16, 12)) : sk;
+        if (E == "narrow") return x == 2 || x == 5 ? eye : x == 1 || x == 6 ? dark(sk, 0.82f) : sk;
+        if (E == "small") return x == 2 || x == 5 ? dark(eye, 0.8f) : sk;
+        if (E == "almond") return x == 2 || x == 5 ? eye : x == 1 || x == 6 ? light(white, 0.92f) : sk;
+        if (E == "sleepy") return x == 2 || x == 5 ? dark(eye, 0.85f) : x == 1 || x == 6 ? lid : sk;
+        if (E == "cat") return x == 1 || x == 2 || x == 5 || x == 6 ? (x == 2 || x == 5 ? P(vec3(24, 20, 16)) : light(eye, 1.15f)) : sk;
+        if (E == "bright") return x == 1 || x == 6 ? white : x == 2 || x == 5 ? light(eye, 1.2f) : sk;
+        return x == 1 || x == 6 ? white : x == 2 || x == 5 ? eye : sk;   // round, wide, large
+      }
+      if (y == 4) {   // under the eyes: the nose, the cheeks, marks
+        if ((E == "wide" || E == "large") && (x == 1 || x == 2 || x == 5 || x == 6)) return x == 2 || x == 5 ? dark(eye, 0.7f) : E == "large" ? light(white, 0.95f) : white;
+        if (E == "sleepy" && (x == 1 || x == 2 || x == 5 || x == 6)) return dark(sk, 0.9f);
+        if (elder && (x == 1 || x == 2 || x == 5 || x == 6)) return dark(sk, 0.9f);   // bags under the eyes
+        if (x == 3 || x == 4) {
+          if (L.snout) return dark(sk, 0.78f);
+          if (L.nose || N == "broad") return dark(sk, 0.8f);
+          if (N == "none") return sk;
+          if (N == "button") return light(sk, 1.06f);
+          if (N == "flat") return dark(sk, 0.93f);
+          if (N == "snub") return dark(sk, 0.82f);
+          if (N == "hooked") return x == 4 ? dark(sk, 0.78f) : dark(sk, 0.9f);
+          return dark(sk, 0.88f);
+        }
+        if (N == "broad" && (x == 2 || x == 5)) return dark(sk, 0.9f);
+        if (N == "flat" && (x == 2 || x == 5)) return dark(sk, 0.95f);
+        if (L.marks == "freckles" && (x == 1 || x == 6 || x == 2) && hash32(x, y, (int)L.seed, 5) % 5 < 3) return dark(sk, 0.78f);
+        if (L.marks == "blush" && (x == 1 || x == 6)) return P(vec3(std::min(255.f, sk.c.r * 1.12f), sk.c.g * 0.82f, sk.c.b * 0.82f));
+        if (L.marks == "paint" && (x <= 2 || x >= 5)) return H(L.markCol);
+        if (L.marks == "stripes" && (x == 0 || x == 1 || x == 6 || x == 7)) return H(L.markCol);
+        if (L.marks == "tattoo" && (x == 1 || x == 6)) return dark(sk, 0.6f);
+        if (L.marks == "dots" && (x == 1 || x == 6)) return H(L.markCol);
+        if (L.marks == "tear" && x == 2) return H(L.markCol);
+        if (L.marks == "kohl" && (x == 1 || x == 6)) return dark(sk, 0.82f);
+        if (L.marks == "scar" && x == 5) return P(vec3(std::min(255.f, sk.c.r * 1.15f), sk.c.g * 0.75f, sk.c.b * 0.75f));
+        if (L.marks == "scarL" && x == 2) return P(vec3(std::min(255.f, sk.c.r * 1.15f), sk.c.g * 0.75f, sk.c.b * 0.75f));
+        if (L.cheeks == "high" && (x == 1 || x == 6)) return light(sk, 1.07f);
+        if (L.cheeks == "round" && (x == 1 || x == 6)) return P(vec3(std::min(255.f, sk.c.r * 1.06f), sk.c.g * 0.9f, sk.c.b * 0.88f));
+        if (weathered && (x == 0 || x == 7)) return dark(sk, 0.86f);
+        if ((L.beard == "stubble" || beard2 == "mutton") && (x == 0 || x == 7)) return dark(beardC, 1.1f);
+        return sk;
+      }
+      if (y == 5) {   // the mouth
+        if (L.marks == "scar" && x == 5) return P(vec3(std::min(255.f, sk.c.r * 1.15f), sk.c.g * 0.75f, sk.c.b * 0.75f));
+        if (L.marks == "tear" && x == 2) return H(L.markCol);
+        if (L.marks == "stripes" && (x == 0 || x == 7)) return H(L.markCol);
+        if (in(L.beard, {"short", "long", "braided", "moustache"}) && x >= 1 && x <= 6) return x >= 2 && x <= 5 ? beardC : (L.beard == "moustache" && beard2 != "handlebar" ? sk : beardC);
+        if ((beard2 == "mutton" || beard2 == "chinstrap") && (x == 0 || x == 7)) return beardC;
+        const Px mc = !L.lipCol.empty() ? H(L.lipCol) : fem ? P(vec3(std::min(255.f, sk.c.r * 0.86f + 34), sk.c.g * 0.56f, sk.c.b * 0.6f)) : dark(sk, 0.58f);
+        if (L.tusks && (x == 2 || x == 5)) return white;
+        if (L.cheeks == "hollow" && (x == 1 || x == 6)) return dark(sk, 0.88f);
+        if (L.marks == "moles" && x == 6) return dark(sk, 0.5f);
+        if (M == "smile") return x == 2 || x == 5 ? mc : x == 3 || x == 4 ? dark(sk, 0.68f) : sk;
+        if (M == "grin") return x >= 2 && x <= 5 ? (x == 3 || x == 4 ? white : mc) : sk;
+        if (M == "stern") return x >= 2 && x <= 5 ? dark(sk, 0.66f) : sk;
+        if (M == "frown") return x == 3 || x == 4 ? dark(sk, 0.64f) : sk;
+        if (M == "smirk") return x >= 3 && x <= 5 ? (x == 5 ? mc : dark(sk, 0.66f)) : sk;
+        if (M == "pout") return x >= 3 && x <= 4 ? mc : x == 2 || x == 5 ? dark(mc, 1.1f) : sk;
+        if (M == "wide") return x >= 1 && x <= 6 ? (x == 1 || x == 6 ? mc : dark(sk, 0.64f)) : sk;
+        if (M == "open") return x == 3 || x == 4 ? P(vec3(60, 26, 26)) : x == 2 || x == 5 ? mc : sk;
+        return x >= 3 && x <= 4 ? mc : sk;
+      }
+      // the chin
+      if (L.beard == "stubble" && hash32(x, y, (int)L.seed, 6) % 2) return dark(beardC, 1.15f);
+      if (in(L.beard, {"short", "long", "braided"})) { if (y == 7 && L.beard == "short" && (x < 2 || x > 5)) return sk; return beardC; }
+      if (beard2 == "goatee" && (x == 3 || x == 4)) return beardC;
+      if (beard2 == "chinstrap" && (y == 7 || x == 0 || x == 7)) return beardC;
+      if (beard2 == "mutton" && (x <= 1 || x >= 6) && y == 6) return beardC;
+      if (L.tusks && y == 6 && (x == 2 || x == 5)) return white;
+      if (M == "smile" && y == 6 && x >= 3 && x <= 4) return dark(sk, 0.6f);
+      if (M == "frown" && y == 6 && (x == 2 || x == 5)) return dark(sk, 0.68f);
+      if (M == "pout" && y == 6 && (x == 3 || x == 4)) return light(sk, 1.05f);
+      if (weathered && y == 6 && (x == 1 || x == 6)) return dark(sk, 0.88f);
+      return sk;
     }
     if (f == "front") {
       if (!bald && y == 0 && hs != "mohawk" && hs != "sides") return hair;
@@ -192,6 +335,16 @@ void ccPaintSkin(const CharLook& Lin, SkinImage& out, std::vector<u8>* accOut) {
     if (hat == "bandana") { if (f == "top" || (f != "bottom" && y == 0) || (f == "back" && y <= 3 && x >= 3 && x <= 4)) return (x + y) % 4 == 0 ? H("#f0f0e8") : cTrim; }
     if (hat == "flowers") { if (rim && y == 0) return x % 3 == 0 ? H("#e86aa0") : x % 3 == 1 ? H("#f0e070") : H("#4a8a2a"); }
     if (hat == "hood" && f != "bottom") { if (f == "front") return y < 2 || x == 0 || x == 7 ? cMain : NONE; return cMain; }
+    if (!bald && v2) {   // the full creator's styles: what stands out from the head
+      if (hx == "pompadour" && (f == "top" ? y <= 3 : f == "front" && y == 0)) return light(hair, 1.1f);
+      if (hx == "mullet" && f == "back" && y >= 4) return y == 7 ? dark(hair, 0.85f) : hair;
+      if (hx == "halfup" && f == "top" && x >= 3 && x <= 4 && y >= 4 && y <= 6) return light(hair, 1.08f);
+      if (hx == "crown" && f != "top" && f != "bottom" && y == 0) return (x % 2) ? dark(hair, 0.82f) : hair;
+      if (hx == "sidebraid" && f == "left" && x >= 4 && y >= 3) return y % 2 ? dark(hair, 0.82f) : hair;
+      if (hx == "manbun" && f == "back" && x >= 3 && x <= 4 && y >= 3 && y <= 4) return light(hair, 1.06f);
+      if (hx == "waves" && (side || f == "back") && y >= 3 && (x + y) % 3 == 0) return light(hair, 1.1f);
+      if (hx == "shortcurls" && (f == "top" || ((side || f == "back") && y < 3)) && hash32(x, y, (int)L.seed, 8) % 5 < 3) return light(hair, 1.08f);
+    }
     if (!bald) {   // hair that stands out from the head
       if (hx == "afro" && f != "bottom" && (f != "front" || y == 0)) return (x + y) % 3 ? hair : light(hair, 1.12f);
       if (hx == "dreads" && (f == "back" || side) && x % 2 == 0 && !(f == "right" ? x >= 5 : f == "left" && x <= 2)) return y % 3 == 2 ? dark(hair, 0.75f) : dark(hair, 0.9f);
@@ -219,6 +372,43 @@ void ccPaintSkin(const CharLook& Lin, SkinImage& out, std::vector<u8>* accOut) {
     if (L.beard == "braided" && f == "bottom" && x >= 2 && x <= 5) return beardC;
     return NONE;
   });
+  if (v2) {   // the full creator: the body bare, its underwear over it (the clothes are garments: assets/garment_paint.h)
+    auto bare = [&](std::string_view, int x, int y, int, int) -> Px { return scaleTint(x, y); };
+    G.box(16, 16, 8, 12, 4, bare);
+    const int aw2 = slim ? 3 : 4;
+    G.box(40, 16, aw2, 12, 4, bare); G.box(32, 48, aw2, 12, 4, bare);
+    G.box(0, 16, 4, 12, 4, bare); G.box(16, 48, 4, 12, 4, bare);
+    if (L.tail) G.box(16, 32, 8, 12, 4, [&](std::string_view f, int x, int y, int, int) -> Px { return f == "back" && x >= 3 && x <= 4 && y >= 8 ? scaleTint(x, y) : NONE; });
+    out.slim = slim;
+    paintUnderwear(out, L.underwear, L.underCol);
+    // the hair in strands, as the game's own character pictures paint it: down each column a darker strand every third
+    // texel and a lighter one beside it, the crown's strands running front to back
+    if (!bald) {
+      auto isHair = [&](const u8* p) { return p[3] > 100 && std::abs(p[0] - (int)hair.c.r) + std::abs(p[1] - (int)hair.c.g) + std::abs(p[2] - (int)hair.c.b) < 54; };
+      for (int y = 0; y < 16; y++) for (int x = 0; x < 64; x++) {
+        u8* p = out.at(x, y);
+        if (!isHair(p)) continue;
+        const bool top = y < 8;   // (the crown and the chin's faces: strands the other way)
+        const int a = top ? y : x;
+        const float k = a % 3 == 0 ? 0.8f : a % 3 == 1 ? 1.09f : 1.f;
+        for (int i = 0; i < 3; i++) p[i] = (u8)clampv((int)std::lround(p[i] * k), 0, 255);
+      }
+    }
+    // the ends of the hair in another colour (the lowest rows it covers round the head)
+    if (!L.hairTips.empty() && !bald) {
+      const Px tip = H(L.hairTips);
+      auto near = [&](const u8* p) { return std::abs(p[0] - (int)hair.c.r) + std::abs(p[1] - (int)hair.c.g) + std::abs(p[2] - (int)hair.c.b) < 60; };
+      for (int bx = 0; bx < 32; bx++) {   // the head's four sides (both layers), each column's lowest hair
+        for (int lay : {0, 32}) {
+          int last = -1;
+          for (int y = 8; y < 16; y++) { const u8* p = out.at(bx + lay, y); if (p[3] > 100 && near(p)) last = y; else if (last >= 0) break; }
+          if (last >= 9) for (int y = std::max(8, last - 1); y <= last; y++) { u8* p = out.at(bx + lay, y); p[0] = (u8)tip.c.r; p[1] = (u8)tip.c.g; p[2] = (u8)tip.c.b; }
+        }
+      }
+    }
+    if (L.model3d) gearWrite(out.px.data(), ccGearLook(Lin));
+    return;
+  }
   // ---- the body: the outfit ----
   const std::string& O = L.outfit;
   bool robe = in(O, {"vestments", "leafrobe", "silks", "pact", "archrobe", "dress", "gown"});
@@ -347,16 +537,21 @@ void ccPaintSkin(const CharLook& Lin, SkinImage& out, std::vector<u8>* accOut) {
 
 GearLook ccGearLook(const CharLook& L) {
   static const std::map<std::string, std::string> HM = {{"bob", "short"}, {"pixie", "crop"}, {"afro", "curly"}, {"dreads", "braids"}, {"undercut", "sides"},
-                                                       {"pigtails", "braids"}, {"spiky", "wild"}, {"slicked", "short"}, {"twinbuns", "bun"}};
+                                                       {"pigtails", "braids"}, {"spiky", "wild"}, {"slicked", "short"}, {"twinbuns", "bun"},
+                                                       {"buzz", "crop"}, {"sidepart", "short"}, {"fringe", "short"}, {"mullet", "long"}, {"shag", "wild"},
+                                                       {"waves", "long"}, {"pompadour", "short"}, {"halfup", "long"}, {"crown", "braids"}, {"sidebraid", "long"},
+                                                       {"manbun", "tail"}, {"shortcurls", "curly"}};
+  static const std::map<std::string, std::string> BM = {{"goatee", "none"}, {"chinstrap", "none"}, {"mutton", "none"}, {"handlebar", "moustache"}};
   auto rgb = [](const std::string& h) { Px p = H(h); return p.c; };
   GearLook G;
-  G.species = L.species; G.hair = HM.count(L.hair) ? HM.at(L.hair) : L.hair; G.beard = L.beard; G.horns = L.horns; G.ears = L.ears;
-  G.outfit = L.outfit; G.hat = L.hat;
+  G.species = L.species; G.hair = HM.count(L.hair) ? HM.at(L.hair) : L.hair; G.beard = BM.count(L.beard) ? BM.at(L.beard) : L.beard; G.horns = L.horns; G.ears = L.ears;
+  G.outfit = L.version >= 2 ? std::string() : L.outfit; G.hat = L.hat;
   G.hood = L.hood || L.hat == "hood"; G.cloak = L.cloak; G.tusks = L.tusks; G.snout = L.snout; G.tail = L.tail; G.scales = L.scales; G.nose = L.nose;
   G.slim = L.body == "slim";
   G.robe = L.outfit == "dress" || L.outfit == "gown"; G.apron = L.outfit == "smith"; G.tabard = L.outfit == "tabard"; G.helmHide = L.helm == "hide";
   G.gloves = !L.gloves.empty() && L.gloves != "none" && L.gloves != "-";
   G.beltPick = in(L.belt, {"studded", "sash", "rope", "gold", "pouch", "bandolier", "none"});
+  if (L.version >= 2) { G.robe = G.apron = G.tabard = G.gloves = false; G.beltPick = true; G.hat = "none"; G.hood = false; }   // (its clothes bring their own shapes)
   std::array<std::string, 4> cs = L.cols;
   if (cs[0].empty()) if (auto* o = ccOutfit(L.outfit)) cs = o->cols;
   G.hairCol = rgb(L.hairCol); G.beardCol = rgb(L.beardCol.empty() ? L.hairCol : L.beardCol); G.hornCol = rgb(L.hornCol.empty() ? "#463c32" : L.hornCol); G.skin = rgb(L.skin);

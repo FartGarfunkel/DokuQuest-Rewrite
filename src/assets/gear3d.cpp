@@ -14,7 +14,7 @@ const std::vector<std::string> BEARDS = {"none", "stubble", "short", "long", "br
 const std::vector<std::string> HORNS = {"none", "curled", "ram", "straight", "small"};
 const std::vector<std::string> EARS = {"round", "pointed", "long"};
 const std::vector<std::string> OUTFITS = {"gambeson", "furs", "doublet", "vestments", "leafrobe", "wraps", "surcoat", "ranger", "shadow", "silks", "pact", "archrobe", "traveller", "noble", "peasant"};
-const std::vector<std::string> HATS = {"none", "wizard", "feather", "circlet", "crown", "straw", "cap", "bucket", "chef"};
+const std::vector<std::string> HATS = {"none", "wizard", "feather", "circlet", "crown", "straw", "cap", "bucket", "chef", "wide"};
 bool isRobe(const std::string& o) { return o == "archrobe" || o == "pact" || o == "silks" || o == "vestments" || o == "leafrobe"; }
 const int AT_X = 56, AT_Y = 16, NPX = 15;
 int ix(const std::vector<std::string>& l, const std::string& v) { for (size_t i = 0; i < l.size(); i++) if (l[i] == v) return (int)i; return 0; }
@@ -30,6 +30,8 @@ static std::vector<int> gearBytes(const GearLook& L) {
     for (int k = 0; k < 3; k++) b.push_back(clampv((int)std::lround(c[k]), 0, 255));
   int s = 0; for (int v : b) s = (s + v) & 255;
   b.push_back(s);
+  // past the checksum (older readers never look): the clothes' shapes
+  b.push_back((L.skirt & 3) | (L.coatTails ? 4 : 0) | (L.mantle ? 8 : 0));
   return b;
 }
 
@@ -62,6 +64,8 @@ std::optional<GearLook> gearRead(const u8* px) {
   L.hood = f1 & 1; L.cloak = f1 & 2; L.tusks = f1 & 4; L.snout = f1 & 8; L.tail = f1 & 16; L.scales = f1 & 32; L.nose = f1 & 64; L.slim = f1 & 128;
   L.robe = (f2 & 1) || isRobe(L.outfit); L.apron = f2 & 2; L.tabard = f2 & 4; L.helmHide = f2 & 8; L.feather = f2 & 16; L.elder = f2 & 32; L.gloves = f2 & 64; L.beltPick = f2 & 128;
   L.hairCol = C(12); L.beardCol = C(15); L.hornCol = C(18); L.skin = C(21); L.cols = {C(24), C(27), C(30), C(33)}; L.extra = C(36); L.hatCol = C(39);
+  const int f3 = b[43];
+  L.skirt = f3 & 3; L.coatTails = f3 & 4; L.mantle = f3 & 8;
   for (int i = 3; i < 12; i++) L.shape += (i > 3 ? "," : "") + std::to_string(b[i]);
   for (int i = 0; i < 42; i++) L.code += (i ? "," : "") + std::to_string(b[i]);
   return L;
@@ -137,7 +141,7 @@ std::vector<GearShape> gearShapes(const GearLook& L, float aw, bool helm, bool c
   std::vector<GearShape> S;
   bool hood = L.hood && !helm;
   std::string hat = helm ? "none" : L.hat;
-  bool hatCovers = hat == "wizard" || hat == "feather" || hat == "straw" || hat == "cap" || hat == "bucket" || hat == "chef";
+  bool hatCovers = hat == "wizard" || hat == "feather" || hat == "straw" || hat == "cap" || hat == "bucket" || hat == "chef" || hat == "wide";
   std::map<std::string, bool> show = {{"top", !helm && !hood && !hatCovers}, {"side", !helm && !hood}, {"fringe", !helm}, {"hang", !hood}, {"sh", !chest}, {"cuff", !chest && !L.gloves}, {"belt", !chest && !L.beltPick}};
   Kit K{S, &show};
   const float a0 = 4, a1 = 4 + aw;
@@ -318,12 +322,32 @@ std::vector<GearShape> gearShapes(const GearLook& L, float aw, bool helm, bool c
   } else if (hat == "bucket") {
     K.box("head", "hat", {-4.6f, 30.6f, -4.6f}, {4.6f, 33.4f, 4.6f});
     K.box("head", "hat", {-5.7f, 30.2f, -5.7f}, {5.7f, 30.9f, 5.7f});
+  } else if (hat == "wide") {   // a wide-brimmed hat: a low crown, a band, a broad brim
+    K.box("head", "hat", {-7.4f, 31.0f, -7.4f}, {7.4f, 31.7f, 7.4f});
+    K.box("head", "hat", {-4.5f, 31.5f, -4.5f}, {4.5f, 34.6f, 4.5f}, {.t1 = {0.82f, 0.82f}});
+    K.box("head", "leather", {-4.6f, 31.6f, -4.6f}, {4.6f, 32.5f, 4.6f});
   } else if (hat == "chef") {
     K.box("head", "hat", {-4.6f, 30.8f, -4.6f}, {4.6f, 32.5f, 4.6f});
     K.box("head", "hat", {-5.0f, 32.3f, -5.0f}, {5.0f, 36.0f, 5.0f}, {.t0 = {0.88f, 0.88f}});
     K.box("head", "hat", {-4.4f, 35.8f, -4.4f}, {4.4f, 36.8f, 4.4f});
   }
 
+  // ---- the clothes' shapes (assets/garment_paint.h): a skirt in the legs' colour, a long coat's tails, a fur mantle ----
+  if (L.skirt && !L.robe) {
+    const float y0 = L.skirt == 2 ? 1.0f : 5.6f;
+    K.prism("skirtF", "legs", y0, {-5.05f, -3.25f, 5.05f, 0}, 12.6f, {-4.45f, -2.55f, 4.45f, 0});
+    K.prism("skirtB", "legs", y0, {-5.05f, 0, 5.05f, 3.25f}, 12.6f, {-4.45f, 0, 4.45f, 2.55f});
+  }
+  if (L.coatTails && !L.robe) {   // open at the front: the back and two side panels down to the knee
+    K.prism("skirtB", "main", 5.0f, {-5.15f, 0.2f, 5.15f, 3.4f}, 12.6f, {-4.6f, 0.2f, 4.6f, 2.7f});
+    K.prism("skirtF", "main", 5.2f, {-5.15f, -3.3f, -2.3f, 0.2f}, 12.6f, {-4.6f, -2.65f, -2.0f, 0.2f});
+    K.prism("skirtF", "main", 5.2f, {2.3f, -3.3f, 5.15f, 0.2f}, 12.6f, {2.0f, -2.65f, 4.6f, 0.2f});
+    K.prism("skirtB", "trim", 4.8f, {-5.25f, 0.15f, 5.25f, 3.5f}, 5.5f, {-5.2f, 0.15f, 5.2f, 3.45f});
+  }
+  if (L.mantle) {
+    K.prism("body", "fur", 21.4f, {-5.0f, -3.0f, 5.0f, 3.1f}, 25.2f, {-4.4f, -2.6f, 4.4f, 2.7f}, {.tag = "sh"});
+    K.prism("armR", "fur", 21.2f, {a0 - 0.5f, -2.8f, a1 + 0.9f, 2.8f}, 24.9f, {a0 - 0.3f, -2.5f, a1 + 0.5f, 2.5f}, {.tag = "sh", .mirror = true});
+  }
   // ---- a cloak: the mantle and clasps, and the cape in two pieces (the lower one swings further) ----
   if (L.cloak) {
     K.box("body", "cloak", {-4.75f, 22.8f, -2.8f}, {4.75f, 25.0f, 3.1f});

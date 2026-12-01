@@ -138,6 +138,7 @@ void GameSession::spawnPlayer() {
     p->pos = sp;
     freshSpawnT = 0;   // (its ground checked once it's loaded: update)
   }
+  giveCreationClothes(*p);   // (the clothes the character was made in, the first time: render/char_layer.h)
   player = static_cast<Player*>(level->spawn(std::move(p)));
 }
 

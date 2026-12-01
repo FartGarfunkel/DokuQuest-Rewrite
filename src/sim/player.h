@@ -72,6 +72,10 @@ public:
   std::vector<ItemStack> inv, armor, offhand, back, hook, charm, cape, quiver, ender;
   // the space suit, a second layer over the armour (space, stage 3; sim/suit.h): 0 helmet, 1 suit, 2 boots
   std::vector<ItemStack> suit;
+  // clothes, under the armour (sim/clothing.h): 10 slots in ClothSlot order (head face neck shirt coat hands waist legs feet
+  // socks). clothesSet: the starting clothes were handed out (a new player, or one from before clothes: the creator's)
+  std::vector<ItemStack> clothes;
+  bool clothesSet = false;
   float packFuel = 0;               // the pack's burn left, seconds (a canister from the bag fills it when it's out)
   float exposure = 0;               // 0..100: too cold or too hot for your suit (sim/suit.h); at 100 it hurts
   float dose = 0;                   // radiation taken in (every 30: a heart off your maximum, five at most; it drains slowly)

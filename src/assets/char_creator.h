@@ -9,9 +9,17 @@
 //
 // Files: userDir()/characters/<name>.json = {"format":"dokuquest-character","version":1,"name",
 //   "look":{...CharLook}, "body":{...BodyShape}, "skin":"<base64 png>"}; Settings::skin = "creator:<name>".
+//
+// Version 2 (the full creator, docs/research/CHARACTER_CREATOR_NOTES.md part 5): the look is a base body that always
+// wears underwear, a detailed face, hair and extras, and the creation clothes are garments (sim/clothing.h) handed out as
+// items at the first spawn and worn in Player::clothes; the skin painted from a version 2 look is that base (what the
+// clothes go over: assets/garment_paint.h dressSkin), and the file's "skin" picture the dressed one (exports, other
+// computers). A version 1 look (an older character) keeps the outfit painted in its skin, as it always had, until it is
+// opened and saved in the creator, which turns its outfit into creation clothes (ccClothesFromOutfit).
 #pragma once
 #include "assets/skin.h"
 #include "assets/gear3d.h"
+#include "sim/clothing.h"
 #include <set>
 
 namespace dq {
@@ -32,9 +40,24 @@ struct CharLook {
   std::set<std::string> accSet;        // accessories picked by hand (worn over your own skin too)
   bool model3d = true, own = false;    // a 3D character (gear shapes) / your own skin under it
   // the voxel creator's additions
-  std::string brows = "plain";         // plain | thick | thin | none
+  std::string brows = "plain";         // plain | thick | thin | none (version 2: and arched, angry, worried, joined, bushy)
   std::string cape = "none";           // a cape worn when no cape item is (an item key: red_cape ...)
   BodyShape shape;
+  // ---- version 2: the full creator
+  int version = 1;                     // 1: the outfit is painted in (older characters); 2: clothes are garments
+  std::string browCol;                 // "" = the hair's
+  std::string noseShape = "straight";  // straight button broad long hooked flat snub none
+  std::string lipCol;                  // "" = the skin's own mouth
+  std::string cheeks = "none";         // none high round hollow freckled
+  std::string age = "young";           // young adult weathered elder
+  std::string markCol = "#c03030";     // war paint, markings and stripes
+  std::string hairTips;                // "" none, else the colour of the ends / a streak
+  std::string pattern = "none";        // spots stripes freckles scales bark crystal (the skin's own, all over)
+  std::string patternCol = "#5a3a2a";
+  std::string underwear = "smalls";    // sim/clothing.h underwearCuts
+  std::string underCol = "#e8e0cc";
+  std::string kit;                     // the starting kit the clothes came from ("" = picked one by one)
+  std::array<Garment, CL_COUNT> clothes;   // the creation clothes (handed out at the first spawn)
 
   json toJson() const;
   static CharLook fromJson(const json& j);
@@ -58,6 +81,16 @@ void ccSetSpecies(CharLook& L, const std::string& species);
 void ccCycle(CharLook& L, const std::string& key, int d);
 
 CharLook ccDefaultLook(std::optional<u32> seed, const std::string& sex = "");   // "" = either
+// version 2: a fresh look for the full creator (a base body in underwear, a starting kit of clothes); seed for the same one
+CharLook ccNewLook(std::optional<u32> seed, const std::string& sex = "");
+// an older (version 1) look's outfit, shoes, belt, gloves, neck, eyewear and hat as creation clothes; the look becomes version 2
+void ccClothesFromOutfit(CharLook& L);
+// the creation clothes from a starting kit (sim/clothing.h startKits)
+void ccApplyKit(CharLook& L, const std::string& kit);
+// paint a version 2 look's base: the body, face, hair and extras in its underwear, no clothes (what clothes go over)
+void ccPaintBase(const CharLook& L, SkinImage& out);
+// the option tables the full creator adds (key, label): eyes2 brows2 nose mouth2 marks2 cheeks age hair2 beard2 pattern lips
+const CCList& ccList2(const std::string& name);
 // paint the look into a skin (creator.js ccPaintSkin + gear3d.js's 3D look); acc (optional, 4096) marks accessory pixels
 void ccPaintSkin(const CharLook& L, SkinImage& out, std::vector<u8>* acc = nullptr);
 // the look over your own skin: only the accessories picked by hand and the 3D look's corner are written over it
@@ -67,7 +100,7 @@ GearLook ccGearLook(const CharLook& L);
 // character files
 fs::path charactersDir();
 std::vector<std::string> listCharacters();
-bool saveCharacter(const std::string& name, const CharLook& L, const SkinImage& skin);
+bool saveCharacter(const std::string& name, const CharLook& L, const SkinImage& skin, const SkinImage* own = nullptr);   // own: your own skin under a 3D look (version 2 keeps it for the base)
 bool loadCharacter(const std::string& name, CharLook& L, SkinImage& skin);
 std::string sanitizeName(const std::string& s);
 
@@ -78,6 +111,8 @@ struct CharacterSpec {
   BodyShape body;
   std::string cape;          // the creator's cosmetic cape ("" = none)
   u64 hash = 0;              // skin + body
+  bool baseBody = false;     // a version 2 character: the skin is the body in its underwear, its clothes are worn items
+  std::array<Garment, CL_COUNT> creation;   // ... and the clothes it was made in (handed out at the first spawn)
 };
 std::string herobrineSkinRef();   // the player's own skin for him (skins/, their textures/, their chosen pack) as a skin reference; "" = the game's
 std::shared_ptr<const CharacterSpec> resolveCharacter(const std::string& ref);   // cached; never null (falls back to the default skin)

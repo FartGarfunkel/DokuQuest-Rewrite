@@ -3,6 +3,7 @@
 #include "assets/char_creator.h"
 #include "common/noise.h"
 #include "assets/pack_fs.h"
+#include "assets/garment_paint.h"
 #include <mutex>
 #include <map>
 
@@ -67,8 +68,50 @@ const std::vector<std::string>& ccPalette(const std::string& name) {
     {"eye", {"#3a5ab0", "#3a7a4a", "#6a4a2a", "#2a2a2a", "#5a8ab0", "#7a6a3a", "#c8a020", "#e04040", "#a060e0", "#e8e8f0"}},
     {"horn", {"#2a2a30", "#5a4a3a", "#8a7a6a", "#d8c8a8", "#6a2a2a", "#3a2a4a"}},
     {"outfit", {"#2a2a32", "#5a4030", "#8a6a42", "#c8a060", "#e8e0c8", "#e8e8f0", "#9a9aa4", "#4a4a54", "#8a2a2a", "#c04a2a", "#e8c040", "#4a7a2a", "#2a5a3a", "#2a3a8a", "#4a6ae0", "#6a2a8a", "#a02a6a", "#3a2414"}},
+    // the full creator's: 24 natural skin tones (pale to deep, warm and cool), and the fantasy ones the peoples have
+    {"skin2", {"#fbe3d0", "#f6d6c0", "#f2cfae", "#efc6a0", "#e8bf9a", "#e2b48c", "#dcae88", "#d4a07a", "#cf9a6e", "#c99670", "#c08660", "#b67a52",
+               "#b07a52", "#a46c46", "#9a6440", "#8e5a38", "#845232", "#7a4a2c", "#6e4228", "#643c24", "#5a3420", "#52301c", "#462818", "#3a2214"}},
+    {"skinFantasy", {"#8aa66a", "#6a8a4a", "#4e6e3a", "#9ab8c8", "#6a8ab8", "#4a5a8a", "#c86a5a", "#a04a4a", "#8a5ab0", "#b89ad0", "#b8b8c0", "#7a7a84",
+                     "#d8c070", "#5a8a8a"}},
+    {"hair2", {"#141414", "#241a14", "#2a1a10", "#3a2414", "#4a2c18", "#5a3820", "#6a4020", "#7a4e28", "#8a5a2a", "#9a6a34", "#b07a3a", "#c08a48",
+               "#d0a060", "#d8b060", "#e8c880", "#f0e0a0", "#f4ecd0", "#e8e8e8", "#bcbcbc", "#9a9a9a", "#6a6a6a", "#8a2a14", "#a83818", "#c84a1a",
+               "#3a5ab0", "#2a8a6a", "#5aa03a", "#8a3ac0", "#e86aa0", "#e84a4a", "#40c0d0", "#f0a030", "#ffffff", "#2a2a4a", "#4a2a3a", "#a0e0f0"}},
+    {"eye2", {"#3a5ab0", "#5a8ab0", "#7ab0d8", "#3a7a4a", "#5a9a5a", "#8ab060", "#6a4a2a", "#4a3020", "#8a6a3a", "#2a2a2a", "#7a6a3a", "#c8a020",
+              "#e8c040", "#e04040", "#a060e0", "#e8e8f0", "#9a9aa4", "#40c0c0", "#e07a20", "#d060a0"}},
+    {"lips", {"#b86a64", "#c87a7a", "#a04a4a", "#8a3a4a", "#d89a8a", "#6a3a3a", "#4a2a3a", "#7a5aa0"}},
+    {"mark", {"#c03030", "#e8e8f0", "#202024", "#3a6ac0", "#3a9a4a", "#e8c040", "#8a3ac0", "#c87a20"}},
+    {"horn2", {"#2a2a30", "#5a4a3a", "#8a7a6a", "#d8c8a8", "#f0e8d8", "#6a2a2a", "#3a2a4a", "#b08a3a", "#5a6a7a", "#1a1a1a"}},
   };
   static const std::vector<std::string> empty;
+  auto it = T.find(name);
+  return it == T.end() ? empty : it->second;
+}
+
+const CCList& ccList2(const std::string& name) {
+  static const std::map<std::string, CCList> T = {
+    {"eyes2", {{"round", "Round"}, {"almond", "Almond"}, {"narrow", "Narrow"}, {"wide", "Wide"}, {"large", "Large"}, {"small", "Small"}, {"sleepy", "Heavy-lidded"},
+               {"bright", "Bright"}, {"cat", "Cat"}, {"slit", "Slit"}, {"glow", "Glowing"}}},
+    {"brows2", {{"plain", "Plain"}, {"thick", "Thick"}, {"thin", "Thin"}, {"arched", "Arched"}, {"angry", "Low and fierce"}, {"worried", "Raised"},
+                {"bushy", "Bushy"}, {"joined", "Joined"}, {"none", "None"}}},
+    {"nose", {{"straight", "Straight"}, {"button", "Button"}, {"broad", "Broad"}, {"long", "Long"}, {"hooked", "Hooked"}, {"flat", "Flat"}, {"snub", "Snub"}, {"none", "Faint"}}},
+    {"mouth2", {{"plain", "Plain"}, {"smile", "Smile"}, {"grin", "Grin"}, {"smirk", "Smirk"}, {"stern", "Stern"}, {"frown", "Frown"}, {"pout", "Full lips"},
+                {"wide", "Wide"}, {"open", "Open"}}},
+    {"marks2", {{"none", "None"}, {"freckles", "Freckles"}, {"blush", "Rosy cheeks"}, {"moles", "Beauty mark"}, {"scar", "Scar (right)"}, {"scarL", "Scar (left)"},
+                {"kohl", "Dark-rimmed eyes"}, {"paint", "War paint"}, {"stripes", "Paint stripes"}, {"dots", "Paint dots"}, {"tear", "Tear mark"}, {"tattoo", "Markings"}}},
+    {"cheeks", {{"none", "Plain"}, {"high", "High"}, {"round", "Round"}, {"hollow", "Hollow"}}},
+    {"age", {{"young", "Young"}, {"adult", "Grown"}, {"weathered", "Weathered"}, {"elder", "Elder"}}},
+    {"hair2", {{"bald", "Bald"}, {"buzz", "Buzzed"}, {"crop", "Cropped"}, {"short", "Short"}, {"sidepart", "Side part"}, {"slicked", "Slicked back"}, {"pompadour", "Swept up"},
+               {"spiky", "Spiky"}, {"undercut", "Undercut"}, {"sides", "Shaved sides"}, {"mohawk", "Crest"}, {"pixie", "Pixie cut"}, {"fringe", "Straight fringe"},
+               {"bob", "Bob"}, {"shortcurls", "Short curls"}, {"curly", "Curly"}, {"afro", "Big curls"}, {"mullet", "Long at the back"}, {"shag", "Shaggy"},
+               {"wild", "Wild mane"}, {"long", "Long"}, {"waves", "Long waves"}, {"halfup", "Half up"}, {"tail", "Ponytail"}, {"bun", "Topknot"},
+               {"manbun", "Low bun"}, {"twinbuns", "Twin buns"}, {"pigtails", "Pigtails"}, {"braids", "Braids"}, {"sidebraid", "Side braid"}, {"crown", "Braided crown"},
+               {"dreads", "Locs"}}},
+    {"beard2", {{"none", "None"}, {"stubble", "Stubble"}, {"moustache", "Moustache"}, {"handlebar", "Handlebar"}, {"goatee", "Goatee"}, {"chinstrap", "Chin strap"},
+                {"mutton", "Side whiskers"}, {"short", "Short"}, {"long", "Long"}, {"braided", "Braided"}, {"forked", "Forked"}, {"wizard", "Wizard (long)"}}},
+    {"pattern", {{"none", "None"}, {"freckles", "Freckled"}, {"spots", "Spots"}, {"stripes", "Stripes"}, {"scales", "Scales"}, {"bark", "Bark"}, {"crystal", "Crystal"}}},
+    {"underwear", {{"smalls", "Smalls"}, {"drawers", "Knee drawers"}, {"band", "Smalls and a chest band"}, {"vest", "Vest and smalls"}, {"onepiece", "One-piece"}}},
+  };
+  static const CCList empty;
   auto it = T.find(name);
   return it == T.end() ? empty : it->second;
 }
@@ -170,6 +213,18 @@ json CharLook::toJson() const {
             {"brows", brows}, {"cape", cape}, {"shape", shape.toJson()}};
   if (!beardCol.empty()) j["beardCol"] = beardCol;
   if (!eyeCol2.empty()) j["eyeCol2"] = eyeCol2;
+  if (version >= 2) {   // the full creator's look
+    j["v"] = version;
+    j["noseShape"] = noseShape; j["cheeks"] = cheeks; j["age"] = age; j["markCol"] = markCol; j["pattern"] = pattern; j["patternCol"] = patternCol;
+    j["underwear"] = underwear; j["underCol"] = underCol;
+    if (!browCol.empty()) j["browCol"] = browCol;
+    if (!lipCol.empty()) j["lipCol"] = lipCol;
+    if (!hairTips.empty()) j["hairTips"] = hairTips;
+    if (!kit.empty()) j["kit"] = kit;
+    json c = json::object();
+    for (int i = 0; i < CL_COUNT; i++) if (!clothes[i].empty()) c[clothSlotKey(i)] = clothes[i].toJson();
+    j["clothes"] = c;
+  }
   if (!accSet.empty()) { json a = json::object(); for (auto& k : accSet) a[k] = 1; j["accSet"] = a; }
   return j;
 }
@@ -191,6 +246,112 @@ CharLook CharLook::fromJson(const json& j) {
   if (j.contains("accSet") && j["accSet"].is_object()) for (auto& [k, v] : j["accSet"].items()) if (v.is_number() ? v.get<int>() != 0 : v == true) L.accSet.insert(k);
   if (j.contains("shape")) L.shape = BodyShape::fromJson(j["shape"]);
   if (!ccOutfit(L.outfit)) L.outfit = "traveller";
+  L.version = j.contains("v") && j["v"].is_number_integer() ? std::max(1, j["v"].get<int>()) : 1;
+  if (L.version >= 2) {
+    S("browCol", L.browCol); S("noseShape", L.noseShape); S("lipCol", L.lipCol); S("cheeks", L.cheeks); S("age", L.age); S("markCol", L.markCol);
+    S("hairTips", L.hairTips); S("pattern", L.pattern); S("patternCol", L.patternCol); S("underwear", L.underwear); S("underCol", L.underCol); S("kit", L.kit);
+    bool okU = false;
+    for (auto& u : underwearCuts()) okU |= u.first == L.underwear;
+    if (!okU) L.underwear = "smalls";
+    L.clothes = {};
+    if (j.contains("clothes") && j["clothes"].is_object())
+      for (auto& [k, v] : j["clothes"].items()) {
+        const int sl = clothSlotOf(k);
+        Garment g = Garment::fromJson(v);
+        if (sl >= 0 && !g.empty() && g.slot() == sl) L.clothes[sl] = g;
+      }
+  }
+  return L;
+}
+
+// ------------------------------------------------------------------ version 2
+void ccApplyKit(CharLook& L, const std::string& kit) {
+  const StartKit* K = startKit(kit);
+  if (!K) return;
+  L.clothes = {};
+  for (const Garment& g : K->pieces) if (g.slot() >= 0) L.clothes[g.slot()] = g;
+  L.kit = kit;
+}
+
+void ccClothesFromOutfit(CharLook& L) {
+  if (L.version >= 2) return;
+  std::array<std::string, 4> cs = L.cols;
+  if (cs[0].empty()) if (auto* o = ccOutfit(L.outfit)) cs = o->cols;
+  const std::string &main = cs[0], &trim = cs[1], &legs = cs[2], &boots = cs[3];
+  auto G = [](const char* cut, const std::string& a, const std::string& b = "", const std::string& c = "") {
+    Garment g = makeGarment(cut);
+    if (a.size() == 7) g.cols[0] = a;
+    if (b.size() == 7) g.cols[1] = b;
+    if (c.size() == 7) g.cols[2] = c;
+    return g;
+  };
+  std::array<Garment, CL_COUNT> c{};
+  const std::string& o = L.outfit;
+  const bool robe = o == "vestments" || o == "leafrobe" || o == "silks" || o == "pact" || o == "archrobe" || o == "gown";
+  if (robe) { c[CL_COAT] = G("robe", main, trim); c[CL_SHIRT] = G("longshirt", "#e8e0c8", trim); }
+  else if (o == "dress") { c[CL_SHIRT] = G("longsleeve", main, trim); c[CL_LEGS] = G("longskirt", main, trim, trim); }
+  else {
+    const char* shirt = o == "furs" || o == "smith" ? "sleeveless" : o == "doublet" || o == "shadow" || o == "noble" || o == "hunter" ? "longsleeve"
+                      : o == "ranger" || o == "pirate" ? "laced" : o == "wraps" ? "wrap" : o == "peasant" || o == "merchant" ? "workshirt"
+                      : o == "sailor" || o == "jester" ? "striped" : "tunic";
+    c[CL_SHIRT] = o == "tabard" ? G(shirt, trim, main) : G(shirt, main, trim, trim);
+    if (o == "gambeson" || o == "doublet" || o == "shadow") c[CL_COAT] = G("jacket", main, trim);
+    else if (o == "noble" || o == "hunter") c[CL_COAT] = G("waistcoat", trim, main);
+    else if (o == "merchant") c[CL_COAT] = G("longcoat", main, trim);
+    c[CL_LEGS] = G(o == "ranger" || o == "shadow" || o == "jester" ? "leggings" : o == "doublet" ? "breeches" : "trousers", legs, legs);
+    if (o == "furs") c[CL_NECK] = G("mantle", main);
+    if (o == "smith") c[CL_WAIST] = G("apron", trim);
+    if (o == "pirate") c[CL_WAIST] = G("sash", trim);
+  }
+  const std::string& sh = L.shoes;
+  if (sh != "barefoot" && sh != "-") c[CL_FEET] = G(sh == "tall" ? "tallboots" : sh == "shoes" ? "shoes" : sh == "sandals" ? "sandals" : "boots", sh == "fur" ? std::string("#c8b890") : boots);
+  if (c[CL_WAIST].empty()) {
+    const std::string& b = L.belt;
+    if (b == "sash") c[CL_WAIST] = G("sash", trim);
+    else if (b == "rope") c[CL_WAIST] = G("ropebelt", "#c8a870");
+    else if (b == "pouch") c[CL_WAIST] = G("pouchbelt", "#3a2a1a");
+    else if (b != "none" && b != "-") c[CL_WAIST] = G("belt", "#3a2a1a", b == "gold" ? "#e0b838" : "#c8a040");
+  }
+  const std::string& gl = L.gloves;
+  if (gl == "leather" || gl == "gauntlets" || gl == "silk") c[CL_HANDS] = G("gloves", gl == "silk" ? "#ecece6" : gl == "gauntlets" ? "#a0a0aa" : "#5a3a20");
+  else if (gl == "fingerless") c[CL_HANDS] = G("fingerless", "#3a2a1a", trim);
+  else if (gl == "bracers") c[CL_HANDS] = G("handwraps", "#6a4a2a");
+  if (L.neck == "scarf") c[CL_NECK] = G("scarf", trim);
+  else if (L.neck == "collar" && c[CL_NECK].empty()) c[CL_NECK] = G("mantle", "#d8ccb0");
+  if (L.eyewear == "glasses" || L.eyewear == "monocle") c[CL_FACE] = G("spectacles", "#3c342c");
+  else if (L.eyewear == "eyepatch") c[CL_FACE] = G("eyepatch", "#1a1614");
+  else if (L.eyewear == "mask") c[CL_FACE] = G("facescarf", trim);
+  if (L.hood || L.hat == "hood") c[CL_HEAD] = G("hood", main, trim);
+  else if (L.hat == "straw") c[CL_HEAD] = G("straw", "#d8c070", "#8a2a2a");
+  else if (L.hat == "cap" || L.hat == "feather") c[CL_HEAD] = G("cap", L.hat == "feather" ? trim : main);
+  else if (L.hat == "bucket" || L.hat == "wizard") c[CL_HEAD] = G("widehat", L.hat == "wizard" ? main : trim, trim);
+  else if (L.hat == "bandana") c[CL_HEAD] = G("bandana", trim);
+  L.clothes = c;
+  L.underwear = L.sex == "f" ? "band" : "smalls";
+  L.hat = "none"; L.hood = false; L.eyewear = "none";
+  L.version = 2;
+}
+
+CharLook ccNewLook(std::optional<u32> seed, const std::string& sex) {
+  CharLook L = ccDefaultLook(seed, sex);
+  Mulberry32 R(seed ? *seed * 7919u + 13u : (u32)(unixMillis() * 2246822519ull >> 9) | 1u);
+  auto pick = [&](const CCList& l) { return l[(size_t)std::floor(R() * l.size())].first; };
+  auto pickS = [&](const std::vector<std::string>& a) { return a[(size_t)std::floor(R() * a.size())]; };
+  const bool f = L.sex == "f";
+  ccClothesFromOutfit(L);   // (its outfit to clothes: then a kit over it)
+  L.version = 2;
+  L.skin = pickS(ccPalette("skin2"));
+  L.noseShape = pick(ccList2("nose"));
+  if (L.noseShape == "none") L.noseShape = "straight";
+  L.cheeks = R() < 0.6 ? "none" : pick(ccList2("cheeks"));
+  L.age = R() < 0.7 ? "young" : "adult";
+  L.underwear = f ? (R() < 0.5 ? "band" : "vest") : (R() < 0.7 ? "smalls" : "drawers");
+  L.underCol = pickS(underwearPalette());
+  L.brows = R() < 0.6 ? "plain" : pick(ccList2("brows2"));
+  if (L.brows == "none") L.brows = "plain";
+  if (R() < 0.15) L.hairTips = pickS(ccPalette("hair2"));
+  const auto& K = startKits();
+  ccApplyKit(L, K[(size_t)std::floor(R() * K.size())].key);
   return L;
 }
 
@@ -217,11 +378,12 @@ std::vector<std::string> listCharacters() {
   return out;
 }
 
-bool saveCharacter(const std::string& nameIn, const CharLook& L, const SkinImage& skin) {
+bool saveCharacter(const std::string& nameIn, const CharLook& L, const SkinImage& skin, const SkinImage* own) {
   std::string name = sanitizeName(nameIn);
   auto png = encodeSkinPng(skin);
-  json j = {{"format", "dokuquest-character"}, {"version", 1}, {"name", name}, {"look", L.toJson()}, {"body", L.shape.toJson()},
+  json j = {{"format", "dokuquest-character"}, {"version", L.version >= 2 ? 2 : 1}, {"name", name}, {"look", L.toJson()}, {"body", L.shape.toJson()},
             {"slim", skin.slim}, {"skin", base64Encode(png.data(), png.size())}};
+  if (L.version >= 2 && L.own && own && own->valid()) { auto op = encodeSkinPng(*own); j["own"] = base64Encode(op.data(), op.size()); j["ownSlim"] = own->slim; }   // (your own skin, for the base)
   bool ok = writeJson(charactersDir() / (name + ".json"), j);
   invalidateCharacter("creator:" + name);
   return ok;
@@ -239,6 +401,26 @@ bool loadCharacter(const std::string& name, CharLook& L, SkinImage& skin) {
     if (have && j->contains("slim")) skin.slim = j->value("slim", skin.slim);
   }
   if (!have) ccPaintSkin(L, skin);
+  return true;
+}
+
+// a version 2 character's base: its body in underwear (or your own skin under its 3D look), no clothes
+static bool characterBase(const std::string& name, const CharLook& L, SkinImage& out) {
+  if (L.version < 2) return false;
+  if (L.own) {
+    auto j = readJson(charactersDir() / (sanitizeName(name) + ".json"));
+    if (!j || !j->contains("own") || !(*j)["own"].is_string()) return false;
+    auto png = base64Decode((*j)["own"].get<std::string>());
+    SkinImage own;
+    if (png.empty() || !loadSkinPngData(png.data(), png.size(), own)) return false;
+    own.slim = j->value("ownSlim", own.slim);
+    CharLook K = L;
+    K.accSet.clear();
+    ccPaintOverOwn(K, own, out);
+    out.slim = own.slim;
+    return true;
+  }
+  ccPaintBase(L, out);
   return true;
 }
 
@@ -309,7 +491,11 @@ std::shared_ptr<const CharacterSpec> resolveCharacter(const std::string& ref) {
   bool ok = false;
   if (startsWith(ref, "creator:")) {
     CharLook L;
-    if (loadCharacter(ref.substr(8), L, spec->skin)) { spec->body = L.shape; spec->cape = L.cape == "none" ? "" : L.cape; ok = true; }
+    if (loadCharacter(ref.substr(8), L, spec->skin)) {
+      spec->body = L.shape; spec->cape = L.cape == "none" ? "" : L.cape; ok = true;
+      SkinImage base;
+      if (characterBase(ref.substr(8), L, base)) { spec->skin = base; spec->baseBody = true; spec->creation = L.clothes; }   // (version 2: clothes are worn items)
+    }
   } else if (auto r = registeredSkin(ref)) { spec->skin = *r; ok = true; }
   else if (!ref.empty()) {
     auto [file, arms] = skinArms(ref.rfind("user:", 0) == 0 ? ref.substr(5) : ref);
@@ -337,7 +523,9 @@ json skinPayload(const std::string& ref) {
   if (ref.empty()) return json();
   auto spec = resolveCharacter(ref);
   if (!spec || !spec->skin.valid()) return json();
-  std::vector<u8> png = encodeSkinPng(spec->skin);
+  SkinImage shown = spec->skin;
+  if (spec->baseBody) dressSkin(shown, spec->creation);   // (a made body: in the clothes it was made in)
+  std::vector<u8> png = encodeSkinPng(shown);
   if (png.empty()) return json();
   json j = {{"png", base64Encode(png.data(), png.size())}, {"slim", spec->skin.slim}};
   if (!spec->body.plain()) j["body"] = spec->body.toJson();

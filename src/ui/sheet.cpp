@@ -258,7 +258,7 @@ void drawDoll(ImDrawList* dl, ImVec2 a, ImVec2 b, const Player& pl, double t) {
   else D.spin = D.base + std::sin((float)t / 2.6f) * 0.45f;
   if (over) ui::setTooltip("Drag to turn");
   // you as the doll: standing still, facing out, what you wear and hold
-  auto spec = resolveCharacter(pl.skin);
+  auto spec = playerSpec(pl);
   CharWear wear = charWearOf(pl, *spec, true);
   CharPose ps;
   ps.time = (float)t; ps.headPitch = std::sin((float)t / 2.6f) * 0.08f;
