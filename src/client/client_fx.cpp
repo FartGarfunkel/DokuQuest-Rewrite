@@ -18,8 +18,17 @@
 
 namespace dq {
 
+// raised in a realm none of the players here is in (a friend's planet when hosting, a side realm left behind): not heard
+// or seen here, though it may be at the same coordinates (sim/level.h fxRealm)
+static bool elsewhere(const GameSession& s) {
+  const int r = s.level ? s.level->fxRealmNow() : -1;
+  if (r < 0 || (s.player && s.player->realm == r)) return false;
+  for (auto& l : s.locals) if (l.player && l.player->realm == r) return false;
+  return true;
+}
+
 void ClientFx::particles(const std::string& kind, vec3 pos, int count, const json& extra) {
-  if (s.app.settings.particles <= 0) return;
+  if (s.app.settings.particles <= 0 || elsewhere(s)) return;
   dq::particles().spawn(kind, pos, s.app.settings.particles == 1 ? std::max(1, count / 3) : count, extra);
 }
 void ClientFx::message(u32 playerId, const std::string& text, const std::string& kind) {
@@ -34,6 +43,7 @@ void ClientFx::shake(u32 playerId, float strength) {
   if (PlayerController* c = localController(s)) { float& k = controllerShake(*c); k = std::max(k, strength); }
 }
 void ClientFx::sound(const std::string& name, vec3 pos, float range, float volume, float pitch) {
+  if (elsewhere(s)) return;
   if (s.app.audio) s.app.audio->playAt(name, pos, range, volume, pitch);
   if (s.app.settings.captions && s.player && glm::distance(s.player->pos, pos) < std::max(8.f, range)) hudCaption(captionForSound(name), pos, true);
 }
@@ -45,6 +55,7 @@ void ClientFx::soundUi(u32 playerId, const std::string& name) {
 // only sounds out in the world are placed (materialAt: half loudness, fading with distance, muffled by walls).
 // Anything within arm's reach of the player is yours.
 void ClientFx::material(const std::string& mat, const std::string& kind, vec3 pos) {
+  if (elsewhere(s)) return;
   if (kind == "place") notePlacement(pos);   // the block pops in (render/place_pop.h)
   if (!s.app.audio) return;
   if (s.player && glm::distance(s.player->pos + vec3(0, 0.9f, 0), pos) < 6.5f) { s.app.audio->material(mat, kind); return; }
@@ -52,6 +63,7 @@ void ClientFx::material(const std::string& mat, const std::string& kind, vec3 po
   if (s.app.settings.captions && s.player && glm::distance(s.player->pos, pos) < 20) hudCaption(captionForMaterial(mat, kind), pos, true);   // (not your own)
 }
 void ClientFx::voice(const std::string& creature, const std::string& kind, vec3 pos, float pitch) {
+  if (elsewhere(s)) return;
   if (s.app.audio) s.app.audio->voice(creature, kind, pos, pitch);
   if (s.app.settings.captions && s.player && glm::distance(s.player->pos, pos) < 24) hudCaption(captionForVoice(creature, kind), pos, true);
 }

@@ -1,0 +1,93 @@
+# The first milestone: the opening of the game (design)
+
+The owner (2026-12-01): "Get me a solid starting ship made as my example shows, proper character creator like I
+described and starting space suit in my ship I can equip, and let's make the starting solar system that logically makes
+sense: sun, moon, our main starting planet and one or two other planets, with the resources split like I said on
+different planets, so the player will have to fix their ship, travel to the other planets and that to be able to get to
+the point they could jump to the next system, and a space station that we can go to and check out. Like [the open-space
+reference], ship parts are found or made over time. AI ships like [it] would come and go."
+
+Their earlier words this rests on: start aboard a broken-down ship in orbit, beam down, stay on the starting world until
+advanced enough to repair the ship; each planet its own ores and resources, some more hostile, rare resources drive better
+gear; fuel mined deep inside planets; the sky is real (every body you see is one you can fly to and land on);
+everything low-poly in the game's style except player-built structures; character creation with a base body in
+underwear, basic clothes at creation, layered clothes + armour + the space suit. Direction: docs/research/DIRECTION_NOTES.md.
+
+## 1. The starting ship (the scout, as the example shots)
+
+Inside: the interior work running now (the faceted canopy bay, warm/cool lighting, the painted skin, a right-sized
+dressed interior, the hero console and seats). Outside: the scout's sculpted low-poly hull by the direction notes' hull
+rules (three stepped masses, mid-grey with light plates and bronze trim, stacked engine pods glowing azure, a thick lit
+octagonal door, low gear and a wide ramp), seen on a spacewalk and from the beam-down view; landing comes with free
+flight. A suit stand in the airlock holds the starting suit.
+
+## 2. The character creator
+
+From docs/research/CHARACTER_CREATOR_NOTES.md part 5: a detailed, controller-first creator (body, face, hair and colours
+in tabs, previewed on the low-poly body), the base body in underwear, basic clothes chosen at creation, and clothing
+layers under armour and the suit (the slots and what hides what). Crafting better clothes (from rags up) is the next step
+after this milestone, not in it.
+
+## 3. The starting space suit, equipped in the ship
+
+A suit on its stand aboard; use it to put it on (and take it off back onto the stand). Remodelled as the direction notes
+say: a clear see-through visor with your face inside, a collar ring, chest lights, shaped shoulders, elbows and knees,
+a pack on the back; its hands and arms whole. It shows over your clothes and armour.
+
+## 4. The starting solar system, laid out so progress makes sense
+
+Every body is real (it's where the sky draws it, and you can go there): the sky-only planets go. The owner chose
+(2026-12-01): the Sun, Home and its Moon, Rust, and the gas giant Thane with Brimstone as its moon; Vesper and Umber are
+removed.
+
+**The resources follow the references' own model, studied from the decompiles** (the owner: "no man sky and cubic odyssey
+do the same resources on different planets, so it's all there; that's why I keep saying use the decompiles"): which
+materials every world has, which only some kinds of world have (by climate and biome), which depend on the star's colour,
+which lie deep underground, which plants and creatures give which, and how scarcer, more hostile worlds hold the rarer
+ones. Sources: the open-space reference's raw-material, substance and biome tables (docs/research/OPEN_SPACE_NOTES.md 3.2,
+3.3, 5.3, and its tables in the decompile for anything the notes don't settle) and the voxel space game's per-world and
+per-biome ore distributions (its data/configs/voxeldistributions, worldbiomes and worlds). Our materials map onto those
+roles under our own names. The table below is the shape it takes; the study fills in each world's list.
+
+| Body | What it is | What it holds | Why you go |
+|---|---|---|---|
+| The Sun | the system's star | — | its light and colour |
+| Home | the main world (the game's own) | everything the first repairs need; fuel deep underground | the start: power, the beam focus, the hull, the cargo bay |
+| The Moon | Home's airless moon, close | mithril, moonsilver, frost fuel, the old observatory | the drive repair; better suits |
+| Rust | a cold red-dust planet with thin air | heliotite (sunbrass), crude shale (refined fuel), copper, gold | the fuel tank and the nav core |
+| Thane | a ringed gas giant (the huge one in the sky over Brimstone), a stormy deep-atmosphere world you fly into | its gases (from the study) | fuel and the jump coil's gases |
+| Brimstone | Thane's hot volcanic moon, hostile, the giant filling its sky | cinderite, fire opal, gas pockets | the jump coil's heart |
+| The waystation | in orbit of Home | trade, jobs, the shipyard, the med bay, ship parts | trading and parts, from the moment the ship flies |
+
+The repairs reorder to follow it: home materials first (power, focus, hull, cargo: the ship can cruise in the system),
+then the Moon (drive), Rust (tank, nav), Thane and Brimstone (the jump coil) — and the jump takes you to the next system. Each world is
+harder than the last (air, cold or heat, hostile life), so the suit's upgrades come along the same path.
+
+## 5. Ship parts, found or made over time
+
+Ship technology as parts in the ship's own slots (the drive, fuel use, the cargo hold, scanners, shields, the jump range),
+found in wrecks and crashed ships on planets, bought at the waystation, and made at the fabricator from blueprints you
+find. Repairs mend the ship; parts improve it.
+
+## 6. The waystation, like the open-space reference's stations
+
+The waystation remade as a low-poly station in orbit of Home (docs/research/SHIPS_AND_STATIONS_NOTES.md's remake: a
+faceted body with a lit mouth, a hangar with pads, side decks, a concourse with its services, the inside skinned). You
+reach it by the ship's travel now; flying in through the mouth comes with free flight.
+
+## 7. AI ships come and go
+
+Other ships, low-poly from the same hull kit with their own shapes and colours, arrive in the system, fly in and out of
+the waystation's hangar and set down on its pads, cross the sky over the worlds and pass in space — real ships on real
+paths in the system model, seen from the bridge window, the station's decks and the ground.
+
+## Order (agents in parallel where the work doesn't overlap)
+
+- **Now:** the character creator with clothing layers and the starting suit's new look (one agent: they share the body and
+  its rendering). Running already: the sky (the real system model, atmospheric skies), multiplayer for many places, the
+  interior.
+- **Next, once the sky and the interior are in:** the scout's hull and its suit stand; the starting solar system (bodies,
+  resources, the repairs' order); the waystation's look.
+- **Then:** ship parts in slots; AI ships coming and going (they need the hull kit and the system model).
+
+Each step is shown with screenshots before the next.

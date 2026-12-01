@@ -88,6 +88,7 @@ Galaxy& galaxyLocked(i32 seed) {
       if (ok) { pool.push_back({k, a.value("weight", 1)}); total += a.value("weight", 1); }
     }
     const int n = std::min(FAR_PLANETS, r.i(2, 4));
+    double orbitA = 0;   // (each world's orbit outward of the last: the system model, sim/system_model.h)
     for (int j = 0; j < n && total > 0; j++) {
       int w = (int)(r.next() % (u32)total); std::string arch;
       for (auto& [k, wt] : pool) { if (w < wt) { arch = k; break; } w -= wt; }
@@ -121,6 +122,15 @@ Galaxy& galaxyLocked(i32 seed) {
       if (auto pk = PLACE.find(arch); pk != PLACE.end()) c["places"] = json::array({{{"kind", pk->second}, {"cell", 512}, {"chance", 0.35}}});
       c["system"] = S.key;
       c["archetype"] = arch;
+      {   // its orbit and size, from a stream of their own (the numbers above stay as they were): the first world 0.42-0.67
+          // out (the home world's orbit is 1), each next 1.45-1.85 times further; a little tilted; its radius by its kind
+        Rand ro(hash32(seed, i, j + 1, 0x0B17A5));
+        orbitA = j == 0 ? 0.42 + 0.25 * ro.f() : orbitA * (1.45 + 0.4 * ro.f());
+        c["orbit"] = {{"a", std::round(orbitA * 1000) / 1000}, {"phase", std::round(ro.f() * 3600) / 10}, {"incl", std::round((ro.f() * 2 - 1) * 30) / 10}};
+        double lo = 0.01, hi = 0.015;
+        if (const json rr = a.value("radius", json()); rr.is_object() && rr.contains("range")) { lo = rr["range"][0].get<double>(); hi = rr["range"][1].get<double>(); }
+        c["radius"] = std::round((lo + (hi - lo) * ro.f()) * 10000) / 10000;
+      }
       G->cardJson[key] = c;
       S.worlds.push_back(key);
     }

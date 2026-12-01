@@ -25,6 +25,10 @@ struct BodyCard {
   json places;                                 // its places (gen/planet_gen.cpp builds them; the observatory's warden: sim/space_life.cpp)
   int orbitGlobe = -1;                         // the globe the ship sees under it in orbit (render/sky.cpp kinds; -1: by its key)
   std::string system;                          // a far world's star ("s3"); "" for the home system's
+  // a far world's orbit round its star and its size (the system model, sim/system_model.h; home worlds' are in
+  // data/space/home_system.json): radius of the orbit and of the world in the system's units, where it started (degrees)
+  double orbitA = 0, orbitPhase = 0, orbitIncl = 0, radius = 0;
+  std::string archetype;
 };
 
 const std::vector<BodyCard>& bodyCards();      // the home system's (data/space/bodies.json)

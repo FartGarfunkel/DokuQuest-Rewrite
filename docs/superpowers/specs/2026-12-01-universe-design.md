@@ -48,6 +48,19 @@ main world's) — fixed first.
   colours, weather and life: lush, arid, frozen, ocean, volcanic, toxic, crystal, fungal, barren and dead, plus rare
   exotics. The star's colour and the planet's distance pick the odds and the danger tier.
 
+## The sky is real (the owner, 2026-12-01)
+
+"The sky is real, not just a fake planet ... none of it's faked: if there's a planet in the sky we see, that is a real planet
+we can fly to and land on in our solar system." And skies "done like" the open-space reference's: atmospheric.
+
+- One shared system model: the sun and every body's position over time in one frame, used by the sky from any world, the
+  view from space, the nav map and the ship's travel. Nothing is drawn that isn't a body of the system, where it really is;
+  drawn sizes follow the game-scaled distances and radii (nearer bodies loom; nothing cheats).
+- Atmospheric skies on worlds with air (the day gradient by the sun's height, sunsets, horizon haze, bodies seen through
+  the air by day and crisp at night); crisp skies in space and on airless worlds; atmosphere rims from space.
+- Every body you can see is a place you can go: today by the ship's travel; free flight to it and landing on it are part of
+  this design (they were deferred before; the real sky makes them the point).
+
 ## Space that is full (the Sky Kit, OPEN_SPACE_NOTES 1.10)
 
 - Each system's own sky: a three-band gradient, a nebula cube generated on a worker when you arrive, its sun's colour as
@@ -85,8 +98,8 @@ live windows will have to connect to different planets in real time too."
 
 ## Non-goals here
 
-Flying the ship freely between planets in real space (it travels by cruise as now), landing on planets (stage 11), the
-low-poly hulls and stations (their own plan), new creatures and bosses (stage 7).
+The low-poly hulls and stations (their own plan), new creatures and bosses (stage 7). (Free flight within a system and
+landing on what you see are now in scope: "The sky is real" above; they get their own step and plan.)
 
 ## Constraints
 

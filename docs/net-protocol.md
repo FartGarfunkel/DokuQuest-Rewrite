@@ -32,8 +32,14 @@ Modelled on the original `net/net.js` messages (same names and short keys where 
 - Block ids are runtime-only: the server sends its palette (`pal`, key per id) in `welcome`; the client maps ids
   both ways by key (unknown keys become air). Chunk records use the save codec (palette of keys), so they never
   depend on ids. Entity `data` and block entities should use keys, not ids.
-- Coordinates are global (y 0..1023 across the stacked dimensions). `rl` = realm (0 main, 1 pocket, 2 his realm),
+- Coordinates are global (y 0..1023 across the stacked dimensions). `rl` = realm (0 main, 1 pocket, 2 his realm, ...
+  the far worlds from 32, the universe's realms from 1000): a full 32-bit id in every message and cache (the chunk queues
+  and the client's checksum/stale caches key a chunk by realm, band and place, `RCKey` in net/protocol.h),
   `d` = dimension band (0 End, 1 Nether, 2 Overworld, 3 Skylands).
+- Everyone anywhere at once: each player may be in a different realm. The server keeps every realm with a player in it
+  open, loaded round them and ticking; each player is sent only their own realm's chunks (`ck`/`cs`), things (`es`),
+  sounds and puffs (`fx`), and the block news (`blk`/`be`) of their own realm and of any realm a portal window near
+  them looks into.
 
 ## Joining
 1. client → `hello {proto, version, name, skin, password, R}` (R = view distance in chunks)
@@ -77,11 +83,11 @@ own player (its sounds already come as `efx`).
 | ckdone | 34 | `n` | the first records have all been sent |
 | ck | 35 | `rl d cx cz r(binary)` | a chunk record (`encodeChunk`); replaces a loaded chunk's contents |
 | cs | 36 | `rl d cx cz h` | checksum (FNV like `chunkHash` in net.js, over server ids + meta) of an untouched, populated chunk; a mismatch → `need` |
-| blk | 4 | `rl, l:[[x,y,z,id,meta] or [x,y,z,"a",parts]...]` | every block change and attachment change in the served world (generation excluded), 30/s batches, to everyone |
-| be | 5 | `rl x y z e a` | block entity now; `a` = {peer id: last `q` included} so a client ignores older news of its own change |
-| es | 38 | `rl, l:[snap...], g:[ids], st, u?` | entities within 96 blocks (players 20/s, the rest 10/s; changed ones, once more after they stop, + every 2 s). snap: `i t x y z r p b hp mh w h f? rd? d?` (+ players: `n sk md hd ar of pf ts` + pose keys); `d` (entity data) only when it changed. `g` = gone. `u:1`: the movement channel's — only things the client already has, and nothing older than a `g` for it. |
+| blk | 4 | `rl, l:[[x,y,z,id,meta] or [x,y,z,"a",parts]...]` | every block change and attachment change in the served world (generation excluded), 30/s batches, to the players in that realm (and those near a portal window into it) |
+| be | 5 | `rl x y z e a` | block entity now (to the players in that realm, as `blk`); `a` = {peer id: last `q` included} so a client ignores older news of its own change |
+| es | 38 | `rl, l:[snap...], g:[ids], st, u?` | entities of the player's own realm within 96 blocks, once their game has said (`me.rl`) it's in that realm (players 20/s, the rest 10/s; changed ones, once more after they stop, + every 2 s). snap: `i t x y z r p b hp mh w h f? rd? d?` (+ players: `n sk md hd ar of pf ts` + pose keys); `d` (entity data) only when it changed. `g` = gone. `u:1`: the movement channel's — only things the client already has, and nothing older than a `g` for it. |
 | env | 39 | `time day w rules` | 1/s; the client's clock runs on and is nudged (snapped only on a big jump) |
-| efx | 40 | `s:[[name,x,y,z,range,vol,pitch]] m:[[mat,kind,x,y,z]] v:[[creature,kind,x,y,z,pitch]] p:[[kind,x,y,z,count,extra]] u:[name] k:[strength]` | the world's sounds/particles near the player (LevelFx), UI sounds and shakes for that player |
+| efx | 40 | `s:[[name,x,y,z,range,vol,pitch]] m:[[mat,kind,x,y,z]] v:[[creature,kind,x,y,z,pitch]] p:[[kind,x,y,z,count,extra]] u:[name] k:[strength]` | the world's sounds/particles near the player in their own realm (LevelFx; `Level::fxRealm` says where each happened), UI sounds and shakes for that player |
 | msg | 41 | `text k` | chat / message / command reply (`k`: chat, cmd, good, warn, ...) |
 | self | 42 | `tp rl kb hurt hp inv seq md fl xp lv` | what the server's world did to the player's own body: teleport, knockback (velocity delta), damage, heal, bags (+ sequence), game mode, flying, xp |
 | peer | 43 | `n j` | someone joined (1) / left (0) |

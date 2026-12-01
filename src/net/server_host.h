@@ -32,12 +32,6 @@ struct HostOptions {
   std::vector<std::pair<std::string, json>> localSkins;   // the host's own players: their skin reference -> the skin (netSkinHook)
 };
 
-struct RCKey {
-  int realm, dim, cx, cz;
-  bool operator==(const RCKey& o) const { return realm == o.realm && dim == o.dim && cx == o.cx && cz == o.cz; }
-};
-struct RCKeyHash { size_t operator()(const RCKey& k) const { return ChunkKeyHash()({k.dim + k.realm * 8, k.cx, k.cz}); } };
-
 class ServerHost : public LevelNet {
 public:
   ServerHost(Level& lv, HostOptions o);
@@ -55,6 +49,12 @@ public:
   void streamAnchors(int realm, std::vector<StreamAnchor>& out) override;
   void portal(Player& who, int realm, vec3 to) override;
   std::vector<std::string> playerNames() const override;
+
+  // Everyone anywhere at once: every realm a joined player is in is live here (open, streamed round them, ticking), however
+  // many there are. liveAnchors opens each one and adds its players' places (the dedicated server streams with them; a
+  // game hosting from its own world streams those its own player isn't in, ServerHost::update).
+  std::set<int> liveRealms() const;
+  void liveAnchors(std::map<int, std::vector<StreamAnchor>>& out);
 
   // management (console, chat commands, the launcher's Server tab)
   struct PlayerInfo { std::string name, address; u32 entity = 0; int realm = 0; vec3 pos{0}; float hp = 20; bool op = false; u32 rttMs = 0; };
@@ -96,6 +96,9 @@ public:
     u32 aRide = 0; bool rideSeen = true;   // riding: what the server last set (sent as SELF rd) and whether their game has it yet
     double allowJumpUntil = 0, lastMeAt = 0, savedAt = 0, joinedAt = 0, motdAt = -1, chunkBytes = 0;
     std::unordered_set<RCKey, RCKeyHash> inRange;
+    int meRealm = 0;          // the realm their own game last said it was in: that land's things are sent once it's there
+    std::set<int> realms;     // the realms whose block news they're sent: their own, and any a portal window near them looks into
+    int realmsOf = 0;         // (the realm they were in when that was worked out: once they move on, only their new one counts till it's worked out again)
     std::vector<CkQ> ckQ;
     std::unordered_map<u32, SentEnt> sent;
     std::vector<std::pair<std::string, json>> fxOut;
@@ -129,7 +132,9 @@ private:
   std::map<std::tuple<int, int, int, int>, std::map<u32, int>> beAck;      // which client changes each copy includes
   struct Pending { int realm, x, y, z; BlockId id; u8 meta; double until; u32 from; };
   std::vector<Pending> pendingBlocks;                                       // changes to chunks still loading here
-  std::vector<json> fxS, fxM, fxV, fxP;
+  struct FxQ { int realm; json item; };     // realm: where it happened (Level::fxRealm), -1 not known: everyone near hears it
+  std::vector<FxQ> fxS, fxM, fxV, fxP;
+  std::map<int, double> gameStreamed;      // hosting from a game: when it last streamed a realm with our anchors (streamAnchors)
   json bans, ops;
   std::vector<int> uiHandles;              // the host's screen events, passed to the guest they're for
   json skins = json::object();             // every player's skin by its net name (netSkinHook)
@@ -149,6 +154,7 @@ private:
   void hostChat(Peer& p, const std::string& text);
   void diffMirrors();
   void toAll(Msg t, const json& m, u32 except = 0, int channel = 0);
+  void toRealm(Msg t, const json& m, int realm, int channel = 0);   // to those whose game holds that realm (Peer::realms)
   void loadLists();
   void saveLists();
   void ensureWatchers();
@@ -162,7 +168,7 @@ private:
 public:
   void addLocalSkin(const std::string& local, const json& payload);   // a couch player who joined after the world opened
 private:
-  void queueFx(char kind, json item);
+  void queueFx(char kind, json item, int realm);
   void sendFxTo(Peer& p, const char* key, json item);
 };
 

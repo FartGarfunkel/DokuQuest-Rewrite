@@ -103,10 +103,10 @@ private:
   std::vector<BlockId> s2l, l2s;            // server block ids <-> ours (by key)
   struct Early { int realm, dim, cx, cz; std::vector<u8> rec; };
   std::vector<Early> early;                 // records that came before the level existed
-  std::unordered_map<u64, u32> sums;        // chunk -> the server's checksum, waiting for ours
-  std::unordered_set<u64> stale;            // changed on the server while we didn't have it: ask when it loads
-  std::unordered_set<u64> fresh;            // a record came while the chunk may have been generating
-  std::vector<u64> replaceQ;
+  std::unordered_map<RCKey, u32, RCKeyHash> sums;   // chunk -> the server's checksum, waiting for ours
+  std::unordered_set<RCKey, RCKeyHash> stale;       // changed on the server while we didn't have it: ask when it loads
+  std::unordered_set<RCKey, RCKeyHash> fresh;       // a record came while the chunk may have been generating
+  std::vector<RCKey> replaceQ;
   std::unordered_map<std::string, int> bePend;   // our block-entity changes the server hasn't taken in yet
   int beSeq = 0, invSeq = 0, myId = 0;
   u32 myEid = 0;   // our player's entity id on the host
@@ -142,6 +142,5 @@ private:
   u32 toServer(BlockId lid) const { return lid < l2s.size() ? l2s[lid] : 0; }
 };
 
-u64 packChunkKey(int realm, int dim, int cx, int cz);
 
 } // namespace dq::net
