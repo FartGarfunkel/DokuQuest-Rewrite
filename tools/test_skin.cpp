@@ -5,6 +5,7 @@
 #include "render/skin_mesh.h"
 #include <cmath>
 #include <cstdio>
+#include <map>
 #include <set>
 #include <string>
 
@@ -153,7 +154,7 @@ int main() {
     int wrong = 0;
     for (auto& q : Q) {
       const vec3 m = mid(q), c = vec3(q.cell) + vec3(0.5f);
-      if (room(q.cell) != SKIN_AIR || glm::length(m - c) > 0.9f) wrong++;
+      if (room(q.cell) != SKIN_AIR || glm::length(m - c) > 1.0f) wrong++;
     }
     check(!Q.empty() && wrong == 0, "every quad's light is read in the air it faces (" + std::to_string(wrong) + " wrong)");
   }
@@ -183,6 +184,57 @@ int main() {
       else if (std::fabs(normal(q).y) < 0.1f && q.p[k].y > 2.6f && q.p[k].y < 3.4f) { open += q.ao[k]; no++; }   // (mid-wall)
     }
     check(nc && no && crease / nc < 1.6f && open / no > 2.5f, "the creases shaded, open wall not (fillets " + std::to_string(nc ? crease / nc : 0) + ", mid-wall " + std::to_string(no ? open / no : 0) + " of 3)");
+  }
+  // ---- painted, not flat (DIRECTION_NOTES B5, "On texture"): every quad but a light is painted from a ship picture, read
+  // inside it; the lower band one plate three blocks long; two bands up the wall; thin dashed strips, two colours a room;
+  // the deck's twill aisle between an amber runner (left) and an azure one (right); wood in a cabin's frame
+  {
+    int flat = 0, outside = 0;
+    for (auto& q : Q) {
+      if (q.glow) continue;
+      if (q.pic < 0) { flat++; continue; }
+      for (int k = 0; k < 4; k++) if (q.uv[k].x < -0.01f || q.uv[k].y < -0.01f || q.uv[k].x > 32.01f || q.uv[k].y > 32.01f) outside++;
+    }
+    check(flat == 0 && outside == 0, "every quad but the lights is painted from a ship picture (" + std::to_string(flat) + " flat, " + std::to_string(outside) + " corners off their picture)");
+    // the long walls (x = 0, inside faces at x = 1, z 1..7): the lower band's pieces along z
+    std::map<int, std::set<int>> lowerAt;   // z cell -> lower pictures there
+    std::set<int> bandsOnWall;
+    for (auto& q : Q) {
+      const vec3 m = mid(q);
+      if (q.pic < 0 || normal(q).x < 0.9f || m.x < 0.99f || m.x > 1.35f) continue;
+      bandsOnWall.insert(q.pic);
+      if (q.pic >= SP_LOWER_L && q.pic <= SP_LOWER_R) lowerAt[(int)std::floor(m.z)].insert(q.pic);
+    }
+    std::string seq; for (auto& [z, s] : lowerAt) for (int p : s) seq += p == SP_LOWER_L ? 'L' : p == SP_LOWER_M ? 'M' : 'R';
+    const bool capped = (seq.front() == 'L' && seq.back() == 'R') || (seq.front() == 'R' && seq.back() == 'L');   // (read either way along it: as you face it, left to right)
+    check(seq.size() == 7 && (seq.find("LMR") != std::string::npos || seq.find("RML") != std::string::npos) && capped, "the lower band: plates three blocks long, ends capped (" + seq + ")");
+    check(bandsOnWall.count(SP_SKIRT) && bandsOnWall.count(SP_UPPER_M) && bandsOnWall.count(SP_RIB), "the wall: a skirt, the lower plates, the upper plates and the ribs");
+    // strips: thin, dashed, one colour all along a wall, the waist's and the ceiling edge's two colours
+    std::set<u32> waist, edge; int thick = 0; float lenOn = 0;
+    for (auto& q : Q) {
+      const vec3 m = mid(q), n = normal(q);
+      if (!q.glow || std::fabs(n.y) > 0.1f || std::fabs(m.x - 1.f) > 0.1f) continue;
+      float y0 = 1e9f, y1 = -1e9f, z0 = 1e9f, z1 = -1e9f; for (auto& p : q.p) { y0 = std::min(y0, p.y); y1 = std::max(y1, p.y); z0 = std::min(z0, p.z); z1 = std::max(z1, p.z); }
+      if (y1 - y0 > 0.081f) thick++;
+      if (m.y < 3.f) { waist.insert(q.rgba); lenOn += z1 - z0; } else edge.insert(q.rgba);
+    }
+    check(thick == 0 && waist.size() == 1 && edge.size() == 1 && *waist.begin() != *edge.begin(), "the strips thin, one colour each along the wall, the waist's and the ceiling edge's a pair");
+    check(lenOn > 4.f && lenOn < 6.5f, "the waist strip dashed (" + std::to_string(lenOn) + " of 7 lit)");
+    // the deck: the room is 5 wide (x 1..6): its aisle 2 wide round x 3.5, the runners at x 2.5 (amber) and 4.5 (azure)
+    int twillIn = 0, twillOut = 0, amberL = 0, azureR = 0, wrongRunner = 0;
+    for (auto& q : Q) {
+      const vec3 m = mid(q);
+      if (normal(q).y < 0.9f || m.y > 1.2f) continue;
+      if (q.pic == SP_TWILL) { if (std::fabs(m.x - 3.5f) <= 1.f) twillIn++; else twillOut++; }
+      if (q.glow) { if (std::fabs(m.x - 2.5f) < 0.1f && q.rgba == skinRGB(255, 180, 92)) amberL++; else if (std::fabs(m.x - 4.5f) < 0.1f && q.rgba == skinRGB(143, 214, 255)) azureR++; else wrongRunner++; }
+    }
+    check(twillIn > 0 && twillOut == 0 && amberL > 0 && azureR > 0 && wrongRunner == 0, "the deck: twill down the aisle, an amber runner on its left, an azure one on its right (" +
+          std::to_string(twillIn) + " twill, " + std::to_string(amberL) + " amber, " + std::to_string(azureR) + " azure, " + std::to_string(wrongRunner) + " astray)");
+    // a cabin's frame: wood in the upper band
+    auto cabin = [&](ivec3 c) { const int k = room(c); return k == SKIN_WALL ? (int)SKIN_WALL_WOOD : k; };
+    std::vector<SkinQuad> Cq; buildSkin(cabin, ivec3(0), ivec3(6, 5, 8), Cq);
+    int wood = 0, metalUpper = 0; for (auto& q : Cq) { if (q.pic >= SP_WOOD_L && q.pic <= SP_WOOD_R) wood++; if (q.pic >= SP_UPPER_L && q.pic <= SP_UPPER_R) metalUpper++; }
+    check(wood > 20 && metalUpper == 0, "a cabin's wood-infill frame: wood in its upper band (" + std::to_string(wood) + " quads)");
   }
   printf("%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;

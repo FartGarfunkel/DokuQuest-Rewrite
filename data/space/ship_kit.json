@@ -211,6 +211,17 @@
    "turns": false
   },
   {
+   "key": "sk_frame_wood",
+   "group": "wall",
+   "glow": false,
+   "model": null,
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": true,
+   "turns": false
+  },
+  {
    "key": "sk_framed_glass",
    "group": "glass",
    "glow": true,

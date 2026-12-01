@@ -14,6 +14,8 @@
 #include "render/skin_mesh.h"
 #include "assets/char_lowpoly.h"
 #include "client/app.h"
+#include "assets/tileset.h"
+#include "assets/voxel_paint.h"
 #include "world/shapes.h"
 #include "sim/blockinfo.h"
 #include <atomic>
@@ -30,8 +32,9 @@ constexpr int SETTLE_FRAMES = 30;     // the rebuild after a change, once its li
 // the cells the worker builds from: what each is to the skin and its light, over a box; past it, the unknown
 struct Snap {
   ivec3 lo{0}, size{0};
-  std::vector<i8> kind;
+  std::vector<i8> kind, tag;
   std::vector<u8> light;
+  std::shared_ptr<VoxelTexture> pages[2];   // the skin's pictures, 16 to a page (render/skin_mesh.h SkinPic)
   ivec3 buildLo{0}, buildHi{-1};   // the skin cells skinned (the chunks with skin blocks)
   bool in(ivec3 c) const { const ivec3 r = c - lo; return r.x >= 0 && r.y >= 0 && r.z >= 0 && r.x < size.x && r.y < size.y && r.z < size.z; }
   size_t idx(ivec3 c) const { const ivec3 r = c - lo; return ((size_t)r.y * size.z + r.z) * size.x + r.x; }
@@ -39,23 +42,35 @@ struct Snap {
 struct Built {
   std::atomic<bool> done{false};
   ivec3 origin{0};
-  std::map<u8, VoxelMeshData> parts;
+  std::map<u16, VoxelMeshData> parts;   // by light | page << 8 (page 255: the flat colours and lights)
 };
+constexpr int PAGE_TILES = 16, SLOT = 32;   // 4 x 4 pictures of 32 to a 128-texel page (the most a voxel vertex can reach)
 
 void buildFrom(const Snap& S, Built& B) {
   auto skinAt = [&](ivec3 c) -> int { return S.in(c) ? S.kind[S.idx(c)] : (int)SKIN_VOID; };
+  const std::function<int(ivec3)> tagAt = [&](ivec3 c) -> int { return S.in(c) ? S.tag[S.idx(c)] : 0; };
   std::vector<SkinQuad> Q;
-  buildSkin(skinAt, S.buildLo, S.buildHi, Q);
+  buildSkin(skinAt, S.buildLo, S.buildHi, Q, &tagAt);
   B.origin = S.lo - ivec3(1);
   for (const SkinQuad& q : Q) {
     const u8 l = S.in(q.cell) ? S.light[S.idx(q.cell)] : (u8)0xF0;   // (the light of the air the face looks into)
-    VoxelMeshData& md = B.parts[l];
+    const bool painted = q.pic >= 0 && q.pic < SP_COUNT && !q.glow && S.pages[q.pic / PAGE_TILES];
+    const int page = painted ? q.pic / PAGE_TILES : 255;
+    VoxelMeshData& md = B.parts[(u16)(l | page << 8)];
+    if (painted) md.tex = S.pages[page];
+    const vec2 slot((float)(q.pic % PAGE_TILES % 4 * SLOT), (float)(q.pic % PAGE_TILES / 4 * SLOT));
     for (int k = 0; k < 4; k++) {
       const vec3 g = (q.p[k] - vec3(B.origin)) / GRID;
       VoxelVertex v;
       v.x = (u16)std::clamp((int)std::lround(g.x), 0, 65535); v.y = (u16)std::clamp((int)std::lround(g.y), 0, 65535); v.z = (u16)std::clamp((int)std::lround(g.z), 0, 65535);
-      v.pad = 0; v.nao = (u8)(VOXEL_FACE_FLAT | (q.glow ? 3 : q.ao[k]) << 3);   // (the creases' shade in the corner's ao)
-      v.rgba = (q.rgba & 0xFFFFFFu) | (q.glow ? (u32)VOXEL_GLOW << 24 : 0xFF000000u);
+      v.pad = 0;
+      if (painted) {   // its picture's texels, a hair inside its slot (an edge never takes the next picture's)
+        v.nao = (u8)(VOXEL_FACE_TEX | q.ao[k] << 3);   // (the creases' shade in the corner's ao)
+        v.rgba = voxelPackUV(slot + glm::clamp(q.uv[k], vec2(0.04f), vec2(SLOT - 0.04f)));
+      } else {
+        v.nao = (u8)(VOXEL_FACE_FLAT | (q.glow ? 3 : q.ao[k]) << 3);
+        v.rgba = (q.rgba & 0xFFFFFFu) | (q.glow ? (u32)VOXEL_GLOW << 24 : 0xFF000000u);
+      }
       md.verts.push_back(v);
     }
   }
@@ -70,7 +85,7 @@ public:
     if (!s.player) return;
     World& w = s.world();
     const Registry& R = reg();
-    if (kinds.empty()) classify(R);
+    if (kinds.empty()) { classify(R); packPages(s.app.tiles); }
     if (!anySkin) return;
     if (&w != world) { world = &w; seen.clear(); wantSig = builtSig = 0; meshes.clear(); pending.reset(); serial = ~0ull; }
     if (seen.size() > 4096) seen.clear();   // (the chunks walked past: looked through again when met again)
@@ -92,7 +107,7 @@ public:
     const mat4 m = glm::scale(glm::translate(mat4(1), rel), vec3(GRID));
     VoxelRenderer& VR = voxelRenderer();
     VR.begin(f, f.cam.viewProj);
-    for (auto& [l, mg] : meshes) if (mg->ready()) VR.draw(*mg, m, VoxelLight{(l >> 4) / 15.f, (l & 15) / 15.f});
+    for (auto& [lp, mg] : meshes) if (mg->ready()) { const u8 l = (u8)(lp & 255); VR.draw(*mg, m, VoxelLight{(l >> 4) / 15.f, (l & 15) / 15.f}); }
     VR.end();
   }
 private:
@@ -109,15 +124,51 @@ private:
   u64 wantSig = 0, builtSig = 0;
   std::shared_ptr<Built> pending;
   ivec3 origin{0};
-  std::map<u8, std::unique_ptr<VoxelMeshGL>> meshes;
+  std::map<u16, std::unique_ptr<VoxelMeshGL>> meshes;
+  std::vector<i8> tags;                        // what each block says of a room it stands in (SkinTag)
+  std::shared_ptr<VoxelTexture> pages[2];      // the skin's pictures, packed once from the tiles
 
+  // the skin's pictures (render/skin_mesh.h skinPicTile) packed into pages of 4 x 4, from the game's tiles
+  void packPages(const TileSet& ts) {
+    for (int p = 0; p < 2; p++) {
+      auto t = std::make_shared<VoxelTexture>();
+      t->w = t->h = 4 * SLOT; t->px.assign((size_t)t->w * t->h * 4, 255);
+      bool any = false;
+      for (int i = 0; i < PAGE_TILES; i++) {
+        const int pic = p * PAGE_TILES + i;
+        if (pic >= SP_COUNT) break;
+        auto it = ts.index.find(skinPicTile(pic));
+        const int tile = it == ts.index.end() ? -1 : it->second;
+        any |= tile >= 0;
+        for (int y = 0; y < SLOT; y++) for (int x = 0; x < SLOT; x++) {
+          u32 c = tile >= 0 ? tileVoxel(ts, tile, x * ts.size / SLOT, y * ts.size / SLOT) : 0;
+          if (!c) c = 0xFF363B42u;   // (no picture there: the kit's dark metal)
+          u8* d = t->px.data() + ((size_t)(i / 4 * SLOT + y) * t->w + i % 4 * SLOT + x) * 4;
+          d[0] = (u8)(c & 255); d[1] = (u8)((c >> 8) & 255); d[2] = (u8)((c >> 16) & 255); d[3] = 255;
+        }
+      }
+      if (any) pages[p] = t;
+    }
+  }
   void classify(const Registry& R) {
+    // what each block says of the room it stands in (its strips' colours: render/skin_mesh.h SkinTag)
+    tags.assign(R.blocks.size(), 0);
+    for (size_t i = 1; i < R.blocks.size(); i++) {
+      const BlockDef& b = R.blocks[i]; const std::string& k = b.key; const BlockId id = (BlockId)i;
+      auto has = [&](const char* t) { return k.find(t) != std::string::npos; };
+      if (b.has("helm") || b.has("navTable") || has("helm_console") || has("ship_computer") || has("star_table")) tags[i] = TAG_BRIDGE;
+      else if (has("med_bay") || has("cryo")) tags[i] = TAG_MED;
+      else if (has("fuel_tank") || has("breaker") || has("refinery") || has("drive") || has("life_support")) tags[i] = TAG_ENGINE;
+      else if (has("galley")) tags[i] = TAG_GALLEY;
+      else if (bhas(id, BF::Bed)) tags[i] = TAG_CABIN;
+      else if (bhas(id, BF::Container)) tags[i] = TAG_CARGO;
+    }
     kinds.assign(R.blocks.size(), (i8)SKIN_OTHER);
     for (size_t i = 0; i < R.blocks.size(); i++) {
       const BlockDef& b = R.blocks[i];
       const std::string k = b.str("skin");
       const BlockId id = (BlockId)i;
-      if (k == "wall") kinds[i] = SKIN_WALL; else if (k == "floor") kinds[i] = SKIN_FLOOR; else if (k == "window") kinds[i] = SKIN_WINDOW;
+      if (k == "wall") kinds[i] = b.str("skinFamily") == "wood" ? SKIN_WALL_WOOD : SKIN_WALL; else if (k == "floor") kinds[i] = SKIN_FLOOR; else if (k == "window") kinds[i] = SKIN_WINDOW;
       else if (k == "canopy") kinds[i] = SKIN_OTHER;   // (a canopy bay's glass cell: solid, closes its room, dressed by the bay's model)
       else if (k == "lamp" || b.has("skinLamp")) kinds[i] = R.tLight[id] > 0 ? SKIN_LAMP_ON : SKIN_LAMP_OFF;   // (set into a frame: a trough segment)
       else if (i != AIR && (bhas(id, BF::Door) || R.tShape[id] == ShapeKind::Door || R.tShape[id] == ShapeKind::Trapdoor)) kinds[i] = SKIN_DOOR;
@@ -125,7 +176,7 @@ private:
       if (!k.empty()) anySkin = true;
     }
   }
-  bool skinKind(BlockId b) const { return b < kinds.size() && kinds[b] >= SKIN_WALL && kinds[b] <= SKIN_WINDOW; }
+  bool skinKind(BlockId b) const { return b < kinds.size() && ((kinds[b] >= SKIN_WALL && kinds[b] <= SKIN_WINDOW) || kinds[b] == SKIN_WALL_WOOD); }
   // a chunk's sections with skin blocks (looked through again only when it changed)
   const Seen& seenOf(World& w, const ChunkKey& k) {
     const Chunk* c = w.chunk(k.dim, k.cx, k.cz);
@@ -175,7 +226,8 @@ private:
     S->buildLo = ivec3(x0 * 16, base + secLo * 16, z0 * 16);
     S->buildHi = ivec3(x1 * 16 + 15, base + secHi * 16 + 15, z1 * 16 + 15);
     const size_t n = (size_t)S->size.x * S->size.y * S->size.z;
-    S->kind.assign(n, (i8)SKIN_VOID); S->light.assign(n, 0xF0);
+    S->kind.assign(n, (i8)SKIN_VOID); S->tag.assign(n, 0); S->light.assign(n, 0xF0);
+    S->pages[0] = pages[0]; S->pages[1] = pages[1];
     for (int cz = z0 - 1; cz <= z1 + 1; cz++) for (int cx = x0 - 1; cx <= x1 + 1; cx++) {
       const Chunk* c = w.chunk(dim, cx, cz);
       if (!c) continue;   // (not loaded: the unknown)
@@ -192,6 +244,7 @@ private:
           for (int lx = 0; lx < 16; lx++, i++) {
             const BlockId b = sec->blocks[si + lx];
             S->kind[i] = b < kinds.size() ? kinds[b] : (i8)SKIN_OTHER;
+            S->tag[i] = b < tags.size() ? tags[b] : 0;
             S->light[i] = sec->light[si + lx];
           }
         }

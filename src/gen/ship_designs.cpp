@@ -120,13 +120,13 @@ void scout(Design& d) {
   ShipLayout& L = d.lay;
   L.key = "scout"; L.name = "Scout";
   L.blurb = "A small scout: a faceted glass bay over the bridge, a cabin round the pad, an engine room behind.";
-  const BlockId frame = K.B("sk_frame"), cell = K.B("sk_canopy"), window = K.B("sk_frame_glass");
+  const BlockId frame = K.B("sk_frame"), cabin = K.B("sk_frame_wood"), cell = K.B("sk_canopy"), window = K.B("sk_frame_glass");
   auto top = [](int z) { return z <= -4 ? D + 3 : D + 4; };   // the ceiling: the bridge 3 high, the rest 4
   // ---- the shell behind the bay: deck, keel, side walls, ceiling, the back wall
   for (int z = -8; z <= 10; z++) for (int x = -4; x <= 4; x++) {
     K.set(x, F - 1, z, frame); K.set(x, F, z, frame);
     K.set(x, top(z), z, frame);
-    if (std::abs(x) == 4 || z == 10) for (int y = D; y < top(z); y++) K.set(x, y, z, frame);
+    if (std::abs(x) == 4 || z == 10) for (int y = D; y < top(z); y++) K.set(x, y, z, z >= -3 && z <= 5 && std::abs(x) == 4 ? cabin : frame);   // (the cabin's walls: wood in their frames)
   }
   for (int x = -4; x <= 4; x++) K.set(x, D + 3, -4, frame);   // (the step up from the bridge's ceiling to the cabin's)
   // ---- the bay over the bridge: its glass cells in front of the glass, under the ledge and over it; air behind

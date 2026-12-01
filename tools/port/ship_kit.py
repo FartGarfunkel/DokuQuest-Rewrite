@@ -14,6 +14,8 @@ _sp = importlib.util.spec_from_file_location('ship_kit_paint', pathlib.Path(__fi
 P = importlib.util.module_from_spec(_sp); _sp.loader.exec_module(P)
 _sm = importlib.util.spec_from_file_location('ship_kit_models', pathlib.Path(__file__).with_name('ship_kit_models.py'))
 M = importlib.util.module_from_spec(_sm); _sm.loader.exec_module(M)
+_ss = importlib.util.spec_from_file_location('ship_skin_paint', pathlib.Path(__file__).with_name('ship_skin_paint.py'))
+SKP = importlib.util.module_from_spec(_ss); _ss.loader.exec_module(SKP)   # (the rooms' skin's pictures and the props' cloth and leather)
 
 METAL = {'sound': 'metal', 'tool': 'pickaxe', 'tier': 1, 'hardness': 4, 'hull': True}
 
@@ -275,6 +277,8 @@ def pieces():
     # frame blocks (the low-poly plan, task 3): walls, floors and ceilings of ship and station rooms; render/skin_layer.cpp
     # panels every face of them that looks into a room (a kit hull panel outside, and if the skin is off)
     add('sk_frame', 'Hull Frame', 'sk_hull_panel', 'wall', {'skin': 'wall'}, (['HIH', 'I I', 'HIH'], {'H': H, 'I': 'iron_ingot'}), n=8)
+    # a cabin's frame: the skin puts wood infill in its upper band (warm rooms to live in: DIRECTION_NOTES B5.6)
+    add('sk_frame_wood', 'Cabin Frame', 'sk_hull_panel', 'wall', {'skin': 'wall', 'skinFamily': 'wood'}, (['FS'], {'F': 'sk_frame', 'S': 'stick'}), n=1)
     # Task 2: glass, doors, hatches, lights, ribs
     GL = {'sound': 'glass', 'tool': 'pickaxe', 'tier': 1, 'hardness': 4, 'hull': True}
     F = 'sk_framed_glass'
@@ -357,6 +361,7 @@ def _painted():
         out, glow = paint_walls()
         o2, items, g2 = paint_fittings()
         out.update(o2); glow.update(g2)
+        out.update(SKP.all_pictures())
         _cache['out'], _cache['glow'], _cache['items'] = out, glow, items
     return _cache['out']
 
