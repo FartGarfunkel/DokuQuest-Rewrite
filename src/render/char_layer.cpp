@@ -884,9 +884,11 @@ bool giveCreationClothes(Player& p) {
 
 std::shared_ptr<const CharacterSpec> playerSpec(const Player& p) {
   auto base = resolveCharacter(p.skin);
-  const WornSet w = wornSetOf(p);
+  WornSet w = wornSetOf(p);
   bool any = false;
   for (auto& g : w.clothes) any |= !g.empty();
+  // never handed their clothes (a guest whose clothes live in the host's world): the clothes the character was made in
+  if (!any && !p.clothesSet && base->baseBody) { w.clothes = base->creation; for (auto& g : w.clothes) any |= !g.empty(); }
   if (!any) return base;
   u64 key = base->hash * 1099511628211ull ^ garmentsHash(w.clothes);
   for (int i = 0; i < 4; i++) key = key * 31 + (w.armour[(size_t)i] ? 1 : 0);
@@ -1407,6 +1409,8 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
     for (auto& [part, mesh] : G) {
       if (o.headOnly && part != "head" && part != "neck") continue;
       if (fp && (part == "head" || part == "neck" || part == "cape" || part == "capeLo" || part == "tail")) continue;
+      if (!suitLook[0].empty() && (part == "head" || part == "neck")) continue;   // (a sealed suit: hair, ears, horns all inside its helmet)
+      if (!suitLook[1].empty() && part != "cape" && part != "capeLo" && part != "head" && part != "neck") continue;   // (... and the rest inside the suit)
       if (fp && !R.fpTorso && part != "legR" && part != "legL" && part != "shinR" && part != "shinL" && !(fpSwimArms && (part == "foreR" || part == "foreL"))) continue;
       if (fp && !fpArmL && (part == "armL" || part == "foreL")) continue;
       if (fp && !fpArmR && (part == "armR" || part == "foreR")) continue;

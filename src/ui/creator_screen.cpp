@@ -1,10 +1,12 @@
 // ui/creator_screen.cpp — the character creator (docs/research/CHARACTER_CREATOR_NOTES.md 5.3): a base body that always
 // wears underwear, then the face, the hair, the peoples' extras and the clothes it starts in, previewed on the low-poly
-// body as it turns, in seven tabs: Start, Body, Face, Hair, Extras, Clothes, Done. Controller first: LB / RB the tabs,
-// the D-pad up and down the rows and left and right through a row's choices, X a random pick for the row, Y the whole tab,
-// LT / RT and the right stick turn and tilt the model, L3 shows the body in its underwear, R3 the camera back, Back undoes
-// and Start goes to Done. The mouse clicks a row's arrows or swatches, drags to turn and wheels to zoom; the keyboard's
-// arrows walk the rows, [ and ] the tabs. The camera follows the tab (the whole body, or the head for Face and Hair).
+// body as it turns, in seven tabs: Start, Body, Face, Hair, Extras, Clothes, Done. Controller first: LB / RB the tabs
+// (the highlight starts on each tab's first row), the D-pad up and down the rows and left and right through a row's
+// choices, X a random pick for the row, Y the whole tab, LT / RT and the right stick turn and tilt the model, L3 shows the
+// body in its underwear, R3 the camera back, View (Back) undoes; B steps back to the first tab, then leaves (Start, the
+// pause button, leaves too). The mouse clicks a row's arrows or swatches, drags to turn and wheels to zoom; the
+// keyboard's arrows walk the rows, [ and ] the tabs, R a random row, U the underwear. The camera follows the tab (the
+// whole body, or the head for Face and Hair, hats off so the hair shows).
 // Saves a version 2 character file (userDir()/characters/<name>.json; assets/char_creator.h) you can wear
 // (Settings::skin = "creator:<name>"), the clothes handed out as items the first time you play.
 #include "ui/book.h"
@@ -79,10 +81,14 @@ public:
     }
     if (wornCape.empty()) { std::string pc = ::dq::wornCapeName(a.settings); if (!pc.empty()) { wornCape = customCapeKey(pc); wornCapeName = "painted " + pc; } }
     t += (float)dt;
-    if (spin && !dragging) yaw += (float)dt * 0.45f;
-    // the camera follows the tab: the whole body, or close on the head for the face and the hair
+    // the camera follows the tab: the whole body, or close on the head for the face and the hair (turning a little either
+    // side of the face there, so the face is what's seen)
     const bool head = tab == T_FACE || tab == T_HAIR || (tab == T_EXTRAS && headRows);
-    const float wantDist = (head ? 40.f : 70.f) * zoom, wantTarget = head ? 27.5f : 16.f;
+    if (spin && !dragging) {
+      if (head && tab != T_EXTRAS) { const float want = PI + 0.55f * std::sin(t * 0.5f); yaw += (want - (yaw - TAU * std::round((yaw - want) / TAU))) * std::min(1.f, (float)dt * 3); }
+      else yaw += (float)dt * 0.45f;
+    }
+    const float wantDist = (head ? 46.f : 70.f) * zoom, wantTarget = head ? 27.f : 16.f;
     const float k = 1 - std::exp(-(float)dt * 7);
     camDist += (wantDist - camDist) * k; camTarget += (wantTarget - camTarget) * k;
   }
@@ -90,7 +96,7 @@ public:
   bool onBack(App& a) override {
     (void)a;
     if (confirmLeave) { confirmLeave = false; return true; }
-    if (tab != T_START && !ImGui::GetIO().WantTextInput) { tab = T_START; return true; }   // (B walks back to the first tab, then leaves)
+    if (tab != T_START && !ImGui::GetIO().WantTextInput) { setTab(T_START); return true; }   // (B walks back to the first tab, then leaves)
     if (dirty) { confirmLeave = true; return true; }
     return false;
   }
@@ -125,12 +131,12 @@ public:
     if (rollTab) { status = std::string("A new ") + TAB_NAMES[tab] + " tab"; }
     rollTab = false;
     ImGui::EndChild();
-    ImGui::TextDisabled("LB/RB tabs  X row  Y tab  LT/RT turn  L3 underwear  Start done");
+    ImGui::TextDisabled("LB/RB tabs  X/Y random  L3 underwear");
     ImGui::EndGroup();
     if (bk) {
       ImGui::EndChild(); ImGui::SameLine(0, gutter);
       ImGui::BeginChild("R##cc", ImVec2(pageW, H), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground); inR = true;
-      bodyH = H - botH;
+      bodyH = std::max(140.f, ImGui::GetContentRegionAvail().y - botH);
     } else { ImGui::SameLine(); bodyH += ImGui::GetTextLineHeightWithSpacing(); }
     // ---- the model ----
     ImGui::BeginChild("view##cc", ImVec2(0, bodyH), ImGuiChildFlags_Borders | ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoScrollbar);
@@ -198,6 +204,8 @@ private:
   FilePicker picker;
   std::string wornCape, wornCapeName;
 
+  bool focusFirst = false;   // the next row drawn takes the pad's highlight (a new tab: its first row)
+  void setTab(int t) { if (t != tab) focusFirst = true; tab = t; }
   // ---- what changes do
   void push() { undo.push_back(look); if (undo.size() > 100) undo.erase(undo.begin()); redo.clear(); }
   void doUndo() { if (undo.empty()) return; redo.push_back(look); look = undo.back(); undo.pop_back(); apply(); }
@@ -242,9 +250,8 @@ private:
     ImGuiIO& io = ImGui::GetIO();
     const bool typing = io.WantTextInput;
     auto pressed = [](ImGuiKey k) { return ImGui::IsKeyPressed(k, false); };
-    if (pressed(ImGuiKey_GamepadL1) || (!typing && pressed(ImGuiKey_LeftBracket))) { tab = (tab + T_COUNT - 1) % T_COUNT; ui::playClick(); }
-    if (pressed(ImGuiKey_GamepadR1) || (!typing && pressed(ImGuiKey_RightBracket))) { tab = (tab + 1) % T_COUNT; ui::playClick(); }
-    if (pressed(ImGuiKey_GamepadStart)) { tab = T_DONE; ui::playClick(); }
+    if (pressed(ImGuiKey_GamepadL1) || (!typing && pressed(ImGuiKey_LeftBracket))) { setTab((tab + T_COUNT - 1) % T_COUNT); ui::playClick(); }
+    if (pressed(ImGuiKey_GamepadR1) || (!typing && pressed(ImGuiKey_RightBracket))) { setTab((tab + 1) % T_COUNT); ui::playClick(); }
     if (pressed(ImGuiKey_GamepadFaceUp) || (!typing && pressed(ImGuiKey_Y) && io.KeyShift)) rollTabNext = true;
     if (pressed(ImGuiKey_GamepadL3) || (!typing && pressed(ImGuiKey_U))) { showUnder = !showUnder; ui::playClick(); }
     if (pressed(ImGuiKey_GamepadR3)) { yaw = PI + 0.45f; elev = 0.12f; zoom = 1; }
@@ -263,7 +270,7 @@ private:
     for (int i = 0; i < T_COUNT; i++) {
       const bool on = i == tab;
       if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-      if (ImGui::Button(TAB_NAMES[i])) { tab = i; ui::playClick(); }
+      if (ImGui::Button(TAB_NAMES[i])) { setTab(i); ui::playClick(); }
       if (on) ImGui::PopStyleColor();
       ImGui::SameLine();
     }
@@ -280,7 +287,8 @@ private:
     const float h = ImGui::GetFrameHeight() * (lines > 1 ? lines : 1.1f);
     const float w = ImGui::GetContentRegionAvail().x;
     r.a = ImGui::GetCursorScreenPos(); r.b = ImVec2(r.a.x + w, r.a.y + h);
-    r.clicked = ImGui::Selectable("##row", false, ImGuiSelectableFlags_AllowOverlap, ImVec2(w, h));
+    if (focusFirst) { focusFirst = false; ImGui::SetKeyboardFocusHere(); ImGui::SetScrollHereY(0); }
+    r.clicked = ImGui::Selectable((std::string("##") + id).c_str(), false, ImGuiSelectableFlags_AllowOverlap, ImVec2(w, h));   // (its name: the pad's tests find it)
     r.focused = ImGui::IsItemFocused(); r.hovered = ImGui::IsItemHovered();
     const ImGuiID iid = ImGui::GetItemID();
     ImGui::PopID();

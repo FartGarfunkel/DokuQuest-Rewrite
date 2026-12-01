@@ -24,8 +24,9 @@ struct TileSet;
 bool suitModelLook(const std::string& look);
 // a piece for a look (GL thread; built the first time, then kept). aw: the arm's width (4 classic, 3 slim). null: none
 const VoxelModel* suitPiece(const std::string& look, const std::string& piece, float aw, const TileSet& ts);
-// build one without GL (tests): false if the look or the piece is unknown
-bool buildSuitPiece(const std::string& look, const std::string& piece, float aw, const TileSet& ts, VoxelModel& out);
+// build one without GL (tests): false if the look or the piece is unknown. asItem: as an item stands on its own (centred,
+// turned to face you, about 0.7 of a block across): the suit's helmet as an item is its worn helmet
+bool buildSuitPiece(const std::string& look, const std::string& piece, float aw, const TileSet& ts, VoxelModel& out, bool asItem = false);
 void suitModelsReset();   // after a pack change (the pictures change)
 
 } // namespace dq

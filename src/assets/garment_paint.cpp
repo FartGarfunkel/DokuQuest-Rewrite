@@ -43,26 +43,40 @@ struct Pen {
   bool outerToBase = false;   // (a picture of a garment alone: its loose pieces on the skin's own layer, which the item reads)
   bool solidHats = false;     // the skin carries a 3D look: hats and the hood are its solid shapes, not paint on the head
   int layerSeed = 0;
-  void put(int x, int y, Col c, float weave) {
+  // the hand the game's own character pictures are painted in (the Base pack's skins and armour): a grainy cloth, each
+  // texel a shade either way of its colour, the weave's faint checker, folds as darker streaks down the cloth with a
+  // lighter edge beside them, each face a little lighter at its top and darker toward its bottom, its edges darker
+  void put(int x, int y, Col c, float weave, float shade = 1) {
     if (!c.on || x < 0 || y < 0 || x >= 64 || y >= 64) return;
-    // the cloth: each texel a shade either way of its colour, a faint over-and-under checker in it
     const float n = ((int)(hash32(x, y, (int)seed, 77 + layerSeed) % 1000) / 1000.f - 0.5f) * 2 * weave;
-    const float k = 1 + n + (((x + y) & 1) ? weave * 0.35f : -weave * 0.35f);
+    const float k = (1 + n + (((x + y) & 1) ? weave * 0.3f : -weave * 0.3f)) * shade;
+    // (the pack's cloth is muted: a little greyer and darker than the dye's own colour)
+    const float lum = c.c.r * 0.3f + c.c.g * 0.59f + c.c.b * 0.11f;
+    const vec3 g = (c.c + (vec3(lum) - c.c) * 0.14f) * 0.94f;
     u8* o = s.at(x, y);
-    for (int i = 0; i < 3; i++) o[i] = (u8)clampv((int)std::lround(c.c[i] * k), 0, 255);
+    for (int i = 0; i < 3; i++) o[i] = (u8)clampv((int)std::lround(g[i] * k), 0, 255);
     o[3] = 255;
   }
-  template <class Fn> void part(int p, bool outer, Fn fn, float weave = 0.05f) {
+  template <class Fn> void part(int p, bool outer, Fn fn, float weave = 0.07f) {
     const Box b = partBox(p, outer && !outerToBase, slim);
     struct FR { int f, x0, y0, fw, fh; } F[6] = {{TOP, b.u + b.d, b.v, b.w, b.d}, {BOTTOM, b.u + b.d + b.w, b.v, b.w, b.d}, {RIGHT, b.u, b.v + b.d, b.d, b.h},
                                                 {FRONT, b.u + b.d, b.v + b.d, b.w, b.h}, {LEFT, b.u + b.d + b.w, b.v + b.d, b.d, b.h}, {BACK, b.u + b.d + b.w + b.d, b.v + b.d, b.w, b.h}};
+    const bool body = p != HEAD;
     for (auto& f : F) for (int y = 0; y < f.fh; y++) for (int x = 0; x < f.fw; x++) {
       const Col c = fn(At{f.f, x, y, f.fw, f.fh, p});
-      put(f.x0 + x, f.y0 + y, c, weave);
+      float sh = 1;
+      if (body && side(f.f)) {
+        sh *= 1.05f - 0.17f * (float)y / std::max(1, f.fh - 1);                       // light from above
+        if (f.fw > 2 && (x == 0 || x == f.fw - 1)) sh *= 0.87f;                        // the face's edges
+        const u32 h = hash32(f.x0 + x, p * 7 + f.f, (int)seed, 31 + layerSeed);       // a fold down the cloth here and there
+        if (h % 4 == 0 && f.fh > 4) sh *= y > f.fh / 3 ? 0.8f : 0.9f;
+        else if (h % 4 == 1 && f.fh > 4) sh *= 1.05f;
+      } else if (body && f.f == BOTTOM) sh *= 0.8f;
+      put(f.x0 + x, f.y0 + y, c, weave, sh);
     }
   }
-  template <class Fn> void arms(bool outer, Fn fn, float weave = 0.05f) { part(ARM_R, outer, fn, weave); part(ARM_L, outer, fn, weave); }
-  template <class Fn> void legs(bool outer, Fn fn, float weave = 0.05f) { part(LEG_R, outer, fn, weave); part(LEG_L, outer, fn, weave); }
+  template <class Fn> void arms(bool outer, Fn fn, float weave = 0.07f) { part(ARM_R, outer, fn, weave); part(ARM_L, outer, fn, weave); }
+  template <class Fn> void legs(bool outer, Fn fn, float weave = 0.07f) { part(LEG_R, outer, fn, weave); part(LEG_L, outer, fn, weave); }
 };
 
 // the three colours of a garment, its shades

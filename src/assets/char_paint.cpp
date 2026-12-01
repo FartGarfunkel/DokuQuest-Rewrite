@@ -381,6 +381,19 @@ static void paintLook(const CharLook& Lin, SkinImage& out, std::vector<u8>* accO
     if (L.tail) G.box(16, 32, 8, 12, 4, [&](std::string_view f, int x, int y, int, int) -> Px { return f == "back" && x >= 3 && x <= 4 && y >= 8 ? scaleTint(x, y) : NONE; });
     out.slim = slim;
     paintUnderwear(out, L.underwear, L.underCol);
+    // the hair in strands, as the game's own character pictures paint it: down each column a darker strand every third
+    // texel and a lighter one beside it, the crown's strands running front to back
+    if (!bald) {
+      auto isHair = [&](const u8* p) { return p[3] > 100 && std::abs(p[0] - (int)hair.c.r) + std::abs(p[1] - (int)hair.c.g) + std::abs(p[2] - (int)hair.c.b) < 54; };
+      for (int y = 0; y < 16; y++) for (int x = 0; x < 64; x++) {
+        u8* p = out.at(x, y);
+        if (!isHair(p)) continue;
+        const bool top = y < 8;   // (the crown and the chin's faces: strands the other way)
+        const int a = top ? y : x;
+        const float k = a % 3 == 0 ? 0.8f : a % 3 == 1 ? 1.09f : 1.f;
+        for (int i = 0; i < 3; i++) p[i] = (u8)clampv((int)std::lround(p[i] * k), 0, 255);
+      }
+    }
     // the ends of the hair in another colour (the lowest rows it covers round the head)
     if (!L.hairTips.empty() && !bald) {
       const Px tip = H(L.hairTips);

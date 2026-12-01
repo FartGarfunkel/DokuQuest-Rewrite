@@ -36,7 +36,7 @@ struct Paint {
   void weave(int x0, int y0, int x1, int y1, int seed) {
     for (int y = y0 * k; y < y1 * k; y++) for (int x = x0 * k; x < x1 * k; x++) {
       const u32 c = get(x, y); if (!(c >> 24)) continue;
-      const int d = (int)(hash32(x, y, seed, 41) % 9) - 4;
+      const int d = (int)(hash32(x, y, seed, 41) % 15) - 7;   // (the grain of the game's own cloth pictures)
       auto ch = [&](int s) { return std::clamp((int)((c >> s) & 255) + d, 0, 255); };
       put(x, y, (u32)ch(0) | (u32)ch(8) << 8 | (u32)ch(16) << 16 | 0xFF000000u);
     }

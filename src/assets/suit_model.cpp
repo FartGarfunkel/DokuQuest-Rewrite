@@ -217,7 +217,7 @@ Cache& cache() { static auto* c = new Cache(); return *c; }
 
 bool suitModelLook(const std::string& look) { return lookOf(look) != nullptr; }
 
-bool buildSuitPiece(const std::string& look, const std::string& piece, float aw, const TileSet& ts, VoxelModel& out) {
+bool buildSuitPiece(const std::string& look, const std::string& piece, float aw, const TileSet& ts, VoxelModel& out, bool asItem) {
   const Look* L = lookOf(look);
   if (!L) return false;
   static const SpriteInfo none;
@@ -236,6 +236,13 @@ bool buildSuitPiece(const std::string& look, const std::string& piece, float aw,
   else return false;
   if (K.quads.empty()) return false;
   Kit::Finish f; f.sz = 1;
+  if (asItem) {   // centred, turned round to face +z (an item's front), 0.7 of a block across
+    vec3 lo(1e9f), hi(-1e9f);
+    for (auto& q : K.quads) for (auto& v : q.v) { lo = glm::min(lo, v.p); hi = glm::max(hi, v.p); }
+    const vec3 c = (lo + hi) * 0.5f;
+    for (auto& q : K.quads) for (auto& v : q.v) v.p = vec3(-(v.p.x - c.x), v.p.y - c.y, -(v.p.z - c.z));
+    f.sz = 0.7f / std::max({hi.x - lo.x, hi.y - lo.y, 1e-3f});
+  }
   K.finish(out, f);
   out.key = "suit:" + look + ":" + piece;
   return true;

@@ -3,6 +3,7 @@
 // here from planes (Planes: quads in model space, each one colour, lit by their own normals).
 #include "assets/item_lowpoly_armour.h"
 #include "assets/garment_paint.h"
+#include "assets/suit_model.h"
 #include "sim/clothing.h"
 #include "assets/item_lowpoly.h"
 #include "assets/char_lowpoly.h"
@@ -197,11 +198,13 @@ int garmentShellSlot(const std::string& key) {
     default: return -1;
   }
 }
-bool buildGarment(const std::string& key, VoxelModel& out) {
+bool buildGarment(const std::string& key, const std::string& cols, VoxelModel& out) {
   const int slot = garmentShellSlot(key);
   if (slot < 0) return false;
   const ItemDef* d = reg().item(key);
-  const SkinImage g = garmentPicture(makeGarment(d->props["garment"].value("cut", std::string())));
+  Garment gm = makeGarment(d->props["garment"].value("cut", std::string()));
+  for (size_t i = 0, at = 0; i < 3 && at + 6 <= cols.size(); i++, at += 7) gm.cols[i] = "#" + cols.substr(at, 6);   // ("rrggbb,rrggbb,rrggbb": its own colours)
+  const SkinImage g = garmentPicture(gm);
   auto pic = std::make_shared<VoxelTexture>();
   pic->w = 64 * ARMOUR_K; pic->h = 64 * ARMOUR_K; pic->px.assign((size_t)pic->w * pic->h * 4, 0);
   for (int y = 0; y < pic->h; y++) for (int x = 0; x < pic->w; x++) std::copy(g.at(x / ARMOUR_K, y / ARMOUR_K), g.at(x / ARMOUR_K, y / ARMOUR_K) + 4, pic->px.data() + ((size_t)y * pic->w + x) * 4);
@@ -492,6 +495,13 @@ std::string lowPolyArmourItemKey(const std::string& key) {
 
 std::string lowPolyArmourStackKey(const ItemStack& s) {
   if (itemModelLook() != 1 || s.empty()) return "";
+  if (garmentShellSlot(s.id) >= 0) {   // clothes in colours of their own: "lpa:<key>#rrggbb,rrggbb,rrggbb"
+    if (!s.tag.is_object() || !s.tag.contains("cols")) return "";
+    const Garment g = garmentOfStack(s);
+    std::string c;
+    for (auto& x : g.cols) c += (c.empty() ? "" : ",") + (x.size() == 7 ? x.substr(1) : std::string("808080"));
+    return "lpa:" + s.id + "#" + c;
+  }
   const std::string worn = partArmorWornLook(s);
   if (pieceSlot(worn) < 0) return "";
   const std::string dye = armourWornDye(s);
@@ -504,7 +514,9 @@ bool buildLowPolyArmourItem(const std::string& key, const TileSet& ts, VoxelMode
   if (const size_t h = base.find('#'); h != std::string::npos) { dye = base.substr(h + 1); base.resize(h); }
   out.key = key; out.built = true; out.kind = VoxelModel::Flat; out.stand = false; out.torch3d = false;
   if (isShield(base)) return buildShield(out);
-  if (garmentShellSlot(base) >= 0) return buildGarment(base, out);
+  if (garmentShellSlot(base) >= 0) return buildGarment(base, dye, out);
+  if (const ItemDef* d = reg().item(base); d && d->props.contains("suit") && d->props["suit"].is_object() && d->props["suit"].value("slot", -1) == 0)   // a space helmet: its worn model
+    if (buildSuitPiece(d->props["suit"].value("look", std::string()), "helmet", 4, ts, out, true)) { out.key = key; out.built = true; return true; }
   if (isMountArmour(base)) return buildMount(base, ts, out);
   const int slot = pieceSlot(base);
   return slot >= 0 && buildPiece(base, dye, slot, ts, out);

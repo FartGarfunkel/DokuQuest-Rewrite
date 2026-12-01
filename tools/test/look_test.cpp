@@ -7,6 +7,8 @@
 #include "assets/char_creator.h"
 #include "assets/garment_paint.h"
 #include "sim/clothing.h"
+#include "sim/inv_ops.h"
+#include "sim/player.h"
 #include "core/registry.h"
 #include "assets/suit_model.h"
 #include "assets/tileset.h"
@@ -21,6 +23,8 @@ static int fails = 0, passes = 0;
 
 static int diff(const u8* a, const u8* b) { return std::abs(a[0] - b[0]) + std::abs(a[1] - b[1]) + std::abs(a[2] - b[2]); }
 static vec3 hexv(const std::string& h) { unsigned v = (unsigned)std::strtoul(h.c_str() + 1, nullptr, 16); return vec3((v >> 16) & 255, (v >> 8) & 255, v & 255); }
+// a texel of a strongly coloured cloth (shaded, folded and grained as the pack's are): which channel leads
+static int lead(const u8* p) { return p[0] > p[1] + 25 && p[0] > p[2] + 25 ? 0 : p[1] > p[0] + 25 && p[1] > p[2] + 25 ? 1 : p[2] > p[0] + 25 && p[2] > p[1] + 25 ? 2 : -1; }
 static bool near(const u8* p, const std::string& hex, float tol = 40) { vec3 c = hexv(hex); return std::fabs(p[0] - c.x) + std::fabs(p[1] - c.y) + std::fabs(p[2] - c.z) < tol; }
 
 static void checkDefaults() {
@@ -212,10 +216,10 @@ static void checkCompositor() {
   c[CL_HEAD] = makeGarment("hood"); c[CL_HEAD].cols[0] = "#c0c020";
   c[CL_COAT] = makeGarment("jacket"); c[CL_COAT].cols[0] = "#20c0c0";
   d = base; dressSkin(d, c);
-  CHECK(near(d.at(21, 24), "#20c020", 60), "the shirt on the torso's front (skin layer)");
-  CHECK(near(d.at(4, 26), "#2020c0", 60), "trousers down the leg");
-  CHECK(near(d.at(4, 31), "#c02020", 90) || near(d.at(4, 31), "#a01818", 90), "boots at the foot");
-  CHECK(d.at(17, 38)[3] == 255 && near(d.at(17, 38), "#20c0c0", 60), "the jacket on the outer layer");
+  CHECK(lead(d.at(21, 24)) == 1, "the shirt on the torso's front (skin layer)");
+  CHECK(lead(d.at(4, 26)) == 2 && lead(d.at(5, 22)) == 2, "trousers down the leg");
+  CHECK(lead(d.at(2, 29)) == 0 && lead(d.at(2, 30)) == 0, "boots at the foot");
+  CHECK(d.at(17, 38)[3] == 255 && d.at(17, 38)[2] > d.at(17, 38)[0] + 40 && d.at(17, 38)[1] > d.at(17, 38)[0] + 40, "the jacket on the outer layer");
   CHECK(d.at(23, 38)[3] == 0 || !near(d.at(23, 38), "#20c0c0", 30), "open down the front: the shirt shows through");
   auto G = gearRead(d.px.data());
   CHECK(G && G->hood && G->outfit.empty(), "the hood's shape goes into the 3D look");
@@ -284,6 +288,34 @@ static void checkSuit() {
   CHECK(suitGloveColour("patchwork") != 0, "a sealed suit's hands are gloved");
 }
 
+static void checkWearing() {
+  printf("putting clothes and the suit on and taking them off (the inventory)\n");
+  Player p;
+  CHECK(p.clothes.size() == CL_COUNT && p.suit.size() == 3, "a player has ten clothing slots and the suit's three");
+  InvSession S(p, nullptr, InvOpen(), false);
+  Garment shirt = makeGarment("laced"); shirt.cols[0] = "#123456";
+  p.inv[0] = garmentStack(shirt); p.inv[1] = ItemStack("patchwork_suit", 1); p.inv[2] = ItemStack("patchwork_helmet", 1); p.inv[3] = garmentStack(makeGarment("boots"));
+  S.refresh();
+  CHECK(S.accepts(Grp::Clothes, CL_SHIRT, p.inv[0]) && !S.accepts(Grp::Clothes, CL_LEGS, p.inv[0]) && !S.accepts(Grp::Clothes, CL_SHIRT, p.inv[1]),
+        "a shirt fits the shirt slot only; a suit isn't clothes");
+  CHECK(S.accepts(Grp::Suit, 1, p.inv[1]) && !S.accepts(Grp::Suit, 0, p.inv[1]) && S.accepts(Grp::Suit, 0, p.inv[2]), "the suit and its helmet fit their own slots");
+  for (int i = 0; i < 4; i++) S.slotClick(Grp::Main, i, false, true);   // shift: put on
+  CHECK(garmentOfStack(p.clothes[CL_SHIRT]) == shirt && p.inv[0].empty(), "shift puts the shirt on, its colours kept");
+  CHECK(p.clothes[CL_FEET].id == "homespun_boots", "... the boots in the feet slot");
+  CHECK(p.suit[1].id == "patchwork_suit" && p.suit[0].id == "patchwork_helmet", "... the suit and its helmet on");
+  S.slotClick(Grp::Suit, 1, false, true); S.slotClick(Grp::Suit, 0, false, true); S.slotClick(Grp::Clothes, CL_SHIRT, false, true);
+  bool back = false, suitBack = false;
+  for (auto& st : p.inv) { if (garmentOfStack(st) == shirt) back = true; if (st.id == "patchwork_suit") suitBack = true; }
+  CHECK(p.suit[1].empty() && p.suit[0].empty() && suitBack, "the suit taken off, back in the bag");
+  CHECK(p.clothes[CL_SHIRT].empty() && back, "the shirt taken off, back in the bag with its colours");
+  // saved and loaded, the clothes stay on
+  json j = p.save();
+  Player q; q.load(j);
+  CHECK(q.clothes[CL_FEET].id == "homespun_boots" && q.clothes.size() == CL_COUNT, "worn clothes are saved with the player");
+  p.clothesSet = true; Player r; r.load(p.save());
+  CHECK(r.clothesSet && !Player().clothesSet, "and whether the starting clothes were handed out");
+}
+
 int main(int argc, char** argv) {
   std::string ud = "build/test-look-userdir";
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) ud = argv[++i];
@@ -297,6 +329,7 @@ int main(int argc, char** argv) {
   checkLayers();
   checkCompositor();
   checkSuit();
+  checkWearing();
   printf("look: %d passed, %d failed\n", passes, fails);
   return fails;
 }

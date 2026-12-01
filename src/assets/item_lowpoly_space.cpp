@@ -126,8 +126,9 @@ void scrap(Kit& K) {
 // the jetpack: two tanks side by side on a back plate, their nozzles below, a lit gauge between them (its front, +z,
 // faces away from the back it's worn on)
 void jetpack(Kit& K) {
-  const int tank = K.paint(flatP(voxRGBA(196, 70, 46))), tankL = K.paint(flatP(voxRGBA(222, 104, 72))), plate = K.paint(flatP(voxRGBA(96, 100, 110)));
-  const int nozzle = K.paint(flatP(voxRGBA(58, 60, 66))), band = K.paint(flatP(voxRGBA(200, 204, 212))), gauge = K.paint(glowP(voxRGBA(120, 255, 150)));
+  // (the suits' own colours: pale plate tanks with a hazard-orange band, not two red cans)
+  const int tank = K.paint(flatP(voxRGBA(182, 186, 192))), tankL = K.paint(flatP(voxRGBA(206, 210, 216))), plate = K.paint(flatP(voxRGBA(96, 100, 110)));
+  const int nozzle = K.paint(flatP(voxRGBA(58, 60, 66))), band = K.paint(flatP(voxRGBA(222, 118, 40))), gauge = K.paint(glowP(voxRGBA(120, 255, 150)));
   K.box(vec3(0, 0, -0.04f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.3f, 0.36f, 0.04f), 0.02f, plate);
   for (float x : {-0.15f, 0.15f}) {
     K.shaft(vec3(x, -0.26f, 0.1f), vec3(x, 0.28f, 0.1f), 0.12f, 0.12f, tank, 10);
