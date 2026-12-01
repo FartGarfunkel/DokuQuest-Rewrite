@@ -63,6 +63,8 @@ public:
                         "1 the keyboard (A=1: C = the next key), 2 the clock (A=0 B=60/ticks a second; A=1 C = ticks), "
                         "3 the ship bus (A=1 B=channel: C = its value; A=2 B=channel C=value): 0 power, 1 repairs, 2 air, 3 fuel, "
                         "4 orbit, 5 under way, 6 hour, 7 crew; 16+2k / 17+2k airlock k's inner / outer door; 32 lamps; 33 alarm. "
+                        "4 the redstone port, a Redstone Port block touching the computer (A=0: C = the signal coming in, 0-15; "
+                        "A=1 B=level: it gives that out on every side; A=2: C = what it gives out; A=3: C = 1 if one is there). "
                         "A monitor and a keyboard within 8 blocks are wired to it.");
     ImGui::TextDisabled("E closes (the program is kept)");
     ImGui::PopTextWrapPos();

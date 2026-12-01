@@ -1,5 +1,6 @@
 // sim/shipcomp.cpp — see shipcomp.h
 #include "sim/shipcomp.h"
+#include "sim/redstone.h"
 #include "sim/shipcomp_cpu.h"
 #include "sim/shipcomp_font.h"
 #include "sim/ship.h"
@@ -167,18 +168,48 @@ struct BusDev : ShipDevice {
   }
 };
 
+// the redstone port (device 4): a Redstone Port block touching the computer, the bridge to everything redstone. A=0: C the
+// signal coming into the port (0-15); A=1: the port gives out B (0-15) on every side; A=2: C what it gives out; A=3: C 1
+// if a port touches the computer
+struct RedstoneDev : ShipDevice {
+  Level* lv = nullptr; int realm = 0; ivec3 pos{0};
+  RedstoneDev() { id = 0x52454453; version = 1; maker = MAKER; }
+  bool port(ivec3& at) {
+    if (!lv) return false;
+    static const ivec3 N[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    World& w = lv->world(realm);
+    for (const ivec3& n : N) { const ivec3 c = pos + n; if (reg().block(w.getBlock(c.x, c.y, c.z)).has("redstonePort")) { at = c; return true; } }
+    return false;
+  }
+  int interrupt(ShipCpu& c) override {
+    ivec3 at; const bool has = port(at);
+    switch (c.r[ShipCpu::A]) {
+      case 0: { u16 v = 0; if (has) if (Redstone* rs = redstoneOf(*lv, realm)) v = (u16)std::clamp(rs->powerAt(at.x, at.y, at.z), 0, 15); c.r[ShipCpu::C] = v; break; }
+      case 1: if (has) {
+                World& w = lv->world(realm);
+                const u8 want = (u8)std::min<u16>(15, c.r[ShipCpu::B]);
+                if ((w.getMeta(at.x, at.y, at.z) & 15) != want) w.setBlock(at.x, at.y, at.z, w.getBlock(at.x, at.y, at.z), want);
+              }
+              break;
+      case 2: c.r[ShipCpu::C] = has ? (u16)(lv->world(realm).getMeta(at.x, at.y, at.z) & 15) : 0; break;
+      case 3: c.r[ShipCpu::C] = has ? 1 : 0; break;
+    }
+    return 2;
+  }
+};
+
 struct Machine {
   int realm = 0; ivec3 pos{0};
   ShipCpu cpu;
-  MonitorDev* mon = nullptr; KeyboardDev* kb = nullptr; ClockDev* clk = nullptr; BusDev* bus = nullptr;
+  MonitorDev* mon = nullptr; KeyboardDev* kb = nullptr; ClockDev* clk = nullptr; BusDev* bus = nullptr; RedstoneDev* rs = nullptr;
   bool running = false;
   std::vector<ShipAsmError> errors;
   double syncT = 0, linkT = 0;
   bool hasMonitor = false; ivec3 monitorPos{0};
   std::string lastScreen;
   Machine() {
-    mon = new MonitorDev; kb = new KeyboardDev; clk = new ClockDev; bus = new BusDev;
-    cpu.devices.emplace_back(mon); cpu.devices.emplace_back(kb); cpu.devices.emplace_back(clk); cpu.devices.emplace_back(bus);
+    mon = new MonitorDev; kb = new KeyboardDev; clk = new ClockDev; bus = new BusDev; rs = new RedstoneDev;
+    cpu.devices.emplace_back(mon); cpu.devices.emplace_back(kb); cpu.devices.emplace_back(clk); cpu.devices.emplace_back(bus); cpu.devices.emplace_back(rs);
   }
 };
 using Key = std::tuple<int, int, int, int>;
@@ -195,6 +226,7 @@ Machine* machineAt(Level& lv, int realm, ivec3 p, bool make) {
   if (!make || !isComputer(lv, realm, p)) return nullptr;
   auto m = std::make_unique<Machine>(); m->realm = realm; m->pos = p;
   m->bus->lv = &lv; m->bus->realm = realm; m->bus->pos = p;
+  m->rs->lv = &lv; m->rs->realm = realm; m->rs->pos = p;
   Machine* raw = m.get();
   M[keyOf(realm, p)] = std::move(m);
   return raw;

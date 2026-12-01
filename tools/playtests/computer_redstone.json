@@ -1,0 +1,20 @@
+{"steps": [
+  {"wait": 120, "do": "cmd", "text": "/gamemode creative"},
+  {"wait": 30, "do": "anchor"},
+  {"do": "fill", "from": [1, -1, -1], "to": [5, 2, 1], "rel": true, "key": "air"},
+  {"do": "fill", "from": [1, -1, -1], "to": [5, -1, 1], "rel": true, "key": "stone"},
+  {"do": "setBlock", "x": 2, "y": 0, "z": 0, "rel": true, "key": "ship_computer"},
+  {"do": "setBlock", "x": 3, "y": 0, "z": 0, "rel": true, "key": "redstone_port"},
+  {"do": "setBlock", "x": 4, "y": 0, "z": 0, "rel": true, "key": "redstone_lamp"},
+  {"wait": 20, "do": "compRun", "x": 2, "y": 0, "z": 0, "rel": true, "src": "        SET A, 1\n        SET B, 15\n        HWI 4\n:hold   SET PC, hold\n"},
+  {"wait": 60, "do": "expect", "block": [4, 0, 0], "rel": true, "is": "redstone_lamp_on"},
+  {"do": "compRun", "x": 2, "y": 0, "z": 0, "rel": true, "src": "        SET A, 1\n        SET B, 0\n        HWI 4\n:hold   SET PC, hold\n"},
+  {"wait": 60, "do": "expect", "block": [4, 0, 0], "rel": true, "is": "redstone_lamp"},
+  {"do": "compRun", "x": 2, "y": 0, "z": 0, "rel": true, "src": ":loop   SET A, 0\n        HWI 4\n        SET B, C\n        SET A, 1\n        HWI 4\n        SET PC, loop\n"},
+  {"wait": 30, "do": "expect", "block": [4, 0, 0], "rel": true, "is": "redstone_lamp"},
+  {"do": "setBlock", "x": 3, "y": 1, "z": 0, "rel": true, "key": "redstone_block"},
+  {"wait": 60, "do": "expect", "block": [4, 0, 0], "rel": true, "is": "redstone_lamp_on"},
+  {"do": "setBlock", "x": 3, "y": 1, "z": 0, "rel": true, "key": "air"},
+  {"wait": 60, "do": "expect", "block": [4, 0, 0], "rel": true, "is": "redstone_lamp"},
+  {"wait": 3, "do": "quit"}
+]}

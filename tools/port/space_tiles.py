@@ -221,6 +221,17 @@ def main(d):
         for x in range(6, 6 + rng.randint(10, 20)): term.putpixel((x, 7 + row * 4), (120, 200, 255, 255))
         for x in range(22, 26): term.putpixel((x, 7 + row * 4), (240, 200, 60, 255))
     out['block/terminal_front'] = term
+    rsp = noise_fill(rng, (70, 74, 82), 0.05)   # the redstone port: a dark case, a red jack on each side, its top a red gem in a socket
+    for y in range(11, 21):
+        for x in range(11, 21): rsp.putpixel((x, y), (30, 30, 34, 255) if x in (11, 20) or y in (11, 20) else (190, 30, 30, 255) if (x + y) % 3 else (240, 70, 60, 255))
+    for x in range(S): rsp.putpixel((x, 0), (110, 114, 122, 255)); rsp.putpixel((x, S - 1), (40, 42, 48, 255))
+    out['block/rsport_side'] = rsp
+    rst = rsp.copy()
+    for y in range(8, 24):
+        for x in range(8, 24):
+            r = ((x - 15.5) ** 2 + (y - 15.5) ** 2) ** 0.5
+            if r < 7: rst.putpixel((x, y), (255, 90, 70, 255) if r < 3 else (200, 30, 30, 255))
+    out['block/rsport_top'] = rst
     yard = panel.copy()   # the shipyard: a ship's outline on a blue plan, a wrench over it
     for y in range(4, 26):
         for x in range(4, 28): yard.putpixel((x, y), (24, 52, 110, 255))

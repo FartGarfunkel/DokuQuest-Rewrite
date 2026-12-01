@@ -37,9 +37,14 @@ def main(d):
                                    ('trade_terminal', 'Trade Terminal', 'tradeTerminal', 'terminal_front'), ('shipyard', 'Shipyard Console', 'shipyard', 'shipyard_front'), ('job_board', 'Job Board', 'jobBoard', 'jobboard_front')]:
         block(key, 'furnace', {'name': name, 'drop': '', 'hardness': 50, 'tier': 4, 'needTier': True, prop: True, 'sound': 'metal',
                                'tex': {'top': 'station_side', 'bottom': 'station_side', 'side': 'station_side', 'front': front}}, ('furnace', 'carry'))
+    # the redstone port: set against a computer, its program reads the signal coming in and gives one out (sim/shipcomp.cpp
+    # device 4); a source like a struck target, its level kept in its meta
+    block('redstone_port', 'furnace', {'name': 'Redstone Port', 'drop': 'redstone_port', 'hardness': 2, 'redstonePort': True, 'rs': 'target', 'sound': 'metal',
+                                       'tex': {'top': 'rsport_top', 'bottom': 'computer_side', 'side': 'rsport_side', 'front': 'rsport_side'}}, ('furnace', 'carry'))
     for key, name, desc in [('ship_computer', 'Ship Computer', 'A computer you can program. Use it to write and run its program; a monitor and a keyboard within 8 blocks are wired to it.'),
                             ('computer_monitor', 'Monitor', "Shows a ship computer's screen (one within 8 blocks)."),
-                            ('computer_keyboard', 'Keyboard', 'Use it to type to the nearest ship computer.')]:
+                            ('computer_keyboard', 'Keyboard', 'Use it to type to the nearest ship computer.'),
+                            ('redstone_port', 'Redstone Port', "Set it against a ship computer: its program reads the redstone signal coming into the port and gives one out (device 4).")]:
         items[key] = {'key': key, 'name': name, 'maxStack': 16, 'icon': 'block:' + key, 'block': key, 'desc': desc}
     rj = json.loads((d / 'recipes.json').read_text())
     rs = rj['recipes']
@@ -47,7 +52,8 @@ def main(d):
     idx = max(r.get('idx', 0) for r in rs if isinstance(r, dict)) + 1
     for r in [{'out': 'ship_computer', 'n': 1, 'shape': ['IGI', 'RQR', 'IRI'], 'key': {'I': 'iron_ingot', 'G': 'gold_ingot', 'R': 'redstone', 'Q': 'quartz'}, 'h': 3, 'w': 3},
               {'out': 'computer_monitor', 'n': 1, 'shape': ['III', 'IGI', 'IRI'], 'key': {'I': 'iron_ingot', 'G': 'glass_pane', 'R': 'redstone'}, 'h': 3, 'w': 3},
-              {'out': 'computer_keyboard', 'n': 1, 'shape': ['BBB', 'IRI'], 'key': {'B': 'stone_button', 'I': 'iron_ingot', 'R': 'redstone'}, 'h': 2, 'w': 3}]:
+              {'out': 'computer_keyboard', 'n': 1, 'shape': ['BBB', 'IRI'], 'key': {'B': 'stone_button', 'I': 'iron_ingot', 'R': 'redstone'}, 'h': 2, 'w': 3},
+              {'out': 'redstone_port', 'n': 1, 'shape': ['RTR', 'IQI'], 'key': {'R': 'redstone', 'T': 'redstone_torch', 'I': 'iron_ingot', 'Q': 'quartz'}, 'h': 2, 'w': 3}]:
         r.update({'idx': idx, 'computerRecipe': True, 'fabricator': True, 'shipLevel': 1}); idx += 1; rs.append(r)
     (d / 'recipes.json').write_text(json.dumps(rj, separators=(',', ':'), ensure_ascii=False))
     (d / 'blocks.json').write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))
