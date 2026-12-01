@@ -83,6 +83,23 @@ static void onAllocFail() {
   }
   throw std::bad_alloc();
 }
+#if defined(DQ_HAVE_BT) && defined(__GLIBCXX__)
+// a container asked for an impossible size (a length gone negative, say) throws std::bad_alloc straight from the library,
+// past the new handler above: catch that too, with where it was asked for (the rare "worker job failed: std::bad_alloc").
+// Ours takes the place of the library's own (the same name, found first); it throws as the library's would.
+static void onImpossibleSize() {
+  static std::atomic<double> last{-100};
+  const double now = nowSeconds();
+  if (now - last.load() > 10) {
+    last = now;
+    crashWrite("[error] a container was asked for an impossible size (std::bad_alloc). Where it was asked for:\n");
+    crashTrace();
+  }
+}
+}  // namespace dq
+namespace std { [[noreturn]] void __throw_bad_alloc() { dq::onImpossibleSize(); throw std::bad_alloc(); } }
+namespace dq {
+#endif
 void installCrashHandler() {
   std::set_new_handler(onAllocFail);
   for (int s : {SIGSEGV, SIGABRT, SIGFPE, SIGILL
