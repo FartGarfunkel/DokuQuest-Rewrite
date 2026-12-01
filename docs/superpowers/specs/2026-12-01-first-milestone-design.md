@@ -36,7 +36,9 @@ a pack on the back; its hands and arms whole. It shows over your clothes and arm
 
 ## 4. The starting solar system, laid out so progress makes sense
 
-Every body is real (it's where the sky draws it, and you can go there): the sky-only planets go.
+Every body is real (it's where the sky draws it, and you can go there): the sky-only planets go. The owner chose
+(2026-12-01): the Sun, Home and its Moon, Rust, and the gas giant Thane with Brimstone as its moon; Vesper and Umber are
+removed.
 
 **The resources follow the references' own model, studied from the decompiles** (the owner: "no man sky and cubic odyssey
 do the same resources on different planets, so it's all there; that's why I keep saying use the decompiles"): which
@@ -53,11 +55,12 @@ roles under our own names. The table below is the shape it takes; the study fill
 | Home | the main world (the game's own) | everything the first repairs need; fuel deep underground | the start: power, the beam focus, the hull, the cargo bay |
 | The Moon | Home's airless moon, close | mithril, moonsilver, frost fuel, the old observatory | the drive repair; better suits |
 | Rust | a cold red-dust planet with thin air | heliotite (sunbrass), crude shale (refined fuel), copper, gold | the fuel tank and the nav core |
-| Brimstone | a hot volcanic planet, hostile | cinderite, fire opal, gas pockets | the jump coil's heart |
+| Thane | a ringed gas giant (the huge one in the sky over Brimstone), a stormy deep-atmosphere world you fly into | its gases (from the study) | fuel and the jump coil's gases |
+| Brimstone | Thane's hot volcanic moon, hostile, the giant filling its sky | cinderite, fire opal, gas pockets | the jump coil's heart |
 | The waystation | in orbit of Home | trade, jobs, the shipyard, the med bay, ship parts | trading and parts, from the moment the ship flies |
 
 The repairs reorder to follow it: home materials first (power, focus, hull, cargo: the ship can cruise in the system),
-then the Moon (drive), Rust (tank, nav), Brimstone (jump coil) — and the jump takes you to the next system. Each world is
+then the Moon (drive), Rust (tank, nav), Thane and Brimstone (the jump coil) — and the jump takes you to the next system. Each world is
 harder than the last (air, cold or heat, hostile life), so the suit's upgrades come along the same path.
 
 ## 5. Ship parts, found or made over time
