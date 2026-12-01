@@ -1,29 +1,115 @@
 {
-  "_doc": "The ship's repairs (sim/ship.cpp; docs/research/SPACE_IDEAS_2.md a.6). In order: each needs the one before. the burnt-out panel's place aboard is the ship design's (gen/ship_designs.cpp, by key); part: the salvaged part from debris site `site` (sim/ship.cpp places the sites round where you first beamed down); needs: what else is used fitting it (from your bags); fixed: what the panel becomes (\"@hull\": the design's own hull plating); unlocks: what it says it brought back; locked: not yet to be had (its part or materials come later in the expansion).",
-  "repairs": [
-    {"n": 1, "key": "couplings", "name": "Power Couplings", "part": "coupling_housing", "site": 1,
-     "needs": {"copper_ingot": 6, "charcoal": 4, "clay_ball": 2}, "fixed": "copper_block",
-     "unlocks": "Full power: every light aboard, the stove and the bunk."},
-    {"n": 2, "key": "focus", "name": "Teleporter Focus", "part": "focus_lens", "site": 2,
-     "needs": {"iron_ingot": 4, "redstone": 8, "glass": 2, "ender_pearl": 1}, "fixed": "sea_lantern",
-     "unlocks": "The teleporter reaches further: where you last beamed up from, your beam pads, beside your crewmates (sneak and use the pad to choose). The fabricator makes beam pads."},
-    {"n": 3, "key": "hull", "name": "Hull Patch", "part": "pressure_seal", "site": 3,
-     "needs": {"iron_ingot": 8, "glass_pane": 4, "slime_ball": 4}, "fixed": "@hull",
-     "unlocks": "The stern sealed: the ship holds its air again."},
-    {"n": 4, "key": "cargo", "name": "Cargo Beam", "part": "cargo_coil", "site": 4,
-     "needs": {"gold_ingot": 4, "quartz": 4, "diamond": 1}, "fixed": "sea_lantern",
-     "unlocks": "The cargo beam: what you carry in your arms goes up and down with you."},
-    {"n": 5, "key": "drive", "name": "Drive Coils", "part": "drive_core", "site": 5,
-     "needs": {"steel_ingot": 8, "mithril_ingot": 4, "cinder_powder": 4}, "fixed": "cut_copper",
-     "unlocks": "The thrusters answer. The ship still needs fuel and its navigation."},
-    {"n": 6, "key": "tank", "name": "Fuel Tank", "part": "tank_valve", "site": 6,
-     "needs": {"steel_ingot": 6, "obsidian": 2}, "fixed": "iron_block",
-     "unlocks": "The fuel tank holds. It needs filling."},
-    {"n": 7, "key": "nav", "name": "Navigation Core", "part": "", "locked": true,
-     "needs": {"compass": 1, "filled_map": 1, "lapis_lazuli": 4, "diamond": 2}, "fixed": "lectern",
-     "unlocks": "The star charts: flight over the world, the climb to orbit, the moon."},
-    {"n": 8, "key": "jump", "name": "Jump Coil", "part": "", "locked": true,
-     "needs": {}, "fixed": "copper_block",
-     "unlocks": "Jumps to other stars."}
-  ]
+ "_doc": "The ship's repairs (sim/ship.cpp; docs/research/SPACE_IDEAS_2.md a.6). In order: each needs the one before. the burnt-out panel's place aboard is the ship design's (gen/ship_designs.cpp, by key); part: the salvaged part from debris site `site` (sim/ship.cpp places the sites round where you first beamed down); needs: what else is used fitting it (from your bags); fixed: what the panel becomes (\"@hull\": the design's own hull plating); unlocks: what it says it brought back; locked: not yet to be had (its part or materials come later in the expansion).",
+ "repairs": [
+  {
+   "n": 1,
+   "key": "couplings",
+   "name": "Power Couplings",
+   "part": "coupling_housing",
+   "site": 1,
+   "needs": {
+    "copper_ingot": 6,
+    "charcoal": 4,
+    "clay_ball": 2
+   },
+   "fixed": "copper_block",
+   "unlocks": "Full power: every light aboard, the stove and the bunk."
+  },
+  {
+   "n": 2,
+   "key": "focus",
+   "name": "Teleporter Focus",
+   "part": "focus_lens",
+   "site": 2,
+   "needs": {
+    "iron_ingot": 4,
+    "redstone": 8,
+    "glass": 2,
+    "ender_pearl": 1
+   },
+   "fixed": "sea_lantern",
+   "unlocks": "The teleporter reaches further: where you last beamed up from, your beam pads, beside your crewmates (sneak and use the pad to choose). The fabricator makes beam pads."
+  },
+  {
+   "n": 3,
+   "key": "hull",
+   "name": "Hull Patch",
+   "part": "pressure_seal",
+   "site": 3,
+   "needs": {
+    "iron_ingot": 8,
+    "glass_pane": 4,
+    "slime_ball": 4
+   },
+   "fixed": "@hull",
+   "unlocks": "The stern sealed: the ship holds its air again."
+  },
+  {
+   "n": 4,
+   "key": "cargo",
+   "name": "Cargo Beam",
+   "part": "cargo_coil",
+   "site": 4,
+   "needs": {
+    "gold_ingot": 4,
+    "quartz": 4,
+    "diamond": 1
+   },
+   "fixed": "sea_lantern",
+   "unlocks": "The cargo beam: what you carry in your arms goes up and down with you."
+  },
+  {
+   "n": 5,
+   "key": "drive",
+   "name": "Drive Coils",
+   "part": "drive_core",
+   "site": 5,
+   "needs": {
+    "steel_ingot": 8,
+    "mithril_ingot": 4,
+    "cinder_powder": 4
+   },
+   "fixed": "cut_copper",
+   "unlocks": "The thrusters answer. The ship still needs fuel and its navigation."
+  },
+  {
+   "n": 6,
+   "key": "tank",
+   "name": "Fuel Tank",
+   "part": "tank_valve",
+   "site": 6,
+   "needs": {
+    "steel_ingot": 6,
+    "obsidian": 2
+   },
+   "fixed": "fuel_tank",
+   "unlocks": "The fuel tank holds. Pour fuel cells into it (refined at a refinery from crude shale, frost fuel or gas)."
+  },
+  {
+   "n": 7,
+   "key": "nav",
+   "name": "Navigation Core",
+   "part": "",
+   "locked": false,
+   "needs": {
+    "compass": 1,
+    "filled_map": 1,
+    "lapis_lazuli": 4,
+    "diamond": 2,
+    "hollow_crystal": 1
+   },
+   "fixed": "nav_table",
+   "unlocks": "The star charts: set a course at the navigation table for the Moon, Rust or Brimstone."
+  },
+  {
+   "n": 8,
+   "key": "jump",
+   "name": "Jump Coil",
+   "part": "",
+   "locked": true,
+   "needs": {},
+   "fixed": "copper_block",
+   "unlocks": "Jumps to other stars."
+  }
+ ]
 }

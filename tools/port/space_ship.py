@@ -65,6 +65,11 @@ def main(d):
     for k in ('family', 'base'): bj['blocks'][bkeys['beam_pad']['id']].pop(k, None)
     items['beam_pad'] = {'key': 'beam_pad', 'name': 'Beam Pad', 'maxStack': 16, 'icon': 'block:beam_pad', 'block': 'beam_pad',
                          'desc': 'Set it down and beam up from it once: from then on the teleporter can set you down on it.'}
+    # the fuel tank (repair 6 mends the burnt-out panel by the tank into it): fuel cells poured in (sim/ship.cpp)
+    block('fuel_tank', 'iron_block', {'name': 'Fuel Tank', 'tex': 'fuel_tank', 'drop': '', 'hardness': 50, 'tier': 4, 'needTier': True, 'fuelTank': True, 'sound': 'metal'})
+    # the navigation table (repair 7): the star charts, where the ship's trips are set (ui/nav_screen.cpp)
+    block('nav_table', 'cartography_table', {'name': 'Navigation Table', 'drop': '', 'hardness': 50, 'tier': 4, 'needTier': True, 'navTable': True})
+    for k in ('station', 'table', 'carry'): bj['blocks'][bkeys['nav_table']['id']].pop(k, None)
     # the ship's manual (a book: data/space/lore.json "ship_manual"), in the locker from the start
     items['ship_manual'] = {'key': 'ship_manual', 'name': "Ship's Manual", 'maxStack': 1, 'icon': 'lore_book', 'lore': 'ship_manual', 'rarity': 'uncommon',
                             'desc': 'Use it to read it: the panels, the repairs, the teleporter.'}

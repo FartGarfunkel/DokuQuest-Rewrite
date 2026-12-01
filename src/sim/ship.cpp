@@ -11,6 +11,9 @@
 #include "sim/creature.h"
 #include "sim/world_spawn.h"
 #include "gen/ship_realm.h"
+#include "gen/space_bodies.h"
+#include "sim/ship.h"
+#include "sim/content.h"
 #include "gen/generator.h"
 #include "core/registry.h"
 #include "world/world.h"
@@ -20,7 +23,11 @@
 #include "common/fs.h"
 #include "common/noise.h"
 
+#include <cctype>
+
 namespace dq {
+
+void openScreen(Level& lv, const Player& p, const std::string& kind, const json& opts);   // sim/gameplay.h (EventBus screenOpen)
 
 namespace {
 
@@ -74,6 +81,18 @@ int shipLevel(Level& lv) { return shipRec(lv).value("level", 0); }   // repairs 
 // a repair's burnt-out panel aboard this world's ship (band-local; none: far off, never matched)
 ivec3 spotOf(Level& lv, const Repair& r) { const auto& F = layout(lv).faults; auto it = F.find(r.key); return it == F.end() ? ivec3(0, -1000, 0) : it->second; }
 const Repair* nextRepair(Level& lv) { const auto& R = repairs(); const int l = shipLevel(lv); return l < (int)R.size() ? &R[l] : nullptr; }
+
+// where the ship is: in orbit over the home world ("home") or one of the others; under way between them
+std::string orbitKey(Level& lv) { return shipRec(lv).value("orbit", std::string("home")); }
+int orbitRealm(Level& lv) { const BodyCard* b = bodyCard(orbitKey(lv)); return b ? b->realm : REALM_MAIN; }
+std::string placeName(const std::string& key) { const BodyCard* b = bodyCard(key); return b ? b->name : std::string("the home world"); }
+bool underWay(Level& lv) { return shipRec(lv).contains("travel"); }
+// a world's landing site: its ground at (0, 0) (the home world: its own start)
+vec3 landingSite(Level& lv, int realm) {
+  World& w = lv.world(realm);
+  const DimGenerator* g = w.gen ? w.gen->forDim(DIM_OVERWORLD) : nullptr;
+  return vec3(0.5f, (float)(dimBase(DIM_OVERWORLD) + (g ? g->spawnHeight(0, 0) : 160) + 1), 0.5f);
+}
 
 // ---- the debris sites: where the ship's lost parts came down, round where you first beamed down ----
 // shipRec "sites": [{n, x, z, placed, found}]; made once the world's start is known, each built when its land is loaded
@@ -204,6 +223,13 @@ void writeStatus(Level& lv) {
     if (lvl >= 1) l1 = "POWER: FULL";
     if (const Repair* r = nextRepair(lv)) { l2 = "NEXT: " + r->name; l3 = "REPAIRS: " + std::to_string(lvl) + "/" + std::to_string(repairs().size()); }
     else { l2 = "ALL SYSTEMS"; l3 = "READY"; }
+    const std::string fuelLine = "FUEL: " + std::to_string(shipFuel(lv)) + "/" + std::to_string(SHIP_FUEL_MAX);
+    if (lvl >= 6) l3 = fuelLine;
+    if (lvl >= 7) {   // (the next repair, the fuel, and where the ship is)
+      std::string o = underWay(lv) ? "UNDER WAY" : "ORBIT: " + (bodyCard(orbitKey(lv)) ? bodyCard(orbitKey(lv))->shortName : std::string("HOME"));
+      for (char& ch : o) ch = (char)std::toupper((unsigned char)ch);
+      l1 = l2; l2 = fuelLine; l3 = o.substr(0, 16);
+    }
     if (l2.size() > 16) l2 = l2.substr(0, 16);
   }
   const ivec3 st = layout(lv).status;
@@ -289,13 +315,14 @@ void arrive(Level& lv, Player& p, int realm, vec3 at, float yaw) {
 }
 
 void beamUp(Level& lv, Player& p) {
-  p.data["ship"]["down"] = {{"x", p.pos.x}, {"y", p.pos.y}, {"z", p.pos.z}};
+  const json spot = {{"x", p.pos.x}, {"y", p.pos.y}, {"z", p.pos.z}};
+  if (p.realm == REALM_MAIN) p.data["ship"]["down"] = spot; else p.data["ship"]["downs"][std::to_string(p.realm)] = spot;   // (where you last beamed up from, each world its own)
   // beamed up from a beam pad: it's a place the teleporter can set you down from now on
-  { World& w = lv.world(REALM_MAIN); const ivec3 f(ifloor(p.pos.x), ifloor(p.pos.y - 0.2f), ifloor(p.pos.z));
+  { World& w = lv.world(p.realm); const ivec3 f(ifloor(p.pos.x), ifloor(p.pos.y - 0.2f), ifloor(p.pos.z));
     if (reg().block(w.getBlock(f.x, f.y, f.z)).has("beamPad")) {
       json& pads = shipRec(lv)["pads"]; if (!pads.is_array()) pads = json::array();
-      bool known = false; for (const json& q : pads) known |= q.value("x", 0) == f.x && q.value("y", 0) == f.y && q.value("z", 0) == f.z;
-      if (!known) { pads.push_back({{"x", f.x}, {"y", f.y}, {"z", f.z}}); lv.fx->message(p.id, "The teleporter has this beam pad's place now"); }
+      bool known = false; for (const json& q : pads) known |= q.value("x", 0) == f.x && q.value("y", 0) == f.y && q.value("z", 0) == f.z && q.value("r", 0) == p.realm;
+      if (!known) { pads.push_back({{"x", f.x}, {"y", f.y}, {"z", f.z}, {"r", p.realm}}); lv.fx->message(p.id, "The teleporter has this beam pad's place now"); }
     } }
   loadShip(lv);
   p.data["ship"]["arriving"] = true;   // (held where the pad is till the ship is in: sim/ship tick)
@@ -307,14 +334,16 @@ void beamUp(Level& lv, Player& p) {
 struct BeamTarget { std::string name; bool spawn = false; vec3 at{0}; };
 std::vector<BeamTarget> beamTargets(Level& lv, Player& p) {
   std::vector<BeamTarget> T;
-  T.push_back({"the landing site", true, vec3(0)});
+  const int realm = orbitRealm(lv);
+  T.push_back({"the landing site on " + placeName(orbitKey(lv)), realm == REALM_MAIN, realm == REALM_MAIN ? vec3(0) : landingSite(lv, realm)});
   if (shipLevel(lv) < 2) return T;
-  const json d = p.data.contains("ship") ? p.data["ship"].value("down", json()) : json();
+  const json d = !p.data.contains("ship") ? json() : realm == REALM_MAIN ? p.data["ship"].value("down", json())
+               : p.data["ship"].contains("downs") ? p.data["ship"]["downs"].value(std::to_string(realm), json()) : json();
   if (d.is_object()) T.push_back({"where you last beamed up from", false, vec3(d.value("x", 0.f), d.value("y", 0.f), d.value("z", 0.f))});
   if (shipRec(lv).contains("pads") && shipRec(lv)["pads"].is_array())
-    for (const json& q : shipRec(lv)["pads"]) T.push_back({"the beam pad at " + std::to_string(q.value("x", 0)) + ", " + std::to_string(q.value("z", 0)), false,
-                                                          vec3(q.value("x", 0) + 0.5f, (float)q.value("y", 0) + 1.f, q.value("z", 0) + 0.5f)});
-  for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e.get() != &p && e->realm == REALM_MAIN)
+    for (const json& q : shipRec(lv)["pads"]) if (q.value("r", 0) == realm)
+      T.push_back({"the beam pad at " + std::to_string(q.value("x", 0)) + ", " + std::to_string(q.value("z", 0)), false, vec3(q.value("x", 0) + 0.5f, (float)q.value("y", 0) + 1.f, q.value("z", 0) + 0.5f)});
+  for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e.get() != &p && e->realm == realm)
     T.push_back({"beside " + static_cast<Player*>(e.get())->name, false, e->pos + vec3(0.6f, 0, 0)});
   return T;
 }
@@ -324,12 +353,13 @@ void beamDown(Level& lv, Player& p) {
   const auto T = beamTargets(lv, p);
   const BeamTarget& t = T[beamChoice(lv, p)];
   const json d = t.spawn ? json() : json{{"x", t.at.x}, {"y", t.at.y}, {"z", t.at.z}};
+  const int realm = orbitRealm(lv);
   beamFx(lv, p.realm, p.pos);
   if (d.is_object()) {
     const vec3 at(d.value("x", 0.f), d.value("y", 0.f), d.value("z", 0.f));
-    World& w = lv.world(REALM_MAIN);
+    World& w = lv.world(realm);
     for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) w.requestChunk(dimOfY(std::clamp(ifloor(at.y), 0, WORLD_H - 1)), (ifloor(at.x) >> 4) + dx, (ifloor(at.z) >> 4) + dz, 1000);
-    arrive(lv, p, REALM_MAIN, at, p.yaw);
+    arrive(lv, p, realm, at, p.yaw);
   } else {
     placeAtSpawn(lv, p, false);   // (the first time: the world's own start)
     beamFx(lv, REALM_MAIN, p.pos);
@@ -340,6 +370,26 @@ void beamDown(Level& lv, Player& p) {
 struct ShipSystem : LevelSystem {
   const char* name() const override { return "ship"; }
   double siteT = 0, sparkT = 0;
+  // under way: the drive spools up (3 s), the ship cruises, then settles into orbit over where it was going
+  void tripTick(Level& lv, double dt) {
+    json& rec = shipRec(lv);
+    if (!rec.contains("travel") || !rec["travel"].is_object()) return;
+    json& T = rec["travel"];
+    const double t = T.value("t", 0.0) + dt, cruise = T.value("cruise", 20.0);
+    T["t"] = t;
+    const std::string to = T.value("to", std::string("home"));
+    auto tellAboard = [&](const std::string& m, const char* tone) { for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->message(e->id, m, tone); };
+    if (t >= 3 && !T.value("cruising", false)) {
+      T["cruising"] = true;
+      tellAboard("Under way to " + placeName(to) + (T.value("crawl", false) ? ", crawling on the generator" : "") + ": about " + std::to_string((int)std::lround(cruise)) + " seconds", "rare");
+      for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->sound("portal", e->pos, 30, 0.5f, 0.5f);
+    }
+    if (t >= 3 + cruise) {
+      rec["orbit"] = to; rec.erase("travel");
+      writeStatus(lv);
+      tellAboard("In orbit over " + placeName(to) + ". The teleporter can set you down there now.", "rare");
+    }
+  }
   void sites(Level& lv) {
     makeSites(lv);
     json& rec = shipRec(lv);
@@ -375,6 +425,7 @@ struct ShipSystem : LevelSystem {
     if (lv.isRemote() || !shipWorld(lv)) return;
     if ((siteT -= dt) <= 0) { siteT = 0.5; sites(lv); }
     if ((sparkT -= dt) <= 0) { sparkT = 0.7; sparks(lv); }
+    tripTick(lv, dt);
     for (auto& e : lv.entities()) {
       if (!e || e->removed || !e->isPlayer()) continue;
       Player& p = *static_cast<Player*>(e.get());
@@ -401,7 +452,7 @@ struct ShipSystem : LevelSystem {
           const std::string dir = C.value("dir", std::string("down"));
           p.data["ship"].erase("charge");
           if (dir == "down" && p.realm == REALM_SHIP) beamDown(lv, p);
-          else if (dir == "up" && p.realm == REALM_MAIN) { beamUp(lv, p); lv.fx->message(p.id, "Beamed aboard", "rare"); }
+          else if (dir == "up" && p.realm == orbitRealm(lv)) { beamUp(lv, p); lv.fx->message(p.id, "Beamed aboard", "rare"); }
         }
         continue;
       }
@@ -442,6 +493,31 @@ void startCharge(Level& lv, Player& p, const char* dir) {
 
 bool shipUse(UseCtx& u) {
   Level& lv = u.lv; Player& p = u.p;
+  // the fuel tank (repair 6): fuel cells poured in from your hand; looked at, how full it is
+  if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("fuelTank")) {
+    if (lv.isRemote()) return true;
+    if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "It isn't plumbed to anything here"); return true; }
+    int fuel = shipFuel(lv);
+    if (!p.held().empty() && p.held().id == "fuel_cell") {
+      const int room = SHIP_FUEL_MAX - fuel, n = std::min(room, p.held().n);
+      if (n <= 0) { lv.fx->message(p.id, "The tank is full (" + std::to_string(fuel) + "/" + std::to_string(SHIP_FUEL_MAX) + ")"); return true; }
+      p.held().n -= n; if (p.held().n <= 0) p.held().clear();
+      fuel += n; shipRec(lv)["fuel"] = fuel; writeStatus(lv);
+      lv.fx->sound("bucket", vec3(u.hit) + vec3(0.5f), 12, 0.6f, 0.8f);
+      lv.fx->message(p.id, "Poured in " + std::to_string(n) + " fuel cell" + (n == 1 ? "" : "s") + ": the tank holds " + std::to_string(fuel) + "/" + std::to_string(SHIP_FUEL_MAX));
+      return true;
+    }
+    lv.fx->message(p.id, "The fuel tank holds " + std::to_string(fuel) + "/" + std::to_string(SHIP_FUEL_MAX) + " cells. Use fuel cells on it to fill it.");
+    return true;
+  }
+  // the nav table (repair 7): the star charts
+  if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("navTable")) {
+    if (lv.isRemote()) return true;
+    if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "It shows no ship to steer"); return true; }
+    if (shipLevel(lv) < 7) { lv.fx->message(p.id, "The star charts are wiped: mend the navigation core"); return true; }
+    openScreen(lv, p, "nav", json::object());
+    return true;
+  }
   // a burnt-out panel: a repair fitted
   if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("shipFault")) {
     if (lv.isRemote()) return true;
@@ -472,6 +548,7 @@ bool shipUse(UseCtx& u) {
       return true;
     }
     if (glm::distance(p.pos, vec3(u.hit) + vec3(0.5f, 0.5f, 0.5f)) > 2.5f) { lv.fx->message(p.id, "Stand on the pad to beam down"); return true; }
+    if (underWay(lv)) { lv.fx->message(p.id, "The teleporter is off while the ship is under way"); return true; }
     if (!p.carrying.is_null() && shipLevel(lv) < 4) { lv.fx->message(p.id, "The teleporter can't take what you're carrying: the cargo beam is out (repair 4)"); return true; }
     { const auto T = beamTargets(lv, p); lv.fx->message(p.id, "Beaming down to " + T[beamChoice(lv, p)].name); }
     startCharge(lv, p, "down");
@@ -483,7 +560,8 @@ bool shipUse(UseCtx& u) {
     if (lv.isRemote()) return true;
     if (!shipWorld(lv) && !p.data.contains("ship")) { lv.fx->message(p.id, "It's silent: no ship answers"); return true; }
     if (p.realm == REALM_SHIP) { lv.fx->message(p.id, "You're aboard already"); return true; }
-    if (p.realm != REALM_MAIN) { lv.fx->message(p.id, "No signal reaches the ship from here"); return true; }
+    if (underWay(lv)) { lv.fx->message(p.id, "No answer: the ship is under way"); return true; }
+    if (p.realm != orbitRealm(lv)) { lv.fx->message(p.id, bodyOfRealm(p.realm) || p.realm == REALM_MAIN ? "No signal: your ship is over " + placeName(orbitKey(lv)) : "No signal reaches the ship from here"); return true; }
     if (!p.creative()) {
       // the beam reaches only open sky, not the depths; it won't lock with something hostile close by
       const int land = landOf(dimOfY(ifloor(p.pos.y)));
@@ -498,6 +576,67 @@ bool shipUse(UseCtx& u) {
     startCharge(lv, p, "up");
     return true;
   }
+  return false;
+}
+
+// ---- what the nav table's screen reads, and the trip it starts ----
+std::string shipOrbitKey(Level& lv) { return orbitKey(lv); }
+std::string shipOrbitName(Level& lv) { return placeName(orbitKey(lv)); }
+int shipOrbitRealm(Level& lv) { return orbitRealm(lv); }
+int shipFuel(Level& lv) { return shipRec(lv).value("fuel", 0); }
+bool shipInTransit(Level& lv) { return underWay(lv); }
+float shipTransitLeft(Level& lv) {
+  if (!underWay(lv)) return 0;
+  const json& T = shipRec(lv)["travel"];
+  return (float)std::max(0.0, 3 + T.value("cruise", 20.0) - T.value("t", 0.0));
+}
+std::vector<NavDest> navDestinations(Level& lv) {
+  std::vector<NavDest> out;
+  const std::string here = orbitKey(lv);
+  const BodyCard* from = bodyCard(here);
+  const int fuel = shipFuel(lv);
+  // someone still down on a world: the ship won't leave them
+  std::string below;
+  for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm != REALM_SHIP && !static_cast<Player*>(e.get())->dead) { below = static_cast<Player*>(e.get())->name; break; }
+  auto add = [&](const std::string& key) {
+    NavDest d; d.key = key;
+    const BodyCard* b = bodyCard(key);
+    if (b) { d.name = b->name; d.kind = b->kind; d.notes = b->notes; d.tier = b->tier; d.gravity = b->gravity; d.air = b->air; d.tempDay = b->tempDay; d.tempNight = b->tempNight; d.rad = b->rad; }
+    else { d.name = "the home world"; d.kind = "your own world"; d.notes = "Where the landing site is."; }
+    d.here = key == here;
+    // the cost: home is the hub (from a world back home, then out to the next)
+    d.cost = (from ? from->tripBack : 0) + (b ? b->tripOut : 0);
+    d.costBack = b ? b->tripBack : 0;
+    d.seconds = (from ? from->tripSeconds : 0.f) + (b ? b->tripSeconds : 0.f);
+    if (d.here) { d.why = "The ship is here"; out.push_back(d); return; }
+    if (underWay(lv)) d.why = "Under way already";
+    else if (shipLevel(lv) < 7) d.why = "The drive, the tank and the navigation core must all be mended";
+    else if (!below.empty()) d.why = below + " is still down on the world below";
+    else if (fuel < d.cost) {
+      if (key == "home") { d.can = true; d.crawl = true; d.why = "Not enough fuel: the ship will crawl home on its generator, slowly"; d.seconds *= 10; }
+      else d.why = "Not enough fuel: " + std::to_string(d.cost) + " cells needed, the tank holds " + std::to_string(fuel);
+    } else {
+      d.can = true;
+      if (key != "home" && fuel - d.cost < d.costBack) d.why = "One way: you'll need fuel there to come back";
+    }
+    out.push_back(d);
+  };
+  add("home");
+  for (const BodyCard& b : bodyCards()) add(b.key);
+  return out;
+}
+bool shipTravel(Level& lv, Player& p, const std::string& to) {
+  for (const NavDest& d : navDestinations(lv)) if (d.key == to) {
+    if (!d.can) { lv.fx->message(p.id, d.why.empty() ? "The ship can't go there" : d.why); return false; }
+    json& rec = shipRec(lv);
+    if (!d.crawl) rec["fuel"] = shipFuel(lv) - d.cost;
+    rec["travel"] = {{"to", to}, {"t", 0.0}, {"cruise", d.seconds}, {"crawl", d.crawl}};
+    writeStatus(lv);
+    lv.fx->message(p.id, "The drive spools up: course for " + d.name, "rare");
+    for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->sound("portal", e->pos, 30, 0.4f, 0.3f);
+    return true;
+  }
+  lv.fx->message(p.id, "No such place on the charts");
   return false;
 }
 

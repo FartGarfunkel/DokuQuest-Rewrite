@@ -17,6 +17,7 @@
 //            container:[x,y,z],slot,item,n | blockEntity:[x,y,z],has:text | typing (the text box being edited holds it; null: none) | tooltipNear (true: a tooltip beside the pad's highlight; false: none) | nav (the highlight is on an item with this text in its label)} navlog{tag} setting{key,value} lookAt{entity,job?,dist?: aim at (and stand dist south of) the nearest creature of a type} report{near?,ents?: a type, to list where each stands} shot{path} save leave open{world} quit
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
+#include "sim/ship.h"
 #include "sim/suit.h"
 #include "sim/physics.h"
 #include "gen/ship_realm.h"
@@ -427,6 +428,11 @@ void runStep(App& a, const json& st) {
     const RayHit h = raycastBlocks(w, glm::dvec3(p->pos) + glm::dvec3(0, p->eye, 0), d, 6.f);
     DQ_LOG("test: aimShip %s %s at %d %d %d from %.1f %.1f %.1f: the look hits %d %d %d (%s)", what.c_str(), st.value("key", std::string()).c_str(), t.x, t.y, t.z,
            p->pos.x, p->pos.y, p->pos.z, h.block.x, h.block.y, h.block.z, h.hit ? R.block(h.id).key.c_str() : "nothing");
+  } else if (op == "shipState" && s) {   // shipState{level, fuel, power}: the ship's record set straight (sim/ship.cpp)
+    json& r = s->level->info.data["ship"]; if (!r.is_object()) r = json::object();
+    for (const char* k : {"level", "fuel", "power", "orbit"}) if (st.contains(k)) r[k] = st[k];
+  } else if (op == "travel" && s && p) {   // travel{to}: set off as the nav table would
+    shipTravel(*s->level, *p, st.value("to", std::string("home")));
   } else if (op == "rule" && s) {   // rule{key, value}: set a world rule (shipStart, realSky...) on the open world
     if (!s->level->info.rules.is_object()) s->level->info.rules = json::object();
     s->level->info.rules[st.value("key", std::string())] = st.contains("value") ? st["value"] : json(true);
@@ -446,6 +452,8 @@ void runStep(App& a, const json& st) {
     if (st.contains("tankAbove") && p) result(p->suitTank > st.value("tankAbove", 0.f), "the helmet's tank over " + strFormat("%g", st.value("tankAbove", 0.f)) + " (" + strFormat("%.1f", p->suitTank) + ")");
     if (st.contains("hpBelow") && p) result(p->hp < st.value("hpBelow", 0.f), "health under " + strFormat("%g", st.value("hpBelow", 0.f)) + " (" + strFormat("%.1f", p->hp) + ")");
     if (st.contains("hpAbove") && p) result(p->hp > st.value("hpAbove", 0.f), "health over " + strFormat("%g", st.value("hpAbove", 0.f)) + " (" + strFormat("%.1f", p->hp) + ")");
+    if (st.contains("orbit") && s) result(shipOrbitKey(*s->level) == st.value("orbit", std::string()), "the ship over " + st.value("orbit", std::string()) + " (over " + shipOrbitKey(*s->level) + ")");
+    if (st.contains("fuel") && s) result(shipFuel(*s->level) == st.value("fuel", 0), "the ship's fuel " + std::to_string(st.value("fuel", 0)) + " (has " + std::to_string(shipFuel(*s->level)) + ")");
     if (st.contains("shipLevel") && s) {   // the ship's repairs done (sim/ship.cpp)
       const int lvl = s->level->info.data.contains("ship") ? s->level->info.data["ship"].value("level", 0) : 0;
       result(lvl == st.value("shipLevel", 0), "ship's repairs " + std::to_string(st.value("shipLevel", 0)) + " (has " + std::to_string(lvl) + ")");

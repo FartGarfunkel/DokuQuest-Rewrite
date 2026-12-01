@@ -97,6 +97,13 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     e.nPlanets = (int)std::min<size_t>(6, sv.planets.size());
     for (int i = 0; i < e.nPlanets; i++) { e.planet[i] = vec4(sv.planets[i].dir, sv.planets[i].size); e.planetCol[i] = vec4(sv.planets[i].col, sv.planets[i].bright); }
     e.space = true; e.spin = (float)(std::fmod(lv.info.time, (double)DAY_LEN) / DAY_LEN * TAU);
+    // what the ship is over (sim/ship.h): the home world, or the world it went to; under way, nothing near, the stars wheeling
+    const json& sr = lv.info.data.is_object() && lv.info.data.contains("ship") ? lv.info.data["ship"] : json();
+    const std::string orbit = sr.is_object() ? sr.value("orbit", std::string("home")) : std::string("home");
+    if (sr.is_object() && sr.contains("travel")) { e.globeDist = 400; e.spin *= 30; }
+    else if (orbit == "moon") e.globeKind = 1;
+    else if (orbit == "rust") e.globeKind = 2;
+    else if (orbit == "brimstone") e.globeKind = 4;
     return e;
   }
   if (const BodyCard* body = bodyOfRealm(realm)) {   // another world of the home system (gen/space_bodies.h): its own sky
