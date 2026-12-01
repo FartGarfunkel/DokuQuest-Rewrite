@@ -56,8 +56,20 @@ def main(d):
     items['ship_beacon'] = {'key': 'ship_beacon', 'name': "Ship's Beacon", 'maxStack': 1, 'icon': 'compass', 'shipBeacon': True, 'rarity': 'uncommon',
                             'desc': 'Keyed to your ship. Use it to beam back up to its teleporter pad.'}
 
+    # the hollow crystal: at the heart of a geode, a crystal with a space folded inside it (gen/decorate.cpp): the Pocket
+    # Key's, the ender chest's and the end crystal's, in place of the Skylands' crystal
+    block('hollow_crystal', 'amethyst_cluster', {'name': 'Hollow Crystal', 'drop': 'hollow_crystal', 'dropCount': [1, 1], 'light': 7, 'hollowCrystal': True})
+    items['hollow_crystal'] = {'key': 'hollow_crystal', 'name': 'Hollow Crystal', 'maxStack': 64, 'icon': 'block:hollow_crystal', 'rarity': 'rare',
+                               'desc': 'A crystal with a space folded inside it, grown at the heart of a geode. Look into it and it goes on further than it should.'}
     rj = json.loads((d / 'recipes.json').read_text())
     rj.setdefault('smelting', {})['ship_scrap'] = 'iron_nugget'   # (the scrap of the hull melts down to iron)
+    rs = rj['recipes']
+    rs[:] = [r for r in rs if not (isinstance(r, dict) and r.get('hollow'))]
+    idx = max(r.get('idx', 0) for r in rs if isinstance(r, dict)) + 1
+    for r in [{'out': 'pocket_key', 'n': 1, 'shape': ['AGA', 'AOA', ' G '], 'key': {'A': 'hollow_crystal', 'G': 'gold_ingot', 'O': 'obsidian'}, 'h': 3, 'w': 3},
+              {'out': 'ender_chest', 'n': 1, 'shape': ['OOO', 'OAO', 'OOO'], 'key': {'O': 'obsidian', 'A': 'hollow_crystal'}, 'h': 3, 'w': 3},
+              {'out': 'end_crystal', 'n': 1, 'shape': ['GGG', 'GEG', 'GAG'], 'key': {'G': 'glass', 'E': 'ender_eye', 'A': 'hollow_crystal'}, 'group': 'misc', 'h': 3, 'w': 3}]:
+        r['idx'] = idx; r['hollow'] = True; idx += 1; rs.append(r)
     (d / 'recipes.json').write_text(json.dumps(rj, separators=(',', ':'), ensure_ascii=False))
     (d / 'blocks.json').write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))
     (d / 'items.json').write_text(json.dumps(items, separators=(',', ':'), ensure_ascii=False))

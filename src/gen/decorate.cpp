@@ -331,6 +331,20 @@ void OverworldGen::decorateCaves(GenBuf& b, const OwColumn* cols, int cx, int cz
         double q = rnd(); if (q < 0.25) set(x, y, z, q < 0.08 ? B.amethyst_cluster : q < 0.16 ? B.large_amethyst_bud : B.small_amethyst_bud);
       }
     }
+    // at its heart, on the hollow's floor, one hollow crystal (the Pocket Key's: tools/port/space_ship.py): the floor cell
+    // nearest the middle (a cave through it, a cluster in the very middle: the next nearest)
+    static const BlockId HOLLOW = reg().blockId("hollow_crystal");
+    if (HOLLOW) {
+      int bx = -1, by = -1, bz = -1; double bd = 1e9;
+      for (int y = jsFloor(cy - R); y <= cy; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+        const int here = at(x, y, z), bl = at(x, y - 1, z);
+        if (!(here == 0 || here == B.small_amethyst_bud || here == B.large_amethyst_bud || here == B.amethyst_cluster)) continue;
+        if (bl != B.budding_amethyst && bl != B.amethyst_block) continue;
+        const double d = (x + 0.5 - gcx) * (x + 0.5 - gcx) + (z + 0.5 - gcz) * (z + 0.5 - gcz) + (y - cy) * (y - cy) * 0.1;
+        if (d < bd) { bd = d; bx = x; by = y; bz = z; }
+      }
+      if (bx >= 0) set(bx, by, bz, HOLLOW);
+    }
   }
 }
 
