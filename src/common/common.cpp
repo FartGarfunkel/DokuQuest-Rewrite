@@ -1,3 +1,5 @@
+#include <atomic>
+#include <new>
 #include "common/common.h"
 #include <cstdarg>
 #include <cstdio>
@@ -68,7 +70,21 @@ static void onCrashSignal(int sig) {
   std::signal(sig, SIG_DFL);
   std::raise(sig);
 }
+// an allocation that failed (std::bad_alloc, seen now and then in a worker job with plenty of memory free: a size gone
+// wrong somewhere): where it was asked for, into the log, before the error goes on its way as before (at most once in
+// ten seconds)
+static void onAllocFail() {
+  static std::atomic<double> last{-100};
+  const double now = nowSeconds();
+  if (now - last.load() > 10) {
+    last = now;
+    crashWrite("[error] an allocation failed (out of memory, or a size gone wrong). Where it was asked for:\n");
+    crashTrace();
+  }
+  throw std::bad_alloc();
+}
 void installCrashHandler() {
+  std::set_new_handler(onAllocFail);
   for (int s : {SIGSEGV, SIGABRT, SIGFPE, SIGILL
 #ifdef SIGBUS
                 , SIGBUS
