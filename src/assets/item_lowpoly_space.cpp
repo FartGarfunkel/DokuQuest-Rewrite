@@ -166,6 +166,7 @@ bool spaceItemKey(const std::string& key) { return !spaceKind(key).empty(); }
 bool buildSpaceItem(const std::string& key, const TileSet& ts, VoxelModel& out) {
   const std::string k = spaceKind(key);
   if (k.empty()) return false;
+  if (materialShapeKind(k)) return buildMaterialItem(key, k, ts, out);   // (a material: on its own picture)
   static const SpriteInfo none;
   Kit K(ts, none);
   if (k == "beacon") beacon(K);

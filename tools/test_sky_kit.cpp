@@ -34,7 +34,7 @@ int main(int argc, char** argv) {
   printf("[every body has a look]\n");
   {
     const SystemModel& H = homeSystem();
-    std::string list; bool all = H.bodies.size() >= 7;
+    std::string list; bool all = H.bodies.size() == 5;   // (home, its Moon, Rust, the giant Thane and its moon Brimstone: every one a place)
     for (const SysBody& b : H.bodies) {
       all = all && hasLook(b);
       char t[160]; snprintf(t, sizeof t, "%s%s (%s, r %.4f%s)", list.empty() ? "" : ", ", b.key.c_str(), b.look.type.c_str(), b.radius, b.look.rings ? ", rings" : "");
@@ -45,6 +45,7 @@ int main(int argc, char** argv) {
     check(th >= 0 && H.bodies[th].look.rings && H.bodies[th].look.type == "gas" && !H.bodies[H.find("moon")].look.rings, "the giant is a banded gas globe with rings; the Moon has none");
     check(br >= 0 && H.bodies[br].parent == th && H.bodies[br].locked, "Brimstone goes round the giant, one face to it");
     check(ru >= 0 && H.bodies[ru].landable && H.bodies[ru].look.hasAir() && !H.bodies[H.find("moon")].look.hasAir(), "Rust has air (a rim from space), the Moon none");
+    check(th >= 0 && H.bodies[th].landable && H.bodies[th].air == "thane", "the giant is a place too: landable, under its own stormy sky");
     const auto& SS = starSystems();
     check(SS.size() == 6, "six far stars (" + std::to_string(SS.size()) + ")");
     int worlds = 0; bool allFar = true; std::set<std::string> pals;

@@ -65,7 +65,7 @@ std::vector<std::string> statusLines(Level& lv) {
   const bool power = sh.value("power", false);
   std::vector<std::string> L;
   L.push_back(power ? "POWER  ON" : "POWER  OFF");
-  L.push_back("FUEL   " + std::to_string(shipFuel(lv)) + "/" + std::to_string(SHIP_FUEL_MAX));
+  L.push_back("FUEL   " + std::to_string(shipFuel(lv)) + "/" + std::to_string(shipFuelCap(lv)));
   if (shipInTransit(lv)) L.push_back("UNDER WAY " + std::to_string((int)std::ceil(shipTransitLeft(lv))) + "S");
   else L.push_back(upper("AT " + shortPlace(shipOrbitKey(lv))));
   const std::string f = shipFaultKind(lv);
@@ -77,7 +77,7 @@ std::vector<std::string> statusLines(Level& lv) {
 struct Bar { std::string label; float v; };
 std::vector<Bar> powerBars(Level& lv) {
   const json& sh = lv.info.data.value("ship", json::object());
-  return {{"PWR", sh.value("power", false) ? 1.f : 0.f}, {"FUEL", std::clamp(shipFuel(lv) / (float)SHIP_FUEL_MAX, 0.f, 1.f)},
+  return {{"PWR", sh.value("power", false) ? 1.f : 0.f}, {"FUEL", std::clamp(shipFuel(lv) / (float)shipFuelCap(lv), 0.f, 1.f)},
           {"KEEL", std::clamp(shipKeel(lv) / (float)std::max(1, shipKeelMax()), 0.f, 1.f)}, {"REP", std::clamp(sh.value("level", 0) / 8.f, 0.f, 1.f)}};
 }
 

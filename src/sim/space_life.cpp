@@ -1,6 +1,6 @@
 // sim/space_life.cpp — the other worlds' creatures (data/space/bodies.json "life"; their kinds: tools/port/space_creatures.py):
 // round each player on another world, now and then a few of that world's creatures turn up out of sight (20 to 44 blocks
-// off): on the open surface or down in its caves, some only by day or only by night, at most ten round a player. Ones
+// off): on the open surface, down in its caves or (fliers) in the air over it, some only by day or only by night, at most ten round a player. Ones
 // that end up far from everyone (past 96 blocks) are taken away again. The home world's creatures never come here.
 #include "sim/ship.h"
 #include "sim/level.h"
@@ -12,6 +12,7 @@
 #include "world/dims.h"
 #include "world/land.h"
 #include "common/noise.h"
+#include "sim/weather.h"
 
 namespace dq {
 
@@ -97,6 +98,9 @@ struct SpaceLife : LevelSystem {
             const bool room = !R.tSolid[w.getBlock(x, y, z)] && !R.tSolid[w.getBlock(x, y + 1, z)] && !R.tLiquid[w.getBlock(x, y, z)] && !landInside(w.getDens(x, y, z));
             if (floor && room && (w.getLight(x, y, z) >> 4) < 4) at = y;
           }
+        } else if (L->value("where", std::string()) == "air") {   // a flier: in the open air some way over the land (a giant's: over its islands and its deck)
+          const int y = top + 6 + (int)(rnd() * 18);
+          if (y < base + 250 && w.getBlock(x, y, z) == AIR && w.getBlock(x, y + 1, z) == AIR && w.getBlock(x, y + 2, z) == AIR) at = y;
         } else if (!R.tLiquid[w.getBlock(x, top + 1, z)] && !R.tLiquid[w.getBlock(x, top, z)]) at = top + 1;
         if (at < 0) continue;
         const json g = L->value("group", json::array({1, 1}));
@@ -138,7 +142,47 @@ struct SpaceLife : LevelSystem {
     if (at.x > lo.x - 2 && at.x < hi.x + 2 && at.y > lo.y - 2 && at.y < hi.y + 2 && at.z > lo.z - 2 && at.z < hi.z + 2) return;   // (not in the hull's zone)
     spawnCreature(lv, REALM_SHIP, "drift_jelly", at);
   }
-  void tick(Level& lv, double dt) override { update(lv, dt); if (!lv.isRemote()) jellies(lv, dt); }
+  // a giant's lightning storms (gen/space_bodies.h storm kind 3): out in one, now and then a bolt comes down near you,
+  // nearer and oftener the harder it blows; struck (within 2.5 blocks) it burns. The flash and the bolt are the home
+  // weather's (render/env_layers.cpp draws its bolts wherever they are; render/sky.cpp lights the giant's sky)
+  double boltT = 3;
+  void lightning(Level& lv, double dt) {
+    if ((boltT -= dt) > 0) return;
+    boltT = 1;
+    WeatherSystem* W = weatherOf(lv);
+    if (!W) return;
+    for (const BodyCard& b : bodyCards()) {
+      if (bodyStormKind(b) != 3) continue;
+      int kind = 0; const float storm = bodyStorm(b, lv.info.seed, lv.info.day, lv.info.time, kind);
+      if (storm < 0.25f) continue;
+      World& w = lv.world(b.realm);
+      for (auto& e : lv.entities()) {
+        if (!e || e->removed || !e->isPlayer() || e->realm != b.realm) continue;
+        Player& p = *static_cast<Player*>(e.get());
+        if (p.dead) continue;
+        Mulberry32 rnd(hash32((i32)lv.info.seed, (i32)(lv.info.time * 7), (i32)p.id, 0xB017));
+        if (rnd() > 0.18 * storm) continue;   // (about one a ten seconds in a full storm)
+        const float a = (float)(rnd() * TAU), r = 6 + (float)(rnd() * 40);
+        const int x = ifloor(p.pos.x + std::cos(a) * r), z = ifloor(p.pos.z + std::sin(a) * r);
+        int y = dimBase(DIM_OVERWORLD) + 250;
+        while (y > dimBase(DIM_OVERWORLD) + 2 && w.getBlock(x, y, z) == AIR && !landInside(w.getDens(x, y, z))) y--;
+        const vec3 at(x + 0.5f, (float)y + 1, z + 0.5f);
+        W->flashT = 0.35f;
+        W->bolts.push_back({at, (u32)(rnd() * 1e6), 0.45f});
+        for (auto& o : lv.entities()) {
+          if (!o || o->removed || o->realm != b.realm) continue;
+          const float d = std::hypot(o->pos.x - at.x, o->pos.z - at.z);
+          if (o->isPlayer()) {
+            lv.fx->sound(d < 40 ? "thunder" : "thunder_far", o->pos, 1e4f, 1, 1);
+            if (d < 24) lv.fx->shake(o->id, 0.8f * (1 - d / 24));
+            Player* q = static_cast<Player*>(o.get());
+            if (!q->creative() && !q->dead && d < 2.5f && std::abs(o->pos.y - at.y) < 4) { q->hp -= 5; q->hurtTime = 0.5f; q->data["burn"] = 4; }
+          } else if (o->type != "item" && d < 3 && std::abs(o->pos.y - at.y) < 4) { o->hp -= 5; o->hurtTime = 0.5f; }
+        }
+      }
+    }
+  }
+  void tick(Level& lv, double dt) override { update(lv, dt); if (!lv.isRemote()) { jellies(lv, dt); lightning(lv, dt); } }
 };
 
 }  // namespace

@@ -171,11 +171,18 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
         static float open = 1;   // (eased: under a roof the storm's haze gives way)
         if (World* w = lv.worldIfOpen(realm)) { const float want = std::clamp(((w->getLight(ifloor(g_cam.x), ifloor(g_cam.y), ifloor(g_cam.z)) >> 4) - 3) / 9.f, 0.f, 1.f); open += (want - open) * 0.05f; }
         storm *= open;
-        const vec3 sc = sk == 2 ? mixc(vec3(0.12f, 0.13f, 0.16f), vec3(0.86f, 0.88f, 0.92f), dayF) : mixc(vec3(body->night) * 2.f, vec3(body->haze) * 0.8f, dayF);
+        const vec3 sc = sk == 2 ? mixc(vec3(0.12f, 0.13f, 0.16f), vec3(0.86f, 0.88f, 0.92f), dayF)
+                      : sk == 3 ? mixc(vec3(0.05f, 0.04f, 0.07f), vec3(0.46f, 0.38f, 0.4f), dayF)   // (a giant's storm: banks of dark cloud)
+                      : mixc(vec3(body->night) * 2.f, vec3(body->haze) * 0.8f, dayF);
         e.fog = mixc(e.fog, sc, storm); e.horizon = mixc(e.horizon, sc, storm); e.zenith = mixc(e.zenith, sc, storm * 0.8f); e.skyLow = mixc(e.skyLow, sc, storm * 0.9f);
         e.fogStart = e.fogStart + (0.04f - e.fogStart) * storm; e.stars *= 1 - storm; e.mist = std::max(e.mist, storm * 0.9f);
         e.bodyVis *= 1 - storm;
         if (storm > 0.6f) e.showSun = false;
+      }
+      if (WeatherSystem* W = weatherOf(lv); W && W->flashT > 0 && bodyStormKind(*body) == 3) {   // (its lightning lights the clouds)
+        const float k = std::min(1.f, W->flashT / 0.2f);
+        e.day = std::max(e.day, 0.95f * k + e.day * (1 - k));
+        e.zenith = mixc(e.zenith, vec3(0.85f, 0.8f, 1.f), k * 0.55f); e.horizon = mixc(e.horizon, vec3(0.9f, 0.88f, 1.f), k * 0.55f); e.fog = mixc(e.fog, vec3(0.8f, 0.78f, 0.95f), k * 0.4f);
       }
     } else {   // no air: the system's dark space colours and the stars by day; the sun a hard disc; its neighbours crisp
       e.day = 0.06f + 0.94f * dayF;

@@ -397,6 +397,7 @@ void birdSpecies(std::vector<Species>& out) {
   out.push_back(on("bee", "firefly", 1010, shapeInsect));
   out.push_back(on("bat", "bat", 1060, shapeBat, 1.3f));
   out.push_back(on("bat", "silk_moth", 910, shapeBat, 1.3f));
+  out.push_back(on("bat", "dune_skimmer", 1060, shapeBat, 1.3f));   // (Rust's glider: tools/port/starting_system.py)
 }
 
 } // namespace sm

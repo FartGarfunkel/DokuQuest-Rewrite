@@ -1,0 +1,18 @@
+{
+ "_doc": "The starting system's new creatures and items in the low-poly look (tools/port/starting_system.py), each beside the game's own of its kind: the creatures posed side by side (render/creature_sheet.h), the items as held (render/item_sheet.h). Shots to scratch/ss_*.png where the game is started from.",
+ "steps": [
+  {"wait": 60, "do": "cmd", "text": "/time set noon"},
+  {"wait": 10, "do": "creatureSheet", "path": "scratch/ss_creatures.png", "cell": [300, 300], "span": 2.2, "rows": [
+   [{"type": "frog", "yaw": 135, "look": 1}, {"type": "regolith_hopper", "yaw": 135, "look": 1}, {"type": "scorpion", "yaw": 135, "look": 1}, {"type": "rust_beetle", "yaw": 135, "look": 1}, {"type": "sulphur_crab", "yaw": 135, "look": 1}],
+   [{"type": "bat", "yaw": 135, "look": 1, "fly": true}, {"type": "dune_skimmer", "yaw": 135, "look": 1, "fly": true, "camPitch": 0.5}, {"type": "stone_mite", "yaw": 135, "look": 1}, {"type": "magma_slug", "yaw": 135, "look": 1}, {"type": "spark_wisp", "yaw": 135, "look": 1}],
+   [{"type": "hydrogen_jellyfish", "yaw": 135, "look": 1, "span": 3}, {"type": "gasbag_drifter", "yaw": 135, "look": 1, "span": 3}, {"type": "aerwhale", "yaw": 135, "look": 1, "span": 8, "fly": true}, {"type": "storm_ray", "yaw": 135, "look": 1, "span": 8, "fly": true, "camPitch": 0.5}]
+  ]},
+  {"wait": 10, "do": "itemSheet", "path": "scratch/ss_items.png", "cell": [160, 160], "rows": [
+   [{"key": "raw_iron", "look": 1, "yaw": -30, "pitch": 15}, {"key": "raw_ferrospar", "look": 1, "yaw": -30, "pitch": 15}, {"key": "iron_ingot", "look": 1, "yaw": -30, "pitch": 15}, {"key": "ferrospar_ingot", "look": 1, "yaw": -30, "pitch": 15}, {"key": "cloudgold_ingot", "look": 1, "yaw": -30, "pitch": 15}, {"key": "raw_cloudgold", "look": 1, "yaw": -30, "pitch": 15}, {"key": "raw_ignium", "look": 1, "yaw": -30, "pitch": 15}, {"key": "moon_garnet", "look": 1, "yaw": -30, "pitch": 15}],
+   [{"key": "diamond", "look": 1, "yaw": -30, "pitch": 15}, {"key": "storm_glass", "look": 1, "yaw": -30, "pitch": 15}, {"key": "rime_shard", "look": 1, "yaw": -30, "pitch": 15}, {"key": "star_lens", "look": 1, "yaw": -30, "pitch": 15}, {"key": "ignium_cell", "look": 1, "yaw": -30, "pitch": 15}, {"key": "storm_gas", "look": 1, "yaw": -30, "pitch": 15}, {"key": "coolant_cell", "look": 1, "yaw": -30, "pitch": 15}, {"key": "ember_oil", "look": 1, "yaw": -30, "pitch": 15}],
+   [{"key": "reed_fibre", "look": 1, "yaw": -30, "pitch": 15}, {"key": "dust_bulb", "look": 1, "yaw": -30, "pitch": 15}, {"key": "cloud_down", "look": 1, "yaw": -30, "pitch": 15}, {"key": "bladder_sac", "look": 1, "yaw": -30, "pitch": 15}, {"key": "ember_spores", "look": 1, "yaw": -30, "pitch": 15}, {"key": "char_root", "look": 1, "yaw": -30, "pitch": 15}, {"key": "alien_meat", "look": 1, "yaw": -30, "pitch": 15}, {"key": "cooked_alien_meat", "look": 1, "yaw": -30, "pitch": 15}],
+   [{"key": "shell_plate", "look": 1, "yaw": -30, "pitch": 15}, {"key": "oxide_dust", "look": 1, "yaw": -30, "pitch": 15}, {"key": "skimmer_membrane", "look": 1, "yaw": -30, "pitch": 15}, {"key": "ray_hide", "look": 1, "yaw": -30, "pitch": 15}, {"key": "moonsilver_ingot", "look": 1, "yaw": -30, "pitch": 15}, {"key": "heliotite_shard", "look": 1, "yaw": -30, "pitch": 15}, {"key": "fire_opal", "look": 1, "yaw": -30, "pitch": 15}, {"key": "fuel_cell", "look": 1, "yaw": -30, "pitch": 15}]
+  ]},
+  {"wait": 5, "do": "quit"}
+ ]
+}

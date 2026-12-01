@@ -305,6 +305,9 @@ void seaSpecies(std::vector<Species>& out) {
   for (const char* k : {"cubozoa", "hydrogen_jellyfish"}) out.push_back(on("squid", k, 990, shapeSquid));
   out.push_back(on("turtle", "turtle", 1020, shapeTurtle, 1.3f));   // (its barnacled look)
   out.push_back(on("aerwhale", "aerwhale", 1100, shapeAerwhale));   // (its barnacled look)
+  // Thane's (tools/port/starting_system.py): the storm ray, wide and flat on the whale's plan; the gasbag drifter on the jellyfish's
+  out.push_back(on("aerwhale", "storm_ray", 1100, shapeAerwhale));
+  out.push_back(on("squid", "gasbag_drifter", 990, shapeSquid));
 }
 
 } // namespace dq::lpc::sm

@@ -179,7 +179,7 @@ void shapeTrappings(Build& B) {
     if (tx.find("iron") != std::string::npos) harpoon(*T, P, F);
     else if (tx.find("moss") != std::string::npos) drape(*T, P, F, 0.7f, 4);
     else if (tx.find("prismarine") != std::string::npos || tx.find("calcite") != std::string::npos) barnacles(*T, P, F);
-    else if (tx.find("ice") != std::string::npos || tx.find("amethyst") != std::string::npos) crystals(*T, P, F);
+    else if (tx.find("ice") != std::string::npos || tx.find("amethyst") != std::string::npos || rp.name.rfind("v_crystal", 0) == 0) crystals(*T, P, F);
     else if (tx.find("fern") != std::string::npos) fern(*T, P, F);
     else if (tx.find("cobweb") != std::string::npos) cobweb(*T, P, F);
     else if (tx.find("lily") != std::string::npos) lilyPad(*T, P, F);

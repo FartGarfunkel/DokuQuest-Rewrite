@@ -7,7 +7,13 @@
 //   craters ("craterIce", the deepest share of the bowl);
 //   caves (3D noise over a threshold, from y "from" up to "under" blocks below the surface; lava in them under "lava");
 //   ores in veins ("per": veins a chunk, "size": blocks a vein, "from"/"to": band-local y, in rock only; "craterFloor":
-//   on the floors of craters instead).
+//   on the floors of craters instead);
+//   a giant's sky world ("deck": a rolling deck of cloud from the floor up to its level; "islands": skyrock islands
+//   floating over it, a few to a cell, each domed on top and tapering to a point beneath, its layers from "surface" and
+//   "rock"), the one over the landing ground always there;
+//   its plants ("flora": [{block, on, per, below, cluster}]: on the surface's top, set into the ground's top, in caves on
+//   their floors, on crater floors, or hanging under an island; per: plants a chunk; below: only where the land is lower;
+//   cluster: a few together).
 // Every world the same for the same seed. No trees, no water (but a sea of what the card says).
 #include "gen/space_bodies.h"
 #include "gen/dimgens.h"
@@ -28,7 +34,8 @@ BodyCard cardFromJson(const std::string& k, const json& b) {
   auto v3 = [](const json& a, vec3 d) { return a.is_array() && a.size() >= 3 ? vec3(a[0].get<float>(), a[1].get<float>(), a[2].get<float>()) : d; };
   if (b.contains("sky")) { const json& s = b["sky"]; c.skyKind = s.value("kind", "space"); c.globe = s.value("globe", ""); c.globeSize = s.value("globeSize", 12.f);
     c.haze = v3(s.value("haze", json()), vec3(0)); c.night = v3(s.value("night", json()), vec3(0)); c.dust = v3(s.value("dust", json()), vec3(0.5f)); }
-  if (b.contains("trip")) { c.tripSeconds = b["trip"].value("seconds", 30.f); c.tripOut = b["trip"].value("out", 5); c.tripBack = b["trip"].value("back", 5); }
+  if (b.contains("trip")) { c.tripSeconds = b["trip"].value("seconds", 30.f); c.tripOut = b["trip"].value("out", 5); c.tripBack = b["trip"].value("back", 5); c.hops = b["trip"].value("hops", json::object()); }
+  c.reach = b.value("reach", 7); c.storms = b.value("storms", std::string());
   c.land = b.value("land", json::object());
   c.life = b.value("life", json::array());
   c.places = b.value("places", json::array());
@@ -77,6 +84,15 @@ public:
     if (rock.empty()) rock.push_back({B("stone"), 999});
     for (const json& p : L.value("patches", json::array())) patches.push_back({B(p.value("block", "stone")), p.value("scale", 200.0), p.value("min", 9.0), p.value("max", -9.0)});
     if (L.contains("craterIce")) { iceBlock = B(L["craterIce"].value("block", "packed_ice")); iceDepth = L["craterIce"].value("depth", 0.7); }
+    if (L.contains("deck")) { const json& k = L["deck"]; deck = B(k.value("block", "snow_block")); deckLevel = k.value("level", 92.0); deckAmp = k.value("amp", 5.0); deckScale = k.value("scale", 80.0); }
+    if (L.contains("islands")) { const json& k = L["islands"]; islands = true; iCell = std::max(32, k.value("cell", 72)); iChance = k.value("chance", 0.8); iRMin = k.value("rMin", 9.0); iRMax = k.value("rMax", 24.0);
+      iYMin = k.value("yMin", 108.0); iYMax = k.value("yMax", 168.0); iDepth = k.value("depth", 1.0); }
+    for (const json& f : L.value("flora", json::array())) {
+      const BlockId id = R.blockId(f.value("block", std::string()));
+      if (!id) continue;
+      const std::string on = f.value("on", std::string("surface"));
+      flora.push_back({id, on == "ground" ? 1 : on == "cave" ? 2 : on == "crater" ? 3 : on == "under" ? 4 : 0, f.value("per", 1.0), f.value("below", 999), std::max(1, f.value("cluster", 1))});
+    }
     if (L.contains("caves")) { const json& c = L["caves"]; caves = true; vScale = c.value("scale", 32.0); vThr = c.value("threshold", 0.65); vFrom = c.value("from", 6); vUnder = c.value("under", 10); vLava = c.value("lava", -1); }
     for (const json& o : L.value("ores", json::array())) ores.push_back({B(o.value("block", "iron_ore")), o.value("from", 0), o.value("to", 255), o.value("per", 1.0), o.value("size", 4), o.value("craterFloor", false)});
     bedrock = B("bedrock"); lava = B("lava");
@@ -85,6 +101,7 @@ public:
 
   // the land's height here, and how far into a crater's bowl (0 rim .. 1 the middle; -1 not in one)
   double height(int x, int z, double* inCrater = nullptr) const {
+    if (skyWorld()) { if (inCrater) *inCrater = -1; return std::max(isleTop(x, z), deck ? deckAt(x, z) : 0); }   // (a giant: the island's top, else the deck's)
     double h = base + amp * n1.fbm2(x / scale, z / scale, 4);
     if (dAmp > 0) h += dAmp * n2.noise2(x / dScale, z / dScale);
     if (canyon) {
@@ -109,7 +126,83 @@ public:
   }
   bool capAt(int z) const { return caps && std::abs(z) >= capFrom; }
 
+  // ---- a giant's sky world: the cloud deck and the islands over it ----
+  struct Isle { double ox, oz, r, top; };
+  // the islands whose reach covers (x, z): every one within a cell of it (each cell rolls its own; the landing ground's
+  // cell always has one, over the landing ground)
+  void islesNear(int x, int z, std::vector<Isle>& out) const {
+    out.clear();
+    if (!islands) return;
+    const int gx = (int)std::floor((double)x / iCell), gz = (int)std::floor((double)z / iCell);
+    for (int cz = gz - 1; cz <= gz + 1; cz++) for (int cx = gx - 1; cx <= gx + 1; cx++) {
+      const u32 h = hash32(seed, cx, cz, 0x15E5);
+      const bool home = cx == 0 && cz == 0;
+      if (!home && (h & 1023) / 1023.0 >= iChance) continue;
+      Isle I;
+      I.r = home ? iRMax : iRMin + hashFloat(seed, cx, cz, 0x15E6) * (iRMax - iRMin);
+      const double m = std::min(I.r + 4, iCell * 0.5);
+      I.ox = home ? 0.0 : cx * iCell + m + ((h >> 10) & 1023) / 1023.0 * (iCell - 2 * m);
+      I.oz = home ? 0.0 : cz * iCell + m + ((h >> 20) & 1023) / 1023.0 * (iCell - 2 * m);
+      I.top = home ? (iYMin + iYMax) * 0.5 : iYMin + hashFloat(seed, cx, cz, 0x15E7) * (iYMax - iYMin);
+      out.push_back(I);
+    }
+  }
+  // an island's top and bottom over (x, z); false: it doesn't reach there
+  bool isleSpan(const Isle& I, int x, int z, int& top, int& bottom) const {
+    const double dx = x + 0.5 - I.ox, dz = z + 0.5 - I.oz;
+    const double ang = std::atan2(dz, dx);
+    const double edge = I.r * (0.82 + 0.3 * n2.noise2(std::cos(ang) * 1.6 + I.ox * 0.013, std::sin(ang) * 1.6 + I.oz * 0.013));   // (a ragged rim)
+    const double dd = std::sqrt(dx * dx + dz * dz) / std::max(1.0, edge);
+    if (dd >= 1) return false;
+    const double dome = 3.0 * (1 - dd * dd) + 2.2 * n1.noise2(x / 21.0, z / 21.0) * (1 - dd);
+    top = (int)std::floor(I.top + dome);
+    const double under = iDepth * I.r * std::pow(1 - dd, 0.75) * (0.8 + 0.4 * (0.5 + 0.5 * n3.noise2(x / 9.0, z / 9.0))) + 1.5;
+    bottom = (int)std::floor(I.top - under);
+    return top > bottom;
+  }
+  int deckAt(int x, int z) const { return (int)std::floor(deckLevel + deckAmp * n1.fbm2(x / deckScale, z / deckScale, 3)); }
+  // the highest island's top over (x, z) (its bottom too), else -1
+  int isleTop(int x, int z, int* bottom = nullptr) const {
+    std::vector<Isle> I; islesNear(x, z, I);
+    int best = -1, bb = -1;
+    for (const Isle& s : I) { int t, b; if (isleSpan(s, x, z, t, b) && t > best) { best = t; bb = b; } }
+    if (bottom) *bottom = bb;
+    return best;
+  }
+  bool skyWorld() const { return deck || islands; }
+  void generateSky(Chunk& c) {
+    const int bx = c.cx * 16, bz = c.cz * 16;
+    int H[16][16]; double into[16][16];
+    std::vector<Isle> near;
+    islesNear(bx + 8, bz + 8, near);   // (a chunk is far smaller than a cell: the islands near its middle reach all of it)
+    for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) {
+      const int x = bx + lx, z = bz + lz;
+      into[lz][lx] = -1;
+      int h = 0;
+      if (deck) {
+        h = deckAt(x, z);
+        for (int y = 0; y <= h; y++) c.set(lx, y, lz, y <= 1 || (y == 2 && hash32(seed, x, z, 3) % 2) ? bedrock : deck);
+      }
+      for (const Isle& s : near) {
+        int top, bottom;
+        if (!isleSpan(s, x, z, top, bottom)) continue;
+        for (int y = std::max(bottom, 3); y <= top && y < 255; y++) {
+          int dd = top - y; BlockId b = 0;
+          for (const Layer& l : surface) { if (dd < l.depth) { b = l.id; break; } dd -= l.depth; }
+          if (!b) { for (const Layer& l : rock) { if (dd < l.depth) { b = l.id; break; } dd -= l.depth; } if (!b) b = rock.back().id; }
+          c.set(lx, y, lz, b);
+        }
+        h = std::max(h, top);
+      }
+      H[lz][lx] = h;
+    }
+    veins(c, H, into);
+    plants(c, H, into);
+    places(c);
+  }
+
   void generate(Chunk& c) override {
+    if (skyWorld()) { generateSky(c); return; }
     const int bx = c.cx * 16, bz = c.cz * 16;
     int H[16][16]; double into[16][16];
     for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) H[lz][lx] = (int)std::floor(height(bx + lx, bz + lz, &into[lz][lx]));
@@ -141,7 +234,12 @@ public:
         if (v > vThr) c.set(lx, y, lz, y < vLava ? lava : AIR);
       }
     }
-    // ores, in veins (deterministic per chunk)
+    veins(c, H, into);
+    plants(c, H, into);
+    places(c);
+  }
+  // ores, in veins (deterministic per chunk)
+  void veins(Chunk& c, const int H[16][16], const double into[16][16]) const {
     Mulberry32 rnd((u32)hash32(seed, c.cx, c.cz, 5501));
     for (size_t oi = 0; oi < ores.size(); oi++) {
       const Ore& o = ores[oi];
@@ -163,7 +261,39 @@ public:
         }
       }
     }
-    places(c);
+  }
+  // the plants (the card's "flora"), deterministic per chunk: each on what holds it up
+  void plants(Chunk& c, const int H[16][16], const double into[16][16]) const {
+    if (flora.empty()) return;
+    const Registry& R = reg();
+    Mulberry32 rnd((u32)hash32(seed, c.cx, c.cz, 7703));
+    auto solid = [&](int lx, int y, int lz) { const BlockId b = c.get(lx, y, lz); return b && R.tSolid[b] && !R.tLiquid[b] && b != deck; };
+    auto open = [&](int lx, int y, int lz) { return y > 2 && y < 254 && c.get(lx, y, lz) == AIR; };
+    auto topOf = [&](int lx, int lz) { for (int y = 253; y > 2; y--) if (c.get(lx, y, lz) != AIR) return y; return -1; };
+    for (const Flora& f : flora) {
+      int n = (int)f.per; if (rnd() < f.per - n) n++;
+      for (int k = 0; k < n; k++) {
+        const int cx = (int)(rnd() * 16), cz = (int)(rnd() * 16);
+        for (int m = 0; m < f.cluster; m++) {
+          const int lx = m == 0 ? cx : std::clamp(cx + (int)(rnd() * 5) - 2, 0, 15), lz = m == 0 ? cz : std::clamp(cz + (int)(rnd() * 5) - 2, 0, 15);
+          if (f.on == 0 || f.on == 1 || f.on == 3) {   // the top of the land: on it, or set into it
+            if (f.on == 3 && into[lz][lx] < 0.4) continue;
+            const int y = topOf(lx, lz);
+            if (y < 0 || y > f.below || !solid(lx, y, lz)) continue;
+            if (f.on == 1) c.set(lx, y, lz, f.id);
+            else if (open(lx, y + 1, lz)) c.set(lx, y + 1, lz, f.id);
+          } else if (f.on == 2) {   // a cave's floor: up from somewhere in the rock to the first hollow
+            const int top = std::min(H[lz][lx] - 6, 250);
+            if (top < 8) continue;
+            for (int y = 4 + (int)(rnd() * (top - 4)); y < top; y++) if (open(lx, y, lz) && solid(lx, y - 1, lz)) { c.set(lx, y, lz, f.id); break; }
+          } else if (f.on == 4) {   // under an island: the first rock over the open air above the deck
+            int y = 3;
+            while (y < 250 && c.get(lx, y, lz) != AIR) y++;
+            for (; y < 250; y++) if (solid(lx, y + 1, lz)) { if (open(lx, y, lz)) c.set(lx, y, lz, f.id); break; }
+          }
+        }
+      }
+    }
   }
   // ---- the places (the card's "places"): built into this chunk where they reach it ----
   struct Put {
@@ -228,6 +358,23 @@ public:
       P.be(x0 - 2, h + 1, z0 + 4, json{{"type", "sign"}, {"lines", {"SURVEY CAMP", "", "air: thin", ""}}});
       return;
     }
+    if (kind == "probe") {   // a survey probe come down on an island: its pod on its side, a window, its aerial bent, its locker
+      if (isleTop(x0, z0) < 0) return;
+      for (int dz = -2; dz <= 2; dz++) for (int dx = -3; dx <= 3; dx++) for (int y = h + 1; y <= h + 4; y++) {
+        const bool shell = std::abs(dz) == 2 || std::abs(dx) == 3 || y == h + 1 || y == h + 4;
+        const bool corner = (std::abs(dz) == 2 && std::abs(dx) == 3) || ((y == h + 1 || y == h + 4) && (std::abs(dz) == 2 || std::abs(dx) == 3));
+        if (corner) continue;   // (its corners rounded off)
+        P.set(x0 + dx, y, z0 + dz, shell ? (y == h + 3 && dz == -2 && std::abs(dx) <= 1 ? B("glass") : (dx + y) % 3 == 0 ? B("iron_block") : B("light_gray_concrete")) : AIR);
+      }
+      P.set(x0 + 3, h + 2, z0, AIR); P.set(x0 + 3, h + 3, z0, AIR);   // its hatch, burst open
+      for (int k = 0; k < 4; k++) P.set(x0 - 2 + k / 2, h + 5 + k, z0 + 1, B("iron_bars"));   // the bent aerial
+      P.set(x0 - 1, h + 9, z0 + 1, B("lightning_rod"));
+      P.set(x0 - 2, h + 2, z0, B("chest"), 1);
+      P.be(x0 - 2, h + 2, z0, chestOf({{"storm_glass", 2}, {"raw_cloudgold", 3}, {"storm_gas", 2}, {"fuel_cell", 2}, {"bread", 3}, {"lore_survey_notes", 1}}));
+      P.set(x0 + 2, h + 2, z0 - 1, B("spruce_sign"), 4);
+      P.be(x0 + 2, h + 2, z0 - 1, json{{"type", "sign"}, {"lines", {"SURVEY PROBE", "", "air: none", "storms: always"}}});
+      return;
+    }
     if (kind == "rig") {   // an abandoned drilling rig: a platform, a derrick, its pipe down into the rock
       for (int dz = -3; dz <= 3; dz++) for (int dx = -3; dx <= 3; dx++) { P.set(x0 + dx, h + 1, z0 + dz, B("polished_blackstone")); for (int y = h + 2; y <= h + 10; y++) P.set(x0 + dx, y, z0 + dz, AIR); }
       for (int sx : {-2, 2}) for (int sz : {-2, 2}) for (int y = h + 2; y <= h + 9; y++) P.set(x0 + sx, y, z0 + sz, B("iron_bars"));
@@ -265,6 +412,12 @@ public:
 
   void sample(int wx, int wz, ColumnSample& s) const override {
     s = ColumnSample();
+    if (skyWorld()) {   // (an island floats: its mass from its bottom to its top; else the deck)
+      int bottom = -1; const int t = isleTop(wx, wz, &bottom), dk = deck ? deckAt(wx, wz) : -1;
+      if (t > dk) { s.height = (i16)t; s.floatBottom = (i16)std::max(bottom, 0); s.top = surface.empty() ? rock[0].id : surface[0].id; s.under = rock[0].id; }
+      else { s.height = (i16)dk; s.top = s.under = deck; }
+      return;
+    }
     double into = -1;
     s.height = (i16)std::floor(height(wx, wz, &into));
     const bool cap = capAt(wz);
@@ -292,6 +445,10 @@ private:
   bool caves = false; double vScale = 32, vThr = 0.65; int vFrom = 6, vUnder = 10, vLava = -1;
   std::vector<Ore> ores;
   BlockId bedrock = 0, lava = 0;
+  BlockId deck = 0; double deckLevel = 92, deckAmp = 5, deckScale = 80;
+  bool islands = false; int iCell = 72; double iChance = 0.8, iRMin = 9, iRMax = 24, iYMin = 108, iYMax = 168, iDepth = 1;
+  struct Flora { BlockId id; int on; double per; int below, cluster; };   // on: 0 surface, 1 ground, 2 cave, 3 crater, 4 under
+  std::vector<Flora> flora;
 };
 
 }  // namespace

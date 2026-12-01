@@ -1405,6 +1405,7 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
         break;
       }
       case Render::Cross: {
+        if (R.tOrganic[id] && emitOrganic(c, out.opaque, id, x, y, z)) break;   // another world's plant: a low-poly shape of its own (render/mesh_organic.h)
         static const bool stats = std::getenv("DQ_PLANT_STATS") != nullptr;
         const size_t before = out.cutout.size();
         emitCross(c, out.cutout, id, x, y, z, meta);

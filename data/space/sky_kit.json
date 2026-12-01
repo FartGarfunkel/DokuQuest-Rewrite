@@ -34,6 +34,10 @@
       "day":   {"upper": "#6a9a2a", "sky": "#c0e070", "solar": "#f8ffd0", "horizon": "#f2f8b0", "sun": "#f8ffd0", "fog": "#8aa04a", "light": "#f0ffd0"},
       "dusk":  {"upper": "#3a2a6a", "sky": "#8a7a4a", "solar": "#ffb060", "horizon": "#e8a050", "sun": "#ffa040", "fog": "#4a3a30", "light": "#d0a070"},
       "night": {"upper": "#14301a", "sky": "#08120a", "solar": "#08120a", "horizon": "#101a0c", "sun": "#000000", "fog": "#0a140a", "light": "#3a6a4a"}},
+    "thane": {"thick": 0.42,
+      "day":   {"upper": "#8a6a3a", "sky": "#d8b070", "solar": "#fff0c0", "horizon": "#f2dcb0", "sun": "#fff4d8", "fog": "#b89868", "light": "#ffeed0"},
+      "dusk":  {"upper": "#3a2a4a", "sky": "#8a5a4a", "solar": "#ffb070", "horizon": "#e8904a", "sun": "#ffc080", "fog": "#6a4a40", "light": "#f0a878"},
+      "night": {"upper": "#1a1428", "sky": "#0e0a14", "solar": "#0e0a14", "horizon": "#2a1c20", "sun": "#000000", "fog": "#1a1218", "light": "#5a4a7a"}},
     "garden": {"thick": 0.3,
       "day":   {"upper": "#3a8ae0", "sky": "#8ad8ff", "solar": "#f0fcff", "horizon": "#e0fbff", "sun": "#fffee8", "fog": "#9ac8e0", "light": "#fffff0"},
       "dusk":  {"upper": "#4a5ab0", "sky": "#b08a90", "solar": "#ffa070", "horizon": "#ffb090", "sun": "#ff6a30", "fog": "#6a5060", "light": "#f0a080"},
@@ -42,11 +46,9 @@
   "looks": {
     "home_world":   {"type": "terran",   "colours": ["#0e3a6e", "#3a6a2a", "#8a7a4a", "#1f6aa0"], "air": "#5aa0ff", "thick": 0.3, "clouds": 0.3, "caps": 0.14},
     "grey_moon":    {"type": "cratered", "colours": ["#8a8884", "#5e5c5a", "#c0beb8", "#4a4846"]},
-    "cloud_world":  {"type": "clouded",  "colours": ["#e8d8b0", "#c8a870", "#fff4dc", "#b08850"], "air": "#ffe0a0", "thick": 0.35, "clouds": 1.0},
     "rust_world":   {"type": "desert",   "colours": ["#b0583a", "#7a3420", "#d08a5a", "#5a2a1a"], "air": "#ff9a6a", "thick": 0.2, "caps": 0.14},
     "ringed_giant": {"type": "gas", "ramp": ["#0a0802", "#302410", "#6a4a18", "#a07a2a", "#d0b064", "#f4e6b0"], "colours": ["#e8d8a8", "#b8925a", "#f6ecc8", "#c0603a"], "air": "#f0d8a0", "thick": 0.16, "bandContrast": 0.7,
                      "rings": {"inner": 1.45, "outer": 2.3, "colours": ["#e8dcc0", "#b8a07c"], "alpha": 0.9}},
-    "ice_giant":    {"type": "gas", "ramp": ["#02040e", "#0a1a44", "#1a3a7a", "#3a6aa8", "#7aa8d0", "#d0e6f6"], "colours": ["#7aa8d0", "#3a6aa8", "#d0e6f6", "#1a3a7a"], "air": "#8ac8ff", "thick": 0.2, "bandContrast": 0.35},
     "sulphur_moon": {"type": "volcanic", "colours": ["#c8b04a", "#2a2018", "#e8d870", "#ff6a1a"]},
     "barren_rock":  {"type": "cratered", "colours": ["#8a8478", "#5a544c", "#b8b0a0", "#403a34"]},
     "dust_world":   {"type": "desert",   "colours": ["#b07040", "#7a4428", "#d8a070", "#4a2a1a"], "air": "#ffb080", "thick": 0.2, "caps": 0.1},
@@ -57,5 +59,5 @@
   },
   "byArchetype": {"barren": "barren_rock", "dust": "dust_world", "frost": "frost_world", "ember": "ember_world", "spore": "spore_world", "garden": "garden_world"},
   "airByArchetype": {"dust": "rust", "frost": "frost", "spore": "spore", "garden": "garden"},
-  "airByBody": {"rust": "rust"}
+  "airByBody": {"rust": "rust", "thane": "thane"}
 }
