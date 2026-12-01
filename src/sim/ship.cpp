@@ -275,6 +275,10 @@ void fitRepair(Level& lv, Player& p, ivec3 hit) {
   const int b = dimBase(DIM_OVERWORLD);
   const Repair* r = nullptr;
   for (const Repair& x : repairs()) if (spotOf(lv, x) + ivec3(0, b, 0) == hit) r = &x;
+  if (!r) {   // (a panel a step from where its design now puts it: a ship built before a design's panels moved)
+    float bd = 1.5f;
+    for (const Repair& x : repairs()) { const float d = glm::distance(vec3(spotOf(lv, x) + ivec3(0, b, 0)), vec3(hit)); if (d <= bd) { bd = d; r = &x; } }
+  }
   if (!r) { lv.fx->message(p.id, "Burnt out"); return; }
   if (!shipPower(lv)) { lv.fx->message(p.id, "Dead: there's no power. Throw the main breaker in the engine room first."); return; }
   const Repair* nx = nextRepair(lv);
