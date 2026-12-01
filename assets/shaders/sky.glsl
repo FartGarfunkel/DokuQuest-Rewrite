@@ -18,6 +18,14 @@ uniform vec4 uStorm;
 uniform int uMoonPhase;
 uniform float uHarvest;   // Halloween: a full moon is a harvest moon, 1.6x bigger and orange
 uniform float uDream;     // dreamlike light (render/dreamlight_layer.cpp): 0 off, 1, 1.6 strong
+// the home system's sky from its orbits (sim/celestial.h): the moon where it is, lit from where the sun is; eclipses; the
+// stars turning with the world; the sibling planets as bright points. uRealSky 0: the old circle, the moon opposite the sun
+uniform float uRealSky;
+uniform vec3 uMoonDir;
+uniform float uMoonSize, uEclipse, uLunarEclipse;
+uniform mat4 uStarRot;
+uniform int uNPlanets;
+uniform vec4 uPlanet[6], uPlanetCol[6];
 in vec2 vNdc;
 out vec4 fragColor;
 float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -51,7 +59,7 @@ void main() {
     c *= 1.0 - smoothstep(0.1, 1.0, d.y) * day * 0.12 * uDream * vec3(0.5, 0.25, 0.0);
   }
   if (uStars > 0.0 && d.y > 0.0) {
-    vec3 q = floor(d * 220.0);
+    vec3 q = floor((uRealSky > 0.5 ? mat3(uStarRot) * d : d) * 220.0);   // (turning with the world: the pole stands still)
     float s = step(0.9975, h(q));
     // each star its own colour and brightness (random star colours): mostly white, some blue, yellow, orange, red
     float k = h(q + vec3(17.0, 3.0, 41.0)), b = 0.55 + 0.45 * h(q + vec3(5.0, 29.0, 11.0));
@@ -100,14 +108,46 @@ void main() {
       c += bow * edge * uRainbow * 0.22 * smoothstep(-0.02, 0.06, d.y);
     }
   }
+  // the sibling planets: steady bright points (they don't twinkle), out at dusk with the first stars
+  if (uRealSky > 0.5 && uStars > 0.0 && d.y > 0.0) {
+    for (int i = 0; i < 6; i++) {
+      if (i >= uNPlanets) break;
+      vec2 pp = billboard(d, uPlanet[i].xyz, uPlanet[i].w * 0.42);
+      if (pp.x >= 0.0) {
+        float r = length(pp - vec2(7.5)) / 8.0;
+        c += uPlanetCol[i].rgb * uPlanetCol[i].a * clamp(1.4 - r * 1.3, 0.0, 1.0) * min(1.0, uStars * 1.6) * clamp(d.y * 4.0, 0.0, 1.0);
+      }
+    }
+  }
   // the sun (a bright square with a soft rim) and the moon (with its phase), added like light
   if (uShowSun > 0.5) {
+    vec3 sunAdd = vec3(0.0);
     vec2 sp = billboard(d, uSunDir, 14.0);
     if (sp.x >= 0.0) {
       float dd = max(abs(sp.x - 7.5), abs(sp.y - 7.5));
-      if (dd < 4.5) c += vec3(1.0, 0.973, 0.847) * uSunFade;
-      else if (dd < 7.5) c += vec3(1.0, 0.847, 0.416) * (200.0 - (dd - 4.5) * 60.0) / 255.0 * uSunFade;
+      if (dd < 4.5) sunAdd = vec3(1.0, 0.973, 0.847) * uSunFade;
+      else if (dd < 7.5) sunAdd = vec3(1.0, 0.847, 0.416) * (200.0 - (dd - 4.5) * 60.0) / 255.0 * uSunFade;
     }
+    if (uRealSky > 0.5) {
+      // the moon where its orbit has it, each point of its face lit or not by where the sun is (its crescent turns the
+      // way the sun lies); its dark face blots out the sun in an eclipse; in the world's shadow it goes a dull red
+      vec2 mp2 = billboard(d, uMoonDir, uMoonSize);
+      bool onMoon = mp2.x >= 2.0 && mp2.x < 14.0 && mp2.y >= 2.0 && mp2.y < 14.0;
+      if (onMoon) {
+        vec3 rr = vec3(uMoonDir.z, 0.0, -uMoonDir.x); float rl = length(rr); rr = rl > 1e-4 ? rr / rl : vec3(1.0, 0.0, 0.0);
+        vec3 uu = cross(uMoonDir, rr);
+        vec2 st = (mp2 - 7.5) / 6.0;
+        vec3 n = st.x * rr + st.y * uu - sqrt(max(0.0, 1.0 - min(1.0, dot(st, st)))) * uMoonDir;
+        vec3 mc = vec3(0.875, 0.894, 0.925) * (0.9 + h2(mp2) * 0.1);
+        ivec2 ip = ivec2(mp2);
+        if ((ip == ivec2(5, 5)) || (ip == ivec2(6, 5)) || (ip == ivec2(9, 9)) || (ip == ivec2(10, 9)) || (ip == ivec2(9, 10)) || (ip == ivec2(5, 10)) || (ip == ivec2(11, 4))) mc = vec3(0.682, 0.714, 0.769);
+        mc = mix(mc, mc * vec3(1.0, 0.55, 0.22) * 1.12, uHarvest);
+        mc = mix(mc, mc * vec3(0.55, 0.2, 0.12), uLunarEclipse);
+        bool lit = dot(n, uSunDir) > 0.0;
+        c += mc * (lit ? 1.0 : 0.07) * uSunFade;   // (the moon, in front of the sun: none of the sun shows through it)
+      } else c += sunAdd;
+    } else c += sunAdd;
+    if (uRealSky > 0.5) {} else {
     vec2 mp = billboard(d, -uSunDir, 10.0 * (1.0 + 0.6 * uHarvest));
     if (mp.x >= 2.0 && mp.x < 14.0 && mp.y >= 2.0 && mp.y < 14.0) {
       vec3 mc = vec3(0.875, 0.894, 0.925) * (0.9 + h2(mp) * 0.1);
@@ -118,6 +158,7 @@ void main() {
       float u = (mp.x - 7.5) / 6.0, s = cos(float(uMoonPhase) * 0.785398);
       bool lit = uMoonPhase == 0 || (uMoonPhase < 4 ? u < s : (uMoonPhase > 4 && u > -s));
       c += mc * (lit ? 1.0 : 0.07) * uSunFade;
+    }
     }
   }
   // a whisper of noise (half a step of the 8-bit picture) so the long gradients don't band

@@ -3,6 +3,7 @@
 #include "common/holiday.h"
 #include "sim/endstory.h"
 #include "render/sky.h"
+#include "sim/celestial.h"
 #include "render/height_fog.h"
 #include "sim/level.h"
 #include "sim/weather.h"
@@ -104,7 +105,12 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
   switch (dim) {
     case DIM_OVERWORLD: {
       float t = (float)(lv.info.time / DAY_LEN), ang = t * TAU, sh = std::sin(ang);
-      float dayF = smoothstepf(-0.2f, 0.25f, sh), sunset = clampv(1 - std::abs(sh) / 0.32f, 0.f, 1.f);
+      // the home system's sky (sim/celestial.h): the sun's height from its real place (higher in summer, the days longer),
+      // an eclipse dimming the day
+      SkyView sv; const bool real = realSkyOn(lv);
+      if (real) { sv = homeSkyView(lv); sh = homeSunHeight(lv); }
+      // (a partial eclipse barely dims the day; near totality it falls to dusk and the stars come out)
+      float dayF = smoothstepf(-0.2f, 0.25f, sh) * (1.f - 0.88f * std::pow(sv.eclipse, 2.5f)), sunset = clampv(1 - std::abs(sh) / 0.32f, 0.f, 1.f);
       e.day = 0.2f + 0.8f * dayF;
       e.zenith = mixc(rgb(0x03060f), rgb(0x4f8ee8), dayF);
       e.horizon = mixc(mixc(rgb(0x0b1222), rgb(0xb9d6f5), dayF), rgb(0xff8c4a), sunset * 0.65f);
@@ -112,6 +118,13 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       e.stars = 1 - dayF; e.showSun = true;
       e.sunDir = glm::normalize(vec3(std::cos(ang), sh, 0.25f));
       e.sunGlow = vec3(sunset * 0.9f, sunset * 0.45f, sunset * 0.15f);
+      if (real) {
+        e.realSky = true; e.moonPhase = sv.moonPhase; e.sunDir = sv.sunDir; e.moonDir = sv.moonDir; e.moonSize = sv.moonSize; e.eclipse = sv.eclipse; e.lunarEclipse = sv.lunarEclipse;
+        e.starRot = sv.starRot;
+        e.stars = std::max(e.stars, smoothstepf(0.75f, 1.f, sv.eclipse) * 0.8f);   // (the stars come out in a total eclipse)
+        e.nPlanets = (int)std::min<size_t>(6, sv.planets.size());
+        for (int i = 0; i < e.nPlanets; i++) { e.planet[i] = vec4(sv.planets[i].dir, sv.planets[i].size); e.planetCol[i] = vec4(sv.planets[i].col, sv.planets[i].bright); }
+      }
       if (realm == REALM_MAIN && riftStability(lv) < 15) {   // riftarc.js: the Overworld's sky going wrong near the end
         e.zenith = mixc(e.zenith, rgb(0x3a0a5a), 0.35f); e.horizon = mixc(e.horizon, rgb(0x8a2aa0), 0.35f); e.fog = mixc(e.fog, rgb(0x4a1a5a), 0.35f);
       }
@@ -495,6 +508,14 @@ void SkyRenderer::draw(const FrameCtx& f, bool behind) {
   shader.set("uMoonPhase", e.moonPhase);
   shader.set("uHarvest", halloween() && f.land == DIM_OVERWORLD && e.moonPhase == 0 ? 1.f : 0.f);
   shader.set("uSunDir", e.sunDir);
+  shader.set("uRealSky", e.realSky ? 1.f : 0.f);
+  if (e.realSky) {
+    shader.set("uMoonDir", e.moonDir); shader.set("uMoonSize", e.moonSize); shader.set("uEclipse", e.eclipse); shader.set("uLunarEclipse", e.lunarEclipse);
+    shader.set("uStarRot", mat4(e.starRot)); shader.set("uNPlanets", e.nPlanets);
+    static const char* PN[6] = {"uPlanet[0]", "uPlanet[1]", "uPlanet[2]", "uPlanet[3]", "uPlanet[4]", "uPlanet[5]"};
+    static const char* PC[6] = {"uPlanetCol[0]", "uPlanetCol[1]", "uPlanetCol[2]", "uPlanetCol[3]", "uPlanetCol[4]", "uPlanetCol[5]"};
+    for (int i = 0; i < e.nPlanets; i++) { shader.set(PN[i], e.planet[i]); shader.set(PC[i], e.planetCol[i]); }
+  }
   glBindVertexArray(vao);
   glDrawArrays(GL_TRIANGLES, 0, 3);
   if (f.dim == DIM_END && e.endDensity > 0 && !e.underwater && endSky.init()) {

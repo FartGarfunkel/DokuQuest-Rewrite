@@ -17,6 +17,7 @@
 //            container:[x,y,z],slot,item,n | blockEntity:[x,y,z],has:text | typing (the text box being edited holds it; null: none) | tooltipNear (true: a tooltip beside the pad's highlight; false: none) | nav (the highlight is on an item with this text in its label)} navlog{tag} setting{key,value} lookAt{entity,job?,dist?: aim at (and stand dist south of) the nearest creature of a type} report{near?,ents?: a type, to list where each stands} shot{path} save leave open{world} quit
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
+#include "sim/celestial.h"
 #include "sim/creature_rig.h"
 #include "world/land.h"
 #include "world/placement.h"
@@ -270,6 +271,12 @@ void runStep(App& a, const json& st) {
     }
     vec3 d = glm::normalize(t - (p->pos + vec3(0, p->eye, 0)));
     p->pitch = std::asin(std::clamp(d.y, -1.f, 1.f)); p->yaw = std::atan2(-d.x, -d.z);
+  } else if (op == "lookSky" && p && s) {   // lookSky{what: sun|moon|planet, i}: aim at it in the home system's sky (sim/celestial.h)
+    const SkyView v = homeSkyView(*s->level);
+    const std::string what = st.value("what", std::string("sun"));
+    vec3 d = what == "moon" ? v.moonDir : what == "planet" && !v.planets.empty() ? v.planets[std::clamp(st.value("i", 0), 0, (int)v.planets.size() - 1)].dir : v.sunDir;
+    p->pitch = std::asin(std::clamp(d.y, -1.f, 1.f)); p->yaw = std::atan2(-d.x, -d.z);
+    DQ_LOG("test: lookSky %s at %.2f %.2f %.2f (moon lit %.2f phase %d, eclipse %.2f)", what.c_str(), d.x, d.y, d.z, v.moonLit, v.moonPhase, v.eclipse);
   } else if (op == "tp" && p) {
     if (st.value("rel", false)) { ivec3 b = at(st); p->pos = vec3(b) + vec3(0.5f, 0, 0.5f); }
     else p->pos = vec3(st.value("x", p->pos.x), st.value("y", p->pos.y), st.value("z", p->pos.z));

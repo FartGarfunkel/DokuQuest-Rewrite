@@ -1,0 +1,14 @@
+{
+  "_doc": "The home system's sky (sim/celestial.cpp). The home world turns once a game day and goes round its sun in yearDays days (28: the seasons' year), its axis tilted by tilt degrees; the land lies at latitude degrees north, so the summer sun rides higher and the days run longer. The spring equinox falls at equinoxDay (the middle of spring). The moon: full every synodicDays days (not a whole number of days: its new moons come round at every hour, so an eclipse of the sun now and then falls by day), its orbit tilted by inclination degrees, its node going round in nodeDays (eclipses come in seasons), drawn size across as the sun is 14. The sibling planets go round the sun at a (the home world at 1) in yearDays * a^1.5 days, tilted by inclination; col their colour, size their dot, bright how bright at their nearest.",
+  "yearDays": 28,
+  "tilt": 20,
+  "latitude": 32,
+  "equinoxDay": 3.5,
+  "moon": {"synodicDays": 8.3, "inclination": 30, "nodeDays": 150, "size": 14},
+  "planets": [
+    {"key": "vesper", "a": 0.62, "inclination": 3, "col": [1.0, 0.96, 0.86], "size": 2.6, "bright": 1.0},
+    {"key": "cinder", "a": 1.55, "inclination": 2, "col": [1.0, 0.56, 0.40], "size": 2.0, "bright": 0.8},
+    {"key": "thane", "a": 4.8, "inclination": 1.5, "col": [1.0, 0.90, 0.72], "size": 2.6, "bright": 0.95},
+    {"key": "umber", "a": 9.2, "inclination": 2.5, "col": [0.95, 0.88, 0.70], "size": 1.8, "bright": 0.6}
+  ]
+}

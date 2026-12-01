@@ -222,6 +222,11 @@ target_link_libraries(test_smooth PRIVATE dqcore)
 add_test(NAME smooth COMMAND test_smooth)
 # Moving over Smooth land (headless: down steep slopes and off ledges, into hollows, standing on the land as drawn, never
 # laid down on open land). Run: build/test_smooth_move
+# the home system's sky from its orbits (sim/celestial.h): the year's sun, the moon's phases and eclipses, planets, stars
+add_executable(test_celestial tools/test_celestial.cpp)
+target_link_libraries(test_celestial PRIVATE dqcore)
+add_test(NAME celestial COMMAND test_celestial)
+add_dependencies(test_celestial dq_runtime_data)
 add_executable(test_smooth_move tools/test_smooth_move.cpp)
 target_link_libraries(test_smooth_move PRIVATE dqcore)
 add_test(NAME smooth_move COMMAND test_smooth_move)

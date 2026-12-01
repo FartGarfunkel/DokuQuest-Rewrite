@@ -21,6 +21,7 @@
 //    a film grade and vignette, then bloom, then sun rays and sharpening. These run after the hand.
 //    The pack's #version 120 GLSL is brought up to 330 core here (texture2D, varying, gl_FragData, gl_TexCoord, ftransform...).
 #include "client/session.h"
+#include "sim/celestial.h"
 #include "render/item_layers.h"
 #include "client/app.h"
 #include "render/gl.h"
@@ -2765,7 +2766,7 @@ private:
         {"renderDistance", (double)std::max(32, s.app.settings.renderDist * 16)},
         {"rainStrength", f.rain}, {"wetness", f.rain}, {"sunAngle", sunAngle},
         {"shadowAngle", shadowAngle}, {"worldTime", (double)wt}, {"worldDay", (double)s.level->info.day},
-        {"moonPhase", (double)(s.level->info.day % 8)}, {"isEyeInWater", (double)f.eyeFluid},
+        {"moonPhase", (double)homeMoonPhase(*s.level)}, {"isEyeInWater", (double)f.eyeFluid},
         {"screenBrightness", s.app.settings.brightness}, {"eyeAltitude", cam.pos.y - dimBase(f.land)},
         {"blindness", 0}, {"darknessFactor", 0}, {"nightVision", 0},
         {"eyeBrightness.x", (double)eyeBlock}, {"eyeBrightness.y", (double)eyeSky},
@@ -2886,7 +2887,7 @@ private:
         else if (n == "rainStrength" || n == "wetness") f1(f.rain);
         else if (n == "sunAngle" || n == "shadowAngle") f1(n == "sunAngle" ? sunAngle : shadowAngle);
         else if (n == "worldTime") f1((float)wt); else if (n == "worldDay") f1((float)s.level->info.day);
-        else if (n == "moonPhase") f1((float)(s.level->info.day % 8));
+        else if (n == "moonPhase") f1((float)homeMoonPhase(*s.level));
         else if (n == "isEyeInWater") f1((float)f.eyeFluid);
         else if (n == "screenBrightness") f1(s.app.settings.brightness);
         else if (n == "eyeAltitude") f1((float)(cam.pos.y - dimBase(f.land)));

@@ -1,4 +1,5 @@
 #include "sim/level.h"
+#include "sim/celestial.h"
 #include "sim/moving.h"
 #include "sim/attack_moves.h"
 #include "sim/player.h"
@@ -130,7 +131,12 @@ json Level::loadPlayer(const std::string& name) const {
 }
 void Level::savePlayer(const std::string& name, const json& j) { writeJson(folder / "players" / (name + ".json"), j); }
 
-bool Level::isNight() const { double f = dayFraction(); return f > 0.5 && f < 0.95; }
+bool Level::isNight() const {
+  // the sun under the horizon (sim/celestial.h: its real height, the nights longer in winter); the old: from dusk at half
+  // the day till just before dawn
+  if (realSkyOn(*this)) return homeSunHeight(*this) < -0.06f;
+  double f = dayFraction(); return f > 0.5 && f < 0.95;
+}
 
 void Level::tick(double dt) {
   advanceDayTime(*this, dt);   // sim/rules: day and night lengths from the world's rules

@@ -1,5 +1,6 @@
 // sim/rules.cpp — port of game/rules.js (rules, advanceTime, graves).
 #include "sim/rules.h"
+#include "sim/celestial.h"
 #include "sim/gameplay.h"
 
 namespace dq {
@@ -73,8 +74,8 @@ void advanceDayTime(Level& lv, double dt) {
   while (lv.info.time >= DAY_LEN) { lv.info.time -= DAY_LEN; lv.info.day++; }
 }
 float daylight(const Level& lv) {
-  float t = (float)(std::fmod(lv.info.time, DAY_LEN) / DAY_LEN);
-  float dayF = smoothstepf(-0.2f, 0.25f, std::sin(t * TAU));
+  // (the sun's real height, sim/celestial.h: longer days in summer; an eclipse darkens the day. realSky off: the old circle)
+  const float dayF = smoothstepf(-0.2f, 0.25f, homeSunHeight(lv)) * (1.f - 0.88f * std::pow(homeEclipse(lv), 2.5f));
   return 0.2f + 0.8f * dayF;
 }
 

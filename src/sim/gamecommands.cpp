@@ -238,7 +238,7 @@ static void registerBuiltinCommands() {
     if (mode == "spectator") c.p.flying = true;
     return "Game mode: " + mode;
   });
-  C("time", "set <day|noon|night|midnight|0-1200> | add <n> | season <spring|summer|autumn|winter> | query", "Set the time of day", true, [](CommandCtx& c, std::vector<std::string>& a) -> std::string {
+  C("time", "set <day|noon|night|midnight|0-1200> | add <n> | day <n> | season <spring|summer|autumn|winter> | query", "Set the time of day", true, [](CommandCtx& c, std::vector<std::string>& a) -> std::string {
     LevelInfo& I = c.lv.info;
     if (!a.empty() && a[0] == "query") return "Time " + std::to_string((int)std::round(I.time)) + " of " + std::to_string((int)DAY_LEN) + " (day " + std::to_string(I.day) + (seasonOf(c.lv) >= 0 ? std::string(", ") + seasonName(seasonOf(c.lv)) : std::string()) + ")";
     if (!a.empty() && a[0] == "season" && a.size() > 1) {   // /time season spring|summer|autumn|winter: jump to the start of one
@@ -251,6 +251,10 @@ static void registerBuiltinCommands() {
       double v = a.size() > 1 && named.count(a[1]) ? named.at(a[1]) : num(a, 1);
       if (!std::isfinite(v)) throw CommandUsage{};
       I.time = std::fmod(std::fmod(v, DAY_LEN) + DAY_LEN, DAY_LEN); return "Time set";
+    }
+    if (!a.empty() && a[0] == "day" && a.size() > 1) {   // /time day <n>: to that day of the world (the sky's year and moon with it)
+      double v = num(a, 1); if (!std::isfinite(v) || v < 0) throw CommandUsage{};
+      I.day = (i64)v; return "Day " + std::to_string(I.day);
     }
     if (!a.empty() && a[0] == "add") {
       double v = num(a, 1); if (!std::isfinite(v)) throw CommandUsage{};

@@ -19,6 +19,13 @@ struct SkyEnv {
   vec4 storm{0, 1, 1000, 0}; vec3 stormCol{0.3f, 0.3f, 0.35f}; bool hasStorm = false;
   float aurora = 0, rainbow = 0, mist = 0, cloud = 0, sea = 0, raining = 0, wind = 0;
   int moonPhase = 0;
+  // the home system's sky from its orbits (sim/celestial.h): the moon where it really is, lit from the sun, eclipses, the
+  // stars turning, the sibling planets (realSky false: the old fixed circle, the moon opposite the sun)
+  bool realSky = false;
+  vec3 moonDir{0, -1, 0};
+  float moonSize = 10, eclipse = 0, lunarEclipse = 0;
+  mat3 starRot{1};
+  int nPlanets = 0; vec4 planet[6]{}; vec4 planetCol[6]{};   // (dir, size), (colour, brightness)
   float endDensity = 0;      // the End: the land's fog density here (0 elsewhere); the fog closes in to view/density
   double beTicks = 0;       // the End: the world's time in ticks, for the End's turning sky
   int emberFog = 0;           // the classic Nether: 1 flat fog from the camera out, 2 the Old World's closer fog
