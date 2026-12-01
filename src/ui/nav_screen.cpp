@@ -9,7 +9,9 @@
 #include "sim/ship.h"
 #include "sim/level.h"
 #include "sim/suit.h"
+#include "gen/space_bodies.h"
 #include <imgui.h>
+#include <cmath>
 
 namespace dq {
 
@@ -17,6 +19,36 @@ namespace {
 
 const char* tierWord(int t) { return t <= 0 ? "safe" : t == 1 ? "harsh" : t == 2 ? "hostile" : t == 3 ? "deadly" : "lethal"; }
 ImVec4 tierCol(int t) { return t <= 0 ? ImVec4(0.55f, 0.85f, 0.5f, 1) : t == 1 ? ImVec4(0.95f, 0.85f, 0.4f, 1) : t == 2 ? ImVec4(0.98f, 0.6f, 0.3f, 1) : ImVec4(0.95f, 0.35f, 0.3f, 1); }
+
+// the system the ship is in, drawn small: its star in the middle, each world on its ring (the Moon round the home world,
+// Brimstone round the giant), the waystation by the home world; where the ship is, ringed; the chosen place, lit. The worlds
+// creep round their rings as the days go by.
+struct MapDot { std::string key; vec2 at; float r; ImU32 col; };
+std::vector<MapDot> systemMap(Level& lv, const StarSystem* sys, float t) {
+  std::vector<MapDot> out;
+  auto col = [](vec3 c) { return ImGui::ColorConvertFloat4ToU32(ImVec4(c.x, c.y, c.z, 1)); };
+  auto orbit = [&](float radius, float phase, float speed) { const float a = phase + t * speed / std::max(0.2f, radius * std::sqrt(radius)); return vec2(std::cos(a), std::sin(a)) * radius; };
+  if (!sys) {
+    const vec2 home = orbit(0.42f, 0.6f, 0.05f);
+    out.push_back({"home", home, 6, col(vec3(0.35f, 0.6f, 0.95f))});
+    out.push_back({"waystation", home + vec2(0.07f, -0.06f), 2.5f, col(vec3(0.9f, 0.9f, 0.95f))});
+    if (bodyCard("moon")) out.push_back({"moon", home + orbit(0.11f, 2.2f, 0.4f), 3.5f, col(vec3(0.7f, 0.7f, 0.72f))});
+    if (bodyCard("rust")) out.push_back({"rust", orbit(0.64f, 3.4f, 0.05f), 5, col(vec3(0.82f, 0.45f, 0.3f))});
+    const vec2 giant = orbit(0.9f, 5.1f, 0.05f);
+    out.push_back({"", giant, 9, col(vec3(0.85f, 0.72f, 0.5f))});   // (the giant: no one lands there)
+    if (bodyCard("brimstone")) out.push_back({"brimstone", giant + orbit(0.13f, 0.9f, 0.3f), 3.5f, col(vec3(0.95f, 0.6f, 0.2f))});
+    return out;
+  }
+  const int n = (int)sys->worlds.size();
+  for (int i = 0; i < n; i++) {
+    const BodyCard* b = bodyCard(sys->worlds[i]);
+    vec3 c = b ? (b->skyKind == "thin" ? b->haze : b->dust) : vec3(0.7f);
+    if (b && b->air == "breathable") c = vec3(0.35f, 0.75f, 0.45f);
+    const float radius = 0.3f + 0.6f * (n > 1 ? i / (float)(n - 1) : 0.5f);
+    out.push_back({sys->worlds[i], orbit(radius, (float)(i * 2.4 + sys->index), 0.05f), 4.f + (b ? b->gravity * 2.5f : 2.f), col(c)});
+  }
+  return out;
+}
 
 class NavScreen : public Screen {
 public:
@@ -30,11 +62,6 @@ public:
     const float z = ui::Z();
     ui::bookPagesBegin(a, "##nav");
     ui::bookPageTitle(a, "Navigation");
-    if (lv.isRemote()) {
-      ImGui::TextWrapped("The ship's course is set on the host's game for now.");
-      ui::bookPagesRight("##nav-r"); ui::bookPagesEnd();
-      return;
-    }
     const auto D = navDestinations(lv);
     ImGui::TextDisabled("In orbit over %s  \xC2\xB7  fuel %d/%d", shipOrbitName(lv).c_str(), shipFuel(lv), SHIP_FUEL_MAX);
     if (shipInTransit(lv)) ImGui::TextColored(ImVec4(0.5f, 0.85f, 1, 1), "Under way: %d seconds to go", (int)std::ceil(shipTransitLeft(lv)));
@@ -50,6 +77,36 @@ public:
     }
     const bool ok = in.pressed(Act::MenuOk);
     std::string go;
+    {   // the system map
+      const std::string here = shipOrbitKey(lv);
+      const StarSystem* sys = systemOfWorld(here);
+      const float W = ImGui::GetContentRegionAvail().x, H = 112 * z;
+      const ImVec2 o = ImGui::GetCursorScreenPos();
+      ImDrawList* dl = ImGui::GetWindowDrawList();
+      const ImVec2 c(o.x + W * 0.5f, o.y + H * 0.5f);
+      const float Rx = W * 0.46f, Ry = H * 0.44f;   // (the rings seen a little from above: ellipses filling the box)
+      dl->AddRectFilled(o, ImVec2(o.x + W, o.y + H), IM_COL32(8, 10, 20, 235), 6 * z);
+      for (int k = 0; k < 40; k++) { const u32 h = (u32)(k * 2654435761u + (sys ? sys->index * 977u : 0u)); dl->AddCircleFilled(ImVec2(o.x + (h % 1000) / 1000.f * W, o.y + ((h >> 10) % 1000) / 1000.f * H), 0.8f * z, IM_COL32(200, 200, 220, 90 + (h >> 20) % 100)); }
+      const vec3 sc = sys ? sys->starCol : vec3(1.f, 0.92f, 0.6f);
+      dl->AddCircleFilled(c, 7 * z, ImGui::ColorConvertFloat4ToU32(ImVec4(sc.x, sc.y, sc.z, 1)));
+      dl->AddCircle(c, 10 * z, ImGui::ColorConvertFloat4ToU32(ImVec4(sc.x, sc.y, sc.z, 0.35f)), 0, 2 * z);
+      const float t = (float)(lv.info.day + lv.info.time / DAY_LEN);
+      const auto dots = systemMap(lv, sys, t);
+      const std::string chosen = n ? D[sel].key : std::string();
+      for (const MapDot& m : dots) {   // the rings first (a moon's round its world)
+        const float rr = glm::length(m.at);
+        if (m.key == "moon" || m.key == "brimstone" || m.key == "waystation") continue;
+        ImVec2 pts[48]; for (int k = 0; k < 48; k++) { const float a = k / 48.f * 6.2831853f; pts[k] = ImVec2(c.x + std::cos(a) * rr * Rx, c.y + std::sin(a) * rr * Ry); }
+        dl->AddPolyline(pts, 48, IM_COL32(120, 130, 160, 70), ImDrawFlags_Closed, 1.f * z);
+      }
+      for (const MapDot& m : dots) {
+        const ImVec2 at(c.x + m.at.x * Rx, c.y + m.at.y * Ry);
+        dl->AddCircleFilled(at, m.r * z, m.col);
+        if (!m.key.empty() && m.key == here) dl->AddCircle(at, (m.r + 4) * z, IM_COL32(120, 220, 255, 255), 0, 2 * z);   // (the ship's here)
+        if (!m.key.empty() && m.key == chosen && chosen != here) dl->AddCircle(at, (m.r + 4) * z, IM_COL32(255, 210, 90, 255), 0, 2 * z);
+      }
+      ImGui::Dummy(ImVec2(W, H + 2 * z));
+    }
     ImGui::BeginChild("##navlist", ImVec2(0, std::max(120.f * z, ImGui::GetContentRegionAvail().y - 8 * z)), false);   // (it scrolls: the jumps make it long)
     for (int i = 0; i < n; i++) {
       const NavDest& d = D[i];

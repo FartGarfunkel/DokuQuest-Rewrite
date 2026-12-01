@@ -73,6 +73,7 @@
 extern "C" void SDL_SetKeyboardFocus(SDL_Window* window);
 
 namespace dq {
+void openScreen(Level& lv, const Player& p, const std::string& kind, const json& opts);   // sim/gameplay.h
 bool localSitOn(GameSession& s, int x, int y, int z);   // client/play.cpp (its header brings the sim's controller: a clash here)
 Entity* dropItem(Level& lv, int realm, ItemStack s, vec3 pos, bool scatter, float speed, const vec3* vel, float delay);   // sim/gameplay.h (the same clash)
 
@@ -713,6 +714,7 @@ void runStep(App& a, const json& st) {
     if (n == "creator") a.pushScreen(makeCreatorScreen());
     else if (n == "skineditor") a.pushScreen(makeSkinEditorScreen());
     else if (n == "close") { if (a.topScreen()) a.popScreen(); }
+    else if (n == "nav" || n == "jobs") { if (s && p) openScreen(*s->level, *p, n, json::object()); }   // (the ship's nav table, the waystation's job board)
     else if (n == "hud_edit") a.pushScreen(makeHudEditScreen());
     else if (n == "pause") a.pushScreen(makePauseScreen());
     else if (n == "inventory") openInventory(a);

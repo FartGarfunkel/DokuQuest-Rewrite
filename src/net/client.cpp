@@ -721,7 +721,7 @@ void NetClient::applyEnv(const json& m) {
   if (m.contains("rules") && m["rules"].is_object()) I.rules = m["rules"];
   if (m.contains("st") && m["st"].is_object()) {   // the story's state, as the host has it (server_sync.cpp sendEnv)
     if (!I.data.is_object()) I.data = json::object();
-    for (const char* k : {"rift", "eggs", "end", "portalDye", "dungeons", "structs"}) { if (m["st"].contains(k)) I.data[k] = m["st"][k]; else I.data.erase(k); }
+    for (const char* k : {"rift", "eggs", "end", "portalDye", "dungeons", "structs", "ship"}) { if (m["st"].contains(k)) I.data[k] = m["st"][k]; else I.data.erase(k); }
   }
 }
 

@@ -346,7 +346,7 @@ void ServerHost::sendEnv() {
   // stage, sealed: the quest line, the fog, the sky going wrong), the dragon eggs' countdowns, the End's state, tuned
   // portals' colours — when they change, and every ten seconds anyway
   json st = json::object();
-  if (D.is_object()) for (const char* k : {"rift", "eggs", "end", "portalDye", "dungeons", "structs"}) if (D.contains(k)) st[k] = D[k];
+  if (D.is_object()) for (const char* k : {"rift", "eggs", "end", "portalDye", "dungeons", "structs", "ship"}) if (D.contains(k)) st[k] = D[k];   // (ship: its orbit, fuel, trip, faults, keel: their sky, the status, the nav table)
   const std::string sig = st.dump();
   if (sig != storySig || t - storyAt > 10) { m["st"] = st; storySig = sig; storyAt = t; }
   toAll(ENV, m, 0, 1);
