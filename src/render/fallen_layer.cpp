@@ -41,7 +41,11 @@ Shown* shownFor(const std::string& kind, int dim, int pose, int jitter) {
   static std::unordered_map<std::string, std::unique_ptr<Shown>> cache;
   const std::string ck = kind + "#" + std::to_string(dim) + "#" + std::to_string(pose) + "#" + std::to_string(jitter);
   auto it = cache.find(ck);
-  if (it != cache.end()) return it->second.get();
+  if (it != cache.end()) {   // (its model asked for again: a change of look or pack rebuilds them all, the old one freed)
+    Shown* sh = it->second.get();
+    if (sh->c) sh->CM = creatureModel(sh->c->modelKey());
+    return !sh->c || sh->CM ? sh : nullptr;
+  }
   auto s = std::make_unique<Shown>();
   if (const FallenPose* P = fallenPose(kind, dim, pose, jitter); P && P->c) {
     s->c = P->c.get(); s->RM = P->RM; s->K = P->K; s->hide = P->hide; s->held = P->held;
