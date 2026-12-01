@@ -1186,6 +1186,8 @@ bool PlayerController::sitOn(int x, int y, int z) {
   BlockId above = w.getBlock(x, y + 1, z);
   if (reg().tSolid[above] && !reg().block(above).has("furniture")) { toastMsg("No room to sit there"); return true; }
   for (auto& e : lv.entities()) if (!e->removed && e->type == "seat" && e->data.value("bx", 0) == x && e->data.value("by", 0) == y && e->data.value("bz", 0) == z) { toastMsg("Someone is sitting there"); return true; }
+  for (auto& e : lv.entities()) if (!e->removed && e->realm == p.realm && e->type == "villager" && ifloor(e->pos.x) == x && ifloor(e->pos.z) == z && std::fabs(e->pos.y - (y + 0.25f)) < 0.3f)   // (a townsfolk sat in it)
+    if (e->data.is_object() && e->data.contains("npc") && e->data["npc"].is_object() && (e->data["npc"].value("p", 0) & 2)) { toastMsg("Someone is sitting there"); return true; }   // (its pose sitting: sim/villagers.h NP_SIT)
   BlockId id = w.getBlock(x, y, z);
   auto s = std::make_unique<SeatEntity>();
   s->realm = p.realm; s->yaw = hasYaw ? yaw : p.yaw;

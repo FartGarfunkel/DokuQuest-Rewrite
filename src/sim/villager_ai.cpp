@@ -606,6 +606,9 @@ static const std::vector<VMealSeat>& tableSeatsIn(Level& lv, i64 key, int x0, in
     for (int f = 0; f < 4; f++) {
       const ivec3 s2(x - DXL[f], y, z - DZL[f]);   // (a seat on this side, facing f to the table)
       if (!R.block(w.getBlock(s2.x, s2.y, s2.z)).has("seat")) continue;
+      bool byDoor = false;   // (nobody sits in a doorway: a seat beside a door isn't one to eat at)
+      for (int d = 0; d < 4 && !byDoor; d++) for (int dy = 0; dy <= 1; dy++) { const std::string& dk = R.block(w.getBlock(s2.x + DXL[d], s2.y + dy, s2.z + DZL[d])).key; if (dk.find("door") != std::string::npos && dk.find("trapdoor") == std::string::npos) byDoor = true; }
+      if (byDoor) continue;
       bool dup = false; for (auto& q : C.seats) if (q.at == s2) dup = true;
       if (!dup) C.seats.push_back({s2, f, ivec3(x, y, z)});
     }
@@ -634,8 +637,22 @@ static const std::vector<VMealSeat>& innTableSeats(Level& lv, const VBld& b) {
   return tableSeatsIn(lv, seatKey(ivec3(b.x0, b.y, b.z0)) ^ (i64)0x5A5A5A5A5A5ALL, b.x0, b.x1, b.y - 1, b.y + std::max(4, b.H), b.z0, b.z1);
 }
 static std::unordered_map<i64, std::pair<u32, double>>& mealHeld() { static std::unordered_map<i64, std::pair<u32, double>> m; return m; }
+// someone (a player) sitting in the seat at `at` (sim/build.cpp sitOn: a seat entity on that block)
+static bool seatTakenByPlayer(Level& lv, ivec3 at) {
+  for (auto& e : lv.entities()) if (e && !e->removed && e->type == "seat" && e->data.value("bx", 0) == at.x && e->data.value("by", 0) == at.y && e->data.value("bz", 0) == at.z) return true;
+  return false;
+}
+// "that's my seat": once in a while, when the seat it meant to take has someone in it
+static void sayMySeat(Level& lv, Creature& e, NpcMind& M, double now) {
+  if (now - M.seatTakenSaid < 120) return;
+  M.seatTakenSaid = now;
+  static const char* L[] = {"Oh, that's my seat. Never mind.", "Someone's in my chair. I'll sit here, then.", "That's where I usually sit... no matter."};
+  static int serial = 1 << 21;
+  e.data["npc"]["say"] = json{{"t", L[(e.id + (u32)now) % 3]}, {"k", ++serial}, {"d", 3.0f}};
+  npcSay(lv, e, L[0], 0.45f);
+}
 // the seat at a table this one takes (its own, kept a few seconds at a time; another's skipped); null: none free
-static const VMealSeat* mealSeatFor(Level& lv, const std::vector<VMealSeat>& seats, const Creature& e, int idx, double now) {
+static const VMealSeat* mealSeatFor(Level& lv, const std::vector<VMealSeat>& seats, Creature& e, int idx, double now) {
   if (seats.empty()) return nullptr;
   auto& held = mealHeld();
   const int n = (int)seats.size();
@@ -643,6 +660,7 @@ static const VMealSeat* mealSeatFor(Level& lv, const std::vector<VMealSeat>& sea
   for (int k = 0; k < n; k++) {
     const VMealSeat& s = seats[(idx + k) % n];
     if (!R.block(w.getBlock(s.at.x, s.at.y, s.at.z)).has("seat") || R.block(w.getBlock(s.table.x, s.table.y, s.table.z)).str("furniture") != "table") continue;   // (taken away since)
+    if (seatTakenByPlayer(lv, s.at)) { if (k == 0) if (VillagerSystem* S = vsys(lv)) sayMySeat(lv, e, S->mind(e.id), now); continue; }   // (you're in it: another)
     auto it = held.find(seatKey(s.at));
     if (it != held.end() && it->second.first != e.id && it->second.second > now) continue;
     held[seatKey(s.at)] = {e.id, now + 4};
@@ -754,6 +772,7 @@ static Move brainInner(Level& lv, Creature& e, NpcMind& M, json& N, const Villag
   // (supper when the day's work is done, a twenty-fifth of the day: most at 0.38 of it, the outdoor trades when they're in,
   //  the shopkeepers once they've shut up shop; then the evening on the village's seats till dark)
   if (seat && seat->at == M.badSeat && S->now < M.badSeatUntil) seat = nullptr;   // couldn't get to it: not now
+  if (seat && seatTakenByPlayer(lv, seat->at)) { if (ph >= 0.43 && !night) sayMySeat(lv, e, M, S->now); seat = nullptr; }   // you're in it: about the streets instead
   // ---- the week's service (every seventh day, late morning): the chapel bell rings, the village sits in the pews
   // facing the altar while the cleric reads at it, and as it ends each goes up to the town's banners either side of
   // the altar and bows before them. Shopkeepers keep their shops.
@@ -928,7 +947,31 @@ static Move brainInner(Level& lv, Creature& e, NpcMind& M, json& N, const Villag
   return Move{0, e.yaw};
 }
 
+// up from a seat (a chair, a bench): a step back off it, behind or beside, onto the floor, as one gets up from a table;
+// not pushed up out of the chair's box to stand on top of it before walking off
+static void npcStepOffSeat(Level& lv, Creature& e, vec3 seatPos, float seatYaw) {
+  World& w = lv.world(e.realm); const Registry& R = reg();
+  const ivec3 c(ifloor(seatPos.x), ifloor(seatPos.y), ifloor(seatPos.z));
+  const vec2 fwd(-std::sin(seatYaw), -std::cos(seatYaw));
+  int best = -1; float bestScore = 1e9f;
+  for (int k = 0; k < 4; k++) {
+    const int x = c.x + DXL[k], z = c.z + DZL[k];
+    if (R.tSolid[w.getBlock(x, c.y, z)] || R.tSolid[w.getBlock(x, c.y + 1, z)] || R.tLiquid[w.getBlock(x, c.y, z)]) continue;
+    if (!R.tSolid[w.getBlock(x, c.y - 1, z)] && !landInside(w.getDens(x, c.y - 1, z))) continue;   // (a floor under it)
+    const float score = DXL[k] * fwd.x + DZL[k] * fwd.y;   // (behind them first: away from the table)
+    if (score < bestScore) { bestScore = score; best = k; }
+  }
+  if (best < 0) return;
+  e.pos = vec3(c.x + DXL[best] + 0.5f, (float)c.y, c.z + DZL[best] + 0.5f); e.vel = vec3(0);
+}
+static OptMove npcBrainBody(Level& lv, Creature& e, Entity* p, float dist, float dt);
 OptMove npcBrain(Level& lv, Creature& e, Entity* p, float dist, float dt) {
+  const bool wasSeated = e.seatedPin; const vec3 seatPos = e.pos; const float seatYaw = e.yaw;
+  OptMove r = npcBrainBody(lv, e, p, dist, dt);
+  if (wasSeated && !e.seatedPin && !lv.isRemote()) npcStepOffSeat(lv, e, seatPos, seatYaw);
+  return r;
+}
+static OptMove npcBrainBody(Level& lv, Creature& e, Entity* p, float dist, float dt) {
   VillagerSystem* S = vsys(lv);
   if (!S || lv.isRemote()) return std::nullopt;
   if (!npcOf(e)) return Move{0, e.yaw};   // a golem of no village stands where it is

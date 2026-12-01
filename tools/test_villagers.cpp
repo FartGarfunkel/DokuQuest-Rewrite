@@ -235,9 +235,35 @@ int main(int argc, char** argv) {
     const float faceX = farmer ? -std::sin(farmer->yaw) : 0, faceZ = farmer ? -std::cos(farmer->yaw) : 0;
     check(atTable && eating && faceZ < -0.7f, strFormat("at supper the farmer sits in the chair at the table at home, facing it (a turn to whoever speaks), eating (at %.2f %.2f, %.2f over the floor, eating %d, facing %.2f %.2f)", farmer ? farmer->pos.x : 0.f, farmer ? farmer->pos.z : 0.f, farmer ? farmer->pos.y - (Y + 1) : 0.f, (int)eating, faceX, faceZ));
     setPhase(0.505);
+    tick(0.2);
+    check(farmer && std::fabs(farmer->pos.y - (Y + 1)) < 0.1f && std::hypot(farmer->pos.x + 3.5f, farmer->pos.z + 4.5f) > 0.6f && std::hypot(farmer->pos.x + 3.5f, farmer->pos.z + 4.5f) < 1.6f,
+          strFormat("getting up from supper they step off the chair onto the floor (at %.2f %.2f %.2f over the floor)", farmer ? farmer->pos.x : 0.f, farmer ? farmer->pos.z : 0.f, farmer ? farmer->pos.y - (Y + 1) : 0.f));
     tick(4);
     FN = farmer ? npcOf(*farmer) : nullptr;
     check(FN && !(FN->value("p", 0) & NP_EAT) && !FN->contains("meal"), "after supper the plate's cleared and they're up and about");
+    // you sat in the farmer's chair at supper: it's left to you; they say so (once), and don't sit in your lap
+    {
+      auto seatE = createEntity("seat"); seatE->realm = REALM_MAIN; seatE->pos = vec3(-3.5f, Y + 1.5f, -4.5f);
+      seatE->data = {{"bx", -4}, {"by", Y + 1}, {"bz", -5}, {"block", "oak_chair"}, {"rider", P->id}};
+      Entity* se = L->spawn(std::move(seatE));
+      const vec3 pWas = P->pos; if (se) P->riding = se->id;
+      const auto bag0 = P->inv;   // (the story's first-village keepsake, an emerald, may come while they sit: the shop's test below wants an empty purse)
+      setPhase(0.462);
+      std::string said;   // (what they said along the way: a line shows a few seconds)
+      for (int k = 0; k < 60; k++) {
+        tick(0.5);
+        const json* SN = farmer ? npcOf(*farmer) : nullptr;
+        if (SN && SN->contains("say") && (*SN)["say"].is_object()) { const std::string t = (*SN)["say"].value("t", std::string()); if (t.find("seat") != std::string::npos || t.find("chair") != std::string::npos || t.find("sit") != std::string::npos) said = t; }
+      }
+      const json* SN = farmer ? npcOf(*farmer) : nullptr;
+      const bool inChair = farmer && std::hypot(farmer->pos.x + 3.5f, farmer->pos.z + 4.5f) < 0.3f;
+      check(!inChair && !(SN && SN->contains("meal")) && (said.find("seat") != std::string::npos || said.find("chair") != std::string::npos || said.find("sit") != std::string::npos),
+            "with you in their chair at supper they leave it to you and say so (\"" + said + "\"" + strFormat("; at %.2f %.2f %.2f, meal %d)", farmer ? farmer->pos.x : 0.f, farmer ? farmer->pos.y - Y : 0.f, farmer ? farmer->pos.z : 0.f, (int)(SN && SN->contains("meal"))));
+      if (se) se->removed = true;
+      P->riding = 0; P->pos = pWas;
+      P->inv = bag0;
+      setPhase(0.51); tick(2);
+    }
     w.setBlock(-4, Y + 1, -6, AIR, 0); w.setBlock(-4, Y + 1, -5, AIR, 0);
     setPhase(0.7); tick(20);   // (back to bed, as the bench's test below expects)
   }
@@ -270,7 +296,7 @@ int main(int argc, char** argv) {
   for (auto& o : t.opts) if (o.act == "shop") { talkChoose(*L, *P, t, (int)(&o - &t.opts[0])); break; }
   check(t.mode == "shop", "\"Let me see your wares\" opens the shop");
   auto lines = shopLines(*L, *P, *v, npcOf(*lib)->value("i", 0), "librarian", "buy");
-  check(!lines.empty() && lines[0].id == "book" && lines[0].price == 1 && lines[0].left == 12 && !lines[0].can, "the book for 1 emerald, 12 a day; can't afford it yet");
+  check(!lines.empty() && lines[0].id == "book" && lines[0].price == 1 && lines[0].left == 12 && !lines[0].can, "the book for 1 emerald, 12 a day; can't afford it yet" + (lines.empty() ? std::string(" (none)") : strFormat(" (%s %d, %d left, can %d)", lines[0].id.c_str(), lines[0].price, lines[0].left, (int)lines[0].can)));
   P->give(ItemStack("emerald", 30));
   int books = count("book"), em = count("emerald");
   talkShopTrade(*L, *P, t, 0);

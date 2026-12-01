@@ -65,6 +65,7 @@ struct NpcMind {
   int wetN = 0;   // seconds in a row in water (a fountain, a well): climbs out after a few
   float stuckCheckT = 0; int stuckN = 0;   // towns3.js npcStuckCheck
   ivec3 badSeat{INT32_MIN}; double badSeatUntil = 0;   // a seat it couldn't reach: left alone for a while
+  double seatTakenSaid = -1e9;   // (when it last said "that's my seat" to someone sitting in it)
   // towns3.js: the watch at the gates
   float watchT = 0, watchLen = 0; bool patrol = false;
   // the lookout (sim/villager_lookout.cpp): a guard rides a tower's lift up to the wall walk to keep watch, and back down
