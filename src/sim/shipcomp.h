@@ -36,6 +36,9 @@ void compSave(Level& lv, int realm, ivec3 pos, const std::string& src);   // the
 // a key at a keyboard (down or up), to the computer it's wired to
 void compKey(Level& lv, int realm, ivec3 pos, u16 key, bool down);
 // the computer a keyboard (or monitor) block at pos is wired to: the nearest within 8 (false: none)
+// a player's hand on a computer ({op: save|run|stop|key, x, y, z, src?, key?}): done on the host, a guest's sent to it
+void compAct(Level& lv, class Player& p, const json& a);
+void compActOrSend(Level& lv, class Player& p, const json& a);
 bool compNear(Level& lv, int realm, ivec3 pos, ivec3& computer);
 
 void registerShipComputers();

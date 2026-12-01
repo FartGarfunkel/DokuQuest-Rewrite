@@ -21,7 +21,8 @@ public:
   explicit ComputerScreen(ivec3 pos) : pos(pos) {}
   const char* id() const override { return "computer"; }
   bool pausesGame() const override { return false; }
-  void onClose(App& a) { if (GameSession* s = sess(a)) if (loaded && !s->level->isRemote()) compSave(*s->level, s->player->realm, pos, src); }
+  json act(const char* op) const { return json{{"op", op}, {"x", pos.x}, {"y", pos.y}, {"z", pos.z}}; }
+  void onClose(App& a) { if (GameSession* s = sess(a)) if (loaded) { json j = act("save"); j["src"] = src; compActOrSend(*s->level, *s->player, j); } }
   void update(App& a, double) override {
     if (!ImGui::GetIO().WantTextInput && a.input.pressed(Act::Inventory)) { onClose(a); a.popScreen(); }
   }
@@ -32,8 +33,8 @@ public:
     const float z = ui::Z();
     ui::bookPagesBegin(a, "##computer");
     ui::bookPageTitle(a, "Ship Computer");
-    if (lv.isRemote()) { ImGui::TextWrapped("Computers are programmed on the host's game for now."); ui::bookPagesRight("##computer-r"); ui::bookPagesEnd(); return; }
     CompState st = compState(lv, p.realm, pos);
+    if (lv.isRemote()) { const json* e = lv.world(p.realm).blockEntity(pos.x, pos.y, pos.z); st.running = e && e->is_object() && e->value("run", false); }   // (a guest: the host runs it; its block says whether)
     if (!st.found) { ui::bookPagesRight("##computer-r"); ui::bookPagesEnd(); a.popScreen(); return; }
     if (!loaded) { src = st.src; loaded = true; }
     ImGui::TextDisabled("Its program (assembly: see the manual on the right)");
@@ -42,9 +43,9 @@ public:
     ui::bookPagesRight("##computer-r");
     ui::bookPageTitle(a, st.burnt ? "Burnt out" : st.running ? "Running" : "Stopped");
     ImGui::PushTextWrapPos(0);
-    if (ImGui::Button("Run##run", ImVec2(110 * z, 28 * z))) { std::vector<ShipAsmError> errs; compRun(lv, p.realm, pos, src, errs); }
+    if (ImGui::Button("Run##run", ImVec2(110 * z, 28 * z))) { json j = act("run"); j["src"] = src; compActOrSend(lv, p, j); }
     ImGui::SameLine();
-    if (ImGui::Button("Stop##stop", ImVec2(110 * z, 28 * z))) compStop(lv, p.realm, pos);
+    if (ImGui::Button("Stop##stop", ImVec2(110 * z, 28 * z))) compActOrSend(lv, p, act("stop"));
     ImGui::SameLine();
     if (ImGui::Button("Example##ex", ImVec2(110 * z, 28 * z))) src = SHIPCOMP_HELLO;
     ImGui::Dummy(ImVec2(1, 6 * z));
@@ -93,7 +94,8 @@ public:
     ImGui::InputText("##typed", &typed);
     const bool focused = ImGui::IsItemActive();
     ImGui::End();
-    auto send = [&](u16 k) { compKey(lv, realm, pos, k, true); compKey(lv, realm, pos, k, false); };
+    auto send = [&](u16 k) { compActOrSend(lv, *s->player, json{{"op", "key"}, {"x", pos.x}, {"y", pos.y}, {"z", pos.z}, {"key", (int)k}}); };   // (a guest's go to the host)
+    (void)realm;
     for (unsigned char c : typed) if (c >= 0x20 && c < 0x7f) send(c);
     typed.clear();
     if (ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter)) send(0x11);

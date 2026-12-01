@@ -301,6 +301,7 @@ void compSave(Level& lv, int realm, ivec3 pos, const std::string& src) {
   if (!e) return;
   if (!e->is_object()) *e = json::object();
   (*e)["type"] = "computer"; (*e)["src"] = src;
+  w.blockEntityChanged(pos.x, pos.y, pos.z);   // (saved, and sent to guests)
 }
 
 bool compRun(Level& lv, int realm, ivec3 pos, const std::string& src, std::vector<ShipAsmError>& errors) {
@@ -309,13 +310,39 @@ bool compRun(Level& lv, int realm, ivec3 pos, const std::string& src, std::vecto
   if (!m) return false;
   const bool ok = boot(lv, *m, src);
   errors = m->errors;
-  if (ok) if (json* e = lv.world(realm).blockEntity(pos.x, pos.y, pos.z, true); e && e->is_object()) (*e)["run"] = true;
+  if (ok) if (json* e = lv.world(realm).blockEntity(pos.x, pos.y, pos.z, true); e && e->is_object()) { (*e)["run"] = true; lv.world(realm).blockEntityChanged(pos.x, pos.y, pos.z); }
   return ok;
 }
 
 void compStop(Level& lv, int realm, ivec3 pos) {
   if (Machine* m = machineAt(lv, realm, pos, false)) { m->running = false; syncMonitor(lv, *m); }
-  if (json* e = lv.world(realm).blockEntity(pos.x, pos.y, pos.z); e && e->is_object()) (*e)["run"] = false;
+  if (json* e = lv.world(realm).blockEntity(pos.x, pos.y, pos.z); e && e->is_object()) { (*e)["run"] = false; lv.world(realm).blockEntityChanged(pos.x, pos.y, pos.z); }
+}
+
+void contentAction(Level& lv, Player& p, const std::string& kind, const json& args);   // sim/content.h (it and gameplay.h don't mix)
+
+// ---- a player's hand on a computer: done here on the host, or sent to it from a guest's game (sim/content.cpp "comp") ----
+void compAct(Level& lv, Player& p, const json& a) {
+  if (!a.is_object() || !a.contains("x") || !a.contains("y") || !a.contains("z") || !a["x"].is_number_integer() || !a["y"].is_number_integer() || !a["z"].is_number_integer()) return;
+  const ivec3 pos(a["x"].get<int>(), a["y"].get<int>(), a["z"].get<int>());
+  const std::string op = a.value("op", std::string());
+  if (!isComputer(lv, p.realm, pos) || glm::distance(vec3(pos) + vec3(0.5f), p.pos) > 12) return;   // (at a computer, near it)
+  if (op == "save" || op == "run") {
+    if (!a.contains("src") || !a["src"].is_string() || a["src"].get<std::string>().size() > 65536) return;
+    const std::string src = a["src"].get<std::string>();
+    if (op == "save") { compSave(lv, p.realm, pos, src); return; }
+    std::vector<ShipAsmError> errs;
+    if (!compRun(lv, p.realm, pos, src, errs) && lv.fx)
+      lv.fx->message(p.id, errs.empty() ? std::string("It wouldn't start") : "It wouldn't assemble: line " + std::to_string(errs[0].line) + ": " + errs[0].what, "warn");
+  } else if (op == "stop") compStop(lv, p.realm, pos);
+  else if (op == "key" && a.contains("key") && a["key"].is_number_integer()) {
+    const u16 k = (u16)std::clamp(a["key"].get<int>(), 0, 0xffff);
+    compKey(lv, p.realm, pos, k, true); compKey(lv, p.realm, pos, k, false);
+  }
+}
+void compActOrSend(Level& lv, Player& p, const json& a) {
+  if (lv.isRemote()) contentAction(lv, p, "comp", a);
+  else compAct(lv, p, a);
 }
 
 void compKey(Level& lv, int realm, ivec3 pos, u16 key, bool down) {

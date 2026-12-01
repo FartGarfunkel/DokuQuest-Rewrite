@@ -12,6 +12,7 @@
 #include "sim/suit.h"
 #include "sim/station.h"
 #include "sim/ship.h"
+#include "sim/shipcomp.h"
 #include "sim/maps.h"
 #include "sim/skills.h"
 #include <random>
@@ -169,6 +170,7 @@ public:
       // a guest's deal or job at the waystation (sim/station.h): only aboard it, and checked
       if (args.is_object() && args.value("k", "") == "stationDeal" && p->realm == REALM_STATION && args.contains("stall") && args["stall"].is_string() && args.contains("index") && args["index"].is_number_integer())
         stationDeal(lv, *p, args["stall"].get<std::string>(), args["index"].get<int>());
+      if (args.is_object() && args.value("k", "") == "comp") compAct(lv, *p, args);   // (a guest at a ship computer: checked there)
       if (args.is_object() && args.value("k", "") == "shipTravel" && p->realm == REALM_SHIP && args.contains("to") && args["to"].is_string())
         shipTravel(lv, *p, args["to"].get<std::string>());   // (a guest at the nav table: aboard, checked)
       if (args.is_object() && args.value("k", "") == "stationJob" && p->realm == REALM_STATION && args.contains("id") && args["id"].is_string())
