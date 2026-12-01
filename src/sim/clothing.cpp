@@ -42,30 +42,33 @@ const std::vector<GarmentCut>& garmentCuts() {
     {"longshirt", "Long shirt", CL_SHIRT, true, {WOAD, NAT, IND}}, {"wrap", "Wrap top", CL_SHIRT, true, {ROSE, NAT, MAD}},
     {"tee", "Short sleeves", CL_SHIRT, true, {NAT, ASH, COAL}}, {"longsleeve", "Long sleeves", CL_SHIRT, true, {ASH, NAT, COAL}},
     {"striped", "Striped shirt", CL_SHIRT, true, {NAT, IND, IND}}, {"sleeveless", "Sleeveless", CL_SHIRT, true, {NAT, OAT, WAL}},
+    {"sweater", "Knit sweater", CL_SHIRT, true, {MAD, OAT, MAD}}, {"turtleneck", "Roll neck", CL_SHIRT, true, {COAL, ASH, COAL}},
     // coats
     {"waistcoat", "Waistcoat", CL_COAT, true, {WAL, OCH, WALD}}, {"jacket", "Short jacket", CL_COAT, true, {WOAD, NAT, IND}},
     {"longcoat", "Long coat", CL_COAT, true, {WALD, OCH, COAL}}, {"poncho", "Poncho", CL_COAT, true, {RUST, OCH, WALD}},
-    {"robe", "Robe", CL_COAT, true, {IND, WELD, COAL}},
+    {"robe", "Robe", CL_COAT, true, {IND, WELD, COAL}}, {"hoodie", "Hooded top", CL_COAT, true, {ASH, NAT, COAL}},
     // legs
     {"trousers", "Trousers", CL_LEGS, true, {WAL, WALD, WALD}}, {"breeches", "Breeches", CL_LEGS, true, {OAT, WAL, WALD}},
     {"shorts", "Shorts", CL_LEGS, true, {SAGE, WAL, WALD}}, {"skirt", "Knee skirt", CL_LEGS, true, {MAD, OAT, WALD}},
     {"longskirt", "Long skirt", CL_LEGS, true, {HEA, OAT, WALD}}, {"kilt", "Kilt", CL_LEGS, true, {MOSS, MAD, WALD}},
-    {"leggings", "Leggings", CL_LEGS, true, {COAL, ASH, COAL}},
+    {"leggings", "Leggings", CL_LEGS, true, {COAL, ASH, COAL}}, {"overalls", "Overalls", CL_LEGS, true, {WOAD, OCH, IND}},
     // feet
     {"boots", "Boots", CL_FEET, true, {WAL, WALD, OAT}}, {"shoes", "Low shoes", CL_FEET, true, {WALD, COAL, OCH}},
     {"sandals", "Sandals", CL_FEET, true, {OCH, WAL, WALD}}, {"wraps", "Foot wraps", CL_FEET, true, {NAT, OAT, WAL}},
-    {"tallboots", "Tall boots", CL_FEET, true, {WALD, COAL, OCH}},
+    {"tallboots", "Tall boots", CL_FEET, true, {WALD, COAL, OCH}}, {"furboots", "Fur boots", CL_FEET, true, {WAL, NAT, WALD}},
+    {"moccasins", "Moccasins", CL_FEET, true, {OCH, WAL, MAD}},
     // head
     {"cap", "Cap", CL_HEAD, true, {WOAD, NAT, IND}}, {"hood", "Hood", CL_HEAD, true, {MOSS, OAT, WALD}},
     {"straw", "Straw hat", CL_HEAD, true, {WELD, MAD, OCH}}, {"headscarf", "Headscarf", CL_HEAD, true, {ROSE, NAT, MAD}},
     {"bandana", "Bandana", CL_HEAD, true, {MAD, NAT, MAD}}, {"widehat", "Wide hat", CL_HEAD, true, {RUST, WALD, OCH}},
-    {"beanie", "Knit cap", CL_HEAD, true, {ASH, NAT, COAL}},
+    {"beanie", "Knit cap", CL_HEAD, true, {ASH, NAT, COAL}}, {"headband", "Headband", CL_HEAD, true, {MAD, OCH, MAD}},
     // face
     {"spectacles", "Spectacles", CL_FACE, true, {WALD, NAT, OCH}}, {"eyepatch", "Eyepatch", CL_FACE, true, {COAL, WALD, COAL}},
     {"facescarf", "Face scarf", CL_FACE, true, {WAL, OAT, WALD}}, {"goggles", "Goggles", CL_FACE, true, {WAL, "#8ab8c8", OCH}},
+    {"monocle", "Monocle", CL_FACE, true, {OCH, "#8ab8c8", OCH}},
     // neck
     {"scarf", "Scarf", CL_NECK, true, {MAD, OAT, MAD}}, {"neckerchief", "Neckerchief", CL_NECK, true, {WOAD, NAT, IND}},
-    {"mantle", "Fur mantle", CL_NECK, true, {OAT, NAT, WAL}},
+    {"mantle", "Fur mantle", CL_NECK, true, {OAT, NAT, WAL}}, {"shawl", "Shawl", CL_NECK, true, {HEA, OAT, HEA}},
     // hands
     {"gloves", "Work gloves", CL_HANDS, true, {WAL, WALD, OAT}}, {"handwraps", "Hand wraps", CL_HANDS, true, {NAT, OAT, WAL}},
     {"fingerless", "Fingerless gloves", CL_HANDS, true, {COAL, ASH, COAL}},

@@ -11,6 +11,7 @@ class Level;
 class Player;
 
 constexpr int SHIP_FUEL_MAX = 40;   // fuel cells the tank holds (two tanks' worth)
+constexpr int SHIP_FUEL_RESERVE = 12;   // what its reserve bay holds while the tank is cracked (before the tank repair)
 
 struct NavDest {
   std::string key, name, kind, notes;   // "home" or a world's key (gen/space_bodies.h)
@@ -32,6 +33,7 @@ std::string shipOrbitKey(Level& lv);         // "home", "moon", ...
 std::string shipOrbitName(Level& lv);
 int shipOrbitRealm(Level& lv);               // the realm under the ship: the home world's or the world's
 int shipFuel(Level& lv);
+int shipFuelCap(Level& lv);                  // what it can hold now: the reserve bay till the tank is mended, then the tank
 bool shipInTransit(Level& lv);
 float shipTransitLeft(Level& lv);            // seconds till it arrives
 std::vector<NavDest> navDestinations(Level& lv);

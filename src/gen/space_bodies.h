@@ -20,6 +20,9 @@ struct BodyCard {
   float globeSize = 12;
   vec3 haze{0}, night{0}, dust{0.5f};
   float tripSeconds = 30; int tripOut = 5, tripBack = 5;   // from home orbit
+  json hops;                                   // shorter ways to a neighbour (a moon and its giant): {key: {cost, seconds}}
+  int reach = 7;                               // the ship's repairs done before it can go there (sim/ship.cpp)
+  std::string storms;                          // its weather when the card says ("lightning": a giant's storms); "" by its land
   json land;                                   // the generator's (gen/planet_gen.cpp)
   json life;                                   // its creatures (sim/space_life.cpp)
   json places;                                 // its places (gen/planet_gen.cpp builds them; the observatory's warden: sim/space_life.cpp)
@@ -56,7 +59,7 @@ const std::vector<StarSystem>& starSystems();
 const StarSystem* starSystem(const std::string& key);
 const StarSystem* systemOfWorld(const std::string& worldKey);   // a far world's star; null for the home system's
 
-// weather on other worlds (gen/space_systems.cpp): what storms a world has (0 none, 1 dust, 2 snow), and how hard one blows
+// weather on other worlds (gen/space_systems.cpp): what storms a world has (0 none, 1 dust, 2 snow, 3 lightning), and how hard one blows
 // now (0..1) by its own clock: about a third of the ten-minute stretches bring one, building and fading over a minute
 int bodyStormKind(const BodyCard& b);
 float bodyStorm(const BodyCard& b, i32 seed, i64 day, double time, int& kind);

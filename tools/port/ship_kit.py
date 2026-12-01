@@ -16,6 +16,8 @@ _sm = importlib.util.spec_from_file_location('ship_kit_models', pathlib.Path(__f
 M = importlib.util.module_from_spec(_sm); _sm.loader.exec_module(M)
 _ss = importlib.util.spec_from_file_location('ship_skin_paint', pathlib.Path(__file__).with_name('ship_skin_paint.py'))
 SKP = importlib.util.module_from_spec(_ss); _ss.loader.exec_module(SKP)   # (the rooms' skin's pictures and the props' cloth and leather)
+_sh = importlib.util.spec_from_file_location('ship_hull_paint', pathlib.Path(__file__).with_name('ship_hull_paint.py'))
+SHP = importlib.util.module_from_spec(_sh); _sh.loader.exec_module(SHP)   # (the sculpted hulls' pictures: src/assets/ship_hull.cpp)
 
 METAL = {'sound': 'metal', 'tool': 'pickaxe', 'tier': 1, 'hardness': 4, 'hull': True}
 
@@ -387,6 +389,7 @@ def _painted():
         o2, items, g2 = paint_fittings()
         out.update(o2); glow.update(g2)
         out.update(SKP.all_pictures())
+        out.update(SHP.all_pictures())
         _cache['out'], _cache['glow'], _cache['items'] = out, glow, items
     return _cache['out']
 

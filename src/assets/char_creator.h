@@ -57,6 +57,9 @@ struct CharLook {
   std::string underwear = "smalls";    // sim/clothing.h underwearCuts
   std::string underCol = "#e8e0cc";
   std::string kit;                     // the starting kit the clothes came from ("" = picked one by one)
+  // version 2's parts (assets/look_parts.h; hair, beard and ears take its lists' keys): a muzzle or beak, a tail; the
+  // horns' colour is the beak's and fins' too
+  std::string muzzle = "none", tailKind = "none";
   std::array<Garment, CL_COUNT> clothes;   // the creation clothes (handed out at the first spawn)
 
   json toJson() const;
@@ -89,6 +92,11 @@ void ccClothesFromOutfit(CharLook& L);
 void ccApplyKit(CharLook& L, const std::string& kit);
 // paint a version 2 look's base: the body, face, hair and extras in its underwear, no clothes (what clothes go over)
 void ccPaintBase(const CharLook& L, SkinImage& out);
+// a made character's parts as the record its skin carries (assets/look_parts.h)
+struct LookParts;
+LookParts ccLookParts(const CharLook& L);
+// a people's own look (assets/look_parts.h lookPeoples): its tones, its usual parts and proportions
+void ccApplyPeople(CharLook& L, const std::string& people);
 // the option tables the full creator adds (key, label): eyes2 brows2 nose mouth2 marks2 cheeks age hair2 beard2 pattern lips
 const CCList& ccList2(const std::string& name);
 // paint the look into a skin (creator.js ccPaintSkin + gear3d.js's 3D look); acc (optional, 4096) marks accessory pixels

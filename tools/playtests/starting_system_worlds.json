@@ -1,0 +1,611 @@
+{
+ "_doc": "The starting system's four worlds (tools/port/starting_system.py, gen/planet_gen.cpp), on Smooth land: beamed down to the Moon, Rust, Thane and Brimstone in turn, each by day: over one of its plants where it grew (the seed is fixed: each plant's place known), standing on the land beside it, with its creatures called up beside it, then a wide look over the land, then its sky (home over the Moon, the giant over Rust and over Brimstone, Brimstone over Thane; skyFind keeps the clock where the body is up and no storm blows), and Thane in a lightning storm. Shots to scratch/ss_<world>_*.png where the game is started from.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "smoothTerrain",
+   "value": true
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "shipState",
+   "level": 8,
+   "fuel": 40,
+   "power": true
+  },
+  {
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "do": "shipState",
+   "orbit": "moon"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "wait": 5,
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 3000,
+   "do": "expect",
+   "realm": 5
+  },
+  {
+   "wait": 900,
+   "do": "anchor"
+  },
+  {
+   "do": "skyFind",
+   "key": "home",
+   "bodyMin": 0.15,
+   "sunMin": 0.55
+  },
+  {
+   "do": "tp",
+   "x": 6.5,
+   "y": 1702,
+   "z": 4.5,
+   "wait": 5
+  },
+  {
+   "wait": 30,
+   "do": "ground",
+   "dy": 0.6
+  },
+  {
+   "wait": 5,
+   "do": "lookAt",
+   "x": 11,
+   "y": 1680,
+   "z": 0
+  },
+  {
+   "wait": 200,
+   "do": "cmd",
+   "text": "/summon regolith_hopper 3"
+  },
+  {
+   "wait": 160,
+   "do": "shot",
+   "path": "scratch/ss_moon_plants.png"
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1706,
+   "z": 0.5
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 30,
+   "pitch": -20
+  },
+  {
+   "wait": 160,
+   "do": "shot",
+   "path": "scratch/ss_moon_land.png"
+  },
+  {
+   "do": "skyFind",
+   "key": "home",
+   "bodyMin": 0.15,
+   "litMin": 0.6
+  },
+  {
+   "wait": 5,
+   "do": "lookSky",
+   "what": "body",
+   "key": "home",
+   "dy": -12
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "scratch/ss_moon_sky.png"
+  },
+  {
+   "do": "give",
+   "item": "ship_beacon",
+   "clear": true
+  },
+  {
+   "do": "select",
+   "slot": 0
+  },
+  {
+   "do": "look",
+   "yaw": 0,
+   "pitch": 10
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 3000,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "shipState",
+   "orbit": "rust"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "wait": 5,
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 3000,
+   "do": "expect",
+   "realm": 6
+  },
+  {
+   "wait": 900,
+   "do": "anchor"
+  },
+  {
+   "do": "skyFind",
+   "key": "thane",
+   "bodyMin": 0.3,
+   "sunMin": 0.4
+  },
+  {
+   "do": "tp",
+   "x": 26.5,
+   "y": 1700,
+   "z": 15.5,
+   "wait": 5
+  },
+  {
+   "wait": 30,
+   "do": "ground",
+   "dy": 0.6
+  },
+  {
+   "wait": 5,
+   "do": "lookAt",
+   "x": 21,
+   "y": 1667,
+   "z": 10
+  },
+  {
+   "wait": 200,
+   "do": "cmd",
+   "text": "/summon rust_beetle 2"
+  },
+  {
+   "wait": 20,
+   "do": "cmd",
+   "text": "/summon dune_skimmer 1"
+  },
+  {
+   "wait": 160,
+   "do": "shot",
+   "path": "scratch/ss_rust_plants.png"
+  },
+  {
+   "do": "tp",
+   "x": -67.5,
+   "y": 1662,
+   "z": -12.5,
+   "wait": 5
+  },
+  {
+   "wait": 30,
+   "do": "ground",
+   "dy": 0.6
+  },
+  {
+   "wait": 5,
+   "do": "lookAt",
+   "x": -74,
+   "y": 1630,
+   "z": -19
+  },
+  {
+   "wait": 200,
+   "do": "shot",
+   "path": "scratch/ss_rust_reeds.png"
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1706,
+   "z": 0.5
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 60,
+   "pitch": -24
+  },
+  {
+   "wait": 160,
+   "do": "shot",
+   "path": "scratch/ss_rust_land.png"
+  },
+  {
+   "wait": 5,
+   "do": "lookSky",
+   "what": "body",
+   "key": "thane",
+   "dy": -14
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "scratch/ss_rust_sky.png"
+  },
+  {
+   "do": "give",
+   "item": "ship_beacon",
+   "clear": true
+  },
+  {
+   "do": "select",
+   "slot": 0
+  },
+  {
+   "do": "look",
+   "yaw": 0,
+   "pitch": 10
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 3000,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "shipState",
+   "orbit": "thane"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "wait": 5,
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 3000,
+   "do": "expect",
+   "realm": 9
+  },
+  {
+   "wait": 900,
+   "do": "anchor"
+  },
+  {
+   "do": "skyFind",
+   "key": "brimstone",
+   "bodyMin": 0.2,
+   "sunMin": 0.5
+  },
+  {
+   "do": "tp",
+   "x": -1.5,
+   "y": 1700,
+   "z": -1.5,
+   "wait": 5
+  },
+  {
+   "wait": 30,
+   "do": "ground",
+   "dy": 0.6
+  },
+  {
+   "wait": 5,
+   "do": "lookAt",
+   "x": 4,
+   "y": 1676,
+   "z": 5
+  },
+  {
+   "wait": 200,
+   "do": "cmd",
+   "text": "/summon gasbag_drifter 2"
+  },
+  {
+   "wait": 160,
+   "do": "shot",
+   "path": "scratch/ss_thane_plants.png"
+  },
+  {
+   "do": "tp",
+   "x": -0.5,
+   "y": 1700,
+   "z": -17.5,
+   "wait": 5
+  },
+  {
+   "wait": 30,
+   "do": "ground",
+   "dy": 0.6
+  },
+  {
+   "wait": 5,
+   "do": "lookAt",
+   "x": -5,
+   "y": 1675,
+   "z": -23
+  },
+  {
+   "wait": 200,
+   "do": "shot",
+   "path": "scratch/ss_thane_grass.png"
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1694,
+   "z": 0.5
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 45,
+   "pitch": -12
+  },
+  {
+   "wait": 200,
+   "do": "shot",
+   "path": "scratch/ss_thane_land.png"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/summon storm_ray 1"
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 12,
+   "y": 2,
+   "z": 12
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "entity": "storm_ray"
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "scratch/ss_thane_ray.png"
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1694,
+   "z": 0.5
+  },
+  {
+   "wait": 5,
+   "do": "lookSky",
+   "what": "body",
+   "key": "brimstone",
+   "dy": -10
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "scratch/ss_thane_sky.png"
+  },
+  {
+   "do": "stormNow"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 45,
+   "pitch": -6
+  },
+  {
+   "wait": 240,
+   "do": "shot",
+   "path": "scratch/ss_thane_storm.png"
+  },
+  {
+   "do": "give",
+   "item": "ship_beacon",
+   "clear": true
+  },
+  {
+   "do": "select",
+   "slot": 0
+  },
+  {
+   "do": "look",
+   "yaw": 0,
+   "pitch": 10
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 3000,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "shipState",
+   "orbit": "brimstone"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "wait": 5,
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 3000,
+   "do": "expect",
+   "realm": 7
+  },
+  {
+   "wait": 900,
+   "do": "anchor"
+  },
+  {
+   "do": "skyFind",
+   "key": "thane",
+   "bodyMin": 0.2,
+   "sunMin": 0.15,
+   "litMin": 0.35
+  },
+  {
+   "do": "tp",
+   "x": 50.5,
+   "y": 1700,
+   "z": -11.5,
+   "wait": 5
+  },
+  {
+   "wait": 30,
+   "do": "ground",
+   "dy": 0.6
+  },
+  {
+   "wait": 5,
+   "do": "lookAt",
+   "x": 46,
+   "y": 1675,
+   "z": -16
+  },
+  {
+   "wait": 200,
+   "do": "cmd",
+   "text": "/summon sulphur_crab 1"
+  },
+  {
+   "wait": 20,
+   "do": "cmd",
+   "text": "/summon magma_slug 1"
+  },
+  {
+   "wait": 160,
+   "do": "shot",
+   "path": "scratch/ss_brimstone_plants.png"
+  },
+  {
+   "do": "tp",
+   "x": 64.5,
+   "y": 1700,
+   "z": -2.5,
+   "wait": 5
+  },
+  {
+   "wait": 30,
+   "do": "ground",
+   "dy": 0.6
+  },
+  {
+   "wait": 5,
+   "do": "lookAt",
+   "x": 60,
+   "y": 1675,
+   "z": -7
+  },
+  {
+   "wait": 200,
+   "do": "shot",
+   "path": "scratch/ss_brimstone_roots.png"
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1698,
+   "z": 0.5
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 0,
+   "pitch": -15
+  },
+  {
+   "wait": 160,
+   "do": "shot",
+   "path": "scratch/ss_brimstone_land.png"
+  },
+  {
+   "wait": 5,
+   "do": "lookSky",
+   "what": "body",
+   "key": "thane",
+   "dy": -16
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "scratch/ss_brimstone_sky.png"
+  },
+  {
+   "wait": 3,
+   "do": "quit"
+  }
+ ]
+}

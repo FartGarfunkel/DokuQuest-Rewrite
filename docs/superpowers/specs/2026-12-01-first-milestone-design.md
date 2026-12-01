@@ -39,6 +39,13 @@ what) are `wornLayers`. The creator (`ui/creator_screen.cpp`) is the seven tabs,
 Older characters keep their painted outfit until opened in the creator, which turns it into clothes. Left for later:
 crafting better clothes, the clothes' slots over the network (`net/`: guests see their creation clothes), dyes, warmth.
 
+**After the owner's first try (2026-12-01, branch creator-fix):** a made character is never read from its pixels (no
+hair, hats, beards or boots found in its skin): its rounded head and bare body stay plain and only the chosen parts are
+added (`assets/look_parts.h`: 50 hair styles in four lengths, 16 beards, 11 ears, 8 muzzles and beaks, 6 tails, belts
+with buckle and loops), each fitted to sit inside the suit's helmet. Orc, tiefling and dragon folk are gone (older
+characters keep their features as parts); 13 peoples, the new ones modelled on the references' bird, plant, sea, fox,
+ape, marsh and made folk. Bare feet in underwear; 60 clothing cuts.
+
 ## 3. The starting space suit, equipped in the ship
 
 A suit on its stand aboard; use it to put it on (and take it off back onto the stand). Remodelled as the direction notes
@@ -80,6 +87,33 @@ roles under our own names. The table below is the shape it takes; the study fill
 The repairs reorder to follow it: home materials first (power, focus, hull, cargo: the ship can cruise in the system),
 then the Moon (drive), Rust (tank, nav), Thane and Brimstone (the jump coil) — and the jump takes you to the next system. Each world is
 harder than the last (air, cold or heat, hostile life), so the suit's upgrades come along the same path.
+
+### What the study gave (built: tools/port/starting_system.py; checked: tools/test_starting_system.cpp)
+
+The model, from the decompiles: the open-space reference's substance table (every world's basics, a star metal per star
+colour, an element per biome kind, cave minerals, gases), its gas-per-biome table (hot, barren and lava worlds one gas;
+frozen and radioactive another; lush and toxic a third; sea worlds a fourth) and its gas-giant biome and weather (floating
+sky rocks over the surface, resource crystals of crystallised gas, gas vents and steamers, cloud grass, crashed ships;
+hot, lightning and tornadoes always); the voxel space game's voxeldistributions, worldbiomes and worlds (each kind of world
+two groups of ores, the rarer deeper; the harder worlds the rarer groups: a scorched world's precious metals and fuel with
+its radioactives); the side-on space sandbox's ore distributions and celestial config (one signature metal per danger
+tier, moons as fuel worlds, a core layer, gas giants with moons); the side-on dig-and-build game's ore pairs.
+
+| Body | Ores and deep fuel | Plants | Creatures (drops) | Its suit |
+|---|---|---|---|---|
+| Home | the game's own; crude shale deep | the game's own | the game's own | (the patchwork suit is made here) |
+| The Moon | iron, moonsilver, mithril deep, frost fuel deep and in crater ice, moon garnet in the near rock | frost blooms on crater ice and in caves (rime shards) | regolith hoppers (shell plates, meat), regolith mites, crystal wisps | patchwork + a heater |
+| Rust | iron, copper, heliotite (the amber star's metal), gold deep, ferrospar deep, crude shale, frozen crude in the caps | rust reeds in the canyons (fibre), dust bulbs (food) | rust beetles (oxide, iron), dune skimmers (membrane), salt hoppers, rust crawlers, dust devils | voidwalker (the Moon's moonsilver) |
+| Thane | skyrock islands over a cloud deck: iron, cloudgold in their cores, storm vents (storm gas), storm glass on the rock | cloud grass (down), drift bladders under the islands (gas sacs) | storm rays (hide), gasbag drifters (gas), spark wisps | pathfinder (Rust's sunbrass) |
+| Brimstone | cinderite, fire opal, gas pockets, basalt coal, sulphur; ignium deepest (radioactive) | ember caps by the lava (spores), char roots in the ash (food) | sulphur crabs (sulphur, shell plates), magma slugs (ember oil), the slimes, cinder wisps, ember fuselings, the cinder golem | pathfinder; deepfarer from its fire opal |
+
+Refining: every world's fuel into fuel cells at the refinery (crude 1, frost 2, gas 3, storm gas 3, ember oil 2, a bladder
+sac 1), raw ignium into an ignium cell; frost and rime into coolant; heliotite and a moon garnet into a star lens.
+
+The repairs: couplings, focus, hull, cargo (home: the ship cruises to the Moon and the waystation on its reserve bay of 12
+cells); the drive (the Moon: moonsilver and coolant; Rust opens); the tank and the navigation core (Rust: ferrospar,
+sunbrass, reed fibre; a star lens; 40 cells; Thane and Brimstone open, a short hop apart); the jump coil (Thane's
+cloudgold and storm glass, Brimstone's ignium cells and fire opal, the Moon's star chart).
 
 ## 5. Ship parts, found or made over time
 

@@ -550,7 +550,7 @@ void runStep(App& a, const json& st) {
       if (st.value("day", true) && std::sin(sunT * 6.2831853) < 0.4) continue;   // (by day, so it can be seen)
       if (bodyStorm(*b, s->level->info.seed, (i64)std::floor(t / DAY_LEN), std::fmod(t, (double)DAY_LEN), kind) > 0.3f) {
         s->level->info.day = (i64)std::floor(t / DAY_LEN); s->level->info.time = std::fmod(t, (double)DAY_LEN); found = true;
-        DQ_LOG("test: a %s on %s, day %lld", kind == 2 ? "blizzard" : "dust storm", b->name.c_str(), (long long)s->level->info.day);
+        DQ_LOG("test: a %s on %s, day %lld", kind == 2 ? "blizzard" : kind == 3 ? "lightning storm" : "dust storm", b->name.c_str(), (long long)s->level->info.day);
       }
     }
     result(found, "a storm to be had on this world");

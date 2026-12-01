@@ -1,5 +1,5 @@
 {
- "_doc": "The home system's other worlds (space, stage 4; docs/research/PLANETS_FUEL_TRAVEL_NOTES.md 7). Each is a realm of its own (realm id), its land made by gen/planet_gen.cpp from the card's land section (band-local y, 0..255), its place read by the game: gravity (1 = home), air (breathable, thin, none, poison), warmth in degrees C (day, night, deep = 12+ blocks down), radiation (0-5, on the surface), the sky's look, its day in home days. trip: the ship's cruise from home orbit (seconds) and fuel cells each way. life: its creatures (sim/space_life.cpp), where (surface or cave), how often (weight), how many together, day or night only.",
+ "_doc": "The home system's other worlds (the first milestone's section 4: docs/superpowers/specs/2026-12-01-first-milestone-design.md; tools/port/starting_system.py writes their lists). Each is a realm of its own (realm id), its land made by gen/planet_gen.cpp from the card's land section (band-local y, 0..255): a height or (deck, islands) a cloud deck with floating islands; its ores in veins; its flora (on: surface, ground, cave, crater, under: hanging under an island). Its place read by the game: gravity (1 = home), air (breathable, thin, none, poison), warmth in degrees C (day, night, deep = 12+ blocks down, or under a giant's cloud deck), radiation (0-5, on the surface), storms (dust, snow, lightning), the sky's look, its day in home days. reach: the ship's repairs done before it can go there (sim/ship.cpp). trip: the ship's cruise from home orbit (seconds) and fuel cells each way; hops: a shorter way to a neighbour. life: its creatures (sim/space_life.cpp), where (surface, cave or air), how often (weight), how many together, day or night only.",
  "bodies": {
   "moon": {
    "name": "the Moon",
@@ -31,7 +31,7 @@
     "out": 5,
     "back": 4
    },
-   "notes": "Moonsilver deep down; frost fuel in the deep and in the dark of crater floors.",
+   "notes": "Airless and cold in the shadow, baking in the sun. Moonsilver deep down, mithril deeper; frost fuel in the deep and in the dark of crater floors, where frost blooms grow; moon garnets in the rock near the surface.",
    "land": {
     "base": 150,
     "amp": 9,
@@ -124,6 +124,25 @@
       "craterFloor": true,
       "per": 1,
       "size": 2
+     },
+     {
+      "block": "moon_garnet_ore",
+      "from": 118,
+      "to": 158,
+      "per": 1.5,
+      "size": 3
+     }
+    ],
+    "flora": [
+     {
+      "block": "frost_bloom",
+      "on": "crater",
+      "per": 4
+     },
+     {
+      "block": "frost_bloom",
+      "on": "cave",
+      "per": 2
      }
     ]
    },
@@ -145,6 +164,15 @@
       1,
       1
      ]
+    },
+    {
+     "type": "regolith_hopper",
+     "where": "surface",
+     "weight": 5,
+     "group": [
+      2,
+      4
+     ]
     }
    ],
    "places": [
@@ -158,7 +186,8 @@
      "x": 512,
      "z": -384
     }
-   ]
+   ],
+   "reach": 4
   },
   "rust": {
    "name": "Rust",
@@ -194,7 +223,7 @@
     "out": 6,
     "back": 5
    },
-   "notes": "Heliotite in the crust (alloy it into sunbrass); frozen crude in the polar ice.",
+   "notes": "Thin cold air, red dust and canyons. Heliotite in the crust (alloy it into sunbrass); ferrospar deep in the rock; gold deeper; frozen crude in the polar ice. Rust reeds in the canyon floors, dust bulbs on the plains.",
    "land": {
     "base": 150,
     "amp": 22,
@@ -296,6 +325,27 @@
       "to": 48,
       "per": 2,
       "size": 6
+     },
+     {
+      "block": "ferrospar_ore",
+      "from": 12,
+      "to": 80,
+      "per": 3,
+      "size": 5
+     }
+    ],
+    "flora": [
+     {
+      "block": "rust_reed",
+      "on": "surface",
+      "per": 6,
+      "below": 142,
+      "cluster": 4
+     },
+     {
+      "block": "dust_bulb_plant",
+      "on": "surface",
+      "per": 1.5
      }
     ]
    },
@@ -338,6 +388,25 @@
       1,
       2
      ]
+    },
+    {
+     "type": "rust_beetle",
+     "where": "surface",
+     "weight": 4,
+     "group": [
+      1,
+      2
+     ]
+    },
+    {
+     "type": "dune_skimmer",
+     "where": "air",
+     "weight": 2,
+     "group": [
+      1,
+      2
+     ],
+     "day": true
     }
    ],
    "places": [
@@ -345,6 +414,163 @@
      "kind": "camp",
      "cell": 512,
      "chance": 0.5
+    }
+   ],
+   "reach": 5
+  },
+  "thane": {
+   "name": "Thane",
+   "short": "Thane",
+   "realm": 9,
+   "tier": 3,
+   "reach": 7,
+   "kind": "ringed gas giant: skyrock islands over a stormy cloud deck",
+   "gravity": 0.6,
+   "air": "poison",
+   "temp": {
+    "day": 55,
+    "night": 38,
+    "deep": 120
+   },
+   "rad": 0,
+   "dayDays": 0.45,
+   "sky": {
+    "kind": "thin",
+    "haze": [
+     0.86,
+     0.7,
+     0.46
+    ],
+    "night": [
+     0.08,
+     0.05,
+     0.04
+    ]
+   },
+   "storms": "lightning",
+   "trip": {
+    "seconds": 55,
+    "out": 8,
+    "back": 7,
+    "hops": {
+     "brimstone": {
+      "cost": 2,
+      "seconds": 14
+     }
+    }
+   },
+   "notes": "No ground: islands of skyrock float over a deck of cloud. Storm vents breathe storm gas; storm glass grows on the rock; cloudgold in the islands' cores. Lightning storms most of the time; under the deck the pressure cooks you.",
+   "land": {
+    "deck": {
+     "block": "cloud_deck",
+     "level": 92,
+     "amp": 5,
+     "scale": 80
+    },
+    "islands": {
+     "cell": 72,
+     "chance": 0.8,
+     "rMin": 9,
+     "rMax": 24,
+     "yMin": 108,
+     "yMax": 168,
+     "depth": 1.1
+    },
+    "surface": [
+     [
+      "cloud_turf",
+      1
+     ],
+     [
+      "skyrock",
+      3
+     ]
+    ],
+    "rock": [
+     [
+      "skyrock",
+      999
+     ]
+    ],
+    "ores": [
+     {
+      "block": "iron_ore",
+      "from": 104,
+      "to": 175,
+      "per": 4,
+      "size": 5
+     },
+     {
+      "block": "cloudgold_ore",
+      "from": 100,
+      "to": 160,
+      "per": 2.5,
+      "size": 4
+     }
+    ],
+    "flora": [
+     {
+      "block": "cloud_grass",
+      "on": "surface",
+      "per": 10
+     },
+     {
+      "block": "storm_glass_cluster",
+      "on": "surface",
+      "per": 1.2
+     },
+     {
+      "block": "storm_vent",
+      "on": "ground",
+      "per": 1.5
+     },
+     {
+      "block": "drift_bladder",
+      "on": "under",
+      "per": 3
+     },
+     {
+      "block": "storm_glass_cluster",
+      "on": "under",
+      "per": 1.5
+     }
+    ]
+   },
+   "life": [
+    {
+     "type": "gasbag_drifter",
+     "where": "air",
+     "weight": 5,
+     "group": [
+      2,
+      4
+     ]
+    },
+    {
+     "type": "storm_ray",
+     "where": "air",
+     "weight": 3,
+     "group": [
+      1,
+      2
+     ]
+    },
+    {
+     "type": "spark_wisp",
+     "where": "surface",
+     "weight": 2,
+     "group": [
+      1,
+      2
+     ],
+     "night": true
+    }
+   ],
+   "places": [
+    {
+     "kind": "probe",
+     "cell": 400,
+     "chance": 0.55
     }
    ]
   },
@@ -377,9 +603,15 @@
    "trip": {
     "seconds": 60,
     "out": 9,
-    "back": 8
+    "back": 8,
+    "hops": {
+     "thane": {
+      "cost": 2,
+      "seconds": 14
+     }
+    }
    },
-   "notes": "Fire opal beside the lava; gas pockets sealed in the deep rock; rich cinderite.",
+   "notes": "Hot, airless and hostile, the giant filling its sky. Fire opal beside the lava; gas pockets sealed in the deep rock; rich cinderite; ignium deepest of all (it's radioactive). Ember caps glow by the lava, char roots grow in the ash.",
    "land": {
     "base": 146,
     "amp": 16,
@@ -472,6 +704,30 @@
       "to": 90,
       "per": 2,
       "size": 4
+     },
+     {
+      "block": "ignium_ore",
+      "from": 8,
+      "to": 50,
+      "per": 1.2,
+      "size": 3
+     }
+    ],
+    "flora": [
+     {
+      "block": "ember_cap",
+      "on": "surface",
+      "per": 2
+     },
+     {
+      "block": "ember_cap",
+      "on": "cave",
+      "per": 2
+     },
+     {
+      "block": "char_root_plant",
+      "on": "surface",
+      "per": 2.5
      }
     ]
    },
@@ -521,6 +777,33 @@
       1,
       1
      ]
+    },
+    {
+     "type": "sulphur_crab",
+     "where": "surface",
+     "weight": 4,
+     "group": [
+      1,
+      2
+     ]
+    },
+    {
+     "type": "magma_slug",
+     "where": "surface",
+     "weight": 3,
+     "group": [
+      1,
+      1
+     ]
+    },
+    {
+     "type": "magma_slug",
+     "where": "cave",
+     "weight": 2,
+     "group": [
+      1,
+      2
+     ]
     }
    ],
    "places": [
@@ -529,7 +812,8 @@
      "cell": 480,
      "chance": 0.45
     }
-   ]
+   ],
+   "reach": 7
   }
  }
 }

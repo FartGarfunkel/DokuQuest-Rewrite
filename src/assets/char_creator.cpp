@@ -4,6 +4,7 @@
 #include "common/noise.h"
 #include "assets/pack_fs.h"
 #include "assets/garment_paint.h"
+#include "assets/look_parts.h"
 #include <mutex>
 #include <map>
 
@@ -90,12 +91,13 @@ const std::vector<std::string>& ccPalette(const std::string& name) {
 const CCList& ccList2(const std::string& name) {
   static const std::map<std::string, CCList> T = {
     {"eyes2", {{"round", "Round"}, {"almond", "Almond"}, {"narrow", "Narrow"}, {"wide", "Wide"}, {"large", "Large"}, {"small", "Small"}, {"sleepy", "Heavy-lidded"},
-               {"bright", "Bright"}, {"cat", "Cat"}, {"slit", "Slit"}, {"glow", "Glowing"}}},
+               {"bright", "Bright"}, {"cat", "Cat"}, {"slit", "Slit"}, {"glow", "Glowing"}, {"hooded", "Hooded"}, {"sharp", "Sharp"}, {"soft", "Soft"}}},
     {"brows2", {{"plain", "Plain"}, {"thick", "Thick"}, {"thin", "Thin"}, {"arched", "Arched"}, {"angry", "Low and fierce"}, {"worried", "Raised"},
-                {"bushy", "Bushy"}, {"joined", "Joined"}, {"none", "None"}}},
-    {"nose", {{"straight", "Straight"}, {"button", "Button"}, {"broad", "Broad"}, {"long", "Long"}, {"hooked", "Hooked"}, {"flat", "Flat"}, {"snub", "Snub"}, {"none", "Faint"}}},
+                {"bushy", "Bushy"}, {"joined", "Joined"}, {"straight", "Long and straight"}, {"flicked", "Flicked up"}, {"soft", "Soft"}, {"none", "None"}}},
+    {"nose", {{"straight", "Straight"}, {"button", "Button"}, {"broad", "Broad"}, {"long", "Long"}, {"hooked", "Hooked"}, {"flat", "Flat"}, {"snub", "Snub"},
+              {"pointed", "Pointed"}, {"round", "Round"}, {"none", "Faint"}}},
     {"mouth2", {{"plain", "Plain"}, {"smile", "Smile"}, {"grin", "Grin"}, {"smirk", "Smirk"}, {"stern", "Stern"}, {"frown", "Frown"}, {"pout", "Full lips"},
-                {"wide", "Wide"}, {"open", "Open"}}},
+                {"wide", "Wide"}, {"open", "Open"}, {"pursed", "Pursed"}, {"toothy", "Toothy"}}},
     {"marks2", {{"none", "None"}, {"freckles", "Freckles"}, {"blush", "Rosy cheeks"}, {"moles", "Beauty mark"}, {"scar", "Scar (right)"}, {"scarL", "Scar (left)"},
                 {"kohl", "Dark-rimmed eyes"}, {"paint", "War paint"}, {"stripes", "Paint stripes"}, {"dots", "Paint dots"}, {"tear", "Tear mark"}, {"tattoo", "Markings"}}},
     {"cheeks", {{"none", "Plain"}, {"high", "High"}, {"round", "Round"}, {"hollow", "Hollow"}}},
@@ -221,6 +223,7 @@ json CharLook::toJson() const {
     if (!lipCol.empty()) j["lipCol"] = lipCol;
     if (!hairTips.empty()) j["hairTips"] = hairTips;
     if (!kit.empty()) j["kit"] = kit;
+    j["muzzle"] = muzzle; j["tailKind"] = tailKind;
     json c = json::object();
     for (int i = 0; i < CL_COUNT; i++) if (!clothes[i].empty()) c[clothSlotKey(i)] = clothes[i].toJson();
     j["clothes"] = c;
@@ -250,6 +253,7 @@ CharLook CharLook::fromJson(const json& j) {
   if (L.version >= 2) {
     S("browCol", L.browCol); S("noseShape", L.noseShape); S("lipCol", L.lipCol); S("cheeks", L.cheeks); S("age", L.age); S("markCol", L.markCol);
     S("hairTips", L.hairTips); S("pattern", L.pattern); S("patternCol", L.patternCol); S("underwear", L.underwear); S("underCol", L.underCol); S("kit", L.kit);
+    S("muzzle", L.muzzle); S("tailKind", L.tailKind);
     bool okU = false;
     for (auto& u : underwearCuts()) okU |= u.first == L.underwear;
     if (!okU) L.underwear = "smalls";
@@ -273,8 +277,26 @@ void ccApplyKit(CharLook& L, const std::string& kit) {
   L.kit = kit;
 }
 
+// an older look's hair, beard, ears and people in the version 2 lists (the parts system's keys)
+static void ccPartsFromOld(CharLook& L) {
+  static const std::map<std::string, std::string> HAIR = {{"wild", "shag"}, {"dreads", "locs"}, {"pompadour", "quiff"}, {"manbun", "lowbun"}};
+  if (auto it = HAIR.find(L.hair); it != HAIR.end()) L.hair = it->second;
+  if (L.ears == "round") L.ears = "none";
+  const std::string sp = L.species;
+  if (sp == "orc" || sp == "tiefling" || sp == "dragonborn") {   // (no longer offered: the human body, their features kept as parts)
+    L.species = "human";
+    if (sp == "dragonborn") { L.muzzle = "snout"; L.tailKind = "thick"; L.pattern = "scales"; }
+    if (sp == "tiefling" && L.tail) L.tailKind = "thin";
+  } else {
+    if (L.snout) L.muzzle = "snout";
+    if (L.tail) L.tailKind = "thin";
+  }
+  L.snout = false; L.tail = false;
+}
+
 void ccClothesFromOutfit(CharLook& L) {
   if (L.version >= 2) return;
+  ccPartsFromOld(L);
   std::array<std::string, 4> cs = L.cols;
   if (cs[0].empty()) if (auto* o = ccOutfit(L.outfit)) cs = o->cols;
   const std::string &main = cs[0], &trim = cs[1], &legs = cs[2], &boots = cs[3];
@@ -332,6 +354,49 @@ void ccClothesFromOutfit(CharLook& L) {
   L.version = 2;
 }
 
+LookParts ccLookParts(const CharLook& L) {
+  LookParts P;
+  auto rgb = [](const std::string& h, vec3 d) {
+    if (h.size() < 7 || h[0] != '#') return d;
+    const unsigned v = (unsigned)std::strtoul(h.c_str() + 1, nullptr, 16);
+    return vec3((v >> 16) & 255, (v >> 8) & 255, v & 255);
+  };
+  P.people = (u8)std::max(0, [&] { int i = 0; for (auto& p : lookPeoples()) { if (L.species == p.key) return i; i++; } return 0; }());
+  P.hair = (u8)partIndex(lookHairStyles(), L.hair);
+  P.beard = (u8)partIndex(lookBeards(), L.beard);
+  P.ears = (u8)partIndex(lookEars(), L.ears);
+  P.muzzle = (u8)partIndex(lookMuzzles(), L.muzzle);
+  P.tail = (u8)partIndex(lookTails(), L.tailKind);
+  P.hairCol = rgb(L.hairCol, P.hairCol);
+  P.tips = !L.hairTips.empty(); P.tipCol = rgb(L.hairTips, P.tipCol);
+  P.beardCol = rgb(L.beardCol.empty() ? L.hairCol : L.beardCol, P.hairCol);
+  P.skin = rgb(L.skin, P.skin);
+  P.extraCol = rgb(L.hornCol, P.extraCol);
+  P.boots = 0;   // (bare feet: shoes are clothes, assets/garment_paint.h)
+  return P;
+}
+
+void ccApplyPeople(CharLook& L, const std::string& key) {
+  const People* P = lookPeople(key);
+  if (!P) return;
+  L.species = P->key;
+  if (!P->skins.empty()) L.skin = P->skins[0];
+  else if (std::find(ccPalette("skin2").begin(), ccPalette("skin2").end(), L.skin) == ccPalette("skin2").end()) L.skin = ccPalette("skin2")[8];   // (from another people's tones back to a natural one)
+  L.hair = P->hair; L.ears = P->ears; L.muzzle = P->muzzle; L.tailKind = P->tail; L.eyes = P->eyes;
+  L.shape.height = P->height; L.shape.build = P->build;
+  L.tusks = L.snout = L.tail = L.nose = false; L.horns = "none";
+  if (key == "dwarf" && L.sex != "f") L.beard = "full";
+  else if (key == "plumed" || key == "leafkin" || key == "finfolk" || key == "frogkin" || key == "automaton") L.beard = "none";
+  if (key == "plumed") L.hornCol = "#d8a030";
+  if (key == "finfolk") { L.hornCol = "#4a8aa0"; L.pattern = "scales"; L.patternCol = "#2a5a6a"; }
+  if (key == "leafkin") { L.hairCol = "#5e7a3a"; L.pattern = "bark"; L.patternCol = "#4a3a2a"; }
+  if (key == "vulpin") L.hairCol = L.skin;
+  if (key == "simian") { L.hairCol = "#3a2a20"; L.brows = "bushy"; }
+  if (key == "automaton") { L.eyeCol = "#40c0d0"; L.pattern = "none"; }
+  if (key == "frogkin") { L.mouth = "wide"; L.eyes = "large"; }
+  if (key == "gnome") L.nose = true;
+}
+
 CharLook ccNewLook(std::optional<u32> seed, const std::string& sex) {
   CharLook L = ccDefaultLook(seed, sex);
   Mulberry32 R(seed ? *seed * 7919u + 13u : (u32)(unixMillis() * 2246822519ull >> 9) | 1u);
@@ -340,6 +405,8 @@ CharLook ccNewLook(std::optional<u32> seed, const std::string& sex) {
   const bool f = L.sex == "f";
   ccClothesFromOutfit(L);   // (its outfit to clothes: then a kit over it)
   L.version = 2;
+  L.shape.headShape = "round";   // (the made head is rounded, as the suit's helmet is)
+  if (L.ears == "none" && R() < 0.3) L.ears = "round";
   L.skin = pickS(ccPalette("skin2"));
   L.noseShape = pick(ccList2("nose"));
   if (L.noseShape == "none") L.noseShape = "straight";

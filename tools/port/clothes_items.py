@@ -13,16 +13,18 @@ CUTS = [
     ('tunic', 'Tunic', 'shirt'), ('workshirt', 'Work Shirt', 'shirt'), ('smock', 'Smock', 'shirt'), ('laced', 'Laced Shirt', 'shirt'),
     ('longshirt', 'Long Shirt', 'shirt'), ('wrap', 'Wrap Top', 'shirt'), ('tee', 'Short-Sleeved Shirt', 'shirt'),
     ('longsleeve', 'Long-Sleeved Shirt', 'shirt'), ('striped', 'Striped Shirt', 'shirt'), ('sleeveless', 'Sleeveless Shirt', 'shirt'),
+    ('sweater', 'Knit Sweater', 'shirt'), ('turtleneck', 'Roll-Neck Shirt', 'shirt'),
     ('waistcoat', 'Waistcoat', 'coat'), ('jacket', 'Short Jacket', 'coat'), ('longcoat', 'Long Coat', 'coat'), ('poncho', 'Poncho', 'coat'),
-    ('robe', 'Robe', 'coat'),
+    ('robe', 'Robe', 'coat'), ('hoodie', 'Hooded Top', 'coat'),
     ('trousers', 'Trousers', 'legs'), ('breeches', 'Breeches', 'legs'), ('shorts', 'Shorts', 'legs'), ('skirt', 'Knee Skirt', 'legs'),
-    ('longskirt', 'Long Skirt', 'legs'), ('kilt', 'Kilt', 'legs'), ('leggings', 'Leggings', 'legs'),
+    ('longskirt', 'Long Skirt', 'legs'), ('kilt', 'Kilt', 'legs'), ('leggings', 'Leggings', 'legs'), ('overalls', 'Overalls', 'legs'),
     ('boots', 'Boots', 'feet'), ('shoes', 'Low Shoes', 'feet'), ('sandals', 'Sandals', 'feet'), ('wraps', 'Foot Wraps', 'feet'),
-    ('tallboots', 'Tall Boots', 'feet'),
+    ('tallboots', 'Tall Boots', 'feet'), ('furboots', 'Fur Boots', 'feet'), ('moccasins', 'Moccasins', 'feet'),
     ('cap', 'Cap', 'head'), ('hood', 'Hood', 'head'), ('straw', 'Straw Hat', 'head'), ('headscarf', 'Headscarf', 'head'),
-    ('bandana', 'Bandana', 'head'), ('widehat', 'Wide Hat', 'head'), ('beanie', 'Knit Cap', 'head'),
+    ('bandana', 'Bandana', 'head'), ('widehat', 'Wide Hat', 'head'), ('beanie', 'Knit Cap', 'head'), ('headband', 'Headband', 'head'),
     ('spectacles', 'Spectacles', 'face'), ('eyepatch', 'Eyepatch', 'face'), ('facescarf', 'Face Scarf', 'face'), ('goggles', 'Goggles', 'face'),
-    ('scarf', 'Scarf', 'neck'), ('neckerchief', 'Neckerchief', 'neck'), ('mantle', 'Fur Mantle', 'neck'),
+    ('monocle', 'Monocle', 'face'),
+    ('scarf', 'Scarf', 'neck'), ('neckerchief', 'Neckerchief', 'neck'), ('mantle', 'Fur Mantle', 'neck'), ('shawl', 'Shawl', 'neck'),
     ('gloves', 'Work Gloves', 'hands'), ('handwraps', 'Hand Wraps', 'hands'), ('fingerless', 'Fingerless Gloves', 'hands'),
     ('belt', 'Belt', 'waist'), ('sash', 'Sash', 'waist'), ('ropebelt', 'Rope Belt', 'waist'), ('apron', 'Apron', 'waist'),
     ('pouchbelt', 'Belt and Pouch', 'waist'),
@@ -32,7 +34,7 @@ SLOT_WORDS = {'shirt': 'shirt', 'coat': 'coat', 'legs': 'legs', 'feet': 'feet', 
               'hands': 'hands', 'waist': 'waist', 'socks': 'socks'}
 # not homespun cloth: leather, metal, glass or fur in them
 MADE_OF = {'boots': 'leather', 'shoes': 'leather', 'sandals': 'leather', 'tallboots': 'leather', 'belt': 'leather', 'pouchbelt': 'leather',
-           'gloves': 'leather', 'spectacles': 'glass', 'goggles': 'glass', 'mantle': 'fur'}
+           'gloves': 'leather', 'spectacles': 'glass', 'goggles': 'glass', 'mantle': 'fur', 'furboots': 'fur', 'moccasins': 'leather', 'monocle': 'glass'}
 
 def main(d):
     d = pathlib.Path(d)
