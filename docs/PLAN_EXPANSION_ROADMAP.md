@@ -47,7 +47,7 @@ them closely and make our own code, models, pictures and sounds to match: the ga
 
 | # | Stage | Status |
 |---|---|---|
-| 0 | Research every reference, written up in docs/research/ (no names) | ship kit done (SHIP_KIT_NOTES.md); the open-space reference done (OPEN_SPACE_NOTES.md: sky, flight, loop, planets, portable saves, creator); next: the creator and clothing layers across the rest, then bosses and alien life |
+| 0 | Research every reference, written up in docs/research/ (no names) | ship kit done (SHIP_KIT_NOTES.md); the open-space reference done (OPEN_SPACE_NOTES.md: sky, flight, loop, planets, portable saves, creator); the creator, clothing layers and portable characters done (CHARACTER_CREATOR_NOTES.md); next: bosses and alien life |
 | 1 | The ship block kit (painted panels, lit strips, floors, cockpit glass, modelled furniture and consoles), the five starter ships rebuilt with it | next to build |
 | 2 | Suits remodelled; immersive jetpack and space flight | gloves done |
 | 3 | Modular ships: the cell grid, modules, the Ship Assembly Console, the captain's seat as the helm | design agreed |
@@ -65,5 +65,6 @@ them closely and make our own code, models, pictures and sounds to match: the ga
 - docs/research/SHIP_KIT_NOTES.md: modules, the catalogue of 128 pieces, multitools, the ship OS, planet content, art
   direction (palette, panel rules), the top 25.
 - docs/research/OPEN_SPACE_NOTES.md: how space looks full (system palettes, nebulae, planets, rings, asteroid fields: our Sky Kit in 1.10), jetpack and flight numbers converted to ours (2.7), the progression loop and the star-colour drive ladder, suit and tool, planets and creatures, the Traveller file for portable characters, the creator, the top 30.
+- docs/research/CHARACTER_CREATOR_NOTES.md: every reference's creator and clothing layers, crafting clothes, portable characters; our proposal (Look v2, 8 tabs, ~450 choices, 10 clothing slots + 4 look-only slots, tiers 0–5 of cloth with the Tailor's Table, Dye Vat, Spinning Wheel, Tanning Rack, the Traveller file) and 20 steps.
 - docs/research/SPACE_IDEAS_2.md, GAP_REPORT.md: the first round's design and gap list.
 - docs/HANDOFF_NEXT_SESSION.md: the state of the code.
