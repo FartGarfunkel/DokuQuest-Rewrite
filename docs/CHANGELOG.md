@@ -79,6 +79,28 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - Your ship has a keel. You can build round the hull within its zone; a bigger keel allows more.
 - Keel kits, made at the fabricator or bought at the shipyard, refit the keel one Mk up, and the ship grows: Mk 2 opens a lower deck under the hull (a hold, reached by a ladder in a hatch), Mk 3 adds a garden and a workshop to its sides. Nothing you built is lost.
 
+**Other stars:**
+- Mend the jump coil (it needs the Star Chart from the Moon's observatory) and the navigation table lists six stars past the home system, in three rings outward. Jump to one and you arrive over its first world; from there, its worlds and the jump home.
+- Every star and its two to four worlds follow from your world's seed: barren rock, dust worlds, frost worlds, ember worlds, spore worlds with poison air and, rarely in the far ring, a garden world you can breathe on. Each has its own creatures, sky, places to find and ores. The far worlds carry nebulite, which makes the Starborn suit.
+- The navigation table draws a little map of the system the ship is in, the worlds going round their rings.
+
+**Keeping the ship going:**
+- Now and then a trip brings a fault: the main breaker trips, a drive coil shorts, or the fuel line leaks. An alarm sounds, everyone aboard is told what's wrong, and the status board shows it. Throw the breaker, put a ship's wrench to the coil, or shut the fuel valve. None of them is deadly.
+
+**Bases on other worlds:**
+- A Life Support Unit in the wall or floor of a sealed room on another world keeps its air good, warm and shielded. Use it to see whether the room is sealed and where the air gets out.
+- Air canisters put a minute of air into your helmet's tank.
+
+**Building:** hull plate (light, armoured, and in all sixteen dye colours), hull glass, deck plate, wall panels with and without pipes, strip lights and status lamps. Made at a crafting table.
+
+**Tools for other worlds:** the Ore Scanner finds the best ores and fuels within 24 blocks and says how far and which way; the Hull Welder welds a plate into a gap from a piece of scrap.
+
+**Ship computers, more:** a Redstone Port against a computer lets its program read redstone and drive it (lamps, doors, pistons).
+
+**Space sounds:** no air, no sound but a muffled one; no birds off the home world; a low hum aboard the ship.
+
+**Co-op:** guests can trade at the waystation, take its jobs, set the ship's course and program its computers; everyone sees the ship's orbit, fuel and faults.
+
 **Suit modules:**
 - A suit has a socket for each Mk. Fit modules by using them while you wear it: Air Reserve, Heater, Cooler, Radiation Baffle, Shock Pads, Signal Booster (the beacon reaches you underground), Med-Gel and Spore Filter. A suit bench takes them out again.
 - Space boots now soften falls, as they always should have.

@@ -89,10 +89,21 @@ Built and committed (each with tests or a playtest in tools/playtests/space_*.js
 - Suit modules (tools/port/space_modules.py, sim/suit_modules.cpp; suitOf counts them; the suit piece's tag "mods"), the
   suit bench. The boots' fall damping is now applied (sim/controller.cpp).
 - Impossible-size allocations log a backtrace (src/common/common.cpp stands in for the library's __throw_bad_alloc).
+- Jumps (gen/space_systems.cpp: six stars from the seed, worlds from data/space/archetypes.json; far realms 32 + star*8 +
+  world; setGalaxySeed in Level; ship.cpp navDestinations with jumps; nebulite and the Starborn suit, tools/port/space_far.py).
+- Faults in flight (ship.cpp startFault/faultTick/clearFault; the world rule shipFaults; the ship's wrench). The Clipper's
+  tank and jump panels moved inside (test_ship's walk no longer goes through doors; repairs match a panel a step away).
+- Life support and air canisters (sim/rooms.cpp inLifeSupportedRoom; sim/suit.cpp; sim/suit_modules.cpp).
+- Building blocks (tools/port/space_hull.py paints and adds them; space_faces.py registers them).
+- The ore scanner and the hull welder (sim/space_tools.cpp). The redstone port (sim/shipcomp.cpp device 4).
+- Space sounds (audio/ambience.cpp: AudioScene vacuum/offWorld/aboard, set in client/client_fx.cpp).
+- The system map (ui/nav_screen.cpp systemMap). Guests: the ship's record goes out with ENV "st"; deals, jobs, courses and
+  computers go to the host as "content" actions (sim/content.cpp); their jobs come back in SELF "jb".
 Playtests for all of it: tools/playtests/space_station.json, space_observatory.json, space_jobs.json, ship_keel.json,
-suit_modules.json (run them with `timeout -k 20`; see below).
-Next: jumps to other stars (the jump coil and systems on demand), ship faults in flight and panels for the crew (SPACE_IDEAS_2
-f.5), commissioning ships built in the open, more of the gap report (worlds' biomes, life support and air canisters).
+suit_modules.json, space_jump.json, ship_faults.json, space_base.json, space_tools.json, computer_redstone.json (run them
+with `timeout -k 20`; see below). After a data patch, run ninja before a playtest: the build copies data/ next to the game.
+Next: commissioning ships built in the open (SPACE_IDEAS_2 f.2), weather on other worlds, off-world farming, electronics
+components, factions at stations, creatures of space.
 Known:
 - The Android alpha.42 sync is open (memory: dokuquest-ship-android-too).
 - Two smoke runs hung for hours after SIGTERM, each spinning a core (one after a worker's std::bad_alloc at load, one at
