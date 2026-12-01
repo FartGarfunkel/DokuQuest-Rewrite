@@ -14,8 +14,15 @@ ITEM_PICS = ['air_canister', 'ship_wrench', 'nebulite_shard', 'mod_air_reserve',
 BLOCKS = ['regolith', 'crude_shale', 'moonsilver_ore', 'frost_fuel', 'heliotite_ore', 'frozen_crude', 'fire_opal_ore', 'gas_pocket',
           'refinery', 'fuel_tank', 'ship_computer', 'computer_monitor', 'computer_keyboard', 'fuel_depot', 'med_bay', 'trade_terminal', 'shipyard', 'suit_bench', 'job_board', 'nebulite_ore', 'life_support']
 
+def hull_keys():   # the ship-building blocks (tools/port/space_hull.py): each its own picture of the same name
+    import importlib.util
+    sp = importlib.util.spec_from_file_location('space_hull', pathlib.Path(__file__).with_name('space_hull.py'))
+    m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+    return m.keys()
+
 def main(d):
     d = pathlib.Path(d)
+    HULL = hull_keys()
     tj = json.loads((d / 'tiles.json').read_text()); pm = json.loads((d / 'packmap.json').read_text())
     bj = json.loads((d / 'blocks.json').read_text())
     names, files = tj['names'], tj['files']
@@ -30,12 +37,12 @@ def main(d):
         if name in entry: pm[entry[name]] = e
         else: entry[name] = len(pm); pm.append(e)
         return names[name]
-    for n in BLOCK_PICS: tile(n, 'block')
+    for n in BLOCK_PICS + HULL: tile(n, 'block')
     for n in ITEM_PICS: tile(n, 'item')
     faces = bj['faces']
     while len(faces) < len(bj['blocks']): faces.append(None)
     byKey = {b['key']: b for b in bj['blocks'] if isinstance(b, dict)}
-    for key in BLOCKS:
+    for key in BLOCKS + HULL:
         b = byKey.get(key)
         if not b: continue
         t = b.get('tex')
@@ -48,7 +55,7 @@ def main(d):
     (d / 'tiles.json').write_text(json.dumps(tj, separators=(',', ':'), ensure_ascii=False))
     (d / 'packmap.json').write_text(json.dumps(pm, separators=(',', ':'), ensure_ascii=False))
     (d / 'blocks.json').write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))
-    print('space_faces: %d pictures, %d blocks\' faces' % (len(BLOCK_PICS) + len(ITEM_PICS), len(BLOCKS)))
+    print('space_faces: %d pictures, %d blocks\' faces' % (len(BLOCK_PICS) + len(ITEM_PICS) + len(HULL), len(BLOCKS) + len(HULL)))
 
 if __name__ == '__main__':
     main(sys.argv[1] if len(sys.argv) > 1 else 'data')
