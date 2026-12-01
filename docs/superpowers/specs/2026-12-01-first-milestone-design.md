@@ -39,6 +39,13 @@ what) are `wornLayers`. The creator (`ui/creator_screen.cpp`) is the seven tabs,
 Older characters keep their painted outfit until opened in the creator, which turns it into clothes. Left for later:
 crafting better clothes, the clothes' slots over the network (`net/`: guests see their creation clothes), dyes, warmth.
 
+**After the owner's first try (2026-12-01, branch creator-fix):** a made character is never read from its pixels (no
+hair, hats, beards or boots found in its skin): its rounded head and bare body stay plain and only the chosen parts are
+added (`assets/look_parts.h`: 50 hair styles in four lengths, 16 beards, 11 ears, 8 muzzles and beaks, 6 tails, belts
+with buckle and loops), each fitted to sit inside the suit's helmet. Orc, tiefling and dragon folk are gone (older
+characters keep their features as parts); 13 peoples, the new ones modelled on the references' bird, plant, sea, fox,
+ape, marsh and made folk. Bare feet in underwear; 60 clothing cuts.
+
 ## 3. The starting space suit, equipped in the ship
 
 A suit on its stand aboard; use it to put it on (and take it off back onto the stand). Remodelled as the direction notes
