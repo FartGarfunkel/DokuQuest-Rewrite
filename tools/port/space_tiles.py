@@ -374,6 +374,17 @@ def main(d):
     for (x, y) in [(23, 5), (24, 4), (25, 3), (26, 2), (24, 5), (25, 4)]: wd.putpixel((x, y), (255, 200, 80, 255))
     wd.putpixel((27, 1), (255, 255, 220, 255))
     out['item/hull_welder'] = wd
+    # the Ship Keel: a heavy steel beam with a glowing blue seam, bolted
+    kt = noise_fill(rng, (92, 98, 110), 0.06)
+    for x in range(S):
+        for y in (14, 15, 16, 17): kt.putpixel((x, y), (90, 200, 255, 255) if y in (15, 16) else (50, 120, 180, 255))
+    for (x, y) in [(4, 6), (27, 6), (4, 25), (27, 25), (15, 6), (15, 25)]: kt.putpixel((x, y), (190, 196, 206, 255)); kt.putpixel((x + 1, y + 1), (50, 54, 62, 255))
+    out['block/keel_side'] = kt
+    ktop = noise_fill(rng, (92, 98, 110), 0.06)
+    for i in range(S): ktop.putpixel((i, i), (90, 200, 255, 255)); ktop.putpixel((S - 1 - i, i), (90, 200, 255, 255))
+    for y in range(12, 20):
+        for x in range(12, 20): ktop.putpixel((x, y), (140, 230, 255, 255))
+    out['block/keel_top'] = ktop
     # the star chart: a dark map of stars, a route traced across it, on a rolled edge
     im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     r2 = random.Random(9)

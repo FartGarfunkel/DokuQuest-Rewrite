@@ -50,5 +50,8 @@ void shipZone(Level& lv, ivec3& lo, ivec3& hi);
 bool shipInZone(Level& lv, ivec3 p);
 bool shipRefit(Level& lv, Player* p, int mk);
 bool keelKitUse(struct UseCtx& u);
+// a ship of your own (sim/ship_commission.cpp): the Ship Keel surveyed and the hull commissioned; carried out aboard
+bool shipKeelUse(struct UseCtx& u);
+void commissionTick(Level& lv);
 
 } // namespace dq

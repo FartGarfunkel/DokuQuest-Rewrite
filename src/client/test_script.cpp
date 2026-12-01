@@ -542,6 +542,7 @@ void runStep(App& a, const json& st) {
     if (st.contains("mods") && p) { const SuitStats S = suitOf(*p); result((int)S.mods.size() == st.value("mods", 0), "the suit's modules " + std::to_string(st.value("mods", 0)) + " (has " + std::to_string(S.mods.size()) + ", tank " + std::to_string((int)S.airMax) + " s)"); }
     if (st.contains("airMax") && p) result(std::abs(suitOf(*p).airMax - st.value("airMax", 0.f)) < 0.5f, "the helmet holds " + std::to_string((int)st.value("airMax", 0.f)) + " s of air (" + std::to_string((int)suitOf(*p).airMax) + ")");
     if (st.contains("fault") && s) result(st.value("fault", std::string()) == "*" ? !shipFaultKind(*s->level).empty() : shipFaultKind(*s->level) == st.value("fault", std::string()), "the ship's fault '" + st.value("fault", std::string()) + "' ('" + shipFaultKind(*s->level) + "')");
+    if (st.contains("design") && s) result(shipDesignOf(*s->level) == st.value("design", std::string()), "the ship's design " + st.value("design", std::string()) + " (" + shipDesignOf(*s->level) + ")");
     if (st.contains("keel") && s) result(shipKeel(*s->level) == st.value("keel", 1), "the ship's keel Mk " + std::to_string(st.value("keel", 1)) + " (Mk " + std::to_string(shipKeel(*s->level)) + ")");
     if (st.contains("shipLevel") && s) {   // the ship's repairs done (sim/ship.cpp)
       const int lvl = s->level->info.data.contains("ship") ? s->level->info.data["ship"].value("level", 0) : 0;

@@ -29,10 +29,16 @@ struct ShipLayout {
   ivec3 fabricator{0};                     // the fabricator (sim/ship.cpp: powered once the couplings are mended)
   ivec3 computer{0};                       // the bridge's computer (its monitor beside it, a keyboard by the seat)
   ivec3 lo{0}, hi{0};                      // the whole ship's bounds, its thrusters and wings too
-  vec3 stand() const { return vec3(pad.x + 0.5f, (float)pad.y, pad.z + 1.5f); }   // beside the pad, to its south (band-local: add the band's base)
+  ivec3 standOff{0, 0, 1};                 // where you stand beside the pad (the designs: to its south)
+  vec3 stand() const { return vec3(pad.x + standOff.x + 0.5f, (float)pad.y, pad.z + standOff.z + 0.5f); }   // beside the pad (band-local: add the band's base)
 };
 
 const std::vector<std::string>& shipDesigns();                 // the design keys, in the order the create-world screen shows them
+// a ship the players built and commissioned (sim/ship_commission.cpp): design "custom", its layout kept in the ship's record
+// and set here when the world opens or the ship is commissioned; its realm's generator builds nothing new
+void setCustomShipLayout(const ShipLayout& L);
+ShipLayout customLayoutFromJson(const json& j);
+json customLayoutToJson(const ShipLayout& L);
 const ShipLayout& shipLayout(const std::string& design);        // an unknown key: the scout
 // the design a new ship is built to: the rule's ("random" or "" picks one by the world's seed)
 std::string chooseShipDesign(const std::string& rule, i32 seed);

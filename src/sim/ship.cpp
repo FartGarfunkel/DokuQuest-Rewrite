@@ -243,6 +243,7 @@ void writeStatus(Level& lv) {
     }
   }
   const ivec3 st = layout(lv).status;
+  if (st.y < -100) return;   // (a ship the crew built without a sign for its status)
   w.setBlockEntity(st.x, b + st.y, st.z, json{{"type", "sign"}, {"lines", {L[0], l1, l2, l3}}});
 }
 
@@ -507,6 +508,7 @@ struct ShipSystem : LevelSystem {
     if ((sparkT -= dt) <= 0) { sparkT = 0.7; sparks(lv); }
     tripTick(lv, dt);
     faultTick(lv, dt);
+    commissionTick(lv);
     for (auto& e : lv.entities()) {
       if (!e || e->removed || !e->isPlayer()) continue;
       Player& p = *static_cast<Player*>(e.get());
@@ -575,6 +577,7 @@ void startCharge(Level& lv, Player& p, const char* dir) {
 bool shipUse(UseCtx& u) {
   Level& lv = u.lv; Player& p = u.p;
   if (stationUse(u)) return true;   // (the waystation's depot, terminal and med bay: sim/station.cpp)
+  if (shipKeelUse(u)) return true;  // (a Ship Keel: a hull of your own commissioned: sim/ship_commission.cpp)
   // a ship computer: its program (ui/computer_screen.cpp); a keyboard: typing to the nearest computer (sim/shipcomp.h)
   if (u.hasHit() && !p.sneaking) {
     const BlockDef& bd = reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z));

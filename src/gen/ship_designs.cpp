@@ -7,6 +7,7 @@
 //   needle   long, low and narrow, dark slate under a smoked canopy, swept wings and a tail fin
 //   clipper  dark wood on copper ribs, a raised ridge down its roof, a glass bow
 #include "gen/ship_realm.h"
+#include <mutex>
 #include "core/registry.h"
 #include "core/itemstack.h"
 #include "common/noise.h"
@@ -379,13 +380,37 @@ const std::map<std::string, Design>& designs() {
 }  // namespace
 
 const std::vector<std::string>& shipDesigns() { static const std::vector<std::string> V = {"scout", "hauler", "disc", "needle", "clipper"}; return V; }
+namespace { ShipLayout g_custom; std::mutex g_customMu; }
+void setCustomShipLayout(const ShipLayout& L) { std::lock_guard<std::mutex> lk(g_customMu); g_custom = L; g_custom.key = "custom"; }
 const ShipLayout& shipLayout(const std::string& design) {
+  if (design == "custom") return g_custom;
   const auto& M = designs(); auto it = M.find(design);
   return (it == M.end() ? M.at("scout") : it->second).lay;
 }
 const ShipBuilt& shipBuilt(const std::string& design) {
+  static const ShipBuilt none;   // (a commissioned ship: its realm's land is saved; nothing to build anew)
+  if (design == "custom") return none;
   const auto& M = designs(); auto it = M.find(design);
   return (it == M.end() ? M.at("scout") : it->second).built;
+}
+static json v3j(ivec3 v) { return json::array({v.x, v.y, v.z}); }
+static ivec3 j3v(const json& a, ivec3 d = ivec3(0, -1000, 0)) { return a.is_array() && a.size() == 3 ? ivec3(a[0].get<int>(), a[1].get<int>(), a[2].get<int>()) : d; }
+json customLayoutToJson(const ShipLayout& L) {
+  json j = {{"name", L.name}, {"pad", v3j(L.pad)}, {"standOff", v3j(L.standOff)}, {"breaker", v3j(L.breaker)}, {"status", v3j(L.status)}, {"fabricator", v3j(L.fabricator)},
+            {"computer", v3j(L.computer)}, {"lo", v3j(L.lo)}, {"hi", v3j(L.hi)}, {"hull", L.hullBlock}, {"litLamp", L.litLamp}, {"mainLamps", L.mainLamps}};
+  j["lamps"] = json::array(); for (auto& l : L.lamps) j["lamps"].push_back(v3j(l));
+  j["faults"] = json::object(); for (auto& [k, p] : L.faults) j["faults"][k] = v3j(p);
+  return j;
+}
+ShipLayout customLayoutFromJson(const json& j) {
+  ShipLayout L; L.key = "custom"; L.name = j.value("name", std::string("Your Ship")); L.blurb = "built by its crew";
+  L.pad = j3v(j.value("pad", json()), ivec3(0, SHIP_DECK_Y, 0)); L.standOff = j3v(j.value("standOff", json()), ivec3(0, 0, 1));
+  L.breaker = j3v(j.value("breaker", json())); L.status = j3v(j.value("status", json())); L.fabricator = j3v(j.value("fabricator", json())); L.computer = j3v(j.value("computer", json()));
+  L.lo = j3v(j.value("lo", json()), ivec3(-8, SHIP_DECK_Y - 4, -8)); L.hi = j3v(j.value("hi", json()), ivec3(8, SHIP_DECK_Y + 6, 8));
+  L.hullBlock = j.value("hull", std::string("hull_plate")); L.litLamp = j.value("litLamp", std::string("strip_light")); L.mainLamps = j.value("mainLamps", 0);
+  for (const json& a : j.value("lamps", json::array())) L.lamps.push_back(j3v(a));
+  if (j.contains("faults") && j["faults"].is_object()) for (auto& [k, a] : j["faults"].items()) L.faults[k] = j3v(a);
+  return L;
 }
 std::string chooseShipDesign(const std::string& rule, i32 seed) {
   const auto& V = shipDesigns();

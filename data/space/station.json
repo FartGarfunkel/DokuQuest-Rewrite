@@ -198,6 +198,11 @@
     "item": "hull_welder",
     "n": 1,
     "price": 20
+   },
+   {
+    "item": "ship_keel",
+    "n": 1,
+    "price": 120
    }
   ],
   "buys": [

@@ -21,6 +21,21 @@ def main(d):
                             'desc': 'Use it: the most valuable ores and fuels within 24 blocks, each the nearest of its kind, how far and which way.'}
     items['hull_welder'] = {'key': 'hull_welder', 'name': 'Hull Welder', 'maxStack': 1, 'icon': 'hull_welder', 'hullWelder': True, 'durability': 200, 'rarity': 'uncommon',
                             'desc': "Use it on a block's face: a hull plate welded into the gap there, from a piece of ship's scrap (or an iron ingot). A quick patch for a holed room."}
+    # the Ship Keel: build a hull round it on a world, then use it to commission the ship (sim/ship_commission.cpp)
+    bj = json.loads((d / 'blocks.json').read_text())
+    bkeys = {x['key']: x for x in bj['blocks'] if isinstance(x, dict)}
+    b = dict(bkeys['iron_block']); b.update({'key': 'ship_keel', 'name': 'Ship Keel', 'tex': {'top': 'keel_top', 'bottom': 'keel_side', 'side': 'keel_side'}, 'drop': 'ship_keel',
+                                            'shipKeel': True, 'hardness': 5, 'sound': 'metal', 'light': 4})
+    for k in ('family', 'base', 'f6'): b.pop(k, None)
+    if 'ship_keel' in bkeys: b['id'] = bkeys['ship_keel']['id']; bj['blocks'][b['id']] = b
+    else:
+        b['id'] = len(bj['blocks']); bj['blocks'].append(b)
+        while len(bj['faces']) < b['id']: bj['faces'].append([0] * 6)
+        bj['faces'].append(list(bj['faces'][bkeys['iron_block']['id']]))
+    (d / 'blocks.json').write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))
+    items['ship_keel'] = {'key': 'ship_keel', 'name': 'Ship Keel', 'maxStack': 1, 'icon': 'block:ship_keel', 'block': 'ship_keel', 'rarity': 'epic',
+                          'desc': ('Set it down on a world and build a ship round it: a teleporter pad, the breaker panel, a fuel tank, the navigation table, '
+                                   'a sealed cabin. Use it to survey the hull; use it again to commission it in place of your old ship.')}
     rj = json.loads((d / 'recipes.json').read_text()); rs = rj['recipes']
     rs[:] = [r for r in rs if not (isinstance(r, dict) and r.get('keel'))]
     idx = max(r.get('idx', 0) for r in rs if isinstance(r, dict)) + 1
@@ -28,6 +43,7 @@ def main(d):
               {'out': 'keel_kit_mk3', 'n': 1, 'shape': ['BMB', 'MKM', 'BMB'], 'key': {'B': 'sunbrass_ingot', 'M': 'moonsilver_ingot', 'K': 'keel_kit_mk2'}, 'h': 3, 'w': 3, 'shipLevel': 5},
               {'out': 'ship_wrench', 'n': 1, 'shape': [' C ', ' IC', 'I  '], 'key': {'C': 'copper_ingot', 'I': 'iron_ingot'}, 'h': 3, 'w': 3, 'shipLevel': 0},
               {'out': 'ore_scanner', 'n': 1, 'shape': ['GAG', 'CRC', 'CIC'], 'key': {'G': 'glass_pane', 'A': 'amethyst_shard', 'C': 'copper_ingot', 'R': 'redstone', 'I': 'iron_ingot'}, 'h': 3, 'w': 3, 'shipLevel': 1},
+              {'out': 'ship_keel', 'n': 1, 'shape': ['SSS', 'SBS', 'SSS'], 'key': {'S': 'steel_ingot', 'B': 'iron_block'}, 'h': 3, 'w': 3, 'shipLevel': 7},
               {'out': 'hull_welder', 'n': 1, 'shape': ['  M', 'IC ', 'II '], 'key': {'M': 'magma_cream', 'I': 'iron_ingot', 'C': 'copper_ingot'}, 'h': 3, 'w': 3, 'shipLevel': 3}]:
         r.update({'idx': idx, 'keel': True, 'fabricator': True}); idx += 1; rs.append(r)
     (d / 'recipes.json').write_text(json.dumps(rj, separators=(',', ':'), ensure_ascii=False))

@@ -90,6 +90,11 @@ std::string shipDesignOf(Level& lv) {
     else d = chooseShipDesign(lv.info.rules.is_object() ? lv.info.rules.value("shipDesign", std::string("random")) : std::string("random"), lv.info.seed);
     rec["design"] = d;
   }
+  if (d == "custom") {   // (a ship the crew built: its layout from the record, set again only when it changes)
+    static std::string seen;
+    const std::string sig = rec.contains("custom") ? rec["custom"].dump() : std::string();
+    if (sig != seen) { seen = sig; if (rec.contains("custom")) setCustomShipLayout(customLayoutFromJson(rec["custom"])); }
+  }
   return d;
 }
 

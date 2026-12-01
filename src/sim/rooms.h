@@ -16,6 +16,7 @@ constexpr int ROOM_MAX_CELLS = 4096, ROOM_MAX_SPAN = 64;   // (64 across: the wa
 
 struct RoomCheck { bool sealed = false; int cells = 0; ivec3 leak{0}; };
 bool sealsAir(const World& w, int x, int y, int z);
+bool blockSealsAir(u16 b, u8 meta, u8 lowerMeta);   // the same for a block (a BlockId) away from any world (a door: its lower half's meta)
 RoomCheck roomAround(const World& w, ivec3 from);
 // the same, kept until the world changes (World::editSerial): asked every tick for every player who needs air
 bool inSealedRoom(const World& w, ivec3 cell);

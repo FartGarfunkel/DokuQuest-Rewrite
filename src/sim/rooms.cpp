@@ -35,6 +35,14 @@ const std::vector<u8>& sealTable() {
 u64 cellKey(int x, int y, int z) { return ((u64)(u32)(x + (1 << 20)) << 42) | ((u64)(u32)(y & 0x3FFFF) << 21) | (u64)(u32)(z + (1 << 20)); }
 }  // namespace
 
+bool blockSealsAir(u16 b, u8 meta, u8 lowerMeta) {
+  if (b == AIR) return false;
+  const auto& T = sealTable();
+  const u8 s = b < T.size() ? T[b] : 1;
+  if (s == 2) return !(lowerMeta & 4);
+  if (s == 3) return !(meta & 4);
+  return s == 1;
+}
 bool sealsAir(const World& w, int x, int y, int z) {
   if (!inWorldY(y)) return false;
   const BlockId b = w.getBlock(x, y, z);
