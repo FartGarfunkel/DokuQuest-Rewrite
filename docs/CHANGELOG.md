@@ -240,6 +240,13 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - Sit in a villager's chair and they'll find another seat, and may say so. You can't sit in a chair someone is already in.
 - Villagers no longer sit a block too high in some chairs.
 - A house whose only bed is a futon in the floor no longer gets a second bed on top of it.
+- Villagers follow the weather and the week. In a thunderstorm everyone heads home. On a wet working day the farmer, shepherd, fisher and the other outdoor trades work at the kitchen table instead (spinning wool, mending), and the others go home once their work is done. The children ask to go out.
+- On a fair evening some sit out on the benches: the librarian, elder, cleric or cartographer with a book, a builder whittling, anyone for a chat. On the rest day the square fills after the service.
+- Their days are written as data, so they're easy to change and add to.
+
+**Fixes:**
+- Low-poly armour no longer has blocky pieces over it. The box pauldrons, bracers, cuffs, knee plates and second helms are gone, so nothing stands stiff round a bending arm. Helmets keep their crests, horns and plumes.
+- You can walk down a mine's stairs. You were caught on the roof beam and pulled up onto the roof, or stuck on the third step. New mines only: ones already made in your world keep their land.
 
 **Creatures:**
 - Every creature now has a low-poly body in the low-poly look: the fuselings of every land, the slimes, ghast, shulker, end crystal, wisps, wraiths, the wither and every stage of the wither storm, the golems and every two-legged creature. Their glowing parts still glow.
