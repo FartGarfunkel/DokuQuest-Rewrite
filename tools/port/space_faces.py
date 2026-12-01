@@ -20,9 +20,16 @@ def hull_keys():   # the ship-building blocks (tools/port/space_hull.py): each i
     m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
     return m.keys()
 
+def kit():   # the ship block kit (tools/port/ship_kit.py): its pictures and its blocks
+    import importlib.util
+    sp = importlib.util.spec_from_file_location('ship_kit', pathlib.Path(__file__).with_name('ship_kit.py'))
+    m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+    return m.pictures(), m.blocks(), m.item_pictures(), m.uppers()
+
 def main(d):
     d = pathlib.Path(d)
     HULL = hull_keys()
+    KIT_PICS, KIT_BLOCKS, KIT_ITEM_PICS, KIT_UPPERS = kit()
     tj = json.loads((d / 'tiles.json').read_text()); pm = json.loads((d / 'packmap.json').read_text())
     bj = json.loads((d / 'blocks.json').read_text())
     names, files = tj['names'], tj['files']
@@ -37,12 +44,12 @@ def main(d):
         if name in entry: pm[entry[name]] = e
         else: entry[name] = len(pm); pm.append(e)
         return names[name]
-    for n in BLOCK_PICS + HULL: tile(n, 'block')
-    for n in ITEM_PICS: tile(n, 'item')
+    for n in BLOCK_PICS + HULL + KIT_PICS: tile(n, 'block')
+    for n in ITEM_PICS + KIT_ITEM_PICS: tile(n, 'item')
     faces = bj['faces']
     while len(faces) < len(bj['blocks']): faces.append(None)
     byKey = {b['key']: b for b in bj['blocks'] if isinstance(b, dict)}
-    for key in BLOCKS + HULL:
+    for key in BLOCKS + HULL + KIT_BLOCKS:
         b = byKey.get(key)
         if not b: continue
         t = b.get('tex')
@@ -52,6 +59,7 @@ def main(d):
             front = names[t['front']] if 'front' in t else side
             f = [side, side, top, bottom, front, side]
         faces[b['id']] = f
+        if key in KIT_UPPERS: b['upperTile'] = names[KIT_UPPERS[key]]   # (a door's upper half)
     (d / 'tiles.json').write_text(json.dumps(tj, separators=(',', ':'), ensure_ascii=False))
     (d / 'packmap.json').write_text(json.dumps(pm, separators=(',', ':'), ensure_ascii=False))
     (d / 'blocks.json').write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))

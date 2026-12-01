@@ -1,0 +1,31 @@
+{
+ "_comment": "Pictures with several looks, one picked per block by where it stands (assets/pack_models.cpp); [picture, weight].",
+ "sk_hull_panel": [
+  [
+   "sk_hull_panel",
+   3
+  ],
+  [
+   "sk_hull_panel_b",
+   5
+  ],
+  [
+   "sk_hull_panel_c",
+   1
+  ],
+  [
+   "sk_hull_panel_d",
+   1
+  ]
+ ],
+ "sk_light_hull": [
+  [
+   "sk_light_hull",
+   3
+  ],
+  [
+   "sk_light_hull_b",
+   1
+  ]
+ ]
+}

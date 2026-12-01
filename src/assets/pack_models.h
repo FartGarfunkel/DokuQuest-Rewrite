@@ -45,6 +45,8 @@ PackModel parseBlockModel(const json& j, const std::function<int(const std::stri
 void loadTileVariants(TileSet& ts, const PackFS& P, const std::unordered_map<std::string, int>& baseTiles);
 struct TileVariants { std::vector<int> tiles; std::vector<u32> cum; u32 total = 0; };
 const TileVariants* tileVariants(int tile);
+// the game's own pictures with several looks (data/tile_variants.json: {picture: [[look, weight]...]}): kept under a pack's own
+void loadBuiltinTileVariants(const TileSet& ts);
 
 // a large chest drawn as one (the pack's entity/chest/<kind>_left / _right halves): per half (0 = the one on your left
 // as you face it) its front, its back, and its lid's top turned for each facing (meta & 3); keyed by the single chest's

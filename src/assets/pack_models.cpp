@@ -127,8 +127,27 @@ void loadPackModels(TileSet& ts, const PackFS& P, const std::vector<std::string>
 }
 
 namespace { std::shared_ptr<const std::unordered_map<int, TileVariants>> g_vars; }
-void loadTileVariants(TileSet& ts, const PackFS& P, const std::unordered_map<std::string, int>& baseTiles) {
+namespace { std::shared_ptr<const std::unordered_map<int, TileVariants>> g_builtinVars; }
+void loadBuiltinTileVariants(const TileSet& ts) {
   auto V = std::make_shared<std::unordered_map<int, TileVariants>>();
+  if (auto j = readJson(dataDir() / "tile_variants.json"); j && j->is_object()) for (auto& [base, list] : j->items()) {
+    auto bt = ts.index.find(base);
+    if (bt == ts.index.end() || !list.is_array()) continue;
+    TileVariants tv;
+    for (auto& e : list) {
+      if (!e.is_array() || e.size() < 2 || !e[0].is_string() || !e[1].is_number()) continue;
+      auto t = ts.index.find(e[0].get<std::string>());
+      if (t == ts.index.end()) continue;
+      tv.total += std::max(1, e[1].get<int>()); tv.tiles.push_back(t->second); tv.cum.push_back(tv.total);
+    }
+    if (tv.tiles.size() > 1) (*V)[bt->second] = std::move(tv);
+  }
+  std::atomic_store(&g_builtinVars, std::shared_ptr<const std::unordered_map<int, TileVariants>>(V));
+  std::atomic_store(&g_vars, std::shared_ptr<const std::unordered_map<int, TileVariants>>(V));
+}
+void loadTileVariants(TileSet& ts, const PackFS& P, const std::unordered_map<std::string, int>& baseTiles) {
+  auto B = std::atomic_load(&g_builtinVars);
+  auto V = B ? std::make_shared<std::unordered_map<int, TileVariants>>(*B) : std::make_shared<std::unordered_map<int, TileVariants>>();
   const std::string root = P.texRoot.substr(0, P.texRoot.size() - std::string("minecraft/textures/").size());   // assets/
   if (auto j = P.readJson(root + "dokuquest/variants.json"); j && j->is_object()) for (auto& [base, list] : j->items()) {
     auto bt = baseTiles.find(base);

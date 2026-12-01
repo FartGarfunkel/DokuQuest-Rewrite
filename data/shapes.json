@@ -19127,6 +19127,280 @@
     "side": "iron_bars",
     "end": "iron_bars"
    }
+  ],
+  "sk_wall_lamp": [
+   {
+    "b": [
+     4,
+     4,
+     0,
+     12,
+     12,
+     2
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   },
+   {
+    "b": [
+     5,
+     5,
+     2,
+     11,
+     11,
+     6
+    ],
+    "side": "sk_lamp_glow",
+    "end": "sk_lamp_glow"
+   },
+   {
+    "b": [
+     4.5,
+     4.5,
+     2,
+     5.5,
+     5.5,
+     6.5
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     10.5,
+     4.5,
+     2,
+     11.5,
+     5.5,
+     6.5
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     4.5,
+     10.5,
+     2,
+     5.5,
+     11.5,
+     6.5
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     10.5,
+     10.5,
+     2,
+     11.5,
+     11.5,
+     6.5
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     4.5,
+     7.5,
+     5.5,
+     11.5,
+     8.5,
+     6.5
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     7.5,
+     4.5,
+     5.5,
+     8.5,
+     11.5,
+     6.5
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   }
+  ],
+  "sk_emergency_beacon": [
+   {
+    "b": [
+     5,
+     9,
+     0,
+     11,
+     15,
+     2
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   },
+   {
+    "b": [
+     6,
+     10,
+     2,
+     10,
+     14,
+     5
+    ],
+    "side": "sk_beacon_red",
+    "end": "sk_beacon_red"
+   },
+   {
+    "b": [
+     5.5,
+     11.5,
+     2,
+     10.5,
+     12.5,
+     5.5
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     7,
+     14,
+     2,
+     9,
+     15,
+     4
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   }
+  ],
+  "sk_nav_light_red": [
+   {
+    "b": [
+     5,
+     0,
+     5,
+     11,
+     2,
+     11
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   },
+   {
+    "b": [
+     6,
+     2,
+     6,
+     10,
+     5,
+     10
+    ],
+    "side": "sk_nav_red",
+    "end": "sk_nav_red"
+   },
+   {
+    "b": [
+     7,
+     5,
+     7,
+     9,
+     6,
+     9
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   }
+  ],
+  "sk_nav_light_green": [
+   {
+    "b": [
+     5,
+     0,
+     5,
+     11,
+     2,
+     11
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   },
+   {
+    "b": [
+     6,
+     2,
+     6,
+     10,
+     5,
+     10
+    ],
+    "side": "sk_nav_green",
+    "end": "sk_nav_green"
+   },
+   {
+    "b": [
+     7,
+     5,
+     7,
+     9,
+     6,
+     9
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   }
+  ],
+  "sk_rib": [
+   {
+    "b": [
+     4,
+     0,
+     0,
+     12,
+     2,
+     6
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   },
+   {
+    "b": [
+     5,
+     2,
+     0,
+     11,
+     14,
+     5
+    ],
+    "side": "sk_hull_panel",
+    "end": "sk_hull_panel"
+   },
+   {
+    "b": [
+     4,
+     14,
+     0,
+     12,
+     16,
+     6
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   },
+   {
+    "b": [
+     7,
+     2,
+     5,
+     9,
+     14,
+     7
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   }
   ]
  }
 }

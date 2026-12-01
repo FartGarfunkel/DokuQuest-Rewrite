@@ -1,0 +1,114 @@
+// tools/test_ship_kit.cpp — the ship block kit (data/space/ship_kit.json, made by tools/port/ship_kit.py): every piece a
+// block and an item with a recipe, its faces the kit's own pictures (never stone or wood), its glow really glowing (the
+// tile emissive mask), its model a real shape, the hull panel varied by where it stands, and the old ship blocks still
+// loading so worlds made before keep theirs. No GL: the registry and the tiles as loaded.
+#include "core/init.h"
+#include "core/registry.h"
+#include "assets/tileset.h"
+#include "assets/pack_models.h"
+#include "sim/rooms.h"
+#include <cstdio>
+#include <set>
+#include <string>
+
+using namespace dq;
+static int passes = 0, fails = 0;
+static void check(bool ok, const std::string& what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str()); (ok ? passes : fails)++; }
+
+int main(int argc, char** argv) {
+  CoreOptions co; co.server = true; co.userDirOverride = "build/scratch/dq-test-ship-kit";
+  for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) co.userDirOverride = argv[++i];
+  if (!initCore(co)) { printf("FAIL initCore\n"); return 1; }
+  const Registry& R = reg();
+
+  // worlds made before the kit keep their ship blocks
+  for (const char* k : {"hull_plate", "armoured_hull_plate", "hull_glass", "deck_plate", "wall_panel", "pipe_panel", "strip_light",
+                        "status_lamp_green", "status_lamp_amber", "status_lamp_red", "hull_plate_red", "ship_computer", "computer_monitor",
+                        "computer_keyboard", "refinery", "fuel_tank", "med_bay", "life_support", "suit_bench", "ship_keel"})
+    check(R.blockIds.count(k) > 0, std::string("the old ship block still loads: ") + k);
+
+  auto mj = readJson(dataDir() / "space" / "ship_kit.json");
+  check(mj.has_value() && mj->contains("pieces"), "data/space/ship_kit.json lists the kit");
+  if (!mj || !mj->contains("pieces")) { printf("%d passed, %d failed\n", passes, fails); return 1; }
+  const json& P = (*mj)["pieces"];
+  check(P.size() >= 31, "the kit lists at least 31 pieces (" + std::to_string(P.size()) + ")");
+
+  std::unordered_map<int, std::string> tileName;
+  for (auto& [n, t] : R.tileIndex) tileName[t] = n;
+  std::set<std::string> made;
+  for (auto& r : R.recipes) made.insert(r.out);
+  auto shapes = readJson(dataDir() / "shapes.json");
+
+  TileSet ts;
+  const bool tilesOk = loadBuiltinTiles(ts);
+  check(tilesOk, "the built-in tiles load");
+  auto glowPixels = [&](int t) {
+    if (!tilesOk || t < 0 || t >= ts.count || ts.emissive.size() < (size_t)(t + 1) * ts.size * ts.size) return 0;
+    int n = 0; const u8* e = ts.emissive.data() + (size_t)t * ts.size * ts.size;
+    for (int i = 0; i < ts.size * ts.size; i++) n += e[i] > 0;
+    return n;
+  };
+
+  for (const json& p : P) {
+    const std::string k = p.value("key", std::string());
+    const BlockId id = R.blockId(k);
+    check(id != 0 && R.block(id).key == k, k + ": a block");
+    check(R.item(k) != nullptr, k + ": an item");
+    check(made.count(k) > 0, k + ": has a recipe");
+    if (!id) continue;
+    const BlockDef& B = R.block(id);
+    bool kitFaces = true; std::string bad;
+    for (int f = 0; f < 6 && f < (int)B.faces.size(); f++) {
+      auto it = tileName.find(B.faces[f]);
+      const std::string n = it == tileName.end() ? "?" : it->second;
+      if (n.rfind("sk_", 0) != 0) { kitFaces = false; bad = n; }
+    }
+    if (p.value("model", json()).is_null()) check(kitFaces, k + ": every face is a kit picture" + (kitFaces ? "" : " (" + bad + ")"));
+    if (p.value("glow", false)) {
+      int most = 0;
+      for (int f = 0; f < 6 && f < (int)B.faces.size(); f++) most = std::max(most, glowPixels(B.faces[f]));
+      check(most >= 16, k + ": its strip or screen glows in the dark (" + std::to_string(most) + " glowing pixels)");
+    }
+    if (p.contains("model") && p["model"].is_string()) {
+      const std::string m = p["model"];
+      check(shapes && (*shapes)["shapes"].contains(m) && B.str("shape") == m, k + ": drawn from its model " + m);
+    }
+    if (p.value("container", 0) > 0) check(B.num("container") == p.value("container", 0), k + ": holds " + std::to_string(p.value("container", 0)));
+    if (p.value("seat", 0) > 0) check(B.num("seat") > 0, k + ": can be sat in");
+  }
+
+  // what seals: the kit's glass and walls, its doors and hatches shut; open, they let the air out (sim/rooms.h)
+  auto seals = [&](const char* k, u8 meta, u8 lowerMeta) { const BlockId b = R.blockId(k); return b != 0 && blockSealsAir(b, meta, lowerMeta); };
+  for (const char* k : {"sk_framed_glass", "sk_strut", "sk_strut_diag", "sk_porthole", "sk_hull_panel", "sk_carbon_deck"})
+    check(seals(k, 0, 0), std::string(k) + ": seals a room");
+  for (const char* k : {"sk_bulkhead_door", "sk_airlock_door"}) {
+    check(seals(k, 0, 0), std::string(k) + ": seals the room shut");
+    check(R.blockId(k) != 0 && !blockSealsAir(R.blockId(k), 0, 4), std::string(k) + ": lets the air out open");
+    const BlockId d = R.blockId(k);
+    const int up = d ? (int)R.block(d).num("upperTile", -1) : -1;
+    auto it = tileName.find(up);
+    check(d && it != tileName.end() && it->second.rfind("sk_", 0) == 0, std::string(k) + ": its upper half is a kit picture");
+    const ItemDef* item = R.item(k);
+    check(item && item->icon.rfind("sk_", 0) == 0 && R.tile(item->icon) >= 0, std::string(k) + ": its own item picture");
+  }
+  check(seals("sk_floor_hatch", 0, 0) && !seals("sk_floor_hatch", 4, 0), "sk_floor_hatch: seals shut, open lets the air by");
+  for (const char* k : {"sk_ceiling_light", "sk_wall_lamp", "sk_emergency_beacon", "sk_nav_light_red", "sk_nav_light_green"}) {
+    const BlockId b = R.blockId(k);
+    check(b && R.block(b).num("light") > 0, std::string(k) + ": gives light");
+  }
+
+  // the hull panel is not one picture repeated: it picks among its looks by where it stands (assets/pack_models.h)
+  const int hp = R.tile("sk_hull_panel");
+  const TileVariants* tv = hp >= 0 ? tileVariants(hp) : nullptr;
+  check(tv && tv->tiles.size() >= 3, "the hull panel has at least three looks picked by position");
+  // the lit strips are dark-recessed on a dark panel: most of the picture is the hull's greys, not the accent (80/15/5)
+  if (tilesOk) for (const char* k : {"sk_lit_amber", "sk_lit_azure"}) {
+    const int t = R.tile(k);
+    if (t < 0) { check(false, std::string(k) + ": a picture"); continue; }
+    int lit = glowPixels(t);
+    check(lit >= 32 && lit <= 32 * 8, std::string(k) + ": a strip, not a lit block (" + std::to_string(lit) + " of 1024 pixels glow)");
+  }
+
+  printf("%d passed, %d failed\n", passes, fails);
+  return fails ? 1 : 0;
+}

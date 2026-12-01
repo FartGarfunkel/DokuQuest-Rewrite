@@ -324,6 +324,9 @@ void main() {
     lc += vec3(0.62, 0.86, 1.0) * net * sunK * 0.5;
   }
   vec3 c = col.rgb * lc * shade * sunMod;
+  // a glowing pixel (a lit strip, a screen, a glowing cap) isn't shaded by the face it's on, and the brightest glow runs a
+  // little hot, so it reads as light and the bloom takes it (lava keeps its own: its lc above)
+  if (!lava) c = mix(c, col.rgb * (1.0 + 0.35 * emis), emis * emis);
 
   if (liquid && !lava) {
     // water: the face's own (wavy) normal for a sky reflection and a sun glint

@@ -4,6 +4,7 @@
 #include <stb_image.h>
 #include <stb_image_write.h>
 #include "assets/tileset.h"
+#include "assets/pack_models.h"
 #include <cstring>
 #include <algorithm>
 #include <cstdlib>
@@ -64,6 +65,34 @@ static void markRealmGlow(TileSet& ts) {
   mark("golden_aercloud", 140, 70);
 }
 
+// The ship kit's lit strips, runners, screens and lights (tools/port/ship_kit.py): data/space/ship_glow.json lists, per
+// picture, the colours that glow and how brightly; a pixel within 24 of one (on every channel) glows that much.
+static void markShipGlow(TileSet& ts) {
+  auto j = readJson(dataDir() / "space" / "ship_glow.json");
+  if (!j || !j->contains("tiles") || !(*j)["tiles"].is_object()) return;
+  if (ts.emissive.size() < (size_t)ts.count * ts.size * ts.size) return;
+  const int S = ts.size;
+  struct Glow { int r, g, b, amount; };
+  for (auto& [name, list] : (*j)["tiles"].items()) {
+    auto it = ts.index.find(name);
+    if (it == ts.index.end() || it->second < 0 || it->second >= ts.count || !list.is_array()) continue;
+    std::vector<Glow> cs;
+    for (const json& e : list) {
+      if (!e.is_array() || e.size() < 2 || !e[0].is_string() || !e[1].is_number()) continue;
+      const unsigned long v = std::strtoul(e[0].get<std::string>().c_str(), nullptr, 16);
+      cs.push_back({(int)(v >> 16 & 255), (int)(v >> 8 & 255), (int)(v & 255), std::clamp(e[1].get<int>(), 0, 255)});
+    }
+    const u8* p = ts.tile(it->second);
+    u8* em = ts.emissive.data() + (size_t)it->second * S * S;
+    for (int i = 0; i < S * S; i++) {
+      const u8* c = p + i * 4;
+      if (c[3] < 16) continue;
+      for (const Glow& g : cs)
+        if (std::abs(c[0] - g.r) <= 24 && std::abs(c[1] - g.g) <= 24 && std::abs(c[2] - g.b) <= 24) em[i] = std::max<u8>(em[i], (u8)g.amount);
+    }
+  }
+}
+
 bool loadBuiltinTiles(TileSet& ts) {
   auto tj = readJson(dataDir() / "tiles.json");
   if (!tj) { DQ_ERR("data/tiles.json missing"); return false; }
@@ -91,6 +120,8 @@ bool loadBuiltinTiles(TileSet& ts) {
   }
   ts.emissive.assign((size_t)ts.count * S * S, 0);
   markRealmGlow(ts);
+  markShipGlow(ts);
+  loadBuiltinTileVariants(ts);   // the ship kit's panels with several looks (data/tile_variants.json)
   ts.res.assign(ts.count, (u8)S);
   if (tj->contains("res") && (*tj)["res"].is_array()) for (int t = 0; t < ts.count && t < (int)(*tj)["res"].size(); t++) ts.res[t] = (u8)(*tj)["res"][t].get<int>();
   unpackCampfireLog(ts);

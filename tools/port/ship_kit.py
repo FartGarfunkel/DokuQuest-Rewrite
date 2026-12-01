@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""tools/port/ship_kit.py — the ship block kit (docs/superpowers/specs/2026-12-01-ship-block-kit-design.md): purpose-made
+blocks for ships, painted here in our own style (tools/port/ship_kit_paint.py) into data/textures/block. Writes the blocks,
+items and recipes, and three lists: data/space/ship_kit.json (every piece and what it must have: tools/test_ship_kit.cpp
+checks it), data/space/ship_glow.json (which colours of which pictures glow: assets/tileset.cpp) and data/tile_variants.json
+(pictures with several looks picked by where the block stands: assets/pack_models.cpp). tools/port/space_faces.py makes the
+pictures tiles. New keys start sk_; the older ship blocks keep their keys (saved worlds keep them) and are repainted to
+match. Idempotent; data_patches.py runs it after the other space patches, before space_faces.
+
+  python3 tools/port/ship_kit.py [data]"""
+import importlib.util, json, pathlib, random, sys
+
+_sp = importlib.util.spec_from_file_location('ship_kit_paint', pathlib.Path(__file__).with_name('ship_kit_paint.py'))
+P = importlib.util.module_from_spec(_sp); _sp.loader.exec_module(P)
+_sm = importlib.util.spec_from_file_location('ship_kit_models', pathlib.Path(__file__).with_name('ship_kit_models.py'))
+M = importlib.util.module_from_spec(_sm); _sm.loader.exec_module(M)
+
+METAL = {'sound': 'metal', 'tool': 'pickaxe', 'tier': 1, 'hardness': 4, 'hull': True}
+
+def paint_walls():
+    """Task 1: walls, hull and floors. Returns {picture: image}, {picture: glow colours}."""
+    rng = random.Random(4242)
+    out, glow = {}, {}
+    out['sk_hull_panel'] = P.panel(rng, layout='quad')
+    out['sk_hull_panel_b'] = P.panel(rng, layout='big')
+    out['sk_hull_panel_c'] = P.panel(rng, layout='plate')
+    out['sk_hull_panel_d'] = P.panel(rng, layout='vent')
+
+    v = P.panel(rng, layout='big')   # vent grille: a big slatted grille in a frame
+    P.rect(v, 5, 13, 26, 28, P.PAL['seam'])
+    for y in range(14, 28):
+        P.rect(v, 6, y, 25, y, P.PAL['bevel'] if y % 3 == 0 else P.PAL['deep'] if y % 3 == 1 else P.PAL['seam'])
+    for (x, y) in ((6, 14), (25, 14), (6, 27), (25, 27)): P.px(v, x, y, P.PAL['panel_hi'])
+    out['sk_panel_vent'] = v
+
+    pp = P.brushed(rng, P.PAL['deep'], 3)   # pipe run: three pipes across, brackets, a valve wheel with an amber cap
+    P.bevel_box(pp, 0, 0, 31, 31, P.PAL['panel'], P.PAL['seam'], P.PAL['seam'])
+    for (y0, base) in ((5, P.PAL['panel_hi']), (14, P.PAL['bevel']), (23, P.PAL['panel_hi'])):
+        for x in range(32):
+            P.px(pp, x, y0, P.shade(base, 1.35)); P.px(pp, x, y0 + 1, base); P.px(pp, x, y0 + 2, base); P.px(pp, x, y0 + 3, P.shade(base, 0.6)); P.px(pp, x, y0 + 4, P.PAL['seam'])
+        for x in (4, 20):
+            P.rect(pp, x, y0 - 1, x + 2, y0 + 4, P.PAL['seam']); P.rect(pp, x, y0, x + 2, y0, P.PAL['bevel'])
+    for (dx, dy) in ((0, -2), (0, 2), (-2, 0), (2, 0), (-1, -1), (1, 1), (-1, 1), (1, -1)): P.px(pp, 12 + dx, 16 + dy, P.ACCENT['amber']['dim'])
+    P.px(pp, 12, 16, P.ACCENT['amber']['off'])
+    out['sk_panel_pipes'] = pp
+
+    cb = P.brushed(rng, P.PAL['deep'], 3)   # cable tray: rails, bundled cables, a red and a blue run among the dark ones
+    P.bevel_box(cb, 0, 0, 31, 31, P.PAL['panel'], P.PAL['seam'], P.PAL['seam'])
+    for y in (6, 25): P.rect(cb, 0, y, 31, y + 1, P.PAL['bevel'])
+    cols = [P.PAL['seam'], P.hx('2E3238'), P.hx('7A2A24'), P.PAL['seam'], P.hx('25476A'), P.hx('2E3238'), P.PAL['seam'], P.hx('3A3F30')]
+    for i, y in enumerate(range(9, 24, 2)):
+        for x in range(32): P.px(cb, x, y + (1 if (x // 6 + i) % 5 == 0 else 0), cols[i % len(cols)])
+    for x in (8, 24): P.rect(cb, x, 8, x + 1, 24, P.PAL['panel_hi'])
+    out['sk_panel_cables'] = cb
+
+    cw = P.panel(rng, layout='big')   # console wall: a green readout, rows of keys, status lights
+    P.screen(cw, 4, 2, 27, 8, ['SYS OK'])
+    for y in (14, 18, 22):
+        for x in range(4, 28, 4):
+            P.rect(cw, x, y, x + 2, y + 1, P.PAL['panel_hi']); P.px(cw, x, y + 2, P.PAL['seam']); P.px(cw, x + 1, y + 2, P.PAL['seam']); P.px(cw, x + 2, y + 2, P.PAL['seam'])
+    P.leds(cw, [(x, 27) for x in range(5, 28, 3)], rng)
+    out['sk_console_wall'] = cw
+    glow['sk_console_wall'] = P.GLOW['term'] + P.GLOW['leds']
+
+    sw = P.brushed(rng, P.PAL['seam'], 3)   # server wall: rack units, each with a vent and a row of lights
+    for i, y0 in enumerate(range(0, 32, 8)):
+        P.bevel_box(sw, 0, y0, 31, y0 + 7, P.PAL['panel_hi'], P.PAL['seam'], P.PAL['seam'])
+        P.rect(sw, 2, y0 + 2, 29, y0 + 6, P.PAL['panel'])
+        for x in range(14, 29, 2): P.rect(sw, x, y0 + 3, x, y0 + 5, P.PAL['deep'])
+        P.leds(sw, [(3 + 2 * k, y0 + 4) for k in range(5)], rng)
+        P.px(sw, 3, y0 + 4, P.ACCENT['azure']['core'])
+    out['sk_server_wall'] = sw
+    glow['sk_server_wall'] = P.GLOW['leds'] + P.GLOW['azure']
+
+    for acc in ('amber', 'azure'):
+        w = P.panel(rng, layout='quad'); P.strip(w, 22, acc); out['sk_lit_' + acc] = w; glow['sk_lit_' + acc] = P.GLOW[acc]
+        c = P.panel(rng, layout='quad'); P.strip(c, 2, acc); out['sk_ceiling_' + acc] = c; glow['sk_ceiling_' + acc] = P.GLOW[acc]
+
+    out['sk_light_hull'] = P.panel(rng, layout='quad', light=True)
+    out['sk_light_hull_b'] = P.panel(rng, layout='big', light=True)
+    lv = P.panel(rng, layout='big', light=True)   # livery band at two-thirds height, edge to edge so it meets the next
+    for y in range(19, 25): P.rect(lv, 0, y, 31, y, P.PAL['livery'] if 19 < y < 24 else P.PAL['livery_dark'])
+    out['sk_livery_band'] = lv
+
+    hz = P.panel(rng, layout='big'); P.hazard(hz, 23, 30); out['sk_hazard_panel'] = hz
+
+    out['sk_carbon_deck'] = P.carbon(rng)
+    for acc in ('amber', 'azure'):
+        r = P.carbon(rng); P.runner(r, acc); out['sk_runner_' + acc] = r; glow['sk_runner_' + acc] = P.GLOW[acc]
+    out['sk_grating'] = P.grating(rng)
+    hd = P.carbon(rng); P.hazard(hd, 24, 31); out['sk_hazard_deck'] = hd
+
+    # the older ship blocks, repainted to match the kit (their keys and recipes stay)
+    out['hull_plate'] = P.panel(rng, layout='quad', base=P.PAL['panel_hi'])
+    out['wall_panel'] = P.panel(rng, layout='big')
+    dp = P.carbon(rng)
+    out['deck_plate'] = dp
+    return out, glow
+
+def paint_fittings():
+    """Task 2: glass, struts, porthole, doors, hatch, lights, and the plain metals the models are made of. Returns block
+    pictures, item pictures, glow colours."""
+    rng = random.Random(5151)
+    out, items, glow = {}, {}, {}
+    out['sk_framed_glass'] = P.glass(); glow['sk_framed_glass'] = P.GLOW['edge']
+    out['sk_strut'] = P.vertical_strut(); glow['sk_strut'] = P.GLOW['edge']
+    out['sk_strut_diag'] = P.diagonal_strut(); glow['sk_strut_diag'] = P.GLOW['edge']
+    out['sk_porthole'] = P.porthole(rng); glow['sk_porthole'] = P.GLOW['edge']
+    for kind in ('bulkhead', 'airlock'):
+        lo, up = P.door_half(rng, False, kind), P.door_half(rng, True, kind)
+        out['sk_%s_door_lower' % kind] = lo; out['sk_%s_door_upper' % kind] = up
+        glow['sk_%s_door_upper' % kind] = P.GLOW['azure'] + P.GLOW['amber'] + P.GLOW['red']
+        items['sk_%s_door_item' % kind] = P.door_item(lo, up)
+    out['sk_floor_hatch'] = P.hatch(rng)
+    out['sk_ceiling_light'] = P.ceiling_light(rng); glow['sk_ceiling_light'] = P.GLOW['white']
+    out['sk_metal_dark'] = P.flat(rng, P.PAL['panel'])
+    out['sk_metal_light'] = P.flat(rng, P.PAL['light_lo'])
+    out['sk_lamp_glow'] = P.glow_tile(P.hx('FFF4E0'), P.hx('FFE2B0'), P.hx('E8DCC4')); glow['sk_lamp_glow'] = P.GLOW['white']
+    out['sk_beacon_red'] = P.glow_tile(P.hx('FF7A6E'), P.hx('FF3B30'), P.hx('B0201A')); glow['sk_beacon_red'] = P.GLOW['red']
+    out['sk_nav_red'] = P.glow_tile(P.hx('FF7A6E'), P.hx('FF3B30'), P.hx('B0201A')); glow['sk_nav_red'] = P.GLOW['red']
+    out['sk_nav_green'] = P.glow_tile(P.hx('9CF5B4'), P.hx('3BE36B'), P.hx('1E9A44')); glow['sk_nav_green'] = P.GLOW['green']
+    return out, items, glow
+
+# key, name, picture(s), group, extra block props, recipe
+def pieces():
+    D = []
+    def add(key, name, tex, group, props=None, recipe=None, glow=False, n=4, base='iron_block', model=None, upper=None, icon=None):
+        D.append({'key': key, 'name': name, 'tex': tex, 'group': group, 'props': props or {}, 'recipe': recipe, 'glow': glow, 'n': n,
+                  'base': base, 'model': model, 'upper': upper, 'icon': icon})
+    H, Pn, C = 'hull_plate', 'sk_hull_panel', 'sk_carbon_deck'
+    add('sk_hull_panel', 'Hull Panel', 'sk_hull_panel', 'wall', recipe=(['HHH', 'HIH', 'HHH'], {'H': H, 'I': 'iron_ingot'}), n=8)
+    add('sk_panel_vent', 'Vent Panel', 'sk_panel_vent', 'wall', recipe=(['PBP'], {'P': Pn, 'B': 'iron_bars'}), n=3)
+    add('sk_panel_pipes', 'Pipe Run Panel', 'sk_panel_pipes', 'wall', recipe=(['PCP'], {'P': Pn, 'C': 'copper_ingot'}), n=3)
+    add('sk_panel_cables', 'Cable Tray Panel', 'sk_panel_cables', 'wall', recipe=(['PWP'], {'P': Pn, 'W': 'copper_wire'}), n=3)
+    add('sk_console_wall', 'Console Wall', 'sk_console_wall', 'wall', {'light': 4}, (['PKP'], {'P': Pn, 'K': 'circuit_board'}), glow=True, n=3)
+    add('sk_server_wall', 'Server Wall', 'sk_server_wall', 'wall', {'light': 3}, (['PKP', 'PRP'], {'P': Pn, 'K': 'circuit_board', 'R': 'redstone'}), glow=True, n=4)
+    add('sk_lit_amber', 'Amber Strip Panel', 'sk_lit_amber', 'wall', {'light': 10}, (['PPP', 'GDG'], {'P': Pn, 'G': 'glowstone_dust', 'D': 'orange_dye'}), glow=True, n=3)
+    add('sk_lit_azure', 'Azure Strip Panel', 'sk_lit_azure', 'wall', {'light': 10}, (['PPP', 'GDG'], {'P': Pn, 'G': 'glowstone_dust', 'D': 'light_blue_dye'}), glow=True, n=3)
+    add('sk_ceiling_amber', 'Amber Ceiling Strip', 'sk_ceiling_amber', 'wall', {'light': 10}, (['GDG', 'PPP'], {'P': Pn, 'G': 'glowstone_dust', 'D': 'orange_dye'}), glow=True, n=3)
+    add('sk_ceiling_azure', 'Azure Ceiling Strip', 'sk_ceiling_azure', 'wall', {'light': 10}, (['GDG', 'PPP'], {'P': Pn, 'G': 'glowstone_dust', 'D': 'light_blue_dye'}), glow=True, n=3)
+    add('sk_light_hull', 'Light Hull Panel', 'sk_light_hull', 'hull', recipe=(['WW', 'WW'], {'W': 'hull_plate_white'}), n=4)
+    add('sk_livery_band', 'Livery Band Panel', 'sk_livery_band', 'hull', recipe=(['LLL', 'LDL', 'LLL'], {'L': 'sk_light_hull', 'D': 'red_dye'}), n=8)
+    add('sk_hazard_panel', 'Hazard Panel', 'sk_hazard_panel', 'wall', recipe=(['PPP', 'YBY'], {'P': Pn, 'Y': 'yellow_dye', 'B': 'black_dye'}), n=3)
+    add('sk_carbon_deck', 'Carbon Deck', 'sk_carbon_deck', 'floor', recipe=(['HHH', 'HcH', 'HHH'], {'H': H, 'c': 'coal'}), n=8)
+    add('sk_runner_amber', 'Amber Runner Deck', 'sk_runner_amber', 'floor', {'light': 6, 'axisBlock': True}, (['CCC', 'GDG'], {'C': C, 'G': 'glowstone_dust', 'D': 'orange_dye'}), glow=True, n=3)
+    add('sk_runner_azure', 'Azure Runner Deck', 'sk_runner_azure', 'floor', {'light': 6, 'axisBlock': True}, (['CCC', 'GDG'], {'C': C, 'G': 'glowstone_dust', 'D': 'light_blue_dye'}), glow=True, n=3)
+    add('sk_grating', 'Deck Grating', 'sk_grating', 'floor', recipe=(['IBI', 'BIB', 'IBI'], {'I': 'iron_ingot', 'B': 'iron_bars'}), n=8)
+    add('sk_hazard_deck', 'Hazard Edge Deck', 'sk_hazard_deck', 'floor', recipe=(['CCC', 'YBY'], {'C': C, 'Y': 'yellow_dye', 'B': 'black_dye'}), n=3)
+    # Task 2: glass, doors, hatches, lights, ribs
+    GL = {'sound': 'glass', 'tool': 'pickaxe', 'tier': 1, 'hardness': 4, 'hull': True}
+    F = 'sk_framed_glass'
+    add('sk_framed_glass', 'Framed Hull Glass', 'sk_framed_glass', 'glass', GL, (['GGG', 'GIG', 'GGG'], {'G': 'hull_glass', 'I': 'iron_ingot'}), glow=True, n=8, base='hull_glass')
+    add('sk_strut', 'Strutted Glass', 'sk_strut', 'glass', GL, (['FIF'], {'F': F, 'I': 'iron_ingot'}), glow=True, n=3, base='hull_glass')
+    add('sk_strut_diag', 'Cross-Strutted Glass', 'sk_strut_diag', 'glass', GL, (['FI', 'IF'], {'F': F, 'I': 'iron_ingot'}), glow=True, n=2, base='hull_glass')
+    add('sk_porthole', 'Porthole', 'sk_porthole', 'glass', GL, (['PPP', 'PGP', 'PPP'], {'P': Pn, 'G': 'hull_glass'}), glow=True, n=8, base='hull_glass')
+    for kind, nm, rec in (('bulkhead', 'Bulkhead Door', (['PP', 'PP', 'PP'], {'P': Pn})),
+                          ('airlock', 'Airlock Door', (['PY', 'PR', 'PP'], {'P': Pn, 'Y': 'yellow_dye', 'R': 'redstone'}))):
+        add('sk_%s_door' % kind, nm, {'side': 'sk_%s_door_lower' % kind, 'top': 'sk_%s_door_lower' % kind}, 'door', {'hardness': 5},
+            rec, glow=False, n=2, base='iron_door', upper='sk_%s_door_upper' % kind, icon='sk_%s_door_item' % kind)
+    add('sk_floor_hatch', 'Floor Hatch', 'sk_floor_hatch', 'door', {'hardness': 5}, (['PP', 'PP'], {'P': Pn}), n=2, base='iron_trapdoor')
+    add('sk_ceiling_light', 'Ceiling Light Panel', 'sk_ceiling_light', 'light', {'light': 14}, (['PPP', 'GGG'], {'P': Pn, 'G': 'glowstone_dust'}), glow=True, n=3)
+    MODEL = {'render': 6, 'opaque': False, 'facingModel': True, 'lightAtt': 0}
+    add('sk_wall_lamp', 'Caged Wall Lamp', 'sk_lamp_glow', 'light', dict(MODEL, light=12), (['IBI', 'IGI'], {'I': 'iron_ingot', 'B': 'iron_bars', 'G': 'glowstone'}), glow=True, n=2, model='sk_wall_lamp')
+    add('sk_emergency_beacon', 'Emergency Beacon', 'sk_beacon_red', 'light', dict(MODEL, light=8), (['R', 'G', 'I'], {'R': 'red_dye', 'G': 'glowstone_dust', 'I': 'iron_ingot'}), glow=True, n=2, model='sk_emergency_beacon')
+    add('sk_nav_light_red', 'Red Nav Light', 'sk_nav_red', 'light', dict(MODEL, light=6), (['RGR'], {'R': 'red_dye', 'G': 'glowstone_dust'}), glow=True, n=2, model='sk_nav_light_red')
+    add('sk_nav_light_green', 'Green Nav Light', 'sk_nav_green', 'light', dict(MODEL, light=6), (['RGR'], {'R': 'lime_dye', 'G': 'glowstone_dust'}), glow=True, n=2, model='sk_nav_light_green')
+    add('sk_rib', 'Hull Rib', 'sk_metal_dark', 'wall', dict(MODEL), (['P', 'P', 'P'], {'P': Pn}), n=3, model='sk_rib')
+    return D
+
+VARIANTS = {'sk_hull_panel': [['sk_hull_panel', 3], ['sk_hull_panel_b', 5], ['sk_hull_panel_c', 1], ['sk_hull_panel_d', 1]],
+            'sk_light_hull': [['sk_light_hull', 3], ['sk_light_hull_b', 1]]}
+
+def pictures():   # every block picture the kit paints, for tools/port/space_faces.py (the repainted older ones are already tiles)
+    return [k for k in _painted() if k.startswith('sk_')]
+
+def item_pictures():   # the pictures that are items' own (a door in a slot), for tools/port/space_faces.py
+    _painted(); return list(_cache['items'])
+
+def uppers():   # block -> its upper half's picture (doors), for tools/port/space_faces.py
+    return {p['key']: p['upper'] for p in pieces() if p['upper']}
+
+def blocks():   # every kit block, for tools/port/space_faces.py
+    return [p['key'] for p in pieces()]
+
+_cache = {}
+def _painted():
+    if 'out' not in _cache:
+        out, glow = paint_walls()
+        o2, items, g2 = paint_fittings()
+        out.update(o2); glow.update(g2)
+        _cache['out'], _cache['glow'], _cache['items'] = out, glow, items
+    return _cache['out']
+
+def main(d):
+    d = pathlib.Path(d)
+    out = _painted(); glow = _cache['glow']
+    pdir = d / 'textures' / 'block'; pdir.mkdir(parents=True, exist_ok=True)
+    for k, im in out.items(): im.save(pdir / (k + '.png'))
+    idir = d / 'textures' / 'item'; idir.mkdir(parents=True, exist_ok=True)
+    for k, im in _cache['items'].items(): im.save(idir / (k + '.png'))
+    for name, boxes in M.models().items(): M.add_shape(d, name, boxes)
+    bj = json.loads((d / 'blocks.json').read_text()); items = json.loads((d / 'items.json').read_text())
+    bkeys = {b['key']: b for b in bj['blocks'] if isinstance(b, dict)}
+    def block(key, base_key, upd):
+        b = dict(bkeys[base_key]); b.update(upd); b['key'] = key
+        for k in ('family', 'base', 'f6', 'furnace', 'carry', 'name'): b.pop(k, None)
+        b['name'] = upd['name']
+        if key in bkeys: b['id'] = bkeys[key]['id']; bj['blocks'][b['id']] = b
+        else:
+            b['id'] = len(bj['blocks']); bj['blocks'].append(b)
+            while len(bj['faces']) < b['id']: bj['faces'].append([0] * 6)
+            bj['faces'].append(list(bj['faces'][bkeys[base_key]['id']]))
+        bkeys[key] = b
+        items[key] = {'key': key, 'name': upd['name'], 'maxStack': 64, 'icon': 'block:' + key, 'block': key}
+    rj = json.loads((d / 'recipes.json').read_text()); rs = rj['recipes']
+    rs[:] = [r for r in rs if not (isinstance(r, dict) and r.get('shipKit'))]
+    idx = max(r.get('idx', 0) for r in rs if isinstance(r, dict)) + 1
+    manifest = []
+    for p in pieces():
+        upd = dict(METAL, name=p['name'], tex=p['tex'], drop=p['key']); upd.update(p['props'])
+        if p['model']: upd['shape'] = p['model']
+        if p['upper']: upd['texUpper'] = p['upper']
+        if p['icon']: upd['itemIcon'] = p['icon']
+        block(p['key'], p['base'], upd)
+        if p['icon']: items[p['key']]['icon'] = p['icon']
+        shape, key = p['recipe']
+        r = {'out': p['key'], 'n': p['n'], 'shape': shape, 'key': key, 'h': len(shape), 'w': max(len(x) for x in shape), 'idx': idx, 'shipKit': True, 'group': 'building'}
+        idx += 1; rs.append(r)
+        manifest.append({'key': p['key'], 'group': p['group'], 'glow': p['glow'], 'model': p['model'], 'container': p['props'].get('container', 0),
+                         'seat': p['props'].get('seat', 0), 'helm': bool(p['props'].get('helm')),
+                         'seals': p['group'] in ('wall', 'hull', 'floor', 'glass', 'door'), 'turns': bool(p['props'].get('axisBlock'))})
+    (d / 'space').mkdir(exist_ok=True)
+    (d / 'space' / 'ship_kit.json').write_text(json.dumps({'_comment': 'The ship block kit (tools/port/ship_kit.py): every piece and what it must have; tools/test_ship_kit.cpp checks it.', 'pieces': manifest}, indent=1))
+    (d / 'space' / 'ship_glow.json').write_text(json.dumps({'_comment': 'Pictures whose pixels of these colours glow (within 24 of the colour), with how brightly (assets/tileset.cpp).',
+                                                            'tiles': {k: [[h, a] for h, a in v] for k, v in glow.items()}}, indent=1))
+    vp = d / 'tile_variants.json'
+    vj = json.loads(vp.read_text()) if vp.exists() else {'_comment': 'Pictures with several looks, one picked per block by where it stands (assets/pack_models.cpp); [picture, weight].'}
+    vj.update(VARIANTS); vp.write_text(json.dumps(vj, indent=1))
+    (d / 'blocks.json').write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))
+    (d / 'recipes.json').write_text(json.dumps(rj, separators=(',', ':'), ensure_ascii=False))
+    (d / 'items.json').write_text(json.dumps(items, separators=(',', ':'), ensure_ascii=False))
+    print('ship_kit: %d pieces, %d pictures' % (len(manifest), len(out)))
+
+if __name__ == '__main__':
+    main(sys.argv[1] if len(sys.argv) > 1 else 'data')
