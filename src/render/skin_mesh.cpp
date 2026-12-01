@@ -27,7 +27,7 @@ const char* skinPicTile(int pic) {
   static const char* N[SP_COUNT] = {"sk_skin_skirt", "sk_skin_lower_l", "sk_skin_lower_m", "sk_skin_lower_r", "sk_skin_upper_l", "sk_skin_upper_m",
       "sk_skin_upper_r", "sk_skin_wood_l", "sk_skin_wood_m", "sk_skin_wood_r", "sk_skin_ceil_la", "sk_skin_ceil_ma", "sk_skin_ceil_ra", "sk_skin_ceil_lb",
       "sk_skin_ceil_mb", "sk_skin_ceil_rb", "sk_skin_plate_tl", "sk_skin_plate_tr", "sk_skin_plate_bl", "sk_skin_plate_br", "sk_skin_rib",
-      "sk_carbon_deck", "sk_metal_dark", "sk_metal_light", "sk_hazard_deck"};
+      "sk_skin_twill", "sk_skin_dark", "sk_skin_light", "sk_skin_hazard"};
   return pic >= 0 && pic < SP_COUNT ? N[pic] : "";
 }
 
