@@ -1251,12 +1251,26 @@ void lowPolyArmour(const std::string& itemKey, const std::string& dyeTrim, int s
   if (info) *info = inf;
   out.tex = armourPicture(grids, slim);
   buildArmourShells(out.tex, slot, slim, fit == ARMOR_BONES, out);
-  // a 3D set's crowns, horns, wings, spikes, crests and capes: its own boxes, standing off the shells (a mixed piece's
-  // cells colour its shells; its extras would be the set's own colours, so it has none)
-  if (inf.set3d && !inf.mixed) {
+  // a 3D set's crowns, horns, crests and spikes on the helm: its own boxes, standing off the shell (a mixed piece's cells
+  // colour its shells; its extras would be the set's own colours, so it has none). Not the boxes round the body, arms and
+  // legs (pauldrons, bracers, cuffs, knee plates, a cape's hood): over the low-poly body they stood out as blocks, a cuff
+  // stiff round a bending forearm; the shells under them carry their colours and bend with the limb
+  if (inf.set3d && !inf.mixed && slot == 0) {
     auto pic = std::make_shared<VoxelTexture>();
     std::vector<Armor3dBox> boxes;
-    if (armor3dExtras(inf.mat, slot, slim ? 3.f : 4.f, inf.tint3d, ARMOUR_EXTRA_REACH, boxes, *pic)) buildArmourExtras(boxes, pic, fit == ARMOR_BONES, out);
+    if (armor3dExtras(inf.mat, slot, slim ? 3.f : 4.f, inf.tint3d, ARMOUR_EXTRA_REACH, boxes, *pic)) {
+      // (on the head, up on it, and slim: a crest, a spike, horns. Not a broad box: a second helm boxed round the head, a
+      //  mantle or a cloth hanging down a side, a tall plate behind; over the low-poly head those read as blocks)
+      boxes.erase(std::remove_if(boxes.begin(), boxes.end(), [](const Armor3dBox& b) {
+        if (b.part != "head") return true;
+        vec3 m(0), lo(1e9f), hi(-1e9f); for (const vec3& c : b.c) { m += c * 0.125f; lo = glm::min(lo, c); hi = glm::max(hi, c); }
+        const float dx = glm::length(b.c[1] - b.c[0]), dy = glm::length(b.c[2] - b.c[0]), dz = glm::length(b.c[4] - b.c[0]);
+        const float thin = std::min({dx, dy, dz});
+        const bool round = lo.x < -3.5f && hi.x > 3.5f && lo.z < -3.5f && hi.z > 3.5f;   // (it goes all round the head)
+        return m.y < 5.f || thin > 3.5f || (round && m.y < 8.f);   // (the head's box is 0..8 up from its pivot; a crown round its top stays)
+      }), boxes.end());
+      if (!boxes.empty()) buildArmourExtras(boxes, pic, fit == ARMOR_BONES, out);
+    }
   }
 }
 void lowPolyArmourShells(const std::shared_ptr<VoxelTexture>& picture, int slot, bool slim, int fit, bool inside, LowPolyArmour& out) {

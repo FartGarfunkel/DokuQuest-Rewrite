@@ -529,8 +529,10 @@ const ArmorSet& armorMeshes(const std::string& itemKey, const std::string& dyeTr
   set->pack = inf.pack;
   const std::string& mat = inf.mat; const std::string& dye = inf.dye; const bool pack = inf.pack; const int tMain = inf.tMain; const vec3 dyeC = inf.dyeC;
   const float aw = slim ? 3.f : 4.f;
-  // a 3D character's armour grows its own pieces over the shell (pauldrons, a crest, a gorget, tassets, cuffs)
-  if (look3d && !inf.set3d && !mat.empty()) {
+  // a 3D character's armour grows its own pieces over the shell (pauldrons, a crest, a gorget, tassets, cuffs): the voxel
+  // look's. The low-poly look's armour is shaped whole, its own pauldrons and plates with it (lowPolyArmour): these boxes
+  // over it doubled it up, blocky, and the cuffs stood stiff while the arms bent
+  if (look3d && !inf.set3d && !mat.empty() && !fit) {
     u32 avg = tMain >= 0 ? ts.avgColor(tMain) : voxRGBA(168, 172, 180);
     vec3 am((avg & 255), (avg >> 8) & 255, (avg >> 16) & 255);
     if (pack) if (const ArmorLayer* A = packArmorLayer(mat, 1, mat == "leather" ? dye : "")) {   // the pack's chestplate front
