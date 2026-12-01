@@ -93,6 +93,12 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 
 **A ship of your own:** build a ship anywhere round a Ship Keel: a teleporter pad, the breaker panel, a fuel tank, the navigation table and a sealed cabin. Use the keel to survey it, and again to commission it: your old ship is broken down for scrap and your hull goes up into orbit in its place, everything in it as it was. The ship's systems then run from your own pad, breaker, tank and lights.
 
+**Life in open space:** drift jellies, pale blue and gentle, come and go round the ship while it's in orbit.
+
+**Electronics:** copper wire, circuit boards, logic cores and copper coils, made at a crafting table; the computer, life support, scanner, redstone port, signal booster and the packs are made with them.
+
+**Standing at the waystation:** jobs raise it, from Stranger to Hero, and each step takes 5% off its prices.
+
 **Weather on other worlds:** dust storms on dry worlds like Rust, blizzards on frozen ones (colder out in them). Indoors the haze gives way.
 
 **Greenhouses:** off the home world, crops grow only where there's air: inside the ship, or in a sealed room with a life support unit or breathleaf, a plant that keeps a room's air good by itself.

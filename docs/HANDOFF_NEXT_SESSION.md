@@ -110,7 +110,12 @@ with `timeout -k 20`; see below). After a data patch, run ninja before a playtes
 More playtests: space_storms.json, space_greenhouse.json, ship_commission.json. In playtests on Smooth worlds, an air fill
 doesn't remove the land's own density: build up in clear air. Two uses of a block need a few hundred frames between them.
 test_catchup's "no tick over 4 ms" fails on this PC at the commit before tonight too (6 to 11 ms): a limit, not a regression.
-Next: electronics components, factions at stations, creatures of space, a second ship (each ship its own realm).
+- Drift jellies round the ship (sim/space_life.cpp jellies; tools/port/space_creatures.py), electronics
+  (tools/port/space_electronics.py, which also changes the machines' recipes, so it runs after them), standing at the
+  waystation (sim/station.cpp stationStanding/stationPrice; Player::data "standing", to guests inside SELF "jb").
+More playtests: space_jellies.json.
+Next: a second ship (each ship its own realm), more stations and factions in the far systems, alien creatures from body
+plans, a rover; the Android sync when the owner asks.
 Known:
 - The Android alpha.42 sync is open (memory: dokuquest-ship-android-too).
 - Two smoke runs hung for hours after SIGTERM, each spinning a core (one after a worker's std::bad_alloc at load, one at
