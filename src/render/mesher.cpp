@@ -1278,9 +1278,14 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       if (!plant && !cover) return;
       // a stack (sugar cane, a tall plant's upper half) moves as one, by its foot: every piece by where the land is under the
       // lowest (an upper piece found the land in the cell under it and sank onto the lower)
+      // (and a thing set on another set on the land: a waystone's upper half on its lower, a lantern on a table: moved by the
+      //  land under the one at the foot. Each seated on the land by itself, a waystone's upper half had come down into its
+      //  lower, and a lantern on a table into the table)
       int yb = y;
       while (yb - 1 > MeshInput::Y0) {
-        if (in.ids[MeshInput::idx(x, yb - 1, z)] != id) break;   // (the same plant: not a vine over a flower)
+        const int j = MeshInput::idx(x, yb - 1, z);
+        const BlockId bb = in.ids[j];
+        if (bb != id && !(bb && !landInside(in.dens[j]) && in.dens[j] != LAND_CUBE && landSeated(bb) && !bhas(bb, BF::Hangs) && !(c.R.tRender[bb] == (u8)Render::Cross))) break;   // (the same plant: not a vine over a flower)
         yb--;
       }
       // the land's top in column (ax, az) over the foot's floor: in its row, or where the land rises past the cell's middle

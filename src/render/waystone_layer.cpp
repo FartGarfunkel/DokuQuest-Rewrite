@@ -1,5 +1,4 @@
-// render/waystone_layer.cpp — the waystones (a pillar two blocks tall: tools/port/polish_data.py) as the Waystones mod's
-// look them: the runes cut down the shaft light up on the ones you're attuned to (a glowing inlay over each groove,
+// render/waystone_layer.cpp — the waystones (a pillar two blocks tall: tools/port/polish_data.py): the runes cut down the shaft light up on the ones you're attuned to (a glowing inlay over each groove,
 // breathing slowly), violet motes drift up round them, and close by the stone's name stands over it. One you haven't
 // found keeps its runes dark, a mote now and then the only sign it's more than stone. The record of which ones you know
 // is Player::stats["ways"] (sim/travel.h wayKnown); the stone's name and id are its block entity {type:"waystone"}.
@@ -9,6 +8,8 @@
 #include "render/item_layers.h"
 #include "assets/voxel.h"
 #include "sim/travel.h"
+#include "sim/land_physics.h"
+#include "world/land.h"
 #include "core/registry.h"
 #include "ui/theme.h"
 
@@ -40,6 +41,23 @@ bool buildRuneGrid(VoxelGrid& g) {
     }
   }
   return true;
+}
+
+// how far the mesher sets the stone down onto a Smooth world's land (render/mesher.cpp placeAfter's rigid seat), 0 if it doesn't
+float seatOf(const World& w, ivec3 at) {
+  if (!w.smooth) return 0;
+  // (only where land runs under it, within a row or two of its floor, as the mesher finds it: on a block or a cube, as built)
+  bool seated = false;
+  for (int dy : {0, 1, -1, -2}) { const int y = at.y + dy; if (landInside(w.getDens(at.x, y - 1, at.z)) && w.getDens(at.x, y, at.z) > 0) { seated = true; break; } }
+  if (!seated) return 0;
+  const float cx = at.x + 0.5f, cz = at.z + 0.5f;
+  const float b = landSurfaceBelow(w, cx, at.y + 1.5f, cz, 3.f);
+  if (!(b > -INFINITY) || b < at.y - 2.f || b > at.y + 1.5f) return 0;
+  auto under = [&](float qx, float qz) { const float t = landDrawnTopBelow(w, qx, b + 0.7f, qz, 1.4f); return t > -INFINITY ? t : b; };
+  const float mid = under(cx, cz);
+  float low = mid;
+  for (int q = 0; q < 4; q++) low = std::min(low, under(at.x + (q & 1 ? 0.96f : 0.04f), at.z + (q & 2 ? 0.96f : 0.04f)));
+  return std::max(low, mid - 0.5f) - at.y;
 }
 
 class WaystoneLayer : public RenderLayer {
@@ -95,7 +113,10 @@ public:
       const vec3 rel = f.cam.rel(glm::dvec3(st.at.x, st.at.y, st.at.z));
       if (!f.cam.frustum.sphere(rel + vec3(0.5f, 1, 0.5f), 1.4f)) continue;
       if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
-      VR.draw(*runes, glm::scale(glm::translate(mat4(1), rel), vec3(1.f / 32)), VoxelLight{1, 1}, vec4(0.85f, 0.97f, 1.f, 0.15f + 0.3f * breath));
+      // (on Smooth land the stone is drawn set down on the land: render/mesher.cpp seats it by the land under its foot, the
+      //  lowest of its corners as drawn, half a block under its middle at most; its runes with it)
+      const float sy = seatOf(s.world(), st.at);
+      VR.draw(*runes, glm::scale(glm::translate(mat4(1), rel + vec3(0, sy, 0)), vec3(1.f / 32)), VoxelLight{1, 1}, vec4(0.85f, 0.97f, 1.f, 0.15f + 0.3f * breath));
     }
     if (begun) VR.end();
   }
