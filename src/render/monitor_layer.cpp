@@ -1,12 +1,16 @@
 // render/monitor_layer.cpp — the ship computers' monitors (sim/shipcomp.h): the picture a computer shows, in the monitor
 // block's entity ("scr": 384 cell words; "font" and "pal" when the program maps its own; "border"), painted 128 x 96 dots
 // with its border round it and drawn glowing on the screen of the block's front face. Cells marked to blink blink twice
-// a second. Switched off, the block's own dark screen shows.
+// a second. Switched off, the block's own dark screen shows. A monitor drawn as a low-poly prop (the tube set: assets/
+// prop_computers.cpp) takes the picture on its prop's screen (assets/prop_lowpoly.h propScreens, kind 5).
 #include "render/item_layers.h"
 #include "render/be_scan.h"
 #include "render/content_draw.h"
 #include "sim/shipcomp_font.h"
 #include "client/app.h"
+#include "assets/prop_lowpoly.h"
+#include "world/placement.h"
+#include "world/shapes.h"
 #include <map>
 
 namespace dq {
@@ -54,13 +58,17 @@ public:
     std::vector<Pic> pics;
     forBlockEntities(w, f, 48.f, [&](const Chunk&, json& e, int x, int y, int z) {
       if (e.value("type", "") != "monitor" || !e.value("on", false)) return;
-      if (!reg().block(w.getBlock(x, y, z)).has("monitor")) return;
+      const BlockId mb = w.getBlock(x, y, z);
+      const BlockDef& md = reg().block(mb);
+      if (!md.has("monitor")) return;
       const vec3 rel = f.cam.rel(glm::dvec3(x, y, z));
       if (!f.cam.frustum.sphere(rel + vec3(0.5f), 1.f)) return;
       const int meta = w.getMeta(x, y, z) & 3;
       static const float ANG[4] = {0.f, PI * 0.5f, PI, -PI * 0.5f};   // (the front: +z, +x, -z, -x: render/mesher.cpp FACING_FACE)
+      const PropScreen* ps = nullptr;
+      for (const PropScreen& sc : propScreens(md.str("lowpoly"))) if (sc.kind == 5) ps = &sc;
       const vec3 n(std::sin(ANG[meta]), 0, std::cos(ANG[meta]));
-      if (glm::dot(-(rel + vec3(0.5f) + n * 0.5f), n) < 0) return;   // (seen from behind)
+      if (!ps && glm::dot(-(rel + vec3(0.5f) + n * 0.5f), n) < 0) return;   // (seen from behind)
       bool blinks = false;
       if (e.contains("scr") && e["scr"].is_array()) for (auto& v : e["scr"]) if (v.is_number() && (v.get<int>() & 0x80)) { blinks = true; break; }
       const std::string key = e.dump() + (blinks && blinkOn ? "*" : "");
@@ -73,6 +81,12 @@ public:
         mt.key = key;
       }
       mt.frame = frameNo;
+      if (ps) {   // on the prop's screen, placed as the prop is (assets/prop_lowpoly.h propCellMatrix)
+        const WorldShapeNb nb(w, x, y, z);
+        mat4 F(1); F[0] = vec4(ps->right * 2.f, 0); F[1] = vec4(ps->up * 2.f, 0); F[2] = vec4(glm::normalize(glm::cross(ps->right, ps->up)), 0); F[3] = vec4(ps->c, 1);
+        pics.push_back({mt.tex, glm::translate(mat4(1), rel) * propCellMatrix(w.placeRec(x, y, z), sinkOffset(mb, nb), w.getMeta(x, y, z)) * F});
+        return;
+      }
       mat4 m = glm::translate(mat4(1), rel + vec3(0.5f));
       m = glm::rotate(m, ANG[meta], vec3(0, 1, 0));
       m = glm::translate(m, vec3(0, 0, 0.5f + 0.003f));

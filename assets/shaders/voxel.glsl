@@ -16,6 +16,7 @@ uniform vec4 uLiquidXZ;      // a vessel's liquid: its box in grid units (x0, x1
 uniform vec2 uLiquidY;       // (y0, y1); y1 == y0: no liquid
 uniform vec3 uSlosh;
 uniform vec4 uClip;          // cut away where dot(uClip.xyz, p) + uClip.w > 0 (render space)         // its surface's slope (x, z) as it's carried, time
+uniform float uVertLight;    // 1: each vertex carries its own light (aLt: sky << 4 | block) in place of uLight (the rooms' skin)
 
 uniform sampler2D uSkin;     // the picture a mesh's textured planes take (face 6: a character's skin)
 
@@ -23,8 +24,10 @@ uniform sampler2D uSkin;     // the picture a mesh's textured planes take (face 
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in uint aNA;
 layout(location = 2) in vec4 aCol;
+layout(location = 3) in uint aLt;
 
 out vec4 vCol;
+out vec2 vLight;      // sky, block light 0..1 here (uLight, or the vertex's own)
 out vec3 vRel;
 out vec3 vN;
 out float vAO;
@@ -57,6 +60,7 @@ void main() {
     vCol = vec4(1.0);
   }
   vLocal = pos;
+  vLight = uVertLight > 0.5 ? vec2(float(aLt >> 4u), float(aLt & 15u)) / 15.0 : uLight;
   gl_Position = uViewProj * w;
 }
 #endif
@@ -69,6 +73,7 @@ in float vAO;
 in vec3 vLocal;
 in float vFlat;
 in vec3 vUV;
+in vec2 vLight;
 out vec4 fragColor;
 
 void main() {
@@ -90,7 +95,7 @@ void main() {
     // (a key light up and to one side of where you stand, so planes that face you still differ: the forms read)
     vec3 e = normalize(uCamFrac - vRel), side = cross(vec3(0.0, 1.0, 0.0), e);
     vec3 key = normalize(e + vec3(0.0, 0.6, 0.0) + (dot(side, side) > 1e-4 ? normalize(side) * 0.5 : vec3(0.0)));
-    shade = 0.45 + 0.40 * max(dot(n, key), 0.0) + 0.13 * ndv + 0.05 * n.y + 0.16 * max(dot(n, uSunDir), 0.0) * (uNeutral > 0.5 ? 1.0 : uLight.x * uDaylight);
+    shade = 0.45 + 0.40 * max(dot(n, key), 0.0) + 0.13 * ndv + 0.05 * n.y + 0.16 * max(dot(n, uSunDir), 0.0) * (uNeutral > 0.5 ? 1.0 : vLight.x * uDaylight);
   }
   float a8 = vCol.a * 255.0;
   bool glass = abs(a8 - 253.0) < 0.5, liquid = abs(a8 - 252.0) < 0.5;
@@ -109,7 +114,7 @@ void main() {
     float d = max(0.0, dot(n, uSunDir));
     lit = vec3(0.62 + 0.38 * d) * shade / max(shade, 0.65);
   } else {
-    lit = lightingAt(uLight.x, uLight.y, glow, vRel, n) * shade;
+    lit = lightingAt(vLight.x, vLight.y, glow, vRel, n) * shade;
   }
   c *= glow ? vec3(1.0) : lit * ao;
   if (uGlint.x > 0.0) {

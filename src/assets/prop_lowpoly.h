@@ -22,8 +22,8 @@ size_t propBudget(const std::string& name);           // triangles: 600 a fittin
 bool propBounds(const std::string& name, vec3& lo, vec3& hi);
 bool propOnWall(const std::string& name);              // hung on a wall (its foot isn't on the floor)   // what it spans (model space): its cell, or more for a hull piece
 // a prop's live screens (model space): each a rectangle (its middle, half its width along `right`, half its height along
-// `up`, its face toward right x up) and what it shows (1 the ship's status, 2 its power, 3 the system map: render/
-// ship_screens_layer.cpp)
+// `up`, its face toward right x up) and what it shows (1 the ship's status, 2 its power, 3 the system map, 4 the ship's log:
+// render/ship_screens_layer.cpp; 5 a ship computer's picture: render/monitor_layer.cpp)
 struct PropScreen { vec3 c, right, up; int kind = 0; };
 const std::vector<PropScreen>& propScreens(const std::string& name);
 u64 propModelsStamp(const TileSet& ts);                // a hash of every prop as built (the item icons' cache is made again when one changes)

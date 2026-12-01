@@ -27,7 +27,8 @@ const char* skinPicTile(int pic) {
   static const char* N[SP_COUNT] = {"sk_skin_skirt", "sk_skin_lower_l", "sk_skin_lower_m", "sk_skin_lower_r", "sk_skin_upper_l", "sk_skin_upper_m",
       "sk_skin_upper_r", "sk_skin_wood_l", "sk_skin_wood_m", "sk_skin_wood_r", "sk_skin_ceil_la", "sk_skin_ceil_ma", "sk_skin_ceil_ra", "sk_skin_ceil_lb",
       "sk_skin_ceil_mb", "sk_skin_ceil_rb", "sk_skin_plate_tl", "sk_skin_plate_tr", "sk_skin_plate_bl", "sk_skin_plate_br", "sk_skin_rib",
-      "sk_skin_twill", "sk_skin_dark", "sk_skin_light", "sk_skin_hazard", "sk_ship_wood"};
+      "sk_skin_twill", "sk_skin_dark", "sk_skin_light", "sk_skin_hazard", "sk_ship_wood", "sk_ship_beam", "sk_ship_post", "sk_skin_wlow_l",
+      "sk_skin_wlow_m", "sk_skin_wlow_r"};
   return pic >= 0 && pic < SP_COUNT ? N[pic] : "";
 }
 
@@ -217,7 +218,7 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
           const float w = mid + (s ? 1.f : -1.f);
           if (w < ca || w >= ca + 1.f) continue;
           dashes((float)cl, cl + 1.f, [&](float s0, float s1) {
-            O.quad(P(w - 0.04f, s0, 0.018f), P(w + 0.04f, s0, 0.018f), P(w + 0.04f, s1, 0.018f), P(w - 0.04f, s1, 0.018f), vec3(0, 1, 0), s ? C_AZURE : C_AMBER, true);
+            O.quad(P(w - 0.06f, s0, 0.018f), P(w + 0.06f, s0, 0.018f), P(w + 0.06f, s1, 0.018f), P(w - 0.06f, s1, 0.018f), vec3(0, 1, 0), s ? C_AZURE : C_AMBER, true);
           });
         }
         for (const ivec3& h : FLAT4) if (skinAt(a + h) == SKIN_DOOR) {   // hazard edging at a door
@@ -235,9 +236,10 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
         static const int PIECE[2][3] = {{SP_CEIL_LA, SP_CEIL_MA, SP_CEIL_RA}, {SP_CEIL_LB, SP_CEIL_MB, SP_CEIL_RB}};
         const bool timber = kind == SKIN_WALL_WOOD;
         O.paint(fc, alx, acx, n, 0.02f, -0.5f, 0.5f, -0.5f, 0.5f, timber ? SP_TIMBER : PIECE[row][col], 0, 32, 0, 32);
-        if (col == 0) {   // a beam across, over the walls' ribs: timber in a cabin, light steel elsewhere
+        if (col == 0) {   // a beam across, over the walls' ribs: a heavy timber in a cabin, light steel elsewhere
           const float b0 = air(a - longAx) ? -0.7f : -0.5f;   // (straddling the joint, unless a wall ends there)
-          O.block(fc, alx, acx, n, b0, b0 + 0.4f, -0.5f, 0.5f, 0.02f, 0.24f, timber ? SP_TIMBER : SP_RIB, 0, 32, 0, 32, timber ? SP_TIMBER : SP_LIGHT);
+          if (timber) O.block(fc, alx, acx, n, b0, b0 + 0.45f, -0.5f, 0.5f, 0.02f, 0.3f, SP_BEAM, 2, 30, 0, 32, SP_BEAM);
+          else O.block(fc, alx, acx, n, b0, b0 + 0.4f, -0.5f, 0.5f, 0.02f, 0.24f, SP_RIB, 0, 32, 0, 32, SP_LIGHT);
         }
         bool toward[2] = {false, false};
         for (int sg = 0; sg < 2; sg++) for (int k = 1; k <= 3; k++) {
@@ -288,7 +290,9 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
           O.quad(o + u * u0 + v * hv(a0), o + u * u1 + v * hv(a0), o + u * u1 + v * hv(a1), o + u * u0 + v * hv(a1), n, col, true);
         });
       };
-      static const int LOW[3] = {SP_LOWER_L, SP_LOWER_M, SP_LOWER_R}, UP[3] = {SP_UPPER_L, SP_UPPER_M, SP_UPPER_R}, WOOD[3] = {SP_WOOD_L, SP_WOOD_M, SP_WOOD_R};
+      static const int LOWM[3] = {SP_LOWER_L, SP_LOWER_M, SP_LOWER_R}, UP[3] = {SP_UPPER_L, SP_UPPER_M, SP_UPPER_R}, WOOD[3] = {SP_WOOD_L, SP_WOOD_M, SP_WOOD_R};
+      static const int LOWW[3] = {SP_WLOW_L, SP_WLOW_M, SP_WLOW_R};
+      const int* LOW = wood ? LOWW : LOWM;
       if (H >= 2.4f) {
         const float top = H - CHAMFER - 0.12f;   // (the upper band's top: under the edge strip and the trim)
         band(0.f, 0.5f, SP_SKIRT, 32, 16, LIFT * 0.6f);
@@ -313,7 +317,7 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
         const float c0 = lowOn ? edge - sgn * RIB_W * 0.5f : edge, c1 = c0 + sgn * RIB_W;
         const float u0 = std::min(c0, c1), u1 = std::max(c0, c1);
         const float r0 = std::max(FILLET, (float)k), r1 = std::min(H - CHAMFER, (float)k + 1);
-        if (r1 > r0) O.block(fc, u, v, n, u0, u1, hv(r0), hv(r1), LIFT, LIFT + RIB_D, SP_RIB, 0, 32, (k + 1 - r0) * 32, (k + 1 - r1) * 32, SP_LIGHT);
+        if (r1 > r0) O.block(fc, u, v, n, u0, u1, hv(r0), hv(r1), LIFT, LIFT + RIB_D, wood ? SP_POST : SP_RIB, 0, 32, (k + 1 - r0) * 32, (k + 1 - r1) * 32, wood ? SP_POST : SP_LIGHT);   // (in a wood frame: a timber post)
         const float f0 = lowOn ? u0 - 0.05f : u0, f1 = u1 + 0.05f;   // (at a corner: not into the wall beside)
         if (k == 0) O.block(fc, u, v, n, f0, f1, hv(0.f), hv(0.16f), LIFT, LIFT + RIB_D + 0.06f, SP_DARK, 0, 16, 5, 0, SP_DARK);
       }

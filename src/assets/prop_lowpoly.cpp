@@ -12,6 +12,8 @@
 //                  full-height posts at the ends, rails and decks, white mattresses, a blanket at the foot, a pillow and
 //                  headboard at the head, guard rails and a reading lamp up top, a ladder up the foot end
 //   kit_locker     a tall cabinet, two doors with vents and handles, a number plate each, an amber light over them
+//   ship_computer, crt_monitor, keyboard_stand, status_kiosk, wall_terminal, emergency_beacon(_off), hanging_lantern, and
+//   the clutter (mugs, datapad, toolbox, cable_coil): assets/prop_computers.cpp
 #include "assets/prop_lowpoly.h"
 #include "assets/item_lowpoly_kit.h"
 #include "assets/prop_parts.h"
@@ -61,6 +63,19 @@ const std::map<std::string, Builder>& builders() {
       {"wall_lantern", {prop::wallLantern, 600, vec3(-0.5f), vec3(0.5f), true}},
       {"tool_rack", {prop::toolRackP, 800, vec3(-0.5f), vec3(0.5f), true}},
       {"canopy_bay", {prop::canopyBay, 2400, vec3(-3.75f, -0.5f, -0.3f), vec3(3.75f, 3.3f, 3.65f)}},
+      {"ship_computer", {prop::shipComputerP, 1200}},
+      {"crt_monitor", {prop::crtMonitorP, 1200}},
+      {"keyboard_stand", {prop::keyboardStandP, 600}},
+      {"status_kiosk", {prop::statusKioskP, 1200, vec3(-0.5f), vec3(0.5f, 1.05f, 0.5f)}},
+      {"wall_terminal", {prop::wallTerminalP, 1200, vec3(-0.5f), vec3(0.5f, 0.92f, 0.5f)}},
+      {"emergency_beacon", {prop::beaconOnP, 600, vec3(-0.5f), vec3(0.5f), true}},
+      {"emergency_beacon_off", {prop::beaconOffP, 600, vec3(-0.5f), vec3(0.5f), true}},
+      {"hanging_lantern", {prop::hangingLanternP, 600, vec3(-0.5f), vec3(0.5f), true}},
+      {"mugs", {prop::mugsP, 600}},
+      {"datapad", {prop::datapadP, 600}},
+      {"toolbox", {prop::toolboxP, 600}},
+      {"cable_coil", {prop::cableCoilP, 600}},
+      {"burnt_panel", {prop::burntPanelP, 1000, vec3(-0.5f), vec3(0.5f, 0.5f, 0.9f)}},   // (its hatch swung out into the room)
   };
   return B;
 }
@@ -96,7 +111,8 @@ bool propKey(const std::string& key) { return key.size() > 5 && key.compare(0, 5
 size_t propBudget(const std::string& name) { auto it = builders().find(name); return it == builders().end() ? 600 : it->second.budget; }
 const std::vector<PropScreen>& propScreens(const std::string& name) {
   static const std::vector<PropScreen> none;
-  return name == "helm_console" ? prop::helmScreens() : none;
+  return name == "helm_console" ? prop::helmScreens() : name == "crt_monitor" ? prop::crtScreens() : name == "status_kiosk" ? prop::kioskScreens()
+       : name == "wall_terminal" ? prop::terminalScreens() : none;
 }
 bool propOnWall(const std::string& name) { auto it = builders().find(name); return it != builders().end() && it->second.wall; }
 bool propBounds(const std::string& name, vec3& lo, vec3& hi) {

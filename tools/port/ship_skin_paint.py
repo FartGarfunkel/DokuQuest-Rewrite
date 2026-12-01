@@ -11,12 +11,15 @@ How the skin lays them (render/skin_mesh.cpp):
   sk_skin_lower_l/m/r      the lower panel, 0.5..1.4 up (rows 3..31), one plate three blocks long: its ends and middle
   sk_skin_upper_l/m/r      the upper band: two portrait plates over three blocks (the joint in the middle one); rows 0..7
                            its top edge, 8..23 a middle that repeats for a taller room, 24..31 its foot
-  sk_skin_wood_l/m/r       the same in a cabin: spruce boards in a steel frame
+  sk_skin_wood_l/m/r       the same in a cabin or a bridge: the ship's timber (the pack's dark oak boards, run upright) in a
+                           dark steel frame, timber and iron; sk_skin_wlow_l/m/r its lower panel, the boards along the wall
+  sk_ship_wood             the timber overhead (the pack's dark oak boards, lifted to a warm mid brown); sk_ship_beam the
+                           beams across it, darker, iron-strapped; sk_ship_post a timber post up a wood-framed wall
   sk_skin_ceil_[lmr][ab]   a ceiling plate three blocks by two: its six pieces
   sk_skin_plate_[tb][lr]   a deck's light plate two by two, a rivet in each corner
   sk_skin_rib              a heavy light rib's face, its lightening slot (tileable up it)
   sk_skin_dark/light/twill/hazard   trim in dark and light steel, the aisle's twill, hazard edging
-  sk_leather, sk_blanket, sk_ship_wood, sk_wood_crate, sk_container_*, sk_lantern_glow   the props' materials
+  sk_leather, sk_blanket, sk_ship_wood, sk_wood_crate, sk_container_*, sk_lantern_glow, sk_crt_casing   the props' materials
 Used by tools/port/ship_kit.py."""
 import colorsys, pathlib, random
 from PIL import Image
@@ -57,6 +60,8 @@ MIDS = [shade(c, k) for c, k in zip(STEEL, (0.8, 0.7, 0.68, 0.72, 0.75))]       
 LIGHT = STEEL                                                                  # light steel: ribs, deck plates, trim
 COPPER = _ramp('copper_block', ['3A1A08', '7A3A14', 'B8642A', 'E08A44', 'FFC48A'])
 SPRUCE = _pack('spruce_planks')
+DOAK = _pack('dark_oak_planks')   # the ship's timber: the pack's dark oak boards (warm against the screens' cool)
+TIMBER = _ramp('dark_oak_planks', ['1E120A', '3A2414', '5A3A22', '7A5232', '9A6E44'])
 INK = (14, 16, 19)
 
 def _gloss(im, ramp, x0=0, y0=0, x1=S - 1, y1=S - 1, lo=0.35, hi=0.62):
@@ -86,14 +91,16 @@ def _rivet(im, x, y, ramp):
 
 def _new(): return Image.new('RGBA', (S, S))
 
-def _wood_boards(im, x0, y0, x1, y1, vertical=True, k=1.0):
-    """The pack's spruce boards laid into a ship piece: its rows (turned to run up it when vertical), a dark joint between."""
+def _wood_boards(im, x0, y0, x1, y1, vertical=True, k=1.0, src=None):
+    """The pack's boards (spruce, or src) laid into a ship piece: its rows (turned to run up it when vertical), a dark joint
+    between."""
+    src = src or SPRUCE
     for y in range(y0, y1 + 1):
         for x in range(x0, x1 + 1):
-            if SPRUCE is None: c = shade(hx('7A5630'), k)
+            if src is None: c = shade(hx('7A5630'), k)
             else:
                 sx, sy = ((y - y0) % S, (x - x0) % S) if vertical else ((x - x0) % S, (y - y0) % S)
-                c = shade(SPRUCE.getpixel((sx, sy))[:3], k)
+                c = shade(src.getpixel((sx, sy))[:3], k)
             px(im, x, y, c)
 
 # ---- the skin
@@ -120,9 +127,21 @@ def lower(part):   # rows 3..31: 0.9 high; one plate over three blocks
             if i % 3 != 2: px(im, x, 11, INK if i > 2 else hx('F2C200'))
     return im
 
+def lower_wood(part):   # the lower panel in a wood frame: the ship's timber laid along the wall in a dark iron frame
+    im = _new(); rect(im, 0, 0, 31, 2, DARK[0])
+    _wood_boards(im, 0, 3, 31, 31, vertical=False, k=1.25, src=DOAK)
+    _bar(im, 0, 3, 31, 6, DARK); _bar(im, 0, 28, 31, 31, DARK)
+    if part == 'l': _bar(im, 0, 3, 3, 31, DARK, horizontal=False); _rivet(im, 6, 9, DARK); _rivet(im, 6, 23, DARK)
+    if part == 'r': _bar(im, 28, 3, 31, 31, DARK, horizontal=False); _rivet(im, 24, 9, DARK); _rivet(im, 24, 23, DARK)
+    if part == 'm':   # an iron strap across the boards' middle, a brass plate on it
+        _bar(im, 0, 16, 31, 19, DARK)
+        _bar(im, 11, 14, 20, 21, COPPER)
+        for x in range(13, 19, 2): px(im, x, 17, INK)
+    return im
+
 def upper(part, wood=False):   # rows 0..7 top edge, 8..23 the middle (repeats), 24..31 foot; two plates over three blocks
     im = _new()
-    if wood: _wood_boards(im, 0, 0, 31, 31, vertical=True, k=0.92)
+    if wood: _wood_boards(im, 0, 0, 31, 31, vertical=True, k=1.35, src=DOAK)
     else: _gloss(im, MIDS, 0, 0, 31, 31, hi=0.7)
     fr = DARK if wood else MIDS
     _bar(im, 0, 0, 31, 4, fr); _bar(im, 0, 27, 31, 31, fr)
@@ -148,15 +167,16 @@ def ceiling(col, row):   # a plate three blocks (col l/m/r) by two (row a/b)
         if ((col == 'l' and x < 16) or (col == 'r' and x > 16)) and ((row == 'a' and y < 16) or (row == 'b' and y > 16)): _rivet(im, x, y, DARK)
     return im
 
-def deck_plate(tb, lr):   # a 2 x 2 light plate: this quarter's corner gets the rivet; a raised tread pattern
-    im = _new(); _gloss(im, LIGHT, 0, 0, 31, 31, lo=0.5)
+def deck_plate(tb, lr):   # a 2 x 2 deck plate in the mid grade (a deck is never the brightest thing in a room): this
+    # quarter's corner gets the rivet; a raised tread pattern
+    im = _new(); _gloss(im, MIDS, 0, 0, 31, 31, lo=0.5)
     for y in range(1, S, 6):
-        for x in range((y // 6) % 2 * 3 + 1, S, 6): px(im, x, y, LIGHT[4]); px(im, x + 1, y + 1, LIGHT[1])
-    if tb == 't': _bar(im, 0, 0, 31, 2, LIGHT)
-    else: _bar(im, 0, 29, 31, 31, LIGHT)
-    if lr == 'l': _bar(im, 0, 0, 2, 31, LIGHT, horizontal=False)
-    else: _bar(im, 29, 0, 31, 31, LIGHT, horizontal=False)
-    _rivet(im, 6 if lr == 'l' else 24, 6 if tb == 't' else 24, LIGHT)
+        for x in range((y // 6) % 2 * 3 + 1, S, 6): px(im, x, y, MIDS[4]); px(im, x + 1, y + 1, MIDS[1])
+    if tb == 't': _bar(im, 0, 0, 31, 2, MIDS)
+    else: _bar(im, 0, 29, 31, 31, MIDS)
+    if lr == 'l': _bar(im, 0, 0, 2, 31, MIDS, horizontal=False)
+    else: _bar(im, 29, 0, 31, 31, MIDS, horizontal=False)
+    _rivet(im, 6 if lr == 'l' else 24, 6 if tb == 't' else 24, MIDS)
     return im
 
 def rib():
@@ -210,8 +230,32 @@ def blanket():
             if y in (5, 6, 7): px(im, x, y, COPPER[3] if y == 5 else COPPER[2] if y == 6 else COPPER[1])
     return im
 
-def ship_wood():   # a ship's fitted wood: the pack's spruce boards, a little darker, edged
-    im = _new(); _wood_boards(im, 0, 0, 31, 31, vertical=False, k=0.95); return im
+def ship_wood():   # a ship's timber: the pack's dark oak boards, lifted to a warm mid brown (the ceilings, the bunks)
+    im = _new(); _wood_boards(im, 0, 0, 31, 31, vertical=False, k=1.3, src=DOAK); return im
+
+def ship_beam():   # a beam across the timber: one heavy dark board along it, inked, lit along its top edge, iron straps
+    im = _new(); _wood_boards(im, 0, 0, 31, 31, vertical=False, k=0.95, src=DOAK)
+    for x in range(S):
+        px(im, x, 0, INK); px(im, x, 1, TIMBER[4]); px(im, x, 2, TIMBER[3]); px(im, x, 29, TIMBER[1]); px(im, x, 30, TIMBER[0]); px(im, x, 31, INK)
+    for x0 in (3, 25):   # the straps: dark steel bands round it, a rivet in each
+        _bar(im, x0, 0, x0 + 4, 31, DARK, horizontal=False); _rivet(im, x0 + 1, 7, DARK); _rivet(im, x0 + 1, 23, DARK)
+    return im
+
+def ship_post():   # a timber post up a wood-framed wall (the rib's place): one heavy dark board running up it, inked,
+    # lit down its left edge, two iron bands across with a rivet each
+    im = _new(); _wood_boards(im, 0, 0, 31, 31, vertical=True, k=1.15, src=DOAK)
+    for y in range(S):
+        px(im, 0, y, INK); px(im, 1, y, TIMBER[4]); px(im, 2, y, TIMBER[3]); px(im, 29, y, TIMBER[1]); px(im, 30, y, TIMBER[0]); px(im, 31, y, INK)
+    for y0 in (4, 24):
+        _bar(im, 0, y0, 31, y0 + 3, DARK); _rivet(im, 15, y0 + 1, DARK)
+    return im
+
+def crt_casing():   # a monitor's tube casing: olive moulded plastic with a soft gloss, a bevelled rim (the pack's metal, tinted)
+    ramp = _ramp('iron_block', ['20241A', '4A5236', '6E7850', '8E9A6A', 'C2CCA0'], tint='6E7A40', k=0.8)
+    im = _new(); _gloss(im, ramp, 0, 0, 31, 31, hi=0.7)
+    for x in range(S): px(im, x, 0, INK); px(im, x, 1, ramp[4]); px(im, x, 30, ramp[1]); px(im, x, 31, INK)
+    for y in range(S): px(im, 0, y, INK); px(im, 1, y, ramp[4]); px(im, 30, y, ramp[1]); px(im, 31, y, INK)
+    return im
 
 def wood_crate():   # a crate: the pack's spruce boards in a frame, a cross brace, iron corners
     im = _new(); _wood_boards(im, 0, 0, 31, 31, vertical=False)
@@ -249,11 +293,12 @@ def all_pictures():
     out = {'sk_skin_skirt': skirt(), 'sk_skin_rib': rib(), 'sk_skin_dark': trim(DARK), 'sk_skin_light': trim(LIGHT), 'sk_skin_twill': twill(),
            'sk_skin_hazard': hazard(), 'sk_leather': leather(), 'sk_blanket': blanket(), 'sk_ship_wood': ship_wood(), 'sk_wood_crate': wood_crate(),
            'sk_lantern_glow': lantern_glow(), 'sk_container_teal': container('2E7C86'), 'sk_container_red': container('A8402E'),
-           'sk_container_ochre': container('C79A2E')}
+           'sk_container_ochre': container('C79A2E'), 'sk_ship_beam': ship_beam(), 'sk_ship_post': ship_post(), 'sk_crt_casing': crt_casing()}
     for part in 'lmr':
         out['sk_skin_lower_' + part] = lower(part)
         out['sk_skin_upper_' + part] = upper(part)
         out['sk_skin_wood_' + part] = upper(part, wood=True)
+        out['sk_skin_wlow_' + part] = lower_wood(part)
         for row in 'ab': out['sk_skin_ceil_' + part + row] = ceiling(part, row)
     for tb in 'tb':
         for lr in 'lr': out['sk_skin_plate_' + tb + lr] = deck_plate(tb, lr)
@@ -262,7 +307,7 @@ def all_pictures():
 if __name__ == '__main__':   # a look at them beside the pack's own (4x), into the scratch file given
     import sys
     pics = all_pictures(); keys = sorted(pics)
-    pack = [_pack(n) for n in ('iron_block', 'copper_grate', 'spruce_planks', 'oak_trapdoor', 'lantern', 'white_wool')]
+    pack = [_pack(n) for n in ('iron_block', 'copper_grate', 'spruce_planks', 'dark_oak_planks', 'oak_trapdoor', 'lantern', 'white_wool')]
     allp = [p for p in pack if p] + [pics[k] for k in keys]
     sheet = Image.new('RGBA', (8 * (S * 4 + 4), ((len(allp) + 7) // 8) * (S * 4 + 4)), (20, 20, 20, 255))
     for i, im in enumerate(allp): sheet.paste(im.crop((0, 0, S, S)).resize((S * 4, S * 4), Image.NEAREST), ((i % 8) * (S * 4 + 4), (i // 8) * (S * 4 + 4)))

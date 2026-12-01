@@ -331,6 +331,41 @@ void pourFuel(Level& lv, Player& p, ivec3 at) {
   lv.fx->sound("bucket", vec3(at) + vec3(0.5f), 12, 0.6f, 0.8f);
   lv.fx->message(p.id, "Poured in " + std::to_string(n) + " fuel cell" + (n == 1 ? "" : "s") + ": " + what + " holds " + std::to_string(fuel) + "/" + std::to_string(cap));
 }
+// an emergency light lit or out (out: the design's dark beacon, or gone), a beacon facing off the wall beside it (its back
+// to the wall: meta 0..3 the wall toward -z, +x, +z, -x)
+void setEmergency(World& w, const ShipLayout& Ly, ivec3 e, bool lit) {
+  const int b = dimBase(DIM_OVERWORLD);
+  const std::string& key = lit ? Ly.emergencyLamp : Ly.emergencyOff;
+  const BlockId id = key.empty() ? (BlockId)AIR : reg().blockId(key);
+  u8 meta = 0;
+  if (id && reg().block(id).has("lowpoly")) {
+    static const ivec3 N[4] = {{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}};
+    for (u8 k = 0; k < 4; k++) if (reg().tOpaque[w.getBlock(e.x + N[k].x, b + e.y, e.z + N[k].z)]) { meta = k; break; }   // (the wall, not a crate)
+  }
+  w.setBlock(e.x, b + e.y, e.z, id, meta);
+}
+// an emergency light's place still holds one (lit or out, or the old red torch an older ship has), or nothing: a light
+// the crew broke or built over is left alone
+bool emergencySpot(World& w, const ShipLayout& Ly, ivec3 e) {
+  const BlockId c = w.getBlock(e.x, dimBase(DIM_OVERWORLD) + e.y, e.z);
+  return c == AIR || c == reg().blockId(Ly.emergencyLamp) || (!Ly.emergencyOff.empty() && c == reg().blockId(Ly.emergencyOff)) || c == reg().blockId("redstone_torch");
+}
+// a ship built before its lamps were the kit's (a dark lamp's old block, the old red torches): swapped for the design's own
+// once, the first time it's loaded; then the lamps and lights go on and off as ever
+void upgradeLights(Level& lv) {
+  json& rec = shipRec(lv);
+  if (rec.value("lightsKit", false)) return;
+  const ShipLayout& Ly = layout(lv);
+  rec["lightsKit"] = true;
+  if (Ly.darkLamp == "redstone_lamp" && Ly.emergencyLamp == "redstone_torch") return;
+  World& w = lv.world(REALM_SHIP);
+  const int b = dimBase(DIM_OVERWORLD);
+  const BlockId oldDark = reg().blockId("redstone_lamp"), dark = reg().blockId(Ly.darkLamp), oldEm = reg().blockId("redstone_torch");
+  for (const ivec3& l : Ly.lamps) if (dark && w.getBlock(l.x, b + l.y, l.z) == oldDark) w.setBlock(l.x, b + l.y, l.z, dark);
+  const json* f = shipFault(lv);
+  const bool lit = !shipPower(lv) || (f && f->value("kind", std::string()) == "breaker");
+  for (const ivec3& e : Ly.emergency) { const BlockId c = w.getBlock(e.x, b + e.y, e.z); if (c == oldEm || c == AIR) setEmergency(w, Ly, e, lit); }
+}
 
 // the main breaker thrown: the first lamps come up white, the red emergency lights go out, the status board says so
 void powerOn(Level& lv, Player& p) {
@@ -339,7 +374,7 @@ void powerOn(Level& lv, Player& p) {
   const ShipLayout& Ly = layout(lv);
   const BlockId lit = reg().blockId(Ly.litLamp) ? reg().blockId(Ly.litLamp) : reg().blockId("sea_lantern");
   for (int i = 0; i < Ly.mainLamps && i < (int)Ly.lamps.size(); i++) w.setBlock(Ly.lamps[i].x, b + Ly.lamps[i].y, Ly.lamps[i].z, lit);
-  for (auto& e : Ly.emergency) w.setBlock(e.x, b + e.y, e.z, AIR);
+  for (auto& e : Ly.emergency) if (emergencySpot(w, Ly, e)) setEmergency(w, Ly, e, false);
   shipRec(lv)["power"] = true;
   writeStatus(lv);
   const vec3 at(Ly.breaker.x + 0.5f, b + Ly.breaker.y + 0.5f, Ly.breaker.z + 0.5f);
@@ -431,10 +466,11 @@ void lampsTo(Level& lv, bool on) {   // the lamps the repairs have earned, on or
   World& w = lv.world(REALM_SHIP);
   const int b = dimBase(DIM_OVERWORLD);
   const ShipLayout& Ly = layout(lv);
-  const BlockId lit = reg().blockId(Ly.litLamp) ? reg().blockId(Ly.litLamp) : reg().blockId("sea_lantern"), dark = reg().blockId("redstone_lamp"), em = reg().blockId("redstone_torch");
+  const BlockId lit = reg().blockId(Ly.litLamp) ? reg().blockId(Ly.litLamp) : reg().blockId("sea_lantern");
+  const BlockId dark = reg().blockId(Ly.darkLamp) ? reg().blockId(Ly.darkLamp) : reg().blockId("redstone_lamp");
   const int n = shipLevel(lv) >= 1 ? (int)Ly.lamps.size() : Ly.mainLamps;
   for (int i = 0; i < n && i < (int)Ly.lamps.size(); i++) w.setBlock(Ly.lamps[i].x, b + Ly.lamps[i].y, Ly.lamps[i].z, on ? lit : dark);
-  for (auto& e : Ly.emergency) if (w.getBlock(e.x, b + e.y, e.z) == AIR || w.getBlock(e.x, b + e.y, e.z) == em) w.setBlock(e.x, b + e.y, e.z, on ? AIR : em);
+  for (auto& e : Ly.emergency) if (emergencySpot(w, Ly, e)) setEmergency(w, Ly, e, !on);
 }
 void startFault(Level& lv, const std::string& kind) {
   const ShipLayout& Ly = layout(lv);
@@ -545,6 +581,7 @@ struct ShipSystem : LevelSystem {
     tripTick(lv, dt);
     faultTick(lv, dt);
     commissionTick(lv);
+    if (!lv.info.data.value("ship", json::object()).value("lightsKit", false) && shipLoaded(lv)) upgradeLights(lv);
     for (auto& e : lv.entities()) {
       if (!e || e->removed || !e->isPlayer()) continue;
       Player& p = *static_cast<Player*>(e.get());

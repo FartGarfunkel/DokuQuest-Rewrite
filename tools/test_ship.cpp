@@ -45,10 +45,12 @@ int main(int argc, char** argv) {
     check(has(L.computer, "computer") && has(L.computer + ivec3(2, 0, 0), "monitor"), k + ": the bridge's computer and its monitor");
     check(B.entities.count({L.status.x, L.status.y, L.status.z}) && B.entities.at({L.status.x, L.status.y, L.status.z}).value("type", "") == "sign", k + ": the status board is a sign");
     check(L.lamps.size() >= 3 && L.mainLamps >= 1 && L.mainLamps < (int)L.lamps.size(), k + ": lamps for the breaker and more for the couplings");
-    bool lampsOk = true; for (auto& l : L.lamps) lampsOk &= is(l, "redstone_lamp");
-    check(lampsOk, k + ": every lamp dark to begin with");
-    bool emOk = !L.emergency.empty(); for (auto& e : L.emergency) emOk &= is(e, "redstone_torch");
-    check(emOk, k + ": the emergency lights on the deck");
+    bool lampsOk = R.blockId(L.darkLamp) && R.block(R.blockId(L.darkLamp)).num("light") == 0; for (auto& l : L.lamps) lampsOk &= is(l, L.darkLamp.c_str());
+    check(lampsOk, k + ": every lamp dark to begin with (" + L.darkLamp + ")");
+    bool emOk = !L.emergency.empty() && R.blockId(L.emergencyLamp) && R.block(R.blockId(L.emergencyLamp)).num("light") > 0;
+    for (auto& e : L.emergency) emOk &= is(e, L.emergencyLamp.c_str());
+    check(emOk, k + ": the emergency lights on the deck, lit (" + L.emergencyLamp + ")");
+    check(L.emergencyOff.empty() || (R.blockId(L.emergencyOff) && R.block(R.blockId(L.emergencyOff)).num("light") == 0), k + ": an emergency light out is dark");
     bool faultsOk = true; std::string miss;
     for (auto& rk : repairKeys) { auto it = L.faults.find(rk); if (it == L.faults.end() || !has(it->second, "shipFault")) { faultsOk = false; miss += " " + rk; } }
     check(faultsOk, k + ": a burnt-out panel for every repair" + miss);
@@ -140,8 +142,26 @@ int main(int argc, char** argv) {
       }
       check(wrong == 0 && cells > 40, k + ": glass cells in front of the bay's glass, under its ledge and over it; air behind (" + std::to_string(cells) + " cells, " + std::to_string(wrong) + " wrong)");
       bool vanilla = false; std::string which;
-      for (auto& [p, c] : B.cells) { const std::string& key = R.block(c.id).key; for (const char* v : {"chest", "crafting_table", "furnace", "barrel", "white_bed", "lectern", "spruce", "concrete", "andesite", "cauldron", "blast_furnace", "iron_bars", "copper", "glass_pane", "iron_door", "sea_lantern"}) if (key == v || (std::string(v).size() > 6 && key.find(v) != std::string::npos)) { vanilla = true; which = key; } }
+      for (auto& [p, c] : B.cells) { const std::string& key = R.block(c.id).key; for (const char* v : {"chest", "crafting_table", "furnace", "barrel", "white_bed", "lectern", "spruce", "concrete", "andesite", "cauldron", "blast_furnace", "iron_bars", "copper", "glass_pane", "iron_door", "sea_lantern", "redstone"}) if (key == v || (std::string(v).size() > 6 && key.find(v) != std::string::npos)) { vanilla = true; which = key; } }
       check(!vanilla, k + ": nothing of stone, wood or the old kit aboard, only ship parts" + (vanilla ? " (" + which + ")" : std::string()));
+      // its lamps a trough's segments and its emergency lights the kit's beacons (lit, and dark when the power's back)
+      check(L.darkLamp == "sk_ceiling_light_off" && L.litLamp == "sk_ceiling_light" && R.block(R.blockId(L.darkLamp)).has("skinLamp"), k + ": its lamps a trough's segments, dark and lit");
+      check(L.emergencyLamp == "sk_emergency_beacon" && L.emergencyOff == "sk_emergency_beacon_off" && !R.block(R.blockId(L.emergencyLamp)).str("lowpoly").empty() && !R.block(R.blockId(L.emergencyOff)).str("lowpoly").empty(), k + ": its emergency lights low-poly beacons, lit and out");
+      // no cube blocks on the bridge: every fitting a low-poly prop (the frame, the bay's glass and a burnt-out panel aside)
+      std::string cubes;
+      for (auto& [p, c] : B.cells) {
+        auto [x, y, z] = p;
+        if (std::abs(x) > 3 || z < -9 || z > -5 || y < D || y > D + 2 || !c.id) continue;
+        const BlockDef& bd = R.block(c.id);
+        if (!bd.str("skin").empty() || bd.has("shipFault") || !bd.str("lowpoly").empty() || bd.has("door")) continue;
+        if (bd.render == Render::Cube || bd.render == Render::Cutout) cubes += " " + bd.key;
+      }
+      check(cubes.empty(), k + ": no cube blocks on the bridge, every fitting a prop" + cubes);
+      for (const char* f : {"ship_computer", "computer_monitor", "computer_keyboard", "sk_status_screen", "sk_wall_terminal"}) {
+        const BlockId b = R.blockId(f);
+        check(b && !R.block(b).str("lowpoly").empty() && R.block(b).render != Render::Cube, k + ": " + f + " is a low-poly prop, not a cube");
+      }
+      check(R.block(R.blockId("ship_computer")).has("computer") && R.block(R.blockId("computer_monitor")).has("monitor") && R.block(R.blockId("computer_keyboard")).has("keyboard"), k + ": ... and the computer, its monitor and keyboard still what they were");
     }
   }
   printf("[the fabricator's recipes]\n");

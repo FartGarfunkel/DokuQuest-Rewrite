@@ -21,7 +21,9 @@ struct ShipLayout {
   std::vector<ivec3> lamps;                // the roof's lamps, dark on emergency power: [0, mainLamps) light when the breaker is
   int mainLamps = 2;                       //   thrown, the rest once the power couplings are mended
   std::string litLamp = "sea_lantern";     // what a lit lamp is
+  std::string darkLamp = "redstone_lamp";  // ... and a dark one (the scout's: a trough's dark segment)
   std::vector<ivec3> emergency;            // the red emergency lights on the deck, out when the power comes back
+  std::string emergencyLamp = "redstone_torch", emergencyOff;   // an emergency light lit, and out ("": gone; the scout's: its beacon dark)
   ivec3 breaker{0}, status{0};             // the main breaker (in a wall); the status board (a sign)
   std::map<std::string, ivec3> faults;     // repair key (data/space/repairs.json) -> its burnt-out panel
   std::string hullBlock = "light_gray_concrete";   // a mended hull plate ("fixed": "@hull")

@@ -92,7 +92,20 @@ struct Kit {
     for (auto& [k, c] : d.built.cells) { auto [x, y, z] = k; L.lo = glm::min(L.lo, ivec3(x, y, z)); L.hi = glm::max(L.hi, ivec3(x, y, z)); }
   }
   // the burnt-out panels where the layout says (the repairs' keys)
-  void faults() { for (auto& [k, p] : d.lay.faults) set(p.x, p.y, p.z, "ship_fault"); }
+  // a burnt panel's front toward the room (its back to the wall it's set in; on the deck toward the ship's middle line)
+  void faults() {
+    static const ivec3 N[4] = {{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}};   // (its back toward these at meta 0..3)
+    for (auto& [k, p] : d.lay.faults) {
+      u8 m = 0; float best = -1e9f;
+      for (u8 t = 0; t < 4; t++) {
+        const ivec3 f = -N[t];   // (its front's way)
+        if (at(p.x + f.x, p.y, p.z + f.z) != 0) continue;   // (open there: air)
+        const float score = -std::abs((float)(p.x + f.x)) * 2.f + (f.z > 0 ? 0.5f : 0.f);   // (toward the middle line, else aft)
+        if (score > best) { best = score; m = t; }
+      }
+      set(p.x, p.y, p.z, "ship_fault", m);
+    }
+  }
   // the bridge's console: the ship's own computer (its example program waiting to be run) and its monitor either side,
   // facing back down the cabin; a keyboard beside the pilot's seat (sim/shipcomp.h)
   void bridge(int z, int seatZ) {
@@ -102,18 +115,30 @@ struct Kit {
     d.lay.computer = {-1, D, z};
   }
   void fabricator(int x, int z) { set(x, D, z, "fabricator", 2); d.lay.fabricator = {x, D, z}; }
-  void lamps() { for (auto& l : d.lay.lamps) set(l.x, l.y, l.z, "redstone_lamp"); for (auto& e : d.lay.emergency) set(e.x, e.y, e.z, "redstone_torch"); }
+  // the lamps dark and the emergency lights lit, as a ship starts (a beacon on a wall faces off it: its back to the wall)
+  void lamps() {
+    for (auto& l : d.lay.lamps) set(l.x, l.y, l.z, d.lay.darkLamp.c_str());
+    for (auto& e : d.lay.emergency) {
+      static const ivec3 N[4] = {{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}};
+      u8 m = 0; for (u8 k = 0; k < 4; k++) { const BlockId b = at(e.x + N[k].x, e.y, e.z + N[k].z); if (b && R.tOpaque[b]) { m = k; break; } }   // (the wall, not a crate)
+      set(e.x, e.y, e.z, d.lay.emergencyLamp.c_str(), m);
+    }
+  }
 };
 
 // ---------------------------------------------------------------- the scout
 // Rooms walled with frame blocks (the low-poly skin dresses them: render/skin_mesh.h), the bridge under the faceted canopy
-// bay (gen/canopy_bay.h), every fitting the kit's own (no stone, wood or chests aboard). Its systems keep their places.
-//   bridge  z -9..-5, 7 wide, 3 high: the helm console between the computer and its monitor on the dash, the captain's
-//           seat behind it and a crew seat each side, desk monitors, the airlock in the left wall, the status board,
-//           consoles, lockers and crates along the walls, caged amber lamps on them; no ceiling light
+// bay (gen/canopy_bay.h), every fitting the kit's own low-poly prop (no stone, wood, chests or cubes aboard). Its systems
+// keep their places. Warm timber over the bridge and the cabin and in their walls' upper panels, lanterns on the walls and
+// hung from the beams (warm pools), the screens' cool light against them.
+//   bridge  z -9..-5, 7 wide, 3 high under timber: the helm console between the computer and its tube monitor (its
+//           keyboard in front of it) on the dash, the captain's seat behind with a keyboard on a stand at its left hand,
+//           a crew seat, the airlock in the left wall, the status kiosk, a wall terminal, lockers and crates along the
+//           walls, a toolbox and a cable coil on them, caged lanterns on the walls and two hung over the seats
 //   cabin   z -3..5, 7 wide, 3 high under timber and beams: the common room round the pad (the workshop along the left
-//           wall, lockers, a seat by the window and crates along the right, a window strip each side), then through a
-//           partition the bunk room (the bunk bed, lockers, crates); lamps in a trough down the middle
+//           wall, lockers, a seat by the window and crates along the right, mugs and a datapad on them, a window strip
+//           each side), then through a partition the bunk room (the bunk bed, lockers, crates); lamps in a trough down
+//           the middle, a lantern hung in each room
 //   engines z 7..9 behind a bulkhead: the breaker, the drive core, the fuel tank and the life support
 void scout(Design& d) {
   Kit K(d);
@@ -125,7 +150,7 @@ void scout(Design& d) {
   // ---- the shell behind the bay: deck, keel, side walls, ceiling, the back wall; the cabin's walls and ceiling in wood
   // frames (timber overhead, wood infill in its walls)
   for (int z = -8; z <= 10; z++) for (int x = -4; x <= 4; x++) {
-    const bool inCabin = z >= -3 && z <= 5;
+    const bool inCabin = z >= -8 && z <= 5;   // (the bridge and the cabin: timber overhead, wood in their walls)
     K.set(x, F - 1, z, frame); K.set(x, F, z, frame);
     K.set(x, top(z), z, inCabin ? cabin : frame);
     if (std::abs(x) == 4 || z == 10) for (int y = D; y < top(z); y++) K.set(x, y, z, inCabin && std::abs(x) == 4 ? cabin : frame);
@@ -138,7 +163,7 @@ void scout(Design& d) {
   K.set(0, D, -10, "sk_canopy_bay", 0);
   // ---- bulkheads: bridge | cabin at z -4 (an opening 5 wide), the bunk room's partition at z 2 (a doorway 3 wide, 2
   // high), cabin | engines at z 6 (a doorway 3 wide, 3 high)
-  for (int x = -3; x <= 3; x++) for (int y = D; y <= D + 2; y++) if (std::abs(x) > 2) K.set(x, y, -4, frame);   // (open: the bridge seen from the cabin)
+  for (int x = -3; x <= 3; x++) for (int y = D; y <= D + 2; y++) if (std::abs(x) > 2) K.set(x, y, -4, cabin);   // (open: the bridge seen from the cabin)
   for (int x = -3; x <= 3; x++) for (int y = D; y <= D + 2; y++) if (std::abs(x) > 1 || y > D + 1) K.set(x, y, 2, cabin);
   for (int x = -3; x <= 3; x++) for (int y = D; y <= D + 3; y++) if (std::abs(x) > 1 || y > D + 2) K.set(x, y, 6, frame);
   // windows: a strip of three each side of the common room, high
@@ -149,17 +174,20 @@ void scout(Design& d) {
   // airlock's door in the left wall; caged lanterns on the walls)
   K.set(0, D, -7, "sk_captain_seat", 2);                     // (its back toward the cabin: you face the bay)
   K.set(0, D, -8, "sk_helm_console", 0);
-  K.set(-1, D, -8, "ship_computer", 0); K.set(1, D, -8, "computer_monitor", 0);
+  K.set(-1, D, -8, "ship_computer", 0); K.set(1, D, -8, "computer_monitor", 0);   // (the tube monitor: its keyboard in front of it)
   d.built.entities[{-1, D, -8}] = json{{"type", "computer"}};
   L.computer = {-1, D, -8};
-  K.set(-1, D, -7, "computer_keyboard");                    // (by the pilot's left hand: typing to the computer)
+  K.set(-1, D, -7, "computer_keyboard", 0);                 // (on a stand by the pilot's left hand: typing to the computer)
   K.set(2, D, -6, "sk_crew_seat", 2);
   K.set(-3, D, -8, "sk_container_teal", 0); K.set(-3, D + 1, -8, "sk_container_red", 1);
   K.set(-3, D, -7, "sk_holo_panel", 3);
   K.set(3, D, -8, "sk_wood_crate", 0); K.set(3, D + 1, -8, "sk_container_ochre", 0);
   K.set(3, D, -7, "sk_wall_terminal", 1); K.set(3, D, -6, "sk_kit_locker", 1); K.set(3, D + 1, -6, "sk_tool_rack", 1);
-  K.set(3, D, -5, "sk_container_teal", 1); K.set(3, D + 1, -5, "sk_wood_crate", 1);
-  K.set(-3, D + 2, -5, "sk_wall_lamp", 3); K.set(3, D + 2, -7, "sk_wall_lamp", 1);
+  K.set(3, D, -5, "sk_container_teal", 1); K.set(3, D + 1, -5, "sk_clutter_tools", 1);
+  K.set(-3, D, -5, "sk_clutter_cables", 0);                 // (a coil on the deck by the bulkhead: stepped over, the airlock kept clear)
+  // the lanterns at the bridge's back (warm pools there; the dash lit by its screens' cool light and the sky)
+  K.set(-3, D + 2, -5, "sk_wall_lamp", 3); K.set(3, D + 2, -5, "sk_wall_lamp", 1);
+  K.set(2, D + 2, -6, "sk_hanging_lamp", 0);                // (hung from the timber over the crew seat)
   L.status = {-2, D, -6};
   K.set(L.status.x, L.status.y, L.status.z, "sk_status_screen", 3);
   { const char* S[4]; shipStatusLines(false, S); d.built.entities[{L.status.x, L.status.y, L.status.z}] = json{{"type", "sign"}, {"lines", {S[0], S[1], S[2], S[3]}}}; }
@@ -172,14 +200,17 @@ void scout(Design& d) {
   K.set(-3, D, -2, "sk_galley_counter", 3); K.set(-3, D + 1, -2, "sk_tool_rack", 3);
   K.locker(-3, D, -1, 3, "sk_kit_locker");
   K.set(-3, D, 0, "sk_wood_crate", 0); K.set(-3, D + 1, 0, "sk_container_ochre", 1); K.set(-3, D, 1, "sk_container_red", 0);
+  K.set(-3, D + 1, 1, "sk_clutter_mugs", 3);
   K.set(3, D, -3, "sk_kit_locker", 1); K.set(3, D, -2, "sk_kit_locker", 1);
   K.set(3, D, -1, "sk_crew_seat", 1);
   K.set(3, D, 0, "sk_container_teal", 0); K.set(3, D + 1, 0, "sk_wood_crate", 1); K.set(3, D, 1, "sk_wood_crate", 0);
+  K.set(3, D + 1, 1, "sk_clutter_datapad", 1);
   K.set(-3, D + 2, -3, "sk_wall_lamp", 3); K.set(3, D + 2, -3, "sk_wall_lamp", 1);
+  K.set(-2, D + 2, 1, "sk_hanging_lamp", 0);
   // ---- the bunk room (z 3..5), through the partition: the bunk bed along the right wall, lockers and crates, lanterns
   K.set(3, D, 4, "sk_bunk", 0); K.set(3, D, 3, "sk_bunk", 4);   // (the head toward the bow)
   K.set(3, D + 1, 4, "sk_bunk_top", 0); K.set(3, D + 1, 3, "sk_bunk_top", 4);
-  K.set(3, D, 5, "sk_kit_locker", 1); K.set(2, D, 5, "sk_wood_crate", 0);
+  K.set(3, D, 5, "sk_kit_locker", 1); K.set(2, D, 5, "sk_wood_crate", 0); K.set(2, D + 1, 5, "sk_clutter_mugs", 2);
   K.set(-3, D, 3, "sk_kit_locker", 3); K.set(-3, D, 5, "sk_container_red", 0); K.set(-3, D + 1, 5, "sk_wood_crate", 1);
   K.set(-3, D + 2, 3, "sk_wall_lamp", 3); K.set(3, D + 2, 5, "sk_wall_lamp", 1);
 
@@ -195,10 +226,10 @@ void scout(Design& d) {
   // lights on the walls
   L.lamps = {{0, D + 3, -2}, {0, D + 3, 4}, {0, D + 4, 8}, {0, D + 3, 0}};
   L.mainLamps = 2;
-  L.litLamp = "sk_ceiling_light";
-  L.emergency = {{-3, D + 1, 4}, {3, D + 1, -1}};
+  L.litLamp = "sk_ceiling_light"; L.darkLamp = "sk_ceiling_light_off";   // (a trough's segments, lit and dark)
+  L.emergency = {{-3, D + 1, 4}, {3, D + 1, -1}};                        // (beacons on the walls, west and east)
+  L.emergencyLamp = "sk_emergency_beacon"; L.emergencyOff = "sk_emergency_beacon_off";
   K.lamps();
-  K.set(-3, D + 1, 4, "redstone_torch", 1); K.set(3, D + 1, -1, "redstone_torch", 2);   // (on the walls: west wall, east wall)
   L.faults = {{"couplings", {4, 129, 7}}, {"focus", {1, 128, -1}}, {"hull", {-2, 130, 10}}, {"cargo", {-3, 128, 4}},
               {"drive", {0, 129, 9}}, {"tank", {-4, 130, 8}}, {"nav", {0, 128, -9}}, {"jump", {4, 130, 8}}};
   L.hullBlock = "sk_frame";
@@ -445,6 +476,7 @@ static ivec3 j3v(const json& a, ivec3 d = ivec3(0, -1000, 0)) { return a.is_arra
 json customLayoutToJson(const ShipLayout& L) {
   json j = {{"name", L.name}, {"pad", v3j(L.pad)}, {"standOff", v3j(L.standOff)}, {"breaker", v3j(L.breaker)}, {"status", v3j(L.status)}, {"fabricator", v3j(L.fabricator)},
             {"computer", v3j(L.computer)}, {"lo", v3j(L.lo)}, {"hi", v3j(L.hi)}, {"hull", L.hullBlock}, {"litLamp", L.litLamp}, {"mainLamps", L.mainLamps}};
+  j["darkLamp"] = L.darkLamp; j["emergencyLamp"] = L.emergencyLamp; j["emergencyOff"] = L.emergencyOff;
   j["lamps"] = json::array(); for (auto& l : L.lamps) j["lamps"].push_back(v3j(l));
   j["faults"] = json::object(); for (auto& [k, p] : L.faults) j["faults"][k] = v3j(p);
   return j;
@@ -455,6 +487,8 @@ ShipLayout customLayoutFromJson(const json& j) {
   L.breaker = j3v(j.value("breaker", json())); L.status = j3v(j.value("status", json())); L.fabricator = j3v(j.value("fabricator", json())); L.computer = j3v(j.value("computer", json()));
   L.lo = j3v(j.value("lo", json()), ivec3(-8, SHIP_DECK_Y - 4, -8)); L.hi = j3v(j.value("hi", json()), ivec3(8, SHIP_DECK_Y + 6, 8));
   L.hullBlock = j.value("hull", std::string("hull_plate")); L.litLamp = j.value("litLamp", std::string("strip_light")); L.mainLamps = j.value("mainLamps", 0);
+  L.darkLamp = j.value("darkLamp", std::string("redstone_lamp"));
+  L.emergencyLamp = j.value("emergencyLamp", std::string("redstone_torch")); L.emergencyOff = j.value("emergencyOff", std::string());
   for (const json& a : j.value("lamps", json::array())) L.lamps.push_back(j3v(a));
   if (j.contains("faults") && j["faults"].is_object()) for (auto& [k, a] : j["faults"].items()) L.faults[k] = j3v(a);
   return L;

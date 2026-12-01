@@ -6,6 +6,8 @@
 // The helm console (assets/prop_ship.cpp) shows all three on its monitors (assets/prop_lowpoly.h propScreens): the status,
 // the power, and in the middle the system map, live from the system model (sim/system_model.h): the sun, each world on its
 // orbit where it is now, the ship at its world or, under way, along its course to where it's going, the course drawn.
+// Every prop with screens is drawn the same way (the status kiosk, the wall terminal); the terminal scrolls the ship's
+// log, a line a second and a blinking cursor (what a crewed ship's screens do), dark but for its cursor without power.
 #include "render/item_layers.h"
 #include "render/content_draw.h"
 #include "sim/ship.h"
@@ -150,6 +152,38 @@ std::vector<u8> paintMap(Level& lv) {
   return px;
 }
 
+// the ship's log on a wall terminal: the systems' routine checks scrolling up, a line a second, the newest at the bottom with
+// a blinking cursor; a fault named in red; without power only the cursor
+const char* const LOG_LINES[] = {"DIAG BUS 1  OK", "COOLANT    71%", "HULL TEMP  OK", "NAV SYNC  ....", "O2 MIX     21%", "CELL BAL   OK",
+                                 "AUX PWR  STBY", "SCAN SWEEP", "GYRO TRIM  OK", "COMMS  QUIET", "FILTER 3   OK", "PUMP 2     OK",
+                                 "SEALS      OK", "GRAV TRIM  OK", "LOG ROTATE", "RAD  NOMINAL"};
+constexpr int LOG_N = (int)(sizeof(LOG_LINES) / sizeof(LOG_LINES[0]));
+std::string logKey(Level& lv) {
+  const json& sh = lv.info.data.value("ship", json::object());
+  return std::to_string(sh.value("power", false)) + shipFaultKind(lv) + "@" + std::to_string((long long)(nowSeconds() * 2.0));
+}
+std::vector<u8> paintLog(Level& lv) {
+  auto px = blank(0x06140B, 0x0B2414);
+  const json& sh = lv.info.data.value("ship", json::object());
+  const long long t2 = (long long)(nowSeconds() * 2.0);   // (half seconds: the cursor blinks, the lines move every other)
+  const bool cursor = t2 % 2 == 0;
+  if (!sh.value("power", false)) { if (cursor) glyphs(px, 2, 32, "_", 0x39FF6A); return px; }
+  const long long first = t2 / 2;
+  for (int i = 0; i < 4; i++) glyphs(px, 2, i * 8, "> " + std::string(LOG_LINES[(first + i) % LOG_N]), i == 3 ? 0x8CFFA8 : 0x39FF6A);
+  const std::string f = shipFaultKind(lv);
+  glyphs(px, 2, 32, f.empty() ? std::string(cursor ? "> _" : "> ") : upper("! FAULT " + (f == "coil" ? std::string("drive") : f == "leak" ? std::string("fuel") : f)), f.empty() ? 0x39FF6A : 0xFF3B30);
+  return px;
+}
+
+// a ship computer's monitor while the computer runs nothing (its program's picture is render/monitor_layer.cpp's): the
+// machine waiting, a cursor blinking; dark without power
+std::vector<u8> paintIdle(bool cursor) {
+  auto px = blank(0x06140B, 0x0B2414);
+  glyphs(px, 2, 0, "SHIP COMPUTER", 0x39FF6A); glyphs(px, 2, 8, "64K WORDS  OK", 0x1E8A3A); glyphs(px, 2, 16, "PROGRAM  HELD", 0x1E8A3A);
+  glyphs(px, 2, 24, "READY.", 0x39FF6A); glyphs(px, 2, 32, cursor ? "> _" : "> ", 0x8CFFA8);
+  return px;
+}
+
 struct Tex { GLuint tex = 0; std::string key; };
 
 class ShipScreensLayer : public RenderLayer {
@@ -160,11 +194,13 @@ public:
     if (!s.player || !s.level) return;
     World& w = s.world();
     const Registry& R = reg();
-    if (kinds.empty()) {   // which blocks are live screens, and of what
-      kinds.assign(R.blocks.size(), 0);
+    if (kinds.empty()) {   // which blocks are live screens, and of what (a prop with screens: on its screens, each its own)
+      kinds.assign(R.blocks.size(), 0); propOf.assign(R.blocks.size(), std::string()); propKinds.assign(R.blocks.size(), 0);
       for (size_t i = 1; i < R.blocks.size(); i++) {
-        const std::string k = R.blocks[i].str("shipScreen");
-        kinds[i] = k == "status" ? 1 : k == "power" ? 2 : R.blocks[i].str("lowpoly") == "helm_console" ? HELM : 0;   // (the helm: all three, on its monitors)
+        const std::string k = R.blocks[i].str("shipScreen"), lp = R.blocks[i].str("lowpoly");
+        u8 mask = 0; for (const PropScreen& sc : propScreens(lp)) if (sc.kind >= 1 && sc.kind <= 5) mask |= (u8)(1u << sc.kind);
+        if (mask) { kinds[i] = PROP; propOf[i] = lp; propKinds[i] = mask; }
+        else kinds[i] = k == "status" ? 1 : k == "power" ? 2 : 0;
       }
     }
     if (frameNo++ % SCAN_EVERY == 0) {
@@ -177,13 +213,18 @@ public:
     }
     if (found.empty()) return;
     Level& lv = *s.level;
-    std::string keys[4];
-    keys[1] = ""; for (auto& l : statusLines(lv)) keys[1] += l + "\n";
-    for (auto& b : powerBars(lv)) keys[2] += b.label + std::to_string((int)(b.v * 100)) + ";";
-    bool helm = false; for (auto& f2 : found) helm |= f2.second == HELM;
-    if (helm) keys[3] = mapKey(lv);
-    for (int k = 1; k <= (helm ? 3 : 2); k++) if (tex[k].key != keys[k] || !tex[k].tex) {
-      auto px = k == 1 ? paintStatus(statusLines(lv)) : k == 2 ? paintPower(powerBars(lv)) : paintMap(lv);
+    u8 want = 0;   // the pictures the screens about need
+    for (auto& [fp, fk] : found) { const BlockId fb = w.getBlock(fp.x, fp.y, fp.z); want |= fk == PROP ? (fb < propKinds.size() ? propKinds[fb] : 0) : (u8)(1u << fk); }
+    std::string keys[6];
+    const bool power = lv.info.data.value("ship", json::object()).value("power", false);
+    const bool cursor = (long long)(nowSeconds() * 2.0) % 2 == 0;
+    if (want & 2) for (auto& l : statusLines(lv)) keys[1] += l + "\n";
+    if (want & 4) for (auto& b : powerBars(lv)) keys[2] += b.label + std::to_string((int)(b.v * 100)) + ";";
+    if (want & 8) keys[3] = mapKey(lv);
+    if (want & 16) keys[4] = logKey(lv);
+    if (want & 32) keys[5] = cursor ? "idle*" : "idle";
+    for (int k = 1; k <= 5; k++) if ((want & (1u << k)) && (tex[k].key != keys[k] || !tex[k].tex)) {
+      auto px = k == 1 ? paintStatus(statusLines(lv)) : k == 2 ? paintPower(powerBars(lv)) : k == 3 ? paintMap(lv) : k == 4 ? paintLog(lv) : paintIdle(cursor);
       if (tex[k].tex) updateTexRGBA(tex[k].tex, TW, TH, px.data(), false); else tex[k].tex = makeTexRGBA(TW, TH, px.data(), true, false);
       tex[k].key = keys[k];
     }
@@ -194,11 +235,16 @@ public:
       if (w.getBlock(p.x, p.y, p.z) >= kinds.size() || kinds[w.getBlock(p.x, p.y, p.z)] != k) continue;   // (gone since the scan)
       const vec3 rel = f.cam.rel(glm::dvec3(p.x, p.y, p.z));
       if (!f.cam.frustum.sphere(rel + vec3(0.5f), 1.f)) continue;
-      if (k == HELM) {   // the helm console's monitors: each its own picture, where the prop's screens are
+      if (k == PROP) {   // a prop's screens (the helm console's monitors, a kiosk's, a terminal's): each its own picture, where they are
+        const BlockId pb = w.getBlock(p.x, p.y, p.z);
         const WorldShapeNb nb(w, p.x, p.y, p.z);
-        const mat4 cell = glm::translate(mat4(1), f.cam.rel(glm::dvec3(p.x, p.y, p.z))) * propCellMatrix(w.placeRec(p.x, p.y, p.z), sinkOffset(w.getBlock(p.x, p.y, p.z), nb), w.getMeta(p.x, p.y, p.z));
-        for (const PropScreen& sc : propScreens("helm_console")) {
-          if (sc.kind < 1 || sc.kind > 3 || !tex[sc.kind].tex) continue;
+        const mat4 cell = glm::translate(mat4(1), f.cam.rel(glm::dvec3(p.x, p.y, p.z))) * propCellMatrix(w.placeRec(p.x, p.y, p.z), sinkOffset(pb, nb), w.getMeta(p.x, p.y, p.z));
+        for (const PropScreen& sc : propScreens(propOf[pb])) {
+          if (sc.kind < 1 || sc.kind > 5 || !tex[sc.kind].tex) continue;
+          if (sc.kind == 5) {   // (a monitor: waiting only while its computer shows nothing, and only with power)
+            const json* e = w.blockEntity(p.x, p.y, p.z);
+            if (!power || (e && e->value("on", false))) continue;
+          }
           mat4 F(1); F[0] = vec4(sc.right * 2.f, 0); F[1] = vec4(sc.up * 2.f, 0); F[2] = vec4(glm::normalize(glm::cross(sc.right, sc.up)), 0); F[3] = vec4(sc.c, 1);
           if (!begun) { if (!cd.begin(f, f.cam.viewProj)) return; begun = true; }
           cd.picture(tex[sc.kind].tex, cell * F, vec4(0, 0, 1, 1), vec4(1), vec2(1, 1), false);
@@ -219,9 +265,11 @@ public:
   }
 private:
   std::vector<u8> kinds;
+  std::vector<std::string> propOf;   // a prop with screens: its name
+  std::vector<u8> propKinds;         // ... and which pictures it shows (bit per kind)
   std::vector<std::pair<ivec3, u8>> found;
-  Tex tex[4];
-  static constexpr u8 HELM = 10;
+  Tex tex[6];
+  static constexpr u8 PROP = 10;
   u64 frameNo = 0;
 };
 

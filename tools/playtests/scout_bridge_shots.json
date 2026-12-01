@@ -1,4 +1,4 @@
-{"_comment": "The scout from the owner's two target angles (docs/research/DIRECTION_NOTES.md E acceptance): the cockpit view (standing by the helm, looking at the bay's front corner over the dash), the bridge view from behind, down the aisle to the canopy (third person), the view seated in the captain's seat, then the cabin and the bunk room; day (the breaker thrown, its lamps lit), then night. Light surveys of the bridge's and cabin's floors are logged. Start: --rule shipDesign=scout --rule shipStart=true. The ship realm's deck is at y 1664 (its band's base 1536 + 128). Shots are written where the game is started from.",
+{"_comment": "The scout from the owner's two target angles (docs/research/DIRECTION_NOTES.md E acceptance): the cockpit view (standing behind the helm by the captain's seat, looking at the bay's front corner over the dash, the room's warm side to the right), the bridge view from behind, down the aisle to the canopy (third person), the view seated in the captain's seat, then the cabin and the bunk room; day (the breaker thrown, its lamps lit), then night. Light surveys of the bridge's and cabin's floors are logged. Start: --rule shipDesign=scout --rule shipStart=true. The ship realm's deck is at y 1664 (its band's base 1536 + 128). Shots are written where the game is started from.",
  "steps": [
   {"wait": 60, "do": "rule", "key": "shipDesign", "value": "scout"},
   {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
@@ -10,7 +10,7 @@
   {"wait": 10, "do": "mouse", "button": "right"},
   {"wait": 60, "do": "lightSurvey", "from": [-3, 1664, -9], "to": [3, 1664, -5], "tag": "bridge floor, day"},
   {"do": "lightSurvey", "from": [-3, 1664, -3], "to": [3, 1664, 5], "tag": "cabin floor, day"},
-  {"do": "tp", "x": -1.6, "y": 1664, "z": -5.4},
+  {"do": "tp", "x": -1.5, "y": 1664, "z": -6.5},
   {"wait": 10, "secs": 14, "do": "lookAt", "x": 2.6, "y": 1665.3, "z": -9.4},
   {"wait": 60, "do": "shot", "path": "accept_cockpit.png"},
   {"do": "tp", "x": 0.5, "y": 1664, "z": -4.6},
@@ -30,7 +30,7 @@
   {"wait": 90, "do": "shot", "path": "scout_bunks.png"},
   {"do": "cmd", "text": "/time set 18000"},
   {"wait": 60, "do": "lightSurvey", "from": [-3, 1664, -9], "to": [3, 1664, -5], "tag": "bridge floor, night"},
-  {"do": "tp", "x": -1.6, "y": 1664, "z": -5.4},
+  {"do": "tp", "x": -1.5, "y": 1664, "z": -6.5},
   {"wait": 30, "do": "lookAt", "x": 2.6, "y": 1665.3, "z": -9.4},
   {"wait": 120, "do": "shot", "path": "accept_cockpit_night.png"},
   {"do": "quit"}
