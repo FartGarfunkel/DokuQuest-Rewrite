@@ -568,5 +568,8 @@ _s37 = _u.spec_from_file_location('space_far', pathlib.Path(__file__).with_name(
 # ---- space: blocks to build ships and bases with (tools/port/space_hull.py) ----
 _s38 = _u.spec_from_file_location('space_hull', pathlib.Path(__file__).with_name('space_hull.py')); _m38 = _u.module_from_spec(_s38); _s38.loader.exec_module(_m38); _m38.main(d)
 
+# ---- space: electronics, and the machines made with them (tools/port/space_electronics.py; after the patches it changes) ----
+_s39 = _u.spec_from_file_location('space_electronics', pathlib.Path(__file__).with_name('space_electronics.py')); _m39 = _u.module_from_spec(_s39); _s39.loader.exec_module(_m39); _m39.main(d)
+
 # ---- space: the space kit's pictures as tiles and its blocks' faces (tools/port/space_faces.py; after the other space patches) ----
 _s33 = _u.spec_from_file_location('space_faces', pathlib.Path(__file__).with_name('space_faces.py')); _m33 = _u.module_from_spec(_s33); _s33.loader.exec_module(_m33); _m33.main(d)

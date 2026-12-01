@@ -385,6 +385,35 @@ def main(d):
     for y in range(12, 20):
         for x in range(12, 20): ktop.putpixel((x, y), (140, 230, 255, 255))
     out['block/keel_top'] = ktop
+    # electronics: copper wire on a spool; the circuit board (green, copper traces, gold pads); the logic core and the coil
+    # have the space kit's models, and pictures for the book
+    wire = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    for y in range(8, 25):
+        for x in range(8, 24):
+            r = ((x - 15.5) ** 2 + ((y - 16) * 1.3) ** 2) ** 0.5
+            if 4 < r < 9: wire.putpixel((x, y), (214, 130, 70, 255) if (x + y) % 3 else (160, 90, 50, 255))
+    for x in range(22, 29): wire.putpixel((x, 12 + (x - 22) // 2), (214, 130, 70, 255))
+    out['item/copper_wire'] = wire
+    pcb = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    for y in range(6, 26):
+        for x in range(4, 28): pcb.putpixel((x, y), (30, 110, 60, 255) if x in (4, 27) or y in (6, 25) else (40, 140, 72, 255))
+    for (x0, y0, x1, y1) in [(7, 10, 20, 10), (20, 10, 20, 20), (9, 15, 16, 15), (12, 20, 25, 20), (7, 22, 7, 13)]:
+        for x in range(x0, x1 + 1):
+            for y in range(y0, y1 + 1): pcb.putpixel((x, y), (200, 140, 70, 255))
+    for (x, y) in [(7, 10), (20, 20), (16, 15), (25, 20), (7, 22)]:
+        for dx in (0, 1):
+            for dy in (0, 1): pcb.putpixel((x + dx - 1, y + dy - 1), (240, 200, 80, 255))
+    out['item/circuit_board'] = pcb
+    core = pcb.copy()
+    for y in range(11, 21):
+        for x in range(10, 22): core.putpixel((x, y), (30, 32, 38, 255))
+    for x in range(11, 21, 2): core.putpixel((x, 10), (240, 200, 80, 255)); core.putpixel((x, 21), (240, 200, 80, 255))
+    out['item/logic_core'] = core
+    coil = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    for y in range(9, 24):
+        for x in range(10, 22): coil.putpixel((x, y), (214, 130, 70, 255) if y % 2 else (160, 90, 50, 255))
+    for x in range(7, 25): coil.putpixel((x, 8), (140, 146, 158, 255)); coil.putpixel((x, 24), (140, 146, 158, 255))
+    out['item/copper_coil'] = coil
     # the star chart: a dark map of stars, a route traced across it, on a rolled edge
     im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     r2 = random.Random(9)
