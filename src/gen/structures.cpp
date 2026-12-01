@@ -20,7 +20,9 @@ int ChunkWriter::put(int x, int y, int z, BlockId id, u8 meta) {
   // (a Smooth world: what a structure builds is a cube to the land; a writer on a plan with no structure behind it — the
   // End's own lands, its moss and crystals — paints natural ground, which stays land)
   // (but the soil it lays down as ground — levelled grass, paths, farm plots — is land: it follows the land round it)
-  buf.fixed[i] = buf.landOn && S.type >= 0 && reg().tSolid[id] && !landSoil(id);
+  // (2: an open cell it made, air or water where the land's shape says rock: a passage, a stairwell, a room it dug; its hollow
+  //  opens to the cell's faces, gen/land_density.cpp, as a cell a player digs out does)
+  buf.fixed[i] = !buf.landOn || S.type < 0 ? 0 : reg().tSolid[id] ? (landSoil(id) ? 0 : 1) : (landSeated(id) ? 0 : 2);
   ch.blockEntities.erase(i);
   return i;
 }

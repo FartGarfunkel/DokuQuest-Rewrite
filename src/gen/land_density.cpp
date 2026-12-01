@@ -53,13 +53,17 @@ void landFill(const GenBuf& b, Chunk& c) {
         if (n != 0 && n != 27) {   // near the surface: something of the other kind round it
           const int ci = colIdx(x, y, z);
           const BlockId id = b.blocks[ci];
-          if (b.fixed[ci] && T[id]) v = LAND_CUBE;                  // a structure's: a cube, ground or not
+          if (b.fixed[ci] == 1 && T[id]) v = LAND_CUBE;             // a structure's: a cube, ground or not
           else if (landCubeBlock(id, 0)) v = 0;                      // (reads as a cube by its block)
           else {
             float f = b.landField ? b.landField(x, y, z) : std::numeric_limits<float>::quiet_NaN();
             if (std::isnan(f)) f = (0.5f - n / 27.f) * 3.f;   // (no shape of the band's own here: the estimate)
             if (landBlock(id)) f = std::min(f, -1.f / LAND_SCALE);   // the block wins: ground is inside...
-            else if (!landSeated(id)) f = std::max(f, 1.f / LAND_SCALE);   // ...and anything else outside (a plant or a cover lies on the land's top: the land runs on into its cell)
+            // ...and anything else outside (a plant or a cover lies on the land's top: the land runs on into its cell). A hollow a
+            // structure dug where the shape says rock (a mine's stairwell, a cellar) is as open as the rock round it is deep: its
+            // hollow meets the rock at the cell's faces. Just outside, the rock had reached to the middle of every cell of it:
+            // drawn and walked, the stairwell was a crawl, the body held at the top and lifted out onto the roof
+            else if (!landSeated(id)) f = b.fixed[ci] == 2 && f < 0 ? std::min(1.f, std::max(-f, 1.f / LAND_SCALE)) : std::max(f, 1.f / LAND_SCALE);
             else {   // ...to its top in the cell, never on over it: in a corridor or room hollowed after the land's shape
                      // (a mineshaft's torch, a carpet), the shape still says rock, and the thing would be a lump of land
               const BlockId up = y + 1 < DIM_H ? b.blocks[colIdx(x, y + 1, z)] : AIR;

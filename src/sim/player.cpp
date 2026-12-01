@@ -322,7 +322,12 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
     int dx = 0, dz = 0;
     if (std::fabs(L.x) > std::fabs(L.z)) dx = L.x > 0 ? 1 : L.x < 0 ? -1 : 0; else dz = L.z > 0 ? 1 : L.z < 0 ? -1 : 0;
     int bx = ifloor(pos.x + dx * (w + 0.2f)), bz = ifloor(pos.z + dz * (w + 0.2f));
-    for (int cy = ifloor(pos.y); cy <= ifloor(pos.y + 2.7f); cy++) {
+    // (a wall in front of the legs: what you'd climb. Open there, what you hit was overhead — a lintel or a roof beam over
+    //  a stairwell you were stepping down into, still dropping off the last step — and you drop on under it: caught on it,
+    //  you were hung from the beam and pulled up out of the stairwell onto the roof)
+    const double ww0 = w - 0.01, ax = pos.x + dx * 0.3, az = pos.z + dz * 0.3;
+    const bool legsBlocked = collides(wd, ax - ww0, pos.y + 0.05, az - ww0, ax + ww0, pos.y + 0.95, az + ww0) || landBodyHit(wd, ax, pos.y + 0.05, az, ww0, 0.9f, 0.05);
+    for (int cy = ifloor(pos.y); cy <= ifloor(pos.y + 2.7f) && legsBlocked; cy++) {
       float S;
       if (!ledgeSurface(wd, bx, cy, bz, S)) continue;
       float reach = S - pos.y;

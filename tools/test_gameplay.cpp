@@ -265,6 +265,23 @@ int main(int argc, char** argv) {
     if (hung) { r.step(0.4); PlayerInput j; j.jump = true; r.step(0.05, j); r.step(1.0); }
     CHECK(!r.p->hang && r.p->pos.y > Y + 1.9f, "climbs up and over the ledge (y+%.2f)", r.p->pos.y - Y);
     for (int x = -2; x <= 2; x++) { r.set(x, Y, -3, AIR); r.set(x, Y + 1, -3, AIR); }
+    // a stairwell of whole-block steps going down, a roof beam over each step two blocks over the one before it (a mine's way
+    // in): walked down holding forward, still dropping off a step when the head meets the next beam, you drop on under it.
+    // (Caught on the beam you'd hung from it and been pulled up out onto the roof)
+    {
+      for (int x = -2; x <= 2; x++) for (int k = 1; k <= 5; k++) {
+        const int z = -1 - k;
+        for (int y = Y - 1 - k; y <= Y - 1; y++) r.set(x, y, z, AIR);
+        r.set(x, Y - 1 - k, z, stone);                                             // the step: one down each block on
+        if (k >= 2) r.set(x, Y - k + 3, z, stone);                                 // the beam over it (two over the step before)
+      }
+      r.put(0.5f, Y, 0.5f); r.step(0.2);
+      bool hungB = false;
+      for (int i = 0; i < 240; i++) { r.step(1.0 / 60, fw); hungB = hungB || (bool)r.p->hang; }
+      CHECK(!hungB && r.p->pos.y < Y - 3.5f && r.p->pos.z < -4.5f, "walks on down a stairwell under its roof beams, not hung from them (y%+.2f z=%.2f hung %d)", r.p->pos.y - Y, r.p->pos.z, (int)hungB);
+      for (int x = -2; x <= 2; x++) for (int k = 1; k <= 5; k++) { const int z = -1 - k; for (int y = Y - 7; y <= Y + 3; y++) r.set(x, y, z, y == Y - 1 ? stone : AIR); }
+      r.p->hang.reset();
+    }
     // crawling under a one-block gap
     for (int x = -2; x <= 2; x++) for (int z = -6; z <= -3; z++) r.set(x, Y + 1, z, stone);
     r.put(0.5f, Y, 0.5f); r.step(0.2);
@@ -591,10 +608,10 @@ int main(int argc, char** argv) {
     (*e)["items"][0] = ItemStack(ore, 2).toJson(); (*e)["items"][1] = ItemStack("coal", 1).toJson();
     r.step(1.0);
     CHECK(r.get(5, Y, -5) == r.B("lit_furnace"), "it lights up while burning");
-    r.step(10.5);
+    r.step(20.5);   // (the furnace: 10 s a piece, half the blast furnace's speed, sim/worldsys.h furnaceSpeed)
     e = r.w().blockEntity(5, Y, -5);
     ItemStack out = e ? ItemStack::fromJson((*e)["items"][2]) : ItemStack();
-    CHECK(out.id == reg().smelting.at(ore) && out.n == 2, "two items smelt in ~10 s (%s x%d)", out.id.c_str(), out.n);
+    CHECK(out.id == reg().smelting.at(ore) && out.n == 2, "two items smelt in ~20 s (%s x%d)", out.id.c_str(), out.n);
     CHECK(tickFurnace(*e, 0, "furnace") || true, "tickFurnace callable");
     r.set(5, Y, -5, AIR);
   }
