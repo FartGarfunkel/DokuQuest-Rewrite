@@ -1182,6 +1182,47 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
           return v == LAND_CUBE ? -0.5f : std::clamp(landDecode(v), -1.f, 1.f);
         };
         vec3 g(F(x + 1, y, z) - F(x - 1, y, z), F(x, y + 1, z) - F(x, y - 1, z), F(x, y, z + 1) - F(x, y, z - 1));
+        // A vine with nothing behind it (the wall it grew on rounded away by the land, a column of it hanging down a cave
+        // from its roof), or one that would be laid flat on a floor: a strand hanging free, two crossed panels in the middle
+        // of its cell. (It had stood as a lone flat panel in the air, floor to roof, or lay on the floor like a mat.) Glow
+        // lichen lies on any surface, floors too.
+        if (hug == 2 && c.R.block(id).key == "vine") {
+          const int f = c.metaAt(x, y, z) & 3;
+          const int bx = x + DIRX[f], bz = z + DIRZ[f];
+          bool held = false;   // (land, a cube, or a solid block behind it: on its wall)
+          if (bx >= -1 && bx <= 16 && bz >= -1 && bz <= 16) {
+            const int j = MeshInput::idx(bx, y, bz); const BlockId b = in.ids[j];
+            held = landInside(in.dens[j]) || in.dens[j] == LAND_CUBE || (b && c.R.tSolid[b] && c.R.tOpaque[b]);
+          }
+          const bool floorMat = glm::dot(g, g) >= 0.04f && glm::normalize(g).y > 0.7f;
+          if ((glm::dot(g, g) < 0.04f || floorMat) && !held) {
+            vec3 lo(1e9f), hi(-1e9f);
+            for (int l = 0; l < 3; l++) for (size_t i = from[l]; i < lists[l]->size(); i++) {
+              const ChunkVertex& v = (*lists[l])[i];
+              const vec3 p((float)(v.a & 16383u) / 256.f - 16.f, (float)((v.a >> 14) & 16383u) / 256.f - 16.f, (float)(v.b & 16383u) / 256.f - 16.f);
+              lo = glm::min(lo, p); hi = glm::max(hi, p);
+            }
+            if (lo.x > hi.x) return;
+            const vec3 mid = (lo + hi) * 0.5f, C(x + 0.5f, mid.y, z + 0.5f);
+            auto enc = [](float q) { return (u32)std::clamp((int)std::lround((q + 16.f) * 256.f), 0, 16383); };
+            for (int l = 0; l < 3; l++) {
+              const size_t n0 = lists[l]->size();
+              for (size_t i = from[l]; i < n0; i++) {
+                ChunkVertex& v = (*lists[l])[i];
+                vec3 q((float)(v.a & 16383u) / 256.f - 16.f, (float)((v.a >> 14) & 16383u) / 256.f - 16.f, (float)(v.b & 16383u) / 256.f - 16.f);
+                q += C - vec3(mid.x, mid.y, mid.z);   // (to the middle of its cell)
+                v.a = (v.a & ~(16383u | (16383u << 14) | (7u << 28))) | enc(q.x) | (enc(q.y) << 14) | ((u32)NORMAL_NONE << 28) | (1u << 31);
+                v.b = (v.b & ~16383u) | enc(q.z);
+                ChunkVertex u = v;   // (and a quarter turned: the second panel of the cross)
+                const float rx = -(q.z - C.z), rz = q.x - C.x;
+                u.a = (u.a & ~16383u) | enc(C.x + rx);
+                u.b = (u.b & ~16383u) | enc(C.z + rz);
+                lists[l]->push_back(u);
+              }
+            }
+            return;
+          }
+        }
         if (glm::dot(g, g) < 0.04f) return;   // (no land round it: as it is)
         const vec3 n = glm::normalize(g);    // (out of the land)
         // the surface as drawn there: the surface net's own points round the cell (render/land_mesh.cpp), averaged; set by
