@@ -10,6 +10,7 @@
 #include "world/dims.h"
 #include <queue>
 #include <unordered_set>
+#include <set>
 
 namespace dq {
 
@@ -551,7 +552,7 @@ static OptMove npcService(Level& lv, Creature& e, NpcMind& M, const Village& v, 
     const vec3 b = ch.hasMid ? vec3(ch.mid) : vec3((ch.x0 + ch.x1) * 0.5f, (float)ch.y + 12, (ch.z0 + ch.z1) * 0.5f);
     for (int k = 0; k < 3; k++) lv.fx->sound("bell", b + vec3(0, 8, 0), 96);
   }
-  auto pin = [&]() { e.vel = vec3(0); e.noGravity = true; e.lockMove = true; M.pinned = true; };
+  auto pin = [&]() { e.vel = vec3(0); e.noGravity = true; e.lockMove = true; e.seatedPin = true; M.pinned = true; };
   const vec3 mid((ch.x0 + ch.x1 + 1) * 0.5f, (float)ch.y + 1, (ch.z0 + ch.z1 + 1) * 0.5f);
   if (ph >= 0.40 && !C.banners.empty()) {   // the banners: stand before one (on the side toward the nave) and bow
     const ivec3 bn = C.banners[(size_t)idx % C.banners.size()];
@@ -584,6 +585,98 @@ static OptMove npcService(Level& lv, Creature& e, NpcMind& M, const Village& v, 
   e.yaw = turnTo(e.yaw, hdg(e.pos, mid + (mid - vec3(ch.door)) * 0.6f), dt * 4);
   M.pose |= NP_FOLD;
   return Move{0, e.yaw};
+}
+
+// ---- supper at home (docs/RESEARCH_IDEAS.md A1.3): a house's table and the seats drawn up to it, found round the bed (in
+// its building when it has one), a minute or two at a time; who sits where, held while they're there (one each)
+struct VMealSeat { ivec3 at{0}; int f = 0; ivec3 table{0}; };
+// the tables in a box and the seats drawn up to them, kept a minute and a half at a time (keyed by where they're looked for)
+static const std::vector<VMealSeat>& tableSeatsIn(Level& lv, i64 key, int x0, int x1, int y0, int y1, int z0, int z1) {
+  struct Cached { double at = -1e9; std::vector<VMealSeat> seats; };
+  static std::unordered_map<i64, Cached> cache;
+  VillagerSystem* S = vsys(lv);
+  const double now = S ? S->now : 0;
+  Cached& C = cache[key];
+  if (now - C.at < 90 && C.at > -1e8) return C.seats;
+  C.at = now; C.seats.clear();
+  World& w = lv.world(REALM_MAIN);
+  const Registry& R = reg();
+  for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
+    if (R.block(w.getBlock(x, y, z)).str("furniture") != "table") continue;
+    for (int f = 0; f < 4; f++) {
+      const ivec3 s2(x - DXL[f], y, z - DZL[f]);   // (a seat on this side, facing f to the table)
+      if (!R.block(w.getBlock(s2.x, s2.y, s2.z)).has("seat")) continue;
+      bool dup = false; for (auto& q : C.seats) if (q.at == s2) dup = true;
+      if (!dup) C.seats.push_back({s2, f, ivec3(x, y, z)});
+    }
+  }
+  return C.seats;
+}
+static i64 seatKey(ivec3 a) { return ((i64)(a.x & 0x1FFFFF) << 42) | ((i64)(a.y & 0x1FFFFF) << 21) | (i64)(a.z & 0x1FFFFF); }
+// a house's: round its bed (its building's walls when it has one)
+static const std::vector<VMealSeat>& homeTableSeats(Level& lv, const Village& v, ivec3 bed) {
+  int x0 = bed.x - 7, x1 = bed.x + 7, z0 = bed.z - 7, z1 = bed.z + 7;
+  for (const VBld& b : v.blds) if (bed.x >= b.x0 && bed.x <= b.x1 && bed.z >= b.z0 && bed.z <= b.z1) { x0 = b.x0; x1 = b.x1; z0 = b.z0; z1 = b.z1; break; }
+  return tableSeatsIn(lv, seatKey(bed), x0, x1, bed.y - 1, bed.y + 1, z0, z1);
+}
+// the inn (the innkeeper's building), and its tables (every floor of it)
+static const VBld* innOf(const Village& v) {
+  for (const VBld& b : v.blds) if (b.job == "innkeeper" || b.type == "tavern" || b.type == "inn") return &b;
+  for (const VFolk& f : v.folk) if (f.job == "innkeeper" && f.hasWork)   // (else the building the innkeeper works in)
+    for (const VBld& b : v.blds) if (f.work.x >= b.x0 && f.work.x <= b.x1 && f.work.z >= b.z0 && f.work.z <= b.z1) return &b;
+  return nullptr;
+}
+static const std::vector<VMealSeat>& innTableSeats(Level& lv, const VBld& b) {
+  static const std::vector<VMealSeat> none;
+  if (b.x1 < b.x0 || b.z1 < b.z0) return none;
+  return tableSeatsIn(lv, seatKey(ivec3(b.x0, b.y, b.z0)) ^ (i64)0x5A5A5A5A5A5ALL, b.x0, b.x1, b.y - 1, b.y + std::max(4, b.H), b.z0, b.z1);
+}
+static std::unordered_map<i64, std::pair<u32, double>>& mealHeld() { static std::unordered_map<i64, std::pair<u32, double>> m; return m; }
+// the seat at a table this one takes (its own, kept a few seconds at a time; another's skipped); null: none free
+static const VMealSeat* mealSeatFor(Level& lv, const std::vector<VMealSeat>& seats, const Creature& e, int idx, double now) {
+  if (seats.empty()) return nullptr;
+  auto& held = mealHeld();
+  const int n = (int)seats.size();
+  World& w = lv.world(REALM_MAIN); const Registry& R = reg();
+  for (int k = 0; k < n; k++) {
+    const VMealSeat& s = seats[(idx + k) % n];
+    if (!R.block(w.getBlock(s.at.x, s.at.y, s.at.z)).has("seat") || R.block(w.getBlock(s.table.x, s.table.y, s.table.z)).str("furniture") != "table") continue;   // (taken away since)
+    auto it = held.find(seatKey(s.at));
+    if (it != held.end() && it->second.first != e.id && it->second.second > now) continue;
+    held[seatKey(s.at)] = {e.id, now + 4};
+    return &s;
+  }
+  return nullptr;
+}
+// what's on the table: the village's own stores (villageStock), a different dish each meal, one taken from them; the
+// stores bare, a mug of ale at the inn and a grumble at home (docs/RESEARCH_IDEAS.md A1.3: not hunger, the stores on show)
+static std::string mealFromStores(Level& lv, const Village& v, int idx, int which, bool inn) {
+  static const char* F[] = {"bread", "cooked_chicken", "vegetable_stew", "cooked_beef", "cooked_porkchop", "cooked_mutton", "cooked_cod", "cooked_salmon",
+                            "baked_potato", "mushroom_stew", "beetroot_soup", "pumpkin_pie", "apple"};
+  constexpr int NF = sizeof F / sizeof *F;
+  json& S = villageStock(lv, v);
+  const u32 h = hash32((i32)v.seed, idx, (i32)npcDay(lv), which);
+  for (int k = 0; k < NF; k++) {
+    const char* f = F[(h + k * 7u) % NF];
+    if (which == 0 && k < NF && std::string(f).find("stew") != std::string::npos) continue;   // (no stew for breakfast)
+    const int n = S.value(f, 0);
+    if (n > 0 && reg().item(f)) { if (!lv.isRemote()) S[f] = n - 1; return f; }
+  }
+  return inn && reg().item("ale_mug") ? "ale_mug" : std::string();
+}
+
+
+std::string villageMealSurvey(Level& lv, const Village& v) {
+  int homes = 0, withTable = 0;
+  std::set<i64> seen;
+  for (int i = 0; i < (int)v.folk.size(); i++) {
+    ivec3 at(0); int f = 0; bool shared = false;
+    if (!npcHome(lv, v, i, at, f, shared) || !seen.insert(seatKey(at)).second) continue;
+    homes++;
+    if (!homeTableSeats(lv, v, at).empty()) withTable++;
+  }
+  const VBld* inn = innOf(v);
+  return strFormat("homes %d/%d inn %s %zu", withTable, homes, inn ? inn->type.c_str() : "none", inn ? innTableSeats(lv, *inn).size() : (size_t)0);
 }
 
 static Move brainInner(Level& lv, Creature& e, NpcMind& M, json& N, const Village& v, Entity* p, float dist, float dt) {
@@ -638,7 +731,7 @@ static Move brainInner(Level& lv, Creature& e, NpcMind& M, json& N, const Villag
   const std::string job = N.value("j", std::string("none"));
   const json& JJ = VD()["jobs"]; const json J = JJ.contains(job) ? JJ[job] : JJ.value("none", json::object());
   const bool shop = hasShop(job);
-  enum { NONE, SLEEP, IDLE, WORK, SIT, SOCIAL } act = NONE;
+  enum { NONE, SLEEP, IDLE, WORK, SIT, SOCIAL, MEAL } act = NONE;
   const VTask* task = nullptr;   // a stop on the trade's round, while working it
   bool hasGoal = false; vec3 goal(0);
   // the village's own seats, then any chair, stool or bench a player put down there (villagers.cpp records them)
@@ -651,6 +744,10 @@ static Move brainInner(Level& lv, Creature& e, NpcMind& M, json& N, const Villag
     }
   }
   const VSeatSpot* seat = seats.empty() ? nullptr : &seats[idx % seats.size()];
+  const VMealSeat* meal = nullptr; int mealKind = -1;
+  const VBld* inn = innOf(v);
+  // (supper when the day's work is done, a twenty-fifth of the day: most at 0.38 of it, the outdoor trades when they're in,
+  //  the shopkeepers once they've shut up shop; then the evening on the village's seats till dark)
   if (seat && seat->at == M.badSeat && S->now < M.badSeatUntil) seat = nullptr;   // couldn't get to it: not now
   // ---- the week's service (every seventh day, late morning): the chapel bell rings, the village sits in the pews
   // facing the altar while the cleric reads at it, and as it ends each goes up to the town's banners either side of
@@ -662,13 +759,22 @@ static Move brainInner(Level& lv, Creature& e, NpcMind& M, json& N, const Villag
   // the outdoor trades (the builder, lumberjack, miner, fisherman, rancher, shepherd) work on till noon
   static const std::unordered_set<std::string> LONG = {"builder", "lumberjack", "miner", "fisherman", "rancher", "shepherd"};
   const bool longDay = folk && LONG.count(folk->job);
+  const double supperAt = folk && folk->hasWork && shop ? 0.46 : longDay ? 0.42 : 0.38;
   // home: their own, their partner's (moved in), their parents' (a child) — sim/villager_family.cpp
   ivec3 homeAt(0); int homeF = 0; bool homeShared = false;
   const bool hasHome = npcHome(lv, v, idx, homeAt, homeF, homeShared);
   if (night && folk && folk->noBed && !homeShared) { goal = vec3(folk->home); hasGoal = true; act = IDLE; }   // no bed of their own: the night at the hall
   else if (night && hasHome) { goal = vec3(homeAt); hasGoal = true; act = SLEEP; }
   else if (!night) if (OptMove m = childDay(lv, e, M, v, idx, ph, dt)) return *m;   // (a child: lessons, then play)
+  else if (ph < 0.035 && hasHome && !npcIsChild(lv, v.id, idx) && (meal = mealSeatFor(lv, homeTableSeats(lv, v, homeAt), e, idx, S->now))) {
+    mealKind = 0; act = MEAL; hasGoal = true; goal = vec3(meal->at);   // breakfast at home, before the day's work
+  }
   else if (ph < 0.04) act = IDLE;
+  // lunch at the inn: some of those who work within 60 blocks of it, some days (the innkeeper serves; not on the week's rest day)
+  else if (ph >= 0.22 && ph < 0.255 && folk && folk->hasWork && job != "innkeeper" && inn && std::hypot(folk->work.x - (inn->x0 + inn->x1) * 0.5f, folk->work.z - (inn->z0 + inn->z1) * 0.5f) < 60
+           && hash32((i32)v.seed, idx, (i32)npcDay(lv), 77) % 10 < 4 && (meal = mealSeatFor(lv, innTableSeats(lv, *inn), e, idx, S->now))) {
+    mealKind = 1; act = MEAL; hasGoal = true; goal = vec3(meal->at);
+  }
   else if (folk && folk->hasWork && (ph < 0.3 || (shop && ph < 0.46) || (longDay && ph < 0.42))) {
     if (!lv.isRemote() && (ph < 0.3 || longDay)) if (OptMove m = npcJobWork(lv, e, M, v, *folk, idx, (float)ph, dt)) return *m;   // the trade's work round its workplace (sim/villager_jobs.cpp)
     if (!lv.isRemote() && (ph < 0.3 || longDay)) if (OptMove m = npcChore(lv, e, M, v, *folk, (float)ph, dt)) return *m;   // the day's real work
@@ -687,6 +793,9 @@ static Move brainInner(Level& lv, Creature& e, NpcMind& M, json& N, const Villag
         task = &folk->tasks[M.taskI]; goal = vec3(task->at);
       }
     }
+  }
+  else if (ph >= supperAt && ph < supperAt + 0.04 && hasHome && !npcIsChild(lv, v.id, idx) && (meal = mealSeatFor(lv, homeTableSeats(lv, v, homeAt), e, idx, S->now))) {
+    mealKind = 2; act = MEAL; hasGoal = true; goal = vec3(meal->at);   // supper at home: to its table, a seat each, facing it (docs/RESEARCH_IDEAS.md A1.3)
   }
   else if (ph >= 0.43 && seat) {
     goal = seat->walk ? vec3(seat->ax, seat->at.y, seat->az) : vec3(seat->at.x + DXL[seat->f], seat->at.y, seat->at.z + DZL[seat->f]); hasGoal = true; act = SIT;   // walk up to the bench, then sit
@@ -720,6 +829,35 @@ static Move brainInner(Level& lv, Creature& e, NpcMind& M, json& N, const Villag
     const bool soc = act == SOCIAL;
     float gx = soc ? goal.x : goal.x + 0.5f, gz = soc ? goal.z : goal.z + 0.5f;
     float d = std::hypot(gx - e.pos.x, gz - e.pos.z);
+    if (act == MEAL) {   // supper: by the seat (from any side) is close enough to sit; on it, held still, facing the table, eating
+      const bool there = std::hypot(meal->at.x + 0.5f - e.pos.x, meal->at.z + 0.5f - e.pos.z) < 1.3f && std::fabs(e.pos.y - meal->at.y) < 1.2f;
+      if (!there) {
+        if (M.stuckGo > 6) { M.stuckGo = 0; M.hasPath = false; mealHeld().erase(seatKey(meal->at)); return Move{0, e.yaw}; }
+        // (to the seat's own cell: the way in is found from there; its back may be to a wall)
+        if (OptMove m = npcGo(lv, e, M, vec3(meal->at.x + 0.5f, meal->at.y, meal->at.z + 0.5f), dt, e.T->speed * 0.42f)) return *m;
+      }
+      M.stuckGo = 0;
+      e.pos = vec3(meal->at.x + 0.5f, meal->at.y + 0.25f, meal->at.z + 0.5f);
+      e.yaw = std::atan2((float)-DXL[meal->f], (float)-DZL[meal->f]);
+      e.vel = vec3(0); e.noGravity = true; e.lockMove = true; e.seatedPin = true; M.pinned = true; M.hasPath = false;
+      if (M.mealKind != mealKind || M.mealDay != npcDay(lv)) { M.meal.clear(); M.mealKind = mealKind; M.mealDay = npcDay(lv); }
+      if (M.meal.empty()) {
+        M.meal = mealFromStores(lv, v, idx, mealKind, mealKind == 1);
+        if (M.meal.empty()) {   // (bare stores at home: they sit, and say so)
+          M.meal = " ";
+          static const char* G[] = {"Nothing in the stores again.", "The bread's all gone.", "Not a crust in the house.", "We'll want the baker busier than this."};
+          static int serial = 1 << 20;
+          N["say"] = json{{"t", G[hash32((i32)v.seed, idx, (i32)npcDay(lv), 5) % 4]}, {"k", ++serial}, {"d", 3.2f}};
+          npcSay(lv, e, G[0], 0.45f);
+        }
+      }
+      M.mealTable = meal->table;
+      M.sitHeld = M.meal == " " ? std::string() : M.meal;
+      M.pose |= NP_SIT | NP_EAT;
+      N["p"] = (int)(N.value("p", 0) | NP_SIT);
+      npcSocial(lv, e, M, v, idx, dt, true);   // (a word with the family across the table)
+      return Move{0, e.yaw};
+    }
     bool seated = act == SIT && std::hypot(seat->at.x + 0.5f - e.pos.x, seat->at.z + 0.5f - e.pos.z) < 0.35f && std::fabs(e.pos.y - seat->at.y - 0.25f) < 0.3f;
     // close enough to the seat itself (from any side) is close enough to sit down: no more circling to the one spot in front
     const bool byIt = act == SIT && std::hypot(seat->at.x + 0.5f - e.pos.x, seat->at.z + 0.5f - e.pos.z) < 1.3f && std::fabs(e.pos.y - seat->at.y) < 1.2f;
@@ -734,7 +872,7 @@ static Move brainInner(Level& lv, Creature& e, NpcMind& M, json& N, const Villag
       if (OptMove m = npcGo(lv, e, M, vec3(gx, goal.y, gz), dt, e.T->speed * (act == SLEEP ? 0.55f : 0.42f))) return *m;
     }
     M.stuckGo = 0;
-    auto pin = [&]() { e.vel = vec3(0); e.noGravity = true; e.lockMove = true; M.pinned = true; };
+    auto pin = [&]() { e.vel = vec3(0); e.noGravity = true; e.lockMove = true; e.seatedPin = true; M.pinned = true; };
     if (act == SLEEP) {
       int f = homeF & 3;
       e.pos = vec3(goal.x + 0.5f + DXL[f] * 0.5f, goal.y + 0.5625f, goal.z + 0.5f + DZL[f] * 0.5f);
@@ -791,7 +929,7 @@ OptMove npcBrain(Level& lv, Creature& e, Entity* p, float dist, float dt) {
   if (!npcOf(e)) return Move{0, e.yaw};   // a golem of no village stands where it is
   json& N = e.data["npc"];
   NpcMind& M = S->mind(e.id);
-  if (M.pinned) { e.noGravity = false; e.lockMove = false; M.pinned = false; }
+  if (M.pinned) { e.noGravity = false; e.lockMove = false; e.seatedPin = false; M.pinned = false; }
   if (M.climbing && !M.wentLast) npcUnclimb(e, M);   // (off a ladder when they've stopped walking a way)
   M.wentLast = false;
   M.pose = 0; M.sitHeld.clear(); M.work.clear();
@@ -864,6 +1002,9 @@ OptMove npcBrain(Level& lv, Creature& e, Entity* p, float dist, float dt) {
   if (M.work.empty()) { if (N.contains("wk")) N.erase("wk"); }
   else { N["wk"] = M.work; N["wa"] = json::array({M.workAt.x, M.workAt.y, M.workAt.z}); }
   if (M.sitHeld.empty()) { if (N.contains("sh")) N.erase("sh"); } else N["sh"] = M.sitHeld;
+  // supper's plate on the table (render/villager_layer.cpp draws it): while they eat, else gone (and tomorrow's dish another)
+  if (M.pose & NP_EAT) N["meal"] = json::array({M.mealTable.x, M.mealTable.y, M.mealTable.z, M.meal == " " ? std::string() : M.meal});
+  else { if (N.contains("meal")) N.erase("meal"); M.meal.clear(); }
   return out;
 }
 

@@ -199,6 +199,48 @@ int main(int argc, char** argv) {
     bool used = useOnCreature(*L, *P, *farmer, false);
     check(used && fx.heard("fast asleep"), "using a sleeping villager: \"is fast asleep\"");
   }
+  // ------------------------------------------------------------ supper at home: a table by the farmer's bed and a chair at it;
+  // when the day's work is done the farmer goes home, sits at the table facing it, and eats (docs/RESEARCH_IDEAS.md A1.3)
+  {
+    const BlockId table = reg().blockId("oak_table"), chair = reg().blockId("oak_chair");
+    w.setBlock(-4, Y + 1, -6, table, 0); w.setBlock(-4, Y + 1, -5, chair, 0);
+    // breakfast first thing: up from bed to the table, a dish from the village's stores (one fewer of it there)
+    const json before = villageStock(*L, *v);
+    setPhase(0.002);
+    tick(14);
+    {
+      const json* BN = farmer ? npcOf(*farmer) : nullptr;
+      const std::string dish = BN && BN->contains("meal") && (*BN)["meal"].is_array() && (*BN)["meal"][3].is_string() ? (*BN)["meal"][3].get<std::string>() : std::string();
+      const json& after = villageStock(*L, *v);
+      check(farmer && std::hypot(farmer->pos.x + 3.5f, farmer->pos.z + 4.5f) < 0.2f && !dish.empty() && after.value(dish, 0) == before.value(dish, 0) - 1,
+            strFormat("at breakfast the farmer sits at the table at home with a dish from the stores (%s: %d left of %d)", dish.c_str(), after.value(dish, 0), before.value(dish, 0)));
+    }
+    // bare stores: they still sit, nothing on the table, and grumble
+    {
+      json& st = villageStock(*L, *v); const json keep = st;
+      setPhase(0.462);
+      for (int k = 0; k < 72; k++) { for (auto it = st.begin(); it != st.end(); ++it) it.value() = 0; tick(0.5); }   // (kept bare: the baker bakes on)
+      const json* BN = farmer ? npcOf(*farmer) : nullptr;
+      const bool sat = farmer && std::hypot(farmer->pos.x + 3.5f, farmer->pos.z + 4.5f) < 0.2f && BN && (BN->value("p", 0) & NP_EAT);
+      const bool bare = BN && BN->contains("meal") && (*BN)["meal"][3] == "";
+      check(sat && bare, strFormat("with the stores bare they still sit down to supper, nothing on the table (sat %d, bare %d)", (int)sat, (int)bare));
+      st = keep;
+      setPhase(0.51); tick(3);
+    }
+    setPhase(0.462);   // (the farmer keeps a stall: supper once it's shut)
+    tick(36);
+    const json* FN = farmer ? npcOf(*farmer) : nullptr;
+    const bool atTable = farmer && std::hypot(farmer->pos.x + 3.5f, farmer->pos.z + 4.5f) < 0.2f && std::fabs(farmer->pos.y - (Y + 1.25f)) < 0.05f;   // (sat in the chair, not lifted out on top of it)
+    const bool eating = FN && (FN->value("p", 0) & NP_EAT) && FN->contains("meal") && (*FN)["meal"].is_array() && (*FN)["meal"][0] == -4 && (*FN)["meal"][2] == -6;
+    const float faceX = farmer ? -std::sin(farmer->yaw) : 0, faceZ = farmer ? -std::cos(farmer->yaw) : 0;
+    check(atTable && eating && faceZ < -0.7f, strFormat("at supper the farmer sits in the chair at the table at home, facing it (a turn to whoever speaks), eating (at %.2f %.2f, %.2f over the floor, eating %d, facing %.2f %.2f)", farmer ? farmer->pos.x : 0.f, farmer ? farmer->pos.z : 0.f, farmer ? farmer->pos.y - (Y + 1) : 0.f, (int)eating, faceX, faceZ));
+    setPhase(0.505);
+    tick(4);
+    FN = farmer ? npcOf(*farmer) : nullptr;
+    check(FN && !(FN->value("p", 0) & NP_EAT) && !FN->contains("meal"), "after supper the plate's cleared and they're up and about");
+    w.setBlock(-4, Y + 1, -6, AIR, 0); w.setBlock(-4, Y + 1, -5, AIR, 0);
+    setPhase(0.7); tick(20);   // (back to bed, as the bench's test below expects)
+  }
   // ------------------------------------------------------------ a bench boxed in on three sides (its front blocked): the farmer
   // still gets to it from the open side and sits, and stays sat (no circling, no hopping on and off)
   {

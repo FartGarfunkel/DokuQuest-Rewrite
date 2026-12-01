@@ -75,7 +75,7 @@ NpcVoice npcVoice(u32 seed);
 // their skins (villagers.js npcSkinCanvas, the same pixels): 64x64 RGBA; the face for the conversation window is (8,8)-(16,16) + the hat layer (40,8)
 void npcSkinPixels(u32 seed, const std::string& job, std::vector<u8>& px);
 void npcSkinTouches(u32 seed, const std::string& job, std::vector<u8>& px);   // our own touches over it (freckles, scarves, patches...)
-enum NpcPose : int { NP_SLEEP = 1, NP_SIT = 2, NP_WAVE = 4, NP_TALK = 8, NP_WORK = 16, NP_READ = 32, NP_FOLD = 64, NP_HOE = 128, NP_BOW = 256 };
+enum NpcPose : int { NP_SLEEP = 1, NP_SIT = 2, NP_WAVE = 4, NP_TALK = 8, NP_WORK = 16, NP_READ = 32, NP_FOLD = 64, NP_HOE = 128, NP_BOW = 256, NP_EAT = 512 };
 bool isVillager(const Entity& e);                     // a creature with data.npc (golems included)
 // a villager gone from its village other than by dying (struck by lightning, turned witch): counted gone as a death is
 // (the village refills the place by its usual rule), off the family tree, its mind and claims dropped
@@ -84,6 +84,8 @@ const json* npcOf(const Entity& e);                   // data["npc"] or null
 double npcPhase(const Level& lv);                     // time of day 0..1 (the original's meta.time / DAY_LEN)
 bool npcNight(const Level& lv);
 i64 npcDay(const Level& lv);
+// (a check for tests: its homes with a table and seats at it, its inn's seats at tables: "homes 5/9 inn 6 (tavern)")
+std::string villageMealSurvey(Level& lv, const Village& v);
 
 // ---- standing (each player their own) ----
 struct Standing { int k = 0; std::string name; int tier = 0; bool hasNext = false; double next = 0; };

@@ -6,6 +6,8 @@
 #include "render/halloween_costumes.h"
 #include "render/char_anim.h"
 #include "render/char_layer.h"
+#include "assets/item_models.h"
+#include "render/fp_motion.h"
 #include "assets/char_model.h"
 #include "assets/skin.h"
 #include "client/app.h"
@@ -169,6 +171,13 @@ public:
       if (sleep || ((P & NP_READ) && job != "librarian")) held.clear();
       else if (sit && N && N->contains("sh") && reg().item(N->value("sh", std::string()))) held = N->value("sh", std::string());
       ps.held = !held.empty(); ps.bowArm = held == "bow"; ps.armed = ps.held;
+      std::string heldModel;   // (supper: the food bitten down as they eat; a bite every few seconds, the hand to the mouth)
+      if ((P & NP_EAT) && !held.empty()) {
+        const float cyc = std::fmod(ps.time * 0.27f + (float)(seed % 7) * 0.13f, 1.f);
+        ps.eat = cyc < 0.3f ? 1.f - cyc / 0.3f : 0.f;
+        ps.drink = isDrinkItem(held);
+        if (!ps.drink) heldModel = eatModelKey(held, std::fmod(ps.time * 0.03f + (float)(seed % 5) * 0.2f, 0.85f));
+      }
       mat4 base = glm::translate(mat4(1), rel);
       if (c->baby) base = glm::scale(base, vec3(0.62f));   // (a child of the village: sim/villager_family.cpp)
       if (sit) base = glm::translate(base, vec3(0, -0.45f, 0));
@@ -252,7 +261,7 @@ public:
       }
       if (!held.empty()) {
         std::string id = held == "fishing_rod" ? "fishing_rod_tp" : held;
-        const VoxelModel& im = itemModel(id);
+        const VoxelModel& im = itemModel(heldModel.empty() ? id : heldModel);
         if (im.ready()) {
           mat4 hm = glm::translate(gripTurn(R.part[CP_ARMR_D], R.toolR), vec3(0, -6, -1));
           if (im.torch3d) hm = torchGrip(hm);   // (the smith's hammer, a torch: as the players' bodies hold them, render/char_layer.cpp)
@@ -260,6 +269,29 @@ public:
           else hm = glm::scale(hm, vec3(1 / CHAR_PX)) * heldMat(id);
           VR.draw(im.gl, hm * im.matrix(), light, tint);
           if (held == "fishing_rod") setRodTip(c->id, f.cam.origin + glm::dvec3(hm * vec4(0.47f, 0.47f, 0, 1)), f.time);   // its float hangs from here (render/content_layers.cpp)
+        }
+      }
+      // supper's plate on the table in front of them (sim/villager_ai.cpp "meal": the table, the dish): a bowl lying on the
+      // tabletop, the dish in it, toward their seat
+      if (N && N->contains("meal") && (*N)["meal"].is_array() && (*N)["meal"].size() == 4) {
+        const json& ml = (*N)["meal"];
+        const vec3 tc = vec3(ml[0].get<int>() + 0.5f, ml[1].get<int>() + 1.0f, ml[2].get<int>() + 0.5f);
+        vec3 toward = pos - tc; toward.y = 0; const float tl = glm::length(toward);
+        const vec3 at = tc + (tl > 1e-3f ? toward / tl * 0.27f : vec3(0)) + vec3(0, 0.01f, 0);
+        const vec3 prel = f.cam.rel(glm::dvec3(at));
+        const std::string dish = ml[3].is_string() ? ml[3].get<std::string>() : std::string();
+        const VoxelModel& bowl = itemModel("bowl");
+        if (bowl.ready()) {
+          mat4 bm = glm::translate(mat4(1), prel); bm = glm::rotate(bm, -PI / 2, vec3(1, 0, 0)); bm = glm::scale(bm, vec3(0.42f));
+          VR.draw(bowl.gl, bm * bowl.matrix(), light, vec4(0));
+        }
+        if (!dish.empty() && reg().item(dish) && dish != "mushroom_stew" && dish != "beetroot_soup") {   // (a stew is its bowl)
+          const VoxelModel& dm = itemModel(dish);
+          if (dm.ready()) {
+            mat4 dmm = glm::translate(mat4(1), prel + vec3(0, 0.05f, 0)); dmm = glm::rotate(dmm, ps.yaw, vec3(0, 1, 0));
+            dmm = glm::rotate(dmm, -PI / 2, vec3(1, 0, 0)); dmm = glm::scale(dmm, vec3(0.3f));
+            VR.draw(dm.gl, dmm * dm.matrix(), light, vec4(0));
+          }
         }
       }
       // the other hand: the work held on the anvil (sim/villager_ai.cpp npcTaskWork "off")

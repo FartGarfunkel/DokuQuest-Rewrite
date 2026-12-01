@@ -43,6 +43,8 @@ NpcNavStats& npcNavStats();
 
 // a villager's mind (the original kept these on the Mob: goal, holdT, confront, greeted, npcDoors...)
 struct NpcMind {
+  std::string meal;   // (at supper: what they're eating, the table's food: sim/villager_ai.cpp)
+  ivec3 mealTable{0}; int mealKind = -1; i64 mealDay = -1;   // (which meal it was: 0 breakfast, 1 lunch, 2 supper; a new one, a new dish)
   bool hasGoal = false; vec3 goal{0}; float goalT = 0; int goalSerial = 0, lastSerial = -1;
   float lookT = 0, waveT = 0, holdT = 0; u32 holdBy = 0;
   u32 confront = 0; float confrontT = 0; bool confrontSaid = false; std::string confrontVictim;

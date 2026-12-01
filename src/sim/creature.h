@@ -123,6 +123,7 @@ public:
   u32 atkTarget = 0;
   std::vector<u32> atkHit;
   bool hitWall = false, hitCeiling = false, wantJump = false, lockMove = false;
+  bool seatedPin = false;   // sat on a seat (a townsfolk at a table, on a bench): held where it's put, not pushed up out of a chair's box
   float flyVy = 0, swimVy = 0, swimPitch = 0; bool hasFlyVy = false;
   float breathT = 0, hoverT = 0;       // dragons (sim/dragons.cpp): breathing / hovering, for the wing beat
   float headYawRel = 0, headPitch = 0;

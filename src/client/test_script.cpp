@@ -254,10 +254,18 @@ void runStep(App& a, const json& st) {
       Entity* best = nullptr; float bd = 1e9f;
       for (auto& e : s->level->entities()) if (e && !e->removed && e.get() != p && e->realm == p->realm && e->type == want) {
         if (!job.empty() && !(e->data.is_object() && e->data.contains("npc") && e->data["npc"].is_object() && e->data["npc"].value("j", "") == job)) continue;
+        if (st.value("eating", false) && !(e->data.is_object() && e->data.contains("npc") && e->data["npc"].is_object() && e->data["npc"].contains("meal"))) continue;   // (one at a meal)
         float d = glm::distance(e->pos, p->pos); if (d < bd) { bd = d; best = e.get(); }
       }
       if (!best) { result(false, "lookAt: no " + want + (job.empty() ? "" : " (" + job + ")") + " near"); return; }
-      if (st.contains("dist")) { p->pos = vec3(best->pos.x, (st.value("level", false) ? best->pos.y : p->pos.y) + st.value("up", 0.f), best->pos.z + st.value("dist", 2.5f)); p->vel = vec3(0); }   // ("level": at its height)   // stand that far south of it first ("up": and that far over)
+      if (st.value("eating", false) && best->data["npc"]["meal"].is_array()) {   // across the table from them, a little above it
+        const json& ml = best->data["npc"]["meal"]; const vec3 tc(ml[0].get<int>() + 0.5f, (float)ml[1].get<int>(), ml[2].get<int>() + 0.5f);
+        vec3 away = tc - best->pos; away.y = 0; away = glm::length(away) > 1e-3f ? glm::normalize(away) : vec3(0, 0, 1);
+        p->pos = tc + away * st.value("dist", 1.4f) + vec3(0, st.value("up", 0.2f), 0); p->vel = vec3(0);
+        DQ_LOG("test: lookAt eating %s (%s) at %.1f %.1f %.1f yaw %.0f, the table %.0f %.0f %.0f, %s", best->data["npc"].value("n", std::string()).c_str(), best->data["npc"].value("j", std::string()).c_str(),
+               best->pos.x, best->pos.y, best->pos.z, best->yaw * 180 / PI, tc.x, tc.y, tc.z, ml[3].is_string() ? ml[3].get<std::string>().c_str() : "?");
+      }
+      else if (st.contains("dist")) { p->pos = vec3(best->pos.x, (st.value("level", false) ? best->pos.y : p->pos.y) + st.value("up", 0.f), best->pos.z + st.value("dist", 2.5f)); p->vel = vec3(0); }   // ("level": at its height)   // stand that far south of it first ("up": and that far over)
       t = best->pos + vec3(0, best->h * st.value("eh", 0.9f), 0);   // its head ("eh": that far up it; 0 its feet): stalls and counters stand in front of the chest
     }
     vec3 d = glm::normalize(t - (p->pos + vec3(0, p->eye, 0)));
@@ -709,12 +717,17 @@ void runStep(App& a, const json& st) {
       if (vs.rug) { s->world().setCoat(R.anchor.x + b.x, R.anchor.y + b.y, R.anchor.z + b.z, rugCodeOf(vs.rug)); rugs++; }
     }
     DQ_LOG("test: piece %s %dx%dx%d at %d %d %d, %d rugs", pc->name.c_str(), pc->sx, pc->sy, pc->sz, R.anchor.x, R.anchor.y, R.anchor.z, rugs);
+  } else if (op == "meals" && p && s) {   // the nearest village's homes with a table to eat at, and its inn's tables
+    if (VillageRef v = villageAtPos(*s->level, REALM_MAIN, p->pos, 120)) DQ_LOG("test: meals %s (%s): %s", v->name.c_str(), v->style.c_str(), villageMealSurvey(*s->level, *v).c_str());
+    else DQ_LOG("test: meals: no village");
   } else if (op == "folk" && p && s) {   // every villager within 200: job@x,y,z (who's where, doing their work or not)
     std::string out;
     for (auto& e : s->level->entities()) if (e && !e->removed && e->type == "villager" && glm::distance(e->pos, p->pos) < 200) {
       const std::string j = e->data.is_object() && e->data.contains("npc") && e->data["npc"].is_object() ? e->data["npc"].value("j", std::string("?")) : std::string("?");
       const bool wet = reg().tLiquid[s->world().getBlock(ifloor(e->pos.x), ifloor(e->pos.y + 0.1f), ifloor(e->pos.z))] != 0;
-      char b[96]; snprintf(b, sizeof b, " %s@%.0f,%.0f,%.0f%s", j.c_str(), e->pos.x, e->pos.y, e->pos.z, wet ? "(IN WATER)" : ""); out += b;
+      const bool eating = e->data.is_object() && e->data.contains("npc") && e->data["npc"].is_object() && e->data["npc"].contains("meal");
+      const std::string dbg = e->data.is_object() && e->data.contains("npc") && e->data["npc"].is_object() ? e->data["npc"].value("dbg", std::string()) : std::string();
+      char b[200]; snprintf(b, sizeof b, " %s@%.0f,%.0f,%.0f%s%s%s%s", j.c_str(), e->pos.x, e->pos.y, e->pos.z, wet ? "(IN WATER)" : "", eating ? "(EATING)" : "", dbg.empty() ? "" : "|", dbg.c_str()); out += b;
     }
     DQ_LOG("test: folk%s", out.c_str());
   } else if (op == "tpvillage" && p && s && s->level->gen) {   // to the nearest village (as /locate finds it), "off" [dx, dy, dz] from its centre
