@@ -174,7 +174,8 @@ RESTYLE = {
 }
 
 # the fittings drawn as low-poly props (src/assets/prop_lowpoly.cpp), by their prop's name
-PROPS = {'sk_captain_seat': 'captain_seat'}
+PROPS = {'sk_captain_seat': 'captain_seat', 'sk_crew_seat': 'crew_seat', 'sk_helm_console': 'helm_console', 'sk_cargo_crate': 'cargo_crate',
+         'sk_bunk': 'bunk', 'sk_kit_locker': 'kit_locker'}
 
 def restyled():   # block -> its new pictures, for tools/port/space_faces.py
     return dict(RESTYLE)

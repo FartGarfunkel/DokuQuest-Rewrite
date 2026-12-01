@@ -1,17 +1,286 @@
-{"_comment": "The low-poly props (src/assets/prop_lowpoly.cpp) close up: each on a carbon deck in front of a panelled wall, seen three-quarters from the front at about two blocks, by day. Shots are written where the game is started from.",
+{
+ "_comment": "The low-poly props (src/assets/prop_lowpoly.cpp) close up: each on a carbon deck in front of a panelled wall, seen three-quarters from the front at about two blocks, by day. Shots are written where the game is started from.",
  "steps": [
-  {"wait": 60, "do": "cmd", "text": "/time set noon"},
-  {"do": "anchor"},
-  {"do": "fill", "from": [-6, 4, -6], "to": [12, 12, 6], "rel": true, "key": "air"},
-  {"do": "fill", "from": [-6, 3, -6], "to": [12, 3, 6], "rel": true, "key": "sk_carbon_deck"},
-  {"do": "fill", "from": [-6, 4, -2], "to": [12, 7, -2], "rel": true, "key": "sk_hull_panel"},
-  {"do": "fill", "from": [-6, 5, -2], "to": [12, 5, -2], "rel": true, "key": "sk_lit_azure"},
-  {"do": "setBlock", "x": 0, "y": 4, "z": -1, "rel": true, "key": "sk_captain_seat", "meta": 0},
-  {"do": "tp", "x": 1, "y": 4, "z": 2, "rel": true},
-  {"wait": 120, "do": "lookAt", "x": 0, "y": 4, "z": -1, "rel": true, "fy": 0.45},
-  {"wait": 60, "do": "shot", "path": "prop_captain_seat.png"},
-  {"do": "tp", "x": -1.5, "y": 4, "z": 0.5, "rel": true},
-  {"wait": 30, "do": "lookAt", "x": 0, "y": 4, "z": -1, "rel": true, "fy": 0.45},
-  {"wait": 30, "do": "shot", "path": "prop_captain_seat_side.png"},
-  {"do": "quit"}
- ]}
+  {
+   "wait": 60,
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "do": "anchor"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -6,
+    4,
+    -6
+   ],
+   "to": [
+    12,
+    12,
+    6
+   ],
+   "rel": true,
+   "key": "air"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -6,
+    3,
+    -6
+   ],
+   "to": [
+    12,
+    3,
+    6
+   ],
+   "rel": true,
+   "key": "sk_carbon_deck"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -6,
+    4,
+    -2
+   ],
+   "to": [
+    12,
+    7,
+    -2
+   ],
+   "rel": true,
+   "key": "sk_hull_panel"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -6,
+    5,
+    -2
+   ],
+   "to": [
+    12,
+    5,
+    -2
+   ],
+   "rel": true,
+   "key": "sk_lit_azure"
+  },
+  {
+   "do": "setBlock",
+   "x": 0,
+   "y": 4,
+   "z": -1,
+   "rel": true,
+   "key": "sk_captain_seat",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 2,
+   "y": 4,
+   "z": -1,
+   "rel": true,
+   "key": "sk_crew_seat",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 4,
+   "y": 4,
+   "z": -1,
+   "rel": true,
+   "key": "sk_helm_console",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 6,
+   "y": 4,
+   "z": -1,
+   "rel": true,
+   "key": "sk_cargo_crate",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 8,
+   "y": 4,
+   "z": -1,
+   "rel": true,
+   "key": "sk_bunk",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 10,
+   "y": 4,
+   "z": -1,
+   "rel": true,
+   "key": "sk_kit_locker",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 8,
+   "y": 5,
+   "z": -1,
+   "rel": true,
+   "key": "sk_bunk",
+   "meta": 0
+  },
+  {
+   "do": "tp",
+   "x": 5,
+   "y": 5,
+   "z": 4,
+   "rel": true
+  },
+  {
+   "wait": 120,
+   "do": "lookAt",
+   "x": 5,
+   "y": 4,
+   "z": -1,
+   "rel": true,
+   "fy": 0.3
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "props_row.png"
+  },
+  {
+   "do": "tp",
+   "x": 1.2,
+   "y": 4,
+   "z": 1.3,
+   "rel": true
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 0,
+   "y": 4,
+   "z": -1,
+   "rel": true,
+   "fy": 0.45
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "prop_captain_seat.png"
+  },
+  {
+   "do": "tp",
+   "x": 3.2,
+   "y": 4,
+   "z": 1.3,
+   "rel": true
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 2,
+   "y": 4,
+   "z": -1,
+   "rel": true,
+   "fy": 0.45
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "prop_crew_seat.png"
+  },
+  {
+   "do": "tp",
+   "x": 5.2,
+   "y": 4,
+   "z": 1.3,
+   "rel": true
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 4,
+   "y": 4,
+   "z": -1,
+   "rel": true,
+   "fy": 0.45
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "prop_helm_console.png"
+  },
+  {
+   "do": "tp",
+   "x": 7.2,
+   "y": 4,
+   "z": 1.3,
+   "rel": true
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 6,
+   "y": 4,
+   "z": -1,
+   "rel": true,
+   "fy": 0.45
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "prop_cargo_crate.png"
+  },
+  {
+   "do": "tp",
+   "x": 9.2,
+   "y": 4,
+   "z": 1.3,
+   "rel": true
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 8,
+   "y": 4,
+   "z": -1,
+   "rel": true,
+   "fy": 0.45
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "prop_bunk.png"
+  },
+  {
+   "do": "tp",
+   "x": 11.2,
+   "y": 4,
+   "z": 1.3,
+   "rel": true
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 10,
+   "y": 4,
+   "z": -1,
+   "rel": true,
+   "fy": 0.45
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "prop_kit_locker.png"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

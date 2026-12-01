@@ -45,9 +45,9 @@ int main(int argc, char** argv) {
     named++;
     check(names.count(p) > 0, R.blocks[i].key + ": its prop " + p + " is one");
   }
-  for (auto [k, p] : std::vector<std::pair<const char*, const char*>>{{"sk_captain_seat", "captain_seat"}})
+  for (auto [k, p] : std::vector<std::pair<const char*, const char*>>{{"sk_captain_seat", "captain_seat"}, {"sk_crew_seat", "crew_seat"}, {"sk_helm_console", "helm_console"}, {"sk_cargo_crate", "cargo_crate"}, {"sk_bunk", "bunk"}, {"sk_kit_locker", "kit_locker"}})
     check(R.blockId(k) && R.block(R.blockId(k)).str("lowpoly") == p, std::string(k) + ": drawn as the prop " + p);
-  check(named >= 1, "blocks are drawn as props (" + std::to_string(named) + ")");
+  check(named >= 6, "blocks are drawn as props (" + std::to_string(named) + ")");
   printf("%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;
 }
