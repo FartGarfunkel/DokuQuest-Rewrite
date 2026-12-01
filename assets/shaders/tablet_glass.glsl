@@ -45,7 +45,7 @@ void main() {
   }
   // the glass: the world through it a little darker and bluer, its own faint glow (it lights in the dark)
   vec3 tint = vec3(0.42, 0.70, 1.0);
-  vec3 col = world * mix(vec3(1.0), tint, 0.55) * 0.78 + vec3(0.025, 0.08, 0.15) * (0.6 + 0.4 * uLightK);
+  vec3 col = world * mix(vec3(1.0), tint, 0.68) * 0.72 + vec3(0.03, 0.10, 0.19) * (0.6 + 0.4 * uLightK);
   // a faint scan line drifting down, the sheen from the top left, the lit edge
   float scan = 0.5 + 0.5 * sin(vQ.y * 260.0 - uTime * 4.0);
   col += vec3(0.010, 0.030, 0.050) * scan;
@@ -55,7 +55,7 @@ void main() {
   col += vec3(0.07, 0.11, 0.15) * sheen * 0.45;
   vec2 e = min(vQ, 1.0 - vQ);
   float edge = smoothstep(0.03, 0.0, min(e.x, e.y * 1.6));
-  col += vec3(0.12, 0.40, 0.70) * edge * 0.55;
+  col += vec3(0.14, 0.48, 0.85) * edge * 0.7;
   if (uHasMenu > 0.5) {
     vec4 m = texture(uMenu, vUV);
     col = col * (1.0 - clamp(m.a, 0.0, 1.0)) + m.rgb;   // (the menus drawn over black: their colours already carry their alpha)
