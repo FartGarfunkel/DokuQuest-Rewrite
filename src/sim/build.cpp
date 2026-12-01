@@ -1093,7 +1093,7 @@ void PlayerController::afterBreak(int x, int y, int z, BlockId id, u8 meta) {
     const int oy = (meta & 4) ? y + 1 : y - 1;
     if (w.getBlock(x, oy, z) == id && ((w.getMeta(x, oy, z) & 4) != 0) != ((meta & 4) != 0)) w.setBlock(x, oy, z, AIR, 0, SetFlags::Urgent);
   }
-  if (bhas(id, BF::Bed) || R.tShape[id] == ShapeKind::Bed) {
+  if ((bhas(id, BF::Bed) && !R.block(id).has("bunk")) || R.tShape[id] == ShapeKind::Bed) {   // (a ship's bunk is one block: tools/port/ship_kit.py)
     int f = meta & 3, s = (meta & 4) ? -1 : 1, ox = x + DIRX[f] * s, oz = z + DIRZ[f] * s;
     if (w.getBlock(ox, y, oz) == id) w.setBlock(ox, y, oz, AIR, 0, SetFlags::Urgent);
   }

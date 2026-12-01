@@ -385,6 +385,94 @@
    "helm": false,
    "seals": false,
    "turns": false
+  },
+  {
+   "key": "sk_bunk",
+   "group": "living",
+   "glow": false,
+   "model": "sk_bunk",
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_cryo_pod",
+   "group": "living",
+   "glow": false,
+   "model": "sk_cryo_pod",
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_kit_locker",
+   "group": "storage",
+   "glow": false,
+   "model": "sk_kit_locker",
+   "container": 27,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_cargo_crate",
+   "group": "storage",
+   "glow": false,
+   "model": "sk_cargo_crate",
+   "container": 27,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_bulk_crate",
+   "group": "storage",
+   "glow": false,
+   "model": null,
+   "container": 27,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_galley_counter",
+   "group": "living",
+   "glow": false,
+   "model": "sk_galley_counter",
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_pallet_rack",
+   "group": "storage",
+   "glow": false,
+   "model": "sk_pallet_rack",
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_tool_rack",
+   "group": "storage",
+   "glow": false,
+   "model": "sk_tool_rack",
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
   }
  ]
 }

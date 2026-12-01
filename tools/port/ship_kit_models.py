@@ -58,6 +58,32 @@ def models():
     # a bridge stool: a foot, a post, a round-ish pad
     M['sk_stool'] = [box(5, 0, 5, 11, 1, 11, DARK), box(7, 1, 7, 9, 8, 9, LIGHT), box(4, 8, 4, 12, 10, 12, PAD),
                      box(5, 10, 5, 11, 10.5, 11, PAD)]
+    # living and storage (Task 4)
+    CAP, CRATE = 'sk_crate_cap', 'sk_crate_side'
+    # a bunk: a berth on four posts (two stacked make a bunk pair), a frame, a mattress and a pillow at the head, a reading
+    # lamp on the wall end
+    M['sk_bunk'] = [box(0, 0, 0, 1.5, 16, 1.5, LIGHT), box(14.5, 0, 0, 16, 16, 1.5, LIGHT), box(0, 0, 14.5, 1.5, 16, 16, LIGHT),
+                    box(14.5, 0, 14.5, 16, 16, 16, LIGHT), box(0.5, 5, 0.5, 15.5, 6, 15.5, DARK), box(1, 6, 1, 15, 8.5, 15, 'sk_mattress'),
+                    box(3, 8.5, 11, 13, 10, 14.5, 'sk_frost'), box(0.5, 6, 0.5, 15.5, 7.5, 1, DARK), box(6, 12, 15, 10, 13, 16, 'sk_lamp_glow')]
+    # a cryo pod: a dark base, a frosted body inside a glass lid, a cap, azure lights down its sides
+    M['sk_cryo_pod'] = [box(1, 0, 1, 15, 2, 15, DARK), box(2, 2, 6, 14, 14, 15, DARK), box(3, 2, 3, 13, 14, 9, 'sk_frost'),
+                        box(2, 2, 2, 14, 14, 6, 'sk_framed_glass'), box(2, 14, 2, 14, 16, 15, LIGHT),
+                        box(1.5, 3, 2, 2, 13, 3, 'sk_trim_azure'), box(14, 3, 2, 14.5, 13, 3, 'sk_trim_azure')]
+    # a kit locker: a tall cabinet against the wall, its two doors on the front
+    M['sk_kit_locker'] = [box(1, 0, 4, 15, 16, 16, DARK), box(1.5, 0.5, 3.5, 14.5, 15.5, 4, 'sk_locker_front'), box(1, 15, 3.5, 15, 16, 4, LIGHT)]
+    # a cargo crate: the box, its orange corner posts, a dark lid
+    M['sk_cargo_crate'] = [box(1, 0, 1, 15, 13, 15, CRATE), box(0.5, 0, 0.5, 3, 13, 3, CAP), box(13, 0, 0.5, 15.5, 13, 3, CAP),
+                           box(0.5, 0, 13, 3, 13, 15.5, CAP), box(13, 0, 13, 15.5, 13, 15.5, CAP), box(1, 13, 1, 15, 14, 15, DARK)]
+    # a galley counter: a steel worktop over a cabinet, a sink and a glowing hot plate on top
+    M['sk_galley_counter'] = [box(0.5, 0, 1, 15.5, 12, 16, DARK), box(1, 1, 0.5, 15, 11, 1, 'sk_galley_front'), box(0, 12, 0, 16, 14, 16, LIGHT),
+                              box(3, 13.9, 4, 8, 14.1, 11, 'sk_sink'), box(10, 13.9, 5, 14, 14.2, 10, 'sk_trim_amber')]
+    # a pallet rack: four uprights, two grated shelves, a crate on each
+    M['sk_pallet_rack'] = [box(0, 0, 0, 1.5, 16, 1.5, CAP), box(14.5, 0, 0, 16, 16, 1.5, CAP), box(0, 0, 14.5, 1.5, 16, 16, CAP),
+                           box(14.5, 0, 14.5, 16, 16, 16, CAP), box(0, 0.5, 0, 16, 1.5, 16, 'sk_grating'), box(0, 8, 0, 16, 9, 16, 'sk_grating'),
+                           box(2, 1.5, 2, 8, 7, 8, CRATE), box(8, 9, 7, 14, 14, 13, CRATE)]
+    # a tool rack: a pegboard on the wall with a wrench, a driver, a spanner and a cutter hung on it
+    M['sk_tool_rack'] = [box(1, 2, 15, 15, 14, 16, 'sk_pegboard'), box(3, 6, 14.5, 4, 12, 15, LIGHT), box(2.5, 11, 14.5, 4.5, 12.5, 15, LIGHT),
+                         box(6, 7, 14.5, 7, 13, 15, CAP), box(9, 5, 14.5, 10, 12, 15, LIGHT), box(12, 8, 14.5, 13, 13, 15, 'sk_beacon_red')]
     for boxes in M.values():   # back to -z, as the furniture's models are
         for b in boxes: z0, z1 = b['b'][2], b['b'][5]; b['b'][2], b['b'][5] = 16 - z1, 16 - z0
     return M

@@ -1,0 +1,15 @@
+{"_comment": "A ship's bunk is a bed (tools/port/ship_kit.py): at night in the Overworld, use it and you lie down to sleep; two bunks stand one on another as a bunk pair.",
+ "steps": [
+  {"wait": 60, "do": "cmd", "text": "/time set 18000"},
+  {"do": "anchor"},
+  {"do": "fill", "from": [-3, 4, -3], "to": [3, 9, 3], "rel": true, "key": "air"},
+  {"do": "fill", "from": [-3, 3, -3], "to": [3, 3, 3], "rel": true, "key": "sk_carbon_deck"},
+  {"do": "setBlock", "x": 0, "y": 4, "z": 2, "rel": true, "key": "sk_bunk", "meta": 2},
+  {"do": "setBlock", "x": 0, "y": 5, "z": 2, "rel": true, "key": "sk_bunk", "meta": 2},
+  {"do": "tp", "x": 0, "y": 4, "z": 0, "rel": true},
+  {"do": "give", "item": "stick", "n": 1, "clear": true},
+  {"wait": 60, "do": "useBlock", "x": 0, "y": 4, "z": 2, "rel": true},
+  {"wait": 5, "do": "mouse", "button": "right"},
+  {"wait": 20, "do": "expect", "sleeping": true},
+  {"do": "quit"}
+ ]}

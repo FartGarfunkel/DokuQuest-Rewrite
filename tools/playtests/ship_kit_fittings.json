@@ -1,5 +1,5 @@
 {
- "_comment": "The ship kit's fittings (tools/port/ship_kit.py Task 2) in the kit room: a strutted window, portholes, the bulkhead and airlock doors, ceiling lights, caged lamps and a beacon on the back wall, ribs against both side walls, a floor hatch, the captain's seat facing the window between two crew seats, a jump seat and a stool, nav lights on the roof. Shots are written where the game is started from.",
+ "_comment": "The ship kit's fittings (tools/port/ship_kit.py Task 2) in the kit room: a strutted window, portholes, the bulkhead and airlock doors, ceiling lights, caged lamps and a beacon on the back wall, ribs against both side walls, a floor hatch, the captain's seat facing the window between two crew seats, a jump seat and a stool, a bunk pair, lockers, a cryo pod, cargo and bulk crates, a galley counter, pallet racks and a tool rack, nav lights on the roof. Shots are written where the game is started from.",
  "steps": [
   {
    "wait": 60,
@@ -708,6 +708,123 @@
    "meta": 0
   },
   {
+   "do": "setBlock",
+   "x": -4,
+   "y": 7,
+   "z": 5,
+   "rel": true,
+   "key": "sk_bunk",
+   "meta": 3
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 8,
+   "z": 5,
+   "rel": true,
+   "key": "sk_bunk",
+   "meta": 3
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 7,
+   "z": 7,
+   "rel": true,
+   "key": "sk_kit_locker",
+   "meta": 3
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 8,
+   "z": 7,
+   "rel": true,
+   "key": "sk_kit_locker",
+   "meta": 3
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 7,
+   "z": 8,
+   "rel": true,
+   "key": "sk_cryo_pod",
+   "meta": 3
+  },
+  {
+   "do": "setBlock",
+   "x": 3,
+   "y": 7,
+   "z": 9,
+   "rel": true,
+   "key": "sk_cargo_crate",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 4,
+   "y": 7,
+   "z": 9,
+   "rel": true,
+   "key": "sk_cargo_crate",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 4,
+   "y": 8,
+   "z": 9,
+   "rel": true,
+   "key": "sk_cargo_crate",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 4,
+   "y": 7,
+   "z": 8,
+   "rel": true,
+   "key": "sk_bulk_crate",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": -1,
+   "y": 7,
+   "z": 10,
+   "rel": true,
+   "key": "sk_galley_counter",
+   "meta": 2
+  },
+  {
+   "do": "setBlock",
+   "x": 1,
+   "y": 7,
+   "z": 10,
+   "rel": true,
+   "key": "sk_pallet_rack",
+   "meta": 2
+  },
+  {
+   "do": "setBlock",
+   "x": 1,
+   "y": 8,
+   "z": 10,
+   "rel": true,
+   "key": "sk_pallet_rack",
+   "meta": 2
+  },
+  {
+   "do": "setBlock",
+   "x": 2,
+   "y": 8,
+   "z": 10,
+   "rel": true,
+   "key": "sk_tool_rack",
+   "meta": 2
+  },
+  {
    "wait": 30,
    "do": "tp",
    "x": 0,
@@ -859,6 +976,38 @@
    "wait": 60,
    "do": "shot",
    "path": "fit_seats.png"
+  },
+  {
+   "do": "tp",
+   "x": 2,
+   "y": 7,
+   "z": 3,
+   "rel": true
+  },
+  {
+   "wait": 40,
+   "do": "lookAt",
+   "x": -3,
+   "y": 7.5,
+   "z": 8,
+   "rel": true
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "fit_cabin.png"
+  },
+  {
+   "do": "lookAt",
+   "x": 1,
+   "y": 7.5,
+   "z": 10,
+   "rel": true
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "fit_hold.png"
   },
   {
    "do": "quit"

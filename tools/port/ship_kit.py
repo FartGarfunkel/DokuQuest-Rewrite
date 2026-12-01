@@ -123,6 +123,11 @@ def paint_fittings():
     out['sk_seat_pad'] = P.seat_pad(rng)
     out['sk_trim_amber'] = P.solid(P.ACCENT['amber']['core']); glow['sk_trim_amber'] = P.GLOW['amber']
     out['sk_trim_azure'] = P.solid(P.ACCENT['azure']['core']); glow['sk_trim_azure'] = P.GLOW['azure']
+    # living and storage (Task 4)
+    out['sk_mattress'] = P.mattress(rng); out['sk_frost'] = P.frost(rng); out['sk_locker_front'] = P.locker_front(rng)
+    glow['sk_locker_front'] = P.GLOW['amber']
+    out['sk_crate_side'] = P.crate_side(rng); out['sk_crate_cap'] = P.crate_cap(rng); out['sk_bulk_side'] = P.bulk_side(rng)
+    out['sk_galley_front'] = P.galley_front(rng); out['sk_sink'] = P.sink(rng); out['sk_pegboard'] = P.pegboard(rng)
     return out, items, glow
 
 # key, name, picture(s), group, extra block props, recipe
@@ -175,6 +180,16 @@ def pieces():
     add('sk_crew_seat', 'Crew Seat', 'sk_seat_pad', 'seat', dict(SEAT), (['PL ', 'PLL', 'I I'], {'P': Pn, 'L': 'leather', 'I': 'iron_ingot'}), n=1, model='sk_crew_seat')
     add('sk_jump_seat', 'Jump Seat', 'sk_seat_pad', 'seat', dict(SEAT), (['PL', 'PL'], {'P': Pn, 'L': 'leather'}), n=2, model='sk_jump_seat')
     add('sk_stool', 'Bridge Stool', 'sk_seat_pad', 'seat', dict(MODEL, furniture='stool', seat=10, sound='metal', hardness=2), (['LLL', ' I ', ' I '], {'L': 'leather', 'I': 'iron_ingot'}), n=2, model='sk_stool')
+    # Task 4: living and storage
+    CONT = dict(MODEL, container=27, carry=True, sound='metal', hardness=3)
+    add('sk_bunk', 'Bunk', 'sk_mattress', 'living', dict(MODEL, bed=True, bunk=True, sound='metal', hardness=2), (['WWW', 'PPP'], {'W': 'white_wool', 'P': Pn}), n=1, model='sk_bunk')
+    add('sk_cryo_pod', 'Cryo Pod', 'sk_frost', 'living', dict(MODEL, light=4, sound='glass', hardness=4), (['GGG', 'GKG', 'PPP'], {'G': 'hull_glass', 'K': 'circuit_board', 'P': Pn}), n=1, model='sk_cryo_pod')
+    add('sk_kit_locker', 'Kit Locker', 'sk_locker_front', 'storage', dict(CONT), (['PPP', 'PCP', 'PPP'], {'P': Pn, 'C': 'chest'}), n=1, model='sk_kit_locker')
+    add('sk_cargo_crate', 'Cargo Crate', 'sk_crate_side', 'storage', dict(CONT), (['PDP', 'PCP', 'PPP'], {'P': Pn, 'D': 'orange_dye', 'C': 'chest'}), n=1, model='sk_cargo_crate')
+    add('sk_bulk_crate', 'Bulk Crate', 'sk_bulk_side', 'storage', dict(METAL, container=27, carry=True, hardness=4), (['PPP', 'YCY', 'PPP'], {'P': Pn, 'Y': 'yellow_dye', 'C': 'chest'}), n=1)
+    add('sk_galley_counter', 'Galley Counter', 'sk_galley_front', 'living', dict(MODEL, table=True, carry=True, sound='metal', hardness=3), (['III', 'PTP', 'PPP'], {'I': 'iron_ingot', 'T': 'crafting_table', 'P': Pn}), n=1, base='crafting_table', model='sk_galley_counter')
+    add('sk_pallet_rack', 'Pallet Rack', 'sk_grating', 'storage', dict(MODEL, sound='metal', hardness=3), (['I I', 'GGG', 'I I'], {'I': 'iron_ingot', 'G': 'sk_grating'}), n=2, model='sk_pallet_rack')
+    add('sk_tool_rack', 'Tool Rack', 'sk_pegboard', 'storage', dict(MODEL, sound='metal', hardness=2), (['ISI', 'PPP'], {'I': 'iron_ingot', 'S': 'stick', 'P': Pn}), n=1, model='sk_tool_rack')
     return D
 
 VARIANTS = {'sk_hull_panel': [['sk_hull_panel', 3], ['sk_hull_panel_b', 5], ['sk_hull_panel_c', 1], ['sk_hull_panel_d', 1]],

@@ -315,3 +315,71 @@ def seat_pad(rng):
 
 def solid(c):
     return Image.new('RGBA', (S, S), tuple(c) + (255,))
+
+
+# ---- living and storage (Task 4) ----
+
+def mattress(rng):
+    im = brushed(rng, hx('8C939A'), 4, streak=False)
+    for y in range(S):
+        for x in range(S):
+            if y % 10 == 0: px(im, x, y, hx('6E747B'))
+            elif (x + y) % 10 == 0 and y % 10 == 5: px(im, x, y, hx('6E747B'))
+    return im
+
+def frost(rng):
+    im = Image.new('RGBA', (S, S))
+    for y in range(S):
+        for x in range(S):
+            n = rng.random()
+            px(im, x, y, hx('BFE6F2') if n < 0.55 else hx('9FD3E6') if n < 0.9 else hx('E8F7FC'))
+    return im
+
+def locker_front(rng):
+    im = brushed(rng, PAL['panel'], 4)
+    bevel_box(im, 0, 0, 15, 31, PAL['bevel'], PAL['seam'], PAL['seam']); bevel_box(im, 16, 0, 31, 31, PAL['bevel'], PAL['seam'], PAL['seam'])
+    for x0 in (0, 16):
+        for y in range(4, 11, 2): rect(im, x0 + 4, y, x0 + 11, y, PAL['seam'])
+        rect(im, x0 + 12, 15, x0 + 13, 20, PAL['light_lo'])
+        rect(im, x0 + 4, 24, x0 + 9, 27, PAL['panel_hi']); text(im, x0 + 5, 24, str(x0 // 16 + 1), PAL['seam'])
+    px(im, 15, 2, ACCENT['amber']['core']); px(im, 16, 2, ACCENT['amber']['core'])
+    return im
+
+def crate_side(rng, number='07'):
+    im = brushed(rng, hx('3A4047'), 4)
+    bevel_box(im, 0, 0, 31, 31, PAL['bevel'], PAL['seam'], PAL['seam'])
+    for i in range(3, 29): px(im, i, i, PAL['panel']); px(im, i, 31 - i, PAL['panel'])   # the bracing
+    rect(im, 9, 11, 22, 19, hx('2B3036')); text(im, 11, 13, number, hx('F2C200'))
+    return im
+
+def crate_cap(rng):
+    im = brushed(rng, hx('D9661A'), 6)
+    for i in range(S): px(im, i, 0, hx('8A3E0C')); px(im, 0, i, hx('8A3E0C'))
+    return im
+
+def bulk_side(rng):
+    im = crate_side(rng, '42')
+    for y in range(S):
+        for x in range(S):
+            if (x < 7 and y < 7 and x + y < 8) or (x > 24 and y > 24 and (31 - x) + (31 - y) < 8) or (x > 24 and y < 7 and (31 - x) + y < 8) or (x < 7 and y > 24 and x + (31 - y) < 8):
+                px(im, x, y, PAL['hazard'] if ((x + y) // 2) % 2 == 0 else PAL['hazard_black'])
+    return im
+
+def galley_front(rng):
+    im = brushed(rng, PAL['panel'], 4)
+    bevel_box(im, 0, 0, 15, 31, PAL['bevel'], PAL['seam'], PAL['seam']); bevel_box(im, 16, 0, 31, 31, PAL['bevel'], PAL['seam'], PAL['seam'])
+    rect(im, 11, 4, 13, 5, PAL['light_lo']); rect(im, 18, 4, 20, 5, PAL['light_lo'])
+    return im
+
+def sink(rng):
+    im = brushed(rng, hx('5E656C'), 3)
+    for y in range(S):
+        for x in range(S):
+            if ((x - 15.5) ** 2 + (y - 15.5) ** 2) < 9: px(im, x, y, PAL['seam'])
+    return im
+
+def pegboard(rng):
+    im = brushed(rng, hx('30353B'), 3)
+    for y in range(2, S, 4):
+        for x in range(2, S, 4): px(im, x, y, PAL['seam'])
+    return im
