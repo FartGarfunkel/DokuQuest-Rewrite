@@ -231,6 +231,15 @@ def main(d):
     out['item/heliotite_shard'] = item_blob(rng, [(255, 200, 100), (230, 140, 50), (130, 70, 26)], 'gem')
     out['item/sunbrass_ingot'] = item_blob(rng, [(255, 226, 130), (224, 168, 60), (140, 96, 30)], 'ingot')
     out['item/fire_opal'] = item_blob(rng, [(255, 110, 60), (90, 230, 200), (110, 30, 24)], 'gem')
+    # the star chart: a dark map of stars, a route traced across it, on a rolled edge
+    im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    r2 = random.Random(9)
+    for y in range(5, 27):
+        for x in range(4, 28): im.putpixel((x, y), (60, 48, 32, 255) if x in (4, 27) or y in (5, 26) else (18, 24, 54, 255))
+    for _ in range(26): im.putpixel((r2.randrange(6, 26), r2.randrange(7, 25)), (230, 230, 255, 255))
+    for a, b in [((8, 10), (14, 14)), ((14, 14), (20, 9)), ((20, 9), (24, 18))]:
+        for t in range(12): im.putpixel((int(a[0] + (b[0] - a[0]) * t / 11), int(a[1] + (b[1] - a[1]) * t / 11)), (120, 200, 255, 255))
+    out['item/star_chart'] = im
     for k, im in out.items():
         p = d / 'textures' / (k + '.png'); p.parent.mkdir(parents=True, exist_ok=True)
         im.save(p)

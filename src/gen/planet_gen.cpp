@@ -12,6 +12,7 @@
 #include "gen/space_bodies.h"
 #include "gen/dimgens.h"
 #include "core/registry.h"
+#include "core/itemstack.h"
 #include "world/dims.h"
 #include <cmath>
 
@@ -35,6 +36,7 @@ const std::vector<BodyCard>& bodyCards() {
       if (b.contains("trip")) { c.tripSeconds = b["trip"].value("seconds", 30.f); c.tripOut = b["trip"].value("out", 5); c.tripBack = b["trip"].value("back", 5); }
       c.land = b.value("land", json::object());
       c.life = b.value("life", json::array());
+      c.places = b.value("places", json::array());
       v.push_back(std::move(c));
     }
     std::sort(v.begin(), v.end(), [](const BodyCard& a, const BodyCard& b) { return a.realm < b.realm; });
@@ -142,7 +144,7 @@ public:
         int y;
         if (o.craterFloor) { if (into[lz][lx] < 0.5) continue; y = H[lz][lx]; }
         else y = o.from + (int)(rnd() * std::max(1, o.to - o.from));
-        for (int b = 0; b < o.size; b++) {
+        for (int b = 0; b < o.size; b++) {   // (each step of the vein)
           if (lx >= 0 && lx < 16 && lz >= 0 && lz < 16 && y > 2 && y < 255) {
             const BlockId at = c.get(lx, y, lz);
             bool host = o.craterFloor ? at != AIR : false;
@@ -154,7 +156,106 @@ public:
         }
       }
     }
+    places(c);
   }
+  // ---- the places (the card's "places"): built into this chunk where they reach it ----
+  struct Put {
+    Chunk& c; int bx, bz;
+    bool in(int x, int z) const { return x >= bx && x < bx + 16 && z >= bz && z < bz + 16; }
+    void set(int x, int y, int z, BlockId id, u8 m = 0) { if (in(x, z) && y > 0 && y < 255) c.set(x - bx, y, z - bz, id, m); }
+    void be(int x, int y, int z, json e) { if (in(x, z) && y > 0 && y < 255) c.blockEntities[colIdx(x - bx, y, z - bz)] = std::move(e); }
+  };
+  static json chestOf(const std::vector<std::pair<const char*, int>>& L) {
+    json items = json::array(); for (int i = 0; i < 27; i++) items.push_back(nullptr);
+    int n = 0; for (auto& [k, c] : L) if (reg().item(k) && n < 27) items[n++] = ItemStack(k, c).toJson();
+    return json{{"type", "chest"}, {"items", items}};
+  }
+  void places(Chunk& c) const {
+    if (!C.places.is_array() || C.places.empty()) return;
+    const int bx = c.cx * 16, bz = c.cz * 16;
+    Put P{c, bx, bz};
+    for (const json& pl : C.places) {
+      const std::string kind = pl.value("kind", std::string());
+      if (pl.contains("x")) { const int x = pl.value("x", 0), z = pl.value("z", 0); if (std::abs(x - bx - 8) < 40 && std::abs(z - bz - 8) < 40) build(P, kind, x, z); continue; }
+      const int cell = std::max(64, pl.value("cell", 448));
+      const double chance = pl.value("chance", 0.5);
+      const int gx = (int)std::floor((double)bx / cell), gz = (int)std::floor((double)bz / cell);
+      for (int cz = gz - 1; cz <= gz + 1; cz++) for (int cx = gx - 1; cx <= gx + 1; cx++) {
+        const u32 h = hash32(seed, cx, cz, 4242 + (int)kind.size());
+        if ((h & 1023) / 1023.0 >= chance) continue;
+        const int x = cx * cell + 24 + (int)((h >> 10) % (u32)(cell - 48)), z = cz * cell + 24 + (int)((h >> 20) % (u32)(cell - 48));
+        if (std::abs(x - bx - 8) < 24 && std::abs(z - bz - 8) < 24) build(P, kind, x, z);
+      }
+    }
+  }
+  void build(Put& P, const std::string& kind, int x0, int z0) const {
+    const Registry& R = reg();
+    auto B = [&](const char* k) { const BlockId b = R.blockId(k); return b ? b : R.blockId("stone"); };
+    const int h = (int)std::floor(height(x0, z0));
+    if (fluid && h < fluidLevel + 1) return;   // (not in a lava lake)
+    if (kind == "lander") {   // an old survey lander on four legs, its door to the south, its log in its locker
+      for (int sx : {-3, 3}) for (int sz : {-3, 3}) for (int y = h - 2; y <= h + 3; y++) P.set(x0 + sx, y, z0 + sz, B("iron_bars"));
+      for (int dz = -3; dz <= 3; dz++) for (int dx = -3; dx <= 3; dx++) {
+        P.set(x0 + dx, h + 4, z0 + dz, B("iron_block"));
+        P.set(x0 + dx, h + 8, z0 + dz, B("gray_concrete"));
+        const bool wall = std::abs(dx) == 3 || std::abs(dz) == 3;
+        for (int y = h + 5; y <= h + 7; y++) P.set(x0 + dx, y, z0 + dz, wall ? (y == h + 6 && (dx == 0 || dz == 0) ? B("glass") : B("light_gray_concrete")) : AIR);
+      }
+      P.set(x0, h + 5, z0 + 3, AIR); P.set(x0, h + 6, z0 + 3, AIR);   // the door
+      for (int y = h + 9; y <= h + 11; y++) P.set(x0, y, z0, B("iron_bars"));
+      P.set(x0 - 2, h + 5, z0 - 2, B("chest"), 1);
+      P.be(x0 - 2, h + 5, z0 - 2, chestOf({{"frost_chunk", 4}, {"raw_moonsilver", 3}, {"fuel_cell", 2}, {"bread", 3}, {"torch", 8}, {"lore_lander_log", 1}}));
+      P.set(x0 + 2, h + 5, z0 - 2, B("spruce_sign"), 0);
+      P.be(x0 + 2, h + 5, z0 - 2, json{{"type", "sign"}, {"lines", {"SURVEY LANDER", "", "air: none", "fuel: frost"}}});
+      return;
+    }
+    if (kind == "camp") {   // two tents, a crate, a beam pad set in the ground
+      for (int t : {-6, 2}) for (int dz = -2; dz <= 2; dz++) {
+        const int col[5] = {1, 2, 3, 2, 1};
+        for (int i = 0; i < 5; i++) P.set(x0 + t + i, h + col[i], z0 + dz, B("white_wool"));
+      }
+      P.set(x0, h + 1, z0 + 4, B("chest"), 1);
+      P.be(x0, h + 1, z0 + 4, chestOf({{"copper_ingot", 6}, {"heliotite_shard", 2}, {"fuel_cell", 2}, {"beam_pad", 1}, {"bread", 4}, {"lore_survey_notes", 1}}));
+      P.set(x0 + 2, h + 1, z0 + 4, B("beam_pad"));
+      P.set(x0 - 2, h + 1, z0 + 4, B("spruce_sign"), 8);
+      P.be(x0 - 2, h + 1, z0 + 4, json{{"type", "sign"}, {"lines", {"SURVEY CAMP", "", "air: thin", ""}}});
+      return;
+    }
+    if (kind == "rig") {   // an abandoned drilling rig: a platform, a derrick, its pipe down into the rock
+      for (int dz = -3; dz <= 3; dz++) for (int dx = -3; dx <= 3; dx++) { P.set(x0 + dx, h + 1, z0 + dz, B("polished_blackstone")); for (int y = h + 2; y <= h + 10; y++) P.set(x0 + dx, y, z0 + dz, AIR); }
+      for (int sx : {-2, 2}) for (int sz : {-2, 2}) for (int y = h + 2; y <= h + 9; y++) P.set(x0 + sx, y, z0 + sz, B("iron_bars"));
+      for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) if (std::abs(dx) == 2 || std::abs(dz) == 2) P.set(x0 + dx, h + 10, z0 + dz, B("iron_block"));
+      for (int y = h - 6; y <= h + 9; y++) P.set(x0, y, z0, B("chain"));
+      P.set(x0 + 3, h + 2, z0 + 3, B("chest"), 1);
+      P.be(x0 + 3, h + 2, z0 + 3, chestOf({{"gas_cell", 3}, {"fire_opal", 1}, {"steel_ingot", 2}, {"fuel_cell", 3}}));
+      return;
+    }
+    if (kind == "observatory") {   // the Silent Observatory: a white dome on a platform, its telescope, its keeper's chest
+      const int Pf = h + 2, Rp = 12, Rd = 9;
+      for (int dz = -Rp; dz <= Rp; dz++) for (int dx = -Rp; dx <= Rp; dx++) {
+        const float r = std::hypot((float)dx, (float)dz);
+        if (r > Rp + 0.5f) continue;
+        const int hc = (int)std::floor(height(x0 + dx, z0 + dz));
+        for (int y = std::min(hc, Pf) - 2; y < Pf; y++) P.set(x0 + dx, y, z0 + dz, B("basalt"));
+        P.set(x0 + dx, Pf, z0 + dz, r > Rp - 1 ? B("polished_diorite") : (std::abs(dx) == 5 && std::abs(dz) == 5) ? B("sea_lantern") : B("smooth_quartz"));
+        for (int y = Pf + 1; y <= Pf + Rd + 2; y++) {
+          const float d = std::sqrt((float)(dx * dx + dz * dz + (y - Pf) * (y - Pf)));
+          BlockId b = AIR;
+          if (d >= Rd - 0.5f && d <= Rd + 0.5f) b = (y == Pf + 3 || y == Pf + 4) ? B("glass") : (std::abs(dx) <= 1 && dz < 0 && y > Pf + 5) ? B("glass") : B("smooth_quartz");
+          P.set(x0 + dx, y, z0 + dz, b);
+        }
+      }
+      for (int dx = -1; dx <= 1; dx++) for (int y = Pf + 1; y <= Pf + 3; y++) for (int dz = Rd - 1; dz <= Rd + 1; dz++) P.set(x0 + dx, y, z0 + dz, AIR);   // the door, south
+      P.set(x0, Pf + 1, z0, B("iron_block")); P.set(x0, Pf + 2, z0, B("iron_block"));   // the telescope on its pier
+      P.set(x0, Pf + 3, z0 - 1, B("iron_block")); P.set(x0, Pf + 4, z0 - 2, B("iron_block")); P.set(x0, Pf + 5, z0 - 3, B("iron_block")); P.set(x0, Pf + 6, z0 - 4, B("glass"));
+      P.set(x0 - 4, Pf + 1, z0, B("chest"), 1);
+      P.be(x0 - 4, Pf + 1, z0, chestOf({{"moonsilver_ingot", 3}, {"frost_chunk", 6}, {"emerald", 6}, {"lore_observatory", 1}}));
+      P.set(x0 + 4, Pf + 1, z0, B("spruce_sign"), 12);
+      P.be(x0 + 4, Pf + 1, z0, json{{"type", "sign"}, {"lines", {"THE SILENT", "OBSERVATORY", "", ""}}});
+      return;
+    }
+  }
+
   void sample(int wx, int wz, ColumnSample& s) const override {
     s = ColumnSample();
     double into = -1;

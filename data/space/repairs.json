@@ -107,9 +107,13 @@
    "name": "Jump Coil",
    "part": "",
    "locked": true,
-   "needs": {},
+   "needs": {
+    "moonsilver_ingot": 6,
+    "sunbrass_ingot": 4,
+    "star_chart": 1
+   },
    "fixed": "copper_block",
-   "unlocks": "Jumps to other stars."
+   "unlocks": "Jumps to other stars (still to come)."
   }
  ]
 }

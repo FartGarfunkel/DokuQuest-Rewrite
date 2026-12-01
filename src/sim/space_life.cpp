@@ -37,6 +37,20 @@ struct SpaceLife : LevelSystem {
         bool near = false; for (Player* p : here) near |= glm::distance(p->pos, c->pos) < 96;
         if (!near) c->removed = true;
       }
+      // the Silent Observatory's warden: it wakes the first time someone comes into its dome, and only once
+      if (body.places.is_array()) for (const json& pl : body.places) {
+        if (pl.value("kind", std::string()) != "observatory") continue;
+        const std::string flag = "warden_" + body.key;
+        if (lv.info.data.value(flag, false)) continue;
+        const vec2 at((float)pl.value("x", 0) + 0.5f, (float)pl.value("z", 0) + 0.5f);
+        for (Player* p : here) if (glm::distance(vec2(p->pos.x, p->pos.z), at) < 7.5f) {
+          lv.info.data[flag] = true;
+          if (Creature* w = spawnCreature(lv, body.realm, "lunar_warden", vec3(at.x + 2.5f, p->pos.y, at.y))) { (void)w; }
+          lv.fx->message(p->id, "Something stirs among the instruments. The observatory's warden wakes.", "rare");
+          lv.fx->sound("portal", p->pos, 30, 0.6f, 0.4f);
+          break;
+        }
+      }
       if (here.empty() || !life.is_array() || life.empty()) continue;
       World& w = lv.world(body.realm);
       const float t = (float)std::fmod(((double)lv.info.day * DAY_LEN + lv.info.time) / ((double)DAY_LEN * std::max(0.05f, body.dayDays)), 1.0);

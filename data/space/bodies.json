@@ -146,6 +146,18 @@
       1
      ]
     }
+   ],
+   "places": [
+    {
+     "kind": "lander",
+     "cell": 448,
+     "chance": 0.55
+    },
+    {
+     "kind": "observatory",
+     "x": 512,
+     "z": -384
+    }
    ]
   },
   "rust": {
@@ -327,6 +339,13 @@
       2
      ]
     }
+   ],
+   "places": [
+    {
+     "kind": "camp",
+     "cell": 512,
+     "chance": 0.5
+    }
    ]
   },
   "brimstone": {
@@ -502,6 +521,13 @@
       1,
       1
      ]
+    }
+   ],
+   "places": [
+    {
+     "kind": "rig",
+     "cell": 480,
+     "chance": 0.45
     }
    ]
   }

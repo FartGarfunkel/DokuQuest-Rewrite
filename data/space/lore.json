@@ -2,5 +2,17 @@
  "ship_manual": [
   "Ship's Manual",
   "If you are reading this, the ship has been through something. Do not worry: it was built to be mended by its crew, by hand, one system at a time.\n\nPOWER. On emergency power the ship keeps its air and its gravity, and little else. The main breaker is in the engine room; throw it and the lights come back. The power couplings, once mended, bring full power: every lamp, and the fabricator.\n\nTHE TELEPORTER. Stand on the pad and use it. It charges for a few seconds, then beams you down. With the focus burnt out it reaches only the landing site below; mended, it can set you down where you last beamed up from. The ship's beacon brings you back aboard from anywhere under open sky, unless something hostile is close.\n\nREPAIRS. Each burnt-out panel aboard sparks. Fit the part that belongs there, with the materials it needs, and that system comes back. The status board on the bridge shows the next repair, and the scanner points to where its part came down.\n\nTHE FABRICATOR. A crafting grid of the ship's own. Once it has power it makes the suit, its packs and their canisters, and spare parts for the ship should one be lost.\n\nAIR. The hull holds the ship's air. Knock a hole in it and the air goes, and the gravity with it. Outside is open space: no air, no gravity, no way back without a push. Wear a helmet with air in its tank, and a pack on your back, before you open the outer door of the airlock. Close the inner door first."
+ ],
+ "lander_log": [
+  "Survey Lander Log",
+  "Day 1. Down safe in the grey. The ground is fine as flour and it gets into everything. Gravity a quarter of home's: I jump like a child.\n\nDay 3. Found the frost fuel the survey promised, deep down and in the dark floors of the craters where the sun never reaches. It burns cleaner than crude. The refinery makes two cells of every chunk.\n\nDay 6. There is a building on the plain to the east. Nobody built it. It has a dome, and a light in it at night. The mites stay away from it. I am going to look.\n\n(The rest of the log is blank.)"
+ ],
+ "observatory": [
+  "The Silent Observatory",
+  "No one knows who raised the dome on the Moon's plain, or when. It is older than the oldest ship's log, and its telescope points at stars no chart at home has names for.\n\nIts warden does not sleep. It does not speak. It stands among the instruments and waits for whoever comes to read the charts it keeps, and it will not let them be read for nothing.\n\nThe charts, they say, show the way out of the home system altogether."
+ ],
+ "survey_notes": [
+  "Rust Survey Notes",
+  "Camp set where the dust lies thinnest. The air here is thin but it is air: a helmet's tank lasts four times as long.\n\nHeliotite in the crust, sun-coloured, in veins between sixty and a hundred and thirty down. Alloyed with copper and gold it makes sunbrass, which shrugs off heat and the radiation both. The next suit will want it.\n\nAt night the crawlers come out of the canyons. Keep a light and a blade. The caps to the north and south hold frozen crude in the ice: fuel, if you can stand the cold."
  ]
 }

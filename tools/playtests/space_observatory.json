@@ -1,0 +1,10 @@
+{"steps": [
+  {"wait": 120, "do": "cmd", "text": "/gamemode creative"},
+  {"do": "cmd", "text": "/time day 2"},
+  {"do": "cmd", "text": "/tp moon 512 -360"},
+  {"wait": 2500, "do": "look", "yaw": 0, "pitch": -5},
+  {"do": "cmd", "text": "/tp moon 514 -384"},
+  {"wait": 1500, "do": "expect", "entity": "lunar_warden", "near": 20, "count": 1},
+  {"do": "look", "yaw": 90, "pitch": -5},
+  {"wait": 3, "do": "quit"}
+]}

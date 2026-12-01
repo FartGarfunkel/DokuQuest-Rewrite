@@ -22,6 +22,7 @@ struct BodyCard {
   float tripSeconds = 30; int tripOut = 5, tripBack = 5;   // from home orbit
   json land;                                   // the generator's (gen/planet_gen.cpp)
   json life;                                   // its creatures (sim/space_life.cpp)
+  json places;                                 // its places (gen/planet_gen.cpp builds them; the observatory's warden: sim/space_life.cpp)
 };
 
 const std::vector<BodyCard>& bodyCards();
