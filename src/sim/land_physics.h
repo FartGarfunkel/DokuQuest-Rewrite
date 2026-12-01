@@ -18,6 +18,12 @@ bool landCellOf(const World& w, vec3 p, ivec3& cell);
 bool landRayHit(const World& w, glm::dvec3 o, glm::dvec3 d, double t0, double t1, double& t);
 // the height of the land's top under (x, z) at or below y, looking down at most `depth` blocks; -INFINITY if none
 float landSurfaceBelow(const World& w, float x, float y, float z, float depth = 3.f);
+// the land's top a thing in the cell holding (x, y - a hair, z) RESTS on: as landSurfaceBelow, but -INFINITY when a block
+// that isn't the land (a plank floor, a dungeon's bricks, a placed cube) lies under that cell, over that top: the thing
+// rests on that block instead. (The
+// land under a floor of blocks had been taken for the ground: a torch set on planks sank half into them, a fallen
+// adventurer lay inside a dungeon's floor)
+float landRestBelow(const World& w, float x, float y, float z, float depth = 3.f);
 // the same of the land AS DRAWN (the surface net's triangles, render/land_mesh.h): where the stored distances are rough
 // it can lie most of a block from the blend above. What a player's body stands on and its feet are planted on
 float landDrawnTopBelow(const World& w, float x, float y, float z, float depth = 3.f);

@@ -98,7 +98,7 @@ public:
       Shown* sh = shownFor(kind, dimOfY(at.y), var.pose, var.jitter);
       if (!sh || !sh->c) continue;
       double baseY = at.y;   // (on a Smooth world's land: on the land's top under it, not its cell's floor)
-      if (w.smooth) { const float s = landSurfaceBelow(w, at.x + 0.5f, at.y + 0.6f, at.z + 0.5f, 1.6f); if (std::isfinite(s)) baseY = s; }
+      if (w.smooth) { const float s = landRestBelow(w, at.x + 0.5f, at.y + 0.6f, at.z + 0.5f, 1.6f); if (std::isfinite(s)) baseY = s; }
       vec3 rel = f.cam.rel(glm::dvec3(at.x + 0.5, baseY, at.z + 0.5));
       if (glm::dot(rel, rel) > 64.f * 64.f || !f.cam.frustum.sphere(rel + vec3(0, 0.5f, 0), 1.6f)) continue;
       if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }

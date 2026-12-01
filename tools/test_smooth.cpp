@@ -562,6 +562,19 @@ int main(int argc, char** argv) {
       const float base = br ? bc.y + br->dy / 16.f : -1.f;
       check(w.getBlock(bc.x, bc.y, bc.z) == reg().blockId("oak_bench") && br && base <= want + 1.f / 16 && base >= want - 0.34f - 1.f / 16 && br->tiltX == 0 && br->tiltZ == 0,
             strFormat("a bench set on the slope stands on it, level, its downhill side on the ground (base %.3f, land at its middle %.3f)", base, want));
+      {   // a torch set on a plank block standing on the land: on the planks' top, not sunk into them toward the land under
+          // them (the land search went past the block: the owner's torch half in a plank floor)
+        const float px = 2.5f, pz = -5.5f, h = slope(px, pz);
+        const int by = (int)std::floor(h) + 1;
+        w.setBlock(2, by, -6, reg().blockId("planks"));
+        Q->inv[0] = ItemStack("torch", 4); Q->selected = 0;
+        const glm::dvec3 eye(px, by + 2.5, pz + 1.0);
+        PlayerController pt(*sl, *Q);   // (its own: the bench below is set down by the other at once)
+        pt.target = raycastBlocks(w, eye, glm::normalize(vec3(px, by + 1.f, pz) - vec3(eye)), 5.f);
+        pt.use(false, PlayerInput{});
+        const PlaceRec* tr = w.placeRec(2, by + 1, -6);
+        check(w.getBlock(2, by + 1, -6) == reg().blockId("torch") && (!tr || tr->dy >= 0), strFormat("a torch set on a plank block on the land stands on the planks, not sunk into them (%d sixteenths down)", tr ? -tr->dy : 0));
+      }
       const ivec3 cc = setOnLand(9.5f, -10.5f, "candle");
       const PlaceRec* cr = w.placeRec(cc.x, cc.y, cc.z);
       check(w.getBlock(cc.x, cc.y, cc.z) == reg().blockId("candle") && cr && cr->tiltX > 5 && cr->tiltX <= 30,

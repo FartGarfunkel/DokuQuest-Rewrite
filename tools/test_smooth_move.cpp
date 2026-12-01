@@ -12,6 +12,9 @@
 #include "world/world.h"
 #include "world/dims.h"
 #include "world/land.h"
+#include "world/shapes.h"
+#include "sim/dyntree.h"
+#include "world/dirs.h"
 #include "sim/land_physics.h"
 #include "sim/physics.h"
 #include "sim/player.h"
@@ -265,6 +268,27 @@ static int jumps(const std::string& folder, float ax, float ay, float az, int r,
   World& w = lv->world();
   if (!loadAround(w, vec3(ax, ay, az), r / 16 + 2)) { printf("the land did not load\n"); return 1; }
   int spots = 0, bad = 0, grabbed = 0;
+  if (getenv("DQ_LOG_SURVEY")) {   // the wood round here: drawn round (a growing tree's) or as cubes, by kind
+    std::map<std::string, std::array<int, 3>> kinds;   // (round, cube with the branch trait, cube without it)
+    std::map<std::string, std::string> where;
+    int thickPairs = 0; std::string thickWhere;
+    for (int z = (int)az - r; z <= (int)az + r; z++) for (int x = (int)ax - r; x <= (int)ax + r; x++) for (int y = (int)ay - 60; y < (int)ay + 60; y++) {
+      const BlockId id = w.getBlock(x, y, z);
+      if (!id || !traits(id).logLike) continue;
+      const std::string& k = reg().block(id).key;
+      const bool br = traits(id).branch, dyn = w.getMeta(x, y, z) & 0x10;
+      auto& a = kinds[k]; a[br && dyn ? 0 : br ? 1 : 2]++;
+      if (br && dyn && dynRadius(w.getMeta(x, y, z)) >= 8) {   // (a full-thick piece beside another: drawn as a cube, render/tree_mesh.cpp)
+        bool fat = false;
+        for (int q = 0; q < 4; q++) { const int nx = x + DIRX[q], nz = z + DIRZ[q]; const BlockId nb = w.getBlock(nx, y, nz); if (traits(nb).branch && (w.getMeta(nx, y, nz) & 0x10) && dynRadius(w.getMeta(nx, y, nz)) >= 8) fat = true; }
+        if (fat) { thickPairs++; if (thickWhere.empty()) thickWhere = strFormat("%s %d %d %d", k.c_str(), x, y, z); }
+      }
+      if (!(br && dyn) && !where.count(k)) where[k] = strFormat("%d %d %d", x, y, z);
+    }
+    for (auto& [k, a] : kinds) printf("  %-28s round %5d  cube(branch) %5d  cube(no branch) %5d  e.g. %s\n", k.c_str(), a[0], a[1], a[2], where.count(k) ? where[k].c_str() : "-");
+    printf("  full-thick wood beside full-thick wood (drawn as cubes): %d, e.g. %s\n", thickPairs, thickWhere.c_str());
+    return 0;
+  }
   if (const char* bk = getenv("DQ_GAPS_UNDER")) {   // "key[,key...]": each of those blocks round here, and the land under it
     std::vector<BlockId> ids; { std::string all = bk; size_t a = 0; while (a <= all.size()) { size_t b = all.find(',', a); if (b == std::string::npos) b = all.size(); if (BlockId id = reg().blockId(all.substr(a, b - a))) ids.push_back(id); a = b + 1; } }
     int n = 0, gapN = 0; std::map<std::string, int> openBelow;

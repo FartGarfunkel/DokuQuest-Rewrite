@@ -472,7 +472,7 @@ void PlayerController::placeBlock(const RayHit& hit, const ItemDef& def, ItemSta
       PlaceRec rec = placeRecFor(bid, hit.point, ivec3(x, y, z), p.yaw, traits(bid).facingModel || bhas(bid, BF::FacingFront) || chestKind(bid));
       if (w.smooth) {   // on a Smooth world's land: on its surface there; a small thing leans with it (sim/land_physics.h)
         const float px = x + 0.5f + rec.dx / 16.f, pz = z + 0.5f + rec.dz / 16.f;
-        const float g = landSurfaceBelow(w, px, y + 1.f, pz, 1.6f);
+        const float g = landRestBelow(w, px, y + 1.f, pz, 1.6f);
         if (g > -INFINITY && g > y - 0.55f) {
           const BlockTraits& T = traits(bid);
           const bool small = R.tRender[bid] == (u8)Render::Cross || R.tRender[bid] == (u8)Render::Torch || R.tShape[bid] == ShapeKind::Candle || T.lantern || T.pot;
@@ -484,7 +484,7 @@ void PlayerController::placeBlock(const RayHit& hit, const ItemDef& def, ItemSta
             for (int k = 0; k < 8; k++) {
               const float ox = (k == 0 || k == 3 || k == 5) ? -0.42f : (k == 2 || k == 4 || k == 7) ? 0.42f : 0.f;
               const float oz = k < 3 ? -0.42f : k > 4 ? 0.42f : 0.f;
-              const float gk = landSurfaceBelow(w, px + ox, y + 1.f, pz + oz, 1.6f);
+              const float gk = landRestBelow(w, px + ox, y + 1.f, pz + oz, 1.6f);
               if (gk > -INFINITY && gk > y - 1.f) seat = std::min(seat, gk);
             }
             seat = std::max(seat, g - 0.34f);

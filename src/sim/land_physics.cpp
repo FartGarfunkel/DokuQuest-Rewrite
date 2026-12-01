@@ -1,5 +1,6 @@
 // sim/land_physics.cpp — walking on a Smooth world's land (sim/land_physics.h)
 #include "sim/land_physics.h"
+#include "core/registry.h"
 #include "world/land.h"
 #include "sim/physics.h"
 #include <cmath>
@@ -96,6 +97,18 @@ float landSurfaceBelow(const World& w, float x, float y, float z, float depth) {
     hiY = py; hi = lo;
   }
   return -INFINITY;
+}
+float landRestBelow(const World& w, float x, float y, float z, float depth) {
+  const float t = landSurfaceBelow(w, x, y, z, depth);
+  if (!(t > -INFINITY)) return t;
+  const Registry& R = reg();
+  const int ix = (int)std::floor(x), iz = (int)std::floor(z);
+  for (int cy = (int)std::floor(y - 1e-3f) - 1; cy >= (int)std::floor(t - 1e-3f); cy--) {   // (under its own cell: it may be there already)
+    const BlockId b = w.getBlock(ix, cy, iz);
+    if (!b || !R.tSolid[b] || landInside(w.getDens(ix, cy, iz))) continue;
+    if ((float)cy + 1.f > t + 1e-3f) return -INFINITY;   // (a block's top over the land's: on that)
+  }
+  return t;
 }
 float landSurfaceAbove(const World& w, float x, float y, float z, float height) {
   if (!w.smooth) return INFINITY;
