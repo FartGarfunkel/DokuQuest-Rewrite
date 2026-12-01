@@ -1,4 +1,6 @@
 // client/client_fx.cpp — see client_fx.h.
+#include "gen/space_bodies.h"
+#include "sim/suit.h"
 #include <cstdlib>
 #include "sim/creature.h"
 #include "gen/nether_lands.h"
@@ -108,6 +110,9 @@ public:
     sc.dim = landOf(dimOfY((int)std::floor(p.pos.y)));   // (the deep world: under the land or over it is the Overworld's: its caves' music, its sky's wind)
     ivec3 h((int)std::floor(sc.head.x), (int)std::floor(sc.head.y), (int)std::floor(sc.head.z));
     sc.eyeWater = reg().tLiquid[w.getBlock(h.x, h.y, h.z)] == 1;
+    sc.aboard = p.realm == REALM_SHIP || p.realm == REALM_STATION;   // (space: sim/suit.h)
+    sc.offWorld = sc.aboard || bodyOfRealm(p.realm) != nullptr;
+    sc.vacuum = sc.offWorld && placeAir(*s.level, p) == PlaceAir::None;
     sc.skyAtHead = w.getLight(h.x, h.y + 0, h.z) >> 4;
     double t = s.level->dayFraction();                                    // game.js computeEnv: env.day
     float sh = (float)std::sin(t * 2 * 3.14159265358979), x = std::clamp((sh + 0.2f) / 0.45f, 0.f, 1.f);

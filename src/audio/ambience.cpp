@@ -145,7 +145,7 @@ void Ambience::update(double dtIn, const AudioScene& s) {
       cave = shut * std::clamp((size - 1500) / 9000, 0.f, 1.f) * 0.55f;
       room = shut * std::clamp(size / 600, 0.f, 1.f) * (1 - cave / 0.55f) * 0.3f;
     }
-    if (s.eyeWater) { room = 0.06f; cave = -1; }   // under water: muffled, not a cave's ring (b < 0 = under water)
+    if (s.eyeWater || s.vacuum) { room = 0.06f; cave = -1; }   // under water, or no air: muffled, not a cave's ring (b < 0 = under water)
     AudioCmd c; c.t = AudioCmd::Verb; c.a = room; c.b = cave; e.send(c);
   }
   float level = e.vAmb.load();
@@ -160,6 +160,7 @@ void Ambience::update(double dtIn, const AudioScene& s) {
     static const float LAND_FR[NB_COUNT] = {300, 210, 260, 380, 470, 300, 380, 470};
     const bool land = s.dim == DIM_NETHER && s.netherLand >= 0 && s.netherLand < NB_COUNT;
     float want = level * (s.dim == DIM_OVERWORLD || s.dim == DIM_SKYLANDS ? 0.02f + open * (0.025f + high * 0.08f) * (1 + gust * 1.6f) : land ? LAND_WIND[s.netherLand] : s.dim == DIM_NETHER ? 0.035f : 0.01f);
+    if (s.vacuum || s.aboard) want = 0;   // (no wind where there's no air, nor inside a hull)
     windG += (want - windG) * std::min(1.f, dt * 1.5f);
     wind(windG, (land ? LAND_FR[s.netherLand] : 300 + high * 400) + (float)std::sin(s.time * 0.21) * 80);
   } else if (windG > 0) { windG = 0; wind(0, 420); }
@@ -169,11 +170,11 @@ void Ambience::update(double dtIn, const AudioScene& s) {
   tSnow -= dt; tSand -= dt;
   if (s.snowK > 0.02f && tSnow <= 0) { tSnow = 0.7 + e.rnd() * 0.8; weatherAt(s, s.above ? "ws_weather_snow_above" : "ws_weather_snow", 8, level * s.snowK * (s.above ? 0.5f : 1.f), s.above ? 0.5f : 1.f); }
   if (s.sandK > 0.02f && tSand <= 0) { tSand = 0.6 + e.rnd() * 0.7; weatherAt(s, s.above ? "ws_weather_sandstorm_above" : "ws_weather_sandstorm", 8, level * s.sandK * (s.above ? 0.5f : 1.f), s.above ? 0.5f : 1.f); }
-  { AudioCmd c; c.t = AudioCmd::Drone; c.a = s.dim == DIM_END && !s.dead ? level * 0.55f : 0.f; e.send(c); }   // the End's drone
+  { AudioCmd c; c.t = AudioCmd::Drone; c.a = s.dead ? 0.f : s.dim == DIM_END ? level * 0.55f : s.aboard ? level * 0.14f : 0.f; e.send(c); }   // the End's drone (aboard: the low hum of the machinery)
   tBird -= dt; tCricket -= dt; tDrip -= dt; tRumble -= dt; tLand -= dt;
   float vol = level;
   if (vol > 0.05f) {
-    if (s.dim == DIM_OVERWORLD || s.dim == DIM_SKYLANDS) {
+    if ((s.dim == DIM_OVERWORLD || s.dim == DIM_SKYLANDS) && !s.offWorld) {
       if (open > 0.7f && day > 0.6f && tBird <= 0) { tBird = 2 + e.rnd() * 6; if (e.rnd() < vol) at(s, "chirp", 14); }
       if (open > 0.7f && day < 0.4f && tCricket <= 0) { tCricket = 0.6 + e.rnd() * 1.8; if (e.rnd() < vol) at(s, "cricket", 10); }
     }

@@ -30,6 +30,9 @@ struct AudioScene {
   float jukeboxGain = 0;
   u32 worldSeed = 0;              // every world its own soundtrack: its pieces are composed from its seed
   int realm = 0;                  // REALM_MAIN, or a side realm (the pocket, his realm)
+  bool vacuum = false;            // no air where your head is (open space, an airless world): everything muffled, no wind
+  bool offWorld = false;          // aboard the ship or the waystation, or on another world: no birds, no crickets
+  bool aboard = false;            // aboard the ship or the waystation: the low hum of its machinery
   // the nearest boss within 40 blocks that has turned on the player (music2.js battle music)
   bool boss = false, bossDragon = false, bossEerie = false; float bossHp = 1; u32 bossId = 0;
 };
