@@ -8,6 +8,7 @@
 #include "ui/cinematic.h"
 #include "sim/attack_moves.h"
 #include "render/book_model.h"
+#include "sim/physics.h"
 #include "render/journal_model.h"
 #include "ui/book_ui.h"
 #include "ui/held_book.h"
@@ -111,6 +112,7 @@ static mat4 swingAlign(vec3 ra, vec3 rb, vec3 wa, vec3 wb) {
   return glm::translate(mat4(1), wa) * R * glm::translate(mat4(1), -ra);
 }
 
+static World* maceWorld() { App& A = app(); return A.session && A.session->level ? &A.session->world() : nullptr; }
 void maceChainStep(MaceChain& c, vec3 anchor, const float* seg, int n, glm::dvec3 origin, double tnow) {
   if (n <= 0 || !seg) return;
   auto hang = [&] {
@@ -166,10 +168,24 @@ void maceChainStep(MaceChain& c, vec3 anchor, const float* seg, int n, glm::dvec
         from = c.p[i];
       }
     }
+    // the chain and its ball rest on what's under them, a block or the land, instead of swinging down through it
+    if (World* W = maceWorld()) for (int i = 0; i < n; i++) {
+      const glm::dvec3 P = origin + glm::dvec3(c.p[i]);
+      const float r = i + 1 == n ? 0.09f : 0.03f;
+      auto solidAt = [&](double y) {
+        return collides(*W, P.x - r, y - r, P.z - r, P.x + r, y + r, P.z + r) || (W->smooth && landInsideAt(*W, (float)P.x, (float)y - r, (float)P.z));
+      };
+      if (!solidAt(P.y)) continue;
+      double up = std::floor(P.y - r) + 1 + r + 0.002;
+      if (W->smooth) if (const float g = landSurfaceBelow(*W, (float)P.x, (float)P.y + 1.f, (float)P.z, 1.5f); g > -INFINITY && g + r > up - 1) up = std::max((double)g + r + 0.002, up - 1);
+      if (solidAt(up)) continue;   // (in a wall, not on a floor: left)
+      c.p[i].y = (float)(up - origin.y);
+      c.prev[i] = c.p[i] - (c.p[i] - c.prev[i]) * vec3(0.5f, 0.f, 0.5f);   // (it lands: no bounce, a little roll on)
+    }
   }
 }
 
-bool drawSwingingMace(const VoxelModel& im, const mat4& placed, VoxelLight light, vec4 tint, float glint) {
+bool drawSwingingMace(const VoxelModel& im, const mat4& placed, VoxelLight light, vec4 tint, float glint, const void* key, const glm::mat3* toWorld, const glm::dvec3* eye) {
   if (!im.haftGl.ready() || im.loose.empty()) return false;
   const int n = (int)im.loose.size();
   for (int i = 0; i < n; i++) if (!im.loose[i].gl || !im.loose[i].gl->ready()) return false;
@@ -179,25 +195,31 @@ bool drawSwingingMace(const VoxelModel& im, const mat4& placed, VoxelLight light
     const vec3 ra = vec3(placed * vec4(im.loose[i].a, 1)), rb = vec3(placed * vec4(im.loose[i].b, 1));
     seg[i] = std::max(0.02f, glm::length(rb - ra));
   }
-  const vec3 anchor = vec3(placed * vec4(im.loose[0].a, 1));
+  // (the hand view's mace is drawn in the view's own space: its chain is swung in the world's, about the eye, so it hangs down
+  //  and lags as you turn and walk, not stuck to the view; each holder's chain its own, each hand's: one shared by every
+  //  mace of a kind had been yanked from hand to hand and reset)
+  const glm::mat3 W = toWorld ? *toWorld : glm::mat3(1), Wi = glm::transpose(W);
+  const vec3 anchorD = vec3(placed * vec4(im.loose[0].a, 1)), anchor = W * anchorD;
   struct Slot { const void* key; MaceChain c; };
   static std::vector<Slot> C;
+  const void* K = key ? key : &im;
   const double tnow = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
   glm::dvec3 origin{0};
-  if (App& A = app(); A.session) origin = A.session->frame.cam.origin;
+  if (eye) origin = *eye; else if (App& A = app(); A.session) origin = A.session->frame.cam.origin;
   Slot* me = nullptr;
-  for (auto& q : C) if (q.key == &im && tnow - q.c.t < 0.5) { me = &q; break; }
+  for (auto& q : C) if (q.key == K && tnow - q.c.t < 0.5) { me = &q; break; }
   if (!me) {
     C.erase(std::remove_if(C.begin(), C.end(), [&](const Slot& q) { return tnow - q.c.t > 1.0; }), C.end());
-    C.push_back({&im, MaceChain{}});
+    C.push_back({K, MaceChain{}});
     me = &C.back();
   }
   maceChainStep(me->c, anchor, seg.data(), n, origin, tnow);
-  vec3 from = anchor;
+  vec3 from = anchorD;
   for (int i = 0; i < n; i++) {
     const vec3 ra = vec3(placed * vec4(im.loose[i].a, 1)), rb = vec3(placed * vec4(im.loose[i].b, 1));
-    voxelRenderer().draw(*im.loose[i].gl, swingAlign(ra, rb, from, me->c.p[i]) * placed * im.haftFrame.matrix(), light, tint, glint);
-    from = me->c.p[i];
+    const vec3 to = Wi * me->c.p[i];
+    voxelRenderer().draw(*im.loose[i].gl, swingAlign(ra, rb, from, to) * placed * im.haftFrame.matrix(), light, tint, glint);
+    from = to;
   }
   return true;
 }
@@ -301,6 +323,7 @@ void shieldInHand(const CharRig& R, int part, const std::string& id, float side,
   voxelRenderer().draw(im.gl, shieldPlacement(R, part, side, k) * im.matrix(), light, tint, glint ? 1.f : 0.f);
 }
 // skins.js held(): an item in a fist (fore = the forearm's frame, model pixels about the elbow; side -1 = the left hand)
+static const void* g_maceKey = nullptr;   // (whose hands: a mace's chain swung for each holder: drawCharacter sets it)
 void heldInHand(const mat4& fore, std::string id, float side, VoxelLight light, vec4 tint, bool glint = false, u32 rodOwner = 0, double now = 0, glm::dvec3 camPos = glm::dvec3(0), const std::string& modelKey = "", vec3* headOut = nullptr, const float* fpYaw = nullptr) {
   if (id == "fishing_rod") id = "fishing_rod_tp";
   const VoxelModel& im0 = itemModel(modelKey.empty() ? id : modelKey);
@@ -384,7 +407,7 @@ void heldInHand(const mat4& fore, std::string id, float side, VoxelLight light, 
     hm = glm::scale(hm, vec3((1 + T[2]) / CHAR_PX)) * heldMat(id);
   }
   (void)side;
-  if ((id.find("mace") != std::string::npos || modelKey.rfind("pt:mace", 0) == 0) && drawSwingingMace(im, hm, light, tint, glint ? 1.f : 0.f)) {
+  if ((id.find("mace") != std::string::npos || modelKey.rfind("pt:mace", 0) == 0) && drawSwingingMace(im, hm, light, tint, glint ? 1.f : 0.f, g_maceKey ? (const char*)g_maceKey + (side < 0 ? 1 : 0) : nullptr)) {
     if (headOut) *headOut = vec3(hm * vec4(0, 0.15f, 0, 1));
     return;
   }
@@ -1413,6 +1436,7 @@ void drawCharacter(const CharacterSpec& spec, const CharPose& ps, const CharWear
     else if (isShieldItem(wear.held)) shieldInHand(R, CP_ARMR_D, wear.held, 1.f, ps.blockMain ? ps.block : 0.f, light, tint, wear.heldGlint);
     else if (!wear.held.empty()) {
       vec3 head;
+      g_maceKey = o.blend;
       heldInHand(gripTurn(R.part[CP_ARMR_D], R.toolR), wear.held, 1.f, light, tint, wear.heldGlint, wear.rodOwner, o.time, o.camPos, wear.heldModel, fp ? &head : nullptr, fp && !ps.atkMove ? fpYawV : nullptr);
       if (fp) { HeldItemLayer::torchTip[0] = o.camPos + glm::dvec3(head); HeldItemLayer::torchTipOn[0] = true; }   // (your own torch's flame, at its head)
     }
@@ -1424,6 +1448,7 @@ void drawCharacter(const CharacterSpec& spec, const CharPose& ps, const CharWear
     else if (!wear.off.empty() && isShieldItem(wear.off) && !twoHandBlock) shieldInHand(R, CP_ARML_D, wear.off, -1.f, ps.blockMain ? 0.f : ps.block, light, tint, wear.offGlint);
     else if (!wear.off.empty()) {
       vec3 head;
+      g_maceKey = o.blend;
       heldInHand(gripTurn(R.part[CP_ARML_D], R.toolL), wear.off, -1.f, light, tint, wear.offGlint, 0, o.time, glm::dvec3(0), wear.offModel, fp ? &head : nullptr, fp ? fpYawV : nullptr);
       if (fp) { HeldItemLayer::torchTip[1] = o.camPos + glm::dvec3(head); HeldItemLayer::torchTipOn[1] = true; }
     }

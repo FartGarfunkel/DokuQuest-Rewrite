@@ -555,7 +555,10 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
       return;
     }
     VR.slosh = slosh;
-    if (im.ready() && !drawSwingingMace(im, m, L, vec4(0), glint ? 1.f : 0.f)) VR.draw(im.gl, m * im.matrix(), L, vec4(0), glint ? 1.f : 0.f);
+    static const char fpMaceKey = 0;   // (your own mace in the hand view: its chain swung in the world's, about your eye)
+    const glm::mat3 toWorld = glm::transpose(glm::mat3(f.cam.view));
+    const glm::dvec3 eyeAt = f.cam.pos;
+    if (im.ready() && !drawSwingingMace(im, m, L, vec4(0), glint ? 1.f : 0.f, &fpMaceKey, &toWorld, &eyeAt)) VR.draw(im.gl, m * im.matrix(), L, vec4(0), glint ? 1.f : 0.f);
     VR.slosh = vec2(0);
     if (itemHook && im.ready()) over.push_back({stack, m});
     if (rod && im.ready() && side > 0) {   // the line leaves the tip of the rod: view space -> world

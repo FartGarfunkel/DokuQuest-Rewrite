@@ -124,7 +124,9 @@ bool fpGuardFrames(const Player& p, bool shieldLeft, const std::string& weapon, 
 // a mace drawn at `placed` (the same matrix as the whole item): the haft stays put and each link swings from the one
 // above. false when this model has no chain, so the caller draws the mesh as it stands.
 struct VoxelModel;
-bool drawSwingingMace(const VoxelModel& im, const mat4& placed, VoxelLight light, vec4 tint, float glint);
+// key: whose chain (each holder's, each hand's; null: the model's own); toWorld / eye: drawn in the hand view's own space,
+// the view's turn into the world's and the eye's place (the chain swung in the world's, about the eye)
+bool drawSwingingMace(const VoxelModel& im, const mat4& placed, VoxelLight light, vec4 tint, float glint, const void* key = nullptr, const glm::mat3* toWorld = nullptr, const glm::dvec3* eye = nullptr);
 // the flail's hanging chain (world, origin-relative). Slow hand motion (a walk, a look) is
 // carried so the ball stays under the haft; a fast swing is not, so the head lags.
 struct MaceChain {
