@@ -116,6 +116,16 @@ def paint_fittings():
         glow['sk_%s_door_upper' % kind] = P.GLOW['azure'] + P.GLOW['amber'] + P.GLOW['red']
         items['sk_%s_door_item' % kind] = P.door_item(lo, up)
     out['sk_floor_hatch'] = P.hatch(rng)
+    # an air curtain: a faint azure field across a doorway, brighter scan bands every four rows, its edges lit
+    from PIL import Image
+    cur = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
+    for y in range(32):
+        for x in range(32):
+            edge = x in (0, 31)
+            band = y % 4 == 0
+            c = (143, 214, 255, 150) if edge else (190, 232, 255, 92) if band else (47, 168, 255, 34)
+            cur.putpixel((x, y), c)
+    out['sk_air_curtain'] = cur; glow['sk_air_curtain'] = P.GLOW['azure']
     out['sk_ceiling_light'] = P.ceiling_light(rng); glow['sk_ceiling_light'] = P.GLOW['white']
     out['sk_metal_dark'] = P.flat(rng, P.PAL['panel'])
     out['sk_metal_light'] = P.flat(rng, P.PAL['light_lo'])
@@ -207,7 +217,7 @@ LIGHTS = {'sk_wall_lamp': (14, LANTERN), 'sk_hanging_lamp': (13, LANTERN), 'sk_c
           'sk_helm_console': (8, AZURE), 'sk_desk_monitor': (5, AZURE), 'sk_holo_panel': (8, AZURE), 'sk_star_table': (6, AZURE),
           'sk_server_wall': (3, AZURE), 'sk_cryo_pod': (4, AZURE), 'teleporter_pad': (6, AZURE), 'sk_drive_nozzle': (10, AZURE),
           'sk_wall_terminal': (5, GREEN), 'sk_status_screen': (5, GREEN), 'sk_console_wall': (3, GREEN), 'ship_computer': (3, GREEN),
-          'computer_monitor': (4, GREEN), 'sk_power_board': (4, AMBER), 'sk_emergency_beacon': (8, RED), 'sk_beacon_red': (8, RED)}
+          'computer_monitor': (4, GREEN), 'sk_power_board': (4, AMBER), 'sk_emergency_beacon': (8, RED), 'sk_beacon_red': (8, RED), 'sk_air_curtain': (2, AZURE)}
 # lamps the rooms' skin dresses as a trough in the ceiling where they're set into frame blocks (render/skin_mesh.h): the
 # trough light, its dark segment (a ship's lamps while they're dark: sim/ship.cpp), and the old dark lamp an older ship has
 SKIN_LAMPS = ('sk_ceiling_light', 'sk_ceiling_light_off', 'redstone_lamp')
@@ -311,6 +321,9 @@ def pieces():
                           ('airlock', 'Airlock Door', (['PY', 'PR', 'PP'], {'P': Pn, 'Y': 'yellow_dye', 'R': 'redstone'}))):
         add('sk_%s_door' % kind, nm, {'side': 'sk_%s_door_lower' % kind, 'top': 'sk_%s_door_lower' % kind}, 'door', {'hardness': 5, 'lightAtt': 14},   # (a ship's door keeps the outside's light out)
             rec, glow=False, n=2, base='iron_door', upper='sk_%s_door_upper' % kind, icon='sk_%s_door_item' % kind)
+    # an air curtain: a field across a doorway you walk through that keeps the air in (sim/rooms.h), seen through faintly
+    add('sk_air_curtain', 'Air Curtain', 'sk_air_curtain', 'door', {'render': 2, 'solid': False, 'opaque': False, 'translucent': True, 'selfCull': True,
+        'sealsAir': True, 'light': 2, 'lightAtt': 12, 'sound': 'glass', 'hardness': 4}, (['PGP', 'PKP', 'PGP'], {'P': Pn, 'G': 'glass_pane', 'K': 'circuit_board'}), glow=True, n=2)
     add('sk_floor_hatch', 'Floor Hatch', 'sk_floor_hatch', 'door', {'hardness': 5}, (['PP', 'PP'], {'P': Pn}), n=2, base='iron_trapdoor')
     add('sk_ceiling_light', 'Ceiling Light Panel', 'sk_ceiling_light', 'light', {'light': 14}, (['PPP', 'GGG'], {'P': Pn, 'G': 'glowstone_dust'}), glow=True, n=3)
     MODEL = {'render': 6, 'opaque': False, 'facingModel': True, 'lightAtt': 0}
