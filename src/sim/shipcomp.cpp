@@ -161,7 +161,8 @@ struct BusDev : ShipDevice {
       if (rec().value("lampsOff", false) == !on) return;
       rec()["lampsOff"] = !on;
       const ShipLayout& L = lay();
-      const BlockId lit = reg().blockId(L.litLamp) ? reg().blockId(L.litLamp) : reg().blockId("sea_lantern"), dark = reg().blockId("redstone_lamp");
+      const BlockId lit = reg().blockId(L.litLamp) ? reg().blockId(L.litLamp) : reg().blockId("sea_lantern");
+      const BlockId dark = reg().blockId(L.darkLamp) ? reg().blockId(L.darkLamp) : reg().blockId("redstone_lamp");
       const int nLit = rec().value("level", 0) >= 1 ? (int)L.lamps.size() : L.mainLamps;
       for (int i = 0; i < nLit && i < (int)L.lamps.size(); i++) w.setBlock(L.lamps[i].x, b + L.lamps[i].y, L.lamps[i].z, on ? lit : dark);
     } else if (ch == 33 && v) {

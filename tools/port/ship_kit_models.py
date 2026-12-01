@@ -109,6 +109,16 @@ def models():
                            box(5, 10, 6, 11, 11, 7, DARK), box(7, 14, 7, 9, 16, 9, 'sk_nav_red')]
     M['sk_landing_leg'] = [box(2, 0, 2, 14, 1, 14, DARK), box(6.5, 1, 6.5, 9.5, 5, 9.5, 'sk_metal_light'), box(6, 5, 6, 10, 16, 10, LIGHT),
                            box(5.5, 7, 5.5, 10.5, 8, 10.5, 'sk_crate_cap')]
+    # the computers and screens drawn as low-poly props (src/assets/prop_computers.cpp): their boxes for standing on, bumping
+    # into and picking only
+    M['sk_ship_computer'] = [box(0.5, 0, 1, 15.5, 13, 16, DARK)]
+    M['sk_crt_monitor'] = [box(0, 0, 0, 16, 9, 16, DARK), box(3.5, 9, 5, 12.5, 16, 15, LIGHT)]
+    M['sk_keyboard_stand'] = [box(6.5, 0, 6.5, 9.5, 10, 9.5, LIGHT), box(3, 10, 4, 13, 12.5, 12, DARK)]
+    M['sk_status_kiosk'] = [box(3.5, 0, 4, 12.5, 16, 13, DARK)]
+    M['sk_wall_terminal'] = [box(1.5, 0, 5, 14.5, 9.5, 16, DARK), box(2.5, 9.5, 12, 13.5, 16, 16, DARK)]
+    M['sk_hanging_lamp'] = [box(6, 4, 6, 10, 16, 10, DARK)]
+    M['sk_clutter'] = [box(3, 0, 3, 13, 3, 13, DARK)]
+    M['sk_full_cell'] = [box(0, 0, 0, 16, 16, 16, DARK)]   # (a prop that fills its cell: a burnt panel)
     for boxes in M.values():   # back to -z, as the furniture's models are
         for b in boxes: z0, z1 = b['b'][2], b['b'][5]; b['b'][2], b['b'][5] = 16 - z1, 16 - z0
     return M

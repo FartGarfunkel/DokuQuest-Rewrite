@@ -3,9 +3,9 @@
 // coloured lamps their dye...; data/blocks.json "lightColor": [r, g, b] sets any block's). Round the camera a volume of
 // 64 x 48 x 64 cells holds the light's colour in each: from every light in it, a flood out through everything that
 // isn't opaque (as the light itself spreads, 15 steps), each cell taking the colours that reach it weighted by how
-// bright they arrive. The shaders (common.glsl lightingAt) tint the block light by it; how bright stays the light
-// engine's. The blocks are copied on the main thread and the flood runs on a worker; the result goes up as a 3D
-// texture (unit 12). With no coloured light about, the volume is off and block light is the usual warm white.
+// bright they arrive (steeply: the nearest light's colour wins its pool). The shaders (common.glsl lightingAt) tint the
+// block light by it; how bright stays the light engine's. The blocks are copied on the main thread and the flood runs on
+// a worker; the result goes up as a 3D texture (unit 12). With no coloured light about, the volume is off and block light is the usual warm white.
 #include "client/session.h"
 #include "client/app.h"
 #include "render/frame.h"
@@ -134,7 +134,9 @@ void floodLight(const Job& J, LightVolState& S) {
       seen[at(x, y, z)] = 1; touched.push_back(at(x, y, z));
       for (int lvl = L0; lvl > 0 && !q.empty(); lvl--) {
         nq.clear();
-        const float wgt = (float)(lvl * lvl);
+        // (weighted by the fourth power of how bright it arrives: the light nearest wins its own pool, a lantern's warm
+        // round it and a screen's cool by the screen, rather than every colour in the room averaging to grey)
+        const float l2 = (float)(lvl * lvl), wgt = l2 * l2;
         for (const ivec3& p : q) {
           const ivec3 v = p - off;
           if (v.x >= 0 && v.y >= 0 && v.z >= 0 && v.x < VX && v.y < VY && v.z < VZ) { vec4& a = acc[((size_t)v.z * VY + v.y) * VX + v.x]; a += vec4(col * wgt, wgt); }
@@ -154,10 +156,26 @@ void floodLight(const Job& J, LightVolState& S) {
       }
       for (size_t k : touched) seen[k] = 0;
     }
+    // a cell no light reached (a wall, the deck) takes the colour of the lit cells beside it, so the volume, read between
+    // cells, gives a surface the colour of the air in front of it, not half the plain warm white of the wall behind
+    std::vector<vec4> grown = acc;
+    for (int z = 0; z < VZ; z++) for (int y = 0; y < VY; y++) for (int x = 0; x < VX; x++) {
+      const size_t k = ((size_t)z * VY + y) * VX + x;
+      if (acc[k].w > 0) continue;
+      vec4 sum(0);
+      static const ivec3 N6[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+      for (const ivec3& d : N6) {
+        const ivec3 n(x + d.x, y + d.y, z + d.z);
+        if (n.x < 0 || n.y < 0 || n.z < 0 || n.x >= VX || n.y >= VY || n.z >= VZ) continue;
+        const vec4& a = acc[((size_t)n.z * VY + n.y) * VX + n.x];
+        if (a.w > 0) sum += a / a.w;   // (each neighbour's colour, evenly)
+      }
+      if (sum.w > 0) grown[k] = sum;
+    }
     std::vector<u8> o((size_t)VX * VY * VZ * 4, 255);
     bool anyCol = false;
-    for (size_t k = 0; k < acc.size(); k++) {
-      const vec4& a = acc[k];
+    for (size_t k = 0; k < grown.size(); k++) {
+      const vec4& a = grown[k];
       vec3 c = a.w > 0 ? vec3(a) / a.w : vec3(1.0f, 0.85f, 0.62f);
       const float m = std::max({c.x, c.y, c.z, 1e-3f}); c /= m;
       if (!isWarm(c)) anyCol = true;

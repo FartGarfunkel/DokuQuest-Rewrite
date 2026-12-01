@@ -23,28 +23,10 @@ namespace dq::prop {
 
 using namespace lpi;
 
-namespace {
-
-const vec3 X(1, 0, 0), Y(0, 1, 0), Z(0, 0, 1);
-const vec4 FULL(0, 0, 16, 16);
-
-struct Mat {   // the paints, by material
-  int dark, light, leather, wood, cloth, blanket, twill, screen, amber, azure, red, white, green, ochre, teal, redc;
-  explicit Mat(Kit& K)
-      : dark(tilePaint(K, "sk_skin_dark", FULL, voxRGBA(43, 48, 54))), light(tilePaint(K, "sk_skin_light", FULL, voxRGBA(150, 157, 164))),
-        leather(tilePaint(K, "sk_leather", FULL, voxRGBA(107, 74, 50))), wood(tilePaint(K, "sk_ship_wood", FULL, voxRGBA(122, 86, 48))),
-        cloth(tilePaint(K, "sk_mattress", FULL, voxRGBA(214, 218, 222), 1.1f)), blanket(tilePaint(K, "sk_blanket", FULL, voxRGBA(52, 72, 102))),
-        twill(tilePaint(K, "sk_skin_twill", FULL, voxRGBA(30, 33, 37))), screen(K.paint(glowP(voxRGBA(6, 16, 22)))),
-        amber(K.paint(glowP(voxRGBA(255, 180, 92)))), azure(K.paint(glowP(voxRGBA(143, 214, 255)))), red(K.paint(glowP(voxRGBA(255, 70, 56)))),
-        white(K.paint(glowP(voxRGBA(236, 240, 244)))), green(K.paint(glowP(voxRGBA(107, 255, 138)))),
-        ochre(tilePaint(K, "sk_container_ochre", vec4(2, 2, 6, 14), voxRGBA(199, 154, 46))), teal(tilePaint(K, "sk_container_teal", vec4(2, 2, 6, 14), voxRGBA(46, 124, 134))),
-        redc(tilePaint(K, "sk_container_red", vec4(2, 2, 6, 14), voxRGBA(168, 64, 46))) {}
-};
-
 // a plane with the whole picture on it (a, b, c, d round it from its bottom left; its face toward hint)
 void face(Kit& K, vec3 a, vec3 b, vec3 c, vec3 d, int paint, vec3 hint) { K.quad(a, b, c, d, paint, hint, vec2(0, 1), vec2(1, 1), vec2(1, 0), vec2(0, 0)); }
 // a box with a picture on each face, whole (sides, top and bottom), along U, V (up), W
-void pbox(Kit& K, vec3 c, vec3 U, vec3 V, vec3 W, vec3 h, int side, int top, int front = -1) {
+void pbox(Kit& K, vec3 c, vec3 U, vec3 V, vec3 W, vec3 h, int side, int top, int front) {
   auto P = [&](float a, float b, float e) { return c + U * (a * h.x) + V * (b * h.y) + W * (e * h.z); };
   face(K, P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1), front >= 0 ? front : side, W);
   face(K, P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), side, -W);
@@ -62,6 +44,8 @@ void yawed(Kit& K, vec3 c, float yaw, vec3 half, float ch, int paint) {
   const vec3 U(std::cos(yaw), 0, -std::sin(yaw)), W(std::sin(yaw), 0, std::cos(yaw));
   K.box(c, U, Y, W, half, ch, paint);
 }
+
+namespace {
 
 void seat(Kit& K, bool captain) {
   const Mat M(K);
@@ -198,7 +182,7 @@ void lantern(Kit& K) {   // on a wall at -z: a back plate, a bracket out, the la
   K.shaft(vec3(0, 0.3f, -0.45f), vec3(0, 0.3f, -0.18f), 0.025f, 0.022f, M.dark, 5);
   K.shaft(vec3(0, 0.3f, -0.18f), vec3(0, 0.22f, -0.18f), 0.012f, 0.012f, M.light, 4);
   K.shaft(vec3(0, 0.2f, -0.18f), vec3(0, 0.23f, -0.18f), 0.09f, 0.07f, M.ochre, 6);         // its cap
-  K.shaft(vec3(0, -0.02f, -0.18f), vec3(0, 0.2f, -0.18f), 0.065f, 0.065f, M.amber, 6);      // the warm light inside
+  K.shaft(vec3(0, -0.02f, -0.18f), vec3(0, 0.2f, -0.18f), 0.078f, 0.078f, M.amber, 6);      // the warm light inside
   for (int i = 0; i < 4; i++) {                                                               // the cage's bars
     const float a = i * 1.5708f + 0.785f;
     upright(K, vec3(std::cos(a) * 0.085f, 0.09f, -0.18f + std::sin(a) * 0.085f), vec3(0.01f, 0.12f, 0.01f), 0.f, M.dark);

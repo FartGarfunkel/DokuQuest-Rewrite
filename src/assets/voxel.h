@@ -117,6 +117,9 @@ public:
   // in your hand and puts it back to 0 (render/item_layers.cpp); a gentle idle wobble is added in the shader
   vec2 slosh{0};
   vec4 clip{0, 0, 0, -1};   // draw only where dot(clip.xyz, p) + clip.w <= 0 (render space; the default cuts nothing)
+  // 1: each vertex carries its own light in its pad byte (sky << 4 | block) in place of the draw's (render/skin_layer.cpp,
+  // whose meshes span many cells); the layer that sets it puts it back to 0
+  float vertexLight = 0;
 private:
   std::unique_ptr<Shader> sh;
   std::unique_ptr<Shader> own;   // the game's own voxel.glsl, for meshes with planes when a shader pack's doesn't know them

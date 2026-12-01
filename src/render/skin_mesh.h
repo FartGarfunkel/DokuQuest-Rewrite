@@ -4,12 +4,15 @@
 // fill from the face reaches, closed within SKIN_ROOM_SPAN blocks and SKIN_ROOM_CELLS cells, never meeting the unknown; its
 // doors close it; the outside of a hull, open to the world, stays bare under its hull model):
 //   walls     two bands: a dark skirt, the lower plate (one plate three blocks long), a thin lit strip at the waist, the
-//             upper plates (portrait pairs; wood infill in a cabin's frame), the second strip under the ceiling's chamfer;
-//             a heavy light rib every third block; fillets down to the floor and up to the ceiling
+//             upper plates (portrait pairs), the second strip under the ceiling's chamfer (in a wood frame, a cabin's or a
+//             bridge's, both bands the ship's timber in iron);
+//             a heavy light rib every third block (in a wood frame a timber post); fillets down to the floor and up to the
+//             ceiling
 //   floors    the deck plan: a twill aisle two wide down the room's long way, an amber runner on its left and an azure one
 //             on its right, light riveted plates outside them, hazard edging at doors
-//   ceilings  plates three blocks by two (timber over a cabin's wood frame), a beam across every third block over the
-//             walls' ribs; lamps set in them a trough (lit or dark), its channel running on between
+//   ceilings  plates three blocks by two (timber boards over a wood frame: a cabin, a bridge), a beam across every third
+//             block over the walls' ribs (heavy, iron-strapped timber under the boards); lamps set in them a trough (lit
+//             or dark), its channel running on between
 //   windows   a frame round a run of them, a mullion every second block, a hairline of light
 // The strips' two colours are the room's own, by what's in it (its purpose: the helm makes a bridge...). Every face's
 // corners are shaded by how near they are to where it meets another (the creases). No GL: the builder only makes quads
@@ -33,7 +36,7 @@ enum SkinTag : int { TAG_NONE = 0, TAG_BRIDGE, TAG_CABIN, TAG_ENGINE, TAG_CARGO,
 // the ship pictures the skin is painted with (32 x 32 tiles: tools/port/ship_skin_paint.py, and the kit's own)
 enum SkinPic : int { SP_SKIRT, SP_LOWER_L, SP_LOWER_M, SP_LOWER_R, SP_UPPER_L, SP_UPPER_M, SP_UPPER_R, SP_WOOD_L, SP_WOOD_M, SP_WOOD_R,
                      SP_CEIL_LA, SP_CEIL_MA, SP_CEIL_RA, SP_CEIL_LB, SP_CEIL_MB, SP_CEIL_RB, SP_PLATE_TL, SP_PLATE_TR, SP_PLATE_BL, SP_PLATE_BR,
-                     SP_RIB, SP_TWILL, SP_DARK, SP_LIGHT, SP_HAZARD, SP_TIMBER, SP_COUNT };
+                     SP_RIB, SP_TWILL, SP_DARK, SP_LIGHT, SP_HAZARD, SP_TIMBER, SP_BEAM, SP_POST, SP_WLOW_L, SP_WLOW_M, SP_WLOW_R, SP_COUNT };
 const char* skinPicTile(int pic);   // its tile's name
 constexpr u32 skinRGB(int r, int g, int b) { return (u32)r | (u32)g << 8 | (u32)b << 16; }
 

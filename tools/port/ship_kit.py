@@ -199,21 +199,34 @@ RESTYLE = {
 # in pools, azure screens and strips, green text screens dimmer still; the trough's warm white only down corridors and
 # holds. key -> (level, colour)
 AMBER, AZURE, GREEN, WARM, RED = [1.0, 0.706, 0.361], [0.561, 0.839, 1.0], [0.42, 1.0, 0.54], [1.0, 0.886, 0.722], [1.0, 0.23, 0.19]
-LIGHTS = {'sk_wall_lamp': (10, AMBER), 'sk_ceiling_light': (8, WARM), 'sk_lit_amber': (8, AMBER), 'sk_lit_azure': (8, AZURE),
+LANTERN = [1.0, 0.42, 0.1]   # (a lantern's flame: deeper than the trim's amber, the warm pools against the screens' cool)
+LIGHTS = {'sk_wall_lamp': (14, LANTERN), 'sk_hanging_lamp': (13, LANTERN), 'sk_ceiling_light': (9, WARM), 'sk_lit_amber': (8, AMBER), 'sk_lit_azure': (8, AZURE),
           'sk_ceiling_amber': (8, AMBER), 'sk_ceiling_azure': (8, AZURE), 'sk_runner_amber': (5, AMBER), 'sk_runner_azure': (5, AZURE),
-          'sk_helm_console': (4, AZURE), 'sk_desk_monitor': (4, AZURE), 'sk_holo_panel': (4, AZURE), 'sk_star_table': (5, AZURE),
+          'sk_helm_console': (8, AZURE), 'sk_desk_monitor': (5, AZURE), 'sk_holo_panel': (8, AZURE), 'sk_star_table': (6, AZURE),
           'sk_server_wall': (3, AZURE), 'sk_cryo_pod': (4, AZURE), 'teleporter_pad': (6, AZURE), 'sk_drive_nozzle': (10, AZURE),
-          'sk_wall_terminal': (3, GREEN), 'sk_status_screen': (3, GREEN), 'sk_console_wall': (3, GREEN), 'ship_computer': (2, GREEN),
-          'sk_power_board': (4, AMBER), 'sk_emergency_beacon': (8, RED), 'sk_beacon_red': (8, RED)}
+          'sk_wall_terminal': (5, GREEN), 'sk_status_screen': (5, GREEN), 'sk_console_wall': (3, GREEN), 'ship_computer': (3, GREEN),
+          'computer_monitor': (4, GREEN), 'sk_power_board': (4, AMBER), 'sk_emergency_beacon': (8, RED), 'sk_beacon_red': (8, RED)}
 # lamps the rooms' skin dresses as a trough in the ceiling where they're set into frame blocks (render/skin_mesh.h): the
-# trough light, and a ship's lamps while they're dark
-SKIN_LAMPS = ('sk_ceiling_light', 'redstone_lamp')
+# trough light, its dark segment (a ship's lamps while they're dark: sim/ship.cpp), and the old dark lamp an older ship has
+SKIN_LAMPS = ('sk_ceiling_light', 'sk_ceiling_light_off', 'redstone_lamp')
 
 # the fittings drawn as low-poly props (src/assets/prop_lowpoly.cpp), by their prop's name
 PROPS = {'sk_canopy_bay': 'canopy_bay', 'sk_wall_lamp': 'wall_lantern', 'sk_tool_rack': 'tool_rack', 'sk_wood_crate': 'wood_crate',
          'sk_container_teal': 'container_teal', 'sk_container_red': 'container_red', 'sk_container_ochre': 'container_ochre',
          'sk_captain_seat': 'captain_seat', 'sk_crew_seat': 'crew_seat', 'sk_helm_console': 'helm_console', 'sk_cargo_crate': 'cargo_crate',
-         'sk_bunk': 'bunk_foot', 'sk_bunk_top': 'bunk_top_foot', 'sk_kit_locker': 'kit_locker'}
+         'sk_bunk': 'bunk_foot', 'sk_bunk_top': 'bunk_top_foot', 'sk_kit_locker': 'kit_locker',
+         # the computers and screens (no cube blocks aboard: src/assets/prop_computers.cpp), the beacons, the lantern, the clutter
+         'ship_computer': 'ship_computer', 'computer_monitor': 'crt_monitor', 'computer_keyboard': 'keyboard_stand',
+         'sk_status_screen': 'status_kiosk', 'sk_wall_terminal': 'wall_terminal', 'sk_emergency_beacon': 'emergency_beacon',
+         'sk_emergency_beacon_off': 'emergency_beacon_off', 'sk_hanging_lamp': 'hanging_lantern', 'sk_clutter_mugs': 'mugs',
+         'sk_clutter_datapad': 'datapad', 'sk_clutter_tools': 'toolbox', 'sk_clutter_cables': 'cable_coil', 'ship_fault': 'burnt_panel'}
+# the ship computer's blocks (tools/port/space_computer.py makes them, cubes) drawn as props: their model's boxes for collision
+PROP_BLOCKS = {'ship_computer': 'sk_ship_computer', 'computer_monitor': 'sk_crt_monitor', 'computer_keyboard': 'sk_keyboard_stand'}
+# a repair's burnt panel (tools/port/space_ship.py makes it, a cube) drawn as a prop that fills its cell: opaque and solid
+# as before (it can stand in a hull's wall: it keeps the light and the air), a full block's box, solid to the rooms' skin
+SOLID_PROPS = {'ship_fault': 'sk_full_cell'}
+# clutter that rests on what's under it (render/prop_layer.cpp: drawn down onto the crate or counter's own top)
+RESTS = ('sk_clutter_mugs', 'sk_clutter_datapad', 'sk_clutter_tools', 'sk_clutter_cables')
 
 def restyled():   # block -> its new pictures, for tools/port/space_faces.py
     return dict(RESTYLE)
@@ -289,7 +302,7 @@ def pieces():
     add('sk_frame_glass', 'Framed Window', 'sk_framed_glass', 'glass', dict(GL, skin='window', lightAtt=6), (['FIF', 'I I', 'FIF'], {'F': 'sk_framed_glass', 'I': 'iron_ingot'}), glow=True, n=4, base='hull_glass')
     # the faceted canopy bay (src/gen/canopy_bay.h): its glass cells, solid and sealed but drawn as nothing (the glass is the
     # bay's model), and the bay itself, anchored under its centre pane's sill (drawn as src/assets/prop_hull.cpp's model)
-    add('sk_canopy', 'Canopy Glass Cell', 'sk_framed_glass', 'glass', dict(GL, render=0, opaque=False, skin='canopy', lightAtt=9), (['GG', 'GG'], {'G': 'sk_framed_glass'}), glow=True, n=4, base='hull_glass')
+    add('sk_canopy', 'Canopy Glass Cell', 'sk_framed_glass', 'glass', dict(GL, render=0, opaque=False, skin='canopy', lightAtt=12), (['GG', 'GG'], {'G': 'sk_framed_glass'}), glow=True, n=4, base='hull_glass')
     add('sk_canopy_bay', 'Canopy Bay', 'sk_metal_dark', 'glass', dict({"render": 6, "opaque": False, "lightAtt": 0}, sound='glass', hardness=5, hull=True, facingModel=True), (['FFF', 'FIF'], {'F': 'sk_framed_glass', 'I': 'iron_ingot'}), n=1, base='hull_glass', model='sk_canopy_bay')
     add('sk_porthole', 'Porthole', 'sk_porthole', 'glass', GL, (['PPP', 'PGP', 'PPP'], {'P': Pn, 'G': 'hull_glass'}), glow=True, n=8, base='hull_glass')
     for kind, nm, rec in (('bulkhead', 'Bulkhead Door', (['PP', 'PP', 'PP'], {'P': Pn})),
@@ -301,6 +314,7 @@ def pieces():
     MODEL = {'render': 6, 'opaque': False, 'facingModel': True, 'lightAtt': 0}
     add('sk_wall_lamp', 'Caged Wall Lamp', 'sk_lamp_glow', 'light', dict(MODEL, light=12), (['IBI', 'IGI'], {'I': 'iron_ingot', 'B': 'iron_bars', 'G': 'glowstone'}), glow=True, n=2, model='sk_wall_lamp')
     add('sk_emergency_beacon', 'Emergency Beacon', 'sk_beacon_red', 'light', dict(MODEL, light=8), (['R', 'G', 'I'], {'R': 'red_dye', 'G': 'glowstone_dust', 'I': 'iron_ingot'}), glow=True, n=2, model='sk_emergency_beacon')
+    add('sk_hanging_lamp', 'Hanging Lantern', 'sk_lamp_glow', 'light', dict(MODEL, light=13, solid=False), (['C', 'L'], {'C': 'chain', 'L': 'sk_wall_lamp'}), glow=True, n=1, model='sk_hanging_lamp')
     add('sk_nav_light_red', 'Red Nav Light', 'sk_nav_red', 'light', dict(MODEL, light=6), (['RGR'], {'R': 'red_dye', 'G': 'glowstone_dust'}), glow=True, n=2, model='sk_nav_light_red')
     add('sk_nav_light_green', 'Green Nav Light', 'sk_nav_green', 'light', dict(MODEL, light=6), (['RGR'], {'R': 'lime_dye', 'G': 'glowstone_dust'}), glow=True, n=2, model='sk_nav_light_green')
     add('sk_rib', 'Hull Rib', 'sk_metal_dark', 'wall', dict(MODEL), (['P', 'P', 'P'], {'P': Pn}), n=3, model='sk_rib')
@@ -330,11 +344,17 @@ def pieces():
     add('sk_helm_console', 'Helm Console', 'sk_screen_nav', 'console', dict(SCR, light=5), (['GGG', 'KLK', 'PPP'], {'G': 'glass_pane', 'K': 'circuit_board', 'L': 'logic_core', 'P': Pn}), glow=True, n=1, model='sk_helm_console', anim='sk_screen_nav')
     add('sk_desk_monitor', 'Desk Monitor', 'sk_screen_text', 'console', dict(SCR, light=4), (['PGP', 'PKP', ' I '], {'P': Pn, 'G': 'glass_pane', 'K': 'circuit_board', 'I': 'iron_ingot'}), glow=True, n=1, model='sk_desk_monitor', anim='sk_screen_text')
     add('sk_desk_keyboard', 'Desk Keyboard', 'sk_keys', 'console', dict(SCR, hardness=1), (['BBB', 'PPP'], {'B': 'stone_button', 'P': Pn}), n=1, model='sk_desk_keyboard')
-    add('sk_wall_terminal', 'Wall Terminal', {'side': 'sk_hull_panel', 'top': 'sk_hull_panel', 'front': 'sk_terminal_front'}, 'console', {'light': 4}, (['PGP', 'PKP', 'PPP'], {'P': Pn, 'G': 'glass_pane', 'K': 'circuit_board'}), glow=True, n=2, anim='sk_terminal_front')
-    add('sk_status_screen', 'Status Screen', {'side': 'sk_hull_panel', 'top': 'sk_hull_panel', 'front': 'sk_status_front'}, 'console', {'light': 4, 'shipScreen': 'status'}, (['PGP', 'PRP'], {'P': Pn, 'G': 'glass_pane', 'R': 'redstone'}), glow=True, n=2)
+    add('sk_wall_terminal', 'Wall Terminal', {'side': 'sk_hull_panel', 'top': 'sk_hull_panel', 'front': 'sk_terminal_front'}, 'console', dict(SCR, light=4, shipScreen='log'), (['PGP', 'PKP', 'PPP'], {'P': Pn, 'G': 'glass_pane', 'K': 'circuit_board'}), glow=True, n=2, anim='sk_terminal_front', model='sk_wall_terminal')
+    add('sk_status_screen', 'Status Screen', {'side': 'sk_hull_panel', 'top': 'sk_hull_panel', 'front': 'sk_status_front'}, 'console', dict(SCR, light=4, shipScreen='status'), (['PGP', 'PRP'], {'P': Pn, 'G': 'glass_pane', 'R': 'redstone'}), glow=True, n=2, model='sk_status_kiosk')
     add('sk_power_board', 'Power Board', {'side': 'sk_hull_panel', 'top': 'sk_hull_panel', 'front': 'sk_power_front'}, 'console', {'light': 4, 'shipScreen': 'power'}, (['PGP', 'PWP'], {'P': Pn, 'G': 'glass_pane', 'W': 'copper_wire'}), glow=True, n=2)
     add('sk_holo_panel', 'Holo Panel', 'sk_trim_azure', 'console', dict(SCR, light=4, holo='panel'), (['DGD', 'PKP'], {'D': 'light_blue_dye', 'G': 'glass_pane', 'K': 'circuit_board', 'P': Pn}), n=2, model='sk_holo_panel')
     add('sk_star_table', 'Star Table', 'sk_trim_azure', 'console', dict(SCR, light=5, holo='globe'), (['DGD', 'KCK', 'PPP'], {'D': 'light_blue_dye', 'G': 'glass_pane', 'K': 'circuit_board', 'C': 'star_chart', 'P': Pn}), n=1, model='sk_star_table')
+    # the clutter of a lived-in ship, set on crates and counters (each rests on what's under it)
+    CLUT = dict(MODEL, solid=False, sound='metal', hardness=0.5)
+    add('sk_clutter_mugs', 'Mugs', 'sk_container_teal', 'living', dict(CLUT), (['C C'], {'C': 'clay_ball'}), n=1, model='sk_clutter')
+    add('sk_clutter_datapad', 'Datapad', 'sk_skin_dark', 'living', dict(CLUT), (['G', 'K'], {'G': 'glass_pane', 'K': 'circuit_board'}), n=1, model='sk_clutter')
+    add('sk_clutter_tools', 'Toolbox', 'sk_container_red', 'storage', dict(CLUT), (['I I', 'III'], {'I': 'iron_nugget'}), n=1, model='sk_clutter')
+    add('sk_clutter_cables', 'Cable Coil', 'sk_skin_twill', 'storage', dict(CLUT), (['WWW', 'W W', 'WWW'], {'W': 'copper_wire'}), n=1, model='sk_clutter')
     # Task 6: the exterior
     EXT = dict(MODEL, sound='metal', hardness=4, hull=True)
     add('sk_drive_nozzle', 'Drive Nozzle', 'sk_engine_glow', 'exterior', dict(EXT, light=10), (['PIP', 'I I', 'PIP'], {'P': Pn, 'I': 'iron_ingot'}), glow=True, n=1, model='sk_drive_nozzle')
@@ -358,7 +378,7 @@ def uppers():   # block -> its upper half's picture (doors), for tools/port/spac
     return {p['key']: p['upper'] for p in pieces() if p['upper']}
 
 def blocks():   # every kit block, for tools/port/space_faces.py
-    return [p['key'] for p in pieces()] + ['sk_bunk_top']
+    return [p['key'] for p in pieces()] + ['sk_bunk_top', 'sk_ceiling_light_off', 'sk_emergency_beacon_off']
 
 _cache = {}
 def _painted():
@@ -414,6 +434,20 @@ def main(d):
     # the bunk bed's upper berth: placed and broken with the bunk (sim/build.cpp), no item of its own, the bunk its drop
     block('sk_bunk_top', 'white_bed', dict(METAL, name='Bunk Bed', tex='sk_mattress', drop='sk_bunk', sound='metal', hardness=2, bunkBase='sk_bunk', lowpolyHead='bunk_top_head'))
     items.pop('sk_bunk_top', None)
+    # the dark segment of a trough and the beacon out: a ship's lamps and emergency lights while they're off (sim/ship.cpp),
+    # no items of their own (each drops the lit one)
+    block('sk_ceiling_light_off', 'sk_ceiling_light', dict(METAL, name='Ceiling Light Panel', tex='sk_ceiling_light', drop='sk_ceiling_light', light=0, skinLamp=True))
+    block('sk_emergency_beacon_off', 'sk_emergency_beacon', dict(METAL, render=6, opaque=False, facingModel=True, lightAtt=0, name='Emergency Beacon', tex='sk_beacon_red', drop='sk_emergency_beacon', light=0, shape='sk_emergency_beacon'))
+    for k in ('sk_ceiling_light_off', 'sk_emergency_beacon_off'):
+        items.pop(k, None); bkeys[k].pop('lightColor', None)
+    # the ship computer's blocks drawn as props, not cubes (their own patch makes them; this runs after it)
+    for key, shape in PROP_BLOCKS.items():
+        if key in bkeys:
+            bkeys[key].update(dict(render=6, opaque=False, facingModel=True, lightAtt=0, shape=shape)); bkeys[key].pop('shapeKind', None)
+    for key, shape in SOLID_PROPS.items():
+        if key in bkeys: bkeys[key].update(dict(render=6, opaque=True, facingModel=True, shape=shape, skinSolid=True))
+    for key in RESTS:
+        if key in bkeys: bkeys[key]['restsOn'] = True
     for k in ('sk_bunk', 'sk_bunk_top'):
         for x in ('itemIcon', 'color', 'hull'): bkeys[k].pop(x, None)
     for key, prop in PROPS.items():

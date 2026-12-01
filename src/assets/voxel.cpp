@@ -121,6 +121,7 @@ void VoxelMeshGL::upload(const VoxelMeshData& d) {
       {0, 3, GL_UNSIGNED_SHORT, GL_FALSE, false, 0},
       {1, 1, GL_UNSIGNED_BYTE, GL_FALSE, true, 6},
       {2, 4, GL_UNSIGNED_BYTE, GL_TRUE, false, 8},
+      {3, 1, GL_UNSIGNED_BYTE, GL_FALSE, true, 7},   // (pad: a vertex's own light, read when uVertLight is set)
     });
   }
   mesh->uploadQuads(d.verts.data(), d.verts.size() * sizeof(VoxelVertex), d.quads());
@@ -213,6 +214,7 @@ void VoxelRenderer::draw(const VoxelMeshGL& m, const mat4& model, VoxelLight lig
   if (sh != cur) { sh->use(); cur = sh; }
   sh->set("uModel", model);
   sh->set("uLight", vec2(light.sky, light.block));
+  sh->set("uVertLight", vertexLight);
   sh->set("uTint", tint);
   sh->set("uGlint", vec2(glint, (float)std::fmod(time, 1000.0)));
   sh->set("uGlintScale", m.glintScale);
