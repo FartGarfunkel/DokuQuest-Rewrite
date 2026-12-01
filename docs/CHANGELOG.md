@@ -5,7 +5,7 @@ Release notes for the C++ versions of DokuQuest, newest first. The release workf
 GitHub release notes. Keep it in step with `assets/news/news.dqn` (the launcher's news). Patch notes never
 mention Herobrine and every entry ends with "Removed Herobrine."
 
-## Unreleased (draft for the owner: not released until it has been played)
+## 1.0.0-alpha.42 (December 2026)
 
 **Skills, talents, gear and magic, re-paced:**
 - Your skill tree no longer fills in the first half hour. A talent point now comes at every tenth level of each skill, and for your deeds. A new character starts with none.

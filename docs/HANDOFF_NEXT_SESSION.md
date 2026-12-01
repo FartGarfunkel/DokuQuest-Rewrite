@@ -6,7 +6,8 @@ clearly separate.** Read CLAUDE.md first, then this file, then `docs/HANDOFF_SMO
 
 ## Where things are
 - **Worktree:** `/home/matt/Documents/DokuQuest-Rewrite-main/.claude/worktrees/smooth-world`, branch `smooth-world`.
-  Everything below "merged" is on it. Nothing is pushed: **never push or release until the owner has played it.**
+  Everything below "merged" is on it. Released as 1.0.0-alpha.42 "Smooth Land" (2026-12-01, the owner asked) and pushed
+  to the default branch `rewrite-2026-11-15` and `android`. From here: **never push or release until the owner has played it.**
 - **Owner's test build:** `~/Documents/DokuQuest-Smooth/test-build` (`./play.sh`; `./play.sh launcher`). Refresh it with
   `tools/dev/refresh_testbuild.sh` from the worktree after a build (keeps `user/`, his copy of worlds/settings).
   Picture sheets for him go in `~/Documents/DokuQuest-Smooth/` (several are there: animals-*, armour-, dragons-,

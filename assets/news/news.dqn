@@ -1,6 +1,239 @@
 # DokuQuest patch notes for the C++ versions, newest first (shown in the launcher's news panel).
 # Format: "## Title | Date" starts an entry; "- " bullet; other lines are paragraphs; **bold** *italic* `code`.
 # Keep docs/CHANGELOG.md in step: the release workflow publishes its section as the GitHub release notes.
+## Alpha 1.0.0.42: Smooth Land | December 2026
+**Skills, talents, gear and magic, re-paced:**
+- Your skill tree no longer fills in the first half hour. A talent point now comes at every tenth level of each skill, and for your deeds. A new character starts with none.
+- The four trees are longer: forty nodes each. Every arm has a side branch that teaches a technique, and a road on past its capstone. A second capstone opens once 20 of a tree are learnt, the third at 32, and another tree may be begun after 24.
+- Skills level a little slower at the start and much faster near the top, so levels 60, 90 and 99 can be reached in a long game.
+- Every skill has two new perks, at 15 and 45. Meditation: crouch and stand still and your mana comes back twice as fast. Sure Step: short falls don't hurt. Follow Through: a kill gives a breath of stamina back. And 25 more.
+- Tools, weapons, armour and staffs follow one rule. Iron asks level 10 of its skill, steel and diamond 25, mithril 40, adamantite 55: Mining for a pickaxe, Melee for a weapon, Defence for armour, Magic for a staff. Below that the piece still works, a little clumsily. Well past it, a little better. The tooltip says what a piece asks.
+- Armour has weight. Heavy armour makes spells cost more mana and slows your mana and stamina coming back. Robes and leather weigh nothing, mithril half. Defence makes armour sit lighter.
+- A school of magic you cast a lot in costs less mana, up to a quarter less.
+- Older saves keep their skill levels and everything learnt on the tree.
+- Multiplayer: everyone needs this version to play together.
+- Fixed a rare crash when a melee blow killed a creature.
+**Smooth land:**
+- New worlds have Smooth land unless you choose otherwise. On the create-world screen, open World Settings to set Terrain back to blocks. It is chosen when the world is made and kept for good.
+- In a Smooth world the ground of every band rolls in slopes instead of steps: the Overworld, the Skylands, the Nether and the End. It is drawn with your resource pack's own pictures.
+- Villages, dungeons, cities and anything you build stay as blocks.
+- You walk up gentle slopes, and a slope too steep to climb stops you.
+- Dirt, stone, and the rest of the land you dig can be put back as land or as a cube. While holding ground, the placing-mode key switches between the two. Your hand shows a lump or a cube.
+- Far away, the land is smooth too.
+- You no longer fall through the land when landing from a height.
+- Natural ground no longer leaves stray cubes standing in the open (mossy cobblestone, packed mud and the like are land now).
+- A village's ground is part of the land: its levelled grass, paths and farm plots follow the slopes, and its streets slope instead of climbing in steps.
+- Plants, leaf litter, snow, loose stones, bamboo and the like sit on the land's surface, and tall plants stay whole.
+- Foam runs along the waterline instead of whitening the shallows.
+- You no longer get held on steep slopes, hung up in the land when dropping down, or stuck on ladders down into dungeons
+  and mines. Sneaking works on the land. In third person your feet stand on the ground instead of sinking to the waist.
+- Water meets the land as a shore: no water hanging in the air at its edge, no film over village channels, cattails
+  keep the lake's flat surface round them.
+- Digging and building go where you aim on a slope, not on the block beside it.
+- Torches, lanterns and candles go exactly where you aim on the land, on cave walls and steep banks too.
+- A village's streets and the roads between villages are worn ground (dirt paths and gravel; sand in the desert)
+  instead of paving laid over the land. Towns and cities keep their paved streets.
+- Spiders climb the land's walls and run across cave ceilings. Every creature walks on the ground as it is drawn.
+- The Nether's ash and thin snow cover the land as one surface instead of floating plates. Crystals grow flush on
+  the faces of blocks.
+- No more gap or lid in the land where the Overworld meets the Underworld below it.
+- A torch or lantern in your hand lights the land around you as well as blocks.
+- Pumpkins grow beside their stems instead of floating on top of them. Trees no longer grow into each other. Hollow logs
+  and sculk lie on the ground.
+- A tree you chop falls looking as it stood, not as cubes.
+- A cactus is a ribbed column with a rounded top. Pumpkins are squat ribbed gourds with a stem; melons are round
+  and striped.
+- Things you toss on the ground stay there instead of vanishing after a while. What you mine is still picked up.
+- In the End, the beams and sparks that heal the dragon from its crystals are brighter and easier to follow.
+- Less memory used, and no long stalls, when plants are drawn all the way to the edge of the view. Video options →
+  Terrain Memory sets how much the land may use.
+- The Master volume now turns the music down too.
+- Deep in the caves the far end of a tunnel fades into darkness instead of the day's sky-coloured haze.
+- Townsfolk walk up the slopes of Smooth land instead of hopping up them.
+- On Smooth land running water makes for the way down: it runs toward the nearest drop as a stream down a slope
+  instead of fanning out in wide steps over it.
+**Characters:**
+- A new low-poly look for players, villagers and ghouls: a shaped body in big clean planes, painted from your
+  skin pixel for pixel, with boots, hands that have fingers and a thumb, and hats, hair and beards sculpted in 3D. Options → Character Look switches back to the voxel look.
+- A skin whose face is drawn low, under a fringe close to its colour, keeps its face clear instead of growing a beard
+  and hair over it. A slim skin keeps its slim arms even when it was saved with Classic chosen.
+- Your hands hold a book open by its sides, the thumbs on the pages and the fingers behind it.
+- Skeletons, strays, wither skeletons and all their looks are built on the same body as players, as bones: a skull, a
+  spine, an open rib cage, a pelvis, thin bones with knobbly joints and bony hands, in their own colours. They walk, aim
+  and hold weapons as players do, and keep their helmets, hoods and gear. The fallen adventurers lying in the world are
+  the same bones.
+- Pigs, cows, chickens and sheep are shaped like animals instead of boxes: rounded bodies, tapered legs, snouts, horns,
+  udders, beaks, combs and a puffy wool coat that comes off when sheared. Their colours, markings, babies and dyed wool
+  are as before.
+- Every other four-legged animal is shaped too: horses, donkeys, llamas, camels, goats, deer, moose, wolves, foxes, cats,
+  big cats, bears, boars, rabbits and the rest, with their saddles, chests, horse armour, manes, tusks and antlers. Babies
+  have bigger heads and shorter legs. The cow has only its two small horns.
+- Birds, fish, squid and jellyfish, snakes, bees, dragonflies, fireflies, bats and moths, the turtle, the frog, spiders,
+  scorpions, lobsters and the aerwhale are shaped too: beaks, wings and tails, fins, soft bells and trailing tentacles,
+  tapering snakes, jointed legs. Spiders still climb walls and ceilings.
+- Dragons and drakes of every element are shaped: long tapering necks and tails, horned heads with jaws, membrane wings
+  on finger bones, spines and frills of their element, glowing eyes and embers kept.
+- The bison, brown bear, crocodile, elephant, gazelle, kangaroo, moose, raccoon, snow leopard and tiger, the crow,
+  toucan, hummingbird, roadrunner, bald eagle and seagull, the orca, the lobster and both snakes are shaped in the same
+  style. Legs bend at the knee and hock. The lion has a full mane, a horse a full mane and tail, the axolotl feathery gills.
+- Small animals carry their moss, barnacles, crystals, ferns, cobwebs and lily pads as part of their shape. Insect wings
+  are see-through. Babies have their own proportions. The seagull, roadrunner and bald eagle have their own colours
+  instead of coming out black.
+- Dragons stand on bent hind legs, fold their wings against their sides at rest and keep their jaws shut until they
+  bite. Hatchlings are small and big-headed.
+- Worn armour is fitted to the shaped body in every material, with dyes and trims, and to the bones on skeletons.
+  Skeletons fall in their bones when they die, still wearing their armour. Strays wear their rags close, with the hood up.
+- Cloth hoods keep their own colour instead of turning mauve. On a skeleton a chestplate fits the rib cage, with caps
+  over the shoulders. Armour with crowns, horns, wings, crests or capes keeps them in the shaped look. A body that falls
+  limp stays the size it was alive.
+- Tools and weapons are shaped in the same style, painted from their pictures. Mixed tools keep each of their
+  materials, their gems and their glow, and a flail's chain swings.
+- Armour you hold or drop is a hollow shell like the armour you wear, with its dye and trim. Shields are wooden planks
+  with an iron rim, a boss and straps; horse and wolf armour are plates. Icons follow the look you choose.
+- How to Play has a new Players & skins section: how skins work, and how to paint eyes, hair, hats and beards so the
+  body reads them right.
+- Characters blink with their own eyes, wherever a skin draws them: big eyes, eyes drawn low, eyes on the outer layer.
+  The lid comes down in the skin's colour, halfway, then shut.
+**Workshops:**
+- The smoker and blast furnace have no doors in the way of what's inside.
+- Furnaces cook on a grid: lay each piece of ore in a spot of its own on the shelf and watch it glow as it heats,
+  then turn into its ingot right where it lay, waiting for you to take it. The smoker's rack does the same with food,
+  browning it. The blast furnace's ore melts on its crucible and runs into the mould as ingots. Fuel stacks below and
+  burns for the whole grid. Hold the button to fill every free spot. Hoppers and the furnace screen work as before.
+- Chests are wooden chests of their own, bound in iron, with a raised lid on hinges, a lock plate and little feet, in
+  each chest's own wood or paint. Two chests side by side stay two chests for now; a large chest you already have
+  opens as its two halves, nothing lost.
+- Barrels are round: bellied staves in three iron hoops, in each barrel's own wood. The top board swings up on its
+  hinge at its own back edge when you open one, and its three buttons sit on it where they fit.
+- A chest or barrel on a half slab: its buttons and lid work where you see them.
+- The furnace is a round beehive kiln with its fire hatch and cooking shelf, the blast furnace a round brick kiln under
+  its chimney, the smoker's firebox round too.
+- New looks for the anvil (forged, with a horn), the grindstone (a timber frame, a round stone wheel and a crank), the
+  jukebox (a framed cabinet with a dark platter), the enchanting table (an obsidian pedestal, diamond corners, a lapis
+  basin), the smithing table (a heavy bench, an anvil plate, tongs), the cartography table (a drafting slope, an ink
+  pot) and the brewing stand (a still: a glass flask over a burner, a copper condenser, the recipe book open in front).
+- The smoker is a little smokehouse: a stone firebox under a wooden smoke chamber with an iron rack and a pitched roof.
+- The furnace is a domed stone kiln a block and a half tall, and the blast furnace an eight-sided brick tower two blocks
+  tall on a stone base. Each has a fuel hatch low in front and over it a chamber open wide in front with six ingot
+  moulds. Put ore in a mould: it glows, slumps and melts down into a pool that sets as the ingot, still glowing as it
+  cools. Take the ingot from its mould. You load the blast furnace from the front now, not down its chimney.
+- The blast furnace is the fast one: it melts as quickly as the furnace used to, and the furnace takes twice as long.
+- The crafting table is a plain wooden desk with its picture on top, nothing draped over it to bury what you lay on it.
+- The campfire is three logs and three sticks leaned together into a little teepee inside its ring of stones, with a
+  cook rack over it: food hangs on the spit, turning as it roasts.
+- Fire is real flames instead of flat pictures: tongues of flame rise from what burns, waver and cool from yellow
+  through orange to red as they go, with embers drifting up and a glow at the heart. Campfires, fire, braziers, lit
+  furnaces, torches up close, flaming arrows, and creatures and players on fire all burn this way. Soul fire burns blue.
+- New: the cooking grill, a stone fire pit with an iron grate. Cook on it just as on a campfire. Make it from a
+  campfire between two cobblestone, under three iron bars.
+**Things set down where you aim:**
+- Furniture, furnaces, anvils, lanterns, pots, candles, plants and the like sit where you aim them in the block, turned the way you face. A chest turns the way you face but stays in the middle of its block, so two chests still join.
+- A torch on the side of a block goes where on the face you aim, not always in its middle. Flames and smoke come from
+  wherever a torch, candle or fire sits.
+- Swords, tools, sticks and bows lean against a wall.
+- On Smooth land, things sit on the ground's surface. Small things tilt with the slope.
+- Things set down at an angle stay whole: a chest's lid opens on its body, the crafting table's squares and what lies
+  on them, a furnace's slots, a campfire's food and the outline you aim at all turn with it. You can no longer hit a
+  turned chest in the air beside its corners.
+- Enchanting happens on the table itself, with no screen and no book. Lay the item on it and it floats over the table.
+  Put lapis down beside it, and the three enchantments you can have float above it. Use one to enchant. Take the item
+  back with an empty hand. More glyphs drift in from the bookshelves around it.
+- A record on the jukebox is round and sits in the middle of the platter.
+- Stations in your bag, in your hand and dropped on the ground look like the stations themselves: the furnaces, the
+  smoker, chests, barrels, anvils, the grindstone with its wheel, the jukebox with its arm, the enchanting, smithing and
+  cartography tables, the still and the desk.
+- A grindstone or jukebox you just placed has its wheel or arm at once, and a torch its flame.
+- With Hands-on Stations off, your chests and barrels open with their own lids instead of turning into the old box.
+**Smooth land:**
+- The title screen shows a Smooth world.
+- Torches, flowers, piles and anything set down on the land can be aimed at, even where the ground rises behind them.
+- Things you drop are picked up as you reach them on a slope, even a little downhill of you.
+- Stations and the enchanting table stand on the ground on a slope instead of floating over its low side. (Ones you
+  already placed: pick them up and put them down again.)
+- Sculk sensors, shriekers and other things on the ground sit on it on a slope, not standing out over it.
+- Lava and water running over the land lie on it as a stream instead of a staircase of sheets in the air. A pool's
+  edge on a slope pours down onto the ground.
+- Jumping into a cave that narrows no longer wedges you into its roof: where it's too low for you, you stop.
+- Crouch at the land's edge and you lean out over it and stay on top, as at a block's edge. Aim down at the lip and
+  the block goes out beside it, so you can bridge across. A block put where your feet just dip in lifts you onto it.
+- Creatures killed on the land, in caves most of all, lie on it instead of falling through.
+- A torch, or anything else set on a plank floor or other block on the land, stands on it instead of sinking in.
+  Fallen adventurers lie on dungeon floors, not inside them.
+- Waystones stand whole on the land, their runes glowing in their grooves.
+- Hanging vines with nothing behind them hang free as strands instead of flat panels.
+- Vines and glow lichen lie flat on the land's walls and slopes instead of standing off them; crystals sit on the
+  rock they grow from.
+**Animals:**
+- The kangaroo looks like a kangaroo: it stands up on big haunches and long feet, with short arms, tall ears and a
+  long thick tail. Rabbits and kangaroos hop with both hind legs together.
+- Faces: rabbits, jackalopes, goats and deer have proper faces and eyes, ears sit on heads instead of floating, the
+  axolotl has its feathery gills (no stray triangles or extra eyes), and the ram's horns curl round from its head.
+- Wolf and cat leaders no longer wear eyepatches.
+- Ghouls' eyes are no longer a glowing white band.
+- Fallen adventurers' outlines fit the bodies you see, cloaks and packs included.
+**Fire, looks and play together:**
+- Fires show their flames out to 128 blocks: a burning wood across the valley flickers.
+- Switching Character Look no longer stalls the game while the item pictures are redrawn.
+- The gold leggings item has a clean hem.
+- Other players' dyed or trimmed armour shows its colours, worn or held.
+- The grappling hook's rope hangs free from where it catches, down to the ground. Jump into it, or use it with an
+  empty hand, and you hang on it and swing: move to pump the swing, hold jump to climb, sneak to slide down, use to
+  let go and fly on. Use the hook to take it back.
+- Sculk sensors' tendrils sway as they listen, and flick and glow when they hear something.
+- Your hearts turn green while you're poisoned and black while you're withered.
+- Benches, chairs and tables stop you like a block when you walk into them, instead of lifting you onto the seat and
+  over the back.
+- Animals set down against a post, wall or trough no longer turn black.
+- Azaleas and other bushes grow into round-trunked trees instead of square ones.
+- Minecarts rumble on the rails instead of playing your footsteps. Chain up to five carts and more into a train.
+  Crouch and use a chest, barrel, furnace, hopper or TNT on a plain cart to put it in; crouch and use with empty hands
+  to lift it out, contents and all.
+- Opening your book while sitting (in a cart, by the fire, in bed) shows one pair of hands, not two.
+- Worn armour no longer comes apart at the elbow and knee when the arm or leg bends.
+- Skeletons, witches and other ranged attackers have to turn and face you before they can shoot.
+- To take back a grappling hook that's caught out of reach, stand by its rope, crouch and use it: the hook drops to you.
+- Every anvil (copper, bronze, steel, mithril and adamantite too) is the new forged anvil, in its own metal.
+- The flail-mace's chain swings as you turn and walk, rests on the ground, and every holder has their own.
+- Village smithies hang weapons, tools and shields on wall racks instead of picture frames, and dress wooden armour
+  stands in whole sets. A trough's food lies inside the trough on sloped land.
+- New villages on Smooth land: streets ramp up hills with the land instead of climbing in cube steps, and stairs
+  drawn up to a table, indoors or out, become chairs and benches.
+- The smith's hammer can be made: five iron ingots and two sticks.
+**Trees that grow:**
+- New worlds grow real trees in every land, the Skylands and the End too. Each has a trunk that tapers and leans, branches, and a crown that fits its kind. Mushrooms and fungi keep their shapes.
+- The wood is round and thins toward the tips, even the thickest trunks. Shrubs grow as a short stem in a round bush. The leaves are leafy sprays. Foliage, in the video options, sets how full they are; Low draws leaf blocks, as before.
+- A sapling grows into its kind's shape.
+- A tree you fell comes down whole, with its hanging leaves.
+- Worlds you already have keep their land and their trees as they are.
+**Plants:**
+- Grass, flowers and bushes each grow to their own height and lean a little. On Smooth land they lean with the slope.
+- Loose stones look like stones instead of black lumps.
+**Places to explore (new worlds):**
+- The Labyrinth is now a true maze, two or three levels deep and about a hundred blocks across. A stone gatehouse on the surface stands over a well with a stair down. Inside are stairs between levels, pillared galleries, cisterns, fire halls, gardens and libraries. Every dead end holds something. The Minotaur waits by the hoard in a great hall in the middle of the lowest level.
+- The Nether fortress is now a keep with a throne hall, an upper floor and a roof walk. Roofed galleries lead to two-floor halls and a wart garden. Open bridges on arched piers lead to towers you can climb, crossings and lookouts.
+- Mineshafts have a second, older level below the first, reached by a winding stair. Some corridors have caved in and can be scrambled over. Dead ends show ore in the rock where the miners stopped.
+- Dungeons are entered by a stair down the shrine's well instead of a ladder. Bigger rooms are joined by stairs. Passages have pillars, lights and rubble.
+- Chests deeper in these places hold more.
+- Worlds you already have keep their places as they are.
+**Townsfolk at home:**
+- Villagers sit down to meals. Breakfast and supper are at home, at their own table, a chair each, facing it. Some who work near the hall go there for lunch.
+- They hold their food and take bites, a bowl with it on the table in front of them, and the family talk across the table. Outdoor trades eat when they're in, shopkeepers once they've shut up shop.
+- What's on the table comes out of the village's stores. When the stores are bare they still sit down, with nothing in front of them, and grumble about it.
+- Every lived-in house now has a table to eat at, with chairs drawn up to it, never where it would block the way in. A one-room cottage gets a little table where its plant pot or nightstand stood.
+- Getting up, they step back off the chair instead of standing up on top of it.
+- Sit in a villager's chair and they'll find another seat, and may say so. You can't sit in a chair someone is already in.
+- Villagers no longer sit a block too high in some chairs.
+- A house whose only bed is a futon in the floor no longer gets a second bed on top of it.
+- Villagers follow the weather and the week. In a thunderstorm everyone heads home. On a wet working day the farmer, shepherd, fisher and the other outdoor trades work at the kitchen table instead (spinning wool, mending), and the others go home once their work is done. The children ask to go out.
+- On a fair evening some sit out on the benches: the librarian, elder, cleric or cartographer with a book, a builder whittling, anyone for a chat. On the rest day the square fills after the service.
+- Their days are written as data, so they're easy to change and add to.
+**Fixes:**
+- Low-poly armour no longer has blocky pieces over it. The box pauldrons, bracers, cuffs, knee plates and second helms are gone, so nothing stands stiff round a bending arm. Helmets keep their crests, horns and plumes.
+- You can walk down a mine's stairs. You were caught on the roof beam and pulled up onto the roof, or stuck on the third step. New mines only: ones already made in your world keep their land.
+**Creatures:**
+- Every creature now has a low-poly body in the low-poly look: the fuselings of every land, the slimes, ghast, shulker, end crystal, wisps, wraiths, the wither and every stage of the wither storm, the golems and every two-legged creature. Their glowing parts still glow.
+- Fixed a crash when changing the character look with remains lying in view.
+- Removed Herobrine.
 ## Alpha 1.0.0.41 | November 2026
 **The trommel is one piece:**
 - The trommel is one shell. The hopper is a hole in the top, and the firebox is an opening in the front, with the drum behind it.
