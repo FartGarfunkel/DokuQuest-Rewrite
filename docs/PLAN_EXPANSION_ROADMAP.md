@@ -48,7 +48,7 @@ them closely and make our own code, models, pictures and sounds to match: the ga
 | # | Stage | Status |
 |---|---|---|
 | 0 | Research every reference, written up in docs/research/ (no names) | ship kit done (SHIP_KIT_NOTES.md); the open-space reference done (OPEN_SPACE_NOTES.md: sky, flight, loop, planets, portable saves, creator); the creator, clothing layers and portable characters done (CHARACTER_CREATOR_NOTES.md); next: bosses and alien life |
-| 1 | The ship block kit (painted panels, lit strips, floors, cockpit glass, modelled furniture and consoles), the five starter ships rebuilt with it | next to build |
+| 1 | The ship block kit (painted panels, lit strips, floors, cockpit glass, modelled furniture and consoles), the five starter ships rebuilt with it | building (plan docs/superpowers/plans/2026-12-01-ship-block-kit.md, ledger .superpowers/sdd/2026-12-01-ship-block-kit/progress.md): tasks 1–2 done (31 pieces: walls, strips, decks, strutted glass, doors, lights; commit 7b7db999); next task 3, seats and the captain's seat as the helm |
 | 2 | Suits remodelled; immersive jetpack and space flight | gloves done |
 | 3 | Modular ships: the cell grid, modules, the Ship Assembly Console, the captain's seat as the helm | design agreed |
 | 4 | Space that is full: visible planets and moons, nebulae, ringed giants, asteroid fields, coloured skies | |
@@ -68,3 +68,7 @@ them closely and make our own code, models, pictures and sounds to match: the ga
 - docs/research/CHARACTER_CREATOR_NOTES.md: every reference's creator and clothing layers, crafting clothes, portable characters; our proposal (Look v2, 8 tabs, ~450 choices, 10 clothing slots + 4 look-only slots, tiers 0–5 of cloth with the Tailor's Table, Dye Vat, Spinning Wheel, Tanning Rack, the Traveller file) and 20 steps.
 - docs/research/SPACE_IDEAS_2.md, GAP_REPORT.md: the first round's design and gap list.
 - docs/HANDOFF_NEXT_SESSION.md: the state of the code.
+- Building the kit: only run tools/port/ship_kit.py and space_faces.py on data/ (the whole data_patches.py chain rewrites
+  many unrelated generated files). On 2026-12-01 a full run left such changes uncommitted in the smooth-world worktree
+  (10 data files, ~1,340 textures, spawn-egg and mob pictures): they are not part of any commit; the owner decides
+  whether to keep or discard them.
