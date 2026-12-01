@@ -80,6 +80,12 @@ public:
   EventBus* events;
   LevelFx* fx = &nullFx;            // never null
   LevelFx nullFx;
+  // the realm whose doings are running now (tick sets it round each realm's systems and each entity; FxRealmScope round
+  // anything else that knows): a sound, puff or voice raised meanwhile happened there, and only that realm's players get it
+  // (net/server_sync.cpp, client/client_fx.cpp). -1: not known (heard by anyone near, in any realm)
+  int fxRealm = -1;
+  const Entity* fxEntity = nullptr;   // (while an entity ticks: its realm as it is at that moment, so one going through a portal is heard arriving)
+  int fxRealmNow() const { return fxEntity ? fxEntity->realm : fxRealm; }
   std::shared_ptr<WorldGen> gen;
 
   World& world(int realm = REALM_MAIN);
@@ -118,6 +124,14 @@ private:
   std::vector<std::unique_ptr<Entity>> ents;
   std::unordered_map<u32, Entity*> entityIndex;
   u32 nextEntityId = 1;
+};
+
+// Level::fxRealm set for a while (put back as it was after)
+struct FxRealmScope {
+  Level& lv; int was; const Entity* wasE;
+  FxRealmScope(Level& l, int realm) : lv(l), was(l.fxRealm), wasE(l.fxEntity) { l.fxRealm = realm; l.fxEntity = nullptr; }
+  ~FxRealmScope() { lv.fxRealm = was; lv.fxEntity = wasE; }
+  FxRealmScope(const FxRealmScope&) = delete; FxRealmScope& operator=(const FxRealmScope&) = delete;
 };
 
 class LevelSystem {

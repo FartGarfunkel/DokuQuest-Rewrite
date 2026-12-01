@@ -75,6 +75,24 @@ void steadyPeer(_ENetPeer* peer);        // a connected peer's unreliable packet
 // "host", "host:port", "[v6]:port", "dq://host:port/..." -> host + port (DEFAULT_PORT when missing)
 bool parseAddress(const std::string& text, std::string& host, int& port);
 
+// A chunk anywhere, as the network's queues and caches know it (both sides): the realm id whole (32 bits: the universe
+// hands out realm ids from 1000 up), its band, its place. (It was once packed into 64 bits with 4 for the realm: realm 32,
+// the first far world, shared the main world's keys, and a far world's chunks were checked against the main world's.)
+struct RCKey {
+  int realm = 0, dim = 0, cx = 0, cz = 0;
+  bool operator==(const RCKey& o) const { return realm == o.realm && dim == o.dim && cx == o.cx && cz == o.cz; }
+};
+struct RCKeyHash {
+  size_t operator()(const RCKey& k) const {
+    u64 h = (u64)(u32)k.realm * 0x9E3779B97F4A7C15ull;
+    h ^= (((u64)(u32)k.cx << 32) | (u32)k.cz) + 0x632BE59BD9B4E019ull + (h << 6) + (h >> 2);
+    h ^= (u64)(u32)k.dim * 0xBF58476D1CE4E5B9ull + (h << 6) + (h >> 2);
+    return (size_t)(h ^ (h >> 31));
+  }
+};
+inline RCKey packChunkKey(int realm, int dim, int cx, int cz) { return {realm, dim, cx, cz}; }
+inline void unpackChunkKey(const RCKey& k, int& realm, int& dim, int& cx, int& cz) { realm = k.realm; dim = k.dim; cx = k.cx; cz = k.cz; }
+
 // Chunks: records are the save codec (palette of keys, so block ids never matter); checksums are the original's
 // FNV hash over block ids + meta, in the SERVER's ids (`toServer` maps this side's ids, null = same ids).
 u32 chunkHash(const Chunk& c, const std::vector<BlockId>* toServer = nullptr);

@@ -28,7 +28,7 @@ public:
       ivec3 c = ivec3(glm::floor(p->pos));
       for (int y = c.y - 10; y <= c.y + 10; y++) for (int z = c.z - 14; z <= c.z + 14; z++) for (int x = c.x - 14; x <= c.x + 14; x++) {
         if (y < 1 || y >= WORLD_H - 2 || w.getBlock(x, y, z) != cage) continue;
-        u64 k = ((u64)(u32)x << 40) ^ ((u64)(u32)y << 20) ^ (u64)(u32)z ^ ((u64)p->realm << 62);
+        u64 k = ((u64)(u32)x << 40) ^ ((u64)(u32)y << 20) ^ (u64)(u32)z ^ ((u64)(u32)p->realm * 0x9E3779B97F4A7C15ull);   // (the realm mixed through the key: shifted to the top two bits, realms 0 and 4 shared every cage)
         if (seen.count(k)) continue;
         seen[k] = true;
         if (glm::distance(p->pos, vec3(x + 0.5f, (float)y, z + 0.5f)) >= 14) continue;

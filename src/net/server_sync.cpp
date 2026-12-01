@@ -10,6 +10,7 @@
 #include "sim/commands.h"
 #include "sim/quiver.h"
 #include "sim/weather.h"
+#include "sim/portals.h"
 #include "world/region.h"
 #include <enet/enet.h>
 #ifdef _WIN32
@@ -206,8 +207,8 @@ void ServerHost::applyBlocks(Peer& p, const json& m) {
     bool broke = id == AIR;
     std::string mat = R.block(broke ? old : (BlockId)id).sound;
     json item = json::array({mat, broke ? "dig" : "place", x + 0.5f, y + 0.5f, z + 0.5f});
-    for (auto& [qid, q] : peers) if (qid != p.id && q.ready && q.pl && glm::distance(q.pl->pos, vec3(x, y, z)) < 32) sendFxTo(q, "m", item);
-    if (!opts.dedicated && innerFx) innerFx->material(mat, broke ? "dig" : "place", vec3(x + 0.5f, y + 0.5f, z + 0.5f));
+    for (auto& [qid, q] : peers) if (qid != p.id && q.ready && q.pl && q.pl->realm == realm && glm::distance(q.pl->pos, vec3(x, y, z)) < 32) sendFxTo(q, "m", item);
+    if (!opts.dedicated && innerFx) { FxRealmScope in(level, realm); innerFx->material(mat, broke ? "dig" : "place", vec3(x + 0.5f, y + 0.5f, z + 0.5f)); }
   }
   if (!fix.empty() && p.enet) send(p.enet, BLK, {{"rl", realm}, {"l", fix}});
 }
@@ -233,7 +234,7 @@ void ServerHost::flushBlocks() {
     byRealm[b.realm].push_back(std::move(e));
   }
   blockQ.clear();
-  for (auto& [r, l] : byRealm) toAll(BLK, {{"rl", r}, {"l", l}});
+  for (auto& [r, l] : byRealm) toRealm(BLK, {{"rl", r}, {"l", l}}, r);   // (only to those there, or looking in: everyone anywhere at once)
 }
 
 // ---- chunks ----
@@ -255,6 +256,17 @@ void ServerHost::updateRange(Peer& p, bool first) {
       if (!p.inRange.count(k)) p.ckQ.push_back({k, false, d2 + (bd == d ? 0 : 64)});
     }
   p.inRange = std::move(now);
+  // the realms whose block news reaches them: their own, and the far side of any portal window near them (their game draws
+  // that land through it)
+  p.realms = {pl.realm}; p.realmsOf = pl.realm;
+  if (PortalSystem* ps = portalSystem(level)) {
+    const float far = std::max(48.f, R * 16.f);   // (as PortalSystem::farAnchors, less the portals still waiting for a far end)
+    for (auto& w : ps->windows(pl.realm)) {
+      if (glm::distance(vec3(w.c), pl.pos) > far) continue;
+      const PortalDest d = ps->dest(w);
+      if (d.linked) p.realms.insert(d.realm);
+    }
+  }
   if (first) std::sort(p.ckQ.begin(), p.ckQ.end(), [](const CkQ& a, const CkQ& b) { return a.d < b.d; });
 }
 
@@ -267,7 +279,7 @@ void ServerHost::flushChunks(Peer& p, int maxRecords) {
     if (!q.force && !p.inRange.count(q.k)) continue;   // gone out of range: their game makes or forgets it
     if (n >= maxRecords || (!bulk && p.chunkBytes > 1.5e6)) { keep.push_back(q); continue; }
     World* w = level.worldIfOpen(q.k.realm);
-    if (!w) { if (q.force) keep.push_back(q); continue; }
+    if (!w) { keep.push_back(q); continue; }   // (a realm not open here yet: kept until it is, ServerHost::update)
     json head = {{"rl", q.k.realm}, {"d", q.k.dim}, {"cx", q.k.cx}, {"cz", q.k.cz}};
     Chunk* c = w->chunk(q.k.dim, q.k.cx, q.k.cz);
     std::vector<u8> rec;
@@ -291,6 +303,10 @@ void ServerHost::flushChunks(Peer& p, int maxRecords) {
 // ---- entities ----
 void ServerHost::sendEntities(Peer& p, const std::unordered_map<u32, Snap>& snaps, bool all) {
   Player& pl = *p.pl;
+  // moved to another realm by the host (a teleport, a portal they were taken through): its things wait until their game
+  // says it's there (its next ME). Sent before, they came on this channel ahead of the move itself, their game let them go
+  // as another land's, and they were never sent again
+  if (p.meRealm != pl.realm) return;
   const double now = nowSeconds();   // (st: our clock, the one the places' times are on: their game draws by it)
   json news = json::array(), gone = json::array();
   std::vector<std::pair<json, size_t>> moves;   // (entry, its size)
@@ -353,11 +369,11 @@ void ServerHost::sendEnv() {
 }
 
 // ---- sounds, puffs, messages ----
-void ServerHost::queueFx(char kind, json item) {
+void ServerHost::queueFx(char kind, json item, int realm) {
   bool any = false; for (auto& [id, p] : peers) if (p.ready) { any = true; break; }
   if (!any) return;
   auto& q = kind == 's' ? fxS : kind == 'm' ? fxM : kind == 'v' ? fxV : fxP;
-  if (q.size() < 60) q.push_back(std::move(item));
+  if (q.size() < 60) q.push_back({realm, std::move(item)});
 }
 void ServerHost::sendFxTo(Peer& p, const char* key, json item) { if (p.fxOut.size() < 120) p.fxOut.push_back({key, std::move(item)}); }
 void ServerHost::flushEffects() {
@@ -366,10 +382,12 @@ void ServerHost::flushEffects() {
     if (!p.ready || !p.pl || !p.enet || p.lite) { p.fxOut.clear(); continue; }
     json m = json::object();
     vec3 at = p.pl->pos;
-    for (auto& s : fxS) if (nearby(s, 1, at, s[4].get<float>())) m["s"].push_back(s);
-    for (auto& s : fxM) if (nearby(s, 2, at, 32)) m["m"].push_back(s);
-    for (auto& s : fxV) if (nearby(s, 2, at, 40)) m["v"].push_back(s);
-    for (auto& s : fxP) if (nearby(s, 1, at, 48)) m["p"].push_back(s);
+    const int rl = p.pl->realm;   // (a planet's creatures aren't heard on another one at the same place)
+    auto here = [&](const FxQ& f) { return f.realm < 0 || f.realm == rl; };
+    for (auto& f : fxS) if (here(f) && nearby(f.item, 1, at, f.item[4].get<float>())) m["s"].push_back(f.item);
+    for (auto& f : fxM) if (here(f) && nearby(f.item, 2, at, 32)) m["m"].push_back(f.item);
+    for (auto& f : fxV) if (here(f) && nearby(f.item, 2, at, 40)) m["v"].push_back(f.item);
+    for (auto& f : fxP) if (here(f) && nearby(f.item, 1, at, 48)) m["p"].push_back(f.item);
     for (auto& [k, it] : p.fxOut) m[k].push_back(it);
     p.fxOut.clear();
     if (!m.empty()) send(p.enet, FX, m, 1, false);
@@ -379,7 +397,7 @@ void ServerHost::flushEffects() {
 
 void NetFx::sound(const std::string& name, vec3 pos, float range, float volume, float pitch) {
   if (inner) inner->sound(name, pos, range, volume, pitch);
-  host.queueFx('s', json::array({name, r3(pos.x), r3(pos.y), r3(pos.z), range, volume, pitch}));
+  host.queueFx('s', json::array({name, r3(pos.x), r3(pos.y), r3(pos.z), range, volume, pitch}), host.level.fxRealmNow());
 }
 void NetFx::soundUi(u32 playerId, const std::string& name) {
   if (auto* p = host.peerByEntity(playerId)) host.sendFxTo(*p, "u", name);
@@ -387,15 +405,15 @@ void NetFx::soundUi(u32 playerId, const std::string& name) {
 }
 void NetFx::material(const std::string& mat, const std::string& kind, vec3 pos) {
   if (inner) inner->material(mat, kind, pos);
-  host.queueFx('m', json::array({mat, kind, r3(pos.x), r3(pos.y), r3(pos.z)}));
+  host.queueFx('m', json::array({mat, kind, r3(pos.x), r3(pos.y), r3(pos.z)}), host.level.fxRealmNow());
 }
 void NetFx::voice(const std::string& creature, const std::string& kind, vec3 pos, float pitch) {
   if (inner) inner->voice(creature, kind, pos, pitch);
-  host.queueFx('v', json::array({creature, kind, r3(pos.x), r3(pos.y), r3(pos.z), pitch}));
+  host.queueFx('v', json::array({creature, kind, r3(pos.x), r3(pos.y), r3(pos.z), pitch}), host.level.fxRealmNow());
 }
 void NetFx::particles(const std::string& kind, vec3 pos, int count, const json& extra) {
   if (inner) inner->particles(kind, pos, count, extra);
-  host.queueFx('p', json::array({kind, r3(pos.x), r3(pos.y), r3(pos.z), count, extra}));
+  host.queueFx('p', json::array({kind, r3(pos.x), r3(pos.y), r3(pos.z), count, extra}), host.level.fxRealmNow());
 }
 void NetFx::message(u32 playerId, const std::string& text, const std::string& kind) {
   if (playerId == 0) {

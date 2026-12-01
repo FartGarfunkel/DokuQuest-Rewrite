@@ -18,15 +18,6 @@
 
 namespace dq::net {
 
-u64 packChunkKey(int realm, int dim, int cx, int cz) {
-  return ((u64)(realm & 15) << 60) | ((u64)(dim & 15) << 56) | ((u64)((u32)cx & 0xFFFFFFF) << 28) | (u64)((u32)cz & 0xFFFFFFF);
-}
-static void unpackChunkKey(u64 k, int& realm, int& dim, int& cx, int& cz) {
-  realm = (int)(k >> 60); dim = (int)((k >> 56) & 15);
-  cx = (int)((k >> 28) & 0xFFFFFFF); if (cx & 0x8000000) cx |= ~0xFFFFFFF;
-  cz = (int)(k & 0xFFFFFFF); if (cz & 0x8000000) cz |= ~0xFFFFFFF;
-}
-
 // Block changes made by this game (the player, its own systems) go to the server; chunks arriving are checked.
 class ClientWatch : public WorldSystem {
 public:
@@ -67,7 +58,7 @@ public:
   }
   void onChunkLoaded(World& w, Chunk& c) override {
     if (cl.applying) return;
-    u64 k = packChunkKey(w.realm, c.dim, c.cx, c.cz);
+    const RCKey k = packChunkKey(w.realm, c.dim, c.cx, c.cz);
     if (cl.stale.erase(k)) { cl.sendTo(NEED, {{"rl", w.realm}, {"d", c.dim}, {"cx", c.cx}, {"cz", c.cz}}); cl.stats.needs++; return; }
     if (cl.fresh.erase(k)) cl.replaceQ.push_back(k);
   }
@@ -287,7 +278,7 @@ void NetClient::storeRecord(int realm, int dim, int cx, int cz, std::vector<u8>&
   stats.records++;
   if (!lv) { early.push_back({realm, dim, cx, cz, std::move(rec)}); return; }
   World& w = lv->world(realm);
-  u64 k = packChunkKey(realm, dim, cx, cz);
+  const RCKey k = packChunkKey(realm, dim, cx, cz);
   stale.erase(k);
   if (Chunk* c = w.chunk(dim, cx, cz)) {
     applying = true; replaceChunk(w, *c, rec); applying = false;
@@ -338,7 +329,7 @@ void NetClient::update(Level& level, double dt) {
   }
   if (st != State::Ready) return;
   // records that came while their chunk was being generated here
-  for (u64 k : replaceQ) {
+  for (const RCKey& k : replaceQ) {
     int r, d, cx, cz; unpackChunkKey(k, r, d, cx, cz);
     World* w = level.worldIfOpen(r); Chunk* c = w ? w->chunk(d, cx, cz) : nullptr;
     std::vector<u8> rec;

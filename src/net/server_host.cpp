@@ -276,6 +276,9 @@ std::vector<std::string> ServerHost::playerNames() const {
 void ServerHost::toAll(Msg t, const json& m, u32 except, int channel) {
   for (auto& [id, p] : peers) if (p.hello && !p.left && p.enet && id != except) send(p.enet, t, m, channel);
 }
+void ServerHost::toRealm(Msg t, const json& m, int realm, int channel) {
+  for (auto& [id, p] : peers) if (p.hello && !p.left && p.enet && !p.lite && p.pl && (p.pl->realm == realm || (p.realmsOf == p.pl->realm && p.realms.count(realm)))) send(p.enet, t, m, channel);
+}
 
 bool ServerHost::kick(const std::string& name, const std::string& why) {
   Peer* p = peerByName(name);
@@ -377,6 +380,7 @@ void ServerHost::welcome(Peer& p, const json& m) {
   p.eid = p.pl->id;
   p.aPos = p.pl->pos; p.aVel = p.pl->vel; p.aHp = p.pl->hp; p.aInv = playerInvSig(*p.pl); p.aMode = p.pl->mode; p.aXp = p.pl->xp;
   p.aLevel = p.pl->level; p.aRealm = p.pl->realm; p.aFly = p.pl->flying; p.aDead = p.pl->dead;
+  p.meRealm = p.realmsOf = p.pl->realm; p.realms = {p.pl->realm};
   json info = level.info.toJson();
   info.erase("format");
   json w = {{"proto", PROTO}, {"id", p.id}, {"eid", p.eid}, {"info", info}, {"pal", palette}, {"pl", p.pl->save()},
@@ -495,12 +499,14 @@ void ServerHost::update(Level& lv, double dt) {
     auto& [r, x, y, z] = k;
     json a = json::object();
     if (auto it = beAck.find(k); it != beAck.end()) for (auto& [pid, q] : it->second) a[std::to_string(pid)] = q;
-    toAll(BE, {{"rl", r}, {"x", x}, {"y", y}, {"z", z}, {"e", e}, {"a", a}});
+    toRealm(BE, {{"rl", r}, {"x", x}, {"y", y}, {"z", z}, {"e", e}, {"a", a}}, r);
   }
   beQ.clear();
   flushEffects();
   if ((tChunks += dt) >= SEND_CHUNKS) {
     tChunks = 0;
+    for (int r : liveRealms()) level.world(r);   // (a realm a player just went to: open here, so its chunks can go to them)
+    ensureWatchers();
     for (auto& [id, p] : peers) if (p.ready && p.pl && p.enet && !p.lite) { updateRange(p, false); flushChunks(p, 10); }
   }
   if ((tEnts += dt) >= SEND_ENTS) {
@@ -529,12 +535,17 @@ void ServerHost::update(Level& lv, double dt) {
     }
   }
   if ((tEnv += dt) >= SEND_ENV) { tEnv = 0; sendEnv(); }
-  if (!opts.dedicated) {   // open to LAN: the game streams the host's land; any other land a player is in is kept loaded here
-    std::set<int> hostRealms;
-    for (auto& e : level.entities()) if (!e->removed && e->isPlayer() && !e->ghost) hostRealms.insert(e->realm);
+  if (!opts.dedicated) {   // open to LAN: the game streams its own player's land, with our players' places in it (streamAnchors);
+                           // every other land a player is in is kept loaded here, round them, however many there are
     std::map<int, std::vector<StreamAnchor>> away;
-    for (auto& [id, p] : peers) if (p.hello && !p.left && p.pl && !hostRealms.count(p.pl->realm)) streamAnchors(p.pl->realm, away[p.pl->realm]);
-    for (auto& [r, v] : away) level.world(r).stream(v, 2);
+    liveAnchors(away);
+    std::set<int> ours;   // (until the game first asks: its own players' realms are taken to be the ones it streams)
+    if (gameStreamed.empty()) for (auto& e : level.entities()) if (!e->removed && e->isPlayer() && !e->ghost) ours.insert(e->realm);
+    for (auto& [r, v] : away) {
+      auto g = gameStreamed.find(r);
+      if (gameStreamed.empty() ? ours.count(r) > 0 : g != gameStreamed.end() && t - g->second < 0.5) continue;   // (the game streams that one)
+      level.world(r).stream(v, 2);
+    }
   }
   if ((tSave += dt) >= 30) { tSave = 0; saveAll(); }
   lanAnn.update(dt, lanInfo());
@@ -542,8 +553,22 @@ void ServerHost::update(Level& lv, double dt) {
 }
 
 void ServerHost::streamAnchors(int realm, std::vector<StreamAnchor>& out) {
+  gameStreamed[realm] = t;
   for (auto& [id, p] : peers) if (p.hello && !p.left && p.pl && p.pl->realm == realm)
     out.push_back({p.pl->pos, std::min(p.R, opts.viewDistance) + 1, true});
+}
+
+std::set<int> ServerHost::liveRealms() const {
+  std::set<int> r;
+  for (auto& [id, p] : peers) if (p.hello && !p.left && p.pl) r.insert(p.pl->realm);
+  return r;
+}
+void ServerHost::liveAnchors(std::map<int, std::vector<StreamAnchor>>& out) {
+  for (int r : liveRealms()) {
+    level.world(r);   // (opened here: someone went where nobody had been since the world was opened)
+    auto& v = out[r];
+    for (auto& [id, p] : peers) if (p.hello && !p.left && p.pl && p.pl->realm == r) v.push_back({p.pl->pos, std::min(p.R, opts.viewDistance) + 1, true});
+  }
 }
 
 void ServerHost::receive(Peer& p, u8 ty, json& m) {
@@ -558,7 +583,7 @@ void ServerHost::receive(Peer& p, u8 ty, json& m) {
     case HIT: {
       Entity* e = level.entity(m.value("id", 0u));
       float a = m.value("a", 0.f);
-      if (!e || e->removed || e == p.pl || a <= 0 || glm::distance(e->pos, p.pl->pos) > 12 || e->type == "corpse") break;   // (a body can't be hurt)
+      if (!e || e->removed || e == p.pl || a <= 0 || e->realm != p.pl->realm || glm::distance(e->pos, p.pl->pos) > 12 || e->type == "corpse") break;   // (a body can't be hurt)
       if (e->isPlayer() && !opts.pvp) break;
       json src = m.value("s", json::object()); src["attacker"] = p.eid; src["attackerName"] = p.name;
       // gameplay code takes it (returns false = handled); otherwise a plain hit
@@ -679,7 +704,7 @@ void ServerHost::applyMe(Peer& p, const json& m) {
     return;
   }
   if (!pl.riding) pl.pos = pl.netPos = np;
-  pl.realm = realm;
+  pl.realm = realm; p.meRealm = realm;
   pl.vel = vec3(m.value("vx", 0.f), m.value("vy", 0.f), m.value("vz", 0.f));
   pl.yaw = pl.netYaw = m.value("r", pl.yaw); pl.pitch = m.value("p", pl.pitch); pl.bodyYaw = m.value("b", pl.yaw);
   // drawn here between the places their game said, at the times it said them (client/session.cpp), and passed on with
