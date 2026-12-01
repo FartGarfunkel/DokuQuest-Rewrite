@@ -598,6 +598,25 @@ int main(int argc, char** argv) {
           if (pk.targetEnt != v->id) { missed++; if (why.size() < 200) why += strFormat(" cart view %d -> %s;", k, pk.targetEnt ? "another" : pk.target.hit ? reg().block(pk.target.id).key.c_str() : "nothing"); }
         }
         check(carts.size() == 3 && missed == 0, strFormat("carts on a rail are what you aim at, from beside, above and into them (%d of %d missed:%s)", missed, tried, why.c_str()));
+        if (!carts.empty()) {   // sneak and use a chest on a plain cart: it's set in; with empty hands: up into your arms; carried
+                                // and used on the cart: in again
+          auto* mc = dynamic_cast<Minecart*>(carts[0]);
+          const vec3 c = mc->pos + vec3(0, 0.35f, 0), from = c + vec3(0, 1.5f, 2.2f);
+          Q->pos = from - vec3(0, Q->eye, 0); Q->vel = vec3(0);
+          const vec3 d = glm::normalize(c - from); Q->yaw = std::atan2(-d.x, -d.z); Q->pitch = std::asin(d.y);
+          Q->mode = "survival"; Q->carrying = nullptr;
+          PlayerInput sn; sn.sneak = true;
+          Q->inv[0] = ItemStack("chest", 2); Q->selected = 0; Q->sneaking = true;
+          { PlayerController pk(*sl, *Q); pk.updateTarget(); pk.use(false, sn); }
+          const bool in1 = mc->kind == "chest" && Q->inv[0].n == 1;
+          Q->inv[0].clear();
+          { PlayerController pk(*sl, *Q); pk.updateTarget(); pk.use(false, sn); }
+          const bool out1 = mc->kind == "minecart" && Q->carrying.is_object() && Q->carrying.value("key", "") == "chest";
+          Q->sneaking = false;
+          { PlayerController pk(*sl, *Q); pk.updateTarget(); pk.placeCarried(); }   // (a use pressed while carrying: controller.cpp interact)
+          const bool in2 = mc->kind == "chest" && Q->carrying.is_null();
+          check(in1 && out1 && in2, strFormat("a chest goes into a plain cart (sneak and use it), comes up into your arms (sneak, empty hands) and goes back in carried (%d %d %d; the cart a %s)", (int)in1, (int)out1, (int)in2, mc->kind.c_str()));
+        }
         for (Vehicle* v : carts) v->removed = true;
         {   // five carts in a row, a chain used on each and then the next: one train of five
           std::vector<Minecart*> row;

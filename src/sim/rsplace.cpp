@@ -9,6 +9,7 @@
 #include "sim/redstone_entities.h"
 #include "sim/minecart.h"
 #include "sim/vehicles.h"
+#include <unordered_set>
 #include "sim/creature.h"
 #include "sim/mob_carry.h"
 #include "sim/machines.h"
@@ -346,6 +347,29 @@ bool rsItemUse(Level& lv, const json& a) {
             }
           }
           return false;
+        }
+        // sneak and use with empty hands on a cart carrying a chest, a furnace, a hopper or TNT (or any block set in it): that
+        // comes up into your arms, what's in it and all, and the cart is a plain cart again; sneak and use with one of
+        // those in your hand on a plain cart: it's set in (as the carried one is: sim/build.cpp placeCarried)
+        if (auto* mc = dynamic_cast<Minecart*>(v); mc && p.sneaking && !p.riding) {
+          if (p.carrying.is_null() && (!held || held->empty()) && (mc->kind != "minecart" || !mc->cargo.is_null())) {
+            json out = unloadVehicle(lv, *v);
+            if (out.is_object() && out.value("kind", "") == "block") {
+              p.carrying = out;
+              const BlockId b = reg().blockId(out.value("key", std::string()));
+              vehToast(lv, p, "Carrying " + (b ? reg().block(b).name : std::string("it")) + " \xE2\x80\x94 use to set it down", "good");
+              lv.fx->sound("chest", v->pos, 12);
+            } else vehToast(lv, p, "It won't come out while it's lit or someone rides in it");
+            return false;
+          }
+          static const std::unordered_set<std::string> CARGO = {"chest", "barrel", "trapped_chest", "hopper", "furnace", "tnt"};
+          if (held && !held->empty() && CARGO.count(held->id) && mc->kind == "minecart") {
+            if (loadVehicle(lv, *v, json{{"kind", "block"}, {"key", held->id}, {"meta", 0}})) {
+              if (!p.creative()) { held->n--; if (held->n <= 0) held->clear(); }
+              vehToast(lv, p, "Set in \xE2\x80\x94 sneak and use with empty hands to lift it out", "good");
+            } else vehToast(lv, p, "There's something in that cart already");
+            return false;
+          }
         }
         if (dynamic_cast<Boat*>(v)) { if (!p.sneaking && !p.riding) { v->mount(lv, p); return false; } }
         else if (!p.sneaking && v->use(lv, p, held)) return false;

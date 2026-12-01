@@ -10,6 +10,7 @@
 // blockfx.js flint and steel, furniture.js sitting and shelves, local.js carrying things / ground storage).
 #include "sim/controller.h"
 #include "sim/vehicles.h"
+#include "sim/minecart.h"
 #include "sim/rules.h"
 #include "sim/blockfx.h"
 #include "world/carve_faces.h"
@@ -1301,6 +1302,17 @@ void PlayerController::placeCarried() {
   World& w = world();
   const Registry& R = reg();
   json c = p.carrying;
+  // a chest, a furnace, a hopper or TNT in your arms goes into the cart you're looking at (its contents with it)
+  if (c.value("kind", "") == "block") {
+    float vd = 0;
+    if (Vehicle* v = vehiclePick(lv, p, 5.f, &vd); v && dynamic_cast<Minecart*>(v)) {
+      const float bd = target.hit ? glm::distance(vec3(p.pos.x, p.pos.y + p.eye, p.pos.z), target.point) : 1e9f;
+      if (vd <= bd + 0.01f) {
+        if (loadVehicle(lv, *v, c)) { p.carrying = nullptr; toastMsg("Set in \xE2\x80\x94 sneak and use with empty hands to lift it out", "good"); swingArm(); return; }
+        toastMsg("That won't go in the cart"); swingArm(); return;
+      }
+    }
+  }
   if (!target.hit && c.value("kind", "") != "mob") { toastMsg("Look at the ground to set it down"); return; }
   if (lv.isRemote() && c.value("kind", "") == "mob") { useOnHost(*this, "block", &target); return; }   // (the host sets it down: sim/basket.cpp)
   // a creature in your arms goes into the cart or the boat you are looking at
