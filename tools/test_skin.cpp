@@ -69,10 +69,17 @@ int main() {
   check(strips >= 4, "accent strips on the walls at waist height (" + std::to_string(strips) + ")");
   check(filletSides.size() == 8, "chamfered fillets along all four floor edges and all four ceiling edges (" + std::to_string(filletSides.size()) + " of 8, " + std::to_string(fillets) + " quads)");
 
-  // a hole through the wall at x = 0: its inside face goes, the hole's own sides are panelled
+  // a wall knocked through into the room beside it (a second room west of it, x -4..0, sharing the wall at x = 0): the
+  // face that was there goes, the hole's own sides are panelled (the two rooms are one now)
+  auto twoRooms = [&](ivec3 c) {
+    if (c.x >= 0) return room(c);
+    if (c.x < -4 || c.y < 0 || c.z < 0 || c.y > 5 || c.z > 8) return (int)SKIN_AIR;
+    const bool inside = c.x >= -3 && c.y >= 1 && c.y <= 4 && c.z >= 1 && c.z <= 7;
+    return inside ? (int)SKIN_AIR : c.y == 0 ? (int)SKIN_FLOOR : (int)SKIN_WALL;
+  };
   holes.insert({0, 2, 3});
   std::vector<SkinQuad> H;
-  buildSkin(room, ivec3(0), ivec3(6, 5, 8), H);
+  buildSkin(twoRooms, ivec3(-4, 0, 0), ivec3(6, 5, 8), H);
   bool gone = true, sides = false;
   for (auto& q : H) {
     const vec3 m = mid(q);
@@ -81,6 +88,75 @@ int main() {
   }
   check(gone, "a wall knocked through has no panel left where its face was");
   check(sides, "the hole's sides are panelled");
+  // a hole out to the open world: the room is breached, its air the world's, and it stands bare (the frame's own hull
+  // panels show) until it's sealed again
+  std::vector<SkinQuad> Br;
+  buildSkin(room, ivec3(0), ivec3(6, 5, 8), Br);
+  check(Br.empty(), "a room breached to the open world is left bare (" + std::to_string(Br.size()) + " quads)");
+  holes.clear();
+
+  // ---- inside is a sealed room's air, found by a fill (not a straight look across the air)
+  // a hill and a tree beside the hull, an air gap between: the hull's outside faces look across that gap at land, but the
+  // air there is the open world's, so they stay bare (the hull's own model covers them)
+  {
+    auto world = [&](ivec3 c) {
+      const int r = room(c);
+      if (r != SKIN_AIR || (c.x >= 0 && c.x <= 6 && c.y >= 0 && c.y <= 5 && c.z >= 0 && c.z <= 8)) return r;
+      if (c.y <= -1) return (int)SKIN_OTHER;                                   // the ground under it all
+      if (c.x >= -5 && c.x <= -2 && c.y <= 2 && c.z >= 1 && c.z <= 7) return (int)SKIN_OTHER;   // a hill on its west, a gap of air
+      if (c.x == 3 && c.z == -3 && c.y <= 6) return (int)SKIN_OTHER;          // a tree trunk off its north end
+      if (c.x >= 8 && c.x <= 12 && c.y <= 4 && c.z >= 0 && c.z <= 8) return (int)SKIN_OTHER;   // another building to its east
+      return (int)SKIN_AIR;
+    };
+    std::vector<SkinQuad> W;
+    buildSkin(world, ivec3(0), ivec3(6, 5, 8), W);
+    int outsideQ = 0;
+    for (auto& q : W) { const vec3 m = mid(q); if (m.x < -0.001f || m.x > 7.001f || m.z < -0.001f || m.z > 9.001f || m.y > 6.001f) outsideQ++; }
+    check(outsideQ == 0, "land, a tree and another building near the hull's outside: no skin outside it (" + std::to_string(outsideQ) + " quads)");
+    int insideQ = 0; for (auto& q : W) { const vec3 m = mid(q); if (m.x > 0.9f && m.x < 6.1f && m.z > 0.9f && m.z < 8.1f && m.y > 0.9f && m.y < 5.1f) insideQ++; }
+    check(insideQ > 100, "... and its inside still is (" + std::to_string(insideQ) + " quads)");
+  }
+  // a hall 40 wide: its end walls are 40 across the air from each other, and still panelled
+  {
+    auto hall = [](ivec3 c) {
+      if (c.x < 0 || c.y < 0 || c.z < 0 || c.x > 41 || c.y > 5 || c.z > 7) return (int)SKIN_AIR;
+      const bool inside = c.x >= 1 && c.x <= 40 && c.y >= 1 && c.y <= 4 && c.z >= 1 && c.z <= 6;
+      return inside ? (int)SKIN_AIR : c.y == 0 ? (int)SKIN_FLOOR : (int)SKIN_WALL;
+    };
+    std::vector<SkinQuad> Hq;
+    buildSkin(hall, ivec3(0), ivec3(41, 5, 7), Hq);
+    int endFaces = 0, endBare = 0;
+    for (int xe : {0, 41}) for (int y = 1; y <= 4; y++) for (int z = 1; z <= 6; z++) {
+      endFaces++;
+      const float fx = xe == 0 ? 1.f : 41.f;
+      bool any = false;
+      for (auto& q : Hq) { const vec3 m = mid(q); if (std::fabs(m.x - fx) < 0.12f && m.y > y && m.y < y + 1 && m.z > z && m.z < z + 1) { any = true; break; } }
+      if (!any) endBare++;
+    }
+    check(endFaces == 48 && endBare == 0, "a hall 40 wide: both end walls panelled (" + std::to_string(endBare) + " of " + std::to_string(endFaces) + " faces bare)");
+  }
+  // the accents are the room's own: the same room skinned through two different windows comes out the same colours
+  {
+    std::vector<SkinQuad> A, Bq;
+    buildSkin(room, ivec3(0), ivec3(6, 5, 8), A);
+    buildSkin(room, ivec3(0), ivec3(6, 5, 4), Bq);   // (only its north half in the window)
+    int matched = 0, differ = 0;
+    for (auto& b : Bq) {
+      if (!b.glow) continue;
+      const vec3 mb = mid(b);
+      for (auto& a : A) if (a.glow && glm::distance(mid(a), mb) < 1e-3f && glm::distance(a.p[0], b.p[0]) < 1e-3f) { matched++; if (a.rgba != b.rgba) differ++; break; }
+    }
+    check(matched > 8 && differ == 0, "the same room through two windows: its strips the same colours (" + std::to_string(differ) + " of " + std::to_string(matched) + " differ)");
+  }
+  // each quad knows the cell of air its face looks into (its light is read there)
+  {
+    int wrong = 0;
+    for (auto& q : Q) {
+      const vec3 m = mid(q), c = vec3(q.cell) + vec3(0.5f);
+      if (room(q.cell) != SKIN_AIR || glm::length(m - c) > 0.9f) wrong++;
+    }
+    check(!Q.empty() && wrong == 0, "every quad's light is read in the air it faces (" + std::to_string(wrong) + " wrong)");
+  }
   printf("%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;
 }

@@ -1,6 +1,7 @@
-// render/skin_mesh.cpp — the rooms' low-poly skin (see skin_mesh.h). Per face of a skin cell that looks into enclosed air
-// (something solid across from it within REACH cells: the outside of a hull, open to the sky, is left bare under its
-// hull model):
+// render/skin_mesh.cpp — the rooms' low-poly skin (see skin_mesh.h). Per face of a skin cell that looks into a sealed
+// room (a fill through the air from the face closes within SKIN_ROOM_SPAN and SKIN_ROOM_CELLS without meeting the unknown;
+// the outside of a hull, open to the world, is left bare under its hull model; a hall of any width up to the span is a
+// room):
 //   wall     a dark seam frame, a raised panel with four bevels (lit from above), a rib every third cell along the run,
 //            the accent strip at waist height (one cell over the floor) and at the ceiling's edge, and chamfered fillets
 //            where it meets the floor and the ceiling
@@ -8,11 +9,13 @@
 //   ceiling  a panel with bevels, a light panel every third cell
 //   window   a frame round the glass, an azure hairline inside it (the glass is the block's own)
 #include "render/skin_mesh.h"
+#include <deque>
+#include <unordered_map>
 
 namespace dq {
 namespace {
 
-constexpr int REACH = 32;
+constexpr int REACH = 32;   // (how far down to look for a floor under a wall's face)
 constexpr float SEAM = 0.002f, PLATE = 0.03f, STRIP = 0.05f, RIB = 0.09f, FILLET = 0.22f;
 
 u32 rgb(int r, int g, int b) { return (u32)r | (u32)g << 8 | (u32)b << 16; }
@@ -23,6 +26,7 @@ const u32 C_LIGHT = rgb(255, 244, 224), C_AZURE = rgb(47, 168, 255), C_AMBER = r
 
 struct Out {
   std::vector<SkinQuad>& q;
+  ivec3 cell{0};   // the air the face being dressed looks into
   // a rectangle round c, half widths hu along u and hv along v, lifted `lift` along n, its face toward n
   void rect(vec3 c, vec3 u, vec3 v, float hu, float hv, vec3 n, float lift, u32 col, bool glow = false) {
     const vec3 o = c + n * lift;
@@ -32,7 +36,7 @@ struct Out {
     SkinQuad s;
     if (glm::dot(glm::cross(b - a, c - a), n) >= 0) { s.p[0] = a; s.p[1] = b; s.p[2] = c; s.p[3] = d; }
     else { s.p[0] = a; s.p[1] = d; s.p[2] = c; s.p[3] = b; }
-    s.rgba = col; s.glow = glow;
+    s.rgba = col; s.glow = glow; s.cell = cell;
     q.push_back(s);
   }
   // a raised panel: a seam frame at the face, the plate lifted, four bevels between (the upper one lighter)
@@ -47,6 +51,52 @@ struct Out {
   }
 };
 
+const ivec3 DIRS[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+
+// the rooms: each cell of air belongs to the room a fill from it finds. A fill that meets the unknown, outgrows the span or
+// the cells, or runs into air already found to be open is no room (and every cell it reached is open air too, so the next
+// fill from beside it stops at once).
+struct Rooms {
+  struct Room { bool sealed = true; ivec3 lo{0}, hi{0}; };
+  struct H { size_t operator()(const ivec3& c) const { return (size_t)((u64)(u32)c.x * 0x9E3779B97F4A7C15ull ^ (u64)(u32)c.y * 0xC2B2AE3D27D4EB4Full ^ (u64)(u32)c.z * 0x165667B19E3779F9ull); } };
+  const std::function<int(ivec3)>& at;
+  std::unordered_map<ivec3, int, H> of;
+  std::vector<Room> rooms;
+  explicit Rooms(const std::function<int(ivec3)>& a) : at(a) { of.reserve(4096); }
+  const Room* fill(ivec3 s) {
+    if (auto it = of.find(s); it != of.end()) return &rooms[(size_t)it->second];
+    const int id = (int)rooms.size();
+    rooms.push_back(Room{true, s, s});
+    of.emplace(s, id);
+    std::deque<ivec3> q{s};
+    int cells = 1;
+    bool open = false;
+    while (!q.empty() && !open) {
+      const ivec3 c = q.front(); q.pop_front();
+      for (const ivec3& d : DIRS) {
+        const ivec3 n = c + d;
+        const int k = at(n);
+        if (k == SKIN_VOID) { open = true; break; }
+        if (k != SKIN_AIR) continue;
+        if (auto it = of.find(n); it != of.end()) { if (it->second != id) { open = true; break; } continue; }   // (open air found before)
+        of.emplace(n, id); q.push_back(n); cells++;
+        Room& R = rooms[(size_t)id];
+        R.lo = glm::min(R.lo, n); R.hi = glm::max(R.hi, n);
+        if (cells > SKIN_ROOM_CELLS || glm::any(glm::greaterThanEqual(R.hi - R.lo, ivec3(SKIN_ROOM_SPAN)))) { open = true; break; }
+      }
+    }
+    rooms[(size_t)id].sealed = !open;
+    return &rooms[(size_t)id];
+  }
+  // the sealed room a face looking into a: the room of its air; a door's, the room beside it
+  const Room* inside(ivec3 a) {
+    const int k = at(a);
+    if (k == SKIN_AIR) { const Room* r = fill(a); return r->sealed ? r : nullptr; }
+    if (k == SKIN_DOOR) for (const ivec3& d : DIRS) if (at(a + d) == SKIN_AIR) { const Room* r = fill(a + d); if (r->sealed) return r; }
+    return nullptr;
+  }
+};
+
 void axes(ivec3 d, vec3& u, vec3& v) {   // across and up on a face looking along d (up: +y on walls, +z on floors and ceilings)
   if (d.y != 0) { u = vec3(1, 0, 0); v = vec3(0, 0, 1); }
   else if (d.x != 0) { u = vec3(0, 0, 1); v = vec3(0, 1, 0); }
@@ -57,22 +107,20 @@ void axes(ivec3 d, vec3& u, vec3& v) {   // across and up on a face looking alon
 
 void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std::vector<SkinQuad>& out) {
   Out O{out};
-  const float midZ = (lo.z + hi.z + 1) * 0.5f;
-  static const ivec3 DIRS[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+  Rooms rooms(skinAt);
   auto air = [&](ivec3 c) { return skinAt(c) == SKIN_AIR; };
-  auto enclosed = [&](ivec3 a, ivec3 d) {   // the air at a looks across to something solid within REACH
-    for (int k = 1; k <= REACH; k++) if (!air(a + d * k)) return true;
-    return false;
-  };
   for (int x = lo.x; x <= hi.x; x++) for (int y = lo.y; y <= hi.y; y++) for (int z = lo.z; z <= hi.z; z++) {
     const ivec3 c(x, y, z);
     const int kind = skinAt(c);
     if (kind <= 0) continue;
     for (const ivec3& d : DIRS) {
       const ivec3 a = c + d;
-      if (!air(a) || !enclosed(a, d)) continue;
+      const Rooms::Room* room = rooms.inside(a);
+      if (!room) continue;
+      O.cell = a;
       vec3 u, v; axes(d, u, v);
       const vec3 n(d), fc = vec3(c) + vec3(0.5f) + n * 0.5f;
+      const float midZ = (room->lo.z + room->hi.z + 1) * 0.5f;   // (the room's own middle: the same however much of it is looked at)
       const u32 accent = fc.z < midZ ? C_AZURE : C_AMBER;
       if (kind == SKIN_WINDOW) {   // a frame round the glass, a hairline of light inside it
         for (float s : {-1.f, 1.f}) {
