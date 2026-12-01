@@ -83,7 +83,7 @@ void main() {
     vec4 t = texelFetch(uSkin, clamp(ivec2(floor(vUV.xy)), ivec2(0), textureSize(uSkin, 0) - 1), 0);
     if (t.a < 0.5) discard;
     c = t.rgb;
-    glow = false;
+    glow = t.a < 0.99;   // (a glowing part's picture: its texels' alpha LOWPOLY_GLOW_TEXEL, assets/creature_lowpoly.h)
   }
   float ao = mix(0.55, 1.0, vAO);
   vec3 lit;

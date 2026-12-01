@@ -108,6 +108,15 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
         const vec4 tint = (p.wool || p.undercoat) && wool.a > 0 ? wool : m.T->hasTint ? m.T->tint : vec4(0);   // (a creature's own tint: a cockatrice's)
         D.draw(pm.gl, m.mats[i] * pm.localFor(m.baby), p.glow ? VoxelLight{1, 1} : VoxelLight{1, 0}, tint);
       }
+      // the see-through parts after (a slime's jelly, a wraith's cloth, a whirlwind), as the world draws them
+      glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(GL_FALSE);
+      for (size_t i = 0; i < RM->parts.size() && i < CM->parts.size(); i++) {
+        const RigPart& p = RM->parts[i];
+        const CreaturePartMesh& pm = *CM->parts[i];
+        if (pm.hidden || !rigPartPosed(m, (int)i) || !rigPartShown(m, p) || p.alpha >= 1) continue;
+        D.draw(pm.gl, m.mats[i] * pm.localFor(m.baby), p.glow ? VoxelLight{1, 1} : VoxelLight{1, 0}, m.T->hasTint ? m.T->tint : vec4(0), p.alpha);
+      }
+      glDisable(GL_BLEND); glDepthMask(GL_TRUE);
       D.end();
     }
     std::vector<u8> px((size_t)W * H * 4), flip(px.size());
