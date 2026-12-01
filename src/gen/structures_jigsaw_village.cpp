@@ -1092,7 +1092,28 @@ void jigsawTownBuild(SP& P, const Town& v, const JigsawTown& J) {
         if (et == "pile") {
           json rot = json::array(); for (int k2 = 0; k2 < (int)items.size(); k2++) rot.push_back(((int)(hash32(x, z, k2, 911) & 15) - 8) * 3.14159265 / 16);
           P.setEntity(idx, json{{"type", "pile"}, {"items", items}, {"rot", rot}});
-        } else if (et == "frame") { if (!items.empty() && !items[0].is_null()) P.setEntity(idx, json{{"type", "frame"}, {"item", items[0]}, {"rot", 0}}); }
+        } else if (et == "frame") {
+          if (!items.empty() && !items[0].is_null()) {
+            // a weapon, a tool or a shield hangs on a rack on the wall, not in a picture frame: the frame becomes a wall
+            // weapon rack (its wall the same), the piece's one and one or two more of its kind from the town's racks
+            const ItemStack it0 = ItemStack::fromJson(items[0]);
+            const ItemDef* d0 = it0.def();
+            static const BlockId WALLRACK = bid("wall_weapon_rack");
+            const bool arm = d0 && (d0->hasTool || d0->props.contains("shield") || d0->props.contains("bow") || it0.id.find("shield") != std::string::npos || it0.id.find("bow") != std::string::npos);
+            if (arm && WALLRACK != NOBLOCK && WALLRACK != AIR) {
+              P.w.buf.blocks[idx] = WALLRACK;
+              json rack = json::array({items[0]});
+              const auto& more = townDecor(d0->hasTool && d0->tool.type != "sword" && d0->tool.type != "mace" ? "tools" : "weapons");
+              const int extra = (int)(hash32(x, z, idx, 4421) % 3);
+              for (int k2 = 0; k2 < extra && !more.empty(); k2++) {
+                const std::string& m = more[hash32(x, z, k2, 4422) % more.size()];
+                rack.push_back(reg().item(m) && (reg().item(m)->hasTool || m.find("shield") != std::string::npos) ? proceduralOf(m, 1).toJson() : json(nullptr));
+              }
+              while (rack.size() < 3) rack.push_back(nullptr);
+              P.setEntity(idx, json{{"type", "rack"}, {"rack", rack}});
+            } else P.setEntity(idx, json{{"type", "frame"}, {"item", items[0]}, {"rot", 0}});
+          }
+        }
         else if (et == "rack") { while (items.size() < 3) items.push_back(nullptr); P.setEntity(idx, json{{"type", "rack"}, {"rack", items}}); }
         else if (et == "stand") { while (items.size() < 5) items.push_back(nullptr); while (items.size() > 5) items.erase(items.size() - 1); P.setEntity(idx, json{{"type", "stand"}, {"items", items}, {"pose", 0}}); }   // (sim/build.cpp's stand)
         else if (et == "cabinet") {
