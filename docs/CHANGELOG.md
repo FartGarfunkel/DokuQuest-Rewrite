@@ -231,6 +231,20 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - Chests deeper in these places hold more.
 - Worlds you already have keep their places as they are.
 
+**Townsfolk at home:**
+- Villagers sit down to meals. Breakfast and supper are at home, at their own table, a chair each, facing it. Some who work near the hall go there for lunch.
+- They hold their food and take bites, a bowl with it on the table in front of them, and the family talk across the table. Outdoor trades eat when they're in, shopkeepers once they've shut up shop.
+- What's on the table comes out of the village's stores. When the stores are bare they still sit down, with nothing in front of them, and grumble about it.
+- Every lived-in house now has a table to eat at, with chairs drawn up to it, never where it would block the way in. A one-room cottage gets a little table where its plant pot or nightstand stood.
+- Getting up, they step back off the chair instead of standing up on top of it.
+- Sit in a villager's chair and they'll find another seat, and may say so. You can't sit in a chair someone is already in.
+- Villagers no longer sit a block too high in some chairs.
+- A house whose only bed is a futon in the floor no longer gets a second bed on top of it.
+
+**Creatures:**
+- Every creature now has a low-poly body in the low-poly look: the fuselings of every land, the slimes, ghast, shulker, end crystal, wisps, wraiths, the wither and every stage of the wither storm, the golems and every two-legged creature. Their glowing parts still glow.
+- Fixed a crash when changing the character look with remains lying in view.
+
 - Removed Herobrine.
 
 ## 1.0.0-alpha.41 (November 2026)
