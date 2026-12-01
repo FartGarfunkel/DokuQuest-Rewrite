@@ -29,6 +29,36 @@ bool scannable(const BlockDef& b) {
 std::unordered_map<u32, double> g_scanT;   // (each player's last scan)
 }
 
+// the ore round a player, the best four named with their way and distance (the ore scanner; the Scanner tech: sim/tech.h)
+void scanOresAround(Level& lv, Player& p, int R) {
+  World& w = lv.world(p.realm);
+  const ivec3 c(ifloor(p.pos.x), ifloor(p.pos.y + 1), ifloor(p.pos.z));
+  struct Find { std::string name; float d; ivec3 at; int worth; };
+  std::map<BlockId, Find> best;
+  const Registry& Rg = reg();
+  for (int dy = -R; dy <= R; dy++) for (int dz = -R; dz <= R; dz++) for (int dx = -R; dx <= R; dx++) {
+    const int y = c.y + dy; if (!inWorldY(y)) continue;
+    const BlockId b = w.getBlock(c.x + dx, y, c.z + dz);
+    if (b == AIR) continue;
+    const BlockDef& d = Rg.block(b);
+    if (!scannable(d)) continue;
+    const float dist = std::sqrt((float)(dx * dx + dy * dy + dz * dz));
+    auto it = best.find(b);
+    if (it == best.end() || dist < it->second.d) best[b] = Find{d.name, dist, ivec3(dx, dy, dz), d.tier * 10 + (int)d.num("xp", 0)};
+  }
+  if (best.empty()) { lv.fx->message(p.id, "The scanner finds nothing of worth within " + std::to_string(R) + " blocks"); lv.fx->sound("click", p.pos, 8, 0.4f, 0.8f); return; }
+  std::vector<Find> v; for (auto& [b, f] : best) v.push_back(f);
+  std::sort(v.begin(), v.end(), [](const Find& a, const Find& b) { return a.worth != b.worth ? a.worth > b.worth : a.d < b.d; });
+  for (size_t i = 0; i < v.size() && i < 4; i++) {
+    const Find& f = v[i];
+    const std::string vert = f.at.y > 2 ? ", " + std::to_string(f.at.y) + " up" : f.at.y < -2 ? ", " + std::to_string(-f.at.y) + " down" : "";
+    const std::string dir = std::abs(f.at.x) + std::abs(f.at.z) <= 1 ? "straight" + std::string(f.at.y < 0 ? " down" : " up") : compass((float)f.at.x, (float)f.at.z) + vert;
+    lv.fx->message(p.id, f.name + ": " + std::to_string((int)std::lround(f.d)) + " blocks, " + dir, i == 0 ? "good" : "");
+  }
+  lv.fx->sound("levelup", p.pos, 8, 0.3f, 2.f);
+  lv.fx->particles("end_mote", p.pos + vec3(0, 1.2f, 0), 12);
+}
+
 bool spaceToolUse(UseCtx& u) {
   Level& lv = u.lv; Player& p = u.p;
   const ItemDef* held = !p.held().empty() ? reg().item(p.held().id) : nullptr;
@@ -38,33 +68,7 @@ bool spaceToolUse(UseCtx& u) {
     if (lv.isRemote()) return true;
     const double now = lv.info.time + lv.info.day * (double)DAY_LEN;
     if (double& t = g_scanT[p.id]; now - t < 2 && now >= t) { lv.fx->message(p.id, "The scanner is still warming up"); return true; } else t = now;
-    World& w = u.world();
-    const ivec3 c(ifloor(p.pos.x), ifloor(p.pos.y + 1), ifloor(p.pos.z));
-    const int R = (int)held->num("scanRange", 24);
-    struct Find { std::string name; float d; ivec3 at; int worth; };
-    std::map<BlockId, Find> best;
-    const Registry& Rg = reg();
-    for (int dy = -R; dy <= R; dy++) for (int dz = -R; dz <= R; dz++) for (int dx = -R; dx <= R; dx++) {
-      const int y = c.y + dy; if (!inWorldY(y)) continue;
-      const BlockId b = w.getBlock(c.x + dx, y, c.z + dz);
-      if (b == AIR) continue;
-      const BlockDef& d = Rg.block(b);
-      if (!scannable(d)) continue;
-      const float dist = std::sqrt((float)(dx * dx + dy * dy + dz * dz));
-      auto it = best.find(b);
-      if (it == best.end() || dist < it->second.d) best[b] = Find{d.name, dist, ivec3(dx, dy, dz), d.tier * 10 + (int)d.num("xp", 0)};
-    }
-    if (best.empty()) { lv.fx->message(p.id, "The scanner finds nothing of worth within " + std::to_string(R) + " blocks"); lv.fx->sound("click", p.pos, 8, 0.4f, 0.8f); return true; }
-    std::vector<Find> v; for (auto& [b, f] : best) v.push_back(f);
-    std::sort(v.begin(), v.end(), [](const Find& a, const Find& b) { return a.worth != b.worth ? a.worth > b.worth : a.d < b.d; });
-    for (size_t i = 0; i < v.size() && i < 4; i++) {
-      const Find& f = v[i];
-      const std::string vert = f.at.y > 2 ? ", " + std::to_string(f.at.y) + " up" : f.at.y < -2 ? ", " + std::to_string(-f.at.y) + " down" : "";
-      const std::string dir = std::abs(f.at.x) + std::abs(f.at.z) <= 1 ? "straight" + std::string(f.at.y < 0 ? " down" : " up") : compass((float)f.at.x, (float)f.at.z) + vert;
-      lv.fx->message(p.id, f.name + ": " + std::to_string((int)std::lround(f.d)) + " blocks, " + dir, i == 0 ? "good" : "");
-    }
-    lv.fx->sound("levelup", p.pos, 8, 0.3f, 2.f);
-    lv.fx->particles("end_mote", p.pos + vec3(0, 1.2f, 0), 12);
+    scanOresAround(lv, p, (int)held->num("scanRange", 24));
     return true;
   }
   // the hull welder: a plate into the gap on the face you aim at

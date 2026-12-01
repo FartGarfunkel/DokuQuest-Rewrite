@@ -7,7 +7,7 @@
 #include "sim/magic_combat.h"
 #include "sim/player.h"
 #include "sim/balance.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 
 namespace dq {
 
@@ -55,7 +55,6 @@ float damageEntity(Level& lv, Entity& target, float amount, Entity* attacker, co
   // a spell's summoned ally (owned, not a kept pet) strikes harder with its summoner's talents
   if (auto* ac = dynamic_cast<Creature*>(attacker); ac && !ac->kept && !ac->owner.empty())
     for (auto& e : lv.entities()) if (e->isPlayer() && !e->removed && static_cast<Player*>(e.get())->name == ac->owner) { amount *= summonDamageFactor(*static_cast<Player*>(e.get())); break; }
-  if (auto* ac = dynamic_cast<Creature*>(attacker); ac && !ac->owner.empty()) amount *= petHitFactor(lv, ac->owner);   // Pack Leader: any creature of a keeper's (sim/skills.h)
   if (auto* c = dynamic_cast<Creature*>(&target)) return c->hurt(lv, amount, src);
   if (auto* p = dynamic_cast<Player*>(&target)) return hurtPlayer(lv, *p, amount, attacker, src);
   return 0;
@@ -98,7 +97,6 @@ void igniteEntity(Entity& e, float t) {
 void tickPlayerEffects(Level& lv, Player& p, float dt) {
   if (p.dead) { if (p.data.contains("fx")) p.data.erase("fx"); return; }
   combatRpgTick(lv, p, dt);
-  skillsTick(lv, p);   // (furnace output taken: Cooking / Smithing, sim/skills.h)
   if (p.hurtTime > 0) p.hurtTime = std::max(0.f, p.hurtTime - dt);
   float poison = playerEffect(p, "poison");
   if (poison > 0) {

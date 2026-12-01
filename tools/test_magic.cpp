@@ -1,11 +1,10 @@
-// tools/test_magic.cpp — headless rules test for magic, enchanting, brewing, skills and the RPG side.
+// tools/test_magic.cpp — headless rules test for magic, enchanting, brewing and the gear side (progression is by gear).
 // The enchanting offers and rune strings are checked against values taken from the running original
 // (tools/port/jsdump.py: enchOffers / enchRunes / skillLevel). Run: build/test_magic
 #include "sim/crafting.h"
 namespace dq { bool interactable(BlockId id); }   // (sim/controller.cpp)
 #include "sim/spell_items.h"
 #include "core/tool_parts.h"
-#include "sim/skilltree.h"
 #include "sim/creature.h"
 #include "core/init.h"
 #include "sim/magic.h"
@@ -13,7 +12,8 @@ namespace dq { bool interactable(BlockId id); }   // (sim/controller.cpp)
 #include "sim/enchanting.h"
 #include "sim/brewing.h"
 #include "sim/effects.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
+#include "sim/gear_stats.h"
 #include "sim/rpg.h"
 #include "sim/commands.h"
 #include "sim/controller.h"
@@ -66,44 +66,7 @@ int main(int argc, char** argv) {
   CoreOptions co; co.server = true; co.userDirOverride = ud;
   if (!initCore(co)) { printf("FAIL initCore\n"); return 1; }
   const MagicData& md = magicData();
-  check(md.loaded && md.spells.size() == 29 && md.ench.size() == 35 && md.potions.size() == 22 && md.skills.size() == 14, "data/magic.json: 29 spells, 35 enchantments, 22 potions, 14 skills");
-  {
-    bool six = true; std::string why;
-    std::map<std::string, std::string> titles;
-    for (const char* k : {"knight", "ranger", "mage", "rogue"}) {
-      if (!md.paths.contains(k) || !md.paths[k].contains("tiers") || md.paths[k]["tiers"].size() != 3) {
-        six = false; why += std::string(" ") + k + " tiers";
-        continue;
-      }
-      int n = 0;
-      for (const auto& row : md.paths[k]["tiers"]) {
-        n += (int)row.size();
-        for (const auto& t : row) if (t.is_array() && t.size() >= 2 && t[1].is_string()) {
-          const std::string title = t[1].get<std::string>();
-          if (titles.count(title)) { six = false; why += " path dup " + title; }
-          titles[title] = k;
-        }
-      }
-      if (n != 6) { six = false; why += std::string(" ") + k + "=" + std::to_string(n); }
-    }
-    check(six, "each path has 3 tiers and 6 talents" + why);
-    bool collide = false; std::string cwhy;
-    for (const auto& [sk, perks] : md.perks) for (const auto& pk : perks) {
-      if (titles.count(pk.name)) { collide = true; cwhy += " " + pk.name; }
-    }
-    check(!collide, "perk names do not copy path talent names" + cwhy);
-    Player q;
-    q.stats["path"] = json{{"k", "rogue"}, {"t", {{"vanish", 1}}}};
-    q.sneaking = true;
-    check(noticeRange(q, 20.f) <= 20.f * 0.76f, "Vanish: sneaking, creatures notice you a quarter less far");
-    q.stats["path"]["t"] = json{{"cutpurse", 1}};
-    check(talent(q, "loot_double") >= 0.19f, "Cutpurse: one kill in five drops its loot twice");
-  }
-
-  // ---- skills ----
-  // (2026-11-29, the re-paced road: sim/progression.h. The original's curve was 83 -> 2, 101,333 -> 50, 13,034,431 -> 99)
-  check(skillLevel(99) == 1 && skillLevel(100) == 2 && skillLevel(skillXpFor(50)) == 50 && skillLevel(skillXpFor(50) - 1) == 49 && skillLevel(2e8) == 99 && skillXpFor(99) > 1.2e6 && skillXpFor(99) < 1.3e6,
-        "skill curve: 100 -> 2, " + std::to_string((int)skillXpFor(50)) + " -> 50, " + std::to_string((int)skillXpFor(99)) + " -> 99");
+  check(md.loaded && md.spells.size() == 29 && md.ench.size() == 35 && md.potions.size() == 22, "data/magic.json: 29 spells, 35 enchantments, 22 potions");
   check(gearLevelOf(0) == 1 && gearLevelOf(30) == 2 && gearLevelOf(120) == 3 && gearLevelOf(1e9) == GEAR_MAX && near(gearXpFor(3), 120), "gear levels: sqrt(gx/30), max 50");
 
   // ---- enchanting (against the original) ----
@@ -162,12 +125,10 @@ int main(int argc, char** argv) {
   // tomes
   ItemStack tome("tome_fireball", 1);
   learnTome(*lv, p, tome);
-  check(fx.heard("Too deep to learn yet (Magic 28), but studying Fireball taught you something: +420 Magic XP") && tome.n == 1 && skillXp(p, "magic") == 420, "a tome too deep for you: studied once (+15 xp a level), kept");
-  learnTome(*lv, p, tome);
-  check(fx.heard("You need Magic 28 to learn Fireball") && skillXp(p, "magic") == 420, "...and only the first time");
+  check(fx.heard("You have learned Fireball!") && tome.empty() && knownSpells(p).size() == 3, "a tome teaches its spell: no Magic level asked (finding it is the way)");
   ItemStack t1("tome_frost", 1);
   learnTome(*lv, p, t1);
-  check(fx.heard("You have learned Frost Shard! Ready it in a hand") && t1.empty() && knownSpells(p).size() == 3 && skillXp(p, "magic") == 460, "learning Frost Shard (+40 Magic xp)");
+  check(fx.heard("You have learned Frost Shard! Ready it in a hand") && t1.empty() && knownSpells(p).size() == 4, "learning Frost Shard");
   check(!rightSpellReady(p), "learning a spell doesn't ready it: your hands stay empty till you choose");
   p.stats["spell"] = 0;   // Firebolt in the right hand again
 
@@ -182,11 +143,10 @@ int main(int argc, char** argv) {
   bool bolt = false; for (auto& e : lv->entities()) bolt |= e->type == "spell_bolt" && !e->removed;
   check(used && bolt && near(m.mana, 16, 0.05) && fx.saw("mana_fire:cast"), "itemUse with a staff casts Firebolt: 4 mana, a bolt, the cast for every machine");
   for (int i = 0; i < 15; i++) lv->tick(TICK_DT);
-  // power = 1 * (1 + (lv-1)/98*0.6): Magic is level 1 here -> 6 damage
+  // power = the staff (1), its level 1 -> 6 damage
   check(sk && near(sk->hp, hp0 - 6) && mobStatus(*sk, "burnT") > 0, "the bolt hits: 6 damage and burning");
-  check(skillXp(p, "magic") == 460 + 24 && gearLevel(p.inv[0]) == 1 && p.inv[0].tag.value("gx", 0) == 2 && p.inv[0].d == 1, "Magic +24 xp, the staff wears and grows");
+  check(gearLevel(p.inv[0]) == 1 && p.inv[0].tag.value("gx", 0) == 2 && p.inv[0].d == 1, "the staff wears and grows");
 
-  check(p.stats["schools"].value("fire", 0) == 24, "the Fire school grows with the cast");
 
   // not enough mana, the cooldown
   m.castCd = 0; m.mana = 2;
@@ -294,26 +254,29 @@ int main(int argc, char** argv) {
   for (int i = 0; i < 7; i++) lv->tick(1.0);
   e2 = w.blockEntity(2, 700, 2);
   check(e2 && (*e2)["items"][0]["id"] == "potion_awkward" && (*e2)["items"][2]["id"] == "potion_awkward" && (*e2)["items"][3]["n"] == 1 && e2->value("fuel", 0) == 19, "twelve seconds later: three awkward potions, fuel 19");
-  check(skillXp(p, "alchemy") == 105, "Alchemy +35 a potion for the brewer nearby");
 
   // ---- enchanting at the table ----
   p.level = 30; p.xp = 0;
   ItemStack pick("diamond_pickaxe", 1), lapis("lapis_lazuli", 5);
   p.stats["enchSeed"] = 12345u;
   std::string why = enchApplyOffer(*lv, p, pick, lapis, 2, 15, vec3(0, 700, 0), nullptr);
-  check(why.empty() && enchLv(pick, "eff") == 4 && p.level == 27 && lapis.n == 2 && skillXp(p, "alchemy") == 105 + 40 + 90, "the third offer: Efficiency IV for 3 levels and 3 lapis (+ Alchemy)");
+  check(why.empty() && enchLv(pick, "eff") == 4 && p.level == 27 && lapis.n == 2, "the third offer: Efficiency IV for 3 levels and 3 lapis (+ Alchemy)");
   check(near(enchMiningBonus(pick), 17), "Efficiency IV: +17 speed");
   ItemStack sw("iron_sword", 1), lp2("lapis_lazuli", 1);
   p.level = 0;
   why = enchApplyOffer(*lv, p, sw, lp2, 0, 0, vec3(0), nullptr);
   check(!why.empty() && why.rfind("You need level", 0) == 0, "not enough levels: the original's warning");
 
-  // ---- skills from breaking ----
-  double mx0 = skillXp(p, "mining");
-  onBlockBroken(*lv, p, 5, 700, 5, reg().block(reg().blockId("iron_ore")), 0, true, false);
-  check(skillXp(p, "mining") - mx0 == 32, "iron ore: +32 Mining");
-  onBlockBroken(*lv, p, 5, 700, 5, reg().block(reg().blockId("iron_ore")), 0, true, true);
-  check(skillXp(p, "mining") - mx0 == 32, "a block you put there yourself gives nothing (0.9.0.24)");
+  // ---- gear from breaking: the pickaxe levels on ore, not on a block you put there yourself ----
+  {
+    p.inv[p.selected] = ItemStack("iron_pickaxe", 1);
+    onBlockBroken(*lv, p, 5, 700, 5, reg().block(reg().blockId("iron_ore")), 0, true, false);
+    const double g1 = p.inv[p.selected].tag.is_object() ? p.inv[p.selected].tag.value("gx", 0.0) : 0.0;
+    onBlockBroken(*lv, p, 5, 700, 5, reg().block(reg().blockId("iron_ore")), 0, true, true);
+    const double g2 = p.inv[p.selected].tag.is_object() ? p.inv[p.selected].tag.value("gx", 0.0) : 0.0;
+    check(g1 > 0 && g2 == g1, "iron ore levels the pickaxe; a block you put there yourself gives nothing (0.9.0.24)");
+    p.inv[p.selected].clear();
+  }
 
   // ---- the journal ----
   Story s = storyOf(*lv, p);
@@ -326,99 +289,6 @@ int main(int argc, char** argv) {
   CommandSource cs; cs.level = lv.get(); cs.player = &p; cs.name = p.name;
   std::string r = runCommand(*lv, cs, "/learn all");
   check(knownSpells(p).size() == 29, "/learn all (" + r + ")");
-
-  // ---- the passive skill trees (sim/skilltree.h; data/skilltree.json) ----
-  if (!skillTrees().empty()) {
-    const SkillTree* W = nullptr; for (auto& t : skillTrees()) if (t.key == "warrior") W = &t;
-    const TreeNode* start = nullptr; if (W) for (auto& n : W->nodes) if (n.start) start = &n;
-    check(W && W->nodes.size() == 40, "the Knight tree: a start, three arms of six, a sprig of three and a mastery road of four on each");
-    check(start && start->id == "warrior", "Knight start id stays warrior");
-    {
-      int armsUp = 0;
-      if (W) for (const TreeNode& n : W->nodes) if (!n.start && n.y < -10.f) armsUp++;
-      check(W && armsUp == (int)W->nodes.size() - 1, "the Knight tree is a Y: every arm leaves the start up the page");
-    }
-    {
-      bool unique = true, mageOnHit = true, banned = false;
-      std::string why;
-      static const char* BAN[] = {
-        "Last Stand", "Afterimage", "Thick Hide", "Light Feet", "Deep Breath", "Night Oil", "Kind Rest",
-        "Wider Cut", "Hotter Word", "Deeper Cold", "Short Rest", "Ready Again", "Spring", "Bound",
-        "Lessons Stick", "Quick Study", "Double Pouch", "Cut Purse", "Spark", "Kindling", "Numb Air", "Ember", "Rime", "Nick"
-      };
-      for (const SkillTree& t : skillTrees()) {
-        std::map<std::string, std::string> titles, sigs;
-        for (const TreeNode& n : t.nodes) {
-          if (!n.start && titles.count(n.title)) { unique = false; why += " title " + n.title; }
-          titles[n.title] = n.id;
-          std::string sig;
-          for (const auto& b : n.bonus) sig += b.attr + ":" + std::to_string(b.v) + ":" + std::to_string(b.pct) + ";";
-          if (!n.start && !sig.empty() && sigs.count(sig)) { unique = false; why += " clone " + n.id + "/" + sigs[sig]; }
-          if (!sig.empty()) sigs[sig] = n.id;
-          if (t.key == "mage") for (const auto& b : n.bonus)
-            if (b.attr == "burn_chance" || b.attr == "slow_chance" || b.attr == "bleed_chance" || b.attr == "poison_chance") {
-              mageOnHit = false; why += " mage " + n.id + " " + b.attr;
-            }
-          for (const char* b : BAN) if (n.title == b) { banned = true; why += " banned " + n.title; }
-        }
-      }
-      check(unique, "every tree node has its own title and its own bonus" + why);
-      check(mageOnHit, "mage nodes use spell verbs, not melee-on-hit chances" + why);
-      check(!banned, "no leftover clone or imported titles" + why);
-    }
-    int nTrees = 0, keystones = 0; bool fat = true, named = true;
-    for (const SkillTree& t : skillTrees()) {
-      nTrees++;
-      for (const TreeNode& n : t.nodes) {
-        if (n.title.empty() || n.desc.empty() || n.desc.find('(') != std::string::npos) named = false;
-        for (const std::string& tg : n.tags) if (tg == "Keystone") keystones++;
-        for (auto& b : n.bonus) {
-          if (b.attr.rfind("grant_spell.", 0) == 0) continue;
-          if (b.attr == "venom_undead" || b.attr == "venom_lethal") continue;
-          if (b.pct && std::fabs(b.v) + 1e-5f < 0.04f) fat = false;
-          if (!b.pct && std::fabs(b.v) + 1e-5f < 1.f) fat = false;
-        }
-      }
-    }
-    check(nTrees == 4, "four path trees");
-    check(keystones == 12, "three keystones on each tree");
-    check(named, "every node has a title and plain words");
-    check(fat, "every bonus is fat enough to feel");
-    if (W) {
-      treeReset(p);
-      const int before = treePointsEarned(p);
-      for (auto& sk : magicData().skills) skillGain(*lv, p, sk.key, 200000);
-      check(treePointsEarned(p) > before && treePointsEarned(p) >= 10, "skill levels earn tree points (" + std::to_string(treePointsEarned(p)) + ")");
-      const float hp0 = p.maxHp;
-      check(start && !treeLearn(p, "warrior", start->links.empty() ? start->id : start->links[0]) , "a node not joined to anything can't be learnt first");
-      check(start && treeLearn(p, "warrior", start->id), "the tree's start can be");
-      check(p.maxHp > hp0 && treeAttr(p, "damage") > 0, "and its bonuses apply (health " + std::to_string((int)hp0) + " -> " + std::to_string((int)p.maxHp) + ", damage +" + std::to_string(treeAttr(p, "damage")) + ")");
-      check(start && !start->links.empty() && treeLearn(p, "warrior", start->links[0]), "then a node joined to it");
-      const SkillTree* R = nullptr; for (auto& t : skillTrees()) if (t.key == "ranger") R = &t;
-      const TreeNode* rs = nullptr; if (R) for (auto& n : R->nodes) if (n.start) rs = &n;
-      check(rs && !treeLearn(p, "ranger", rs->id), "one class at a time: not the ranger's start as well");
-      treeReset(p);
-      check(treePointsSpent(p) == 0 && p.maxHp == hp0, "a reset gives the points back");
-      p.stats["tree"]["nodes"] = json::array({"warrior", "warrior_159"});
-      check(treeSanitise(p) == 1 && treeHas(p, "warrior") && !treeHas(p, "warrior_159"), "an old import id is dropped; the Knight start stays");
-      p.stats["tree"]["nodes"] = json::array({"warrior", "warrior_159"});
-      p.recalcMax();
-      check(treeHas(p, "warrior") && !treeHas(p, "warrior_159"), "recalc drops old ids too, as a load would");
-      treeReset(p);
-      check(treeLearn(p, "warrior", "warrior"), "start again for a keystone");
-      bool might = true;
-      for (const char* id : {"w_might1", "w_might2", "w_might3", "w_might4", "w_might5", "w_might6"})
-        if (!treeLearn(p, "warrior", id)) might = false;
-      check(might && treeHas(p, "w_might6"), "the Might keystone can be learnt");
-      const int iG = W->find("w_guard6"), iW = W->find("w_wound6");
-      check(iG >= 0 && !treeWhyNot(p, *W, W->nodes[iG]).empty() && iW >= 0 && !treeWhyNot(p, *W, W->nodes[iW]).empty(),
-            "one Keystone: the other two are refused");
-      TreeNode sample; sample.title = "Keen";
-      check(treeNodeGainLine(sample) == "Keen", "a node's toast is its title");
-      sample.title.clear();
-      check(treeNodeGainLine(sample) == "Learnt", "a nameless node still has a line");
-    }
-  }
 
   // ---- scrolls, spellbooks and the inscription table (sim/spell_items.h, docs/MAGIC_MERGE.md) ----
   {
@@ -457,9 +327,9 @@ int main(int argc, char** argv) {
     CraftMatch cm = matchGrid(grid, 2);
     ItemStack got = cm.ok ? cm.result() : ItemStack();
     check(cm.ok && got.id == "iron_sword" && gearGems(got).size() == 1 && gearGems(got)[0] == "ruby" && got.tag["en"]["sharp"] == 2, "an iron sword and a ruby in the grid: the ruby set in its socket, its enchantment kept");
-    const float d0 = treeAttrPct(p, "damage");
+    const float d0 = gearAttrPct(p, "damage");
     p.inv[0] = got; p.selected = 0;
-    check(near(treeAttrPct(p, "damage") - d0, 0.05f), "held, the ruby adds 5% damage");
+    check(near(gearAttrPct(p, "damage") - d0, 0.05f), "held, the ruby adds 5% damage");
     grid[0] = got; grid[1] = ItemStack("sapphire", 1);
     check(!matchGrid(grid, 2).ok, "an iron sword has one socket: no second gem");
     check(gearSockets(ItemStack("diamond_sword", 1)) == 2 && gearSockets(ItemStack("stone", 1)) == 0 && gemSocketsLine(got).find("Ruby") != std::string::npos, "a diamond sword has two sockets, a stone none; the tooltip names the gem");
@@ -605,12 +475,11 @@ int main(int argc, char** argv) {
 
   // ---- creature levels: set once from the party near it, elites, +8% health / +5% damage a level, a party's fight ----
   {
-    const json keepSkills = p.stats.value("skills", json::object());
-    json sk = json::object(); for (auto& d : magicData().skills) sk[d.key] = skillXpFor(20); p.stats["skills"] = sk;
+    const std::vector<ItemStack> keepArmor = p.armor;
+    for (int i = 0; i < 4; i++) { static const char* A[4] = {"iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots"}; p.armor[i] = ItemStack(A[i], 1); }
     const int L = playerCombatLevel(p);
-    const int want = 14 * 20 / 12 + progressMobLevels(progressTier(p));
-    check(L == want, "all fourteen skills at 20: combat level " + std::to_string(L));
-    check(L < 14 * 20 / 8, "the land trails a matching-every-eight-levels formula (" + std::to_string(L) + ")");
+    const int want = gearScore(p) + progressMobLevels(progressTier(p));
+    check(L == want && L > 1, "an iron set: combat level " + std::to_string(L) + " (your gear)");
     int lo = 999, hi = 0, elites = 0, plain = 0, plainOk = 0; float base = 0;
     for (int i = 0; i < 300; i++) {
       Entity* z = spawnCreature(*lv, "skeleton", 0, p.pos + vec3(3, 0, 3));
@@ -643,7 +512,7 @@ int main(int argc, char** argv) {
     mobLevelUpdate(*lv, *z);
     check(near(z->maxHp, hp1, 0.05), "they leave: back as it was");
     z->removed = true; lv->tick(TICK_DT);
-    p.stats["skills"] = keepSkills;
+    p.armor = keepArmor;
   }
 
   printf("[spell ranks: a long road to mastery]\n");
@@ -655,178 +524,6 @@ int main(int argc, char** argv) {
     check(rankAfter(150) < 10 && rankAfter(150) >= 5, "150: well along, not yet mastered (" + std::to_string(rankAfter(150)) + ")");
     check(rankAfter(300) == 10, "about three hundred: mastered");
     p.stats["spellXp"] = keepX;
-  }
-
-  printf("[the skill perks: each does what its description says (data/magic.json, numbers in sim/balance.h)]\n");
-  {
-    const json keepSk = p.stats.value("skills", json::object());
-    const vec3 keepPos = p.pos;
-    p.pos = vec3(40.5f, 700, 40.5f);
-    auto noSkills = [&]() { p.stats["skills"] = json::object(); };
-    auto setSkill = [&](const char* k, int L) { json sk = p.stats.value("skills", json::object()); sk[k] = skillXpFor(L); p.stats["skills"] = sk; };
-    auto rate = [](int n, const std::function<bool()>& f) { int k = 0; for (int i = 0; i < n; i++) k += f() ? 1 : 0; return k / (double)n; };
-    auto plain = [&](const char* type, vec3 at) -> Creature* {
-      auto* c = dynamic_cast<Creature*>(spawnCreature(*lv, type, 0, at));
-      if (c) { c->data.erase("armor"); c->variant = ""; c->hp = c->maxHp = 40; c->invulnT = 0; }
-      return c;
-    };
-    noSkills();
-    // ---- Woodcutting ----
-    {
-      std::map<std::string, int> logs{{"birch_log", 10}}, extras;
-      woodcuttingFelled(p, logs, extras, "birch_sapling");
-      check(logs["birch_log"] == 10 && !extras.count("birch_sapling"), "no Woodcutting perks: a felled tree's logs as they were, no sapling promised");
-      setSkill("woodcutting", 30);
-      woodcuttingFelled(p, logs, extras, "birch_sapling");
-      check(extras["birch_sapling"] == 1 && logs["birch_log"] == 10, "Forester: a felled tree always leaves a sapling");
-      woodcuttingFelled(p, logs, extras, "birch_sapling");
-      check(extras["birch_sapling"] == 1, "Forester: ...one, not one more when it already dropped one");
-      setSkill("woodcutting", 60);
-      std::map<std::string, int> l2{{"birch_log", 10}}, e2;
-      woodcuttingFelled(p, l2, e2, "birch_sapling");
-      check(l2["birch_log"] == 12, "Lumberjack: a fifth more logs (10 -> " + std::to_string(l2["birch_log"]) + ")");
-      double avg = 0; for (int i = 0; i < 4000; i++) { std::map<std::string, int> l3{{"birch_log", 3}}, e3; woodcuttingFelled(p, l3, e3, ""); avg += l3["birch_log"]; }
-      avg /= 4000;
-      check(avg > 3.5 && avg < 3.7, "Lumberjack: three logs give 3.6 on average (" + std::to_string(avg) + ")");
-      const double lone = rate(4000, [&] { return woodcuttingExtraLog(p); });
-      check(lone > 0.17 && lone < 0.23, "Lumberjack: a log chopped on its own gives another one time in five (" + std::to_string(lone) + ")");
-      check(woodcuttingFellWear(p, 10) == 5, "felling ten logs wears the axe 5 without Heartwood");
-      check(rate(2000, [&] { return woodcuttingSavesWear(p); }) == 0, "...and every log chopped wears it");
-      setSkill("woodcutting", 90);
-      check(woodcuttingFellWear(p, 10) == 3 && woodcuttingFellWear(p, 1) == 1, "Heartwood: felling wears the axe half as much (10 logs: 3)");
-      const double sv = rate(4000, [&] { return woodcuttingSavesWear(p); });
-      check(sv > 0.45 && sv < 0.55, "Heartwood: a log chopped on its own wears the axe half the time (" + std::to_string(sv) + ")");
-      noSkills();
-      check(rate(2000, [&] { return woodcuttingExtraLog(p); }) == 0, "no extra logs without Lumberjack");
-    }
-    // ---- Fishing ----
-    {
-      check(near(fishingBiteFactor(p), 1) && fishingCatchCount(p, "fish") == 1 && near(fishingTreasureFactor(p), 1), "no Fishing perks: bites, catches and treasure as they were");
-      auto treasure = [&] { int t = 0; for (int i = 0; i < 6000; i++) t += fishingCatch(*lv, 0, p.pos, 0, fishingTreasureFactor(p)).kind == "treasure"; return t / 6000.0; };
-      const double t0 = treasure();
-      setSkill("fishing", 30);
-      check(near(fishingBiteFactor(p), 1.5f), "Patient Angler: a bite stays on the hook half again as long");
-      setSkill("fishing", 60);
-      const double dc = rate(4000, [&] { return fishingCatchCount(p, "fish") == 2; });
-      check(dc > 0.17 && dc < 0.23 && fishingCatchCount(p, "treasure") == 1 && fishingCatchCount(p, "junk") == 1, "Double Catch: one fish in five comes with a second (" + std::to_string(dc) + "), never treasure or junk");
-      setSkill("fishing", 90);
-      const double t1 = treasure();
-      check(t0 > 0.025 && t0 < 0.055 && t1 > 0.10 && t1 < 0.14, "Sea's Favour: treasure three times as often (" + std::to_string(t0) + " -> " + std::to_string(t1) + ")");
-      noSkills();
-    }
-    // ---- Melee ----
-    {
-      p.mode = "survival"; p.statLck = 0;
-      Creature* a = plain("skeleton", p.pos + vec3(0, 0, -2));
-      auto crits = [&] { int n = 0; float base = 1e9f; std::vector<float> got;
-        for (int i = 0; i < 6000; i++) { a->staggerT = 0; a->posture = 0; bool fin = false; got.push_back(combatRpgOutgoing(*lv, p, *a, 10, fin)); base = std::min(base, got.back()); }
-        for (float g : got) n += g > base + 0.01f; return n / 6000.0; };
-      const double c0 = crits();
-      setSkill("melee", 30);
-      const double c1 = crits();
-      check(c1 - c0 > 0.045 && c1 - c0 < 0.08, "Keen Edge: a sixteenth more of your blows are critical (" + std::to_string(c0) + " -> " + std::to_string(c1) + ")");
-      noSkills();
-      Creature* b = plain("skeleton", p.pos + vec3(1.2f, 0, -2));
-      p.inv[p.selected] = ItemStack("iron_sword", 1); p.attackCd = 0;
-      float bh = b->hp;
-      float dealt = attackEntity(*lv, p, *a);
-      check(dealt > 0 && near(b->hp, bh), "without Cleave a blow touches only its target");
-      setSkill("melee", 60);
-      a->hp = a->maxHp = 400; a->invulnT = 0; b->invulnT = 0; p.attackCd = 0; bh = b->hp;   // (sturdy: a critical blow of a mastered blade must not kill it before the checks below)
-      dealt = attackEntity(*lv, p, *a);
-      check(dealt > 0 && near(bh - b->hp, dealt / 3, 0.6), "Cleave: the foe beside your target takes a third (" + std::to_string(dealt) + " -> " + std::to_string(bh - b->hp) + ")");
-      Creature* far = plain("skeleton", p.pos + vec3(8, 0, -2));
-      a->hp = a->maxHp = 400; a->invulnT = 0; b->removed = true; p.attackCd = 0; const float fh = far->hp;
-      attackEntity(*lv, p, *a);
-      check(near(far->hp, fh), "Cleave: ...not one across the field");
-      far->removed = true;
-      setSkill("melee", 90);
-      a->hp = a->maxHp = 400; a->invulnT = 0; p.attackCd = 0; p.hp = 10;
-      dealt = attackEntity(*lv, p, *a);
-      check(dealt > 0 && near(p.hp, 10 + dealt * 0.05f, 0.01), "Bloodthirst: you heal a twentieth of the melee damage you deal (" + std::to_string(p.hp - 10) + ")");
-      a->removed = true; p.hp = p.maxHp; p.inv[p.selected].clear();
-      noSkills();
-    }
-    // ---- Archery ----
-    {
-      check(near(archerySpeedFactor(p), 1) && !archeryKeepsArrow(p) && near(archeryRangeFactor(p, 30), 1), "no Archery perks: arrows as they were");
-      setSkill("archery", 30);
-      check(near(archerySpeedFactor(p), 1.1f), "Steady Aim: arrows fly a tenth faster (their damage follows their speed)");
-      setSkill("archery", 60);
-      const double kept = rate(6000, [&] { return archeryKeepsArrow(p); });
-      check(kept > 0.30 && kept < 0.37, "Retrieval: one arrow in three isn't used up (" + std::to_string(kept) + ")");
-      setSkill("archery", 90);
-      check(near(archeryRangeFactor(p, 25), 1.25f) && near(archeryRangeFactor(p, 20), 1.25f) && near(archeryRangeFactor(p, 12), 1), "Eagle Eye: from 20 blocks or more a quarter harder, not closer");
-      noSkills();
-    }
-    // ---- Taming ----
-    {
-      Creature* wolf = plain("wolf", p.pos + vec3(-3, 0, 0));
-      Creature* foe = plain("skeleton", p.pos + vec3(-3, 0, 2));
-      check(wolf && foe, "a wolf and a skeleton to try it on");
-      if (wolf && foe) {
-        wolf->owner = p.name; wolf->tamed = true; wolf->kept = true;
-        auto harm = [&] { wolf->hp = 40; wolf->invulnT = 0; damageEntity(*lv, *wolf, 8, nullptr, "generic"); return 40 - wolf->hp; };
-        auto bite = [&] { foe->hp = 40; foe->invulnT = 0; DamageSrc s; s.knock = 0; damageEntity(*lv, *foe, 6, wolf, "mob", s); return 40 - foe->hp; };
-        const float h0 = harm(), b0 = bite();
-        setSkill("taming", 30);
-        const float h1 = harm();
-        check(near(h0, 8) && near(h1, 6), "Bonded: your creatures take a quarter less harm (8 -> " + std::to_string(h1) + ")");
-        setSkill("taming", 60);
-        const float b1 = bite();
-        check(near(b0, 6) && near(b1, 8), "Pack Leader: your creatures hit a third harder (" + std::to_string(b0) + " -> " + std::to_string(b1) + ")");
-        wolf->owner = "Somebody";
-        check(near(harm(), 8), "...only your own creatures");
-        wolf->removed = true; foe->removed = true;
-      }
-      setSkill("taming", 1);
-      check(near(tameChanceOf(p, 0.3f), 0.3f), "taming without a perk: the creature's chance");
-      setSkill("taming", 60);
-      check(near(tameChanceOf(p, 0.3f), 0.3f * bal::PERK_KIND_HAND), "Kind Hand, until Beast Master: a quarter more readily");
-      setSkill("taming", 90);
-      check(near(tameChanceOf(p, 0.3f), 1), "Beast Master: taming always works the first time");
-      noSkills();
-    }
-    // ---- Cooking ----
-    {
-      PlayerController pc(*lv, p);
-      const ItemDef* beef = reg().item("cooked_beef");
-      auto eat = [&] { p.foodCd = 0; p.hp = 4; clearEffects(p); ItemStack s("cooked_beef", 1); pc.eatFood(s, *beef, false); };
-      eat();
-      const float cd0 = p.foodCd;
-      check(beef && cd0 > 2 && !hasEffect(p, "regen"), "eating without the perks: the usual wait, no Regeneration");
-      setSkill("cooking", 60);
-      eat();
-      check(near(p.foodCd, cd0 * 0.6f), "Quick Bite: the wait between bites two-fifths shorter (" + std::to_string(p.foodCd) + "s)");
-      setSkill("cooking", 90);
-      eat();
-      check(hasEffect(p, "regen") && near(effectTime(p, "regen"), 6, 0.05), "Feast: eating gives 6 seconds of Regeneration");
-      clearEffects(p); p.hp = p.maxHp; p.foodPool = 0;
-      noSkills();
-    }
-    // ---- Defence ----
-    {
-      p.armor[0] = ItemStack("iron_helmet", 1);
-      for (int i = 0; i < 100; i++) wearArmor(p);
-      const int w0 = p.armor[0].d;
-      setSkill("defence", 90);
-      p.armor[0].d = 0;
-      for (int i = 0; i < 100; i++) wearArmor(p);
-      const int w1 = p.armor[0].d;
-      check(w0 == 100 && w1 > 30 && w1 < 70, "Unbreakable: armour wears half as fast (100 blows: " + std::to_string(w0) + " -> " + std::to_string(w1) + ")");
-      p.armor[0].clear();
-      noSkills();
-    }
-    // ---- Exploring ----
-    {
-      const float m0 = moveFactor(p);
-      setSkill("exploring", 30);
-      const float m1 = moveFactor(p);
-      setSkill("exploring", 90);
-      const float m2 = moveFactor(p);
-      check(near(m1, m0 * 1.05f) && near(m2, m0 * 1.10f), "Pathfinder 5% faster on your feet, Wayfarer another 5% (" + std::to_string(m0) + " -> " + std::to_string(m1) + " -> " + std::to_string(m2) + ")");
-    }
-    p.stats["skills"] = keepSk; p.pos = keepPos;
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);

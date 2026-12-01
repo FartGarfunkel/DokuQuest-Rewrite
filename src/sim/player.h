@@ -41,6 +41,7 @@ struct PlayerInput {
   float mx = 0, mz = 0, lookX = 0, lookY = 0;
   bool jump = false, sneak = false, sprint = false, attack = false, attackPressed = false, use = false, usePressed = false;
   bool drop = false, dropAll = false, pick = false, swap = false, place = false, crawl = false, crawlHeld = false, dodge = false;
+  bool techHead = false;   // the head tech's button (sim/tech.h)
   bool hotRow = false;   // the hotbar swaps with the next row of the bag (the rows turn round like pages)
   int slot = -1, wheel = 0;
 };
@@ -75,6 +76,11 @@ public:
   // clothes, under the armour (sim/clothing.h): 10 slots in ClothSlot order (head face neck shirt coat hands waist legs feet
   // socks). clothesSet: the starting clothes were handed out (a new player, or one from before clothes: the creator's)
   std::vector<ItemStack> clothes;
+  // the suit's active tech (sim/tech.h): 3 slots, head body legs (saved as inv.tech); their cooldowns, the dash under way,
+  // the jumps left in the air
+  std::vector<ItemStack> tech;
+  float techCd[3] = {0, 0, 0}, techDashT = 0, techDashYaw = 0;
+  int airJumps = 0;
   bool clothesSet = false;
   float packFuel = 0;               // the pack's burn left, seconds (a canister from the bag fills it when it's out)
   float exposure = 0;               // 0..100: too cold or too hot for your suit (sim/suit.h); at 100 it hurts
@@ -98,7 +104,6 @@ public:
   u8 atkMove = 0, atkCombo = 0;
   float atkT = 0, atkYaw = 0, atkPitch = 0, atkGap = 10;
   std::vector<u32> atkHit;
-  int statCon = 0, statStr = 0, statAgi = 0, statInt = 0, statLck = 0, statFoc = 0, statPoints = 0;
   float fuel = 0;
   float invuln = 0, hurtFlash = 0, hurtTilt = 0, burn = 0, slow = 0;
   float foodCd = 0, foodPool = 0, eatAnim = 0, attackCd = 0;
@@ -116,6 +121,7 @@ public:
   // their bags only changes when their game saves them)
   bool netHands = false; std::string netHeld, netHeldModel, netOffItem, netOffItemModel; json netArmor, netHeldTag, netOffTag, netArmorTags;   // (the tags: their dyes and trims, net/protocol.h stackLookTag)
   json netSuit;                     // a guest's space suit as their game says (the ids of its three pieces: sim/suit.h)
+  json netClothes;                  // ...and their clothes (sim/clothing.h clothesNetJson)
   // the host's drawing of a guest (net/server_host.cpp applyMe, client/session.cpp showReplicas): their news queued with its
   // moment and put on this copy when their smoothed body gets there, so what they do is seen with where they are
   std::shared_ptr<Player> netView; std::deque<std::pair<double, json>> netViewQ;

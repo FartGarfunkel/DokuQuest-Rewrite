@@ -691,9 +691,37 @@ void Panel::end() {
 }
 
 // ---- slots ------------------------------------------------------------------------------------------------
+static bool g_glassUi = true;
+void setGlassUi(bool on) { g_glassUi = on; }
+bool glassUi() { return g_glassUi; }
+
 void drawSlot(ImDrawList* dl, ImVec2 p, float s, const SlotLook& lk) {
   float z = Z();
   ImVec2 b = p + ImVec2(s, s);
+  if (lk.inv && (g_glassUi || lk.round)) {
+    // a tile of the tablet's glass: lighter than the screen behind it, a thin lit rim, rounded (a circle for the gear worn)
+    const float in = std::max(1.f, s * 0.04f), r = lk.round ? s * 0.5f - in : s * 0.16f;
+    const ImVec2 a0 = p + ImVec2(in, in), b0 = b - ImVec2(in, in), c = (p + b) * 0.5f;
+    const ImU32 fill = lk.bg ? lk.bg : lk.out && lk.ready ? IM_COL32(255, 214, 120, 46) : lk.hover ? IM_COL32(170, 230, 255, 58) : IM_COL32(150, 205, 240, 34);
+    const ImU32 rim = lk.sel ? IM_COL32(255, 206, 110, 235) : IM_COL32(170, 230, 255, lk.hover ? 200 : 120);
+    if (lk.round) {
+      dl->AddCircleFilled(c, s * 0.5f - in, fill, 32);
+      dl->AddCircle(c, s * 0.5f - in * 1.5f, IM_COL32(8, 30, 52, 110), 32, std::max(1.f, 3 * z));
+      dl->AddCircle(c, s * 0.5f - in, rim, 32, std::max(1.f, (lk.sel ? 2.4f : 1.4f) * z));
+      dl->AddCircle(c, s * 0.5f - in * 3.f, IM_COL32(255, 255, 255, 26), 32, std::max(1.f, z));
+    } else {
+      dl->AddRectFilled(a0, b0, fill, r);
+      dl->AddRectFilledMultiColor(a0 + ImVec2(r * 0.4f, z), ImVec2(b0.x - r * 0.4f, a0.y + s * 0.22f), IM_COL32(255, 255, 255, 30), IM_COL32(255, 255, 255, 30), IM_COL32(255, 255, 255, 0), IM_COL32(255, 255, 255, 0));
+      dl->AddRect(a0, b0, rim, r, 0, std::max(1.f, (lk.sel ? 2.4f : 1.2f) * z));
+    }
+    if (lk.out && lk.ready) dl->AddRect(a0, b0, IM_COL32(255, 206, 110, 150), r, 0, 2 * z);
+    if (lk.focus) {
+      if (lk.round) { dl->AddCircle(c, s * 0.5f + 1.5f * z, IM_COL32(0, 20, 40, 200), 32, 2 * z); dl->AddCircle(c, s * 0.5f, IM_COL32(120, 240, 255, 255), 32, 3 * z); }
+      else { dl->AddRect(p - ImVec2(2, 2) * z, b + ImVec2(2, 2) * z, IM_COL32(0, 20, 40, 200), r + 2 * z, 0, 2 * z); dl->AddRect(p - ImVec2(1, 1) * z, b + ImVec2(1, 1) * z, IM_COL32(120, 240, 255, 255), r + 1 * z, 0, 3 * z); }
+    }
+    if (lk.full) { ImVec2 q(b.x - 9 * z, p.y + 2 * z); dl->AddCircleFilled(q + ImVec2(3.5f, 3.5f) * z, 4 * z, col::ember); }
+    return;
+  }
   if (lk.inv) {
     ImU32 bg = lk.bg ? lk.bg : lk.out && lk.ready ? col::rgb(0x2d2418) : lk.hover ? col::rgb(0x2a221b) : col::sl;
     dl->AddRectFilled(p, b, bg);

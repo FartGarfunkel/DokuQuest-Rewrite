@@ -124,7 +124,6 @@ struct Talk {
   std::string tab = "buy";             // the shop's page
   bool closeNow = false;               // the screen should close
   std::string openScreen;              // "path" (the path window), "" = none
-  std::string pathHint;
   bool greetLine = false;
   int voiceLines = 0;                  // bumps each time a line is said (the text types out again)
   std::string spoken; float spokenVol = 0.5f; int spokenN = 0;   // what the villager says aloud, and how loud: the screen babbles it (spokenN bumps each time)
@@ -141,25 +140,7 @@ void talkClosed(Level& lv, Player& p, Talk& t);
 void npcHearChat(Level& lv, Player& p, const std::string& line);   // a villager nearby answers a line said in town
 
 // ---- paths.js: Knight, Ranger, Mage chosen at a village guard, fletcher, librarian or elder; the Rogue at an innkeeper ----
-int combatLevel(const Player& p);
-int pathPoints(const Player& p);                                // (a Friend's advanced lessons add to it: sim/village_life.h)
-int pathSpent(const Player& p);
-bool pathPick(Level& lv, Player& p, const std::string& k);     // walk a path (combat level 20)
-bool pathLearn(Level& lv, Player& p, const std::string& talent);
-bool pathForget(Level& lv, Player& p);                          // 20 gold coins (less for a Friend at a village's trainer: sim/village_life.h)
-int pathMaxHealthBonus(const Player& p);                        // the Knight's two hearts (+4): Player::recalcMax adds it
-// the Knight's and Ranger's talents for the combat code (Mage ones are in sim/magic.cpp)
-float pathMeleeFactor(const Player& p);                         // Heavy Blows
-float pathArrowFactor(const Player& p, float distance);         // Ranger base, Eagle Eye, Deadeye
-bool pathArrowPoisons(const Player& p);                         // Poisoned Tips (4 s on what isn't undead)
-bool pathQuiverSaves(const Player& p);                          // Quiver Master: this arrow isn't used up (30 %)
-float pathSpeedFactor(const Player& p);                         // Fleet Foot
-bool pathCheatDeath(Level& lv, Player& p);                      // Unbreakable: true = stood on half a heart instead
-void pathCleave(Level& lv, Player& p, Creature& hit, float dealt);   // Cleaving Arc (call after a weapon blow)
-// the Rogue's: Backstab (a sneaking melee blow, sim/balance.h ROGUE_BACKSTAB) and Envenomed Edge (melee blows poison);
-// Nimble and its crit chance are in sim/balance.cpp, Light Fingers in sim/village_theft.cpp
-float pathBackstabFactor(const Player& p);
-float pathPetFactor(Level& lv, const Creature& victim, const Entity* attacker);   // Beast Friend (both ways)
+float companionHitFactor(Level& lv, const Creature& victim, const Entity* attacker);   // a companion's blow: the War Horn's rally
 
 // ---- the quest board block, gates, levers (itemUse) ----
 VillageRef boardVillage(Level& lv, int realm, ivec3 at);         // null: "this board belongs to no village"

@@ -89,7 +89,11 @@ private:
 };
 
 // slots and items
-struct SlotLook { bool sel = false, focus = false, hover = false, out = false, ready = false, full = false, inv = true, dimmed = false; ImU32 bg = 0; };
+struct SlotLook { bool sel = false, focus = false, hover = false, out = false, ready = false, full = false, inv = true, dimmed = false, round = false; ImU32 bg = 0; };   // round: a circle (the tablet's equipped slots)
+// the tablet's glass (Options > User Interface > Menus on: tablet, the default; ui/book.h): the menus' slots as rounded
+// glass tiles, the pages as the tablet's screen. Set with the book's theme each frame a menu draws (ui/book.cpp)
+void setGlassUi(bool on);
+bool glassUi();
 void drawSlot(ImDrawList* dl, ImVec2 p, float size, const SlotLook& lk);
 void drawItem(ImDrawList* dl, const ItemStack& s, ImVec2 p, float size, float alpha = 1, bool count = true);
 void drawIcon(ImDrawList* dl, const std::string& key, ImVec2 p, float size, float alpha = 1);

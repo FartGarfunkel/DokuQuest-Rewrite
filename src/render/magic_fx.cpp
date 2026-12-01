@@ -1,7 +1,7 @@
 // render/magic_fx.cpp — the client side of magic: spell sparks and bolts (game/magic.js spellFx/spellSpark/
 // spellRing/spellSpiral/castCircle, SpellBolt/ArcBolt trails and glows), the auras (ward, witchlight, levitation,
 // stoneskin, effect motes, the staff's motes), the enchanting table's floating book and its glyphs, the brewing
-// stand's bottles and bubbles, thrown potions; the HUD (mana bar, effect chips, skill pops, floating numbers);
+// stand's bottles and bubbles, thrown potions; the HUD (mana bar, effect chips, floating numbers);
 // the keys G / B / Z / K / J; opening the enchanting table and brewing stand. Sparks arrive through LevelFx
 // (sim/magic_fx.h): this layer wraps the level's fx sink and takes the kinds it draws.
 #include "ui/cinematic.h"
@@ -113,7 +113,6 @@ namespace {
 
 struct VBolt { std::string spell, fx; vec3 pos{0}, vel{0}; float age = 0; u32 target = 0; int realm = 0; };
 struct FloatText { vec3 pos{0}; std::string text; u32 col = 0xffffff; float t = 0; };
-struct Pop { std::string k; double xp = 0; double t = 0; };
 struct BookAnim { float yaw = 0, open = 0, flip = 0, leaf = -1, t = 0; std::vector<ivec3> shelves; float shelfT = 0; };
 struct QV { float x, y, z, cx, cy, size; u8 r, g, b, a; float shape, flat; };
 
@@ -159,12 +158,11 @@ public:
     sink = std::make_unique<MagicFxSink>(lv.fx, this, generic);
     lv.fx = sink.get();
     hUse = s.app.events.on("itemUse", [this](const json& a) { return onUse(a); }, 10);
-    hXp = s.app.events.on("skillXp", [this](const json& a) { onSkillXp(a); return true; });
     if (const char* t = std::getenv("DQ_MAGIC_TEST")) test = t;
   }
   ~MagicLayer() override {
     if (s.level && s.level->fx == sink.get()) s.level->fx = sink->inner;
-    s.app.events.off(hUse); s.app.events.off(hXp);
+    s.app.events.off(hUse);
   }
   const char* name() const override { return "magic-fx"; }
   int order() const override { return 500; }
@@ -292,13 +290,6 @@ public:
     if (k.find("stone") != std::string::npos || k.find("cobble") != std::string::npos) return hexRGBf("#8a8a8a");
     return vec3(0.6f);
   }
-  void onSkillXp(const json& a) {
-    if (!s.player || !a.is_array() || a.size() < 3 || a[0] != s.player->name) return;
-    std::string k = a[1]; double xp = a[2];
-    if (!pops.empty() && pops.back().k == k && s.app.time - pops.back().t < 1.2) { pops.back().xp += xp; pops.back().t = s.app.time; return; }
-    pops.push_back({k, xp, s.app.time});
-    while (pops.size() > 4) pops.pop_front();
-  }
   bool onUse(const json& a) {   // the enchanting table and the brewing stand open their panels
     if (!s.player || !a.is_array() || a.size() < 6 || a[0] != s.player->name || !a[5].is_number() || a[5].get<int>() < 0 || s.player->sneaking) return true;
     ivec3 at(a[2].get<int>(), a[3].get<int>(), a[4].get<int>());
@@ -319,11 +310,10 @@ public:
 
   GameSession& s;
   std::unique_ptr<MagicFxSink> sink;
-  int hUse = 0, hXp = 0;
+  int hUse = 0;
   std::vector<Spark> sparks;
   std::vector<VBolt> bolts;
   std::vector<FloatText> texts;
-  std::deque<Pop> pops;
   float flashT = 0;
   double scanT = 0, time = 0;
   std::vector<ivec3> tables, stands;
@@ -382,7 +372,7 @@ void MagicLayer::update(GameSession& gs, double dt) {
     if (in.pressed(Act::CastLeft) || padN) cycleQuickSpell(lv, *p);
     bool padBook = in.usingPad() && in.down(Act::Sneak) && in.pressed(Act::MenuUp) && p->held().empty() && !s.target.hit;
     if (in.pressed(Act::Spellbook) || padBook) app.pushScreen(makeSpellbookScreen());
-    else if (in.pressed(Act::Skills)) app.pushScreen(makeSkillsScreen());
+    else if (in.pressed(Act::Skills)) app.pushScreen(makeStatsScreen());
     else if (in.pressed(Act::Journal)) app.pushScreen(makeJournalScreen());
     magicState(lv, *p).jumpHeld = in.down(Act::Jump);
   }
@@ -719,18 +709,6 @@ void MagicLayer::drawHud(GameSession& gs) {
     dl->AddText(ImVec2(x, y + 3), blink ? IM_COL32(255, 255, 255, 120) : IM_COL32_WHITE, t.c_str());
     y += ts.y + 10;
   }
-  // skill pops (right of the crosshair)
-  float py = H * 0.42f;
-  for (auto& pp : pops) {
-    double age = app.time - pp.t;
-    if (age > 2.4) continue;
-    std::string t = "+" + std::to_string((long long)std::llround(pp.xp)) + " " + magicData().skillName(pp.k);
-    u32 c = 0xffffff; for (auto& sk : magicData().skills) if (sk.key == pp.k) c = hexColor(sk.col);
-    int a = (int)(255 * clampv((float)(2.4 - age) / 0.6f, 0.f, 1.f));
-    dl->AddText(ImVec2(W * 0.5f + 60, py - (float)age * 6), IM_COL32((c >> 16) & 255, (c >> 8) & 255, c & 255, a), t.c_str());
-    py += 18;
-  }
-  pops.erase(std::remove_if(pops.begin(), pops.end(), [&](const Pop& x) { return app.time - x.t > 2.4; }), pops.end());
   // floating numbers ("+5 XP", "Free!", "Mended")
   const Camera& c = s.frame.cam;
   for (auto& t : texts) {
@@ -791,7 +769,7 @@ void MagicLayer::runTest() {
   }
   if (testFrame == 200) {
     if (test == "spellbook") s.app.pushScreen(makeSpellbookScreen());
-    else if (test == "skills") s.app.pushScreen(makeSkillsScreen());
+    else if (test == "skills") s.app.pushScreen(makeStatsScreen());
     else if (test == "journal") s.app.pushScreen(makeJournalScreen());
     else if (test == "enchant" || test == "brew") { p.selected = 4; use(p.held().id, testAt, 2); }
   }

@@ -3,6 +3,7 @@
 #include "sim/gear_model.h"
 #include "sim/spell_items.h"
 #include "ui/magic_screens.h"
+#include "ui/tablet_screens.h"
 #include "client/app.h"
 #include "client/session.h"
 #include "assets/icons.h"
@@ -10,7 +11,7 @@
 #include "sim/enchanting.h"
 #include "sim/brewing.h"
 #include "sim/effects.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 #include "sim/rpg.h"
 #include "sim/guidance.h"
 #include "core/item_glint.h"
@@ -162,7 +163,6 @@ public:
     MagicState& m = magicState(*lv, *p);
     auto known = knownSpells(*p);
     auto knows = [&](const std::string& k) { return std::find(known.begin(), known.end(), k) != known.end(); };
-    const int lvl = skillLv(*p, "magic");
     const std::string activeAny = activeSpell(*p), active = rightSpellReady(*p) ? activeAny : std::string(), left = offSpell(*p), quick = quickSpell(*p);
     // a bookmark per school (its first tome on the ribbon)
     std::vector<ui::BookTab> tabs; std::vector<std::vector<std::string>> lists; std::vector<const std::array<std::string, 3>*> sch;
@@ -204,7 +204,7 @@ public:
       std::vector<std::pair<std::string, std::vector<std::string>>> br;
       for (size_t i = 0; i < lists.size(); i++) br.push_back({(*sch[i])[2], lists[i]});
       std::vector<std::string> names, skeys; for (size_t i = 0; i < lists.size(); i++) { names.push_back((*sch[i])[1]); skeys.push_back((*sch[i])[0]); }
-      row.draw = [this, lv, p, br, names, skeys, z, lvl, active, left, known, treeH](ImDrawList* dl, ImVec2 q, float w) {
+      row.draw = [this, lv, p, br, names, skeys, z, active, left, known, treeH](ImDrawList* dl, ImVec2 q, float w) {
         auto kn = [&](const std::string& k) { return std::find(known.begin(), known.end(), k) != known.end(); };
         const ImVec2 c(q.x + w * 0.5f, q.y + treeH * 0.5f);
         // laid out over the whole spread (rx across, ry down): the longest branches get the most level directions (the
@@ -249,7 +249,7 @@ public:
           ImVec2 prev = sn; bool prevLit = litN > 0;
           for (int i = 0; i < (int)o.size(); i++) {
             const std::string& k = o[i]; const SpellDef& S = magicData().spells.at(k);
-            const bool k1 = kn(k), near = !k1 && lvl + 5 >= S.lvl;
+            const bool k1 = kn(k), near = false;
             const float sway = ((i & 1) ? 1 : -1) * std::min(0.07f, 0.9f * nr / (R1 + step * (i + 1))) * (i > 0);
             const ImVec2 pt = at(ang + sway, R1 + step * (i + 1));
             dl->AddLine(prev, pt, k1 && prevLit ? sc : ui::withAlpha(ui::ink::muted, 0.55f), (k1 && prevLit ? 2.5f : 1.2f) * z);
@@ -276,17 +276,15 @@ public:
     for (size_t s = 0; s < lists.size(); s++) {
       ui::BookRows r;
       book.heading(r, (*sch[s])[1], inkOf((*sch[s])[2]));
-      book.para(r, "School level " + std::to_string(schoolLv(*p, (*sch[s])[0])) + " \xC2\xB7 Magic " + std::to_string(lvl) + " \xC2\xB7 " +
-        std::to_string((int)std::floor(m.mana < 0 ? manaMax(*p) : m.mana)) + " / " + std::to_string((int)manaMax(*p)) + " mana", ui::ink::muted, ui::F_SMALL);
-      // what this school's spells cost you: your attunement to it, and the armour you wear (sim/gear_model.h)
-      if (const float att = attunementCost(*p, (*sch[s])[0]), bur = burdenSpellCost(*p); att < 0.995f || bur > 1.005f)
-        book.para(r, (att < 0.995f ? "Attuned: its spells cost " + std::to_string((int)std::lround((1 - att) * 100)) + "% less" : std::string()) + (att < 0.995f && bur > 1.005f ? " \xC2\xB7 " : "") +
-                         (bur > 1.005f ? "Your armour: every spell costs " + std::to_string((int)std::lround((bur - 1) * 100)) + "% more" : std::string()), ui::ink::muted, ui::F_SMALL);
+      book.para(r, std::to_string((int)std::floor(m.mana < 0 ? manaMax(*p) : m.mana)) + " / " + std::to_string((int)manaMax(*p)) + " mana (your robes, staff and gems)", ui::ink::muted, ui::F_SMALL);
+      // what spells cost you with the armour you wear (sim/gear_model.h)
+      if (const float bur = burdenSpellCost(*p); bur > 1.005f)
+        book.para(r, "Your armour: every spell costs " + std::to_string((int)std::lround((bur - 1) * 100)) + "% more", ui::ink::muted, ui::F_SMALL);
       for (auto& k : lists[s]) {
         const SpellDef& S = md.spells.at(k);
         const bool kn = knows(k), R = k == active, Lh = kn && k == left, Q = kn && k == quick && p->stats.contains("spellQuick");
         const std::string name = kn ? spellTitle(*p, k) : S.name;
-        const std::string note = kn ? S.desc : std::string(lvl >= S.lvl ? "Find or craft its tome to learn it. " : "Needs Magic " + std::to_string(S.lvl) + ": cast spells to grow your Magic. ") + S.desc;
+        const std::string note = kn ? S.desc : std::string("Find or craft its tome to learn it. ") + S.desc;
         auto lines = ui::Book::wrap(ui::F_SMALL, note, book.pageW() - 26 * z);
         const int me = idx++;
         ui::BookRow row; row.sel = me; row.h = lh + lines.size() * sh + 7 * z;
@@ -331,96 +329,6 @@ public:
   int cur = -1;
 };
 
-// ---- skills and perks (skills.js + rpg.js) ------------------------------------------------------------------------
-// each skill's picture: the tool or thing it's about (an item of the game's own, drawn as its icon)
-static std::string skillIcon(const std::string& k) {
-  static const std::pair<const char*, const char*> M[] = {
-    {"mining", "iron_pickaxe"}, {"woodcutting", "iron_axe"}, {"excavation", "iron_shovel"}, {"farming", "wheat"}, {"fishing", "fishing_rod"},
-    {"melee", "iron_sword"}, {"archery", "bow"}, {"defence", "shield"}, {"smithing", "anvil"}, {"cooking", "cooked_beef"}, {"taming", "lead"},
-    {"magic", "enchanted_book"}, {"exploring", "compass"}, {"alchemy", "brewing_stand"},
-  };
-  for (auto& [s, i] : M) if (k == s && reg().item(i)) return i;
-  return reg().item("book") ? "book" : std::string();
-}
-class SkillsScreen : public MagicScreenBase {
-public:
-  const char* id() const override { return "skills"; }
-  void draw(App& a) override {
-    Player* p = player(a);
-    if (!p) return;
-    closeOn(a, Act::Skills);
-    if (a.input.pressed(Act::Journal) && frames > 1) { want = true; swapTo = 1; }
-    const MagicData& md = magicData();
-    book.begin(a, "##skills", {{"Skills", "iron_pickaxe"}, {"Perks", "experience_bottle"}});
-    const float z = ui::Z(), lh = ui::textSize(ui::F_BODY, "Ag").y + 2 * z;
-    ui::BookRows sk, pk;
-    book.heading(sk, "Skills");
-    book.para(sk, "Total level " + std::to_string(totalLevel(*p)) + ". Skills grow by doing (Magic: casting spells, beating foes with them, learning tomes). Each has perks at 15, 30, 45, 60 and 90, and every tenth level is a talent point for your tree.", ui::ink::muted, ui::F_SMALL);
-    for (auto& s : md.skills) {
-      const double xp = skillXp(*p, s.key);
-      const int L = skillLevel(xp);
-      const double lo = skillXpFor(L), hi = skillXpFor(std::min(99, L + 1));
-      const float pr = L >= 99 ? 1.f : (float)((xp - lo) / std::max(1.0, hi - lo));
-      std::string tip = thousands(xp) + " xp" + (L < 99 ? " \xC2\xB7 " + thousands(std::ceil(hi - xp)) + " to level " + std::to_string(L + 1) : std::string());
-      ui::BookRow row; row.h = lh + 10 * z;
-      row.draw = [name = s.name, col = s.col, icon = skillIcon(s.key), L, pr, tip, lh, z](ImDrawList* dl, ImVec2 q0, float w0) {
-        bool hot = false; rowHit(q0, w0, lh + 8 * z, &hot);
-        const float is = lh + 6 * z;   // the skill's picture on the left, its name and bar beside it
-        if (!icon.empty()) ui::drawIcon(dl, icon, ImVec2(q0.x, q0.y), is, L > 1 ? 1.f : 0.7f);
-        const ImVec2 q(q0.x + is + 6 * z, q0.y); const float w = w0 - is - 6 * z;
-        ui::text(dl, ui::F_BODY, q, inkOf(col), name.c_str());
-        std::string lv = std::to_string(L); ImVec2 ls = ui::textSize(ui::F_BODY, lv.c_str());
-        ui::text(dl, ui::F_BODY, ImVec2(q.x + w - ls.x, q.y), ui::ink::text, lv.c_str());
-        ImVec2 b0(q.x, q.y + lh + 1 * z), b1(q.x + w, q.y + lh + 6 * z);
-        dl->AddRectFilled(b0, b1, ui::ink::faint);
-        dl->AddRectFilled(b0, ImVec2(b0.x + (b1.x - b0.x) * std::clamp(pr, 0.f, 1.f), b1.y), inkOf(col));
-        dl->AddRect(b0, b1, ui::withAlpha(ui::ink::text, 0.5f), 0, 0, std::max(1.f, z));
-        if (hot) ui::setTooltip("%s", tip.c_str());
-      };
-      sk.push_back(std::move(row));
-    }
-    // perks: the ones you have, then the nearest few to come
-    struct P { std::string k, name, col, pn, desc; int lv; };   // (k: the skill)
-    std::vector<P> have, next;
-    for (auto& s : md.skills) {
-      int L = skillLv(*p, s.key);
-      auto it = md.perks.find(s.key);
-      if (it == md.perks.end()) continue;
-      for (auto& q : it->second) (L >= q.lvl ? have : next).push_back({s.key, s.name, s.col, q.name, q.desc, q.lvl});
-    }
-    std::stable_sort(next.begin(), next.end(), [&](const P& x, const P& y) { return x.lv - skillLv(*p, x.k) < y.lv - skillLv(*p, y.k); });
-    book.heading(pk, "Perks \xC2\xB7 " + std::to_string(have.size()) + " of " + std::to_string(have.size() + next.size()));
-    auto perk = [&](const P& o, bool got) {
-      ui::BookRow row; row.h = lh; row.keep = true;
-      row.draw = [o, got, icon = skillIcon(o.k), lh](ImDrawList* dl, ImVec2 q0, float) {
-        const float is = lh - 2 * ui::Z();
-        if (!icon.empty()) ui::drawIcon(dl, icon, ImVec2(q0.x, q0.y), is, got ? 1.f : 0.45f);
-        const ImVec2 q(q0.x + is + 5 * ui::Z(), q0.y);
-        ui::text(dl, ui::F_BODY, q, inkOf(o.col, got ? 1.f : 0.6f), o.pn.c_str());
-        std::string t = "  " + o.name + " " + std::to_string(o.lv);
-        ui::text(dl, ui::F_SMALL, ImVec2(q.x + ui::textSize(ui::F_BODY, o.pn.c_str()).x, q.y + 2 * ui::Z()), ui::ink::muted, t.c_str());
-      };
-      pk.push_back(std::move(row));
-      book.para(pk, o.desc, got ? ui::ink::text : ui::ink::muted, ui::F_SMALL, lh + 3 * z);
-    };
-    if (have.empty()) book.para(pk, "None yet. Each skill earns its perks as it levels up.", ui::ink::muted);
-    for (auto& o : have) perk(o, true);
-    if (!next.empty()) { book.gap(pk, 4 * z); book.sub(pk, "Coming next"); }
-    for (size_t i = 0; i < next.size() && i < 8u; i++) perk(next[i], false);
-    book.draw({sk, pk});
-    book.hint("K: close \xC2\xB7 J: your journal \xC2\xB7 point at a skill for its experience");
-    book.end();
-  }
-  void update(App& a, double dt) override {
-    if (want && swapTo == 1) { want = false; swapTo = 0; a.popScreen(); a.pushScreen(makeJournalScreen()); return; }
-    MagicScreenBase::update(a, dt);
-  }
-  int swapTo = 0;
-  ui::Book book;
-};
-
-// ---- the journal (rpg.js) ------------------------------------------------------------------------------------------
-// each chapter's picture: a thing of the game's own that the chapter is about
 static std::string chapterIcon(const std::string& id) {
   static const std::pair<const char*, const char*> M[] = {
     {"village", "bell"}, {"iron", "iron_pickaxe"}, {"tear", "rift_crystal"}, {"keepers", "realm_fragment"}, {"depths", "cinder_core"},
@@ -671,7 +579,7 @@ public:
     Player* p = player(a); Level* lv = level(a);
     if (!p || !lv) return;
     closeOn(a, Act::Journal);
-    if (a.input.pressed(Act::Skills) && frames > 1) { want = true; swapTo = 1; }
+    if (a.input.pressed(Act::Skills) && frames > 1) { want = true; swapTo = 3; }   // (K: your gear stats)
     Story s = storyOf(*lv, *p);
     playerName = p->name;
     book.begin(a, "##journal", {{"Your story", "book"}, {"What next", "compass"}, {"Compendium", "spawn_egg"}, {"Records", "clock"}});
@@ -697,9 +605,9 @@ public:
       if (in.pressed(Act::MenuUp)) nextCur = (nextCur + (int)goals.size() - 1) % (int)goals.size();
       if (in.pressed(Act::MenuOk) && nextCur >= 0) nextGo = nextCur;
     }
-    if (nextGo >= 0 && nextGo < (int)goals.size()) {   // following a goal: the points' and perks' ones open your skills
+    if (nextGo >= 0 && nextGo < (int)goals.size()) {   // following a goal: a tech to fit opens the tablet's Tech tab, a piece of gear its Stats
       const std::string k = goals[nextGo].key; nextGo = -1;
-      if (k == "stat" || k == "talent" || k == "perk") { want = true; swapTo = 1; }
+      if (k == "tech") { want = true; swapTo = 2; } else if (k == "gearlevel") { want = true; swapTo = 3; }
     }
     if (portraits.size() > 8) portraits.clear();   // (the pictures of the pages open: a few at most)
     ui::BookRows dex; dexRows(a, *p, dex, z);
@@ -734,7 +642,7 @@ public:
     book.gap(R, 6 * z);
     for (size_t i = 0; i < goals.size(); i++) {
       const NextGoal g = goals[i];
-      const bool opens = g.key == "stat" || g.key == "talent" || g.key == "perk";
+      const bool opens = g.key == "tech" || g.key == "gearlevel";
       const float h = std::max(ui::textSize(ui::F_BODY, "Ag").y + 6 * z, 26 * z);
       ui::BookRow row; row.h = h; row.sel = 3000 + (int)i;
       row.draw = [this, g, i, h, z, opens](ImDrawList* dl, ImVec2 q, float w) {
@@ -755,7 +663,7 @@ public:
   std::vector<NextGoal> goals;
   int nextCur = 0, nextGo = -1;
   void update(App& a, double dt) override {
-    if (want && swapTo == 1) { want = false; swapTo = 0; a.popScreen(); a.pushScreen(makeSkillsScreen()); return; }
+    if (want && swapTo >= 2) { const int to = swapTo; want = false; swapTo = 0; a.popScreen(); a.pushScreen(to == 2 ? makeTechScreen() : makeStatsScreen()); return; }
     MagicScreenBase::update(a, dt);
   }
   int swapTo = 0;
@@ -1008,7 +916,6 @@ public:
 } // namespace
 
 std::unique_ptr<Screen> makeSpellbookScreen() { return std::make_unique<SpellbookScreen>(); }
-std::unique_ptr<Screen> makeSkillsScreen() { return std::make_unique<SkillsScreen>(); }
 std::unique_ptr<Screen> makeJournalScreen() { return std::make_unique<JournalScreen>(); }
 std::unique_ptr<Screen> makeEnchantScreen(ivec3 at) { return std::make_unique<EnchantScreen>(at); }
 std::unique_ptr<Screen> makeInscriptionScreen(ivec3 at) { return std::make_unique<InscriptionScreen>(at); }

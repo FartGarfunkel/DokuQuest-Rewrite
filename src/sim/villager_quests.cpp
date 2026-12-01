@@ -1,16 +1,15 @@
 // sim/villager_quests.cpp — what the villagers have for you: errands and the quest board's bounties (villagers.js,
 // with the board's additions from dungeons.js, rpg.js scout/word, livingworld.js named foes and hearth.js the
 // missing; fairplay.js lapses; together.js shared jobs), the shops, the conversation (NpcTalk and everything that
-// adds to it: riftarc.js, riftlore.js, hearth.js, paths.js, rpg.js) and paths.js's path choice and talents.
+// adds to it: riftarc.js, riftlore.js, hearth.js, paths.js, rpg.js) and the trainers' talk.
 #include "core/tool_parts.h"
 #include "sim/villagers_internal.h"
 #include "sim/item_uses.h"
 #include "sim/village_theft.h"
 #include "sim/village_life.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 #include "sim/deeds.h"
 #include "sim/balance.h"
-#include "sim/skilltree.h"
 #include "sim/rpg.h"
 #include "sim/endstory.h"
 #include "sim/magic_data.h"
@@ -268,7 +267,6 @@ bool questFinish(Level& lv, Player& p, const std::string& qid) {
   if (R.value("em", 0) > 0) vGive(lv, p, ItemStack(COIN, R.value("em", 0)));
   if (R.contains("item") && R["item"].is_array() && reg().item(R["item"][0].get<std::string>())) vGive(lv, p, proceduralOf(R["item"][0].get<std::string>(), R["item"][1].get<int>()));
   if (R.value("xp", 0) > 0) grantXp(lv, p, R.value("xp", 0), p.pos + vec3(0, 1, 0));
-  if (R.contains("skill") && R["skill"].is_array()) skillGain(lv, p, R["skill"][0].get<std::string>(), R["skill"][1].get<double>());
   npcRep(lv, p, q.value("vid", std::string()), R.value("rep", 5));
   sfxUi(lv, p, "levelup");
   toast(lv, p, "Quest complete: " + q.value("title", std::string()) + " (+" + std::to_string(R.value("em", 0)) + " gold coins)", "epic");
@@ -354,85 +352,10 @@ bool shopTrade(Level& lv, Player& p, const Village& v, int npcIndex, const std::
   return true;
 }
 
-// ------------------------------------------------------------------ paths.js
-int combatLevel(const Player& p) {
-  int me = skillLv(p, "melee"), de = skillLv(p, "defence"), ar = skillLv(p, "archery"), ma = skillLv(p, "magic");
-  return (int)std::floor((me + de + std::max(ar, ma)) / 3.0 + (me + de) / 12.0);
-}
-static const json* pathOf(const Player& p) {
-  if (!p.stats.is_object() || !p.stats.contains("path") || !p.stats["path"].is_object()) return nullptr;
-  const json& P = p.stats["path"];
-  return magicData().paths.contains(P.value("k", "")) ? &P : nullptr;
-}
-int pathPoints(const Player& p) { int cl = combatLevel(p); int at = VD().value("pathAt", 20); return cl < at ? 0 : std::min(6, 1 + (cl - at) / 6 + pathLessons(p)); }   // (+ a Friend's lessons: sim/village_life.h)
-int pathSpent(const Player& p) { const json* P = pathOf(p); return P && P->contains("t") && (*P)["t"].is_object() ? (int)(*P)["t"].size() : 0; }
-int pathMaxHealthBonus(const Player& p) { return onPath(p, "knight") ? 4 : 0; }
-bool pathPick(Level& lv, Player& p, const std::string& k) {
-  const json& PD = magicData().paths;
-  if (!PD.contains(k) || pathOf(p) || combatLevel(p) < VD().value("pathAt", 20)) return false;
-  p.stats["path"] = {{"k", k}, {"t", json::object()}};
-  // who showed you (the trainer you were talking to: their name on the skill tree's tab, sim/deeds.h)
-  if (p.stats.contains("pathBy") && p.stats["pathBy"].is_object() && p.stats["pathBy"].value("k", std::string()) == k)
-    p.stats["path"]["by"] = p.stats["pathBy"].value("n", std::string());
-  p.stats.erase("pathBy");
-  toast(lv, p, "You walk the " + PD[k].value("name", k) + "'s path. " + PD[k].value("base", std::string()), "epic");
-  sfxUi(lv, p, "levelup");
-  pathTreeOnPick(lv, p, k);   // its skill tree's first node, free
-  return true;
-}
-bool pathLearn(Level& lv, Player& p, const std::string& id) {
-  const json* P = pathOf(p); if (!P) return false;
-  const json& D = magicData().paths[(*P)["k"].get<std::string>()];
-  int tier = -1; std::string nm;
-  for (int i = 0; i < (int)D["tiers"].size(); i++) for (auto& t : D["tiers"][i]) if (t[0] == id) { tier = i; nm = t[1]; }
-  if (tier < 0 || pathSpent(p) < tier * 2 || pathPoints(p) - pathSpent(p) <= 0 || ((*P).contains("t") && (*P)["t"].contains(id))) return false;
-  p.stats["path"]["t"][id] = 1;
-  sfxUi(lv, p, "enchant");
-  toast(lv, p, "Learned: " + nm, "good");
-  return true;
-}
-bool pathForget(Level& lv, Player& p) {
-  if (!pathOf(p)) return false;
-  const int price = pathForgetPrice(lv, p);   // (less at a village's trainer that thinks well of you: sim/village_life.h)
-  if (!payCoins(lv, p, price)) { toast(lv, p, "That takes " + std::to_string(price) + " gold coins", "warn"); return false; } p.stats["path"] = nullptr;
-  toast(lv, p, "You set your path aside. Choose again when you're ready.");
-  // the free first node of its tree is a node like any other now: more learnt than there are points, the tree starts over
-  if (treePointsSpent(p) > treePointsEarned(p)) { treeReset(p); toast(lv, p, "Your skill tree starts over: its points are yours to spend again", ""); }
-  return true;
-}
-float pathMeleeFactor(const Player& p) { return hasTal(p, "heavy") ? 1.1f : 1.f; }
-float pathBackstabFactor(const Player& p) { return p.sneaking && hasTal(p, "backstab") ? bal::ROGUE_BACKSTAB : 1.f; }   // (the trees' backstab: sim/balance.h meleeTechniqueFactor)
-float pathArrowFactor(const Player& p, float distance) {
+// ------------------------------------------------------------------ a companion's blow
+float companionHitFactor(Level& lv, const Creature& victim, const Entity* attacker) {
+  (void)victim;
   float k = 1;
-  if (onPath(p, "ranger")) { k *= 1.1f; if (hasTal(p, "eagle")) k *= 1.15f; if (hasTal(p, "deadeye") && distance > 20) k *= 1.5f; }
-  return k;
-}
-bool pathArrowPoisons(const Player& p) { return onPath(p, "ranger") && hasTal(p, "poison"); }
-bool pathQuiverSaves(const Player& p) { return hasTal(p, "quiver") && frand() < 0.3f; }
-float pathSpeedFactor(const Player& p) { return !p.flying && hasTal(p, "fleet") ? 1.08f : 1.f; }
-bool pathCheatDeath(Level& lv, Player& p) {
-  VillagerSystem* S = vsys(lv);
-  double now = S ? S->now : 0;
-  if (!hasTal(p, "unbreak") || p.data.value("ubAt", -1e9) > now - 120) return false;
-  p.data["ubAt"] = now; p.hp = 1; p.dead = false;
-  toast(lv, p, "Unbreakable! You stand, on half a heart", "epic"); sfxUi(lv, p, "levelup");
-  return true;
-}
-void pathCleave(Level& lv, Player& p, Creature& hit, float dealt) {
-  if (!hasTal(p, "arc") || dealt <= 0) return;
-  std::vector<Creature*> near;
-  for (auto& up : lv.entities()) {
-    auto* e = dynamic_cast<Creature*>(up.get());
-    if (!e || e == &hit || e->removed || !e->alive() || !e->T->hostile || !e->owner.empty() || e->realm != hit.realm) continue;
-    if (std::hypot(e->pos.x - hit.pos.x, e->pos.z - hit.pos.z) > 2.2f || std::fabs(e->pos.y - hit.pos.y) > 2) continue;
-    near.push_back(e);
-  }
-  for (Creature* e : near) { DamageSrc s; s.type = "cleave"; s.attacker = p.id; s.knock = 1.5f; e->hurt(lv, dealt * 0.25f, s); }
-}
-float pathPetFactor(Level& lv, const Creature& victim, const Entity* attacker) {
-  float k = 1;
-  if (!victim.owner.empty()) if (Player* o = findPlayer(lv, victim.owner)) if (hasTal(*o, "beast")) k *= 0.7f;
-  if (auto* ac = dynamic_cast<const Creature*>(attacker)) if (!ac->owner.empty()) if (Player* o = findPlayer(lv, ac->owner)) if (hasTal(*o, "beast")) k *= 1.3f;
   if (auto* ac = dynamic_cast<const Creature*>(attacker)) if (ac->tamed && rallied(lv, *ac)) k *= RALLY_DAMAGE;   // the War Horn's call (sim/item_uses.h)
   return k;
 }
@@ -531,24 +454,6 @@ static void home(Level& lv, Player& p, Talk& t, const std::string& text0 = "") {
   // hearth.js: the elder and a Hero's house
   if (t.job == "elder" && v && (homeOf(p, v->id) || homeOffered(p, v->id))) O.push_back({homeOf(p, v->id) ? "About my house\xE2\x80\xA6" : "You wanted a word?", "\xE2\x8C\x82", "house", nullptr});
   if (t.job == "elder" && v && !houseUpOffers(lv, p, *v).empty()) O.push_back({"Improve my house\xE2\x80\xA6", "\xE2\x8C\x82", "houseups", nullptr});
-  // paths.js: training
-  const json& TR = VD()["trains"];
-  if (TR.contains(t.job)) {
-    const json* P = pathOf(p);
-    std::string want = TR[t.job].is_string() ? TR[t.job].get<std::string>() : "";
-    int left = P ? pathPoints(p) - pathSpent(p) : 0;
-    const json& PD = magicData().paths;
-    // already on the tree this path belongs to (its start learnt: sim/deeds.h): they say so
-    bool treeOn = false;
-    if (!P && !want.empty()) for (const SkillTree& st : skillTrees()) if (st.key == treeOfPath(want)) for (const TreeNode& n : st.nodes) if (n.start && treeHas(p, n.id)) treeOn = true;
-    std::string lbl = P ? "My path" + (left > 0 ? " (" + std::to_string(left) + " to spend)" : std::string()) + "\xE2\x80\xA6"
-                        : !want.empty() ? "Teach me the " + PD[want].value("name", want) + "'s ways" + (treeOn ? std::string(" (my skill tree's way)") : std::string()) + "\xE2\x80\xA6" : "About the paths\xE2\x80\xA6";
-    O.push_back({lbl, "\xE2\x9A\x94", "path", want});
-    int price = 0;   // a Friend's advanced lesson (sim/village_life.h)
-    if (v && pathLessonOffered(lv, p, *v, t.job, &price)) O.push_back({"An advanced lesson (" + std::to_string(price) + " gold coins)\xE2\x80\xA6", "\xE2\x98\x85", "lesson", nullptr});
-  }
-  // the Shrine of Renewal's work, at the elder's word
-  if (t.job == "elder" && respecPoints(p) > 0) O.push_back({"Take back my talents and stats\xE2\x80\xA6", "\xE2\x86\xBA", "respec", nullptr});
   O.push_back({"Say something of your own", "", "say", nullptr});
   O.push_back({"Goodbye", "", "close", nullptr});
 }
@@ -823,7 +728,6 @@ void talkChoose(Level& lv, Player& p, Talk& t, int i) {
     return;
   }
   if (a == "take") { if (questTake(lv, p, o.arg)) home(lv, p, t, "Thank you! Come back when you have it."); return; }
-  if (a == "lesson" && v) { std::string s; pathLessonTake(lv, p, *v, t.job, s); home(lv, p, t, s); return; }
   if (a == "watch" && v) {   // the guard's: a patrol, an escort (an Honoured guest's)
     t.opts.clear();
     for (auto& q : watchJobs(lv, p, *v)) {
@@ -840,13 +744,6 @@ void talkChoose(Level& lv, Player& p, Talk& t, int i) {
     if (questTake(lv, p, o.arg)) home(lv, p, t, o.arg.value("kind", "") == "escort" ? "Good. They'll meet you here; keep them close, and keep them safe." : "Good. Walk the posts in turn, then report back.");
     return;
   }
-  if (a == "respec") {
-    const int cost = respecCost(p, t.vid);
-    say(lv, p, t, "The Shrine of Renewal can take back every talent you've learnt and every stat point you've spent, to choose again. For you, " + plural(cost, "gold coin") + ".");
-    t.opts = {{"Do it (" + plural(cost, "gold coin") + ")", "\xE2\x86\xBA", "respecDo", nullptr}, {"Not now", "", "home", "Whenever you're ready."}};
-    return;
-  }
-  if (a == "respecDo") { std::string s; respecDo(lv, p, t.vid, s); home(lv, p, t, s); return; }
   if (a == "home") { home(lv, p, t, o.arg.is_string() ? o.arg.get<std::string>() : ""); return; }
   if (a == "errand") {
     json* q = findQuest(p, o.arg.get<std::string>()); if (!q) { home(lv, p, t); return; }
@@ -901,20 +798,6 @@ void talkChoose(Level& lv, Player& p, Talk& t, int i) {
     std::string s; if (v) homeAsk(lv, p, *v, s);
     if (!s.empty()) say(lv, p, t, s);
     t.opts.erase(t.opts.begin() + i);
-    return;
-  }
-  if (a == "path") {
-    std::string want = o.arg.is_string() ? o.arg.get<std::string>() : "";
-    int cl = combatLevel(p), at = VD().value("pathAt", 20);
-    if (!pathOf(p) && cl < at) {
-      const json& PD = magicData().paths;
-      say(lv, p, t, "Come back when you've seen more fighting. (Paths open at combat level " + std::to_string(at) + "; you're " + std::to_string(cl) + ".) " +
-                    (!want.empty() ? "When you do, I'll show you the " + PD[want].value("name", want) + "'s ways." : std::string("Our guards, fletchers, librarians and innkeepers train Knights, Rangers, Mages and Rogues.")));
-      t.opts.erase(t.opts.begin() + i);
-      return;
-    }
-    if (!want.empty() && !pathOf(p)) p.stats["pathBy"] = {{"k", want}, {"n", t.name}};   // (pathPick: who showed you)
-    t.pathHint = want; t.openScreen = "path"; t.closeNow = true;
     return;
   }
 }

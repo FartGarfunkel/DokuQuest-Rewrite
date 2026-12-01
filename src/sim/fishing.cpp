@@ -3,7 +3,7 @@
 #include <cmath>
 #include "sim/balance.h"
 #include "sim/player.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 
 namespace dq {
 bool isMob(const Entity& e);   // sim/gameplay.h
@@ -74,7 +74,8 @@ float Bobber::ownerLuck(Level& lv) const {
 }
 void Bobber::comeUp(Level& lv, float top) {
   Entity* o = owner ? lv.entity(owner) : nullptr;
-  FishCatch c = fishingCatch(lv, realm, pos, ownerLuck(lv), o && o->isPlayer() ? fishingTreasureFactor(*static_cast<Player*>(o)) : 1.f);   // (Sea's Favour)
+  FishCatch c = fishingCatch(lv, realm, pos, ownerLuck(lv), 1.f);
+  (void)o;
   catchId = c.id; catchKind = c.kind; catchCm = c.cm;
   comeT = std::max(0.5f, waitT);
   float a = frand() * TAU, r = 2.6f + frand() * 1.2f;
@@ -191,7 +192,7 @@ void Bobber::tick(Level& lv, double dtd) {
   }
   if (biteT <= 0 && waitT <= 0) {
     if (!coming) { comeUp(lv, top); f = fish ? lv.entity(fish) : nullptr; }
-    biteT = (0.85f + frand() * 0.3f) * fishingBiteFactor(*p);   // (Patient Angler: sim/skills.h)
+    biteT = 0.85f + frand() * 0.3f;
     sfxAt(lv, "splash_small", vec3(pos.x, top, pos.z), 24);
     lv.fx->particles("water", vec3(pos.x, top + 0.05f, pos.z), 10, {{"spread", 2}});
     lv.fx->shake(owner, 0.4f);   // a rumble on a controller
@@ -260,10 +261,9 @@ void endFishing(Level& lv, Player& p, bool reel) {
   if (bite) {
     FishCatch c{b->catchId, b->catchKind, b->catchCm};
     if (c.id.empty()) {
-      c = fishingCatch(lv, b->realm, b->pos, fishingLuck(p), fishingTreasureFactor(p));
-      if (c.kind == "junk" && fishingRerollsJunk(p)) c = fishingCatch(lv, b->realm, b->pos, fishingLuck(p), fishingTreasureFactor(p));   // (Clean Line)
+      c = fishingCatch(lv, b->realm, b->pos, fishingLuck(p), 1.f);
     }
-    const int caught = fishingCatchCount(p, c.kind);   // (Double Catch: now and then a second fish)
+    const int caught = 1;
     if (Entity* f = b->fish ? lv.entity(b->fish) : nullptr) { f->data.erase("hooked"); f->removed = true; }
     b->fish = 0;
     // up out of the water and over to you

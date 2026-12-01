@@ -21,7 +21,7 @@ namespace dq {
 
 class World;
 
-enum class Grp : u8 { Main, Armor, Off, Back, Hook, Charm, Cape, Bp, Grid, Cont, Furn, Out, Mach, Sta, SOut, Cut, Quiver, Qv, Mount, Shield, Suit, Clothes, Count };   // Suit: the space suit's helmet, suit, boots; Clothes: the ten clothing slots (sim/clothing.h)   // Quiver: the worn quiver; Qv: its arrows; Mount: a mount's gear
+enum class Grp : u8 { Main, Armor, Off, Back, Hook, Charm, Cape, Bp, Grid, Cont, Furn, Out, Mach, Sta, SOut, Cut, Quiver, Qv, Mount, Shield, Suit, Clothes, Tech, Count };   // Suit: the space suit's helmet, suit, boots; Clothes: the ten clothing slots (sim/clothing.h); Tech: the suit's three tech slots (sim/tech.h)   // Quiver: the worn quiver; Qv: its arrows; Mount: a mount's gear
 const char* grpName(Grp g);
 bool stacksMerge(const ItemStack& a, const ItemStack& b);   // the original's canMerge
 

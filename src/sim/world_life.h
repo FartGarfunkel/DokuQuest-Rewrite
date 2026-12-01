@@ -4,7 +4,7 @@
 //    twice as big), a pig becomes a zombie pigman and a villager a witch (name and place kept);
 //  - the enderman now and then lifts a natural block ("carriable" in data/blocks.json, tools/port/world_life.py) it stands
 //    by, carries it in its arms (data "carry"/"carryMeta") and later sets it down somewhere it fits; it drops it if killed.
-//    Never a block a player put down (sim/skills.h skillWasPlaced), and only while the "mobGriefing" rule is on;
+//    Never a block a player put down (sim/gear_level.h blockWasPlaced), and only while the "mobGriefing" rule is on;
 //  - small mushrooms spread slowly in the dark (at most a few of one kind in a 9x3x9 area) and pop off in bright light
 //    unless on mycelium or podzol; bone meal on one grows a huge mushroom (gen/huge_mushroom.h);
 //  - the Overworld's vine creeps along walls, up a little and hangs further down (a cap per area); bone meal lengthens it.

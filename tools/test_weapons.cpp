@@ -9,7 +9,8 @@
 #include "sim/player.h"
 #include "sim/combat.h"
 #include "sim/combat_rpg.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
+#include "sim/gear_stats.h"
 #include "sim/shield_shape.h"
 #include "core/tool_parts.h"
 #include "sim/balance.h"
@@ -343,18 +344,6 @@ int main() {
   ItemStack ironGs, copperGs;
   CHECK(makePartTool("greatsword", {"iron", "iron", "iron", "iron", "iron", "iron"}, "stick", ironGs), "iron greatsword");
   CHECK(makePartTool("greatsword", {"copper", "copper", "copper", "copper", "copper", "copper"}, "stick", copperGs), "copper greatsword");
-  Player hand;
-  hand.inv.assign(9, ItemStack());
-  hand.selected = 0;
-  hand.stats["skills"] = json::object();
-  CHECK(weaponSkillMet(hand, ItemStack("iron_sword", 1)), "an iron sword needs no melee practice");
-  CHECK(weaponSkillMet(hand, copperGs), "a copper greatsword needs no melee practice (tier %d)", toolOf(copperGs).tier);
-  CHECK(!weaponSkillMet(hand, ironGs), "an iron greatsword needs melee 15");
-  hand.mode = "creative";
-  CHECK(weaponSkillMet(hand, ironGs), "creative can try an iron greatsword");
-  hand.mode = "survival";
-  hand.stats["skills"]["melee"] = skillXpFor(15);
-  CHECK(skillLv(hand, "melee") >= 15 && weaponSkillMet(hand, ironGs), "melee 15 can hold the iron greatsword");
   {
     ItemStack ironLs, copperLs, ironBa, copperBa, ironWh, copperWh, ironTk;
     CHECK(makePartTool("longsword", {"iron", "iron", "iron", "iron"}, "stick", ironLs)
@@ -365,16 +354,7 @@ int main() {
           && makePartTool("warhammer", {"copper", "copper", "copper", "copper"}, "stick", copperWh)
           && makePartTool("throwing_knife", {"iron"}, "stick", ironTk),
           "iron and copper mix the new heavy and throwing kinds");
-    const int meleeXp = hand.stats["skills"].value("melee", 0);
-    hand.stats["skills"]["melee"] = 0;
-    CHECK(weaponSkillMet(hand, copperLs) && weaponSkillMet(hand, copperBa) && weaponSkillMet(hand, copperWh),
-          "copper longsword, battleaxe and warhammer need no melee practice");
-    CHECK(!weaponSkillMet(hand, ironLs) && !weaponSkillMet(hand, ironBa) && !weaponSkillMet(hand, ironWh),
-          "iron longsword, battleaxe and warhammer need melee 15");
-    CHECK(weaponSkillMet(hand, ironTk), "an iron throwing knife needs no melee practice");
-    hand.stats["skills"]["melee"] = meleeXp;
-    CHECK(weaponSkillMet(hand, ironLs) && weaponSkillMet(hand, ironBa) && weaponSkillMet(hand, ironWh),
-          "melee 15 can hold the iron longsword, battleaxe and warhammer");
+    // (progression is by gear: any weapon can be swung; it grows better with its own level)
   }
   ironGs.tag["qual"] = "poor";
   ItemStack wornGs = ironGs;
@@ -472,9 +452,10 @@ int main() {
         toolOf(swordMix).damage < toolOf(swordDia).damage,
         "a mixed iron-diamond blade sits between the two (%.1f / %.1f / %.1f)",
         toolOf(swordIron).damage, toolOf(swordMix).damage, toolOf(swordDia).damage);
-  Player strong;
-  strong.statStr = 40;
-  CHECK(strDamageFactor(strong) > 1.2f, "Strength raises melee damage (x%.2f)", strDamageFactor(strong));
+  {   // progression by gear: a blade at its top level strikes harder (sim/gear_stats.h)
+    ItemStack worn = swordIron; worn.tag = json{{"gx", gearXpFor(GEAR_MAX)}};
+    CHECK(blowLevelFactor(worn) > 1.3f * blowLevelFactor(swordIron), "a blade at level 50 strikes harder (x%.2f)", blowLevelFactor(worn) / blowLevelFactor(swordIron));
+  }
   helmI.tag["qual"] = "legendary";
   helmC.tag["qual"] = "poor";
   const float legMix = armorPointsOf(helmI) * gearQualityFactor(helmI);

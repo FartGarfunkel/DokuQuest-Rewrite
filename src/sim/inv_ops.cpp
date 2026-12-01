@@ -1,19 +1,20 @@
 // sim/inv_ops.cpp — see inv_ops.h. A line-by-line port of the slot rules in ui/invui.js and the
 // Container / PlayerInventory helpers in game/inventory.js.
 #include "sim/inv_ops.h"
+#include "sim/tech.h"
 #include "sim/chest_work.h"
 #include "sim/quiver.h"
 #include "sim/trommel.h"
 #include "world/world.h"
 #include "sim/machines.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 #include "core/tool_parts.h"
 #include "sim/clothing.h"
 
 namespace dq {
 bool isCrafter(BlockId id); int crafterLocked(const json* be);   // sim/redstone.h
 
-static const char* GRP_NAMES[] = {"main", "armor", "off", "back", "hook", "charm", "cape", "bp", "grid", "cont", "furn", "out", "mach", "sta", "sout", "cut", "quiver", "qv", "mount", "shield", "suit", "clothes"};
+static const char* GRP_NAMES[] = {"main", "armor", "off", "back", "hook", "charm", "cape", "bp", "grid", "cont", "furn", "out", "mach", "sta", "sout", "cut", "quiver", "qv", "mount", "shield", "suit", "clothes", "tech"};
 const char* grpName(Grp g) { return (int)g < (int)Grp::Count ? GRP_NAMES[(int)g] : "?"; }
 
 static bool hasContents(const ItemStack& s) { return s.tag.is_object() && s.tag.contains("c"); }
@@ -212,6 +213,7 @@ std::vector<ItemStack>* InvSession::arr(Grp g) {
     case Grp::Armor: return &p.armor;
     case Grp::Suit: if (p.suit.size() < 3) p.suit.resize(3); return &p.suit;
     case Grp::Clothes: if (p.clothes.size() < CL_COUNT) p.clothes.resize(CL_COUNT); return &p.clothes;
+    case Grp::Tech: if (p.tech.size() < TECH_SLOTS) p.tech.resize(TECH_SLOTS); return &p.tech;
     case Grp::Off: return &p.offhand;
     case Grp::Back: return &back;
     case Grp::Hook: return &hook;
@@ -251,6 +253,7 @@ bool InvSession::accepts(Grp g, int i, const ItemStack& s) const {
     case Grp::Cape: return d->has("cape") || d->has("pack");   // (a jetpack or thruster pack goes where wings go)
     case Grp::Suit: return d->has("suit") && d->props["suit"].is_object() && d->props["suit"].value("slot", -1) == i;
     case Grp::Clothes: return garmentItemSlot(d) == i;
+    case Grp::Tech: return techItemSlot(d->key) == i;
     case Grp::Quiver: return isQuiverItem(s);
     case Grp::Qv: return isArrowItem(s);
     case Grp::Bp: return !d->has("backpack");
@@ -334,7 +337,6 @@ void InvSession::slotClick(Grp g, int i, bool right, bool shift) {
     const bool furnOut = g == Grp::Furn && i == 2 && !furnaceKind.empty() && furnaceKind != "trommel";
     const ItemStack had = s;
     quickMove(g, i); changed(g); sound("click");
-    if (furnOut && had.n > s.n) skillQueueSmelt(p, had.id, had.n - (s.empty() ? 0 : s.n));
     return;
   }
   if (g == Grp::Mount) {   // a mount's gear: one thing to a slot (a saddle, a suit of armour)
@@ -354,7 +356,6 @@ void InvSession::slotClick(Grp g, int i, bool right, bool shift) {
     if (cur.empty()) { cur = s; s.clear(); }
     else if (stacksMerge(cur, s) && cur.n + s.n <= maxStackOf(s.id)) { cur.n += s.n; s.clear(); }
     else return;
-    if (g == Grp::Furn && !furnaceKind.empty() && furnaceKind != "trommel") skillQueueSmelt(p, had.id, had.n);
     changed(g); sound("click"); return;
   }
   bool hadS = !s.empty(), hadCur = !cur.empty();
@@ -372,7 +373,7 @@ void InvSession::slotClick(Grp g, int i, bool right, bool shift) {
       if (cur.n <= 0) cur.clear();
     }
   }
-  bool gear = g == Grp::Armor || g == Grp::Back || g == Grp::Hook || g == Grp::Off || g == Grp::Charm || g == Grp::Cape || g == Grp::Quiver || g == Grp::Shield || g == Grp::Suit || g == Grp::Clothes;
+  bool gear = g == Grp::Armor || g == Grp::Back || g == Grp::Hook || g == Grp::Off || g == Grp::Charm || g == Grp::Cape || g == Grp::Quiver || g == Grp::Shield || g == Grp::Suit || g == Grp::Clothes || g == Grp::Tech;
   if (gear && !s.empty() && !(s.id == before.id && s.n == before.n)) sound("equip");
   if (hadS || hadCur) sound("click");
   if (g == Grp::Grid) ghost.clear();

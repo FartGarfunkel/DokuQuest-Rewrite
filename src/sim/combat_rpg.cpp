@@ -1,9 +1,10 @@
 // sim/combat_rpg.cpp — the combat batch's rules. Bars and animations read the fields; they are not drawn here.
 #include "sim/combat_rpg.h"
-#include "sim/skilltree.h"
+#include "sim/gear_stats.h"
+#include "sim/tech.h"
 #include "sim/balance.h"
 #include "sim/shield_shape.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 #include "sim/gameplay.h"
 #include "sim/combat.h"
 #include "sim/attack_moves.h"
@@ -54,12 +55,13 @@ static bool canWeaponGuard(const Player& p);
 
 void combatRpgTick(Level& lv, Player& p, float dt) {
   if (p.dead || dt <= 0) return;
-  p.maxStamina = (STAMINA_MAX + conStamina(p) + treeAttr(p, "stamina")) * (1 + talent(p, "stamina"));
+  p.maxStamina = maxEnergyOf(p);   // (the suit, gems: sim/gear_stats.h)
   if (p.stamina > p.maxStamina) p.stamina = p.maxStamina;
   float idle = p.data.value("stamIdle", 0.0f) + dt;
   if (idle >= STAMINA_DELAY) p.stamina = std::min(p.maxStamina, p.stamina + STAMINA_REGEN * staminaRegenFactor(p) * dt);
   p.data["stamIdle"] = idle;
   if (p.dodgeT > 0) p.dodgeT = std::max(0.f, p.dodgeT - dt);
+  techTick(p, dt);   // (the active tech's cooldowns, the jumps in the air: sim/tech.h)
   if (p.parryFlash > 0) p.parryFlash = std::max(0.f, p.parryFlash - dt);
   if (p.guardFlash > 0) p.guardFlash = std::max(0.f, p.guardFlash - dt);
   if (p.staggerT > 0) p.staggerT = std::max(0.f, p.staggerT - dt);
@@ -70,10 +72,7 @@ void combatRpgTick(Level& lv, Player& p, float dt) {
     if (h <= 0) { p.data.erase("hurtLimbT"); p.data.erase("hurtLeg"); p.data.erase("hurtArm"); }
     else p.data["hurtLimbT"] = h;
   }
-  const int earned = statPointsEarned(p);
-  if (p.data.value("conSeen", -1) != p.statCon) { p.data["conSeen"] = p.statCon; p.recalcMax(); }   // (Constitution's health)
-  const int spent = p.statCon + p.statStr + p.statAgi + p.statInt + p.statLck + p.statFoc;
-  p.statPoints = std::max(0, earned - spent);
+  if (const float want = maxHealthOf(p); p.data.value("hpSeen", 0.f) != want) { p.data["hpSeen"] = want; p.recalcMax(); }   // (gear put on or taken off: its health)
   float scan = p.data.value("lvlScan", 0.0f) + dt;
   if (scan >= 2.f) {
     scan = 0;
@@ -91,7 +90,7 @@ void combatRpgTick(Level& lv, Player& p, float dt) {
 // best, so a newcomer's friend doesn't make the world trivial or impossible), give or take a little; one in fourteen hostile
 // ones is an elite, three levels up, tougher and richer. Each level: +8% health, +5% damage, +6% experience. With more
 // players about, its health grows (40% for each beyond the first, while they stay near) so a party has a fight too.
-int playerCombatLevel(const Player& p) { return std::max(1, totalLevel(p) / 12 + progressMobLevels(progressTier(p))); }
+int playerCombatLevel(const Player& p) { return std::max(1, gearScore(p) + progressMobLevels(progressTier(p))); }
 namespace {
 float levelHp(int lvl) { return mobLevelHp(lvl); }
 float levelDmg(int lvl) { return mobLevelDmg(lvl); }
@@ -141,7 +140,8 @@ void mobLevelUpdate(Level& lv, Entity& e) {
 void combatRpgInput(Level& lv, Player& p, const PlayerInput& in, float dt) {
   if (p.dead) return;
   const float dodgeCostNow = dodgeCost(p);   // (Agility, load)
-  if (in.dodge && p.dodgeT <= 0 && p.stamina >= dodgeCostNow && !p.hang && !p.climb && !p.riding) {
+  if (in.dodge && techBodyPress(lv, p, in)) {}   // a body tech fitted (the dash, the jet boost) takes the press (sim/tech.h)
+  else if (in.dodge && p.dodgeT <= 0 && p.stamina >= dodgeCostNow && !p.hang && !p.climb && !p.riding) {
     spend(p, dodgeCostNow);
     p.dodgeT = dodgeTime(p);
     const float s = std::sin(p.yaw), co = std::cos(p.yaw);
@@ -194,9 +194,9 @@ float combatRpgIncoming(Level& lv, Player& p, float amount, DamageSource& src) {
   if (src.attacker && src.type != "magic" && dodgeChance(p) > 0 && rnd() < dodgeChance(p)) { toast(lv, p, "Evaded", "good"); return 0; }
   // a locational body hit (the blade missed the guard) is not a parry or a keep
   const bool locational = src.armorSlot >= 0 && !src.metGuard;
-  if (locational) return amount * (1 - conReduction(p)) * damageTakenFactor(p);
+  if (locational) return amount * damageTakenFactor(p);
   if (p.blockT > 0 && p.blockT < guardWindow(p) && p.stamina >= PARRY_COST * mashStam(p) && src.attacker) {
-    spend(p, PARRY_COST * mashStam(p) * perkParryCost(p));   // (Riposte, Melee 45: a parry is free)
+    spend(p, PARRY_COST * mashStam(p));
     p.parryFlash = 0.35f;
     p.blockT = PARRY_WINDOW;
     clearMash(p);
@@ -209,7 +209,7 @@ float combatRpgIncoming(Level& lv, Player& p, float amount, DamageSource& src) {
     return 0;
   }
   if (p.blockT > 0) { p.guardFlash = 0.35f; amount *= guardKeep(p); }
-  return amount * (1 - conReduction(p)) * damageTakenFactor(p);   // Constitution: toughness; the trees' damage reduction
+  return amount * damageTakenFactor(p);   // (gems' damage reduction)
 }
 
 bool combatRpgSecondChance(Level& lv, Player& p) {
@@ -226,11 +226,10 @@ bool combatRpgSecondChance(Level& lv, Player& p) {
 float combatRpgOutgoing(Level& lv, Player& p, Entity& e, float dmg, bool& finishing) {
   finishing = e.staggerT > 0;
   if (finishing) dmg = std::ceil(dmg * 1.75f);
-  dmg *= strDamageFactor(p);
-  dmg = (dmg + treeAttr(p, "damage")) * (1 + talent(p, "damage"));   // (the skill tree)
-  dmg *= meleeTechniqueFactor(p, e);                                   // (the trees: execute, first strike, backstab)
-  dmg *= rageFactor(p);                                                // (the Berserker's rage: more as your health runs out)
-  const float crit = critChance(p) + meleeCritBonus(p);   // (Keen Edge, on top of the stats' cap: sim/skills.h)
+  dmg = (dmg + gearAttr(p, "damage")) * (1 + talent(p, "damage"));   // (gems: sim/gear_stats.h)
+  dmg *= meleeTechniqueFactor(p, e);                                   // (gems: execute, first strike, backstab)
+  dmg *= rageFactor(p);                                                // (rage: more as your health runs out)
+  const float crit = critChance(p);
   if (crit > 0 && rnd() < crit) dmg = std::ceil(dmg * critMultiplier(p));
   e.maxPosture = (MOB_POSTURE_BASE + mobEffLevel(e.mobLevel) * MOB_POSTURE_PER_LEVEL) * (mobIsElite(e.data) ? ELITE_POSTURE : 1.f);
   e.posture = std::min(e.maxPosture, e.posture + dmg * POSTURE_PER_DMG * postureFactor(p));
@@ -279,7 +278,7 @@ bool arrowStrikeShield(Level& lv, Entity& arrow, const vec3& from, const vec3& t
   const float parryCost = PARRY_COST * mashStam(*hit);
   const bool parry = hit->blockT > 0 && hit->blockT < guardWindow(*hit) && hit->stamina >= parryCost;
   if (parry) {
-    hit->stamina = std::max(0.f, hit->stamina - parryCost * perkParryCost(*hit));   // (Riposte)
+    hit->stamina = std::max(0.f, hit->stamina - parryCost);
     hit->data["stamIdle"] = 0;
     hit->parryFlash = 0.35f;
     hit->blockT = PARRY_WINDOW;

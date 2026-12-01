@@ -1,7 +1,6 @@
 // sim/effects.cpp — game/brewing.js "what the effects do", arcana.js (clarity, fortune, haste, warding),
 // monsters.js (venom ticks), rpg.js (Steeped), paths.js (Iron Will keeps slowness off).
 #include "sim/effects.h"
-#include "sim/progression.h"
 #include "sim/balance.h"
 #include "sim/magic.h"
 #include "sim/magic_fx.h"
@@ -34,13 +33,7 @@ void giveEffect(Level& lv, Player& p, const std::string& eff, float secs, int le
   if (p.dead) return;
   const MagicData& md = magicData();
   const EffectDef* E = md.effect(eff);
-  if (eff == "heal" && hasPerk(p, "alchemy", prog::PERK_EARLY)) secs *= bal::PERK_APOTHECARY;   // (Apothecary: an instant one's seconds are its amount)
-  if (eff == "mana" && hasPerk(p, "alchemy", prog::PERK_MID)) secs *= bal::PERK_CLEAR_HEAD;     // (Clear Head)
-  // rpg.js Steeped: the good ones last a fifth longer
-  if (eff != "heal" && eff != "mana" && eff != "harm" && !(E && E->bad) && hasPerk(p, "alchemy", 30)) secs *= 1.2f;
-  if (eff != "heal" && eff != "mana" && eff != "harm" && E && !E->bad) secs *= effectDurationFactor(p);   // (the trees' effect duration)
-  // paths.js Iron Will: slowness can't touch you
-  if (eff == "slow" && hasTal(p, "ironwill")) return;
+  if (eff != "heal" && eff != "mana" && eff != "harm" && E && !E->bad) secs *= effectDurationFactor(p);   // (gems' effect duration)
   if (eff == "slow" || eff == "chill") secs *= 1 - stunResist(p);   // (stagger-resistance talents: sim/balance.h)
   if (eff == "heal") { combatHeal(lv, p, secs); return; }
   if (eff == "mana") { MagicState& m = magicState(lv, p); float mx = manaMax(p); m.mana = std::min(mx, (m.mana < 0 ? mx : m.mana) + secs); return; }

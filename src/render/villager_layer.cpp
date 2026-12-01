@@ -90,8 +90,6 @@ public:
       }
       if (id == "talk") app.pushScreen(makeVillagerTalkScreen(args.value("npc", 0u), args.value("confront", false), args.value("victim", std::string())));
       else if (id == "board") app.pushScreen(makeQuestBoardScreen(ivec3(args.value("x", 0), args.value("y", 0), args.value("z", 0))));
-      else if (id == "path") app.pushScreen(makePathScreen(args.value("hint", std::string())));
-      else if (id == "shrine") app.pushScreen(makeShrineScreen(ivec3(args.value("x", 0), args.value("y", 0), args.value("z", 0)), args.value("vid", std::string())));
       return true;
     });
   }
@@ -484,7 +482,6 @@ private:
         float d = glm::distance(c->pos, s.player->pos); if (want && d < bd) { bd = d; best = c; }
       }
       if (what == "board") app.pushScreen(makeQuestBoardScreen(ivec3(ifloor(s.player->pos.x), ifloor(s.player->pos.y), ifloor(s.player->pos.z))));
-      else if (what == "path") app.pushScreen(makePathScreen("knight"));
       else if (best) app.pushScreen(makeVillagerTalkScreen(best->id, false, "", what == "shop"));
     }
   }

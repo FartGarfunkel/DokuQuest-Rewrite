@@ -207,7 +207,7 @@ bool bookUiStationOn(App& a) {
   return t && std::string(t->id()).rfind("cinematic", 0) == 0 && a.frame <= g_stationAsked + 2;
 }
 
-bool bookUiDark(App& a) { return a.settings.extra.value("bookDark", true); }
+bool bookUiDark(App& a) { return ui::tabletMenus() || a.settings.extra.value("bookDark", true); }   // (the tablet's glass: light writing)
 unsigned bookUiTexture() { return g_tex; }
 bool bookUiDrawing() { return g_drawing; }
 void bookUiSpread(ImVec2 a, ImVec2 b) { if (g_drawing) { g_spA = a; g_spB = b; g_spread = true; } }

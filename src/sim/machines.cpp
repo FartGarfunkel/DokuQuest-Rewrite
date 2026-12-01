@@ -217,15 +217,11 @@ void Mechanics::crusherWork(MechNode& m, float amount) {
   if (rnd() < amount * 4) lv.fx->particles("burst", vec3(m.p) + vec3(0.5f, 1.05f, 0.5f), 1, json{{"item", inp.id}, {"speed", 0.5}});
   if (prog < 1) { (*e)["progress"] = prog; return; }
   (*e)["progress"] = 0;
-  // whoever built it: their Smithing makes a crusher better (the skills port reads "skillGain")
-  bool ore = endsWith(inp.id, "_ore") || startsWith(inp.id, "raw_");
-  int slv = e->value("smithLv", 1);
-  int n = rn + (ore && rnd() < slv / 99.f * 0.5f ? 1 : 0);
+  const int n = rn;
   inp.n--; items[0] = inp.empty() ? json(nullptr) : inp.toJson();
   if (!out.empty()) out.n += n; else out = ItemStack(ok, n);
   items[1] = out.toJson();
   std::string owner = e->value("owner", "");
-  if (ore && !owner.empty() && lv.events) lv.events->emit("skillGain", json::array({owner, "smithing", 8}));
   lv.fx->sound("grind", vec3(m.p) + vec3(0.5f), 20);
   w.blockEntityChanged(m.p.x, m.p.y, m.p.z);
 }
@@ -288,7 +284,6 @@ void Mechanics::harvesterWork(MechNode& m, float amount) {
         if (R.tSolid[w.getBlock(x, y - 1, z)]) { s.n--; w.setBlock(x, y, z, id, 0); }
         break;
       }
-      if (!owner.empty() && lv.events) lv.events->emit("skillGain", json::array({owner, "farming", 3}));
     }
     for (auto& s : got) if (s.n > 0 && !put(s)) dropStack(lv, w.realm, s, vec3(m.p) + vec3(0.5f, 1.2f, 0.5f), vec3((rnd() - 0.5f) * 2, 2, (rnd() - 0.5f) * 2));
     lv.fx->particles("burst", vec3(x + 0.5f, y + 0.4f, z + 0.5f), 4, json{{"block", b.key}, {"speed", 0.4}});

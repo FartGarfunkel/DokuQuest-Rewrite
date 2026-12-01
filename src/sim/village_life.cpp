@@ -1,10 +1,10 @@
 // sim/village_life.cpp — see village_life.h.
+#include "sim/gear_stats.h"
 #include "sim/village_life.h"
 #include "sim/villagers_internal.h"
 #include "sim/village_theft.h"
 #include "sim/places.h"
-#include "sim/skills.h"
-#include "sim/skilltree.h"
+#include "sim/gear_level.h"
 #include "sim/rpg.h"
 #include "world/dims.h"
 #include "world/dirs.h"
@@ -30,10 +30,10 @@ json tradeRequestFor(Level& lv, const Village& v, int i, Player& p) {
   const json& T = tradeWants();
   if (!T.contains(job)) return nullptr;
   const std::string skill = T[job].value("skill", std::string());
-  const int lvl = skillLv(p, skill);
+  const int lvl = std::min(99, gearScore(p));   // (how well geared you are: sim/gear_stats.h)
   const i64 day = npcDay(lv);
   Mulberry32 r(hash32((i32)v.seed, i, (i32)day, 35));
-  // one of the trade's wants, drawn the same all day; one waiting on more skill than you have gives way to the best you're up to
+  // one of the trade's wants, drawn the same all day; one waiting on better gear than you have gives way to the best you're up to
   std::vector<const json*> all;
   for (auto& w : jarr(T[job], "wants")) if (w.is_array() && w.size() >= 3 && w[0].is_string() && reg().item(w[0].get<std::string>())) all.push_back(&w);
   if (all.empty()) return nullptr;
@@ -46,15 +46,14 @@ json tradeRequestFor(Level& lv, const Village& v, int i, Player& p) {
   int need = a + (int)std::floor(r() * (b - a + 1));
   const ItemDef* D = reg().item(item);
   const bool stacks = D && D->maxStack > 1;
-  // the better you are at the trade, the more they ask of you (and the more they teach)
+  // the better geared you are, the more they ask of you
   if (stacks) need = std::min(std::max(1, D->maxStack) * 2, (int)std::lround(need * (1 + (lvl - 1) / 40.0)));
   else need += lvl >= 40 ? 1 : 0;
-  const double teach = std::round((stacks ? need * 15.0 : need * 150.0) * (1 + (lvl - 1) / 25.0));
   const int em = 3 + (stacks ? (need + 3) / 4 : need * 4) + lvl / 12;
   const std::string name = npcName(npcSeedOf(v, i)), why = w[2].is_string() ? w[2].get<std::string>() : std::string();
   return {{"id", v.id + ":tr" + std::to_string(i) + ":" + std::to_string(day)}, {"vid", v.id}, {"giver", i}, {"from", name}, {"kind", "fetch"}, {"trade", true}, {"item", item}, {"need", need},
           {"title", name + "'s request"}, {"text", why + " Bring " + std::to_string(need) + " " + itemName(item) + "."},
-          {"reward", {{"em", em}, {"xp", 15 + std::min(need, 40)}, {"rep", 4}, {"skill", json::array({skill, teach})}}}};
+          {"reward", {{"em", em}, {"xp", 15 + std::min(need, 40)}, {"rep", 4}}}};
 }
 
 json tradeRequests(Level& lv, const Village& v, Player& p) {
@@ -65,46 +64,6 @@ json tradeRequests(Level& lv, const Village& v, Player& p) {
   const size_t k0 = (size_t)(npcDay(lv) % (i64)all.size());
   for (size_t k = 0; k < 4; k++) out.push_back(all[(k0 + k) % all.size()]);
   return out;
-}
-
-// ------------------------------------------------------------------ a Friend's lessons
-int pathLessons(const Player& p) {
-  int n = 0;
-  if (p.stats.is_object() && p.stats.contains("pathLessons") && p.stats["pathLessons"].is_object())
-    for (auto& [k, x] : p.stats["pathLessons"].items()) if (x.is_number()) n += x.get<int>();
-  return n;
-}
-static int lessonsAt(const Player& p, const std::string& vid) {
-  return p.stats.is_object() && p.stats.contains("pathLessons") && p.stats["pathLessons"].is_object() ? p.stats["pathLessons"].value(vid, 0) : 0;
-}
-static constexpr int LESSONS_MAX = 3;
-bool pathLessonOffered(Level& lv, Player& p, const Village& v, const std::string& job, int* price) {
-  (void)lv;
-  const json& TR = VD()["trains"];
-  if (!TR.contains(job) || !p.stats.is_object() || !p.stats.contains("path") || !p.stats["path"].is_object()) return false;
-  const std::string want = TR[job].is_string() ? TR[job].get<std::string>() : "", mine = p.stats["path"].value("k", std::string());
-  if (mine.empty() || (!want.empty() && want != mine)) return false;   // (the elder teaches any path; the others their own)
-  const Standing st = standIn(p, v.id);
-  if (st.k < ST_FRIEND || lessonsAt(p, v.id) >= (st.k >= ST_HONOURED ? 2 : 1) || pathLessons(p) >= LESSONS_MAX) return false;
-  if (price) *price = 30 + 30 * pathLessons(p);
-  return true;
-}
-bool pathLessonTake(Level& lv, Player& p, const Village& v, const std::string& job, std::string& say) {
-  int price = 0;
-  if (!pathLessonOffered(lv, p, v, job, &price)) { say = "I've taught you all I can for now."; return false; }
-  if (!payCoins(lv, p, price)) { say = "A lesson like that is " + std::to_string(price) + " gold coins. Come back when you have them."; sfxUi(lv, p, "click_off"); return false; }
-  json& L = p.stats["pathLessons"]; if (!L.is_object()) L = json::object();
-  L[v.id] = L.value(v.id, 0) + 1;
-  say = "Watch closely. No, closer. There: that's the trick of it. You'll find it comes easier now.";
-  toast(lv, p, "An advanced lesson: a talent point more on your path", "epic");
-  sfxUi(lv, p, "levelup");
-  return true;
-}
-int pathForgetPrice(Level& lv, Player& p) {
-  VillageRef v = villageAtPos(lv, p.realm, p.pos, 4);
-  if (!v || std::hypot(p.pos.x - v->x, p.pos.z - v->z) > v->r + 4) return 20;
-  const int k = standIn(p, v->id).k;
-  return k >= ST_HONOURED ? 5 : k >= ST_FRIEND ? 10 : 20;
 }
 
 // ------------------------------------------------------------------ an Honoured guest's house
@@ -358,32 +317,6 @@ bool statueTakeDown(Level& lv, const std::string& key) {
 bool wayFreeFor(Level& lv, Player& p, const std::string& wayId) {
   (void)lv;
   return wayId.rfind("v:", 0) == 0 && standIn(p, wayId.substr(2)).k >= ST_HERO;
-}
-
-// ------------------------------------------------------------------ the Shrine of Renewal
-int respecPoints(const Player& p) { return treePointsSpent(p) + p.statCon + p.statStr + p.statAgi + p.statInt + p.statLck + p.statFoc; }
-int respecCost(Player& p, const std::string& vid) {
-  const int pts = respecPoints(p);
-  if (pts <= 0) return 0;
-  double c = 10 + 8.0 * pts;
-  if (!vid.empty()) {
-    static const double K[7] = {1.5, 1, 1, 0.9, 0.8, 0.65, 0.5};
-    c *= K[std::clamp(standIn(p, vid).k, 0, 6)] * shopPriceFactor(p, vid);
-  }
-  return std::max(1, (int)std::lround(c));
-}
-bool respecDo(Level& lv, Player& p, const std::string& vid, std::string& say) {
-  const int pts = respecPoints(p), cost = respecCost(p, vid);
-  if (pts <= 0) { say = "There's nothing to take back: you've spent no talents or stat points."; return false; }
-  if (!payCoins(lv, p, cost)) { say = "The shrine asks " + std::to_string(cost) + " gold coins. You haven't enough."; sfxUi(lv, p, "click_off"); return false; }
-  treeReset(p);
-  p.statCon = p.statStr = p.statAgi = p.statInt = p.statLck = p.statFoc = 0;
-  p.recalcMax();
-  if (p.hp > p.maxHp) p.hp = p.maxHp;
-  say = "The light in the basin rises and settles. What you learnt is yours to choose again: " + std::to_string(pts) + " point" + (pts == 1 ? "" : "s") + " back.";
-  toast(lv, p, "Renewed: your talents and stat points are free to spend again", "epic");
-  sfxUi(lv, p, "enchant");
-  return true;
 }
 
 // ------------------------------------------------------------------ now and then, for each player
