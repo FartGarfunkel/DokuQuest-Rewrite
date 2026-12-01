@@ -126,4 +126,13 @@ void paintSuitArmour() {
   }
 }
 
+u32 suitGloveColour(const std::string& mat) {
+  for (const Pal& c : PALS) if (mat == c.mat) return c.dark | 0xFF000000u;
+  return 0;
+}
+bool suitArmourMat(const std::string& mat) {
+  for (const Pal& c : PALS) if (mat == c.mat) return true;
+  return false;
+}
+
 } // namespace dq

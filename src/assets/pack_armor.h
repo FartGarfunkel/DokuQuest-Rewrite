@@ -23,6 +23,8 @@ int loadPackArmor(const PackFS& P);     // called by applyResourcePack; returns 
 // a material painted by the game itself (the space suits: assets/suit_armour.cpp), its two layers in the 64x32 layout (any scale)
 void addPaintedArmor(const std::string& mat, ArmorLayer l1, ArmorLayer l2);
 void paintSuitArmour();                 // the suits' materials, one a Mk (patchwork, voidwalker, pathfinder, deepfarer, starborn)
+bool suitArmourMat(const std::string& mat);   // one of those (a sealed suit: its sleeves run on over the hands, gloved)
+u32 suitGloveColour(const std::string& mat);  // its gloves' colour (RGBA, red in the low byte); 0 if not a suit
 void resetPackArmor();
 bool packArmorHas(const std::string& mat);                 // leather, iron, gold, diamond, cinderite, copper
 std::string armorMatOf(const std::string& itemKey);        // "iron_chestplate" -> "iron" (skins.js armorMat)

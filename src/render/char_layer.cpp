@@ -1218,10 +1218,36 @@ bool playerPalms(u32 id, glm::dvec3 out[2]) {
   out[0] = it->second.first[0]; out[1] = it->second.first[1];
   return true;
 }
-void drawCharacter(const CharacterSpec& spec, const CharPose& ps, const CharWear& wear, const mat4& base, const CharDrawOpts& o) {
+// a sealed suit's gloves: the body drawn from its skin with both hands (the arms' last three rows, their ends, and the outer
+// layer there cleared) in the suit's glove colour, so the hands the low-poly body shapes are gloved. Kept per skin and colour.
+static const CharacterSpec& glovedSpec(const CharacterSpec& spec, u32 rgba) {
+  static std::map<u64, std::unique_ptr<CharacterSpec>> cache;
+  const u64 key = spec.hash * 1099511628211ull ^ rgba;
+  if (auto it = cache.find(key); it != cache.end()) return *it->second;
+  if (cache.size() > 32) cache.clear();
+  auto s = std::make_unique<CharacterSpec>(spec);
+  SkinImage& im = s->skin;
+  auto put = [&](int x, int y, u32 c) { if (x < 0 || y < 0 || x >= 64 || y >= 64) return; u8* q = im.at(x, y); q[0] = c & 255; q[1] = (c >> 8) & 255; q[2] = (c >> 16) & 255; q[3] = 255; };
+  auto clear = [&](int x, int y) { if (x < 0 || y < 0 || x >= 64 || y >= 64) return; im.at(x, y)[3] = 0; };
+  // the whole of each arm in the glove's colour (under the suit's sleeves it isn't seen; one colour down the arm means the
+  // body finds no cuff to stand out at the wrist through the sleeve, only a slim gloved hand)
+  const int w = im.slim ? 3 : 4;
+  for (int y = 20; y < 32; y++) for (int x = 40; x < 40 + 2 * (4 + w); x++) { put(x, y, rgba); if (!im.legacy) clear(x, y + 16); }   // the right arm
+  for (int x = 44; x < 44 + 2 * w; x++) for (int y = 16; y < 20; y++) put(x, y, rgba);                                                 // its ends
+  if (!im.legacy) {
+    for (int y = 52; y < 64; y++) for (int x = 32; x < 32 + 2 * (4 + w); x++) { put(x, y, rgba); clear(x + 16, y); }                  // the left arm
+    for (int x = 36; x < 36 + 2 * w; x++) for (int y = 48; y < 52; y++) put(x, y, rgba);
+  }
+  s->hash = spec.hash ^ (0x9e3779b97f4a7c15ull * ((u64)rgba + 1));
+  return *cache.emplace(key, std::move(s)).first->second;
+}
+
+void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWear& wear, const mat4& base, const CharDrawOpts& o) {
   palmsNow = std::max(palmsNow, o.time);
   VoxelRenderer& VR = voxelRenderer();
   const TileSet& ts = app().tiles;
+  const u32 glove = !wear.armor[1].empty() ? suitGloveColour(armorMatOf(wear.armor[1])) : 0u;   // (a sealed suit: gloved hands)
+  const CharacterSpec& spec = glove ? glovedSpec(spec0, glove) : spec0;
   const CharModel& M = charModel(spec);
   const GearLook* L = M.look ? &*M.look : nullptr;
   const VoxelLight light = o.light; const vec4 tint = o.tint; const bool fp = o.fp;

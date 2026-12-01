@@ -483,7 +483,7 @@ bool wornArmourGrids(const std::string& itemKey, const std::string& dyeTrim, int
       tileShell(g, n, ts, tl, dyeC, p.name == "helmet" && tFace >= 0 ? tFace : -2);
     }
     if (!g.count()) continue;
-    if (p.name == "cuff" || p.name == "cuffL") {   // the sleeve ends at the wrist, open: the hand (the arm's last 2 px, y 12..14) is bare
+    if ((p.name == "cuff" || p.name == "cuffL") && !suitArmourMat(mat)) {   // the sleeve ends at the wrist, open: the hand (the arm's last 2 px, y 12..14) is bare (a sealed suit's runs on over it, gloved)
       const int cut = (int)std::lround((14.f - (18.f + lo.y)) * CHAR_VPP);   // (the lower arm's pivot is at y 18)
       for (int z = 0; z < n.z; z++) for (int y = 0; y < std::min(cut, n.y); y++) for (int x = 0; x < n.x; x++) g.set(x, y, z, 0);
     }
