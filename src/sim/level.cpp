@@ -102,7 +102,7 @@ World& Level::world(int realm) {
   auto it = realms.find(realm);
   if (it != realms.end()) return *it->second;
   // side realms get their own generator set (their worldType is chosen by the realm's system)
-  WorldGenOptions o; o.seed = info.seed + realm * 1013; o.genVersion = info.genVersion;
+  WorldGenOptions o; o.seed = (i32)((u32)info.seed + (u32)realm * 1013u); o.genVersion = info.genVersion;   // (wrapping, not overflowing: realm ids are 32 bits wide; the same seeds as before for every realm that fitted)
   o.worldType = realm == REALM_POCKET ? "pocket" : realm == REALM_HIS ? "realm" : realm == REALM_DRIFT ? "drift" : realm == REALM_SHIP ? "ship" : info.worldType;
   if (realm == REALM_SHIP) o.extra = json{{"shipDesign", shipDesignOf(*this)}};   // (the ship's design: gen/ship_designs.cpp)
   if (isStationRealm(realm)) o.worldType = "station";   // (the waystation, or a far star's station: gen/station_realm.cpp)
@@ -176,10 +176,10 @@ void Level::tick(double dt) {
     for (auto& [r, w] : realms) w->shipLevel = sl;
     recipeGate().shipLevel = sl; recipeGate().fabricator = false; }   // (the gate: sim/crafting.h, for every recipe and smelt this tick)
   if (prof) {
-    for (auto& [r, w] : realms) for (auto& s : w->systems) { double t = nowSeconds(); s->tick(*w, dt); t = nowSeconds() - t; pms[std::string("world.") + s->name()] += t; hitch(std::string("world.") + s->name(), t); }
+    for (auto& [r, w] : realms) for (auto& s : w->systems) { FxRealmScope in(*this, r); double t = nowSeconds(); s->tick(*w, dt); t = nowSeconds() - t; pms[std::string("world.") + s->name()] += t; hitch(std::string("world.") + s->name(), t); }
     for (auto& s : systems) { double t = nowSeconds(); s->tick(*this, dt); t = nowSeconds() - t; pms[s->name()] += t; hitch(s->name(), t); }
   } else {
-    for (auto& [r, w] : realms) w->tickSystems(dt);
+    for (auto& [r, w] : realms) { FxRealmScope in(*this, r); w->tickSystems(dt); }   // (what a realm's own systems raise is heard there)
     for (auto& s : systems) s->tick(*this, dt);
   }
   const double tEnt = prof ? nowSeconds() : 0;
@@ -199,8 +199,10 @@ void Level::tick(double dt) {
       } else creatureGhostSwing(*e, (float)dt);
       continue;
     }
+    fxEntity = e;   // (its sounds and puffs are its realm's: fxRealmNow)
     if (prof) { const double t = nowSeconds(); e->tick(*this, dt); hitch("entity " + e->type, nowSeconds() - t); }
     else e->tick(*this, dt);
+    fxEntity = nullptr;
   }
   ents.erase(std::remove_if(ents.begin(), ents.end(), [&](const std::unique_ptr<Entity>& e) {
     if (e->removed) { entityIndex.erase(e->id); return true; } return false; }), ents.end());

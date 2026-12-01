@@ -200,13 +200,14 @@ void DedicatedServer::loop() {
       host->update(*level, TICK_DT);
       if (onTick) onTick(*level);
       updateView(nowSeconds());
-      // keep spawn loaded so the world is ready for joining players, and everyone's surroundings
+      // keep spawn loaded so the world is ready for joining players, and everyone's surroundings: every realm someone is in,
+      // however many (each player anywhere at once); an open realm nobody is in lets its land go
       vec3 sp = level->info.spawn.y >= 0 ? level->info.spawn : vec3(0, dimBase(DIM_OVERWORLD) + 80, 0);
       std::map<int, std::vector<StreamAnchor>> anchors;
       anchors[REALM_MAIN].push_back({sp, 3, false});
-      for (auto& [r, w] : level->allRealms()) host->streamAnchors(r, anchors[r]);
-      for (int r : {REALM_POCKET, REALM_HIS}) { std::vector<StreamAnchor> v; host->streamAnchors(r, v); if (!v.empty()) anchors[r] = v; }
-      for (auto& [r, v] : anchors) if (!v.empty() || level->worldIfOpen(r)) level->world(r).stream(v, 4);
+      host->liveAnchors(anchors);
+      for (auto& [r, w] : level->allRealms()) anchors[r];
+      for (auto& [r, v] : anchors) level->world(r).stream(v, 4);
       level->tick(TICK_DT);
       busy += nowSeconds() - t0;
       acc -= TICK_DT; steps++; ticks++;
