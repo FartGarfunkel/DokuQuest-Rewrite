@@ -42,7 +42,11 @@ struct StarSystem {
   vec3 starCol{1};
   std::vector<std::string> worlds;             // its worlds' keys, "s3p0" ...
   int jumpCost = 12; float jumpSeconds = 50;   // fuel cells and seconds to jump there (or back home from there)
+  bool station = false;                        // a station in orbit there (its key "s3st", realm REALM_FAR_STATION0 + index)
+  std::string stationKey() const { return key + "st"; }
+  std::string stationName() const { return name + " Station"; }
 };
+const StarSystem* systemOfStation(const std::string& key);   // "s3st" -> its star; null otherwise
 void setGalaxySeed(i32 seed);                 // the open world's (sim/level.cpp, before anything asks)
 const std::vector<StarSystem>& starSystems();
 const StarSystem* starSystem(const std::string& key);

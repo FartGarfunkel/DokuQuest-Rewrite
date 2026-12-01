@@ -88,12 +88,21 @@ const Repair* nextRepair(Level& lv) { const auto& R = repairs(); const int l = s
 
 // where the ship is: in orbit over the home world ("home") or one of the others; under way between them
 std::string orbitKey(Level& lv) { return shipRec(lv).value("orbit", std::string("home")); }
-int orbitRealm(Level& lv) { if (orbitKey(lv) == "waystation") return REALM_STATION; const BodyCard* b = bodyCard(orbitKey(lv)); return b ? b->realm : REALM_MAIN; }
-std::string placeName(const std::string& key) { if (key == "waystation") return "the waystation"; const BodyCard* b = bodyCard(key); return b ? b->name : std::string("the home world"); }
+int orbitRealm(Level& lv) {
+  const std::string k = orbitKey(lv);
+  if (k == "waystation") return REALM_STATION;
+  if (const StarSystem* st = systemOfStation(k)) return REALM_FAR_STATION0 + st->index;
+  const BodyCard* b = bodyCard(k); return b ? b->realm : REALM_MAIN;
+}
+std::string placeName(const std::string& key) {
+  if (key == "waystation") return "the waystation";
+  if (const StarSystem* st = systemOfStation(key)) return st->stationName();
+  const BodyCard* b = bodyCard(key); return b ? b->name : std::string("the home world");
+}
 bool underWay(Level& lv) { return shipRec(lv).contains("travel"); }
 // a world's landing site: its ground at (0, 0) (the home world: its own start)
 vec3 landingSite(Level& lv, int realm) {
-  if (realm == REALM_STATION) return stationStand() + vec3(0, (float)dimBase(DIM_OVERWORLD), 0);   // (the waystation's docking room)
+  if (isStationRealm(realm)) return stationStand() + vec3(0, (float)dimBase(DIM_OVERWORLD), 0);   // (a station's docking room)
   World& w = lv.world(realm);
   const DimGenerator* g = w.gen ? w.gen->forDim(DIM_OVERWORLD) : nullptr;
   return vec3(0.5f, (float)(dimBase(DIM_OVERWORLD) + (g ? g->spawnHeight(0, 0) : 160) + 1), 0.5f);
@@ -652,8 +661,8 @@ bool shipUse(UseCtx& u) {
   // the next place it can set you down
   if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("teleporter")) {
     if (lv.isRemote()) return true;
-    if (p.realm == REALM_STATION) {   // the waystation's docking pad: back aboard the ship, if it's still here
-      if (orbitKey(lv) != "waystation" || underWay(lv)) { lv.fx->message(p.id, "Your ship isn't docked here"); return true; }
+    if (isStationRealm(p.realm)) {   // a station's docking pad: back aboard the ship, if it's still here
+      if (orbitRealm(lv) != p.realm || underWay(lv)) { lv.fx->message(p.id, "Your ship isn't docked here"); return true; }
       if (glm::distance(p.pos, vec3(u.hit) + vec3(0.5f, 0.5f, 0.5f)) > 2.5f) { lv.fx->message(p.id, "Stand on the pad to beam back to your ship"); return true; }
       startCharge(lv, p, "up");
       return true;
@@ -683,7 +692,7 @@ bool shipUse(UseCtx& u) {
     if (p.realm == REALM_SHIP) { lv.fx->message(p.id, "You're aboard already"); return true; }
     if (underWay(lv)) { lv.fx->message(p.id, "No answer: the ship is under way"); return true; }
     if (p.realm != orbitRealm(lv)) { lv.fx->message(p.id, bodyOfRealm(p.realm) || p.realm == REALM_MAIN ? "No signal: your ship is over " + placeName(orbitKey(lv)) : "No signal reaches the ship from here"); return true; }
-    if (!p.creative() && p.realm != REALM_STATION) {   // (aboard the waystation the beam reaches anywhere)
+    if (!p.creative() && !isStationRealm(p.realm)) {   // (aboard a station the beam reaches anywhere)
       // the beam reaches only open sky, not the depths; it won't lock with something hostile close by
       const int land = landOf(dimOfY(ifloor(p.pos.y)));
       if (land == DIM_NETHER || land == DIM_END) { lv.fx->message(p.id, "Too deep: the beam can't reach you here"); return true; }
@@ -756,7 +765,16 @@ std::vector<NavDest> navDestinations(Level& lv) {
     out.push_back(d);
   };
   if (!hereSys) { add("home"); add("waystation"); for (const BodyCard& b : bodyCards()) add(b.key); }
-  else for (const std::string& w : hereSys->worlds) add(w);
+  else {
+    for (const std::string& w : hereSys->worlds) add(w);
+    if (hereSys->station) {   // (its station: a short hop from anywhere at the star)
+      NavDest d; d.key = hereSys->stationKey(); d.name = hereSys->stationName(); d.kind = "a station in orbit"; d.star = hereSys->name + ", " + hereSys->star;
+      d.notes = "Fuel, a med bay, a shipyard, a suit bench, a trader and a job board, as at home. They take gold coins."; d.tempDay = d.tempNight = 18;
+      d.here = d.key == here; d.cost = (from ? from->tripBack : 0) + 1; d.costBack = 1; d.seconds = (from ? from->tripSeconds : 0.f) + 8.f;
+      judge(d, 7, "The drive, the tank and the navigation core must all be mended");
+      out.push_back(d);
+    }
+  }
   // jumps: to each other star (arriving over its first world), or home from one (the jump coil, repair 8)
   auto jump = [&](NavDest d, int cost, float seconds) {
     d.jump = true; d.cost = cost; d.costBack = cost; d.seconds = seconds;

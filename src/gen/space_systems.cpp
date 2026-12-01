@@ -80,6 +80,7 @@ Galaxy& galaxyLocked(i32 seed) {
     const int sk = S.ring >= 3 ? r.i(0, 4) : r.i(0, 3);
     S.star = STARS[sk].kind; S.starCol = vec3(STARS[sk].r, STARS[sk].g, STARS[sk].b);
     S.jumpCost = 10 + 2 * S.ring; S.jumpSeconds = 40.f + 15.f * S.ring;
+    S.station = i == 0 || r.f() < 0.6;   // (about three stars in five keep a station; the nearest always does)
     // its worlds: archetypes that turn up in its ring, by weight
     std::vector<std::pair<std::string, int>> pool; int total = 0;
     for (auto& [k, a] : A.items()) {
@@ -148,7 +149,15 @@ const std::vector<StarSystem>& starSystems() {
   return galaxyLocked(g_seed).systems;
 }
 const StarSystem* starSystem(const std::string& key) { for (const StarSystem& s : starSystems()) if (s.key == key) return &s; return nullptr; }
+const StarSystem* systemOfStation(const std::string& key) {
+  if (key.size() < 4 || key[0] != 's' || key.compare(key.size() - 2, 2, "st") != 0) return nullptr;
+  for (size_t i = 1; i + 2 < key.size(); i++) if (!std::isdigit((unsigned char)key[i])) return nullptr;
+  const int s = std::atoi(key.c_str() + 1);
+  const auto& S = starSystems();
+  return s >= 0 && s < (int)S.size() && S[s].station ? &S[s] : nullptr;
+}
 const StarSystem* systemOfWorld(const std::string& worldKey) {
+  if (const StarSystem* st = systemOfStation(worldKey)) return st;   // (a far station is at its star too)
   int s, p; if (!parseKey(worldKey, s, p)) return nullptr;
   const auto& S = starSystems();
   return s < (int)S.size() ? &S[s] : nullptr;

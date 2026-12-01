@@ -271,7 +271,7 @@ public:
   void spawnMobs(Level& lv, int realm) {
     if (!rule(lv, "mobSpawning") || lv.info.difficulty == "peaceful_all") return;
     if (realm == REALM_DRIFT) return;   // the Drift: only its chickens (sim/drift.cpp)
-    if (realm == REALM_SHIP || realm == REALM_STATION) return;    // your ship, the waystation: nothing spawns aboard
+    if (realm == REALM_SHIP || isStationRealm(realm)) return;    // your ship, the waystation: nothing spawns aboard
     if (bodyOfRealm(realm)) return;     // another world of the home system: none of the home world's creatures (its own to come)
     World& w = lv.world(realm);
     std::vector<Entity*> ps = pawnsOf(lv, realm);
@@ -862,7 +862,7 @@ public:
     if (!rule(lv, "mobSpawning")) return;
     const Registry& R = reg();
     for (int realm : realmsWithPlayers(lv)) {
-      if (realm == REALM_SHIP || realm == REALM_STATION || bodyOfRealm(realm)) continue;   // (the ship and the other worlds: no home herds)
+      if (realm == REALM_SHIP || isStationRealm(realm) || bodyOfRealm(realm)) continue;   // (the ship and the other worlds: no home herds)
       World& w = lv.world(realm);
       std::vector<Entity*> ps = pawnsOf(lv, realm);
       std::vector<Chunk*> todo;

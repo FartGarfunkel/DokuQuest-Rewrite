@@ -116,7 +116,7 @@ bool shipKeelUse(UseCtx& u) {
   if (!u.hasHit() || !reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("shipKeel")) return false;
   Level& lv = u.lv; Player& p = u.p;
   if (lv.isRemote()) return true;
-  if (p.realm == REALM_SHIP || p.realm == REALM_STATION) { lv.fx->message(p.id, "Build your new ship round the keel on a world, not aboard"); return true; }
+  if (p.realm == REALM_SHIP || isStationRealm(p.realm)) { lv.fx->message(p.id, "Build your new ship round the keel on a world, not aboard"); return true; }
   json& rec = lv.info.data["ship"];
   if (!rec.is_object() || rec.value("level", 0) < 7) { lv.fx->message(p.id, "Your ship's systems must be mended first (through the navigation core): a new hull takes them over"); return true; }
   if (rec.contains("travel")) { lv.fx->message(p.id, "Your ship is under way: wait till it's in orbit"); return true; }

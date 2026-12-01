@@ -168,14 +168,14 @@ public:
       const json& args = a[2];
       if (args.is_object() && args.value("k", "") == "stable") stableAction(lv, *p, args);
       // a guest's deal or job at the waystation (sim/station.h): only aboard it, and checked
-      if (args.is_object() && args.value("k", "") == "stationDeal" && p->realm == REALM_STATION && args.contains("stall") && args["stall"].is_string() && args.contains("item") && args["item"].is_string()) {
+      if (args.is_object() && args.value("k", "") == "stationDeal" && isStationRealm(p->realm) && args.contains("stall") && args["stall"].is_string() && args.contains("item") && args["item"].is_string()) {
         const int i = stationLineIndex(lv, args["stall"].get<std::string>(), args["item"].get<std::string>(), args.value("sells", true));
         if (i >= 0) stationDeal(lv, *p, args["stall"].get<std::string>(), i);
       }
       if (args.is_object() && args.value("k", "") == "comp") compAct(lv, *p, args);   // (a guest at a ship computer: checked there)
       if (args.is_object() && args.value("k", "") == "shipTravel" && p->realm == REALM_SHIP && args.contains("to") && args["to"].is_string())
         shipTravel(lv, *p, args["to"].get<std::string>());   // (a guest at the nav table: aboard, checked)
-      if (args.is_object() && args.value("k", "") == "stationJob" && p->realm == REALM_STATION && args.contains("id") && args["id"].is_string())
+      if (args.is_object() && args.value("k", "") == "stationJob" && isStationRealm(p->realm) && args.contains("id") && args["id"].is_string())
         stationJobAct(lv, *p, args["id"].get<std::string>());
       if (args.is_object() && args.value("k", "") == "firepitSticks") {   // a guest's firestarter on sticks (sim/firestarter.cpp)
         auto num = [&](const char* k) { return args.contains(k) && args[k].is_number_integer(); };

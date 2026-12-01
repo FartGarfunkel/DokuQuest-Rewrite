@@ -110,7 +110,7 @@ public:
     sc.dim = landOf(dimOfY((int)std::floor(p.pos.y)));   // (the deep world: under the land or over it is the Overworld's: its caves' music, its sky's wind)
     ivec3 h((int)std::floor(sc.head.x), (int)std::floor(sc.head.y), (int)std::floor(sc.head.z));
     sc.eyeWater = reg().tLiquid[w.getBlock(h.x, h.y, h.z)] == 1;
-    sc.aboard = p.realm == REALM_SHIP || p.realm == REALM_STATION;   // (space: sim/suit.h)
+    sc.aboard = p.realm == REALM_SHIP || isStationRealm(p.realm);   // (space: sim/suit.h)
     sc.offWorld = sc.aboard || bodyOfRealm(p.realm) != nullptr;
     sc.vacuum = sc.offWorld && placeAir(*s.level, p) == PlaceAir::None;
     sc.skyAtHead = w.getLight(h.x, h.y + 0, h.z) >> 4;

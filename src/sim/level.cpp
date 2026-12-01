@@ -105,7 +105,7 @@ World& Level::world(int realm) {
   WorldGenOptions o; o.seed = info.seed + realm * 1013; o.genVersion = info.genVersion;
   o.worldType = realm == REALM_POCKET ? "pocket" : realm == REALM_HIS ? "realm" : realm == REALM_DRIFT ? "drift" : realm == REALM_SHIP ? "ship" : info.worldType;
   if (realm == REALM_SHIP) o.extra = json{{"shipDesign", shipDesignOf(*this)}};   // (the ship's design: gen/ship_designs.cpp)
-  if (realm == REALM_STATION) o.worldType = "station";   // (the waystation: gen/station_realm.cpp)
+  if (isStationRealm(realm)) o.worldType = "station";   // (the waystation, or a far star's station: gen/station_realm.cpp)
   if (const BodyCard* body = bodyOfRealm(realm)) { o.worldType = "planet"; o.extra = json{{"body", body->key}}; o.smooth = smoothWorld(*this); }   // (another world: gen/planet_gen.cpp, smooth land if the world's is)
   auto g = std::make_shared<WorldGen>(o);
   auto w = std::make_unique<World>(realm, g, folder / ("realm" + std::to_string(realm)), pool);

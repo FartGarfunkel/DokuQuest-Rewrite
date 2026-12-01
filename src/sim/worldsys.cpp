@@ -603,7 +603,7 @@ void trampleFarmland(Level& lv, World& w, int x, int y, int z) {
 // off the home world crops grow only where there's air for them: aboard the ship or the waystation inside the sealed hull, on a
 // world without breathable air in a sealed room kept by a life support unit or breathleaf (a greenhouse)
 static bool greenhouseOk(World& w, int x, int y, int z) {
-  if (w.realm == REALM_SHIP || w.realm == REALM_STATION) return inSealedRoom(w, ivec3(x, y, z));
+  if (w.realm == REALM_SHIP || isStationRealm(w.realm)) return inSealedRoom(w, ivec3(x, y, z));
   const BodyCard* b = bodyOfRealm(w.realm);
   if (!b || b->air == "breathable") return true;
   return inLifeSupportedRoom(w, ivec3(x, y, z));

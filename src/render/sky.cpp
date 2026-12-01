@@ -89,7 +89,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     e.day = 0.3f; e.zenith = rgb(0x14041e); e.horizon = rgb(0x4a0e5a); e.fog = rgb(0x2c0838); e.fogStart = 0.35f; e.voidBelow = true;
     e.minLight = std::max(e.minLight, 0.06f); return e;
   }
-  if (realm == REALM_SHIP || realm == REALM_STATION) {   // your ship in orbit (sim/ship.cpp), the waystation: black space, every star, the sun as it is, the world below
+  if (realm == REALM_SHIP || isStationRealm(realm)) {   // your ship in orbit (sim/ship.cpp), the waystation: black space, every star, the sun as it is, the world below
     const SkyView sv = homeSkyView(lv);
     e.day = 1; e.zenith = rgb(0x000003); e.horizon = rgb(0x02030b); e.fog = rgb(0x000000); e.fogStart = 0.92f;
     e.stars = 1; e.showSun = true; e.voidBelow = false; e.minLight = std::max(e.minLight, 0.22f);
@@ -101,6 +101,11 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     const json& sr = lv.info.data.is_object() && lv.info.data.contains("ship") ? lv.info.data["ship"] : json();
     const std::string orbit = sr.is_object() ? sr.value("orbit", std::string("home")) : std::string("home");
     if (realm == REALM_STATION) {}   // (the waystation is always in home orbit)
+    else if (realm != REALM_SHIP) {   // (a far star's station: that star's sky, its first world below)
+      const auto& SS = starSystems(); const int i = realm - REALM_FAR_STATION0;
+      e.nPlanets = 0; e.moonSize = 0;
+      if (i >= 0 && i < (int)SS.size() && !SS[i].worlds.empty()) if (const BodyCard* f = bodyCard(SS[i].worlds[0])) e.globeKind = std::max(0, f->orbitGlobe);
+    }
     else if (sr.is_object() && sr.contains("travel")) { e.globeDist = 400; e.spin *= 30; }
     else if (orbit == "moon") e.globeKind = 1;
     else if (orbit == "rust") e.globeKind = 2;
