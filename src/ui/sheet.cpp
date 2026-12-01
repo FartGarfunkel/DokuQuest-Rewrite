@@ -273,17 +273,18 @@ void drawDoll(ImDrawList* dl, ImVec2 a, ImVec2 b, const Player& pl, double t) {
 }
 
 // charparts.js GEAR_VIS: show or hide each thing you wear (hidden gear still protects you and still works)
-static const char* GEAR_VIS[7][2] = {{"Helmet", "iron_helmet"}, {"Chestplate", "iron_chestplate"}, {"Leggings", "iron_leggings"}, {"Boots", "iron_boots"}, {"Backpack", "leather_backpack"}, {"Cape", "ember_cape"}, {"Quiver", "quiver"}};
+static const char* GEAR_VIS[8][2] = {{"Helmet", "iron_helmet"}, {"Chestplate", "iron_chestplate"}, {"Leggings", "iron_leggings"}, {"Boots", "iron_boots"}, {"Backpack", "leather_backpack"}, {"Cape", "ember_cape"}, {"Quiver", "quiver"},
+                                     {"Space suit", "patchwork_suit"}};   // (the suit: helmet, suit and boots together, sim/suit.h)
 void toggleGearVis(Player& p, int k) {
-  if (k < 0 || k >= 7) return;
+  if (k < 0 || k >= 8) return;
   json h = p.data.contains("hideGear") && p.data["hideGear"].is_array() ? p.data["hideGear"] : json::array();
-  while (h.size() < 7) h.push_back(0);
+  while (h.size() < 8) h.push_back(0);
   h[k] = (h[k].is_number() && h[k].get<int>() != 0) ? 0 : 1;
   p.data["hideGear"] = h;
   playClick();
 }
 void drawGearVis(ImDrawList* dl, ImVec2 a, ImVec2 b, const Player& p, int k, bool focus, bool hover) {
-  if (k < 0 || k >= 7) return;
+  if (k < 0 || k >= 8) return;
   bool off = gearHidden(p, k);
   float z = Z(), w = b.x - a.x, h = b.y - a.y;
   // .eqvis: rgba(0,0,0,.35) with a --sl-lo border; .off: the icon greyed, a red stroke across

@@ -133,7 +133,7 @@ bool handsFurnaceUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStac
     if (upper) {
       // (what cooks here, as the furnace's own tick will judge it; the gate put back as it was)
       const bool gate = recipeGate().immersive;
-      recipeGate().immersive = w.immersive;
+      recipeGate().immersive = w.immersive; recipeGate().shipLevel = w.shipLevel;
       const bool cooks = !smeltResult(held.id, kind).empty();
       recipeGate().immersive = gate;
       if (!cooks) {   // (a word on why helps)
@@ -141,7 +141,7 @@ bool handsFurnaceUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStac
         return false;
       }
       int placed = 0;
-      recipeGate().immersive = w.immersive;
+      recipeGate().immersive = w.immersive; recipeGate().shipLevel = w.shipLevel;
       while (!held.empty() && (placed == 0 || all) && furnaceCellPut(*e, kind, -1, held, aim)) placed++;
       recipeGate().immersive = gate;   // (one where you look; held: one in every free cell)
       if (!placed) { toast(lv, p, "There's no room left in it: take something out first"); return true; }

@@ -582,7 +582,7 @@ void playerDie(Level& lv, Player& p, const DamageSource& src) {
   if (!rule(lv, "keepInventory")) {
     if (rule(lv, "graves")) {
       spawnCorpse(lv, p, src, true);
-      for (auto* v : {&p.inv, &p.armor, &p.back, &p.offhand, &p.hook, &p.charm, &p.cape, &p.quiver, &p.shield}) for (auto& s : *v) s.clear();   // (the old compass too)
+      for (auto* v : {&p.inv, &p.armor, &p.back, &p.offhand, &p.hook, &p.charm, &p.cape, &p.quiver, &p.shield, &p.suit}) for (auto& s : *v) s.clear();   // (the old compass too)
       if (!deathBodies(p).empty() && reg().item("death_compass")) p.inv[0] = ItemStack("death_compass", 1);
     } else {
       std::vector<ItemStack> all;

@@ -262,7 +262,7 @@ bool work(Level& lv, Job& j, double until) {
   }
   if (j.phase == 2) {
     Redstone* rs = redstoneOf(lv, j.realm);
-    recipeGate().immersive = w.immersive;
+    recipeGate().immersive = w.immersive; recipeGate().shipLevel = w.shipLevel;
     while (j.win < j.nwin) {
       const double a = j.win * j.W, b = a + j.W;
       // the hoppers' share of this window, round by round (a round: every hopper once, the highest first)

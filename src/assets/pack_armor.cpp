@@ -82,8 +82,10 @@ int loadPackArmor(const PackFS& P) {
     }
   }
   loadArmor3d(P);   // the 3D sets (assets/armor3d.h)
+  paintSuitArmour();   // the space suits, painted by the game (assets/suit_armour.cpp)
   return n;
 }
+void addPaintedArmor(const std::string& mat, ArmorLayer l1, ArmorLayer l2) { ArmorSet S; S.l1 = std::move(l1); S.l2 = std::move(l2); g_sets[mat] = std::move(S); }
 
 bool packArmorHas(const std::string& mat) { return g_sets.count(mat) > 0; }
 

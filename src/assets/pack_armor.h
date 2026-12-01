@@ -20,6 +20,9 @@ struct ArmorLayer { int w = 0, h = 0; std::vector<u8> rgba; };   // a 64x32-layo
 struct ArmorPiece { std::string name; int layer; vec3 lo, hi; int u, v, w, h, d; bool mirror; vec2 slice{0, 1}; };
 
 int loadPackArmor(const PackFS& P);     // called by applyResourcePack; returns the number of materials found
+// a material painted by the game itself (the space suits: assets/suit_armour.cpp), its two layers in the 64x32 layout (any scale)
+void addPaintedArmor(const std::string& mat, ArmorLayer l1, ArmorLayer l2);
+void paintSuitArmour();                 // the suits' materials, one a Mk (patchwork, voidwalker, pathfinder, deepfarer, starborn)
 void resetPackArmor();
 bool packArmorHas(const std::string& mat);                 // leather, iron, gold, diamond, cinderite, copper
 std::string armorMatOf(const std::string& itemKey);        // "iron_chestplate" -> "iron" (skins.js armorMat)

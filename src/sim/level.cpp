@@ -162,7 +162,10 @@ void Level::tick(double dt) {
   static const bool prof = std::getenv("DQ_PROFILE_SIM") != nullptr || std::getenv("DQ_BENCH") != nullptr;
   auto hitch = [](const std::string& k, double s) { if (s > 0.003) DQ_LOG("sim hitch: %s %.1f ms", k.c_str(), s * 1000); };
   static std::map<std::string, double> pms; static int pticks = 0;
-  { const bool im = rule(*this, "immersive"); for (auto& [r, w] : realms) w->immersive = im; recipeGate().immersive = im; }   // (the gate: sim/crafting.h, for every recipe and smelt this tick)
+  { const bool im = rule(*this, "immersive"); for (auto& [r, w] : realms) w->immersive = im; recipeGate().immersive = im; }
+  { const int sl = info.data.is_object() && info.data.contains("ship") && info.data["ship"].is_object() ? info.data["ship"].value("level", 0) : 0;
+    for (auto& [r, w] : realms) w->shipLevel = sl;
+    recipeGate().shipLevel = sl; }   // (the gate: sim/crafting.h, for every recipe and smelt this tick)
   if (prof) {
     for (auto& [r, w] : realms) for (auto& s : w->systems) { double t = nowSeconds(); s->tick(*w, dt); t = nowSeconds() - t; pms[std::string("world.") + s->name()] += t; hitch(std::string("world.") + s->name(), t); }
     for (auto& s : systems) { double t = nowSeconds(); s->tick(*this, dt); t = nowSeconds() - t; pms[s->name()] += t; hitch(s->name(), t); }

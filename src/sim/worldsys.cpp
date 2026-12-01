@@ -764,7 +764,7 @@ void tickFurnaces(Level& lv, double dt) {
         const BlockInfo& bi = binfo(id);
         if (bi.furnace.empty()) continue;
         int x = c->worldX() + lx, y = c->baseY() + ly, z = c->worldZ() + lz;
-        recipeGate().immersive = w.immersive;
+        recipeGate().immersive = w.immersive; recipeGate().shipLevel = w.shipLevel;
         if (bi.furnace == "trommel" ? tickTrommel(lv, w, r, e, step, ivec3(x, y, z), c->getMeta(lx, ly, lz)) : tickFurnace(e, step, bi.furnace)) changed.push_back({x, y, z});
         bool lit = e.value("burn", 0.0) > 0;
         const BlockDef& d = R.block(id);

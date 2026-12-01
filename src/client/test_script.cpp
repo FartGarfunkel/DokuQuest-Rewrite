@@ -618,6 +618,7 @@ void runStep(App& a, const json& st) {
     else if (n == "close") { if (a.topScreen()) a.popScreen(); }
     else if (n == "hud_edit") a.pushScreen(makeHudEditScreen());
     else if (n == "pause") a.pushScreen(makePauseScreen());
+    else if (n == "inventory") openInventory(a);
     else if (n == "howto") a.pushScreen(makeHowToScreen());
     else if (n == "journal") { while (a.topScreen()) a.popScreen(); a.pushScreen(makeJournalScreen()); }
     else if (n == "guide") { while (a.topScreen()) a.popScreen(); a.pushScreen(makeGuideScreen(st.value("item", std::string()))); }
@@ -883,6 +884,7 @@ void runStep(App& a, const json& st) {
     std::string k = st.value("item", ""); const ItemDef* d = reg().item(k);
     if (k == "none") { const std::string g = st.value("slot", "back"); auto* v = g == "back" ? &p->back : g == "quiver" ? &p->quiver : g == "cape" ? &p->cape : nullptr; if (v && !v->empty()) (*v)[0].clear(); }   // take it off
     else if (d && d->props.contains("armor") && d->props["armor"].is_object()) { int sl = d->props["armor"].value("slot", 0); if (sl >= 0 && sl < (int)p->armor.size()) p->armor[sl] = ItemStack(k, 1); }
+    else if (d && d->props.contains("suit") && d->props["suit"].is_object()) { const int sl = d->props["suit"].value("slot", 0); if (p->suit.size() < 3) p->suit.resize(3); if (sl >= 0 && sl < 3) p->suit[sl] = ItemStack(k, 1); }   // (a space suit's piece)
     else if (d) { std::string g = d->has("cape") ? "cape" : d->has("backpack") ? "back" : (k == "quiver" || k == "golden_quiver") ? "quiver" : st.value("slot", "off");
       if (g == "off") { if (!p->offhand.empty()) p->offhand[0] = ItemStack(k, 1); }
       else if (g == "quiver") { if (p->quiver.empty()) p->quiver.resize(1); p->quiver[0] = ItemStack(k, 1); if (st.contains("arrows")) { ItemStack a("arrow", st["arrows"].get<int>()); quiverStow(*p, a); } }   // arrows: put that many in

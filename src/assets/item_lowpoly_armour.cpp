@@ -28,6 +28,8 @@ int pieceSlot(const std::string& key) {
     return P ? P->slot : -1;
   }
   const ItemDef* d = reg().item(key);
+  // a space suit's piece (sim/suit.h): its helmet as a helmet, the suit itself as the chest piece, its boots as boots
+  if (d && d->props.contains("suit") && d->props["suit"].is_object()) { const int s = d->props["suit"].value("slot", -1); return s == 0 ? 0 : s == 1 ? 1 : s == 2 ? 3 : -1; }
   if (d && startsWith(key, "unfinished_")) if (const ArmorPattern* P = armorPattern(key.substr(11))) return P->slot;   // (a piece off the anvil, not padded yet)
   if (!d || d->has("mobHead") || d->has("cape") || !d->props.contains("armor") || !d->props["armor"].is_object()) return -1;
   const int s = d->props["armor"].value("slot", -1);

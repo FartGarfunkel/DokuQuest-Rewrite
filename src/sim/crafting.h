@@ -27,7 +27,7 @@ struct CraftMatch {
 bool tagMatch(const std::string& want, const std::string& id);          // want = key or #tag
 // the recipes the crafting being done can use: an immersive world (sim/immersive.h) turns the "classicOnly" ones off. Set by
 // whoever matches (sim/inv_ops.cpp, from its World's flag); per thread, so a server's worlds don't mix.
-struct RecipeGate { bool immersive = false; };
+struct RecipeGate { bool immersive = false; int shipLevel = 0; };   // shipLevel: the world's ship's repairs done (a recipe's "shipLevel": open from then)
 RecipeGate& recipeGate();
 bool recipeOpen(const Recipe& r);                                        // not switched off by the gate ("classicOnly" / "immersiveOnly")
 // take what a craft uses from the grid: one of each; a recipe's "keep" gives containers back (buckets...), its "keepTool"

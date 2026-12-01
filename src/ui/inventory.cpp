@@ -524,8 +524,8 @@ public:
     dl->AddRectFilled(d0, d1, IM_COL32(20, 14, 10, bookThemeDark() ? 90 : 40), 4 * z);
     drawDoll(dl, d0, d1, pl, a.time);
     {   // show / hide: helmet, chestplate, leggings, boots, backpack, cape (they still protect you)
-      const float bw = (is * 3.65f) / 7, bh = is * 0.52f;
-      for (int k2 = 0; k2 < 7; k2++) {
+      const float bw = (is * 3.65f) / 8, bh = is * 0.52f;
+      for (int k2 = 0; k2 < 8; k2++) {
         ImVec2 b0(p.x + k2 * bw, p.y + 4 * is + is * 0.1f), b1 = b0 + ImVec2(bw - 2 * z, bh);
         drawGearVis(dl, b0, b1, pl, k2, isFocus(H_VIS, Grp::Main, k2), isHover(b0, b1));
         addHit(H_VIS, Grp::Main, k2, "", b0, b1);
@@ -539,6 +539,16 @@ public:
       slot(dl, gear[i].g, 0, ImVec2(x, y), is, gear[i].ph);
       ImVec2 cz = textSize(F_BODY, gear[i].cap, 0, cs);
       text(dl, F_BODY, ImVec2(x + (is - cz.x) * 0.5f, y + is + 1 * z), ink::muted, gear[i].cap, 0, cs);
+    }
+    {   // the space suit, a column of its own: its helmet, the suit, its boots (sim/suit.h), worn over the armour
+      static const char* SPH[3] = {"patchwork_helmet", "patchwork_suit", "patchwork_boots"};
+      static const char* SCAP[3] = {"Helm", "Suit", "Boots"};
+      for (int i = 0; i < 3; i++) {
+        const float x = gx + 3 * is * 1.25f, y = p.y + i * is * 1.42f;
+        slot(dl, Grp::Suit, i, ImVec2(x, y), is, SPH[i]);
+        ImVec2 cz = textSize(F_BODY, SCAP[i], 0, cs);
+        text(dl, F_BODY, ImVec2(x + (is - cz.x) * 0.5f, y + is + 1 * z), ink::muted, SCAP[i], 0, cs);
+      }
     }
     // your skills and stats
     float y = p.y + 4 * is + is * 0.75f;
@@ -647,7 +657,7 @@ public:
     text(dl, F_BODY, ImVec2(x + is - ss.x * 0.5f, d1.y + 2 * z), col::dim, st.c_str(), 0, sc);
     {   // .eqvis-row: show or hide your helmet, chestplate, leggings, boots, backpack and cape (they still protect you)
       float ew = is * 1.9f, bw = ew / 4, bh = is * 0.5f, ex = x + is - ew * 0.5f, ey = d1.y + 4 * z + ss.y;
-      for (int k = 0; k < 7; k++) {
+      for (int k = 0; k < 8; k++) {
         ImVec2 b0(ex + (k % 4) * bw, ey + (k / 4) * (bh + 2 * z)), b1 = b0 + ImVec2(bw - 2 * z, bh);
         drawGearVis(dl, b0, b1, pl, k, isFocus(H_VIS, Grp::Main, k), isHover(b0, b1));
         addHit(H_VIS, Grp::Main, k, "", b0, b1);
@@ -665,6 +675,17 @@ public:
       gy += is * 1.2f;
     }
     x += is + is * 0.18f;
+    {   // the space suit's column: helmet, suit, boots (sim/suit.h)
+      static const char* SPH[3] = {"patchwork_helmet", "patchwork_suit", "patchwork_boots"};
+      static const char* SCAP[3] = {"Helm", "Suit", "Boots"};
+      for (int i = 0; i < 3; i++) {
+        const float sy = p.y + i * is * 1.2f;
+        slot(dl, Grp::Suit, i, ImVec2(x, sy), is, SPH[i]);
+        ImVec2 ts = textSize(F_BODY, SCAP[i], 0, cs);
+        text(dl, F_BODY, ImVec2(x + is * 0.5f - ts.x * 0.5f, sy + is + is * 0.01f), col::dim, SCAP[i], 0, cs);
+      }
+      x += is + is * 0.18f;
+    }
     // the character sheet
     drawSheet(dl, ImVec2(x, p.y), is * 2.3f, is, pl);
     // crafting, pushed to the right

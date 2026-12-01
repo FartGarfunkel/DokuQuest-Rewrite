@@ -867,6 +867,16 @@ CharWear charWearOf(const Player& p, const CharacterSpec& spec, bool withCarried
     w.dye[i] = armourWornDye(p.armor[i]);   // (its dye and its trim: assets/char_model.h)
   }
   if (w.armor[1] == "elytra") w.armor[1].clear();   // worn in the chest slot (until the cape slot has them): wings, not a breastplate
+  if (!hidden(p, 7)) {   // the space suit over the armour (sim/suit.h): its pieces drawn in their place, the armour under them hidden
+    auto look = [&](int k) -> std::string {
+      if ((int)p.suit.size() <= k || p.suit[k].empty()) return "";
+      const ItemDef* d = reg().item(p.suit[k].id);
+      return d && d->props.contains("suit") && d->props["suit"].is_object() ? d->props["suit"].value("look", std::string()) : std::string();
+    };
+    if (const std::string h = look(0); !h.empty()) { w.armor[0] = h + "_helmet"; w.dye[0].clear(); }
+    if (const std::string b = look(1); !b.empty()) { w.armor[1] = b + "_chestplate"; w.armor[2] = b + "_leggings"; w.dye[1].clear(); w.dye[2].clear(); }
+    if (const std::string f = look(2); !f.empty()) { w.armor[3] = f + "_boots"; w.dye[3].clear(); }
+  }
   const ItemDef* hd = w.armor[0].empty() ? nullptr : reg().item(w.armor[0]);
   w.hatItem = hd && (hd->has("hat") || hd->has("mobHead"));   // a mob head is worn over the head, not as armour
   w.back = hidden(p, 4) ? "" : wornItem(p, "back");
@@ -1286,7 +1296,7 @@ void drawCharacter(const CharacterSpec& spec, const CharPose& ps, const CharWear
   // ---- armour first: it is the outermost shell, so the skin under it fails the depth test early (cheap up close) ----
   for (int slot = 0; slot < 4; slot++) {
     if (AR[slot].empty() || (slot == 0 && (fp || hatItem))) continue;
-    if (!reg().item(AR[slot]) && AR[slot].rfind("pa:", 0) != 0) continue;
+    if (!reg().item(AR[slot]) && AR[slot].rfind("pa:", 0) != 0 && !packArmorHas(armorMatOf(AR[slot]))) continue;   // (a suit's look: its painted material, assets/suit_armour.cpp)
     const ArmorSet& A = armorMeshes(AR[slot], dye[slot], slot, M.slim, L != nullptr, ts, armourFitOf(M));
     for (auto& [pn, list] : A.byPart) {
       auto pit = PART.find(pn);

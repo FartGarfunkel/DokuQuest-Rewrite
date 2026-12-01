@@ -245,6 +245,8 @@ void applyReplicaState(Entity* e, const json& s, u32 myEid, Player* me) {
       p->armor[i] = s.contains("ar") && i < (int)s["ar"].size() && s["ar"][i].is_string() ? ItemStack(s["ar"][i].get<std::string>(), 1) : ItemStack();
       if (!p->armor[i].empty() && s.contains("art") && s["art"].is_array() && i < (int)s["art"].size() && s["art"][i].is_object()) p->armor[i].tag = s["art"][i];
     }
+    if (p->suit.size() < 3) p->suit.resize(3);   // (their space suit: sim/suit.h)
+    for (int i = 0; i < 3; i++) p->suit[i] = s.contains("su") && s["su"].is_array() && i < (int)s["su"].size() && s["su"][i].is_string() ? ItemStack(s["su"][i].get<std::string>(), 1) : ItemStack();
     p->offhand[0] = s.contains("of") ? ItemStack(s["of"].get<std::string>(), 1) : ItemStack();
     if (!p->offhand[0].empty() && s.contains("oft") && s["oft"].is_object()) p->offhand[0].tag = s["oft"];
     if (s.contains("om")) p->data["om"] = s["om"]; else if (p->data.is_object()) p->data.erase("om");

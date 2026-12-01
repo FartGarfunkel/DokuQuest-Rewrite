@@ -1187,7 +1187,7 @@ void Redstone::craft(int x, int y, int z) {
   if (!me || !me.items || me.size() < 9) return;
   std::vector<ItemStack> grid(9);
   for (int i = 0; i < 9; i++) grid[i] = me.get(i);
-  recipeGate().immersive = w.immersive;
+  recipeGate().immersive = w.immersive; recipeGate().shipLevel = w.shipLevel;
   const CraftMatch mt = matchGrid(grid, 3);
   if (!mt) { lv.fx->sound("dispense_fail", c, 20); return; }
   ItemStack out = mt.result();

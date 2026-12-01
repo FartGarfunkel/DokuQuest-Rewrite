@@ -487,6 +487,7 @@ void NetClient::sendMe() {
     const bool off = !p.offhand.empty() && !p.offhand[0].empty();
     m["of"] = off ? p.offhand[0].id : std::string(); if (off) if (std::string k = partToolModelKey(p.offhand[0]); !k.empty()) m["om"] = k;
     json ar = json::array(); for (auto& a : p.armor) ar.push_back(a.empty() ? json() : json(a.id)); m["ar"] = ar;
+    json su = json::array(); for (auto& a : p.suit) su.push_back(a.empty() ? json() : json(a.id)); m["su"] = su;   // (the space suit: sim/suit.h)
     // (their dyes and trims: the others draw them so)
     if (json t = stackLookTag(h); !t.is_null()) m["hdt"] = std::move(t);
     if (off) if (json t = stackLookTag(p.offhand[0]); !t.is_null()) m["oft"] = std::move(t);

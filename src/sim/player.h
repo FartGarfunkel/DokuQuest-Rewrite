@@ -65,6 +65,8 @@ public:
   // inventory (game/inventory.js PlayerInventory): main 36 (0-8 hotbar), armour 4, backpack slot,
   // off hand, belt hook, charm, cape, the quiver (worn beside the backpack: sim/quiver.h), and the ender chest's 27
   std::vector<ItemStack> inv, armor, offhand, back, hook, charm, cape, quiver, ender;
+  // the space suit, a second layer over the armour (space, stage 3; sim/suit.h): 0 helmet, 1 suit, 2 boots
+  std::vector<ItemStack> suit;
   std::vector<ItemStack> shield;   // the shield slot: strapped on the forearm of the hand with no weapon in it, that hand still free
   bool atkOff = false;             // the swing going is the off hand's (sim/combat.cpp: the left hand's weapon, mirrored)
   ItemStack cursor;                 // stack held by the mouse in inventory screens
@@ -96,6 +98,7 @@ public:
   // a guest's hands and armour as their own game has them this moment (net/: the host draws and passes on these; its copy of
   // their bags only changes when their game saves them)
   bool netHands = false; std::string netHeld, netHeldModel, netOffItem, netOffItemModel; json netArmor, netHeldTag, netOffTag, netArmorTags;   // (the tags: their dyes and trims, net/protocol.h stackLookTag)
+  json netSuit;                     // a guest's space suit as their game says (the ids of its three pieces: sim/suit.h)
   // the host's drawing of a guest (net/server_host.cpp applyMe, client/session.cpp showReplicas): their news queued with its
   // moment and put on this copy when their smoothed body gets there, so what they do is seen with where they are
   std::shared_ptr<Player> netView; std::deque<std::pair<double, json>> netViewQ;

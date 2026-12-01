@@ -12,7 +12,7 @@
 namespace dq {
 bool isCrafter(BlockId id); int crafterLocked(const json* be);   // sim/redstone.h
 
-static const char* GRP_NAMES[] = {"main", "armor", "off", "back", "hook", "charm", "cape", "bp", "grid", "cont", "furn", "out", "mach", "sta", "sout", "cut", "quiver", "qv", "mount", "shield"};
+static const char* GRP_NAMES[] = {"main", "armor", "off", "back", "hook", "charm", "cape", "bp", "grid", "cont", "furn", "out", "mach", "sta", "sout", "cut", "quiver", "qv", "mount", "shield", "suit"};
 const char* grpName(Grp g) { return (int)g < (int)Grp::Count ? GRP_NAMES[(int)g] : "?"; }
 
 static bool hasContents(const ItemStack& s) { return s.tag.is_object() && s.tag.contains("c"); }
@@ -137,7 +137,7 @@ void InvSession::refresh() {
     } else ok = false;
   } else if (o.mode == "stonecutter") {
     title = o.kind == "forge" ? "Tool Forge" : "Stonecutter";
-    recipeGate().immersive = w && w->immersive;   // (the Tool Forge cuts no metal heads in an immersive world)
+    recipeGate().immersive = w && w->immersive; recipeGate().shipLevel = w ? w->shipLevel : 0;   // (the Tool Forge cuts no metal heads in an immersive world)
     cutOpts = cutterOptions(o.kind, cut[0].empty() ? std::string() : cut[0].id);
   } else if (o.mode == "station") {
     const BlockDef* b = o.hasPos && w ? &reg().block(w->getBlock(o.pos.x, o.pos.y, o.pos.z)) : nullptr;
@@ -146,7 +146,7 @@ void InvSession::refresh() {
     enchOf(sta[0]); enchOf(sta[1]);   // a treasure book settles what it holds once, not every frame
     staRes = stationResult(o.kind, sta[0], sta[1]);
   } else if (o.mode == "table") title = "Crafting";
-  recipeGate().immersive = w && w->immersive;
+  recipeGate().immersive = w && w->immersive; recipeGate().shipLevel = w ? w->shipLevel : 0;
   match = matchGrid(grid, W);
 }
 
@@ -208,6 +208,7 @@ std::vector<ItemStack>* InvSession::arr(Grp g) {
   switch (g) {
     case Grp::Main: return &p.inv;
     case Grp::Armor: return &p.armor;
+    case Grp::Suit: if (p.suit.size() < 3) p.suit.resize(3); return &p.suit;
     case Grp::Off: return &p.offhand;
     case Grp::Back: return &back;
     case Grp::Hook: return &hook;
@@ -245,6 +246,7 @@ bool InvSession::accepts(Grp g, int i, const ItemStack& s) const {
     case Grp::Shield: return s.id == "shield" || d->has("shield");
     case Grp::Charm: return d->has("charm");
     case Grp::Cape: return d->has("cape");
+    case Grp::Suit: return d->has("suit") && d->props["suit"].is_object() && d->props["suit"].value("slot", -1) == i;
     case Grp::Quiver: return isQuiverItem(s);
     case Grp::Qv: return isArrowItem(s);
     case Grp::Bp: return !d->has("backpack");
@@ -366,7 +368,7 @@ void InvSession::slotClick(Grp g, int i, bool right, bool shift) {
       if (cur.n <= 0) cur.clear();
     }
   }
-  bool gear = g == Grp::Armor || g == Grp::Back || g == Grp::Hook || g == Grp::Off || g == Grp::Charm || g == Grp::Cape || g == Grp::Quiver || g == Grp::Shield;
+  bool gear = g == Grp::Armor || g == Grp::Back || g == Grp::Hook || g == Grp::Off || g == Grp::Charm || g == Grp::Cape || g == Grp::Quiver || g == Grp::Shield || g == Grp::Suit;
   if (gear && !s.empty() && !(s.id == before.id && s.n == before.n)) sound("equip");
   if (hadS || hadCur) sound("click");
   if (g == Grp::Grid) ghost.clear();
@@ -491,6 +493,7 @@ void InvSession::quickMove(Grp g, int i) {
   }
   if (o.mode == "inventory" || o.mode == "table") {
     if (d && d->has("armor")) { int slot = d->props["armor"].value("slot", -1); if (slot >= 0 && slot < (int)p.armor.size() && p.armor[slot].empty()) { p.armor[slot] = s; s.clear(); sound("equip"); return; } }
+    if (d && d->has("suit") && d->props["suit"].is_object()) { if (p.suit.size() < 3) p.suit.resize(3); int slot = d->props["suit"].value("slot", -1); if (slot >= 0 && slot < 3 && p.suit[slot].empty()) { p.suit[slot] = s; s.clear(); sound("equip"); return; } }
     if (isPack && back[0].empty() && g == Grp::Main) { back[0] = s; s.clear(); sound("equip"); return; }
     if ((s.id == "shield" || (d && d->has("shield"))) && shield[0].empty() && g == Grp::Main) { shield[0] = s; s.clear(); sound("equip"); return; }   // (shift-click: into its slot)
     if (isQuiverItem(s) && quiver[0].empty() && g == Grp::Main) { quiver[0] = s; s.clear(); sound("equip"); return; }   // on with it
@@ -509,7 +512,7 @@ int InvSession::takeOutput(bool shift) {
   refresh();
   int made = 0; std::string rare;
   for (int k = 0; k < (shift ? 64 : 1); k++) {
-    recipeGate().immersive = w && w->immersive;
+    recipeGate().immersive = w && w->immersive; recipeGate().shipLevel = w ? w->shipLevel : 0;
     CraftMatch r = matchGrid(grid, W);
     if (!r) break;
     ItemStack out = r.result();

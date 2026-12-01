@@ -33,7 +33,7 @@ static std::string stacksSig(const std::vector<ItemStack>& v) {
 }
 std::string playerInvSig(const Player& p) {
   return stacksSig(p.inv) + "|" + stacksSig(p.armor) + "|" + stacksSig(p.offhand) + "|" + stacksSig(p.back) + stacksSig(p.hook) + stacksSig(p.charm) +
-         stacksSig(p.cape) + stacksSig(p.quiver) + stacksSig(p.shield) + "|" + std::to_string(p.xp) + "|" + std::to_string(p.level) +
+         stacksSig(p.cape) + stacksSig(p.quiver) + stacksSig(p.shield) + stacksSig(p.suit) + "|" + std::to_string(p.xp) + "|" + std::to_string(p.level) +
          (p.carrying.is_object() ? "|ca" + std::to_string(std::hash<std::string>()(p.carrying.dump())) : "");   // (an animal or a chest in the arms)
 }
 static json stacksJson(const std::vector<ItemStack>& v) { json a = json::array(); for (auto& s : v) a.push_back(s.toJson()); return a; }
@@ -41,11 +41,12 @@ static void stacksFrom(const json& a, std::vector<ItemStack>& v) { if (!a.is_arr
 json playerInvJson(const Player& p) {
   // (the gear slots too: a guest's body handed back by the host puts the backpack, charm, cape... back where they were)
   return {{"inv", stacksJson(p.inv)}, {"ar", stacksJson(p.armor)}, {"of", stacksJson(p.offhand)}, {"bk", stacksJson(p.back)}, {"hk", stacksJson(p.hook)},
-          {"ch", stacksJson(p.charm)}, {"cp", stacksJson(p.cape)}, {"qv", stacksJson(p.quiver)}, {"sh", stacksJson(p.shield)}, {"sel", p.selected}, {"xp", p.xp}, {"lv", p.level}};
+          {"ch", stacksJson(p.charm)}, {"cp", stacksJson(p.cape)}, {"qv", stacksJson(p.quiver)}, {"sh", stacksJson(p.shield)}, {"su", stacksJson(p.suit)}, {"sel", p.selected}, {"xp", p.xp}, {"lv", p.level}};
 }
 void applyPlayerInv(Player& p, const json& j) {
   if (j.contains("inv")) stacksFrom(j["inv"], p.inv);
   if (j.contains("ar")) stacksFrom(j["ar"], p.armor);
+  if (j.contains("su")) { if (p.suit.size() < 3) p.suit.resize(3); stacksFrom(j["su"], p.suit); }
   if (j.contains("of")) stacksFrom(j["of"], p.offhand);
   if (j.contains("bk")) stacksFrom(j["bk"], p.back);
   if (j.contains("hk")) stacksFrom(j["hk"], p.hook);
@@ -82,6 +83,12 @@ json entitySnapshot(const Entity& e) {
     for (auto& a : p->armor) { ar.push_back(a.empty() ? json() : json(a.id)); anyAr |= !a.empty(); }
     if (anyAr) s["ar"] = ar;
     if (anyAr) { json t = p->ghost && p->netHands ? p->netArmorTags : lookTagsOf(p->armor); if (t.is_array()) s["art"] = std::move(t); }   // (the armour's dyes and trims)
+    {   // the space suit over it (sim/suit.h): its three pieces' ids
+      json su = json::array(); bool any = false;
+      if (p->ghost && p->netHands && p->netSuit.is_array()) { su = p->netSuit; for (auto& a : su) any |= a.is_string(); }
+      else for (auto& a : p->suit) { su.push_back(a.empty() ? json() : json(a.id)); any |= !a.empty(); }
+      if (any) s["su"] = su;
+    }
     if (p->ghost && p->netHands) { if (!p->netOffItem.empty()) { s["of"] = p->netOffItem; if (!p->netOffItemModel.empty()) s["om"] = p->netOffItemModel; } }
     else if (!p->offhand.empty() && !p->offhand[0].empty()) { s["of"] = p->offhand[0].id; if (const std::string mk = partToolModelKey(p->offhand[0]); !mk.empty()) s["om"] = mk; if (json t = stackLookTag(p->offhand[0]); !t.is_null()) s["oft"] = std::move(t); }
     if (p->ghost && p->netHands && !p->netOffItem.empty() && p->netOffTag.is_object()) s["oft"] = p->netOffTag;

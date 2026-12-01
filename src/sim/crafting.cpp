@@ -400,6 +400,7 @@ bool recipeOpen(const Recipe& r) {
   if (!r.props.is_object()) return true;
   if (recipeGate().immersive && r.props.value("classicOnly", false)) return false;
   if (!recipeGate().immersive && r.props.value("immersiveOnly", false)) return false;
+  if (r.props.contains("shipLevel") && recipeGate().shipLevel < r.props.value("shipLevel", 0)) return false;   // (made only once the ship has come so far: sim/ship.cpp)
   return true;
 }
 void consumeCraft(std::vector<ItemStack>& grid, const CraftMatch& r, const std::function<void(const ItemStack&)>& giveBack) {

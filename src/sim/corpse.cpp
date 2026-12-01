@@ -15,7 +15,7 @@ namespace {
 // before anything that no longer fits its own slot goes into the bags)
 struct SlotGroup { const char* key; std::vector<ItemStack> Player::* v; };
 const SlotGroup GROUPS[] = {{"back", &Player::back}, {"inv", &Player::inv}, {"armor", &Player::armor}, {"off", &Player::offhand},
-                            {"hook", &Player::hook}, {"charm", &Player::charm}, {"cape", &Player::cape}, {"quiver", &Player::quiver}, {"shield", &Player::shield}};
+                            {"hook", &Player::hook}, {"charm", &Player::charm}, {"cape", &Player::cape}, {"quiver", &Player::quiver}, {"shield", &Player::shield}, {"suit", &Player::suit}};
 constexpr const char* COMPASS = "death_compass";
 
 float voidY(int realm) { return realm == REALM_MAIN ? -8.f : (float)dimBase(DIM_OVERWORLD) - 8.f; }

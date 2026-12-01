@@ -534,3 +534,6 @@ _s24 = _u.spec_from_file_location('dappled_forest', pathlib.Path(__file__).with_
 
 # ---- space, stage 2: the ship you start aboard: its teleporter pad and the ship's beacon (tools/port/space_ship.py) ----
 _s26 = _u.spec_from_file_location('space_ship', pathlib.Path(__file__).with_name('space_ship.py')); _m26 = _u.module_from_spec(_s26); _s26.loader.exec_module(_m26); _m26.main(d)
+
+# ---- space, stage 3: the space suits, a helmet, a suit and boots each Mk (tools/port/space_suit.py) ----
+_s27 = _u.spec_from_file_location('space_suit', pathlib.Path(__file__).with_name('space_suit.py')); _m27 = _u.module_from_spec(_s27); _s27.loader.exec_module(_m27); _m27.main(d)
