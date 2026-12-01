@@ -3,6 +3,12 @@
   {
    "wait": 60,
    "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
    "key": "shipStart",
    "value": true
   },

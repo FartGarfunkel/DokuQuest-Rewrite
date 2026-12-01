@@ -3,6 +3,7 @@
 // refreshWorlds, rules.js worldSettingsForm): play, rename, delete (with a confirmation), the world's settings (rules,
 // mob spawns, day and night, game mode, difficulty, terrain version, back up), importing a backup.
 // Worlds are folders in userDir()/saves; backups are .zip files in userDir()/backups.
+#include "gen/ship_realm.h"
 #include "ui/ui.h"
 #include "ui/theme.h"
 #include "ui/paged.h"
@@ -177,6 +178,13 @@ struct WorldForm {
                     "Aboard your ship: you wake on a broken-down ship in orbit over the world. Stand on its teleporter pad to beam down; "
                     "the ship's beacon brings you back up. On the ground: you begin in the world itself, as ever.", 120))
           rules["shipStart"] = st == 1;
+        // the ship's design (gen/ship_designs.cpp): one of them by the world's seed, or the one you pick
+        std::vector<std::string> names{"Any (by the seed)"};
+        std::string tip = "Every ship has the same systems and the same repairs, in a hull of its own.";
+        for (const std::string& d : shipDesigns()) { names.push_back(shipLayout(d).name); tip += " " + shipLayout(d).name + ": " + shipLayout(d).blurb; }
+        const std::string cur = rules.is_object() && rules.contains("shipDesign") && rules["shipDesign"].is_string() ? rules["shipDesign"].get<std::string>() : "random";
+        int sd = 0; for (size_t i = 0; i < shipDesigns().size(); i++) if (shipDesigns()[i] == cur) sd = (int)i + 1;
+        if (k.cycle("Ship", &sd, names, 0, tip.c_str(), 120)) rules["shipDesign"] = sd == 0 ? std::string("random") : shipDesigns()[sd - 1];
       }
       if (underDepth && worldType && (*worldType == 0 || *worldType == 2 || *worldType == 3)) {   // (the deep world's: docs/WORLD_DEPTH.md)
         int ud = clampv(*underDepth, 1, 4) - 1;

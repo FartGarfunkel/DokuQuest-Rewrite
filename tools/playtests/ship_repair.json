@@ -1,5 +1,6 @@
 {"steps": [
-  {"wait": 60, "do": "rule", "key": "shipStart", "value": true},
+  {"wait": 60, "do": "rule", "key": "shipDesign", "value": "scout"},
+  {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
   {"wait": 120, "do": "expect", "realm": 4},
   {"do": "anchor"},
   {"do": "tp", "rel": true, "x": -2, "y": 0, "z": 6},

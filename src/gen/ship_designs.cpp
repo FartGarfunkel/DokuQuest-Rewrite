@@ -1,0 +1,363 @@
+// gen/ship_designs.cpp — the ship designs (gen/ship_realm.h): five hulls, each its own shape, materials and rooms round the
+// same systems. All face north (-z: the cockpit), the deck at SHIP_DECK_Y, the teleporter pad at the origin of the cabin, so
+// the whole ship lies in the four chunks round (0, 0).
+//   scout    the first: a tapered nose under a glass canopy, pale grey plating, a cabin and an engine room
+//   hauler   boxy and tall, steel and hazard yellow, a window band across its blunt nose and a cargo bay before the engines
+//   disc     round, white stone and sea-green trim, the pad under a glass dome in its middle, portholes all round
+//   needle   long, low and narrow, dark slate under a smoked canopy, swept wings and a tail fin
+//   clipper  dark wood on copper ribs, a raised ridge down its roof, a glass bow
+#include "gen/ship_realm.h"
+#include "core/registry.h"
+#include "core/itemstack.h"
+#include "common/noise.h"
+#include <functional>
+#include <tuple>
+
+namespace dq {
+
+namespace {
+
+struct Design { ShipLayout lay; ShipBuilt built; };
+constexpr int D = SHIP_DECK_Y, F = SHIP_DECK_Y - 1;   // the deck you stand on; the deck's blocks
+
+struct Kit {
+  Design& d;
+  const Registry& R = reg();
+  explicit Kit(Design& x) : d(x) {}
+  BlockId B(const char* k) const { const BlockId b = R.blockId(k); return b ? b : R.blockId("stone"); }
+  void set(int x, int y, int z, BlockId id, u8 m = 0) { d.built.cells[{x, y, z}] = ShipCell{id, m}; }
+  void set(int x, int y, int z, const char* k, u8 m = 0) { set(x, y, z, B(k), m); }
+  BlockId at(int x, int y, int z) const { auto it = d.built.cells.find({x, y, z}); return it == d.built.cells.end() ? 0 : it->second.id; }
+  void sign(int x, int y, int z, const char* wood, u8 m, std::vector<std::string> lines) {
+    set(x, y, z, wood, m);
+    while (lines.size() < 4) lines.push_back("");
+    d.built.entities[{x, y, z}] = json{{"type", "sign"}, {"lines", lines}};
+  }
+  // the locker: what's left aboard
+  void locker(int x, int y, int z, u8 m) {
+    set(x, y, z, "chest", m);
+    json items = json::array(); for (int i = 0; i < 27; i++) items.push_back(nullptr);
+    int n = 0;
+    for (auto& [k, c] : std::vector<std::pair<const char*, int>>{{"torch", 16}, {"bread", 8}, {"apple", 4}, {"string", 6}, {"stick", 8}})
+      if (R.item(k)) items[n++] = ItemStack(k, c).toJson();
+    d.built.entities[{x, y, z}] = json{{"type", "chest"}, {"items", items}};
+  }
+
+  // A hull from its plan: inside(x, z) the cells within it, roof(x, z) the roof's height over the deck there (the roof block at
+  // D + roof), glass(x, z) the cockpit's canopy (its roof and walls glass), window(x, y, z) a window in a wall.
+  // The cells at its edge are walls to the roof; where the roof steps up, the step is walled; the deck over a keel.
+  struct Pal { BlockId hull, trim, deck, keel, canopy, window; };
+  void shell(int x0, int x1, int z0, int z1, const std::function<bool(int, int)>& inside, const std::function<int(int, int)>& roof,
+             const std::function<bool(int, int)>& glass, const std::function<bool(int, int, int)>& window, const Pal& P) {
+    auto in = [&](int x, int z) { return x >= x0 && x <= x1 && z >= z0 && z <= z1 && inside(x, z); };
+    for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
+      if (!in(x, z)) continue;
+      const bool edge = !in(x - 1, z) || !in(x + 1, z) || !in(x, z - 1) || !in(x, z + 1);
+      const bool g = glass(x, z);
+      const int r = roof(x, z);
+      set(x, F - 1, z, std::abs(x) <= 1 ? P.keel : P.trim);
+      set(x, F, z, edge ? P.trim : P.deck);
+      set(x, D + r, z, g ? P.canopy : edge ? P.trim : P.hull);
+      if (edge) for (int y = D; y < D + r; y++) set(x, y, z, g && y > D ? P.canopy : window(x, y, z) ? P.window : y == D ? P.trim : P.hull);
+      // a higher roof beside: the step between walled
+      int up = r;
+      for (auto [dx, dz] : {std::pair{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) if (in(x + dx, z + dz)) up = std::max(up, roof(x + dx, z + dz));
+      for (int y = D + r + 1; y < D + up; y++) set(x, y, z, g ? P.canopy : P.hull);
+    }
+  }
+  // a wall across the hull at z, from xa to xb, a door through it |x| <= door (door < 0: none), two high
+  void bulkhead(int z, int xa, int xb, int top, int door, BlockId b) {
+    for (int x = xa; x <= xb; x++) for (int y = D; y < D + top; y++) if (std::abs(x) > door || y >= D + 2) set(x, y, z, b);
+  }
+  void thruster(int x, int z, BlockId nozzle, BlockId body) { set(x, D, z, body); set(x, D + 1, z, nozzle); }
+  void finish() {   // the bounds
+    ShipLayout& L = d.lay;
+    L.lo = ivec3(1 << 20); L.hi = ivec3(-(1 << 20));
+    for (auto& [k, c] : d.built.cells) { auto [x, y, z] = k; L.lo = glm::min(L.lo, ivec3(x, y, z)); L.hi = glm::max(L.hi, ivec3(x, y, z)); }
+  }
+  // the burnt-out panels where the layout says (the repairs' keys)
+  void faults() { for (auto& [k, p] : d.lay.faults) set(p.x, p.y, p.z, "ship_fault"); }
+  void lamps() { for (auto& l : d.lay.lamps) set(l.x, l.y, l.z, "redstone_lamp"); for (auto& e : d.lay.emergency) set(e.x, e.y, e.z, "redstone_torch"); }
+};
+
+// ---------------------------------------------------------------- the scout (as it was first built: its worlds keep it)
+void scout(Design& d) {
+  Kit K(d);
+  ShipLayout& L = d.lay;
+  L.key = "scout"; L.name = "Scout";
+  L.blurb = "A small scout: a tapered nose under a glass canopy, one cabin, an engine room behind.";
+  const BlockId hull = K.B("light_gray_concrete"), trim = K.B("gray_concrete"), deck = K.B("polished_andesite"), keel = K.B("iron_block");
+  const BlockId canopy = K.B("light_blue_stained_glass"), window = K.B("glass");
+  const BlockId rust = K.B("oxidized_copper"), copper = K.B("cut_copper"), bars = K.B("iron_bars");
+  const int TOP = D + 4;
+  auto half = [](int z) { return z <= -10 ? 1 : z == -9 ? 2 : z == -8 ? 3 : z >= 10 ? 3 : 4; };
+  for (int z = -10; z <= 10; z++) {
+    const int hw = half(z);
+    for (int x = -hw; x <= hw; x++) {
+      K.set(x, F - 1, z, std::abs(x) <= 1 ? keel : trim);
+      K.set(x, F, z, std::abs(x) == hw || z == -10 || z == 10 ? trim : deck);
+      K.set(x, TOP, z, z <= -8 ? canopy : std::abs(x) == hw ? trim : hull);
+    }
+    for (int y = F + 1; y < TOP; y++) {
+      for (int x : {-hw, hw}) {
+        const bool win = (z == -4 || z == 0 || z == 4) && (y == D + 1 || y == D + 2);
+        K.set(x, y, z, z <= -8 ? canopy : win ? window : y == F + 1 ? trim : hull);
+      }
+      if (z == -10 || z == 10) for (int x = -hw + 1; x < hw; x++) K.set(x, y, z, z == -10 ? canopy : rust);
+    }
+  }
+  for (int x = -1; x <= 1; x++) for (int z = -7; z <= -5; z++) if (!(x == 0 && z == -7)) K.set(x, F, z, canopy);   // a window in the cockpit's deck
+  for (int x = -3; x <= 3; x++) for (int y = D; y < TOP; y++) if (std::abs(x) > 1 || y == D + 3) K.set(x, y, 6, hull);   // the bulkhead
+  K.set(0, D, -7, "spruce_chair", 2);
+  K.set(-1, D, -8, "observer", 2); K.set(1, D, -8, "observer", 2); K.set(0, D, -9, "lectern", 2);
+  K.set(0, D, 0, "teleporter_pad");
+  K.locker(-3, D, 2, 1);
+  K.set(-3, D, -2, "crafting_table"); K.set(-3, D, -1, "furnace", 1);
+  K.set(3, D, 2, "white_bed", 0); K.set(3, D, 3, "white_bed", 4);
+  K.set(3, D, -2, "barrel", 3);
+  L.lamps = {{0, TOP, -4}, {0, TOP, 4}, {0, TOP, 0}, {0, TOP, 8}};
+  L.emergency = {{-3, D, -4}, {3, D, 5}};
+  L.breaker = {-4, D + 1, 7}; L.status = {-2, D, -6};
+  K.lamps();
+  K.set(L.breaker.x, L.breaker.y, L.breaker.z, "breaker_panel", 3);
+  K.sign(-3, D, 7, "spruce_sign", 4, {"MAIN BREAKER", "use to throw"});
+  { const char* S[4]; shipStatusLines(false, S); K.sign(L.status.x, L.status.y, L.status.z, "spruce_sign", 8, {S[0], S[1], S[2], S[3]}); }
+  for (int x = -1; x <= 1; x++) { K.set(x, D, 9, rust); K.set(x, D + 1, 9, rust); K.set(x, D + 2, 9, copper); }
+  K.set(-2, D, 8, bars); K.set(2, D, 8, bars);
+  K.set(-3, D, 8, "cauldron"); K.set(3, D, 8, "blast_furnace", 3);
+  for (int x : {-2, 0, 2}) K.thruster(x, 11, copper, rust);
+  L.faults = {{"couplings", {4, 129, 7}}, {"focus", {1, 128, -1}}, {"hull", {-2, 130, 10}}, {"cargo", {-3, 128, 4}},
+              {"drive", {0, 129, 9}}, {"tank", {-4, 130, 8}}, {"nav", {0, 128, -9}}, {"jump", {4, 130, 8}}};
+  L.hullBlock = "light_gray_concrete";
+  K.faults();
+  K.finish();
+}
+
+// ---------------------------------------------------------------- the hauler
+void hauler(Design& d) {
+  Kit K(d);
+  ShipLayout& L = d.lay;
+  L.key = "hauler"; L.name = "Hauler";
+  L.blurb = "A boxy hauler: steel and hazard yellow, a window band across its blunt nose, a cargo bay before the engines.";
+  Kit::Pal P{K.B("light_gray_concrete"), K.B("yellow_concrete"), K.B("polished_tuff"), K.B("steel_block"), K.B("steel_glass"), K.B("steel_framed_glass")};
+  auto inside = [](int x, int z) { const int a = std::abs(x); return z == -11 ? a <= 3 : z == -10 ? a <= 4 : a <= 5; };
+  auto roof = [](int, int z) { return z <= -8 ? 4 : 5; };
+  auto glass = [](int, int) { return false; };
+  auto window = [](int x, int y, int z) {
+    if (z <= -10 && y >= D + 1 && y <= D + 2) return true;                       // the window band across the nose
+    return std::abs(x) == 5 && (z == -4 || z == 0 || z == 3) && y == D + 2;      // a slit each side of the cabin
+  };
+  K.shell(-5, 5, -11, 14, inside, roof, glass, window, P);
+  // hazard stripes down the flanks, the cargo bay's door outlined
+  for (int z = -9; z <= 14; z += 2) for (int x : {-5, 5}) K.set(x, D + 3, z, "black_concrete");
+  const BlockId steel = K.B("steel_bricks");
+  K.bulkhead(-7, -4, 4, 4, 1, steel);
+  K.bulkhead(5, -4, 4, 5, 1, steel);
+  K.bulkhead(11, -4, 4, 5, 1, steel);
+  // the cockpit
+  K.set(0, D, -8, "birch_chair", 2);
+  K.set(-1, D, -10, "observer", 2); K.set(1, D, -10, "observer", 2); K.set(0, D, -10, "lectern", 2);
+  K.set(-2, D, -10, "dispenser", 2); K.set(2, D, -10, "dispenser", 2);
+  // the cabin
+  K.set(0, D, 0, "teleporter_pad");
+  K.locker(-4, D, 2, 1);
+  K.set(-4, D, -3, "crafting_table"); K.set(-4, D, -2, "furnace", 1); K.set(-4, D, -4, "smoker", 1);
+  K.set(4, D, 1, "orange_bed", 0); K.set(4, D, 2, "orange_bed", 4);
+  K.set(4, D, -3, "barrel", 3);
+  // the cargo bay: crates stacked to the sides, a grating floor
+  for (int z = 6; z <= 10; z++) for (int x = -1; x <= 1; x++) K.set(x, F, z, "copper_grate");
+  for (int z = 6; z <= 10; z++) { K.set(-4, D, z, "barrel", 1); if (z % 2 == 0) K.set(-4, D + 1, z, "barrel", 1); K.set(-3, D, z, z == 8 ? "air" : "barrel", 1); }
+  for (int z = 7; z <= 9; z++) { K.set(3, D, z, "chest", 3); }
+  K.set(4, D, 7, "hopper"); K.set(4, D, 9, "hopper");
+  // the engine room: the drive block, the tanks either side, thrusters out behind
+  const BlockId rust = K.B("oxidized_copper"), copper = K.B("cut_copper");
+  for (int x = -2; x <= 2; x++) { K.set(x, D, 13, rust); K.set(x, D + 1, 13, rust); K.set(x, D + 2, 13, copper); }
+  K.set(-4, D, 13, "cauldron"); K.set(4, D, 13, "blast_furnace", 3);
+  for (int x : {-4, -3, 3, 4}) { K.thruster(x, 15, copper, rust); K.set(x, D + 2, 15, rust); }
+  L.lamps = {{0, D + 5, -3}, {0, D + 5, 3}, {0, D + 4, -9}, {0, D + 5, 8}};
+  L.emergency = {{-3, D, -5}, {3, D, 6}};
+  L.breaker = {-5, D + 1, 12}; L.status = {-2, D, -8};
+  L.litLamp = "sea_lantern";
+  K.lamps();
+  K.set(L.breaker.x, L.breaker.y, L.breaker.z, "breaker_panel", 3);
+  K.sign(-4, D, 12, "birch_sign", 4, {"MAIN BREAKER", "use to throw"});
+  { const char* S[4]; shipStatusLines(false, S); K.sign(L.status.x, L.status.y, L.status.z, "birch_sign", 8, {S[0], S[1], S[2], S[3]}); }
+  L.faults = {{"couplings", {5, D + 1, 12}}, {"focus", {1, D, -1}}, {"hull", {-3, D + 2, 14}}, {"cargo", {5, D + 1, 8}},
+              {"drive", {0, D + 1, 13}}, {"tank", {-5, D + 2, 13}}, {"nav", {0, D, -10}}, {"jump", {5, D + 2, 13}}};
+  L.hullBlock = "light_gray_concrete";
+  K.faults();
+  K.finish();
+}
+
+// ---------------------------------------------------------------- the disc
+void disc(Design& d) {
+  Kit K(d);
+  ShipLayout& L = d.lay;
+  L.key = "disc"; L.name = "Disc";
+  L.blurb = "A round ship of white stone, its teleporter under a glass dome in the middle, portholes all round its rim.";
+  Kit::Pal P{K.B("smooth_quartz"), K.B("quartz_bricks"), K.B("polished_diorite"), K.B("prismarine_bricks"), K.B("cyan_stained_glass"), K.B("glass")};
+  auto r2 = [](int x, int z) { return x * x + z * z; };
+  auto inside = [&](int x, int z) { return r2(x, z) <= 72; };
+  auto roof = [&](int x, int z) { const int q = r2(x, z); return q <= 6 ? 6 : q <= 30 ? 4 : 3; };
+  auto glass = [&](int x, int z) { return r2(x, z) <= 6; };
+  auto window = [&](int x, int y, int z) {
+    if (z <= -6 && std::abs(x) <= 3) return y >= D + 1 && y <= D + 2;   // the cockpit's window across the bow
+    return y == D + 1 && (std::abs(x) + std::abs(z)) % 4 == 0;          // portholes
+  };
+  K.shell(-8, 8, -8, 8, inside, roof, glass, window, P);
+  // a sea-green band round the rim
+  for (int z = -8; z <= 8; z++) for (int x = -8; x <= 8; x++)
+    if (inside(x, z) && (!inside(x - 1, z) || !inside(x + 1, z) || !inside(x, z - 1) || !inside(x, z + 1)) && K.at(x, D + 2, z) == P.hull) K.set(x, D + 2, z, "prismarine");
+  // the pad under the dome, a ring of light round it in the deck
+  K.set(0, D, 0, "teleporter_pad");
+  for (auto [x, z] : {std::pair{2, 0}, {-2, 0}, {0, 2}, {0, -2}}) K.set(x, F, z, "sea_lantern");
+  // the cockpit at the bow
+  K.set(0, D, -6, "birch_chair", 2);
+  K.set(-1, D, -7, "observer", 2); K.set(1, D, -7, "observer", 2); K.set(0, D, -7, "lectern", 2);
+  // living round the west side, the bunk to the east
+  K.locker(-7, D, 1, 1);
+  K.set(-7, D, -2, "crafting_table"); K.set(-7, D, -1, "furnace", 1);
+  K.set(7, D, 0, "light_blue_bed", 0); K.set(7, D, 1, "light_blue_bed", 4);
+  K.set(7, D, -2, "barrel", 3);
+  // the engine at the stern
+  const BlockId rust = K.B("oxidized_copper"), copper = K.B("cut_copper");
+  for (int x = -1; x <= 1; x++) { K.set(x, D, 7, rust); K.set(x, D + 1, 7, rust); K.set(x, D + 2, 7, copper); }
+  K.set(-2, D, 6, "iron_bars"); K.set(2, D, 6, "iron_bars");
+  for (int x : {-2, 0, 2}) K.thruster(x, 9, copper, rust);
+  L.lamps = {{0, D + 4, -4}, {0, D + 4, 4}, {-4, D + 4, 0}, {4, D + 4, 0}};
+  L.emergency = {{-3, D, -3}, {3, D, 4}};
+  L.breaker = {-6, D + 1, 5}; L.status = {-2, D, -5};
+  K.lamps();
+  K.set(L.breaker.x, L.breaker.y, L.breaker.z, "breaker_panel", 3);
+  K.sign(-5, D, 5, "birch_sign", 4, {"MAIN BREAKER", "use to throw"});
+  { const char* S[4]; shipStatusLines(false, S); K.sign(L.status.x, L.status.y, L.status.z, "birch_sign", 8, {S[0], S[1], S[2], S[3]}); }
+  L.faults = {{"couplings", {-3, D + 1, 7}}, {"focus", {1, D, -1}}, {"hull", {2, D + 2, 8}}, {"cargo", {6, D + 1, -5}},
+              {"drive", {0, D + 1, 7}}, {"tank", {3, D + 1, 7}}, {"nav", {0, D, -7}}, {"jump", {-2, D + 2, 8}}};
+  L.hullBlock = "smooth_quartz";
+  K.faults();
+  K.finish();
+}
+
+// ---------------------------------------------------------------- the needle
+void needle(Design& d) {
+  Kit K(d);
+  ShipLayout& L = d.lay;
+  L.key = "needle"; L.name = "Needle";
+  L.blurb = "A long, low, narrow ship of dark slate under a smoked canopy, its wings swept back and a fin at its tail.";
+  Kit::Pal P{K.B("slate_tiles"), K.B("polished_blackstone"), K.B("polished_slate"), K.B("blackstone_bricks"), K.B("gray_stained_glass"), K.B("gray_stained_glass")};
+  auto hw = [](int z) { return z <= -13 ? 1 : z <= -11 ? 2 : 3; };
+  auto inside = [&](int x, int z) { return std::abs(x) <= hw(z); };
+  auto roof = [](int, int) { return 3; };
+  auto glass = [](int, int z) { return z <= -9; };
+  auto window = [](int x, int y, int z) { return std::abs(x) == 3 && y == D + 1 && z >= -6 && z <= 6 && z % 3 == 0; };
+  K.shell(-3, 3, -14, 12, inside, roof, glass, window, P);
+  // the wings, swept back from the hull at the deck's level, their edges trimmed; the tail fin
+  for (int x = 4; x <= 8; x++) for (int z = 1 + (x - 4); z <= 6; z++) for (int s : {-1, 1}) K.set(s * x, F, z, z == 6 || x == 8 || z == 1 + (x - 4) ? "polished_blackstone" : "blackstone_slab");
+  for (int z = 9; z <= 12; z++) for (int y = D + 4; y <= D + 4 + (z - 9) / 2; y++) K.set(0, y, z, "slate_tiles");
+  // the cockpit
+  K.set(0, D, -10, "dark_oak_chair", 2);
+  K.set(-1, D, -11, "observer", 2); K.set(1, D, -11, "observer", 2); K.set(0, D, -12, "lectern", 2);
+  // the cabin
+  K.set(0, D, 0, "teleporter_pad");
+  K.locker(-2, D, 2, 1);
+  K.set(-2, D, -3, "crafting_table"); K.set(-2, D, -2, "furnace", 1);
+  K.set(2, D, -3, "barrel", 3);
+  K.set(2, D, 5, "black_bed", 0); K.set(2, D, 6, "black_bed", 4);
+  K.bulkhead(8, -2, 2, 3, 0, P.hull);
+  // the engine
+  const BlockId rust = K.B("oxidized_copper"), copper = K.B("cut_copper");
+  for (int x = -1; x <= 1; x++) { K.set(x, D, 11, rust); K.set(x, D + 1, 11, x == 0 ? rust : copper); }
+  for (int x : {-2, 2}) K.thruster(x, 13, copper, rust);
+  K.set(0, D + 1, 13, copper);
+  L.lamps = {{0, D + 3, -5}, {0, D + 3, 1}, {0, D + 3, 6}, {0, D + 3, 10}};
+  L.emergency = {{-2, D, -6}, {2, D, 3}};
+  L.breaker = {-3, D + 1, 9}; L.status = {-2, D, -8};
+  L.litLamp = "ochre_froglight";
+  K.lamps();
+  K.set(L.breaker.x, L.breaker.y, L.breaker.z, "breaker_panel", 3);
+  K.sign(-2, D, 9, "dark_oak_sign", 4, {"MAIN BREAKER", "use to throw"});
+  { const char* S[4]; shipStatusLines(false, S); K.sign(L.status.x, L.status.y, L.status.z, "dark_oak_sign", 8, {S[0], S[1], S[2], S[3]}); }
+  L.faults = {{"couplings", {3, D + 1, 10}}, {"focus", {1, D, -1}}, {"hull", {-1, D + 2, 12}}, {"cargo", {3, D + 1, 1}},
+              {"drive", {0, D + 1, 11}}, {"tank", {-3, D + 2, 10}}, {"nav", {0, D, -12}}, {"jump", {3, D + 2, 9}}};
+  L.hullBlock = "slate_tiles";
+  K.faults();
+  K.finish();
+}
+
+// ---------------------------------------------------------------- the clipper
+void clipper(Design& d) {
+  Kit K(d);
+  ShipLayout& L = d.lay;
+  L.key = "clipper"; L.name = "Clipper";
+  L.blurb = "A ship of dark wood on copper ribs, a raised ridge down its roof and a glass bow, warm lamps inside.";
+  Kit::Pal P{K.B("dark_oak_planks"), K.B("stripped_dark_oak_log"), K.B("spruce_planks"), K.B("copper_block"), K.B("glass"), K.B("glass_pane")};
+  auto hw = [](int z) { return z <= -10 ? 1 : z == -9 ? 2 : z == -8 ? 3 : z >= 10 ? 3 : 4; };
+  auto inside = [&](int x, int z) { return std::abs(x) <= hw(z); };
+  auto roof = [](int x, int) { return std::abs(x) <= 1 ? 5 : 4; };
+  auto glass = [](int, int z) { return z <= -8; };
+  auto window = [](int x, int y, int z) { return std::abs(x) == 4 && (z == -5 || z == -1 || z == 3) && (y == D + 1 || y == D + 2); };
+  K.shell(-4, 4, -10, 11, inside, roof, glass, window, P);
+  // the copper ribs every third frame, over the roof and down the walls
+  for (int z = -6; z <= 9; z += 3) for (int x = -4; x <= 4; x++) for (int y = D; y <= D + 5; y++) {
+    const BlockId b = K.at(x, y, z);
+    if (b == P.hull || b == P.trim) K.set(x, y, z, "cut_copper");
+  }
+  // the cockpit
+  K.set(0, D, -7, "spruce_chair", 2);
+  K.set(-1, D, -8, "observer", 2); K.set(1, D, -8, "observer", 2); K.set(0, D, -9, "lectern", 2);
+  // the cabin
+  K.set(0, D, 0, "teleporter_pad");
+  K.locker(-3, D, -3, 1);
+  K.set(-3, D, -2, "furnace", 1); K.set(3, D, -3, "crafting_table");
+  K.set(3, D, 1, "brown_bed", 0); K.set(3, D, 2, "brown_bed", 4);
+  K.set(3, D, 3, "barrel", 3);
+  K.set(-3, D, 0, "bookshelf");
+  K.bulkhead(6, -3, 3, 4, 1, P.hull);
+  // the boiler room
+  const BlockId copper = K.B("cut_copper"), cb = K.B("copper_block");
+  for (int x = -1; x <= 1; x++) { K.set(x, D, 9, cb); K.set(x, D + 1, 9, copper); }
+  K.set(0, D + 2, 9, "copper_grate");
+  K.set(-3, D, 8, "cauldron"); K.set(3, D, 8, "blast_furnace", 3);
+  for (int x : {-2, 0, 2}) K.thruster(x, 12, copper, K.B("oxidized_copper"));
+  L.lamps = {{0, D + 5, -4}, {0, D + 5, 3}, {0, D + 5, 0}, {0, D + 5, 8}};
+  L.emergency = {{-3, D, -5}, {3, D, 5}};
+  L.breaker = {-4, D + 1, 7}; L.status = {-2, D, -6};
+  L.litLamp = "shroomlight";
+  K.lamps();
+  K.set(L.breaker.x, L.breaker.y, L.breaker.z, "breaker_panel", 3);
+  K.sign(-3, D, 7, "dark_oak_sign", 4, {"MAIN BREAKER", "use to throw"});
+  { const char* S[4]; shipStatusLines(false, S); K.sign(L.status.x, L.status.y, L.status.z, "dark_oak_sign", 8, {S[0], S[1], S[2], S[3]}); }
+  L.faults = {{"couplings", {4, D + 1, 8}}, {"focus", {1, D, -1}}, {"hull", {-2, D + 2, 11}}, {"cargo", {-4, D + 1, 2}},
+              {"drive", {0, D + 1, 9}}, {"tank", {-4, D + 2, 10}}, {"nav", {0, D, -9}}, {"jump", {4, D + 2, 10}}};
+  L.hullBlock = "dark_oak_planks";
+  K.faults();
+  K.finish();
+}
+
+const std::map<std::string, Design>& designs() {
+  static const std::map<std::string, Design> M = [] {
+    std::map<std::string, Design> m;
+    scout(m["scout"]); hauler(m["hauler"]); disc(m["disc"]); needle(m["needle"]); clipper(m["clipper"]);
+    return m;
+  }();
+  return M;
+}
+
+}  // namespace
+
+const std::vector<std::string>& shipDesigns() { static const std::vector<std::string> V = {"scout", "hauler", "disc", "needle", "clipper"}; return V; }
+const ShipLayout& shipLayout(const std::string& design) {
+  const auto& M = designs(); auto it = M.find(design);
+  return (it == M.end() ? M.at("scout") : it->second).lay;
+}
+const ShipBuilt& shipBuilt(const std::string& design) {
+  const auto& M = designs(); auto it = M.find(design);
+  return (it == M.end() ? M.at("scout") : it->second).built;
+}
+std::string chooseShipDesign(const std::string& rule, i32 seed) {
+  const auto& V = shipDesigns();
+  for (auto& k : V) if (k == rule) return k;
+  return V[hash32(seed & 0x7fffffff, 7, 1301, 3) % V.size()];
+}
+
+} // namespace dq

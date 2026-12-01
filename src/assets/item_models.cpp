@@ -584,6 +584,8 @@ bool buildItemModel(const std::string& key, VoxelModel& out) {
   // head, a cast one: their voxel models)
   if (itemModelLook() == 1 && !g_recolour && lowPolyItemKey(key))
     if (auto tsp = itemTilesSnapshot()) if (buildLowPolyItem(key, *tsp, out)) return true;
+  if (!g_recolour && spaceItemKey(key))   // (the space kit's things: their shapes alone, in either look)
+    if (auto tsp = itemTilesSnapshot()) if (buildSpaceItem(key, *tsp, out)) return true;
   if (key.size() > 5 && startsWith(key, "eat") && key[4] == ':' && key[3] >= '1' && key[3] <= '3') {   // "eat<n>:<model>": bitten n times
     const int n = key[3] - '0';
     const std::function<void(VoxelGrid&)> fn = [n](VoxelGrid& g) { biteVoxelGrid(g, n); };

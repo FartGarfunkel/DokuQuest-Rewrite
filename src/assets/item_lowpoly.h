@@ -30,6 +30,10 @@ bool lowPolyItemKey(const std::string& key);
 // build it (any thread, no GL); false: not one of ours (or its picture is missing): use the voxel model
 bool buildLowPolyItem(const std::string& key, const TileSet& ts, VoxelModel& out);
 
+// the space kit's things (an item with "spaceModel": the ship's beacon, its parts, its scrap; assets/item_lowpoly_space.cpp):
+// built from their shapes alone, in either look
+bool spaceItemKey(const std::string& key);
+bool buildSpaceItem(const std::string& key, const TileSet& ts, VoxelModel& out);
 // the look item models are built in now (charLook(), or the one a worker was asked to build in)
 int itemModelLook();
 void setItemModelLookOverride(int look);   // this thread only; -1 = charLook()

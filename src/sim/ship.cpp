@@ -25,20 +25,24 @@ namespace {
 
 bool shipWorld(const Level& lv) { return lv.info.rules.is_object() && lv.info.rules.value("shipStart", false); }
 
-vec3 padStand() { return vec3(SHIP_PAD_X + 0.5f, (float)(dimBase(DIM_OVERWORLD) + SHIP_DECK_Y), SHIP_PAD_Z + 1.5f); }
+// the world's ship: its design's layout (gen/ship_designs.cpp); where you stand coming aboard (on the pad)
+const ShipLayout& layout(Level& lv) { lv.world(REALM_SHIP); return shipLayout(shipDesignOf(lv)); }
+vec3 padStand(Level& lv) { return layout(lv).stand() + vec3(0, (float)dimBase(DIM_OVERWORLD), 0); }
 
 void loadShip(Level& lv) {
   World& w = lv.world(REALM_SHIP);
-  for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) w.requestChunk(DIM_OVERWORLD, dx, dz, 1000);
+  const ShipLayout& L = layout(lv);
+  for (int cz = (L.lo.z >> 4) - 1; cz <= (L.hi.z >> 4) + 1; cz++) for (int cx = (L.lo.x >> 4) - 1; cx <= (L.hi.x >> 4) + 1; cx++) w.requestChunk(DIM_OVERWORLD, cx, cz, 1000);
 }
 bool shipLoaded(Level& lv) {
   World& w = lv.world(REALM_SHIP);
-  for (int dz = -1; dz <= 0; dz++) for (int dx = -1; dx <= 0; dx++) if (!w.chunk(DIM_OVERWORLD, dx, dz)) return false;
+  const ShipLayout& L = layout(lv);
+  for (int cz = L.lo.z >> 4; cz <= L.hi.z >> 4; cz++) for (int cx = L.lo.x >> 4; cx <= L.hi.x >> 4; cx++) if (!w.chunk(DIM_OVERWORLD, cx, cz)) return false;
   return true;
 }
 
 // ---- the repairs (data/space/repairs.json): in order, each a burnt-out panel aboard, a salvaged part and materials ----
-struct Repair { int n = 0; std::string key, name, part, fixed, unlocks; ivec3 spot{0}; int site = 0; bool locked = false; std::vector<std::pair<std::string, int>> needs; };
+struct Repair { int n = 0; std::string key, name, part, fixed, unlocks; int site = 0; bool locked = false; std::vector<std::pair<std::string, int>> needs; };
 const std::vector<Repair>& repairs() {
   static const std::vector<Repair> R = [] {
     std::vector<Repair> v;
@@ -48,7 +52,6 @@ const std::vector<Repair>& repairs() {
       Repair x; x.n = r.value("n", 0); x.key = r.value("key", std::string()); x.name = r.value("name", std::string());
       x.part = r.value("part", std::string()); x.fixed = r.value("fixed", std::string()); x.unlocks = r.value("unlocks", std::string());
       x.site = r.value("site", 0); x.locked = r.value("locked", false);
-      if (r.contains("spot") && r["spot"].is_array() && r["spot"].size() == 3) x.spot = ivec3(r["spot"][0].get<int>(), r["spot"][1].get<int>(), r["spot"][2].get<int>());
       if (r.contains("needs") && r["needs"].is_object()) for (auto& [k, c] : r["needs"].items()) x.needs.push_back({k, c.get<int>()});
       v.push_back(x);
     }
@@ -67,6 +70,8 @@ std::string compassWord(float dx, float dz) {   // (x east, z south)
 json& shipRec(Level& lv) { json& d = lv.info.data["ship"]; if (!d.is_object()) d = json::object(); return d; }
 bool shipPower(Level& lv) { return shipRec(lv).value("power", false); }
 int shipLevel(Level& lv) { return shipRec(lv).value("level", 0); }   // repairs done (after the breaker)
+// a repair's burnt-out panel aboard this world's ship (band-local; none: far off, never matched)
+ivec3 spotOf(Level& lv, const Repair& r) { const auto& F = layout(lv).faults; auto it = F.find(r.key); return it == F.end() ? ivec3(0, -1000, 0) : it->second; }
 const Repair* nextRepair(Level& lv) { const auto& R = repairs(); const int l = shipLevel(lv); return l < (int)R.size() ? &R[l] : nullptr; }
 
 // ---- the debris sites: where the ship's lost parts came down, round where you first beamed down ----
@@ -200,20 +205,23 @@ void writeStatus(Level& lv) {
     else { l2 = "ALL SYSTEMS"; l3 = "READY"; }
     if (l2.size() > 16) l2 = l2.substr(0, 16);
   }
-  w.setBlockEntity(SHIP_STATUS[0], b + SHIP_STATUS[1], SHIP_STATUS[2], json{{"type", "sign"}, {"lines", {L[0], l1, l2, l3}}});
+  const ivec3 st = layout(lv).status;
+  w.setBlockEntity(st.x, b + st.y, st.z, json{{"type", "sign"}, {"lines", {L[0], l1, l2, l3}}});
 }
 
 // a repair done: the panel becomes working kit, what it brings back comes back
 void finishRepair(Level& lv, Player& p, const Repair& r) {
   World& w = lv.world(REALM_SHIP);
   const int b = dimBase(DIM_OVERWORLD);
-  const vec3 at = vec3(r.spot.x + 0.5f, b + r.spot.y + 0.5f, r.spot.z + 0.5f);
-  const BlockId fixed = reg().blockId(r.fixed);
-  w.setBlock(r.spot.x, b + r.spot.y, r.spot.z, fixed ? fixed : reg().blockId("iron_block"));
+  const ShipLayout& Ly = layout(lv);
+  const ivec3 spot = spotOf(lv, r);
+  const vec3 at = vec3(spot.x + 0.5f, b + spot.y + 0.5f, spot.z + 0.5f);
+  const BlockId fixed = reg().blockId(r.fixed == "@hull" ? Ly.hullBlock : r.fixed);   // ("@hull": the design's own plating)
+  w.setBlock(spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"));
   shipRec(lv)["level"] = r.n;
   if (r.key == "couplings") {   // full power: the last lamps
-    const BlockId lit = reg().blockId("sea_lantern");
-    for (int i = 2; i < 4; i++) w.setBlock(SHIP_LAMPS[i][0], b + SHIP_DECK_Y + 4, SHIP_LAMPS[i][1], lit);
+    const BlockId lit = reg().blockId(Ly.litLamp) ? reg().blockId(Ly.litLamp) : reg().blockId("sea_lantern");
+    for (size_t i = Ly.mainLamps; i < Ly.lamps.size(); i++) w.setBlock(Ly.lamps[i].x, b + Ly.lamps[i].y, Ly.lamps[i].z, lit);
   }
   writeStatus(lv);
   lv.fx->particles("white", at, 30); lv.fx->particles("crit", at, 20);
@@ -229,7 +237,7 @@ void finishRepair(Level& lv, Player& p, const Repair& r) {
 void fitRepair(Level& lv, Player& p, ivec3 hit) {
   const int b = dimBase(DIM_OVERWORLD);
   const Repair* r = nullptr;
-  for (const Repair& x : repairs()) if (x.spot + ivec3(0, b, 0) == hit) r = &x;
+  for (const Repair& x : repairs()) if (spotOf(lv, x) + ivec3(0, b, 0) == hit) r = &x;
   if (!r) { lv.fx->message(p.id, "Burnt out"); return; }
   if (!shipPower(lv)) { lv.fx->message(p.id, "Dead: there's no power. Throw the main breaker in the engine room first."); return; }
   const Repair* nx = nextRepair(lv);
@@ -250,12 +258,13 @@ void fitRepair(Level& lv, Player& p, ivec3 hit) {
 void powerOn(Level& lv, Player& p) {
   World& w = lv.world(REALM_SHIP);
   const int b = dimBase(DIM_OVERWORLD);
-  const BlockId lit = reg().blockId("sea_lantern");
-  for (int i = 0; i < 2; i++) w.setBlock(SHIP_LAMPS[i][0], b + SHIP_DECK_Y + 4, SHIP_LAMPS[i][1], lit);
-  for (auto& e : SHIP_EMERGENCY) w.setBlock(e[0], b + SHIP_DECK_Y, e[1], AIR);
+  const ShipLayout& Ly = layout(lv);
+  const BlockId lit = reg().blockId(Ly.litLamp) ? reg().blockId(Ly.litLamp) : reg().blockId("sea_lantern");
+  for (int i = 0; i < Ly.mainLamps && i < (int)Ly.lamps.size(); i++) w.setBlock(Ly.lamps[i].x, b + Ly.lamps[i].y, Ly.lamps[i].z, lit);
+  for (auto& e : Ly.emergency) w.setBlock(e.x, b + e.y, e.z, AIR);
   shipRec(lv)["power"] = true;
   writeStatus(lv);
-  const vec3 at(SHIP_BREAKER[0] + 0.5f, b + SHIP_BREAKER[1] + 0.5f, SHIP_BREAKER[2] + 0.5f);
+  const vec3 at(Ly.breaker.x + 0.5f, b + Ly.breaker.y + 0.5f, Ly.breaker.z + 0.5f);
   lv.fx->particles("crit", at, 16); lv.fx->sound("click", at, 16, 1, 0.7f); lv.fx->sound("portal", at, 24, 0.4f, 2.f);
   lv.fx->message(p.id, "The main breaker thunks over. The lights come up, the screens wake: the ship has power again.", "rare");
   lv.fx->message(p.id, "Two of its lights are still out: the power couplings burnt through. The drive is dead and the tank empty.");
@@ -282,7 +291,7 @@ void beamUp(Level& lv, Player& p) {
   p.data["ship"]["down"] = {{"x", p.pos.x}, {"y", p.pos.y}, {"z", p.pos.z}};
   loadShip(lv);
   p.data["ship"]["arriving"] = true;   // (held where the pad is till the ship is in: sim/ship tick)
-  arrive(lv, p, REALM_SHIP, padStand(), 0.f);
+  arrive(lv, p, REALM_SHIP, padStand(lv), 0.f);
 }
 
 void beamDown(Level& lv, Player& p) {
@@ -328,9 +337,10 @@ struct ShipSystem : LevelSystem {
     World& w = lv.world(REALM_SHIP);
     const int b = dimBase(DIM_OVERWORLD);
     for (const Repair& r : repairs()) {
-      if (!reg().block(w.getBlock(r.spot.x, b + r.spot.y, r.spot.z)).has("shipFault")) continue;
-      if (hash32(r.spot.x, r.spot.z, (i32)(lv.info.time * 3), 17) % 3) continue;
-      lv.fx->particles("crit", vec3(r.spot.x + 0.5f, b + r.spot.y + 0.5f, r.spot.z + 0.5f), 4);
+      const ivec3 sp = spotOf(lv, r);
+      if (!reg().block(w.getBlock(sp.x, b + sp.y, sp.z)).has("shipFault")) continue;
+      if (hash32(sp.x, sp.z, (i32)(lv.info.time * 3), 17) % 3) continue;
+      lv.fx->particles("crit", vec3(sp.x + 0.5f, b + sp.y + 0.5f, sp.z + 0.5f), 4);
     }
   }
   void tick(Level& lv, double dt) override {
@@ -346,7 +356,7 @@ struct ShipSystem : LevelSystem {
         p.data["ship"] = json::object();
         loadShip(lv);
         p.data["ship"]["arriving"] = true;
-        p.realm = REALM_SHIP; p.pos = padStand(); p.prevPos = p.pos; p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0; p.yaw = 0;
+        p.realm = REALM_SHIP; p.pos = padStand(lv); p.prevPos = p.pos; p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0; p.yaw = 0;
         if (reg().item("ship_beacon")) p.give(ItemStack("ship_beacon", 1));
         lv.fx->message(p.id, "You wake aboard your ship, in orbit. Its engines are cold and half its lights are out.", "rare");
         lv.fx->message(p.id, "Stand on the teleporter pad and use it to beam down to the world below. The ship's beacon brings you back up.");
@@ -370,12 +380,12 @@ struct ShipSystem : LevelSystem {
       // just beamed aboard: held at the pad until the ship's deck is there under you
       if (p.realm == REALM_SHIP && p.data["ship"].value("arriving", false)) {
         if (shipLoaded(lv)) p.data["ship"].erase("arriving");
-        else { p.pos = padStand(); p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0; }
+        else { p.pos = padStand(lv); p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0; }
       }
       // off the ship's deck into open space (out through a broken canopy): caught by the ship's beam and set back aboard
       if (p.realm == REALM_SHIP && p.pos.y < dimBase(DIM_OVERWORLD) + SHIP_DECK_Y - 24) {
         lv.fx->message(p.id, "The ship's teleporter catches you and brings you back aboard");
-        arrive(lv, p, REALM_SHIP, padStand(), p.yaw);
+        arrive(lv, p, REALM_SHIP, padStand(lv), p.yaw);
       }
     }
   }

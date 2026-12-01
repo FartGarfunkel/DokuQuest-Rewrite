@@ -1,0 +1,151 @@
+// assets/item_lowpoly_space.cpp — the space kit's things in hand, in planes like the low-poly tools (assets/item_lowpoly.h):
+// built from their shapes and colours alone, no picture under them, so they look the same in either look. An item with
+// "spaceModel" in its definition (tools/port/space_ship.py) is built here:
+//   beacon    a hand transmitter: a chamfered grey body, a lit screen and two buttons on its face, an aerial with a lit tip
+//   coupling  a copper housing: a drum between two bolted flanges
+//   lens      the teleporter's focus: a pale glowing lens in a brass ring
+//   seal      a pressure seal: a black gasket ring round a steel collar
+//   coil      the cargo beam's coil: copper windings on an iron core, its leads out of one end
+//   core      the drive core: a glowing heart in a cage of four bars between two plates
+//   valve     the fuel tank's valve: a pipe stub, a red hand wheel on four spokes
+//   scrap     torn plating: two bent plates, a rusted edge
+#include "assets/item_lowpoly.h"
+#include "assets/item_lowpoly_kit.h"
+#include "core/registry.h"
+
+namespace dq {
+
+using namespace lpi;
+
+namespace {
+
+std::string spaceKind(const std::string& key) {
+  const ItemDef* d = reg().item(key);
+  return d && d->props.contains("spaceModel") && d->props["spaceModel"].is_string() ? d->props["spaceModel"].get<std::string>() : std::string();
+}
+
+// a ring round the z axis (or any axis frame): n stations round a circle of radius R, each a small section r
+void ring(Kit& K, vec3 c, vec3 A, vec3 B, float R, float ra, float rd, int paint, int n = 12, int sides = 6) {
+  std::vector<Sec> S; std::vector<int> seg;
+  for (int i = 0; i <= n; i++) {
+    const float a = TAU * i / n;
+    const vec3 rad = A * std::cos(a) + B * std::sin(a), tan = -A * std::sin(a) + B * std::cos(a);
+    Sec s; s.c = c + rad * R; s.a = rad; s.d = glm::normalize(glm::cross(A, B)); s.pts = ngon(sides, ra, rd, PI / sides); s.t = (float)i / n;
+    (void)tan;
+    S.push_back(s); seg.push_back(paint);
+  }
+  seg.pop_back();
+  K.loft(S, seg, false, false);
+}
+
+void beacon(Kit& K) {
+  const int body = K.paint(flatP(voxRGBA(150, 156, 164))), edge = K.paint(flatP(voxRGBA(96, 102, 112))), dark = K.paint(flatP(voxRGBA(40, 44, 50)));
+  const int screen = K.paint(glowP(voxRGBA(90, 220, 235))), red = K.paint(flatP(voxRGBA(200, 50, 40))), green = K.paint(flatP(voxRGBA(60, 190, 80)));
+  const int tip = K.paint(glowP(voxRGBA(255, 190, 70)));
+  K.box(diag(0.42f), DU, DV, DZ, vec3(0.3f, 0.12f, 0.065f), 0.03f, body, edge);
+  K.box(diag(0.5f, 0, 0.066f), DU, DV, DZ, vec3(0.13f, 0.08f, 0.008f), 0.01f, screen);           // the screen
+  K.box(diag(0.25f, -0.04f, 0.066f), DU, DV, DZ, vec3(0.025f, 0.025f, 0.012f), 0.008f, red);     // its buttons
+  K.box(diag(0.25f, 0.04f, 0.066f), DU, DV, DZ, vec3(0.025f, 0.025f, 0.012f), 0.008f, green);
+  K.box(diag(0.14f), DU, DV, DZ, vec3(0.03f, 0.1f, 0.055f), 0.015f, dark);                      // the grip's end
+  K.shaft(diag(0.7f, 0.07f), diag(1.0f, 0.07f), 0.016f, 0.01f, dark, 5);                         // the aerial
+  K.ball(diag(1.01f, 0.07f), vec3(0.03f), tip, 3, 6);
+}
+
+void coupling(Kit& K) {
+  const int cu = K.paint(flatP(voxRGBA(196, 110, 70))), cuD = K.paint(flatP(voxRGBA(150, 80, 52))), bolt = K.paint(flatP(voxRGBA(170, 172, 176)));
+  K.shaft(diag(0.22f), diag(0.78f), 0.15f, 0.15f, cu, 10);
+  for (float u : {0.22f, 0.78f}) {
+    K.shaft(diag(u - 0.04f), diag(u + 0.04f), 0.21f, 0.21f, cuD, 10);
+    for (int i = 0; i < 6; i++) {   // the bolts round the flange
+      const float a = TAU * i / 6;
+      const vec3 at = diag(u, std::cos(a) * 0.17f, std::sin(a) * 0.17f);
+      K.box(at, DU, DV, DZ, vec3(0.05f, 0.022f, 0.022f), 0.006f, bolt);
+    }
+  }
+}
+
+void lens(Kit& K) {
+  const int brass = K.paint(flatP(voxRGBA(200, 160, 70))), brassD = K.paint(flatP(voxRGBA(150, 112, 44))), glass = K.paint(glowP(voxRGBA(170, 235, 250)));
+  ring(K, vec3(0), vec3(1, 0, 0), vec3(0, 1, 0), 0.3f, 0.05f, 0.07f, brass, 16, 6);
+  K.ball(vec3(0), vec3(0.27f, 0.27f, 0.06f), glass, 4, 12, vec3(0, 0, 1));
+  K.box(vec3(0, -0.36f, 0), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.06f, 0.05f, 0.05f), 0.012f, brassD);   // its mount
+}
+
+void seal(Kit& K) {
+  const int rubber = K.paint(flatP(voxRGBA(34, 34, 38))), steel = K.paint(flatP(voxRGBA(168, 174, 182))), steelD = K.paint(flatP(voxRGBA(120, 126, 134)));
+  ring(K, vec3(0), vec3(1, 0, 0), vec3(0, 1, 0), 0.3f, 0.07f, 0.07f, rubber, 16, 6);
+  ring(K, vec3(0), vec3(1, 0, 0), vec3(0, 1, 0), 0.19f, 0.04f, 0.06f, steel, 14, 4);
+  for (int i = 0; i < 4; i++) {   // the clamps
+    const float a = TAU * i / 4 + PI / 4;
+    K.box(vec3(std::cos(a) * 0.3f, std::sin(a) * 0.3f, 0), vec3(std::cos(a), std::sin(a), 0), vec3(-std::sin(a), std::cos(a), 0), vec3(0, 0, 1),
+          vec3(0.06f, 0.035f, 0.09f), 0.01f, steelD);
+  }
+}
+
+void coil(Kit& K) {
+  const int iron = K.paint(flatP(voxRGBA(110, 114, 120))), cu = K.paint(flatP(voxRGBA(206, 118, 72))), cuL = K.paint(flatP(voxRGBA(232, 150, 96)));
+  K.shaft(diag(0.12f), diag(0.88f), 0.075f, 0.075f, iron, 8);
+  for (int i = 0; i < 8; i++) {
+    const float u = 0.22f + i * 0.08f;
+    K.shaft(diag(u - 0.032f), diag(u + 0.032f), 0.14f, 0.14f, i % 2 ? cu : cuL, 10);
+  }
+  K.shaft(diag(0.88f, 0.05f), diag(1.0f, 0.1f), 0.014f, 0.014f, cu, 4);
+  K.shaft(diag(0.88f, -0.05f), diag(1.0f, -0.1f), 0.014f, 0.014f, cu, 4);
+}
+
+void core(Kit& K) {
+  const int heart = K.paint(glowP(voxRGBA(150, 120, 255))), plate = K.paint(flatP(voxRGBA(80, 84, 96))), bar = K.paint(flatP(voxRGBA(150, 156, 168)));
+  K.ball(vec3(0), vec3(0.17f), heart, 4, 8);
+  K.shaft(vec3(0, -0.33f, 0), vec3(0, -0.25f, 0), 0.26f, 0.26f, plate, 8);
+  K.shaft(vec3(0, 0.25f, 0), vec3(0, 0.33f, 0), 0.26f, 0.26f, plate, 8);
+  for (int i = 0; i < 4; i++) {
+    const float a = TAU * i / 4 + PI / 4;
+    K.shaft(vec3(std::cos(a) * 0.2f, -0.25f, std::sin(a) * 0.2f), vec3(std::cos(a) * 0.2f, 0.25f, std::sin(a) * 0.2f), 0.025f, 0.025f, bar, 5);
+  }
+}
+
+void valve(Kit& K) {
+  const int pipe = K.paint(flatP(voxRGBA(130, 134, 140))), pipeD = K.paint(flatP(voxRGBA(92, 96, 104))), wheel = K.paint(flatP(voxRGBA(190, 40, 36)));
+  K.shaft(vec3(0, -0.4f, 0), vec3(0, 0.1f, 0), 0.1f, 0.1f, pipe, 8);
+  K.shaft(vec3(0, -0.44f, 0), vec3(0, -0.36f, 0), 0.15f, 0.15f, pipeD, 8);
+  K.shaft(vec3(0, 0.1f, 0), vec3(0, 0.22f, 0), 0.04f, 0.04f, pipeD, 6);
+  ring(K, vec3(0, 0.24f, 0), vec3(1, 0, 0), vec3(0, 0, 1), 0.25f, 0.035f, 0.035f, wheel, 14, 5);
+  for (int i = 0; i < 4; i++) {
+    const float a = TAU * i / 4;
+    K.shaft(vec3(0, 0.24f, 0), vec3(std::cos(a) * 0.24f, 0.24f, std::sin(a) * 0.24f), 0.02f, 0.02f, wheel, 4);
+  }
+}
+
+void scrap(Kit& K) {
+  const int plate = K.paint(flatP(voxRGBA(150, 154, 160))), plateD = K.paint(flatP(voxRGBA(108, 112, 118))), rust = K.paint(flatP(voxRGBA(146, 84, 46)));
+  K.box(vec3(-0.12f, -0.05f, 0), glm::normalize(vec3(1, 0.25f, 0)), glm::normalize(vec3(-0.25f, 1, 0)), vec3(0, 0, 1), vec3(0.22f, 0.2f, 0.02f), 0.01f, plate, plateD);
+  K.box(vec3(0.16f, 0.12f, 0.04f), glm::normalize(vec3(1, -0.4f, 0.5f)), glm::normalize(vec3(0.4f, 1, 0)), glm::normalize(vec3(-0.5f, 0, 1)), vec3(0.16f, 0.15f, 0.02f), 0.01f, plate, rust);
+  K.box(vec3(-0.3f, -0.2f, 0.02f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.05f, 0.08f, 0.025f), 0.01f, rust);
+}
+
+}  // namespace
+
+bool spaceItemKey(const std::string& key) { return !spaceKind(key).empty(); }
+
+bool buildSpaceItem(const std::string& key, const TileSet& ts, VoxelModel& out) {
+  const std::string k = spaceKind(key);
+  if (k.empty()) return false;
+  static const SpriteInfo none;
+  Kit K(ts, none);
+  if (k == "beacon") beacon(K);
+  else if (k == "coupling") coupling(K);
+  else if (k == "lens") lens(K);
+  else if (k == "seal") seal(K);
+  else if (k == "coil") coil(K);
+  else if (k == "core") core(K);
+  else if (k == "valve") valve(K);
+  else if (k == "scrap") scrap(K);
+  else return false;
+  if (K.quads.empty()) return false;
+  Kit::Finish f; f.sz = 1;
+  K.finish(out, f);
+  out.key = key;
+  return true;
+}
+
+} // namespace dq

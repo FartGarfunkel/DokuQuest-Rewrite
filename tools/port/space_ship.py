@@ -41,19 +41,20 @@ def main(d):
     # and it's mended (data/space/repairs.json; sim/ship.cpp)
     block('ship_fault', 'coal_block', {'name': 'Burnt-Out Panel', 'drop': '', 'hardness': 50, 'tier': 4, 'needTier': True, 'shipFault': True, 'sound': 'metal'})
     # the ship's lost parts, salvaged from where they came down (debris sites), and the scrap of its hull
-    parts = [('coupling_housing', 'Coupling Housing', 'block:cut_copper', 'The housing of the power couplings. Fit it to the burnt-out panel in the engine room.'),
-             ('focus_lens', 'Focus Lens', 'block:sea_lantern', "The teleporter's focus. Fit it to the burnt-out panel by the pad."),
-             ('pressure_seal', 'Pressure Seal', 'block:iron_trapdoor', 'A seal for the breached stern. Fit it to the burnt-out panel there.'),
-             ('cargo_coil', 'Cargo Coil', 'block:copper_block', "The cargo beam's coil. Fit it to the burnt-out panel in the cabin."),
-             ('drive_core', 'Drive Core', 'block:redstone_lamp', 'The heart of the drive. Fit it to the burnt-out panel in the engine room.'),
-             ('tank_valve', 'Tank Valve', 'block:cauldron', "The fuel tank's valve. Fit it to the burnt-out panel by the tank.")]
-    for key, name, icon, desc in parts:
-        items[key] = {'key': key, 'name': name, 'maxStack': 1, 'icon': icon, 'shipPart': True, 'rarity': 'rare', 'desc': desc}
-    items['ship_scrap'] = {'key': 'ship_scrap', 'name': 'Ship Scrap', 'maxStack': 64, 'icon': 'iron_nugget',
+    # (each drawn by its own shape: "spaceModel", assets/item_lowpoly_space.cpp)
+    parts = [('coupling_housing', 'Coupling Housing', 'coupling', 'The housing of the power couplings. Fit it to the burnt-out panel in the engine room.'),
+             ('focus_lens', 'Focus Lens', 'lens', "The teleporter's focus. Fit it to the burnt-out panel by the pad."),
+             ('pressure_seal', 'Pressure Seal', 'seal', 'A seal for the breached stern. Fit it to the burnt-out panel there.'),
+             ('cargo_coil', 'Cargo Coil', 'coil', "The cargo beam's coil. Fit it to the burnt-out panel in the cabin."),
+             ('drive_core', 'Drive Core', 'core', 'The heart of the drive. Fit it to the burnt-out panel in the engine room.'),
+             ('tank_valve', 'Tank Valve', 'valve', "The fuel tank's valve. Fit it to the burnt-out panel by the tank.")]
+    for key, name, model, desc in parts:
+        items[key] = {'key': key, 'name': name, 'maxStack': 1, 'icon': key, 'spaceModel': model, 'shipPart': True, 'rarity': 'rare', 'desc': desc}
+    items['ship_scrap'] = {'key': 'ship_scrap', 'name': 'Ship Scrap', 'maxStack': 64, 'icon': 'ship_scrap', 'spaceModel': 'scrap',
                            'desc': "Torn plating from your ship. It smelts down to iron."}
 
     # the ship's beacon: carried on the ground, used, it beams you back up to your ship's pad
-    items['ship_beacon'] = {'key': 'ship_beacon', 'name': "Ship's Beacon", 'maxStack': 1, 'icon': 'compass', 'shipBeacon': True, 'rarity': 'uncommon',
+    items['ship_beacon'] = {'key': 'ship_beacon', 'name': "Ship's Beacon", 'maxStack': 1, 'icon': 'ship_beacon', 'spaceModel': 'beacon', 'shipBeacon': True, 'rarity': 'uncommon',
                             'desc': 'Keyed to your ship. Use it to beam back up to its teleporter pad.'}
 
     # the hollow crystal: at the heart of a geode, a crystal with a space folded inside it (gen/decorate.cpp): the Pocket

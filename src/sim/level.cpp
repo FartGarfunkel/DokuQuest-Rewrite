@@ -1,4 +1,5 @@
 #include "sim/level.h"
+#include "gen/ship_realm.h"
 #include "sim/celestial.h"
 #include "sim/moving.h"
 #include "sim/attack_moves.h"
@@ -75,12 +76,28 @@ Level::Level(LevelInfo i, const fs::path& folder, ThreadPool* pool, EventBus* ev
 }
 Level::~Level() { close(); }
 
+// the world's ship design, chosen once and kept in its data: the rule shipDesign, else by the seed; a ship already built
+// before there were designs (its realm saved, no design noted) is the scout it was built as
+std::string shipDesignOf(Level& lv) {
+  json& rec = lv.info.data["ship"];
+  if (!rec.is_object()) rec = json::object();
+  std::string d = rec.value("design", std::string());
+  if (d.empty()) {
+    std::error_code ec;
+    if (fs::exists(lv.folder / ("realm" + std::to_string(REALM_SHIP)), ec)) d = "scout";
+    else d = chooseShipDesign(lv.info.rules.is_object() ? lv.info.rules.value("shipDesign", std::string("random")) : std::string("random"), lv.info.seed);
+    rec["design"] = d;
+  }
+  return d;
+}
+
 World& Level::world(int realm) {
   auto it = realms.find(realm);
   if (it != realms.end()) return *it->second;
   // side realms get their own generator set (their worldType is chosen by the realm's system)
   WorldGenOptions o; o.seed = info.seed + realm * 1013; o.genVersion = info.genVersion;
   o.worldType = realm == REALM_POCKET ? "pocket" : realm == REALM_HIS ? "realm" : realm == REALM_DRIFT ? "drift" : realm == REALM_SHIP ? "ship" : info.worldType;
+  if (realm == REALM_SHIP) o.extra = json{{"shipDesign", shipDesignOf(*this)}};   // (the ship's design: gen/ship_designs.cpp)
   auto g = std::make_shared<WorldGen>(o);
   auto w = std::make_unique<World>(realm, g, folder / ("realm" + std::to_string(realm)), pool);
   World& ref = *w;

@@ -17,6 +17,8 @@
 //            container:[x,y,z],slot,item,n | blockEntity:[x,y,z],has:text | typing (the text box being edited holds it; null: none) | tooltipNear (true: a tooltip beside the pad's highlight; false: none) | nav (the highlight is on an item with this text in its label)} navlog{tag} setting{key,value} lookAt{entity,job?,dist?: aim at (and stand dist south of) the nearest creature of a type} report{near?,ents?: a type, to list where each stands} shot{path} save leave open{world} quit
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
+#include "sim/physics.h"
+#include "gen/ship_realm.h"
 #include "sim/celestial.h"
 #include "sim/creature_rig.h"
 #include "world/land.h"
@@ -393,8 +395,37 @@ void runStep(App& a, const json& st) {
       return;
     }
     result(false, "tpsite: no such site (the ship's power on yet?)");
-  } else if (op == "tpship" && p) {   // aboard your ship, by its pad
-    p->realm = REALM_SHIP; p->pos = vec3(0.5f, (float)(dimBase(DIM_OVERWORLD) + 128), 1.5f); p->vel = vec3(0); p->hasFallStart = false;
+  } else if (op == "tpship" && p && s) {   // aboard your ship, by its pad
+    const ShipLayout& L = shipLayout(shipDesignOf(*s->level));
+    p->realm = REALM_SHIP; p->pos = L.stand() + vec3(0, (float)dimBase(DIM_OVERWORLD), 0); p->vel = vec3(0); p->hasFallStart = false;
+  } else if (op == "aimShip" && p && s) {   // aimShip{what: breaker|pad|status|fault, key}: stand within reach of it aboard this world's ship, looking at it
+    const ShipLayout& L = shipLayout(shipDesignOf(*s->level));
+    const std::string what = st.value("what", std::string("fault"));
+    ivec3 t = what == "breaker" ? L.breaker : what == "pad" ? L.pad : what == "status" ? L.status : ivec3(0, -1000, 0);
+    if (what == "fault") { auto it = L.faults.find(st.value("key", std::string())); if (it != L.faults.end()) t = it->second; }
+    const int base = dimBase(DIM_OVERWORLD);
+    t.y += base;
+    World& w = s->level->world(REALM_SHIP);
+    const Registry& R = reg();
+    const vec3 tc = vec3(t) + vec3(0.5f);
+    auto clear = [&](int x, int y, int z) { const BlockId b = w.getBlock(x, y, z); return b == 0 || !R.tSolid[b]; };
+    vec3 best(0); float bd = 1e9f;
+    for (int dz = -5; dz <= 5; dz++) for (int dx = -5; dx <= 5; dx++) {
+      const int x = t.x + dx, z = t.z + dz, y = base + SHIP_DECK_Y;
+      if (!clear(x, y, z) || !clear(x, y + 1, z) || clear(x, y - 1, z) || ivec3(x, y, z) == t || ivec3(x, y + 1, z) == t) continue;
+      const vec3 eye(x + 0.5f, y + p->eye, z + 0.5f);
+      const float dist = glm::distance(eye, tc);
+      if (dist > 4.2f || dist >= bd) continue;
+      const RayHit h = raycastBlocks(w, glm::dvec3(eye), glm::normalize(tc - eye), 6.f);   // (the look itself lands on it: nothing in the way)
+      if (h.hit && h.block == t) { bd = dist; best = vec3(x + 0.5f, (float)y, z + 0.5f); }
+    }
+    if (bd > 100) { result(false, "aimShip: nowhere to stand within reach of the " + what + " " + st.value("key", std::string())); return; }
+    p->realm = REALM_SHIP; p->pos = best; p->vel = vec3(0); p->hasFallStart = false;
+    const vec3 d = glm::normalize(tc - (p->pos + vec3(0, p->eye, 0)));
+    p->pitch = std::asin(std::clamp(d.y, -1.f, 1.f)); p->yaw = std::atan2(-d.x, -d.z);
+    const RayHit h = raycastBlocks(w, glm::dvec3(p->pos) + glm::dvec3(0, p->eye, 0), d, 6.f);
+    DQ_LOG("test: aimShip %s %s at %d %d %d from %.1f %.1f %.1f: the look hits %d %d %d (%s)", what.c_str(), st.value("key", std::string()).c_str(), t.x, t.y, t.z,
+           p->pos.x, p->pos.y, p->pos.z, h.block.x, h.block.y, h.block.z, h.hit ? R.block(h.id).key.c_str() : "nothing");
   } else if (op == "rule" && s) {   // rule{key, value}: set a world rule (shipStart, realSky...) on the open world
     if (!s->level->info.rules.is_object()) s->level->info.rules = json::object();
     s->level->info.rules[st.value("key", std::string())] = st.contains("value") ? st["value"] : json(true);
