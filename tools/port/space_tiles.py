@@ -253,6 +253,32 @@ def main(d):
             for y in range(7, 19): im.putpixel((x, y), band + (255,)); im.putpixel((x + 1, y), tuple(int(c * 0.75) for c in band) + (255,))
         for x in range(6, 26, 4): im.putpixel((x, 12), (60, 62, 70, 255))
         out['item/keel_kit_' + mk] = im
+    # the suit modules: a small rounded cartridge with a coloured window and contacts, a mark for each
+    MODS = {'air_reserve': (120, 200, 255), 'heater': (255, 120, 40), 'cooler': (120, 230, 255), 'rad_baffle': (190, 255, 90),
+            'shock_pads': (230, 200, 120), 'signal_booster': (200, 140, 255), 'med_gel': (255, 90, 120), 'spore_filter': (150, 210, 120)}
+    for k, col in MODS.items():
+        im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+        for y in range(7, 25):
+            for x in range(7, 25):
+                if (x in (7, 24)) and (y in (7, 24)): continue
+                edge = x in (7, 24) or y in (7, 24)
+                im.putpixel((x, y), (58, 62, 70, 255) if edge else (150, 156, 166, 255))
+        for y in range(10, 18):
+            for x in range(10, 22): im.putpixel((x, y), col + (255,) if (x + y) % 5 else tuple(min(255, c + 50) for c in col) + (255,))
+        for x in range(9, 24, 3):
+            for y in range(25, 28): im.putpixel((x, y), (214, 176, 70, 255))
+        for x in range(11, 21): im.putpixel((x, 21), (80, 84, 92, 255))
+        out['item/mod_' + k] = im
+    bench = panel.copy()   # the suit bench: a suit's outline on a rack, tools hung beside it
+    for y in range(5, 27):
+        for x in range(9, 23):
+            dx = abs(x - 16)
+            inside = (y < 11 and dx <= 3) or (11 <= y < 20 and dx <= 6) or (y >= 20 and (3 <= dx <= 6))
+            if inside: bench.putpixel((x, y), (236, 236, 240, 255) if y % 4 else (200, 120, 40, 255))
+    for y in range(6, 10):
+        for x in range(14, 19): bench.putpixel((x, y), (60, 140, 200, 255))
+    for y in range(8, 24): bench.putpixel((4, y), (90, 94, 102, 255)); bench.putpixel((27, y), (90, 94, 102, 255))
+    out['block/suitbench_front'] = bench
     # the star chart: a dark map of stars, a route traced across it, on a rolled edge
     im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     r2 = random.Random(9)

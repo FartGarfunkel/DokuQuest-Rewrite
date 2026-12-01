@@ -14,6 +14,7 @@
 #include "gen/ship_realm.h"
 #include "gen/space_bodies.h"
 #include "sim/ship.h"
+#include "sim/suit.h"
 #include "sim/station.h"
 #include "sim/shipcomp.h"
 #include "sim/content.h"
@@ -590,7 +591,10 @@ bool shipUse(UseCtx& u) {
       const int land = landOf(dimOfY(ifloor(p.pos.y)));
       if (land == DIM_NETHER || land == DIM_END) { lv.fx->message(p.id, "Too deep: the beam can't reach you here"); return true; }
       const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
-      if ((u.world().getLight(head.x, head.y, head.z) >> 4) < 15) { lv.fx->message(p.id, "No signal: the beam needs open sky over you"); return true; }
+      bool sky = (u.world().getLight(head.x, head.y, head.z) >> 4) >= 15;
+      if (!sky && suitOf(p).signal)   // (the signal booster: open sky within 32 blocks straight up)
+        for (int y = head.y + 1; y <= head.y + 32 && !sky; y++) sky = (u.world().getLight(head.x, y, head.z) >> 4) >= 15 && u.world().getBlock(head.x, y, head.z) == AIR;
+      if (!sky) { lv.fx->message(p.id, suitOf(p).signal ? "No signal: too deep even for the booster" : "No signal: the beam needs open sky over you"); return true; }
       for (auto& e : lv.entities()) if (auto* c = dynamic_cast<Creature*>(e.get()); c && !c->removed && c->realm == p.realm && c->T->hostile && glm::distance(c->pos, p.pos) < 8) {
         lv.fx->message(p.id, "The beam won't lock: something hostile is too close"); return true;
       }

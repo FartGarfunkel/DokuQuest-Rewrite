@@ -83,6 +83,7 @@ const Built& station() {
     set(0, D, 25, B("med_bay"), 2); set(-4, D, 23, B("white_bed"), 0); set(-4, D, 24, B("white_bed"), 4); set(4, D, 23, B("white_bed"), 0); set(4, D, 24, B("white_bed"), 4);
     // the workshop and the trade room
     set(-25, D, -3, B("fabricator"), 3); set(-25, D, 3, B("trade_terminal"), 3); set(-25, D, 0, B("crafting_table"));
+    set(-25, D, 5, B("suit_bench"), 3);   // (takes the modules out of your suit: sim/suit_modules.cpp)
     // signs at each arm's door in the concourse, and a bench or two
     auto sign = [&](int x, int z, u8 m, const char* l0, const char* l1) {
       set(x, D, z, B("spruce_sign"), m);

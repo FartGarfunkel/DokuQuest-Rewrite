@@ -72,6 +72,51 @@
     "item": "ship_computer",
     "n": 1,
     "price": 24
+   },
+   {
+    "item": "mod_air_reserve",
+    "n": 1,
+    "price": 20
+   },
+   {
+    "item": "mod_heater",
+    "n": 1,
+    "price": 24
+   },
+   {
+    "item": "mod_cooler",
+    "n": 1,
+    "price": 24
+   },
+   {
+    "item": "mod_rad_baffle",
+    "n": 1,
+    "price": 32
+   },
+   {
+    "item": "mod_shock_pads",
+    "n": 1,
+    "price": 12
+   },
+   {
+    "item": "mod_signal_booster",
+    "n": 1,
+    "price": 28
+   },
+   {
+    "item": "mod_med_gel",
+    "n": 1,
+    "price": 36
+   },
+   {
+    "item": "mod_spore_filter",
+    "n": 1,
+    "price": 16
+   },
+   {
+    "item": "suit_bench",
+    "n": 1,
+    "price": 16
    }
   ],
   "buys": [

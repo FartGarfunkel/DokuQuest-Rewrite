@@ -25,8 +25,15 @@ struct SuitStats {
   float fall = 0;                 // the boots: the share of a fall's harm they take off
   float def = 0;                  // the pieces' own defence
   int mk = 0;                     // the suit piece's Mk (0: none)
+  // its modules (sim/suit_modules.cpp; tools/port/space_modules.py), what they add already counted in the numbers above
+  std::vector<std::string> mods;
+  bool signal = false, gel = false, spores = false;   // the beacon reaches you underground; hazards' harm healed back; poison air thin
 };
 SuitStats suitOf(const Player& p);
+// the modules fitted to a suit piece (its stack's tag "mods"); the tooltip's line for them ("Modules 2/3: Heater, ...")
+std::vector<std::string> suitModsOf(const struct ItemStack& piece);
+std::string suitModsLine(const struct ItemStack& piece);
+bool suitModuleUse(struct UseCtx& u);   // a module used from the hand (fitted), or a suit bench (all taken out)
 
 enum class PlaceAir : u8 { Breathable, Thin, None, Poison };
 const char* placeAirName(PlaceAir a);

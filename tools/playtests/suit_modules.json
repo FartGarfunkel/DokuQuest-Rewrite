@@ -1,0 +1,23 @@
+{"steps": [
+  {"wait": 120, "do": "wear", "item": "patchwork_helmet"},
+  {"do": "wear", "item": "patchwork_suit"},
+  {"do": "wear", "item": "patchwork_boots"},
+  {"wait": 5, "do": "expect", "mods": 0, "airMax": 120},
+  {"do": "give", "item": "mod_air_reserve", "n": 1, "clear": true},
+  {"wait": 5, "do": "look", "yaw": 0, "pitch": -80},
+  {"wait": 5, "do": "mouse", "button": "right"},
+  {"wait": 10, "do": "expect", "mods": 1, "airMax": 180, "count": "mod_air_reserve", "n": 0},
+  {"do": "give", "item": "mod_heater", "n": 1, "clear": true},
+  {"wait": 5, "do": "mouse", "button": "right"},
+  {"wait": 10, "do": "expect", "mods": 1, "count": "mod_heater", "n": 1},
+  {"do": "wear", "item": "voidwalker_suit"},
+  {"wait": 5, "do": "mouse", "button": "right"},
+  {"wait": 10, "do": "expect", "mods": 1, "count": "mod_heater", "n": 0},
+  {"do": "anchor"},
+  {"do": "setBlock", "x": 2, "y": 0, "z": 0, "rel": true, "key": "suit_bench"},
+  {"do": "give", "item": "stick", "n": 1, "clear": true},
+  {"wait": 10, "do": "useBlock", "x": 2, "y": 0, "z": 0, "rel": true},
+  {"wait": 5, "do": "mouse", "button": "right"},
+  {"wait": 10, "do": "expect", "mods": 0, "count": "mod_heater", "n": 1},
+  {"wait": 3, "do": "quit"}
+]}

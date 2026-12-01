@@ -4,6 +4,7 @@
 #include "sim/gear_model.h"
 #include "sim/spell_items.h"
 #include "sim/heat.h"
+#include "sim/suit.h"
 #include "ui/ui.h"
 #include "sim/enchanting.h"
 #include "sim/brewing.h"
@@ -35,6 +36,7 @@ bool tooltipEnchantLines(const ItemStack& s0, std::vector<std::pair<std::string,
 }
 
 void tooltipEffectLines(const ItemStack& s, std::vector<std::pair<std::string, u32>>& out) {
+  if (const std::string m = suitModsLine(s); !m.empty()) out.push_back({m, TS});   // (a suit piece's modules: sim/suit_modules.cpp)
   std::string pt = potionTooltip(s.id);
   size_t a = 0;
   while (!pt.empty() && a <= pt.size()) {

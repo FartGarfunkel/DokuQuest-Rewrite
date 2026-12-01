@@ -29,7 +29,30 @@ SuitStats suitOf(const Player& p) {
     }
     if (i == 2) { S.grip = s.value("grip", false); S.mag = s.value("mag", false); S.fall = s.value("fall", 0.f); }
   }
+  // the suit's modules (the suit piece's sockets)
+  if (p.suit.size() > 1 && !p.suit[1].empty()) {
+    float airMul = 1;
+    for (const std::string& k : suitModsOf(p.suit[1])) {
+      const ItemDef* m = reg().item(k);
+      if (!m || !m->props.contains("suitModule") || !m->props["suitModule"].is_object()) continue;
+      const json& e = m->props["suitModule"];
+      S.mods.push_back(k);
+      airMul += e.value("air", 0.f);
+      if (S.warmLo > -1e8f) S.warmLo -= e.value("cold", 0.f);
+      if (S.warmHi < 1e8f) S.warmHi += e.value("heat", 0.f);
+      S.rad += e.value("rad", 0); S.fall = std::min(0.9f, S.fall + e.value("fall", 0.f));
+      S.signal |= e.value("signal", false); S.gel |= e.value("gel", false); S.spores |= e.value("spores", false);
+    }
+    S.airMax *= airMul;
+  }
   return S;
+}
+
+std::vector<std::string> suitModsOf(const ItemStack& piece) {
+  std::vector<std::string> v;
+  if (piece.tag.is_object() && piece.tag.contains("mods") && piece.tag["mods"].is_array())
+    for (const json& m : piece.tag["mods"]) if (m.is_string()) v.push_back(m.get<std::string>());
+  return v;
 }
 
 const char* placeAirName(PlaceAir a) {
@@ -78,6 +101,7 @@ PlaceClimate placeClimate(Level& lv, const Player& p) {
   return c;
 }
 
+static std::unordered_map<u32, double> gelT;   // (the med-gel's clock, by player)
 float suitHazards(Level& lv, Player& p, float dt) {
   if (p.creative() || p.dead) { p.exposure = 0; return 0; }
   PlaceClimate c = placeClimate(lv, p);
@@ -107,12 +131,19 @@ float suitHazards(Level& lv, Player& p, float dt) {
   if (through > 0) p.dose += through * dt;
   else p.dose = std::max(0.f, p.dose - dt / 60.f);
   if ((int)(p.dose / 30) > heartsBefore && heartsBefore < 5) { p.recalcMax(); sfxUi(lv, p, "suit_empty"); }
-  return p.exposure >= 100 ? p.maxHp * 0.05f * dt : 0.f;
+  const float harm = p.exposure >= 100 ? p.maxHp * 0.05f * dt : 0.f;
+  // the med-gel module: while cold, heat or radiation is getting at you, a little healed back every 8 seconds
+  if ((harm > 0 || out > 0 || p.dose > 0) && !c.harmless && suitOf(p).gel) {
+    double& t = gelT[p.id]; t += dt;
+    if (t >= 8) { t = 0; if (p.hp < p.maxHp) { p.hp = std::min((float)p.maxHp, p.hp + 1.f); lv.fx->particles("heart", p.pos + vec3(0, 1.8f, 0), 1); } }
+  }
+  return harm;
 }
 
 bool suitBreathe(Level& lv, Player& p, float dt, bool eyesUnderWater) {
   const SuitStats S = suitOf(p);
-  const PlaceAir here = p.creative() || p.dead ? PlaceAir::Breathable : placeAir(lv, p);
+  PlaceAir here = p.creative() || p.dead ? PlaceAir::Breathable : placeAir(lv, p);
+  if (here == PlaceAir::Poison && suitOf(p).spores) here = PlaceAir::Thin;   // (the spore filter)
   const bool noAir = eyesUnderWater || here != PlaceAir::Breathable;
   if (S.airMax <= 0) { p.visorDown = false; p.visorT = 0; return noAir && !p.creative() && !p.dead; }   // (no helmet: the tank keeps what it had)
   if (p.suitTank < 0) p.suitTank = S.airMax;   // (a helmet just put on: full)
