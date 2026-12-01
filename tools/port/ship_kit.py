@@ -237,12 +237,16 @@ def pieces():
     add('sk_runner_azure', 'Azure Runner Deck', 'sk_runner_azure', 'floor', {'light': 6, 'axisBlock': True}, (['CCC', 'GDG'], {'C': C, 'G': 'glowstone_dust', 'D': 'light_blue_dye'}), glow=True, n=3)
     add('sk_grating', 'Deck Grating', 'sk_grating', 'floor', recipe=(['IBI', 'BIB', 'IBI'], {'I': 'iron_ingot', 'B': 'iron_bars'}), n=8)
     add('sk_hazard_deck', 'Hazard Edge Deck', 'sk_hazard_deck', 'floor', recipe=(['CCC', 'YBY'], {'C': C, 'Y': 'yellow_dye', 'B': 'black_dye'}), n=3)
+    # frame blocks (the low-poly plan, task 3): walls, floors and ceilings of ship and station rooms; render/skin_layer.cpp
+    # panels every face of them that looks into a room (a kit hull panel outside, and if the skin is off)
+    add('sk_frame', 'Hull Frame', 'sk_hull_panel', 'wall', {'skin': 'wall'}, (['HIH', 'I I', 'HIH'], {'H': H, 'I': 'iron_ingot'}), n=8)
     # Task 2: glass, doors, hatches, lights, ribs
     GL = {'sound': 'glass', 'tool': 'pickaxe', 'tier': 1, 'hardness': 4, 'hull': True}
     F = 'sk_framed_glass'
     add('sk_framed_glass', 'Framed Hull Glass', 'sk_framed_glass', 'glass', GL, (['GGG', 'GIG', 'GGG'], {'G': 'hull_glass', 'I': 'iron_ingot'}), glow=True, n=8, base='hull_glass')
     add('sk_strut', 'Strutted Glass', 'sk_strut', 'glass', GL, (['FIF'], {'F': F, 'I': 'iron_ingot'}), glow=True, n=3, base='hull_glass')
     add('sk_strut_diag', 'Cross-Strutted Glass', 'sk_strut_diag', 'glass', GL, (['FI', 'IF'], {'F': F, 'I': 'iron_ingot'}), glow=True, n=2, base='hull_glass')
+    add('sk_frame_glass', 'Framed Window', 'sk_framed_glass', 'glass', dict(GL, skin='window'), (['FIF', 'I I', 'FIF'], {'F': 'sk_framed_glass', 'I': 'iron_ingot'}), glow=True, n=4, base='hull_glass')
     add('sk_porthole', 'Porthole', 'sk_porthole', 'glass', GL, (['PPP', 'PGP', 'PPP'], {'P': Pn, 'G': 'hull_glass'}), glow=True, n=8, base='hull_glass')
     for kind, nm, rec in (('bulkhead', 'Bulkhead Door', (['PP', 'PP', 'PP'], {'P': Pn})),
                           ('airlock', 'Airlock Door', (['PY', 'PR', 'PP'], {'P': Pn, 'Y': 'yellow_dye', 'R': 'redstone'}))):

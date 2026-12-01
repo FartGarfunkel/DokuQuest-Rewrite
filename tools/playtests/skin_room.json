@@ -1,0 +1,306 @@
+{
+ "_comment": "The rooms' low-poly skin (render/skin_layer.cpp): the kit room rebuilt from frame blocks with a framed window, ceiling lights and the low-poly fittings; shots by day and night. Shots are written where the game is started from.",
+ "steps": [
+  {
+   "wait": 60,
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "do": "anchor"
+  },
+  {
+   "do": "fill",
+   "from": [
+    -8,
+    4,
+    -8
+   ],
+   "to": [
+    8,
+    16,
+    14
+   ],
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "do": "fill",
+   "from": [
+    -5,
+    6,
+    1
+   ],
+   "to": [
+    5,
+    11,
+    11
+   ],
+   "rel": true,
+   "key": "sk_frame",
+   "meta": 0
+  },
+  {
+   "do": "fill",
+   "from": [
+    -4,
+    7,
+    2
+   ],
+   "to": [
+    4,
+    10,
+    10
+   ],
+   "rel": true,
+   "key": "air",
+   "meta": 0
+  },
+  {
+   "do": "fill",
+   "from": [
+    5,
+    8,
+    4
+   ],
+   "to": [
+    5,
+    9,
+    8
+   ],
+   "rel": true,
+   "key": "sk_frame_glass",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 0,
+   "y": 11,
+   "z": 4,
+   "rel": true,
+   "key": "sk_ceiling_light",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 0,
+   "y": 11,
+   "z": 8,
+   "rel": true,
+   "key": "sk_ceiling_light",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": -3,
+   "y": 11,
+   "z": 6,
+   "rel": true,
+   "key": "sk_ceiling_light",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 3,
+   "y": 11,
+   "z": 6,
+   "rel": true,
+   "key": "sk_ceiling_light",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": 3,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "sk_captain_seat",
+   "meta": 3
+  },
+  {
+   "do": "setBlock",
+   "x": 4,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "sk_helm_console",
+   "meta": 1
+  },
+  {
+   "do": "setBlock",
+   "x": 3,
+   "y": 7,
+   "z": 4,
+   "rel": true,
+   "key": "sk_crew_seat",
+   "meta": 3
+  },
+  {
+   "do": "setBlock",
+   "x": 3,
+   "y": 7,
+   "z": 8,
+   "rel": true,
+   "key": "sk_crew_seat",
+   "meta": 3
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 7,
+   "z": 9,
+   "rel": true,
+   "key": "sk_cargo_crate",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 7,
+   "z": 8,
+   "rel": true,
+   "key": "sk_cargo_crate",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 8,
+   "z": 9,
+   "rel": true,
+   "key": "sk_cargo_crate",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 7,
+   "z": 3,
+   "rel": true,
+   "key": "sk_bunk",
+   "meta": 3
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 8,
+   "z": 3,
+   "rel": true,
+   "key": "sk_bunk",
+   "meta": 3
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 7,
+   "z": 5,
+   "rel": true,
+   "key": "sk_kit_locker",
+   "meta": 3
+  },
+  {
+   "do": "setBlock",
+   "x": -4,
+   "y": 7,
+   "z": 6,
+   "rel": true,
+   "key": "sk_kit_locker",
+   "meta": 3
+  },
+  {
+   "wait": 30,
+   "do": "tp",
+   "x": -2,
+   "y": 7,
+   "z": 3,
+   "rel": true
+  },
+  {
+   "wait": 40,
+   "do": "lookAt",
+   "x": 4,
+   "y": 8.5,
+   "z": 6,
+   "rel": true
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "skin_bridge.png"
+  },
+  {
+   "wait": 40,
+   "do": "lookAt",
+   "x": -4,
+   "y": 8,
+   "z": 6,
+   "rel": true
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "skin_cabin.png"
+  },
+  {
+   "wait": 40,
+   "do": "lookAt",
+   "x": 0,
+   "y": 8,
+   "z": 10,
+   "rel": true
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "skin_back.png"
+  },
+  {
+   "do": "tp",
+   "x": 0,
+   "y": 7,
+   "z": 9,
+   "rel": true
+  },
+  {
+   "wait": 40,
+   "do": "lookAt",
+   "x": 0,
+   "y": 8.5,
+   "z": 2,
+   "rel": true
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "skin_front.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/time set 18000"
+  },
+  {
+   "do": "tp",
+   "x": -2,
+   "y": 7,
+   "z": 3,
+   "rel": true
+  },
+  {
+   "wait": 40,
+   "do": "lookAt",
+   "x": 4,
+   "y": 8.5,
+   "z": 6,
+   "rel": true
+  },
+  {
+   "wait": 120,
+   "do": "shot",
+   "path": "skin_bridge_night.png"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}
