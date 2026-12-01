@@ -34,7 +34,7 @@ def main(d):
     # the waystation's services (sim/station.cpp): the fuel depot and the trade terminal open its trade (data/space/station.json),
     # the med bay heals you and clears your radiation
     for key, name, prop, front in [('fuel_depot', 'Fuel Depot', 'fuelDepot', 'depot_front'), ('med_bay', 'Med Bay', 'medBay', 'medbay_front'),
-                                   ('trade_terminal', 'Trade Terminal', 'tradeTerminal', 'terminal_front')]:
+                                   ('trade_terminal', 'Trade Terminal', 'tradeTerminal', 'terminal_front'), ('shipyard', 'Shipyard Console', 'shipyard', 'shipyard_front')]:
         block(key, 'furnace', {'name': name, 'drop': '', 'hardness': 50, 'tier': 4, 'needTier': True, prop: True, 'sound': 'metal',
                                'tex': {'top': 'station_side', 'bottom': 'station_side', 'side': 'station_side', 'front': front}}, ('furnace', 'carry'))
     for key, name, desc in [('ship_computer', 'Ship Computer', 'A computer you can program. Use it to write and run its program; a monitor and a keyboard within 8 blocks are wired to it.'),

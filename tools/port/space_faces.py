@@ -9,10 +9,10 @@ import json, pathlib, sys
 
 BLOCK_PICS = ['regolith', 'crude_shale', 'moonsilver_ore', 'frost_fuel', 'heliotite_ore', 'frozen_crude', 'fire_opal_ore', 'gas_pocket',
               'refinery_front', 'refinery_side', 'refinery_top', 'fuel_tank', 'computer_front', 'computer_side', 'monitor_front', 'monitor_side',
-              'keyboard_top', 'station_side', 'depot_front', 'medbay_front', 'terminal_front']
+              'keyboard_top', 'station_side', 'depot_front', 'medbay_front', 'terminal_front', 'shipyard_front']
 ITEM_PICS = ['keel_kit_mk2', 'keel_kit_mk3', 'star_chart', 'crude_lump', 'frost_chunk', 'gas_cell', 'fuel_cell', 'raw_moonsilver', 'moonsilver_ingot', 'heliotite_shard', 'sunbrass_ingot', 'fire_opal']
 BLOCKS = ['regolith', 'crude_shale', 'moonsilver_ore', 'frost_fuel', 'heliotite_ore', 'frozen_crude', 'fire_opal_ore', 'gas_pocket',
-          'refinery', 'fuel_tank', 'ship_computer', 'computer_monitor', 'computer_keyboard', 'fuel_depot', 'med_bay', 'trade_terminal']
+          'refinery', 'fuel_tank', 'ship_computer', 'computer_monitor', 'computer_keyboard', 'fuel_depot', 'med_bay', 'trade_terminal', 'shipyard']
 
 def main(d):
     d = pathlib.Path(d)

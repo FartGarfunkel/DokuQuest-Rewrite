@@ -1,5 +1,5 @@
 // ui/trade_screen.cpp — the waystation's trade (sim/station.h), written in the book: on the left what it sells, on the
-// right what it buys, each with its price in emeralds and how many you have. Up and down (the d-pad) go through them all,
+// right what it buys, each with its price in gold coins and how many you have. Up and down (the d-pad) go through them all,
 // A (or the button) deals once.
 #include "ui/ui.h"
 #include "ui/book.h"
@@ -44,8 +44,8 @@ public:
       ImGui::PushID(i);
       const bool chosen = sel == i;
       if (chosen) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered));
-      std::string label = t.stationSells ? std::to_string(t.n) + " " + name(t.item) + "  \xE2\x80\x94  " + std::to_string(t.price) + " emerald" + (t.price == 1 ? "" : "s")
-                                         : std::to_string(t.n) + " " + name(t.item) + "  \xE2\x86\x92  " + std::to_string(t.price) + " emerald" + (t.price == 1 ? "" : "s");
+      std::string label = t.stationSells ? std::to_string(t.n) + " " + name(t.item) + "  \xE2\x80\x94  " + std::to_string(t.price) + " coin" + (t.price == 1 ? "" : "s")
+                                         : std::to_string(t.n) + " " + name(t.item) + "  \xE2\x86\x92  " + std::to_string(t.price) + " coin" + (t.price == 1 ? "" : "s");
       if (ImGui::Button(label.c_str(), ImVec2(ImGui::GetContentRegionAvail().x, 28 * z))) { sel = i; deal = i; }
       if (chosen) ImGui::PopStyleColor();
       if (!t.stationSells) ImGui::TextDisabled("   you have %d", bags.count(t.item));
@@ -53,7 +53,7 @@ public:
     };
     ui::bookPagesBegin(a, "##trade");
     ui::bookPageTitle(a, title.c_str());
-    ImGui::TextDisabled("You have %d emerald%s", bags.count("emerald"), bags.count("emerald") == 1 ? "" : "s");
+    { const int purse = stationPurse(p); ImGui::TextDisabled("Your purse: %d gold coin%s", purse, purse == 1 ? "" : "s"); }
     ImGui::Dummy(ImVec2(1, 4 * z));
     ImGui::TextUnformatted("For sale");
     for (int i = 0; i < n; i++) if (T[i].stationSells) line(i);

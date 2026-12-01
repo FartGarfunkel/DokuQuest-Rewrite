@@ -221,6 +221,15 @@ def main(d):
         for x in range(6, 6 + rng.randint(10, 20)): term.putpixel((x, 7 + row * 4), (120, 200, 255, 255))
         for x in range(22, 26): term.putpixel((x, 7 + row * 4), (240, 200, 60, 255))
     out['block/terminal_front'] = term
+    yard = panel.copy()   # the shipyard: a ship's outline on a blue plan, a wrench over it
+    for y in range(4, 26):
+        for x in range(4, 28): yard.putpixel((x, y), (24, 52, 110, 255))
+    for x in range(8, 24): yard.putpixel((x, 18), (220, 236, 255, 255))
+    for x in range(10, 22): yard.putpixel((x, 12), (220, 236, 255, 255))
+    for y in range(12, 19): yard.putpixel((10 - (y - 12) // 3, y), (220, 236, 255, 255)); yard.putpixel((21 + (y - 12) // 3, y), (220, 236, 255, 255))
+    for y in range(8, 12): yard.putpixel((16, y), (220, 236, 255, 255))
+    for i in range(7): yard.putpixel((20 + i // 2, 21 + i // 2), (240, 200, 60, 255))
+    out['block/shipyard_front'] = yard
     # items
     out['item/crude_lump'] = item_blob(rng, [(46, 40, 34), (24, 21, 18), (10, 9, 8)])
     out['item/frost_chunk'] = item_blob(rng, [(200, 250, 255), (110, 220, 245), (50, 120, 160)], 'gem')

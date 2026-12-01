@@ -459,7 +459,8 @@ void runStep(App& a, const json& st) {
     const bool ok = !s->level->events || s->level->events->emit("blockPlace", json::array({p->name, b.x, b.y, b.z, st.value("key", std::string("stone"))}));
     result(ok == st.value("expect", true), std::string("a block put down at ") + std::to_string(b.x) + " " + std::to_string(b.y) + " " + std::to_string(b.z) + (ok ? " allowed" : " refused"));
   } else if (op == "deal" && s && p) {   // deal{stall, index}: buy (or sell) once at the waystation (sim/station.h)
-    result(stationDeal(*s->level, *p, st.value("stall", std::string("depot")), st.value("index", 0)), "a deal at the " + st.value("stall", std::string("depot")));
+    const bool ok = stationDeal(*s->level, *p, st.value("stall", std::string("depot")), st.value("index", 0));
+    result(ok == st.value("expect", true), "a deal at the " + st.value("stall", std::string("depot")) + (ok ? " made" : " refused"));
   } else if (op == "useBlock" && s && p) {   // useBlock{x,y,z}: as if the player used that block (aimed and right-clicked)
     const ivec3 b = at(st); const vec3 c = vec3(b) + vec3(0.5f);
     const vec3 d = glm::normalize(c - (p->pos + vec3(0, p->eye, 0)));

@@ -498,7 +498,6 @@ void startCharge(Level& lv, Player& p, const char* dir) {
 bool shipUse(UseCtx& u) {
   Level& lv = u.lv; Player& p = u.p;
   if (stationUse(u)) return true;   // (the waystation's depot, terminal and med bay: sim/station.cpp)
-  if (keelKitUse(u)) return true;   // (a keel kit: the keel refitted, the ship grown: sim/ship_keel.cpp)
   // a ship computer: its program (ui/computer_screen.cpp); a keyboard: typing to the nearest computer (sim/shipcomp.h)
   if (u.hasHit() && !p.sneaking) {
     const BlockDef& bd = reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z));
@@ -600,7 +599,7 @@ bool shipUse(UseCtx& u) {
     startCharge(lv, p, "up");
     return true;
   }
-  return false;
+  return keelKitUse(u);   // (a keel kit, last: the pad and the panels come first: sim/ship_keel.cpp)
 }
 
 // ---- what the nav table's screen reads, and the trip it starts ----

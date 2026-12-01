@@ -218,8 +218,8 @@ bool keelKitUse(UseCtx& u) {
   const ItemDef* held = !p.held().empty() ? reg().item(p.held().id) : nullptr;
   if (!held || !held->has("keelKit")) return false;
   Level& lv = u.lv;
+  if (p.realm != REALM_SHIP) return false;   // (elsewhere it does nothing, and takes no click from anything else)
   if (lv.isRemote()) return true;
-  if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "Use it aboard your ship"); return true; }
   const int mk = held->props.value("keelKit", 0);
   if (shipRefit(lv, &p, mk) && !p.creative()) { p.held().n--; if (p.held().n <= 0) p.held().clear(); }
   return true;

@@ -1,7 +1,7 @@
 // gen/station_realm.cpp — the waystation in home orbit (space, stage 5; docs/research/SPACE_IDEAS_2.md e,
 // PLANETS_FUEL_TRAVEL_NOTES.md 7.10): world type "station", the side realm REALM_STATION, reached once the ship's navigation
 // core is mended. Built where its chunks are made, like the ship. A concourse under a glass dome, and four arms off it:
-//   north   the docking room: the teleporter pad you arrive on, a long window out to space
+//   north   the docking room: the teleporter pad you arrive on, a long window out to space, the shipyard's console
 //   east    the fuel depot: the depot's counter (fuel cells for emeralds, raw fuel bought), two refineries, the tanks
 //   south   the med bay: its console (heals you, clears your radiation), beds
 //   west    the workshop and the trade room: a fabricator anyone may use, the trade terminal
@@ -75,6 +75,7 @@ const Built& station() {
     // the docking room: the pad, a long window north out to space
     set(STATION_PAD_X, D, STATION_PAD_Z, B("teleporter_pad"));
     for (int x = -4; x <= 4; x++) for (int y = D + 1; y <= D + 3; y++) set(x, y, -26, window);
+    set(5, D, -21, B("shipyard"), 3);   // the shipyard's console: ship parts and keel kits (sim/station.cpp)
     // the fuel depot: its counter, two refineries, the tanks
     set(25, D, 0, B("fuel_depot"), 1); set(25, D, -3, B("refinery"), 1); set(25, D, 3, B("refinery"), 1);
     for (int z : {-5, 5}) for (int y = D; y <= D + 1; y++) set(24, y, z, B("fuel_tank"));

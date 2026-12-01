@@ -1,5 +1,5 @@
 // sim/station.cpp — the waystation's services (gen/station_realm.cpp builds it): its fuel depot and trade terminal sell
-// and buy for emeralds (data/space/station.json; ui/trade_screen.cpp), its med bay heals you whole and clears the radiation
+// and buy for gold coins as the villages do (data/space/station.json; ui/trade_screen.cpp), its med bay heals you whole and clears the radiation
 // you've taken in.
 #include "sim/station.h"
 #include "sim/content.h"
@@ -8,6 +8,7 @@
 #include "sim/crafting.h"
 #include "core/registry.h"
 #include "world/world.h"
+#include "sim/villagers_internal.h"
 
 namespace dq {
 
@@ -15,7 +16,6 @@ void openScreen(Level& lv, const Player& p, const std::string& kind, const json&
 
 namespace {
 const json& stock() { static const json S = readJson(dataDir() / "space" / "station.json").value_or(json::object()); return S; }
-std::string currency() { return stock().value("currency", std::string("emerald")); }
 }
 
 std::vector<TradeLine> stationTrade(const std::string& stall) {
@@ -35,29 +35,31 @@ bool stationDeal(Level& lv, Player& p, const std::string& stall, int index) {
   if (index < 0 || index >= (int)T.size()) return false;
   const TradeLine& t = T[index];
   Bags bags{&p.inv, nullptr};
-  const std::string money = currency();
   auto label = [](const std::string& k) { const ItemDef* d = reg().item(k); return d ? d->name : k; };
-  if (t.stationSells) {
-    if (bags.count(money) < t.price) { lv.fx->message(p.id, "That's " + std::to_string(t.price) + " " + label(money) + (t.price == 1 ? "" : "s")); return false; }
-    bags.remove(money, t.price);
+  auto coins = [](int n) { return std::to_string(n) + " gold coin" + (n == 1 ? "" : "s"); };
+  if (t.stationSells) {   // (paid as at a village's shop: coins first, emeralds at their worth)
+    if (!payCoins(lv, p, t.price)) { lv.fx->message(p.id, "That's " + coins(t.price) + ". You haven't enough."); return false; }
     p.give(ItemStack(t.item, t.n));
-    lv.fx->message(p.id, "Bought " + std::to_string(t.n) + " " + label(t.item));
+    lv.fx->message(p.id, "Bought " + std::to_string(t.n) + " " + label(t.item) + " for " + coins(t.price));
   } else {
     if (bags.count(t.item) < t.n) { lv.fx->message(p.id, "They want " + std::to_string(t.n) + " " + label(t.item)); return false; }
     bags.remove(t.item, t.n);
-    p.give(ItemStack(money, t.price));
-    lv.fx->message(p.id, "Sold " + std::to_string(t.n) + " " + label(t.item) + " for " + std::to_string(t.price) + " " + label(money) + (t.price == 1 ? "" : "s"));
+    p.give(ItemStack("gold_coin", t.price));
+    lv.fx->message(p.id, "Sold " + std::to_string(t.n) + " " + label(t.item) + " for " + coins(t.price));
   }
   lv.fx->sound("pop", p.pos, 8, 0.5f, 1.2f);
   return true;
 }
 
+int stationPurse(Player& p) { return purseOf(p); }
+
 bool stationUse(UseCtx& u) {
   if (!u.hasHit()) return false;
   Level& lv = u.lv; Player& p = u.p;
   const BlockDef& b = reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z));
-  if (b.has("fuelDepot") || b.has("tradeTerminal")) {
-    if (!lv.isRemote()) openScreen(lv, p, "trade", {{"stall", b.has("fuelDepot") ? "depot" : "terminal"}, {"name", b.name}});
+  if (b.has("fuelDepot") || b.has("tradeTerminal") || b.has("shipyard")) {
+    const char* stall = b.has("fuelDepot") ? "depot" : b.has("shipyard") ? "shipyard" : "terminal";
+    if (!lv.isRemote()) openScreen(lv, p, "trade", {{"stall", stall}, {"name", b.name}});
     return true;
   }
   if (b.has("medBay")) {
