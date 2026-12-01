@@ -29,6 +29,8 @@ RECIPES = {
     # a thruster's puff of cold gas: short and hissing
     'fx.thruster_puff': {'len': 0.2, 'gain': 0.3, 'pv': None, 'takes': [[['noise', 0, 0.15, 'bp', 3200, 1.0, 0.4, {'att': 0.005, 'curve': 0.5}]],
                                                                      [['noise', 0, 0.14, 'bp', 2900, 1.0, 0.4, {'att': 0.005, 'curve': 0.5}]]]},
+    # the ship's alarm: two tones, falling and rising (a computer sounds it on the ship bus)
+    'fx.alarm': {'len': 1.0, 'gain': 0.45, 'pv': None, 'takes': [[tone(0, 880, 0.2, 0.3, 0.4), tone(0.22, 660, 0.2, 0.3, 0.4), tone(0.44, 880, 0.2, 0.3, 0.4), tone(0.66, 660, 0.25, 0.3, 0.4)]]},
 }
 
 def main(d):

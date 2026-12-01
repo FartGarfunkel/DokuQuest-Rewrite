@@ -13,6 +13,7 @@
 #include "gen/ship_realm.h"
 #include "gen/space_bodies.h"
 #include "sim/ship.h"
+#include "sim/shipcomp.h"
 #include "sim/content.h"
 #include "gen/generator.h"
 #include "core/registry.h"
@@ -493,6 +494,18 @@ void startCharge(Level& lv, Player& p, const char* dir) {
 
 bool shipUse(UseCtx& u) {
   Level& lv = u.lv; Player& p = u.p;
+  // a ship computer: its program (ui/computer_screen.cpp); a keyboard: typing to the nearest computer (sim/shipcomp.h)
+  if (u.hasHit() && !p.sneaking) {
+    const BlockDef& bd = reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z));
+    if (bd.has("computer")) { if (!lv.isRemote()) openScreen(lv, p, "computer", {{"pos", {u.hit.x, u.hit.y, u.hit.z}}}); return true; }
+    if (bd.has("keyboard")) {
+      if (lv.isRemote()) return true;
+      ivec3 c;
+      if (!compNear(lv, p.realm, u.hit, c)) { lv.fx->message(p.id, "No computer within 8 blocks to type to"); return true; }
+      openScreen(lv, p, "keys", {{"pos", {c.x, c.y, c.z}}});
+      return true;
+    }
+  }
   // the fuel tank (repair 6): fuel cells poured in from your hand; looked at, how full it is
   if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("fuelTank")) {
     if (lv.isRemote()) return true;

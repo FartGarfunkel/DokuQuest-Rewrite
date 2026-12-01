@@ -50,6 +50,7 @@ void registerSwingLayer();
 void registerMovingLayer();   // render/moving_layer.cpp
 void registerFelledLayer();   // render/felled_layer.cpp
 void registerSignLayer();
+void registerMonitorLayer();
 void registerStandLayer();
 void registerHeldLightFx();
 void registerWinterVillageLayer();
@@ -79,6 +80,7 @@ void registerItemLayers() {
   registerMovingLayer();
   registerFelledLayer();
   registerSignLayer();           // render/sign_layer.cpp
+  registerMonitorLayer();        // render/monitor_layer.cpp: the ship computers' screens
   registerStandLayer();         // render/stand_layer.cpp         // render/swing_layer.cpp
   registerHeldLightFx();       // render/held_light_fx.cpp
   registerWinterVillageLayer();   // render/winter_village_layer.cpp (December)

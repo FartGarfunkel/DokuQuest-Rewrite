@@ -41,6 +41,7 @@ void registerExtraItems();   // sim/extra_items.cpp
 void registerDrift();      // sim/drift.cpp
 void registerShip();       // sim/ship.cpp
 void registerSpaceLife();  // sim/space_life.cpp
+void registerShipComputers();   // sim/shipcomp.cpp
 void registerEndShulkers();
 void registerMoreItems();   // sim/more_items.cpp
 
@@ -1077,6 +1078,7 @@ void registerCreatures() {
   registerDrift();              // sim/drift.cpp: the Drift (its portal, the way there and back, its chickens)
   registerShip();               // sim/ship.cpp: the ship you start aboard, beaming down and back up
   registerSpaceLife();          // sim/space_life.cpp: the other worlds' own creatures
+  registerShipComputers();      // sim/shipcomp.cpp: the ship computers run
   registerMoreItems(); registerEndShulkers();   // sim/end_shulkers.cpp
   registerTrickOrTreat();
   registerWeaponRack();

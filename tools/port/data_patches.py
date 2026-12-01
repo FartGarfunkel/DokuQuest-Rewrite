@@ -549,3 +549,9 @@ _s30 = _u.spec_from_file_location('space_tiles', pathlib.Path(__file__).with_nam
 
 # ---- space, stage 4: the other worlds' creatures (tools/port/space_creatures.py) ----
 _s31 = _u.spec_from_file_location('space_creatures', pathlib.Path(__file__).with_name('space_creatures.py')); _m31 = _u.module_from_spec(_s31); _s31.loader.exec_module(_m31); _m31.main(d)
+
+# ---- space: the ship computer's blocks (tools/port/space_computer.py) ----
+_s32 = _u.spec_from_file_location('space_computer', pathlib.Path(__file__).with_name('space_computer.py')); _m32 = _u.module_from_spec(_s32); _s32.loader.exec_module(_m32); _m32.main(d)
+
+# ---- space: the space kit's pictures as tiles and its blocks' faces (tools/port/space_faces.py; after the other space patches) ----
+_s33 = _u.spec_from_file_location('space_faces', pathlib.Path(__file__).with_name('space_faces.py')); _m33 = _u.module_from_spec(_s33); _s33.loader.exec_module(_m33); _m33.main(d)

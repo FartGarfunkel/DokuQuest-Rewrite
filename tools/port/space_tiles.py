@@ -161,6 +161,39 @@ def main(d):
     for y in range(8, 24):
         for x in range(13, 19): tank.putpixel((x, y), (30, 30, 34, 255) if y < 15 else (90, 230, 250, 255))
     out['block/fuel_tank'] = tank
+    # the ship computer: a dark case, rows of small lights, a slot; its sides ridged steel
+    case = noise_fill(rng, (70, 74, 82), 0.06)
+    for x in range(S): case.putpixel((x, 0), (50, 52, 58, 255)); case.putpixel((x, S - 1), (40, 42, 48, 255))
+    for y in range(S): case.putpixel((0, y), (50, 52, 58, 255)); case.putpixel((S - 1, y), (40, 42, 48, 255))
+    out['block/computer_side'] = case.copy()
+    front = case.copy()
+    for y in range(4, 14):
+        for x in range(4, 28): front.putpixel((x, y), (22, 24, 28, 255))
+    for row, y in enumerate((6, 9, 12)):
+        for i, x in enumerate(range(6, 27, 3)):
+            col = [(90, 255, 120), (255, 200, 60), (255, 80, 60), (100, 200, 255)][(row * 7 + i * 3) % 4] if rng.random() < 0.7 else (40, 44, 50)
+            front.putpixel((x, y), col + (255,))
+    for x in range(8, 24): front.putpixel((x, 20), (18, 18, 20, 255)); front.putpixel((x, 21), (30, 30, 34, 255))
+    for x in range(6, 26, 4):
+        for y in (26, 27): front.putpixel((x, y), (110, 116, 126, 255))
+    out['block/computer_front'] = front
+    # the monitor: a black screen in a grey bezel (the picture is drawn over it while it runs)
+    mon = noise_fill(rng, (118, 122, 130), 0.05)
+    for y in range(3, 29):
+        for x in range(3, 29): mon.putpixel((x, y), (8, 10, 12, 255) if 4 <= x <= 27 and 4 <= y <= 27 else (60, 62, 68, 255))
+    mon.putpixel((27, 29), (90, 255, 120, 255))
+    out['block/monitor_front'] = mon
+    out['block/monitor_side'] = noise_fill(rng, (118, 122, 130), 0.05)
+    # the keyboard's top: rows of keys
+    kb = noise_fill(rng, (96, 100, 108), 0.05)
+    for row in range(5):
+        y0 = 4 + row * 5
+        for k in range(7):
+            x0 = 2 + k * 4 + (row % 2)
+            for y in range(y0, y0 + 3):
+                for x in range(x0, x0 + 3):
+                    if x < S - 1: kb.putpixel((x, y), (210, 214, 222, 255) if y == y0 else (176, 180, 190, 255))
+    out['block/keyboard_top'] = kb
     # items
     out['item/crude_lump'] = item_blob(rng, [(46, 40, 34), (24, 21, 18), (10, 9, 8)])
     out['item/frost_chunk'] = item_blob(rng, [(200, 250, 255), (110, 220, 245), (50, 120, 160)], 'gem')

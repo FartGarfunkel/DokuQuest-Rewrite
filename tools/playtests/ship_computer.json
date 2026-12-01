@@ -1,0 +1,13 @@
+{"steps": [
+  {"wait": 120, "do": "cmd", "text": "/gamemode creative"},
+  {"do": "anchor"},
+  {"do": "setBlock", "rel": true, "x": 0, "y": 0, "z": -3, "key": "ship_computer", "meta": 0},
+  {"do": "setBlock", "rel": true, "x": 1, "y": 1, "z": -3, "key": "computer_monitor", "meta": 0},
+  {"do": "setBlock", "rel": true, "x": 1, "y": 0, "z": -3, "key": "stone"},
+  {"wait": 5, "do": "compRun", "rel": true, "x": 0, "y": 0, "z": -3},
+  {"wait": 400, "do": "expect", "rel": true, "x": 1, "y": 1, "z": -3, "monitorOn": true},
+  {"do": "tp", "rel": true, "x": 1, "y": 0, "z": 0},
+  {"do": "lookAt", "rel": true, "x": 1, "y": 1, "z": -3},
+  {"wait": 60, "do": "shot", "path": "scratch/computer_monitor.png"},
+  {"wait": 3, "do": "quit"}
+]}

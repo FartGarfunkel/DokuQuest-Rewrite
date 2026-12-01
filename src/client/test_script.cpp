@@ -17,6 +17,7 @@
 //            container:[x,y,z],slot,item,n | blockEntity:[x,y,z],has:text | typing (the text box being edited holds it; null: none) | tooltipNear (true: a tooltip beside the pad's highlight; false: none) | nav (the highlight is on an item with this text in its label)} navlog{tag} setting{key,value} lookAt{entity,job?,dist?: aim at (and stand dist south of) the nearest creature of a type} report{near?,ents?: a type, to list where each stands} shot{path} save leave open{world} quit
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
+#include "sim/shipcomp.h"
 #include "sim/ship.h"
 #include "sim/suit.h"
 #include "sim/physics.h"
@@ -431,6 +432,10 @@ void runStep(App& a, const json& st) {
   } else if (op == "shipState" && s) {   // shipState{level, fuel, power}: the ship's record set straight (sim/ship.cpp)
     json& r = s->level->info.data["ship"]; if (!r.is_object()) r = json::object();
     for (const char* k : {"level", "fuel", "power", "orbit"}) if (st.contains(k)) r[k] = st[k];
+  } else if (op == "compRun" && s && p) {   // compRun{x, y, z (rel: from the anchor), src?}: a ship computer runs its program (the example if none)
+    std::vector<ShipAsmError> errs;
+    const bool ok = compRun(*s->level, p->realm, at(st), st.value("src", std::string(SHIPCOMP_HELLO)), errs);
+    result(ok, "the computer runs its program" + (errs.empty() ? std::string() : " (line " + std::to_string(errs[0].line) + ": " + errs[0].what + ")"));
   } else if (op == "travel" && s && p) {   // travel{to}: set off as the nav table would
     shipTravel(*s->level, *p, st.value("to", std::string("home")));
   } else if (op == "rule" && s) {   // rule{key, value}: set a world rule (shipStart, realSky...) on the open world
@@ -456,6 +461,7 @@ void runStep(App& a, const json& st) {
     if (st.contains("exposureBelow") && p) result(p->exposure < st.value("exposureBelow", 0.f), "exposure under " + strFormat("%g", st.value("exposureBelow", 0.f)) + " (" + strFormat("%.1f", p->exposure) + ")");
     if (st.contains("doseAbove") && p) result(p->dose > st.value("doseAbove", 0.f), "radiation dose over " + strFormat("%g", st.value("doseAbove", 0.f)) + " (" + strFormat("%.1f", p->dose) + ")");
     if (st.contains("doseBelow") && p) result(p->dose < st.value("doseBelow", 0.f), "radiation dose under " + strFormat("%g", st.value("doseBelow", 0.f)) + " (" + strFormat("%.1f", p->dose) + ")");
+    if (st.contains("monitorOn") && s) { const ivec3 m = at(st); const json* e = s->world().blockEntity(m.x, m.y, m.z); result(e && e->value("on", false) == st.value("monitorOn", true), std::string("the monitor ") + (st.value("monitorOn", true) ? "on" : "off")); }
     if (st.contains("orbit") && s) result(shipOrbitKey(*s->level) == st.value("orbit", std::string()), "the ship over " + st.value("orbit", std::string()) + " (over " + shipOrbitKey(*s->level) + ")");
     if (st.contains("fuel") && s) result(shipFuel(*s->level) == st.value("fuel", 0), "the ship's fuel " + std::to_string(st.value("fuel", 0)) + " (has " + std::to_string(shipFuel(*s->level)) + ")");
     if (st.contains("shipLevel") && s) {   // the ship's repairs done (sim/ship.cpp)
