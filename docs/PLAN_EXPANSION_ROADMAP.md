@@ -79,8 +79,12 @@ Merged on smooth-world (local commits, not pushed; the owner's test build refres
 - The real system model and the Sky Kit: every body a lit globe where it is, atmospheric skies (universe design).
 - Everyone anywhere at once: 32-bit realm ids over the network, each player's realm live and kept apart.
 - The character creator (body, face, hair, extras, clothes, kits), clothing layers, the starting suit's new look.
-Running (agents in worktrees, merge when each reports): the starting system (Thane a destination, resources from the
-decompiles, the repairs reordered); the interior's warmth pass and the last cube blocks as props; the scout's sculpted
+- The starting system: the Sun, Home and its Moon, Rust, the giant Thane (floating islands over a stormy cloud deck) with
+  Brimstone; each world's resources, plants and creatures from the references' model; the repairs along the path.
+- The creator's rules from the owner's first try (in progress): no detection from the skin — the base body stays plain and
+  only parts chosen in the creator are added; hair hangs right; more options; no dragonborn, tiefling or orc (races
+  modelled on the references' peoples); bare feet in underwear; real belts; a rounded head that fits the suit's helmet.
+Running (agents in worktrees, merge when each reports): the creator's fixes; the interior's warmth pass and the last cube blocks as props; the scout's sculpted
 hull; the glass tablet inventory with gear-only progression and multiplayer clothes sync.
 Next after those: the ship computer with an app per system; the waystation remade as a station you fly into; ship parts
 in slots; AI ships coming and going; free flight in a system and landing; the galaxy map. Agent rules for all helpers:
