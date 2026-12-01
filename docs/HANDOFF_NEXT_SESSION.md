@@ -113,9 +113,12 @@ test_catchup's "no tick over 4 ms" fails on this PC at the commit before tonight
 - Drift jellies round the ship (sim/space_life.cpp jellies; tools/port/space_creatures.py), electronics
   (tools/port/space_electronics.py, which also changes the machines' recipes, so it runs after them), standing at the
   waystation (sim/station.cpp stationStanding/stationPrice; Player::data "standing", to guests inside SELF "jb").
-More playtests: space_jellies.json.
-Next: a second ship (each ship its own realm), more stations and factions in the far systems, alien creatures from body
-plans, a rover; the Android sync when the owner asks.
+- Far stations (world/dims.h isStationRealm, REALM_FAR_STATION0 24 + star; StarSystem::station/stationKey "s3st";
+  sim/ship.cpp orbitRealm/placeName/navDestinations; render/sky.cpp), each with its own jobs (sim/station_jobs.cpp
+  stationJobs(lv, realm)). Stall lines with a world "flag" (the Star Chart after warden_moon); guests' deals by item.
+More playtests: space_jellies.json, space_far_station.json.
+Next: a second ship (each ship its own realm), factions, alien creatures from body plans, a rover; the Android sync when
+the owner asks.
 Known:
 - The Android alpha.42 sync is open (memory: dokuquest-ship-android-too).
 - Two smoke runs hung for hours after SIGTERM, each spinning a core (one after a worker's std::bad_alloc at load, one at

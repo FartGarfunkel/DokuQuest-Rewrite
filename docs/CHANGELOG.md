@@ -83,6 +83,8 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - Mend the jump coil (it needs the Star Chart from the Moon's observatory) and the navigation table lists six stars past the home system, in three rings outward. Jump to one and you arrive over its first world; from there, its worlds and the jump home.
 - Every star and its two to four worlds follow from your world's seed: barren rock, dust worlds, frost worlds, ember worlds, spore worlds with poison air and, rarely in the far ring, a garden world you can breathe on. Each has its own creatures, sky, places to find and ores. The far worlds carry nebulite, which makes the Starborn suit.
 - The navigation table draws a little map of the system the ship is in, the worlds going round their rings.
+- Most stars have a station of their own, with the same services as the waystation and a job board of their own: their worlds' goods to bring and their creatures to hunt.
+- Lost the Star Chart? Once the Moon's warden has woken, the waystation sells a copy.
 
 **Keeping the ship going:**
 - Now and then a trip brings a fault: the main breaker trips, a drive coil shorts, or the fuel line leaks. An alarm sounds, everyone aboard is told what's wrong, and the status board shows it. Throw the breaker, put a ship's wrench to the coil, or shut the fuel valve. None of them is deadly.
