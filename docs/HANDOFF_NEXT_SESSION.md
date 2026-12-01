@@ -121,9 +121,10 @@ Next: a second ship (each ship its own realm), factions, alien creatures from bo
 the owner asks.
 Known:
 - The Android alpha.42 sync is open (memory: dokuquest-ship-android-too).
-- Two smoke runs hung for hours after SIGTERM, each spinning a core (one after a worker's std::bad_alloc at load, one at
-  shutdown after its test finished). Use `timeout -k 20` on runs. If one hangs again, attach gdb for every thread's
-  backtrace before killing it.
+- The rare "worker job failed: std::bad_alloc" is FIXED (1c0ac7e6): assets/pack_armor.cpp packArmorPieces was filled
+  lazily with no lock from the worker threads; render/creature_models.cpp packMobs the same. Both now build once.
+- Two smoke runs hung for hours after SIGTERM, each spinning a core (one after that bad_alloc at load, one at shutdown
+  after its test finished). Use `timeout -k 20` on runs. If one hangs again, attach gdb for every thread before killing it.
 - dq-test-gameplay's "flint and steel lights a fire" and test_net's "a friend picks up their dog" can fail when 5 suites run
   at once; each passes alone.
 

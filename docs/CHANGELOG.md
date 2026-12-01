@@ -119,6 +119,8 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - A suit has a socket for each Mk. Fit modules by using them while you wear it: Air Reserve, Heater, Cooler, Radiation Baffle, Shock Pads, Signal Booster (the beacon reaches you underground), Med-Gel and Spore Filter. A suit bench takes them out again.
 - Space boots now soften falls, as they always should have.
 
+**Fixes:** a rare crash while the game built armour models in the background (two threads filling the same list) is fixed.
+
 - Removed Herobrine.
 
 ## 1.0.0-alpha.42 (December 2026)
