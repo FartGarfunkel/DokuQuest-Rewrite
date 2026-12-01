@@ -75,7 +75,8 @@ void dress(Part& P, const std::string& n) {
   if (starts(n, "stone") || starts(n, "pebble")) { Lump s; s.bev = 0.5f; s.ends = 0.72f; s.dome = 0.3f; lump(P, s); }
   else if (starts(n, "cactus")) { Lump s; s.axis = 1; s.bev = 0.3f; s.round = 0.6f; s.ends = 0.95f; s.dome = 0.15f; s.puff = 0.25f; s.flat[0] = true; lump(P, s); }
   else if (starts(n, "bloom")) { Lump s; s.bev = 0.5f; s.ends = 0.7f; s.dome = 0.4f; lump(P, s); }
-  else if (starts(n, "bush") || starts(n, "tuft")) blades(P, 5);
+  else if ((starts(n, "bush") || starts(n, "tuft")) && std::min({h.x, h.y, h.z}) < 0.4f) blades(P, 5);   // (a flat sprig: a dead bush, a tuft of grass)
+  else if (starts(n, "bush")) { Lump s; s.bev = 0.45f; s.ends = 0.85f; s.dome = 0.3f; s.puff = 0.3f; lump(P, s); }   // (a leafy cushion)
   else if (starts(n, "fl")) blades(P, 3, true);
   else if (starts(n, "spike")) spike(P, 0.08f);
   else if (starts(n, "gold")) { Lump s; s.bev = 0.5f; s.ends = 0.7f; s.dome = 0.3f; lump(P, s); }

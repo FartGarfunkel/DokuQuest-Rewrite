@@ -34,14 +34,15 @@ static int fails = 0, passes = 0;
 static const std::vector<std::string> SPECIES = {
   "slime", "magma_slime", "swet", "golden_swet", "end_slime", "slider", "sentry", "mimic", "ghast", "zephyr", "shulker", "end_crystal",
   "cinder_wisp", "whirlwind", "evil_whirlwind", "skull", "wraith", "ghost", "pumpkin_creature", "aechor_plant", "wither",
+  "wither_storm", "wither_storm_p0", "wither_storm_p1", "wither_storm_p2", "wither_storm_p3", "wither_storm_p5",
   "fuseling", "frost_fuseling", "dune_fuseling", "bog_fuseling", "ember_fuseling", "moss_fuseling", "sky_fuseling", "redlands_fuseling",
   "jungle_fuseling", "beach_fuseling", "savanna_fuseling", "meadow_fuseling", "mushroom_fuseling", "gravel_fuseling", "swamp_fuseling"};
-static const std::set<std::string> RIGS = {"pod", "slime", "ghast", "zephyr", "shulker", "crystal", "wisp", "wraith", "hw_pumpkin", "aechor", "wither"};
+static const std::set<std::string> RIGS = {"pod", "slime", "ghast", "zephyr", "shulker", "crystal", "wisp", "wraith", "hw_pumpkin", "aechor", "wither", "wither_storm"};
 // the creatures the brief names (each look of theirs drawn low-poly)
 static const std::vector<std::string> MOBS = {
   "fuseling", "frost_fuseling", "dune_fuseling", "bog_fuseling", "ember_fuseling", "moss_fuseling", "sky_fuseling", "redlands_fuseling", "jungle_fuseling",
   "beach_fuseling", "savanna_fuseling", "meadow_fuseling", "mushroom_fuseling", "gravel_fuseling", "swamp_fuseling",
-  "slime", "magma_slime", "sulfur_slime", "end_slime", "swet", "golden_swet", "slider", "sentry", "mimic", "shulker", "zephyr", "ghast", "wither", "skull",
+  "slime", "magma_slime", "sulfur_slime", "end_slime", "swet", "golden_swet", "slider", "sentry", "mimic", "shulker", "zephyr", "ghast", "wither", "wither_storm", "skull",
   "end_crystal", "wraith", "whirlwind", "evil_whirlwind", "cinder_wisp", "crystal_wisp", "ghost", "pumpkin_creature", "aechor_plant"};
 static bool mine(const std::string& sp) { return std::find(SPECIES.begin(), SPECIES.end(), sp) != SPECIES.end(); }
 // what the low-poly look draws for a model key (the game's own model where an import replaced it for the voxel look)
@@ -213,7 +214,7 @@ static void checkBuilds() {
     std::string bad;
     for (size_t i = 0; i < M->parts.size(); i++) {
       const RigPart& p = M->parts[i];
-      if (isVox(p)) { if (C.shaped[i]) bad += " " + p.name + "(a voxel list shaped)"; continue; }
+      if (isVox(p) || !p.item.empty()) { if (C.shaped[i]) bad += " " + p.name + "(a voxel list or a block shaped)"; continue; }
       if (!C.shaped[i] || C.part[i].md.verts.empty()) { bad += " " + p.name + "(not built)"; continue; }
       const LowPolyMesh& m = C.part[i];
       for (size_t q = 0; q < m.md.quads(); q++) {
