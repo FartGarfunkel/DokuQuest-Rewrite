@@ -613,5 +613,100 @@
    0,
    270
   ]
+ },
+ "copper_anvil": {
+  "state": "anvil",
+  "model": [
+   "anvil",
+   "anvil",
+   "anvil",
+   "anvil"
+  ],
+  "y": [
+   180,
+   90,
+   0,
+   270
+  ],
+  "retex": {
+   "anvil": "copper_block",
+   "dq:tex_top": "copper_block"
+  }
+ },
+ "bronze_anvil": {
+  "state": "anvil",
+  "model": [
+   "anvil",
+   "anvil",
+   "anvil",
+   "anvil"
+  ],
+  "y": [
+   180,
+   90,
+   0,
+   270
+  ],
+  "retex": {
+   "anvil": "bronze_block",
+   "dq:tex_top": "bronze_block"
+  }
+ },
+ "steel_anvil": {
+  "state": "anvil",
+  "model": [
+   "anvil",
+   "anvil",
+   "anvil",
+   "anvil"
+  ],
+  "y": [
+   180,
+   90,
+   0,
+   270
+  ],
+  "retex": {
+   "anvil": "steel_block",
+   "dq:tex_top": "steel_block"
+  }
+ },
+ "mithril_anvil": {
+  "state": "anvil",
+  "model": [
+   "anvil",
+   "anvil",
+   "anvil",
+   "anvil"
+  ],
+  "y": [
+   180,
+   90,
+   0,
+   270
+  ],
+  "retex": {
+   "anvil": "mithril_block",
+   "dq:tex_top": "mithril_block"
+  }
+ },
+ "adamantite_anvil": {
+  "state": "anvil",
+  "model": [
+   "anvil",
+   "anvil",
+   "anvil",
+   "anvil"
+  ],
+  "y": [
+   180,
+   90,
+   0,
+   270
+  ],
+  "retex": {
+   "anvil": "adamantite_block",
+   "dq:tex_top": "adamantite_block"
+  }
  }
 }

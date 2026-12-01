@@ -138,6 +138,8 @@ void loadStationModels(TileSet& ts) {
           return localTile(ts, dir, n);
         };
         if (const auto mj = readJson(dir / "models" / (name + ".json"))) *pm = parseBlockModel(*mj, [&](const std::string& ref) {
+          // (stations.json "retex": the model's pictures swapped for this block's: a copper anvil the forged anvil in copper)
+          if (v.contains("retex") && v["retex"].is_object() && v["retex"].contains(ref) && v["retex"][ref].is_string()) return localTile(ts, dir, v["retex"][ref].get<std::string>());
           if (ref == "dq:chest_wood") return OUR_WOOD;
           // a block's own picture (tools/models/*.py): "dq:tex_top|side|bottom|front", the barrel's by its old names
           if (ref == "dq:barrel_side" || ref == "dq:tex_side") return barrelTile("side");
