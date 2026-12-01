@@ -55,7 +55,33 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 - At the navigation table, pick a world: its card shows what it's like and what your suit can take, and what the trip costs in time and fuel. The ship spools up, cruises, and settles into orbit; the teleporter then sets you down there. With no fuel the ship can still crawl home.
 - Better suits come from the worlds: the Voidwalker with the Moon's moonsilver, the Pathfinder with Rust's sunbrass, the Deepfarer with Brimstone's fire opal.
 
-**The Pocket Key's new crystal:** a Hollow Crystal grows at the heart of every geode. The Pocket Key, the ender chest and the end crystal can be made with it.
+**Ship computers:**
+- Every ship's bridge has a computer, a monitor and a keyboard, and you can make more. Write programs for the computer's little 16-bit processor in its own assembly language, in the computer's screen (with an on-screen keyboard for controllers), and run them: they draw on the monitor in colour, read the keyboard and the clock, and read the ship's state.
+
+**The waystation:**
+- Once the navigation core is mended, the ship can fly to the waystation in home orbit. You beam down into its docking room; its pad beams you back.
+- A concourse under a glass dome, and four arms off it: a fuel depot (fuel cells and pack canisters, and it buys raw fuel), a med bay (heals you whole and takes the radiation out of you), a workshop (a fabricator anyone may use, a suit bench) and a trade room.
+- The shipyard sells ship parts and keel kits; the trade terminal sells suit pieces, packs and suit modules, and buys the other worlds' metals. All in gold coins, as in the villages (emeralds count at their worth).
+- A job board: three jobs a day, deliveries of the other worlds' goods and bounties on their creatures, paid in gold coins and experience.
+- In co-op, everyone trades and takes jobs for themselves.
+
+**Places on the other worlds:**
+- The Moon has old survey landers (a locker of supplies and the lander's log) and the Silent Observatory, a white dome on the plain. Its warden wakes when you step inside, and keeps the Star Chart.
+- Rust has survey camps with a crate and a beam pad. Brimstone has abandoned drilling rigs.
+
+**No Skylands in new worlds:**
+- New worlds end at the open sky. In them, the story's "Above the Clouds" becomes "Beyond the Sky": fly to the Moon and find what waits in its observatory. Dragonslayer counts six dragons.
+- Worlds made before keep their Skylands, and their land is unchanged.
+
+**The Pocket Key's new crystal:** in new worlds, a Hollow Crystal grows at the heart of every geode. The Pocket Key, the ender chest and the end crystal can be made with it.
+
+**Growing your ship:**
+- Your ship has a keel. You can build round the hull within its zone; a bigger keel allows more.
+- Keel kits, made at the fabricator or bought at the shipyard, refit the keel one Mk up, and the ship grows: Mk 2 opens a lower deck under the hull (a hold, reached by a ladder in a hatch), Mk 3 adds a garden and a workshop to its sides. Nothing you built is lost.
+
+**Suit modules:**
+- A suit has a socket for each Mk. Fit modules by using them while you wear it: Air Reserve, Heater, Cooler, Radiation Baffle, Shock Pads, Signal Booster (the beacon reaches you underground), Med-Gel and Spore Filter. A suit bench takes them out again.
+- Space boots now soften falls, as they always should have.
 
 - Removed Herobrine.
 

@@ -1,4 +1,4 @@
-# Handoff for the next session (30 November 2026, updated after the merge-and-queue session)
+# Handoff for the next session (1 December 2026, updated overnight during the space expansion)
 
 One Opus 5.5 session takes over everything from here. The owner moved off parallel agents because eight at once used
 30% of his 5-hour allowance in minutes: **work alone, or with at most one agent at a time, and only when a piece is
@@ -74,11 +74,32 @@ Built and committed (each with tests or a playtest in tools/playtests/space_*.js
   their blocks and pictures (tools/port/space_planets.py, space_tiles.py), refinery (furnace kind), creatures (sim/space_life.cpp).
 - Travel (sim/ship.h/.cpp: orbit, fuel, nav destinations, trips; ui/nav_screen.cpp).
 - Ship computer: processor and assembler (sim/shipcomp_cpu.*, shipcomp_asm.*; test_shipcomp), its font (sim/shipcomp_font.h).
-Next, in order: the ship computer in the world (blocks, devices: monitor/keyboard/clock/ship bus; level system; monitor
-render layer like render/sign_layer.cpp; an editor screen with the on-screen keyboard); stations (SPACE_IDEAS_2 e); places
-on the worlds (old lander, survey camp, the Moon's observatory); taking the Skylands out (needs the Moon's observatory to
-take the Skylands temple's place in the quest chapter "Above the Clouds": sim/rpg.cpp); ship building/growth; the gap report.
-Known: the Android alpha.42 sync is open (memory: dokuquest-ship-android-too); a rare std::bad_alloc now logs its backtrace.
+- Ship computers in the world (sim/shipcomp.*: devices, the ShipComputers level system; render/monitor_layer.cpp;
+  ui/computer_screen.cpp with the on-screen keyboard; every bridge has one).
+- The waystation (gen/station_realm.*, REALM_STATION 8; sim/station.cpp stalls in gold coins from data/space/station.json,
+  the med bay; ui/trade_screen.cpp; the shipyard console; sim/station_jobs.cpp + ui/jobs_screen.cpp, data/space/jobs.json).
+  Guests' deals and jobs go to the host as "content" actions (sim/content.cpp), their jobs come back in SELF "jb".
+- Places on the worlds (gen/planet_gen.cpp places(): landers, camps, rigs, the Moon's observatory; tools/port/space_places.py;
+  the Lunar Warden wakes in sim/space_life.cpp, drops the Star Chart, which the jump coil repair now needs).
+- No Skylands in new worlds: layout 3 (world/dims.cpp); portals, /tp, far view guarded with dimInWorld; the story chapter
+  "Beyond the Sky" and six dragons (sim/rpg.cpp); the hollow crystal grows only in layout-3 worlds (gen/decorate.cpp) so
+  older worlds' land stays block for block (test_structures' golden hashes). The worlds you've set foot on: stats "worlds".
+- Keels (sim/ship_keel.cpp, data/space/keels.json): the build zone aboard, keel kits growing a lower deck (Mk 2) and wings
+  (Mk 3) into empty space only; the record keeps "hatch" and "lowerDeck". Playtest ship_keel passes on all five designs.
+- Suit modules (tools/port/space_modules.py, sim/suit_modules.cpp; suitOf counts them; the suit piece's tag "mods"), the
+  suit bench. The boots' fall damping is now applied (sim/controller.cpp).
+- Impossible-size allocations log a backtrace (src/common/common.cpp stands in for the library's __throw_bad_alloc).
+Playtests for all of it: tools/playtests/space_station.json, space_observatory.json, space_jobs.json, ship_keel.json,
+suit_modules.json (run them with `timeout -k 20`; see below).
+Next: jumps to other stars (the jump coil and systems on demand), ship faults in flight and panels for the crew (SPACE_IDEAS_2
+f.5), commissioning ships built in the open, more of the gap report (worlds' biomes, life support and air canisters).
+Known:
+- The Android alpha.42 sync is open (memory: dokuquest-ship-android-too).
+- Two smoke runs hung for hours after SIGTERM, each spinning a core (one after a worker's std::bad_alloc at load, one at
+  shutdown after its test finished). Use `timeout -k 20` on runs. If one hangs again, attach gdb for every thread's
+  backtrace before killing it.
+- dq-test-gameplay's "flint and steel lights a fire" and test_net's "a friend picks up their dog" can fail when 5 suites run
+  at once; each passes alone.
 
 ## Still open (in rough order of value)
 1. **The black carried animal**: still not reproduced (deer, cow, pig, chicken, sheep, duck, rabbit; both looks; flat and
