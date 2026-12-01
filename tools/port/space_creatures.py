@@ -12,6 +12,9 @@ KIN = [
     ('rust_crawler', 'scorpion', 'a rust crawler', [0.82, 0.36, 0.16, 0.55], {'dayNeutral': True, 'variantDefs': []}),
     ('salt_hopper', 'armadillo', 'a salt hopper', [0.96, 0.93, 0.86, 0.5], {'variantDefs': [], 'farm': False, 'carry': 'pet'}),
     ('dust_devil', 'whirlwind', 'a dust devil', [0.82, 0.48, 0.3, 0.5], {}),
+    # out in open space round the ship: drift jellies, gentle (no blast when they die, no fighting back)
+    ('drift_jelly', 'hydrogen_jellyfish', 'a drift jelly', [0.55, 0.75, 1.0, 0.55], {'deathBlast': 0, 'retaliates': False, 'damage': 0, 'hostile': False,
+                                                                                       'paintedNether': False, 'speed': 0.35, 'fly': 0.4, 'glows': 12}),
 ]
 
 def main(d):

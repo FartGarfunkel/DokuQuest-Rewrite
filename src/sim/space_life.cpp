@@ -2,6 +2,7 @@
 // round each player on another world, now and then a few of that world's creatures turn up out of sight (20 to 44 blocks
 // off): on the open surface or down in its caves, some only by day or only by night, at most ten round a player. Ones
 // that end up far from everyone (past 96 blocks) are taken away again. The home world's creatures never come here.
+#include "sim/ship.h"
 #include "sim/level.h"
 #include "sim/creature.h"
 #include "sim/player.h"
@@ -105,7 +106,34 @@ struct SpaceLife : LevelSystem {
       }
     }
   }
-  void tick(Level& lv, double dt) override { update(lv, dt); }
+  // out in open space round the ship, while it's in orbit and someone's aboard: a few drift jellies (gone when it's under way)
+  double jellyT = 0;
+  void jellies(Level& lv, double dt) {
+    if ((jellyT -= dt) > 0) return;
+    jellyT = 4;
+    std::vector<Player*> aboard;
+    for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP && !static_cast<Player*>(e.get())->dead) aboard.push_back(static_cast<Player*>(e.get()));
+    const json& rec = lv.info.data.is_object() && lv.info.data.contains("ship") ? lv.info.data["ship"] : json();
+    const bool underWay = rec.is_object() && rec.contains("travel");
+    int n = 0;
+    for (auto& e : lv.entities()) {
+      if (!e || e->removed || e->realm != REALM_SHIP || e->type != "drift_jelly") continue;
+      bool near = false; for (Player* p : aboard) near |= glm::distance(p->pos, e->pos) < 96;
+      if (!near || underWay) { e->removed = true; continue; }
+      n++;
+    }
+    Mulberry32 rnd(hash32((i32)lv.info.seed, (i32)beat, 7071, (i32)lv.info.day));
+    if (aboard.empty() || underWay || n >= 3 || rnd() < 0.5) return;
+    ivec3 lo, hi; shipZone(lv, lo, hi);
+    const vec3 mid = (vec3(lo) + vec3(hi)) * 0.5f;
+    const float a = (float)(rnd() * TAU), r = 18 + (float)(rnd() * 22);
+    const vec3 at = mid + vec3(std::cos(a) * r, (float)(rnd() * 16 - 8), std::sin(a) * r);
+    World& w = lv.world(REALM_SHIP);
+    if (!w.isLoaded(ifloor(at.x), ifloor(at.y), ifloor(at.z)) || w.getBlock(ifloor(at.x), ifloor(at.y), ifloor(at.z)) != AIR) return;
+    if (at.x > lo.x - 2 && at.x < hi.x + 2 && at.y > lo.y - 2 && at.y < hi.y + 2 && at.z > lo.z - 2 && at.z < hi.z + 2) return;   // (not in the hull's zone)
+    spawnCreature(lv, REALM_SHIP, "drift_jelly", at);
+  }
+  void tick(Level& lv, double dt) override { update(lv, dt); if (!lv.isRemote()) jellies(lv, dt); }
 };
 
 }  // namespace

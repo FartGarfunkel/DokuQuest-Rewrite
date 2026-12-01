@@ -1,0 +1,9 @@
+{"steps": [
+  {"wait": 60, "do": "rule", "key": "shipStart", "value": true},
+  {"wait": 120, "do": "expect", "realm": 4},
+  {"do": "shipState", "level": 7, "fuel": 20, "power": true},
+  {"wait": 30000, "do": "expect", "entity": "drift_jelly", "near": 80, "count": 1},
+  {"do": "travel", "to": "moon"},
+  {"wait": 6000, "do": "expect", "entity": "drift_jelly", "near": 120, "none": true},
+  {"wait": 3, "do": "quit"}
+]}
