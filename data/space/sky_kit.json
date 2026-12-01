@@ -23,7 +23,7 @@
   "airSkies": {
     "home": {"thick": 0.32},
     "rust": {"thick": 0.22,
-      "day":   {"upper": "#b06244", "sky": "#e0a27a", "solar": "#ffe2c4", "horizon": "#f6dcc0", "sun": "#fff0d8", "fog": "#b07a5c", "light": "#ffe8d4"},
+      "day":   {"upper": "#b85a38", "sky": "#e8996a", "solar": "#ffd8b0", "horizon": "#f6d8b8", "sun": "#fff0d8", "fog": "#b07a5c", "light": "#ffe8d4"},
       "dusk":  {"upper": "#2c2e62", "sky": "#7a4e5a", "solar": "#9ab8e8", "horizon": "#e08a5a", "sun": "#ffd0a0", "fog": "#5a3a3a", "light": "#e0a080"},
       "night": {"upper": "#14183a", "sky": "#0a0a14", "solar": "#0a0a14", "horizon": "#1a1420", "sun": "#000000", "fog": "#120c10", "light": "#4a5a9a"}},
     "frost": {"thick": 0.28,

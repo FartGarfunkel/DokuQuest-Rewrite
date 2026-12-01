@@ -1,0 +1,487 @@
+{
+ "_doc": "The Sky Kit (render/sky_bodies.cpp, sim/system_model.h): aboard the scout in orbit over Brimstone (the ringed giant over its moon) and over home, then down on the Moon by day and night, on Rust by day, at dusk and by night, and home by night and by day. Every body is where its orbit has it: only the clock is moved on (skyFind) to a moment the body is up, lit and (the giant) its rings open. Shots go to scratch/sky_*.png.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "shipState",
+   "level": 7,
+   "fuel": 40,
+   "power": true
+  },
+  {
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "do": "shipState",
+   "orbit": "brimstone"
+  },
+  {
+   "do": "cmd",
+   "text": "/time day 21"
+  },
+  {
+   "do": "skyFind",
+   "key": "thane",
+   "litMin": 0.55,
+   "ringMin": 14,
+   "ringMax": 34,
+   "ringLit": true,
+   "litMax": 0.8
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664,
+   "z": -7.5
+  },
+  {
+   "wait": 5,
+   "do": "lookSky",
+   "what": "body",
+   "key": "thane",
+   "dy": -6
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "scratch/sky_orbit_brimstone_cockpit.png"
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664,
+   "z": -4.5
+  },
+  {
+   "wait": 5,
+   "do": "lookSky",
+   "what": "body",
+   "key": "thane",
+   "dy": -16
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "scratch/sky_orbit_brimstone_bridge.png"
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1671,
+   "z": 7.5
+  },
+  {
+   "wait": 5,
+   "do": "lookSky",
+   "what": "body",
+   "key": "thane",
+   "dy": -18
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "scratch/sky_orbit_brimstone_outside.png"
+  },
+  {
+   "do": "skyFind",
+   "key": "thane",
+   "litMin": 0.2,
+   "ringMin": 10,
+   "ringMax": 34
+  },
+  {
+   "wait": 5,
+   "do": "lookSky",
+   "what": "body",
+   "key": "thane",
+   "dy": -18
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "scratch/sky_orbit_brimstone_outside2.png"
+  },
+  {
+   "do": "shipState",
+   "orbit": "home"
+  },
+  {
+   "do": "cmd",
+   "text": "/time day 3"
+  },
+  {
+   "do": "skyFind",
+   "key": "moon",
+   "litMin": 0.4,
+   "sunMin": 0.3
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1671,
+   "z": 7.5
+  },
+  {
+   "wait": 5,
+   "do": "lookSky",
+   "what": "body",
+   "key": "moon",
+   "dy": -10
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "scratch/sky_orbit_home_moon.png"
+  },
+  {
+   "do": "look",
+   "yaw": 30,
+   "pitch": -40
+  },
+  {
+   "wait": 20,
+   "do": "shot",
+   "path": "scratch/sky_orbit_home_below.png"
+  },
+  {
+   "do": "shipState",
+   "orbit": "moon"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "wait": 5,
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 3000,
+   "do": "expect",
+   "realm": 5
+  },
+  {
+   "do": "skyFind",
+   "key": "home",
+   "bodyMin": 0.2,
+   "sunMin": 0.3,
+   "litMin": 0.25
+  },
+  {
+   "wait": 5,
+   "do": "lookSky",
+   "what": "body",
+   "key": "home",
+   "dy": -10
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "scratch/sky_moon_day.png"
+  },
+  {
+   "do": "skyFind",
+   "key": "home",
+   "bodyMin": 0.2,
+   "sunMax": -0.25
+  },
+  {
+   "wait": 5,
+   "do": "lookSky",
+   "what": "body",
+   "key": "home",
+   "dy": -10
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "scratch/sky_moon_night.png"
+  },
+  {
+   "do": "give",
+   "item": "ship_beacon",
+   "clear": true
+  },
+  {
+   "do": "select",
+   "slot": 0
+  },
+  {
+   "do": "look",
+   "yaw": 0,
+   "pitch": 10
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 3000,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "shipState",
+   "orbit": "rust"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "wait": 5,
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 3000,
+   "do": "expect",
+   "realm": 6
+  },
+  {
+   "wait": 900,
+   "do": "anchor"
+  },
+  {
+   "do": "skyFind",
+   "key": "thane",
+   "bodyMin": 0.45,
+   "sunMin": 0.45
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 0,
+   "y": 26,
+   "z": 0
+  },
+  {
+   "wait": 5,
+   "do": "lookSky",
+   "what": "body",
+   "key": "thane",
+   "dy": -16
+  },
+  {
+   "wait": 4,
+   "do": "shot",
+   "path": "scratch/sky_rust_day.png"
+  },
+  {
+   "do": "skyFind",
+   "key": "sun",
+   "sunMin": -0.01,
+   "sunMax": 0.06
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 0,
+   "y": 26,
+   "z": 0
+  },
+  {
+   "wait": 5,
+   "do": "lookSky",
+   "what": "body",
+   "key": "sun",
+   "dy": 12
+  },
+  {
+   "wait": 4,
+   "do": "shot",
+   "path": "scratch/sky_rust_dusk.png"
+  },
+  {
+   "do": "skyFind",
+   "key": "thane",
+   "bodyMin": 0.5,
+   "sunMax": -0.3
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 0,
+   "y": 26,
+   "z": 0
+  },
+  {
+   "wait": 5,
+   "do": "lookSky",
+   "what": "body",
+   "key": "thane",
+   "dy": 4
+  },
+  {
+   "wait": 4,
+   "do": "shot",
+   "path": "scratch/sky_rust_night.png"
+  },
+  {
+   "do": "skyFind",
+   "key": "home",
+   "bodyMin": 0.12,
+   "sunMax": -0.08
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 0,
+   "y": 26,
+   "z": 0
+  },
+  {
+   "wait": 5,
+   "do": "lookSky",
+   "what": "body",
+   "key": "home",
+   "dy": 4
+  },
+  {
+   "wait": 4,
+   "do": "shot",
+   "path": "scratch/sky_rust_night_home.png"
+  },
+  {
+   "do": "give",
+   "item": "ship_beacon",
+   "clear": true
+  },
+  {
+   "do": "select",
+   "slot": 0
+  },
+  {
+   "do": "look",
+   "yaw": 0,
+   "pitch": 10
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 3000,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "shipState",
+   "orbit": "home"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "wait": 5,
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 3000,
+   "do": "expect",
+   "realm": 0
+  },
+  {
+   "wait": 900,
+   "do": "anchor"
+  },
+  {
+   "do": "cmd",
+   "text": "/weather clear"
+  },
+  {
+   "do": "skyFind",
+   "key": "thane",
+   "bodyMin": 0.5,
+   "sunMax": -0.3
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 0,
+   "y": 26,
+   "z": 0
+  },
+  {
+   "wait": 5,
+   "do": "lookSky",
+   "what": "body",
+   "key": "thane",
+   "dy": 4
+  },
+  {
+   "wait": 4,
+   "do": "shot",
+   "path": "scratch/sky_home_night.png"
+  },
+  {
+   "do": "skyFind",
+   "key": "vesper",
+   "bodyMin": 0.3,
+   "sunMin": 0.2
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 0,
+   "y": 26,
+   "z": 0
+  },
+  {
+   "wait": 5,
+   "do": "lookSky",
+   "what": "body",
+   "key": "vesper",
+   "dy": 2
+  },
+  {
+   "wait": 4,
+   "do": "shot",
+   "path": "scratch/sky_home_day.png"
+  },
+  {
+   "wait": 3,
+   "do": "quit"
+  }
+ ]
+}

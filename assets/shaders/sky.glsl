@@ -29,6 +29,15 @@ uniform vec4 uPlanet[6], uPlanetCol[6];
 uniform float uSpace, uSpin;   // in orbit: space all round, the home world below (turning uSpin radians)
 uniform float uGlobeKind, uGlobeDist;   // the world hanging in the sky: 0 home, 1 grey moon, 2 red world, 3 banded giant, 4 volcanic moon; its distance in radii
 uniform vec3 uGlobeDir;
+// the Sky Kit (render/sky.cpp, sim/system_model.h): the star system's space colours in three bands (top over its north,
+// the darkest along its plane, bottom under it), the sun as a hot many-sided disc in a wide glow of its own colour, a land's
+// own air (lower sky, upper sky, the sky round the sun, horizon), the way down from orbit; the world under the ship painted
+// with its own picture (render/sky_bodies.cpp), lit facet by facet
+uniform float uSpaceGrad, uGradK, uSunDisc, uAirSky, uSpaceMix;
+uniform vec3 uPalTop, uPalMid, uPalBottom, uSysUp, uSunCol, uSkyLow, uSolar;
+uniform float uGlobeTexOn, uGlobeSpin;
+uniform sampler2D uGlobeTex;
+uniform vec3 uGlobePole, uGlobeAir, uGlobeLight, uGlobeFlat;
 in vec2 vNdc;
 out vec4 fragColor;
 float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -55,12 +64,35 @@ vec2 billboard(vec3 dir, vec3 d, float size) {
   return floor((q + 0.5) * 16.0);
 }
 
+// space: three bands by the system's north, the middle one pulled tight to its plane
+vec3 spaceBands(vec3 d) {
+  float s = dot(d, uSysUp), m = pow(1.0 - abs(s), 2.5);
+  vec3 g = (s > 0.0 ? mix(uPalTop, uPalMid, m) : mix(uPalBottom, uPalMid, m)) * uGradK;
+  return g * min(1.0, 0.4 / max(max(g.r, max(g.g, g.b)), 1e-3));   // (never brighter than a dark dusk: the stars and bodies read on it)
+}
+// a land's own air: the lower sky rising to the upper, a pale band at the horizon, the glow round the sun and under it at dusk
+vec3 airSky(vec3 d) {
+  float el = d.y;
+  vec3 col = mix(uSkyLow, uZenith, pow(clamp(el, 0.0, 1.0), 0.55));
+  float hz = exp(-max(el, 0.0) * 7.0);
+  col = mix(col, uHorizon, hz * 0.85);
+  float sg = max(dot(d, uSunDir), 0.0);
+  float low = 1.0 - smoothstep(0.0, 0.45, abs(uSunDir.y));
+  float az = max(dot(normalize(d.xz + vec2(1e-5)), normalize(uSunDir.xz + vec2(1e-5))), 0.0);
+  col = mix(col, uSolar, clamp(pow(sg, 8.0) * 0.75 + hz * pow(az, 4.0) * low * 0.7, 0.0, 1.0));
+  if (el < 0.0) col = mix(uHorizon, uHorizon * 0.5, clamp(-el * 3.0, 0.0, 1.0));
+  return col;
+}
+
 void main() {
   vec4 w = uInvViewProj * vec4(vNdc, 1.0, 1.0);
   vec3 d = normalize(w.xyz / w.w);
   float t = pow(clamp(d.y, 0.0, 1.0), 0.45);
   vec3 c = mix(uHorizon, uZenith, t);
   if (d.y < 0.0) c = mix(uHorizon, uHorizon * (1.0 - uVoid * 0.85), clamp(-d.y * 3.0, 0.0, 1.0));
+  if (uAirSky > 0.5) c = airSky(d);
+  if (uSpaceGrad > 0.5) c += spaceBands(d);
+  if (uSpaceMix > 0.0) c = mix(c, spaceBands(d) * (0.75 / max(uGradK, 0.05)), uSpaceMix);
   float sg = max(dot(d, uSunDir), 0.0);
   c += uSunGlow * pow(sg, 6.0) * clamp(1.0 - abs(d.y) * 2.0, 0.0, 1.0);
   if (uDream > 0.0 && uShowSun > 0.5) {   // Horizon's Golden Hour sky: warm round a low sun, a deeper blue overhead by day
@@ -72,7 +104,7 @@ void main() {
   }
   if (uStars > 0.0 && (d.y > 0.0 || uSpace > 0.5)) {
     vec3 q = floor((uRealSky > 0.5 ? mat3(uStarRot) * d : d) * 220.0);   // (turning with the world: the pole stands still)
-    float s = step(0.9975, h(q));
+    float s = step(uSpaceGrad > 0.5 ? 0.9985 : 0.9975, h(q));   // (sparser in space and over airless land: the colour carries it)
     // each star its own colour and brightness (random star colours): mostly white, some blue, yellow, orange, red
     float k = h(q + vec3(17.0, 3.0, 41.0)), b = 0.55 + 0.45 * h(q + vec3(5.0, 29.0, 11.0));
     vec3 sc = k < 0.55 ? vec3(1.0) : k < 0.72 ? vec3(0.72, 0.82, 1.0) : k < 0.86 ? vec3(1.0, 0.95, 0.72) : k < 0.95 ? vec3(1.0, 0.78, 0.55) : vec3(1.0, 0.6, 0.5);
@@ -134,7 +166,18 @@ void main() {
   // the sun (a bright square with a soft rim) and the moon (with its phase), added like light
   if (uShowSun > 0.5) {
     vec3 sunAdd = vec3(0.0);
-    vec2 sp = billboard(d, uSunDir, 14.0);
+    vec2 sp = uSunDisc > 0.0 ? vec2(-1.0) : billboard(d, uSunDir, 14.0);
+    if (uSunDisc > 0.0) {
+      // its real size from here: a hot twelve-sided disc (the game's faceted shapes) in a wide glow of the star's colour
+      float ang = acos(clamp(dot(d, uSunDir), -1.0, 1.0));
+      vec3 rr = vec3(uSunDir.z, 0.0, -uSunDir.x); float rl = length(rr); rr = rl > 1e-4 ? rr / rl : vec3(1.0, 0.0, 0.0);
+      vec3 uu = cross(uSunDir, rr);
+      float seg = 6.2831853 / 12.0, th = atan(dot(d, uu), dot(d, rr)) + 3.14159265;
+      float poly = uSunDisc * cos(seg * 0.5) / cos(mod(th, seg) - seg * 0.5);
+      float core = 1.0 - smoothstep(poly * 0.96, poly, ang);
+      float glow = exp(-ang / max(uSunDisc * 2.5, 0.004)) * 0.55 + exp(-ang * 5.0) * 0.16;
+      sunAdd = (mix(uSunCol, vec3(1.0), 0.55) * 1.3 * core + uSunCol * glow) * uSunFade;
+    }
     if (sp.x >= 0.0) {
       float dd = max(abs(sp.x - 7.5), abs(sp.y - 7.5));
       if (dd < 4.5) sunAdd = vec3(1.0, 0.973, 0.847) * uSunFade;
@@ -182,7 +225,26 @@ void main() {
     vec3 axis = normalize(vec3(0.25, 0.35, -1.0));
     int kind = int(uGlobeKind + 0.5);
     vec3 airCol = kind == 0 ? vec3(0.25, 0.5, 1.0) : kind == 2 ? vec3(0.85, 0.5, 0.35) : kind == 3 ? vec3(0.7, 0.6, 0.45) : vec3(0.0);
-    if (disc > 0.0 && bq > 0.0) {
+    if (uGlobeTexOn > 0.5) airCol = uGlobeAir * 0.8;
+    if (disc > 0.0 && bq > 0.0 && uGlobeTexOn > 0.5) {
+      // the world's own picture (the same one its globe wears in other skies), lit facet by facet: the way to each point
+      // snapped to the middle of its facet (48 rows of 96) for the light, so the ground below reads as cut faces
+      vec3 n = normalize(d * (bq - sqrt(disc)) - C);
+      vec3 P = normalize(uGlobePole);
+      vec3 X = cross(P, abs(P.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)); X = normalize(X);
+      vec3 Z = cross(X, P);
+      vec3 q = vec3(dot(n, X), dot(n, P), dot(n, Z));
+      float la = asin(clamp(q.y, -1.0, 1.0)), lo = atan(q.z, q.x);
+      vec3 alb = uGlobeTexOn > 0.75 ? texture(uGlobeTex, vec2(fract((lo + uGlobeSpin) / 6.2831853), 0.5 - la / 3.14159265)).rgb : uGlobeFlat;
+      float la2 = (floor(la / 3.14159265 * 48.0) + 0.5) / 48.0 * 3.14159265, lo2 = (floor(lo / 6.2831853 * 96.0) + 0.5) / 96.0 * 6.2831853;
+      vec3 qf = vec3(cos(la2) * cos(lo2), sin(la2), cos(la2) * sin(lo2));
+      vec3 nf = qf.x * X + qf.y * P + qf.z * Z;
+      float lit = clamp(dot(nf, uSunDir) * 1.15 + 0.08, 0.0, 1.0);
+      vec3 world = alb * (uGlobeLight * lit + uGlobeLight * 0.06);
+      float rim = pow(1.0 - clamp(dot(n, -d), 0.0, 1.0), 5.0);   // (its air: a thin bright limb, not a haze over the whole face)
+      world += airCol * rim * clamp(dot(n, uSunDir) + 0.25, 0.0, 1.0) * 0.7;
+      c = world;
+    } else if (disc > 0.0 && bq > 0.0) {
       vec3 n = normalize(d * (bq - sqrt(disc)) - C);
       vec3 pS = turnAbout(n, axis, -uSpin);
       float lat = abs(dot(pS, axis));
