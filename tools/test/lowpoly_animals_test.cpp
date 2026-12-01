@@ -479,7 +479,8 @@ static void checkBabyAndLook() {
   for (auto& [type, key] : kinds) if (const RigModel* M = drawRig(key)) voxel = voxel && !lowPolyCreatureFor(*M, 0) && lowPolyCreatureFor(*M, 1);
   CHECK(voxel, "the voxel look keeps the voxel animals; the low-poly look shapes them");
   bool others = true;
-  for (const char* key : {"skeleton", "zombie_pigman", "ghast"}) if (const RigModel* M = rigModel(key)) others = others && !lowPolyCreatureFor(*M, 1) && lowPolyCreatureBudget(*M) == 0;
+  for (const char* key : {"skeleton", "zombie_pigman"}) if (const RigModel* M = rigModel(key)) others = others && !lowPolyCreatureFor(*M, 1) && lowPolyCreatureBudget(*M) == 0;
+  if (const RigModel* M = rigModel("pig")) { RigModel N = *M; N.key = "no_such_creature"; N.packBase.clear(); others = others && !lowPolyCreatureFor(N, 1) && lowPolyCreatureBudget(N) == 0; }   // (every creature is shaped now: one that isn't)
   CHECK(others, "a creature not shaped yet keeps its voxel model in both looks");
 }
 

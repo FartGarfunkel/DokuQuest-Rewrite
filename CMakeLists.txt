@@ -331,6 +331,13 @@ add_executable(test_lowpoly_dragons tools/test/lowpoly_dragons_test.cpp)
 target_link_libraries(test_lowpoly_dragons PRIVATE dqclient)
 add_test(NAME lowpoly_dragons COMMAND test_lowpoly_dragons)
 add_dependencies(test_lowpoly_dragons dq_runtime_data)
+# the monsters in the low-poly look (tools/test/lowpoly_monsters_test.cpp): fuselings, slimes, the ghast, shulker, end
+# crystal, wisps, whirlwinds, the skull, zephyr, wraith, wither and the rest: every look builds within its budget, shaped
+# (no plain boxes), painted from its own pictures, its glowing parts still glowing; what is still voxels; no GL
+add_executable(test_lowpoly_monsters tools/test/lowpoly_monsters_test.cpp)
+target_link_libraries(test_lowpoly_monsters PRIVATE dqclient)
+add_test(NAME lowpoly_monsters COMMAND test_lowpoly_monsters)
+add_dependencies(test_lowpoly_monsters dq_runtime_data)
 # armour, shields and mount armour as items in the low-poly look (tools/test/lowpoly_armour_items_test.cpp): every piece of
 # every material builds within its budget, hollow, painted as worn (dye, trims, mixed); the shield's straps; no GL
 add_executable(test_lowpoly_armour_items tools/test/lowpoly_armour_items_test.cpp)

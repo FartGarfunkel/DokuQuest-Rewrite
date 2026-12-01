@@ -27,6 +27,7 @@ struct Loft {
   float puff = 0;               // the middle of each long face pushed out this far (a crease down it: rounder, woolly)
   bool cap[2] = {true, true};   // close the ends
   bool ownBox = false; vec3 mn{0}, mx{0};   // a box of its own instead of the part's (its pictures stretched onto it)
+  bool keepPicture = false;     // with ownBox: painted where the part's box has its pictures, not stretched (a cube's slab)
   // see-through (the part's first loft sets it for its whole picture): 0 solid (clear texels take the part's colour);
   // 1 cut where its pictures are clear (a cobweb); 2 a membrane: only its edge and its veins (texels well off the
   // picture's own tone) kept, clear between (an insect's wing)
@@ -95,5 +96,6 @@ void farmSpecies(std::vector<Species>& out);   // assets/creature_lowpoly_farm.c
 void quadSpecies(std::vector<Species>& out);   // assets/creature_lowpoly_quads.cpp: every other four-legged animal
 void dragonSpecies(std::vector<Species>& out); // assets/creature_lowpoly_dragons.cpp: the dragons and drakes of every element
 void smallSpecies(std::vector<Species>& out);  // assets/creature_lowpoly_small*.cpp, _sea.cpp, _crawl.cpp: birds, fish, squid, snakes, insects, bats, turtle, frog, spiders, aerwhale
+void monsterSpecies(std::vector<Species>& out); // assets/creature_lowpoly_monsters.cpp, _spirits.cpp, _fuse.cpp, _wither.cpp, _bipeds.cpp: slimes, the ghast, shulker, end crystal, wisps, zephyr, wraiths, fuselings, the wither, golems and the other two-legged ones
 
 } // namespace dq::lpc

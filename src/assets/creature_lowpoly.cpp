@@ -48,6 +48,7 @@ struct PartData {
   Rect rect[6];
   u32 mean = 0;
   int sheer = 0;   // Loft::sheer, as its first loft set it
+  bool glow = false;   // the rig part glows (RigPart glow / unlit): its picture's texels marked so (LOWPOLY_GLOW_TEXEL)
   std::unique_ptr<Part> obj;
 };
 
@@ -121,7 +122,7 @@ static void makeAtlas(PartData& D, const CreaturePics& F, vec3 boxN, float calm 
       if (!c) c = D.mean;
       if (calm > 0) c = mixCol(c, D.mean, calm);   // (Build::calm: a busy picture eased toward the part's mean)
       u8* t = T->px.data() + ((size_t)(r.y + j) * T->w + r.x + i) * 4;
-      t[0] = (u8)(c & 255); t[1] = (u8)((c >> 8) & 255); t[2] = (u8)((c >> 16) & 255); t[3] = clear && D.sheer ? 0 : 255;
+      t[0] = (u8)(c & 255); t[1] = (u8)((c >> 8) & 255); t[2] = (u8)((c >> 16) & 255); t[3] = clear && D.sheer ? 0 : D.glow ? LOWPOLY_GLOW_TEXEL : 255;
     }
     if (D.sheer < 2) continue;
     // a membrane: of what is not clear, only its edge (a texel by a clear one or the face's border) and its veins (texels
@@ -261,8 +262,10 @@ void Part::loft(const Loft& L) {
     }
     return o;
   };
+  // (keepPicture: where the part's own box has its picture, a slab of a cube taking its own band of it)
+  const vec3 pmn = L.ownBox && L.keepPicture ? mn : bmn, pn = L.ownBox && L.keepPicture ? glm::max(mx - mn, vec3(1e-3f)) : n;
   auto uvOf = [&](int f, vec3 p) {
-    const vec3 q = (p - bmn) / n;
+    const vec3 q = glm::clamp((p - pmn) / pn, vec3(0), vec3(1));
     const vec2 st = faceST(f, q);
     const Rect& r = D.rect[f];
     return vec2(r.x + st.x * r.w, r.y + st.y * r.h);
@@ -373,7 +376,10 @@ Build::Build(const RigModel& m, const std::vector<CreaturePics>& pics, const std
     : M(m), I(std::make_unique<Impl>(pics, hidden, out)) {
   I->P.resize(M.parts.size());
   static const CreaturePics none;
-  for (size_t i = 0; i < M.parts.size(); i++) I->P[i].mean = meanColour(M.parts[i], i < pics.size() ? pics[i] : none);
+  for (size_t i = 0; i < M.parts.size(); i++) {
+    I->P[i].mean = meanColour(M.parts[i], i < pics.size() ? pics[i] : none);
+    I->P[i].glow = M.parts[i].glow || M.parts[i].unlit;
+  }
 }
 Build::~Build() = default;
 
@@ -404,6 +410,7 @@ static const std::vector<lpc::Species>& speciesList() {
     lpc::quadSpecies(v);
     lpc::dragonSpecies(v);
     lpc::smallSpecies(v);
+    lpc::monsterSpecies(v);
     return v;
   }();
   return S;

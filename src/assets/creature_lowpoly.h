@@ -19,7 +19,10 @@
 
 namespace dq {
 
-using CreaturePics = std::array<std::vector<u32>, 6>;   // a part's face pictures (+x -x top bottom back front), 32 x 32 voxel colours, 0 clear; empty: none
+using CreaturePics = std::array<std::vector<u32>, 6>;
+// a texel of a glowing part's picture (its rig part glows, as the voxel model's voxels do): this alpha, under 255 but
+// solid, and assets/shaders/creature.glsl draws it unlit (full bright); every other texel is 255 (or 0: a hole)
+constexpr u8 LOWPOLY_GLOW_TEXEL = 200;   // a part's face pictures (+x -x top bottom back front), 32 x 32 voxel colours, 0 clear; empty: none
 
 struct LowPolyCreature {
   std::vector<LowPolyMesh> part;   // RigModel::parts order; part space = model pixels from the part's pivot (the rig's min/max x 16)
