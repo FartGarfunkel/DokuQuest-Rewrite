@@ -49,8 +49,8 @@ them closely and make our own code, models, pictures and sounds to match: the ga
   information like [the open-space reference's] ship computers"): every console shows the ship's real, live state; the
   helm's screens first (with the interior work), then a ship computer with an app per system (stage 6).
 - **The inventory reworked** (the owner, 2026-12-01): inspired by the side-on space sandbox: a stats panel (from gear, with
-  the gear-only progression), pet stats, active tech slots; the owner is weighing replacing the held book with a held,
-  semi-transparent tablet in the same layout. Done together with the progression change, after the creator merges.
+  the gear-only progression), pet stats, active tech slots; the owner chose a held glass tablet (a PDA, both hands, see-through)
+  over the book, in the same layout: docs/superpowers/specs/2026-12-01-tablet-inventory-design.md. Done together with the progression change, after the creator merges.
 - **Save notes, plan and handoff as we go** so a usage limit never loses progress.
 
 ## The order (agreed 2026-12-01; each stage gets a short design, then a plan, then the build)
