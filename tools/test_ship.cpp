@@ -2,7 +2,8 @@
 // (the pad, the breaker, the status board, the lamps and emergency lights, a burnt-out panel for every repair), the cabin
 // reachable on foot from where you come aboard (every panel, the breaker and the pad within reach of a cell you can stand
 // in), the hull airtight (the air inside never finds open space), and the world's choice of design steady for its seed and
-// spread over all of them. No GL, no world: the designs as built.
+// spread over all of them. The way aboard: an airlock, or a big doorway with an air curtain across it (walked through, the
+// air kept in). No GL, no world: the designs as built.
 #include "gen/ship_realm.h"
 #include "gen/canopy_bay.h"
 #include "core/init.h"
@@ -99,7 +100,8 @@ int main(int argc, char** argv) {
       const BlockId b = id(x, y, z);
       if (b == 0) return false;
       if (isDoor(x, y, z)) { const int lower = (meta(x, y, z) & 16) ? y - 1 : y; return !opened.count({x, lower, z}) && !(meta(x, lower, z) & 4); }
-      return R.tSolid[b] || R.block(b).key.find("glass_pane") != std::string::npos;   // (a pane: sealed in its frame)
+      if (opened.count({x, y, z})) return false;   // (a doorway's curtain taken away)
+      return R.tSolid[b] || R.block(b).key.find("glass_pane") != std::string::npos || R.block(b).has("sealsAir");   // (a pane: sealed in its frame; an air curtain)
     };
     auto airFrom = [&](int sx2, int sy2, int sz2, int& cells) {   // true: sealed
       std::set<std::tuple<int, int, int>> air; std::deque<std::tuple<int, int, int>> aq; aq.push_back({sx2, sy2, sz2}); air.insert({sx2, sy2, sz2});
@@ -116,7 +118,21 @@ int main(int argc, char** argv) {
     };
     int cells = 0;
     check(airFrom(sx, D + 1, sz, cells), k + ": the hull airtight, the airlocks shut (" + std::to_string(cells) + " cells of air)");
-    check(!L.airlocks.empty(), k + ": an airlock");
+    check(!L.airlocks.empty() || !L.doorways.empty(), k + ": an airlock, or a doorway with an air curtain");
+    if (!L.doorways.empty()) {   // a big doorway: curtains you walk through, the air kept in; taken away, the air goes
+      bool curtains = true; std::set<int> across, up;
+      for (const ivec3& c : L.doorways) {
+        curtains &= R.block(id(c.x, c.y, c.z)).has("sealsAir") && passable(c.x, c.y, c.z);
+        across.insert(c.x * 1000 + c.z); up.insert(c.y);
+      }
+      check(curtains, k + ": its doorway an air curtain you walk through");
+      check(across.size() >= 3 && up.size() >= 3, k + ": the doorway big (" + std::to_string(across.size()) + " across, " + std::to_string(up.size()) + " high)");
+      for (const ivec3& c : L.doorways) opened.insert({c.x, c.y, c.z});
+      check(!airFrom(sx, D + 1, sz, cells), k + ": the curtains down, the cabin's air is out");
+      opened.clear();
+      bool walk = false; for (const ivec3& c : L.doorways) walk |= reach.count({c.x, c.z}) > 0 && c.y == D;
+      check(walk, k + ": the doorway walked into from where you come aboard");
+    }
     for (const ivec3& a : L.airlocks) {
       const int dir = isDoor(a.x - 2, a.y, a.z) ? -1 : 1;
       const bool doors = isDoor(a.x, a.y, a.z) && isDoor(a.x, a.y + 1, a.z) && (meta(a.x, a.y + 1, a.z) & 16) && isDoor(a.x + 2 * dir, a.y, a.z) && id(a.x + dir, a.y, a.z) == 0 && id(a.x + dir, a.y + 1, a.z) == 0;

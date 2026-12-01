@@ -249,7 +249,7 @@ private:
       if (k == "wall") kinds[i] = b.str("skinFamily") == "wood" ? SKIN_WALL_WOOD : SKIN_WALL; else if (k == "floor") kinds[i] = SKIN_FLOOR; else if (k == "window") kinds[i] = SKIN_WINDOW;
       else if (k == "canopy" || b.has("skinSolid")) kinds[i] = SKIN_OTHER;   // (a canopy bay's glass cell, a burnt panel: solid, closes its room, dressed by its model)
       else if (k == "lamp" || b.has("skinLamp")) kinds[i] = R.tLight[id] > 0 ? SKIN_LAMP_ON : SKIN_LAMP_OFF;   // (set into a frame: a trough segment)
-      else if (i != AIR && (bhas(id, BF::Door) || R.tShape[id] == ShapeKind::Door || R.tShape[id] == ShapeKind::Trapdoor)) kinds[i] = SKIN_DOOR;
+      else if (i != AIR && (bhas(id, BF::Door) || R.tShape[id] == ShapeKind::Door || R.tShape[id] == ShapeKind::Trapdoor || b.has("sealsAir"))) kinds[i] = SKIN_DOOR;   // (an air curtain too)
       else if (i == AIR || !b.solid || b.has("lowpoly") || (b.render != Render::Cube && b.render != Render::Cutout) || R.tShape[id]) kinds[i] = SKIN_AIR;
       if (!k.empty()) anySkin = true;
     }
