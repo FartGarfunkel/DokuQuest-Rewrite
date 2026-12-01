@@ -1,5 +1,5 @@
 // assets/creature_lowpoly_fuse.cpp — the fuselings in the low-poly look (see creature_lowpoly_monsters.h): every look of
-// every biome's fuseling (the pod rig: the moss-and-vine creeper build of the plain one, the bark pod with its glowing
+// every biome's fuseling (the pod rig: the moss-and-vine build of the plain one, the bark pod with its glowing
 // cracks, the snow, sand, mud, magma, stone, bamboo, mushroom and swamp ones, their elders and the rest). Each: a rounded
 // trunk of a body, a head with its face on a flat front (the glowing slits, the face's own stones of another block a
 // tile each sunk into it), stubby root legs that grow up into the body and flare at the foot, and whatever it wears
