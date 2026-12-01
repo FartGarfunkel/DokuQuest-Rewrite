@@ -1,0 +1,198 @@
+// gen/planet_gen.cpp — the land of the home system's other worlds (gen/space_bodies.h), from the card's "land" section:
+//   a height from noise (base, amp, scale; "detail": a finer layer of [amp, scale]); craters (bowls with raised rims, a
+//   few to a cell of the land); canyons (ridged noise cut down); polar caps (ice and snow past a distance north or south);
+//   a lava (or other) sea filling the low ground up to its level;
+//   the surface layers ("surface": [block, depth]...), then the rock by depth under the surface ("rock"), bedrock at the
+//   floor; "patches": a block taking the top layer where a slow noise is past min (or under max); ice on the floor of
+//   craters ("craterIce", the deepest share of the bowl);
+//   caves (3D noise over a threshold, from y "from" up to "under" blocks below the surface; lava in them under "lava");
+//   ores in veins ("per": veins a chunk, "size": blocks a vein, "from"/"to": band-local y, in rock only; "craterFloor":
+//   on the floors of craters instead).
+// Every world the same for the same seed. No trees, no water (but a sea of what the card says).
+#include "gen/space_bodies.h"
+#include "gen/dimgens.h"
+#include "core/registry.h"
+#include "world/dims.h"
+#include <cmath>
+
+namespace dq {
+
+// ---- the cards ----
+const std::vector<BodyCard>& bodyCards() {
+  static const std::vector<BodyCard> V = [] {
+    std::vector<BodyCard> v;
+    auto j = readJson(dataDir() / "space" / "bodies.json");
+    if (!j || !j->contains("bodies")) return v;
+    for (auto& [k, b] : (*j)["bodies"].items()) {
+      BodyCard c; c.key = k;
+      c.name = b.value("name", k); c.shortName = b.value("short", c.name); c.kind = b.value("kind", ""); c.notes = b.value("notes", "");
+      c.realm = b.value("realm", -1); c.tier = b.value("tier", 0); c.gravity = b.value("gravity", 1.f); c.air = b.value("air", "breathable");
+      if (b.contains("temp")) { const json& t = b["temp"]; c.tempDay = t.value("day", 15.f); c.tempNight = t.value("night", 5.f); c.tempDeep = t.value("deep", 10.f); c.tempCaps = t.value("caps", c.tempNight - 20); c.tempLava = t.value("lava", 200.f); }
+      c.rad = b.value("rad", 0); c.dayDays = b.value("dayDays", 1.f);
+      auto v3 = [](const json& a, vec3 d) { return a.is_array() && a.size() >= 3 ? vec3(a[0].get<float>(), a[1].get<float>(), a[2].get<float>()) : d; };
+      if (b.contains("sky")) { const json& s = b["sky"]; c.skyKind = s.value("kind", "space"); c.globe = s.value("globe", ""); c.globeSize = s.value("globeSize", 12.f);
+        c.haze = v3(s.value("haze", json()), vec3(0)); c.night = v3(s.value("night", json()), vec3(0)); c.dust = v3(s.value("dust", json()), vec3(0.5f)); }
+      if (b.contains("trip")) { c.tripSeconds = b["trip"].value("seconds", 30.f); c.tripOut = b["trip"].value("out", 5); c.tripBack = b["trip"].value("back", 5); }
+      c.land = b.value("land", json::object());
+      v.push_back(std::move(c));
+    }
+    std::sort(v.begin(), v.end(), [](const BodyCard& a, const BodyCard& b) { return a.realm < b.realm; });
+    return v;
+  }();
+  return V;
+}
+const BodyCard* bodyCard(const std::string& key) { for (auto& c : bodyCards()) if (c.key == key) return &c; return nullptr; }
+const BodyCard* bodyOfRealm(int realm) { for (auto& c : bodyCards()) if (c.realm == realm) return &c; return nullptr; }
+
+namespace {
+
+struct Layer { BlockId id; int depth; };
+struct Patch { BlockId id; double scale, min, max; };
+struct Ore { BlockId id; int from, to; double per; int size; bool craterFloor; };
+
+class PlanetGen : public DimGenerator {
+public:
+  PlanetGen(const BodyCard& card, i32 seed) : C(card), seed(seed), n1((u32)seed * 2654435761u + 11), n2((u32)seed * 40503u + 977), n3((u32)seed * 97u + 31337) {
+    const Registry& R = reg();
+    auto B = [&](const std::string& k) { const BlockId b = R.blockId(k); return b ? b : R.blockId("stone"); };
+    const json& L = C.land;
+    base = L.value("base", 150.0); amp = L.value("amp", 10.0); scale = L.value("scale", 250.0);
+    if (L.contains("detail") && L["detail"].is_array() && L["detail"].size() == 2) { dAmp = L["detail"][0].get<double>(); dScale = L["detail"][1].get<double>(); }
+    if (L.contains("craters")) { const json& c = L["craters"]; crater = true; cCell = c.value("cell", 112); cCount = c.value("count", 2); cRMin = c.value("rMin", 6.0); cRMax = c.value("rMax", 30.0); cDepth = c.value("depth", 0.45); cRim = c.value("rim", 0.2); }
+    if (L.contains("canyons")) { const json& c = L["canyons"]; canyon = true; kScale = c.value("scale", 500.0); kWidth = c.value("width", 0.07); kDepth = c.value("depth", 40.0); }
+    if (L.contains("caps")) { const json& c = L["caps"]; caps = true; capFrom = c.value("from", 2048); capTop = B(c.value("top", "snow_block")); capUnder = B(c.value("under", "packed_ice")); capDepth = c.value("depth", 10); capCrude = c.value("crude", 0.05); crude = B("frozen_crude"); }
+    if (L.contains("fluid")) { fluid = B(L["fluid"].value("block", "lava")); fluidLevel = L["fluid"].value("level", -1); }
+    for (const json& s : L.value("surface", json::array())) if (s.is_array() && s.size() == 2) surface.push_back({B(s[0].get<std::string>()), s[1].get<int>()});
+    for (const json& s : L.value("rock", json::array())) if (s.is_array() && s.size() == 2) rock.push_back({B(s[0].get<std::string>()), s[1].get<int>()});
+    if (rock.empty()) rock.push_back({B("stone"), 999});
+    for (const json& p : L.value("patches", json::array())) patches.push_back({B(p.value("block", "stone")), p.value("scale", 200.0), p.value("min", 9.0), p.value("max", -9.0)});
+    if (L.contains("craterIce")) { iceBlock = B(L["craterIce"].value("block", "packed_ice")); iceDepth = L["craterIce"].value("depth", 0.7); }
+    if (L.contains("caves")) { const json& c = L["caves"]; caves = true; vScale = c.value("scale", 32.0); vThr = c.value("threshold", 0.65); vFrom = c.value("from", 6); vUnder = c.value("under", 10); vLava = c.value("lava", -1); }
+    for (const json& o : L.value("ores", json::array())) ores.push_back({B(o.value("block", "iron_ore")), o.value("from", 0), o.value("to", 255), o.value("per", 1.0), o.value("size", 4), o.value("craterFloor", false)});
+    bedrock = B("bedrock"); lava = B("lava");
+    rockIds.clear(); for (auto& l : rock) rockIds.push_back(l.id);
+  }
+
+  // the land's height here, and how far into a crater's bowl (0 rim .. 1 the middle; -1 not in one)
+  double height(int x, int z, double* inCrater = nullptr) const {
+    double h = base + amp * n1.fbm2(x / scale, z / scale, 4);
+    if (dAmp > 0) h += dAmp * n2.noise2(x / dScale, z / dScale);
+    if (canyon) {
+      const double r = std::fabs(n3.fbm2(x / kScale + 31.7, z / kScale - 12.2, 3));
+      if (r < kWidth) { const double t = 1 - r / kWidth; h -= kDepth * t * t * (3 - 2 * t); }   // (a smooth-walled cut, deepest down its middle)
+    }
+    double into = -1;
+    if (crater) {
+      const int gx = (int)std::floor((double)x / cCell), gz = (int)std::floor((double)z / cCell);
+      for (int cz = gz - 1; cz <= gz + 1; cz++) for (int cx = gx - 1; cx <= gx + 1; cx++) for (int k = 0; k < cCount; k++) {
+        const u32 hsh = hash32(seed, cx, cz, 7919 + k);
+        if ((hsh & 255) < 70) continue;   // (not every cell has its craters)
+        const double ox = cx * cCell + ((hsh >> 8) & 1023) / 1023.0 * cCell, oz = cz * cCell + ((hsh >> 18) & 1023) / 1023.0 * cCell;
+        const double r = cRMin + (hashFloat(seed, cx, cz, 41 + k)) * (cRMax - cRMin);
+        const double d = std::hypot(x + 0.5 - ox, z + 0.5 - oz) / r;
+        if (d < 1) { h -= cDepth * r * (1 - d * d); into = std::max(into, 1 - d); }
+        else if (d < 1.5) h += cRim * r * (1 - (d - 1) / 0.5) * (1 - (d - 1) / 0.5);
+      }
+    }
+    if (inCrater) *inCrater = into;
+    return std::clamp(h, 12.0, 240.0);
+  }
+  bool capAt(int z) const { return caps && std::abs(z) >= capFrom; }
+
+  void generate(Chunk& c) override {
+    const int bx = c.cx * 16, bz = c.cz * 16;
+    int H[16][16]; double into[16][16];
+    for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) H[lz][lx] = (int)std::floor(height(bx + lx, bz + lz, &into[lz][lx]));
+    for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) {
+      const int x = bx + lx, z = bz + lz, h = H[lz][lx];
+      const bool cap = capAt(z);
+      // the top layer's block where a patch lies
+      BlockId patch = 0;
+      for (const Patch& p : patches) { const double v = n2.noise2(x / p.scale + 77.3, z / p.scale - 41.9); if (v >= p.min || v <= p.max) { patch = p.id; break; } }
+      for (int y = 0; y <= h; y++) {
+        const int depth = h - y;
+        BlockId b;
+        if (y <= 1 || (y == 2 && hash32(seed, x, z, 3) % 2)) b = bedrock;
+        else if (cap && depth < capDepth) b = depth == 0 ? capTop : capUnder;
+        else {
+          int d = depth; b = 0;
+          for (const Layer& l : surface) { if (d < l.depth) { b = l.id; break; } d -= l.depth; }
+          if (b && depth < (surface.empty() ? 0 : surface[0].depth) && patch) b = patch;
+          if (!b) { for (const Layer& l : rock) { if (d < l.depth) { b = l.id; break; } d -= l.depth; } if (!b) b = rock.back().id; }
+          if (iceBlock && into[lz][lx] > iceDepth && depth < 2) b = iceBlock;   // (the dark floor of a crater: old ice)
+        }
+        c.set(lx, y, lz, b);
+      }
+      if (cap && capCrude > 0) for (int y = h - capDepth + 1; y < h - 1; y++) if (hashFloat(seed, x, y, z) < capCrude) c.set(lx, y, lz, crude);
+      if (fluid && h < fluidLevel) for (int y = h + 1; y <= fluidLevel; y++) c.set(lx, y, lz, fluid);
+      // caves
+      if (caves) for (int y = vFrom; y < h - vUnder; y++) {
+        const double v = n3.noise3(x / vScale, y / (vScale * 0.7), z / vScale) * 0.5 + 0.5;
+        if (v > vThr) c.set(lx, y, lz, y < vLava ? lava : AIR);
+      }
+    }
+    // ores, in veins (deterministic per chunk)
+    Mulberry32 rnd((u32)hash32(seed, c.cx, c.cz, 5501));
+    for (size_t oi = 0; oi < ores.size(); oi++) {
+      const Ore& o = ores[oi];
+      int n = (int)o.per; if (rnd() < o.per - n) n++;
+      for (int k = 0; k < n; k++) {
+        int lx = (int)(rnd() * 16), lz = (int)(rnd() * 16);
+        int y;
+        if (o.craterFloor) { if (into[lz][lx] < 0.5) continue; y = H[lz][lx]; }
+        else y = o.from + (int)(rnd() * std::max(1, o.to - o.from));
+        for (int b = 0; b < o.size; b++) {
+          if (lx >= 0 && lx < 16 && lz >= 0 && lz < 16 && y > 2 && y < 255) {
+            const BlockId at = c.get(lx, y, lz);
+            bool host = o.craterFloor ? at != AIR : false;
+            for (BlockId r : rockIds) host |= at == r;
+            if (host) c.set(lx, y, lz, o.id);
+          }
+          const int dir = (int)(rnd() * 6);
+          if (dir == 0) lx++; else if (dir == 1) lx--; else if (dir == 2) lz++; else if (dir == 3) lz--; else if (dir == 4) y++; else y--;
+        }
+      }
+    }
+  }
+  void sample(int wx, int wz, ColumnSample& s) const override {
+    s = ColumnSample();
+    double into = -1;
+    s.height = (i16)std::floor(height(wx, wz, &into));
+    const bool cap = capAt(wz);
+    BlockId top = surface.empty() ? rock[0].id : surface[0].id;
+    for (const Patch& p : patches) { const double v = n2.noise2(wx / p.scale + 77.3, wz / p.scale - 41.9); if (v >= p.min || v <= p.max) { top = p.id; break; } }
+    if (iceBlock && into > iceDepth) top = iceBlock;
+    if (cap) top = capTop;
+    s.top = top; s.under = cap ? capUnder : rock[0].id;
+    if (fluid && s.height < fluidLevel) { s.water = (i16)fluidLevel; s.fluid = fluid; }
+  }
+  int spawnHeight(int wx, int wz) const override { return std::max((int)std::floor(height(wx, wz)), fluid ? fluidLevel : 0) + 1; }
+
+private:
+  const BodyCard& C;
+  i32 seed;
+  SimplexNoise n1, n2, n3;
+  double base = 150, amp = 10, scale = 250, dAmp = 0, dScale = 40;
+  bool crater = false; int cCell = 112, cCount = 2; double cRMin = 6, cRMax = 30, cDepth = 0.45, cRim = 0.2;
+  bool canyon = false; double kScale = 500, kWidth = 0.07, kDepth = 40;
+  bool caps = false; int capFrom = 2048, capDepth = 10; BlockId capTop = 0, capUnder = 0, crude = 0; double capCrude = 0;
+  BlockId fluid = 0; int fluidLevel = -1;
+  std::vector<Layer> surface, rock; std::vector<BlockId> rockIds;
+  std::vector<Patch> patches;
+  BlockId iceBlock = 0; double iceDepth = 0.7;
+  bool caves = false; double vScale = 32, vThr = 0.65; int vFrom = 6, vUnder = 10, vLava = -1;
+  std::vector<Ore> ores;
+  BlockId bedrock = 0, lava = 0;
+};
+
+}  // namespace
+
+void registerPlanetWorldGen() {
+  WorldGen::registerType("planet", [](int d, const WorldGenOptions& o) -> std::unique_ptr<DimGenerator> {
+    const BodyCard* card = o.extra.is_object() ? bodyCard(o.extra.value("body", std::string())) : nullptr;
+    if (d == DIM_OVERWORLD && card) return std::make_unique<PlanetGen>(*card, o.seed);
+    return std::make_unique<VoidGen>();
+  });
+}
+
+} // namespace dq

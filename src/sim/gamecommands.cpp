@@ -1,5 +1,6 @@
 // sim/gamecommands.cpp — port of game/commands.js (the game's chat commands and world editing) and /weather
 // (game/weather.js), registered into the chat command registry (sim/commands.h).
+#include "gen/space_bodies.h"
 #include "sim/physics.h"
 #include "sim/gamecommands.h"
 #include "sim/rotate.h"
@@ -284,6 +285,16 @@ static void registerBuiltinCommands() {
     if (!a.empty() && a[0] == "spawn") { placeAtSpawn(c.lv, p, false); return "To spawn"; }
     // the Drift (sim/drift.cpp): in as its portal takes you; from there any dimension's name brings you back
     if (!a.empty() && toLower(a[0]) == "drift") return p.realm == REALM_DRIFT ? "You're in the Drift already (/tp overworld to go back)" : driftTravel(c.lv, p);
+    // /tp to another world of the home system (data/space/bodies.json: moon, rust, brimstone): onto its ground at x, z
+    if (!a.empty()) if (const BodyCard* body = bodyCard(toLower(a[0]))) {
+      const int x = a.size() >= 3 ? coord(p, a, 1, 0) : 0, z = a.size() >= 3 ? coord(p, a, 2, 2) : 0;
+      World& bw = c.lv.world(body->realm);
+      const DimGenerator* g = bw.gen ? bw.gen->forDim(DIM_OVERWORLD) : nullptr;
+      const int y = dimBase(DIM_OVERWORLD) + (g ? g->spawnHeight(x, z) : 160) + 1;
+      for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) bw.requestChunk(DIM_OVERWORLD, (x >> 4) + dx, (z >> 4) + dz, 1000);
+      p.realm = body->realm; p.pos = vec3(x + 0.5f, (float)y, z + 0.5f); p.prevPos = p.pos; p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0;
+      return "To " + body->name;
+    }
     // /tp to a dimension (here a band of the stacked world): onto its ground above x, z
     if (!a.empty()) {
       const std::string d = toLower(a[0]);

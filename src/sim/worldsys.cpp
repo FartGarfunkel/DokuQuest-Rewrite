@@ -687,7 +687,15 @@ static bool oreLike(const std::string& k, const std::string& out) {
   static const std::regex a("_ore$|_ore_piece$|^crushed_|^raw_|_blend$|_dust$|^ancient_debris$"), b("_ingot$|_shard$|_nugget$");
   return std::regex_search(k, a) || std::regex_search(out, b);
 }
+// the refinery (space: tools/port/space_planets.py): raw fuels into fuel cells, so many a piece; nothing else
+static const json& refiningTable() { static const json T = [] { auto rj = readJson(dataDir() / "recipes.json"); return rj && rj->contains("refining") ? (*rj)["refining"] : json::object(); }(); return T; }
+int smeltCount(const std::string& in, const std::string& kind) {
+  if (kind != "refinery") return 1;
+  const json& T = refiningTable();
+  return T.contains(in) && T[in].is_array() && T[in].size() >= 2 ? std::max(1, T[in][1].get<int>()) : 1;
+}
 std::string smeltResult(const std::string& in, const std::string& kind) {
+  if (kind == "refinery") { const json& T = refiningTable(); return T.contains(in) && T[in].is_array() && !T[in].empty() ? T[in][0].get<std::string>() : std::string(); }
   if (recipeGate().immersive) {   // sim/immersive.h: metal comes from vessels, the forge and the bloomery, not the furnace
     if (in == "steel_blend") return kind == "blast" ? "pig_iron" : "";   // pig iron, and only from the blast furnace
     if (!metalOfOreBlock(in).empty() || unitsOf(in) > 0) return "";
@@ -717,7 +725,8 @@ bool tickFurnace(json& e, double dt, const std::string& kind) {
   ItemStack in = ItemStack::fromJson(items[0]), fuel = ItemStack::fromJson(items[1]), out = ItemStack::fromJson(items[2]);
   dt *= furnaceSpeed(kind);
   const std::string result = in.empty() ? "" : smeltResult(in.id, kind);
-  const bool can = !result.empty() && (out.empty() || (out.id == result && out.n < maxStackOf(result)));
+  const int makes = result.empty() ? 1 : smeltCount(in.id, kind);
+  const bool can = !result.empty() && (out.empty() || (out.id == result && out.n + makes <= maxStackOf(result)));
   bool changed = false;
   double burn = e.value("burn", 0.0), cook = e.value("cook", 0.0);
   if (burn <= 0 && can && !fuel.empty() && fuelValue(fuel.id) > 0) {
@@ -736,7 +745,7 @@ bool tickFurnace(json& e, double dt, const std::string& kind) {
       if (cook >= SMELT_TIME) {
         cook = 0;
         in.n--; items[0] = in.n <= 0 ? json() : in.toJson();
-        if (out.empty()) items[2] = ItemStack(result, 1).toJson(); else { out.n++; items[2] = out.toJson(); }
+        if (out.empty()) items[2] = ItemStack(result, makes).toJson(); else { out.n += makes; items[2] = out.toJson(); }
         changed = true;
       }
     } else cook = 0;

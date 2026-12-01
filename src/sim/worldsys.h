@@ -39,6 +39,7 @@ void tickFurnaces(Level& lv, double dt);
 bool tickFurnace(json& e, double dt, const std::string& kind);   // true when something visible changed
 float fuelValue(const std::string& itemKey);
 std::string smeltResult(const std::string& input, const std::string& kind);   // "" if it doesn't smelt there
+int smeltCount(const std::string& input, const std::string& kind);           // how many it makes (the refinery's fuel cells: more than one)
 void crowdPush(Level& lv, float dt);
 int fluidPending(World& w);   // queued fluid updates (tests/debug)
 // two neighbouring water sources only fill a third at or below the sea (hillsides stay dry)

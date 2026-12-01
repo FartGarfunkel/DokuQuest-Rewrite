@@ -1,0 +1,400 @@
+{
+ "_doc": "The home system's other worlds (space, stage 4; docs/research/PLANETS_FUEL_TRAVEL_NOTES.md 7). Each is a realm of its own (realm id), its land made by gen/planet_gen.cpp from the card's land section (band-local y, 0..255), its place read by the game: gravity (1 = home), air (breathable, thin, none, poison), warmth in degrees C (day, night, deep = 12+ blocks down), radiation (0-5, on the surface), the sky's look, its day in home days. trip: the ship's cruise from home orbit (seconds) and fuel cells each way.",
+ "bodies": {
+  "moon": {
+   "name": "the Moon",
+   "short": "Moon",
+   "realm": 5,
+   "tier": 1,
+   "kind": "airless rock",
+   "gravity": 0.25,
+   "air": "none",
+   "temp": {
+    "day": 70,
+    "night": -60,
+    "deep": -20
+   },
+   "rad": 0,
+   "dayDays": 8.3,
+   "sky": {
+    "kind": "space",
+    "globe": "home",
+    "globeSize": 12,
+    "dust": [
+     0.55,
+     0.55,
+     0.55
+    ]
+   },
+   "trip": {
+    "seconds": 20,
+    "out": 5,
+    "back": 4
+   },
+   "notes": "Moonsilver deep down; frost fuel in the deep and in the dark of crater floors.",
+   "land": {
+    "base": 150,
+    "amp": 9,
+    "scale": 260,
+    "detail": [
+     3,
+     36
+    ],
+    "craters": {
+     "cell": 112,
+     "count": 2,
+     "rMin": 6,
+     "rMax": 32,
+     "depth": 0.45,
+     "rim": 0.2
+    },
+    "surface": [
+     [
+      "regolith",
+      3
+     ]
+    ],
+    "rock": [
+     [
+      "tuff",
+      28
+     ],
+     [
+      "basalt",
+      60
+     ],
+     [
+      "dacite",
+      999
+     ]
+    ],
+    "patches": [
+     {
+      "block": "smooth_basalt",
+      "scale": 420,
+      "min": 0.42
+     },
+     {
+      "block": "calcite",
+      "scale": 360,
+      "max": -0.6
+     }
+    ],
+    "craterIce": {
+     "block": "packed_ice",
+     "depth": 0.7
+    },
+    "caves": {
+     "scale": 34,
+     "threshold": 0.66,
+     "from": 6,
+     "under": 10
+    },
+    "ores": [
+     {
+      "block": "iron_ore",
+      "from": 100,
+      "to": 152,
+      "per": 7,
+      "size": 6
+     },
+     {
+      "block": "mithril_ore",
+      "from": 96,
+      "to": 140,
+      "per": 0.4,
+      "size": 3
+     },
+     {
+      "block": "moonsilver_ore",
+      "from": 8,
+      "to": 110,
+      "per": 4,
+      "size": 5
+     },
+     {
+      "block": "frost_fuel",
+      "from": 5,
+      "to": 40,
+      "per": 3,
+      "size": 6
+     },
+     {
+      "block": "frost_fuel",
+      "craterFloor": true,
+      "per": 1,
+      "size": 2
+     }
+    ]
+   }
+  },
+  "rust": {
+   "name": "Rust",
+   "short": "Rust",
+   "realm": 6,
+   "tier": 2,
+   "kind": "cold red dust world",
+   "gravity": 0.5,
+   "air": "thin",
+   "temp": {
+    "day": 20,
+    "night": -70,
+    "deep": -30,
+    "caps": -90
+   },
+   "rad": 1,
+   "dayDays": 1.05,
+   "sky": {
+    "kind": "thin",
+    "haze": [
+     0.78,
+     0.52,
+     0.38
+    ],
+    "night": [
+     0.06,
+     0.03,
+     0.03
+    ]
+   },
+   "trip": {
+    "seconds": 40,
+    "out": 6,
+    "back": 5
+   },
+   "notes": "Heliotite in the crust (alloy it into sunbrass); frozen crude in the polar ice.",
+   "land": {
+    "base": 150,
+    "amp": 22,
+    "scale": 420,
+    "detail": [
+     4,
+     48
+    ],
+    "canyons": {
+     "scale": 520,
+     "width": 0.07,
+     "depth": 46
+    },
+    "caps": {
+     "from": 2048,
+     "top": "snow_block",
+     "under": "packed_ice",
+     "depth": 12,
+     "crude": 0.06
+    },
+    "surface": [
+     [
+      "red_sand",
+      3
+     ],
+     [
+      "red_sandstone",
+      4
+     ]
+    ],
+    "rock": [
+     [
+      "terracotta",
+      14
+     ],
+     [
+      "granite",
+      30
+     ],
+     [
+      "andesite",
+      40
+     ],
+     [
+      "rhyolite",
+      999
+     ]
+    ],
+    "patches": [
+     {
+      "block": "gravel",
+      "scale": 160,
+      "min": 0.62
+     },
+     {
+      "block": "calcite",
+      "scale": 600,
+      "max": -0.7
+     }
+    ],
+    "caves": {
+     "scale": 36,
+     "threshold": 0.68,
+     "from": 8,
+     "under": 12
+    },
+    "ores": [
+     {
+      "block": "copper_ore",
+      "from": 90,
+      "to": 170,
+      "per": 9,
+      "size": 7
+     },
+     {
+      "block": "iron_ore",
+      "from": 60,
+      "to": 150,
+      "per": 5,
+      "size": 6
+     },
+     {
+      "block": "heliotite_ore",
+      "from": 60,
+      "to": 130,
+      "per": 3,
+      "size": 5
+     },
+     {
+      "block": "gold_ore",
+      "from": 8,
+      "to": 60,
+      "per": 2,
+      "size": 5
+     },
+     {
+      "block": "crude_shale",
+      "from": 8,
+      "to": 48,
+      "per": 2,
+      "size": 6
+     }
+    ]
+   }
+  },
+  "brimstone": {
+   "name": "Brimstone",
+   "short": "Brimstone",
+   "realm": 7,
+   "tier": 3,
+   "kind": "volcanic moon of the giant",
+   "gravity": 0.4,
+   "air": "none",
+   "temp": {
+    "day": 60,
+    "night": 20,
+    "deep": 40,
+    "lava": 250
+   },
+   "rad": 2,
+   "dayDays": 1.5,
+   "sky": {
+    "kind": "space",
+    "globe": "giant",
+    "globeSize": 34,
+    "dust": [
+     0.35,
+     0.28,
+     0.2
+    ]
+   },
+   "trip": {
+    "seconds": 60,
+    "out": 9,
+    "back": 8
+   },
+   "notes": "Fire opal beside the lava; gas pockets sealed in the deep rock; rich cinderite.",
+   "land": {
+    "base": 146,
+    "amp": 16,
+    "scale": 300,
+    "detail": [
+     4,
+     30
+    ],
+    "craters": {
+     "cell": 160,
+     "count": 1,
+     "rMin": 10,
+     "rMax": 26,
+     "depth": 0.6,
+     "rim": 0.3
+    },
+    "fluid": {
+     "block": "lava",
+     "level": 138
+    },
+    "surface": [
+     [
+      "blackstone",
+      2
+     ]
+    ],
+    "rock": [
+     [
+      "basalt",
+      20
+     ],
+     [
+      "sulphuric_rock",
+      30
+     ],
+     [
+      "blackstone",
+      999
+     ]
+    ],
+    "patches": [
+     {
+      "block": "sulphur_block",
+      "scale": 120,
+      "min": 0.6
+     },
+     {
+      "block": "pumice",
+      "scale": 220,
+      "max": -0.62
+     },
+     {
+      "block": "magma_block",
+      "scale": 70,
+      "min": 0.74
+     }
+    ],
+    "caves": {
+     "scale": 30,
+     "threshold": 0.62,
+     "from": 6,
+     "under": 8,
+     "lava": 30
+    },
+    "ores": [
+     {
+      "block": "cinderite_ore",
+      "from": 10,
+      "to": 120,
+      "per": 3,
+      "size": 4
+     },
+     {
+      "block": "basalt_coal_ore",
+      "from": 60,
+      "to": 150,
+      "per": 6,
+      "size": 7
+     },
+     {
+      "block": "fire_opal_ore",
+      "from": 8,
+      "to": 60,
+      "per": 1.5,
+      "size": 3
+     },
+     {
+      "block": "gas_pocket",
+      "from": 10,
+      "to": 90,
+      "per": 2,
+      "size": 4
+     }
+    ]
+   }
+  }
+ }
+}

@@ -27,6 +27,9 @@ struct SkyEnv {
   mat3 starRot{1};
   int nPlanets = 0; vec4 planet[6]{}; vec4 planetCol[6]{};   // (dir, size), (colour, brightness)
   bool space = false; float spin = 0;   // in orbit (your ship): black space all round, the home world below turning (spin: radians)
+  // the world hanging in a black sky (space): which (0 the home world, 1 a grey moon, 2 the red world, 3 the banded giant,
+  // 4 a volcanic moon), its direction, and how far off in its own radii (1.16 in a low orbit: it fills half the sky)
+  int globeKind = 0; vec3 globeDir{0.104f, -0.966f, 0.19f}; float globeDist = 1.16f;
   float endDensity = 0;      // the End: the land's fog density here (0 elsewhere); the fog closes in to view/density
   double beTicks = 0;       // the End: the world's time in ticks, for the End's turning sky
   int emberFog = 0;           // the classic Nether: 1 flat fog from the camera out, 2 the Old World's closer fog

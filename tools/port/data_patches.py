@@ -540,3 +540,9 @@ _s27 = _u.spec_from_file_location('space_suit', pathlib.Path(__file__).with_name
 
 # ---- space, stage 3: the suit's sounds (tools/port/space_sfx.py) ----
 _s28 = _u.spec_from_file_location('space_sfx', pathlib.Path(__file__).with_name('space_sfx.py')); _m28 = _u.module_from_spec(_s28); _s28.loader.exec_module(_m28); _m28.main(d)
+
+# ---- space, stage 4: the other worlds' blocks, materials and the fuel chain (tools/port/space_planets.py) ----
+_s29 = _u.spec_from_file_location('space_planets', pathlib.Path(__file__).with_name('space_planets.py')); _m29 = _u.module_from_spec(_s29); _s29.loader.exec_module(_m29); _m29.main(d)
+
+# ---- space, stage 4: the other worlds' pictures (tools/port/space_tiles.py; painted, our own) ----
+_s30 = _u.spec_from_file_location('space_tiles', pathlib.Path(__file__).with_name('space_tiles.py')); _m30 = _u.module_from_spec(_s30); _s30.loader.exec_module(_m30); _m30.main(d)

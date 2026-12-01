@@ -1,6 +1,7 @@
 // sim/suit.cpp — see suit.h
 #include "sim/suit.h"
 #include "sim/rooms.h"
+#include "gen/space_bodies.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/content.h"
@@ -35,6 +36,9 @@ const char* placeAirName(PlaceAir a) {
 }
 
 PlaceAir placeAir(Level& lv, const Player& p) {
+  if (const BodyCard* body = bodyOfRealm(p.realm)) {   // another world: its own air (a sealed room holds none of its own yet: life support to come)
+    return body->air == "thin" ? PlaceAir::Thin : body->air == "none" ? PlaceAir::None : body->air == "poison" ? PlaceAir::Poison : PlaceAir::Breathable;
+  }
   if (p.realm != REALM_SHIP) return PlaceAir::Breathable;   // (the home world and its side realms breathe; other worlds will say)
   // aboard the ship: its life support keeps the air in its sealed hull; out past it, open space
   const World& w = lv.world(p.realm);
@@ -43,6 +47,7 @@ PlaceAir placeAir(Level& lv, const Player& p) {
 }
 
 float placeGravity(Level& lv, const Player& p) {
+  if (const BodyCard* body = bodyOfRealm(p.realm)) return body->gravity;
   if (p.realm != REALM_SHIP) return 1.f;
   const World& w = lv.world(p.realm);
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));

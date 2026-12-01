@@ -1,5 +1,6 @@
 // render/sky.cpp — see sky.h. Ports the computeEnv chain of the original (game.js base, then
 // weather.js, skies.js, seamless.js, theend.js and riftarc.js) and the sky pass (renderer.js + gl.js skyFS).
+#include "gen/space_bodies.h"
 #include "common/holiday.h"
 #include "sim/endstory.h"
 #include "render/sky.h"
@@ -96,6 +97,31 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     e.nPlanets = (int)std::min<size_t>(6, sv.planets.size());
     for (int i = 0; i < e.nPlanets; i++) { e.planet[i] = vec4(sv.planets[i].dir, sv.planets[i].size); e.planetCol[i] = vec4(sv.planets[i].col, sv.planets[i].bright); }
     e.space = true; e.spin = (float)(std::fmod(lv.info.time, (double)DAY_LEN) / DAY_LEN * TAU);
+    return e;
+  }
+  if (const BodyCard* body = bodyOfRealm(realm)) {   // another world of the home system (gen/space_bodies.h): its own sky
+    const float t = (float)std::fmod(lv.info.time / ((double)DAY_LEN * std::max(0.05f, body->dayDays)), 1.0);
+    const float a = t * TAU;
+    e.sunDir = glm::normalize(vec3(std::cos(a), std::sin(a), 0.25f));
+    const float sh = e.sunDir.y, dayF = smoothstepf(-0.12f, 0.2f, sh);
+    e.realSky = true; e.showSun = true; e.voidBelow = false;
+    const SkyView sv = homeSkyView(lv); e.starRot = sv.starRot; e.moonDir = vec3(0, -1, 0); e.moonSize = 0;
+    if (body->skyKind == "thin") {   // thin air: a hazy sky by day, nearly black by night, stars through it
+      e.day = 0.12f + 0.88f * dayF;
+      e.zenith = mixc(rgb(0x050308), vec3(body->haze) * 0.55f, dayF); e.horizon = mixc(vec3(body->night) + rgb(0x0a0606), vec3(body->haze), dayF);
+      e.fog = mixc(vec3(body->night) * 2.f, vec3(body->haze) * 0.9f, dayF); e.fogStart = 0.5f;
+      e.stars = 1.f - dayF * 0.85f; e.minLight = std::max(e.minLight, 0.08f);
+    } else {   // no air: black sky and stars by day; the sun hard and white; a world hanging in the sky
+      e.day = 0.06f + 0.94f * dayF;
+      e.zenith = rgb(0x000003); e.horizon = mixc(rgb(0x020306), vec3(body->dust) * 0.12f, dayF); e.fog = mixc(rgb(0x000000), vec3(body->dust) * 0.18f, dayF);
+      e.fogStart = 0.9f; e.stars = 1; e.minLight = std::max(e.minLight, 0.05f);
+      if (!body->globe.empty()) {
+        e.space = true; e.spin = (float)(std::fmod(lv.info.time, (double)DAY_LEN) / DAY_LEN * TAU);
+        e.globeKind = body->globe == "giant" ? 3 : 0;
+        e.globeDir = glm::normalize(vec3(0.35f, 0.62f, -0.7f));
+        e.globeDist = 1.f / std::sin(glm::radians(std::max(1.f, body->globeSize) * 0.5f));
+      }
+    }
     return e;
   }
   if (realm == REALM_DRIFT) {   // the Drift: a warm golden sky, the nights only dim
@@ -520,6 +546,7 @@ void SkyRenderer::draw(const FrameCtx& f, bool behind) {
   shader.set("uSunDir", e.sunDir);
   shader.set("uRealSky", e.realSky ? 1.f : 0.f);
   shader.set("uSpace", e.space ? 1.f : 0.f); shader.set("uSpin", e.spin);
+  shader.set("uGlobeKind", (float)e.globeKind); shader.set("uGlobeDir", glm::normalize(e.globeDir)); shader.set("uGlobeDist", std::max(1.01f, e.globeDist));
   if (e.realSky) {
     shader.set("uMoonDir", e.moonDir); shader.set("uMoonSize", e.moonSize); shader.set("uEclipse", e.eclipse); shader.set("uLunarEclipse", e.lunarEclipse);
     shader.set("uStarRot", mat4(e.starRot)); shader.set("uNPlanets", e.nPlanets);

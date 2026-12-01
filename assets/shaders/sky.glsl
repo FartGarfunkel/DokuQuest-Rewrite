@@ -27,6 +27,8 @@ uniform mat4 uStarRot;
 uniform int uNPlanets;
 uniform vec4 uPlanet[6], uPlanetCol[6];
 uniform float uSpace, uSpin;   // in orbit: space all round, the home world below (turning uSpin radians)
+uniform float uGlobeKind, uGlobeDist;   // the world hanging in the sky: 0 home, 1 grey moon, 2 red world, 3 banded giant, 4 volcanic moon; its distance in radii
+uniform vec3 uGlobeDir;
 in vec2 vNdc;
 out vec4 fragColor;
 float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -174,32 +176,58 @@ void main() {
   // in orbit: the home world filling the sky below, lit by the sun, turning once a day: seas, land, ice at the poles,
   // cloud drifting over it, its night side dark, a thin blue rim of air at its edge (in front of anything behind it)
   if (uSpace > 0.5) {
-    vec3 pc = normalize(vec3(0.12, -1.0, 0.22));
-    vec3 C = pc * 1.16;
+    vec3 pc = normalize(uGlobeDir);
+    vec3 C = pc * uGlobeDist;
     float bq = dot(d, C), disc = bq * bq - (dot(C, C) - 1.0);
     vec3 axis = normalize(vec3(0.25, 0.35, -1.0));
+    int kind = int(uGlobeKind + 0.5);
+    vec3 airCol = kind == 0 ? vec3(0.25, 0.5, 1.0) : kind == 2 ? vec3(0.85, 0.5, 0.35) : kind == 3 ? vec3(0.7, 0.6, 0.45) : vec3(0.0);
     if (disc > 0.0 && bq > 0.0) {
       vec3 n = normalize(d * (bq - sqrt(disc)) - C);
       vec3 pS = turnAbout(n, axis, -uSpin);
       float lat = abs(dot(pS, axis));
-      float land = fbm(pS * 2.2 + 3.0);
-      float hgt = fbm(pS * 6.0 + 11.0);
-      vec3 sea = mix(vec3(0.03, 0.10, 0.26), vec3(0.08, 0.30, 0.48), smoothstep(0.44, 0.52, land));
-      vec3 ground = mix(vec3(0.22, 0.40, 0.15), vec3(0.55, 0.47, 0.30), smoothstep(0.45, 0.65, hgt));
-      ground = mix(ground, vec3(0.42, 0.40, 0.37), smoothstep(0.62, 0.72, hgt));
-      vec3 col = land > 0.52 ? ground : sea;
-      col = mix(col, vec3(0.88, 0.92, 0.97), smoothstep(0.80, 0.88, lat + (fbm(pS * 5.0) - 0.5) * 0.12));   // the ice caps
-      float cl = smoothstep(0.55, 0.72, fbm(turnAbout(pS, axis, uSkyT * 0.004) * 3.5 + 21.0));
-      col = mix(col, vec3(0.95, 0.96, 0.98), cl * 0.85);
+      vec3 col;
+      if (kind == 0) {   // the home world: seas, land, ice at the poles, cloud drifting over it
+        float land = fbm(pS * 2.2 + 3.0);
+        float hgt = fbm(pS * 6.0 + 11.0);
+        vec3 sea = mix(vec3(0.03, 0.10, 0.26), vec3(0.08, 0.30, 0.48), smoothstep(0.44, 0.52, land));
+        vec3 ground = mix(vec3(0.22, 0.40, 0.15), vec3(0.55, 0.47, 0.30), smoothstep(0.45, 0.65, hgt));
+        ground = mix(ground, vec3(0.42, 0.40, 0.37), smoothstep(0.62, 0.72, hgt));
+        col = land > 0.52 ? ground : sea;
+        col = mix(col, vec3(0.88, 0.92, 0.97), smoothstep(0.80, 0.88, lat + (fbm(pS * 5.0) - 0.5) * 0.12));   // the ice caps
+        float cl = smoothstep(0.55, 0.72, fbm(turnAbout(pS, axis, uSkyT * 0.004) * 3.5 + 21.0));
+        col = mix(col, vec3(0.95, 0.96, 0.98), cl * 0.85);
+      } else if (kind == 1) {   // a grey moon: dark plains, bright highlands, craters
+        float m = fbm(pS * 3.0 + 7.0), cr = fbm(pS * 14.0 + 2.0);
+        col = mix(vec3(0.30, 0.30, 0.31), vec3(0.62, 0.61, 0.60), smoothstep(0.42, 0.58, m));
+        col *= 0.85 + 0.3 * smoothstep(0.55, 0.75, cr);
+      } else if (kind == 2) {   // the red world: rust and dark dust, white caps
+        float m = fbm(pS * 2.6 + 5.0), h = fbm(pS * 8.0 + 13.0);
+        col = mix(vec3(0.50, 0.22, 0.12), vec3(0.72, 0.40, 0.24), smoothstep(0.4, 0.62, m));
+        col = mix(col, vec3(0.30, 0.16, 0.10), smoothstep(0.62, 0.74, h) * 0.6);
+        col = mix(col, vec3(0.92, 0.90, 0.88), smoothstep(0.82, 0.9, lat));
+      } else if (kind == 3) {   // the giant: bands across it, their edges stirred, a great storm
+        float lt = dot(pS, axis);
+        float band = sin(lt * 22.0 + (fbm(pS * 4.0 + vec3(uSkyT * 0.002, 0.0, 0.0)) - 0.5) * 3.0);
+        col = mix(vec3(0.80, 0.68, 0.50), vec3(0.58, 0.40, 0.28), band * 0.5 + 0.5);
+        col = mix(col, vec3(0.92, 0.86, 0.74), smoothstep(0.75, 0.95, abs(lt)) * 0.4);
+        vec3 sp = normalize(vec3(0.6, -0.3, 0.74));
+        float storm = 1.0 - smoothstep(0.03, 0.07, length(pS - sp) * vec2(1.0, 1.8).x);
+        col = mix(col, vec3(0.72, 0.30, 0.20), storm);
+      } else {   // a volcanic moon: yellow sulphur, black flows, glowing spots
+        float m = fbm(pS * 4.0 + 9.0), hot = fbm(pS * 16.0 + 4.0);
+        col = mix(vec3(0.78, 0.70, 0.30), vec3(0.16, 0.13, 0.10), smoothstep(0.45, 0.6, m));
+        col += vec3(1.0, 0.4, 0.1) * smoothstep(0.74, 0.8, hot) * 0.8;
+      }
       float lit = clamp(dot(n, uSunDir) * 1.4 + 0.15, 0.0, 1.0);
       vec3 world = col * (0.03 + lit * 1.05);
       float rim = pow(1.0 - clamp(dot(n, -d), 0.0, 1.0), 3.0);
-      world += vec3(0.25, 0.5, 1.0) * rim * (0.15 + lit * 0.7);
+      world += airCol * rim * (0.15 + lit * 0.7);
       c = world;
-    } else {
+    } else if (dot(airCol, airCol) > 0.0) {
       // the air's glow just past the edge
-      float edge = acos(clamp(dot(d, pc), -1.0, 1.0)) - asin(1.0 / 1.16);
-      if (edge > 0.0 && edge < 0.06) c += vec3(0.25, 0.5, 1.0) * (1.0 - edge / 0.06) * 0.35 * clamp(dot(normalize(d - pc * dot(d, pc)), uSunDir) + 0.5, 0.0, 1.0);
+      float edge = acos(clamp(dot(d, pc), -1.0, 1.0)) - asin(1.0 / uGlobeDist);
+      if (edge > 0.0 && edge < 0.06) c += airCol * (1.0 - edge / 0.06) * 0.35 * clamp(dot(normalize(d - pc * dot(d, pc)), uSunDir) + 0.5, 0.0, 1.0);
     }
   }
   // a whisper of noise (half a step of the 8-bit picture) so the long gradients don't band
