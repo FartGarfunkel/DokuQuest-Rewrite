@@ -21,7 +21,7 @@ const char* tierWord(int t) { return t <= 0 ? "safe" : t == 1 ? "harsh" : t == 2
 ImVec4 tierCol(int t) { return t <= 0 ? ImVec4(0.55f, 0.85f, 0.5f, 1) : t == 1 ? ImVec4(0.95f, 0.85f, 0.4f, 1) : t == 2 ? ImVec4(0.98f, 0.6f, 0.3f, 1) : ImVec4(0.95f, 0.35f, 0.3f, 1); }
 
 // the system the ship is in, drawn small: its star in the middle, each world on its ring (the Moon round the home world,
-// Brimstone round the giant), the waystation by the home world; where the ship is, ringed; the chosen place, lit. The worlds
+// Brimstone round the ringed giant Thane), the waystation by the home world; where the ship is, ringed; the chosen place, lit. The worlds
 // creep round their rings as the days go by.
 struct MapDot { std::string key; vec2 at; float r; ImU32 col; };
 std::vector<MapDot> systemMap(Level& lv, const StarSystem* sys, float t) {
@@ -35,7 +35,7 @@ std::vector<MapDot> systemMap(Level& lv, const StarSystem* sys, float t) {
     if (bodyCard("moon")) out.push_back({"moon", home + orbit(0.11f, 2.2f, 0.4f), 3.5f, col(vec3(0.7f, 0.7f, 0.72f))});
     if (bodyCard("rust")) out.push_back({"rust", orbit(0.64f, 3.4f, 0.05f), 5, col(vec3(0.82f, 0.45f, 0.3f))});
     const vec2 giant = orbit(0.9f, 5.1f, 0.05f);
-    out.push_back({"", giant, 9, col(vec3(0.85f, 0.72f, 0.5f))});   // (the giant: no one lands there)
+    out.push_back({bodyCard("thane") ? "thane" : "", giant, 9, col(vec3(0.85f, 0.72f, 0.5f))});   // (the ringed giant: its islands a place too)
     if (bodyCard("brimstone")) out.push_back({"brimstone", giant + orbit(0.13f, 0.9f, 0.3f), 3.5f, col(vec3(0.95f, 0.6f, 0.2f))});
     return out;
   }
@@ -102,6 +102,7 @@ public:
       for (const MapDot& m : dots) {
         const ImVec2 at(c.x + m.at.x * Rx, c.y + m.at.y * Ry);
         dl->AddCircleFilled(at, m.r * z, m.col);
+        if (m.key == "thane") dl->AddEllipse(at, ImVec2(m.r * 1.9f * z, m.r * 0.55f * z), IM_COL32(230, 215, 180, 170), -0.35f, 0, 1.5f * z);   // (its rings)
         if (!m.key.empty() && m.key == here) dl->AddCircle(at, (m.r + 4) * z, IM_COL32(120, 220, 255, 255), 0, 2 * z);   // (the ship's here)
         if (!m.key.empty() && m.key == chosen && chosen != here) dl->AddCircle(at, (m.r + 4) * z, IM_COL32(255, 210, 90, 255), 0, 2 * z);
       }

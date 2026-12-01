@@ -96,36 +96,39 @@ def clamp(v): return max(0, min(255, int(round(v))))
 def mix(a, b, k): return tuple(a[i] + (b[i] - a[i]) * k for i in range(3))
 def lum(c): return 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
 
-def ramp(target):
+def ramp(target, soft=False):
     t = tuple(float(v) for v in target)
-    dark = (t[0] * 0.3, t[1] * 0.28, t[2] * 0.36)   # (its shadows a touch cooler, as the pack's are)
-    light = mix(t, (255, 250, 238), 0.5)
+    k = 0.58 if soft else 0.3   # (a creature's hide: a gentler ramp, as the pack's skins are next to its ores)
+    dark = (t[0] * k, t[1] * (k - 0.02), t[2] * (k + 0.06))   # (its shadows a touch cooler, as the pack's are)
+    light = mix(t, (255, 250, 238), 0.25 if soft else 0.5)
     return dark, t, light
 
 def at_ramp(r, k):
     dark, mid, light = r
     return mix(dark, mid, k * 2) if k < 0.5 else mix(mid, light, (k - 0.5) * 2)
 
-def recolour(im, target, mask=None, outline=34):
+def recolour(im, target, mask=None, outline=34, soft=False):
     """the masked pixels (all, if none) turned to target's ramp by how light each is among them; outlines (near black) kept"""
     im = im.convert('RGBA').copy(); px = im.load(); W, H = im.size
     sel = [(x, y) for y in range(H) for x in range(W) if px[x, y][3] > 0 and (mask is None or mask(x, y, px[x, y]))]
     if not sel: return im
     ls = sorted(lum(px[x, y]) for x, y in sel)
     lo, hi = ls[int(len(ls) * 0.04)], ls[min(len(ls) - 1, int(len(ls) * 0.97))]
-    r = ramp(target)
+    r = ramp(target, soft)
     for x, y in sel:
         c = px[x, y]; l = lum(c)
-        if l < outline: out = mix(c, r[0], 0.6)   # (an outline stays an outline)
-        else: out = at_ramp(r, max(0.0, min(1.0, (l - lo) / max(1.0, hi - lo))))
+        k = max(0.0, min(1.0, (l - lo) / max(1.0, hi - lo)))
+        if soft: k = 0.18 + 0.64 * k
+        if l < outline: out = mix(c, r[0], 0.85 if soft else 0.6)   # (an outline stays an outline)
+        else: out = at_ramp(r, k)
         px[x, y] = (clamp(out[0]), clamp(out[1]), clamp(out[2]), c[3])
     return im
 
-def recolour_by(im, rules):
+def recolour_by(im, rules, soft=False):
     """each pixel by the first rule its colour passes: [(test(rgb), target)]"""
     out = im.convert('RGBA')
     for test, target in rules:
-        out = recolour(out, target, (lambda x, y, c, t=test: t(c)))
+        out = recolour(out, target, (lambda x, y, c, t=test: t(c)), soft=soft)
     return out
 
 def greenish(c): return c[1] > c[0] + 6 and c[1] >= c[2]
@@ -204,9 +207,9 @@ def pictures(d):
     # ---- Thane: skyrock (the pack's tuff, lilac and pale), its turf (moss over it), the cloud deck (powder snow, warm),
     # a storm vent (the pack's magma, its glow turned violet)
     out['block/skyrock'] = recolour(P.pic('block/tuff'), (178, 166, 194))
-    out['block/cloud_turf_top'] = recolour(P.pic('block/moss_block'), (216, 196, 148))
-    out['block/cloud_turf_side'] = recolour_by(P.pic('block/grass_block_side'), [(greenish, (216, 196, 148)), (lambda c: True, (178, 166, 194))])
-    out['block/cloud_deck'] = recolour(P.pic('block/powder_snow'), (238, 222, 190))
+    out['block/cloud_turf_top'] = recolour(P.pic('block/moss_block'), (216, 196, 148), soft=True)   # (soft: a wide stretch of it reads as a turf, not as gravel)
+    out['block/cloud_turf_side'] = recolour_by(P.pic('block/grass_block_side'), [(greenish, (216, 196, 148)), (lambda c: True, (178, 166, 194))], soft=True)
+    out['block/cloud_deck'] = recolour(P.pic('block/powder_snow'), (238, 222, 190), soft=True)
     out['block/storm_vent_top'] = recolour(P.pic('block/magma'), (150, 110, 250))
     # ---- plants: the pack's plants of the same build, recoloured (the meshes shape them: render/mesh_organic.cpp)
     out['block/frost_bloom'] = recolour(P.pic('block/amethyst_cluster'), (176, 232, 252))
@@ -215,7 +218,7 @@ def pictures(d):
     out['block/dust_bulb_plant'] = recolour_by(P.pic('block/beetroots_stage3'), [(greenish, (128, 118, 86)), (lambda c: True, (214, 162, 88))])
     out['block/cloud_grass'] = recolour(P.pic('block/short_grass'), (230, 216, 182))
     out['block/drift_bladder'] = recolour_by(P.pic('block/spore_blossom'), [(greenish, (150, 84, 150)), (lambda c: True, (232, 146, 206))])
-    out['block/ember_cap'] = recolour(P.pic('block/red_mushroom'), (244, 112, 34))
+    out['block/ember_cap'] = recolour(P.pic('block/red_mushroom'), (232, 92, 18))
     out['block/char_root_plant'] = recolour_by(P.pic('block/crimson_roots'), [(lambda c: lum(c) > 120, (255, 112, 40)), (lambda c: True, (74, 48, 42))])
     # ---- items: each from the pack item of its kind
     I = lambda k, t: recolour(P.pic('item/' + k), t)
@@ -251,25 +254,25 @@ def pictures(d):
     wing = patch(P, 'phantom', (40, 36, 110, 70))
     sq = patch(P, 'squid/squid', (68, 22, 100, 64))                    # (wet, speckled skin)
     lava = patch(P, 'magmacube', (60, 100, 130, 150))
-    out['entity/hopper_shell'] = recolour(shell, (150, 146, 140))
-    out['entity/hopper_skin'] = recolour(grey, (188, 182, 172))
-    out['entity/hopper_face'] = mouth(eyes(recolour(grey, (170, 164, 154)), [(16, 11)], (120, 206, 255)), 11, 20, 21)   # (eyeless: one pale sensor)
-    out['entity/beetle_shell'] = recolour(shell, (156, 70, 44))
-    out['entity/beetle_leg'] = recolour(grey, (90, 50, 38))
-    out['entity/beetle_face'] = mouth(eyes(recolour(shell, (120, 54, 36)), [(10, 13), (21, 13)], (255, 200, 90)), 12, 19, 21)
-    out['entity/beetle_horn'] = recolour(grey, (214, 176, 124))
-    out['entity/skimmer_skin'] = recolour(hide, (198, 142, 82))
-    out['entity/skimmer_face'] = mouth(eyes(recolour(hide, (186, 132, 76)), [(10, 13), (21, 13)], (90, 222, 200)), 13, 18, 21)
-    out['entity/skimmer_wing'] = recolour(wing, (228, 188, 128))
-    out['entity/ray_skin'] = recolour(sq, (70, 88, 146))
-    out['entity/ray_belly'] = recolour(grey, (212, 216, 236))
-    out['entity/ray_face'] = mouth(eyes(recolour(sq, (64, 80, 136)), [(10, 14), (21, 14)], (170, 240, 255)), 10, 21, 22)
-    out['entity/ray_fin'] = recolour(wing, (86, 106, 166))
-    out['entity/gasbag_skin'] = recolour(sq, (226, 156, 212))
-    out['entity/gasbag_face'] = eyes(recolour(sq, (214, 146, 202)), [(10, 18), (21, 18)], (255, 248, 196))
-    out['entity/crab_shell'] = recolour(shell, (210, 188, 72))
-    out['entity/crab_face'] = mouth(eyes(recolour(shell, (176, 156, 58)), [(10, 10), (21, 10)], (255, 92, 40)), 12, 19, 19)
-    out['entity/crab_crystal'] = recolour(P.pic('block/amethyst_block'), (252, 236, 110))
+    out['entity/hopper_shell'] = recolour(grey, (150, 146, 140), soft=True)   # (regolith-grey hide: the scutes read as a pattern from afar)
+    out['entity/hopper_skin'] = recolour(grey, (188, 182, 172), soft=True)
+    out['entity/hopper_face'] = mouth(eyes(recolour(grey, (170, 164, 154), soft=True), [(16, 11)], (120, 206, 255)), 11, 20, 21)   # (eyeless: one pale sensor)
+    out['entity/beetle_shell'] = recolour(shell, (156, 70, 44), soft=True)
+    out['entity/beetle_leg'] = recolour(grey, (90, 50, 38), soft=True)
+    out['entity/beetle_face'] = mouth(eyes(recolour(shell, (120, 54, 36), soft=True), [(10, 13), (21, 13)], (255, 200, 90)), 12, 19, 21)
+    out['entity/beetle_horn'] = recolour(grey, (214, 176, 124), soft=True)
+    out['entity/skimmer_skin'] = recolour(hide, (198, 142, 82), soft=True)
+    out['entity/skimmer_face'] = mouth(eyes(recolour(hide, (186, 132, 76), soft=True), [(10, 13), (21, 13)], (90, 222, 200)), 13, 18, 21)
+    out['entity/skimmer_wing'] = recolour(wing, (228, 188, 128), soft=True)
+    out['entity/ray_skin'] = recolour(sq, (70, 88, 146), soft=True)
+    out['entity/ray_belly'] = recolour(grey, (212, 216, 236), soft=True)
+    out['entity/ray_face'] = mouth(eyes(recolour(sq, (64, 80, 136), soft=True), [(10, 14), (21, 14)], (170, 240, 255)), 10, 21, 22)
+    out['entity/ray_fin'] = recolour(wing, (86, 106, 166), soft=True)
+    out['entity/gasbag_skin'] = recolour(sq, (226, 156, 212), soft=True)
+    out['entity/gasbag_face'] = eyes(recolour(sq, (214, 146, 202), soft=True), [(10, 18), (21, 18)], (255, 248, 196))
+    out['entity/crab_shell'] = recolour(shell, (210, 188, 72), soft=True)
+    out['entity/crab_face'] = mouth(eyes(recolour(shell, (176, 156, 58), soft=True), [(10, 10), (21, 10)], (255, 92, 40)), 12, 19, 19)
+    out['entity/crab_crystal'] = recolour(P.pic('block/amethyst_block'), (252, 236, 110), soft=True)
     out['entity/slug_skin'] = lava.copy()
     out['entity/slug_face'] = mouth(eyes(lava, [(10, 14), (21, 14)], (255, 214, 84)), 11, 20, 22)
     for k, im in out.items():
@@ -480,7 +483,8 @@ def creatures(mobs, models):
             if v is None: m.pop(k, None)
             else: m[k] = v
         mobs[key] = m
-    mob('regolith_hopper', 'frog', 'regolith_hopper', 'a regolith hopper', {'ai': 'passive', 'hp': 10, 'w': 0.45, 'h': 0.55, 'speed': 1.4, 'walks': True, 'hopper': True, 'carry': 'pet'},
+    mob('regolith_hopper', 'frog', 'regolith_hopper', 'a regolith hopper', {'ai': 'passive', 'hp': 10, 'w': 0.45, 'h': 0.55, 'speed': 1.4, 'walks': True, 'hopper': True, 'carry': 'pet',
+                                                                                    'food': ['rime_shard'], 'tame': {'foods': ['rime_shard'], 'chance': 0.34}},   # (it nibbles frost blooms)
         [['shell_plate', 1, 2, 0.9], ['alien_meat', 0, 1, 0.7]])
     mob('rust_beetle', 'scorpion', 'rust_beetle', 'a rust beetle', {'hostile': None, 'ai': 'passive', 'hp': 20, 'damage': 2, 'speed': 1.6, 'w': 0.6, 'h': 0.6, 'curls': True, 'retaliates': True, 'onHit': None, 'dayNeutral': None},
         [['oxide_dust', 1, 2, 1], ['iron_nugget', 0, 2, 0.5], ['shell_plate', 0, 1, 0.3]])
