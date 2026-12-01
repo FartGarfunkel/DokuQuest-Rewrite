@@ -1,0 +1,106 @@
+{
+ "_doc": "The waystation's trade (sim/station.cpp, ui/trade_screen.cpp): what its depot and trade terminal sell for emeralds (n of the item for price emeralds) and buy from you (n of the item for price emeralds).",
+ "currency": "emerald",
+ "depot": {
+  "sells": [
+   {
+    "item": "fuel_cell",
+    "n": 2,
+    "price": 1
+   },
+   {
+    "item": "pack_canister",
+    "n": 4,
+    "price": 1
+   }
+  ],
+  "buys": [
+   {
+    "item": "crude_lump",
+    "n": 4,
+    "price": 1
+   },
+   {
+    "item": "frost_chunk",
+    "n": 2,
+    "price": 1
+   },
+   {
+    "item": "gas_cell",
+    "n": 1,
+    "price": 1
+   }
+  ]
+ },
+ "terminal": {
+  "sells": [
+   {
+    "item": "beam_pad",
+    "n": 2,
+    "price": 3
+   },
+   {
+    "item": "patchwork_helmet",
+    "n": 1,
+    "price": 6
+   },
+   {
+    "item": "patchwork_suit",
+    "n": 1,
+    "price": 10
+   },
+   {
+    "item": "patchwork_boots",
+    "n": 1,
+    "price": 5
+   },
+   {
+    "item": "jetpack",
+    "n": 1,
+    "price": 12
+   },
+   {
+    "item": "thruster_pack",
+    "n": 1,
+    "price": 14
+   },
+   {
+    "item": "refinery",
+    "n": 1,
+    "price": 8
+   },
+   {
+    "item": "ship_computer",
+    "n": 1,
+    "price": 6
+   }
+  ],
+  "buys": [
+   {
+    "item": "raw_moonsilver",
+    "n": 2,
+    "price": 1
+   },
+   {
+    "item": "moonsilver_ingot",
+    "n": 1,
+    "price": 1
+   },
+   {
+    "item": "heliotite_shard",
+    "n": 2,
+    "price": 1
+   },
+   {
+    "item": "fire_opal",
+    "n": 1,
+    "price": 3
+   },
+   {
+    "item": "ship_scrap",
+    "n": 8,
+    "price": 1
+   }
+  ]
+ }
+}

@@ -4,6 +4,7 @@
 // beacon in hand. Stand on the pad and use it: you're beamed down to the world below, to where you last beamed up from (the
 // first time, the world's spawn). Use the beacon anywhere in the home world and you're beamed back up to the pad.
 // No loading screen either way: a flash of light where you stood, and you're there.
+#include "gen/station_realm.h"
 #include "sim/content.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -13,6 +14,7 @@
 #include "gen/ship_realm.h"
 #include "gen/space_bodies.h"
 #include "sim/ship.h"
+#include "sim/station.h"
 #include "sim/shipcomp.h"
 #include "sim/content.h"
 #include "gen/generator.h"
@@ -85,11 +87,12 @@ const Repair* nextRepair(Level& lv) { const auto& R = repairs(); const int l = s
 
 // where the ship is: in orbit over the home world ("home") or one of the others; under way between them
 std::string orbitKey(Level& lv) { return shipRec(lv).value("orbit", std::string("home")); }
-int orbitRealm(Level& lv) { const BodyCard* b = bodyCard(orbitKey(lv)); return b ? b->realm : REALM_MAIN; }
-std::string placeName(const std::string& key) { const BodyCard* b = bodyCard(key); return b ? b->name : std::string("the home world"); }
+int orbitRealm(Level& lv) { if (orbitKey(lv) == "waystation") return REALM_STATION; const BodyCard* b = bodyCard(orbitKey(lv)); return b ? b->realm : REALM_MAIN; }
+std::string placeName(const std::string& key) { if (key == "waystation") return "the waystation"; const BodyCard* b = bodyCard(key); return b ? b->name : std::string("the home world"); }
 bool underWay(Level& lv) { return shipRec(lv).contains("travel"); }
 // a world's landing site: its ground at (0, 0) (the home world: its own start)
 vec3 landingSite(Level& lv, int realm) {
+  if (realm == REALM_STATION) return stationStand() + vec3(0, (float)dimBase(DIM_OVERWORLD), 0);   // (the waystation's docking room)
   World& w = lv.world(realm);
   const DimGenerator* g = w.gen ? w.gen->forDim(DIM_OVERWORLD) : nullptr;
   return vec3(0.5f, (float)(dimBase(DIM_OVERWORLD) + (g ? g->spawnHeight(0, 0) : 160) + 1), 0.5f);
@@ -494,6 +497,7 @@ void startCharge(Level& lv, Player& p, const char* dir) {
 
 bool shipUse(UseCtx& u) {
   Level& lv = u.lv; Player& p = u.p;
+  if (stationUse(u)) return true;   // (the waystation's depot, terminal and med bay: sim/station.cpp)
   // a ship computer: its program (ui/computer_screen.cpp); a keyboard: typing to the nearest computer (sim/shipcomp.h)
   if (u.hasHit() && !p.sneaking) {
     const BlockDef& bd = reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z));
@@ -550,6 +554,12 @@ bool shipUse(UseCtx& u) {
   // the next place it can set you down
   if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("teleporter")) {
     if (lv.isRemote()) return true;
+    if (p.realm == REALM_STATION) {   // the waystation's docking pad: back aboard the ship, if it's still here
+      if (orbitKey(lv) != "waystation" || underWay(lv)) { lv.fx->message(p.id, "Your ship isn't docked here"); return true; }
+      if (glm::distance(p.pos, vec3(u.hit) + vec3(0.5f, 0.5f, 0.5f)) > 2.5f) { lv.fx->message(p.id, "Stand on the pad to beam back to your ship"); return true; }
+      startCharge(lv, p, "up");
+      return true;
+    }
     if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "This pad answers only aboard your ship"); return true; }
     if (p.sneaking) {
       const auto T = beamTargets(lv, p);
@@ -575,7 +585,7 @@ bool shipUse(UseCtx& u) {
     if (p.realm == REALM_SHIP) { lv.fx->message(p.id, "You're aboard already"); return true; }
     if (underWay(lv)) { lv.fx->message(p.id, "No answer: the ship is under way"); return true; }
     if (p.realm != orbitRealm(lv)) { lv.fx->message(p.id, bodyOfRealm(p.realm) || p.realm == REALM_MAIN ? "No signal: your ship is over " + placeName(orbitKey(lv)) : "No signal reaches the ship from here"); return true; }
-    if (!p.creative()) {
+    if (!p.creative() && p.realm != REALM_STATION) {   // (aboard the waystation the beam reaches anywhere)
       // the beam reaches only open sky, not the depths; it won't lock with something hostile close by
       const int land = landOf(dimOfY(ifloor(p.pos.y)));
       if (land == DIM_NETHER || land == DIM_END) { lv.fx->message(p.id, "Too deep: the beam can't reach you here"); return true; }
@@ -614,13 +624,15 @@ std::vector<NavDest> navDestinations(Level& lv) {
   auto add = [&](const std::string& key) {
     NavDest d; d.key = key;
     const BodyCard* b = bodyCard(key);
+    const bool way = key == "waystation";
     if (b) { d.name = b->name; d.kind = b->kind; d.notes = b->notes; d.tier = b->tier; d.gravity = b->gravity; d.air = b->air; d.tempDay = b->tempDay; d.tempNight = b->tempNight; d.rad = b->rad; }
+    else if (way) { d.name = "the waystation"; d.kind = "a trading post in home orbit"; d.notes = "Fuel and refining, a med bay that clears radiation, a workshop and a trader. They take emeralds."; d.tempDay = d.tempNight = 20; }
     else { d.name = "the home world"; d.kind = "your own world"; d.notes = "Where the landing site is."; }
     d.here = key == here;
     // the cost: home is the hub (from a world back home, then out to the next)
-    d.cost = (from ? from->tripBack : 0) + (b ? b->tripOut : 0);
-    d.costBack = b ? b->tripBack : 0;
-    d.seconds = (from ? from->tripSeconds : 0.f) + (b ? b->tripSeconds : 0.f);
+    d.cost = (from ? from->tripBack : here == "waystation" ? 1 : 0) + (b ? b->tripOut : way ? 1 : 0);
+    d.costBack = b ? b->tripBack : way ? 1 : 0;
+    d.seconds = (from ? from->tripSeconds : here == "waystation" ? 8.f : 0.f) + (b ? b->tripSeconds : way ? 8.f : 0.f);
     if (d.here) { d.why = "The ship is here"; out.push_back(d); return; }
     if (underWay(lv)) d.why = "Under way already";
     else if (shipLevel(lv) < 7) d.why = "The drive, the tank and the navigation core must all be mended";
@@ -635,6 +647,7 @@ std::vector<NavDest> navDestinations(Level& lv) {
     out.push_back(d);
   };
   add("home");
+  add("waystation");
   for (const BodyCard& b : bodyCards()) add(b.key);
   return out;
 }

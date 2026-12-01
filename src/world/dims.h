@@ -77,6 +77,6 @@ inline const char* dimName(int d) {
 
 // Realms: 0 = the stacked main world; others are side worlds with one band each (stored as dim 2 band).
 enum Realm : int { REALM_MAIN = 0, REALM_POCKET = 1, REALM_HIS = 2, REALM_DRIFT = 3, REALM_SHIP = 4,
-                   REALM_BODY0 = 5 };   // REALM_BODY0 on: the home system's other worlds (data/space/bodies.json: the Moon 5, Rust 6, Brimstone 7)   // REALM_SHIP: your ship in orbit (gen/ship_realm.cpp, sim/ship.cpp)   // REALM_DRIFT: the Drift (gen/drift.cpp, sim/drift.cpp)
+                   REALM_BODY0 = 5, REALM_STATION = 8 };   // REALM_STATION: the waystation in home orbit (gen/station_realm.cpp)   // REALM_BODY0 on: the home system's other worlds (data/space/bodies.json: the Moon 5, Rust 6, Brimstone 7)   // REALM_SHIP: your ship in orbit (gen/ship_realm.cpp, sim/ship.cpp)   // REALM_DRIFT: the Drift (gen/drift.cpp, sim/drift.cpp)
 
 } // namespace dq

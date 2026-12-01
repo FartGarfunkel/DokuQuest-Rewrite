@@ -194,6 +194,33 @@ def main(d):
                 for x in range(x0, x0 + 3):
                     if x < S - 1: kb.putpixel((x, y), (210, 214, 222, 255) if y == y0 else (176, 180, 190, 255))
     out['block/keyboard_top'] = kb
+    # the waystation's services: the fuel depot (a pump and its read-out), the med bay (a white panel, a red cross), the
+    # trade terminal (a screen of rows)
+    panel = noise_fill(rng, (214, 216, 222), 0.04)
+    for x in range(S): panel.putpixel((x, 0), (150, 154, 162, 255)); panel.putpixel((x, S - 1), (130, 134, 142, 255))
+    for y in range(S): panel.putpixel((0, y), (150, 154, 162, 255)); panel.putpixel((S - 1, y), (130, 134, 142, 255))
+    out['block/station_side'] = panel.copy()
+    dep = panel.copy()
+    for y in range(4, 12):
+        for x in range(5, 27): dep.putpixel((x, y), (12, 20, 16, 255))
+    for i, x in enumerate(range(7, 25, 3)): dep.putpixel((x, 8), (90, 255, 140, 255) if i % 2 == 0 else (240, 200, 60, 255))
+    for y in range(14, 28):
+        for x in range(12, 20): dep.putpixel((x, y), (236, 180, 40, 255) if x in (12, 19) or y in (14, 27) else (210, 150, 30, 255))
+    for y in range(18, 26): dep.putpixel((22, y), (40, 40, 44, 255)); dep.putpixel((23, y), (40, 40, 44, 255))
+    out['block/depot_front'] = dep
+    med = panel.copy()
+    for y in range(8, 24):
+        for x in range(13, 19): med.putpixel((x, y), (220, 40, 40, 255))
+    for y in range(13, 19):
+        for x in range(8, 24): med.putpixel((x, y), (220, 40, 40, 255))
+    out['block/medbay_front'] = med
+    term = panel.copy()
+    for y in range(4, 26):
+        for x in range(4, 28): term.putpixel((x, y), (10, 14, 26, 255))
+    for row in range(5):
+        for x in range(6, 6 + rng.randint(10, 20)): term.putpixel((x, 7 + row * 4), (120, 200, 255, 255))
+        for x in range(22, 26): term.putpixel((x, 7 + row * 4), (240, 200, 60, 255))
+    out['block/terminal_front'] = term
     # items
     out['item/crude_lump'] = item_blob(rng, [(46, 40, 34), (24, 21, 18), (10, 9, 8)])
     out['item/frost_chunk'] = item_blob(rng, [(200, 250, 255), (110, 220, 245), (50, 120, 160)], 'gem')

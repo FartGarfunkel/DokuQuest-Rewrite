@@ -31,6 +31,12 @@ def main(d):
                                           'tex': {'top': 'monitor_side', 'bottom': 'monitor_side', 'side': 'monitor_side', 'front': 'monitor_front'}}, ('furnace', 'carry'))
     block('computer_keyboard', 'smooth_stone_slab', {'name': 'Keyboard', 'drop': 'computer_keyboard', 'hardness': 1.5, 'keyboard': True, 'sound': 'metal',
                                                      'tex': {'top': 'keyboard_top', 'bottom': 'computer_side', 'side': 'computer_side'}, 'shapeKind': 1})
+    # the waystation's services (sim/station.cpp): the fuel depot and the trade terminal open its trade (data/space/station.json),
+    # the med bay heals you and clears your radiation
+    for key, name, prop, front in [('fuel_depot', 'Fuel Depot', 'fuelDepot', 'depot_front'), ('med_bay', 'Med Bay', 'medBay', 'medbay_front'),
+                                   ('trade_terminal', 'Trade Terminal', 'tradeTerminal', 'terminal_front')]:
+        block(key, 'furnace', {'name': name, 'drop': '', 'hardness': 50, 'tier': 4, 'needTier': True, prop: True, 'sound': 'metal',
+                               'tex': {'top': 'station_side', 'bottom': 'station_side', 'side': 'station_side', 'front': front}}, ('furnace', 'carry'))
     for key, name, desc in [('ship_computer', 'Ship Computer', 'A computer you can program. Use it to write and run its program; a monitor and a keyboard within 8 blocks are wired to it.'),
                             ('computer_monitor', 'Monitor', "Shows a ship computer's screen (one within 8 blocks)."),
                             ('computer_keyboard', 'Keyboard', 'Use it to type to the nearest ship computer.')]:

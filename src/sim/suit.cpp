@@ -41,7 +41,7 @@ PlaceAir placeAir(Level& lv, const Player& p) {
   if (const BodyCard* body = bodyOfRealm(p.realm)) {   // another world: its own air (a sealed room holds none of its own yet: life support to come)
     return body->air == "thin" ? PlaceAir::Thin : body->air == "none" ? PlaceAir::None : body->air == "poison" ? PlaceAir::Poison : PlaceAir::Breathable;
   }
-  if (p.realm != REALM_SHIP) return PlaceAir::Breathable;   // (the home world and its side realms breathe; other worlds will say)
+  if (p.realm != REALM_SHIP && p.realm != REALM_STATION) return PlaceAir::Breathable;   // (the home world and its side realms breathe; other worlds will say)
   // aboard the ship: its life support keeps the air in its sealed hull; out past it, open space
   const World& w = lv.world(p.realm);
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
@@ -50,7 +50,7 @@ PlaceAir placeAir(Level& lv, const Player& p) {
 
 float placeGravity(Level& lv, const Player& p) {
   if (const BodyCard* body = bodyOfRealm(p.realm)) return body->gravity;
-  if (p.realm != REALM_SHIP) return 1.f;
+  if (p.realm != REALM_SHIP && p.realm != REALM_STATION) return 1.f;
   const World& w = lv.world(p.realm);
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
   return inSealedRoom(w, head) ? 1.f : 0.f;
@@ -58,7 +58,7 @@ float placeGravity(Level& lv, const Player& p) {
 
 PlaceClimate placeClimate(Level& lv, const Player& p) {
   PlaceClimate c;
-  if (p.realm == REALM_SHIP) {   // the ship: warm in its sealed rooms; open space round the home world cold
+  if (p.realm == REALM_SHIP || p.realm == REALM_STATION) {   // the ship (the waystation): warm in its sealed rooms; open space round the home world cold
     if (placeGravity(lv, p) > 0) return c;
     c.temp = -20; c.harmless = false; return c;
   }

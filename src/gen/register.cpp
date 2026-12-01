@@ -12,6 +12,7 @@ void registerFlatWorldGen();   // gen/world_types.cpp
 void registerDriftWorldGen();  // gen/drift.cpp
 void registerShipWorldGen();   // gen/ship_realm.cpp
 void registerPlanetWorldGen();   // gen/planet_gen.cpp
+void registerStationWorldGen();   // gen/station_realm.cpp
 void registerWorldTypes() {
   registerStructures();        // every structure type (gen/structures_register.cpp), before any generator exists
   registerDefaultWorldGen();   // "default", "pocket", "realm" (gen/realms.cpp)
@@ -20,5 +21,6 @@ void registerWorldTypes() {
   registerDriftWorldGen();      // "drift": the Drift, the side realm REALM_DRIFT (gen/drift.cpp)
   registerShipWorldGen();       // "ship": your ship in orbit, the side realm REALM_SHIP (gen/ship_realm.cpp)
   registerPlanetWorldGen();     // "planet": the home system's other worlds, a realm each (gen/planet_gen.cpp, data/space/bodies.json)
+  registerStationWorldGen();    // "station": the waystation in home orbit (gen/station_realm.cpp)
 }
 } // namespace dq

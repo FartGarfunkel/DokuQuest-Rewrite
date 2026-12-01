@@ -12,7 +12,7 @@ namespace dq {
 
 class World;
 
-constexpr int ROOM_MAX_CELLS = 4096, ROOM_MAX_SPAN = 40;
+constexpr int ROOM_MAX_CELLS = 4096, ROOM_MAX_SPAN = 64;   // (64 across: the waystation is 52 end to end; the cells still bound the work)
 
 struct RoomCheck { bool sealed = false; int cells = 0; ivec3 leak{0}; };
 bool sealsAir(const World& w, int x, int y, int z);
