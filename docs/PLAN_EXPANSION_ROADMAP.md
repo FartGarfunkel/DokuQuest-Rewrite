@@ -47,7 +47,7 @@ them closely and make our own code, models, pictures and sounds to match: the ga
 
 | # | Stage | Status |
 |---|---|---|
-| 0 | Research every reference, written up in docs/research/ (no names) | ship kit done (SHIP_KIT_NOTES.md); next: the space look and flight, gameplay loop and progression, portable characters, the creator and clothing layers, bosses and alien life |
+| 0 | Research every reference, written up in docs/research/ (no names) | ship kit done (SHIP_KIT_NOTES.md); the open-space reference done (OPEN_SPACE_NOTES.md: sky, flight, loop, planets, portable saves, creator); next: the creator and clothing layers across the rest, then bosses and alien life |
 | 1 | The ship block kit (painted panels, lit strips, floors, cockpit glass, modelled furniture and consoles), the five starter ships rebuilt with it | next to build |
 | 2 | Suits remodelled; immersive jetpack and space flight | gloves done |
 | 3 | Modular ships: the cell grid, modules, the Ship Assembly Console, the captain's seat as the helm | design agreed |
@@ -64,5 +64,6 @@ them closely and make our own code, models, pictures and sounds to match: the ga
 
 - docs/research/SHIP_KIT_NOTES.md: modules, the catalogue of 128 pieces, multitools, the ship OS, planet content, art
   direction (palette, panel rules), the top 25.
+- docs/research/OPEN_SPACE_NOTES.md: how space looks full (system palettes, nebulae, planets, rings, asteroid fields: our Sky Kit in 1.10), jetpack and flight numbers converted to ours (2.7), the progression loop and the star-colour drive ladder, suit and tool, planets and creatures, the Traveller file for portable characters, the creator, the top 30.
 - docs/research/SPACE_IDEAS_2.md, GAP_REPORT.md: the first round's design and gap list.
 - docs/HANDOFF_NEXT_SESSION.md: the state of the code.
