@@ -273,9 +273,11 @@ static int jumps(const std::string& folder, float ax, float ay, float az, int r,
     const BlockId water = reg().blockId("water");
     for (int z = (int)az - r; z <= (int)az + r; z++) for (int x = (int)ax - r; x <= (int)ax + r; x++) for (int y = (int)ay - 60; y < (int)ay + 60; y++) {
       if (w.getBlock(x, y, z) != water) continue;
+      if (getenv("DQ_WATER_HIGH") && y <= (int)dimBase(DIM_OVERWORLD) + 64) continue;   // (over the sea's level only)
+      { bool loaded = true; for (int q = 0; q < 4; q++) if (!w.isLoaded(x + DIRX[q] * 2, y, z + DIRZ[q] * 2)) loaded = false; if (!loaded) continue; }
       n++;
       int sides = 0;
-      for (int q = 0; q < 4; q++) { const int nx = x + DIRX[q], nz = z + DIRZ[q]; if (w.getBlock(nx, y, nz) == AIR && !landInside(w.getDens(nx, y, nz)) && w.getBlock(nx, y - 1, nz) == AIR && !landInside(w.getDens(nx, y - 1, nz))) sides++; }   // (over a drop: nothing under the open side either)
+      for (int q = 0; q < 4; q++) { const int nx = x + DIRX[q], nz = z + DIRZ[q]; if (w.getBlock(nx, y, nz) == AIR && !landInside(w.getDens(nx, y, nz)) && (getenv("DQ_WATER_STEP") ? w.getBlock(nx, y - 1, nz) != water : (w.getBlock(nx, y - 1, nz) == AIR && !landInside(w.getDens(nx, y - 1, nz))))) sides++; }   // (over a drop: nothing under the open side either; DQ_WATER_STEP: any open side, over land too)
       if (!sides) continue;
       open++; byMeta[w.getMeta(x, y, z) & 15]++;
       const bool sky = (w.getLight(x, y + 1, z) >> 4) >= 15 && w.getBlock(x, y + 1, z) == AIR;

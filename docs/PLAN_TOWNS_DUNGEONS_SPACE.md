@@ -16,7 +16,36 @@ The game's "Aether" is the Skylands: the top band of the world column (y 768-102
 dungeons (gen/structures_skylands.cpp) and its materials (skystone, skyroot, ambrosium, zanite, gravitite, skyland crystal:
 about 86 items). The Pocket Key is made from skyland crystal.
 
+## The owner's picture of the space expansion (2026-11-30, second message; to build after towns and dungeons)
+
+In our own words (the owner's message named the games it draws on; the docs never do):
+- **The start.** Players begin aboard a broken-down ship in orbit. They beam down to the starting world and stay there a
+  good while, until they have advanced enough to repair the ship. The starting world has the familiar basics, plus
+  everything the repair needs.
+- **Then free travel.** Fly the repaired ship freely between planets and on to other systems.
+- **Fuel** comes from deep in the planets: you mine far down to get it.
+- **Planets differ.** Each has its own ores and resources, and some are more hostile than others. Hunting the rarer
+  resources for better gear is part of the balance.
+- **Space suits.** You need one outside the ship in space. The suit is a second layer of gear worn over the clothing and
+  armour. Suit packs (a jetpack, thrusters) take the back slot, the one wings use.
+- **Space stations** are where you dock in a system: pick up quests, trade, modify the ship, and upgrade the suit.
+- **Ships you build.** Players build their own ships and are free to build inside them. A ship is a mobile base you walk
+  around in. In co-op the crew help keep the ship's computers and systems running.
+- **Hands-on and controller-first.** Systems link together and are run with buttons, levers and panels in the world, never
+  only menus.
+- **Ship computers you can program.** On PC with the keyboard. The game's on-screen keyboard makes it work on a controller.
+- **The wider gap check.** Beyond space, compare DokuQuest with the reference games for what it still lacks: other
+  planets' biomes, blocks, resources, creatures and anything else, ready for the expansion update (its name to be
+  chosen; "Expanse" or "Exploration" were floated).
+- **Research to redo against this picture.** Analyse every folder in ~/Documents/Decompiled again. Research what is
+  publicly known of the unreleased programmable-ship game. docs/research/SPACE_IDEAS.md (written before this message)
+  proposed a rocket from the home world. Revise it for the broken ship in orbit, beaming down, stations, the suit layer,
+  fuel from deep mining, and per-planet resources. Add a gap report: biomes, blocks, resources and creatures to add.
+
 ## Order of work
+
+(The owner: towns and dungeons first, "all of them"; then the space expansion, as pictured above. So steps 6 and 7 come
+before steps 3 to 5. Step 4, the Skylands removal, can go any time.)
 
 1. Done or under way (2026-11-30): village smithies (racks, armour stands), streets ramping on Smooth land, seats at tables;
    low-poly bodies for the remaining monsters (branch lp-monsters, one helper; Skylands creatures skipped).
