@@ -103,6 +103,9 @@ static std::vector<std::string> deadEndItems() {
     "horseArmor", "knife", "arrow", "javelin", "hammer", "scythe", "saw", "enderEye", "chorus", "wateringCan", "paintbrush", "summonWand", "cannonAmmo",
     "charges", "calendar", "label", "propick", "tongs", "shield", "mixedTool", "mixedArmor", "warHorn",
     "shipPart", "suit", "shipBeacon", "pack"};   // (the ship's parts are fitted to its burnt-out panels, a suit is worn: sim/ship.cpp, sim/suit.h)
+  // what the ship's repairs ask for (data/space/repairs.json "needs": sim/ship.cpp fits them)
+  if (auto rj = readJson(dataDir() / "space" / "repairs.json"))
+    if (rj->contains("repairs")) for (const json& r : (*rj)["repairs"]) if (r.contains("needs") && r["needs"].is_object()) for (auto& [k, n] : r["needs"].items()) used.insert(k);
   std::vector<std::string> out;
   for (auto& d : R.items) {
     if (d.has("hidden") || d.has("spawnEgg") || d.key.find("debug") != std::string::npos) continue;

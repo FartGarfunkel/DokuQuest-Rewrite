@@ -240,8 +240,14 @@ Story storyOf(Level& lv, Player& p) {
      "The tear hungers. Whatever guards the deep places might carry what it wants.", "Ten pieces of a broken world, given back to it.", frags >= NEED || stage >= 3, frags > 0, false, false, frags / (float)NEED);
   ch("depths", "keepers", 1, "Fire Below", "Reach the Ember Depths.", "Beat the Cinder Golem for its core, make an Ember Igniter, and light an obsidian frame (2 wide, 3 tall inside). Or dig down far enough to break through.",
      "Something burns beneath the world. A golem of cinders keeps the way.", "I walked in the Ember Depths and came back with my eyebrows.", dims.contains("1"), dims.contains("1") || frags >= 1 || seenMob({"cinder_golem", "ember_effigy"}), true);
+  if (dimInWorld(DIM_SKYLANDS))
   ch("skylands", "keepers", -1, "Above the Clouds", "Reach the Skylands.", "Light a glowstone frame with water, or fly up on a mount. Watch for the storm dragon.",
      "The clouds hold land of their own. Light caught in stone, water poured within.", "Islands in the sky, and grass that never saw the ground.", dims.contains("2"), dims.contains("2") || frags >= 3, true);
+  else {   // (a world with no Skylands: the way up is the ship's, to the Moon and its observatory)
+    const bool moon = p.stats.contains("worlds") && jflag(p.stats["worlds"], "moon"), chart = jflag(lv.info.data, "warden_moon");
+    ch("moon", "keepers", -1, "Beyond the Sky", "Reach the Moon, and find what waits in its observatory.", "Mend your ship's drive, tank and navigation core, fill its tank and set a course at the navigation table. On the Moon, the Silent Observatory stands on the plain.",
+       "Your ship was built to fly. The Moon hangs over the world, and something on it keeps a chart of the stars.", "The Moon, and the dome on its plain.", moon, moon || chart, true);
+  }
   ch("gateway", "keepers", 0, "The Gateway", "Feed the tenth fragment to the rift.", "Stand by the tear with a Realm Fragment in hand and use it (right click, or use/place on a controller). Each one opens the tear a little wider. The tenth makes it a gateway.",
      "Each piece you give, the tear grows. When it is whole, it will be a door.", "The tear is a door now.", stage >= 3);
   ch("realm", "gateway", 0, "His Realm", "Step through the gateway.", "Go together and go ready: good armour, food, potions. In co-op, everyone is drawn in.",
@@ -254,8 +260,9 @@ Story storyOf(Level& lv, Player& p) {
      "The tall ones blink away when looked at. What they carry wants to go home.", "The dragon of the End is dead.", jflag(E, "slain"), dims.contains("3") || jflag(E, "slain") || seenMob({"enderman", "ender_dragon"}), false, true);
   ch("deepdark", "iron", -1, "The Deep Dark", "Find an Ancient City.", "Far below some lands the stone turns to slate and sculk. Tread softly.",
      "Below the slate, the stone listens.", "A city under the world, and something in it that hears.", ancient, ancient || seenMob({"warden", "sculk"}), false, true);
-  ch("dragons", "tear", 1, "Dragonslayer", "Slay the seven dragons of the world (" + std::to_string(lairs) + " of 7).", "Each land has its dragon: forest, frost, sand, tide, ember (the Depths), storm (the Skylands), and one more. Their eggs hatch into drakes you can ride.",
-     "One dragon is a legend. Every land, they say, has its own.", "Seven dragons. The lands are quieter.", lairs >= 7, lairs > 0 || seenMob({"dragon"}), false, true, lairs / 7.f);
+  const int nDragons = dimInWorld(DIM_SKYLANDS) ? 7 : 6;   // (no Skylands: no storm dragon's lair above the clouds)
+  ch("dragons", "tear", 1, "Dragonslayer", "Slay the " + std::string(nDragons == 7 ? "seven" : "six") + " dragons of the world (" + std::to_string(lairs) + " of " + std::to_string(nDragons) + ").", "Each land has its dragon: forest, frost, sand, tide, ember (the Depths), storm (the Skylands), and one more. Their eggs hatch into drakes you can ride.",
+     "One dragon is a legend. Every land, they say, has its own.", nDragons == 7 ? "Seven dragons. The lands are quieter." : "Six dragons. The lands are quieter.", lairs >= nDragons, lairs > 0 || seenMob({"dragon"}), false, true, lairs / (float)nDragons);
   // found: a chapter shows once its parent's done, or something that leads to it turned up; found stays found
   json& found = p.stats["story"]["found"];
   if (!found.is_object()) found = json::object();

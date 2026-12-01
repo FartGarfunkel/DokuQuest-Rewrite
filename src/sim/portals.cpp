@@ -117,6 +117,7 @@ bool tryIgniteAt(World& w, ivec3 p, PortalKind kind) {
 }
 
 bool tryIgnitePortal(World& w, ivec3 hit, ivec3 normal, PortalKind kind) {
+  if (kind == PortalKind::Sky && !dimInWorld(DIM_SKYLANDS)) return false;   // (no Skylands in this world: the frame stays dark)
   if (tryIgniteAt(w, hit + normal, kind)) return true;
   // the Skylands, forgivingly: clicked the frame from the front, or the floor in front — every side
   if (kind != PortalKind::Sky || w.getBlock(hit.x, hit.y, hit.z) != kindDef(kind).frame) return false;

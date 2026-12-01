@@ -12,7 +12,8 @@ WorldLayout makeLayout(int id, int underDepth) {
     L.underDepth = clampv(underDepth, 1, 4);
     order = {DIM_END, DIM_NETHER};
     for (int k = L.underDepth; k >= 1; k--) order.push_back(DIM_UNDER1 + k - 1);   // the deepest first
-    for (int d : {(int)DIM_OVERWORLD, (int)DIM_SKY1, (int)DIM_SKY2, (int)DIM_SKYLANDS}) order.push_back(d);
+    for (int d : {(int)DIM_OVERWORLD, (int)DIM_SKY1, (int)DIM_SKY2}) order.push_back(d);
+    if (id == 2) order.push_back(DIM_SKYLANDS);   // (layout 3, new worlds from the space expansion on: no Skylands over the open sky)
   } else {
     L.id = 1; order = {DIM_END, DIM_NETHER, DIM_OVERWORLD, DIM_SKYLANDS};
   }

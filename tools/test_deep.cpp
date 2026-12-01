@@ -89,6 +89,8 @@ int main(int argc, char** argv) {
     check(b.bands == 10 && b.dimAt[0] == DIM_END && b.dimAt[1] == DIM_NETHER && b.dimAt[2] == DIM_UNDER4 && b.dimAt[5] == DIM_UNDER1 && b.dimAt[6] == DIM_OVERWORLD &&
           b.dimAt[7] == DIM_SKY1 && b.dimAt[8] == DIM_SKY2 && b.dimAt[9] == DIM_SKYLANDS, "layout 2: End, Nether, the Underworld deepest first, Overworld, open sky, Skylands");
     check(c.bands == 7 && c.posOf[DIM_UNDER1] == 2 && c.posOf[DIM_UNDER2] < 0, "a shallower Underworld: fewer bands");
+    WorldLayout e = makeLayout(3, 4);
+    check(e.bands == 9 && e.dimAt[6] == DIM_OVERWORLD && e.dimAt[7] == DIM_SKY1 && e.dimAt[8] == DIM_SKY2 && e.posOf[DIM_SKYLANDS] < 0, "layout 3: as layout 2 with no Skylands over the open sky");
     setWorldLayout(2, 4);
     bool round = true; for (int y = 0; y < WORLD_H; y += 7) { const int d = dimOfY(y); if (y < dimBase(d) || y >= dimBase(d) + DIM_H) round = false; }
     check(round && WORLD_H == 2560, "every y is in the band of its dimension; the column 2560 tall");
@@ -156,7 +158,7 @@ int main(int argc, char** argv) {
     LevelInfo li; li.name = "Deep"; li.seedText = "deep";
     auto lv = Level::create(userSub("saves"), li, &pool, &bus);
     folder = lv->info.folder;
-    check(lv->info.layout == 2 && worldLayout().id == 2 && lv->info.genVersion >= 19, "a new world is a deep one (layout 2, terrain version 19)");
+    check(lv->info.layout == 3 && worldLayout().id == 3 && lv->info.genVersion >= 19 && !dimInWorld(DIM_SKYLANDS), "a new world is a deep one with no Skylands (layout 3, terrain version 19)");
     World& w = lv->world();
     const vec3 at(8.5f, (float)dimBase(DIM_OVERWORLD) + 2, 8.5f);
     streamUntil(w, at, {{DIM_OVERWORLD, 0}, {DIM_UNDER1, 0}});
@@ -230,7 +232,7 @@ int main(int argc, char** argv) {
   }
   {
     auto lv = Level::open(userSub("saves") / folder, &pool, &bus);
-    check(lv && lv->info.layout == 2 && worldLayout().id == 2, "opened again: still a deep world");
+    check(lv && lv->info.layout == 3 && worldLayout().id == 3, "opened again: still a deep world");
     if (lv) {
       World& w = lv->world();
       const int ty = dimBase(DIM_UNDER2) + 100;

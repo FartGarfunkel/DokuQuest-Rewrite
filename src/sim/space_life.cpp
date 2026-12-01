@@ -30,6 +30,10 @@ struct SpaceLife : LevelSystem {
       const json& life = body.life;
       std::vector<Player*> here;
       for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == body.realm && !static_cast<Player*>(e.get())->dead) here.push_back(static_cast<Player*>(e.get()));
+      for (Player* p : here) {   // (the worlds you've set foot on: the "Beyond the Sky" chapter, sim/rpg.cpp)
+        json& W = p->stats["worlds"]; if (!W.is_object()) W = json::object();
+        if (!W.value(body.key, false)) { W[body.key] = true; lv.fx->message(p->id, "A new world: " + body.name, "good"); }
+      }
       // the far ones away
       for (auto& e : lv.entities()) {
         if (!e || e->removed || e->realm != body.realm || e->isPlayer()) continue;

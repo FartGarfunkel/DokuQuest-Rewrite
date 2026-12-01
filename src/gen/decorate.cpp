@@ -1,6 +1,7 @@
 // gen/decorate.cpp — the Overworld's plants, flowers and cave decoration (worldgen.js decorate, decorate2,
 // decorateCaves). Elevation/depth tests use the original heights (OwColumn::h) so every column decides
 // exactly as in the original; positions are band-local.
+#include "world/dims.h"
 #include "core/registry.h"
 #include "gen/overworld.h"
 #include "gen/tree_grow.h"
@@ -332,9 +333,10 @@ void OverworldGen::decorateCaves(GenBuf& b, const OwColumn* cols, int cx, int cz
       }
     }
     // at its heart, on the hollow's floor, one hollow crystal (the Pocket Key's: tools/port/space_ship.py): the floor cell
-    // nearest the middle (a cave through it, a cluster in the very middle: the next nearest)
+    // nearest the middle (a cave through it, a cluster in the very middle: the next nearest). Only in worlds with no
+    // Skylands (layout 3): the older ones have the Sky Crystal, and keep their land block for block
     static const BlockId HOLLOW = reg().blockId("hollow_crystal");
-    if (HOLLOW) {
+    if (HOLLOW && !dimInWorld(DIM_SKYLANDS)) {
       int bx = -1, by = -1, bz = -1; double bd = 1e9;
       for (int y = jsFloor(cy - R); y <= cy; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
         const int here = at(x, y, z), bl = at(x, y - 1, z);

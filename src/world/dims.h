@@ -17,6 +17,8 @@ namespace dq {
 //   layout 1 (every world made before it): End 0, Nether 1, Overworld 2, Skylands 3 (y 0..1023), as above
 //   layout 2 (the deep world): End, Nether, the Underworld (1..4 bands, deepest first), Overworld, two bands of open
 //            sky, Skylands — y 0 .. 256 * bands
+//   layout 3 (new deep worlds since the space expansion): as layout 2 with no Skylands over the open sky (where the
+//            Skylands' part in the game went: the other worlds of the home system, sim/ship.cpp)
 // Each dimension is still one 256-tall band: dimBase(d) is its band's floor, dimOfY(y) the dimension there. Global y
 // is never negative (the display shows a layout-2 world's y the classic way: hud.cpp displayY).
 enum Dim : int { DIM_END = 0, DIM_NETHER = 1, DIM_OVERWORLD = 2, DIM_SKYLANDS = 3,
