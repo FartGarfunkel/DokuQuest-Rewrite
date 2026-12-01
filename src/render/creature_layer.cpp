@@ -112,7 +112,25 @@ void CreatureDraw::draw(const VoxelMeshGL& m, const mat4& model, VoxelLight ligh
   if (alpha >= 0.99f && m.mesh) packVoxelNote(m.mesh.get(), model, light.sky, light.block, tint, skin);
 }
 void CreatureDraw::end() { glBindVertexArray(0); }
-VoxelLight lightAt(const World& w, vec3 p) { const ivec3 c = lightCellOf(w, p); u8 l = w.getLight(c.x, c.y, c.z); return {(l >> 4) / 15.f, (l & 15) / 15.f}; }   // (on Smooth land: the open cell over it, sim/land_physics.h)
+// (on Smooth land: the open cell over it, sim/land_physics.h). A point inside a solid block, or one keeping the light out
+// (a creature set down against a post, a wall, a beam or a trough, its middle in it) has no light of its own: the
+// brightest open cell round it lights it, sky and block each. (It had been drawn solid black: the owner's pigs set down
+// by a fence or under a roof. In a dark cave the cells round it are as dark: still dark)
+VoxelLight lightAt(const World& w, vec3 p) {
+  const ivec3 c = lightCellOf(w, p);
+  const Registry& R = reg();
+  const u8 l0 = w.getLight(c.x, c.y, c.z);
+  if (!R.tOpaque[w.getBlock(c.x, c.y, c.z)] && l0 != 0) return {(l0 >> 4) / 15.f, (l0 & 15) / 15.f};
+  // (no light there at all: a solid block, or one that keeps the light out without looking solid, a trough, a hopper)
+  int sky = l0 >> 4, blk = l0 & 15;
+  static const int N[7][3] = {{0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}, {0, 2, 0}};
+  for (auto& n : N) {
+    const int x = c.x + n[0], y = c.y + n[1], z = c.z + n[2];
+    if (R.tOpaque[w.getBlock(x, y, z)]) continue;
+    const u8 l = w.getLight(x, y, z); sky = std::max(sky, l >> 4); blk = std::max(blk, l & 15);
+  }
+  return {sky / 15.f, blk / 15.f};
+}
 
 // ------------------------------------------------------------------ small meshes (shadow disc, square, glowing balls)
 struct SmallMeshes {

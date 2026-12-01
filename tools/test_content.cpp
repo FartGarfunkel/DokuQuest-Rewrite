@@ -10,6 +10,7 @@
 #include "sim/skills.h"
 #include "sim/camping.h"
 #include "sim/rope_swing.h"
+#include "sim/mob_carry.h"
 #include "sim/travel.h"
 #include "sim/elytra.h"
 #include "sim/stable.h"
@@ -346,6 +347,25 @@ int main(int argc, char** argv) {
     use("", ivec3(-13, Y, 5), FACE_PX);
     bool gone = true; for (auto& e : L->entities()) if (auto* r = dynamic_cast<RopeLine*>(e.get()); r && !r->removed) gone = false;
     check(w.getBlock(-13, Y, 5) == AIR && gone && countItem(*P, "grappling_hook") == 1, "use the hook to take it back, rope and all");
+    {   // an animal picked up and set down is the same animal: its coat, colour, size and age as they were
+      int changed = 0, tried = 0; std::string what;
+      for (const char* type : {"pig", "cow", "sheep", "chicken", "rabbit", "deer", "goat"}) for (int k = 0; k < 12; k++) {
+        Creature* c = spawnCreature(*L, P->realm, type, P->pos + vec3(1.5f, 0, 0));
+        if (!c) continue;
+        if (k % 3 == 1) c->makeBaby();
+        const std::string v0 = c->variant, col0 = c->color; const bool baby0 = c->baby; const int size0 = c->size;
+        P->carrying = nullptr;
+        std::string why;
+        if (!pickUpCreature(*L, *P, *c, &why)) { P->carrying = nullptr; c->removed = true; continue; }
+        Creature* d = setDownCarriedCreature(*L, *P, P->pos + vec3(1.5f, 0, 0), 0);
+        tried++;
+        if (!d || d->variant != v0 || d->color != col0 || d->baby != baby0 || d->size != size0) {
+          changed++; if (what.size() < 200) what += strFormat(" %s %s->%s %s->%s;", type, v0.c_str(), d ? d->variant.c_str() : "?", col0.c_str(), d ? d->color.c_str() : "?");
+        }
+        if (d) d->removed = true;
+      }
+      check(tried > 20 && changed == 0, strFormat("an animal picked up and set down keeps its coat, colour, size and age (%d of %d changed:%s)", changed, tried, what.c_str()));
+    }
     // the sleeping bag
     w.setBlock(20, Y + 1, 20, B("sleeping_bag"), 0);
     L->info.time = DAY_LEN * 0.7;
