@@ -1245,10 +1245,14 @@ void drawCharacter(const CharacterSpec& spec, const CharPose& ps, const CharWear
     if (i == CP_HEAD) return false;
     // reaching to the work at a station: your forearms only (the upper arms, right by the eye, filled the view: an arm in an arm)
     if ((ps.reach || fpSwimArms) && (i == CP_ARMR_U || i == CP_ARML_U)) return false;   // (swimming too: the forearms at the stroke)
-    if (ps.reach && (i == CP_ARMR_D || i == CP_ARML_D)) return true;
+    if (ps.reach && i == CP_ARMR_D) return !(hv & 1);
+    if (ps.reach && i == CP_ARML_D) return !(hv & 2);
     // sat on the ground: your forearms over your knees, as the others see them (the upper arms are by the eye)
     if ((ps.sitGround || ps.bed >= 0) && (i == CP_ARMR_U || i == CP_ARML_U)) return false;
-    if ((ps.sitGround || ps.bed >= 0) && (i == CP_ARMR_D || i == CP_ARML_D)) return !o.fpNoArms;
+    // (but a hand the hand view drew: its own, holding your book or map up to read. Both pairs had shown, sat in a cart or by
+    //  the fire: four hands)
+    if ((ps.sitGround || ps.bed >= 0) && i == CP_ARMR_D) return !o.fpNoArms && !(hv & 1);
+    if ((ps.sitGround || ps.bed >= 0) && i == CP_ARML_D) return !o.fpNoArms && !(hv & 2);
     if (i == CP_ARMR_U || i == CP_ARMR_D) return fpArmR;
     if (i == CP_ARML_U || i == CP_ARML_D) return fpArmL;
     if (i == CP_BODY) return R.fpTorso;
