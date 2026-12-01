@@ -92,7 +92,7 @@ struct Panorama {
     std::error_code ec; fs::remove_all(folder, ec); fs::create_directories(folder, ec);
     LevelInfo info; info.name = "title"; info.seedText = "emberwild-title"; info.seed = seedFromString("emberwild-title");
     info.time = 0.18 * DAY_LEN;
-    info.rules = ruleDefaults(); info.rules["smoothTerrain"] = true; info.rules["_v"] = 1; info.rules["_v2"] = 3;   // (the land as new worlds have it: Smooth)
+    info.rules = ruleDefaults(); info.rules["shipStart"] = false; info.rules["smoothTerrain"] = true; info.rules["_v"] = 1; info.rules["_v2"] = 3;   // (the land as new worlds have it: Smooth)
     lv = std::make_unique<Level>(info, folder, a.pool.get(), &a.events);
     frame.settings = &a.settings;
     if (!wr.init(a.settings, a.tileTex)) return false;

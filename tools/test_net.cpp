@@ -465,6 +465,7 @@ int main(int argc, char** argv) {
   writeMods();
 
   ServerConfig cfg; cfg.world = "NetTest"; cfg.seed = "multiplayer"; cfg.port = port; cfg.motd = "Hello from the test server"; cfg.viewDistance = 4; cfg.upnp = false;   // (never ask the real router in a test)
+  cfg.shipStart = false;   // (its players on the ground, where its checks expect them)
   DedicatedServer srv(cfg);
   // the host's weather, read on the server thread (weather sync checks below)
   static std::atomic<int> hostKind{0}; static std::atomic<float> hostWind{0};
@@ -1352,9 +1353,12 @@ int main(int argc, char** argv) {
         Creature* gc = nullptr;
         both(5, [&] { gc = ghostOf(cat); return gc != nullptr; });
         if (gc) C.lv->net->action(*C.me, "useEnt", json{{"id", gc->id}, {"sel", C.me->selected}, {"sn", 0}});
-        const bool basketed = both(5, [&] { return cat && cat->removed && C.me->held().tag.is_object() && C.me->held().tag.contains("mob"); });
-        if (!basketed) printf("  (basket: ghost %d, cat %s at %.1f %.1f %.1f, the host's Carol at %.1f %.1f %.1f holding %s, distance %.2f)\n", gc ? 1 : 0, cat ? (cat->removed ? "gone" : "here") : "none",
-                              cat ? cat->pos.x : 0.f, cat ? cat->pos.y : 0.f, cat ? cat->pos.z : 0.f, mirror->pos.x, mirror->pos.y, mirror->pos.z, mirror->held().id.c_str(), cat ? glm::distance(cat->pos, mirror->pos) : -1.f);
+        // (by its id: once bagged the host deletes it, and a pointer kept to it read freed memory)
+        const u32 catId = cat ? cat->id : 0;
+        auto catNow = [&]() -> Entity* { Entity* ce = catId ? lv->entity(catId) : nullptr; return ce && !ce->removed ? ce : nullptr; };
+        const bool basketed = both(5, [&] { return catId && !catNow() && C.me->held().tag.is_object() && C.me->held().tag.contains("mob"); });
+        if (!basketed) { Entity* ce = catNow(); printf("  (basket: ghost %d, cat %s at %.1f %.1f %.1f, the host's Carol at %.1f %.1f %.1f holding %s, distance %.2f)\n", gc ? 1 : 0, ce ? "here" : "gone",
+                              ce ? ce->pos.x : 0.f, ce ? ce->pos.y : 0.f, ce ? ce->pos.z : 0.f, mirror->pos.x, mirror->pos.y, mirror->pos.z, mirror->held().id.c_str(), ce ? glm::distance(ce->pos, mirror->pos) : -1.f); }
         check(basketed, "a friend lifts a wild cat into their basket (the host's game; the basket comes back full)");
         {
           PlayerController gpc(*C.lv, *C.me);

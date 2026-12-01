@@ -171,6 +171,13 @@ struct WorldForm {
       } else if (k.category("Terrain")) {
         k.note(ruleOn(rules, "smoothTerrain") ? "Smooth land (chosen when the world was made)." : "Classic blocks (chosen when the world was made).");
       }
+      if (underDepth) {   // (the start: aboard your ship in orbit, beaming down; or on the ground as ever. sim/ship.cpp)
+        int st = ruleOn(rules, "shipStart") ? 1 : 0;
+        if (k.cycle("Start", &st, {"On the ground", "Aboard your ship"}, 1,
+                    "Aboard your ship: you wake on a broken-down ship in orbit over the world. Stand on its teleporter pad to beam down; "
+                    "the ship's beacon brings you back up. On the ground: you begin in the world itself, as ever.", 120))
+          rules["shipStart"] = st == 1;
+      }
       if (underDepth && worldType && (*worldType == 0 || *worldType == 2 || *worldType == 3)) {   // (the deep world's: docs/WORLD_DEPTH.md)
         int ud = clampv(*underDepth, 1, 4) - 1;
         if (k.cycle("Underworld Depth", &ud, {"256 blocks", "512 blocks", "768 blocks", "1024 blocks"}, 3,

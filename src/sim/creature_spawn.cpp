@@ -38,6 +38,7 @@ void registerDeeds();      // sim/deeds.cpp
 void registerSnowSentry();
 void registerExtraItems();   // sim/extra_items.cpp
 void registerDrift();      // sim/drift.cpp
+void registerShip();       // sim/ship.cpp
 void registerEndShulkers();
 void registerMoreItems();   // sim/more_items.cpp
 
@@ -265,6 +266,7 @@ public:
   void spawnMobs(Level& lv, int realm) {
     if (!rule(lv, "mobSpawning") || lv.info.difficulty == "peaceful_all") return;
     if (realm == REALM_DRIFT) return;   // the Drift: only its chickens (sim/drift.cpp)
+    if (realm == REALM_SHIP) return;    // your ship: nothing spawns aboard
     World& w = lv.world(realm);
     std::vector<Entity*> ps = pawnsOf(lv, realm);
     if (ps.empty()) return;
@@ -1069,6 +1071,7 @@ void registerCreatures() {
   registerSnowSentry();         // sim/snow_sentry.cpp
   registerExtraItems();           // sim/extra_items.cpp: steel bucket, wolf armour, label
   registerDrift();              // sim/drift.cpp: the Drift (its portal, the way there and back, its chickens)
+  registerShip();               // sim/ship.cpp: the ship you start aboard, beaming down and back up
   registerMoreItems(); registerEndShulkers();   // sim/end_shulkers.cpp
   registerTrickOrTreat();
   registerWeaponRack();

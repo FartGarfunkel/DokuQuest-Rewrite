@@ -26,10 +26,20 @@ uniform float uMoonSize, uEclipse, uLunarEclipse;
 uniform mat4 uStarRot;
 uniform int uNPlanets;
 uniform vec4 uPlanet[6], uPlanetCol[6];
+uniform float uSpace, uSpin;   // in orbit: space all round, the home world below (turning uSpin radians)
 in vec2 vNdc;
 out vec4 fragColor;
 float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// value noise and a few octaves of it, for the home world seen from orbit
+float vn(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  float a = h(i), b = h(i + vec3(1, 0, 0)), c = h(i + vec3(0, 1, 0)), d = h(i + vec3(1, 1, 0));
+  float e = h(i + vec3(0, 0, 1)), g = h(i + vec3(1, 0, 1)), k = h(i + vec3(0, 1, 1)), l = h(i + vec3(1, 1, 1));
+  return mix(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), mix(mix(e, g, f.x), mix(k, l, f.x), f.y), f.z);
+}
+float fbm(vec3 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += vn(p) * a; p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s; }
+vec3 turnAbout(vec3 v, vec3 ax, float ang) { float c = cos(ang), s = sin(ang); return v * c + cross(ax, v) * s + ax * dot(ax, v) * (1.0 - c); }
 
 // a billboard in the sky toward `d` (renderer.js drawBillboard: 80 away, `size` across); returns the
 // tile pixel (0..15) under this view direction, or -1
@@ -58,14 +68,14 @@ void main() {
     c += vec3(1.0, 0.55, 0.25) * halo * low * day * 0.6 * uDream;
     c *= 1.0 - smoothstep(0.1, 1.0, d.y) * day * 0.12 * uDream * vec3(0.5, 0.25, 0.0);
   }
-  if (uStars > 0.0 && d.y > 0.0) {
+  if (uStars > 0.0 && (d.y > 0.0 || uSpace > 0.5)) {
     vec3 q = floor((uRealSky > 0.5 ? mat3(uStarRot) * d : d) * 220.0);   // (turning with the world: the pole stands still)
     float s = step(0.9975, h(q));
     // each star its own colour and brightness (random star colours): mostly white, some blue, yellow, orange, red
     float k = h(q + vec3(17.0, 3.0, 41.0)), b = 0.55 + 0.45 * h(q + vec3(5.0, 29.0, 11.0));
     vec3 sc = k < 0.55 ? vec3(1.0) : k < 0.72 ? vec3(0.72, 0.82, 1.0) : k < 0.86 ? vec3(1.0, 0.95, 0.72) : k < 0.95 ? vec3(1.0, 0.78, 0.55) : vec3(1.0, 0.6, 0.5);
     float tw = 0.85 + 0.15 * sin(uSkyT * (1.5 + 3.0 * h(q + vec3(7.0))) + 40.0 * k);   // a slow twinkle
-    c += sc * (s * b * tw) * uStars * clamp(d.y * 3.0, 0.0, 1.0);
+    c += sc * (s * b * tw) * uStars * (uSpace > 0.5 ? 1.0 : clamp(d.y * 3.0, 0.0, 1.0));
   }
   // the northern lights: curtains of green, purple at the top, folding and drifting across the north
   if (uAurora > 0.001 && d.y > 0.0) {
@@ -109,13 +119,13 @@ void main() {
     }
   }
   // the sibling planets: steady bright points (they don't twinkle), out at dusk with the first stars
-  if (uRealSky > 0.5 && uStars > 0.0 && d.y > 0.0) {
+  if (uRealSky > 0.5 && uStars > 0.0 && (d.y > 0.0 || uSpace > 0.5)) {
     for (int i = 0; i < 6; i++) {
       if (i >= uNPlanets) break;
       vec2 pp = billboard(d, uPlanet[i].xyz, uPlanet[i].w * 0.42);
       if (pp.x >= 0.0) {
         float r = length(pp - vec2(7.5)) / 8.0;
-        c += uPlanetCol[i].rgb * uPlanetCol[i].a * clamp(1.4 - r * 1.3, 0.0, 1.0) * min(1.0, uStars * 1.6) * clamp(d.y * 4.0, 0.0, 1.0);
+        c += uPlanetCol[i].rgb * uPlanetCol[i].a * clamp(1.4 - r * 1.3, 0.0, 1.0) * min(1.0, uStars * 1.6) * (uSpace > 0.5 ? 1.0 : clamp(d.y * 4.0, 0.0, 1.0));
       }
     }
   }
@@ -159,6 +169,37 @@ void main() {
       bool lit = uMoonPhase == 0 || (uMoonPhase < 4 ? u < s : (uMoonPhase > 4 && u > -s));
       c += mc * (lit ? 1.0 : 0.07) * uSunFade;
     }
+    }
+  }
+  // in orbit: the home world filling the sky below, lit by the sun, turning once a day: seas, land, ice at the poles,
+  // cloud drifting over it, its night side dark, a thin blue rim of air at its edge (in front of anything behind it)
+  if (uSpace > 0.5) {
+    vec3 pc = normalize(vec3(0.12, -1.0, 0.22));
+    vec3 C = pc * 1.16;
+    float bq = dot(d, C), disc = bq * bq - (dot(C, C) - 1.0);
+    vec3 axis = normalize(vec3(0.25, 0.35, -1.0));
+    if (disc > 0.0 && bq > 0.0) {
+      vec3 n = normalize(d * (bq - sqrt(disc)) - C);
+      vec3 pS = turnAbout(n, axis, -uSpin);
+      float lat = abs(dot(pS, axis));
+      float land = fbm(pS * 2.2 + 3.0);
+      float hgt = fbm(pS * 6.0 + 11.0);
+      vec3 sea = mix(vec3(0.03, 0.10, 0.26), vec3(0.08, 0.30, 0.48), smoothstep(0.44, 0.52, land));
+      vec3 ground = mix(vec3(0.22, 0.40, 0.15), vec3(0.55, 0.47, 0.30), smoothstep(0.45, 0.65, hgt));
+      ground = mix(ground, vec3(0.42, 0.40, 0.37), smoothstep(0.62, 0.72, hgt));
+      vec3 col = land > 0.52 ? ground : sea;
+      col = mix(col, vec3(0.88, 0.92, 0.97), smoothstep(0.80, 0.88, lat + (fbm(pS * 5.0) - 0.5) * 0.12));   // the ice caps
+      float cl = smoothstep(0.55, 0.72, fbm(turnAbout(pS, axis, uSkyT * 0.004) * 3.5 + 21.0));
+      col = mix(col, vec3(0.95, 0.96, 0.98), cl * 0.85);
+      float lit = clamp(dot(n, uSunDir) * 1.4 + 0.15, 0.0, 1.0);
+      vec3 world = col * (0.03 + lit * 1.05);
+      float rim = pow(1.0 - clamp(dot(n, -d), 0.0, 1.0), 3.0);
+      world += vec3(0.25, 0.5, 1.0) * rim * (0.15 + lit * 0.7);
+      c = world;
+    } else {
+      // the air's glow just past the edge
+      float edge = acos(clamp(dot(d, pc), -1.0, 1.0)) - asin(1.0 / 1.16);
+      if (edge > 0.0 && edge < 0.06) c += vec3(0.25, 0.5, 1.0) * (1.0 - edge / 0.06) * 0.35 * clamp(dot(normalize(d - pc * dot(d, pc)), uSunDir) + 0.5, 0.0, 1.0);
     }
   }
   // a whisper of noise (half a step of the 8-bit picture) so the long gradients don't band

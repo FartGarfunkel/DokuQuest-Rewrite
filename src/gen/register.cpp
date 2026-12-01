@@ -10,11 +10,13 @@ namespace dq {
 void registerSkyblockWorldGen();
 void registerFlatWorldGen();   // gen/world_types.cpp
 void registerDriftWorldGen();  // gen/drift.cpp
+void registerShipWorldGen();   // gen/ship_realm.cpp
 void registerWorldTypes() {
   registerStructures();        // every structure type (gen/structures_register.cpp), before any generator exists
   registerDefaultWorldGen();   // "default", "pocket", "realm" (gen/realms.cpp)
   registerSkyblockWorldGen();   // "skyblock" (gen/skyblock.cpp)
   registerFlatWorldGen();       // "flat" (gen/world_types.cpp); amplified, islands, winter, hell, floating: OverworldGen
   registerDriftWorldGen();      // "drift": the Drift, the side realm REALM_DRIFT (gen/drift.cpp)
+  registerShipWorldGen();       // "ship": your ship in orbit, the side realm REALM_SHIP (gen/ship_realm.cpp)
 }
 } // namespace dq

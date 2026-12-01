@@ -1,0 +1,12 @@
+{"steps": [
+  {"wait": 60, "do": "rule", "key": "shipStart", "value": true},
+  {"wait": 120, "do": "expect", "realm": 4},
+  {"do": "anchor"},
+  {"wait": 3, "do": "lookAt", "rel": true, "x": 0, "y": 0, "z": -1, "fy": 0.25},
+  {"wait": 5, "do": "mouse", "button": "right"},
+  {"wait": 150, "do": "expect", "realm": 0},
+  {"wait": 60, "do": "look", "yaw": 0, "pitch": 10},
+  {"wait": 5, "do": "mouse", "button": "right"},
+  {"wait": 120, "do": "expect", "realm": 4},
+  {"wait": 3, "do": "quit"}
+]}

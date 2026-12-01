@@ -383,7 +383,11 @@ void runStep(App& a, const json& st) {
     s->world().setBlock(b.x, b.y, b.z, id, (u8)st.value("meta", 0));
     if (st.contains("carve")) s->world().setCarve(b.x, b.y, b.z, (u8)st.value("carve", 0));   // octants cut away (bit (x<<2)|(y<<1)|z)
     if (st.contains("place")) s->world().setPlaceRec(b.x, b.y, b.z, placeRecFromJson(st["place"]));   // where it sits: [dx, dy, dz, yaw, tiltX, tiltZ] (world/placement.h)
+  } else if (op == "rule" && s) {   // rule{key, value}: set a world rule (shipStart, realSky...) on the open world
+    if (!s->level->info.rules.is_object()) s->level->info.rules = json::object();
+    s->level->info.rules[st.value("key", std::string())] = st.contains("value") ? st["value"] : json(true);
   } else if (op == "expect") {
+    if (st.contains("realm") && p) result(p->realm == st.value("realm", 0), "in realm " + std::to_string(st.value("realm", 0)) + " (in " + std::to_string(p->realm) + ")");
     if (st.contains("screen")) {
       std::string want = st["screen"].is_null() ? "(none)" : st["screen"].get<std::string>();
       std::string top = a.topScreen() ? a.topScreen()->id() : "(none)";

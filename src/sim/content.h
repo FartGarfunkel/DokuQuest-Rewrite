@@ -82,6 +82,7 @@ struct UseCtx {
 };
 // each returns true if it used the click (the default action is then skipped)
 bool mapsUse(UseCtx& u);
+bool shipUse(UseCtx& u);      // sim/ship.cpp: the teleporter pad (beam down), the ship's beacon (beam up)
 bool farmingUse(UseCtx& u);
 bool fishingUse(UseCtx& u);
 bool campingUse(UseCtx& u);

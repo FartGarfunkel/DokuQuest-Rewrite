@@ -80,7 +80,7 @@ World& Level::world(int realm) {
   if (it != realms.end()) return *it->second;
   // side realms get their own generator set (their worldType is chosen by the realm's system)
   WorldGenOptions o; o.seed = info.seed + realm * 1013; o.genVersion = info.genVersion;
-  o.worldType = realm == REALM_POCKET ? "pocket" : realm == REALM_HIS ? "realm" : realm == REALM_DRIFT ? "drift" : info.worldType;
+  o.worldType = realm == REALM_POCKET ? "pocket" : realm == REALM_HIS ? "realm" : realm == REALM_DRIFT ? "drift" : realm == REALM_SHIP ? "ship" : info.worldType;
   auto g = std::make_shared<WorldGen>(o);
   auto w = std::make_unique<World>(realm, g, folder / ("realm" + std::to_string(realm)), pool);
   World& ref = *w;

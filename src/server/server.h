@@ -25,6 +25,7 @@ struct ServerConfig {
   bool pvp = true, lan = true;           // lan: announce on the home network (UDP 25581)
   bool plugins = true;                   // run mods & plugins from userDir()/mods
   bool upnp = true;                      // ask the router to forward the port here (net/portmap.h)
+  bool shipStart = true;                 // a new world: everyone begins aboard the ship in orbit (sim/ship.cpp); false, on the ground
   std::string password;
   int viewDistance = 8;
   json toJson() const;

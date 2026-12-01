@@ -88,6 +88,16 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     e.day = 0.3f; e.zenith = rgb(0x14041e); e.horizon = rgb(0x4a0e5a); e.fog = rgb(0x2c0838); e.fogStart = 0.35f; e.voidBelow = true;
     e.minLight = std::max(e.minLight, 0.06f); return e;
   }
+  if (realm == REALM_SHIP) {   // your ship in orbit (sim/ship.cpp): black space, every star, the sun as it is, the home world below
+    const SkyView sv = homeSkyView(lv);
+    e.day = 1; e.zenith = rgb(0x000003); e.horizon = rgb(0x02030b); e.fog = rgb(0x000000); e.fogStart = 0.92f;
+    e.stars = 1; e.showSun = true; e.voidBelow = false; e.minLight = std::max(e.minLight, 0.22f);
+    e.realSky = true; e.sunDir = sv.sunDir; e.moonDir = sv.moonDir; e.moonSize = sv.moonSize; e.moonPhase = sv.moonPhase; e.starRot = sv.starRot;
+    e.nPlanets = (int)std::min<size_t>(6, sv.planets.size());
+    for (int i = 0; i < e.nPlanets; i++) { e.planet[i] = vec4(sv.planets[i].dir, sv.planets[i].size); e.planetCol[i] = vec4(sv.planets[i].col, sv.planets[i].bright); }
+    e.space = true; e.spin = (float)(std::fmod(lv.info.time, (double)DAY_LEN) / DAY_LEN * TAU);
+    return e;
+  }
   if (realm == REALM_DRIFT) {   // the Drift: a warm golden sky, the nights only dim
     float t = (float)(lv.info.time / DAY_LEN), sh = std::sin(t * TAU);
     float dayF = smoothstepf(-0.2f, 0.25f, sh), sunset = clampv(1 - std::abs(sh) / 0.32f, 0.f, 1.f);
@@ -509,6 +519,7 @@ void SkyRenderer::draw(const FrameCtx& f, bool behind) {
   shader.set("uHarvest", halloween() && f.land == DIM_OVERWORLD && e.moonPhase == 0 ? 1.f : 0.f);
   shader.set("uSunDir", e.sunDir);
   shader.set("uRealSky", e.realSky ? 1.f : 0.f);
+  shader.set("uSpace", e.space ? 1.f : 0.f); shader.set("uSpin", e.spin);
   if (e.realSky) {
     shader.set("uMoonDir", e.moonDir); shader.set("uMoonSize", e.moonSize); shader.set("uEclipse", e.eclipse); shader.set("uLunarEclipse", e.lunarEclipse);
     shader.set("uStarRot", mat4(e.starRot)); shader.set("uNPlanets", e.nPlanets);

@@ -531,3 +531,6 @@ _s25 = _u.spec_from_file_location('poplar_wood', pathlib.Path(__file__).with_nam
 
 # ---- leaf litter, the poplar and the Dappled Forest (terrain version 26; tools/port/dappled_forest.py) ----
 _s24 = _u.spec_from_file_location('dappled_forest', pathlib.Path(__file__).with_name('dappled_forest.py')); _m24 = _u.module_from_spec(_s24); _s24.loader.exec_module(_m24); _m24.main(d)
+
+# ---- space, stage 2: the ship you start aboard: its teleporter pad and the ship's beacon (tools/port/space_ship.py) ----
+_s26 = _u.spec_from_file_location('space_ship', pathlib.Path(__file__).with_name('space_ship.py')); _m26 = _u.module_from_spec(_s26); _s26.loader.exec_module(_m26); _m26.main(d)
