@@ -63,7 +63,15 @@ const ShipPlan& plan() {
     set(-3, SHIP_DECK_Y, -2, B("crafting_table")); set(-3, SHIP_DECK_Y, -1, B("furnace"), 1);
     set(3, SHIP_DECK_Y, 2, B("white_bed"), 0); set(3, SHIP_DECK_Y, 3, B("white_bed"), 4);   // (foot, head)
     set(3, SHIP_DECK_Y, -2, B("barrel"), 3);
-    set(0, TOP, -4, lamp); set(0, TOP, 0, deadLamp); set(0, TOP, 4, lamp); set(0, TOP, 8, deadLamp);   // (two lights out)
+    (void)lamp;
+    for (auto& l : SHIP_LAMPS) set(l[0], TOP, l[1], deadLamp);   // (on emergency power: every lamp dark; sim/ship.cpp lights them)
+    for (auto& e : SHIP_EMERGENCY) set(e[0], SHIP_DECK_Y, e[1], B("redstone_torch"));   // the emergency lights, red
+    // the main breaker in the engine room's wall, a sign by it; the status board on the bridge
+    set(SHIP_BREAKER[0], SHIP_BREAKER[1], SHIP_BREAKER[2], B("breaker_panel"), 3);
+    set(-3, SHIP_DECK_Y, 7, B("spruce_sign"), 4);
+    p.entities[{-3, SHIP_DECK_Y, 7}] = json{{"type", "sign"}, {"lines", {"MAIN BREAKER", "use to throw", "", ""}}};
+    set(SHIP_STATUS[0], SHIP_STATUS[1], SHIP_STATUS[2], B("spruce_sign"), 8);
+    { const char* L[4]; shipStatusLines(false, L); p.entities[{SHIP_STATUS[0], SHIP_STATUS[1], SHIP_STATUS[2]}] = json{{"type", "sign"}, {"lines", {L[0], L[1], L[2], L[3]}}}; }
     // the engine room: the drive cold and green with age behind its grating, the fuel tank, the reactor housing
     for (int x = -1; x <= 1; x++) { set(x, SHIP_DECK_Y, 9, rust); set(x, SHIP_DECK_Y + 1, 9, rust); set(x, SHIP_DECK_Y + 2, 9, copper); }
     set(-2, SHIP_DECK_Y, 8, bars); set(2, SHIP_DECK_Y, 8, bars);

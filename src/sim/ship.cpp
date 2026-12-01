@@ -32,6 +32,32 @@ bool shipLoaded(Level& lv) {
   return true;
 }
 
+// the ship's own state, shared by its crew (the world's): power on or not
+json& shipRec(Level& lv) { json& d = lv.info.data["ship"]; if (!d.is_object()) d = json::object(); return d; }
+bool shipPower(Level& lv) { return shipRec(lv).value("power", false); }
+
+void writeStatus(Level& lv) {
+  World& w = lv.world(REALM_SHIP);
+  const int b = dimBase(DIM_OVERWORLD);
+  const char* L[4]; shipStatusLines(shipPower(lv), L);
+  w.setBlockEntity(SHIP_STATUS[0], b + SHIP_STATUS[1], SHIP_STATUS[2], json{{"type", "sign"}, {"lines", {L[0], L[1], L[2], L[3]}}});
+}
+
+// the main breaker thrown: the first lamps come up white, the red emergency lights go out, the status board says so
+void powerOn(Level& lv, Player& p) {
+  World& w = lv.world(REALM_SHIP);
+  const int b = dimBase(DIM_OVERWORLD);
+  const BlockId lit = reg().blockId("sea_lantern");
+  for (int i = 0; i < 2; i++) w.setBlock(SHIP_LAMPS[i][0], b + SHIP_DECK_Y + 4, SHIP_LAMPS[i][1], lit);
+  for (auto& e : SHIP_EMERGENCY) w.setBlock(e[0], b + SHIP_DECK_Y, e[1], AIR);
+  shipRec(lv)["power"] = true;
+  writeStatus(lv);
+  const vec3 at(SHIP_BREAKER[0] + 0.5f, b + SHIP_BREAKER[1] + 0.5f, SHIP_BREAKER[2] + 0.5f);
+  lv.fx->particles("crit", at, 16); lv.fx->sound("click", at, 16, 1, 0.7f); lv.fx->sound("portal", at, 24, 0.4f, 2.f);
+  lv.fx->message(p.id, "The main breaker thunks over. The lights come up, the screens wake: the ship has power again.", "rare");
+  lv.fx->message(p.id, "Two of its lights are still out: the power couplings burnt through. The drive is dead and the tank empty.");
+}
+
 // the shimmer of a beam where you stand and where you arrive
 void beamFx(Level& lv, int realm, vec3 at) {
   (void)realm;
@@ -71,7 +97,7 @@ void beamDown(Level& lv, Player& p) {
 
 struct ShipSystem : LevelSystem {
   const char* name() const override { return "ship"; }
-  void tick(Level& lv, double) override {
+  void tick(Level& lv, double dt) override {
     if (lv.isRemote() || !shipWorld(lv)) return;
     for (auto& e : lv.entities()) {
       if (!e || e->removed || !e->isPlayer()) continue;
@@ -86,6 +112,21 @@ struct ShipSystem : LevelSystem {
         if (reg().item("ship_beacon")) p.give(ItemStack("ship_beacon", 1));
         lv.fx->message(p.id, "You wake aboard your ship, in orbit. Its engines are cold and half its lights are out.", "rare");
         lv.fx->message(p.id, "Stand on the teleporter pad and use it to beam down to the world below. The ship's beacon brings you back up.");
+        continue;
+      }
+      // a beam charging: the light rises round you; moved away, it lets go; charged, it fires
+      if (p.data["ship"].contains("charge")) {
+        json& C = p.data["ship"]["charge"];
+        const vec3 from(C.value("x", 0.f), C.value("y", 0.f), C.value("z", 0.f));
+        if (glm::distance(vec2(p.pos.x, p.pos.z), vec2(from.x, from.z)) > 1.2f) { p.data["ship"].erase("charge"); lv.fx->message(p.id, "The beam lets go"); continue; }
+        const double t = C.value("t", 0.0) - dt; C["t"] = t;
+        if (std::fmod(t, 0.25) < dt) lv.fx->particles("end_mote", p.pos + vec3(0, 0.2f + (float)(3.0 - t) * 0.6f, 0), 6);
+        if (t <= 0) {
+          const std::string dir = C.value("dir", std::string("down"));
+          p.data["ship"].erase("charge");
+          if (dir == "down" && p.realm == REALM_SHIP) beamDown(lv, p);
+          else if (dir == "up" && p.realm == REALM_MAIN) { beamUp(lv, p); lv.fx->message(p.id, "Beamed aboard", "rare"); }
+        }
         continue;
       }
       // just beamed aboard: held at the pad until the ship's deck is there under you
@@ -104,14 +145,31 @@ struct ShipSystem : LevelSystem {
 
 }  // namespace
 
+// the beam charges a moment first (the light rises round you; step away and it lets go), then fires
+void startCharge(Level& lv, Player& p, const char* dir) {
+  json& S = p.data["ship"];
+  if (S.contains("charge")) { lv.fx->message(p.id, "The teleporter is charging"); return; }
+  S["charge"] = {{"t", 3.0}, {"dir", dir}, {"x", p.pos.x}, {"y", p.pos.y}, {"z", p.pos.z}};
+  lv.fx->sound("portal", p.pos + vec3(0, 1, 0), 20, 0.4f, 0.8f);
+  lv.fx->message(p.id, std::string(dir) == "down" ? "The teleporter charges... hold still" : "The beacon calls the ship... hold still");
+}
+
 bool shipUse(UseCtx& u) {
   Level& lv = u.lv; Player& p = u.p;
+  // the breaker panel: the ship's power back
+  if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("breakerPanel")) {
+    if (lv.isRemote()) return true;
+    if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "It isn't wired to anything here"); return true; }
+    if (shipPower(lv)) { lv.fx->message(p.id, "The main breaker is on"); return true; }
+    powerOn(lv, p);
+    return true;
+  }
   // the teleporter pad, stood on (or looked at, close by): down to the world below (whatever's in hand)
   if (u.hasHit() && !p.sneaking && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("teleporter")) {
     if (lv.isRemote()) return true;
     if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "This pad answers only aboard your ship"); return true; }
     if (glm::distance(p.pos, vec3(u.hit) + vec3(0.5f, 0.5f, 0.5f)) > 2.5f) { lv.fx->message(p.id, "Stand on the pad to beam down"); return true; }
-    beamDown(lv, p);
+    startCharge(lv, p, "down");
     return true;
   }
   // the ship's beacon: back up to the pad, from anywhere in the home world
@@ -121,8 +179,7 @@ bool shipUse(UseCtx& u) {
     if (!shipWorld(lv) && !p.data.contains("ship")) { lv.fx->message(p.id, "It's silent: no ship answers"); return true; }
     if (p.realm == REALM_SHIP) { lv.fx->message(p.id, "You're aboard already"); return true; }
     if (p.realm != REALM_MAIN) { lv.fx->message(p.id, "No signal reaches the ship from here"); return true; }
-    beamUp(lv, p);
-    lv.fx->message(p.id, "Beamed aboard", "rare");
+    startCharge(lv, p, "up");
     return true;
   }
   return false;

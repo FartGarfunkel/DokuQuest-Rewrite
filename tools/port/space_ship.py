@@ -33,6 +33,10 @@ def main(d):
     for k in ('family', 'base'): bj['blocks'][bkeys['teleporter_pad']['id']].pop(k, None)
     items['teleporter_pad'] = {'key': 'teleporter_pad', 'name': 'Teleporter Pad', 'maxStack': 1, 'icon': 'block:teleporter_pad', 'block': 'teleporter_pad',
                                'desc': "Your ship's teleporter. Stand on it and use it to beam down to the world below."}
+    # the breaker panel: the ship's main breaker, in the engine room's wall; thrown, the ship's power comes back
+    block('breaker_panel', 'observer', {'name': 'Breaker Panel', 'drop': 'breaker_panel', 'hardness': 5, 'breakerPanel': True})
+    items['breaker_panel'] = {'key': 'breaker_panel', 'name': 'Breaker Panel', 'maxStack': 1, 'icon': 'block:breaker_panel', 'block': 'breaker_panel',
+                              'desc': "A ship's main breaker. Use it to throw the switch."}
     # the ship's beacon: carried on the ground, used, it beams you back up to your ship's pad
     items['ship_beacon'] = {'key': 'ship_beacon', 'name': "Ship's Beacon", 'maxStack': 1, 'icon': 'compass', 'shipBeacon': True, 'rarity': 'uncommon',
                             'desc': 'Keyed to your ship. Use it to beam back up to its teleporter pad.'}
