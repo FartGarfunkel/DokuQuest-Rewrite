@@ -1,0 +1,63 @@
+// render/prop_layer.cpp — the low-poly props drawn where their blocks stand (assets/prop_lowpoly.h): every block that names
+// a prop ("lowpoly") near the camera is drawn as that prop's model, turned as the block is (its back toward -z at meta 0,
+// +x at 1, +z at 2, -x at 3), lit by the light in its cell. The blocks themselves draw nothing (world/shapes.cpp); their
+// boxes stay for standing on and picking. Found by a light scan round the camera a few times a second; a block broken
+// since is skipped at once.
+#include "render/item_layers.h"
+#include "assets/item_models.h"
+#include "assets/prop_lowpoly.h"
+#include "client/app.h"
+
+namespace dq {
+namespace {
+
+constexpr int SCAN_R = 24, SCAN_EVERY = 20;
+
+class PropLayer : public RenderLayer {
+public:
+  const char* name() const override { return "props"; }
+  int order() const override { return 112; }
+  void drawOpaque(GameSession& s, const FrameCtx& f) override {
+    if (!s.player) return;
+    World& w = s.world();
+    const Registry& R = reg();
+    if (keys.empty()) { keys.assign(R.blocks.size(), std::string()); for (size_t i = 1; i < R.blocks.size(); i++) { const std::string p = R.blocks[i].str("lowpoly"); if (!p.empty()) keys[i] = "prop:" + p; } }
+    if (frameNo++ % SCAN_EVERY == 0) {
+      found.clear();
+      const ivec3 c = ivec3(glm::floor(vec3(s.player->pos)));
+      for (int x = c.x - SCAN_R; x <= c.x + SCAN_R; x++) for (int z = c.z - SCAN_R; z <= c.z + SCAN_R; z++) for (int y = c.y - SCAN_R; y <= c.y + SCAN_R; y++) {
+        const BlockId b = w.getBlock(x, y, z);
+        if (b < keys.size() && !keys[b].empty()) found.push_back(ivec3(x, y, z));
+      }
+    }
+    if (found.empty()) return;
+    VoxelRenderer& VR = voxelRenderer();
+    bool begun = false;
+    static const float TURN[4] = {0.f, -PI / 2, PI, PI / 2};
+    for (const ivec3& p : found) {
+      const BlockId b = w.getBlock(p.x, p.y, p.z);
+      if (b >= keys.size() || keys[b].empty()) continue;
+      const vec3 rel = f.cam.rel(glm::dvec3(p.x, p.y, p.z));
+      if (!f.cam.frustum.sphere(rel + vec3(0.5f), 0.9f)) continue;
+      const VoxelModel& im = itemModel(keys[b]);
+      if (!im.ready()) continue;
+      const u8 l = w.getLight(p.x, p.y, p.z);
+      const VoxelLight L{(l >> 4) / 15.f, (l & 15) / 15.f};
+      mat4 m = glm::translate(mat4(1), rel + vec3(0.5f));
+      m = glm::rotate(m, TURN[w.getMeta(p.x, p.y, p.z) & 3], vec3(0, 1, 0));
+      if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
+      VR.draw(im.gl, m * im.matrix(), L);
+    }
+    if (begun) VR.end();
+  }
+private:
+  std::vector<std::string> keys;
+  std::vector<ivec3> found;
+  u64 frameNo = 0;
+};
+
+}  // namespace
+
+void registerPropLayer() { registerRenderLayer([](GameSession&) { return std::make_shared<PropLayer>(); }); }
+
+} // namespace dq

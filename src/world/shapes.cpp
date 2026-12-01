@@ -143,7 +143,7 @@ void initBlockTraits() {
     t.branch = b.has("branch"); t.logLike = b.has("isLog");
     t.pickle = b.has("pickle"); t.chorus = b.has("chorus"); t.chorusFlower = b.key == "chorus_flower"; t.tripwire = b.has("tripwire");
     t.door = b.has("door"); t.candle = b.has("candle"); t.cauldron = b.has("cauldron"); t.pot = b.has("pot");
-    t.endRod = b.key == "end_rod"; t.facingModel = b.has("facingModel"); t.pile = b.has("pile"); t.backpack = b.has("placedBackpack");
+    t.lowpolyProp = b.has("lowpoly"); t.endRod = b.key == "end_rod"; t.facingModel = b.has("facingModel"); t.pile = b.has("pile"); t.backpack = b.has("placedBackpack");
     t.hive = b.has("hive");
     t.axis = b.has("axisBlock");
     t.hasFront = b.props.contains("tex") && b.props["tex"].is_object() && b.props["tex"].contains("front");
@@ -1033,6 +1033,7 @@ bool shapeBoxes(BlockId id, u8 meta, const ShapeNb& nb, int purpose, std::vector
       for (auto& x : *boxes) if (!x.nocol && !shapeBoxTurned(x)) pushRot(x, f);
       return true;
     }
+    if (purpose == ShapePurpose::Draw && T.lowpolyProp) return true;   // (render/prop_layer.cpp draws it)
     for (auto& x : *boxes) if (purpose == ShapePurpose::Draw || !shapeBoxTurned(x)) pushRot(x, f);   // (turned ones are drawn only)
     return true;
   }

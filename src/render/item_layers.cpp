@@ -52,6 +52,7 @@ void registerFelledLayer();   // render/felled_layer.cpp
 void registerSignLayer();
 void registerMonitorLayer();
 void registerShipScreensLayer();
+void registerPropLayer();
 void registerHoloLayer();
 void registerStandLayer();
 void registerHeldLightFx();
@@ -83,6 +84,7 @@ void registerItemLayers() {
   registerFelledLayer();
   registerSignLayer();           // render/sign_layer.cpp
   registerMonitorLayer();        // render/monitor_layer.cpp: the ship computers' screens
+  registerPropLayer();           // render/prop_layer.cpp: the low-poly props where their blocks stand
   registerShipScreensLayer();    // render/ship_screens_layer.cpp: the ship kit's live status screens and power boards
   registerHoloLayer();           // render/holo_layer.cpp: the ship kit's holo panels and the star table's orrery
   registerStandLayer();         // render/stand_layer.cpp         // render/swing_layer.cpp

@@ -173,6 +173,9 @@ RESTYLE = {
     'status_lamp_green': 'sk_lamp_green', 'status_lamp_amber': 'sk_lamp_amber', 'status_lamp_red': 'sk_lamp_red',
 }
 
+# the fittings drawn as low-poly props (src/assets/prop_lowpoly.cpp), by their prop's name
+PROPS = {'sk_captain_seat': 'captain_seat'}
+
 def restyled():   # block -> its new pictures, for tools/port/space_faces.py
     return dict(RESTYLE)
 
@@ -353,6 +356,8 @@ def main(d):
         manifest.append(dict(manifest_extra, **{'key': p['key'], 'group': p['group'], 'glow': p['glow'], 'model': p['model'], 'container': p['props'].get('container', 0),
                          'seat': p['props'].get('seat', 0), 'helm': bool(p['props'].get('helm')),
                          'seals': p['group'] in ('wall', 'hull', 'floor', 'glass', 'door'), 'turns': bool(p['props'].get('axisBlock'))}))
+    for key, prop in PROPS.items():   # (drawn as low-poly props: src/assets/prop_lowpoly.cpp; their boxes stay for collision)
+        if key in bkeys: bkeys[key]['lowpoly'] = prop
     for key, tex in RESTYLE.items():   # (the machines' new pictures; space_faces sets their faces and six-way faces)
         if key in bkeys: bkeys[key]['tex'] = tex
     (d / 'space').mkdir(exist_ok=True)

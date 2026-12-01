@@ -30,6 +30,7 @@ struct BlockTraits {
   bool brazier = false;         // dungeon brazier: always-lit campfire_fire planes in the bowl
   bool branch = false, logLike = false;   // a tree branch (shape Branch) and what it grows from
   bool pickle = false, chorus = false, chorusFlower = false, tripwire = false, door = false, candle = false, cauldron = false, pot = false;
+  bool lowpolyProp = false;   // drawn as a low-poly prop (assets/prop_lowpoly.h): its boxes are for standing on and picking only
   bool endRod = false, facingModel = false, lantern = false, bamboo = false, pile = false, backpack = false, hive = false;
   bool axis = false, hasFront = false, f6 = false, sideAll = false, selfCull = false, leaves = false;
   bool crop = false, dbl = false, altTile = false, hash = false, fire = false, flower = false, hangs = false, stackPlant = false;

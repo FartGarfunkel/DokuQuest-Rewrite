@@ -1,0 +1,17 @@
+{"_comment": "The low-poly props (src/assets/prop_lowpoly.cpp) close up: each on a carbon deck in front of a panelled wall, seen three-quarters from the front at about two blocks, by day. Shots are written where the game is started from.",
+ "steps": [
+  {"wait": 60, "do": "cmd", "text": "/time set noon"},
+  {"do": "anchor"},
+  {"do": "fill", "from": [-6, 4, -6], "to": [12, 12, 6], "rel": true, "key": "air"},
+  {"do": "fill", "from": [-6, 3, -6], "to": [12, 3, 6], "rel": true, "key": "sk_carbon_deck"},
+  {"do": "fill", "from": [-6, 4, -2], "to": [12, 7, -2], "rel": true, "key": "sk_hull_panel"},
+  {"do": "fill", "from": [-6, 5, -2], "to": [12, 5, -2], "rel": true, "key": "sk_lit_azure"},
+  {"do": "setBlock", "x": 0, "y": 4, "z": -1, "rel": true, "key": "sk_captain_seat", "meta": 0},
+  {"do": "tp", "x": 1, "y": 4, "z": 2, "rel": true},
+  {"wait": 120, "do": "lookAt", "x": 0, "y": 4, "z": -1, "rel": true, "fy": 0.45},
+  {"wait": 60, "do": "shot", "path": "prop_captain_seat.png"},
+  {"do": "tp", "x": -1.5, "y": 4, "z": 0.5, "rel": true},
+  {"wait": 30, "do": "lookAt", "x": 0, "y": 4, "z": -1, "rel": true, "fy": 0.45},
+  {"wait": 30, "do": "shot", "path": "prop_captain_seat_side.png"},
+  {"do": "quit"}
+ ]}

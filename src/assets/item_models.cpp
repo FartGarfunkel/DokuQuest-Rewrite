@@ -1,6 +1,7 @@
 // assets/item_models.cpp — the item model cache, block items, the sculpt, and which builder each item gets
 // (the original's itemMesh chain: models3d.js -> sculpt.js -> items3d.js -> models.js).
 #include "assets/item_build.h"
+#include "assets/prop_lowpoly.h"
 #include "assets/item_lowpoly.h"
 #include "assets/pack_models.h"
 #include "assets/local_models.h"
@@ -584,6 +585,12 @@ bool buildItemModel(const std::string& key, VoxelModel& out) {
   // head, a cast one: their voxel models)
   if (itemModelLook() == 1 && !g_recolour && lowPolyItemKey(key))
     if (auto tsp = itemTilesSnapshot()) if (buildLowPolyItem(key, *tsp, out)) return true;
+  // the low-poly props (assets/prop_lowpoly.h): "prop:<name>", and a block item whose block is drawn as one, in a slot or a hand
+  if (!g_recolour) {
+    std::string prop = propKey(key) ? key.substr(5) : std::string();
+    if (prop.empty()) if (const ItemDef* d = reg().item(key)) if (!d->block.empty()) if (const BlockId b = reg().blockId(d->block)) prop = reg().block(b).str("lowpoly");
+    if (!prop.empty()) if (auto tsp = itemTilesSnapshot()) if (buildProp(prop, *tsp, out)) { out.key = key; return true; }
+  }
   if (!g_recolour && spaceItemKey(key))   // (the space kit's things: their shapes alone, in either look)
     if (auto tsp = itemTilesSnapshot()) if (buildSpaceItem(key, *tsp, out)) return true;
   if (key.size() > 5 && startsWith(key, "eat") && key[4] == ':' && key[3] >= '1' && key[3] <= '3') {   // "eat<n>:<model>": bitten n times

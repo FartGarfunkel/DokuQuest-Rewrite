@@ -495,6 +495,7 @@ void emitModel(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y
   if (emitStationModel(c, d, id, x, y, z, meta)) return;   // (its hands-on model: assets/local_models.h)
   const Registry& R = c.R;
   const BlockTraits& T = traits(id);
+  if (T.lowpolyProp) return;   // (a low-poly prop: render/prop_layer.cpp draws it)
   u8 mat = Mat::Cutout;
   float sk = c.skyAt(x, y, z), bl = std::max<float>(c.blAt(x, y, z), R.tLight[id]);
   MeshShapeNb nb(c, x, y, z);
