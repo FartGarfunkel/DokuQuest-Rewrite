@@ -44,8 +44,9 @@ public:
       ImGui::PushID(i);
       const bool chosen = sel == i;
       if (chosen) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered));
-      std::string label = t.stationSells ? std::to_string(t.n) + " " + name(t.item) + "  \xE2\x80\x94  " + std::to_string(t.price) + " coin" + (t.price == 1 ? "" : "s")
-                                         : std::to_string(t.n) + " " + name(t.item) + "  \xE2\x86\x92  " + std::to_string(t.price) + " coin" + (t.price == 1 ? "" : "s");
+      const int price = stationPrice(p, t);
+      std::string label = t.stationSells ? std::to_string(t.n) + " " + name(t.item) + "  \xE2\x80\x94  " + std::to_string(price) + " coin" + (price == 1 ? "" : "s")
+                                         : std::to_string(t.n) + " " + name(t.item) + "  \xE2\x86\x92  " + std::to_string(price) + " coin" + (price == 1 ? "" : "s");
       if (ImGui::Button(label.c_str(), ImVec2(ImGui::GetContentRegionAvail().x, 28 * z))) { sel = i; deal = i; }
       if (chosen) ImGui::PopStyleColor();
       if (!t.stationSells) ImGui::TextDisabled("   you have %d", bags.count(t.item));
@@ -53,7 +54,7 @@ public:
     };
     ui::bookPagesBegin(a, "##trade");
     ui::bookPageTitle(a, title.c_str());
-    { const int purse = stationPurse(p); ImGui::TextDisabled("Your purse: %d gold coin%s", purse, purse == 1 ? "" : "s"); }
+    { const int purse = stationPurse(p); ImGui::TextDisabled("Your purse: %d gold coin%s \xC2\xB7 here you're a %s", purse, purse == 1 ? "" : "s", stationStandingName(p)); }
     ImGui::Dummy(ImVec2(1, 4 * z));
     ImGui::TextUnformatted("For sale");
     for (int i = 0; i < n; i++) if (T[i].stationSells) line(i);

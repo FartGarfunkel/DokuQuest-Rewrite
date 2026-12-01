@@ -93,6 +93,12 @@ bool stationJobAct(Level& lv, Player& p, const std::string& id) {
   if (j->kind == "deliver") { Bags bags{&p.inv, nullptr}; bags.remove(j->item, j->need); }
   J["taken"].erase(j->id); J["done"].push_back(j->id);
   p.give(ItemStack("gold_coin", j->pay));
+  {   // (your standing at the waystation: sim/station.h)
+    const int before = stationStandingLevel(p);
+    if (!p.data.is_object()) p.data = json::object();
+    p.data["standing"] = stationStanding(p) + std::max(4, j->pay / 2);
+    if (stationStandingLevel(p) > before) lv.fx->message(p.id, std::string("The waystation counts you a ") + stationStandingName(p) + " now: its stalls give you a better price", "rare");
+  }
   grantXp(lv, p, j->xp, p.pos + vec3(0, 1, 0));
   lv.fx->message(p.id, "Job done: " + j->title + ". " + coins(j->pay) + " and " + std::to_string(j->xp) + " experience", "rare");
   lv.fx->sound("levelup", p.pos, 10, 0.5f, 1.2f);

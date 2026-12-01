@@ -34,7 +34,7 @@ public:
     int act = -1;
     ui::bookPagesBegin(a, "##jobs");
     ui::bookPageTitle(a, "Job Board");
-    ImGui::TextDisabled("Today's jobs at the waystation");
+    ImGui::TextDisabled("Today's jobs at the waystation \xC2\xB7 you're a %s here (%d)", stationStandingName(p), stationStanding(p));
     ImGui::Dummy(ImVec2(1, 4 * z));
     for (int i = 0; i < n; i++) {
       const JobState st = stationJobState(p, J[i], lv.info.day);

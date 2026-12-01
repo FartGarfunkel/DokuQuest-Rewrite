@@ -14,6 +14,12 @@ struct TradeLine { std::string item; int n = 1, price = 1; bool stationSells = t
 std::vector<TradeLine> stationTrade(const std::string& stall);   // "depot", "terminal" or "shipyard": what it sells, then what it buys
 bool stationDeal(Level& lv, Player& p, const std::string& stall, int index);   // buy it (or sell it) once
 int stationPurse(Player& p);   // gold coins, emeralds at their worth (as at a village's shop)
+// standing at the waystation (Player::data "standing", the host's; jobs done raise it): its name on the villages' ladder
+// (Stranger, Visitor, Friend, Trusted, Honoured, Hero), and the share off the stalls' prices it brings (5% a step)
+int stationStanding(const Player& p);
+int stationStandingLevel(const Player& p);
+const char* stationStandingName(const Player& p);
+int stationPrice(const Player& p, const TradeLine& t);   // what it costs (or pays) you
 bool stationUse(UseCtx& u);
 
 // the job board (sim/station_jobs.cpp; data/space/jobs.json): today's jobs, the same for everyone; a player's own state of

@@ -37,21 +37,31 @@ bool stationDeal(Level& lv, Player& p, const std::string& stall, int index) {
   Bags bags{&p.inv, nullptr};
   auto label = [](const std::string& k) { const ItemDef* d = reg().item(k); return d ? d->name : k; };
   auto coins = [](int n) { return std::to_string(n) + " gold coin" + (n == 1 ? "" : "s"); };
+  const int price = stationPrice(p, t);   // (your standing here: sim/station.h)
   if (t.stationSells) {   // (paid as at a village's shop: coins first, emeralds at their worth)
-    if (!payCoins(lv, p, t.price)) { lv.fx->message(p.id, "That's " + coins(t.price) + ". You haven't enough."); return false; }
+    if (!payCoins(lv, p, price)) { lv.fx->message(p.id, "That's " + coins(price) + ". You haven't enough."); return false; }
     p.give(ItemStack(t.item, t.n));
-    lv.fx->message(p.id, "Bought " + std::to_string(t.n) + " " + label(t.item) + " for " + coins(t.price));
+    lv.fx->message(p.id, "Bought " + std::to_string(t.n) + " " + label(t.item) + " for " + coins(price));
   } else {
     if (bags.count(t.item) < t.n) { lv.fx->message(p.id, "They want " + std::to_string(t.n) + " " + label(t.item)); return false; }
     bags.remove(t.item, t.n);
-    p.give(ItemStack("gold_coin", t.price));
-    lv.fx->message(p.id, "Sold " + std::to_string(t.n) + " " + label(t.item) + " for " + coins(t.price));
+    p.give(ItemStack("gold_coin", price));
+    lv.fx->message(p.id, "Sold " + std::to_string(t.n) + " " + label(t.item) + " for " + coins(price));
   }
   lv.fx->sound("pop", p.pos, 8, 0.5f, 1.2f);
   return true;
 }
 
 int stationPurse(Player& p) { return purseOf(p); }
+
+namespace { const int STEPS[6] = {0, 20, 60, 150, 300, 600}; const char* NAMES[6] = {"Stranger", "Visitor", "Friend", "Trusted", "Honoured", "Hero"}; }
+int stationStanding(const Player& p) { return p.data.is_object() ? p.data.value("standing", 0) : 0; }
+int stationStandingLevel(const Player& p) { const int s = stationStanding(p); int l = 0; while (l < 5 && s >= STEPS[l + 1]) l++; return l; }
+const char* stationStandingName(const Player& p) { return NAMES[stationStandingLevel(p)]; }
+int stationPrice(const Player& p, const TradeLine& t) {
+  const int l = stationStandingLevel(p);
+  return t.stationSells ? std::max(1, (int)std::lround(t.price * (1.0 - 0.05 * l))) : t.price + (t.price * l + 9) / 20;   // (and a little more for what you sell)
+}
 
 void stationDealOrSend(Level& lv, Player& p, const std::string& stall, int index) {
   if (lv.isRemote()) contentAction(lv, p, "stationDeal", json{{"stall", stall}, {"index", index}});
