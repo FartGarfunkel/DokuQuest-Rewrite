@@ -6,7 +6,11 @@
 //            the accent strip at waist height (one cell over the floor) and at the ceiling's edge, and chamfered fillets
 //            where it meets the floor and the ceiling
 //   floor    a carbon plate with bevels, a glowing runner along the foot of every wall beside it
-//   ceiling  a panel with bevels, a light panel every third cell
+//   ceiling  a panel with bevels; between two lamps along the room's long way, the trough's dark channel
+//   lamp     a lamp set into the frame (a ceiling's trough light, a ship's lamp): a segment of the trough, its diffuser
+//            lit warm white or dark with the lamp
+// Every face's corners are shaded by how near they are to where it meets another (the creases: 0.70 within a quarter
+// block, blended open over 0.4): the cheapest depth cue there is.
 //   window   a frame round the glass, an azure hairline inside it (the glass is the block's own)
 #include "render/skin_mesh.h"
 #include <deque>
@@ -22,7 +26,7 @@ u32 rgb(int r, int g, int b) { return (u32)r | (u32)g << 8 | (u32)b << 16; }
 const u32 C_SEAM = rgb(30, 34, 38), C_WALL = rgb(58, 64, 72), C_BEV_HI = rgb(78, 85, 94), C_BEV_LO = rgb(40, 45, 51);
 const u32 C_RIB = rgb(86, 94, 103), C_RIB_SIDE = rgb(52, 58, 65), C_FILLET = rgb(50, 56, 63);
 const u32 C_FLOOR_SEAM = rgb(22, 24, 28), C_FLOOR = rgb(40, 44, 50), C_FLOOR_BEV = rgb(31, 34, 39), C_CEIL = rgb(50, 55, 62);
-const u32 C_LIGHT = rgb(255, 244, 224), C_AZURE = rgb(47, 168, 255), C_AMBER = rgb(255, 138, 31), C_FRAME = rgb(43, 48, 54);
+const u32 C_LIGHT = rgb(255, 226, 184), C_LAMP_OFF = rgb(74, 78, 84), C_AZURE = rgb(47, 168, 255), C_AMBER = rgb(255, 138, 31), C_FRAME = rgb(43, 48, 54);
 
 struct Out {
   std::vector<SkinQuad>& q;
@@ -31,6 +35,18 @@ struct Out {
   void rect(vec3 c, vec3 u, vec3 v, float hu, float hv, vec3 n, float lift, u32 col, bool glow = false) {
     const vec3 o = c + n * lift;
     quad(o - u * hu - v * hv, o + u * hu - v * hv, o + u * hu + v * hv, o - u * hu + v * hv, n, col, glow);
+  }
+  // the creases' shade over the quads from n0 on: each corner darker the nearer it is to where this face meets another
+  // (planes: an axis and where along it; 0.70 within a quarter block, 0.85 within 0.45, open past that)
+  void crease(size_t n0, const std::vector<std::pair<vec3, float>>& planes) {
+    for (size_t i = n0; i < q.size(); i++) for (int k = 0; k < 4; k++) {
+      u8 ao = 3;
+      for (auto& [ax, off] : planes) {
+        const float d = std::fabs(glm::dot(q[i].p[k], ax) - off);
+        ao = std::min<u8>(ao, d < 0.25f ? 1 : d < 0.45f ? 2 : 3);
+      }
+      q[i].ao[k] = ao;
+    }
   }
   void quad(vec3 a, vec3 b, vec3 c, vec3 d, vec3 n, u32 col, bool glow = false) {
     SkinQuad s;
@@ -112,7 +128,7 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
   for (int x = lo.x; x <= hi.x; x++) for (int y = lo.y; y <= hi.y; y++) for (int z = lo.z; z <= hi.z; z++) {
     const ivec3 c(x, y, z);
     const int kind = skinAt(c);
-    if (kind <= 0) continue;
+    if (kind <= 0 || kind == SKIN_DOOR) continue;
     for (const ivec3& d : DIRS) {
       const ivec3 a = c + d;
       const Rooms::Room* room = rooms.inside(a);
@@ -122,6 +138,20 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
       const vec3 n(d), fc = vec3(c) + vec3(0.5f) + n * 0.5f;
       const float midZ = (room->lo.z + room->hi.z + 1) * 0.5f;   // (the room's own middle: the same however much of it is looked at)
       const u32 accent = fc.z < midZ ? C_AZURE : C_AMBER;
+      const ivec3 longAx = room->hi.x - room->lo.x >= room->hi.z - room->lo.z ? ivec3(1, 0, 0) : ivec3(0, 0, 1);   // (the room's long way)
+      const size_t n0 = out.size();
+      std::vector<std::pair<vec3, float>> creases;   // (where this face meets another, for the shade)
+      auto edgeIf = [&](ivec3 h) { if (!air(a + h)) creases.push_back({glm::abs(vec3(h)), glm::dot(vec3(a) + vec3(0.5f) + vec3(h) * 0.5f, glm::abs(vec3(h)))}); };
+      if (kind == SKIN_LAMP_ON || kind == SKIN_LAMP_OFF) {   // a lamp set into the frame: a segment of the trough, lit or dark
+        const vec3 al = glm::abs(glm::dot(vec3(longAx), u)) > 0.5f ? u : v, ac = al == u ? v : u;
+        O.rect(fc, u, v, 0.5f, 0.5f, n, SEAM, C_SEAM);
+        O.rect(fc, al, ac, 0.5f, 0.21f, n, SEAM * 2, C_FRAME);
+        O.rect(fc, al, ac, 0.44f, 0.13f, n, PLATE * 0.6f, kind == SKIN_LAMP_ON ? C_LIGHT : C_LAMP_OFF, kind == SKIN_LAMP_ON);
+        for (float sgn : {-1.f, 1.f}) O.rect(fc + ac * (0.19f * sgn), al, ac, 0.5f, 0.03f, n, PLATE, C_RIB);   // (its lips)
+        for (const ivec3& h : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 1, 0), ivec3(0, -1, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) if (h != d && h != -d) edgeIf(h);
+        O.crease(n0, creases);
+        continue;
+      }
       if (kind == SKIN_WINDOW) {   // a frame round the glass, a hairline of light inside it
         for (float s : {-1.f, 1.f}) {
           O.rect(fc + v * (0.455f * s), u, v, 0.5f, 0.045f, n, STRIP * 0.4f, C_FRAME);
@@ -137,11 +167,25 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
             const vec3 hv(h), along = h.x != 0 ? vec3(0, 0, 1) : vec3(1, 0, 0);
             O.rect(fc + hv * (0.5f - FILLET - 0.04f), along, hv, 0.5f, 0.022f, n, PLATE + 0.004f, accent, true);
           }
+        for (const ivec3& h : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) edgeIf(h);
+        O.crease(n0, creases);
         continue;
       }
-      if (d.y == -1) {   // a ceiling: a panel, a light every third cell
+      if (d.y == -1) {   // a ceiling: a panel; between lamps along the room's long way, the trough's dark channel runs on
         O.panel(fc, u, v, n, 0.44f, C_CEIL, C_BEV_LO, C_BEV_LO, C_SEAM);
-        if ((x + z) % 3 == 0) O.rect(fc, u, v, 0.28f, 0.2f, n, PLATE + 0.006f, C_LIGHT, true);
+        bool toward[2] = {false, false};
+        for (int sgn = 0; sgn < 2; sgn++) for (int k = 1; k <= 3; k++) {
+          const int kk = skinAt(c + longAx * (sgn ? k : -k));
+          if (kk == SKIN_LAMP_ON || kk == SKIN_LAMP_OFF) { toward[sgn] = true; break; }
+          if (kk != SKIN_WALL) break;
+        }
+        if (toward[0] && toward[1]) {
+          const vec3 al = longAx.x ? u : v, ac = al == u ? v : u;
+          O.rect(fc, al, ac, 0.5f, 0.21f, n, PLATE + 0.004f, C_FRAME);
+          for (float sgn : {-1.f, 1.f}) O.rect(fc + ac * (0.19f * sgn), al, ac, 0.5f, 0.03f, n, PLATE + 0.008f, C_RIB);
+        }
+        for (const ivec3& h : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) edgeIf(h);
+        O.crease(n0, creases);
         continue;
       }
       // a wall
@@ -166,6 +210,10 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
         const vec3 w0 = fc + v * 0.5f - v * FILLET + n * PLATE, c0 = fc + v * 0.5f + n * FILLET - v * PLATE;
         O.quad(w0 - u * 0.5f, w0 + u * 0.5f, c0 + u * 0.5f, c0 - u * 0.5f, glm::normalize(n - v), C_FILLET);
       }
+      if (onFloor) edgeIf(ivec3(0, -1, 0));
+      if (underCeiling) edgeIf(ivec3(0, 1, 0));
+      for (float sgn : {-1.f, 1.f}) { const ivec3 h = ivec3(u * sgn); if (!air(a + h) && !air(c + h)) edgeIf(h); }   // (an inner corner)
+      O.crease(n0, creases);
     }
   }
 }

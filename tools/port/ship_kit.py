@@ -193,6 +193,20 @@ RESTYLE = {
     'ship_fault': 'sk_burnt_panel',
 }
 
+# the light aboard (docs/research/DIRECTION_NOTES.md B5.3): rooms lit by their fittings, warm against cool. Amber lamps
+# in pools, azure screens and strips, green text screens dimmer still; the trough's warm white only down corridors and
+# holds. key -> (level, colour)
+AMBER, AZURE, GREEN, WARM, RED = [1.0, 0.706, 0.361], [0.561, 0.839, 1.0], [0.42, 1.0, 0.54], [1.0, 0.886, 0.722], [1.0, 0.23, 0.19]
+LIGHTS = {'sk_wall_lamp': (11, AMBER), 'sk_ceiling_light': (9, WARM), 'sk_lit_amber': (8, AMBER), 'sk_lit_azure': (8, AZURE),
+          'sk_ceiling_amber': (8, AMBER), 'sk_ceiling_azure': (8, AZURE), 'sk_runner_amber': (5, AMBER), 'sk_runner_azure': (5, AZURE),
+          'sk_helm_console': (6, AZURE), 'sk_desk_monitor': (6, AZURE), 'sk_holo_panel': (6, AZURE), 'sk_star_table': (6, AZURE),
+          'sk_server_wall': (3, AZURE), 'sk_cryo_pod': (4, AZURE), 'teleporter_pad': (8, AZURE), 'sk_drive_nozzle': (10, AZURE),
+          'sk_wall_terminal': (4, GREEN), 'sk_status_screen': (4, GREEN), 'sk_console_wall': (4, GREEN), 'ship_computer': (3, GREEN),
+          'sk_power_board': (4, AMBER), 'sk_emergency_beacon': (8, RED), 'sk_beacon_red': (8, RED)}
+# lamps the rooms' skin dresses as a trough in the ceiling where they're set into frame blocks (render/skin_mesh.h): the
+# trough light, and a ship's lamps while they're dark
+SKIN_LAMPS = ('sk_ceiling_light', 'redstone_lamp')
+
 # the fittings drawn as low-poly props (src/assets/prop_lowpoly.cpp), by their prop's name
 PROPS = {'sk_canopy_bay': 'canopy_bay',
          'sk_captain_seat': 'captain_seat', 'sk_crew_seat': 'crew_seat', 'sk_helm_console': 'helm_console', 'sk_cargo_crate': 'cargo_crate',
@@ -270,7 +284,7 @@ def pieces():
     add('sk_frame_glass', 'Framed Window', 'sk_framed_glass', 'glass', dict(GL, skin='window'), (['FIF', 'I I', 'FIF'], {'F': 'sk_framed_glass', 'I': 'iron_ingot'}), glow=True, n=4, base='hull_glass')
     # the faceted canopy bay (src/gen/canopy_bay.h): its glass cells, solid and sealed but drawn as nothing (the glass is the
     # bay's model), and the bay itself, anchored under its centre pane's sill (drawn as src/assets/prop_hull.cpp's model)
-    add('sk_canopy', 'Canopy Glass Cell', 'sk_framed_glass', 'glass', dict(GL, render=0, opaque=False, skin='canopy'), (['GG', 'GG'], {'G': 'sk_framed_glass'}), glow=True, n=4, base='hull_glass')
+    add('sk_canopy', 'Canopy Glass Cell', 'sk_framed_glass', 'glass', dict(GL, render=0, opaque=False, skin='canopy', lightAtt=7), (['GG', 'GG'], {'G': 'sk_framed_glass'}), glow=True, n=4, base='hull_glass')
     add('sk_canopy_bay', 'Canopy Bay', 'sk_metal_dark', 'glass', dict({"render": 6, "opaque": False, "lightAtt": 0}, sound='glass', hardness=5, hull=True, facingModel=True), (['FFF', 'FIF'], {'F': 'sk_framed_glass', 'I': 'iron_ingot'}), n=1, base='hull_glass', model='sk_canopy_bay')
     add('sk_porthole', 'Porthole', 'sk_porthole', 'glass', GL, (['PPP', 'PGP', 'PPP'], {'P': Pn, 'G': 'hull_glass'}), glow=True, n=8, base='hull_glass')
     for kind, nm, rec in (('bulkhead', 'Bulkhead Door', (['PP', 'PP', 'PP'], {'P': Pn})),
@@ -395,6 +409,10 @@ def main(d):
     for key, prop in PROPS.items():
    # (drawn as low-poly props: src/assets/prop_lowpoly.cpp; their boxes stay for collision)
         if key in bkeys: bkeys[key]['lowpoly'] = prop
+    for key, (lvl, col) in LIGHTS.items():   # (the light each fitting gives, and its colour: world/light_color.cpp)
+        if key in bkeys: bkeys[key]['light'] = lvl; bkeys[key]['lightColor'] = col
+    for key in SKIN_LAMPS:
+        if key in bkeys: bkeys[key]['skinLamp'] = True
     for key, tex in RESTYLE.items():   # (the machines' new pictures; space_faces sets their faces and six-way faces)
         if key in bkeys: bkeys[key]['tex'] = tex
     (d / 'space').mkdir(exist_ok=True)

@@ -157,6 +157,33 @@ int main() {
     }
     check(!Q.empty() && wrong == 0, "every quad's light is read in the air it faces (" + std::to_string(wrong) + " wrong)");
   }
+  // ---- the light (docs/research/DIRECTION_NOTES.md B5.3): no squares of light on a plain ceiling; a lamp set into the
+  // ceiling is a trough segment, lit or dark with it; the creases where walls meet floor and ceiling are shaded
+  {
+    int ceilingGlow = 0;
+    for (auto& q : Q) if (q.glow && normal(q).y < -0.9f) ceilingGlow++;
+    check(ceilingGlow == 0, "a plain ceiling has no squares of light (" + std::to_string(ceilingGlow) + " glowing quads on it)");
+    auto withLamp = [&](int kind) {
+      return [&, kind](ivec3 c) { if (c == ivec3(3, 5, 4)) return kind; return room(c); };
+    };
+    for (int kind : {(int)SKIN_LAMP_ON, (int)SKIN_LAMP_OFF}) {
+      std::vector<SkinQuad> Lq;
+      buildSkin(withLamp(kind), ivec3(0), ivec3(6, 5, 8), Lq);
+      int lit = 0, trough = 0;
+      for (auto& q : Lq) {
+        const vec3 m = mid(q);
+        if (m.x > 3.f && m.x < 4.f && m.z > 4.f && m.z < 5.f && std::fabs(m.y - 5.f) < 0.1f) { trough++; if (q.glow) lit++; }
+      }
+      check(trough >= 4 && (kind == SKIN_LAMP_ON ? lit >= 1 : lit == 0),
+            std::string("a lamp in the ceiling, ") + (kind == SKIN_LAMP_ON ? "lit" : "dark") + ": a trough segment (" + std::to_string(trough) + " quads, " + std::to_string(lit) + " glowing)");
+    }
+    float crease = 0, open = 0; int nc = 0, no = 0;
+    for (auto& q : Q) for (int k = 0; k < 4; k++) {
+      if (std::fabs(normal(q).y) > 0.65f && std::fabs(normal(q).y) < 0.75f) { crease += q.ao[k]; nc++; }        // (the fillets, at 45 degrees)
+      else if (std::fabs(normal(q).y) < 0.1f && q.p[k].y > 2.6f && q.p[k].y < 3.4f) { open += q.ao[k]; no++; }   // (mid-wall)
+    }
+    check(nc && no && crease / nc < 1.6f && open / no > 2.5f, "the creases shaded, open wall not (fillets " + std::to_string(nc ? crease / nc : 0) + ", mid-wall " + std::to_string(no ? open / no : 0) + " of 3)");
+  }
   printf("%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;
 }

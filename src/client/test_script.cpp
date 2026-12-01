@@ -322,6 +322,15 @@ void runStep(App& a, const json& st) {
     if (st.value("kind", "boat") == "cart") v = placeCart(*s->level, p->realm, "minecart", b.x, b.y, b.z, 0);
     else v = static_cast<Vehicle*>(spawnBoat(*s->level, p->realm, st.value("boat", "rowboat"), vec3(b) + vec3(0.5f, 0.6f, 0.5f), p->yaw));
     if (v) v->mount(*s->level, *p);
+  } else if (op == "lightSurvey" && s && p) {   // lightSurvey{from, to (rel), tag}: the light over the box's air cells (block and sky: mean, least, most), logged
+    const ivec3 a0 = at(st, "from"), a1 = at(st, "to"); World& w = s->world();
+    double sb = 0, ss = 0; int n = 0, bmin = 15, bmax = 0;
+    for (int x = std::min(a0.x, a1.x); x <= std::max(a0.x, a1.x); x++) for (int y = std::min(a0.y, a1.y); y <= std::max(a0.y, a1.y); y++) for (int z = std::min(a0.z, a1.z); z <= std::max(a0.z, a1.z); z++) {
+      if (w.getBlock(x, y, z) != AIR) continue;
+      const u8 l = w.getLight(x, y, z); const int b = l & 15, k = l >> 4;
+      sb += b; ss += k; n++; bmin = std::min(bmin, b); bmax = std::max(bmax, b);
+    }
+    DQ_LOG("test light %s: %d air cells, block light mean %.2f (least %d, most %d), sky light mean %.2f", st.value("tag", std::string()).c_str(), n, n ? sb / n : 0.0, bmin, bmax, n ? ss / n : 0.0);
   } else if (op == "probe" && s && p) {   // probe{r, key}: blocks whose key holds "key" within r of you, each with what's round it (meta, neighbours)
     const int r = st.value("r", 8); const std::string want = st.value("key", "torch");
     World& w = s->world(); const ivec3 me(glm::floor(p->pos));

@@ -54,7 +54,7 @@ void buildFrom(const Snap& S, Built& B) {
       const vec3 g = (q.p[k] - vec3(B.origin)) / GRID;
       VoxelVertex v;
       v.x = (u16)std::clamp((int)std::lround(g.x), 0, 65535); v.y = (u16)std::clamp((int)std::lround(g.y), 0, 65535); v.z = (u16)std::clamp((int)std::lround(g.z), 0, 65535);
-      v.pad = 0; v.nao = (u8)(VOXEL_FACE_FLAT | 3 << 3);
+      v.pad = 0; v.nao = (u8)(VOXEL_FACE_FLAT | (q.glow ? 3 : q.ao[k]) << 3);   // (the creases' shade in the corner's ao)
       v.rgba = (q.rgba & 0xFFFFFFu) | (q.glow ? (u32)VOXEL_GLOW << 24 : 0xFF000000u);
       md.verts.push_back(v);
     }
@@ -119,6 +119,7 @@ private:
       const BlockId id = (BlockId)i;
       if (k == "wall") kinds[i] = SKIN_WALL; else if (k == "floor") kinds[i] = SKIN_FLOOR; else if (k == "window") kinds[i] = SKIN_WINDOW;
       else if (k == "canopy") kinds[i] = SKIN_OTHER;   // (a canopy bay's glass cell: solid, closes its room, dressed by the bay's model)
+      else if (k == "lamp" || b.has("skinLamp")) kinds[i] = R.tLight[id] > 0 ? SKIN_LAMP_ON : SKIN_LAMP_OFF;   // (set into a frame: a trough segment)
       else if (i != AIR && (bhas(id, BF::Door) || R.tShape[id] == ShapeKind::Door || R.tShape[id] == ShapeKind::Trapdoor)) kinds[i] = SKIN_DOOR;
       else if (i == AIR || !b.solid || b.has("lowpoly") || (b.render != Render::Cube && b.render != Render::Cutout) || R.tShape[id]) kinds[i] = SKIN_AIR;
       if (!k.empty()) anySkin = true;
