@@ -5,6 +5,7 @@
 // by a small ledge (a cuff over a wrist, a boot top round a trouser leg). The head's hair, hat and beard are found in
 // the skin's head pixels and built as solid pieces round the head (planHead, sculptHead).
 #include "assets/char_lowpoly.h"
+#include "assets/look_parts.h"
 #include "assets/armor3d.h"
 #include <cmath>
 #include <algorithm>
@@ -640,7 +641,11 @@ float legOut(float y) { return 0.12f + (12 - y) / 12 * 0.5f; }  // how far apart
 Shape headShapeOf(const SkinPartDef& d, bool round) {
   Shape S; S.mn = d.mn; S.mx = d.mx;
   S.prof[0] = {{24, 0.86f, 1, 0}, {26, 1, 1, 0}, {31, 1, 1, 0}, {32, 0.93f, 1, 0}};
-  if (round) S.chamfer = 0.9f;
+  if (round) {   // rounded as the suit's helmet is: its corners cut, the crown domed over, the jaw drawn in (the face's
+                 // middle stays a flat plane, its pixels square)
+    S.chamfer = 1.0f;
+    S.prof[0] = {{24, 0.84f, 0.92f, 0}, {25.2f, 0.97f, 0.99f, 0}, {26.4f, 1, 1, 0}, {30.6f, 1, 1, 0}, {31.4f, 0.93f, 0.95f, 0}, {32, 0.8f, 0.83f, 0}};
+  }
   return S;
 }
 // the torso: a neck, shoulders, a chest with a ridge down its middle, a waist pulled in at the belt, a hem that flares
@@ -973,6 +978,8 @@ u32 lowPolyQuadColour(const LowPolyMesh& m, size_t quad) {
 }
 
 void buildLowPolyBody(const SkinImage& s, const BodyShape& shape, LowPolyBody& out) {
+  const auto LP = lookPartsRead(s.px.data());
+  const bool made = LP.has_value() || gearRead(s.px.data()).has_value();
   const float aw = s.slim ? 3.f : 4.f, ax = 4 + aw / 2;
   const vec3 P[CP_COUNT] = {{0, 24, 0}, {0, 12, 0}, {ax, 22, 0}, {ax, 18, 0}, {-ax, 22, 0}, {-ax, 18, 0}, {2, 12, 0}, {2, 6, 0}, {-2, 12, 0}, {-2, 6, 0}};
   for (int i = 0; i < CP_COUNT; i++) out.pivot[i] = P[i];
@@ -998,7 +1005,9 @@ void buildLowPolyBody(const SkinImage& s, const BodyShape& shape, LowPolyBody& o
   {
     const Shape S = headShapeOf(D[0], shape.headShape == "round");
     PartBuild B(*T, D[0], S, false, false);
-    const HeadPlan hp = planHead(s, B, *T);
+    // a made character (the creator's: its 3D look or its parts in the skin) is never read for hair, a hat or a beard: its
+    // head stays the plain head, and only what was chosen is added (assets/look_parts.h, assets/gear3d.h)
+    const HeadPlan hp = made ? HeadPlan{} : planHead(s, B, *T);
     out.hatBrim = hp.brim; out.beard = hp.beard; out.hair = hp.cap && hp.brim < 0;
     Out ob{&out.base[CP_HEAD], P[CP_HEAD]}, oo{&out.ovl[CP_HEAD], P[CP_HEAD]};
     startMesh(*ob.m, S, P[CP_HEAD], T); startMesh(*oo.m, S, P[CP_HEAD], T);
@@ -1031,7 +1040,7 @@ void buildLowPolyBody(const SkinImage& s, const BodyShape& shape, LowPolyBody& o
     Shape S; S.mn = d.mn; S.mx = d.mx; S.chamfer = 0.5f; S.side = side ? -1.f : 1.f;
     S.slopeY = 22; S.slope0 = SHOULDER; S.slope1 = 0.5f;
     PartBuild probe(*T, d, S, false, false);
-    int cuff = endRow(probe, 2, 4, 60);
+    int cuff = LP ? 0 : endRow(probe, 2, 4, 60);   // (a made body: no cuff found in its colours)
     const int rows = cuff ? cuff : 2;
     out.handRows[side] = rows;
     const float yh = 12.f + rows;
@@ -1091,7 +1100,7 @@ void buildLowPolyBody(const SkinImage& s, const BodyShape& shape, LowPolyBody& o
     const int up = side ? CP_LEGL_U : CP_LEGR_U, dn = up + 1;
     Shape S; S.mn = d.mn; S.mx = d.mx; S.chamfer = 0.5f; S.side = side ? -1.f : 1.f;
     PartBuild probe(*T, d, S, false, false);
-    const int boot = endRow(probe, 1, 5, 60);
+    const int boot = LP && LP->boots != 255 ? std::min<int>(LP->boots, 9) : endRow(probe, 1, 5, 60);   // (a made body: its feet bare unless shoes were put on)
     out.bootRows[side] = boot;
     S.toe = 1.7f;
     auto out_ = [](float y) { return 0.12f + (12 - y) / 12 * 0.5f; };   // how far apart the legs stand at a height
@@ -1101,6 +1110,9 @@ void buildLowPolyBody(const SkinImage& s, const BodyShape& shape, LowPolyBody& o
       S.endRows = boot; S.ledge = true; S.toeTop = std::max(1.5f, std::min(yb, 3.f));
       S.prof[0] = {{yb, 0.86f, 0.9f, out_(yb)}};
       S.prof[1] = {{0, 1.1f, 1.08f, out_(0)}, {std::max(1.5f, yb - 1.5f), 0.98f, 1.0f, out_(yb - 1.5f)}, {yb, 1.14f, 1.18f, out_(yb)}};
+    } else if (LP) {   // a made body's bare foot: a slim ankle, the foot long and low, toes forward (no sole, no boot top)
+      S.toeTop = 1.3f; S.toe = 2.1f;
+      S.prof[0] = {{0, 0.8f, 0.96f, out_(0)}, {0.9f, 0.78f, 0.92f, out_(0.9f)}, {2.1f, 0.66f, 0.74f, out_(2.1f)}, {4, 0.86f, 0.92f, out_(4)}};
     } else {
       S.toeTop = 2.f;
       S.prof[0] = {{0, 0.98f, 1.02f, out_(0)}, {2, 0.76f, 0.8f, out_(2)}, {4, 0.92f, 0.98f, out_(4)}};

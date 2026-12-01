@@ -4,6 +4,7 @@
 #include "render/creature_models.h"
 #include "render/creature_layer.h"
 #include "render/char_layer.h"
+#include "assets/garment_paint.h"
 #include "assets/char_lowpoly.h"
 #include "assets/tileset.h"
 #include "client/session.h"
@@ -59,11 +60,27 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
       setCharLook(e.value("look", lookWas));
       if (e.value("player", false)) {
         if (!s.player) continue;
+        // skin: another character to draw (a skin reference: "creator:<name>"), dressed in the clothes it was made in
+        // unless "bare"; armor: four armour keys (a space suit's: "patchwork_helmet", "patchwork_chestplate"...);
+        // headY: the height to look at (model blocks) for a close look at a head
+        auto spec = resolveCharacter(e.value("skin", s.player->skin));
+        CharWear wear;
+        if (e.contains("armor") && e["armor"].is_array()) for (int i = 0; i < 4 && i < (int)e["armor"].size(); i++) if (e["armor"][i].is_string()) wear.armor[i] = e["armor"][i].get<std::string>();
+        if (spec->baseBody && !e.value("bare", false)) {
+          WornSet w; w.clothes = spec->creation;
+          for (int i = 0; i < 4; i++) { const std::string m = wear.armor[i].empty() ? "" : wear.armor[i].substr(0, wear.armor[i].find('_')); const bool suit = m == "patchwork" || m == "voidwalker" || m == "pathfinder" || m == "deepfarer" || m == "starborn";
+            if (suit) w.suit[(size_t)(i == 0 ? 0 : i == 3 ? 2 : 1)] = true; else if (!wear.armor[i].empty()) w.armour[(size_t)i] = true; }
+          auto d = std::make_shared<CharacterSpec>(*spec);
+          dressSkin(d->skin, w.clothes, &w);
+          d->hash = d->skin.hash() ^ (d->body.hash() * 31) ^ 0x5eedull;
+          spec = d;
+        }
+        if (e.contains("headY")) { aimY = true; aim(vec3(0, e.value("headY", 1.6f), 0)); }
         VoxelRenderer& VR = voxelRenderer();
         VR.begin(f, f.cam.viewProj, false);
         CharPose ps; ps.yaw = yaw; ps.hasBodyYaw = true; ps.bodyYaw = yaw; ps.time = e.value("time", 1.f);
         CharDrawOpts o; o.light = VoxelLight{1, 0};
-        drawCharacter(*resolveCharacter(s.player->skin), ps, CharWear(), mat4(1), o);
+        drawCharacter(*spec, ps, wear, mat4(1), o);
         VR.end();
         continue;
       }

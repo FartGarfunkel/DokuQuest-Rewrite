@@ -3,6 +3,7 @@
 // three colours with the cloth's own weave (a hash per texel: the same every time, so a dressed skin caches by what's worn).
 #include "assets/garment_paint.h"
 #include "common/noise.h"
+#include "assets/look_parts.h"
 
 namespace dq {
 
@@ -96,7 +97,7 @@ void paintShirt(Pen& P, const Garment& g) {
   const Pal C = palOf(g);
   const std::string& k = g.cut;
   const int sleeve = k == "tee" ? 4 : k == "wrap" ? 6 : k == "tunic" ? 7 : k == "striped" ? 9 : k == "workshirt" || k == "laced" ? 10 : k == "sleeveless" ? -1 : 11;   // the last row of the sleeve
-  const bool untucked = k == "tunic" || k == "smock" || k == "longshirt";
+  const bool untucked = k == "tunic" || k == "smock" || k == "longshirt" || k == "sweater";
   const int last = untucked ? 11 : 8;
   P.part(BODY, false, [&](const At& a) -> Col {
     if (a.f == BOTTOM) return untucked ? C.a : NONE;
@@ -104,6 +105,8 @@ void paintShirt(Pen& P, const Garment& g) {
     if (a.y > last) return NONE;
     Col c = C.a;
     if (k == "striped" && a.y % 2 == 1) c = C.b;
+    if (k == "sweater") { if (a.y >= 10) c = a.x % 2 ? sh(C.a, 0.84f) : C.a; else if ((a.x + a.y) % 4 == 0) c = sh(C.a, 0.9f); }   // the knit, its ribbed hem
+    if (k == "turtleneck" && a.y == 0) c = sh(C.a, 0.85f);
     if (k == "smock" && a.f == FRONT && a.y >= 2 && a.y <= 7 && a.x % 2 == 0) c = sh(c, 0.88f);      // gathered pleats
     if (k == "wrap" && a.f == FRONT && (a.x == a.y || a.x == a.y - 1) && a.y <= 7) c = C.b;           // the wrap's edge across
     if (k == "workshirt" && mid(a) && a.y >= 1) c = a.x == a.w / 2 - 1 ? sh(C.a, 0.86f) : C.a;      // the placket
@@ -127,14 +130,25 @@ void paintShirt(Pen& P, const Garment& g) {
     if (a.y == sleeve) c = k == "tunic" || k == "longsleeve" || k == "laced" ? C.c : k == "workshirt" ? C.b : sh(c, 0.82f);   // the cuff
     if (k == "workshirt" && a.y == sleeve - 1) c = C.b;   // rolled up
     if (k == "smock" && a.y >= 9) c = sh(c, 1.06f);       // full at the wrist
+    if (k == "sweater" && a.y >= 10) c = a.x % 2 ? sh(C.a, 0.84f) : C.a;   // ribbed cuffs
     return c;
   });
 }
 
 // ------------------------------------------------------------------ trousers, skirts (the skin's own layer)
+void paintBib(Pen& P, const Pal& C) {   // the overalls' bib up the chest, its straps over the shoulders, brass buttons
+  P.part(BODY, false, [&](const At& a) -> Col {
+    if (a.f == FRONT && a.y >= 2 && a.y <= 9 && a.x >= 1 && a.x <= a.w - 2) return a.y == 2 ? (a.x == 1 || a.x == a.w - 2 ? C.b : sh(C.a, 0.9f)) : (a.y == 5 && (a.x == 3 || a.x == 4) ? sh(C.a, 0.8f) : C.a);
+    if ((a.f == FRONT || a.f == BACK) && a.y < 2 && (a.x == 1 || a.x == a.w - 2)) return C.a;   // the straps
+    if (a.f == TOP && (a.x == 1 || a.x == a.w - 2)) return C.a;
+    if (a.f == BACK && a.y >= 2 && a.y <= 4 && (a.x == 2 || a.x == a.w - 3)) return C.a;
+    return NONE;
+  });
+}
 void paintLegs(Pen& P, const Garment& g) {
   const Pal C = palOf(g);
   const std::string& k = g.cut;
+  if (k == "overalls") paintBib(P, C);
   const int last = k == "shorts" ? 4 : k == "breeches" ? 7 : k == "skirt" || k == "kilt" ? 6 : 11;
   const bool tartan = k == "kilt";
   auto cloth = [&](const At& a, Col c) {
@@ -156,6 +170,7 @@ void paintLegs(Pen& P, const Garment& g) {
     if ((k == "trousers" || k == "breeches") && outerSide(a) && a.x == a.w / 2) c = sh(C.a, 0.86f);
     if (k == "trousers" && a.f == FRONT && a.y == 5 && a.x == 1) c = sh(C.a, 0.84f);  // the knee's crease
     if (k == "breeches" && a.y == last) c = C.b;                                    // tied at the knee
+    if (k == "overalls" && a.f == FRONT && a.y == 3 && a.x == 1) c = C.b;           // a knee patch's stitch
     if ((k == "skirt" || k == "longskirt") && a.y == last) c = C.c;                 // its hem
     if (k == "longskirt" && a.y >= 4 && a.f == FRONT && a.x == 0) c = sh(c, 0.88f); // folds
     if (k == "shorts" && a.y == last) c = sh(c, 0.84f);
@@ -167,13 +182,15 @@ void paintLegs(Pen& P, const Garment& g) {
 void paintFeet(Pen& P, const Garment& g) {
   const Pal C = palOf(g);
   const std::string& k = g.cut;
-  const int top = k == "tallboots" ? 3 : k == "boots" ? 8 : k == "wraps" ? 8 : 10;
+  const int top = k == "tallboots" ? 3 : k == "boots" ? 8 : k == "furboots" ? 6 : k == "wraps" ? 8 : 10;
   P.legs(false, [&](const At& a) -> Col {
     if (a.f == TOP) return NONE;
     if (a.f == BOTTOM) return k == "sandals" ? sh(C.b, 0.8f) : sh(C.a, 0.62f);   // the sole
     if (a.y < top) return NONE;
     if (k == "sandals") return a.y == 11 ? sh(C.b, 0.75f) : (a.f == FRONT && a.x % 2 == 0) || a.y == 10 && !innerSide(a) ? C.a : NONE;
     if (k == "wraps") return ((a.x + a.y) % 3 == 0) ? C.b : (a.y == 11 ? sh(C.a, 0.8f) : C.a);
+    if (k == "furboots") return a.y <= top + 1 ? ((a.x + a.y) % 2 ? C.b : sh(C.b, 0.88f)) : a.y == 11 ? sh(C.a, 0.7f) : C.a;   // a fur cuff over the boot
+    if (k == "moccasins") return a.y == 10 ? (a.f == FRONT && a.x % 2 ? C.c : C.b) : sh(C.a, 0.9f);   // soft leather, a laced top
     Col c = C.a;
     if (a.y == top) c = k == "shoes" ? sh(C.a, 0.85f) : sh(C.b, 1.08f);              // a turned top
     if (a.y == 11) c = sh(C.a, 0.7f);                                               // the welt
@@ -243,8 +260,18 @@ void paintWaist(Pen& P, const Garment& g) {
 void paintCoat(Pen& P, const Garment& g) {
   const Pal C = palOf(g);
   const std::string& k = g.cut;
-  const int last = k == "waistcoat" ? 9 : k == "jacket" ? 10 : k == "poncho" ? 9 : 11;
+  const int last = k == "waistcoat" ? 9 : k == "jacket" || k == "hoodie" ? 10 : k == "poncho" ? 9 : 11;
   P.part(BODY, true, [&](const At& a) -> Col {
+    if (k == "hoodie") {   // a pullover, a pocket across the front, the hood down behind the neck, ribbed at its hem
+      if (a.f == BOTTOM) return NONE;
+      if (a.f == TOP) return C.a;
+      if (a.y > last) return NONE;
+      if (a.f == BACK && a.y <= 2) return a.y == 2 ? sh(C.a, 0.8f) : sh(C.a, 0.92f);
+      if (a.f == FRONT && a.y >= 6 && a.y <= 8 && a.x >= 1 && a.x <= a.w - 2) return a.y == 6 ? sh(C.a, 0.82f) : C.a;
+      if (a.f == FRONT && a.y <= 3 && (a.x == 3 || a.x == 4)) return a.y == 3 ? C.b : (a.y >= 1 ? C.b : C.a);   // the drawstrings
+      if (a.y == last) return a.x % 2 ? sh(C.a, 0.84f) : C.a;
+      return C.a;
+    }
     if (a.f == BOTTOM) return k == "robe" || k == "longcoat" ? C.a : NONE;
     if (a.f == TOP) return k == "poncho" ? C.a : (a.x == 0 || a.x == a.w - 1 || a.y == 0 || a.y == a.h - 1) ? C.a : NONE;   // round the neck
     if (a.y > last) return NONE;
@@ -289,6 +316,17 @@ void paintNeck(Pen& P, const Garment& g) {
     P.arms(true, [&](const At& a) -> Col { return a.f == TOP || (side(a.f) && a.y <= 1 && !innerSide(a)) ? ((a.x + a.y) % 2 ? C.b : C.a) : NONE; }, 0.12f);
     return;
   }
+  if (k == "shawl") {   // over the shoulders, its ends down the front, fringed
+    P.part(BODY, true, [&](const At& a) -> Col {
+      if (a.f == TOP) return C.a;
+      if (a.f == BACK && a.y <= 4) return a.y == 4 ? (a.x % 2 ? C.c : NONE) : C.a;
+      if ((a.f == RIGHT || a.f == LEFT) && a.y <= 2) return C.a;
+      if (a.f == FRONT && (a.x <= 1 || a.x >= a.w - 2) && a.y <= 6) return a.y == 6 ? (a.x % 2 ? C.c : NONE) : (a.y % 3 == 1 ? C.b : C.a);
+      return NONE;
+    }, 0.09f);
+    P.arms(true, [&](const At& a) -> Col { return a.f == TOP || (side(a.f) && a.y <= 1 && !innerSide(a)) ? C.a : NONE; }, 0.09f);
+    return;
+  }
   P.part(BODY, false, [&](const At& a) -> Col {
     if (k == "neckerchief") {
       if (a.f == FRONT && ((a.y == 0 && a.x >= 1 && a.x <= a.w - 2) || (a.y == 1 && a.x >= 2 && a.x <= a.w - 3) || (a.y == 2 && mid(a)))) return a.y == 0 ? sh(C.a, 0.9f) : C.a;
@@ -312,6 +350,10 @@ void paintFace(Pen& P, const Garment& g) {
     if (k == "spectacles") {
       if (a.f == FRONT) { if (a.y == 3 && (a.x == 0 || a.x == 3 || a.x == 4 || a.x == 7)) return C.a; if (a.y == 2 && (a.x == 1 || a.x == 2 || a.x == 5 || a.x == 6)) return C.a; return NONE; }
       return a.y == 3 && (a.f == RIGHT || a.f == LEFT) && a.x >= 4 ? C.a : NONE;
+    }
+    if (k == "monocle") {
+      if (a.f == FRONT) return (a.y == 3 && (a.x == 4 || a.x == 7)) || (a.y == 2 && (a.x == 5 || a.x == 6)) ? C.a : (a.x == 7 && a.y >= 4 && a.y <= 6) ? C.c : NONE;
+      return NONE;
     }
     if (k == "eyepatch") {
       if (a.f == FRONT) return (a.x == 5 || a.x == 6) && (a.y == 3 || a.y == 4) ? sh(C.a, 0.8f) : a.y == 2 && (a.x < 5 || a.x > 6) ? C.b : NONE;
@@ -352,6 +394,12 @@ void paintHead(Pen& P, const Garment& g) {
       if (a.f == TOP) return (a.x + a.y) % 4 == 0 ? C.b : C.a;
       if (a.y == 0) return C.a;
       if (a.f == BACK && a.y <= 3 && (a.x == 3 || a.x == 4)) return C.a;
+      return NONE;
+    }
+    if (k == "headband") {
+      if (a.f == TOP) return NONE;
+      if (a.y == 1) return a.f == BACK && (a.x == 3 || a.x == 4) ? C.b : C.a;
+      if (a.f == BACK && a.y >= 2 && a.y <= 3 && (a.x == 3 || a.x == 4)) return C.a;   // its tails
       return NONE;
     }
     if (k == "beanie") {
@@ -459,10 +507,29 @@ void dressSkin(SkinImage& skin, const std::array<Garment, CL_COUNT>& clothes, co
     paintOne(P, clothes[s]);
   }
   // the shapes the clothes make, in the 3D look the skin carries (a plain skin has none: its clothes are paint)
+  auto LP = lookPartsRead(skin.px.data());
   if (G) {
     if (!G->outfit.empty()) G->outfit.clear();   // (an old look's outfit: what's worn now is these clothes)
     garmentGearLook(*G, clothes, worn);
+    if (LP) G->beltPick = true;   // (a made character's belt is its own piece, below)
     gearWrite(skin.px.data(), *G);
+  }
+  // a made character's parts: the belt its waist garment is (strap, buckle, loops: assets/look_parts.cpp), and the shoes'
+  // height (bare feet without any)
+  if (LP) {
+    WornSet w = worn ? *worn : WornSet();
+    w.clothes = clothes;
+    const std::string& wk = clothes[CL_WAIST].cut;
+    const bool shown = !wk.empty() && clothLayer(w, CL_WAIST).shapeShown;
+    LP->belt = !shown ? 0 : wk == "belt" ? 1 : wk == "pouchbelt" ? 2 : wk == "sash" ? 3 : wk == "ropebelt" ? 4 : 0;
+    if (LP->belt) {
+      const Pal C = palOf(clothes[CL_WAIST]);
+      auto mute = [](vec3 c) { const float l = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f; return (c + (vec3(l) - c) * 0.14f) * 0.94f; };
+      LP->beltCol = mute(C.a.c); LP->buckleCol = LP->belt == 3 || LP->belt == 4 ? mute(C.a.c) : mute(C.b.c);
+    }
+    const std::string& fk = clothes[CL_FEET].cut;
+    LP->boots = fk == "boots" ? 4 : fk == "tallboots" ? 7 : fk == "furboots" ? 5 : fk == "shoes" ? 2 : 0;
+    lookPartsWrite(skin.px.data(), *LP);
   }
 }
 

@@ -16,6 +16,7 @@
 #include "ui/layout_flow.h"
 #include "assets/cape_tex.h"
 #include "assets/garment_paint.h"
+#include "assets/look_parts.h"
 #include "core/registry.h"
 #include "common/noise.h"
 #include "client/app.h"
@@ -512,6 +513,7 @@ private:
         slider("Head size", L.shape.head, 0.9f, 1.2f, 6);
         choice("Head shape", ccList("headShape"), L.shape.headShape);
         heading("Skin");
+        if (const People* P = lookPeople(L.species); P && !P->skins.empty()) swatches((std::string(P->name) + " tones").c_str(), P->skins, L.skin);
         swatches("Skin tone", ccPalette("skin2"), L.skin);
         swatches("Other tones", ccPalette("skinFantasy"), L.skin);
         choice("Skin pattern", ccList2("pattern"), L.pattern);
@@ -530,29 +532,29 @@ private:
         swatches("Lips", ccPalette("lips"), L.lipCol, "Natural");
         choice("Cheeks", ccList2("cheeks"), L.cheeks);
         choice("Age", ccList2("age"), L.age);
-        choice("Ears", ccList("ears"), L.ears);
+        choice("Ears", partList(lookEars()), L.ears);
         heading("Marks");
         choice("Face marks", ccList2("marks2"), L.marks);
         if (L.marks == "paint" || L.marks == "stripes" || L.marks == "dots" || L.marks == "tear") swatches("Mark colour", ccPalette("mark"), L.markCol);
         break;
       case T_HAIR:
         heading("Hair");
-        choice("Style", ccList2("hair2"), L.hair);
+        hairLengthRow();
+        choice("Style", partList(lookHairStyles()), L.hair);
         swatches("Colour", ccPalette("hair2"), L.hairCol, nullptr, [&] { if (look.beardCol.empty() || look.beardCol == look.hairCol) look.beardCol = look.hairCol; });
         swatches("Tips", ccPalette("hair2"), L.hairTips, "None");
         heading("Face hair");
-        choice("Beard", ccList2("beard2"), L.beard);
+        choice("Beard", partList(lookBeards()), L.beard);
         if (L.beard != "none") swatches("Beard colour", ccPalette("hair2"), L.beardCol, "The hair's");
         break;
       case T_EXTRAS: {
-        heading("Horns, tusks and tails");
+        heading("Horns, beaks, muzzles and tails");
         headRows = true;
+        choice("Muzzle or beak", partList(lookMuzzles()), L.muzzle);
         choice("Horns", ccList("horns"), L.horns);
-        if (L.horns != "none") swatches("Horn colour", ccPalette("horn2"), L.hornCol);
+        choice("Tail", partList(lookTails()), L.tailKind);
+        swatches("Horn, beak and fin colour", ccPalette("horn2"), L.hornCol);
         toggle("Tusks", L.tusks);
-        toggle("Snout", L.snout);
-        toggle("Scales", L.scales);
-        toggle("Tail", L.tail);
         toggle("Big nose", L.nose);
         heading("On the back");
         choice("Cape", ccList("cape"), L.cape);
@@ -607,11 +609,28 @@ private:
     (void)a;
   }
   // the people: their usual features come and go with them (horns, tusks, a snout...)
+  // the people: its tones, its usual parts and proportions come with it (assets/look_parts.h lookPeoples)
   void peopleRow() {
+    CCList list;
+    for (auto& p : lookPeoples()) list.push_back({p.key, p.name});
+    if (!lookPeople(look.species)) list.push_back({look.species, look.species + " (from before)"});   // (an older character's: kept)
     const std::string was = look.species;
     std::string sp = was;
-    choice("People", ccList("species"), sp);
-    if (sp != was) { look.species = was; ccSetSpecies(look, sp); apply(); }
+    choice("People", list, sp);
+    if (sp != was) { ccApplyPeople(look, sp); apply(); }
+    if (const People* P = lookPeople(look.species)) note(P->about);
+  }
+  static CCList partList(const std::vector<PartChoice>& l) { CCList c; for (auto& p : l) c.push_back({p.key, p.name}); return c; }
+  // the hair's styles by length (left and right on this row jump to the first style of the next length)
+  void hairLengthRow() {
+    static const char* LEN[4] = {"Short", "Medium", "Long", "Big and the peoples' own"};
+    int cur = 0; for (auto& p : lookHairStyles()) if (look.hair == p.key) cur = p.length;
+    RowAt r = rowFrame("Length");
+    label(r, "Length");
+    const int d = r.step + arrows(r, LEN[cur]);
+    if (!d) return;
+    const int want = floormod(cur + d, 4);
+    for (auto& p : lookHairStyles()) if (p.length == want && std::string(p.key) != "bald") { push(); look.hair = p.key; apply(); break; }
   }
   void sexRow() {
     const bool was = look.sex == "f";

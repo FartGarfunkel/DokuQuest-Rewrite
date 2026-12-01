@@ -11,6 +11,8 @@
 #include "sim/player.h"
 #include "core/registry.h"
 #include "assets/suit_model.h"
+#include "assets/look_parts.h"
+#include "assets/char_lowpoly.h"
 #include "assets/tileset.h"
 #include "assets/pack_armor.h"
 #include "core/init.h"
@@ -316,6 +318,75 @@ static void checkWearing() {
   CHECK(r.clothesSet && !Player().clothesSet, "and whether the starting clothes were handed out");
 }
 
+// the owner's rules for a made character: the base body stays plain (nothing found in its pixels), only what was chosen
+// is added, once; hair keeps its length and lies outside the back; everything on the head fits inside the suit's helmet
+static float bowlR(float y) {   // the suit helmet's bowl (assets/suit_model.cpp), its panels' middles
+  const float R[][2] = {{-1.2f, 4.8f}, {0.1f, 5.45f}, {2.4f, 5.85f}, {5.8f, 5.85f}, {8.3f, 5.2f}, {9.8f, 3.6f}, {10.5f, 1.3f}};
+  if (y <= R[0][0]) return R[0][1] * 0.966f;
+  for (int i = 1; i < 7; i++) if (y <= R[i][0]) return (R[i - 1][1] + (R[i][1] - R[i - 1][1]) * (y - R[i - 1][0]) / (R[i][0] - R[i - 1][0])) * 0.966f;
+  return 0;
+}
+static void checkParts() {
+  printf("a made character's parts\n");
+  // the peoples: the three gone, the references' kinds in
+  for (const char* gone : {"orc", "tiefling", "dragonborn"}) CHECK(!lookPeople(gone), "%s is no longer offered", gone);
+  CHECK(lookPeoples().size() >= 13 && lookPeople("plumed") && lookPeople("leafkin") && lookPeople("finfolk") && lookPeople("vulpin") && lookPeople("automaton"),
+        "%zu peoples, bird, plant, sea, fox and made folk among them", lookPeoples().size());
+  CHECK(lookHairStyles().size() >= 45 && lookBeards().size() >= 15 && lookEars().size() >= 10 && lookMuzzles().size() >= 7, "%zu hair styles, %zu beards, %zu ears, %zu muzzles",
+        lookHairStyles().size(), lookBeards().size(), lookEars().size(), lookMuzzles().size());
+  // an older character of a people no longer offered: the human body, its features kept as parts
+  CharLook O = CharLook::fromJson(json{{"species", "dragonborn"}, {"snout", true}, {"tail", true}, {"scales", true}});
+  ccClothesFromOutfit(O);
+  CHECK(O.species == "human" && O.muzzle == "snout" && O.tailKind == "thick", "an older dragon-folk character keeps its snout and tail as parts");
+  // the record in the skin, written and read back
+  CharLook L = ccNewLook(11u); ccApplyPeople(L, "vulpin"); L.beard = "goatee"; L.hair = "long";
+  LookParts P = ccLookParts(L);
+  SkinImage s; lookPartsWrite(s.px.data(), P);
+  auto R = lookPartsRead(s.px.data());
+  CHECK(R && *R == P, "the parts record goes into the skin and comes back the same");
+  CHECK(lookHairStyles()[P.hair].key == std::string("long") && lookEars()[P.ears].key == std::string("fox") && lookMuzzles()[P.muzzle].key == std::string("fox"),
+        "the fox folk's ears and muzzle, the long hair chosen");
+  CHECK(!lookPartsRead(paintDefaultSkin().px.data()), "a plain skin carries none");
+  // the base body: nothing found in it, the feet bare
+  CharLook B = ccNewLook(12u); B.hair = "long"; B.beard = "full"; B.clothes = {};
+  SkinImage base; ccPaintBase(B, base);
+  LowPolyBody LB; buildLowPolyBody(base, B.shape, LB);
+  CHECK(!LB.hair && !LB.beard && LB.hatBrim < 0, "a made head is never read for hair, a beard or a hat (its pixels make no pieces)");
+  CHECK(LB.bootRows[0] == 0 && LB.bootRows[1] == 0, "in underwear the feet are bare (no boot found)");
+  auto G = gearRead(base.px.data());
+  CHECK(G && G->hair == "bald" && G->beard == "none" && G->ears == "round" && !G->snout && !G->tail, "its 3D look adds no hair, beard, ears or muzzle (no doubles)");
+  SkinImage booted = base; std::array<Garment, CL_COUNT> c{}; c[CL_FEET] = makeGarment("boots"); c[CL_WAIST] = makeGarment("belt");
+  dressSkin(booted, c);
+  LowPolyBody LB2; buildLowPolyBody(booted, B.shape, LB2);
+  auto RB = lookPartsRead(booted.px.data());
+  CHECK(LB2.bootRows[0] == 4 && RB && RB->belt == 1, "boots put on are boots; a belt put on is a belt piece");
+  WornSet suit; suit.suit = {true, true, true};
+  SkinImage suited = base; dressSkin(suited, c, &suit);
+  CHECK(lookPartsRead(suited.px.data())->belt == 0, "under the suit the belt is left off");
+  // every hair, beard, ear and muzzle: painted, the hair's length kept, inside the helmet when it's on
+  int outside = 0, badLen = 0, intoBack = 0, untex = 0, underHat = 0;
+  std::string worst;
+  for (size_t h = 0; h < lookHairStyles().size(); h++) {
+    LookParts Q; Q.hair = (u8)h; Q.beard = (u8)(h % lookBeards().size()); Q.ears = (u8)(h % lookEars().size()); Q.muzzle = (u8)(h % lookMuzzles().size());
+    const auto free = lookPartGeometry(Q, 4, PF_FREE), hat = lookPartGeometry(Q, 4, PF_HAT), helm = lookPartGeometry(Q, 4, PF_SUIT);
+    if (!free.textured || !helm.textured) untex++;
+    const int len = lookHairStyles()[h].length;
+    Q.beard = 0; Q.ears = 0; Q.muzzle = 0;
+    const auto hairOnly = lookPartGeometry(Q, 4, PF_FREE);
+    if (len == 0 && hairOnly.points.count("head")) for (auto& p : hairOnly.points.at("head")) if (p.y < 2.0f && std::string(lookHairStyles()[h].key) != "antenna") { badLen++; worst = lookHairStyles()[h].key; break; }
+    if (len == 0 && hairOnly.points.count("body")) { badLen++; worst = lookHairStyles()[h].key; }
+    if (hairOnly.points.count("body")) for (auto& p : hairOnly.points.at("body")) if (p.z < 3.0f || p.y < 5.5f) { intoBack++; worst = lookHairStyles()[h].key; break; }
+    if (helm.points.count("body")) outside++;
+    if (helm.points.count("head")) for (auto& p : helm.points.at("head")) if (p.y < -1.25f || std::hypot(p.x, p.z) > bowlR(p.y) - 0.05f) { outside++; worst = std::string(lookHairStyles()[h].key) + "/" + lookBeards()[h % lookBeards().size()].key + "/" + lookEars()[h % lookEars().size()].key + "/" + lookMuzzles()[h % lookMuzzles().size()].key + strFormat(" at %.1f,%.1f,%.1f", p.x, p.y, p.z); break; }
+    if (hat.points.count("head")) for (auto& p : hat.points.at("head")) if (p.y > 9.3f) { underHat++; break; }
+  }
+  CHECK(untex == 0, "every piece painted from its pictures (no flat planes but lights)");
+  CHECK(badLen == 0, "short styles stay short: nothing below the ears, nothing down the back (%s)", worst.c_str());
+  CHECK(intoBack == 0, "long hair lies outside the back and stops at the shoulder blades (%s)", worst.c_str());
+  CHECK(outside == 0, "in the suit's helmet everything on the head fits inside its bowl (%s)", worst.c_str());
+  CHECK(underHat == 0, "under a hat nothing stands up through it");
+}
+
 int main(int argc, char** argv) {
   std::string ud = "build/test-look-userdir";
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) ud = argv[++i];
@@ -330,6 +401,7 @@ int main(int argc, char** argv) {
   checkCompositor();
   checkSuit();
   checkWearing();
+  checkParts();
   printf("look: %d passed, %d failed\n", passes, fails);
   return fails;
 }

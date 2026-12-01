@@ -22,6 +22,7 @@
 #include "render/char_layer.h"
 #include "assets/garment_paint.h"
 #include "assets/suit_model.h"
+#include "assets/look_parts.h"
 #include "render/spell_hands.h"
 #include "assets/shield3d.h"
 #include "assets/item_lowpoly_armour.h"
@@ -1429,6 +1430,22 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
       if (fm == R.gear.end() || !mesh.ready()) continue;
       if (part == "body" || part == "skirtF" || part == "skirtB") voxelRenderer().clip = fpClipLook;
       VR.draw(mesh.gl, fm->second * mesh.local(), light, tint);
+      bodyClip(false);
+    }
+  }
+  // ---- a made character's chosen parts (assets/look_parts.h): hair, beard, ears, a muzzle or beak on the head; long hair,
+  // a tail and the belt on the torso. Pressed close under a hat or a helmet of armour, inside the suit's helmet when it's on
+  if (o.detail) if (const auto LP = lookPartsRead(spec.skin.px.data())) {
+    const bool suitHelm = !suitLook[0].empty();
+    const bool hatOn = (!AR[0].empty() && !hatItem) || hatItem || (L && (L->hood || L->hat != "none"));
+    const LookPartMeshes& PM = lookPartMeshes(*LP, M.aw, suitHelm ? PF_SUIT : hatOn ? PF_HAT : PF_FREE);
+    for (auto& [part, list] : PM.byPart) {
+      const int pi = part == "head" ? CP_HEAD : CP_BODY;
+      if (!shows(pi) || (o.headOnly && pi != CP_HEAD)) continue;
+      if (pi == CP_BODY && !suitLook[1].empty()) continue;   // (inside the suit)
+      const mat4 m = R.part[pi] * R.scale[pi];
+      bodyClip(pi == CP_BODY);
+      for (const CharMesh* cm : list) VR.draw(cm->gl, m * cm->local(), light, tint);
       bodyClip(false);
     }
   }
