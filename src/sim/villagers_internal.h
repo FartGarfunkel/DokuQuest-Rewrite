@@ -44,7 +44,11 @@ NpcNavStats& npcNavStats();
 // a villager's mind (the original kept these on the Mob: goal, holdT, confront, greeted, npcDoors...)
 struct NpcMind {
   std::string meal;   // (at supper: what they're eating, the table's food: sim/villager_ai.cpp)
-  ivec3 mealTable{0}; int mealKind = -1; i64 mealDay = -1;   // (which meal it was: 0 breakfast, 1 lunch, 2 supper; a new one, a new dish)
+  ivec3 mealTable{0}; int mealKind = -1; i64 mealDay = -1;
+  // the day as data (sim/villager_plans.cpp): the activity (-1 none), its step, the step's time, its loop count, where
+  // it's going, the seat it's in, what it put in their hand; when each activity was last done
+  int planAct = -1, planStep = 0, planLoops = -1; float planT = 0, planCheckT = 0, planSayT = 0; bool planGoalSet = false, planSeated = false, planStarted = false;
+  vec3 planGoal{0}; ivec3 planSeat{0}; int planSeatF = 0; std::map<int, i64> planDone;   // (which meal it was: 0 breakfast, 1 lunch, 2 supper; a new one, a new dish)
   bool hasGoal = false; vec3 goal{0}; float goalT = 0; int goalSerial = 0, lastSerial = -1;
   float lookT = 0, waveT = 0, holdT = 0; u32 holdBy = 0;
   u32 confront = 0; float confrontT = 0; bool confrontSaid = false; std::string confrontVictim;
@@ -136,6 +140,21 @@ void later(Level& lv, double secs, const Player& p, const std::string& text);
 
 // villager_ai.cpp
 OptMove npcBrain(Level& lv, Creature& e, Entity* p, float dist, float dt);
+// seats at tables (meals, sim/villager_ai.cpp): a seat, the way it faces the table, the table
+struct VMealSeat { ivec3 at{0}; int f = 0; ivec3 table{0}; };
+const std::vector<VMealSeat>& homeTableSeats(Level& lv, const Village& v, ivec3 bed);   // a house's (round its bed)
+const VBld* innOf(const Village& v);                                                    // the inn (the innkeeper's building)
+const std::vector<VMealSeat>& innTableSeats(Level& lv, const VBld& b);
+// a free one of these for this villager, held for it a few seconds at a time (null: none); a seat's key; who holds which
+const VMealSeat* mealSeatFor(Level& lv, const std::vector<VMealSeat>& seats, Creature& e, int idx, double now);
+i64 seatKey(ivec3 a);
+std::unordered_map<i64, std::pair<u32, double>>& mealHeld();
+bool seatTakenByPlayer(Level& lv, ivec3 at);                  // a player sitting in it (sim/build.cpp sitOn)
+void sayMySeat(Level& lv, Creature& e, NpcMind& M, double now);   // "that's my seat" (now and then)
+// villager_plans.cpp: the day as data (data/villager_days.json): an activity that has this villager now, else nullopt
+// (the built-in day goes on). freeFrom: when the day's work is done; mealNow: a meal at home is due (it waits for it)
+OptMove npcPlan(Level& lv, Creature& e, NpcMind& M, json& N, const Village& v, int idx, double ph, bool night, double freeFrom, bool mealNow,
+                bool hasHome, ivec3 homeAt, const std::vector<VSeatSpot>& seats, float dt);
 OptMove npcGo(Level& lv, Creature& e, NpcMind& M, vec3 t, float dt, float speed);   // walk there (its own A*: sim/npc_path.cpp)
 void npcUnclimb(Creature& e, NpcMind& M);   // off a ladder (gravity back)
 // a guard's turn on lookout, up a stone tower's lift (sim/villager_lookout.cpp): a move while it's on that duty, else none

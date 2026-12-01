@@ -589,7 +589,6 @@ static OptMove npcService(Level& lv, Creature& e, NpcMind& M, const Village& v, 
 
 // ---- supper at home (docs/RESEARCH_IDEAS.md A1.3): a house's table and the seats drawn up to it, found round the bed (in
 // its building when it has one), a minute or two at a time; who sits where, held while they're there (one each)
-struct VMealSeat { ivec3 at{0}; int f = 0; ivec3 table{0}; };
 // the tables in a box and the seats drawn up to them, kept a minute and a half at a time (keyed by where they're looked for)
 static const std::vector<VMealSeat>& tableSeatsIn(Level& lv, i64 key, int x0, int x1, int y0, int y1, int z0, int z1) {
   struct Cached { double at = -1e9; std::vector<VMealSeat> seats; };
@@ -615,9 +614,9 @@ static const std::vector<VMealSeat>& tableSeatsIn(Level& lv, i64 key, int x0, in
   }
   return C.seats;
 }
-static i64 seatKey(ivec3 a) { return ((i64)(a.x & 0x1FFFFF) << 42) | ((i64)(a.y & 0x1FFFFF) << 21) | (i64)(a.z & 0x1FFFFF); }
+i64 seatKey(ivec3 a) { return ((i64)(a.x & 0x1FFFFF) << 42) | ((i64)(a.y & 0x1FFFFF) << 21) | (i64)(a.z & 0x1FFFFF); }
 // a house's: round its bed (its building's walls when it has one)
-static const std::vector<VMealSeat>& homeTableSeats(Level& lv, const Village& v, ivec3 bed) {
+const std::vector<VMealSeat>& homeTableSeats(Level& lv, const Village& v, ivec3 bed) {
   int x0 = bed.x - 7, x1 = bed.x + 7, z0 = bed.z - 7, z1 = bed.z + 7, y0 = bed.y - 1, y1 = bed.y + 1;
   for (const VBld& b : v.blds) if (bed.x >= b.x0 && bed.x <= b.x1 && bed.z >= b.z0 && bed.z <= b.z1) {   // (every floor of it: a bed upstairs, the table down)
     x0 = b.x0; x1 = b.x1; z0 = b.z0; z1 = b.z1; y0 = std::min(y0, b.y - 1); y1 = std::max(y1, b.y + std::max(2, b.H)); break;
@@ -625,25 +624,25 @@ static const std::vector<VMealSeat>& homeTableSeats(Level& lv, const Village& v,
   return tableSeatsIn(lv, seatKey(bed), x0, x1, y0, y1, z0, z1);
 }
 // the inn (the innkeeper's building), and its tables (every floor of it)
-static const VBld* innOf(const Village& v) {
+const VBld* innOf(const Village& v) {
   for (const VBld& b : v.blds) if (b.job == "innkeeper" || b.type == "tavern" || b.type == "inn") return &b;
   for (const VFolk& f : v.folk) if (f.job == "innkeeper" && f.hasWork)   // (else the building the innkeeper works in)
     for (const VBld& b : v.blds) if (f.work.x >= b.x0 && f.work.x <= b.x1 && f.work.z >= b.z0 && f.work.z <= b.z1) return &b;
   return nullptr;
 }
-static const std::vector<VMealSeat>& innTableSeats(Level& lv, const VBld& b) {
+const std::vector<VMealSeat>& innTableSeats(Level& lv, const VBld& b) {
   static const std::vector<VMealSeat> none;
   if (b.x1 < b.x0 || b.z1 < b.z0) return none;
   return tableSeatsIn(lv, seatKey(ivec3(b.x0, b.y, b.z0)) ^ (i64)0x5A5A5A5A5A5ALL, b.x0, b.x1, b.y - 1, b.y + std::max(4, b.H), b.z0, b.z1);
 }
-static std::unordered_map<i64, std::pair<u32, double>>& mealHeld() { static std::unordered_map<i64, std::pair<u32, double>> m; return m; }
+std::unordered_map<i64, std::pair<u32, double>>& mealHeld() { static std::unordered_map<i64, std::pair<u32, double>> m; return m; }
 // someone (a player) sitting in the seat at `at` (sim/build.cpp sitOn: a seat entity on that block)
-static bool seatTakenByPlayer(Level& lv, ivec3 at) {
+bool seatTakenByPlayer(Level& lv, ivec3 at) {
   for (auto& e : lv.entities()) if (e && !e->removed && e->type == "seat" && e->data.value("bx", 0) == at.x && e->data.value("by", 0) == at.y && e->data.value("bz", 0) == at.z) return true;
   return false;
 }
 // "that's my seat": once in a while, when the seat it meant to take has someone in it
-static void sayMySeat(Level& lv, Creature& e, NpcMind& M, double now) {
+void sayMySeat(Level& lv, Creature& e, NpcMind& M, double now) {
   if (now - M.seatTakenSaid < 120) return;
   M.seatTakenSaid = now;
   static const char* L[] = {"Oh, that's my seat. Never mind.", "Someone's in my chair. I'll sit here, then.", "That's where I usually sit... no matter."};
@@ -652,7 +651,7 @@ static void sayMySeat(Level& lv, Creature& e, NpcMind& M, double now) {
   npcSay(lv, e, L[0], 0.45f);
 }
 // the seat at a table this one takes (its own, kept a few seconds at a time; another's skipped); null: none free
-static const VMealSeat* mealSeatFor(Level& lv, const std::vector<VMealSeat>& seats, Creature& e, int idx, double now) {
+const VMealSeat* mealSeatFor(Level& lv, const std::vector<VMealSeat>& seats, Creature& e, int idx, double now) {
   if (seats.empty()) return nullptr;
   auto& held = mealHeld();
   const int n = (int)seats.size();
@@ -787,6 +786,14 @@ static Move brainInner(Level& lv, Creature& e, NpcMind& M, json& N, const Villag
   // home: their own, their partner's (moved in), their parents' (a child) — sim/villager_family.cpp
   ivec3 homeAt(0); int homeF = 0; bool homeShared = false;
   const bool hasHome = npcHome(lv, v, idx, homeAt, homeF, homeShared);
+  // the day as data (sim/villager_plans.cpp, data/villager_days.json): an activity that has them now (sheltering from a
+  // storm, a rainy day's work at the kitchen table, a book on a bench of an evening...) over the day below; a meal due
+  // at home comes first
+  {
+    const double freeFrom = folk && folk->hasWork ? (shop ? 0.46 : longDay ? 0.42 : 0.3) : 0.04;
+    const bool mealNow = !night && hasHome && !npcIsChild(lv, v.id, idx) && (ph < 0.035 || (ph >= supperAt && ph < supperAt + 0.04)) && !homeTableSeats(lv, v, homeAt).empty();
+    if (OptMove m = npcPlan(lv, e, M, N, v, idx, ph, night, freeFrom, mealNow, hasHome, homeAt, seats, dt)) return *m;
+  }
   if (night && folk && folk->noBed && !homeShared) { goal = vec3(folk->home); hasGoal = true; act = IDLE; }   // no bed of their own: the night at the hall
   else if (night && hasHome) { goal = vec3(homeAt); hasGoal = true; act = SLEEP; }
   else if (!night) if (OptMove m = childDay(lv, e, M, v, idx, ph, dt)) return *m;   // (a child: lessons, then play)

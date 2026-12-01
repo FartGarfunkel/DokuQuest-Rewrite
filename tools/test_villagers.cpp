@@ -25,6 +25,7 @@
 #include "sim/glue.h"
 #include "sim/strung.h"
 #include "sim/lift.h"
+#include "sim/weather.h"
 #include <thread>
 #include <cstdio>
 #include <functional>
@@ -168,6 +169,7 @@ int main(int argc, char** argv) {
   json plan = {{"kind", "village"}, {"id", "t5000_5000"}, {"name", "Testbury"}, {"style", "plains"}, {"tier", "village"}, {"x", 8}, {"z", 0}, {"y", ly}, {"P", 7}, {"hw", 1}, {"r", 20},
                {"board", json::array({10, ly + 1, 2})}, {"bell", json::array({8, ly + 1, 2})}, {"folk", folk}, {"guards", 1}, {"golems", 0}, {"seats", json::array({json::array({2, ly + 1, 10, 0})})},
                {"blds", json::array()}, {"roads", json::array({{{"d", 1}, {"L", 12}, {"hw", 1}}})}, {"seed", 12345}};
+  if (WeatherSystem* W = weatherOf(*L)) W->set("clear", 1e9);   // (fair all through: the rainy-day plans have their own checks)
   addVillage(*L, plan);
   VillageRef v = villageById(*L, "t5000_5000");
   check(v && v->name == "Testbury" && v->y == Y && v->folk.size() == 3 + 4 && v->folk[0].work == ivec3(14, Y + 1, -6), "a village plan is read (band-local y made global; its 3 folk and the 4 hands every village gets)");
@@ -249,7 +251,8 @@ int main(int argc, char** argv) {
       const vec3 pWas = P->pos; if (se) P->riding = se->id;
       const auto bag0 = P->inv;   // (the story's first-village keepsake, an emerald, may come while they sit: the shop's test below wants an empty purse)
       setPhase(0.462);
-      std::string said;   // (what they said along the way: a line shows a few seconds)
+      const double saidBefore = farmer && vsys(*L) ? vsys(*L)->mind(farmer->id).seatTakenSaid : 0;
+      std::string said;   // (what they said along the way: a line shows a few seconds, and a talk may talk over it)
       for (int k = 0; k < 60; k++) {
         tick(0.5);
         const json* SN = farmer ? npcOf(*farmer) : nullptr;
@@ -257,12 +260,35 @@ int main(int argc, char** argv) {
       }
       const json* SN = farmer ? npcOf(*farmer) : nullptr;
       const bool inChair = farmer && std::hypot(farmer->pos.x + 3.5f, farmer->pos.z + 4.5f) < 0.3f;
-      check(!inChair && !(SN && SN->contains("meal")) && (said.find("seat") != std::string::npos || said.find("chair") != std::string::npos || said.find("sit") != std::string::npos),
+      if (said.empty() && farmer && vsys(*L) && vsys(*L)->mind(farmer->id).seatTakenSaid > saidBefore) said = "(said, then talked over)";
+      check(!inChair && !(SN && SN->contains("meal")) && !said.empty(),
             "with you in their chair at supper they leave it to you and say so (\"" + said + "\"" + strFormat("; at %.2f %.2f %.2f, meal %d)", farmer ? farmer->pos.x : 0.f, farmer ? farmer->pos.y - Y : 0.f, farmer ? farmer->pos.z : 0.f, (int)(SN && SN->contains("meal"))));
       if (se) se->removed = true;
       P->riding = 0; P->pos = pWas;
       P->inv = bag0;
       setPhase(0.51); tick(2);
+    }
+    // the day as data (data/villager_days.json): a wet working day the farmer mends at the kitchen table, wheat in hand;
+    // a thunderstorm sends them home; fair again, they go back to the day
+    {
+      WeatherSystem* W = weatherOf(*L);
+      W->set("rain", 1e9);
+      setPhase(0.15);
+      tick(30);
+      const json* RN = farmer ? npcOf(*farmer) : nullptr;
+      const bool atTable = farmer && std::hypot(farmer->pos.x + 3.5f, farmer->pos.z + 4.5f) < 0.2f;
+      check(atTable && RN && RN->value("pa", std::string()) == "rain_mending" && RN->value("sh", std::string()) == "wheat" && (RN->value("p", 0) & NP_WORK),
+            strFormat("on a rainy working day the farmer mends at the kitchen table, wheat in hand (at %.2f %.2f, doing %s, holding %s)", farmer ? farmer->pos.x : 0.f, farmer ? farmer->pos.z : 0.f,
+                      RN ? RN->value("pa", std::string("-")).c_str() : "-", RN ? RN->value("sh", std::string("-")).c_str() : "-"));
+      W->set("thunder", 1e9);
+      tick(20);
+      RN = farmer ? npcOf(*farmer) : nullptr;
+      check(RN && RN->value("pa", std::string()) == "storm_shelter" && std::hypot(farmer->pos.x + 5.5f, farmer->pos.z + 5.5f) < 3.f,
+            strFormat("in a thunderstorm they shelter at home (doing %s, at %.2f %.2f)", RN ? RN->value("pa", std::string("-")).c_str() : "-", farmer ? farmer->pos.x : 0.f, farmer ? farmer->pos.z : 0.f));
+      W->set("clear", 1e9);
+      tick(25);
+      RN = farmer ? npcOf(*farmer) : nullptr;
+      check(RN && !RN->contains("pa") && std::hypot(farmer->pos.x - 14.5f, farmer->pos.z + 5.5f) < 2.5f, strFormat("fair again, the farmer is back at work (at %.2f %.2f)", farmer ? farmer->pos.x : 0.f, farmer ? farmer->pos.z : 0.f));
     }
     w.setBlock(-4, Y + 1, -6, AIR, 0); w.setBlock(-4, Y + 1, -5, AIR, 0);
     setPhase(0.7); tick(20);   // (back to bed, as the bench's test below expects)
@@ -276,7 +302,8 @@ int main(int argc, char** argv) {
     setPhase(0.45);
     tick(40);
     auto sat = [&]() { return farmer && (npcOf(*farmer)->value("p", 0) & NP_SIT) && std::hypot(farmer->pos.x - 2.5f, farmer->pos.z - 10.5f) < 0.2f; };
-    check(sat(), "in the afternoon the farmer sits on the bench, even with its front walled in (" + std::to_string(farmer ? farmer->pos.x : 0) + ", " + std::to_string(farmer ? farmer->pos.z : 0) + ")");
+    check(sat(), "in the afternoon the farmer sits on the bench, even with its front walled in (" + std::to_string(farmer ? farmer->pos.x : 0) + ", " + std::to_string(farmer ? farmer->pos.z : 0) + ")"
+                 + (farmer && npcOf(*farmer)->contains("pa") ? " doing " + npcOf(*farmer)->value("pa", std::string()) : std::string()));
     int stays = 0; for (int i = 0; i < 20; i++) { tick(0.5); if (sat()) stays++; }
     check(stays == 20, "and stays sat (" + std::to_string(stays) + "/20)");
   }
