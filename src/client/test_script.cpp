@@ -421,7 +421,7 @@ void runStep(App& a, const json& st) {
       if (!clear(x, y, z) || !clear(x, y + 1, z) || clear(x, y - 1, z) || ivec3(x, y, z) == t || ivec3(x, y + 1, z) == t) continue;
       const vec3 eye(x + 0.5f, y + p->eye, z + 0.5f);
       const float dist = glm::distance(eye, tc);
-      if (dist > 4.2f || dist >= bd) continue;
+      if (dist > 4.6f || dist >= bd) continue;   // (the reach is 5; test_ship holds every panel to 4.5)
       const RayHit h = raycastBlocks(w, glm::dvec3(eye), glm::normalize(tc - eye), 6.f);   // (the look itself lands on it: nothing in the way)
       if (h.hit && h.block == t) { bd = dist; best = vec3(x + 0.5f, (float)y, z + 0.5f); }
     }
@@ -487,6 +487,8 @@ void runStep(App& a, const json& st) {
       for (const std::string& w : S.worlds) if (const BodyCard* b = bodyCard(w))
         DQ_LOG("test:   %s %s: %s, air %s, gravity %.2f, %d/%d C, rad %d, realm %d", w.c_str(), b->name.c_str(), b->kind.c_str(), b->air.c_str(), b->gravity, (int)b->tempDay, (int)b->tempNight, b->rad, b->realm);
     }
+  } else if (op == "fault" && s) {   // fault{kind}: a fault in flight, now (sim/ship.h)
+    shipStartFault(*s->level, st.value("kind", std::string("breaker")));
   } else if (op == "deal" && s && p) {   // deal{stall, index}: buy (or sell) once at the waystation (sim/station.h)
     const bool ok = stationDeal(*s->level, *p, st.value("stall", std::string("depot")), st.value("index", 0));
     result(ok == st.value("expect", true), "a deal at the " + st.value("stall", std::string("depot")) + (ok ? " made" : " refused"));
@@ -524,6 +526,7 @@ void runStep(App& a, const json& st) {
     if (st.contains("fuel") && s) result(shipFuel(*s->level) == st.value("fuel", 0), "the ship's fuel " + std::to_string(st.value("fuel", 0)) + " (has " + std::to_string(shipFuel(*s->level)) + ")");
     if (st.contains("mods") && p) { const SuitStats S = suitOf(*p); result((int)S.mods.size() == st.value("mods", 0), "the suit's modules " + std::to_string(st.value("mods", 0)) + " (has " + std::to_string(S.mods.size()) + ", tank " + std::to_string((int)S.airMax) + " s)"); }
     if (st.contains("airMax") && p) result(std::abs(suitOf(*p).airMax - st.value("airMax", 0.f)) < 0.5f, "the helmet holds " + std::to_string((int)st.value("airMax", 0.f)) + " s of air (" + std::to_string((int)suitOf(*p).airMax) + ")");
+    if (st.contains("fault") && s) result(st.value("fault", std::string()) == "*" ? !shipFaultKind(*s->level).empty() : shipFaultKind(*s->level) == st.value("fault", std::string()), "the ship's fault '" + st.value("fault", std::string()) + "' ('" + shipFaultKind(*s->level) + "')");
     if (st.contains("keel") && s) result(shipKeel(*s->level) == st.value("keel", 1), "the ship's keel Mk " + std::to_string(st.value("keel", 1)) + " (Mk " + std::to_string(shipKeel(*s->level)) + ")");
     if (st.contains("shipLevel") && s) {   // the ship's repairs done (sim/ship.cpp)
       const int lvl = s->level->info.data.contains("ship") ? s->level->info.data["ship"].value("level", 0) : 0;

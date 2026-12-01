@@ -38,6 +38,9 @@ std::vector<NavDest> navDestinations(Level& lv);
 // set off (the nav table's engage): false and a message to the player if it can't
 bool shipTravel(Level& lv, Player& p, const std::string& to);
 void shipTravelOrSend(Level& lv, Player& p, const std::string& to);   // a guest's course goes to the host (sim/content.cpp)
+// a fault in flight (sim/ship.cpp): "breaker", "coil", "leak"; "" when none
+std::string shipFaultKind(Level& lv);
+void shipStartFault(Level& lv, const std::string& kind);
 
 // the keel (sim/ship_keel.cpp; data/space/keels.json): its Mk, the build zone round the hull (global y), a refit one Mk up
 // (the ship grows its piece for the new Mk; false and a message to the player, if one's given, when it can't)

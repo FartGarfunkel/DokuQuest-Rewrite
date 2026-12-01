@@ -217,6 +217,7 @@ void buildSite(Level& lv, json& site) {
   site["placed"] = true; site["y"] = top;
 }
 
+const json* shipFault(Level& lv);   // (a fault in flight, below)
 void writeStatus(Level& lv) {
   World& w = lv.world(REALM_SHIP);
   const int b = dimBase(DIM_OVERWORLD);
@@ -236,6 +237,10 @@ void writeStatus(Level& lv) {
       l1 = l2; l2 = fuelLine; l3 = o.substr(0, 16);
     }
     if (l2.size() > 16) l2 = l2.substr(0, 16);
+    if (const json* f = shipFault(lv)) {   // (a fault in flight: first on the board)
+      const std::string k = f->value("kind", std::string());
+      l1 = k == "breaker" ? "FAULT: BREAKER" : k == "coil" ? "FAULT: DRIVE" : "FAULT: FUEL LEAK";
+    }
   }
   const ivec3 st = layout(lv).status;
   w.setBlockEntity(st.x, b + st.y, st.z, json{{"type", "sign"}, {"lines", {L[0], l1, l2, l3}}});
@@ -372,6 +377,67 @@ void beamDown(Level& lv, Player& p) {
   lv.fx->message(p.id, "Beamed down", "rare");
 }
 
+// ---- faults in flight (docs/research/SPACE_IDEAS_2.md f.5): now and then a trip brings one, each a single clear task for
+// whoever's aboard, each stopping only its own system till it's seen to. Never deadly. shipRec "fault": {kind, at, t}
+//   breaker: the main breaker trips: the lights go, the red emergency lights come on, the drive stalls. Throw it again.
+//   coil: a drive coil sparks: the drive stalls. A ship's wrench on the drive's panel.
+//   leak: the fuel line leaks: a cell lost every few seconds. Use the fuel tank to shut its valve.
+const json* shipFault(Level& lv) { const json& r = shipRec(lv); return r.contains("fault") && r["fault"].is_object() ? &r["fault"] : nullptr; }
+std::string faultKind(Level& lv) { const json* f = shipFault(lv); return f ? f->value("kind", std::string()) : std::string(); }
+bool faultStalls(Level& lv) { const std::string k = faultKind(lv); return k == "breaker" || k == "coil"; }
+void tellAboard(Level& lv, const std::string& m, const char* tone) { for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->message(e->id, m, tone); }
+void lampsTo(Level& lv, bool on) {   // the lamps the repairs have earned, on or dark; the emergency lights the other way
+  World& w = lv.world(REALM_SHIP);
+  const int b = dimBase(DIM_OVERWORLD);
+  const ShipLayout& Ly = layout(lv);
+  const BlockId lit = reg().blockId(Ly.litLamp) ? reg().blockId(Ly.litLamp) : reg().blockId("sea_lantern"), dark = reg().blockId("redstone_lamp"), em = reg().blockId("redstone_torch");
+  const int n = shipLevel(lv) >= 1 ? (int)Ly.lamps.size() : Ly.mainLamps;
+  for (int i = 0; i < n && i < (int)Ly.lamps.size(); i++) w.setBlock(Ly.lamps[i].x, b + Ly.lamps[i].y, Ly.lamps[i].z, on ? lit : dark);
+  for (auto& e : Ly.emergency) if (w.getBlock(e.x, b + e.y, e.z) == AIR || w.getBlock(e.x, b + e.y, e.z) == em) w.setBlock(e.x, b + e.y, e.z, on ? AIR : em);
+}
+void startFault(Level& lv, const std::string& kind) {
+  const ShipLayout& Ly = layout(lv);
+  ivec3 at = Ly.breaker;
+  if (kind == "coil") { auto it = Ly.faults.find("drive"); if (it != Ly.faults.end()) at = it->second; }
+  if (kind == "leak") { auto it = Ly.faults.find("tank"); if (it != Ly.faults.end()) at = it->second; }
+  shipRec(lv)["fault"] = {{"kind", kind}, {"at", {at.x, at.y, at.z}}, {"t", 0.0}};
+  if (kind == "breaker") lampsTo(lv, false);
+  const vec3 pos(at.x + 0.5f, dimBase(DIM_OVERWORLD) + at.y + 0.5f, at.z + 0.5f);
+  for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->sound("alarm", e->pos, 20, 0.7f, 1.f);
+  tellAboard(lv, kind == "breaker" ? "A bang from the engine room: the main breaker has tripped. The drive has stalled: throw the breaker again." :
+                 kind == "coil" ? "Sparks from the drive: a coil has shorted and the drive has stalled. A ship's wrench on the drive's panel will set it right." :
+                                  "A hiss from the fuel line: it's leaking, a cell every few seconds. Use the fuel tank to shut its valve.", "warn");
+  writeStatus(lv);
+  (void)pos;
+}
+void clearFault(Level& lv, Player& p, const std::string& what) {
+  const std::string kind = faultKind(lv);
+  shipRec(lv).erase("fault");
+  if (kind == "breaker") lampsTo(lv, true);
+  writeStatus(lv);
+  tellAboard(lv, p.name + " " + what + (underWay(lv) ? " The ship is under way again." : ""), "good");
+  lv.fx->sound("click", p.pos, 12, 1, 0.8f);
+}
+// a fault's sparks, hiss and alarm while it lasts; the leak's fuel lost
+void faultTick(Level& lv, double dt) {
+  const json* f = shipFault(lv); if (!f) return;
+  json& F = shipRec(lv)["fault"];
+  const double t = F.value("t", 0.0) + dt; F["t"] = t;
+  const std::string kind = F.value("kind", std::string());
+  const json& a = F["at"];
+  const vec3 pos(a[0].get<int>() + 0.5f, dimBase(DIM_OVERWORLD) + a[1].get<int>() + 0.5f, a[2].get<int>() + 0.5f);
+  const int beat = (int)(t * 2), was = (int)((t - dt) * 2);
+  if (beat == was) return;   // (twice a second)
+  if (kind == "coil") { lv.fx->particles("crit", pos, 10); lv.fx->sound("fizz", pos, 12, 0.5f, 1.4f); }
+  if (kind == "breaker") lv.fx->particles("smoke", pos, 3);
+  if (kind == "leak") {
+    lv.fx->particles("cloud", pos + vec3(0, 0.6f, 0), 4);
+    if (beat % 2 == 0) lv.fx->sound("hiss", pos, 10, 0.4f, 1.3f);
+    if (beat % 12 == 0) { json& R = shipRec(lv); const int fu = R.value("fuel", 0); if (fu > 0) { R["fuel"] = fu - 1; writeStatus(lv); } }   // (a cell every six seconds)
+  }
+  if (beat % 16 == 0) for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->sound("alarm", e->pos, 20, 0.35f, 1.f);
+}
+
 struct ShipSystem : LevelSystem {
   const char* name() const override { return "ship"; }
   double siteT = 0, sparkT = 0;
@@ -380,7 +446,9 @@ struct ShipSystem : LevelSystem {
     json& rec = shipRec(lv);
     if (!rec.contains("travel") || !rec["travel"].is_object()) return;
     json& T = rec["travel"];
+    if (faultStalls(lv)) return;   // (the drive stalled: the trip waits for the fault to be seen to)
     const double t = T.value("t", 0.0) + dt, cruise = T.value("cruise", 20.0);
+    if (T.contains("faultAt") && T["faultAt"].is_string() && t >= T.value("faultT", 1e9)) { const std::string k = T["faultAt"].get<std::string>(); T.erase("faultAt"); startFault(lv, k); }
     T["t"] = t;
     const std::string to = T.value("to", std::string("home"));
     auto tellAboard = [&](const std::string& m, const char* tone) { for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->message(e->id, m, tone); };
@@ -434,6 +502,7 @@ struct ShipSystem : LevelSystem {
     if ((siteT -= dt) <= 0) { siteT = 0.5; sites(lv); }
     if ((sparkT -= dt) <= 0) { sparkT = 0.7; sparks(lv); }
     tripTick(lv, dt);
+    faultTick(lv, dt);
     for (auto& e : lv.entities()) {
       if (!e || e->removed || !e->isPlayer()) continue;
       Player& p = *static_cast<Player*>(e.get());
@@ -514,10 +583,27 @@ bool shipUse(UseCtx& u) {
       return true;
     }
   }
+  // a fault's fix, at its own place: the breaker thrown, the drive's coil with a wrench, the fuel line's valve shut
+  if (u.hasHit() && p.realm == REALM_SHIP && shipFault(lv)) {
+    const json& a = (*shipFault(lv))["at"];
+    if (ivec3(u.hit.x, u.hit.y - dimBase(DIM_OVERWORLD), u.hit.z) == ivec3(a[0].get<int>(), a[1].get<int>(), a[2].get<int>())) {
+      if (lv.isRemote()) return true;
+      const std::string k = faultKind(lv);
+      if (k == "coil") {
+        const ItemDef* h = !p.held().empty() ? reg().item(p.held().id) : nullptr;
+        if (!h || !h->has("shipWrench")) { lv.fx->message(p.id, "It wants a ship's wrench (the fabricator makes them)"); return true; }
+        if (!p.creative()) { p.held().d++; if (p.held().d >= (int)h->num("durability", 64)) p.held().clear(); }
+        clearFault(lv, p, "puts a wrench to the drive's coil: the sparks stop.");
+      } else if (k == "leak") clearFault(lv, p, "shuts the valve on the fuel line: the leak stops.");
+      else clearFault(lv, p, "throws the main breaker back: the lights are up.");
+      return true;
+    }
+  }
   // the fuel tank (repair 6): fuel cells poured in from your hand; looked at, how full it is
   if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("fuelTank")) {
     if (lv.isRemote()) return true;
     if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "It isn't plumbed to anything here"); return true; }
+    if (faultKind(lv) == "leak") { clearFault(lv, p, "shuts the valve on the fuel line: the leak stops."); return true; }
     int fuel = shipFuel(lv);
     if (!p.held().empty() && p.held().id == "fuel_cell") {
       const int room = SHIP_FUEL_MAX - fuel, n = std::min(room, p.held().n);
@@ -550,6 +636,7 @@ bool shipUse(UseCtx& u) {
   if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("breakerPanel")) {
     if (lv.isRemote()) return true;
     if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "It isn't wired to anything here"); return true; }
+    if (faultKind(lv) == "breaker") { clearFault(lv, p, "throws the main breaker back: the lights are up."); return true; }
     if (shipPower(lv)) { lv.fx->message(p.id, "The main breaker is on"); return true; }
     powerOn(lv, p);
     return true;
@@ -689,6 +776,15 @@ bool shipTravel(Level& lv, Player& p, const std::string& to) {
     json& rec = shipRec(lv);
     if (!d.crawl) rec["fuel"] = shipFuel(lv) - d.cost;
     rec["travel"] = {{"to", to}, {"t", 0.0}, {"cruise", d.seconds}, {"crawl", d.crawl}, {"jump", d.jump}};
+    {
+      const u32 h = hash32((i32)lv.info.seed, (int)lv.info.day, (int)(lv.info.time * 10), 0xFA017);
+      const double chance = lv.info.rules.is_object() && lv.info.rules.contains("shipFaults") ? lv.info.rules.value("shipFaults", 0.0) : d.jump ? 0.5 : 0.25;
+      if (!d.crawl && (h % 1000) / 1000.0 < chance) {
+        static const char* K[3] = {"breaker", "coil", "leak"};
+        rec["travel"]["faultAt"] = K[(h >> 10) % (shipLevel(lv) >= 6 ? 3 : 2)];
+        rec["travel"]["faultT"] = 3.0 + d.seconds * (0.2 + 0.5 * ((h >> 14) % 100) / 100.0);
+      }
+    }
     writeStatus(lv);
     lv.fx->message(p.id, d.jump ? "The jump coil charges: " + (d.star.empty() ? d.name : d.star) : "The drive spools up: course for " + d.name, "rare");
     for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->sound("portal", e->pos, 30, 0.4f, 0.3f);
@@ -697,6 +793,9 @@ bool shipTravel(Level& lv, Player& p, const std::string& to) {
   lv.fx->message(p.id, "No such place on the charts");
   return false;
 }
+
+std::string shipFaultKind(Level& lv) { return faultKind(lv); }
+void shipStartFault(Level& lv, const std::string& kind) { startFault(lv, kind); }
 
 void shipTravelOrSend(Level& lv, Player& p, const std::string& to) {
   if (lv.isRemote()) contentAction(lv, p, "shipTravel", json{{"to", to}});

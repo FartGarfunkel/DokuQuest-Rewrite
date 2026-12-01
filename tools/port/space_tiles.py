@@ -301,6 +301,16 @@ def main(d):
                 t = (x - (cx - half)) / max(1, 2 * half)
                 sh.putpixel((x, y), (226, 220, 255, 255) if t < 0.3 else (140, 120, 250, 255) if t < 0.7 else (92, 70, 200, 255))
     out['item/nebulite_shard'] = sh
+    # the ship's wrench: a steel shaft corner to corner, an open jaw at the top, a copper grip
+    wr = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    for k in range(6, 24):
+        for w in (-1, 0, 1):
+            x, y = k + w, 31 - k
+            col = (196, 120, 60, 255) if k < 13 else (150, 156, 168, 255) if w else (186, 192, 204, 255)
+            if 0 <= x < S and 0 <= y < S: wr.putpixel((x, y), col)
+    for (x, y) in [(22, 4), (23, 4), (24, 4), (25, 5), (26, 6), (26, 7), (26, 8), (21, 5), (20, 6), (22, 9), (23, 9), (24, 9), (25, 8), (19, 7), (19, 8), (20, 9)]:
+        wr.putpixel((x, y), (150, 156, 168, 255))
+    out['item/ship_wrench'] = wr
     # the star chart: a dark map of stars, a route traced across it, on a rolled edge
     im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     r2 = random.Random(9)

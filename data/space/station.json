@@ -168,6 +168,11 @@
     "item": "fabricator",
     "n": 1,
     "price": 40
+   },
+   {
+    "item": "ship_wrench",
+    "n": 1,
+    "price": 8
    }
   ],
   "buys": [

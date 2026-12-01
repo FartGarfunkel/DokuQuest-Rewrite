@@ -56,7 +56,9 @@ int main(int argc, char** argv) {
     check(R.block(R.blockId(L.litLamp)).key == L.litLamp && R.blockId(L.hullBlock), k + ": its lit lamp and hull plate are real blocks");
     // on foot from where you come aboard: cells you can stand in (two of air or passable over something solid)
     auto passable = [&](int x, int y, int z) { const BlockId b = id(x, y, z); return b == 0 || !R.tSolid[b]; };
-    auto standable = [&](int x, int z) { return passable(x, D, z) && passable(x, D + 1, z) && id(x, D - 1, z) != 0; };
+    auto doorAt = [&](int x, int y, int z) { const BlockId b = id(x, y, z); return b && R.block(b).key.find("door") != std::string::npos; };
+    // (inside the hull: the walk doesn't go out through the airlock's doors, so every panel must be reachable in the air)
+    auto standable = [&](int x, int z) { return passable(x, D, z) && passable(x, D + 1, z) && id(x, D - 1, z) != 0 && !doorAt(x, D, z) && !doorAt(x, D + 1, z); };
     const vec3 st = L.stand();
     const int sx = (int)std::floor(st.x), sz = (int)std::floor(st.z);
     check(standable(sx, sz), k + ": room to stand where you come aboard");

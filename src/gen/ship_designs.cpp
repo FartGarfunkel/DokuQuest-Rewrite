@@ -361,7 +361,7 @@ void clipper(Design& d) {
   K.sign(-3, D, 7, "dark_oak_sign", 4, {"MAIN BREAKER", "use to throw"});
   { const char* S[4]; shipStatusLines(false, S); K.sign(L.status.x, L.status.y, L.status.z, "dark_oak_sign", 8, {S[0], S[1], S[2], S[3]}); }
   L.faults = {{"couplings", {4, D + 1, 8}}, {"focus", {1, D, -1}}, {"hull", {-2, D + 2, 11}}, {"cargo", {-4, D + 1, 2}},
-              {"drive", {0, D + 1, 9}}, {"tank", {-4, D + 2, 10}}, {"nav", {0, D, -9}}, {"jump", {4, D + 2, 10}}};
+              {"drive", {0, D + 1, 9}}, {"tank", {-3, D + 2, 10}}, {"nav", {0, D, -9}}, {"jump", {3, D + 2, 10}}};   // (the tank and the jump coil in the stern's walls, facing in)
   L.hullBlock = "dark_oak_planks";
   K.faults();
   K.finish();
