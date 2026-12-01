@@ -208,6 +208,24 @@ static void pushOut(const World& w, double& ex, double& ey, double& ez, double e
   }
 }
 
+// furniture (blocks.json "furniture": benches, chairs, stools, tables, shelves; and the work tables) in the cells a body's feet
+// would move into, from its feet up a step
+static bool furnitureAhead(const World& w, double ex, double ey, double ez, double ew, double mx, double mz, double up) {
+  static const std::vector<u8> furn = [] {
+    const Registry& R = reg(); std::vector<u8> v(R.blocks.size(), 0);
+    for (size_t i = 0; i < v.size(); i++) { const auto& b = R.blocks[i]; v[i] = b.has("furniture") || b.has("table"); }
+    return v;
+  }();
+  const int x0 = (int)std::floor(ex - ew + std::min(0.0, mx) - 0.02), x1 = (int)std::floor(ex + ew + std::max(0.0, mx) + 0.02);
+  const int z0 = (int)std::floor(ez - ew + std::min(0.0, mz) - 0.02), z1 = (int)std::floor(ez + ew + std::max(0.0, mz) + 0.02);
+  const int y0 = (int)std::floor(ey + 0.01), y1 = (int)std::floor(ey + up + 0.01);
+  for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
+    const BlockId b = w.getBlock(x, y, z);
+    if (b < furn.size() && furn[b]) return true;
+  }
+  return false;
+}
+
 MoveOut moveEntity(const World& w, Entity& e, float dt, const MoveParams& mp) {
   MoveOut res;
   struct ItemScope { bool old; const std::string* oldId; int oldD; bool oldC; ~ItemScope() { t_itemMove = old; t_itemId = oldId; t_itemD = oldD; t_creature = oldC; } } itemScope{t_itemMove, t_itemId, t_itemD, t_creature};
@@ -258,6 +276,10 @@ MoveOut moveEntity(const World& w, Entity& e, float dt, const MoveParams& mp) {
     // step up: bumped into something low while on the ground; a body just off the ground may still step a small lip
     bool grounded = wasGround || landed || (dy < 0 && std::fabs(ry - dy) > 1e-6);
     double stepMax = grounded ? step : std::min(step, (double)mp.airStep);
+    // (not up onto furniture: a bench's seat and then its backrest, a low table, a stool. Bumped into, it stops you as a
+    //  block does; jump onto it if you mean to. Stepped up onto them you were lifted onto the seat and over the back in
+    //  sudden hops, shoved about walking up against them)
+    if ((hitX || hitZ) && stepMax > 0 && furnitureAhead(w, ex, ey, ez, ew, hitX ? dx : 0, hitZ ? dz : 0, stepMax)) stepMax = 0;
     if ((hitX || hitZ) && stepMax > 0) {
       // lift no higher than needed: a doorway's lintel can stop a full-height lift from fitting through
       double sy = ey, up[3]; sweep(0, stepMax, 0, up); double maxUp = up[1];

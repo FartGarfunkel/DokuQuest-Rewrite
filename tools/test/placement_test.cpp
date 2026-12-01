@@ -166,6 +166,50 @@ int main(int argc, char** argv) {
     check(worstX < 0.03f && std::fabs(P->pos.y - (Y + 1)) < 0.01f, strFormat("walking along it you slide by smoothly, not shoved off it or up onto it (%.3f off, %.3f up)", worstX, P->pos.y - (Y + 1)));
   }
 
+  printf("[walking up against a bench]\n");
+  {   // a bench, square or turned, walked into from each side: it stops you as a block does, never lifting you onto its seat
+      // and over its back in sudden hops
+    const ivec3 D(20, Y + 1, 20);
+    float worstUp = 0; int tried = 0;
+    for (int variant = 0; variant < 2; variant++) for (int meta = 0; meta < 4; meta++) for (int dir = 0; dir < 8; dir += 2) {
+      for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) { w.setBlock(D.x + x, D.y - 1, D.z + z, reg().blockId("stone")); for (int y = 0; y < 4; y++) w.setBlock(D.x + x, D.y + y, D.z + z, AIR); w.setPlaceRec(D.x + x, D.y, D.z + z, PlaceRec{}); }
+      w.setBlock(D.x, D.y, D.z, reg().blockId("oak_bench"), (u8)meta);
+      PlaceRec r; if (variant) r.yaw = 2; w.setPlaceRec(D.x, D.y, D.z, r);
+      const float a = dir * 0.7853982f;
+      P->pos = vec3(D.x + 0.5f + std::sin(a) * 2.2f, Y + 1, D.z + 0.5f + std::cos(a) * 2.2f); P->vel = vec3(0); P->yaw = a; P->pitch = 0;
+      for (int t = 0; t < 90; t++) { PlayerInput in; in.mz = -1; P->move(w, in, 1 / 60.f, MoveOpts{}); worstUp = std::max(worstUp, P->pos.y - (Y + 1)); }
+      tried++;
+    }
+    check(worstUp < 0.02f, strFormat("walking up against a bench from any side stops you at it, never lifted onto it (%d tries; %.2f up at the most)", tried, worstUp));
+    w.setBlock(D.x, D.y, D.z, AIR); w.setPlaceRec(D.x, D.y, D.z, PlaceRec{});
+  }
+  if (getenv("DQ_WALK_SURVEY")) {   // walking into tables and benches every way: where it pushes, jumps or jitters
+    printf("[walking into furniture]\n");
+    { const ivec3 D(20, Y + 1, 20); for (int m = 0; m < 4; m++) { w.setBlock(D.x, D.y, D.z, reg().blockId("oak_bench"), (u8)m); w.setPlaceRec(D.x, D.y, D.z, PlaceRec{}); std::vector<AABB> bx; blockBoxes(w, D.x, D.y, D.z, bx);
+      printf("  bench meta %d boxes:", m); for (auto& b : bx) printf(" [%.2f %.2f %.2f - %.2f %.2f %.2f]", b.lo.x - D.x, b.lo.y - D.y, b.lo.z - D.z, b.hi.x - D.x, b.hi.y - D.y, b.hi.z - D.z); printf("\n"); } }
+    for (const char* key : {"crafting_table", "oak_bench", "oak_table", "smithing_table", "fletching_table", "cartography_table"}) {
+      const BlockId id = reg().blockId(key);
+      for (int variant = 0; variant < 4; variant++) for (int dir = 0; dir < 8; dir++) for (int meta = 0; meta < 4; meta += (key == std::string("oak_bench") ? 1 : 4)) {
+        const ivec3 D(20, Y + 1, 20);
+        for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) { w.setBlock(D.x + x, D.y - 1, D.z + z, reg().blockId("stone")); for (int y = 0; y < 4; y++) w.setBlock(D.x + x, D.y + y, D.z + z, AIR); w.setPlaceRec(D.x + x, D.y, D.z + z, PlaceRec{}); }
+        w.setBlock(D.x, D.y, D.z, id, (u8)meta);
+        PlaceRec r; if (variant == 1) r.yaw = 2; if (variant == 2) { r.dx = 3; r.dz = -2; } if (variant == 3) { r.yaw = 5; r.dx = -2; }
+        w.setPlaceRec(D.x, D.y, D.z, r);
+        const float a = dir * 0.7853982f;   // (from that side, walking toward its middle)
+        P->pos = vec3(D.x + 0.5f + std::sin(a) * 2.2f, Y + 1, D.z + 0.5f + std::cos(a) * 2.2f); P->vel = vec3(0); P->yaw = a; P->pitch = 0;
+        float maxUp = 0, prevD = 1e9f; int reversals = 0, lastSign = 0; float worstStep = 0; vec3 last = P->pos;
+        for (int t = 0; t < 150; t++) {
+          PlayerInput in; in.mz = -1; P->move(w, in, 1 / 60.f, MoveOpts{});
+          maxUp = std::max(maxUp, P->pos.y - (Y + 1));
+          const float d = std::hypot(P->pos.x - (D.x + 0.5f), P->pos.z - (D.z + 0.5f));
+          if (t > 40) { const int sg = d > prevD + 1e-4f ? 1 : d < prevD - 1e-4f ? -1 : 0; if (sg && lastSign && sg != lastSign) reversals++; if (sg) lastSign = sg; worstStep = std::max(worstStep, glm::distance(P->pos, last)); }
+          prevD = d; last = P->pos;
+        }
+        if (maxUp > 0.05f || reversals > 2 || worstStep > 0.06f)
+          printf("     %s meta %d variant %d from %d: up %.2f, %d back-and-forths, biggest step %.3f, ends %.2f from it\n", key, meta, variant, dir, maxUp, reversals, worstStep, prevD);
+      }
+    }
+  }
   printf("\n%d passed, %d failed\n", passes, fails);
   return fails;
 }
