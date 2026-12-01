@@ -27,6 +27,7 @@ struct ShipLayout {
   std::string hullBlock = "light_gray_concrete";   // a mended hull plate ("fixed": "@hull")
   std::vector<ivec3> airlocks;             // each airlock's inner door (its lower half, in the side wall)
   ivec3 fabricator{0};                     // the fabricator (sim/ship.cpp: powered once the couplings are mended)
+  ivec3 computer{0};                       // the bridge's computer (its monitor beside it, a keyboard by the seat)
   ivec3 lo{0}, hi{0};                      // the whole ship's bounds, its thrusters and wings too
   vec3 stand() const { return vec3(pad.x + 0.5f, (float)pad.y, pad.z + 1.5f); }   // beside the pad, to its south (band-local: add the band's base)
 };

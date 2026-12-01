@@ -41,6 +41,7 @@ int main(int argc, char** argv) {
     check(is(L.pad, "teleporter_pad"), k + ": the teleporter pad where its layout says");
     check(has(L.breaker, "breakerPanel"), k + ": the breaker panel where its layout says");
     check(has(L.fabricator, "fabricator"), k + ": the fabricator where its layout says");
+    check(has(L.computer, "computer") && has(L.computer + ivec3(2, 0, 0), "monitor"), k + ": the bridge's computer and its monitor");
     check(B.entities.count({L.status.x, L.status.y, L.status.z}) && B.entities.at({L.status.x, L.status.y, L.status.z}).value("type", "") == "sign", k + ": the status board is a sign");
     check(L.lamps.size() >= 3 && L.mainLamps >= 1 && L.mainLamps < (int)L.lamps.size(), k + ": lamps for the breaker and more for the couplings");
     bool lampsOk = true; for (auto& l : L.lamps) lampsOk &= is(l, "redstone_lamp");

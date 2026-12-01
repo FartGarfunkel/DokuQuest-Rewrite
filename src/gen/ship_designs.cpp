@@ -91,6 +91,14 @@ struct Kit {
   }
   // the burnt-out panels where the layout says (the repairs' keys)
   void faults() { for (auto& [k, p] : d.lay.faults) set(p.x, p.y, p.z, "ship_fault"); }
+  // the bridge's console: the ship's own computer (its example program waiting to be run) and its monitor either side,
+  // facing back down the cabin; a keyboard beside the pilot's seat (sim/shipcomp.h)
+  void bridge(int z, int seatZ) {
+    set(-1, D, z, "ship_computer", 0); set(1, D, z, "computer_monitor", 0);
+    d.built.entities[{-1, D, z}] = json{{"type", "computer"}};
+    set(-1, D, seatZ, "computer_keyboard");
+    d.lay.computer = {-1, D, z};
+  }
   void fabricator(int x, int z) { set(x, D, z, "fabricator", 2); d.lay.fabricator = {x, D, z}; }
   void lamps() { for (auto& l : d.lay.lamps) set(l.x, l.y, l.z, "redstone_lamp"); for (auto& e : d.lay.emergency) set(e.x, e.y, e.z, "redstone_torch"); }
 };
@@ -124,7 +132,7 @@ void scout(Design& d) {
   for (int x = -1; x <= 1; x++) for (int z = -7; z <= -5; z++) if (!(x == 0 && z == -7)) K.set(x, F, z, canopy);   // a window in the cockpit's deck
   for (int x = -3; x <= 3; x++) for (int y = D; y < TOP; y++) if (std::abs(x) > 1 || y == D + 3) K.set(x, y, 6, hull);   // the bulkhead
   K.set(0, D, -7, "spruce_chair", 2);
-  K.set(-1, D, -8, "observer", 2); K.set(1, D, -8, "observer", 2); K.set(0, D, -9, "lectern", 2);
+  K.bridge(-8, -7); K.set(0, D, -9, "lectern", 2);
   K.set(0, D, 0, "teleporter_pad");
   K.locker(-3, D, 2, 1);
   K.set(-3, D, -2, "crafting_table"); K.set(-3, D, -1, "furnace", 1);
@@ -173,7 +181,7 @@ void hauler(Design& d) {
   K.bulkhead(11, -4, 4, 5, 1, steel);
   // the cockpit
   K.set(0, D, -8, "birch_chair", 2);
-  K.set(-1, D, -10, "observer", 2); K.set(1, D, -10, "observer", 2); K.set(0, D, -10, "lectern", 2);
+  K.bridge(-10, -8); K.set(0, D, -10, "lectern", 2);
   K.set(-2, D, -10, "dispenser", 2); K.set(2, D, -10, "dispenser", 2);
   // the cabin
   K.set(0, D, 0, "teleporter_pad");
@@ -232,7 +240,7 @@ void disc(Design& d) {
   for (auto [x, z] : {std::pair{2, 0}, {-2, 0}, {0, 2}, {0, -2}}) K.set(x, F, z, "sea_lantern");
   // the cockpit at the bow
   K.set(0, D, -6, "birch_chair", 2);
-  K.set(-1, D, -7, "observer", 2); K.set(1, D, -7, "observer", 2); K.set(0, D, -7, "lectern", 2);
+  K.bridge(-7, -6); K.set(0, D, -7, "lectern", 2);
   // living round the west side, the bunk to the east
   K.locker(-7, D, 1, 1);
   K.set(-7, D, -2, "crafting_table"); K.set(-7, D, -1, "furnace", 1);
@@ -277,7 +285,7 @@ void needle(Design& d) {
   for (int z = 9; z <= 12; z++) for (int y = D + 4; y <= D + 4 + (z - 9) / 2; y++) K.set(0, y, z, "slate_tiles");
   // the cockpit
   K.set(0, D, -10, "dark_oak_chair", 2);
-  K.set(-1, D, -11, "observer", 2); K.set(1, D, -11, "observer", 2); K.set(0, D, -12, "lectern", 2);
+  K.bridge(-11, -10); K.set(0, D, -12, "lectern", 2);
   // the cabin
   K.set(0, D, 0, "teleporter_pad");
   K.locker(-2, D, 2, 1);
@@ -327,7 +335,7 @@ void clipper(Design& d) {
   }
   // the cockpit
   K.set(0, D, -7, "spruce_chair", 2);
-  K.set(-1, D, -8, "observer", 2); K.set(1, D, -8, "observer", 2); K.set(0, D, -9, "lectern", 2);
+  K.bridge(-8, -7); K.set(0, D, -9, "lectern", 2);
   // the cabin
   K.set(0, D, 0, "teleporter_pad");
   K.locker(-3, D, -3, 1);
