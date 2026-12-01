@@ -67,6 +67,9 @@ public:
   std::vector<ItemStack> inv, armor, offhand, back, hook, charm, cape, quiver, ender;
   // the space suit, a second layer over the armour (space, stage 3; sim/suit.h): 0 helmet, 1 suit, 2 boots
   std::vector<ItemStack> suit;
+  float suitTank = -1;              // the helmet's tank, seconds of air (-1: full, the next time it's asked)
+  bool visorDown = false;           // the helmet's visor, shut against bad air
+  float visorT = 0, suitWarn = 0;   // good air breathed since it went bad (the visor lifts after half a second); the next warning chime
   std::vector<ItemStack> shield;   // the shield slot: strapped on the forearm of the hand with no weapon in it, that hand still free
   bool atkOff = false;             // the swing going is the off hand's (sim/combat.cpp: the left hand's weapon, mirrored)
   ItemStack cursor;                 // stack held by the mouse in inventory screens

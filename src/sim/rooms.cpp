@@ -1,0 +1,102 @@
+// sim/rooms.cpp — see rooms.h
+#include "sim/rooms.h"
+#include "sim/blockinfo.h"
+#include "core/registry.h"
+#include "world/world.h"
+#include "world/land.h"
+#include <deque>
+#include <mutex>
+#include <unordered_map>
+#include <unordered_set>
+
+namespace dq {
+
+namespace {
+// each block's part in it: 0 lets air by, 1 seals, 2 a door (seals shut), 3 a trapdoor (seals shut)
+const std::vector<u8>& sealTable() {
+  static const std::vector<u8> T = [] {
+    const Registry& R = reg();
+    std::vector<u8> t(R.blocks.size(), 0);
+    for (size_t i = 1; i < R.blocks.size(); i++) {
+      const BlockId id = (BlockId)i;
+      const std::string& k = R.blocks[i].key;
+      if (bhas(id, BF::Door)) { t[i] = 2; continue; }
+      if (bhas(id, BF::Trapdoor)) { t[i] = 3; continue; }
+      if (R.tLiquid[id]) continue;
+      if (k.find("glass_pane") != std::string::npos) { t[i] = 1; continue; }   // (a pane sits sealed in its frame)
+      if (R.blocks[i].has("isLeaves") || k.find("leaves") != std::string::npos || k.find("fence") != std::string::npos || k.find("_bars") != std::string::npos ||
+          k == "chain" || k.find("scaffold") != std::string::npos || k.find("ladder") != std::string::npos || k.find("cobweb") != std::string::npos) continue;
+      t[i] = R.tSolid[id] ? 1 : 0;
+    }
+    return t;
+  }();
+  return T;
+}
+u64 cellKey(int x, int y, int z) { return ((u64)(u32)(x + (1 << 20)) << 42) | ((u64)(u32)(y & 0x3FFFF) << 21) | (u64)(u32)(z + (1 << 20)); }
+}  // namespace
+
+bool sealsAir(const World& w, int x, int y, int z) {
+  if (!inWorldY(y)) return false;
+  const BlockId b = w.getBlock(x, y, z);
+  if (b == AIR) return w.smooth && landInside(w.getDens(x, y, z));   // (a Smooth world's land seals too)
+  const auto& T = sealTable();
+  const u8 s = b < T.size() ? T[b] : 1;
+  if (s == 2) { const int lower = (w.getMeta(x, y, z) & 16) ? y - 1 : y; return !(w.getMeta(x, lower, z) & 4); }
+  if (s == 3) return !(w.getMeta(x, y, z) & 4);
+  return s == 1;
+}
+
+RoomCheck roomAround(const World& w, ivec3 from) {
+  RoomCheck out;
+  if (sealsAir(w, from.x, from.y, from.z)) { out.sealed = true; return out; }   // (inside something solid: no air to lose)
+  std::unordered_set<u64> seen; seen.reserve(ROOM_MAX_CELLS * 2);
+  std::deque<ivec3> q; q.push_back(from); seen.insert(cellKey(from.x, from.y, from.z));
+  static const int D[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+  while (!q.empty()) {
+    const ivec3 c = q.front(); q.pop_front();
+    out.cells++;
+    for (auto& d : D) {
+      const ivec3 n(c.x + d[0], c.y + d[1], c.z + d[2]);
+      if (seen.count(cellKey(n.x, n.y, n.z))) continue;
+      if (!inWorldY(n.y) || !w.isLoaded(n.x, n.y, n.z)) { out.leak = n; return out; }
+      if (sealsAir(w, n.x, n.y, n.z)) continue;
+      if (std::abs(n.x - from.x) > ROOM_MAX_SPAN || std::abs(n.y - from.y) > ROOM_MAX_SPAN || std::abs(n.z - from.z) > ROOM_MAX_SPAN || (int)seen.size() >= ROOM_MAX_CELLS) { out.leak = n; return out; }
+      seen.insert(cellKey(n.x, n.y, n.z)); q.push_back(n);
+    }
+  }
+  out.sealed = true;
+  return out;
+}
+
+bool inSealedRoom(const World& w, ivec3 cell) {
+  // the last answer per world: the cells the fill went through and whether they were shut in, until the world changes
+  struct Last { u64 serial = ~0ull; std::unordered_set<u64> cells; bool sealed = false; };
+  static std::mutex mu;
+  static std::unordered_map<const World*, Last> last;
+  std::lock_guard<std::mutex> lk(mu);
+  Last& L = last[&w];
+  const u64 k = cellKey(cell.x, cell.y, cell.z);
+  if (L.serial == w.editSerial && L.cells.count(k)) return L.sealed;
+  // fill again, keeping the cells it went through (a leak's fill: all of them open to it)
+  L.serial = w.editSerial; L.cells.clear();
+  if (sealsAir(w, cell.x, cell.y, cell.z)) { L.sealed = true; L.cells.insert(k); return true; }
+  std::deque<ivec3> q; q.push_back(cell); L.cells.insert(k);
+  static const int D[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+  bool leak = false;
+  while (!q.empty() && !leak) {
+    const ivec3 c = q.front(); q.pop_front();
+    for (auto& d : D) {
+      const ivec3 n(c.x + d[0], c.y + d[1], c.z + d[2]);
+      const u64 nk = cellKey(n.x, n.y, n.z);
+      if (L.cells.count(nk)) continue;
+      if (!inWorldY(n.y) || !w.isLoaded(n.x, n.y, n.z)) { leak = true; break; }
+      if (sealsAir(w, n.x, n.y, n.z)) continue;
+      if (std::abs(n.x - cell.x) > ROOM_MAX_SPAN || std::abs(n.y - cell.y) > ROOM_MAX_SPAN || std::abs(n.z - cell.z) > ROOM_MAX_SPAN || (int)L.cells.size() >= ROOM_MAX_CELLS) { leak = true; break; }
+      L.cells.insert(nk); q.push_back(n);
+    }
+  }
+  L.sealed = !leak;   // (a leak: every cell the fill went through is open to it, so they're all known)
+  return L.sealed;
+}
+
+} // namespace dq

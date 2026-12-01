@@ -1,0 +1,23 @@
+// sim/rooms.h — is the air shut in here? (space, stage 3: sealed rooms; docs/research/SUIT_AIR_PACK_NOTES.md 2.2). One rule
+// everywhere, the ship included: a flood fill from a cell through every cell air passes, stopped by what seals; a room
+// is sealed when the fill closes within its bounds (at most ROOM_MAX_CELLS cells, ROOM_MAX_SPAN blocks from where it began
+// on any axis). Running into open space, past those bounds or into a chunk that isn't loaded is a leak.
+//
+// What seals: whole solid blocks (glass too, and its panes in their frames), land, a closed door or trapdoor. What
+// doesn't: air, liquids, an open door, and what doesn't fill its cell (a torch, a sign, a plant, leaves, fences, bars, a chain).
+#pragma once
+#include "common/common.h"
+
+namespace dq {
+
+class World;
+
+constexpr int ROOM_MAX_CELLS = 4096, ROOM_MAX_SPAN = 40;
+
+struct RoomCheck { bool sealed = false; int cells = 0; ivec3 leak{0}; };
+bool sealsAir(const World& w, int x, int y, int z);
+RoomCheck roomAround(const World& w, ivec3 from);
+// the same, kept until the world changes (World::editSerial): asked every tick for every player who needs air
+bool inSealedRoom(const World& w, ivec3 cell);
+
+} // namespace dq

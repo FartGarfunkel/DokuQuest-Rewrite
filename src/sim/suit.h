@@ -1,0 +1,42 @@
+// sim/suit.h — the space suit (space, stage 3; docs/research/SPACE_IDEAS_2.md part b, SUIT_AIR_PACK_NOTES.md): three
+// pieces worn in Player::suit over the armour (0 helmet, 1 suit, 2 boots; tools/port/space_suit.py), what they add up to,
+// what the air is where you are, and the helmet's tank.
+//
+// Air: where there's none (open space round the ship; a room whose seal has gone) you breathe the helmet's tank first,
+// then hold your breath as under water (AIR_MAX), then choke: a tenth of your health a second, armour or not. Breathable
+// air fills the tank again, a quarter of it a second; a helmet without a sealed suit under it loses its air twice as fast.
+// The visor drops at once when the air goes bad, and lifts once you've had good air for half a second.
+#pragma once
+#include "common/common.h"
+#include "common/fs.h"
+
+namespace dq {
+
+class Level;
+class Player;
+
+struct SuitStats {
+  float airMax = 0;               // the helmet's tank, seconds (0: no helmet)
+  bool seal = false;              // the suit is sealed (without it the tank leaks out twice as fast)
+  float warmLo = -1e9f, warmHi = 1e9f;   // the warmth it keeps you in, degrees C (no suit: any)
+  int rad = 0, pressure = 0;      // radiation shield, pressure rating
+  float energy = 0; int sockets = 0;
+  bool grip = false, mag = false; // the boots: no slipping; magnetic soles
+  float fall = 0;                 // the boots: the share of a fall's harm they take off
+  float def = 0;                  // the pieces' own defence
+  int mk = 0;                     // the suit piece's Mk (0: none)
+};
+SuitStats suitOf(const Player& p);
+
+enum class PlaceAir : u8 { Breathable, Thin, None, Poison };
+const char* placeAirName(PlaceAir a);
+// the air where the player's head is now: the home world breathes; aboard the ship, inside its sealed hull (its life
+// support) it does and outside it is open space; a room's own seal decides wherever there's no air outside it
+PlaceAir placeAir(Level& lv, const Player& p);
+
+// a breath of the place, dt seconds (PlayerController::breathe): the tank drawn on or filled, the visor up or down, the
+// warnings. Returns true when the player's own breath is being used (no air and no tank left, or the head under water
+// with none in the tank)
+bool suitBreathe(Level& lv, Player& p, float dt, bool eyesUnderWater);
+
+} // namespace dq

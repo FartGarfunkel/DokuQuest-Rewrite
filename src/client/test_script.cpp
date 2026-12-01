@@ -17,6 +17,7 @@
 //            container:[x,y,z],slot,item,n | blockEntity:[x,y,z],has:text | typing (the text box being edited holds it; null: none) | tooltipNear (true: a tooltip beside the pad's highlight; false: none) | nav (the highlight is on an item with this text in its label)} navlog{tag} setting{key,value} lookAt{entity,job?,dist?: aim at (and stand dist south of) the nearest creature of a type} report{near?,ents?: a type, to list where each stands} shot{path} save leave open{world} quit
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
+#include "sim/suit.h"
 #include "sim/physics.h"
 #include "gen/ship_realm.h"
 #include "sim/celestial.h"
@@ -431,6 +432,15 @@ void runStep(App& a, const json& st) {
     s->level->info.rules[st.value("key", std::string())] = st.contains("value") ? st["value"] : json(true);
   } else if (op == "expect") {
     if (st.contains("realm") && p) result(p->realm == st.value("realm", 0), "in realm " + std::to_string(st.value("realm", 0)) + " (in " + std::to_string(p->realm) + ")");
+    if (st.contains("air") && s && p) {   // the air where you are (sim/suit.h: breathable thin none poison)
+      const std::string a = placeAirName(placeAir(*s->level, *p));
+      result(a == st.value("air", std::string()), "the air here is " + st.value("air", std::string()) + " (" + a + ")");
+    }
+    if (st.contains("visor") && p) result(p->visorDown == st.value("visor", false), std::string("the visor ") + (st.value("visor", false) ? "down" : "up") + " (" + (p->visorDown ? "down" : "up") + ")");
+    if (st.contains("tankBelow") && p) result(p->suitTank < st.value("tankBelow", 0.f), "the helmet's tank under " + strFormat("%g", st.value("tankBelow", 0.f)) + " (" + strFormat("%.1f", p->suitTank) + ")");
+    if (st.contains("tankAbove") && p) result(p->suitTank > st.value("tankAbove", 0.f), "the helmet's tank over " + strFormat("%g", st.value("tankAbove", 0.f)) + " (" + strFormat("%.1f", p->suitTank) + ")");
+    if (st.contains("hpBelow") && p) result(p->hp < st.value("hpBelow", 0.f), "health under " + strFormat("%g", st.value("hpBelow", 0.f)) + " (" + strFormat("%.1f", p->hp) + ")");
+    if (st.contains("hpAbove") && p) result(p->hp > st.value("hpAbove", 0.f), "health over " + strFormat("%g", st.value("hpAbove", 0.f)) + " (" + strFormat("%.1f", p->hp) + ")");
     if (st.contains("shipLevel") && s) {   // the ship's repairs done (sim/ship.cpp)
       const int lvl = s->level->info.data.contains("ship") ? s->level->info.data["ship"].value("level", 0) : 0;
       result(lvl == st.value("shipLevel", 0), "ship's repairs " + std::to_string(st.value("shipLevel", 0)) + " (has " + std::to_string(lvl) + ")");
@@ -882,7 +892,8 @@ void runStep(App& a, const json& st) {
     else p->give(out);
   } else if (op == "wear" && p) {   // put an item on: armour slot, or cape/back/hook
     std::string k = st.value("item", ""); const ItemDef* d = reg().item(k);
-    if (k == "none") { const std::string g = st.value("slot", "back"); auto* v = g == "back" ? &p->back : g == "quiver" ? &p->quiver : g == "cape" ? &p->cape : nullptr; if (v && !v->empty()) (*v)[0].clear(); }   // take it off
+    if (k == "none" && st.value("slot", std::string()).rfind("suit", 0) == 0) { const int n = std::clamp(std::atoi(st.value("slot", std::string("suit0")).c_str() + 4), 0, 2); if ((int)p->suit.size() > n) p->suit[n].clear(); }   // (a suit's piece off: suit0..suit2)
+    else if (k == "none") { const std::string g = st.value("slot", "back"); auto* v = g == "back" ? &p->back : g == "quiver" ? &p->quiver : g == "cape" ? &p->cape : nullptr; if (v && !v->empty()) (*v)[0].clear(); }   // take it off
     else if (d && d->props.contains("armor") && d->props["armor"].is_object()) { int sl = d->props["armor"].value("slot", 0); if (sl >= 0 && sl < (int)p->armor.size()) p->armor[sl] = ItemStack(k, 1); }
     else if (d && d->props.contains("suit") && d->props["suit"].is_object()) { const int sl = d->props["suit"].value("slot", 0); if (p->suit.size() < 3) p->suit.resize(3); if (sl >= 0 && sl < 3) p->suit[sl] = ItemStack(k, 1); }   // (a space suit's piece)
     else if (d) { std::string g = d->has("cape") ? "cape" : d->has("backpack") ? "back" : (k == "quiver" || k == "golden_quiver") ? "quiver" : st.value("slot", "off");

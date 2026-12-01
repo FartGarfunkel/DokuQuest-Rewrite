@@ -127,6 +127,7 @@ bool World::setBlock(int x, int y, int z, BlockId id, u8 meta, u32 flags) {
   // which share bits with facing states on shape blocks, so an unconditional gate would be noisy.
   const i8 oldDens = smooth ? c->dens(lx, ly, lz) : LAND_OPEN;
   c->set(lx, ly, lz, id, meta);
+  editSerial++;
   if (old != id) c->edits++;
   if (old != id && !c->placed.empty() && (id == AIR || reg().tLiquid[id])) c->placed.erase((u16)colIdx(lx, ly, lz));   // broken: no longer a player's block
   if (old != id && !c->placeRecs.empty()) c->placeRecs.erase((u16)colIdx(lx, ly, lz));   // (where the old thing sat goes with it)
@@ -359,6 +360,7 @@ void World::requestChunk(int dim, int cx, int cz, float priority) {
 }
 
 void World::insertChunk(std::unique_ptr<Chunk> c) {
+  editSerial++;   // (what was open air or a sealed room may have changed with it: sim/rooms.h)
   ChunkKey k = c->key();
   inFlight.erase(k);
   if (map.count(k)) return;
@@ -405,6 +407,7 @@ void World::regenerateChunk(int dim, int cx, int cz) {
   if (store) store->store(k, {});   // (written with the next save)
 }
 void World::unloadChunk(const ChunkKey& k, bool save) {
+  editSerial++;   // (what was open air or a sealed room may have changed with it: sim/rooms.h)
   auto it = map.find(k);
   if (it == map.end()) return;
   Chunk& c = *it->second;

@@ -1,6 +1,7 @@
 // sim/controller.cpp — port of game/local.js (LocalPlayer.update/interact/use/mining/breaking/tree
 // felling/breath/fire/falls/drop/pick block), fairplay.js (food over time), itemfix.js (eating for
 // effect, the off hand), blocks2.js (bow and arrows) and blockfx.js (cracks that mend).
+#include "sim/suit.h"
 #include "sim/attach_play.h"
 #include "sim/item_uses.h"
 #include "sim/deeds.h"
@@ -378,12 +379,18 @@ void PlayerController::breathe(float dt) {
     if (n > 0) { giveItem(lv, p, ItemStack("heart_crystal", n)); toastMsg("Hearts no longer come from levels \xE2\x80\x94 your " + std::to_string(n) + " extra became Heart Crystals. Eat one for a heart that stays.", "rare"); }
   }
   const Contacts& c = p.contacts;
-  if (c.eyeWater && !p.creative() && !p.dead) {
+  // under water, or where there's no air (open space: sim/suit.h): the helmet's tank first, then your own breath
+  const bool ownBreath = suitBreathe(lv, p, dt, c.eyeWater);
+  if (ownBreath && !p.creative() && !p.dead) {
     p.air -= dt / (1 + charmBonus(p, "breath"));
-    if (rnd() < dt * (p.air <= 0 ? 6 : 1.2)) { vec3 L = lookVector(p.yaw, p.pitch); lv.fx->particles("bubbles", p.pos + vec3(L.x * 0.3f, p.eye - 0.1f, L.z * 0.3f), 1); }
+    if (c.eyeWater && rnd() < dt * (p.air <= 0 ? 6 : 1.2)) { vec3 L = lookVector(p.yaw, p.pitch); lv.fx->particles("bubbles", p.pos + vec3(L.x * 0.3f, p.eye - 0.1f, L.z * 0.3f), 1); }
     if (p.air <= 0) {
       p.air = 0;
-      if ((p.drownT += dt) >= 1) { p.drownT = 0; DamageSource s; s.type = "drown"; s.bypassArmor = true; hurt(2, s); }
+      if ((p.drownT += dt) >= 1) {
+        p.drownT = 0; DamageSource s; s.bypassArmor = true;
+        if (c.eyeWater) { s.type = "drown"; hurt(2, s); }
+        else { s.type = "suffocate"; hurt(std::max(1.f, p.maxHp * 0.1f), s); sfxUi(lv, p, "choke"); }   // (no air at all: a tenth of your health a second)
+      }
     }
   } else { p.air = std::min(AIR_MAX, p.air + dt * 6); p.drownT = 0; }
   // slow healing, half a heart every four seconds once you've been safe for a while

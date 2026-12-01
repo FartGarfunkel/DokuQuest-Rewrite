@@ -537,3 +537,6 @@ _s26 = _u.spec_from_file_location('space_ship', pathlib.Path(__file__).with_name
 
 # ---- space, stage 3: the space suits, a helmet, a suit and boots each Mk (tools/port/space_suit.py) ----
 _s27 = _u.spec_from_file_location('space_suit', pathlib.Path(__file__).with_name('space_suit.py')); _m27 = _u.module_from_spec(_s27); _s27.loader.exec_module(_m27); _m27.main(d)
+
+# ---- space, stage 3: the suit's sounds (tools/port/space_sfx.py) ----
+_s28 = _u.spec_from_file_location('space_sfx', pathlib.Path(__file__).with_name('space_sfx.py')); _m28 = _u.module_from_spec(_s28); _s28.loader.exec_module(_m28); _m28.main(d)

@@ -2,6 +2,7 @@
 // armour, air bubbles, XP bar and level, held-item name, toasts and pick-ups, boss bar, dimension name,
 // F3 debug / FPS / coordinates, screen effects, damage numbers, name tags; the chat log and chat line
 // (game/commands.js chatEls/openChat/submitChat), the death screen. Also the in-game keys that open menus.
+#include "sim/suit.h"
 #include "core/tool_parts.h"
 #include <map>
 #include "sim/inventory.h"
@@ -612,6 +613,22 @@ public:
       int n = (int)std::ceil(tenths - 0.001f); bool popping = tenths - std::floor(tenths) < 0.15f && n > 0;
       for (int i = 0; i < n && i < 10; i++) drawSprite(dl, i == n - 1 && popping ? SP_BUBBLE_POP : SP_BUBBLE, ImVec2(x0 + rowW - (n - i) * (sp + 1 * z), y - sp), sp);
       y -= sp + 4 * z;
+    }
+    // the helmet's tank (sim/suit.h), while the visor is down or it isn't full: a bar of air and its seconds, beating once
+    // it's under a quarter
+    if (const SuitStats S = suitOf(p); S.airMax > 0 && (p.visorDown || (p.suitTank >= 0 && p.suitTank < S.airMax - 0.5f))) {
+      const float tank = p.suitTank < 0 ? S.airMax : p.suitTank, f = clampv(tank / S.airMax, 0.f, 1.f);
+      const float bw = rowW * 0.5f, bh = sp * 0.55f;
+      const ImVec2 a0(x0 + rowW - bw, y - bh), a1(x0 + rowW, y);
+      const bool low = f < 0.25f;
+      const float beat = low ? 0.5f + 0.5f * std::sin((float)now() * 8.f) : 1.f;
+      dl->AddRectFilled(a0 - ImVec2(1, 1) * z, a1 + ImVec2(1, 1) * z, IM_COL32(0, 0, 0, 150), 2 * z);
+      const ImU32 fill = low ? IM_COL32(230, 90, 60, (int)(160 + 95 * beat)) : IM_COL32(110, 210, 235, 230);
+      if (f > 0) dl->AddRectFilled(a0, ImVec2(a0.x + bw * f, a1.y), fill, 2 * z);
+      const std::string t = "AIR " + std::to_string((int)std::ceil(tank)) + "s";
+      const ImVec2 ts = textSize(F_SMALL, t.c_str());
+      textOutline(dl, F_SMALL, ImVec2(a0.x - ts.x - 4 * z, a0.y + (bh - ts.y) * 0.5f), low ? IM_COL32(255, 150, 120, 255) : IM_COL32(200, 240, 255, 255), t.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
+      y -= bh + 5 * z;
     }
     // held-item name (shown 1.6 s after a change)
     if (!h.heldId.empty() && now() - h.heldAt < 1.6) {

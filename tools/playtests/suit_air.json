@@ -1,0 +1,20 @@
+{"steps": [
+  {"wait": 60, "do": "rule", "key": "shipDesign", "value": "scout"},
+  {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
+  {"wait": 120, "do": "expect", "realm": 4},
+  {"do": "wear", "item": "patchwork_helmet"},
+  {"do": "wear", "item": "patchwork_suit"},
+  {"do": "wear", "item": "patchwork_boots"},
+  {"wait": 60, "do": "expect", "air": "breathable", "visor": false, "tankAbove": 119},
+  {"do": "setBlock", "x": -4, "y": 1665, "z": -1, "key": "air"},
+  {"wait": 30, "do": "expect", "air": "none", "visor": true},
+  {"wait": 3000, "do": "expect", "tankBelow": 118, "hpAbove": 19},
+  {"do": "setBlock", "x": -4, "y": 1665, "z": -1, "key": "light_gray_concrete"},
+  {"wait": 2500, "do": "expect", "air": "breathable", "visor": false},
+  {"wait": 6000, "do": "expect", "tankAbove": 119},
+  {"do": "wear", "item": "none", "slot": "suit0"},
+  {"do": "setBlock", "x": -4, "y": 1665, "z": -1, "key": "air"},
+  {"wait": 24000, "do": "expect", "hpBelow": 20},
+  {"do": "setBlock", "x": -4, "y": 1665, "z": -1, "key": "light_gray_concrete"},
+  {"wait": 3, "do": "quit"}
+]}
