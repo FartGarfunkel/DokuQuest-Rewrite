@@ -19,6 +19,9 @@
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
 #include "gen/space_bodies.h"
+#include "sim/wallet.h"
+#include "sim/ship_workshop.h"
+#include "sim/ship_builder.h"
 #include "sim/rooms.h"
 #include "sim/station.h"
 #include "sim/shipcomp.h"
@@ -530,6 +533,34 @@ void runStep(App& a, const json& st1) {
     const RayHit h = raycastBlocks(w, glm::dvec3(p->pos) + glm::dvec3(0, p->eye, 0), d, 6.f);
     DQ_LOG("test: aimShip %s %s at %d %d %d from %.1f %.1f %.1f: the look hits %d %d %d (%s)", what.c_str(), st.value("key", std::string()).c_str(), t.x, t.y, t.z,
            p->pos.x, p->pos.y, p->pos.z, h.block.x, h.block.y, h.block.z, h.hit ? R.block(h.id).key.c_str() : "nothing");
+  } else if (op == "shipBuild" && s && p) {   // shipBuild{...}: the station workshop's builder (sim/ship_builder.h), as its screen
+    // would: open (the terminal's use), earn (coins), buy (a blueprint), make (a part from it), salvage (a part from a wreck
+    // with seed), fit (the part in the bags at the snap'th place it fits), remove (spine: true/false, index)
+    Level& lv = *s->level; std::string why;
+    if (st.value("open", false)) result(stationOpenShipBuilder(lv, *p), "the ship builder opened at the workshop");
+    if (st.contains("earn")) walletEarn(lv, *p, st.value("earn", 0), "a test's coins");
+    if (st.contains("buy")) result(buyBlueprint(lv, *p, st.value("buy", std::string())), "bought the " + st.value("buy", std::string()) + " blueprint");
+    if (st.contains("make")) result(shipPartMake(lv, *p, st.value("make", std::string()), &why), "made a " + st.value("make", std::string()) + (why.empty() ? std::string() : ": " + why));
+    if (st.contains("salvage")) { const ItemStack part = shipPartSalvaged(st.value("salvage", std::string()), st.value("seed", 1ull)); p->inv.push_back(part); for (size_t i = 0; i + 1 < p->inv.size(); i++) if (p->inv[i].empty()) { p->inv[i] = part; p->inv.pop_back(); break; } }
+    if (st.contains("fit")) {
+      const std::string mod = st.value("fit", std::string());
+      int slot = -1; for (size_t i = 0; i < p->inv.size(); i++) { std::string m, c; if (shipPartOf(p->inv[i], m, c) && m == mod) { slot = (int)i; break; } }
+      ShipAssembly A; shipAssemblyOf(lv, A);
+      const auto snaps = shipSnaps(A, mod);
+      const int k = st.value("snap", 0);
+      const bool ok = slot >= 0 && k >= 0 && k < (int)snaps.size() && shipBuilderFit(lv, *p, snaps[(size_t)k], slot, &why);
+      result(ok, "fitted the " + mod + (k >= 0 && k < (int)snaps.size() ? " on " + snaps[(size_t)k].label : std::string()) + (why.empty() ? std::string() : ": " + why));
+    }
+    if (st.contains("remove")) result(shipBuilderRemove(lv, *p, st.value("spine", false), st.value("remove", 0), &why), "took a module off" + (why.empty() ? std::string() : ": " + why));
+    if (st.contains("expectSpine") || st.contains("expectMounts")) {
+      ShipAssembly A; shipAssemblyOf(lv, A);
+      if (st.contains("expectSpine")) result((int)A.spine.size() == st.value("expectSpine", 0), "the ship's spine " + std::to_string(A.spine.size()) + " modules");
+      if (st.contains("expectMounts")) result((int)A.mounts.size() == st.value("expectMounts", 0), "the ship's mounts " + std::to_string(A.mounts.size()));
+    }
+    if (st.contains("expectPart")) {   // a part in the bags of that module (and cut, if given)
+      bool has = false; for (auto& it : p->inv) { std::string m, c; if (shipPartOf(it, m, c) && m == st.value("expectPart", std::string()) && (!st.contains("cut") || c == st.value("cut", std::string()))) has = true; }
+      result(has, "a " + st.value("expectPart", std::string()) + " part in the bags");
+    }
   } else if (op == "shipState" && s) {   // shipState{level, fuel, power}: the ship's record set straight (sim/ship.cpp)
     json& r = s->level->info.data["ship"]; if (!r.is_object()) r = json::object();
     for (const char* k : {"level", "fuel", "power", "orbit"}) if (st.contains(k)) r[k] = st[k];
