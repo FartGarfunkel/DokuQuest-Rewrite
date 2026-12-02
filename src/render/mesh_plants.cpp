@@ -676,7 +676,7 @@ static void emitCrossBody(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, i
   // pointed dripstone: a column of them is one spike, its picture by where in the column each is: the tip at the
   // free end (a merged tip where it meets one from the other side), the frustum behind it, the base where it's fixed, the middle
   // between; up or down by the way it points (meta & 1 hanging). The pack's lone "pointed_dripstone" picture was a block of it.
-  if (key == "pointed_dripstone" && c.opt.detail) { emitDripstone(c, d, id, x, y, z, meta); return; }   // (a solid spike: render/mesh_plants.cpp emitDripstone)
+  if (key == "pointed_dripstone" && c.tiles && c.opt.foliage > 0) { emitDripstone(c, d, id, x, y, z, meta); return; }   // (a solid spike, near or far: render/mesh_plants.cpp emitDripstone)
   if (key == "pointed_dripstone") {
     const bool down = meta & 1; const int dir = down ? -1 : 1;
     auto same = [&](int yy2) { return c.at(x, yy2, z) == id && ((c.metaAt(x, yy2, z) & 1) != 0) == down; };

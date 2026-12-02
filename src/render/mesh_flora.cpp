@@ -145,7 +145,18 @@ void okit::leafPart(Plant& P, const Palette& pal, const std::string& kind, vec3 
     }
     return;
   }
-  if (kind == "lump") { lumpBall(P, foot + dir * len, vec3(0.08f + 0.05f * R(salt)) * w, 2, 5, pal.at(0.45f), pal.at(0.65f), pal.at(0.85f), sway); return; }
+  if (kind == "lump") {
+    if (P.textured) {   // (the home world's: a little clump of leaves from its own picture, not a ball of one colour)
+      const vec3 c0 = foot + dir * len;
+      const float r = (0.08f + 0.05f * R(salt)) * w;
+      for (int j = 0; j < 4; j++) {
+        const float a = R(salt + j + 3) * TAU_F;
+        leafBlade(P, c0 - dir * (r * 0.4f), glm::normalize(dir * 0.6f + vec3(std::cos(a), 0.3f * R(salt + j + 9), std::sin(a))), r * 2.4f, r * 0.85f, 0.01f, pal.at(0.45f), pal.at(0.8f), sway);
+      }
+      return;
+    }
+    lumpBall(P, foot + dir * len, vec3(0.08f + 0.05f * R(salt)) * w, 2, 5, pal.at(0.45f), pal.at(0.65f), pal.at(0.85f), sway); return;
+  }
   if (kind == "broad") { leafBlade(P, foot, dir, len, 0.08f * w, 0.04f, pal.at(0.25f + 0.1f * R(salt)), pal.at(0.4f + 0.1f * R(salt + 1)), sway); return; }
   // a blade: narrow, the lighter colour toward its tip, some bent over
   leafBlade(P, foot, dir, len, (0.03f + 0.015f * R(salt)) * w, -0.06f * R(salt + 1), pal.at(0.3f + 0.3f * R(salt + 2)), pal.at(0.6f + 0.35f * R(salt + 3)), sway);

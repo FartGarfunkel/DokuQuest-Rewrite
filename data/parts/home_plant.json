@@ -1285,6 +1285,31 @@
    "ranges": {},
    "sway": false
   },
+  "home_vent": {
+   "kit": "plant",
+   "rig": "spike",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {},
+   "sway": false
+  },
   "home_petals": {
    "kit": "plant",
    "rig": "litter",

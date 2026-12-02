@@ -1385,6 +1385,7 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
         }
         if (T.leaves && emitLeafCluster(c, out.cutout, id, x, y, z, meta)) break;   // leaf clumps on twigs (render/tree_mesh.h); Low: a cube
         if (T.logLike && !T.branch && emitTrunkLog(c, out.opaque, id, x, y, z, meta)) break;   // a tree's log, round (render/tree_mesh.h)
+        if (emitHugePlant(c, out.opaque, id, x, y, z, meta)) break;   // a huge mushroom's or fungus's cap or stem, low-poly (render/tree_mesh.h)
         if (surroundedCovered(c, x, y, z)) break;   // every opaque neighbour must itself be carved: a plain neighbour would leave the shared plane undrawn on both sides
         if (const int sp = ores->specks(id); sp >= 0) {   // an ore: drawn as the rock round it, its specks over that
           BlockId cand[6]; int cn[6] = {}, k = 0;

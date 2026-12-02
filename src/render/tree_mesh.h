@@ -23,6 +23,12 @@ bool emitTreeWood(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, in
 // stands (so nothing it stood on shows a hole); the block itself is the log it was. false: drawn as the cube (foliage
 // detail Low, a built log, a 2x2 trunk)
 bool emitTrunkLog(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta);
+// A huge plant's block (a huge mushroom's or a Nether fungus's: its cap, its wart, its shroomlight, a mushroom stem),
+// one of a plant (another of its pieces beside it; a player's lone block stays a block), drawn low-poly over the
+// unchanged block: a cap one rounded mass (its rim let down, its outer corners cut, its sides hanging, gills under it),
+// a stem round and thick, flared at its foot. Its own pack pictures. False: not one, or foliage detail Low (the block).
+bool emitHugePlant(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta);
+bool hugePlantBlock(const Registry& R, BlockId id);   // (the blocks emitHugePlant draws, for the checks)
 // false: leaves drawn as cubes (foliage detail Low, or not a leaf block)
 bool emitLeafCluster(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta);
 

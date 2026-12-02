@@ -1,7 +1,7 @@
 // tools/test/home_flora_test.cpp — the home world's small plants low-poly (render/mesh_home_flora.h; tools/port/
 // home_flora.py names each plant's part tree). Every plant whose block names a home tree is meshed alone on its ground in
-// the owner's pack, foliage detail on: it is drawn in facets of one colour each (the plant kit's, not the cross or voxel
-// slabs it was), stands on its ground, is as tall as its kind (a two-tall one drawn whole from its lower half, the upper
+// the owner's pack, foliage detail on: it is drawn in the plant kit's low-poly facets, its leaves, blades and petals
+// wearing strips of its own pack picture (not the cross or voxel slabs it was), stands on its ground, is as tall as its kind (a two-tall one drawn whole from its lower half, the upper
 // half drawing nothing), a crop grows with its stage, a climate-tinted one keeps its tint, the soft ones sway and the
 // stacked ones don't; with foliage detail Low it is the flat cross it was. Its block keeps drawing as a plant (no change
 // to what it is: its drops, harvest and growth are the block's own). No GL. Run: ./build/test_home_flora [--userdir DIR]
@@ -13,7 +13,11 @@
 #include "render/mesh_home_flora.h"
 #include "common/part_tree.h"
 #include "world/shapes.h"
+#include "gen/tree_grow.h"
+#include "render/tree_mesh.h"
+#include <unordered_map>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <memory>
 #include <map>
@@ -56,7 +60,7 @@ static std::unique_ptr<MeshInput> emptyInput() {
 }
 static void put(MeshInput& in, int x, int y, int z, BlockId id, u8 meta = 0) { const int i = MeshInput::idx(x, y, z); in.ids[i] = id; in.meta[i] = meta; }
 
-struct Drawn { int facets = 0, oneColour = 0, tinted = 0, swaying = 0; float lo = 1e9f, hi = -1e9f; };
+struct Drawn { int facets = 0, oneColour = 0, tinted = 0, swaying = 0, textured = 0; float lo = 1e9f, hi = -1e9f; };
 // the plant at (SX, SY, SZ) (and its upper half over it, meta upper), meshed: its own facets (its pictures' tiles)
 static Drawn mesh(const Registry& R, BlockId id, u8 meta, bool upper, u8 upperMeta, bool detail, const std::set<int>& tiles) {
   auto in = emptyInput();
@@ -75,7 +79,7 @@ static Drawn mesh(const Registry& R, BlockId id, u8 meta, bool upper, u8 upperMe
     if (!tiles.count(q.tile)) continue;
     D.facets++;
     bool one = true; for (int k = 1; k < 4; k++) one = one && glm::length(q.uv[k] - q.uv[0]) < 1e-3f;
-    if (one) D.oneColour++;
+    if (one) D.oneColour++; else D.textured++;
     if (q.tint) D.tinted++;
     if (q.sway) D.swaying++;
     for (const vec3& p : q.p) { D.lo = std::min(D.lo, p.y); D.hi = std::max(D.hi, p.y); }
@@ -110,7 +114,14 @@ int main(int argc, char** argv) {
     const int last = stages && b.props.contains("crop") ? b.props["crop"].value("stages", 1) - 1 : 0;
     const Drawn D = mesh(R, id, (u8)last, dbl, 1, true, tiles);
     // drawn low-poly: facets of one colour each, enough of them to be a plant
-    if (D.facets < 8 || D.oneColour < D.facets) bad[0][b.key] = strFormat(" (%d facets, %d of one colour)", D.facets, D.oneColour);
+    if (D.facets < 8) bad[0][b.key] = strFormat(" (%d facets)", D.facets);
+    // (the plans with no leaf to wear a picture: a web's threads, a pod, a spike, stones, crystals, the chorus's knots, a
+    // mushroom's cap and stem, a coral's branches, a lichen's patches, a lily pad, a dead bush's twigs: their facets in its
+    // picture's own colours)
+    static const std::set<std::string> SOLID = {"web", "pod", "spike", "pile", "crystal", "chorus", "mushroom", "coral", "lichen", "pad"};
+    const bool leafless = SOLID.count(T->rig) || (T->rig == "bush" && !T->slots.empty() && !T->slots[0].variants.empty() && T->slots[0].variants[0].id == "none");
+    if (D.textured == 0 && !leafless)
+      bad[0][b.key] += strFormat(" (no leaf of it wears its picture: %d facets all one colour)", D.facets);   // (its leaves textured from its own pack picture)
     // on its ground (a vine hangs on its wall; a lily pad lies on the water), as tall as its kind
     const PartRange hr = T->ranges.count("height") ? T->ranges.at("height") : PartRange{0.3f, 1.f};
     const PartRange sr = T->ranges.count("scale") ? T->ranges.at("scale") : PartRange{1, 1};
@@ -154,12 +165,135 @@ int main(int argc, char** argv) {
     printf("  (%s: %d quads)\n", k, D.facets);
   }
   CHECK(plants >= 100, "the home world's small plants are on the kit (%d)", plants);
-  const char* what[8] = {"drawn in the kit's low-poly facets", "standing on its ground", "as tall as its kind (two-tall ones whole from below)",
+  const char* what[8] = {"drawn in the kit's low-poly facets, its leaves wearing its own pack picture", "standing on its ground", "as tall as its kind (two-tall ones whole from below)",
                          "growing with its stage", "keeping its climate tint", "swaying as the foliage does (the stacked ones still)",
                          "the flat cross with foliage detail Low", "still drawn as a plant"};
   for (int c = 0; c < 8; c++) {
     std::string s; for (auto& [k, w] : bad[c]) s += "\n      " + k + ":" + w;
     CHECK(bad[c].empty(), "every home plant %s (%zu not)%s", what[c], bad[c].size(), s.c_str());
+  }
+  // nothing of the home world's plants drawn as a sprite: every block the mesher sends down the cross or a flat plant
+  // shape is on the kit (or is fire, an effect drawn as particles; or another world's plant, drawn low-poly by its own
+  // shape; or a player's carpet, a building block)
+  {
+    std::string left; int n = 0;
+    for (BlockId id = 1; id < (BlockId)R.blocks.size(); id++) if (plantDrawnAsSprite(R, id)) { n++; left += " " + R.block(id).key; }
+    CHECK(n == 0, "no plant drawn as a sprite: every cross or flat plant block on the kit (%d left)%s", n, left.c_str());
+  }
+  // the trees' crowns: every species grown (a middling one), meshed whole with foliage detail on. Every leaf card belongs to
+  // a clump on a twig (its middle within reach of a twig's or a branch's end: some wood near it), and the crown, seen
+  // from the side, fills the block tree's own outline (seven tenths of it and more)
+  {
+    std::string loose, thin; int species = 0;
+    for (const std::string& key : treeSpeciesKeys()) {
+      const TreeSpecies* sp = treeSpecies(key);
+      if (!sp) continue;
+      std::vector<GrownBlock> gb; grownTreeBlocks(*sp, 4242u, 1, gb);
+      auto in = emptyInput();
+      std::set<int> leafTiles; std::set<std::pair<int, int>> outline;   // (the leaf blocks seen from the side: x, y)
+      for (int x = -1; x <= 16; x++) for (int z = -1; z <= 16; z++) put(*in, x, -1, z, R.blockId("dirt"));
+      int placed = 0;
+      for (const GrownBlock& g : gb) {
+        const ivec3 at = g.at + ivec3(8, 0, 8);
+        if (at.x < 0 || at.z < 0 || at.x > 15 || at.z > 15 || at.y < 0 || at.y > 15) continue;
+        put(*in, at.x, at.y, at.z, g.id, g.meta); placed++;
+        if (g.leaf) { leafTiles.insert(R.block(g.id).faces[0]); outline.insert({at.x, at.y}); }
+      }
+      if (outline.empty() || !placed) continue;
+      species++;
+      MesherOptions opt; opt.greedy = false; opt.detail = true; opt.foliage = 1;
+      MeshOutput out; buildSectionMesh(*in, out, opt);
+      const int dirtTile = R.block(R.blockId("dirt")).faces[0];
+      std::unordered_map<long long, std::vector<vec3>> wood;   // (wood vertices by cell)
+      auto cellKey = [](vec3 p) { const ivec3 c(glm::floor(p)); return ((long long)(c.x + 64) << 32) | ((long long)(c.y + 64) << 16) | (long long)(c.z + 64); };
+      std::vector<Quad> leaves;
+      for (const Quad& q : quadsOf(out)) {
+        if (leafTiles.count(q.tile)) { leaves.push_back(q); continue; }
+        if (q.tile == dirtTile) continue;
+        for (const vec3& p : q.p) wood[cellKey(p)].push_back(p);
+      }
+      int far = 0;
+      for (const Quad& q : leaves) {
+        const vec3 m = (q.p[0] + q.p[1] + q.p[2] + q.p[3]) * 0.25f;
+        float best = 1e9f;
+        for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+          auto it = wood.find(cellKey(m + vec3(dx, dy, dz))); if (it == wood.end()) continue;
+          for (const vec3& w : it->second) best = std::min(best, glm::length(w - m));
+        }
+        if (best > 0.95f) {
+          far++;
+          if (std::getenv("DQ_DEBUG_CROWN") && far < 2) {
+            printf("    (%s: a card at %.2f %.2f %.2f, %.2f from wood)\n", key.c_str(), m.x, m.y, m.z, best);
+            const ivec3 cc(glm::floor(m));
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+              const BlockId b0 = in->ids[MeshInput::idx(cc.x + dx, cc.y + dy, cc.z + dz)];
+              if (b0) printf("      %d %d %d %s\n", cc.x + dx, cc.y + dy, cc.z + dz, R.block(b0).key.c_str());
+            }
+          }
+        }
+      }
+      if (far) loose += strFormat(" %s(%d of %zu cards)", key.c_str(), far, leaves.size());
+      // from the side (x, y): the leaf cards' outline over the leaf blocks' own, eight samples a block each way
+      constexpr int SS = 8;
+      std::set<std::pair<int, int>> covered;
+      for (const Quad& q : leaves) for (int t = 0; t < 2; t++) {
+        const vec2 a(q.p[0].x, q.p[0].y), b2(q.p[1 + t].x, q.p[1 + t].y), c2(q.p[2 + t].x, q.p[2 + t].y);
+        const vec2 lo = glm::min(a, glm::min(b2, c2)), hi = glm::max(a, glm::max(b2, c2));
+        for (int py = (int)std::floor(lo.y * SS); py <= (int)std::ceil(hi.y * SS); py++) for (int px = (int)std::floor(lo.x * SS); px <= (int)std::ceil(hi.x * SS); px++) {
+          const vec2 P((px + 0.5f) / SS, (py + 0.5f) / SS);
+          auto side = [](vec2 u, vec2 v, vec2 w) { return (v.x - u.x) * (w.y - u.y) - (v.y - u.y) * (w.x - u.x); };
+          const float d1 = side(a, b2, P), d2 = side(b2, c2, P), d3 = side(c2, a, P);
+          if ((d1 >= 0 && d2 >= 0 && d3 >= 0) || (d1 <= 0 && d2 <= 0 && d3 <= 0)) covered.insert({px, py});
+        }
+      }
+      int want = 0, got = 0;
+      for (auto& [x, y] : outline) for (int j = 0; j < SS; j++) for (int i = 0; i < SS; i++) { want++; got += covered.count({x * SS + i, y * SS + j}) > 0; }
+      if (got < want * 0.7f) thin += strFormat(" %s(%.0f%%)", key.c_str(), 100.f * got / std::max(1, want));
+    }
+    CHECK(species >= 20 && loose.empty(), "every leaf card of every tree (%d kinds) in a clump on a twig: none hanging loose%s", species, loose.c_str());
+    CHECK(species >= 20 && thin.empty(), "every tree's crown fills its block tree's outline from the side (70%% and more)%s", thin.c_str());
+  }
+  // huge plants: a huge red mushroom, a brown one, a crimson and a warped fungus (stem, cap, wart, shroomlights) drawn
+  // low-poly over their blocks (no face of theirs a block's square face); a lone mushroom block a player set down stays
+  // a block
+  {
+    auto squares = [&](const std::vector<Quad>& qs, const std::set<int>& tiles) {
+      int n = 0, all = 0;
+      for (const Quad& q : qs) {
+        if (!tiles.count(q.tile)) continue;
+        all++;
+        const vec3 lo = glm::min(glm::min(q.p[0], q.p[1]), glm::min(q.p[2], q.p[3])), hi = glm::max(glm::max(q.p[0], q.p[1]), glm::max(q.p[2], q.p[3])), e = hi - lo;
+        int flat = 0, unit = 0; for (int k = 0; k < 3; k++) { flat += e[k] < 1e-3f; unit += std::fabs(e[k] - 1) < 1e-3f; }
+        if (flat == 1 && unit == 2 && std::fabs(lo.x - std::round(lo.x)) < 1e-3f && std::fabs(lo.y - std::round(lo.y)) < 1e-3f && std::fabs(lo.z - std::round(lo.z)) < 1e-3f) n++;
+      }
+      return std::make_pair(n, all);
+    };
+    std::string bad2;
+    struct Huge { const char* name; const char* cap; const char* stem; bool wide; };
+    for (const Huge& h : {Huge{"red mushroom", "red_mushroom_block", "mushroom_stem", false}, Huge{"brown mushroom", "brown_mushroom_block", "mushroom_stem", true},
+                          Huge{"crimson fungus", "nether_wart_block", "crimson_stem", false}, Huge{"warped fungus", "warped_wart_block", "warped_stem", false}}) {
+      auto in = emptyInput();
+      const BlockId cap = R.blockId(h.cap), stem = R.blockId(h.stem), sl = R.blockId("shroomlight");
+      if (!cap || !stem) { bad2 += std::string(" ") + h.name + "(no blocks)"; continue; }
+      for (int x = 2; x <= 12; x++) for (int z = 2; z <= 12; z++) put(*in, x, 1, z, R.blockId("dirt"));
+      const int r = h.wide ? 3 : 2;
+      for (int x = 7 - r; x <= 7 + r; x++) for (int z = 7 - r; z <= 7 + r; z++) if (std::abs(x - 7) + std::abs(z - 7) < 2 * r) put(*in, x, 7, z, cap);
+      if (!h.wide) for (int x = 6; x <= 8; x++) for (int z = 6; z <= 8; z++) put(*in, x, 8, z, cap);
+      for (int y = 2; y <= 6; y++) put(*in, 7, y, 7, stem);
+      if (std::string(h.cap) == "nether_wart_block" && sl) put(*in, 8, 7, 9, sl);
+      MesherOptions opt; opt.greedy = false; opt.detail = true; opt.foliage = 1;
+      MeshOutput out; buildSectionMesh(*in, out, opt);
+      const std::set<int> tiles{R.block(cap).faces[0], R.block(cap).faces[2]};
+      auto [sq, all] = squares(quadsOf(out), tiles);
+      if (sq || all < 20) bad2 += strFormat(" %s(%d of its cap's %d faces a block's square)", h.name, sq, all);
+    }
+    CHECK(bad2.empty(), "every huge plant (mushrooms, the Nether's fungi) drawn low-poly over its blocks, none of it a cube%s", bad2.c_str());
+    auto in = emptyInput();
+    put(*in, 7, 7, 7, R.blockId("red_mushroom_block"));
+    MesherOptions opt; opt.greedy = false; opt.detail = true; opt.foliage = 1;
+    MeshOutput out; buildSectionMesh(*in, out, opt);
+    auto [sq, all] = squares(quadsOf(out), {R.block(R.blockId("red_mushroom_block")).faces[0]});
+    CHECK(sq == 6 && all == 6, "a lone mushroom block a player set down stays a block (%d of %d faces square)", sq, all);
   }
   printf("%d passed, %d failed\n", passes, fails);
   return fails;

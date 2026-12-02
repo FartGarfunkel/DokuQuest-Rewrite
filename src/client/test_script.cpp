@@ -66,6 +66,8 @@
 #include "render/instruments.h"
 #include "render/char_layer.h"
 #include "render/creature_sheet.h"
+#include "render/mesh_home_flora.h"
+#include "gen/tree_grow.h"
 #include "render/item_sheet.h"
 #include "core/registry.h"
 #include "core/tool_parts.h"
@@ -432,6 +434,26 @@ void runStep(App& a, const json& st1) {
       sb += b; ss += k; n++; bmin = std::min(bmin, b); bmax = std::max(bmax, b);
     }
     DQ_LOG("test light %s: %d air cells, block light mean %.2f (least %d, most %d), sky light mean %.2f", st.value("tag", std::string()).c_str(), n, n ? sb / n : 0.0, bmin, bmax, n ? ss / n : 0.0);
+  } else if (op == "growTree" && s) {   // growTree{species, x, y, z, size, seed}: a tree of that kind grown whole there (its foot at x y z)
+    const TreeSpecies* sp = treeSpecies(st.value("species", std::string("oak")));
+    if (!sp) { result(false, "growTree: no tree species " + st.value("species", std::string())); return; }
+    std::vector<GrownBlock> gb; grownTreeBlocks(*sp, st.value("seed", 4242u), st.value("size", 1), gb);
+    World& w = s->world();
+    const int x = st.value("x", 0), y = st.value("y", 0), z = st.value("z", 0);
+    for (const GrownBlock& g : gb) w.setBlock(x + g.at.x, y + g.at.y, z + g.at.z, g.id, g.meta);
+  } else if (op == "spriteScan" && s && p) {   // spriteScan{r}: the loaded land within r of you: how many plants would be drawn as sprites (must be none)
+    const int r = st.value("r", 48); World& w = s->world(); const ivec3 me(glm::floor(p->pos));
+    std::map<std::string, int> left; int plants = 0, sprites = 0;
+    for (int x = me.x - r; x <= me.x + r; x++) for (int z = me.z - r; z <= me.z + r; z++) for (int y = me.y - 24; y <= me.y + 24; y++) {
+      const BlockId id = w.getBlock(x, y, z);
+      if (!id || id == AIR) continue;
+      const auto rt = reg().tRender[id];
+      if (rt != (u8)Render::Cross && rt != (u8)Render::Shape) continue;
+      if (reg().block(id).props.contains("plantTree")) plants++;
+      if (plantDrawnAsSprite(reg(), id)) { sprites++; left[reg().block(id).key]++; }
+    }
+    std::string ls; for (auto& [k, n] : left) ls += " " + k + "x" + std::to_string(n);
+    result(sprites == 0, strFormat("spriteScan: %d plants on the kit within %d, %d drawn as sprites%s", plants, r, sprites, ls.c_str()));
   } else if (op == "probe" && s && p) {   // probe{r, key}: blocks whose key holds "key" within r of you, each with what's round it (meta, neighbours)
     const int r = st.value("r", 8); const std::string want = st.value("key", "torch");
     World& w = s->world(); const ivec3 me(glm::floor(p->pos));

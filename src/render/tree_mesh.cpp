@@ -3,6 +3,9 @@
 #include "sim/dyntree.h"
 #include "world/land.h"
 #include "render/mesh_organic_kit.h"
+#include "gen/tree_grow.h"
+#include <mutex>
+#include <unordered_map>
 #include <cmath>
 
 namespace dq {
@@ -21,6 +24,24 @@ bool growing(const MeshCtx& c, int x, int y, int z) {
   return b && traits(b).branch && (c.metaAt(x, y, z) & DYN_BRANCH);
 }
 // wood a branch joins: a growing tree's branch (any way), or a log or an older branch (through a face only)
+// the wood a leaf grows on: its tree species' branch (gen/tree_grow.h), else a log of its name, else the oak's
+BlockId woodOfLeaves(const Registry& R, BlockId leaf) {
+  static std::mutex mx; static std::unordered_map<BlockId, BlockId> byLeaf; static bool built = false;
+  std::lock_guard<std::mutex> lk(mx);
+  if (!built) {
+    built = true;
+    for (const std::string& k : treeSpeciesKeys()) if (const TreeSpecies* sp = treeSpecies(k)) {
+      const BlockId l = R.blockId(sp->leaves), w = R.blockId(sp->branch);
+      if (l && w && !byLeaf.count(l)) byLeaf[l] = w;
+    }
+  }
+  if (auto it = byLeaf.find(leaf); it != byLeaf.end()) return it->second;
+  const std::string& key = R.block(leaf).key;
+  const size_t cut = key.rfind("_leaves");
+  if (cut != std::string::npos) if (const BlockId lg = R.blockId(key.substr(0, cut) + "_log")) return lg;
+  if (const BlockId lg = R.blockId("oak_log")) return lg;
+  return R.blockId("log");
+}
 bool woodFace(const MeshCtx& c, int x, int y, int z) { const BlockId b = c.at(x, y, z); if (!b) return false; const BlockTraits& t = traits(b); return t.branch || t.logLike; }
 float radiusOf(const MeshCtx& c, int x, int y, int z) {   // blocks
   const BlockId b = c.at(x, y, z); const u8 m = c.metaAt(x, y, z);
@@ -271,12 +292,7 @@ bool emitLeafCluster(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x,
   }
   int bark = -1, barkEnd = -1;
   if (wk < 9) { const BlockDef& wb = R.block(c.at(x + wd.x, y + wd.y, z + wd.z)); bark = wb.faces[0]; barkEnd = wb.faces[2]; }
-  else {
-    const size_t cut = key.rfind("_leaves");
-    const BlockId lg = cut != std::string::npos ? R.blockId(key.substr(0, cut) + "_log") : 0;
-    const BlockId any = lg ? lg : R.blockId("oak_log");
-    if (any) { bark = R.block(any).faces[0]; barkEnd = R.block(any).faces[2]; }
-  }
+  else if (const BlockId wb = woodOfLeaves(R, id)) { bark = R.block(wb).faces[0]; barkEnd = R.block(wb).faces[2]; }
   if (bark >= 0) {
     vec3 from;
     if (wk < 9) from = mid + vec3(wd) * 0.62f;
@@ -323,4 +339,123 @@ bool emitLeafCluster(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x,
   return true;
 }
 
+} // namespace dq
+
+// ---------------------------------------------------------------- huge plants: mushrooms and the Nether's fungi
+namespace dq {
+namespace {
+bool capBlock(const Registry& R, BlockId b) {
+  if (!b) return false;
+  static std::mutex mx; static std::vector<i8> is;
+  std::lock_guard<std::mutex> lk(mx);
+  if (is.size() != R.blocks.size()) {
+    is.assign(R.blocks.size(), 0);
+    for (const char* k : {"red_mushroom_block", "brown_mushroom_block", "nether_wart_block", "warped_wart_block", "shroomlight"})
+      if (const BlockId id = R.blockId(k)) is[id] = 1;
+    if (const BlockId id = R.blockId("mushroom_stem")) is[id] = 2;
+  }
+  return b < is.size() && is[b] == 1;
+}
+bool stemBlock(const Registry& R, BlockId b) { return b && b == R.blockId("mushroom_stem"); }
+}   // namespace
+
+bool hugePlantBlock(const Registry& R, BlockId id) { return capBlock(R, id) || stemBlock(R, id); }
+
+bool emitHugePlant(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta) {
+  (void)meta;
+  if (!c.opt.detail || c.opt.foliage == 0) return false;   // (foliage detail Low: the blocks)
+  const Registry& R = c.R;
+  const bool cap = capBlock(R, id), stem = stemBlock(R, id);
+  if (!cap && !stem) return false;
+  // a huge plant's, not a player's lone block: another piece of a cap or a stem beside it
+  bool joined = false;
+  for (int dy = -1; dy <= 1 && !joined; dy++) for (int dz = -1; dz <= 1 && !joined; dz++) for (int dx = -1; dx <= 1 && !joined; dx++) {
+    if (!dx && !dy && !dz) continue;
+    const BlockId n = c.at(x + dx, y + dy, z + dz);
+    joined = capBlock(R, n) || stemBlock(R, n);
+  }
+  if (!joined) return false;
+  const BlockDef& self = R.block(id);
+  const int tile = self.faces[0];
+  const float sky = (float)c.skyAt(x, y + 1, z), bl = std::max<float>(c.blAt(x, y + 1, z), R.tLight[id]);
+  if (stem) {   // a thick round stem, wider at its foot, flared over its cell where it stands; up into the cap over it
+    WoodDraw W{c, d, tile, tile, sky, bl, (u8)Mat::NoRelief};
+    const vec3 ax(x + 0.5f, 0, z + 0.5f);
+    const Frame f = frameOf(ivec3(0, 1, 0));
+    const bool under = stemBlock(R, c.at(x, y - 1, z)), over = stemBlock(R, c.at(x, y + 1, z)), capOver = capBlock(R, c.at(x, y + 1, z));
+    const float r0 = under ? 0.38f : 0.44f, r1 = 0.36f;
+    float a = (float)y, b = (float)y + 1 + (capOver ? 0.25f : 0.f);
+    if (!under) { W.tube(ax + vec3(0, y + 0.35f, 0), r0, ax + vec3(0, (float)y, 0), 0.74f, f, 8, false, false); a = y + 0.35f; }
+    W.tube(ax + vec3(0, a, 0), r0, ax + vec3(0, b, 0), r1, f, 8, false, !over && !capOver);
+    return true;
+  }
+  // a cap: one rounded mass over its blocks: its top a fan about the cell's middle, each corner let down by how open the
+  // cap is round it (the rim rounding over), its outer corners cut off, its open sides hanging from the rim, its
+  // underside (the gills) in its stem's picture
+  auto isCap = [&](int ax, int ay, int az) { return capBlock(R, c.at(ax, ay, az)); };
+  auto open = [&](int ax, int ay, int az) { const BlockId b = c.at(ax, ay, az); return !capBlock(R, b) && !c.fillsCell(ax, ay, az); };
+  const bool brown = self.key.rfind("brown", 0) == 0;
+  const float droop = brown ? 0.3f : 0.5f;
+  auto fillAt = [&](int cx, int cz) {   // (the four cells round the corner (cx, cz) of this cell, at this height)
+    int k = 0; for (int ox = -1; ox <= 0; ox++) for (int oz = -1; oz <= 0; oz++) k += isCap(x + cx + ox, y, z + cz + oz);
+    return k / 4.f;
+  };
+  const bool topOpen = open(x, y + 1, z);
+  float hc[2][2];
+  for (int cx = 0; cx < 2; cx++) for (int cz = 0; cz < 2; cz++) hc[cx][cz] = topOpen ? y + 1 - droop * (1 - fillAt(cx, cz)) : (float)y + 1;
+  // the perimeter round the top, corner by corner (+x+z, ...): an outer corner (both sides by it open and the cell
+  // across it) cut off in two points
+  const int stemT = R.blockId("mushroom_stem") ? R.block(R.blockId("mushroom_stem")).faces[0] : tile;
+  const int CX[4] = {0, 1, 1, 0}, CZ[4] = {0, 0, 1, 1};
+  std::vector<vec3> ring;
+  for (int i = 0; i < 4; i++) {
+    const int cx = CX[i], cz = CZ[i], sx = cx ? 1 : -1, sz = cz ? 1 : -1;
+    const bool outer = open(x + sx, y, z) && open(x, y, z + sz) && open(x + sx, y, z + sz);
+    const vec3 p(x + cx, hc[cx][cz], z + cz);
+    if (!outer) { ring.push_back(p); continue; }
+    const float cut = 0.32f;
+    // (the two points along its two edges, in the order the ring runs: from the previous corner's edge to the next's)
+    const vec3 alongPrev = i == 0 ? vec3(0, 0, cut) : i == 1 ? vec3(-cut, 0, 0) : i == 2 ? vec3(0, 0, -cut) : vec3(cut, 0, 0);
+    const vec3 alongNext = i == 0 ? vec3(cut, 0, 0) : i == 1 ? vec3(0, 0, cut) : i == 2 ? vec3(-cut, 0, 0) : vec3(0, 0, -cut);
+    ring.push_back(p + alongPrev + vec3(0, droop * 0.12f, 0)); ring.push_back(p + alongNext + vec3(0, droop * 0.12f, 0));
+  }
+  auto sh = [](vec3 n) { return std::clamp(n.y >= 0 ? 0.8f + 0.2f * n.y : 0.8f + 0.3f * n.y, 0.5f, 1.f); };
+  auto quadOut = [&](vec3 a, vec3 b, vec3 cc, vec3 dd, vec2 ua, vec2 ub, vec2 uc, vec2 ud, vec3 out, int t) {
+    MV v[4] = {{a, ua, sky, bl, 0, 0}, {b, ub, sky, bl, 0, 0}, {cc, uc, sky, bl, 0, 0}, {dd, ud, sky, bl, 0, 0}};
+    vec3 n = glm::cross(b - a, cc - a); if (glm::dot(n, n) < 1e-10f) n = glm::cross(cc - a, dd - a);
+    if (glm::dot(n, out) < 0) std::swap(v[1], v[3]);
+    const float s = sh(glm::normalize(out)); for (auto& q : v) q.shade = s;
+    c.quad(d, v, t, NORMAL_NONE, Mat::NoRelief);
+  };
+  if (topOpen) {
+    const vec3 m(x + 0.5f, y + 1 + (fillAt(0, 0) + fillAt(1, 1) + fillAt(1, 0) + fillAt(0, 1) >= 3.9f ? 0.04f : 0.f) - droop * 0.1f * (4 - (fillAt(0, 0) + fillAt(1, 1) + fillAt(1, 0) + fillAt(0, 1))), z + 0.5f);
+    for (size_t i = 0; i < ring.size(); i++) {
+      const vec3 a = ring[i], b = ring[(i + 1) % ring.size()];
+      quadOut(a, b, m, m, vec2(a.x - x, a.z - z), vec2(b.x - x, b.z - z), vec2(0.5f), vec2(0.5f), vec3(0, 1, 0), tile);
+    }
+  }
+  // the sides: down from the ring's edge where the cell beside is open; the cut corners' faces too
+  const float bottom = (float)y + (isCap(x, y - 1, z) ? 0.f : 0.08f);
+  for (size_t i = 0; i < ring.size(); i++) {
+    const vec3 a = ring[i], b = ring[(i + 1) % ring.size()];
+    const vec3 mid2 = (a + b) * 0.5f, out = vec3(mid2.x - (x + 0.5f), 0, mid2.z - (z + 0.5f));
+    // (which side this edge runs along: a cut corner's diagonal is open by its corner)
+    const bool diag = std::fabs(a.x - b.x) > 1e-3f && std::fabs(a.z - b.z) > 1e-3f;
+    bool side = diag;
+    if (!diag) {
+      const int sx = std::fabs(a.x - b.x) < 1e-3f ? (a.x > x + 0.5f ? 1 : -1) : 0, sz = sx ? 0 : (a.z > z + 0.5f ? 1 : -1);
+      side = open(x + sx, y, z + sz);
+    }
+    if (!side) continue;
+    const float la = glm::length(vec2(a.x - b.x, a.z - b.z));
+    quadOut(vec3(a.x, bottom, a.z), vec3(b.x, bottom, b.z), b, a, vec2(0, 1 - (bottom - y)), vec2(la, 1 - (bottom - y)), vec2(la, 1 - (b.y - y)), vec2(0, 1 - (a.y - y)), out, tile);
+  }
+  if (open(x, y - 1, z)) {   // its gills under it
+    for (size_t i = 0; i < ring.size(); i++) {
+      const vec3 a(ring[i].x, bottom, ring[i].z), b(ring[(i + 1) % ring.size()].x, bottom, ring[(i + 1) % ring.size()].z), m(x + 0.5f, bottom + 0.06f, z + 0.5f);
+      quadOut(a, b, m, m, vec2(a.x - x, a.z - z), vec2(b.x - x, b.z - z), vec2(0.5f), vec2(0.5f), vec3(0, -1, 0), stemT);
+    }
+  }
+  return true;
+}
 } // namespace dq

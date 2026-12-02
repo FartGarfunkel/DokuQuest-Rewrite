@@ -43,10 +43,11 @@ std::mutex g_mx;
 u64 g_gen = ~0ull;
 std::unordered_map<BlockId, const PartTree*> g_tree;
 std::unordered_map<int, std::unique_ptr<Palette>> g_green;
+std::unordered_map<int, std::unique_ptr<std::vector<float>>> g_cols;
 
 void checkGen(const MeshCtx& c) {
   const u64 gen = c.tiles ? c.tiles->gen : 0;
-  if (gen != g_gen) { g_gen = gen; g_green.clear(); }
+  if (gen != g_gen) { g_gen = gen; g_green.clear(); g_cols.clear(); }
 }
 // the block's part tree (blocks.json "plantTree" naming one of data/parts/home_plant.json's): null if none
 const PartTree* treeFor(const MeshCtx& c, BlockId id) {
@@ -76,6 +77,21 @@ HomeSpec specOf(const PartTree& T, u64 seed) {
   s.headSize = T.extra.value("headSize", s.headSize); s.headTile = T.extra.value("headTile", std::string());
   s.dbl = T.extra.value("double", false); s.stages = T.extra.value("stages", false); s.sway = T.extra.value("sway", true);
   return s;
+}
+// the picture's columns with something in them (a quarter of their texels and more), where a leaf's strip is laid
+const std::vector<float>& columnsOf(const MeshCtx& c, int tile) {
+  std::lock_guard<std::mutex> lk(g_mx);
+  checkGen(c);
+  auto it = g_cols.find(tile);
+  if (it != g_cols.end()) return *it->second;
+  auto v = std::make_unique<std::vector<float>>();
+  if (c.tiles && tile >= 0 && tile < c.tiles->count) {
+    const int S = c.tiles->size;
+    int most = 0; std::vector<int> n(S, 0);
+    for (int i = 0; i < S; i++) { for (int j = 0; j < S; j++) n[i] += c.tiles->px(tile, i, j)[3] >= 128; most = std::max(most, n[i]); }
+    for (int i = 0; i < S; i++) if (n[i] > 0 && n[i] * 3 >= most) v->push_back((i + 0.5f) / S);   // (its fuller columns)
+  }
+  return *g_cols.emplace(tile, std::move(v)).first->second;
 }
 // the picture's greens (its leaves and stalks), darkest to lightest: a flower's leaves are never cut from its petals.
 // A picture with no greens to speak of (a grey one the climate tints, a dead bush) keeps all its colours.
@@ -192,7 +208,11 @@ void sapling(Ctx& k) {
     const float r = (0.07f + 0.05f * k.R(i + 4)) * k.sc, out = (i == 0 ? 0.f : 0.08f + 0.06f * k.S.spread) * k.sc;
     const vec3 at = k.o + vec3(std::cos(a) * out, up, std::sin(a) * out);
     if (i) prism(k.P, k.o + vec3(0, h * 0.8f, 0), glm::normalize(at - (k.o + vec3(0, h * 0.8f, 0))), 0.012f * k.sc, glm::length(at - (k.o + vec3(0, h * 0.8f, 0))), 0, 3, k.pal.at(0.15f), k.pal.at(0.2f), k.pal.at(0.2f), k.S.sway);
-    lumpBall(k.P, at, vec3(r, r * 0.85f, r), 2, 5, k.leaves.at(0.35f), k.leaves.at(0.6f), k.leaves.at(0.85f), k.S.sway, k.R(i + 5) * TAU_F);
+    // (a little sprig of its own leaves at each twig's end: three of them out round it, from its picture)
+    for (int j = 0; j < 3; j++) {
+      const float b2 = a + TAU_F * j / 3 + k.R(i * 3 + j + 30) * 0.6f;
+      leafBlade(k.P, at, glm::normalize(vec3(std::cos(b2), 0.45f + 0.3f * k.R(i * 3 + j + 40), std::sin(b2))), r * 2.6f, r * 0.9f, 0.01f, k.leaves.at(0.45f), k.leaves.at(0.8f), k.S.sway);
+    }
   }
 }
 void mushroom(Ctx& k) {
@@ -465,6 +485,17 @@ void litter(Ctx& k) {
 }
 } // namespace
 
+bool plantDrawnAsSprite(const Registry& R, BlockId id) {
+  if (!id || id >= (BlockId)R.blocks.size()) return false;
+  const BlockDef& b = R.block(id);
+  const bool cross = R.tRender[id] == (u8)Render::Cross;
+  const bool flatPlant = R.tRender[id] == (u8)Render::Shape && (R.tShape[id] == ShapeKind::Petals || R.tShape[id] == ShapeKind::Carpet) &&
+                         b.key.find("_carpet") == std::string::npos && b.key != "puddle" && b.key != "conveyor";
+  if (!cross && !flatPlant) return false;
+  if (b.props.value("fire", false) || R.tOrganic[id] || b.key == "pointed_dripstone") return false;
+  return !(b.props.contains("plantTree") && b.props["plantTree"].is_string() && b.str("plantTree").rfind("plant/home_", 0) == 0);
+}
+
 bool homeFloraPlanKnown(const std::string& p) {
   static const char* K[] = {"tuft", "rosette", "bush", "sapling", "mushroom", "sunflower", "cane", "kelp", "vine", "pad",
                             "crystal", "strand", "coral", "fan", "lichen", "blossom", "pile", "spike", "chorus", "web", "pod", "litter"};
@@ -473,7 +504,9 @@ bool homeFloraPlanKnown(const std::string& p) {
 }
 
 bool emitHomeFlora(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta) {
-  if (!c.opt.detail || !c.tiles || c.opt.foliage == 0) return false;   // (foliage detail Low: the flat cross)
+  if (!c.tiles || c.opt.foliage == 0) return false;   // (foliage detail Low: the flat cross)
+  // (past the plants' detail ring: the same plant, lighter: fewer blades and leaves, fewer heads; never a sprite)
+  const bool far = !c.opt.detail;
   const PartTree* T = treeFor(c, id);
   if (!T) return false;
   const BlockDef& b = c.R.block(id);
@@ -496,6 +529,8 @@ bool emitHomeFlora(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, i
   if (BT.tint) { c.tint = c.cornerTint((float)x + 0.5f, (float)z + 0.5f, BT.tint == 2 ? 1 : 0); c.tintKind = (u8)(1 + (BT.tint == 2 ? 1 : 0)); }
   const Lit L{(float)c.skyAt(x, y, z), (float)std::max<int>(c.blAt(x, y, z), c.R.tLight[id])};
   Plant P{c, d, tile, L, yy}, Ph{c, d, headTile, L, yy};
+  // (its leaves, blades and petals wear strips of its own pack pictures: the plant's, and its head's)
+  P.textured = Ph.textured = true; P.texCols = &columnsOf(c, tile); Ph.texCols = &columnsOf(c, headTile);
   const Palette& pal = cachedPalette(c, tile);
   const Palette& heads = cachedPalette(c, headTile);
   const Palette& leaves = greensOf(c, tile);
@@ -505,7 +540,9 @@ bool emitHomeFlora(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, i
   P.swayH = Ph.swayH = std::max(0.3f, H);
   int nh = (int)std::lround(S.heads);
   if (S.stages && stage < stages - 2) nh = 0;   // (a crop's heads at its last two stages)
-  Ctx k{c, P, Ph, leaves, pal, heads, S, R, vec3(x + 0.5f, yy, z + 0.5f), H, sc, R(0) * TAU_F, std::max(1, (int)std::lround(S.count)), nh};
+  int nCount = std::max(1, (int)std::lround(S.count));
+  if (far) { nCount = std::max(2, (nCount + 1) / 2); nh = nh > 0 ? std::max(1, nh / 2) : 0; }
+  Ctx k{c, P, Ph, leaves, pal, heads, S, R, vec3(x + 0.5f, yy, z + 0.5f), H, sc, R(0) * TAU_F, nCount, nh};
   if (S.plan == "tuft") tuft(k);
   else if (S.plan == "rosette") rosette(k);
   else if (S.plan == "bush") bush(k);

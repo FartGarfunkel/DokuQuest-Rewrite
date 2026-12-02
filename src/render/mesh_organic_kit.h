@@ -64,6 +64,26 @@ struct Plant {
     const vec3 r[4] = {p[3], p[2], p[1], p[0]};
     face(r, uv, sway);
   }
+  // textured leaves (the home world's plants: render/mesh_home_flora.cpp): a leaf, a blade, a petal wears a strip of the
+  // plant's own picture (its pixels, alpha-cut to their shape), not one colour of it; texCols: the picture's columns
+  // with something in them, to lay a strip on
+  bool textured = false;
+  const std::vector<float>* texCols = nullptr;
+  void faceUV(const vec3 p[4], const vec2 uv[4], bool sway, float h = -1) {
+    if (h < 0) h = swayH;
+    MV v[4];
+    for (int k = 0; k < 4; k++) {
+      const vec3 n = glm::normalize(glm::cross(p[1] - p[0], p[3] - p[0]) + glm::cross(p[2] - p[1], p[0] - p[1]) + vec3(1e-6f));
+      const float up = std::clamp((p[k].y - y0) / h, 0.f, 1.f);
+      v[3 - k] = {p[k], uv[k], L.sk, L.bl, shadeOf(-n), sway && up > 0.02f ? (u8)(16 + std::lround(15 * up)) : (u8)0};
+    }
+    c.quad(d, v, tile, NORMAL_NONE, Mat::Cutout | Mat::NoRelief);
+  }
+  void bothUV(const vec3 p[4], const vec2 uv[4], bool sway) {
+    faceUV(p, uv, sway);
+    const vec3 r[4] = {p[3], p[2], p[1], p[0]}; const vec2 ru[4] = {uv[3], uv[2], uv[1], uv[0]};
+    faceUV(r, ru, sway);
+  }
 };
 // a frame square to axis A (as the column's: x and z round y)
 inline void frame(vec3 A, vec3& U, vec3& W) {
@@ -100,6 +120,18 @@ inline void leafBlade(Plant& P, vec3 foot, vec3 dir, float len, float w, float r
   const vec3 side = glm::normalize(glm::cross(dir, vec3(0, 1, 0)) + vec3(1e-5f));
   const vec3 m = foot + dir * (len * 0.45f) + vec3(0, rise * 0.6f, 0), tipP = foot + dir * len + vec3(0, rise, 0);
   const vec3 a[4] = {foot - side * (w * 0.4f), foot + side * (w * 0.4f), m + side * w, m - side * w};
+  if (P.textured && P.texCols && !P.texCols->empty()) {
+    // (a strip of the picture up its length, from its foot at the picture's bottom to its tip at its top, on a column
+    // that has something in it, as wide as the leaf is for its length)
+    const u32 hh = (u32)(std::fabs(foot.x) * 7919.f + std::fabs(foot.z) * 104729.f + std::fabs(dir.x + dir.z) * 1301.f + len * 977.f);
+    const float uc = (*P.texCols)[hh % P.texCols->size()], hw = std::clamp(w / std::max(0.02f, len) * 0.75f, 0.05f, 0.3f);
+    const vec2 ua[4] = {{uc - hw * 0.4f, 1.f}, {uc + hw * 0.4f, 1.f}, {uc + hw, 0.55f}, {uc - hw, 0.55f}};
+    P.bothUV(a, ua, sway);
+    const vec3 b[4] = {m - side * w, m + side * w, tipP, tipP};
+    const vec2 ub[4] = {{uc - hw, 0.55f}, {uc + hw, 0.55f}, {uc, 0.f}, {uc, 0.f}};
+    P.bothUV(b, ub, sway);
+    return;
+  }
   P.both(a, uv, sway);
   const vec3 b[4] = {m - side * w, m + side * w, tipP, tipP};
   P.both(b, tipUv, sway);
