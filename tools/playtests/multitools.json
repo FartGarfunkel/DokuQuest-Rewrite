@@ -1,5 +1,5 @@
 {
- "_doc": "The multitool (sim/multitool.h, core/tech_modules.h): an A-class Mk3 held in first person cuts a wall of stone with its beam (charge used, heat rising), the mode button steps to the bolt caster, then it's laid on an upgrade bench, a beam upgrade fitted to it by hand and taken up again; then a sheet of twelve rolled multitools across the classes, the upgrade modules and the battery (render/item_sheet.h). Shots to build/tmp/mt/ under where the game is started.",
+ "_doc": "The multitool (sim/multitool.h, core/tech_modules.h): an A-class Mk3 held in first person cuts a wall of stone with its beam (charge used, heat rising), the mode button steps to the bolt caster, then it's laid on an upgrade bench, a beam upgrade fitted to it by hand and taken up again (the card over the bench shows what the upgrade in hand would change); then a sheet of twelve rolled multitools across the classes, the upgrade modules and the battery, and beside them the pack's own pickaxe, spyglass and sword and the bench at the same scale (render/item_sheet.h). Shots to build/tmp/mt/ under where the game is started.",
  "steps": [
   {
    "wait": 200,
@@ -159,6 +159,11 @@
    }
   },
   {
+   "wait": 15,
+   "do": "shot",
+   "path": "build/tmp/mt/bench_card.png"
+  },
+  {
    "wait": 10,
    "do": "mouse",
    "button": "right"
@@ -201,8 +206,8 @@
    "do": "itemSheet",
    "path": "build/tmp/mt/sheet_multitools.png",
    "cell": [
-    220,
-    220
+    240,
+    240
    ],
    "rows": [
     [
@@ -304,6 +309,32 @@
      },
      {
       "key": "multitool_battery",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     }
+    ],
+    [
+     {
+      "key": "iron_pickaxe",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     },
+     {
+      "key": "spyglass",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     },
+     {
+      "key": "tool_bench",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     },
+     {
+      "key": "netherite_sword",
       "look": 1,
       "yaw": -20,
       "pitch": 12

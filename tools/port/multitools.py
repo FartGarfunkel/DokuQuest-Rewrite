@@ -231,6 +231,7 @@ TREE = {
         {'slot': 'clip', 'variants': [V('clip_under'), V('clip_long', 0.5), V('clip_cell', 0.8)]},
         {'slot': 'side', 'variants': [V('side_none', 1.2), V('side_canister'), V('side_coil'), V('side_vent'), V('side_aerial', 0.6), V('side_fin', 0.6)]},
         {'slot': 'grip', 'variants': [V('grip_plain'), V('grip_wrapped'), V('grip_guard', 0.6)]},
+        {'slot': 'top', 'variants': [V('top_none', 1.2), V('top_scope', 0.8), V('top_sight', 0.8), V('top_fin', 0.5, ['A', 'S'])]},
     ],
     'paint': {
         # each class's colours from the DokuQuest Base pack's own pictures: the body, its trim, the lit parts
@@ -240,6 +241,129 @@ TREE = {
         'S': {'body': 'iron_block', 'trim': 'gold_block', 'glow': [255, 200, 90]},
     },
 }
+
+
+# ---- the multitool's surfaces, painted in the DokuQuest Base pack's hand ----------------------------------------------
+# Each material is a 32x32 swatch from the ramp of the pack's own picture of it (netherite and iron for the bodies, copper,
+# the pack's leather for grips, lapis, emerald, amethyst and gold for each class's trim): the pack's top-left light, its
+# speckle, its diagonal glints, plating seams with rivets, scratches and chips of wear. Each has an edge swatch too: the
+# worn, lit bevel the pack gives its blocks' top and left rims (the shaded rims are the swatch darkened). The model maps
+# them at the pack's own density (32 texels to a block: assets/item_lowpoly_multitool.cpp).
+PACK = 'resourcepacks/DokuQuest Base/assets/minecraft/textures/'
+SWATCHES = [   # key, the pack picture, what it is
+    ('mt_dark', 'block/netherite_block', 'plate'), ('mt_light', 'item/iron_ingot', 'plate'),
+    ('mt_copper', 'block/copper_block', 'coil'), ('mt_grip', 'item/leather', 'wrap'), ('mt_vent', 'block/netherite_block', 'vent'),
+    ('mt_trim_c', 'block/lapis_block', 'trim'), ('mt_trim_b', 'block/emerald_block', 'trim'),
+    ('mt_trim_a', 'block/amethyst_block', 'trim'), ('mt_trim_s', 'block/gold_block', 'trim'),
+]
+EDGES = ['mt_dark', 'mt_light', 'mt_copper', 'mt_trim_c', 'mt_trim_b', 'mt_trim_a', 'mt_trim_s']
+
+def pack_ramp(d, rel, n=7):
+    from PIL import Image
+    im = Image.open(d / PACK / (rel + '.png')).convert('RGBA')
+    cols = {}
+    for c in (im.get_flattened_data() if hasattr(im, 'get_flattened_data') else im.getdata()):
+        if c[3] > 200: cols[c[:3]] = cols.get(c[:3], 0) + 1
+    lum = lambda c: c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114
+    cs = sorted((c for c in cols if cols[c] >= 2), key=lum) or sorted(cols, key=lum)
+    if len(cs) <= n: return cs
+    return [cs[round(i * (len(cs) - 1) / (n - 1))] for i in range(n)]
+
+def hsh(x, y, s):
+    h = (x * 374761393 + y * 668265263 + s * 2147483647) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0
+
+def paint_swatch(d, key, rel, kind):
+    from PIL import Image
+    R = pack_ramp(d, rel); n = len(R)
+    W = 32; im = Image.new('RGBA', (W, W)); px = im.load()
+    seed = sum(map(ord, key))
+    def at(i): return R[max(0, min(n - 1, i))]
+    if kind == 'plate':
+        # two courses of plates (a seam across the middle, one down each, staggered), the seams a shade down with a lit lip
+        # beside them, a rivet each side of a seam's ends; the pack's light from the top left and its fine speckle
+        for y in range(W):
+            for x in range(W):
+                g = 0.62 - 0.26 * ((x + y) / 62.0)
+                h = hsh(x, y, seed)
+                i = int(round(g * (n - 1))) + (-1 if h < 0.1 else 1 if h > 0.95 else 0)   # (the pack's fine speckle: a shade now and then)
+                px[x, y] = at(i) + (255,)
+        for x in range(W): px[x, 15] = at(1) + (255,); px[x, 16] = at(n - 2) + (255,)
+        for cx, (y0, y1) in ((20, (0, 14)), (9, (17, 31))):
+            for y in range(y0, y1 + 1): px[cx, y] = at(1) + (255,); px[cx + 1, y] = at(n - 3) + (255,)
+            for ry in (y0 + 2, y1 - 2):
+                px[cx - 2, ry] = at(n - 1) + (255,); px[cx - 1, ry + 1] = at(2) + (255,)
+        for k in range(4):   # a few scratches of wear, a shade lighter
+            x, y = int(hsh(k, 3, seed) * 27) + 2, int(hsh(k, 7, seed) * 27) + 2
+            for t in range(3): px[min(31, x + t), min(31, y + t // 2)] = at(n - 2) + (255,)
+        for gx, gy in ((4, 3), (24, 20)):   # the pack's glints: a short diagonal streak
+            for t in range(3): px[gx + t, gy + 2 - t] = at(n - 1) + (255,)
+    elif kind == 'coil':
+        for y in range(W):
+            for x in range(W):
+                band = y % 4
+                i = n - 2 if band == 0 else n - 3 if band == 1 else 2 if band == 2 else 0
+                if hsh(x, y, seed) > 0.9: i += 1
+                px[x, y] = at(i - (1 if x > 24 else 0)) + (255,)
+    elif kind == 'wrap':
+        for y in range(W):
+            for x in range(W):
+                band = y % 6
+                i = n - 2 if band == 0 else 0 if band == 5 else n // 2 + (1 if band == 1 else 0) - (1 if band == 4 else 0)
+                if hsh(x, y, seed) > 0.86: i -= 1
+                px[x, y] = at(i) + (255,)
+            if y % 6 == 2:
+                for x in range((y // 6) % 3, W, 3): px[x, y] = at(1) + (255,)   # (the stitching)
+    elif kind == 'vent':
+        for y in range(W):
+            for x in range(W):
+                band = y % 5
+                i = 0 if band in (2, 3) else n - 3 if band == 0 else 2
+                px[x, y] = at(i) + (255,)
+    else:   # trim: the stone's own face, lit top-left, a bevel across its middle, two glints
+        for y in range(W):
+            for x in range(W):
+                g = 0.68 - 0.32 * ((x + y) / 62.0) + (hsh(x, y, seed) - 0.5) * 0.08
+                i = int(round(g * (n - 1)))
+                if y == 15: i = 1
+                elif y == 16: i = n - 2
+                px[x, y] = at(i) + (255,)
+        for gx, gy in ((4, 3), (20, 20)):
+            for t in range(3): px[gx + t, gy + 2 - t] = at(n - 1) + (255,)
+    out = d / 'textures/item' / (key + '.png'); out.parent.mkdir(parents=True, exist_ok=True); im.save(out)
+
+def paint_edge(d, key, rel):
+    """the lit, worn bevel: the material's light end, nicked and scratched"""
+    from PIL import Image
+    R = pack_ramp(d, rel); n = len(R)
+    im = Image.new('RGBA', (32, 32)); px = im.load(); seed = sum(map(ord, key)) + 7
+    for y in range(32):
+        for x in range(32):
+            h = hsh(x, y, seed)
+            i = n - 2 if h > 0.88 else n - 3
+            if hsh(x // 4, y // 2, seed + 1) > 0.95: i = n - 4   # (a nick)
+            px[x, y] = R[max(0, i)] + (255,)
+    out = d / 'textures/item' / (key + '_edge.png'); im.save(out)
+
+def paint_surfaces(d):
+    import json
+    keys = []
+    for key, rel, kind in SWATCHES: paint_swatch(d, key, rel, kind); keys.append(key)
+    for key in EDGES:
+        rel = next(r for k, r, _ in SWATCHES if k == key); paint_edge(d, key, rel); keys.append(key + '_edge')
+    tj = json.loads((d / 'tiles.json').read_text()); pm = json.loads((d / 'packmap.json').read_text())
+    names, files = tj['names'], tj['files']
+    tj['res'] += [32] * max(0, tj['count'] - len(tj['res']))
+    entry = {e[0]: i for i, e in enumerate(pm)}
+    for key in keys:
+        rel = 'textures/item/%s.png' % key
+        if key not in names: names[key] = tj['count']; files.append(rel); tj['res'].append(32); tj['count'] += 1
+        e = [key, [key], [key]]
+        if key in entry: pm[entry[key]] = e
+        else: entry[key] = len(pm); pm.append(e)
+    (d / 'tiles.json').write_text(json.dumps(tj, separators=(',', ':'), ensure_ascii=False))
+    (d / 'packmap.json').write_text(json.dumps(pm, separators=(',', ':'), ensure_ascii=False))
 
 
 def main(d):
@@ -336,7 +460,8 @@ def main(d):
                             {'item': 'suit_upgrade', 'n': 1, 'price': 45, 'roll': 'suit'},
                             {'item': 'ship_upgrade', 'n': 1, 'price': 60, 'roll': 'ship'}]
     (d / 'space/station.json').write_text(json.dumps(st, indent=1, ensure_ascii=False))
-    print('multitools: %d templates, %d families' % (len(tmpls), len(FAMILIES)))
+    paint_surfaces(d)
+    print('multitools: %d templates, %d families, %d surfaces painted' % (len(tmpls), len(FAMILIES), len(SWATCHES) + len(EDGES)))
 
 
 if __name__ == '__main__':
