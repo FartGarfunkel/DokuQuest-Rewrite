@@ -1,5 +1,5 @@
 // assets/creature_lowpoly_guardians.h — the pieces the fragment guardians are sculpted from (assets/creature_lowpoly_
-// guardians*.cpp; their rigs and materials: tools/port/guardian_bodies.py). Internal to those files. Sizes in model pixels,
+// guardians.cpp; their rigs and materials: tools/port/guardian_bodies.py). Internal to those files. Sizes in model pixels,
 // in a part's own space (assets/creature_lowpoly_build.h), the model facing -z.
 #pragma once
 #include "assets/creature_lowpoly_kit.h"
@@ -25,12 +25,16 @@ void band(Part& P, vec3 c, vec3 ax, float r, float h, u32 col, int sides = 8);
 // a flat piece: an outline in order, its thickness, its colour (a brow, a lid, a petal's blade)
 inline void slab(Part& P, const std::vector<vec3>& o, vec3 n, float thick, u32 col) { P.plate(o, n, thick, col); }
 
-// each guardian's shaper (creature_lowpoly_guardians.cpp, _2.cpp, _3.cpp)
+// each guardian's shaper (creature_lowpoly_guardians.cpp)
 void shapeDuneMaw(Build& B);
 void shapeHollowMother(Build& B);
 void shapeForgeTitan(Build& B);
 void shapeSwarmMother(Build& B);
 void shapeBloomQueen(Build& B);
 void shapeGeodeChoir(Build& B);
+void shapePaleColossus(Build& B);
+void shapeLanternStalker(Build& B);
+void shapeStarheartEngine(Build& B);
+void shapeRiftCrowned(Build& B);
 
 } // namespace dq::lpc::gd

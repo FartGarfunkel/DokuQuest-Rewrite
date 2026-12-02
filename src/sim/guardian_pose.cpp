@@ -224,6 +224,50 @@ void geodeChoir(Creature& m, const GS& g, Out& P) {
   }
 }
 
+// ------------------------------------------------------------------ 7: the Pale Colossus: its ribs swing wide off its glowing
+// heart while it stands open (it vents), its jaw hangs as it roars
+void paleColossus(Creature& m, const GS& g, Out& P) {
+  colossus(m, g, P);
+  P.r("jaw").x -= 0.65f * g.maw;
+  const float ribs = 1.35f * g.open + 0.25f * g.roar;
+  P.r("ribR").y -= ribs; P.r("ribL").y += ribs;
+}
+
+// ------------------------------------------------------------------ 8: the Lantern Stalker: its lure swaying over its head,
+// dimmed in a crouch before it pounces; while it stands open it lowers its head and its lure hangs out before it
+void lanternStalker(Creature& m, const GS& g, Out& P) {
+  P.r("lureA").x += 0.12f * std::sin(g.t * 1.1f) - 0.5f * g.open; P.r("lureA").z += 0.1f * std::sin(g.t * 0.8f + 1);
+  P.r("lureB").x += 0.2f * std::sin(g.t * 1.1f + 0.7f) + 0.4f * g.open;
+  P.r("jaw").x -= 0.7f * g.maw;
+  float crouch = 0;
+  if (g.st == "charge" || g.st == "leap") crouch = g.stT < 0.6f ? ramp(g.stT, 0, 0.5f) : 0;   // (the crouch before the pounce)
+  P.o.lift -= 0.35f * crouch; P.o.pitch -= 0.12f * crouch;
+  P.r("neck").x -= 0.35f * crouch + 0.3f * g.open - 0.25f * g.roar;
+  P.r("head").x += 0.25f * crouch + 0.1f * g.open + 0.35f * g.roar;
+  P.r("lureA").x -= 0.3f * crouch;
+}
+
+// ------------------------------------------------------------------ 9: the Starheart Engine: its disc grinding, its visor
+// sweeping; while it stands open its shutters part off the star in its chest and its disc runs down
+void starheartEngine(Creature& m, const GS& g, Out& P) {
+  colossus(m, g, P);
+  P.r("shutR").y -= 1.45f * g.open; P.r("shutL").y += 1.45f * g.open;
+  P.r("saw").x += g.t * 9.f * (1 - 0.95f * g.open);
+  P.r("head").y += 0.35f * std::sin(g.t * 0.7f);
+  if (g.st == "volley" || g.st == "throw" || g.mv == "pulse") P.r("armR").x += 1.3f * ramp(g.st.empty() ? g.mvT : g.stT, 0, 0.4f);   // (the cannon raised)
+}
+
+// ------------------------------------------------------------------ 10: the Rift-Crowned: his cape and his skirts swinging as he
+// goes, his arms flung wide while he stands open or roars
+void riftCrowned(Creature& m, const GS& g, Out& P) {
+  const float sw = std::sin(g.walk) * g.amt;
+  P.r("cape").x += 0.12f + 0.08f * std::sin(g.t * 1.3f) + 0.35f * g.amt;
+  P.r("skirtR").x += 0.45f * sw; P.r("skirtL").x -= 0.45f * sw;
+  const float wide = std::max(g.open, g.roar);
+  P.r("armR") += vec3(0.4f * wide, 0, 0.9f * wide); P.r("armL") += vec3(0.4f * wide, 0, -0.9f * wide);
+  P.r("head").x += 0.3f * g.roar;
+}
+
 void guardianPost(Creature& m, const RigModel& M, RigAnimOut& o) {
   GS g = stateOf(m);
   Out P{M, o};
@@ -234,6 +278,10 @@ void guardianPost(Creature& m, const RigModel& M, RigAnimOut& o) {
   else if (k == "swarm_mother") swarmMother(m, g, P);
   else if (k == "bloom_queen") bloomQueen(m, g, P);
   else if (k == "geode_choir") geodeChoir(m, g, P);
+  else if (k == "pale_colossus") paleColossus(m, g, P);
+  else if (k == "lantern_stalker") lanternStalker(m, g, P);
+  else if (k == "starheart_engine") starheartEngine(m, g, P);
+  else if (k == "rift_crowned") riftCrowned(m, g, P);
 }
 
 }  // namespace

@@ -283,8 +283,102 @@ def geode_choir(P, pal, h):
         R.add('shard%d' % i, 'core', (round(10.5 * math.sin(a), 3), 0, round(10.5 * math.cos(a), 3)), (-1.3, -3.4, -1.3, 1.3, 3.4, 1.3), shard, role='rod', idx=i, glow=True)
     return R.model(), M
 
+# ------------------------------------------------------------------ 7: the Pale Colossus, a gaunt giant of pale stone and bone
+def pale_colossus(P, pal, h):
+    main, belly, accent, glow = pal
+    M = Mats('g_colossus', P)
+    skin = M.turn('skin', 'block/calcite', mix(belly, main, 0.25), 0.45)
+    bone = M.turn('bone', 'block/bone_block_side', mix(belly, (236, 230, 210), 0.4), 0.45)
+    dark = M.turn('dark', 'block/tuff', mix(main, accent, 0.35), 0.45)
+    core = M.turn('core', 'block/shroomlight', glow)
+    R = Rig('biped', 37.0, h, 15.0, bodyDepth=7, heavy=True, armsReach=False)
+    R.pair('leg', None, (3.0, 15.0, 0.4), (-1.9, -8.0, -2.0, 1.9, 0.7, 2.0), faces(skin, top=dark), role='legR', limb='legR')
+    R.pair('shin', 'legR', (0, -8.0, 0), (-1.7, -7.0, -3.6, 1.7, 0.4, 1.8), faces(skin, top=dark), role='shinR', limb='legR')
+    # a narrow waist of bare spine, a great ribcage over it, its heart glowing behind the ribs
+    R.add('body', None, (0, 15.0, 0.4), (-3.0, -1.6, -2.0, 3.0, 6.4, 2.2), faces(dark, front=bone), role='body')
+    R.add('chest', 'body', (0, 6.0, 0), (-6.2, -0.6, -3.6, 6.2, 9.2, 3.8), faces(skin, top=skin, front=bone), rest=[-0.08, 0, 0])
+    R.add('core', 'chest', (0, 4.2, -0.6), (-2.5, -2.5, -2.4, 2.5, 2.5, 2.4), core, glow=True)
+    R.pair('rib', 'chest', (5.6, 4.2, -2.6), (-5.5, -4.2, -1.4, 0.3, 4.4, 0.4), faces(bone))
+    R.add('head', 'chest', (0, 9.0, -1.2), (-2.6, -0.6, -4.6, 2.6, 5.0, 1.8), faces(bone, top=skin), role='head', limb='head', rest=[0.1, 0, 0])
+    R.add('jaw', 'head', (0, 0.4, -0.6), (-2.2, -2.2, -4.0, 2.2, 0.4, 0.6), faces(bone))
+    R.pair('arm', 'chest', (7.2, 8.0, 0), (-1.7, -10.4, -1.8, 1.7, 1.2, 1.8), faces(skin, top=dark), role='armR', limb='armR', rest=[0.1, 0, 0.1])
+    R.pair('fore', 'armR', (0, -10.4, 0), (-1.6, -10.4, -1.9, 1.6, 0.4, 1.9), faces(skin, bottom=bone), role='foreR', limb='armR', rest=[0.15, 0, 0])
+    R.pair('pad', 'armR', (0.2, 0.4, 0), (-2.6, -2.0, -2.6, 2.6, 2.4, 2.6), faces(bone))
+    return R.model(), M
+
+# ------------------------------------------------------------------ 8: the Lantern Stalker, a long-limbed hunter of the dark woods
+def lantern_stalker(P, pal, h):
+    main, belly, accent, glow = pal
+    M = Mats('g_stalker', P)
+    hide = M.turn('hide', 'block/black_wool', mix(main, (22, 18, 36), 0.6), 0.5)
+    under = M.turn('under', 'block/black_wool', mix(main, (60, 40, 90), 0.4), 0.5)
+    horn = M.turn('horn', 'block/obsidian', mix(accent, (30, 26, 40), 0.5), 0.4)
+    lure = M.turn('lure', 'block/shroomlight', mix(glow, (90, 230, 255), 0.55))
+    R = Rig('quad', 25.0, h, 14.0, bodyY=14.0, bodyLen=16.0, legH=12.0, gallop=False)
+    R.add('body', None, (0, 14.0, 0), (-3.0, -2.6, -8.2, 3.0, 3.0, 8.2), faces(hide, bottom=under), role='qbody', rest=[0.08, 0, 0])
+    R.add('neck', 'body', (0, 1.4, -7.6), (-1.7, -1.7, -5.2, 1.7, 1.7, 0.6), faces(hide, bottom=under), rest=[0.55, 0, 0])
+    R.add('head', 'neck', (0, 0.2, -5.0), (-2.1, -1.8, -6.2, 2.1, 1.9, 0.6), faces(hide, bottom=under), role='qhead', limb='head', rest=[-0.5, 0, 0])
+    R.add('jaw', 'head', (0, -1.2, -0.4), (-1.7, -1.1, -5.4, 1.7, 0.3, 0.5), faces(hide, top=under))
+    # the lure: a jointed stalk arching from its back over its head, a light at its end
+    R.add('lureA', 'body', (0, 2.8, -2.6), (-0.5, 0, -0.5, 0.5, 8.4, 0.5), faces(horn), rest=[-0.35, 0, 0])
+    R.add('lureB', 'lureA', (0, 8.2, 0), (-0.42, 0, -0.42, 0.42, 6.4, 0.42), faces(horn), rest=[-0.95, 0, 0])
+    R.add('lure', 'lureB', (0, 6.3, 0), (-1.4, -1.4, -1.4, 1.4, 1.4, 1.4), lure, glow=True)
+    for nm, x, z, front in (('FR', 2.4, -6.0, True), ('FL', -2.4, -6.0, True), ('BR', 2.4, 6.2, False), ('BL', -2.4, 6.2, False)):
+        s = 1 if nm[1] == 'R' else -1
+        R.add('leg' + nm, None, (x, 12.2, z), (-1.3, -7.0, -1.4, 1.3, 1.2, 1.4), faces(hide), role='qleg', limb='leg' + nm, side=s, front=front)
+        R.add('shin' + nm, 'leg' + nm, (0, -7.0, 0), (-1.0, -5.2, -1.6, 1.0, 0.3, 1.2), faces(hide), role='qshin', limb='leg' + nm, side=s, front=front)
+    R.add('tail', 'body', (0, 1.0, 8.0), (-0.8, -13.0, -0.8, 0.8, 0.4, 0.8), faces(hide), role='tail', limb='tail', rest=[-1.15, 0, 0])
+    return R.model(), M
+
+# ------------------------------------------------------------------ 9: the Starheart Engine, the custodians' greatest machine
+def starheart_engine(P, pal, h):
+    main, belly, accent, glow = pal
+    M = Mats('g_engine', P)
+    hull = M.turn('hull', 'block/iron_block', mix(main, (150, 160, 172), 0.55), 0.45)
+    plate = M.turn('plate', 'block/polished_deepslate', mix(accent, (60, 68, 92), 0.5), 0.45)
+    brass = M.turn('brass', 'block/oxidized_copper', mix(main, accent, 0.3), 0.45)
+    star = M.turn('star', 'block/shroomlight', glow)
+    R = Rig('biped', 40.0, h, 14.0, bodyDepth=9, heavy=True, armsReach=False)
+    R.pair('leg', None, (3.7, 14.0, 0), (-2.2, -7.0, -2.4, 2.2, 0.8, 2.4), faces(plate, top=hull), role='legR', limb='legR')
+    R.pair('shin', 'legR', (0, -7.0, 0), (-2.5, -7.0, -3.8, 2.5, 0.4, 2.9), faces(hull, top=plate), role='shinR', limb='legR')
+    R.add('body', None, (0, 14.0, 0), (-4.2, -1.2, -2.8, 4.2, 4.2, 2.8), faces(plate, front=brass), role='body')
+    R.add('chest', 'body', (0, 4.0, 0), (-7.6, -0.6, -4.6, 7.6, 11.2, 4.6), faces(hull, top=plate, front=hull))
+    R.add('core', 'chest', (0, 5.4, -3.7), (-2.6, -2.6, -1.2, 2.6, 2.6, 0.5), star, glow=True)
+    R.pair('shut', 'chest', (3.2, 5.4, -4.4), (-3.4, -3.6, -1.2, 0.2, 3.6, 0.3), faces(plate))
+    R.add('head', 'chest', (0, 11.0, -1.2), (-2.7, -0.4, -3.2, 2.7, 4.2, 2.6), faces(plate, front=hull), role='head', limb='head')
+    R.add('pack', 'chest', (0, 6.0, 4.4), (-5.4, -4.4, -0.4, 5.4, 5.4, 3.6), faces(plate, back=brass))
+    R.pair('arm', 'chest', (9.2, 9.0, 0), (-2.1, -8.2, -2.2, 2.1, 1.6, 2.2), faces(plate, top=hull), role='armR', limb='armR', rest=[0.15, 0, 0.12])
+    R.add('foreR', 'armR', (0, -8.2, 0), (-2.7, -11.4, -2.9, 2.7, 0.6, 2.9), faces(hull, bottom=brass), role='foreR', limb='armR', side=1, rest=[0.35, 0, 0], hand=[0, -11.0, 0])
+    R.add('foreL', 'armL', (0, -8.2, 0), (-2.5, -9.4, -2.5, 2.5, 0.6, 2.5), faces(hull, bottom=brass), role='foreL', limb='armL', side=-1, rest=[0.3, 0, 0])
+    R.add('saw', 'foreL', (0, -9.6, 0), (-0.9, -4.6, -4.6, 0.9, 4.6, 4.6), faces(brass, top=plate), side=-1)
+    R.pair('pad', 'armR', (0.4, 0.6, 0), (-3.0, -2.2, -3.0, 3.0, 2.8, 3.0), faces(plate, top=hull))
+    return R.model(), M
+
+# ------------------------------------------------------------------ 10: the Rift-Crowned, him at the Centre, crowned with the rift
+def rift_crowned(P, pal, h):
+    M = Mats('g_crowned', P)
+    robe = M.turn('robe', 'block/black_wool', (64, 36, 96), 0.5)
+    robe2 = M.turn('trim', 'block/crying_obsidian', (92, 48, 140), 0.45)
+    skin = M.turn('skin', 'block/calcite', (176, 128, 102), 0.35)
+    hair = M.turn('hair', 'block/black_wool', (52, 36, 28), 0.4)
+    gold = M.turn('gold', 'block/gold_block', (176, 132, 220), 0.5)
+    rift = M.turn('rift', 'block/amethyst_block', (214, 160, 255), 0.5)
+    R = Rig('biped', 30.0, h, 12.0, bodyDepth=4)
+    R.pair('leg', None, (1.9, 12.0, 0), (-1.8, -6.2, -1.9, 1.8, 0.5, 1.9), faces(robe), role='legR', limb='legR')
+    R.pair('shin', 'legR', (0, -6.2, 0), (-1.7, -5.8, -2.6, 1.7, 0.3, 1.8), faces(robe, bottom=robe2), role='shinR', limb='legR')
+    R.add('body', None, (0, 12.0, 0), (-4.0, -0.6, -2.2, 4.0, 11.6, 2.2), faces(robe, front=robe2), role='body')
+    R.pair('skirt', 'body', (2.0, 0.6, 0), (-2.4, -9.4, -2.6, 2.4, 0.6, 2.6), faces(robe, bottom=robe2))
+    R.add('cape', 'body', (0, 11.0, 2.2), (-4.6, -20.0, -0.2, 4.6, 0.6, 0.8), faces(robe, back=robe2), rest=[0.12, 0, 0])
+    R.add('head', 'body', (0, 11.6, 0), (-2.9, 0, -3.0, 2.9, 6.4, 3.0), faces(skin, top=hair, back=hair), role='head', limb='head')
+    R.add('crown', 'head', (0, 6.2, 0), (-3.2, 0, -3.2, 3.2, 3.6, 3.2), faces(gold, top=rift))
+    R.pair('arm', 'body', (5.6, 10.6, 0), (-1.6, -6.6, -1.7, 1.6, 1.0, 1.7), faces(robe, top=robe2), role='armR', limb='armR')
+    R.pair('fore', 'armR', (0, -6.6, 0), (-1.5, -6.6, -1.6, 1.5, 0.3, 1.6), faces(robe2, bottom=skin), role='foreR', limb='armR', hand=[0, -6.0, 0])
+    R.pair('pad', 'armR', (0.3, 0.4, 0), (-2.2, -1.6, -2.2, 2.2, 2.2, 2.2), faces(robe2, top=rift))
+    return R.model(), M
+
 BODIES = {'dune_maw': dune_maw, 'hollow_mother': hollow_mother, 'forge_titan': forge_titan, 'swarm_mother': swarm_mother, 'bloom_queen': bloom_queen,
-          'geode_choir': geode_choir}
+          'geode_choir': geode_choir, 'pale_colossus': pale_colossus, 'lantern_stalker': lantern_stalker, 'starheart_engine': starheart_engine,
+          'rift_crowned': rift_crowned}
 
 def body(key, P, pal, h):
     """(model, Mats) for a guardian with a body of its own here; None for one still on its kit body"""

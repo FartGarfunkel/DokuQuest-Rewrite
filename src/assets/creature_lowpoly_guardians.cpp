@@ -502,6 +502,282 @@ void shapeGeodeChoir(Build& B) {
   });
 }
 
+// ------------------------------------------------------------------ 7: the Pale Colossus, a gaunt giant of pale stone and bone:
+// long legs on taloned feet, a bare spine for a waist, a great ribcage with its heart glowing between the ribs (the ribs
+// swing open while it stands open), a crested skull with hollow glowing eyes, long arms to three-taloned hands, spires of
+// radiant glass growing from its shoulders and back
+void shapePaleColossus(Build& B) {
+  const u32 glow = glowCol(B.meanOf("core", rgbCol(232, 255, 90)));
+  const u32 bone = B.meanOf("ribR", rgbCol(226, 222, 200)), boneD = shadeCol(bone, 0.82f), dark = shadeCol(B.meanOf("body", rgbCol(80, 82, 66)), 0.8f);
+  const u32 glass = rgbCol(236, 244, 200), glassG = glowCol(rgbCol(214, 255, 120));
+  B.each([](const RigPart& p) { return p.role == "legR" || p.role == "legL"; }, [&](Part& P) {
+    P.loft(loft(B, 1, {{0, 0.72f, 0.78f}, {0.45f, 1, 1}, {1, 1.08f, 1.05f}}, 1.0f, 1.f, 0.3f));
+    lump(P, vec3(0, P.mn.y + 0.2f, -1.2f), vec3(1.2f, 1.0f, 0.9f), bone, 6);   // (the knee's cap)
+  });
+  B.each([](const RigPart& p) { return p.role == "shinR" || p.role == "shinL"; }, [&](Part& P) {
+    P.loft(loftIn(B, 1, vec3(-1.4f, -5.6f, -1.5f), vec3(1.4f, P.mx.y, 1.5f), {{0, 0.66f, 0.7f}, {0.6f, 0.92f, 0.92f}, {1, 1, 1}}, 0.9f, 1.f, 0.25f));
+    P.loft(loftIn(B, 2, vec3(P.mn.x, P.mn.y, -2.2f), vec3(P.mx.x, -5.2f, P.mx.z), {{0, 0.7f, 1, 0, 0, 0.8f}, {0.5f, 1, 1}, {1, 0.8f, 1}}, 0.8f, 0.7f));
+    for (int k = -1; k <= 1; k++) spike(P, vec3(k * 1.0f, P.mn.y + 0.6f, -1.8f), vec3(k * 1.5f, P.mn.y + 0.15f, P.mn.z - 0.6f), 0.45f, bone, 5);
+    spike(P, vec3(0, P.mn.y + 0.8f, P.mx.z - 0.4f), vec3(0, P.mn.y + 0.2f, P.mx.z + 1.2f), 0.35f, boneD, 4);
+  });
+  if (Part* P = B.part("body")) {   // a pelvis of bone and a bare spine up to the ribcage
+    P->loft(loftIn(B, 2, vec3(-3.0f, -1.6f, -2.0f), vec3(3.0f, 1.6f, 2.2f), {{0, 0.8f, 0.8f}, {0.5f, 1, 1}, {1, 0.85f, 0.85f}}, 1.2f, 1.f, 0.3f));
+    for (int i = 0; i < 4; i++) lump(*P, vec3(0, 2.2f + i * 1.15f, 0.9f), vec3(1.4f - i * 0.08f, 0.55f, 1.2f), i % 2 ? bone : boneD, 6);
+    P->tube({{vec3(0, 1.0f, 0.2f), vec3(1, 0, 0), 0.9f, 0.9f, dark}, {vec3(0, 6.6f, 0.2f), vec3(1, 0, 0), 1.0f, 1.0f, dark}}, 6, true, true);
+  }
+  if (Part* P = B.part("chest")) {   // the ribcage's back and flanks (its front is the ribs, open over its heart)
+    P->loft(loftIn(B, 1, vec3(P->mn.x, P->mn.y, -1.4f), vec3(P->mx.x, P->mx.y, P->mx.z), {{0, 0.55f, 0.65f}, {0.35f, 0.95f, 0.95f}, {0.75f, 1, 1}, {1, 0.76f, 0.72f}}, 2.6f, 1.f, 0.4f));
+    // spires of glass from the shoulders and the back
+    for (float s : {-1.f, 1.f}) for (int i = 0; i < 3; i++)
+      gem(*P, vec3(s * (3.4f + i * 0.9f), P->mx.y - 1.0f - i * 1.4f, 1.6f + i * 0.4f), vec3(s * (0.35f + 0.15f * i), 1, 0.5f), 0.9f - i * 0.15f, 5.0f - i * 1.0f, i == 1 ? glassG : glass, 6);
+    gem(*P, vec3(0, P->mx.y - 1.6f, 3.0f), vec3(0, 0.8f, 1), 1.1f, 5.4f, glassG, 6);
+    // the ribs' roots along its sides, and the breastbone
+    for (int i = 0; i < 4; i++) for (float s : {-1.f, 1.f}) lump(*P, vec3(s * 5.6f, 1.6f + i * 1.9f, -1.0f), vec3(0.6f, 0.5f, 0.7f), bone, 5);
+  }
+  if (Part* P = B.part("core")) {
+    Loft L = loft(B, 1, {{0, 0.6f, 0.6f}, {0.5f, 1, 1}, {1, 0.6f, 0.6f}}, 1.6f, 1.f, 0.5f);
+    L.dome[0] = L.dome[1] = 0.6f;
+    P->loft(L);
+    for (int i = 0; i < 5; i++) { const float a = TAU * i / 5; gem(*P, vec3(std::sin(a) * 1.8f, std::cos(a) * 1.8f, -1.0f), vec3(std::sin(a), std::cos(a), -0.6f), 0.5f, 1.8f, glow, 5); }
+  }
+  B.each([](const RigPart& p) { return p.name == "ribR" || p.name == "ribL"; }, [&](Part& P) {   // four ribs curving from the flank to the breastbone
+    const float s = P.side();
+    for (int i = 0; i < 4; i++) {
+      const float y = -3.4f + i * 2.4f, r = 0.5f - i * 0.04f;
+      P.tube({{vec3(0, y, -0.2f), vec3(0, 1, 0), r, r, bone}, {vec3(-s * 1.6f, y + 0.2f, -1.1f), vec3(0, 1, 0), r, r, bone}, {vec3(-s * 3.6f, y + 0.5f, -1.3f), vec3(0, 1, 0), r * 0.9f, r * 0.9f, boneD}, {vec3(-s * 5.3f, y + 0.8f, -0.9f), vec3(0, 1, 0), r * 0.7f, r * 0.7f, boneD}}, 5, true, true);
+    }
+    P.tube({{vec3(-s * 5.3f, -4.0f, -0.9f), vec3(0, 0, 1), 0.45f, 0.45f, bone}, {vec3(-s * 5.3f, 4.6f, -0.9f), vec3(0, 0, 1), 0.45f, 0.45f, bone}}, 5, true, true);   // (the breastbone's half)
+  });
+  if (Part* P = B.part("head")) {   // a crested skull, hollow glowing eyes
+    P->loft(loft(B, 2, {{0, 0.55f, 0.6f, 0, -0.6f}, {0.35f, 0.9f, 0.9f}, {0.8f, 1, 1}, {1, 0.8f, 0.85f}}, 1.6f, 0.9f, 0.3f));
+    const float zf = P->mn.z + 1.6f;
+    for (float s : {-1.f, 1.f}) {
+      lump(*P, vec3(s * 1.15f, 2.2f, zf - 0.7f), vec3(0.95f, 0.85f, 0.55f), shadeCol(dark, 0.4f), 6);
+      gem(*P, vec3(s * 1.15f, 2.2f, zf - 1.05f), vec3(0, 0, -1), 0.5f, 0.6f, glow, 6);
+    }
+    slab(*P, {{-0.5f, 0.9f, zf - 1.15f}, {0.5f, 0.9f, zf - 1.15f}, {0, 1.8f, zf - 1.1f}}, vec3(0, 0, -1), 0.3f, shadeCol(dark, 0.4f));   // (the nose's hollow)
+    for (int i = 0; i < 3; i++) slab(*P, {{0, P->mx.y - 0.4f, -2.6f + i * 1.6f}, {0, P->mx.y + 2.4f - i * 0.5f, -0.6f + i * 1.8f}, {0, P->mx.y + 1.0f - i * 0.3f, 1.6f + i * 1.4f}, {0, P->mx.y - 0.3f, 0.6f + i * 1.6f}}, vec3(1, 0, 0), 0.6f, i % 2 ? boneD : bone);
+  }
+  if (Part* P = B.part("jaw")) {
+    P->loft(loft(B, 2, {{0, 0.6f, 0.7f, 0, 0.2f}, {0.5f, 1, 1}, {1, 0.92f, 0.92f}}, 0.7f, 0.8f));
+    for (int i = -2; i <= 2; i++) spike(*P, vec3(i * 0.7f, P->mx.y - 0.1f, P->mn.z + 0.6f + std::abs(i) * 0.5f), vec3(i * 0.7f, P->mx.y + 0.8f, P->mn.z + 0.5f + std::abs(i) * 0.5f), 0.22f, bone, 4);
+  }
+  B.each([](const RigPart& p) { return p.role == "armR" || p.role == "armL"; }, [&](Part& P) {
+    P.loft(loft(B, 1, {{0, 0.7f, 0.7f}, {0.6f, 0.9f, 0.9f}, {1, 1, 1}}, 0.9f, 1.f, 0.3f));
+    lump(P, vec3(0, P.mn.y + 0.2f, 0.4f), vec3(1.2f, 1.0f, 1.1f), bone, 6);   // (the elbow)
+  });
+  B.each([](const RigPart& p) { return p.role == "foreR" || p.role == "foreL"; }, [&](Part& P) {   // a long forearm, a hand of three talons
+    P.loft(loftIn(B, 1, vec3(-1.4f, -7.0f, -1.5f), vec3(1.4f, P.mx.y, 1.5f), {{0, 0.7f, 0.7f}, {0.6f, 0.95f, 0.95f}, {1, 0.85f, 0.85f}}, 0.9f, 1.f, 0.25f));
+    P.loft(loftIn(B, 1, vec3(P.mn.x, -8.4f, P.mn.z), vec3(P.mx.x, -6.6f, P.mx.z), {{0, 0.8f, 0.85f}, {1, 0.9f, 0.9f}}, 0.7f, 0.8f));
+    const float s = P.side();
+    for (int k = -1; k <= 1; k++)
+      P.tube({{vec3(k * 0.8f, -8.2f, -0.4f), vec3(1, 0, 0), 0.36f, 0.36f, bone}, {vec3(k * 1.0f, -9.6f, -1.0f), vec3(1, 0, 0), 0.3f, 0.3f, bone}, {vec3(k * 1.0f, -10.4f, -0.4f), vec3(1, 0, 0), 0.05f, 0.05f, boneD}}, 4, true, true);
+    P.tube({{vec3(s * -1.2f, -7.8f, -0.8f), vec3(1, 0, 0), 0.3f, 0.3f, bone}, {vec3(s * -1.9f, -8.8f, -1.6f), vec3(1, 0, 0), 0.05f, 0.05f, boneD}}, 4, true, true);
+  });
+  B.each([](const RigPart& p) { return p.name == "padR" || p.name == "padL"; }, [&](Part& P) {
+    Loft L = loft(B, 1, {{0, 0.7f, 0.7f}, {0.4f, 1, 1}, {1, 0.55f, 0.55f, 0.3f * P.side()}}, 1.6f, 1.f, 0.4f);
+    L.dome[1] = 0.6f;
+    P.loft(L);
+    gem(P, vec3(P.side() * 1.0f, P.mx.y - 0.4f, 0.3f), vec3(P.side() * 0.5f, 1, 0.2f), 0.7f, 3.6f, glass, 6);
+  });
+}
+
+// ------------------------------------------------------------------ 8: the Lantern Stalker, a long-limbed hunter of the dark
+// woods: lean and black, a long neck and an eyeless head of needle teeth, quills down its back, a long whip of a tail, and
+// a lure on a jointed stalk arching from its back over its head
+void shapeLanternStalker(Build& B) {
+  const u32 lure = glowCol(B.meanOf("lure", rgbCol(140, 255, 200)));
+  const u32 horn = B.meanOf("lureA", rgbCol(40, 36, 52)), tooth = rgbCol(224, 220, 236), hide = B.meanOf("body", rgbCol(40, 30, 60));
+  if (Part* P = B.part("body")) {   // deep chest, a waist drawn in, haunches
+    P->loft(loft(B, 2, {{0, 0.85f, 0.95f, 0, -0.2f}, {0.25f, 1, 1, 0, -0.3f, 1, 1.05f}, {0.6f, 0.7f, 0.68f, 0, 0.4f}, {0.85f, 0.92f, 0.86f, 0, 0.2f}, {1, 0.7f, 0.66f}}, 2.0f, 1.f, 0.3f));
+    for (int i = 0; i < 8; i++) {   // quills down the spine, longest over the shoulders
+      const float z = -6.8f + i * 1.9f, k = 1 - std::fabs(i - 1.5f) / 7.f, y = P->mx.y - 0.4f - (i > 3 ? 0.8f : 0);
+      spike(*P, vec3(0, y, z), vec3(0, y + 2.6f * k + 0.4f, z + 2.2f), 0.45f * k + 0.15f, horn, 4);
+      if (i % 2 == 0) for (float s : {-1.f, 1.f}) spike(*P, vec3(s * 1.4f, y - 0.6f, z + 0.4f), vec3(s * 2.8f, y + 1.0f * k, z + 2.0f), 0.3f, horn, 4);
+    }
+  }
+  if (Part* P = B.part("neck")) {
+    Loft L = loft(B, 2, {{0, 0.72f, 0.76f}, {0.6f, 0.9f, 0.9f}, {1, 1, 1}}, 1.1f, 1.f, 0.2f);
+    P->loft(L);
+    for (int i = 0; i < 3; i++) spike(*P, vec3(0, P->mx.y - 0.3f, -4.2f + i * 1.6f), vec3(0, P->mx.y + 1.1f, -3.0f + i * 1.6f), 0.25f, horn, 4);
+  }
+  if (Part* P = B.part("head")) {   // a long eyeless head, the brow swept back into fins, small pits of light where eyes would be
+    P->loft(loft(B, 2, {{0, 0.5f, 0.45f, 0, -0.3f}, {0.4f, 0.85f, 0.8f}, {1, 1, 1}}, 1.2f, 0.9f, 0.3f));
+    for (float s : {-1.f, 1.f}) {
+      flap(*P, vec3(s * 1.6f, 1.2f, -1.0f), vec3(s * 2.6f, 1.9f, 0.8f), vec3(s * 3.0f, 2.4f, 3.0f), vec3(0, 1, 0.2f), 0.7f, 0.55f, 0.25f, horn);
+      gem(*P, vec3(s * 1.2f, 0.7f, -3.6f), vec3(s * 0.4f, 0.1f, -1), 0.26f, 0.5f, lure, 5);
+      gem(*P, vec3(s * 1.45f, 0.5f, -2.8f), vec3(s * 0.5f, 0.1f, -1), 0.2f, 0.4f, lure, 5);
+    }
+    for (int i = 0; i < 6; i++) { const float z = P->mn.z + 0.8f + i * 0.9f, x = (i % 2 ? 1 : -1) * (0.9f + i * 0.08f); spike(*P, vec3(x, P->mn.y + 0.3f, z), vec3(x * 1.05f, P->mn.y - 1.0f, z + 0.1f), 0.2f, tooth, 4); }
+  }
+  if (Part* P = B.part("jaw")) {
+    P->loft(loft(B, 2, {{0, 0.45f, 0.6f, 0, 0.15f}, {0.5f, 0.9f, 1}, {1, 1, 1}}, 0.6f, 0.9f));
+    for (int i = 0; i < 6; i++) { const float z = P->mn.z + 0.6f + i * 0.85f, x = (i % 2 ? -1 : 1) * (0.75f + i * 0.08f); spike(*P, vec3(x, P->mx.y - 0.2f, z), vec3(x * 1.05f, P->mx.y + 1.0f, z - 0.1f), 0.2f, tooth, 4); }
+  }
+  B.each([](const RigPart& p) { return p.name == "lureA" || p.name == "lureB"; }, [&](Part& P) {   // the stalk: ringed, a spur at each joint
+    P.loft(loft(B, 1, {{0, 1, 1}, {0.5f, 0.85f, 0.85f}, {1, 0.75f, 0.75f}}, 0.25f, 1.f));
+    for (int i = 1; i < 4; i++) band(P, vec3(0, P.mx.y * i / 4.f, 0), vec3(0, 1, 0), P.mx.x * 1.2f, 0.4f, shadeCol(horn, 1.2f), 6);
+    spike(P, vec3(0, P.mx.y - 0.4f, 0.2f), vec3(0, P.mx.y + 0.4f, 1.4f), 0.22f, horn, 4);
+  });
+  if (Part* P = B.part("lure")) {   // the light: a bulb in a cup of fins
+    Loft L = loft(B, 1, {{0, 0.6f, 0.6f}, {0.5f, 1, 1}, {1, 0.55f, 0.55f}}, 0.9f, 1.f, 0.3f);
+    L.dome[0] = L.dome[1] = 0.5f;
+    P->loft(L);
+    for (int i = 0; i < 4; i++) { const float a = TAU * i / 4 + 0.4f; flap(*P, vec3(std::sin(a) * 0.6f, 0.8f, std::cos(a) * 0.6f), vec3(std::sin(a) * 1.4f, 1.6f, std::cos(a) * 1.4f), vec3(std::sin(a) * 1.5f, 2.4f, std::cos(a) * 1.5f), vec3(std::cos(a), 0, -std::sin(a)), 0.5f, 0.4f, 0.15f, horn); }
+  }
+  // the legs: long and thin, a hock high on the hind ones, three claws a foot
+  B.each([](const RigPart& p) { return p.role == "qleg"; }, [&](Part& P) {
+    P.loft(loft(B, 1, {{0, 0.62f, 0.62f}, {0.55f, 0.9f, 0.95f}, {1, 1.05f, 1.15f}}, 0.8f, 1.f, 0.25f));
+  });
+  B.each([](const RigPart& p) { return p.role == "qshin"; }, [&](Part& P) {
+    P.loft(loftIn(B, 1, vec3(-0.8f, -4.4f, -0.9f), vec3(0.8f, P.mx.y, 0.9f), {{0, 0.7f, 0.7f}, {0.6f, 0.9f, 0.9f}, {1, 1.05f, 1.05f}}, 0.5f, 1.f));
+    P.loft(loftIn(B, 2, vec3(P.mn.x, P.mn.y, P.mn.z), vec3(P.mx.x, -4.2f, P.mx.z - 0.4f), {{0, 0.7f, 1, 0, 0, 0.8f}, {0.5f, 1, 1}, {1, 0.85f, 1}}, 0.4f, 0.8f));
+    for (int k = -1; k <= 1; k++) spike(P, vec3(k * 0.55f, P.mn.y + 0.4f, P.mn.z + 0.4f), vec3(k * 0.7f, P.mn.y + 0.12f, P.mn.z - 0.9f), 0.22f, tooth, 4);
+  });
+  if (Part* P = B.part("tail")) {   // a whip, two barbs at its end
+    P->loft(loft(B, 1, {{0, 0.25f, 0.25f}, {0.5f, 0.6f, 0.6f}, {1, 1, 1}}, 0.5f, 1.f));
+    for (float s : {-1.f, 1.f}) spike(*P, vec3(0, P->mn.y + 1.4f, 0), vec3(s * 1.2f, P->mn.y - 0.2f, 0.4f), 0.25f, horn, 4);
+  }
+}
+
+// ------------------------------------------------------------------ 9: the Starheart Engine, the custodians' greatest machine:
+// piston legs, an armoured trunk with its reactor of starheart behind two shutters, a sensor head with a burning visor, a
+// beam cannon for a right arm and a grinding disc on the left, a reactor pack on its back crowned with shards
+void shapeStarheartEngine(Build& B) {
+  const u32 glow = glowCol(B.meanOf("core", rgbCol(157, 252, 255)));
+  const u32 hull = B.meanOf("chest", rgbCol(170, 180, 190)), plate = B.meanOf("shutR", rgbCol(70, 80, 110)), brass = B.meanOf("saw", rgbCol(110, 150, 150));
+  const u32 dark = shadeCol(plate, 0.6f), shard = glowCol(rgbCol(180, 250, 255));
+  B.each([](const RigPart& p) { return p.role == "legR" || p.role == "legL"; }, [&](Part& P) {   // a thigh of plate, a piston down its front
+    P.loft(loft(B, 1, {{0, 0.8f, 0.8f}, {0.5f, 1, 1}, {1, 1.05f, 1.05f}}, 1.0f, 0.4f, 0.6f));
+    P.tube({{vec3(0, -1.0f, P.mn.z - 0.3f), vec3(1, 0, 0), 0.55f, 0.55f, brass}, {vec3(0, -6.2f, P.mn.z - 0.3f), vec3(1, 0, 0), 0.55f, 0.55f, brass}}, 6, true, true);
+    band(P, vec3(0, P.mn.y + 0.2f, 0), vec3(1, 0, 0), 1.8f, 1.6f, dark, 8);   // (the knee's axle)
+    band(P, vec3(0, P.mn.y + 0.2f, 0), vec3(1, 0, 0), 1.0f, 2.6f, glow, 6);
+  });
+  B.each([](const RigPart& p) { return p.role == "shinR" || p.role == "shinL"; }, [&](Part& P) {
+    P.loft(loftIn(B, 1, vec3(P.mn.x + 0.3f, -5.4f, -2.4f), vec3(P.mx.x - 0.3f, P.mx.y, 2.6f), {{0, 0.85f, 0.85f}, {0.6f, 1.05f, 1.05f}, {1, 0.9f, 0.9f}}, 1.2f, 0.35f, 0.6f));
+    P.loft(loftIn(B, 2, vec3(P.mn.x, P.mn.y, P.mn.z), vec3(P.mx.x, -5.0f, P.mx.z), {{0, 0.75f, 1, 0, 0, 0.7f}, {0.35f, 1, 1}, {1, 0.92f, 1}}, 0.9f, 0.4f));
+    band(P, vec3(0, -5.2f, 0), vec3(0, 1, 0), 2.0f, 0.5f, glow, 8);
+  });
+  if (Part* P = B.part("body")) {
+    P->loft(loft(B, 1, {{0, 0.86f, 0.9f}, {0.5f, 1, 1}, {1, 0.8f, 0.8f}}, 1.4f, 0.4f, 0.6f));
+    band(*P, vec3(0, P->mx.y - 0.6f, 0), vec3(0, 1, 0), 3.3f, 0.6f, glow, 10);
+  }
+  if (Part* P = B.part("chest")) {   // the armoured trunk: faceted plate, vents, the reactor's housing
+    P->loft(loft(B, 1, {{0, 0.58f, 0.7f}, {0.3f, 0.9f, 0.95f}, {0.72f, 1.0f, 1.0f, 0, -0.2f}, {1, 0.82f, 0.78f}}, 3.0f, 0.3f, 0.9f));
+    for (float s : {-1.f, 1.f}) {
+      for (int i = 0; i < 3; i++) slab(*P, {{s * 4.4f, 1.6f + i * 1.1f, P->mn.z + 0.9f}, {s * 6.2f, 1.6f + i * 1.1f, P->mn.z + 1.4f}, {s * 6.2f, 2.1f + i * 1.1f, P->mn.z + 1.3f}, {s * 4.4f, 2.1f + i * 1.1f, P->mn.z + 0.8f}}, vec3(0, 0, -1), 0.4f, dark);
+      lump(*P, vec3(s * 3.2f, 9.6f, P->mn.z + 1.2f), vec3(0.5f), brass, 6);
+    }
+    band(*P, vec3(0, 5.4f, P->mn.z + 0.7f), vec3(0, 0, 1), 3.4f, 0.8f, dark, 10);   // (the reactor's rim)
+  }
+  if (Part* P = B.part("core")) {   // the star in its heart
+    P->loft(loft(B, 2, {{0, 0.7f, 0.7f}, {0.5f, 1, 1}, {1, 0.9f, 0.9f}}, 1.6f, 1.f));
+    for (int i = 0; i < 6; i++) { const float a = TAU * i / 6; gem(*P, vec3(std::sin(a) * 1.5f, std::cos(a) * 1.5f, P->mn.z + 0.2f), vec3(std::sin(a) * 0.6f, std::cos(a) * 0.6f, -1), 0.45f, 1.6f, glow, 5); }
+    gem(*P, vec3(0, 0, P->mn.z), vec3(0, 0, -1), 1.0f, 2.2f, glowCol(rgbCol(255, 255, 255)), 6);
+  }
+  B.each([](const RigPart& p) { return p.name == "shutR" || p.name == "shutL"; }, [&](Part& P) {
+    P.loft(loft(B, 1, {{0, 0.82f, 0.9f}, {0.25f, 1, 1}, {0.75f, 1, 1}, {1, 0.82f, 0.9f}}, 0.6f, 0.3f, 0.6f));
+    const float s = P.side();
+    for (int i = 0; i < 3; i++) lump(P, vec3(-s * 0.6f, -2.4f + i * 2.4f, P.mn.z - 0.1f), vec3(0.4f), brass, 5);
+  });
+  if (Part* P = B.part("head")) {   // a sensor dome, its visor burning across its face, an antenna
+    P->loft(loft(B, 2, {{0, 0.8f, 0.7f, 0, -0.2f}, {0.4f, 1, 1}, {1, 0.9f, 0.9f}}, 1.6f, 0.6f, 0.3f));
+    slab(*P, {{-2.3f, 1.4f, P->mn.z + 0.45f}, {2.3f, 1.4f, P->mn.z + 0.45f}, {2.0f, 2.4f, P->mn.z + 0.3f}, {-2.0f, 2.4f, P->mn.z + 0.3f}}, vec3(0, 0, -1), 0.35f, glow);
+    slab(*P, {{-2.7f, 2.6f, P->mn.z + 0.2f}, {2.7f, 2.6f, P->mn.z + 0.2f}, {2.4f, 3.3f, P->mn.z + 0.7f}, {-2.4f, 3.3f, P->mn.z + 0.7f}}, vec3(0, 0.6f, -1), 0.5f, dark);
+    P->tube({{vec3(1.4f, P->mx.y - 0.2f, 0.8f), vec3(1, 0, 0), 0.22f, 0.22f, dark}, {vec3(1.6f, P->mx.y + 3.0f, 1.4f), vec3(1, 0, 0), 0.12f, 0.12f, dark}}, 5, true, true);
+    gem(*P, vec3(1.6f, P->mx.y + 3.2f, 1.4f), vec3(0, 1, 0), 0.35f, 0.9f, shard, 5);
+  }
+  if (Part* P = B.part("pack")) {   // the reactor pack: three shards of starheart standing out of it, pipes to the trunk
+    P->loft(loft(B, 1, {{0, 0.8f, 0.85f}, {0.5f, 1, 1}, {1, 0.85f, 0.8f}}, 1.6f, 0.4f, 0.7f));
+    for (int i = -1; i <= 1; i++) gem(*P, vec3(i * 2.8f, P->mx.y - 0.6f, 1.6f), vec3(i * 0.35f, 1, 0.3f), 1.0f - std::abs(i) * 0.2f, 6.0f - std::abs(i) * 1.6f, shard, 6);
+    for (float s : {-1.f, 1.f}) P->tube({{vec3(s * 3.6f, -3.0f, 1.0f), vec3(1, 0, 0), 0.5f, 0.5f, brass}, {vec3(s * 4.8f, -4.2f, 0.4f), vec3(1, 0, 0), 0.5f, 0.5f, brass}, {vec3(s * 5.2f, -5.6f, -0.4f), vec3(1, 0, 0), 0.5f, 0.5f, brass}}, 6, true, true);
+  }
+  B.each([](const RigPart& p) { return p.role == "armR" || p.role == "armL"; }, [&](Part& P) {
+    P.loft(loft(B, 1, {{0, 0.86f, 0.86f}, {0.6f, 1, 1}, {1, 0.92f, 0.92f}}, 1.0f, 0.4f, 0.6f));
+    band(P, vec3(0, P.mn.y + 0.3f, 0), vec3(1, 0, 0), 1.6f, 1.2f, dark, 8);
+  });
+  if (Part* P = B.part("foreR")) {   // the beam cannon: a housing, a barrel, a burning lens at its mouth
+    P->loft(loftIn(B, 1, vec3(P->mn.x, -6.0f, P->mn.z), vec3(P->mx.x, P->mx.y, P->mx.z), {{0, 1, 1}, {0.6f, 0.96f, 0.96f}, {1, 0.85f, 0.85f}}, 1.4f, 0.35f, 0.6f));
+    P->tube({{vec3(0, -5.6f, 0), vec3(1, 0, 0), 1.9f, 1.9f, dark}, {vec3(0, -9.6f, 0), vec3(1, 0, 0), 1.6f, 1.6f, dark}, {vec3(0, -10.4f, 0), vec3(1, 0, 0), 2.1f, 2.1f, brass}, {vec3(0, -11.2f, 0), vec3(1, 0, 0), 2.1f, 2.1f, brass}}, 8, true, false);
+    for (int i = 0; i < 3; i++) band(*P, vec3(0, -6.6f - i * 1.1f, 0), vec3(0, 1, 0), 1.85f, 0.35f, glow, 8);
+    gem(*P, vec3(0, -11.0f, 0), vec3(0, -1, 0), 1.3f, 1.4f, glowCol(rgbCol(255, 255, 255)), 8);
+  }
+  if (Part* P = B.part("foreL")) {
+    P->loft(loft(B, 1, {{0, 0.86f, 0.86f}, {0.6f, 1, 1}, {1, 0.9f, 0.9f}}, 1.2f, 0.35f, 0.6f));
+    band(*P, vec3(0, P->mn.y + 0.2f, 0), vec3(1, 0, 0), 1.2f, 2.6f, dark, 8);   // (the disc's axle)
+  }
+  if (Part* P = B.part("saw")) {   // the grinding disc and its teeth
+    P->tube({{vec3(-1.0f, 0, 0), vec3(0, 1, 0), 1.3f, 1.3f, brass}, {vec3(-0.45f, 0, 0), vec3(0, 1, 0), 4.4f, 4.4f, brass}, {vec3(0.45f, 0, 0), vec3(0, 1, 0), 4.4f, 4.4f, shadeCol(brass, 0.9f)},
+             {vec3(1.0f, 0, 0), vec3(0, 1, 0), 1.3f, 1.3f, shadeCol(brass, 0.9f)}}, 12, true, true);   // (dished both sides to a hub)
+    band(*P, vec3(0, 0, 0), vec3(1, 0, 0), 1.4f, 2.2f, dark, 8);
+    for (int i = 0; i < 12; i++) { const float a = TAU * (i + 0.5f) / 12; spike(*P, vec3(0, std::sin(a) * 4.0f, std::cos(a) * 4.0f), vec3(0, std::sin(a + 0.25f) * 5.6f, std::cos(a + 0.25f) * 5.6f), 0.6f, shadeCol(hull, 0.9f), 4); }
+  }
+  B.each([](const RigPart& p) { return p.name == "padR" || p.name == "padL"; }, [&](Part& P) {
+    P.loft(loft(B, 1, {{0, 0.8f, 0.8f}, {0.4f, 1, 1}, {1, 0.62f, 0.62f, 0.4f * P.side()}}, 1.8f, 0.3f, 0.3f));
+    for (int i = 0; i < 3; i++) lump(P, vec3(P.side() * 2.4f, 0.2f, -1.6f + i * 1.6f), vec3(0.4f), brass, 5);
+  });
+}
+
+// ------------------------------------------------------------------ 10: the Rift-Crowned, him at the Centre: robed and caped in
+// the rift's violet, pauldrons of its crystal, gauntleted hands, a face of his own with eyes burning white, and his crown
+void shapeRiftCrowned(Build& B) {
+  const u32 rift = glowCol(rgbCol(214, 150, 255)), white = glowCol(rgbCol(255, 255, 255));
+  const u32 robe = B.meanOf("body", rgbCol(60, 34, 90)), trim = B.meanOf("foreR", rgbCol(90, 50, 130)), gold = B.meanOf("crown", rgbCol(176, 132, 220));
+  const u32 hair = B.meanOf("head", rgbCol(60, 40, 30)), skin = rgbCol(176, 128, 102);
+  B.each([](const RigPart& p) { return p.role == "legR" || p.role == "legL"; }, [&](Part& P) { P.loft(loft(B, 1, {{0, 0.78f, 0.8f}, {0.6f, 1, 1}, {1, 1.04f, 1.02f}}, 0.8f, 1.f, 0.4f)); });
+  B.each([](const RigPart& p) { return p.role == "shinR" || p.role == "shinL"; }, [&](Part& P) {   // a pointed boot
+    P.loft(loftIn(B, 1, vec3(-1.5f, -4.4f, -1.6f), vec3(1.5f, P.mx.y, 1.6f), {{0, 0.86f, 0.86f}, {1, 1, 1}}, 0.7f, 1.f));
+    P.loft(loftIn(B, 2, vec3(P.mn.x, P.mn.y, P.mn.z), vec3(P.mx.x, -4.0f, P.mx.z), {{0, 0.4f, 1, 0, 0, 0.6f}, {0.4f, 1, 1}, {1, 0.92f, 1}}, 0.5f, 0.8f));
+  });
+  if (Part* P = B.part("body")) {   // a robed chest, a belt with a clasp of the rift
+    P->loft(loft(B, 1, {{0, 0.8f, 0.86f}, {0.55f, 1, 1, 0, -0.2f}, {0.85f, 1.02f, 0.98f}, {1, 0.88f, 0.82f}}, 1.2f, 0.8f, 0.5f));
+    band(*P, vec3(0, 1.2f, 0), vec3(0, 1, 0), 3.6f, 0.9f, trim, 10);
+    gem(*P, vec3(0, 1.2f, P->mn.z - 0.3f), vec3(0, 0, -1), 0.7f, 1.0f, rift, 6);
+    seam(*P, {vec3(0, 2.4f, P->mn.z + 0.05f), vec3(0, 6.0f, P->mn.z - 0.05f), vec3(0, 9.8f, P->mn.z + 0.05f)}, vec3(0, 0, -1), 0.5f, rift, 0.2f);
+  }
+  B.each([](const RigPart& p) { return p.name == "skirtR" || p.name == "skirtL"; }, [&](Part& P) {   // the robe's skirts, ragged at the hem
+    P.loft(loft(B, 1, {{0, 1.12f, 1.1f, 0, 0.3f}, {0.35f, 1.0f, 1.0f, 0, -0.2f}, {0.7f, 0.94f, 0.94f, 0, 0.2f}, {1, 0.84f, 0.86f}}, 0.9f, 0.8f, 0.5f));
+    for (int i = 0; i < 4; i++) { const float x = -1.8f + i * 1.2f; spike(P, vec3(x, P.mn.y + 0.6f, P.mn.z * 0.8f + (i % 2) * 1.0f), vec3(x * 1.1f, P.mn.y - 1.0f - (i % 2) * 0.6f, P.mn.z * 0.9f + (i % 2) * 1.2f), 0.6f, robe, 4); }
+  });
+  if (Part* P = B.part("cape")) {   // the cape, widening to a torn hem
+    P->loft(loft(B, 1, {{0, 1.1f, 1, 0, 0.5f}, {0.25f, 1.05f, 1, 0, -0.2f}, {0.5f, 1.0f, 1, 0, 0.6f}, {0.75f, 0.92f, 1, 0, 0.0f}, {1, 0.8f, 1, 0, 0.4f}}, 0.3f, 0.6f, 0.4f));
+    for (int i = 0; i < 6; i++) { const float x = -4.2f + i * 1.7f; spike(*P, vec3(x, P->mn.y + 0.8f, 0.3f), vec3(x * 1.05f, P->mn.y - 1.2f - (i % 2) * 1.0f, 0.6f), 0.7f, robe, 4); }
+  }
+  if (Part* P = B.part("head")) {   // his face: a brow, a nose, a hard jaw, eyes burning white; dark hair swept back
+    P->loft(loft(B, 1, {{0, 0.62f, 0.72f, 0, -0.3f}, {0.3f, 0.94f, 0.96f}, {0.72f, 1, 1}, {1, 0.86f, 0.9f}}, 1.5f, 0.9f, 0.2f));
+    const float zf = P->mn.z + 0.3f;
+    slab(*P, {{-2.4f, 4.0f, zf + 0.3f}, {2.4f, 4.0f, zf + 0.3f}, {2.2f, 3.4f, zf - 0.1f}, {-2.2f, 3.4f, zf - 0.1f}}, vec3(0, 0.3f, -1), 0.6f, shadeCol(skin, 0.85f));   // (the brow)
+    for (float s : {-1.f, 1.f}) gem(*P, vec3(s * 1.05f, 3.0f, zf - 0.15f), vec3(s * 0.2f, 0, -1), 0.45f, 0.5f, white, 6);
+    P->tube({{vec3(0, 3.1f, zf), vec3(1, 0, 0), 0.45f, 0.3f, shadeCol(skin, 0.92f)}, {vec3(0, 1.9f, zf - 0.6f), vec3(1, 0, 0), 0.5f, 0.35f, shadeCol(skin, 0.92f)}}, 4, true, true);   // (the nose)
+    slab(*P, {{-1.0f, 1.1f, zf + 0.1f}, {1.0f, 1.1f, zf + 0.1f}, {0.8f, 0.8f, zf + 0.2f}, {-0.8f, 0.8f, zf + 0.2f}}, vec3(0, 0, -1), 0.2f, shadeCol(skin, 0.55f));   // (a hard mouth)
+    // the hair: swept back over the crown in locks, down to the nape
+    lump(*P, vec3(0, P->mx.y - 0.9f, 0.7f), vec3(3.05f, 1.3f, 3.0f), hair, 7, 0.2f);
+    for (int i = 0; i < 5; i++) {
+      const float x = -2.2f + i * 1.1f;
+      spike(*P, vec3(x, P->mx.y - 0.5f, -1.2f + std::abs(x) * 0.3f), vec3(x * 1.15f, P->mx.y - 2.2f - (i % 2) * 0.6f, 3.6f), 0.75f, i % 2 ? shadeCol(hair, 0.85f) : hair, 5);
+    }
+  }
+  if (Part* P = B.part("crown")) {   // the crown of the rift: a band of gold, tall spikes, the rift's gems
+    band(*P, vec3(0, 0.6f, 0), vec3(0, 1, 0), 3.1f, 1.2f, gold, 12);
+    for (int i = 0; i < 8; i++) {
+      const float a = TAU * i / 8, r = 2.9f, tall = i % 2 ? 1.8f : 3.2f;
+      spike(*P, vec3(std::sin(a) * r, 1.0f, std::cos(a) * r), vec3(std::sin(a) * (r + 0.5f), 1.0f + tall, std::cos(a) * (r + 0.5f)), 0.45f, gold, 4);
+      if (i % 2 == 0) gem(*P, vec3(std::sin(a) * (r + 0.25f), 0.6f, std::cos(a) * (r + 0.25f)), vec3(std::sin(a), 0, std::cos(a)), 0.4f, 0.6f, rift, 5);
+    }
+    gem(*P, vec3(0, 2.4f, -3.0f), vec3(0, 0.3f, -1), 0.6f, 1.2f, rift, 6);
+  }
+  B.each([](const RigPart& p) { return p.role == "armR" || p.role == "armL"; }, [&](Part& P) { P.loft(loft(B, 1, {{0, 0.82f, 0.84f}, {0.6f, 1, 1}, {1, 0.94f, 0.94f}}, 0.7f, 1.f, 0.4f)); });
+  B.each([](const RigPart& p) { return p.role == "foreR" || p.role == "foreL"; }, [&](Part& P) {   // a sleeve flaring at the cuff, a clawed gauntlet
+    P.loft(loftIn(B, 1, vec3(-1.4f, -4.6f, -1.5f), vec3(1.4f, P.mx.y, 1.5f), {{0, 1.15f, 1.15f}, {1, 0.92f, 0.92f}}, 0.6f, 1.f, 0.2f));
+    P.loft(loftIn(B, 1, vec3(-1.0f, P.mn.y, -1.1f), vec3(1.0f, -4.4f, 1.1f), {{0, 0.7f, 0.8f}, {1, 1, 1}}, 0.4f, 0.8f));
+    for (int k = -1; k <= 1; k++) spike(P, vec3(k * 0.55f, P.mn.y + 0.4f, -0.5f), vec3(k * 0.65f, P.mn.y - 0.9f, -0.9f), 0.2f, gold, 4);
+  });
+  B.each([](const RigPart& p) { return p.name == "padR" || p.name == "padL"; }, [&](Part& P) {   // pauldrons grown with the rift's crystal
+    P.loft(loft(B, 1, {{0, 0.8f, 0.8f}, {0.5f, 1, 1}, {1, 0.6f, 0.6f, 0.3f * P.side()}}, 1.0f, 0.8f, 0.3f));
+    for (int i = 0; i < 3; i++) gem(P, vec3(P.side() * (0.6f + i * 0.5f), P.mx.y - 0.6f, -0.8f + i * 0.8f), vec3(P.side() * 0.6f, 1, 0.1f * i), 0.45f, 2.6f - i * 0.5f, rift, 5);
+  });
+}
+
 } // namespace gd
 
 void guardianSpecies(std::vector<Species>& out) {
@@ -511,6 +787,10 @@ void guardianSpecies(std::vector<Species>& out) {
   out.push_back({"swarm_mother", 9000, gd::shapeSwarmMother, false, 0, 0, nullptr, nullptr, true});
   out.push_back({"bloom_queen", 11000, gd::shapeBloomQueen, false, 0, 0, nullptr, nullptr, true});
   out.push_back({"geode_choir", 9000, gd::shapeGeodeChoir, false, 0, 0, nullptr, nullptr, true});
+  out.push_back({"pale_colossus", 9000, gd::shapePaleColossus, false, 0, 0, nullptr, nullptr, true});
+  out.push_back({"lantern_stalker", 9000, gd::shapeLanternStalker, false, 0, 0, nullptr, nullptr, true});
+  out.push_back({"starheart_engine", 10000, gd::shapeStarheartEngine, false, 0, 0, nullptr, nullptr, true});
+  out.push_back({"rift_crowned", 7000, gd::shapeRiftCrowned, false, 0, 0, nullptr, nullptr, true});
 }
 
 } // namespace dq::lpc
