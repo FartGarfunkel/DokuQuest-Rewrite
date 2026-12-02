@@ -685,8 +685,10 @@ void runStep(App& a, const json& st1) {
       }
     }
     result(found, "a storm to be had on this world");
-  } else if (op == "deal" && s && p) {   // deal{stall, index}: buy (or sell) once at the waystation (sim/station.h)
-    const bool ok = stationDeal(*s->level, *p, st.value("stall", std::string("depot")), st.value("index", 0));
+  } else if (op == "deal" && s && p) {   // deal{stall, index | item + sells}: buy (or sell) once at the waystation (sim/station.h); "item": its line by name (sells: the stall's sale, else what it buys)
+    const std::string stall = st.value("stall", std::string("depot"));
+    const int idx = st.contains("item") ? stationLineIndex(*s->level, stall, st.value("item", std::string()), st.value("sells", true)) : st.value("index", 0);
+    const bool ok = idx >= 0 && stationDeal(*s->level, *p, stall, idx);
     result(ok == st.value("expect", true), "a deal at the " + st.value("stall", std::string("depot")) + (ok ? " made" : " refused"));
   } else if (op == "behind" && s && p) {   // behind{dist}: stand that far behind the nearest other player, looking at their head (their back to you)
     Entity* best = nullptr; float bd = 1e9f;
