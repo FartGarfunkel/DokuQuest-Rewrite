@@ -376,6 +376,21 @@ int main(int argc, char** argv) {
     const std::string orbitBefore = shipOrbitKey(L);
     check(wayShipFollow(L, Q, M2, &said) && hooked == 1 && shipOrbitKey(L) == orbitBefore && said == "Your own ship came with you", "a traveller's own ship follows by the hook, the world's ship left alone");
     setWayShipHook(nullptr);
+    // a guest's hop, as the host sees it: their game crossed, their next word has them in the far realm at the gate's end
+    {
+      auto pg = std::make_unique<Player>(); pg->name = "Guest"; pg->realm = REALM_MAIN; pg->ghost = true; pg->data["ship"] = json::object();
+      Player& G = *static_cast<Player*>(L.spawn(std::move(pg)));
+      G.pos = vec3(h) + vec3(0.5f, 0, 0.5f) + wayFront(H2.facing) * 1.6f;
+      wayLearn(L, G, M2, true);
+      check(wayOpenGate(L, G, H2.id, M2.id), "a guest opens home's gate onto the Moon (their ask, done by the host)");
+      for (int i = 0; i < 3; i++) L.tick(0.05);
+      const json& Gr = L.info.data["wayGates"][H2.id];
+      G.realm = 5; G.pos = vec3(Gr["pb"][0].get<float>(), Gr["pb"][1].get<float>(), Gr["pb"][2].get<float>()) + vec3(0.3f, 0, 0.3f);
+      for (int i = 0; i < 3; i++) L.tick(0.05);
+      check(shipOrbitKey(L) == "moon" && shipPoseOf(L).realm == 5, "the host sees the guest come through: the ship follows them to the Moon");
+      G.removed = true;
+      for (int i = 0; i < 3; i++) L.tick(0.05);
+    }
 
     printf("[a refit keeps the ship's stone]\n");
     shipDebugBoard(L, Q);
