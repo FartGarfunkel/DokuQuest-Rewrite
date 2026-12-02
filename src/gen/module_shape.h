@@ -42,6 +42,7 @@ struct Shape {
   float metre = 7.f / 6.f, floorY = 0, zFlange = 0, dir = -1, bulkhead = 0;
   bool door = false; float doorY = 0, doorR = 0;   // (hull: its middle's height, its radius)
   bool openBack = false, openFront = false;        // (ends left open for the next module)
+  bool sealBack = false;                           // (its cells closed past its flange too: a room standing alone, no next module there)
   bool gapAt(int interval, int facet, int side, bool inner = false) const {
     return interval >= 0 && interval + 1 < (int)st.size() && ((inner ? st[(size_t)interval].igap : st[(size_t)interval].gap)[(size_t)facet] & (side < 0 ? 1 : 2)) != 0;
   }
@@ -61,6 +62,9 @@ bool shapeFrom(const json& p, float z0, Shape& out);
 // the section at hull z (its right half, outer or inner), each point straight between the stations either side; false:
 // beyond the loft (or, inner, where there's no room). interval: the station it runs from (its glass flags)
 bool sectionAt(const Shape& s, float z, bool inner, std::vector<vec2>& half, int* interval = nullptr);
+// a span of a side's facets opened (a passage to a room beside it): stations put in at za and zb (hull z) where there are
+// none, the facets on that side (side -1 port, +1 starboard) left open between them outside (outer) and in the room (inner)
+void openSpan(Shape& s, int side, float za, float zb, const std::vector<int>& facets, bool outer, bool inner);
 // the whole section, mirrored: left from the top's corner down, then right from the keel's corner up (counter-clockwise
 // seen from the bow when dir -1)
 std::vector<vec2> fullSection(const std::vector<vec2>& half);

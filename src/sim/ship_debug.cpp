@@ -14,6 +14,7 @@
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/commands.h"
+#include "sim/ship_builder.h"
 #include "gen/space_bodies.h"
 #include "gen/galaxy.h"
 #include "world/dims.h"
@@ -62,7 +63,7 @@ std::string go(Level& lv, Player& p, const std::string& to, bool land) {
 } // namespace
 
 void registerShipDebug() {
-  registerChatCommand("ship", "Test the ship: repair [n], fuel <n>, goto <place>, land <place>, list, status", [](CommandSource& src, const std::vector<std::string>& a) -> std::string {
+  registerChatCommand("ship", "Test the ship: repair [n], fuel <n>, fit <assembly>, goto <place>, land <place>, list, status", [](CommandSource& src, const std::vector<std::string>& a) -> std::string {
     if (!src.level || !src.player) return "Only a player aboard a world can use /ship";
     Level& lv = *src.level; Player& p = *src.player;
     if (!allowed(lv, p)) return "Commands are off in this world (creative mode can still use /ship)";
@@ -71,6 +72,16 @@ void registerShipDebug() {
       const int upTo = a.size() >= 2 ? std::max(0, std::atoi(a[1].c_str())) : 99;
       const int done = shipDebugRepair(lv, &p, upTo);
       return "Repairs done: " + std::to_string(done) + " of 8; the tank holds " + std::to_string(shipFuel(lv)) + "/" + std::to_string(shipFuelCap(lv));
+    }
+    if (op == "fit") {   // the ship refitted to a named assembly (a showcase: data/space/ship_modules.json), its cells laid as the workshop lays them
+      if (a.size() < 2) return "Usage: /ship fit <assembly>";
+      ShipAssembly from, to;
+      if (!shipAssemblyOf(lv, from) || !shipAssembly(a[1], lv.info.seed, to)) return "No such assembly: " + a[1];
+      const std::string why = shipAssemblyProblem(to);
+      if (!why.empty()) return "That assembly doesn't hold together: " + why;
+      shipApplyAssembly(lv, from, to);
+      lv.info.data["ship"]["assembly"] = shipAssemblyToJson(to);
+      return "The ship refitted: " + a[1];
     }
     if (op == "fuel") {
       if (a.size() < 2) return "Usage: /ship fuel <cells>";

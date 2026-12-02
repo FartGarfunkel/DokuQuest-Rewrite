@@ -28,6 +28,13 @@ const char* faceWord(const std::string& f) {
   return f == "port" ? "port side" : f == "starboard" ? "starboard side" : f == "top" ? "roof" : f == "belly" ? "belly" : f == "aft" ? "stern" : f == "fore" ? "bow" : f.c_str();
 }
 json ownParams(const PlacedModule& m) { return m.own.is_object() ? m.own : json::object(); }
+// the kinds that take a face's whole side (a wing, a booster) and so can't share it with a room branching there
+bool sideKind(const std::string& k) { return k == "wing" || k == "booster" || k == "thrusters" || k == "fin_thruster"; }
+// a face of spine module `on` taken by a branch room (or, room: by a room or a side part)
+bool faceTaken(const ShipAssembly& a, int on, const std::string& face, bool room) {
+  for (const PlacedModule& m : a.mounts) if (m.on == on && m.face == face && (m.def->spine || (room && sideKind(m.def->kind)))) return true;
+  return false;
+}
 
 } // namespace
 
@@ -79,6 +86,14 @@ std::vector<ShipSnap> shipSnaps(const ShipAssembly& a, const std::string& module
       ShipSnap s; s.module = module; s.spineAt = (int)i; s.label = "between the " + nameOf(fore) + " and the " + nameOf(aft);
       out.push_back(s);
     }
+    // a room that may branch: beside a room or on its roof (the builder's grid), where nothing else is on that face
+    const ShipModuleKind* bk = shipModuleKind(d->kind);
+    if (d->branch && bk) for (size_t i = 0; i < a.spine.size(); i++) for (const std::string& f : bk->branch) {
+      if (!takes(*a.spine[i].def, f, d->kind) || faceTaken(a, (int)i, f, true)) continue;
+      ShipSnap s; s.module = module; s.on = (int)i; s.face = f;
+      s.label = (f == "top" ? std::string("a deck over the ") : std::string("beside the ")) + nameOf(a.spine[i].def) + (f == "top" ? "" : std::string(" to ") + faceWord(f));
+      out.push_back(s);
+    }
     return out;
   }
   const ShipModuleKind* k = shipModuleKind(d->kind);
@@ -87,7 +102,7 @@ std::vector<ShipSnap> shipSnaps(const ShipAssembly& a, const std::string& module
     if (!takes(*a.spine[i].def, f, d->kind)) continue;
     bool taken = false;
     for (const PlacedModule& m : a.mounts) taken |= m.on == (int)i && m.face == f && m.def->kind == d->kind;
-    if (taken) continue;
+    if (taken || (sideKind(d->kind) && faceTaken(a, (int)i, f, false))) continue;
     ShipSnap s; s.module = module; s.on = (int)i; s.face = f; s.label = std::string("the ") + nameOf(a.spine[i].def) + "'s " + faceWord(f);
     out.push_back(s);
   }
@@ -100,6 +115,7 @@ std::string shipLimitsProblem(const ShipAssembly& a, const ShipLimits& L) {
   const int len = a.spine.back().z + a.spine.back().def->length - a.spine.front().z;
   if (len > L.length) return "too long for the build pad: " + std::to_string(L.length) + " blocks at most";
   int hw = 0; for (const PlacedModule& m : a.spine) hw = std::max(hw, m.def->halfWidth);
+  for (const PlacedModule& m : a.mounts) { ShipBranch br; if (shipBranchOf(a, m, br)) hw = std::max(hw, std::abs(br.dx) + m.def->halfWidth); }
   if (hw > L.halfWidth) return "too wide for the build pad";
   int cockpits = 0, engines = 0;
   for (const PlacedModule& m : a.spine) { cockpits += m.def->kind == "cockpit"; engines += m.def->kind == "engine"; }
@@ -128,7 +144,11 @@ bool shipFitted(const ShipAssembly& a, const ShipSnap& s, const std::string& cut
   out = a;
   PlacedModule p;
   const int ci = std::max(0, shipCutIndex(*d, cut));
-  if (d->spine) {
+  if (d->spine && s.spineAt < 0 && s.on >= 0) {   // (a room branching off: in the mounts, on its face)
+    if (s.on >= (int)a.spine.size()) return no("not on the ship");
+    if (!shipPlace(d->key, ci, p, 0, s.on, s.face)) return no("no such part");
+    out.mounts.push_back(p);
+  } else if (d->spine) {
     if (s.spineAt <= 0 || s.spineAt >= (int)a.spine.size()) return no("not a seam in the ship");
     if (!shipPlace(d->key, ci, p, a.spine[(size_t)s.spineAt].z)) return no("no such part");
     for (size_t i = (size_t)s.spineAt; i < out.spine.size(); i++) out.spine[i].z += d->length;
@@ -275,6 +295,27 @@ void shipApplyAssembly(Level& lv, const ShipAssembly& from, const ShipAssembly& 
   };
   for (auto& [k, c] : B) { auto it = A.find(k); if (it == A.end() || it->second.air != c.air || it->second.key != c.key || it->second.meta != c.meta) lay(k, &c); }
   for (auto& [k, c] : A) if (!B.count(k)) lay(k, nullptr);
+  // a room branching off (the builder's grid): its doorway and holo-tube cleared of whatever fitting stood there (dropped
+  // where it stood, to be picked up again), so the way between the rooms is open
+  for (const PlacedModule& m : to.mounts) {
+    ShipBranch br;
+    if (!shipBranchOf(to, m, br)) continue;
+    const PlacedModule& h = to.spine[(size_t)m.on];
+    std::vector<ivec3> way;
+    if (br.side == 2) for (int y = D; y <= D + br.dy; y++) way.push_back(ivec3(0, y, br.pz0));
+    else {
+      const int xh = br.side * (h.def->halfWidth - 1), xb = br.dx - br.side * (m.def->halfWidth - 1);
+      for (int x = std::min(xh, xb); x <= std::max(xh, xb); x++) for (int z = br.pz0; z < br.pz1; z++) for (int y : {D, D + 1}) way.push_back(ivec3(x, y, z));
+    }
+    for (const ivec3& c : way) {
+      const BlockId b = w.getBlock(c.x, base + c.y, c.z);
+      if (!b || !R.block(b).has("hull") || R.block(b).key == "sk_holo_tube" || R.block(b).key == "sk_hull_cell" || R.block(b).key.rfind("sk_lamp_cell", 0) == 0) continue;
+      const std::string drop = R.block(b).str("drop").empty() ? R.block(b).key : R.block(b).str("drop");
+      if (reg().item(drop)) dropItem(lv, REALM_SHIP, ItemStack(drop, 1), vec3((float)c.x + 0.5f, (float)(base + c.y) + 0.5f, (float)c.z + 0.5f));
+      auto it = B.find({c.x, c.y, c.z});
+      lay({c.x, c.y, c.z}, it == B.end() ? nullptr : &it->second);
+    }
+  }
 }
 
 // ---------------------------------------------------------------- the change, made

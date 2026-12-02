@@ -60,16 +60,29 @@ void build(const ShipAssembly& a, Model& M, std::vector<Quad>& out, bool detail)
   if (!legs) ground = -1.95f;
   Model scratch;   // (the far pass keeps no moving parts)
   Model& MM = detail ? M : scratch;
-  auto run = [&](const PlacedModule& m, int index, int side, float z0) {
+  // the grid's branch rooms (sim/ship_modules.h ShipBranch): the passage each makes through its host's wall and its own
+  // ([side, z0, z1] in hull z: side -1 port, +1 starboard; 2 a holo-tube up through the host's roof, -2 up into the room)
+  std::vector<json> passages(a.spine.size(), json::array());
+  std::vector<json> branchPassages(a.mounts.size(), json::array());
+  for (size_t k = 0; k < a.mounts.size(); k++) {
+    ShipBranch br;
+    if (!shipBranchOf(a, a.mounts[k], br)) continue;
+    passages[(size_t)a.mounts[k].on].push_back(json::array({br.side, br.pz0, br.pz1}));
+    branchPassages[k].push_back(json::array({br.side == 2 ? -2 : -br.side, br.pz0, br.pz1}));
+  }
+  auto run = [&](const PlacedModule& m, int index, int side, float z0, const json* extra = nullptr, const std::vector<Section>* secs = nullptr) {
     const PartBuilder* f = partBuilder(m.def->build);
     if (!f) { DQ_WARN("ship parts: no builder %s (module %s)", m.def->build.c_str(), m.def->key.c_str()); return; }
-    PartCtx c{m, m.params, MM, S};
+    json p = m.params;
+    if (extra && !extra->empty()) p["passages"] = *extra;
+    if (secs && p.contains("shape") && p["shape"].is_object()) p["shape"]["open"] = json::array({false, false});   // (a branch room's ends closed)
+    PartCtx c{m, p, MM, secs ? *secs : S};
     c.index = index; c.side = side; c.z0 = z0; c.ground = ground;
     b.part = P_BODY; b.kMul = 1.f;
     (*f)(b, c);
   };
   for (size_t i = 0; i < a.spine.size(); i++) {
-    run(a.spine[i], (int)i, 0, (float)a.spine[i].z);
+    run(a.spine[i], (int)i, 0, (float)a.spine[i].z, &passages[i]);
     // (two modules drawn as one mesh each close their own ends: no ring between them)
     if (i > 0 && !(a.spine[i - 1].params.contains("shape") && a.spine[i].params.contains("shape"))) {   // the step between this section and the one before: a ring facing whichever way is the smaller
       const Outline &p = S[i - 1].o, &o = S[i].o;
@@ -79,8 +92,18 @@ void build(const ShipAssembly& a, Model& M, std::vector<Quad>& out, bool detail)
         ringFace(b, S[i].z0 + (bigger ? -0.02f : 0.02f), bigger ? o : p, bigger ? p : o, bigger ? -1.f : 1.f);
     }
   }
-  for (const PlacedModule& m : a.mounts) {
+  for (size_t k = 0; k < a.mounts.size(); k++) {
+    const PlacedModule& m = a.mounts[k];
     if (m.on < 0 || m.on >= (int)a.spine.size()) continue;
+    ShipBranch br;
+    if (shipBranchOf(a, m, br)) {   // (a branch room: built as a section of its own where it stands, then moved out beside or up)
+      Section bs; bs.z0 = (float)br.z; bs.z1 = (float)(br.z + m.def->length); bs.o = outlineOf(m.params); bs.def = m.def;
+      const std::vector<Section> one{bs};
+      const size_t from = out.size();
+      run(m, 0, 0, (float)br.z, &branchPassages[k], &one);
+      for (size_t q = from; q < out.size(); q++) for (vec3& p : out[q].p) p += vec3((float)br.dx, (float)br.dy, 0.f);
+      continue;
+    }
     const int side = m.face == "port" ? -1 : m.face == "starboard" ? 1 : 0;
     run(m, m.on, side, (float)a.spine[(size_t)m.on].z);
   }

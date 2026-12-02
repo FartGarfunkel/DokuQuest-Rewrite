@@ -507,6 +507,58 @@ int main(int argc, char** argv) {
       check(parts > 300 && real && !cockpit, "a ship's wreck gives real ship parts with their cuts (" + std::to_string(parts) + " over 300 wrecks), never a cockpit on the ground");
     }
     if (fit) built["scout + a hab"] = B;
+    // the builder's grid (sim/ship_modules.h ShipBranch): a walkway beside the scout's cabin (its doorway side kept) and a
+    // second on its roof as the deck above; walked into, breathed, lit, climbed to by the holo-tube
+    {
+      const auto side = shipSnaps(A, "hab_1x1"), deck = shipSnaps(A, "hab_1x1");
+      const ShipSnap* sSide = nullptr; const ShipSnap* sTop = nullptr;
+      for (const ShipSnap& x : side) if (x.on == 1 && x.face == "starboard") sSide = &x;
+      for (const ShipSnap& x : deck) if (x.on == 1 && x.face == "top") sTop = &x;
+      bool portOffered = false; for (const ShipSnap& x : side) portOffered |= x.on == 1 && x.face == "port";
+      check(sSide && sTop && !portOffered, "a room branches beside the cabin (" + std::string(sSide ? sSide->label : "none") + ") and on its roof (" + std::string(sTop ? sTop->label : "none") + "), never over its doorway");
+      ShipAssembly G1, G2; std::string why;
+      const bool fit1 = sSide && shipFitted(A, *sSide, "", G1, &why);
+      const ShipSnap* sTop2 = nullptr; std::vector<ShipSnap> deck2;
+      if (fit1) { deck2 = shipSnaps(G1, "hab_1x1"); for (const ShipSnap& x : deck2) if (x.on == 1 && x.face == "top") sTop2 = &x; }
+      const bool fit2 = sTop2 && shipFitted(G1, *sTop2, "", G2, &why);
+      check(fit1 && fit2 && shipAssemblyProblem(G2).empty(), "both fitted, the ship holding together" + (why.empty() ? std::string() : ": " + why));
+      { ShipAssembly L; std::vector<ShipSnap> ls = shipSnaps(A, "hab_1x2"); const ShipSnap* t = nullptr; for (const ShipSnap& x : ls) if (x.on == 1 && x.face == "top") t = &x;
+        check(t && !shipFitted(A, *t, "", L), "a room longer than the one it branches off is refused (it would reach over its neighbours)"); }
+      bool wingRefused = true; for (const ShipSnap& x : shipSnaps(G2, "wing_swept")) wingRefused &= !(x.on == 1 && x.face == "starboard");
+      check(wingRefused, "a wing no longer offered on the face the room took");
+      if (fit2) {
+        built["scout + a side room + a deck"] = G2;
+        const std::vector<ShellCell> sh = shipShell(G2);
+        std::map<std::tuple<int, int, int>, const ShellCell*> cl;
+        for (const ShellCell& c : sh) cl[{c.p.x, c.p.y, c.p.z}] = &c;
+        auto at = [&](int x, int y, int z) -> const ShellCell* { auto it = cl.find({x, y, z}); return it == cl.end() ? nullptr : it->second; };
+        auto open = [&](int x, int y, int z) { const ShellCell* c = at(x, y, z); return c && (c->air || c->key == "sk_holo_tube"); };
+        const int D = SHIP_DECK_Y;
+        ShipBranch bs, bt; shipBranchOf(G2, G2.mounts[G2.mounts.size() - 2], bs); shipBranchOf(G2, G2.mounts.back(), bt);
+        if (getenv("DEBUG_GRID")) { for (int z = -4; z <= 4; z++) for (int x : {3, 4, 5, 9, 10}) { const ShellCell* c = at(x, D, z); printf("  %d,0,%d: %s\n", x, z, c ? (c->air ? "air" : c->key.c_str()) : "none"); } for (int z = -3; z <= 1; z++) { const ShellCell* c = at(0, D, z); printf("  cabin 0,0,%d: %s\n", z, c ? (c->air ? "air" : c->key.c_str()) : "none"); }
+          printf("  side z %d dx %d pz %d..%d; top z %d dy %d pz %d\n", bs.z, bs.dx, bs.pz0, bs.pz1, bt.z, bt.dy, bt.pz0); }
+        // walkable from the cabin: a fill along the decks (air over a solid deck) and up the holo-tube
+        std::set<std::tuple<int, int, int>> seen; std::vector<ivec3> st = {ivec3(0, D, 0)};
+        while (!st.empty()) {
+          const ivec3 q = st.back(); st.pop_back();
+          if (!open(q.x, q.y, q.z) || !seen.insert({q.x, q.y, q.z}).second || seen.size() > 20000) continue;
+          for (const ivec3& d : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1), ivec3(0, 1, 0), ivec3(0, -1, 0)}) st.push_back(q + d);
+        }
+        const bool reachSide = seen.count({bs.dx, D, bs.z + 3}) > 0, reachDeck = seen.count({0, D + bt.dy, bt.z + 2}) > 0;
+        check(reachSide && reachDeck, "the side room through its doorway and the deck above up the holo-tube, both in the cabin's air (" + std::to_string(seen.size()) + " cells)");
+        int noDeck = 0, tube = 0, lamps = 0;
+        for (auto& [kk, cp] : cl) {
+          const ShellCell& c = *cp;
+          if (c.key == "sk_holo_tube") tube++;
+          if (c.key == "sk_lamp_cell" && (c.p.x >= bs.dx - 3 || c.p.y > D + 3)) lamps++;
+          if (c.air && (c.p.x > 3 || c.p.y > D + 3)) { const ShellCell* u = at(c.p.x, c.p.y - 1, c.p.z); if (!u || u->air || u->key == "sk_holo_tube") if (c.p.y == D || c.p.y == D + bt.dy) { noDeck++; if (getenv("DEBUG_GRID")) printf("  no deck under %d,%d,%d\n", c.p.x, c.p.y - D, c.p.z); } }
+        }
+        check(noDeck == 0 && tube >= 4 && lamps >= 2, "the rooms walkable (" + std::to_string(noDeck) + " floor cells over nothing), the holo-tube a climbable column (" + std::to_string(tube) + " cells), lit (" + std::to_string(lamps) + " lamps)");
+        const auto H = buildHull(G2);
+        Box bx; for (const Quad& q : H->quads) for (const vec3& v : q.p) bx.add(v);
+        check(bx.hi.x > 10.f && bx.hi.y > SHIP_DECK_Y + 6.f, "its outside built where the rooms stand (to x " + f2(bx.hi.x) + ", y " + f2(bx.hi.y - SHIP_DECK_Y) + ")");
+      }
+    }
     if (wing) built["scout + a hab + a wing"] = C;
   }
 
@@ -531,8 +583,9 @@ int main(int argc, char** argv) {
       std::set<std::tuple<int, int, int>> seen; std::vector<ivec3> st = {ivec3(0, SHIP_DECK_Y, hz)};
       while (!st.empty() && !leak) {
         const ivec3 p = st.back(); st.pop_back();
-        if (glm::any(glm::lessThan(p, lo)) || glm::any(glm::greaterThan(p, hi))) { leak = true; break; }
+        if (glm::any(glm::lessThan(p, lo)) || glm::any(glm::greaterThan(p, hi))) { leak = true; if (getenv("DEBUG_GRID")) printf("  leak at %d,%d,%d\n", p.x, p.y - SHIP_DECK_Y, p.z); break; }
         if (solid(p.x, p.y, p.z) || !seen.insert({p.x, p.y, p.z}).second) continue;
+        if (getenv("DEBUG_GRID") && !cells.count({p.x, p.y, p.z})) printf("  %s: open outside cell %d,%d,%d\n", design.c_str(), p.x, p.y - SHIP_DECK_Y, p.z);
         for (const ivec3& d : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 1, 0), ivec3(0, -1, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) st.push_back(p + d);
       }
       room = seen.size();
