@@ -145,26 +145,6 @@
     "flag": "warden_moon"
    },
    {
-    "item": "jet_tuning_1",
-    "n": 1,
-    "price": 40
-   },
-   {
-    "item": "jet_tuning_2",
-    "n": 1,
-    "price": 70
-   },
-   {
-    "item": "jet_reserve",
-    "n": 1,
-    "price": 45
-   },
-   {
-    "item": "jet_updraft",
-    "n": 1,
-    "price": 60
-   },
-   {
     "item": "tech_scanner",
     "n": 1,
     "price": 30
@@ -193,6 +173,26 @@
     "item": "tech_leap_jets",
     "n": 1,
     "price": 48
+   },
+   {
+    "item": "jet_tuning_1",
+    "n": 1,
+    "price": 40
+   },
+   {
+    "item": "jet_tuning_2",
+    "n": 1,
+    "price": 70
+   },
+   {
+    "item": "jet_reserve",
+    "n": 1,
+    "price": 45
+   },
+   {
+    "item": "jet_updraft",
+    "n": 1,
+    "price": 60
    }
   ],
   "buys": [
@@ -381,6 +381,22 @@
     "item": "beam_pad",
     "n": 2,
     "price": 12
+   },
+   {
+    "item": "multitool_battery",
+    "n": 2,
+    "price": 6
+   },
+   {
+    "item": "multitool",
+    "n": 1,
+    "price": 90,
+    "roll": "multitool"
+   },
+   {
+    "item": "tool_bench",
+    "n": 1,
+    "price": 18
    }
   ],
   "buys": [
@@ -417,6 +433,24 @@
     "item": "tech_double_jump",
     "n": 1,
     "price": 44
+   },
+   {
+    "item": "tool_upgrade",
+    "n": 1,
+    "price": 40,
+    "roll": "tool"
+   },
+   {
+    "item": "suit_upgrade",
+    "n": 1,
+    "price": 45,
+    "roll": "suit"
+   },
+   {
+    "item": "ship_upgrade",
+    "n": 1,
+    "price": 60,
+    "roll": "ship"
    }
   ],
   "buys": [

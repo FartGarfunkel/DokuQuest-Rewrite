@@ -261,6 +261,12 @@ add_executable(test_ship tools/test_ship.cpp)
 target_link_libraries(test_ship PRIVATE dqcore)
 add_test(NAME ship COMMAND test_ship)
 add_dependencies(test_ship dq_runtime_data)
+# The multitool and the rolled tech upgrades (tools/test_multitool.cpp, core/tech_modules.h): ids roll the same module,
+# ranges, sums, a fitted module changing the tool, the class odds, the part pick.
+add_executable(test_multitool tools/test_multitool.cpp)
+target_link_libraries(test_multitool PRIVATE dqcore)
+add_test(NAME multitool COMMAND test_multitool)
+add_dependencies(test_multitool dq_runtime_data)
 # Floating in no gravity (tools/test_space_move.cpp, sim/flight_model.h, sim/space_move.cpp): thrust, the dampers stopping
 # you and cancelling drift, drift with them off, boost, fuel, a dry pack.
 add_executable(test_space_move tools/test_space_move.cpp)

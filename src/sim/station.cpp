@@ -12,6 +12,10 @@
 #include "sim/wallet.h"
 #include "sim/ship_workshop.h"
 
+#include "core/tech_modules.h"
+#include "core/tool_parts.h"
+#include "common/seeds.h"
+
 namespace dq {
 
 void openScreen(Level& lv, const Player& p, const std::string& kind, const json& opts);   // sim/gameplay.h
@@ -29,12 +33,25 @@ std::vector<TradeLine> stationTrade(const std::string& stall) {
     for (const json& l : S[stall].value(side, json::array())) {
       TradeLine t; t.item = l.value("item", std::string()); t.n = l.value("n", 1); t.price = l.value("price", 1); t.stationSells = std::string(side) == "sells";
       t.flag = l.value("flag", std::string());
+      t.roll = l.value("roll", std::string());
+      if (!t.roll.empty()) {   // (today's: the world's seed, the day, the stall, the line)
+        const i64 day = g_tradeLevel ? g_tradeLevel->info.day : 0;
+        const i32 seed = g_tradeLevel ? g_tradeLevel->info.seed : 0;
+        t.rollSeed = seeds::mix64(seeds::hashStr(stall) ^ ((u64)(u32)seed << 20) ^ ((u64)day * 0x9E3779B97F4A7C15ull) ^ (u64)out.size());
+        t.shown = stackName(stationLineStack(t));
+      }
       if (reg().item(t.item) && (t.flag.empty() || (g_tradeLevel && g_tradeLevel->info.data.is_object() && g_tradeLevel->info.data.value(t.flag, false)))) out.push_back(t);
     }
   return out;
 }
 
 void stationTradeWorld(Level* lv) { g_tradeLevel = lv; }
+
+ItemStack stationLineStack(const TradeLine& t) {
+  if (t.roll == "multitool") return rollMultitool(t.rollSeed, 1, 1 + (int)(seeds::mix64(t.rollSeed ^ 0x4D4Bull) % 2));   // (a Mk1 or Mk2, its class by the odds)
+  if (t.roll == "tool" || t.roll == "suit" || t.roll == "ship") { const std::string id = rollTechModuleId(t.rollSeed, t.roll, 1); if (!id.empty()) return techModuleStack(id); }
+  return ItemStack(t.item, t.n);
+}
 
 bool stationDeal(Level& lv, Player& p, const std::string& stall, int index) {
   stationTradeWorld(&lv);
@@ -49,8 +66,8 @@ bool stationDeal(Level& lv, Player& p, const std::string& stall, int index) {
       lv.fx->message(p.id, "That's " + coinText(price) + ". Your account holds " + coinText(walletBalance(p)) + (coinsCarried(p) > 0 ? ": cash your coins in at the bank" : ""));
       return false;
     }
-    giveOrDrop(lv, p, ItemStack(t.item, t.n));
-    lv.fx->message(p.id, "Bought " + std::to_string(t.n) + " " + label(t.item) + " for " + coinText(price));
+    giveOrDrop(lv, p, stationLineStack(t));   // (a rolled line: today's rolled one)
+    lv.fx->message(p.id, "Bought " + std::to_string(t.n) + " " + (t.shown.empty() ? label(t.item) : t.shown) + " for " + coinText(price));
   } else {
     if (bags.count(t.item) < t.n) { lv.fx->message(p.id, "They want " + std::to_string(t.n) + " " + label(t.item)); return false; }
     bags.remove(t.item, t.n);

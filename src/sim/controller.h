@@ -35,6 +35,7 @@ public:
   vec3 targetPoint{0};
   bool aimOverride = false; glm::dvec3 aimOrigin{0}; vec3 aimDir{0};   // over-the-shoulder camera: aim from the camera
   Mining mining;
+  bool mtBeamNow = false; vec3 mtAtNow{0};   // the multitool's beam lit this step and where it ends (sim/multitool.h)
   int placeMode = 0;             // 0 normal, 1 vertical slabs / upside-down stairs and trapdoors (R)
   float breakCd = 0, useRepeat = 0, bowPull = 0, landT = 0, shakeAmt = 0;
   bool useArmed = false, jumpWas = false, sneakWas = false, fightHold = false;

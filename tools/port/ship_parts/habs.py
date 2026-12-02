@@ -30,6 +30,34 @@ def ring_params(length, sil, seed):
             'keel': round((o[0][1] - f) * M, 3), 'silhouette': sil, 'flankSeed': seed,
             'frames': [0.0, 6.0, 12.0][:2 + (length > 7)], 'grooves': [1.5, 3.0, 4.5, 7.5, 9.0, 10.5] if length > 7 else [1.5, 3.0, 4.5],
             'hatches': [3.0, 9.0] if length > 7 else [3.0], 'rails': [1.95, 0.22, -0.2]}
+def _style_cuts(length, door=None):
+    """the four room styles as cuts: the same core, the room inside it each style's section"""
+    out = []
+    for k in 'abcd':
+        if door:
+            dz0, dz1 = (length - (door[1] + HAB_DOOR_T)) / M, (length - (door[0] - HAB_DOOR_T)) / M
+            zs = sorted(set([0.0, round(dz0, 4), round(dz1, 4)] + [6.0 * j for j in range(1, length // 7 + 1)]))
+            st = SM.room_stations(zs, door=[round(dz0, 4), round(dz1, 4)], inner=SM.ROOM_STYLES[k])
+        else:
+            st = SM.room_stations([6.0 * j for j in range(0, length // 7 + 1)], inner=SM.ROOM_STYLES[k])
+        out.append({'id': 'style_' + k, 'shape': SM.shape(st, SM.ROOM_FLOOR, length, open=[True, True])})
+    return out
+
+def _plain_hab(length, sil, name, stats):
+    """a room core with no doorway: a walkway (1x1) or a long room (1x2), its rooms in the four styles (cuts)"""
+    cuts = _style_cuts(length)
+    return {
+        'kind': 'hab', 'name': name, 'length': length, 'halfWidth': 3, 'roof': 3, 'build': 'hab_core',
+        'snaps': {'fore': ['cockpit', 'hab', 'corridor'], 'aft': ['engine', 'hab', 'cargo', 'corridor'], 'port': ['wing', 'thrusters'],
+                  'starboard': ['wing', 'thrusters'], 'top': ['scanner', 'shield', 'turret'], 'belly': ['legs', 'turret', 'lift']},
+        # (its flanks all the kit's plate columns, no doorway or vent among them: a column stands a little prouder than the
+        # reference's plain wall at its waist, within 0.3 block)
+        'params': dict(ring_params(length, sil, 11), shape=cuts[1]['shape'], silTol=0.3),
+        'variants': [dict(c, flankSeed=11 + 10 * i) for i, c in enumerate(cuts)],
+        'stats': stats,
+        'interior': {'ops': [{'op': 'shape'}]},
+    }
+
 def _door_hab(length, door, sil, name, first, stats):
     """a room core (its 1x2 or 1x1) with the big doorway in its port flank near its back and its ramp: the module's dict.
     door: the aperture [z0, z1] in blocks from its fore cell (its frame HAB_DOOR_T round it)"""
@@ -44,7 +72,7 @@ def _door_hab(length, door, sil, name, first, stats):
         # width, its foot's and how proud it stands; the ramp's length
         'params': dict(ring_params(length, sil, 7), shape=SM.shape(stations, SM.ROOM_FLOOR, length, open=[True, True]),
                        door=[-1, door[0], door[1], 2.85], doorThick=HAB_DOOR_T, doorFoot=0.13, doorProud=0.09, rampLen=2.8),
-        'variants': [{'id': first}, {'id': 'plated', 'flankSeed': 17}, {'id': 'vented', 'flankSeed': 27}],
+        'variants': [{'id': first}, {'id': 'plated', 'flankSeed': 17}, {'id': 'vented', 'flankSeed': 27}] + _style_cuts(length, door),
         'stats': stats,
         # its cells (gen/ship_shell.h): from its shape, the room's air, the deck under it, the light-tight cells round it; the
         # doorway's air curtains in its port wall (three high, the top corners cut) with the deck under them
@@ -58,6 +86,9 @@ MODULES = {
     # the reference's 1x1 room core with the same doorway near its back: the scout's cabin (the owner's shots: a short
     # body, about three times as long as it stands, the doorway just before the engines and the warm room behind it)
     'hab_core_1x1': _door_hab(HAB1_LEN, HAB1_DOOR, SM.SIL_1X1, 'Short Ring Hab', 'ringed', {'cargo': 5, 'crew': 2}),
+    # the plain rooms, no doorway: the walkway (the reference's 1x1 room) and the long room (its 1x2), in its four styles
+    'hab_1x1': _plain_hab(HAB1_LEN, SM.SIL_1X1, 'Walkway', {'cargo': 4, 'crew': 1}),
+    'hab_1x2': _plain_hab(HAB_LEN, SM.SIL_1X2, 'Long Room', {'cargo': 9, 'crew': 2}),
     'hab_portal': {   # the owner's example's body: the big octagonal doorway and its ramp, a window strip, stepped roof
         'kind': 'hab', 'name': 'Portal Hab', 'length': 9, 'halfWidth': 4, 'roof': 3,
         'snaps': {'fore': ['cockpit', 'hab', 'corridor'], 'aft': ['engine', 'hab', 'cargo', 'corridor'], 'port': ['wing', 'thrusters'],

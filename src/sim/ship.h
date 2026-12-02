@@ -53,8 +53,9 @@ std::vector<NavDest> navDestinations(Level& lv);
 bool shipJumpDest(Level& lv, const std::string& starKey, NavDest& out);
 // the ship's numbers summed: its modules' (sim/ship_modules.h shipAssemblyStats; a ship of the older designs, with no
 // assembly, the scout's), the jump coil's boosters fitted (shipRec "boosters": item keys, each its "coilBooster" light-years
-// as "jumpLy"), and any tech fitted to the ship (shipRec "tech": [{..., "stats": {stat: amount}}], added in as they are:
-// the rolled ship tech feeds "jumpLy" or "jumpPct" here)
+// as "jumpLy"), and the tech fitted to the ship (shipRec "tech": the bench's rolled upgrades, "template#seed", summed by
+// core/tech_modules.h techSums: a family with "jumpLy" or "jumpPct" reaches the hyperdrive; an object's own "stats" added as
+// they are)
 std::map<std::string, float> shipStats(Level& lv);
 // the rolled ship tech's own numbers (the tech modules: "template#seed" entries, or whatever it keeps in shipRec "tech"):
 // set once at start-up, it adds each entry's stats in (its "jumpLy" / "jumpPct" reach the hyperdrive); without one, an

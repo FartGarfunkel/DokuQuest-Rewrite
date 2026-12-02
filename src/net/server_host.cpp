@@ -727,6 +727,13 @@ void ServerHost::applyMe(Peer& p, const json& m) {
   int f = m.value("f", 0);
   pl.onGround = f & 1; pl.inWater = f & 2; pl.sneaking = f & 4; pl.sprinting = f & 8; pl.flying = f & 16; pl.swimming = f & 32; pl.crawling = f & 64;
   pl.packFiring = f & 128; pl.packFlame = pl.packFiring ? clampv(m.value("pl", 1.f), 0.f, 1.6f) : 0.f;   // (their pack's flames: render/pack_flames.h)
+  {   // their multitool's beam or a bolt (render/multitool_beam_layer.cpp): drawn only
+    const json mb = m.value("mb", json());
+    const int mbf = m.value("mbf", 0);
+    pl.mtBeam = mbf == 1 && mb.is_array() && mb.size() == 3;
+    pl.mtFlash = mbf == 2 ? 0.12f : 0.f;   // (each update says; gone when it says nothing)
+    if (mb.is_array() && mb.size() == 3) pl.mtEnd = vec3(mb[0].get<float>(), mb[1].get<float>(), mb[2].get<float>());
+  }
   pl.hp = m.value("hp", pl.hp); pl.dead = dead;
   // their roll and shield (sim/combat_rpg.h): what our hits are checked against
   pl.dodgeT = m.value("dg", 0.f); if (pl.dodgeT > 0) pl.dodgeYaw = m.value("dy", pl.dodgeYaw);

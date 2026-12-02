@@ -1,5 +1,6 @@
 // core/tool_parts.cpp — see tool_parts.h.
 #include "core/tool_parts.h"
+#include "core/tech_modules.h"
 #include "core/metals.h"
 #include "sim/weapon_quality.h"
 #include <mutex>
@@ -218,6 +219,11 @@ std::string partArmorWornLook(const ItemStack& s) { return isPartArmor(s) ? part
 ToolInfo toolOf(const ItemStack& s) {
   const ItemDef* d = s.empty() ? nullptr : s.def();
   ToolInfo t = d && d->hasTool ? d->tool : ToolInfo{};
+  if (isMultitool(s)) {   // its beam: its mark's tier, its speed with its class bonus and modules (core/tech_modules.h)
+    const MultitoolStats M = multitoolStats(multitoolSpec(s));
+    t.type = "beam"; t.tier = M.tier; t.speed = M.speed; t.durability = 0;
+    return t;
+  }
   if (s.empty() || !s.tag.is_object()) return t;
   if (isPartTool(s)) {
     const json& p = s.tag["pt"];
@@ -243,6 +249,8 @@ int toolMaxDurability(const ItemStack& s) {
 std::string stackName(const ItemStack& s) {
   const ItemDef* d = s.empty() ? nullptr : s.def();
   std::string base = d ? d->name : s.id;
+  if (isMultitool(s) && !(s.tag.is_object() && s.tag.contains("name"))) return multitoolName(s);
+  if (const std::string tm = techModuleOf(s); !tm.empty()) { const TechRoll r = rollTechModule(tm); if (r.ok()) return techModuleName(r); }
   if (s.tag.is_object() && s.tag.contains("name") && s.tag["name"].is_string() && !isPartTool(s)) {   // a written label, a filled steel bucket
     const std::string n = s.tag["name"].get<std::string>();
     return d && d->has("label") ? base + " \xC2\xB7 \xE2\x80\x9C" + n + "\xE2\x80\x9D" : n;
@@ -328,6 +336,11 @@ ItemStack proceduralOf(const std::string& id, int n) {
 }
 
 std::string partToolModelKey(const ItemStack& s) {
+  if (isMultitool(s)) return multitoolModelKey(s);   // "mt:<seed>:<class>:<mk>": its own shape from its seed (core/tech_modules.h)
+  if (const std::string tm = techModuleOf(s); !tm.empty()) {   // "tm:<kind>:<class>": an upgrade module in its class's colours
+    const TechRoll r = rollTechModule(tm);
+    if (r.ok()) return "tm:" + r.target + ":" + std::string(1, techClassLetter(r.cls));
+  }
   if (isPartArmor(s)) {   // "pa:<piece>:<m1;m2;...>" (one per cell)
     std::string k = "pa:" + s.tag["pa"].value("p", std::string("helmet")) + ":";
     const json& m = s.tag["pa"]["m"];

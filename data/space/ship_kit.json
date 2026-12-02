@@ -555,7 +555,7 @@
    "key": "sk_bulk_crate",
    "group": "storage",
    "glow": false,
-   "model": null,
+   "model": "sk_cargo_crate",
    "container": 27,
    "seat": 0,
    "helm": false,
