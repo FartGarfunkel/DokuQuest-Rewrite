@@ -43,18 +43,20 @@ def inset(half, t, floor):
         out.append([round(x, 3), round(y, 3)])
     return out
 
-def measured(stations, floor, plate=PLATE_T, roof=ROOF_T):
+def measured(stations, floor, plate=PLATE_T, roof=ROOF_T, rise=False):
     """each station's room section: measured where given, else ('derive') the outer moved in by the wall's thickness
-    (thin round its glass, the floor flat at the deck)"""
+    (thin round its glass, the floor flat at the deck; rise: where the keel comes up over the deck, as under a glass nose,
+    the floor up with it a plate's thickness over it)"""
     out = []
     for i, s in enumerate(stations):
         s = dict(s)
         if s.get('in') == 'derive':
             n = len(s['out']); prev = stations[i - 1]['glass'] if i > 0 else []
             t = [GLASS_T if (f in s['glass'] or f in prev) else plate for f in range(n + 1)]
-            t[0] = floor - s['out'][0][1]; t[n] = roof if n not in s['glass'] + prev else GLASS_T
+            up = rise and s['out'][0][1] + plate > floor
+            t[0] = plate if up else floor - s['out'][0][1]; t[n] = roof if n not in s['glass'] + prev else GLASS_T
             s['in'] = inset(s['out'], t, floor)
-            s['in'][0][1] = floor
+            s['in'][0][1] = round(s['out'][0][1] + plate, 3) if up else floor
         out.append(s)
     return out
 

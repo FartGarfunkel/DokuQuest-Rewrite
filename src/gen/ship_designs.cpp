@@ -153,17 +153,22 @@ struct Kit {
 //           and crates, a datapad; lanterns on the walls, one hung inside the doorway
 //   engines z 9..14 behind the bulkhead: the breaker, the drive core (its manifold, coils and cable trays), the fuel tank
 //           and the life support, every machine a low-poly prop
-void scout(Design& d) {
+// The same scout with the other nose the owner may pick (scout_c9: the reference's cockpit c9, a narrow faceted glass head
+// with a bubble nose): its bridge three wide and two high, so only the seat, the helm, the computer and its monitor, the
+// status kiosk and the holo panel are in it (the computer and its monitor the dash, no helm console); the crew seat and
+// the locker go to the cabin's fore end.
+void scout(Design& d, bool c9 = false) {
   Kit K(d);
   ShipLayout& L = d.lay;
-  L.key = "scout"; L.name = "Scout";
-  L.blurb = "A small scout, long and low: a glass-nosed wedge of a bridge, a long cabin round the pad with a big doorway, an engine room behind.";
+  L.key = c9 ? "scout_c9" : "scout"; L.name = c9 ? "Scout (bubble nose)" : "Scout";
+  L.blurb = c9 ? "The scout with a bubble-nosed glass cockpit: a narrow bridge, the long cabin round the pad with a big doorway, an engine room behind."
+               : "A small scout, long and low: a glass-nosed wedge of a bridge, a long cabin round the pad with a big doorway, an engine room behind.";
   // ---- the shell: the scout's modules' cells (gen/ship_shell.h, their templates in data/space/ship_modules.json): each
   // module's deck, its room's air, the invisible cells round it and under its glass, its bulkheads with their round
   // doorways; the hab's doorway an air curtain in its port wall
   {
     ShipAssembly A;
-    if (shipAssembly("scout", 0, A))
+    if (shipAssembly(L.key, 0, A))
       for (const ShellCell& c : shipShell(A)) {
         K.set(c.p.x, c.p.y, c.p.z, c.air ? AIR : K.B(c.key.c_str()), c.meta);
         if (c.doorway) L.doorways.push_back(c.p);
@@ -174,6 +179,19 @@ void scout(Design& d) {
   // facing the windscreen (where the reference's pilot sits, under the side glass's start), the helm console before it
   // between the computer and its tube monitor, the keyboard by the pilot's left hand, a holo panel, the status kiosk and a
   // crew seat at the room's back, a locker; a lamp hung from the ceiling over the door; the deck under the windscreen clear
+  if (c9) {   // (the narrow bubble-nosed bridge, z -11..-8: the seat under the ridge's glass, the computer and its monitor its dash
+    // either side, the deck before it clear into the nose)
+    K.set(0, D, -10, "sk_captain_seat", 2);
+    K.set(-1, D, -11, "ship_computer", 0); K.set(1, D, -11, "computer_monitor", 0);
+    d.built.entities[{-1, D, -11}] = json{{"type", "computer"}};
+    L.computer = {-1, D, -11};
+    K.set(-1, D, -10, "computer_keyboard", 0);
+    K.set(-1, D, -9, "sk_holo_panel", 3);
+    K.set(0, D + 2, -8, "sk_hanging_lamp", 0);
+    L.status = {1, D, -8};                                  // (by the door: the way to the nose past the seat kept clear)
+    K.set(L.status.x, L.status.y, L.status.z, "sk_status_screen", 1);
+    K.set(-1, D, -3, "sk_crew_seat", 3); K.set(-2, D, -3, "sk_kit_locker", 3);   // (in the cabin's fore end)
+  } else {
   K.set(0, D, -9, "sk_captain_seat", 2);                     // (its back toward the cabin: you face the windscreen)
   K.set(0, D, -10, "sk_helm_console", 0);
   K.set(-1, D, -10, "ship_computer", 0); K.set(1, D, -10, "computer_monitor", 0);   // (the tube monitor: its keyboard in front of it)
@@ -186,6 +204,7 @@ void scout(Design& d) {
   K.set(0, D + 2, -8, "sk_hanging_lamp", 0);                // (a warm pool at the room's back; the dash lit by its screens and the sky)
   L.status = {-2, D, -8};
   K.set(L.status.x, L.status.y, L.status.z, "sk_status_screen", 3);
+  }
   { const char* S[4]; shipStatusLines(false, S); d.built.entities[{L.status.x, L.status.y, L.status.z}] = json{{"type", "sign"}, {"lines", {S[0], S[1], S[2], S[3]}}}; }
 
   // ---- the bunks at the cabin's fore end (z -6..-2): the bunk bed along the starboard wall, lockers and crates, mugs; the
@@ -451,7 +470,7 @@ void clipper(Design& d) {
 const std::map<std::string, Design>& designs() {
   static const std::map<std::string, Design> M = [] {
     std::map<std::string, Design> m;
-    scout(m["scout"]); hauler(m["hauler"]); disc(m["disc"]); needle(m["needle"]); clipper(m["clipper"]);
+    scout(m["scout"]); scout(m["scout_c9"], true); hauler(m["hauler"]); disc(m["disc"]); needle(m["needle"]); clipper(m["clipper"]);
     return m;
   }();
   return M;
@@ -459,7 +478,7 @@ const std::map<std::string, Design>& designs() {
 
 }  // namespace
 
-const std::vector<std::string>& shipDesigns() { static const std::vector<std::string> V = {"scout", "hauler", "disc", "needle", "clipper"}; return V; }
+const std::vector<std::string>& shipDesigns() { static const std::vector<std::string> V = {"scout", "scout_c9", "hauler", "disc", "needle", "clipper"}; return V; }
 namespace { ShipLayout g_custom; std::mutex g_customMu; }
 void setCustomShipLayout(const ShipLayout& L) { std::lock_guard<std::mutex> lk(g_customMu); g_custom = L; g_custom.key = "custom"; }
 const ShipLayout& shipLayout(const std::string& design) {

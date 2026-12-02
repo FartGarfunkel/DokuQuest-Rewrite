@@ -94,6 +94,12 @@ ASSEMBLIES = {
     'scout': {   # the owner's example ship: cockpit d, the ring hab with its big doorway, the engine room under its cowl
         'spine': _SCOUT_SPINE, 'mounts': _SCOUT_MOUNTS,
     },
+    # the scout with the other nose the owner may pick: cockpit c9 (its nose gear under the head's keel pod)
+    'scout_c9': {
+        'spine': [{'module': 'cockpit_c9', 'z': -14}] + _SCOUT_SPINE[1:],
+        'mounts': [m for m in _SCOUT_MOUNTS if m['on'] != 0]
+                  + [{'module': 'legs_squat', 'on': 0, 'face': 'belly', 'params': {'at': [[0.85, 3.4]], 'keel': -0.42, 'ground': _SCOUT_GROUND}}],
+    },
     # a test of modules composing: the scout with a second hab inserted (the engines moved aft) and a lift under it; its
     # cells come from the templates alone (gen/ship_shell.h), its outside from the families (tools/test_ship_parts.cpp)
     'test_long': {
