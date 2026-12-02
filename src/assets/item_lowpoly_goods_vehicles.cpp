@@ -34,11 +34,32 @@ bool buildVehicle(GCtx& C) {
   const float ext = std::max({hi.x - lo.x, hi.y - lo.y, hi.z - lo.z, 0.1f}), sc = 1.f / ext;   // (brought down to an item's size, as the voxel one)
   const vec3 mid = (lo + hi) * 0.5f;
   Kit& K = C.K;
+  // a face pressed against another box's (a sail's cloth of many little boxes, a hull's planks side by side) is never
+  // seen: left out
+  auto straight = [](const ModelPart& p) { return p.R == mat3(1); };
+  auto hidden = [&](size_t i, int f) {
+    const ModelPart& p = parts[i];
+    if (!straight(p)) return false;
+    const int ax = f / 2; const bool pos = !(f & 1);
+    const vec3 plo = p.c - p.h, phi = p.c + p.h;
+    const float at = pos ? phi[ax] : plo[ax];
+    for (size_t j = 0; j < parts.size(); j++) {
+      if (j == i || !straight(parts[j])) continue;
+      const vec3 qlo = parts[j].c - parts[j].h, qhi = parts[j].c + parts[j].h;
+      if (std::fabs((pos ? qlo[ax] : qhi[ax]) - at) > 1e-4f) continue;
+      bool covers = true;
+      for (int a = 0; a < 3 && covers; a++) if (a != ax && (qlo[a] > plo[a] + 1e-4f || qhi[a] < phi[a] - 1e-4f)) covers = false;
+      if (covers) return true;
+    }
+    return false;
+  };
   auto lay = [&](bool big) {
   K.quads.clear();
-  for (const ModelPart& p : parts) {
+  for (size_t pi = 0; pi < parts.size(); pi++) {
+    const ModelPart& p = parts[pi];
     const vec3 h = glm::max(p.h, vec3(1e-3f));
     for (int f = 0; f < 6; f++) {
+      if (big && hidden(pi, f)) continue;
       auto it = C.ts.index.find(p.tile[(size_t)f]);
       const int t = it == C.ts.index.end() ? 0 : it->second;
       const int paint = K.paint(tileP(t, vec4(0, 0, 16, 16)));

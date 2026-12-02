@@ -80,7 +80,7 @@ static const std::map<std::string, std::string>& exceptions() {
 }
 // a boat of hundreds of boxes: past an item's budget in planes, it keeps the voxel model of the very boxes the world draws
 static const std::set<std::string>& bigShips() {
-  static const std::set<std::string> S = {"sailboat"};   // (its sail is a hundred little boxes)
+  static const std::set<std::string> S = {"sailboat"};   // (its hull alone is 309 turned boxes: 3,700 triangles at the least)
   return S;
 }
 static bool noPicture(const std::string& k) {   // (an item with no picture in these tiles: nothing to build in either look)
@@ -107,7 +107,7 @@ static void checkCoverage() {
   for (size_t i = 0; i < voxel.size() && i < 40; i++) printf("       (still voxels: %s)\n", voxel[i].c_str());
   CHECK(voxel.empty(), "no goods item is left a voxel model (%zu are)", voxel.size());
   CHECK(n["goods"] >= 450, "the goods are ours: %d items", n["goods"]);
-  for (const std::string& k : bigShips()) printf("       exception: %s (its sail a hundred little boxes: the voxel model of the boxes the world draws)\n", k.c_str());
+  for (const std::string& k : bigShips()) printf("       exception: %s (its hull is 309 turned boxes, past any item budget in planes: the voxel model of the very boxes the world draws)\n", k.c_str());
   int discOk = 0; for (auto& k : discs) if (goodsItemKey(k)) discOk++;
   CHECK(discs.size() >= 12 && discOk == (int)discs.size(), "every music disc is ours (%d of %zu)", discOk, discs.size());
   for (auto& [k, why] : exceptions()) printf("       exception: %s (%s)\n", k.c_str(), why.c_str());
