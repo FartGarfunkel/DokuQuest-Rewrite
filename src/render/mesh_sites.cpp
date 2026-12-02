@@ -56,7 +56,7 @@ bool emitSiteShape(MeshCtx& c, std::vector<ChunkVertex>& d, const BlockDef& b, c
   const int side = b.faces[0], top = b.faces[2] >= 0 ? b.faces[2] : side, bottom = b.faces[3] >= 0 ? b.faces[3] : side;
   const Lit L{(float)c.skyAt(x, y, z), (float)c.blAt(x, y, z)};
   Plant P{c, d, side, L, (float)y}, T{c, d, top, L, (float)y}, U{c, d, bottom, L, (float)y};
-  if (shape == "site_dome") T.L = Lit{std::max(L.sk, 12.f), std::max(L.bl, 12.f)};   // (its inside lit by its lamp, its door and windows)
+  if (shape == "site_dome") T.L = Lit{std::max(L.sk, 13.f), std::max(L.bl, 14.f)};   // (its inside lit by its lamp, its door and windows)
   const Palette& pal = cachedPalette(c, side);
   const Palette& tpal = cachedPalette(c, top);
   const int wx = c.wx0 + x, wy = c.wy0 + y, wz = c.wz0 + z;
@@ -68,9 +68,8 @@ bool emitSiteShape(MeshCtx& c, std::vector<ChunkVertex>& d, const BlockDef& b, c
 
   if (shape == "site_dome") {   // an outpost's shelter: a dome of twelve panels a side, its door to its facing, two windows
     constexpr int N = 12;
-    const float R0 = FAR_DOME_R, Ri = R0 - 0.75f;
-    const float oy[5] = {0, 2.3f, 3.0f, 3.3f, FAR_DOME_H}, orr[5] = {1, 0.86f, 0.6f, 0.32f, 0};
-    const float iy[5] = {0, 2.15f, 2.6f, 2.8f, 2.9f}, irr[5] = {1, 0.82f, 0.55f, 0.28f, 0};
+    const float R0 = FAR_DOME_R, Ri = FAR_DOME_RI;   // (the skins gen/far_sites.h makes solid)
+    const float* oy = FAR_DOME_OY; const float* orr = FAR_DOME_OR; const float* iy = FAR_DOME_IY; const float* irr = FAR_DOME_IR;
     auto OP = [&](int row, float ang) { return o + vec3(std::cos(ang) * R0 * orr[row], oy[row], std::sin(ang) * R0 * orr[row]); };
     auto IP = [&](int row, float ang) { return o + vec3(std::cos(ang) * Ri * irr[row], iy[row] + 0.01f, std::sin(ang) * Ri * irr[row]); };
     for (int k = 0; k < N; k++) {
@@ -99,6 +98,16 @@ bool emitSiteShape(MeshCtx& c, std::vector<ChunkVertex>& d, const BlockDef& b, c
       const vec3 m[4] = {OP(1, a0) + vec3(0, 0.12f, 0) + dir * 0.25f, OP(1, a1) + vec3(0, 0.12f, 0) + dir * 0.25f, OP(1, a1) + vec3(0, 0.3f, 0), OP(1, a0) + vec3(0, 0.3f, 0)};
       vec3 mr[4]; flip(m, mr); P.face(m, mid, false); P.face(mr, dim, false);   // (a little hood over it)
     }
+    {   // its light strip round the inside, over head height, broken at the door: the shelter's own glow
+      Plant G{c, d, top, L, (float)y};
+      const vec2 uv = tpal.at(0.97f), tt[4] = {uv, uv, uv, uv};
+      auto S = [&](float ang, float yy) { const float r = Ri * (1 - 0.18f * yy / FAR_DOME_IY[1]) - 0.05f; return o + vec3(std::cos(ang) * r, yy, std::sin(ang) * r); };
+      for (int k = 1; k < N; k++) {
+        const float a0 = a + (k - 0.5f) * TAU_F / N + 0.04f, a1 = a + (k + 0.5f) * TAU_F / N - 0.04f;
+        const vec3 q[4] = {S(a1, 1.86f), S(a0, 1.86f), S(a0, 1.98f), S(a1, 1.98f)};
+        faceUV(G, q, tt, true);
+      }
+    }
     rodK(P, o + vec3(0, FAR_DOME_H - 0.05f, 0), o + vec3(0, FAR_DOME_H + 1.3f, 0), 0.05f, 0.04f, 4, mid, dim);   // its aerial
     Plant G{c, d, top, L, (float)y};
     glowBall(G, tpal, o + vec3(0, FAR_DOME_H + 1.4f, 0), 0.11f);
@@ -108,7 +117,7 @@ bool emitSiteShape(MeshCtx& c, std::vector<ChunkVertex>& d, const BlockDef& b, c
   if (shape == "site_hull") {   // a crashed ship: its hull of eight sides along its length, nose in the ground, torn open behind
     constexpr int N = 8, S = 7;
     const float ts[S] = {5.6f, 4.6f, 3.2f, 1.0f, -1.5f, -3.6f, -5.4f};
-    const float roll = 0.22f;
+    const float roll = FAR_HULL_ROLL;
     auto HP = [&](int i, int k, float grow = 1) {
       k %= N;
       float t = ts[i], w = farHullHalfWidth(t) * grow;
@@ -155,34 +164,78 @@ bool emitSiteShape(MeshCtx& c, std::vector<ChunkVertex>& d, const BlockDef& b, c
     return true;
   }
 
-  if (shape == "site_monolith") {   // a slab of dark stone, leaning a little, its marks lit, on two broken steps
-    const vec2 lo[4] = {{0.36f, 0.85f}, {-0.36f, 0.85f}, {-0.36f, -0.85f}, {0.36f, -0.85f}}, hi[4] = {{0.26f, 0.58f}, {-0.26f, 0.58f}, {-0.26f, -0.58f}, {0.26f, -0.58f}};
-    const float Hm = 7.4f;
-    const vec3 lean = sd * 0.35f;
-    vec3 bq[4], tq[4];
-    for (int k = 0; k < 4; k++) { bq[k] = o + dir * lo[k].x + sd * lo[k].y - up * 0.3f; tq[k] = o + lean + dir * hi[k].x + sd * hi[k].y + up * Hm; }
-    for (int k = 0; k < 4; k++) { const vec3 q[4] = {bq[k], bq[(k + 1) % 4], tq[(k + 1) % 4], tq[k]}; texFace(P, q); }
-    { const vec3 q[4] = {tq[0], tq[1], tq[2], tq[3]}; texFace(P, q); }
-    Plant G{c, d, top, L, (float)y};
-    for (int face : {3, 1}) {   // its marks, front and back: bands of glyphs
-      const vec3 A0 = bq[face], A1 = bq[(face + 1) % 4], B0 = tq[face], B1 = tq[(face + 1) % 4];
-      const vec3 n = glm::normalize(glm::cross(A1 - A0, B0 - A0)) * -0.025f;
-      auto F = [&](float u, float v) { return glm::mix(glm::mix(A0, A1, u), glm::mix(B0, B1, u), v) + n; };
-      for (int band = 0; band < 4; band++) {
-        const float v0 = 0.2f + band * 0.18f + (R(30 + band) - 0.5f) * 0.04f, v1 = v0 + 0.025f;
-        for (int g = 0; g < 4; g++) {   // (each band broken into glyphs)
-          const float u0 = 0.14f + g * 0.19f, u1 = u0 + 0.08f + 0.07f * R(40 + band * 4 + g);
-          const vec3 q[4] = {F(u0, v0), F(u1, v0), F(u1, v1), F(u0, v1)};
-          const vec2 uv = tpal.at(0.8f), t[4] = {uv, uv, uv, uv};
-          faceUV(G, q, t, true);
+  if (shape == "site_monolith") {   // a carved obelisk: a tapering shaft, its corners cut, a sunk panel front and back carved
+    // in rows of glyphs (dark marks till a hand wakes them, then lit: its meta's 16, sim/far_sites.cpp), a capstone point,
+    // on two cracked steps; its shape the one gen/far_sites.h makes solid
+    const bool awake = (c.metaAt(x, y, z) & 16) != 0;
+    const float Hs = FAR_MONO_SHAFT, cut = 0.11f;
+    auto ring8 = [&](float yy, float k, vec3 r8[8]) {
+      const float T = farMonoHalfThick(std::min(yy, Hs)) * k, W = farMonoHalfWide(std::min(yy, Hs)) * k, cc = cut * k;
+      const vec2 P8[8] = {{T, W - cc}, {T - cc, W}, {-(T - cc), W}, {-T, W - cc}, {-T, -(W - cc)}, {-(T - cc), -W}, {T - cc, -W}, {T, -(W - cc)}};
+      for (int i = 0; i < 8; i++) r8[i] = o + dir * P8[i].x + sd * P8[i].y + up * yy;
+    };
+    const float yb = 0.75f, yt = Hs - 0.55f, dep = 0.07f;
+    auto pw = [&](float yy) { return farMonoHalfWide(yy) * 0.6f; };
+    auto fw = [&](float yy) { return farMonoHalfWide(yy) - cut; };
+    // a point on the front (sg 1) or back (sg -1) face: across it l, up it yy, sunk into it by in
+    auto F = [&](float sg, float l, float yy, float in) { return o + dir * (sg * (farMonoHalfThick(yy) - in)) + sd * l + up * yy; };
+    auto plate = [&](Plant& Pl, float sg, float l0, float l1, float y0, float y1, float in, bool tex, vec2 uv, float w0 = -1, float w1 = -1) {
+      // (l0..l1 across at its foot; w0..w1 at its top when it narrows with the shaft; the face's own turn: seen from outside)
+      if (w0 < 0) { w0 = l0; w1 = l1; }
+      const float a0 = sg > 0 ? l0 : l1, a1 = sg > 0 ? l1 : l0, b0 = sg > 0 ? w0 : w1, b1 = sg > 0 ? w1 : w0;
+      const vec3 q[4] = {F(sg, a0, y0, in), F(sg, a1, y0, in), F(sg, b1, y1, in), F(sg, b0, y1, in)};
+      if (tex) texFace(Pl, q); else Pl.face(q, uv, false);
+    };
+    {   // the shaft's sides: the six that aren't its faces whole, its faces in pieces round their panels
+      vec3 b8[8], t8[8]; ring8(FAR_MONO_FOOT, 1, b8); ring8(Hs, 1, t8);
+      for (int i = 0; i < 8; i++) {
+        if (i == 7 || i == 3) continue;
+        const vec3 q[4] = {b8[i], b8[(i + 1) % 8], t8[(i + 1) % 8], t8[i]};
+        texFace(P, q);
+      }
+      for (float sg : {1.f, -1.f}) {
+        plate(P, sg, -fw(FAR_MONO_FOOT), fw(FAR_MONO_FOOT), FAR_MONO_FOOT, yb, 0, true, mid, -fw(yb), fw(yb));
+        plate(P, sg, -fw(yt), fw(yt), yt, Hs, 0, true, mid, -fw(Hs), fw(Hs));
+        plate(P, sg, -fw(yb), -pw(yb), yb, yt, 0, true, mid, -fw(yt), -pw(yt));
+        plate(P, sg, pw(yb), fw(yb), yb, yt, 0, true, mid, pw(yt), fw(yt));
+        plate(P, sg, -pw(yb), pw(yb), yb, yt, dep, true, mid, -pw(yt), pw(yt));   // (the sunk panel)
+        for (float side : {-1.f, 1.f}) {   // (its sides, cut in: both faces, they're thin)
+          const vec3 w4[4] = {F(sg, side * pw(yb), yb, 0), F(sg, side * pw(yb), yb, dep), F(sg, side * pw(yt), yt, dep), F(sg, side * pw(yt), yt, 0)};
+          vec3 wr[4]; flip(w4, wr); P.face(w4, dim, false); P.face(wr, dim, false);
+        }
+        for (float yy : {yb, yt}) {
+          const vec3 w4[4] = {F(sg, -pw(yy), yy, 0), F(sg, pw(yy), yy, 0), F(sg, pw(yy), yy, dep), F(sg, -pw(yy), yy, dep)};
+          vec3 wr[4]; flip(w4, wr); P.face(w4, dark, false); P.face(wr, dark, false);
+        }
+        // its glyphs: three columns of marks down the panel, each a stroke or three (bars, posts, dots), its own by its place
+        Plant G{c, d, top, L, (float)y};
+        const vec2 lit = tpal.vivid, dull = tpal.at(0.12f), tt[4] = {lit, lit, lit, lit};   // (lit: its picture's most vivid colour)
+        int g = 0;
+        for (float yy = yb + 0.3f; yy < yt - 0.2f; yy += 0.42f) for (int col = -1; col <= 1; col++, g++) {
+          const float cx = col * pw(yy) * 0.62f, in = dep - 0.012f;
+          const int strokes = 1 + (int)(R(200 + g) * 3);
+          for (int k = 0; k < strokes; k++) {
+            const float kind = R(300 + g * 4 + k), ox = (R(400 + g * 4 + k) - 0.5f) * 0.12f, oy = (R(500 + g * 4 + k) - 0.5f) * 0.18f;
+            const float hw = kind < 0.45f ? 0.09f : kind < 0.85f ? 0.022f : 0.035f, hh = kind < 0.45f ? 0.022f : kind < 0.85f ? 0.12f : 0.035f;
+            const float l0 = cx + ox - hw, l1 = cx + ox + hw, y0 = yy + oy - hh, y1 = yy + oy + hh;
+            const float a0 = sg > 0 ? l0 : l1, a1 = sg > 0 ? l1 : l0;
+            const vec3 q[4] = {F(sg, a0, y0, in), F(sg, a1, y0, in), F(sg, a1, y1, in), F(sg, a0, y1, in)};
+            if (awake) faceUV(G, q, tt, true); else P.face(q, dull, false);
+          }
         }
       }
     }
-    for (int step = 0; step < 2; step++) {   // its steps, cracked and sunk on one side
-      const float w = 1.6f - step * 0.45f, tk = 1.05f - step * 0.3f, y0 = -0.2f + step * 0.32f, y1 = y0 + 0.32f + (step ? 0 : 0.05f);
+    {   // its capstone: a point over the shaft, lit at its tip when it's awake
+      vec3 t8[8]; ring8(Hs, 1, t8);
+      const vec3 apex = o + up * (Hs + FAR_MONO_CAP);
+      for (int i = 0; i < 8; i++) { const vec3 q[4] = {t8[i], t8[(i + 1) % 8], apex, apex}; P.face(q, i & 1 ? dim : mid, false); }
+      if (awake) { Plant G{c, d, top, L, (float)y}; glowBall(G, tpal, apex + up * 0.05f, 0.09f); }
+    }
+    for (int step = 0; step < 2; step++) {   // its steps, cracked and sunk on one side (as gen/far_sites.h's)
+      const float w = 1.6f - step * 0.45f, tk = 1.05f - step * 0.3f, y0 = -0.2f + step * 0.32f, y1 = step ? 0.44f : 0.12f;
       vec3 sb[4], st[4];
       const vec2 cn[4] = {{tk, w}, {-tk, w}, {-tk, -w}, {tk, -w}};
-      for (int k = 0; k < 4; k++) { sb[k] = o + dir * cn[k].x + sd * cn[k].y + up * y0; st[k] = o + dir * cn[k].x * 0.96f + sd * cn[k].y * 0.96f + up * (y1 - (k == 2 ? 0.12f : 0)); }
+      for (int k = 0; k < 4; k++) { sb[k] = o + dir * cn[k].x + sd * cn[k].y + up * y0; st[k] = o + dir * cn[k].x * 0.97f + sd * cn[k].y * 0.97f + up * (y1 - (k == 2 ? 0.1f : 0)); }
       for (int k = 0; k < 4; k++) { const vec3 q[4] = {sb[k], sb[(k + 1) % 4], st[(k + 1) % 4], st[k]}; texFace(U, q); }
       const vec3 q[4] = {st[0], st[1], st[2], st[3]}; texFace(U, q);
     }
