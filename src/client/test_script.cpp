@@ -374,7 +374,7 @@ void runStep(App& a, const json& st1) {
   } else if (op == "tp" && p) {
     if (st.value("rel", false)) { ivec3 b = at(st); p->pos = vec3(b) + vec3(0.5f, 0, 0.5f); }
     else p->pos = vec3(st.value("x", p->pos.x), st.value("y", p->pos.y), st.value("z", p->pos.z));
-    p->vel = vec3(0);
+    p->vel = vec3(0); p->hasFallStart = false; p->fallDist = 0;   // (a jump across, not a fall)
   } else if (op == "give" && p) {
     ItemStack gs(st.value("item", "stone"), st.value("n", 1), st.value("d", 0));
     if (st.contains("tag") && st["tag"].is_object()) gs.tag = st["tag"];   // e.g. {"en":{"sharp":3},"gx":900}
@@ -1023,7 +1023,7 @@ void runStep(App& a, const json& st1) {
     World& w = s->world(); const int x = ifloor(p->pos.x), z = ifloor(p->pos.z), base = dimBase(dimOfY(ifloor(p->pos.y)));
     for (int y = base + DIM_H - 1; y > base; y--)
       if (w.isLoaded(x, y, z) && (reg().tSolid[w.getBlock(x, y, z)] || reg().tLiquid[w.getBlock(x, y, z)] || (w.smooth && w.getBlock(x, y, z) == AIR && landInside(w.getDens(x, y, z))))) { p->pos.y = (float)(y + 1 + st.value("dy", 2)); break; }   // (a Smooth world's land too)
-    p->vel = vec3(0);
+    p->vel = vec3(0); p->hasFallStart = false; p->fallDist = 0;   // (set down, not fallen)
   } else if (op == "lanterns" && s) {   // hanging lanterns in a box and what's over them (logged): where a chain falls short
     ivec3 a0 = at(st, "from"), a1 = at(st, "to"); World& w = s->world(); std::map<std::string, int> kinds; std::string eg;
     static const BlockId L = reg().blockId("lantern"), CH = reg().blockId("chain");

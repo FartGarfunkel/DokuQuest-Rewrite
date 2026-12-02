@@ -37,6 +37,7 @@
 #include "core/item_glint.h"
 #include "render/rod_tip.h"
 #include "assets/cape_tex.h"
+#include "render/pack_flames.h"
 #include "render/item_layers.h"
 #include "world/land.h"
 #include "render/fp_motion.h"
@@ -798,6 +799,7 @@ void CharacterLayer::update(GameSession& s, double dt) {
 
 // ------------------------------------------------------------------ drawing
 void CharacterLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
+  clearPackFlames();   // (this pass's pack flames are gathered as the bodies are drawn: render/pack_flames.h)
   if (!s.player) return;
   bool begun = false;
   std::vector<Dial> dials; g_dials = &dials;
@@ -1259,6 +1261,12 @@ void CharacterLayer::drawPlayer(GameSession& s, const FrameCtx& f, Player& p, An
   o.fpNoArms = fp && ps.sitGround && &p == s.player && bookUiStationOn(s.app);   // (your bag open by the fire: the hand view holds it)
   o.fp = fp; o.time = f.time; o.camPos = f.cam.origin; o.blend = &st.blend; o.cape = &st.cape;
   o.detail = fp || glm::dot(rel, rel) < 56.f * 56.f;   // far off, the detail is lost anyway: past 56 blocks only the skin
+  {   // the pack's flames: up quickly as it lights, down a little slower (Player::packFlame; the others': their flags)
+    const float want = p.packFiring ? clampv(p.packFlame, 0.f, 1.6f) : 0.f;
+    const float dtf = st.flameT < 0 ? 0.f : (float)std::clamp(f.time - st.flameT, 0.0, 0.1); st.flameT = f.time;
+    st.packFlame += (want - st.packFlame) * std::min(1.f, dtf * (want > st.packFlame ? 22.f : 12.f));
+    o.packFlame = st.packFlame; o.packSeed = p.id;
+  }
   {   // the journal: off the belt into both hands at a menu, its pages turned as they turn them (synced: Player::bookFlip)
     const bool want = (p.activity & Player::ACT_SCREEN) && !p.riding && !p.sleeping;
     const float dtb = st.bookT < 0 ? 0.f : (float)std::clamp(f.time - st.bookT, 0.0, 0.1); st.bookT = f.time;
@@ -1746,15 +1754,15 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
     if (!fp) m = glm::rotate(m, std::sin(ps.walk * 2) * 0.02f * ps.walkAmt, vec3(1, 0, 0));
     if (const CharMesh* pm = packWornMesh(back, fp, ov, ts)) VR.draw(pm->gl, m * pm->local(), light, tint);
   }
-  // ---- a jetpack or thruster pack (the cape slot's; assets/item_lowpoly_space.cpp): on the back, over a backpack if one's worn ----
-  if (!wear.pack.empty() && !fp) {
+  // ---- a jetpack or thruster pack (the cape slot's; assets/item_lowpoly_space.cpp): on the back, over a backpack if one's worn;
+  // its flames while it burns, in first person too (look down: they're under you; render/pack_flames.h) ----
+  if (!wear.pack.empty() && (!fp || o.packFlame > 0.03f)) {
+    mat4 m = glm::translate(B, vec3(0, 6.2f, (back.empty() ? 3.4f : 6.0f + ov.po) + (!suitLook[1].empty() ? 3.4f : AR[1].empty() ? 0.f : 1.f)));   // (on the suit's own pack)
+    m = glm::scale(m, vec3(1 / CHAR_PX));
+    m = glm::scale(m, vec3(0.62f));
     const VoxelModel& im = itemModel(wear.pack);
-    if (im.ready()) {
-      mat4 m = glm::translate(B, vec3(0, 6.2f, (back.empty() ? 3.4f : 6.0f + ov.po) + (!suitLook[1].empty() ? 3.4f : AR[1].empty() ? 0.f : 1.f)));   // (on the suit's own pack)
-      m = glm::scale(m, vec3(1 / CHAR_PX));
-      m = glm::scale(m, vec3(0.62f));
-      VR.draw(im.gl, m * im.matrix(), light, tint);
-    }
+    if (!fp && im.ready()) VR.draw(im.gl, m * im.matrix(), light, tint);
+    addPackFlames(m, wear.pack, o.packFlame, o.packSeed, o.time);
   }
   // ---- a quiver (assets/quiver3d.h): slung across the back from hip to shoulder, or strapped upright to the backpack's
   // side (the lantern hangs on the other). Empty it's just the case; the fuller it is, the more arrows stand in its mouth ----

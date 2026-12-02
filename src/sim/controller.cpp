@@ -224,40 +224,13 @@ void PlayerController::update(float dt, const PlayerInput& in) {
     mo.gravity = g; mo.zeroG = g <= 0.001f;
     const SuitStats S = suitOf(p);
     mo.magBoots = S.mag; mo.suitPuffs = S.mk > 0;
-    // the pack and its tech (sim/jetpack.h): a short boost from a small tank where there's gravity, filling itself on
-    // the ground; in no gravity it flies you and never runs out (sim/flight_model.h)
-    packNow = packStats(p);
-    mo.packStats = &packNow;
-    if (packNow.worn()) if (const ItemDef* d = reg().item(packNow.item)) {
-      const json& k = d->props["pack"];
-      mo.pack = packNow.kind == "jet" ? 1 : packNow.kind == "thruster" ? 2 : 0;
-      mo.packLift = k.value("lift", 0.f); mo.packClimb = k.value("climb", 4.f);
-      if (mo.pack) mo.flight = &flightModel(packNow.flight);
-    }
-    mo.airless = !mo.zeroG && placeAir(lv, p) == PlaceAir::None;
-    mo.aboard = p.realm == REALM_SHIP || isStationRealm(p.realm);
+    packOpts(mo);   // the pack on your back and its tech (sim/jetpack.h, sim/flight_model.h)
   }
   ropeTick(lv, p, (float)dt);   // (jumped into a free rope: holding it; held to where it hangs: sim/rope_swing.h)
   const bool wasRope = (bool)p.ropeHold;
-  // floating in no gravity (sim/space_move.cpp): sneak tapped twice (the crawl's gesture: there's nothing to crawl on) or
-  // the Dampers key switches the pack's dampening
-  PlayerInput mi = in;
-  if (mo.zeroG && !p.flying && p.mode != "spectator" && !p.ropeHold && !p.magStuck) {
-    if (in.crawl || in.dampers) {
-      if (mo.flight) {
-        p.dampOff = !p.dampOff;
-        toastMsg(p.dampOff ? "Dampening off: drifting \xE2\x80\x94 you keep your way until you push against it" : "Dampening on: the pack stops you when you let go");
-        sfxUi(lv, p, p.dampOff ? "click_off" : "click");
-      } else toastMsg("No pack on your back to fly with: a jetpack or thruster pack goes in the cape slot");
-    }
-    mi.crawl = false;
-    if (mo.flight && !adriftTip) { adriftTip = true; toastMsg("Floating \xE2\x80\x94 move to fly where you look, jump up, sneak down, sprint to boost \xC2\xB7 tap sneak twice for drift"); }
-  }
+  const PlayerInput mi = floatInput(mo, in);   // (floating: sneak tapped twice or the Dampers key switch the pack's dampening)
   MoveInfo mv = shipLiftRide(lv, p, mi, (float)dt) ? MoveInfo{} : p.move(w, mi, dt, mo);   // (riding the ship's lift: sim/ship_lift.h)
-  jetpackRefill(p, mo, dt);
-  if (p.packDry) sfxAt(lv, "click_off", p.pos + vec3(0, 1, 0), 8);   // (too little in the tank to light it)
-  if (p.leapStarted) { sfxAt(lv, "jet_burn", p.pos + vec3(0, 1, 0), 18); lv.fx->sound("ship_thruster_puff", p.pos + vec3(0, 1, 0), 18, 0.7f, 0.8f); }
-  if (p.packFiring) packFx(dt);
+  packAfterMove(mo, (float)dt);   // (the pack's tank filling, its sounds and burn: sim/jetpack.h)
   if (p.ropeHold && !ropeTip) { ropeTip = true; toastMsg("On the rope \xE2\x80\x94 move to swing, hold jump to climb, sneak to slide down, use to let go"); }
   if (p.ropeHold && !wasRope) sfxAt(lv, "rope_place", p.pos + vec3(0, ROPE_HANDS, 0), 12);
   if (mi.crawl) toastMsg(p.crawlWant ? "Crawling" : "Standing up");
@@ -288,6 +261,47 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   }
 }
 
+// the pack and its tech (sim/jetpack.h): a short boost from a small tank where there's gravity, filling itself on the
+// ground; in no gravity it flies you and never runs out (sim/flight_model.h); an airless world kicks harder, aboard it
+// fills faster
+void PlayerController::packOpts(MoveOpts& mo) {
+  packNow = packStats(p);
+  mo.packStats = &packNow;
+  if (packNow.worn()) if (const ItemDef* d = reg().item(packNow.item)) {
+    const json& k = d->props["pack"];
+    mo.pack = packNow.kind == "jet" ? 1 : packNow.kind == "thruster" ? 2 : 0;
+    mo.packLift = k.value("lift", 0.f); mo.packClimb = k.value("climb", 4.f);
+    if (mo.pack) mo.flight = &flightModel(packNow.flight);
+  }
+  mo.airless = !mo.zeroG && placeAir(lv, p) == PlaceAir::None;
+  mo.aboard = p.realm == REALM_SHIP || isStationRealm(p.realm);
+}
+
+// floating in no gravity (sim/space_move.cpp): sneak tapped twice (the crawl's gesture: there's nothing to crawl on) or the
+// Dampers key switches the pack's dampening; the input the move gets (no crawl out there)
+PlayerInput PlayerController::floatInput(const MoveOpts& mo, const PlayerInput& in) {
+  PlayerInput mi = in;
+  if (!mo.zeroG || p.flying || p.mode == "spectator" || p.ropeHold || p.magStuck) return mi;
+  if (in.crawl || in.dampers) {
+    if (mo.flight) {
+      p.dampOff = !p.dampOff;
+      toastMsg(p.dampOff ? "Dampening off: drifting \xE2\x80\x94 you keep your way until you push against it" : "Dampening on: the pack stops you when you let go");
+      sfxUi(lv, p, p.dampOff ? "click_off" : "click");
+    } else toastMsg("No pack on your back to fly with: a jetpack or thruster pack goes in the cape slot");
+  }
+  mi.crawl = false;
+  if (mo.flight && !adriftTip) { adriftTip = true; toastMsg("Floating \xE2\x80\x94 move to fly where you look, jump up, sneak down, sprint to boost \xC2\xB7 tap sneak twice for drift"); }
+  return mi;
+}
+
+// after the move: the tank's refill, a dry click, the Leap Jets' roar, the burn seen and heard
+void PlayerController::packAfterMove(const MoveOpts& mo, float dt) {
+  jetpackRefill(p, mo, dt);
+  if (p.packDry) sfxAt(lv, "click_off", p.pos + vec3(0, 1, 0), 8);   // (too little in the tank to light it)
+  if (p.leapStarted) { sfxAt(lv, "jet_burn", p.pos + vec3(0, 1, 0), 18); lv.fx->sound("ship_thruster_puff", p.pos + vec3(0, 1, 0), 18, 0.7f, 0.8f); }
+  if (p.packFiring) packFx(dt);
+}
+
 // the pack's burn, seen and heard. At home: a jet's flame and smoke, a thruster's puffs of cold gas. Floating
 // (sim/space_move.cpp): its jets blow out of the pack against the way you push, and as the dampers correct, little puffs
 // from the nozzles at your shoulders blow against the correction (stopping you, ahead of you where you see them)
@@ -298,6 +312,21 @@ void PlayerController::packFx(float dt) {
   if (!p.adrift) {   // (the flames themselves: render/pack_flames.cpp, from the pack's nozzles; here its roar and a wisp of exhaust)
     packHissT -= dt;
     if ((packFxT -= dt) <= 0) { packFxT = 0.12f; if (jet) lv.fx->particles("smoke", p.pos + back - vec3(0, 0.55f, 0), 1); }
+    // the jet wash: low over the ground the flames blow the dust out from under you, a lick of fire where they strike
+    // (what you see of the burn from your own eyes, looking down past the suit)
+    if (p.packFlame > 0.3f && (packWashT -= dt) <= 0) {
+      packWashT = 0.07f;
+      const float h = packHeightOver(world(), p.pos, 6.f);
+      if (h <= 6.f) {
+        const float k = 1 - h / 6.f;
+        const vec3 g(p.pos.x + back.x * 0.5f, p.pos.y - h + 0.45f, p.pos.z + back.z * 0.5f);   // (in the air over the land, lit as it is)
+        for (int i = 0; i < 3; i++) {
+          packWashA += 2.1f;
+          lv.fx->particles("gas_puff", g, 1, {{"dx", std::cos(packWashA)}, {"dy", 0.12f}, {"dz", std::sin(packWashA)}, {"speed", 3.f + 5.f * k}, {"size", 0.14f + 0.14f * k}, {"alpha", 0.85f}});
+        }
+        if (jet && h < 2.5f) lv.fx->particles("flame", g, 1, {{"size", 0.1f + 0.1f * k}, {"life", 0.22f}, {"spread", 0.25f}, {"vel", json::array({0, 0.6f, 0})}, {"grav", 0}});
+      }
+    }
     if (packHissT <= 0) { packHissT = 0.13f; lv.fx->sound(jet ? "jet_burn" : "thruster_puff", p.pos + back, 16, 0.3f + 0.25f * std::min(1.5f, p.packFlame), 0.85f + 0.15f * std::min(1.5f, p.packFlame)); }
     return;
   }

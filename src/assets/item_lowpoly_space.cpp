@@ -123,6 +123,12 @@ void scrap(Kit& K) {
   K.box(vec3(-0.3f, -0.2f, 0.02f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.05f, 0.08f, 0.025f), 0.01f, rust);
 }
 
+// the packs' nozzles (packNozzles): the jetpack's two under its tanks, blowing down; the thruster pack's four at its
+// corners, turned out
+constexpr float JET_X = 0.15f, JET_Z = 0.1f, JET_TOP = -0.26f, JET_MOUTH = -0.42f, JET_R = 0.09f;
+constexpr float THR_X = 0.3f, THR_Y = 0.32f, THR_Z = 0.05f, THR_LEN = 0.14f, THR_R = 0.065f;
+vec3 thrusterOut(float x, float y) { return glm::normalize(vec3(x, y, 0.25f)); }
+
 // the jetpack: two tanks side by side on a back plate, their nozzles below, a lit gauge between them (its front, +z,
 // faces away from the back it's worn on)
 void jetpack(Kit& K) {
@@ -130,11 +136,11 @@ void jetpack(Kit& K) {
   const int tank = K.paint(flatP(voxRGBA(182, 186, 192))), tankL = K.paint(flatP(voxRGBA(206, 210, 216))), plate = K.paint(flatP(voxRGBA(96, 100, 110)));
   const int nozzle = K.paint(flatP(voxRGBA(58, 60, 66))), band = K.paint(flatP(voxRGBA(222, 118, 40))), gauge = K.paint(glowP(voxRGBA(120, 255, 150)));
   K.box(vec3(0, 0, -0.04f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.3f, 0.36f, 0.04f), 0.02f, plate);
-  for (float x : {-0.15f, 0.15f}) {
-    K.shaft(vec3(x, -0.26f, 0.1f), vec3(x, 0.28f, 0.1f), 0.12f, 0.12f, tank, 10);
-    K.ball(vec3(x, 0.28f, 0.1f), vec3(0.12f, 0.06f, 0.12f), tankL, 3, 10);
-    K.shaft(vec3(x, 0.14f, 0.1f), vec3(x, 0.18f, 0.1f), 0.125f, 0.125f, band, 10);
-    K.shaft(vec3(x, -0.26f, 0.1f), vec3(x, -0.42f, 0.1f), 0.06f, 0.09f, nozzle, 8);   // the nozzle, flaring
+  for (float x : {-JET_X, JET_X}) {
+    K.shaft(vec3(x, JET_TOP, JET_Z), vec3(x, 0.28f, JET_Z), 0.12f, 0.12f, tank, 10);
+    K.ball(vec3(x, 0.28f, JET_Z), vec3(0.12f, 0.06f, 0.12f), tankL, 3, 10);
+    K.shaft(vec3(x, 0.14f, JET_Z), vec3(x, 0.18f, JET_Z), 0.125f, 0.125f, band, 10);
+    K.shaft(vec3(x, JET_TOP, JET_Z), vec3(x, JET_MOUTH, JET_Z), 0.06f, JET_R, nozzle, 8);   // the nozzle, flaring
   }
   K.box(vec3(0, 0.02f, 0.2f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.04f, 0.06f, 0.02f), 0.008f, gauge);
 }
@@ -144,9 +150,9 @@ void thrusters(Kit& K) {
   const int nozzle = K.paint(flatP(voxRGBA(50, 52, 58))), lit = K.paint(glowP(voxRGBA(110, 220, 255)));
   K.box(vec3(0, 0, 0), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.32f, 0.38f, 0.05f), 0.03f, plate, edge);
   K.shaft(vec3(-0.22f, 0, 0.12f), vec3(0.22f, 0, 0.12f), 0.08f, 0.08f, drum, 10);
-  for (float x : {-0.3f, 0.3f}) for (float y : {-0.32f, 0.32f}) {
-    const vec3 at(x, y, 0.05f), out = glm::normalize(vec3(x, y, 0.25f));
-    K.shaft(at, at + out * 0.14f, 0.045f, 0.065f, nozzle, 6);
+  for (float x : {-THR_X, THR_X}) for (float y : {-THR_Y, THR_Y}) {
+    const vec3 at(x, y, THR_Z), out = thrusterOut(x, y);
+    K.shaft(at, at + out * THR_LEN, 0.045f, THR_R, nozzle, 6);
     K.ball(at + out * 0.02f, vec3(0.04f), lit, 2, 6);
   }
 }
@@ -164,6 +170,20 @@ void canister(Kit& K) {
 bool buildPlanetGadget(const std::string& k, const TileSet& ts, lpi::Kit& K);   // assets/item_lowpoly_planet.cpp
 
 bool spaceItemKey(const std::string& key) { return !spaceKind(key).empty(); }
+
+const std::vector<PackNozzle>& packNozzles(const std::string& key) {
+  static const std::vector<PackNozzle> none, jet = [] {
+    std::vector<PackNozzle> v;
+    for (float x : {-JET_X, JET_X}) v.push_back({vec3(x, JET_MOUTH, JET_Z), glm::normalize(vec3(0.06f * x / JET_X, -1, 0.3f)), JET_R});   // (down, a little back off the legs and apart)
+    return v;
+  }(), thr = [] {
+    std::vector<PackNozzle> v;
+    for (float x : {-THR_X, THR_X}) for (float y : {-THR_Y, THR_Y}) { const vec3 o = thrusterOut(x, y); v.push_back({vec3(x, y, THR_Z) + o * THR_LEN, o, THR_R}); }
+    return v;
+  }();
+  const std::string k = spaceKind(key);
+  return k == "jetpack" ? jet : k == "thrusters" ? thr : none;
+}
 
 bool buildSpaceItem(const std::string& key, const TileSet& ts, VoxelModel& out) {
   const std::string k = spaceKind(key);

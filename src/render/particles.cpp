@@ -203,7 +203,7 @@ void ParticleSystem::spawn(const std::string& kind, vec3 pos, int count, const j
     const vec3 dir(num("dx", 0), num("dy", 0), num("dz", 0));
     const float sp = num("speed", 2), sz = num("size", 0.05f);
     for (int i = 0; i < count; i++) {
-      Particle q; q.tile = t; q.light = lightAt(pos); q.soft = true; q.alpha = 0.5f;
+      Particle q; q.tile = t; q.light = lightAt(pos); q.soft = true; q.alpha = num("alpha", 0.5f);   // (alpha: the jet wash's thicker dust)
       q.tint[0] = 232; q.tint[1] = 240; q.tint[2] = 250;
       q.p = pos + vec3(rs(), rs(), rs()) * 0.03f;
       q.v = dir * (sp * (0.75f + rnd() * 0.5f)) + vec3(rs(), rs(), rs()) * (0.22f * sp);

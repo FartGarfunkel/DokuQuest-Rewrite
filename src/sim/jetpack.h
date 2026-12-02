@@ -65,6 +65,9 @@ bool jetpackStep(Player& p, const World& w, const PlayerInput& in, const MoveOpt
 // there), in the air with the Updraft Recycler; never while it burns
 void jetpackRefill(Player& p, const MoveOpts& o, float dt);
 
+// how far the feet are over solid ground, looking no further than `most` down (more than `most`: none that close)
+float packHeightOver(const World& w, vec3 pos, float most);
+
 // what the pack tech adds to the gear attributes (sim/tech.h techAttr): stamina_regen, stamina (fractions)
 float packTechAttr(const Player& p, const std::string& attr, bool pct);
 // the tablet's Stats lines for the pack (group "pack"): its tank, burn, launch and refill, each with where it comes from

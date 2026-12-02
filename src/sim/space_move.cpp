@@ -50,7 +50,9 @@ MoveInfo Player::spaceStep(const World& wd, const PlayerInput& inp, float dt, co
     const FlightOut fo = flightStep(*o.flight, fi, vel, dt);
     packPush = fo.push; packFix = fo.fix; packBoost = fo.boosting; sprinting = fo.boosting;
     packFiring = fo.thrust || fo.correct;
-    packFlame = std::min(1.5f, glm::length(fo.push) / std::max(1e-4f, o.flight->accel * dt) * (fo.boosting ? 1.4f : 1.f));
+    // its flames (render/pack_flames.h): while you push, as hard as you push, fuller while it gathers speed and boosting
+    const float gather = glm::length(fo.push) / std::max(1e-4f, o.flight->accel * dt);
+    packFlame = fo.thrust ? std::min(1.5f, std::max(0.6f * std::min(1.f, glm::length(want)), gather) * (fo.boosting ? 1.4f : 1.f)) : 0.f;
   } else if (o.suitPuffs && pushing) {   // the suit's puffs of air: a slow drift
     if (speed < 1.2f) { vel += want * 1.f * dt; cap(std::max(1.2f, speed)); }
   }

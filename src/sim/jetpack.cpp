@@ -6,6 +6,7 @@
 #include "sim/crafting.h"
 #include "core/registry.h"
 #include "world/world.h"
+#include "world/land.h"
 #include "common/fs.h"
 #include <algorithm>
 #include <mutex>
@@ -36,19 +37,20 @@ const json* packTechOf(const std::string& id) {
   const ItemDef* d = id.empty() ? nullptr : reg().item(id);
   return d && d->props.contains("packTech") && d->props["packTech"].is_object() ? &d->props["packTech"] : nullptr;
 }
-// how far the feet are over solid ground, looking no further than `most` down (more: none that close)
 float heightOver(const World& w, vec3 pos, float most) {
   const Registry& R = reg();
   const int x = ifloor(pos.x), z = ifloor(pos.z), y0 = ifloor(pos.y - 0.02f);
   for (int i = 0; i <= (int)std::ceil(most); i++) {
     const int y = y0 - i;
-    if (R.tSolid[w.getBlockPhys(x, y, z)]) return std::max(0.f, pos.y - (float)(y + 1));
+    const BlockId b = w.getBlockPhys(x, y, z);
+    if (R.tSolid[b] || (w.smooth && b == AIR && landInside(w.getDens(x, y, z)))) return std::max(0.f, pos.y - (float)(y + 1));   // (a Smooth world's land too)
   }
   return most + 1;
 }
 }  // namespace
 
 bool packTechItem(const std::string& id) { return packTechOf(id) != nullptr; }
+float packHeightOver(const World& w, vec3 pos, float most) { return heightOver(w, pos, most); }
 
 PackStats packStats(const Player& p) {
   PackStats S;
