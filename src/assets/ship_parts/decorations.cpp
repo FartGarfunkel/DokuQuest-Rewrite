@@ -93,17 +93,35 @@ void decoGreebles(Builder& b, PartCtx& c) {
   // a dark plate under it all, then pieces along it, each its own kind
   platedBox(b, F.at(0, 0, 0.01f), F.w, F.n, F.a, vec3(0.42f, 0.05f, hl), 0.02f, M_DARK, {M_PLATE, M_PLATE_B}, FV);
   float t = -hl + 0.06f;
-  int kind = (int)(rnd() * 5.f);
+  int kind = (int)(rnd() * 7.f);
   while (t < hl - 0.3f) {
     const float L = std::min(0.35f + rnd() * 0.3f, hl - t - 0.05f);
     const float mid = t + L * 0.5f, side = rnd() < 0.5f ? -0.12f : 0.12f;
-    switch (kind % 5) {
-      case 0:   // a hatch
+    switch (kind % 7) {
+      case 0:   // a hatch, its grab handle, bolts at its corners
         b.plate1(F.at(t, -0.36f, 0.06f), F.a, F.w, F.n, L, 0.72f, M_PLATE_E, 0.06f);
+        if (b.detail) {
+          bar(b, F.at(mid - L * 0.25f, 0.22f, 0.16f), F.at(mid + L * 0.25f, 0.22f, 0.16f), 0.018f, M_RIM_LIGHT, F.n);
+          for (float s : {-1.f, 1.f}) b.cbox(F.at(mid + s * L * 0.25f, 0.22f, 0.13f), F.a, F.w, F.n, vec3(0.02f, 0.02f, 0.04f), 0.005f, M_RIM_LIGHT, M_RIM_LIGHT, false);
+        }
         break;
-      case 1:   // a small tank lying across, banded
+      case 1:   // a small tank lying across on saddles, banded
         b.drum(F.at(mid, -0.3f, 0.2f), F.w, F.n, b.detail ? 8 : 5, {{0.f, 0.06f, M_DARK}, {0.05f, 0.14f, M_MID}, {0.55f, 0.14f, M_MID}, {0.6f, 0.06f, M_DARK}}, M_DARK, M_DARK, PI / 8);
-        if (b.detail) collar(b, F.at(mid, -0.3f, 0.2f), F.w, F.n, 8, 0.27f, 0.33f, 0.14f, 0.02f, M_RIM_DARK);
+        if (b.detail) {
+          collar(b, F.at(mid, -0.3f, 0.2f), F.w, F.n, 8, 0.27f, 0.33f, 0.14f, 0.02f, M_HAZARD);
+          for (float s : {0.1f, 0.5f}) b.cbox(F.at(mid, -0.3f + s, 0.1f), F.a, F.w, F.n, vec3(0.13f, 0.03f, 0.05f), 0.01f, M_BRONZE, M_BRONZE, true);
+        }
+        break;
+      case 5:   // a small sensor dome on a ring, lit at its foot
+        b.drum(F.at(mid, side, 0.04f), F.n, F.a, b.detail ? 8 : 5, {{0.f, 0.2f, M_MID_B}, {0.06f, 0.2f, M_RIM_MID}, {0.06f, 0.16f, M_MID}, {0.16f, 0.15f, M_MID}, {0.24f, 0.1f, M_MID}, {0.28f, 0.03f, M_MID}}, -1, M_MID, PI / 8);
+        if (b.detail) collar(b, F.at(mid, side, 0.04f), F.n, F.a, 8, 0.07f, 0.1f, 0.16f, 0.01f, M_GLOW_AZURE, M_DARK);
+        break;
+      case 6:   // a pair of capacitors standing up, capped, a bus across them
+        for (float s : {-1.f, 1.f}) {
+          b.drum(F.at(mid + s * L * 0.22f, -0.15f, 0.04f), F.n, F.a, b.detail ? 6 : 4, {{0.f, 0.1f, M_DRUM}, {0.34f, 0.1f, M_DRUM}, {0.34f, 0.07f, M_RIM_MID}, {0.4f, 0.07f, M_RIM_MID}}, -1, M_DARK, 0.f);
+          if (b.detail) collar(b, F.at(mid + s * L * 0.22f, -0.15f, 0.04f), F.n, F.a, 6, 0.1f, 0.14f, 0.1f, 0.01f, M_GLOW_GREEN, M_DARK);
+        }
+        if (b.detail) bar(b, F.at(mid - L * 0.22f, -0.15f, 0.46f), F.at(mid + L * 0.22f, -0.15f, 0.46f), 0.02f, M_BRONZE, F.n);
         break;
       case 2:   // a box with a lit screen on its side
         platedBox(b, F.at(mid, side, 0.2f), F.w, F.n, F.a, vec3(0.2f, 0.16f, L * 0.45f), 0.04f, M_MID_B, {M_PLATE_D}, FV);

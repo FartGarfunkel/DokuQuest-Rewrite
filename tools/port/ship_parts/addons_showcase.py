@@ -33,7 +33,7 @@ SHOWCASES = {
             roof('hopper_trough', -2.6, 2.0, variant=1),
             roof('shield_pylon', 2.6, 1.3),
             roof('generator_cells', 2.6, 4.3),
-            flank('cargo_pod_box', 6.6, 0.5),
+            flank('cargo_pod_box', 6.6, 0.5), m('cargo_pod_tank', 1, 'port', [7.6, 0.5], variant=1),
             flank('light_strip', 2.2, -0.25),
             flank('deco_pipes', 4.6, 3.25, len=2.3),
             m('deco_antennae', 2, 'top', [-2.4, 3.2, 6.22]),

@@ -1421,6 +1421,18 @@
      }
     },
     {
+     "module": "cargo_pod_tank",
+     "on": 1,
+     "face": "port",
+     "variant": 1,
+     "params": {
+      "at": [
+       7.6,
+       0.5
+      ]
+     }
+    },
+    {
      "module": "light_strip",
      "on": 1,
      "face": "starboard",
