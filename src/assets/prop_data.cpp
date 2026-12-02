@@ -29,9 +29,8 @@ const Table& table() {
       p.paints = d.value("paints", json::object()); p.ops = d.value("ops", json::array());
       if (d.contains("open") && d["open"].is_object()) {
         const json& o = d["open"];
-        if (o.contains("lid") && o["lid"].is_array() && o["lid"].size() >= 3) {   // a lid above the seam, hinged along its back top edge, thrown back
-          p.opens = true; p.opening.parts = 1; p.opening.splitY = o["lid"][0].get<float>();
-          p.opening.hinge[0] = {vec3(0, o["lid"][1].get<float>(), o["lid"][2].get<float>()), vec3(1, 0, 0), -1.95f};
+        if (o.contains("lid") && o["lid"].is_array() && o["lid"].size() >= 3) {   // a lid above the seam [seam, top, back], hinged along the seam's back edge
+          p.opens = true; p.opening = lidOpening(o["lid"][0].get<float>(), o["lid"][2].get<float>());
         } else if (o.contains("doors") && o["doors"].is_array() && o["doors"].size() >= 3) {   // two doors on the front, hinged at its sides
           p.opens = true; p.opening.parts = 2; p.opening.doors = true; p.opening.splitY = o["doors"][0].get<float>();
           const float hx = o["doors"][1].get<float>(), hz = o["doors"][2].get<float>();

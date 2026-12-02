@@ -101,7 +101,7 @@ void habCore(Builder& b, PartCtx& c) {
     b.tri(P(d.a1, 0.f), P(d.a1 - d.cutFoot, 0.f), P(d.a1, d.cutFoot), R.bulkhead, in);
   }
   // its floor out to the wall (the room's deck carried to the threshold), its ceiling, and its two ends against the room
-  platePatch(b, vec3(B.x * s, 0.002f, zb0), vec3(xw * s, 0.002f, zb0), vec3(xw * s, 0.002f, zb1), vec3(B.x * s, 0.002f, zb1), R.deck, AY);
+  platePatch(b, vec3((B.x - 0.06f) * s, 0.002f, zb0), vec3(xw * s, 0.002f, zb0), vec3(xw * s, 0.002f, zb1), vec3((B.x - 0.06f) * s, 0.002f, zb1), R.deck, AY);   // (over the room's deck's edge a little: no crack where they meet)
   platePatch(b, vec3(xc * s, yB, zb0), vec3(xw * s, yB, zb0), vec3(xw * s, yB, zb1), vec3(xc * s, yB, zb1), R.ceiling, -AY);
   for (float e : {-1.f, 1.f}) {
     const float z = e < 0 ? zb0 : zb1;
