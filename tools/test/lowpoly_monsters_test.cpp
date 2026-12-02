@@ -525,7 +525,9 @@ static void checkPictures(const TileSet& ts, const char* what) {
 static void checkLook() {
   printf("which look is low-poly\n");
   bool voxel = true;
-  for (auto& [key, def] : reg().models.items()) { const RigModel* M = rigModel(key); if (M && lowPolyCreatureFor(*M, 0)) voxel = false; }
+  // (but the fragment guardians: sculpted in both looks, never a voxel body: tools/test/guardian_models_test.cpp)
+  auto guardian = [](const std::string& k) { return reg().mobs.is_object() && reg().mobs.contains(k) && reg().mobs[k].is_object() && reg().mobs[k].contains("trailGuardian"); };
+  for (auto& [key, def] : reg().models.items()) { const RigModel* M = rigModel(key); if (M && !guardian(key) && lowPolyCreatureFor(*M, 0)) voxel = false; }
   for (const std::string& key : SPECIES) voxel = voxel && drawn(key) && lowPolyCreatureFor(*drawn(key), 1);
   CHECK(voxel, "the voxel look keeps every creature's voxel model; the low-poly look shapes these");
   bool left = true;   // a model of one of these names on another rig (an imported one) is left as it is

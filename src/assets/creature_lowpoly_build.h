@@ -32,6 +32,10 @@ struct Loft {
   // 1 cut where its pictures are clear (a cobweb); 2 a membrane: only its edge and its veins (texels well off the
   // picture's own tone) kept, clear between (an insect's wing)
   int sheer = 0;
+  // the part's pictures laid on its faces again and again, one whole picture every `tile` model pixels (0: each face's
+  // picture stretched once over it): a great creature in its material at the pack's own density (a picture a block), not
+  // one picture blown up over a face as big as a house. The part's first loft decides (its picture is kept whole then).
+  float tile = 0;
 };
 // a ring of a tube: its centre, the way its width lies (w, any length), half its width and half its thickness, the colour
 // of the segment from it to the next
@@ -93,8 +97,9 @@ inline u32 glowCol(u32 c) { return (c & 0xFFFFFFu) | (u32)VOXEL_GLOW << 24; }   
 // head this much bigger and its legs this much shorter (0: a baby is the grown model, smaller: LowPolyCreature::baby)
 // rig: only models of this rig (null: any; an imported body of another rig keeps its voxels)
 // baby: a baby's proportions of its own (per part, as LowPolyCreature::baby; for a rig babyHead / babyLegs do not fit: a dragon)
+// always: drawn low-poly in the voxel look too (a body that was only ever sculpted: the fragment guardians)
 struct Species { const char* name; size_t budget; void (*shape)(Build&); bool prefix = false; float babyHead = 0, babyLegs = 0; const char* rig = nullptr;
-                 void (*baby)(const RigModel&, std::vector<mat4>&) = nullptr; };
+                 void (*baby)(const RigModel&, std::vector<mat4>&) = nullptr; bool always = false; };
 // a baby's proportions over the grown rig: the head `head` times bigger, the root legs it stands on `legs` as long, the body
 // lowered onto them (assets/creature_lowpoly.cpp; a species' own baby can start from it)
 void babyTransforms(const RigModel& M, float head, float legs, std::vector<mat4>& out);
@@ -102,6 +107,7 @@ void farmSpecies(std::vector<Species>& out);   // assets/creature_lowpoly_farm.c
 void quadSpecies(std::vector<Species>& out);   // assets/creature_lowpoly_quads.cpp: every other four-legged animal
 void dragonSpecies(std::vector<Species>& out); // assets/creature_lowpoly_dragons.cpp: the dragons and drakes of every element
 void smallSpecies(std::vector<Species>& out);  // assets/creature_lowpoly_small*.cpp, _sea.cpp, _crawl.cpp: birds, fish, squid, snakes, insects, bats, turtle, frog, spiders, aerwhale
+void guardianSpecies(std::vector<Species>& out); // assets/creature_lowpoly_guardians*.cpp: the fragment guardians, the Rift-Crowned
 void monsterSpecies(std::vector<Species>& out); // assets/creature_lowpoly_monsters.cpp, _spirits.cpp, _fuse.cpp, _wither.cpp, _bipeds.cpp: slimes, the ghast, shulker, end crystal, wisps, zephyr, wraiths, fuselings, the wither, golems and the other two-legged ones
 
 } // namespace dq::lpc

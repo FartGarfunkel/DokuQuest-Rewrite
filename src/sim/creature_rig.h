@@ -80,5 +80,9 @@ int rigLimbPart(const RigModel& M, int part);
 struct RigAnimOut { std::vector<vec3>& rot; std::vector<u8>& has; float& lift; float& pitch; float& roll; std::vector<vec3>* pos = nullptr; };   // pos: each part moved off its pivot (blocks)
 using RigAnimFn = void (*)(Creature& m, const RigModel& M, RigAnimOut& out);
 void registerRigAnim(const std::string& rig, RigAnimFn f);
+// A pose laid over a rig's own walk (models.json "post": its name): called after the rig's animation and its usual posts,
+// the same out-parameters (turns already set by the walk are there to add to). The fragment guardians' jaws, petals,
+// plates and lures (sim/guardian_pose.cpp).
+void registerRigPost(const std::string& post, RigAnimFn f);
 
 } // namespace dq
