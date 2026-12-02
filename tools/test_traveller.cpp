@@ -172,6 +172,14 @@ static void fileTests() {
   Player g1; g1.name = NAME; g1.inv[5] = ItemStack("stick", 3);
   travellerBodyTo(g1, r["body"], TravelMask::Gear);
   check(itemsIn(g1.inv, "diamond") == 0 && itemsIn(g1.inv, "stick") == 3 && itemsIn(g1.armor, "iron_helmet") == 1 && g1.xp == 120, "mask 'gear': worn gear and levels come, the bags stay home");
+  check(g1.inv[2].tag.is_object() && g1.inv[2].tag.contains("mt"), "mask 'gear': the multitool comes too, though it's in the bags (to its own slot)");
+  { Player g2; g2.name = NAME; g2.inv[2] = ItemStack("stick", 5); g2.inv[7] = ItemStack("iron_pickaxe", 1); g2.inv[7].tag = json{{"mt", {{"s", 1}}}};   // (its slot taken; a tool of the host's copy)
+    travellerBodyTo(g2, r["body"], TravelMask::Gear);
+    int tools = 0; for (auto& st : g2.inv) if (st.tag.is_object() && st.tag.contains("mt")) tools++;
+    check(itemsIn(g2.inv, "stick") == 5 && tools == 1 && itemsIn(g2.inv, "iron_pickaxe") == 1, "mask 'gear': its slot taken, the multitool goes to a free one; the other copy's own tool goes out (one tool, not two)"); }
+  { json rec = p.save(); travellerBlank(rec, TravelMask::Gear); Player b; b.load(rec); int tools = 0; for (auto& st : b.inv) if (st.tag.is_object() && st.tag.contains("mt")) tools++;
+    check(tools == 0 && itemsIn(b.inv, "diamond") == 10, "mask 'gear': the host's record keeps the bags but not the multitool (it went home)"); }
+  check(travelMaskOf(json{{"travellers", false}}) == TravelMask::Off && travelMaskOf(json{{"travellers", true}}) == TravelMask::All, "the world's switch: off, or on = everything");
   Player l1; l1.name = NAME;
   travellerBodyTo(l1, r["body"], TravelMask::Looks);
   check(bodyCount(l1, "diamond") == 0 && l1.xp == 0, "mask 'looks': nothing but the look");
@@ -228,6 +236,17 @@ static void homeTests(ThreadPool* pool) {
   check(lj && !(*lj)["data"].contains("shipAway") && (*lj)["data"]["ship"].value("orbit", std::string("home")) == "home" && (*lj)["data"]["ship"].contains("sites") == (*lj)["data"]["ship"].contains("sites"),
         "the ship home in its record, at its own place");
   check(travellerCheckIn(NAME) && homeCount(home, "diamond") == home1, "closing again does nothing");
+  // a 'gear' trip: the multitool goes (the bags stay); the host put it in another slot; home has it once, the bags as they were
+  {
+    json tg = travellerFromHome(home, NAME);
+    const int pick0 = travellerCount(tg, "iron_pickaxe"), coal0 = homeCount(home, "coal");
+    check(travellerCheckOut(tg, home, TravelMask::Gear, "a friend's world"), "a 'gear' trip opens");
+    Player p; p.name = NAME; travellerBodyTo(p, tg["body"], TravelMask::All);
+    ItemStack tool = p.inv[2]; p.inv[2].clear(); p.inv[20] = tool; p.inv[21] = ItemStack("coal", 9);   // (moved; coal found there stays there)
+    tg["body"] = travellerBodyOf(p); travellerWrite(NAME, tg);
+    travellerCheckIn(NAME);
+    check(homeCount(home, "iron_pickaxe") == pick0 && homeCount(home, "coal") == coal0, "home after a 'gear' trip: the multitool once (" + std::to_string(homeCount(home, "iron_pickaxe")) + "), the bags as they were");
+  }
   // a world opened with a trip open (the crash that never said goodbye): the trip closed first
   {
     json t3 = travellerFromHome(home, NAME);
