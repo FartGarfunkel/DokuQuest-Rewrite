@@ -97,6 +97,23 @@ public:
       }
     }
     if (!aboard) { streak = speed = len = tunnel = flash = shake = 0; fov = 0; }
+    // down from orbit (the teleporter's beam) or back up: a glow of the beam and the air you come down into, fading over a
+    // second (the sky's own fade from space to the land's air runs on under it: render/sky.cpp)
+    {
+      const int realm = s.player->realm;
+      const bool up = realm == REALM_SHIP || isStationRealm(realm);
+      if (lastRealm != -999 && realm != lastRealm) {
+        const bool wasUp = lastRealm == REALM_SHIP || isStationRealm(lastRealm);
+        if (wasUp != up) { entryT = 0; entryCol = up ? vec3(0.75f, 0.88f, 1.f) : glm::mix(vec3(0.85f, 0.93f, 1.f), skyOf(s.frame).horizon, 0.45f); }
+      }
+      lastRealm = realm;
+      if (entryT >= 0) {
+        entryT += dt;
+        const float k = std::pow(sat(1.f - entryT / 1.1f), 1.6f);
+        if (k > flash) { flash = k * 0.85f; flashCol = entryCol; }
+        if (entryT > 1.1f) entryT = -1;
+      }
+    }
     // reduce motion: no shake, no widening, softer light
     const bool calm = !s.app.settings.screenShake;
     if (calm) { shake = 0; fov = 0; flash *= 0.5f; }
@@ -151,6 +168,7 @@ private:
   TripPhase was;
   double clock = 0, streakT = 0, tunnelT = 0;
   float arriveT = -1; bool arriveJump = false, arriveCrawl = false;
+  int lastRealm = -999; float entryT = -1; vec3 entryCol{1};
   float streak = 0, speed = 0, len = 0, tunnel = 0, flash = 0, shake = 0, fov = 0;
   vec3 colA{0.3f, 0.7f, 1.f}, colB{0.6f, 0.3f, 1.f}, core{1.f}, streakCol{0.85f, 0.92f, 1.f}, flashCol{0.92f, 0.96f, 1.f};
   std::string colourKey;

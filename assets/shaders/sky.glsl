@@ -51,7 +51,7 @@ uniform int uGlobeGas;
 uniform vec4 uGlobeRing;
 uniform vec3 uGlobeRingA, uGlobeRingB;
 // a land with air: its cloud deck (how much, its colours lit), the sun's halo in it
-uniform float uDeck, uHalo;
+uniform float uDeck, uDeckAlpha, uHalo;
 uniform vec3 uDeckLit, uDeckShade;
 in vec2 vNdc;
 out vec4 fragColor;
@@ -139,7 +139,7 @@ vec4 cloudDeck(vec3 d) {
   cover *= smoothstep(0.0, 0.18, d.y);
   float toSun = max(dot(d, uSunDir), 0.0);
   vec3 col = mix(uDeckShade, uDeckLit, 0.55 + 0.45 * (1.0 - cover) + pow(toSun, 6.0) * 0.5);
-  return vec4(col, cover * 0.92);
+  return vec4(col, cover * uDeckAlpha);
 }
 
 // a land's own air: the lower sky rising to the upper, a pale band at the horizon, the glow round the sun and under it at dusk

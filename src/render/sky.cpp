@@ -237,6 +237,8 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       e.deck = A ? A->clouds : 0.3f;
       e.deckLit = glm::mix(glm::mix(s.horizon, vec3(1), 0.35f) * (0.25f + 0.75f * dayF), s.solar, 0.25f * (1.f - std::fabs(sh) * 3.f > 0 ? 1.f - std::fabs(sh) * 3.f : 0.f));
       e.deckShade = glm::mix(s.fog, s.upper, 0.35f) * (0.45f + 0.35f * dayF);
+      e.deckAlpha = 0.92f * (0.4f + 0.6f * dayF);   // (by night thin and dim: the stars through its gaps, not blots on them)
+      if (dayF < 0.5f) { const vec3 nightC = glm::mix(s.upper, s.light * 0.25f, 0.3f); e.deckShade = glm::mix(nightC * 0.7f, e.deckShade, dayF * 2); e.deckLit = glm::mix(nightC * 1.3f, e.deckLit, dayF * 2); }
       e.halo = (A ? A->thick : 0.25f) * 1.4f * dayF;
       e.backK = 0.28f * e.stars;
       int sk = 0; float storm = bodyStorm(*body, lv.info.seed, lv.info.day, lv.info.time, sk);   // a dust storm or a blizzard: the air thick with it
@@ -760,7 +762,7 @@ void SkyRenderer::draw(const FrameCtx& f, bool behind) {
     glActiveTexture(GL_TEXTURE0 + 12); glBindTexture(GL_TEXTURE_2D, spaceNoiseTexture()); glActiveTexture(GL_TEXTURE0);
     shader.set("uNoise", 12); shader.set("uBackdrop", 14); shader.set("uBackOn", bd ? 1.f : 0.f); shader.set("uBackK", e.backK);
     shader.set("uPix", 2.f / std::max(1.f, f.cam.proj[1][1] * (float)std::max(1, viewportH())));
-    shader.set("uDeck", e.deck); shader.set("uDeckLit", e.deckLit); shader.set("uDeckShade", e.deckShade); shader.set("uHalo", e.halo);
+    shader.set("uDeck", e.deck); shader.set("uDeckAlpha", e.deckAlpha); shader.set("uDeckLit", e.deckLit); shader.set("uDeckShade", e.deckShade); shader.set("uHalo", e.halo);
   }
   if (e.realSky) {
     shader.set("uMoonDir", e.moonDir); shader.set("uMoonSize", std::max(0.001f, e.moonSize)); shader.set("uEclipse", e.eclipse); shader.set("uLunarEclipse", e.lunarEclipse);

@@ -46,7 +46,7 @@ struct SkyEnv {
   // space's backdrop (render/space_backdrop.cpp): the system it is painted for and how much of it shows here (1 in space,
   // most over airless land, faint through a land's air at night)
   const SystemModel* spaceSys = nullptr; float backK = 0;
-  float deck = 0, halo = 0; vec3 deckLit{1}, deckShade{0.5f};   // a land with air: its cloud deck and its colours lit; the sun's halo
+  float deck = 0, deckAlpha = 0.92f, halo = 0; vec3 deckLit{1}, deckShade{0.5f};   // a land with air: its cloud deck and its colours lit; the sun's halo
   vec3 tripAxis{0, 0, -1};                // under way: the way ahead in this sky (render/travel_fx_layer.cpp streams the stars from it)
   const BodyLook* belowLook = nullptr;   // in orbit: the world under the ship (its paint, axis, turn)
   vec3 belowPole{0, 1, 0}; float belowSpin = 0;
