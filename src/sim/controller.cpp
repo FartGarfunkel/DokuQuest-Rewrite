@@ -173,7 +173,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   else {   // at the helm in flight the camera is the hull's (the look moves the reticle: sim/ship_fly.h); held free (LAlt, a pad's
     // right stick) it looks round the cockpit, 80 degrees either way and 50 up or down, and comes back in 0.8 s let go
     const auto& T = shipFlightNums().steer;
-    if (!helmLookOn) { helmLookOn = true; helmYaw0 = p.yaw; helmPitch0 = p.pitch; helmOffY = helmOffP = 0; }
+    if (!helmLookOn) { helmLookOn = true; helmYaw0 = 0.f; helmPitch0 = -0.06f; helmOffY = helmOffP = 0; }   // (straight out of the windscreen along the nose, -z in the ship's frame, as the reference seats you; not wherever you were looking)
     if (in.freeLook) {
       helmOffY = clampv(helmOffY - in.lookX, -T.freeLookYaw * 0.0174533f, T.freeLookYaw * 0.0174533f);
       helmOffP = clampv(helmOffP - in.lookY, -T.freeLookPitch * 0.0174533f, T.freeLookPitch * 0.0174533f);
