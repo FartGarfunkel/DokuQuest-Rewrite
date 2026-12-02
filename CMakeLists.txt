@@ -461,6 +461,12 @@ add_executable(test_beds tools/test_beds.cpp)
 target_link_libraries(test_beds PRIVATE dqcore)
 add_test(NAME beds COMMAND test_beds)
 add_dependencies(test_beds dq_runtime_data)
+# The ship's assembly with a guest aboard (sim/ship_builder.h shipBuilderAct): a guest at the station's workshop fits and
+# takes off a part, done on the host; the record back to them. Run: build/test_ship_net
+add_executable(test_ship_net tools/test_ship_net.cpp)
+target_link_libraries(test_ship_net PRIVATE dqcore)
+add_test(NAME ship_net COMMAND test_ship_net)
+add_dependencies(test_ship_net dq_runtime_data)
 add_executable(test_death tools/test_death.cpp)
 target_link_libraries(test_death PRIVATE dqcore)
 add_test(NAME death COMMAND test_death)

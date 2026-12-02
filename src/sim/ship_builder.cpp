@@ -291,6 +291,51 @@ bool shipBuilderRemove(Level& lv, Player& p, bool spine, int index, std::string*
   return true;
 }
 
+bool shipBuilderAct(Level& lv, Player& p, const json& a, std::string* why) {
+  auto no = [&](const std::string& w) { if (why) *why = w; return false; };
+  if (!a.is_object()) return no("nothing to do");
+  const std::string dock = shipDockedStation(lv);
+  ShipBuildSite site;
+  if (dock.empty() || !stationBuildSite(dock, site)) return no("The ship isn't docked at a station's workshop");
+  if (p.realm != site.realm) return no("You're not at the station your ship is docked at");
+  const std::string op = a.value("op", std::string());
+  ShipAssembly A;
+  if (!shipAssemblyOf(lv, A)) return no("no ship");
+  if (op == "fit") {
+    const std::string module = a.contains("module") && a["module"].is_string() ? a["module"].get<std::string>() : std::string();
+    const int snap = a.contains("snap") && a["snap"].is_number_integer() ? a["snap"].get<int>() : -1;
+    const int slot = a.contains("slot") && a["slot"].is_number_integer() ? a["slot"].get<int>() : -1;
+    const std::vector<ShipSnap> S = shipSnaps(A, module);
+    if (snap < 0 || snap >= (int)S.size()) return no("That place on the ship has changed: choose it again");
+    return shipBuilderFit(lv, p, S[(size_t)snap], slot, why);
+  }
+  if (op == "remove") {
+    const bool spine = a.value("spine", false);
+    const int index = a.contains("index") && a["index"].is_number_integer() ? a["index"].get<int>() : -1;
+    if (index < 0 || index >= (int)(spine ? A.spine.size() : A.mounts.size())) return no("That part of the ship has changed: choose it again");
+    return shipBuilderRemove(lv, p, spine, index, why);
+  }
+  if (op == "make" && a.contains("module") && a["module"].is_string()) return shipPartMake(lv, p, a["module"].get<std::string>(), why);
+  return no("nothing to do");
+}
+static bool sendBuild(Level& lv, Player& p, json a) { contentAction(lv, p, "shipBuild", a); return true; }
+bool shipBuilderFitOrSend(Level& lv, Player& p, const std::string& module, int snap, int invSlot, std::string* why) {
+  if (lv.isRemote()) return sendBuild(lv, p, {{"op", "fit"}, {"module", module}, {"snap", snap}, {"slot", invSlot}});
+  ShipAssembly A;
+  if (!shipAssemblyOf(lv, A)) { if (why) *why = "no ship"; return false; }
+  const std::vector<ShipSnap> S = shipSnaps(A, module);
+  if (snap < 0 || snap >= (int)S.size()) { if (why) *why = "no such place"; return false; }
+  return shipBuilderFit(lv, p, S[(size_t)snap], invSlot, why);
+}
+bool shipBuilderRemoveOrSend(Level& lv, Player& p, bool spine, int index, std::string* why) {
+  if (lv.isRemote()) return sendBuild(lv, p, {{"op", "remove"}, {"spine", spine}, {"index", index}});
+  return shipBuilderRemove(lv, p, spine, index, why);
+}
+bool shipPartMakeOrSend(Level& lv, Player& p, const std::string& module, std::string* why) {
+  if (lv.isRemote()) return sendBuild(lv, p, {{"op", "make"}, {"module", module}});
+  return shipPartMake(lv, p, module, why);
+}
+
 const ShipLayout& shipLayoutOf(Level& lv) {
   static std::map<std::string, ShipLayout> cache;
   const std::string design = shipDesignOf(lv);
