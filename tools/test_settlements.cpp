@@ -67,7 +67,7 @@ int main(int argc, char** argv) {
       DimGenerator* g = gen->forDim(DIM_OVERWORLD);
       int px = 0, pz = 0; g->landingSpot(px, pz);
       std::vector<SettleSite> v; g->settlesIn(px - 1000, pz - 1000, px + 1000, pz + 1000, v);
-      printf("%s %s life %d main %s pad %d,%d:", k.c_str(), P->biome.c_str(), P->lifeLevel, P->land["settlements"].value("main", std::string()).c_str(), px, pz);
+      printf("%s %s life %d air %s main %s pad %d,%d:", k.c_str(), P->biome.c_str(), P->lifeLevel, P->card.value("air", std::string("?")).c_str(), P->land["settlements"].value("main", std::string()).c_str(), px, pz);
       for (const SettleSite& s : v) { auto p = settlePlan(s); printf(" [%s %s %s at %d,%d,%d %s]", s.size.c_str(), s.people.c_str(), p ? p->name.c_str() : "?", s.x, s.F, s.z, s.order == 0 ? "first" : ""); }
       printf("\n");
     }

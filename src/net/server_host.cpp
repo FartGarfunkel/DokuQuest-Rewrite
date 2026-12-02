@@ -878,6 +878,11 @@ void ServerHost::diffMirrors() {
       const std::string sig = jb.dump();
       if (sig != p.aJobs) { if (!jb.is_null() || !p.aJobs.empty()) s["jb"] = jb; p.aJobs = sig; }
     }
+    {   // their settlements' standing, jobs and rented bed (sim/settlements.h): kept here, shown on the folk's sheets
+      const json sl = pl.data.is_object() && pl.data.contains("settle") ? pl.data["settle"] : json();
+      const std::string sig = sl.dump();
+      if (sig != p.aSettle) { if (!sl.is_null() || !p.aSettle.empty()) s["sl"] = sl; p.aSettle = sig; }
+    }
     {   // their bank account (sim/wallet.h): kept here, shown on their tablet
       const json bk = walletSync(pl);
       const std::string sig = bk.dump();

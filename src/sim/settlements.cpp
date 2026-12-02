@@ -8,6 +8,7 @@
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/wallet.h"
+#include "sim/commands.h"
 #include "core/tech_modules.h"
 #include "core/registry.h"
 #include "gen/far_sites.h"
@@ -22,6 +23,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <set>
 
 namespace dq {
 
@@ -864,13 +866,143 @@ struct SettleSystem : LevelSystem {
 
 }  // namespace
 
+bool settleAirAt(Level& lv, const Player& p) {
+  if (p.realm < REALM_FAR0) return false;
+  struct Town { int realm, x, z, y, r; };
+  static std::vector<Town> towns; static double at = -1; static const Level* of = nullptr;
+  const double now = lv.info.day * DAY_LEN + lv.info.time;
+  if (of != &lv || std::fabs(now - at) > 1.0) {   // (the folk about, a second at a time)
+    of = &lv; at = now; towns.clear();
+    std::set<std::string> seen;
+    for (auto& e : lv.entities()) {
+      if (!e || e->removed || e->type != "settler") continue;
+      const json* F = settlerOf(*e);
+      if (!F || !seen.insert(std::to_string(e->realm) + ":" + F->value("v", std::string())).second) continue;
+      const SettleRef R = settlementOf(*e);
+      if (R.plan) towns.push_back({e->realm, R.plan->cx, R.plan->cz, R.plan->F + BASE(), R.plan->reach + 6});
+    }
+  }
+  for (const Town& t : towns) if (t.realm == p.realm && std::hypot(p.pos.x - t.x, p.pos.z - t.z) <= t.r && std::fabs(p.pos.y - t.y) < 40) return true;
+  return false;
+}
+
 int settlersIn(Level& lv, int realm) {
   int n = 0;
   for (auto& e : lv.entities()) if (e && !e->removed && e->realm == realm && e->type == "settler") n++;
   return n;
 }
 
+namespace {
+// /settle: the settlements about you, for playtests and the curious (creative or commands on)
+std::string settleCommand(CommandSource& src, const std::vector<std::string>& a) {
+  if (!src.level || !src.player) return "";
+  Level& lv = *src.level; Player& p = *src.player;
+  const bool commands = lv.info.rules.is_object() ? lv.info.rules.value("commands", true) : true;
+  if (!commands && !p.creative()) return "Commands are off in this world";
+  const std::string op = a.empty() ? "list" : a[0];
+  auto near = settlementsNear(lv, p.realm, p.pos, 1500);
+  std::sort(near.begin(), near.end(), [&](const SettleRef& x, const SettleRef& y) { return std::hypot(x.plan->cx - p.pos.x, x.plan->cz - p.pos.z) < std::hypot(y.plan->cx - p.pos.x, y.plan->cz - p.pos.z); });
+  if (op == "list") {
+    if (near.empty()) return "No settlement within 1500 blocks";
+    std::string out;
+    for (const SettleRef& r : near) out += r.plan->name + " (" + r.plan->size + " of the " + peopleName(r.plan->people) + ", " + std::to_string((int)std::hypot(r.plan->cx - p.pos.x, r.plan->cz - p.pos.z)) + " blocks " + compassWord(r.plan->cx - p.pos.x, r.plan->cz - p.pos.z) + ") ";
+    return out;
+  }
+  auto face = [&](vec3 from, vec3 to) { p.yaw = hdg(from, to); const vec3 d = to - from; p.pitch = std::atan2(d.y, std::hypot(d.x, d.z)); };
+  auto put = [&](vec3 at, vec3 look) { p.pos = p.prevPos = at; p.vel = vec3(0); p.fallDist = 0; face(at + vec3(0, p.eye, 0), look); };
+  const int base = BASE();
+  if (op == "night" || op == "noon") {   // the clock on to this world's own night (or the sun high over it)
+    LevelInfo& I = lv.info;
+    for (int k = 0; k < 4000; k++) {
+      const float sun = bedSunHeight(lv, p.realm);
+      if (op == "night" ? (sun < -0.25f && bedNightAt(lv, p.realm)) : (sun > 0.75f || (sun > 0.4f && bedSunHeight(lv, p.realm, 30) < sun))) return op == "night" ? "Night over " + worldKeyOf(p.realm) : "The sun high over " + worldKeyOf(p.realm);
+      I.time += 15;
+      if (I.time >= DAY_LEN) { I.time -= DAY_LEN; I.day++; }
+    }
+    return "The clock went round and round";
+  }
+  if (op == "go") {
+    const size_t n = a.size() > 1 ? (size_t)std::max(0, std::atoi(a[1].c_str())) : 0;
+    if (n >= near.size()) return "No such settlement";
+    const SettlePlan& P = *near[n].plan;
+    put(vec3(P.cx + 3.5f, (float)(P.F + 1 + base), P.cz + 3.5f), vec3(P.cx + 0.5f, (float)(P.F + 2 + base), P.cz + 0.5f));
+    return "At " + P.name + "'s plaza";
+  }
+  if (near.empty()) return "No settlement near";
+  const SettlePlan& P = *near[0].plan;
+  if (op == "at" && a.size() >= 2) {   // at <kind|plaza> [door|corner|back|out|aerial|street|bed]
+    const std::string kind = a[1], how = a.size() > 2 ? a[2] : "corner";
+    const vec3 mid(P.cx + 0.5f, (float)(P.F + 1 + base), P.cz + 0.5f);
+    if (kind == "plaza") {
+      if (how == "aerial") { put(mid + vec3(-34, 36, -34), mid); p.flying = true; return "Over " + P.name; }
+      const int a0 = (int)(P.seed % 4);
+      const vec3 st = mid + vec3((float)DIRX[a0] * (P.plaza + 12), 0, (float)DIRZ[a0] * (P.plaza + 12));
+      put(st, mid + vec3(0, 1.2f, 0));
+      return "On a street of " + P.name;
+    }
+    const SettleBld* b = nullptr;
+    for (const SettleBld& x : P.blds) if (x.kind == kind || x.kind == kind + "_small") { b = &x; break; }
+    if (!b) return "No " + kind + " in " + P.name;
+    const int fin = (b->door + 2) & 3, lft = (fin + 3) & 3;
+    const vec3 door(b->doorAt.x + 0.5f, (float)(b->doorAt.y + base), b->doorAt.z + 0.5f);
+    const vec3 in(DIRX[fin], 0, DIRZ[fin]), left(DIRX[lft], 0, DIRZ[lft]);
+    const float depth = (float)((b->door == 0 || b->door == 2) ? b->z1 - b->z0 : b->x1 - b->x0) - 1, wide = (float)((b->door == 0 || b->door == 2) ? b->x1 - b->x0 : b->z1 - b->z0) - 1;
+    if (how == "out") { put(door - in * 9.f + vec3(0, 0, 0) + left * 2.f, door + vec3(0, 1.8f, 0)); return "Before " + kind; }
+    if (how == "door") { put(door + in * 1.0f, door + in * depth + vec3(0, 0.4f, 0)); return "In " + kind + "'s door"; }
+    if (how == "back") { put(door + in * (depth - 1.2f) + left * 0.0f, door + vec3(0, 0.6f, 0)); return "At the back of " + kind; }
+    if (how == "bed") {
+      for (const SettleSpot& sp : P.spots) if ((sp.kind == "inn" || sp.kind == "bed") && sp.bld == (int)(b - P.blds.data())) {
+        const vec3 bed = spotPos(sp);
+        const vec3 side(DIRX[(sp.face + 1) & 3], 0, DIRZ[(sp.face + 1) & 3]);
+        for (float k : {1.f, -1.f}) {
+          const vec3 at = bed + side * (1.2f * k) + vec3(0, 0.05f, 0);
+          if (lv.world(p.realm).getBlock((int)std::floor(at.x), (int)std::floor(at.y), (int)std::floor(at.z)) == AIR) { put(at, bed + vec3(0, 0.4f, 0)); return "By a bed in " + kind; }
+        }
+        put(bed + vec3(0, 0.6f, 0), bed + vec3(DIRX[sp.face], 0.4f, DIRZ[sp.face]));
+        return "On a bed in " + kind;
+      }
+      return "No bed in " + kind;
+    }
+    // corner: in from the door a step and to one side, looking across at the far corner
+    const vec3 at = door + in * 1.2f + left * std::max(0.f, wide * 0.5f - 1.2f) + vec3(0, 0.05f, 0);
+    put(at, door + in * depth - left * (wide * 0.5f - 0.8f) + vec3(0, 0.2f, 0));
+    p.pitch -= 0.12f;
+    return "In a corner of " + kind;
+  }
+  if (op == "meet" && a.size() >= 2) {   // before the nearest settler of that role, facing them
+    Entity* best = nullptr; float bd = 1e9f;
+    for (auto& e : lv.entities()) if (e && !e->removed && e->type == "settler" && e->realm == p.realm) if (const json* F = settlerOf(*e)) {
+      if (F->value("k", std::string()) != "settle_" + a[1]) continue;
+      const float d = glm::distance(e->pos, p.pos); if (d < bd) { bd = d; best = e.get(); }
+    }
+    if (!best) return "No " + a[1] + " about";
+    const vec3 fwd(-std::sin(best->yaw), 0, -std::cos(best->yaw));
+    vec3 at = best->pos + fwd * 2.2f;
+    if (lv.world(p.realm).getBlock((int)std::floor(at.x), (int)std::floor(at.y + 0.5f), (int)std::floor(at.z)) != AIR) at = best->pos + vec3(1.6f, 0, 0);
+    put(at, best->pos + vec3(0, 1.5f, 0));
+    return "Before " + settlerOf(*best)->value("n", std::string("them"));
+  }
+  if (op == "status") {
+    std::string out = "Coins " + std::to_string(coinsCarried(p)) + ", standing " + std::to_string(settleRep(p, P.people)) + " with the " + peopleName(P.people) + "; jobs:";
+    for (auto& [k, q] : mine(p)["q"].items()) out += " [" + q.value("kind", std::string()) + ": " + settleQuestStatus(lv, p, q) + "]";
+    return out;
+  }
+  if (op == "finish") {   // what each of your jobs wants done, done (the playtests' shortcut: the beast down, the raid beaten, the site seen)
+    int n = 0;
+    for (auto& [qid, q] : mine(p)["q"].items()) {
+      const std::string kind = q.value("kind", std::string());
+      if (kind == "fetch") { giveOrDrop(lv, p, ItemStack(q.value("item", std::string()), q.value("need", 1))); n++; }
+      else if (kind != "deliver") { q["have"] = q.value("need", 1); if (kind == "defend") q["state"] = "won"; n++; }
+    }
+    for (auto& e : lv.entities()) if (e && !e->removed && e->data.is_object() && e->data.contains("settleQ")) e->removed = true;
+    return std::to_string(n) + " jobs ready to turn in";
+  }
+  return "Use: /settle list | go [n] | at <kind|plaza> [corner|door|back|out|aerial|street|bed] | meet <role> | status | finish | night | noon";
+}
+}  // namespace
+
 void registerSettlements() {
+  registerChatCommand("settle", "The settlements: list, go [n], at <building> [view], meet <role>, status, finish", settleCommand, true);
   CreatureHooks H;
   H.brain = settleBrain;
   H.beforeHurt = [](Level& lv, Creature&, float&, const DamageSrc& s) { const Entity* a = s.attacker ? lv.entity(s.attacker) : nullptr; return a && !a->isPlayer(); };   // (a raider's blow lands; yours and the land's don't)

@@ -60,7 +60,7 @@
 "p": "dark"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.08,
 0.0
@@ -70,8 +70,8 @@
 0.035,
 0.49
 ],
-"ch": 0.01,
-"p": "wood"
+"p": "dark",
+"t": "wood"
 },
 {
 "box": [
@@ -102,7 +102,7 @@
 "p": "dark"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.035,
 0.0
@@ -112,8 +112,8 @@
 0.012,
 0.44
 ],
-"ch": 0.004,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 }
 ],
 "budget": 900,
@@ -129,10 +129,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -177,10 +179,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -278,6 +282,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -425,7 +436,7 @@
 "p": "dark"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.08,
 0.0
@@ -435,8 +446,8 @@
 0.035,
 0.49
 ],
-"ch": 0.01,
-"p": "wood"
+"p": "dark",
+"t": "wood"
 },
 {
 "box": [
@@ -467,7 +478,7 @@
 "p": "dark"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.035,
 0.0
@@ -477,8 +488,8 @@
 0.012,
 0.44
 ],
-"ch": 0.004,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
 "shaft": [
@@ -675,10 +686,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -723,10 +736,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -824,6 +839,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -971,7 +993,7 @@
 "p": "dark"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.08,
 0.0
@@ -981,8 +1003,8 @@
 0.035,
 0.49
 ],
-"ch": 0.01,
-"p": "wood"
+"p": "dark",
+"t": "wood"
 },
 {
 "box": [
@@ -1013,7 +1035,7 @@
 "p": "dark"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.035,
 0.0
@@ -1023,8 +1045,8 @@
 0.012,
 0.44
 ],
-"ch": 0.004,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
 "box": [
@@ -1153,10 +1175,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -1201,10 +1225,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -1302,6 +1328,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -1449,7 +1482,7 @@
 "p": "dark"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.08,
 0.01
@@ -1459,8 +1492,8 @@
 0.03,
 0.24
 ],
-"ch": 0.012,
-"p": "wood"
+"p": "dark",
+"t": "wood"
 },
 {
 "box": [
@@ -1491,7 +1524,7 @@
 "p": "dark"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.42,
 -0.21
@@ -1501,11 +1534,11 @@
 0.05,
 0.03
 ],
-"ch": 0.012,
-"p": "wood"
+"p": "wood",
+"t": "dark"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.18,
 -0.215
@@ -1515,8 +1548,8 @@
 0.035,
 0.02
 ],
-"ch": 0.008,
-"p": "wood"
+"p": "wood",
+"t": "dark"
 },
 {
 "box": [
@@ -1560,10 +1593,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -1608,10 +1643,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -1709,6 +1746,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -1903,10 +1947,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -1951,10 +1997,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -2052,6 +2100,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -2143,7 +2198,7 @@
 "sv_bench": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
 -0.12,
 0.0
@@ -2153,11 +2208,11 @@
 0.035,
 0.17
 ],
-"ch": 0.012,
-"p": "wood"
+"p": "dark",
+"t": "wood"
 },
 {
-"box": [
+"pbox": [
 -0.36,
 -0.32,
 0.0
@@ -2167,11 +2222,11 @@
 0.18,
 0.14
 ],
-"ch": 0.01,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
-"box": [
+"pbox": [
 0.36,
 -0.32,
 0.0
@@ -2181,8 +2236,8 @@
 0.18,
 0.14
 ],
-"ch": 0.01,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
 "box": [
@@ -2212,10 +2267,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -2260,10 +2317,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -2361,6 +2420,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -2467,7 +2533,7 @@
 "f": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.37,
 0.06
@@ -2477,8 +2543,8 @@
 0.035,
 0.44
 ],
-"ch": 0.012,
-"p": "wood"
+"p": "dark",
+"t": "wood"
 },
 {
 "box": [
@@ -2554,10 +2620,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -2602,10 +2670,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -2703,6 +2773,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -2912,10 +2989,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -2960,10 +3039,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -3061,6 +3142,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -3335,10 +3423,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -3383,10 +3473,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -3484,6 +3576,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -3782,10 +3881,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -3830,10 +3931,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -3933,6 +4036,13 @@
 72
 ]
 },
+"lampglass": {
+"glow": [
+214,
+138,
+56
+]
+},
 "ember": {
 "glow": [
 255,
@@ -4022,7 +4132,7 @@
 "sv_crate": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
 -0.08,
 0.0
@@ -4032,8 +4142,8 @@
 0.42,
 0.42
 ],
-"ch": 0.01,
-"p": "wood"
+"p": "wood",
+"t": "wood"
 },
 {
 "box": [
@@ -4176,10 +4286,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -4224,10 +4336,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -4327,6 +4441,13 @@
 72
 ]
 },
+"lampglass": {
+"glow": [
+214,
+138,
+56
+]
+},
 "ember": {
 "glow": [
 255,
@@ -4416,7 +4537,7 @@
 "sv_crates": {
 "ops": [
 {
-"box": [
+"pbox": [
 -0.2,
 -0.26,
 0.1
@@ -4426,8 +4547,8 @@
 0.24,
 0.24
 ],
-"ch": 0.01,
-"p": "wood"
+"p": "wood",
+"t": "wood"
 },
 {
 "box": [
@@ -4557,7 +4678,7 @@
 "yaw": -45
 },
 {
-"box": [
+"pbox": [
 0.22,
 -0.28,
 -0.15
@@ -4567,8 +4688,8 @@
 0.22,
 0.22
 ],
-"ch": 0.01,
 "p": "wood",
+"t": "wood",
 "yaw": 12
 },
 {
@@ -4707,7 +4828,7 @@
 "yaw": -33
 },
 {
-"box": [
+"pbox": [
 -0.1,
 0.18,
 0.05
@@ -4717,8 +4838,8 @@
 0.2,
 0.2
 ],
-"ch": 0.01,
 "p": "wood",
+"t": "wood",
 "yaw": -8
 },
 {
@@ -4870,10 +4991,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -4918,10 +5041,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -5019,6 +5144,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -5219,10 +5351,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -5267,10 +5401,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -5368,6 +5504,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -5634,10 +5777,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -5682,10 +5827,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -5783,6 +5930,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -5902,7 +6056,7 @@
 "p": "dark"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.32,
 -0.33
@@ -5912,11 +6066,11 @@
 0.022,
 0.15
 ],
-"ch": 0.006,
-"p": "wood"
+"p": "dark",
+"t": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.04,
 -0.33
@@ -5926,11 +6080,11 @@
 0.022,
 0.15
 ],
-"ch": 0.006,
-"p": "wood"
+"p": "dark",
+"t": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.38,
 -0.33
@@ -5940,8 +6094,8 @@
 0.022,
 0.15
 ],
-"ch": 0.006,
-"p": "wood"
+"p": "dark",
+"t": "wood"
 },
 {
 "shaft": [
@@ -6300,10 +6454,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -6348,10 +6504,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -6449,6 +6607,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -6555,7 +6720,7 @@
 "f": "books"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.5,
 -0.08
@@ -6565,11 +6730,11 @@
 0.03,
 0.38
 ],
-"ch": 0.01,
-"p": "wood"
+"p": "dark",
+"t": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.48,
 -0.08
@@ -6579,8 +6744,8 @@
 0.03,
 0.38
 ],
-"ch": 0.01,
-"p": "wood"
+"p": "dark",
+"t": "wood"
 },
 {
 "pbox": [
@@ -6610,10 +6775,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -6658,10 +6825,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -6759,6 +6928,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -6865,7 +7041,7 @@
 "f": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.0,
 0.0
@@ -6875,8 +7051,8 @@
 0.06,
 0.31
 ],
-"ch": 0.03,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
 "box": [
@@ -6934,10 +7110,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -6982,10 +7160,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -7083,6 +7263,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -7493,10 +7680,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -7541,10 +7730,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -7642,6 +7833,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -7789,12 +7987,12 @@
 -0.22
 ],
 "h": [
-0.08,
-0.1,
-0.08
+0.07,
+0.095,
+0.07
 ],
-"ch": 0.01,
-"p": "glass"
+"ch": 0.004,
+"p": "lampglass"
 },
 {
 "ball": [
@@ -7803,9 +8001,9 @@
 -0.22
 ],
 "r": [
-0.04,
-0.06,
-0.04
+0.035,
+0.055,
+0.035
 ],
 "p": "flame",
 "rings": 3,
@@ -7847,15 +8045,71 @@
 ],
 "to": [
 0.0,
-0.1,
+0.11,
 -0.22
 ],
 "r": [
-0.06,
+0.07,
 0.02
 ],
 "p": "iron",
 "n": 6
+},
+{
+"box": [
+-0.075,
+-0.06,
+-0.295
+],
+"h": [
+0.012,
+0.11,
+0.012
+],
+"ch": 0.003,
+"p": "iron"
+},
+{
+"box": [
+-0.075,
+-0.06,
+-0.145
+],
+"h": [
+0.012,
+0.11,
+0.012
+],
+"ch": 0.003,
+"p": "iron"
+},
+{
+"box": [
+0.075,
+-0.06,
+-0.295
+],
+"h": [
+0.012,
+0.11,
+0.012
+],
+"ch": 0.003,
+"p": "iron"
+},
+{
+"box": [
+0.075,
+-0.06,
+-0.145
+],
+"h": [
+0.012,
+0.11,
+0.012
+],
+"ch": 0.003,
+"p": "iron"
 }
 ],
 "budget": 700,
@@ -7872,10 +8126,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -7920,10 +8176,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -8021,6 +8279,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -8242,10 +8507,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -8290,10 +8557,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -8391,6 +8660,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -8482,7 +8758,7 @@
 "sv_lamp_post": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
 -0.44,
 0.0
@@ -8492,8 +8768,8 @@
 0.06,
 0.12
 ],
-"ch": 0.01,
-"p": "stone"
+"p": "stone",
+"t": "stone"
 },
 {
 "shaft": [
@@ -8552,12 +8828,12 @@
 0.25
 ],
 "h": [
-0.08,
-0.1,
-0.08
+0.075,
+0.095,
+0.075
 ],
-"ch": 0.01,
-"p": "glass"
+"ch": 0.004,
+"p": "lampglass"
 },
 {
 "ball": [
@@ -8566,9 +8842,9 @@
 0.25
 ],
 "r": [
-0.045,
-0.065,
-0.045
+0.04,
+0.06,
+0.04
 ],
 "p": "flame",
 "rings": 3,
@@ -8616,10 +8892,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -8664,10 +8942,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -8767,6 +9047,13 @@
 72
 ]
 },
+"lampglass": {
+"glow": [
+214,
+138,
+56
+]
+},
 "ember": {
 "glow": [
 255,
@@ -8856,7 +9143,7 @@
 "sv_hearth": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
 -0.46,
 -0.05
@@ -8866,11 +9153,11 @@
 0.04,
 0.45
 ],
-"ch": 0.01,
-"p": "cobble"
+"p": "cobble",
+"t": "cobble"
 },
 {
-"box": [
+"pbox": [
 -0.4,
 -0.15,
 -0.1
@@ -8880,11 +9167,11 @@
 0.3,
 0.38
 ],
-"ch": 0.01,
-"p": "stone"
+"p": "stone",
+"t": "stone"
 },
 {
-"box": [
+"pbox": [
 0.4,
 -0.15,
 -0.1
@@ -8894,11 +9181,11 @@
 0.3,
 0.38
 ],
-"ch": 0.01,
-"p": "stone"
+"p": "stone",
+"t": "stone"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.15,
 -0.44
@@ -8908,11 +9195,11 @@
 0.3,
 0.06
 ],
-"ch": 0.01,
-"p": "cobble"
+"p": "cobble",
+"t": "cobble"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.2,
 -0.08
@@ -8922,11 +9209,11 @@
 0.05,
 0.42
 ],
-"ch": 0.012,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.38,
 -0.2
@@ -8936,9 +9223,8 @@
 0.13,
 0.3
 ],
-"ch": 0.02,
 "p": "stone",
-"tilt": -6
+"t": "stone"
 },
 {
 "shaft": [
@@ -9091,19 +9377,21 @@
 "lo": [
 -0.5,
 -0.5,
--0.5119
+-0.5
 ],
 "hi": [
 0.5,
-0.5406,
+0.51,
 0.5
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -9148,10 +9436,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -9249,6 +9539,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -9467,10 +9764,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -9515,10 +9814,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -9616,6 +9917,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -9771,10 +10079,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -9819,10 +10129,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -9920,6 +10232,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -10075,10 +10394,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -10123,10 +10444,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -10224,6 +10547,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -10479,10 +10809,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -10527,10 +10859,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -10628,6 +10962,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -10871,10 +11212,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -10919,10 +11262,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -11020,6 +11365,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -11111,7 +11463,7 @@
 "sv_forge": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
 -0.2,
 -0.05
@@ -11121,11 +11473,11 @@
 0.3,
 0.42
 ],
-"ch": 0.015,
-"p": "cobble"
+"p": "cobble",
+"t": "cobble"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.11,
 -0.05
@@ -11135,8 +11487,8 @@
 0.02,
 0.36
 ],
-"ch": 0.005,
-"p": "coal"
+"p": "coal",
+"t": "coal"
 },
 {
 "ball": [
@@ -11169,7 +11521,7 @@
 "segs": 6
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.42,
 -0.25
@@ -11179,12 +11531,11 @@
 0.08,
 0.2
 ],
-"ch": 0.02,
 "p": "stone",
-"tilt": -10
+"t": "stone"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.48,
 -0.36
@@ -11194,8 +11545,8 @@
 0.06,
 0.12
 ],
-"ch": 0.01,
-"p": "stone"
+"p": "stone",
+"t": "stone"
 },
 {
 "box": [
@@ -11240,10 +11591,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -11288,10 +11641,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -11389,6 +11744,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -11536,7 +11898,7 @@
 "p": "dark"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.04,
 0.0
@@ -11546,11 +11908,11 @@
 0.05,
 0.44
 ],
-"ch": 0.012,
-"p": "wood"
+"p": "dark",
+"t": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.3,
 0.0
@@ -11560,8 +11922,8 @@
 0.02,
 0.38
 ],
-"ch": 0.008,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
 "box": [
@@ -11661,7 +12023,7 @@
 "yaw": 10
 },
 {
-"box": [
+"pbox": [
 0.25,
 -0.18,
 -0.2
@@ -11671,8 +12033,8 @@
 0.12,
 0.12
 ],
-"ch": 0.01,
-"p": "wood"
+"p": "wood",
+"t": "wood"
 }
 ],
 "budget": 1100,
@@ -11688,10 +12050,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -11736,10 +12100,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -11839,6 +12205,13 @@
 72
 ]
 },
+"lampglass": {
+"glow": [
+214,
+138,
+56
+]
+},
 "ember": {
 "glow": [
 255,
@@ -11928,7 +12301,7 @@
 "sv_tool_rack": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
 0.05,
 -0.45
@@ -11938,8 +12311,9 @@
 0.3,
 0.025
 ],
-"ch": 0.008,
-"p": "wood"
+"p": "dark",
+"t": "dark",
+"f": "wood"
 },
 {
 "box": [
@@ -12140,10 +12514,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -12188,10 +12564,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -12289,6 +12667,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -12581,10 +12966,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -12629,10 +13016,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -12730,6 +13119,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -12877,7 +13273,7 @@
 "p": "dark"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.08,
 0.0
@@ -12887,8 +13283,8 @@
 0.035,
 0.49
 ],
-"ch": 0.01,
-"p": "wood"
+"p": "dark",
+"t": "wood"
 },
 {
 "box": [
@@ -12919,7 +13315,7 @@
 "p": "dark"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.035,
 0.0
@@ -12929,8 +13325,8 @@
 0.012,
 0.44
 ],
-"ch": 0.004,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
 "ball": [
@@ -13219,10 +13615,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -13267,10 +13665,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -13368,6 +13768,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -14233,10 +14640,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -14281,10 +14690,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -14382,6 +14793,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -14589,10 +15007,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -14637,10 +15057,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -14738,6 +15160,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -14995,10 +15424,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -15043,10 +15474,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -15144,6 +15577,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -15321,10 +15761,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -15369,10 +15811,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -15472,6 +15916,13 @@
 72
 ]
 },
+"lampglass": {
+"glow": [
+214,
+138,
+56
+]
+},
 "ember": {
 "glow": [
 255,
@@ -15561,7 +16012,7 @@
 "sv_altar": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
 -0.2,
 -0.05
@@ -15571,11 +16022,11 @@
 0.3,
 0.34
 ],
-"ch": 0.02,
-"p": "stone"
+"p": "stone",
+"t": "stone"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.12,
 -0.05
@@ -15585,11 +16036,11 @@
 0.03,
 0.36
 ],
-"ch": 0.01,
-"p": "smooth"
+"p": "smooth",
+"t": "smooth"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.155,
 -0.05
@@ -15599,11 +16050,11 @@
 0.006,
 0.37
 ],
-"ch": 0.002,
-"p": "red"
+"p": "red",
+"t": "red"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.05,
 0.31
@@ -15613,8 +16064,9 @@
 0.2,
 0.006
 ],
-"ch": 0.002,
-"p": "red"
+"p": "red",
+"t": "red",
+"f": "red"
 },
 {
 "box": [
@@ -15758,10 +16210,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -15806,10 +16260,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -15909,6 +16365,13 @@
 72
 ]
 },
+"lampglass": {
+"glow": [
+214,
+138,
+56
+]
+},
 "ember": {
 "glow": [
 255,
@@ -15998,7 +16461,7 @@
 "sv_statue": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
 -0.4,
 0.0
@@ -16008,8 +16471,8 @@
 0.1,
 0.3
 ],
-"ch": 0.015,
-"p": "stone"
+"p": "stone",
+"t": "smooth"
 },
 {
 "shaft": [
@@ -16106,10 +16569,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -16154,10 +16619,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -16255,6 +16722,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -16346,7 +16820,7 @@
 "sv_coffin": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
 -0.3,
 0.0
@@ -16356,11 +16830,11 @@
 0.2,
 0.48
 ],
-"ch": 0.02,
-"p": "dstone"
+"p": "dstone",
+"t": "dstone"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.06,
 0.0
@@ -16370,11 +16844,11 @@
 0.04,
 0.5
 ],
-"ch": 0.02,
-"p": "stone"
+"p": "stone",
+"t": "stone"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.0,
 0.0
@@ -16384,8 +16858,8 @@
 0.03,
 0.4
 ],
-"ch": 0.03,
-"p": "stone"
+"p": "stone",
+"t": "smooth"
 },
 {
 "ball": [
@@ -16430,10 +16904,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -16478,10 +16954,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -16579,6 +17057,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -16772,10 +17257,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -16820,10 +17307,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -16921,6 +17410,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -17123,10 +17619,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -17171,10 +17669,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -17272,6 +17772,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -17507,34 +18014,104 @@
 "n": 8
 },
 {
-"box": [
-0.0,
-1.12,
--0.25
+"quad": [
+[
+-0.58,
+0.97,
+-0.52
 ],
-"h": [
-0.55,
-0.025,
-0.3
+[
+0.58,
+0.97,
+-0.52
 ],
-"ch": 0.008,
-"p": "dark",
-"tilt": 30
+[
+0.58,
+1.28,
+0.0
+],
+[
+-0.58,
+1.28,
+0.0
+]
+],
+"p": "dark"
 },
 {
-"box": [
-0.0,
-1.12,
-0.25
+"quad": [
+[
+-0.58,
+1.28,
+0.0
 ],
-"h": [
-0.55,
-0.025,
-0.3
+[
+0.58,
+1.28,
+0.0
 ],
-"ch": 0.008,
-"p": "dark",
-"tilt": -30
+[
+0.58,
+0.97,
+-0.52
+],
+[
+-0.58,
+0.97,
+-0.52
+]
+],
+"p": "dark"
+},
+{
+"quad": [
+[
+0.58,
+0.97,
+0.52
+],
+[
+-0.58,
+0.97,
+0.52
+],
+[
+-0.58,
+1.28,
+0.0
+],
+[
+0.58,
+1.28,
+0.0
+]
+],
+"p": "dark"
+},
+{
+"quad": [
+[
+0.58,
+1.28,
+0.0
+],
+[
+-0.58,
+1.28,
+0.0
+],
+[
+-0.58,
+0.97,
+0.52
+],
+[
+0.58,
+0.97,
+0.52
+]
+],
+"p": "dark"
 },
 {
 "box": [
@@ -17553,21 +18130,23 @@
 ],
 "budget": 1400,
 "lo": [
--0.56,
+-0.58,
 -0.5,
--0.5223
+-0.52
 ],
 "hi": [
-0.56,
+0.58,
 1.3,
-0.5223
+0.52
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -17612,10 +18191,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -17713,6 +18294,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -17840,7 +18428,7 @@
 "n": 5
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.5,
 0.0
@@ -17850,11 +18438,12 @@
 0.36,
 0.03
 ],
-"ch": 0.01,
-"p": "wood"
+"p": "dark",
+"t": "dark",
+"f": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.95,
 0.02
@@ -17864,24 +18453,33 @@
 0.04,
 0.12
 ],
-"ch": 0.01,
 "p": "dark",
-"tilt": -10
+"t": "dark"
 },
 {
-"box": [
--0.24,
-0.62,
-0.035
+"quad": [
+[
+-0.35,
+0.49,
+0.036
 ],
-"h": [
-0.11,
-0.13,
-0.004
+[
+-0.13,
+0.49,
+0.036
 ],
-"ch": 0.001,
-"p": "paper",
-"roll": 6
+[
+-0.13,
+0.75,
+0.036
+],
+[
+-0.35,
+0.75,
+0.036
+]
+],
+"p": "paper"
 },
 {
 "box": [
@@ -17898,19 +18496,29 @@
 "p": "red"
 },
 {
-"box": [
-0.08,
-0.66,
-0.035
+"quad": [
+[
+-0.03,
+0.53,
+0.036
 ],
-"h": [
-0.11,
-0.13,
-0.004
+[
+0.19,
+0.53,
+0.036
 ],
-"ch": 0.001,
-"p": "paper",
-"roll": -4
+[
+0.19,
+0.79,
+0.036
+],
+[
+-0.03,
+0.79,
+0.036
+]
+],
+"p": "paper"
 },
 {
 "box": [
@@ -17927,19 +18535,29 @@
 "p": "red"
 },
 {
-"box": [
-0.28,
-0.42,
-0.035
+"quad": [
+[
+0.17,
+0.29,
+0.036
 ],
-"h": [
-0.11,
-0.13,
-0.004
+[
+0.39,
+0.29,
+0.036
 ],
-"ch": 0.001,
-"p": "paper",
-"roll": 9
+[
+0.39,
+0.55,
+0.036
+],
+[
+0.17,
+0.55,
+0.036
+]
+],
+"p": "paper"
 },
 {
 "box": [
@@ -17956,19 +18574,29 @@
 "p": "red"
 },
 {
-"box": [
--0.12,
-0.36,
-0.035
+"quad": [
+[
+-0.23,
+0.23,
+0.036
 ],
-"h": [
-0.11,
-0.13,
-0.004
+[
+-0.01,
+0.23,
+0.036
 ],
-"ch": 0.001,
-"p": "paper",
-"roll": -7
+[
+-0.01,
+0.49,
+0.036
+],
+[
+-0.23,
+0.49,
+0.036
+]
+],
+"p": "paper"
 },
 {
 "box": [
@@ -17985,19 +18613,29 @@
 "p": "red"
 },
 {
-"box": [
-0.2,
-0.75,
-0.035
+"quad": [
+[
+0.09,
+0.62,
+0.036
 ],
-"h": [
-0.11,
-0.13,
-0.004
+[
+0.31,
+0.62,
+0.036
 ],
-"ch": 0.001,
-"p": "paper",
-"roll": 3
+[
+0.31,
+0.88,
+0.036
+],
+[
+0.09,
+0.88,
+0.036
+]
+],
+"p": "paper"
 },
 {
 "box": [
@@ -18022,15 +18660,17 @@
 ],
 "hi": [
 0.52,
-1.0102,
+0.99,
 0.5
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -18075,10 +18715,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -18176,6 +18818,3038 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
+]
+},
+"ember": {
+"glow": [
+255,
+110,
+40
+]
+},
+"candleglow": {
+"glow": [
+255,
+214,
+140
+]
+},
+"brew": {
+"glow": [
+96,
+230,
+120
+]
+},
+"arcane": {
+"glow": [
+120,
+170,
+255
+]
+},
+"violet": {
+"glow": [
+200,
+120,
+255
+]
+},
+"rose": {
+"glow": [
+255,
+96,
+140
+]
+},
+"amber": {
+"glow": [
+255,
+190,
+80
+]
+},
+"glass": {
+"glass": [
+190,
+220,
+230
+]
+},
+"gglass": {
+"glass": [
+140,
+210,
+150
+]
+},
+"bglass": {
+"glass": [
+140,
+170,
+230
+]
+},
+"rglass": {
+"glass": [
+220,
+130,
+130
+]
+},
+"wine": {
+"glass": [
+130,
+40,
+60
+]
+}
+}
+},
+"sv_pots": {
+"ops": [
+{
+"shaft": [
+-0.18,
+-0.5,
+-0.12
+],
+"to": [
+-0.18,
+-0.2,
+-0.12
+],
+"r": [
+0.13,
+0.15
+],
+"p": "pot",
+"n": 9
+},
+{
+"shaft": [
+-0.18,
+-0.2,
+-0.12
+],
+"to": [
+-0.18,
+-0.13,
+-0.12
+],
+"r": [
+0.1,
+0.11
+],
+"p": "clay",
+"n": 9
+},
+{
+"shaft": [
+0.2,
+-0.5,
+0.05
+],
+"to": [
+0.2,
+-0.32,
+0.05
+],
+"r": [
+0.12,
+0.13
+],
+"p": "clay",
+"n": 9
+},
+{
+"shaft": [
+0.2,
+-0.32,
+0.05
+],
+"to": [
+0.2,
+-0.28,
+0.05
+],
+"r": [
+0.08,
+0.09
+],
+"p": "pot",
+"n": 9
+},
+{
+"shaft": [
+-0.05,
+-0.5,
+0.25
+],
+"to": [
+-0.05,
+-0.38,
+0.25
+],
+"r": [
+0.08,
+0.1
+],
+"p": "pot",
+"n": 8
+},
+{
+"ball": [
+-0.18,
+-0.06,
+-0.12
+],
+"r": [
+0.12,
+0.1,
+0.12
+],
+"p": "leaf",
+"rings": 3,
+"segs": 7
+},
+{
+"ring": [
+0.2,
+-0.4,
+0.05
+],
+"axis": [
+0.0,
+1.0,
+0.0
+],
+"R": 0.13,
+"r": 0.01,
+"p": "black",
+"n": 12,
+"sides": 3
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"wood": {
+"tile": "planks",
+"k": 1.08
+},
+"dark": {
+"tile": "spruce_planks",
+"k": 1.04
+},
+"pale": {
+"tile": "birch_planks"
+},
+"log": {
+"tile": "log_side"
+},
+"bark": {
+"tile": "spruce_log_side"
+},
+"strip": {
+"tile": "stripped_spruce_log_side"
+},
+"iron": {
+"tile": "anvil"
+},
+"ironlt": {
+"tile": "iron_block"
+},
+"chain": {
+"tile": "chain"
+},
+"gold": {
+"tile": "gold_block"
+},
+"copper": {
+"tile": "copper_block"
+},
+"stone": {
+"tile": "stone_bricks"
+},
+"cobble": {
+"tile": "cobblestone"
+},
+"smooth": {
+"tile": "smooth_stone"
+},
+"dstone": {
+"tile": "polished_basalt"
+},
+"calcite": {
+"tile": "calcite"
+},
+"barrel": {
+"tile": "barrel_side",
+"k": 1.1
+},
+"barreltop": {
+"tile": "barrel_top",
+"k": 1.08
+},
+"books": {
+"tile": "bookshelf"
+},
+"book": {
+"tile": "book"
+},
+"paper": {
+"tile": "paper"
+},
+"map": {
+"tile": "filled_map"
+},
+"candle": {
+"tile": "candle"
+},
+"wool": {
+"tile": "wool"
+},
+"straw": {
+"tile": "thatch"
+},
+"sack": {
+"tile": "brown_wool",
+"k": 1.15
+},
+"red": {
+"tile": "red_wool"
+},
+"blue": {
+"tile": "blue_wool"
+},
+"green": {
+"tile": "green_wool"
+},
+"yellow": {
+"tile": "yellow_wool"
+},
+"cyan": {
+"tile": "cyan_wool"
+},
+"orange": {
+"tile": "orange_wool"
+},
+"purple": {
+"tile": "purple_wool"
+},
+"black": {
+"tile": "black_wool"
+},
+"leaf": {
+"tile": "azalea_leaves"
+},
+"fern": {
+"tile": "fern"
+},
+"vine": {
+"tile": "vine"
+},
+"web": {
+"tile": "cobweb"
+},
+"pot": {
+"tile": "terracotta"
+},
+"clay": {
+"tile": "orange_terracotta"
+},
+"soil": {
+"tile": "dirt"
+},
+"bone": {
+"tile": "bone_block_side"
+},
+"bread": {
+"tile": "bread"
+},
+"cauldron": {
+"tile": "cauldron_side"
+},
+"coal": {
+"tile": "campfire_log"
+},
+"lectern": {
+"tile": "lectern_top"
+},
+"obsid": {
+"tile": "crying_obsidian"
+},
+"amethyst": {
+"tile": "amethyst_block"
+},
+"flame": {
+"glow": [
+255,
+176,
+72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
+]
+},
+"ember": {
+"glow": [
+255,
+110,
+40
+]
+},
+"candleglow": {
+"glow": [
+255,
+214,
+140
+]
+},
+"brew": {
+"glow": [
+96,
+230,
+120
+]
+},
+"arcane": {
+"glow": [
+120,
+170,
+255
+]
+},
+"violet": {
+"glow": [
+200,
+120,
+255
+]
+},
+"rose": {
+"glow": [
+255,
+96,
+140
+]
+},
+"amber": {
+"glow": [
+255,
+190,
+80
+]
+},
+"glass": {
+"glass": [
+190,
+220,
+230
+]
+},
+"gglass": {
+"glass": [
+140,
+210,
+150
+]
+},
+"bglass": {
+"glass": [
+140,
+170,
+230
+]
+},
+"rglass": {
+"glass": [
+220,
+130,
+130
+]
+},
+"wine": {
+"glass": [
+130,
+40,
+60
+]
+}
+}
+},
+"sv_books": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.46,
+0.0
+],
+"h": [
+0.17,
+0.036,
+0.13
+],
+"p": "red",
+"t": "paper",
+"yaw": 4
+},
+{
+"pbox": [
+0.02,
+-0.385,
+0.0
+],
+"h": [
+0.17,
+0.036,
+0.13
+],
+"p": "blue",
+"t": "paper",
+"yaw": -8
+},
+{
+"pbox": [
+0.0,
+-0.31,
+0.0
+],
+"h": [
+0.17,
+0.036,
+0.13
+],
+"p": "green",
+"t": "paper",
+"yaw": 12
+},
+{
+"pbox": [
+0.02,
+-0.235,
+0.0
+],
+"h": [
+0.17,
+0.036,
+0.13
+],
+"p": "book",
+"t": "paper",
+"yaw": -3
+},
+{
+"pbox": [
+0.0,
+-0.16,
+0.0
+],
+"h": [
+0.17,
+0.036,
+0.13
+],
+"p": "purple",
+"t": "paper",
+"yaw": 20
+},
+{
+"pbox": [
+0.3,
+-0.46,
+0.2
+],
+"h": [
+0.15,
+0.04,
+0.11
+],
+"p": "book",
+"t": "paper",
+"yaw": 30
+},
+{
+"shaft": [
+0.0,
+-0.085,
+0.0
+],
+"to": [
+0.0,
+-0.005,
+0.0
+],
+"r": [
+0.03,
+0.0276
+],
+"p": "candle",
+"n": 6
+},
+{
+"ball": [
+0.0,
+0.025,
+0.0
+],
+"r": [
+0.018,
+0.035,
+0.018
+],
+"p": "candleglow",
+"rings": 3,
+"segs": 5
+}
+],
+"budget": 800,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"wood": {
+"tile": "planks",
+"k": 1.08
+},
+"dark": {
+"tile": "spruce_planks",
+"k": 1.04
+},
+"pale": {
+"tile": "birch_planks"
+},
+"log": {
+"tile": "log_side"
+},
+"bark": {
+"tile": "spruce_log_side"
+},
+"strip": {
+"tile": "stripped_spruce_log_side"
+},
+"iron": {
+"tile": "anvil"
+},
+"ironlt": {
+"tile": "iron_block"
+},
+"chain": {
+"tile": "chain"
+},
+"gold": {
+"tile": "gold_block"
+},
+"copper": {
+"tile": "copper_block"
+},
+"stone": {
+"tile": "stone_bricks"
+},
+"cobble": {
+"tile": "cobblestone"
+},
+"smooth": {
+"tile": "smooth_stone"
+},
+"dstone": {
+"tile": "polished_basalt"
+},
+"calcite": {
+"tile": "calcite"
+},
+"barrel": {
+"tile": "barrel_side",
+"k": 1.1
+},
+"barreltop": {
+"tile": "barrel_top",
+"k": 1.08
+},
+"books": {
+"tile": "bookshelf"
+},
+"book": {
+"tile": "book"
+},
+"paper": {
+"tile": "paper"
+},
+"map": {
+"tile": "filled_map"
+},
+"candle": {
+"tile": "candle"
+},
+"wool": {
+"tile": "wool"
+},
+"straw": {
+"tile": "thatch"
+},
+"sack": {
+"tile": "brown_wool",
+"k": 1.15
+},
+"red": {
+"tile": "red_wool"
+},
+"blue": {
+"tile": "blue_wool"
+},
+"green": {
+"tile": "green_wool"
+},
+"yellow": {
+"tile": "yellow_wool"
+},
+"cyan": {
+"tile": "cyan_wool"
+},
+"orange": {
+"tile": "orange_wool"
+},
+"purple": {
+"tile": "purple_wool"
+},
+"black": {
+"tile": "black_wool"
+},
+"leaf": {
+"tile": "azalea_leaves"
+},
+"fern": {
+"tile": "fern"
+},
+"vine": {
+"tile": "vine"
+},
+"web": {
+"tile": "cobweb"
+},
+"pot": {
+"tile": "terracotta"
+},
+"clay": {
+"tile": "orange_terracotta"
+},
+"soil": {
+"tile": "dirt"
+},
+"bone": {
+"tile": "bone_block_side"
+},
+"bread": {
+"tile": "bread"
+},
+"cauldron": {
+"tile": "cauldron_side"
+},
+"coal": {
+"tile": "campfire_log"
+},
+"lectern": {
+"tile": "lectern_top"
+},
+"obsid": {
+"tile": "crying_obsidian"
+},
+"amethyst": {
+"tile": "amethyst_block"
+},
+"flame": {
+"glow": [
+255,
+176,
+72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
+]
+},
+"ember": {
+"glow": [
+255,
+110,
+40
+]
+},
+"candleglow": {
+"glow": [
+255,
+214,
+140
+]
+},
+"brew": {
+"glow": [
+96,
+230,
+120
+]
+},
+"arcane": {
+"glow": [
+120,
+170,
+255
+]
+},
+"violet": {
+"glow": [
+200,
+120,
+255
+]
+},
+"rose": {
+"glow": [
+255,
+96,
+140
+]
+},
+"amber": {
+"glow": [
+255,
+190,
+80
+]
+},
+"glass": {
+"glass": [
+190,
+220,
+230
+]
+},
+"gglass": {
+"glass": [
+140,
+210,
+150
+]
+},
+"bglass": {
+"glass": [
+140,
+170,
+230
+]
+},
+"rglass": {
+"glass": [
+220,
+130,
+130
+]
+},
+"wine": {
+"glass": [
+130,
+40,
+60
+]
+}
+}
+},
+"sv_basket": {
+"ops": [
+{
+"shaft": [
+0.0,
+-0.5,
+0.0
+],
+"to": [
+0.0,
+-0.22,
+0.0
+],
+"r": [
+0.24,
+0.3
+],
+"p": "straw",
+"n": 10
+},
+{
+"ring": [
+0.0,
+-0.22,
+0.0
+],
+"axis": [
+0.0,
+1.0,
+0.0
+],
+"R": 0.3,
+"r": 0.025,
+"p": "strip",
+"n": 14,
+"sides": 4
+},
+{
+"ball": [
+-0.1,
+-0.18,
+-0.05
+],
+"r": [
+0.1,
+0.08,
+0.1
+],
+"p": "red",
+"rings": 3,
+"segs": 6
+},
+{
+"ball": [
+0.1,
+-0.17,
+0.05
+],
+"r": [
+0.09,
+0.08,
+0.09
+],
+"p": "yellow",
+"rings": 3,
+"segs": 6
+},
+{
+"ball": [
+0.0,
+-0.15,
+0.12
+],
+"r": [
+0.08,
+0.07,
+0.08
+],
+"p": "green",
+"rings": 3,
+"segs": 6
+},
+{
+"ball": [
+0.08,
+-0.16,
+-0.12
+],
+"r": [
+0.08,
+0.07,
+0.08
+],
+"p": "orange",
+"rings": 3,
+"segs": 6
+},
+{
+"ring": [
+0.0,
+-0.1,
+0.0
+],
+"axis": [
+1.0,
+0.0,
+0.0
+],
+"R": 0.26,
+"r": 0.015,
+"p": "strip",
+"n": 12,
+"sides": 3
+}
+],
+"budget": 900,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"wood": {
+"tile": "planks",
+"k": 1.08
+},
+"dark": {
+"tile": "spruce_planks",
+"k": 1.04
+},
+"pale": {
+"tile": "birch_planks"
+},
+"log": {
+"tile": "log_side"
+},
+"bark": {
+"tile": "spruce_log_side"
+},
+"strip": {
+"tile": "stripped_spruce_log_side"
+},
+"iron": {
+"tile": "anvil"
+},
+"ironlt": {
+"tile": "iron_block"
+},
+"chain": {
+"tile": "chain"
+},
+"gold": {
+"tile": "gold_block"
+},
+"copper": {
+"tile": "copper_block"
+},
+"stone": {
+"tile": "stone_bricks"
+},
+"cobble": {
+"tile": "cobblestone"
+},
+"smooth": {
+"tile": "smooth_stone"
+},
+"dstone": {
+"tile": "polished_basalt"
+},
+"calcite": {
+"tile": "calcite"
+},
+"barrel": {
+"tile": "barrel_side",
+"k": 1.1
+},
+"barreltop": {
+"tile": "barrel_top",
+"k": 1.08
+},
+"books": {
+"tile": "bookshelf"
+},
+"book": {
+"tile": "book"
+},
+"paper": {
+"tile": "paper"
+},
+"map": {
+"tile": "filled_map"
+},
+"candle": {
+"tile": "candle"
+},
+"wool": {
+"tile": "wool"
+},
+"straw": {
+"tile": "thatch"
+},
+"sack": {
+"tile": "brown_wool",
+"k": 1.15
+},
+"red": {
+"tile": "red_wool"
+},
+"blue": {
+"tile": "blue_wool"
+},
+"green": {
+"tile": "green_wool"
+},
+"yellow": {
+"tile": "yellow_wool"
+},
+"cyan": {
+"tile": "cyan_wool"
+},
+"orange": {
+"tile": "orange_wool"
+},
+"purple": {
+"tile": "purple_wool"
+},
+"black": {
+"tile": "black_wool"
+},
+"leaf": {
+"tile": "azalea_leaves"
+},
+"fern": {
+"tile": "fern"
+},
+"vine": {
+"tile": "vine"
+},
+"web": {
+"tile": "cobweb"
+},
+"pot": {
+"tile": "terracotta"
+},
+"clay": {
+"tile": "orange_terracotta"
+},
+"soil": {
+"tile": "dirt"
+},
+"bone": {
+"tile": "bone_block_side"
+},
+"bread": {
+"tile": "bread"
+},
+"cauldron": {
+"tile": "cauldron_side"
+},
+"coal": {
+"tile": "campfire_log"
+},
+"lectern": {
+"tile": "lectern_top"
+},
+"obsid": {
+"tile": "crying_obsidian"
+},
+"amethyst": {
+"tile": "amethyst_block"
+},
+"flame": {
+"glow": [
+255,
+176,
+72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
+]
+},
+"ember": {
+"glow": [
+255,
+110,
+40
+]
+},
+"candleglow": {
+"glow": [
+255,
+214,
+140
+]
+},
+"brew": {
+"glow": [
+96,
+230,
+120
+]
+},
+"arcane": {
+"glow": [
+120,
+170,
+255
+]
+},
+"violet": {
+"glow": [
+200,
+120,
+255
+]
+},
+"rose": {
+"glow": [
+255,
+96,
+140
+]
+},
+"amber": {
+"glow": [
+255,
+190,
+80
+]
+},
+"glass": {
+"glass": [
+190,
+220,
+230
+]
+},
+"gglass": {
+"glass": [
+140,
+210,
+150
+]
+},
+"bglass": {
+"glass": [
+140,
+170,
+230
+]
+},
+"rglass": {
+"glass": [
+220,
+130,
+130
+]
+},
+"wine": {
+"glass": [
+130,
+40,
+60
+]
+}
+}
+},
+"sv_bottles": {
+"ops": [
+{
+"pbox": [
+0.18,
+-0.3,
+0.1
+],
+"h": [
+0.2,
+0.2,
+0.2
+],
+"p": "wood",
+"t": "wood"
+},
+{
+"box": [
+0.18,
+-0.47,
+-0.07
+],
+"h": [
+0.21,
+0.035,
+0.035
+],
+"ch": 0.006,
+"p": "dark"
+},
+{
+"box": [
+0.18,
+-0.47,
+0.27
+],
+"h": [
+0.21,
+0.035,
+0.035
+],
+"ch": 0.006,
+"p": "dark"
+},
+{
+"box": [
+0.01,
+-0.47,
+0.1
+],
+"h": [
+0.035,
+0.035,
+0.21
+],
+"ch": 0.006,
+"p": "dark"
+},
+{
+"box": [
+0.35,
+-0.47,
+0.1
+],
+"h": [
+0.035,
+0.035,
+0.21
+],
+"ch": 0.006,
+"p": "dark"
+},
+{
+"box": [
+0.18,
+-0.13,
+-0.07
+],
+"h": [
+0.21,
+0.035,
+0.035
+],
+"ch": 0.006,
+"p": "dark"
+},
+{
+"box": [
+0.18,
+-0.13,
+0.27
+],
+"h": [
+0.21,
+0.035,
+0.035
+],
+"ch": 0.006,
+"p": "dark"
+},
+{
+"box": [
+0.01,
+-0.13,
+0.1
+],
+"h": [
+0.035,
+0.035,
+0.21
+],
+"ch": 0.006,
+"p": "dark"
+},
+{
+"box": [
+0.35,
+-0.13,
+0.1
+],
+"h": [
+0.035,
+0.035,
+0.21
+],
+"ch": 0.006,
+"p": "dark"
+},
+{
+"box": [
+0.18,
+-0.3,
+0.1
+],
+"h": [
+0.212,
+0.035,
+0.035
+],
+"ch": 0.006,
+"p": "dark",
+"yaw": -45
+},
+{
+"shaft": [
+-0.22,
+-0.5,
+-0.15
+],
+"to": [
+-0.22,
+-0.344,
+-0.15
+],
+"r": [
+0.032,
+0.032
+],
+"p": "wine",
+"n": 6
+},
+{
+"shaft": [
+-0.22,
+-0.344,
+-0.15
+],
+"to": [
+-0.22,
+-0.26,
+-0.15
+],
+"r": [
+0.032,
+0.012
+],
+"p": "wine",
+"n": 6
+},
+{
+"shaft": [
+-0.22,
+-0.26,
+-0.15
+],
+"to": [
+-0.22,
+-0.24,
+-0.15
+],
+"r": [
+0.014,
+0.014
+],
+"p": "wood",
+"n": 4
+},
+{
+"shaft": [
+-0.05,
+-0.5,
+-0.22
+],
+"to": [
+-0.05,
+-0.37,
+-0.22
+],
+"r": [
+0.032,
+0.032
+],
+"p": "gglass",
+"n": 6
+},
+{
+"shaft": [
+-0.05,
+-0.37,
+-0.22
+],
+"to": [
+-0.05,
+-0.3,
+-0.22
+],
+"r": [
+0.032,
+0.012
+],
+"p": "gglass",
+"n": 6
+},
+{
+"shaft": [
+-0.05,
+-0.3,
+-0.22
+],
+"to": [
+-0.05,
+-0.28,
+-0.22
+],
+"r": [
+0.014,
+0.014
+],
+"p": "wood",
+"n": 4
+},
+{
+"shaft": [
+-0.28,
+-0.5,
+0.12
+],
+"to": [
+-0.28,
+-0.383,
+0.12
+],
+"r": [
+0.032,
+0.032
+],
+"p": "rglass",
+"n": 6
+},
+{
+"shaft": [
+-0.28,
+-0.383,
+0.12
+],
+"to": [
+-0.28,
+-0.32,
+0.12
+],
+"r": [
+0.032,
+0.012
+],
+"p": "rglass",
+"n": 6
+},
+{
+"shaft": [
+-0.28,
+-0.32,
+0.12
+],
+"to": [
+-0.28,
+-0.3,
+0.12
+],
+"r": [
+0.014,
+0.014
+],
+"p": "wood",
+"n": 4
+},
+{
+"shaft": [
+0.12,
+-0.1,
+0.05
+],
+"to": [
+0.12,
+0.004,
+0.05
+],
+"r": [
+0.032,
+0.032
+],
+"p": "wine",
+"n": 6
+},
+{
+"shaft": [
+0.12,
+0.004,
+0.05
+],
+"to": [
+0.12,
+0.06,
+0.05
+],
+"r": [
+0.032,
+0.012
+],
+"p": "wine",
+"n": 6
+},
+{
+"shaft": [
+0.12,
+0.06,
+0.05
+],
+"to": [
+0.12,
+0.08,
+0.05
+],
+"r": [
+0.014,
+0.014
+],
+"p": "wood",
+"n": 4
+},
+{
+"shaft": [
+0.25,
+-0.1,
+0.16
+],
+"to": [
+0.25,
+0.004,
+0.16
+],
+"r": [
+0.032,
+0.032
+],
+"p": "wine",
+"n": 6
+},
+{
+"shaft": [
+0.25,
+0.004,
+0.16
+],
+"to": [
+0.25,
+0.06,
+0.16
+],
+"r": [
+0.032,
+0.012
+],
+"p": "wine",
+"n": 6
+},
+{
+"shaft": [
+0.25,
+0.06,
+0.16
+],
+"to": [
+0.25,
+0.08,
+0.16
+],
+"r": [
+0.014,
+0.014
+],
+"p": "wood",
+"n": 4
+}
+],
+"budget": 1300,
+"lo": [
+-0.5,
+-0.505,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"wood": {
+"tile": "planks",
+"k": 1.08
+},
+"dark": {
+"tile": "spruce_planks",
+"k": 1.04
+},
+"pale": {
+"tile": "birch_planks"
+},
+"log": {
+"tile": "log_side"
+},
+"bark": {
+"tile": "spruce_log_side"
+},
+"strip": {
+"tile": "stripped_spruce_log_side"
+},
+"iron": {
+"tile": "anvil"
+},
+"ironlt": {
+"tile": "iron_block"
+},
+"chain": {
+"tile": "chain"
+},
+"gold": {
+"tile": "gold_block"
+},
+"copper": {
+"tile": "copper_block"
+},
+"stone": {
+"tile": "stone_bricks"
+},
+"cobble": {
+"tile": "cobblestone"
+},
+"smooth": {
+"tile": "smooth_stone"
+},
+"dstone": {
+"tile": "polished_basalt"
+},
+"calcite": {
+"tile": "calcite"
+},
+"barrel": {
+"tile": "barrel_side",
+"k": 1.1
+},
+"barreltop": {
+"tile": "barrel_top",
+"k": 1.08
+},
+"books": {
+"tile": "bookshelf"
+},
+"book": {
+"tile": "book"
+},
+"paper": {
+"tile": "paper"
+},
+"map": {
+"tile": "filled_map"
+},
+"candle": {
+"tile": "candle"
+},
+"wool": {
+"tile": "wool"
+},
+"straw": {
+"tile": "thatch"
+},
+"sack": {
+"tile": "brown_wool",
+"k": 1.15
+},
+"red": {
+"tile": "red_wool"
+},
+"blue": {
+"tile": "blue_wool"
+},
+"green": {
+"tile": "green_wool"
+},
+"yellow": {
+"tile": "yellow_wool"
+},
+"cyan": {
+"tile": "cyan_wool"
+},
+"orange": {
+"tile": "orange_wool"
+},
+"purple": {
+"tile": "purple_wool"
+},
+"black": {
+"tile": "black_wool"
+},
+"leaf": {
+"tile": "azalea_leaves"
+},
+"fern": {
+"tile": "fern"
+},
+"vine": {
+"tile": "vine"
+},
+"web": {
+"tile": "cobweb"
+},
+"pot": {
+"tile": "terracotta"
+},
+"clay": {
+"tile": "orange_terracotta"
+},
+"soil": {
+"tile": "dirt"
+},
+"bone": {
+"tile": "bone_block_side"
+},
+"bread": {
+"tile": "bread"
+},
+"cauldron": {
+"tile": "cauldron_side"
+},
+"coal": {
+"tile": "campfire_log"
+},
+"lectern": {
+"tile": "lectern_top"
+},
+"obsid": {
+"tile": "crying_obsidian"
+},
+"amethyst": {
+"tile": "amethyst_block"
+},
+"flame": {
+"glow": [
+255,
+176,
+72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
+]
+},
+"ember": {
+"glow": [
+255,
+110,
+40
+]
+},
+"candleglow": {
+"glow": [
+255,
+214,
+140
+]
+},
+"brew": {
+"glow": [
+96,
+230,
+120
+]
+},
+"arcane": {
+"glow": [
+120,
+170,
+255
+]
+},
+"violet": {
+"glow": [
+200,
+120,
+255
+]
+},
+"rose": {
+"glow": [
+255,
+96,
+140
+]
+},
+"amber": {
+"glow": [
+255,
+190,
+80
+]
+},
+"glass": {
+"glass": [
+190,
+220,
+230
+]
+},
+"gglass": {
+"glass": [
+140,
+210,
+150
+]
+},
+"bglass": {
+"glass": [
+140,
+170,
+230
+]
+},
+"rglass": {
+"glass": [
+220,
+130,
+130
+]
+},
+"wine": {
+"glass": [
+130,
+40,
+60
+]
+}
+}
+},
+"sv_lantern_floor": {
+"ops": [
+{
+"shaft": [
+0.0,
+-0.5,
+0.0
+],
+"to": [
+0.0,
+-0.46,
+0.0
+],
+"r": [
+0.12,
+0.12
+],
+"p": "iron",
+"n": 8
+},
+{
+"box": [
+0.0,
+-0.3,
+0.0
+],
+"h": [
+0.08,
+0.14,
+0.08
+],
+"ch": 0.004,
+"p": "lampglass"
+},
+{
+"ball": [
+0.0,
+-0.3,
+0.0
+],
+"r": [
+0.04,
+0.07,
+0.04
+],
+"p": "flame",
+"rings": 3,
+"segs": 6
+},
+{
+"box": [
+0.0,
+-0.15,
+0.0
+],
+"h": [
+0.1,
+0.015,
+0.1
+],
+"ch": 0.01,
+"p": "iron"
+},
+{
+"shaft": [
+0.0,
+-0.14,
+0.0
+],
+"to": [
+0.0,
+-0.06,
+0.0
+],
+"r": [
+0.07,
+0.02
+],
+"p": "iron",
+"n": 6
+},
+{
+"ring": [
+0.0,
+0.0,
+0.0
+],
+"axis": [
+1.0,
+0.0,
+0.0
+],
+"R": 0.06,
+"r": 0.008,
+"p": "iron",
+"n": 10,
+"sides": 3
+},
+{
+"box": [
+-0.085,
+-0.3,
+-0.085
+],
+"h": [
+0.012,
+0.16,
+0.012
+],
+"ch": 0.003,
+"p": "iron"
+},
+{
+"box": [
+-0.085,
+-0.3,
+0.085
+],
+"h": [
+0.012,
+0.16,
+0.012
+],
+"ch": 0.003,
+"p": "iron"
+},
+{
+"box": [
+0.085,
+-0.3,
+-0.085
+],
+"h": [
+0.012,
+0.16,
+0.012
+],
+"ch": 0.003,
+"p": "iron"
+},
+{
+"box": [
+0.085,
+-0.3,
+0.085
+],
+"h": [
+0.012,
+0.16,
+0.012
+],
+"ch": 0.003,
+"p": "iron"
+}
+],
+"budget": 700,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"wood": {
+"tile": "planks",
+"k": 1.08
+},
+"dark": {
+"tile": "spruce_planks",
+"k": 1.04
+},
+"pale": {
+"tile": "birch_planks"
+},
+"log": {
+"tile": "log_side"
+},
+"bark": {
+"tile": "spruce_log_side"
+},
+"strip": {
+"tile": "stripped_spruce_log_side"
+},
+"iron": {
+"tile": "anvil"
+},
+"ironlt": {
+"tile": "iron_block"
+},
+"chain": {
+"tile": "chain"
+},
+"gold": {
+"tile": "gold_block"
+},
+"copper": {
+"tile": "copper_block"
+},
+"stone": {
+"tile": "stone_bricks"
+},
+"cobble": {
+"tile": "cobblestone"
+},
+"smooth": {
+"tile": "smooth_stone"
+},
+"dstone": {
+"tile": "polished_basalt"
+},
+"calcite": {
+"tile": "calcite"
+},
+"barrel": {
+"tile": "barrel_side",
+"k": 1.1
+},
+"barreltop": {
+"tile": "barrel_top",
+"k": 1.08
+},
+"books": {
+"tile": "bookshelf"
+},
+"book": {
+"tile": "book"
+},
+"paper": {
+"tile": "paper"
+},
+"map": {
+"tile": "filled_map"
+},
+"candle": {
+"tile": "candle"
+},
+"wool": {
+"tile": "wool"
+},
+"straw": {
+"tile": "thatch"
+},
+"sack": {
+"tile": "brown_wool",
+"k": 1.15
+},
+"red": {
+"tile": "red_wool"
+},
+"blue": {
+"tile": "blue_wool"
+},
+"green": {
+"tile": "green_wool"
+},
+"yellow": {
+"tile": "yellow_wool"
+},
+"cyan": {
+"tile": "cyan_wool"
+},
+"orange": {
+"tile": "orange_wool"
+},
+"purple": {
+"tile": "purple_wool"
+},
+"black": {
+"tile": "black_wool"
+},
+"leaf": {
+"tile": "azalea_leaves"
+},
+"fern": {
+"tile": "fern"
+},
+"vine": {
+"tile": "vine"
+},
+"web": {
+"tile": "cobweb"
+},
+"pot": {
+"tile": "terracotta"
+},
+"clay": {
+"tile": "orange_terracotta"
+},
+"soil": {
+"tile": "dirt"
+},
+"bone": {
+"tile": "bone_block_side"
+},
+"bread": {
+"tile": "bread"
+},
+"cauldron": {
+"tile": "cauldron_side"
+},
+"coal": {
+"tile": "campfire_log"
+},
+"lectern": {
+"tile": "lectern_top"
+},
+"obsid": {
+"tile": "crying_obsidian"
+},
+"amethyst": {
+"tile": "amethyst_block"
+},
+"flame": {
+"glow": [
+255,
+176,
+72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
+]
+},
+"ember": {
+"glow": [
+255,
+110,
+40
+]
+},
+"candleglow": {
+"glow": [
+255,
+214,
+140
+]
+},
+"brew": {
+"glow": [
+96,
+230,
+120
+]
+},
+"arcane": {
+"glow": [
+120,
+170,
+255
+]
+},
+"violet": {
+"glow": [
+200,
+120,
+255
+]
+},
+"rose": {
+"glow": [
+255,
+96,
+140
+]
+},
+"amber": {
+"glow": [
+255,
+190,
+80
+]
+},
+"glass": {
+"glass": [
+190,
+220,
+230
+]
+},
+"gglass": {
+"glass": [
+140,
+210,
+150
+]
+},
+"bglass": {
+"glass": [
+140,
+170,
+230
+]
+},
+"rglass": {
+"glass": [
+220,
+130,
+130
+]
+},
+"wine": {
+"glass": [
+130,
+40,
+60
+]
+}
+}
+},
+"sv_weapon_rack": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.46,
+-0.1
+],
+"h": [
+0.42,
+0.04,
+0.14
+],
+"p": "dark",
+"t": "wood"
+},
+{
+"box": [
+-0.38,
+-0.05,
+-0.18
+],
+"h": [
+0.03,
+0.42,
+0.03
+],
+"ch": 0.015,
+"p": "dark"
+},
+{
+"box": [
+0.38,
+-0.05,
+-0.18
+],
+"h": [
+0.03,
+0.42,
+0.03
+],
+"ch": 0.015,
+"p": "dark"
+},
+{
+"pbox": [
+0.0,
+0.18,
+-0.18
+],
+"h": [
+0.4,
+0.03,
+0.05
+],
+"p": "dark",
+"t": "wood"
+},
+{
+"box": [
+-0.22,
+-0.02,
+-0.12
+],
+"h": [
+0.025,
+0.36,
+0.006
+],
+"ch": 0.002,
+"p": "ironlt"
+},
+{
+"box": [
+-0.22,
+0.36,
+-0.12
+],
+"h": [
+0.07,
+0.015,
+0.02
+],
+"ch": 0.004,
+"p": "iron"
+},
+{
+"box": [
+-0.22,
+0.44,
+-0.12
+],
+"h": [
+0.015,
+0.06,
+0.015
+],
+"ch": 0.004,
+"p": "strip"
+},
+{
+"box": [
+-0.05,
+-0.02,
+-0.12
+],
+"h": [
+0.025,
+0.36,
+0.006
+],
+"ch": 0.002,
+"p": "ironlt"
+},
+{
+"box": [
+-0.05,
+0.36,
+-0.12
+],
+"h": [
+0.07,
+0.015,
+0.02
+],
+"ch": 0.004,
+"p": "iron"
+},
+{
+"box": [
+-0.05,
+0.44,
+-0.12
+],
+"h": [
+0.015,
+0.06,
+0.015
+],
+"ch": 0.004,
+"p": "strip"
+},
+{
+"box": [
+0.12,
+-0.02,
+-0.12
+],
+"h": [
+0.025,
+0.36,
+0.006
+],
+"ch": 0.002,
+"p": "ironlt"
+},
+{
+"box": [
+0.12,
+0.36,
+-0.12
+],
+"h": [
+0.07,
+0.015,
+0.02
+],
+"ch": 0.004,
+"p": "iron"
+},
+{
+"box": [
+0.12,
+0.44,
+-0.12
+],
+"h": [
+0.015,
+0.06,
+0.015
+],
+"ch": 0.004,
+"p": "strip"
+},
+{
+"shaft": [
+0.3,
+-0.2,
+0.08
+],
+"to": [
+0.27,
+-0.2,
+0.14
+],
+"r": [
+0.2,
+0.2
+],
+"p": "red",
+"n": 10
+},
+{
+"ball": [
+0.27,
+-0.2,
+0.15
+],
+"r": [
+0.06,
+0.06,
+0.03
+],
+"p": "ironlt",
+"rings": 3,
+"segs": 6
+}
+],
+"budget": 900,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"wood": {
+"tile": "planks",
+"k": 1.08
+},
+"dark": {
+"tile": "spruce_planks",
+"k": 1.04
+},
+"pale": {
+"tile": "birch_planks"
+},
+"log": {
+"tile": "log_side"
+},
+"bark": {
+"tile": "spruce_log_side"
+},
+"strip": {
+"tile": "stripped_spruce_log_side"
+},
+"iron": {
+"tile": "anvil"
+},
+"ironlt": {
+"tile": "iron_block"
+},
+"chain": {
+"tile": "chain"
+},
+"gold": {
+"tile": "gold_block"
+},
+"copper": {
+"tile": "copper_block"
+},
+"stone": {
+"tile": "stone_bricks"
+},
+"cobble": {
+"tile": "cobblestone"
+},
+"smooth": {
+"tile": "smooth_stone"
+},
+"dstone": {
+"tile": "polished_basalt"
+},
+"calcite": {
+"tile": "calcite"
+},
+"barrel": {
+"tile": "barrel_side",
+"k": 1.1
+},
+"barreltop": {
+"tile": "barrel_top",
+"k": 1.08
+},
+"books": {
+"tile": "bookshelf"
+},
+"book": {
+"tile": "book"
+},
+"paper": {
+"tile": "paper"
+},
+"map": {
+"tile": "filled_map"
+},
+"candle": {
+"tile": "candle"
+},
+"wool": {
+"tile": "wool"
+},
+"straw": {
+"tile": "thatch"
+},
+"sack": {
+"tile": "brown_wool",
+"k": 1.15
+},
+"red": {
+"tile": "red_wool"
+},
+"blue": {
+"tile": "blue_wool"
+},
+"green": {
+"tile": "green_wool"
+},
+"yellow": {
+"tile": "yellow_wool"
+},
+"cyan": {
+"tile": "cyan_wool"
+},
+"orange": {
+"tile": "orange_wool"
+},
+"purple": {
+"tile": "purple_wool"
+},
+"black": {
+"tile": "black_wool"
+},
+"leaf": {
+"tile": "azalea_leaves"
+},
+"fern": {
+"tile": "fern"
+},
+"vine": {
+"tile": "vine"
+},
+"web": {
+"tile": "cobweb"
+},
+"pot": {
+"tile": "terracotta"
+},
+"clay": {
+"tile": "orange_terracotta"
+},
+"soil": {
+"tile": "dirt"
+},
+"bone": {
+"tile": "bone_block_side"
+},
+"bread": {
+"tile": "bread"
+},
+"cauldron": {
+"tile": "cauldron_side"
+},
+"coal": {
+"tile": "campfire_log"
+},
+"lectern": {
+"tile": "lectern_top"
+},
+"obsid": {
+"tile": "crying_obsidian"
+},
+"amethyst": {
+"tile": "amethyst_block"
+},
+"flame": {
+"glow": [
+255,
+176,
+72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
+]
+},
+"ember": {
+"glow": [
+255,
+110,
+40
+]
+},
+"candleglow": {
+"glow": [
+255,
+214,
+140
+]
+},
+"brew": {
+"glow": [
+96,
+230,
+120
+]
+},
+"arcane": {
+"glow": [
+120,
+170,
+255
+]
+},
+"violet": {
+"glow": [
+200,
+120,
+255
+]
+},
+"rose": {
+"glow": [
+255,
+96,
+140
+]
+},
+"amber": {
+"glow": [
+255,
+190,
+80
+]
+},
+"glass": {
+"glass": [
+190,
+220,
+230
+]
+},
+"gglass": {
+"glass": [
+140,
+210,
+150
+]
+},
+"bglass": {
+"glass": [
+140,
+170,
+230
+]
+},
+"rglass": {
+"glass": [
+220,
+130,
+130
+]
+},
+"wine": {
+"glass": [
+130,
+40,
+60
+]
+}
+}
+},
+"sv_hay": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.24,
+0.0
+],
+"h": [
+0.46,
+0.26,
+0.36
+],
+"p": "straw",
+"t": "straw"
+},
+{
+"box": [
+-0.2,
+-0.24,
+0.0
+],
+"h": [
+0.012,
+0.265,
+0.365
+],
+"ch": 0.002,
+"p": "strip"
+},
+{
+"box": [
+0.2,
+-0.24,
+0.0
+],
+"h": [
+0.012,
+0.265,
+0.365
+],
+"ch": 0.002,
+"p": "strip"
+}
+],
+"budget": 300,
+"lo": [
+-0.5,
+-0.505,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"wood": {
+"tile": "planks",
+"k": 1.08
+},
+"dark": {
+"tile": "spruce_planks",
+"k": 1.04
+},
+"pale": {
+"tile": "birch_planks"
+},
+"log": {
+"tile": "log_side"
+},
+"bark": {
+"tile": "spruce_log_side"
+},
+"strip": {
+"tile": "stripped_spruce_log_side"
+},
+"iron": {
+"tile": "anvil"
+},
+"ironlt": {
+"tile": "iron_block"
+},
+"chain": {
+"tile": "chain"
+},
+"gold": {
+"tile": "gold_block"
+},
+"copper": {
+"tile": "copper_block"
+},
+"stone": {
+"tile": "stone_bricks"
+},
+"cobble": {
+"tile": "cobblestone"
+},
+"smooth": {
+"tile": "smooth_stone"
+},
+"dstone": {
+"tile": "polished_basalt"
+},
+"calcite": {
+"tile": "calcite"
+},
+"barrel": {
+"tile": "barrel_side",
+"k": 1.1
+},
+"barreltop": {
+"tile": "barrel_top",
+"k": 1.08
+},
+"books": {
+"tile": "bookshelf"
+},
+"book": {
+"tile": "book"
+},
+"paper": {
+"tile": "paper"
+},
+"map": {
+"tile": "filled_map"
+},
+"candle": {
+"tile": "candle"
+},
+"wool": {
+"tile": "wool"
+},
+"straw": {
+"tile": "thatch"
+},
+"sack": {
+"tile": "brown_wool",
+"k": 1.15
+},
+"red": {
+"tile": "red_wool"
+},
+"blue": {
+"tile": "blue_wool"
+},
+"green": {
+"tile": "green_wool"
+},
+"yellow": {
+"tile": "yellow_wool"
+},
+"cyan": {
+"tile": "cyan_wool"
+},
+"orange": {
+"tile": "orange_wool"
+},
+"purple": {
+"tile": "purple_wool"
+},
+"black": {
+"tile": "black_wool"
+},
+"leaf": {
+"tile": "azalea_leaves"
+},
+"fern": {
+"tile": "fern"
+},
+"vine": {
+"tile": "vine"
+},
+"web": {
+"tile": "cobweb"
+},
+"pot": {
+"tile": "terracotta"
+},
+"clay": {
+"tile": "orange_terracotta"
+},
+"soil": {
+"tile": "dirt"
+},
+"bone": {
+"tile": "bone_block_side"
+},
+"bread": {
+"tile": "bread"
+},
+"cauldron": {
+"tile": "cauldron_side"
+},
+"coal": {
+"tile": "campfire_log"
+},
+"lectern": {
+"tile": "lectern_top"
+},
+"obsid": {
+"tile": "crying_obsidian"
+},
+"amethyst": {
+"tile": "amethyst_block"
+},
+"flame": {
+"glow": [
+255,
+176,
+72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -18267,46 +21941,32 @@
 "sv_rug_red": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
--0.495,
+-0.497,
 0.0
 ],
 "h": [
 0.48,
-0.005,
+0.003,
 0.46
 ],
-"ch": 0.002,
-"p": "red"
+"p": "yellow",
+"t": "yellow"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.493,
 0.0
 ],
 "h": [
-0.42,
-0.005,
-0.4
+0.44,
+0.003,
+0.42
 ],
-"ch": 0.002,
-"p": "black"
-},
-{
-"box": [
-0.0,
--0.491,
-0.0
-],
-"h": [
-0.38,
-0.005,
-0.36
-],
-"ch": 0.002,
-"p": "red"
+"p": "red",
+"t": "red"
 }
 ],
 "budget": 300,
@@ -18322,10 +21982,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -18370,10 +22032,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -18471,6 +22135,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -18610,7 +22281,7 @@
 "segs": 4
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.0,
 -0.44
@@ -18620,8 +22291,9 @@
 0.42,
 0.006
 ],
-"ch": 0.002,
-"p": "red"
+"p": "red",
+"t": "red",
+"f": "red"
 },
 {
 "box": [
@@ -18730,10 +22402,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -18778,10 +22452,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -18879,6 +22555,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -18985,7 +22668,7 @@
 "f": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.16,
 0.14
@@ -18995,8 +22678,8 @@
 0.03,
 0.32
 ],
-"ch": 0.01,
-"p": "dark"
+"p": "dark",
+"t": "wood"
 },
 {
 "shaft": [
@@ -19071,22 +22754,57 @@
 "n": 5
 },
 {
-"box": [
-0.0,
-1.28,
-0.0
-],
-"h": [
-0.54,
-0.012,
+"quad": [
+[
+-0.55,
+1.14,
 0.5
 ],
-"ch": 0.004,
-"p": "red",
-"tilt": 17
+[
+0.55,
+1.14,
+0.5
+],
+[
+0.55,
+1.44,
+-0.48
+],
+[
+-0.55,
+1.44,
+-0.48
+]
+],
+"p": "red"
 },
 {
-"box": [
+"quad": [
+[
+-0.55,
+1.44,
+-0.48
+],
+[
+0.55,
+1.44,
+-0.48
+],
+[
+0.55,
+1.14,
+0.5
+],
+[
+-0.55,
+1.14,
+0.5
+]
+],
+"p": "red"
+},
+{
+"pbox": [
 0.0,
 1.05,
 0.49
@@ -19096,8 +22814,9 @@
 0.08,
 0.006
 ],
-"ch": 0.002,
-"p": "red"
+"p": "red",
+"t": "red",
+"f": "red"
 },
 {
 "box": [
@@ -19220,21 +22939,23 @@
 ],
 "budget": 1400,
 "lo": [
--0.54,
+-0.55,
 -0.5,
 -0.5
 ],
 "hi": [
-0.54,
-1.4377,
+0.55,
+1.44,
 0.5
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -19279,10 +23000,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -19380,6 +23103,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -19471,46 +23201,32 @@
 "sv_rug_blue": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
--0.495,
+-0.497,
 0.0
 ],
 "h": [
 0.48,
-0.005,
+0.003,
 0.46
 ],
-"ch": 0.002,
-"p": "blue"
+"p": "yellow",
+"t": "yellow"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.493,
 0.0
 ],
 "h": [
-0.42,
-0.005,
-0.4
+0.44,
+0.003,
+0.42
 ],
-"ch": 0.002,
-"p": "black"
-},
-{
-"box": [
-0.0,
--0.491,
-0.0
-],
-"h": [
-0.38,
-0.005,
-0.36
-],
-"ch": 0.002,
-"p": "blue"
+"p": "blue",
+"t": "blue"
 }
 ],
 "budget": 300,
@@ -19526,10 +23242,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -19574,10 +23292,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -19675,6 +23395,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -19814,7 +23541,7 @@
 "segs": 4
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.0,
 -0.44
@@ -19824,8 +23551,9 @@
 0.42,
 0.006
 ],
-"ch": 0.002,
-"p": "blue"
+"p": "blue",
+"t": "blue",
+"f": "blue"
 },
 {
 "box": [
@@ -19934,10 +23662,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -19982,10 +23712,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -20083,6 +23815,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -20189,7 +23928,7 @@
 "f": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.16,
 0.14
@@ -20199,8 +23938,8 @@
 0.03,
 0.32
 ],
-"ch": 0.01,
-"p": "dark"
+"p": "dark",
+"t": "wood"
 },
 {
 "shaft": [
@@ -20275,22 +24014,57 @@
 "n": 5
 },
 {
-"box": [
-0.0,
-1.28,
-0.0
-],
-"h": [
-0.54,
-0.012,
+"quad": [
+[
+-0.55,
+1.14,
 0.5
 ],
-"ch": 0.004,
-"p": "blue",
-"tilt": 17
+[
+0.55,
+1.14,
+0.5
+],
+[
+0.55,
+1.44,
+-0.48
+],
+[
+-0.55,
+1.44,
+-0.48
+]
+],
+"p": "blue"
 },
 {
-"box": [
+"quad": [
+[
+-0.55,
+1.44,
+-0.48
+],
+[
+0.55,
+1.44,
+-0.48
+],
+[
+0.55,
+1.14,
+0.5
+],
+[
+-0.55,
+1.14,
+0.5
+]
+],
+"p": "blue"
+},
+{
+"pbox": [
 0.0,
 1.05,
 0.49
@@ -20300,8 +24074,9 @@
 0.08,
 0.006
 ],
-"ch": 0.002,
-"p": "blue"
+"p": "blue",
+"t": "blue",
+"f": "blue"
 },
 {
 "box": [
@@ -20424,21 +24199,23 @@
 ],
 "budget": 1400,
 "lo": [
--0.54,
+-0.55,
 -0.5,
 -0.5
 ],
 "hi": [
-0.54,
-1.4377,
+0.55,
+1.44,
 0.5
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -20483,10 +24260,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -20584,6 +24363,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -20675,46 +24461,32 @@
 "sv_rug_green": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
--0.495,
+-0.497,
 0.0
 ],
 "h": [
 0.48,
-0.005,
+0.003,
 0.46
 ],
-"ch": 0.002,
-"p": "green"
+"p": "yellow",
+"t": "yellow"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.493,
 0.0
 ],
 "h": [
-0.42,
-0.005,
-0.4
+0.44,
+0.003,
+0.42
 ],
-"ch": 0.002,
-"p": "black"
-},
-{
-"box": [
-0.0,
--0.491,
-0.0
-],
-"h": [
-0.38,
-0.005,
-0.36
-],
-"ch": 0.002,
-"p": "green"
+"p": "green",
+"t": "green"
 }
 ],
 "budget": 300,
@@ -20730,10 +24502,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -20778,10 +24552,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -20879,6 +24655,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -21018,7 +24801,7 @@
 "segs": 4
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.0,
 -0.44
@@ -21028,8 +24811,9 @@
 0.42,
 0.006
 ],
-"ch": 0.002,
-"p": "green"
+"p": "green",
+"t": "green",
+"f": "green"
 },
 {
 "box": [
@@ -21138,10 +24922,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -21186,10 +24972,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -21287,6 +25075,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -21393,7 +25188,7 @@
 "f": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.16,
 0.14
@@ -21403,8 +25198,8 @@
 0.03,
 0.32
 ],
-"ch": 0.01,
-"p": "dark"
+"p": "dark",
+"t": "wood"
 },
 {
 "shaft": [
@@ -21479,22 +25274,57 @@
 "n": 5
 },
 {
-"box": [
-0.0,
-1.28,
-0.0
-],
-"h": [
-0.54,
-0.012,
+"quad": [
+[
+-0.55,
+1.14,
 0.5
 ],
-"ch": 0.004,
-"p": "green",
-"tilt": 17
+[
+0.55,
+1.14,
+0.5
+],
+[
+0.55,
+1.44,
+-0.48
+],
+[
+-0.55,
+1.44,
+-0.48
+]
+],
+"p": "green"
 },
 {
-"box": [
+"quad": [
+[
+-0.55,
+1.44,
+-0.48
+],
+[
+0.55,
+1.44,
+-0.48
+],
+[
+0.55,
+1.14,
+0.5
+],
+[
+-0.55,
+1.14,
+0.5
+]
+],
+"p": "green"
+},
+{
+"pbox": [
 0.0,
 1.05,
 0.49
@@ -21504,8 +25334,9 @@
 0.08,
 0.006
 ],
-"ch": 0.002,
-"p": "green"
+"p": "green",
+"t": "green",
+"f": "green"
 },
 {
 "box": [
@@ -21628,21 +25459,23 @@
 ],
 "budget": 1400,
 "lo": [
--0.54,
+-0.55,
 -0.5,
 -0.5
 ],
 "hi": [
-0.54,
-1.4377,
+0.55,
+1.44,
 0.5
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -21687,10 +25520,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -21788,6 +25623,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -21879,46 +25721,32 @@
 "sv_rug_yellow": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
--0.495,
+-0.497,
 0.0
 ],
 "h": [
 0.48,
-0.005,
+0.003,
 0.46
 ],
-"ch": 0.002,
-"p": "yellow"
+"p": "yellow",
+"t": "yellow"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.493,
 0.0
 ],
 "h": [
-0.42,
-0.005,
-0.4
+0.44,
+0.003,
+0.42
 ],
-"ch": 0.002,
-"p": "black"
-},
-{
-"box": [
-0.0,
--0.491,
-0.0
-],
-"h": [
-0.38,
-0.005,
-0.36
-],
-"ch": 0.002,
-"p": "yellow"
+"p": "yellow",
+"t": "yellow"
 }
 ],
 "budget": 300,
@@ -21934,10 +25762,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -21982,10 +25812,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -22083,6 +25915,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -22222,7 +26061,7 @@
 "segs": 4
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.0,
 -0.44
@@ -22232,8 +26071,9 @@
 0.42,
 0.006
 ],
-"ch": 0.002,
-"p": "yellow"
+"p": "yellow",
+"t": "yellow",
+"f": "yellow"
 },
 {
 "box": [
@@ -22342,10 +26182,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -22390,10 +26232,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -22491,6 +26335,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -22597,7 +26448,7 @@
 "f": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.16,
 0.14
@@ -22607,8 +26458,8 @@
 0.03,
 0.32
 ],
-"ch": 0.01,
-"p": "dark"
+"p": "dark",
+"t": "wood"
 },
 {
 "shaft": [
@@ -22683,22 +26534,57 @@
 "n": 5
 },
 {
-"box": [
-0.0,
-1.28,
-0.0
-],
-"h": [
-0.54,
-0.012,
+"quad": [
+[
+-0.55,
+1.14,
 0.5
 ],
-"ch": 0.004,
-"p": "yellow",
-"tilt": 17
+[
+0.55,
+1.14,
+0.5
+],
+[
+0.55,
+1.44,
+-0.48
+],
+[
+-0.55,
+1.44,
+-0.48
+]
+],
+"p": "yellow"
 },
 {
-"box": [
+"quad": [
+[
+-0.55,
+1.44,
+-0.48
+],
+[
+0.55,
+1.44,
+-0.48
+],
+[
+0.55,
+1.14,
+0.5
+],
+[
+-0.55,
+1.14,
+0.5
+]
+],
+"p": "yellow"
+},
+{
+"pbox": [
 0.0,
 1.05,
 0.49
@@ -22708,8 +26594,9 @@
 0.08,
 0.006
 ],
-"ch": 0.002,
-"p": "yellow"
+"p": "yellow",
+"t": "yellow",
+"f": "yellow"
 },
 {
 "box": [
@@ -22832,21 +26719,23 @@
 ],
 "budget": 1400,
 "lo": [
--0.54,
+-0.55,
 -0.5,
 -0.5
 ],
 "hi": [
-0.54,
-1.4377,
+0.55,
+1.44,
 0.5
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -22891,10 +26780,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -22992,6 +26883,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -23083,46 +26981,32 @@
 "sv_rug_cyan": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
--0.495,
+-0.497,
 0.0
 ],
 "h": [
 0.48,
-0.005,
+0.003,
 0.46
 ],
-"ch": 0.002,
-"p": "cyan"
+"p": "yellow",
+"t": "yellow"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.493,
 0.0
 ],
 "h": [
-0.42,
-0.005,
-0.4
+0.44,
+0.003,
+0.42
 ],
-"ch": 0.002,
-"p": "black"
-},
-{
-"box": [
-0.0,
--0.491,
-0.0
-],
-"h": [
-0.38,
-0.005,
-0.36
-],
-"ch": 0.002,
-"p": "cyan"
+"p": "cyan",
+"t": "cyan"
 }
 ],
 "budget": 300,
@@ -23138,10 +27022,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -23186,10 +27072,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -23287,6 +27175,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -23426,7 +27321,7 @@
 "segs": 4
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.0,
 -0.44
@@ -23436,8 +27331,9 @@
 0.42,
 0.006
 ],
-"ch": 0.002,
-"p": "cyan"
+"p": "cyan",
+"t": "cyan",
+"f": "cyan"
 },
 {
 "box": [
@@ -23546,10 +27442,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -23594,10 +27492,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -23695,6 +27595,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -23801,7 +27708,7 @@
 "f": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.16,
 0.14
@@ -23811,8 +27718,8 @@
 0.03,
 0.32
 ],
-"ch": 0.01,
-"p": "dark"
+"p": "dark",
+"t": "wood"
 },
 {
 "shaft": [
@@ -23887,22 +27794,57 @@
 "n": 5
 },
 {
-"box": [
-0.0,
-1.28,
-0.0
-],
-"h": [
-0.54,
-0.012,
+"quad": [
+[
+-0.55,
+1.14,
 0.5
 ],
-"ch": 0.004,
-"p": "cyan",
-"tilt": 17
+[
+0.55,
+1.14,
+0.5
+],
+[
+0.55,
+1.44,
+-0.48
+],
+[
+-0.55,
+1.44,
+-0.48
+]
+],
+"p": "cyan"
 },
 {
-"box": [
+"quad": [
+[
+-0.55,
+1.44,
+-0.48
+],
+[
+0.55,
+1.44,
+-0.48
+],
+[
+0.55,
+1.14,
+0.5
+],
+[
+-0.55,
+1.14,
+0.5
+]
+],
+"p": "cyan"
+},
+{
+"pbox": [
 0.0,
 1.05,
 0.49
@@ -23912,8 +27854,9 @@
 0.08,
 0.006
 ],
-"ch": 0.002,
-"p": "cyan"
+"p": "cyan",
+"t": "cyan",
+"f": "cyan"
 },
 {
 "box": [
@@ -24036,21 +27979,23 @@
 ],
 "budget": 1400,
 "lo": [
--0.54,
+-0.55,
 -0.5,
 -0.5
 ],
 "hi": [
-0.54,
-1.4377,
+0.55,
+1.44,
 0.5
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -24095,10 +28040,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -24196,6 +28143,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -24287,46 +28241,32 @@
 "sv_rug_orange": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
--0.495,
+-0.497,
 0.0
 ],
 "h": [
 0.48,
-0.005,
+0.003,
 0.46
 ],
-"ch": 0.002,
-"p": "orange"
+"p": "yellow",
+"t": "yellow"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.493,
 0.0
 ],
 "h": [
-0.42,
-0.005,
-0.4
+0.44,
+0.003,
+0.42
 ],
-"ch": 0.002,
-"p": "black"
-},
-{
-"box": [
-0.0,
--0.491,
-0.0
-],
-"h": [
-0.38,
-0.005,
-0.36
-],
-"ch": 0.002,
-"p": "orange"
+"p": "orange",
+"t": "orange"
 }
 ],
 "budget": 300,
@@ -24342,10 +28282,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -24390,10 +28332,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -24491,6 +28435,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -24630,7 +28581,7 @@
 "segs": 4
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.0,
 -0.44
@@ -24640,8 +28591,9 @@
 0.42,
 0.006
 ],
-"ch": 0.002,
-"p": "orange"
+"p": "orange",
+"t": "orange",
+"f": "orange"
 },
 {
 "box": [
@@ -24750,10 +28702,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -24798,10 +28752,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -24899,6 +28855,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -25005,7 +28968,7 @@
 "f": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.16,
 0.14
@@ -25015,8 +28978,8 @@
 0.03,
 0.32
 ],
-"ch": 0.01,
-"p": "dark"
+"p": "dark",
+"t": "wood"
 },
 {
 "shaft": [
@@ -25091,22 +29054,57 @@
 "n": 5
 },
 {
-"box": [
-0.0,
-1.28,
-0.0
-],
-"h": [
-0.54,
-0.012,
+"quad": [
+[
+-0.55,
+1.14,
 0.5
 ],
-"ch": 0.004,
-"p": "orange",
-"tilt": 17
+[
+0.55,
+1.14,
+0.5
+],
+[
+0.55,
+1.44,
+-0.48
+],
+[
+-0.55,
+1.44,
+-0.48
+]
+],
+"p": "orange"
 },
 {
-"box": [
+"quad": [
+[
+-0.55,
+1.44,
+-0.48
+],
+[
+0.55,
+1.44,
+-0.48
+],
+[
+0.55,
+1.14,
+0.5
+],
+[
+-0.55,
+1.14,
+0.5
+]
+],
+"p": "orange"
+},
+{
+"pbox": [
 0.0,
 1.05,
 0.49
@@ -25116,8 +29114,9 @@
 0.08,
 0.006
 ],
-"ch": 0.002,
-"p": "orange"
+"p": "orange",
+"t": "orange",
+"f": "orange"
 },
 {
 "box": [
@@ -25240,21 +29239,23 @@
 ],
 "budget": 1400,
 "lo": [
--0.54,
+-0.55,
 -0.5,
 -0.5
 ],
 "hi": [
-0.54,
-1.4377,
+0.55,
+1.44,
 0.5
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -25299,10 +29300,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -25400,6 +29403,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -25491,46 +29501,32 @@
 "sv_rug_purple": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
--0.495,
+-0.497,
 0.0
 ],
 "h": [
 0.48,
-0.005,
+0.003,
 0.46
 ],
-"ch": 0.002,
-"p": "purple"
+"p": "yellow",
+"t": "yellow"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.493,
 0.0
 ],
 "h": [
-0.42,
-0.005,
-0.4
+0.44,
+0.003,
+0.42
 ],
-"ch": 0.002,
-"p": "black"
-},
-{
-"box": [
-0.0,
--0.491,
-0.0
-],
-"h": [
-0.38,
-0.005,
-0.36
-],
-"ch": 0.002,
-"p": "purple"
+"p": "purple",
+"t": "purple"
 }
 ],
 "budget": 300,
@@ -25546,10 +29542,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -25594,10 +29592,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -25695,6 +29695,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -25834,7 +29841,7 @@
 "segs": 4
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.0,
 -0.44
@@ -25844,8 +29851,9 @@
 0.42,
 0.006
 ],
-"ch": 0.002,
-"p": "purple"
+"p": "purple",
+"t": "purple",
+"f": "purple"
 },
 {
 "box": [
@@ -25954,10 +29962,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -26002,10 +30012,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -26103,6 +30115,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -26209,7 +30228,7 @@
 "f": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.16,
 0.14
@@ -26219,8 +30238,8 @@
 0.03,
 0.32
 ],
-"ch": 0.01,
-"p": "dark"
+"p": "dark",
+"t": "wood"
 },
 {
 "shaft": [
@@ -26295,22 +30314,57 @@
 "n": 5
 },
 {
-"box": [
-0.0,
-1.28,
-0.0
-],
-"h": [
-0.54,
-0.012,
+"quad": [
+[
+-0.55,
+1.14,
 0.5
 ],
-"ch": 0.004,
-"p": "purple",
-"tilt": 17
+[
+0.55,
+1.14,
+0.5
+],
+[
+0.55,
+1.44,
+-0.48
+],
+[
+-0.55,
+1.44,
+-0.48
+]
+],
+"p": "purple"
 },
 {
-"box": [
+"quad": [
+[
+-0.55,
+1.44,
+-0.48
+],
+[
+0.55,
+1.44,
+-0.48
+],
+[
+0.55,
+1.14,
+0.5
+],
+[
+-0.55,
+1.14,
+0.5
+]
+],
+"p": "purple"
+},
+{
+"pbox": [
 0.0,
 1.05,
 0.49
@@ -26320,8 +30374,9 @@
 0.08,
 0.006
 ],
-"ch": 0.002,
-"p": "purple"
+"p": "purple",
+"t": "purple",
+"f": "purple"
 },
 {
 "box": [
@@ -26444,21 +30499,23 @@
 ],
 "budget": 1400,
 "lo": [
--0.54,
+-0.55,
 -0.5,
 -0.5
 ],
 "hi": [
-0.54,
-1.4377,
+0.55,
+1.44,
 0.5
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -26503,10 +30560,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -26604,6 +30663,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -26759,7 +30825,7 @@
 "n": 3
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.12,
 -0.15
@@ -26769,8 +30835,8 @@
 0.2,
 0.2
 ],
-"ch": 0.008,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
 "quad": [
@@ -26837,10 +30903,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -26885,10 +30953,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -26986,6 +31056,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -27141,7 +31218,7 @@
 "n": 3
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.12,
 -0.15
@@ -27151,8 +31228,8 @@
 0.2,
 0.2
 ],
-"ch": 0.008,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
 "quad": [
@@ -27219,10 +31296,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -27267,10 +31346,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -27368,6 +31449,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -27523,7 +31611,7 @@
 "n": 3
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.12,
 -0.15
@@ -27533,8 +31621,8 @@
 0.2,
 0.2
 ],
-"ch": 0.008,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
 "quad": [
@@ -27601,10 +31689,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -27649,10 +31739,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -27750,6 +31842,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -27905,7 +32004,7 @@
 "n": 3
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.12,
 -0.15
@@ -27915,8 +32014,8 @@
 0.2,
 0.2
 ],
-"ch": 0.008,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
 "quad": [
@@ -27983,10 +32082,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -28031,10 +32132,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -28132,6 +32235,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -28287,7 +32397,7 @@
 "n": 3
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.12,
 -0.15
@@ -28297,8 +32407,8 @@
 0.2,
 0.2
 ],
-"ch": 0.008,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
 "quad": [
@@ -28365,10 +32475,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -28413,10 +32525,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -28514,6 +32628,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -28669,7 +32790,7 @@
 "n": 3
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.12,
 -0.15
@@ -28679,8 +32800,8 @@
 0.2,
 0.2
 ],
-"ch": 0.008,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
 "quad": [
@@ -28747,10 +32868,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -28795,10 +32918,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -28896,6 +33021,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -29051,7 +33183,7 @@
 "n": 3
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.12,
 -0.15
@@ -29061,8 +33193,8 @@
 0.2,
 0.2
 ],
-"ch": 0.008,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
 "quad": [
@@ -29129,10 +33261,12 @@
 "wall": true,
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -29177,10 +33311,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -29278,6 +33414,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -29369,7 +33512,7 @@
 "sv_bed_foot": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
 -0.36,
 0.0
@@ -29379,11 +33522,11 @@
 0.08,
 0.5
 ],
-"ch": 0.012,
-"p": "wood"
+"p": "wood",
+"t": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.22,
 0.0
@@ -29393,11 +33536,11 @@
 0.07,
 0.49
 ],
-"ch": 0.04,
-"p": "straw"
+"p": "straw",
+"t": "straw"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.14,
 0.05
@@ -29407,11 +33550,11 @@
 0.03,
 0.44
 ],
-"ch": 0.03,
-"p": "red"
+"p": "red",
+"t": "red"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.25,
 0.47
@@ -29421,8 +33564,8 @@
 0.2,
 0.035
 ],
-"ch": 0.012,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
 "box": [
@@ -29466,10 +33609,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -29514,10 +33659,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -29615,6 +33762,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -29706,7 +33860,7 @@
 "sv_bed_head": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
 -0.36,
 0.0
@@ -29716,11 +33870,11 @@
 0.08,
 0.5
 ],
-"ch": 0.012,
-"p": "wood"
+"p": "wood",
+"t": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.22,
 0.0
@@ -29730,11 +33884,11 @@
 0.07,
 0.49
 ],
-"ch": 0.04,
-"p": "straw"
+"p": "straw",
+"t": "straw"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.14,
 0.2
@@ -29744,8 +33898,8 @@
 0.03,
 0.3
 ],
-"ch": 0.03,
-"p": "red"
+"p": "red",
+"t": "red"
 },
 {
 "box": [
@@ -29762,7 +33916,7 @@
 "p": "wool"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.0,
 -0.47
@@ -29772,11 +33926,11 @@
 0.42,
 0.035
 ],
-"ch": 0.012,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
-"box": [
+"pbox": [
 0.0,
 0.36,
 -0.47
@@ -29786,8 +33940,8 @@
 0.04,
 0.05
 ],
-"ch": 0.012,
-"p": "wood"
+"p": "wood",
+"t": "wood"
 },
 {
 "box": [
@@ -29831,10 +33985,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -29879,10 +34035,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -29980,6 +34138,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {
@@ -30071,7 +34236,7 @@
 "sv_bed_item": {
 "ops": [
 {
-"box": [
+"pbox": [
 0.0,
 -0.43,
 -0.25
@@ -30081,11 +34246,11 @@
 0.04,
 0.25
 ],
-"ch": 0.006,
-"p": "wood"
+"p": "wood",
+"t": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.36,
 -0.25
@@ -30095,11 +34260,11 @@
 0.035,
 0.245
 ],
-"ch": 0.02,
-"p": "straw"
+"p": "straw",
+"t": "straw"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.32,
 -0.15
@@ -30109,8 +34274,8 @@
 0.015,
 0.15
 ],
-"ch": 0.015,
-"p": "red"
+"p": "red",
+"t": "red"
 },
 {
 "box": [
@@ -30127,7 +34292,7 @@
 "p": "wool"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.25,
 -0.485
@@ -30137,11 +34302,11 @@
 0.21,
 0.0175
 ],
-"ch": 0.006,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.07,
 -0.485
@@ -30151,8 +34316,8 @@
 0.02,
 0.025
 ],
-"ch": 0.006,
-"p": "wood"
+"p": "wood",
+"t": "wood"
 },
 {
 "box": [
@@ -30183,7 +34348,7 @@
 "p": "dark"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.43,
 0.25
@@ -30193,11 +34358,11 @@
 0.04,
 0.25
 ],
-"ch": 0.006,
-"p": "wood"
+"p": "wood",
+"t": "wood"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.36,
 0.25
@@ -30207,11 +34372,11 @@
 0.035,
 0.245
 ],
-"ch": 0.02,
-"p": "straw"
+"p": "straw",
+"t": "straw"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.32,
 0.275
@@ -30221,11 +34386,11 @@
 0.015,
 0.22
 ],
-"ch": 0.015,
-"p": "red"
+"p": "red",
+"t": "red"
 },
 {
-"box": [
+"pbox": [
 0.0,
 -0.375,
 0.485
@@ -30235,8 +34400,8 @@
 0.1,
 0.0175
 ],
-"ch": 0.006,
-"p": "dark"
+"p": "dark",
+"t": "dark"
 },
 {
 "box": [
@@ -30280,10 +34445,12 @@
 ],
 "paints": {
 "wood": {
-"tile": "spruce_planks"
+"tile": "planks",
+"k": 1.08
 },
 "dark": {
-"tile": "dark_oak_planks"
+"tile": "spruce_planks",
+"k": 1.04
 },
 "pale": {
 "tile": "birch_planks"
@@ -30328,10 +34495,12 @@
 "tile": "calcite"
 },
 "barrel": {
-"tile": "barrel_side"
+"tile": "barrel_side",
+"k": 1.1
 },
 "barreltop": {
-"tile": "barrel_top"
+"tile": "barrel_top",
+"k": 1.08
 },
 "books": {
 "tile": "bookshelf"
@@ -30429,6 +34598,13 @@
 255,
 176,
 72
+]
+},
+"lampglass": {
+"glow": [
+214,
+138,
+56
 ]
 },
 "ember": {

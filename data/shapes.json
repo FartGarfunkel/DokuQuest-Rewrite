@@ -23089,10 +23089,10 @@
     "b": [
      0.0,
      0.0,
-     6.32,
+     6.4,
      16.0,
      16.0,
-     10.32
+     10.24
     ],
     "side": "spruce_planks",
     "end": "spruce_planks"
@@ -23131,10 +23131,10 @@
     "b": [
      0.0,
      0.0,
-     0.29,
+     0.32,
      16.0,
      16.0,
-     15.98
+     16.0
     ],
     "side": "spruce_planks",
     "end": "spruce_planks"
@@ -23173,10 +23173,10 @@
     "b": [
      0.0,
      0.0,
-     0.29,
+     0.32,
      16.0,
      16.0,
-     15.98
+     16.0
     ],
     "side": "spruce_planks",
     "end": "spruce_planks"
@@ -23215,10 +23215,10 @@
     "b": [
      0.0,
      0.0,
-     0.29,
+     0.32,
      16.0,
      16.0,
-     15.98
+     16.0
     ],
     "side": "spruce_planks",
     "end": "spruce_planks"
@@ -23257,10 +23257,10 @@
     "b": [
      0.0,
      0.0,
-     0.29,
+     0.32,
      16.0,
      16.0,
-     15.98
+     16.0
     ],
     "side": "spruce_planks",
     "end": "spruce_planks"
@@ -23299,10 +23299,10 @@
     "b": [
      0.0,
      0.0,
-     0.29,
+     0.32,
      16.0,
      16.0,
-     15.98
+     16.0
     ],
     "side": "spruce_planks",
     "end": "spruce_planks"
@@ -23341,10 +23341,10 @@
     "b": [
      0.0,
      0.0,
-     0.29,
+     0.32,
      16.0,
      16.0,
-     15.98
+     16.0
     ],
     "side": "spruce_planks",
     "end": "spruce_planks"
@@ -23383,10 +23383,10 @@
     "b": [
      0.0,
      0.0,
-     0.29,
+     0.32,
      16.0,
      16.0,
-     15.98
+     16.0
     ],
     "side": "spruce_planks",
     "end": "spruce_planks"
@@ -23485,6 +23485,104 @@
      8.64,
      14.72,
      9.28
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_pots_box": [
+   {
+    "b": [
+     2.72,
+     0.0,
+     3.68,
+     13.6,
+     8.64,
+     13.6
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_books_box": [
+   {
+    "b": [
+     4.73,
+     0.0,
+     5.12,
+     15.76,
+     8.96,
+     13.92
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_basket_box": [
+   {
+    "b": [
+     2.4,
+     0.0,
+     2.4,
+     13.6,
+     11.04,
+     13.6
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_bottles_box": [
+   {
+    "b": [
+     3.01,
+     0.0,
+     3.97,
+     14.24,
+     9.28,
+     12.96
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_lantern_floor_box": [
+   {
+    "b": [
+     6.08,
+     0.0,
+     6.08,
+     9.92,
+     9.22,
+     9.92
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_weapon_rack_box": [
+   {
+    "b": [
+     1.28,
+     0.0,
+     4.16,
+     15.66,
+     16.0,
+     11.67
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_hay_box": [
+   {
+    "b": [
+     0.64,
+     0.0,
+     2.16,
+     15.36,
+     8.4,
+     13.84
     ],
     "side": "spruce_planks",
     "end": "spruce_planks"

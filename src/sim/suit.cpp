@@ -1,4 +1,5 @@
 // sim/suit.cpp — see suit.h
+#include "sim/settlements.h"
 #include "sim/ship_fly.h"
 #include "gen/derelict_realm.h"
 #include "gen/asteroids.h"
@@ -100,6 +101,7 @@ PlaceAir placeAir(Level& lv, const Player& p) {
   if (bodyOfRealm(p.realm)) {   // another world: its own air, unless a sealed room's life support (an oxygenator, breathleaf) keeps it in
     const PlaceAir out = realmAir(p.realm);
     if (out != PlaceAir::Breathable && inLifeSupportedRoom(lv.world(p.realm), ivec3(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z)))) return PlaceAir::Breathable;
+    if (out != PlaceAir::Breathable && settleAirAt(lv, p)) return PlaceAir::Breathable;   // (a settlement's own air: sim/settlements.h)
     return out;
   }
   if (realmAir(p.realm) == PlaceAir::Breathable) return PlaceAir::Breathable;

@@ -86,6 +86,10 @@ bool settleHasRoom(Level& lv, const Player& p, const std::string& settleId);
 void settleActOrSend(Level& lv, Player& p, const json& act);
 bool settleAct(Level& lv, Player& p, const json& act, std::string* said = nullptr);
 
+// a settlement's own air: within its reach its people keep the air sweet (their air wards), on worlds whose own air is thin
+// or worse (sim/suit.cpp placeAir asks); read from the folk about, so a guest's game agrees with the host's
+bool settleAirAt(Level& lv, const Player& p);
+
 void registerSettlements();   // core/init.cpp: the system, the settler's hooks
 
 }  // namespace dq

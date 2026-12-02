@@ -861,6 +861,17 @@ void runStep(App& a, const json& st1) {
     if (st.contains("holdSlots") && s) result(shipHoldSlots(*s->level) == st.value("holdSlots", 0), "the ship's hold has " + std::to_string(shipHoldSlots(*s->level)) + " slots");
     if (st.contains("spawnRealm") && p) result(p->spawnPoint.y >= 0 && p->spawnRealm == st.value("spawnRealm", 0), "spawn in realm " + std::to_string(st.value("spawnRealm", 0)) + " (in " + std::to_string(p->spawnRealm) + (p->spawnPoint.y >= 0 ? "" : ", none set") + ")");   // (a bed anywhere: sim/beds.h)
     if (st.contains("sleeping") && p) result(p->sleeping == st.value("sleeping", false), std::string(st.value("sleeping", false) ? "asleep" : "awake") + (p->sleeping ? " (asleep)" : " (awake)"));
+    if ((st.contains("settleQuests") || st.contains("settleDone") || st.contains("settleRoom")) && p) {   // your settlement jobs (sim/settlements.h)
+      const json S = p->data.is_object() ? p->data.value("settle", json::object()) : json::object();
+      const int nq = (int)S.value("q", json::object()).size(), done = S.value("n", 0);
+      if (st.contains("settleQuests")) result(nq == st.value("settleQuests", 0), "settlement jobs taken: " + std::to_string(st.value("settleQuests", 0)) + " (" + std::to_string(nq) + ")");
+      if (st.contains("settleDone")) result(done >= st.value("settleDone", 0), "settlement jobs done: " + std::to_string(st.value("settleDone", 0)) + " at least (" + std::to_string(done) + ")");
+      if (st.contains("settleRoom")) result(S.contains("room") == st.value("settleRoom", false), std::string("a bed rented: ") + (S.contains("room") ? "yes" : "no"));
+    }
+    if (st.contains("itemAtLeast") && p) {   // {"itemAtLeast": n, "item": key}: so many in the bags
+      int n = 0; for (const ItemStack& s2 : p->inv) if (!s2.empty() && s2.id == st.value("item", std::string())) n += s2.n;
+      result(n >= st.value("itemAtLeast", 0), st.value("item", std::string()) + " in the bags: " + std::to_string(st.value("itemAtLeast", 0)) + " at least (" + std::to_string(n) + ")");
+    }
     if (st.contains("techSlot") && p) {   // techSlot (0 head, 1 body, 2 legs) holds the chip "tech" ("" empty): sim/tech.h
       const int sl = st.value("techSlot", 0); const std::string want = st.value("tech", std::string());
       const std::string has = sl >= 0 && sl < (int)p->tech.size() ? p->tech[(size_t)sl].id : std::string();

@@ -566,7 +566,7 @@ bool worldScreenTalk(App& a, u32 npc) {
   if (glm::length(to) < 0.05f) to = vec3(0, 0, -1);
   to = glm::normalize(to);
   const vec3 right = glm::normalize(glm::cross(to, vec3(0, 1, 0)));
-  const vec3 mid = e->pos + vec3(0, 1.45f, 0) + right * 0.62f - to * 0.15f;
+  const vec3 mid = e->pos + vec3(0, 1.5f, 0) + right * 1.0f - to * 0.3f;   // (clear of their head and shoulder as you lean in to it)
   Site site; site.ok = true; site.npc = npc; site.kind = SiteKind::Talk; site.idx = 0;
   site.pos = ivec3(glm::floor(mid));
   site.face.c = mid - vec3(site.pos);

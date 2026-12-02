@@ -717,6 +717,7 @@ void NetClient::applySelf(const json& m) {
     else p.data.erase("jobs");
   }   // the host's record of our jobs at the waystation
   if (m.contains("bk")) walletApply(p, m["bk"]);   // the host's record of our bank account (sim/wallet.h)
+  if (m.contains("sl")) { if (!p.data.is_object()) p.data = json::object(); if (m["sl"].is_object()) p.data["settle"] = m["sl"]; else p.data.erase("settle"); }   // the host's record of our settlements (sim/settlements.h)
 }
 
 void NetClient::applyEnv(const json& m) {
