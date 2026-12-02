@@ -36,6 +36,7 @@
 #include <functional>
 #include <mutex>
 #include <thread>
+#include <unistd.h>
 
 using namespace dq;
 
@@ -135,7 +136,15 @@ struct Guest {
     me = static_cast<Player*>(lv->spawn(std::move(p)));
     return true;
   }
-  void step(double dt) { if (!lv || !nc) return; me->vel = vec3(0); lv->net->update(*lv, dt); lv->tick(dt); lv->world(me->realm).stream({{me->pos, 3, false}}, 4); }
+  void step(double dt) {
+    if (!lv || !nc) return;
+    me->vel = vec3(0);
+    const double t0 = nowSeconds(); lv->net->update(*lv, dt);
+    const double t1 = nowSeconds(); lv->tick(dt);
+    const double t2 = nowSeconds(); lv->world(me->realm).stream({{me->pos, 3, false}}, 4);
+    const double t3 = nowSeconds();
+    if (t3 - t0 > 1.0) printf("     (the guest's step took %.1f s: net %.1f, tick %.1f, stream %.1f; realm %d at %.0f %.0f %.0f)\n", t3 - t0, t1 - t0, t2 - t1, t3 - t2, me->realm, me->pos.x, me->pos.y, me->pos.z);
+  }
   void leave() { if (nc) { nc->close(); travellerCheckIn(name); } lv.reset(); nc.reset(); me = nullptr; }
   void crash() { if (nc) nc->testCrash(); lv.reset(); nc.reset(); me = nullptr; }
 };
@@ -147,8 +156,8 @@ template <class F> static bool pump(Guest& g, double seconds, F done) {
 template <class T> static T onHost(Guest& g, std::function<T(Level&)> f, T none) {
   std::atomic<bool> got{false}; T out = none;
   onServer([&](Level& lv) { out = f(lv); got = true; return true; });
-  if (g.lv) pump(g, 10, [&] { return got.load(); });
-  else { const double t0 = nowSeconds(); while (!got && nowSeconds() - t0 < 10) std::this_thread::sleep_for(std::chrono::milliseconds(10)); }
+  if (g.lv) pump(g, 40, [&] { return got.load(); });   // (a busy machine can hold the host's tick up for seconds)
+  else { const double t0 = nowSeconds(); while (!got && nowSeconds() - t0 < 40) std::this_thread::sleep_for(std::chrono::milliseconds(10)); }
   return out;
 }
 static Player* hostPlayer(Level& lv, const std::string& n) {
@@ -300,6 +309,9 @@ static void netTests(ThreadPool* pool, int port) {
   srv.onTick = [](Level& lv) {
     if (!lv.info.rules.is_object()) lv.info.rules = json::object();
     lv.info.rules["mobSpawning"] = false; lv.info.rules["travellers"] = "all";
+    // (the ship's crash sites round home are laid in all at once when their land first loads, a stall of seconds on a busy
+    // machine: the ships coming down and looking for ground load that land. Not what's tested here: taken as laid already)
+    if (json& sh = lv.info.data["ship"]; sh.is_object() && sh.contains("sites") && sh["sites"].is_array()) for (json& st : sh["sites"]) st["placed"] = true;
     std::vector<std::function<bool(Level&)>> todo, keep;
     { std::lock_guard<std::mutex> lk(g_mx); todo.swap(g_tasks); }
     for (auto& f : todo) if (!f(lv)) keep.push_back(std::move(f));
@@ -310,10 +322,13 @@ static void netTests(ThreadPool* pool, int port) {
   check(up, "the host is up " + err);
   { const double t0 = nowSeconds(); while (up && nowSeconds() - t0 < 90 && srv.status().tps <= 0) std::this_thread::sleep_for(std::chrono::milliseconds(100)); }
   if (!up) return;
+  // the port it really took (another test on this computer may hold the one asked for: then the next free one)
+  { const int bound = srv.status().port; if (bound > 0 && bound != port) { printf("     (port %d was taken: the host is on %d)\n", port, bound); port = bound; } }
   // the host's own ship set down at home first: the traveller's comes down beside it
   Guest none;
-  const bool hostDown = onHost<bool>(none, [](Level& lv) { shipDebugRepair(lv, nullptr, 8); return shipFlightTouchdown(lv, "home", 0, 0, false); }, false);
-  { const double t0 = nowSeconds(); while (nowSeconds() - t0 < 60 && onHost<int>(none, [](Level& lv) { return (int)shipPoseOf(lv).mode; }, -1) != (int)FlyMode::Landed) std::this_thread::sleep_for(std::chrono::milliseconds(200)); }
+  const bool hostDown = onHost<bool>(none, [](Level& lv) {
+    shipDebugRepair(lv, nullptr, 8); return shipFlightTouchdown(lv, "home", 0, 0, false); }, false);
+  { const double t0 = nowSeconds(); while (nowSeconds() - t0 < 120 && onHost<int>(none, [](Level& lv) { return (int)shipPoseOf(lv).mode; }, -1) != (int)FlyMode::Landed) std::this_thread::sleep_for(std::chrono::milliseconds(200)); }
   check(hostDown && onHost<int>(none, [](Level& lv) { return (int)shipPoseOf(lv).mode; }, -1) == (int)FlyMode::Landed, "the host's ship has landed at home");
 
   Guest g;
@@ -324,6 +339,9 @@ static void netTests(ThreadPool* pool, int port) {
   check(travellerAway(home, NAME), "their home marked away");
   check(itemsIn(g.me->inv, "diamond") == 10 && g.me->xp == 120 && walletBalance(*g.me) == 500 && g.me->inv[2].tag.is_object(),
         "their own bags, levels, account and multitool in the friend's world");
+  pump(g, 3, [] { return false; });
+  { int beacons = 0, tools = 0; for (auto& st : g.me->inv) { if (st.id == "ship_beacon") beacons++; if (st.tag.is_object() && st.tag.contains("mt")) tools++; }
+    check(beacons == 0 && tools == 1 && isVisitorRealm(g.me->realm), "not taken for a newcomer to the host's ship: no beacon or second multitool given, still aboard their own"); }
   const int hostDia = onHost<int>(g, [](Level& lv) { Player* p = hostPlayer(lv, NAME); return p ? itemsIn(p->inv, "diamond") : -1; }, -1);
   check(hostDia == 10, "the host has them as they came (" + std::to_string(hostDia) + " diamonds)");
   const int vr = onHost<int>(g, [](Level& lv) { return visitorRealmOf(lv, NAME); }, -2);
@@ -331,7 +349,7 @@ static void netTests(ThreadPool* pool, int port) {
   check(visitorRealmOf(*g.lv, NAME) == vr, "the guest's game knows its ship from the start");
   // it comes down beside the host's
   const bool landed = pump(g, 90, [&] { return visitorPose(*g.lv, NAME).mode == FlyMode::Landed; });
-  struct Two { int hostMode = -1, mineMode = -1, hostRealm = -1, mineRealm = -1; double apart = 0, need = 0; std::string hostDesign, mineDesign; size_t hostMods = 0, mineMods = 0; };
+  struct Two { int hostMode = -1, mineMode = -1, hostRealm = -1, mineRealm = -1; double apart = 0, need = 0, along = 1; std::string hostDesign, mineDesign, minePaint; size_t hostMods = 0, mineMods = 0; };
   Two two = onHost<Two>(g, [](Level& lv) {
     Two o; const ShipPose a = shipPoseOf(lv), b = visitorPose(lv, NAME);
     o.hostMode = (int)a.mode; o.mineMode = (int)b.mode; o.hostRealm = a.realm; o.mineRealm = b.realm;
@@ -340,11 +358,24 @@ static void netTests(ThreadPool* pool, int port) {
     o.need = std::max(std::fabs(fa.lo.x), std::fabs(fa.hi.x)) + std::max(std::fabs(fb.lo.x), std::fabs(fb.hi.x));
     ShipAssembly A, B; shipAssemblyOf(lv, A); visitorAssembly(lv, NAME, B);
     o.hostDesign = A.design; o.mineDesign = B.design; o.hostMods = A.spine.size() + A.mounts.size(); o.mineMods = B.spine.size() + B.mounts.size();
+    o.minePaint = B.paint;
+    // the nearest the two hulls' footprints come (their boxes on the ground, each turned to its yaw), by their edges
+    auto edge = [](const ShipPose& s, const ShipFootprint& f) {
+      std::vector<glm::dvec2> pts; const glm::dmat3 R = airTurn(s.yaw, 0, 0);
+      for (double t = 0; t <= 1.0001; t += 0.02) for (const glm::dvec3& q : {glm::dvec3(f.lo.x + (f.hi.x - f.lo.x) * t, 0, f.lo.z), glm::dvec3(f.lo.x + (f.hi.x - f.lo.x) * t, 0, f.hi.z),
+                                                                          glm::dvec3(f.lo.x, 0, f.lo.z + (f.hi.z - f.lo.z) * t), glm::dvec3(f.hi.x, 0, f.lo.z + (f.hi.z - f.lo.z) * t)}) {
+        const glm::dvec3 w = s.p + R * q; pts.push_back(glm::dvec2(w.x, w.z)); }
+      return pts;
+    };
+    o.along = 1e9;
+    for (const glm::dvec2& p1 : edge(a, fa)) for (const glm::dvec2& p2 : edge(b, fb)) o.along = std::min(o.along, glm::distance(p1, p2));
     return o; }, Two());
   check(landed && two.mineMode == (int)FlyMode::Landed && two.hostMode == (int)FlyMode::Landed && two.mineRealm == two.hostRealm,
         "their ship lands in the host's world, beside the host's (both landed in realm " + std::to_string(two.hostRealm) + ")");
   check(two.apart > two.need, strFormat("two hulls apart: %.0f blocks between them (%.0f would touch)", two.apart, two.need));
   check(two.hostDesign != two.mineDesign && two.mineMods > 0, "two assemblies: the host's " + two.hostDesign + " and the traveller's " + two.mineDesign);
+  check(two.along >= 8, strFormat("parked with a clear gap between the hulls (%.1f blocks at the nearest)", two.along));
+  check(!two.minePaint.empty() && two.minePaint != "bare", "the traveller's ship in its owner's livery (" + two.minePaint + ")");
   // only its owner changes it: another player in its rooms can't break or build there, the owner can
   const bool guard = onHost<bool>(g, [&](Level& lv) {
     auto o = std::make_unique<Player>(); o->name = "Other"; o->realm = vr; o->pos = vec3(0, 200, 0); o->ghost = false;
@@ -470,7 +501,7 @@ static void netTests(ThreadPool* pool, int port) {
 int main(int argc, char** argv) {
   setvbuf(stdout, nullptr, _IOLBF, 0);
   std::string ud = (fs::current_path() / "build" / "tmp" / "dq-test-traveller").string();
-  int port = 25690; bool quick = false;
+  int port = 27100 + (int)(getpid() % 400) * 2; bool quick = false;   // (by this run's process: two runs at once on this computer must not share a port: UDP lets both bind it)
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
     if (a == "--userdir" && i + 1 < argc) ud = argv[++i];

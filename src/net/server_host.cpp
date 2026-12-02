@@ -398,11 +398,16 @@ void ServerHost::welcome(Peer& p, const json& m) {
     // by the ship's own newcomer step, their game's first word (from the world's spawn) put them back on the home world,
     // under its ground
     int r = 0; vec3 at;
-    if (shipNewcomerSpot(level, r, at)) { pl->realm = r; pl->pos = at; }
+    const bool ownShip = p.traveller && travelCarriesShip(mask) && trv.contains("ship") && trv["ship"].is_object();   // (a traveller comes aboard their own)
+    if (!ownShip && shipNewcomerSpot(level, r, at)) { pl->realm = r; pl->pos = at; }
   }
   if (p.traveller) {
     if (known && !saved.contains("traveller")) { json place = pl->save(); travellerBlank(place, mask); pl->load(place); pl->name = name; }   // (nothing of the world's own copy comes along)
     travellerBodyTo(*pl, trv["body"], mask);
+    // not a newcomer to this world's ship (sim/ship.cpp would put them aboard it with a beacon and a new multitool): they
+    // came in their own
+    if (!pl->data.is_object()) pl->data = json::object();
+    if (!pl->data.contains("ship") || !pl->data["ship"].is_object()) pl->data["ship"] = json::object();
     // their ship comes with them: it comes down beside ours (or on the land under it), with them aboard
     if (travelCarriesShip(mask) && trv.contains("ship") && trv["ship"].is_object()) {
       int r = -1; vec3 at;
