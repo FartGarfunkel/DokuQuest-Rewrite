@@ -1,0 +1,17 @@
+{
+ "_doc": "The foods, potions, spawn eggs, drinks and stews in the low-poly look (assets/item_lowpoly_consumables.h), each family's own beside its voxel model (look 0 then look 1, render/item_sheet.h). Run: DQ_AUDIO_OFFLINE=1 SDL_VIDEODRIVER=offscreen dokuquest --userdir U --create T --seed items --rule _v=1 --rule smoothTerrain=true --smoke-script tools/playtests/lowpoly_consumables.json (shots to scratch/lpc_*.png where the game is started from).",
+ "steps": [
+  {"wait": 40, "do": "cmd", "text": "/time set noon"},
+  {"wait": 2, "do": "itemSheet", "path": "scratch/lpc_food.png", "cell": [160, 160], "rows": [
+   [{"key": "apple", "look": 0}, {"key": "apple", "look": 1}, {"key": "carrot", "look": 0}, {"key": "carrot", "look": 1}, {"key": "bread", "look": 0}, {"key": "bread", "look": 1}, {"key": "cooked_beef", "look": 0}, {"key": "cooked_beef", "look": 1}],
+   [{"key": "cod", "look": 0}, {"key": "cod", "look": 1}, {"key": "cookie", "look": 0}, {"key": "cookie", "look": 1}, {"key": "berries", "look": 0}, {"key": "berries", "look": 1}, {"key": "chicken", "look": 0}, {"key": "chicken", "look": 1}],
+   [{"key": "eat1:apple", "look": 1}, {"key": "eat2:apple", "look": 1}, {"key": "eat3:apple", "look": 1}, {"key": "ambrosium_shard", "look": 1}, {"key": "banana", "look": 1}, {"key": "pumpkin_pie", "look": 1}, {"key": "tomato", "look": 1}, {"key": "soybean", "look": 1}]
+  ]},
+  {"wait": 2, "do": "itemSheet", "path": "scratch/lpc_drink.png", "cell": [160, 160], "rows": [
+   [{"key": "potion_swift", "look": 0}, {"key": "potion_swift", "look": 1}, {"key": "splash_potion_heal", "look": 0}, {"key": "splash_potion_heal", "look": 1}, {"key": "lingering_potion_regen", "look": 1}, {"key": "potion_regen", "look": 1, "glint": true}, {"key": "glass_bottle", "look": 1}, {"key": "experience_bottle", "look": 1, "glint": true}],
+   [{"key": "beetroot_soup", "look": 0}, {"key": "beetroot_soup", "look": 1}, {"key": "garden_salad", "look": 1}, {"key": "milk_bucket", "look": 1}, {"key": "ale_mug", "look": 0}, {"key": "ale_mug", "look": 1}, {"key": "honey_bottle", "look": 1}, {"key": "hex_flask", "look": 1}],
+   [{"key": "cow_spawn_egg", "look": 0}, {"key": "cow_spawn_egg", "look": 1}, {"key": "boar_spawn_egg", "look": 0}, {"key": "boar_spawn_egg", "look": 1}, {"key": "sheep_spawn_egg", "look": 1}, {"key": "verdant_dragon_spawn_egg", "look": 1}, {"key": "ghoul_spawn_egg", "look": 1}, {"key": "slime_spawn_egg", "look": 1}]
+  ]},
+  {"wait": 2, "do": "quit"}
+ ]
+}
