@@ -1,5 +1,5 @@
 {
- "_comment": "The fabricator works in the world (sim/fabricator.h; the owner, 2026-12-02: no menu, no tablet page): aboard the scout (creative: nothing paid), stood at the fabricator, its holo pointed at (FAB: what it makes), taken with use, PRINT pressed with the pad; the part prints on its bed (the head sweeping, the part growing); done, the fabricator used: the part taken off the bed by hand into the bag. Every screen about the bridge checked for text over its edge (screenFit). Start: --create, the owner's settings.",
+ "_comment": "The fabricator works in the world (sim/fabricator.h; the owner, 2026-12-02: no menu, no tablet page): aboard the scout (creative: nothing paid), stood at the fabricator, its holo pointed at (FAB: what it makes), taken with use, PRINT pressed with the pad (the first recipe, the beam pads: two to a print); the part prints on its bed (the head sweeping, the part growing); done, the fabricator used: the part taken off the bed by hand into the bag. Every screen about the bridge checked for text over its edge (screenFit). Start: --create, the owner's settings.",
  "steps": [
   {"wait": 60, "do": "rule", "key": "shipDesign", "value": "scout"},
   {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
@@ -24,7 +24,7 @@
   {"wait": 300, "do": "useBlock", "found": true},
   {"wait": 5, "do": "mouse", "button": "right"},
   {"wait": 40, "do": "expect", "fab": "none"},
-  {"do": "expect", "count": "beam_pad", "n": 1},
+  {"do": "expect", "count": "beam_pad", "n": 2},
   {"wait": 10, "do": "shot", "path": "ws_fab_taken.png"},
   {"do": "tp", "x": 0.5, "y": 1664, "z": -6.5},
   {"wait": 30, "do": "screenFit"},
