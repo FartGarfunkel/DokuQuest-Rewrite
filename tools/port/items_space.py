@@ -496,6 +496,35 @@ def market_and_stalls(d):
     p.write_text(json.dumps(sj, indent=1, ensure_ascii=False))
 
 
+def missing_eggs(d, items):
+    """a spawn egg for each creature that came in without one (the fragment trail's guardians, the far worlds' and home's
+    newer creatures), painted as tools/port/spawn_eggs.py paints every egg; the eggs there already are left as they are"""
+    import spawn_eggs as SE
+    pack = d / 'resourcepacks' / 'DokuQuest Base' / 'assets' / 'minecraft' / 'textures' / 'item'
+    base = Image.open(pack / 'spawn_egg.png').convert('RGBA').resize((32, 32), Image.NEAREST)
+    over = Image.open(pack / 'spawn_egg_overlay.png').convert('RGBA').resize((32, 32), Image.NEAREST)
+    mobs = json.loads((d / 'mobs.json').read_text()); tj = json.loads((d / 'tiles.json').read_text())
+    pm = json.loads((d / 'packmap.json').read_text()); sh = json.loads((d / 'itemshapes.json').read_text())
+    tiles, files = tj['names'], tj['files']
+    tj['res'] += [32] * max(0, tj['count'] - len(tj['res']))
+    inPm = {e[0] for e in pm}; itemTiles = set(sh['itemTiles'])
+    made = 0
+    for key, m in mobs.items():
+        if key in SE.SKIP or not isinstance(m, dict) or m.get('npc') or (key + '_spawn_egg') in items: continue
+        tname, rel = 'spawn_egg_' + key, 'textures/item/%s_spawn_egg.png' % key
+        c1, c2 = SE.colours(d, key, m.get('model', key), tiles, files)
+        SE.paint(base, over, c1, c2).save(d / rel)
+        if tname not in tiles: tiles[tname] = tj['count']; files.append(rel); tj['res'].append(32); tj['count'] += 1
+        if tname not in inPm: pm.append([tname, [], [key + '_spawn_egg']]); inPm.add(tname)
+        if tname not in itemTiles: sh['itemTiles'].append(tname); itemTiles.add(tname)
+        items[key + '_spawn_egg'] = {'key': key + '_spawn_egg', 'name': SE.title(key) + ' Spawn Egg', 'maxStack': 64, 'icon': tname, 'spawnEgg': key}
+        made += 1
+    (d / 'tiles.json').write_text(json.dumps(tj, separators=(',', ':'), ensure_ascii=False))
+    (d / 'packmap.json').write_text(json.dumps(pm, separators=(',', ':'), ensure_ascii=False))
+    (d / 'itemshapes.json').write_text(json.dumps(sh, separators=(',', ':'), ensure_ascii=False))
+    return made
+
+
 def main(d):
     d = pathlib.Path(d)
     made = pictures(d)
@@ -503,6 +532,7 @@ def main(d):
     bj = json.loads((d / 'blocks.json').read_text()); items = json.loads((d / 'items.json').read_text())
     rj = json.loads((d / 'recipes.json').read_text())
     blocks_items(d, bj, items, names)
+    eggs = missing_eggs(d, items)
     recipes_patch(rj)
     ref = refining(d)
     basics_and_metals(d)
@@ -512,7 +542,7 @@ def main(d):
     (d / 'items.json').write_text(json.dumps(items, separators=(',', ':'), ensure_ascii=False))
     (d / 'recipes.json').write_text(json.dumps(rj, separators=(',', ':'), ensure_ascii=False))
     n_items = len(BASICS) + len(OTHER) + len(COMPONENTS) + len(HAZARD) + len(STAR_METALS) + len(TRADE) + len(BATTERIES) + len(ASTEROID) + len(SEA)
-    print('items_space: %d items, %d pictures, %d refining recipes, %d furniture props in %d themes' % (n_items, len(made), len(ref), PROPS.count(), len(PROPS.THEMES)))
+    print('items_space: %d items, %d pictures, %d refining recipes, %d furniture props in %d themes, %d spawn eggs painted for creatures without one' % (n_items, len(made), len(ref), PROPS.count(), len(PROPS.THEMES), eggs))
 
 
 if __name__ == '__main__':
