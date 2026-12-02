@@ -547,8 +547,13 @@ void registerTrail() {
       if (!b || !arenaOn(*b, A)) return "No arena on this world";
       World& w = lv.world(p->realm);
       const vec2 at = A.c + vec2(0, (float)A.r * 0.55f);
-      const int y = floorAt(w, ifloor(at.x), ifloor(at.y));
-      if (y < 0) return "The arena's land isn't here yet";
+      int y = floorAt(w, ifloor(at.x), ifloor(at.y));
+      if (y < 0) {   // (its land not made yet: stand where the arena's floor will be, a little over it, and let it come)
+        const DimGenerator* g = w.gen ? w.gen->forDim(DIM_OVERWORLD) : nullptr;
+        if (!g) return "The arena's land isn't here yet";
+        y = dimBase(DIM_OVERWORLD) + g->spawnHeight(ifloor(A.c.x), ifloor(A.c.y)) + 2;
+        for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) w.requestChunk(DIM_OVERWORLD, (ifloor(at.x) >> 4) + dx, (ifloor(at.y) >> 4) + dz, 1000);
+      }
       p->pos = vec3(at.x, (float)y + 0.1f, at.y); p->prevPos = p->pos; p->vel = vec3(0); p->yaw = 0;   // (facing its middle, -z)
       return "In " + trailGuardianName(A.step) + "'s circle";
     }
