@@ -441,8 +441,11 @@ bool emitHugePlant(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, i
       quadOut(a, b, m, m, vec2(a.x - x, a.z - z), vec2(b.x - x, b.z - z), vec2(0.5f), vec2(0.5f), vec3(0, 1, 0), tile);
     }
   }
-  // the sides: down from the ring's edge where the cell beside is open; the cut corners' faces too
+  // the sides: down from the ring's edge where the cell beside is open, each layer flaring out at its foot over the one
+  // under it (a cap's skirt in tiers, drooping); the cut corners' faces too
   const float bottom = (float)y + (isCap(x, y - 1, z) ? 0.f : 0.08f);
+  const float flare = brown ? 0.1f : 0.2f;
+  auto out2 = [&](vec3 q) { const vec3 o(q.x - (x + 0.5f), 0, q.z - (z + 0.5f)); return vec3(q.x + o.x * flare * 2, bottom, q.z + o.z * flare * 2); };
   for (size_t i = 0; i < ring.size(); i++) {
     const vec3 a = ring[i], b = ring[(i + 1) % ring.size()];
     const vec3 mid2 = (a + b) * 0.5f, out = vec3(mid2.x - (x + 0.5f), 0, mid2.z - (z + 0.5f));
@@ -455,11 +458,11 @@ bool emitHugePlant(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, i
     }
     if (!side) continue;
     const float la = glm::length(vec2(a.x - b.x, a.z - b.z));
-    quadOut(vec3(a.x, bottom, a.z), vec3(b.x, bottom, b.z), b, a, vec2(0, 1 - (bottom - y)), vec2(la, 1 - (bottom - y)), vec2(la, 1 - (b.y - y)), vec2(0, 1 - (a.y - y)), out, tile);
+    quadOut(out2(a), out2(b), b, a, vec2(0, 1 - (bottom - y)), vec2(la, 1 - (bottom - y)), vec2(la, 1 - (b.y - y)), vec2(0, 1 - (a.y - y)), out, tile);
   }
   if (open(x, y - 1, z)) {   // its gills under it
     for (size_t i = 0; i < ring.size(); i++) {
-      const vec3 a(ring[i].x, bottom, ring[i].z), b(ring[(i + 1) % ring.size()].x, bottom, ring[(i + 1) % ring.size()].z), m(x + 0.5f, bottom + 0.06f, z + 0.5f);
+      const vec3 a = out2(ring[i]), b = out2(ring[(i + 1) % ring.size()]), m(x + 0.5f, bottom + 0.06f, z + 0.5f);
       quadOut(a, b, m, m, vec2(a.x - x, a.z - z), vec2(b.x - x, b.z - z), vec2(0.5f), vec2(0.5f), vec3(0, -1, 0), stemT);
     }
   }

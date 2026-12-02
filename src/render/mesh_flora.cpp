@@ -180,10 +180,20 @@ void okit::headPart(Plant& P, const Palette& pal, const std::string& kind, vec3 
     for (int i = 0; i < N; i++) {
       const float a0 = TAU_F * i / N + tw, a1 = TAU_F * (i + 1) / N + tw;
       auto rg = [&](float a, float rr, float yy) { return at + vec3(std::cos(a) * rr, yy * s, std::sin(a) * rr); };
-      const vec3 rim[4] = {rg(a0, Rc, -0.12f), rg(a1, Rc, -0.12f), rg(a1, Rc * 0.92f, 0.08f), rg(a0, Rc * 0.92f, 0.08f)}; P.face(rim, pal.at(0.7f), false);
-      const vec3 mid[4] = {rg(a0, Rc * 0.92f, 0.08f), rg(a1, Rc * 0.92f, 0.08f), rg(a1, Rc * 0.5f, 0.24f), rg(a0, Rc * 0.5f, 0.24f)}; P.face(mid, (i & 1) ? pal.vivid : pal.at(0.82f), false);
-      const vec3 crown[4] = {rg(a0, Rc * 0.5f, 0.24f), rg(a1, Rc * 0.5f, 0.24f), at + vec3(0, 0.3f * s, 0), at + vec3(0, 0.3f * s, 0)}; P.face(crown, pal.at(0.9f), false);
-      const vec3 gill[4] = {rg(a1, Rc, -0.12f), rg(a0, Rc, -0.12f), at + vec3(0, -0.02f, 0), at + vec3(0, -0.02f, 0)}; P.face(gill, pal.at(0.15f), false);
+      const vec3 rim[4] = {rg(a0, Rc, -0.12f), rg(a1, Rc, -0.12f), rg(a1, Rc * 0.92f, 0.08f), rg(a0, Rc * 0.92f, 0.08f)};
+      const vec3 mid[4] = {rg(a0, Rc * 0.92f, 0.08f), rg(a1, Rc * 0.92f, 0.08f), rg(a1, Rc * 0.5f, 0.24f), rg(a0, Rc * 0.5f, 0.24f)};
+      const vec3 crown[4] = {rg(a0, Rc * 0.5f, 0.24f), rg(a1, Rc * 0.5f, 0.24f), at + vec3(0, 0.3f * s, 0), at + vec3(0, 0.3f * s, 0)};
+      const vec3 gill[4] = {rg(a1, Rc, -0.12f), rg(a0, Rc, -0.12f), at + vec3(0, -0.02f, 0), at + vec3(0, -0.02f, 0)};
+      if (P.textured && P.win.x >= 0) {   // (the home world's: its cap seen from over it is its picture's cap, laid on)
+        auto uv = [&](vec3 p) { return vec2(P.win.x + (P.win.z - P.win.x) * std::clamp(0.5f + (p.x - at.x) / (2 * Rc), 0.f, 1.f),
+                                             P.win.y + (P.win.w - P.win.y) * std::clamp(0.5f + (p.z - at.z) / (2 * Rc), 0.f, 1.f)); };
+        for (const vec3* f : {rim, mid, crown, gill}) { const vec2 u[4] = {uv(f[0]), uv(f[1]), uv(f[2]), uv(f[3])}; P.faceUV(f, u, false); }
+        continue;
+      }
+      P.face(rim, pal.at(0.7f), false);
+      P.face(mid, (i & 1) ? pal.vivid : pal.at(0.82f), false);
+      P.face(crown, pal.at(0.9f), false);
+      P.face(gill, pal.at(0.15f), false);
     }
   } else if (kind == "crown") {   // a domed top (radius s) with a bloom
     lumpBall(P, at, vec3(s, 0.08f, s), 2, 8, pal.at(0.45f), pal.at(0.45f), pal.at(0.6f), false);

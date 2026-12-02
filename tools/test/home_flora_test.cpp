@@ -115,11 +115,10 @@ int main(int argc, char** argv) {
     const Drawn D = mesh(R, id, (u8)last, dbl, 1, true, tiles);
     // drawn low-poly: facets of one colour each, enough of them to be a plant
     if (D.facets < 8) bad[0][b.key] = strFormat(" (%d facets)", D.facets);
-    // (the plans with no leaf to wear a picture: a web's threads, a pod, a spike, stones, crystals, the chorus's knots, a
-    // mushroom's cap and stem, a coral's branches, a lichen's patches, a lily pad, a dead bush's twigs: their facets in its
-    // picture's own colours)
-    static const std::set<std::string> SOLID = {"web", "pod", "spike", "pile", "crystal", "chorus", "mushroom", "coral", "lichen", "pad"};
-    const bool leafless = SOLID.count(T->rig) || (T->rig == "bush" && !T->slots.empty() && !T->slots[0].variants.empty() && T->slots[0].variants[0].id == "none");
+    // (every part of it wears its picture: its leaves strips of it, its stalks too, its round parts a window of it, a
+    // mushroom's cap its picture's cap; only a lichen's patches stay discs in its picture's colours)
+    static const std::set<std::string> SOLID = {"lichen"};   // (a lichen's patches: flat discs on a wall in its picture's colours)
+    const bool leafless = SOLID.count(T->rig) > 0;
     if (D.textured == 0 && !leafless)
       bad[0][b.key] += strFormat(" (no leaf of it wears its picture: %d facets all one colour)", D.facets);   // (its leaves textured from its own pack picture)
     // on its ground (a vine hangs on its wall; a lily pad lies on the water), as tall as its kind
@@ -149,7 +148,7 @@ int main(int argc, char** argv) {
     const Drawn F = mesh(R, id, (u8)last, dbl, 1, false, tiles);
     if (F.facets == 0 || F.oneColour == F.facets) bad[6][b.key] = strFormat(" (detail off: %d facets, %d of one colour)", F.facets, F.oneColour);
     // still a plant: its block draws as one (cross, or a vine's / pad's shape), not a round organic shape
-    if (b.props.value("organic", false) || (R.tRender[id] != (u8)Render::Cross && R.tRender[id] != (u8)Render::Shape)) bad[7][b.key] = " (no longer drawn as a plant)";
+    if (b.props.value("organic", false) || (R.tRender[id] != (u8)Render::Cross && R.tRender[id] != (u8)Render::Shape && R.tRender[id] != (u8)Render::Model)) bad[7][b.key] = " (no longer drawn as a plant)";   // (bamboo: a model)
   }
   printf("%d home plants on the kit, plans: ", plants); for (auto& k : kinds) printf("%s ", k.c_str()); printf("\n");
   // (for the record: how many quads the commonest of them costs a cell, foliage detail on)

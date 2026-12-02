@@ -69,6 +69,7 @@ struct Plant {
   // texels down a column (u, v top, v bottom), the strips a leaf can wear whole
   bool textured = false;
   const std::vector<vec3>* texCols = nullptr;
+  vec4 win{-1};   // a solid window of the picture (u0, v0, u1, v1) a round part (a berry, a cap, a bulb) wears; x < 0: none
   void faceUV(const vec3 p[4], const vec2 uv[4], bool sway, float h = -1) {
     if (h < 0) h = swayH;
     MV v[4];
@@ -98,9 +99,17 @@ inline void prism(Plant& P, vec3 base, vec3 A, float r, float h, float tip, int 
     const float a0 = TAU_F * i / n, a1 = TAU_F * (i + 1) / n;
     const vec3 d0 = U * std::cos(a0) + W * std::sin(a0), d1 = U * std::cos(a1) + W * std::sin(a1);
     const vec3 b0 = base + d0 * r, b1 = base + d1 * r, t0 = base + A * h + d0 * rTop, t1 = base + A * h + d1 * rTop;
-    const vec3 s[4] = {b0, b1, t1, t0}; P.face(s, (i & 1) ? side2 : side, sway);
+    const vec3 s[4] = {b0, b1, t1, t0};
     const vec3 apex = base + A * (h + tip);
-    const vec3 q[4] = {t0, t1, apex, apex}; P.face(q, tipUv, sway);
+    const vec3 q[4] = {t0, t1, apex, apex};
+    if (P.textured && P.texCols && !P.texCols->empty()) {   // (a stalk wears a strip of its picture up its length)
+      const vec3 run = (*P.texCols)[(size_t)(i + (int)(std::fabs(base.x) * 131.f + std::fabs(base.z) * 71.f)) % P.texCols->size()];
+      const vec2 us[4] = {{run.x, run.z}, {run.x, run.z}, {run.x, run.y}, {run.x, run.y}}, uq[4] = {{run.x, run.y}, {run.x, run.y}, {run.x, run.y}, {run.x, run.y}};
+      P.faceUV(s, us, sway); P.faceUV(q, uq, sway);
+      continue;
+    }
+    P.face(s, (i & 1) ? side2 : side, sway);
+    P.face(q, tipUv, sway);
   }
 }
 // a faceted ball: lat rings, lon around, radii r (x, y, z) about c; uvs by height (low, middle, high)
@@ -111,6 +120,12 @@ inline void lumpBall(Plant& P, vec3 c0, vec3 r, int lat, int lon, vec2 lo, vec2 
   };
   for (int i = 0; i < lat; i++) for (int j = 0; j < lon; j++) {
     const vec3 q[4] = {pt(i, j), pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j)};
+    if (P.textured && P.win.x >= 0) {   // (it wears its window of the picture round it: a berry its berry, a cap its cap)
+      auto uvAt = [&](int ii, int jj) { return vec2(P.win.x + (P.win.z - P.win.x) * (float)(jj % (lon + 1)) / lon, P.win.y + (P.win.w - P.win.y) * (1.f - (float)ii / lat)); };
+      const vec2 u[4] = {uvAt(i, j), uvAt(i, j + 1), uvAt(i + 1, j + 1), uvAt(i + 1, j)};
+      P.faceUV(q, u, sway);
+      continue;
+    }
     const float h = (float)i / (lat - 1);
     P.face(q, h < 0.34f ? lo : h < 0.67f ? mid : hi, sway);
   }

@@ -5,6 +5,7 @@
 // flat, evenly lit faces), liquids, torches and the per-section loop. Port of world/mesher.js.
 #include "render/mesh_ctx.h"
 #include "render/tree_mesh.h"
+#include "render/mesh_home_flora.h"
 #include "render/mesh_organic.h"
 #include "render/ore_overlay.h"
 #include "world/rug.h"
@@ -1436,7 +1437,9 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
       }
       case Render::Torch: emitTorch(c, out.cutout, id, x, y, z, meta); break;
       case Render::Model: if (fallenDrawnAt(id)) break;   // (a fallen adventurer: render/fallen_layer.cpp draws the skeleton)
-        if (!chestHiddenAt(wp.x, wp.y, wp.z)) emitModel(c, out.cutout, id, x, y, z, meta); break;   // (an open cabinet: render/chest_layer.cpp)
+        if (emitHomeFlora(c, out.cutout, id, x, y, z, meta)) break;   // a plant drawn by a model (bamboo): low-poly (render/mesh_home_flora.h)
+        if (!chestHiddenAt(wp.x, wp.y, wp.z)) emitModel(c, out.cutout, id, x, y, z, meta);   // (an open cabinet: render/chest_layer.cpp)
+        break;
       case Render::Shape:
         if (R.tOrganic[id] && emitOrganic(c, out.opaque, id, x, y, z)) break;   // a cactus: a ribbed column (render/mesh_organic.h)
         // ground drawn as a shape in a cube world (farmland, a path): on a Smooth world's land, the land is it

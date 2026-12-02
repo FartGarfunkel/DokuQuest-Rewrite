@@ -58,6 +58,7 @@ TREES = {
     'home_pitcher': tree('rosette', leaf=('broad',), head=('pod',), count=irng(5, 7), height=rng(1.1, 1.4), heads=irng(1, 1), width=rng(1.6, 2.0), double=True, leafLen=0.75),
     'home_succulent': tree('rosette', leaf=('broad',), count=irng(8, 10), height=rng(0.26, 0.36), spread=rng(0.05, 0.2), width=rng(1.8, 2.2), leafLen=0.8, sway=False),
     'home_web': tree('web', sway=False),
+    'home_bamboo': tree('cane', count=irng(1, 1), width=rng(1.55, 1.75), sway=False),   # (one thick jointed stalk, leaves off its joints)
     'home_vent': tree('spike', sway=False),   # (a smoker's chimney of stone: a cone up from its floor)
     'home_petals': tree('litter', count=irng(9, 12), height=rng(0.02, 0.03), scale=rng(0.9, 1.1), sway=False),
     'home_litter': tree('litter', count=irng(10, 14), height=rng(0.02, 0.03), scale=rng(1.0, 1.25), sway=False),
@@ -84,6 +85,7 @@ TREES = {
 PLANTS = {
     'home_web': ['cobweb'],
     'home_cocoa': ['cocoa'],
+    'home_bamboo': ['bamboo'],
     'home_petals': ['pink_petals'],
     'home_litter': ['leaf_litter_green', 'leaf_litter_red', 'leaf_litter_orange', 'leaf_litter_yellow', 'leaf_litter_brown', 'leaf_pile', 'algae', 'azolla', 'helvola'],
     'home_vent': ['pn_smoker'],

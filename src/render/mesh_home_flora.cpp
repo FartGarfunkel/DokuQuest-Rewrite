@@ -96,6 +96,34 @@ const std::vector<vec3>& columnsOf(const MeshCtx& c, int tile) {
   }
   return *g_cols.emplace(tile, std::move(v)).first->second;
 }
+// a window of the picture a round part wears (u0, v0, u1, v1): the box round its solid texels (its upper part only: a
+// mushroom's cap), shrunk side by side till four in five of the texels in it are solid; x < 0: none
+vec4 solidWindow(const MeshCtx& c, int tile, bool upper) {
+  if (!c.tiles || tile < 0 || tile >= c.tiles->count) return vec4(-1);
+  const int S = c.tiles->size, rows = upper ? std::max(2, S * 11 / 20) : S;
+  auto solid = [&](int i, int j) { return c.tiles->px(tile, i, j)[3] >= 128; };
+  int x0 = S, y0 = S, x1 = -1, y1 = -1;
+  for (int j = 0; j < rows; j++) for (int i = 0; i < S; i++) if (solid(i, j)) { x0 = std::min(x0, i); x1 = std::max(x1, i); y0 = std::min(y0, j); y1 = std::max(y1, j); }
+  if (x1 < 0) return vec4(-1);
+  for (int guard = 0; guard < 64; guard++) {
+    int n = 0, k = 0; for (int j = y0; j <= y1; j++) for (int i = x0; i <= x1; i++) { n++; k += solid(i, j); }
+    if (k * 5 >= n * 4 || (x1 - x0 < 2 && y1 - y0 < 2)) break;
+    // (the emptiest of its four edges goes)
+    auto edge = [&](int side) { int e = 0, m = 0;
+      if (side < 2) { const int i = side ? x1 : x0; for (int j = y0; j <= y1; j++) { m++; e += !solid(i, j); } }
+      else { const int j = side == 3 ? y1 : y0; for (int i = x0; i <= x1; i++) { m++; e += !solid(i, j); } }
+      return m ? (float)e / m : 0.f; };
+    int worst = 0; float wv = -1; for (int sd = 0; sd < 4; sd++) { const float v = edge(sd); if (v > wv && ((sd < 2 && x1 > x0) || (sd >= 2 && y1 > y0))) { wv = v; worst = sd; } }
+    if (worst == 0) x0++; else if (worst == 1) x1--; else if (worst == 2) y0++; else y1--;
+  }
+  return vec4((x0 + 0.5f) / S, (y0 + 0.5f) / S, (x1 + 0.5f) / S, (y1 + 0.5f) / S);
+}
+// a small window round the picture's brightest colour (a berry's red, a bulb's glow)
+vec4 vividWindow(const MeshCtx& c, const Palette& pal) {
+  const int S = c.tiles ? c.tiles->size : 32;
+  const float h = 1.5f / S;
+  return vec4(pal.vivid.x - h, pal.vivid.y - h, pal.vivid.x + h, pal.vivid.y + h);
+}
 // the picture's greens (its leaves and stalks), darkest to lightest: a flower's leaves are never cut from its petals.
 // A picture with no greens to speak of (a grey one the climate tints, a dead bush) keeps all its colours.
 const Palette& greensOf(const MeshCtx& c, int tile) {
@@ -246,10 +274,11 @@ void cane(Ctx& k, BlockId id, int x, int y, int z) {
   int below = 0, total = 1; stackAt(k.c, id, x, y, z, below, total);
   const bool top = below == total - 1;
   const PlaceRand Q{hash32(k.c.wx0 + x, 0, k.c.wz0 + z, 0xCA9E)};   // (the column's own: the same at every height)
-  for (int s = 0; s < 3; s++) {
+  const int stalks = std::clamp(k.n, 1, 3);   // (sugar cane three; bamboo one, thick)
+  for (int s = 0; s < stalks; s++) {
     const float a = Q(s) * TAU_F, rr = s == 0 ? 0.04f : 0.17f + 0.06f * Q(s + 3);
     const vec3 base = k.o + vec3(std::cos(a + s * 2.1f) * rr, 0, std::sin(a + s * 2.1f) * rr);
-    const float h = top ? 0.75f + 0.2f * Q(s + 6) : 1.f, r = 0.055f;
+    const float h = top ? 0.75f + 0.2f * Q(s + 6) : 1.f, r = 0.055f * k.S.width;
     // two joints a block: a darker ring at each
     for (int j = 0; j < 2; j++) {
       const float y0 = 0.5f * j, y1 = std::min(h, 0.5f * (j + 1));
@@ -304,8 +333,10 @@ void pad(Ctx& k, int f) {
     const float a0 = notch + 0.35f + (TAU_F - 0.7f) * i / N, a1 = notch + 0.35f + (TAU_F - 0.7f) * (i + 1) / N;
     const float r0 = r * (0.95f + 0.07f * k.R(i + 4)), r1 = r * (0.95f + 0.07f * k.R(i + 5));
     const vec3 p0 = c0 + vec3(std::cos(a0) * r0, 0.012f, std::sin(a0) * r0), p1 = c0 + vec3(std::cos(a1) * r1, 0.012f, std::sin(a1) * r1);
-    const vec3 top[4] = {c0 + vec3(0, 0.02f, 0), p1, p0, p0};   // (facing up)
-    k.P.face(top, (i & 1) ? k.leaves.at(0.55f) : k.leaves.at(0.7f), false);
+    const vec3 top[4] = {c0 + vec3(0, 0.02f, 0), p1, p0, p0};   // (facing up: its own picture laid on it, seen from over it)
+    auto uv = [&](vec3 q) { return vec2(std::clamp(0.5f + (q.x - c0.x) / (2.1f * r), 0.02f, 0.98f), std::clamp(0.5f + (q.z - c0.z) / (2.1f * r), 0.02f, 0.98f)); };
+    const vec2 ut[4] = {uv(top[0]), uv(top[1]), uv(top[2]), uv(top[3])};
+    k.P.faceUV(top, ut, false);
     const vec3 rim[4] = {p0, p1, p1 - vec3(0, 0.025f, 0), p0 - vec3(0, 0.025f, 0)};
     k.P.face(rim, k.leaves.at(0.25f), false);
   }
@@ -534,6 +565,10 @@ bool emitHomeFlora(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, i
   Plant P{c, d, tile, L, yy}, Ph{c, d, headTile, L, yy};
   // (its leaves, blades and petals wear strips of its own pack pictures: the plant's, and its head's)
   P.textured = Ph.textured = true; P.texCols = &columnsOf(c, tile); Ph.texCols = &columnsOf(c, headTile);
+  // (its round parts: a mushroom's cap its picture's cap; a berry, a bulb, a puff the head picture's brightest; a coral's
+  // mound or a chorus knot its picture's solid middle)
+  P.win = solidWindow(c, tile, S.plan == "mushroom");
+  Ph.win = S.head == "cap" ? solidWindow(c, headTile, true) : vividWindow(c, cachedPalette(c, headTile));
   const Palette& pal = cachedPalette(c, tile);
   const Palette& heads = cachedPalette(c, headTile);
   const Palette& leaves = greensOf(c, tile);
