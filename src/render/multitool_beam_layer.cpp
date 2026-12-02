@@ -31,7 +31,8 @@ public:
     for (auto& e : s.level->entities()) {
       if (e->removed || !e->isPlayer() || e->realm != s.player->realm) continue;
       const Player& p = *static_cast<const Player*>(e.get());
-      if (p.dead || !(p.mtBeam || p.mtFlash > 0) || !isMultitool(p.inv[(size_t)p.selected])) continue;
+      if (p.dead || !(p.mtBeam || p.mtFlash > 0)) continue;
+      if (&p == s.player && !isMultitool(p.inv[(size_t)p.selected])) continue;   // (the others': as the network says)
       const vec3 fwd = lookVector(p.yaw, p.pitch), right = glm::normalize(glm::cross(fwd, vec3(0, 1, 0))), up = glm::cross(right, fwd);
       const bool mine = &p == s.player && s.viewMode == 0;
       const vec3 eye(p.pos.x, p.pos.y + p.eye, p.pos.z);
@@ -39,7 +40,9 @@ public:
       if (mine && HeldItemLayer::torchTipOn[0] && glm::distance(vec3(HeldItemLayer::torchTip[0]), eye) < 2.f) from = vec3(HeldItemLayer::torchTip[0]);   // (its mouth as your own body holds it)
       const vec3 to = p.mtEnd;
       if (glm::distance(from, to) < 0.05f) continue;
-      const u32 c = classGlow(multitoolSpec(p.inv[(size_t)p.selected]).cls);
+      int cls = isMultitool(p.inv[(size_t)p.selected]) ? multitoolSpec(p.inv[(size_t)p.selected]).cls : CLS_C;
+      if (p.data.is_object() && p.data.contains("hm") && p.data["hm"].is_string()) { u32 sd; int c2, mk; if (parseMultitoolModelKey(p.data["hm"].get<std::string>(), sd, c2, mk)) cls = c2; }
+      const u32 c = classGlow(cls);
       const float flick = p.mtBeam ? 0.85f + 0.15f * std::sin(t * 53.f + (float)p.id) : std::clamp(p.mtFlash / 0.12f, 0.f, 1.f);
       const vec3 a = f.cam.rel(glm::dvec3(from)), b = f.cam.rel(glm::dvec3(to));
       ribbon(a, b, p.mtBeam ? 0.09f : 0.05f, c, 0.35f * flick);    // the glow
