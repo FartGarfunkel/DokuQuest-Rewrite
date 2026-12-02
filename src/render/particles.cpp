@@ -197,6 +197,21 @@ void ParticleSystem::spawn(const std::string& kind, vec3 pos, int count, const j
     }
     return;
   }
+  if (kind == "gas_puff") {   // a puff of a thruster's cold gas (sim/controller.cpp packFx): out along (dx dy dz), nothing to
+    // slow it or pull it down, spreading and thinning as it goes
+    u16 t = (u16)tile("smoke_puff");
+    const vec3 dir(num("dx", 0), num("dy", 0), num("dz", 0));
+    const float sp = num("speed", 2), sz = num("size", 0.05f);
+    for (int i = 0; i < count; i++) {
+      Particle q; q.tile = t; q.light = lightAt(pos); q.soft = true; q.alpha = num("alpha", 0.5f);   // (alpha: the jet wash's thicker dust)
+      q.tint[0] = 232; q.tint[1] = 240; q.tint[2] = 250;
+      q.p = pos + vec3(rs(), rs(), rs()) * 0.03f;
+      q.v = dir * (sp * (0.75f + rnd() * 0.5f)) + vec3(rs(), rs(), rs()) * (0.22f * sp);
+      q.life = q.max = 0.25f + rnd() * 0.2f; q.size = q.size0 = sz; q.grow = 3.2f; q.grav = 0;
+      add(q);
+    }
+    return;
+  }
   if (kind == "breath") {   // a puff of breath in the cold, out along where you face
     u16 t = (u16)tile("smoke_puff");
     vec3 dir(num("dx", 0), 0, num("dz", 0));

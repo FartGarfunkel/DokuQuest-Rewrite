@@ -255,6 +255,12 @@ add_executable(test_ship tools/test_ship.cpp)
 target_link_libraries(test_ship PRIVATE dqcore)
 add_test(NAME ship COMMAND test_ship)
 add_dependencies(test_ship dq_runtime_data)
+# Floating in no gravity (tools/test_space_move.cpp, sim/flight_model.h, sim/space_move.cpp): thrust, the dampers stopping
+# you and cancelling drift, drift with them off, boost, fuel, a dry pack.
+add_executable(test_space_move tools/test_space_move.cpp)
+target_link_libraries(test_space_move PRIVATE dqcore)
+add_test(NAME space_move COMMAND test_space_move)
+add_dependencies(test_space_move dq_runtime_data)
 # The bank account (tools/test_wallet.cpp, sim/wallet.h): coins cashed in and drawn out, the station dealing in the account,
 # a guest's own account, an old save keeping its coins.
 add_executable(test_wallet tools/test_wallet.cpp)
