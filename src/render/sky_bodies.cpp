@@ -78,6 +78,12 @@ Painted paint(const BodyLook& L) {
     storms.push_back(vec4(std::cos(lat) * std::cos(lon), std::sin(lat), std::cos(lat) * std::sin(lon), k == 0 ? 0.13f : 0.035f + 0.04f * h01(k, 7, 1, s)));
   }
   const bool airy = L.airThick > 0;
+  // its storms: great spirals of cloud at middle latitudes, turning the way their hemisphere turns, a clear eye in each
+  std::vector<vec4> cyclones;
+  if (airy && L.type != "gas") for (int k = 0; k < 5; k++) {
+    const float lat = (0.25f + 0.5f * h01(k, 9, 2, s)) * (h01(k, 10, 2, s) < 0.5f ? -1.f : 1.f) * 1.2f, lon = h01(k, 11, 2, s) * 6.2831853f;
+    cyclones.push_back(vec4(std::cos(lat) * std::cos(lon), std::sin(lat), std::cos(lat) * std::sin(lon), 0.18f + 0.22f * h01(k, 12, 2, s)));
+  }
   for (int y = 0; y < PH; y++) for (int x = 0; x < PW; x++) {
     const float lat = (0.5f - (y + 0.5f) / PH) * 3.14159265f, lon = (x + 0.5f) / PW * 6.2831853f;
     const vec3 p(std::cos(lat) * std::cos(lon), std::sin(lat), std::cos(lat) * std::sin(lon));
@@ -140,13 +146,23 @@ Painted paint(const BodyLook& L) {
     // the cloud shell: weather swirls (bands by latitude, eddies, long streaks), thinner where the air is thin
     float cl = 0;
     if (airy && L.type != "gas") {
-      const vec3 w(fbm(p * 2.f + 31.f, s + 40, 4), fbm(p * 2.f + 37.f, s + 41, 4), fbm(p * 2.f + 43.f, s + 42, 4));
-      const vec3 q = p + (w - 0.5f) * 0.9f;
+      vec3 pc = p; float eye = 1, spiral = 0;
+      for (const vec4& cy : cyclones) {   // (wound round its centre, more the nearer: a spiral)
+        const vec3 a(cy); const float r = std::acos(std::clamp(glm::dot(p, a), -1.f, 1.f));
+        if (r >= cy.w) continue;
+        const float k = 1.f - r / cy.w, turn = (a.y > 0 ? 1.f : -1.f) * 5.5f * k * k;
+        const float c = std::cos(turn), sn = std::sin(turn);
+        pc = pc * c + glm::cross(a, pc) * sn + a * glm::dot(a, pc) * (1 - c);
+        eye = std::min(eye, sstep(0.04f, 0.1f, r / cy.w * 0.6f + 0.02f));
+        spiral = std::max(spiral, k);
+      }
+      const vec3 w(fbm(pc * 2.f + 31.f, s + 40, 4), fbm(pc * 2.f + 37.f, s + 41, 4), fbm(pc * 2.f + 43.f, s + 42, 4));
+      const vec3 q = pc + (w - 0.5f) * 0.9f * (1.f - spiral * 0.6f);
       const float belt = 0.5f + 0.25f * std::cos(lat * 6.f) + 0.15f * std::cos(lat * 2.f);   // (wet belts and dry ones by latitude)
       const float n = fbm(q * vec3(3.f, 5.f, 3.f) + 21.f, s + 43, 7), streak = fbm(vec3(q.x * 2.f, q.y * 14.f, q.z * 2.f), s + 44, 5);
       const float cover = std::max(L.clouds, 0.15f);
-      cl = sstep(0.62f - 0.22f * cover, 0.78f - 0.1f * cover, n * 0.75f + streak * 0.3f + (belt - 0.5f) * 0.25f);
-      cl *= 0.75f + 0.25f * fbm(q * 14.f, s + 45, 3);
+      cl = sstep(0.62f - 0.22f * cover, 0.78f - 0.1f * cover, n * 0.75f + streak * 0.3f + (belt - 0.5f) * 0.25f + spiral * 0.18f);
+      cl *= (0.75f + 0.25f * fbm(q * 14.f, s + 45, 3)) * eye;
     }
     u8* k = &P.clouds[((size_t)y * PW + x) * 4];
     k[0] = k[1] = k[2] = (u8)(sat(cl) * 255); k[3] = 255;

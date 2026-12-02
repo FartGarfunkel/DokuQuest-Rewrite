@@ -68,6 +68,12 @@ void main() {
   vec3 neb = col * (dens * 0.2 + dens * dens * 0.12) * uBright;
   neb += mix(uNeb1, vec3(1.0), 0.25) * heart * heart * uBright * 0.22;
   neb += mix(body, uNeb1, 0.5) * tend * uBright * 0.5;
+  // bright knots: young stars lighting their clouds from inside, here and there in the thickest parts
+  vec3 kp = dg * 11.0 + 3.7; vec3 kcell = floor(kp);
+  vec3 kr = dqHash3(ivec3(kcell), S + 71u);
+  float kd = length(kp - kcell - (0.2 + 0.6 * kr));
+  float knot = step(0.62, kr.x) * smoothstep(0.35, 0.8, dens) * (exp(-kd * kd * 90.0) * 1.4 + exp(-kd * 7.0) * 0.25);
+  neb += mix(uNeb1, vec3(0.95, 0.97, 1.0), 0.6) * knot * uBright * 0.35;
   // a glow filling the space round them (the fog)
   neb += mix(uNeb0, uNeb1, 0.3) * halo * soft * uFog * 0.22;
   // lanes of dust: dark ridged threads across the clouds, eating their light, the bands' and the stars'
@@ -83,7 +89,7 @@ void main() {
   vec3 bandLight = uBandCol * band * (0.12 + 1.6 * mott * mott * mott) * mix(0.2, 1.0, rift);
   float bandDust = band * (1.0 - rift) * 0.6;
   vec3 c = grad * (1.0 - dust * 0.55) + neb * (1.0 - dust * 0.8) + bandLight * (1.0 - dust * 0.7);
-  float stars = clamp(1.0 - dust * 0.9 - bandDust * 0.5 + band * 1.2 * mott + dens * 0.25, 0.05, 2.0);
+  float stars = clamp(1.0 - dust * 0.9 - bandDust * 0.5 + band * 1.2 * mott + dens * 0.25 + knot * 0.6, 0.05, 2.0);
   // a little noise so the long gradients don't band in 8 bits
   c += (dqHash1(ivec3(gl_FragCoord.xy, 7), S) - 0.5) / 255.0;
   fragColor = vec4(max(c, vec3(0.0)), stars * 0.5);
