@@ -157,8 +157,54 @@ vec3 lighting(float sky, float block, bool emissive) {
 uniform sampler3D uLightVol;
 uniform int uLightVolOn;
 uniform vec3 uLightVolOrigin, uLightVolSize;
+// The light in rooms (render/room_light.h): a volume of 64 cells a side round the camera, 128 x 64 x 64: x < 64 the light
+// engine's block RGB with its sun's level in a, x >= 64 each lamp's pool (RGB, 255 = 2.0) with how indoors (under a roof)
+// in a. Indoors the lamps light in their pools and daylight through a window or a door falls away within a few steps; under
+// the open sky (a = 0) nothing changes.
+uniform sampler3D uRoomVol;
+uniform int uRoomOn;
+uniform vec3 uRoomOrigin;     // the volume's low corner relative to the camera's block
+// where a point (plus half a cell along its surface's normal: the air in front of it) falls in the volume: its cells, and
+// how far in from its sides (0 at a side, 1 four cells in); false outside
+bool roomCell(vec3 rel, vec3 n, out vec3 c, out float edge) {
+  c = rel + n * 0.5 - uRoomOrigin;
+  edge = 0.0;
+  if (uRoomOn == 0 || any(lessThan(c, vec3(0.0))) || any(greaterThan(c, vec3(64.0)))) return false;
+  vec3 e = min(c, vec3(64.0) - c);
+  edge = clamp(min(e.x, min(e.y, e.z)) * 0.25, 0.0, 1.0);
+  return true;
+}
+vec4 roomTex(vec3 c, float side) { return texture(uRoomVol, vec3((clamp(c.x, 0.5, 63.5) + side * 64.0) / 128.0, c.yz / 64.0)); }
+// a point indoors (k: how much) takes the sun and the lamps as a room does (sun31, block31 in 0..31 units)
+void roomShape(inout vec3 sun31, inout vec3 block31, float k, vec3 pool) {
+  if (k <= 0.004) return;
+  float s = max(sun31.r, max(sun31.g, sun31.b)) / 31.0;
+  float d = max(0.0, 1.0 - s) * 31.875;   // (about the steps in from the open sky)
+  sun31 *= mix(1.0, 1.0 / (1.0 + d * d / 4.0), k);
+  float bm = max(block31.r, max(block31.g, block31.b)) / 31.0;
+  vec3 tail = block31 * (bm * bm * bm * 0.3);   // (lights the pools don't hold: the engine's own spread, steeper and dimmer)
+  block31 = mix(block31, max(pool * 31.0, tail), k);
+}
+// the blocks' own faces (their sun and block light baked per corner): indoors, the pools and the room's falling daylight
+void roomLight(inout vec3 sun31, inout vec3 block31, vec3 rel, vec3 n) {
+  vec3 c; float edge;
+  if (!roomCell(rel, n, c, edge)) return;
+  vec4 p = roomTex(c, 1.0);
+  roomShape(sun31, block31, p.a * edge, p.rgb * 2.0);
+}
 vec3 lightingAt(float sky, float block, bool emissive, vec3 rel, vec3 n) {
   if (emissive) return vec3(1.0);
+  {   // in the rooms' volume: the light of the cells round it (as the blocks beside it are lit), read between them
+    vec3 c; float edge;
+    if (roomCell(rel, n, c, edge)) {
+      vec4 e = roomTex(c, 0.0), p = roomTex(c, 1.0);
+      vec3 sun31 = mix(vec3(sky * 31.0), vec3(e.a * 31.875), edge);
+      vec3 block31 = mix(vec3(block * 31.0) * uBlockLightColor, e.rgb * 31.875, edge);
+      roomShape(sun31, block31, p.a * edge, p.rgb * 2.0);
+      if (uDynN > 0) block31 = max(block31, dynBlock31(rel, n, 0.75));
+      return rgbCombine(sun31, block31);
+    }
+  }
   vec3 col = uBlockLightColor;
   if (uLightVolOn != 0) {
     vec3 t = (rel - uLightVolOrigin) / uLightVolSize;
@@ -169,6 +215,18 @@ vec3 lightingAt(float sky, float block, bool emissive, vec3 rel, vec3 n) {
   vec3 block31 = vec3(block * 31.0) * col;
   if (uDynN > 0) block31 = max(block31, dynBlock31(rel, n, 0.75));   // (a character holding a light is lit by it all round)
   return rgbCombine(vec3(sky * 31.0), block31);
+}
+// the lamps' light only (no sun): a ship room's own faces (ship_hull.glsl)
+vec3 lightingAtBlock(float block, vec3 rel, vec3 n) {
+  vec3 c; float edge;
+  if (roomCell(rel, n, c, edge)) {
+    vec4 e = roomTex(c, 0.0), p = roomTex(c, 1.0);
+    vec3 sun31 = vec3(0.0), block31 = mix(vec3(block * 31.0) * uBlockLightColor, e.rgb * 31.875, edge);
+    roomShape(sun31, block31, p.a * edge, p.rgb * 2.0);
+    if (uDynN > 0) block31 = max(block31, dynBlock31(rel, n, 0.75));
+    return rgbCombine(sun31, block31);
+  }
+  return lightingAt(0.0, block, false, rel, n);
 }
 // the sky behind something seen along dir (sky.glsl's zenith-horizon gradient and the sun's glow round a low sun; looking down,
 // the horizon): far land fades into exactly the sky behind it, no band of fog colour between them at sunset

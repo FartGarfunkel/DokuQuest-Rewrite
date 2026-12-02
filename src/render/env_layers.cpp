@@ -683,6 +683,7 @@ public:
 } // namespace
 
 void registerLightColourLayer();   // render/light_colour_layer.cpp
+void registerRoomLightLayer();     // render/room_light_layer.cpp
 void registerWeatherLayer();   // render/weather_layer.cpp
 void registerEnvironmentLayers() {
   static bool done = false;
@@ -695,6 +696,7 @@ void registerEnvironmentLayers() {
   registerRenderLayer([](GameSession&) { return std::make_shared<ParticleLayer>(); });
   registerDynLights();
   registerLightColourLayer();   // coloured block light (render/light_colour_layer.cpp)
+  registerRoomLightLayer();     // the light in rooms (render/room_light.h)
 }
 
 } // namespace dq

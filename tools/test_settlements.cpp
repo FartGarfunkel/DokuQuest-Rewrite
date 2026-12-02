@@ -25,6 +25,9 @@
 #include "world/chunk.h"
 #include "world/dims.h"
 #include "world/dirs.h"
+#include "world/light.h"
+#include "render/room_light.h"
+#include "render/frame.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -298,6 +301,66 @@ int main(int argc, char** argv) {
       if (get(P->cx + dx, P->F + 1, P->cz + dz) && R.tSolid[get(P->cx + dx, P->F + 1, P->cz + dz)] && !R.block(get(P->cx + dx, P->F + 1, P->cz + dz)).has("settleProp")) bumps++;
     }
     check(bumps == 0, "the land level under the plaza: nothing of it standing up through the paving (" + std::to_string(bumps) + "/" + std::to_string(cols) + ")");
+
+    // ---- the rooms' light (render/room_light.h): the tavern's props lit as the cells they stand in, warm in its lamps'
+    // pools and dim where none reaches; the plaza under the open sky as it always was
+    const SettleBld* tv = P->bldOf("tavern"); if (!tv) tv = P->bldOf("tavern_small"); if (!tv) tv = &P->blds[0];
+    const ivec3 mid((tv->x0 + tv->x1) / 2, P->F + 1, (tv->z0 + tv->z1) / 2);
+    for (int cz = (mid.z - 48) >> 4; cz <= (mid.z + 48) >> 4; cz++) for (int cx = (mid.x - 48) >> 4; cx <= (mid.x + 48) >> 4; cx++) {
+      Chunk& c = chunkAt(cx * 16, cz * 16);
+      if (!c.lightReady) { initialChunkLight(c); c.lightReady = true; }
+    }
+    const int base = dimBase(DIM_OVERWORLD);
+    auto blockG = [&](int x, int y, int z) -> BlockId { const int ly = y - base; return ly < 0 || ly >= DIM_H ? AIRB : chunkAt(x, z).get(x & 15, ly, z & 15); };
+    auto lightG = [&](int x, int y, int z) -> LightRgb { const int ly = y - base; return ly < 0 || ly >= DIM_H ? fullSunRgb() : chunkAt(x, z).getLightRgb(x & 15, ly, z & 15); };
+    const ivec3 camG = mid + ivec3(0, base, 0);
+    const RoomJob job = roomCopy(camG - ivec3(ROOM_V / 2), camG, blockG, lightG, [&](int y) { return y >= base && y < base + DIM_H; });
+    RoomVolume vol; roomBake(job, vol);
+    struct Lit { ivec3 at; vec3 noon, night; float lampD; };
+    std::vector<Lit> props;
+    std::vector<ivec3> lamps;
+    for (int x = tv->x0; x <= tv->x1; x++) for (int z = tv->z0; z <= tv->z1; z++) for (int y = P->F + 1; y <= P->F + tv->h; y++) {
+      const BlockId q = get(x, y, z);
+      if (q && R.tLight[q] > 0) lamps.push_back(ivec3(x, y, z));
+    }
+    for (int x = tv->x0 + 1; x < tv->x1; x++) for (int z = tv->z0 + 1; z < tv->z1; z++) {
+      const BlockId q = get(x, P->F + 1, z);
+      if (!q || !R.block(q).has("settleProp") || R.tLight[q] > 0 || R.tOpaque[q]) continue;
+      const vec3 p = vec3(x + 0.5f, P->F + 1 + base + 0.45f, z + 0.5f);
+      float d = 99;
+      for (const ivec3& l : lamps) d = std::min(d, glm::length(vec3(l) - vec3(x, P->F + 1, z)));
+      props.push_back({ivec3(x, P->F + 1, z), roomLit(vol, p, vec3(0, 1, 0)), roomLit(vol, p, vec3(0, 1, 0), rgbAmbient(0.2f)), d});
+    }
+    auto lum = [](vec3 c) { return 0.299f * c.x + 0.587f * c.y + 0.114f * c.z; };
+    // (by its lamps' light: the prop most in a lamp's pool first, the one least in any last)
+    auto poolAt = [&](const Lit& l) { const RoomTap t = roomTap(vol, vec3(l.at.x + 0.5f, l.at.y + base + 0.45f, l.at.z + 0.5f), vec3(0, 1, 0)); return lum(t.pool); };
+    std::sort(props.begin(), props.end(), [&](const Lit& a, const Lit& b) { return poolAt(a) > poolAt(b); });
+    auto warmth = [](vec3 c) { return c.x - c.z; };   // (how much redder than blue: a warm cast, unclamped by bright red)
+    if (props.size() >= 4 && !lamps.empty()) {
+      const Lit& nearL = props.front(); const Lit& farL = props.back();
+      printf("     tavern light: %zu props, %zu lamps; by a lamp (%.1f off) noon %.2f %.2f %.2f night %.2f %.2f %.2f; in the shade (%.1f off) noon %.2f %.2f %.2f night %.2f %.2f %.2f\n",
+             props.size(), lamps.size(), nearL.lampD, nearL.noon.x, nearL.noon.y, nearL.noon.z, nearL.night.x, nearL.night.y, nearL.night.z,
+             farL.lampD, farL.noon.x, farL.noon.y, farL.noon.z, farL.night.x, farL.night.y, farL.night.z);
+      for (const Lit* l : {&nearL, &farL}) {
+        const RoomTap t = roomTap(vol, vec3(l->at.x + 0.5f, l->at.y + base + 0.45f, l->at.z + 0.5f), vec3(0, 1, 0));
+        printf("     tap (%d,%d,%d): inside %d indoor %.2f sun %.1f engine %.1f %.1f %.1f pool %.2f %.2f %.2f\n", l->at.x, l->at.y, l->at.z, (int)t.inside, t.indoor, t.sun, t.engine.x, t.engine.y, t.engine.z, t.pool.x, t.pool.y, t.pool.z);
+      }
+      check(lum(nearL.night) > lum(farL.night) * 1.5f && lum(nearL.noon) > lum(farL.noon), "a prop by a lamp is lit brighter than one in the shade (night " + std::to_string(lum(nearL.night)).substr(0, 4) + " vs " + std::to_string(lum(farL.night)).substr(0, 4) + ")");
+      check(warmth(nearL.noon) > warmth(farL.noon) && warmth(nearL.night) > warmth(farL.night) && nearL.night.x > 1.3f * nearL.night.z, "and warmer: the lamp's colour on it (red over blue, noon " + std::to_string(warmth(nearL.noon)).substr(0, 4) + " vs " + std::to_string(warmth(farL.noon)).substr(0, 4) + ")");
+      // a prop's light is the light of the cell it stands in: the floor's face under it reads the same light
+      int same = 0;
+      for (const Lit& l : props) {
+        const vec3 floorLit = roomLit(vol, vec3(l.at.x + 0.5f, l.at.y + base + 0.0f, l.at.z + 0.5f), vec3(0, 1, 0), rgbAmbient(0.2f));
+        same += glm::length(l.night - floorLit) < 0.2f;
+      }
+      check(same == (int)props.size(), "every prop lit as the floor it stands on (" + std::to_string(same) + "/" + std::to_string(props.size()) + ")");
+      // the room by day darker than the plaza: lamps make pools, the windows' light falls away
+      const vec3 plazaNoon = roomLit(vol, vec3(P->cx + 2.5f, P->F + 1 + base + 0.1f, P->cz + 2.5f), vec3(0, 1, 0));
+      const RoomTap pt = roomTap(vol, vec3(P->cx + 2.5f, P->F + 1 + base + 0.1f, P->cz + 2.5f), vec3(0, 1, 0));
+      const RoomTap it = roomTap(vol, vec3(mid) + vec3(0.5f, base + 0.1f, 0.5f), vec3(0, 1, 0));
+      check(pt.indoor < 0.01f && it.indoor > 0.9f, "the plaza under the open sky, the tavern indoors (" + std::to_string(pt.indoor).substr(0, 4) + ", " + std::to_string(it.indoor).substr(0, 4) + ")");
+      check(lum(plazaNoon) > 0.95f && lum(farL.noon) < 0.7f * lum(plazaNoon), "by day the room is dim where no lamp reaches (" + std::to_string(lum(farL.noon)).substr(0, 4) + ") and the plaza as bright as ever (" + std::to_string(lum(plazaNoon)).substr(0, 4) + ")");
+    } else check(false, "the tavern has props and lamps to light them");
   }
 
   settleSimTests(passes, fails);

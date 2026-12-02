@@ -57,6 +57,7 @@ public:
     f.lightVol = on && tex ? tex : dummy; f.lightVolOn = on && tex;
     f.lightVolMin = glm::dvec3(have);
     if (!s.player || !s.level || (s.app.settings.extra.contains("colouredLight") && s.app.settings.extra["colouredLight"] == false)) { on = false; f.lightVolOn = false; return; }
+    if (f.roomOn) { on = false; f.lightVolOn = false; return; }   // (the light in rooms holds every cell's own colour here: render/room_light.h)
     // a finished flood: up it goes
     LightVolState& S = *st;
     if (S.ready.load()) {
