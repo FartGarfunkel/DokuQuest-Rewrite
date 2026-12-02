@@ -290,6 +290,8 @@ def build_mob(mobs, key, plan, g, model):
     for k in ('variantDefs', 'tame', 'farm', 'food', 'name', 'paintedNether', 'endLands', 'roosts', 'frogTongue', 'swims', 'amphibious', 'swimSpeed', 'lands',
               'special', 'spawnIn', 'prey', 'ride', 'mount', 'pecker', 'snake', 'deathBlast', 'tint', 'water', 'flyer'):
         m.pop(k, None)
+    if m.get('carry') == 'pet':   # (carried as a pet is for a creature you can tame; the kit's aren't tamed: a hound, a shell grazer stay wild)
+        m.pop('carry', None); m.pop('carryScale', None)
     for k, v in ROLES[g['role']].items():
         if v is None: m.pop(k, None)
         else: m[k] = v
