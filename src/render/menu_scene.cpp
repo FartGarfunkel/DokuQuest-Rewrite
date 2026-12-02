@@ -33,10 +33,11 @@ using glm::dvec3;
 using glm::dmat3;
 
 namespace {
+constexpr double PI_D = 3.14159265358979323846;
 
 std::string bodyName(const std::string& place) {
   if (place == "home") return "Home";
-  if (const SystemModel* S = systemOfPlace(place)) { const int i = S->find(place); if (i >= 0 && !S->bodies[i].name.empty()) { std::string n = S->bodies[i].name; if (n.rfind("the ", 0) == 0) n[0] = 'T'; return n; } }
+  if (const SystemModel* S = systemOfPlace(place)) { const int i = S->find(place); if (i >= 0 && !S->bodies[i].name.empty()) return S->bodies[i].name; }
   if (const BodyCard* c = bodyCard(place)) return c->name;
   return place;
 }
@@ -46,8 +47,8 @@ std::string stationName(const std::string& key, i32 seed) {
 }
 std::string captionOf(const MenuPlace& p) {
   if (p.kind == MenuPlace::STATION) return "Docked at " + stationName(p.station, p.info.seed);
-  if (p.kind == MenuPlace::SHIP) return "Aboard your ship, over " + bodyName(p.place);
-  return p.place == "home" ? std::string("Over Home") : "Over " + bodyName(p.place);
+  if (p.kind == MenuPlace::SHIP) return "Aboard your ship, above " + bodyName(p.place);
+  return "Above " + bodyName(p.place);
 }
 
 // a ship's assembly from the save's record (sim/ship_builder.cpp shipAssemblyOf, without the world open)
@@ -169,8 +170,9 @@ struct MenuScene::Impl {
     for (const SkyGlobe& g : e.globes) {
       if (!toScreen(g.dir, s)) continue;
       if (std::acos(std::clamp(glm::dot(glm::normalize(g.dir), below), -1.f, 1.f)) < hide + g.angRadius) continue;   // (behind the world)
+      if (std::fabs(s.x) > 1.05f || std::fabs(s.y) > 1.05f) continue;
+      if (s.y > 0.35f && std::fabs(s.x) < 0.55f) { sc -= 5.f; continue; }   // (behind the logo: not there)
       if (s.x < -0.85f || s.x > 0.9f || s.y < -0.35f || s.y > 0.8f) continue;
-      if (s.y > 0.45f && std::fabs(s.x) < 0.45f) continue;   // (the logo)
       if (s.x < -0.5f && s.y < 0.05f) continue;               // (the menu)
       const float deg = std::min(3.f, g.angRadius * 57.3f);
       best = std::max(best, (0.35f + deg) * (0.4f + 0.6f * g.lit));
@@ -295,10 +297,10 @@ struct MenuScene::Impl {
 MenuScene::MenuScene() : impl_(std::make_unique<Impl>()) {}
 MenuScene::~MenuScene() = default;
 
-void MenuScene::start(const MenuPlace& p) {
+void MenuScene::start(const MenuPlace& p, float aspect) {
   place_ = p;
   if (place_.caption.empty()) place_.caption = captionOf(place_);
-  impl_->hfovTan = std::tan(glm::radians(56.f) * 0.5f) * 16.f / 9.f; impl_->vfovTan = std::tan(glm::radians(56.f) * 0.5f);
+  impl_->hfovTan = std::tan(glm::radians(56.f) * 0.5f) * std::max(0.5f, aspect); impl_->vfovTan = std::tan(glm::radians(56.f) * 0.5f);
   impl_->choose(place_);
   impl_->clock = 0;
   started_ = true;

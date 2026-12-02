@@ -35,7 +35,7 @@ class MenuScene {
 public:
   MenuScene();
   ~MenuScene();
-  void start(const MenuPlace& p);
+  void start(const MenuPlace& p, float aspect = 16.f / 9.f);   // aspect: the window's (the view is chosen for it)
   void render(App& a);
   const MenuPlace& place() const { return place_; }
   bool ok() const { return started_; }
