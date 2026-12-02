@@ -54,6 +54,7 @@
 #include "world/rug.h"
 #include "sim/magic.h"
 #include "client/test_script.h"
+#include "sim/way_net.h"
 #include "ui/world_screens.h"
 #include "sim/fabricator.h"
 #include "assets/prop_lowpoly.h"
@@ -814,6 +815,11 @@ void runStep(App& a, const json& st1) {
     d["level"] = st.value("n", 0);
   } else if (op == "expect") {
     if (st.contains("realm") && p) result(p->realm == st.value("realm", 0), "in realm " + std::to_string(st.value("realm", 0)) + " (in " + std::to_string(p->realm) + ")");
+    if (st.contains("wayGates") && s) {   // wayGates: how many waystone gates stand open in the world (sim/way_net.h); "wayPlace": the realm you're in is that place
+      const json& G = s->level->info.data.value("wayGates", json::object());
+      result((int)G.size() == st.value("wayGates", 0), "waystone gates open: " + std::to_string(G.size()) + " (want " + std::to_string(st.value("wayGates", 0)) + ")");
+    }
+    if (st.contains("wayPlace") && s && p) result(wayPlaceOfRealm(*s->level, p->realm) == st.value("wayPlace", std::string()), "at " + wayPlaceOfRealm(*s->level, p->realm) + " (want " + st.value("wayPlace", std::string()) + ")");
     if ((st.contains("feetAbove") || st.contains("feetBelow")) && p) {   // where the player's feet are (global y)
       const float y = p->pos.y, lo = st.value("feetAbove", -1e9f), hi = st.value("feetBelow", 1e9f);
       result(y > lo && y < hi, "feet at " + std::to_string(y) + " (between " + std::to_string(lo) + " and " + std::to_string(hi) + ")");

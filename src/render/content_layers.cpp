@@ -4,6 +4,7 @@
 #include "sim/creature.h"
 #include "sim/station_work.h"
 #include "render/content_layers.h"
+#include "ui/world_screens.h"
 #include "render/content_draw.h"
 #include "render/map_render.h"
 #include "render/instruments.h"
@@ -141,7 +142,11 @@ public:
       const json& args = a[2];
       if (id == "map") app.pushScreen(makeMapScreen(args.value("slot", -1)));
       else if (id == "treasure_map") app.pushScreen(makeTreasureMapScreen(args.value("slot", -1), args.value("x", 0), args.value("z", 0)));
-      else if (id == "waystones") app.pushScreen(makeWaystoneScreen(args.value("here", "")));
+      else if (id == "waystones") {   // its holo where it stands (ui/world_screens.h); the old list where the screens in the world are off
+        const json& P = args.value("pos", json());
+        const ivec3 at = P.is_array() && P.size() == 3 ? ivec3(P[0].get<int>(), P[1].get<int>(), P[2].get<int>()) : ivec3(0);
+        if (!(P.is_array() && P.size() == 3 && worldScreenOpen(app, "waystones", &at, ""))) app.pushScreen(makeWaystoneScreen(args.value("here", "")));
+      }
       else if (id == "stable") app.pushScreen(makeStableScreen());
       else if (id == "places") app.pushScreen(makePlacesScreen());
       else if (id == "travel_journal") app.pushScreen(makeTravelJournalScreen());

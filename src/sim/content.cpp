@@ -35,6 +35,7 @@
 #include <random>
 
 namespace dq {
+void wayNetAction(Level& lv, Player& p, const json& a);   // sim/way_net.cpp
 
 ContentHooks& contentHooks() { static ContentHooks h; return h; }
 
@@ -182,6 +183,7 @@ public:
       if (!p) return true;
       const json& args = a[2];
       if (args.is_object() && args.value("k", "") == "stable") stableAction(lv, *p, args);
+      if (args.is_object() && args.value("k", "") == "way") wayNetAction(lv, *p, args);   // a guest at a waystone (sim/way_net.h: checked there)
       // a guest's print at a fabricator, or the part taken off its bed (sim/fabricator.h: checked there, near it)
       if (args.is_object() && args.value("k", "") == "fab" && args.contains("x") && args["x"].is_number_integer() && args.contains("y") && args.contains("z")) {
         const ivec3 at(args["x"].get<int>(), args.value("y", 0), args.value("z", 0));

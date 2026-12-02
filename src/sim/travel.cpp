@@ -1,8 +1,12 @@
 // sim/travel.cpp — waystones and the measure of a mount (game/travel.js).
 #include "sim/travel.h"
 #include "sim/village_life.h"
+#include "sim/way_net.h"
+#include "sim/station_kind.h"
 
 namespace dq {
+
+int lookDir(const Player& p);   // sim/gameplay.h (its header and this one's both declare toast)
 
 const char* const DIR_WORDS[8] = {"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"};
 std::string dirWord(float dx, float dz) { float ang = std::atan2(dx, -dz); return DIR_WORDS[floormod((int)std::lround(ang / (PI / 4)), 8)]; }
@@ -37,7 +41,8 @@ bool wayGrowTop(World& w, int x, int y, int z) {
 std::string wayIdAt(World& w, int x, int y, int z) {
   json* e = w.blockEntity(x, y, z);
   if (e && e->is_object() && e->contains("wayId") && (*e)["wayId"].is_string()) return (*e)["wayId"];
-  return "p:" + std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(z);
+  if (e && e->is_object() && e->value("station", false) && !stationKeyOfRealm(w.realm).empty()) return "st:" + stationKeyOfRealm(w.realm);   // (a station's own: sim/way_net.h)
+  return wayStoneId(w.realm, ivec3(x, y, z));
 }
 std::string wayNameAt(World& w, int x, int y, int z) {
   json* e = w.blockEntity(x, y, z);
@@ -50,7 +55,15 @@ std::string wayAttune(Level& lv, Player& p, int x, int y, int z) {
   std::string id = wayIdAt(w, x, y, z);
   json& W = waysOf(p);
   bool fresh = !W.contains(id);
-  W[id] = {{"x", x}, {"y", y}, {"z", z}, {"dim", jsDimOf(p)}, {"name", wayNameAt(w, x, y, z)}};
+  // the universe's network (sim/way_net.h): the stone's record, made now for one set down before there was one
+  WayStone ws;
+  if (!wayStone(lv, id, ws, nullptr)) {
+    ws.id = id; ws.realm = p.realm; ws.pos = ivec3(x, y, z); ws.facing = w.getMeta(x, y, z) & 3; ws.name = wayNameAt(w, x, y, z);
+    ws.place = wayPlaceOfRealm(lv, p.realm); ws.kind = startsWith(id, "v:") ? "village" : p.realm == REALM_SHIP ? "ship" : "built";
+    wayFitGate(w, ws);
+    if (!lv.isRemote()) wayRegister(lv, ws);
+  }
+  W[id] = {{"x", x}, {"y", y}, {"z", z}, {"dim", jsDimOf(p)}, {"realm", p.realm}, {"place", wayPlaceOfRealm(lv, p.realm)}, {"name", ws.name.empty() ? wayNameAt(w, x, y, z) : ws.name}};
   if (fresh) {
     toast(lv, p, "Attuned to the " + noA(W[id]["name"]), "good");
     sfxUi(lv, p, "enchant");
@@ -63,7 +76,7 @@ std::vector<WayEntry> wayList(Level& lv, Player& p, const std::string& hereId) {
   std::vector<WayEntry> out;
   int dim = jsDimOf(p);
   for (auto& [id, r] : waysOf(p).items()) {
-    if (id == hereId || r.value("dim", 0) != dim) continue;
+    if (id == hereId || r.value("dim", 0) != dim || r.value("realm", 0) != p.realm) continue;   // (the old list: this land only; the holo has the rest)
     WayEntry e; e.id = id; e.name = r.value("name", std::string("A waystone")); e.pos = ivec3(r.value("x", 0), r.value("y", 0), r.value("z", 0));
     e.dist = std::hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z); e.cost = wayFreeFor(lv, p, id) ? 0 : wayCost(e.dist);   // (free to a village's Hero: sim/village_life.h)
     e.dir = dirWord(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
@@ -79,7 +92,7 @@ std::string wayGo(Level& lv, Player& p, const std::string& id) {
   if (!W.contains(id)) return "That waystone is gone";
   json rec = W[id];
   auto fail = [&](const std::string& m) { toast(lv, p, m, "warn"); return m; };
-  if (rec.value("dim", 0) != jsDimOf(p)) return fail("That waystone is in another layer of the world");
+  if (rec.value("dim", 0) != jsDimOf(p) || rec.value("realm", 0) != p.realm) return fail("That waystone is in another layer of the world");
   ivec3 r(rec.value("x", 0), rec.value("y", 0), rec.value("z", 0));
   float d = std::hypot(r.x - p.pos.x, r.z - p.pos.z);
   int cost = wayFreeFor(lv, p, id) ? 0 : wayCost(d);
@@ -147,17 +160,22 @@ bool travelUse(UseCtx& u) {
   if (b.has("waystone") && b.has("statueUpper")) {   // the pillar's top: the stone's record is in its lower block
     if (w.getBlock(u.hit.x, u.hit.y - 1, u.hit.z) != waystoneId()) return false;
     std::string id = wayAttune(u.lv, u.p, u.hit.x, u.hit.y - 1, u.hit.z);
-    openContentScreen(u.lv, u.p, "waystones", {{"here", id}});
+    openContentScreen(u.lv, u.p, "waystones", {{"here", id}, {"pos", {u.hit.x, u.hit.y - 1, u.hit.z}}});
     return true;
   }
   if (!b.has("waystone")) {
-    // your own: named for you, and you're attuned the moment it's down (after gameplay places it)
-    if (!u.p.held().empty() && u.p.held().id == "waystone") pendingPlaced().push_back({u.p.name, u.placeAt()});
+    // your own: named for you, and you're attuned the moment it's down (after gameplay places it); one to a base
+    if (!u.p.held().empty() && u.p.held().id == "waystone") {
+      const std::string why = wayCanPlace(u.lv, u.p, u.p.realm, u.placeAt(), lookDir(u.p));   // (it turns to face you: facingModel)
+      if (!why.empty()) { toast(u.lv, u.p, why, "warn"); return true; }
+      pendingPlaced().push_back({u.p.name, u.placeAt()});
+    }
     return false;
   }
   if (!u.lv.isRemote()) wayGrowTop(w, u.hit.x, u.hit.y, u.hit.z);   // (one set before the waystone was a pillar)
   std::string id = wayAttune(u.lv, u.p, u.hit.x, u.hit.y, u.hit.z);
-  openContentScreen(u.lv, u.p, "waystones", {{"here", id}});
+  // its holo, touched where it stands (ui/world_screens.h); the old list where the screens in the world are off
+  openContentScreen(u.lv, u.p, "waystones", {{"here", id}, {"pos", {u.hit.x, u.hit.y, u.hit.z}}});
   return true;
 }
 
@@ -169,10 +187,7 @@ void travelTick(Level& lv, double dt) {
       Player* p = findPlayer(lv, pp.player); if (!p) continue;
       World& w = lv.world(p->realm);
       if (w.getBlock(pp.at.x, pp.at.y, pp.at.z) != waystoneId()) continue;
-      json* e = w.blockEntity(pp.at.x, pp.at.y, pp.at.z, true);
-      if (!e->is_object()) *e = json::object();
-      if (!e->contains("name")) { (*e)["type"] = "waystone"; (*e)["name"] = p->name + "'s Waystone"; w.blockEntityChanged(pp.at.x, pp.at.y, pp.at.z); }
-      wayAttune(lv, *p, pp.at.x, pp.at.y, pp.at.z);
+      wayPlaced(lv, *p, pp.at);   // (named for you, in the universe's network and yours: sim/way_net.h)
     }
   }
   // every village gets one in its square
