@@ -330,7 +330,7 @@ TrailBearing trailBearing(Level& lv, const Player& p) {
     const StarSystem* SS = starSystem(S.star);
     TrailArena a;
     std::string where = "one of this star's worlds";
-    if (SS && trailArenaOf(seed, S.star, (int)SS->worlds.size(), a)) if (const BodyCard* c = bodyCard(SS->worlds[(size_t)a.world])) where = c->name;
+    if (SS && trailArenaOf(seed, S.star, trailPlanetsOf(*SS), a)) if (const BodyCard* c = bodyCard(SS->worlds[(size_t)a.world])) where = c->name;
     b.text = "It's here: " + trailStepName(k) + " lies on " + where;
     return b;
   }
@@ -529,7 +529,7 @@ void registerTrail() {
       if (!p) return "";
       const StarSystem* SS = starSystem(shipStarKey(lv));
       TrailArena ar;
-      if (!SS || !trailArenaOf((i32)lv.info.seed, SS->key, (int)SS->worlds.size(), ar)) return "No arena at this star";
+      if (!SS || !trailArenaOf((i32)lv.info.seed, SS->key, trailPlanetsOf(*SS), ar)) return "No arena at this star";
       const std::string world = SS->worlds[(size_t)ar.world];
       if (shipOrbitKey(lv) != world) {
         if (p->realm != REALM_SHIP) shipDebugBoard(lv, *p);

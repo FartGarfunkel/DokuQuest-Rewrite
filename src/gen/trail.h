@@ -64,6 +64,8 @@ std::string trailDriveItem(const std::string& drive);   // "ember_drive"
 // a fragment system's arena: on which of its worlds, where (blocks from the world's middle), how wide
 struct TrailArena { int step = 0, world = 0, x = 0, z = 0, r = 22; std::string guardian; };
 bool trailArenaOf(i32 seed, const std::string& starKey, int nWorlds, TrailArena& out);   // false: no fragment there
+// a system's planets (its worlds less its moons: the arena stands on a planet), the count to give trailArenaOf
+int trailPlanetsOf(const struct StarSystem& S);
 json trailArenaPlace(const TrailArena& a);   // as a card's place: {kind: "arena", x, z, r, step, guardian}
 
 } // namespace dq

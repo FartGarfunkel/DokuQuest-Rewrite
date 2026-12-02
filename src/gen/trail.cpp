@@ -3,6 +3,7 @@
 // a star at the next band's outer edge straight in from the fragment. All of it from hashes of the seed, so the same seed
 // walks the same way on every machine.
 #include "gen/trail.h"
+#include "gen/space_bodies.h"
 #include "common/noise.h"
 #include <algorithm>
 #include <cmath>
@@ -188,6 +189,11 @@ bool trailArenaOf(i32 seed, const std::string& starKey, int nWorlds, TrailArena&
   out.x = (int)std::lround(std::cos(a) * d); out.z = (int)std::lround(std::sin(a) * d);
   out.r = k == TRAIL_CENTRE ? 26 : 22;
   return true;
+}
+int trailPlanetsOf(const StarSystem& S) {
+  int n = 0;
+  for (size_t i = 0; i < S.worlds.size(); i++) if (i >= S.moonOf.size() || S.moonOf[i] < 0) n++;
+  return n;
 }
 json trailArenaPlace(const TrailArena& a) {
   return {{"kind", "arena"}, {"x", a.x}, {"z", a.z}, {"r", a.r}, {"step", a.step}, {"guardian", a.guardian}};

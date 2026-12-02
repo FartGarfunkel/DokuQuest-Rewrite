@@ -165,7 +165,7 @@ json recordCard(i32 seed, const StarSystem& S, i32 h, int j) {
   if (auto pk = PLACE.find(arch); pk != PLACE.end()) c["places"] = json::array({{{"kind", pk->second}, {"cell", 512}, {"chance", 0.35}}});
   if (S.open) {   // the fragment trail's arena on one world of each fragment system (gen/trail.h)
     TrailArena ta;
-    if (trailArenaOf(seed, S.key, (int)S.worlds.size(), ta) && ta.world == j) {
+    if (trailArenaOf(seed, S.key, trailPlanetsOf(S), ta) && ta.world == j) {
       if (!c.contains("places") || !c["places"].is_array()) c["places"] = json::array();
       c["places"].push_back(trailArenaPlace(ta));
       c["notes"] = c["notes"].get<std::string>() + " A circle of rift stone stands on it: something old keeps it.";

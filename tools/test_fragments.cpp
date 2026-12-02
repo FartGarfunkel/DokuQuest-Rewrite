@@ -222,7 +222,7 @@ int main(int argc, char** argv) {
       // its arena's world, and the guardian falling there
       const StarSystem* SS = starSystem(S.star);
       TrailArena a;
-      if (!SS || !trailArenaOf((i32)L.info.seed, S.star, (int)SS->worlds.size(), a)) { allFell = false; bad += at + " no arena"; break; }
+      if (!SS || !trailArenaOf((i32)L.info.seed, S.star, trailPlanetsOf(*SS), a)) { allFell = false; bad += at + " no arena"; break; }
       const int realm = starWorldRealm(*SS, a.world);
       const vec3 spot((float)a.x + 0.5f, 120.f, (float)a.z + 0.5f);
       trailGuardianFell(L, k, realm, spot);
