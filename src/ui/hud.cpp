@@ -7,6 +7,7 @@
 #include <map>
 #include "sim/inventory.h"
 #include "ui/ui.h"
+#include "ui/world_screens.h"
 #include "sim/weather.h"
 #include "sim/magic.h"
 #include "sim/magic_data.h"
@@ -426,7 +427,7 @@ public:
       }
     }
     // ---- crosshair ----
-    if (!hidden && !a.topScreen()) {
+    if (!hidden && !a.topScreen() && !worldScreenPointing()) {   // (on a screen: the fingertip is on its face instead, ui/world_screens.h)
       ImVec2 c(std::round(W * 0.5f), std::round(H0 * 0.5f)); float r = 9 * z, t = 1 * z;
       dl->AddRectFilled(ImVec2(c.x - t - 1, c.y - r - 1), ImVec2(c.x + t + 1, c.y + r + 1), IM_COL32(0, 0, 0, 70));
       dl->AddRectFilled(ImVec2(c.x - r - 1, c.y - t - 1), ImVec2(c.x + r + 1, c.y + t + 1), IM_COL32(0, 0, 0, 70));

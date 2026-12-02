@@ -19,6 +19,7 @@ inline bool chestHiddenAt(int x, int y, int z) {   // (any thread: the mesher)
   return false;
 }
 void chestScreenOpened(ivec3 pos, bool open);
+bool chestScreenWants(ivec3 pos);   // a screen of yours has that store open (render/prop_layer.cpp: a crate's lid, a locker's doors)
 // a store whose lid the screen or scene lifts in the world itself (a coffin; our own chests and barrels, drawn from their
 // models: render/hands_chests.cpp swings their lids, Hands-on Stations on or off). Lifting: true if this lifted it (one
 // left open stays open after); dropping shuts it again

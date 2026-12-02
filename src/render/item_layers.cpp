@@ -56,6 +56,7 @@ void registerFelledLayer();   // render/felled_layer.cpp
 void registerSignLayer();
 void registerMonitorLayer();
 void registerShipScreensLayer();
+void registerWorldScreensLayer();   // render/world_screens_layer.cpp
 void registerPropLayer();
 void registerSkinLayer();
 void registerHoloLayer();
@@ -94,6 +95,7 @@ void registerItemLayers() {
   registerSkinLayer();           // render/skin_layer.cpp: the low-poly skin of rooms walled with frame blocks
   registerHullLayer();           // render/hull_layer.cpp: the ship's sculpted hull round its rooms (assets/ship_hull.h)
   registerShipScreensLayer();    // render/ship_screens_layer.cpp: the ship kit's live status screens and power boards
+  registerWorldScreensLayer();   // render/world_screens_layer.cpp: the screens used where they stand (ui/world_screens.h)
   registerHoloLayer();           // render/holo_layer.cpp: the ship kit's holo panels and the star table's orrery
   registerSkyBodiesLayer();      // render/sky_bodies.cpp: the star system's planets and moons in the sky (the Sky Kit)
   registerStandLayer();         // render/stand_layer.cpp         // render/swing_layer.cpp

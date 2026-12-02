@@ -1,0 +1,28 @@
+{
+ "_comment": "Containers open in the world, seen from outside (render/prop_layer.cpp): aboard the scout a cargo container used (its lid swings back, the tablet up in both hands on its page; opened as its use asks for it, the camera being elsewhere), shut again; then a kit locker in the cabin (its two doors swing wide). Shots from beside you, as another player would see it: run with DQ_DEV_BOOKSELF=1 (your tablet as the others see it) and DQ_DEV_CAM=-0.3,1.9,1.5,-32,-38 (over your shoulder, down onto the crate's open top) or DQ_DEV_CAM=1.0,1.4,1.6,0,-28 (beside the store, across the locker's open doors). Start: --create, the owner's settings.",
+ "steps": [
+  {"wait": 60, "do": "rule", "key": "shipDesign", "value": "scout"},
+  {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
+  {"wait": 120, "do": "expect", "realm": 4},
+  {"do": "shipState", "level": 7, "fuel": 20, "power": true},
+  {"do": "cmd", "text": "/time set noon"},
+  {"do": "view", "mode": 2},
+  {"wait": 20, "do": "tp", "x": 1.5, "y": 1664, "z": -4.6},
+  {"wait": 10, "do": "useBlock", "x": 3, "y": 1664, "z": -5},
+  {"wait": 5, "do": "openAt", "kind": "container", "x": 3, "y": 1664, "z": -5},
+  {"wait": 30, "do": "expect", "screen": "inventory"},
+  {"wait": 40, "do": "expect", "propOpen": [3, 1664, -5], "open": true},
+  {"wait": 20, "do": "shot", "path": "ws_crate_outside.png"},
+  {"do": "key", "key": "Escape"},
+  {"wait": 60, "do": "expect", "propOpen": [3, 1664, -5], "open": false},
+  {"wait": 10, "do": "tp", "x": 1.5, "y": 1664, "z": -2.6},
+  {"wait": 300, "do": "useBlock", "x": 3, "y": 1664, "z": -3},
+  {"wait": 5, "do": "openAt", "kind": "container", "x": 3, "y": 1664, "z": -3},
+  {"wait": 30, "do": "expect", "screen": "inventory"},
+  {"wait": 40, "do": "expect", "propOpen": [3, 1664, -3], "open": true},
+  {"wait": 20, "do": "shot", "path": "ws_locker_outside.png"},
+  {"do": "key", "key": "Escape"},
+  {"wait": 60, "do": "expect", "propOpen": [3, 1664, -3], "open": false},
+  {"do": "quit"}
+ ]
+}

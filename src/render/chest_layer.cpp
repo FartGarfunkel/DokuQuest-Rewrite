@@ -458,6 +458,7 @@ void chestScreenOpened(ivec3 pos, bool open) {
   c = std::max(0, c + (open ? 1 : -1));
   if (!c) g_wanted.erase({pos.x, pos.y, pos.z});
 }
+bool chestScreenWants(ivec3 pos) { auto it = g_wanted.find({pos.x, pos.y, pos.z}); return it != g_wanted.end() && it->second > 0; }
 bool chestScreenLiftsLid(World& w, ivec3 at) {
   const BlockId id = w.getBlock(at.x, at.y, at.z);
   return reg().block(id).key == "oak_coffin" || (stationModel(id) && (handsChest(w, at) || handsBarrel(w, at)));

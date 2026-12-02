@@ -17,6 +17,7 @@
 #include "sim/shipcomp_font.h"
 #include "client/app.h"
 #include "assets/prop_lowpoly.h"
+#include "ui/world_screens.h"
 #include "sim/system_model.h"
 #include "gen/space_bodies.h"
 #include "world/placement.h"
@@ -326,7 +327,10 @@ public:
         const BlockId pb = w.getBlock(p.x, p.y, p.z);
         const WorldShapeNb nb(w, p.x, p.y, p.z);
         const mat4 cell = glm::translate(mat4(1), f.cam.rel(glm::dvec3(p.x, p.y, p.z))) * propCellMatrix(w.placeRec(p.x, p.y, p.z), sinkOffset(pb, nb), propMeta(R.blocks[pb].has("facing6"), w.getMeta(p.x, p.y, p.z)));
+        int si = -1;
         for (const PropScreen& sc : propScreens(propOf[pb])) {
+          si++;
+          if (worldScreenCovers(p, si)) continue;   // (shown live with its apps: ui/world_screens.h)
           if (sc.kind < 1 || sc.kind > 8 || !tex[sc.kind].tex) continue;
           if (sc.kind == 5) {   // (a monitor: waiting only while its computer shows nothing, and only with power)
             const json* e = w.blockEntity(p.x, p.y, p.z);
@@ -338,6 +342,7 @@ public:
         }
         continue;
       }
+      if (worldScreenCovers(p, 0)) continue;
       const int meta = w.getMeta(p.x, p.y, p.z) & 3;
       const vec3 n(std::sin(ANG[meta]), 0, std::cos(ANG[meta]));
       if (glm::dot(-(rel + vec3(0.5f) + n * 0.5f), n) < 0) continue;   // (seen from behind)

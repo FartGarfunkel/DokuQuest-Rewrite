@@ -15,5 +15,6 @@ void clientPlayerCamera(GameSession& s, Camera& cam, double dt);
 // block along your line of sight, stopping `keep` short of it and short of any wall, the view narrowing a little more
 // if that isn't near enough; it eases in, and back out once nothing asks for it
 void cameraLeanTo(GameSession& s, glm::dvec3 target, float keep = 0.9f);
+vec3 cameraLeanOffset(GameSession& s);   // how far the eye leans in now (render/char_layer.cpp: your body goes in with it)
 
 } // namespace dq

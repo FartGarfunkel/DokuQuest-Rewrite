@@ -8,6 +8,7 @@
 #include "ui/book_ui.h"
 #include "render/char_layer.h"
 #include "client/photo_mode.h"
+#include "ui/world_screens.h"
 #include <random>
 
 namespace dq {
@@ -30,6 +31,7 @@ struct LocalState {
   // leaning in (cameraLeanTo): where to, how far short, the last frame it was asked for, how far in it is now (0..1)
   glm::dvec3 leanTgt{0};
   float leanKeep = 0.9f, leanW = 0;
+  vec3 leanOff{0};   // how far the eye has leaned in this frame (the first-person body goes in with it)
   u64 leanFrame = 0;
   // a menu opened in third person (the journal): the view mode it was in (-1: none), how far behind the eye the camera
   // still is as it comes in to read it
@@ -60,6 +62,7 @@ void clientTickLocalPlayer(GameSession& s, double dt) {
   LocalState& st = stateOf(s);
   PlayerController& c = *st.ctl;
   Player& p = *s.player;
+  if (!s.split()) worldScreensTick(s, dt);   // the screens about you: what the crosshair is on (ui/world_screens.h)
   bool menu = app.topScreen() != nullptr;
   if (menu) st.menuFrame = app.frame;
   bool justMenu = app.frame <= st.menuFrame + 1;
@@ -79,6 +82,8 @@ void clientTickLocalPlayer(GameSession& s, double dt) {
     pi.techHead = in.pressed(Act::TechHead);   // (sim/tech.h)
     pi.attack = in.down(Act::Attack); pi.attackPressed = in.pressed(Act::Attack);
     pi.use = in.down(Act::Use); pi.usePressed = in.pressed(Act::Use);
+    // a press with the crosshair on a screen is the screen's: its button pressed where it stands (ui/world_screens.h)
+    if (!s.split() && !justMenu && worldScreensTakePress(s, pi.usePressed, pi.attackPressed)) { pi.use = pi.usePressed = pi.attack = pi.attackPressed = false; }
     pi.drop = in.pressed(Act::Drop) && !justMenu && !in.down(Act::Sprint); pi.dropAll = in.pressed(Act::Drop) && !justMenu && in.down(Act::Sprint);
     pi.pick = in.pressed(Act::PickBlock); pi.swap = in.pressed(Act::SwapHands); pi.place = in.pressed(Act::PlaceMode); pi.hotRow = in.pressed(Act::HotbarRow);
     // crawl: sneak tapped twice (keyboard and pads alike)
@@ -94,6 +99,7 @@ void clientTickLocalPlayer(GameSession& s, double dt) {
     if (in.pressed(Act::Screenshot)) app.takeScreenshot();
     if (in.pressed(Act::PhotoMode) && !s.split() && !p.dead) app.pushScreen(makePhotoModeScreen());
   }
+  if (!s.split() && worldScreensInjectUse() && !p.dead) { pi.use = pi.usePressed = true; }   // (a screen's button that is the block's own use: the breaker thrown)
   // death: the UI's death screen calls localController(s)->respawn(); until one is open, jump/use respawns
   if (p.dead) {
     st.deadT += dt;
@@ -198,6 +204,7 @@ void clientPlayerCamera(GameSession& s, Camera& cam, double dtd) {
   {
     const float want = s.app.frame - st.leanFrame <= 1 && s.viewMode == 0 && !p.dead ? 1.f : 0.f;
     st.leanW += (want - st.leanW) * std::min(1.f, dt * 4.f);
+    st.leanOff = vec3(0);
     if (st.leanW < 0.002f) st.leanW = 0;
     const glm::dvec3 d = st.leanTgt - cam.pos;
     const double dist = glm::length(d);
@@ -207,6 +214,7 @@ void clientPlayerCamera(GameSession& s, Camera& cam, double dtd) {
       if (lean > 0) { RayHit h = raycastBlocks(w, cam.pos, dir, (float)lean + 0.25f); if (h.hit) lean = std::max(0.0, std::min(lean, (double)h.dist - 0.25)); }
       const float k = st.leanW * st.leanW * (3 - 2 * st.leanW);
       cam.pos += glm::dvec3(dir) * (lean * k);
+      st.leanOff = dir * (float)(lean * k);
       const double rest = dist - lean;   // still far off: the view narrows (to 0.6 at most) as if you were near
       cam.fov *= 1.f - (1.f - (float)std::clamp((st.leanKeep + 0.15) / rest, 0.6, 1.0)) * k;
     }
@@ -251,6 +259,7 @@ void clientPlayerCamera(GameSession& s, Camera& cam, double dtd) {
   } else st.hasTp = false;
 }
 
+vec3 cameraLeanOffset(GameSession& s) { return s.player ? stateOf(s).leanOff : vec3(0); }
 bool localSitOn(GameSession& s, int x, int y, int z) { PlayerController* c = localController(s); return c && c->sitOn(x, y, z); }
 
 } // namespace dq

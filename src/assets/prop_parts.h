@@ -58,5 +58,6 @@ void holoScanP(lpi::Kit& K); void holoShipP(lpi::Kit& K);
 const std::vector<dq::PropScreen>& fabricatorScreens();  // kind 8: what the fabricator's doing
 const std::vector<dq::PropScreen>& holoScanScreens();    // kind 6: the world below
 const std::vector<dq::PropScreen>& holoShipScreens();    // kind 7: the ship's systems
+const std::vector<dq::PropScreen>& burntScreens();      // kind 9: a repair panel's readout (ui/screen_apps.h: its repair, Fit)
 
 } // namespace dq::prop
