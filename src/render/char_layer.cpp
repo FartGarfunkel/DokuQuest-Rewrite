@@ -24,6 +24,8 @@
 #include "sim/vehicles.h"
 #include "render/vehicle_parts.h"
 #include "render/char_layer.h"
+#include "core/multitool_hold.h"
+#include "render/multitool_beam.h"
 #include "sim/visor.h"
 #include "assets/garment_paint.h"
 #include "assets/suit_model.h"
@@ -334,6 +336,7 @@ void shieldInHand(const CharRig& R, int part, const std::string& id, float side,
 }
 // skins.js held(): an item in a fist (fore = the forearm's frame, model pixels about the elbow; side -1 = the left hand)
 static const void* g_maceKey = nullptr;   // (whose hands: a mace's chain swung for each holder: drawCharacter sets it)
+float g_mtLook[2] = {0, 0};   // (the holder's look, yaw and pitch: a multitool points where they look)
 void heldInHand(const mat4& fore, std::string id, float side, VoxelLight light, vec4 tint, bool glint = false, u32 rodOwner = 0, double now = 0, glm::dvec3 camPos = glm::dvec3(0), const std::string& modelKey = "", vec3* headOut = nullptr, const float* fpYaw = nullptr) {
   if (id == "fishing_rod") id = "fishing_rod_tp";
   const VoxelModel& im0 = itemModel(modelKey.empty() ? id : modelKey);
@@ -347,21 +350,15 @@ void heldInHand(const mat4& fore, std::string id, float side, VoxelLight light, 
   mat4 hm = glm::translate(fore, vec3(0, -6 + T[0], -1 + T[1]));
   const ItemDef* fd = reg().item(id);
   const bool armTool = isHandheld(id) || (fd && fd->hasTool);   // (swords and tools: along the arm, full size, as third person holds them)
-  if (fd && fd->has("multitool")) {   // a multitool (assets/item_lowpoly_multitool.cpp): held as a hand gun is, its grip in the
-    // fist, its barrel on along the forearm (where the arm points, the tool points: render/char_poses.cpp holds it up), its top
-    // up off the back of the hand. Its picture's frame: the barrel up the diagonal (DU), its top (DV), out of the picture (z)
-    static float G[5] = {0.66f, 0.f, 0.f, 0.f, 1.45f}; static bool gl = false;   // (DQ_DEV_MTGRIP="scale,dx,dy,dz,tip")
-    if (!gl) { gl = true; if (const char* v = std::getenv("DQ_DEV_MTGRIP")) std::sscanf(v, "%f,%f,%f,%f,%f", &G[0], &G[1], &G[2], &G[3], &G[4]); }
-    const float r2 = 0.70710678f;
-    const mat3 src(vec3(r2, r2, 0), vec3(-r2, r2, 0), vec3(0, 0, 1));    // (columns: barrel, top, side, in the picture)
-    const mat3 dst(vec3(0, -1, 0), vec3(0, 0, 1), vec3(-1, 0, 0));       // (in the forearm's frame: on past the fist, up, aside)
-    mat4 g = glm::scale(hm, vec3(1 / CHAR_PX));
-    g = glm::translate(g, vec3(G[1], G[2], G[3]));
-    g = glm::rotate(g, G[4], vec3(0, 1, 0));   // (rolled about the forearm, its top up out of the fist)
-    g = g * mat4(dst * glm::transpose(src));
-    g = glm::scale(g, vec3(G[0]));
-    g = glm::translate(g, -vec3(-0.14f, -0.43f, 0));   // (the grip's middle, in the picture, into the fist)
-    if (headOut) *headOut = vec3(g * vec4(0.19f, 0.27f, 0, 1));   // (its mouth: where the beam leaves it, render/multitool_beam_layer.cpp)
+  if (fd && fd->has("multitool")) {   // a multitool (core/multitool_hold.h): held as a hand gun is, the grip's middle in the fist,
+    // the barrel along the look toward the crosshair (in first person, third and as the others see it: g_mtLook is the
+    // holder's look), its top up; its muzzle given back (the beam leaves it: render/multitool_beam_layer.cpp)
+    u32 sd = 0; int cl = 0, mk = 1;
+    parseMultitoolModelKey(modelKey, sd, cl, mk);
+    static float sc = MT_HOLD_SCALE; static bool sl = false;   // (DQ_DEV_MTSCALE: its size in the hand, for tuning)
+    if (!sl) { sl = true; if (const char* v = std::getenv("DQ_DEV_MTSCALE")) sc = (float)std::atof(v); }
+    const mat4 g = multitoolHoldMatrix(vec3(hm[3]), g_mtLook[0], g_mtLook[1], sc);
+    if (headOut) *headOut = vec3(g * vec4(multitoolMuzzleModel(sd, cl), 1));
     voxelRenderer().draw(im.gl, g * im.matrix(), light, tint, glint ? 1.f : 0.f);
     return;
   }
@@ -1014,7 +1011,7 @@ CharWear charWearOf(const Player& p, const CharacterSpec& spec, bool withCarried
       else w.cape = spec.cape;
     }
   }
-  if (!p.inv.empty() && p.selected >= 0 && p.selected < (int)p.inv.size() && !p.inv[p.selected].empty()) { w.held = p.inv[p.selected].id; w.heldModel = lowPolyArmourStackKey(p.inv[p.selected]); if (w.heldModel.empty()) w.heldModel = partToolModelKey(p.inv[p.selected]); if (w.heldModel.empty() && p.data.is_object() && p.data.contains("hm") && p.data["hm"].is_string()) w.heldModel = p.data["hm"]; w.heldGlint = itemGlints(p.inv[p.selected]); if (w.held == "fishing_rod") { w.rodOwner = p.id; if (p.data.value("rodOut", false)) w.held = "fishing_rod_cast"; } }
+  if (!p.inv.empty() && p.selected >= 0 && p.selected < (int)p.inv.size() && !p.inv[p.selected].empty()) { w.held = p.inv[p.selected].id; w.mtOwner = p.id; w.mtYaw = p.yaw; w.mtPitch = p.pitch; w.heldModel = lowPolyArmourStackKey(p.inv[p.selected]); if (w.heldModel.empty()) w.heldModel = partToolModelKey(p.inv[p.selected]); if (w.heldModel.empty() && p.data.is_object() && p.data.contains("hm") && p.data["hm"].is_string()) w.heldModel = p.data["hm"]; w.heldGlint = itemGlints(p.inv[p.selected]); if (w.held == "fishing_rod") { w.rodOwner = p.id; if (p.data.value("rodOut", false)) w.held = "fishing_rod_cast"; } }
   if (w.heldModel.empty() && !w.held.empty()) w.heldModel = landHeldModel(HeldItemLayer::smoothWorld, p.landCubes, w.held);   // (a Smooth world's ground: a lump)
   if (p.eatT > 0 && !p.eatId.empty() && !isDrinkItem(p.eatId) && reg().item(p.eatId)) { w.held = p.eatId; w.heldModel = eatModelKey(p.eatId, 1 - p.eatT); w.heldGlint = false; }   // the food they're eating, bitten down
   if (!p.offhand.empty() && !p.offhand[0].empty()) { w.off = p.offhand[0].id; w.offModel = lowPolyArmourStackKey(p.offhand[0]); if (w.offModel.empty()) w.offModel = partToolModelKey(p.offhand[0]); if (w.offModel.empty() && p.data.is_object() && p.data.contains("om") && p.data["om"].is_string()) w.offModel = p.data["om"]; w.offGlint = itemGlints(p.offhand[0]); }   // (its own model: a mixed or gemmed blade had shown the plain one's colours)
@@ -1680,7 +1677,10 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
     else if (!wear.held.empty()) {
       vec3 head;
       g_maceKey = o.blend;
-      heldInHand(gripTurn(R.part[CP_ARMR_D], R.toolR), wear.held, 1.f, light, tint, wear.heldGlint, wear.rodOwner, o.time, o.camPos, wear.heldModel, fp ? &head : nullptr, fp && !ps.atkMove ? fpYawV : nullptr);
+      const bool mtHeld = ps.mtool > 0;
+      g_mtLook[0] = wear.mtYaw; g_mtLook[1] = wear.mtPitch;
+      heldInHand(gripTurn(R.part[CP_ARMR_D], R.toolR), wear.held, 1.f, light, tint, wear.heldGlint, wear.rodOwner, o.time, o.camPos, wear.heldModel, (fp || mtHeld) ? &head : nullptr, fp && !ps.atkMove ? fpYawV : nullptr);
+      if (mtHeld && wear.mtOwner) noteMultitoolMuzzle(wear.mtOwner, o.camPos + glm::dvec3(head));   // (where its beam leaves it, for everyone's view)
       if (fp) { HeldItemLayer::torchTip[0] = o.camPos + glm::dvec3(head); HeldItemLayer::torchTipOn[0] = true; }   // (your own torch's flame, at its head)
     }
     // a two-handed block puts the off forearm on the haft: the strap stays off it, and an off-hand shield is not raised there
