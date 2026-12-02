@@ -6,6 +6,7 @@
 // realm's blocks and things, no chunk of one realm reaches the other, and coming back home brings what changed there.
 //   test_net_realms [--userdir DIR] [--port N]       exit code 0 = everything passed
 #include "core/init.h"
+#include "test_ports.h"
 #include "server/server.h"
 #include "net/client.h"
 #include "net/server_host.h"
@@ -177,12 +178,14 @@ static void probeHost(int realm, ivec3 at) {
 int main(int argc, char** argv) {
   setvbuf(stdout, nullptr, _IOLBF, 0);
   std::string ud = "/tmp/dq-test-net-realms";
-  int port = 25640;
+  int port = -1;   // (--port N, else a block of free ports of this run's own: tools/test_ports.h)
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
     if (a == "--userdir" && i + 1 < argc) ud = argv[++i];
     else if (a == "--port" && i + 1 < argc) port = std::atoi(argv[++i]);
   }
+  if (port < 0) port = dq_test::freePortBlock(1, 25640);
+  printf("(ports from %d)\n", port);
   chunkKeys();
 
   std::error_code ec;
