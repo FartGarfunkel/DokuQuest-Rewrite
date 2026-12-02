@@ -1652,7 +1652,7 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
     if (tablet) {
       const vec3 out = glm::normalize(fwd + left * 0.3f);                 // (off the thigh's front, turned a little outward)
       vec3 side = glm::normalize(glm::cross(up, out)); if (glm::dot(side, left) < 0) side = -side;
-      const vec3 loop = hip + left * 0.15f + fwd * 0.15f + up * 0.035f;  // (the belt loop the carabiner is clipped on: at the belt line, just proud of the shirt's hem)
+      const vec3 loop = hip + left * 0.15f + fwd * 0.15f + up * 0.22f;   // (the carabiner clipped on the belt itself, at the belt line, just proud of the shirt)
       // how far the left thigh has swung forward / out, toward where the tablet hangs (0 hanging straight down)
       const vec3 thTop = vec3(R.part[CP_LEGL_U][3]), knee = vec3(R.part[CP_LEGL_U] * vec4(0, -6, 0, 1));
       const vec3 thDir = glm::length(knee - thTop) > 1e-5f ? glm::normalize(knee - thTop) : -up;

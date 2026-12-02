@@ -220,7 +220,12 @@ public:
     ImGui::Dummy(ImVec2(1, 8 * z));
     if (!bk) label(F_MID, col::muted, ("Skins folder: " + skinsDir().string()).c_str(), pn.width - 32 * z);
     };
-    if (bk) { skinList(); pn.nextPage(); card(); label(F_MID, col::muted, ("Skins folder: " + ellipsizeFront(F_MID, skinsDir().string(), pn.width - 8 * z - textSize(F_MID, "Skins folder: ").x)).c_str(), pn.width - 8 * z); }
+    if (bk) {   // (the folder's path shortened from the front to the line's room; left off when the page is already full)
+      skinList(); pn.nextPage(); card();
+      const float room = std::min(pn.width - 8 * z, ImGui::GetContentRegionAvail().x - 2 * z);
+      if (ImGui::GetContentRegionAvail().y >= textSize(F_MID, "Ag").y + 2 * z)
+        label(F_MID, col::muted, ("Skins folder: " + ellipsizeFront(F_MID, skinsDir().string(), room - textSize(F_MID, "Skins folder: ").x - 2 * z)).c_str(), room);
+    }
     else { card(); skinList(); ImGui::EndGroup(); }
     pn.endBody();
     pn.end();
