@@ -14,8 +14,10 @@ container (small or medium) is ready for the places that will hold one.
 Run alone on data/: python3 tools/port/ship_salvage.py data
 """
 import json, pathlib, sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import money   # (one scale for the reference's money: tools/port/money.py)
 
-COIN_UNITS = 2500   # the reference's units to one of our gold coins (its small container's 25k-75k: 10-30 coins)
+COIN_UNITS = money.UNITS_PER_COIN   # the reference's units to one of our gold coins (its small container's 25k-75k: 10-30 coins)
 
 # the corvette wreck's functional parts by kind (its list of 36: cockpits 2, habs 5, wings 6, thrusters 7, generators 3,
 # turrets 3, decor 1, landing gear 2, airlocks 2, shields 4, the tractor beam 1), as our module kinds
@@ -24,7 +26,8 @@ FUNCTIONAL = {'cockpit': 2, 'hab': 5, 'wing': 6, 'thrusters': 7, 'generator': 3,
 # its cosmetic parts (78: wings 9, structural styles 37, decor 13, connectors 19): our wings, our dressing, our lights
 COSMETIC = {'wing': 9, 'decoration': 50, 'light': 19}
 
-def coins(lo, hi): return {'give': 'item', 'item': 'gold_coin', 'min': max(1, round(lo / COIN_UNITS)), 'max': max(1, round(hi / COIN_UNITS))}
+def coins(lo, hi): return {'give': 'item', 'item': 'gold_coin', 'min': money.coins_of_units(lo), 'max': money.coins_of_units(hi)}
+def nanites(lo, hi): return {'give': 'item', 'item': 'gold_coin', 'min': money.coins_of_nanites(lo), 'max': money.coins_of_nanites(hi)}
 def item(k, lo=1, hi=None): return {'give': 'item', 'item': k, 'min': lo, 'max': hi or lo}
 def goods(cat, n): return {'give': 'goods', 'cat': cat, 'min': n, 'max': n}   # a made good of the market's (data/space/market.json)
 def parts(kinds, lo, hi, cockpits=True): return {'give': 'parts', 'kinds': kinds, 'min': lo, 'max': hi, 'cockpits': cockpits}
@@ -52,7 +55,7 @@ TABLES = {
         line(50, NONE, 'a locator to the next site (none of ours yet)')]},
     # a crashed freighter's small container (one pick)
     'crash_container_s': {'mode': 'one', 'lines': [
-        line(100, item('gold_coin', 20), 'twenty of the tech currency'),
+        line(100, nanites(20, 20), 'twenty of the tech currency (nanites)'),
         line(8, NONE, 'a frigate token (none of ours)'),
         line(8, NONE, 'a weapon slot token (the multitools\')'),
         line(15, item('fuel_cell', 2), 'antimatter'),
@@ -107,7 +110,7 @@ def main(d):
     out = {'_doc': "Wreck salvage and the ship's hold (tools/port/ship_salvage.py; sim/ship_salvage.h, sim/ship_hold.h): the "
                    "open-space reference's own numbers mapped onto our things. A table's mode: one (a single pick weighted by "
                    "the chances) or all (each line on its own).",
-           'tables': TABLES, 'wrecks': WRECKS, 'classOdds': CLASS_ODDS, 'wealth': WEALTH, 'hold': HOLD}
+           'tables': TABLES, 'wrecks': WRECKS, 'classOdds': CLASS_ODDS, 'wealth': WEALTH, 'hold': HOLD, 'money': money.MONEY}
     (d / 'space' / 'salvage.json').write_text(json.dumps(out, indent=1) + '\n')
     print('ship_salvage: %d tables, %d wreck kinds' % (len(TABLES), len(WRECKS)))
 

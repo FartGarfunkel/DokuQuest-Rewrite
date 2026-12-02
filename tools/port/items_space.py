@@ -32,6 +32,7 @@ import copy, json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import starting_system as SS
 import items_space_props as PROPS
+import money   # (one scale for the reference's money: tools/port/money.py)
 from PIL import Image
 
 TAG = 'itemsSpace'
@@ -102,7 +103,8 @@ SEA = [
     ('sea_frond', 'Sea Frond', "A frond of the sea weed that grows on the floors of other worlds' seas: it heals, and it refines to biomass.", 'bundle', 'kelp', (60, 150, 110), {}),
 ]
 # the trade goods: the seven economies' categories (sim/market.h), three tiers each (base value in coins, sim/market.h)
-TIER = [8, 22, 55, 110, 180]
+TIER_UNITS = [1000, 6000, 15000, 30000, 50000]   # the reference's trade goods' five tiers, in its units
+TIER = [money.coins_of_units(u) for u in TIER_UNITS]   # ours in coins on the one scale: 1, 2, 6, 12, 20
 TRADE = [   # key, name, category, tier, shape, picture, colour, words
     ('ore_concentrate', 'Ore Concentrate', 'minerals', 0, 'lump', 'raw_iron', (176, 130, 96), "Crushed ore washed rich, sacked for the smelters."),
     ('cut_geode', 'Cut Geode', 'minerals', 1, 'gem', 'emerald', (180, 120, 220), "A geode sawn open and polished: collectors pay well."),
@@ -252,16 +254,23 @@ REFINE = [
 ] + [([(k, 1)], None, 8, 'break down') for k, *_ in TRADE]
 BREAK = {'minerals': ('iron_dust', 4), 'energy': ('packed_biomass', 2), 'tech': ('micro_chip', 1), 'components': ('metal_plating', 2),
          'commodities': ('biomass', 4), 'exotics': ('salt_charge', 2), 'alloys': ('prism_alloy', 1)}
-BREAK_MUL = [1, 2, 4]
-BREAK_HIGH = {'minerals': ('prism_alloy', 2), 'energy': ('flux_core', 1), 'tech': ('logic_lattice', 1), 'components': ('wiring_loom', 3),
-              'commodities': ('bonding_gel', 4), 'exotics': ('flux_core', 1), 'alloys': ('prism_alloy', 4)}   # (tiers four and five)
+# a good broken down at the refinery gives about half its worth back in its kind's stuff, the dearest that fits (never more
+# than it's worth: no buying goods to break them for profit); a good worth a coin gives one of the cheapest
+BREAK_INTO = {'minerals': ['prism_alloy', 'salt_charge', 'iron_dust'], 'energy': ['flux_core', 'packed_biomass', 'biomass'],
+              'tech': ['micro_chip', 'copper_wire', 'iron_dust'], 'components': ['wiring_loom', 'metal_plating', 'iron_dust'],
+              'commodities': ['bonding_gel', 'biomass'], 'exotics': ['salt_charge', 'salt_crystal'], 'alloys': ['prism_alloy', 'metal_plating', 'iron_dust']}
 
 
 def tables(d):
+    worth = {k: b for k, c, b, raw in MARKET}
+    worth.update({'copper_wire': 3})
     out = {}
     for k, nm, cat, tier, *_ in TRADE:
-        if tier >= 3: it, n = BREAK_HIGH[cat]; out[k] = (it, n * (tier - 2))
-        else: it, n = BREAK[cat]; out[k] = (it, n * BREAK_MUL[tier])
+        base = TIER[tier]
+        for m in BREAK_INTO[cat]:
+            if worth[m] <= base * 0.5 or m == BREAK_INTO[cat][-1]:
+                out[k] = (m, max(1, int(base * 0.5 / worth[m])))
+                break
     return out
 
 
@@ -279,6 +288,7 @@ MARKET = [   # item, category, base coins, raw
     ('battery_lattice', 'tech', 40, False), ('void_ice', 'energy', 3, True), ('drift_silver', 'minerals', 6, True), ('drift_gold', 'minerals', 12, True),
     ('drift_platinum', 'minerals', 20, True), ('sea_salt', 'minerals', 3, True), ('brine_crystal', 'minerals', 7, False), ('sea_frond', 'commodities', 3, True),
 ] + [(k, cat, TIER[tier], False) for k, nm, cat, tier, *_ in TRADE]
+REF_UNITS = {k: TIER_UNITS[tier] for k, nm, cat, tier, *_ in TRADE}   # (the trade goods' values in the reference's units)
 STALLS = {   # stall -> (sells, buys): lines added to station.json's stalls (sim/station.cpp)
     'depot': ([('air_gel', 2, 10), ('packed_biomass', 4, 10)], [('biomass', 8, 6), ('aerium', 4, 6), ('void_ice', 6, 8)]),
     'suit': ([('air_gel', 2, 10), ('thermal_pack', 2, 18), ('rad_flush', 1, 12), ('toxin_filter', 2, 16), ('med_patch', 2, 14), ('med_pack', 1, 16)], [('salt_crystal', 4, 6), ('sea_salt', 4, 6)]),
@@ -480,13 +490,20 @@ def basics_and_metals(d):
 def market_and_stalls(d):
     p = d / 'space' / 'market.json'; mj = json.loads(p.read_text())
     keys = {k for k, *_ in MARKET}
-    mj['goods'] = [g for g in mj['goods'] if g['item'] not in keys] + [{'item': k, 'cat': c, 'base': b, 'raw': raw, TAG: True} for k, c, b, raw in MARKET]
+    mj['goods'] = [g for g in mj['goods'] if g['item'] not in keys] + [dict({'item': k, 'cat': c, 'base': b, 'raw': raw, TAG: True}, **({'ref': REF_UNITS[k]} if k in REF_UNITS else {})) for k, c, b, raw in MARKET]
+    mj['money'] = money.MONEY   # (the one scale the trade goods' worth came from: tools/port/money.py)
     p.write_text(json.dumps(mj, indent=1))
     p = d / 'space' / 'station.json'; st = json.loads(p.read_text())
+    tier = {k: t for k, nm, cat, t, *_ in TRADE}
+    def line_of(k, n, pr, sells):
+        if k in tier:   # (a trade good: priced from its worth on the one scale, a stall's sale dearer than its offer; the cheap ones by the handful)
+            n = {0: 4, 1: 2}.get(tier[k], 1)
+            pr = max(1, int(TIER[tier[k]] * n * (1.3 if sells else 1.15) + 0.5))
+        return {'item': k, 'n': n, 'price': pr, TAG: True}
     for stall, (sells, buys) in STALLS.items():
         s = st.setdefault(stall, {'sells': [], 'buys': []})
         for side, lines in (('sells', sells), ('buys', buys)):
-            s[side] = [l for l in s.get(side, []) if not l.get(TAG)] + [{'item': k, 'n': n, 'price': pr, TAG: True} for k, n, pr in lines]
+            s[side] = [l for l in s.get(side, []) if not l.get(TAG)] + [line_of(k, n, pr, side == 'sells') for k, n, pr in lines]
     p.write_text(json.dumps(st, indent=1, ensure_ascii=False))
     p = d / 'space' / 'salvage.json'; sj = json.loads(p.read_text())
     for t, lines in LOOT.items():

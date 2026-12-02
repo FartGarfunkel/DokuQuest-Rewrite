@@ -310,13 +310,13 @@
    {
     "item": "hull_spine",
     "n": 1,
-    "price": 118,
+    "price": 14,
     "itemsSpace": true
    },
    {
     "item": "jump_coil_assembly",
     "n": 1,
-    "price": 190,
+    "price": 23,
     "itemsSpace": true
    },
    {
@@ -587,8 +587,8 @@
    },
    {
     "item": "data_shard",
-    "n": 1,
-    "price": 10,
+    "n": 4,
+    "price": 5,
     "itemsSpace": true
    },
    {
@@ -606,13 +606,13 @@
    {
     "item": "neural_cache",
     "n": 1,
-    "price": 120,
+    "price": 14,
     "itemsSpace": true
    },
    {
     "item": "mind_crystal",
     "n": 1,
-    "price": 200,
+    "price": 23,
     "itemsSpace": true
    }
   ]
@@ -715,20 +715,20 @@
    },
    {
     "item": "ore_concentrate",
-    "n": 1,
-    "price": 10,
+    "n": 4,
+    "price": 5,
     "itemsSpace": true
    },
    {
     "item": "fastener_kit",
-    "n": 1,
-    "price": 10,
+    "n": 4,
+    "price": 5,
     "itemsSpace": true
    },
    {
     "item": "ration_crate",
-    "n": 1,
-    "price": 10,
+    "n": 4,
+    "price": 5,
     "itemsSpace": true
    },
    {
@@ -746,25 +746,25 @@
    {
     "item": "prism_geode",
     "n": 1,
-    "price": 120,
+    "price": 14,
     "itemsSpace": true
    },
    {
     "item": "stellar_core_sample",
     "n": 1,
-    "price": 200,
+    "price": 23,
     "itemsSpace": true
    },
    {
     "item": "plasma_flask",
     "n": 1,
-    "price": 120,
+    "price": 14,
     "itemsSpace": true
    },
    {
     "item": "sun_capsule",
     "n": 1,
-    "price": 200,
+    "price": 23,
     "itemsSpace": true
    }
   ]
@@ -812,7 +812,7 @@
    {
     "item": "dream_amber",
     "n": 1,
-    "price": 130,
+    "price": 16,
     "itemsSpace": true
    }
   ],
@@ -834,62 +834,62 @@
    },
    {
     "item": "star_pearl",
-    "n": 1,
-    "price": 9,
+    "n": 4,
+    "price": 5,
     "itemsSpace": true
    },
    {
     "item": "cut_geode",
-    "n": 1,
-    "price": 26,
+    "n": 2,
+    "price": 5,
     "itemsSpace": true
    },
    {
     "item": "builder_idol",
     "n": 1,
-    "price": 66,
+    "price": 7,
     "itemsSpace": true
    },
    {
     "item": "heartsteel_billet",
     "n": 1,
-    "price": 66,
+    "price": 7,
     "itemsSpace": true
    },
    {
     "item": "dream_amber",
     "n": 1,
-    "price": 120,
+    "price": 14,
     "itemsSpace": true
    },
    {
     "item": "void_bloom",
     "n": 1,
-    "price": 200,
+    "price": 23,
     "itemsSpace": true
    },
    {
     "item": "starforged_plate",
     "n": 1,
-    "price": 120,
+    "price": 14,
     "itemsSpace": true
    },
    {
     "item": "heart_alloy",
     "n": 1,
-    "price": 200,
+    "price": 23,
     "itemsSpace": true
    },
    {
     "item": "vintage_cask",
     "n": 1,
-    "price": 120,
+    "price": 14,
     "itemsSpace": true
    },
    {
     "item": "heirloom_tapestry",
     "n": 1,
-    "price": 200,
+    "price": 23,
     "itemsSpace": true
    }
   ]

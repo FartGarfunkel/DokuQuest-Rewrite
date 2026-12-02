@@ -309,6 +309,22 @@ int main(int argc, char** argv) {
           "every fabricator recipe falls in a kind on its holo's filter (furniture by theme 20 each, components " + std::to_string(per["components"]) + ", packs " + std::to_string(per["packs"]) + ", ship " + std::to_string(per["ship"]) + ")");
   }
 
+  printf("[the reference's money: one scale]\n");
+  {   // every data the reference's units or nanites were turned into coins for says which scale (tools/port/money.py)
+    const json sal = data("space/salvage.json"), places = data("space/space_places.json");
+    const json m = market.value("money", json()), ms = sal.value("money", json()), mp = places.value("money", json());
+    check(m.is_object() && m == ms && m == mp && m.value("unitsPerCoin", 0) == 2500 && m.value("nanitesPerCoin", 0) == 10,   // (m an object before value(): a data without it is a fail, not a throw)
+          "the market, the wreck tables and the space places all turn the reference's money into coins at one scale (" + m.dump() + " / " + ms.dump() + " / " + mp.dump() + ")");
+    const double upc = m.is_object() ? m.value("unitsPerCoin", 1.0) : 1.0;
+    int refs = 0, off = 0; std::string bad;
+    for (const json& g : market["goods"]) if (g.contains("ref")) {
+      refs++;
+      const int want = std::max(1, (int)(g["ref"].get<double>() / upc + 0.5));
+      if (g.value("base", 0) != want) { off++; bad += " " + g.value("item", std::string()); }
+    }
+    check(refs >= 35 && off == 0, "every trade good is worth its reference value on that scale (" + std::to_string(refs) + " goods)" + bad);
+  }
+
   printf("[four furniture themes, used by hand]\n");
   {
     std::map<std::string, int> theme;
