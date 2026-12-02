@@ -246,9 +246,30 @@ bool AudioEngine::initOffline(const Settings& s) {
   return true;
 }
 
+void AudioEngine::captureTo(const std::string& p) { impl->capturePath = p; }
+void AudioEngine::pumpOffline(double dt) {
+  Impl& m = *impl;
+  if (!m.ok || !m.offline) return;
+  m.pumpCarry += dt * SR;
+  const int n = std::min(SR, (int)m.pumpCarry); m.pumpCarry -= n;
+  if (n <= 0) return;
+  std::vector<float> buf((size_t)n * 2);
+  m.mix(buf.data(), n);
+  if (!m.capturePath.empty() && m.captured.size() < (size_t)SR * 2 * 900) for (float x : buf) m.captured.push_back((i16)std::lround(std::clamp(x, -1.f, 1.f) * 32767));
+}
+static void writeCapture(const std::string& path, const std::vector<i16>& d) {
+  FILE* f = fopen(path.c_str(), "wb");
+  if (!f) return;
+  const u32 n = (u32)d.size() * 2, sr = SR, br = SR * 4, sz = 36 + n, fs16 = 16; const u16 fmt = 1, ch = 2, ba = 4, bits = 16;
+  fwrite("RIFF", 1, 4, f); fwrite(&sz, 4, 1, f); fwrite("WAVEfmt ", 1, 8, f); fwrite(&fs16, 4, 1, f); fwrite(&fmt, 2, 1, f); fwrite(&ch, 2, 1, f);
+  fwrite(&sr, 4, 1, f); fwrite(&br, 4, 1, f); fwrite(&ba, 2, 1, f); fwrite(&bits, 2, 1, f); fwrite("data", 1, 4, f); fwrite(&n, 4, 1, f);
+  fwrite(d.data(), 2, d.size(), f); fclose(f);
+}
+
 void AudioEngine::shutdown() {
   if (!impl) return;
   Impl& m = *impl;
+  if (!m.capturePath.empty() && !m.captured.empty()) { writeCapture(m.capturePath, m.captured); DQ_LOG("audio: the mix written to %s (%.1f s)", m.capturePath.c_str(), m.captured.size() / 2.0 / SR); m.captured.clear(); }
   if (m.device) { ma_device_uninit((ma_device*)m.device); delete (ma_device*)m.device; m.device = nullptr; }
   if (m.worker.joinable()) { { std::lock_guard<std::mutex> l(m.jmx); m.quit = true; } m.jcv.notify_all(); m.worker.join(); }
   if (m.ok && !m.offline) DQ_LOG("audio: %d sounds played, %d takes rendered (%.1f MB cached)", m.nPlays, m.nRenders.load(), m.cacheBytes / 1048576.0);
@@ -486,6 +507,7 @@ std::vector<float> AudioEngine::renderSound(const std::string& name, int take, u
   return m.lib.render(r, take, seed);
 }
 std::vector<std::string> AudioEngine::soundNames() const { return impl->lib.names(); }
+std::string AudioEngine::musicMood() const { return impl->director ? musicMoodOf(*impl->director) : std::string(); }
 std::vector<std::string> AudioEngine::heard(bool clear) { std::vector<std::string> h = impl->heard; if (clear) impl->heard.clear(); return h; }
 float AudioEngine::bedLevel(int param) const { return impl->bed.level(param); }
 void AudioEngine::preloadWait(double seconds) {

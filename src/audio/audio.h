@@ -94,6 +94,11 @@ public:
   std::vector<std::string> soundNames() const;
   void preloadWait(double seconds);                          // let the worker render (tests)
   std::vector<std::string> heard(bool clear = false);         // the sounds made on the fly started lately, by name (tests)
+  std::string musicMood() const;                              // the mood of the piece the music is playing ("" none; tests)
+  // playtests without a sound card (DQ_AUDIO_OFFLINE / DQ_AUDIO_CAPTURE=file.wav, client/app.cpp): after initOffline, the
+  // mix pulled each frame as the device would (the clocks run on), and kept to write as a WAV on shutdown
+  void captureTo(const std::string& wavPath);
+  void pumpOffline(double dt);
   float bedLevel(int param) const;                           // the live bed's eased level of one of its layers (audio/bed.h; tests)
   struct Impl; std::unique_ptr<Impl> impl;
 };

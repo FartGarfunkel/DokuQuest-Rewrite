@@ -13,6 +13,7 @@
 #include "audio/bed.h"
 #include "audio/ship_sfx.h"
 #include "audio/ship_director.h"
+#include "audio/music.h"
 #include "core/init.h"
 #include "common/fs.h"
 #include "common/threadpool.h"
@@ -234,6 +235,34 @@ int main(int argc, char** argv) {
     (void)sum;
   }
 
+  // ---- the music off the home world: a style per place, composed by the game ------------------------------------------------
+  {
+    check(placeMusicMood("space", 0.1f) == "space" && placeMusicMood("space", 0.9f) == "space2" && placeMusicMood("station", 0.5f) == "station" &&
+          placeMusicMood("ship", 0.1f) == "ship" && placeMusicMood("world:volcanic", 0.5f) == "world_volcanic" && placeMusicMood("world:airless", 0.9f) == "world_airless" &&
+          placeMusicMood("world:somethingnew", 0.5f) == "world_lush" && placeMusicMood("", 0.5f).empty(), "each place its music: space, the station, the ship, each world by its kind");
+    auto stats = [](const std::vector<MusicNote>& n, double& dur, double& rate, std::set<int>& ins) {
+      dur = n.empty() ? 0 : n.back().t; rate = n.size() / std::max(1.0, dur); for (auto& x : n) ins.insert(x.ins);
+    };
+    double dS, rS, dSt, rSt, dSh, rSh; std::set<int> iS, iSt, iSh;
+    const auto sp = composeMusic("space", 7), st2 = composeMusic("station", 7), sh = composeMusic("ship", 7);
+    stats(sp, dS, rS, iS); stats(st2, dSt, rSt, iSt); stats(sh, dSh, rSh, iSh);
+    int echoes = 0;
+    for (size_t i = 0; i < sp.size(); i++) for (size_t j = i + 1; j < sp.size() && sp[j].t < sp[i].t + 1.5; j++)
+      if (sp[j].ins == sp[i].ins && sp[j].m == sp[i].m && sp[j].v < sp[i].v * 0.5f && sp[j].t > sp[i].t + 0.3) { echoes++; break; }
+    check(dS > 90 && iS.count(MI_PAD) && iS.count(MI_DRONE) && echoes > 40, "space: a long slow piece, pads over a drone, its arpeggio echoing into the hall (" + std::to_string((int)dS) + " s, " + std::to_string(echoes) + " echoes)");
+    check(rSt > rS && iSt.count(MI_SHAKER) && iSt.count(MI_MARIMBA), "the station: busier than space, a light pulse (a shaker), marimba");
+    check(iSh.count(MI_PIANO) && iSh.count(MI_STRINGS) && !iSh.count(MI_SHAKER), "the ship: homely (piano, guitar, harp over strings), no beat");
+    std::set<std::string> leads;
+    for (const char* k : {"world_lush", "world_frozen", "world_airless", "world_dusty", "world_volcanic", "world_toxic", "world_stormy", "space2"}) {
+      const auto n = composeMusic(k, 3);
+      std::set<int> ins; double d, r; stats(n, d, r, ins);
+      std::string key; for (int i : ins) key += std::to_string(i) + ",";
+      leads.insert(key);
+      check(n.size() > 40 && d > 40, std::string(k) + ": composed (" + std::to_string(n.size()) + " notes, " + std::to_string((int)d) + " s)");
+    }
+    check(leads.size() == 8, "every world kind its own instruments");
+  }
+
   // ---- the mix: the bed's level aboard, louder under way, ducked under an alarm, never clipping --------------------------
   {
     auto mixFor = [&](const AudioScene& sc, double secs, const char* alarm) {
@@ -255,8 +284,8 @@ int main(int argc, char** argv) {
     check(dbCruise > dbIdle + 3, "under way: the drive louder (" + std::to_string(dbCruise) + " dB)");
     eng.heard(true);
     const auto c = mixFor(cruise, 3, "ship_klaxon");
-    { std::string h; for (auto& n : eng.heard()) h += n + " "; printf("     heard: %s\n", h.c_str()); }
-    check(eng.impl->duck < 0.8f, "under a klaxon the rest ducks (to " + std::to_string(eng.impl->duck) + ")");
+    bool klax = false; for (auto& n : eng.heard()) klax |= n == "ship_klaxon";
+    check(klax && eng.impl->duck < 0.8f, "under a klaxon the rest ducks (to " + std::to_string(eng.impl->duck) + ")");
     check(peakOf(c) < 1.0f, "the mix under the klaxon never clips (peak " + std::to_string(peakOf(c)) + ")");
     AudioScene off; eng.setScene(off);
     for (int k = 0; k < 300; k++) eng.update(0.01);

@@ -407,6 +407,7 @@ void arrive(Level& lv, Player& p, int realm, vec3 at, float yaw) {
   lv.world(realm);
   p.realm = realm; p.pos = at; p.prevPos = at; p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0; p.yaw = yaw;
   beamFx(lv, realm, at, true);
+  sfxUi(lv, p, "ship_beam_in");   // (the one beamed hears it too: their ears are still where they left this tick)
 }
 
 void beamUp(Level& lv, Player& p) {
@@ -457,7 +458,7 @@ void beamDown(Level& lv, Player& p) {
     arrive(lv, p, realm, at, p.yaw);
   } else {
     placeAtSpawn(lv, p, false);   // (the first time: the world's own start)
-    beamFx(lv, REALM_MAIN, p.pos, true);
+    beamFx(lv, REALM_MAIN, p.pos, true); sfxUi(lv, p, "ship_beam_in");
   }
   lv.fx->message(p.id, "Beamed down", "rare");
 }

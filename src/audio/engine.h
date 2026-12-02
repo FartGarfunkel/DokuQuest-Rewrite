@@ -105,7 +105,8 @@ struct AudioEngine::Impl {
   std::unique_ptr<snd::MusicDirector> director;
   std::unique_ptr<snd::Ambience> ambience;
   std::unique_ptr<snd::ShipDirector> shipDir;
-  std::vector<std::string> heard;   // the names started lately (tests and playtests: DQ_SOUND_LOG)
+  std::vector<std::string> heard;   // the names started lately (tests and playtests)
+  std::string capturePath; std::vector<i16> captured; double pumpCarry = 0;   // (playtests: the mix pulled without a device)
 
   // play a resolved sound: gain/pan/occlusion already worked out into `c` (handle, cat, gains, lp, rate)
   int start(const snd::SoundRef& r, AudioCmd c, float pitchMul);
