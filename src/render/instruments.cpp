@@ -1,5 +1,6 @@
 // render/instruments.cpp — the compass, death compass and clock, painted and animated (game/instruments.js).
 #include "render/instruments.h"
+#include "sim/far_sites.h"
 #include "render/item_layers.h"
 #include "client/session.h"
 #include "client/app.h"
@@ -142,8 +143,12 @@ void updateInstruments(GameSession& s, double dtd) {
   {
     const bool held = inWorld && (p->held().id == "rift_compass" || (!p->offhand.empty() && p->offhand[0].id == "rift_compass"));   // (only worked out while it's in a hand)
     const TrailBearing tb = held && s.level ? trailBearing(*s.level, *p) : TrailBearing();
-    if (tb.ok && !tb.inSystem) {
-      const float toYaw = std::atan2(-tb.dir.x, -tb.dir.z);
+    // (with no fragment to point at, a far world's nearest place located and not yet found: sim/far_sites.h)
+    vec3 siteDir; std::string siteText;
+    const bool site = held && s.level && !(tb.ok && !tb.inSystem) && farSiteBearing(*s.level, *p, siteDir, siteText);
+    if ((tb.ok && !tb.inSystem) || site) {
+      const vec3 to = site ? siteDir : tb.dir;
+      const float toYaw = std::atan2(-to.x, -to.z);
       const float rel = std::fmod(std::fmod(toYaw - p->yaw, TAU) + TAU + PI, TAU) - PI;
       const float d = std::fmod(std::fmod(-rel - I.riftA, TAU) + TAU * 1.5f, TAU) - PI;
       I.riftV += d * dt * 40; I.riftV *= std::max(0.f, 1 - dt * 6); I.riftA += I.riftV * dt;
