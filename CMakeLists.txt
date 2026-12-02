@@ -257,6 +257,12 @@ add_executable(test_galaxy tools/test_galaxy.cpp)
 target_link_libraries(test_galaxy PRIVATE dqcore)
 add_test(NAME galaxy COMMAND test_galaxy)
 add_dependencies(test_galaxy dq_runtime_data)
+# The places in a system's space (tools/test_space_places.cpp, gen/asteroids.h, sim/space_places.h): their keys, each
+# system's fields and derelict, rocks in clusters at the reference's spacing and what they give, a rock mined on a level.
+add_executable(test_space_places tools/test_space_places.cpp)
+target_link_libraries(test_space_places PRIVATE dqcore)
+add_test(NAME space_places COMMAND test_space_places)
+add_dependencies(test_space_places dq_runtime_data)
 # The story's fragment trail (tools/test_fragments.cpp, gen/trail.h, sim/trail.h): one fragment system a band, the tenth at
 # the Centre; every step reachable with what the steps before it give (the no-deadlock proof); old saves' fragments kept.
 add_executable(test_fragments tools/test_fragments.cpp)

@@ -11,7 +11,9 @@
 //   /ship land <place>     go there, then beam down (the landing itself will come with landing)
 //   /ship list             where it can go from here, and what stops it
 //   /ship status           the repairs, the fuel, where it is
+//   /ship pirates [n]      a pirate raid now, one to three of them (sim/space_traffic.h)
 #include "sim/ship.h"
+#include "sim/space_traffic.h"
 #include "sim/trail.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -96,6 +98,10 @@ void registerShipDebug() {
       return "The tank holds " + std::to_string(shipFuel(lv)) + "/" + std::to_string(shipFuelCap(lv));
     }
     if (op == "goto" || op == "land") return go(lv, p, placeKey(lv, a.size() >= 2 ? a[1] : std::string()), op == "land");
+    if (op == "pirates") {   // a raid now, where the ship is (sim/space_traffic.h)
+      const int n = a.size() >= 2 ? std::atoi(a[1].c_str()) : 0;
+      return pirateRaidStart(lv, n) ? std::string("Pirates drop out of a red flash") : std::string("No raid: the ship must be out in space (not docked, not under way), with none on already");
+    }
     if (op == "list") {
       std::string out = "From " + shipOrbitName(lv) + ":";
       for (const NavDest& d : navDestinations(lv)) out += "\n " + d.key + (d.jump ? " (jump)" : "") + (d.here ? " (here)" : d.can ? "" : " - " + d.why);

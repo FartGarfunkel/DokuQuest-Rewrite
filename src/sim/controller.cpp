@@ -10,6 +10,10 @@
 #include "sim/air_lines.h"
 #include "sim/crafting.h"
 #include "sim/fabricator.h"
+#include "sim/space_places.h"
+#include "sim/derelict.h"
+#include "sim/space_traffic.h"
+#include "core/tech_modules.h"
 #include "sim/multitool.h"
 #include "sim/attach_play.h"
 #include "sim/item_uses.h"
@@ -754,10 +758,28 @@ void PlayerController::interact(float dt, const PlayerInput& in0) {
         mtBeamNow = true;
         mtAtNow = te ? te->pos + vec3(0, te->h * 0.5f, 0) : target.hit ? targetPoint : eye + lookVector(p.yaw, p.pitch) * multitoolReach(p, REACH);
         if (te) multitoolBurn(lv, p, te->id, (float)dt);
+        // out among an asteroid field's rocks (sim/space_places.h): the beam held on one breaks it
+        int rock = -1; vec3 rockAt;
+        if (!te && p.realm == REALM_SHIP && fieldRayRock(lv, eye, lookVector(p.yaw, p.pitch), multitoolReach(p, REACH), rock, rockAt)
+            && (!target.hit || glm::distance(eye, rockAt) < glm::distance(eye, targetPoint))) {
+          mtAtNow = rockAt; noDig = true;
+          spaceRockBeam(lv, p, rock, (float)dt);
+        }
+        // aboard a derelict (sim/derelict.h): the beam on a floater sets it off, held on a turret breaks it
+        u32 hz = 0; vec3 hzAt;
+        if (!te && isDerelictRealm(p.realm) && derelictRayHazard(lv, p.realm, eye, lookVector(p.yaw, p.pitch), multitoolReach(p, REACH) + 8.f, hz, hzAt)
+            && (!target.hit || glm::distance(eye, hzAt) < glm::distance(eye, targetPoint))) {
+          mtAtNow = hzAt; noDig = true;
+          derelictHazardHit(lv, p, hz, (float)dt);
+        }
       } else if (in.attack) noDig = true;   // (locked while it cools, or out of charge: it doesn't cut)
     } else {
       noDig = true;   // (the other modes never dig: the bolt caster shoots, the rest are used)
-      if (mtMode == "bolt" && in.attack) multitoolBolt(lv, p);
+      if (mtMode == "bolt" && in.attack && multitoolBolt(lv, p) && p.realm == REALM_SHIP) {   // (out on a spacewalk: a raiding pirate in its way, sim/space_traffic.h)
+        int pi = -1; vec3 at;
+        const vec3 eye(p.pos.x, p.pos.y + p.eye, p.pos.z);
+        if (pirateRay(lv, eye, lookVector(p.yaw, p.pitch), 80.f, pi, at)) pirateHit(lv, p, pi, multitoolStats(multitoolSpec(p.held())).boltDmg);
+      }
     }
   }
   // Hands-on Stations: an open barrel's tray (a strike takes one; sneaking, the stack)

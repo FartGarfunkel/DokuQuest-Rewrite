@@ -26,8 +26,18 @@ const json& data() {
 }
 // (a part of the data by reference: value() would hand back a copy, gone at the end of the line)
 const json& sub(const json& j, const std::string& k) { static const json none; return j.is_object() && j.contains(k) ? j[k] : none; }
+// (a derelict's stores and the pirates' wrecks: their tables in data/space/space_places.json, tools/port/space_places.py)
+const json& extra() {
+  static const json D = [] { auto j = readJson(dataDir() / "space" / "space_places.json"); return j && j->contains("tables") ? (*j)["tables"] : json::object(); }();
+  return D;
+}
 // (the far worlds' sites add their crates' own: data/space/far_life.json "tables", gen/far_sites.h)
-const json& tableOf(const std::string& k) { const json& t = sub(sub(data(), "tables"), k); return t.is_object() ? t : sub(sub(farLifeTable(), "tables"), k); }
+const json& tableOf(const std::string& k) {
+  const json& t = sub(sub(data(), "tables"), k);
+  if (t.is_object()) return t;
+  const json& e = sub(extra(), k);
+  return e.is_object() ? e : sub(sub(farLifeTable(), "tables"), k);
+}
 // the market's goods by kind (data/space/market.json): the made ones first
 std::vector<std::string> goodsOf(const std::string& cat) {
   static std::map<std::string, std::vector<std::string>> cache;
@@ -86,6 +96,11 @@ void give(const json& L, u64 s, bool cockpits, SalvageLoot& out) {
 }
 }  // namespace
 
+std::string salvageGoodOf(const std::string& cat, u64 seed) {
+  const auto G = goodsOf(cat);
+  return G.empty() ? std::string() : G[(size_t)(unitOf(seed, 2) * G.size()) % G.size()];
+}
+
 u64 wreckSeed(i32 worldSeed, int realm, ivec3 at) {
   const u64 r = seeds::child(seeds::root(worldSeed), (u64)(u32)realm, Purpose::Loot);
   return seeds::child(r, ((u64)hash32(at.x, at.y, at.z, 0x5A1) << 32 | (u64)(u32)at.y), Purpose::Loot);
@@ -102,6 +117,7 @@ std::vector<std::string> salvageTables() {
   std::vector<std::string> v;
   const json& T = sub(data(), "tables");
   if (T.is_object()) for (auto& [k, t] : T.items()) v.push_back(k);
+  if (extra().is_object()) for (auto& [k, t] : extra().items()) if (!T.is_object() || !T.contains(k)) v.push_back(k);
   const json& F = sub(farLifeTable(), "tables");
   if (F.is_object()) for (auto& [k, t] : F.items()) v.push_back(k);
   return v;

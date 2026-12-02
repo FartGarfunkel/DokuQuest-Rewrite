@@ -14,6 +14,7 @@
 // section's corner; after a rebuild only the parts whose quads changed go up again (a lamp switched re-uploads the
 // sections round it, not the ship). What counts as open air to the skin: air, and anything that doesn't fill its cell (a
 // fitting, a lamp, a low-poly prop); doors close a room.
+#include "gen/derelict_realm.h"
 #include "render/item_layers.h"
 #include "render/skin_mesh.h"
 #include "assets/char_lowpoly.h"
@@ -156,7 +157,7 @@ public:
     if (kinds.empty()) { classify(R); packPages(s.app.tiles); }
     if (!anySkin) return;
     if (&w != world) { world = &w; seen.clear(); wantSig = builtSig = 0; meshes.clear(); pending.reset(); serial = ~0ull; }
-    if (isStationRealm(s.player->realm) != hall) { hall = !hall; serial = ~0ull; }   // (a station's halls: the wider reach)
+    if ((isStationRealm(s.player->realm) || isDerelictRealm(s.player->realm)) != hall) { hall = !hall; serial = ~0ull; }   // (a station's halls, a derelict's hangar: the wider reach)
     if (seen.size() > 4096) seen.clear();   // (the chunks walked past: looked through again when met again)
     const ivec3 cam = ivec3(glm::floor(vec3(s.player->pos)));
     const ChunkKey camCh{dimOfY(std::clamp(cam.y, 0, WORLD_H - 1)), cam.x >> 4, cam.z >> 4};
