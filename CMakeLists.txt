@@ -273,6 +273,13 @@ add_executable(test_space_move tools/test_space_move.cpp)
 target_link_libraries(test_space_move PRIVATE dqcore)
 add_test(NAME space_move COMMAND test_space_move)
 add_dependencies(test_space_move dq_runtime_data)
+# The ship's free flight (tools/test_ship_flight.cpp, sim/ship_flight.h, sim/ship_fly.cpp): take-off, hover, cruise, boost,
+# steering, landing and its refusals, space, the pulse drive, the handovers between the land and the globe, the helm.
+# Run: build/test_ship_flight
+add_executable(test_ship_flight tools/test_ship_flight.cpp)
+target_link_libraries(test_ship_flight PRIVATE dqcore)
+add_test(NAME ship_flight COMMAND test_ship_flight)
+add_dependencies(test_ship_flight dq_runtime_data)
 # The bank account (tools/test_wallet.cpp, sim/wallet.h): coins cashed in and drawn out, the station dealing in the account,
 # a guest's own account, an old save keeping its coins.
 add_executable(test_wallet tools/test_wallet.cpp)
