@@ -280,13 +280,36 @@ int main(int argc, char** argv) {
       if (!h.wide) for (int x = 6; x <= 8; x++) for (int z = 6; z <= 8; z++) put(*in, x, 8, z, cap);
       for (int y = 2; y <= 6; y++) put(*in, 7, y, 7, stem);
       if (std::string(h.cap) == "nether_wart_block" && sl) put(*in, 8, 7, 9, sl);
+      findHugeCapsIn(*in);   // (the game finds them round the section as it gathers it)
       MesherOptions opt; opt.greedy = false; opt.detail = true; opt.foliage = 1;
       MeshOutput out; buildSectionMesh(*in, out, opt);
       const std::set<int> tiles{R.block(cap).faces[0], R.block(cap).faces[2]};
-      auto [sq, all] = squares(quadsOf(out), tiles);
+      const auto qs = quadsOf(out);
+      auto [sq, all] = squares(qs, tiles);
       if (sq || all < 20) bad2 += strFormat(" %s(%d of its cap's %d faces a block's square)", h.name, sq, all);
+      // round from above: its cap's outline fills under 85%% of the square round it (a circle fills 79%%)
+      vec2 lo(1e9f), hi(-1e9f);
+      for (const Quad& q : qs) if (tiles.count(q.tile)) for (const vec3& p : q.p) { lo = glm::min(lo, vec2(p.x, p.z)); hi = glm::max(hi, vec2(p.x, p.z)); }
+      int in2 = 0, n2 = 0;
+      constexpr int G = 48;
+      for (int j = 0; j < G; j++) for (int i = 0; i < G; i++) {
+        const vec2 P(lo.x + (hi.x - lo.x) * (i + 0.5f) / G, lo.y + (hi.y - lo.y) * (j + 0.5f) / G);
+        n2++;
+        bool hit = false;
+        for (const Quad& q : qs) {
+          if (!tiles.count(q.tile) || hit) continue;
+          for (int t = 0; t < 2 && !hit; t++) {
+            const vec2 a(q.p[0].x, q.p[0].z), b2(q.p[1 + t].x, q.p[1 + t].z), c2(q.p[2 + t].x, q.p[2 + t].z);
+            auto side = [](vec2 u, vec2 v, vec2 w) { return (v.x - u.x) * (w.y - u.y) - (v.y - u.y) * (w.x - u.x); };
+            const float d1 = side(a, b2, P), d2 = side(b2, c2, P), d3 = side(c2, a, P);
+            hit = (d1 >= 0 && d2 >= 0 && d3 >= 0) || (d1 <= 0 && d2 <= 0 && d3 <= 0);
+          }
+        }
+        in2 += hit;
+      }
+      if (in2 >= n2 * 0.85f) bad2 += strFormat(" %s(its cap fills %.0f%% of its square from above: not round)", h.name, 100.f * in2 / n2);
     }
-    CHECK(bad2.empty(), "every huge plant (mushrooms, the Nether's fungi) drawn low-poly over its blocks, none of it a cube%s", bad2.c_str());
+    CHECK(bad2.empty(), "every huge plant (mushrooms, the Nether's fungi) drawn low-poly over its blocks: none of it a cube, its cap round from above%s", bad2.c_str());
     auto in = emptyInput();
     put(*in, 7, 7, 7, R.blockId("red_mushroom_block"));
     MesherOptions opt; opt.greedy = false; opt.detail = true; opt.foliage = 1;

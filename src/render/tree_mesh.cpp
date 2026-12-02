@@ -342,42 +342,55 @@ bool emitLeafCluster(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x,
 } // namespace dq
 
 // ---------------------------------------------------------------- huge plants: mushrooms and the Nether's fungi
+// A huge mushroom or fungus is drawn whole from the top of its stem (MeshInput::caps: found round the section as it is
+// gathered): a round cap over the blocks of its cap (which draw nothing then), the stem round, tapering and bowed.
 namespace dq {
 namespace {
-bool capBlock(const Registry& R, BlockId b) {
-  if (!b) return false;
-  static std::mutex mx; static std::vector<i8> is;
+// 1 a red mushroom's cap, 2 a brown one's, 3 a crimson fungus's wart, 4 a warped one's, 5 a shroomlight; stems: 9
+u8 hugeKind(const Registry& R, BlockId b) {
+  if (!b) return 0;
+  static std::mutex mx; static std::vector<u8> is; static size_t built = 0;
   std::lock_guard<std::mutex> lk(mx);
-  if (is.size() != R.blocks.size()) {
-    is.assign(R.blocks.size(), 0);
-    for (const char* k : {"red_mushroom_block", "brown_mushroom_block", "nether_wart_block", "warped_wart_block", "shroomlight"})
-      if (const BlockId id = R.blockId(k)) is[id] = 1;
-    if (const BlockId id = R.blockId("mushroom_stem")) is[id] = 2;
+  if (built != R.blocks.size()) {
+    built = R.blocks.size(); is.assign(R.blocks.size(), 0);
+    const std::pair<const char*, u8> K[] = {{"red_mushroom_block", 1}, {"brown_mushroom_block", 2}, {"nether_wart_block", 3}, {"warped_wart_block", 4}, {"shroomlight", 5},
+                                            {"mushroom_stem", 9}, {"crimson_stem", 9}, {"warped_stem", 9}};
+    for (auto& [k, v] : K) if (const BlockId id = R.blockId(k)) is[id] = v;
   }
-  return b < is.size() && is[b] == 1;
+  return b < is.size() ? is[b] : 0;
 }
-bool stemBlock(const Registry& R, BlockId b) { return b && b == R.blockId("mushroom_stem"); }
+struct CapShape { float R, rise, drop, curl; };   // (radius; apex over the cap's top layer; rim under it; the rim's curl under)
+CapShape capShape(u8 kind, u32 h) {
+  const float v = 0.9f + 0.2f * ((h & 255) / 255.f);
+  switch (kind) {
+    case 2: return {3.45f * v, 0.15f, 0.75f, 0.35f};    // a brown: a wide, gently domed disc, a thick rounded rim
+    case 3: case 4: return {3.15f * v, 0.35f, 2.7f, 0.25f};   // a fungus: a deep drooping dome
+    default: return {3.25f * v, 0.3f, 2.6f, 0.3f};      // a red: a round dome over its hanging sides, its rim curled under
+  }
+}
 }   // namespace
 
-bool hugePlantBlock(const Registry& R, BlockId id) { return capBlock(R, id) || stemBlock(R, id); }
+bool hugePlantBlock(const Registry& R, BlockId id) { return hugeKind(R, id) != 0; }
+
+void findHugeCapsIn(MeshInput& in) {   // (the input's own cells: a test's section, whose mushrooms stand inside it)
+  const Registry& R = reg();
+  in.caps.clear();
+  for (int y = MeshInput::Y0; y < 16; y++) for (int z = -1; z <= 16; z++) for (int x = -1; x <= 16; x++) {
+    const BlockId b = in.ids[MeshInput::idx(x, y, z)], a = in.ids[MeshInput::idx(x, y + 1, z)];
+    const u8 ka = hugeKind(R, a);
+    if (hugeKind(R, b) == 9 && ka >= 1 && ka <= 4) in.caps.push_back({ivec3(x, y, z), ka});
+  }
+}
 
 bool emitHugePlant(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta) {
   (void)meta;
   if (!c.opt.detail || c.opt.foliage == 0) return false;   // (foliage detail Low: the blocks)
   const Registry& R = c.R;
-  const bool cap = capBlock(R, id), stem = stemBlock(R, id);
-  if (!cap && !stem) return false;
-  // a huge plant's, not a player's lone block: another piece of a cap or a stem beside it
-  bool joined = false;
-  for (int dy = -1; dy <= 1 && !joined; dy++) for (int dz = -1; dz <= 1 && !joined; dz++) for (int dx = -1; dx <= 1 && !joined; dx++) {
-    if (!dx && !dy && !dz) continue;
-    const BlockId n = c.at(x + dx, y + dy, z + dz);
-    joined = capBlock(R, n) || stemBlock(R, n);
-  }
-  if (!joined) return false;
-  const BlockDef& self = R.block(id);
-  const int tile = self.faces[0];
-  // (lit by the brightest open cell beside it: a cap's under side by the air under it, a stem by the air round it)
+  const u8 kind = hugeKind(R, id);
+  if (!kind) return false;
+  const int wx = c.wx0 + x, wz = c.wz0 + z;
+  auto capOf = [&](const std::pair<ivec3, u8>& cp) { return capShape(cp.second, hash32(c.wx0 + cp.first.x, 0, c.wz0 + cp.first.z, 0x5C0B)); };
+  // (lit by the brightest open cell beside it)
   float sky = 0, bl = (float)R.tLight[id];
   { static const int NX6[6] = {1, -1, 0, 0, 0, 0}, NY6[6] = {0, 0, 1, -1, 0, 0}, NZ6[6] = {0, 0, 0, 0, 1, -1};
     for (int f = 0; f < 6; f++) {
@@ -385,86 +398,91 @@ bool emitHugePlant(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, i
       if (c.fillsCell(ax, ay, az)) continue;
       sky = std::max<float>(sky, (float)c.skyAt(ax, ay, az)); bl = std::max<float>(bl, (float)c.blAt(ax, ay, az));
     } }
-  if (stem) {   // a thick round stem, wider at its foot, flared over its cell where it stands; up into the cap over it
-    WoodDraw W{c, d, tile, tile, sky, bl, (u8)Mat::NoRelief};
-    const vec3 ax(x + 0.5f, 0, z + 0.5f);
-    const Frame f = frameOf(ivec3(0, 1, 0));
-    const bool under = stemBlock(R, c.at(x, y - 1, z)), over = stemBlock(R, c.at(x, y + 1, z)), capOver = capBlock(R, c.at(x, y + 1, z));
-    const float r0 = under ? 0.38f : 0.44f, r1 = 0.36f;
-    float a = (float)y, b = (float)y + 1 + (capOver ? 0.25f : 0.f);
-    if (!under) { W.tube(ax + vec3(0, y + 0.35f, 0), r0, ax + vec3(0, (float)y, 0), 0.74f, f, 8, false, false); a = y + 0.35f; }
-    W.tube(ax + vec3(0, a, 0), r0, ax + vec3(0, b, 0), r1, f, 8, false, !over && !capOver);
-    return true;
+  if (kind != 9) {   // a cap's block: under a round cap that its stem draws, nothing of its own (a shroomlight a glowing lump in it)
+    for (const auto& cp : c.in.caps) {
+      const CapShape S = capOf(cp);
+      const float dx = x + 0.5f - (cp.first.x + 0.5f), dz = z + 0.5f - (cp.first.z + 0.5f), dy = (float)(y - (cp.first.y + 1));
+      if (dx * dx + dz * dz > (S.R + 1.5f) * (S.R + 1.5f) || dy < -S.drop - 1.5f || dy > 3.f) continue;
+      if (kind == 5 && dx * dx + dz * dz < (S.R - 0.4f) * (S.R - 0.4f)) {   // (one well inside its cap: a glow showing through it)
+        const int t = R.block(id).faces[0];
+        const vec3 m(x + 0.5f, y + 0.5f, z + 0.5f);
+        const int N = 6;
+        for (int i = 0; i < N; i++) for (int j = 0; j < 3; j++) {
+          auto pt = [&](int ii, int jj) { const float th = PI * jj / 3, ph = TAU_F * ii / N; return m + vec3(std::sin(th) * std::cos(ph), -std::cos(th), std::sin(th) * std::sin(ph)) * 0.42f; };
+          MV v[4] = {{pt(i, j), {0, 0}, 15, 15, 1, 0}, {pt(i + 1, j), {1, 0}, 15, 15, 1, 0}, {pt(i + 1, j + 1), {1, 1}, 15, 15, 1, 0}, {pt(i, j + 1), {0, 1}, 15, 15, 1, 0}};
+          c.quad2(d, v, t, NORMAL_NONE, Mat::NoRelief);
+        }
+      }
+      return true;
+    }
+    return false;   // (a player's mushroom blocks: blocks)
   }
-  // a cap: one rounded mass over its blocks: its top a fan about the cell's middle, each corner let down by how open the
-  // cap is round it (the rim rounding over), its outer corners cut off, its open sides hanging from the rim, its
-  // underside (the gills) in its stem's picture
-  auto isCap = [&](int ax, int ay, int az) { return capBlock(R, c.at(ax, ay, az)); };
-  auto open = [&](int ax, int ay, int az) { const BlockId b = c.at(ax, ay, az); return !capBlock(R, b) && !c.fillsCell(ax, ay, az); };
-  const bool brown = self.key.rfind("brown", 0) == 0;
-  const float droop = brown ? 0.3f : 0.5f;
-  auto fillAt = [&](int cx, int cz) {   // (the four cells round the corner (cx, cz) of this cell, at this height)
-    int k = 0; for (int ox = -1; ox <= 0; ox++) for (int oz = -1; oz <= 0; oz++) k += isCap(x + cx + ox, y, z + cz + oz);
-    return k / 4.f;
+  // a stem: round, thick at its foot, tapering, bowed a little along its height; a fungus's stem only at its top (the
+  // rest of it is a round trunk: emitTrunkLog)
+  const u8 above = hugeKind(R, c.at(x, y + 1, z));
+  const bool top = above >= 1 && above <= 4;
+  const bool mushroomStem = R.block(id).key == "mushroom_stem";
+  if (!mushroomStem && !top) return false;
+  int foot = y; while (foot > MeshInput::Y0 && hugeKind(R, c.at(x, foot - 1, z)) == 9) foot--;
+  int head = y; while (head < 16 && hugeKind(R, c.at(x, head + 1, z)) == 9) head++;
+  const float len = (float)(head + 1 - foot);
+  const u32 hh = hash32(wx, 0, wz, 0xB0E5);
+  const vec3 bowDir(std::cos((hh & 1023) / 1023.f * TAU_F), 0, std::sin((hh & 1023) / 1023.f * TAU_F));
+  auto bow = [&](float yy) { const float f = std::clamp((yy - foot) / std::max(1.f, len), 0.f, 1.f); return bowDir * (0.16f * std::sin(PI * f)); };
+  auto rad = [&](float yy) { const float f = std::clamp((yy - foot) / std::max(1.f, len), 0.f, 1.f); return 0.46f - 0.12f * f; };
+  const int stemT = R.block(id).faces[0];
+  WoodDraw W{c, d, stemT, R.block(id).faces[2] >= 0 ? R.block(id).faces[2] : stemT, sky, bl, (u8)Mat::NoRelief};
+  const vec3 ax(x + 0.5f, 0, z + 0.5f);
+  const Frame fr = frameOf(ivec3(0, 1, 0));
+  float a = (float)y; const float b = (float)y + 1 + (top ? 0.35f : 0.f);
+  if (y == foot && mushroomStem) { W.tube(ax + vec3(0, y + 0.35f, 0), rad(y + 0.35f), ax + vec3(0, (float)y, 0), 0.74f, fr, 8, false, false); a = y + 0.35f; }
+  W.tube(ax + bow(a) + vec3(0, a, 0), rad(a), ax + bow(b) + vec3(0, b, 0), rad(b), fr, 8, false, false);
+  if (!top) return true;
+  // its cap: a round dome (a brown's a wide gentle disc) over the blocks of its cap, its rim curling under, its gills a
+  // shallow cone up to the stem; each facet its cap's own picture (the cap block's), the gills the stem's
+  const BlockId capId = c.at(x, y + 1, z);
+  const int capT = R.block(capId).faces[0];
+  {   // (the cap lit by the open air over it, not the stem's: its stem's top is shut in by the cap)
+    for (int k = 2; k <= 7 && y + k <= 16; k++) if (!c.fillsCell(x, y + k, z)) { sky = std::max<float>(sky, (float)c.skyAt(x, y + k, z)); bl = std::max<float>(bl, (float)c.blAt(x, y + k, z)); }
+    for (int k = 0; k < 4; k++) { const int ox = x + (k == 0 ? 4 : k == 1 ? -4 : 0), oz = z + (k == 2 ? 4 : k == 3 ? -4 : 0);
+      if (ox >= -1 && ox <= 16 && oz >= -1 && oz <= 16 && !c.fillsCell(ox, y, oz)) { sky = std::max<float>(sky, (float)c.skyAt(ox, y, oz)); bl = std::max<float>(bl, (float)c.blAt(ox, y, oz)); } }
+    if (sky < 1 && bl < 1) sky = 10;   // (all of what it could see out of beyond this section: lit as a cap out in the open is)
+  }
+  const CapShape S = capShape(above, hash32(wx, 0, wz, 0x5C0B));
+  const vec3 tilt = vec3(((hh >> 10) & 255) / 255.f - 0.5f, 0, ((hh >> 18) & 255) / 255.f - 0.5f) * 0.3f;
+  const float topY = (float)y + 2;   // (the top of the cap's first layer: over the stem's top)
+  const vec3 C(x + 0.5f, topY + S.rise, z + 0.5f);
+  const float rimY = topY - S.drop;
+  const int SEG = 12, RINGS = 5;
+  auto domePt = [&](int ring, int seg) {   // ring 0: the apex, RINGS: the rim; past it the curl under
+    const float ph = TAU_F * seg / SEG;
+    const float t = (float)ring / RINGS, th = t * PI * 0.5f;
+    const float r = above == 2 ? S.R * std::pow(t, 0.7f) : S.R * std::sin(th);   // (a brown's spreads out flat at once; a dome rounds over)
+    const float yy = above == 2 ? C.y - (C.y - rimY) * t * t : rimY + (C.y - rimY) * std::cos(th);
+    return vec3(C.x + std::cos(ph) * r, yy, C.z + std::sin(ph) * r) + tilt * t;
   };
-  const bool topOpen = open(x, y + 1, z);
-  float hc[2][2];
-  for (int cx = 0; cx < 2; cx++) for (int cz = 0; cz < 2; cz++) hc[cx][cz] = topOpen ? y + 1 - droop * (1 - fillAt(cx, cz)) : (float)y + 1;
-  // the perimeter round the top, corner by corner (+x+z, ...): an outer corner (both sides by it open and the cell
-  // across it) cut off in two points
-  const int stemT = R.blockId("mushroom_stem") ? R.block(R.blockId("mushroom_stem")).faces[0] : tile;
-  const int CX[4] = {0, 1, 1, 0}, CZ[4] = {0, 0, 1, 1};
-  std::vector<vec3> ring;
-  for (int i = 0; i < 4; i++) {
-    const int cx = CX[i], cz = CZ[i], sx = cx ? 1 : -1, sz = cz ? 1 : -1;
-    const bool outer = open(x + sx, y, z) && open(x, y, z + sz) && open(x + sx, y, z + sz);
-    const vec3 p(x + cx, hc[cx][cz], z + cz);
-    if (!outer) { ring.push_back(p); continue; }
-    const float cut = 0.32f;
-    // (the two points along its two edges, in the order the ring runs: from the previous corner's edge to the next's)
-    const vec3 alongPrev = i == 0 ? vec3(0, 0, cut) : i == 1 ? vec3(-cut, 0, 0) : i == 2 ? vec3(0, 0, -cut) : vec3(cut, 0, 0);
-    const vec3 alongNext = i == 0 ? vec3(cut, 0, 0) : i == 1 ? vec3(0, 0, cut) : i == 2 ? vec3(-cut, 0, 0) : vec3(0, 0, -cut);
-    ring.push_back(p + alongPrev + vec3(0, droop * 0.12f, 0)); ring.push_back(p + alongNext + vec3(0, droop * 0.12f, 0));
-  }
-  auto sh = [](vec3 n) { return std::clamp(n.y >= 0 ? 0.8f + 0.2f * n.y : 0.8f + 0.3f * n.y, 0.5f, 1.f); };
-  auto quadOut = [&](vec3 a, vec3 b, vec3 cc, vec3 dd, vec2 ua, vec2 ub, vec2 uc, vec2 ud, vec3 out, int t) {
-    MV v[4] = {{a, ua, sky, bl, 0, 0}, {b, ub, sky, bl, 0, 0}, {cc, uc, sky, bl, 0, 0}, {dd, ud, sky, bl, 0, 0}};
-    vec3 n = glm::cross(b - a, cc - a); if (glm::dot(n, n) < 1e-10f) n = glm::cross(cc - a, dd - a);
-    if (glm::dot(n, out) < 0) std::swap(v[1], v[3]);
-    const float s = sh(glm::normalize(out)); for (auto& q : v) q.shade = s;
+  auto quad = [&](vec3 p0, vec3 p1, vec3 p2, vec3 p3, int t, vec3 outHint) {
+    MV v[4] = {{p0, {0, 0}, sky, bl, 0, 0}, {p1, {1, 0}, sky, bl, 0, 0}, {p2, {1, 1}, sky, bl, 0, 0}, {p3, {0, 1}, sky, bl, 0, 0}};
+    vec3 n = glm::cross(p1 - p0, p2 - p0); if (glm::dot(n, n) < 1e-10f) n = glm::cross(p2 - p0, p3 - p0);
+    if (glm::dot(n, outHint) < 0) { std::swap(v[1], v[3]); n = -n; }
+    const vec3 nn = glm::dot(n, n) > 1e-12f ? glm::normalize(n) : vec3(0, 1, 0);
+    const float shd = std::clamp(nn.y >= 0 ? 0.78f + 0.22f * nn.y : 0.78f + 0.3f * nn.y, 0.45f, 1.f);
+    for (auto& q : v) q.shade = shd;
     c.quad(d, v, t, NORMAL_NONE, Mat::NoRelief);
   };
-  if (topOpen) {
-    const vec3 m(x + 0.5f, y + 1 + (fillAt(0, 0) + fillAt(1, 1) + fillAt(1, 0) + fillAt(0, 1) >= 3.9f ? 0.04f : 0.f) - droop * 0.1f * (4 - (fillAt(0, 0) + fillAt(1, 1) + fillAt(1, 0) + fillAt(0, 1))), z + 0.5f);
-    for (size_t i = 0; i < ring.size(); i++) {
-      const vec3 a = ring[i], b = ring[(i + 1) % ring.size()];
-      quadOut(a, b, m, m, vec2(a.x - x, a.z - z), vec2(b.x - x, b.z - z), vec2(0.5f), vec2(0.5f), vec3(0, 1, 0), tile);
-    }
+  for (int ring = 0; ring < RINGS; ring++) for (int sg = 0; sg < SEG; sg++) {
+    const vec3 p0 = domePt(ring, sg), p1 = domePt(ring, sg + 1), p2 = domePt(ring + 1, sg + 1), p3 = domePt(ring + 1, sg);
+    quad(p0, p1, p2, p3, capT, (p0 + p1 + p2 + p3) * 0.25f - (C - vec3(0, S.R, 0)));
   }
-  // the sides: down from the ring's edge where the cell beside is open, each layer flaring out at its foot over the one
-  // under it (a cap's skirt in tiers, drooping); the cut corners' faces too
-  const float bottom = (float)y + (isCap(x, y - 1, z) ? 0.f : 0.08f);
-  const float flare = brown ? 0.1f : 0.2f;
-  auto out2 = [&](vec3 q) { const vec3 o(q.x - (x + 0.5f), 0, q.z - (z + 0.5f)); return vec3(q.x + o.x * flare * 2, bottom, q.z + o.z * flare * 2); };
-  for (size_t i = 0; i < ring.size(); i++) {
-    const vec3 a = ring[i], b = ring[(i + 1) % ring.size()];
-    const vec3 mid2 = (a + b) * 0.5f, out = vec3(mid2.x - (x + 0.5f), 0, mid2.z - (z + 0.5f));
-    // (which side this edge runs along: a cut corner's diagonal is open by its corner)
-    const bool diag = std::fabs(a.x - b.x) > 1e-3f && std::fabs(a.z - b.z) > 1e-3f;
-    bool side = diag;
-    if (!diag) {
-      const int sx = std::fabs(a.x - b.x) < 1e-3f ? (a.x > x + 0.5f ? 1 : -1) : 0, sz = sx ? 0 : (a.z > z + 0.5f ? 1 : -1);
-      side = open(x + sx, y, z + sz);
-    }
-    if (!side) continue;
-    const float la = glm::length(vec2(a.x - b.x, a.z - b.z));
-    quadOut(out2(a), out2(b), b, a, vec2(0, 1 - (bottom - y)), vec2(la, 1 - (bottom - y)), vec2(la, 1 - (b.y - y)), vec2(0, 1 - (a.y - y)), out, tile);
-  }
-  if (open(x, y - 1, z)) {   // its gills under it
-    for (size_t i = 0; i < ring.size(); i++) {
-      const vec3 a = out2(ring[i]), b = out2(ring[(i + 1) % ring.size()]), m(x + 0.5f, bottom + 0.06f, z + 0.5f);
-      quadOut(a, b, m, m, vec2(a.x - x, a.z - z), vec2(b.x - x, b.z - z), vec2(0.5f), vec2(0.5f), vec3(0, -1, 0), stemT);
-    }
+  // the rim: curling under (a brown's thick round edge), then the gills in to the stem
+  const vec3 stemTop = ax + vec3(0, (float)y + 1.2f, 0);
+  for (int sg = 0; sg < SEG; sg++) {
+    const float a0 = TAU_F * sg / SEG, a1 = TAU_F * (sg + 1) / SEG;
+    const vec3 r0 = domePt(RINGS, sg), r1 = domePt(RINGS, sg + 1);
+    auto curl = [&](vec3 p, float ang) { return vec3(C.x + std::cos(ang) * S.R * (1 - S.curl * 0.35f), p.y - S.curl, C.z + std::sin(ang) * S.R * (1 - S.curl * 0.35f)) + tilt; };
+    const vec3 c0 = curl(r0, a0), c1 = curl(r1, a1);
+    quad(r0, r1, c1, c0, capT, vec3(std::cos((a0 + a1) * 0.5f), -0.3f, std::sin((a0 + a1) * 0.5f)));
+    quad(c0, c1, stemTop + vec3(std::cos(a1), 0, std::sin(a1)) * 0.36f, stemTop + vec3(std::cos(a0), 0, std::sin(a0)) * 0.36f, stemT, vec3(0, -1, 0));
   }
   return true;
 }

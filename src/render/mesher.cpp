@@ -238,6 +238,7 @@ bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
   in.dim = k.dim; in.cx = k.cx; in.sy = k.sy; in.cz = k.cz;
   in.potPlants.clear();
   in.parts.clear();
+  in.caps.clear();
   in.recs.clear();
   in.smooth = w.smooth;
   for (auto& [ci, r] : center->placeRecs) {   // (where things sit in this section's cells)
@@ -312,6 +313,25 @@ bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
     const int i = MeshInput::idx(ox, oy, oz); in.ids[i] = AIR; in.meta[i] = 0; in.carve[i] = 0; in.coat[i] = 0; in.dens[i] = LAND_OPEN;
   };
   for (const ivec3& h : meshHiddenBlocks()) hideAt(h);   // drawn elsewhere for now
+  // a huge mushroom's or fungus's stem top within a cap's reach of the section (its cap reaches in from beside it): its
+  // whole cap is drawn from its stem (render/tree_mesh.h emitHugePlant), the cap's blocks under it drawing nothing
+  {
+    bool any = false;
+    for (int i = 0; i < N * N * MeshInput::NY && !any; i++) { const u8 k = hugePlantBlock(R, in.ids[i]) ? 1 : 0; any = k && R.block(in.ids[i]).key != "crimson_stem" && R.block(in.ids[i]).key != "warped_stem"; }
+    if (any) {
+      const BlockId red = R.blockId("red_mushroom_block"), brown = R.blockId("brown_mushroom_block"), wartC = R.blockId("nether_wart_block"), wartW = R.blockId("warped_wart_block");
+      const BlockId st0 = R.blockId("mushroom_stem"), st1 = R.blockId("crimson_stem"), st2 = R.blockId("warped_stem");
+      for (int y = -6; y <= 20; y++) for (int z = -5; z <= 20; z++) for (int x = -5; x <= 20; x++) {
+        const int gx = k.cx * 16 + x, gy = baseY + y, gz = k.cz * 16 + z;
+        if (!inWorldY(gy) || !inWorldY(gy + 1)) continue;
+        const BlockId b = w.getBlock(gx, gy, gz);
+        if (!b || (b != st0 && b != st1 && b != st2)) continue;
+        const BlockId a = w.getBlock(gx, gy + 1, gz);
+        const u8 kind = a == red ? 1 : a == brown ? 2 : a == wartC ? 3 : a == wartW ? 4 : 0;
+        if (kind) in.caps.push_back({ivec3(x, y, z), kind});
+      }
+    }
+  }
   // A Smooth world's land under or beside water or lava fills its cell: the liquid fills whole cells, and the land rounded
   // off under a cell's edge left it standing in the air over a dip, with gaps under it (the cave pools hanging in the air).
   // Banked like this it holds the liquid as the blocks did. (Here as the land is drawn, so saved worlds have it too)
@@ -1385,8 +1405,8 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
           break;
         }
         if (T.leaves && emitLeafCluster(c, out.cutout, id, x, y, z, meta)) break;   // leaf clumps on twigs (render/tree_mesh.h); Low: a cube
-        if (T.logLike && !T.branch && emitTrunkLog(c, out.opaque, id, x, y, z, meta)) break;   // a tree's log, round (render/tree_mesh.h)
         if (emitHugePlant(c, out.opaque, id, x, y, z, meta)) break;   // a huge mushroom's or fungus's cap or stem, low-poly (render/tree_mesh.h)
+        if (T.logLike && !T.branch && emitTrunkLog(c, out.opaque, id, x, y, z, meta)) break;   // a tree's log, round (render/tree_mesh.h)
         if (surroundedCovered(c, x, y, z)) break;   // every opaque neighbour must itself be carved: a plain neighbour would leave the shared plane undrawn on both sides
         if (const int sp = ores->specks(id); sp >= 0) {   // an ore: drawn as the rock round it, its specks over that
           BlockId cand[6]; int cn[6] = {}, k = 0;

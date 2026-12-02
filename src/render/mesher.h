@@ -53,6 +53,7 @@ struct MeshInput {
   std::vector<std::pair<int, BlockId>> potPlants;   // idx -> plant in a flower pot (block entities)
   struct Part { i8 x, y, z; BlockId id; u8 meta; };
   std::vector<Part> parts;                     // the section's attachments (world/attach.h): drawn in their cell beside its main block
+  std::vector<std::pair<ivec3, u8>> caps;      // huge mushrooms' and fungi's stem tops round the section (render/tree_mesh.h emitHugePlant): local cell, its cap's kind
   std::vector<std::pair<int, float>> feet;     // a felled tree's wood cut from what it stood on (render/felled_mesh.h): idx -> how far under its cell's floor its foot reached
   bool empty = true;                           // nothing to draw
   vec3 origin() const { return vec3(cx * 16, dimBase(dim) + sy * 16, cz * 16); }
