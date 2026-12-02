@@ -108,8 +108,8 @@
   {"wait": 5, "do": "mouse", "button": "right"},
   {"secs": 6, "do": "expect", "realm": 4},
 
-  {"do": "tp", "x": 0.5, "y": 680, "z": 0.5},
-  {"secs": 4, "do": "expect", "bed": ["muffle", "drone"], "noBed": ["air"]},
+  {"do": "tp", "x": 0.5, "y": 1690, "z": 0.5},
+  {"secs": 8, "do": "expect", "bed": ["muffle", "drone", "star"], "noBed": ["air"]},
   {"secs": 20, "do": "expect", "music": "space"},
   {"wait": 3, "do": "quit"}
 ]}
