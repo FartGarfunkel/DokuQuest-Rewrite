@@ -999,6 +999,43 @@ bool shipRepairAt(Level& lv, Player* p, ivec3 at, RepairLine& out) {
 int shipRepairsDone(Level& lv) { return shipLevel(lv); }
 bool shipPowered(Level& lv) { return shipPower(lv); }
 
+// ---- for testing (sim/ship_debug.cpp: /ship, and the computer's DEBUG page in creative) ----
+int shipDebugRepair(Level& lv, Player* p, int upTo) {
+  World& w = lv.world(REALM_SHIP);
+  const int b = dimBase(DIM_OVERWORLD);
+  const ShipLayout& Ly = layout(lv);
+  const BlockId lit = reg().blockId(Ly.litLamp) ? reg().blockId(Ly.litLamp) : reg().blockId("sea_lantern");
+  if (!shipPower(lv)) {   // the breaker thrown (quietly): the first lamps lit, the emergency lights out, the debris sites made
+    for (int i = 0; i < Ly.mainLamps && i < (int)Ly.lamps.size(); i++) w.setBlock(Ly.lamps[i].x, b + Ly.lamps[i].y, Ly.lamps[i].z, lit);
+    for (auto& e : Ly.emergency) if (emergencySpot(w, Ly, e)) setEmergency(w, Ly, e, false);
+    shipRec(lv)["power"] = true;
+    makeSites(lv);
+  }
+  for (const Repair& r : repairs()) {   // each panel mended as if fitted by hand
+    if (r.n > upTo || r.n <= shipLevel(lv)) continue;
+    const ivec3 spot = spotOf(lv, r);
+    const BlockId fixed = reg().blockId(r.fixed == "@hull" ? Ly.hullBlock : r.fixed);
+    if (spot.y > -1000) w.setBlock(spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"), fixed ? roomFacing(w, ivec3(spot.x, b + spot.y, spot.z)) : 0);
+    shipRec(lv)["level"] = r.n;
+    if (r.key == "couplings") for (size_t i = Ly.mainLamps; i < Ly.lamps.size(); i++) w.setBlock(Ly.lamps[i].x, b + Ly.lamps[i].y, Ly.lamps[i].z, lit);
+  }
+  shipRec(lv).erase("fault");
+  shipRec(lv)["fuel"] = fuelCap(lv);
+  writeStatus(lv);
+  if (p && lv.fx) lv.fx->message(p->id, "The ship is mended up to repair " + std::to_string(shipLevel(lv)) + ", its tank full", "rare");
+  return shipLevel(lv);
+}
+void shipDebugFuel(Level& lv, int n) { shipRec(lv)["fuel"] = std::clamp(n, 0, fuelCap(lv)); writeStatus(lv); }
+void shipDebugArriveNow(Level& lv) {   // (the trip under way over at once: in orbit where it was going)
+  json& r = shipRec(lv);
+  if (!r.contains("travel") || !r["travel"].is_object()) return;
+  const std::string to = r["travel"].value("to", std::string("home"));
+  r["orbit"] = to; r.erase("travel");
+  writeStatus(lv);
+}
+void shipDebugBeamDown(Level& lv, Player& p) { beamDown(lv, p); }
+void shipDebugBoard(Level& lv, Player& p) { arrive(lv, p, REALM_SHIP, padStand(lv), 0.f); }
+
 void registerShip() {
   registerLevelSystem([](Level& lv) -> std::shared_ptr<LevelSystem> { (void)lv; return std::make_shared<ShipSystem>(); });
 }

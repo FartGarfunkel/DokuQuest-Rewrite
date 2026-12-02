@@ -34,6 +34,10 @@ ImU32 inkOf(ImU32 brightColour);   // a colour picked for dark panels, as ink on
 
 // the open book's picture on its own (the book inventory uses it): 292 x 180 book pixels at k screen px each
 constexpr float BOOK_W = 292, BOOK_H = 180, BOOK_TW = 113, BOOK_TH = 136;   // the whole spread; one page's writing area
+// the spread's scale for a screen W x H: on the tablet's glass it fills the picture (the glass is the screen, at any
+// zoom); the paper book keeps margins mH / mW (zoom units) round it and a largest scale `cap` (zoom units), in quarter steps
+float bookSpreadScale(float W, float H, float mH, float mW, float cap);
+ImVec2 bookSpreadOrigin(float W, float H, float k, float lift);   // its top left: centred on the glass; the paper book's lifted `lift` (zoom units), never under 44
 ImVec2 bookTextOrigin(ImVec2 org, float k, int side);   // top-left of the writing on the left (0) or right (1) page
 void drawBookSpread(ImDrawList* dl, ImVec2 org, float k);
 void drawShipAlertStrip(ImDrawList* dl, ImVec2 org, ImVec2 end, float k);   // the ship's warnings along the tablet's foot (ui/ship_alert_strip.cpp)

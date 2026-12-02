@@ -120,6 +120,7 @@ struct CharacterSpec {
   std::string cape;          // the creator's cosmetic cape ("" = none)
   u64 hash = 0;              // skin + body
   bool baseBody = false;     // a version 2 character: the skin is the body in its underwear, its clothes are worn items
+  u32 gloved = 0;            // its hands already painted in a sealed suit's gloves (this colour; render/char_layer.cpp)
   std::array<Garment, CL_COUNT> creation;   // ... and the clothes it was made in (handed out at the first spawn)
 };
 std::string herobrineSkinRef();   // the player's own skin for him (skins/, their textures/, their chosen pack) as a skin reference; "" = the game's

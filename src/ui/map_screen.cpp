@@ -93,9 +93,8 @@ public:
     if (!m) { drawEmpty(a, lv, P); return; }
     const float z = Z(), W = (float)a.width, H = (float)a.height;
     setBookTheme(a.settings.extra.value("bookDark", true));
-    float bk = std::min({(H - 150 * z) / BOOK_H, (W - 120 * z) / BOOK_W, 4.f * z});
-    bk = std::max(1.f, std::floor(bk * 4) / 4);
-    const ImVec2 org(std::round((W - BOOK_W * bk) * 0.5f), std::round(std::max(44 * z, (H - BOOK_H * bk) * 0.5f - 12 * z)));
+    const float bk = bookSpreadScale(W, H, 150, 120, 4.f);
+    const ImVec2 org = bookSpreadOrigin(W, H, bk, 12);
     ImGui::SetNextWindowPos(ImVec2(0, 0)); ImGui::SetNextWindowSize(ImVec2(W, H));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0)); ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
     ImGui::Begin("##mapview", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove |
@@ -323,7 +322,7 @@ private:
     const float z = Z(), W = (float)a.width, H = (float)a.height;
     setBookTheme(a.settings.extra.value("bookDark", true));
     float bk = std::min({(H - 150 * z) / BOOK_H, (W - 120 * z) / BOOK_W, 4.f * z}); bk = std::max(1.f, std::floor(bk * 4) / 4);
-    const ImVec2 org(std::round((W - BOOK_W * bk) * 0.5f), std::round(std::max(44 * z, (H - BOOK_H * bk) * 0.5f - 12 * z)));
+    const ImVec2 org = bookSpreadOrigin(W, H, bk, 12);
     ImGui::SetNextWindowPos(ImVec2(0, 0)); ImGui::SetNextWindowSize(ImVec2(W, H));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0)); ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
     ImGui::Begin("##mapview", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBringToFrontOnFocus);

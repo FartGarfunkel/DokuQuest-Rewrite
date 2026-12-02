@@ -226,11 +226,6 @@
  "shipyard": {
   "sells": [
    {
-    "item": "keel_kit_mk2",
-    "n": 1,
-    "price": 160
-   },
-   {
     "item": "fuel_tank",
     "n": 1,
     "price": 24
@@ -599,7 +594,7 @@
     "Crude and frost brought in, cells handed out. That's the trade."
    ],
    "shipyard": [
-    "Hull parts, keel kits, the tools to fit them. All paid from your account.",
+    "Hull parts, fuel tanks, the tools to fit them. All paid from your account.",
     "Bring me ship scrap and I'll make it worth your while."
    ],
    "suit": [
