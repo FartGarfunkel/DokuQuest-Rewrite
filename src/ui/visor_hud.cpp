@@ -61,6 +61,15 @@ bool visorHudOn(GameSession& s) {
   return suitOf(p).airMax > 0;
 }
 
+// (the first column whose centre is at or past W - reach is ceil((W - reach) / px - 0.5); never one behind gx: the old
+// floor((W - reach) / px) - 1 landed back inside the middle whenever that fraction was over a half, and the walk went round
+// the same column for ever — the game froze as a helmet went on)
+int visorSkipTo(float W, float reach, float px, int gx) {
+  int first = (int)std::ceil((W - reach) / px - 0.5f);
+  while ((first + 0.5f) * px < W - reach) first++;   // (float rounding)
+  return std::max(gx, first - 1);
+}
+
 void drawVisor(GameSession& s, ImDrawList* dl, float W, float H, float z, bool hudHidden) {
   if (!visorHudOn(s)) { sway().seen = false; return; }
   Player& p = *s.player;
@@ -72,7 +81,7 @@ void drawVisor(GameSession& s, ImDrawList* dl, float W, float H, float z, bool h
   const float dt = sw.at < 0 ? 0.f : (float)std::clamp(now - sw.at, 0.0, 0.1);
   sw.at = now;
   if (!sw.seen) { sw.yaw = p.yaw; sw.pitch = p.pitch; sw.seen = true; }
-  float dyaw = p.yaw - sw.yaw; while (dyaw > PI) dyaw -= TAU; while (dyaw < -PI) dyaw += TAU;
+  float dyaw = std::remainder(p.yaw - sw.yaw, TAU); if (!std::isfinite(dyaw)) dyaw = 0;   // (wrapped once: a loop on a huge yaw never ended)
   const float dpitch = p.pitch - sw.pitch;
   sw.yaw = p.yaw; sw.pitch = p.pitch;
   const float tx = std::clamp(dyaw * 0.9f * W, -0.05f * W, 0.05f * W), ty = std::clamp(dpitch * 0.9f * H, -0.05f * H, 0.05f * H);
@@ -97,7 +106,7 @@ void drawVisor(GameSession& s, ImDrawList* dl, float W, float H, float z, bool h
     const float cy = (gy + 0.5f) * px;
     for (int gx = 0; gx < nx; gx++) {
       const float cx = (gx + 0.5f) * px;
-      if (cx > reach && cx < W - reach && cy > reach && cy < H - reach) { gx = (int)((W - reach) / px) - 1; continue; }   // (the middle: nothing)
+      if (cx > reach && cx < W - reach && cy > reach && cy < H - reach) { gx = visorSkipTo(W, reach, px, gx); continue; }   // (the middle: nothing)
       const float d = O.outside(cx, cy);
       if (d < 0) continue;
       const int k = (int)(d / px);   // (texels out from the glass)

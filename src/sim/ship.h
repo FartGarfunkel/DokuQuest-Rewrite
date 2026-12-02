@@ -95,6 +95,9 @@ struct RepairLine { int n = 0; std::string key, name, fixed, needs; bool done = 
 std::vector<RepairLine> shipRepairs(Level& lv, Player* p);
 bool shipRepairAt(Level& lv, Player* p, ivec3 at, RepairLine& out);   // the repair a burnt-out panel there (global y) stands for
 int shipRepairsDone(Level& lv);
+// where someone new to this world starts: in a world begun aboard the ship (the rule shipStart), aboard it by the pad
+// (false: elsewhere). A guest's body is put there as they join, so their first word can't set them down on the home world
+bool shipNewcomerSpot(Level& lv, int& realm, vec3& at);
 bool shipPowered(Level& lv);
 void shipStartFault(Level& lv, const std::string& kind);
 // woken aboard (a bed on the ship, sim/beds.h) before its deck is in: held where the bed is till it is

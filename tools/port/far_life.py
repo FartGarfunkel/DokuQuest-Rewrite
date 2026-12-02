@@ -631,7 +631,7 @@ def main(d):
     put_blocks(bj, items, specs)
     put_tiles(d, made, bj, specs)
     if items.get('far_locator') and not items['far_locator'].get(OWN): raise SystemExit("far_life.py: far_locator is someone else's item already")
-    items['far_locator'] = locator
+    items['far_locator'] = dict(items.get('far_locator', {}), **locator)   # (keeping what other scripts add to it: its low-poly look)
     for k in ('far_shell', 'far_site_hull', 'far_site_dome', 'far_site_monolith', 'far_site_mast', 'far_site_pod', 'far_signal_booster'): items[k]['hidden'] = True
     for k, im in made.items():
         p = d / 'textures' / (k + '.png'); p.parent.mkdir(parents=True, exist_ok=True)

@@ -475,25 +475,29 @@
    "wait": 10,
    "do": "deal",
    "stall": "tools",
-   "index": 9
+   "item": "metal_plating",
+   "sells": false
   },
   {
    "wait": 10,
    "do": "deal",
    "stall": "tools",
-   "index": 9
+   "item": "metal_plating",
+   "sells": false
   },
   {
    "wait": 10,
    "do": "deal",
    "stall": "tools",
-   "index": 9
+   "item": "metal_plating",
+   "sells": false
   },
   {
    "wait": 10,
    "do": "deal",
    "stall": "tools",
-   "index": 9
+   "item": "metal_plating",
+   "sells": false
   },
   {
    "wait": 5,
@@ -504,7 +508,8 @@
    "wait": 10,
    "do": "deal",
    "stall": "tech",
-   "index": 5
+   "item": "tool_upgrade",
+   "sells": true
   },
   {
    "wait": 5,

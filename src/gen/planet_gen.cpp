@@ -420,6 +420,12 @@ public:
             const int top = std::min(H[lz][lx] - 6, 250);
             if (top < 8) continue;
             for (int y = 4 + (int)(rnd() * (top - 4)); y < top; y++) if (open(lx, y, lz) && solid(lx, y - 1, lz)) { stand(f, lx, y, lz, h); break; }
+          } else if (f.on == 5) {   // the sea's floor: down through the water to the first ground, set there with the water kept round it
+            int y = topOf(lx, lz);
+            if (y < 0 || R.tLiquid[c.get(lx, y, lz)] != 1) continue;
+            while (y > 3 && R.tLiquid[c.get(lx, y, lz)] == 1) y--;
+            if (!solid(lx, y, lz) || R.tLiquid[c.get(lx, y + 1, lz)] != 1) continue;
+            c.set(lx, y + 1, lz, f.id, (u8)0x80);   // (waterlogged: world/shapes.h WLOG)
           } else if (f.on == 4) {   // under an island: the first rock over the open air above the deck
             int y = 3;
             while (y < 250 && c.get(lx, y, lz) != AIR) y++;
@@ -818,7 +824,7 @@ private:
   mutable std::once_flag padOnce; mutable int padX = 0, padZ = 0;   // (the landing ground: found once, the first time asked)
   static Flora floraOf(BlockId id, const json& f) {
     const std::string on = f.value("on", std::string("surface"));
-    Flora F{id, on == "ground" ? 1 : on == "cave" ? 2 : on == "crater" ? 3 : on == "under" ? 4 : 0, f.value("per", 1.0), f.value("below", 999), std::max(1, f.value("cluster", 1))};
+    Flora F{id, on == "ground" ? 1 : on == "cave" ? 2 : on == "crater" ? 3 : on == "under" ? 4 : on == "seabed" ? 5 : 0, f.value("per", 1.0), f.value("below", 999), std::max(1, f.value("cluster", 1))};
     if (f.contains("stack") && f["stack"].is_array() && f["stack"].size() == 2) { F.stackMin = std::max(1, f["stack"][0].get<int>()); F.stackMax = std::clamp(f["stack"][1].get<int>(), F.stackMin, 8); }
     if (f.contains("patch") && f["patch"].is_array() && f["patch"].size() == 2) { F.patchScale = f["patch"][0].get<double>(); F.patchMin = f["patch"][1].get<double>(); }
     F.above = f.value("above", 0); F.noCrater = f.value("noCrater", false);

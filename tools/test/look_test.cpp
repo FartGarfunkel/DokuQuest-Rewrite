@@ -17,6 +17,7 @@
 #include "assets/tileset.h"
 #include "assets/pack_armor.h"
 #include "core/init.h"
+#include "ui/visor_hud.h"
 #include <cstdio>
 #include <cmath>
 
@@ -475,6 +476,27 @@ static void checkSuitFixes() {
   CHECK(diff(playerSpec(gl)->skin.at(44, 31), playerSpec(bare)->skin.at(44, 31)) > 30, "clothes' gloves show on the hands too");
 }
 
+// the visor's lining walks each row of texels round the clear middle (ui/visor_hud.cpp): the skip over the middle must
+// always move on, onto the first texel past it. A skip that landed back on a texel still inside the middle froze the game
+// the moment a helmet went on at some window sizes (1280x720 and 3440x1380 among them)
+static void checkVisorWalk() {
+  int stuck = 0, short_ = 0, cases = 0; char eg[160] = "";
+  for (int H = 480; H <= 2160; H += 4) {
+    const float px = std::max(4.f, std::round(H / 150.f));
+    for (int W = 640; W <= 5120; W += 7) {
+      const float reach = std::max(H * 0.16f, H * 0.24f) + std::max(W * 0.018f, H - H * (1 - 0.045f)) + px;
+      // the first column inside the middle, as the walk meets it
+      int gx = 0; while ((gx + 0.5f) * px <= reach) gx++;
+      if ((gx + 0.5f) * px >= W - reach) continue;
+      cases++;
+      const int to = visorSkipTo((float)W, reach, px, gx), next = to + 1;
+      if (to < gx) { if (!stuck++) std::snprintf(eg, sizeof eg, "%dx%d: from %d back to %d", W, H, gx, to); }
+      else if ((next + 0.5f) * px < W - reach) { if (!short_++ && !*eg) std::snprintf(eg, sizeof eg, "%dx%d: next %d still inside", W, H, next); }
+    }
+  }
+  CHECK(stuck == 0 && short_ == 0 && cases > 1000, "the visor lining's walk always moves on past the clear middle (%d window sizes; %d sent back, %d short %s)", cases, stuck, short_, eg);
+}
+
 int main(int argc, char** argv) {
   std::string ud = "build/test-look-userdir";
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) ud = argv[++i];
@@ -491,6 +513,7 @@ int main(int argc, char** argv) {
   checkWearing();
   checkParts();
   checkSuitFixes();
+  checkVisorWalk();
   printf("look: %d passed, %d failed\n", passes, fails);
   return fails;
 }
