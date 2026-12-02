@@ -77,7 +77,7 @@ struct WorldGenOptions {
                                        // 23: no little scraps of land floating in the air: a piece of land that never reaches the ground and is under 48 blocks across is taken away; overhangs and arches stay (gen/floating_land.h)
                                        // 24: the towns' ways up: a corner tower's door on its town-side corner, its top room
                                        //     opening onto the wall walks; a lift up to every windmill's millstone floor
-                                       // 25: the Shrine of Renewal in every village square, by the quest board (sim/village_life.h)
+                                       // 25: (the Shrine of Renewal in village squares: removed with the skills, progression being by gear)
                                        // 26: the Dappled Forest and leaf litter under the woods
                                        // 27: trees grown by their species, whole across the chunks they reach (gen/tree_grow.h)
                                        // 28: the built places made over (docs/superpowers/specs/2026-11-29-structures-overhaul-design.md):

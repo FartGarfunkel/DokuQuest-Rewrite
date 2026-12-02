@@ -2,8 +2,8 @@
 // (the fisher wants fish, the smith iron; the trade's own skill learnt by it; bigger asks as you grow), the doors standing
 // opens (a Friend's advanced lessons and cheaper forgetting; an Honoured guest's house, one nobody lived in, and the
 // watch's patrols and escorts; a Hero's statue in the square and the village's waystone linked for free), standing lost
-// taking them back, the Shrine of Renewal (the talents and stat points taken back for coins) and the shrine in a new
-// world's village square.
+// taking them back, and that the Shrine of Renewal is gone (progression is by gear: nothing to take back), from the data
+// and from a new world's village square.
 //   test_village_life [--userdir DIR]       exit code 0 = everything passed
 #include "core/init.h"
 #include "sim/villagers.h"
@@ -53,8 +53,8 @@ int main(int argc, char** argv) {
 
   // ------------------------------------------------------------ the data
   {
-    const BlockId sh = reg().blockId("respec_shrine");
-    check(sh && reg().block(sh).has("respecShrine") && reg().block(sh).str("shape") == "respec_shrine" && reg().item("respec_shrine"), "the Shrine of Renewal: a block with its own model, and an item");
+    bool flagged = false; for (const BlockDef& b : reg().blocks) if (b.has("respecShrine")) flagged = true;
+    check(reg().blockId("respec_shrine") == AIR && !reg().item("respec_shrine") && !flagged, "no Shrine of Renewal: no block, no item (an old world's shrine loads as air)");
     const json& TW = VD().value("tradeWants", json::object());
     int jobs = 0; for (auto& [j, x] : VD()["shops"].items()) if (TW.contains(j)) jobs++;
     check(TW.size() >= 19 && jobs >= 17, strFormat("each trade has its wants (%d trades; %d of the shops' trades)", (int)TW.size(), jobs));
@@ -278,17 +278,10 @@ int main(int argc, char** argv) {
     check(!homeOf(*P, vid) && P->spawnPoint.y < 0, "Distrusted: the village takes the house back, and its bed is no spawn of yours");
   }
 
-  // ------------------------------------------------------------ a new world's villages keep a shrine in the square
+  // ------------------------------------------------------------ a new world's village square has no shrine
   {
     const StructurePlan* sp = locateStructure(*L->gen, DIM_OVERWORLD, "village", 0, 0, 6);
-    check(sp && sp->data.contains("shrine"), "a new world's village plan has its shrine" + (sp ? " (" + sp->name + ")" : std::string()));
-    if (sp && sp->data.contains("shrine")) {
-      const json& s = sp->data["shrine"];
-      const ivec3 at(s[0].get<int>(), s[1].get<int>() + base, s[2].get<int>());
-      P->pos = vec3(at.x + 0.5f, at.y + 30, at.z + 0.5f);
-      for (double t0 = nowSeconds(); nowSeconds() - t0 < 600 && !w.isLoaded(at.x, at.y, at.z);) { w.stream({{P->pos, 2, false}}, 20); std::this_thread::sleep_for(std::chrono::milliseconds(20)); }
-      check(w.getBlock(at.x, at.y, at.z) == reg().blockId("respec_shrine"), strFormat("and it stands there (%d, %d, %d: %s)", at.x, at.y - base, at.z, reg().block(w.getBlock(at.x, at.y, at.z)).key.c_str()));
-    }
+    check(sp && !sp->data.contains("shrine"), "a new world's village plan has no shrine" + (sp ? " (" + sp->name + ")" : std::string()));
   }
 
   printf("%d passed, %d failed\n", passes, fails);
