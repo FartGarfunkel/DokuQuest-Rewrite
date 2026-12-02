@@ -3,6 +3,7 @@
 #pragma once
 #include "common/common.h"
 #include "common/fs.h"
+#include "world/dims.h"
 #include <string>
 #include <vector>
 
@@ -39,27 +40,44 @@ const BodyCard* bodyCard(const std::string& key);   // the home system's, or a f
 const BodyCard* bodyOfRealm(int realm);       // null: not one of the worlds (the home world, the ship...)
 BodyCard cardFromJson(const std::string& key, const json& b);   // a card from its data (bodies.json's form)
 
-// ---- the stars past the home system (gen/space_systems.cpp; data/space/archetypes.json): a handful near enough for the
-// jump coil, in three rings outward, each with two to four worlds made from archetypes by the world's seed. A far world is a
-// realm of its own: REALM_FAR0 + its star's index * FAR_PLANETS + its own ----
+// ---- the stars past the home system (gen/space_systems.cpp; data/space/archetypes.json). The six near stars every save
+// has ("s0".."s5": near enough for the jump coil, in three rings toward the core, each with two to four worlds); a near
+// world is a realm of its own: REALM_FAR0 + its star's index * FAR_PLANETS + its own, its station REALM_FAR_STATION0 +
+// index. Past them the open galaxy (gen/galaxy.h): every other star ("s" + 1000 + its packed address), its system rolled
+// when first asked for, its realms handed out the first time the ship sets off for it ----
 constexpr int REALM_FAR0 = 32, FAR_SYSTEMS = 6, FAR_PLANETS = 8;
+constexpr int OPEN_PLANETS = GALAXY_REALMS - 1;   // an open star's worlds at most (its station takes its last realm)
 struct StarSystem {
   std::string key, name, star;                 // "s3", "Velor", "a red dwarf"
-  int index = 0, ring = 1;                     // ring 1 near, 3 far: harder worlds, rarer finds
+  int index = 0, ring = 1;                     // ring 1 near, 3 far: harder worlds, rarer finds (an open star: ring -1, its
+                                               // index its packed address)
   vec3 starCol{1};
   std::vector<std::string> worlds;             // its worlds' keys, "s3p0" ...
-  int jumpCost = 12; float jumpSeconds = 50;   // fuel cells and seconds to jump there (or back home from there)
-  bool station = false;                        // a station in orbit there (its key "s3st", realm REALM_FAR_STATION0 + index)
+  int jumpCost = 12; float jumpSeconds = 50;   // a near star's fuel cells and seconds from home (a jump's are by its distance)
+  bool station = false;                        // a station in orbit there (its key "s3st")
+  // where it is and what it is (gen/galaxy.h)
+  bool open = false;                           // one of the open galaxy's (not one of the six near stars)
+  glm::dvec3 pos{0};                           // light-years, the galaxy's frame
+  std::string cls = "amber";                   // its colour class: amber red green blue violet
+  double coreLy = 45000; int band = 0;         // how far from the core, and its band toward it (0 the rim)
+  int suns = 1;                                // (an open star's roll: 1, 2 or 3)
+  std::string people = "settled";              // settled, abandoned or empty (an open star's roll by its colour)
+  bool pirates = false, centre = false;
+  int prime = -1;                              // its rich extra world (its place in worlds), -1 none
+  std::vector<bool> ringed;                    // its worlds with rings
   std::string stationKey() const { return key + "st"; }
   std::string stationName() const { return name + " Station"; }
 };
+// a star's realms: its nth world's and its station's (-1: an open star the ship has never set off for, or no such)
+int starWorldRealm(const StarSystem& s, int n);
+int starStationRealm(const StarSystem& s);
 const StarSystem* systemOfStation(const std::string& key);   // "s3st" -> its star; null otherwise
 void setGalaxySeed(i32 seed);                 // the open world's (sim/level.cpp, before anything asks)
 // far worlds this save keeps on the land they had before the planet records ({"s0p1": 1}: an archetype's card, land and
 // look, so its saved chunks meet land made the same way); every other far world's card is its record's (sim/level.cpp)
 void setFarLandVersions(const json& v);
-const std::vector<StarSystem>& starSystems();
-const StarSystem* starSystem(const std::string& key);
+const std::vector<StarSystem>& starSystems();   // the six near stars
+const StarSystem* starSystem(const std::string& key);   // a near star or an open one ("s3", "s1048923745"); null: none
 const StarSystem* systemOfWorld(const std::string& worldKey);   // a far world's star; null for the home system's
 
 // weather on other worlds (gen/space_systems.cpp): what storms a world has (0 none, 1 dust, 2 snow, 3 lightning), and how hard one blows

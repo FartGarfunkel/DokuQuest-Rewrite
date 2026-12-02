@@ -65,6 +65,7 @@ void toolBenchP(lpi::Kit& K);   // the upgrade bench (assets/prop_tool_bench.cpp
 const std::vector<dq::PropScreen>& fabricatorScreens();  // kind 8: what the fabricator's doing
 const std::vector<dq::PropScreen>& holoScanScreens();    // kind 6: the world below
 const std::vector<dq::PropScreen>& holoShipScreens();    // kind 7: the ship's systems
+const std::vector<dq::PropScreen>& navTableScreens();    // kind 10: the star table's map (the galaxy from above)
 const std::vector<dq::PropScreen>& burntScreens();      // kind 9: a repair panel's readout (ui/screen_apps.h: its repair, Fit)
 
 } // namespace dq::prop
