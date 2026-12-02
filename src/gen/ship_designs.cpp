@@ -8,6 +8,8 @@
 //   clipper  dark wood on copper ribs, a raised ridge down its roof, a glass bow
 #include "gen/ship_realm.h"
 #include "gen/canopy_bay.h"
+#include "gen/ship_shell.h"
+#include "sim/ship_modules.h"
 #include <mutex>
 #include "core/registry.h"
 #include "core/itemstack.h"
@@ -157,43 +159,19 @@ void scout(Design& d) {
   ShipLayout& L = d.lay;
   L.key = "scout"; L.name = "Scout";
   L.blurb = "A small scout, long and low: a faceted glass bay over the bridge, a big doorway into the cabin round the pad, an engine room behind.";
-  const BlockId frame = K.B("sk_frame"), cabin = K.B("sk_frame_wood"), cell = K.B("sk_canopy"), window = K.B("sk_frame_glass");
-  auto top = [](int z) { return z <= 5 ? D + 3 : D + 4; };   // the ceiling: the bridge and cabin 3 high (snug), the engines 4
-  // ---- the shell behind the bay: the deck (no keel under it: the ship sits low), side walls, ceiling, the back wall; the
-  // bridge's and cabin's walls and ceiling in wood frames (timber overhead, wood infill in their walls)
-  for (int z = -8; z <= 10; z++) for (int x = -4; x <= 4; x++) {
-    const bool inCabin = z >= -8 && z <= 5;   // (the bridge and the cabin: timber overhead, wood in their walls)
-    K.set(x, F, z, frame);
-    K.set(x, top(z), z, inCabin ? cabin : frame);
-    if (std::abs(x) == 4 || z == 10) for (int y = D; y < top(z); y++) K.set(x, y, z, inCabin && std::abs(x) == 4 ? cabin : frame);
+  // ---- the shell: the scout's modules' cells (gen/ship_shell.h, their templates in data/space/ship_modules.json): the
+  // glazed cockpit (the bay at its nose, the bridge's timber walls and roof, its glass sides and roof panes, its aft
+  // bulkhead open 5 wide), the portal hab (the main room with the big doorway in its port wall, its air curtain across it,
+  // a window strip to starboard, the bunk room's partition), the cowled engine section (a block taller in metal frames,
+  // its fore bulkhead's doorway, the back wall, the drive's nozzles out behind); the deck under it all (no keel: it sits low)
+  {
+    ShipAssembly A;
+    if (shipAssembly("scout", 0, A))
+      for (const ShellCell& c : shipShell(A)) {
+        K.set(c.p.x, c.p.y, c.p.z, c.air ? AIR : K.B(c.key.c_str()), c.meta);
+        if (c.doorway) L.doorways.push_back(c.p);
+      }
   }
-  // ---- the bay over the bridge: its glass cells in front of the glass, under the ledge and over it; air behind
-  for (int z = -10; z <= -7; z++) for (int x = -3; x <= 3; x++) {
-    K.set(x, F, z, frame);
-    for (int y = D; y <= D + 3; y++) K.set(x, y, z, bay::solidCell(vec3((float)x, y - D + 0.5f, (float)(z + 10))) ? cell : AIR);
-  }
-  K.set(0, D, -10, "sk_canopy_bay", 0);
-  // ---- bulkheads: bridge | cabin at z -4 (an opening 5 wide), the bunk room's partition at z 2 (a doorway 3 wide, 2
-  // high), cabin | engines at z 6 (a doorway 3 wide, 3 high)
-  for (int x = -3; x <= 3; x++) for (int y = D; y <= D + 2; y++) if (std::abs(x) > 2) K.set(x, y, -4, cabin);   // (open: the bridge seen from the cabin)
-  for (int x = -3; x <= 3; x++) for (int y = D; y <= D + 2; y++) if (std::abs(x) > 1 || y > D + 1) K.set(x, y, 2, cabin);
-  for (int x = -3; x <= 3; x++) for (int y = D; y <= D + 3; y++) if (std::abs(x) > 1 || y > D + 2) K.set(x, y, 6, frame);
-  // the doorway: the left wall of the main room open z -2..1, its top corners left (an octagon), an air curtain across it
-  const BlockId curtain = K.B("sk_air_curtain");
-  for (int z = -2; z <= 1; z++) for (int y = D; y <= D + 2; y++) {
-    if (y == D + 2 && (z == -2 || z == 1)) continue;
-    K.set(-4, y, z, curtain); L.doorways.push_back({-4, y, z});
-  }
-  // a window strip of three in the right wall, high; and the cockpit's glass carried back along both its sides from the
-  // bay (the canopy's long row of panes), over the consoles and crates
-  for (int z = -1; z <= 1; z++) K.set(4, D + 2, z, window);
-  for (int z = -8; z <= -6; z++) { K.set(-4, D + 2, z, window); K.set(4, D + 2, z, window); }
-  // the cockpit glazed like the owner's example, one glass cockpit with the bay: its side walls glass from the sill up
-  // (z -8..-5; the consoles and containers along them show through; the wall lamps at z -5 keep their wall), and roof
-  // panes over the bridge's middle (x -1..1, z -6..-5) in the hull's frames
-  for (int z = -8; z <= -5; z++) { K.set(-4, D + 1, z, window); K.set(4, D + 1, z, window); }
-  for (int z = -6; z <= -5; z++) for (int x = -1; x <= 1; x++) K.set(x, D + 3, z, window);
-
   // ---- the bridge (z -9 the walkway along the glass, the nav core in the dash's middle; z -8 the console row; z -7 the
   // captain's seat; behind, the status board, a crew seat, lockers, a tool rack, containers and crates stacked; the
   // airlock's door in the left wall; caged lanterns on the walls)
@@ -246,7 +224,7 @@ void scout(Design& d) {
   for (int x = -1; x <= 1; x++) { K.set(x, D, 9, "sk_drive_base", 2); K.set(x, D + 1, 9, "sk_drive_coil", 2); K.set(x, D + 2, 9, "sk_drive_cap", 2); }   // the drive core
   K.set(-3, D, 8, "fuel_tank", 3); K.set(3, D, 8, "life_support", 1);
   K.set(-2, D, 9, "sk_pallet_rack", 0); K.set(2, D, 9, "sk_pallet_rack", 0);
-  for (int x : {-2, 0, 2}) { K.set(x, D, 11, "sk_drive_nozzle", 2); K.set(x, D + 1, 11, "sk_drive_nozzle", 2); }
+  // (the drive's nozzles out behind at z 11: the engine section's own cells, laid with the shell)
 
   // ---- lamps: a trough down the cabin and one in the engine room (dark till the breaker's thrown); the red emergency
   // lights on the walls

@@ -9,5 +9,14 @@ MODULES = {
                    'roofSteps': [0.25, 0.45, 0.65], 'roofEnd': 8.0, 'flankSeed': 7, 'mast': [2.6, 6.4]},
         'variants': [{}, {'roofSteps': [0.35, 0.35, 0.6], 'flankSeed': 17}, {'roofSteps': [0.2, 0.55, 0.45], 'flankSeed': 27, 'mast': [-2.6, 5.4]}],
         'stats': {'cargo': 9, 'crew': 2},
+        # its cells (gen/ship_shell.h): the main room and the bunk room behind a partition (row 5, a doorway 3 wide and 2
+        # high), the big doorway in the port wall (rows 1..4, three high, its top corners cut), a window strip high in
+        # the starboard wall (rows 2..4)
+        'interior': {
+            'shell': [0, 8], 'wall': 'sk_frame_wood', 'roofBlock': 'sk_frame_wood',
+            'ops': [{'op': 'wall', 'z': 5, 'block': 'sk_frame_wood', 'open': [1, 2]},
+                    {'op': 'door', 'side': -1, 'z0': 1, 'z1': 4, 'h': 3, 'cut': 1},
+                    {'op': 'cells', 'block': 'sk_frame_glass', 'at': [[4, 2, z] for z in (2, 3, 4)]}],
+        },
     },
 }

@@ -9,9 +9,13 @@
 //   - the scout across world seeds: it holds together, its variants vary, a pair (the wings) match each other; its stats.
 // A new family's modules are picked up and checked here with no change to this file.
 #include "core/init.h"
+#include "core/registry.h"
 #include "assets/ship_hull.h"
 #include "assets/tileset.h"
 #include "gen/ship_realm.h"
+#include "gen/ship_shell.h"
+#include <map>
+#include <tuple>
 #include <cstdio>
 #include <set>
 #include <string>
@@ -39,6 +43,18 @@ int main(int argc, char** argv) {
   if (!initCore(co)) { printf("FAIL initCore\n"); return 1; }
   registerPartFamilies();
   TileSet ts; loadBuiltinTiles(ts);
+  if (const char* dump = getenv("DUMP_SHIP_CELLS")) {   // (a design's built cells, sorted, for comparing before and after a change)
+    const char* design = getenv("DUMP_SHIP_DESIGN") ? getenv("DUMP_SHIP_DESIGN") : "scout";
+    FILE* f = fopen(dump, "w");
+    if (f) {
+      const ShipBuilt& sb = shipBuilt(design);
+      for (auto& [k, c] : sb.cells) { auto [x, y, z] = k; fprintf(f, "%d %d %d %s %d\n", x, y, z, c.id ? reg().block(c.id).key.c_str() : "air", (int)c.meta); }
+      for (auto& [k, e] : sb.entities) { auto [x, y, z] = k; fprintf(f, "entity %d %d %d %s\n", x, y, z, e.dump().c_str()); }
+      const ShipLayout& L = shipLayout(design);
+      for (const ivec3& d : L.doorways) fprintf(f, "doorway %d %d %d\n", d.x, d.y, d.z);
+      fclose(f);
+    }
+  }
 
   // ---- the registry
   const auto keys = shipModuleKeys();
@@ -147,6 +163,98 @@ int main(int argc, char** argv) {
     const auto st = shipAssemblyStats(A);
     auto g = [&](const char* k) { auto it = st.find(k); return it == st.end() ? 0.f : it->second; };
     check(g("cargo") >= 9 && g("fuel") >= 20 && g("speed") >= 1.f && g("agility") > 0 && g("scan") > 0, "its stats add up from its modules (cargo " + f2(g("cargo")) + ", fuel " + f2(g("fuel")) + ", speed " + f2(g("speed")) + ", agility " + f2(g("agility")) + ")");
+  }
+
+  // ---- modules compose: a ship's cells from its modules' templates (gen/ship_shell.h) seal its rooms, a lift lays its
+  // hatch, and its outside from the same assembly covers its frame ring (the scout, and a longer ship with a hab inserted)
+  for (const char* design : {"scout", "test_long"}) {
+    ShipAssembly A;
+    if (!shipAssembly(design, 0, A)) { check(false, std::string(design) + ": an assembly"); continue; }
+    const std::vector<ShellCell> shell = shipShell(A);
+    std::map<std::tuple<int, int, int>, const ShellCell*> cells;
+    for (const ShellCell& c : shell) cells[{c.p.x, c.p.y, c.p.z}] = &c;
+    auto solid = [&](int x, int y, int z) { auto it = cells.find({x, y, z}); return it != cells.end() && !it->second->air; };
+    ivec3 lo(1 << 20), hi(-(1 << 20));
+    for (auto& [k, c] : cells) { auto [x, y, z] = k; lo = glm::min(lo, ivec3(x, y, z)); hi = glm::max(hi, ivec3(x, y, z)); }
+    // sealed: a fill from inside the first hab never leaves the shell's box
+    bool leak = false; size_t room = 0;
+    {
+      const int hz = A.spine.size() > 1 ? A.spine[1].z + 2 : 0;
+      std::set<std::tuple<int, int, int>> seen; std::vector<ivec3> st = {ivec3(0, SHIP_DECK_Y, hz)};
+      while (!st.empty() && !leak) {
+        const ivec3 p = st.back(); st.pop_back();
+        if (glm::any(glm::lessThan(p, lo)) || glm::any(glm::greaterThan(p, hi))) { leak = true; break; }
+        if (solid(p.x, p.y, p.z) || !seen.insert({p.x, p.y, p.z}).second) continue;
+        for (const ivec3& d : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 1, 0), ivec3(0, -1, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) st.push_back(p + d);
+      }
+      room = seen.size();
+    }
+    check(!leak && room > 150, std::string(design) + ": its modules' cells seal its rooms (" + std::to_string(room) + " cells of air inside)");
+    int hatches = 0;
+    for (const PlacedModule& m : A.mounts) if (m.def->kind == "lift") {
+      const auto at = m.params.value("at", json::array());
+      const int hz = A.spine[(size_t)m.on].z + 6;
+      hatches += solid(0, SHIP_DECK_Y - 1, hz) && cells[{0, SHIP_DECK_Y - 1, hz}]->key == "sk_floor_hatch" && at.size() >= 2 && std::fabs(at[1].get<float>() - 6.5f) < 0.6f;
+    }
+    if (std::string(design) == "test_long") check(hatches == 1, std::string(design) + ": its lift lays a floor hatch in the deck over the platform");
+    // its outside covers the frame ring's outward faces (the openings looking out clear)
+    auto M = buildHull(A);
+    std::vector<std::array<vec3, 4>> T;   // (triangles and their normal)
+    for (const Quad& q : M->quads) {
+      if (q.part == P_PLUME) continue;
+      const vec3 n = q.normal();
+      T.push_back({q.p[0], q.p[1], q.p[2], n});
+      if (!q.tri()) T.push_back({q.p[0], q.p[2], q.p[3], n});
+    }
+    auto hits = [&](vec3 o, vec3 d, int& wind) {   // crossings out minus in, and whether anything is met
+      std::vector<std::pair<float, int>> H;
+      for (const auto& t : T) {
+        const vec3 e1 = t[1] - t[0], e2 = t[2] - t[0], p = glm::cross(d, e2); const float det = glm::dot(e1, p);
+        if (std::fabs(det) < 1e-9f) continue;
+        const vec3 s = o - t[0]; const float u = glm::dot(s, p) / det; if (u < 0 || u > 1) continue;
+        const vec3 qv = glm::cross(s, e1); const float v = glm::dot(d, qv) / det; if (v < 0 || u + v > 1) continue;
+        const float tt = glm::dot(e2, qv) / det;
+        if (tt > 1e-4f && tt < 40.f) H.push_back({tt, glm::dot(t[3], d) > 0 ? 1 : -1});
+      }
+      std::sort(H.begin(), H.end());
+      wind = 0; float lt = -1; int ls = 0;
+      for (auto [tt, sg] : H) { if (std::fabs(tt - lt) < 1e-4f && sg == ls) continue; wind += sg; lt = tt; ls = sg; }
+      return !H.empty();
+    };
+    int faces = 0, covered = 0, open = 0, clear = 0;
+    for (auto& [k, c] : cells) {
+      if (c->air || c->key == "sk_canopy" || c->key == "sk_canopy_bay") continue;
+      auto [x, y, z] = k;
+      for (const ivec3& d : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 1, 0), ivec3(0, -1, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) {
+        const ivec3 q = ivec3(x, y, z) + d;
+        if (cells.count({q.x, q.y, q.z})) continue;   // (a face on another cell or on the rooms' air: inside)
+        bool inRoom = false;   // (a face on a room: the fill reached it)
+        if (!inRoom) {
+          const bool outsideBox = glm::any(glm::lessThan(q, lo)) || glm::any(glm::greaterThan(q, hi));
+          // (an unset cell inside the box is the rooms' air when the fill from inside reaches it: approximate by its row
+          // being within the walls and under the roof)
+          if (!outsideBox && std::abs(q.x) < 4 && q.y >= SHIP_DECK_Y && q.y < SHIP_DECK_Y + 4) inRoom = true;
+        }
+        if (inRoom) continue;
+        const vec3 dn(d), fc = vec3(x, y, z) + vec3(0.5f) + dn * 0.5f;
+        const bool opening = c->doorway || c->key == "sk_frame_glass" || c->key == "sk_floor_hatch";
+        int w = 0;
+        if (opening) {
+          if (c->doorway && d.x == 0) continue;
+          if (c->key == "sk_frame_glass" && d.x == 0 && d.y != 1) continue;
+          if (c->key == "sk_floor_hatch") continue;   // (under the belly: the lift's well)
+          open++; if (!hits(fc, dn, w)) clear++;
+          continue;
+        }
+        faces++;
+        bool ok = true;
+        const vec3 U = std::fabs(dn.x) > 0.5f ? vec3(0, 1, 0) : vec3(1, 0, 0), V = glm::cross(dn, U);
+        for (float a : {-0.4f, 0.f, 0.4f}) for (float b : {-0.4f, 0.f, 0.4f}) if (!hits(fc + U * a + V * b, dn, w) || w < 1) { ok = false; break; }
+        covered += ok;
+      }
+    }
+    check(faces > 200 && covered == faces, std::string(design) + ": its outside covers its frame ring (" + std::to_string(covered) + " of " + std::to_string(faces) + " faces)");
+    check(open > 10 && clear == open, std::string(design) + ": its openings look out clear (" + std::to_string(clear) + " of " + std::to_string(open) + ")");
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);

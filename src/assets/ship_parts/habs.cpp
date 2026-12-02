@@ -31,7 +31,10 @@ void habPortal(Builder& b, PartCtx& c) {
   }
   belly(b, BellySpec{o.xb, o.yKeel, o.x, o.yFoot, S.z0, S.z1});
   if (hasDoor) doorway(b, d);
-  RoofSpec r{o.xr, o.yRoof, S.z0, c.z0 + c.num("roofEnd", S.z1 - S.z0), c.nums("roofSteps"), 2.6f, (u32)seed / 2 + 2};
+  // (the roof run stops at roofEnd where an engine section follows, its cowl reaching forward over the end; else it runs on
+  // to the section's end, to meet whatever joins it)
+  const bool cowlAft = c.index + 1 < (int)c.sections.size() && c.sections[(size_t)c.index + 1].def && c.sections[(size_t)c.index + 1].def->kind == "engine";
+  RoofSpec r{o.xr, o.yRoof, S.z0, cowlAft ? c.z0 + c.num("roofEnd", S.z1 - S.z0) : S.z1, c.nums("roofSteps"), 2.6f, (u32)seed / 2 + 2};
   if (r.steps.empty()) r.steps = {0.3f};
   roofRun(b, r);
   if (b.detail) {

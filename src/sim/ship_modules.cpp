@@ -31,6 +31,7 @@ const Registry& reg() {
       const json snaps = v.value("snaps", json::object()), stats = v.value("stats", json::object());
       for (auto& [f, ks] : snaps.items()) for (auto& x : ks) D.snaps[f].push_back(x.get<std::string>());
       D.params = v.value("params", json::object());
+      if (v.contains("interior")) D.interior = v["interior"];
       if (v.contains("variants")) for (auto& x : v["variants"]) D.variants.push_back(x);
       if (D.variants.empty()) D.variants.push_back(json::object());
       for (auto& [s, x] : stats.items()) D.stats[s] = x.get<float>();

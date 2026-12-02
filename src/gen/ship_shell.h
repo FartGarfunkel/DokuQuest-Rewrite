@@ -1,0 +1,31 @@
+// gen/ship_shell.h — a ship's shell from its modules' interior templates (data/space/ship_modules.json: a module's
+// "interior", tools/port/ship_parts/<family>.py): the frame ring, deck, roof and bulkheads a module's cells are, its
+// openings (the doorway's air curtain, windows and glass, the canopy bay's cells) and its structural pieces (the drive's
+// nozzles), so a ship's rooms are assembled from its modules the way its outside is (assets/ship_hull.h). The fittings
+// stay the design's own (gen/ship_designs.cpp). Mounts may lay cells too (a lift's hatch in the deck over it).
+//
+// A template, every z from the module's fore cell (a mount's from its host's), y from the deck you stand on (-1 the deck's
+// own cells), x across (the middle line 0):
+//   shell        [z0, z1]: the rows walled: the deck under them, side walls x = +-halfWidth up to the roof, the roof at
+//                `roof`; wall / roofBlock / deck / end: their blocks (end: a closing wall across); closeFore / closeAft:
+//                close the first or last row across (default: when no spine module joins that face)
+//   ops          in order, each over what was laid before:
+//     bay        the faceted canopy bay at z (gen/canopy_bay.h): its glass cells and the air behind, its anchor block
+//     wall       a bulkhead across at z (block), open |x| <= open[0] below y = open[1]
+//     door       a doorway in the side wall (side -1 port, +1 starboard) over z0..z1, h high, its top corners cut by cut:
+//                air curtains, each a doorway cell
+//     cells      blocks at each [x, y, z] of `at` (block, meta)
+#pragma once
+#include "common/common.h"
+#include "sim/ship_modules.h"
+#include <string>
+#include <vector>
+
+namespace dq {
+
+struct ShellCell { ivec3 p{0}; std::string key; u8 meta = 0; bool air = false, doorway = false; };
+
+// the cells an assembly's modules lay (band-local, the deck at SHIP_DECK_Y), in order: later over earlier
+std::vector<ShellCell> shipShell(const ShipAssembly& a);
+
+} // namespace dq

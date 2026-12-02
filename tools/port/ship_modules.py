@@ -57,6 +57,16 @@ ASSEMBLIES = {
                    {'module': 'legs_squat', 'on': 0, 'face': 'belly'}, {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
                    {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}],
     },
+    # a test of modules composing: the scout with a second hab inserted (the engines moved aft) and a lift under it; its
+    # cells come from the templates alone (gen/ship_shell.h), its outside from the families (tools/test_ship_parts.cpp)
+    'test_long': {
+        'spine': [{'module': 'cockpit_glazed', 'z': -10}, {'module': 'hab_portal', 'z': -3}, {'module': 'hab_portal', 'z': 6},
+                  {'module': 'engine_cowled', 'z': 15}],
+        'mounts': [{'module': 'wing_swept', 'on': 3, 'face': 'port'}, {'module': 'wing_swept', 'on': 3, 'face': 'starboard'},
+                   {'module': 'thrusters_stack3', 'on': 3, 'face': 'port'}, {'module': 'thrusters_stack3', 'on': 3, 'face': 'starboard'},
+                   {'module': 'legs_squat', 'on': 0, 'face': 'belly'}, {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
+                   {'module': 'legs_squat', 'on': 3, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}, {'module': 'lift_platform', 'on': 2, 'face': 'belly'}],
+    },
     # showcases: the scout's cells dressed in other parts, to see them on the test pad (the rule shipAssembly picks one;
     # tools/playtests/ship_parts_showcase.json); their spines are the scout's, so only mounts differ
     'showcase_gear': {
