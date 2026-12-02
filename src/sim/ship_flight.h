@@ -93,6 +93,7 @@ struct ShipPose {
   float t = 0;                        // the phase's own clock
   float gear = 1;                     // legs and ramp: 1 down .. 0 stowed
   float pulseCharge = 0, pulseCool = 0, pulseSpeed = 0;
+  std::string pulseLeaving;   // (the station or place she's leaving as the pulse engages: it doesn't catch her course this run)
   double pulsePaid = 0;               // pulse seconds the cells already spent still cover
   float landHold = 0;                 // the land key held this long
   glm::dvec3 from{0}, to{0};          // a take-off's or a landing's start and end

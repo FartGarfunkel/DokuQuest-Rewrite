@@ -132,6 +132,10 @@
   },
   {
    "do": "cmd",
+   "text": "/ship fly"
+  },
+  {
+   "do": "cmd",
    "text": "/ship fly aim homedr"
   },
   {

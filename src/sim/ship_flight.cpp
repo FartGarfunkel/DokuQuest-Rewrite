@@ -331,7 +331,7 @@ void flySpace(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const std:
       double bestAng = P.alignDeg * FPI / 180.0; dvec3 bestTo(0);
       for (const SpaceBody& b : bodies) {
         const dvec3 to = b.c - s.p; const double d = glm::length(to);
-        if (d < 1) continue;
+        if (d < 1 || (!b.solid && s.pulseLeaving.find("|" + b.key + "|") != std::string::npos)) continue;
         const double ang = std::acos(std::clamp(glm::dot(fwd, to / d), -1.0, 1.0));
         if (ang < bestAng) { bestAng = ang; bestTo = to / d; }
       }
@@ -347,6 +347,7 @@ void flySpace(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const std:
     bool stop = in.brake > 0.5f, dry = false;
     if (s.pulsePaid <= 0) { if (fuel - ev.cells >= 1) { ev.cells++; s.pulsePaid += P.cellSeconds; } else { stop = true; dry = true; } }
     for (const SpaceBody& b : bodies) {   // (a body its course runs into: out of the drive that far short of its face)
+      if (!b.solid && s.pulseLeaving.find("|" + b.key + "|") != std::string::npos) continue;
       const dvec3 to = b.c - s.p;
       const double along = glm::dot(fwd, to), miss2 = glm::dot(to, to) - along * along, rr = b.r * b.r;
       if (along <= 0 || miss2 >= rr) continue;
@@ -372,7 +373,11 @@ void flySpace(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const std:
       s.pulseCharge += dt;
       if (s.pulseCharge >= P.charge) {
         if (fuel < 1) { ev.dry = true; ev.say = "The tank is dry: the pulse drive runs on fuel cells"; s.phase = FlyPhase::Space; s.pulseCharge = 0; s.pulseCool = P.cooldown; }
-        else { s.phase = FlyPhase::Pulse; s.t = 0; s.pulsePaid = P.cellSeconds; ev.cells += 1; ev.pulseStart = true; s.pulseSpeed = std::max(0.f, s.speed); s.pulseCharge = 0; }
+        else {
+          s.phase = FlyPhase::Pulse; s.t = 0; s.pulsePaid = P.cellSeconds; ev.cells += 1; ev.pulseStart = true; s.pulseSpeed = std::max(0.f, s.speed); s.pulseCharge = 0;
+          s.pulseLeaving.clear();   // (a place or station she's still alongside: the one she's leaving, not where she's going)
+          for (const SpaceBody& b : bodies) if (!b.solid && glm::length(b.c - s.p) < b.r + 2.0 * P.stopMin) s.pulseLeaving += "|" + b.key + "|";
+        }
       }
     } else if (s.phase == FlyPhase::PulseCharge) { s.phase = FlyPhase::Space; s.pulseCharge = 0; }   // (let go too soon)
     else if (s.phase != FlyPhase::Exit) s.phase = FlyPhase::Space;
