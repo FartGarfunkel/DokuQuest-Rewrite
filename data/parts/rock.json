@@ -722,6 +722,67 @@
      "int": true
     }
    }
+  },
+  "rift_pillar": {
+   "kit": "rock",
+   "rig": "pillar",
+   "version": 1,
+   "block": "rift_pillar",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.95,
+     1.15
+    ]
+   }
+  },
+  "rift_formation": {
+   "kit": "rock",
+   "rig": "formation",
+   "version": 1,
+   "block": "rift_formation",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.9,
+     1.3
+    ]
+   }
+  },
+  "rift_spire": {
+   "kit": "rock",
+   "rig": "spire",
+   "version": 1,
+   "block": "rift_spire",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     1.0,
+     1.3
+    ],
+    "rough": [
+     0.1,
+     0.22
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "rift_ward": {
+   "kit": "rock",
+   "rig": "formation",
+   "version": 1,
+   "block": "rift_ward",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.1
+    ]
+   }
   }
  }
 }

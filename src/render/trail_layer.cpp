@@ -53,13 +53,13 @@ public:
         vec3 to = rc; to.y = 0;
         const float d = std::max(1.f, glm::length(to));
         const vec3 right = glm::normalize(vec3(-to.z, 0, to.x) / d + vec3(1e-6f, 0, 0));
-        const float width = std::max(3.f, d * 0.012f), H = 256.f;
+        const float width = std::max(5.f, d * 0.03f), H = 256.f;
         if (!begin()) return;
         for (int layer = 0; layer < 2; layer++) {   // (a wide soft glow, a narrow bright core)
-          const float wl = layer ? width * 0.35f : width, alpha = (layer ? 0.75f : 0.32f) * (0.85f + 0.15f * std::sin(t * 2.f + layer));
+          const float wl = layer ? width * 0.3f : width, alpha = (layer ? 0.8f : 0.45f) * (0.85f + 0.15f * std::sin(t * 2.f + layer));
           mat4 m(1);
           m[0] = vec4(right * wl, 0); m[1] = vec4(0, H, 0, 0); m[2] = vec4(glm::normalize(to / d * -1.f), 0) * 0.001f; m[3] = vec4(rc + vec3(0, H * 0.5f, 0), 1);
-          cd.picture(tex, m, vec4(0, 0, 1, 1), layer ? vec4(0.92f, 0.78f, 1.f, alpha) : vec4(0.62f, 0.32f, 1.f, alpha), vec2(1, 1), false);
+          cd.picture(tex, m, vec4(0, 0, 1, 1), layer ? vec4(0.82f, 0.56f, 1.f, alpha) : vec4(0.5f, 0.2f, 0.95f, alpha), vec2(1, 1), false);
         }
       }
     // the Rift Compass panels near: their needles

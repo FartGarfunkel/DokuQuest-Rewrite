@@ -91,6 +91,7 @@ DRIVES = [
     ('heart_drive', 'Heart Drive', 'heart', 'epic', 'nether_star', 'the Centre of the galaxy, from anywhere in the last band', {'shape': ['NRN', 'NLN', 'NRN'], 'key': {'N': 'nebulite_shard', 'R': 'rift_crystal', 'L': 'logic_core'}}),
 ]
 JUMP_LEVEL = 8   # the jump coil's repair: the drives go on it
+EGG_KEYS = []
 
 # the arena's stones: decor on the worlds' own low-poly shapes, in rift stone and rift crystal
 SOLID = {'render': 1, 'solid': True, 'opaque': False, 'replaceable': False, 'tool': 'pickaxe', 'sound': 'stone'}
@@ -200,8 +201,10 @@ def tiles_patch(d, made, bj):
     names, files = tj['names'], tj['files']
     tj['res'] += [32] * max(0, tj['count'] - len(tj['res']))
     entry = {e[0]: i for i, e in enumerate(pm)}
+    eggName = {'item/%s_spawn_egg' % k: 'spawn_egg_' + k for k in EGG_KEYS}
     for rel in list(made) + ['item/' + k for k, *_ in DRIVES]:   # (the drives' pictures: painted straight to their files by the chips' painter)
         kind, name = rel.split('/')
+        name = eggName.get(rel, name)
         if name in names and files[names[name]] != 'textures/%s.png' % rel: raise SystemExit('fragments.py: the picture %s is someone else\'s already' % name)
         if name not in names:
             names[name] = tj['count']; files.append('textures/%s.png' % rel); tj['res'].append(32); tj['count'] += 1
@@ -258,6 +261,46 @@ def guardians(d, P, mobs, models):
     return made
 
 
+# the arena stones' rock trees (data/parts/rock.json, render/mesh_decor.cpp) and the guardians' creature trees
+# (data/parts/creature.json): each a fixed tree of its kit, as the worlds' own decor and kit creatures are. (planet_life.py
+# writes those two files whole: run this after it.)
+ROCK_RANGES = {'rift_pillar': {'scale': [0.95, 1.15]}, 'rift_formation': {'scale': [0.9, 1.3]}, 'rift_ward': {'scale': [0.85, 1.1]},
+               'rift_spire': {'scale': [1.0, 1.3], 'rough': [0.1, 0.22], 'sides': {'min': 6, 'max': 8, 'int': True}}}
+def parts_patch(d, bj):
+    pd = d / 'parts'
+    rp, cp = pd / 'rock.json', pd / 'creature.json'
+    R = json.loads(rp.read_text()); C = json.loads(cp.read_text())
+    byKey = {b['key']: b for b in bj['blocks'] if isinstance(b, dict)}
+    for key, b in ARENA_DECOR:
+        if 'organicShape' not in b: continue
+        R['trees'][key] = {'kit': 'rock', 'rig': b['organicShape'], 'version': 1, 'block': key, 'slots': [], 'ranges': ROCK_RANGES.get(key, {})}
+        byKey[key]['rockTree'] = 'rock/' + key
+    for step, g, hp, dmg, bk in GUARDIANS:
+        slots = [{'slot': sl, 'variants': [{'id': 'on' if v is True else v}]} for sl, v in g.get('parts', {}).items()]
+        C['trees'][g['key']] = {'kit': 'creature', 'rig': LK.PLANS[g['plan']]['base'], 'version': 1, 'plan': g['plan'], 'slots': slots,
+                                'ranges': {'size': [g['size'], g['size']]}, 'species': {k: v for k, v in g.items() if k not in ('parts', 'size')}}
+    rp.write_text(json.dumps(R, indent=1, ensure_ascii=False) + '\n')
+    cp.write_text(json.dumps(C, indent=1, ensure_ascii=False) + '\n')
+
+# the guardians' spawn eggs (the registry gives every creature one: core/registry.cpp ensureSpawnEggs, its picture
+# "spawn_egg_<key>"): the pack's spotted egg turned to the guardian's own two colours, its body and its glow
+EGG_FROM = 'item/spider_spawn_egg'
+def egg_picture(P, base, spots):
+    from starting_system import lum
+    im = P.pic(EGG_FROM).convert('RGBA'); px = im.load(); W, H = im.size
+    body = [lum(px[x, y]) for y in range(H) for x in range(W) if px[x, y][3] > 0 and lum(px[x, y]) > 34]
+    med = sorted(body)[len(body) // 2] if body else 128
+    light = {(x, y) for y in range(H) for x in range(W) if px[x, y][3] > 0 and lum(px[x, y]) >= med}
+    out = recolour(im, base, lambda x, y, c: (x, y) in light)
+    return recolour(out, spots, lambda x, y, c: (x, y) not in light)
+def eggs(P):
+    made, names = {}, []
+    for step, g, hp, dmg, bk in GUARDIANS:
+        pal = LK.PALETTES[g['pal'][0]][g['pal'][1]]
+        made['item/%s_spawn_egg' % g['key']] = egg_picture(P, pal[0], pal[3]); names.append(g['key'])
+    made['item/rift_crowned_spawn_egg'] = egg_picture(P, (70, 40, 110), (226, 190, 255)); names.append('rift_crowned')
+    return made, names
+
 def main(d):
     d = pathlib.Path(d)
     P = Pack(d)
@@ -265,10 +308,12 @@ def main(d):
     bj = json.loads((d / 'blocks.json').read_text()); items = json.loads((d / 'items.json').read_text())
     mobs = json.loads((d / 'mobs.json').read_text()); models = json.loads((d / 'models.json').read_text()); rj = json.loads((d / 'recipes.json').read_text())
     made.update(guardians(d, P, mobs, models))
+    em, keys = eggs(P); made.update(em); EGG_KEYS[:] = keys
     items_patch(items)
     recipes_patch(rj)
     blocks_patch(bj, items)
     tiles_patch(d, made, bj)
+    parts_patch(d, bj)
     for k, im in made.items():
         p = d / 'textures' / (k + '.png'); p.parent.mkdir(parents=True, exist_ok=True)
         im.save(p)

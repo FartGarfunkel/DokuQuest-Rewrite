@@ -580,9 +580,12 @@ void registerTrail() {
         const DimGenerator* g = w.gen ? w.gen->forDim(DIM_OVERWORLD) : nullptr;
         int y = floorAt(w, ifloor(at.x), ifloor(at.y));
         if (y < 0 && g) y = dimBase(DIM_OVERWORLD) + g->spawnHeight(ifloor(at.x), ifloor(at.y)) + 1;
-        p->pos = vec3(at.x, (float)y + 0.2f, at.y); p->prevPos = p->pos; p->vel = vec3(0);
+        const float up = a.size() > 2 ? (float)std::atof(a[2].c_str()) : 0.f;   // (over it, flying: a look down onto it)
+        p->pos = vec3(at.x, (float)y + 0.2f + up, at.y); p->prevPos = p->pos; p->vel = vec3(0);
+        if (up > 0 && p->creative()) p->flying = true;
       }
-      p->yaw = std::atan2(-(A.c.x - p->pos.x), -(A.c.y - p->pos.z)); p->pitch = -0.12f;
+      p->yaw = std::atan2(-(A.c.x - p->pos.x), -(A.c.y - p->pos.z));
+      p->pitch = -std::atan2(std::max(0.f, p->pos.y - (float)floorAt(lv.world(p->realm), ifloor(A.c.x), ifloor(A.c.y))) + 2.f, glm::distance(vec2(p->pos.x, p->pos.z), A.c));
       return "Facing " + trailGuardianName(A.step) + "'s arena";
     }
     if (op == "collect") {   // what lies near you picked up (the fragment into your hand)
