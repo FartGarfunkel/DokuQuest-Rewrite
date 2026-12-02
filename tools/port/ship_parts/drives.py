@@ -4,7 +4,7 @@ and small manoeuvring thrusters. Every nozzle has its glow ring and white-hot th
 burn soft at idle (the drive mended) and bright under way (render/hull_layer.cpp). Loaded by tools/port/ship_modules.py.
 z from the module's fore cell (a mount's from its host's); a side mount's x from its host's flank, mirrored to its side;
 a rear engine sits on its host's aft face. Stats: what each adds to the ship (speed, agility, fuel, jump, cargo)."""
-ENGINE = [4.45, 5.0, -0.6, 4.5, 4.0, 5.5]   # a section a block taller than the body: its roof over the engine room's (deck + 4)
+ENGINE = [4.45, 5.35, -0.6, 4.6, 4.25, 5.6]   # the body's width, its roof a step over the engine room's ceiling (deck + 4)
 
 MODULES = {
     # ---- the host: an engine section whose stern is a plated bulkhead with a framed socket for a rear engine
@@ -12,9 +12,9 @@ MODULES = {
         'kind': 'engine', 'name': 'Stern Engine Section', 'length': 6, 'halfWidth': 4, 'roof': 4,   # (the scout's engine room, z 6..10, the nozzles' row behind)
         'snaps': {'fore': ['hab', 'cargo', 'corridor'], 'aft': ['drive'], 'port': ['thrusters', 'wing'], 'starboard': ['thrusters', 'wing'],
                   'belly': ['legs'], 'top': ['scanner']},
-        'params': {'outline': ENGINE, 'wall': 6.0, 'roofSteps': [0.3, 0.55, 0.4], 'segW': 2.6, 'vent': [0.6, 2.4, 0.3, 2.9],
+        'params': {'outline': ENGINE, 'wall': 6.0, 'roofSteps': [0.35, 0.6, 0.45], 'segW': 5.6, 'vent': [0.6, 2.4, 0.3, 2.9],
                    'socket': [3.4, -0.4, 3.5], 'flankSeed': 41},
-        'variants': [{}, {'roofSteps': [0.45, 0.3, 0.6], 'flankSeed': 51}, {'roofSteps': [0.25, 0.4, 0.55], 'vent': [0.4, 2.6, 0.5, 3.1], 'flankSeed': 61}],
+        'variants': [{}, {'roofSteps': [0.5, 0.35, 0.65], 'flankSeed': 51}, {'roofSteps': [0.3, 0.45, 0.6], 'segW': 5.0, 'vent': [0.4, 2.6, 0.5, 3.1], 'flankSeed': 61}],
         'stats': {'fuel': 16, 'jump': 1},
         # its cells (gen/ship_shell.h): the engine room a block taller, in metal frames (rows 0..4, its back wall at row 4),
         # its fore bulkhead with a doorway 3 wide and 3 high, the drive's three nozzles in the row behind (row 5, under the

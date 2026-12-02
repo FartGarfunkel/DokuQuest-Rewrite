@@ -120,6 +120,9 @@ void engineStern(Builder& b, PartCtx& c) {
       const vec3 f0(-xr, Pv.o.yRoof, zf), f1(xr, Pv.o.yRoof, zf), t0(-xr, o.yRoof, S.z0), t1(xr, o.yRoof, S.z0);
       const vec3 V = glm::normalize(t0 - f0), N = glm::normalize(glm::cross(-AX, V));
       b.quad(f0, f1, t1, t0, M_SEAM, N);
+      // its foot closed down to the section before's flank top (inside that one's hull, as a cowl's front is): the
+      // engine room's ceiling is sealed whatever the roof before it does
+      b.poly({vec3(-Pv.o.x, Pv.o.yTop, zf), vec3(Pv.o.x, Pv.o.yTop, zf), vec3(Pv.o.xr, Pv.o.yRoof, zf), vec3(-Pv.o.xr, Pv.o.yRoof, zf)}, M_DARK, -AZ);
       for (float sx : {-1.f, 1.f}) {   // its shoulders, from the one before's to this one's, and the fillet down to the flank
         const vec3 a0(sx * Pv.o.x, Pv.o.yTop, zf), a1(sx * Pv.o.xr, Pv.o.yRoof, zf), c0(sx * o.x, o.yTop, S.z0), c1(sx * o.xr, o.yRoof, S.z0);
         b.quad(a0, a1, c1, c0, M_MID_B, vec3(sx, 1, -0.5f), 0.95f);
