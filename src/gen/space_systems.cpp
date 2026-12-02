@@ -94,6 +94,7 @@ struct Galaxy {
   std::vector<StarSystem> systems;
   std::map<std::string, json> cardJson;               // each far world's card, as data (from its record)
   std::map<std::string, json> cardJsonV1;             // ... and as it was before the records (an archetype's)
+  std::map<std::string, json> cardJsonV2;             // ... and its record's before far life (gen/far_life.h): made when asked for
   std::map<std::string, std::unique_ptr<BodyCard>> cards;   // made when first asked for (an old one's key ends "#1"; an open
                                                             // star's world before its realms are handed out "#pre")
   std::map<u32, std::unique_ptr<StarSystem>> open;    // the open galaxy's systems, made when first asked for (null: no star there)
@@ -147,6 +148,9 @@ json recordCard(i32 seed, const StarSystem& S, i32 h, int j) {
   const std::string key = S.key + "p" + std::to_string(j);
   PlanetAddress ad; ad.worldSeed = seed; ad.key = key; ad.system = S.key; ad.systemIndex = S.index; ad.body = j; ad.starClass = S.cls; ad.ring = S.ring;
   ad.coreLy = S.open ? S.coreLy : 45000 - 400.0 * S.ring;   // (the near stars' records keep the place they were rolled at)
+  TrailArena ta;   // (a fragment's world: forced to its guardian's kind of world, gen/trail.h)
+  const bool arenaHere = S.open && trailArenaOf(seed, S.key, trailPlanetsOf(S), ta) && ta.world == j;
+  if (arenaHere) ad.force = trailWorldForce(ta.step);
   const PlanetRecord rec = rollPlanet(ad);
   const std::string arch = rec.card.value("archetype", std::string("barren"));
   const json& a = rec.card;
@@ -155,6 +159,13 @@ json recordCard(i32 seed, const StarSystem& S, i32 h, int j) {
   c["realm"] = S.open ? -1 : REALM_FAR0 + S.index * FAR_PLANETS + j; c["tier"] = rec.tier;
   for (const char* k : {"kind", "air", "gravity", "temp", "dayDays", "sky"}) if (a.contains(k)) c[k] = a[k];
   c["rad"] = std::min(5, a.value("rad", 0) + (S.ring >= 3 ? 1 : 0));
+  if (S.open) {   // the danger tiers in toward the core (rec.tier 1..6 by its distance): the heat and the cold further from
+                  // mild, a pocket of radiation from tier 3 (what the guardians' suit upgrades answer: gen/trail.h)
+    const float k = 1.f + 0.12f * std::max(0, rec.tier - 1);
+    if (c.contains("temp") && c["temp"].is_object()) for (const char* t : {"day", "night"}) if (c["temp"].contains(t) && c["temp"][t].is_number())
+      c["temp"][t] = std::round((15.0 + (c["temp"][t].get<double>() - 15.0) * k) * 10) / 10;
+    c["rad"] = std::min(5, c["rad"].get<int>() + std::max(0, rec.tier - 2) / 2);
+  }
   c["orbitGlobe"] = a.value("orbitGlobe", 0);
   c["trip"] = {{"seconds", 14 + 8 * j}, {"out", 2 + j / 2}, {"back", 2}};
   c["land"] = rec.land;
@@ -164,13 +175,11 @@ json recordCard(i32 seed, const StarSystem& S, i32 h, int j) {
   // a place or two to find: an old lander on the bare rock, a camp in the dust and the ice, a rig by the lava
   static const std::map<std::string, std::string> PLACE = {{"barren", "lander"}, {"dust", "camp"}, {"frost", "camp"}, {"ember", "rig"}};
   if (auto pk = PLACE.find(arch); pk != PLACE.end()) c["places"] = json::array({{{"kind", pk->second}, {"cell", 512}, {"chance", 0.35}}});
-  if (S.open) {   // the fragment trail's arena on one world of each fragment system (gen/trail.h)
-    TrailArena ta;
-    if (trailArenaOf(seed, S.key, trailPlanetsOf(S), ta) && ta.world == j) {
-      if (!c.contains("places") || !c["places"].is_array()) c["places"] = json::array();
-      c["places"].push_back(trailArenaPlace(ta));
-      c["notes"] = c["notes"].get<std::string>() + " A circle of rift stone stands on it: something old keeps it.";
-    }
+  if (arenaHere) {   // the fragment trail's arena on one world of each fragment system (gen/trail.h), shardglass in its rock
+    if (c["land"].is_object()) { json& o = c["land"]["ores"]; if (!o.is_array()) o = json::array(); o.push_back({{"block", "shardglass_ore"}, {"from", 8}, {"to", 90}, {"per", 1.4}, {"size", 3}}); }
+    if (!c.contains("places") || !c["places"].is_array()) c["places"] = json::array();
+    c["places"].push_back(trailArenaPlace(ta));
+    c["notes"] = c["notes"].get<std::string>() + " A ring of rift stone stands on it, a pillar of violet light over it: something old keeps it.";
   }
   c["system"] = S.key;
   c["archetype"] = arch;
@@ -405,20 +414,27 @@ const BodyCard* farCard(const std::string& key) {
   if (!S || p >= (int)S->worlds.size()) return nullptr;   // (no such world at that star)
   std::string ck = key;
   int realm = -1;
+  auto v = g_farLand.find(key);
+  const int ver = v == g_farLand.end() ? 0 : v->second;
   if (S->open) { const int b = galaxyRealmBase(S->key); realm = b < 0 ? -1 : b + p; if (b < 0) ck += "#pre"; }
-  else {
-    auto v = g_farLand.find(key);
-    if (v != g_farLand.end() && v->second == 1) ck += "#1";
-  }
+  else if (ver == 1) ck += "#1";
+  const bool v2 = ver == 2;   // (set foot on before far life: its record's land without it, whole)
+  if (v2) ck += "#2";
   if (auto it = G.cards.find(ck); it != G.cards.end()) return it->second.get();
-  const bool old = ck.size() > 2 && ck.compare(ck.size() - 2, 2, "#1") == 0;
-  if (S->open && !G.cardJson.count(key)) G.cardJson[key] = recordCard(g_seed, *S, (i32)(S->index), p);   // (an open star's world: rolled now)
-  const auto& src = old ? G.cardJsonV1 : G.cardJson;
+  const bool old = !S->open && ver == 1;
+  if (v2 && !G.cardJsonV2.count(key)) { NoFarLife off; G.cardJsonV2[key] = recordCard(g_seed, *S, (i32)(S->index), p); }
+  if (!v2 && S->open && !G.cardJson.count(key)) G.cardJson[key] = recordCard(g_seed, *S, (i32)(S->index), p);   // (an open star's world: rolled now)
+  const auto& src = old ? G.cardJsonV1 : v2 ? G.cardJsonV2 : G.cardJson;
   auto cj = src.find(key);
   if (cj == src.end()) return nullptr;
   auto c = std::make_unique<BodyCard>(cardFromJson(key, cj->second));
   if (S->open) c->realm = realm;   // (an open star's: its handed-out realm, or none yet)
   return G.cards.emplace(ck, std::move(c)).first->second.get();
+}
+int farLandVersion(const std::string& key) {
+  std::lock_guard<std::mutex> lk(g_mu);
+  auto v = g_farLand.find(key);
+  return v == g_farLand.end() ? 0 : v->second;
 }
 void setFarLandVersions(const json& v) {
   std::lock_guard<std::mutex> lk(g_mu);

@@ -12,6 +12,7 @@ LandMaterial landMaterialOf(BlockId id) {
   m.top = b.faces[2];    // +y
   m.side = b.faces[3];   // -y: the ground under the top (grass: dirt)
   m.tint = traits(id).tint;
+  if (b.has("landTurn")) m.flags |= 1;   // (a far world's ground: its picture turned cell by cell, so its pattern never lines up in rows)
   return m;
 }
 

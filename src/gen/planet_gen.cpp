@@ -35,6 +35,8 @@
 #include <cstring>
 #include <limits>
 #include <mutex>
+#include <unordered_map>
+#include "gen/far_sites.h"
 
 namespace dq {
 
@@ -288,6 +290,7 @@ public:
     plants(c, H, into);
     double HFa[16][16]; std::memcpy(HFa, HF, sizeof HFa);   // (an arena's floor flattens the land's own top under it)
     places(c, HFa);
+    sites(c);
     lair(c);
     landOf(c, HFa);   // (the smooth land fill: the ground near its height from its fraction; arches, blobs and hollows from their blocks)
   }
@@ -462,8 +465,8 @@ public:
   // and rift crystal formations clustered within (low-poly decor, render/mesh_decor.cpp); its middle clear for the guardian.
   // top: the land's own top here, flattened to match
   void arena(Put& P, const json& pl, double (*top)[16]) const {
-    const int x0 = pl.value("x", 0), z0 = pl.value("z", 0), r = std::clamp(pl.value("r", 22), 8, 30), k = pl.value("step", 1), skirt = 7;
-    if (std::abs(x0 - P.bx - 8) > r + skirt + 8 || std::abs(z0 - P.bz - 8) > r + skirt + 8) return;
+    const int x0 = pl.value("x", 0), z0 = pl.value("z", 0), r = std::clamp(pl.value("r", 22), 8, 30), k = pl.value("step", 1), skirt = 11;
+    if (std::abs(x0 - P.bx - 8) > r + skirt + 8 || std::abs(z0 - P.bz - 8) > r + skirt + 8) return;   // (the card's place reaches 40 round: r + skirt <= 41)
     const Registry& R = reg();
     auto B = [&](const char* key) { const BlockId b = R.blockId(key); return b ? b : R.blockId("stone"); };
     int F = (int)std::floor(height(x0, z0));
@@ -492,14 +495,23 @@ public:
       for (int y = fy + 1; y <= std::max(hc, fy) + 3 && y <= fy + 24; y++) P.set(x, y, z, fluid && y <= fluidLevel ? fluid : AIR);
       if (top) { const int lx = x - P.bx, lz = z - P.bz; top[lz][lx] = fy + 0.5; }
     }
-    for (int i = 0; i < 10; i++) {   // the pillars round its rim, crystal formations clustered at every other's foot and within
-      const float a = i * TAU / 10 + k * 0.37f;
+    // its ring: standing stones of rift stone round its rim, the tall crags and the broken columns turn about, some fallen
+    // (a gap, its rubble), crystal formations growing at their feet and within (stacked decor: render/mesh_decor.cpp reads a
+    // piece's place and its stack's height from its meta)
+    auto stack = [&](BlockId id, int x, int z, int h) { for (int q = 0; q < h; q++) P.set(x, F + 1 + q, z, id, (u8)(((h - 1) << 4) | q)); };
+    const int N = 16;
+    for (int i = 0; i < N; i++) {
+      const float a = i * TAU / N + k * 0.37f;
+      const u32 hh = hash32(seed, x0 + i, z0, 0xA7E2);
       const int px = x0 + (int)std::lround(std::cos(a) * (r - 0.5f)), pz = z0 + (int)std::lround(std::sin(a) * (r - 0.5f));
-      P.set(px, F + 1, pz, B("rift_pillar"));
-      if (i % 2) {
-        P.set(x0 + (int)std::lround(std::cos(a) * (r - 2.5f)), F + 1, z0 + (int)std::lround(std::sin(a) * (r - 2.5f)), B("rift_formation"));
-        P.set(x0 + (int)std::lround(std::cos(a + 0.18f) * r * 0.62f), F + 1, z0 + (int)std::lround(std::sin(a + 0.18f) * r * 0.62f), B("rift_formation"));
-      }
+      if (hh % 7 == 0) { P.set(px, F + 1, pz, B("rift_pillar"), 0); continue; }   // (fallen: a stump)
+      if (i % 2 == 0) stack(B("rift_spire"), px, pz, 5 + (int)(hh % 4));          // a crag, 5 to 8 high
+      else stack(B("rift_pillar"), px, pz, 2 + (int)((hh >> 4) % 3));             // a broken column, 2 to 4
+      if (i % 4 == 1) stack(B("rift_formation"), x0 + (int)std::lround(std::cos(a) * (r - 2.5f)), z0 + (int)std::lround(std::sin(a) * (r - 2.5f)), 2);
+    }
+    for (int i = 0; i < 5; i++) {   // inner crystal clusters, the guardian's cover and the pulse's shelter
+      const float a = i * TAU / 5 + 0.3f + k * 0.21f;
+      stack(B("rift_formation"), x0 + (int)std::lround(std::cos(a) * r * 0.6f), z0 + (int)std::lround(std::sin(a) * r * 0.6f), 3);
     }
   }
   void build(Put& P, const std::string& kind, int x0, int z0) const {
@@ -647,6 +659,69 @@ public:
     }
     padX = bx; padZ = bz;
   }
+  // ---- the places to find on a far world (gen/far_sites.h): any whose reach comes into this chunk, built as far as it does ----
+  const json* siteSpec() const {
+    if (!newLand || skyWorld()) return nullptr;
+    auto it = C.land.find("sites");
+    return it != C.land.end() && it->is_object() ? &*it : nullptr;
+  }
+  bool siteLand(int x, int z) const {   // (out of the sea, under no arch, not on a cliff)
+    ColumnSample s; sample(x, z, s);
+    if (s.floatBottom >= 0 || s.water >= 0 || s.height < 8 || s.height > 236) return false;
+    int dh = 0;
+    for (int k = 0; k < 8; k++) {
+      const double a = k * 0.785398;
+      ColumnSample q; sample(x + (int)std::lround(std::cos(a) * 5), z + (int)std::lround(std::sin(a) * 5), q);
+      if (q.water >= 0) return false;
+      dh = std::max(dh, std::abs(q.height - s.height));
+    }
+    return dh <= 4;
+  }
+  bool siteSeen(int x, int z) const {   // (from the landing ground: an eye over it to the mast's lamp, over the land between)
+    ColumnSample a, b; sample(padX, padZ, a); sample(x, z, b);
+    const double e = a.height + 2.6, t = b.height + 7.0, L = std::hypot((double)(x - padX), (double)(z - padZ));
+    const int n = std::max(4, (int)(L / 3));
+    for (int k = 1; k < n; k++) {
+      const double f = (double)k / n;
+      ColumnSample q; sample(padX + (int)std::lround((x - padX) * f), padZ + (int)std::lround((z - padZ) * f), q);
+      if (q.height + 0.5 > e + (t - e) * f) return false;
+    }
+    return true;
+  }
+  // (each place's answers kept: every chunk round a site asks the same few places again)
+  bool siteMemo(int x, int z, bool sight) const {
+    const u64 k = ((u64)(u32)x << 32) | (u32)z;
+    const u8 known = sight ? 4 : 1, yes = sight ? 8 : 2;
+    { std::lock_guard<std::mutex> lk(siteMx); auto it = siteMemoMap.find(k); if (it != siteMemoMap.end() && (it->second & known)) return (it->second & yes) != 0; }
+    const bool v = sight ? siteSeen(x, z) : siteLand(x, z);
+    std::lock_guard<std::mutex> lk(siteMx);
+    u8& m = siteMemoMap[k]; m |= known | (v ? yes : 0);
+    return v;
+  }
+  void sitesIn(int x0, int z0, int x1, int z1, std::vector<FarSite>& out) const override {
+    const json* S = siteSpec();
+    if (!S) return;
+    std::call_once(padOnce, [this] { findPad(); });
+    const std::function<bool(int, int)> seen = [this](int x, int z) { return siteMemo(x, z, true); };
+    farSitesIn(*S, padX, padZ, x0, z0, x1, z1, [this](int x, int z) { return siteMemo(x, z, false); }, out, &seen);
+  }
+  void sites(Chunk& c) const {
+    const json* S = siteSpec();
+    if (!S) return;
+    const int bx = c.cx * 16, bz = c.cz * 16;
+    std::vector<FarSite> v;
+    sitesIn(bx - FAR_SITE_REACH, bz - FAR_SITE_REACH, bx + 15 + FAR_SITE_REACH, bz + 15 + FAR_SITE_REACH, v);
+    if (v.empty()) return;
+    Put P{c, bx, bz};
+    SiteWriter W;
+    W.put = [&](int x, int y, int z, BlockId id, u8 m) { P.set(x, y, z, id, m); };
+    W.be = [&](int x, int y, int z, json e) { P.be(x, y, z, std::move(e)); };
+    W.ground = [&](int x, int z) { ColumnSample q; sample(x, z, q); return (int)q.height; };
+    W.get = [&](int x, int y, int z) -> BlockId { return P.in(x, z) && y >= 0 && y < 256 ? c.get(x - bx, y, z - bz) : AIR; };
+    W.seed = (u64)(u32)seed;
+    for (const FarSite& s : v) buildFarSite(s, *S, W);
+  }
+
   // ---- a boss's lair (gen/far_life.h): a ring of its world's spires and old bones round where it sleeps ----
   void lair(Chunk& c) const {
     const json& L = C.land;
@@ -739,6 +814,7 @@ private:
   BlockId deck = 0; double deckLevel = 92, deckAmp = 5, deckScale = 80;
   bool islands = false; int iCell = 72; double iChance = 0.8, iRMin = 9, iRMax = 24, iYMin = 108, iYMax = 168, iDepth = 1;
   std::vector<Flora> flora, decor, basics;
+  mutable std::mutex siteMx; mutable std::unordered_map<u64, u8> siteMemoMap;   // (sitesIn's answers by place)
   mutable std::once_flag padOnce; mutable int padX = 0, padZ = 0;   // (the landing ground: found once, the first time asked)
   static Flora floraOf(BlockId id, const json& f) {
     const std::string on = f.value("on", std::string("surface"));

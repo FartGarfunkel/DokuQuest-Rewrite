@@ -1,4 +1,5 @@
 // gen/planet_record.cpp — see planet_record.h.
+#include "gen/trail.h"
 #include "gen/planet_record.h"
 #include "gen/far_life.h"
 #include "gen/space_bodies.h"
@@ -142,6 +143,10 @@ bool planetAddressOf(const std::string& key, i32 worldSeed, PlanetAddress& out) 
   for (size_t j = 0; j < S->worlds.size(); j++) if (S->worlds[j] == key) { out.body = (int)j; farMoonAddress(*S, (int)j, out); }   // (a moon: its planet's body, its own number and kind)
   out.starClass = S->cls;   // (a near star's from its kind: planet_kinds.json starClasses; an open star's rolled with it)
   out.coreLy = S->open ? S->coreLy : 45000 - 400.0 * S->ring;   // (the near stars' records keep the place they were first rolled at)
+  if (S->open && out.moon < 0) {   // (a fragment's world: its guardian's kind of world, as its card has it: gen/trail.h)
+    TrailArena ta;
+    if (trailArenaOf(worldSeed, S->key, trailPlanetsOf(*S), ta) && ta.world == out.body) out.force = trailWorldForce(ta.step);
+  }
   return true;
 }
 
@@ -367,15 +372,19 @@ PlanetRecord rollPlanet(const PlanetAddress& a) {
 const PlanetRecord* planetRecord(const std::string& key, i32 worldSeed) {
   static std::mutex mu;
   static std::map<std::pair<i32, std::string>, std::unique_ptr<PlanetRecord>> kept;   // (in memory only: never saved)
+  const bool v2 = farLandVersion(key) == 2;   // (set foot on in this save before far life: its record without it)
+  const std::string ck = v2 ? key + "#2" : key;
   {
     std::lock_guard<std::mutex> lk(mu);
-    if (auto it = kept.find({worldSeed, key}); it != kept.end()) return it->second.get();
+    if (auto it = kept.find({worldSeed, ck}); it != kept.end()) return it->second.get();
   }
   PlanetAddress a;
   if (!planetAddressOf(key, worldSeed, a)) return nullptr;
-  auto R = std::make_unique<PlanetRecord>(rollPlanet(a));
+  std::unique_ptr<PlanetRecord> R;
+  if (v2) { NoFarLife off; R = std::make_unique<PlanetRecord>(rollPlanet(a)); }
+  else R = std::make_unique<PlanetRecord>(rollPlanet(a));
   std::lock_guard<std::mutex> lk(mu);
-  return kept.emplace(std::make_pair(worldSeed, key), std::move(R)).first->second.get();
+  return kept.emplace(std::make_pair(worldSeed, ck), std::move(R)).first->second.get();
 }
 
 }  // namespace dq
