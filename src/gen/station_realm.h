@@ -45,9 +45,13 @@ inline std::vector<StationBox> stationRoomBoxes() {
   return B;
 }
 
-constexpr int STATION_PAD_X = 0, STATION_PAD_Z = -21;   // the docking room's teleporter pad, set in the deck
+// the build pad (pad 2, the back left: your ship sits there while docked: sim/ship_workshop.h); the arrival teleporter on the
+// floor behind it, where you step out beside your ship (and beam back aboard), the ship workshop's terminal three to its left
+constexpr int STATION_BUILD_PAD = 2;
+constexpr int STATION_PAD_X = -20, STATION_PAD_Z = 19;
 inline vec3 stationStand() { return vec3(STATION_PAD_X + 0.5f, (float)STATION_DECK_Y, STATION_PAD_Z + 1.5f); }   // (band-local)
 ivec3 stationLo();
+u16 stationPlanBlock(int x, int y, int z, u8* meta = nullptr);   // the block the plan has in a cell (band-local; 0: air)
 ivec3 stationHi();
 void registerStationWorldGen();
 

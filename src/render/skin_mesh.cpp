@@ -97,6 +97,7 @@ struct Rooms {
   const std::function<int(ivec3)>* tagAt;
   std::unordered_map<ivec3, int, H> of;
   std::vector<Room> rooms;
+  int maxSpan = SKIN_ROOM_SPAN, maxCells = SKIN_ROOM_CELLS;   // (a station's halls: bigger, render/skin_layer.cpp)
   Rooms(const std::function<int(ivec3)>& a, const std::function<int(ivec3)>* t) : at(a), tagAt(t) { of.reserve(4096); }
   const Room* fill(ivec3 s) {
     if (auto it = of.find(s); it != of.end()) return &rooms[(size_t)it->second];
@@ -119,7 +120,7 @@ struct Rooms {
         of.emplace(n, id); q.push_back(n); cells++; tag(n);
         Room& R = rooms[(size_t)id];
         R.lo = glm::min(R.lo, n); R.hi = glm::max(R.hi, n);
-        if (cells > SKIN_ROOM_CELLS || glm::any(glm::greaterThanEqual(R.hi - R.lo, ivec3(SKIN_ROOM_SPAN)))) { open = true; break; }
+        if (cells > maxCells || glm::any(glm::greaterThanEqual(R.hi - R.lo, ivec3(maxSpan)))) { open = true; break; }
       }
     }
     Room& R = rooms[(size_t)id];
@@ -153,9 +154,10 @@ template <class F> void dashes(float w0, float w1, F fn) {
 
 } // namespace
 
-void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std::vector<SkinQuad>& out, const std::function<int(ivec3)>* tagAt) {
+void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std::vector<SkinQuad>& out, const std::function<int(ivec3)>* tagAt, int maxSpan, int maxCells) {
   Out O{out};
   Rooms rooms(skinAt, tagAt);
+  rooms.maxSpan = maxSpan; rooms.maxCells = maxCells;
   auto air = [&](ivec3 c) { return skinAt(c) == SKIN_AIR; };
   for (int x = lo.x; x <= hi.x; x++) for (int y = lo.y; y <= hi.y; y++) for (int z = lo.z; z <= hi.z; z++) {
     const ivec3 c(x, y, z);

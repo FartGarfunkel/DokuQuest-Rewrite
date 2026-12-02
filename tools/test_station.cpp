@@ -127,6 +127,84 @@ int main(int argc, char** argv) {
     }
   }
 
+  // ---- the rooms (gen/station_realm.cpp)
+  {
+    const Registry& R = reg();
+    const int D = STATION_DECK_Y;
+    auto key = [&](int x, int y, int z) { const u16 b = stationPlanBlock(x, y, z); return b ? R.block(b).key : std::string(); };
+    auto isA = [&](int x, int y, int z, const char* k) { return key(x, y, z) == k; };
+    // what keeps the air in: a whole block (the frame, glass, the field, a lamp set in the ceiling, the pads), a door
+    auto seals = [&](int x, int y, int z) {
+      const u16 b = stationPlanBlock(x, y, z);
+      if (!b) return false;
+      const BlockDef& d = R.block(b);
+      return d.has("door") || (int)d.render == 1 || (int)d.render == 2;
+    };
+    // the field closes the mouth across the tube's whole opening
+    bool field = true;
+    for (int y = D; y < D + ST_TUBE_H; y++) for (int x = -ST_TUBE_HX; x < ST_TUBE_HX; x++) field &= isA(x, y, ST_MOUTH_Z - 1, "sk_dock_field");
+    check(field, "the docking field fills the mouth (" + std::to_string(2 * ST_TUBE_HX) + " x " + std::to_string(ST_TUBE_H) + ")");
+    // sealed: a fill through the air from the hangar never gets out of the plan; it reaches the tube, the concourse, the
+    // decks and the side rooms' corridors (the doors closed), and how big that hall is
+    const ivec3 lo = stationLo() - ivec3(1), hi = stationHi() + ivec3(1);
+    std::set<std::tuple<int, int, int>> seen; std::vector<ivec3> q{ivec3(0, D + 2, -20)};
+    seen.insert({0, D + 2, -20});
+    bool leak = false;
+    for (size_t i = 0; i < q.size() && !leak && seen.size() < 600000; i++) {
+      const ivec3 c = q[i];
+      for (ivec3 d : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 1, 0), ivec3(0, -1, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) {
+        const ivec3 n = c + d;
+        if (n.x < lo.x || n.y < lo.y || n.z < lo.z || n.x > hi.x || n.y > hi.y || n.z > hi.z) { leak = true; break; }
+        if (seen.count({n.x, n.y, n.z}) || seals(n.x, n.y, n.z)) continue;
+        seen.insert({n.x, n.y, n.z}); q.push_back(n);
+      }
+    }
+    check(!leak, "the hangar, tube and concourse are sealed (the field, the frame, the doors shut)");
+    check(seen.count({0, D + 2, ST_MOUTH_Z + 1}) && seen.count({0, D + 2, 30}) && seen.count({-ST_HANGAR_HX + 2, D + ST_DECK_UP + 1, -20}),
+          "...one hall: the tube to the field, the concourse, the decks");
+    check((int)seen.size() < ROOM_HALL_CELLS && (int)seen.size() < SKIN_HALL_CELLS, "the hall is " + std::to_string(seen.size()) + " cells: within what the air and the skin fill (" + std::to_string(ROOM_HALL_CELLS) + ")");
+    // the services are all there
+    std::map<std::string, std::vector<ivec3>> found;
+    for (int y = D - 2; y <= D + ST_HANGAR_H; y++) for (int z = ST_MOUTH_Z - 2; z <= ST_CORE_Z1 + 2; z++) for (int x = -60; x <= 60; x++) {
+      const std::string k = key(x, y, z);
+      if (!k.empty()) found[k].push_back(ivec3(x, y, z));
+    }
+    for (const char* k : {"fuel_depot", "shipyard", "trade_terminal", "job_board", "med_bay", "fabricator", "suit_bench", "crafting_table", "teleporter_pad",
+                          "sk_workshop_terminal", "sk_blueprint_terminal", "refinery", "fuel_tank", "sk_floodlight", "sk_pad_post", "sk_railing", "sk_stair", "sk_shop_counter"})
+      check(found.count(k) > 0, std::string("the station has its ") + k + " (" + std::to_string(found.count(k) ? found[k].size() : 0) + ")");
+    check(found.count("teleporter_pad") && found["teleporter_pad"][0] == ivec3(STATION_PAD_X, D, STATION_PAD_Z), "the arrival pad by the build pad, where its layout says");
+    {   // the build pad: plates and hazard edges in the floor where its centre is
+      const ivec3 c = stationPadCentre(STATION_BUILD_PAD);
+      check(isA(c.x, D - 1, c.z, "sk_carbon_deck") && isA(c.x - ST_PAD_W / 2, D - 1, c.z, "sk_hazard_deck"), "the build pad set in the hangar's floor with its hazard edge");
+    }
+    // on foot from the arrival: every service within reach (two cells to stand in over something solid, a step up or down)
+    auto passable = [&](int x, int y, int z) { const u16 b = stationPlanBlock(x, y, z); return !b || !R.tSolid[b] || R.block(b).has("door"); };
+    auto standable = [&](int x, int y, int z) { return passable(x, y, z) && passable(x, y + 1, z) && !passable(x, y - 1, z); };
+    const vec3 st = stationStand();
+    const ivec3 s0((int)std::floor(st.x), D, (int)std::floor(st.z));
+    check(standable(s0.x, s0.y, s0.z), "room to stand where you arrive");
+    std::set<std::tuple<int, int, int>> reach; std::vector<ivec3> fr{s0}; reach.insert({s0.x, s0.y, s0.z});
+    for (size_t i = 0; i < fr.size(); i++) {
+      const ivec3 c = fr[i];
+      for (ivec3 d : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) for (int dy : {0, 1, -1}) {
+        const ivec3 n = c + d + ivec3(0, dy, 0);
+        if (n.x < lo.x || n.z < lo.z || n.x > hi.x || n.z > hi.z || reach.count({n.x, n.y, n.z}) || !standable(n.x, n.y, n.z)) continue;
+        if (dy == 1 && !passable(c.x, c.y + 2, c.z)) continue;   // (head room for the step up)
+        reach.insert({n.x, n.y, n.z}); fr.push_back(n); break;
+      }
+    }
+    auto within = [&](ivec3 p) {
+      for (auto& [x, y, z] : reach) if (glm::distance(vec3(x + 0.5f, y + 1.62f, z + 0.5f), vec3(p) + vec3(0.5f)) < 4.2f) return true;
+      return false;
+    };
+    for (const char* k : {"fuel_depot", "shipyard", "trade_terminal", "job_board", "med_bay", "fabricator", "suit_bench", "crafting_table", "sk_workshop_terminal", "sk_blueprint_terminal"}) {
+      int ok = 0, n = 0;
+      if (found.count(k)) for (const ivec3& p : found[k]) { n++; if (within(p)) ok++; }
+      check(n > 0 && ok == n, std::string("every ") + k + " is in reach on foot from where you arrive (" + std::to_string(ok) + " of " + std::to_string(n) + ")");
+    }
+    check(reach.count({-ST_HANGAR_HX + 2, D + ST_DECK_UP, -20}) && reach.count({ST_HANGAR_HX - 3, D + ST_DECK_UP, -20}), "both decks reached by the stairs");
+  }
+
   printf("\n%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;
 }
