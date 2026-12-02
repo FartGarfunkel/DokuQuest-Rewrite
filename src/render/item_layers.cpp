@@ -1,4 +1,5 @@
 // render/item_layers.cpp — the first-person hand with the held item, and dropped items (voxel models).
+#include "render/ship_view.h"
 #include "sim/attack_moves.h"
 #include "sim/maps.h"
 #include "sim/treasure_maps.h"
@@ -40,6 +41,7 @@
 #include <cstdio>
 
 namespace dq {
+void registerSpacePlacesLayer();   // render/space_places_layer.cpp
 // a book's cover colour (0: not a book drawn as one): the plain book, the old books, written, being written, enchanted
 u32 bookCoverOf(const std::string& id) {
   if (id == "book") return 0x7A4A24;
@@ -100,8 +102,10 @@ void registerItemLayers() {
   registerPropLayer();           // render/prop_layer.cpp: the low-poly props where their blocks stand
   registerSkinLayer();           // render/skin_layer.cpp: the low-poly skin of rooms walled with frame blocks
   registerHullLayer();           // render/hull_layer.cpp: the ship's sculpted hull round its rooms (assets/ship_hull.h)
+  registerShipOutsideLayer();    // render/ship_outside_layer.cpp: the world outside the flying ship, the ship's rooms from outside
   registerPackFlames();          // render/pack_flames.cpp: the flames out of a worn jetpack's or thruster pack's nozzles
   registerStationLayer();        // render/station_layer.cpp: a station's outside, round its rooms or in the sky (assets/station_hull.h)
+  registerSpacePlacesLayer();    // render/space_places_layer.cpp: asteroid fields, derelicts, ships and pirates in a system's space
   registerShipScreensLayer();    // render/ship_screens_layer.cpp: the ship kit's live status screens and power boards
   registerWorldScreensLayer();   // render/world_screens_layer.cpp: the screens used where they stand (ui/world_screens.h)
   registerHoloLayer();           // render/holo_layer.cpp: the ship kit's holo panels and the star table's orrery

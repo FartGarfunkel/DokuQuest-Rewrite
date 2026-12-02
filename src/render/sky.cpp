@@ -1,6 +1,8 @@
 // render/sky.cpp — see sky.h. Ports the computeEnv chain of the original (game.js base, then
 // weather.js, skies.js, seamless.js, theend.js and riftarc.js) and the sky pass (renderer.js + gl.js skyFS).
 #include "gen/space_bodies.h"
+#include "gen/asteroids.h"
+#include "gen/derelict_realm.h"
 #include "common/holiday.h"
 #include "sim/endstory.h"
 #include "render/sky.h"
@@ -17,6 +19,7 @@
 #include "gen/nether_painted.h"
 #include "sim/station_kind.h"
 #include "sim/station_dock.h"
+#include "sim/ship_fly.h"
 #include <glm/gtc/quaternion.hpp>
 
 namespace dq {
@@ -175,7 +178,17 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     e.day = 0.3f; e.zenith = rgb(0x14041e); e.horizon = rgb(0x4a0e5a); e.fog = rgb(0x2c0838); e.fogStart = 0.35f; e.voidBelow = true;
     e.minLight = std::max(e.minLight, 0.06f); return e;
   }
-  if (realm == REALM_SHIP || isStationRealm(realm)) {   // your ship in orbit (sim/ship.cpp), the waystation: black space, every star, the sun as it is, the world below
+  if (realm == REALM_SHIP) {   // your ship in a world's air or landed on it (sim/ship_fly.h): that world's sky and light, turned to the ship's frame
+    const ShipPose sp = shipPoseDrawn(lv, nowSeconds());
+    ShipXform X;
+    if (shipOuterXform(lv, X, &sp) && X.realm != REALM_SHIP) {
+      SkyEnv o = baseEnv(lv, dim, X.realm, st);
+      const glm::mat3 Rt = glm::transpose(glm::mat3(X.R));
+      o.sunDir = Rt * o.sunDir; o.moonDir = Rt * o.moonDir;   // (the hull lit from where the sun really is; render/ship_outside_layer.cpp draws the sky itself)
+      return o;
+    }
+  }
+  if (realm == REALM_SHIP || isStationRealm(realm) || isDerelictRealm(realm)) {   // your ship in orbit (sim/ship.cpp), the waystation, a derelict: black space, every star, the sun as it is, the world below
     e.day = 1; e.zenith = rgb(0x000003); e.horizon = rgb(0x02030b); e.fog = rgb(0x000000); e.fogStart = 0.92f;
     e.stars = 1; e.showSun = true; e.voidBelow = false; e.minLight = std::max(e.minLight, 0.22f);
     e.realSky = true; e.moonSize = 0;   // (every body, home's moon too, is a globe of the system model here)
@@ -185,6 +198,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     const json& sr = lv.info.data.is_object() && lv.info.data.contains("ship") ? lv.info.data["ship"] : json();
     std::string place = sr.is_object() ? sr.value("orbit", std::string("home")) : std::string("home");
     if (realm == REALM_STATION) place = "home";
+    else if (isDerelictRealm(realm)) place = derelictKey(derelictSystemOfRealm(realm));   // (aboard a derelict: from where it drifts, sim/space_places.h)
     else if (realm != REALM_SHIP) { const std::string k = stationKeyOfRealm(realm); place = k.empty() ? std::string("home") : k; }
     if (realm != REALM_SHIP) if (const StationKind* sk = stationKind(stationKeyOfRealm(realm), (i32)lv.info.seed)) {   // (a station: from where it hangs, sim/station_kind.h)
       const vec3 up = vec3(0, 1, 0) + sk->skyDir * (float)STATION_ALT;   // (its world's centre is down this way, so far in its radii)
@@ -200,8 +214,13 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       if (realm == REALM_SHIP && shipStationPose(lv.info, dst, pose))
         if (const StationKind* sk = stationKind(dst, (i32)lv.info.seed)) { turned = stationSkyTurn(lv.info, *sk, pose, turn); if (turned) place = dst; }
     }
+    if (!turned && realm == REALM_SHIP) {   // flown by its own helm in space (sim/ship_fly.h): from where it is, turned with it
+      const ShipPose sp = shipPoseDrawn(lv, nowSeconds());
+      std::string fp;
+      if (shipFlightSkyTurn(lv, fp, turn, &sp)) { turned = true; place = fp; }
+    }
     const SystemSkyView V = systemSkyView(lv.info, place, true, e.globeDir, e.globeDist, turned ? &turn : nullptr);
-    if (turned) { e.globeDir = V.belowDir; e.globeDist = V.belowDist; }
+    if (turned || isSpacePlaceKey(place)) { e.globeDir = V.belowDir; e.globeDist = V.belowDist; }   // (out at an asteroid field or a derelict: its world where it really is)
     e.sunDir = V.sunDir;
     fillBodies(e, V, false);
     e.spaceGrad = true; e.gradK = 0.75f; e.sunDisc = V.sunAngRadius; e.backK = 1;
@@ -649,7 +668,7 @@ void SkyRenderer::computeFrame(const Level& clv, FrameCtx& f, int rd, bool prima
   // seconds, the air thickening in front of the bodies in it
   if (primary) {
     static int lastRealm = -99; static float down = 0;
-    const bool wasUp = lastRealm == REALM_SHIP || isStationRealm(lastRealm), isUp = realm == REALM_SHIP || isStationRealm(realm);
+    const bool wasUp = lastRealm == REALM_SHIP || isStationRealm(lastRealm) || isDerelictRealm(lastRealm), isUp = realm == REALM_SHIP || isStationRealm(realm) || isDerelictRealm(realm);
     if (lastRealm != -99 && wasUp && !isUp) down = 1;
     lastRealm = realm;
     if (down > 0) {

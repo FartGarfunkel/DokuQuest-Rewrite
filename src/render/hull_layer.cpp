@@ -28,6 +28,7 @@
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/ship.h"
+#include "sim/ship_fly.h"
 #include "world/world.h"
 
 namespace dq {
@@ -51,7 +52,12 @@ public:
   }
   void drawOpaque(GameSession& s, const FrameCtx& f) override {
     visible = false;
-    if (!s.player || s.player->realm != REALM_SHIP || f.portalDepth > 0) { model = nullptr; return; }
+    if (!s.player || f.portalDepth > 0) { model = nullptr; return; }
+    // aboard: round its rooms where they are; in a world the ship flies in or stands on: at its pose there (sim/ship_fly.h)
+    const ShipPose pose = shipPoseDrawn(*s.level, nowSeconds());
+    ShipXform X;
+    const bool aboard = s.player->realm == REALM_SHIP, outside = !aboard && shipOuterXform(*s.level, X, &pose) && X.realm == s.player->realm;
+    if (!aboard && !outside) { model = nullptr; return; }
     if (frameNo++ % 60 == 0 || design.empty()) {   // (the rule shipAssembly shows another assembly's outside: a showcase of parts on the test pad)
       design = shipDesignOf(*s.level);
       const json& rules = s.level->info.rules;
@@ -64,16 +70,24 @@ public:
     const TileSet& ts = app->tiles;
     const std::string stamp = ts.packName + "#" + std::to_string(ts.count);
     if (M != model || stamp != tilesStamp) { model = M; tilesStamp = stamp; build(ts); lightAt = 0; }
-    World& w = s.world();
+    World& w = s.level->world(REALM_SHIP);   // (its own cells' light, wherever it's seen from)
     const int base = dimBase(DIM_OVERWORLD);
-    if (frameNo >= lightAt) { lightAt = frameNo + 30; relight(w, base); landed = groundUnder(w, base); }
-    burn = shipInTransit(*s.level) ? 1.f : shipDriveMended(*s.level) ? 0.45f : 0.f;
+    if (frameNo >= lightAt) { lightAt = frameNo + 30; relight(w, base); landed = pose.mode == FlyMode::Orbit ? groundUnder(w, base) : pose.gear > 0.5f; }
+    // the plumes: full under way and in the pulse drive, with the thrust in flight, an idle burn once the drive's mended
+    const float flyBurn = pose.mode == FlyMode::Air || pose.mode == FlyMode::Space
+        ? (pose.phase == FlyPhase::Pulse || pose.phase == FlyPhase::Takeoff ? 1.f : std::clamp(0.5f + std::fabs(pose.speed) / 60.f, 0.5f, 1.f)) : 0.f;
+    burn = shipInTransit(*s.level) ? 1.f : flyBurn > 0 ? flyBurn : pose.mode == FlyMode::Landed ? 0.12f : shipDriveMended(*s.level) ? 0.45f : 0.f;
     rel = f.cam.rel(glm::dvec3(0, base, 0));
-    const vec3 mid = (M->lo + M->hi) * 0.5f;
-    if (!f.cam.frustum.sphere(rel + mid, glm::length(M->hi - M->lo) * 0.5f + 8.f)) return;
+    place = glm::translate(mat4(1), rel);
+    vec3 mid = (M->lo + M->hi) * 0.5f;
+    if (outside) {   // ship realm -> the world: (band-local + base - anchor), turned, at the pose
+      place = glm::translate(mat4(1), vec3(X.p - f.cam.origin)) * mat4(glm::mat3(X.R)) * glm::translate(mat4(1), vec3(glm::dvec3(0, base, 0) - X.anchor));
+      mid = vec3(X.toOuter(glm::dvec3(mid) + glm::dvec3(0, base, 0)) - f.cam.origin);
+    } else mid += rel;
+    if (!f.cam.frustum.sphere(mid, glm::length(M->hi - M->lo) * 0.5f + 8.f)) return;
     visible = true;
-    farView = glm::length(rel + mid) > M->farFrom;
-    drawModel(f, glm::translate(mat4(1), rel));
+    farView = glm::length(mid) > M->farFrom;
+    drawModel(f, place);
   }
   // the title's view (render/hull_layer.h ShipHullPicture): the same model drawn with no world open, at m
   void drawStandalone(const hull::Model& M, const FrameCtx& f, const mat4& m, float burnK, double dt) {
@@ -107,7 +121,7 @@ public:
   }
   void drawTranslucent(GameSession& s, const FrameCtx& f) override {
     if (!visible || !model || farView) return;
-    drawModelClear(f, glm::translate(mat4(1), rel));
+    drawModelClear(f, place);
   }
   // what's drawn over what's behind it at m: the modules' glass, then the plumes
   void drawModelClear(const FrameCtx& f, const mat4& m) {
@@ -148,6 +162,7 @@ private:
   float deploy = 0, burn = 0, plume = 0;   // the landing: 0 in flight (all stowed), 1 landed; the plumes' burn
   double clock = 0;
   vec3 rel{0};
+  mat4 place{1};   // (this frame's: the model to the camera's space, aboard or at the ship's pose)
 
   void setup(const FrameCtx& f) {
     shader.use();

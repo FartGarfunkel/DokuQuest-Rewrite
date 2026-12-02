@@ -8,6 +8,7 @@
 //                      the drop out at the arrival: a flash of 0.98 s, the tunnel gone, and 3 s of slowdown: the streaks
 //                      racing then slowing to nothing in the new system's light, the view easing back over 4 s
 // With screen shake turned off in the options (reduce motion) there is no shake and no widening, and the flashes are softer.
+#include "gen/derelict_realm.h"
 #include "render/travel_fx.h"
 #include "render/sky.h"
 #include "render/space_backdrop.h"
@@ -101,9 +102,9 @@ public:
     // second (the sky's own fade from space to the land's air runs on under it: render/sky.cpp)
     {
       const int realm = s.player->realm;
-      const bool up = realm == REALM_SHIP || isStationRealm(realm);
+      const bool up = realm == REALM_SHIP || isStationRealm(realm) || isDerelictRealm(realm);
       if (lastRealm != -999 && realm != lastRealm) {
-        const bool wasUp = lastRealm == REALM_SHIP || isStationRealm(lastRealm);
+        const bool wasUp = lastRealm == REALM_SHIP || isStationRealm(lastRealm) || isDerelictRealm(lastRealm);
         if (wasUp != up) { entryT = 0; entryCol = up ? vec3(0.75f, 0.88f, 1.f) : glm::mix(vec3(0.85f, 0.93f, 1.f), skyOf(s.frame).horizon, 0.45f); }
       }
       lastRealm = realm;

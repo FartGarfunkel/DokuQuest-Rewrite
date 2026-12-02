@@ -1,5 +1,6 @@
 // sim/ship_lift.cpp — see ship_lift.h.
 #include "sim/ship_lift.h"
+#include "sim/ship_fly.h"
 #include "sim/content.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -63,6 +64,11 @@ ShipLift shipLiftOf(Level& lv) {
 
 bool shipLiftGround(Level& lv, const ShipLift& L, float& groundTop) {
   if (!L.has) return false;
+  {   // landed in a world by free flight (sim/ship_fly.h): its ground is the legs' foot; flying: none in reach
+    const ShipPose& s = shipPoseOf(lv);
+    if (s.mode == FlyMode::Landed) { groundTop = (float)shipFootprint(lv).anchor.y; return true; }
+    if (s.mode != FlyMode::Orbit) return false;
+  }
   World& w = lv.world(REALM_SHIP);
   const int x = (int)std::floor(L.centre.x), z = (int)std::floor(L.centre.z);
   for (int y = L.hatch.y - 2; y >= L.hatch.y - 5; y--) {   // (the belly's well: the ground within a few blocks under the deck)

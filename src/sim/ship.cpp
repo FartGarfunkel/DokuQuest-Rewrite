@@ -16,6 +16,7 @@
 #include "gen/space_bodies.h"
 #include "gen/galaxy.h"
 #include "sim/ship.h"
+#include "sim/ship_fly.h"
 #include "sim/trail.h"
 #include "sim/suit.h"
 #include "sim/station.h"
@@ -33,6 +34,8 @@
 #include <cctype>
 
 #include "sim/tool_bench.h"
+#include "sim/space_places.h"
+#include "sim/derelict.h"
 #include "core/tech_modules.h"
 #include "common/seeds.h"
 
@@ -47,6 +50,9 @@ bool shipWorld(const Level& lv) { return lv.info.rules.is_object() && lv.info.ru
 // the world's ship: its design's layout (gen/ship_designs.cpp); where you stand coming aboard (on the pad)
 const ShipLayout& layout(Level& lv) { lv.world(REALM_SHIP); return shipLayoutOf(lv); }   // (moved with the rows the builder moved)
 vec3 padStand(Level& lv) { return layout(lv).stand() + vec3(0, (float)dimBase(DIM_OVERWORLD), 0); }
+}  // namespace
+vec3 shipRealmMiddle(Level& lv) { const ShipLayout& Ly = layout(lv); return vec3(Ly.lo + Ly.hi) * 0.5f + vec3(0.5f, (float)dimBase(DIM_OVERWORLD), 0.5f); }
+namespace {
 
 void loadShip(Level& lv) {
   World& w = lv.world(REALM_SHIP);
@@ -118,7 +124,8 @@ float cruiseScale(Level& lv) { ShipAssembly A; return (shipAssemblyOf(lv, A) ? s
 int fuelCap(Level& lv) { return shipLevel(lv) >= repairNo("tank") ? tankCells(lv) : SHIP_FUEL_RESERVE; }
 
 // where the ship is: in orbit over the home world ("home") or one of the others; under way between them
-std::string orbitKey(Level& lv) { return shipRec(lv).value("orbit", std::string("home")); }
+i32 g_placeSeed = 0;   // (the world's seed for the places in space that take no level: its asteroid fields' and derelicts' names)
+std::string orbitKey(Level& lv) { g_placeSeed = (i32)lv.info.seed; return shipRec(lv).value("orbit", std::string("home")); }
 // an open star's realms (gen/galaxy.h), handed out the first time the ship sets off for it (the host's; a friend's game is
 // told with the ship's record)
 json& galaxyRec(Level& lv) { json& g = lv.info.data["galaxy"]; if (!g.is_object()) g = json::object(); return g; }
@@ -131,12 +138,19 @@ void ensureRealms(Level& lv, const std::string& placeKey) {
 int orbitRealm(Level& lv) {
   const std::string k = orbitKey(lv);
   if (k == "waystation") return REALM_STATION;
+  if (const SpacePlace* sp = spacePlace(k, (i32)lv.info.seed)) {   // (an asteroid field: nothing under the ship; a derelict: its rooms)
+    if (sp->kind != 'd') return REALM_SHIP;
+    ensureRealms(lv, k);
+    const int r = derelictRealmOf(sp->system);
+    return r >= 0 ? r : REALM_SHIP;
+  }
   ensureRealms(lv, k);   // (a save whose ship is over an open star's world: its realms are there)
   if (const StarSystem* st = systemOfStation(k)) { const int r = starStationRealm(*st); return r >= 0 ? r : REALM_SHIP; }
   const BodyCard* b = bodyCard(k); return b ? (b->realm >= 0 ? b->realm : REALM_SHIP) : REALM_MAIN;
 }
 std::string placeName(const std::string& key) {
   if (key == "waystation") return "the waystation";
+  if (isSpacePlaceKey(key)) { if (const SpacePlace* sp = spacePlace(key, g_placeSeed)) return sp->name; }
   if (const StarSystem* st = systemOfStation(key)) return st->stationName();
   const BodyCard* b = bodyCard(key); return b ? b->name : std::string("the home world");
 }
@@ -144,6 +158,7 @@ bool underWay(Level& lv) { return shipRec(lv).contains("travel"); }
 // a world's landing site: its ground at (0, 0) (the home world: its own start)
 vec3 landingSite(Level& lv, int realm) {
   if (isStationRealm(realm)) return stationStand() + vec3(0, (float)dimBase(DIM_OVERWORLD), 0);   // (a station's docking room)
+  if (isDerelictRealm(realm)) return derelictArrival(lv, realm);   // (a derelict's hangar, by its beam pad: sim/derelict.h)
   World& w = lv.world(realm);
   const DimGenerator* g = w.gen ? w.gen->forDim(DIM_OVERWORLD) : nullptr;
   int x = 0, z = 0;
@@ -503,7 +518,7 @@ struct BeamTarget { std::string name; bool spawn = false; vec3 at{0}; };
 std::vector<BeamTarget> beamTargets(Level& lv, Player& p) {
   std::vector<BeamTarget> T;
   const int realm = orbitRealm(lv);
-  T.push_back({"the landing site on " + placeName(orbitKey(lv)), realm == REALM_MAIN, realm == REALM_MAIN ? vec3(0) : landingSite(lv, realm)});
+  T.push_back({(isDerelictRealm(realm) ? "the hangar of " : "the landing site on ") + placeName(orbitKey(lv)), realm == REALM_MAIN, realm == REALM_MAIN ? vec3(0) : landingSite(lv, realm)});
   if (shipLevel(lv) < 2) return T;
   const json d = !p.data.contains("ship") ? json() : realm == REALM_MAIN ? p.data["ship"].value("down", json())
                : p.data["ship"].contains("downs") ? p.data["ship"]["downs"].value(std::to_string(realm), json()) : json();
@@ -631,7 +646,10 @@ struct ShipSystem : LevelSystem {
       galaxyMarkVisited(galaxyRec(lv), galaxySystemKeyOf(to), lv.info.day);   // (the galaxy map marks it)
       shipSound(lv, jumped ? "ship_jump_out" : "ship_arrive", drivePos(lv), 80);
       writeStatus(lv);
-      if (const StarSystem* S = systemOfWorld(to); S && jumped)
+      if (const SpacePlace* sp = spacePlace(to, (i32)lv.info.seed))
+        tellAboard(sp->kind == 'f' ? "Holding among " + sp->name + ". Out through the airlock to mine them: a multitool's beam held on a rock breaks it."
+                                   : "Alongside " + sp->name + ". It's dark and cold aboard, with no air: the teleporter can put you in its hangar.", "rare");
+      else if (const StarSystem* S = systemOfWorld(to); S && jumped)
         tellAboard("Out of the jump at " + S->name + ", " + S->star + ". In orbit over " + placeName(to) + ". The teleporter can set you down there now.", "rare");
       else tellAboard("In orbit over " + placeName(to) + ". The teleporter can set you down there now.", "rare");
     }
@@ -729,14 +747,15 @@ struct ShipSystem : LevelSystem {
         const ShipLayout& Ly = layout(lv);
         const vec3 mid = vec3(Ly.lo + Ly.hi) * 0.5f + vec3(0.5f, (float)dimBase(DIM_OVERWORLD), 0.5f);
         const float d = glm::distance(p.pos, mid);
-        if (d > 64 || p.pos.y < dimBase(DIM_OVERWORLD) + SHIP_DECK_Y - 70) {
+        float pull = 40, catchAt = 64; shipTetherRange(lv, pull, catchAt);   // (wider parked among rocks: sim/space_places.h)
+        if (d > catchAt || p.pos.y < dimBase(DIM_OVERWORLD) + SHIP_DECK_Y - catchAt - 6) {
           lv.fx->message(p.id, "The ship's teleporter catches you and brings you back aboard");
           arrive(lv, p, REALM_SHIP, padStand(lv), p.yaw);
           p.data["ship"].erase("tractor");
-        } else if (d > 40) {
+        } else if (d > pull) {
           p.vel += glm::normalize(mid - p.pos) * 3.f * (float)dt;
           if (!p.data["ship"].value("tractor", false)) { p.data["ship"]["tractor"] = true; lv.fx->message(p.id, "Too far out: the ship's tractor beam draws you back"); shipSound(lv, "ship_tractor", p.pos, 16); }
-        } else if (d < 30) p.data["ship"].erase("tractor");
+        } else if (d < pull - 10) p.data["ship"].erase("tractor");
       }
     }
   }
@@ -851,8 +870,8 @@ bool shipUse(UseCtx& u) {
   // the next place it can set you down
   if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("teleporter")) {
     if (lv.isRemote()) return true;
-    if (isStationRealm(p.realm)) {   // a station's docking pad: back aboard the ship, if it's still here
-      if (orbitRealm(lv) != p.realm || underWay(lv)) { lv.fx->message(p.id, "Your ship isn't docked here"); return true; }
+    if (isStationRealm(p.realm) || isDerelictRealm(p.realm)) {   // a station's docking pad, a derelict's: back aboard the ship, if it's still here
+      if (orbitRealm(lv) != p.realm || underWay(lv)) { lv.fx->message(p.id, isDerelictRealm(p.realm) ? "Your ship isn't alongside" : "Your ship isn't docked here"); return true; }
       if (glm::distance(p.pos, vec3(u.hit) + vec3(0.5f, 0.5f, 0.5f)) > 2.5f) { lv.fx->message(p.id, "Stand on the pad to beam back to your ship"); return true; }
       startCharge(lv, p, "up");
       return true;
@@ -869,6 +888,8 @@ bool shipUse(UseCtx& u) {
     }
     if (glm::distance(p.pos, vec3(u.hit) + vec3(0.5f, 0.5f, 0.5f)) > 2.5f) { lv.fx->message(p.id, "Stand on the pad to beam down"); return true; }
     if (underWay(lv)) { lv.fx->message(p.id, "The teleporter is off while the ship is under way"); return true; }
+    if (!shipBeamInRange(lv)) { lv.fx->message(p.id, "The teleporter can't reach the world from out here: bring the ship nearer"); return true; }   // (free flight, far out: sim/ship_fly.h)
+    if (shipField(lv)) { lv.fx->message(p.id, "Nothing under the ship to beam down to: the way out to the rocks is the airlock"); return true; }
     if (!p.carrying.is_null() && shipLevel(lv) < 4) { lv.fx->message(p.id, "The teleporter can't take what you're carrying: the cargo beam is out (repair 4)"); return true; }
     { const auto T = beamTargets(lv, p); lv.fx->message(p.id, "Beaming down to " + T[beamChoice(lv, p)].name); }
     startCharge(lv, p, "down");
@@ -883,8 +904,9 @@ bool shipUse(UseCtx& u) {
     if (!shipWorld(lv) && !p.data.contains("ship")) { lv.fx->message(p.id, "It's silent: no ship answers"); return true; }
     if (p.realm == REALM_SHIP) { lv.fx->message(p.id, "You're aboard already"); return true; }
     if (underWay(lv)) { lv.fx->message(p.id, "No answer: the ship is under way"); return true; }
+    if (!shipBeamInRange(lv)) { lv.fx->message(p.id, "No answer: the ship is too far out"); return true; }
     if (p.realm != orbitRealm(lv)) { lv.fx->message(p.id, bodyOfRealm(p.realm) || p.realm == REALM_MAIN ? "No signal: your ship is over " + placeName(orbitKey(lv)) : "No signal reaches the ship from here"); return true; }
-    if (!p.creative() && !isStationRealm(p.realm)) {   // (aboard a station the beam reaches anywhere)
+    if (!p.creative() && !isStationRealm(p.realm) && !isDerelictRealm(p.realm)) {   // (aboard a station or a derelict alongside, the beam reaches anywhere)
       // the beam reaches only open sky, not the depths; it won't lock with something hostile close by
       const int land = landOf(dimOfY(ifloor(p.pos.y)));
       if (land == DIM_NETHER || land == DIM_END) { lv.fx->message(p.id, "Too deep: the beam can't reach you here"); return true; }
@@ -925,7 +947,9 @@ float shipTransitLeft(Level& lv) {
 std::vector<NavDest> navDestinations(Level& lv) {
   std::vector<NavDest> out;
   const std::string here = orbitKey(lv);
-  const BodyCard* from = bodyCard(here);
+  const SpacePlace* herePlace = spacePlace(here, (i32)lv.info.seed);   // (at an asteroid field or a derelict: off one of the worlds)
+  const std::string hereBody = herePlace ? herePlace->body : here;
+  const BodyCard* from = bodyCard(hereBody);
   const StarSystem* hereSys = systemOfWorld(here);   // (null: the home system)
   const int fuel = shipFuel(lv);
   const float scale = cruiseScale(lv);   // (the cruise: the ship's drives and thrusters against the scout's)
@@ -966,6 +990,10 @@ std::vector<NavDest> navDestinations(Level& lv) {
     if (from && from->hops.is_object() && from->hops.contains(key) && from->hops[key].is_object()) {   // (a neighbour: the giant and its moon)
       d.cost = from->hops[key].value("cost", d.cost); d.seconds = from->hops[key].value("seconds", d.seconds / scale) * scale;
     }
+    if (herePlace) {   // (out at a field or a derelict: back to its world's orbit is a short hop; anywhere else, that and the way on)
+      if (key == hereBody) { d.cost = 1; d.costBack = 1; d.seconds = 8.f * scale; }
+      else { d.cost += 1; d.seconds += 8.f * scale; }
+    }
     if (hereSys) judge(d, 7, "The drive, the tank and the navigation core must all be mended");
     else {
       const int need = b ? b->reach : repairNo("cargo");
@@ -985,6 +1013,25 @@ std::vector<NavDest> navDestinations(Level& lv) {
       judge(d, 7, "The drive, the tank and the navigation core must all be mended");
       out.push_back(d);
     }
+  }
+  // the system's places in space (sim/space_places.h): its asteroid fields and its derelict, each off one of its worlds: a
+  // short hop from that world's orbit (or from another place off it), else as far as that world and the hop
+  for (const SpacePlace& sp : systemSpacePlaces(hereSys ? hereSys->key : std::string("home"), (i32)lv.info.seed)) {
+    const NavDest* w = nullptr;
+    for (const NavDest& o : out) if (o.key == sp.body) w = &o;
+    NavDest d; d.key = sp.key; d.name = sp.name; d.kind = sp.about; d.here = sp.key == here;
+    d.notes = sp.kind == 'f' ? "Rocks of every size drift here. Out on a spacewalk, hold a multitool's beam on one till it breaks: gold, silver, crude and now and then a find."
+                             : "Its hangar still stands open. Inside, no air and a killing cold; something may still be moving in there. Its crew's stores and the captain's room are deep inside.";
+    d.tempDay = d.tempNight = sp.kind == 'd' ? -60.f : -100.f; d.air = "none"; d.gravity = sp.kind == 'd' ? 1.f : 0.f;
+    if (hereSys) d.star = hereSys->name + ", " + hereSys->star;
+    const bool near = hereBody == sp.body;
+    d.cost = near ? 1 : (w ? w->cost : 1) + 1; d.costBack = 1 + (w ? w->costBack : 0);
+    d.seconds = (near ? 8.f : (w ? w->seconds : 0.f) + 8.f) * (near ? scale : 1.f);
+    const BodyCard* bc = bodyCard(sp.body);
+    int need = hereSys ? 7 : bc ? bc->reach : repairNo("cargo");
+    if (sp.kind == 'd') need = std::max(need, repairNo("drive"));
+    judge(d, need, sp.kind == 'd' ? "The drive must be mended to go alongside it" : need <= repairNo("cargo") ? "The hull and the cargo beam must be mended first" : "The ship must be mended further to reach it");
+    out.push_back(d);
   }
   // jumps: to the stars in the hyperdrive's reach (gen/galaxy.h), nearest first, arriving over a star's first world (home a
   // star like the others: over the home world); the list keeps the nearest few (and home when it's in reach): every star in

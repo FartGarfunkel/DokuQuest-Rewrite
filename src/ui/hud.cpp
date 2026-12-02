@@ -2,6 +2,7 @@
 // armour, air bubbles, XP bar and level, held-item name, toasts and pick-ups, boss bar, dimension name,
 // F3 debug / FPS / coordinates, screen effects, damage numbers, name tags; the chat log and chat line
 // (game/commands.js chatEls/openChat/submitChat), the death screen. Also the in-game keys that open menus.
+#include "sim/ship_fly.h"
 #include "sim/trail.h"
 #include "sim/suit.h"
 #include "sim/jetpack.h"
@@ -696,6 +697,36 @@ public:
         const ImVec2 ss = textSize(F_SMALL, st.c_str());
         const ImU32 c = drift ? IM_COL32(255, 196, 92, 255) : IM_COL32(140, 226, 255, 255);
         textOutline(dl, F_SMALL, ImVec2(x0 + rowW - ss.x, y - ss.y), c, st.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
+        y -= ss.y + 4 * z;
+      }
+    }
+    // at the helm (sim/ship_fly.h): what the ship is doing, how fast, how high, the pulse drive charging, and the next move
+    if (atHelm(*s.level, p)) {
+      const ShipFlightInfo I = shipFlightInfo(*s.level);
+      const int sp0 = (int)std::lround(I.speed), up = (int)std::lround(std::max(0.f, I.altitude));
+      std::string t; ImU32 c = IM_COL32(140, 226, 255, 255);
+      switch (I.phase) {
+        case FlyPhase::Idle: t = shipFlyable(*s.level) ? "IN ORBIT \xC2\xB7 PUSH TO FLY" : "IN ORBIT"; break;
+        case FlyPhase::Landed: t = "LANDED \xC2\xB7 HOLD JUMP TO LIFT OFF"; break;
+        case FlyPhase::Takeoff: t = "LIFTING OFF"; c = IM_COL32(255, 210, 120, 255); break;
+        case FlyPhase::Landing: t = "LANDING"; c = IM_COL32(255, 210, 120, 255); break;
+        case FlyPhase::Entry: case FlyPhase::Air:
+          t = strFormat("AIR \xC2\xB7 %d b/s \xC2\xB7 %d UP", sp0, up) + (I.altitude >= 0 && I.altitude < 40 ? " \xC2\xB7 HOLD SNEAK TO LAND" : ""); break;
+        case FlyPhase::Exit: case FlyPhase::Space: t = strFormat("SPACE \xC2\xB7 %d b/s \xC2\xB7 HOLD JUMP: PULSE", sp0); break;
+        case FlyPhase::PulseCharge: t = "PULSE CHARGING"; c = IM_COL32(255, 210, 120, 255); break;
+        case FlyPhase::Pulse: case FlyPhase::PulseExit: t = strFormat("PULSE \xC2\xB7 %d b/s", sp0); c = IM_COL32(200, 170, 255, 255); break;
+      }
+      if (I.phase == FlyPhase::PulseCharge) {
+        const float bw = rowW * 0.5f, bh = sp * 0.5f;
+        const ImVec2 a0(x0 + rowW - bw, y - bh), a1(x0 + rowW, y);
+        dl->AddRectFilled(a0 - ImVec2(1, 1) * z, a1 + ImVec2(1, 1) * z, IM_COL32(0, 0, 0, 150), 2 * z);
+        dl->AddRectFilled(a0, ImVec2(a0.x + bw * I.pulseCharge, a1.y), IM_COL32(200, 170, 255, 230), 2 * z);
+        const ImVec2 ts = textSize(F_SMALL, t.c_str());
+        textOutline(dl, F_SMALL, ImVec2(a0.x - ts.x - 4 * z, a0.y + (bh - ts.y) * 0.5f), c, t.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
+        y -= bh + 5 * z;
+      } else {
+        const ImVec2 ss = textSize(F_SMALL, t.c_str());
+        textOutline(dl, F_SMALL, ImVec2(x0 + rowW - ss.x, y - ss.y), c, t.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
         y -= ss.y + 4 * z;
       }
     }
