@@ -41,6 +41,6 @@
   {"secs": 2, "do": "expect", "orbitPrefix": "s"},
   {"do": "cmd", "text": "/ship land nextstar"},
   {"secs": 6, "do": "expect", "realmNot": 4},
-  {"secs": 2, "do": "shot", "path": "tour_next_star.png"},
+  {"secs": 12, "do": "shot", "path": "tour_next_star.png"},
   {"do": "quit"}
  ]}
