@@ -62,6 +62,7 @@
 #include "sim/spinning.h"
 #include "world/rug.h"
 #include "sim/mob_carry.h"
+#include "sim/ship_lift.h"
 
 namespace dq {
 bool isCampfire(BlockId id);   // sim/camping.h (its header clashes with sim/gameplay.h here)
@@ -235,7 +236,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   }
   ropeTick(lv, p, (float)dt);   // (jumped into a free rope: holding it; held to where it hangs: sim/rope_swing.h)
   const bool wasRope = (bool)p.ropeHold;
-  MoveInfo mv = p.move(w, in, dt, mo);
+  MoveInfo mv = shipLiftRide(lv, p, in, (float)dt) ? MoveInfo{} : p.move(w, in, dt, mo);   // (riding the ship's lift: sim/ship_lift.h)
   if (p.packFiring && (packFxT -= dt) <= 0) {   // the pack's burn: a jet's flame and smoke, a thruster's puffs of cold gas
     packFxT = 0.1f;
     const vec3 back(std::sin(p.yaw) * 0.32f, 0.75f, std::cos(p.yaw) * 0.32f);

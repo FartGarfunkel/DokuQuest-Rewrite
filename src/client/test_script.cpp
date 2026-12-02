@@ -163,7 +163,37 @@ ivec3 at(const json& st, const char* k = nullptr) {
   return st.value("rel", false) ? v + R.anchor : v;
 }
 
-void runStep(App& a, const json& st) {
+// a step's block found by its kind ("find": a block key, or "@prop" a block property: the nearest to you within 24 blocks,
+// in the world you're in): its x, y, z set from it, plus "off" [dx, dy, dz] (a tp beside it), so a playtest keeps working
+// when a fitting moves (the ship's bridge refitted, a module's mesh redrawn)
+static json resolveFind(App& a, const json& st0) {
+  if (!st0.contains("find") || !a.session || !a.session->player) return st0;
+  json st = st0;
+  const std::string what = st.value("find", std::string());
+  const bool prop = !what.empty() && what[0] == '@';
+  World& w = a.session->world();
+  const vec3 me = a.session->player->pos;
+  float best = 1e9f; ivec3 at(0); bool found = false;
+  for (int dy = -6; dy <= 6; dy++) for (int dz = -24; dz <= 24; dz++) for (int dx = -24; dx <= 24; dx++) {
+    const ivec3 q = ivec3(glm::floor(me)) + ivec3(dx, dy, dz);
+    const BlockId b = w.getBlock(q.x, q.y, q.z);
+    if (!b) continue;
+    const BlockDef& d = reg().block(b);
+    if (prop ? !d.has(what.substr(1).c_str()) : d.key != what) continue;
+    const float dd = glm::length(vec3(q) + vec3(0.5f) - me);
+    if (dd < best) { best = dd; at = q; found = true; }
+  }
+  if (!found) { DQ_WARN("test: nothing to find (%s) near you", what.c_str()); return st0; }
+  const json off = st.value("off", json::array({0, 0, 0}));
+  const bool frac = st.value("do", std::string()) == "tp";   // (a tp stands you beside it: its middle plus the offset)
+  st["x"] = frac ? at.x + 0.5f + off[0].get<float>() : (float)at.x; st["y"] = frac ? at.y + off[1].get<float>() : (float)at.y; st["z"] = frac ? at.z + 0.5f + off[2].get<float>() : (float)at.z;
+  if (!frac) { st["x"] = at.x; st["y"] = at.y; st["z"] = at.z; }
+  for (const char* k : {"propOpen", "blockEntity"}) if (st.value(k, json()) == "found") st[k] = json::array({at.x, at.y, at.z});   // (an expect on what was found)
+  return st;
+}
+
+void runStep(App& a, const json& st1) {
+  const json st = resolveFind(a, st1);
   std::string op = st.value("do", "wait");
   u64 f = a.frame;
   GameSession* s = a.session.get();
@@ -451,12 +481,13 @@ void runStep(App& a, const json& st) {
     s->world().setBlock(b.x, b.y, b.z, id, (u8)st.value("meta", 0));
     if (st.contains("carve")) s->world().setCarve(b.x, b.y, b.z, (u8)st.value("carve", 0));   // octants cut away (bit (x<<2)|(y<<1)|z)
     if (st.contains("place")) s->world().setPlaceRec(b.x, b.y, b.z, placeRecFromJson(st["place"]));   // where it sits: [dx, dy, dz, yaw, tiltX, tiltZ] (world/placement.h)
-  } else if (op == "fillBlocks" && s && st.contains("from") && st.contains("to")) {   // fillBlocks{from:[x,y,z], to:[x,y,z], key}: a box set
+  } else if (op == "fillBlocks" && s && st.contains("from") && st.contains("to")) {   // fillBlocks{from:[x,y,z], to:[x,y,z], key, meta}: a box set
     // straight in the world you're in (any height: the side realms' bands too, which /fill leaves alone)
     const BlockId id = reg().blockId(st.value("key", "air"));
+    const u8 fm = (u8)st.value("meta", 0);
     const ivec3 a(st["from"][0].get<int>(), st["from"][1].get<int>(), st["from"][2].get<int>()), b(st["to"][0].get<int>(), st["to"][1].get<int>(), st["to"][2].get<int>());
     const ivec3 lo = glm::min(a, b), hi = glm::max(a, b);
-    for (int y = lo.y; y <= hi.y; y++) for (int z = lo.z; z <= hi.z; z++) for (int x = lo.x; x <= hi.x; x++) s->world().setBlock(x, y, z, id, 0);
+    for (int y = lo.y; y <= hi.y; y++) for (int z = lo.z; z <= hi.z; z++) for (int x = lo.x; x <= hi.x; x++) s->world().setBlock(x, y, z, id, fm);
   } else if (op == "tpsite" && p && s) {   // tpsite{n, off}: to the ship's debris site n (sim/ship.cpp), "off" blocks south of it
     const json& rec = s->level->info.data.contains("ship") ? s->level->info.data["ship"] : json();
     if (rec.is_object() && rec.contains("sites")) for (const json& site : rec["sites"]) if (site.value("n", 0) == st.value("n", 1)) {
@@ -589,6 +620,10 @@ void runStep(App& a, const json& st) {
     d["level"] = st.value("n", 0);
   } else if (op == "expect") {
     if (st.contains("realm") && p) result(p->realm == st.value("realm", 0), "in realm " + std::to_string(st.value("realm", 0)) + " (in " + std::to_string(p->realm) + ")");
+    if ((st.contains("feetAbove") || st.contains("feetBelow")) && p) {   // where the player's feet are (global y)
+      const float y = p->pos.y, lo = st.value("feetAbove", -1e9f), hi = st.value("feetBelow", 1e9f);
+      result(y > lo && y < hi, "feet at " + std::to_string(y) + " (between " + std::to_string(lo) + " and " + std::to_string(hi) + ")");
+    }
     // the sound (audio/): a sound made on the fly started lately ("heard"), a layer of the place's bed sounding ("bed") or
     // silent ("noBed"), the music's mood ("music": the start of its name, or of one of several split by |)
     if (a.audio && (st.contains("heard") || st.contains("bed") || st.contains("noBed") || st.contains("music"))) {

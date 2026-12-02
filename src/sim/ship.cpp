@@ -5,6 +5,7 @@
 // first time, the world's spawn). Use the beacon anywhere in the home world and you're beamed back up to the pad.
 // No loading screen either way: a flash of light where you stood, and you're there.
 #include "gen/station_realm.h"
+#include "sim/ship_builder.h"
 #include "sim/content.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -38,7 +39,7 @@ namespace {
 bool shipWorld(const Level& lv) { return lv.info.rules.is_object() && lv.info.rules.value("shipStart", false); }
 
 // the world's ship: its design's layout (gen/ship_designs.cpp); where you stand coming aboard (on the pad)
-const ShipLayout& layout(Level& lv) { lv.world(REALM_SHIP); return shipLayout(shipDesignOf(lv)); }
+const ShipLayout& layout(Level& lv) { lv.world(REALM_SHIP); return shipLayoutOf(lv); }   // (moved with the rows the builder moved)
 vec3 padStand(Level& lv) { return layout(lv).stand() + vec3(0, (float)dimBase(DIM_OVERWORLD), 0); }
 
 void loadShip(Level& lv) {
