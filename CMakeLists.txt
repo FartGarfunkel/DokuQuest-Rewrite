@@ -317,6 +317,12 @@ add_dependencies(test_planet_life dq_runtime_data)
 add_executable(test_skin tools/test_skin.cpp)
 target_link_libraries(test_skin PRIVATE dqclient)
 add_test(NAME skin COMMAND test_skin)
+# The space era's items and economy (tools/test_items_space.cpp, tools/port/items_space.py): the basics on every world,
+# the star metals, components in three recipes or more, no dead-end recipe, the refiners, the trade goods, the furniture.
+add_executable(test_items_space tools/test_items_space.cpp)
+target_link_libraries(test_items_space PRIVATE dqclient)
+add_test(NAME items_space COMMAND test_items_space)
+add_dependencies(test_items_space dq_runtime_data)
 add_executable(test_lowpoly_props tools/test_lowpoly_props.cpp)
 target_link_libraries(test_lowpoly_props PRIVATE dqclient)
 add_test(NAME lowpoly_props COMMAND test_lowpoly_props)

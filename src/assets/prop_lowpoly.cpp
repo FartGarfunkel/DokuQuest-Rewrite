@@ -18,6 +18,7 @@
 #include "assets/prop_lowpoly.h"
 #include "assets/item_lowpoly_kit.h"
 #include "assets/prop_parts.h"
+#include "assets/prop_data.h"
 #include "world/placement.h"
 #include "sim/prop_store.h"
 #include <functional>
@@ -143,6 +144,7 @@ const std::map<std::string, PropOpening>& openings() {
     lk.hinge[1] = {vec3(0.46f, 0, 0.34f), vec3(0, 1, 0), 1.9f};
     m["kit_locker"] = lk;
     PropOpening fab; fab.parts = 1; fab.printer = true; m["fabricator"] = fab;   // (its print head moves; the part on its bed is the real print)
+    for (const std::string& n : dataPropNames()) if (const DataProp* d = dataProp(n); d && d->opens) m[n] = d->opening;   // (the data props' lids and doors: assets/prop_data.h)
     return m;
   }();
   return O;
@@ -282,34 +284,38 @@ mat4 propCellMatrix(const PlaceRec* placed, int sinkPx, u8 meta) {
 }
 
 const std::vector<std::string>& propNames() {
-  static const std::vector<std::string> N = [] { std::vector<std::string> v; for (auto& [k, b] : builders()) v.push_back(k); return v; }();
+  static const std::vector<std::string> N = [] { std::vector<std::string> v; for (auto& [k, b] : builders()) v.push_back(k); for (const std::string& k : dataPropNames()) if (!builders().count(k)) v.push_back(k); return v; }();
   return N;
 }
 bool propKey(const std::string& key) {
   if (key.size() <= 5 || key.compare(0, 5, "prop:") != 0) return false;
   const std::string n = key.substr(5), base = n.substr(0, n.find('@'));
-  return builders().count(base) && (base.size() == n.size() || propOpening(base));
+  return (builders().count(base) || dataProp(base)) && (base.size() == n.size() || propOpening(base));
 }
-size_t propBudget(const std::string& name) { auto it = builders().find(name); return it == builders().end() ? 600 : it->second.budget; }
+size_t propBudget(const std::string& name) { auto it = builders().find(name); if (it == builders().end()) { const DataProp* d = dataProp(name); return d ? d->budget : 600; } return it->second.budget; }
 const std::vector<PropScreen>& propScreens(const std::string& name) {
   static const std::vector<PropScreen> none;
   return name == "helm_console" ? prop::helmScreens() : name == "crt_monitor" ? prop::crtScreens() : name == "status_kiosk" ? prop::kioskScreens()
        : name == "wall_terminal" ? prop::terminalScreens() : name == "fabricator" ? prop::fabricatorScreens() : name == "holo_scan" ? prop::holoScanScreens()
        : name == "holo_ship" ? prop::holoShipScreens() : name == "burnt_panel" ? prop::burntScreens() : name == "nav_table" ? prop::navTableScreens() : none;
 }
-bool propOnWall(const std::string& name) { auto it = builders().find(name); return it != builders().end() && it->second.wall; }
+bool propOnWall(const std::string& name) { auto it = builders().find(name); if (it == builders().end()) { const DataProp* d = dataProp(name); return d && d->wall; } return it->second.wall; }
 bool propBounds(const std::string& name, vec3& lo, vec3& hi) {
   auto it = builders().find(name);
-  if (it == builders().end()) { lo = vec3(-0.5f); hi = vec3(0.5f); return false; }
+  if (it == builders().end()) {
+    if (const DataProp* d = dataProp(name)) { lo = d->lo; hi = d->hi; return true; }
+    lo = vec3(-0.5f); hi = vec3(0.5f); return false;
+  }
   lo = it->second.lo; hi = it->second.hi; return true;
 }
 bool buildProp(const std::string& name, const TileSet& ts, VoxelModel& out) {
   const size_t at = name.find('@');
   auto it = builders().find(name.substr(0, at));
-  if (it == builders().end()) return false;
+  const DataProp* dp = it == builders().end() ? dataProp(name.substr(0, at)) : nullptr;
+  if (it == builders().end() && !dp) return false;
   static const SpriteInfo none;
   Kit K(ts, none);
-  it->second.fn(K);
+  if (dp) buildDataProp(*dp, K); else it->second.fn(K);
   if (at != std::string::npos) {   // a container's body or one of its moving parts (propOpening)
     const PropOpening* o = propOpening(name.substr(0, at));
     const std::string part = name.substr(at + 1);

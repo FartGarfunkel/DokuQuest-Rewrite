@@ -27,6 +27,8 @@
 #include "sim/station_kind.h"
 #include "sim/multitool.h"
 #include "sim/tool_bench.h"
+#include "sim/refiner.h"
+#include "sim/hazard_packs.h"
 #include <random>
 
 namespace dq {
@@ -145,7 +147,7 @@ public:
       Player* p = findPlayer(lv, a[0].is_string() ? a[0].get<std::string>() : "");
       if (!p || p->dead) return true;
       UseCtx u{lv, *p, a[1].is_string() ? a[1].get<std::string>() : "", ivec3(a[2].get<int>(), a[3].get<int>(), a[4].get<int>()), a[5].get<int>()};
-      bool used = toolBenchUse(u) || multitoolUse(u) || shipUse(u) || airLineUse(u) || suitModuleUse(u) || spaceToolUse(u) || planetToolUse(u) || stableUse(u) || fishingUse(u) || elytraUse(u) || farmingUse(u) || campingUse(u) || travelUse(u) || mapsUse(u);
+      bool used = toolBenchUse(u) || refinerUse(u) || hazardPackUse(u) || multitoolUse(u) || shipUse(u) || airLineUse(u) || suitModuleUse(u) || spaceToolUse(u) || planetToolUse(u) || stableUse(u) || fishingUse(u) || elytraUse(u) || farmingUse(u) || campingUse(u) || travelUse(u) || mapsUse(u);
       return !used;
     });
     // blockBreak [player, x, y, z, key] — before the block goes
@@ -156,6 +158,7 @@ public:
       World& w = lv.world(p->realm);
       int x = a[1], y = a[2], z = a[3];
       if (reg().block(w.getBlock(x, y, z)).has("toolBench")) toolBenchBreak(lv, w, x, y, z, p->realm);   // (what lay on it drops)
+      if (reg().block(w.getBlock(x, y, z)).has("refiner")) refinerBreak(lv, w, x, y, z);   // (what's in its hoppers and on its tray drops: sim/refiner.h)
       return campingBreak(lv, *p, x, y, z, w.getBlock(x, y, z), w.getMeta(x, y, z));
     });
     // blockPlace [player, x, y, z, key]: a block put down by hand levels no tool when broken again (sim/gear_level.h)
