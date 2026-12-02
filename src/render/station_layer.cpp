@@ -1,0 +1,170 @@
+// render/station_layer.cpp — a station's outside (assets/station_hull.h) where it really is:
+//   - in its own realm, at full size round its rooms (its tube's insides left out: the real tube is there), so from a
+//     window, the mouth or a spacewalk you see the station you're in;
+//   - from anywhere else in its system with a real sky (the ship in orbit, a world's land), in the sky: the station's place
+//     from sim/station_kind.h against where you are, drawn at its real size from there (a few degrees from its world's land,
+//     a speck from a neighbour), turned as it really lies, lit by the system's sun; hidden when its world stands between.
+// Drawn with assets/shaders/station_hull.glsl (in the sky: in a thin band of depth behind any land, only where the sky is
+// empty). One mesh per station kind, built once per tile set; a few thousand triangles in one draw.
+#include "client/session.h"
+#include "client/app.h"
+#include "assets/station_hull.h"
+#include "assets/tileset.h"
+#include "gen/station_realm.h"
+#include "gen/space_bodies.h"
+#include "render/gl.h"
+#include "render/sky.h"
+#include "sim/station_kind.h"
+#include "sim/system_model.h"
+#include "sim/level.h"
+#include "sim/player.h"
+#include "world/world.h"
+
+namespace dq {
+namespace {
+
+i32 g_drawSeed = 0;   // (setStationDrawSeed: the variant gallery's playtest; 0: each world's own)
+
+struct HV { float x, y, z, u, v, layer, shade; u8 col[4]; u8 light[2], pad[2]; };   // (render/hull_layer.cpp's)
+
+struct Built { Mesh body, shell; const hull::Model* model = nullptr; std::string stamp; bool hasShell = false; };
+
+class StationLayer : public RenderLayer {
+public:
+  const char* name() const override { return "station"; }
+  int order() const override { return 112; }
+  void drawOpaque(GameSession& s, const FrameCtx& f) override {
+    if (!s.player || f.portalDepth > 0) return;
+    Level& lv = *s.level;
+    const int realm = s.player->realm;
+    const std::string here = stationKeyOfRealm(realm);
+    if (!here.empty()) { drawHome(s, f, here); return; }
+    drawSky(s, f);
+  }
+private:
+  Shader shader;
+  bool failed = false;
+  std::map<std::string, Built> meshes;
+
+  Built* meshFor(GameSession& s, const StationKind& k) {
+    const hull::Model* M = hull::stationHull(k);
+    if (!M) return nullptr;
+    if (failed || (!shader.ok() && !shader.load("station_hull.glsl", "station_hull.glsl"))) { failed = true; return nullptr; }
+    const TileSet& ts = s.app.tiles;
+    const std::string stamp = ts.packName + "#" + std::to_string(ts.count);
+    Built& B = meshes[k.key + "#" + std::to_string(k.seed)];
+    if (B.model == M && B.stamp == stamp) return &B;
+    B.model = M; B.stamp = stamp;
+    int layer[hull::M_COUNT];
+    for (int i = 0; i < hull::M_COUNT; i++) {
+      layer[i] = -1;
+      if (const char* t = hull::matTile(i)) { auto it = ts.index.find(t); if (it != ts.index.end()) layer[i] = it->second; }
+    }
+    std::vector<HV> vb, vs;
+    for (const hull::Quad& q : M->quads) {
+      auto& V = q.part == hull::P_SHELL ? vs : vb;
+      const u32 col = hull::matColour(q.mat);
+      const bool glow = hull::matGlows(q.mat), flat = !glow && layer[q.mat] < 0;
+      for (int k2 = 0; k2 < 4; k2++) {
+        HV h{};
+        h.x = q.p[k2].x; h.y = q.p[k2].y; h.z = q.p[k2].z; h.u = q.uv[k2].x; h.v = q.uv[k2].y;
+        h.layer = (float)std::max(0, layer[q.mat]); h.shade = q.shade[k2];
+        h.col[0] = (u8)(col & 255); h.col[1] = (u8)((col >> 8) & 255); h.col[2] = (u8)((col >> 16) & 255);
+        h.col[3] = glow ? 255 : flat ? 128 : 0;
+        h.light[0] = 255; h.light[1] = 0;   // (out in space: open to the sky, no lamp)
+        V.push_back(h);
+      }
+    }
+    const std::vector<VertexAttrib> at = {{0, 3, GL_FLOAT, GL_FALSE, false, 0}, {1, 2, GL_FLOAT, GL_FALSE, false, 12}, {2, 1, GL_FLOAT, GL_FALSE, false, 20},
+                                          {3, 1, GL_FLOAT, GL_FALSE, false, 24}, {4, 4, GL_UNSIGNED_BYTE, GL_TRUE, false, 28}, {5, 2, GL_UNSIGNED_BYTE, GL_TRUE, false, 32}};
+    B.body.setup(sizeof(HV), at); B.body.uploadQuads(vb.data(), vb.size() * sizeof(HV), vb.size() / 4);
+    B.hasShell = !vs.empty();
+    if (B.hasShell) { B.shell.setup(sizeof(HV), at); B.shell.uploadQuads(vs.data(), vs.size() * sizeof(HV), vs.size() / 4); }
+    return &B;
+  }
+
+  void begin(GameSession& s, const FrameCtx& f, float sunK, vec3 sunCol, bool far, vec2 range, float lit) {
+    glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE); glEnable(GL_CULL_FACE); glCullFace(GL_BACK);
+    shader.use();
+    f.apply(shader);
+    s.app.tileTex.bind(shader);   // (the hulls' pictures)
+    shader.set("uViewProj", f.cam.viewProj);
+    shader.set("uCamFrac", vec3(f.cam.pos - f.cam.origin));
+    shader.set("uSunK", sunK); shader.set("uSunCol", sunCol);
+    shader.set("uFar", far ? 1.f : 0.f); shader.set("uFarRange", range); shader.set("uLit", lit);
+    shader.set("uFog", skyOf(f).space ? 0.f : 1.f);   // (no fog out in space)
+  }
+  // a station's kind: its own, or (the variant gallery's playtest: setStationDrawSeed) another world's look for it
+  const StationKind* kindOf(const std::string& key, i32 seed) const { return stationKind(key, g_drawSeed ? g_drawSeed : seed); }
+
+  // in its own realm: at full size round the rooms
+  void drawHome(GameSession& s, const FrameCtx& f, const std::string& key) {
+    const StationKind* k = kindOf(key, (i32)s.level->info.seed);
+    if (!k) return;
+    Built* B = meshFor(s, *k);
+    if (!B) return;
+    const glm::dvec3 origin(0, dimBase(DIM_OVERWORLD), 0);
+    const vec3 rel = f.cam.rel(origin);
+    const hull::Model& M = *B->model;
+    if (!f.cam.frustum.box(rel + M.lo, rel + M.hi)) return;
+    const SkyEnv& e = skyOf(f);
+    GLboolean cull = glIsEnabled(GL_CULL_FACE);
+    begin(s, f, 1.f, glm::mix(vec3(1), e.sysLight, 0.35f), false, vec2(0, 1), 1.f);
+    shader.set("uModel", glm::translate(mat4(1), rel));
+    B->body.draw();
+    if (!cull) glDisable(GL_CULL_FACE);
+  }
+
+  // elsewhere in its system: in the sky, where it really is
+  void drawSky(GameSession& s, const FrameCtx& f) {
+    const SkyEnv& e = skyOf(f);
+    if (!e.realSky || e.underwater) return;
+    Level& lv = *s.level;
+    const int realm = s.player->realm;
+    // where you are: the ship over (or under way between) the places of a system; a world's land
+    std::string place; bool orbit = false;
+    if (realm == REALM_SHIP) {
+      const json& sr = lv.info.data.is_object() && lv.info.data.contains("ship") ? lv.info.data["ship"] : json();
+      if (sr.is_object() && sr.contains("travel")) return;   // (under way: the stars streaming past)
+      place = sr.is_object() ? sr.value("orbit", std::string("home")) : std::string("home");
+      orbit = true;
+    } else if (realm == REALM_MAIN) place = "home";
+    else if (const BodyCard* b = bodyOfRealm(realm)) place = b->key;
+    else return;
+    const SystemModel* sys = systemOfPlace(place);
+    if (!sys) return;
+    for (const std::string& key : stationsOfSystem(sys->key)) {
+      const StationKind* k = kindOf(key, (i32)lv.info.seed);
+      if (!k) continue;
+      StationSight sight;
+      if (!stationSight(lv.info, *k, place, orbit, e.globeDir, e.globeDist, sight) || sight.hidden) continue;   // (its world in the way)
+      const double dist = sight.dist;
+      const hull::StationShape S = hull::stationShape(*k);
+      const double sizeUnits = S.radius * STATION_UNITS_PER_BLOCK;
+      if (sizeUnits / dist < 4e-4) continue;   // (a hair under a pixel at any rate)
+      Built* B = meshFor(s, *k);
+      if (!B) continue;
+      constexpr float DS = 600.f;   // drawn this far out, scaled to its size from here
+      const float scale = (float)(DS / (dist / STATION_UNITS_PER_BLOCK));
+      const vec3 d = sight.dir;
+      const mat3 R = sight.axes;   // (its axes in this sky)
+      const vec3 camFrac = vec3(f.cam.pos - f.cam.origin);
+      if (!f.cam.frustum.sphere(camFrac + d * DS, S.radius * scale * 1.2f)) continue;
+      mat4 model = glm::translate(mat4(1), camFrac + d * DS) * mat4(R) * glm::scale(mat4(1), vec3(scale)) * glm::translate(mat4(1), -S.centre);
+      const float rr = S.radius * scale;
+      GLboolean cull = glIsEnabled(GL_CULL_FACE);
+      begin(s, f, 1.f, glm::mix(vec3(1), e.sysLight, 0.35f), true, vec2(DS - rr, DS + rr), e.space ? 0.55f : 0.45f + 0.4f * e.day);
+      shader.set("uModel", model);
+      B->body.draw();
+      if (B->hasShell) B->shell.draw();
+      if (!cull) glDisable(GL_CULL_FACE);
+    }
+  }
+};
+
+}  // namespace
+
+void registerStationLayer() { registerRenderLayer([](GameSession&) { return std::make_shared<StationLayer>(); }); }
+void setStationDrawSeed(i32 seed) { g_drawSeed = seed; }
+
+} // namespace dq

@@ -250,6 +250,12 @@ add_executable(test_wallet tools/test_wallet.cpp)
 target_link_libraries(test_wallet PRIVATE dqcore)
 add_test(NAME wallet COMMAND test_wallet)
 add_dependencies(test_wallet dq_runtime_data)
+# The stations (tools/test_station.cpp): each system's picked from the variants, its outside round its rooms and its mouth
+# square with the tube, its place in the system real; its rooms, services, folk, market and traffic.
+add_executable(test_station tools/test_station.cpp)
+target_link_libraries(test_station PRIVATE dqclient)
+add_test(NAME station COMMAND test_station)
+add_dependencies(test_station dq_runtime_data)
 # The starting solar system (tools/test_starting_system.cpp): exactly its bodies, each reachable in the path's order, each
 # repair's needs from the worlds reached by then, a suit for each world, every new creature, item and plant modelled.
 add_executable(test_starting_system tools/test_starting_system.cpp)

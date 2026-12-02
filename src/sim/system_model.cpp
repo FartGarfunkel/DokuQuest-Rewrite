@@ -302,6 +302,26 @@ glm::dmat3 worldSkyFrame(const dvec3& sunFromWorld, double dayFrac, const dvec3&
   return glm::dmat3(toSky(dvec3(1, 0, 0), lst, LAT), toSky(dvec3(0, 1, 0), lst, LAT), toSky(dvec3(0, 0, 1), lst, LAT)) * toEq;
 }
 
+bool placeSkyFrame(const LevelInfo& info, const std::string& placeIn, dvec3& centre, glm::dmat3& M, double& radius, double ahead) {
+  const SystemModel* S = systemOfPlace(placeIn);
+  if (!S) return false;
+  std::string place = placeIn;
+  if (const StarSystem* st = systemOfStation(placeIn)) place = st->worlds.empty() ? std::string() : st->worlds[0];
+  if (place == "station" || place == "waystation") place = "home";
+  const int o = S->find(place);
+  if (o < 0) return false;
+  const std::vector<dvec3> P = systemPositions(*S, info, ahead);
+  const SysBody& me = S->bodies[o];
+  centre = P[o]; radius = me.radius;
+  if (me.orbit == SysBody::HOME) M = homeEphemeris(info, ahead).eclToSky;
+  else {
+    const double T = (double)info.day + (std::fmod(std::max(0.0, info.time), (double)DAY_LEN) + ahead) / DAY_LEN;
+    const dvec3 pole = me.orbit == SysBody::HOME_MOON ? homeEphemeris(info, ahead).moonPole : me.pole;
+    M = worldSkyFrame(glm::normalize(-P[o]), std::fmod(T / std::max(0.05, me.dayDays), 1.0), pole, me.landLat);
+  }
+  return true;
+}
+
 SystemSkyView systemSkyView(const LevelInfo& info, const std::string& placeIn, bool orbit, vec3 belowDir, float belowDist) {
   SystemSkyView V;
   const SystemModel* S = systemOfPlace(placeIn);
@@ -333,6 +353,7 @@ SystemSkyView systemSkyView(const LevelInfo& info, const std::string& placeIn, b
     V.herePole = vec3(glm::normalize(M * poleOf(me)));
   }
   V.eclToSky = mat3(M);
+  V.eye = eye;
   const double sunDist = std::max(1e-6, glm::length(eye));
   V.sunDir = vec3(glm::normalize(M * (-eye / sunDist)));
   V.sunAngRadius = (float)std::atan(S->sunRadius / sunDist);

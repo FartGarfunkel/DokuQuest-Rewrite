@@ -18,6 +18,7 @@
 #include "core/tool_parts.h"
 #include "render/item_layers.h"
 #include "assets/ship_hull.h"
+#include "assets/station_hull.h"
 #include "world/land.h"
 #include "render/place_pop.h"
 #include "sim/piles.h"
@@ -93,6 +94,7 @@ void registerItemLayers() {
   registerPropLayer();           // render/prop_layer.cpp: the low-poly props where their blocks stand
   registerSkinLayer();           // render/skin_layer.cpp: the low-poly skin of rooms walled with frame blocks
   registerHullLayer();           // render/hull_layer.cpp: the ship's sculpted hull round its rooms (assets/ship_hull.h)
+  registerStationLayer();        // render/station_layer.cpp: a station's outside, round its rooms or in the sky (assets/station_hull.h)
   registerShipScreensLayer();    // render/ship_screens_layer.cpp: the ship kit's live status screens and power boards
   registerHoloLayer();           // render/holo_layer.cpp: the ship kit's holo panels and the star table's orrery
   registerSkyBodiesLayer();      // render/sky_bodies.cpp: the star system's planets and moons in the sky (the Sky Kit)

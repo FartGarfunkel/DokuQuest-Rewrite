@@ -13,6 +13,7 @@
 #include "gen/gendefs.h"
 #include "gen/dimgens.h"
 #include "gen/nether_painted.h"
+#include "sim/station_kind.h"
 
 namespace dq {
 double netherExactTemperature(i32 seed, int x, int z);   // gen/nether_exact.cpp
@@ -130,6 +131,10 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     std::string place = sr.is_object() ? sr.value("orbit", std::string("home")) : std::string("home");
     if (realm == REALM_STATION) place = "home";
     else if (realm != REALM_SHIP) { const auto& SS = starSystems(); const int i = realm - REALM_FAR_STATION0; place = i >= 0 && i < (int)SS.size() ? SS[i].key + "st" : "home"; }
+    if (realm != REALM_SHIP) if (const StationKind* sk = stationKind(stationKeyOfRealm(realm), (i32)lv.info.seed)) {   // (a station: from where it hangs, sim/station_kind.h)
+      const vec3 up = vec3(0, 1, 0) + sk->skyDir * (float)STATION_ALT;   // (its world's centre is down this way, so far in its radii)
+      e.globeDir = -glm::normalize(up); e.globeDist = glm::length(up);
+    }
     // the ship keeps station over the landing ground below: the world under it stays put while the sun and the sky go round
     // once in its day (the land's clock: day and night sweep across the ground below)
     const SystemSkyView V = systemSkyView(lv.info, place, true, e.globeDir, e.globeDist);

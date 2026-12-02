@@ -100,7 +100,11 @@ struct SystemSkyView {
   vec3 belowDir{0, -1, 0};         // in orbit: the way to the body under the ship, and how far in its radii
   float belowDist = 1.16f;
   std::vector<SkyBody> bodies;     // every other body, far to near
+  glm::dvec3 eye{0};               // where the view is from, in the system's frame (a land's: its world's centre)
 };
+// a body's sky frame now: its centre, its radius, and M (the system's frame -> the sky over its landing ground: x east, y
+// up, z south). false: no such body here
+bool placeSkyFrame(const LevelInfo& info, const std::string& place, glm::dvec3& centre, glm::dmat3& M, double& radius, double ahead = 0);
 // the sky over `place` (a body's key: "home", "moon", "s3p1"; a station "s3st" is over its star's first world), or from
 // the ship in orbit over it (orbit: belowDir/belowDist place the ship)
 SystemSkyView systemSkyView(const LevelInfo& info, const std::string& place, bool orbit,
