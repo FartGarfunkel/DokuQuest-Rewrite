@@ -7,6 +7,7 @@
 #include "gen/space_bodies.h"
 #include "gen/planet_record.h"
 #include "gen/galaxy.h"
+#include "gen/trail.h"
 #include "sim/ship.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -300,10 +301,10 @@ int main(int argc, char** argv) {
     {
       const auto J = jumps();
       std::set<std::string> listed; bool inRange = true, open_ = true, sorted = true; double last = 0;
-      for (const NavDest& d : J) { listed.insert(d.starKey); inRange &= d.ly <= range + 1e-9; open_ &= d.can || d.cost > 40; sorted &= d.ly >= last; last = d.ly; }
+      for (const NavDest& d : J) { listed.insert(d.starKey); inRange &= d.ly <= range + 1e-9; open_ &= d.can || d.cost > 40 || (!trailDriveOf(d.cls).empty() && d.why.find(" Drive ") != std::string::npos); sorted &= d.ly >= last; last = d.ly; }   // (shut: a colour the drives don't open yet, gen/trail.h)
       std::set<std::string> want; for (const GalaxyStar& g : galaxyStarsNear(ls, galaxyHomePos(), range)) if (!g.home) want.insert(g.key);
       check(listed == want && inRange, "every star within reach, and only those (" + std::to_string(listed.size()) + ")");
-      check(open_ && sorted, "each one open with fuel enough, nearest first");
+      check(open_ && sorted, "each one open with fuel enough (or shut by its colour till its drive), nearest first");
       bool near6 = true; for (int i = 0; i < FAR_SYSTEMS; i++) near6 &= listed.count("s" + std::to_string(i)) > 0;
       check(near6, "the six near stars among them, as ever");
     }

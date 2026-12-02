@@ -396,11 +396,13 @@ static CraftMatch matchDye(const std::vector<ItemStack>& slots, int W) {
 
 // game/maps.js: copies of a map, or a map ringed with paper zoomed out
 RecipeGate& recipeGate() { thread_local RecipeGate g; return g; }
+u32 trailPlanBit(const std::string& p) { return p == "ember" ? 1u : p == "verdant" ? 2u : p == "azure" ? 4u : p == "violet" ? 8u : p == "heart" ? 16u : 0u; }
 bool recipeOpen(const Recipe& r) {
   if (!r.props.is_object()) return true;
   if (recipeGate().immersive && r.props.value("classicOnly", false)) return false;
   if (!recipeGate().immersive && r.props.value("immersiveOnly", false)) return false;
   if (r.props.contains("shipLevel") && recipeGate().shipLevel < r.props.value("shipLevel", 0)) return false;
+  if (r.props.contains("trailPlan") && !(recipeGate().trailPlans & trailPlanBit(r.props.value("trailPlan", std::string())))) return false;   // (a guardian's pattern: sim/trail.h)
   if (r.props.value("fabricator", false) && !recipeGate().fabricator) return false;   // (the ship's fabricator's own: sim/ship.cpp)   // (made only once the ship has come so far: sim/ship.cpp)
   return true;
 }

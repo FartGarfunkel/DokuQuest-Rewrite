@@ -202,6 +202,31 @@ private:
       const vec3 sp = herePt + (toPt - herePt) * view.progress;
       circle(sp, camR, camU, 0.014f, HOT, 10);
     }
+    // the fragment trail (sim/trail.h): the next fragment's star ringed in violet (or a violet dashed way to it past the
+    // map's edge, a diamond at its tip), its guide stars ticked, a tuned rift well here a turning violet spiral
+    if (view.trailStep > 0) {
+      const vec4 RIFT(0.78f, 0.52f, 1.f, 1), RIFTDIM(0.5f, 0.32f, 0.72f, 1);
+      const float pulse = 0.5f + 0.5f * std::sin(t * 3.f);
+      const double far = glm::distance(view.trailPos, view.herePos);
+      if (far * k < RADIUS) {
+        const vec3 q = at(view.trailPos);
+        circle(q, camR, camU, 0.022f + 0.008f * pulse, RIFT, 20);
+        cd.lines({q + camU * 0.034f, q + camR * 0.02f, q - camU * 0.034f, q - camR * 0.02f, q + camU * 0.034f}, RIFT, vec2(1, 1));
+        if (!view.trailReach) for (float s0 = 0; s0 < 1; s0 += 0.1f) cd.lines({herePt + (q - herePt) * s0, herePt + (q - herePt) * (s0 + 0.05f)}, RIFTDIM, vec2(1, 1));
+        else cd.lines({herePt, q}, RIFT, vec2(1, 1));
+      } else {
+        vec3 d = R * vec3(view.trailPos - view.herePos); d.y = 0; d = glm::length(d) > 1e-4f ? glm::normalize(d) : vec3(0, 0, -1);
+        for (float s0 = 0.05f; s0 < RADIUS * 1.25f; s0 += 0.04f) cd.lines({c + d * s0, c + d * std::min(s0 + 0.02f, RADIUS * 1.28f)}, RIFT, vec2(1, 1));
+        const vec3 tip = c + d * (RADIUS * 1.34f);
+        cd.lines({tip + camU * 0.03f, tip + camR * 0.018f, tip - camU * 0.03f, tip - camR * 0.018f, tip + camU * 0.03f}, RIFT, vec2(1, 1));
+      }
+      for (const GalaxyMapStar& m : view.stars) if (m.guide) circle(at(m.s.pos), camR, camU, 0.013f, RIFTDIM, 10);
+      if (!view.trailWell.empty() || view.trailHeart) {   // (the well: a spiral turning about the ship's star)
+        std::vector<vec3> L;
+        for (int i = 0; i <= 40; i++) { const float u = i / 40.f, th = u * TAU * 2.f + t * 2.f; L.push_back(herePt + (camR * std::cos(th) + camU * std::sin(th)) * (0.012f + 0.03f * u)); }
+        cd.lines(L, RIFT, vec2(1, 1));
+      }
+    }
   }
   std::vector<u8> kinds;
   std::vector<std::pair<ivec3, u8>> found;

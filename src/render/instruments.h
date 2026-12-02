@@ -11,10 +11,10 @@ namespace dq {
 
 class GameSession;
 constexpr int COMPASS_FRAMES = 32, CLOCK_FRAMES = 64;
-struct InstrumentState { float compassA = 0, compassV = 0, deathA = 0, deathV = 0; int compassF = 0, clockF = 0, deathF = 0; };
+struct InstrumentState { float compassA = 0, compassV = 0, deathA = 0, deathV = 0, riftA = 0, riftV = 0; int compassF = 0, clockF = 0, deathF = 0, riftF = 0; };
 InstrumentState& instruments();
 void updateInstruments(GameSession& s, double dt);       // each frame (render/content_layers.cpp)
-bool isInstrument(const std::string& key);               // compass, clock, death_compass
+bool isInstrument(const std::string& key);               // compass, clock, death_compass, rift_compass (the fragment trail's: sim/trail.h)
 // the frame to show now: a GL texture (a strip of 16 px frames) and the frame's uv rect (u0, v0, u1, v1).
 // UI: ImGui::Image((ImTextureID)(intptr_t)tex, size, {uv.x, uv.y}, {uv.z, uv.w}) in place of the static icon.
 bool instrumentIcon(const std::string& key, GLuint& tex, vec4& uv);
