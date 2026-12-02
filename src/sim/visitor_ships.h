@@ -61,6 +61,8 @@ void visitorCrossing(Level& lv, Player& p, float dt);
 // the stone, front: the way out in front of it); it stays (and says why) when someone else is aboard or it can't go there
 // (a station, a pocket realm). True: the hop was this ship's to answer (the world's own ship is left alone)
 bool visitorFollow(Level& lv, const std::string& owner, int realm, const std::string& place, glm::dvec3 at, vec3 front, std::string& said);
+// coming down by itself and still looking for ground: where it looks round (the host streams that, not every spot it tries)
+bool visitorSearching(Level& lv, const std::string& owner, glm::dvec3& centre);
 // (tests: set down at once where it would land; true once it stands)
 bool visitorLandNow(Level& lv, const std::string& owner);
 

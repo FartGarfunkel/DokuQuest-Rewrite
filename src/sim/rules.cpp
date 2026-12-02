@@ -13,6 +13,7 @@ const json& ruleDefaults() {
     {"grassSpread", true}, {"randomTickSpeed", 1}, {"hardcore", false}, {"nightmares", true}, {"seasons", false}, {"startInWild", true}, {"treeFelling", true}, {"dynamicTrees", true}, {"saplingsPlant", true}, {"showCoords", false}, {"commands", false}, {"downed", true}, {"haunting", true}, {"allowSprinting", true}, {"allowSleeping", true}, {"weatherCycle", true},
     {"hostileSpawns", true}, {"passiveSpawns", true},
     {"catchUp", true}, {"simulationDistance", 6},   // time passes everywhere (sim/catchup.h); chunks round a player that tick
+    {"travellers", false},   // friends bring their own character and ship (sim/traveller.h); on: everything ("all")
     {"immersive", false},   // opt-in (Create World → Immersive Progression); off, the classic crafting
   };
   return d;
@@ -41,6 +42,7 @@ const std::vector<std::array<std::string, 3>>& ruleToggles() {
     {"showCoords", "Show coordinates", "Your position, shown in the corner"},
     {"commands", "Allow commands", "Chat commands and world editing (press T or /)"},
     {"downed", "Downed, not dead (co-op)", "With someone else playing, you go down instead of dying, and they can help you back up"},
+    {"travellers", "Friends come as themselves", "A friend joining brings their own character, ship and everything they carry from their own save, and takes it all home again when they go"},
   };
   return t;
 }
