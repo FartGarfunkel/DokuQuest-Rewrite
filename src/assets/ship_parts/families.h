@@ -79,6 +79,9 @@ void registerMeasuredMounts();   // measured_mounts.cpp: the wings, side booster
 // a measured mount's frame on its host's face ("port", "starboard", "top", "belly", "aft"): the reference's metres (its
 // part's own frame) into hull space
 mat4 measuredMountFrame(const Section& host, const std::string& face);
+// a cut's own placement in that frame: its offset (the cut's "offset", else the module's: metres) after its turn about its
+// up ("turn", degrees: a hull fairing measured with its tall end at z 0 turned to stand out from a side)
+mat4 measuredCutLocal(const json& params, const json& cut);
 
 Outline outlineOf(const json& p);   // a module's "outline" param: [keel half width, flank x, flank foot, flank top, roof edge x, roof y]
 

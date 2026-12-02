@@ -1,0 +1,287 @@
+{
+ "_comment": "The ship's other interior fittings (tools/port/ship_fittings.py, src/assets/prop_ship_fittings.cpp) in a row against a lit wall on the test pad beside the scout: the medi-pod, the waste unit, the living wall, the cargo rack, the maintenance bench, the nutrition unit, the refiner unit, the mission radar (on the wall) and the mini portal; two shots. Start as tools/playtests/ship_mount_shots.json.",
+ "steps": [
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "aimShip",
+   "what": "breaker"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "do": "cmd",
+   "text": "/time set 3000"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "wait": 20,
+   "do": "shipLevel",
+   "n": 5
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    -30,
+    1661,
+    -30
+   ],
+   "to": [
+    30,
+    1661,
+    30
+   ],
+   "key": "moss_block"
+  },
+  {
+   "do": "key",
+   "key": "F1"
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    -15,
+    1662,
+    22
+   ],
+   "to": [
+    15,
+    1664,
+    22
+   ],
+   "key": "sk_hull_panel"
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    -15,
+    1665,
+    22
+   ],
+   "to": [
+    15,
+    1665,
+    22
+   ],
+   "key": "sk_lit_amber"
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    -15,
+    1666,
+    22
+   ],
+   "to": [
+    15,
+    1666,
+    30
+   ],
+   "key": "sk_hull_panel"
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    -12,
+    1662,
+    23
+   ],
+   "to": [
+    -12,
+    1662,
+    23
+   ],
+   "key": "sk_medi_pod",
+   "meta": 0
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    -9,
+    1662,
+    23
+   ],
+   "to": [
+    -9,
+    1662,
+    23
+   ],
+   "key": "sk_waste_unit",
+   "meta": 0
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    -6,
+    1662,
+    23
+   ],
+   "to": [
+    -6,
+    1662,
+    23
+   ],
+   "key": "sk_living_wall",
+   "meta": 0
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    -3,
+    1662,
+    23
+   ],
+   "to": [
+    -3,
+    1662,
+    23
+   ],
+   "key": "sk_cargo_rack",
+   "meta": 0
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    0,
+    1662,
+    23
+   ],
+   "to": [
+    0,
+    1662,
+    23
+   ],
+   "key": "sk_maint_bench",
+   "meta": 0
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    3,
+    1662,
+    23
+   ],
+   "to": [
+    3,
+    1662,
+    23
+   ],
+   "key": "sk_nutrition_unit",
+   "meta": 0
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    6,
+    1662,
+    23
+   ],
+   "to": [
+    6,
+    1662,
+    23
+   ],
+   "key": "sk_refiner_unit",
+   "meta": 0
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    9,
+    1663,
+    23
+   ],
+   "to": [
+    9,
+    1663,
+    23
+   ],
+   "key": "sk_mission_radar",
+   "meta": 0
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    12,
+    1662,
+    23
+   ],
+   "to": [
+    12,
+    1662,
+    23
+   ],
+   "key": "sk_mini_portal",
+   "meta": 0
+  },
+  {
+   "do": "key",
+   "key": "F1"
+  },
+  {
+   "do": "tp",
+   "x": -6.5,
+   "y": 1664,
+   "z": 30.5
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": -6.5,
+   "y": 1662.6,
+   "z": 23
+  },
+  {
+   "wait": 300,
+   "do": "shot",
+   "path": "f1_left.png"
+  },
+  {
+   "do": "tp",
+   "x": 6.5,
+   "y": 1664,
+   "z": 30.5
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 6.5,
+   "y": 1662.6,
+   "z": 23
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "f2_right.png"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

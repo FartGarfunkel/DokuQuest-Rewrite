@@ -43,7 +43,8 @@ struct ShipFlightNums {
     float stopRadii = 0.5f, stopMin = 400, exitSpeed = 60, cooldown = 2, cellSeconds = 20;   // drops out this far over a body
     float alignDeg = 10, alignRate = 0.6f;                                                     // a body near the nose draws it in
   } pulse;
-  struct Takeoff { float height = 24, time = 2; int cells = 1; } takeoff;
+  struct Takeoff { float height = 24, time = 2; } takeoff;
+  struct Launch { float charge = 200, cost = 50, regenSeconds = 1440, cellCharge = 400; } launch;   // the launch thrusters' charge
   struct Landing {
     float reach = 40, maxSpeed = 20, maxAngle = 45, maxSlope = 25, hover = 3, time = 2.2f, press = 0.5f;
     float lowFrac = 0.3f, obstacle = 2, sink = 1.5f;   // ground this far under the legs counts as low; the uphill legs sink at most this
@@ -54,7 +55,7 @@ const ShipFlightNums& shipFlightNums();
 
 enum class FlyMode : u8 { Orbit, Space, Air, Landed };
 // what the ship is doing (for the effects, the sounds and the screens): space-look's travel effects read it
-enum class FlyPhase : u8 { Idle, Landed, Takeoff, Air, Landing, Exit, Space, PulseCharge, Pulse, PulseExit, Entry };
+enum class FlyPhase : u8 { Idle, Landed, Takeoff, Air, Landing, Exit, Space, PulseCharge, Pulse, PulseExit, Entry, Docking, Undocking };
 const char* flyModeName(FlyMode m);
 FlyMode flyModeOf(const std::string& s);
 const char* flyPhaseName(FlyPhase p);
@@ -96,6 +97,12 @@ struct ShipPose {
   glm::dvec3 from{0}, to{0};          // a take-off's or a landing's start and end
   float fromYaw = 0, toYaw = 0;
   std::string entryBody;              // (space: the body it is coming in to, once it's low enough)
+  // docking with a station by flight (sim/ship_fly.cpp; sim/station_dock.h's path): the station, how far through (0..1),
+  // where the ship came into the station's reach (its own frame: the design's origin there) and how it was turned then
+  std::string dockKey;
+  float dockU = 0, dockFromYaw = 0, dockFromPitch = 0;
+  vec3 dockFrom{0};
+  vec3 dockO{0}; float dockYaw = 0, dockPitch = 0;   // (the path's pose now, in the station's frame: what the sky and the station draw)
   json toJson() const;
   static ShipPose fromJson(const json& j);
   glm::dmat3 turn() const;            // ship -> the frame (air: from yaw, pitch, roll; space: q)
@@ -110,6 +117,7 @@ struct FlyEvents {
   bool tookOff = false, landed = false, landingStarted = false, exited = false, entered = false;
   bool pulseStart = false, pulseEnd = false, dry = false, held = false;   // held: unloaded land ahead, it waited
   int cells = 0;                      // fuel cells spent this step
+  float launch = 0;                   // the launch thrusters' charge spent this step (a take-off)
   std::string say;                    // a word for the pilot ("no landing here: too steep")
 };
 
@@ -125,12 +133,13 @@ LandCheck landingCheck(const ShipFlightNums& N, glm::dvec3 at, float yaw, const 
 // where a landing settles: the anchor's place so the ship's cells lie on the world's (a quarter turn, whole blocks)
 glm::dvec3 landingSpot(glm::dvec3 at, float yaw, double footY, const ShipFootprint& fp);
 
-// one step in a world's air (or standing landed: the lift takes it off). bandBase: the world band's base (global y)
+// one step in a world's air (or standing landed: the lift takes it off, if the launch thrusters hold a take-off's charge).
+// bandBase: the world band's base (global y); launch: the launch thrusters' charge now
 void flyAir(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const GroundFn& ground, const ShipFootprint& fp,
-            int bandBase, float gravity, int fuel, float dt, FlyEvents& ev);
+            int bandBase, float gravity, float launch, float dt, FlyEvents& ev);
 
 // a body near the ship in space, in the frame body's land frame (blocks)
-struct SpaceBody { std::string key; glm::dvec3 c{0}; double r = 1000; bool landable = false; };
+struct SpaceBody { std::string key; glm::dvec3 c{0}; double r = 1000; bool landable = false; bool solid = true; };   // solid false: a station or a place in space (the pulse drive stops short of it, nothing else)
 // the pulse drive's speed with `clear` blocks of clear space ahead
 float pulseSpeedFor(const ShipFlightNums& N, double clear);
 // one step in space: thrust, turning, the pulse drive; entered: low over a landable body (s.entryBody)

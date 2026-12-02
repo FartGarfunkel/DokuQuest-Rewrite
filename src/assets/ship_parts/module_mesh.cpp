@@ -136,6 +136,7 @@ RingSpec ringSpecOf(const json& p, const Shape& S) {
   r.seed = (u32)p.value("flankSeed", 7);
   r.frameProud = p.value("frameProud", r.frameProud);
   r.screens = p.value("screens", r.screens);
+  r.kitFlanks = p.value("kitFlanks", r.kitFlanks);
   return r;
 }
 
@@ -145,6 +146,7 @@ void ringOutside(Builder& b, const Shape& S, const RingSpec& r) {
   // (the section's points: the keel's corner 0, the flank's foot 1, its waist 2, its top 3, the roof's corner 4)
   const float x = h[1].x, y0 = h[1].y, y1 = h[3].y, len = r.zBack - r.zFore;
   for (int side : {-1, 1}) {
+    if (!r.kitFlanks) break;
     FlankSpec f; f.side = side; f.x = x; f.xIn = x - 0.4f; f.z0 = r.zFore; f.z1 = r.zBack; f.y0 = y0; f.y1 = y1;
     f.seed = r.seed * 2u + (side > 0 ? 1u : 0u); f.lightCols = r.lightCols; f.louvreCols = r.louvreCols; f.screens = r.screens;
     for (const auto& [s, hole] : r.holes) if (s == side) f.holes.push_back(hole);
@@ -163,7 +165,7 @@ void ringOutside(Builder& b, const Shape& S, const RingSpec& r) {
     band(b, P, false, zc, r.frameW, r.frameProud, M_MID_B, M_RIM_DARK);
     if (!b.detail) continue;
     for (float s : {-1.f, 1.f}) for (float yb : {y0 + 0.35f, y1 - 0.35f})   // (bolt heads on the band at the flank's foot and top)
-      b.stud(vec3((x + r.frameProud) * s, yb, zc), AX * s, AZ, 0.07f, 0.07f, 0.03f, M_RIM_LIGHT, 0.02f);
+      b.stud(vec3((hz[1].x + r.frameProud) * s, yb, zc), AX * s, AZ, 0.07f, 0.07f, 0.03f, M_RIM_LIGHT, 0.02f);   // (on the band where it is)
   }
   if (!b.detail) return;
   // V grooves across the roof, the keel and the keel's chamfers: a dark seam with a lit lip on its aft side

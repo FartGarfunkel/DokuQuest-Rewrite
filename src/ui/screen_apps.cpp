@@ -4,6 +4,7 @@
 #include "ui/screen_apps.h"
 #include "client/session.h"
 #include "sim/ship.h"
+#include "sim/ship_fly.h"
 #include "sim/commands.h"
 #include "sim/shipcomp.h"
 #include "sim/shipcomp_font.h"
@@ -127,6 +128,10 @@ void appShip(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
   row("POWER", power ? "ON" : "OFF", power ? ui.th.good : ui.th.warn);
   row("FUEL", std::to_string(shipFuel(*lv)) + "/" + std::to_string(shipFuelCap(*lv)), ui.th.ink);
   if (bw > 30) { ui.bar(vec2(x2, y - 2), vec2(x2 + bw, y + 6), shipFuel(*lv) / (float)std::max(1, shipFuelCap(*lv)), ui.th.ink); y += 10; }
+  {   // the launch thrusters' charge (sim/ship_fly.h): a take-off's worth or not
+    const ShipFlightInfo FI = shipFlightInfo(*lv);
+    row("LIFT", std::to_string((int)FI.launch) + "/" + std::to_string((int)FI.launchMax), FI.launch >= FI.launchCost ? ui.th.ink : ui.th.warn);
+  }
   if (shipInTransit(*lv)) {
     std::string to = sh.contains("travel") && sh["travel"].is_object() ? sh["travel"].value("to", std::string()) : std::string();
     row("UNDER WAY", std::to_string((int)std::ceil(shipTransitLeft(*lv))) + "S TO " + shortPlace(to), ui.th.hot);
