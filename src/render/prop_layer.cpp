@@ -13,6 +13,7 @@
 #include "world/placement.h"
 #include "world/shapes.h"
 #include "render/chest_layer.h"
+#include "sim/fabricator.h"
 #include "sim/player.h"
 #include "sim/level.h"
 #include "audio/audio.h"
@@ -42,7 +43,7 @@ public:
           keys[i] = "prop:" + p; headKeys[i] = h.empty() ? keys[i] : "prop:" + h;
           vec3 lo, hi; propBounds(p, lo, hi); radius[i] = std::max(glm::length(lo), glm::length(hi)) + 0.2f;   // (a hull piece reaches past its cell)
           rests[i] = R.blocks[i].has("restsOn"); six[i] = R.blocks[i].has("facing6"); solidProp[i] = R.blocks[i].has("skinSolid");
-          if (R.blocks[i].has("container")) openings[i] = propOpening(p);   // (a crate or a locker opens in the world)
+          if (R.blocks[i].has("container") || p == "fabricator") openings[i] = propOpening(p);   // (a crate or a locker opens in the world; the fabricator prints)
         }
       }
     }
@@ -75,8 +76,29 @@ public:
       const float drop = rests[b] ? dropOnto(w.getBlock(p.x, p.y - 1, p.z)) : 0.f;   // (clutter: onto the top of what's under it)
       const mat4 m = glm::translate(mat4(1), rel + vec3(0, drop, 0)) * propCellMatrix(w.placeRec(p.x, p.y, p.z), sinkOffset(b, nb), meta);
       if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
+      // the fabricator (sim/fabricator.h): its body, its print head sweeping along the gantry while it prints (parked aside
+      // when the part is done), and the part itself on the bed, growing up from it layer by layer
+      if (openings[b] && openings[b]->printer) {
+        const VoxelModel& base = itemModel(keys[b] + "@base");
+        const VoxelModel& head = itemModel(keys[b] + "@part0");
+        if (base.ready() && head.ready()) {
+          const FabState fs = s.level ? fabState(*s.level, w, p) : FabState();
+          const float dx = fs.printing ? 0.2f * std::sin((float)f.time * 4.1f) : fs.ready ? -0.3f : 0.f;
+          VR.draw(base.gl, m * base.matrix(), L);
+          VR.draw(head.gl, m * glm::translate(mat4(1), vec3(dx, fs.printing ? 0.01f * std::sin((float)f.time * 9.f) : 0.f, 0)) * head.matrix(), L);
+          if (!fs.out.empty()) {
+            const VoxelModel& part = itemModel(fs.out);
+            if (part.ready()) {
+              const float grow = fs.ready ? 1.f : std::max(0.06f, fs.progress), sc = 0.3f;
+              const mat4 pm = m * glm::translate(mat4(1), vec3(0.02f, 0.09f, 0.03f)) * glm::scale(mat4(1), vec3(sc, sc * grow, sc)) * glm::translate(mat4(1), vec3(0, 0.5f, 0));
+              VR.draw(part.gl, pm * part.matrix(), L);
+            }
+          }
+          continue;
+        }
+      }
       // a container standing open (or swinging): its body and its lid or doors, each turned on its hinge
-      if (openings[b]) {
+      if (openings[b] && !openings[b]->printer) {
         auto it = opened.find({p.x, p.y, p.z});
         if (it != opened.end() && it->second.t > 0.001f) {
           const VoxelModel& base = itemModel(keys[b] + "@base");
@@ -103,7 +125,7 @@ public:
     bool mine = false; ivec3 mineAt{0};
     for (const ivec3& p : found) {
       const BlockId b = w.getBlock(p.x, p.y, p.z);
-      if (b >= openings.size() || !openings[b]) continue;
+      if (b >= openings.size() || !openings[b] || openings[b]->printer) continue;
       if (chestScreenWants(p)) { want.insert({p.x, p.y, p.z}); if (!mine) { mine = true; mineAt = p; } continue; }
       for (auto& e : s.level->entities()) if (e && e.get() != s.player && !e->removed && e->isPlayer() && e->realm == s.player->realm) {
         const Player& o = *static_cast<const Player*>(e.get());
