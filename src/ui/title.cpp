@@ -1,17 +1,17 @@
-// ui/title.cpp — the title screen (ui/title.js + the panorama from game/game.js): the name built from stone
-// blocks, a yellow splash line that bounces, grey buttons laid out like the old game, over a slowly turning
-// demo world; the version line opens What's new.
+// ui/title.cpp — the title screen: space where you last were (render/menu_scene.h: the world from orbit, the station,
+// your ship), the name across the top in the heading font with a cyan glow and the old splash line by it, the menu as
+// tabs of the tablet's glass stacked low on the left (the pad: up / down, A; Start opens Single Player), where you are
+// and the version (What's new) low on the right.
 #include "ui/ui.h"
 #include "ui/theme.h"
 #include "client/app.h"
 #include "client/session.h"
-#include "render/world_renderer.h"
+#include "render/menu_scene.h"
 #include "render/sky.h"
 #include "render/gl.h"
 #include "common/noise.h"
 #include "sim/rules.h"
 #include <imgui.h>
-#include <set>
 
 namespace dq {
 
@@ -24,135 +24,6 @@ static const char* const SPLASHES[] = {
   "Works offline!", "Couch co-op!", "Sail the seas!", "Windmills!", "Mind the Cinder Golem!", "Splash!",
 };
 
-// Five-row letters, '#' is a block.
-static const char* glyph(char c, int row) {
-  static const std::map<char, std::array<const char*, 5>> F = {
-    {'E', {"#####", "#....", "####.", "#....", "#####"}}, {'D', {"####.", "#...#", "#...#", "#...#", "####."}},
-    {'O', {".###.", "#...#", "#...#", "#...#", ".###."}}, {'K', {"#...#", "#..#.", "###..", "#..#.", "#...#"}},
-    {'U', {"#...#", "#...#", "#...#", "#...#", ".###."}}, {'Q', {".###.", "#...#", "#.#.#", "#..#.", ".##.#"}},
-    {'S', {".####", "#....", ".###.", "....#", "####."}}, {'T', {"#####", "..#..", "..#..", "..#..", "..#.."}}};
-  return F.at(c)[row];
-}
-
-// drawTitleLogo: "Doku" in mossy cobblestone, "Quest" in stone, cut from the game's own textures, with a
-// dark 3D edge down and to the right, light on the top/left edges and a thin black outline
-static unsigned buildLogo(const TileSet& ts, int& W, int& H) {
-  const char* word = "DOKUQUEST"; const int S = 16, DEPTH = 9;
-  struct Cell { int x, y; bool warm; };
-  std::vector<Cell> cells; int cx = 0;
-  for (int i = 0; word[i]; i++) {
-    int w = (int)strlen(glyph(word[i], 0));
-    for (int y = 0; y < 5; y++) for (int x = 0; x < w; x++) if (glyph(word[i], y)[x] == '#') cells.push_back({cx + x, y, i < 4});
-    cx += w + 1;
-  }
-  int cols = cx - 1;
-  W = cols * S + DEPTH + 4; H = 5 * S + DEPTH + 4;
-  std::set<std::pair<int, int>> filled; for (auto& c : cells) filled.insert({c.x, c.y});
-  auto has = [&](int x, int y) { return filled.count({x, y}) > 0; };
-  auto tileOf = [&](const char* name) -> std::vector<u8> {
-    auto it = ts.index.find(name); if (it == ts.index.end()) return {};
-    std::vector<u8> out(16 * 16 * 3); const u8* t = ts.tile(it->second); int st = ts.size / 16;
-    for (int j = 0; j < 16; j++) for (int i = 0; i < 16; i++) { const u8* p = t + ((size_t)(j * st) * ts.size + i * st) * 4; for (int k = 0; k < 3; k++) out[(j * 16 + i) * 3 + k] = p[k]; }
-    return out;
-  };
-  auto stone = tileOf("stone"); if (stone.empty()) stone = tileOf("cobblestone");
-  auto moss = tileOf("mossy_cobblestone"); if (moss.empty()) moss = stone;
-  std::vector<u8> img((size_t)W * H * 4, 0);
-  auto put = [&](int x, int y, float r, float g, float b) { if (x < 0 || y < 0 || x >= W || y >= H) return; u8* o = &img[((size_t)y * W + x) * 4]; o[0] = (u8)std::min(255.f, r); o[1] = (u8)std::min(255.f, g); o[2] = (u8)std::min(255.f, b); o[3] = 255; };
-  auto px = [&](const Cell& c, int i, int j) { const auto& t = c.warm ? moss : stone; if (t.empty()) return vec3(128); const u8* v = &t[((j % 16) * 16 + (i % 16)) * 3]; return vec3(v[0], v[1], v[2]); };
-  for (int k = DEPTH; k >= 1; k--) for (auto& c : cells) for (int j = 0; j < S; j++) for (int i = 0; i < S; i++) {
-    vec3 v = px(c, i, j); float f = 0.22f + 0.16f * (1 - (float)k / DEPTH);
-    put(2 + c.x * S + i + (int)std::lround(k * 0.35), 2 + c.y * S + j + k, v.r * f, v.g * f, v.b * f);
-  }
-  for (auto& c : cells) for (int j = 0; j < S; j++) for (int i = 0; i < S; i++) {
-    vec3 v = px(c, i, j); float f = 1;
-    if (j < 2 && !has(c.x, c.y - 1)) f = 1.35f; else if (i < 2 && !has(c.x - 1, c.y)) f = 1.22f;
-    else if (j >= S - 2 && !has(c.x, c.y + 1)) f = 0.7f; else if (i >= S - 2 && !has(c.x + 1, c.y)) f = 0.78f;
-    put(2 + c.x * S + i, 2 + c.y * S + j, v.r * f, v.g * f, v.b * f);
-  }
-  std::vector<u8> solid((size_t)W * H); for (size_t i = 0; i < solid.size(); i++) solid[i] = img[i * 4 + 3] ? 1 : 0;
-  for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
-    if (solid[(size_t)y * W + x]) continue;
-    if ((x > 0 && solid[(size_t)y * W + x - 1]) || (x < W - 1 && solid[(size_t)y * W + x + 1]) || (y > 0 && solid[(size_t)(y - 1) * W + x]) || (y < H - 1 && solid[(size_t)(y + 1) * W + x])) put(x, y, 12, 10, 8);
-  }
-  return makeTexture2D(W, H, img.data(), true, false, false);
-}
-
-// Slowly orbiting view of a demo world behind the title menu (game.js startPanorama).
-struct Panorama {
-  std::unique_ptr<Level> lv;
-  WorldRenderer wr;
-  std::unique_ptr<SkyRenderer> sky;
-  FrameCtx frame;
-  fs::path folder;
-  float yaw = 0.6f; double y = 0, cx = 8, cz = 8;   // (cx, cz: the spot it circles)
-  bool ok = false;
-  bool start(App& a) {
-    folder = userSub("cache") / "title-panorama";
-    std::error_code ec; fs::remove_all(folder, ec); fs::create_directories(folder, ec);
-    LevelInfo info; info.name = "title"; info.seedText = "emberwild-title"; info.seed = seedFromString("emberwild-title");
-    info.time = 0.18 * DAY_LEN;
-    info.rules = ruleDefaults(); info.rules["shipStart"] = false; info.rules["smoothTerrain"] = true; info.rules["_v"] = 1; info.rules["_v2"] = 3;   // (the land as new worlds have it: Smooth)
-    lv = std::make_unique<Level>(info, folder, a.pool.get(), &a.events);
-    frame.settings = &a.settings;
-    if (!wr.init(a.settings, a.tileTex)) return false;
-    sky = std::make_unique<SkyRenderer>(); sky->init();
-    wr.setWorld(&lv->world());
-    int top = 0;
-    if (DimGenerator* g = lv->gen->forDim(DIM_OVERWORLD)) {
-      // somewhere worth looking at: out from the middle, the first stretch that's mostly dry land, not frozen, not a peak
-      auto good = [&](int x, int z) {
-        int land = 0, n = 0;
-        for (int dz = -48; dz <= 48; dz += 24) for (int dx = -48; dx <= 48; dx += 24) {
-          ColumnSample s; g->sample(x + dx, z + dz, s); n++;
-          if (s.water < 0 && s.height >= 66 && s.height < 150 && s.temp > 100) land++;
-        }
-        return land * 10 >= n * 8;
-      };
-      bool found = false;
-      for (int r = 0; r <= 4096 && !found; r += 160)
-        for (int k = 0; k < (r ? 12 : 1) && !found; k++) {
-          const int x = (int)std::lround(r * std::cos(k * PI / 6)), z = (int)std::lround(r * std::sin(k * PI / 6));
-          if (good(x, z)) { cx = x + 0.5; cz = z + 0.5; found = true; }
-        }
-      for (int dz = -40; dz <= 40; dz += 8) for (int dx = -40; dx <= 40; dx += 8) { ColumnSample s; g->sample((int)cx + dx, (int)cz + dz, s); top = std::max(top, std::max((int)s.height, 64)); }
-    }
-    y = dimBase(DIM_OVERWORLD) + top + 14;   // (as alpha 20 had it: just over the highest ground about, looking out across the land, the sky above)
-    ok = true;
-    return true;
-  }
-  void stop() {
-    if (!lv) return;
-    wr.setWorld(nullptr);
-    lv.reset();
-    std::error_code ec; fs::remove_all(folder, ec);
-    ok = false;
-  }
-  void render(App& a) {
-    if (!ok) return;
-    yaw += (float)a.dt * 0.04f;
-    int R = std::min(a.settings.renderDist, 8);   // (4 chunks: the fog closed in 64 blocks off, the land a white wall past the nearest hill)
-    World& w = lv->world();
-    Camera& cam = frame.cam;
-    cam.pos = glm::dvec3(cx + std::sin(yaw) * 6, y, cz + std::cos(yaw) * 6);
-    cam.yaw = yaw + PI; cam.pitch = -0.28f; cam.fov = 70;
-    std::vector<StreamAnchor> anchors = {{vec3(cam.pos), R, false}};
-    w.stream(anchors, 3.0);
-    int dw, dh; SDL_GL_GetDrawableSize(a.window, &dw, &dh);
-    cam.aspect = dh > 0 ? (float)dw / dh : 1.f; cam.farZ = 1024;
-    cam.update();
-    frame.time = a.time; frame.width = dw; frame.height = dh;
-    sky->computeFrame(*lv, frame, R);
-    cam.update();
-    wr.update(cam, *a.pool, 3.0);
-    glViewport(0, 0, dw, dh);
-    glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glEnable(GL_CULL_FACE); glCullFace(GL_BACK); glFrontFace(GL_CCW);
-    sky->draw(frame);
-    wr.drawOpaque(frame); wr.drawCutout(frame); wr.drawTranslucent(frame);
-    glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE);
-  }
-};
-
 // rotate + scale the vertices added to a draw list since `start` around `c` (the bouncing splash)
 static void transformVerts(ImDrawList* dl, int start, ImVec2 c, float ang, float k) {
   float cs = std::cos(ang), sn = std::sin(ang);
@@ -162,22 +33,55 @@ static void transformVerts(ImDrawList* dl, int start, ImVec2 c, float ang, float
   }
 }
 
+// the title's tab: a pane of the tablet's glass reaching in from the left edge, its right end cut on a slant, a lit cyan
+// strip along the cut; under the pointer or the pad's highlight it slides out, brighter, its edge glowing
+static bool glassTab(const char* label, ImVec2 p, float w, float h, float slide, float z, bool& hot) {
+  using namespace ui;
+  ImGui::SetCursorScreenPos(p);
+  const bool hit = ImGui::InvisibleButton(label, ImVec2(w + slide + h * 0.5f, h), ImGuiButtonFlags_EnableNav);
+  hot = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && (navVisible() || app().input.usingPad()));   // (the pad's first highlight shows before any move)
+  const bool held = ImGui::IsItemActive();
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  const float x0 = p.x - 2 * z, x1 = p.x + w + slide, cut = h * 0.42f, y0 = p.y, y1 = p.y + h;
+  const ImVec2 pane[4] = {ImVec2(x0, y0), ImVec2(x1 + cut, y0), ImVec2(x1, y1), ImVec2(x0, y1)};
+  dl->AddConvexPolyFilled(pane, 4, hot ? IM_COL32(30, 100, 180, 205) : IM_COL32(8, 44, 96, 170));
+  dl->AddRectFilledMultiColor(ImVec2(x0, y0 + 1), ImVec2(x1, y0 + h * 0.45f), IM_COL32(150, 215, 255, hot ? 46 : 24), IM_COL32(150, 215, 255, hot ? 46 : 24), IM_COL32(150, 215, 255, 0), IM_COL32(150, 215, 255, 0));
+  // the lit strip along the cut, and the edge round the pane (a glow under the highlight)
+  const ImVec2 strip[4] = {ImVec2(x1 + cut + 3 * z, y0), ImVec2(x1 + cut + 9 * z, y0), ImVec2(x1 + 9 * z, y1), ImVec2(x1 + 3 * z, y1)};
+  dl->AddConvexPolyFilled(strip, 4, hot ? IM_COL32(170, 240, 255, 255) : IM_COL32(110, 210, 255, 190));
+  if (hot) for (int g = 3; g >= 1; g--) dl->AddPolyline(pane, 4, IM_COL32(120, 230, 255, 30 + 15 * (3 - g)), ImDrawFlags_Closed, (1.2f + g * 2.2f) * z);
+  dl->AddPolyline(pane, 4, hot ? IM_COL32(170, 238, 255, 235) : IM_COL32(90, 180, 240, 150), ImDrawFlags_Closed, std::max(1.f, 1.1f * z));
+  std::string t = label; const size_t hh = t.find("##"); if (hh != std::string::npos) t.resize(hh);
+  const ImVec2 ts = textSize(F_BIG, t.c_str());
+  const ImVec2 tp(std::round(p.x + 14 * z + slide * 0.6f), std::round(y0 + (h - ts.y) * 0.5f + (held ? 1 : 0)));
+  text(dl, F_BIG, tp + ImVec2(1, 1) * std::max(1.f, z), IM_COL32(0, 14, 34, 200), t.c_str());
+  text(dl, F_BIG, tp, hot ? IM_COL32(255, 255, 255, 255) : GLASS_TEXT, t.c_str());
+  if (hit) playClick();
+  return hit;
+}
+
 class TitleScreen : public Screen {
 public:
   const char* id() const override { return "title"; }
   bool showsWorld() const override { return false; }
   bool pausesGame() const override { return false; }
-  unsigned logo = 0; int lw = 0, lh = 0;
   std::string splash;
-  Panorama pano;
+  MenuScene scene;   // space where you last were (render/menu_scene.h)
+  float slide[6] = {};
   bool focusPending = true, newsChecked = false; double newsAt = -1;
   void onOpen(App& a) override {
     splash = SPLASHES[(size_t)(unixMillis() / 7) % (sizeof SPLASHES / sizeof SPLASHES[0])];
-    logo = buildLogo(a.tiles, lw, lh);
-    if (!a.session) pano.start(a);
+    if (!a.session) {
+      MenuPlace mp = lastMenuPlace(a.savesDir(), a.settings.playerName);
+      if (const char* w = std::getenv("DQ_MENU_PLACE"); w && *w) {   // (shots: "moon", "station", "ship"; "station@0.25": a quarter of the way through the day)
+        std::string ws = w; LevelInfo li = mp.info;
+        if (const size_t at = ws.find('@'); at != std::string::npos) { li.time = std::atof(ws.c_str() + at + 1) * DAY_LEN; ws.resize(at); }
+        MenuPlace o = menuPlaceNamed(ws, li); o.world = mp.world; mp = o;
+      }
+      scene.start(mp, a.height > 0 ? (float)a.width / a.height : 16.f / 9.f);
+    }
     newsCheck(a);
   }
-  void onClose(App& a) override { pano.stop(); if (logo) { glDeleteTextures(1, &logo); logo = 0; } }
   std::string versionText() const {
     std::string v = DQ_VERSION; size_t p = v.find("-alpha"); if (p != std::string::npos) v.erase(p, 6);
     return "DokuQuest Alpha v" + v + " \xC2\xB7 What's new";
@@ -196,74 +100,102 @@ public:
   }
   void draw(App& a) override {
     using namespace ui;
-    if (a.topScreen() == this || !a.session) pano.render(a);
+    if (!a.session) scene.render(a);
     float z = Z(), W = (float)a.width, H = (float)a.height;
     ImDrawList* bg = ImGui::GetBackgroundDrawList();
-    // radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(0,0,0,.45)) + linear-gradient(rgba(10,7,5,.05), rgba(10,7,5,.35))
-    if (!pano.ok) bg->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), col::rgb(0x1a1510));
-    bg->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(W, H), IM_COL32(10, 7, 5, 13), IM_COL32(10, 7, 5, 13), IM_COL32(10, 7, 5, 89), IM_COL32(10, 7, 5, 89));
-    // radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(0,0,0,.45))
-    radialVignette(bg, ImVec2(W * 0.5f, H * 0.45f), ImVec2(W * 0.75f, H * 0.75f), 0.35f, IM_COL32(0, 0, 0, 115));
+    if (a.session || !scene.ok()) bg->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), col::rgb(0x05070d));
+    // a soft shade low on the left, so the tabs read over a bright world
+    bg->AddRectFilledMultiColor(ImVec2(0, H * 0.45f), ImVec2(W * 0.5f, H), IM_COL32(0, 6, 18, 0), IM_COL32(0, 6, 18, 0), IM_COL32(0, 6, 18, 0), IM_COL32(0, 6, 18, 120));
     if (a.topScreen() != this) return;
     ImGui::SetNextWindowPos(ImVec2(0, 0)); ImGui::SetNextWindowSize(ImVec2(W, H));
     ImGui::Begin("##title", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus);
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    float uvw = W / z / 100.f, uvh = H / z / 100.f;
-    float logoW = std::min(720.f, 94 * uvw) * z, logoH = lh ? logoW * lh / lw : 0;
-    float gap = clampv(5 * uvh, 18.f, 46.f) * z;
-    float btnW = std::min(400.f, 90 * uvw) * z, btnH = (H / z < 520 ? 34 : 40) * z, bgap = (H / z < 520 ? 6 : 8) * z;
-    float total = logoH + gap + btnH * 6 + bgap * 5;
-    float y0 = std::max(16 * z, (H - total) * 0.5f), x0 = (W - logoW) * 0.5f;
-    if (logo) {
-      // drop-shadow(0 6px 10px rgba(0,0,0,.55))
-      for (int i = 3; i >= 1; i--) dl->AddImage((ImTextureID)(intptr_t)logo, ImVec2(x0, y0 + (4 + i * 2) * z), ImVec2(x0 + logoW, y0 + logoH + (4 + i * 2) * z), ImVec2(0, 0), ImVec2(1, 1), IM_COL32(0, 0, 0, 40));
-      dl->AddImage((ImTextureID)(intptr_t)logo, ImVec2(x0, y0), ImVec2(x0 + logoW, y0 + logoH));
+    const float uvw = W / z / 100.f, uvh = H / z / 100.f;
+    // ---- the name across the top: the heading font, "Doku" in the tablet's amber, "Quest" in its cool white, a cyan glow
+    {
+      const float k = clampv(std::min(12.f * uvw, 15.f * uvh), 40.f, 132.f) / fontPx(F_HUGE);
+      const char* w1 = "Doku"; const char* w2 = "Quest";
+      const ImVec2 s1 = textSize(F_HUGE, w1, 0, k), s2 = textSize(F_HUGE, w2, 0, k);
+      const float tw = s1.x + s2.x, y = std::round(std::max(10 * z, H * 0.05f));
+      const ImVec2 p1(std::round((W - tw) * 0.5f), y), p2(p1.x + s1.x, y);
+      const float g = std::max(1.f, 1.9f * z);
+      for (int r = 3; r >= 1; r--) for (int i = 0; i < 8; i++) {   // (the glow: the letters spread out round themselves, faint)
+        const float ang = i * PI / 4, d = g * r * 1.7f;
+        const ImVec2 o(std::cos(ang) * d, std::sin(ang) * d);
+        const ImU32 c = IM_COL32(90, 200, 255, 12 + 7 * (3 - r));
+        text(dl, F_HUGE, p1 + o, c, w1, 0, k); text(dl, F_HUGE, p2 + o, c, w2, 0, k);
+      }
+      const ImVec2 sh(0, std::max(2.f, 3 * z));
+      text(dl, F_HUGE, p1 + sh, IM_COL32(0, 10, 28, 230), w1, 0, k); text(dl, F_HUGE, p2 + sh, IM_COL32(0, 10, 28, 230), w2, 0, k);
+      text(dl, F_HUGE, p1, IM_COL32(255, 217, 135, 255), w1, 0, k); text(dl, F_HUGE, p2, IM_COL32(232, 244, 255, 255), w2, 0, k);
+      // a lit rule under it, fading at its ends
+      const float ry = y + s1.y * 0.96f, rw = tw * 0.62f, cx = W * 0.5f, rh = std::max(1.f, 1.5f * z);
+      dl->AddRectFilledMultiColor(ImVec2(cx - rw * 0.5f, ry), ImVec2(cx, ry + rh), IM_COL32(120, 230, 255, 0), IM_COL32(120, 230, 255, 220), IM_COL32(120, 230, 255, 220), IM_COL32(120, 230, 255, 0));
+      dl->AddRectFilledMultiColor(ImVec2(cx, ry), ImVec2(cx + rw * 0.5f, ry + rh), IM_COL32(120, 230, 255, 220), IM_COL32(120, 230, 255, 0), IM_COL32(120, 230, 255, 0), IM_COL32(120, 230, 255, 220));
+      // the splash, the old game's way: a line by the name, tipped and pulsing
+      const float fs = clampv(2.f * uvw, 12.f, 20.f) / fontPx(F_BIG);
+      const ImVec2 ts = textSize(F_BIG, splash.c_str(), 0, fs);
+      const ImVec2 br(p2.x + s2.x * 1.02f, y + s1.y * 1.1f), sp(br.x - ts.x, br.y - ts.y);
+      const int start = dl->VtxBuffer.Size;
+      textShadow(dl, F_BIG, sp, IM_COL32(255, 217, 135, 255), splash.c_str(), ImVec2(1, 1) * std::max(1.f, z), IM_COL32(40, 22, 0, 220), 0, fs);
+      float ph = std::fmod((float)a.time, 1.1f) / 0.55f; float tt = ph < 1 ? ph : 2 - ph; tt = tt * tt * (3 - 2 * tt);
+      transformVerts(dl, start, ImVec2(sp.x + ts.x * 0.5f, sp.y + ts.y * 0.5f), -14.f * PI / 180.f, 1 + 0.06f * tt);
     }
-    { // .mc-splash: right -1%, bottom -8%, rotate(-20deg), scale 1 → 1.09 every 0.55 s
-      float fs = clampv(2.5f * uvw, 13.f, 22.f) / fontPx(F_BIG);
-      ImVec2 ts = textSize(F_BIG, splash.c_str(), 0, fs);
-      ImVec2 br(x0 + logoW * 1.01f, y0 + logoH * 1.08f), p(br.x - ts.x, br.y - ts.y);
-      int start = dl->VtxBuffer.Size;
-      textShadow(dl, F_BIG, p, col::rgb(0xffff3c), splash.c_str(), ImVec2(2, 2) * z, col::rgb(0x3f3f00), 0, fs);
-      float ph = std::fmod((float)a.time, 1.1f) / 0.55f; float t = ph < 1 ? ph : 2 - ph; t = t * t * (3 - 2 * t);
-      transformVerts(dl, start, ImVec2(p.x + ts.x * 0.5f, p.y + ts.y * 0.5f), -20.f * PI / 180.f, 1 + 0.09f * t);
+    // ---- the tabs, stacked low on the left, each a little shorter than the one over it
+    static const char* const TABS[6] = {"Single Player", "Multiplayer", "Players & Skins", "How to Play", "Options", "Quit Game"};
+    const float th = std::round(clampv(5.2f * uvh, 30.f, 44.f) * z), gap = std::round(5 * z);
+    float wMax = 0; for (const char* t : TABS) wMax = std::max(wMax, textSize(F_BIG, t).x);
+    const float w0 = std::max(wMax + 5 * 14 * z + 40 * z, std::min(W * 0.26f, 300 * z));
+    float y = std::round(H - 6 * (th + gap) - 18 * z);
+    int act = -1;
+    for (int i = 0; i < 6; i++) {
+      if (i == 0 && focusPending && a.input.padCount() > 0) { ImGui::SetKeyboardFocusHere(); ImGui::SetNavCursorVisible(true); }
+      if (a.input.padCount() > 0) focusPending = false;   // a pad picked up later still gets its highlight
+      ImGui::PushID(i);
+      ImGui::PushStyleColor(ImGuiCol_NavCursor, IM_COL32(0, 0, 0, 0));   // (the tab's own glow is the highlight)
+      bool hot = false;
+      if (glassTab(TABS[i], ImVec2(0, y), w0 - i * 14 * z, th, slide[i], z, hot)) act = i;
+      ImGui::PopStyleColor();
+      slide[i] += ((hot ? 16 * z : 0) - slide[i]) * std::min(1.f, (float)a.dt * 12);
+      ImGui::PopID();
+      y += th + gap;
     }
-    float bx = (W - btnW) * 0.5f, by = y0 + logoH + gap;
-    auto row = [&](float y) { ImGui::SetCursorScreenPos(ImVec2(bx, y)); };
-    if (focusPending && a.input.padCount() > 0) { ImGui::SetKeyboardFocusHere(); ImGui::SetNavCursorVisible(true); }
-    if (a.input.padCount() > 0) focusPending = false;   // a pad picked up later still gets its highlight
-    row(by);
-    if (greyButton("Singleplayer", ImVec2(btnW, btnH))) a.pushScreen(makeWorldsScreen());
-    row(by += btnH + bgap);
-    if (greyButton("Multiplayer", ImVec2(btnW, btnH))) a.pushScreen(makeMultiplayerScreen());
-    row(by += btnH + bgap);
-    if (greyButton("Players & Skins", ImVec2(btnW, btnH))) a.pushScreen(makePlayersScreen());
-    row(by += btnH + bgap);
-    if (greyButton("How to Play", ImVec2(btnW, btnH))) a.pushScreen(makeHowToScreen());
-    row(by += btnH + bgap);
-    float half = (btnW - bgap) * 0.5f;
-    if (greyButton("Options...", ImVec2(half, btnH))) a.pushScreen(makeOptionsScreen());
-    ImGui::SameLine(0, bgap);
-    if (greyButton("Quit Game", ImVec2(half, btnH))) a.quit = true;
-    // version (bottom left) and storage line (bottom right)
+    switch (act) {
+      case 0: a.pushScreen(makeWorldsScreen()); break;
+      case 1: a.pushScreen(makeMultiplayerScreen()); break;
+      case 2: a.pushScreen(makePlayersScreen()); break;
+      case 3: a.pushScreen(makeHowToScreen()); break;
+      case 4: a.pushScreen(makeOptionsScreen()); break;
+      case 5: a.quit = true; break;
+      default: break;
+    }
+    // ---- low on the right: where this is, and the version (What's new)
     std::string ver = versionText();
     bool isNew = a.settings.extra.value("seenVersion", "") != DQ_VERSION;
-    ImVec2 vs = textSize(F_BODY, ver.c_str(), 0, 14.f / 15.f);
-    ImVec2 vp(8 * z, H - 6 * z - vs.y);
+    ImVec2 vs = textSize(F_BODY, ver.c_str());
+    const float newW = isNew ? textSize(F_SMALL, "New").x + 18 * z : 0;
+    const float hintLift = a.input.usingPad() ? textSize(F_SMALL, "Ag").y + 22 * baseZoom() : 0;   // (over the pad's button hints, ui/theme.cpp drawPadHints)
+    ImVec2 vp(std::round(W - 12 * z - vs.x - newW), std::round(H - 10 * z - vs.y - hintLift));
     ImGui::SetCursorScreenPos(vp);
     bool vClick = ImGui::InvisibleButton("##version", vs);
-    bool vHot = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && navVisible());
-    textShadow(dl, F_BODY, vp, vHot ? col::rgb(0xffffa0) : col::white, ver.c_str(), ImVec2(2, 2) * z, col::rgb(0x3f3f3f), 0, 14.f / 15.f);
-    if (vHot) dl->AddLine(ImVec2(vp.x, vp.y + vs.y), ImVec2(vp.x + vs.x, vp.y + vs.y), col::rgb(0xffffa0), 1 * z);
+    bool vHot = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && (navVisible() || a.input.usingPad()));
+    text(dl, F_BODY, vp, vHot ? IM_COL32(255, 255, 255, 255) : GLASS_DIM, ver.c_str());
+    if (vHot) dl->AddLine(ImVec2(vp.x, vp.y + vs.y), ImVec2(vp.x + vs.x, vp.y + vs.y), GLASS_CYAN, 1 * z);
     if (isNew) {
       ImVec2 tp(vp.x + vs.x + 8 * z, vp.y); ImVec2 ts = textSize(F_SMALL, "New");
-      dl->AddRectFilled(tp, tp + ImVec2(ts.x + 10 * z, vs.y), col::rgb(0xc8261e), 2 * z);
-      text(dl, F_SMALL, tp + ImVec2(5 * z, (vs.y - ts.y) * 0.5f), col::white, "New");
+      glassKey(dl, tp, tp + ImVec2(ts.x + 10 * z, vs.y), true, false, 3 * z);
+      text(dl, F_SMALL, tp + ImVec2(5 * z, (vs.y - ts.y) * 0.5f), GLASS_TEXT, "New");
     }
     if (vClick) { ui::playClick(); markSeen(a); a.pushScreen(makeNewsScreen()); }
-    const char* foot = "Worlds save automatically in the game folder";
-    ImVec2 fs = textSize(F_MID, foot);
-    textShadow(dl, F_MID, ImVec2(W - 8 * z - fs.x, H - 6 * z - fs.y), IM_COL32(255, 255, 255, 217), foot, ImVec2(2, 2) * z, col::rgb(0x3f3f3f, 217));
+    if (scene.ok() && !a.session) {
+      const MenuPlace& mp = scene.place();
+      const std::string c = mp.caption, w = mp.world.empty() ? std::string("A new journey") : mp.world;
+      const ImVec2 cs = textSize(F_BIG, c.c_str()), ws = textSize(F_MID, w.c_str());
+      const float cy = vp.y - 10 * z - ws.y - cs.y, right = W - 12 * z;
+      dl->AddRectFilled(ImVec2(right - std::max(cs.x, ws.x), cy - 6 * z), ImVec2(right, cy - 6 * z + std::max(1.f, 1.2f * z)), IM_COL32(110, 210, 255, 170));
+      text(dl, F_BIG, ImVec2(std::round(right - cs.x), std::round(cy)), GLASS_TEXT, c.c_str());
+      text(dl, F_MID, ImVec2(std::round(right - ws.x), std::round(cy + cs.y + 2 * z)), IM_COL32(255, 217, 135, 230), w.c_str());
+    }
     ImGui::End();
   }
 };

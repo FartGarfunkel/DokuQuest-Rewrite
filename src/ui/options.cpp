@@ -27,7 +27,7 @@ using namespace ui;
 namespace {
 int controlGroup(const std::string& id) {
   if (id == "attack" || id == "use" || id == "pick" || id == "drop" || id == "swap" || id == "place" || id == "spell" || id == "castQuick" || id == "castLeft" || id == "stable") return 0;
-  if (id == "forward" || id == "back" || id == "left" || id == "right" || id == "jump" || id == "sneak" || id == "sprint" || id == "crawl") return 1;
+  if (id == "forward" || id == "back" || id == "left" || id == "right" || id == "jump" || id == "sneak" || id == "sprint" || id == "crawl" || id == "dampers") return 1;
   if (id == "inventory" || id == "chat" || id == "command" || id == "skills" || id == "map" || id == "journal" || id == "spellbook" || id == "playerList" || id == "pause") return 2;
   if (id == "hideHud") return 3;
   if (id.rfind("slot", 0) == 0 || id == "prev" || id == "next" || id == "hotbarRow") return 4;
@@ -421,7 +421,7 @@ private:
         kit.customEnd();
       }
     }
-    if (!kit.searching()) kit.note("Esc always pauses and can't be changed. On a controller, tap sneak twice to crawl. A controller with mixed-up buttons? Set it up first (Controller \xE2\x86\x92 Set Up), then change actions here.");
+    if (!kit.searching()) kit.note("Esc always pauses and can't be changed. On a controller, tap sneak twice to crawl (floating in no gravity: to switch the pack's dampening). A controller with mixed-up buttons? Set it up first (Controller \xE2\x86\x92 Set Up), then change actions here.");
   }
 
   // ---- Asset Packs: the Textures, Selected and Available lists ----
@@ -468,6 +468,7 @@ private:
   }
 };
 std::unique_ptr<Screen> makeOptionsScreen() { return std::make_unique<OptionsScreen>(); }
+std::unique_ptr<Screen> makeOptionsScreenAt(int page) { return std::make_unique<OptionsScreen>(std::clamp(page, 0, (int)P_SEARCH)); }
 // the keys are on the Controls page; the old Controls screen opens it there
 std::unique_ptr<Screen> makeControlsScreen() { return std::make_unique<OptionsScreen>(P_CONTROLS); }
 

@@ -10,6 +10,12 @@
 #include "assets/prop_lowpoly.h"
 #include "ui/touch_screen.h"
 #include "ui/screen_apps.h"
+#include "sim/fabricator.h"
+#include "sim/level.h"
+#include "sim/rules.h"
+#include "sim/events.h"
+#include "common/threadpool.h"
+#include "common/fs.h"
 #include <cstdio>
 #include <cmath>
 #include <string>
@@ -47,6 +53,20 @@ int main(int argc, char** argv) {
     check(touchNearest(B, vec2(35, 20), vec2(1, 0)) == 2, "the pad steps right to the next button that way");
     check(touchNearest(B, vec2(65, 30), vec2(-1, 0)) == 1, "and back left");
     check(touchNearest(B, vec2(65, 30), vec2(0, -1)) == -1 || touchNearest(B, vec2(65, 30), vec2(0, -1)) == 1, "up: only a button above");
+  }
+  // ---- text always fits its screen (the owner, 2026-12-02: "some text still runs off screens") ----
+  {
+    TouchUi ui; ui.size = vec2(120, 60); ui.begin();
+    ui.text(vec2(6, 6), "A VERY LONG LINE OF SHIP TEXT THAT WOULD RUN OFF", 0xffffff, 2);
+    ui.text(vec2(6, 50), "BELOW THE FOOT", 0xffffff);
+    bool ok = !ui.texts.empty(); for (const auto& t : ui.texts) ok = ok && t.lo.x >= 0 && t.hi.x <= ui.size.x - ui.edge + 0.01f && t.hi.y <= ui.size.y;
+    check(ok && ui.texts.size() == 1, "a big line too wide shrinks and is cut inside the edge; one past the foot isn't drawn");
+    const auto L = ui.wrapLines("NEEDS FOCUS LENS (FROM THE WRECK 398 BLOCKS SOUTH-EAST OF WHERE YOU FIRST CAME DOWN)", 100);
+    bool fits = L.size() >= 4; for (const auto& l : L) fits = fits && ui.textWidth(l) <= 100;
+    check(fits, "a long line wraps at its words into lines that each fit (" + std::to_string(L.size()) + " lines)");
+    const auto W = ui.wrapLines("SUPERCALIFRAGILISTICEXPIALIDOCIOUS", 70);
+    bool fitsW = W.size() >= 2; for (const auto& l : W) fitsW = fitsW && ui.textWidth(l) <= 70;
+    check(fitsW, "a word longer than the line is broken");
   }
   // ---- the props' screens in their cells (the registry's blocks and the kit's models) ----
   CoreOptions co; co.server = true; co.userDirOverride = "build/scratch/dq-test-wscreens";
@@ -123,6 +143,22 @@ int main(int argc, char** argv) {
       }
       check(propKey(std::string("prop:") + n + "@base"), std::string(n) + ": its part's model key is a prop's");
     }
+  }
+  // ---- the fabricator prints on real seconds (sim/fabricator.h): the day's own clock runs at a sixth of that in the day
+  // and stops with the day-night cycle off, which left a print never done
+  {
+    ThreadPool pool(1); EventBus bus;
+    LevelInfo li; li.name = "FabClock"; li.seedText = "fab";
+    auto lvp = Level::create(userSub("saves"), li, &pool, &bus);
+    Level& L = *lvp;
+    L.info.time = DAY_LEN * 0.1;   // (the middle of a long day)
+    const double c0 = fabClock(L);
+    for (int i = 0; i < 90; i++) L.tick(TICK_DT);
+    check(std::fabs(fabClock(L) - c0 - 3.0) < 0.05, "in the day, 3 s of ticks are 3 s on the fabricator's clock (" + std::to_string(fabClock(L) - c0) + ")");
+    L.info.rules["daylightCycle"] = false;
+    const double c1 = fabClock(L), t1 = L.info.time;
+    for (int i = 0; i < 90; i++) L.tick(TICK_DT);
+    check(L.info.time == t1 && std::fabs(fabClock(L) - c1 - 3.0) < 0.05, "with the day stopped the fabricator's clock still runs");
   }
   printf("passes=%d fails=%d\n", passes, fails);
   return fails ? 1 : 0;
