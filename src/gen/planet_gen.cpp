@@ -37,6 +37,7 @@
 #include <mutex>
 #include <unordered_map>
 #include "gen/far_sites.h"
+#include "gen/settlements.h"
 
 namespace dq {
 
@@ -292,6 +293,7 @@ public:
     places(c, HFa);
     sites(c);
     lair(c);
+    settlements(c, HFa);   // (its peoples' villages: the land levelled under them, eased round them)
     landOf(c, HFa);   // (the smooth land fill: the ground near its height from its fraction; arches, blobs and hollows from their blocks)
   }
 
@@ -728,6 +730,69 @@ public:
     for (const FarSite& s : v) buildFarSite(s, *S, W);
   }
 
+  // ---- the settlements (gen/settlements.h): any whose reach comes into this chunk, built as far as it does ----
+  const json* settleSpec() const {
+    if (!newLand || skyWorld()) return nullptr;
+    auto it = C.land.find("settlements");
+    return it != C.land.end() && it->is_object() && it->value("inhabited", false) ? &*it : nullptr;
+  }
+  // a settlement of radius r at (x, z): its land flat enough (within the table's flatness over its disc), out of any sea,
+  // on no floating span, clear of the far sites and the boss's lair; F its ground (the land's mean there)
+  bool settleLand(int x, int z, int r, int& F, int& rough) const {
+    const u64 key = ((u64)(u32)x << 32) ^ ((u64)(u32)z) ^ ((u64)r << 58);
+    { std::lock_guard<std::mutex> lk(siteMx); auto it = settleMemo.find(key); if (it != settleMemo.end()) { F = it->second.first; rough = it->second.second; return F != INT32_MIN; } }
+    const int flat = settleTable().value("numbers", json::object()).value("flatness", 14);
+    int lo = INT32_MAX, hi = INT32_MIN; double sum = 0; int n = 0; bool ok = true;
+    const double rr0 = r * 0.8;   // (its buildings come to about there; the land eased beyond)
+    for (double rr : {0.0, rr0 * 0.35, rr0 * 0.7, rr0}) for (int k = 0; k < (rr == 0 ? 1 : 12) && ok; k++) {
+      const double a = k * 0.5235988;
+      ColumnSample q; sample(x + (int)std::lround(std::cos(a) * rr), z + (int)std::lround(std::sin(a) * rr), q);
+      if (q.floatBottom >= 0 || q.water >= 0 || q.height < 12 || q.height > 226) { ok = false; break; }
+      lo = std::min(lo, (int)q.height); hi = std::max(hi, (int)q.height); sum += q.height; n++;
+    }
+    if (ok && hi - lo > flat) ok = false;
+    int f = ok ? (int)std::lround(0.5 * (sum / std::max(1, n)) + 0.25 * (lo + hi)) : INT32_MIN;   // (between its mean and its middle: the least cut and fill)
+    rough = ok ? hi - lo : 0;
+    if (ok && fluid && f <= fluidLevel) ok = false;
+    if (ok && C.land.contains("lair") && C.land["lair"].is_object()) {
+      const json& K = C.land["lair"];
+      if (std::hypot((double)(x - K.value("x", 0)), (double)(z - K.value("z", 0))) < r + K.value("r", 14) + 30) ok = false;
+    }
+    if (ok && siteSpec()) {
+      std::vector<FarSite> v;
+      sitesIn(x - r - 24, z - r - 24, x + r + 24, z + r + 24, v);
+      for (const FarSite& fs : v) if (std::hypot((double)(fs.x - x), (double)(fs.z - z)) < r + 22) { ok = false; break; }
+    }
+    if (!ok) f = INT32_MIN;
+    std::lock_guard<std::mutex> lk(siteMx);
+    settleMemo[key] = {f, rough};
+    F = f;
+    return ok;
+  }
+  void settlesIn(int x0, int z0, int x1, int z1, std::vector<SettleSite>& out) const override {
+    const json* S = settleSpec();
+    if (!S) return;
+    std::call_once(padOnce, [this] { findPad(); });
+    settleSitesIn(*S, padX, padZ, x0, z0, x1, z1, [this](int x, int z, int r, int& F, int& rough) { return settleLand(x, z, r, F, rough); }, out);
+  }
+  void settlements(Chunk& c, double (*top)[16]) const {
+    const json* S = settleSpec();
+    if (!S) return;
+    const int bx = c.cx * 16, bz = c.cz * 16;
+    std::vector<SettleSite> v;
+    settlesIn(bx - SETTLE_REACH, bz - SETTLE_REACH, bx + 15 + SETTLE_REACH, bz + 15 + SETTLE_REACH, v);
+    if (v.empty()) return;
+    Put P{c, bx, bz};
+    SettleWriter W;
+    W.put = [&](int x, int y, int z, BlockId id, u8 m) { P.set(x, y, z, id, m); };
+    W.be = [&](int x, int y, int z, json e) { P.be(x, y, z, std::move(e)); };
+    W.ground = [&](int x, int z) { ColumnSample q; sample(x, z, q); return (int)q.height; };
+    W.get = [&](int x, int y, int z) -> BlockId { return P.in(x, z) && y >= 0 && y < 256 ? c.get(x - bx, y, z - bz) : AIR; };
+    W.groundBlock = [&](int x, int z, int depth) -> BlockId { const std::vector<Layer>& gl = grid ? groundAt(x, z, (int)std::floor(height(x, z))) : surface; return gl.empty() ? (rock.empty() ? AIR : rock[0].id) : layered(gl, depth); };
+    W.bx = bx; W.bz = bz; W.fluid = fluid; W.fluidLevel = fluidLevel;
+    for (const SettleSite& s : v) if (auto plan = settlePlan(s)) buildSettlement(*plan, W, top);
+  }
+
   // ---- a boss's lair (gen/far_life.h): a ring of its world's spires and old bones round where it sleeps ----
   void lair(Chunk& c) const {
     const json& L = C.land;
@@ -821,6 +886,7 @@ private:
   bool islands = false; int iCell = 72; double iChance = 0.8, iRMin = 9, iRMax = 24, iYMin = 108, iYMax = 168, iDepth = 1;
   std::vector<Flora> flora, decor, basics;
   mutable std::mutex siteMx; mutable std::unordered_map<u64, u8> siteMemoMap;   // (sitesIn's answers by place)
+  mutable std::unordered_map<u64, std::pair<int, int>> settleMemo;   // (settleLand's answers by place and size: its ground (or INT32_MIN), its roughness)
   mutable std::once_flag padOnce; mutable int padX = 0, padZ = 0;   // (the landing ground: found once, the first time asked)
   static Flora floraOf(BlockId id, const json& f) {
     const std::string on = f.value("on", std::string("surface"));

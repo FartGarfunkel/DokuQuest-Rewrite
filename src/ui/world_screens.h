@@ -39,9 +39,11 @@ bool worldScreenCovers(ivec3 pos, int idx);
 // the sim's screenOpen (ui/ui_main.cpp): the computer, its keyboard, the helm's charts, a stall, the job board taken on
 // their screens in the world (false: none there to use, the old menu opens)
 bool worldScreenOpen(App& a, const std::string& kind, const ivec3* pos, const std::string& stall);
+// a settlement's folk's talk sheet beside them (sim/settlements.h: a settler used); false: the screens in the world are off
+bool worldScreenTalk(App& a, u32 npc);
 // what render/world_screens_layer.cpp paints this frame: the screen you took, the one you point at, the others' in use
 // (each with its fingertip), and the painting of one into its picture
-struct ScreenPaintJob { ivec3 pos{0}; int idx = 0; ScreenFace face; vec2 px{0}, ptr{-1}; SiteKind kind = SiteKind::Computer; std::string stall; bool mine = true; };
+struct ScreenPaintJob { ivec3 pos{0}; int idx = 0; ScreenFace face; vec2 px{0}, ptr{-1}; SiteKind kind = SiteKind::Computer; std::string stall; bool mine = true; u32 npc = 0; };
 std::vector<ScreenPaintJob> worldScreensJobs();
 void worldScreensPaintOne(GameSession& s, const ScreenPaintJob& j, ImDrawList* dl, double time);
 void registerWorldScreensLayer();

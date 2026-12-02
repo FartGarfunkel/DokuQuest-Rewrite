@@ -1,0 +1,275 @@
+{
+ "_doc": "Settlements: a quick tour of the first settlement on s0p0 (seed hello): from over it, a street, each interior kind from a corner and the door. Shots to build/tmp/settle/shots/.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship goto nextstar"
+  },
+  {
+   "secs": 2,
+   "do": "expect",
+   "orbitPrefix": "s"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land s0p0"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s0p0",
+   "realmNot": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "do": "select",
+   "slot": 6
+  },
+  {
+   "wait": 200,
+   "do": "cmd",
+   "text": "/settle list"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle go"
+  },
+  {
+   "wait": 600,
+   "do": "cmd",
+   "text": "/settle at plaza aerial"
+  },
+  {
+   "wait": 400,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/aerial.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at plaza street"
+  },
+  {
+   "wait": 300,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/street.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at tavern corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/tavern_corner.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at tavern door"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/tavern_door.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at hall corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/hall_corner.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at hall door"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/hall_door.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at workshop corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/workshop_corner.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at workshop door"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/workshop_door.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at storehouse corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/storehouse_corner.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at storehouse door"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/storehouse_door.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at shrine corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/shrine_corner.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at shrine door"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/shrine_door.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at crypt corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/crypt_corner.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at crypt door"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/crypt_door.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at alchemy corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/alchemy_corner.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at alchemy door"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/alchemy_door.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at mage corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/mage_corner.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at mage door"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/mage_door.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at house corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/house_corner.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at house door"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/house_door.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at tavern out"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/tavern_out.png"
+  },
+  {
+   "wait": 30,
+   "do": "quit"
+  }
+ ]
+}
