@@ -106,7 +106,7 @@ private:
     std::string st; DockPose pose;
     if (!shipStationPose(s.level->info, st, pose) || st != here) return;
     const std::string design = shipDesignOf(*s.level);
-    const hull::Model* M = hull::shipHull(design, (i32)s.level->info.seed);
+    const hull::Model* M = hull::shipHullFor(*s.level);   // (as it stands, or the ship builder's preview: sim/ship_builder.h)
     if (!M) return;
     Built* B = meshForModel(s, M, "ship:" + design);
     if (!B) return;

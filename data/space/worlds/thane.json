@@ -1,0 +1,11 @@
+{
+ "_doc": "Thane's record by hand (gen/planet_record.h). The ringed giant: skyrock islands over a stormy cloud deck; its land and resources are its card's own (data/space/bodies.json).",
+ "biome": "giant", "subType": "sky_isles", "terrain": "hand-made islands over a cloud deck",
+ "sea": "none",
+ "flora": 2, "life": 2,
+ "weather": "lightning", "storms": "lightning", "stormy": 1,
+ "hazards": ["lightning", "tornadoes"],
+ "tier": 4,
+ "palette": {"rock": "andesite", "cloud": "ochre_froglight_side", "crystal": "prismarine", "plant": "bamboo_stalk", "membrane": "phantom", "glow": "verdant_froglight_side", "sand": "silver_sand"},
+ "dominantTier": 2
+}

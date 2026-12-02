@@ -9,11 +9,17 @@
 #include "core/registry.h"
 #include "gen/generator.h"
 #include "gen/space_bodies.h"
+#include "gen/planet_record.h"
+#include "gen/terrain_layers.h"
+#include "gen/scatter.h"
+#include "sim/level.h"
+#include <algorithm>
 #include "world/chunk.h"
 #include "world/dims.h"
 #include <cmath>
 #include <memory>
 #include <cstdio>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <set>
@@ -76,6 +82,13 @@ static const char* STRIDER = R"({
 
 static void testParts() {
   printf("[part trees: slots, variants, child slots; one seeded pick per slot, by its own path]\n");
+  // a family file in data/parts loads (written before the library's first read, taken away after)
+  const fs::path famFile = dataDir() / "parts" / "zz_test_family.json";
+  {
+    std::error_code ec; fs::create_directories(famFile.parent_path(), ec);
+    std::ofstream(famFile) << R"({"trees": {"fern": {"kit": "fern", "slots": [{"slot": "frond", "count": [3, 6], "variants": [{"id": "curl"}, {"id": "flat"}]}]},
+                                            "rock": {"slots": [{"slot": "body", "variants": [{"id": "lump"}, {"id": "slab", "rare": true}]}]}}})";
+  }
   const PartTree T = treeOf("test/strider", STRIDER);
   check(T.slots.size() == 3 && T.kit == "strider" && T.rig == "quad" && T.extra.contains("sliders"), "a tree reads: its slots, its kit and rig, the family's own fields kept");
   check(partTreeProblem(T).empty(), "the strider holds together: " + partTreeProblem(T));
@@ -214,6 +227,9 @@ static void testParts() {
   }
   // the data: every tree in data/parts loads, holds together and picks
   {
+    const PartTree* fern = partTree("zz_test_family/fern");
+    check(fern && partTree("zz_test_family/rock") && fern->kit == "fern" && pickParts(*fern, 3).parts.size() >= 3, "a family file's trees load by \"<family>/<name>\"");
+    std::error_code ec; fs::remove(famFile, ec);
     bool all = true; std::string bad;
     for (const std::string& k : partTreeKeys()) {
       const PartTree* t = partTree(k);
@@ -276,9 +292,21 @@ static std::unique_ptr<WorldGen> planetGen(const std::string& body, i32 seed) {
   return std::make_unique<WorldGen>(o);
 }
 static const std::vector<std::pair<int, int>> PROBE_CHUNKS = {{0, 0}, {5, -3}, {-12, 7}, {40, 40}, {2, 130}, {-3, -131}};
-// what the four hand-made worlds' land was before the layers (recorded from gen/planet_gen.cpp at smooth-world 6311ac85):
-// the refactor must leave every block where it was
+// the four hand-made worlds' land, block for block (with their samples and spawn heights): recorded from the merged
+// generator (the layers and planet life's decor and plants, smooth-world 1ac0a435); the layers must leave it as it is
 static const std::map<std::string, u64> GOLDEN = {
+    {"moon@424242", 0xe289ca68054c8a13ull},
+    {"moon@-7", 0x7446c463ab355404ull},
+    {"rust@424242", 0x8f68a2195975ed1full},
+    {"rust@-7", 0x062872f08c6c0553ull},
+    {"thane@424242", 0x9cc04a486c9b96b3ull},
+    {"thane@-7", 0x2fce9817c4990c5cull},
+    {"brimstone@424242", 0xc944cf4aaaad3f19ull},
+    {"brimstone@-7", 0x39af59d83ce061e4ull},
+};
+// ... and as it was before the layers and planet life (gen/planet_gen.cpp at smooth-world 6311ac85, its cards then):
+// "test_procgen spotcheck <that bodies.json>" runs those cards through today's generator against these
+static const std::map<std::string, u64> GOLDEN_BEFORE = {
     {"moon@424242", 0xe56d194476bf3413ull},
     {"moon@-7", 0x7d4a4a0f6fed84d1ull},
     {"rust@424242", 0xff0d404316f970d8ull},
@@ -303,18 +331,546 @@ static void testLandGolden(bool print) {
     }
 }
 
+// ---------------------------------------------------------------- the planet record
+static int countFiles(const fs::path& dir) { int n = 0; std::error_code ec; for (auto it = fs::recursive_directory_iterator(dir, ec); it != fs::recursive_directory_iterator(); it.increment(ec)) n++; return n; }
+static PlanetAddress addr(i32 seed, const std::string& sys, int body, const std::string& star, int ring) {
+  PlanetAddress a; a.worldSeed = seed; a.system = sys; a.body = body; a.key = sys + "p" + std::to_string(body); a.starClass = star; a.ring = ring; a.coreLy = ring > 0 ? 45000 - 400.0 * ring : 30000;
+  return a;
+}
+static bool blockKnown(const std::string& k) { return reg().blockId(k) != AIR || k == "air"; }
+static void landBlocks(const json& land, std::set<std::string>& out) {
+  for (const char* k : {"surface", "rock"}) for (auto& l : land.value(k, json::array())) if (l.is_array() && !l.empty()) out.insert(l[0].get<std::string>());
+  for (auto& p : land.value("patches", json::array())) out.insert(p.value("block", std::string()));
+  for (auto& o : land.value("ores", json::array())) out.insert(o.value("block", std::string()));
+  if (land.contains("fluid")) out.insert(land["fluid"].value("block", std::string()));
+  if (land.contains("grid")) for (auto& [band, row] : land["grid"]["rows"].items()) for (auto& g : row) for (auto& l : g) out.insert(l[0].get<std::string>());
+}
+
+static void testRecord(const std::string& ud) {
+  printf("[the planet record: rolled from the address, kept in memory, never saved]\n");
+  const json& K = planetKinds(); const json& TK = terrainKinds(); const json& P = paletteKinds();
+  check(K.contains("biomes") && TK.contains("kinds") && P.size() >= 50, "the tables load (" + std::to_string(K["biomes"].size()) + " biome kinds, " + std::to_string(TK["kinds"].size()) + " terrain kinds, " + std::to_string(P.size()) + " palette kinds)");
+  {
+    int small = 0; size_t total = 0;
+    for (auto& [k, v] : P.items()) { const size_t n = v["swatches"].size(); total += n; if (n < 8) small++; }
+    check(TK["kinds"].size() == 10, "our ten terrain kinds");
+    check(small <= 8 && total >= 500, "palettes: about sixty kinds of 8 to 64 swatches (" + std::to_string(total) + " swatches; " + std::to_string(small) + " kinds under 8)");
+  }
+  // the same address, the same record
+  const PlanetAddress a = addr(424242, "s2", 1, "amber", 2);
+  const PlanetRecord r1 = rollPlanet(a), r2 = rollPlanet(a);
+  check(r1.toJson() == r2.toJson(), "the same address rolls the same record (" + r1.biome + "/" + r1.subType + " on " + r1.terrain + ")");
+  // variety: across many addresses and seeds
+  std::map<std::string, int> biomes, terrains, subs; std::set<std::string> leaves, rocks, seas; int rich = 0, n = 0;
+  bool exoticAmber = false, lushNear = false, blocksOk = true, palOk = true, ironOk = true; std::string badBlocks;
+  for (const char* star : {"amber", "red", "green", "blue", "violet"})
+    for (i32 seed : {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12})
+      for (int ring : {1, 2, 3, -1})
+        for (int body = 0; body < 3; body++) {
+          const PlanetRecord R = rollPlanet(addr(seed, "s" + std::to_string(ring < 0 ? 9 : ring), body, star, ring));
+          n++; biomes[R.biome]++; terrains[R.terrain]++; subs[R.biome + "/" + R.subType]++; seas.insert(R.sea); rich += R.rich;
+          if (R.palette.count("leaf")) leaves.insert(R.palette.at("leaf").name);
+          if (R.palette.count("rock")) rocks.insert(R.palette.at("rock").name);
+          if (R.biome == "exotic" && std::string(star) == "amber") exoticAmber = true;
+          if (R.biome == "lush" && ring >= 1 && ring <= 2) lushNear = true;
+          std::set<std::string> bl; landBlocks(R.land, bl);
+          for (const std::string& b : bl) if (!blockKnown(b)) { blocksOk = false; badBlocks += " " + b; }
+          palOk &= R.palette.size() == P.size();
+          ironOk &= std::any_of(R.resources.begin(), R.resources.end(), [](const PlanetResource& p) { return p.block == "iron_ore"; });
+        }
+  auto keys = [](const std::map<std::string, int>& m) { std::string s; for (auto& [k, v] : m) s += " " + k + "=" + std::to_string(v); return s; };
+  check(biomes.size() >= 10, "worlds of every kind turn up:" + keys(biomes));
+  check(terrains.size() == 10, "every terrain kind turns up:" + keys(terrains));
+  check(subs.size() >= 30, "and many sub-types (" + std::to_string(subs.size()) + ")");
+  check(seas.size() >= 4 && rich > n / 12 && rich < n / 3, "seas of every class and a rich world now and then (" + std::to_string(rich) + " of " + std::to_string(n) + ")");
+  check(leaves.size() >= 15 && rocks.size() >= 8, "palette picks vary world to world (" + std::to_string(leaves.size()) + " leaf colours, " + std::to_string(rocks.size()) + " rocks)");
+  check(!exoticAmber, "no exotic world round an amber star (the weights by colour)");
+  check(!lushNear, "no world with air you can breathe in the near rings (they turn up in the far ring: the progression)");
+  check(blocksOk, "every block a record's land names is a block of the game" + badBlocks);
+  check(palOk, "every record picks one swatch of every palette kind");
+  check(ironOk, "every rolled world has iron (the build metal)");
+  // seeds: a world's record differs from another seed's
+  {
+    std::set<std::string> sigs;
+    for (i32 seed = 100; seed < 130; seed++) { const PlanetRecord R = rollPlanet(addr(seed, "s1", 0, "amber", 2)); sigs.insert(R.biome + R.terrain + R.palette.at("leaf").name + R.palette.at("rock").name); }
+    check(sigs.size() >= 20, "one address under thirty world seeds: " + std::to_string(sigs.size()) + " different worlds");
+  }
+  // changing one table leaves the other rolls: a forced terrain keeps the world's biome, palette and sea's roll
+  {
+    PlanetAddress f = a; f.force = {{"terrain", "arches"}};
+    const PlanetRecord F = rollPlanet(f);
+    check(F.terrain == "arches" && F.biome == r1.biome && F.subType == r1.subType && F.palette.at("leaf").name == r1.palette.at("leaf").name && F.floraLevel == r1.floraLevel,
+          "each roll has its own seed: forcing the terrain leaves the kind, sub-type, palettes and levels as they were");
+  }
+  // palettes honour the kind's rules
+  {
+    bool ok = true;
+    for (i32 seed = 1; seed < 60; seed++) {
+      PlanetAddress f = addr(seed, "s3", 0, "amber", 3); f.force = {{"biome", "lush"}};
+      const PlanetRecord R = rollPlanet(f);
+      const auto& sw = P["leaf"]["swatches"][(size_t)R.palette.at("leaf").index];
+      const json tags = sw["tags"];
+      bool any = false; for (const char* t : {"green", "yellow", "teal", "orange"}) any |= std::find(tags.begin(), tags.end(), json(t)) != tags.end();
+      ok &= any && R.palette.at("leaf").from == "leaf";
+      PlanetAddress e = f; e.force = {{"biome", "exotic"}};
+      ok &= rollPlanet(e).palette.at("leaf").from == "leaf_alien";
+    }
+    check(ok, "a lush world's leaves are of its allowed families; an exotic world's come from the alien leaves");
+  }
+  // resources: the dominant tier rich, the others thin; the star's metal; the far ring's nebulite
+  {
+    bool domOk = true, starOk = true, nebOk = true, nebNear = false;
+    const json& RS = K["resources"];
+    for (i32 seed = 1; seed < 40; seed++) {
+      const PlanetRecord R = rollPlanet(addr(seed, "s5", 0, "red", 3));
+      for (const PlanetResource& p : R.resources) {
+        if (p.block == "iron_ore") continue;
+        const double base = RS["tiers"][std::to_string(p.tier)]["per"].get<double>();
+        const double k = p.per / base;
+        if (p.tier == R.dominantTier) domOk &= k > 2.5; else domOk &= k < 0.7;
+      }
+      starOk &= std::any_of(R.resources.begin(), R.resources.end(), [](const PlanetResource& p) { return p.block == "ruby_ore"; });
+      nebOk &= std::any_of(R.resources.begin(), R.resources.end(), [](const PlanetResource& p) { return p.block == "nebulite_ore"; });
+      const PlanetRecord N = rollPlanet(addr(seed, "s0", 0, "amber", 1));
+      nebNear |= N.biome != "exotic" && std::any_of(N.resources.begin(), N.resources.end(), [](const PlanetResource& p) { return p.block == "nebulite_ore"; });
+    }
+    check(domOk, "one tier dominant: its ores four times as thick, the others a third");
+    check(starOk, "a red star's worlds hold its metal (ruby)");
+    check(nebOk && !nebNear, "the far ring's worlds carry nebulite; the near ring's don't");
+  }
+  // the difficulty field
+  check(galaxyDifficulty(50000) == 0 && galaxyDifficulty(0) == 1 && galaxyDifficulty(45000) < galaxyDifficulty(20000) && galaxyDifficulty(20000) < galaxyDifficulty(5000),
+        "difficulty rises toward the galaxy's core (rim 0, home " + std::to_string(galaxyDifficulty(45000)) + ", core 1)");
+  // the named worlds: their override files, their hand-made land
+  {
+    bool all = true; std::string what;
+    for (const char* k : {"home", "moon", "rust", "thane", "brimstone"}) {
+      const PlanetRecord* R = planetRecord(k, 424242);
+      const BodyCard* c = bodyCard(k);
+      bool ok = R && R->source == std::string("worlds/") + k + ".json" && (!c || R->land == c->land) && (R->floraLevel == 0 || R->floraDensity > 0);
+      if (R && c) ok &= R->resources.size() == c->land.value("ores", json::array()).size();
+      if (R) { auto o = readJson(dataDir() / "space" / "worlds" / (std::string(k) + ".json")); const json pal = (*o).value("palette", json::object()); for (auto& [kind, name] : pal.items()) ok &= R->palette.count(kind) && R->palette.at(kind).name == name.get<std::string>(); }
+      all &= ok; what += std::string(" ") + k + (R ? "=" + R->biome : "=none") + (ok ? "" : "(!)");
+    }
+    check(all, "the five named worlds are their override files: hand-made land, the starting system's resources, their own colours:" + what);
+    const PlanetRecord* m1 = planetRecord("moon", 1); const PlanetRecord* m2 = planetRecord("moon", 2);
+    check(m1 && m2 && m1->land == m2->land && m1->biome == m2->biome, "a named world is the same under every world seed");
+  }
+  // the far worlds' cards are their records'
+  {
+    bool ok = true; int nw = 0; std::string list;
+    for (const StarSystem& st : starSystems()) for (const std::string& w : st.worlds) {
+      const BodyCard* c = bodyCard(w); const PlanetRecord* R = planetRecord(w, 424242);
+      nw++;
+      ok &= c && R && c->land == R->land && c->archetype == R->card.value("archetype", std::string());
+      if (R) list += " " + w + "=" + R->biome + "/" + R->terrain;
+    }
+    check(ok && nw >= 12, "every far world's card is made from its record:" + list);
+  }
+  // a save that set foot on a far world before the records keeps the land that world was made with (no seams with its
+  // saved chunks); every other far world rolls from its record
+  {
+    const std::string w0 = starSystems()[0].worlds[0], w1 = starSystems()[0].worlds[1];
+    setFarLandVersions({{w0, 1}});
+    const BodyCard* old0 = bodyCard(w0); const BodyCard* new1 = bodyCard(w1);
+    const bool oldKept = old0 && !old0->land.contains("layers") && old0->land.contains("base") && !old0->archetype.empty();
+    const bool newRolled = new1 && new1->land == planetRecord(w1, 424242)->land;
+    setFarLandVersions(json::object());
+    const BodyCard* now0 = bodyCard(w0);
+    check(oldKept && newRolled && now0 && now0->land == planetRecord(w0, 424242)->land && now0->realm == old0->realm,
+          "a far world a save visited before the records keeps its archetype land (" + w0 + "), the rest roll from their records");
+    // the level notes it once: a far world's realm folder already in the save and no note yet -> its old land
+    const fs::path save = fs::path(ud) / "gate-save";
+    std::error_code ec; fs::create_directories(save / ("realm" + std::to_string(REALM_FAR0 + 1)), ec);
+    LevelInfo li; li.seed = 424242;
+    json noted = farLandFor(li, save);
+    check(noted.is_object() && noted.value("s0p1", 0) == 1 && noted.size() == 1, "an old save's visited far worlds are noted for their old land: " + noted.dump());
+    li.data["farLand"] = json::object();
+    check(farLandFor(li, save).empty(), "a save noted already (a new world's empty note) keeps its note: worlds it visits later roll from their records");
+    fs::remove_all(save, ec);
+    setFarLandVersions(json::object());
+  }
+  // nothing about a place is kept that its address can't remake
+  {
+    const int before = countFiles(ud);
+    for (i32 seed = 0; seed < 200; seed++) (void)rollPlanet(addr(seed, "s4", seed % 4, "blue", 1 + seed % 3));
+    for (const StarSystem& st : starSystems()) for (const std::string& w : st.worlds) (void)planetRecord(w, 424242);
+    check(countFiles(ud) == before, "rolling 200 records writes nothing (the user folder holds " + std::to_string(before) + " files before and after)");
+    const json j = planetRecord(starSystems()[0].worlds[0], 424242)->toJson();
+    check(j == rollPlanet([&] { PlanetAddress x; planetAddressOf(starSystems()[0].worlds[0], 424242, x); return x; }()).toJson(), "the kept record is just the roll again: dropping it loses nothing");
+  }
+}
+
+// ---------------------------------------------------------------- the rolled land
+static PlanetRecord forcedWorld(i32 seed, const json& force, const std::string& star = "amber", int ring = 3) {
+  PlanetAddress a = addr(seed, "s7", 0, star, ring); a.force = force;
+  return rollPlanet(a);
+}
+static std::unique_ptr<WorldGen> genOf(const PlanetRecord& R, i32 seed) {
+  WorldGenOptions o; o.seed = seed; o.worldType = "planet";
+  json card = {{"land", R.land}, {"name", "test"}};
+  o.extra = {{"card", card}, {"body", "test_" + R.terrain}};
+  return std::make_unique<WorldGen>(o);
+}
+static int topSolid(const Chunk& c, int lx, int lz) {
+  const Registry& R = reg();
+  for (int y = 254; y > 0; y--) { const BlockId b = c.get(lx, y, lz); if (b != AIR && !R.tLiquid[b]) return y; }
+  return -1;
+}
+
+static void testTerrain() {
+  printf("[terrain layers: ten kinds as layer lists; 3D shapes, arches, floating blobs; ground by bands]\n");
+  const json& TK = terrainKinds()["kinds"];
+  std::set<u64> shapes; bool allOk = true, orderFree = true, agree = true; std::string feat;
+  for (auto& [kind, def] : TK.items()) {
+    const PlanetRecord R = forcedWorld(31, {{"biome", "lush"}, {"terrain", kind}, {"sea", "none"}});
+    // its 3D layers: what they add and cut over a wide patch
+    TerrainLayers L; L.build(R.land, 31);
+    int floating = 0, added = 0, cut = 0; u64 hh = 1469598103934665603ull; int lo = 999, hi = -1;
+    ColumnSpans sp;
+    for (int z = -600; z < 600; z += 6) for (int x = -600; x < 600; x += 6) {
+      const int g = (int)L.height(x, z); lo = std::min(lo, g); hi = std::max(hi, g);
+      hh = (hh ^ (u64)g) * 1099511628211ull;
+      if (L.spans(x, z, g, sp)) { added += (int)sp.add.size(); cut += (int)sp.cut.size(); for (auto& s : sp.add) floating += s.floating; }
+    }
+    shapes.insert(hh);
+    const std::string types = def["layers"].dump();
+    bool ok = lo >= 12 && hi <= 240 && hi - lo >= 20;
+    if (types.find("\"blobs\"") != std::string::npos || types.find("\"arches\"") != std::string::npos) ok &= floating > 0;
+    if (types.find("\"subtract\":true") != std::string::npos) ok &= cut > 0;
+    if (types.find("\"shapes\"") != std::string::npos) ok &= added > 0;
+    allOk &= ok;
+    char b[200]; snprintf(b, sizeof b, " %s(%d..%d +%d ~%d -%d)%s", kind.c_str(), lo, hi, added, floating, cut, ok ? "" : "!");
+    feat += b;
+    // chunks: the same in any order, and their tops where the samples say
+    auto W1 = genOf(R, 31), W2 = genOf(R, 31);
+    std::vector<std::pair<int, int>> cs = {{0, 0}, {1, 0}, {0, 1}, {-3, 5}, {12, -9}};
+    std::vector<u64> fwd, back;
+    for (auto [cx, cz] : cs) { Chunk c(DIM_OVERWORLD, cx, cz); W1->forDim(DIM_OVERWORLD)->generate(c); fwd.push_back(chunkHash(c)); }
+    for (auto it = cs.rbegin(); it != cs.rend(); ++it) { Chunk c(DIM_OVERWORLD, it->first, it->second); W2->forDim(DIM_OVERWORLD)->generate(c); back.insert(back.begin(), chunkHash(c)); }
+    orderFree &= fwd == back;
+    int same = 0, cols = 0;
+    for (auto [cx, cz] : cs) {
+      Chunk c(DIM_OVERWORLD, cx, cz); W1->forDim(DIM_OVERWORLD)->generate(c);
+      for (int lz = 0; lz < 16; lz += 3) for (int lx = 0; lx < 16; lx += 3) {
+        ColumnSample s; W1->forDim(DIM_OVERWORLD)->sample(cx * 16 + lx, cz * 16 + lz, s);
+        cols++; same += std::abs(topSolid(c, lx, lz) - s.height) <= 1;
+      }
+    }
+    agree &= same >= cols * 85 / 100;
+    if (same < cols * 85 / 100) printf("     (%s: the samples' tops match %d of %d columns)\n", kind.c_str(), same, cols);
+  }
+  check(allOk, "every kind makes land in the band, with its own features (lo..hi, +added ~floating -cut):" + feat);
+  check(shapes.size() == TK.size(), "the ten kinds make ten different lands");
+  check(orderFree, "chunks come out the same in any order (generated forward and backward)");
+  check(agree, "the far view's samples stand where the chunks' tops are");
+  // a world's seed changes its land; its address keeps it
+  {
+    const PlanetRecord A = forcedWorld(5, {{"biome", "lush"}, {"terrain", "alpine"}}), B = forcedWorld(6, {{"biome", "lush"}, {"terrain", "alpine"}});
+    TerrainLayers la, lb, la2; la.build(A.land, 5); lb.build(B.land, 6); la2.build(A.land, 5);
+    int diff = 0, same = 0; for (int i = 0; i < 400; i++) { diff += la.height(i * 37, i * 11) != lb.height(i * 37, i * 11); same += la.height(i * 37, i * 11) == la2.height(i * 37, i * 11); }
+    check(diff > 350 && same == 400, "the same kind under two seeds: two lands; the same seed twice: one");
+  }
+  // the ground by bands: grass at the landing ground, cold toward the poles; snow and ice on a frozen world; the sea
+  {
+    const Registry& G = reg();
+    auto tops = [&](const PlanetRecord& R, int z0, std::map<std::string, int>& out, int& wet) {
+      auto W = genOf(R, 9); wet = 0;
+      for (int x = -800; x < 800; x += 20) for (int z = z0 - 200; z < z0 + 200; z += 20) {
+        ColumnSample s; W->forDim(DIM_OVERWORLD)->sample(x, z, s);
+        out[G.block(s.top).key]++; wet += s.water >= 0;
+      }
+    };
+    const PlanetRecord lush = forcedWorld(9, {{"biome", "lush"}, {"terrain", "alpine"}, {"sea", "none"}});
+    std::map<std::string, int> mid, pole, ice; int wet;
+    tops(lush, 0, mid, wet); tops(lush, 3900, pole, wet);
+    const int coldMid = mid["snow_block"] + mid["coarse_dirt"] + mid["packed_ice"], coldPole = pole["snow_block"] + pole["coarse_dirt"] + pole["packed_ice"];
+    check(mid["grass"] > 0 && coldPole > coldMid, "a lush world: grass round the landing ground, colder ground toward its pole (" + std::to_string(coldMid) + " cold columns at home, " + std::to_string(coldPole) + " near the pole)");
+    const PlanetRecord frozen = forcedWorld(9, {{"biome", "frozen"}, {"terrain", "alpine"}, {"sea", "none"}});
+    tops(frozen, 0, ice, wet);
+    const int icy = ice["snow_block"] + ice["packed_ice"] + ice["blue_ice"];
+    check(icy > 160 * 6 / 10, "a frozen world: snow and ice ground (" + std::to_string(icy) + " of 1600 columns)");
+    std::map<std::string, int> sea;
+    const PlanetRecord ocean = forcedWorld(9, {{"biome", "ocean"}, {"terrain", "floating_isles"}, {"sea", "ocean"}});
+    tops(ocean, 0, sea, wet);
+    check(wet > 1600 * 7 / 10, "an ocean world: its sea over most of it (" + std::to_string(wet) + " of 1600 columns)");
+    {   // where the ship beams down: dry land, even on a world of water
+      bool dry = true; std::string lows;
+      for (i32 seed : {9, 10, 11, 12, 13}) for (const char* sea : {"ocean", "high"}) {
+        const PlanetRecord O = forcedWorld(seed, {{"biome", "ocean"}, {"terrain", "floating_isles"}, {"sea", sea}});
+        auto W = genOf(O, seed); ColumnSample s; W->forDim(DIM_OVERWORLD)->sample(0, 0, s);
+        if (s.height < O.seaLevel + 2) { dry = false; lows += " " + std::to_string(s.height) + "<" + std::to_string(O.seaLevel); }
+      }
+      check(dry, "the landing ground of a high or ocean sea's world stands out of the water" + lows);
+      const PlanetRecord O = forcedWorld(9, {{"biome", "ocean"}, {"terrain", "floating_isles"}, {"sea", "ocean"}});
+      auto W = genOf(O, 9); ColumnSample s; W->forDim(DIM_OVERWORLD)->sample(0, 0, s);
+      const std::string top = reg().block(s.top).key;
+      check(top != "stone" && top != "snow_block", "and its shore is shore, not mountain rock: the bands count from the sea (" + top + ")");
+    }
+    // the grass's tint: the palette's pick in the chunk's climate
+    auto W = genOf(lush, 9); Chunk c(DIM_OVERWORLD, 0, 0); W->forDim(DIM_OVERWORLD)->generate(c);
+    const auto& g = lush.palette.at("grass");
+    check(g.climateT >= 0 && std::abs((int)c.climate[0] - g.climateT) <= 12 && std::abs((int)c.climate[1] - g.climateH) <= 8, "the world's grass is its palette's pick (" + g.name + ")");
+    // its ores where the record says, the dominant tier's among them
+    std::map<std::string, int> found;
+    for (int cz = -2; cz < 2; cz++) for (int cx = -2; cx < 2; cx++) {
+      Chunk k(DIM_OVERWORLD, cx, cz); W->forDim(DIM_OVERWORLD)->generate(k);
+      for (int y = 0; y < 256; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) { const BlockId b = k.get(x, y, z); if (b) found[G.block(b).key]++; }
+    }
+    bool oresIn = true; std::string ol;
+    for (const PlanetResource& p : lush.resources) { ol += " " + p.block + "=" + std::to_string(found[p.block]); if (p.tier == lush.dominantTier || p.block == "iron_ore") oresIn &= found[p.block] > 0; }
+    check(oresIn, "its ores are in its rock, the dominant tier's too:" + ol);
+    // the spawn stands on the land
+    bool spawnOk = true;
+    for (int i = 0; i < 6; i++) {
+      const int x = i * 2 + 2, z = i * 2 + 1;
+      const int y = W->forDim(DIM_OVERWORLD)->spawnHeight(x, z);
+      spawnOk &= y > 3 && y < 254 && c.get(x & 15, y, z & 15) == AIR && c.get(x & 15, y - 1, z & 15) != AIR;
+    }
+    check(spawnOk, "a spawn stands on the land, in the open");
+  }
+}
+
+// ---------------------------------------------------------------- placement
+static ScatterList listOf(const char* text) { ScatterList L; std::string why; if (!scatterListFromJson(json::parse(text), L, &why)) printf("     (list: %s)\n", why.c_str()); return L; }
+
+static void testPlacement() {
+  printf("[placement: everywhere by density, patches with variants in groves, one cluster a grid cell]\n");
+  ScatterGround flat; flat.height = [](int, int) { return 100.0; };
+  const ScatterList grass = listOf(R"({"key": "t", "entries": [{"key": "grass", "style": "everywhere", "density": 0.05, "scale": [0.6, 1.3], "tilt": 5}]})");
+  // the same in any chunking, and the same again
+  {
+    std::vector<ScatterThing> whole, parts, again;
+    scatterArea(grass, 77, -32, -32, 64, 64, flat, whole);
+    for (int cz = -2; cz < 2; cz++) for (int cx = -2; cx < 2; cx++) scatterChunk(grass, 77, cx, cz, flat, parts);
+    scatterArea(grass, 77, -32, -32, 64, 64, flat, again);
+    std::set<u64> a, b; for (auto& t : whole) a.insert(t.id); for (auto& t : parts) b.insert(t.id);
+    bool same = whole.size() == again.size(); for (size_t i = 0; same && i < whole.size(); i++) same = whole[i].id == again[i].id && whole[i].pos == again[i].pos && whole[i].scale == again[i].scale;
+    check(a == b && a.size() == whole.size() && parts.size() == whole.size(), "chunk by chunk or all at once, the same things (each belongs to one chunk; " + std::to_string(whole.size()) + " here)");
+    check(same, "and the same again: nothing kept, everything remade");
+    std::vector<ScatterThing> other; scatterArea(grass, 78, -32, -32, 64, 64, flat, other);
+    int moved = 0; for (size_t i = 0; i < std::min(other.size(), whole.size()); i++) moved += other[i].pos != whole[i].pos;
+    check(moved > (int)whole.size() / 2, "another seed, other places");
+  }
+  // everywhere: its density
+  {
+    std::vector<ScatterThing> v; scatterArea(grass, 5, 0, 0, 256, 256, flat, v);
+    const double want = 0.05 * 256 * 256;
+    bool sized = true, upright = true; for (auto& t : v) { sized &= t.scale >= 0.6f && t.scale <= 1.3f; upright &= t.up.y >= std::cos(5.01 * 3.14159265 / 180); }
+    check(std::abs(v.size() - want) < want * 0.08, "everywhere: 0.05 a square block gives " + std::to_string(v.size()) + " on 256 x 256 (" + std::to_string((int)want) + " wanted)");
+    check(sized && upright, "scales inside their range; tilted no more than 5 degrees");
+    std::vector<ScatterThing> half, none; scatterArea(grass, 5, 0, 0, 256, 256, flat, half, 0.5); scatterArea(grass, 5, 0, 0, 256, 256, flat, none, 0);
+    check(none.empty() && std::abs(half.size() - want / 2) < want * 0.06, "the world's flora level scales it (x0.5: " + std::to_string(half.size()) + "; dead: none)");
+  }
+  // patches: woods, with their variants in groves
+  {
+    const ScatterList woods = listOf(R"({"key": "t", "entries": [{"key": "tree", "style": "patches", "density": 0.04, "coverage": 0.3, "patch": 64, "typeSize": 50, "variants": 3}]})");
+    std::vector<ScatterThing> v; scatterArea(woods, 11, 0, 0, 512, 512, flat, v);
+    const double share = v.size() / (0.04 * 512 * 512);   // (the things there are, against the wood everywhere)
+    int sameNear = 0, pairs = 0;
+    for (size_t i = 0; i < v.size(); i += 3) {
+      float best = 1e9; int bv = -1;
+      for (size_t j = 0; j < v.size(); j++) if (j != i) { const float dd = glm::length(vec2(v[i].pos.x - v[j].pos.x, v[i].pos.z - v[j].pos.z)); if (dd < best) { best = dd; bv = v[j].variant; } }
+      pairs++; sameNear += bv == v[i].variant;
+    }
+    std::set<int> kinds; for (auto& t : v) kinds.insert(t.variant);
+    check(share > 0.15 && share < 0.55, "patches: woods over about the share asked for (" + std::to_string((int)(share * 100)) + "% of a wood everywhere, for 30%)");
+    check(kinds.size() == 3 && sameNear > pairs * 7 / 10, "variants come in groves: a tree's nearest neighbour is its own kind " + std::to_string(sameNear * 100 / std::max(1, pairs)) + "% of the time (one in three by chance)");
+  }
+  // grid: one cluster in a cell
+  {
+    const ScatterList fuel = listOf(R"({"key": "t", "entries": [{"key": "fuel_crystal", "style": "grid", "cell": 140, "cluster": [2, 5], "spread": 6, "variants": 2}]})");
+    std::vector<ScatterThing> v; scatterArea(fuel, 3, 0, 0, 1400, 1400, flat, v);
+    std::map<std::pair<int, int>, std::vector<const ScatterThing*>> byCell;
+    for (auto& t : v) byCell[{(int)std::floor((t.pos.x) / 140), (int)std::floor((t.pos.z) / 140)}].push_back(&t);
+    bool tight = true, sizes = true, oneKind = true;
+    for (auto& [c, list] : byCell) {
+      sizes &= list.size() <= 5;
+      for (auto* a : list) for (auto* b : list) { tight &= glm::length(vec2(a->pos.x - b->pos.x, a->pos.z - b->pos.z)) <= 12.01f; oneKind &= a->variant == b->variant; }
+    }
+    check(byCell.size() >= 90 && byCell.size() <= 100 && v.size() >= byCell.size() * 2, "grid: one cluster a cell of 140 (" + std::to_string(byCell.size()) + " clusters, " + std::to_string(v.size()) + " crystals over 1400 x 1400)");
+    check(tight && sizes && oneKind, "each cluster 2 to 5 together, all of one kind");
+  }
+  // the ground's limits: slope, the sea, the block it grows on, leaning with the ground
+  {
+    ScatterGround g;
+    g.height = [](int x, int z) { return z < 0 ? 90.0 : x >= 100 ? 100.0 + (x - 100) * 1.5 : 100.0; };   // (under the sea; flat; a 56 degree slope)
+    g.top = [](int x, int) { return std::string(x < 50 ? "sand" : "grass"); };
+    g.seaLevel = 95;
+    const ScatterList L = listOf(R"({"key": "t", "entries": [{"key": "bush", "style": "everywhere", "density": 0.1, "maxSlope": 40, "on": ["grass"]},
+                                                              {"key": "rock", "style": "everywhere", "density": 0.1, "maxSlope": 70, "align": true, "height": [-20, 200]}]})");
+    std::vector<ScatterThing> v; scatterArea(L, 8, 0, -100, 200, 200, g, v);
+    bool bushOk = true, rockSlope = false, rockLean = true, rockWet = false; int bushes = 0, rocks = 0; std::string bad;
+    for (auto& t : v) {
+      if (t.entry == 0) { bushes++; const bool ok = t.pos.z >= 0 && t.pos.x >= 50 && t.pos.x < 101; if (!ok && bad.size() < 80) bad += " (" + std::to_string((int)t.pos.x) + "," + std::to_string((int)t.pos.z) + ")"; bushOk &= ok; }
+      else { rocks++; if (t.pos.x >= 102 && t.pos.z > 1) { rockSlope = true; rockLean &= t.up.y < 0.7f; } if (t.pos.z < -1) rockWet = true; }
+    }
+    check(bushOk && bushes > 0, "nothing past its steepest slope, under the sea, or off the ground it grows on (" + std::to_string(bushes) + " bushes" + bad + ")");
+    check(rockSlope && rockLean && rockWet, "a rock lets the slope and the sea be, and leans with the ground (" + std::to_string(rocks) + " rocks)");
+  }
+  // a list that doesn't hold together says why
+  {
+    ScatterList L; std::string why;
+    check(!scatterListFromJson(json::parse(R"({"entries": [{"key": "x", "style": "sprinkled"}]})"), L, &why) && !why.empty(), "a style it doesn't know: refused (" + why + ")");
+  }
+  // on a rolled world: things stand on its land
+  {
+    const PlanetRecord R = forcedWorld(9, {{"biome", "lush"}, {"terrain", "arches"}, {"sea", "standard"}});
+    auto W = genOf(R, 9);
+    const DimGenerator& G = *W->forDim(DIM_OVERWORLD);
+    const ScatterGround g = scatterGroundOf(G, R.seaLevel);
+    const ScatterList L = listOf(R"({"key": "t", "entries": [{"key": "fern", "style": "patches", "density": 0.1, "coverage": 0.6, "variants": 2, "on": ["grass", "moss_block", "podzol"]}]})");
+    std::vector<ScatterThing> v;
+    for (int cz = -3; cz < 3; cz++) for (int cx = -3; cx < 3; cx++) scatterChunk(L, R.seed, cx, cz, g, v, R.floraDensity > 0 ? R.floraDensity : 1);
+    bool stand = !v.empty();
+    for (auto& t : v) { ColumnSample s; G.sample((int)std::floor(t.pos.x), (int)std::floor(t.pos.z), s); stand &= (int)t.pos.y == s.height + 1 && s.height > R.seaLevel - 1; }
+    check(stand, "on a rolled world its things stand on its land, out of the sea (" + std::to_string(v.size()) + " ferns over 96 x 96)");
+  }
+}
+
+// ---------------------------------------------------------------- contact sheets' data (not a test): test_procgen sheets <dir>
+// writes what tools' sheet painter draws: maps and side cuts of worlds, every terrain kind, the placement styles
+struct SheetKeys { std::map<std::string, int> idx; json list = json::array(); int of(const std::string& k) { auto it = idx.find(k); if (it != idx.end()) return it->second; idx[k] = (int)list.size(); list.push_back(k); return idx[k]; } };
+static json worldSheet(const PlanetRecord& R, i32 seed, SheetKeys& K, int G, int step, int x0, int z0) {
+  auto W = genOf(R, seed); const DimGenerator& g = *W->forDim(DIM_OVERWORLD);
+  json map = json::array();
+  for (int j = 0; j < G; j++) for (int i = 0; i < G; i++) {
+    ColumnSample s; g.sample(x0 + i * step, z0 + j * step, s);
+    map.push_back({s.height, s.water, s.floatBottom, K.of(reg().block(s.top).key)});
+  }
+  // a side cut: every block of the columns along x, through the row with the most land floating over the ground (else
+  // the middle), centred on its first floating column
+  json cut = json::array();
+  int bestRow = G / 2, bestN = 0, firstFloat = G / 2;
+  for (int j = 0; j < G; j++) { int n = 0, f = -1; for (int i = 0; i < G; i++) if (map[(size_t)(j * G + i)][2].get<int>() >= 0) { n++; if (f < 0) f = i; } if (n > bestN) { bestN = n; bestRow = j; firstFloat = f; } }
+  const int zc = z0 + bestRow * step, xs = std::clamp(x0 + firstFloat * step - 60, x0, x0 + G * step - 192);
+  std::map<int, std::unique_ptr<Chunk>> chunks;
+  for (int x = xs; x < xs + 192; x++) {
+    const int cx = (int)std::floor(x / 16.0);
+    if (!chunks.count(cx)) { chunks[cx] = std::make_unique<Chunk>(DIM_OVERWORLD, cx, (int)std::floor(zc / 16.0)); W->forDim(DIM_OVERWORLD)->generate(*chunks[cx]); }
+    json col = json::array();
+    for (int y = 20; y < 240; y++) col.push_back(K.of(reg().block(chunks[cx]->get(x - cx * 16, y, zc & 15)).key));
+    cut.push_back(col);
+  }
+  json rec = R.toJson(); rec.erase("land"); rec.erase("card");
+  json pal = json::object(); for (auto& [k, c] : R.palette) { json r = json::array(); for (vec3 v : c.ramp) r.push_back({v.x, v.y, v.z}); pal[k] = {{"name", c.name}, {"from", c.from}, {"ramp", r}}; }
+  return {{"record", rec}, {"palette", pal}, {"tint", R.land.value("tint", json())}, {"G", G}, {"step", step}, {"map", map}, {"cut", cut}, {"cutY0", 20}, {"air", R.card.value("air", std::string())}};
+}
+static void writeSheets(const fs::path& dir) {
+  fs::create_directories(dir);
+  SheetKeys K; K.of("air");
+  json kinds = json::object();
+  for (auto& [kind, def] : terrainKinds()["kinds"].items()) {
+    const PlanetRecord R = forcedWorld(31, {{"biome", "lush"}, {"terrain", kind}, {"sea", def.value("sea", false) ? "standard" : "none"}, {"rich", false}});
+    kinds[kind] = worldSheet(R, 31, K, 128, 4, -256, -256);
+    kinds[kind]["name"] = def.value("name", kind);
+  }
+  json worlds = json::array();
+  const char* stars[] = {"amber", "red", "green", "blue", "violet", "amber", "red", "blue", "green", "amber", "violet", "blue"};
+  for (int i = 0; i < 12; i++) {
+    PlanetAddress a = addr(1000 + i * 37, "s" + std::to_string(3 + i % 3), i % 3, stars[i], 3);
+    const PlanetRecord R = rollPlanet(a);
+    json w = worldSheet(R, a.worldSeed, K, 128, 4, -256, -256);
+    w["seed"] = a.worldSeed; w["star"] = stars[i];
+    worlds.push_back(w);
+  }
+  // placement: the three styles over one world's land
+  json place = json::object();
+  {
+    const PlanetRecord R = forcedWorld(9, {{"biome", "lush"}, {"terrain", "arches"}, {"sea", "standard"}});
+    auto W = genOf(R, 9); const DimGenerator& G = *W->forDim(DIM_OVERWORLD);
+    place = worldSheet(R, 9, K, 192, 2, -192, -192);
+    const ScatterGround g = scatterGroundOf(G, R.seaLevel);
+    const ScatterList L = listOf(R"({"key": "sheet", "entries": [
+      {"key": "grass", "style": "everywhere", "density": 0.02, "maxSlope": 35},
+      {"key": "woods", "style": "patches", "density": 0.03, "coverage": 0.35, "patch": 70, "typeSize": 45, "variants": 3, "maxSlope": 30},
+      {"key": "fuel_crystal", "style": "grid", "cell": 64, "cluster": [2, 5], "spread": 5, "variants": 2, "maxSlope": 60},
+      {"key": "rare_find", "style": "grid", "cell": 160, "cluster": [1, 1], "cellChance": 0.6, "maxSlope": 60, "height": [-40, 200]}]})");
+    std::vector<ScatterThing> v; scatterArea(L, R.seed, -192, -192, 384, 384, g, v);
+    json things = json::array(); for (auto& t : v) things.push_back({t.entry, t.variant, t.pos.x, t.pos.z, t.scale});
+    place["things"] = things; place["entries"] = json::array({"grass (everywhere, 0.02)", "woods (patches 35%, 3 kinds in groves)", "fuel crystals (a cluster a 64-block cell)", "rare finds (one in 60% of 160-block cells)"});
+  }
+  std::ofstream(dir / "procgen_sheets.json") << json{{"keys", K.list}, {"kinds", kinds}, {"worlds", worlds}, {"placement", place}}.dump();
+  printf("sheet data -> %s\n", (dir / "procgen_sheets.json").string().c_str());
+}
+
 int main(int argc, char** argv) {
+  if (argc >= 3 && std::string(argv[1]) == "spotcheck") {   // (an older bodies.json's four worlds against today's: what changed)
+    CoreOptions co; co.server = true; co.userDirOverride = (fs::temp_directory_path() / "dq-test-procgen").string();
+    if (!initCore(co)) return 1;
+    auto old = readJson(argv[2]);
+    if (!old) { printf("no %s\n", argv[2]); return 1; }
+    const Registry& R = reg();
+    for (const char* body : {"moon", "rust", "thane", "brimstone"}) for (i32 seed : {424242, -7}) {
+      // the old card through today's generator, hashed as the golden check hashes: the same as recorded?
+      WorldGenOptions o; o.seed = seed; o.worldType = "planet"; o.extra = {{"card", (*old)["bodies"][body]}, {"body", std::string("old_") + body}};   // (a key no body has: the card handed in is the one used)
+      WorldGen Wold(o);
+      auto Wnew = planetGen(body, seed);
+      u64 h = 0;
+      std::set<std::string> lifeKeys;   // (every block the new card's flora and decor, or the old card's flora, can place)
+      const json oldLand = (*old)["bodies"][body]["land"], newLand = bodyCard(body)->land;
+      for (const json* L : {&oldLand, &newLand}) for (const char* k : {"flora", "decor"}) for (auto& f : L->value(k, json::array())) lifeKeys.insert(f.value("block", std::string()));
+      long life = 0, land = 0; std::map<std::string, int> landPairs;
+      for (auto [cx, cz] : PROBE_CHUNKS) {
+        Chunk a(DIM_OVERWORLD, cx, cz), b(DIM_OVERWORLD, cx, cz);
+        Wold.forDim(DIM_OVERWORLD)->generate(a); Wnew->forDim(DIM_OVERWORLD)->generate(b);
+        h = h * 31 + chunkHash(a);
+        for (int y = 0; y < 256; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+          const BlockId p = a.get(x, y, z), q = b.get(x, y, z);
+          if (p == q && a.getMeta(x, y, z) == b.getMeta(x, y, z)) continue;
+          const std::string kp = R.block(p).key, kq = R.block(q).key;
+          if (lifeKeys.count(kp) || lifeKeys.count(kq)) life++;
+          else { land++; landPairs[kp + "->" + kq]++; }
+        }
+      }
+      h = h * 31 + sampleHash(*Wold.forDim(DIM_OVERWORLD), -40, -40) + sampleHash(*Wold.forDim(DIM_OVERWORLD), 1000, 2030) * 7;
+      const std::string key = std::string(body) + "@" + std::to_string(seed);
+      std::string lp; for (auto& [k, n] : landPairs) if (lp.size() < 200) lp += " " + k + "x" + std::to_string(n);
+      printf("%s: old card, today's generator %s the recorded land; old card vs today's card: %ld blocks differ by plants and decor, %ld otherwise%s\n",
+             key.c_str(), GOLDEN_BEFORE.count(key) && GOLDEN_BEFORE.at(key) == h ? "MATCHES" : "DIFFERS FROM", life, land, lp.c_str());
+    }
+    return 0;
+  }
+  if (argc >= 3 && std::string(argv[1]) == "galaxy") {   // (the far worlds of a world seed, as the create screen reads it)
+    CoreOptions co; co.server = true; co.userDirOverride = (fs::temp_directory_path() / "dq-test-procgen").string();
+    if (!initCore(co)) return 1;
+    const i32 seed = seedFromString(argv[2]);
+    setGalaxySeed(seed);
+    for (const StarSystem& st : starSystems()) for (const std::string& w : st.worlds) {
+      const PlanetRecord* R = planetRecord(w, seed); const BodyCard* c = bodyCard(w);
+      printf("%s realm %d  %s (%s): %s/%s on %s, sea %s, air %s\n", w.c_str(), c ? c->realm : -1, st.name.c_str(), st.star.c_str(), R->biome.c_str(), R->subType.c_str(), R->terrain.c_str(), R->sea.c_str(), c ? c->air.c_str() : "?");
+    }
+    return 0;
+  }
+  if (argc >= 3 && std::string(argv[1]) == "sheets") {
+    CoreOptions co; co.server = true; co.userDirOverride = (fs::temp_directory_path() / "dq-test-procgen").string();
+    if (!initCore(co)) return 1;
+    setGalaxySeed(424242);
+    writeSheets(argv[2]);
+    return 0;
+  }
   std::set<std::string> want; for (int i = 1; i < argc; i++) want.insert(argv[i]);
   auto run = [&](const char* name, const std::function<void()>& f) { if (want.empty() || want.count(name)) f(); };
   run("seeds", testSeeds);
   run("parts", testParts);
-  if (want.count("golden") || want.empty() || want.count("terrain")) {
+  if (want.count("golden") || want.empty() || want.count("terrain") || want.count("record")) {
     std::string ud = (fs::temp_directory_path() / "dq-test-procgen").string();
     std::error_code ec; fs::remove_all(ud, ec);
     CoreOptions co; co.server = true; co.userDirOverride = ud;
     if (!initCore(co)) { printf("FAIL initCore\n"); return 1; }
     setGalaxySeed(424242);
-    testLandGolden(want.count("golden") > 0);
+    if (want.empty() || want.count("golden") || want.count("terrain")) testLandGolden(want.count("golden") > 0);
+    if (want.empty() || want.count("record")) testRecord(ud);
+    if (want.empty() || want.count("terrain")) testTerrain();
+  }
+  if (want.empty() || want.count("placement")) {
+    if (want.count("placement") && !want.count("terrain")) {   // (alone: the core for the rolled world at its end)
+      std::string ud = (fs::temp_directory_path() / "dq-test-procgen").string();
+      CoreOptions co; co.server = true; co.userDirOverride = ud;
+      if (!initCore(co)) { printf("FAIL initCore\n"); return 1; }
+      setGalaxySeed(424242);
+    }
+    testPlacement();
   }
   printf("\n%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;
