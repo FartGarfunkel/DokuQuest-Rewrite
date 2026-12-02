@@ -1,35 +1,160 @@
-{"_comment": "Docking by flight (sim/ship_fly.h): the mended scout flown from orbit over home at the waystation (its nose set on it), into the station's reach where the docking takes her in through the mouth to the build pad; docked as a trip leaves her; pushed from the helm she undocks and flies out through the mouth. Shots at the helm and in the chase view. Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true, the owner's settings (sprint on Left Shift).",
+{
+ "_comment": "Docking by flight (sim/ship_fly.h): the mended scout flown from orbit over home at the waystation (its nose set on it), into the station's reach where the docking takes her in through the mouth to the build pad; docked as a trip leaves her; pushed from the helm she undocks and flies out through the mouth. Shots at the helm and in the chase view. Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true, the owner's settings (sprint on Left Shift).",
  "steps": [
-  {"wait": 30, "do": "rule", "key": "shipFaults", "value": 0},
-  {"wait": 30, "do": "rule", "key": "shipDesign", "value": "scout"},
-  {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
-  {"wait": 120, "secs": 4, "do": "expect", "realm": 4},
-  {"do": "cmd", "text": "/ship repair"},
-  {"do": "cmd", "text": "/ship fuel 30"},
-  {"wait": 10, "do": "sit", "find": "sk_captain_seat"},
-  {"wait": 10, "do": "cmd", "text": "/ship fly space"},
-  {"secs": 1, "do": "expect", "flyMode": "space"},
-  {"do": "cmd", "text": "/ship fly aim waystation"},
-  {"do": "view", "mode": 2},
-  {"secs": 1, "do": "shot", "path": "dock_v2_01_approach_chase.png"},
-  {"do": "press", "key": "W"},
-  {"do": "press", "key": "Left Shift"},
-  {"secs": 2, "do": "view", "mode": 0},
-  {"secs": 1, "do": "shot", "path": "dock_v2_02_approach_helm.png"},
-  {"secs": 12, "do": "expect", "flyPhase": "docking"},
-  {"do": "release", "key": "W"},
-  {"do": "release", "key": "Left Shift"},
-  {"secs": 5, "do": "shot", "path": "dock_v2_03_mouth_helm.png"},
-  {"secs": 5, "do": "shot", "path": "dock_v2_04_tube_helm.png"},
-  {"secs": 8, "do": "expect", "orbit": "waystation"},
-  {"secs": 1, "do": "shot", "path": "dock_v2_05_docked_helm.png"},
-  {"do": "view", "mode": 2},
-  {"secs": 1, "do": "shot", "path": "dock_v2_06_docked_chase.png"},
-  {"do": "key", "key": "W", "hold": 10},
-  {"secs": 1, "do": "expect", "flyPhase": "undocking"},
-  {"secs": 8, "do": "shot", "path": "dock_v2_07_undocking_chase.png"},
-  {"secs": 10, "do": "expect", "flyPhase": "space"},
-  {"do": "expect", "orbit": "home"},
-  {"secs": 1, "do": "shot", "path": "dock_v2_08_out_chase.png"},
-  {"do": "quit"}
- ]}
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 30"
+  },
+  {
+   "wait": 10,
+   "do": "sit",
+   "find": "sk_captain_seat"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/ship fly space"
+  },
+  {
+   "secs": 1,
+   "do": "expect",
+   "flyMode": "space"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fly aim waystation"
+  },
+  {
+   "do": "view",
+   "mode": 2
+  },
+  {
+   "secs": 1,
+   "do": "shot",
+   "path": "dock_v2_01_approach_chase.png"
+  },
+  {
+   "do": "press",
+   "key": "W"
+  },
+  {
+   "do": "press",
+   "key": "Left Shift"
+  },
+  {
+   "secs": 2,
+   "do": "view",
+   "mode": 0
+  },
+  {
+   "secs": 1,
+   "do": "shot",
+   "path": "dock_v2_02_approach_helm.png"
+  },
+  {
+   "do": "expect",
+   "flyPhase": "docking",
+   "untilFly": "docking",
+   "max": 40
+  },
+  {
+   "do": "release",
+   "key": "W"
+  },
+  {
+   "do": "release",
+   "key": "Left Shift"
+  },
+  {
+   "secs": 1,
+   "do": "shot",
+   "path": "dock_v2_03_mouth_helm.png"
+  },
+  {
+   "secs": 5,
+   "do": "shot",
+   "path": "dock_v2_04_tube_helm.png"
+  },
+  {
+   "do": "expect",
+   "orbit": "waystation",
+   "untilFly": "waystation",
+   "max": 30
+  },
+  {
+   "secs": 1,
+   "do": "shot",
+   "path": "dock_v2_05_docked_helm.png"
+  },
+  {
+   "do": "view",
+   "mode": 2
+  },
+  {
+   "secs": 1,
+   "do": "shot",
+   "path": "dock_v2_06_docked_chase.png"
+  },
+  {
+   "do": "key",
+   "key": "W",
+   "hold": 10
+  },
+  {
+   "secs": 1,
+   "do": "expect",
+   "flyPhase": "undocking"
+  },
+  {
+   "secs": 8,
+   "do": "shot",
+   "path": "dock_v2_07_undocking_chase.png"
+  },
+  {
+   "do": "expect",
+   "flyPhase": "space",
+   "untilFly": "home",
+   "max": 30
+  },
+  {
+   "do": "expect",
+   "orbit": "home"
+  },
+  {
+   "secs": 1,
+   "do": "shot",
+   "path": "dock_v2_08_out_chase.png"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

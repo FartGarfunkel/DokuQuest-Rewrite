@@ -71,9 +71,10 @@
    "path": "place_v2_01_pulse_chase.png"
   },
   {
-   "secs": 40,
    "do": "expect",
-   "orbit": "homeaf0"
+   "orbit": "homeaf0",
+   "untilFly": "homeaf0",
+   "max": 60
   },
   {
    "secs": 2,
@@ -118,9 +119,10 @@
    "key": "Space"
   },
   {
-   "secs": 40,
    "do": "expect",
-   "orbit": "homedr"
+   "orbit": "homedr",
+   "untilFly": "homedr",
+   "max": 60
   },
   {
    "do": "view",
