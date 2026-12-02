@@ -1,5 +1,6 @@
 // sim/gear_stats.cpp — see gear_stats.h
 #include "sim/gear_stats.h"
+#include "sim/jetpack.h"
 #include "sim/gear_level.h"
 #include "sim/gear_model.h"
 #include "sim/balance.h"
@@ -263,6 +264,7 @@ std::vector<StatLine> gearStats(const Player& p) {
   std::vector<StatLine> v = {statHealth(p), statEnergy(p), statMana(p), statProtection(p), statDamage(p)};
   for (auto& r : statResists(p)) v.push_back(std::move(r));
   v.push_back(statSpeed(p)); v.push_back(statAir(p)); v.push_back(statWarmth(p));
+  for (auto& l : statPack(p)) v.push_back(std::move(l));   // (the jetpack and its pack tech: sim/jetpack.h)
   return v;
 }
 
@@ -278,6 +280,9 @@ std::string statValueText(const StatLine& l) {
   if (l.key == "speed") return pc(l.total, false);
   if (l.key == "air") return num(l.total) + " s";
   if (l.key == "warmth") { float lo = l.total; return num(lo) + " \xC2\xB0" "C and colder hurts"; }
+  if (l.key == "pack.tank") return num(l.total) + " s";
+  if (l.key == "pack.burn") return pc(l.total, false) + " of the burn";
+  if (l.key == "pack.launch" || l.key == "pack.refill") return pc(l.total, false);
   if (l.key == "resist.radiation") return l.total > 0 ? "Shield " + num(l.total) : "None";
   if (l.group == "resist") return l.total > 0.005f ? pc(l.total, false) + " less" : "None";
   return num(l.total);

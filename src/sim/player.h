@@ -36,6 +36,7 @@ constexpr float SWIM_H = 0.6f, SWIM_EYE = 0.42f;
 inline int xpForLevel(int level) { return 12 + level * 6; }
 
 struct FlightModel;   // sim/flight_model.h
+struct PackStats;     // sim/jetpack.h
 // One frame of what the person wants (keyboard/mouse and pads merged). The original's convention:
 // mz < 0 is forward, mx > 0 is right. *Pressed = this frame's press edge.
 struct PlayerInput {
@@ -54,6 +55,8 @@ struct MoveOpts { bool autoJump = false; float slow = 1; bool noLedge = false, n
   float gravity = 1; bool zeroG = false;
   int pack = 0; float packLift = 0, packClimb = 0;
   const FlightModel* flight = nullptr;
+  const PackStats* packStats = nullptr;   // the pack and its tech summed (sim/jetpack.h)
+  bool airless = false, aboard = false;          // an airless world (a harder kick); aboard a ship or station (it refills faster)
   bool magBoots = false, suitPuffs = false; };
 struct MoveInfo { float horizSpeed = 0; bool landed = false; };
 // floating, sneak held this long before it thrusts you down (shorter is a tap: twice is the dampening switch)
@@ -99,6 +102,11 @@ public:
   bool dampOff = false, packBoost = false, adrift = false;
   vec3 packPush{0}, packFix{0};
   float sneakHeldT = 0;
+  // the pack where there's gravity (sim/jetpack.h): lit (burning), the ignition kick left, the Leap Jets' leap left and its
+  // boost; the flame this step (0 none, 1 a steady burn, more the kick or a boost; the other players see packFiring);
+  // a leap just started, a light tried with too little in the tank (the controller's sound)
+  bool packBurning = false, leapStarted = false, packDry = false;
+  float packIgnT = 0, leapT = 0, leapBoostT = 0, packFlame = 0;
   float suitTank = -1;              // the helmet's tank, seconds of air (-1: full, the next time it's asked)
   bool visorDown = false;           // the helmet's visor, shut against bad air
   float visorT = 0, suitWarn = 0;   // good air breathed since it went bad (the visor lifts after half a second); the next warning chime

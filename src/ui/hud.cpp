@@ -3,6 +3,7 @@
 // F3 debug / FPS / coordinates, screen effects, damage numbers, name tags; the chat log and chat line
 // (game/commands.js chatEls/openChat/submitChat), the death screen. Also the in-game keys that open menus.
 #include "sim/suit.h"
+#include "sim/jetpack.h"
 #include "core/tool_parts.h"
 #include <map>
 #include "sim/inventory.h"
@@ -631,25 +632,29 @@ public:
       textOutline(dl, F_SMALL, ImVec2(a0.x - ts.x - 4 * z, a0.y + (bh - ts.y) * 0.5f), low ? IM_COL32(255, 150, 120, 255) : IM_COL32(200, 240, 255, 255), t.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
       y -= bh + 5 * z;
     }
-    // the pack on your back (sim/space_move.cpp): its fuel while you fly with it or it isn't full; floating, over it, whether
-    // its dampening is on (it stops you when you let go) or off (drift), and how fast you're going
-    if (const PackInfo pk = packOf(p); !pk.kind.empty() && pk.tank > 0 && (p.adrift || (!p.creative() && (p.packFiring || p.packFuel < pk.tank - 0.05f)))) {
+    // the pack on your back (sim/jetpack.h): where there's gravity, its tank while it burns or fills (amber; red and beating
+    // when it's too low to light); floating (sim/space_move.cpp: it never runs out there), whether its dampening is on (it
+    // stops you when you let go) or off (drift), and how fast you're going
+    if (const PackStats pk = packStats(p); pk.worn() && pk.tank > 0 && (p.adrift || (!p.creative() && (p.packFiring || p.packFuel < pk.tank - 0.02f)))) {
       const float f = clampv(p.packFuel / pk.tank, 0.f, 1.f);
-      if (!p.creative()) {
+      if (!p.creative() && !p.adrift) {
         const float bw = rowW * 0.5f, bh = sp * 0.55f;
         const ImVec2 a0(x0 + rowW - bw, y - bh), a1(x0 + rowW, y);
-        const bool low = f < 0.15f;
+        const bool low = p.packFuel < jetModel().minLight;
         const float beat = low ? 0.5f + 0.5f * std::sin((float)now() * 8.f) : 1.f;
         dl->AddRectFilled(a0 - ImVec2(1, 1) * z, a1 + ImVec2(1, 1) * z, IM_COL32(0, 0, 0, 150), 2 * z);
         if (f > 0) dl->AddRectFilled(a0, ImVec2(a0.x + bw * f, a1.y), low ? IM_COL32(230, 90, 60, (int)(160 + 95 * beat)) : IM_COL32(255, 186, 84, 230), 2 * z);
-        const std::string t = f <= 0 ? (pk.canisters ? "PACK EMPTY" : "PACK EMPTY \xC2\xB7 NO CANISTER") : "PACK " + std::to_string((int)std::ceil(f * 100)) + "%";
+        // (where it can't be lit again: a tick at the light mark)
+        const float mk = a0.x + bw * clampv(jetModel().minLight / pk.tank, 0.f, 1.f);
+        dl->AddLine(ImVec2(mk, a0.y), ImVec2(mk, a1.y), IM_COL32(0, 0, 0, 170), 1 * z);
+        const std::string t = f <= 0.001f ? "PACK EMPTY" : "PACK " + strFormat("%.1f", p.packFuel) + "s";
         const ImVec2 ts = textSize(F_SMALL, t.c_str());
         textOutline(dl, F_SMALL, ImVec2(a0.x - ts.x - 4 * z, a0.y + (bh - ts.y) * 0.5f), low ? IM_COL32(255, 150, 120, 255) : IM_COL32(255, 226, 180, 255), t.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
         y -= bh + 5 * z;
       }
       if (p.adrift) {
-        const bool dry = p.packFuel <= 0, drift = dry || p.dampOff;
-        const std::string st = std::string(dry ? "NO THRUST \xC2\xB7 DRIFTING" : p.dampOff ? "DAMPENING OFF \xC2\xB7 DRIFT" : "DAMPENING ON") + strFormat("   %.1f m/s", glm::length(p.vel));
+        const bool drift = p.dampOff;
+        const std::string st = std::string(p.dampOff ? "DAMPENING OFF \xC2\xB7 DRIFT" : "DAMPENING ON") + strFormat("   %.1f m/s", glm::length(p.vel));
         const ImVec2 ss = textSize(F_SMALL, st.c_str());
         const ImU32 c = drift ? IM_COL32(255, 196, 92, 255) : IM_COL32(140, 226, 255, 255);
         textOutline(dl, F_SMALL, ImVec2(x0 + rowW - ss.x, y - ss.y), c, st.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));

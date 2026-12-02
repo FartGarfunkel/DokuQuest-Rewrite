@@ -6,8 +6,7 @@
 //     your look), sprint to boost. It builds up speed rather than jumping to it. Dampening is on by default: let go and
 //     its thrusters stop you within a second, and while you push they cancel your drift sideways, so you go where you
 //     look. Switched off (drift: tap sneak twice, or the Dampers key) you keep your way until you push against it
-//   * thrust and corrections burn the pack's fuel (Player::packFuel; the controller fills it from a canister). Dry:
-//     nothing fires, no thrust and no dampening, and you drift
+//   * out here it never runs out (its tank is for the short boosts where there's gravity: sim/jetpack.h)
 //   * a suit alone puffs its air: a slow drift (1 a second each second, at most 1.2), no fuel
 //   * nothing: jump against something solid to push off it (4 a second the way you look)
 //   * magnetic boots hold you to the hull, walking a little slower (Player::move); jump lets go
@@ -44,18 +43,17 @@ MoveInfo Player::spaceStep(const World& wd, const PlayerInput& inp, float dt, co
   const bool pushing = glm::length(want) > 0.05f;
   const float speed = glm::length(vel);
   auto cap = [&](float top) { const float s = glm::length(vel); if (s > top) vel *= top / s; };
-  packPush = packFix = vec3(0); packBoost = false;
-  const bool packFlies = o.flight && packFuel > 0;
-  if (packFlies) {   // the pack: thrust, dampening, boost (sim/flight_model.h)
-    FlightIn fi; fi.want = want; fi.boost = inp.sprint; fi.damp = !dampOff; fi.fuel = packFuel;
+  packPush = packFix = vec3(0); packBoost = false; packBurning = false; leapT = 0;
+  const bool packFlies = o.flight != nullptr;
+  if (packFlies) {   // the pack: thrust, dampening, boost (sim/flight_model.h); no fuel spent out here
+    FlightIn fi; fi.want = want; fi.boost = inp.sprint; fi.damp = !dampOff;
     const FlightOut fo = flightStep(*o.flight, fi, vel, dt);
-    packFuel -= fo.fuel;
     packPush = fo.push; packFix = fo.fix; packBoost = fo.boosting; sprinting = fo.boosting;
     packFiring = fo.thrust || fo.correct;
+    packFlame = std::min(1.5f, glm::length(fo.push) / std::max(1e-4f, o.flight->accel * dt) * (fo.boosting ? 1.4f : 1.f));
   } else if (o.suitPuffs && pushing) {   // the suit's puffs of air: a slow drift
     if (speed < 1.2f) { vel += want * 1.f * dt; cap(std::max(1.2f, speed)); }
   }
-  packFuel = std::max(0.f, packFuel);
   // pushing off: jump with something solid beside you (a fresh press)
   const bool fresh = inp.jump && !packWasJump;
   packWasJump = inp.jump;

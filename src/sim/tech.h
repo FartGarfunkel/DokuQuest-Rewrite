@@ -7,7 +7,9 @@
 //                   made better: cheaper, longer untouchable, a longer reach) or the Jet Boost (a jetpack worn: a hard
 //                   burst up and ahead from its fuel) — on the dodge button; with no body tech the dodge button rolls
 //   legs  movement  the Double Jump: one more jump in the air — the jump button again while airborne (a jetpack worn
-//                   takes the jump in the air while it has fuel)
+//                   takes the jump in the air while it has fuel); or the Leap Jets: with a jetpack on, jump pressed again
+//                   just after leaving the ground throws you into a long low leap (sim/jetpack.h)
+// Three more sockets after these hold the pack tech (passive: the jetpack's tank, burn, launch and refill; sim/jetpack.h).
 // Each costs energy (stamina) and has a cooldown. Fitted in the tablet's Tech tab (or dropped on its slot in the
 // inventory); kept in Player::tech (saved as inv.tech). The other players see the dash and the boost as they see a roll.
 #pragma once

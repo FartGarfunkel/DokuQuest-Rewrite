@@ -5,6 +5,8 @@
 #include "sim/tech.h"
 #include "sim/suit.h"
 #include "sim/flight_model.h"
+#include "sim/jetpack.h"
+#include "world/dims.h"
 #include "sim/crafting.h"
 #include "sim/attach_play.h"
 #include "sim/item_uses.h"
@@ -221,20 +223,18 @@ void PlayerController::update(float dt, const PlayerInput& in) {
     mo.gravity = g; mo.zeroG = g <= 0.001f;
     const SuitStats S = suitOf(p);
     mo.magBoots = S.mag; mo.suitPuffs = S.mk > 0;
-    if (!p.cape.empty() && !p.cape[0].empty()) if (const ItemDef* d = reg().item(p.cape[0].id); d && d->props.contains("pack") && d->props["pack"].is_object()) {
+    // the pack and its tech (sim/jetpack.h): a short boost from a small tank where there's gravity, filling itself on
+    // the ground; in no gravity it flies you and never runs out (sim/flight_model.h)
+    packNow = packStats(p);
+    mo.packStats = &packNow;
+    if (packNow.worn()) if (const ItemDef* d = reg().item(packNow.item)) {
       const json& k = d->props["pack"];
-      const std::string kind = k.value("kind", std::string());
-      mo.pack = kind == "jet" ? 1 : kind == "thruster" ? 2 : 0;
+      mo.pack = packNow.kind == "jet" ? 1 : packNow.kind == "thruster" ? 2 : 0;
       mo.packLift = k.value("lift", 0.f); mo.packClimb = k.value("climb", 4.f);
-      if (mo.pack) mo.flight = &flightModel(packOf(p).flight);   // (in no gravity: data/space/flight.json)
-      const float tank = k.value("tank", 20.f);
-      p.packFuel = std::min(p.packFuel, tank);
-      if (p.creative()) p.packFuel = tank;
-      else if (p.packFuel <= 0) {   // dry: a canister from the bag, as a bow takes arrows
-        Bags b{&p.inv, nullptr};
-        if (b.count("pack_canister") > 0) { b.remove("pack_canister", 1); p.packFuel = tank; sfxUi(lv, p, "click"); toastMsg("A fresh canister clicks into the pack"); }
-      }
+      if (mo.pack) mo.flight = &flightModel(packNow.flight);
     }
+    mo.airless = !mo.zeroG && placeAir(lv, p) == PlaceAir::None;
+    mo.aboard = p.realm == REALM_SHIP || isStationRealm(p.realm);
   }
   ropeTick(lv, p, (float)dt);   // (jumped into a free rope: holding it; held to where it hangs: sim/rope_swing.h)
   const bool wasRope = (bool)p.ropeHold;
@@ -253,6 +253,9 @@ void PlayerController::update(float dt, const PlayerInput& in) {
     if (mo.flight && !adriftTip) { adriftTip = true; toastMsg("Floating \xE2\x80\x94 move to fly where you look, jump up, sneak down, sprint to boost \xC2\xB7 tap sneak twice for drift"); }
   }
   MoveInfo mv = shipLiftRide(lv, p, mi, (float)dt) ? MoveInfo{} : p.move(w, mi, dt, mo);   // (riding the ship's lift: sim/ship_lift.h)
+  jetpackRefill(p, mo, dt);
+  if (p.packDry) sfxAt(lv, "click_off", p.pos + vec3(0, 1, 0), 8);   // (too little in the tank to light it)
+  if (p.leapStarted) { sfxAt(lv, "jet_burn", p.pos + vec3(0, 1, 0), 18); lv.fx->sound("ship_thruster_puff", p.pos + vec3(0, 1, 0), 18, 0.7f, 0.8f); }
   if (p.packFiring) packFx(dt);
   if (p.ropeHold && !ropeTip) { ropeTip = true; toastMsg("On the rope \xE2\x80\x94 move to swing, hold jump to climb, sneak to slide down, use to let go"); }
   if (p.ropeHold && !wasRope) sfxAt(lv, "rope_place", p.pos + vec3(0, ROPE_HANDS, 0), 12);
@@ -291,12 +294,10 @@ void PlayerController::packFx(float dt) {
   const vec3 back(std::sin(p.yaw) * 0.32f, 0.75f, std::cos(p.yaw) * 0.32f);
   const ItemDef* pd = !p.cape.empty() && !p.cape[0].empty() ? reg().item(p.cape[0].id) : nullptr;
   const bool jet = pd && pd->props.contains("pack") && pd->props["pack"].value("kind", std::string()) == "jet";
-  if (!p.adrift) {
-    if ((packFxT -= dt) > 0) return;
-    packFxT = 0.1f;
-    if (jet) { lv.fx->particles("flame", p.pos + back, 3); lv.fx->particles("smoke", p.pos + back - vec3(0, 0.3f, 0), 2); }
-    else lv.fx->particles("white", p.pos + back, 3);
-    if ((int)(gameClock(lv) * 4) % 2 == 0) sfxAt(lv, jet ? "jet_burn" : "thruster_puff", p.pos + back, 14);
+  if (!p.adrift) {   // (the flames themselves: render/pack_flames.cpp, from the pack's nozzles; here its roar and a wisp of exhaust)
+    packHissT -= dt;
+    if ((packFxT -= dt) <= 0) { packFxT = 0.12f; if (jet) lv.fx->particles("smoke", p.pos + back - vec3(0, 0.55f, 0), 1); }
+    if (packHissT <= 0) { packHissT = 0.13f; lv.fx->sound(jet ? "jet_burn" : "thruster_puff", p.pos + back, 16, 0.3f + 0.25f * std::min(1.5f, p.packFlame), 0.85f + 0.15f * std::min(1.5f, p.packFlame)); }
     return;
   }
   packFxT -= dt; packHissT -= dt; packPuffT -= dt;
