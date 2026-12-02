@@ -1,0 +1,1813 @@
+{
+ "_doc": "The far worlds' decor as fixed trees of the rock kit (tools/port/far_life.py writes it): each a block's (blocks.json \"rockTree\").",
+ "family": "rock",
+ "trees": {
+  "far_crystal_green": {
+   "kit": "rock",
+   "rig": "formation",
+   "version": 1,
+   "block": "far_crystal_green",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.4
+    ]
+   }
+  },
+  "far_crystal_olive": {
+   "kit": "rock",
+   "rig": "formation",
+   "version": 1,
+   "block": "far_crystal_olive",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.4
+    ]
+   }
+  },
+  "far_crystal_teal": {
+   "kit": "rock",
+   "rig": "formation",
+   "version": 1,
+   "block": "far_crystal_teal",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.4
+    ]
+   }
+  },
+  "far_crystal_blue": {
+   "kit": "rock",
+   "rig": "formation",
+   "version": 1,
+   "block": "far_crystal_blue",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.4
+    ]
+   }
+  },
+  "far_crystal_purple": {
+   "kit": "rock",
+   "rig": "formation",
+   "version": 1,
+   "block": "far_crystal_purple",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.4
+    ]
+   }
+  },
+  "far_crystal_pink": {
+   "kit": "rock",
+   "rig": "formation",
+   "version": 1,
+   "block": "far_crystal_pink",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.4
+    ]
+   }
+  },
+  "far_crystal_red": {
+   "kit": "rock",
+   "rig": "formation",
+   "version": 1,
+   "block": "far_crystal_red",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.4
+    ]
+   }
+  },
+  "far_crystal_orange": {
+   "kit": "rock",
+   "rig": "formation",
+   "version": 1,
+   "block": "far_crystal_orange",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.4
+    ]
+   }
+  },
+  "far_crystal_yellow": {
+   "kit": "rock",
+   "rig": "formation",
+   "version": 1,
+   "block": "far_crystal_yellow",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.4
+    ]
+   }
+  },
+  "far_crystal_pale": {
+   "kit": "rock",
+   "rig": "formation",
+   "version": 1,
+   "block": "far_crystal_pale",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.4
+    ]
+   }
+  },
+  "far_crystal_dark": {
+   "kit": "rock",
+   "rig": "formation",
+   "version": 1,
+   "block": "far_crystal_dark",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.4
+    ]
+   }
+  },
+  "far_stones_stone": {
+   "kit": "rock",
+   "rig": "rocks",
+   "version": 1,
+   "block": "far_stones_stone",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     1,
+     1
+    ],
+    "rough": [
+     0.18,
+     0.18
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "count": {
+     "min": 2,
+     "max": 7,
+     "int": true
+    }
+   }
+  },
+  "far_rock_stone": {
+   "kit": "rock",
+   "rig": "rock",
+   "version": 1,
+   "block": "far_rock_stone",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": [
+     0.18,
+     0.18
+    ],
+    "flat": [
+     0.75,
+     0.75
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_boulder_stone": {
+   "kit": "rock",
+   "rig": "boulder",
+   "version": 1,
+   "block": "far_boulder_stone",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.9,
+     1.4
+    ],
+    "rough": [
+     0.144,
+     0.144
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "satellites": [
+     0.6,
+     0.6
+    ],
+    "sides": {
+     "min": 7,
+     "max": 9,
+     "int": true
+    }
+   }
+  },
+  "far_spire_stone": {
+   "kit": "rock",
+   "rig": "spire",
+   "version": 1,
+   "block": "far_spire_stone",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.2
+    ],
+    "rough": [
+     0.126,
+     0.126
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_stones_andesite": {
+   "kit": "rock",
+   "rig": "rocks",
+   "version": 1,
+   "block": "far_stones_andesite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     1,
+     1
+    ],
+    "rough": [
+     0.16,
+     0.16
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "count": {
+     "min": 2,
+     "max": 7,
+     "int": true
+    }
+   }
+  },
+  "far_rock_andesite": {
+   "kit": "rock",
+   "rig": "rock",
+   "version": 1,
+   "block": "far_rock_andesite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": [
+     0.16,
+     0.16
+    ],
+    "flat": [
+     0.75,
+     0.75
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_boulder_andesite": {
+   "kit": "rock",
+   "rig": "boulder",
+   "version": 1,
+   "block": "far_boulder_andesite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.9,
+     1.4
+    ],
+    "rough": [
+     0.128,
+     0.128
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "satellites": [
+     0.6,
+     0.6
+    ],
+    "sides": {
+     "min": 7,
+     "max": 9,
+     "int": true
+    }
+   }
+  },
+  "far_spire_andesite": {
+   "kit": "rock",
+   "rig": "spire",
+   "version": 1,
+   "block": "far_spire_andesite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.2
+    ],
+    "rough": [
+     0.11199999999999999,
+     0.11199999999999999
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_stones_granite": {
+   "kit": "rock",
+   "rig": "rocks",
+   "version": 1,
+   "block": "far_stones_granite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     1,
+     1
+    ],
+    "rough": [
+     0.14,
+     0.14
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "count": {
+     "min": 2,
+     "max": 7,
+     "int": true
+    }
+   }
+  },
+  "far_rock_granite": {
+   "kit": "rock",
+   "rig": "rock",
+   "version": 1,
+   "block": "far_rock_granite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": [
+     0.14,
+     0.14
+    ],
+    "flat": [
+     0.75,
+     0.75
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_boulder_granite": {
+   "kit": "rock",
+   "rig": "boulder",
+   "version": 1,
+   "block": "far_boulder_granite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.9,
+     1.4
+    ],
+    "rough": [
+     0.11200000000000002,
+     0.11200000000000002
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "satellites": [
+     0.6,
+     0.6
+    ],
+    "sides": {
+     "min": 7,
+     "max": 9,
+     "int": true
+    }
+   }
+  },
+  "far_spire_granite": {
+   "kit": "rock",
+   "rig": "spire",
+   "version": 1,
+   "block": "far_spire_granite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.2
+    ],
+    "rough": [
+     0.098,
+     0.098
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_stones_tuff": {
+   "kit": "rock",
+   "rig": "rocks",
+   "version": 1,
+   "block": "far_stones_tuff",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     1,
+     1
+    ],
+    "rough": [
+     0.22,
+     0.22
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "count": {
+     "min": 2,
+     "max": 7,
+     "int": true
+    }
+   }
+  },
+  "far_rock_tuff": {
+   "kit": "rock",
+   "rig": "rock",
+   "version": 1,
+   "block": "far_rock_tuff",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": [
+     0.22,
+     0.22
+    ],
+    "flat": [
+     0.75,
+     0.75
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_boulder_tuff": {
+   "kit": "rock",
+   "rig": "boulder",
+   "version": 1,
+   "block": "far_boulder_tuff",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.9,
+     1.4
+    ],
+    "rough": [
+     0.17600000000000002,
+     0.17600000000000002
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "satellites": [
+     0.6,
+     0.6
+    ],
+    "sides": {
+     "min": 7,
+     "max": 9,
+     "int": true
+    }
+   }
+  },
+  "far_spire_tuff": {
+   "kit": "rock",
+   "rig": "spire",
+   "version": 1,
+   "block": "far_spire_tuff",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.2
+    ],
+    "rough": [
+     0.154,
+     0.154
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_stones_basalt": {
+   "kit": "rock",
+   "rig": "rocks",
+   "version": 1,
+   "block": "far_stones_basalt",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     1,
+     1
+    ],
+    "rough": [
+     0.08,
+     0.08
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "count": {
+     "min": 2,
+     "max": 7,
+     "int": true
+    }
+   }
+  },
+  "far_rock_basalt": {
+   "kit": "rock",
+   "rig": "rock",
+   "version": 1,
+   "block": "far_rock_basalt",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": [
+     0.08,
+     0.08
+    ],
+    "flat": [
+     0.75,
+     0.75
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_boulder_basalt": {
+   "kit": "rock",
+   "rig": "boulder",
+   "version": 1,
+   "block": "far_boulder_basalt",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.9,
+     1.4
+    ],
+    "rough": [
+     0.064,
+     0.064
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "satellites": [
+     0.6,
+     0.6
+    ],
+    "sides": {
+     "min": 7,
+     "max": 9,
+     "int": true
+    }
+   }
+  },
+  "far_spire_basalt": {
+   "kit": "rock",
+   "rig": "spire",
+   "version": 1,
+   "block": "far_spire_basalt",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.2
+    ],
+    "rough": [
+     0.055999999999999994,
+     0.055999999999999994
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_stones_calcite": {
+   "kit": "rock",
+   "rig": "rocks",
+   "version": 1,
+   "block": "far_stones_calcite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     1,
+     1
+    ],
+    "rough": [
+     0.2,
+     0.2
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "count": {
+     "min": 2,
+     "max": 7,
+     "int": true
+    }
+   }
+  },
+  "far_rock_calcite": {
+   "kit": "rock",
+   "rig": "rock",
+   "version": 1,
+   "block": "far_rock_calcite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": [
+     0.2,
+     0.2
+    ],
+    "flat": [
+     0.75,
+     0.75
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_boulder_calcite": {
+   "kit": "rock",
+   "rig": "boulder",
+   "version": 1,
+   "block": "far_boulder_calcite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.9,
+     1.4
+    ],
+    "rough": [
+     0.16000000000000003,
+     0.16000000000000003
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "satellites": [
+     0.6,
+     0.6
+    ],
+    "sides": {
+     "min": 7,
+     "max": 9,
+     "int": true
+    }
+   }
+  },
+  "far_spire_calcite": {
+   "kit": "rock",
+   "rig": "spire",
+   "version": 1,
+   "block": "far_spire_calcite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.2
+    ],
+    "rough": [
+     0.13999999999999999,
+     0.13999999999999999
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_stones_blackstone": {
+   "kit": "rock",
+   "rig": "rocks",
+   "version": 1,
+   "block": "far_stones_blackstone",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     1,
+     1
+    ],
+    "rough": [
+     0.26,
+     0.26
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "count": {
+     "min": 2,
+     "max": 7,
+     "int": true
+    }
+   }
+  },
+  "far_rock_blackstone": {
+   "kit": "rock",
+   "rig": "rock",
+   "version": 1,
+   "block": "far_rock_blackstone",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": [
+     0.26,
+     0.26
+    ],
+    "flat": [
+     0.75,
+     0.75
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_boulder_blackstone": {
+   "kit": "rock",
+   "rig": "boulder",
+   "version": 1,
+   "block": "far_boulder_blackstone",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.9,
+     1.4
+    ],
+    "rough": [
+     0.20800000000000002,
+     0.20800000000000002
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "satellites": [
+     0.6,
+     0.6
+    ],
+    "sides": {
+     "min": 7,
+     "max": 9,
+     "int": true
+    }
+   }
+  },
+  "far_spire_blackstone": {
+   "kit": "rock",
+   "rig": "spire",
+   "version": 1,
+   "block": "far_spire_blackstone",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.2
+    ],
+    "rough": [
+     0.182,
+     0.182
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_stones_terracotta": {
+   "kit": "rock",
+   "rig": "rocks",
+   "version": 1,
+   "block": "far_stones_terracotta",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     1,
+     1
+    ],
+    "rough": [
+     0.1,
+     0.1
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "count": {
+     "min": 2,
+     "max": 7,
+     "int": true
+    }
+   }
+  },
+  "far_rock_terracotta": {
+   "kit": "rock",
+   "rig": "rock",
+   "version": 1,
+   "block": "far_rock_terracotta",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": [
+     0.1,
+     0.1
+    ],
+    "flat": [
+     0.75,
+     0.75
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_boulder_terracotta": {
+   "kit": "rock",
+   "rig": "boulder",
+   "version": 1,
+   "block": "far_boulder_terracotta",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.9,
+     1.4
+    ],
+    "rough": [
+     0.08000000000000002,
+     0.08000000000000002
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "satellites": [
+     0.6,
+     0.6
+    ],
+    "sides": {
+     "min": 7,
+     "max": 9,
+     "int": true
+    }
+   }
+  },
+  "far_spire_terracotta": {
+   "kit": "rock",
+   "rig": "spire",
+   "version": 1,
+   "block": "far_spire_terracotta",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.2
+    ],
+    "rough": [
+     0.06999999999999999,
+     0.06999999999999999
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_stones_red_sandstone": {
+   "kit": "rock",
+   "rig": "rocks",
+   "version": 1,
+   "block": "far_stones_red_sandstone",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     1,
+     1
+    ],
+    "rough": [
+     0.12,
+     0.12
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "count": {
+     "min": 2,
+     "max": 7,
+     "int": true
+    }
+   }
+  },
+  "far_rock_red_sandstone": {
+   "kit": "rock",
+   "rig": "rock",
+   "version": 1,
+   "block": "far_rock_red_sandstone",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": [
+     0.12,
+     0.12
+    ],
+    "flat": [
+     0.75,
+     0.75
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_boulder_red_sandstone": {
+   "kit": "rock",
+   "rig": "boulder",
+   "version": 1,
+   "block": "far_boulder_red_sandstone",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.9,
+     1.4
+    ],
+    "rough": [
+     0.096,
+     0.096
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "satellites": [
+     0.6,
+     0.6
+    ],
+    "sides": {
+     "min": 7,
+     "max": 9,
+     "int": true
+    }
+   }
+  },
+  "far_spire_red_sandstone": {
+   "kit": "rock",
+   "rig": "spire",
+   "version": 1,
+   "block": "far_spire_red_sandstone",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.2
+    ],
+    "rough": [
+     0.08399999999999999,
+     0.08399999999999999
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_stones_sandstone": {
+   "kit": "rock",
+   "rig": "rocks",
+   "version": 1,
+   "block": "far_stones_sandstone",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     1,
+     1
+    ],
+    "rough": [
+     0.12,
+     0.12
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "count": {
+     "min": 2,
+     "max": 7,
+     "int": true
+    }
+   }
+  },
+  "far_rock_sandstone": {
+   "kit": "rock",
+   "rig": "rock",
+   "version": 1,
+   "block": "far_rock_sandstone",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": [
+     0.12,
+     0.12
+    ],
+    "flat": [
+     0.75,
+     0.75
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_boulder_sandstone": {
+   "kit": "rock",
+   "rig": "boulder",
+   "version": 1,
+   "block": "far_boulder_sandstone",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.9,
+     1.4
+    ],
+    "rough": [
+     0.096,
+     0.096
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "satellites": [
+     0.6,
+     0.6
+    ],
+    "sides": {
+     "min": 7,
+     "max": 9,
+     "int": true
+    }
+   }
+  },
+  "far_spire_sandstone": {
+   "kit": "rock",
+   "rig": "spire",
+   "version": 1,
+   "block": "far_spire_sandstone",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.2
+    ],
+    "rough": [
+     0.08399999999999999,
+     0.08399999999999999
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_stones_dacite": {
+   "kit": "rock",
+   "rig": "rocks",
+   "version": 1,
+   "block": "far_stones_dacite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     1,
+     1
+    ],
+    "rough": [
+     0.16,
+     0.16
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "count": {
+     "min": 2,
+     "max": 7,
+     "int": true
+    }
+   }
+  },
+  "far_rock_dacite": {
+   "kit": "rock",
+   "rig": "rock",
+   "version": 1,
+   "block": "far_rock_dacite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": [
+     0.16,
+     0.16
+    ],
+    "flat": [
+     0.75,
+     0.75
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_boulder_dacite": {
+   "kit": "rock",
+   "rig": "boulder",
+   "version": 1,
+   "block": "far_boulder_dacite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.9,
+     1.4
+    ],
+    "rough": [
+     0.128,
+     0.128
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "satellites": [
+     0.6,
+     0.6
+    ],
+    "sides": {
+     "min": 7,
+     "max": 9,
+     "int": true
+    }
+   }
+  },
+  "far_spire_dacite": {
+   "kit": "rock",
+   "rig": "spire",
+   "version": 1,
+   "block": "far_spire_dacite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.2
+    ],
+    "rough": [
+     0.11199999999999999,
+     0.11199999999999999
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_stones_rhyolite": {
+   "kit": "rock",
+   "rig": "rocks",
+   "version": 1,
+   "block": "far_stones_rhyolite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     1,
+     1
+    ],
+    "rough": [
+     0.16,
+     0.16
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "count": {
+     "min": 2,
+     "max": 7,
+     "int": true
+    }
+   }
+  },
+  "far_rock_rhyolite": {
+   "kit": "rock",
+   "rig": "rock",
+   "version": 1,
+   "block": "far_rock_rhyolite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": [
+     0.16,
+     0.16
+    ],
+    "flat": [
+     0.75,
+     0.75
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_boulder_rhyolite": {
+   "kit": "rock",
+   "rig": "boulder",
+   "version": 1,
+   "block": "far_boulder_rhyolite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.9,
+     1.4
+    ],
+    "rough": [
+     0.128,
+     0.128
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "satellites": [
+     0.6,
+     0.6
+    ],
+    "sides": {
+     "min": 7,
+     "max": 9,
+     "int": true
+    }
+   }
+  },
+  "far_spire_rhyolite": {
+   "kit": "rock",
+   "rig": "spire",
+   "version": 1,
+   "block": "far_spire_rhyolite",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.2
+    ],
+    "rough": [
+     0.11199999999999999,
+     0.11199999999999999
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_stones_slate": {
+   "kit": "rock",
+   "rig": "rocks",
+   "version": 1,
+   "block": "far_stones_slate",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     1,
+     1
+    ],
+    "rough": [
+     0.1,
+     0.1
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "count": {
+     "min": 2,
+     "max": 7,
+     "int": true
+    }
+   }
+  },
+  "far_rock_slate": {
+   "kit": "rock",
+   "rig": "rock",
+   "version": 1,
+   "block": "far_rock_slate",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": [
+     0.1,
+     0.1
+    ],
+    "flat": [
+     0.75,
+     0.75
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_boulder_slate": {
+   "kit": "rock",
+   "rig": "boulder",
+   "version": 1,
+   "block": "far_boulder_slate",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.9,
+     1.4
+    ],
+    "rough": [
+     0.08000000000000002,
+     0.08000000000000002
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "satellites": [
+     0.6,
+     0.6
+    ],
+    "sides": {
+     "min": 7,
+     "max": 9,
+     "int": true
+    }
+   }
+  },
+  "far_spire_slate": {
+   "kit": "rock",
+   "rig": "spire",
+   "version": 1,
+   "block": "far_spire_slate",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.2
+    ],
+    "rough": [
+     0.06999999999999999,
+     0.06999999999999999
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_stones_regolith": {
+   "kit": "rock",
+   "rig": "rocks",
+   "version": 1,
+   "block": "far_stones_regolith",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     1,
+     1
+    ],
+    "rough": [
+     0.25,
+     0.25
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "count": {
+     "min": 2,
+     "max": 7,
+     "int": true
+    }
+   }
+  },
+  "far_rock_regolith": {
+   "kit": "rock",
+   "rig": "rock",
+   "version": 1,
+   "block": "far_rock_regolith",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": [
+     0.25,
+     0.25
+    ],
+    "flat": [
+     0.75,
+     0.75
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_boulder_regolith": {
+   "kit": "rock",
+   "rig": "boulder",
+   "version": 1,
+   "block": "far_boulder_regolith",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.9,
+     1.4
+    ],
+    "rough": [
+     0.2,
+     0.2
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "satellites": [
+     0.6,
+     0.6
+    ],
+    "sides": {
+     "min": 7,
+     "max": 9,
+     "int": true
+    }
+   }
+  },
+  "far_spire_regolith": {
+   "kit": "rock",
+   "rig": "spire",
+   "version": 1,
+   "block": "far_spire_regolith",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.2
+    ],
+    "rough": [
+     0.175,
+     0.175
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_stones_ice": {
+   "kit": "rock",
+   "rig": "rocks",
+   "version": 1,
+   "block": "far_stones_ice",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     1,
+     1
+    ],
+    "rough": [
+     0.08,
+     0.08
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "count": {
+     "min": 2,
+     "max": 7,
+     "int": true
+    }
+   }
+  },
+  "far_rock_ice": {
+   "kit": "rock",
+   "rig": "rock",
+   "version": 1,
+   "block": "far_rock_ice",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": [
+     0.08,
+     0.08
+    ],
+    "flat": [
+     0.75,
+     0.75
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_boulder_ice": {
+   "kit": "rock",
+   "rig": "boulder",
+   "version": 1,
+   "block": "far_boulder_ice",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.9,
+     1.4
+    ],
+    "rough": [
+     0.064,
+     0.064
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "satellites": [
+     0.6,
+     0.6
+    ],
+    "sides": {
+     "min": 7,
+     "max": 9,
+     "int": true
+    }
+   }
+  },
+  "far_spire_ice": {
+   "kit": "rock",
+   "rig": "spire",
+   "version": 1,
+   "block": "far_spire_ice",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.2
+    ],
+    "rough": [
+     0.055999999999999994,
+     0.055999999999999994
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_stones_pumice": {
+   "kit": "rock",
+   "rig": "rocks",
+   "version": 1,
+   "block": "far_stones_pumice",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     1,
+     1
+    ],
+    "rough": [
+     0.3,
+     0.3
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "count": {
+     "min": 2,
+     "max": 7,
+     "int": true
+    }
+   }
+  },
+  "far_rock_pumice": {
+   "kit": "rock",
+   "rig": "rock",
+   "version": 1,
+   "block": "far_rock_pumice",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": [
+     0.3,
+     0.3
+    ],
+    "flat": [
+     0.75,
+     0.75
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  },
+  "far_boulder_pumice": {
+   "kit": "rock",
+   "rig": "boulder",
+   "version": 1,
+   "block": "far_boulder_pumice",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.9,
+     1.4
+    ],
+    "rough": [
+     0.24,
+     0.24
+    ],
+    "flat": [
+     0.8,
+     0.8
+    ],
+    "satellites": [
+     0.6,
+     0.6
+    ],
+    "sides": {
+     "min": 7,
+     "max": 9,
+     "int": true
+    }
+   }
+  },
+  "far_spire_pumice": {
+   "kit": "rock",
+   "rig": "spire",
+   "version": 1,
+   "block": "far_spire_pumice",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.8,
+     1.2
+    ],
+    "rough": [
+     0.21,
+     0.21
+    ],
+    "sides": {
+     "min": 6,
+     "max": 8,
+     "int": true
+    }
+   }
+  }
+ }
+}
