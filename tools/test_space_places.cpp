@@ -10,6 +10,10 @@
 #include "gen/space_bodies.h"
 #include "sim/space_places.h"
 #include "sim/derelict.h"
+#include "sim/space_traffic.h"
+#include "sim/ship_modules.h"
+#include "sim/ship_hold.h"
+#include "sim/ship_alerts.h"
 #include "sim/suit.h"
 #include "sim/ship_salvage.h"
 #include "gen/derelict_realm.h"
@@ -339,6 +343,72 @@ int main(int argc, char** argv) {
     P.pos = derelictArrival(*lv, realm);
     shipDebugBoard(*lv, P);
     check(P.realm == REALM_SHIP, "back aboard the ship");
+  }
+
+  printf("[ships about a system: at most 15 near you, classes by the reference's weights, a pirate's colours one in ten]\n");
+  {
+    LevelInfo info; info.seed = seed; info.data = json::object();
+    const json& TRJ = spacePlacesData()["traffic"];
+    int most = 0, total = 0, samples = 0, warps = 0; std::map<std::string, int> cls; int pirates = 0;
+    for (const char* place : {"home", "homeaf0", "moon", "s0p0", "s1af0"}) for (int k = 0; k < 600; k++) {
+      info.data["stationClock"] = k * 7.3;
+      const auto S = spaceTraffic(info, place);
+      int near = 0;
+      for (const SpaceShip& s : S) { near += glm::length(s.pos) <= TRJ.value("near", 10000.f); total++; cls[s.cls]++; pirates += s.pirate; warps += s.phase == SpaceShip::WARP_IN; }
+      most = std::max(most, near); samples++;
+    }
+    check(most <= 15 && total > samples, "never more than 15 within 10,000 blocks (" + std::to_string(most) + " at most, " + f2(total / (double)samples) + " about on average)");
+    check(warps > 0, "they drop out of their jumps (" + std::to_string(warps) + " seen arriving)");
+    std::string cs; for (auto& [k, n] : cls) cs += " " + k + " " + f2(n / (double)total);
+    check(cls["exotic"] < total * 0.02 && cls["shuttle"] > cls["exotic"] * 20 && cls["hauler"] > 0 && cls["fighter"] > 0 && cls["explorer"] > 0, "the classes by weight (the exotic rare):" + cs);
+    check(std::fabs(pirates / (double)total - 0.1) < 0.04, "a pirate's colours on " + f2(pirates / (double)total) + " of them (0.1 in a quiet system)");
+    info.data["stationClock"] = 1234.5;
+    const auto A = spaceTraffic(info, "homeaf0"), B = spaceTraffic(info, "homeaf0");
+    bool same = A.size() == B.size(); for (size_t i = 0; same && i < A.size(); i++) same = A[i].pos == B[i].pos && A[i].cls == B[i].cls;
+    check(same && spaceTraffic(info, "waystation").empty(), "the same ships for everyone at the same moment (a station keeps its own)");
+    int built = 0, n = 0;
+    for (const char* c : {"shuttle", "hauler", "fighter", "explorer", "exotic"}) for (int look = 0; look < 4; look++) { ShipAssembly a; n++; built += spaceShipAssembly(c, look, a) && a.spine.size() >= 3 && !a.mounts.empty(); }
+    check(built == n, "every class's looks put together from the ship parts (" + std::to_string(built) + "/" + std::to_string(n) + ")");
+  }
+
+  printf("[a pirate raid: where the ship is, its shots, left behind or driven off]\n");
+  {
+    ThreadPool pool(2); EventBus bus;
+    LevelInfo li; li.name = "PirateTest"; li.seedText = "hello"; li.rules = json{{"shipStart", true}, {"shipDesign", "scout"}, {"shipFaults", 0}};
+    auto lv = Level::create(fs::path(ud) / "saves", li, &pool, &bus);
+    json& ship = lv->info.data["ship"];
+    ship["power"] = true; ship["orbit"] = "homeaf0"; ship["level"] = 8; ship["fuel"] = 40;
+    auto pl = std::make_unique<Player>(); pl->name = "Gunner"; pl->realm = REALM_SHIP;
+    Player& P = *static_cast<Player*>(lv->spawn(std::move(pl)));
+    P.data["ship"] = json::object();
+    check(pirateRaidStart(*lv, 2), "a raid of two at the field");
+    PirateRaid R = pirateRaid(lv->info);
+    check(R.on && R.count == 2 && R.place == "homeaf0" && R.ships.size() == 2, "two raiders over the field");
+    const float far0 = glm::length(R.ships[0].pos);
+    for (int i = 0; i < 20 * 12; i++) lv->tick(0.05);
+    R = pirateRaid(lv->info);
+    check(far0 > 1200 && glm::length(R.ships[0].pos) < 200, "out of their flash " + f2(far0) + " off, closed in to " + f2(glm::length(R.ships[0].pos)));
+    for (int i = 0; i < 20 * 14; i++) lv->tick(0.05);
+    const json& on = lv->info.data["spaceplaces"]["pirates"]["on"];
+    check(on.value("hits", 0) > 0, "their shots hit the ship (" + std::to_string(on.value("hits", 0)) + " hits, " + std::to_string(on.value("hull", 0)) + " through the shields)");
+    // a spacewalker's bolts bring one down
+    P.inv[P.selected] = makeMultitool(7, CLS_C, 1);
+    for (int k = 0; k < 40; k++) pirateHit(*lv, P, 0, 4.f);
+    R = pirateRaid(lv->info);
+    check(R.ships[0].down && !R.ships[1].down, "twenty bolts bring the first one down (its salvage to the gunner)");
+    // set a course: the other's left behind
+    check(shipTravel(*lv, P, "home"), "set a course for home");
+    lv->tick(0.05);
+    check(!pirateRaid(lv->info).on, "the raid's over: left behind");
+    // the alarm while one's on
+    for (int i = 0; i < 20 * 30 && shipInTransit(*lv); i++) lv->tick(0.05);
+    lv->info.data["ship"]["orbit"] = "homeaf0";
+    pirateRaidStart(*lv, 1);
+    bool alarm = false; for (const ShipAlert& a : shipAlerts(*lv, &P)) alarm |= a.key == "pirates";
+    check(alarm, "the helm's alarm: PIRATES");
+    // their battle over and their interest spent: they go
+    for (int i = 0; i < 20 * 70; i++) lv->tick(0.05);
+    check(!pirateRaid(lv->info).on, "after their battle and their circling, they break off");
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);

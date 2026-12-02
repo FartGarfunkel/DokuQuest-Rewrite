@@ -1,4 +1,6 @@
 // sim/ship_alerts.cpp — see ship_alerts.h.
+#include "sim/space_places.h"
+#include "sim/space_traffic.h"
 #include "sim/ship_alerts.h"
 #include "sim/ship.h"
 #include "sim/level.h"
@@ -16,7 +18,8 @@ namespace dq {
 
 const char* shipAlertVoice(const std::string& k) {
   return k == "power" ? "ship_voice_power" : k == "drive" ? "ship_voice_drive" : k == "leak" ? "ship_voice_leak" : k == "fuel" ? "ship_voice_fuel"
-       : k == "breach" ? "ship_voice_breach" : k == "air" ? "ship_voice_air" : k == "range" ? "ship_voice_range" : k == "emergency" ? "ship_voice_emergency" : "";
+       : k == "breach" ? "ship_voice_breach" : k == "air" ? "ship_voice_air" : k == "range" ? "ship_voice_range" : k == "emergency" ? "ship_voice_emergency"
+       : k == "pirates" ? "ship_voice_shields" : "";
 }
 
 std::vector<ShipAlert> shipAlerts(Level& lv, const Player* p) {
@@ -27,6 +30,7 @@ std::vector<ShipAlert> shipAlerts(Level& lv, const Player* p) {
   const bool power = rec.is_object() && rec.value("power", false);
   // a fault in flight (sim/ship.cpp): the breaker's is the power failing — the lights out, the drive stalled
   const std::string f = shipFaultKind(lv);
+  if (shipWorld) { const PirateRaid R = pirateRaid(lv.info); if (R.on && !R.leaving) out.push_back({"pirates", SHIP_WARNING, "PIRATES"}); }   // (sim/space_traffic.h)
   if (f == "breaker") out.push_back({"power", SHIP_CRITICAL, "POWER FAILURE"});
   else if (f == "coil") out.push_back({"drive", SHIP_WARNING, "DRIVE FAULT"});
   else if (f == "leak") out.push_back({"leak", SHIP_WARNING, "FUEL LEAK"});
@@ -54,7 +58,8 @@ std::vector<ShipAlert> shipAlerts(Level& lv, const Player* p) {
     // adrift: past 30 blocks from the ship (its tractor beam takes you at 40, its teleporter at 64: sim/ship.cpp)
     const vec3 mid = vec3(L.lo + L.hi) * 0.5f + vec3(0.5f, (float)b, 0.5f);
     const float d = glm::distance(p->pos, mid);
-    if (d > 30) { ShipAlert a{"range", SHIP_CAUTION, "DRIFTING FROM SHIP"}; a.urgency = std::clamp((d - 30) / 10.f, 0.f, 1.f); out.push_back(a); }
+    float pull = 40, catchAt = 64; shipTetherRange(lv, pull, catchAt);   // (wider parked among rocks: sim/space_places.h)
+    if (d > pull - 10) { ShipAlert a{"range", SHIP_CAUTION, "DRIFTING FROM SHIP"}; a.urgency = std::clamp((d - pull + 10) / 10.f, 0.f, 1.f); out.push_back(a); }
   }
   // the suit's air (any realm with none: its own chimes are the suit's; on the air line it's filling, no warning)
   if (p && !p->dead && p->visorDown && p->suitTank >= 0 && !(p->airFlags & AIR_LINE)) {

@@ -6,7 +6,10 @@
 //     the view and sit behind everything near;
 //   - a derelict freighter: from the ship alongside, the whole hull off its bow (its mouth facing the ship); from the ship
 //     anywhere else in its system, in the sky where it really is (shrunk into the sky's band as a station is); aboard it, the
-//     hazards in its rooms (its floaters drifting, its turrets turning to follow you, its pools of slime).
+//     hazards in its rooms (its floaters drifting, its turrets turning to follow you, its pools of slime);
+//   - the ships going about the system round your ship (sim/space_traffic.h): each a corvette of the ship parts by its class,
+//     out of its jump's flash and away into another; the near ones where they are, the rest shrunk into the sky's band;
+//   - a pirate raid: the raiders circling the ship, their red bolts flying at it, red flashes as they come and go.
 // Each field's meshes are built once (and again when a rock is mined out or drifts back).
 #include "client/session.h"
 #include "client/app.h"
@@ -21,6 +24,9 @@
 #include "sim/derelict.h"
 #include "sim/station_traffic.h"
 #include "assets/derelict_hull.h"
+#include "sim/space_traffic.h"
+#include "sim/ship_modules.h"
+#include "render/travel_fx.h"
 #include "world/dims.h"
 
 namespace dq {
@@ -45,6 +51,7 @@ public:
     const SpacePlace* here = spacePlace(shipOrbitKey(lv), (i32)lv.info.seed);
     if (here && here->kind == 'd') drawDerelictAlongside(s, f, *here);
     else drawDerelictInSky(s, f);
+    drawTraffic(s, f);
   }
 
 private:
@@ -265,6 +272,77 @@ private:
     if (!cull) glDisable(GL_CULL_FACE);
   }
   double seenClock = -1, seenAt = 0;
+
+  // ---- the ships about the system and a raid's pirates: each at its place from your ship's middle (the land's axes are
+  // the ship realm's), nose along its way; past NEAR_R from the eye shrunk about it into the sky's band
+  struct Glow { vec3 at; float size; vec3 way, col; float flash, line; };
+  std::vector<Glow> glows;
+  ModelMesh* shipMesh(GameSession& s, const std::string& cls, int look) {
+    const std::string key = "ai:" + cls + "#" + std::to_string(look);
+    auto it = assemblies.find(key);
+    if (it == assemblies.end()) { ShipAssembly a; it = assemblies.emplace(key, spaceShipAssembly(cls, look, a) ? std::make_unique<ShipAssembly>(a) : nullptr).first; }
+    if (!it->second) return nullptr;
+    return meshForModel(s, hull::shipHullOf(*it->second), key);
+  }
+  std::map<std::string, std::unique_ptr<ShipAssembly>> assemblies;
+  void drawShipAt(GameSession& s, const FrameCtx& f, ModelMesh* M, vec3 relPos, vec3 fwd, vec3 tint, float flashK) {
+    const vec3 eye = vec3(f.cam.pos - f.cam.origin);
+    const vec3 F = glm::normalize(fwd + vec3(1e-6f));
+    vec3 R = glm::cross(F, vec3(0, 1, 0)); R = glm::length(R) < 1e-3f ? vec3(1, 0, 0) : glm::normalize(R);
+    const vec3 U = glm::cross(R, F);
+    const mat4 turn(vec4(R, 0), vec4(U, 0), vec4(-F, 0), vec4(0, 0, 0, 1));   // (the hull's nose is -z)
+    const hull::Model* H = M->model;
+    const vec3 mid = (H->lo + H->hi) * 0.5f;
+    const float d = glm::distance(relPos, eye), rad = glm::length(H->hi - H->lo) * 0.5f;
+    const bool far = d > NEAR_R;
+    const float k = far ? NEAR_R / d : 1.f;
+    mat4 model = glm::translate(mat4(1), relPos) * turn * glm::translate(mat4(1), -mid);
+    if (far) model = glm::translate(mat4(1), eye) * glm::scale(mat4(1), vec3(k)) * glm::translate(mat4(1), -eye) * model;
+    const vec3 at = far ? eye + (relPos - eye) * k : relPos;
+    if (!f.cam.frustum.sphere(at, rad * k + 2)) return;
+    begin(s, f, glm::mix(tint * 4.f, glm::mix(vec3(1), skyOf(f).sysLight, 0.35f), flashK), far, vec2(std::max(0.f, d * k - rad * k), d * k + rad * k), 0.6f);
+    shader.set("uModel", model);
+    M->m.draw();
+  }
+  void drawTraffic(GameSession& s, const FrameCtx& f) {
+    Level& lv = *s.level;
+    const double clock = stationClock(lv.info);
+    if (clock != seenClock) { seenClock = clock; seenAt = f.time; }
+    const double ahead = std::clamp(f.time - seenAt, 0.0, 0.2);
+    const std::string place = shipOrbitKey(lv);
+    const vec3 rel = f.cam.rel(glm::dvec3(shipRealmMiddle(lv)));
+    GLboolean cull = glIsEnabled(GL_CULL_FACE);
+    const vec3 white(0.85f, 0.92f, 1.f), red(1.f, 0.3f, 0.22f);
+    for (const SpaceShip& t : spaceTraffic(lv.info, place, ahead)) {
+      ModelMesh* M = shipMesh(s, t.cls, t.look);
+      if (!M) continue;
+      const WarpFlash wf = t.phase == SpaceShip::WARP_IN ? warpInFlash(t.since) : t.phase == SpaceShip::WARP_OUT ? warpOutFlash(t.left) : WarpFlash();
+      if (t.phase == SpaceShip::WARP_OUT && t.left < 0.05) continue;
+      const vec3 col = t.pirate ? red : white;
+      drawShipAt(s, f, M, rel + t.pos, t.fwd, col, wf.fadeIn);
+      if (wf.flash > 0.003f || wf.line > 0.003f) glows.push_back({rel + t.pos, 30.f, t.fwd, col, wf.flash, wf.line});
+    }
+    // a raid: the raiders, their bolts in flight at the ship
+    const PirateRaid R = pirateRaid(lv.info, ahead);
+    if (R.on && R.place == place) {
+      for (const Pirate& p : R.ships) {
+        if (p.down) continue;
+        ModelMesh* M = shipMesh(s, p.cls, p.look);
+        if (!M) continue;
+        const WarpFlash wf = R.t < 2.5 ? warpInFlash(R.t) : WarpFlash();
+        drawShipAt(s, f, M, rel + p.pos, p.fwd, red, wf.fadeIn);
+        if (wf.flash > 0.003f || wf.line > 0.003f) glows.push_back({rel + p.pos, 30.f, p.fwd, red, wf.flash, wf.line});
+        if (p.firing) {   // (a red bolt flying from its nose at the ship)
+          const vec3 a = rel + p.pos + p.fwd * 6.f, b = rel + vec3(0, 2, 0);
+          const vec3 at = glm::mix(a, b, p.shotT);
+          glows.push_back({at, 4.f, glm::normalize(b - a), red, 0.6f, 0.9f});
+        }
+      }
+    }
+    if (!cull) glDisable(GL_CULL_FACE);
+    for (const Glow& g : glows) drawWarpGlow(f, g.at, g.size, g.way, g.col, g.flash, g.line);
+    glows.clear();
+  }
 };
 
 }  // namespace

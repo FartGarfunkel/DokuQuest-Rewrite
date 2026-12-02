@@ -12,6 +12,8 @@
 #include "sim/fabricator.h"
 #include "sim/space_places.h"
 #include "sim/derelict.h"
+#include "sim/space_traffic.h"
+#include "core/tech_modules.h"
 #include "sim/multitool.h"
 #include "sim/attach_play.h"
 #include "sim/item_uses.h"
@@ -773,7 +775,11 @@ void PlayerController::interact(float dt, const PlayerInput& in0) {
       } else if (in.attack) noDig = true;   // (locked while it cools, or out of charge: it doesn't cut)
     } else {
       noDig = true;   // (the other modes never dig: the bolt caster shoots, the rest are used)
-      if (mtMode == "bolt" && in.attack) multitoolBolt(lv, p);
+      if (mtMode == "bolt" && in.attack && multitoolBolt(lv, p) && p.realm == REALM_SHIP) {   // (out on a spacewalk: a raiding pirate in its way, sim/space_traffic.h)
+        int pi = -1; vec3 at;
+        const vec3 eye(p.pos.x, p.pos.y + p.eye, p.pos.z);
+        if (pirateRay(lv, eye, lookVector(p.yaw, p.pitch), 80.f, pi, at)) pirateHit(lv, p, pi, multitoolStats(multitoolSpec(p.held())).boltDmg);
+      }
     }
   }
   // Hands-on Stations: an open barrel's tray (a strike takes one; sneaking, the stack)
