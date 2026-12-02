@@ -397,7 +397,7 @@ void runStep(App& a, const json& st1) {
   } else if (op == "tp" && p) {
     if (st.value("rel", false)) { ivec3 b = at(st); p->pos = vec3(b) + vec3(0.5f, 0, 0.5f); }
     else p->pos = vec3(st.value("x", p->pos.x), st.value("y", p->pos.y), st.value("z", p->pos.z));
-    p->vel = vec3(0);
+    p->vel = vec3(0); p->hasFallStart = false; p->fallDist = 0;   // (a jump across, not a fall)
   } else if (op == "give" && p) {
     ItemStack gs(st.value("item", "stone"), st.value("n", 1), st.value("d", 0));
     if (st.contains("tag") && st["tag"].is_object()) gs.tag = st["tag"];   // e.g. {"en":{"sharp":3},"gx":900}
@@ -734,6 +734,9 @@ void runStep(App& a, const json& st1) {
     if (st.contains("speedBelow") && p) result(glm::length(p->vel) < st.value("speedBelow", 0.f), "moving slower than " + strFormat("%g", st.value("speedBelow", 0.f)) + " (" + strFormat("%.2f", glm::length(p->vel)) + ")");
     if (st.contains("speedAbove") && p) result(glm::length(p->vel) > st.value("speedAbove", 0.f), "moving faster than " + strFormat("%g", st.value("speedAbove", 0.f)) + " (" + strFormat("%.2f", glm::length(p->vel)) + ")");
     if (st.contains("packFuelBelow") && p) result(p->packFuel < st.value("packFuelBelow", 0.f), "the pack's fuel under " + strFormat("%g", st.value("packFuelBelow", 0.f)) + " (" + strFormat("%.1f", p->packFuel) + ")");
+    if (st.contains("packFuelAbove") && p) result(p->packFuel > st.value("packFuelAbove", 0.f), "the pack's fuel over " + strFormat("%g", st.value("packFuelAbove", 0.f)) + " (" + strFormat("%.1f", p->packFuel) + ")");
+    if (st.contains("drift") && p) result(p->dampOff == st.value("drift", false), std::string("the pack's dampening ") + (st.value("drift", false) ? "off (drift)" : "on") + (p->dampOff ? " (off)" : " (on)"));   // (sim/space_move.cpp)
+    if (st.contains("adrift") && p) result(p->adrift == st.value("adrift", true), std::string(st.value("adrift", true) ? "floating" : "not floating") + (p->adrift ? " (floating)" : " (not floating)"));
     if (st.contains("yAbove") && p) result(p->pos.y > st.value("yAbove", 0.f), "higher than " + strFormat("%g", st.value("yAbove", 0.f)) + " (" + strFormat("%.2f", p->pos.y) + ")");
     if (st.contains("visor") && p) result(p->visorDown == st.value("visor", false), std::string("the visor ") + (st.value("visor", false) ? "down" : "up") + " (" + (p->visorDown ? "down" : "up") + ")");
     if (st.contains("tankBelow") && p) result(p->suitTank < st.value("tankBelow", 0.f), "the helmet's tank under " + strFormat("%g", st.value("tankBelow", 0.f)) + " (" + strFormat("%.1f", p->suitTank) + ")");
@@ -999,6 +1002,10 @@ void runStep(App& a, const json& st1) {
     p->hp = clampv(st.value("hp", p->hp), 1.f, p->maxHp);
   } else if (op == "view" && s) {   // view{mode}: 0 first person, 1 over the shoulder, 2 behind, 3 in front
     s->viewMode = std::clamp(st.value("mode", 0), 0, 3);
+  } else if (op == "pack" && p) {   // pack{fuel?, drift?, vel?:[x,y,z]}: the worn pack's fuel, its dampening off, a push (sim/space_move.cpp)
+    if (st.contains("fuel")) p->packFuel = st.value("fuel", 0.f);
+    if (st.contains("drift")) p->dampOff = st.value("drift", false);
+    if (st.contains("vel") && st["vel"].is_array() && st["vel"].size() == 3) p->vel = vec3(st["vel"][0].get<float>(), st["vel"][1].get<float>(), st["vel"][2].get<float>());
   } else if (op == "worldData" && s) {   // worldData{key, value}: set the world's data[key] (a story flag: warden_moon ...)
     s->level->info.data[st.value("key", "")] = st.contains("value") ? st["value"] : json(true);
   } else if (op == "dealItem" && s && p) {   // dealItem{stall, item, sells, expect}: a deal named by what it is (as a guest's is)
@@ -1050,7 +1057,7 @@ void runStep(App& a, const json& st1) {
     World& w = s->world(); const int x = ifloor(p->pos.x), z = ifloor(p->pos.z), base = dimBase(dimOfY(ifloor(p->pos.y)));
     for (int y = base + DIM_H - 1; y > base; y--)
       if (w.isLoaded(x, y, z) && (reg().tSolid[w.getBlock(x, y, z)] || reg().tLiquid[w.getBlock(x, y, z)] || (w.smooth && w.getBlock(x, y, z) == AIR && landInside(w.getDens(x, y, z))))) { p->pos.y = (float)(y + 1 + st.value("dy", 2)); break; }   // (a Smooth world's land too)
-    p->vel = vec3(0);
+    p->vel = vec3(0); p->hasFallStart = false; p->fallDist = 0;   // (set down, not fallen)
   } else if (op == "lanterns" && s) {   // hanging lanterns in a box and what's over them (logged): where a chain falls short
     ivec3 a0 = at(st, "from"), a1 = at(st, "to"); World& w = s->world(); std::map<std::string, int> kinds; std::string eg;
     static const BlockId L = reg().blockId("lantern"), CH = reg().blockId("chain");
