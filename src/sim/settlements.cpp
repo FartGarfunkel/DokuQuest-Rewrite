@@ -595,7 +595,7 @@ OptMove settleBrain(Level& lv, Creature& c, Entity* near, float dist, float, flo
   const SettleSpot& S = P.spots[(size_t)B.target];
   const vec3 goal = spotPos(S);
   const float d = std::hypot(goal.x - c.pos.x, goal.z - c.pos.z);
-  const float speed = c.T->speed * (B.act == "sleep" ? 0.5f : 0.42f);
+  const float speed = c.T->speed * (B.act == "sleep" ? 0.62f : 0.55f);   // (an unhurried walk; home to bed a little quicker)
   // there: sit, lie, work, stand about
   if (d < 0.55f && std::fabs(goal.y - c.pos.y) < 1.6f) {
     B.path.clear();
@@ -947,7 +947,7 @@ std::string settleCommand(CommandSource& src, const std::vector<std::string>& a)
     const vec3 door(b->doorAt.x + 0.5f, (float)(b->doorAt.y + base), b->doorAt.z + 0.5f);
     const vec3 in(DIRX[fin], 0, DIRZ[fin]), left(DIRX[lft], 0, DIRZ[lft]);
     const float depth = (float)((b->door == 0 || b->door == 2) ? b->z1 - b->z0 : b->x1 - b->x0) - 1, wide = (float)((b->door == 0 || b->door == 2) ? b->x1 - b->x0 : b->z1 - b->z0) - 1;
-    if (how == "out") { put(door - in * 9.f + vec3(0, 0, 0) + left * 2.f, door + vec3(0, 1.8f, 0)); return "Before " + kind; }
+    if (how == "out") { put(door - in * 4.5f + left * 1.5f, door + vec3(0, 1.8f, 0)); return "Before " + kind; }
     if (how == "door") { put(door + in * 1.0f, door + in * depth + vec3(0, 0.4f, 0)); return "In " + kind + "'s door"; }
     if (how == "back") { put(door + in * (depth - 1.2f) + left * 0.0f, door + vec3(0, 0.6f, 0)); return "At the back of " + kind; }
     if (how == "bed") {
@@ -983,8 +983,29 @@ std::string settleCommand(CommandSource& src, const std::vector<std::string>& a)
     return "Before " + settlerOf(*best)->value("n", std::string("them"));
   }
   if (op == "status") {
-    std::string out = "Coins " + std::to_string(coinsCarried(p)) + ", standing " + std::to_string(settleRep(p, P.people)) + " with the " + peopleName(P.people) + "; jobs:";
+    int asleep = 0, sat = 0, working = 0, folk = 0;
+    for (auto& e : lv.entities()) if (e && !e->removed && e->type == "settler" && e->realm == p.realm) if (const json* F = settlerOf(*e)) {
+      folk++; const int pose = F->value("p", 0);
+      if (pose & NP_SLEEP) asleep++; else if (pose & NP_SIT) sat++; else if (F->contains("wk") || (pose & (NP_READ | NP_BOW))) working++;
+    }
+    std::string out = "Folk " + std::to_string(folk) + " (" + std::to_string(asleep) + " asleep, " + std::to_string(sat) + " sat, " + std::to_string(working) + " at work); coins " +
+                      std::to_string(coinsCarried(p)) + ", standing " + std::to_string(settleRep(p, P.people)) + " with the " + peopleName(P.people) + "; jobs:";
     for (auto& [k, q] : mine(p)["q"].items()) out += " [" + q.value("kind", std::string()) + ": " + settleQuestStatus(lv, p, q) + "]";
+    return out;
+  }
+  if (op == "debug") {   // each settler: their role, what they're about, where to, how far, their way
+    std::string out;
+    for (auto& e : lv.entities()) if (e && !e->removed && e->type == "settler" && e->realm == p.realm) if (const json* F = settlerOf(*e)) {
+      auto it = g_brains.find(e->id);
+      const SettleRef R = settlementOf(*e);
+      std::string tgt = "-"; float d = -1;
+      if (it != g_brains.end() && R.plan && it->second.target >= 0 && it->second.target < (int)R.plan->spots.size()) {
+        const SettleSpot& S = R.plan->spots[(size_t)it->second.target]; tgt = S.kind; d = glm::distance(spotPos(S), e->pos);
+      }
+      char b[200]; snprintf(b, sizeof b, " [%s %s->%s d%.1f path %zu/%zu rp%d p%d]", F->value("k", std::string()).substr(7).c_str(), it == g_brains.end() ? "?" : it->second.act.c_str(), tgt.c_str(), d,
+                             it == g_brains.end() ? (size_t)0 : it->second.pi, it == g_brains.end() ? (size_t)0 : it->second.path.size(), it == g_brains.end() ? 0 : it->second.replans, F->value("p", 0));
+      out += b;
+    }
     return out;
   }
   if (op == "finish") {   // what each of your jobs wants done, done (the playtests' shortcut: the beast down, the raid beaten, the site seen)

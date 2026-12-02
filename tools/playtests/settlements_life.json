@@ -74,6 +74,15 @@
    "text": "/settle go"
   },
   {
+   "wait": 900,
+   "do": "cmd",
+   "text": "/settle status"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle debug"
+  },
+  {
    "wait": 500,
    "do": "cmd",
    "text": "/give gold_coin 60"
@@ -110,7 +119,8 @@
   {
    "do": "screenAim",
    "u": 0.787,
-   "v": 0.93
+   "v": 0.93,
+   "wait": 40
   },
   {
    "wait": 10,
@@ -148,14 +158,14 @@
    "wscreen": "engaged talk TALK"
   },
   {
-   "do": "screenAim",
-   "u": 0.833,
-   "v": 0.058
+   "wait": 20,
+   "do": "pad",
+   "button": "rb"
   },
   {
-   "wait": 10,
-   "do": "mouse",
-   "button": "left"
+   "wait": 20,
+   "do": "pad",
+   "button": "rb"
   },
   {
    "wait": 30,
@@ -170,7 +180,8 @@
   {
    "do": "screenAim",
    "u": 0.5,
-   "v": 0.93
+   "v": 0.93,
+   "wait": 40
   },
   {
    "wait": 10,
@@ -212,14 +223,13 @@
   },
   {
    "wait": 40,
-   "do": "screenAim",
-   "u": 0.833,
-   "v": 0.058
+   "do": "pad",
+   "button": "rb"
   },
   {
-   "wait": 10,
-   "do": "mouse",
-   "button": "left"
+   "wait": 20,
+   "do": "pad",
+   "button": "rb"
   },
   {
    "wait": 30,
@@ -229,7 +239,8 @@
   {
    "do": "screenAim",
    "u": 0.5,
-   "v": 0.93
+   "v": 0.93,
+   "wait": 40
   },
   {
    "wait": 10,
@@ -265,7 +276,7 @@
    "button": "right"
   },
   {
-   "wait": 40,
+   "wait": 120,
    "do": "screenAim",
    "u": 0.256,
    "v": 0.581
@@ -293,6 +304,39 @@
    "wait": 30,
    "do": "cmd",
    "text": "/settle night"
+  },
+  {
+   "wait": 300,
+   "do": "cmd",
+   "text": "/settle debug"
+  },
+  {
+   "wait": 1200,
+   "do": "cmd",
+   "text": "/settle status"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle debug"
+  },
+  {
+   "wait": 300,
+   "do": "cmd",
+   "text": "/settle at house_l corner"
+  },
+  {
+   "wait": 200,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/night_house.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at tavern door"
+  },
+  {
+   "wait": 200,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/night_tavern.png"
   },
   {
    "wait": 60,

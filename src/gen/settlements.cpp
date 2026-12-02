@@ -169,13 +169,21 @@ struct Maker {
     const BlockId wall = B(cs("wall")), upper = B(cs("upper")), post = B(cs("post"), "log"), beam = B(cs("beam"), "log"), floor = B(cs("floor")), found = B(cs("found"));
     const BlockId window = B(cs("window", "glass_pane"), "glass_pane");
     const int doorDir = (f.fin + 2) & 3;
-    // the floor and its footing; the walls, their posts, their top course, the door's frame
+    // the floor and its footing; the walls, their posts (the corners and every fourth cell: the frame showing through
+    // the walls, inside and out), their top course, the door's frame
+    auto isPost = [&](int x, int z) {
+      const bool corner = (x == b.x0 || x == b.x1) && (z == b.z0 || z == b.z1);
+      if (corner) return true;
+      if (z == b.z0 || z == b.z1) return (x - b.x0) % 4 == 0 && b.x1 - x >= 2;
+      if (x == b.x0 || x == b.x1) return (z - b.z0) % 4 == 0 && b.z1 - z >= 2;
+      return false;
+    };
     for (int x = b.x0; x <= b.x1; x++) for (int z = b.z0; z <= b.z1; z++) {
       const bool edge = x == b.x0 || x == b.x1 || z == b.z0 || z == b.z1;
       for (int y = F - 3; y < F; y++) put(x, y, z, found);
       put(x, F, z, edge ? found : floor);
       if (!edge) continue;
-      const bool corner = (x == b.x0 || x == b.x1) && (z == b.z0 || z == b.z1);
+      const bool corner = isPost(x, z);
       const int along = (z == b.z0 || z == b.z1) ? 1 : 2;   // (a wall running along x: its logs along x)
       for (int y = F + 1; y <= F + H; y++) {
         BlockId id = y <= F + 2 ? wall : upper; u8 m = 0;
@@ -284,6 +292,7 @@ struct Maker {
       const char fk = ch(fl, c, r), wk = ch(wl, c, r);
       if (wk != '.' || fk == 'D' || fk == 'H' || fk == 'Y' || fk == 'G' || fk == 'K' || fk == 'z' || fk == 'P') continue;
       const ivec2 wc = at + D2(w);
+      if (isPost(wc.x, wc.y)) continue;   // (not through a post)
       put(wc.x, F + 2, wc.y, window, 0);
       if (H >= 5) put(wc.x, F + 3, wc.y, window, 0);
     }

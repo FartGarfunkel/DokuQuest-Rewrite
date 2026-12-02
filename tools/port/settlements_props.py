@@ -159,10 +159,10 @@ def keg():   # a barrel on its side in a cradle, its tap toward +z
 def crate(s=0.42, y0=-0.5, x=0.0, z=0.0, yaw=0):
     c = (x, y0 + s, z)
     ops = [pbox(c, (s, s, s), 'wood', 'wood', yaw=yaw)]
-    for dy in (-1, 1):   # its frame: planks round its edges
-        for dz in (-1, 1): ops.append(box((c[0], c[1] + dy * (s - 0.03), c[2] + dz * (s - 0.03)), (s + 0.01, 0.035, 0.035), 'dark', 0.006, yaw=yaw))
-        for dx in (-1, 1): ops.append(box((c[0] + dx * (s - 0.03), c[1] + dy * (s - 0.03), c[2]), (0.035, 0.035, s + 0.01), 'dark', 0.006, yaw=yaw))
-    ops.append(box((c[0], c[1], c[2]), (s + 0.012, 0.035, 0.035), 'dark', 0.006, yaw=yaw - 45 if yaw else -45))
+    for dy in (-1, 1):   # its frame: planks round its edges (plain boxes: a crate is many)
+        for dz in (-1, 1): ops.append(pbox((c[0], c[1] + dy * (s - 0.03), c[2] + dz * (s - 0.03)), (s + 0.01, 0.035, 0.035), 'dark', 'dark', yaw=yaw))
+        for dx in (-1, 1): ops.append(pbox((c[0] + dx * (s - 0.03), c[1] + dy * (s - 0.03), c[2]), (0.035, 0.035, s + 0.01), 'dark', 'dark', yaw=yaw))
+    ops.append(pbox((c[0], c[1], c[2] + s + 0.004), (s * 0.95, 0.035, 0.006), 'dark', 'dark', 'dark', yaw=yaw))
     return ops
 
 
@@ -521,17 +521,17 @@ def kit():
         'sv_counter': (counter, 700, {'table': True}), 'sv_barrel': (lambda: barrel(), 900, {}), 'sv_barrel_table': (barrel_table, 1100, {'table': True}),
         'sv_keg': (keg, 1100, {}), 'sv_crate': (lambda: crate(), 700, {}), 'sv_crates': (crates, 1400, {}), 'sv_sacks': (sacks, 900, {}),
         'sv_firewood': (firewood, 900, {}), 'sv_shelf': (shelf, 1400, {'wall': True}), 'sv_bookcase': (bookcase, 600, {}), 'sv_trunk': (trunk, 600, {}),
-        'sv_chandelier': (chandelier, 1400, {'wall': True, 'light': 14, 'solid': False, 'ceiling': True}), 'sv_wall_lantern': (wall_lantern, 700, {'wall': True, 'light': 13}),
+        'sv_chandelier': (chandelier, 1400, {'wall': True, 'light': 14, 'solid': False, 'ceiling': True}), 'sv_wall_lantern': (wall_lantern, 850, {'wall': True, 'light': 13}),
         'sv_candles': (candles, 700, {'light': 10, 'solid': False}), 'sv_lamp_post': (lamp_post, 800, {'light': 14}),
         'sv_hearth': (hearth, 1400, {'light': 15}), 'sv_plant': (plant, 900, {}), 'sv_ivy': (ivy, 200, {'wall': True, 'solid': False}),
         'sv_cobweb': (cobweb, 200, {'wall': True, 'solid': False}), 'sv_herbs': (herbs, 900, {'wall': True}),
         'sv_anvil': (anvil, 900, {}), 'sv_forge': (forge, 1000, {'light': 13}), 'sv_workbench': (workbench, 1100, {'table': True}), 'sv_tool_rack': (tool_rack, 800, {'wall': True}),
         'sv_cauldron': (cauldron, 1200, {'light': 8}), 'sv_alch_table': (alch_table, 1400, {'table': True, 'light': 6}), 'sv_potion_shelf': (potion_shelf, 1800, {'wall': True, 'light': 6}),
-        'sv_crystal_ball': (crystal_ball, 1200, {'light': 11}), 'sv_rune_circle': (rune_circle, 700, {'light': 7, 'solid': False}), 'sv_lectern': (lectern, 500, {}),
+        'sv_crystal_ball': (crystal_ball, 1200, {'light': 11}), 'sv_rune_circle': (rune_circle, 1000, {'light': 7, 'solid': False}), 'sv_lectern': (lectern, 500, {}),
         'sv_altar': (altar, 1200, {'light': 10}), 'sv_statue': (statue, 900, {}), 'sv_coffin': (coffin, 600, {}), 'sv_urn': (urn, 700, {}), 'sv_bones': (bones, 600, {'solid': False}),
         'sv_well': (well, 1400, {}), 'sv_notice_board': (notice_board, 800, {}),
         'sv_pots': (pots, 1000, {}), 'sv_books': (books, 800, {'light': 7}), 'sv_basket': (basket, 900, {}), 'sv_bottles': (bottles, 1300, {}),
-        'sv_lantern_floor': (floor_lantern, 700, {'light': 12}), 'sv_weapon_rack': (weapon_rack, 900, {}), 'sv_hay': (hay, 300, {}),
+        'sv_lantern_floor': (floor_lantern, 700, {'light': 12}), 'sv_weapon_rack': (weapon_rack, 1100, {}), 'sv_hay': (hay, 300, {}),
     }
     for c in COLOURS:
         K['sv_rug_' + c] = ((lambda c=c: rug(c)), 300, {'solid': False})

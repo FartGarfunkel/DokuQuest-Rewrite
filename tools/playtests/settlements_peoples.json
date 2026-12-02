@@ -1,0 +1,299 @@
+{
+ "_doc": "Settlements of other peoples (seed hello): the goliaths' on s2p0 (their crypt and scholar's room), the leafkin's on s3p0 (the apothecary, the smithy), the elves' on s5p0; from over each, a street, rooms. Shots to build/tmp/settle/shots/.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "wait": 30,
+   "do": "cmd",
+   "text": "/ship goto s2p0"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "wait": 30,
+   "do": "cmd",
+   "text": "/ship land s2p0"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s2p0",
+   "realmNot": 4
+  },
+  {
+   "wait": 100,
+   "do": "cmd",
+   "text": "/settle noon"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle list"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle go"
+  },
+  {
+   "wait": 600,
+   "do": "cmd",
+   "text": "/settle at plaza aerial"
+  },
+  {
+   "wait": 400,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/s2p0_aerial.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at plaza street"
+  },
+  {
+   "wait": 300,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/s2p0_street.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at crypt corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/s2p0_crypt.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at mage corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/s2p0_mage.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at tavern corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/s2p0_tavern.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at tavern out"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/s2p0_tavern_out.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "wait": 30,
+   "do": "cmd",
+   "text": "/ship goto s3p0"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "wait": 30,
+   "do": "cmd",
+   "text": "/ship land s3p0"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s3p0",
+   "realmNot": 4
+  },
+  {
+   "wait": 100,
+   "do": "cmd",
+   "text": "/settle noon"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle list"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle go"
+  },
+  {
+   "wait": 600,
+   "do": "cmd",
+   "text": "/settle at plaza aerial"
+  },
+  {
+   "wait": 400,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/s3p0_aerial.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at plaza street"
+  },
+  {
+   "wait": 300,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/s3p0_street.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at alchemy corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/s3p0_alchemy.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at workshop corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/s3p0_workshop.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at tavern out"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/s3p0_tavern_out.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "wait": 30,
+   "do": "cmd",
+   "text": "/ship goto s5p0"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "wait": 30,
+   "do": "cmd",
+   "text": "/ship land s5p0"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s5p0",
+   "realmNot": 4
+  },
+  {
+   "wait": 100,
+   "do": "cmd",
+   "text": "/settle noon"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle list"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle go"
+  },
+  {
+   "wait": 600,
+   "do": "cmd",
+   "text": "/settle at plaza aerial"
+  },
+  {
+   "wait": 400,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/s5p0_aerial.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at plaza street"
+  },
+  {
+   "wait": 300,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/s5p0_street.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at tavern corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/s5p0_tavern.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at shrine corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/s5p0_shrine.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at tavern out"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/s5p0_tavern_out.png"
+  },
+  {
+   "wait": 30,
+   "do": "quit"
+  }
+ ]
+}
