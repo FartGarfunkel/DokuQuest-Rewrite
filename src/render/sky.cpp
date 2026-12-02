@@ -20,6 +20,7 @@
 #include "sim/station_kind.h"
 #include "sim/station_dock.h"
 #include "sim/ship_fly.h"
+#include "sim/visitor_ships.h"
 #include <glm/gtc/quaternion.hpp>
 
 namespace dq {
@@ -185,6 +186,17 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       SkyEnv o = baseEnv(lv, dim, X.realm, st);
       const glm::mat3 Rt = glm::transpose(glm::mat3(X.R));
       o.sunDir = Rt * o.sunDir; o.moonDir = Rt * o.moonDir;   // (the hull lit from where the sun really is; render/ship_outside_layer.cpp draws the sky itself)
+      return o;
+    }
+  }
+  if (isVisitorRealm(realm)) {   // a traveller's own ship (sim/visitor_ships.h): the sky and light of the world it stands in or flies over
+    const std::string owner = visitorOwnerOf(lv, realm);
+    const ShipPose vp = visitorPoseDrawn(lv, owner, nowSeconds());
+    ShipXform X;
+    if (!owner.empty() && visitorXform(lv, owner, X, &vp) && !isVisitorRealm(X.realm)) {
+      SkyEnv o = baseEnv(lv, dim, X.realm, st);
+      const glm::mat3 Rt = glm::transpose(glm::mat3(X.R));
+      o.sunDir = Rt * o.sunDir; o.moonDir = Rt * o.moonDir;
       return o;
     }
   }
