@@ -7,6 +7,7 @@
 #include <mutex>
 #include <unordered_map>
 #include "net/server_host.h"
+#include "sim/portals.h"
 #include "sim/world_spawn.h"
 #include "net/lan.h"
 #include "sim/creature.h"
@@ -588,6 +589,12 @@ void ServerHost::liveAnchors(std::map<int, std::vector<StreamAnchor>>& out) {
   if (liveRealms().count(REALM_SHIP) && shipOuterXform(level, X)) {
     level.world(X.realm);
     out[X.realm].push_back({vec3(X.p), std::min(opts.viewDistance, 8) + 1, true});
+  }
+  // the far ends of portal windows near them (a waystone's gate into another world: its land kept loaded here, sent to them)
+  if (PortalSystem* ps = portalSystem(level)) {
+    std::map<int, std::vector<StreamAnchor>> far;
+    for (auto& [id, p] : peers) if (p.hello && !p.left && p.pl) ps->farAnchors(p.pl->realm, p.pl->pos, std::min(p.R, opts.viewDistance), far);
+    for (auto& [r, v] : far) { level.world(r); auto& o = out[r]; o.insert(o.end(), v.begin(), v.end()); }
   }
 }
 

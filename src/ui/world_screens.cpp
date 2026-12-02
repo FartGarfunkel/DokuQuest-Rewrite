@@ -13,6 +13,7 @@
 #include "sim/level.h"
 #include "sim/physics.h"
 #include "sim/shipcomp.h"
+#include "sim/way_net.h"
 #include "world/world.h"
 #include "world/shapes.h"
 #include "world/placement.h"
@@ -86,6 +87,13 @@ void sitesOf(const World& w, ivec3 p, std::vector<Site>& out) {
       s.px = pictureSize(s.face);
       out.push_back(s);
     }
+    return;
+  }
+  if (b.has("waystone") && !b.has("statueUpper")) {   // a waystone's holo, hung before its shaft under the address ring (sim/way_net.h)
+    Site s; s.ok = true; s.pos = p; s.kind = SiteKind::Waystone;
+    wayHoloFace(w.getMeta(p.x, p.y, p.z) & 3, s.face.c, s.face.right, s.face.up);
+    s.px = pictureSize(s.face);
+    out.push_back(s);
     return;
   }
   if (!lp.empty()) return;   // (a prop with no screen: the breaker's lever, worked by hand as ever)
@@ -415,7 +423,7 @@ bool nearestSite(GameSession& s, vec3 from, int r, SiteKind kind, Site& out) {
     const BlockId id = w.getBlock(x, y, z);
     if (!id) continue;
     const BlockDef& b = reg().block(id);
-    if (b.str("lowpoly").empty() && !b.has("breakerPanel") && b.str("shipScreen").empty() && !b.has("tradeTerminal") && !b.has("fuelDepot") && !b.has("shipyard") && !b.has("jobBoard") && b.str("holo") != "panel" && b.str("holo") != "globe") continue;
+    if (b.str("lowpoly").empty() && !b.has("waystone") && !b.has("breakerPanel") && b.str("shipScreen").empty() && !b.has("tradeTerminal") && !b.has("fuelDepot") && !b.has("shipyard") && !b.has("jobBoard") && b.str("holo") != "panel" && b.str("holo") != "globe") continue;
     std::vector<Site> S; sitesOf(w, ivec3(x, y, z), S);
     for (const Site& si : S) if (si.kind == kind) { const float d = glm::distance(vec3(si.pos) + si.face.c, from); if (d < best) { best = d; out = si; } }
   }
@@ -445,7 +453,7 @@ void worldScreensTick(GameSession& s, double dt) {
       const BlockId id = w.getBlock(x, y, z);
       if (!id) continue;
       const BlockDef& b = reg().block(id);
-      const bool screen = !propScreens(b.str("lowpoly")).empty() || b.has("breakerPanel") || !b.str("shipScreen").empty() || b.has("tradeTerminal") || b.has("fuelDepot") || b.has("shipyard") || b.has("jobBoard") || b.str("holo") == "panel" || b.str("holo") == "globe";
+      const bool screen = !propScreens(b.str("lowpoly")).empty() || (b.has("waystone") && !b.has("statueUpper")) || b.has("breakerPanel") || !b.str("shipScreen").empty() || b.has("tradeTerminal") || b.has("fuelDepot") || b.has("shipyard") || b.has("jobBoard") || b.str("holo") == "panel" || b.str("holo") == "globe";
       if (screen) g.near.push_back(ivec3(x, y, z));
     }
   }
@@ -538,6 +546,11 @@ bool worldScreenOpen(App& a, const std::string& kind, const ivec3* pos, const st
     if (!nearestSite(s, eye, 3, SiteKind::HelmNav, site)) return false;
     engage(a, site, 0, false);
     return true;
+  }
+  if (kind == "waystones" && pos) {   // a waystone's holo (its lower block's)
+    std::vector<Site> S; sitesOf(s.world(), *pos, S);
+    for (const Site& si : S) if (si.kind == SiteKind::Waystone) { engage(a, si, 0, false); return true; }
+    return false;
   }
   if (kind == "trade" || kind == "jobs") {   // the stall or board you used
     const ivec3 t = s.target.hit ? s.target.block : ivec3(glm::floor(eye + lookVector(p.yaw, p.pitch) * 1.5f));

@@ -18,6 +18,9 @@
 //   Scan       the scan holo: SCAN (the world below: its kind, danger, air, warmth), SHIP
 //   Fab        the fabricator's holo: FAB (what it makes, the chosen part's materials against your bag, PRINT: the part
 //              prints on its bed and waits there for your hand: sim/fabricator.h)
+//   Waystone   a waystone's holo before its address ring: WAYS (every waystone you know, this land's first, then this
+//              system's, then the stars' by light-years; the chosen one's card with its address, OPEN GATE: the gate
+//              opens beside the stone onto it, sim/way_net.h; CLOSE GATE while one is open)
 #pragma once
 #include "ui/touch_screen.h"
 #include <string>
@@ -27,8 +30,8 @@ namespace dq {
 
 class GameSession;
 
-enum class SiteKind : u8 { Computer, HelmNav, HelmStatus, HelmPower, Kiosk, Terminal, PowerBoard, Breaker, Trade, Jobs, Repair, Holo, Scan, Fab, StarMap, Talk, Count };
-enum class SApp : u8 { Run, Prog, Ship, Power, Log, Repairs, Nav, Trade, Jobs, Breaker, Fix, Scan, Fab, Debug, Stars, Talk, Wares, Work };
+enum class SiteKind : u8 { Computer, HelmNav, HelmStatus, HelmPower, Kiosk, Terminal, PowerBoard, Breaker, Trade, Jobs, Repair, Holo, Scan, Fab, StarMap, Waystone, Talk, Count };
+enum class SApp : u8 { Run, Prog, Ship, Power, Log, Repairs, Nav, Trade, Jobs, Breaker, Fix, Scan, Fab, Debug, Stars, Ways, Talk, Wares, Work };
 const std::vector<SApp>& siteApps(SiteKind k);
 const char* siteKindName(SiteKind k);
 const char* appName(SApp a);
