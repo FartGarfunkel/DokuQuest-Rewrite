@@ -197,7 +197,7 @@ static json resolveFind(App& a, const json& st0) {
   const json off = st.value("off", json::array({0, 0, 0}));
   const bool frac = st.value("do", std::string()) == "tp";   // (a tp stands you beside it: its middle plus the offset)
   st["x"] = frac ? at.x + 0.5f + off[0].get<float>() : (float)at.x; st["y"] = frac ? at.y + off[1].get<float>() : (float)at.y; st["z"] = frac ? at.z + 0.5f + off[2].get<float>() : (float)at.z;
-  if (!frac) { st["x"] = at.x; st["y"] = at.y; st["z"] = at.z; }
+  if (!frac) { st["x"] = at.x + (int)std::lround(off[0].get<float>()); st["y"] = at.y + (int)std::lround(off[1].get<float>()); st["z"] = at.z + (int)std::lround(off[2].get<float>()); }   // (a cell that far from it: a fitting set down beside another)
   for (const char* k : {"propOpen", "blockEntity", "container"}) if (st.value(k, json()) == "found") st[k] = json::array({at.x, at.y, at.z});   // (an expect on what was found)
   return st;
 }

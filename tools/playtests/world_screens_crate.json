@@ -1,5 +1,5 @@
 {
- "_comment": "Containers open where they stand, seen from outside (render/prop_layer.cpp, sim/prop_store.h): aboard the scout a cargo container used by hand with the pad (LT) (its lid swings back, what's in it lies on its tray: no screen, no tablet), shut again by a use on its side; then the kit locker in the cabin (its two doors swing wide on its shelves), shut by a use over its shelves. Shots from beside you, as another player would see it: run with DQ_DEV_CAM=-0.3,1.9,1.5,-32,-38 (over your shoulder, down onto the crate's open top) or DQ_DEV_CAM=1.0,1.4,1.6,0,-28 (beside the store, across the locker's open doors). Start: --create, the owner's settings. The container and the locker are found by kind (\"find\"): the container set down by the playtest, the locker the nearest aboard.",
+ "_comment": "Containers open where they stand, seen from outside (render/prop_layer.cpp, sim/prop_store.h): aboard the scout a cargo container used by hand with the pad (LT) (its lid swings back, what's in it lies on its tray: no screen, no tablet), shut again by a use on its side; then the kit locker in the cabin (its two doors swing wide on its shelves), shut by a use over its shelves. Shots from beside you, as another player would see it: run with DQ_DEV_CAM=-0.3,1.9,1.5,-32,-38 (over your shoulder, down onto the crate's open top) or DQ_DEV_CAM=1.0,1.4,1.6,0,-28 (beside the store, across the locker's open doors). Start: --create, the owner's settings. The container and the locker are found by kind (\"find\"): the cabin's red container and the nearest locker aboard.",
  "steps": [
   {
    "wait": 60,
@@ -39,34 +39,19 @@
    "value": 0.0
   },
   {
-   "do": "fillBlocks",
-   "from": [
-    0,
-    1664,
-    -4
-   ],
-   "to": [
-    0,
-    1664,
-    -4
-   ],
-   "key": "sk_container_ochre",
-   "meta": 1
-  },
-  {
    "wait": 20,
    "do": "tp",
-   "find": "sk_container_ochre",
+   "find": "sk_container_red",
    "off": [
-    1.0,
     0,
-    0.6
+    0,
+    1.2
    ]
   },
   {
    "wait": 10,
    "do": "useBlock",
-   "find": "sk_container_ochre"
+   "find": "sk_container_red"
   },
   {
    "wait": 5,
@@ -85,7 +70,7 @@
    "do": "expect",
    "propOpen": "found",
    "open": true,
-   "find": "sk_container_ochre"
+   "find": "sk_container_red"
   },
   {
    "wait": 20,
@@ -94,10 +79,10 @@
   },
   {
    "do": "lookAt",
-   "find": "sk_container_ochre",
-   "fx": 0.98,
-   "fy": 0.25,
-   "fz": 0.5
+   "find": "sk_container_red",
+   "fx": 0.5,
+   "fy": 0.2,
+   "fz": 0.99
   },
   {
    "wait": 5,
@@ -111,7 +96,7 @@
    "do": "expect",
    "propOpen": "found",
    "open": false,
-   "find": "sk_container_ochre"
+   "find": "sk_container_red"
   },
   {
    "wait": 10,
