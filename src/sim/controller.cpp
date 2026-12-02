@@ -75,6 +75,7 @@
 #include "sim/mob_carry.h"
 #include "sim/ship_lift.h"
 #include "sim/ship_fly.h"
+#include "sim/visitor_ships.h"
 
 namespace dq {
 bool isCampfire(BlockId id);   // sim/camping.h (its header clashes with sim/gameplay.h here)
@@ -167,7 +168,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   if (p.dead) { mining.active = false; return; }
   combatRpgInput(lv, p, in, dt);
   if (in.techHead) techHeadPress(lv, p);   // the head tech (sim/tech.h)
-  if (!(p.riding && shipHelmSteers(lv, p))) { p.yaw -= in.lookX; p.pitch = clampv(p.pitch - in.lookY, -1.55f, 1.55f); }   // (at the helm in flight the look steers the ship: sim/ship_fly.h)
+  if (!(p.riding && (shipHelmSteers(lv, p) || visitorHelmSteers(lv, p)))) { p.yaw -= in.lookX; p.pitch = clampv(p.pitch - in.lookY, -1.55f, 1.55f); }   // (at the helm in flight the look steers the ship: sim/ship_fly.h)
   if (in.place && holdingMultitool(p)) multitoolCycleMode(lv, p);   // the multitool in hand: the mode button steps its modes (sim/multitool.h)
   else if (in.place) {
     // a Smooth world, ground in hand: the key puts it into the land, or down as cubes (world/land.h); else slabs and stairs
@@ -209,7 +210,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   if (p.riding) {
     // the captain's seat: the ship flown from it (sim/ship_fly.h); in the air sneak is the ship's (down, and held, land)
     bool helmSneak = false;
-    const bool helm = shipHelmInput(lv, p, in, (float)dt, &helmSneak);
+    const bool helm = isVisitorRealm(p.realm) ? visitorHelmInput(lv, p, in, (float)dt, &helmSneak) : shipHelmInput(lv, p, in, (float)dt, &helmSneak);   // (a traveller's own ship: sim/visitor_ships.h)
     if (in.sneak && !sneakWas && helmSneak && !helmTip) { helmTip = true; toastMsg("Hold sneak to set her down; you can get up once she's landed"); }
     if (in.sneak && !sneakWas && !helmSneak) { dismount(); sneakWas = true; return; }
     sneakWas = in.sneak;
@@ -251,6 +252,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   const bool wasRope = (bool)p.ropeHold;
   const PlayerInput mi = floatInput(mo, in);   // (floating: sneak tapped twice or the Dampers key switch the pack's dampening)
   MoveInfo mv = shipLiftRide(lv, p, mi, (float)dt) ? MoveInfo{} : p.move(w, mi, dt, mo);   // (riding the ship's lift: sim/ship_lift.h)
+  visitorCrossing(lv, p, (float)dt);   // (a traveller's own ship landed in this world: sim/visitor_ships.h)
   shipCrossing(lv, p, (float)dt);   // (the ship landed: its ramp underfoot, its hull solid from outside, walking between it and the world: sim/ship_fly.h)
   packAfterMove(mo, (float)dt);   // (the pack's tank filling, its sounds and burn: sim/jetpack.h)
   if (p.ropeHold && !ropeTip) { ropeTip = true; toastMsg("On the rope \xE2\x80\x94 move to swing, hold jump to climb, sneak to slide down, use to let go"); }
@@ -721,6 +723,15 @@ void PlayerController::interact(float dt, const PlayerInput& in0) {
   const ItemStack& h = p.held();
   if (!h.empty() && h.id == "we_wand") { if (in.attackPressed) weClick(1); if (in.usePressed) weClick(2); mining.active = false; return; }
   Entity* te = targetEnt ? lv.entity(targetEnt) : nullptr;
+  // another traveller's ship (sim/visitor_ships.h): walk it and sit in it, but what's aboard and its blocks are its owner's
+  if (target.hit && !te && !visitorMayChange(lv, p, p.realm)) {
+    const BlockDef& tb = reg().block(target.id);
+    const bool holds = world().blockEntity(target.block.x, target.block.y, target.block.z) != nullptr || tb.has("shipHold") || tb.has("helm");
+    if (in.attackPressed || (in.usePressed && holds)) toastMsg("This ship is " + visitorOwnerOf(lv, p.realm) + "'s: only they can open, take or change what's aboard");
+    mining.active = false;
+    inM.attack = inM.attackPressed = false;
+    if (holds) inM.use = inM.usePressed = false;
+  }
   // a ghast's fireball can be punched back: it flies for you then, and finishes off a ghast it hits
   if (in.attackPressed && deflectFireball(lv, p, vec3(p.pos.x, p.pos.y + p.eye, p.pos.z), lookVector(p.yaw, p.pitch), 4.5f)) { swingAttack(); mining.active = false; fightHold = true; return; }
   handCasting(dt, inM, te);

@@ -1,0 +1,27 @@
+{
+ "_comment": "Travellers, part 3 of 3: the guest (playerName Guestie, its home made by traveller_guest_home.json), started with --connect 127.0.0.1:25631 about 25 s after the host. It comes as itself: its trip open, its home marked away, its own bags and suit on, its own ship landed beside the host's. It looks at its ship from outside, walks back aboard, sits at its helm, lifts off (Space) and sets her down again (Left Ctrl held), gets up, waits while the host boards, then leaves: everything home (19 diamonds: 12 carried, 7 in the hold) and the home no longer away.",
+ "steps": [
+  {"wait": 1, "do": "setting", "key": "fpsLimit", "value": 60},
+  {"secs": 8, "do": "travelExpect", "trip": true, "away": true},
+  {"secs": 20, "do": "travelExpect", "visitorMode": "landed"},
+  {"secs": 1, "do": "visitorView", "dist": 18, "up": 2, "turn": -30},
+  {"secs": 3, "do": "shot", "path": "tr_guest_own_ship_landed.png"},
+  {"secs": 1, "do": "visitorBoard"},
+  {"secs": 2, "do": "travelExpect", "aboard": "Guestie"},
+  {"secs": 1, "do": "visitorHelm"},
+  {"secs": 2, "do": "shot", "path": "tr_guest_at_helm.png"},
+  {"do": "press", "key": "Space"},
+  {"secs": 4, "do": "travelExpect", "visitorMode": "air"},
+  {"do": "release", "key": "Space"},
+  {"secs": 2, "do": "shot", "path": "tr_guest_flying.png"},
+  {"do": "press", "key": "Left Ctrl"},
+  {"secs": 14, "do": "travelExpect", "visitorMode": "landed"},
+  {"do": "release", "key": "Left Ctrl"},
+  {"secs": 2, "do": "press", "key": "Left Ctrl"},
+  {"secs": 1, "do": "release", "key": "Left Ctrl"},
+  {"secs": 30, "do": "travelExpect", "trip": true},
+  {"wait": 10, "do": "leave", "toTitle": true},
+  {"secs": 2, "do": "travelExpect", "homeItem": "diamond", "homeCount": 19, "away": false},
+  {"wait": 10, "do": "quit"}
+ ]
+}

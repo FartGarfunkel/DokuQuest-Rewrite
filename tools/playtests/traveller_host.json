@@ -1,0 +1,30 @@
+{
+ "_comment": "Travellers, part 2 of 3 (sim/traveller.h, sim/visitor_ships.h): the host. A world whose rule takes travellers (--rule travellers=all), its scout mended and set down at home, opened to LAN on port 25631. The guest (traveller_guest.json, started about 25 s later with --connect 127.0.0.1:25631) comes with their own ship, which lands beside the host's: a shot of the two. After the guest has flown theirs and set it down again, the host walks up its ramp and aboard: a shot inside. Once the guest has gone home their ship has gone with them and the host stands outside where it was. Settings: playerName Hosty.",
+ "steps": [
+  {"wait": 1, "do": "setting", "key": "fpsLimit", "value": 60},
+  {"wait": 30, "do": "rule", "key": "shipFaults", "value": 0},
+  {"wait": 30, "do": "rule", "key": "shipDesign", "value": "scout"},
+  {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
+  {"wait": 120, "secs": 4, "do": "expect", "realm": 4},
+  {"do": "cmd", "text": "/time set noon"},
+  {"do": "cmd", "text": "/ship repair"},
+  {"do": "cmd", "text": "/ship fuel 30"},
+  {"wait": 10, "do": "cmd", "text": "/ship touchdown home"},
+  {"secs": 25, "do": "expect", "flyMode": "landed"},
+  {"do": "lan", "port": 25631},
+  {"secs": 45, "do": "travelExpect", "visitors": 1},
+  {"secs": 4, "do": "visitorLand", "owner": "Guestie"},
+  {"secs": 2, "do": "visitorView", "owner": "Guestie", "both": true, "dist": 20, "up": 8},
+  {"secs": 4, "do": "shot", "path": "tr_host_two_ships.png"},
+  {"secs": 1, "do": "visitorView", "owner": "Guestie", "dist": 14, "up": 1, "turn": -20},
+  {"secs": 3, "do": "shot", "path": "tr_host_guest_ship_near.png"},
+  {"secs": 40, "do": "travelExpect", "owner": "Guestie", "visitorMode": "landed"},
+  {"secs": 1, "do": "visitorBoard", "owner": "Guestie"},
+  {"secs": 2, "do": "travelExpect", "aboard": "Guestie"},
+  {"secs": 2, "do": "shot", "path": "tr_host_aboard_guest_ship.png"},
+  {"secs": 30, "do": "travelExpect", "visitors": 0},
+  {"secs": 5, "do": "expect", "realm": 0},
+  {"secs": 1, "do": "shot", "path": "tr_host_after_guest_left.png"},
+  {"wait": 10, "do": "quit"}
+ ]
+}
