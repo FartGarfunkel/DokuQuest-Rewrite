@@ -26,6 +26,7 @@ void registerShipSalvage();      // sim/ship_salvage.cpp (wrecks give up ship pa
 void registerSpacePlaces();      // sim/space_places.cpp (asteroid fields, derelicts, traffic, pirates)
 void registerSpaceBasics();      // sim/space_basics.cpp (the four basics from every world off home)
 void registerShipBuilder();      // sim/ship_builder.cpp
+void registerHandBuilder();      // sim/ship_build_hands.cpp
 void registerPortals();          // sim/portals.cpp (+ the stacked worlds, sim/seamless.cpp)
 void registerMagic();            // sim/magic.cpp (magic, enchanting, brewing, skills, rpg)
 void registerBossBrains();       // sim/boss_brains.cpp

@@ -6,7 +6,7 @@ hull's pictures, the plumes out of its nozzles while the drive burns.
   wings      (kind wing, a side's face: the port side's part, mirrored to starboard) the reference's broad, swept and slab
              plates, the insect and shell wings, the aerofoil, the rugged wing, the rotor and the fin set, the folding wing
              (stands folded up landed, lies out flat in flight)
-  (the long thruster, its 26 m boom, isn't in yet: our pieces don't follow it within a block)
+  (the long thruster's 26 m boom drawn at seven tenths: 18 m, as long as the longest wings)
   boosters   (kind booster: a side) the heavy side boosters, the landing thruster pods, the sublight side thrusters; (kind
              fin_thruster: a side, the roof or the belly) the side thrusters cut for the roof and the belly too
   engines    (kind drive, on a section's stern) the reference's ten rear engines: twin jets, the stream thruster, the booster,
@@ -35,6 +35,7 @@ SIDE = {
     'o_1': ('Rotor Wing', 'wing', {'agility': 0.6}),
     'o_2': ('Fin Set', 'wing', {'agility': 0.4}),
     'p': ('Keel Thruster', 'booster', {'speed': 0.3, 'agility': 0.2}),
+    'q': ('Long Boom Thruster', 'booster', {'speed': 0.5, 'agility': 0.1}),
     'r': ('Spine Thruster', 'booster', {'speed': 0.3, 'agility': 0.2}),
     's': ('Side Thruster', 'booster', {'speed': 0.3, 'agility': 0.2}),
     't': ('Shell Wing', 'wing', {'agility': 0.6}),
@@ -83,4 +84,5 @@ SHOWCASES = {
     'showcase_mounts_1': _showcase('wing_e', 'booster_p', 'booster_a', 'engine_a'),
     'showcase_mounts_2': _showcase('wing_i', 'booster_r', 'booster_n', 'engine_c'),
     'showcase_mounts_3': _showcase('wing_t', 'booster_w', 'wing_k', 'engine_j'),
+    'showcase_mounts_4': _showcase('booster_q', 'booster_x', 'wing_o_2', 'engine_h'),
 }

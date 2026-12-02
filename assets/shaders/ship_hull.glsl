@@ -12,6 +12,14 @@ uniform float uSunK;        // how much the sun lights (1 in space; by its heigh
 uniform vec3 uSunCol;       // its colour (the system's light)
 uniform float uPlume;       // > 0: drawing the drive's plumes, this bright (unlit, each corner's shade its burn there)
 uniform float uGlass;       // > 0: drawing a module's windows (blended: a faint tint, more at a glancing look, a sheen band)
+// landed on uneven ground (render/hull_layer.cpp): each leg reaches down (or up) to the land under it, the ramp's foot to
+// the land under it. Legs: below the keel (uLeg.x) a point goes down toward the ground plane uLegPlane (y = a + b x + c z) as
+// far through the leg as it is (0 at the keel, 1 at the foot, uLeg.y), times uLeg.z (0 off). Ramp: a point uRampA.xyz's
+// hinge along the way uRampB.xyz (horizontal, unit) as far out as uRampA.w (its reach) is moved up or down by that share
+// of uRampB.w (the foot's change)
+uniform vec3 uLeg;
+uniform vec3 uLegPlane;
+uniform vec4 uRampA, uRampB;
 
 #ifdef VERTEX
 layout(location = 0) in vec3 aPos;
@@ -27,7 +35,13 @@ out float vShade;
 flat out vec4 vCol;
 out vec2 vLight;
 void main() {
-  vec4 w = uModel * vec4(aPos, 1.0);
+  vec3 p = aPos;
+  if (uLeg.z > 0.0 && p.y < uLeg.x) {
+    float t = clamp((uLeg.x - p.y) / max(0.05, uLeg.x - uLeg.y), 0.0, 1.25);
+    p.y += t * (uLegPlane.x + uLegPlane.y * p.x + uLegPlane.z * p.z - uLeg.y) * uLeg.z;
+  }
+  if (uRampA.w > 0.0) p.y += clamp(dot(p - uRampA.xyz, uRampB.xyz) / uRampA.w, 0.0, 1.0) * uRampB.w;
+  vec4 w = uModel * vec4(p, 1.0);
   vRel = w.xyz;
   vUV = aUV; vLayer = aLayer; vShade = aShade; vCol = aCol; vLight = aLight;
   gl_Position = uViewProj * w;

@@ -1,5 +1,5 @@
 {
- "_doc": "The far worlds' places to find (gen/far_sites.h), world seed hello, creative: land on s0p0, s0p1 and s1p0 in turn, look from the landing ground toward the first beacon, then visit a site of every kind (the nearest of each): a shot from outside, an outpost's inside from its door, each crate or locker opened (filled from its table the first time), a beacon's console used (it names the next site, how far and which way). Shots to build/tmp/far/pois/ under where the game is started.",
+ "_doc": "The far worlds' places to find (gen/far_sites.h, sim/far_sites.h), world seed hello, creative: land on s0p0, s0p1 and s1p0 in turn, look from the landing ground toward the first beacon, then visit a site of every kind (the nearest of each): a shot from outside, an outpost's furnished inside from its door and its log console touched, each crate or locker opened (filled from its table the first time), a beacon's console used (it names and marks the next site), a monolith touched (its glyphs wake, a line of lore, a rolled module) and seen awake; the Rift Compass in hand; aboard, the star table's holo with the stars whose worlds have sites marked. Shots to build/tmp/far/pois/ under where the game is started.",
  "steps": [
   {
    "wait": 30,
@@ -304,7 +304,34 @@
   {
    "wait": 20,
    "do": "find",
-   "key": "sk_kit_locker",
+   "key": "op_console",
+   "r": 8,
+   "max": 2,
+   "go": [
+    1.4,
+    0,
+    0.0
+   ]
+  },
+  {
+   "wait": 20,
+   "do": "useBlock",
+   "found": true
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_outpost_-236_-40_log.png"
+  },
+  {
+   "wait": 20,
+   "do": "find",
+   "key": "op_locker",
    "r": 16,
    "max": 3,
    "go": [
@@ -331,7 +358,7 @@
   {
    "wait": 30,
    "do": "find",
-   "key": "sk_kit_locker",
+   "key": "op_locker",
    "r": 16,
    "max": 3
   },
@@ -385,7 +412,34 @@
   {
    "wait": 20,
    "do": "find",
-   "key": "sk_kit_locker",
+   "key": "op_console",
+   "r": 8,
+   "max": 2,
+   "go": [
+    1.2934313455158013,
+    0,
+    0.5357568053111257
+   ]
+  },
+  {
+   "wait": 20,
+   "do": "useBlock",
+   "found": true
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_outpost_-151_211_log.png"
+  },
+  {
+   "wait": 20,
+   "do": "find",
+   "key": "op_locker",
    "r": 16,
    "max": 3,
    "go": [
@@ -412,7 +466,7 @@
   {
    "wait": 30,
    "do": "find",
-   "key": "sk_kit_locker",
+   "key": "op_locker",
    "r": 16,
    "max": 3
   },
@@ -440,13 +494,13 @@
   {
    "wait": 20,
    "do": "find",
-   "key": "sk_cargo_crate",
+   "key": "far_site_monolith",
    "r": 16,
    "max": 3,
    "go": [
-    -3.3065463576978537e-16,
+    -4.408728476930471e-16,
     0,
-    -1.8
+    -2.4
    ]
   },
   {
@@ -462,14 +516,51 @@
   {
    "wait": 60,
    "do": "shot",
-   "path": "build/tmp/far/pois/s0p0_monolith_-219_-317_crate.png"
+   "path": "build/tmp/far/pois/s0p0_monolith_-219_-317_touched.png"
+  },
+  {
+   "do": "tp",
+   "x": -218.5,
+   "z": -322.0
+  },
+  {
+   "wait": 40,
+   "do": "ground",
+   "dy": 0.1
+  },
+  {
+   "wait": 20,
+   "do": "look",
+   "yaw": -180.0,
+   "pitch": 22
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_monolith_-219_-317_awake.png"
+  },
+  {
+   "do": "give",
+   "item": "rift_compass",
+   "n": 1,
+   "hand": true
   },
   {
    "wait": 30,
-   "do": "find",
-   "key": "sk_cargo_crate",
-   "r": 16,
-   "max": 3
+   "do": "look",
+   "yaw": 0,
+   "pitch": 10
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_rift_compass.png"
+  },
+  {
+   "do": "give",
+   "item": "air",
+   "n": 0,
+   "hand": true
   },
   {
    "do": "tpship"
@@ -724,6 +815,48 @@
   },
   {
    "do": "tpship"
+  },
+  {
+   "wait": 60,
+   "do": "find",
+   "key": "nav_table",
+   "r": 30,
+   "go": [
+    1.3,
+    0,
+    1.3
+   ]
+  },
+  {
+   "wait": 60,
+   "secs": 1,
+   "do": "shot",
+   "path": "build/tmp/far/pois/ship_holo_sites.png"
+  },
+  {
+   "wait": 10,
+   "do": "find",
+   "key": "nav_table",
+   "r": 30,
+   "go": [
+    0.9,
+    0.3,
+    0.9
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "screenLook",
+   "found": true,
+   "idx": 0,
+   "u": 0.5,
+   "v": 0.5
+  },
+  {
+   "wait": 60,
+   "secs": 1,
+   "do": "shot",
+   "path": "build/tmp/far/pois/ship_stars_sites.png"
   },
   {
    "wait": 10,

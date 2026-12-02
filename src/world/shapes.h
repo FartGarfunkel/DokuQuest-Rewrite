@@ -163,6 +163,7 @@ bool stationBounds(BlockId id, u8 meta, float out[6]);
 // posed by their place). Returns true when it answered.
 using PlacedShapeFn = bool (*)(BlockId id, u8 meta, ivec3 at, int purpose, std::vector<ShapeBox>& out);
 void setPlacedShapes(BlockId id, PlacedShapeFn fn);
+bool hasPlacedShapes(BlockId id);   // (one set: its boxes are its own, bumped and picked by them)
 
 // Where each tile's picture is opaque (pixels 0..16: u0, v0, u1, v1; v down), set by the client whenever its tiles are
 // (re)built: plants and other picture-drawn blocks are picked by what their picture shows. Unset: their old boxes.
