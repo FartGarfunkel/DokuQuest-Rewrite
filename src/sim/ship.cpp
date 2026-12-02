@@ -106,6 +106,12 @@ int repairNo(const char* key) { for (const Repair& r : repairs()) if (r.key == k
 // charts' seconds); a ship of the older designs, with no assembly, keeps the scout's
 // (and the ship upgrades fitted at a bench aboard: sim/tool_bench.h, more cells, a quicker cruise)
 int tankCells(Level& lv) { ShipAssembly A; return (shipAssemblyOf(lv, A) ? shipTankCells(A) : SHIP_FUEL_MAX) + (int)std::lround(shipTechStat(lv, "cells", 0)); }
+}   // namespace
+float shipStat(Level& lv, const std::string& key) { ShipAssembly A; if (!shipAssemblyOf(lv, A)) return 0; const auto s = shipAssemblyStats(A); auto it = s.find(key); return it == s.end() ? 0.f : it->second; }
+float shipScanScale(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipScanScale(A) : 1.f; }
+float shipAgilityScale(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipAgilityScale(A) : 1.f; }
+float shipJumpScale(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipJumpScale(A) : 1.f; }
+namespace {
 float cruiseScale(Level& lv) { ShipAssembly A; return (shipAssemblyOf(lv, A) ? shipCruiseScale(A) : 1.f) / std::max(0.5f, shipTechStat(lv, "cruise", 1)); }
 int fuelCap(Level& lv) { return shipLevel(lv) >= repairNo("tank") ? tankCells(lv) : SHIP_FUEL_RESERVE; }
 

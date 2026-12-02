@@ -36,7 +36,14 @@ int shipFuel(Level& lv);
 int shipRepairNo(const std::string& key);    // a repair's number in the order (data/space/repairs.json: "cargo" is 4), 99 unknown
 int shipFuelCap(Level& lv);                  // what it can hold now: the reserve bay till the tank is mended, then the tank
 bool shipInTransit(Level& lv);
-bool shipDriveMended(Level& lv);             // the drive's repair done: it can burn (the hull's plumes idle; full in transit)
+bool shipDriveMended(Level& lv);
+// the ship's modules summed (sim/ship_modules.h), for the systems that read them: a stat's sum ("cargo", "scan", "shield",
+// "agility", "jump", "power", "crew", "firepower"; 0 none), and the scanners', the turn's and the jump drive's reach
+// against the scout's (1: the scout's own; the jump's for the galaxy's jumps to read)
+float shipStat(Level& lv, const std::string& key);
+float shipScanScale(Level& lv);
+float shipAgilityScale(Level& lv);
+float shipJumpScale(Level& lv);             // the drive's repair done: it can burn (the hull's plumes idle; full in transit)
 bool shipDriveMendedInfo(const LevelInfo& info);   // (the same from a save's record, no world open)
 float shipTransitLeft(Level& lv);            // seconds till it arrives
 std::vector<NavDest> navDestinations(Level& lv);

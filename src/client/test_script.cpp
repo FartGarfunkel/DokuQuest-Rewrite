@@ -28,6 +28,7 @@
 #include "sim/station.h"
 #include "sim/shipcomp.h"
 #include "sim/ship.h"
+#include "sim/ship_hold.h"
 #include "sim/suit.h"
 #include "sim/air_lines.h"
 #include "sim/physics.h"
@@ -88,6 +89,7 @@
 extern "C" void SDL_SetKeyboardFocus(SDL_Window* window);
 
 namespace dq {
+bool inventoryQuickMove(App& a, const std::string& grp, int slot);   // ui/inventory.cpp
 void openScreen(Level& lv, const Player& p, const std::string& kind, const json& opts);   // sim/gameplay.h
 bool localSitOn(GameSession& s, int x, int y, int z);   // client/play.cpp (its header brings the sim's controller: a clash here)
 Entity* dropItem(Level& lv, int realm, ItemStack s, vec3 pos, bool scatter, float speed, const vec3* vel, float delay);   // sim/gameplay.h (the same clash)
@@ -496,6 +498,13 @@ void runStep(App& a, const json& st1) {
       DQ_LOG("rigprobe: %s (%s) onGround %d vel.y %.2f | lowest part %s %.3f above its feet, top %.2f (box h %.2f), reach x %.2f..%.2f z %.2f..%.2f (box w %.2f)",
              c->type.c_str(), c->modelKey().c_str(), (int)c->onGround, c->vel.y, lowPart.c_str(), lo.y, hi.y, c->h, lo.x, hi.x, lo.z, hi.z, c->w);
     }
+  } else if (op == "invQuick") {   // invQuick{grp: main|cont, slot | item}: shift-click that slot on the open inventory page (or the first holding item)
+    int slot = st.value("slot", -1);
+    if (st.contains("item") && s && p) {
+      if (st.value("grp", std::string("main")) == "main") { for (size_t i = 0; i < p->inv.size(); i++) if (p->inv[i].id == st.value("item", std::string())) { slot = (int)i; break; } }
+      else { const json& h = shipHoldItems(*s->level); for (size_t i = 0; i < h.size(); i++) if (!h[i].is_null() && ItemStack::fromJson(h[i]).id == st.value("item", std::string())) { slot = (int)i; break; } }
+    }
+    result(inventoryQuickMove(a, st.value("grp", std::string("main")), slot), "moved slot " + std::to_string(slot) + " of the " + st.value("grp", std::string("main")));
   } else if (op == "select" && p) {
     p->selected = std::clamp(st.value("slot", 0), 0, 8);
   } else if (op == "furnace" && s) {   // furnace{x,y,z,in,fuel,out,n,cook,burn}: a furnace's record, filled (render/furnace_layer.cpp screenshots)
@@ -733,6 +742,9 @@ void runStep(App& a, const json& st1) {
       result(want ? o > 0.9f : o < 0.05f, std::string("the container at ") + std::to_string(b.x) + " " + std::to_string(b.y) + " " + std::to_string(b.z) + (want ? " open" : " shut") + " (" + std::to_string(o) + ")");
     }
     if (st.contains("underWay") && s) result(shipInTransit(*s->level) == st.value("underWay", true), std::string("the ship ") + (st.value("underWay", true) ? "under way" : "in orbit") + (shipInTransit(*s->level) ? " (under way to " + s->level->info.data["ship"]["travel"].value("to", std::string()) + ")" : " (in orbit)"));
+    if (st.contains("inHold") && s && st["inHold"].is_object()) for (auto& [k, v] : st["inHold"].items())   // inHold{item: n}: in the ship's hold (sim/ship_hold.h)
+      result(shipHoldCount(*s->level, k) == v.get<int>(), "the ship's hold holds " + std::to_string(shipHoldCount(*s->level, k)) + " " + k + " (want " + std::to_string(v.get<int>()) + ")");
+    if (st.contains("holdSlots") && s) result(shipHoldSlots(*s->level) == st.value("holdSlots", 0), "the ship's hold has " + std::to_string(shipHoldSlots(*s->level)) + " slots");
     if (st.contains("spawnRealm") && p) result(p->spawnPoint.y >= 0 && p->spawnRealm == st.value("spawnRealm", 0), "spawn in realm " + std::to_string(st.value("spawnRealm", 0)) + " (in " + std::to_string(p->spawnRealm) + (p->spawnPoint.y >= 0 ? "" : ", none set") + ")");   // (a bed anywhere: sim/beds.h)
     if (st.contains("sleeping") && p) result(p->sleeping == st.value("sleeping", false), std::string(st.value("sleeping", false) ? "asleep" : "awake") + (p->sleeping ? " (asleep)" : " (awake)"));
     if (st.contains("techSlot") && p) {   // techSlot (0 head, 1 body, 2 legs) holds the chip "tech" ("" empty): sim/tech.h

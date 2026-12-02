@@ -4,6 +4,8 @@
 #include "sim/gameplay.h"
 #include "sim/player.h"
 #include "sim/prop_store.h"
+#include "sim/ship_hold.h"
+#include "world/dims.h"
 #include "core/registry.h"
 #include "sim/balance.h"
 #include "gen/structures_common.h"
@@ -18,7 +20,7 @@ const vec3 FRONT[4] = {{0, 0, 1}, {1, 0, 0}, {0, 0, -1}, {-1, 0, 0}};   // meta 
 // an east- or west-facing cabinet opened (and took its shelves' clicks) on its back
 const vec3 CABINET_FRONT[4] = {{0, 0, 1}, {-1, 0, 0}, {0, 0, -1}, {1, 0, 0}};
 vec3 storeFront(World& w, ivec3 at) { const u8 m = w.getMeta(at.x, at.y, at.z) & 3; return isCabinet(w, at) || propStoreAt(w, at) ? CABINET_FRONT[m] : FRONT[m]; }   // (a low-poly prop turns as a model does)
-enum Kind { K_NONE, K_BLOCK, K_ENDER, K_PARTY };
+enum Kind { K_NONE, K_BLOCK, K_ENDER, K_PARTY, K_HOLD };
 
 bool endsWith(const std::string& k, const char* e) { const size_t n = std::strlen(e); return k.size() >= n && k.compare(k.size() - n, n, e) == 0; }
 bool isBarrel(const BlockDef& b) { return endsWith(b.key, "barrel"); }
@@ -26,6 +28,7 @@ Kind kindAt(World& w, ivec3 at) {
   const BlockDef& b = reg().block(w.getBlock(at.x, at.y, at.z));
   if (b.key == "oak_coffin") return K_BLOCK;   // a coffin is a chest: its lid lifts and what's in it lies inside (a model, not a cube)
   if (b.str("furniture") == "cabinet" && b.has("container")) return K_BLOCK;   // (its doors open on shelves: cabinetShelf)
+  if (propStoreAt(w, at) && b.has("shipHold") && w.realm == REALM_SHIP) return K_HOLD;   // a kit locker aboard: its shelves hold a page of the ship's hold (sim/ship_hold.h)
   if (propStoreAt(w, at)) return K_BLOCK;   // a crate, a cargo container, a kit locker (sim/prop_store.h): its lid or its doors open where it stands
   if (b.render != Render::Cube) return K_NONE;
   if (b.has("enderChest")) return K_ENDER;
@@ -50,12 +53,14 @@ bool locate(World& w, ivec3 at, int slot, ivec3& half, int& i) {
   ivec3 hs[2]; const int n = chestHalves(w, at, hs), per = chestSlotsPerHalf(w, at);
   if (!n || slot < 0 || slot >= n * per) return false;
   half = hs[slot / per]; i = slot % per;
+  if (kindAt(w, half) == K_HOLD && shipHoldPageOf(w, half) * 27 + i >= w.holdSlots) return false;   // (past the hold's slots: the broken scout's 6, a short last page)
   return true;
 }
 ItemStack slotGet(Level& lv, const Player* p, World& w, ivec3 half, int i) {
   switch (kindAt(w, half)) {
     case K_ENDER: return p && i < (int)p->ender.size() ? p->ender[i] : ItemStack();
     case K_PARTY: { const json& d = partyStore(lv); return i < (int)d.size() ? ItemStack::fromJson(d[i]) : ItemStack(); }
+    case K_HOLD: return shipHoldItem(lv, shipHoldPageOf(w, half) * 27 + i);
     case K_BLOCK: { const json* e = entityOf(w, half, false); return e && i < (int)(*e)["items"].size() ? ItemStack::fromJson((*e)["items"][i]) : ItemStack(); }
     default: return ItemStack();
   }
@@ -64,6 +69,7 @@ void slotSet(Level& lv, Player& p, World& w, ivec3 half, int i, const ItemStack&
   switch (kindAt(w, half)) {
     case K_ENDER: if (p.ender.size() < 27) p.ender.resize(27); if (i < (int)p.ender.size()) p.ender[i] = s; break;
     case K_PARTY: { json& d = partyStore(lv); if (i < (int)d.size()) d[i] = s.empty() ? json() : s.toJson(); break; }
+    case K_HOLD: shipHoldSetSlot(lv, p, shipHoldPageOf(w, half) * 27 + i, s); break;   // (a guest's goes to the host slot by slot)
     case K_BLOCK: {
       json* e = entityOf(w, half, true);
       if (!e) return;
