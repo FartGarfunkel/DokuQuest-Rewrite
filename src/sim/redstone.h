@@ -64,6 +64,7 @@ void wireConnects(const World& w, int x, int y, int z, int out[4]);   // per N/E
 inline u64 posKey(int x, int y, int z) { return ((u64)((u32)(x + 0x2000000) & 0x3FFFFFF) << 38) | ((u64)((u32)y & 0xFFF) << 26) | (u64)((u32)(z + 0x2000000) & 0x3FFFFFF); }
 float rnd();                        // 0..1 (simulation randomness)
 std::string doorSound(const BlockDef& b, bool open);
+std::string shipDoorSound(const std::string& blockKey, bool open);   // a ship kit's door ("ship_door_open"...), "" for any other
 // helpers shared by redstone, carts and machines
 Entity* dropStack(Level& lv, int realm, const ItemStack& s, vec3 pos, vec3 vel = vec3(0), float pickupDelay = 0.5f);   // a dropped item entity
 void dropBlockItems(Level& lv, int realm, int x, int y, int z, BlockId id);

@@ -72,6 +72,8 @@ const std::vector<Repair>& repairs() {
   return R;
 }
 std::string itemLabel(const std::string& k) { const ItemDef* d = reg().item(k); return d ? d->name : k; }
+// a sound aboard the ship (its realm's: not heard on a world at the same place), from where it's made (audio/ship_sfx.cpp)
+void shipSound(Level& lv, const char* name, vec3 at, float range = 24, float vol = 1, float pitch = 1) { FxRealmScope fr(lv, REALM_SHIP); lv.fx->sound(name, at, range, vol, pitch); }
 std::string compassWord(float dx, float dz) {   // (x east, z south)
   static const char* N[8] = {"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"};
   const float a = std::atan2(dx, -dz);   // 0 north, clockwise
@@ -84,6 +86,13 @@ bool shipPower(Level& lv) { return shipRec(lv).value("power", false); }
 int shipLevel(Level& lv) { return shipRec(lv).value("level", 0); }   // repairs done (after the breaker)
 // a repair's burnt-out panel aboard this world's ship (band-local; none: far off, never matched)
 ivec3 spotOf(Level& lv, const Repair& r) { const auto& F = layout(lv).faults; auto it = F.find(r.key); return it == F.end() ? ivec3(0, -1000, 0) : it->second; }
+// the drive (its panel in the engine room; a ship without one: the stern), where its sounds come from
+vec3 drivePos(Level& lv) {
+  const ShipLayout& L = layout(lv);
+  auto it = L.faults.find("drive");
+  const ivec3 c = it != L.faults.end() ? it->second : ivec3((L.lo.x + L.hi.x) / 2, SHIP_DECK_Y + 1, L.hi.z - 2);
+  return vec3(c.x + 0.5f, dimBase(DIM_OVERWORLD) + c.y + 0.5f, c.z + 0.5f);
+}
 const Repair* nextRepair(Level& lv) { const auto& R = repairs(); const int l = shipLevel(lv); return l < (int)R.size() ? &R[l] : nullptr; }
 int repairNo(const char* key) { for (const Repair& r : repairs()) if (r.key == key) return r.n; return 99; }
 // what the tank holds now: the reserve bay alone till the fuel tank is mended (the trips to the Moon and to Rust and back
@@ -276,7 +285,7 @@ void finishRepair(Level& lv, Player& p, const Repair& r) {
   }
   writeStatus(lv);
   lv.fx->particles("white", at, 30); lv.fx->particles("crit", at, 20);
-  lv.fx->sound("portal", at, 24, 0.6f, 1.8f); lv.fx->sound("anvil_use", at, 16, 0.6f, 1.2f);
+  shipSound(lv, "ship_repair_done", at, 24);
   lv.fx->message(p.id, "Repaired: " + r.name + ". " + r.unlocks, "rare");
   if (const Repair* nx = nextRepair(lv)) {
     if (nx->locked) lv.fx->message(p.id, "Next: " + nx->name + ". What it needs isn't to be had on this world yet.");
@@ -329,7 +338,7 @@ void pourFuel(Level& lv, Player& p, ivec3 at) {
   if (n <= 0) { lv.fx->message(p.id, std::string(cap < SHIP_FUEL_MAX ? "The reserve bay is full (" : "The tank is full (") + std::to_string(fuel) + "/" + std::to_string(cap) + ")"); return; }
   p.held().n -= n; if (p.held().n <= 0) p.held().clear();
   fuel += n; shipRec(lv)["fuel"] = fuel; writeStatus(lv);
-  lv.fx->sound("bucket", vec3(at) + vec3(0.5f), 12, 0.6f, 0.8f);
+  shipSound(lv, "ship_fuel_pour", vec3(at) + vec3(0.5f), 16);
   lv.fx->message(p.id, "Poured in " + std::to_string(n) + " fuel cell" + (n == 1 ? "" : "s") + ": " + what + " holds " + std::to_string(fuel) + "/" + std::to_string(cap));
 }
 // the way a prop set at p (global) faces: toward the open cell beside it (its back to the wall it's set in), on the deck
@@ -419,26 +428,27 @@ void powerOn(Level& lv, Player& p) {
   shipRec(lv)["power"] = true;
   writeStatus(lv);
   const vec3 at(Ly.breaker.x + 0.5f, b + Ly.breaker.y + 0.5f, Ly.breaker.z + 0.5f);
-  lv.fx->particles("crit", at, 16); lv.fx->sound("click", at, 16, 1, 0.7f); lv.fx->sound("portal", at, 24, 0.4f, 2.f);
+  lv.fx->particles("crit", at, 16); shipSound(lv, "ship_breaker", at, 24); shipSound(lv, "ship_power_up", at, 48);
   lv.fx->message(p.id, "The main breaker thunks over. The lights come up, the screens wake: the ship has power again.", "rare");
   lv.fx->message(p.id, "Two of its lights are still out: the power couplings burnt through. The drive is dead and the tank empty.");
   makeSites(lv);
   if (const Repair* nx = nextRepair(lv)) lv.fx->message(p.id, "The debris scanner puts the " + itemLabel(nx->part) + " at " + siteHint(lv, nx->site) + ".");
 }
 
-// the shimmer of a beam where you stand and where you arrive
-void beamFx(Level& lv, int realm, vec3 at) {
-  (void)realm;
+// the shimmer of a beam where you stand (going: the beam out) and where you arrive (the beam in), each heard in its realm
+void beamFx(Level& lv, int realm, vec3 at, bool in) {
+  FxRealmScope fr(lv, realm);
   for (int k = 0; k < 4; k++) lv.fx->particles("end_mote", at + vec3(0, 0.4f + 0.5f * k, 0), 10);
   lv.fx->particles("white", at + vec3(0, 1, 0), 24);
-  lv.fx->sound("portal", at + vec3(0, 1, 0), 24, 0.7f, 1.6f);
+  lv.fx->sound(in ? "ship_beam_in" : "ship_beam_out", at + vec3(0, 1, 0), 24, 0.8f);
 }
 
 void arrive(Level& lv, Player& p, int realm, vec3 at, float yaw) {
-  beamFx(lv, p.realm, p.pos);
+  beamFx(lv, p.realm, p.pos, false);
   lv.world(realm);
   p.realm = realm; p.pos = at; p.prevPos = at; p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0; p.yaw = yaw;
-  beamFx(lv, realm, at);
+  beamFx(lv, realm, at, true);
+  sfxUi(lv, p, "ship_beam_in");   // (the one beamed hears it too: their ears are still where they left this tick)
 }
 
 void beamUp(Level& lv, Player& p) {
@@ -481,7 +491,7 @@ void beamDown(Level& lv, Player& p) {
   const BeamTarget& t = T[beamChoice(lv, p)];
   const json d = t.spawn ? json() : json{{"x", t.at.x}, {"y", t.at.y}, {"z", t.at.z}};
   const int realm = orbitRealm(lv);
-  beamFx(lv, p.realm, p.pos);
+  beamFx(lv, p.realm, p.pos, false);
   if (d.is_object()) {
     const vec3 at(d.value("x", 0.f), d.value("y", 0.f), d.value("z", 0.f));
     World& w = lv.world(realm);
@@ -489,7 +499,7 @@ void beamDown(Level& lv, Player& p) {
     arrive(lv, p, realm, at, p.yaw);
   } else {
     placeAtSpawn(lv, p, false);   // (the first time: the world's own start)
-    beamFx(lv, REALM_MAIN, p.pos);
+    beamFx(lv, REALM_MAIN, p.pos, true); sfxUi(lv, p, "ship_beam_in");
   }
   lv.fx->message(p.id, "Beamed down", "rare");
 }
@@ -521,12 +531,16 @@ void startFault(Level& lv, const std::string& kind) {
   shipRec(lv)["fault"] = {{"kind", kind}, {"at", {at.x, at.y, at.z}}, {"t", 0.0}};
   if (kind == "breaker") lampsTo(lv, false);
   const vec3 pos(at.x + 0.5f, dimBase(DIM_OVERWORLD) + at.y + 0.5f, at.z + 0.5f);
-  for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->sound("alarm", e->pos, 20, 0.7f, 1.f);
+  // the fault's own sound where it happens (the alarms after it are each crewmate's: audio/ship_director.cpp, read from the
+  // record): the breaker's bang and the power spinning down; the coil's sparks; the fuel line's hiss. The drive stalls.
+  if (kind == "breaker") shipSound(lv, "ship_power_down", pos, 48);
+  else if (kind == "coil") shipSound(lv, "ship_sparks", pos, 20);
+  else shipSound(lv, "ship_leak_hiss", pos, 16);
+  if (kind != "leak") shipSound(lv, "ship_engine_stall", drivePos(lv), 64);
   tellAboard(lv, kind == "breaker" ? "A bang from the engine room: the main breaker has tripped. The drive has stalled: throw the breaker again." :
                  kind == "coil" ? "Sparks from the drive: a coil has shorted and the drive has stalled. A ship's wrench on the drive's panel will set it right." :
                                   "A hiss from the fuel line: it's leaking, a cell every few seconds. Use the fuel tank to shut its valve.", "warn");
   writeStatus(lv);
-  (void)pos;
 }
 void clearFault(Level& lv, Player& p, const std::string& what) {
   const std::string kind = faultKind(lv);
@@ -534,7 +548,12 @@ void clearFault(Level& lv, Player& p, const std::string& what) {
   if (kind == "breaker") lampsTo(lv, true);
   writeStatus(lv);
   tellAboard(lv, p.name + " " + what + (underWay(lv) ? " The ship is under way again." : ""), "good");
-  lv.fx->sound("click", p.pos, 12, 1, 0.8f);
+  // the fix's own sound: the breaker thrown and the power back up; the coil mended; the valve shut. Under way, the drive
+  // starts again
+  if (kind == "breaker") { shipSound(lv, "ship_breaker", p.pos, 24); shipSound(lv, "ship_power_up", p.pos, 48); }
+  else if (kind == "coil") shipSound(lv, "ship_repair_done", p.pos, 24);
+  else shipSound(lv, "ship_valve", p.pos, 16);
+  if (kind != "leak" && underWay(lv)) shipSound(lv, "ship_engine_start", drivePos(lv), 64);
 }
 // a fault's sparks, hiss and alarm while it lasts; the leak's fuel lost
 void faultTick(Level& lv, double dt) {
@@ -546,14 +565,13 @@ void faultTick(Level& lv, double dt) {
   const vec3 pos(a[0].get<int>() + 0.5f, dimBase(DIM_OVERWORLD) + a[1].get<int>() + 0.5f, a[2].get<int>() + 0.5f);
   const int beat = (int)(t * 2), was = (int)((t - dt) * 2);
   if (beat == was) return;   // (twice a second)
-  if (kind == "coil") { lv.fx->particles("crit", pos, 10); lv.fx->sound("fizz", pos, 12, 0.5f, 1.4f); }
+  if (kind == "coil") { lv.fx->particles("crit", pos, 10); shipSound(lv, "ship_sparks", pos, 16, 0.8f); }
   if (kind == "breaker") lv.fx->particles("smoke", pos, 3);
   if (kind == "leak") {
     lv.fx->particles("cloud", pos + vec3(0, 0.6f, 0), 4);
-    if (beat % 2 == 0) lv.fx->sound("hiss", pos, 10, 0.4f, 1.3f);
+    if (beat % 2 == 0) shipSound(lv, "ship_leak_hiss", pos, 14, 0.8f);
     if (beat % 12 == 0) { json& R = shipRec(lv); const int fu = R.value("fuel", 0); if (fu > 0) { R["fuel"] = fu - 1; writeStatus(lv); } }   // (a cell every six seconds)
   }
-  if (beat % 16 == 0) for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->sound("alarm", e->pos, 20, 0.35f, 1.f);
 }
 
 struct ShipSystem : LevelSystem {
@@ -573,11 +591,12 @@ struct ShipSystem : LevelSystem {
     if (t >= 3 && !T.value("cruising", false)) {
       T["cruising"] = true;
       tellAboard((T.value("jump", false) ? "The jump coil flares and the stars smear: jumping to " : "Under way to ") + placeName(to) + (T.value("crawl", false) ? ", crawling on the generator" : "") + ": about " + std::to_string((int)std::lround(cruise)) + " seconds", "rare");
-      for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->sound("portal", e->pos, 30, 0.5f, 0.5f);
+      shipSound(lv, T.value("jump", false) ? "ship_jump" : "ship_cruise_start", drivePos(lv), 80);
     }
     if (t >= 3 + cruise) {
       const bool jumped = T.value("jump", false);   // (read before the trip's record goes)
       rec["orbit"] = to; rec.erase("travel");
+      shipSound(lv, jumped ? "ship_jump_out" : "ship_arrive", drivePos(lv), 80);
       writeStatus(lv);
       if (const StarSystem* S = systemOfWorld(to); S && jumped)
         tellAboard("Out of the jump at " + S->name + ", " + S->star + ". In orbit over " + placeName(to) + ". The teleporter can set you down there now.", "rare");
@@ -643,7 +662,11 @@ struct ShipSystem : LevelSystem {
       if (p.data["ship"].contains("charge")) {
         json& C = p.data["ship"]["charge"];
         const vec3 from(C.value("x", 0.f), C.value("y", 0.f), C.value("z", 0.f));
-        if (glm::distance(vec2(p.pos.x, p.pos.z), vec2(from.x, from.z)) > 1.2f) { p.data["ship"].erase("charge"); lv.fx->message(p.id, "The beam lets go"); continue; }
+        if (glm::distance(vec2(p.pos.x, p.pos.z), vec2(from.x, from.z)) > 1.2f) {
+          p.data["ship"].erase("charge"); lv.fx->message(p.id, "The beam lets go");
+          { FxRealmScope fr(lv, p.realm); lv.fx->sound("ship_beam_cancel", p.pos + vec3(0, 1, 0), 16, 0.8f); }
+          continue;
+        }
         const double t = C.value("t", 0.0) - dt; C["t"] = t;
         if (std::fmod(t, 0.25) < dt) lv.fx->particles("end_mote", p.pos + vec3(0, 0.2f + (float)(3.0 - t) * 0.6f, 0), 6);
         if (t <= 0) {
@@ -671,7 +694,7 @@ struct ShipSystem : LevelSystem {
           p.data["ship"].erase("tractor");
         } else if (d > 40) {
           p.vel += glm::normalize(mid - p.pos) * 3.f * (float)dt;
-          if (!p.data["ship"].value("tractor", false)) { p.data["ship"]["tractor"] = true; lv.fx->message(p.id, "Too far out: the ship's tractor beam draws you back"); }
+          if (!p.data["ship"].value("tractor", false)) { p.data["ship"]["tractor"] = true; lv.fx->message(p.id, "Too far out: the ship's tractor beam draws you back"); shipSound(lv, "ship_tractor", p.pos, 16); }
         } else if (d < 30) p.data["ship"].erase("tractor");
       }
     }
@@ -685,7 +708,7 @@ void startCharge(Level& lv, Player& p, const char* dir) {
   json& S = p.data["ship"];
   if (S.contains("charge")) { lv.fx->message(p.id, "The teleporter is charging"); return; }
   S["charge"] = {{"t", 3.0}, {"dir", dir}, {"x", p.pos.x}, {"y", p.pos.y}, {"z", p.pos.z}};
-  lv.fx->sound("portal", p.pos + vec3(0, 1, 0), 20, 0.4f, 0.8f);
+  { FxRealmScope fr(lv, p.realm); lv.fx->sound("ship_beam_charge", p.pos + vec3(0, 1, 0), 20, 0.8f); }
   lv.fx->message(p.id, std::string(dir) == "down" ? "The teleporter charges... hold still" : "The beacon calls the ship... hold still");
 }
 
@@ -788,7 +811,7 @@ bool shipUse(UseCtx& u) {
       const int k = (beamChoice(lv, p) + 1) % (int)T.size();
       p.data["ship"]["target"] = k;
       lv.fx->message(p.id, "The teleporter is set for " + T[k].name);
-      lv.fx->sound("click", p.pos, 8, 0.5f, 1.4f);
+      shipSound(lv, "ship_ui_select", p.pos, 8, 0.8f);
       return true;
     }
     if (glm::distance(p.pos, vec3(u.hit) + vec3(0.5f, 0.5f, 0.5f)) > 2.5f) { lv.fx->message(p.id, "Stand on the pad to beam down"); return true; }
@@ -831,6 +854,7 @@ std::string shipOrbitKey(Level& lv) { return orbitKey(lv); }
 std::string shipOrbitName(Level& lv) { return placeName(orbitKey(lv)); }
 int shipOrbitRealm(Level& lv) { return orbitRealm(lv); }
 int shipFuel(Level& lv) { return shipRec(lv).value("fuel", 0); }
+int shipRepairNo(const std::string& key) { return repairNo(key.c_str()); }
 bool shipInTransit(Level& lv) { return underWay(lv); }
 bool shipDriveMended(Level& lv) { return shipLevel(lv) >= repairNo("drive"); }
 int shipFuelCap(Level& lv) { return fuelCap(lv); }
@@ -937,7 +961,7 @@ bool shipTravel(Level& lv, Player& p, const std::string& to) {
     }
     writeStatus(lv);
     lv.fx->message(p.id, d.jump ? "The jump coil charges: " + (d.star.empty() ? d.name : d.star) : "The drive spools up: course for " + d.name, "rare");
-    for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->sound("portal", e->pos, 30, 0.4f, 0.3f);
+    shipSound(lv, d.jump ? "ship_jump_charge" : "ship_engine_start", drivePos(lv), 80, 1, d.crawl ? 0.8f : 1.f);
     return true;
   }
   lv.fx->message(p.id, "No such place on the charts");

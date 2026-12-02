@@ -208,7 +208,7 @@ bool shipRefit(Level& lv, Player* p, int mk) {
   R["lowerDeck"] = {d.lo.x, d.lo.y, d.lo.z, d.hi.x, d.hi.y, d.hi.z};   // (band-local; its wings are 7 out from each side)
   say("The keel is refitted: " + keels()[mk - 1].name + (grows == "lowerDeck" ? ". A lower deck opens under the hull: the ladder's in the hatch by the middle of the deck." :
                                                           grows == "wings" ? ". The lower deck grows a wing to each side: a garden and a workshop." : "."), "rare");
-  if (p) lv.fx->sound("anvil_use", p->pos, 16, 0.6f, 0.7f);
+  if (p) lv.fx->sound("ship_repair_done", p->pos, 24, 0.9f, 0.85f);   // (the welders and the new section humming up)
   return true;
 }
 

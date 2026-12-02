@@ -23,5 +23,7 @@ private:
 };
 
 void registerAudioLayers();   // the session's audio layer (call once at start-up)
+// the off-world places round the player for the sound engine: the ship, a station, a world's kind, the helmet (client/ship_audio.cpp)
+void fillPlaceAudio(GameSession& s, class Player& p, struct AudioScene& sc, double dt);
 
 } // namespace dq

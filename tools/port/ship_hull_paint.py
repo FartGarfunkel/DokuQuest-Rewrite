@@ -30,8 +30,8 @@ def _px(im, x, y, c): im.putpixel((x % S, y % S), tuple(int(max(0, min(255, v)))
 def _get(im, x, y): return im.getpixel((x % S, y % S))[:3]
 
 # the ramps (ink, shadow, dark, base, lit, highlight): the pack's metal steps, set to the owner's ship's values
-GUN = [hx('111316'), hx('22252A'), hx('33363C'), hx('474B51'), hx('63686F'), hx('80868D')]     # gunmetal: the plates
-CHAR = [hx('0C0D0F'), hx('17191C'), hx('22252A'), hx('2E3136'), hx('41454B'), hx('575C63')]    # charcoal: trim, recesses
+GUN = [hx('141312'), hx('252321'), hx('373431'), hx('4B4844'), hx('67635D'), hx('86817A')]     # warm charcoal: the plates (the target's #393435-#47463F)
+CHAR = [hx('0E0D0C'), hx('1A1817'), hx('252321'), hx('322F2C'), hx('46423E'), hx('5D5954')]    # dark charcoal: trim, recesses
 PALE = [hx('222324'), hx('4A4B4A'), hx('6A6B68'), hx('84857F'), hx('A2A39C'), hx('BDBEB6')]    # the light grey squares
 RUST = [hx('1A110A'), hx('3A2716'), hx('553A22'), hx('6E4C2E'), hx('8E663F'), hx('B08452')]     # rust-brown frames
 DRUM = [hx('0E1116'), hx('1C222B'), hx('29313C'), hx('384250'), hx('4E5B6C'), hx('6C7B8E')]    # a thruster's blued steel

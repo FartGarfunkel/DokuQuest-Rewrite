@@ -13,6 +13,7 @@
 #include "render/item_layers.h"
 #include "render/content_draw.h"
 #include "sim/ship.h"
+#include "sim/ship_alerts.h"
 #include "sim/shipcomp_font.h"
 #include "client/app.h"
 #include "assets/prop_lowpoly.h"
@@ -72,8 +73,9 @@ std::vector<std::string> statusLines(Level& lv) {
   L.push_back("FUEL   " + std::to_string(shipFuel(lv)) + "/" + std::to_string(shipFuelCap(lv)));
   if (shipInTransit(lv)) L.push_back("UNDER WAY " + std::to_string((int)std::ceil(shipTransitLeft(lv))) + "S");
   else L.push_back(upper("AT " + shortPlace(shipOrbitKey(lv))));
-  const std::string f = shipFaultKind(lv);
-  L.push_back(f.empty() ? (power ? "SYSTEMS OK" : "SYSTEMS DOWN") : upper("FAULT " + (f == "coil" ? std::string("drive") : f == "leak" ? std::string("fuel leak") : f)));
+  // the worst warning on (sim/ship_alerts.h: the same the alarms sound and the tablet shows), in red
+  const std::vector<ShipAlert> A = shipAlerts(lv, nullptr);
+  L.push_back(!A.empty() ? upper(A[0].text) : power ? "SYSTEMS OK" : "SYSTEMS DOWN");
   L.push_back("REPAIRS " + std::to_string(sh.value("level", 0)) + "/8");
   return L;
 }
@@ -87,7 +89,7 @@ std::vector<Bar> powerBars(Level& lv) {
 
 std::vector<u8> paintStatus(const std::vector<std::string>& L) {
   auto px = blank(0x06140B, 0x0B2414);
-  for (size_t i = 0; i < L.size() && i < 5; i++) glyphs(px, 2, (int)i * 8, L[i], (i == 3 && L[i].rfind("FAULT", 0) == 0) ? 0xFF3B30 : 0x39FF6A);
+  for (size_t i = 0; i < L.size() && i < 5; i++) glyphs(px, 2, (int)i * 8, L[i], (i == 3 && L[i] != "SYSTEMS OK" && L[i] != "SYSTEMS DOWN") ? 0xFF3B30 : 0x39FF6A);
   return px;
 }
 

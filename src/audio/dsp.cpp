@@ -368,7 +368,8 @@ static double opsLength(const json& ops) {
     const std::string& k = o[0].get_ref<const std::string&>();
     if (k == "tone") L = std::max(L, o[1].get<double>() + o[3].get<double>() + 0.05);
     else if (k == "nh") L = std::max(L, o[1].get<double>() + o[2].get<double>() + 0.05);
-    else if (k == "voice" || k == "swell") L = std::max(L, jnum(o[1], "delay", 0) + std::max(0.05, jnum(o[1], "dur", k == "voice" ? 0.5 : 1)) + 0.05);
+    else if (k == "voice" || k == "swell" || k == "pad" || k == "air" || k == "crackle" || k == "creak" || k == "clank")
+      L = std::max(L, jnum(o[1], "delay", 0) + std::max(0.05, jnum(o[1], "dur", k == "voice" ? 0.5 : 1)) + 0.05);
   }
   return L;
 }
@@ -440,6 +441,109 @@ static void swell(std::vector<float>& d, Rng& r, const json& o) {
     d[i] += (float)(c.run(r.pm()) * g.at(t));
   }
 }
+
+// ---- held sounds (the machines' hums, whines, horns and hisses: audio/ship_sfx.cpp) -------------------------------
+// an envelope that rises over att, holds, and falls away over rel to the end of dur (seconds from its start)
+static double heldEnv(double t, double dur, double att, double rel) {
+  if (t < 0 || t > dur) return 0;
+  const double a = att > 0 ? std::min(1.0, t / att) : 1, r = rel > 0 ? std::clamp((dur - t) / rel, 0.0, 1.0) : 1;
+  return a * a * (3 - 2 * a) * r * r;   // (an eased rise; the fall a squared slope: a release, not a cut)
+}
+static Param curveOf(const json& o, const char* key, double t0, double dur, double def) {
+  Param p; std::vector<std::pair<double, double>> pts;
+  if (o.contains(key)) for (auto& q : o[key]) pts.push_back({q[0].get<double>(), q[1].get<double>()});
+  if (pts.empty()) pts = {{0, def}, {1, def}};
+  p.init = (float)pts[0].second; p.set((float)pts[0].second, t0);
+  for (size_t i = 1; i < pts.size(); i++) p.lin((float)pts[i].second, t0 + pts[i].first * dur);
+  return p;
+}
+// "pad": a held tone. Its pitch follows a curve ("f": [[0..1, Hz]...]); partials over it ("harm": [[multiple, level]...]);
+// a vibrato ("vib": [rate, Hz]) and a tremble ("am": [rate, depth]); a filter over it ("lp", "hp", Hz); "drive" warms
+// it into a horn's brass (soft clipping). The hums, whines, horns and held beeps of the ship are made of these.
+static void pad(std::vector<float>& d, Rng& r, const json& o) {
+  const double t0 = jnum(o, "delay", 0), dur = std::max(0.02, jnum(o, "dur", 1));
+  Param fr = curveOf(o, "f", t0, dur, 220);
+  std::vector<std::pair<double, double>> harm;
+  if (o.contains("harm")) for (auto& h : o["harm"]) harm.push_back({h[0].get<double>(), h[1].get<double>()});
+  if (harm.empty()) harm = {{1, 1}};
+  std::vector<Osc> osc(harm.size()); for (auto& x : osc) { x.type = Osc::typeOf(o.value("wave", std::string("sine"))); x.ph = r(); }
+  const bool vib = o.contains("vib"), am = o.contains("am");
+  const double vr = vib ? o["vib"][0].get<double>() : 0, vd = vib ? o["vib"][1].get<double>() : 0;
+  const double ar = am ? o["am"][0].get<double>() : 0, ad = am ? o["am"][1].get<double>() : 0;
+  const double g = jnum(o, "gain", 0.2), att = jnum(o, "att", 0.02), rel = jnum(o, "rel", 0.1), drive = jnum(o, "drive", 0);
+  const double lpf = jnum(o, "lp", 0), hpf = jnum(o, "hp", 0);
+  Biquad lp, hp; if (lpf > 0) lp.setWA("lowpass", lpf, 0.7); if (hpf > 0) hp.setWA("highpass", hpf, 0.7);
+  const double dn = drive > 0 ? std::tanh(1 + drive) : 1;
+  const int i0 = std::max(0, (int)(t0 * SR)), i1 = std::min((int)d.size(), (int)((t0 + dur) * SR) + 1);
+  double vph = r() * 6.28, aph = 0;
+  for (int i = i0; i < i1; i++) {
+    const double t = (double)i / SR;
+    double f = fr.at(t); if (vib) { f += std::sin(vph) * vd; vph += 2 * DPI * vr / SR; }
+    double y = 0;
+    for (size_t k = 0; k < harm.size(); k++) y += osc[k].next(f * harm[k].first) * harm[k].second;
+    if (drive > 0) y = std::tanh(y * (1 + drive)) / dn;
+    if (lpf > 0) y = lp.run((float)y);
+    if (hpf > 0) y = hp.run((float)y);
+    double e = heldEnv(t - t0, dur, att, rel);
+    if (am) { e *= 1 - ad * (0.5 + 0.5 * std::sin(aph)); aph += 2 * DPI * ar / SR; }
+    d[i] += (float)(y * e * g);
+  }
+}
+// "air": held noise — a hiss, a vent, the air handlers, a roar — through a filter whose centre follows a curve ("fr"),
+// with a rise, a hold and a release, and a tremble ("am"); "brown" makes it a deep rumble.
+static void air(std::vector<float>& d, Rng& r, const json& o) {
+  const double t0 = jnum(o, "delay", 0), dur = std::max(0.02, jnum(o, "dur", 1));
+  Param fr = curveOf(o, "fr", t0, dur, 1000);
+  const std::string type = o.value("type", std::string("bandpass"));
+  const double q = jnum(o, "q", 1), g = jnum(o, "gain", 0.2), att = jnum(o, "att", 0.05), rel = jnum(o, "rel", 0.2);
+  const bool am = o.contains("am"), brown = o.value("brown", false);
+  const double ar = am ? o["am"][0].get<double>() : 0, ad = am ? o["am"][1].get<double>() : 0;
+  Biquad c; double br = 0, aph = r() * 6.28;
+  const int i0 = std::max(0, (int)(t0 * SR)), i1 = std::min((int)d.size(), (int)((t0 + dur) * SR) + 1);
+  for (int i = i0; i < i1; i++) {
+    const double t = (double)i / SR;
+    if (((i - i0) & 15) == 0) c.setWA(type, fr.at(t), q);
+    double x = r.pm(); if (brown) { br = (br + x * 0.08) * 0.995; x = br * 6; }
+    double e = heldEnv(t - t0, dur, att, rel);
+    if (am) { e *= 1 - ad * (0.5 + 0.5 * std::sin(aph)); aph += 2 * DPI * ar / SR; }
+    d[i] += (float)(c.run((float)x) * e * g);
+  }
+}
+// "crackle": an electrical arc spitting — sharp clicks at random ("rate" a second), each a little ringing burst in a band
+static void crackle(std::vector<float>& d, Rng& r, const json& o) {
+  const double t0 = jnum(o, "delay", 0), dur = std::max(0.02, jnum(o, "dur", 0.5)), rate = jnum(o, "rate", 40), f = jnum(o, "f", 3000), q = jnum(o, "q", 1.5), g = jnum(o, "gain", 0.3);
+  Biquad c; c.setWA("bandpass", f, q);
+  const int i0 = std::max(0, (int)(t0 * SR)), i1 = std::min((int)d.size(), (int)((t0 + dur) * SR) + 1);
+  double hit = 0;
+  for (int i = i0; i < i1; i++) {
+    if (r() < rate / SR) hit = 0.4 + 0.6 * r();
+    const double x = hit * r.pm(); hit *= 0.993;
+    d[i] += (float)(c.run((float)x) * g * heldEnv((double)i / SR - t0, dur, 0.005, dur * 0.3));
+  }
+}
+// "creak": metal plates working against each other (the stick-slip creak of a hinge, low and slow for a hull)
+static void creakOp(std::vector<float>& d, Rng& r, const json& o) {
+  const double t0 = jnum(o, "delay", 0), dur = std::max(0.05, jnum(o, "dur", 0.6));
+  SndBuf b(dur + 0.01, &r);
+  b.creak(0, dur, jnum(o, "f", 600), jnum(o, "gain", 0.3));
+  const size_t i0 = (size_t)std::max(0, (int)(t0 * SR));
+  for (size_t i = 0; i < b.d.size() && i0 + i < d.size(); i++) d[i0 + i] += b.d[i];
+}
+// "clank": something heavy and metal shutting or landing: a low knock ("knock" Hz, "weight") and the plate's own ringing
+// modes ("modes": [[Hz, decay s, level]...]) over a click
+static void clank(std::vector<float>& d, Rng& r, const json& o) {
+  const double t0 = jnum(o, "delay", 0), dur = std::max(0.05, jnum(o, "dur", 0.6)), g = jnum(o, "gain", 0.3), knock = jnum(o, "knock", 90);
+  SndBuf b(dur + 0.01, &r);
+  std::vector<SndBuf::Mode> m;
+  if (o.contains("modes")) for (auto& x : o["modes"]) m.push_back({x[0].get<double>(), x[1].get<double>(), x[2].get<double>()});
+  if (m.empty()) m = {{180, 0.12, 1}, {410, 0.08, 0.5}, {1130, 0.05, 0.3}};
+  b.modes(0, m, g);
+  b.thump(0, knock, knock * 0.6, std::min(dur, 0.25), g * jnum(o, "weight", 1.2));
+  NoiseOpt no; no.att = 0.0005f; b.noise(0, 0.03, 'b', jnum(o, "click", 2500), 1.2, g * 0.5, no);
+  const size_t i0 = (size_t)std::max(0, (int)(t0 * SR));
+  for (size_t i = 0; i < b.d.size() && i0 + i < d.size(); i++) d[i0 + i] += b.d[i];
+}
+
 std::vector<float> renderLive(const json& ops, u32 seed) {
   Rng r(seed);
   std::vector<float> d((size_t)(opsLength(ops) * SR) + 1, 0.f);
@@ -449,6 +553,11 @@ std::vector<float> renderLive(const json& ops, u32 seed) {
     else if (k == "nh") noiseHit(d, r, o[1].get<double>(), o[2].get<double>(), o[3].get<double>(), o[4].get<double>(), o[5].get<double>(), o[6].get<std::string>());
     else if (k == "voice") voice(d, r, o[1]);
     else if (k == "swell") swell(d, r, o[1]);
+    else if (k == "pad") pad(d, r, o[1]);
+    else if (k == "air") air(d, r, o[1]);
+    else if (k == "crackle") crackle(d, r, o[1]);
+    else if (k == "creak") creakOp(d, r, o[1]);
+    else if (k == "clank") clank(d, r, o[1]);
   }
   return d;
 }
