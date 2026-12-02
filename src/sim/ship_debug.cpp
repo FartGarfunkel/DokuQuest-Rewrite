@@ -1,0 +1,77 @@
+// sim/ship_debug.cpp — the ship for testing: /ship (with the world's commands on, or in creative) mends every repair at once
+// (or up to one), fills the tank, sends the ship anywhere it can go and arrives at once, beams you down there. The ship
+// computer's DEBUG page (ui/screen_apps.cpp, in creative) presses the same commands.
+//   /ship repair [n]       every repair done (or up to repair n), as if each were fitted by hand; the tank filled
+//   /ship fuel <n>         the tank to n cells
+//   /ship goto <place>     set off for a world or station (home, waystation, moon, rust, thane, brimstone, a far star's
+//                          world or station; "nextstar": the first other star's first world) and arrive at once
+//   /ship land <place>     go there, then beam down (the landing itself will come with landing)
+//   /ship list             where it can go from here, and what stops it
+//   /ship status           the repairs, the fuel, where it is
+#include "sim/ship.h"
+#include "sim/level.h"
+#include "sim/player.h"
+#include "sim/commands.h"
+#include "gen/space_bodies.h"
+#include "world/dims.h"
+#include <algorithm>
+
+namespace dq {
+
+namespace {
+
+bool allowed(Level& lv, Player& p) {
+  const bool commands = lv.info.rules.is_object() ? lv.info.rules.value("commands", true) : true;
+  return commands || p.creative();
+}
+
+std::string placeKey(const std::string& w) {
+  if (w != "nextstar") return w;
+  for (const StarSystem& S : starSystems()) if (!S.worlds.empty()) return S.worlds[0];
+  return w;
+}
+
+std::string go(Level& lv, Player& p, const std::string& to, bool land) {
+  if (to.empty()) return "Where to? /ship list shows the places";
+  if (p.realm != REALM_SHIP) shipDebugBoard(lv, p);   // (the ship won't leave you below)
+  if (shipOrbitKey(lv) != to) {
+    std::string why;
+    for (const NavDest& d : navDestinations(lv)) if (d.key == to && !d.can) why = d.why.empty() ? "it can't go there" : d.why;
+    if (!why.empty()) return "The ship can't go to " + to + ": " + why;
+    if (!shipTravel(lv, p, to)) return "The ship didn't set off for " + to;
+    shipDebugArriveNow(lv);
+  }
+  if (land) shipDebugBeamDown(lv, p);
+  return std::string(land ? "Beaming down at " : "Arriving at ") + to;
+}
+
+} // namespace
+
+void registerShipDebug() {
+  registerChatCommand("ship", "Test the ship: repair [n], fuel <n>, goto <place>, land <place>, list, status", [](CommandSource& src, const std::vector<std::string>& a) -> std::string {
+    if (!src.level || !src.player) return "Only a player aboard a world can use /ship";
+    Level& lv = *src.level; Player& p = *src.player;
+    if (!allowed(lv, p)) return "Commands are off in this world (creative mode can still use /ship)";
+    const std::string op = a.empty() ? "status" : a[0];
+    if (op == "repair") {
+      const int upTo = a.size() >= 2 ? std::max(0, std::atoi(a[1].c_str())) : 99;
+      const int done = shipDebugRepair(lv, &p, upTo);
+      return "Repairs done: " + std::to_string(done) + " of 8; the tank holds " + std::to_string(shipFuel(lv)) + "/" + std::to_string(shipFuelCap(lv));
+    }
+    if (op == "fuel") {
+      if (a.size() < 2) return "Usage: /ship fuel <cells>";
+      shipDebugFuel(lv, std::atoi(a[1].c_str()));
+      return "The tank holds " + std::to_string(shipFuel(lv)) + "/" + std::to_string(shipFuelCap(lv));
+    }
+    if (op == "goto" || op == "land") return go(lv, p, placeKey(a.size() >= 2 ? a[1] : std::string()), op == "land");
+    if (op == "list") {
+      std::string out = "From " + shipOrbitName(lv) + ":";
+      for (const NavDest& d : navDestinations(lv)) out += "\n " + d.key + (d.jump ? " (jump)" : "") + (d.here ? " (here)" : d.can ? "" : " - " + d.why);
+      return out;
+    }
+    if (op == "status") return "Repairs " + std::to_string(shipRepairsDone(lv)) + "/8, fuel " + std::to_string(shipFuel(lv)) + "/" + std::to_string(shipFuelCap(lv)) + ", over " + shipOrbitName(lv) + (shipInTransit(lv) ? " (under way)" : "");
+    return "Usage: /ship repair [n] | fuel <n> | goto <place> | land <place> | list | status";
+  }, false, "repair [n] | fuel <n> | goto <place> | land <place> | list | status");
+}
+
+} // namespace dq

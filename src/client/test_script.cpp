@@ -720,6 +720,11 @@ void runStep(App& a, const json& st1) {
     if (st.contains("doseAbove") && p) result(p->dose > st.value("doseAbove", 0.f), "radiation dose over " + strFormat("%g", st.value("doseAbove", 0.f)) + " (" + strFormat("%.1f", p->dose) + ")");
     if (st.contains("doseBelow") && p) result(p->dose < st.value("doseBelow", 0.f), "radiation dose under " + strFormat("%g", st.value("doseBelow", 0.f)) + " (" + strFormat("%.1f", p->dose) + ")");
     if (st.contains("monitorOn") && s) { const ivec3 m = at(st); const json* e = s->world().blockEntity(m.x, m.y, m.z); result(e && e->value("on", false) == st.value("monitorOn", true), std::string("the monitor ") + (st.value("monitorOn", true) ? "on" : "off")); }
+    if (st.contains("shipLevel") && s) { const int l = s->level->info.data["ship"].value("level", 0); result(l >= st.value("shipLevel", 0), "the ship mended to repair " + std::to_string(l)); }
+    if (st.contains("fuelAtLeast") && s) result(shipFuel(*s->level) >= st.value("fuelAtLeast", 0), "the tank holds " + std::to_string(shipFuel(*s->level)));
+    if (st.contains("realmNot") && p) result(p->realm != st.value("realmNot", 0), "out of realm " + std::to_string(st.value("realmNot", 0)) + " (in " + std::to_string(p->realm) + ")");
+    if (st.contains("underWay") && s) result(shipInTransit(*s->level) == st.value("underWay", true), std::string("the ship ") + (shipInTransit(*s->level) ? "under way" : "in orbit"));
+    if (st.contains("orbitPrefix") && s) result(shipOrbitKey(*s->level).rfind(st.value("orbitPrefix", std::string()), 0) == 0, "the ship over " + shipOrbitKey(*s->level));
     if (st.contains("orbit") && s) result(shipOrbitKey(*s->level) == st.value("orbit", std::string()), "the ship over " + st.value("orbit", std::string()) + " (over " + shipOrbitKey(*s->level) + ")");
     if (st.contains("fuel") && s) result(shipFuel(*s->level) == st.value("fuel", 0), "the ship's fuel " + std::to_string(st.value("fuel", 0)) + " (has " + std::to_string(shipFuel(*s->level)) + ")");
     if (st.contains("mods") && p) { const SuitStats S = suitOf(*p); result((int)S.mods.size() == st.value("mods", 0), "the suit's modules " + std::to_string(st.value("mods", 0)) + " (has " + std::to_string(S.mods.size()) + ", tank " + std::to_string((int)S.airMax) + " s)"); }
