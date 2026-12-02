@@ -56,7 +56,7 @@ const ToolInfo* heldTool(const Player& p) {
   if (h.empty()) return nullptr;
   auto* d = reg().item(h.id);
   if (!d || !d->hasTool) return nullptr;
-  if (!h.tag.is_object()) return &d->tool;
+  if (!h.tag.is_object() && !d->has("multitool")) return &d->tool;
   thread_local ToolInfo mixed; mixed = toolOf(h);   // a mixed tool's own stats, a gem's (core/tool_parts.h)
   if (isPartTool(h)) {
     const float q = gearQualityFactor(h);

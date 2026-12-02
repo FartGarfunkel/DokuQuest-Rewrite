@@ -10,6 +10,7 @@
 #include "sim/air_lines.h"
 #include "sim/crafting.h"
 #include "sim/fabricator.h"
+#include "sim/multitool.h"
 #include "sim/attach_play.h"
 #include "sim/item_uses.h"
 #include "sim/deeds.h"
@@ -161,7 +162,8 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   combatRpgInput(lv, p, in, dt);
   if (in.techHead) techHeadPress(lv, p);   // the head tech (sim/tech.h)
   p.yaw -= in.lookX; p.pitch = clampv(p.pitch - in.lookY, -1.55f, 1.55f);
-  if (in.place) {
+  if (in.place && holdingMultitool(p)) multitoolCycleMode(lv, p);   // the multitool in hand: the mode button steps its modes (sim/multitool.h)
+  else if (in.place) {
     // a Smooth world, ground in hand: the key puts it into the land, or down as cubes (world/land.h); else slabs and stairs
     const ItemDef* hd = p.held().empty() ? nullptr : reg().item(p.held().id);
     const BlockId hb = hd && !hd->block.empty() ? reg().blockId(hd->block) : AIR;
@@ -211,7 +213,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
     p.swinging = false; p.bobAmt *= 0.9f;
     if (p.eatAnim > 0) p.eatAnim -= dt;   // (a bite in the saddle ends like one on foot)
     p.eatT = p.eatAnim > 0 ? std::min(1.f, p.eatAnim / EAT_ANIM) : 0.f;
-    updateTarget(); interact(dt, in); updateHeldTools(dt, in);
+    updateTarget(); interact(dt, in); multitoolTick(lv, p, (float)dt, mtBeamNow, mtAtNow); updateHeldTools(dt, in);
     return;
   }
   sneakWas = in.sneak;
@@ -249,6 +251,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   p.swinging = false;
   updateTarget();
   interact(dt, in);
+  multitoolTick(lv, p, (float)dt, mtBeamNow, mtAtNow);   // (its heat, its charge, its lock: sim/multitool.h)
   updateHeldTools(dt, in);
   if (in.drop && p.carrying.is_null()) dropHeld(false);
   if (in.dropAll && p.carrying.is_null()) dropHeld(true);
@@ -533,7 +536,8 @@ void PlayerController::updateTarget() {
     double l = glm::length(P);
     if (l > 0.3) d = vec3(P / l);
   }
-  RayHit hit = raycastBlocks(w, o, d, REACH);
+  const float reach = multitoolReach(p, REACH);   // (the multitool's beam reaches further: sim/multitool.h)
+  RayHit hit = raycastBlocks(w, o, d, reach);
   // A Smooth world: sneaking at the land's edge to build out over it (bridging), aimed at its rounded lip: the block goes
   // beside it, out over the drop, not on top. The lip curves away under you, so the land's side as a block's side was
   // all but never in the aim; aimed at a lip leaning out a little, its side is taken
@@ -548,7 +552,7 @@ void PlayerController::updateTarget() {
   }
   // an open hands-on chest's lid and buttons stand up out of its block: aimed at, they're the chest
   if (handsStations) {
-    const double lim = hit.hit ? hit.dist : REACH;
+    const double lim = hit.hit ? hit.dist : reach;
     ivec3 last(INT_MIN);
     for (double s = 0; s < lim; s += 0.1) {
       const ivec3 c = ivec3(glm::floor(o + glm::dvec3(d) * s));
@@ -566,7 +570,7 @@ void PlayerController::updateTarget() {
       }
     }
   }
-  double ed = hit.hit ? hit.dist : REACH;
+  double ed = hit.hit ? hit.dist : reach;
   u32 ent = 0;
   for (auto& e : lv.entities()) {
     if (e->removed || e->realm != p.realm || e.get() == &p || e->id == p.riding) continue;
@@ -579,7 +583,7 @@ void PlayerController::updateTarget() {
       if (M && !M->rig.empty() && !M->parts.empty()) {
         rigged = true;
         float span = std::max(c->w, c->h) * 4.f + 4.f;
-        if (glm::distance(vec3(o), c->pos + vec3(0, c->h * 0.5f, 0)) < (double)REACH + span) {
+        if (glm::distance(vec3(o), c->pos + vec3(0, c->h * 0.5f, 0)) < (double)reach + span) {
           float partT = -1.f;   // (either body: what any look shows: sim/creature_rig.h rigHitPartAny)
           if (rigHitPartAny(*c, *M, vec3(o), d, &partT) >= 0) tt = partT;
         }
@@ -590,7 +594,7 @@ void PlayerController::updateTarget() {
       double pad = startsWith(e->type, "boat") ? 0.45 : 0.1, hh = startsWith(e->type, "boat") ? 0.9 : e->h;
       tt = rayAABB(o, glm::dvec3(d), glm::dvec3(e->pos.x - e->w - pad, e->pos.y, e->pos.z - e->w - pad), glm::dvec3(e->pos.x + e->w + pad, e->pos.y + hh, e->pos.z + e->w + pad));
     }
-    if (tt >= 0 && tt < ed && tt < (vehicle ? 4.5 : 3.8)) { ed = tt; ent = e->id; }
+    if (tt >= 0 && tt < ed && tt < (vehicle ? 4.5 : std::max(3.8, (double)reach - 1.2))) { ed = tt; ent = e->id; }
   }
   target = hit; targetEnt = ent;
   targetPoint = hit.hit ? vec3(o + glm::dvec3(d) * (double)hit.dist) : vec3(0);
@@ -711,7 +715,12 @@ void PlayerController::interact(float dt, const PlayerInput& in0) {
       default: return false;
     }
   }();
-  const bool allowSwing = te || !target.hit || meleeBlade;
+  // the multitool (sim/multitool.h): its beam cuts and burns from where you stand, its bolts fly; neither swings a blow
+  const bool mtHeld = holdingMultitool(p);
+  const std::string mtMode = mtHeld ? multitoolModeKey(p) : std::string();
+  const bool mtGun = mtHeld && (mtMode == "laser" || mtMode == "bolt");
+  mtBeamNow = false;
+  const bool allowSwing = (te || !target.hit || meleeBlade) && !mtGun;
   // the off hand swings from the attack button only when the main hand is empty. Two weapons share that button; use blocks.
   const bool offUse = in.usePressed && offHandSwings(p, false, true) && !(target.hit && interactable(target.id));
   // a pick, a shovel or an axe on a block is a dig. A blade cut already going would play on after the button
@@ -734,9 +743,22 @@ void PlayerController::interact(float dt, const PlayerInput& in0) {
     p.data.erase("atkQueue"); p.data.erase("atkQueueOff");
   } else if (p.atkMove) { mining.active = false; fightHold = true; if (in.attackPressed) return; }
   if (!in.attack) fightHold = false;
-  if (in.attackPressed && (!target.hit || meleeBlade)) swingAttack();
+  if (in.attackPressed && (!target.hit || meleeBlade) && !mtGun) swingAttack();
   // a held swing that hit a creature never digs into the ground behind it; in creative a sword never breaks blocks
   bool noDig = fightHold || (p.creative() && meleeBlade) || p.mode == "adventure";   // adventure: the world stays as it is
+  if (mtHeld) {
+    if (mtMode == "laser") {
+      if (in.attack && !p.atkMove && multitoolBeamReady(lv, p)) {
+        const vec3 eye(p.pos.x, p.pos.y + p.eye, p.pos.z);
+        mtBeamNow = true;
+        mtAtNow = te ? te->pos + vec3(0, te->h * 0.5f, 0) : target.hit ? targetPoint : eye + lookVector(p.yaw, p.pitch) * multitoolReach(p, REACH);
+        if (te) multitoolBurn(lv, p, te->id, (float)dt);
+      } else if (in.attack) noDig = true;   // (locked while it cools, or out of charge: it doesn't cut)
+    } else {
+      noDig = true;   // (the other modes never dig: the bolt caster shoots, the rest are used)
+      if (mtMode == "bolt" && in.attack) multitoolBolt(lv, p);
+    }
+  }
   // Hands-on Stations: an open barrel's tray (a strike takes one; sneaking, the stack)
   if (handsStations && target.hit && !te && handsBarrel(world(), target.block) && chestLidOpen(world(), target.block)
       && handsBarrelAim(world(), target.block, vec3(p.pos.x, p.pos.y + p.eye, p.pos.z), lookVector(p.yaw, p.pitch)).what >= HandsChestAim::Tray) {   // (its tray or buttons: else it breaks as ever)
@@ -787,7 +809,7 @@ void PlayerController::interact(float dt, const PlayerInput& in0) {
       if (mining.active) rememberDamage(lv, mining);   // a block you gave up on keeps its cracks for a while
       mining = Mining{true, tg.block.x, tg.block.y, tg.block.z, tg.id, damageFor(lv, tg.block.x, tg.block.y, tg.block.z, tg.id), breakTime(tg.id, &tg), 0};
     }
-    p.swinging = true; if (p.swing == 0) p.swing = 0.0001f;
+    if (!mtBeamNow) { p.swinging = true; if (p.swing == 0) p.swing = 0.0001f; }   // (a beam is held steady, not swung)
     if (!meleeBlade) { if (p.atkMove) { p.atkMove = MV_NONE; p.atkT = 0; p.atkHit.clear(); } p.data.erase("atkQueue"); p.data.erase("atkQueueOff"); p.armJob = 1; }
     if (breakCd <= 0 && std::isfinite(mining.time)) {
       mining.progress += mining.time <= 0 ? 1 : dt / mining.time;
@@ -848,12 +870,12 @@ float PlayerController::breakTime(BlockId id, const RayHit* hit) {
   if (b.hardness < 0) return INFINITY;
   if (b.hardness == 0) return 0;
   const ToolInfo* tool = heldTool(p);
-  if (needsAxe(lv, id) && !(tool && tool->type == "axe")) {   // immersive: no punching trees
+  if (needsAxe(lv, id) && !(tool && (tool->type == "axe" || tool->type == "beam"))) {   // immersive: no punching trees (a multitool's beam cuts them)
     static double hintAt = -10;
     if (nowSeconds() - hintAt > 4) { hintAt = nowSeconds(); toastMsg("You need an axe"); }
     return INFINITY;
   }
-  bool right = tool && !b.tool.empty() && tool->type == b.tool;
+  bool right = tool && !b.tool.empty() && (tool->type == b.tool || tool->type == "beam");   // (the beam cuts whatever a pick, axe or shovel would)
   bool harvest = !b.tier || (right && tool->tier >= b.tier);
   if (b.has("needTier") && (!harvest || (p.realm == REALM_MAIN && dimOfY(ifloor(p.pos.y)) == DIM_END))) return INFINITY;
   float t2 = b.hardness * (harvest ? 1.5f : 5.f) / (right ? tool->speed : 1.f);
@@ -872,7 +894,7 @@ bool PlayerController::canHarvest(BlockId id) {
   const BlockDef& b = reg().block(id);
   if (!b.tier) return true;
   const ToolInfo* tool = heldTool(p);
-  return tool && tool->type == b.tool && tool->tier >= b.tier;
+  return tool && (tool->type == b.tool || (tool->type == "beam" && !b.tool.empty())) && tool->tier >= b.tier;
 }
 
 void PlayerController::breakBlock(int x, int y, int z) {
@@ -914,7 +936,12 @@ void PlayerController::breakBlock(int x, int y, int z) {
   sfxMaterial(lv, b.sound, "break", c);
   burst(lv, c, b.key, 14, 1.2f);
   const std::string oreMetal = immersive(lv) ? metalOfOreBlock(b.key) : std::string();
-  if (harvest && !p.creative() && !oreMetal.empty()) dropItem(lv, p.realm, ItemStack(oreMetal + "_ore_piece", 1 + (rnd() < 0.5 ? 1 : 0)), c, true, (const vec3*)nullptr);   // immersive: ore pieces (core/metals.h)
+  // (cut with the multitool's beam: what it gives goes straight into your bags, as the beam draws it in: sim/multitool.h)
+  auto take = [&](const ItemStack& s) { const int left = giveItem(lv, p, s); if (left > 0) { ItemStack r = s; r.n = left; dropItem(lv, p.realm, r, c, true, (const vec3*)nullptr); } };
+  if (harvest && !p.creative() && !oreMetal.empty()) {
+    const ItemStack piece(oreMetal + "_ore_piece", 1 + (rnd() < 0.5 ? 1 : 0));
+    if (mtBeamNow) take(piece); else dropItem(lv, p.realm, piece, c, true, (const vec3*)nullptr);   // immersive: ore pieces (core/metals.h)
+  } else if (harvest && !p.creative() && mtBeamNow) { for (const ItemStack& s : blockDrops(lv, w, x, y, z, id, meta, heldTool(p), false)) take(s); }
   else if (harvest && !p.creative()) dropBlockItems(lv, w, x, y, z, id, false, meta, heldTool(p));
   if (!p.creative()) if (const std::string fr = b.str("fruit"); !fr.empty() && rnd() < 0.15) dropItem(lv, p.realm, ItemStack(fr, 1), c, true, (const vec3*)nullptr);   // fruit from leaves (cherries)
   strawOnBreak(lv, *this, p, x, y, z, id);   // sim/straw.h: straw from grass cut with a knife or scythe
@@ -1134,13 +1161,13 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
     const vec3 eye(p.pos.x, p.pos.y + p.eye, p.pos.z), c = vec3(store) + vec3(0.5f);
     if (!repeat) handsHoldAt = t;
     if (!chestLidOpen(w, store)) {
-      if (!repeat) { containerEntity(w, store.x, store.y, store.z); chestProgressLoot(w, p, store); setChestLidOpen(w, store, true); swingArm(); sfxAt(lv, isCabinet(w, store) ? "door_open" : "chest", c); }
+      if (!repeat) { containerEntity(w, store.x, store.y, store.z); chestProgressLoot(w, p, store); chestLidFaceAway(w, store, vec3(p.pos)); setChestLidOpen(w, store, true); swingArm(); sfxAt(lv, chestShelved(w, store) ? "door_open" : "chest", c); }   // (a cabinet's or a locker's doors)
       return;
     }
     if (!repeat && handsCabinetButtonRay(w, store, eye, lookVector(p.yaw, p.pitch)) >= 0) { handsCabinetSort(lv, p, w, store); swingArm(); return; }   // (its sort button, on the door)
     const int slot = chestSlotAtRay(w, store, eye, lookVector(p.yaw, p.pitch));
     if (slot < 0) {
-      if (!repeat) { setChestLidOpen(w, store, false); swingArm(); sfxAt(lv, isCabinet(w, store) ? "door_close" : "chest", c); }
+      if (!repeat) { setChestLidOpen(w, store, false); swingArm(); sfxAt(lv, chestShelved(w, store) ? "door_close" : "chest", c); }
       return;
     }
     if (held.empty()) { if (!repeat && chestTake(lv, p, w, store, slot, false, true)) swingArm(); return; }   // (an empty hand takes what lies there)
@@ -1374,7 +1401,7 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
         const ivec3 store = coffinFoot(w, hit->block);
         if (!chestLidOpen(w, store)) {
           containerEntity(w, store.x, store.y, store.z); chestProgressLoot(w, p, store);
-          setChestLidOpen(w, store, true); swingArm(); sfxAt(lv, "chest", vec3(store) + vec3(0.5f));
+          chestLidFaceAway(w, store, vec3(p.pos)); setChestLidOpen(w, store, true); swingArm(); sfxAt(lv, "chest", vec3(store) + vec3(0.5f));
           return;
         }
         if (chestLidClicked(w, store, hit->normal, hit->point)) { setChestLidOpen(w, store, false); swingArm(); sfxAt(lv, "chest", vec3(store) + vec3(0.5f)); return; }

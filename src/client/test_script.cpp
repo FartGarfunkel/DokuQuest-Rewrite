@@ -21,6 +21,7 @@
 #include "ui/book_ui.h"
 #include "gen/space_bodies.h"
 #include "sim/wallet.h"
+#include "sim/chest_work.h"
 #include "sim/ship_workshop.h"
 #include "sim/ship_builder.h"
 #include "sim/rooms.h"
@@ -196,8 +197,8 @@ static json resolveFind(App& a, const json& st0) {
   const json off = st.value("off", json::array({0, 0, 0}));
   const bool frac = st.value("do", std::string()) == "tp";   // (a tp stands you beside it: its middle plus the offset)
   st["x"] = frac ? at.x + 0.5f + off[0].get<float>() : (float)at.x; st["y"] = frac ? at.y + off[1].get<float>() : (float)at.y; st["z"] = frac ? at.z + 0.5f + off[2].get<float>() : (float)at.z;
-  if (!frac) { st["x"] = at.x; st["y"] = at.y; st["z"] = at.z; }
-  for (const char* k : {"propOpen", "blockEntity"}) if (st.value(k, json()) == "found") st[k] = json::array({at.x, at.y, at.z});   // (an expect on what was found)
+  if (!frac) { st["x"] = at.x + (int)std::lround(off[0].get<float>()); st["y"] = at.y + (int)std::lround(off[1].get<float>()); st["z"] = at.z + (int)std::lround(off[2].get<float>()); }   // (a cell that far from it: a fitting set down beside another)
+  for (const char* k : {"propOpen", "blockEntity", "container"}) if (st.value(k, json()) == "found") st[k] = json::array({at.x, at.y, at.z});   // (an expect on what was found)
   return st;
 }
 
@@ -675,6 +676,10 @@ void runStep(App& a, const json& st1) {
   } else if (op == "deal" && s && p) {   // deal{stall, index}: buy (or sell) once at the waystation (sim/station.h)
     const bool ok = stationDeal(*s->level, *p, st.value("stall", std::string("depot")), st.value("index", 0));
     result(ok == st.value("expect", true), "a deal at the " + st.value("stall", std::string("depot")) + (ok ? " made" : " refused"));
+  } else if (op == "aimSlot" && s && p) {   // aimSlot{x,y,z (rel), slot}: look at a store's slot as a hand would reach it (sim/chest_work.h chestSlotAim)
+    const ivec3 b = at(st); const vec3 t = chestSlotAim(s->world(), b, st.value("slot", 0));
+    const vec3 d = glm::normalize(t - (p->pos + vec3(0, p->eye, 0)));
+    p->pitch = std::asin(std::clamp(d.y, -1.f, 1.f)); p->yaw = std::atan2(-d.x, -d.z);
   } else if (op == "useBlock" && s && p) {   // useBlock{x,y,z}: as if the player used that block (aimed and right-clicked)
     const ivec3 b = st.value("found", false) ? R.lastFound : at(st); const vec3 c = vec3(b) + vec3(0.5f);   // ("found": the block "find" found)
     const vec3 d = glm::normalize(c - (p->pos + vec3(0, p->eye, 0)));
@@ -962,7 +967,7 @@ void runStep(App& a, const json& st1) {
     std::string f = st.value("path", "");
     SDL_Event e{}; e.type = SDL_DROPFILE; e.drop.file = SDL_strdup(f.c_str()); e.drop.windowID = SDL_GetWindowID(a.window);
     SDL_PushEvent(&e);
-  } else if (op == "view") {   // one of the top screen's inner views (ui/screen.h showView): "create", "settings" + page, "add"...
+  } else if (op == "view" && st.contains("name")) {   // (a menu page; view{mode} below is the camera) one of the top screen's inner views (ui/screen.h showView): "create", "settings" + page, "add"...
     const std::string v = st.value("name", std::string());
     Screen* top = a.topScreen();
     const bool ok = top && top->showView(a, v, st.value("page", 0));

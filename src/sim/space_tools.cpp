@@ -7,6 +7,7 @@
 #include "sim/player.h"
 #include "sim/events.h"
 #include "sim/crafting.h"
+#include "sim/multitool.h"
 #include "core/registry.h"
 #include "world/world.h"
 #include "world/dims.h"
@@ -72,7 +73,8 @@ bool spaceToolUse(UseCtx& u) {
     return true;
   }
   // the hull welder: a plate into the gap on the face you aim at
-  if (held->has("hullWelder")) {
+  const bool mtWeld = multitoolModeIs(p, "weld");   // (the multitool's welder: charge, not wear)
+  if (held->has("hullWelder") || mtWeld) {
     if (!u.hasHit()) return false;
     if (lv.isRemote()) return true;
     World& w = u.world();
@@ -86,9 +88,10 @@ bool spaceToolUse(UseCtx& u) {
     const BlockId plate = reg().blockId("hull_plate");
     if (!plate) return true;
     if (lv.events && !lv.events->emit("blockPlace", json::array({p.name, at.x, at.y, at.z, "hull_plate"}))) return true;   // (the keel's zone, a protected place)
+    if (mtWeld && !multitoolSpend(lv, p, 2)) return true;
     w.setBlock(at.x, at.y, at.z, plate);
     if (stock && !p.creative()) bags.remove(stock, 1);
-    p.held().d++; if (p.held().d >= (int)held->num("durability", 200)) p.held().clear();
+    if (!mtWeld) { p.held().d++; if (p.held().d >= (int)held->num("durability", 200)) p.held().clear(); }
     const vec3 c = vec3(at) + vec3(0.5f);
     lv.fx->particles("crit", c, 18); lv.fx->particles("smoke", c, 4);
     lv.fx->sound("fizz", c, 12, 0.6f, 1.6f); lv.fx->sound("anvil_use", c, 10, 0.3f, 1.8f);

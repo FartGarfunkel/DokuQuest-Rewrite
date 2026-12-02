@@ -18,6 +18,7 @@
 #include "sim/brewing.h"
 #include "sim/furnace_work.h"
 #include "sim/chest_work.h"
+#include "sim/prop_store.h"
 #include "sim/station_work.h"
 #include "sim/stations.h"
 #include "render/chest_layer.h"
@@ -914,7 +915,7 @@ public:
       if (nav.y) {
         const vec3 d = chestSlotCenter(w, at, h * per + std::min(per - 1, 9 + c)) - chestSlotCenter(w, at, h * per + c);   // a row on (toward its front)
         const vec3 fwd(-std::sin(s->frame.cam.yaw), 0, -std::cos(s->frame.cam.yaw));
-        r = std::clamp(r + (glm::dot(d, fwd) < 0 ? nav.y : -nav.y), 0, rows - 1);   // (down on the pad: toward you)
+        r = std::clamp(r + (glm::dot(d, fwd) < 0 || d.y < -0.05f ? nav.y : -nav.y), 0, rows - 1);   // (down on the pad: toward you; a locker's next shelf down)
       }
       cursor = h * per + std::min(per - 1, r * 9 + c);
     }
@@ -951,9 +952,9 @@ public:
     for (int k = 0; k < (int)items.size(); k++) {
       const vec3 c = chestSlotCenter(w, at, k) + vec3(0, 0.004f, 0);
       ivec3 half = halves[k / per];
-      static const vec3 FRONT[4] = {{0, 0, 1}, {1, 0, 0}, {0, 0, -1}, {-1, 0, 0}};
-      const vec3 d = FRONT[w.getMeta(half.x, half.y, half.z) & 3], r(d.z, 0, -d.x);
-      const float hw = cs * 0.46f, hd = isCabinet(w, half) ? 0.3f : (1 - 2 * 0.07f) / std::max(1, (per + 8) / 9) * 0.46f;   // (a cabinet's shelf: its depth)
+      const vec3 d = chestFront(w, half), r(d.z, 0, -d.x);
+      const PropStore* ps = propStoreAt(w, half);   // (a crate's tray: sim/prop_store.h)
+      const float hw = cs * 0.46f, hd = chestShelved(w, half) ? 0.3f : ps ? (ps->z1 - ps->z0) / ps->rows * 0.46f : (1 - 2 * 0.07f) / std::max(1, (per + 8) / 9) * 0.46f;   // (a cabinet's shelf: its depth)
       ImVec2 q[4];
       if (!project(c - r * hw - d * hd, q[0]) || !project(c + r * hw - d * hd, q[1]) || !project(c + r * hw + d * hd, q[2]) || !project(c - r * hw + d * hd, q[3])) continue;
       { ImVec2 mid; if (project(c, mid) && bookUiPointOverBook(vec2(mid.x, mid.y))) continue; }   // (behind the journal in your off hand)

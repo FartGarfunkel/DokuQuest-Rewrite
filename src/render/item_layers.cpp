@@ -73,6 +73,7 @@ void registerHeadLayer();   // render/head_layer.cpp
 void registerNetherFxLayer();   // render/nether_fx_layer.cpp
 void registerPlanetFxLayer();   // render/planet_fx_layer.cpp
 void registerWeaponTrailLayer();   // render/weapon_trail_layer.cpp
+void registerMultitoolBeamLayer();   // render/multitool_beam_layer.cpp
 void registerFurnaceLayer();   // render/furnace_layer.cpp
 void registerHandsFurnaces();   // render/hands_furnaces.cpp
 void registerBurningFx();       // render/fire_fx.cpp
@@ -115,6 +116,7 @@ void registerItemLayers() {
   registerChestLayer();     // chest lids that open with the chest's screen (render/chest_layer.cpp)
   registerFpBow();          // the bow drawn in first person (render/fp_bow.cpp)
   registerWeaponTrailLayer();   // a swing's trail while it is live (render/weapon_trail_layer.cpp)
+  registerMultitoolBeamLayer();   // the multitool's beam and bolts (render/multitool_beam_layer.cpp)
   registerFurnaceLayer();   // fuel and fire inside furnaces (render/furnace_layer.cpp)
   registerFallenLayer();    // the fallen adventurers as real skeletons (render/fallen_layer.cpp)
   registerStrungLayer();    // chains and ropes strung between blocks (render/strung_layer.cpp)
