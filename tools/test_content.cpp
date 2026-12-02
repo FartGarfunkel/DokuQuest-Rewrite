@@ -107,6 +107,7 @@ static std::vector<std::string> deadEndItems() {
     "shipModule",   // (a ship part: fitted at a station's ship workshop, sim/ship_builder.h)
     "techModule",   // (a rolled tech upgrade: fitted at an upgrade bench, sim/tool_bench.h)
     "packTech",     // (pack tech: fitted in the pack's sockets in the tablet's Tech tab, sim/jetpack.h)
+    "coilBooster",  // (a jump coil booster: fitted by hand on the jump coil panel or the drive core, sim/ship.cpp)
     "garment"};   // (clothes are worn in the clothing slots: sim/clothing.h)   // (the ship's parts are fitted to its burnt-out panels, a suit is worn: sim/ship.cpp, sim/suit.h)
   // what the ship's repairs ask for (data/space/repairs.json "needs": sim/ship.cpp fits them)
   if (auto rj = readJson(dataDir() / "space" / "repairs.json"))
