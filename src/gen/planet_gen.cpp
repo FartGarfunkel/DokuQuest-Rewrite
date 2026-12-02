@@ -34,6 +34,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <mutex>
 
 namespace dq {
 
@@ -54,7 +55,7 @@ BodyCard cardFromJson(const std::string& k, const json& b) {
   c.places = b.value("places", json::array());
   c.orbitGlobe = b.value("orbitGlobe", -1); c.system = b.value("system", std::string());
   if (b.contains("orbit") && b["orbit"].is_object()) { const json& o = b["orbit"]; c.orbitA = o.value("a", 0.0); c.orbitPhase = o.value("phase", 0.0); c.orbitIncl = o.value("incl", 0.0); }
-  c.radius = b.value("radius", 0.0); c.archetype = b.value("archetype", std::string());
+  c.radius = b.value("radius", 0.0); c.archetype = b.value("archetype", std::string()); c.parent = b.value("parent", std::string());
   return c;
 }
 
@@ -285,8 +286,10 @@ public:
     }
     veins(c, H, into);
     plants(c, H, into);
-    places(c);
-    landOf(c, HF);   // (the smooth land fill: the ground near its height from its fraction; arches, blobs and hollows from their blocks)
+    double HFa[16][16]; std::memcpy(HFa, HF, sizeof HFa);   // (an arena's floor flattens the land's own top under it)
+    places(c, HFa);
+    lair(c);
+    landOf(c, HFa);   // (the smooth land fill: the ground near its height from its fraction; arches, blobs and hollows from their blocks)
   }
 
   void generate(Chunk& c) override {
@@ -325,7 +328,7 @@ public:
     }
     veins(c, H, into);
     plants(c, H, into);
-    places(c);
+    places(c, HF);
     landOf(c, HF);
   }
   // A Smooth world's land (gen/land_density.h): the chunk's blocks handed to the land fill with this world's own shape near
@@ -402,6 +405,7 @@ public:
         for (int m = 0; m < f.cluster; m++) {
           const int lx = m == 0 ? cx : std::clamp(cx + (int)(rnd() * 5) - 2, 0, 15), lz = m == 0 ? cz : std::clamp(cz + (int)(rnd() * 5) - 2, 0, 15);
           if (f.patchScale > 0 && n1.noise2((c.cx * 16 + lx) / f.patchScale + 13.1, (c.cz * 16 + lz) / f.patchScale - 7.7) < f.patchMin) continue;   // (in its patches only)
+          if (f.on != 2 && padNear(c.cx * 16 + lx, c.cz * 16 + lz)) continue;   // (the landing ground kept clear)
           if (f.on == 0 || f.on == 1 || f.on == 3) {   // the top of the land: on it, or set into it
             if (f.on == 3 && into[lz][lx] < 0.4) continue;
             if (f.noCrater && into[lz][lx] >= 0) continue;
@@ -434,12 +438,13 @@ public:
     int n = 0; for (auto& [k, c] : L) if (reg().item(k) && n < 27) items[n++] = ItemStack(k, c).toJson();
     return json{{"type", "chest"}, {"items", items}};
   }
-  void places(Chunk& c) const {
+  void places(Chunk& c, double (*top)[16] = nullptr) const {
     if (!C.places.is_array() || C.places.empty()) return;
     const int bx = c.cx * 16, bz = c.cz * 16;
     Put P{c, bx, bz};
     for (const json& pl : C.places) {
       const std::string kind = pl.value("kind", std::string());
+      if (kind == "arena") { arena(P, pl, top); continue; }
       if (pl.contains("x")) { const int x = pl.value("x", 0), z = pl.value("z", 0); if (std::abs(x - bx - 8) < 40 && std::abs(z - bz - 8) < 40) build(P, kind, x, z); continue; }
       const int cell = std::max(64, pl.value("cell", 448));
       const double chance = pl.value("chance", 0.5);
@@ -449,6 +454,51 @@ public:
         if ((h & 1023) / 1023.0 >= chance) continue;
         const int x = cx * cell + 24 + (int)((h >> 10) % (u32)(cell - 48)), z = cz * cell + 24 + (int)((h >> 20) % (u32)(cell - 48));
         if (std::abs(x - bx - 8) < 24 && std::abs(z - bz - 8) < 24) build(P, kind, x, z);
+      }
+    }
+  }
+  // a fragment guardian's arena (gen/trail.h; sim/trail.cpp wakes it): a round floor of the world's own ground set level
+  // into the land (out of any sea), the land eased down or up to it all round, ten rift-stone pillars standing round its rim
+  // and rift crystal formations clustered within (low-poly decor, render/mesh_decor.cpp); its middle clear for the guardian.
+  // top: the land's own top here, flattened to match
+  void arena(Put& P, const json& pl, double (*top)[16]) const {
+    const int x0 = pl.value("x", 0), z0 = pl.value("z", 0), r = std::clamp(pl.value("r", 22), 8, 30), k = pl.value("step", 1), skirt = 7;
+    if (std::abs(x0 - P.bx - 8) > r + skirt + 8 || std::abs(z0 - P.bz - 8) > r + skirt + 8) return;
+    const Registry& R = reg();
+    auto B = [&](const char* key) { const BlockId b = R.blockId(key); return b ? b : R.blockId("stone"); };
+    int F = (int)std::floor(height(x0, z0));
+    if (fluid) F = std::max(F, fluidLevel + 1);
+    F = std::clamp(F, 12, 226);
+    const BlockId body = rock.empty() ? B("stone") : rock[0].id;
+    for (int dz = -r - skirt; dz <= r + skirt; dz++) for (int dx = -r - skirt; dx <= r + skirt; dx++) {
+      const int x = x0 + dx, z = z0 + dz;
+      if (!P.in(x, z)) continue;
+      const float d = std::hypot((float)dx, (float)dz);
+      if (d > r + skirt + 0.5f) continue;
+      const int hc = (int)std::floor(height(x, z));
+      int fy = F;   // this column's top
+      if (d > r + 0.5f) {   // the skirt: the land eased to the floor
+        const float t = std::clamp((d - r) / (float)skirt, 0.f, 1.f), e = t * t * (3 - 2 * t);
+        fy = (int)std::lround(F + (std::max(hc, fluid ? fluidLevel : 0) - F) * e);
+      }
+      // the world's own ground on top (its ground's layers here), its rock under
+      const std::vector<Layer>& gl = grid ? groundAt(x, z, fy) : surface;
+      int depth = 0;
+      for (int y = fy; y >= std::min(hc, fy) - 3; y--, depth++) {
+        BlockId b = body; int dd = depth;
+        for (const Layer& l : gl) { if (dd < l.depth) { b = l.id; break; } dd -= l.depth; }
+        P.set(x, y, z, b);
+      }
+      for (int y = fy + 1; y <= std::max(hc, fy) + 3 && y <= fy + 24; y++) P.set(x, y, z, fluid && y <= fluidLevel ? fluid : AIR);
+      if (top) { const int lx = x - P.bx, lz = z - P.bz; top[lz][lx] = fy + 0.5; }
+    }
+    for (int i = 0; i < 10; i++) {   // the pillars round its rim, crystal formations clustered at every other's foot and within
+      const float a = i * TAU / 10 + k * 0.37f;
+      const int px = x0 + (int)std::lround(std::cos(a) * (r - 0.5f)), pz = z0 + (int)std::lround(std::sin(a) * (r - 0.5f));
+      P.set(px, F + 1, pz, B("rift_pillar"));
+      if (i % 2) {
+        P.set(x0 + (int)std::lround(std::cos(a) * (r - 2.5f)), F + 1, z0 + (int)std::lround(std::sin(a) * (r - 2.5f)), B("rift_formation"));
+        P.set(x0 + (int)std::lround(std::cos(a + 0.18f) * r * 0.62f), F + 1, z0 + (int)std::lround(std::sin(a + 0.18f) * r * 0.62f), B("rift_formation"));
       }
     }
   }
@@ -537,6 +587,97 @@ public:
     }
   }
 
+  // ---- a far world's landing ground (gen/far_life.h): of 64 spots round the middle, the flattest and most open, out of the
+  // sea, off any arch, never down a crevasse: its slope over 3 blocks and the sky seen from it (the horizon's height all
+  // round, out to 14 blocks); the plants and decor keep off it ----
+  bool landingSpot(int& wx, int& wz) const override {
+    if (!newLand || skyWorld()) return false;
+    std::call_once(padOnce, [this] { findPad(); });
+    wx = padX; wz = padZ;
+    return true;
+  }
+  bool padNear(int x, int z) const {
+    if (!newLand || skyWorld()) return false;
+    std::call_once(padOnce, [this] { findPad(); });
+    return std::abs(x - padX) <= 3 && std::abs(z - padZ) <= 3;
+  }
+  // the ground's slope (degrees, over 3 blocks) and how much of the sky it sees (0..1) at a spot; false: in the sea, on a
+  // floating span
+  bool padLook(int x, int z, double& slope, double& sky) const {
+    ColumnSample s; sample(x, z, s);
+    if (s.floatBottom >= 0) return false;
+    if (fluid && s.height < fluidLevel + 1) return false;
+    const double h0 = s.height;
+    double dh = 0;
+    for (int k = 0; k < 8; k++) {
+      const double a = k * 0.785398;
+      ColumnSample q; sample(x + (int)std::lround(std::cos(a) * 3), z + (int)std::lround(std::sin(a) * 3), q);
+      dh = std::max(dh, std::fabs(q.height - h0));
+    }
+    slope = std::atan(dh / 3.0) * 57.29578;
+    double seen = 0;
+    for (int k = 0; k < 12; k++) {   // (the horizon's rise in each of 12 ways: what it hides of that slice of sky)
+      const double a = k * 0.5235988;
+      double el = 0;
+      for (int r : {2, 4, 7, 10, 14}) {
+        ColumnSample q; sample(x + (int)std::lround(std::cos(a) * r), z + (int)std::lround(std::sin(a) * r), q);
+        el = std::max(el, std::atan2((double)q.height - h0 - 1.6, (double)r));
+      }
+      seen += 1 - std::sin(std::max(0.0, el));
+    }
+    sky = seen / 12;
+    return true;
+  }
+  void findPad() const {
+    double best = 1e18; int bx = 0, bz = 0; bool good = false;
+    auto consider = [&](int x, int z) {
+      double slope, sky;
+      if (!padLook(x, z, slope, sky)) return;
+      const double r = std::sqrt((double)x * x + (double)z * z);
+      const double score = slope + 120 * std::max(0.0, 0.85 - sky) + (slope >= 19 ? 200 : 0) + (sky < 0.62 ? 400 : 0) + 0.04 * r;
+      if (score < best) { best = score; bx = x; bz = z; good = slope < 19 && sky >= 0.62; }
+    };
+    // a spiral out from the middle (the first spot the middle itself); on rough land, further out, then the best spots'
+    // own ground searched close round for the flat of it
+    for (int i = 0; i < 64; i++) { const double r = i == 0 ? 0 : 6 + 2.2 * i, a = i * 2.39996; consider((int)std::lround(std::cos(a) * r), (int)std::lround(std::sin(a) * r)); }
+    for (int i = 64; i < 192 && !good; i++) { const double r = 6 + 2.2 * i, a = i * 2.39996; consider((int)std::lround(std::cos(a) * r), (int)std::lround(std::sin(a) * r)); }
+    for (int pass = 0; pass < 3 && !good; pass++) {
+      const int cx = bx, cz = bz;
+      for (int dz = -6; dz <= 6; dz += 2) for (int dx = -6; dx <= 6; dx += 2) if (dx || dz) consider(cx + dx, cz + dz);
+    }
+    padX = bx; padZ = bz;
+  }
+  // ---- a boss's lair (gen/far_life.h): a ring of its world's spires and old bones round where it sleeps ----
+  void lair(Chunk& c) const {
+    const json& L = C.land;
+    if (!L.contains("lair") || !L["lair"].is_object()) return;
+    const json& K = L["lair"];
+    const int x0 = K.value("x", 0), z0 = K.value("z", 0), r = std::max(6, K.value("r", 14));
+    const int bx = c.cx * 16, bz = c.cz * 16;
+    if (x0 + r + 2 < bx || x0 - r - 2 > bx + 15 || z0 + r + 2 < bz || z0 - r - 2 > bz + 15) return;
+    const Registry& R = reg();
+    const BlockId spire = R.blockId(K.value("spire", std::string())), bone = R.blockId(K.value("bone", std::string())), ribs = R.blockId(K.value("ribs", std::string()));
+    auto topAt = [&](int lx, int lz) { for (int y = 250; y > 3; y--) { const BlockId b = c.get(lx, y, lz); if (b && R.tSolid[b] && !R.tOrganic[b] && !R.tLiquid[b]) return y; if (b && R.tLiquid[b]) return -1; } return -1; };
+    auto stack = [&](BlockId id, int x, int z, int h) {
+      const int lx = x - bx, lz = z - bz;
+      if (!id || lx < 0 || lx > 15 || lz < 0 || lz > 15) return;
+      const int y = topAt(lx, lz);
+      if (y < 0) return;
+      for (int k = 0; k < h; k++) { if (c.get(lx, y + 1 + k, lz) != AIR && !R.tOrganic[c.get(lx, y + 1 + k, lz)]) return; }
+      for (int k = 0; k < h; k++) c.set(lx, y + 1 + k, lz, id, h > 1 ? (u8)(((h - 1) << 4) | k) : (u8)0);
+    };
+    const int n = 9;
+    for (int i = 0; i < n; i++) {
+      const double a = 6.2831853 * i / n + hashFloat(seed, x0, z0, 0x1A1 + i) * 0.3;
+      const int x = x0 + (int)std::lround(std::cos(a) * r), z = z0 + (int)std::lround(std::sin(a) * r);
+      stack(spire, x, z, 3 + (int)(hashFloat(seed, x, z, 0x1A2) * 4));
+    }
+    for (int i = 0; i < 6; i++) {   // (what it has eaten)
+      const double a = hashFloat(seed, x0 + i, z0, 0x1A3) * 6.2831853, d = 2 + hashFloat(seed, x0, z0 + i, 0x1A4) * (r - 4);
+      stack(i % 2 ? bone : ribs, x0 + (int)std::lround(std::cos(a) * d), z0 + (int)std::lround(std::sin(a) * d), 1);
+    }
+  }
+
   void sample(int wx, int wz, ColumnSample& s) const override {
     s = ColumnSample();
     if (skyWorld()) {   // (an island floats: its mass from its bottom to its top; else the deck)
@@ -598,6 +739,7 @@ private:
   BlockId deck = 0; double deckLevel = 92, deckAmp = 5, deckScale = 80;
   bool islands = false; int iCell = 72; double iChance = 0.8, iRMin = 9, iRMax = 24, iYMin = 108, iYMax = 168, iDepth = 1;
   std::vector<Flora> flora, decor, basics;
+  mutable std::once_flag padOnce; mutable int padX = 0, padZ = 0;   // (the landing ground: found once, the first time asked)
   static Flora floraOf(BlockId id, const json& f) {
     const std::string on = f.value("on", std::string("surface"));
     Flora F{id, on == "ground" ? 1 : on == "cave" ? 2 : on == "crater" ? 3 : on == "under" ? 4 : 0, f.value("per", 1.0), f.value("below", 999), std::max(1, f.value("cluster", 1))};

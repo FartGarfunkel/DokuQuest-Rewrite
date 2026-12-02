@@ -8,6 +8,7 @@
 #include "sim/creature_entities.h"
 #include "sim/attack_moves.h"
 #include "core/registry.h"
+#include "gen/far_life.h"
 
 namespace dq {
 
@@ -27,6 +28,7 @@ static RigModel parseRig(const std::string& key, const json& d) {
   M.legH = num(d, "legH", 6); M.pitch0 = num(d, "pitch0", 0); M.seatY = num(d, "seatY", 0);
   M.packBase = d.value("packBase", std::string()); M.packTint = d.value("packTint", json());
   M.lowPolyAs = d.value("lowPolyAs", std::string());
+  M.farPalette = d.value("farPalette", json());
   if (d.contains("packTex") && d["packTex"].is_array()) for (auto& t : d["packTex"]) if (t.is_string()) M.packTex.push_back(t.get<std::string>());
   M.uvTex = d.value("uvTex", std::string()); M.uvTexW = (int)num(d, "uvTexW", 64);
   M.zyx = d.value("rotOrder", std::string()) == "zyx";
@@ -39,6 +41,7 @@ static RigModel parseRig(const std::string& key, const json& d) {
     p.side = (int)num(pj, "side", 0); p.idx = (int)num(pj, "idx", 0); p.front = flag(pj, "front");
     p.antler = flag(pj, "antler"); p.wool = flag(pj, "wool"); p.undercoat = flag(pj, "undercoat"); p.glow = flag(pj, "glow"); p.unlit = flag(pj, "unlit"); p.noCull = flag(pj, "noCull"); p.eyes = flag(pj, "eyes");
     p.alpha = num(pj, "alpha", 1);
+    p.pal = pj.is_object() && pj.contains("pal") && pj["pal"].is_string() ? pj["pal"].get<std::string>() : "";
     p.pivot = v3(pj["pivot"]); p.min = v3(pj["min"]); p.max = v3(pj["max"]); p.rest = v3(pj.value("rest", json()));
     p.hasHand = pj.contains("hand"); p.hand = v3(pj.value("hand", json()));
     p.tex = pj.value("tex", json());
@@ -57,10 +60,13 @@ static RigModel parseRig(const std::string& key, const json& d) {
 const RigModel* rigModel(const std::string& key) {
   auto& C = rigCache();
   auto it = C.find(key);
-  if (it != C.end()) return &it->second;
+  const bool far = isFarSpeciesKey(key);
+  static std::unordered_map<std::string, i32> madeFor;   // (a far species: the world seed it was made for; another world's: made again)
+  if (it != C.end() && !(far && (!reg().models.contains(key) || madeFor[key] != farLifeSeed()))) return &it->second;
   const json& all = reg().models;
-  if (!all.is_object() || !all.contains(key)) return nullptr;
-  return &(C[key] = parseRig(key, all[key]));
+  if ((!all.is_object() || !all.contains(key)) && !(far && ensureFarSpecies(key))) return nullptr;
+  if (far) madeFor[key] = farLifeSeed();
+  return &(C[key] = parseRig(key, reg().models[key]));
 }
 const RigModel* ownRigModel(const std::string& key) {
   static std::unordered_map<std::string, RigModel> C;

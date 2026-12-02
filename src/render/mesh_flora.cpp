@@ -29,7 +29,7 @@ namespace {
 
 struct Range { float lo, hi; float at(float t) const { return lo + (hi - lo) * t; } };
 struct PlantSpec {
-  std::string plan = "tuft", leaf = "blade", head = "none";
+  std::string plan = "tuft", leaf = "blade", head = "none", crown = "round";
   Range count{7, 11}, height{0.3f, 0.6f}, spread{0.3f, 0.8f}, curl{0, 0}, heads{0, 0}, scale{1, 1}, width{1, 1};
   bool sway = true;
 };
@@ -52,6 +52,7 @@ PlantSpec presetOf(const std::string& shape) {
   else if (shape == "tendril") { s.plan = "curls"; s.head = "glow"; s.count = {3, 5}; s.height = {1.0f, 1.6f}; s.curl = {2.4f, 3.4f}; s.width = {0.7f, 0.7f}; }
   else if (shape == "sponge") { s.plan = "mound"; s.sway = false; }
   else if (shape == "glowcurve") { s.plan = "curls"; s.head = "glow"; s.count = {3, 6}; s.height = {0.6f, 1.2f}; s.curl = {1.1f, 1.6f}; s.width = {1.2f, 1.2f}; }
+  else if (shape == "tree") { s.plan = "tree"; }
   else if (shape == "pod") { s.plan = "rosette"; s.leaf = "broad"; s.count = {4, 4}; s.height = {0.22f, 0.22f}; s.head = "pod"; s.heads = {1, 1}; }
   else s.plan.clear();
   return s;
@@ -71,7 +72,7 @@ const PlantSpec* specOf(const MeshCtx& c, const BlockDef& b, const std::string& 
     s->count = rangeOf(j.value("count", json()), s->count); s->height = rangeOf(j.value("height", json()), s->height);
     s->spread = rangeOf(j.value("spread", json()), s->spread); s->curl = rangeOf(j.value("curl", json()), s->curl);
     s->heads = rangeOf(j.value("heads", json()), s->heads); s->scale = rangeOf(j.value("scale", json()), s->scale);
-    s->width = rangeOf(j.value("width", json()), s->width); s->sway = j.value("sway", s->sway);
+    s->width = rangeOf(j.value("width", json()), s->width); s->sway = j.value("sway", s->sway); s->crown = j.value("crown", s->crown);
   }
   if (s->plan.empty()) s.reset();
   const PlantSpec* out = s.get();
@@ -103,6 +104,7 @@ PlantSpec specFromPick(const PartTree& T, u64 seed) {
   s.count = V("count", s.count); s.height = V("height", s.height); s.spread = V("spread", s.spread); s.curl = V("curl", s.curl);
   s.heads = V("heads", s.heads); s.scale = V("scale", s.scale); s.width = V("width", s.width);
   s.sway = T.extra.value("sway", true);
+  s.crown = T.extra.value("crown", s.crown);
   return s;
 }
 
@@ -178,10 +180,149 @@ void headPart(Plant& P, const Palette& pal, const std::string& kind, vec3 at, ve
   }
 }
 
+// ---- the far worlds' trees (tools/port/far_life.py): a trunk stacked a few blocks high, its bark the block's side picture
+// wrapped round it; at its top its branches, each ending in twigs that hold the leaves; the leaves are clumps of cards each
+// cut from the block's leaf picture (its top), never floating: every clump sits on a twig's end, every twig on a branch,
+// every branch on the trunk. A clump is shaded as one rounded mass (lighter up and out, darker in and under). Crowns:
+// round (a broadleaf), tiers (a conifer's whorls, drooping), umbrella (long branches out to a flat top) ----
+struct TexPainter {
+  MeshCtx& c; std::vector<ChunkVertex>& d; int tile; Lit L; float y0, swayH; u8 mat;
+  void quad(const vec3 p[4], const vec2 uv[4], const float sh[4], bool sway, bool both) {
+    MV v[4];
+    for (int k = 0; k < 4; k++) {
+      const float up = std::clamp((p[k].y - y0) / swayH, 0.f, 1.f);
+      v[3 - k] = {p[k], uv[k], L.sk, L.bl, sh[k], sway && up > 0.05f ? (u8)(16 + std::lround(15 * up)) : (u8)0};
+    }
+    if (both) c.quad2(d, v, tile, NORMAL_NONE, mat); else c.quad(d, v, tile, NORMAL_NONE, mat);
+  }
+};
+// bark round a tapering limb from a to b (radius ra to rb), the picture wrapped once round it, along its length
+void barkLimb(TexPainter& T, vec3 a, vec3 b, float ra, float rb, int sides, float v0, float v1, bool sway) {
+  const vec3 A = glm::normalize(b - a + vec3(1e-6f));
+  vec3 U, W; frame(A, U, W);
+  for (int i = 0; i < sides; i++) {
+    const float a0 = TAU_F * i / sides, a1 = TAU_F * (i + 1) / sides;
+    const vec3 d0 = U * std::cos(a0) + W * std::sin(a0), d1 = U * std::cos(a1) + W * std::sin(a1);
+    const vec3 q[4] = {a + d0 * ra, a + d1 * ra, b + d1 * rb, b + d0 * rb};
+    const float u0 = (float)i / sides, u1 = (float)(i + 1) / sides;
+    const vec2 uv[4] = {{u0, v1}, {u1, v1}, {u1, v0}, {u0, v0}};
+    const vec3 n0 = glm::normalize(d0 + d1);
+    const float sh = shadeOf(n0);
+    const float S[4] = {sh, sh, sh, sh};
+    T.quad(q, uv, S, sway, false);
+  }
+}
+// a clump of leaf cards round `at` (radius r; squash: its height against its width; droop: hanging down), each card a
+// window of the leaf picture
+void leafClump(TexPainter& T, vec3 at, float r, float squash, float droop, PlaceRand R, int salt, int cards) {
+  for (int k = 0; k < cards; k++) {
+    const float az = R(salt + k * 5) * TAU_F, el = (R(salt + k * 5 + 1) * 1.6f - 0.5f) * (1 - droop);
+    vec3 n(std::cos(az) * std::cos(el), std::sin(el) - droop * 0.6f, std::sin(az) * std::cos(el));
+    n = glm::normalize(n + vec3(0, 0.15f, 0));
+    const vec3 ctr = at + vec3(n.x * r * 0.45f, n.y * r * 0.45f * squash, n.z * r * 0.45f);
+    vec3 U = glm::normalize(glm::cross(n, vec3(0, 1, 0)) + vec3(1e-4f)), V = glm::normalize(glm::cross(U, n));
+    const float tw = (R(salt + k * 5 + 2) - 0.5f) * 1.2f;
+    const vec3 U2 = U * std::cos(tw) + V * std::sin(tw), V2 = V * std::cos(tw) - U * std::sin(tw);
+    const float half = r * (0.55f + 0.25f * R(salt + k * 5 + 3));
+    const vec3 q[4] = {ctr - U2 * half - V2 * half * squash, ctr + U2 * half - V2 * half * squash, ctr + U2 * half + V2 * half * squash, ctr - U2 * half + V2 * half * squash};
+    // (a window of the picture: half of it, somewhere in it)
+    const float wu = 0.5f + 0.5f * R(salt + k * 5 + 4), ou = R(salt + k * 7 + 9) * (1 - wu), ov = R(salt + k * 7 + 10) * (1 - wu);
+    const vec2 uv[4] = {{ou, ov + wu}, {ou + wu, ov + wu}, {ou + wu, ov}, {ou, ov}};
+    float S[4];
+    for (int j = 0; j < 4; j++) {   // (the clump one rounded mass: lighter up and out, darker in and under)
+      const vec3 rel = glm::normalize(q[j] - at + vec3(0, 1e-4f, 0));
+      S[j] = std::clamp(0.62f + 0.3f * rel.y + 0.12f * glm::length(vec2(rel.x, rel.z)), 0.4f, 1.f);
+    }
+    T.quad(q, uv, S, true, true);
+  }
+}
+bool emitTree(MeshCtx& c, std::vector<ChunkVertex>& d, const BlockDef& b, const PlantSpec& S, int x, int y, int z) {
+  int below = 0, total = 1;
+  stackPlace(c, c.R.blockId(b.key), x, y, z, below, total);
+  const int wx = c.wx0 + x, wy = c.wy0 + y, wz = c.wz0 + z;
+  const PlaceRand Q{hash32(wx, wy - below, wz, 0x7EE5)};
+  const vec3 o(x + 0.5f, (float)y, z + 0.5f);
+  const int bark = b.faces[0], leaves = b.faces[2] >= 0 ? b.faces[2] : b.faces[0];
+  const Lit L{(float)c.skyAt(x, y, z), (float)c.blAt(x, y, z)};
+  const float H = (float)total;
+  TexPainter T{c, d, bark, L, (float)(y - below), std::max(2.f, H + 2.f), Mat::NoRelief};
+  TexPainter F{c, c.out.cutout, leaves, Lit{std::max(L.sk, (float)c.skyAt(x, y + 1, z)), L.bl}, (float)(y - below), std::max(2.f, H + 2.f), (u8)(Mat::NoRelief | Mat::Cutout)};
+  // the trunk: leaning a little, tapering, flared at its foot
+  const float la = Q(1) * TAU_F, lean = 0.06f + 0.05f * Q(2);
+  auto axis = [&](float h) { const float k = h / H; return vec3(std::cos(la) * lean * h * k, h - below, std::sin(la) * lean * h * k); };   // (in this piece's space: y from its foot)
+  const float r0 = 0.24f + 0.05f * Q(3) + 0.02f * H, rTop = 0.11f + 0.02f * H;
+  auto rad = [&](float h) { return r0 + (rTop - r0) * (h / H); };
+  const float h0 = (float)below, h1 = (float)below + 1;
+  barkLimb(T, o + axis(h0) - vec3(0, below == 0 ? 0.08f : 0.f, 0), o + axis(h1), rad(h0), rad(h1), 7, 1 - h0 / H, 1 - h1 / H, false);
+  if (below == 0) for (int k = 0; k < 4; k++) {   // (roots spreading into the ground)
+    const float a = la + TAU_F * k / 4 + Q(10 + k) * 0.6f;
+    const vec3 f = o + vec3(std::cos(a), 0, std::sin(a)) * (r0 * 0.7f) + vec3(0, 0.22f, 0);
+    barkLimb(T, f, f + vec3(std::cos(a) * 0.38f, -0.3f, std::sin(a) * 0.38f), r0 * 0.38f, 0.03f, 5, 0.75f, 1.f, false);
+  }
+  if (below != total - 1) return true;
+  // ---- the crown, from the top piece ----
+  const vec3 top = o + axis(H);
+  const int nb = S.crown == "tiers" ? 0 : 4 + (int)(Q(20) * 3);
+  const float sc = S.scale.at(Q(21)) * (0.8f + 0.12f * H);
+  auto twigsAndClump = [&](vec3 tip, vec3 dir, float r, float squash, float droop, int salt) {
+    // (two or three twigs off the branch's end, a clump on each, and one on the end itself)
+    const int nt = 2 + (int)(Q(salt) * 2);
+    for (int t = 0; t < nt; t++) {
+      const float ta = Q(salt + 1 + t) * TAU_F;
+      vec3 td = glm::normalize(dir * 0.6f + vec3(std::cos(ta), 0.5f - droop, std::sin(ta)) * 0.7f);
+      const float tl = r * (0.55f + 0.3f * Q(salt + 4 + t));
+      const vec3 te = tip + td * tl;
+      barkLimb(T, tip, te, 0.035f * sc, 0.018f * sc, 4, 0.3f, 0.6f, true);
+      leafClump(F, te, r * (0.75f + 0.2f * Q(salt + 8 + t)), squash, droop, Q, salt * 13 + t * 31, 7);
+    }
+    leafClump(F, tip + dir * (r * 0.25f), r, squash, droop, Q, salt * 17 + 3, 8);
+  };
+  if (S.crown == "tiers") {   // whorls of drooping branches, shorter toward the top, a spike above
+    const int tiers = 3 + (int)(Q(30) * 2);
+    for (int t = 0; t < tiers; t++) {
+      const float k = (t + 0.5f) / tiers, hy = -0.9f * (1 - k) * std::min(H, 3.f) + 0.25f;
+      const vec3 base = top + vec3(0, hy, 0);
+      const float len = (1.6f - 1.1f * k) * sc;
+      const int arms = 4 + (t & 1);
+      for (int a = 0; a < arms; a++) {
+        const float ang = la + TAU_F * a / arms + t * 0.7f + Q(40 + t * 7 + a) * 0.4f;
+        const vec3 dir = glm::normalize(vec3(std::cos(ang), -0.18f, std::sin(ang)));
+        const vec3 tip = base + dir * len;
+        barkLimb(T, base, tip, 0.06f * sc * (1.2f - k), 0.025f * sc, 5, 0.2f, 0.5f, true);
+        leafClump(F, base + dir * (len * 0.55f), (0.42f + 0.25f * (1 - k)) * sc, 0.6f, 0.5f, Q, 300 + t * 31 + a * 7, 6);
+        leafClump(F, tip, (0.36f + 0.2f * (1 - k)) * sc, 0.6f, 0.6f, Q, 500 + t * 31 + a * 7, 6);
+      }
+    }
+    barkLimb(T, top, top + vec3(0, 0.8f * sc, 0), rTop, 0.02f, 5, 0.0f, 0.3f, true);
+    leafClump(F, top + vec3(0, 0.55f * sc, 0), 0.32f * sc, 1.2f, 0.2f, Q, 911, 6);
+    return true;
+  }
+  const bool umb = S.crown == "umbrella";
+  for (int k = 0; k < nb; k++) {
+    const float ang = la + TAU_F * k / nb + Q(50 + k) * 0.7f;
+    const float out = umb ? 0.95f : 0.55f + 0.25f * Q(60 + k), upk = umb ? 0.55f : 0.75f + 0.35f * Q(70 + k);
+    const vec3 dir = glm::normalize(vec3(std::cos(ang) * out, upk, std::sin(ang) * out));
+    const float len = (umb ? 1.7f + 0.5f * Q(80 + k) : 1.05f + 0.45f * Q(80 + k)) * sc;
+    const vec3 from = top - vec3(0, umb ? 0.1f : 0.35f + 0.3f * Q(90 + k), 0);
+    // (a branch bending as it goes: two limbs, the second turned toward the open)
+    const vec3 mid = from + dir * (len * 0.55f);
+    const vec3 dir2 = glm::normalize(dir + vec3(std::cos(ang) * 0.4f, umb ? -0.25f : 0.05f, std::sin(ang) * 0.4f));
+    const vec3 tip = mid + dir2 * (len * 0.45f);
+    barkLimb(T, from, mid, rTop * 0.75f, rTop * 0.5f, 5, 0.1f, 0.4f, true);
+    barkLimb(T, mid, tip, rTop * 0.5f, rTop * 0.3f, 5, 0.4f, 0.7f, true);
+    twigsAndClump(tip, dir2, (umb ? 0.62f : 0.72f) * sc, umb ? 0.5f : 0.95f, 0.f, 100 + k * 23);
+  }
+  // (the top itself: a leader with its own clumps)
+  const vec3 lead = top + vec3(std::cos(la) * 0.1f, (umb ? 0.35f : 0.75f) * sc, std::sin(la) * 0.1f);
+  barkLimb(T, top - vec3(0, 0.1f, 0), lead, rTop * 0.7f, rTop * 0.35f, 5, 0.1f, 0.4f, true);
+  twigsAndClump(lead, vec3(0, 1, 0), (umb ? 0.7f : 0.8f) * sc, umb ? 0.5f : 1.f, 0.f, 700);
+  return true;
+}
+
 } // namespace
 
 bool floraShapeKnown(const std::string& s) {
-  static const char* K[] = {"grass", "scrub", "spines", "frond", "flower", "fungus", "tendril", "sponge", "glowcurve", "pod", "kit"};
+  static const char* K[] = {"grass", "scrub", "spines", "frond", "flower", "fungus", "tendril", "sponge", "glowcurve", "pod", "kit", "tree"};
   for (const char* k : K) if (s == k) return true;
   return false;
 }
@@ -194,6 +335,7 @@ bool emitFloraShape(MeshCtx& c, std::vector<ChunkVertex>& d, const BlockDef& b, 
   if (const PartTree* T = treeOf(c, b)) { picked = specFromPick(*T, seeds::at(0, wx, wy, wz, (u32)Purpose::Flora)); sp = &picked; }
   if (!sp) return false;
   const PlantSpec& S = *sp;
+  if (S.plan == "tree") return emitTree(c, d, b, S, x, y, z);
   const int tile = b.faces[0];
   const Palette& pal = cachedPalette(c, tile);
   Plant P{c, d, tile, Lit{(float)c.skyAt(x, y, z), (float)c.blAt(x, y, z)}, (float)y};

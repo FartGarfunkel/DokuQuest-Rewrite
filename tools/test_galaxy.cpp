@@ -7,6 +7,7 @@
 #include "gen/space_bodies.h"
 #include "gen/planet_record.h"
 #include "gen/galaxy.h"
+#include "gen/trail.h"
 #include "sim/ship.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -19,6 +20,7 @@
 #include <algorithm>
 #include <chrono>
 #include "core/init.h"
+#include "gen/far_life.h"
 #include "core/registry.h"
 #include "common/fs.h"
 #include "common/noise.h"
@@ -62,6 +64,7 @@ int main(int argc, char** argv) {
   const i32 SEEDS[] = {424242, seedFromString("hello"), 7};
 
   if (golden) {
+    setFarLifeEnabled(false);
     for (i32 seed : SEEDS) {
       setGalaxySeed(seed); setFarLandVersions(json::object());
       for (const StarSystem& S : starSystems()) printf("  {%d, \"%s\", 0x%016llxull},\n", seed, S.key.c_str(), (unsigned long long)fnv(starSig(S)));
@@ -73,6 +76,9 @@ int main(int argc, char** argv) {
   }
 
   printf("[the six near stars every save has: exactly as they were]\n");
+  // (as the generation core rolls them: their far life, gen/far_life.h, is the far worlds' own grounds, plants and
+  // creatures on that land, checked in tools/test_far_life.cpp; their stars, worlds, orbits and lands are these)
+  setFarLifeEnabled(false);
   {
     int same = 0, total = 0; std::string bad;
     for (i32 seed : SEEDS) {
@@ -86,6 +92,7 @@ int main(int argc, char** argv) {
     }
     check(total == 3 * 8 && same == total, "every near star, its worlds' cards and the old archetype lands as before (" + std::to_string(same) + "/" + std::to_string(total) + ")" + bad);
   }
+  setFarLifeEnabled(true);
 
   const i32 seed = 424242;
   setGalaxySeed(seed); setFarLandVersions(json::object()); setGalaxyRealms(json::object());
@@ -294,10 +301,10 @@ int main(int argc, char** argv) {
     {
       const auto J = jumps();
       std::set<std::string> listed; bool inRange = true, open_ = true, sorted = true; double last = 0;
-      for (const NavDest& d : J) { listed.insert(d.starKey); inRange &= d.ly <= range + 1e-9; open_ &= d.can || d.cost > 40; sorted &= d.ly >= last; last = d.ly; }
+      for (const NavDest& d : J) { listed.insert(d.starKey); inRange &= d.ly <= range + 1e-9; open_ &= d.can || d.cost > 40 || (!trailDriveOf(d.cls).empty() && d.why.find(" Drive ") != std::string::npos); sorted &= d.ly >= last; last = d.ly; }   // (shut: a colour the drives don't open yet, gen/trail.h)
       std::set<std::string> want; for (const GalaxyStar& g : galaxyStarsNear(ls, galaxyHomePos(), range)) if (!g.home) want.insert(g.key);
       check(listed == want && inRange, "every star within reach, and only those (" + std::to_string(listed.size()) + ")");
-      check(open_ && sorted, "each one open with fuel enough, nearest first");
+      check(open_ && sorted, "each one open with fuel enough (or shut by its colour till its drive), nearest first");
       bool near6 = true; for (int i = 0; i < FAR_SYSTEMS; i++) near6 &= listed.count("s" + std::to_string(i)) > 0;
       check(near6, "the six near stars among them, as ever");
     }

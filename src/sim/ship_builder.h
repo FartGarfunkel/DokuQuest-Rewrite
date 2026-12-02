@@ -35,8 +35,12 @@ std::vector<ShipSnap> shipSnaps(const ShipAssembly& a, const std::string& module
 // rules and the limits; false and why
 bool shipFitted(const ShipAssembly& a, const ShipSnap& s, const std::string& cut, ShipAssembly& out, std::string* why = nullptr);
 bool shipRemoved(const ShipAssembly& a, bool spine, int index, ShipAssembly& out, std::string* why = nullptr);
-// the reference builder's limits: parts in all (its complexity warning), the ship's length and half width (the pad)
-struct ShipLimits { int parts = 100, length = 44, halfWidth = 16; };   // (the reference: 100 parts before its complexity warning, a 40 m build radius; the hangar beyond the pad)
+// the reference builder's limits: parts in all (its complexity warning), the ship's length and half width (the pad), and by
+// kind: landing gear, turrets, ways in, wing pairs, engines
+struct ShipLimits {   // (the reference: 100 parts before its complexity warning, a 40 m build radius; the hangar beyond the pad)
+  int parts = 100, length = 44, halfWidth = 16;
+  int gear = 4, guns = 10, access = 4, wingPairs = 4, engines = 10;   // (its limits by kind)
+};
 std::string shipLimitsProblem(const ShipAssembly& a, const ShipLimits& L = {});
 
 // ship parts as items

@@ -1,5 +1,6 @@
 // sim/fabricator.cpp — see fabricator.h
 #include "sim/fabricator.h"
+#include "sim/trail.h"
 #include "sim/crafting.h"
 #include "sim/content.h"
 #include "sim/level.h"
@@ -23,6 +24,7 @@ bool fabPowered(Level& lv, const Player& p) { return p.realm != REALM_SHIP || (s
 std::vector<int> fabRecipes(Level& lv) {
   const RecipeGate keep = recipeGate();
   recipeGate().fabricator = true; recipeGate().shipLevel = shipRepairsDone(lv);
+  recipeGate().trailPlans = 0; for (const std::string& d : trailPlansKnown(lv)) recipeGate().trailPlans |= trailPlanBit(d);   // (sim/trail.h)
   std::vector<int> out;
   const auto& R = reg().recipes;
   for (size_t i = 0; i < R.size(); i++) if (R[i].props.is_object() && R[i].props.value("fabricator", false) && recipeOpen(R[i]) && reg().item(R[i].out)) out.push_back((int)i);

@@ -25,6 +25,7 @@ void registerPartFamilies() {
     registerWingParts();
     registerLegParts();
     registerLiftParts();
+    registerMeasuredMounts();
   });
 }
 

@@ -18,6 +18,8 @@
 //            container:[x,y,z],slot,item,n | blockEntity:[x,y,z],has:text | bedEye:[lo,hi] (lying in bed, your eyes' height; rel: over the anchor) | typing (the text box being edited holds it; null: none) | tooltipNear (true: a tooltip beside the pad's highlight; false: none) | nav (the highlight is on an item with this text in its label)} navlog{tag} setting{key,value} lookAt{entity,job?,dist?: aim at (and stand dist south of) the nearest creature of a type} report{near?,ents?: a type, to list where each stands} shot{path} save leave open{world} quit
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
+#include "sim/trail.h"
+#include "sim/endstory.h"
 #include "gen/galaxy.h"
 #include "ui/book_ui.h"
 #include "gen/space_bodies.h"
@@ -810,6 +812,13 @@ void runStep(App& a, const json& st1) {
       const double ly = ok ? glm::distance(g.pos, galaxyHomePos()) : -1;
       result(ok && ly >= st.value("starFromHomeAtLeast", 0.0), "the ship's star " + shipStarKey(*s->level) + " is " + std::to_string((int)std::lround(ly)) + " light-years from home");
     }
+    // the fragment trail (sim/trail.h): the fragments the rift has, the next guardian's step, the ship at a step's star
+    if (st.contains("riftFrags") && s) { const int f = riftRec(*s->level).value("frags", 0); result(f == st.value("riftFrags", 0), "the rift has drunk " + std::to_string(st.value("riftFrags", 0)) + " fragments (" + std::to_string(f) + ")"); }
+    if (st.contains("trailNext") && s) result(trailNext(*s->level) == st.value("trailNext", 0), "the trail's next step " + std::to_string(st.value("trailNext", 0)) + " (" + std::to_string(trailNext(*s->level)) + ")");
+    if (st.contains("atFragmentStar") && s) { const TrailPlan& TP = trailPlanOf(*s->level); const int k = st.value("atFragmentStar", 0); const bool ok = TP.ok() && TP.step(k) && shipStarKey(*s->level) == TP.step(k)->star;
+      result(ok, "the ship at " + trailStepName(k) + "'s star (at " + shipStarKey(*s->level) + ")"); }
+    if (st.contains("driveFitted") && s) result(shipDriveFitted(*s->level, st.value("driveFitted", std::string())), "the drive core carries the " + st.value("driveFitted", std::string()) + " drive");
+    if (st.contains("riftStageAtLeast") && s) { const int g = riftRec(*s->level).value("stage", 0); result(g >= st.value("riftStageAtLeast", 0), "the rift at stage " + std::to_string(g)); }
     if (st.contains("jumpRangeAtLeast") && s) result(shipJumpRange(*s->level) >= st.value("jumpRangeAtLeast", 0.0), "the jump range is " + std::to_string((int)std::lround(shipJumpRange(*s->level))) + " light-years");
     if (st.contains("orbit") && s) result(shipOrbitKey(*s->level) == st.value("orbit", std::string()), "the ship over " + st.value("orbit", std::string()) + " (over " + shipOrbitKey(*s->level) + ")");
     if (st.contains("fuel") && s) result(shipFuel(*s->level) == st.value("fuel", 0), "the ship's fuel " + std::to_string(st.value("fuel", 0)) + " (has " + std::to_string(shipFuel(*s->level)) + ")");
@@ -990,6 +999,12 @@ void runStep(App& a, const json& st1) {
     DQ_LOG("test perf arena: %.0f MB in pages, %.0f MB in use, %zu free blocks", s->worldRenderer.arenaBytes / 1048576.0, s->worldRenderer.usedBytes / 1048576.0, s->worldRenderer.freeBlocks());
     if (st.value("items", false)) { std::map<std::string, int> n; for (auto& e : s->level->entities()) if (e && !e->removed && e->type == "item") n[(e->data.is_object() && e->data.contains("stack") ? e->data["stack"].value("id", std::string("?")) : std::string("?")) + strFormat(" y%d", displayY(ifloor(e->pos.y)) / 50 * 50)]++;
       for (auto& [k, c] : n) DQ_LOG("test perf item: %d %s", c, k.c_str()); }
+  } else if (op == "tripShot") {   // tripShot{left, path}: held (polled each frame) until the trip has `left` seconds to go (-1: till
+    // it is over), then a shot (none without a path)
+    if (s && shipInTransit(*s->level) && shipTransitLeft(*s->level) > st.value("left", 0.f)) { R.next--; return; }
+    if (!st.contains("path")) return;
+    if (p) DQ_LOG("test: trip shot with %.2f s to go", s ? shipTransitLeft(*s->level) : 0.f);
+    a.takeScreenshot(st.value("path", "/tmp/dq_test.png"));
   } else if (op == "shot") {
     if (p) DQ_LOG("test: shot pos %.2f %.2f %.2f yaw %.1f pitch %.1f", p->pos.x, p->pos.y, p->pos.z, p->yaw * 180.f / (float)PI, p->pitch * 180.f / (float)PI);
     a.takeScreenshot(st.value("path", "/tmp/dq_test.png"));

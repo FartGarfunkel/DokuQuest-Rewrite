@@ -3,6 +3,7 @@
 #include "sim/ship_modules.h"
 #include "gen/ship_realm.h"
 #include "gen/space_bodies.h"
+#include "gen/far_life.h"
 #include "gen/galaxy.h"
 #include "sim/celestial.h"
 #include "sim/moving.h"
@@ -68,6 +69,7 @@ Level::Level(LevelInfo i, const fs::path& folder, ThreadPool* pool, EventBus* ev
   if (!info.layout) info.layout = 1;
   setWorldLayout(info.layout, info.underDepth);   // (before anything asks where a dimension is)
   setGalaxySeed(info.seed);                        // (the stars past the home system follow from it: gen/space_systems.cpp)
+  setFarLifeSeed(info.seed);                       // (and the far worlds' creatures: gen/far_life.h)
   info.data["farLand"] = farLandFor(info, folder);  // (far worlds set foot on before the planet records keep their land)
   setFarLandVersions(info.data["farLand"]);
   {   // the open galaxy's realms handed out so far (gen/galaxy.h); an older save's stars been to: the near worlds set foot
@@ -220,7 +222,11 @@ void Level::tick(double dt) {
     for (auto& [r, w] : realms) w->shipLevel = sl;
     const int hs = info.rules.is_object() && info.rules.value("shipStart", false) ? shipHoldSlots(*this) : 0;   // (sim/ship_hold.h)
     for (auto& [r, w] : realms) w->holdSlots = hs;
-    recipeGate().shipLevel = sl; recipeGate().fabricator = false; }   // (the gate: sim/crafting.h, for every recipe and smelt this tick)
+    recipeGate().shipLevel = sl; recipeGate().fabricator = false;
+    u32 tp = 0;   // (the drive patterns the trail's guardians have taught: sim/trail.h)
+    if (info.data.is_object() && info.data.contains("trail") && info.data["trail"].is_object() && info.data["trail"].contains("plans") && info.data["trail"]["plans"].is_array())
+      for (const json& p : info.data["trail"]["plans"]) if (p.is_string()) tp |= trailPlanBit(p.get<std::string>());
+    recipeGate().trailPlans = tp; }   // (the gate: sim/crafting.h, for every recipe and smelt this tick)
   if (prof) {
     for (auto& [r, w] : realms) for (auto& s : w->systems) { FxRealmScope in(*this, r); double t = nowSeconds(); s->tick(*w, dt); t = nowSeconds() - t; pms[std::string("world.") + s->name()] += t; hitch(std::string("world.") + s->name(), t); }
     for (auto& s : systems) { double t = nowSeconds(); s->tick(*this, dt); t = nowSeconds() - t; pms[s->name()] += t; hitch(s->name(), t); }

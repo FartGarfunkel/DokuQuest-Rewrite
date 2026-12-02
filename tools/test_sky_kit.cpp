@@ -7,6 +7,8 @@
 #include "sim/level.h"
 #include "gen/space_bodies.h"
 #include "core/init.h"
+#include "sim/trip_phase.h"
+#include "gen/galaxy.h"
 #include <cstdio>
 #include <cmath>
 #include <optional>
@@ -176,6 +178,92 @@ int main(int argc, char** argv) {
     check(!SS.empty() && SS[0].worlds.size() >= 2 && placeDistance(SS[0].worlds[0], SS[0].worlds[1], i) > 0.1 && placeDistance("home", SS[0].worlds[0], i) < 0,
           "far worlds are apart in their own system; no distance across stars");
   }
+  printf("[space is coloured: brighter bands, nebulae rolled by region]\n");
+  {
+    // every palette's top and bottom bands bright and coloured enough to read as colour (the darkest band along the plane)
+    auto hsv = [](vec3 c, float& sOut, float& vOut) { const float mx = std::max({c.x, c.y, c.z}), mn = std::min({c.x, c.y, c.z}); vOut = mx; sOut = mx > 0 ? (mx - mn) / mx : 0; };
+    std::set<std::string> keys = {"amber"};
+    for (const StarSystem& st : starSystems()) if (const SystemModel* S = systemByKey(st.key)) keys.insert(S->palette);
+    float meanS = 0; int n = 0; bool bright = true; std::string dull;
+    for (const std::string& k : keys) {
+      const SkyPalette& P = skyPalette(k);
+      for (vec3 c : {P.top, P.bottom}) { float sv, vv; hsv(c, sv, vv); meanS += sv; n++; if (vv < 0.22f || vv > 0.8f) { bright = false; dull += " " + k; } }
+    }
+    meanS /= std::max(1, n);
+    char b[200]; snprintf(b, sizeof b, "the systems' space bands are coloured (mean saturation %.2f over %d bands) and lit (value 0.22..0.8)%s", meanS, n, dull.c_str());
+    check(meanS >= 0.25f && bright, b);
+    // each system its own nebulae, inside the kit's ranges, the galaxy's band across its sky
+    std::set<u32> seeds; bool inRange = true;
+    auto ok = [&](const SpaceLook& L) {
+      return L.freq >= 1.75f && L.freq <= 2.5f && L.sparse >= 0.6f && L.sparse <= 0.9f && L.wisp >= 0.2f && L.wisp <= 0.99f && L.tendril >= 0 && L.tendril <= 4.5f
+          && L.bright >= 1.f && L.bright <= 3.f && L.band > 0.f && std::fabs(glm::length(L.bandN) - 1.f) < 1e-3f && L.heartR[0] > 0.f;
+    };
+    inRange = ok(homeSystem().space); seeds.insert(homeSystem().space.seed);
+    for (const StarSystem& st : starSystems()) if (const SystemModel* S = systemByKey(st.key)) { inRange = inRange && ok(S->space); seeds.insert(S->space.seed); }
+    // the clouds' field is the galaxy region's (neighbouring stars look out on the same clouds); the rest each star's own
+    std::set<float> freqs; freqs.insert(homeSystem().space.freq);
+    for (const StarSystem& st : starSystems()) if (const SystemModel* S = systemByKey(st.key)) freqs.insert(S->space.freq);
+    snprintf(b, sizeof b, "every system's nebulae rolled in the kit's ranges: %zu region fields, %zu looks for %zu systems", seeds.size(), freqs.size(), starSystems().size() + 1);
+    check(inRange && freqs.size() == starSystems().size() + 1 && seeds.size() >= 1, b);
+    const SpaceLook a = homeSystem().space, a2 = homeSystem().space;
+    check(a.seed == a2.seed && a.freq == a2.freq, "the home system's space is the same every time (its own seed)");
+  }
+
+  printf("[rings on about a third of the far worlds; skies of air from several sets]\n");
+  {
+    int worlds = 0, ringed = 0; std::set<std::string> airs; bool ringsSane = true;
+    for (const StarSystem& st : starSystems()) if (const SystemModel* S = systemByKey(st.key))
+      for (const SysBody& b : S->bodies) {
+        worlds++;
+        if (b.look.rings) { ringed++; ringsSane = ringsSane && b.look.ringIn >= 1.2f && b.look.ringOut > b.look.ringIn + 0.25f && b.look.ringAlpha > 0.3f; }
+        if (!b.air.empty()) { airs.insert(b.air); ringsSane = ringsSane && airSky(b.air) != nullptr; }
+      }
+    char b[200]; snprintf(b, sizeof b, "%d of %d far worlds wear rings (about a third), each band sane", ringed, worlds);
+    check(ringed >= 1 && ringed <= worlds * 0.65f && ringsSane, b);
+    std::string list; for (const std::string& k : airs) list += " " + k;
+    snprintf(b, sizeof b, "the far worlds with air don't all share one sky (%zu:%s)", airs.size(), list.c_str());
+    check(airs.size() >= 2, b);
+    const AirSky* lilac = airSky("lilac");
+    check(lilac && lilac->custom && lilac->clouds > 0 && airSky("rust")->clouds > 0, "the alien skies have their own palettes and cloud decks");
+  }
+
+  printf("[the stars round you are the galaxy's; a star of two or three suns shows them all]\n");
+  {
+    const SystemModel& H = homeSystem();
+    const auto near = galaxyStarsNear(424242, H.galPos, 450.0);
+    int found = 0; for (const GalaxyStar& g : near) if (g.nearStar) found++;
+    char b[200]; snprintf(b, sizeof b, "from home the galaxy's stars within 450 ly are drawn (%zu), the six near stars among them (%d)", near.size(), found);
+    check(near.size() > 100 && found == 6, b);
+    // a near star seen from home is where the galaxy has it: its way in home's frame, and from it home's the opposite way
+    const StarSystem& s0 = starSystems()[0];
+    const SystemModel* S0 = systemByKey(s0.key);
+    const glm::dvec3 w = glm::normalize(s0.pos - H.galPos);
+    const glm::dvec3 inHome = H.galToSys * w, back = S0 ? S0->galToSys * (-w) : glm::dvec3(0);
+    check(S0 && std::fabs(glm::length(inHome) - 1) < 1e-6 && std::fabs(glm::length(back) - 1) < 1e-6 && glm::length(S0->galPos - s0.pos) < 1e-6,
+          "a near star's place is the galaxy's; the turn into each system's frame keeps every way");
+    // an open star of two or three suns: its other suns in its model and in its sky
+    const StarSystem* multi = nullptr;
+    for (const GalaxyStar& g : near) if (!g.home && !g.nearStar) if (const StarSystem* st = starSystem(g.key); st && st->suns > 1 && !st->worlds.empty()) { multi = st; break; }
+    const SystemModel* M = multi ? systemByKey(multi->key) : nullptr;
+    const SystemSkyView v = M ? systemSkyView(at(3.0), multi->worlds[0], true) : SystemSkyView();
+    snprintf(b, sizeof b, "a star of %d suns (%s): %zu more in its model, %zu more in its sky", multi ? multi->suns : 0, multi ? multi->key.c_str() : "none", M ? M->companions.size() : 0, v.otherSuns.size());
+    check(M && (int)M->companions.size() == multi->suns - 1 && (int)v.otherSuns.size() == multi->suns - 1, b);
+  }
+
+  printf("[the trip's phases, read from the ship's record]\n");
+  {
+    LevelInfo i = at(3.0);
+    i.data = json::object();
+    i.data["ship"] = {{"orbit", "home"}};
+    check(!tripPhase(i).on() && tripPhase(i).from == "home", "in orbit: no trip");
+    i.data["ship"]["travel"] = {{"to", "moon"}, {"t", 1.5}, {"cruise", 20.0}, {"jump", false}, {"crawl", false}};
+    TripPhase P = tripPhase(i);
+    check(P.kind == TripPhase::CHARGE && std::fabs(P.charged() - 0.5) < 1e-6 && std::fabs(P.left - 21.5) < 1e-6 && P.to == "moon" && P.from == "home", "1.5 s after setting off: half through the spool-up, 21.5 s to go");
+    i.data["ship"]["travel"]["t"] = 13.0; i.data["ship"]["travel"]["jump"] = true;
+    P = tripPhase(i);
+    check(P.kind == TripPhase::CRUISE && P.jump && std::fabs(P.through() - 0.5) < 1e-6 && std::fabs(P.left - 10.0) < 1e-6, "13 s in: a jump half through its 20 s, 10 s to go");
+  }
+
   printf("\n%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;
 }

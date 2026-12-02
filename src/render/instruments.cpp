@@ -4,11 +4,12 @@
 #include "client/session.h"
 #include "client/app.h"
 #include "sim/content.h"
+#include "sim/trail.h"
 
 namespace dq {
 
 InstrumentState& instruments() { static InstrumentState s; return s; }
-bool isInstrument(const std::string& k) { return k == "compass" || k == "clock" || k == "death_compass"; }
+bool isInstrument(const std::string& k) { return k == "compass" || k == "clock" || k == "death_compass" || k == "rift_compass"; }
 
 // ------------------------------------------------------------------ painting (paintInstrumentFrames)
 namespace {
@@ -40,7 +41,15 @@ void outline(Px16& p) {   // doku.js outlineSprite
 
 std::vector<u8> paintInstrumentFrame(const std::string& key, int f) {
   Px16 p;
-  if (key == "compass" || key == "death_compass") {
+  if (key == "rift_compass") {   // the Rift Compass: a violet face in a dark rim, its needle a sliver of rift light
+    const float a = (float)f / COMPASS_FRAMES * TAU;
+    disc(p, "#2c1f3e", H("#3e2c5c"));
+    for (int k = 0; k < 8; k++) { const float q = k * PI / 4; p.set((int)std::lround(7.5f + std::sin(q) * 5.2f), (int)std::lround(7.5f - std::cos(q) * 5.2f), H(k % 2 ? "#5e4a86" : "#8a6cc4")); }
+    line(p, a + PI, 0, 3.2f, "#1c1428");    // its tail
+    line(p, a, 0, 4.8f, "#e6c8ff");         // its point: the next fragment
+    p.set((int)std::lround(7.5f + std::sin(a) * 4.8f), (int)std::lround(7.5f - std::cos(a) * 4.8f), H("#ffffff"));
+    p.set(7, 7, H("#b088ff")); p.set(8, 8, H("#b088ff"));   // the socket
+  } else if (key == "compass" || key == "death_compass") {
     bool death = key == "death_compass";
     float a = (float)f / COMPASS_FRAMES * TAU;
     disc(p, death ? "#2a2430" : "#4a4a54", H(death ? "#4a4256" : "#d8d8e0"));
@@ -93,7 +102,7 @@ bool instrumentIcon(const std::string& key, GLuint& tex, vec4& uv) {
   if (!isInstrument(key)) return false;
   Strip& s = strip(key);
   const InstrumentState& I = instruments();
-  int f = key == "clock" ? I.clockF : key == "compass" ? I.compassF : I.deathF;
+  int f = key == "clock" ? I.clockF : key == "compass" ? I.compassF : key == "rift_compass" ? I.riftF : I.deathF;
   tex = s.tex; uv = vec4((float)f / s.n, 0, (float)(f + 1) / s.n, 1);
   return tex != 0;
 }
@@ -128,6 +137,19 @@ void updateInstruments(GameSession& s, double dtd) {
     I.deathV += d * dt * 40; I.deathV *= std::max(0.f, 1 - dt * 6); I.deathA += I.deathV * dt;
   } else I.deathA += dt * (4 + std::sin(time * 1.3f) * 3);
   I.deathF = floormod((int)std::lround(I.deathA / TAU * COMPASS_FRAMES), COMPASS_FRAMES);
+  // the Rift Compass: to the next fragment (sim/trail.h): its guardian's arena on its world, else its star's way across the
+  // galaxy (the galaxy's x and z as the world's); at its star but not on its world, it turns slowly round, searching
+  {
+    const bool held = inWorld && (p->held().id == "rift_compass" || (!p->offhand.empty() && p->offhand[0].id == "rift_compass"));   // (only worked out while it's in a hand)
+    const TrailBearing tb = held && s.level ? trailBearing(*s.level, *p) : TrailBearing();
+    if (tb.ok && !tb.inSystem) {
+      const float toYaw = std::atan2(-tb.dir.x, -tb.dir.z);
+      const float rel = std::fmod(std::fmod(toYaw - p->yaw, TAU) + TAU + PI, TAU) - PI;
+      const float d = std::fmod(std::fmod(-rel - I.riftA, TAU) + TAU * 1.5f, TAU) - PI;
+      I.riftV += d * dt * 40; I.riftV *= std::max(0.f, 1 - dt * 6); I.riftA += I.riftV * dt;
+    } else I.riftA += dt * (tb.inSystem ? 1.2f : 4 + std::sin(time * 1.1f) * 3);
+    I.riftF = floormod((int)std::lround(I.riftA / TAU * COMPASS_FRAMES), COMPASS_FRAMES);
+  }
   if (inWorld && dim == JS_OVERWORLD) I.clockF = (int)std::floor(std::fmod(s.level->info.time, DAY_LEN) / DAY_LEN * CLOCK_FRAMES) % CLOCK_FRAMES;
   else I.clockF = (int)std::floor(time * 20) % CLOCK_FRAMES;
 }

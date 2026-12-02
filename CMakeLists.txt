@@ -257,6 +257,12 @@ add_executable(test_galaxy tools/test_galaxy.cpp)
 target_link_libraries(test_galaxy PRIVATE dqcore)
 add_test(NAME galaxy COMMAND test_galaxy)
 add_dependencies(test_galaxy dq_runtime_data)
+# The story's fragment trail (tools/test_fragments.cpp, gen/trail.h, sim/trail.h): one fragment system a band, the tenth at
+# the Centre; every step reachable with what the steps before it give (the no-deadlock proof); old saves' fragments kept.
+add_executable(test_fragments tools/test_fragments.cpp)
+target_link_libraries(test_fragments PRIVATE dqcore)
+add_test(NAME fragments COMMAND test_fragments)
+add_dependencies(test_fragments dq_runtime_data)
 add_executable(test_ship tools/test_ship.cpp)
 target_link_libraries(test_ship PRIVATE dqcore)
 add_test(NAME ship COMMAND test_ship)
@@ -298,6 +304,12 @@ add_test(NAME starting_system COMMAND test_starting_system)
 add_dependencies(test_starting_system dq_runtime_data)
 # Life on the other worlds (tools/test_planet_life.cpp): each world's decor, plants and creatures from their kits, at the
 # references' densities, every creature its own and low-poly, every new item with its shape and a use.
+# The far worlds' own land and life (tools/test_far_life.cpp; gen/far_life.h, tools/port/far_life.py): grounds without
+# home Nether tiles, plants, landing grounds, rosters of creatures shaped and painted, the boss roll, storm timings.
+add_executable(test_far_life tools/test_far_life.cpp)
+target_link_libraries(test_far_life PRIVATE dqclient)
+add_test(NAME far_life COMMAND test_far_life)
+add_dependencies(test_far_life dq_runtime_data)
 add_executable(test_planet_life tools/test_planet_life.cpp)
 target_link_libraries(test_planet_life PRIVATE dqclient)
 add_test(NAME planet_life COMMAND test_planet_life)

@@ -47,7 +47,21 @@ const std::map<std::string, Kit>& kits() {
     {"ember_lord", {Style::Brute, "", true, false, true, "", 0, true}},
     {"sun_spirit", {Style::Brute, "", false, true, true, "", 0, true}},
   };
-  return K;
+  // and any creature whose data names its kit (data/mobs.json "bossKit": the fragment trail's guardians, tools/port/fragments.py)
+  static const std::map<std::string, Kit> all = [] {
+    std::map<std::string, Kit> A = K;
+    if (reg().mobs.is_object()) for (auto& [key, m] : reg().mobs.items()) {
+      if (!m.is_object() || !m.contains("bossKit") || !m["bossKit"].is_object() || A.count(key)) continue;
+      const json& b = m["bossKit"];
+      const std::string st = b.value("style", std::string("brute"));
+      Kit k{st == "caster" ? Style::Caster : st == "brood" ? Style::Brood : Style::Brute, b.value("shot", std::string("arcane")), b.value("charge", false),
+            b.value("leap", false), b.value("slam", false), b.value("minion", std::string()), b.value("cap", 0), b.value("fire", false)};
+      if (k.shot.empty()) k.shot = "arcane";
+      A.emplace(key, k);
+    }
+    return A;
+  }();
+  return all;
 }
 
 float wrapA(float a) { while (a > PI) a -= TAU; while (a < -PI) a += TAU; return a; }
