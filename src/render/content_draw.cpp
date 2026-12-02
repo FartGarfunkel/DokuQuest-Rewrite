@@ -20,6 +20,10 @@ bool ContentDraw::init() {
   glBindVertexArray(lvao); glBindBuffer(GL_ARRAY_BUFFER, lvbo);
   glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 12, (void*)0);
   glDisableVertexAttribArray(1); glVertexAttrib2f(1, 0, 0);
+  glGenVertexArrays(1, &tvao); glGenBuffers(1, &tvbo);
+  glBindVertexArray(tvao); glBindBuffer(GL_ARRAY_BUFFER, tvbo);
+  glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 20, (void*)0);
+  glEnableVertexAttribArray(1); glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 20, (void*)12);
   glBindVertexArray(0);
   return true;
 }
@@ -51,6 +55,16 @@ void ContentDraw::lines(const std::vector<vec3>& strip, vec4 color, vec2 light) 
   glBindVertexArray(lvao); glBindBuffer(GL_ARRAY_BUFFER, lvbo);
   glBufferData(GL_ARRAY_BUFFER, strip.size() * sizeof(vec3), strip.data(), GL_STREAM_DRAW);
   glDrawArrays(GL_LINE_STRIP, 0, (GLsizei)strip.size());
+  glBindVertexArray(0);
+}
+void ContentDraw::tris(GLuint tex, const std::vector<float>& v, vec4 color, vec2 light, bool lit) {
+  if (!sh || !sh->ok() || v.size() < 15) return;
+  sh->set("uModel", mat4(1)); sh->set("uUV", vec4(0, 0, 1, 1)); sh->set("uColor", color); sh->set("uLight", light);
+  sh->set("uUseTex", tex ? 1.f : 0.f); sh->set("uLit", lit ? 1.f : 0.f); sh->set("uCutTint", vec3(1));
+  glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tex);
+  glBindVertexArray(tvao); glBindBuffer(GL_ARRAY_BUFFER, tvbo);
+  glBufferData(GL_ARRAY_BUFFER, v.size() * sizeof(float), v.data(), GL_STREAM_DRAW);
+  glDrawArrays(GL_TRIANGLES, 0, (GLsizei)(v.size() / 5));
   glBindVertexArray(0);
 }
 void ContentDraw::end() { glEnable(GL_CULL_FACE); }

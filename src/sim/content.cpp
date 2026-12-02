@@ -1,4 +1,5 @@
 // sim/content.cpp — the content features' shared helpers and the ContentSystem that drives them.
+#include "sim/ship_hold.h"
 #include "sim/ship_builder.h"
 #include "sim/ship_lift.h"
 #include "sim/heat.h"
@@ -196,6 +197,7 @@ public:
       if (args.is_object() && args.value("k", "") == "blueprint" && args.contains("module") && args["module"].is_string())
         buyBlueprint(lv, *p, args["module"].get<std::string>());   // (a guest at the blueprint vendor: checked there)
       if (args.is_object() && args.value("k", "") == "comp") compAct(lv, *p, args);   // (a guest at a ship computer: checked there)
+      if (args.is_object() && args.value("k", "") == "shipHold" && args.contains("changes")) shipHoldApply(lv, *p, args["changes"]);   // (a guest at the ship's hold: checked there)
       if (args.is_object() && args.value("k", "") == "shipHatch") shipLiftHatchAct(lv, *p, args.value("open", false));   // (a guest riding the ship's lift: checked there)
       if (args.is_object() && args.value("k", "") == "shipBuild") {   // a guest at the station's ship workshop (sim/ship_builder.h): checked there
         std::string w;
@@ -204,6 +206,8 @@ public:
       }
       if (args.is_object() && args.value("k", "") == "shipTravel" && p->realm == REALM_SHIP && args.contains("to") && args["to"].is_string())
         shipTravel(lv, *p, args["to"].get<std::string>());   // (a guest at the nav table: aboard, checked)
+      if (args.is_object() && args.value("k", "") == "coilBooster" && p->realm == REALM_SHIP)
+        shipFitBooster(lv, *p);   // (a guest's jump coil booster: aboard, the one in their hand, checked)
       if (args.is_object() && args.value("k", "") == "stationJob" && isStationRealm(p->realm) && args.contains("id") && args["id"].is_string())
         stationJobAct(lv, *p, args["id"].get<std::string>());
       if (args.is_object() && args.value("k", "") == "firepitSticks") {   // a guest's firestarter on sticks (sim/firestarter.cpp)

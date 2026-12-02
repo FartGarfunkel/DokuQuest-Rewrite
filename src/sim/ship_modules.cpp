@@ -189,6 +189,16 @@ int shipTankCells(const ShipAssembly& a) {
   if (base <= 0) return SHIP_FUEL_MAX;
   return std::clamp((int)std::lround(SHIP_FUEL_MAX * f / base), SHIP_FUEL_RESERVE, SHIP_FUEL_MAX * 3);
 }
+namespace {
+float againstScout(const ShipAssembly& a, const char* k, float lo, float hi) {
+  const float base = statOf(scoutStats(), k), v = statOf(shipAssemblyStats(a), k);
+  return base > 0 ? std::clamp(v / base, lo, hi) : 1.f;
+}
+}
+float shipScanScale(const ShipAssembly& a) { return againstScout(a, "scan", 0.25f, 6.f); }
+float shipShieldPoints(const ShipAssembly& a) { return statOf(shipAssemblyStats(a), "shield"); }
+float shipAgilityScale(const ShipAssembly& a) { return againstScout(a, "agility", 0.25f, 4.f); }
+float shipJumpScale(const ShipAssembly& a) { return againstScout(a, "jump", 0.f, 8.f); }
 float shipCruiseScale(const ShipAssembly& a) {
   const float base = statOf(scoutStats(), "speed"), v = statOf(shipAssemblyStats(a), "speed");
   if (base <= 0) return 1.f;

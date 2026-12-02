@@ -13,6 +13,7 @@
 #include "sim/player.h"
 #include "sim/crafting.h"
 #include "sim/system_model.h"
+#include "sim/galaxy_view.h"
 #include "gen/space_bodies.h"
 #include "gen/ship_realm.h"
 #include "core/registry.h"
@@ -25,7 +26,7 @@ namespace dq {
 const std::vector<SApp>& siteApps(SiteKind k) {
   static const std::vector<SApp> A[(int)SiteKind::Count] = {
       {SApp::Run, SApp::Prog, SApp::Ship, SApp::Power, SApp::Log, SApp::Debug},   // Computer (DEBUG: in creative, the ship for testing)
-      {SApp::Nav},                                                    // HelmNav
+      {SApp::Nav, SApp::Stars},                                       // HelmNav
       {SApp::Ship},                                                   // HelmStatus
       {SApp::Power},                                                  // HelmPower
       {SApp::Ship, SApp::Repairs, SApp::Log},                         // Kiosk
@@ -37,15 +38,16 @@ const std::vector<SApp>& siteApps(SiteKind k) {
       {SApp::Fix},                                                    // Repair
       {SApp::Ship, SApp::Power, SApp::Repairs},                       // Holo
       {SApp::Scan, SApp::Ship},                                       // Scan
-      {SApp::Fab}};                                                   // Fab
+      {SApp::Fab},                                                    // Fab
+      {SApp::Stars, SApp::Nav}};                                      // StarMap (the star table)
   return A[std::clamp((int)k, 0, (int)SiteKind::Count - 1)];
 }
 const char* siteKindName(SiteKind k) {
-  static const char* N[] = {"computer", "helm-nav", "helm-status", "helm-power", "kiosk", "terminal", "power-board", "breaker", "trade", "jobs", "repair", "holo", "scan", "fab"};
+  static const char* N[] = {"computer", "helm-nav", "helm-status", "helm-power", "kiosk", "terminal", "power-board", "breaker", "trade", "jobs", "repair", "holo", "scan", "fab", "star-table"};
   return N[std::clamp((int)k, 0, (int)SiteKind::Count - 1)];
 }
 const char* appName(SApp a) {
-  static const char* N[] = {"RUN", "PROG", "SHIP", "POWER", "LOG", "REPAIRS", "NAV", "TRADE", "JOBS", "BREAKER", "FIX", "SCAN", "FAB", "DEBUG"};
+  static const char* N[] = {"RUN", "PROG", "SHIP", "POWER", "LOG", "REPAIRS", "NAV", "TRADE", "JOBS", "BREAKER", "FIX", "SCAN", "FAB", "DEBUG", "STARS"};
   return N[(int)a];
 }
 SApp currentApp(const ScreenState& st) { const auto& A = siteApps(st.kind); return A[(size_t)std::clamp(st.app, 0, (int)A.size() - 1)]; }
@@ -58,7 +60,7 @@ const TouchTheme& siteTheme(SiteKind k) {
   switch (k) {
     case SiteKind::HelmNav: case SiteKind::Trade: case SiteKind::Jobs: return themeAzure();
     case SiteKind::HelmPower: case SiteKind::PowerBoard: case SiteKind::Breaker: return themeAmber();
-    case SiteKind::Holo: case SiteKind::Scan: case SiteKind::Fab: return themeHolo();
+    case SiteKind::Holo: case SiteKind::Scan: case SiteKind::Fab: case SiteKind::StarMap: return themeHolo();
     default: return themeGreen();
   }
 }
@@ -299,6 +301,118 @@ void appNav(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
   if (!d.why.empty()) line(upper(d.why), d.can ? ui.th.accent : ui.th.warn);
   const bool go = ui.button(touchId("nav-go"), vec2(cx, ui.size.y - M - 24), vec2(ui.size.x - M, ui.size.y - M), d.here ? "HERE" : d.crawl ? "CRAWL HOME" : "SET OFF", d.can && !d.here && !c.remote, false, false);
   if (go && !c.remote) { shipTravelOrSend(*lv, *p, d.key); note(st, ui, "COURSE SET: " + upper(d.name)); }   // (a guest's goes to the host)
+}
+
+// ---- STARS: the galaxy round the ship (gen/galaxy.h, sim/galaxy_view.h) seen from above, the way the holo over the star
+// table shows it: every star by its colour (faint past the drive's reach), the reach ringed, the stars been to ringed in
+// green, the ship's star blinking, the way to the Centre an arrow at the edge; a star touched (or stepped to with the
+// d-pad) is chosen: its card beside the map, and JUMP ----
+u32 rgbOf(vec3 c) { return (u32)std::clamp((int)(c.x * 255), 0, 255) << 16 | (u32)std::clamp((int)(c.y * 255), 0, 255) << 8 | (u32)std::clamp((int)(c.z * 255), 0, 255); }
+std::string lyText(double ly) {
+  const long n = std::lround(ly);
+  std::string t = std::to_string(n);
+  for (int i = (int)t.size() - 3; i > 0; i -= 3) t.insert((size_t)i, ",");
+  return t + " LY";
+}
+void appStars(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
+  Level* lv = levelOf(c); Player* p = playerOf(c);
+  if (!lv || !p) { header(ui, y, "STARS"); noSignal(ui, y + 20, "NO CHARTS HERE"); return; }
+  const GalaxyMapView V = galaxyMapView(*lv, st.zoom);
+  header(ui, y, fit(ui, "STARS  RANGE " + (V.range > 0 ? lyText(V.range) : std::string("NONE")) + "  FUEL " + std::to_string(shipFuel(*lv)), ui.size.x - 2 * M - 12));
+  y += 20;
+  // the layout: the map square on the left with the card beside it on a wide screen, the card under it on a square one
+  const bool wide = ui.size.x >= ui.size.y * 0.9f;
+  const float cardH = wide ? 0.f : 112.f;
+  const float side = wide ? std::min(ui.size.y - y - M, std::floor(ui.size.x * 0.56f)) : std::min(ui.size.x - 2 * M, ui.size.y - y - M - cardH);
+  const vec2 lo = wide ? vec2(M, y) : vec2((ui.size.x - side) * 0.5f, y), hi = lo + vec2(side);
+  const vec2 C = (lo + hi) * 0.5f;
+  const float R = side * 0.5f - 3;
+  const double k = R / V.radius;
+  auto at = [&](const glm::dvec3& g) { const glm::dvec3 d = g - V.herePos; return C + vec2((float)(d.x * k), (float)(d.z * k)); };   // (the galaxy's -z is up the map: the holo's way)
+  // the chosen star: this game's choice if it's on the map, else the nearest not been to within reach (else the nearest)
+  std::string chosen = galaxyMapChoice();
+  if (galaxyMapStarIndex(V, chosen) < 0) {
+    chosen.clear();
+    for (const GalaxyMapStar& m : V.stars) if (!m.here && m.reach && !m.visited) { chosen = m.s.key; break; }
+    if (chosen.empty()) for (const GalaxyMapStar& m : V.stars) if (!m.here) { chosen = m.s.key; break; }
+    if (!c.remote && !chosen.empty()) setGalaxyMapChoice(chosen);
+  }
+  const int ci = galaxyMapStarIndex(V, chosen);
+  st.sel = std::max(0, ci);
+  if (ui.dl) {
+    ui.frame(lo, hi, ui.th.dim, 160);
+    ui.ring(C, vec2(R), ui.th.dim, 90);
+    const float rr = (float)(V.shownRange * k);
+    if (rr < R * 1.02f) ui.ring(C, vec2(rr), V.range > 0 ? ui.th.accent : ui.th.dim, 230, 1.5f);   // (the reach)
+    // the way to the Centre: a dashed arrow out to the edge, its distance written there
+    const vec2 dir = glm::length(vec2((float)V.toCore.x, (float)V.toCore.z)) > 1e-4f ? glm::normalize(vec2((float)V.toCore.x, (float)V.toCore.z)) : vec2(0, -1);
+    for (float t = 0.2f; t < 0.92f; t += 0.08f) ui.line(C + dir * (R * t), C + dir * (R * (t + 0.045f)), ui.th.hot, 170, 1.2f);
+    const vec2 tip = C + dir * (R * 0.98f), side2(-dir.y, dir.x);
+    ui.line(tip, tip - dir * 7.f + side2 * 4.f, ui.th.hot, 230, 1.5f); ui.line(tip, tip - dir * 7.f - side2 * 4.f, ui.th.hot, 230, 1.5f);
+    const std::string cl = "CORE " + lyText(V.coreLy);
+    const float tw = ui.textWidth(cl);
+    vec2 lp = C + dir * (R * 0.78f) + side2 * 9.f - vec2(tw * 0.5f, 7);
+    lp = glm::clamp(lp, lo + vec2(2), hi - vec2(tw + 2, 14));
+    ui.text(lp, cl, ui.th.hot, 1, 220);
+  }
+  // the stars (far ones first, so the near ones sit on top and take the press)
+  for (int i = (int)V.stars.size() - 1; i >= 0; i--) {
+    const GalaxyMapStar& m = V.stars[(size_t)i];
+    const vec2 q = at(m.s.pos);
+    if (glm::distance(q, C) > R + 2) continue;
+    if (ui.dl) {
+      const float r = 1.1f + m.s.size * 0.42f;
+      ui.dot(q, r, rgbOf(galaxyClassTint(m.s.cls)), m.reach || m.here ? 255 : 110);
+      if (m.visited && !m.here) ui.ring(q, vec2(r + 2.2f), ui.th.good, 200);
+      if (m.here) ui.ring(q, vec2(r + 3.5f), ui.th.hot, std::fmod(ui.time, 0.8) < 0.5 ? 255 : 110, 1.5f);
+      if (m.s.centre) ui.ring(q, vec2(r + 5.f), ui.th.hot, 200, 1.5f);
+    }
+    if (!m.here && ui.spot(5000 + i, q - vec2(5), q + vec2(5)) && !c.remote) { setGalaxyMapChoice(m.s.key); chosen = m.s.key; st.sel = i; }
+  }
+  if (ui.dl) {
+    if (!V.to.empty()) if (const int ti = galaxyMapStarIndex(V, V.to); ti >= 0) {   // under way: the course, the ship along it
+      const vec2 a = at(V.herePos), b = at(V.stars[(size_t)ti].s.pos);
+      ui.line(a, b, ui.th.hot, 230, 1.5f);
+      ui.dot(a + (b - a) * V.progress, 2.5f, ui.th.hot);
+    }
+    if (const int k2 = galaxyMapStarIndex(V, chosen); k2 >= 0) {
+      const vec2 q = at(V.stars[(size_t)k2].s.pos);
+      ui.line(at(V.herePos), q, ui.th.accent, 150, 1.f);
+      ui.ring(q, vec2(6.5f), ui.th.accent, std::fmod(ui.time, 1.0) < 0.6 ? 255 : 140, 1.5f);
+    }
+    // the zoom: how far out it shows
+  }
+  if (ui.button(touchId("stars-zoom"), hi - vec2(40, 18), hi - vec2(2, 2), st.zoom == 0 ? "ZOOM" : st.zoom == 1 ? "WIDE" : "NEAR", !c.remote)) { st.zoom = (st.zoom + 1) % 3; }
+  // the chosen star's card
+  const float cx = wide ? hi.x + 6 : M, cw = (wide ? ui.size.x - M : ui.size.x - M) - cx;
+  float yy = wide ? y : hi.y + 4;
+  const float foot = ui.size.y - M - 26;
+  auto line = [&](const std::string& t, u32 col) { if (yy + 14 > foot) return; yy += 14.f * ui.wrap(vec2(cx, yy), cw, t, col, 1, std::max(1, (int)((foot - yy) / 14))); };
+  const int k3 = galaxyMapStarIndex(V, chosen);
+  if (k3 < 0) { line("NO STAR CHOSEN", ui.th.dim); return; }
+  const GalaxyMapStar& m = V.stars[(size_t)k3];
+  NavDest nd;
+  const bool listed = shipJumpDest(*lv, m.s.key, nd);
+  if (m.s.home) { line("HOME", ui.th.hot); line("THE HOME SYSTEM", ui.th.dim); }
+  else if (const StarSystem* S = starSystem(m.s.key)) {
+    line(upper(S->name), ui.th.hot);
+    line(upper(S->star), ui.th.dim);
+    line(std::to_string(S->worlds.size()) + " WORLDS" + (S->station ? "  STATION" : S->people == "abandoned" ? "  ABANDONED" : "  NO PEOPLE") + (S->pirates ? "  PIRATES" : ""), ui.th.ink);
+  }
+  line(upper(galaxyClassWord(m.s.cls)).substr(upper(galaxyClassWord(m.s.cls)).find(' ') + 1) + "  " + lyText(m.ly), rgbOf(galaxyClassTint(m.s.cls)));
+  if (m.reach && V.range > 0) line("IN REACH", ui.th.good);
+  else if (V.range > 0) line(lyText(m.ly - V.range) + " PAST YOUR DRIVE", ui.th.warn);
+  else line("NO JUMP DRIVE YET", ui.th.warn);
+  if (m.visited) line("BEEN HERE", ui.th.good);
+  { const int b = galaxyBand(m.s.coreLy()); line(m.s.centre ? "THE CENTRE" : b == 0 ? "THE RIM" : "BAND " + std::to_string(b) + " IN", ui.th.dim); }
+  if (listed) line("FUEL " + std::to_string(nd.cost) + "  ~" + std::to_string((int)std::lround(nd.seconds + 3)) + "S", ui.th.ink);
+  if (listed && !nd.why.empty() && !nd.can && m.reach && V.range > 0) line(upper(nd.why), ui.th.warn);
+  const bool can = listed && nd.can && !c.remote;
+  const char* label = m.here ? "HERE" : shipInTransit(*lv) ? "UNDER WAY" : !listed ? "NO CHART" : nd.can ? "JUMP" : m.reach || V.range <= 0 ? "CAN'T JUMP" : "OUT OF REACH";
+  if (ui.button(touchId("stars-jump"), vec2(cx, ui.size.y - M - 24), vec2(ui.size.x - M, ui.size.y - M), label, can) && can) {
+    shipTravelOrSend(*lv, *p, nd.key);   // (a guest's goes to the host)
+    note(st, ui, "JUMP SET: " + upper(nd.star.empty() ? nd.name : nd.star.substr(0, nd.star.find(','))));
+  }
 }
 
 // ---- the computer: its program's picture (RUN), its program (PROG) ----
@@ -634,6 +748,7 @@ void drawScreenApp(TouchUi& ui, ScreenState& st, AppCtx& c) {
     case SApp::Fix: appFix(ui, st, c, y); break;
     case SApp::Scan: appScan(ui, st, c, y); break;
     case SApp::Fab: appFab(ui, st, c, y); break;
+    case SApp::Stars: appStars(ui, st, c, y); break;
   }
   if (ui.time - st.noteAt < 1.6 && !st.note.empty() && ui.dl) {   // a word after a press
     const float w = ui.textWidth(st.note) + 12, x = (ui.size.x - w) * 0.5f, yy = ui.size.y * 0.5f - 10;

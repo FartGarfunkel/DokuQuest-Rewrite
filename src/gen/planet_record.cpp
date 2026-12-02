@@ -139,9 +139,8 @@ bool planetAddressOf(const std::string& key, i32 worldSeed, PlanetAddress& out) 
   if (!S) return false;
   out.system = S->key; out.systemIndex = S->index; out.ring = S->ring;
   for (size_t j = 0; j < S->worlds.size(); j++) if (S->worlds[j] == key) out.body = (int)j;
-  const json& classes = planetKinds().value("starClasses", json::object());
-  out.starClass = classes.value(S->star, std::string("amber"));
-  out.coreLy = 45000 - 400.0 * S->ring;   // (the near stars lie a little in from home, the far ring furthest)
+  out.starClass = S->cls;   // (a near star's from its kind: planet_kinds.json starClasses; an open star's rolled with it)
+  out.coreLy = S->open ? S->coreLy : 45000 - 400.0 * S->ring;   // (the near stars' records keep the place they were first rolled at)
   return true;
 }
 

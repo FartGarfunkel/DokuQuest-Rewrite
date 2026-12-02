@@ -21,6 +21,7 @@
 #include "sim/dyntree.h"
 #include "sim/weather.h"
 #include "sim/controller.h"
+#include "sim/ship_hold.h"
 #include "world/dirs.h"
 #include "sim/balance.h"
 #include "sim/talent_fx.h"
@@ -1161,7 +1162,7 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
     const vec3 eye(p.pos.x, p.pos.y + p.eye, p.pos.z), c = vec3(store) + vec3(0.5f);
     if (!repeat) handsHoldAt = t;
     if (!chestLidOpen(w, store)) {
-      if (!repeat) { containerEntity(w, store.x, store.y, store.z); chestProgressLoot(w, p, store); chestLidFaceAway(w, store, vec3(p.pos)); setChestLidOpen(w, store, true); swingArm(); sfxAt(lv, chestShelved(w, store) ? "door_open" : "chest", c); }   // (a cabinet's or a locker's doors)
+      if (!repeat) { containerEntity(w, store.x, store.y, store.z); chestProgressLoot(w, p, store); if (shipHoldAt(lv, reg().block(w.getBlock(store.x, store.y, store.z)), p.realm)) shipHoldOpened(lv, p, store); chestLidFaceAway(w, store, vec3(p.pos)); setChestLidOpen(w, store, true); swingArm(); sfxAt(lv, chestShelved(w, store) ? "door_open" : "chest", c); }   // (a cabinet's or a locker's doors)
       return;
     }
     if (!repeat && handsCabinetButtonRay(w, store, eye, lookVector(p.yaw, p.pitch)) >= 0) { handsCabinetSort(lv, p, w, store); swingArm(); return; }   // (its sort button, on the door)
@@ -1411,6 +1412,7 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
         if (b.key == "oak_coffin") setChestLidOpen(w, boxAt, true);   // the lid lifts with the screen; fallen remains stay a screen only
         pos = {boxAt.x, boxAt.y, boxAt.z};
         swingArm(); sfxAt(lv, b.has("remains") ? "bone" : "chest", vec3(boxAt) + vec3(0.5f)); containerEntity(w, boxAt.x, boxAt.y, boxAt.z); chestProgressLoot(w, p, boxAt);
+        if (shipHoldAt(lv, b, p.realm)) shipHoldOpened(lv, p, boxAt);   // (the ship's hold: its page given; the screen is the whole hold, ui/ui_main.cpp)
         if (b.has("remains")) fallenOpened(lv, p, w, boxAt.x, boxAt.y, boxAt.z);   // (sim/fallen.h: now and then a trap)
         openScreen(lv, p, "container", {{"pos", pos}}); return;
       }
