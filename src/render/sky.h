@@ -55,6 +55,12 @@ struct SkyEnv {
 // call this for the other side).
 SkyEnv computeSkyEnv(Level& lv, int dim, int realm, glm::dvec3 camPos, bool blendBands = true);
 
+// The sky from a ship's place over `place` (a body's key) with no world open: the title screen's view (render/menu_scene.h).
+// The same sky as aboard the ship in orbit: black space, every star, the sun as it is, every other body of the system where
+// it really is and at its size from there, the world below painted with its look. turn: the view's own eye and frame
+// (sim/system_model.h SkyTurn); the world below is found from there.
+SkyEnv orbitSkyEnv(const LevelInfo& info, const std::string& place, const SkyTurn* turn);
+
 // distant terrain reach this frame (render/distant.cpp sets it; the fog reaches that far)
 void setSkyFarRange(float blocks);
 float skyFarRange();
