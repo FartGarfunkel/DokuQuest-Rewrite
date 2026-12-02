@@ -122,6 +122,7 @@ public:
     if (!s.target.hit) return false;
     ivec3 b = s.target.block;
     World& w = s.world();
+    if (reg().block(w.getBlock(b.x, b.y, b.z)).has("farShell")) return false;   // (a far site's shell cells: the shell is what's seen, gen/far_sites.h)
     if (s.app.settings.handsStations) {   // (an open hands-on chest: its body and its raised lid, so the lid is plainly there to shut)
       std::vector<std::pair<vec3, vec3>> tb;
       if (handsChestOutline(w, b, tb, frame)) { boxes.clear(); for (auto& [lo, hi] : tb) boxes.push_back({lo, hi}); return true; }
