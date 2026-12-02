@@ -1,6 +1,7 @@
 // net/server_host.cpp — the host side of net.js (Net.host / hostMsg / welcome / peerLeft) and the parts of
 // game/server.js that aren't screens: the player limit, the welcome message, kick, plus ban and op lists.
 #include "sim/ship_fly.h"
+#include "sim/ship.h"
 #include <chrono>
 #include <cmath>
 #include <mutex>
@@ -375,7 +376,14 @@ void ServerHost::welcome(Peer& p, const json& m) {
     pl->load(saved); pl->name = name; pl->skin = p.skin.empty() ? pl->skin : p.skin;
     if (pl->realm == REALM_MAIN && underSea(pl->pos)) { pl->pos = spawnFor(name); pl->vel = vec3(0); }   // (left on the sea floor by an older server's start)
   }
-  else { pl->mode = level.info.mode; pl->pos = spawnFor(name); }
+  else {
+    pl->mode = level.info.mode; pl->pos = spawnFor(name);
+    // a world begun aboard the ship: a newcomer starts aboard it (sim/ship.h). Put there now, in the welcome: moved later
+    // by the ship's own newcomer step, their game's first word (from the world's spawn) put them back on the home world,
+    // under its ground
+    int r = 0; vec3 at;
+    if (shipNewcomerSpot(level, r, at)) { pl->realm = r; pl->pos = at; }
+  }
   pl->ghost = true; pl->netPos = pl->pos; pl->netYaw = pl->yaw; pl->id = 0;
   p.pl = static_cast<Player*>(level.spawn(std::move(pl)));
   p.eid = p.pl->id;

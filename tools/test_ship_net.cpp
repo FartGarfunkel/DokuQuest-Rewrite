@@ -105,6 +105,16 @@ int main(int argc, char** argv) {
   const bool in = up && g.join("127.0.0.1:" + std::to_string(port), &pool);
   check(in, "the guest joins");
   if (in) {
+    {   // a newcomer joining a world begun aboard the ship starts aboard it too, on both sides (the host's ship put them
+        // aboard before; their game's first word, from the world's spawn, put them back down on the home world, under it)
+      std::atomic<int> seen{-1};
+      auto hostRealm = [&] { seen = -1; onServer([&](Level& lv) { int r = -2; for (auto& e : lv.entities()) if (e->isPlayer() && static_cast<Player*>(e.get())->name == g.name) r = e->realm; seen = r; return true; }); pump(g, 5, [&] { return seen != -1; }); return seen.load(); };
+      pump(g, 4, [] { return false; });
+      const int r1 = hostRealm();
+      pump(g, 2, [] { return false; });
+      check(g.me->realm == REALM_SHIP && r1 == REALM_SHIP && hostRealm() == REALM_SHIP,
+            "a newcomer guest starts aboard the ship (their game: realm " + std::to_string(g.me->realm) + ", the host's: " + std::to_string(r1) + ")");
+    }
     // the ship docked at the waystation, the guest given a hab module, still aboard the ship (not at the workshop)
     std::atomic<int> hostSpine{-1};
     onServer([&](Level& lv) {
