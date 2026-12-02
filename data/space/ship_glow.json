@@ -233,6 +233,20 @@
     160
    ]
   ],
+  "sk_air_curtain": [
+   [
+    "1A8CFF",
+    255
+   ],
+   [
+    "2FA8FF",
+    220
+   ],
+   [
+    "8FD6FF",
+    255
+   ]
+  ],
   "sk_ceiling_light": [
    [
     "FFF4E0",

@@ -79,6 +79,17 @@ const std::map<std::string, Builder>& builders() {
       {"toolbox", {prop::toolboxP, 600}},
       {"cable_coil", {prop::cableCoilP, 600}},
       {"burnt_panel", {prop::burntPanelP, 1000, vec3(-0.5f), vec3(0.5f, 0.5f, 0.9f)}},   // (its hatch swung out into the room)
+      {"fabricator", {prop::fabricatorP, 1200, vec3(-0.5f), vec3(0.5f, 1.0f, 0.5f)}},
+      {"breaker", {prop::breakerP, 1000, vec3(-0.5f), vec3(0.5f, 0.5f, 0.7f)}},
+      {"fuel_tank", {prop::fuelTankP, 1000}},
+      {"life_support", {prop::lifeSupportP, 1000}},
+      {"nav_table", {prop::navTableP, 800}},
+      {"drive_base", {prop::driveBaseP, 1000}},
+      {"drive_coil", {prop::driveCoilP, 1000}},
+      {"drive_cap", {prop::driveCapP, 1000}},
+      {"mended_panel", {prop::mendedPanelP, 800}},
+      {"holo_scan", {prop::holoScanP, 600, vec3(-0.5f), vec3(0.5f, 0.85f, 0.5f)}},
+      {"holo_ship", {prop::holoShipP, 600, vec3(-0.5f), vec3(0.5f, 0.85f, 0.5f)}},
   };
   return B;
 }
@@ -98,6 +109,11 @@ u64 propModelsStamp(const TileSet& ts) {
   return h;
 }
 
+u8 propMeta(bool facing6, u8 meta) {
+  if (!facing6) return meta;
+  static const u8 TURN[6] = {0, 0, 2, 0, 1, 3};   // (front -z: its back +z, 2; +z: 0; -x: its back +x, 1; +x: 3)
+  return TURN[std::min(5, meta & 7)];
+}
 mat4 propCellMatrix(const PlaceRec* placed, int sinkPx, u8 meta) {
   static const float TURN[4] = {0.f, -PI / 2, PI, PI / 2};
   // square in its cell: the model's middle over the cell's, its foot on the floor (or the slab under it), turned
@@ -115,7 +131,8 @@ size_t propBudget(const std::string& name) { auto it = builders().find(name); re
 const std::vector<PropScreen>& propScreens(const std::string& name) {
   static const std::vector<PropScreen> none;
   return name == "helm_console" ? prop::helmScreens() : name == "crt_monitor" ? prop::crtScreens() : name == "status_kiosk" ? prop::kioskScreens()
-       : name == "wall_terminal" ? prop::terminalScreens() : none;
+       : name == "wall_terminal" ? prop::terminalScreens() : name == "fabricator" ? prop::fabricatorScreens() : name == "holo_scan" ? prop::holoScanScreens()
+       : name == "holo_ship" ? prop::holoShipScreens() : none;
 }
 bool propOnWall(const std::string& name) { auto it = builders().find(name); return it != builders().end() && it->second.wall; }
 bool propBounds(const std::string& name, vec3& lo, vec3& hi) {
