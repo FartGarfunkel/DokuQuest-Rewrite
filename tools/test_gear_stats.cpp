@@ -220,7 +220,7 @@ int main(int argc, char** argv) {
   {
     const StatLine* tank = nullptr; std::vector<StatLine> sl = gearStats(p);
     for (const StatLine& l : sl) if (l.key == "pack.tank") tank = &l;
-    check(tank && near(tank->total, 4.0f, 0.01f) && tank->src.size() >= 2, "a jetpack and Jet Tuning Mk1: the Stats tab's tank line, 2.75 s + 1.25 s (" + F(tank ? tank->total : 0) + " s)");
+    check(tank && near(tank->total, 2.75f * 1.25f, 0.01f) && tank->src.size() >= 2, "a jetpack and Jet Tuning Mk1: the Stats tab's tank line, 2.75 s x1.25 (" + F(tank ? tank->total : 0) + " s)");
   }
   p.cape[0].clear(); p.tech[PACK_TECH0].clear();
 
