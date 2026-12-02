@@ -66,16 +66,26 @@ static void markRealmGlow(TileSet& ts) {
 }
 
 // The ship kit's lit strips, runners, screens and lights (tools/port/ship_kit.py): data/space/ship_glow.json lists, per
-// picture, the colours that glow and how brightly; a pixel within 24 of one (on every channel) glows that much.
-static void markShipGlow(TileSet& ts) {
-  auto j = readJson(dataDir() / "space" / "ship_glow.json");
+// picture, the colours that glow and how brightly; a pixel within 24 of one (on every channel) glows that much. The same
+// for the fragment guardians' pictures (tools/port/guardian_bodies.py: the lava in a titan's seams, a core's light):
+// data/creature_glow.json, where a picture may also say {"lumAbove": n, "amount": a} (every pixel brighter than n glows).
+static void markShipGlow(TileSet& ts, const char* rel = "space/ship_glow.json") {
+  auto j = readJson(dataDir() / rel);
   if (!j || !j->contains("tiles") || !(*j)["tiles"].is_object()) return;
   if (ts.emissive.size() < (size_t)ts.count * ts.size * ts.size) return;
   const int S = ts.size;
   struct Glow { int r, g, b, amount; };
   for (auto& [name, list] : (*j)["tiles"].items()) {
     auto it = ts.index.find(name);
-    if (it == ts.index.end() || it->second < 0 || it->second >= ts.count || !list.is_array()) continue;
+    if (it == ts.index.end() || it->second < 0 || it->second >= ts.count) continue;
+    if (list.is_object()) {   // (every pixel brighter than lumAbove)
+      const int minLum = list.value("lumAbove", 256), amount = std::clamp(list.value("amount", 255), 0, 255);
+      const u8* p = ts.tile(it->second);
+      u8* em = ts.emissive.data() + (size_t)it->second * S * S;
+      for (int i = 0; i < S * S; i++) { const u8* c = p + i * 4; if (c[3] >= 16 && (c[0] * 3 + c[1] * 6 + c[2]) / 10 >= minLum) em[i] = std::max<u8>(em[i], (u8)amount); }
+      continue;
+    }
+    if (!list.is_array()) continue;
     std::vector<Glow> cs;
     for (const json& e : list) {
       if (!e.is_array() || e.size() < 2 || !e[0].is_string() || !e[1].is_number()) continue;
@@ -121,6 +131,7 @@ bool loadBuiltinTiles(TileSet& ts) {
   ts.emissive.assign((size_t)ts.count * S * S, 0);
   markRealmGlow(ts);
   markShipGlow(ts);
+  markShipGlow(ts, "creature_glow.json");
   loadBuiltinTileVariants(ts);   // the ship kit's panels with several looks (data/tile_variants.json)
   ts.res.assign(ts.count, (u8)S);
   if (tj->contains("res") && (*tj)["res"].is_array()) for (int t = 0; t < ts.count && t < (int)(*tj)["res"].size(); t++) ts.res[t] = (u8)(*tj)["res"][t].get<int>();

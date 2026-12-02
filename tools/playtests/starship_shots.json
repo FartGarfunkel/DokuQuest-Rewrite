@@ -1,0 +1,92 @@
+{
+ "_comment": "A starship family's ship (sim/starships.h: the rule shipStarship=family:seed) in flight on the test pad: from the port quarter and from above the starboard quarter. Start as tools/playtests/ship_mount_shots.json with --rule shipStarship=<family>:<seed>.",
+ "steps": [
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "aimShip",
+   "what": "breaker"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "do": "cmd",
+   "text": "/time set 3000"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "wait": 20,
+   "do": "shipLevel",
+   "n": 5
+  },
+  {
+   "do": "key",
+   "key": "F1"
+  },
+  {
+   "do": "tp",
+   "x": -19.5,
+   "y": 1670,
+   "z": -16.5
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 0,
+   "y": 1664.5,
+   "z": 0
+  },
+  {
+   "wait": 600,
+   "do": "shot",
+   "path": "s1_port_quarter.png"
+  },
+  {
+   "do": "tp",
+   "x": 17.5,
+   "y": 1674,
+   "z": 18.5
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 0,
+   "y": 1664.5,
+   "z": 0
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "s2_starboard_aft_above.png"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

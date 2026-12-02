@@ -1,5 +1,6 @@
 // sim/ship_builder.cpp — see ship_builder.h.
 #include "sim/ship_builder.h"
+#include "sim/starships.h"
 #include "sim/ship_workshop.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -69,6 +70,11 @@ bool shipAssemblyOfInfo(LevelInfo& info, const fs::path& folder, ShipAssembly& o
   if (rec.is_object() && rec.contains("assembly") && shipAssemblyFromJson(rec["assembly"], out)) return true;
   const json& rules = info.rules;
   if (rules.is_object() && rules.contains("shipAssembly") && rules["shipAssembly"].is_string() && shipAssembly(rules["shipAssembly"].get<std::string>(), info.seed, out)) return true;
+  // (the rule shipStarship, "family" or "family:seed": a starship family's ship on the test pad, sim/starships.h)
+  if (rules.is_object() && rules.contains("shipStarship") && rules["shipStarship"].is_string()) {
+    const std::string v = rules["shipStarship"].get<std::string>(); const size_t c = v.find(':');
+    if (starshipAssembly(v.substr(0, c), c == std::string::npos ? 1ull : std::strtoull(v.c_str() + c + 1, nullptr, 10), out)) return true;
+  }
   return shipAssembly(design, info.seed, out, shipCutsOfInfo(info, folder));
 }
 
@@ -103,6 +109,11 @@ std::vector<ShipSnap> shipSnaps(const ShipAssembly& a, const std::string& module
     bool taken = false;
     for (const PlacedModule& m : a.mounts) taken |= m.on == (int)i && m.face == f && m.def->kind == d->kind;
     if (taken || (sideKind(d->kind) && faceTaken(a, (int)i, f, false))) continue;
+    // (a side part never over a room's doorway: the way in stays clear)
+    if (sideKind(d->kind) || d->kind == "structure") {
+      const json& door = a.spine[i].params.value("door", json());
+      if (door.is_array() && !door.empty() && door[0].is_number() && ((door[0].get<int>() < 0 && f == "port") || (door[0].get<int>() > 0 && f == "starboard"))) continue;
+    }
     ShipSnap s; s.module = module; s.on = (int)i; s.face = f; s.label = std::string("the ") + nameOf(a.spine[i].def) + "'s " + faceWord(f);
     out.push_back(s);
   }

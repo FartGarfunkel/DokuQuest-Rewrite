@@ -4,6 +4,7 @@
 #include "ui/screen_apps.h"
 #include "client/session.h"
 #include "sim/ship.h"
+#include "sim/ship_fly.h"
 #include "sim/commands.h"
 #include "sim/shipcomp.h"
 #include "sim/shipcomp_font.h"
@@ -127,6 +128,10 @@ void appShip(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
   row("POWER", power ? "ON" : "OFF", power ? ui.th.good : ui.th.warn);
   row("FUEL", std::to_string(shipFuel(*lv)) + "/" + std::to_string(shipFuelCap(*lv)), ui.th.ink);
   if (bw > 30) { ui.bar(vec2(x2, y - 2), vec2(x2 + bw, y + 6), shipFuel(*lv) / (float)std::max(1, shipFuelCap(*lv)), ui.th.ink); y += 10; }
+  {   // the launch thrusters' charge (sim/ship_fly.h): a take-off's worth or not
+    const ShipFlightInfo FI = shipFlightInfo(*lv);
+    row("LIFT", std::to_string((int)FI.launch) + "/" + std::to_string((int)FI.launchMax), FI.launch >= FI.launchCost ? ui.th.ink : ui.th.warn);
+  }
   if (shipInTransit(*lv)) {
     std::string to = sh.contains("travel") && sh["travel"].is_object() ? sh["travel"].value("to", std::string()) : std::string();
     row("UNDER WAY", std::to_string((int)std::ceil(shipTransitLeft(*lv))) + "S TO " + shortPlace(to), ui.th.hot);
@@ -367,6 +372,11 @@ void appStars(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
       if (m.visited && !m.here) ui.ring(q, vec2(r + 2.2f), ui.th.good, 200);
       if (m.here) ui.ring(q, vec2(r + 3.5f), ui.th.hot, std::fmod(ui.time, 0.8) < 0.5 ? 255 : 110, 1.5f);
       if (m.s.centre) ui.ring(q, vec2(r + 5.f), ui.th.hot, 200, 1.5f);
+      if (m.sitesFound || m.sitesLocated) {   // (places marked on its worlds, sim/far_sites.h: a small diamond over it, warm while one is still to find)
+        const u32 sc = m.sitesLocated ? ui.th.hot : ui.th.good; const vec2 d = q + vec2(0, -r - 5.f);
+        ui.line(d + vec2(0, -3), d + vec2(3, 0), sc, 230, 1.2f); ui.line(d + vec2(3, 0), d + vec2(0, 3), sc, 230, 1.2f);
+        ui.line(d + vec2(0, 3), d + vec2(-3, 0), sc, 230, 1.2f); ui.line(d + vec2(-3, 0), d + vec2(0, -3), sc, 230, 1.2f);
+      }
     }
     if (!m.here && ui.spot(5000 + i, q - vec2(5), q + vec2(5)) && !c.remote) { setGalaxyMapChoice(m.s.key); chosen = m.s.key; st.sel = i; }
   }
@@ -435,6 +445,7 @@ void appStars(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
   else if (V.range > 0) line(lyText(m.ly - V.range) + " PAST YOUR DRIVE", ui.th.warn);
   else line("NO JUMP DRIVE YET", ui.th.warn);
   if (m.visited) line("BEEN HERE", ui.th.good);
+  if (m.sitesFound || m.sitesLocated) line("SITES " + std::to_string(m.sitesFound) + " FOUND" + (m.sitesLocated ? "  " + std::to_string(m.sitesLocated) + " LOCATED" : std::string()), m.sitesLocated ? ui.th.hot : ui.th.good);
   { const int b = galaxyBand(m.s.coreLy()); line(m.s.centre ? "THE CENTRE" : b == 0 ? "THE RIM" : "BAND " + std::to_string(b) + " IN", ui.th.dim); }
   if (listed) line("FUEL " + std::to_string(nd.cost) + "  ~" + std::to_string((int)std::lround(nd.seconds + 3)) + "S", ui.th.ink);
   if (listed && !nd.why.empty() && !nd.can && m.reach && V.range > 0) line(upper(nd.why), ui.th.warn);

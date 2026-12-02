@@ -691,7 +691,9 @@ static void checkBabyAndLook() {
   }
   CHECK(stand.empty(), "the walkers stand on their feet, nothing of them lower than their voxel models%s", stand.c_str());
   bool voxel = true;
-  for (auto& [key, def] : reg().models.items()) { const RigModel* M = rigModel(key); if (M && lowPolyCreatureFor(*M, 0)) voxel = false; }
+  // (but the fragment guardians: sculpted in both looks, never a voxel body: tools/test/guardian_models_test.cpp)
+  auto guardian = [](const std::string& k) { return reg().mobs.is_object() && reg().mobs.contains(k) && reg().mobs[k].is_object() && reg().mobs[k].contains("trailGuardian"); };
+  for (auto& [key, def] : reg().models.items()) { const RigModel* M = rigModel(key); if (M && !guardian(key) && lowPolyCreatureFor(*M, 0)) voxel = false; }
   for (const std::string& key : SPECIES) voxel = voxel && lowPolyCreatureFor(*rigModel(key), 1);
   CHECK(voxel, "the voxel look keeps every creature's voxel model; the low-poly look shapes these");
   // a model of the same name on another rig (an imported one, data/local_models) is left as it is: nothing of it shaped

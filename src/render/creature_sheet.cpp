@@ -99,6 +99,10 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
       m.saddled = e.value("saddled", false);
       m.inWater = e.value("water", false);   // water: swimming (a fish upright, a squid's arms spread)
       m.puffed = e.value("puffed", false);   // puffed: a pufferfish blown up
+      // data: the creature's own state (a guardian standing open: {"gExposed": 2}; mid-move: {"gMove": {"k": "pulse", "t": 1}});
+      // swing: mid-blow (seconds of its swing left)
+      if (e.contains("data") && e["data"].is_object()) { if (!m.data.is_object()) m.data = json::object(); m.data.update(e["data"]); }
+      if (e.contains("swing")) m.swingT = e.value("swing", 0.f);
       if (e.contains("tilt") && e["tilt"].is_array() && e["tilt"].size() == 2) {   // tilt: [pitch, roll] on a wall or a ceiling, as a spider climbs
         m.hasTilt = true; m.surfaceTilt = vec2(e["tilt"][0].get<float>(), e["tilt"][1].get<float>()); m.tp = m.surfaceTilt.x; m.tr = m.surfaceTilt.y; m.climbing = true;
       }

@@ -30,6 +30,13 @@ mat4 measuredMountFrame(const Section& h, const std::string& face) {
   return glm::translate(mat4(1), vec3(tx, ty, tz)) * glm::scale(mat4(1), vec3(sx * m, m, -m));
 }
 
+mat4 measuredCutLocal(const json& params, const json& cut) {
+  const json& o = cut.is_object() && cut.contains("offset") ? cut["offset"] : params.value("offset", json());
+  vec3 off(0); if (o.is_array() && o.size() >= 3) off = vec3(o[0].get<float>(), o[1].get<float>(), o[2].get<float>());
+  const float turn = cut.is_object() ? cut.value("turn", 0.f) : 0.f;
+  return glm::translate(mat4(1), off) * glm::rotate(mat4(1), glm::radians(turn), AY);
+}
+
 namespace {
 
 const char* cutOf(const std::string& face) { return face == "top" ? "top" : face == "belly" ? "belly" : face == "aft" ? "aft" : "side"; }
@@ -48,9 +55,9 @@ void measuredMount(Builder& b, PartCtx& c) {
   const json& G = c.p.value(cut, json());
   if (!G.is_object()) return;
   const Section& h = c.host();
-  // (an offset in the part's own frame first: a part measured round its cell's middle set out beside its face)
-  vec3 off(0); if (const auto o = c.nums("offset"); o.size() >= 3) off = vec3(o[0], o[1], o[2]);
-  mat4 M = measuredMountFrame(h, face) * turn * glm::translate(mat4(1), off);
+  // (an offset in the part's own frame first: a part measured round its cell's middle set out beside its face; a turn about
+  // its up before that: a fairing stood out from a side)
+  mat4 M = measuredMountFrame(h, face) * turn * measuredCutLocal(c.p, G);
   // a folding wing: built folded up (landed), lying out flat in flight (a moving part about the line it's hinged on)
   const float fold = c.num("fold", 0.f);
   const u8 keep = b.part;

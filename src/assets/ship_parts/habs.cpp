@@ -69,6 +69,15 @@ void habCore(Builder& b, PartCtx& c) {
     r.holes.push_back({d.side, Hole{d.a0 - d.thick, d.a1 + d.thick, -5.f, 9.f, false}});
   }
   ringOutside(b, S, r);
+  // a wide room's frame (the reference's 2x2: four cells, the walls between them gone): a beam down the middle of its
+  // ceiling where the cells' walls met, the ring's rib at its middle frame the beam across
+  if (c.p.value("centreBeams", false) && hi.size() >= 5) {
+    // (its underside and two sides in timber a cell at a time, its top against the ceiling)
+    const float y = hi[4].y, w = 0.14f, d = 0.26f, za = std::min(S.zBack(), S.zNose()) + 0.5f, zb = std::max(S.zBack(), S.zNose()) - 0.5f;
+    const int t = roomPics().timber;
+    platePatch(b, vec3(-w, y - d, za), vec3(w, y - d, za), vec3(w, y - d, zb), vec3(-w, y - d, zb), t, -AY);
+    for (float s : {-1.f, 1.f}) platePatch(b, vec3(s * w, y, za), vec3(s * w, y, zb), vec3(s * w, y - d, zb), vec3(s * w, y - d, za), t, vec3(s, 0, 0));
+  }
   if (!hasDoor) return;
   doorway(b, d);
   // ---- its bay inside: the room's curved wall gives way over the doorway's span (the shape's igaps) to a flat wall at the
