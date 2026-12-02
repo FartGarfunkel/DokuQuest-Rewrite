@@ -114,6 +114,7 @@ bool shipAssembly(const std::string& design, i32 seed, ShipAssembly& out, const 
     p.variant = e.contains("variant") ? e.value("variant", 0) : shipModuleCut(*p.def, seed, fixed);
     p.variant = std::clamp(p.variant, 0, (int)p.def->variants.size() - 1);
     p.cut = p.def->cutIds[(size_t)p.variant];
+    if (e.contains("params") && e["params"].is_object()) p.own = e["params"];
     p.params = merged(merged(p.def->params, p.def->variants[(size_t)std::clamp(p.variant, 0, (int)p.def->variants.size() - 1)]), e.value("params", json::object()));
     return true;
   };

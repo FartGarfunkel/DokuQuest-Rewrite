@@ -8,6 +8,6 @@ MODULES = {
         'variants': [{'id': 'stock'}, {'id': 'small', 'size': 2.0}],
         'stats': {'cargo': 1},
         # its cell (gen/ship_shell.h, from its host's fore cell): a floor hatch in the deck over the platform's middle
-        'interior': {'ops': [{'op': 'cells', 'block': 'sk_floor_hatch', 'at': [[0, -1, 6]]}]},
+        'interior': {'ops': [{'op': 'cells', 'block': 'sk_floor_hatch', 'meta': 8, 'at': [[0, -1, 6]]}]},   # (its top half: flush with the deck)
     },
 }

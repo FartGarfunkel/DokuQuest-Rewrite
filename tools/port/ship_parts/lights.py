@@ -5,19 +5,19 @@ MODULES = {
     'light_nav': {   # red to port, green to starboard, white on the middle line
         'kind': 'light', 'name': 'Navigation Light',
         'params': {'at': [2.0, 2.5], 'housing': 'dome', 'colour': 'auto'},
-        'variants': [{}, {'housing': 'wedge'}, {'housing': 'stalk'}],
+        'variants': [{'id': 'v0'}, {'id': 'v1', 'housing': 'wedge'}, {'id': 'v2', 'housing': 'stalk'}],
         'stats': {},
     },
     'light_flood': {   # a floodlight on a yoke
         'kind': 'light', 'name': 'Floodlight',
         'params': {'at': [2.0, 2.5], 'size': 0.17},
-        'variants': [{}, {'size': 0.14}, {'size': 0.2}],
+        'variants': [{'id': 'v0'}, {'id': 'v1', 'size': 0.14}, {'id': 'v2', 'size': 0.2}],
         'stats': {},
     },
     'light_strip': {   # a running light: lit segments in a dark channel
         'kind': 'light', 'name': 'Light Strip',
         'params': {'at': [2.0, 2.5], 'len': 1.5, 'colour': 'amber', 'segments': 5},
-        'variants': [{}, {'colour': 'azure', 'segments': 7}, {'len': 1.2, 'segments': 3}],
+        'variants': [{'id': 'v0'}, {'id': 'v1', 'colour': 'azure', 'segments': 7}, {'id': 'v2', 'len': 1.2, 'segments': 3}],
         'stats': {},
     },
 }

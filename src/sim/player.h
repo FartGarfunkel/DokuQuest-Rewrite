@@ -90,6 +90,11 @@ public:
   float suitTank = -1;              // the helmet's tank, seconds of air (-1: full, the next time it's asked)
   bool visorDown = false;           // the helmet's visor, shut against bad air
   float visorT = 0, suitWarn = 0;   // good air breathed since it went bad (the visor lifts after half a second); the next warning chime
+  float suitReserve = -1;           // the Emergency Air tech's reserve, seconds (-1: full, the next time it's asked: sim/suit.h)
+  // what the others are told of your air (net/: the helm's and the tablets' warnings for the crew, the cord to your belt):
+  // the tank's share (0..100) and AIR_* flags (sim/air_lines.h)
+  u8 airPct = 100, airFlags = 0;
+  float chokeT = 0;                 // the next gasp while choking (sim/controller.cpp)
   std::vector<ItemStack> shield;   // the shield slot: strapped on the forearm of the hand with no weapon in it, that hand still free
   bool atkOff = false;             // the swing going is the off hand's (sim/combat.cpp: the left hand's weapon, mirrored)
   ItemStack cursor;                 // stack held by the mouse in inventory screens

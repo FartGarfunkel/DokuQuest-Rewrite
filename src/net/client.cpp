@@ -496,6 +496,7 @@ void NetClient::sendMe() {
   }
   // the combat batch (sim/combat_rpg.h): our game rolls and raises the shield, the host's decides the hits, so it has to know
   m["st"] = std::round(p.stamina * 10) / 10;
+  if (p.airFlags || p.airPct < 100) m["ox"] = json::array({p.airPct, p.airFlags});   // our air (sim/air_lines.h): the crew's warnings, the cord to our belt
   if (p.dodgeT > 0) { m["dg"] = r3(p.dodgeT); m["dy"] = r3(p.dodgeYaw); }
   if (p.blockT > 0) m["bk"] = r3(p.blockT);
   if (p.atkMove) { m["am"] = p.atkMove; m["at"] = r3(p.atkT); m["ay"] = r3(p.atkYaw); m["ap"] = r3(p.atkPitch); if (p.atkOff) m["ao"] = 1; }   // a swing (sim/attack_moves.h): drawn on the others' screens
