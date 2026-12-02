@@ -461,6 +461,12 @@ add_test(NAME lowpoly_goods COMMAND test_lowpoly_goods)
 add_dependencies(test_lowpoly_goods dq_runtime_data)
 # Dying (headless: the player's body keeps every slot and gives it back, the death compass with two bodies, saving,
 # lava and the void, a creature going limp). Run: build/test_death
+# A bed anywhere (sim/beds.h): two blocks long; every realm; the night where it is; dying brings you back to it, aboard the
+# ship wherever it flew; kept through a save; a guest's bed aboard the host's ship. Run: build/test_beds
+add_executable(test_beds tools/test_beds.cpp)
+target_link_libraries(test_beds PRIVATE dqcore)
+add_test(NAME beds COMMAND test_beds)
+add_dependencies(test_beds dq_runtime_data)
 add_executable(test_death tools/test_death.cpp)
 target_link_libraries(test_death PRIVATE dqcore)
 add_test(NAME death COMMAND test_death)

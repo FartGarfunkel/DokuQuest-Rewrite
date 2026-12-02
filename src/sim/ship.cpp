@@ -680,8 +680,12 @@ struct ShipSystem : LevelSystem {
       }
       // just beamed aboard: held at the pad until the ship's deck is there under you
       if (p.realm == REALM_SHIP && p.data["ship"].value("arriving", false)) {
-        if (shipLoaded(lv)) p.data["ship"].erase("arriving");
-        else { p.pos = padStand(lv); p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0; }
+        if (shipLoaded(lv)) { p.data["ship"].erase("arriving"); p.data["ship"].erase("holdAt"); }
+        else {
+          const json h = p.data["ship"].value("holdAt", json());   // (woken at a bed aboard: held there, sim/beds.h)
+          p.pos = h.is_array() && h.size() >= 3 ? vec3(h[0].get<float>(), h[1].get<float>(), h[2].get<float>()) : padStand(lv);
+          p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0;
+        }
       }
       // adrift in open space round the ship: past 40 blocks its tractor beam draws you back toward it, past 64 its teleporter
       // catches you and brings you back aboard (and anything that falls far below the deck)
@@ -971,6 +975,11 @@ bool shipTravel(Level& lv, Player& p, const std::string& to) {
 
 std::string shipFaultKind(Level& lv) { return faultKind(lv); }
 void shipStartFault(Level& lv, const std::string& kind) { startFault(lv, kind); }
+void shipHoldAt(Level& lv, Player& p, vec3 at) {
+  if (lv.isRemote() || !shipWorld(lv) || !p.data.contains("ship") || !p.data["ship"].is_object()) return;
+  loadShip(lv);
+  p.data["ship"]["arriving"] = true; p.data["ship"]["holdAt"] = json::array({at.x, at.y, at.z});
+}
 
 void shipTravelOrSend(Level& lv, Player& p, const std::string& to) {
   if (lv.isRemote()) contentAction(lv, p, "shipTravel", json{{"to", to}});

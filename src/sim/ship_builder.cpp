@@ -5,6 +5,7 @@
 #include "sim/player.h"
 #include "sim/crafting.h"
 #include "sim/content.h"
+#include "sim/beds.h"
 
 #include "common/seeds.h"
 #include "gen/ship_shell.h"
@@ -240,6 +241,7 @@ void shipApplyAssembly(Level& lv, const ShipAssembly& from, const ShipAssembly& 
     json& rec = lv.info.data["ship"];
     if (!rec["rowShifts"].is_array()) rec["rowShifts"] = json::array();
     rec["rowShifts"].push_back(json::array({z0, dz}));   // (the design's fittings and places follow: shipLayoutOf)
+    for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer()) bedSpawnNow(lv, *static_cast<Player*>(e.get()));   // (a bed aboard moves with its row: sim/beds.h)
   }
   // then the cells the shells differ in (fittings in cells both leave alone are kept)
   using Key = std::tuple<int, int, int>;
