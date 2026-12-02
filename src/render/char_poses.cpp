@@ -178,7 +178,7 @@ void charMorePoses(CharAngles& A, const CharPose& pose) {
   // ---- a multitool in the right hand (sim/multitool.h): held ready before the chest, the forearm forward and the tool
   // pointing ahead; at work raised along the look, the elbow nearly straight (the beam leaves its mouth where you aim) ----
   if (pose.mtool && pose.bow <= 0 && pose.eat <= 0 && !pose.gui && !pose.scope && !pose.atkMove) {
-    static float W[12] = {1.5f, 0.3f, 0.f, 0.3f, 0.f, 0.f, 0.9f, 0.28f, 0.f, 0.85f, 0.f, 0.f}; static bool wl = false;   // (DQ_DEV_MTOOL: at work, then ready)
+    static float W[12] = {1.4f, 0.08f, 0.f, 0.25f, 0.f, 0.f, 0.95f, 0.08f, 0.f, 0.85f, 0.f, 0.f}; static bool wl = false;   // (DQ_DEV_MTOOL: at work, then ready)
     if (!wl) { wl = true; if (const char* v = std::getenv("DQ_DEV_MTOOL")) std::sscanf(v, "%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f", &W[0], &W[1], &W[2], &W[3], &W[4], &W[5], &W[6], &W[7], &W[8], &W[9], &W[10], &W[11]); }
     const float* w = pose.mtool >= 2 ? W : W + 6;
     A.armR = vec3(w[0] + pitch * (pose.mtool >= 2 ? 1.f : 0.5f), w[1], w[2]); A.foreR = vec3(w[3], w[4], w[5]);

@@ -5,6 +5,8 @@
 #include "core/registry.h"
 #include "sim/content.h"
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/suit.h"
@@ -40,6 +42,38 @@ ItemStack benchItem(World& w, ivec3 at) {
   const json* e = w.blockEntity(at.x, at.y, at.z);
   if (!e || !e->is_object() || !e->contains("bench")) return ItemStack();
   return ItemStack::fromJson((*e)["bench"]);
+}
+
+std::vector<BenchLine> benchCard(World& w, ivec3 at, const ItemStack& held) {
+  std::vector<BenchLine> v;
+  const ItemStack on = benchItem(w, at);
+  if (!isMultitool(on)) return v;
+  const MultitoolSpec m = multitoolSpec(on);
+  v.push_back({multitoolName(on), 0});
+  v.push_back({"Upgrades " + std::to_string(m.mods.size()) + " of " + std::to_string(multitoolSlots(m.cls)), 1});
+  for (const std::string& id : m.mods) { const TechRoll r = rollTechModule(id); if (!r.ok()) continue; v.push_back({techModuleName(r), 10 + r.cls}); v.push_back({"  " + techModuleLine(r), 1}); }
+  const std::string mod = techModuleOf(held);
+  if (mod.empty()) return v;
+  const TechRoll r = rollTechModule(mod);
+  if (!r.ok() || r.target != "tool") return v;
+  v.push_back({"Fitting " + techModuleName(r) + ":", 10 + r.cls});
+  const std::string why = fitModuleProblem(on, r.id);
+  if (!why.empty()) { v.push_back({why, 3}); return v; }
+  ItemStack after = on; fitModule(after, r.id);
+  const MultitoolStats A = multitoolStats(m), B = multitoolStats(multitoolSpec(after));
+  auto field = [](const MultitoolStats& S, const std::string& k) {
+    return k == "mine" ? S.speed : k == "heat" ? S.heatTime : k == "drain" ? S.drain : k == "cool" ? S.coolTime : k == "scan" ? S.scan : k == "dmg" ? S.boltDmg
+         : k == "rate" ? S.boltRate : k == "clip" ? S.clip : k == "shape" ? S.shape : k == "charge" ? S.chargeMax : 0.f;
+  };
+  auto num = [](float x) { char b[24]; snprintf(b, sizeof b, std::fabs(x - std::round(x)) < 0.05f ? "%.0f" : "%.1f", x); return std::string(b); };
+  for (auto& [k, val] : r.stats) {
+    const TechStatDef* d = techStat(k);
+    const float a = field(A, k), b = field(B, k);
+    const bool better = d && d->better == "low" ? b < a : b > a;
+    v.push_back({(d ? d->name : k) + "  " + num(a) + "  ->  " + num(b), better ? 2 : 3});
+    (void)val;
+  }
+  return v;
 }
 
 std::vector<std::string> shipTechIds(Level& lv) {

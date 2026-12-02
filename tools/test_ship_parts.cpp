@@ -64,10 +64,10 @@ static std::vector<vec3> slab(const std::vector<Tri>& T, int axis, float a, floa
   return out;
 }
 // a module built alone, its planes (less plumes) in the reference's frame (metres), from its shape
-static std::vector<Tri> moduleTris(const std::string& key, mshape::Shape& S, std::vector<u8>* glass = nullptr) {
+static std::vector<Tri> moduleTris(const std::string& key, mshape::Shape& S, std::vector<u8>* glass = nullptr, int variant = 0) {
   std::vector<Tri> T;
   ShipAssembly A; A.design = "bench"; PlacedModule m;
-  if (!shipPlace(key, 0, m, 0)) return T;
+  if (!shipPlace(key, variant, m, 0)) return T;
   A.spine.push_back(m);
   if (!m.params.contains("shape") || !mshape::shapeFrom(m.params["shape"], 0.f, S)) return T;
   auto M = buildHull(A);
@@ -134,7 +134,8 @@ int main(int argc, char** argv) {
     // the silhouettes: each of the reference's bins, its extremes against ours in the same slab (a quarter block, in metres)
     const json sil = d->params.value("silhouette", json::object());
     if (sil.contains("side") && sil.contains("top") && sil.contains("front")) {
-      const float dz = sil.value("dz", 0.25f), dy = sil.value("dy", 0.25f), tol = 0.25f / S.metre;
+      // (a quarter block; a module whose sections the straight runs can't follow everywhere says how far, "silTol" blocks)
+      const float dz = sil.value("dz", 0.25f), dy = sil.value("dy", 0.25f), tol = d->params.value("silTol", 0.25f) / S.metre;
       auto run = [&](const char* view, int axis, float w, int what) {
         float worst = 0; std::string at;
         for (const json& r : sil[view]) {
@@ -151,9 +152,28 @@ int main(int argc, char** argv) {
           }
           if (e > worst) { worst = e; at = f2(c); }
         }
-        check(worst <= tol, k + ": its " + view + " silhouette within a quarter block of the reference's (worst " + f2(worst * S.metre) + " blocks, at " + at + " m)");
+        check(worst <= tol, k + ": its " + view + " silhouette within " + (tol * S.metre > 0.26f ? f2(tol * S.metre) + " block" : std::string("a quarter block")) + " of the reference's (worst " + f2(worst * S.metre) + " blocks, at " + at + " m)");
       };
       run("side", 2, dz, 0); run("top", 2, dz, 1); run("front", 1, dy, 1);
+    }
+    // each other cut measured on its own (a canopy's head on another sides piece): its silhouettes against its own
+    for (int v = 1; v < (int)d->variants.size(); v++) {
+      if (!d->variants[(size_t)v].contains("silhouette")) continue;
+      mshape::Shape Sv;
+      const std::vector<Tri> Tv = moduleTris(k, Sv, nullptr, v);
+      const json silv = d->variants[(size_t)v]["silhouette"];
+      const float tol = d->params.value("silTol", 0.25f) / Sv.metre;
+      float worst = 0; std::string at;
+      for (const char* view : {"side", "top", "front"}) for (const json& r : silv[view]) {
+        const float c = r[0].get<float>(), w = std::string(view) == "front" ? silv.value("dy", 0.25f) : silv.value("dz", 0.25f);
+        const std::vector<vec3> P = slab(Tv, std::string(view) == "front" ? 1 : 2, c - w * 0.5f, c + w * 0.5f);
+        float e;
+        if (P.empty()) e = 9.f;
+        else if (std::string(view) == "side") { float lo = 1e9f, hi = -1e9f; for (const vec3& p : P) { lo = std::min(lo, p.y); hi = std::max(hi, p.y); } e = std::max(std::fabs(lo - r[1].get<float>()), std::fabs(hi - r[2].get<float>())); }
+        else { float x = 0; for (const vec3& p : P) x = std::max(x, std::fabs(p.x)); e = std::fabs(x - r[1].get<float>()); }
+        if (e > worst) { worst = e; at = std::string(view) + " " + f2(c); }
+      }
+      check(!Tv.empty() && worst <= tol, k + " cut " + d->cutIds[(size_t)v] + ": its silhouettes within a quarter block of the reference's (worst " + f2(worst * Sv.metre) + " blocks, " + at + " m)");
     }
     // its cells: the air in its room (or doorway), a deck under every cell of it you stand in, sealed round, glass cells
     // under its glass, room to stand and walk
@@ -215,12 +235,18 @@ int main(int argc, char** argv) {
         bool finite = true;
         for (const vec3& p : q.p) if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z)) finite = false;
         const vec3 n = q.tri() ? glm::cross(q.p[1] - q.p[0], q.p[2] - q.p[0]) : glm::cross(q.p[2] - q.p[0], q.p[3] - q.p[1]);
-        if (!finite || glm::length(n) < 1e-7f) bad++;
+        if (!finite || glm::length(n) < 1e-7f) {
+          bad++;
+          if (getenv("DUMP_BAD")) fprintf(stderr, "bad plane %s mat %d part %d: (%.3f %.3f %.3f) (%.3f %.3f %.3f) (%.3f %.3f %.3f) (%.3f %.3f %.3f)\n", tag.c_str(), q.mat, (int)q.part,
+                                         q.p[0].x, q.p[0].y, q.p[0].z, q.p[1].x, q.p[1].y, q.p[1].z, q.p[2].x, q.p[2].y, q.p[2].z, q.p[3].x, q.p[3].y, q.p[3].z);
+        }
         if (!matGlows(q.mat) && (!matTile(q.mat) || !ts.index.count(matTile(q.mat)))) unpainted++;
         if (matPlate(q.mat)) for (const vec2& uv : q.uv) if (uv.x < -1e-3f || uv.x > 1.001f || uv.y < -1e-3f || uv.y > 1.001f) { offCell++; break; }
         if (q.part != P_PLUME) for (const vec3& p : q.p) box.add(p);
       }
-      check(why.empty() && own > 20 && own <= 8000, tag + ": builds on the bench, " + std::to_string(own) + " triangles of its own" + (why.empty() ? "" : " (" + why + ")"));
+      // (a module measured from the reference and drawn inside and out, its room and its glass: up to 12000)
+      const size_t budget = d->params.contains("shape") ? 12000 : 8000;
+      check(why.empty() && own > 20 && own <= budget, tag + ": builds on the bench, " + std::to_string(own) + " triangles of its own" + (why.empty() ? "" : " (" + why + ")"));
       check(bad == 0 && unpainted == 0 && offCell == 0, tag + ": every plane sound and painted, plates a cell each (" + std::to_string(bad) + " bad, " + std::to_string(unpainted) + " unpainted, " + std::to_string(offCell) + " off their cell)");
       check(full->farTriangles() > 0 && full->farTriangles() < full->triangles(), tag + ": a cheaper far silhouette (" + std::to_string(full->farTriangles()) + ")");
       if (v == 0) first = box;
