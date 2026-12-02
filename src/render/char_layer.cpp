@@ -24,6 +24,7 @@
 #include "sim/vehicles.h"
 #include "render/vehicle_parts.h"
 #include "render/char_layer.h"
+#include "sim/visor.h"
 #include "assets/garment_paint.h"
 #include "assets/suit_model.h"
 #include "assets/look_parts.h"
@@ -977,6 +978,7 @@ std::shared_ptr<const CharacterSpec> playerSpec(const Player& p) {
 
 CharWear charWearOf(const Player& p, const CharacterSpec& spec, bool withCarried) {
   CharWear w;
+  w.airPct = p.airPct; w.airFlags = p.airFlags;   // (a suit helmet's O2 light bar: sim/visor.h)
   for (int i = 0; i < 4 && i < (int)p.armor.size(); i++) {
     if (p.armor[i].empty() || hidden(p, i)) continue;
     w.armor[i] = partArmorWornLook(p.armor[i]);   // a mixed piece: "pa:..." (each cell's material on its part of the body)
@@ -1538,6 +1540,14 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
       bodyClip(false);
     };
     if (!fp && !hatItem) piece(suitLook[0], "helmet", CP_HEAD, false);
+    // the O2 light bar on the helmet's back (sim/visor.h): its cells lit by the wearer's air as they've told it everyone
+    // (green, amber from half, red from a quarter and blinking), so whoever's behind them sees how they're doing
+    if (!fp && !hatItem && !suitLook[0].empty() && wear.airPct >= 0) {
+      const O2Bar ob = o2Bar(wear.airPct, wear.airFlags, app().time);
+      static const char BC[3] = {'g', 'a', 'r'};
+      piece(suitLook[0], "o2bar", CP_HEAD, false);
+      for (int k = 0; k < O2_CELLS; k++) piece(suitLook[0], (std::string("o2cell") + char('0' + k) + (k < ob.cells && ob.lit ? BC[ob.band] : 'o')).c_str(), CP_HEAD, false);
+    }
     if (!o.headOnly) {
       const std::string& sb = suitLook[1];
       piece(sb, "collar", CP_BODY, false); piece(sb, "chest", CP_BODY, false);

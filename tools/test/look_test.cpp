@@ -429,6 +429,21 @@ static void checkSuitFixes() {
     if (firstHit(mid, d, f) && f < 0) seen++;
   }
   CHECK(seen >= rays * 95 / 100, "from inside the helmet its inside faces you all round behind the visor (%d of %d looks)", seen, rays);
+  {   // the O2 light bar on its back (sim/visor.h): a strip on the bowl's back facet, its five cells proud of it, side by side
+    VoxelModel bar; bool ok = buildSuitPiece("patchwork", "o2bar", 4, ts, bar);
+    float minZ = 1e9f, cellX[5]; bool cells = true; u32 colours[4] = {0, 0, 0, 0};
+    for (int k = 0; k < 5 && cells; k++) for (int c = 0; c < 4 && cells; c++) {
+      VoxelModel m; cells = buildSuitPiece("patchwork", std::string("o2cell") + char('0' + k) + "ogar"[c], 4, ts, m) && !m.data.verts.empty();
+      if (!cells) break;
+      vec3 lo(1e9f), hi(-1e9f);
+      for (const auto& v : m.data.verts) { const vec3 q = m.frame.toModel(vec3(v.x, v.y, v.z)); lo = glm::min(lo, q); hi = glm::max(hi, q); }
+      minZ = std::min(minZ, lo.z); if (c == 0) cellX[k] = (lo.x + hi.x) * 0.5f;
+      if (k == 0) colours[c] = m.data.verts[0].rgba;
+    }
+    const bool spread = cells && cellX[0] < cellX[1] && cellX[1] < cellX[2] && cellX[2] < cellX[3] && cellX[3] < cellX[4] && cellX[4] - cellX[0] > 2.f && cellX[4] < 1.6f && cellX[0] > -1.6f;
+    CHECK(ok && cells && minZ > 5.66f && spread && colours[0] != colours[1] && colours[1] != colours[2] && colours[2] != colours[3],
+          "the O2 light bar on the helmet's back: its five cells out from its back facet (z %.2f), side by side across it, dark, green, amber, red", minZ);
+  }
   // the hands: whatever draws them (the hand view's arm, a limb on guard, the body) takes the same worn look
   Player p;
   p.suit[0] = ItemStack("patchwork_helmet", 1); p.suit[1] = ItemStack("patchwork_suit", 1); p.suit[2] = ItemStack("patchwork_boots", 1);

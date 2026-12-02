@@ -10,6 +10,7 @@
 #include "sim/player.h"
 #include "sim/suit.h"
 #include "sim/air_lines.h"
+#include "sim/visor.h"
 #include "sim/gear_stats.h"
 #include "sim/ship_alerts.h"
 #include "sim/tech.h"
@@ -83,6 +84,22 @@ int main(int argc, char** argv) {
   check(p.airFlags & AIR_HALF, "under half: the others are told");
   p.suitTank = 29; breathe(0.1f);
   check((p.airFlags & AIR_LOW) && near(p.airPct, 24, 1.5f), "under a quarter: AIR LOW (" + std::to_string(p.airPct) + "%)");
+  {   // the helmet shows it (sim/visor.h): on its visor in first person, on the light bar on its back to everyone
+    printf("[the helmet's visor and its O2 light bar]\n");
+    const VisorReadout V = visorReadout(lv.get(), p, 0.25);
+    check(V.on && V.band == O2_RED && V.lit && V.sealed && V.place == "NONE" && V.warn == "AIR LOW" && near(V.air, 0.24f, 0.02f) && !V.line,
+          "the visor: the tank under a quarter, red, AIR LOW across the top, sealed, no air out here (" + F(V.air) + ")");
+    check(!visorReadout(lv.get(), p, 0.75).lit && visorReadout(lv.get(), p, 0.25).warnGlow > 0.95f && visorReadout(lv.get(), p, 2.25).warnGlow < 0.65f,
+          "low, its cells pulse once a second; the warning swells with the chime, every four seconds");
+    const O2Bar b0 = o2Bar(p.airPct, p.airFlags, 0.25), b1 = o2Bar(p.airPct, p.airFlags, 0.75);
+    check(b0.cells == 2 && b0.band == O2_RED && b0.lit && !b1.lit, "the light bar on its back from what the others are told: 2 of 5 cells, red, blinking once a second");
+    const O2Bar full = o2Bar(100, 0, 0.75), half = o2Bar(45, AIR_VISOR | AIR_HALF, 0.75), line = o2Bar(20, AIR_VISOR | AIR_LINE, 0.75), dry = o2Bar(0, AIR_HELD, 0.25);
+    check(full.cells == 5 && full.band == O2_GOOD && full.lit && half.cells == 3 && half.band == O2_AMBER && half.lit, "full: five green; under half: amber, steady");
+    check(line.band == O2_GOOD && line.lit && dry.cells == 0 && dry.band == O2_RED, "on an air line it's filling, never red; the tank dry: none lit");
+    check(o2Band(0.6f, false) == O2_GOOD && o2Band(0.49f, false) == O2_AMBER && o2Band(0.24f, false) == O2_RED && o2Band(0.1f, true) == O2_GOOD, "the bands: amber under half, red under a quarter (as the suit's warnings)");
+    Player bare; bare.suit.resize(3);
+    check(!visorReadout(lv.get(), bare, 0).on, "no helmet: no visor (the plain HUD)");
+  }
   p.suitTank = 0.02f; const bool own = breathe(0.5f);
   check(own && (p.airFlags & AIR_HELD), "the tank dry: your own breath, the held breath before choking");
   p.mode = "creative"; p.suitTank = 50; breathe(5); p.mode = "survival";
