@@ -84,13 +84,12 @@ Merged on smooth-world (local commits, not pushed; the owner's test build refres
 - The creator's rules from the owner's first try (in progress): no detection from the skin — the base body stays plain and
   only parts chosen in the creator are added; hair hangs right; more options; no dragonborn, tiefling or orc (races
   modelled on the references' peoples); bare feet in underwear; real belts; a rounded head that fits the suit's helmet.
-Running (agents in worktrees, merge when each reports): the creator's fixes; the interior's warmth pass and the last cube blocks as props; the scout's sculpted
-hull; the glass tablet inventory with gear-only progression and multiplayer clothes sync.
-Next after those: the ship computer with an app per system; the waystation remade as a station you fly into; ship parts
-in slots; AI ships coming and going; free flight in a system and landing; the galaxy map. Agent rules for all helpers:
-the scratchpad's agent_rules.md (owner's words file, art rule, offscreen runs, no full patch chain).
-The leftovers of an accidental full data_patches.py run are parked in a stash named
-"stray-full-patch-run-2026-12-01": the owner decides whether to keep or drop them.
+Merged since: the creator's fixes; the warm interior (timber, lantern pools, props); the glass tablet with progression by
+gear, active tech, stats and pets, and clothes over the network.
+Running (agents in worktrees, merge when each reports): the scout reshaped long and low with a big doorway into the main
+room, plus the interior's cool side, brightness and last cubes as props (done, held until the outside fits it); the
+outside rebuilt from corvette-style ship parts studied from the reference's builder (the owner rejected the first hull);
+the tablet's polish (bolder glass, bigger slots, readable text) and its hip hang from a carabiner with a swing.
 
 ## Where to look
 
