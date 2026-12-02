@@ -35,7 +35,7 @@ const char* skinPicTile(int pic) {
 namespace {
 
 constexpr int REACH = 32;   // (how far down and up to look for a wall's floor and ceiling)
-constexpr float LIFT = 0.03f, STRIP_T = 0.06f, RIB_W = 0.4f, RIB_D = 0.25f, FILLET = 0.2f, CHAMFER = 0.4f, DASH = 1.5f, DASH_ON = 1.2f;
+constexpr float LIFT = 0.03f, STRIP_T = 0.1f, RIB_W = 0.4f, RIB_D = 0.25f, FILLET = 0.2f, CHAMFER = 0.4f, DASH = 1.5f, DASH_ON = 1.2f;
 const u32 C_AZURE = skinRGB(143, 214, 255), C_AMBER = skinRGB(255, 180, 92), C_GREEN = skinRGB(107, 255, 138), C_WHITE = skinRGB(226, 236, 246);
 const u32 C_LIGHT = skinRGB(255, 226, 184), C_LAMP_OFF = skinRGB(74, 78, 84);
 const ivec3 DIRS[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
@@ -318,12 +318,20 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
         const float u0 = std::min(c0, c1), u1 = std::max(c0, c1);
         const float r0 = std::max(FILLET, (float)k), r1 = std::min(H - CHAMFER, (float)k + 1);
         if (r1 > r0) O.block(fc, u, v, n, u0, u1, hv(r0), hv(r1), LIFT, LIFT + RIB_D, wood ? SP_POST : SP_RIB, 0, 32, (k + 1 - r0) * 32, (k + 1 - r1) * 32, wood ? SP_POST : SP_LIGHT);   // (in a wood frame: a timber post)
+        // a bold lit bar up its face, between the waist strip and the chamfer (the room's first colour)
+        const float g0 = std::max(1.55f, (float)k), g1 = std::min(H - CHAMFER - 0.25f, (float)k + 1);
+        if (H >= 2.4f && g1 > g0 + 0.05f) O.rect(fc + u * ((u0 + u1) * 0.5f) + v * ((hv(g0) + hv(g1)) * 0.5f), u, v, 0.035f, (g1 - g0) * 0.5f, n, LIFT + RIB_D + 0.004f, room->first, true);
         const float f0 = lowOn ? u0 - 0.05f : u0, f1 = u1 + 0.05f;   // (at a corner: not into the wall beside)
         if (k == 0) O.block(fc, u, v, n, f0, f1, hv(0.f), hv(0.16f), LIFT, LIFT + RIB_D + 0.06f, SP_DARK, 0, 16, 5, 0, SP_DARK);
       }
-      if (k == 0) {   // the fillet down to the floor
+      if (k == 0) {   // the fillet down to the floor, a bold lit bar along the floor's edge above it (the room's second colour)
         const vec3 w0 = fc + v * hv(FILLET) + n * LIFT, f0 = fc + v * hv(0.f) + n * FILLET;
         O.quad(w0 - u * 0.5f, w0 + u * 0.5f, f0 + u * 0.5f, f0 - u * 0.5f, glm::normalize(n + v), 0, false, SP_DARK, {tx(-0.5f), 0}, {tx(0.5f), 0}, {tx(0.5f), 9}, {tx(-0.5f), 9});
+        if (H >= 2.4f) dashes((float)along, along + 1.f, [&](float d0, float d1) {
+          const float a0 = d0 - along - 0.5f, a1 = d1 - along - 0.5f;
+          const vec3 o = fc + n * (LIFT + 0.01f);
+          O.quad(o + u * a0 + v * hv(0.24f), o + u * a1 + v * hv(0.24f), o + u * a1 + v * hv(0.31f), o + u * a0 + v * hv(0.31f), n, room->second, true);
+        });
       }
       if (up == 0) {   // the chamfer up to the ceiling
         const vec3 w0 = fc + v * hv(H - CHAMFER) + n * LIFT, c0 = fc + v * hv(H) + n * CHAMFER;

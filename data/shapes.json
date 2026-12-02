@@ -20959,6 +20959,62 @@
     "side": "sk_metal_dark",
     "end": "sk_metal_dark"
    }
+  ],
+  "sk_fabricator_box": [
+   {
+    "b": [
+     0.5,
+     0,
+     0.5,
+     15.5,
+     9.5,
+     15.5
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "sk_life_support_box": [
+   {
+    "b": [
+     0.5,
+     0,
+     0.5,
+     15.5,
+     15.5,
+     14.5
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "sk_nav_table_box": [
+   {
+    "b": [
+     1,
+     0,
+     1,
+     15,
+     8.5,
+     15
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "sk_holo_box": [
+   {
+    "b": [
+     3,
+     0,
+     3.5,
+     13,
+     8,
+     12.5
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
   ]
  }
 }
