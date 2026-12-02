@@ -104,6 +104,11 @@ of it), about 900 for its far silhouette (masses only, beyond 96 blocks).
   bigger shared parts) and declares its **moving parts**: built landed, each says how it turns and moves back in for flight
   and when in the landing it moves (gear first, then the ramp), and a probe that finds the ground under it. The hull's
   render layer runs them (landed: ground under a probe; in space: stowed); landing itself comes with free flight.
+- **Cells**: each spine module also carries its cells' template (`interior`, `gen/ship_shell.h`): its walled rows, wall, roof
+  and deck blocks, closing walls where nothing joins, and ops (the canopy bay, bulkheads and their openings, side doorways
+  of air curtains, glass, the drive's nozzles); a mount may lay cells (the lift's floor hatch). The scout's shell is laid by
+  them (its fittings stay the design's own), so a ship with a module inserted gets its rooms from the same data: the test
+  ship `test_long` (a second hab, the engines moved aft, a lift) seals and its outside covers it.
 - **Building**: `assets/ship_hull.cpp` builds an assembly's outside module by module, closes the steps between spine
   sections with rings, and builds it twice: full detail and a far silhouette (masses only). `shipHull(design, seed)` keeps
   each design's starting ship per world; `buildHull(assembly)` builds any assembly (an upgraded ship, a test bench).

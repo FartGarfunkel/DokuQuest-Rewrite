@@ -25,6 +25,7 @@ struct ShipModuleDef {
   int length = 0, halfWidth = 4, roof = 3;                // a spine module: its cells along z, its half width, its roof over the deck
   std::map<std::string, std::vector<std::string>> snaps;  // face -> the kinds it takes there
   json params;                                            // its exterior measures
+  json interior;                                          // its cells' template (gen/ship_shell.h; null: none)
   std::vector<json> variants;                             // overrides of params (the first: none)
   std::map<std::string, float> stats;                     // what it adds to the ship
 };
