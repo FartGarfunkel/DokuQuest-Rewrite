@@ -47,43 +47,52 @@ Lights lights(Kit& K) {
           K.paint(glowP(voxRGBA(143, 214, 255))), K.paint(glowP(voxRGBA(236, 240, 244))), K.paint(glowP(voxRGBA(10, 40, 18)))};
 }
 
-void shipComputer(Kit& K) {
+void shipComputer(Kit& K) {   // a standing cabinet (the owner, 2026-12-02: at working height): its keypad at a hand's height,
+  // its tape window over it at the eyes'
   const Mat M(K); const Lights L = lights(K);
   const int plates = tilePaint(K, "sk_skin_upper_m", FULL, voxRGBA(70, 78, 88)), vent = patch(K, "sk_skin_lower_m", 0.15f, 0.55f, 0.7f, 0.35f, voxRGBA(58, 64, 72));
   upright(K, vec3(0, -0.47f, -0.04f), vec3(0.44f, 0.03f, 0.36f), 0.01f, M.dark);                         // the plinth
-  pbox(K, vec3(0, -0.09f, -0.06f), X, Y, Z, vec3(0.43f, 0.35f, 0.32f), M.dark, M.light, plates);          // the cabinet (front at z 0.26)
-  upright(K, vec3(0, 0.285f, -0.05f), vec3(0.46f, 0.025f, 0.35f), 0.012f, M.light);                       // the lid, overhanging
+  pbox(K, vec3(0, 0.24f, -0.06f), X, Y, Z, vec3(0.43f, 0.68f, 0.32f), M.dark, M.light, plates);           // the cabinet (front at z 0.26, top 0.92)
+  upright(K, vec3(0, 0.945f, -0.05f), vec3(0.46f, 0.025f, 0.35f), 0.012f, M.light);                       // the lid, overhanging (1.47 blocks up)
   // the tape window: a dark recess, two reels turning behind glass
-  const float fz = 0.26f;
-  upright(K, vec3(0, 0.08f, fz + 0.005f), vec3(0.35f, 0.15f, 0.01f), 0.006f, M.twill);
+  const float fz = 0.26f, wy = 0.775f;
+  upright(K, vec3(0, wy, fz + 0.005f), vec3(0.35f, 0.15f, 0.01f), 0.006f, M.twill);
   for (float x : {-0.17f, 0.17f}) {
-    K.shaft(vec3(x, 0.08f, fz + 0.01f), vec3(x, 0.08f, fz + 0.03f), 0.115f, 0.115f, M.light, 8);
-    K.shaft(vec3(x, 0.08f, fz + 0.03f), vec3(x, 0.08f, fz + 0.04f), 0.045f, 0.045f, M.dark, 6);
-    for (int s = 0; s < 3; s++) { const float a = s * 2.094f + 0.3f; pbox(K, vec3(x + std::cos(a) * 0.07f, 0.08f + std::sin(a) * 0.07f, fz + 0.035f), X, Y, Z, vec3(0.012f, 0.012f, 0.006f), M.dark, M.dark); }
+    K.shaft(vec3(x, wy, fz + 0.01f), vec3(x, wy, fz + 0.03f), 0.115f, 0.115f, M.light, 8);
+    K.shaft(vec3(x, wy, fz + 0.03f), vec3(x, wy, fz + 0.04f), 0.045f, 0.045f, M.dark, 6);
+    for (int s = 0; s < 3; s++) { const float a = s * 2.094f + 0.3f; pbox(K, vec3(x + std::cos(a) * 0.07f, wy + std::sin(a) * 0.07f, fz + 0.035f), X, Y, Z, vec3(0.012f, 0.012f, 0.006f), M.dark, M.dark); }
   }
   const int glass = K.paint(glassP(voxRGBA(120, 160, 170)));
-  screenQuad(K, vec3(0, 0.08f, fz + 0.05f), vec3(0.34f, 0, 0), vec3(0, 0.14f, 0), Z, glass);
-  // a row of lamps under the window, a vent, a keypad, the run lamp on the lid's lip
+  screenQuad(K, vec3(0, wy, fz + 0.05f), vec3(0.34f, 0, 0), vec3(0, 0.14f, 0), Z, glass);
+  // a row of lamps under the window, the keypad on its shelf at a hand's height, a vent low down, the run lamp on the lid's lip
   const int row[8] = {L.amber, L.green, L.green, L.red, L.amber, L.azure, L.green, L.amber};
-  for (int i = 0; i < 8; i++) pbox(K, vec3(-0.3f + i * 0.0857f, -0.13f, fz + 0.012f), X, Y, Z, vec3(0.018f, 0.014f, 0.01f), row[i], row[i]);
-  pbox(K, vec3(-0.18f, -0.3f, fz + 0.005f), X, Y, Z, vec3(0.2f, 0.1f, 0.012f), M.dark, M.dark, vent);
+  for (int i = 0; i < 8; i++) pbox(K, vec3(-0.3f + i * 0.0857f, 0.47f, fz + 0.012f), X, Y, Z, vec3(0.018f, 0.014f, 0.01f), row[i], row[i]);
+  pbox(K, vec3(-0.18f, -0.22f, fz + 0.005f), X, Y, Z, vec3(0.2f, 0.12f, 0.012f), M.dark, M.dark, vent);
+  const float t = 0.35f;   // (the shelf raked toward you)
+  const vec3 SV = glm::normalize(vec3(0, std::cos(t), std::sin(t))), SW = glm::cross(X, SV);
+  const vec3 shelf(0.12f, 0.625f, fz + 0.09f);   // (its keys at about 1.15 blocks)
+  K.box(shelf, X, SW, SV, vec3(0.26f, 0.09f, 0.02f), 0.008f, M.light);
   const int keys = patch(K, "sk_keys", 0.f, 0.f, 0.4f, 0.3f, voxRGBA(60, 64, 70));
-  pbox(K, vec3(0.22f, -0.3f, fz + 0.02f), X, Y, Z, vec3(0.13f, 0.09f, 0.02f), M.dark, M.dark, keys);
-  upright(K, vec3(0.36f, 0.24f, 0.31f), vec3(0.025f, 0.012f, 0.012f), 0.f, L.green);
-  for (float x : {-0.43f, 0.43f}) upright(K, vec3(x, -0.09f, 0.255f), vec3(0.02f, 0.34f, 0.02f), 0.006f, M.light);   // its front's corner posts
+  screenQuad(K, shelf + SV * 0.021f, X * 0.22f, SW * 0.075f, SV, keys);
+  upright(K, vec3(0.36f, 0.9f, 0.31f), vec3(0.025f, 0.012f, 0.012f), 0.f, L.green);
+  for (float x : {-0.43f, 0.43f}) upright(K, vec3(x, 0.24f, 0.255f), vec3(0.02f, 0.67f, 0.02f), 0.006f, M.light);   // its front's corner posts
 }
 
-// the tube's screen: in its casing's front, a rectangle the monitor's picture is drawn on (assets/prop_lowpoly.h)
-constexpr float CRT_Y = 0.27f, CRT_FZ = 0.115f;
+// the tube's screen: in its casing's front, a rectangle the monitor's picture is drawn on (assets/prop_lowpoly.h). A standing
+// desk (the owner, 2026-12-02: computers at working height): its top at WORK_Y (1.17 blocks, a metre at 7/6), the set on a
+// riser so the tube's middle is near a standing player's eyes
+constexpr float WORK_Y = 0.67f;   // (model space: the floor at -0.5)
+constexpr float CRT_Y = WORK_Y + 0.35f, CRT_FZ = 0.115f;
 const vec2 CRT_HALF(0.205f, 0.157f);   // (the picture's 136 x 104 dots)
 void crtMonitor(Kit& K) {
   const Mat M(K); const Lights L = lights(K);
   const int casing = tilePaint(K, "sk_crt_casing", FULL, voxRGBA(110, 122, 72)), casingSide = patch(K, "sk_crt_casing", 0.1f, 0.1f, 0.6f, 0.5f, voxRGBA(110, 122, 72));
   const int front = tilePaint(K, "sk_skin_lower_m", FULL, voxRGBA(58, 64, 72));
-  pbox(K, vec3(0, -0.23f, -0.04f), X, Y, Z, vec3(0.45f, 0.27f, 0.4f), M.dark, M.light, front);            // the low desk (top 0.04)
-  upright(K, vec3(0, 0.05f, -0.02f), vec3(0.47f, 0.015f, 0.43f), 0.008f, M.light);                         // its top's lip
-  // the set: a swivel foot, the casing, the tube's back tapering away
-  K.shaft(vec3(0, 0.065f, -0.08f), vec3(0, 0.09f, -0.08f), 0.15f, 0.12f, M.dark, 8);
+  pbox(K, vec3(0, (WORK_Y - 0.015f - 0.5f) * 0.5f, -0.04f), X, Y, Z, vec3(0.45f, (WORK_Y - 0.015f + 0.5f) * 0.5f, 0.4f), M.dark, M.light, front);   // the desk
+  upright(K, vec3(0, WORK_Y - 0.015f, -0.02f), vec3(0.47f, 0.015f, 0.43f), 0.008f, M.light);               // its top's lip
+  // the set: a riser, a swivel foot, the casing, the tube's back tapering away
+  upright(K, vec3(0, WORK_Y + 0.045f, -0.08f), vec3(0.17f, 0.045f, 0.15f), 0.01f, M.dark);
+  K.shaft(vec3(0, WORK_Y + 0.09f, -0.08f), vec3(0, WORK_Y + 0.13f, -0.08f), 0.15f, 0.12f, M.dark, 8);
   pbox(K, vec3(0, CRT_Y, -0.06f), X, Y, Z, vec3(0.27f, 0.21f, 0.175f), casingSide, casingSide, casing);
   pbox(K, vec3(0, CRT_Y + 0.01f, -0.32f), X, Y, Z, vec3(0.2f, 0.15f, 0.09f), casingSide, casingSide, casingSide);
   for (int i = 0; i < 4; i++) upright(K, vec3(-0.12f + i * 0.08f, CRT_Y + 0.215f, -0.15f), vec3(0.025f, 0.006f, 0.06f), 0.f, M.twill);   // vent slots on top
@@ -96,8 +105,8 @@ void crtMonitor(Kit& K) {
   const int keys = patch(K, "sk_keys", 0.f, 0.f, 1.f, 0.4f, voxRGBA(60, 64, 70));
   const float t = 0.12f;
   const vec3 V = glm::normalize(vec3(0, std::cos(t), std::sin(t))), W = glm::cross(X, V);
-  K.box(vec3(0, 0.085f, 0.26f), X, W, V, vec3(0.27f, 0.1f, 0.02f), 0.01f, M.dark);
-  screenQuad(K, vec3(0, 0.085f, 0.26f) + V * 0.0215f, X * 0.25f, W * 0.085f, V, keys);
+  K.box(vec3(0, WORK_Y + 0.02f, 0.26f), X, W, V, vec3(0.27f, 0.1f, 0.02f), 0.01f, M.dark);
+  screenQuad(K, vec3(0, WORK_Y + 0.02f, 0.26f) + V * 0.0215f, X * 0.25f, W * 0.085f, V, keys);
 }
 
 void keyboardStand(Kit& K) {
@@ -116,17 +125,17 @@ void keyboardStand(Kit& K) {
   K.shaft(c - W * 0.15f - V * 0.02f, vec3(0.03f, -0.3f, -0.05f), 0.012f, 0.012f, M.twill, 5);             // its lead down the post
 }
 
-// the kiosk's head, raked back; its screen on its front
+// the kiosk's head, raked back; its screen on its front at a standing player's eyes, its keypad shelf at a hand's height
 constexpr float KIOSK_LEAN = 0.35f;
-const vec3 KIOSK_HEAD(0, 0.66f, -0.04f), KIOSK_HALF(0.29f, 0.24f, 0.11f);
+const vec3 KIOSK_HEAD(0, 1.16f, -0.04f), KIOSK_HALF(0.29f, 0.24f, 0.11f);
 const vec2 KIOSK_SCR(0.235f, 0.147f);   // (the status picture's 64 x 40)
 void kioskFrame(vec3& V, vec3& W) { V = glm::normalize(vec3(0, std::cos(KIOSK_LEAN), -std::sin(KIOSK_LEAN))); W = glm::cross(X, V); }
 void statusKiosk(Kit& K) {
   const Mat M(K); const Lights L = lights(K);
   const int front = tilePaint(K, "sk_skin_lower_m", FULL, voxRGBA(58, 64, 72));
   upright(K, vec3(0, -0.475f, -0.02f), vec3(0.32f, 0.025f, 0.27f), 0.01f, M.dark);                      // the foot plate
-  pbox(K, vec3(0, -0.04f, -0.06f), X, Y, Z, vec3(0.25f, 0.43f, 0.19f), M.dark, M.light, front);         // the column (front at 0.13)
-  for (float x : {-0.25f, 0.25f}) upright(K, vec3(x, -0.04f, 0.125f), vec3(0.025f, 0.43f, 0.02f), 0.006f, M.light);
+  pbox(K, vec3(0, 0.21f, -0.06f), X, Y, Z, vec3(0.25f, 0.68f, 0.19f), M.dark, M.light, front);          // the column (front at 0.13)
+  for (float x : {-0.25f, 0.25f}) upright(K, vec3(x, 0.21f, 0.125f), vec3(0.025f, 0.68f, 0.02f), 0.006f, M.light);
   vec3 V, W; kioskFrame(V, W);
   K.box(KIOSK_HEAD, X, W, V, vec3(KIOSK_HALF.x, KIOSK_HALF.z, KIOSK_HALF.y), 0.02f, M.dark);              // the head
   K.box(KIOSK_HEAD + V * (KIOSK_HALF.y + 0.02f) + W * 0.04f, X, W, V, vec3(KIOSK_HALF.x + 0.02f, 0.07f, 0.02f), 0.01f, M.light);   // its hood
@@ -135,7 +144,7 @@ void statusKiosk(Kit& K) {
   // the keypad shelf under the head, a card slot, a lamp on the hood
   const float t = 0.5f;
   const vec3 SV = glm::normalize(vec3(0, std::cos(t), std::sin(t))), SW = glm::cross(X, SV);
-  const vec3 shelf(0, 0.36f, 0.18f);
+  const vec3 shelf(0, 0.66f, 0.18f);
   K.box(shelf, X, SW, SV, vec3(0.24f, 0.09f, 0.025f), 0.01f, M.light);
   const int keys = patch(K, "sk_keys", 0.f, 0.f, 0.5f, 0.35f, voxRGBA(60, 64, 70));
   screenQuad(K, shelf + SV * 0.027f - X * 0.06f, X * 0.14f, SW * 0.07f, SV, keys);
@@ -144,26 +153,26 @@ void statusKiosk(Kit& K) {
   upright(K, KIOSK_HEAD + V * (KIOSK_HALF.y + 0.1f) + W * 0.06f, vec3(0.03f, 0.015f, 0.02f), 0.f, L.amber);
 }
 
-// the terminal's screen housing on the wall over its counter
-const vec3 TERM_HOUSE(0, 0.56f, -0.35f), TERM_HALF(0.34f, 0.28f, 0.12f);
+// the terminal's screen housing on the wall over its counter: the counter at a hand's height, the screen at the eyes
+const vec3 TERM_HOUSE(0, 1.17f, -0.35f), TERM_HALF(0.34f, 0.28f, 0.12f);
 const vec2 TERM_SCR(0.26f, 0.163f);   // (the log's 64 x 40)
 void wallTerminal(Kit& K) {
   const Mat M(K); const Lights L = lights(K);
   const int front = tilePaint(K, "sk_skin_lower_m", FULL, voxRGBA(58, 64, 72)), plates = tilePaint(K, "sk_skin_upper_m", FULL, voxRGBA(70, 78, 88));
-  pbox(K, vec3(0, -0.23f, -0.2f), X, Y, Z, vec3(0.4f, 0.27f, 0.28f), M.dark, M.dark, front);              // the counter's cabinet (front 0.08)
-  upright(K, vec3(0, 0.05f, -0.15f), vec3(0.43f, 0.02f, 0.34f), 0.008f, M.light);                          // its top (to 0.19)
+  pbox(K, vec3(0, (WORK_Y - 0.02f - 0.5f) * 0.5f, -0.2f), X, Y, Z, vec3(0.4f, (WORK_Y - 0.02f + 0.5f) * 0.5f, 0.28f), M.dark, M.dark, front);   // the counter's cabinet (front 0.08)
+  upright(K, vec3(0, WORK_Y - 0.02f, -0.15f), vec3(0.43f, 0.02f, 0.34f), 0.008f, M.light);                // its top (to 0.19)
   const float t = 0.14f;
   const vec3 V = glm::normalize(vec3(0, std::cos(t), std::sin(t))), W = glm::cross(X, V);
-  K.box(vec3(0, 0.085f, 0.05f), X, W, V, vec3(0.25f, 0.09f, 0.018f), 0.008f, M.dark);                    // the keyboard
+  K.box(vec3(0, WORK_Y + 0.015f, 0.05f), X, W, V, vec3(0.25f, 0.09f, 0.018f), 0.008f, M.dark);           // the keyboard
   const int keys = patch(K, "sk_keys", 0.f, 0.f, 1.f, 0.4f, voxRGBA(60, 64, 70));
-  screenQuad(K, vec3(0, 0.085f, 0.05f) + V * 0.0195f, X * 0.23f, W * 0.075f, V, keys);
+  screenQuad(K, vec3(0, WORK_Y + 0.015f, 0.05f) + V * 0.0195f, X * 0.23f, W * 0.075f, V, keys);
   pbox(K, TERM_HOUSE, X, Y, Z, TERM_HALF, M.dark, M.light, plates);                                      // the housing on the wall
   upright(K, TERM_HOUSE + vec3(0, TERM_HALF.y + 0.02f, 0.03f), vec3(TERM_HALF.x + 0.02f, 0.02f, TERM_HALF.z + 0.04f), 0.008f, M.light);   // its hood
   const vec3 sc = TERM_HOUSE + vec3(0, 0.03f, TERM_HALF.z + 0.004f);
   upright(K, sc - vec3(0, 0, 0.006f), vec3(TERM_SCR.x + 0.025f, TERM_SCR.y + 0.025f, 0.006f), 0.006f, M.twill);   // the bezel
   screenQuad(K, sc + vec3(0, 0, 0.002f), X * TERM_SCR.x, Y * TERM_SCR.y, Z, M.screen);
   for (int i = 0; i < 4; i++) upright(K, TERM_HOUSE + vec3(-0.25f + i * 0.04f, -0.22f, TERM_HALF.z + 0.006f), vec3(0.012f, 0.01f, 0.006f), 0.f, i == 2 ? L.amber : L.green);
-  for (float x : {-0.3f, 0.3f}) K.shaft(TERM_HOUSE + vec3(x, -TERM_HALF.y, 0), vec3(x, 0.07f, -0.4f), 0.018f, 0.018f, M.twill, 5);   // its leads into the counter
+  for (float x : {-0.3f, 0.3f}) K.shaft(TERM_HOUSE + vec3(x, -TERM_HALF.y, 0), vec3(x, WORK_Y, -0.4f), 0.018f, 0.018f, M.twill, 5);   // its leads into the counter
 }
 
 void beacon(Kit& K, bool lit) {   // on a wall at -z, its dome at about two thirds of its cell
@@ -260,12 +269,13 @@ void burntPanel(Kit& K) {
   const Mat M(K); const Lights L = lights(K);
   const int front = tilePaint(K, "sk_skin_lower_m", FULL, voxRGBA(58, 64, 72), 0.62f), side = tilePaint(K, "sk_skin_upper_m", FULL, voxRGBA(70, 78, 88), 0.7f);
   const int soot = tilePaint(K, "sk_skin_dark", vec4(0, 0, 8, 8), voxRGBA(20, 22, 24), 0.35f), hole = tilePaint(K, "sk_skin_twill", vec4(0, 0, 8, 8), voxRGBA(20, 22, 24), 0.6f);
-  pbox(K, vec3(0, 0, -0.02f), X, Y, Z, vec3(0.495f, 0.495f, 0.475f), side, side, front);                  // the housing, the whole cell
+  pbox(K, vec3(0, 0, 0.245f), X, Y, Z, vec3(0.495f, 0.495f, 0.21f), side, side, front);                   // the housing, the cell's front half
+  // (set in a wall it's brought out flush with the room's wall, gen/ship_designs.cpp: shallow, so it stays in the hull's thickness)
   const float fz = 0.455f;
   upright(K, vec3(-0.06f, 0.06f, fz + 0.005f), vec3(0.26f, 0.22f, 0.012f), 0.f, hole);                   // the open bay behind the hatch
   upright(K, vec3(0.06f, 0.36f, fz + 0.008f), vec3(0.3f, 0.09f, 0.006f), 0.f, soot);                     // soot licking up from it
   upright(K, vec3(0.2f, 0.42f, fz + 0.01f), vec3(0.16f, 0.05f, 0.006f), 0.f, soot);
-  upright(K, vec3(0.05f, 0.5f, 0.1f), vec3(0.3f, 0.006f, 0.25f), 0.f, soot);                              // scorched across its top
+  upright(K, vec3(0.05f, 0.5f, 0.27f), vec3(0.3f, 0.006f, 0.18f), 0.f, soot);                             // scorched across its top
   // the hatch hanging open on its left hinge, turned out into the room
   const float a = 1.1f;
   const vec3 hinge(-0.32f, 0.06f, fz + 0.01f), U(std::cos(a), 0, std::sin(a)), W(-std::sin(a), 0, std::cos(a));
@@ -429,10 +439,12 @@ void driveCap(Kit& K) {
 
 // a mended panel: a burnt one put right, the whole cell a clean housing, its hatch shut, the system's lamps lit, its screen
 // at work, a stencilled plate
-void mendedPanel(Kit& K) {
+void mendedPanel(Kit& K) {   // (shallow as the burnt one it replaces: set flush in a wall, it stays in the hull's thickness)
   const Mat M(K); const Lights L = lights(K);
   const int body = tilePaint(K, "sk_skin_upper_m", FULL, voxRGBA(70, 78, 88)), front = tilePaint(K, "sk_skin_lower_m", FULL, voxRGBA(58, 64, 72));
-  housing(K, M, body, front);
+  pbox(K, vec3(0, 0, 0.225f), X, Y, Z, vec3(0.495f, 0.495f, 0.21f), body, body, front);
+  for (float sx : {-1.f, 1.f}) for (float sy : {-1.f, 1.f}) upright(K, vec3(0.465f * sx, 0.465f * sy, 0.44f), vec3(0.03f, 0.03f, 0.03f), 0.f, M.light);
+  for (float sy : {-1.f, 1.f}) upright(K, vec3(0, 0.47f * sy, 0.45f), vec3(0.5f, 0.025f, 0.02f), 0.f, M.light);
   const float fz = 0.44f;
   upright(K, vec3(-0.08f, 0.04f, fz + 0.01f), vec3(0.28f, 0.26f, 0.012f), 0.006f, body);                  // the hatch, shut
   for (float sx : {-1.f, 1.f}) for (float sy : {-1.f, 1.f}) upright(K, vec3(-0.08f + 0.24f * sx, 0.04f + 0.22f * sy, fz + 0.025f), vec3(0.015f, 0.015f, 0.006f), 0.f, M.light);

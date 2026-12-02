@@ -30,6 +30,7 @@
 #pragma once
 #include "common/common.h"
 #include "sim/ship_modules.h"
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -39,5 +40,24 @@ struct ShellCell { ivec3 p{0}; std::string key; u8 meta = 0; bool air = false, d
 
 // the cells an assembly's modules lay (band-local, the deck at SHIP_DECK_Y), in order: later over earlier
 std::vector<ShellCell> shipShell(const ShipAssembly& a);
+
+// ---- the rooms' real surfaces (the owner, 2026-12-02: fittings floated off the walls). A measured module's room is its
+// inner loft at 7/6 blocks a metre, so its walls, chamfers and ceiling stand off the cells' faces; a fitting set against
+// one is brought onto it (gen/ship_designs.cpp). Hull space throughout: x from the middle line (a cell's middle at its x),
+// y from the deck, z along (a cell's low edge at its z).
+struct RoomShape;   // (one spine module's room: gen/module_shape.h)
+struct ShipRooms { std::vector<std::shared_ptr<RoomShape>> rooms; };
+ShipRooms shipRooms(const ShipAssembly& a);
+bool shipInRoom(const ShipRooms& r, vec3 p);   // in a room (or a doorway through a bulkhead between two)
+// from p along dir (unit) to the room's surface: t > 0, p in a room and the surface that far on; t < 0, p past the surface
+// (in a wall), that far back to it. false: none within reach
+bool shipSurfaceAlong(const ShipRooms& r, vec3 p, vec3 dir, float reach, float& t);
+// what a fitting puts to its room's surface, by its block (model space: one block across, the floor at y -0.5, its back toward
+// -z): WALL its back plane at z0 over x0..x1, y0..y1 (onto the wall it stands against), SET its front plane at z0 (set in a
+// wall's cell: its face flush with the wall's), CEIL its top plane at y z0 over x0..x1, z y0..y1 (hung from the ceiling).
+// lean: it may lean to a sloping face (a panel set in the hull; a lamp or a box stays upright); slide: how far it may move
+// up or down (sixteenths) to sit wholly on one face (0: it stands on the deck)
+struct ShipMount { enum Kind { WALL, SET, CEIL }; const char* key; Kind kind; float z0, x0, x1, y0, y1; bool lean = false; int slide = 0; };
+const ShipMount* shipMountOf(const std::string& blockKey);   // null: stands on the deck as it is
 
 } // namespace dq

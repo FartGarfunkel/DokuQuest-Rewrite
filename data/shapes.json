@@ -22381,23 +22381,11 @@
      0,
      1,
      16,
-     8.6,
+     16,
      15
     ],
     "side": "sk_metal_light",
     "end": "sk_metal_light"
-   },
-   {
-    "b": [
-     0,
-     8.6,
-     0,
-     16,
-     16,
-     1
-    ],
-    "side": "sk_metal_dark",
-    "end": "sk_metal_dark"
    }
   ],
   "sk_nutrition_unit_box": [

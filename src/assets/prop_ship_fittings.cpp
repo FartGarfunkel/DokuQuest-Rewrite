@@ -25,6 +25,7 @@
 #include "assets/prop_parts.h"
 #include "assets/prop_lowpoly.h"
 #include "assets/tileset.h"
+#include "sim/worktable.h"
 #include <cmath>
 
 namespace dq::prop {
@@ -115,27 +116,44 @@ void cargoRack(Kit& K) {
   upright(K, vec3(0.3f, 0.55f, 0.292f), vec3(0.02f, 0.008f, 0.004f), 0.f, M.amber);
 }
 
+// the bench at a standing worker's height (the owner, 2026-12-02: its top at a metre, 1.17 blocks at 7/6), its crafting grid
+// inlaid in its top where the crafting scene sets things down (sim/worktable.h WorkTop: the same numbers): nine dark rubber
+// mats sunk in a worn steel frame, a lit tick at each of the frame's corners, so it reads as a crafting bench at a glance
 void maintBench(Kit& K) {
   const Mat M(K);
-  const int board = tilePaint(K, "sk_pegboard", FULL, voxRGBA(64, 70, 78));
-  upright(K, vec3(0, 0.0f, 0.0f), vec3(0.48f, 0.04f, 0.4f), 0.02f, M.light);                         // the bench top at a table's height
-  for (float x : {-0.42f, 0.42f}) for (float z : {-0.34f, 0.34f}) upright(K, vec3(x, -0.27f, z), vec3(0.035f, 0.23f, 0.035f), 0.01f, M.dark);   // its legs
-  upright(K, vec3(0, -0.38f, 0.0f), vec3(0.44f, 0.02f, 0.36f), 0.01f, M.dark);                      // the shelf under it
-  upright(K, vec3(-0.2f, -0.31f, 0.05f), vec3(0.12f, 0.05f, 0.1f), 0.015f, M.redc);                 // a toolbox on it
-  upright(K, vec3(0, 0.45f, -0.46f), vec3(0.46f, 0.4f, 0.02f), 0.008f, board);                     // the pegboard up the wall
+  const WorkTop& T = *worktopOfProp("maint_bench");
+  const float top = T.y - 0.006f;   // (the steel top's face; the mats a hair over it, the frame proud of them)
+  const int board = tilePaint(K, "sk_pegboard", FULL, voxRGBA(64, 70, 78)), mat = tilePaint(K, "sk_skin_twill", vec4(0, 0, 6, 6), voxRGBA(30, 33, 37));
+  upright(K, vec3(0, top - 0.04f, 0.0f), vec3(0.48f, 0.04f, 0.4f), 0.02f, M.light);                  // the bench top
+  for (float x : {-0.42f, 0.42f}) for (float z : {-0.34f, 0.34f}) upright(K, vec3(x, (top - 0.08f - 0.5f) * 0.5f, z), vec3(0.035f, (top - 0.08f + 0.5f) * 0.5f, 0.035f), 0.f, M.dark);   // its legs
+  upright(K, vec3(0, -0.3f, 0.0f), vec3(0.44f, 0.02f, 0.36f), 0.01f, M.dark);                       // the shelf under it
+  upright(K, vec3(-0.2f, -0.23f, 0.05f), vec3(0.12f, 0.05f, 0.1f), 0.015f, M.redc);                 // a toolbox on it
+  // the grid: a mat in each square, the steel frame round and between them, a lit tick at each outer corner
+  const float cw = (T.x1 - T.x0) / 3, cd = (T.z1 - T.z0) / 3, bar = 0.012f;
+  for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) {
+    const float x0 = T.x0 + c * cw + bar, x1 = T.x0 + (c + 1) * cw - bar, z0 = T.z0 + r * cd + bar, z1 = T.z0 + (r + 1) * cd - bar;
+    K.quad(vec3(x0, T.y, z1), vec3(x1, T.y, z1), vec3(x1, T.y, z0), vec3(x0, T.y, z0), mat, Y);
+  }
+  for (int k = 0; k <= 3; k++) {
+    const float x = T.x0 + k * cw, z = T.z0 + k * cd;
+    upright(K, vec3(x, T.y + 0.002f, 0.5f * (T.z0 + T.z1)), vec3(bar, 0.008f, 0.5f * (T.z1 - T.z0) + bar), 0.f, M.light);   // (across)
+    upright(K, vec3(0.5f * (T.x0 + T.x1), T.y + 0.002f, z), vec3(0.5f * (T.x1 - T.x0) + bar, 0.008f, bar), 0.f, M.light);   // (along)
+  }
+  for (float x : {T.x0, T.x1}) for (float z : {T.z0, T.z1}) K.quad(vec3(x - 0.016f, T.y + 0.0105f, z + 0.016f), vec3(x + 0.016f, T.y + 0.0105f, z + 0.016f), vec3(x + 0.016f, T.y + 0.0105f, z - 0.016f), vec3(x - 0.016f, T.y + 0.0105f, z - 0.016f), M.amber, Y);   // (lit ticks on the frame's corners)
+  upright(K, vec3(0, top + 0.31f, -0.46f), vec3(0.46f, 0.3f, 0.02f), 0.008f, board);                // the pegboard up the wall (under a lamp over it)
   const int handles[4] = {M.redc, M.ochre, M.teal, M.redc};
   for (int i = 0; i < 4; i++) {   // tools on it
     const float x = -0.3f + 0.2f * (float)i, len = 0.16f + 0.04f * (float)(i % 2);
-    K.shaft(vec3(x, 0.65f, -0.43f), vec3(x, 0.65f - len, -0.43f), 0.02f, 0.018f, handles[i], 5);
-    upright(K, vec3(x, 0.61f - len, -0.43f), vec3(i % 2 ? 0.045f : 0.022f, 0.03f, 0.016f), 0.005f, M.light);
+    K.shaft(vec3(x, top + 0.53f, -0.43f), vec3(x, top + 0.53f - len, -0.43f), 0.02f, 0.018f, handles[i], 5);
+    upright(K, vec3(x, top + 0.49f - len, -0.43f), vec3(i % 2 ? 0.045f : 0.022f, 0.03f, 0.016f), 0.005f, M.light);
   }
-  upright(K, vec3(0.34f, 0.08f, 0.3f), vec3(0.08f, 0.04f, 0.06f), 0.012f, M.dark);                  // the vice at its front corner
-  upright(K, vec3(0.34f, 0.08f, 0.38f), vec3(0.06f, 0.035f, 0.02f), 0.008f, M.light);
-  K.shaft(vec3(0.34f, 0.08f, 0.4f), vec3(0.34f, 0.08f, 0.47f), 0.012f, 0.012f, M.dark, 5);
-  K.shaft(vec3(-0.38f, 0.04f, -0.3f), vec3(-0.38f, 0.5f, -0.3f), 0.018f, 0.018f, M.dark, 5);         // the task lamp's arm
-  K.shaft(vec3(-0.38f, 0.5f, -0.3f), vec3(-0.24f, 0.46f, -0.1f), 0.016f, 0.016f, M.dark, 5);
-  K.shaft(vec3(-0.24f, 0.46f, -0.1f), vec3(-0.24f, 0.38f, -0.08f), 0.06f, 0.08f, M.light, 8, true, false);
-  K.shaft(vec3(-0.24f, 0.381f, -0.08f), vec3(-0.24f, 0.375f, -0.08f), 0.07f, 0.07f, M.amber, 8);
+  upright(K, vec3(0.39f, top + 0.04f, 0.28f), vec3(0.07f, 0.04f, 0.06f), 0.012f, M.dark);           // the vice at its front corner, right of the grid
+  upright(K, vec3(0.39f, top + 0.04f, 0.36f), vec3(0.055f, 0.035f, 0.02f), 0.008f, M.light);
+  K.shaft(vec3(0.39f, top + 0.04f, 0.38f), vec3(0.39f, top + 0.04f, 0.46f), 0.012f, 0.012f, M.dark, 5);
+  K.shaft(vec3(-0.4f, top, -0.33f), vec3(-0.4f, top + 0.46f, -0.33f), 0.018f, 0.018f, M.dark, 5);    // the task lamp's arm, at the back
+  K.shaft(vec3(-0.4f, top + 0.46f, -0.33f), vec3(-0.26f, top + 0.42f, -0.16f), 0.016f, 0.016f, M.dark, 5);
+  K.shaft(vec3(-0.26f, top + 0.42f, -0.16f), vec3(-0.26f, top + 0.34f, -0.14f), 0.06f, 0.08f, M.light, 8, true, false);
+  K.shaft(vec3(-0.26f, top + 0.341f, -0.14f), vec3(-0.26f, top + 0.335f, -0.14f), 0.07f, 0.07f, M.amber, 8);
 }
 
 void nutritionUnit(Kit& K) {

@@ -141,7 +141,10 @@ public:
             const float e = it->second.t * it->second.t * (3 - 2 * it->second.t);
             VR.draw(base.gl, m * base.matrix(), L);
             const mat4 turn = glm::rotate(mat4(1), it->second.side * PI / 2, vec3(0, 1, 0));   // (a lid hinged on the edge away from its opener)
-            for (int k = 0; k < openings[b]->parts; k++) { const VoxelModel& pm = itemModel(keys[b] + "@part" + std::to_string(k)); VR.draw(pm.gl, m * turn * propPartMatrix(*openings[b], k, e) * glm::inverse(turn) * pm.matrix(), L); }
+            for (int k = 0; k < openings[b]->parts; k++) {   // (a lid about its own back edge, as it was cut)
+              const VoxelModel& pm = itemModel(keys[b] + "@part" + std::to_string(k));
+              VR.draw(pm.gl, m * turn * propPartMatrix(*openings[b], k, e, pm.frame.toModel(pm.gl.lo).z) * glm::inverse(turn) * pm.matrix(), L);
+            }
             continue;
           }
         }

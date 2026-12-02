@@ -497,7 +497,8 @@ public:
           if (!op || !ps) continue;
           const float e = pn.open * pn.open * (3 - 2 * pn.open);   // (eased as render/prop_layer.cpp swings it)
           const mat4 turn = glm::rotate(mat4(1), propLidSideNow(pn.at) * PI / 2, vec3(0, 1, 0));   // (a lid lifts on the edge away from its opener)
-          const mat4 pm = glm::translate(mat4(1), pn.rel) * propStoreMatrix(w, pn.at) * turn * propPartMatrix(*op, 0, e) * glm::inverse(turn);   // (the lid; a locker's left door)
+          const VoxelModel& lm = itemModel("prop:" + prop + "@part0");   // (a lid turns about its own back edge: render/prop_layer.cpp)
+          const mat4 pm = glm::translate(mat4(1), pn.rel) * propStoreMatrix(w, pn.at) * turn * propPartMatrix(*op, 0, e, lm.ready() ? lm.frame.toModel(lm.gl.lo).z : NAN) * glm::inverse(turn);   // (the lid; a locker's left door)
           const vec2 light(pn.L.sky, std::max(pn.L.block, 0.3f));
           TPose tp; mat4 paper;
           float cx = 8, maxW = 10, big = 0.0075f;

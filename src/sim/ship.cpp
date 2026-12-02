@@ -341,6 +341,7 @@ void writeStatus(Level& lv) {
 }
 
 u8 roomFacing(World& w, ivec3 p);   // (below)
+void setKeepingPlace(World& w, int x, int y, int z, BlockId id, u8 meta);   // (below)
 // a repair done: the panel becomes working kit, what it brings back comes back
 void finishRepair(Level& lv, Player& p, const Repair& r) {
   World& w = lv.world(REALM_SHIP);
@@ -349,7 +350,7 @@ void finishRepair(Level& lv, Player& p, const Repair& r) {
   const ivec3 spot = spotOf(lv, r);
   const vec3 at = vec3(spot.x + 0.5f, b + spot.y + 0.5f, spot.z + 0.5f);
   const BlockId fixed = reg().blockId(r.fixed == "@hull" ? Ly.hullBlock : r.fixed);   // ("@hull": the design's own plating)
-  w.setBlock(spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"), fixed ? roomFacing(w, ivec3(spot.x, b + spot.y, spot.z)) : 0);
+  setKeepingPlace(w, spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"), fixed ? roomFacing(w, ivec3(spot.x, b + spot.y, spot.z)) : 0);
   shipRec(lv)["level"] = r.n;
   if (r.key == "couplings") {   // full power: the last lamps
     const BlockId lit = reg().blockId(Ly.litLamp) ? reg().blockId(Ly.litLamp) : reg().blockId("sea_lantern");
@@ -442,6 +443,14 @@ u8 roomFacing(World& w, ivec3 p) {
 }
 // an emergency light lit or out (out: the design's dark beacon, or gone), a beacon facing off the wall beside it (its back
 // to the wall: meta 0..3 the wall toward -z, +x, +z, -x)
+// a fitting swapped for another of its shape where it stands (a lamp lit or out, a panel mended): it keeps its place in its
+// cell (world/placement.h: set flush on its wall, gen/ship_designs.cpp), which a block's change would clear
+void setKeepingPlace(World& w, int x, int y, int z, BlockId id, u8 meta) {
+  const PlaceRec* r = w.placeRec(x, y, z);
+  const PlaceRec keep = r ? *r : PlaceRec{};
+  w.setBlock(x, y, z, id, meta);
+  if (!keep.empty() && id && reg().block(id).has("lowpoly")) w.setPlaceRec(x, y, z, keep);
+}
 void setEmergency(World& w, const ShipLayout& Ly, ivec3 e, bool lit) {
   const int b = dimBase(DIM_OVERWORLD);
   const std::string& key = lit ? Ly.emergencyLamp : Ly.emergencyOff;
@@ -451,7 +460,7 @@ void setEmergency(World& w, const ShipLayout& Ly, ivec3 e, bool lit) {
     static const ivec3 N[4] = {{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}};
     for (u8 k = 0; k < 4; k++) if (reg().tOpaque[w.getBlock(e.x + N[k].x, b + e.y, e.z + N[k].z)]) { meta = k; break; }   // (the wall, not a crate)
   }
-  w.setBlock(e.x, b + e.y, e.z, id, meta);
+  setKeepingPlace(w, e.x, b + e.y, e.z, id, meta);
 }
 // an emergency light's place still holds one (lit or out, or the old red torch an older ship has), or nothing: a light
 // the crew broke or built over is left alone
@@ -491,7 +500,7 @@ void upgradeKit(Level& lv) {
     if (r.n > shipLevel(lv) || r.fixed.empty() || r.fixed == "@hull") continue;
     const ivec3 s = spotOf(lv, r), g(s.x, b + s.y, s.z);
     const BlockId c = w.getBlock(g.x, g.y, g.z), now = reg().blockId(r.fixed);
-    if (now && c != now && (c == oldA || c == oldB || c == oldC)) w.setBlock(g.x, g.y, g.z, now, roomFacing(w, g));
+    if (now && c != now && (c == oldA || c == oldB || c == oldC)) setKeepingPlace(w, g.x, g.y, g.z, now, roomFacing(w, g));
   }
   if (Ly.key != "scout") return;
   const int D = SHIP_DECK_Y;
@@ -501,6 +510,42 @@ void upgradeKit(Level& lv) {
   auto turn = [&](ivec3 p, const char* key, u8 meta) { if (w.getBlock(p.x, b + p.y, p.z) == reg().blockId(key)) w.setBlock(p.x, b + p.y, p.z, reg().blockId(key), meta); };
   turn(Ly.fabricator, "fabricator", 5); turn(Ly.breaker, "breaker_panel", 5);   // (six-way: their fronts toward +x, into the room)
   turn(ivec3(-3, D, 8), "fuel_tank", 3); turn(ivec3(3, D, 8), "life_support", 1);
+}
+
+// a scout built before its fittings were set onto its rooms' real walls (the owner, 2026-12-02): once, the first time it's
+// loaded, each fitting the design sets flush (gen/ship_designs.cpp, ShipBuilt::placed) takes its place where it still
+// stands as built; the galley counter becomes the maintenance bench (its own pegboard: the tool rack over it goes); the
+// tank's burnt panel (or the tank it was mended into), set in the stern's wall at head height, goes to the deck below it
+// beside the other tank; the hull's patch is the wall's own mesh again
+void upgradeFit(Level& lv) {
+  json& rec = shipRec(lv);
+  if (rec.value("fitV1", false)) return;
+  rec["fitV1"] = true;
+  const ShipLayout& Ly = layout(lv);
+  if (Ly.key != "scout" && Ly.key != "scout_c9") return;
+  World& w = lv.world(REALM_SHIP);
+  const int b = dimBase(DIM_OVERWORLD), D = SHIP_DECK_Y;
+  auto id = [](const char* k) { return reg().blockId(k); };
+  if (w.getBlock(2, b + D, -1) == id("sk_galley_counter")) {
+    w.setBlock(2, b + D, -1, id("sk_maint_bench"), 1);
+    if (w.getBlock(2, b + D + 1, -1) == id("sk_tool_rack")) w.setBlock(2, b + D + 1, -1, AIR);
+  }
+  const BlockId tank = w.getBlock(-3, b + D + 2, 9);
+  if ((tank == id("ship_fault") || tank == id("fuel_tank")) && w.getBlock(-2, b + D, 9) == AIR) {
+    if (const json* e = w.blockEntity(-3, b + D + 2, 9)) { const json keep = *e; w.setBlockEntity(-2, b + D, 9, keep); w.setBlockEntity(-3, b + D + 2, 9, nullptr); }
+    w.setBlock(-2, b + D, 9, tank, roomFacing(w, ivec3(-2, b + D, 9)));
+    w.setBlock(-3, b + D + 2, 9, id("sk_hull_cell"));
+  }
+  if (w.getBlock(-3, b + D + 1, -3) == id("sk_frame")) w.setBlock(-3, b + D + 1, -3, id("sk_hull_cell"));
+  const ShipBuilt& B = shipBuilt(Ly.key);
+  for (auto& [k, r] : B.placed) {
+    auto [x, y, z] = k;
+    const auto it = B.cells.find(k);
+    if (it == B.cells.end()) continue;
+    const BlockId now = w.getBlock(x, b + y, z), was = it->second.id;
+    const bool kin = now == was || (reg().block(now).has("lowpoly") && reg().block(was).has("lowpoly") && reg().block(now).str("shape") == reg().block(was).str("shape"));   // (lit or out, burnt or mended)
+    if (kin) w.setPlaceRec(x, b + y, z, r);
+  }
 }
 
 // the main breaker thrown: the first lamps come up white, the red emergency lights go out, the status board says so
@@ -735,6 +780,7 @@ struct ShipSystem : LevelSystem {
     commissionTick(lv);
     if (!lv.info.data.value("ship", json::object()).value("lightsKit", false) && shipLoaded(lv)) upgradeLights(lv);
     if (!lv.info.data.value("ship", json::object()).value("kitV2", false) && shipLoaded(lv)) upgradeKit(lv);
+    if (!lv.info.data.value("ship", json::object()).value("fitV1", false) && shipLoaded(lv)) upgradeFit(lv);
     for (auto& e : lv.entities()) {
       if (!e || e->removed || !e->isPlayer()) continue;
       Player& p = *static_cast<Player*>(e.get());
@@ -1270,7 +1316,7 @@ int shipDebugRepair(Level& lv, Player* p, int upTo) {
     if (r.n > upTo || r.n <= shipLevel(lv)) continue;
     const ivec3 spot = spotOf(lv, r);
     const BlockId fixed = reg().blockId(r.fixed == "@hull" ? Ly.hullBlock : r.fixed);
-    if (spot.y > -1000) w.setBlock(spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"), fixed ? roomFacing(w, ivec3(spot.x, b + spot.y, spot.z)) : 0);
+    if (spot.y > -1000) setKeepingPlace(w, spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"), fixed ? roomFacing(w, ivec3(spot.x, b + spot.y, spot.z)) : 0);
     shipRec(lv)["level"] = r.n;
     if (r.key == "couplings") for (size_t i = Ly.mainLamps; i < Ly.lamps.size(); i++) w.setBlock(Ly.lamps[i].x, b + Ly.lamps[i].y, Ly.lamps[i].z, lit);
   }

@@ -1,5 +1,6 @@
 // sim/ship_builder.cpp — see ship_builder.h.
 #include "sim/ship_builder.h"
+#include "world/placement.h"
 #include "sim/starships.h"
 #include "sim/ship_paint.h"
 #include "sim/ship_workshop.h"
@@ -279,7 +280,9 @@ void shipApplyAssembly(Level& lv, const ShipAssembly& from, const ShipAssembly& 
     auto move = [&](int z, int toZ) {
       for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
         const BlockId b = w.getBlock(x, y, z); const u8 m = w.getMeta(x, y, z);
+        const PlaceRec* pr = w.placeRec(x, y, z); const PlaceRec keep = pr ? *pr : PlaceRec{};   // (a fitting set flush on its wall: its place goes with it)
         w.setBlock(x, y, toZ, b, m, SetFlags::Urgent);
+        if (!keep.empty()) w.setPlaceRec(x, y, toZ, keep, SetFlags::Urgent);
         const json* e = w.blockEntity(x, y, z);
         w.setBlockEntity(x, y, toZ, e ? *e : json());
       }

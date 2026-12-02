@@ -35,7 +35,12 @@ u64 propModelsStamp(const TileSet& ts);                // a hash of every prop a
 struct PropHinge { vec3 pivot{0}, axis{1, 0, 0}; float angle = 0; };
 struct PropOpening { int parts = 1; PropHinge hinge[2]; float splitY = 0; bool doors = false; bool printer = false; };   // printer: the fabricator (part 0 its print head, sliding along its gantry; its body without the head or the half-made part: sim/fabricator.h prints the real one)
 const PropOpening* propOpening(const std::string& name);
+// a lid cut at the seam splitY, hinged like a chest's along the seam's back edge (z back: the body's back face), thrown back
+// a little past upright: its back edge stays on the body's rim all the way open (the owner, 2026-12-02: crates' lids floated)
+PropOpening lidOpening(float splitY, float back);
 mat4 propPartMatrix(const PropOpening& o, int part, float open);   // model space: part `part` turned `open` (0..1) of the way
+// ... a lid turned about its own model's back edge (lidBack: the lid as built, its back face's z), so its hinge is the edge it has
+mat4 propPartMatrix(const PropOpening& o, int part, float open, float lidBack);
 void registerPropLayer();                              // render/prop_layer.cpp
 float propOpenNow(ivec3 pos);                          // how far a container there stands open (0..1; render/prop_layer.cpp)
 int propLidSideNow(ivec3 pos);                         // ... and the quarter turn of the edge its lid lifts on (sim/chest_work.h chestLidSide)
