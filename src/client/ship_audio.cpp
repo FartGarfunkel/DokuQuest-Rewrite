@@ -2,6 +2,8 @@
 // ship, station, body, visor, music): read from the ship's record (synced to guests, so every crewmate hears the same),
 // its layout (where the drive, the alarm panel and the computer are) and the player. The session's audio layer calls it
 // each frame (client/client_fx.cpp); the sound engine turns it into the beds, the warnings and the music.
+#include "sim/ship_fly.h"
+#include "sim/ship_flight.h"
 #include "client/client_fx.h"
 #include "client/session.h"
 #include "audio/audio.h"
@@ -47,6 +49,16 @@ void fillPlaceAudio(GameSession& s, Player& p, AudioScene& sc, double dt) {
       if (t < 3) { A.drive = ShipAudio::SPOOLING; A.spool = (float)std::clamp(t / 3.0, 0.0, 1.0); }
       else A.drive = T.value("jump", false) ? ShipAudio::JUMPING : T.value("crawl", false) ? ShipAudio::CRAWLING : ShipAudio::CRUISING;
     } else A.drive = rec.value("level", 0) >= shipRepairNo("drive") ? ShipAudio::IDLE : ShipAudio::COLD;   // (cold till its coils are mended)
+    {   // flown from the helm: what the drive is doing now (the flames show the same)
+      const ShipPose& P = shipPoseOf(lv);
+      if (P.mode == FlyMode::Air || P.mode == FlyMode::Space) {
+        const ShipFlightNums& N = shipFlightNums();
+        A.flying = true; A.thr = P.thr; A.retro = P.retro; A.hover = P.hover;
+        A.speed01 = P.speed / std::max(1.f, P.mode == FlyMode::Space ? N.spaceEngine.maxSpeed : N.planetEngine.maxSpeed);
+        A.pulse = P.phase == FlyPhase::Pulse ? 1.f : P.phase == FlyPhase::PulseCharge ? std::clamp(P.pulseCharge / std::max(0.1f, N.pulse.charge), 0.f, 1.f)
+                : P.phase == FlyPhase::PulseExit ? 0.5f : 0.f;
+      }
+    }
     A.inside = sc.skyAtHead < 15;   // under the hull's roof (out on it: the open sky of space over you)
     const ShipLayout& L = shipLayout(shipDesignOf(lv));
     const float b = (float)dimBase(DIM_OVERWORLD);

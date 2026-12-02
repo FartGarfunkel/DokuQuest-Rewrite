@@ -22,6 +22,12 @@ struct ShipAudio {
   vec3 lo{0}, hi{0};        // the hull's bounds (global): where its thrusters puff and its plates creak
   struct Alert { std::string key; int level = 1; bool tones = true; float urgency = 0; };
   std::vector<Alert> alerts;   // the warnings now, most severe first (sim/ship_alerts.h)
+  // flown from the helm (sim/ship_fly.h): the drive's sound follows the thrust as the flames do
+  bool flying = false;      // in the air or in space under her own power
+  float thr = 0;            // the drive's burn: 0 coasting, 1 full throttle, ~1.4 boosting
+  float retro = 0, hover = 0;   // the retro jets (braking), the hover jets (take-off, landing)
+  float speed01 = 0;        // her speed against the engine's top (air or space)
+  float pulse = 0;          // the pulse drive: 0..1 charging, 1 running, easing out as she drops out
 };
 
 // What the game shows the sound engine each frame (the session's audio layer fills it in; game thread).
