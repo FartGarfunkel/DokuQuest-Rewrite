@@ -163,7 +163,7 @@ void shapeSpider(Build& B) {
     std::vector<Key> K = legKeys();
     if (lobster) for (Key& q : K) { q.su *= 0.7f; q.sv *= 0.7f; }
     Loft L = loftOf(0, P.side() > 0 ? K : flipped(K), h.z * 0.45f, h.y * 0.45f, 0.6f);
-    L.cap[0] = L.cap[1] = false;   // (the hip in the body, the knee in the shin)
+    // (closed at both ends: left open for the hip in the body and the knee in the shin, the knee showed a hole as it bent)
     P.loft(L);
   });
   B.each([](const RigPart& p) { return p.role == "sshin"; }, [&](Part& P) {
@@ -171,7 +171,7 @@ void shapeSpider(Build& B) {
     std::vector<Key> K = shinKeys();
     if (lobster) for (Key& q : K) { q.su *= 0.7f; q.sv *= 0.7f; }
     Loft L = loftOf(1, K, h.x * 0.45f, h.z * 0.45f, 0.6f);
-    L.cap[0] = L.cap[1] = false;   // (the point, the knee in the leg)
+    // (closed at both ends: the point and the knee)
     P.loft(L);
   });
   for (const char* a : {"armR", "armL"}) if (Part* P = B.part(a)) {
@@ -255,7 +255,7 @@ void shapeFrog(Build& B) {
       if (s < 0) continue;
       const vec3 top(at.x, P->mx.y + 10 - s, at.z);
       const u32 c = colAt(*P, 2, top);
-      P->tube({{top - vec3(0, 0.4f, 0), vec3(1, 0, 0), 1.25f, 1.1f, c}, {top + vec3(0, 0.4f, 0), vec3(1, 0, 0), 1.05f, 0.9f, c}, {top + vec3(0, 0.75f, 0), vec3(1, 0, 0), 0.6f, 0.5f, shadeCol(c, 0.95f)}}, 6, false, true);
+      P->tube({{top - vec3(0, 0.4f, 0), vec3(1, 0, 0), 1.25f, 1.1f, c}, {top + vec3(0, 0.4f, 0), vec3(1, 0, 0), 1.05f, 0.9f, c}, {top + vec3(0, 0.75f, 0), vec3(1, 0, 0), 0.6f, 0.5f, shadeCol(c, 0.95f)}}, 6, true, true);   // (closed under: its ring stood out of the head round its side)
     }
   }
   for (const char* e : {"eyeL", "eyeR"}) if (Part* P = B.part(e)) {
@@ -276,18 +276,30 @@ void shapeFrog(Build& B) {
     L.dome[0] = 0.3f;
     P->loft(L);
   }
+  // the legs hang from the body's underside at its edges (their boxes meet the body's only along an edge): each grows up
+  // into the body, a back leg's haunch rounding in under it, so none floats loose of the rounded body
+  const int bi = B.M.find("body");
+  const float rise = bi < 0 ? 1.2f : clampv((B.M.parts[bi].max.y - B.M.parts[bi].min.y) * 16 * 0.45f, 1.f, 2.2f);
   for (const char* l : {"legFL", "legFR", "legBL", "legBR"}) if (Part* P = B.part(l)) {
     const vec3 h = half(*P);
     const float s = P->side();
     const u32 c = shadeCol(P->mean(), 0.92f);
     if (P->rig().front) {
-      P->loft(loftOf(1, {{0, 0.6f, 0.6f}, {0.5f, 0.55f, 0.55f}, {1, 0.85f, 0.85f}}, h.x * 0.4f, h.z * 0.4f));
+      Loft L = loftOf(1, {}, h.x * 0.4f, h.z * 0.4f);
+      L.ownBox = true; L.mn = P->mn; L.mx = P->mx; L.mx.y += rise;
+      const float tTop = (P->mx.y - P->mn.y) / (L.mx.y - L.mn.y);
+      L.keys = {{0, 0.6f, 0.6f}, {0.5f * tTop, 0.55f, 0.55f}, {tTop, 0.85f, 0.85f}, {1, 0.78f, 0.8f}};
+      P->loft(L);
       const vec3 o(0, P->mn.y + 0.15f, 0);
       toes(*P, o, {{s * 0.9f, P->mn.y + 0.08f, -1.3f}, {-s * 0.5f, P->mn.y + 0.08f, -1.4f}, {s * 0.3f, P->mn.y + 0.08f, 0.95f}}, 0.22f, c);
     } else {
       const float cx = (P->mn.x + P->mx.x) * 0.5f, y = P->mn.y + 0.06f;
       // folded: a thick thigh at the hip, the knee, a thin shin forward low along the ground to the foot
       P->loft(loftOf(2, {{0, 0.5f, 0.35f, 0, -0.6f * h.y}, {0.4f, 0.6f, 0.5f, 0, -0.45f * h.y}, {0.75f, 1, 1}, {1, 0.8f, 0.85f}}, h.x * 0.5f, h.y * 0.5f));
+      // the haunch: from the thigh's inner half up and in under the body (the body's side is on the leg's inner face)
+      const bool inMin = std::fabs(P->mn.x) < std::fabs(P->mx.x);   // (the inner face: the one at the pivot, on the body's edge)
+      const float in = inMin ? P->mn.x : P->mx.x, w = (P->mx.x - P->mn.x) * 0.65f, len = P->mx.z - P->mn.z;
+      lpc::joint(*P, vec3(inMin ? in - rise : in - w, P->mn.y + h.y * 0.8f, P->mn.z + len * 0.42f), vec3(inMin ? in + w : in + rise, P->mx.y + rise, P->mx.z - len * 0.04f));
       P->plate({{cx - 0.4f, y, P->mn.z + 0.4f}, {cx - 1.5f, y, P->mn.z - 1.4f}, {cx - 0.5f, y, P->mn.z - 1.7f}, {cx + 0.3f, y, P->mn.z - 1.8f}, {cx + 1.3f, y, P->mn.z - 1.3f}, {cx + 0.4f, y, P->mn.z + 0.4f}},
                vec3(0, 1, 0), 0.16f, c);
     }
@@ -299,19 +311,21 @@ void shapeFrog(Build& B) {
 void crawlSpecies(std::vector<Species>& out) {
   // budgets: the whole creature, every part built, about 10% over what it is now (a snake 810, the rattlesnake 978
   // with its rattle and tongue, the stone mite 902; a spider 1226: sixteen leg parts; the scorpion 2218 and the lobster
-  // 2292 with their pincers and tails; the frog 1000 with its tongue)
+  // 2292 with their pincers and tails; the frog 1000 with its tongue. Since: the legs closed at the hip and knee (a
+  // spider 1898 in its webbed look, the scorpion 2602, the lobster 2676), the frog's legs grown into its body (1454 with
+  // its lily pad))
   for (const char* k : {"green_snake", "adder"}) out.push_back(on("segmented", k, 890, shapeSegmented));
   out.push_back(on("segmented", "rattlesnake", 1080, shapeSegmented));
   out.push_back(on("segmented", "stone_mite", 990, shapeSegmented));
-  for (const char* k : {"spider", "cave_spider", "broodmother"}) out.push_back(on("spider", k, 1670, shapeSpider, 1.25f));   // (its mossy and webbed looks)
-  out.push_back(on("spider", "scorpion", 2440, shapeSpider, 1.15f));
-  out.push_back(on("spider", "lobster", 2520, shapeSpider, 1.15f));
-  out.push_back(on("frog", "frog", 1300, shapeFrog, 1.3f, 0.8f));   // (its lily pad)
+  for (const char* k : {"spider", "cave_spider", "broodmother"}) out.push_back(on("spider", k, 2020, shapeSpider, 1.25f));   // (its mossy and webbed looks)
+  out.push_back(on("spider", "scorpion", 2760, shapeSpider, 1.15f));
+  out.push_back(on("spider", "lobster", 2840, shapeSpider, 1.15f));
+  out.push_back(on("frog", "frog", 1540, shapeFrog, 1.3f, 0.8f));   // (its lily pad)
   // the other worlds' (tools/port/starting_system.py: models of their own on these body plans): the Moon's regolith
   // hopper, Rust's six-legged rust beetle with its horn, Brimstone's sulphur crab with crystals on its back and its slug
-  out.push_back(on("frog", "regolith_hopper", 1300, shapeFrog, 1.3f, 0.8f));
-  out.push_back(on("spider", "rust_beetle", 2000, shapeSpider, 1.15f));
-  out.push_back(on("spider", "sulphur_crab", 2600, shapeSpider, 1.15f));
+  out.push_back(on("frog", "regolith_hopper", 1540, shapeFrog, 1.3f, 0.8f));
+  out.push_back(on("spider", "rust_beetle", 2200, shapeSpider, 1.15f));
+  out.push_back(on("spider", "sulphur_crab", 2860, shapeSpider, 1.15f));
   out.push_back(on("segmented", "magma_slug", 990, shapeSegmented));
 }
 

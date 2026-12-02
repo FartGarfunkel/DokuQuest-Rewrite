@@ -79,7 +79,7 @@ void pointed(Part& P, const std::vector<vec3>& path, vec3 w, float rw, float rt,
     if (tip && i + 2 == n) c = tip;
     pts.push_back({path[i], rw * k, rt * k, c});
   }
-  tubeOf(P, pts, w, sides, false, false, X);
+  tubeOf(P, pts, w, sides, true, false, X);   // (its root closed: open, its ring showed where the part it grows from curves away)
 }
 // the part's rest turn undone: pieces laid out in the parent's frame (a spine swept back from the back it stands on)
 mat3 undoRest(const Part& P) {
@@ -389,9 +389,15 @@ void shapeTail(Build& B, const Look& K) {
       pointed(*P, {{0, y, -0.3f}, {0, y + 0.9f, 3.0f}, {0, y - 0.6f, 5.6f}, {0, y + 0.4f, 9.0f}}, vec3(1, 0, 0), 0.9f, 0.6f, c, lt, 4, K.glow ? glowCol(K.glow) : 0, mat3(1), 0.35f);
       for (float s : {-1.f, 1.f}) pointed(*P, {{0, y + s * 0.4f, 1.0f}, {0, y + s * 2.4f, 2.4f}, {0, y + s * 1.9f, 4.6f}, {0, y + s * 4.6f, 7.0f}}, vec3(1, 0, 0), 0.7f, 0.5f, c, lt, 4, K.glow ? glowCol(K.glow) : 0, mat3(1), 0.35f);
       break;
-    case TIDE:   // a fish's fluke
-      flat({{0, -0.3f}, {1.4f, 1.2f}, {5.0f, 4.0f}, {6.6f, 7.6f}, {3.6f, 6.6f}, {0, 4.8f}, {-3.6f, 6.6f}, {-6.6f, 7.6f}, {-5.0f, 4.0f}, {-1.4f, 1.2f}}, 0.7f, c);
+    case TIDE: {   // a fish's fluke, upright, its lower lobe shorter, down only as far as the tail's underside (as tall as the
+                   // upper one, it had gone a pixel and a half into the ground the tail lies on)
+      const float low = clampv((y - P->mn.y) / (6.6f * up), 0.15f, 1.f);
+      std::vector<vec3> o;
+      for (vec2 p : std::vector<vec2>{{0, -0.3f}, {1.4f, 1.2f}, {5.0f, 4.0f}, {6.6f, 7.6f}, {3.6f, 6.6f}, {0, 4.8f}, {-3.6f, 6.6f}, {-6.6f, 7.6f}, {-5.0f, 4.0f}, {-1.4f, 1.2f}})
+        o.push_back({0, y + p.x * up * (p.x < 0 ? low : 1.f), p.y});
+      P->plate(o, Nx, 0.7f, c);
       break;
+    }
     default:   // the End's arrowhead, barbed
       flat({{0, 8.4f}, {6.2f, 1.4f}, {1.5f, 2.6f}, {0.9f, -0.3f}, {-0.9f, -0.3f}, {-1.5f, 2.6f}, {-6.2f, 1.4f}}, 1.0f, c);
       if (K.glow) flat({{0, 6.4f}, {1.2f, 3.4f}, {0, 2.0f}, {-1.2f, 3.4f}}, 1.2f, glowCol(K.glow));
@@ -430,8 +436,10 @@ void shapeLegs(Build& B) {
     L.keys = {{0, 0.95f, 0.5f, 0, -0.35f, 0.7f}, {0.3f, 0.8f, 0.6f, 0, -0.15f, 0.72f}, {0.62f, 0.62f, 0.7f, 0, 0.25f, 0.75f}, {1, 0.5f, 0.5f, 0, 0.6f, 0.8f}};
     P.loft(L);
     const u32 c = shadeCol(colAt3(P, 2, vec3(0, P.mx.y, P.mn.z + 1)), 0.95f);
+    // (the toes lie on the ground, the foot's underside: laid lower, their undersides had stood a pixel into it)
+    const float up = std::max(0.f, P.mn.y + 0.05f - (-0.6f - 0.32f * 1.42f));
     for (float x : {-1.55f, 0.f, 1.55f})
-      tubeOf(P, {{{x * 0.45f, -0.25f, -1.4f}, 0.5f, 0.38f, c}, {{x * 0.85f, -0.5f, -3.4f}, 0.48f, 0.36f, c}, {{x, -0.6f, -4.75f}, 0.38f, 0.32f, c}}, vec3(1, 0, 0), 4, false, true);
+      tubeOf(P, {{{x * 0.45f, -0.25f + up, -1.4f}, 0.5f, 0.38f, c}, {{x * 0.85f, -0.5f + up, -3.4f}, 0.48f, 0.36f, c}, {{x, -0.6f + up, -4.75f}, 0.38f, 0.32f, c}}, vec3(1, 0, 0), 4, true, true);   // (closed at the root: it stands out of the foot's narrow front)
   });
   B.each([](const RigPart& p) { return p.name.rfind("claw", 0) == 0; }, [](Part& P) {   // a talon hooking down to a point
     const u32 c = P.mean(), tip = shadeCol(c, 0.72f);

@@ -86,19 +86,19 @@ Merged on smooth-world (local commits, not pushed; the owner's test build refres
   modelled on the references' peoples); bare feet in underwear; real belts; a rounded head that fits the suit's helmet.
 Merged since: the creator's fixes; the warm interior (timber, lantern pools, props); the glass tablet with progression by
 gear, active tech, stats and pets, and clothes over the network.
-Merged since: the tablet's polish; the scout reshaped and rebuilt from corvette-style modules (glass cockpit, open
-portal door, wings, drums, gear, ramp and lift as moving parts, interior templates); the three generation studies
-(docs/research/PROCGEN_*.md) and their design (docs/superpowers/specs/2026-12-01-procgen-design.md).
-Running (agents in worktrees, merge when each reports): the scout's look pass then the ship builder at the station's
-workshop (blueprints bought = exact part, salvaged = random variant; keel growth retired); engines, thrusters and wings;
-add-ons; screens touched where they stand and crates opening; the station (variants, inside, traders, bank, trade
-terminal, workshop pad, AI ships); ship sounds, ambience and music; planet life (decor, plants, creatures, materials
-and tools as part kits); every item low-poly (goods; consumables); the generation core (seeds, part trees, planet
-record, palettes, terrain layers, placement).
-Next, in order, as agents free up: creatures and plants on the core's part trees across planet kinds; small places and
-settlements; upgrades, gear and multitools by seed; free flight in a system and landing; asteroid fields and mining;
-derelict freighters to board; AI ships across the system; the galaxy map; portals and waystones across planets; the
-fragment trail.
+Merged since: the tablet's polish; the scout reshaped and rebuilt from corvette-style modules; the generation studies and
+design; ship sounds, warnings, ambience and music; screens used where they stand and crates opening; engines, wings and
+add-on part families; every item low-poly (goods, consumables); planet life on the four worlds (decor, plants, creatures,
+materials and tools as part-tree kits); the space stations (variants, inside, folk, bank, trade terminal, workshop pad,
+traffic); ship variants on the part-tree picker (bought fixed, salvaged rolled).
+Ruled 2026-12-01 late: ship, station and derelict modules are low-poly meshes inside and out, measured from the
+reference's corvette parts (cockpit_d the scout's default); blocks only as the placeable deck and an invisible collision and
+air volume, so ships work as mobile bases.
+Running: the parts' look by measurement (cockpit_d first); the systems (lift ride, station ship builder); oxygen and
+tethers; broken creatures fixed and home flora low-poly; the generation core's merge (re-baselined on planet life); the
+dig-and-build reference's world generation study.
+Next: planet life on the core's planet record (stage 6); spawn tables; small places and settlements; upgrades and gear
+by seed; free flight and landing; asteroids; derelict freighters; AI ships across systems; the galaxy map.
 
 ## Where to look
 

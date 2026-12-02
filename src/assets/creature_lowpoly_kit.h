@@ -25,6 +25,9 @@ void generic(Part& P, const Gen& g = Gen());
 // an ear: shaped as generic, its root reaching down into the head it stands on (the head is rounded under it: an ear left
 // on the old square head's top floated over it)
 void ear(Part& P, const Gen& g = Gen());
+// any piece that stands out of the part it grows from (a horn, a tusk, an antler, a wing, a beard): shaped as generic, its
+// root sunk into that part the same way (its square root face had stood on the part's rounded surface, a gap round it)
+void rooted(Part& P, const Gen& g = Gen());
 void decal(Part& P);   // a thin piece: a flat rounded slab in its colour (an eye, a blaze, a patch of mud)
 
 // a barrel of a body along z: chest (its front end) and rump scaled down, the belly hanging lower in the middle, the back
