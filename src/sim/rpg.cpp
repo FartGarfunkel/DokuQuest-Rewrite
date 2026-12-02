@@ -2,6 +2,7 @@
 #include "sim/endstory.h"
 #include "sim/rpg.h"
 #include "sim/trail.h"
+#include "sim/ship.h"
 #include "gen/space_bodies.h"
 #include "sim/creature.h"
 #include "sim/magic.h"
@@ -185,15 +186,34 @@ Story storyOf(Level& lv, Player& p) {
     s.ch.push_back(c);
   };
   const int stage1 = stage;
-  ch("village", "", 0, "A Village at the Edge", "Find a village and walk into its square.", "Your journey starts beside one. Talk to the villagers, trade with them, and look at the board by the well.",
-     "Smoke rises somewhere close. Where there are people, there are answers.", "I found the village, and the board by the well with its odd jobs.", keysOf(st, "vseen") > 0, true);
-  ch("iron", "village", 0, "Iron and Fire", "Make yourself an iron pickaxe or better, and some armour.", "Iron ore is common below about y 60. Smelt it in a furnace. Copper and tin make bronze on the way.",
-     "Stone breaks, wood splinters. What sleeps in the rock below would hold.", "Iron in hand at last. The deep places don't frighten me as they did.", S.value("iron", 0) != 0);
-  ch("tear", "iron", 0, "The Tear in the Square", "A while after you arrive, something tears open in the village square. Speak to the elder.", "Keep playing: it opens on its own a quarter of an hour in.",
-     "The villagers whisper that the air in the square feels thin. Stay a while.", "Something tore open in the square. The elder knew more than she said.", stage1 >= 1, stage1 >= 1);
-  ch("keepers", "tear", 0, "The Fragments", "Feed ten Realm Fragments to the rift (" + std::to_string(frags) + " of " + std::to_string(NEED) + ").",
+  // a world begun aboard the ship (the rule shipStart): its story is the ship's first. The trunk: the breaker, the eight
+  // repairs, the first jump, then the fragment trail to the Centre and the gateway; the home world's village, iron and tear
+  // are branches off it, shown once you come to them (the first hours never say "find a village": the first-hour pass)
+  const bool SE = lv.info.rules.is_object() && lv.info.rules.value("shipStart", false);
+  if (SE) {
+    const int fixed = shipRepairsDone(lv);
+    std::string nx;
+    for (const RepairLine& r : shipRepairs(lv, &p)) if (r.next) nx = " Next: " + r.name + (r.needs.empty() ? ": you carry all it needs, fit it at its panel." : ", which still needs " + r.needs + ".");
+    ch("ship_power", "", 0, "Adrift", "Throw the main breaker in the engine room, at the stern.",
+       "Your ship came down hard and lies dark in orbit over the home world. The main breaker brings back her lights, her screens and the fabricator; then the debris scanner finds where her lost parts fell.",
+       "Dark and cold, and the stars outside not moving. Somewhere at the stern a breaker waits.", "The lights came back. She's alive, if badly hurt.", shipPowered(lv));
+    ch("ship_mend", "ship_power", 0, "The Broken Ship", "Mend the ship (" + std::to_string(fixed) + " of 8)." + nx,
+       "Eight of her systems burnt out or were torn away in the crash. Each burnt-out panel aboard names what it needs: a part from one of her wrecks on the home world (the debris scanner puts each one a short walk from where you first came down) and materials from your bags. The first four are mended with the home world's own; the drive, the tank and the navigation core with the Moon's and Rust's metals; the jump coil with Thane's and Brimstone's. Each world shows its metal near where you land, and your multitool's scanner points the way to the next wreck or seam.",
+       "She's still a ship. Eight wounds, and every one of them can be closed.", "Eight repairs. She holds air, fuel and a course again.", fixed >= 8, false, false, false, fixed / 8.f);
+    ch("ship_jump", "ship_mend", 0, "Past the Rim", "Jump to another star: open STARS at the star table, choose a star in the drive's reach, and set off.",
+       "The jump coil takes her to any star in its reach (the galaxy map shows the ring of it). The first fragment's star is a few jumps in toward the core along the guide stars; the Rift Compass, the Moon's warden's, points the way.",
+       "The home sun is one star of thousands. Something waits among the others.", "The first jump. Home is a point of light now.", shipHasJumped(lv));
+  }
+  ch("village", SE ? "ship_power" : "", SE ? -1 : 0, "A Village at the Edge", SE ? "Find a village on the home world and walk into its square." : "Find a village and walk into its square.",
+     SE ? "The home world has villages: talk to the villagers, trade with them, and look at the board by the well." : "Your journey starts beside one. Talk to the villagers, trade with them, and look at the board by the well.",
+     SE ? "Smoke rises somewhere on the home world. Where there are people, there are answers." : "Smoke rises somewhere close. Where there are people, there are answers.", "I found the village, and the board by the well with its odd jobs.", keysOf(st, "vseen") > 0, SE ? keysOf(st, "vseen") > 0 : true, SE);
+  ch("iron", SE ? "ship_power" : "village", SE ? 1 : 0, "Iron and Fire", "Make yourself an iron pickaxe or better, and some armour.", "Iron ore is common below about y 60. Smelt it in a furnace. Copper and tin make bronze on the way.",
+     "Stone breaks, wood splinters. What sleeps in the rock below would hold.", "Iron in hand at last. The deep places don't frighten me as they did.", S.value("iron", 0) != 0, SE && S.value("iron", 0) != 0, SE);
+  ch("tear", SE ? "ship_mend" : "iron", SE ? -1 : 0, "The Tear in the Square", "A while after you arrive, something tears open in the village square. Speak to the elder.", "Keep playing: it opens on its own a quarter of an hour in.",
+     "The villagers whisper that the air in the square feels thin. Stay a while.", "Something tore open in the square. The elder knew more than she said.", stage1 >= 1, stage1 >= 1, SE);
+  ch("keepers", SE ? "ship_jump" : "tear", SE ? 1 : 0, "The Fragments", "Feed ten Realm Fragments to the rift (" + std::to_string(frags) + " of " + std::to_string(NEED) + ").",
      "They are not on this world. They lie out among the stars, one in a system of each band on the way to the centre of the galaxy, each kept by a guardian in a circle of rift stone, and the tenth at the Centre itself. The Moon's warden carries a Rift Compass that points the way. Use a fragment while you carry the compass to set it in its socket, or hold it up to the tear in the square: either way the rift drinks it. A fragment in your pack does not count.",
-     "The tear hungers. What it wants fell far from here, scattered toward the heart of the stars.", "Ten pieces of a broken world, given back to it.", frags >= NEED || stage >= 3, frags > 0, false, false, frags / (float)NEED);
+     "The tear hungers. What it wants fell far from here, scattered toward the heart of the stars.", "Ten pieces of a broken world, given back to it.", frags >= NEED || stage >= 3, frags > 0 || (SE && stage >= 1), SE, false, frags / (float)NEED);
   {   // the trail out among the stars (sim/trail.h): its guardians one by one, then the Centre
     const TrailPlan& TP = trailPlanOf(lv);
     int down = 0; for (int k = 1; k <= TRAIL_SYSTEMS; k++) down += trailFallen(lv, k) ? 1 : 0;
@@ -202,27 +222,29 @@ Story storyOf(Level& lv, Player& p) {
     if (TP.ok() && nk <= TRAIL_SYSTEMS) {
       const StarSystem* SS = starSystem(TP.step(nk)->star);
       next = " Next: " + trailGuardianName(nk) + ", at the " + TP.step(nk)->cls + " star " + (SS ? SS->name : std::string("past the rim")) + ", band " + std::to_string(nk) + " in.";
+      std::string back; double bl = 0;
+      if (trailWayBack(lv, back, bl)) next += " You are off the guide stars: " + trailStarName(back) + ", " + std::to_string((int)std::lround(bl)) + " light-years, is back on the way.";
     }
     const bool compass = knowsItem(p, "rift_compass");
     const bool echo = st.contains("trail") && st["trail"].is_object() && st["trail"].contains("echo") && !st["trail"]["echo"].empty();
-    ch("trail", "keepers", 1, "The Way In", "Beat the nine guardians on the way to the centre of the galaxy (" + std::to_string(down) + " of 9)." + next,
+    ch("trail", SE ? "ship_jump" : "keepers", SE ? 0 : 1, "The Way In", "Beat the nine guardians on the way to the centre of the galaxy (" + std::to_string(down) + " of 9)." + next,
        "The Rift Compass's needle points to the next fragment; held, it says how far. Each fragment is one band in toward the core, kept in a circle of rift stone on one world of its star (the teleporter can set you down by it). Each guardian, beaten, leaves its fragment, tunes a rift well in its system that throws the ship to the next band's edge, and some teach the ship's fabricator a drive: the Ember Drive opens the red stars, the Verdant the green, the Azure the blue, the Violet the violet; each is made from the metal of the stars before it.",
        "The compass's needle never rests. Something waits at the end of where it points.", "Nine guardians, nine circles of rift stone, the way in walked to its end.", down >= TRAIL_SYSTEMS, compass || echo || down > 0, false, false, down / (float)TRAIL_SYSTEMS);
     ch("centre", "trail", 0, "The Centre", "Reach the Centre of the galaxy and take the tenth fragment from the Rift-Crowned.",
        "The ninth guardian teaches the Heart Drive: fitted on the drive core it jumps to the Centre from anywhere in the last band. He waits there, crowned with the rift. Go ready.",
        "At the heart of the stars, the one who tore the world wears it as a crown.", "The Centre. He was there, and he ran.", trailFallen(lv, TRAIL_CENTRE));
   }
-  ch("depths", "keepers", 1, "Fire Below", "Reach the Ember Depths.", "Beat the Cinder Golem for its core, make an Ember Igniter, and light an obsidian frame (2 wide, 3 tall inside). Or dig down far enough to break through.",
+  ch("depths", SE ? "ship_jump" : "keepers", SE ? -1 : 1, "Fire Below", "Reach the Ember Depths.", "Beat the Cinder Golem for its core, make an Ember Igniter, and light an obsidian frame (2 wide, 3 tall inside). Or dig down far enough to break through.",
      "Something burns beneath the world. A golem of cinders keeps the way.", "I walked in the Ember Depths and came back with my eyebrows.", dims.contains("1"), dims.contains("1") || frags >= 1 || seenMob({"cinder_golem", "ember_effigy"}), true);
   if (dimInWorld(DIM_SKYLANDS))
   ch("skylands", "keepers", -1, "Above the Clouds", "Reach the Skylands.", "Light a glowstone frame with water, or fly up on a mount. Watch for the storm dragon.",
      "The clouds hold land of their own. Light caught in stone, water poured within.", "Islands in the sky, and grass that never saw the ground.", dims.contains("2"), dims.contains("2") || frags >= 3, true);
   else {   // (a world with no Skylands: the way up is the ship's, to the Moon and its observatory)
     const bool moon = p.stats.contains("worlds") && jflag(p.stats["worlds"], "moon"), chart = jflag(lv.info.data, "warden_moon");
-    ch("moon", "keepers", -1, "Beyond the Sky", "Reach the Moon, and find what waits in its observatory.", "Mend your ship's drive, tank and navigation core, fill its tank and set a course at the navigation table. On the Moon, the Silent Observatory stands on the plain.",
+    ch("moon", SE ? "ship_mend" : "keepers", SE ? 1 : -1, "Beyond the Sky", "Reach the Moon, and find what waits in its observatory.", "Mend your ship's drive, tank and navigation core, fill its tank and set a course at the navigation table. On the Moon, the Silent Observatory stands on the plain.",
        "Your ship was built to fly. The Moon hangs over the world, and something on it keeps a chart of the stars.", "The Moon, and the dome on its plain, and what kept it.", moon && chart, moon || chart, true);
   }
-  ch("gateway", "keepers", 0, "The Gateway", "Feed the tenth fragment to the rift.", "Set it in the Rift Compass (use it while you carry the compass), or stand by the tear with it in hand and use it (right click, or use/place on a controller). Each one opens the tear a little wider. The tenth makes it a gateway, at the tear and in the Rift-Crowned's circle at the Centre.",
+  ch("gateway", SE ? "centre" : "keepers", 0, "The Gateway", "Feed the tenth fragment to the rift.", "Set it in the Rift Compass (use it while you carry the compass), or stand by the tear with it in hand and use it (right click, or use/place on a controller). Each one opens the tear a little wider. The tenth makes it a gateway, at the tear and in the Rift-Crowned's circle at the Centre.",
      "Each piece you give, the tear grows. When it is whole, it will be a door.", "The tear is a door now.", stage >= 3);
   ch("realm", "gateway", 0, "His Realm", "Step through the gateway.", "Go together and go ready: good armour, food, potions. In co-op, everyone is drawn in.",
      "A door is for going through. Go ready.", "His halls. Whoever he is, he has been waiting.", jflag(st, "realmSeen") || sealed);
@@ -230,12 +252,12 @@ Story storyOf(Level& lv, Player& p) {
      "He will not fight alone. What he raises does not fear plain steel.", "The Storm is broken.", jflag(R, "stormBroken") || sealed);
   ch("seal", "storm", 0, "The Seal", "Find Herobrine at the end of his halls and defeat him.", "Five halls. His bolts hurt; he steps through space; below half health his stare stops time.",
      "At the end of his halls, the one who tore the world.", "It is sealed. The square is quiet again.", sealed);
-  ch("end", "iron", 1, "The End Beneath", "Slay the Ender Dragon.", "Eyes of ender (an ender pearl and cinder powder) fly toward a stronghold. Or break through the void crust at the very bottom of the Depths.",
+  ch("end", SE ? "trail" : "iron", 1, "The End Beneath", "Slay the Ender Dragon.", "Eyes of ender (an ender pearl and cinder powder) fly toward a stronghold. Or break through the void crust at the very bottom of the Depths.",
      "The tall ones blink away when looked at. What they carry wants to go home.", "The dragon of the End is dead.", jflag(E, "slain"), dims.contains("3") || jflag(E, "slain") || seenMob({"enderman", "ender_dragon"}), false, true);
-  ch("deepdark", "iron", -1, "The Deep Dark", "Find an Ancient City.", "Far below some lands the stone turns to slate and sculk. Tread softly.",
+  ch("deepdark", SE ? "trail" : "iron", -1, "The Deep Dark", "Find an Ancient City.", "Far below some lands the stone turns to slate and sculk. Tread softly.",
      "Below the slate, the stone listens.", "A city under the world, and something in it that hears.", ancient, ancient || seenMob({"warden", "sculk"}), false, true);
   const int nDragons = dimInWorld(DIM_SKYLANDS) ? 7 : 6;   // (no Skylands: no storm dragon's lair above the clouds)
-  ch("dragons", "tear", 1, "Dragonslayer", "Slay the " + std::string(nDragons == 7 ? "seven" : "six") + " dragons of the world (" + std::to_string(lairs) + " of " + std::to_string(nDragons) + ").", "Each land has its dragon: forest, frost, sand, tide, ember (the Depths), storm (the Skylands), and one more. Their eggs hatch into drakes you can ride.",
+  ch("dragons", SE ? "centre" : "tear", SE ? -1 : 1, "Dragonslayer", "Slay the " + std::string(nDragons == 7 ? "seven" : "six") + " dragons of the world (" + std::to_string(lairs) + " of " + std::to_string(nDragons) + ").", "Each land has its dragon: forest, frost, sand, tide, ember (the Depths), storm (the Skylands), and one more. Their eggs hatch into drakes you can ride.",
      "One dragon is a legend. Every land, they say, has its own.", nDragons == 7 ? "Seven dragons. The lands are quieter." : "Six dragons. The lands are quieter.", lairs >= nDragons, lairs > 0 || seenMob({"dragon"}), false, true, lairs / (float)nDragons);
   // found: a chapter shows once its parent's done, or something that leads to it turned up; found stays found
   json& found = p.stats["story"]["found"];

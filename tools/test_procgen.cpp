@@ -299,7 +299,7 @@ static const std::map<std::string, u64> GOLDEN = {
     {"moon@-7", 0x7446c463ab355404ull},
     {"rust@424242", 0x8f68a2195975ed1full},
     {"rust@-7", 0x062872f08c6c0553ull},
-    {"thane@424242", 0x9cc04a486c9b96b3ull},
+    {"thane@424242", 0xed027cfe7efd8c13ull},   // (the first-hour pass: the landing island's cloudgold seam, tools/port/first_hour.py)
     {"thane@-7", 0x2fce9817c4990c5cull},
     {"brimstone@424242", 0xc944cf4aaaad3f19ull},
     {"brimstone@-7", 0x39af59d83ce061e4ull},

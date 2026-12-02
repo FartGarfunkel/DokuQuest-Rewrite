@@ -75,7 +75,7 @@ int strike(Level& lv, Creature& m, float reach, float dmg, bool radial, float kn
   for (Entity* q : pawnsOf(lv, m.realm)) {
     const vec3 d = q->pos - m.pos;
     const float hd = std::hypot(d.x, d.z);
-    if (hd > reach + m.w || std::fabs(d.y) > 2.6f) continue;
+    if (hd > reach + m.w || d.y < -2.6f || d.y > std::max(2.6f, m.h + 0.6f)) continue;   // (stood on a big one's back is no shelter)
     if (!radial && std::fabs(wrapA(std::atan2(-d.x, -d.z) - m.yaw)) > 1.2f) continue;
     DamageSrc s; s.knock = knock; if (*element) s.element = element;
     const float got = damageEntity(lv, *q, dmg, &m, "mob", s);

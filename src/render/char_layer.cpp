@@ -1165,7 +1165,23 @@ void CharacterLayer::drawPlayer(GameSession& s, const FrameCtx& f, Player& p, An
       const float out = since < 0.18 ? (float)(since / 0.18) : since < 0.55 ? 1.f : std::max(0.f, 1.f - (float)((since - 0.55) / 0.4));   // out, the fingertip held on it a moment, back
       const vec3 lo = fp && &p == s.player ? cameraLeanOffset(s) : vec3(0), in(lo.x, 0, lo.z);   // (leant in with the eye: the body with it)
       const vec3 rest = p.pos + in + right * 0.26f + fwd * 0.08f + vec3(0, p.riding ? 0.45f : 0.72f, 0);   // (from the hip: up from below, not across your eyes)
-      const vec3 hand = glm::mix(rest, p.workAt, out * out * (3 - 2 * out));
+      // from your own eyes the hand comes up from below to a little short of and under the touch, the elbow tucked in
+      // under it: the arm, stretched along the line of sight from a shoulder beside the eye, had covered a third of the
+      // view and the very list being touched (the play-through at 3440x1380). The others still see the fingertip on it,
+      // and your own fingertip shows on the screen's face (ui/world_screens.h)
+      const bool mine = fp && &p == s.player;
+      vec3 to = p.workAt;
+      if (mine) {
+        const vec3 eye = p.pos + in + vec3(0, p.riding ? 1.1f : p.eye, 0), v = p.workAt - eye;
+        const float L = glm::length(v);
+        // (leant in close, the hand goes lower still: near the eye a forearm fills the view whatever it does)
+        to = eye + v * 0.6f + vec3(0, -(0.3f + std::max(0.f, 1.3f - L) * 0.55f), 0) + right * 0.03f;
+        // (leant in over the screen, the eye has gone forward of the shoulder: any reach passes right by it. The hand
+        // stays down where it rests; the fingertip shows on the screen's face)
+        if (glm::length(in) > 0.15f) to = rest;
+        ps.reachPoleR = vec3(0.2f, -1.f, -0.15f);
+      }
+      const vec3 hand = glm::mix(rest, to, out * out * (3 - 2 * out));
       ps.reach = true;
       ps.reachR = f.cam.rel(glm::dvec3(hand));
       ps.reachL = f.cam.rel(glm::dvec3(p.pos + in - right * 0.3f + fwd * 0.05f + vec3(0, p.riding ? 0.5f : 0.78f, 0)));
