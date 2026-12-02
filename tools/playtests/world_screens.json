@@ -82,7 +82,7 @@
   {"wait": 30, "do": "expect", "wscreen": "pointing helm-nav NAV"},
   {"wait": 300, "do": "mouse", "button": "right"},
   {"wait": 30, "do": "expect", "wscreen": "engaged helm-nav NAV"},
-  {"wait": 60, "do": "screenAim", "u": 0.23, "v": 0.572},
+  {"wait": 60, "do": "screenAim", "u": 0.23, "v": 0.638},
   {"wait": 5, "do": "mouse", "button": "left"},
   {"wait": 20, "do": "expect", "wscreen": "engaged helm-nav NAV sel=1"},
   {"wait": 30, "secs": 0.5, "do": "shot", "path": "ws_helm.png"},

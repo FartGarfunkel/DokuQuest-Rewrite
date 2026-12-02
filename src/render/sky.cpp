@@ -101,6 +101,8 @@ void fillBodies(SkyEnv& e, const SystemSkyView& V, bool homeLand) {
   e.palTop = V.pal.top; e.palMid = V.pal.mid; e.palBottom = V.pal.bottom; e.sysUp = V.systemUp;
   e.sunCol = V.sunCol;
   e.spaceSys = V.sys;
+  e.nSuns2 = 0;
+  for (const SunSight& o : V.otherSuns) if (e.nSuns2 < 2) { e.sun2[e.nSuns2] = vec4(o.dir, o.angRadius); e.sun2Col[e.nSuns2] = o.col; e.nSuns2++; }
 }
 // under way (sim/trip_phase.h): the sky from where the ship really is on its way. The drive's trip: the ship turns its nose
 // to where it is going over the spool-up, crosses the space between (its eye carried from the one orbit to the other, eased
@@ -183,7 +185,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     const json& sr = lv.info.data.is_object() && lv.info.data.contains("ship") ? lv.info.data["ship"] : json();
     std::string place = sr.is_object() ? sr.value("orbit", std::string("home")) : std::string("home");
     if (realm == REALM_STATION) place = "home";
-    else if (realm != REALM_SHIP) { const auto& SS = starSystems(); const int i = realm - REALM_FAR_STATION0; place = i >= 0 && i < (int)SS.size() ? SS[i].key + "st" : "home"; }
+    else if (realm != REALM_SHIP) { const std::string k = stationKeyOfRealm(realm); place = k.empty() ? std::string("home") : k; }
     if (realm != REALM_SHIP) if (const StationKind* sk = stationKind(stationKeyOfRealm(realm), (i32)lv.info.seed)) {   // (a station: from where it hangs, sim/station_kind.h)
       const vec3 up = vec3(0, 1, 0) + sk->skyDir * (float)STATION_ALT;   // (its world's centre is down this way, so far in its radii)
       e.globeDir = -glm::normalize(up); e.globeDist = glm::length(up);
@@ -458,6 +460,7 @@ SkyEnv orbitSkyEnv(const LevelInfo& info, const std::string& place, const SkyTur
   e.globeDir = V.belowDir; e.globeDist = V.belowDist;
   e.sunDir = V.sunDir;
   fillBodies(e, V, false);
+  e.galaxySeed = (i32)info.seed;
   e.spaceGrad = true; e.gradK = 0.75f; e.sunDisc = V.sunAngRadius; e.backK = 1;
   if (V.here >= 0) {
     const SysBody& me = V.sys->bodies[V.here];
@@ -473,6 +476,7 @@ const SkyEnv& currentSkyEnv() { return g_env; }
 SkyEnv computeSkyEnv(Level& lv, int dim, int realm, glm::dvec3 camPos, bool blend) {
   g_cam = camPos;
   SkyEnv e = landEnv(lv, landOf(dim), realm, g_settings);   // (the Underworld and the open sky: the Overworld's)
+  e.galaxySeed = (i32)lv.info.seed;
   if (isUnderworld(dim) && realm == REALM_MAIN) {
     // the Underworld: no sky, a cave's dark (its top band eases into the Overworld's look on the way up)
     const float up = dim == DIM_UNDER1 ? smoothstepf(DIM_H - 40, DIM_H, (float)(camPos.y - dimBase(dim))) : 0.f;
@@ -766,6 +770,8 @@ void SkyRenderer::draw(const FrameCtx& f, bool behind) {
     glActiveTexture(GL_TEXTURE0 + 12); glBindTexture(GL_TEXTURE_2D, spaceNoiseTexture()); glActiveTexture(GL_TEXTURE0);
     shader.set("uNoise", 12); shader.set("uBackdrop", 14); shader.set("uBackOn", bd ? 1.f : 0.f); shader.set("uBackK", e.backK);
     shader.set("uPix", 2.f / std::max(1.f, f.cam.proj[1][1] * (float)std::max(1, viewportH())));
+    shader.set("uNSuns2", e.nSuns2);
+    shader.set("uSun2[0]", e.sun2[0]); shader.set("uSun2[1]", e.sun2[1]); shader.set("uSun2Col[0]", e.sun2Col[0]); shader.set("uSun2Col[1]", e.sun2Col[1]);
     shader.set("uOwnRing", e.ownRing); shader.set("uOwnRingN", e.ownRingN); shader.set("uOwnRingA", e.ownRingA); shader.set("uOwnRingB", e.ownRingB);
     shader.set("uDeck", e.deck); shader.set("uDeckAlpha", e.deckAlpha); shader.set("uDeckLit", e.deckLit); shader.set("uDeckShade", e.deckShade); shader.set("uHalo", e.halo);
   }

@@ -8,6 +8,7 @@
 #include "gen/space_bodies.h"
 #include "core/init.h"
 #include "sim/trip_phase.h"
+#include "gen/galaxy.h"
 #include <cstdio>
 #include <cmath>
 #include <optional>
@@ -199,8 +200,11 @@ int main(int argc, char** argv) {
     };
     inRange = ok(homeSystem().space); seeds.insert(homeSystem().space.seed);
     for (const StarSystem& st : starSystems()) if (const SystemModel* S = systemByKey(st.key)) { inRange = inRange && ok(S->space); seeds.insert(S->space.seed); }
-    snprintf(b, sizeof b, "every system's nebulae rolled in the kit's ranges, each its own (%zu seeds for %zu systems)", seeds.size(), starSystems().size() + 1);
-    check(inRange && seeds.size() == starSystems().size() + 1, b);
+    // the clouds' field is the galaxy region's (neighbouring stars look out on the same clouds); the rest each star's own
+    std::set<float> freqs; freqs.insert(homeSystem().space.freq);
+    for (const StarSystem& st : starSystems()) if (const SystemModel* S = systemByKey(st.key)) freqs.insert(S->space.freq);
+    snprintf(b, sizeof b, "every system's nebulae rolled in the kit's ranges: %zu region fields, %zu looks for %zu systems", seeds.size(), freqs.size(), starSystems().size() + 1);
+    check(inRange && freqs.size() == starSystems().size() + 1 && seeds.size() >= 1, b);
     const SpaceLook a = homeSystem().space, a2 = homeSystem().space;
     check(a.seed == a2.seed && a.freq == a2.freq, "the home system's space is the same every time (its own seed)");
   }
@@ -221,6 +225,29 @@ int main(int argc, char** argv) {
     check(airs.size() >= 2, b);
     const AirSky* lilac = airSky("lilac");
     check(lilac && lilac->custom && lilac->clouds > 0 && airSky("rust")->clouds > 0, "the alien skies have their own palettes and cloud decks");
+  }
+
+  printf("[the stars round you are the galaxy's; a star of two or three suns shows them all]\n");
+  {
+    const SystemModel& H = homeSystem();
+    const auto near = galaxyStarsNear(424242, H.galPos, 450.0);
+    int found = 0; for (const GalaxyStar& g : near) if (g.nearStar) found++;
+    char b[200]; snprintf(b, sizeof b, "from home the galaxy's stars within 450 ly are drawn (%zu), the six near stars among them (%d)", near.size(), found);
+    check(near.size() > 100 && found == 6, b);
+    // a near star seen from home is where the galaxy has it: its way in home's frame, and from it home's the opposite way
+    const StarSystem& s0 = starSystems()[0];
+    const SystemModel* S0 = systemByKey(s0.key);
+    const glm::dvec3 w = glm::normalize(s0.pos - H.galPos);
+    const glm::dvec3 inHome = H.galToSys * w, back = S0 ? S0->galToSys * (-w) : glm::dvec3(0);
+    check(S0 && std::fabs(glm::length(inHome) - 1) < 1e-6 && std::fabs(glm::length(back) - 1) < 1e-6 && glm::length(S0->galPos - s0.pos) < 1e-6,
+          "a near star's place is the galaxy's; the turn into each system's frame keeps every way");
+    // an open star of two or three suns: its other suns in its model and in its sky
+    const StarSystem* multi = nullptr;
+    for (const GalaxyStar& g : near) if (!g.home && !g.nearStar) if (const StarSystem* st = starSystem(g.key); st && st->suns > 1 && !st->worlds.empty()) { multi = st; break; }
+    const SystemModel* M = multi ? systemByKey(multi->key) : nullptr;
+    const SystemSkyView v = M ? systemSkyView(at(3.0), multi->worlds[0], true) : SystemSkyView();
+    snprintf(b, sizeof b, "a star of %d suns (%s): %zu more in its model, %zu more in its sky", multi ? multi->suns : 0, multi ? multi->key.c_str() : "none", M ? M->companions.size() : 0, v.otherSuns.size());
+    check(M && (int)M->companions.size() == multi->suns - 1 && (int)v.otherSuns.size() == multi->suns - 1, b);
   }
 
   printf("[the trip's phases, read from the ship's record]\n");

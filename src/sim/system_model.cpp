@@ -1,4 +1,5 @@
 // sim/system_model.cpp — see system_model.h
+#include "gen/galaxy.h"
 #include "sim/system_model.h"
 #include "sim/celestial.h"
 #include "sim/level.h"
@@ -107,9 +108,9 @@ float inRange(const json& R, const char* key, float roll, float lo, float hi) {
   return lo + (hi - lo) * roll;
 }
 // a star system's space, rolled from its region's seed (and its palette's colours for the galaxy's band)
-SpaceLook rollSpace(u32 seed, const SkyPalette& pal) {
+SpaceLook rollSpace(u32 seed, const SkyPalette& pal, u32 field = 0) {
   const json& R = kit().space;
-  SpaceLook L; L.seed = seed;
+  SpaceLook L; L.seed = field ? field : seed;   // (the clouds' field: the region's; their look: the star's own)
   int n = 0;
   auto roll = [&]() { return (hash32((i32)seed, n++, 0x5BACE, 17) & 0xFFFFFF) / 16777215.f; };
   L.freq = inRange(R, "freq", roll(), 1.75f, 2.5f); L.sparse = inRange(R, "sparse", roll(), 0.62f, 0.86f);
@@ -117,15 +118,32 @@ SpaceLook rollSpace(u32 seed, const SkyPalette& pal) {
   L.bright = inRange(R, "bright", roll(), 1.2f, 3.f); L.fog = inRange(R, "fog", roll(), 0.05f, 0.5f);
   L.turb = inRange(R, "turb", roll(), 0.25f, 2.f); L.distort = inRange(R, "distort", roll(), 0.01f, 0.2f);
   L.band = inRange(R, "band", roll(), 0.35f, 0.85f); L.centre = inRange(R, "centre", 0.f, 2.5f, 2.5f);
-  auto way = [&]() { const float z = roll() * 2 - 1, a = roll() * 6.2831853f, r = std::sqrt(std::max(0.f, 1 - z * z)); return vec3(r * std::cos(a), r * std::sin(a), z); };
-  // the galaxy's plane: tilted well away from the system's own (it crosses the sky, not along its middle band)
-  vec3 bn = way(); if (std::fabs(bn.z) > 0.7f) bn = glm::normalize(vec3(bn.x, bn.y, bn.z * 0.4f));
-  L.bandN = bn;
+  // the great clouds' hearts: the region's (in the galaxy's frame, so neighbouring stars see the same ones)
+  int nf = 0; const u32 fs = L.seed;
+  auto froll = [&]() { return (hash32((i32)fs, nf++, 0x4EA27, 19) & 0xFFFFFF) / 16777215.f; };
+  auto way = [&]() { const float z = froll() * 2 - 1, a = froll() * 6.2831853f, r = std::sqrt(std::max(0.f, 1 - z * z)); return vec3(r * std::cos(a), r * std::sin(a), z); };
+  L.bandN = vec3(0, 1, 0);   // (the galaxy's own plane: y its north)
   L.bandCol = glm::mix(glm::mix(vec3(0.86f, 0.82f, 0.76f), pal.light, 0.35f), pal.nebula[1], 0.12f) * 0.75f;
   const int lo = R.contains("hearts") && R["hearts"].is_array() ? R["hearts"][0].get<int>() : 1, hi = R.contains("hearts") && R["hearts"].is_array() ? R["hearts"][1].get<int>() : 4;
-  const int nh = lo + (int)(roll() * (hi - lo + 1)) % std::max(1, hi - lo + 1);
-  for (int i = 0; i < 4; i++) { L.hearts[i] = way(); L.heartR[i] = i < nh ? 0.22f + 0.38f * roll() : 0.f; }
+  const int nh = lo + (int)(froll() * (hi - lo + 1)) % std::max(1, hi - lo + 1);
+  for (int i = 0; i < 4; i++) { L.hearts[i] = way(); L.heartR[i] = i < nh ? 0.22f + 0.38f * froll() : 0.f; }
   return L;
+}
+
+// the turn from the galaxy's frame (y its north) to a system's (z its north): the system's plane tipped its own way
+glm::dmat3 galaxyTurn(u32 h) {
+  const double tilt = 0.35 + 0.9 * ((h & 0xFFFF) / 65535.0), spin = ((h >> 16) & 0xFFFF) / 65535.0 * 2 * PI_D, yaw = ((h * 2654435761u) >> 16) / 65535.0 * 2 * PI_D;
+  // galaxy (x, y, z) -> a frame with z = the galaxy's north, then tipped by tilt about x and turned by spin, yaw
+  const glm::dmat3 toZUp(1, 0, 0, 0, 0, 1, 0, -1, 0);   // (columns: x -> x, y -> z, z -> -y)
+  auto rot = [](int axis, double a) { const double c = std::cos(a), s = std::sin(a); glm::dmat3 m(1);
+    if (axis == 0) { m[1][1] = c; m[1][2] = s; m[2][1] = -s; m[2][2] = c; } else { m[0][0] = c; m[0][1] = s; m[1][0] = -s; m[1][1] = c; } return m; };
+  return rot(2, spin) * rot(0, tilt) * rot(2, yaw) * toZUp;
+}
+// the region of the galaxy a star stands in (300 light-years a side): its nebulae's field comes from it, so neighbouring
+// stars look out on the same great clouds
+u32 regionSeed(const glm::dvec3& pos) {
+  const int rx = (int)std::floor(pos.x / 300.0), ry = (int)std::floor(pos.y / 300.0), rz = (int)std::floor(pos.z / 300.0);
+  return hash32(rx, ry, rz, 0x4E6105);
 }
 
 dvec3 poleOf(const json& p) {
@@ -147,7 +165,9 @@ dvec3 toSky(dvec3 q, double lst, double lat) {
 
 SystemModel buildHome() {
   SystemModel S; S.key = "home"; S.name = "the home system"; S.palette = kit().home;
-  S.space = rollSpace(0x40E5EEDu, skyPalette(S.palette));   // (the home system's space: the same in every world)
+  S.galPos = galaxyHomePos(); S.galToSys = galaxyTurn(0x40E5EEDu);
+  S.space = rollSpace(0x40E5EEDu, skyPalette(S.palette), regionSeed(S.galPos));   // (the home system's space: the same in every world)
+  S.space.sysToGal = glm::mat3(glm::transpose(S.galToSys)); S.space.coreDir = vec3(glm::normalize(-S.galPos));
   auto r = readJson(dataDir() / "space" / "home_system.json");
   const json j = r && r->is_object() ? *r : json::object();
   const double year = j.value("yearDays", 28.0);
@@ -207,19 +227,37 @@ SystemModel buildHome() {
 SystemModel buildFar(const StarSystem& st) {
   SystemModel S; S.key = st.key; S.name = st.name; S.starCol = st.starCol;
   const Kit& K = kit();
-  {   // its sky's colours: a set its kind of star rolls (by its own hash)
+  {   // its sky's colours: a set its kind of star rolls (by its own hash); a kind of star no near one has, by its colour
+      // (data/space/galaxy.json skyByClass)
     auto it = K.byStar.find(st.star);
     S.palette = K.home;
-    if (it != K.byStar.end() && !it->second.empty()) {
-      int total = 0; for (auto& [k, w] : it->second) total += std::max(0, w);
+    std::vector<std::pair<std::string, int>> byClass;
+    if (it == K.byStar.end())
+      for (const json& e : galaxyData().value("skyByClass", json::object()).value(st.cls, json::array())) if (e.is_array() && e.size() == 2) byClass.push_back({e[0].get<std::string>(), e[1].get<int>()});
+    const auto& list = it != K.byStar.end() ? it->second : byClass;
+    if (!list.empty()) {
+      int total = 0; for (auto& [k, w] : list) total += std::max(0, w);
       u32 nh = 2166136261u; for (char ch : st.name) nh = (nh ^ (u8)ch) * 16777619u;   // (the name comes from the galaxy's seed)
       int roll = total > 0 ? (int)(hash32((i32)nh, st.index, 0x5C1E5, 9) % (u32)total) : 0;
-      for (auto& [k, w] : it->second) { if (roll < w) { S.palette = k; break; } roll -= w; }
+      for (auto& [k, w] : list) { if (roll < w) { S.palette = k; break; } roll -= w; }
     }
   }
   {   // its space: from its region's seed (the galaxy's: its name and place come from it)
     u32 nh = 2166136261u; for (char ch : st.name) nh = (nh ^ (u8)ch) * 16777619u;
-    S.space = rollSpace(hash32((i32)nh, st.index, st.ring, 0x4E8), skyPalette(S.palette));
+    S.galPos = st.pos; S.galToSys = galaxyTurn(hash32((i32)nh, st.index, st.ring, 0x6A1));
+    S.space = rollSpace(hash32((i32)nh, st.index, st.ring, 0x4E8), skyPalette(S.palette), regionSeed(st.pos));
+    S.space.sysToGal = glm::mat3(glm::transpose(S.galToSys)); S.space.coreDir = glm::length(st.pos) > 1 ? vec3(glm::normalize(-st.pos)) : vec3(1, 0, 0);
+    // its other suns: far out past its worlds, each its own colour (a class of its own, by its hash)
+    for (int k = 1; k < st.suns && k < 3; k++) {
+      const u32 hk = hash32((i32)nh, st.index, k, 0x5025);
+      const double ang = (hk & 0xFFFF) / 65535.0 * 2 * PI_D, dist = 7.0 + 5.0 * k + ((hk >> 16) & 255) / 64.0, z = (((hk >> 24) & 255) / 255.0 - 0.5) * 2.0;
+      Companion c; c.pos = dvec3(std::cos(ang) * dist, std::sin(ang) * dist, z);
+      static const char* CLS[5] = {"amber", "red", "green", "blue", "violet"};
+      const json& cl = galaxyData().value("classes", json::object()).value(CLS[(hk >> 8) % 5], json::object());
+      c.col = glm::mix(hexCol(cl.value("tint", json()), vec3(1)), vec3(1), 0.45f);
+      c.radius = 0.015 + 0.02 * (((hk >> 12) & 255) / 255.0);
+      S.companions.push_back(c);
+    }
   }
   // the star's own size: a dwarf small, a giant big
   S.sunRadius = st.star.find("giant") != std::string::npos ? 0.035 : st.star.find("dwarf") != std::string::npos ? 0.014 : 0.02;
@@ -241,11 +279,14 @@ SystemModel buildFar(const StarSystem& st) {
       auto aa = K.airByArch.find(c->archetype);
       b.air = aa != K.airByArch.end() && !aa->second.empty() ? aa->second[hash32((i32)h, 3, 0xA1, 5) % aa->second.size()] : std::string("rust");
     } else b.look.airThick = 0;
-    {   // rings: about a third of the worlds wear them (giants more often), their bands from its own colours
+    {   // rings: an open star's worlds wear them as its own roll has it (gen/space_systems.cpp); a near star's about a third
+        // of its worlds (giants more often); their edges, how solid and their bands' colours from the kit's ranges
       const json& R = K.rings;
       const float chance = b.look.type == "gas" ? R.value("gasChance", 0.7f) : R.value("chance", 0.3f);
+      const size_t wi = S.bodies.size();
       int n = 0; auto roll = [&]() { return (hash32((i32)h, n++, 0x819C5, 23) & 0xFFFFFF) / 16777215.f; };
-      if (!b.look.rings && roll() < chance) {
+      const bool ringed = st.open ? (wi < st.ringed.size() && st.ringed[wi]) : roll() < chance;
+      if (!b.look.rings && ringed) {
         b.look.rings = true;
         b.look.ringIn = inRange(R, "inner", roll(), 1.25f, 1.6f); b.look.ringOut = std::max(b.look.ringIn + 0.3f, inRange(R, "outer", roll(), 1.8f, 2.7f));
         b.look.ringAlpha = inRange(R, "alpha", roll(), 0.5f, 0.9f);
@@ -278,6 +319,13 @@ const SystemModel* systemByKey(const std::string& key) {
     auto id = std::make_pair((const void*)&SS, st.index);
     auto it = g_far.find(id);
     if (it == g_far.end()) it = g_far.emplace(id, std::make_unique<SystemModel>(buildFar(st))).first;
+    return it->second.get();
+  }
+  if (const StarSystem* st = starSystem(key); st && st->open) {   // (an open star's: kept by the star itself, made once)
+    std::lock_guard<std::mutex> lk(g_mu);
+    auto id = std::make_pair((const void*)st, -1);
+    auto it = g_far.find(id);
+    if (it == g_far.end()) it = g_far.emplace(id, std::make_unique<SystemModel>(buildFar(*st))).first;
     return it->second.get();
   }
   return nullptr;
@@ -427,6 +475,11 @@ SystemSkyView systemSkyView(const LevelInfo& info, const std::string& placeIn, b
   V.systemUp = vec3(glm::normalize(M * dvec3(0, 0, 1)));
   V.pal = skyPalette(S->palette);
   V.sunCol = glm::mix(V.pal.sun, V.pal.sun * glm::normalize(S->starCol) * 1.7f, 0.5f);
+  for (const Companion& c : S->companions) {
+    const dvec3 rel = c.pos - eye; const double d = std::max(1e-6, glm::length(rel));
+    SunSight o; o.dir = vec3(glm::normalize(M * (rel / d))); o.angRadius = (float)std::atan(c.radius / d); o.col = c.col;
+    V.otherSuns.push_back(o);
+  }
   for (size_t i = 0; i < S->bodies.size(); i++) {
     if ((int)i == o) continue;
     const SysBody& b = S->bodies[i];

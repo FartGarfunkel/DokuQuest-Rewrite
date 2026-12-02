@@ -47,6 +47,8 @@ struct SkyEnv {
   // most over airless land, faint through a land's air at night)
   const SystemModel* spaceSys = nullptr; float backK = 0;
   float deck = 0, deckAlpha = 0.92f, halo = 0; vec3 deckLit{1}, deckShade{0.5f};   // a land with air: its cloud deck and its colours lit; the sun's halo
+  int nSuns2 = 0; vec4 sun2[2]{}; vec3 sun2Col[2]{};   // a star of two or three: its other suns (way, size) and colours
+  i32 galaxySeed = 0;                    // the galaxy whose stars are drawn round this sky (render/sky_bodies.cpp)
   vec4 ownRing{0}; vec3 ownRingN{0, 1, 0}, ownRingA{0.8f}, ownRingB{0.6f};   // a ringed world's own rings across its sky (inner, outer, how solid, on)
   vec3 tripAxis{0, 0, -1};                // under way: the way ahead in this sky (render/travel_fx_layer.cpp streams the stars from it)
   const BodyLook* belowLook = nullptr;   // in orbit: the world under the ship (its paint, axis, turn)

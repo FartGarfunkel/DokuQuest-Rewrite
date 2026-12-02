@@ -13,12 +13,15 @@ public:
   // a picture on the unit quad (-0.5..0.5 in x and y, facing +z; v = 0 at the top), both sides
   void picture(GLuint tex, const mat4& model, vec4 uv = vec4(0, 0, 1, 1), vec4 color = vec4(1), vec2 light = vec2(1, 0), bool lit = true, vec3 cutTint = vec3(1));
   void lines(const std::vector<vec3>& strip, vec4 color, vec2 light);   // a line strip in the pass' space
+  // many pictures in one draw: triangles of (x, y, z, u, v) in the pass' space, all one picture and one colour (the galaxy
+  // holo's stars)
+  void tris(GLuint tex, const std::vector<float>& xyzuv, vec4 color, vec2 light, bool lit = true);
   void end();
 private:
   bool init();
   bool tried = false;
   std::unique_ptr<Shader> sh;
-  GLuint vao = 0, vbo = 0, lvao = 0, lvbo = 0;
+  GLuint vao = 0, vbo = 0, lvao = 0, lvbo = 0, tvao = 0, tvbo = 0;
 };
 ContentDraw& contentDraw();
 

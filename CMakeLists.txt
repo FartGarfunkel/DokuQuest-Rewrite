@@ -251,6 +251,12 @@ add_executable(test_procgen tools/test_procgen.cpp)
 target_link_libraries(test_procgen PRIVATE dqcore)
 add_test(NAME procgen COMMAND test_procgen)
 add_dependencies(test_procgen dq_runtime_data)
+# The endless galaxy (tools/test_galaxy.cpp, gen/galaxy.h): the near stars as they were, the same address the same system,
+# density and colours, neighbours in a base jump, the bands toward the centre, the jump range, the realm allocator.
+add_executable(test_galaxy tools/test_galaxy.cpp)
+target_link_libraries(test_galaxy PRIVATE dqcore)
+add_test(NAME galaxy COMMAND test_galaxy)
+add_dependencies(test_galaxy dq_runtime_data)
 add_executable(test_ship tools/test_ship.cpp)
 target_link_libraries(test_ship PRIVATE dqcore)
 add_test(NAME ship COMMAND test_ship)

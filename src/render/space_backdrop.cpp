@@ -53,6 +53,7 @@ void paintStrip(Backdrop& B, const SystemModel& S, const SkyPalette& pal) {
   static const char* BN[4] = {"uBlobs[0]", "uBlobs[1]", "uBlobs[2]", "uBlobs[3]"};
   static const char* BR[4] = {"uBlobR[0]", "uBlobR[1]", "uBlobR[2]", "uBlobR[3]"};
   for (int i = 0; i < 4; i++) { g_bake.set(BN[i], L.hearts[i]); g_bake.set(BR[i], L.heartR[i]); }
+  glUniformMatrix3fv(g_bake.loc("uSysToGal"), 1, GL_FALSE, &L.sysToGal[0][0]); g_bake.set("uCoreDir", L.coreDir);
   glBindVertexArray(g_vao);
   glDrawArrays(GL_TRIANGLES, 0, 3);
   B.done++;

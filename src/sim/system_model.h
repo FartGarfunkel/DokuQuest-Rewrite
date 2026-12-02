@@ -57,8 +57,13 @@ struct SpaceLook {
   float freq = 2.1f, sparse = 0.75f, wisp = 0.6f, tendril = 1.5f, bright = 2.f, fog = 0.25f, turb = 1.f, distort = 0.1f;
   float centre = 2.5f;              // how tightly the middle band hugs the system's plane
   vec3 bandN{0.3f, 0.2f, 0.93f}; float band = 0.6f; vec3 bandCol{0.85f, 0.82f, 0.78f};
-  vec3 hearts[4]{vec3(1, 0, 0), vec3(0, 1, 0), vec3(-1, 0, 0), vec3(0, -1, 0)}; float heartR[4]{};
+  vec3 hearts[4]{vec3(1, 0, 0), vec3(0, 1, 0), vec3(-1, 0, 0), vec3(0, -1, 0)}; float heartR[4]{};   // (the galaxy's frame)
+  glm::mat3 sysToGal{1};             // the system's frame -> the galaxy's: the clouds and the band stand in the galaxy's
+  vec3 coreDir{1, 0, 0};             // the way to the galaxy's core (its frame): the band swells there
 };
+
+// another sun of a star of two or three (gen/space_systems.cpp rolls how many): far out past the worlds, its own colour
+struct Companion { glm::dvec3 pos{0}; double radius = 0.01; vec3 col{1}; };
 
 struct SystemModel {
   std::string key = "home", name;
@@ -66,6 +71,10 @@ struct SystemModel {
   double sunRadius = 0.02;
   std::string palette = "amber";
   SpaceLook space;
+  // where its star is in the galaxy (gen/galaxy.h: light-years) and the turn from the galaxy's frame to its own (its plane
+  // tipped its own way to the galaxy's): every other star seen from here is where the galaxy has it
+  glm::dvec3 galPos{0}; glm::dmat3 galToSys{1};
+  std::vector<Companion> companions;
   std::vector<SysBody> bodies;
   int find(const std::string& key) const;
 };
@@ -98,8 +107,10 @@ struct SkyBody {
   double dist = 1;
   const BodyLook* look = nullptr;
 };
+struct SunSight { vec3 dir{0, 1, 0}; float angRadius = 0.01f; vec3 col{1}; };
 struct SystemSkyView {
   const SystemModel* sys = nullptr;
+  std::vector<SunSight> otherSuns;  // a star of two or three: its other suns, where they are and their size from here
   int here = -1;                   // the body you are on (or over), -1 none
   bool orbit = false;              // seen from the ship in orbit over it
   vec3 sunDir{0, 1, 0};

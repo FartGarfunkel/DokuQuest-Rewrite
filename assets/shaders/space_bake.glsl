@@ -26,6 +26,8 @@ uniform vec3 uBandN, uBandCol;       // the galaxy's band: its plane's normal an
 uniform float uBand;                 // how bright (0: none)
 uniform vec3 uBlobs[4];              // the nebulae's hearts (ways), where the clouds gather
 uniform float uBlobR[4];
+uniform mat3 uSysToGal;             // the system's frame -> the galaxy's (the clouds and the band stand in the galaxy's)
+uniform vec3 uCoreDir;               // the way to the galaxy's core (its frame): the band swells there
 
 void main() {
   vec2 uv = gl_FragCoord.xy / uSize;
@@ -35,11 +37,13 @@ void main() {
   // the bands: top over the north, bottom under it, the middle pulled to the plane
   float s = d.z, m = pow(1.0 - abs(s), uCentre);
   vec3 grad = (s > 0.0 ? mix(uTop, uMid, m) : mix(uBottom, uMid, m)) * 0.62;
+  // the rest stands in the galaxy's frame: neighbouring stars look out on the same clouds and the same band
+  vec3 dg = normalize(uSysToGal * d);
   // where the nebulae live: a few great clouds round their hearts, the rest of the sky open
   float gather = 0.0;
-  for (int i = 0; i < 4; i++) if (uBlobR[i] > 0.0) gather = max(gather, 1.0 - smoothstep(uBlobR[i] * 0.25, uBlobR[i], acos(clamp(dot(d, uBlobs[i]), -1.0, 1.0))));
+  for (int i = 0; i < 4; i++) if (uBlobR[i] > 0.0) gather = max(gather, 1.0 - smoothstep(uBlobR[i] * 0.25, uBlobR[i], acos(clamp(dot(dg, uBlobs[i]), -1.0, 1.0))));
   // the field, stirred: a slow warp of the way in, then soft octaves (clouds) and ridged ones (wisps)
-  vec3 q = d * uFreq + vec3(float(S & 255u), float((S >> 8) & 255u), float((S >> 16) & 255u)) * 0.37;
+  vec3 q = dg * uFreq + vec3(float(S & 255u), float((S >> 8) & 255u), float((S >> 16) & 255u)) * 0.37;
   vec3 w = vec3(dqFbm(q * 0.6, S + 11u, 4), dqFbm(q * 0.6 + 5.2, S + 23u, 4), dqFbm(q * 0.6 + 9.7, S + 37u, 4)) - 0.5;
   q += w * (uDistort * 6.0 + uTurb * 0.9);
   // (the field's octaves sit round 0.46, a tenth either side: the sparseness sets how much of the sky they cover)
@@ -70,11 +74,12 @@ void main() {
   float lane = dqRidged(q * 1.5 + w * 2.4, S + 41u, 5);
   float dust = smoothstep(0.6, 0.9, lane) * smoothstep(0.2, 0.7, cover) * 0.75;
   // the galaxy's band: a great ring of light round the sky, mottled with star clouds, a dark rift down its middle
-  float b = dot(d, uBandN);
-  float bw = 0.11 + 0.04 * dqNoise(d * 3.0, S + 53u);
-  float band = exp(-b * b / (bw * bw)) * uBand;
-  float mott = dqFbm(d * 9.0, S + 59u, 5);
-  float rift = smoothstep(0.012, 0.07, abs(b + 0.035 * dqNoise(d * 5.0, S + 61u))) ;
+  float b = dot(dg, uBandN);
+  float core = exp(-pow(acos(clamp(dot(dg, uCoreDir), -1.0, 1.0)), 2.0) / 0.35);   // (toward the core it swells and brightens)
+  float bw = (0.11 + 0.04 * dqNoise(dg * 3.0, S + 53u)) * (1.0 + core * 1.6);
+  float band = exp(-b * b / (bw * bw)) * uBand * (1.0 + core * 1.4);
+  float mott = dqFbm(dg * 9.0, S + 59u, 5);
+  float rift = smoothstep(0.012, 0.07, abs(b + 0.035 * dqNoise(dg * 5.0, S + 61u))) ;
   vec3 bandLight = uBandCol * band * (0.12 + 1.6 * mott * mott * mott) * mix(0.2, 1.0, rift);
   float bandDust = band * (1.0 - rift) * 0.6;
   vec3 c = grad * (1.0 - dust * 0.55) + neb * (1.0 - dust * 0.8) + bandLight * (1.0 - dust * 0.7);

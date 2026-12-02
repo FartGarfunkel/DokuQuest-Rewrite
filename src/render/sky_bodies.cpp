@@ -11,6 +11,7 @@
 #include "render/space_backdrop.h"
 #include "client/session.h"
 #include "sim/system_model.h"
+#include "gen/galaxy.h"
 #include <chrono>
 #include <future>
 #include <map>
@@ -209,6 +210,54 @@ void buildRing(std::vector<float>& v) {
   }
 }
 
+// the galaxy's stars round a system (gen/galaxy.h): each a soft point where the galaxy has it, its class's colour, brighter
+// and bigger the nearer it is; made once per system (a few thousand points, one draw)
+struct GalaxyPoints {
+  std::string key; Mesh mesh; bool on = false; Shader shader; bool failed = false;
+  void build(const SystemModel& S, i32 seed) {
+    key = S.key + "#" + std::to_string(seed); on = false;
+    const auto stars = galaxyStarsNear(seed, S.galPos, 450.0);
+    const json& classes = galaxyData().value("classes", json::object());
+    std::vector<float> v; std::vector<u32> idx;
+    const float C[6][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}};
+    for (const GalaxyStar& g : stars) {
+      const double d = glm::distance(g.pos, S.galPos);
+      if (d < 1.0) continue;   // (this system's own)
+      const vec3 dir = vec3(glm::normalize(S.galToSys * ((g.pos - S.galPos) / d)));
+      const json& cl = classes.value(g.cls, json::object());
+      vec3 tint(1);
+      if (const std::string t = cl.value("tint", std::string()); t.size() == 7 && t[0] == '#') { const u32 h = (u32)std::stoul(t.substr(1), nullptr, 16); tint = vec3((h >> 16 & 255) / 255.f, (h >> 8 & 255) / 255.f, (h & 255) / 255.f); }
+      const vec3 col = glm::mix(tint, vec3(1), 0.55f);
+      const float sizeK = std::clamp(g.size / 4.f, 0.25f, 1.5f);
+      const float b = std::clamp(1.9f * std::pow(40.f / (float)d, 1.1f) * (0.6f + 0.4f * sizeK), 0.09f, 2.4f);
+      const float px = 1.5f + 2.4f * std::min(b, 1.6f) + (g.centre ? 3.f : 0.f);
+      for (auto& c : C) { v.insert(v.end(), {dir.x, dir.y, dir.z, c[0], c[1], col.x * b, col.y * b, col.z * b, px}); idx.push_back((u32)idx.size()); }
+    }
+    if (idx.empty()) return;
+    mesh.setup(36, {{0, 3, GL_FLOAT, GL_FALSE, false, 0}, {1, 2, GL_FLOAT, GL_FALSE, false, 12}, {2, 4, GL_FLOAT, GL_FALSE, false, 20}});
+    mesh.upload(v.data(), v.size() * 4, idx.data(), idx.size());
+    on = true;
+  }
+  void draw(const FrameCtx& f, const SkyEnv& e) {
+    if (!e.spaceSys || !e.galaxySeed || e.stars <= 0.01f || e.underwater || failed) return;
+    const std::string want = e.spaceSys->key + "#" + std::to_string(e.galaxySeed);
+    if (want != key) build(*e.spaceSys, e.galaxySeed);
+    if (!on) return;
+    if (!shader.ok() && !shader.load("sky_stars.glsl", "sky_stars.glsl")) { failed = true; return; }
+    GLint vp[4]; glGetIntegerv(GL_VIEWPORT, vp);
+    glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_FALSE); glDisable(GL_CULL_FACE);
+    glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE);
+    shader.use();
+    shader.set("uViewProj", f.cam.proj * mat4(mat3(f.cam.view)));
+    const mat3 toSky = glm::transpose(e.starRot);
+    glUniformMatrix3fv(shader.loc("uToSky"), 1, GL_FALSE, &toSky[0][0]);
+    shader.set("uPx", vec2(2.f / std::max(1, vp[2]), 2.f / std::max(1, vp[3])));
+    shader.set("uK", std::min(1.f, e.stars) * (e.space || e.spaceGrad ? 1.f : 0.8f) * (1.f - std::clamp(e.mist, 0.f, 1.f)));
+    mesh.draw();
+  }
+};
+GalaxyPoints& galaxyPoints() { static GalaxyPoints P; return P; }
+
 class SkyBodiesLayer : public RenderLayer {
 public:
   const char* name() const override { return "sky_bodies"; }
@@ -216,6 +265,13 @@ public:
   void drawOpaque(GameSession& s, const FrameCtx& f) override { (void)s; drawGlobes(f); }
   void drawGlobes(const FrameCtx& f) {
     const SkyEnv& e = skyOf(f);
+    {   // the galaxy's stars first (behind every body)
+      GLboolean cull0 = glIsEnabled(GL_CULL_FACE), blend0 = glIsEnabled(GL_BLEND);
+      galaxyPoints().draw(f, e);
+      glDepthMask(GL_TRUE); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+      if (!blend0) glDisable(GL_BLEND);
+      if (cull0) glEnable(GL_CULL_FACE);
+    }
     if (e.globes.empty() || e.underwater || e.bodyVis < 0.01f) return;
     if (!ready && !init()) return;
     GLboolean cull = glIsEnabled(GL_CULL_FACE), blend = glIsEnabled(GL_BLEND);

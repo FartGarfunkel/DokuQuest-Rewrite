@@ -54,6 +54,10 @@ uniform vec3 uGlobeRingA, uGlobeRingB;
 uniform float uDeck, uDeckAlpha, uHalo;
 // a ringed world's own rings over its land (inner, outer edge in its radii, how solid, on), their plane's normal in the sky
 uniform vec4 uOwnRing;
+// a star of two or three: its other suns (way, angular radius) and colours
+uniform int uNSuns2;
+uniform vec4 uSun2[2];
+uniform vec3 uSun2Col[2];
 uniform vec3 uOwnRingN, uOwnRingA, uOwnRingB;
 uniform vec3 uDeckLit, uDeckShade;
 in vec2 vNdc;
@@ -255,6 +259,14 @@ void main() {
       float core = 1.0 - smoothstep(poly * 0.96, poly, ang);
       float glow = exp(-ang / max(uSunDisc * 2.5, 0.004)) * 0.55 + exp(-ang * 5.0) * 0.16;
       sunAdd = (mix(uSunCol, vec3(1.0), 0.55) * 1.3 * core + uSunCol * glow) * uSunFade;
+    }
+    for (int i = 0; i < 2; i++) {   // its other suns: smaller discs of their own colours, each in its own glow
+      if (i >= uNSuns2) break;
+      vec3 sd = uSun2[i].xyz; float rad = max(uSun2[i].w, 0.0015);
+      float ang = acos(clamp(dot(d, sd), -1.0, 1.0));
+      float core = 1.0 - smoothstep(rad * 0.9, rad, ang);
+      float glow = exp(-ang / max(rad * 2.5, 0.004)) * 0.5 + exp(-ang * 7.0) * 0.1;
+      sunAdd += (mix(uSun2Col[i], vec3(1.0), 0.5) * 1.2 * core + uSun2Col[i] * glow) * uSunFade;
     }
     if (sp.x >= 0.0) {
       float dd = max(abs(sp.x - 7.5), abs(sp.y - 7.5));
