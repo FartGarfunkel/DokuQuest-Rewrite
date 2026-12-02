@@ -19,6 +19,8 @@ void registerPartFamilies() {
     registerHabParts();
     registerEngineParts();
     registerThrusterParts();
+    registerDriveParts();
+    registerWingSetParts();
     registerWingParts();
     registerLegParts();
     registerLiftParts();

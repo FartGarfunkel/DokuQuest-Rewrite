@@ -69,6 +69,8 @@ void registerCockpitParts();
 void registerHabParts();
 void registerEngineParts();
 void registerThrusterParts();
+void registerDriveParts();     // drives.cpp: the stern engine section, rear engines, back and manoeuvring thrusters
+void registerWingSetParts();   // wingsets.cpp: pod, delta, blade and nacelle wings
 void registerWingParts();
 void registerLegParts();
 void registerLiftParts();
