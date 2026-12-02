@@ -1,4 +1,6 @@
 // sim/content.cpp — the content features' shared helpers and the ContentSystem that drives them.
+#include "sim/ship_builder.h"
+#include "sim/ship_lift.h"
 #include "sim/heat.h"
 #include "sim/pit_kiln.h"
 #include "sim/charcoal_pit.h"
@@ -161,7 +163,11 @@ public:
     // netAction [player, name, args] — the host does what a client asked
     hAct = lv.events->on("netAction", [this](const json& a) {
       if (!a.is_array() || a.size() < 3 || a[1] != "content") return true;
-      Player* p = findPlayer(lv, a[0].is_string() ? a[0].get<std::string>() : "");
+      // (the guest's body here: a ghost the network moves, which findPlayer leaves out, so every guest's ask had gone
+      // unanswered: their deals, the bank, the market, blueprints, the nav table, the ship computer, the workshop)
+      Player* p = nullptr;
+      const std::string who = a[0].is_string() ? a[0].get<std::string>() : std::string();
+      for (Player* q : levelPlayers(lv, true)) if (q->name == who) { p = q; if (!q->ghost) break; }
       if (!p) return true;
       const json& args = a[2];
       if (args.is_object() && args.value("k", "") == "stable") stableAction(lv, *p, args);
@@ -185,6 +191,12 @@ public:
       if (args.is_object() && args.value("k", "") == "blueprint" && args.contains("module") && args["module"].is_string())
         buyBlueprint(lv, *p, args["module"].get<std::string>());   // (a guest at the blueprint vendor: checked there)
       if (args.is_object() && args.value("k", "") == "comp") compAct(lv, *p, args);   // (a guest at a ship computer: checked there)
+      if (args.is_object() && args.value("k", "") == "shipHatch") shipLiftHatchAct(lv, *p, args.value("open", false));   // (a guest riding the ship's lift: checked there)
+      if (args.is_object() && args.value("k", "") == "shipBuild") {   // a guest at the station's ship workshop (sim/ship_builder.h): checked there
+        std::string w;
+        const bool done = shipBuilderAct(lv, *p, args, &w);
+        if (lv.fx) lv.fx->message(p->id, done ? std::string("The workshop has done it") : (w.empty() ? std::string("The workshop couldn't do that") : w), done ? "good" : "warn");
+      }
       if (args.is_object() && args.value("k", "") == "shipTravel" && p->realm == REALM_SHIP && args.contains("to") && args["to"].is_string())
         shipTravel(lv, *p, args["to"].get<std::string>());   // (a guest at the nav table: aboard, checked)
       if (args.is_object() && args.value("k", "") == "stationJob" && isStationRealm(p->realm) && args.contains("id") && args["id"].is_string())
