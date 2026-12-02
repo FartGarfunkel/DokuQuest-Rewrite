@@ -28,6 +28,11 @@ ivec2 D2(int d) { return ivec2(DIRX[d & 3], DIRZ[d & 3]); }
 int dirOf2(ivec2 v) { return std::abs(v.x) >= std::abs(v.y) ? (v.x > 0 ? 1 : 3) : (v.y > 0 ? 2 : 0); }
 }  // namespace
 
+const json& interiorTable() {
+  static const json T = readJson(dataDir() / "space" / "interiors.json").value_or(json::object());
+  return T;
+}
+
 const json& settleTable() {
   static const json T = readJson(dataDir() / "space" / "settlements.json").value_or(json::object());
   return T;
@@ -163,9 +168,183 @@ struct Maker {
     return -1;
   }
 
-  void building(SettleBld& b, const Room& rm, const Frame& f, int bi) {
+  // ---- a room's small things (tools/port/interiors.py, data/space/interiors.json): on its tables and barrels, shelves on its
+  // walls, things along its walls and in its corners (never in the way: from the door every seat, bed and work place is still
+  // reached and no floor cell is cut off), what hangs from its beams, sconces, its webs, and how far moss, vines and glowing
+  // fungus have taken its walls by its kind and its people. Its own numbers (the settlement's layout keeps its own).
+  std::set<std::pair<int, int>> wins;       // (the building's windows: no shelf in front of one)
+  void dress(const SettleBld& b, const Room& rm, const Frame& f, int bi, size_t start, std::set<int>& beamAt, bool ridgeX) {
+    const json& DT = interiorTable();
+    const json& K = J(J(DT, "kinds"), b.kind.c_str());
+    if (K.empty()) return;
+    const json& PE = J(J(DT, "peoples"), P.people.c_str());
+    const std::string glow = PE.value("glow", std::string("green"));
+    const double green = J(PE, "green").is_number() ? PE["green"].get<double>() : 1.0;
+    SeedStream dr(seeds::mix64(((u64)P.seed << 21) ^ (u64)(bi + 1) * 0x9E3779B97F4A7C15ull ^ 0xD2E55ull));
     const int F = P.F, H = rm.h;
+    std::map<std::tuple<int, int, int>, BlockId> at;   // (this building's cells as they stand now)
+    for (size_t i = start; i < P.cells.size(); i++) at[{P.cells[i].x, P.cells[i].y, P.cells[i].z}] = P.cells[i].id;
+    auto idAt = [&](int x, int y, int z) -> BlockId { auto it = at.find({x, y, z}); return it == at.end() ? AIR : it->second; };
+    auto putD = [&](int x, int y, int z, BlockId id, u8 m) { if (!id) return; put(x, y, z, id, m); at[{x, y, z}] = id; };
+    auto keyOf = [&](BlockId id) -> const std::string& { return R.block(id).key; };
+    auto listOf = [&](const char* role) {
+      std::vector<std::string> L;
+      for (const json* src : {&J(K, role), &J(J(PE, "more"), role)}) if (src->is_array()) for (const json& k : *src) {
+        std::string q = k.get<std::string>();
+        if (q == "glow_mush") q = "iv_fl_mush_" + glow; else if (q == "glow_crystals") q = "iv_fl_crystals_" + glow;
+        if (R.blockId(q)) L.push_back(q);
+      }
+      return L;
+    };
+    auto pickOf = [&](const std::vector<std::string>& L) -> BlockId { return L.empty() ? (BlockId)AIR : R.blockId(L[(size_t)(dr.next() % L.size())]); };
+    auto P_ = [&](const char* k) { return J(K, k).is_number() ? K[k].get<double>() : 0.0; };
+    const std::vector<std::string> tables = listOf("table"), tops = listOf("top"), shelves = listOf("shelf"), floors = listOf("floor"), hangs = listOf("hang");
+    std::vector<ivec2> cells;   // (its floor's cells)
+    for (int x = f.ix0; x <= f.ix1; x++) for (int z = f.iz0; z <= f.iz1; z++) cells.push_back(ivec2(x, z));
+    // 1. on the tables, the barrels, the crates and the trunks: things laid on them (drawn down onto their tops)
+    static const std::set<std::string> PLAIN = {"sv_table"}, TOPS = {"sv_barrel", "sv_crate", "sv_trunk"};
+    for (int fy : {F + 1}) for (const ivec2& c : cells) {
+      const BlockId q = idAt(c.x, fy, c.y);
+      if (!q || idAt(c.x, fy + 1, c.y)) continue;
+      const std::string& k = keyOf(q);
+      if (PLAIN.count(k) && dr.chance(P_("tableP"))) putD(c.x, fy + 1, c.y, pickOf(tables), (u8)dr.rangeInt(0, 3));
+      else if (TOPS.count(k) && dr.chance(P_("topP"))) putD(c.x, fy + 1, c.y, pickOf(tops), (u8)dr.rangeInt(0, 3));
+    }
+    const std::vector<ivec2>& walls = cells;
+    // 2. shelves on the walls a block up (not before a window, nor over anything tall), sconces two up
+    static const std::set<std::string> TALL = {"sv_bookcase", "sv_hearth", "sv_crates", "sv_forge", "sv_keg", "sv_bed", "sv_statue", "sv_weapon_rack", "sv_altar", "sv_lamp_post", "sv_well"};
+    const int doorDir = (f.fin + 2) & 3;
+    for (const ivec2& c : walls) {
+      const int w = wallBeside(f, c);
+      if (w < 0 || w == doorDir) continue;
+      const ivec2 wc = c + D2(w);
+      if (wins.count({wc.x, wc.y})) continue;
+      const BlockId fl = idAt(c.x, F + 1, c.y);
+      if (fl && TALL.count(keyOf(fl))) continue;
+      if (!idAt(c.x, F + 2, c.y) && dr.chance(P_("shelfP"))) putD(c.x, F + 2, c.y, pickOf(shelves), (u8)w);
+      else if (H >= 4 && !idAt(c.x, F + 3, c.y) && dr.chance(P_("sconce") * 0.5)) putD(c.x, F + 3, c.y, B("iv_wg_sconce"), (u8)w);
+    }
+    // 3. along the walls and in the corners: never in the way
+    const ivec2 door = f.front;
+    std::vector<ivec2> needs;   // (every seat, bed, inn bed and work place of this building: it, or a cell beside it, reached)
+    for (const SettleSpot& sp : P.spots) if (sp.bld == bi) needs.push_back(ivec2(sp.at.x, sp.at.z));
+    auto walkable = [&](int x, int z) {
+      for (int y : {F + 1, F + 2}) { const BlockId q = idAt(x, y, z); if (q && R.tSolid[q] && !R.block(q).has("hungPiece")) return false; }   // (a shelf on the wall: the way under it open)
+      return true;
+    };
+    auto reached = [&](std::set<std::pair<int, int>>& seen) {
+      seen.clear();
+      if (!walkable(door.x, door.y)) return;
+      std::vector<ivec2> q = {door}; seen.insert({door.x, door.y});
+      while (!q.empty()) {
+        const ivec2 p = q.back(); q.pop_back();
+        for (int d = 0; d < 4; d++) {
+          const ivec2 n = p + D2(d);
+          if (!inner(f, n) || seen.count({n.x, n.y}) || !walkable(n.x, n.y)) continue;
+          seen.insert({n.x, n.y}); q.push_back(n);
+        }
+      }
+    };
+    auto allReached = [&](const std::set<std::pair<int, int>>& seen) {
+      for (const ivec2& n : needs) {
+        bool ok = seen.count({n.x, n.y}) > 0;
+        for (int d = 0; d < 4 && !ok; d++) ok = seen.count({n.x + DIRX[d], n.y + DIRZ[d]}) > 0;
+        if (!ok) return false;
+      }
+      return true;
+    };
+    std::set<std::pair<int, int>> seen;
+    reached(seen);
+    size_t open = seen.size();
+    const bool needsOk = allReached(seen);
+    std::vector<ivec2> cand;
+    for (const ivec2& c : walls) if (wallBeside(f, c) >= 0 && glm::length(vec2(c - door)) > 1.5f && !idAt(c.x, F + 1, c.y)) cand.push_back(c);
+    for (size_t i = cand.size(); i > 1; i--) std::swap(cand[i - 1], cand[(size_t)(dr.next() % i)]);
+    for (const ivec2& c : cand) {
+      if (!dr.chance(P_("floorP"))) continue;
+      bool spot = false;
+      for (const ivec2& n : needs) spot |= n == c;
+      if (spot) continue;
+      const BlockId q = pickOf(floors);
+      if (!q) continue;
+      const int w = wallBeside(f, c);
+      if (R.tSolid[q]) {   // (a solid thing: only where the way stays open)
+        if (!seen.count({c.x, c.y})) continue;
+        at[{c.x, F + 1, c.y}] = q;
+        std::set<std::pair<int, int>> s2; reached(s2);
+        if (s2.size() + 1 != open || (needsOk && !allReached(s2))) { at.erase({c.x, F + 1, c.y}); continue; }
+        at.erase({c.x, F + 1, c.y});
+        seen.swap(s2); open = seen.size();
+      }
+      putD(c.x, F + 1, c.y, q, (u8)w);   // (its back to the wall)
+    }
+    // 4. from the beams: along the tie beams the chandeliers hang from (and one more beam if it has none)
+    std::vector<ivec2> beamCells;
+    auto onBeams = [&]() {
+      beamCells.clear();
+      for (int key2 : beamAt) {
+        const ivec2 ch = cellXZ(f, key2 % 1000, key2 / 1000);
+        for (const ivec2& c : cells) if ((ridgeX ? c.x == ch.x : c.y == ch.y) && c != ch) beamCells.push_back(c);
+      }
+    };
+    onBeams();
+    if (beamCells.empty() && !hangs.empty() && dr.chance(0.6)) {   // (a beam of its own across the room's middle)
+      const int c0 = rm.w / 2, r0 = rm.d / 2;
+      beamAt.insert(r0 * 1000 + c0);
+      const ivec2 m = cellXZ(f, c0, r0);
+      if (!idAt(m.x, F + H, m.y)) putD(m.x, F + H, m.y, pickOf(hangs), 0);
+      onBeams();
+    }
+    for (const ivec2& c : beamCells) if (!idAt(c.x, F + H, c.y) && wallBeside(f, c) < 0 && dr.chance(P_("hangP") * 3.0)) putD(c.x, F + H, c.y, pickOf(hangs), (u8)(ridgeX ? 1 : 0));
+    // 5. its walls' age: webs in the top corners, vines hung down the walls, moss at their feet, glowing fungus, worn stone
+    const double grow = std::min(1.0, P_("growth") * green);
+    for (const ivec2& c : walls) {
+      int nWalls = 0, w = -1;
+      for (int d = 0; d < 4; d++) if (!inner(f, c + D2(d))) { nWalls++; if (w < 0 || d == f.fin) w = d; }
+      if (!nWalls || w == doorDir) continue;
+      if (!idAt(c.x, F + H, c.y)) {
+        if (nWalls >= 2 && dr.chance(P_("webs"))) putD(c.x, F + H, c.y, B(dr.chance(0.5) ? "iv_wg_web_hang" : "sv_cobweb"), (u8)w);
+        else if (dr.chance(grow * 0.45)) putD(c.x, F + H, c.y, B("iv_wg_vines"), (u8)w);
+        else if (nWalls == 1 && dr.chance(P_("webs") * 0.12)) putD(c.x, F + H, c.y, B("iv_wg_web_hang"), (u8)w);
+      }
+      if (!idAt(c.x, F + 1, c.y) && dr.chance(grow * 0.35)) putD(c.x, F + 1, c.y, B("iv_wg_moss"), (u8)w);
+      else if (!idAt(c.x, F + 2, c.y) && !wins.count({c.x + DIRX[w], c.y + DIRZ[w]}) && dr.chance(P_("fungus") * (0.5 + 0.5 * std::min(1.0, green)))) putD(c.x, F + 2, c.y, B("iv_wg_fungus_" + glow), (u8)w);
+    }
+    for (const ivec2& c : walls) if (!idAt(c.x, F + 1, c.y) && dr.chance(grow * std::max(0.12, P_("floorMoss")))) putD(c.x, F + 1, c.y, B("iv_fl_moss"), (u8)dr.rangeInt(0, 3));
+    // 6. a dim room (a crypt, a store) goes without some of its wall lamps and its chandelier: a few lamps' pools in the dark
+    if (P_("dark") > 0) {
+      const BlockId lampB = B(cs("lamp", "sv_wall_lantern"), "sv_wall_lantern"), chand = B("sv_chandelier");
+      std::vector<std::tuple<int, int, int>> lamps; int lit = 0;
+      for (const auto& [k, id] : at) {
+        if (!id || !R.tLight[id]) continue;
+        const int x = std::get<0>(k), y = std::get<1>(k), z = std::get<2>(k);
+        if (x < f.ix0 || x > f.ix1 || z < f.iz0 || z > f.iz1 || y <= F || y > F + H) continue;
+        lit++;
+        if (id == lampB || id == chand) lamps.push_back(k);
+      }
+      for (size_t i = lamps.size(); i > 1; i--) std::swap(lamps[i - 1], lamps[(size_t)(dr.next() % i)]);
+      int drop = (int)std::lround(P_("dark") * (double)lamps.size());
+      for (const auto& k : lamps) {
+        if (drop <= 0 || lit <= 3) break;
+        put(std::get<0>(k), std::get<1>(k), std::get<2>(k), AIR); at[k] = AIR; drop--; lit--;
+      }
+    }
+    const json& age = J(DT, "age");
+    if (grow > 0.05) for (int x = b.x0; x <= b.x1; x++) for (int z = b.z0; z <= b.z1; z++) {
+      if (!(x == b.x0 || x == b.x1 || z == b.z0 || z == b.z1)) continue;
+      for (int y = F + 1; y <= F + 2; y++) {
+        const BlockId q = idAt(x, y, z);
+        if (!q) continue;
+        const json& to = J(age, keyOf(q).c_str());
+        if (to.is_array() && !to.empty() && dr.chance(grow * 0.5)) putD(x, y, z, B(to[(size_t)(dr.next() % to.size())].get<std::string>(), keyOf(q).c_str()), 0);
+      }
+    }
+  }
+
+  void building(SettleBld& b, const Room& rm, const Frame& f, int bi) {
+    const size_t start = P.cells.size();   // (this building's cells from here: what the dressing reads)
     const json& plan = *rm.plan;
+    const int F = P.F, H = rm.h;
     const BlockId wall = B(cs("wall")), upper = B(cs("upper")), post = B(cs("post"), "log"), beam = B(cs("beam"), "log"), floor = B(cs("floor")), found = B(cs("found"));
     const BlockId window = B(cs("window", "glass_pane"), "glass_pane");
     const int doorDir = (f.fin + 2) & 3;
@@ -296,14 +475,19 @@ struct Maker {
       if (isPost(wc.x, wc.y)) continue;   // (not through a post)
       put(wc.x, F + 2, wc.y, window, 0);
       if (H >= 5) put(wc.x, F + 3, wc.y, window, 0);
+      wins.insert({wc.x, wc.y});
     }
-    // the roof: low-poly roof cells over it, its ridge along its longer way (or the way that leaves an odd span to slope)
-    const BlockId roof = B(J(J(J(T, "roofs"), cs("roof", "red").c_str()), "block").get<std::string>(), "settle_roof_red");
-    const int pitch = std::clamp(C.value("pitch", 1), 1, 2);
+    // the roof's way: its ridge along its longer way (or the way that leaves an odd span to slope)
     const int W = b.x1 - b.x0 + 1, Dd = b.z1 - b.z0 + 1;
     bool ridgeX = W >= Dd;              // the ridge runs along x: the slopes fall to -z and +z
     if (ridgeX && Dd % 2 == 0) ridgeX = false;
     if (!ridgeX && W % 2 == 0) ridgeX = true;
+    // the small things (data/space/interiors.json): its tables' things, its shelves, its corners, its beams', its walls'
+    dress(b, rm, f, bi, start, beamAt, ridgeX);
+    wins.clear();
+    // the roof: low-poly roof cells over it
+    const BlockId roof = B(J(J(J(T, "roofs"), cs("roof", "red").c_str()), "block").get<std::string>(), "settle_roof_red");
+    const int pitch = std::clamp(C.value("pitch", 1), 1, 2);
     const int span = ridgeX ? Dd : W, n = span + 2, mid = n / 2;
     // (column k's outer edge stands base2 half blocks over the walls' top: a steep roof a block a column from the eave's
     // foot at the top course, a low one half a block, starting half a block up so it clears the top course)
@@ -545,6 +729,12 @@ struct Maker {
 std::mutex g_planMx;
 std::map<std::string, std::shared_ptr<const SettlePlan>> g_plans;
 }  // namespace
+
+std::shared_ptr<const SettlePlan> settlePlanFresh(const SettleSite& s) {
+  auto M = std::make_unique<Maker>(s);
+  if (!M->make(s)) return nullptr;
+  return std::make_shared<SettlePlan>(std::move(M->P));
+}
 
 std::shared_ptr<const SettlePlan> settlePlan(const SettleSite& s) {
   const std::string key = settleId(s) + "|" + s.size + "|" + s.people + "|" + std::to_string(s.F) + "|" + std::to_string(s.h);

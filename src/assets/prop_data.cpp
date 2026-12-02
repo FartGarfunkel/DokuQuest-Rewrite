@@ -18,7 +18,7 @@ struct Table { std::vector<std::string> names; std::map<std::string, DataProp> p
 const Table& table() {
   static const Table T = [] {
     Table t;
-    for (const char* file : {"props_space.json", "props_settle.json"}) {   // (the space furniture and the refiners; the settlements' kit)
+    for (const char* file : {"props_space.json", "props_settle.json", "props_interior.json"}) {   // (the space furniture and the refiners; the settlements' kit; the rooms' small things)
     auto j = readJson(dataDir() / "space" / file);
     if (!j || !j->contains("props") || !(*j)["props"].is_object()) continue;
     for (auto& [name, d] : (*j)["props"].items()) {

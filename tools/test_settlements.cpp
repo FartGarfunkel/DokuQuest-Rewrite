@@ -184,6 +184,16 @@ int main(int argc, char** argv) {
 
   // ---- the plans ----
   int plans = 0, reqOk = 0, overlapBad = 0, doorBad = 0, roofBad = 0, wallBad = 0, bedBad = 0, homeBad = 0, workBad = 0, sparse = 0, dark = 0;
+  // the rooms' small things (tools/port/interiors.py, gen/settlements.cpp dress): how many, their triangles, never in the way
+  int sameTwice = 0, cutOff = 0, overBudget = 0;
+  std::map<std::string, std::pair<int, int>> clutterBy;   // kind -> small things, floor cells
+  long maxRoomTris = 0;
+  std::map<std::string, int> propBudget;
+  {
+    const json PI = readJson(dataDir() / "space" / "props_interior.json").value_or(json::object());
+    const json props = PI.value("props", json::object());
+    for (auto& [k, v] : props.items()) propBudget[k] = v.value("budget", 0);
+  }
   std::string why;
   std::map<std::string, std::pair<int, int>> density;   // kind -> pieces, cells
   const BlockId AIRB = 0;
@@ -244,6 +254,40 @@ int main(int argc, char** argv) {
         }
       }
       auto& dn = density[b.kind]; dn.first += pieces; dn.second += cells;
+      {   // its small things: how many a floor cell, their triangles together
+        int small = 0; long tris = 0;
+        for (int x = b.x0 + 1; x < b.x1; x++) for (int z = b.z0 + 1; z < b.z1; z++) for (int y = P->F + 1; y <= P->F + b.h; y++) {
+          const BlockId q = at(x, y, z);
+          if (!q || !R.block(q).has("interiorClutter")) continue;
+          small++; tris += propBudget.count(R.block(q).key) ? propBudget[R.block(q).key] : 2000;
+        }
+        auto& cb = clutterBy[b.kind]; cb.first += small; cb.second += cells;
+        maxRoomTris = std::max(maxRoomTris, tris);
+        if (tris > 90000) { overBudget++; why += " [" + P->id + " " + b.kind + " " + std::to_string(tris) + " tris of small things]"; }
+      }
+      {   // never in the way: from the door, every floor cell reached without the small things is reached with them (but their own)
+        const ivec2 dIn = ivec2(b.doorAt.x, b.doorAt.z) - ivec2(DIRX[b.door], DIRZ[b.door]);
+        auto walk = [&](bool withClutter) {
+          std::set<std::pair<int, int>> seen;
+          auto ok = [&](int x, int z) {
+            if (x <= b.x0 || x >= b.x1 || z <= b.z0 || z >= b.z1) return false;
+            for (int y : {P->F + 1, P->F + 2}) { const BlockId q = at(x, y, z); if (!q || !R.tSolid[q] || R.block(q).has("hungPiece")) continue; if (!withClutter && R.block(q).has("interiorClutter")) continue; return false; }
+            return true;
+          };
+          if (!ok(dIn.x, dIn.y)) return seen;
+          std::vector<ivec2> st = {dIn}; seen.insert({dIn.x, dIn.y});
+          while (!st.empty()) { const ivec2 c = st.back(); st.pop_back(); for (int d = 0; d < 4; d++) { const ivec2 n = c + ivec2(DIRX[d], DIRZ[d]); if (seen.count({n.x, n.y}) || !ok(n.x, n.y)) continue; seen.insert({n.x, n.y}); st.push_back(n); } }
+          return seen;
+        };
+        const auto without = walk(false), with = walk(true);
+        for (const auto& c : without) {
+          if (with.count(c)) continue;
+          bool own = false;
+          for (int y : {P->F + 1, P->F + 2}) { const BlockId q = at(c.first, y, c.second); own |= q && R.block(q).has("interiorClutter"); }
+          if (!own) { cutOff++; why += " [" + P->id + " " + b.kind + " cell cut off by the small things]"; break; }
+        }
+      }
+
       const double per = (double)pieces / std::max(1, cells);
       if (per < (b.kind.rfind("house", 0) == 0 ? 0.3 : 0.38)) { sparse++; why += " [" + P->id + " " + b.kind + " sparse " + std::to_string(per).substr(0, 4) + "]"; }
       if (lights < (b.kind.rfind("house", 0) == 0 ? 1 : 2)) { dark++; why += " [" + P->id + " " + b.kind + " dark]"; }
@@ -274,6 +318,21 @@ int main(int argc, char** argv) {
   check(workBad == 0, "every worker a place to work, every guard a post");
   check(sparse == 0, "every room as full as the references' (pieces a floor cell: houses 0.3, the rest 0.38)");
   check(dark == 0, "every room lit (two lights at least; a house one)");
+  {
+    printf("     small things a floor cell:"); double minRest = 9;
+    for (auto& [k, v] : clutterBy) { const double per = (double)v.first / std::max(1, v.second); printf(" %s %.2f", k.c_str(), per); if (k.rfind("house", 0) != 0) minRest = std::min(minRest, per); }
+    printf("; the most triangles of small things in a room %ld\n", maxRoomTris);
+    check(minRest >= 0.2 && minRest < 9, "every room dressed with its small things (on its tables and shelves, along its walls: " + std::to_string(minRest).substr(0, 4) + " a floor cell at the least)");
+    check(overBudget == 0, "the small things within a room's triangle budget (90k; the most " + std::to_string(maxRoomTris) + ")");
+    check(cutOff == 0, "the small things never in the way: every floor cell reached from the door without them is reached with them");
+    for (const Found& f : found) {
+      auto P1 = settlePlan(f.s); auto P2 = settlePlanFresh(f.s);
+      bool same = P1 && P2 && P1->cells.size() == P2->cells.size();
+      for (size_t i = 0; same && i < P1->cells.size(); i++) same = P1->cells[i].x == P2->cells[i].x && P1->cells[i].y == P2->cells[i].y && P1->cells[i].z == P2->cells[i].z && P1->cells[i].id == P2->cells[i].id && P1->cells[i].meta == P2->cells[i].meta;
+      sameTwice += same;
+    }
+    check(sameTwice == (int)found.size(), "the same settlement dressed the same each time it's made (" + std::to_string(sameTwice) + "/" + std::to_string(found.size()) + ")");
+  }
 
   // ---- in the land ----
   if (!found.empty()) {
