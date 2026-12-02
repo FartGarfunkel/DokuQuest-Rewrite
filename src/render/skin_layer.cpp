@@ -32,6 +32,7 @@ namespace dq {
 namespace {
 
 constexpr int R_CH = 2;               // chunks round the camera's whose skin is drawn (5 x 5)
+constexpr int R_CH_HALL = 7;          // in a station (its halls are long): 15 x 15
 constexpr float GRID = 1.f / 256.f;   // the meshes' grid (a vertex's place, in blocks)
 constexpr int SETTLE_FRAMES = 30;     // the rebuild after a change, once its light has settled
 
@@ -45,6 +46,7 @@ struct Snap {
   std::shared_ptr<const std::vector<i8>> kinds, tags;
   std::shared_ptr<VoxelTexture> pages[2];        // the skin's pictures, 16 to a page (render/skin_mesh.h SkinPic)
   ivec3 buildLo{0}, buildHi{-1};                 // the skin cells skinned (the chunks with skin blocks)
+  int maxSpan = SKIN_ROOM_SPAN, maxCells = SKIN_ROOM_CELLS;   // the biggest room (a station's: its halls)
   // the cells, sorted on the worker
   std::vector<i8> kind, tag;
   std::vector<u8> light;
@@ -91,7 +93,7 @@ void buildFrom(Snap& S, Built& B) {
   auto skinAt = [&](ivec3 c) -> int { return S.in(c) ? S.kind[S.idx(c)] : (int)SKIN_VOID; };
   const std::function<int(ivec3)> tagAt = [&](ivec3 c) -> int { return S.in(c) ? S.tag[S.idx(c)] : 0; };
   std::vector<SkinQuad> Q;
-  buildSkin(skinAt, S.buildLo, S.buildHi, Q, &tagAt);
+  buildSkin(skinAt, S.buildLo, S.buildHi, Q, &tagAt, S.maxSpan, S.maxCells);
   for (const SkinQuad& q : Q) {
     const u8 l = S.in(q.cell) ? S.light[S.idx(q.cell)] : (u8)0xF0;   // (the light of the air the face looks into)
     // each corner's light smooth across the face (a lamp's pool fades over the wall, not in steps a block wide): the mean
@@ -154,6 +156,7 @@ public:
     if (kinds.empty()) { classify(R); packPages(s.app.tiles); }
     if (!anySkin) return;
     if (&w != world) { world = &w; seen.clear(); wantSig = builtSig = 0; meshes.clear(); pending.reset(); serial = ~0ull; }
+    if (isStationRealm(s.player->realm) != hall) { hall = !hall; serial = ~0ull; }   // (a station's halls: the wider reach)
     if (seen.size() > 4096) seen.clear();   // (the chunks walked past: looked through again when met again)
     const ivec3 cam = ivec3(glm::floor(vec3(s.player->pos)));
     const ChunkKey camCh{dimOfY(std::clamp(cam.y, 0, WORLD_H - 1)), cam.x >> 4, cam.z >> 4};
@@ -193,6 +196,7 @@ private:
   const World* world = nullptr;
   u64 serial = ~0ull, frameNo = 0, settleAt = 0;
   ChunkKey lastCam{-1, 1 << 30, 1 << 30};
+  bool hall = false;                     // in a station's realm (its halls: the wider reach and the bigger rooms)
   struct Seen { const Chunk* c = nullptr; u32 load = 0, edits = 0; u16 skinSecs = 0; };   // (skinSecs: a bit per section with skin blocks)
   std::unordered_map<ChunkKey, Seen, ChunkKeyHash> seen;
   // what to build: the chunks with skin round the camera, and the signature of every chunk the build reads
@@ -248,7 +252,8 @@ private:
   static u64 mix(u64 h, u64 v) { h ^= v + 0x9E3779B97F4A7C15ull + (h << 6) + (h >> 2); return h; }
   void look(World& w, const ChunkKey& cc) {
     skinChunks.clear(); secLo = SECS; secHi = -1;
-    for (int dz = -R_CH; dz <= R_CH; dz++) for (int dx = -R_CH; dx <= R_CH; dx++) {
+    const int rch = hall ? R_CH_HALL : R_CH;
+    for (int dz = -rch; dz <= rch; dz++) for (int dx = -rch; dx <= rch; dx++) {
       const ChunkKey k{cc.dim, cc.cx + dx, cc.cz + dz};
       const Seen& S = seenOf(w, k);
       if (!S.skinSecs) continue;
@@ -276,6 +281,7 @@ private:
     int x0 = 1 << 30, x1 = -(1 << 30), z0 = 1 << 30, z1 = -(1 << 30);
     for (auto& k : skinChunks) { x0 = std::min(x0, k.cx); x1 = std::max(x1, k.cx); z0 = std::min(z0, k.cz); z1 = std::max(z1, k.cz); }
     auto S = std::make_shared<Snap>();
+    if (hall) { S->maxSpan = SKIN_HALL_SPAN; S->maxCells = SKIN_HALL_CELLS; }
     const int base = dimBase(dim);
     const int s0 = std::max(0, secLo - 1), s1 = std::min(SECS - 1, secHi + 1);   // (a section's margin over and under)
     S->base = base;

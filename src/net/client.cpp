@@ -10,6 +10,7 @@
 #include "sim/creature.h"
 #include "net/server_host.h"
 #include "world/region.h"
+#include "sim/wallet.h"
 #include <enet/enet.h>
 #ifdef _WIN32
 #undef near   // windows.h (through enet) defines near and far as nothing
@@ -707,6 +708,7 @@ void NetClient::applySelf(const json& m) {
     if (m["jb"].is_object()) { json jb = m["jb"]; if (jb.contains("_standing")) { p.data["standing"] = jb["_standing"]; jb.erase("_standing"); } if (!jb.empty()) p.data["jobs"] = jb; }
     else p.data.erase("jobs");
   }   // the host's record of our jobs at the waystation
+  if (m.contains("bk")) walletApply(p, m["bk"]);   // the host's record of our bank account (sim/wallet.h)
 }
 
 void NetClient::applyEnv(const json& m) {
@@ -724,6 +726,7 @@ void NetClient::applyEnv(const json& m) {
     if (WeatherSystem* W = weatherOf(*lv)) W->applyNet(m["w"]);   // follow the host's weather (it used to be read once, at joining)
   }
   if (m.contains("rules") && m["rules"].is_object()) I.rules = m["rules"];
+  if (m.contains("sc") && m["sc"].is_number()) { if (!I.data.is_object()) I.data = json::object(); I.data["stationClock"] = m["sc"]; }   // (the stations' traffic, as the host has it)
   if (m.contains("st") && m["st"].is_object()) {   // the story's state, as the host has it (server_sync.cpp sendEnv)
     if (!I.data.is_object()) I.data = json::object();
     for (const char* k : {"rift", "eggs", "end", "portalDye", "dungeons", "structs", "ship"}) { if (m["st"].contains(k)) I.data[k] = m["st"][k]; else I.data.erase(k); }
