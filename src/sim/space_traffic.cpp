@@ -1,4 +1,5 @@
 // sim/space_traffic.cpp — see space_traffic.h
+#include "sim/ship_fly.h"
 #include "sim/space_traffic.h"
 #include "sim/space_places.h"
 #include "sim/station_traffic.h"
@@ -239,7 +240,7 @@ bool pirateRay(Level& lv, vec3 from, vec3 dir, float reach, int& pirate, vec3& h
   float best = reach; pirate = -1;
   for (const Pirate& p : R.ships) {
     if (p.down) continue;
-    const vec3 c = mid + p.pos, oc = from - c;
+    const vec3 c = mid + vec3(shipPlaceToRealm(lv, R.place, glm::dvec3(p.pos), true)), oc = from - c;   // (flying free: turned with the ship, sim/ship_fly.h)
     const float rr = 7.f;   // (a corvette's reach about its middle)
     const float b = glm::dot(oc, dir), cc = glm::dot(oc, oc) - rr * rr, disc = b * b - cc;
     if (disc < 0 || (cc > 0 && b > 0)) continue;

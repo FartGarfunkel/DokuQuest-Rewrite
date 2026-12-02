@@ -54,8 +54,13 @@
  },
  "takeoff": {
   "height": 24.0,
-  "time": 2.0,
-  "cells": 1
+  "time": 2.0
+ },
+ "launch": {
+  "charge": 200.0,
+  "cost": 50.0,
+  "regenSeconds": 1440.0,
+  "cellCharge": 400.0
  },
  "landing": {
   "reach": 40.0,
