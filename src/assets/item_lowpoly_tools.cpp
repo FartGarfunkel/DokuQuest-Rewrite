@@ -608,7 +608,7 @@ bool build(const std::string& key, const TileSet& ts, VoxelModel& out) {
 
 } // namespace lpi
 
-bool lowPolyItemKey(const std::string& key) { return lpi::isOurs(key); }
-bool buildLowPolyItem(const std::string& key, const TileSet& ts, VoxelModel& out) { return lpi::build(key, ts, out); }
+bool lowPolyItemKey(const std::string& key) { return lpi::isOurs(key) || lowPolyConsumableKey(key); }
+bool buildLowPolyItem(const std::string& key, const TileSet& ts, VoxelModel& out) { return lpi::build(key, ts, out) || buildLowPolyConsumable(key, ts, out); }
 
 } // namespace dq

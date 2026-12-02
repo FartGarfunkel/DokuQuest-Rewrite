@@ -389,6 +389,12 @@ add_executable(test_lowpoly_armour_items tools/test/lowpoly_armour_items_test.cp
 target_link_libraries(test_lowpoly_armour_items PRIVATE dqclient)
 add_test(NAME lowpoly_armour_items COMMAND test_lowpoly_armour_items)
 add_dependencies(test_lowpoly_armour_items dq_runtime_data)
+# the foods, potions, spawn eggs, drinks and stews in the low-poly look (tools/test/lowpoly_consumables_test.cpp): every one
+# builds low-poly within the item budget, painted from its own picture, shaped; potions glass and liquid; eggs spotted; no GL
+add_executable(test_lowpoly_consumables tools/test/lowpoly_consumables_test.cpp)
+target_link_libraries(test_lowpoly_consumables PRIVATE dqclient)
+add_test(NAME lowpoly_consumables COMMAND test_lowpoly_consumables)
+add_dependencies(test_lowpoly_consumables dq_runtime_data)
 # Dying (headless: the player's body keeps every slot and gives it back, the death compass with two bodies, saving,
 # lava and the void, a creature going limp). Run: build/test_death
 add_executable(test_death tools/test_death.cpp)

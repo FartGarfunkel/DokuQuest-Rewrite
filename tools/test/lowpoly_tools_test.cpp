@@ -320,7 +320,7 @@ static void checkVoxelLook() {
     VoxelModel m; build(k, m, 0);
     CHECK(voxelOnly(m) && std::fabs(m.data.glintScale - 1) < 1e-6f, "%s in the voxel look: a voxel model (%zu quads)", k, m.data.quads());
   }
-  for (const char* k : {"apple", "stone", "potion_healing", "iron_ingot", "torch", "bucket", "bread", "oak_log"}) {
+  for (const char* k : {"stone", "iron_ingot", "torch", "bucket", "oak_log"}) {   // (the foods and potions have low-poly models of their own: lowpoly_consumables_test.cpp)
     if (!reg().item(k)) continue;
     VoxelModel a, b; build(k, a, 0); build(k, b, 1);
     bool same = a.data.verts.size() == b.data.verts.size();
