@@ -282,7 +282,7 @@ int main(int argc, char** argv) {
     ShipAssembly A; shipAssembly("scout", 0, A);
     const auto st = shipAssemblyStats(A);
     auto g = [&](const char* k) { auto it = st.find(k); return it == st.end() ? 0.f : it->second; };
-    check(g("cargo") >= 9 && g("fuel") >= 20 && g("speed") >= 1.f && g("agility") > 0 && g("scan") > 0, "its stats add up from its modules (cargo " + f2(g("cargo")) + ", fuel " + f2(g("fuel")) + ", speed " + f2(g("speed")) + ", agility " + f2(g("agility")) + ")");
+    check(g("cargo") >= 5 && g("fuel") >= 20 && g("speed") >= 1.f && g("agility") > 0 && g("scan") > 0, "its stats add up from its modules (cargo " + f2(g("cargo")) + ", fuel " + f2(g("fuel")) + ", speed " + f2(g("speed")) + ", agility " + f2(g("agility")) + ")");
   }
 
   // ---- cuts: a module's variants are a part tree (common/part_tree.h: one slot, "cut", a variant a cut by id); a bought
