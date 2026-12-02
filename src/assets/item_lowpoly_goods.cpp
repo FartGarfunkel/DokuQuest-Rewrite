@@ -451,10 +451,10 @@ bool buildGoodsItem(const std::string& keyIn, const TileSet& ts, VoxelModel& out
   } else { auto it = ts.index.find(def->icon == "white_wool" ? "wool" : def->icon); if (it != ts.index.end()) tile = it->second; }
   SpriteInfo I = SpriteInfo::of(ts, tile);
   const std::string fam = P->value("f", std::string("relief"));
-  // (a bar, a turned thing, a cut stone: their pictures' dark sides and facet lines are shading the planes do themselves,
+  // (a bar, a turned thing, a cut stone, a heap, a ball: their pictures' dark sides and facet lines are shading the planes do themselves,
   // so they go as the tools' and materials' do; the rest keep their dark bodies, a disc's vinyl, a star chart's night,
   // and lose only their outlines, a texel or two thick round the rim; "keep": only the rim's single texel)
-  const std::string fillMode = P->value("fill", std::string(fam == "ingot" || fam == "lathe" || fam == "gem" ? "kit" : "auto"));
+  const std::string fillMode = P->value("fill", std::string(fam == "ingot" || fam == "lathe" || fam == "gem" || fam == "heap" || fam == "ball" ? "kit" : "auto"));
   if (fillMode != "kit") refill(I, fillMode != "keep");
   const bool noPicture = fam == "pottery" || fam == "vehicle";   // (thrown from its profile, painted from the pack's clay)
   if (I.empty() && !noPicture) return false;
