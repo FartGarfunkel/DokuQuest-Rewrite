@@ -6,8 +6,10 @@
 //   walls     two bands: a dark skirt, the lower plate (one plate three blocks long), a thin lit strip at the waist, the
 //             upper plates (portrait pairs), the second strip under the ceiling's chamfer (in a wood frame, a cabin's or a
 //             bridge's, both bands the ship's timber in iron);
-//             a heavy light rib every third block (in a wood frame a timber post); fillets down to the floor and up to the
-//             ceiling
+//             a heavy light rib between two plates every third block (in a wood frame a timber post); fillets down to
+//             the floor and up to the ceiling. Every strip and bar runs whole and lies on its face: from a face's end, a
+//             corner (meeting the next round it) or a post's side, to the next; nothing hangs, overlaps or stands open
+//   doorways  the faces round a door (an air curtain) plain, nothing reaching into the doorway
 //   floors    the deck plan: a twill aisle two wide down the room's long way, an amber runner on its left and an azure one
 //             on its right, light riveted plates outside them, hazard edging at doors
 //   ceilings  plates three blocks by two (timber boards over a wood frame: a cabin, a bridge), a beam across every third
@@ -43,10 +45,14 @@ constexpr u32 skinRGB(int r, int g, int b) { return (u32)r | (u32)g << 8 | (u32)
 // a quad: corners in order round it, its face out into the room. Painted (pic >= 0: uv in its picture's texels, 0..32,
 // y down) or a flat colour (rgba r | g << 8 | b << 16; glow: a light, unlit). cell: the air its face looks into (its light
 // is read there); ao: each corner's shade, 0 dark .. 3 open (the creases)
-struct SkinQuad { vec3 p[4]; u32 rgba = 0; bool glow = false; ivec3 cell{0}; u8 ao[4] = {3, 3, 3, 3}; int pic = -1; vec2 uv[4]{}; };
+// dir: the frame face it dresses looks this way (from the frame cell into `cell`)
+struct SkinQuad { vec3 p[4]; u32 rgba = 0; bool glow = false; ivec3 cell{0}; ivec3 dir{0}; u8 ao[4] = {3, 3, 3, 3}; int pic = -1; vec2 uv[4]{}; };
 
 // the skin of every skin cell in lo..hi (inclusive): skinAt says what each cell is (a cell outside lo..hi may be asked,
 // to see what its faces look into); tagAt (optional) what a cell of air holds (SkinTag)
+// what each block (by id) is to the skin (SkinKind) and what it says of a room it stands in (SkinTag), from the registry
+void skinClassify(std::vector<signed char>& kinds, std::vector<signed char>& tags);
+
 void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std::vector<SkinQuad>& out,
                const std::function<int(ivec3)>* tagAt = nullptr);
 

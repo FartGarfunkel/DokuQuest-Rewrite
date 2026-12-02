@@ -668,13 +668,16 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
       static float aspect = 292.f / 180.f;   // (the glass's shape: the menus' spread, kept while it's put away)
       if (pic) { const vec2 ts = bookUiSize(); aspect = (crop.z - crop.x) * ts.x / std::max(1.f, (crop.w - crop.y) * ts.y); }
       const float D = 0.5f, tanH = 1.f / std::max(0.1f, proj[1][1]);
-      const float gh = 2 * D * tanH * 0.62f, gw = gh * aspect;   // (the glass: well over half the view's height at arm's length, the world round it)
+      // (the glass: most of the view at arm's length, the world and both hands round it: never wider than two thirds of it)
+      const float viewW = 2 * D * tanH * proj[1][1] / std::max(0.1f, proj[0][0]);
+      const float fit = std::min(1.f, viewW * 0.66f / std::max(1e-4f, 2 * D * tanH * 0.71f * aspect));
+      const float gh = 2 * D * tanH * 0.71f * fit, gw = gh * aspect;
       const vec3 sc(gw / TABLET_SCREEN_W, gh / TABLET_SCREEN_H, gh / TABLET_SCREEN_H);
       const vec3 home(0, -0.06f * D, -D - TABLET_SCREEN_Z * sc.z);
       const vec3 belt = vec3(-0.34f, -0.55f, -0.62f), low = vec3(-0.2f, -0.26f, -0.7f);
       const float kz = glm::mix(0.38f, 1.f, ph(0.45f, 0.9f));
       const vec3 c = glm::mix(glm::mix(belt, low, pa), home, ph(0.33f, 0.9f));
-      const float roll = (1 - pb) * 0.55f, tip = (1 - pc) * 0.45f;   // (one-handed it leans; it tips up level as it comes)
+      const float roll = (1 - pb) * 0.55f + (1 - pa) * 1.5708f, tip = (1 - pc) * 0.45f;   // (off the hook upright, long side down; one-handed it leans; it tips up level as it comes)
       const mat4 R = glm::rotate(glm::rotate(mat4(1), roll, vec3(0, 0, 1)), -tip, vec3(1, 0, 0));
       const mat4 F = glm::translate(mat4(1), c) * R * glm::scale(mat4(1), sc * kz);
       // the world behind it, copied before it goes in (the glass shows it through)

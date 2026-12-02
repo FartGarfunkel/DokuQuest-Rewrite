@@ -1,5 +1,5 @@
 {
- "_comment": "Screens used where they stand and crates that open in the world (ui/world_screens.h). Aboard the scout (deck y 1664): a cargo container opened (its lid up, the tablet's page of it), shut again; the ship computer's tube monitor pointed at (the fingertip on it), pressed with the mouse (taken: the view leans in), its PROG tab pressed, its RUN button pressed with the pad (the program runs), RB to the SHIP app, B to let go; the computer's own use takes its screen too; with Options 'Screens in the World' off the old menu opens instead; then sat in the captain's seat, the helm's middle screen pressed, a destination chosen with the mouse and Set off pressed with the pad (the ship under way). Shots: hover, the lean, the press, the apps, the helm, the crate. Start: --create, the owner's settings in the userdir.",
+ "_comment": "Screens used where they stand and crates that open in the world (ui/world_screens.h). Aboard the scout (deck y 1664): a cargo container opened (its lid up, the tablet's page of it), shut again; the ship computer's tube monitor pointed at (the fingertip on it), pressed with the mouse (taken: the view leans in), its PROG tab pressed, its RUN button pressed with the pad (the program runs), RB to the SHIP app, B to let go; the computer's own use takes its screen too; with Options 'Screens in the World' off the old menu opens instead; then sat in the captain's seat, the helm's middle screen pressed, a destination chosen with the mouse and Set off pressed with the pad (the ship under way). Shots: hover, the lean, the press, the apps, the helm, the crate. Start: --create, the owner's settings in the userdir. The bridge's two big holo displays: the ship's systems taken and stepped to POWER with RB, the scan pointed at.",
  "steps": [
   {
    "wait": 60,
@@ -339,6 +339,76 @@
    "do": "setting",
    "key": "worldScreens",
    "value": true
+  },
+  {
+   "wait": 10,
+   "do": "tp",
+   "x": -1.6,
+   "y": 1664,
+   "z": -6.6
+  },
+  {
+   "wait": 10,
+   "do": "screenLook",
+   "x": -2,
+   "y": 1664,
+   "z": -8,
+   "idx": 0,
+   "u": 0.5,
+   "v": 0.5
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "wscreen": "pointing holo SHIP"
+  },
+  {
+   "wait": 300,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "wscreen": "engaged holo"
+  },
+  {
+   "do": "pad",
+   "button": "rb"
+  },
+  {
+   "wait": 20,
+   "do": "expect",
+   "wscreen": "engaged holo POWER"
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "ws_holo.png"
+  },
+  {
+   "do": "pad",
+   "button": "b"
+  },
+  {
+   "wait": 20,
+   "do": "screenLook",
+   "x": -3,
+   "y": 1664,
+   "z": -8,
+   "idx": 0,
+   "u": 0.5,
+   "v": 0.5
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "wscreen": "pointing scan SCAN"
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "ws_scan.png"
   },
   {
    "wait": 30,

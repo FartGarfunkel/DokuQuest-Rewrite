@@ -1,5 +1,5 @@
 {
- "_comment": "The breaker and repair panels' readouts (ui/world_screens.h): aboard the scout with no repairs done and the power off, a breaker panel (set in the open: the scout's own faces along its wall) pointed at (its readout says OFF), its THROW IT button pressed with use (the block's own use: the power comes on); then the power couplings' burnt-out panel: its readout pointed at, pressed (taken: the view leans in to read it), with the parts in your bag its FIT button pressed (the repair fitted, as by hand). Start: --create, the owner's settings. Last, a fuel depot's screen (the waystation's stalls) set down aboard: pointed at, taken, its first deal chosen with the mouse and BUY pressed with the pad (two fuel cells bought for coins).",
+ "_comment": "The breaker and repair panels' readouts (ui/world_screens.h): aboard the scout with no repairs done and the power off, a breaker (a lever on a hazard plate now, no screen: set in the open) used by hand with the screens on (the power comes on: nothing in the way); then the power couplings' burnt-out panel: its readout pointed at, pressed (taken: the view leans in to read it), with the parts in your bag its FIT button pressed (the repair fitted, as by hand). Start: --create, the owner's settings. Last, a fuel depot's screen (the waystation's stalls) set down aboard: pointed at, taken, its first deal chosen with the mouse and BUY pressed with the pad (two fuel cells bought for coins).",
  "steps": [
   {
    "wait": 60,
@@ -45,18 +45,15 @@
   },
   {
    "wait": 10,
-   "do": "screenLook",
+   "do": "lookAt",
    "x": -1,
    "y": 1665,
-   "z": -3,
-   "idx": 0,
-   "u": 0.5,
-   "v": 0.75
+   "z": -3
   },
   {
    "wait": 30,
    "do": "expect",
-   "wscreen": "pointing breaker BREAKER"
+   "wscreen": "none"
   },
   {
    "wait": 10,
@@ -71,7 +68,7 @@
   {
    "wait": 60,
    "do": "expect",
-   "wscreen": "pointing breaker"
+   "wscreen": "none"
   },
   {
    "do": "expect",

@@ -1,9 +1,17 @@
 // tools/test_skin.cpp — the rooms' low-poly skin (render/skin_mesh.h): a room of frame cells round open air gets panels on
 // every face that looks into the room and nowhere else, runners along the floor, strips on the walls at waist height,
 // chamfered fillets along every floor and ceiling edge; a wall knocked through loses its panel and the hole's sides get
-// theirs. No GL: the quads as built.
+// theirs. And the scout as built (gen/ship_designs.cpp, the game's own blocks): every strip, bar and raised piece of trim
+// lies on the frame face it belongs to, within it, sits on a surface (nothing glowing hangs in the air), no two quads lie
+// one over another in the same plane, and no raised piece is left open where it stands clear of a wall. No GL: the quads
+// as built.
 #include "render/skin_mesh.h"
+#include "core/init.h"
+#include "core/registry.h"
+#include "gen/ship_realm.h"
 #include <cmath>
+#include <cstdlib>
+#include <unordered_map>
 #include <cstdio>
 #include <map>
 #include <set>
@@ -16,7 +24,9 @@ static void check(bool ok, const std::string& what) { printf("%s %s\n", ok ? "ok
 static vec3 mid(const SkinQuad& q) { return (q.p[0] + q.p[1] + q.p[2] + q.p[3]) * 0.25f; }
 static vec3 normal(const SkinQuad& q) { vec3 n = glm::cross(q.p[1] - q.p[0], q.p[2] - q.p[0]); if (glm::length(n) < 1e-6f) n = glm::cross(q.p[2] - q.p[0], q.p[3] - q.p[0]); return glm::normalize(n); }
 
-int main() {
+static void scoutChecks(const char* userDir);
+
+int main(int argc, char** argv) {
   // a 5 x 4 x 7 room: frame cells 0..6 x 0..5 x 0..8, the floor's frame (y 0) a floor, the inside open air
   std::set<std::tuple<int, int, int>> holes;
   auto room = [&](ivec3 c) {
@@ -50,7 +60,7 @@ int main() {
   check(faces == 166 && bare == 0, "every one of the room's 166 inside faces is panelled (" + std::to_string(faces) + " faces, " + std::to_string(bare) + " bare)");
   // nothing inside the frame: every quad's middle is in the room's air (or on its boundary)
   int buried = 0;
-  for (auto& q : Q) { const vec3 m = mid(q) + normal(q) * 0.01f; if (!isAir(ivec3(glm::floor(m)))) buried++; }
+  for (auto& q : Q) { const vec3 m = mid(q) + normal(q) * 0.01f; if (!isAir(ivec3(glm::floor(m)))) { buried++; if (std::getenv("DQ_SKIN_DUMP")) { printf("  buried dir %d %d %d pic %d glow %d:", q.dir.x, q.dir.y, q.dir.z, q.pic, q.glow); for (auto& pt : q.p) printf(" (%.3f %.3f %.3f)", pt.x, pt.y, pt.z); printf("\n"); } } }
   check(buried == 0, "no panel faces into the frame (" + std::to_string(buried) + ")");
   // runners: glowing quads lying on the floor
   int runners = 0, strips = 0, fillets = 0;
@@ -84,7 +94,7 @@ int main() {
   bool gone = true, sides = false;
   for (auto& q : H) {
     const vec3 m = mid(q);
-    if (normal(q).x > 0.9f && std::fabs(m.x - 1.f) < 0.12f && m.y > 2.f && m.y < 3.f && m.z > 3.f && m.z < 4.f) gone = false;   // the old inside face (facing into the room)
+    if (normal(q).x > 0.9f && std::fabs(m.x - 1.f) < 0.12f && m.y > 2.f && m.y < 3.f && m.z > 3.f && m.z < 4.f && q.p[0] != q.p[1] && q.p[1] != q.p[2] && q.p[2] != q.p[3] && q.p[3] != q.p[0]) gone = false;   // the old inside face (facing into the room; not the hole's sill's and lintel's end caps)
     if (m.x > 0.f && m.x < 1.f && ((std::fabs(m.y - 2.f) < 0.12f || std::fabs(m.y - 3.f) < 0.12f) || (std::fabs(m.z - 3.f) < 0.12f || std::fabs(m.z - 4.f) < 0.12f)) && m.y > 1.9f && m.y < 3.1f && m.z > 2.9f && m.z < 4.1f) sides = true;
   }
   check(gone, "a wall knocked through has no panel left where its face was");
@@ -209,16 +219,26 @@ int main() {
     const bool capped = (seq.front() == 'L' && seq.back() == 'R') || (seq.front() == 'R' && seq.back() == 'L');   // (read either way along it: as you face it, left to right)
     check(seq.size() == 7 && (seq.find("LMR") != std::string::npos || seq.find("RML") != std::string::npos) && capped, "the lower band: plates three blocks long, ends capped (" + seq + ")");
     check(bandsOnWall.count(SP_SKIRT) && bandsOnWall.count(SP_UPPER_M) && bandsOnWall.count(SP_RIB), "the wall: a skirt, the lower plates, the upper plates and the ribs");
-    // strips: thin, dashed, one colour all along a wall, the waist's and the ceiling edge's two colours
-    std::set<u32> waist, edge; int thick = 0; float lenOn = 0;
+    // strips: bold but slim (a tenth of a block), dashed, one colour all along a wall, the waist's and the ceiling edge's
+    // two colours; a bar along the wall's foot in the edge's colour, a bar up each rib in the waist's
+    std::set<u32> waist, edge, foot, ribs; int thick = 0; float lenOn = 0, footY = 1e9f;
     for (auto& q : Q) {
       const vec3 m = mid(q), n = normal(q);
-      if (!q.glow || std::fabs(n.y) > 0.1f || std::fabs(m.x - 1.f) > 0.1f) continue;
-      float y0 = 1e9f, y1 = -1e9f, z0 = 1e9f, z1 = -1e9f; for (auto& p : q.p) { y0 = std::min(y0, p.y); y1 = std::max(y1, p.y); z0 = std::min(z0, p.z); z1 = std::max(z1, p.z); }
-      if (y1 - y0 > 0.081f) thick++;
-      if (m.y < 3.f) { waist.insert(q.rgba); lenOn += z1 - z0; } else edge.insert(q.rgba);
+      if (!q.glow || std::fabs(n.y) > 0.1f || std::fabs(m.x - 1.f) > 0.3f) continue;
+      float y0 = 1e9f, y1 = -1e9f; for (auto& p : q.p) { y0 = std::min(y0, p.y); y1 = std::max(y1, p.y); }
+      if (y1 - y0 < 0.3f) footY = std::min(footY, m.y);
     }
-    check(thick == 0 && waist.size() == 1 && edge.size() == 1 && *waist.begin() != *edge.begin(), "the strips thin, one colour each along the wall, the waist's and the ceiling edge's a pair");
+    for (auto& q : Q) {
+      const vec3 m = mid(q), n = normal(q);
+      if (!q.glow || std::fabs(n.y) > 0.1f || std::fabs(m.x - 1.f) > 0.3f) continue;
+      float y0 = 1e9f, y1 = -1e9f, z0 = 1e9f, z1 = -1e9f; for (auto& p : q.p) { y0 = std::min(y0, p.y); y1 = std::max(y1, p.y); z0 = std::min(z0, p.z); z1 = std::max(z1, p.z); }
+      if (y1 - y0 >= 0.3f) { ribs.insert(q.rgba); continue; }   // (a bar up a rib)
+      if (y1 - y0 > 0.111f) thick++;
+      if (m.y < footY + 0.2f) foot.insert(q.rgba);
+      else if (m.y < 3.f) { waist.insert(q.rgba); lenOn += z1 - z0; } else edge.insert(q.rgba);
+    }
+    check(thick == 0 && waist.size() == 1 && edge.size() == 1 && *waist.begin() != *edge.begin(), "the strips slim, one colour each along the wall, the waist's and the ceiling edge's a pair");
+    check(foot.size() == 1 && *foot.begin() == *edge.begin() && ribs.size() == 1 && *ribs.begin() == *waist.begin(), "a bar along the wall's foot in the edge's colour, one up each rib in the waist's");
     check(lenOn > 4.f && lenOn < 6.5f, "the waist strip dashed (" + std::to_string(lenOn) + " of 7 lit)");
     // the deck: the room is 5 wide (x 1..6): its aisle 2 wide round x 3.5, the runners at x 2.5 (amber) and 4.5 (azure)
     int twillIn = 0, twillOut = 0, amberL = 0, azureR = 0, wrongRunner = 0;
@@ -236,6 +256,205 @@ int main() {
     int wood = 0, metalUpper = 0; for (auto& q : Cq) { if (q.pic >= SP_WOOD_L && q.pic <= SP_WOOD_R) wood++; if (q.pic >= SP_UPPER_L && q.pic <= SP_UPPER_R) metalUpper++; }
     check(wood > 20 && metalUpper == 0, "a cabin's wood-infill frame: wood in its upper band (" + std::to_string(wood) + " quads)");
   }
+  std::string ud = "build/scratch/dq-test-skin";
+  for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) ud = argv[++i];
+  scoutChecks(ud.c_str());
   printf("%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;
+}
+
+// ---- the scout as built, its skin's quads where they belong
+static void scoutChecks(const char* userDir) {
+  CoreOptions co; co.server = true; co.userDirOverride = userDir;
+  if (!initCore(co)) { check(false, "initCore"); return; }
+  std::vector<signed char> kinds, tags;
+  skinClassify(kinds, tags);
+  const ShipLayout& L = shipLayout("scout");
+  const ShipBuilt& B = shipBuilt("scout");
+  auto idAt = [&](ivec3 c) -> BlockId { auto it = B.cells.find({c.x, c.y, c.z}); return it == B.cells.end() ? 0 : it->second.id; };
+  const ivec3 lo = L.lo - ivec3(1), hi = L.hi + ivec3(1);
+  auto kindAt = [&](ivec3 c) -> int {
+    if (c.x < lo.x - 30 || c.x > hi.x + 30 || c.y < lo.y - 30 || c.y > hi.y + 30 || c.z < lo.z - 30 || c.z > hi.z + 30) return (int)SKIN_VOID;
+    const BlockId b = idAt(c); return b < kinds.size() ? kinds[b] : (int)SKIN_OTHER;
+  };
+  const std::function<int(ivec3)> tagAt = [&](ivec3 c) -> int { const BlockId b = idAt(c); return b < tags.size() ? tags[b] : 0; };
+  std::vector<SkinQuad> Q;
+  buildSkin(kindAt, L.lo, L.hi, Q, &tagAt);
+  printf("[the scout's skin: %zu quads]\n", Q.size());
+  if (const char* near = std::getenv("DQ_SKIN_NEAR")) {   // (a look at the quads round a point: "x y z")
+    vec3 pt; std::sscanf(near, "%f %f %f", &pt.x, &pt.y, &pt.z);
+    for (auto& q : Q) { const vec3 m = mid(q); if (glm::distance(m, pt) < 1.0f && (q.glow || std::getenv("DQ_SKIN_ALL"))) { printf("  near dir %d %d %d cell %d %d %d pic %d glow %d rgba %06x:", q.dir.x, q.dir.y, q.dir.z, q.cell.x, q.cell.y, q.cell.z, q.pic, q.glow, q.rgba); for (auto& p2 : q.p) printf(" (%.3f %.3f %.3f)", p2.x, p2.y, p2.z); printf("\n"); } }
+  }
+  check(Q.size() > 1000, "the scout's rooms are skinned (" + std::to_string(Q.size()) + " quads)");
+  auto inQuad = [](const SkinQuad& q, vec3 p, vec3 n) {   // p in q's plane: inside it (two triangles)
+    auto inTri = [&](vec3 a, vec3 b, vec3 c) {
+      const vec3 c0 = glm::cross(b - a, p - a), c1 = glm::cross(c - b, p - b), c2 = glm::cross(a - c, p - c);
+      const float d0 = glm::dot(c0, n), d1 = glm::dot(c1, n), d2 = glm::dot(c2, n);
+      return (d0 >= -1e-6f && d1 >= -1e-6f && d2 >= -1e-6f) || (d0 <= 1e-6f && d1 <= 1e-6f && d2 <= 1e-6f);
+    };
+    return inTri(q.p[0], q.p[1], q.p[2]) || inTri(q.p[0], q.p[2], q.p[3]);
+  };
+  // the face a quad dresses: its frame cell behind `cell`, the face's plane
+  auto baseOf = [](const SkinQuad& q) { const vec3 d(q.dir); return std::pair<vec3, vec3>{vec3(q.cell) + vec3(0.5f) - d * 0.5f, d}; };
+  auto lift = [&](const SkinQuad& q, vec3 p) { auto [fc, d] = baseOf(q); return glm::dot(p - fc, d); };
+  // (1) every glowing quad and every raised piece of trim lies on a frame face of its room: each point (a hair in from its
+  // corners) over a frame cell's face with the room's air in front of it, at most a rib's depth out from it
+  {
+    int bad = 0, n = 0; std::string where;
+    for (auto& q : Q) {
+      if (q.dir == ivec3(0)) { bad++; continue; }
+      const vec3 m = mid(q);
+      const bool raised = lift(q, m) > 0.045f;
+      if (!q.glow && !raised) continue;
+      { const vec3 nq = normal(q); if (std::fabs(nq.x) < 0.99f && std::fabs(nq.y) < 0.99f && std::fabs(nq.z) < 0.99f) continue; }   // (a fillet or chamfer: on its crease)
+      n++;
+      bool ok = true;
+      for (int k = 0; k < 4 && ok; k++) {
+        const vec3 p = q.p[k] + (m - q.p[k]) * std::min(1.f, 0.05f / std::max(1e-4f, glm::length(m - q.p[k])));   // (a strip wrapping an outside corner reaches 0.042 past it)
+        auto [fc, d] = baseOf(q);
+        const vec3 toward = vec3(q.cell) + vec3(0.5f) - p;
+        const vec3 pn = p + vec3(toward.x > 0 ? 1e-3f : -1e-3f, toward.y > 0 ? 1e-3f : -1e-3f, toward.z > 0 ? 1e-3f : -1e-3f);   // (off a cell boundary, toward its own cell)
+        const float h = glm::dot(p - fc, d);
+        const vec3 on = pn - d * glm::dot(pn - fc, d);
+        const int behind = kindAt(ivec3(glm::floor(on - d * 0.01f))), front = kindAt(ivec3(glm::floor(on + d * 0.01f)));
+        if (h < -0.002f || h > 0.36f || behind <= 0 || behind == SKIN_DOOR || front != SKIN_AIR) ok = false;
+      }
+      if (!ok && std::getenv("DQ_SKIN_DUMP")) { printf("  astray dir %d %d %d cell %d %d %d glow %d pic %d:", q.dir.x, q.dir.y, q.dir.z, q.cell.x, q.cell.y, q.cell.z, q.glow, q.pic); for (auto& pt : q.p) printf(" (%.3f %.3f %.3f)", pt.x, pt.y, pt.z); printf("\n"); }
+      if (!ok) { bad++; if (where.size() < 160) { char b[96]; std::snprintf(b, sizeof b, " (%.2f %.2f %.2f%s)", m.x, m.y, m.z, q.glow ? " glow" : ""); where += b; } }
+    }
+    check(bad == 0, "every strip, bar and raised trim lies on a frame face of its room, within it (" + std::to_string(bad) + " of " + std::to_string(n) + " astray" + where + ")");
+  }
+  // (2) nothing glowing hangs in the air: right behind each strip or bar (a hair behind its middle and near each corner)
+  // is a painted surface of the skin
+  {
+    std::unordered_map<long long, std::vector<const SkinQuad*>> byPlane;   // painted quads by their plane (axis, offset)
+    auto planeKey = [](vec3 n, float off) { const int ax = std::fabs(n.x) > 0.99f ? 0 : std::fabs(n.y) > 0.99f ? 1 : std::fabs(n.z) > 0.99f ? 2 : 3; return ((long long)ax << 40) | (long long)(std::lround(off * 1000.f) & 0xFFFFFFFFFFll); };
+    for (auto& q : Q) { if (q.glow) continue; const vec3 nq = normal(q); const int ax = std::fabs(nq.x) > 0.99f ? 0 : std::fabs(nq.y) > 0.99f ? 1 : std::fabs(nq.z) > 0.99f ? 2 : 3; if (ax == 3) continue; byPlane[planeKey(nq, q.p[0][ax])].push_back(&q); }
+    int hanging = 0, n = 0; std::string where;
+    for (auto& q : Q) {
+      if (!q.glow) continue;
+      const vec3 nq = normal(q), m = mid(q);
+      const int ax = std::fabs(nq.x) > 0.99f ? 0 : std::fabs(nq.y) > 0.99f ? 1 : std::fabs(nq.z) > 0.99f ? 2 : 3;
+      if (ax == 3) continue;
+      n++;
+      const vec3 out = vec3(q.dir);   // (the way off its face)
+      bool sits = true;
+      for (int k = -1; k < 4 && sits; k++) {
+        const vec3 p = k < 0 ? m : q.p[k] + (m - q.p[k]) * 0.2f;
+        bool found = false;
+        for (int step = 1; step <= 30 && !found; step++) {   // (the surfaces under it, up to 0.03 behind)
+          const float off = p[ax] - out[ax] * step * 0.001f;
+          auto it = byPlane.find(planeKey(nq, off));
+          if (it == byPlane.end()) continue;
+          for (const SkinQuad* s2 : it->second) if (inQuad(*s2, vec3(off * (ax == 0), off * (ax == 1), off * (ax == 2)) + p * vec3(ax != 0, ax != 1, ax != 2), nq)) { found = true; break; }
+        }
+        sits = found;
+      }
+      if (!sits && std::getenv("DQ_SKIN_DUMP")) { printf("  hanging dir %d %d %d cell %d %d %d rgba %06x:", q.dir.x, q.dir.y, q.dir.z, q.cell.x, q.cell.y, q.cell.z, q.rgba); for (auto& pt : q.p) printf(" (%.3f %.3f %.3f)", pt.x, pt.y, pt.z); printf("\n"); }
+      if (!sits) { hanging++; if (where.size() < 160) { char b[64]; std::snprintf(b, sizeof b, " (%.2f %.2f %.2f)", m.x, m.y, m.z); where += b; } }
+    }
+    check(n > 50 && hanging == 0, "every strip and bar sits on a surface, none hanging in the air (" + std::to_string(hanging) + " of " + std::to_string(n) + where + ")");
+  }
+  // (3) no two quads one over another in the same plane (they'd flicker), each a rectangle on its axis
+  {
+    struct R2 { float a0, a1, b0, b1; const SkinQuad* q; };
+    std::unordered_map<long long, std::vector<R2>> planes;
+    for (auto& q : Q) {
+      const vec3 nq = normal(q);
+      const int ax = std::fabs(nq.x) > 0.99f ? 0 : std::fabs(nq.y) > 0.99f ? 1 : std::fabs(nq.z) > 0.99f ? 2 : 3;
+      if (ax == 3) continue;
+      const int ua = ax == 0 ? 1 : 0, va = ax == 2 ? 1 : 2;
+      R2 r{1e9f, -1e9f, 1e9f, -1e9f, &q};
+      for (auto& pt : q.p) { r.a0 = std::min(r.a0, pt[ua]); r.a1 = std::max(r.a1, pt[ua]); r.b0 = std::min(r.b0, pt[va]); r.b1 = std::max(r.b1, pt[va]); }
+      const long long key = ((long long)(ax * 2 + (nq[ax] > 0)) << 40) | (long long)(std::lround(q.p[0][ax] * 1000.f) & 0xFFFFFFFFFFll);
+      planes[key].push_back(r);
+    }
+    int over = 0; std::string where;
+    for (auto& [k, v] : planes) for (size_t i = 0; i < v.size(); i++) for (size_t j = i + 1; j < v.size(); j++) {
+      const float w = std::min(v[i].a1, v[j].a1) - std::max(v[i].a0, v[j].a0), h = std::min(v[i].b1, v[j].b1) - std::max(v[i].b0, v[j].b0);
+      if (w > 0.01f && h > 0.01f && std::getenv("DQ_SKIN_DUMP")) { const SkinQuad* A = v[i].q; const SkinQuad* Bq = v[j].q; printf("  over dir %d %d %d cell %d %d %d pic %d glow %d / dir %d %d %d cell %d %d %d pic %d glow %d at %.3f %.3f %.3f\n", A->dir.x, A->dir.y, A->dir.z, A->cell.x, A->cell.y, A->cell.z, A->pic, A->glow, Bq->dir.x, Bq->dir.y, Bq->dir.z, Bq->cell.x, Bq->cell.y, Bq->cell.z, Bq->pic, Bq->glow, mid(*A).x, mid(*A).y, mid(*A).z); }
+      if (w > 0.01f && h > 0.01f) { over++; if (where.size() < 160) { const vec3 m = mid(*v[i].q); char b[64]; std::snprintf(b, sizeof b, " (%.2f %.2f %.2f)", m.x, m.y, m.z); where += b; } }
+    }
+    check(over == 0, "no two quads lie one over another in the same plane (" + std::to_string(over) + " pairs" + where + ")");
+  }
+  // (4) no raised piece left open: a rib, post, beam or plate standing out from its face has a side wherever it stands
+  // clear of the wall beside it (its edge over open air, not against the next frame face it runs on to)
+  {
+    int open = 0, n = 0; std::string where;
+    for (auto& q : Q) {
+      if (q.glow) continue;
+      const vec3 nq = normal(q), m = mid(q);
+      const float h = lift(q, m);
+      if (h < 0.1f || glm::dot(nq, vec3(q.dir)) < 0.99f) continue;   // (the front of a raised piece)
+      n++;
+      for (int e = 0; e < 4; e++) {
+        const vec3 a = q.p[e], b = q.p[(e + 1) % 4], em = (a + b) * 0.5f;
+        vec3 side = em - m; side -= vec3(q.dir) * glm::dot(side, vec3(q.dir));
+        if (glm::length(side) < 1e-4f) continue;
+        side = glm::normalize(side);
+        const vec3 probe = em - vec3(q.dir) * (h * 0.5f) + side * 0.01f;   // (just past the side, half way down it)
+        const int k2 = kindAt(ivec3(glm::floor(probe)));
+        if (k2 != SKIN_AIR) continue;   // (against a solid: hidden)
+        // covered: a quad facing out that way through this edge, or the piece runs on (another raised front beside it)
+        bool covered = false;
+        for (auto& s2 : Q) {
+          if (&s2 == &q || s2.glow) continue;
+          const vec3 n2 = normal(s2);
+          const vec3 m2 = mid(s2);
+          if (glm::dot(n2, side) > 0.99f && std::fabs(glm::dot(m2 - em, side)) < 0.003f && glm::distance(m2, probe - side * 0.01f) < 0.75f && inQuad(s2, probe - side * (0.01f + glm::dot(probe - side * 0.01f - s2.p[0], side)), n2)) { covered = true; break; }
+          if (glm::dot(n2, nq) > 0.99f && std::fabs(glm::dot(m2 - m, nq)) < 0.003f && inQuad(s2, em + side * 0.01f, nq)) { covered = true; break; }
+        }
+        if (!covered && std::getenv("DQ_SKIN_DUMP")) printf("  open dir %d %d %d cell %d %d %d pic %d edge at %.3f %.3f %.3f side %.0f %.0f %.0f\n", q.dir.x, q.dir.y, q.dir.z, q.cell.x, q.cell.y, q.cell.z, q.pic, em.x, em.y, em.z, side.x, side.y, side.z);
+        if (!covered) { open++; if (where.size() < 160) { char b2[64]; std::snprintf(b2, sizeof b2, " (%.2f %.2f %.2f)", em.x, em.y, em.z); where += b2; } }
+      }
+    }
+    check(n > 20 && open == 0, "no raised trim left open at its sides (" + std::to_string(open) + " open edges of " + std::to_string(n) + " pieces" + where + ")");
+  }
+  // (5) every strip and runner runs whole: each end meets the next strip of its colour (on along the wall, or round a
+  // corner), stops against a post's side, or ends at its face's end where nothing else lit is near (an opening, a window,
+  // a corner with no strip across it); no strip ends in the middle of a panel
+  {
+    struct Rect { const SkinQuad* q; vec3 n, lo, hi; };
+    std::vector<Rect> lit, sides;
+    for (auto& q : Q) {
+      const vec3 nq = normal(q);
+      if (std::fabs(nq.x) < 0.99f && std::fabs(nq.y) < 0.99f && std::fabs(nq.z) < 0.99f) continue;
+      Rect r{&q, nq, vec3(1e9f), vec3(-1e9f)};
+      for (auto& pt : q.p) { r.lo = glm::min(r.lo, pt); r.hi = glm::max(r.hi, pt); }
+      (q.glow ? lit : sides).push_back(r);
+    }
+    auto distTo = [](const Rect& r, vec3 p) { const vec3 c = glm::clamp(p, r.lo, r.hi); return glm::distance(c, p); };
+    int loose = 0, n = 0; std::string where;
+    for (const Rect& r : lit) {
+      const SkinQuad& q = *r.q;
+      const vec3 ext = r.hi - r.lo;
+      // its long way: along the face (a strip), never up it (a rib's bar)
+      const vec3 d(q.dir);
+      int ax = -1; float best = 0;
+      for (int i = 0; i < 3; i++) if (std::fabs(d[i]) < 0.5f && ext[i] > best) { best = ext[i]; ax = i; }
+      if (ax < 0 || ax == 1 || best < 0.2f) continue;   // (up a rib, or a small light)
+      float other = 0; for (int i = 0; i < 3; i++) if (i != ax && std::fabs(d[i]) < 0.5f) other = ext[i];
+      if (other > 0.15f) continue;   // (not a strip: a lamp's lens, a screen)
+      n++;
+      const vec3 faceMid = vec3(q.cell) + vec3(0.5f) - d * 0.5f;
+      for (int e = 0; e < 2; e++) {
+        vec3 E = (r.lo + r.hi) * 0.5f; E[ax] = e ? r.hi[ax] : r.lo[ax];
+        bool ok = false;
+        for (const Rect& o : lit) if (o.q != r.q && o.q->rgba == q.rgba && distTo(o, E) < 0.004f) { ok = true; break; }   // (meets the next)
+        if (!ok) for (const Rect& o : sides) {   // (stops against a post's side, facing back along the strip)
+          if (std::fabs(o.n[ax]) < 0.99f) continue;
+          if (std::fabs(o.lo[ax] - E[ax]) < 0.003f && distTo(o, E) < 0.01f) { ok = true; break; }
+        }
+        if (!ok) {   // (at its face's end, nothing else lit near)
+          const float off = std::fabs(E[ax] - faceMid[ax]);
+          bool near = false;
+          for (const Rect& o : lit) if (o.q != r.q && distTo(o, E) < 0.12f && !(o.q->dir == q.dir && std::fabs((o.lo[ax] + o.hi[ax]) * 0.5f - E[ax]) > 0.004f && distTo(o, E) > 0.004f && std::fabs(o.n[ax]) < 0.5f && std::fabs(o.lo[1] - r.lo[1]) > 0.05f)) { near = true; break; }
+          ok = off > 0.45f && off < 0.55f && !near;
+        }
+        if (!ok) { loose++; if (where.size() < 160) { char b[64]; std::snprintf(b, sizeof b, " (%.2f %.2f %.2f)", E.x, E.y, E.z); where += b; }
+          if (std::getenv("DQ_SKIN_DUMP")) printf("  loose end dir %d %d %d cell %d %d %d rgba %06x at %.3f %.3f %.3f\n", q.dir.x, q.dir.y, q.dir.z, q.cell.x, q.cell.y, q.cell.z, q.rgba, E.x, E.y, E.z); }
+      }
+    }
+    check(n > 30 && loose == 0, "every strip runs whole, each end meeting the next, a post, or its face's end (" + std::to_string(loose) + " loose ends of " + std::to_string(n) + " strips" + where + ")");
+  }
 }

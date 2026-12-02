@@ -11,7 +11,9 @@
 //   PowerBoard the power board: POWER;  Breaker the breaker panel: its main breaker (thrown by the block's use)
 //   Trade      the waystation's depot, trade terminal and shipyard: the stall's deals;  Jobs the job board
 //   Repair     a burnt-out panel's readout: the repair it stands for, what it still wants from your bags, Fit (its use)
-//   Holo       a holo panel's sheet (see-through): SHIP, POWER, REPAIRS
+//   Holo       a holo panel's sheet, the ship's systems holo (see-through): SHIP, POWER, REPAIRS
+//   Scan       the scan holo: SCAN (the world below: its kind, danger, air, warmth), SHIP
+//   Fab        the fabricator's holo: FAB (its power, the part the next repair wants; RECIPES: its use, the tablet's page)
 #pragma once
 #include "ui/touch_screen.h"
 #include <string>
@@ -21,8 +23,8 @@ namespace dq {
 
 class GameSession;
 
-enum class SiteKind : u8 { Computer, HelmNav, HelmStatus, HelmPower, Kiosk, Terminal, PowerBoard, Breaker, Trade, Jobs, Repair, Holo, Count };
-enum class SApp : u8 { Run, Prog, Ship, Power, Log, Repairs, Nav, Trade, Jobs, Breaker, Fix };
+enum class SiteKind : u8 { Computer, HelmNav, HelmStatus, HelmPower, Kiosk, Terminal, PowerBoard, Breaker, Trade, Jobs, Repair, Holo, Scan, Fab, Count };
+enum class SApp : u8 { Run, Prog, Ship, Power, Log, Repairs, Nav, Trade, Jobs, Breaker, Fix, Scan, Fab };
 const std::vector<SApp>& siteApps(SiteKind k);
 const char* siteKindName(SiteKind k);
 const char* appName(SApp a);

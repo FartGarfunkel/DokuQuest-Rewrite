@@ -28,6 +28,7 @@ struct ShipLayout {
   std::map<std::string, ivec3> faults;     // repair key (data/space/repairs.json) -> its burnt-out panel
   std::string hullBlock = "light_gray_concrete";   // a mended hull plate ("fixed": "@hull")
   std::vector<ivec3> airlocks;             // each airlock's inner door (its lower half, in the side wall)
+  std::vector<ivec3> doorways;             // a big doorway's cells, each an air curtain (walked through, the air kept in: sim/rooms.h)
   ivec3 fabricator{0};                     // the fabricator (sim/ship.cpp: powered once the couplings are mended)
   ivec3 computer{0};                       // the bridge's computer (its monitor beside it, a keyboard by the seat)
   ivec3 lo{0}, hi{0};                      // the whole ship's bounds, its thrusters and wings too

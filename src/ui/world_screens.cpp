@@ -74,18 +74,20 @@ void sitesOf(const World& w, ivec3 p, std::vector<Site>& out) {
   const auto& S = propScreens(lp);
   if (!S.empty()) {
     const WorldShapeNb nb(w, p.x, p.y, p.z);
-    const mat4 cell = propCellMatrix(w.placeRec(p.x, p.y, p.z), sinkOffset(id, nb), w.getMeta(p.x, p.y, p.z));
+    const mat4 cell = propCellMatrix(w.placeRec(p.x, p.y, p.z), sinkOffset(id, nb), propMeta(b.has("facing6"), w.getMeta(p.x, p.y, p.z)));
     for (size_t i = 0; i < S.size(); i++) {
       Site s; s.ok = true; s.pos = p; s.idx = (int)i;
-      const int k = S[i].kind;
+      const int k = S[i].kind;   // (assets/prop_lowpoly.h PropScreen kinds)
       s.kind = lp == "helm_console" ? (k == 3 ? SiteKind::HelmNav : k == 1 ? SiteKind::HelmStatus : SiteKind::HelmPower)
-             : k == 5 ? SiteKind::Computer : k == 1 ? SiteKind::Kiosk : k == 2 ? SiteKind::PowerBoard : k == 3 ? SiteKind::HelmNav : k == 6 ? SiteKind::Repair : SiteKind::Terminal;
+             : k == 5 ? SiteKind::Computer : k == 1 ? SiteKind::Kiosk : k == 2 ? SiteKind::PowerBoard : k == 3 ? SiteKind::HelmNav
+             : k == 6 ? SiteKind::Scan : k == 7 ? SiteKind::Holo : k == 8 ? SiteKind::Fab : k == 9 ? SiteKind::Repair : SiteKind::Terminal;
       s.face = screenFaceOf(cell, S[i].c, S[i].right, S[i].up);
       s.px = pictureSize(s.face);
       out.push_back(s);
     }
     return;
   }
+  if (!lp.empty()) return;   // (a prop with no screen: the breaker's lever, worked by hand as ever)
   Site s; s.ok = true; s.pos = p;
   const std::string ss = b.str("shipScreen");
   if (b.has("breakerPanel")) s.kind = SiteKind::Breaker;

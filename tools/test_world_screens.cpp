@@ -72,7 +72,7 @@ int main(int argc, char** argv) {
       }
     }
     check(propScreens("helm_console").size() == 3, "the helm console has three screens");
-    check(propScreens("burnt_panel").size() == 1 && propScreens("burnt_panel")[0].kind == 6, "a burnt-out panel has its readout (kind 6: the repair it wants)");
+    check(propScreens("burnt_panel").size() == 1 && propScreens("burnt_panel")[0].kind == 9, "a burnt-out panel has its readout (kind 9: the repair it wants)");
     { vec3 lo, hi; propBounds("burnt_panel", lo, hi); const auto& b = propScreens("burnt_panel")[0]; check(b.c.x + glm::length(b.right) <= hi.x && b.c.y - glm::length(b.up) >= lo.y, "its readout within its cell"); }
   }
   // ---- the apps' buttons pressed ----

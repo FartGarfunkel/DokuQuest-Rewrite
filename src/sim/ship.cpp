@@ -259,6 +259,7 @@ void writeStatus(Level& lv) {
   w.setBlockEntity(st.x, b + st.y, st.z, json{{"type", "sign"}, {"lines", {L[0], l1, l2, l3}}});
 }
 
+u8 roomFacing(World& w, ivec3 p);   // (below)
 // a repair done: the panel becomes working kit, what it brings back comes back
 void finishRepair(Level& lv, Player& p, const Repair& r) {
   World& w = lv.world(REALM_SHIP);
@@ -267,7 +268,7 @@ void finishRepair(Level& lv, Player& p, const Repair& r) {
   const ivec3 spot = spotOf(lv, r);
   const vec3 at = vec3(spot.x + 0.5f, b + spot.y + 0.5f, spot.z + 0.5f);
   const BlockId fixed = reg().blockId(r.fixed == "@hull" ? Ly.hullBlock : r.fixed);   // ("@hull": the design's own plating)
-  w.setBlock(spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"));
+  w.setBlock(spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"), fixed ? roomFacing(w, ivec3(spot.x, b + spot.y, spot.z)) : 0);
   shipRec(lv)["level"] = r.n;
   if (r.key == "couplings") {   // full power: the last lamps
     const BlockId lit = reg().blockId(Ly.litLamp) ? reg().blockId(Ly.litLamp) : reg().blockId("sea_lantern");
@@ -331,6 +332,19 @@ void pourFuel(Level& lv, Player& p, ivec3 at) {
   lv.fx->sound("bucket", vec3(at) + vec3(0.5f), 12, 0.6f, 0.8f);
   lv.fx->message(p.id, "Poured in " + std::to_string(n) + " fuel cell" + (n == 1 ? "" : "s") + ": " + what + " holds " + std::to_string(fuel) + "/" + std::to_string(cap));
 }
+// the way a prop set at p (global) faces: toward the open cell beside it (its back to the wall it's set in), on the deck
+// toward the ship's middle line (a prop's meta 0..3: its back toward -z, +x, +z, -x)
+u8 roomFacing(World& w, ivec3 p) {
+  static const ivec3 N[4] = {{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}};
+  u8 m = 0; float best = -1e9f;
+  for (u8 t = 0; t < 4; t++) {
+    const ivec3 f = -N[t];
+    if (reg().tSolid[w.getBlock(p.x + f.x, p.y, p.z + f.z)]) continue;
+    const float score = -std::abs((float)(p.x + f.x)) * 2.f + (f.z > 0 ? 0.5f : 0.f);
+    if (score > best) { best = score; m = t; }
+  }
+  return m;
+}
 // an emergency light lit or out (out: the design's dark beacon, or gone), a beacon facing off the wall beside it (its back
 // to the wall: meta 0..3 the wall toward -z, +x, +z, -x)
 void setEmergency(World& w, const ShipLayout& Ly, ivec3 e, bool lit) {
@@ -365,6 +379,33 @@ void upgradeLights(Level& lv) {
   const json* f = shipFault(lv);
   const bool lit = !shipPower(lv) || (f && f->value("kind", std::string()) == "breaker");
   for (const ivec3& e : Ly.emergency) { const BlockId c = w.getBlock(e.x, b + e.y, e.z); if (c == oldEm || c == AIR) setEmergency(w, Ly, e, lit); }
+}
+
+// a ship built before its machines were the kit's props, or mended with the older blocks: once, the first time it's loaded,
+// its mended panels' old blocks (copper, a sea lantern) become what a repair makes now (data/space/repairs.json "fixed"), the
+// scout's drive core its three courses, and the scout's machines turned to face their rooms as props
+void upgradeKit(Level& lv) {
+  json& rec = shipRec(lv);
+  if (rec.value("kitV2", false)) return;
+  rec["kitV2"] = true;
+  World& w = lv.world(REALM_SHIP);
+  const int b = dimBase(DIM_OVERWORLD);
+  const ShipLayout& Ly = layout(lv);
+  const BlockId oldA = reg().blockId("copper_block"), oldB = reg().blockId("sea_lantern"), oldC = reg().blockId("cut_copper");
+  for (const Repair& r : repairs()) {
+    if (r.n > shipLevel(lv) || r.fixed.empty() || r.fixed == "@hull") continue;
+    const ivec3 s = spotOf(lv, r), g(s.x, b + s.y, s.z);
+    const BlockId c = w.getBlock(g.x, g.y, g.z), now = reg().blockId(r.fixed);
+    if (now && c != now && (c == oldA || c == oldB || c == oldC)) w.setBlock(g.x, g.y, g.z, now, roomFacing(w, g));
+  }
+  if (Ly.key != "scout") return;
+  const int D = SHIP_DECK_Y;
+  static const char* OLD[3] = {"sk_panel_pipes", "sk_server_wall", "sk_panel_cables"}, *NEW[3] = {"sk_drive_base", "sk_drive_coil", "sk_drive_cap"};
+  for (int x = -1; x <= 1; x++) for (int k = 0; k < 3; k++)
+    if (w.getBlock(x, b + D + k, 9) == reg().blockId(OLD[k])) w.setBlock(x, b + D + k, 9, reg().blockId(NEW[k]), 2);   // (the drive core, facing the room)
+  auto turn = [&](ivec3 p, const char* key, u8 meta) { if (w.getBlock(p.x, b + p.y, p.z) == reg().blockId(key)) w.setBlock(p.x, b + p.y, p.z, reg().blockId(key), meta); };
+  turn(Ly.fabricator, "fabricator", 5); turn(Ly.breaker, "breaker_panel", 5);   // (six-way: their fronts toward +x, into the room)
+  turn(ivec3(-3, D, 8), "fuel_tank", 3); turn(ivec3(3, D, 8), "life_support", 1);
 }
 
 // the main breaker thrown: the first lamps come up white, the red emergency lights go out, the status board says so
@@ -582,6 +623,7 @@ struct ShipSystem : LevelSystem {
     faultTick(lv, dt);
     commissionTick(lv);
     if (!lv.info.data.value("ship", json::object()).value("lightsKit", false) && shipLoaded(lv)) upgradeLights(lv);
+    if (!lv.info.data.value("ship", json::object()).value("kitV2", false) && shipLoaded(lv)) upgradeKit(lv);
     for (auto& e : lv.entities()) {
       if (!e || e->removed || !e->isPlayer()) continue;
       Player& p = *static_cast<Player*>(e.get());
@@ -790,6 +832,7 @@ std::string shipOrbitName(Level& lv) { return placeName(orbitKey(lv)); }
 int shipOrbitRealm(Level& lv) { return orbitRealm(lv); }
 int shipFuel(Level& lv) { return shipRec(lv).value("fuel", 0); }
 bool shipInTransit(Level& lv) { return underWay(lv); }
+bool shipDriveMended(Level& lv) { return shipLevel(lv) >= repairNo("drive"); }
 int shipFuelCap(Level& lv) { return fuelCap(lv); }
 float shipTransitLeft(Level& lv) {
   if (!underWay(lv)) return 0;

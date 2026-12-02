@@ -1,196 +1,305 @@
 #!/usr/bin/env python3
-"""tools/port/ship_hull_paint.py — the pictures a ship's low-poly hull is painted with (src/assets/ship_hull.cpp;
-docs/research/DIRECTION_NOTES.md B2-B3), in the hand of the game's own art: the tone ramps come from the DokuQuest Base
-pack's iron and bronze (tools/port/ship_skin_paint.py samples them), inked and glossed the way the pack paints metal. The
-hull lays them at the game's 32 pixels a block and repeats them across a plate (render/hull_layer.cpp samples them with the
-block pictures), so every fill here joins itself seamlessly on all four sides: its wear, scratches and grain wrap round.
-The plates' edges, bevels and dark gaps are the hull's own geometry, not painted.
+"""tools/port/ship_hull_paint.py — the pictures a ship's outside is painted with (src/assets/ship_parts.cpp, the ship-parts
+kit; docs/research/CORVETTE_PARTS_NOTES.md), in the hand of the DokuQuest Base pack's metal: a plate is drawn the way the
+pack draws its metal blocks (netherite and iron: an inked rim, a bevel lit along the top with a bright streak running into
+the corner mitre, shadowed down the right and along the foot, the face mottled like the anvil's iron), at the blocks' 32
+pixels a block. The values are the owner's landed ship: dark gunmetal and charcoal plates, near-black seams, a lighter
+bevelled top edge on every plate, rust-brown frames round the windows and the vents, light grey squares among the dark.
 
-  sk_hull_light     the light plates (roof, fins, door frame, gear): B3's light #A9B0B6
-  sk_hull_mid       the flank's plates: B3's mid #6E757D
-  sk_hull_mid_b     every third flank plate, a shade darker: #646B73
-  sk_hull_dark      the belly, the recesses and the engine pods' bodies: #3A4047
-  sk_hull_seam      the gaps between plates and the hull under them: #1E2226 inked toward #15181B
-  sk_hull_rim_*     a plate's rim (light, mid, dark): its lit edge, rivets every half block, an inked inset line
-  sk_hull_louvre    a vent's slats (they repeat down it)
-  sk_hull_bronze    the livery's warm trim: vent frames, the door's inner rim, one band (the pack's bronze)
-  sk_hull_tread     the ramp's ridged light plate
-  sk_hull_hazard    yellow and black chevrons (the ramp's foot, the gear's feet)
-  sk_hull_vent      a louvred vent in a bronze frame (one block across: a greeble's face)
-  sk_hull_stencil   a plate with the hull's stencilled marks (pale paint, worn)
+A plate picture covers one cell of a panel (the kit lays one per cell, its edges on the cell's: the bevel always meets the
+groove); a fill picture wraps on all four sides (laid by position, a picture a block, across any face).
 
-Used by tools/port/ship_kit.py (its pictures); a look at them beside the pack's: python3 tools/port/ship_hull_paint.py out.png"""
+  plates   sk_hull_plate (plain), _b (a seam across, four rivets), _c (louvred slots), _d (an inset well), _e (a hatch with a
+           grab handle), sk_hull_light (the light grey squares), sk_hull_stencil (pale marks), sk_hull_frame (a rust-brown frame
+           round a dark well: windows, vents, screens)
+  fills    sk_hull_mid (gunmetal), sk_hull_mid_b (a grade darker), sk_hull_dark (charcoal trim), sk_hull_seam (the near-black
+           under the plates), sk_hull_bronze (rust-brown), sk_hull_drum (a thruster's ribbed drum), sk_hull_louvre (slats down
+           a vent), sk_hull_vent (a grille), sk_hull_tread (a ramp's slats), sk_hull_hazard (amber and black)
+  rims     sk_hull_rim_light / _mid / _dark: a bevel strip, read along an edge (its lit lip in the top rows)
+
+Used by tools/port/ship_kit.py (its pictures). A look at them beside the pack's: python3 tools/port/ship_hull_paint.py out.png"""
 import importlib.util, pathlib, random
 from PIL import Image
 
 _sp = importlib.util.spec_from_file_location('ship_skin_paint', pathlib.Path(__file__).with_name('ship_skin_paint.py'))
 SKP = importlib.util.module_from_spec(_sp); _sp.loader.exec_module(SKP)
-S, INK, hx, shade, mix = SKP.S, SKP.INK, SKP.hx, SKP.shade, SKP.mix
+S, hx, shade, mix = SKP.S, SKP.hx, SKP.shade, SKP.mix
 
 def _new(): return Image.new('RGBA', (S, S))
 def _px(im, x, y, c): im.putpixel((x % S, y % S), tuple(int(max(0, min(255, v))) for v in c[:3]) + (255,))   # (wrapping: seamless)
-def _lum(c): return 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+def _get(im, x, y): return im.getpixel((x % S, y % S))[:3]
 
-def _ramp_to(ramp, target):
-    """The pack's ramp moved so its base tone is the B3 colour (hue from the target, the ramp's own steps of light)."""
-    t = hx(target); k = _lum(t) / max(1.0, _lum(ramp[2]))
-    out = []
-    for c in ramp:
-        s = shade(c, k)
-        # carry the target's tint: each step keeps its brightness, takes the target's colour balance
-        l = max(1.0, _lum(s)); tl = max(1.0, _lum(t))
-        out.append(tuple(min(255, t[i] * l / tl * 0.6 + s[i] * 0.4) for i in range(3)))
-    return out
+# the ramps (ink, shadow, dark, base, lit, highlight): the pack's metal steps, set to the owner's ship's values
+GUN = [hx('111316'), hx('22252A'), hx('33363C'), hx('474B51'), hx('63686F'), hx('80868D')]     # gunmetal: the plates
+CHAR = [hx('0C0D0F'), hx('17191C'), hx('22252A'), hx('2E3136'), hx('41454B'), hx('575C63')]    # charcoal: trim, recesses
+PALE = [hx('222324'), hx('4A4B4A'), hx('6A6B68'), hx('84857F'), hx('A2A39C'), hx('BDBEB6')]    # the light grey squares
+RUST = [hx('1A110A'), hx('3A2716'), hx('553A22'), hx('6E4C2E'), hx('8E663F'), hx('B08452')]     # rust-brown frames
+DRUM = [hx('0E1116'), hx('1C222B'), hx('29313C'), hx('384250'), hx('4E5B6C'), hx('6C7B8E')]    # a thruster's blued steel
 
-def _periodic_noise(seed, cells=4):
-    """Smooth value noise that wraps every 32 pixels (cells x cells lattice): a fill's slow mottling."""
+def _noise(seed, cells=4):
+    """Smooth value noise that wraps every 32 pixels: the anvil's slow mottle."""
     rng = random.Random(seed); g = [[rng.random() for _ in range(cells)] for _ in range(cells)]
     def f(x, y):
-        fx, fy = x / S * cells, y / S * cells
+        fx, fy = (x % S) / S * cells, (y % S) / S * cells
         x0, y0 = int(fx) % cells, int(fy) % cells; x1, y1 = (x0 + 1) % cells, (y0 + 1) % cells
         tx, ty = fx - int(fx), fy - int(fy); tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty)
         a = g[y0][x0] + (g[y0][x1] - g[y0][x0]) * tx; b = g[y1][x0] + (g[y1][x1] - g[y1][x0]) * tx
         return a + (b - a) * ty
     return f
 
-def fill(ramp, seed, wear=1.0, streaks=True):
-    """A seamless metal fill: the base tone with a slow, faint gloss toward its light (never a cloud of noise: the pack
-    glosses flat metal), a brushed grain along it, a few scratches (a highlight pixel over a shadow one, as the pack draws
-    them) and worn specks; all wrapping."""
-    im = _new(); rng = random.Random(seed); n = _periodic_noise(seed, 2); n2 = _periodic_noise(seed + 7, 4)
-    for y in range(S):
-        for x in range(S):
-            v = n(x, y) * 0.75 + n2(x, y) * 0.25 - 0.5
-            c = mix(ramp[2], ramp[3], v * 0.5) if v > 0 else mix(ramp[2], ramp[1], -v * 0.32)
-            if streaks and (y * 7 + (x // 11) * 3) % 13 == 0: c = shade(c, 1.03)   # (the brushed grain)
+def mottle(im, R, seed, x0=0, y0=0, x1=S - 1, y1=S - 1, amp=1.0, streak=True):
+    """The face as the pack's anvil and netherite paint it: the base tone, a slow low mottle toward the dark and the lit
+    steps, a pixel of grain here and there, and (streak) a faint lighter band down it the way the netherite block's face
+    carries one."""
+    rng = random.Random(seed); n = _noise(seed, 4); n2 = _noise(seed + 5, 8)
+    sx = rng.randrange(x0 + 3, max(x0 + 4, x1 - 6)) if streak else -99
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            v = (n(x, y) * 0.65 + n2(x, y) * 0.35 - 0.5) * amp
+            c = mix(R[3], R[4], v * 0.55) if v > 0 else mix(R[3], R[2], -v * 0.6)
+            if sx <= x <= sx + 1: c = mix(c, R[4], 0.28)
+            r = rng.random()
+            if r < 0.05: c = mix(c, R[2], 0.5)
+            elif r < 0.08: c = mix(c, R[4], 0.45)
             _px(im, x, y, c)
-    for _ in range(int(1.5 * wear + 0.5)):   # a scratch or two: a short stroke, lit over shadow, soft
-        x, y, L = rng.randrange(S), rng.randrange(S), rng.randrange(3, 6)
+
+def bevel(im, R, x0, y0, x1, y1, w=3, ink=True, open=''):
+    """A plate's bevel round the box (x0, y0)-(x1, y1), the pack's way: an inked rim, the top band lit with its highlight
+    streak, the left band a step down, the right and the foot in shadow, the corners mitred on the diagonal. `open`: the
+    sides ('t', 'b', 'l', 'r') left without one, where the plate runs on into the next picture (a tall plate's pieces, as
+    the pack paints a door in halves)."""
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            dt, db, dl, dr = y - y0, y1 - y, x - x0, x1 - x
+            if 't' in open: dt = 999
+            if 'b' in open: db = 999
+            if 'l' in open: dl = 999
+            if 'r' in open: dr = 999
+            d = min(dt, db, dl, dr)
+            if d >= w + (1 if ink else 0): continue
+            if ink and d == 0:
+                c = R[0] if (dt == 0 or db == 0) and (dl == 0 or dr == 0) else R[2] if dt == 0 else R[1]
+                _px(im, x, y, c); continue
+            k = d - (1 if ink else 0)
+            if dt == d and dt <= min(dl, dr):      # the top band: lit, the highlight on its upper rows
+                c = R[5] if k == 0 and dl > w + 1 and dr > w + 1 else R[4] if k <= 1 else mix(R[4], R[3], 0.5)
+                if (dl == dt or dr == dt): c = mix(R[4], R[5], 0.5)   # (the mitre: a lit diagonal into the corner)
+            elif db == d and db <= min(dl, dr):    # the foot: shadow
+                c = R[1] if k <= 1 else R[2]
+                if dl == db: c = R[2]
+            elif dl == d:                           # the left: a step under the face
+                c = mix(R[3], R[2], 0.6) if k == 0 else mix(R[3], R[2], 0.3)
+            else:                                   # the right: shadow
+                c = R[1] if k == 0 else R[2]
+            _px(im, x, y, c)
+
+def rivet(im, x, y, R):
+    """A rivet head the pack's trapdoor way: lit top left, shadowed bottom right, inked round."""
+    for dx, dy, c in ((0, 0, R[5]), (1, 0, R[4]), (0, 1, R[4]), (1, 1, R[2])): _px(im, x + dx, y + dy, c)
+    for dx, dy in ((2, 0), (2, 1), (0, 2), (1, 2), (2, 2)): _px(im, x + dx, y + dy, mix(_get(im, x + dx, y + dy), R[0], 0.55))
+
+def scratches(im, R, seed, n=2):
+    rng = random.Random(seed)
+    for _ in range(n):   # a short stroke, lit over its shadow (the pack's scratch)
+        x, y, L = rng.randrange(6, S - 10), rng.randrange(7, S - 8), rng.randrange(3, 6)
         for i in range(L):
-            _px(im, x + i, y + i // 3, mix(im.getpixel(((x + i) % S, (y + i // 3) % S))[:3], ramp[3], 0.7))
-            _px(im, x + i, y + i // 3 + 1, mix(im.getpixel(((x + i) % S, (y + i // 3 + 1) % S))[:3], ramp[1], 0.6))
-    for _ in range(int(3 * wear)):   # a few worn specks, half toned
-        x, y = rng.randrange(S), rng.randrange(S)
-        _px(im, x, y, mix(im.getpixel((x, y))[:3], ramp[1] if rng.random() < 0.6 else ramp[4], 0.55))
+            _px(im, x + i, y + i // 3, mix(_get(im, x + i, y + i // 3), R[5], 0.55))
+            _px(im, x + i, y + i // 3 + 1, mix(_get(im, x + i, y + i // 3 + 1), R[1], 0.5))
+
+def plate(R, seed, w=4):
+    im = _new(); mottle(im, R, seed); bevel(im, R, 0, 0, S - 1, S - 1, w); scratches(im, R, seed + 1, 1 + seed % 2); return im
+
+def tall(R, seed, part, w=4):
+    """A piece of a plate two or more blocks tall: 't' its top (no foot), 'm' a middle (sides only), 'f' its foot (no top).
+    The face's mottle wraps, so the pieces run on into each other; a rivet pair at the top piece's corners, a small stencil
+    tick on the foot's."""
+    im = _new(); mottle(im, R, seed)
+    bevel(im, R, 0, 0, S - 1, S - 1, w, open={'t': 'b', 'm': 'tb', 'f': 't'}[part])
+    if part == 't':
+        for x in (7, 23): rivet(im, x, 7, R)
+    elif part == 'f':
+        for x in range(10, 22): _px(im, x, 24, mix(_get(im, x, 24), R[1], 0.6)); _px(im, x, 25, mix(_get(im, x, 25), R[4], 0.4))
+    else: scratches(im, R, seed + 3, 1)
     return im
 
-def rim(ramp, fillim):
-    """A plate's rim, read along each edge (src/assets/ship_hull.cpp lays it a quarter block wide round a plate's face):
-    rows 0..7 the rim as the pack draws a panel's frame (its lit edge, the face with a rivet every half block, its shadow,
-    an inked inset line), repeating along the edge; under it the plate's own fill (the rows it never reads)."""
-    im = fillim.copy()
+def plate_b(R, seed):
+    """Two half plates, a groove across the middle, a rivet in each corner."""
+    im = plate(R, seed)
+    for x in range(1, S - 1): _px(im, x, 15, R[0]); _px(im, x, 16, R[4] if 3 < x < S - 4 else R[3]); _px(im, x, 14, mix(R[3], R[1], 0.6))
+    for (x, y) in ((5, 5), (25, 5), (5, 25), (25, 25)): rivet(im, x, y, R)
+    return im
+
+def plate_c(R, seed):
+    """Louvred: three slots down the plate, each a dark well with its lit lip under the shadowed top."""
+    im = plate(R, seed)
+    for x0 in (7, 14, 21):
+        for y in range(7, 25):
+            for x in range(x0, x0 + 4):
+                c = R[0] if y in (7,) else R[1] if x == x0 else R[2] if x < x0 + 3 else R[4]
+                if y == 24: c = R[4]
+                _px(im, x, y, c)
+    return im
+
+def plate_d(R, seed):
+    """An inset well (the pack's heavy core): a dark recess with its lit far edge, a plate's rim round it."""
+    im = plate(R, seed)
+    for y in range(8, 24):
+        for x in range(8, 24):
+            c = R[1] if (y == 8 or x == 8) else R[4] if (y == 23 or x == 23) else mix(R[2], R[1], 0.4 if (x + y) % 7 else 0.7)
+            _px(im, x, y, c)
+    _px(im, 8, 8, R[0]); _px(im, 23, 23, R[5])
+    return im
+
+def plate_e(R, seed):
+    """A hatch: a smaller bevelled plate set in, a grab handle across it, two rivets."""
+    im = plate(R, seed)
+    bevel(im, R, 6, 6, 25, 25, 2)
+    for x in range(11, 21): _px(im, x, 18, R[5] if x in (11, 20) else R[4]); _px(im, x, 19, R[1])
+    for x in (11, 20): _px(im, x, 17, R[4])
+    for (x, y) in ((9, 9), (21, 9)): rivet(im, x, y, R)
+    return im
+
+def stencil(R, seed):
+    """A plate with the ship's marks in pale worn paint: a block code and a row of arrows (no fleet's letters)."""
+    im = plate(R, seed); pale = hx('C9C6B8'); rng = random.Random(seed)
+    glyphs = (['111', '101', '111'], ['110', '010', '111'], ['111', '011', '111'])
+    x0 = 6
+    for g in glyphs:
+        for j, row in enumerate(g):
+            for i, ch in enumerate(row):
+                if ch == '1' and rng.random() > 0.15: _px(im, x0 + i * 2, 8 + j * 2, pale); _px(im, x0 + i * 2 + 1, 8 + j * 2, pale); _px(im, x0 + i * 2, 9 + j * 2, pale); _px(im, x0 + i * 2 + 1, 9 + j * 2, shade(pale, 0.8))
+        x0 += 7
+    for i in range(3):
+        for k in range(3): _px(im, 8 + i * 6 + k, 20 + k, pale); _px(im, 8 + i * 6 + k, 24 - k, pale)
+    return im
+
+def frame(F, D, seed):
+    """A rust-brown frame round a dark well (the owner's windows and vents): the brown band bevelled like the pack's copper
+    grate's frame, a tan lip inside it, the well inked; rivets at the corners."""
+    im = _new(); mottle(im, D, seed, amp=0.7, streak=False)
+    mottle(im, F, seed + 3, 0, 0, S - 1, 7, amp=0.8, streak=False); mottle(im, F, seed + 4, 0, 24, S - 1, S - 1, amp=0.8, streak=False)
+    mottle(im, F, seed + 5, 0, 8, 7, 23, amp=0.8, streak=False); mottle(im, F, seed + 6, 24, 8, S - 1, 23, amp=0.8, streak=False)
+    bevel(im, F, 0, 0, S - 1, S - 1, 2)
+    bevel(im, [F[0], F[4], F[4], F[3], F[1], F[2]], 6, 6, 25, 25, 2)   # (the inner lip: lit at its foot, shadowed under the top: a step down)
+    for (x, y) in ((2, 2), (28, 2), (2, 28), (28, 28)): rivet(im, x, y, F)
+    return im
+
+def fill(R, seed, amp=1.0, streak=False, wear=1):
+    im = _new(); mottle(im, R, seed, amp=amp, streak=streak); scratches(im, R, seed + 2, wear); return im
+
+def seam(R, seed):
+    im = fill(R, seed, 0.6)
+    for y in range(0, S, 8):   # the frame's ribs under the plates, inked, a lit line over each
+        for x in range(S): _px(im, x, y, R[0]); _px(im, x, y + 1, R[3])
+    return im
+
+def rim(R, seed):
+    """A bevel strip read along an edge: rows 0..1 the lit lip and its highlight, then the band falling to shadow and an inked
+    foot; under row 8 the strip's own fill (rows it seldom reads). Rivets every half block."""
+    im = fill(R, seed, 0.6)
     for x in range(S):
-        _px(im, x, 0, ramp[4]); _px(im, x, 1, ramp[3])
-        for y in range(2, 6): _px(im, x, y, mix(ramp[2], ramp[3], 0.25) if y == 2 else ramp[2])
-        _px(im, x, 6, ramp[1]); _px(im, x, 7, INK)
-    for x0 in (6, 22):   # rivets, as the pack's: lit top left, shadowed bottom right, inked round
-        for dx, dy, c in ((0, 0, ramp[4]), (1, 0, ramp[3]), (0, 1, ramp[3]), (1, 1, ramp[1])): _px(im, x0 + dx, 3 + dy, c)
-        for dx, dy in ((-1, 3), (2, 3), (0, 5), (1, 5), (-1, 4), (2, 4)): _px(im, x0 + dx, dy, mix(ramp[2], INK, 0.55))
+        _px(im, x, 0, R[5]); _px(im, x, 1, R[4])
+        for y in range(2, 6): _px(im, x, y, mix(R[4], R[3], (y - 1) / 5))
+        _px(im, x, 6, R[2]); _px(im, x, 7, R[0])
+    for x0 in (7, 23): rivet(im, x0, 3, R)
     return im
 
-def to_mean(im, target):
-    """The picture's mean brought to the B3 colour (its own variation kept): the hull's values are B3's, measured."""
-    t = hx(target); px = [im.getpixel((x, y))[:3] for y in range(S) for x in range(S)]
-    m = [sum(c[i] for c in px) / len(px) for i in range(3)]
-    for y in range(S):
-        for x in range(S):
-            c = im.getpixel((x, y)); im.putpixel((x, y), tuple(int(max(0, min(255, c[i] * t[i] / max(1, m[i])))) for i in range(3)) + (255,))
-    return im
-
-def seam(ramp):
-    im = fill([shade(c, 0.9) for c in ramp], 91, wear=0.4, streaks=False)
-    for y in range(0, S, 8):   # the frame's ribs under the plates, inked
-        for x in range(S): _px(im, x, y, INK)
-    return im
-
-def louvre(ramp):
-    """Slats across, four a block (they repeat down a vent of any height): each a lit lip, its face and its shadow, inked."""
+def louvre(R):
+    """Slats across, four a block: each a lit lip, its face and its shadow, inked."""
     im = _new()
     for y in range(S):
         r = y % 8
         for x in range(S):
-            c = INK if r == 0 else ramp[4] if r == 1 else ramp[3] if r == 2 else ramp[2] if r < 5 else ramp[1] if r < 7 else ramp[0]
+            c = R[0] if r == 0 else R[5] if r == 1 else R[4] if r == 2 else R[3] if r < 5 else R[2] if r < 7 else R[1]
             if r in (3, 4) and (x * 5 + y) % 17 == 0: c = shade(c, 0.9)
             _px(im, x, y, c)
     return im
 
-def tread(ramp):
-    """The ramp's plate: raised ridges across it every quarter block (lit on top, shadowed under), a worn middle."""
-    im = fill(ramp, 77, wear=1.6)
+def grille(R, F):
+    """A vent grille: dark slats behind a thin frame line every block, a rivet where they cross (the target's rear vent)."""
+    im = _new()
+    for y in range(S):
+        r = y % 6
+        for x in range(S):
+            c = R[0] if r == 0 else R[3] if r == 1 else R[2] if r < 4 else R[1]
+            _px(im, x, y, c)
+    for (x, y) in ((2, 2), (28, 2), (2, 26), (28, 26)): rivet(im, x, y, PALE)
+    return im
+
+def tread(R):
+    """A ramp's slats: a raised bar across every quarter block (lit on top, shadow under), dark gaps between, worn bright
+    where the feet go."""
+    im = fill(R, 77, 0.6, wear=2)
     for y in range(S):
         r = y % 8
         for x in range(S):
-            if r == 0: _px(im, x, y, ramp[4])
-            elif r == 1: _px(im, x, y, ramp[3])
-            elif r == 2: _px(im, x, y, ramp[1])
-            elif r == 3: _px(im, x, y, INK if (x // 4) % 2 == 0 else ramp[0])
+            if r == 0: _px(im, x, y, R[5] if 6 < x < 26 else R[4])
+            elif r == 1: _px(im, x, y, R[4])
+            elif r in (2, 3): _px(im, x, y, R[3])
+            elif r == 4: _px(im, x, y, R[1])
+            elif r in (5, 6): _px(im, x, y, R[0] if (x // 4) % 2 == 0 else R[1])
+            else: _px(im, x, y, R[2])
+    return im
+
+def drum(R):
+    """A thruster's blued drum: bands round it (they run across the picture), a lit lip on each, a seam every half block."""
+    im = fill(R, 61, 0.7, wear=1)
+    for y in range(S):
+        r = y % 16
+        for x in range(S):
+            if r == 0: _px(im, x, y, R[0])
+            elif r == 1: _px(im, x, y, R[5])
+            elif r == 2: _px(im, x, y, R[4])
+            elif r == 15: _px(im, x, y, R[1])
+    for x in range(0, S, 8):   # bolt heads round the band
+        rivet(im, x + 3, 5, R); rivet(im, x + 3, 21, R)
     return im
 
 def hazard():
-    """Chevrons that wrap (a stripe pair every half block along the diagonal), worn at a few spots."""
     im = _new(); rng = random.Random(5)
-    Y = [hx('F2C200'), hx('D4A800'), hx('FFE070')]; K = [(28, 26, 22), (40, 38, 32)]
+    Y = [hx('E09A1E'), hx('C47E12'), hx('F4BC4E')]; K = [(24, 22, 20), (36, 33, 30)]
     for y in range(S):
         for x in range(S):
             d = (x + y) % 16
             c = (Y[2] if d == 0 else Y[1] if d == 7 else Y[0]) if d < 8 else (K[1] if d == 8 else K[0])
             _px(im, x, y, c)
-    for _ in range(8): _px(im, rng.randrange(S), rng.randrange(S), (92, 86, 70))
-    return im
-
-def vent(frame, ramp):
-    """A louvred vent in a bronze frame (the target's raised square vent), the slats in shadow under the lip."""
-    im = _new()
-    for y in range(S):
-        for x in range(S): _px(im, x, y, frame[2])
-    SKP._bar(im, 0, 0, 31, 4, frame); SKP._bar(im, 0, 27, 31, 31, frame)
-    SKP._bar(im, 0, 0, 4, 31, frame, horizontal=False); SKP._bar(im, 27, 0, 31, 31, frame, horizontal=False)
-    for y in range(5, 27):
-        r = (y - 5) % 4
-        for x in range(5, 27):
-            im.putpixel((x, y), tuple(int(v) for v in (INK if r == 0 else ramp[3] if r == 1 else ramp[1] if r == 2 else ramp[0])) + (255,))
-    for (x, y) in ((2, 2), (28, 2), (2, 28), (28, 28)): SKP._rivet(im, x, y, frame)
-    return im
-
-def stencil(ramp):
-    """A plate with the hull's marks in pale worn paint: a registry code and a row of arrows (no letters of a real fleet)."""
-    im = fill(ramp, 33, wear=0.8)
-    pale = hx('E4E0D2'); rng = random.Random(9)
-    glyphs = ['111', '101', '111'], ['110', '010', '111'], ['111', '011', '111'], ['101', '111', '001']
-    x0 = 3
-    for g in glyphs:   # small blocky marks, three by three, a column apart
-        for j, row in enumerate(g):
-            for i, ch in enumerate(row):
-                if ch == '1' and rng.random() > 0.12: _px(im, x0 + i * 2, 6 + j * 2, pale); _px(im, x0 + i * 2 + 1, 6 + j * 2, pale); _px(im, x0 + i * 2, 7 + j * 2, pale); _px(im, x0 + i * 2 + 1, 7 + j * 2, shade(pale, 0.85))
-        x0 += 7
-    for i in range(4):   # chevron arrows along the foot
-        for k in range(4): _px(im, 4 + i * 7 + k, 22 + k, pale); _px(im, 4 + i * 7 + k, 28 - k, pale)
+    for _ in range(8): _px(im, rng.randrange(S), rng.randrange(S), (80, 72, 58))
     return im
 
 def all_pictures():
-    light = _ramp_to(SKP.STEEL, 'A9B0B6'); mid = _ramp_to(SKP.STEEL, '6E757D'); mid_b = _ramp_to(SKP.STEEL, '646B73')
-    dark = _ramp_to(SKP.STEEL, '3A4047'); seamr = _ramp_to(SKP.STEEL, '1E2226')
-    bronze = _ramp_to(SKP._ramp('bronze_block', ['3A2410', '6E4A20', 'B07A3C', 'D9A25A', 'F2C88A']), 'B07A3C')
-    f_light, f_mid, f_dark = to_mean(fill(light, 11, wear=0.8), 'A9B0B6'), to_mean(fill(mid, 12), '6E757D'), to_mean(fill(dark, 14, wear=1.2), '3A4047')
-    return {'sk_hull_light': f_light, 'sk_hull_mid': f_mid, 'sk_hull_dark': f_dark,
-            'sk_hull_rim_light': rim(light, f_light), 'sk_hull_rim_mid': rim(mid, f_mid), 'sk_hull_rim_dark': rim(dark, f_dark),
-            'sk_hull_mid_b': to_mean(fill(mid_b, 13, wear=1.3), '646B73'),
-            'sk_hull_seam': to_mean(seam(seamr), '1A1D21'), 'sk_hull_louvre': louvre(dark),
-            'sk_hull_bronze': to_mean(fill(bronze, 15, wear=0.7), 'B07A3C'), 'sk_hull_tread': to_mean(tread(light), 'A2A9AF'), 'sk_hull_hazard': hazard(),
-            'sk_hull_vent': vent(bronze, dark), 'sk_hull_stencil': stencil(mid)}
+    pics = {
+        'sk_hull_plate': plate(GUN, 11), 'sk_hull_plate_b': plate_b(GUN, 12), 'sk_hull_plate_c': plate_c(GUN, 13),
+        'sk_hull_plate_d': plate_d(GUN, 14), 'sk_hull_plate_e': plate_e(GUN, 15), 'sk_hull_light': plate(PALE, 16),
+        'sk_hull_tall_t': tall(GUN, 19, 't'), 'sk_hull_tall_m': tall(GUN, 19, 'm'), 'sk_hull_tall_f': tall(GUN, 19, 'f'),
+        'sk_hull_light_t': tall(PALE, 20, 't'), 'sk_hull_light_f': tall(PALE, 20, 'f'),
+        'sk_hull_stencil': stencil(GUN, 17), 'sk_hull_frame': frame(RUST, CHAR, 18),
+        'sk_hull_mid': fill(GUN, 21, streak=True), 'sk_hull_mid_b': fill([shade(c, 0.86) for c in GUN], 22), 'sk_hull_dark': fill(CHAR, 23, 0.8),
+        'sk_hull_seam': seam(CHAR, 24), 'sk_hull_bronze': fill(RUST, 25, 0.9), 'sk_hull_drum': drum(DRUM),
+        'sk_hull_louvre': louvre(CHAR), 'sk_hull_vent': grille(CHAR, RUST), 'sk_hull_tread': tread(GUN), 'sk_hull_hazard': hazard(),
+        'sk_hull_rim_light': rim(PALE, 31), 'sk_hull_rim_mid': rim(GUN, 32), 'sk_hull_rim_dark': rim(CHAR, 33),
+    }
+    # the part families' own pictures (tools/port/ship_parts/<family>.py PICTURES())
+    _sm = importlib.util.spec_from_file_location('ship_modules', pathlib.Path(__file__).with_name('ship_modules.py'))
+    SM = importlib.util.module_from_spec(_sm); _sm.loader.exec_module(SM)
+    import types
+    for k, im in SM.pictures(types.SimpleNamespace(**globals())).items():   # (each family paints with these helpers: plate, tall, fill, frame, GUN, RUST...)
+        if k in pics: raise SystemExit('ship_hull_paint: %s painted twice' % k)
+        pics[k] = im
+    return pics
 
-if __name__ == '__main__':   # a look at them tiled 2 x 2 (seams show if any) beside the pack's iron and bronze, 4x
+if __name__ == '__main__':   # a look at them tiled 2 x 2 (seams show if any) beside the pack's metal, 3x
     import sys
-    pics = all_pictures(); keys = sorted(pics)
-    pack = [SKP._pack(n) for n in ('iron_block', 'bronze_block', 'steel_block')]
-    allp = [p for p in pack if p] + [pics[k] for k in keys]
+    pics = all_pictures(); keys = list(pics)
+    pack = [(n, SKP._pack(n)) for n in ('netherite_block', 'iron_block', 'anvil', 'iron_trapdoor', 'heavy_core', 'bronze_block', 'copper_grate')]
+    allp = [(n, p) for n, p in pack if p] + [(k, pics[k]) for k in keys]
     T = S * 2 * 3
-    sheet = Image.new('RGBA', (6 * (T + 6), ((len(allp) + 5) // 6) * (T + 6)), (240, 240, 240, 255))
-    for i, im in enumerate(allp):
+    cols = 7
+    sheet = Image.new('RGBA', (cols * (T + 6), ((len(allp) + cols - 1) // cols) * (T + 6)), (200, 200, 200, 255))
+    for i, (n, im) in enumerate(allp):
         t = Image.new('RGBA', (S * 2, S * 2))
         for a in range(2):
-            for b in range(2): t.paste(im.crop((0, 0, S, S)), (a * S, b * S))
-        sheet.paste(t.resize((T, T), Image.NEAREST), ((i % 6) * (T + 6), (i // 6) * (T + 6)))
+            for b in range(2): t.paste(im.convert('RGBA').crop((0, 0, S, S)), (a * S, b * S))
+        sheet.paste(t.resize((T, T), Image.NEAREST), ((i % cols) * (T + 6), (i // cols) * (T + 6)))
     sheet.save(sys.argv[1] if len(sys.argv) > 1 else 'hull_pictures.png'); print(len(keys), 'pictures:', ' '.join(keys))
     for k in keys:
         px = [pics[k].getpixel((x, y))[:3] for y in range(S) for x in range(S)]

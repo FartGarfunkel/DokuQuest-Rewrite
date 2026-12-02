@@ -33,15 +33,17 @@ const std::vector<SApp>& siteApps(SiteKind k) {
       {SApp::Trade},                                                  // Trade
       {SApp::Jobs},                                                   // Jobs
       {SApp::Fix},                                                    // Repair
-      {SApp::Ship, SApp::Power, SApp::Repairs}};                      // Holo
+      {SApp::Ship, SApp::Power, SApp::Repairs},                       // Holo
+      {SApp::Scan, SApp::Ship},                                       // Scan
+      {SApp::Fab}};                                                   // Fab
   return A[std::clamp((int)k, 0, (int)SiteKind::Count - 1)];
 }
 const char* siteKindName(SiteKind k) {
-  static const char* N[] = {"computer", "helm-nav", "helm-status", "helm-power", "kiosk", "terminal", "power-board", "breaker", "trade", "jobs", "repair", "holo"};
+  static const char* N[] = {"computer", "helm-nav", "helm-status", "helm-power", "kiosk", "terminal", "power-board", "breaker", "trade", "jobs", "repair", "holo", "scan", "fab"};
   return N[std::clamp((int)k, 0, (int)SiteKind::Count - 1)];
 }
 const char* appName(SApp a) {
-  static const char* N[] = {"RUN", "PROG", "SHIP", "POWER", "LOG", "REPAIRS", "NAV", "TRADE", "JOBS", "BREAKER", "FIX"};
+  static const char* N[] = {"RUN", "PROG", "SHIP", "POWER", "LOG", "REPAIRS", "NAV", "TRADE", "JOBS", "BREAKER", "FIX", "SCAN", "FAB"};
   return N[(int)a];
 }
 SApp currentApp(const ScreenState& st) { const auto& A = siteApps(st.kind); return A[(size_t)std::clamp(st.app, 0, (int)A.size() - 1)]; }
@@ -54,7 +56,7 @@ const TouchTheme& siteTheme(SiteKind k) {
   switch (k) {
     case SiteKind::HelmNav: case SiteKind::Trade: case SiteKind::Jobs: return themeAzure();
     case SiteKind::HelmPower: case SiteKind::PowerBoard: case SiteKind::Breaker: return themeAmber();
-    case SiteKind::Holo: return themeHolo();
+    case SiteKind::Holo: case SiteKind::Scan: case SiteKind::Fab: return themeHolo();
     default: return themeGreen();
   }
 }
@@ -414,6 +416,52 @@ void appFix(TouchUi& ui, ScreenState&, AppCtx& c, float y) {
     ui.passUse = true;   // (the panel used: the repair fitted as by hand)
 }
 
+// ---- the scan holo: the world under the ship (the nav's card of where it is), or where it's going while under way ----
+void appScan(TouchUi& ui, ScreenState&, AppCtx& c, float y) {
+  Level* lv = levelOf(c);
+  if (!lv) { header(ui, y, "SCAN"); noSignal(ui, y + 20, "NO SIGNAL"); return; }
+  const bool moving = shipInTransit(*lv);
+  const json& sh = shipOf(*lv);
+  const std::string to = moving && sh.contains("travel") && sh["travel"].is_object() ? sh["travel"].value("to", std::string()) : std::string();
+  const std::string key = moving ? to : shipOrbitKey(*lv);
+  header(ui, y, std::string(moving ? "SCAN AHEAD  " : "SCAN BELOW  ") + shortPlace(key));
+  y += 20;
+  const float w = ui.size.x - 2 * M;
+  auto line = [&](const std::string& s, u32 col) { if (y + 14 > ui.size.y - M) return; ui.text(vec2(M, y), fit(ui, s, w), col); y += 14; };
+  for (const NavDest& d : navDestinations(*lv)) {
+    if (d.key != key) continue;
+    line(upper(d.kind), ui.th.ink);
+    if (d.tier) { static const char* T[] = {"SAFE", "HARSH", "HOSTILE", "DEADLY", "LETHAL"}; line(std::string("DANGER ") + T[std::clamp(d.tier, 0, 4)], d.tier >= 2 ? ui.th.warn : ui.th.accent); }
+    if (d.key != "home") {
+      line("GRAVITY " + std::to_string((int)std::lround(d.gravity * 100)) + "%", ui.th.ink);
+      line("AIR " + upper(d.air), d.air == "breathable" ? ui.th.good : ui.th.accent);
+      line(std::to_string((int)d.tempDay) + "C DAY  " + std::to_string((int)d.tempNight) + "C NIGHT", ui.th.ink);
+      if (d.rad) line("RADIATION " + std::to_string(d.rad), ui.th.accent);
+    }
+    std::string n = upper(d.notes);   // (its notes, wrapped)
+    while (!n.empty() && y + 14 <= ui.size.y - M) { std::string part = fit(ui, n, w); if (part.size() < n.size()) { const size_t sp = part.rfind(' '); if (sp != std::string::npos && sp > 3) part = part.substr(0, sp); } line(part, ui.th.dim); n = n.substr(part.size()); while (!n.empty() && n[0] == ' ') n.erase(0, 1); }
+    return;
+  }
+  line(moving ? "UNDER WAY" : "NO READING", ui.th.dim);
+}
+
+// ---- the fabricator's holo: its power, the part the next repair wants; RECIPES opens its page on your tablet (its use) ----
+void appFab(TouchUi& ui, ScreenState&, AppCtx& c, float y) {
+  Level* lv = levelOf(c); Player* p = playerOf(c);
+  header(ui, y, "FABRICATOR");
+  y += 20;
+  if (!lv) { noSignal(ui, y, "OFFLINE"); return; }
+  const bool power = shipOf(*lv).value("power", false) && shipRepairsDone(*lv) >= 1;
+  const float w = ui.size.x - 2 * M;
+  ui.text(vec2(M, y), power ? "ONLINE" : "DARK: MEND THE COUPLINGS", power ? ui.th.good : ui.th.warn); y += 16;
+  for (const RepairLine& r : shipRepairs(*lv, c.remote ? nullptr : p)) if (r.next) {
+    ui.text(vec2(M, y), fit(ui, "NEXT: " + upper(r.name), w), ui.th.hot); y += 14;
+    if (!r.needs.empty() && y + 14 < ui.size.y - 30) { ui.text(vec2(M, y), fit(ui, "WANTS " + upper(r.needs), w), ui.th.accent); y += 14; }
+  }
+  if (ui.button(touchId("recipes"), vec2(M, ui.size.y - M - 22), vec2(ui.size.x - M, ui.size.y - M), "RECIPES", !c.remote && power))
+    ui.passUse = true;   // (the fabricator used: its making on your tablet, as ever)
+}
+
 // ---- the waystation's stalls ----
 void appTrade(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
   Level* lv = levelOf(c); Player* p = playerOf(c);
@@ -510,6 +558,8 @@ void drawScreenApp(TouchUi& ui, ScreenState& st, AppCtx& c) {
     case SApp::Jobs: appJobs(ui, st, c, y); break;
     case SApp::Breaker: appBreaker(ui, st, c, y); break;
     case SApp::Fix: appFix(ui, st, c, y); break;
+    case SApp::Scan: appScan(ui, st, c, y); break;
+    case SApp::Fab: appFab(ui, st, c, y); break;
   }
   if (ui.time - st.noteAt < 1.6 && !st.note.empty() && ui.dl) {   // a word after a press
     const float w = ui.textWidth(st.note) + 12, x = (ui.size.x - w) * 0.5f, yy = ui.size.y * 0.5f - 10;

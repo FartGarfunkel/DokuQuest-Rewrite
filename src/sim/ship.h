@@ -35,6 +35,7 @@ int shipOrbitRealm(Level& lv);               // the realm under the ship: the ho
 int shipFuel(Level& lv);
 int shipFuelCap(Level& lv);                  // what it can hold now: the reserve bay till the tank is mended, then the tank
 bool shipInTransit(Level& lv);
+bool shipDriveMended(Level& lv);             // the drive's repair done: it can burn (the hull's plumes idle; full in transit)
 float shipTransitLeft(Level& lv);            // seconds till it arrives
 std::vector<NavDest> navDestinations(Level& lv);
 // set off (the nav table's engage): false and a message to the player if it can't

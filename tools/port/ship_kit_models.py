@@ -118,7 +118,11 @@ def models():
     M['sk_wall_terminal'] = [box(1.5, 0, 5, 14.5, 9.5, 16, DARK), box(2.5, 9.5, 12, 13.5, 16, 16, DARK)]
     M['sk_hanging_lamp'] = [box(6, 4, 6, 10, 16, 10, DARK)]
     M['sk_clutter'] = [box(3, 0, 3, 13, 3, 13, DARK)]
-    M['sk_full_cell'] = [box(0, 0, 0, 16, 16, 16, DARK)]   # (a prop that fills its cell: a burnt panel)
+    M['sk_full_cell'] = [box(0, 0, 0, 16, 16, 16, DARK)]   # (a prop that fills its cell: a burnt panel, a breaker, a tank, the drive core)
+    M['sk_fabricator_box'] = [box(0.5, 0, 0.5, 15.5, 9.5, 15.5, DARK)]
+    M['sk_life_support_box'] = [box(0.5, 0, 1.5, 15.5, 15.5, 15.5, DARK)]
+    M['sk_nav_table_box'] = [box(1, 0, 1, 15, 8.5, 15, DARK)]
+    M['sk_holo_box'] = [box(3, 0, 3.5, 13, 8, 12.5, DARK)]
     for boxes in M.values():   # back to -z, as the furniture's models are
         for b in boxes: z0, z1 = b['b'][2], b['b'][5]; b['b'][2], b['b'][5] = 16 - z1, 16 - z0
     return M

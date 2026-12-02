@@ -1,0 +1,129 @@
+# Corvette-style ship parts: the study, and our kit
+
+What the open-space reference's modular ship builder is made of (its corvette part library and two complete saved ships,
+studied in our local study copy: the part scenes, their placement rules, the saved ships' part lists), and what our
+ship-parts kit takes from it (`src/assets/ship_parts.h`, the scout assembled in `src/assets/ship_hull.cpp`). Nothing of the
+reference is copied: our parts are our own models in the game's low-poly, pixel-painted style. Its meshes were looked at,
+measured and drawn as grey contact sheets; that's all.
+
+The target the kit is built to is the owner's landed-ship shot (`image_c5683052.jpg`): a long, low, dark hull in three
+sections, a glazed canopy, a big octagonal doorway opening straight into a warm room, a short wide ramp, a raked cowl over
+the stern with three glowing thruster drums under it. Everything below serves that picture.
+
+## 1. The part kinds and their sizes
+
+All on a **3 m grid** (our blocks: one block a metre); a room cell is **6 × 3 × 6** ("1×1") or 6 × 3 × 12 ("1×2").
+
+| Kind | What it is | Size (m) | Polycount |
+|---|---|---|---|
+| Room core (exterior) | the room's own shell: a plain box with a few panel lines and corner trims; the room's look is not in it | 6 × 3.3 × 6 / 12 | 4,400 / 7,700 |
+| Structural hull piece | bolted onto a room's free faces: **raked wedges** with a lip (the commonest), stepped slabs, chamfered **corner wedges**, nose pieces; recessed panels, louvres, round ports, ribs and vents moulded in | 6 × 3 × 6 or 12 (corners 3 × 3 × 6) | 1,200–6,500 |
+| Cockpit (bridge) | a 1×2 cell with a raked glass shell hanging forward, or a box with a long glazed nose; the pilot under the glass's back edge | 6–8.6 × 3.4–5.5 × 6–13 | 10,000–110,000 with its inside |
+| Back thruster | one or two drums in a braced cage, a cone in each bell | 5 × 3 × 4 | 4,700–12,300 |
+| Rear engine | a cowled housing filling a whole rear cell face: twin bells under a fairing, a big single ring, bells with intakes | 5.9 × 2.4–3 × 3.7–7.3 | 5,600–13,000 |
+| Wing | a 1×2 strip either side: boxy pods with chamfered ends and panel insets, swept plates with fins, a long engine nacelle | 6–10 × 3–7 × 10–27 | 5,000–95,000 |
+| Landing gear | squat: a deck plate with struts and a broad foot; the belly a metre or less off the ground | 5–8 × 2.3–6 × 6–7.5 | (heavy) |
+| Airlock / doorway | a framed hatch with a hood over it and a ramp hinged at its sill | 6 × 3.4–7 × 6–7 | 3,500–27,000 |
+| Landing ramp | a wide slatted plate, about **20°**, hinged under a framed doorway with a raked hood | 6 wide × 7 long | 7,900 |
+| Decoration | dishes and masts, tanks, pipe racks, generator stacks, vent banks, domes | 2–12 m | 3,000–300,000 |
+| Lights | small domes and pads | 0.2–0.5 | 600–8,000 |
+
+Contact sheets (scratchpad, not in the repo): the part families, each part's six views, and the two saved ships
+assembled from their placed modules.
+
+## 2. How they stack into a ship
+
+- **Cells on a grid.** A ship is room cells snapped face to face; each placed module carries a list of rules: *put part P at
+  locator L when snap point S is (not) joined*. A room alone gets its walls; joined, a doorway between.
+- **The outside is per face.** The room core is a plain box; the hull's character comes from structural pieces chosen for
+  each free face (side, top, corners), from about two dozen hull styles. Wedges on the top edges give the ship its raked
+  roof line; corner wedges round the ends.
+- **The cockpit on the front cell**, its glass pushed out ahead of the cell; **engines fill the rear faces** (a housing per
+  face, its bells sticking out behind); **wings and legs on the side and bottom faces** of a strip of cells.
+- **The ramp** is the doorway's: the bay or hatch places it on its free face, hinged at the sill, a little below the deck.
+- The saved ships show the shapes this makes: the small one a single 1×2 room with its cockpit ahead, two boxy wing pods,
+  gear and a turret; the big one a sprawling grid of nineteen rooms, wings of long engine nacelles, thrusters filling the
+  stern faces. Silhouette: **a long body, wider pods, the engines stacked at the back**, everything chamfered at 45°.
+
+## 3. Their detail language
+
+- **Panel breakup at a metre or so**: plates a metre across, dark grooves between, every few plates one proud or recessed.
+- **Trims**: thin raised strips along the top edges, catching the light; rivet rows; louvre bands across vents.
+- **Greebles in clusters** at the joins: vents in frames, pipe runs with clamps, small hatches, a mast, a dish.
+- **Lights**: unlit glow strips at doors, nav lights at the extremities (red port, green starboard, white aft), a blue glow
+  ring in every engine bell with a white-hot throat; landing lights under the nose.
+- **Glass**: big clear panes in thin frames, the cockpit's screens glowing green and amber through it.
+
+## 4. What our parts take, and how
+
+Our ships are walkable block rooms (gen/ship_designs.cpp) with a frame ring round them; the hull is drawn outside it,
+allowed to cut into the ring's corners but never into the rooms. Each part covers a whole section of cells:
+
+| Our part | From the study | From the owner's shot |
+|---|---|---|
+| **flank** | the per-face hull piece; panel breakup a metre across | plate **columns a block wide**, dark grooves, louvred columns, a pair of light squares, rust-framed panels, small lit screens |
+| **shoulder** | the raked wedge along a top edge | a 45° chamfer between flank and roof, hatches in frames on it |
+| **roofRun** | stepped slabs on top | a row of raised, **stepped roof segments** rising toward the stern |
+| **belly**, **ringFace** | the room core's underside; the corner pieces closing the ends | dark underside plates; the step from the low canopy up to the body |
+| **canopy** | the long-nosed cockpit with its glass ahead of the cell | the **long glazed canopy**, lower and narrower than the body, light frames between the panes, a chin under the glass |
+| **doorway** | the framed hatch | the **big octagonal portal**, a thick bevelled frame nearly the side's height, the warm room straight behind it |
+| **ramp** | the wide slatted ramp at ~20° hinged under the doorway | **short and wide**, raised side rails, slatted tread, amber corner markers |
+| **cowl** | the rear housing's fairing | the **raked wedge** rising from the roof line over the stern, overhanging the engines, a light inset panel in its side |
+| **thrusters** | drums in a cage, a glow ring and a hot throat in each bell | **three drums stacked** a side, bright blue rings, blue plumes behind while the drive burns |
+| **stern** | the engine housing filling the rear face | a dark housing between the stacks, a grille and small bells |
+| **leg** | the squat gear | short struts and wide pads: the belly half a block off the ground |
+| **wing** | the swept plates and boxy pods on a side strip | a chunky swept wing a side, low under the drums (the owner asked the scout keep its wings): a root fairing, plates, a lit leading edge, a tip pod with its fin and nav lights |
+| **vent, pipes, screen, mast, navLight** | the greeble clusters and lights | the rust-framed vent on the engine flank, pipes over it, a mast on the roof, nav lights on the cowl's tips |
+
+**Paint** (`tools/port/ship_hull_paint.py`): a plate is painted the way the Base pack paints its metal blocks (the
+netherite and iron blocks' bevel: an inked rim, a lit top band with a bright streak into the mitre, a step down on the
+left, shadow down the right and along the foot), its face mottled like the pack's anvil, rivets like its trapdoor, frames
+like its copper grate's: in the owner's values, dark gunmetal (`#474B51` face, lit edge `#63686F`, highlight `#80868D`),
+charcoal trim, near-black seams, light grey squares, rust-brown frames. Plates are laid **a picture a cell** (each cell of
+a panel shows the whole picture, its bevel on the cell's edges, at the blocks' 32 pixels a block), fills by position.
+
+**Budget**: about 8,000 triangles for the scout at full detail (a thousand or so a module: the flanks' plates are most
+of it), about 900 for its far silhouette (masses only, beyond 96 blocks).
+
+## 5. Modules: how a ship is put together (and grows)
+
+- **The registry** (`data/space/ship_modules.json`, written by `tools/port/ship_modules.py`, read by
+  `src/sim/ship_modules.h`, no GL): module **kinds** (spine: cockpit, hab, corridor, cargo, engine; mounts: wing,
+  thrusters, legs, scanner, shield, turret, each with the faces it may sit on) and **modules**: a kind, a name, its cells
+  (a spine module's length in cells, half width, roof), its **snaps** (each face and the kinds it takes there: the attach
+  rules), its **params** (the exterior's measures, relative to its own fore cell), its **variants** (other cuts of the
+  same module; one picked per world by its seed, the same wherever the module is used, so pairs match) and its **stats**
+  (cargo, fuel, speed, agility, jump, shield, scan).
+- **Assemblies**: each design's starting ship: its spine (modules nose first, each at its fore cell's z) and its mounts
+  (module, the spine module it's on, the face). `shipAssemblyProblem` checks the rules: spine modules abut, each face takes
+  what's on it, a mount sits on a face its kind may use. The scout is `cockpit_glazed` + `hab_portal` + `engine_cowled`, swept
+  wings and triple thruster stacks on the engine section, squat legs under each section.
+- **Families** (`src/assets/ship_parts/<family>.cpp`, one file a family): each registers builders by name; a module's
+  `build` (default its key) picks one. A builder reads its params, adds planes with the kit (`src/assets/ship_parts.h`:
+  the builder, plates a cell at a time, flanks, shoulders, roofs, bellies, vents, pipes, screens, masts, nav lights and the
+  bigger shared parts) and declares its **moving parts**: built landed, each says how it turns and moves back in for flight
+  and when in the landing it moves (gear first, then the ramp), and a probe that finds the ground under it. The hull's
+  render layer runs them (landed: ground under a probe; in space: stowed); landing itself comes with free flight.
+- **Cells**: each spine module also carries its cells' template (`interior`, `gen/ship_shell.h`): its walled rows, wall, roof
+  and deck blocks, closing walls where nothing joins, and ops (the canopy bay, bulkheads and their openings, side doorways
+  of air curtains, glass, the drive's nozzles); a mount may lay cells (the lift's floor hatch). The scout's shell is laid by
+  them (its fittings stay the design's own), so a ship with a module inserted gets its rooms from the same data: the test
+  ship `test_long` (a second hab, the engines moved aft, a lift) seals and its outside covers it.
+- **Building**: `assets/ship_hull.cpp` builds an assembly's outside module by module, closes the steps between spine
+  sections with rings, and builds it twice: full detail and a far silhouette (masses only). `shipHull(design, seed)` keeps
+  each design's starting ship per world; `buildHull(assembly)` builds any assembly (an upgraded ship, a test bench).
+- **Tests**: `tools/test_ship_parts` builds every module on its own (a mount on a bench spine module that takes it), in
+  every variant, and checks it: planes sound and painted, plates a cell each, a far silhouette, moving parts that move
+  and stow, variants that stay the same module; every assembly holds together; the scout across world seeds.
+  `tools/test_ship_hull` checks the scout against its cells (nothing of the rooms shows, the openings line up) and the
+  owner's shot.
+- **Adding a family** (its own files, so families are built side by side): its modules in
+  `tools/port/ship_parts/<family>.py` (`MODULES`, and `PICTURES(P)` for pictures of its own painted with the hull's
+  helpers), run `tools/port/ship_modules.py` (and for pictures `ship_kit.py` then `space_faces.py`) alone; its builders in
+  `src/assets/ship_parts/<family>.cpp` with `register<Family>Parts()` (its own materials by `registerHullMaterial`, its
+  moving parts by `PartCtx::mover`); one line each in `families.h` and `families.cpp`; `test_ship_parts` then checks its
+  modules with no change.
+
+**What we leave**: the reference's mid-poly detail from trim sheets (we model a block-scale step instead and let the
+pictures carry the rest), its two dozen hull styles (one style now; a part's look can take a seed and a palette later),
+and its dense greebles (ours stay chunky, a cluster per section).
