@@ -626,8 +626,9 @@ void shapeLanternStalker(Build& B) {
     for (int i = 0; i < 4; i++) { const float a = TAU * i / 4 + 0.4f; flap(*P, vec3(std::sin(a) * 0.6f, 0.8f, std::cos(a) * 0.6f), vec3(std::sin(a) * 1.4f, 1.6f, std::cos(a) * 1.4f), vec3(std::sin(a) * 1.5f, 2.4f, std::cos(a) * 1.5f), vec3(std::cos(a), 0, -std::sin(a)), 0.5f, 0.4f, 0.15f, horn); }
   }
   // the legs: long and thin, a hock high on the hind ones, three claws a foot
-  B.each([](const RigPart& p) { return p.role == "qleg"; }, [&](Part& P) {
-    P.loft(loft(B, 1, {{0, 0.62f, 0.62f}, {0.55f, 0.9f, 0.95f}, {1, 1.05f, 1.15f}}, 0.8f, 1.f, 0.25f));
+  B.each([](const RigPart& p) { return p.role == "qleg"; }, [&](Part& P) {   // (bowed: the knee forward on a foreleg, the hock back on a hind one)
+    const float b = P.rig().front ? -0.5f : 0.6f;
+    P.loft(loft(B, 1, {{0, 0.62f, 0.62f, 0, b * 0.6f}, {0.5f, 0.86f, 0.92f, 0, -b * 0.4f}, {1, 1.05f, 1.15f}}, 0.8f, 1.f, 0.25f));
   });
   B.each([](const RigPart& p) { return p.role == "qshin"; }, [&](Part& P) {
     P.loft(loftIn(B, 1, vec3(-0.8f, -4.4f, -0.9f), vec3(0.8f, P.mx.y, 0.9f), {{0, 0.7f, 0.7f}, {0.6f, 0.9f, 0.9f}, {1, 1.05f, 1.05f}}, 0.5f, 1.f));
@@ -698,7 +699,7 @@ void shapeStarheartEngine(Build& B) {
   });
   if (Part* P = B.part("foreR")) {   // the beam cannon: a housing, a barrel, a burning lens at its mouth
     P->loft(loftIn(B, 1, vec3(P->mn.x, -6.0f, P->mn.z), vec3(P->mx.x, P->mx.y, P->mx.z), {{0, 1, 1}, {0.6f, 0.96f, 0.96f}, {1, 0.85f, 0.85f}}, 1.4f, 0.35f, 0.6f));
-    P->tube({{vec3(0, -5.6f, 0), vec3(1, 0, 0), 1.9f, 1.9f, dark}, {vec3(0, -9.6f, 0), vec3(1, 0, 0), 1.6f, 1.6f, dark}, {vec3(0, -10.4f, 0), vec3(1, 0, 0), 2.1f, 2.1f, brass}, {vec3(0, -11.2f, 0), vec3(1, 0, 0), 2.1f, 2.1f, brass}}, 8, true, false);
+    P->tube({{vec3(0, -5.6f, 0), vec3(1, 0, 0), 1.9f, 1.9f, dark}, {vec3(0, -9.6f, 0), vec3(1, 0, 0), 1.6f, 1.6f, dark}, {vec3(0, -10.4f, 0), vec3(1, 0, 0), 2.1f, 2.1f, brass}, {vec3(0, -11.2f, 0), vec3(1, 0, 0), 2.1f, 2.1f, brass}}, 8, true, true);
     for (int i = 0; i < 3; i++) band(*P, vec3(0, -6.6f - i * 1.1f, 0), vec3(0, 1, 0), 1.85f, 0.35f, glow, 8);
     gem(*P, vec3(0, -11.0f, 0), vec3(0, -1, 0), 1.3f, 1.4f, glowCol(rgbCol(255, 255, 255)), 8);
   }

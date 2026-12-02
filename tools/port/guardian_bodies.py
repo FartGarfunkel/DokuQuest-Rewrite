@@ -129,18 +129,18 @@ def forge_titan(P, pal, h):
     core = M.turn('core', 'block/shroomlight', glow)
     R = Rig('biped', 31.0, h, 12.0, bodyDepth=9, heavy=True, armsReach=False)
     # legs: short thick pillars on wide stone feet
-    R.pair('leg', None, (3.9, 12.0, 1.0), (-2.4, -6.4, -2.5, 2.4, 0.8, 2.5), faces(crag, top=top), role='legR', limb='legR')
+    R.pair('leg', None, (3.9, 12.0, 1.0), (-2.4, -6.4, -2.5, 2.4, 0.8, 2.5), faces(crag, top=top, front=seam), role='legR', limb='legR')
     R.pair('shin', 'legR', (0, -6.4, 0), (-2.7, -5.6, -4.2, 2.7, 0.5, 2.8), faces(crag, top=top, front=seam), role='shinR', limb='legR')
     # the trunk leans forward: a narrow waist under a great chest of lava-veined stone, a hump of back over it
     R.add('body', None, (0, 12.0, 1.0), (-7.0, -1.0, -4.4, 7.0, 12.4, 4.6), faces(rock, top=top, front=seam), role='body', rest=[-0.24, 0, 0])
     R.add('pelvis', 'body', (0, 0, 0.2), (-4.8, -3.2, -3.2, 4.8, 1.8, 3.2), faces(crag, front=seam))
     # the head juts out in front of the shoulders, looking up from under its brow
-    R.add('head', 'body', (0, 11.0, -4.6), (-3.3, -1.8, -5.6, 3.3, 4.2, 1.4), faces(plate, top=crag, front=crag), role='head', limb='head', rest=[0.3, 0, 0])
-    R.add('jaw', 'head', (0, -0.9, -0.9), (-3.0, -2.6, -4.6, 3.0, 0.4, 0.8), faces(crag, top=seam))
+    R.add('head', 'body', (0, 11.8, -4.8), (-3.6, -1.8, -6.0, 3.6, 4.6, 1.4), faces(plate, top=crag, front=crag), role='head', limb='head', rest=[0.36, 0, 0])
+    R.add('jaw', 'head', (0, -0.9, -0.9), (-3.3, -2.8, -5.0, 3.3, 0.4, 0.8), faces(crag, top=seam))
     # the arms: out from the shoulders, the elbows bent, forearms swelling to fists near the ground
-    R.pair('arm', 'body', (8.0, 9.0, -0.4), (-2.3, -8.0, -2.4, 2.3, 1.7, 2.4), faces(crag, top=top), role='armR', limb='armR', rest=[0.3, 0, 0.16])
+    R.pair('arm', 'body', (8.0, 9.0, -0.4), (-2.3, -8.0, -2.4, 2.3, 1.7, 2.4), faces(crag, top=top, front=seam), role='armR', limb='armR', rest=[0.3, 0, 0.22])
     R.pair('fore', 'armR', (0, -8.0, 0), (-3.4, -10.2, -3.6, 3.4, 0.6, 3.4), faces(crag, bottom=plate, front=seam), role='foreR', limb='armR', rest=[0.32, 0, -0.1])
-    R.pair('pad', 'armR', (0.5, 0.2, 0), (-2.7, -2.0, -2.9, 2.9, 2.6, 2.9), faces(plate, top=plate))
+    R.pair('pad', 'armR', (0.5, -0.2, 0), (-2.5, -1.8, -2.7, 2.7, 2.3, 2.7), faces(plate, top=seam))
     # the back's two vents, raked back, their lids lifting while it stands open (sim/guardian_pose.cpp)
     R.pair('vent', 'body', (2.6, 10.2, 3.4), (-1.5, -0.6, -1.5, 1.5, 3.8, 1.5), faces(rock, top=top), rest=[1.0, 0, -0.25])
     R.pair('lid', 'ventR', (0, 3.8, -1.5), (-1.7, 0, 0, 1.7, 1.0, 3.0), faces(plate))
@@ -310,8 +310,8 @@ def pale_colossus(P, pal, h):
 def lantern_stalker(P, pal, h):
     main, belly, accent, glow = pal
     M = Mats('g_stalker', P)
-    hide = M.turn('hide', 'block/black_wool', mix(main, (22, 18, 36), 0.6), 0.5)
-    under = M.turn('under', 'block/black_wool', mix(main, (60, 40, 90), 0.4), 0.5)
+    hide = M.turn('hide', 'block/black_wool', mix(main, (40, 30, 72), 0.55), 0.6)
+    under = M.turn('under', 'block/black_wool', mix(main, (96, 70, 140), 0.35), 0.55)
     horn = M.turn('horn', 'block/obsidian', mix(accent, (30, 26, 40), 0.5), 0.4)
     lure = M.turn('lure', 'block/shroomlight', mix(glow, (90, 230, 255), 0.55))
     R = Rig('quad', 25.0, h, 14.0, bodyY=14.0, bodyLen=16.0, legH=12.0, gallop=False)
