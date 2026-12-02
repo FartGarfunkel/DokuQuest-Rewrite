@@ -242,6 +242,108 @@
   {
    "in": [
     [
+     "void_ice",
+     3
+    ]
+   ],
+   "out": [
+    "fuel_cell",
+    2
+   ],
+   "secs": 12,
+   "shape": "fuel"
+  },
+  {
+   "in": [
+    [
+     "drift_silver",
+     1
+    ]
+   ],
+   "out": [
+    "silver_ingot",
+    1
+   ],
+   "secs": 10,
+   "shape": "smelt"
+  },
+  {
+   "in": [
+    [
+     "drift_gold",
+     1
+    ]
+   ],
+   "out": [
+    "gold_ingot",
+    1
+   ],
+   "secs": 10,
+   "shape": "smelt"
+  },
+  {
+   "in": [
+    [
+     "drift_platinum",
+     2
+    ]
+   ],
+   "out": [
+    "prism_alloy",
+    3
+   ],
+   "secs": 20,
+   "shape": "refine"
+  },
+  {
+   "in": [
+    [
+     "sea_salt",
+     2
+    ]
+   ],
+   "out": [
+    "brine_crystal",
+    1
+   ],
+   "secs": 12,
+   "shape": "refine up"
+  },
+  {
+   "in": [
+    [
+     "sea_frond",
+     1
+    ]
+   ],
+   "out": [
+    "biomass",
+    3
+   ],
+   "secs": 8,
+   "shape": "refine down"
+  },
+  {
+   "in": [
+    [
+     "sea_salt",
+     1
+    ],
+    [
+     "aerium",
+     1
+    ]
+   ],
+   "out": [
+    "salt_charge",
+    2
+   ],
+   "secs": 12,
+   "shape": "concentrate (air)"
+  },
+  {
+   "in": [
+    [
      "biomass",
      2
     ],
@@ -568,13 +670,101 @@
   {
    "in": [
     [
+     "star_battery",
+     1
+    ],
+    [
+     "flux_core",
+     1
+    ],
+    [
+     "aerium",
+     2
+    ]
+   ],
+   "out": [
+    "plasma_flask",
+    1
+   ],
+   "secs": 60,
+   "shape": "trade good"
+  },
+  {
+   "in": [
+    [
+     "lattice_bar",
+     2
+    ],
+    [
+     "flux_core",
+     1
+    ],
+    [
+     "salt_charge",
+     1
+    ]
+   ],
+   "out": [
+    "starforged_plate",
+    1
+   ],
+   "secs": 60,
+   "shape": "trade good"
+  },
+  {
+   "in": [
+    [
+     "heartsteel_billet",
+     1
+    ],
+    [
+     "starheart",
+     1
+    ],
+    [
+     "prism_alloy",
+     2
+    ]
+   ],
+   "out": [
+    "heart_alloy",
+    1
+   ],
+   "secs": 90,
+   "shape": "trade good"
+  },
+  {
+   "in": [
+    [
+     "logic_lattice",
+     1
+    ],
+    [
+     "nav_matrix",
+     1
+    ],
+    [
+     "aerium",
+     2
+    ]
+   ],
+   "out": [
+    "mind_crystal",
+    1
+   ],
+   "secs": 90,
+   "shape": "trade good"
+  },
+  {
+   "in": [
+    [
      "ore_concentrate",
      1
     ]
    ],
    "out": [
     "iron_dust",
-    4
+    1
    ],
    "secs": 8,
    "shape": "break down"
@@ -588,7 +778,7 @@
    ],
    "out": [
     "iron_dust",
-    8
+    1
    ],
    "secs": 8,
    "shape": "break down"
@@ -602,7 +792,7 @@
    ],
    "out": [
     "iron_dust",
-    16
+    3
    ],
    "secs": 8,
    "shape": "break down"
@@ -615,8 +805,8 @@
     ]
    ],
    "out": [
-    "packed_biomass",
-    2
+    "biomass",
+    1
    ],
    "secs": 8,
    "shape": "break down"
@@ -629,8 +819,8 @@
     ]
    ],
    "out": [
-    "packed_biomass",
-    4
+    "biomass",
+    1
    ],
    "secs": 8,
    "shape": "break down"
@@ -644,7 +834,7 @@
    ],
    "out": [
     "packed_biomass",
-    8
+    1
    ],
    "secs": 8,
    "shape": "break down"
@@ -657,7 +847,7 @@
     ]
    ],
    "out": [
-    "micro_chip",
+    "iron_dust",
     1
    ],
    "secs": 8,
@@ -671,8 +861,8 @@
     ]
    ],
    "out": [
-    "micro_chip",
-    2
+    "iron_dust",
+    1
    ],
    "secs": 8,
    "shape": "break down"
@@ -685,8 +875,8 @@
     ]
    ],
    "out": [
-    "micro_chip",
-    4
+    "copper_wire",
+    1
    ],
    "secs": 8,
    "shape": "break down"
@@ -699,8 +889,8 @@
     ]
    ],
    "out": [
-    "metal_plating",
-    2
+    "iron_dust",
+    1
    ],
    "secs": 8,
    "shape": "break down"
@@ -713,8 +903,8 @@
     ]
    ],
    "out": [
-    "metal_plating",
-    4
+    "iron_dust",
+    1
    ],
    "secs": 8,
    "shape": "break down"
@@ -728,7 +918,7 @@
    ],
    "out": [
     "metal_plating",
-    8
+    1
    ],
    "secs": 8,
    "shape": "break down"
@@ -742,7 +932,7 @@
    ],
    "out": [
     "biomass",
-    4
+    1
    ],
    "secs": 8,
    "shape": "break down"
@@ -756,7 +946,7 @@
    ],
    "out": [
     "biomass",
-    8
+    1
    ],
    "secs": 8,
    "shape": "break down"
@@ -770,7 +960,7 @@
    ],
    "out": [
     "biomass",
-    16
+    3
    ],
    "secs": 8,
    "shape": "break down"
@@ -783,8 +973,8 @@
     ]
    ],
    "out": [
-    "salt_charge",
-    2
+    "salt_crystal",
+    1
    ],
    "secs": 8,
    "shape": "break down"
@@ -797,8 +987,8 @@
     ]
    ],
    "out": [
-    "salt_charge",
-    4
+    "salt_crystal",
+    1
    ],
    "secs": 8,
    "shape": "break down"
@@ -811,8 +1001,8 @@
     ]
    ],
    "out": [
-    "salt_charge",
-    8
+    "salt_crystal",
+    1
    ],
    "secs": 8,
    "shape": "break down"
@@ -825,7 +1015,7 @@
     ]
    ],
    "out": [
-    "prism_alloy",
+    "iron_dust",
     1
    ],
    "secs": 8,
@@ -839,8 +1029,8 @@
     ]
    ],
    "out": [
-    "prism_alloy",
-    2
+    "iron_dust",
+    1
    ],
    "secs": 8,
    "shape": "break down"
@@ -853,8 +1043,204 @@
     ]
    ],
    "out": [
-    "prism_alloy",
-    4
+    "metal_plating",
+    1
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "prism_geode",
+     1
+    ]
+   ],
+   "out": [
+    "salt_charge",
+    1
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "stellar_core_sample",
+     1
+    ]
+   ],
+   "out": [
+    "salt_charge",
+    2
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "plasma_flask",
+     1
+    ]
+   ],
+   "out": [
+    "packed_biomass",
+    2
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "sun_capsule",
+     1
+    ]
+   ],
+   "out": [
+    "packed_biomass",
+    3
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "neural_cache",
+     1
+    ]
+   ],
+   "out": [
+    "copper_wire",
+    2
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "mind_crystal",
+     1
+    ]
+   ],
+   "out": [
+    "copper_wire",
+    3
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "hull_spine",
+     1
+    ]
+   ],
+   "out": [
+    "metal_plating",
+    2
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "jump_coil_assembly",
+     1
+    ]
+   ],
+   "out": [
+    "wiring_loom",
+    1
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "vintage_cask",
+     1
+    ]
+   ],
+   "out": [
+    "bonding_gel",
+    1
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "heirloom_tapestry",
+     1
+    ]
+   ],
+   "out": [
+    "bonding_gel",
+    2
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "dream_amber",
+     1
+    ]
+   ],
+   "out": [
+    "salt_charge",
+    1
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "void_bloom",
+     1
+    ]
+   ],
+   "out": [
+    "salt_charge",
+    2
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "starforged_plate",
+     1
+    ]
+   ],
+   "out": [
+    "metal_plating",
+    2
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "heart_alloy",
+     1
+    ]
+   ],
+   "out": [
+    "metal_plating",
+    3
    ],
    "secs": 8,
    "shape": "break down"

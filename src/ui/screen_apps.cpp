@@ -20,6 +20,7 @@
 #include "world/world.h"
 #include <algorithm>
 #include <cmath>
+#include <set>
 
 namespace dq {
 
@@ -650,9 +651,31 @@ void appFab(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
     return;
   }
   if (!power) { ui.wrap(vec2(M, y), W, "DARK: IT RUNS ONCE THE POWER COUPLINGS ARE MENDED", ui.th.warn, 1, 3); return; }
-  const auto R = fabRecipes(*lv);
+  const auto all = fabRecipes(*lv);
+  if (all.empty()) { ui.text(vec2(M, y), "NOTHING TO MAKE YET", ui.th.dim); return; }
+  // the filter: the kinds of thing it can make here (all first), stepped through with the arrows either side of its name
+  // (touched, or the d-pad onto them and A); the list below shows that kind's alone
+  std::vector<std::string> cats;
+  {
+    std::set<std::string> have; for (int i : all) have.insert(fabCategory(reg().recipes[(size_t)i]));
+    for (const std::string& k : fabCategoryOrder()) if (k.empty() || have.count(k)) cats.push_back(k);
+  }
+  st.filter = std::clamp(st.filter, 0, (int)cats.size() - 1);
+  {
+    const float bw = 22, by = y, bh = 18;
+    int step = 0;
+    if (ui.button(touchId("fabPrev"), vec2(M, by), vec2(M + bw, by + bh), "<", cats.size() > 1)) step = -1;
+    if (ui.button(touchId("fabNext"), vec2(ui.size.x - M - bw, by), vec2(ui.size.x - M, by + bh), ">", cats.size() > 1)) step = 1;
+    if (step) { st.filter = ((st.filter + step) % (int)cats.size() + (int)cats.size()) % (int)cats.size(); st.sel = 0; st.scroll = 0; }
+    int cnt = 0; for (int i : all) if (cats[(size_t)st.filter].empty() || fabCategory(reg().recipes[(size_t)i]) == cats[(size_t)st.filter]) cnt++;
+    const std::string label = fit(ui, fabCategoryName(cats[(size_t)st.filter]) + "  " + std::to_string(cnt), ui.size.x - 2 * M - 2 * bw - 12);
+    ui.text(vec2(std::floor((ui.size.x - ui.textWidth(label)) * 0.5f), by + 2), label, ui.th.accent);
+    y += bh + 4;
+  }
+  std::vector<int> R;
+  for (int i : all) if (cats[(size_t)st.filter].empty() || fabCategory(reg().recipes[(size_t)i]) == cats[(size_t)st.filter]) R.push_back(i);
   const int n = (int)R.size();
-  if (!n) { ui.text(vec2(M, y), "NOTHING TO MAKE YET", ui.th.dim); return; }
+  if (!n) { ui.text(vec2(M, y), "NOTHING OF THIS KIND", ui.th.dim); return; }
   st.sel = std::clamp(st.sel, 0, n - 1);
   Bags bags{&p->inv, nullptr};
   const float colW = std::floor(ui.size.x * 0.48f), rh = 18;

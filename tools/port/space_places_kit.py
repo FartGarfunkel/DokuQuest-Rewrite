@@ -8,8 +8,8 @@ table, its abandoned-freighter reward tables, its AI-ship globals and traffic we
 things and our scale (a block a metre; one system unit 50,000 blocks, as the ship's free flight has it). What a reward
 line gives is one of ours: an item, a made trade good of a kind (data/space/market.json), ship parts by module kind, a
 storage slot for the ship's hold, a rolled tech module; lines with nothing of ours yet keep their weight and give nothing,
-so the odds stay the reference's. Coins: our station prices put one gold coin at about 25,000 of the reference's units and
-ten of its nanites.
+so the odds stay the reference's. Coins: one scale for the reference's money everywhere (tools/port/money.py: 2,500 of its
+units or ten of its nanites to one gold coin, by our stations' prices).
 
 Run alone on data/: python3 tools/port/space_places_kit.py data
 """
@@ -17,12 +17,13 @@ import json, pathlib, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from ship_salvage import FUNCTIONAL, COSMETIC   # (the corvette parts by kind, as the wreck tables weigh them)
+import money   # (one scale for the reference's money: tools/port/money.py)
 
-UNIT_COINS = 25000    # the reference's units to one gold coin (our stations' prices)
-NANITE_COINS = 10     # its nanites to one gold coin
+UNIT_COINS = money.UNITS_PER_COIN      # the reference's units to one gold coin (our stations' prices)
+NANITE_COINS = money.NANITES_PER_COIN  # its nanites to one gold coin
 
-def coins(lo, hi): return {'give': 'item', 'item': 'gold_coin', 'min': max(1, round(lo / UNIT_COINS)), 'max': max(1, round(hi / UNIT_COINS))}
-def nanites(lo, hi): return {'give': 'item', 'item': 'gold_coin', 'min': max(1, round(lo / NANITE_COINS)), 'max': max(1, round(hi / NANITE_COINS))}
+def coins(lo, hi): return {'give': 'item', 'item': 'gold_coin', 'min': money.coins_of_units(lo), 'max': money.coins_of_units(hi)}
+def nanites(lo, hi): return {'give': 'item', 'item': 'gold_coin', 'min': money.coins_of_nanites(lo), 'max': money.coins_of_nanites(hi)}
 def item(k, lo=1, hi=None): return {'give': 'item', 'item': k, 'min': lo, 'max': hi or lo}
 def goods(cat, lo=1, hi=None): return {'give': 'goods', 'cat': cat, 'min': lo, 'max': hi or lo}
 def parts(kinds, lo, hi): return {'give': 'parts', 'kinds': kinds, 'min': lo, 'max': hi, 'cockpits': True}
@@ -275,7 +276,7 @@ def main(d):
                    "sim/space_traffic.h): asteroid fields and what their rocks give, the derelict freighters' layouts, rooms, "
                    "hazards and stores (their tables merged with data/space/salvage.json's), the ships about a system and the "
                    "pirates; the open-space reference's numbers on our scale (a block a metre, a system unit 50,000 blocks).",
-           'asteroids': ASTEROIDS, 'derelict': DERELICT, 'tables': TABLES, 'traffic': TRAFFIC, 'pirates': PIRATES}
+           'asteroids': ASTEROIDS, 'derelict': DERELICT, 'tables': TABLES, 'traffic': TRAFFIC, 'pirates': PIRATES, 'money': money.MONEY}
     (d / 'space' / 'space_places.json').write_text(json.dumps(out, indent=1) + '\n')
     print('space_places: %d rock kinds, %d derelict layouts, %d tables, %d ship classes' %
           (len(ASTEROIDS['kinds']), len(DERELICT['layouts']), len(TABLES), len(TRAFFIC['classes'])))
