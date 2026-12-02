@@ -109,6 +109,9 @@ public:
       const BlockId id = R.blockId(f.value("block", std::string()));
       if (id) decor.push_back(floraOf(id, f));
     }
+    // the four basics' deposits (data/space/planet_kinds.json resources.basics, tools/port/items_space.py: a rolled world's
+    // land out in the open galaxy names them, gen/planet_record.cpp)
+    for (const json& f : L.value("basics", json::array())) if (const BlockId id = R.blockId(f.value("block", std::string()))) basics.push_back(floraOf(id, f));
     if (L.contains("caves")) { const json& c = L["caves"]; caves = true; vScale = c.value("scale", 32.0); vThr = c.value("threshold", 0.65); vFrom = c.value("from", 6); vUnder = c.value("under", 10); vLava = c.value("lava", -1); }
     for (const json& o : L.value("ores", json::array())) ores.push_back({B(o.value("block", "iron_ore")), o.value("from", 0), o.value("to", 255), o.value("per", 1.0), o.value("size", 4), o.value("craterFloor", false)});
     bedrock = B("bedrock"); lava = B("lava");
@@ -381,6 +384,7 @@ public:
   void plants(Chunk& c, const int H[16][16], const double into[16][16]) const {
     if (!decor.empty()) place(c, H, into, decor, 7717);
     if (!flora.empty()) place(c, H, into, flora, 7703);
+    for (size_t i = 0; i < basics.size(); i++) place(c, H, into, {basics[i]}, 7741 + 131 * (int)i);   // (after the plants, each deposit on a stream of its own: they stand where they stood)
   }
   void place(Chunk& c, const int H[16][16], const double into[16][16], const std::vector<Flora>& list, int salt) const {
     const Registry& R = reg();
@@ -743,7 +747,7 @@ private:
   BlockId bedrock = 0, lava = 0;
   BlockId deck = 0; double deckLevel = 92, deckAmp = 5, deckScale = 80;
   bool islands = false; int iCell = 72; double iChance = 0.8, iRMin = 9, iRMax = 24, iYMin = 108, iYMax = 168, iDepth = 1;
-  std::vector<Flora> flora, decor;
+  std::vector<Flora> flora, decor, basics;
   mutable std::once_flag padOnce; mutable int padX = 0, padZ = 0;   // (the landing ground: found once, the first time asked)
   static Flora floraOf(BlockId id, const json& f) {
     const std::string on = f.value("on", std::string("surface"));

@@ -96,9 +96,38 @@ std::vector<ShellCell> shipShell(const ShipAssembly& a) {
   // then each module's ops (a spine module's from its own fore cell; a mount's from its host's, in its host's frame)
   for (const PlacedModule& m : a.spine) if (m.def->interior.is_object()) ops(o, m.def->interior, m.z, m.def->halfWidth, m.def->roof, m.params);
   for (const PlacedModule& m : a.mounts) {
-    if (!m.def->interior.is_object() || m.on < 0 || m.on >= (int)a.spine.size()) continue;
+    if (!m.def->interior.is_object() || m.on < 0 || m.on >= (int)a.spine.size() || m.def->spine) continue;
     const PlacedModule& h = a.spine[(size_t)m.on];
     ops(o, m.def->interior, h.z, h.def->halfWidth, h.def->roof, m.params);
+  }
+  // the branch rooms (the builder's grid): each room's own cells where it stands, beside its host or on its roof, then the
+  // way between them: beside, a doorway two wide and two high through both walls, the deck under it; on top, the holo-tube's
+  // column up from the host's deck through its ceiling (the room's deck) into the room
+  for (const PlacedModule& m : a.mounts) {
+    ShipBranch br;
+    if (!shipBranchOf(a, m, br) || !m.def->interior.is_object()) continue;
+    std::vector<ShellCell> mine; Out mo{mine};
+    json bp = m.params;   // (standing alone off its host, its ends closed: no neighbour's bulkhead meets them)
+    if (bp.contains("shape") && bp["shape"].is_object()) { bp["shape"]["open"] = json::array({false, false}); bp["shape"]["sealBack"] = true; }
+    ops(mo, m.def->interior, br.z, m.def->halfWidth, m.def->roof, bp);
+    for (ShellCell c : mine) { c.p += ivec3(br.dx, br.dy, 0); v.push_back(c); }
+    const PlacedModule& h = a.spine[(size_t)m.on];
+    if (br.side == 2) {
+      for (int y = D; y <= D + br.dy; y++) o.set(0, y, br.pz0, "sk_holo_tube");
+    } else {
+      // (from the host's wall at its floor, two in from its edge, to the room's: the rooms' floors narrower than their
+      // walls' middles; the walls' gap between the two rooms closed round the doorway, its deck, lintel and sides)
+      const int xh = br.side * (h.def->halfWidth - 1), xb = br.dx - br.side * (m.def->halfWidth - 1);
+      const int xl = std::min(xh, xb), xr = std::max(xh, xb);
+      for (int x = xl; x <= xr; x++) {
+        for (int z = br.pz0; z < br.pz1; z++) {
+          o.set(x, D - 1, z, "sk_hull_cell");
+          o.air(x, D, z); o.air(x, D + 1, z);
+          o.set(x, D + 2, z, "sk_hull_cell");
+        }
+        if (x != xl && x != xr) for (int y = D - 1; y <= D + 2; y++) { o.set(x, y, br.pz0 - 1, "sk_hull_cell"); o.set(x, y, br.pz1, "sk_hull_cell"); }
+      }
+    }
   }
   return v;
 }

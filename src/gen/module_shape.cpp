@@ -28,6 +28,7 @@ bool shapeFrom(const json& p, float z0, Shape& s) {
     s.door = true; s.doorY = (p["door"][0].get<float>() - s.floorY) * s.metre; s.doorR = p["door"][1].get<float>() * s.metre;
   }
   if (p.contains("open") && p["open"].is_array() && p["open"].size() >= 2) { s.openBack = p["open"][0].get<bool>(); s.openFront = p["open"][1].get<bool>(); }
+  s.sealBack = p.value("sealBack", false);
   for (const json& j : p["stations"]) {
     Station t; t.z = s.zFlange + s.dir * num(j, "z", 0.f) * s.metre;
     if (!j.contains("out") || !outline(j["out"], s, t.out)) return false;
@@ -44,6 +45,28 @@ bool shapeFrom(const json& p, float z0, Shape& s) {
     s.st.push_back(t);
   }
   return true;
+}
+
+void openSpan(Shape& s, int side, float za, float zb, const std::vector<int>& facets, bool outer, bool inner) {
+  if (s.st.size() < 2) return;
+  auto along = [&](float z) { return (z - s.zBack()) * s.dir; };
+  for (float z : {za, zb}) {   // (a station there, its sections where the loft has them, its flags its interval's)
+    bool have = false;
+    for (const Station& t : s.st) have |= std::fabs(t.z - z) < 1e-3f;
+    if (have) continue;
+    std::vector<vec2> o, in; int iv = -1;
+    if (!sectionAt(s, z, false, o, &iv) || iv < 0) continue;
+    Station t = s.st[(size_t)iv]; t.z = z; t.out = o;
+    if (sectionAt(s, z, true, in) && in.size() == o.size()) t.in = in; else t.in.clear();
+    s.st.insert(s.st.begin() + iv + 1, t);
+  }
+  const u8 bit = side < 0 ? 1 : 2;
+  const float a0 = std::min(along(za), along(zb)), a1 = std::max(along(za), along(zb));
+  for (size_t i = 0; i + 1 < s.st.size(); i++) {
+    const float m = (along(s.st[i].z) + along(s.st[i + 1].z)) * 0.5f;
+    if (m < a0 || m > a1) continue;
+    for (int f : facets) if (f >= 0 && f < (int)s.st[i].gap.size()) { if (outer) s.st[i].gap[(size_t)f] |= bit; if (inner) s.st[i].igap[(size_t)f] |= bit; }
+  }
 }
 
 bool sectionAt(const Shape& s, float z, bool inner, std::vector<vec2>& half, int* interval) {
@@ -149,7 +172,7 @@ Cells cellsOf(const Shape& s) {
   std::set<K> solid;
   auto put = [&](int x, int y, int z, bool deck) {
     const K k{x, y, z};
-    if (((float)z + 0.5f - s.zFlange) * s.dir < 0) return;   // (past its flange: the next module's cells)
+    if (!s.sealBack && ((float)z + 0.5f - s.zFlange) * s.dir < 0) return;   // (past its flange: the next module's cells)
     if (s.openFront && ((float)z + 0.5f - s.zNose()) * s.dir > 0) return;   // (past its open front: the next module's)
     if (air.count(k) || !solid.insert(k).second) return;
     bool g = false;

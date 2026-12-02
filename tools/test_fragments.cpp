@@ -47,7 +47,7 @@ static int passes = 0, fails = 0;
 static void check(bool ok, const std::string& what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str()); (ok ? passes : fails)++; }
 
 // the metal each colour's worlds carry (data/space/planet_kinds.json resources.starMetal, as items)
-static const std::map<std::string, std::string> METAL = {{"amber", "heliotite_shard"}, {"red", "ruby"}, {"green", "emerald"}, {"blue", "sapphire"}, {"violet", "nebulite_shard"}};
+static const std::map<std::string, std::string> METAL = {{"amber", "heliotite_shard"}, {"red", "rubrite_shard"}, {"green", "verdite_shard"}, {"blue", "azurine_shard"}, {"violet", "violite_shard"}};
 
 // one plan, checked from end to end; out: what failed
 static bool planSound(i32 seed, const TrailPlan& P, std::string& why) {

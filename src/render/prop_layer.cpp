@@ -15,6 +15,8 @@
 #include "render/chest_layer.h"
 #include "sim/chest_work.h"
 #include "sim/fabricator.h"
+#include "sim/refiner.h"
+#include "assets/prop_data.h"
 #include "sim/tool_bench.h"
 #include "core/tool_parts.h"
 #include "sim/player.h"
@@ -39,7 +41,7 @@ public:
     const Registry& R = reg();
     if (keys.empty()) {   // (a bed's head half, meta bit 4, may be its own prop: "lowpolyHead")
       keys.assign(R.blocks.size(), std::string()); headKeys.assign(R.blocks.size(), std::string()); radius.assign(R.blocks.size(), 0.9f);
-      rests.assign(R.blocks.size(), 0); six.assign(R.blocks.size(), 0); benches.assign(R.blocks.size(), 0); solidProp.assign(R.blocks.size(), 0); tops.assign(R.blocks.size(), -1.f); openings.assign(R.blocks.size(), nullptr);
+      rests.assign(R.blocks.size(), 0); six.assign(R.blocks.size(), 0); benches.assign(R.blocks.size(), 0); solidProp.assign(R.blocks.size(), 0); tops.assign(R.blocks.size(), -1.f); openings.assign(R.blocks.size(), nullptr); refiners.assign(R.blocks.size(), nullptr);
       for (size_t i = 1; i < R.blocks.size(); i++) {
         const std::string p = R.blocks[i].str("lowpoly"), h = R.blocks[i].str("lowpolyHead");
         if (!p.empty()) {
@@ -48,6 +50,7 @@ public:
           rests[i] = R.blocks[i].has("restsOn"); six[i] = R.blocks[i].has("facing6"); solidProp[i] = R.blocks[i].has("skinSolid");
           if (R.blocks[i].has("container") || p == "fabricator") openings[i] = propOpening(p);   // (a crate or a locker opens in the world; the fabricator prints)
           benches[i] = R.blocks[i].has("toolBench");
+          if (R.blocks[i].has("refiner")) if (const DataProp* d = dataProp(p); d && d->spots) refiners[i] = d;   // (a refiner: its hoppers and tray drawn full: sim/refiner.h)
         }
       }
     }
@@ -130,6 +133,23 @@ public:
           }
         }
       }
+      // a refiner (sim/refiner.h): what's in its hoppers lies in them (turning slowly while it works), its output on its tray
+      if (refiners[b] && s.level) {
+        const RefinerView rv = refinerView(*s.level, w, p);
+        const DataProp& dp = *refiners[b];
+        auto pile = [&](const ItemStack& st, vec3 at, float spin) {
+          if (st.empty()) return;
+          const VoxelModel& it = itemModel(st.id);
+          if (!it.ready()) return;
+          const int copies = std::min(3, 1 + st.n / 16);
+          for (int k = 0; k < copies; k++) {
+            const mat4 pm = m * glm::translate(mat4(1), at + vec3(0.03f * k, 0.035f * k, -0.02f * k)) * glm::rotate(mat4(1), spin + k * 0.9f, vec3(0, 1, 0)) * glm::scale(mat4(1), vec3(0.24f));
+            VR.draw(it.gl, pm * it.matrix(), L);
+          }
+        };
+        for (size_t k = 0; k < rv.in.size() && k < dp.spotsIn.size(); k++) pile(rv.in[k], dp.spotsIn[k], rv.running ? (float)f.time * 0.8f : 0.3f * k);
+        pile(rv.out, dp.spotOut, 0.4f);
+      }
       VR.draw(im.gl, m * im.matrix(), L);
     }
     if (begun) VR.end();
@@ -186,6 +206,7 @@ private:
   struct Swing { float t = 0; bool wasOn = false, hand = false; int side = 0; };   // (hand: opened by hand, its sound the sim's)
   std::map<std::tuple<int, int, int>, Swing> opened;   // containers open or swinging
   std::vector<const PropOpening*> openings;            // per block: how it opens (null: it doesn't)
+  std::vector<const DataProp*> refiners;               // per block: a refiner's data prop (its hoppers' and tray's spots), null: not one
   // how far a thing resting on a block is drawn down: onto its prop's top (the highest point of its model), else none
   float dropOnto(BlockId below) {
     if (below >= keys.size() || keys[below].empty()) return 0.f;

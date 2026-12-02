@@ -344,7 +344,10 @@ PlanetRecord rollPlanet(const PlanetAddress& a) {
       PlanetResource& p = R.resources.back(); p.per = std::max(p.per, num(I, "per", 5)); p.size = I.value("size", p.size);
     }
     for (const json& o : B.value("resources", json::array())) add(o.value("block", std::string()), o.value("tier", 1), 1);
-    if (const std::string m = RS.value("starMetal", json::object()).value(a.starClass, std::string()); !m.empty()) add(m, 2, 0.8);
+    // the star's metal (the open galaxy's: tools/port/items_space.py; the near six keep the ones they always had, so a
+    // save's worlds come out as they did: "starMetalNear")
+    const json& SM = a.ring > 0 && RS.contains("starMetalNear") ? RS["starMetalNear"] : RS.value("starMetal", json::object());
+    if (const std::string m = SM.value(a.starClass, std::string()); !m.empty()) add(m, 2, 0.8);
     if (const std::string f = RS.value("fuel", json::object()).value(R.biome, std::string()); !f.empty()) add(f, 3, 1.4);
     int k = 0;
     for (const json& d : RS.value("deep", json::array())) {
@@ -357,6 +360,9 @@ PlanetRecord rollPlanet(const PlanetAddress& a) {
     json ores = json::array();
     for (const PlanetResource& p : R.resources) ores.push_back({{"block", p.block}, {"from", p.from}, {"to", p.to}, {"per", p.per}, {"size", p.size}, {"tier", p.tier}});
     R.land["ores"] = ores;
+    // the four basics' deposits (gen/planet_gen.cpp "basics"): every world out in the open galaxy (the near six's land as
+    // it always was; their basics come from their plants and rock: sim/space_basics.cpp)
+    if (a.ring < 0) R.land["basics"] = RS.value("basics", json::array());
     // its own ground, plants, decor, creatures, boss and weather (gen/far_life.h)
     farLifeApply(R, a);
   }
