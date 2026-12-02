@@ -102,8 +102,20 @@ void clientTickLocalPlayer(GameSession& s, double dt) {
     for (int i = 0; i < 9; i++) if (in.pressed((Act)((int)Act::Hot1 + i))) pi.slot = i;
     pi.wheel = -(int)in.wheel();
     const bool padCast = in.usingPad() && in.down(Act::Sneak) && (in.padButtonDown(4) || in.padButtonDown(5));   // sneak + a bumper casts (render/magic_fx.cpp)
-    if (in.pressed(Act::HotNext) && !padCast) pi.wheel += 1;
-    if (in.pressed(Act::HotPrev) && !padCast) pi.wheel -= 1;
+    const bool helmPad = in.usingPad() && shipHelmSteers(*s.level, p);   // (flying on a pad: the reference's pad flight, sim/ship_fly.cpp)
+    if (in.pressed(Act::HotNext) && !padCast && !helmPad) pi.wheel += 1;
+    if (in.pressed(Act::HotPrev) && !padCast && !helmPad) pi.wheel -= 1;
+    pi.freeLook = in.keyDown(SDL_SCANCODE_LALT);   // (the reference's free look at the helm)
+    if (helmPad) {
+      pi.padHelm = true;
+      for (const PadState& ps : in.pads()) if (glm::length(ps.rstick) > 0.2f) pi.freeLook = true;   // (a pad's right stick looks round)
+      for (const PadState& ps : in.pads()) { pi.padRT = std::max(pi.padRT, ps.rt); pi.padLT = std::max(pi.padLT, ps.lt); }
+      const bool lb = in.padButtonDown(4), rb = in.padButtonDown(5);
+      pi.padRoll = (rb ? 1.f : 0.f) - (lb ? 1.f : 0.f); pi.padChord = lb && rb;
+      pi.sprint = pi.sprint || in.padButtonDown(1);   // B: boost
+      pi.sneak = in.padButtonDown(2);                  // X: land (held), not B
+      pi.drop = pi.dropAll = false;
+    }
     if (in.pressed(Act::Debug)) s.debugOverlay = !s.debugOverlay;
     if (in.pressed(Act::HideHud)) s.hudHidden = !s.hudHidden;
     if (in.pressed(Act::View)) s.viewMode = (s.viewMode + 1) % 4;   // first person, over the shoulder, behind, in front

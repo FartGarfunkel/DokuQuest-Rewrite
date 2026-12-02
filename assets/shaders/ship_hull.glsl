@@ -11,6 +11,7 @@ uniform vec3 uCamFrac;      // the camera inside its block (fog distance)
 uniform float uSunK;        // how much the sun lights (1 in space; by its height on a land)
 uniform vec3 uSunCol;       // its colour (the system's light)
 uniform float uPlume;       // > 0: drawing the drive's plumes, this bright (unlit, each corner's shade its burn there)
+uniform float uPlumeLen;    // the plumes' length (1 the drive at full thrust): each corner from its root (aUV.x: the root's z) scaled
 uniform float uGlass;       // > 0: drawing a module's windows (blended: a faint tint, more at a glancing look, a sheen band)
 // landed on uneven ground (render/hull_layer.cpp): each leg reaches down (or up) to the land under it, the ramp's foot to
 // the land under it. Legs: below the keel (uLeg.x) a point goes down toward the ground plane uLegPlane (y = a + b x + c z) as
@@ -41,6 +42,7 @@ void main() {
     p.y += t * (uLegPlane.x + uLegPlane.y * p.x + uLegPlane.z * p.z - uLeg.y) * uLeg.z;
   }
   if (uRampA.w > 0.0) p.y += clamp(dot(p - uRampA.xyz, uRampB.xyz) / uRampA.w, 0.0, 1.0) * uRampB.w;
+  if (uPlume > 0.0) p.z = aUV.x + (p.z - aUV.x) * uPlumeLen;   // (a plume as long as the thrust)
   vec4 w = uModel * vec4(p, 1.0);
   vRel = w.xyz;
   vUV = aUV; vLayer = aLayer; vShade = aShade; vCol = aCol; vLight = aLight;

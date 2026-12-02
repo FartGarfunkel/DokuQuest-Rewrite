@@ -117,37 +117,22 @@ struct SpaceLife : LevelSystem {
       }
     }
   }
-  // out in open space round the ship, while it's in orbit and someone's aboard: a few drift jellies (gone when it's under way)
-  double jellyT = 0;
-  void jellies(Level& lv, double dt) {
-    const json& rec0 = lv.info.data.is_object() && lv.info.data.contains("ship") ? lv.info.data["ship"] : json();
-    if (rec0.is_object() && rec0.contains("travel")) {   // (under way: they're left behind at once)
-      for (auto& e : lv.entities()) if (e && !e->removed && e->realm == REALM_SHIP && e->type == "drift_jelly") e->removed = true;
-      jellyT = 0; return;
-    }
-    if ((jellyT -= dt) > 0) return;
-    jellyT = 4;
-    std::vector<Player*> aboard;
-    for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP && !static_cast<Player*>(e.get())->dead) aboard.push_back(static_cast<Player*>(e.get()));
-    const json& rec = lv.info.data.is_object() && lv.info.data.contains("ship") ? lv.info.data["ship"] : json();
-    const bool underWay = rec.is_object() && rec.contains("travel");
-    int n = 0;
-    for (auto& e : lv.entities()) {
-      if (!e || e->removed || e->realm != REALM_SHIP || e->type != "drift_jelly") continue;
-      bool near = false; for (Player* p : aboard) near |= glm::distance(p->pos, e->pos) < 96;
-      if (!near || underWay) { e->removed = true; continue; }
-      n++;
-    }
-    Mulberry32 rnd(hash32((i32)lv.info.seed, (i32)beat, 7071, (i32)lv.info.day));
-    if (aboard.empty() || underWay || n >= 3 || rnd() < 0.5) return;
+  // out in open space round the ship: nothing lives there. The ship's own rooms are a realm that goes where she goes, so
+  // anything put in its air outside the hull would ride along with her (the drift jellies did): none are spawned there, and
+  // any wild creature found in that air outside the hull (an old save's) is taken away. Life lives in its own world's air.
+  double strayT = 0;
+  void noStowaways(Level& lv, double dt) {
+    if ((strayT -= dt) > 0) return;
+    strayT = 2;
     ivec3 lo, hi; shipZone(lv, lo, hi);
-    const vec3 mid = (vec3(lo) + vec3(hi)) * 0.5f;
-    const float a = (float)(rnd() * TAU), r = 18 + (float)(rnd() * 22);
-    const vec3 at = mid + vec3(std::cos(a) * r, (float)(rnd() * 16 - 8), std::sin(a) * r);
-    World& w = lv.world(REALM_SHIP);
-    if (!w.isLoaded(ifloor(at.x), ifloor(at.y), ifloor(at.z)) || w.getBlock(ifloor(at.x), ifloor(at.y), ifloor(at.z)) != AIR) return;
-    if (at.x > lo.x - 2 && at.x < hi.x + 2 && at.y > lo.y - 2 && at.y < hi.y + 2 && at.z > lo.z - 2 && at.z < hi.z + 2) return;   // (not in the hull's zone)
-    spawnCreature(lv, REALM_SHIP, "drift_jelly", at);
+    for (auto& e : lv.entities()) {
+      if (!e || e->removed || e->realm != REALM_SHIP || e->isPlayer()) continue;
+      auto* c = dynamic_cast<Creature*>(e.get());
+      if (!c || c->tamed) continue;
+      const vec3 p = c->pos;
+      const bool inHull = p.x > lo.x - 1 && p.x < hi.x + 2 && p.y > lo.y - 1 && p.y < hi.y + 2 && p.z > lo.z - 1 && p.z < hi.z + 2;
+      if (!inHull || c->type == "drift_jelly") c->removed = true;
+    }
   }
   // a giant's lightning storms (gen/space_bodies.h storm kind 3): out in one, now and then a bolt comes down near you,
   // nearer and oftener the harder it blows; struck (within 2.5 blocks) it burns. The flash and the bolt are the home
@@ -189,7 +174,7 @@ struct SpaceLife : LevelSystem {
       }
     }
   }
-  void tick(Level& lv, double dt) override { update(lv, dt); if (!lv.isRemote()) { jellies(lv, dt); lightning(lv, dt); } }
+  void tick(Level& lv, double dt) override { update(lv, dt); if (!lv.isRemote()) { noStowaways(lv, dt); lightning(lv, dt); } }
 };
 
 }  // namespace
