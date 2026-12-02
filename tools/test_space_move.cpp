@@ -1,7 +1,9 @@
 // tools/test_space_move.cpp — floating in no gravity (sim/flight_model.h, sim/space_move.cpp): the flight model on its
 // own (thrust builds up, the dampers stop you within a second and cancel drift sideways, drift with them off, boost,
 // fuel, a dry pack, the numbers from data/space/flight.json), then a player out in open air with no gravity and a pack on
-// (the look's frame, the sneak tap guard, the dampers stopping them, drift, an empty pack). Run: build/test_space_move
+// (the look's frame, the sneak tap guard, the dampers stopping them, drift; it never runs out there), then the jetpack where
+// there's gravity (sim/jetpack.h: the short boost, its tank running dry and filling again on the ground, hovering, free hops,
+// the pack tech, aboard, floating, an airless world, the thruster pack too weak, the Leap Jets). Run: build/test_space_move
 // (exit code = failures)
 #include "core/init.h"
 #include "core/registry.h"
@@ -9,6 +11,8 @@
 #include "sim/player.h"
 #include "sim/events.h"
 #include "sim/flight_model.h"
+#include "sim/jetpack.h"
+#include "sim/tech.h"
 #include "common/threadpool.h"
 #include "world/world.h"
 #include "world/dims.h"
@@ -160,7 +164,7 @@ int main(int argc, char** argv) {
     check(P->adrift && P->packFiring, "out in no gravity, the pack fires as you push");
     steps(fwd, 1.0f);
     check(std::fabs(-P->vel.z - T.top) < 0.1f && std::fabs(P->vel.y) < 0.05f, "stick ahead: ahead along your look (" + f2(-P->vel.z) + ")");
-    check(P->packFuel < 120 - 1.4f && P->packFuel > 120 - 1.6f, "a second and a half of thrust burns as much fuel (" + f2(120 - P->packFuel) + ")");
+    check(P->packFuel == 120, "out here it never runs out: a second and a half of thrust burns nothing from the tank (" + f2(P->packFuel) + ")");
     steps(PlayerInput(), 1.0f);
     check(glm::length(P->vel) == 0.f, "let go: the dampers stop you within a second");
     reset(0, 1.55f);   // looking straight up
@@ -200,17 +204,191 @@ int main(int argc, char** argv) {
     steps(PlayerInput(), 1.5f);
     check(glm::length(P->vel) == 0.f, "dampening back on: it stops you");
   }
-  printf("[an empty pack]\n");
+  printf("[an empty tank, no pack]\n");
   {
     reset(); P->packFuel = 0; P->vel = vec3(3, 0, 0);
     PlayerInput fwd; fwd.mz = -1;
     steps(fwd, 1.0f);
-    check(std::fabs(P->vel.x - 3) < 1e-3f && std::fabs(P->vel.z) < 1e-3f && !P->packFiring, "dry: pushing does nothing and nothing stops you, you drift");
-    MoveOpts suit = mo; suit.suitPuffs = true;
+    check(std::fabs(P->vel.x) < 0.01f && P->vel.z < -T.top * 0.9f && P->packFiring, "the tank empty from a boost at home: floating, the pack still flies you (" + f2(-P->vel.z) + ")");
+    MoveOpts suit = mo; suit.flight = nullptr; suit.pack = 0; suit.suitPuffs = true;
     P->vel = vec3(0);
     for (int i = 0; i < 60; i++) P->move(w, fwd, dt, suit);
-    check(P->vel.z < -0.5f && glm::length(P->vel) <= 1.2f + 1e-3f, "a suit's own puffs still nudge you along, slowly (" + f2(-P->vel.z) + ")");
+    check(P->vel.z < -0.5f && glm::length(P->vel) <= 1.2f + 1e-3f, "no pack: a suit's own puffs nudge you along, slowly (" + f2(-P->vel.z) + ")");
+    MoveOpts bare = suit; bare.suitPuffs = false;
+    P->vel = vec3(2, 0, 0);
+    for (int i = 0; i < 60; i++) P->move(w, fwd, dt, bare);
+    check(std::fabs(P->vel.x - 2) < 1e-3f && std::fabs(P->vel.z) < 1e-3f && !P->packFiring, "nothing at all: pushing does nothing and nothing stops you, you drift");
   }
+  // ---- the jetpack where there's gravity (sim/jetpack.h): a short boost from a small tank, filling itself on the ground ----
+  const JetModel& JM = jetModel();
+  const float Yg = (float)dimBase(DIM_OVERWORLD) + 170;   // a stone floor here, open sky above it
+  for (int x = -8; x < 24; x++) for (int z = -8; z < 24; z++) {
+    w.setBlock(x, (int)Yg - 1, z, reg().blockId("stone"));
+    for (int y = (int)Yg; y < (int)Y - 6; y++) w.setBlock(x, y, z, AIR);
+  }
+  P->cape[0] = ItemStack("jetpack", 1);
+  for (auto& s : P->tech) s.clear();
+  PackStats PS = packStats(*P);
+  MoveOpts g; g.gravity = 1; g.pack = 1; g.packLift = 1.6f; g.packClimb = 6; g.packStats = &PS; g.flight = &flightModel(PS.flight);
+  auto land = [&]() { P->pos = vec3(8.5f, Yg, 8.5f); P->vel = vec3(0); P->yaw = 0; P->pitch = 0; P->onGround = true; P->airT = 0; P->packBurning = false; P->packWasJump = false; P->leapT = 0; };
+  // a step where there's gravity: the move, then the tank's refill (as sim/controller.cpp does)
+  auto gstep = [&](const PlayerInput& in) { P->move(w, in, dt, g); jetpackRefill(*P, g, dt); };
+  auto gsteps = [&](const PlayerInput& in, float secs) { for (int i = 0; i < (int)std::round(secs / dt); i++) gstep(in); };
+
+  printf("[the jetpack's numbers]\n");
+  check(PS.worn() && PS.kind == "jet" && std::fabs(PS.tank - 2.75f) < 1e-4f && std::fabs(JM.tank - 2.75f) < 1e-4f,
+        "a jetpack worn: a 2.75 s tank, from data/space/flight.json and its item (" + f2(PS.tank) + ")");
+  check(PS.flight == "suit_jet" && std::fabs(JM.hold - 34) < 1e-3f && JM.hold > GRAVITY, "its push held is a little stronger than gravity");
+
+  printf("[a short boost]\n");
+  {
+    land(); P->packFuel = PS.tank;
+    PlayerInput none; gsteps(none, 0.2f);
+    check(P->onGround, "standing on the floor");
+    PlayerInput jump; jump.jump = true;
+    gstep(jump);   // (the jump off the ground)
+    float lit = -1, tAir = 0, top = 0, burnt = -1;
+    for (int i = 0; i < 60 * 8; i++) {
+      gstep(jump); tAir += dt;
+      if (lit < 0 && P->packFiring) lit = tAir;
+      top = std::max(top, P->vel.y);
+      if (lit >= 0 && burnt < 0 && !P->packFiring && P->packFuel <= 0) burnt = tAir - lit;
+      if (P->onGround && tAir > 1) break;
+    }
+    check(lit >= 0 && lit < 0.45f, "jump held: the pack lights once you're in the air (" + f2(lit) + " s after the jump)");
+    check(top > 10 && top <= JM.climb + 1e-3f, "it climbs up to its top climb (" + f2(top) + " b/s)");
+    check(burnt > 2.75f && burnt < 3.6f, "the tank runs dry: 2.75 s of burn, the first hop off the ground free (" + f2(burnt) + " s lit)");
+    check(burnt > 0 && P->onGround && P->packFuel < 0.05f, "then it's empty and you come down");
+    const float yTop = P->pos.y;
+    (void)yTop;
+    gsteps(none, 0.1f);
+    check(P->onGround, "back on the floor");
+    const float f1 = P->packFuel;
+    gsteps(none, 1.0f);
+    check(std::fabs(P->packFuel - f1 - JM.refill) < 0.02f, "on the ground it fills itself again: half a second's burn a second (" + f2(P->packFuel - f1) + " in 1 s)");
+    gsteps(none, 5.0f);
+    check(std::fabs(P->packFuel - PS.tank) < 1e-3f, "and it fills up all the way (" + f2(P->packFuel) + ")");
+    gsteps(none, 1.0f);
+    check(P->packFuel <= PS.tank + 1e-4f, "never past its tank");
+  }
+  printf("[too little to light; hovering; free hops]\n");
+  {
+    land(); P->packFuel = JM.minLight * 0.6f;
+    PlayerInput jump; jump.jump = true;
+    bool fired = false;
+    gstep(jump);
+    for (int i = 0; i < 60; i++) { gstep(jump); fired |= P->packFiring; }
+    check(!fired, "with less than half a second in the tank it won't light (a dry click)");
+    land(); P->packFuel = PS.tank;
+    PlayerInput none; gsteps(none, 0.1f);
+    gstep(jump); gsteps(jump, 0.4f);
+    check(P->packFiring && std::fabs(P->packFuel - PS.tank) < 0.02f, "hopping within 3 blocks of the ground burns nothing (" + f2(P->packFuel) + ")");
+    gsteps(jump, 0.5f);
+    PlayerInput hov; hov.jump = true; hov.sneak = true;
+    const float f0 = P->packFuel;
+    gsteps(hov, 0.6f);
+    const float y0 = P->pos.y; gsteps(hov, 0.5f);
+    check(std::fabs(P->pos.y - y0) < 0.25f && P->packFiring, "jump and sneak held: it hovers you where you are (" + f2(P->pos.y - y0) + " in half a second)");
+    const float used = f0 - P->packFuel;
+    check(std::fabs(used - 1.1f * JM.hover) < 0.08f, "hovering burns at its lower rate (" + f2(used) + " in 1.1 s)");
+  }
+  printf("[the pack tech]\n");
+  {
+    P->tech[PACK_TECH0] = ItemStack("jet_tuning_1", 1);
+    PackStats a = packStats(*P);
+    check(std::fabs(a.tank - (2.75f + 1.25f)) < 1e-3f && std::fabs(a.burn - 0.925f) < 1e-4f && std::fabs(a.refill - 1.03f) < 1e-4f,
+          "Jet Tuning Mk1 in a pack socket: +1.25 s, burn x0.925, refill x1.03 (" + f2(a.tank) + " s)");
+    P->tech[PACK_TECH0 + 1] = ItemStack("jet_tuning_1", 1);
+    check(std::fabs(packStats(*P).tank - a.tank) < 1e-4f, "the same one twice counts once");
+    P->tech[PACK_TECH0 + 1] = ItemStack("jet_tuning_4", 1);
+    P->tech[PACK_TECH0 + 2] = ItemStack("jet_reserve", 1);
+    PackStats b = packStats(*P);
+    check(std::fabs(b.tank - (2.75f + 1.25f + 2.18f + 0.25f)) < 1e-3f && std::fabs(b.launch - 1.10f) < 1e-4f && b.fitted.size() == 3,
+          "three sockets stack: Mk1, Mk4 and the Reserve Pump (" + f2(b.tank) + " s, launch x" + f2(b.launch) + ")");
+    check(std::fabs(packTechAttr(*P, "stamina_regen", true) - 0.4f) < 1e-4f && std::fabs(packTechAttr(*P, "stamina", true) - 0.1f) < 1e-4f,
+          "the Reserve Pump: your energy back 40% faster, 10% more of it");
+    check(packTechItem("jet_tuning_2") && packTechItem("jet_tuning_3") && packTechItem("jet_updraft") && !packTechItem("tech_dash") && !packTechItem("stone"),
+          "the pack tech items are known by their \"packTech\"");
+    // a burn: a tuned tank lasts longer (under a roof, so the long climb stays in the cleared air)
+    PS = packStats(*P);
+    for (int x = -8; x < 24; x++) for (int z = -8; z < 24; z++) w.setBlock(x, (int)Yg + 8, z, reg().blockId("stone"));
+    land(); P->packFuel = PS.tank;
+    PlayerInput jump; jump.jump = true;
+    gstep(jump);
+    float lit = 0;
+    for (int i = 0; i < 60 * 12 && !(P->packFuel <= 0 && !P->packFiring); i++) { gstep(jump); if (P->packFiring) lit += dt; }
+    check(lit > 2.75f * 2.2f, "tuned, the same boost burns much longer (" + f2(lit) + " s lit, held under a roof)");
+    for (int x = -8; x < 24; x++) for (int z = -8; z < 24; z++) w.setBlock(x, (int)Yg + 8, z, AIR);
+    // the Updraft Recycler: the tank fills in the air
+    for (int k = 0; k < PACK_TECH_SLOTS; k++) P->tech[PACK_TECH0 + k].clear();
+    PS = packStats(*P);
+    P->pos = vec3(8.5f, Yg + 30, 8.5f); P->vel = vec3(0); P->onGround = false; P->packFuel = 0;
+    PlayerInput none; gsteps(none, 1.0f);
+    check(P->packFuel == 0, "without it, falling, the tank doesn't fill");
+    P->tech[PACK_TECH0] = ItemStack("jet_updraft", 1);
+    PS = packStats(*P);
+    P->pos = vec3(8.5f, Yg + 30, 8.5f); P->vel = vec3(0);
+    gsteps(none, 1.0f);
+    check(PS.airRefill && std::fabs(P->packFuel - JM.refillAir) < 0.02f && !P->onGround, "the Updraft Recycler: it fills in the air too (" + f2(P->packFuel) + " after a second's fall)");
+    P->tech[PACK_TECH0].clear();
+    PS = packStats(*P);
+  }
+  printf("[aboard, floating, airless, the thruster pack]\n");
+  {
+    land(); P->packFuel = 0;
+    MoveOpts ab = g; ab.aboard = true;
+    PlayerInput none;
+    for (int i = 0; i < 60; i++) { P->move(w, none, dt, ab); jetpackRefill(*P, ab, dt); }
+    check(std::fabs(P->packFuel - JM.refill * JM.refillShip) < 0.1f, "aboard a ship or station it fills five times as fast (" + f2(P->packFuel) + " in 1 s)");
+    MoveOpts zg = mo; zg.packStats = &PS;
+    reset(); P->packFuel = 0;
+    PlayerInput fwd; fwd.mz = -1;
+    for (int i = 0; i < 30; i++) { P->move(w, fwd, dt, zg); jetpackRefill(*P, zg, dt); }
+    check(P->packFuel > 1.0f, "floating in no gravity it fills itself as it flies (" + f2(P->packFuel) + ")");
+    // an airless world: a harder kick off the ground
+    auto riseIn = [&](bool airless, float secs) {
+      MoveOpts o = g; o.airless = airless;
+      land(); P->packFuel = PS.tank;
+      PlayerInput none2; for (int i = 0; i < 6; i++) { P->move(w, none2, dt, o); }
+      PlayerInput j; j.jump = true;
+      for (int i = 0; i < (int)std::round(secs / dt); i++) { P->move(w, j, dt, o); jetpackRefill(*P, o, dt); }
+      return P->pos.y - Yg;
+    };
+    const float hAir = riseIn(false, 1.0f), hNone = riseIn(true, 1.0f);
+    check(hNone > hAir + 0.5f, "on an airless world its kick and push are harder (" + f2(hNone) + " blocks up in a second, " + f2(hAir) + " in air)");
+    // the thruster pack: too weak to lift you at home
+    P->cape[0] = ItemStack("thruster_pack", 1);
+    PackStats tp = packStats(*P);
+    MoveOpts t = g; t.pack = 2; t.packLift = 0.8f; t.packStats = &tp;
+    land(); P->packFuel = tp.tank;
+    PlayerInput j; j.jump = true;
+    bool fired = false;
+    for (int i = 0; i < 60; i++) { P->move(w, j, dt, t); fired |= P->packFiring; }
+    check(tp.worn() && tp.kind == "thruster" && !fired, "the thruster pack can't lift you where there's gravity");
+    P->cape[0] = ItemStack("jetpack", 1);
+    PS = packStats(*P);
+  }
+  printf("[the Leap Jets]\n");
+  {
+    auto leap = [&](bool fitted) {
+      P->tech[TECH_LEGS] = fitted ? ItemStack("tech_leap_jets", 1) : ItemStack();
+      PS = packStats(*P);
+      land(); P->pos.z = 20.5f; P->packFuel = PS.tank;   // (room ahead on the floor)
+      PlayerInput none, j; j.jump = true;
+      gsteps(none, 0.1f);
+      const float z0 = P->pos.z;
+      gstep(j); gsteps(none, 0.1f); gstep(j);   // jump, let go, jump again just after
+      const bool started = P->leapT > 0;
+      gsteps(none, 1.5f);
+      return std::make_pair(started, z0 - P->pos.z);
+    };
+    const auto off = leap(false), on = leap(true);
+    check(PS.leap && on.first && !off.first, "with the Leap Jets fitted, jump twice quickly: it throws you into a leap");
+    check(on.second > 10 && on.second > off.second + 8, "a long low leap ahead (" + f2(on.second) + " blocks in 1.6 s; " + f2(off.second) + " without)");
+    P->tech[TECH_LEGS].clear();
+    PS = packStats(*P);
+  }
+
   printf("[saved]\n");
   {
     P->dampOff = true;

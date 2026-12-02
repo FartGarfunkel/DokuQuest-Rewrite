@@ -233,6 +233,7 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
     const float ds = std::sin(techDashYaw), dc = std::cos(techDashYaw);
     vel.x = -ds * tech::DASH_SPEED; vel.z = -dc * tech::DASH_SPEED;
     vel.y = std::max(vel.y, 0.f);
+  } else if (leapT > 0 && !flying) {   // the Leap Jets' leap: the pack carries you, the air doesn't slow you to a walk (sim/jetpack.cpp)
   } else {
     vel.x += (tx - vel.x) * k; vel.z += (tz - vel.z) * k;
   }

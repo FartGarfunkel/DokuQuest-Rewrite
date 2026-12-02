@@ -89,6 +89,9 @@ bool jetpackStep(Player& p, const World& w, const PlayerInput& in, const MoveOpt
       const bool boost = (p.leapBoostT -= dt) > 0;
       const float along = p.vel.x * F.x + p.vel.z * F.z;
       if (along < J.leapTop) { const float dv = std::min((boost ? J.leapBoost : J.leapDrift) * airK * dt, J.leapTop - along); p.vel.x += F.x * dv; p.vel.z += F.z * dv; }
+      // turned while leaping: the way you face, the old way's sideways eased out (the air no longer slows you: Player::baseMove)
+      const float al = p.vel.x * F.x + p.vel.z * F.z, sk = std::min(1.f, 4.f * dt);
+      p.vel.x -= (p.vel.x - F.x * al) * sk; p.vel.z -= (p.vel.z - F.z * al) * sk;
       const float h = heightOver(w, p.pos, 8.f);
       const float wantVy = std::clamp((J.leapHeight - h) * 3.f, -6.f, 4.f);
       p.vel.y += (wantVy - p.vel.y) * std::min(1.f, 5.f * dt);
@@ -113,7 +116,8 @@ bool jetpackStep(Player& p, const World& w, const PlayerInput& in, const MoveOpt
   }
   float burnK = 1;
   bool hovering = false;
-  if (p.sneaking) {   // hovering where you are
+  if (p.sneaking) {   // hovering where you are (this step's gravity held off, any climb or fall eased out)
+    p.vel.y += o.gravity * GRAVITY * dt;
     p.vel.y += (0.f - p.vel.y) * std::min(1.f, 6 * dt); burnK = J.hover; p.packIgnT = 0; p.packFlame = 0.6f; hovering = true;
   } else {
     const bool kick = p.packIgnT > 0;
@@ -144,10 +148,10 @@ void jetpackRefill(Player& p, const MoveOpts& o, float dt) {
   if (!S || !S->worn()) return;
   if (p.creative()) { p.packFuel = S->tank; return; }
   p.packFuel = std::clamp(p.packFuel, 0.f, S->tank);
-  if (p.packFiring) return;
   const JetModel& J = jetModel();
   float r = 0;
-  if (p.adrift || o.zeroG) r = J.refill * J.refillShip;   // (floating: it never runs out there)
+  if (p.adrift || o.zeroG) r = J.refill * J.refillShip;   // (floating: it never runs out there, burning or not)
+  else if (p.packFiring) return;
   else if (p.onGround || p.magStuck || p.inWater) r = J.refill * (o.aboard ? J.refillShip : 1.f);
   else if (S->airRefill) r = J.refillAir;
   p.packFuel = std::min(S->tank, p.packFuel + r * S->refill * dt);

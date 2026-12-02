@@ -1,5 +1,5 @@
 {
- "_about": "sim/flight_model.h: thrust, dampening and boost where nothing holds you up (tools/port/space_flight.py)",
+ "_about": "sim/flight_model.h: thrust, dampening and boost where nothing holds you up; sim/jetpack.h: the jetpack where there is gravity (tools/port/space_flight.py)",
  "models": {
   "suit_jet": {
    "accel": 6.0,
@@ -61,5 +61,36 @@
    "boostBurn": 4.0,
    "dampBurn": 0.3
   }
+ },
+ "jetpack": {
+  "tank": 2.75,
+  "minLight": 0.5,
+  "kick": 56.0,
+  "kickTime": 0.4,
+  "hold": 34.0,
+  "climb": 12.0,
+  "airAccel": 14.0,
+  "airTop": 6.0,
+  "sideBurn": 2.5,
+  "freeRange": 3.0,
+  "hover": 0.6,
+  "refill": 0.5,
+  "refillAir": 0.25,
+  "refillShip": 5.0,
+  "airlessKick": 1.75,
+  "airlessHold": 1.33,
+  "airlessAir": 1.5,
+  "leapWindow": 0.3,
+  "leapMin": 1.0,
+  "leapImpulse": 5.0,
+  "leapUp": 4.0,
+  "leapBoost": 40.0,
+  "leapBoostTime": 0.25,
+  "leapDrift": 16.0,
+  "leapTop": 14.0,
+  "leapTime": 2.0,
+  "leapHeight": 3.0,
+  "leapBoostBurn": 6.0,
+  "leapDriftBurn": 1.0
  }
 }
