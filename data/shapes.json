@@ -21189,6 +21189,1098 @@
     "side": "iron_block",
     "end": "iron_block"
    }
+  ],
+  "st_chair_box": [
+   {
+    "b": [
+     2.64,
+     0.0,
+     2.27,
+     13.36,
+     16.0,
+     12.96
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_stool_box": [
+   {
+    "b": [
+     4.64,
+     0.0,
+     4.64,
+     11.36,
+     10.0,
+     11.36
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_sofa_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     2.68,
+     16.0,
+     12.45,
+     13.28
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_table_box": [
+   {
+    "b": [
+     0.16,
+     0.0,
+     0.16,
+     15.84,
+     10.16,
+     15.9
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_desk_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.48,
+     16.0,
+     11.2,
+     13.92
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_locker_box": [
+   {
+    "b": [
+     0.48,
+     0.0,
+     0.48,
+     15.52,
+     16.0,
+     13.79
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_crate_box": [
+   {
+    "b": [
+     0.64,
+     0.0,
+     0.64,
+     15.36,
+     12.8,
+     15.36
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_trunk_box": [
+   {
+    "b": [
+     0.48,
+     0.0,
+     2.72,
+     15.52,
+     9.44,
+     13.44
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_shelves_box": [
+   {
+    "b": [
+     0.56,
+     0.64,
+     0.48,
+     15.44,
+     15.36,
+     5.76
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_ceiling_light_box": [
+   {
+    "b": [
+     3.2,
+     14.22,
+     3.2,
+     12.8,
+     16.0,
+     12.8
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_wall_light_box": [
+   {
+    "b": [
+     5.44,
+     5.76,
+     0.16,
+     10.56,
+     9.92,
+     2.08
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_floor_lamp_box": [
+   {
+    "b": [
+     5.44,
+     0.0,
+     5.44,
+     10.56,
+     15.68,
+     10.56
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_console_box": [
+   {
+    "b": [
+     0.96,
+     0.0,
+     1.28,
+     15.04,
+     16.0,
+     12.74
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_wall_screen_box": [
+   {
+    "b": [
+     0.96,
+     3.58,
+     0.16,
+     15.04,
+     13.6,
+     1.54
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_planter_box": [
+   {
+    "b": [
+     4.37,
+     0.0,
+     4.09,
+     12.0,
+     12.16,
+     11.91
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_floor_mat_box": [
+   {
+    "b": [
+     0.32,
+     0.0,
+     0.32,
+     15.68,
+     1.0,
+     15.68
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_sign_box": [
+   {
+    "b": [
+     0.96,
+     6.72,
+     0.08,
+     15.04,
+     12.48,
+     1.42
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_vending_machine_box": [
+   {
+    "b": [
+     0.96,
+     0.0,
+     0.64,
+     15.04,
+     15.36,
+     13.12
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "st_holo_pedestal_box": [
+   {
+    "b": [
+     4.16,
+     0.0,
+     4.16,
+     11.84,
+     12.26,
+     11.84
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_chair_box": [
+   {
+    "b": [
+     3.36,
+     0.0,
+     3.68,
+     12.64,
+     14.16,
+     12.32
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_stool_box": [
+   {
+    "b": [
+     4.48,
+     0.0,
+     4.48,
+     11.52,
+     10.0,
+     11.52
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_sofa_box": [
+   {
+    "b": [
+     0.08,
+     0.0,
+     2.88,
+     15.92,
+     12.0,
+     13.12
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_table_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.0,
+     16.0,
+     10.16,
+     16.0
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_desk_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.48,
+     16.0,
+     11.2,
+     13.92
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_locker_box": [
+   {
+    "b": [
+     0.48,
+     0.0,
+     0.48,
+     15.52,
+     16.0,
+     13.79
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_crate_box": [
+   {
+    "b": [
+     0.64,
+     0.0,
+     0.64,
+     15.36,
+     12.8,
+     15.36
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_trunk_box": [
+   {
+    "b": [
+     0.48,
+     0.0,
+     2.72,
+     15.52,
+     9.44,
+     13.44
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_shelves_box": [
+   {
+    "b": [
+     0.56,
+     0.64,
+     0.48,
+     15.44,
+     15.36,
+     5.76
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_ceiling_light_box": [
+   {
+    "b": [
+     4.16,
+     9.44,
+     4.16,
+     11.84,
+     16.0,
+     11.84
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_wall_light_box": [
+   {
+    "b": [
+     6.56,
+     5.76,
+     0.16,
+     9.44,
+     10.24,
+     4.16
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_floor_lamp_box": [
+   {
+    "b": [
+     4.95,
+     0.0,
+     4.95,
+     11.05,
+     15.68,
+     11.05
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_console_box": [
+   {
+    "b": [
+     0.96,
+     0.0,
+     1.28,
+     15.04,
+     16.0,
+     12.6
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_wall_screen_box": [
+   {
+    "b": [
+     0.96,
+     4.0,
+     0.16,
+     15.04,
+     14.32,
+     1.54
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_planter_box": [
+   {
+    "b": [
+     4.37,
+     0.0,
+     4.09,
+     12.0,
+     12.16,
+     11.91
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_floor_mat_box": [
+   {
+    "b": [
+     0.32,
+     0.0,
+     0.32,
+     15.68,
+     1.0,
+     15.68
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_sign_box": [
+   {
+    "b": [
+     0.96,
+     6.72,
+     0.08,
+     15.04,
+     12.48,
+     1.42
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_generator_box": [
+   {
+    "b": [
+     0.64,
+     0.0,
+     2.24,
+     15.36,
+     14.4,
+     13.76
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "op_water_tank_box": [
+   {
+    "b": [
+     2.48,
+     0.0,
+     2.48,
+     13.52,
+     14.4,
+     15.2
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_chair_box": [
+   {
+    "b": [
+     2.52,
+     0.0,
+     2.54,
+     13.48,
+     15.71,
+     12.8
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_stool_box": [
+   {
+    "b": [
+     4.48,
+     0.0,
+     4.48,
+     11.52,
+     10.24,
+     11.52
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_sofa_box": [
+   {
+    "b": [
+     0.16,
+     0.0,
+     2.23,
+     15.84,
+     12.75,
+     13.12
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_table_box": [
+   {
+    "b": [
+     0.32,
+     0.0,
+     0.32,
+     15.68,
+     10.4,
+     15.68
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_desk_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.48,
+     16.0,
+     11.5,
+     13.92
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_locker_box": [
+   {
+    "b": [
+     0.48,
+     0.0,
+     0.48,
+     15.52,
+     16.0,
+     13.79
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_crate_box": [
+   {
+    "b": [
+     0.96,
+     0.0,
+     0.96,
+     15.04,
+     13.28,
+     15.18
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_trunk_box": [
+   {
+    "b": [
+     0.64,
+     0.0,
+     2.56,
+     15.36,
+     9.92,
+     13.44
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_shelves_box": [
+   {
+    "b": [
+     0.56,
+     0.64,
+     0.48,
+     15.44,
+     16.0,
+     5.76
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_ceiling_light_box": [
+   {
+    "b": [
+     4.32,
+     6.24,
+     4.32,
+     11.68,
+     16.0,
+     11.68
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_wall_light_box": [
+   {
+    "b": [
+     5.54,
+     5.6,
+     0.0,
+     10.46,
+     12.0,
+     2.72
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_floor_lamp_box": [
+   {
+    "b": [
+     5.12,
+     0.0,
+     5.12,
+     10.88,
+     16.0,
+     10.88
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_console_box": [
+   {
+    "b": [
+     2.88,
+     0.0,
+     2.4,
+     13.12,
+     15.36,
+     12.27
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_wall_screen_box": [
+   {
+    "b": [
+     1.92,
+     3.04,
+     0.0,
+     14.08,
+     14.56,
+     1.6
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_planter_box": [
+   {
+    "b": [
+     4.16,
+     0.0,
+     4.16,
+     11.84,
+     12.06,
+     11.84
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_floor_mat_box": [
+   {
+    "b": [
+     0.32,
+     0.0,
+     0.32,
+     15.68,
+     1.0,
+     15.68
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_sign_box": [
+   {
+    "b": [
+     2.24,
+     5.44,
+     0.08,
+     13.76,
+     13.76,
+     1.34
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_obelisk_box": [
+   {
+    "b": [
+     3.2,
+     0.0,
+     3.2,
+     12.8,
+     16.0,
+     12.8
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "al_orb_brazier_box": [
+   {
+    "b": [
+     3.84,
+     0.0,
+     3.84,
+     12.16,
+     12.32,
+     12.16
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_chair_box": [
+   {
+    "b": [
+     2.56,
+     0.0,
+     1.25,
+     13.88,
+     12.99,
+     12.96
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_stool_box": [
+   {
+    "b": [
+     4.58,
+     0.0,
+     4.64,
+     11.42,
+     10.4,
+     11.36
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_sofa_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     2.68,
+     16.0,
+     12.21,
+     13.28
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_table_box": [
+   {
+    "b": [
+     0.31,
+     0.0,
+     0.32,
+     15.69,
+     10.48,
+     15.68
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_desk_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.48,
+     16.0,
+     11.76,
+     13.92
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_locker_box": [
+   {
+    "b": [
+     0.48,
+     0.0,
+     0.48,
+     15.52,
+     16.0,
+     13.79
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_crate_box": [
+   {
+    "b": [
+     0.64,
+     0.0,
+     0.64,
+     15.36,
+     13.28,
+     15.36
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_trunk_box": [
+   {
+    "b": [
+     0.48,
+     0.0,
+     2.72,
+     15.52,
+     9.84,
+     13.44
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_shelves_box": [
+   {
+    "b": [
+     0.56,
+     0.64,
+     0.48,
+     15.44,
+     15.36,
+     5.76
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_ceiling_light_box": [
+   {
+    "b": [
+     5.89,
+     7.15,
+     7.68,
+     13.31,
+     16.0,
+     10.24
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_wall_light_box": [
+   {
+    "b": [
+     6.08,
+     6.41,
+     0.16,
+     9.92,
+     9.28,
+     2.18
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_floor_lamp_box": [
+   {
+    "b": [
+     5.44,
+     0.0,
+     5.44,
+     11.77,
+     16.0,
+     10.56
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_console_box": [
+   {
+    "b": [
+     0.96,
+     0.0,
+     0.76,
+     15.58,
+     15.76,
+     12.6
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_wall_screen_box": [
+   {
+    "b": [
+     0.96,
+     4.0,
+     0.16,
+     15.04,
+     13.6,
+     1.7
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_planter_box": [
+   {
+    "b": [
+     4.64,
+     0.0,
+     4.64,
+     11.36,
+     11.23,
+     11.36
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_floor_mat_box": [
+   {
+    "b": [
+     0.32,
+     0.0,
+     0.32,
+     15.68,
+     1.0,
+     15.68
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_sign_box": [
+   {
+    "b": [
+     1.36,
+     4.85,
+     0.32,
+     15.6,
+     12.75,
+     1.41
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_burnt_reactor_box": [
+   {
+    "b": [
+     0.9,
+     0.0,
+     0.96,
+     15.04,
+     15.39,
+     15.04
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "dr_sparking_panel_box": [
+   {
+    "b": [
+     1.28,
+     0.0,
+     0.32,
+     14.72,
+     13.44,
+     10.0
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "field_refiner_box": [
+   {
+    "b": [
+     1.6,
+     0.0,
+     1.92,
+     14.4,
+     13.12,
+     14.59
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "refinery_box": [
+   {
+    "b": [
+     0,
+     0,
+     0,
+     16,
+     15,
+     16
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
   ]
  }
 }

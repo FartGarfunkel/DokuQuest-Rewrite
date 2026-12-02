@@ -24,6 +24,7 @@
 // its grass's tint ("tint": the palette's pick in the chunk's climate bytes) and winding tunnels ("tunnels"); its sea fills
 // every open cell under its level.
 #include "gen/space_bodies.h"
+#include "gen/planet_record.h"
 #include "gen/dimgens.h"
 #include "gen/terrain_layers.h"
 #include "core/registry.h"
@@ -107,6 +108,12 @@ public:
     for (const json& f : L.value("decor", json::array())) {
       const BlockId id = R.blockId(f.value("block", std::string()));
       if (id) decor.push_back(floraOf(id, f));
+    }
+    // the four basics' deposits (data/space/planet_kinds.json resources.basics, tools/port/items_space.py): on every world
+    // unless its land names its own ("basics": [] for none)
+    {
+      const json B = L.contains("basics") ? L["basics"] : planetKinds().value("resources", json::object()).value("basics", json::array());
+      for (const json& f : B) if (const BlockId id = R.blockId(f.value("block", std::string()))) basics.push_back(floraOf(id, f));
     }
     if (L.contains("caves")) { const json& c = L["caves"]; caves = true; vScale = c.value("scale", 32.0); vThr = c.value("threshold", 0.65); vFrom = c.value("from", 6); vUnder = c.value("under", 10); vLava = c.value("lava", -1); }
     for (const json& o : L.value("ores", json::array())) ores.push_back({B(o.value("block", "iron_ore")), o.value("from", 0), o.value("to", 255), o.value("per", 1.0), o.value("size", 4), o.value("craterFloor", false)});
@@ -378,6 +385,7 @@ public:
   void plants(Chunk& c, const int H[16][16], const double into[16][16]) const {
     if (!decor.empty()) place(c, H, into, decor, 7717);
     if (!flora.empty()) place(c, H, into, flora, 7703);
+    if (!basics.empty()) place(c, H, into, basics, 7741);   // (after the plants, on a stream of its own: they stand where they stood)
   }
   void place(Chunk& c, const int H[16][16], const double into[16][16], const std::vector<Flora>& list, int salt) const {
     const Registry& R = reg();
@@ -593,7 +601,7 @@ private:
   BlockId bedrock = 0, lava = 0;
   BlockId deck = 0; double deckLevel = 92, deckAmp = 5, deckScale = 80;
   bool islands = false; int iCell = 72; double iChance = 0.8, iRMin = 9, iRMax = 24, iYMin = 108, iYMax = 168, iDepth = 1;
-  std::vector<Flora> flora, decor;
+  std::vector<Flora> flora, decor, basics;
   static Flora floraOf(BlockId id, const json& f) {
     const std::string on = f.value("on", std::string("surface"));
     Flora F{id, on == "ground" ? 1 : on == "cave" ? 2 : on == "crater" ? 3 : on == "under" ? 4 : 0, f.value("per", 1.0), f.value("below", 999), std::max(1, f.value("cluster", 1))};

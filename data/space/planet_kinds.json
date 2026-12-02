@@ -38,9 +38,12 @@
    "3": {"from": -110, "to": -45, "per": 1.4, "size": 4},
    "4": {"from": -114, "to": -70, "per": 0.8, "size": 3}
   },
-  "starMetal": {"amber": "heliotite_ore", "red": "ruby_ore", "green": "emerald_ore", "blue": "sapphire_ore", "violet": "nebulite_ore"},
+  "starMetal": {"amber": "heliotite_ore", "red": "rubrite_ore", "green": "verdite_ore", "blue": "azurine_ore", "violet": "violite_ore"},
+  "basics": [{"block": "husk_scrub", "on": "surface", "per": 0.4}, {"block": "aerium_cluster", "on": "surface", "per": 0.3}, {"block": "salt_crust", "on": "surface", "per": 0.3}, {"block": "ironstone", "on": "surface", "per": 0.35}],
   "fuel": {"lush": "crude_shale", "arid": "crude_shale", "frozen": "frost_fuel", "ocean": "crude_shale", "volcanic": "gas_pocket", "toxic": "gas_pocket", "crystal": "frost_fuel", "fungal": "crude_shale", "barren": "frost_fuel", "dead": "frost_fuel", "exotic": "gas_pocket"},
   "deep": [
+   {"block": "starheart_ore", "tier": 4, "minDifficulty": 0.88, "chance": 0.7},
+   {"block": "ruby_ore", "tier": 3, "chance": 0.25},
    {"block": "mithril_ore", "tier": 3, "minDifficulty": 0.0, "chance": 0.5},
    {"block": "adamantite_ore", "tier": 4, "minDifficulty": 0.25, "chance": 0.6},
    {"block": "nebulite_ore", "tier": 4, "rings": {"3": 1.0, "2": 0.3}}

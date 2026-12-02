@@ -67,6 +67,8 @@ static std::vector<std::string> deadEndItems() {
   for (auto& r : R.recipes) { for (auto& [c, k] : r.key) addKey(k); for (auto& k : r.items) addKey(k); }
   for (auto& [in, out] : R.smelting) addKey(in);
   if (auto rj = readJson(dataDir() / "recipes.json"); rj && rj->contains("refining") && (*rj)["refining"].is_object()) for (auto& [k, v] : (*rj)["refining"].items()) addKey(k);   // (the refinery's fuels)
+  if (auto rf = readJson(dataDir() / "space" / "refining.json"); rf && rf->contains("recipes"))   // (the refiners' hoppers: sim/refiner.h)
+    for (const json& r : (*rf)["recipes"]) for (const json& i : r.value("in", json::array())) if (i.is_array() && !i.empty() && i[0].is_string()) addKey(i[0].get<std::string>());
   auto keysOf = [&](const json* j) { if (j && j->is_object()) for (auto& [k, v] : j->items()) addKey(k); };
   auto data = [](const char* f) { return readJson(dataDir() / f).value_or(json()); };
   const json quern = data("quern.json"), mach = data("machines.json"), trom = data("trommel.json"), barrel = data("barrel.json"),
@@ -107,7 +109,8 @@ static std::vector<std::string> deadEndItems() {
     "shipModule",   // (a ship part: fitted at a station's ship workshop, sim/ship_builder.h)
     "techModule",   // (a rolled tech upgrade: fitted at an upgrade bench, sim/tool_bench.h)
     "packTech",     // (pack tech: fitted in the pack's sockets in the tablet's Tech tab, sim/jetpack.h)
-    "garment"};   // (clothes are worn in the clothing slots: sim/clothing.h)   // (the ship's parts are fitted to its burnt-out panels, a suit is worn: sim/ship.cpp, sim/suit.h)
+    "garment",      // (clothes are worn in the clothing slots: sim/clothing.h)
+    "hazardPack"};  // (the space consumables used from the hand: sim/hazard_packs.h)   // (the ship's parts are fitted to its burnt-out panels, a suit is worn: sim/ship.cpp, sim/suit.h)
   // what the ship's repairs ask for (data/space/repairs.json "needs": sim/ship.cpp fits them)
   if (auto rj = readJson(dataDir() / "space" / "repairs.json"))
     if (rj->contains("repairs")) for (const json& r : (*rj)["repairs"]) if (r.contains("needs") && r["needs"].is_object()) for (auto& [k, n] : r["needs"].items()) used.insert(k);
