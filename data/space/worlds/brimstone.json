@@ -1,0 +1,11 @@
+{
+ "_doc": "Brimstone's record by hand (gen/planet_record.h). The giant's volcanic moon: black rock, sulphur, lava seas; its land and resources are its card's own (data/space/bodies.json).",
+ "biome": "volcanic", "subType": "lava", "terrain": "hand-made lava craters",
+ "sea": "standard", "fluid": "lava",
+ "flora": 1, "life": 2,
+ "weather": "hot",
+ "hazards": ["lava_vents", "firestorms"],
+ "tier": 4,
+ "palette": {"rock": "blackstone", "rock_dark": "basalt_side", "rock_warm": "magma", "lava": "lava_still", "sand": "soul_sand", "fungus": "shroomlight", "plant": "cactus_side", "chitin": "magmacube", "glow": "magma", "dust": "brown_concrete_powder"},
+ "dominantTier": 3
+}

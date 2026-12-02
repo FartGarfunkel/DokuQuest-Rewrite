@@ -66,6 +66,8 @@ Level::Level(LevelInfo i, const fs::path& folder, ThreadPool* pool, EventBus* ev
   if (!info.layout) info.layout = 1;
   setWorldLayout(info.layout, info.underDepth);   // (before anything asks where a dimension is)
   setGalaxySeed(info.seed);                        // (the stars past the home system follow from it: gen/space_systems.cpp)
+  info.data["farLand"] = farLandFor(info, folder);  // (far worlds set foot on before the planet records keep their land)
+  setFarLandVersions(info.data["farLand"]);
   WorldGenOptions o; o.seed = info.seed; o.genVersion = info.genVersion; o.worldType = info.worldType;
   if (const char* gv = std::getenv("DQ_FORCE_GENVER")) o.genVersion = std::atoi(gv);   // (tests: compare terrain versions)
   o.looseGround = info.rules.is_object() && info.rules.value("immersive", false);
@@ -78,6 +80,16 @@ Level::Level(LevelInfo i, const fs::path& folder, ThreadPool* pool, EventBus* ev
   for (auto& f : lsFactories()) if (auto s = f(*this)) systems.push_back(s);
 }
 Level::~Level() { close(); }
+
+json farLandFor(const LevelInfo& info, const fs::path& folder) {
+  if (info.data.is_object() && info.data.contains("farLand") && info.data["farLand"].is_object()) return info.data["farLand"];
+  json fl = json::object();
+  std::error_code ec;
+  for (int r = REALM_FAR0; r < REALM_FAR0 + FAR_SYSTEMS * FAR_PLANETS; r++)
+    if (fs::exists(folder / ("realm" + std::to_string(r)), ec))
+      fl["s" + std::to_string((r - REALM_FAR0) / FAR_PLANETS) + "p" + std::to_string((r - REALM_FAR0) % FAR_PLANETS)] = 1;
+  return fl;
+}
 
 // the world's ship design, chosen once and kept in its data: the rule shipDesign, else by the seed; a ship already built
 // before there were designs (its realm saved, no design noted) is the scout it was built as

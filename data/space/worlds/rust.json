@@ -1,0 +1,11 @@
+{
+ "_doc": "Rust's record by hand (gen/planet_record.h). Its land and resources are its card's own (data/space/bodies.json): red dust, canyons, polar caps, thin cold air.",
+ "biome": "arid", "subType": "canyons", "terrain": "hand-made canyons",
+ "sea": "none",
+ "flora": 2, "life": 2,
+ "weather": "dust", "storms": "dust", "stormy": 1,
+ "hazards": ["dust_devils"],
+ "tier": 3,
+ "palette": {"rock": "granite", "rock_warm": "red_sandstone", "sand": "red_sand", "dust": "red_sand", "dirt": "coarse_dirt", "plant": "sugar_cane", "grass": "map_239_15", "chitin": "spider", "hide": "camel", "cloud": "pink_wool"},
+ "dominantTier": 2
+}

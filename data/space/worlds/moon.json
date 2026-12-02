@@ -1,0 +1,11 @@
+{
+ "_doc": "The Moon's record by hand (gen/planet_record.h). Its land and its resources are its card's own (data/space/bodies.json, tools/port/starting_system.py): cratered grey rock, frost in the crater floors.",
+ "biome": "barren", "subType": "cratered", "terrain": "hand-made craters",
+ "sea": "none",
+ "flora": 1, "life": 1,
+ "weather": "none",
+ "hazards": ["meteors"],
+ "tier": 2,
+ "palette": {"rock": "tuff", "rock_dark": "basalt_side", "rock_light": "calcite", "sand": "gravel", "dust": "light_gray_concrete_powder", "ice": "ice", "crystal": "redstone_block", "plant": "azalea_top", "chitin": "silverfish", "glow": "pearlescent_froglight_side"},
+ "dominantTier": 2
+}

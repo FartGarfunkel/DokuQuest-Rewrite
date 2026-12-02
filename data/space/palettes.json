@@ -1,0 +1,10570 @@
+{
+ "_doc": "The worlds' palettes (tools/port/procgen_palettes.py; gen/planet_record.h): each kind a list of swatches, every colour from the DokuQuest Base pack's own pictures. A swatch: name (its picture), ramp (four colours dark to light), tags (its hue family: red orange yellow green teal blue purple pink brown grey white black; alien: a family that kind doesn't have at home), climate (grass, foliage, leaf: the colour maps' temperature and humidity bytes that give it, so the ground's tint is the pick). A planet picks one swatch of each kind, within what its kind of world allows (data/space/planet_kinds.json palettes).",
+ "kinds": {
+  "grass": {
+   "swatches": [
+    {
+     "name": "map_15_15",
+     "ramp": [
+      "#496451",
+      "#678d73",
+      "#84b593",
+      "#94cba5"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      15,
+      15
+     ]
+    },
+    {
+     "name": "map_47_15",
+     "ramp": [
+      "#4d644c",
+      "#6d8d6c",
+      "#8cb58a",
+      "#9dcb9b"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      47,
+      15
+     ]
+    },
+    {
+     "name": "map_79_15",
+     "ramp": [
+      "#516448",
+      "#738e65",
+      "#93b682",
+      "#a5cc92"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      79,
+      15
+     ]
+    },
+    {
+     "name": "map_111_15",
+     "ramp": [
+      "#546443",
+      "#778e5e",
+      "#99b679",
+      "#abcc88"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      111,
+      15
+     ]
+    },
+    {
+     "name": "map_143_15",
+     "ramp": [
+      "#59643e",
+      "#7e8e58",
+      "#a1b671",
+      "#b4cc7f"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      143,
+      15
+     ]
+    },
+    {
+     "name": "map_175_15",
+     "ramp": [
+      "#5c6539",
+      "#828f51",
+      "#a7b768",
+      "#bbcd74"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      175,
+      15
+     ]
+    },
+    {
+     "name": "map_207_15",
+     "ramp": [
+      "#606534",
+      "#88904a",
+      "#aeb85f",
+      "#c3ce6a"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      207,
+      15
+     ]
+    },
+    {
+     "name": "map_239_15",
+     "ramp": [
+      "#636630",
+      "#8c9044",
+      "#b4b957",
+      "#cacf61"
+     ],
+     "tags": [
+      "yellow"
+     ],
+     "climate": [
+      239,
+      15
+     ]
+    },
+    {
+     "name": "map_15_47",
+     "ramp": [
+      "#486451",
+      "#668d73",
+      "#83b593",
+      "#93cba5"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      15,
+      47
+     ]
+    },
+    {
+     "name": "map_47_47",
+     "ramp": [
+      "#4c644c",
+      "#6c8e6c",
+      "#8ab68a",
+      "#9bcc9b"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      47,
+      47
+     ]
+    },
+    {
+     "name": "map_79_47",
+     "ramp": [
+      "#4f6447",
+      "#708e65",
+      "#90b681",
+      "#a1cc90"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      79,
+      47
+     ]
+    },
+    {
+     "name": "map_111_47",
+     "ramp": [
+      "#526542",
+      "#758f5e",
+      "#96b778",
+      "#a8cd86"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      111,
+      47
+     ]
+    },
+    {
+     "name": "map_143_47",
+     "ramp": [
+      "#56653d",
+      "#7a9057",
+      "#9cb86f",
+      "#afce7c"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      143,
+      47
+     ]
+    },
+    {
+     "name": "map_175_47",
+     "ramp": [
+      "#586638",
+      "#7d9050",
+      "#a0b966",
+      "#b3cf72"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      175,
+      47
+     ]
+    },
+    {
+     "name": "map_207_47",
+     "ramp": [
+      "#5a6633",
+      "#809149",
+      "#a4ba5d",
+      "#b8d068"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      207,
+      47
+     ]
+    },
+    {
+     "name": "map_239_47",
+     "ramp": [
+      "#5c672e",
+      "#829241",
+      "#a7bb53",
+      "#bbd15d"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      239,
+      47
+     ]
+    },
+    {
+     "name": "map_15_79",
+     "ramp": [
+      "#486451",
+      "#668d73",
+      "#83b593",
+      "#93cba5"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      15,
+      79
+     ]
+    },
+    {
+     "name": "map_47_79",
+     "ramp": [
+      "#4c644c",
+      "#6c8e6c",
+      "#8ab68a",
+      "#9bcc9b"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      47,
+      79
+     ]
+    },
+    {
+     "name": "map_79_79",
+     "ramp": [
+      "#4e6447",
+      "#6f8e65",
+      "#8eb681",
+      "#9fcc90"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      79,
+      79
+     ]
+    },
+    {
+     "name": "map_111_79",
+     "ramp": [
+      "#516541",
+      "#738f5d",
+      "#93b777",
+      "#a5cd85"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      111,
+      79
+     ]
+    },
+    {
+     "name": "map_143_79",
+     "ramp": [
+      "#52663c",
+      "#759055",
+      "#96b96d",
+      "#a8cf7a"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      143,
+      79
+     ]
+    },
+    {
+     "name": "map_175_79",
+     "ramp": [
+      "#546637",
+      "#77914e",
+      "#98ba64",
+      "#aad070"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      175,
+      79
+     ]
+    },
+    {
+     "name": "map_207_79",
+     "ramp": [
+      "#546731",
+      "#779345",
+      "#99bc59",
+      "#abd364"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      207,
+      79
+     ]
+    },
+    {
+     "name": "map_239_79",
+     "ramp": [
+      "#54682b",
+      "#77933e",
+      "#99bd4f",
+      "#abd458"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      239,
+      79
+     ]
+    },
+    {
+     "name": "map_15_111",
+     "ramp": [
+      "#486451",
+      "#668d73",
+      "#83b593",
+      "#93cba5"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      15,
+      111
+     ]
+    },
+    {
+     "name": "map_47_111",
+     "ramp": [
+      "#4b644c",
+      "#6a8e6c",
+      "#88b68a",
+      "#98cc9b"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      47,
+      111
+     ]
+    },
+    {
+     "name": "map_79_111",
+     "ramp": [
+      "#4d6446",
+      "#6d8e64",
+      "#8cb680",
+      "#9dcc8f"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      79,
+      111
+     ]
+    },
+    {
+     "name": "map_111_111",
+     "ramp": [
+      "#4f6541",
+      "#70905c",
+      "#8fb876",
+      "#a0ce84"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      111,
+      111
+     ]
+    },
+    {
+     "name": "map_143_111",
+     "ramp": [
+      "#4f663b",
+      "#709154",
+      "#90ba6c",
+      "#a1d079"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      143,
+      111
+     ]
+    },
+    {
+     "name": "map_175_111",
+     "ramp": [
+      "#4f6736",
+      "#70934c",
+      "#90bc62",
+      "#a1d36e"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      175,
+      111
+     ]
+    },
+    {
+     "name": "map_207_111",
+     "ramp": [
+      "#4e6830",
+      "#6f9344",
+      "#8ebd57",
+      "#9fd461"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      207,
+      111
+     ]
+    },
+    {
+     "name": "map_239_111",
+     "ramp": [
+      "#4d6a29",
+      "#6d963a",
+      "#8cc04b",
+      "#9dd754"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      239,
+      111
+     ]
+    },
+    {
+     "name": "map_15_143",
+     "ramp": [
+      "#486451",
+      "#668d73",
+      "#83b593",
+      "#93cba5"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      15,
+      143
+     ]
+    },
+    {
+     "name": "map_47_143",
+     "ramp": [
+      "#4b644b",
+      "#6a8e6b",
+      "#88b689",
+      "#98cc99"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      47,
+      143
+     ]
+    },
+    {
+     "name": "map_79_143",
+     "ramp": [
+      "#4c6546",
+      "#6c8f63",
+      "#8ab77f",
+      "#9bcd8e"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      79,
+      143
+     ]
+    },
+    {
+     "name": "map_111_143",
+     "ramp": [
+      "#4c6640",
+      "#6c905b",
+      "#8bb975",
+      "#9ccf83"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      111,
+      143
+     ]
+    },
+    {
+     "name": "map_143_143",
+     "ramp": [
+      "#4c673b",
+      "#6c9253",
+      "#8bbb6b",
+      "#9cd178"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      143,
+      143
+     ]
+    },
+    {
+     "name": "map_175_143",
+     "ramp": [
+      "#4b6834",
+      "#6a934a",
+      "#88bd5f",
+      "#98d46a"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      175,
+      143
+     ]
+    },
+    {
+     "name": "map_207_143",
+     "ramp": [
+      "#49692e",
+      "#689542",
+      "#85bf54",
+      "#95d65e"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      207,
+      143
+     ]
+    },
+    {
+     "name": "map_239_143",
+     "ramp": [
+      "#466b27",
+      "#639737",
+      "#7fc247",
+      "#8ed950"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      239,
+      143
+     ]
+    },
+    {
+     "name": "map_15_175",
+     "ramp": [
+      "#486451",
+      "#668d73",
+      "#83b593",
+      "#93cba5"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      15,
+      175
+     ]
+    },
+    {
+     "name": "map_47_175",
+     "ramp": [
+      "#4a644b",
+      "#698e6b",
+      "#87b689",
+      "#97cc99"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      47,
+      175
+     ]
+    },
+    {
+     "name": "map_79_175",
+     "ramp": [
+      "#4b6546",
+      "#6a9063",
+      "#88b87f",
+      "#98ce8e"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      79,
+      175
+     ]
+    },
+    {
+     "name": "map_111_175",
+     "ramp": [
+      "#4b6640",
+      "#6a915a",
+      "#88ba74",
+      "#98d082"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      111,
+      175
+     ]
+    },
+    {
+     "name": "map_143_175",
+     "ramp": [
+      "#496739",
+      "#689251",
+      "#85bb68",
+      "#95d174"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      143,
+      175
+     ]
+    },
+    {
+     "name": "map_175_175",
+     "ramp": [
+      "#476933",
+      "#659449",
+      "#81be5d",
+      "#90d568"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      175,
+      175
+     ]
+    },
+    {
+     "name": "map_207_175",
+     "ramp": [
+      "#436a2d",
+      "#5f973f",
+      "#7ac151",
+      "#89d85b"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      207,
+      175
+     ]
+    },
+    {
+     "name": "map_239_175",
+     "ramp": [
+      "#3e6c25",
+      "#589934",
+      "#71c443",
+      "#7fdc4b"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      239,
+      175
+     ]
+    },
+    {
+     "name": "map_15_207",
+     "ramp": [
+      "#486450",
+      "#668d72",
+      "#83b592",
+      "#93cba4"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      15,
+      207
+     ]
+    },
+    {
+     "name": "map_47_207",
+     "ramp": [
+      "#49644b",
+      "#688e6a",
+      "#85b688",
+      "#95cc98"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      47,
+      207
+     ]
+    },
+    {
+     "name": "map_79_207",
+     "ramp": [
+      "#4a6545",
+      "#699062",
+      "#86b87e",
+      "#96ce8d"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      79,
+      207
+     ]
+    },
+    {
+     "name": "map_111_207",
+     "ramp": [
+      "#49663f",
+      "#67915a",
+      "#84ba73",
+      "#94d081"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      111,
+      207
+     ]
+    },
+    {
+     "name": "map_143_207",
+     "ramp": [
+      "#466839",
+      "#649350",
+      "#80bd67",
+      "#8fd473"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      143,
+      207
+     ]
+    },
+    {
+     "name": "map_175_207",
+     "ramp": [
+      "#436a32",
+      "#5e9647",
+      "#79c05b",
+      "#88d766"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      175,
+      207
+     ]
+    },
+    {
+     "name": "map_207_207",
+     "ramp": [
+      "#3d6c2b",
+      "#57993d",
+      "#6fc44e",
+      "#7cdc57"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      207,
+      207
+     ]
+    },
+    {
+     "name": "map_239_207",
+     "ramp": [
+      "#376d23",
+      "#4e9b31",
+      "#64c73f",
+      "#70df47"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      239,
+      207
+     ]
+    },
+    {
+     "name": "map_15_239",
+     "ramp": [
+      "#486450",
+      "#658d72",
+      "#82b592",
+      "#92cba4"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      15,
+      239
+     ]
+    },
+    {
+     "name": "map_47_239",
+     "ramp": [
+      "#49644b",
+      "#688e6a",
+      "#85b688",
+      "#95cc98"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      47,
+      239
+     ]
+    },
+    {
+     "name": "map_79_239",
+     "ramp": [
+      "#496645",
+      "#679062",
+      "#84b97e",
+      "#94cf8d"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      79,
+      239
+     ]
+    },
+    {
+     "name": "map_111_239",
+     "ramp": [
+      "#47673f",
+      "#659259",
+      "#81bb72",
+      "#90d180"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      111,
+      239
+     ]
+    },
+    {
+     "name": "map_143_239",
+     "ramp": [
+      "#436938",
+      "#5f9450",
+      "#7abe66",
+      "#89d572"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      143,
+      239
+     ]
+    },
+    {
+     "name": "map_175_239",
+     "ramp": [
+      "#3e6a31",
+      "#589745",
+      "#71c159",
+      "#7fd864"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      175,
+      239
+     ]
+    },
+    {
+     "name": "map_207_239",
+     "ramp": [
+      "#386c29",
+      "#4f9a3a",
+      "#65c54a",
+      "#71dd53"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      207,
+      239
+     ]
+    },
+    {
+     "name": "map_239_239",
+     "ramp": [
+      "#306f21",
+      "#449e2f",
+      "#57ca3c",
+      "#61e243"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      239,
+      239
+     ]
+    }
+   ]
+  },
+  "foliage": {
+   "swatches": [
+    {
+     "name": "map_15_15",
+     "ramp": [
+      "#385941",
+      "#4f7e5d",
+      "#65a277",
+      "#71b585"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      15,
+      15
+     ]
+    },
+    {
+     "name": "map_47_15",
+     "ramp": [
+      "#3d593c",
+      "#567e55",
+      "#6ea26d",
+      "#7bb57a"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      47,
+      15
+     ]
+    },
+    {
+     "name": "map_79_15",
+     "ramp": [
+      "#425a36",
+      "#5e7f4c",
+      "#78a362",
+      "#86b76e"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      79,
+      15
+     ]
+    },
+    {
+     "name": "map_111_15",
+     "ramp": [
+      "#465a30",
+      "#647f45",
+      "#80a358",
+      "#8fb763"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      111,
+      15
+     ]
+    },
+    {
+     "name": "map_143_15",
+     "ramp": [
+      "#4b5a2a",
+      "#6b7f3c",
+      "#89a34d",
+      "#99b756"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      143,
+      15
+     ]
+    },
+    {
+     "name": "map_175_15",
+     "ramp": [
+      "#505a24",
+      "#718033",
+      "#91a442",
+      "#a2b84a"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      175,
+      15
+     ]
+    },
+    {
+     "name": "map_207_15",
+     "ramp": [
+      "#555b1f",
+      "#78812c",
+      "#9aa538",
+      "#acb93f"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      207,
+      15
+     ]
+    },
+    {
+     "name": "map_239_15",
+     "ramp": [
+      "#595b19",
+      "#7e8123",
+      "#a2a62d",
+      "#b5ba32"
+     ],
+     "tags": [
+      "yellow"
+     ],
+     "climate": [
+      239,
+      15
+     ]
+    },
+    {
+     "name": "map_15_47",
+     "ramp": [
+      "#385941",
+      "#4f7e5d",
+      "#65a277",
+      "#71b585"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      15,
+      47
+     ]
+    },
+    {
+     "name": "map_47_47",
+     "ramp": [
+      "#3c5a3b",
+      "#557f54",
+      "#6da36c",
+      "#7ab779"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      47,
+      47
+     ]
+    },
+    {
+     "name": "map_79_47",
+     "ramp": [
+      "#405a35",
+      "#5b7f4c",
+      "#75a361",
+      "#83b76d"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      79,
+      47
+     ]
+    },
+    {
+     "name": "map_111_47",
+     "ramp": [
+      "#445a2f",
+      "#617f43",
+      "#7ca356",
+      "#8bb760"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      111,
+      47
+     ]
+    },
+    {
+     "name": "map_143_47",
+     "ramp": [
+      "#485b29",
+      "#65813a",
+      "#82a54b",
+      "#92b954"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      143,
+      47
+     ]
+    },
+    {
+     "name": "map_175_47",
+     "ramp": [
+      "#4b5b23",
+      "#6a8132",
+      "#88a640",
+      "#98ba48"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      175,
+      47
+     ]
+    },
+    {
+     "name": "map_207_47",
+     "ramp": [
+      "#4e5c1d",
+      "#6e8329",
+      "#8da834",
+      "#9ebc3a"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      207,
+      47
+     ]
+    },
+    {
+     "name": "map_239_47",
+     "ramp": [
+      "#505d16",
+      "#71841f",
+      "#91a928",
+      "#a2bd2d"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      239,
+      47
+     ]
+    },
+    {
+     "name": "map_15_79",
+     "ramp": [
+      "#375941",
+      "#4e7e5d",
+      "#64a277",
+      "#70b585"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      15,
+      79
+     ]
+    },
+    {
+     "name": "map_47_79",
+     "ramp": [
+      "#3b5a3b",
+      "#547f54",
+      "#6ca36c",
+      "#79b779"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      47,
+      79
+     ]
+    },
+    {
+     "name": "map_79_79",
+     "ramp": [
+      "#3f5a35",
+      "#597f4b",
+      "#72a360",
+      "#80b76c"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      79,
+      79
+     ]
+    },
+    {
+     "name": "map_111_79",
+     "ramp": [
+      "#425a2f",
+      "#5e8042",
+      "#78a455",
+      "#86b85f"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      111,
+      79
+     ]
+    },
+    {
+     "name": "map_143_79",
+     "ramp": [
+      "#445b28",
+      "#608138",
+      "#7ba648",
+      "#8aba51"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      143,
+      79
+     ]
+    },
+    {
+     "name": "map_175_79",
+     "ramp": [
+      "#455c21",
+      "#62832f",
+      "#7ea83c",
+      "#8dbc43"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      175,
+      79
+     ]
+    },
+    {
+     "name": "map_207_79",
+     "ramp": [
+      "#465e1a",
+      "#638525",
+      "#7faa2f",
+      "#8ebe35"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      207,
+      79
+     ]
+    },
+    {
+     "name": "map_239_79",
+     "ramp": [
+      "#465f13",
+      "#63861b",
+      "#7fac23",
+      "#8ec127"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      239,
+      79
+     ]
+    },
+    {
+     "name": "map_15_111",
+     "ramp": [
+      "#375941",
+      "#4e7e5d",
+      "#64a277",
+      "#70b585"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      15,
+      111
+     ]
+    },
+    {
+     "name": "map_47_111",
+     "ramp": [
+      "#3b5a3b",
+      "#537f54",
+      "#6ba36c",
+      "#78b779"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      47,
+      111
+     ]
+    },
+    {
+     "name": "map_79_111",
+     "ramp": [
+      "#3e5a35",
+      "#577f4b",
+      "#70a360",
+      "#7db76c"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      79,
+      111
+     ]
+    },
+    {
+     "name": "map_111_111",
+     "ramp": [
+      "#3f5b2e",
+      "#5a8142",
+      "#73a554",
+      "#81b95e"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      111,
+      111
+     ]
+    },
+    {
+     "name": "map_143_111",
+     "ramp": [
+      "#405c28",
+      "#5b8338",
+      "#75a848",
+      "#83bc51"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      143,
+      111
+     ]
+    },
+    {
+     "name": "map_175_111",
+     "ramp": [
+      "#405d20",
+      "#5b842d",
+      "#75a93a",
+      "#83bd41"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      175,
+      111
+     ]
+    },
+    {
+     "name": "map_207_111",
+     "ramp": [
+      "#3f5f18",
+      "#5a8622",
+      "#73ac2c",
+      "#81c131"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      207,
+      111
+     ]
+    },
+    {
+     "name": "map_239_111",
+     "ramp": [
+      "#3e6010",
+      "#578817",
+      "#70af1e",
+      "#7dc422"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      239,
+      111
+     ]
+    },
+    {
+     "name": "map_15_143",
+     "ramp": [
+      "#375941",
+      "#4e7e5d",
+      "#64a277",
+      "#70b585"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      15,
+      143
+     ]
+    },
+    {
+     "name": "map_47_143",
+     "ramp": [
+      "#3a5a3b",
+      "#527f53",
+      "#69a36b",
+      "#76b778"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      47,
+      143
+     ]
+    },
+    {
+     "name": "map_79_143",
+     "ramp": [
+      "#3c5a34",
+      "#55804a",
+      "#6da45f",
+      "#7ab86a"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      79,
+      143
+     ]
+    },
+    {
+     "name": "map_111_143",
+     "ramp": [
+      "#3d5c2e",
+      "#568241",
+      "#6ea753",
+      "#7bbb5d"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      111,
+      143
+     ]
+    },
+    {
+     "name": "map_143_143",
+     "ramp": [
+      "#3d5d26",
+      "#568436",
+      "#6ea945",
+      "#7bbd4d"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      143,
+      143
+     ]
+    },
+    {
+     "name": "map_175_143",
+     "ramp": [
+      "#3b5e1e",
+      "#54852b",
+      "#6cab37",
+      "#79c03e"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      175,
+      143
+     ]
+    },
+    {
+     "name": "map_207_143",
+     "ramp": [
+      "#386017",
+      "#508820",
+      "#66ae29",
+      "#72c32e"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      207,
+      143
+     ]
+    },
+    {
+     "name": "map_239_143",
+     "ramp": [
+      "#34610e",
+      "#4a8a14",
+      "#5fb11a",
+      "#6ac61d"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      239,
+      143
+     ]
+    },
+    {
+     "name": "map_15_175",
+     "ramp": [
+      "#365941",
+      "#4d7e5d",
+      "#63a277",
+      "#6fb585"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      15,
+      175
+     ]
+    },
+    {
+     "name": "map_47_175",
+     "ramp": [
+      "#395a3b",
+      "#517f53",
+      "#68a36b",
+      "#74b778"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      47,
+      175
+     ]
+    },
+    {
+     "name": "map_79_175",
+     "ramp": [
+      "#3a5b34",
+      "#538149",
+      "#6aa55e",
+      "#77b969"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      79,
+      175
+     ]
+    },
+    {
+     "name": "map_111_175",
+     "ramp": [
+      "#3b5c2d",
+      "#53823f",
+      "#6ba751",
+      "#78bb5b"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      111,
+      175
+     ]
+    },
+    {
+     "name": "map_143_175",
+     "ramp": [
+      "#395d25",
+      "#508434",
+      "#67a943",
+      "#73bd4b"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      143,
+      175
+     ]
+    },
+    {
+     "name": "map_175_175",
+     "ramp": [
+      "#355f1d",
+      "#4c8729",
+      "#61ad34",
+      "#6dc23a"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      175,
+      175
+     ]
+    },
+    {
+     "name": "map_207_175",
+     "ramp": [
+      "#326114",
+      "#46891d",
+      "#5ab025",
+      "#65c529"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      207,
+      175
+     ]
+    },
+    {
+     "name": "map_239_175",
+     "ramp": [
+      "#2b640c",
+      "#3d8d10",
+      "#4eb515",
+      "#57cb18"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      239,
+      175
+     ]
+    },
+    {
+     "name": "map_15_207",
+     "ramp": [
+      "#365941",
+      "#4d7e5d",
+      "#63a277",
+      "#6fb585"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      15,
+      207
+     ]
+    },
+    {
+     "name": "map_47_207",
+     "ramp": [
+      "#395a3b",
+      "#507f53",
+      "#67a36b",
+      "#73b778"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      47,
+      207
+     ]
+    },
+    {
+     "name": "map_79_207",
+     "ramp": [
+      "#395b33",
+      "#508149",
+      "#67a55d",
+      "#73b968"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      79,
+      207
+     ]
+    },
+    {
+     "name": "map_111_207",
+     "ramp": [
+      "#385c2b",
+      "#50833e",
+      "#66a84f",
+      "#72bc58"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      111,
+      207
+     ]
+    },
+    {
+     "name": "map_143_207",
+     "ramp": [
+      "#355e24",
+      "#4b8533",
+      "#60ab41",
+      "#6cc049"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      143,
+      207
+     ]
+    },
+    {
+     "name": "map_175_207",
+     "ramp": [
+      "#30601b",
+      "#458826",
+      "#58ae31",
+      "#63c337"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      175,
+      207
+     ]
+    },
+    {
+     "name": "map_207_207",
+     "ramp": [
+      "#2a6312",
+      "#3b8c1a",
+      "#4cb421",
+      "#55ca25"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      207,
+      207
+     ]
+    },
+    {
+     "name": "map_239_207",
+     "ramp": [
+      "#226509",
+      "#30900c",
+      "#3eb810",
+      "#45ce12"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      239,
+      207
+     ]
+    },
+    {
+     "name": "map_15_239",
+     "ramp": [
+      "#365941",
+      "#4d7e5c",
+      "#63a276",
+      "#6fb584"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      15,
+      239
+     ]
+    },
+    {
+     "name": "map_47_239",
+     "ramp": [
+      "#385a3a",
+      "#507f53",
+      "#66a36a",
+      "#72b777"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      47,
+      239
+     ]
+    },
+    {
+     "name": "map_79_239",
+     "ramp": [
+      "#385b33",
+      "#4f8149",
+      "#65a65d",
+      "#71ba68"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      79,
+      239
+     ]
+    },
+    {
+     "name": "map_111_239",
+     "ramp": [
+      "#355d2b",
+      "#4c843d",
+      "#61a94e",
+      "#6dbd57"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      111,
+      239
+     ]
+    },
+    {
+     "name": "map_143_239",
+     "ramp": [
+      "#325f23",
+      "#468632",
+      "#5aac40",
+      "#65c148"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      143,
+      239
+     ]
+    },
+    {
+     "name": "map_175_239",
+     "ramp": [
+      "#2b611a",
+      "#3d8925",
+      "#4eb02f",
+      "#57c535"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      175,
+      239
+     ]
+    },
+    {
+     "name": "map_207_239",
+     "ramp": [
+      "#236410",
+      "#328d17",
+      "#40b51e",
+      "#48cb22"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      207,
+      239
+     ]
+    },
+    {
+     "name": "map_239_239",
+     "ramp": [
+      "#196707",
+      "#239209",
+      "#2dbb0c",
+      "#32d10d"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      239,
+      239
+     ]
+    }
+   ]
+  },
+  "leaf": {
+   "swatches": [
+    {
+     "name": "oak_leaves_31_31",
+     "ramp": [
+      "#1d2d20",
+      "#203122",
+      "#273d2b",
+      "#2e4732"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      31,
+      31
+     ]
+    },
+    {
+     "name": "oak_leaves_223_31",
+     "ramp": [
+      "#2a2f0d",
+      "#2d320e",
+      "#383e12",
+      "#424915"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      223,
+      31
+     ]
+    },
+    {
+     "name": "oak_leaves_159_95",
+     "ramp": [
+      "#212f12",
+      "#243314",
+      "#2d3f18",
+      "#34491c"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      159,
+      95
+     ]
+    },
+    {
+     "name": "oak_leaves_95_159",
+     "ramp": [
+      "#1e2e19",
+      "#21321a",
+      "#293e21",
+      "#304826"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      95,
+      159
+     ]
+    },
+    {
+     "name": "oak_leaves_31_223",
+     "ramp": [
+      "#1c2d20",
+      "#1e3122",
+      "#263d2a",
+      "#2c4731"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      31,
+      223
+     ]
+    },
+    {
+     "name": "spruce_leaves_31_31",
+     "ramp": [
+      "#19261b",
+      "#1b2a1d",
+      "#223525",
+      "#283e2c"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      31,
+      31
+     ]
+    },
+    {
+     "name": "spruce_leaves_223_31",
+     "ramp": [
+      "#23270b",
+      "#272b0c",
+      "#313610",
+      "#3a4012"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      223,
+      31
+     ]
+    },
+    {
+     "name": "spruce_leaves_159_95",
+     "ramp": [
+      "#1c270f",
+      "#1f2b11",
+      "#273715",
+      "#2e4019"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      159,
+      95
+     ]
+    },
+    {
+     "name": "spruce_leaves_95_159",
+     "ramp": [
+      "#192614",
+      "#1c2a17",
+      "#23361d",
+      "#2a3f22"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      95,
+      159
+     ]
+    },
+    {
+     "name": "spruce_leaves_31_223",
+     "ramp": [
+      "#18261a",
+      "#1a2a1d",
+      "#213525",
+      "#273e2b"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      31,
+      223
+     ]
+    },
+    {
+     "name": "jungle_leaves_31_31",
+     "ramp": [
+      "#1d2d20",
+      "#203123",
+      "#293e2c",
+      "#355139"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      31,
+      31
+     ]
+    },
+    {
+     "name": "jungle_leaves_223_31",
+     "ramp": [
+      "#2a2f0d",
+      "#2e330f",
+      "#3a4013",
+      "#4c5418"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      223,
+      31
+     ]
+    },
+    {
+     "name": "jungle_leaves_159_95",
+     "ramp": [
+      "#222f12",
+      "#243314",
+      "#2e4119",
+      "#3c5421"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      159,
+      95
+     ]
+    },
+    {
+     "name": "jungle_leaves_95_159",
+     "ramp": [
+      "#1e2e19",
+      "#21321b",
+      "#2a4022",
+      "#37532c"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      95,
+      159
+     ]
+    },
+    {
+     "name": "jungle_leaves_31_223",
+     "ramp": [
+      "#1c2e20",
+      "#1f3122",
+      "#273f2c",
+      "#335239"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      31,
+      223
+     ]
+    },
+    {
+     "name": "mangrove_leaves_31_31",
+     "ramp": [
+      "#324d36",
+      "#3b5b40",
+      "#466c4c",
+      "#56855e"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      31,
+      31
+     ]
+    },
+    {
+     "name": "mangrove_leaves_223_31",
+     "ramp": [
+      "#485017",
+      "#555e1b",
+      "#657020",
+      "#7c8927"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      223,
+      31
+     ]
+    },
+    {
+     "name": "mangrove_leaves_159_95",
+     "ramp": [
+      "#39501f",
+      "#445f25",
+      "#50702c",
+      "#638a35"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      159,
+      95
+     ]
+    },
+    {
+     "name": "mangrove_leaves_95_159",
+     "ramp": [
+      "#344f2a",
+      "#3d5d32",
+      "#496e3b",
+      "#5a8848"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      95,
+      159
+     ]
+    },
+    {
+     "name": "mangrove_leaves_31_223",
+     "ramp": [
+      "#304e36",
+      "#395c40",
+      "#446d4c",
+      "#53865d"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      31,
+      223
+     ]
+    }
+   ]
+  },
+  "leaf_bright": {
+   "swatches": [
+    {
+     "name": "cherry_leaves",
+     "ramp": [
+      "#684b55",
+      "#886a74",
+      "#c89fa9",
+      "#e8ccd4"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "azalea_leaves",
+     "ramp": [
+      "#3a5c32",
+      "#3e6436",
+      "#4e7c43",
+      "#5b914f"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "flowering_azalea_leaves",
+     "ramp": [
+      "#504745",
+      "#406238",
+      "#68675a",
+      "#5d8f51"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "orange_poplar_leaves",
+     "ramp": [
+      "#7f3415",
+      "#943d14",
+      "#ae4914",
+      "#db6516"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "pale_oak_leaves",
+     "ramp": [
+      "#454a44",
+      "#585d57",
+      "#6f756d",
+      "#9ea69c"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "cloud_leaves",
+     "ramp": [
+      "#b7bec5",
+      "#c5ccd5",
+      "#f3f9fb",
+      "#ffffff"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "bn_willow_leaves",
+     "ramp": [
+      "#2c2911",
+      "#38371c",
+      "#414620",
+      "#4f5627"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "dead_red_poplar_leaves",
+     "ramp": [
+      "#651f1f",
+      "#7c2524",
+      "#9a2d27",
+      "#bf382f"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "dead_yellow_poplar_leaves",
+     "ramp": [
+      "#894716",
+      "#a85d24",
+      "#c97628",
+      "#f0ad31"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "dead_orange_poplar_leaves",
+     "ramp": [
+      "#7f3414",
+      "#963d12",
+      "#b24b14",
+      "#dd6716"
+     ],
+     "tags": [
+      "orange"
+     ]
+    }
+   ]
+  },
+  "leaf_dead": {
+   "swatches": [
+    {
+     "name": "dead_oak_leaves",
+     "ramp": [
+      "#5a5a5a",
+      "#797979",
+      "#c1c1c1",
+      "#f2f2f2"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "dead_birch_leaves",
+     "ramp": [
+      "#646464",
+      "#909090",
+      "#b4b4b4",
+      "#ebebeb"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "dead_spruce_leaves",
+     "ramp": [
+      "#373c2d",
+      "#4e5640",
+      "#6e7a5c",
+      "#8d997a"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "dead_jungle_leaves",
+     "ramp": [
+      "#585858",
+      "#8e8e8e",
+      "#b3b3b3",
+      "#d5d5d5"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "dead_acacia_leaves",
+     "ramp": [
+      "#606060",
+      "#868686",
+      "#bcbcbc",
+      "#f2f2f2"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "dead_mangrove_leaves",
+     "ramp": [
+      "#7b7b7b",
+      "#929292",
+      "#acacac",
+      "#d2d2d2"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "dead_cherry_leaves",
+     "ramp": [
+      "#694a55",
+      "#896772",
+      "#cd9faa",
+      "#e9cbd4"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "dead_azalea_leaves",
+     "ramp": [
+      "#3c3c23",
+      "#3d4c22",
+      "#5b6739",
+      "#839f57"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "dead_pale_oak_leaves",
+     "ramp": [
+      "#464b45",
+      "#585d57",
+      "#737a72",
+      "#a2aaa0"
+     ],
+     "tags": [
+      "grey"
+     ]
+    }
+   ]
+  },
+  "leaf_alien": {
+   "swatches": [
+    {
+     "name": "warped_wart_block",
+     "ramp": [
+      "#35888b",
+      "#3d9291",
+      "#479f9a",
+      "#54b2a9"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "nether_wart_block",
+     "ramp": [
+      "#2b080e",
+      "#430d16",
+      "#4c0e19",
+      "#5d1a25"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "sculk",
+     "ramp": [
+      "#081114",
+      "#09171c",
+      "#091c23",
+      "#0a262e"
+     ],
+     "tags": [
+      "black"
+     ]
+    },
+    {
+     "name": "chorus_plant",
+     "ramp": [
+      "#3d173d",
+      "#512a51",
+      "#6b496b",
+      "#987d98"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "chorus_flower",
+     "ramp": [
+      "#492249",
+      "#634063",
+      "#937c91",
+      "#d7d0d6"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "crimson_nylium_top",
+     "ramp": [
+      "#831118",
+      "#961e27",
+      "#ab2a31",
+      "#ce353f"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "warped_nylium_top",
+     "ramp": [
+      "#10675a",
+      "#1c8273",
+      "#2a9a87",
+      "#37c2ab"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "amethyst_block",
+     "ramp": [
+      "#6738a6",
+      "#8150c1",
+      "#a885d6",
+      "#d1beea"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "tube_coral_block",
+     "ramp": [
+      "#154b79",
+      "#265c8b",
+      "#5283b0",
+      "#9cb9d8"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "brain_coral_block",
+     "ramp": [
+      "#4c3440",
+      "#5a3d4c",
+      "#b08099",
+      "#d5a5be"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "bubble_coral_block",
+     "ramp": [
+      "#3f2a54",
+      "#614d76",
+      "#a495b4",
+      "#bfb3ca"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "fire_coral_block",
+     "ramp": [
+      "#642520",
+      "#742c25",
+      "#894943",
+      "#a46b66"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "horn_coral_block",
+     "ramp": [
+      "#894b18",
+      "#a05c1c",
+      "#ae8521",
+      "#cca948"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "red_moss_block",
+     "ramp": [
+      "#64362c",
+      "#7d3633",
+      "#7d3a36",
+      "#903e35"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "shroomlight",
+     "ramp": [
+      "#cd7c1f",
+      "#ea9420",
+      "#febd54",
+      "#ffe38e"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "twisting_vines",
+     "ramp": [
+      "#11374d",
+      "#123f52",
+      "#1c5d63",
+      "#248677"
+     ],
+     "tags": [
+      "teal"
+     ]
+    }
+   ]
+  },
+  "plant": {
+   "swatches": [
+    {
+     "name": "fern_95_95",
+     "ramp": [
+      "#1c2916",
+      "#24341c",
+      "#2e4124",
+      "#3b542e"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      95,
+      95
+     ]
+    },
+    {
+     "name": "fern_223_159",
+     "ramp": [
+      "#172c08",
+      "#1d380a",
+      "#24460c",
+      "#2f5b10"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      223,
+      159
+     ]
+    },
+    {
+     "name": "bush_95_95",
+     "ramp": [
+      "#2a3b21",
+      "#304425",
+      "#38502c",
+      "#436035"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      95,
+      95
+     ]
+    },
+    {
+     "name": "bush_223_159",
+     "ramp": [
+      "#21400b",
+      "#26490d",
+      "#2d570f",
+      "#356812"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      223,
+      159
+     ]
+    },
+    {
+     "name": "kelp_plant",
+     "ramp": [
+      "#2e4d13",
+      "#38561d",
+      "#407616",
+      "#4d9517"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "seagrass",
+     "ramp": [
+      "#394525",
+      "#4a592e",
+      "#5c703a",
+      "#6c7a37"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "vine_95_95",
+     "ramp": [
+      "#182213",
+      "#1f2d19",
+      "#26361e",
+      "#2e4224"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      95,
+      95
+     ]
+    },
+    {
+     "name": "vine_223_159",
+     "ramp": [
+      "#132506",
+      "#193008",
+      "#1e3a0a",
+      "#24470c"
+     ],
+     "tags": [
+      "green"
+     ],
+     "climate": [
+      223,
+      159
+     ]
+    },
+    {
+     "name": "lily_pad",
+     "ramp": [
+      "#374e26",
+      "#3e552d",
+      "#465d35",
+      "#4c633b"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "cactus_side",
+     "ramp": [
+      "#37573b",
+      "#337630",
+      "#428731",
+      "#5c9b30"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "sugar_cane",
+     "ramp": [
+      "#27291c",
+      "#2e3021",
+      "#2f3622",
+      "#3e6630"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "bamboo_stalk",
+     "ramp": [
+      "#446e0d",
+      "#5a7f12",
+      "#689417",
+      "#90b532"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "big_dripleaf_top",
+     "ramp": [
+      "#405224",
+      "#586d26",
+      "#64802c",
+      "#6d8a30"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "small_dripleaf_top",
+     "ramp": [
+      "#354423",
+      "#475924",
+      "#576926",
+      "#5a7524"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "moss_block",
+     "ramp": [
+      "#3c410d",
+      "#434910",
+      "#4e5614",
+      "#67711f"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "azalea_top",
+     "ramp": [
+      "#2c381f",
+      "#3c4a2a",
+      "#596f3c",
+      "#89af53"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "sweet_berry_bush_stage3",
+     "ramp": [
+      "#333820",
+      "#3a4124",
+      "#405224",
+      "#52692f"
+     ],
+     "tags": [
+      "green"
+     ]
+    }
+   ]
+  },
+  "flower": {
+   "swatches": [
+    {
+     "name": "poppy",
+     "ramp": [
+      "#412416",
+      "#7d1b13",
+      "#8f2f21",
+      "#b0432f"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "dandelion",
+     "ramp": [
+      "#223920",
+      "#2d4528",
+      "#406035",
+      "#799348"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "blue_orchid",
+     "ramp": [
+      "#28422b",
+      "#2d696b",
+      "#368592",
+      "#5faec4"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "allium",
+     "ramp": [
+      "#2c3a29",
+      "#46404a",
+      "#63516c",
+      "#725b7c"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "azure_bluet",
+     "ramp": [
+      "#233621",
+      "#2b4126",
+      "#3c5935",
+      "#a3b36f"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "red_tulip",
+     "ramp": [
+      "#3e3021",
+      "#752927",
+      "#a82426",
+      "#7f5534"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "orange_tulip",
+     "ramp": [
+      "#283d24",
+      "#5c582e",
+      "#a66a28",
+      "#d18a25"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "white_tulip",
+     "ramp": [
+      "#243721",
+      "#2a4025",
+      "#3b5534",
+      "#567444"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "pink_tulip",
+     "ramp": [
+      "#273c23",
+      "#4c633d",
+      "#f67784",
+      "#ff9e99"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "oxeye_daisy",
+     "ramp": [
+      "#263923",
+      "#31492b",
+      "#5e6333",
+      "#d0b630"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "cornflower",
+     "ramp": [
+      "#252d51",
+      "#2b4382",
+      "#3e6b9e",
+      "#618ddf"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "lily_of_the_valley",
+     "ramp": [
+      "#263d22",
+      "#33492b",
+      "#3e5934",
+      "#557544"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "wither_rose",
+     "ramp": [
+      "#2c3723",
+      "#353b27",
+      "#3d4930",
+      "#4b6b42"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "torchflower",
+     "ramp": [
+      "#58213c",
+      "#2e5d54",
+      "#9b7f33",
+      "#fbda32"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "pink_petals",
+     "ramp": [
+      "#815161",
+      "#aa5a6f",
+      "#d17892",
+      "#ee94ad"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "lilac_top",
+     "ramp": [
+      "#283d06",
+      "#3b4f11",
+      "#526526",
+      "#708444"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "peony_top",
+     "ramp": [
+      "#0f4000",
+      "#334c27",
+      "#604d65",
+      "#a656b9"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "rose_bush_top",
+     "ramp": [
+      "#1b3510",
+      "#3e3313",
+      "#4e3e18",
+      "#685221"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "sunflower_front",
+     "ramp": [
+      "#e7c611",
+      "#e7c611",
+      "#ebd320",
+      "#edd825"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "cactus_flower",
+     "ramp": [
+      "#c05482",
+      "#d26085",
+      "#d975a1",
+      "#f4c692"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "tiger_lily",
+     "ramp": [
+      "#694f2d",
+      "#747e38",
+      "#998b39",
+      "#de923e"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "golden_dandelion",
+     "ramp": [
+      "#474021",
+      "#655b2d",
+      "#b88f30",
+      "#f6d14e"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    }
+   ]
+  },
+  "fruit": {
+   "swatches": [
+    {
+     "name": "sweet_berry_bush_stage3",
+     "ramp": [
+      "#6e1912",
+      "#3e3c25",
+      "#3e5023",
+      "#646231"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "cave_vines_lit",
+     "ramp": [
+      "#3e3e17",
+      "#425322",
+      "#5a6825",
+      "#907e2b"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "cocoa_stage2",
+     "ramp": [
+      "#472a16",
+      "#55351e",
+      "#634329",
+      "#785738"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "melon_side",
+     "ramp": [
+      "#195c19",
+      "#1f721f",
+      "#248324",
+      "#289428"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "pumpkin_side",
+     "ramp": [
+      "#a75a0b",
+      "#c87114",
+      "#da851a",
+      "#e7982a"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "chorus_flower",
+     "ramp": [
+      "#3e183e",
+      "#4f284f",
+      "#583158",
+      "#674367"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "torchflower",
+     "ramp": [
+      "#58213c",
+      "#2e5d54",
+      "#9b7f33",
+      "#fbda32"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "beetroots_stage3",
+     "ramp": [
+      "#563524",
+      "#5d6a26",
+      "#737f2d",
+      "#839b34"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "carrots_stage3",
+     "ramp": [
+      "#545b20",
+      "#686826",
+      "#76872d",
+      "#999b38"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "potatoes_stage3",
+     "ramp": [
+      "#545e24",
+      "#5f6b28",
+      "#75872f",
+      "#9ba14b"
+     ],
+     "tags": [
+      "green"
+     ]
+    }
+   ]
+  },
+  "bark": {
+   "swatches": [
+    {
+     "name": "oak_log",
+     "ramp": [
+      "#3a3324",
+      "#47402a",
+      "#564d31",
+      "#786a43"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "spruce_log",
+     "ramp": [
+      "#251d19",
+      "#2d241e",
+      "#372c24",
+      "#4e3d33"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "birch_log",
+     "ramp": [
+      "#423d37",
+      "#5f584f",
+      "#7b7266",
+      "#9e968b"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "jungle_log",
+     "ramp": [
+      "#332e14",
+      "#40341a",
+      "#543d22",
+      "#785632"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "acacia_log",
+     "ramp": [
+      "#413a36",
+      "#4b433f",
+      "#564d48",
+      "#70645e"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "dark_oak_log",
+     "ramp": [
+      "#190e00",
+      "#231503",
+      "#2e1d08",
+      "#462d11"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "mangrove_log",
+     "ramp": [
+      "#291d10",
+      "#2f2214",
+      "#372918",
+      "#483722"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "cherry_log",
+     "ramp": [
+      "#39201c",
+      "#452c28",
+      "#523935",
+      "#6c534f"
+     ],
+     "tags": [
+      "red",
+      "alien"
+     ]
+    },
+    {
+     "name": "pale_oak_log",
+     "ramp": [
+      "#352f2e",
+      "#49403e",
+      "#564c4a",
+      "#736664"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "poplar_log",
+     "ramp": [
+      "#503928",
+      "#63462f",
+      "#785637",
+      "#8a6b48"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "bn_willow_log",
+     "ramp": [
+      "#362b1e",
+      "#3e3325",
+      "#463a2a",
+      "#504231"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "crimson_stem",
+     "ramp": [
+      "#7a031b",
+      "#8c0522",
+      "#8d0b29",
+      "#8a152f"
+     ],
+     "tags": [
+      "red",
+      "alien"
+     ]
+    },
+    {
+     "name": "warped_stem",
+     "ramp": [
+      "#42434b",
+      "#364f59",
+      "#3b535e",
+      "#3e5d69"
+     ],
+     "tags": [
+      "blue",
+      "alien"
+     ]
+    },
+    {
+     "name": "mushroom_stem",
+     "ramp": [
+      "#d3ab8a",
+      "#dcb797",
+      "#e4c1a2",
+      "#edccb0"
+     ],
+     "tags": [
+      "orange"
+     ]
+    }
+   ]
+  },
+  "wood": {
+   "swatches": [
+    {
+     "name": "oak_planks",
+     "ramp": [
+      "#47422a",
+      "#625737",
+      "#736a40",
+      "#9d8453"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "spruce_planks",
+     "ramp": [
+      "#2e2910",
+      "#493e1d",
+      "#5b5127",
+      "#856c3a"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "birch_planks",
+     "ramp": [
+      "#918749",
+      "#afa060",
+      "#bdb16e",
+      "#dcc488"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "jungle_planks",
+     "ramp": [
+      "#4e3823",
+      "#6a4c2f",
+      "#7c5c38",
+      "#a97946"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "acacia_planks",
+     "ramp": [
+      "#693c17",
+      "#8c511e",
+      "#a86124",
+      "#cd7e3b"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "dark_oak_planks",
+     "ramp": [
+      "#20150e",
+      "#2b1d13",
+      "#342317",
+      "#442d1e"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "mangrove_planks",
+     "ramp": [
+      "#310b0e",
+      "#4c1718",
+      "#632120",
+      "#7d3028"
+     ],
+     "tags": [
+      "red",
+      "alien"
+     ]
+    },
+    {
+     "name": "cherry_planks",
+     "ramp": [
+      "#5b2920",
+      "#7b4940",
+      "#98665d",
+      "#af7d74"
+     ],
+     "tags": [
+      "red",
+      "alien"
+     ]
+    },
+    {
+     "name": "bamboo_planks",
+     "ramp": [
+      "#554827",
+      "#665931",
+      "#8a7c45",
+      "#ad9e58"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "crimson_planks",
+     "ramp": [
+      "#2c1006",
+      "#3c1508",
+      "#471a0a",
+      "#61210c"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "warped_planks",
+     "ramp": [
+      "#246d84",
+      "#347d8f",
+      "#3e8693",
+      "#53959e"
+     ],
+     "tags": [
+      "teal",
+      "alien"
+     ]
+    },
+    {
+     "name": "pale_oak_planks",
+     "ramp": [
+      "#6f6565",
+      "#a29494",
+      "#d0c1c0",
+      "#e0d8d7"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "poplar_planks",
+     "ramp": [
+      "#473b30",
+      "#7c6e64",
+      "#aea294",
+      "#c8bdab"
+     ],
+     "tags": [
+      "brown"
+     ]
+    }
+   ]
+  },
+  "stem": {
+   "swatches": [
+    {
+     "name": "stripped_oak_log",
+     "ramp": [
+      "#796943",
+      "#968254",
+      "#a1905f",
+      "#ab9c67"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "stripped_birch_log",
+     "ramp": [
+      "#9e8e66",
+      "#bca776",
+      "#c7b682",
+      "#d2c28a"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "stripped_spruce_log",
+     "ramp": [
+      "#584d27",
+      "#726536",
+      "#7c7240",
+      "#857d47"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "stripped_jungle_log",
+     "ramp": [
+      "#6c4f24",
+      "#896531",
+      "#93723a",
+      "#9c7e41"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "stripped_acacia_log",
+     "ramp": [
+      "#8f6442",
+      "#ab7144",
+      "#c1783e",
+      "#cc8245"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "stripped_cherry_log",
+     "ramp": [
+      "#c7958c",
+      "#d4a299",
+      "#e2b0a7",
+      "#f0beb5"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "stripped_crimson_stem",
+     "ramp": [
+      "#965762",
+      "#995c66",
+      "#9c5e69",
+      "#a0636d"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "stripped_warped_stem",
+     "ramp": [
+      "#1e4851",
+      "#24575b",
+      "#30676d",
+      "#417a7c"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "mushroom_stem",
+     "ramp": [
+      "#d3ab8a",
+      "#dcb797",
+      "#e4c1a2",
+      "#edccb0"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "bamboo_stalk",
+     "ramp": [
+      "#446e0d",
+      "#5a7f12",
+      "#689417",
+      "#90b532"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "sugar_cane",
+     "ramp": [
+      "#292b1d",
+      "#2e3021",
+      "#3b4027",
+      "#466231"
+     ],
+     "tags": [
+      "green"
+     ]
+    }
+   ]
+  },
+  "fungus": {
+   "swatches": [
+    {
+     "name": "red_mushroom_block",
+     "ramp": [
+      "#600f08",
+      "#6e1c13",
+      "#792a1f",
+      "#ddcbbb"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "brown_mushroom_block",
+     "ramp": [
+      "#73512d",
+      "#78552f",
+      "#7c5932",
+      "#825e36"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "mushroom_stem",
+     "ramp": [
+      "#d3ab8a",
+      "#dcb797",
+      "#e4c1a2",
+      "#edccb0"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "crimson_fungus",
+     "ramp": [
+      "#99051d",
+      "#bf1020",
+      "#c84c38",
+      "#c68847"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "warped_fungus",
+     "ramp": [
+      "#633348",
+      "#2e6063",
+      "#2c8978",
+      "#6d9463"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "nether_wart_block",
+     "ramp": [
+      "#2b080e",
+      "#430d16",
+      "#4c0e19",
+      "#5d1a25"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "warped_wart_block",
+     "ramp": [
+      "#35888b",
+      "#3d9291",
+      "#479f9a",
+      "#54b2a9"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "shroomlight",
+     "ramp": [
+      "#cd7c1f",
+      "#ea9420",
+      "#febd54",
+      "#ffe38e"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "red_mushroom",
+     "ramp": [
+      "#860c0c",
+      "#903d2e",
+      "#b0675a",
+      "#dcc7bd"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "brown_mushroom",
+     "ramp": [
+      "#4f3520",
+      "#654d35",
+      "#8d6c52",
+      "#c2a184"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "mycelium_top",
+     "ramp": [
+      "#4f3d50",
+      "#58455a",
+      "#665268",
+      "#7a637b"
+     ],
+     "tags": [
+      "pink"
+     ]
+    }
+   ]
+  },
+  "coral": {
+   "swatches": [
+    {
+     "name": "tube_coral_block",
+     "ramp": [
+      "#154b79",
+      "#265c8b",
+      "#5283b0",
+      "#9cb9d8"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "brain_coral_block",
+     "ramp": [
+      "#4c3440",
+      "#5a3d4c",
+      "#b08099",
+      "#d5a5be"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "bubble_coral_block",
+     "ramp": [
+      "#3f2a54",
+      "#614d76",
+      "#a495b4",
+      "#bfb3ca"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "fire_coral_block",
+     "ramp": [
+      "#642520",
+      "#742c25",
+      "#894943",
+      "#a46b66"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "horn_coral_block",
+     "ramp": [
+      "#894b18",
+      "#a05c1c",
+      "#ae8521",
+      "#cca948"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "tube_coral",
+     "ramp": [
+      "#104672",
+      "#235987",
+      "#497caa",
+      "#90b1d2"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "brain_coral",
+     "ramp": [
+      "#4c3440",
+      "#795367",
+      "#bf8ea8",
+      "#d9a8c2"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "bubble_coral",
+     "ramp": [
+      "#3d2952",
+      "#604c74",
+      "#a595b4",
+      "#bfb3ca"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "fire_coral",
+     "ramp": [
+      "#5f231e",
+      "#70332e",
+      "#874742",
+      "#a7706b"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "horn_coral",
+     "ramp": [
+      "#95551a",
+      "#a86d1e",
+      "#ad861f",
+      "#bb9837"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "dead_tube_coral_block",
+     "ramp": [
+      "#4c4c37",
+      "#5d5d48",
+      "#848471",
+      "#bbbbae"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "dead_brain_coral_block",
+     "ramp": [
+      "#504f49",
+      "#5c5952",
+      "#a39f94",
+      "#c5c1b6"
+     ],
+     "tags": [
+      "grey"
+     ]
+    }
+   ]
+  },
+  "moss": {
+   "swatches": [
+    {
+     "name": "moss_block",
+     "ramp": [
+      "#3e400d",
+      "#4c4e11",
+      "#5a5e16",
+      "#70731e"
+     ],
+     "tags": [
+      "brown",
+      "alien"
+     ]
+    },
+    {
+     "name": "pale_moss_block",
+     "ramp": [
+      "#515650",
+      "#595e58",
+      "#626660",
+      "#6f766e"
+     ],
+     "tags": [
+      "grey",
+      "alien"
+     ]
+    },
+    {
+     "name": "red_moss_block",
+     "ramp": [
+      "#64362c",
+      "#7d3633",
+      "#7d3a36",
+      "#903e35"
+     ],
+     "tags": [
+      "red",
+      "alien"
+     ]
+    },
+    {
+     "name": "mossy_cobblestone",
+     "ramp": [
+      "#2c3b24",
+      "#33442a",
+      "#405136",
+      "#585e4d"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "mossy_stone_bricks",
+     "ramp": [
+      "#48563f",
+      "#5f6a5a",
+      "#727a6e",
+      "#8b8f89"
+     ],
+     "tags": [
+      "grey",
+      "alien"
+     ]
+    },
+    {
+     "name": "azalea_leaves",
+     "ramp": [
+      "#3a5c32",
+      "#3e6436",
+      "#4e7c43",
+      "#5b914f"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "glow_lichen",
+     "ramp": [
+      "#465b61",
+      "#55737e",
+      "#638592",
+      "#8fa19f"
+     ],
+     "tags": [
+      "blue",
+      "alien"
+     ]
+    },
+    {
+     "name": "vine_leaves",
+     "ramp": [
+      "#576068",
+      "#858b92",
+      "#aaafb4",
+      "#d4d7d9"
+     ],
+     "tags": [
+      "grey",
+      "alien"
+     ]
+    },
+    {
+     "name": "green_bitter_sprouts",
+     "ramp": [
+      "#676249",
+      "#7a785b",
+      "#878d65",
+      "#949b63"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "cave_vines_plant",
+     "ramp": [
+      "#433211",
+      "#3a4d1e",
+      "#465726",
+      "#586f25"
+     ],
+     "tags": [
+      "green"
+     ]
+    }
+   ]
+  },
+  "vine": {
+   "swatches": [
+    {
+     "name": "vine",
+     "ramp": [
+      "#353535",
+      "#464646",
+      "#545454",
+      "#666666"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "weeping_vines",
+     "ramp": [
+      "#5a0000",
+      "#6c0300",
+      "#840012",
+      "#e86621"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "twisting_vines",
+     "ramp": [
+      "#11374d",
+      "#123f52",
+      "#1c5d63",
+      "#248677"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "cave_vines",
+     "ramp": [
+      "#3f3a16",
+      "#3f4f1e",
+      "#506328",
+      "#5a7524"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "hanging_roots",
+     "ramp": [
+      "#42311e",
+      "#554029",
+      "#6b5337",
+      "#836746"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "kelp",
+     "ramp": [
+      "#2d5111",
+      "#3b5b1e",
+      "#3f7913",
+      "#529d18"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "weeping_vines_plant",
+     "ramp": [
+      "#660200",
+      "#890714",
+      "#db232a",
+      "#eb6525"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "twisting_vines_plant",
+     "ramp": [
+      "#11384e",
+      "#184659",
+      "#1f6567",
+      "#2a937d"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "cave_vines_plant",
+     "ramp": [
+      "#433211",
+      "#3a4d1e",
+      "#465726",
+      "#586f25"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "cave_vines_lit",
+     "ramp": [
+      "#3e3e17",
+      "#425322",
+      "#5a6825",
+      "#907e2b"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "mangrove_roots_side",
+     "ramp": [
+      "#20160c",
+      "#291e11",
+      "#362818",
+      "#493822"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "vine_hanging_stems_1",
+     "ramp": [
+      "#372f27",
+      "#3b332a",
+      "#483d32",
+      "#5d5041"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "lilypad_roots",
+     "ramp": [
+      "#222401",
+      "#2c2f01",
+      "#393d01",
+      "#444a00"
+     ],
+     "tags": [
+      "brown"
+     ]
+    }
+   ]
+  },
+  "spore": {
+   "swatches": [
+    {
+     "name": "spore_blossom",
+     "ramp": [
+      "#7a375f",
+      "#b34b8c",
+      "#d7619e",
+      "#e27cb0"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "crimson_roots",
+     "ramp": [
+      "#36030e",
+      "#46030d",
+      "#620311",
+      "#73060a"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "warped_roots",
+     "ramp": [
+      "#083333",
+      "#065056",
+      "#048e98",
+      "#03b0aa"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "nether_sprouts",
+     "ramp": [
+      "#003530",
+      "#014844",
+      "#047178",
+      "#079bae"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "sculk",
+     "ramp": [
+      "#081114",
+      "#09171c",
+      "#091c23",
+      "#0a262e"
+     ],
+     "tags": [
+      "black"
+     ]
+    },
+    {
+     "name": "glow_lichen",
+     "ramp": [
+      "#465b61",
+      "#55737e",
+      "#638592",
+      "#8fa19f"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "purple_bitter_sprouts",
+     "ramp": [
+      "#3f2f43",
+      "#523e56",
+      "#5f4f68",
+      "#655c74"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "red_bitter_sprouts",
+     "ramp": [
+      "#5f4132",
+      "#744a35",
+      "#9f4635",
+      "#ba5b3d"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "green_bitter_sprouts",
+     "ramp": [
+      "#676249",
+      "#7a785b",
+      "#878d65",
+      "#949b63"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "open_eyeblossom",
+     "ramp": [
+      "#515f54",
+      "#687765",
+      "#98a392",
+      "#dedbc3"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "spore_blossom_base",
+     "ramp": [
+      "#495b25",
+      "#576a26",
+      "#5a7524",
+      "#6a8630"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "nether_wart_roots",
+     "ramp": [
+      "#3e1014",
+      "#47191c",
+      "#532728",
+      "#773236"
+     ],
+     "tags": [
+      "red"
+     ]
+    }
+   ]
+  },
+  "rock": {
+   "swatches": [
+    {
+     "name": "stone",
+     "ramp": [
+      "#666766",
+      "#7a7b79",
+      "#868785",
+      "#939595"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "andesite",
+     "ramp": [
+      "#2f3b3a",
+      "#3f4c4a",
+      "#4a5755",
+      "#596666"
+     ],
+     "tags": [
+      "teal",
+      "alien"
+     ]
+    },
+    {
+     "name": "diorite",
+     "ramp": [
+      "#747474",
+      "#909090",
+      "#9c9c9c",
+      "#aeaeae"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "granite",
+     "ramp": [
+      "#643120",
+      "#87452f",
+      "#93513b",
+      "#a8644c"
+     ],
+     "tags": [
+      "orange",
+      "alien"
+     ]
+    },
+    {
+     "name": "tuff",
+     "ramp": [
+      "#535353",
+      "#616161",
+      "#717171",
+      "#888888"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "calcite",
+     "ramp": [
+      "#b3b1ae",
+      "#bfbdba",
+      "#cac7c4",
+      "#d8d5d2"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "deepslate",
+     "ramp": [
+      "#272522",
+      "#4a4741",
+      "#5c5a54",
+      "#75726e"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "basalt_side",
+     "ramp": [
+      "#424344",
+      "#565855",
+      "#5e605d",
+      "#6c6e6b"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "blackstone",
+     "ramp": [
+      "#1b1918",
+      "#201e1d",
+      "#2b2826",
+      "#353131"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "dripstone_block",
+     "ramp": [
+      "#4a3e37",
+      "#725f56",
+      "#91837b",
+      "#bcb3ad"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "cobblestone",
+     "ramp": [
+      "#464745",
+      "#525354",
+      "#6f706c",
+      "#898b8b"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "smooth_basalt",
+     "ramp": [
+      "#424342",
+      "#5d5e5c",
+      "#656664",
+      "#6f716d"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "mossy_cobblestone",
+     "ramp": [
+      "#2c3b24",
+      "#33442a",
+      "#405136",
+      "#585e4d"
+     ],
+     "tags": [
+      "green",
+      "alien"
+     ]
+    }
+   ]
+  },
+  "rock_dark": {
+   "swatches": [
+    {
+     "name": "basalt_side",
+     "ramp": [
+      "#424344",
+      "#565855",
+      "#5e605d",
+      "#6c6e6b"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "blackstone",
+     "ramp": [
+      "#1b1918",
+      "#201e1d",
+      "#2b2826",
+      "#353131"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "deepslate",
+     "ramp": [
+      "#272522",
+      "#4a4741",
+      "#5c5a54",
+      "#75726e"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "obsidian",
+     "ramp": [
+      "#1a1a1b",
+      "#212123",
+      "#272729",
+      "#302f34"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "smooth_basalt",
+     "ramp": [
+      "#424342",
+      "#5d5e5c",
+      "#656664",
+      "#6f716d"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "tuff",
+     "ramp": [
+      "#535353",
+      "#616161",
+      "#717171",
+      "#888888"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "polished_blackstone",
+     "ramp": [
+      "#171519",
+      "#201d25",
+      "#211e26",
+      "#222028"
+     ],
+     "tags": [
+      "black"
+     ]
+    },
+    {
+     "name": "crying_obsidian",
+     "ramp": [
+      "#271441",
+      "#291f3a",
+      "#2c213c",
+      "#332b3f"
+     ],
+     "tags": [
+      "purple"
+     ]
+    }
+   ]
+  },
+  "rock_light": {
+   "swatches": [
+    {
+     "name": "calcite",
+     "ramp": [
+      "#b3b1ae",
+      "#bfbdba",
+      "#cac7c4",
+      "#d8d5d2"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "diorite",
+     "ramp": [
+      "#747474",
+      "#909090",
+      "#9c9c9c",
+      "#aeaeae"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "quartz_block_side",
+     "ramp": [
+      "#e2e0d4",
+      "#e7e7da",
+      "#e8e7db",
+      "#ecebe2"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "end_stone",
+     "ramp": [
+      "#787556",
+      "#858261",
+      "#928f6b",
+      "#a5a283"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "smooth_stone",
+     "ramp": [
+      "#6c6d69",
+      "#989997",
+      "#9d9f9c",
+      "#a4a7a7"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "bone_block_side",
+     "ramp": [
+      "#bab7a7",
+      "#d0cdbc",
+      "#d8d4c3",
+      "#dddaca"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "white_terracotta",
+     "ramp": [
+      "#988e87",
+      "#afa59e",
+      "#c3b8b1",
+      "#dacec5"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "dripstone_block",
+     "ramp": [
+      "#4a3e37",
+      "#725f56",
+      "#91837b",
+      "#bcb3ad"
+     ],
+     "tags": [
+      "brown"
+     ]
+    }
+   ]
+  },
+  "rock_warm": {
+   "swatches": [
+    {
+     "name": "granite",
+     "ramp": [
+      "#643120",
+      "#87452f",
+      "#93513b",
+      "#a8644c"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "terracotta",
+     "ramp": [
+      "#5f351f",
+      "#693b22",
+      "#714026",
+      "#7b4629"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "red_terracotta",
+     "ramp": [
+      "#58251d",
+      "#622920",
+      "#6a2d23",
+      "#743126"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "orange_terracotta",
+     "ramp": [
+      "#6a2c0b",
+      "#77310b",
+      "#81360c",
+      "#8c3a0e"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "brown_terracotta",
+     "ramp": [
+      "#331d11",
+      "#3a2113",
+      "#3e2314",
+      "#442616"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "yellow_terracotta",
+     "ramp": [
+      "#704a03",
+      "#7d5205",
+      "#885a06",
+      "#936208"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "red_sandstone",
+     "ramp": [
+      "#985e32",
+      "#a86836",
+      "#ad6b38",
+      "#af6c39"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "netherrack",
+     "ramp": [
+      "#35191b",
+      "#492323",
+      "#56292a",
+      "#693234"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "dripstone_block",
+     "ramp": [
+      "#4a3e37",
+      "#725f56",
+      "#91837b",
+      "#bcb3ad"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "magma",
+     "ramp": [
+      "#432015",
+      "#4a2519",
+      "#5b2d1f",
+      "#c24e0c"
+     ],
+     "tags": [
+      "brown"
+     ]
+    }
+   ]
+  },
+  "rock_cold": {
+   "swatches": [
+    {
+     "name": "prismarine",
+     "ramp": [
+      "#356e5e",
+      "#418673",
+      "#4ea08a",
+      "#56ad96"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "dark_prismarine",
+     "ramp": [
+      "#24382f",
+      "#284137",
+      "#2c5442",
+      "#325c51"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "blue_terracotta",
+     "ramp": [
+      "#2f3b66",
+      "#34416f",
+      "#384676",
+      "#3e4c7d"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "cyan_terracotta",
+     "ramp": [
+      "#2e4544",
+      "#334d4c",
+      "#375251",
+      "#3b5957"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "light_blue_terracotta",
+     "ramp": [
+      "#3d4b81",
+      "#42538b",
+      "#475894",
+      "#4e609d"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "packed_ice",
+     "ramp": [
+      "#c0dcf0",
+      "#c0dcf0",
+      "#c0dcf0",
+      "#c1ddf1"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "warped_nylium_top",
+     "ramp": [
+      "#10675a",
+      "#1c8273",
+      "#2a9a87",
+      "#37c2ab"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "sculk",
+     "ramp": [
+      "#081114",
+      "#09171c",
+      "#091c23",
+      "#0a262e"
+     ],
+     "tags": [
+      "black"
+     ]
+    }
+   ]
+  },
+  "rock_odd": {
+   "swatches": [
+    {
+     "name": "end_stone",
+     "ramp": [
+      "#787556",
+      "#858261",
+      "#928f6b",
+      "#a5a283"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "purpur_block",
+     "ramp": [
+      "#4a405e",
+      "#64577e",
+      "#726493",
+      "#85779f"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "crimson_nylium_top",
+     "ramp": [
+      "#831118",
+      "#961e27",
+      "#ab2a31",
+      "#ce353f"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "warped_nylium_top",
+     "ramp": [
+      "#10675a",
+      "#1c8273",
+      "#2a9a87",
+      "#37c2ab"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "soul_soil",
+     "ramp": [
+      "#311f15",
+      "#402e23",
+      "#4a382d",
+      "#5e4c41"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "netherrack",
+     "ramp": [
+      "#35191b",
+      "#492323",
+      "#56292a",
+      "#693234"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "crying_obsidian",
+     "ramp": [
+      "#271441",
+      "#291f3a",
+      "#2c213c",
+      "#332b3f"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "amethyst_block",
+     "ramp": [
+      "#6738a6",
+      "#8150c1",
+      "#a885d6",
+      "#d1beea"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "magenta_terracotta",
+     "ramp": [
+      "#581d42",
+      "#622049",
+      "#6a234f",
+      "#742656"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "purple_terracotta",
+     "ramp": [
+      "#482b4a",
+      "#503052",
+      "#573459",
+      "#5f3861"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "pink_terracotta",
+     "ramp": [
+      "#662c30",
+      "#6e3033",
+      "#763337",
+      "#7e373a"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "lime_terracotta",
+     "ramp": [
+      "#4e6120",
+      "#576c24",
+      "#5d7327",
+      "#667f2a"
+     ],
+     "tags": [
+      "green"
+     ]
+    }
+   ]
+  },
+  "sand": {
+   "swatches": [
+    {
+     "name": "sand",
+     "ramp": [
+      "#bfb08b",
+      "#c9ba93",
+      "#cebd95",
+      "#d4c399"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "red_sand",
+     "ramp": [
+      "#975528",
+      "#a25c2c",
+      "#a45e2d",
+      "#a9602f"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "desert_sand",
+     "ramp": [
+      "#ae7b49",
+      "#b27f4c",
+      "#c48c53",
+      "#d09659"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "pink_sand",
+     "ramp": [
+      "#ecab86",
+      "#f1b28b",
+      "#f3b78e",
+      "#f6c598"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "silver_sand",
+     "ramp": [
+      "#a7a8a6",
+      "#b5b7b3",
+      "#c0c2bd",
+      "#cbcdc7"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "glimmersand",
+     "ramp": [
+      "#e1dac1",
+      "#eee6cc",
+      "#f3ead0",
+      "#faf2d7"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "soul_sand",
+     "ramp": [
+      "#422e21",
+      "#4f382b",
+      "#594234",
+      "#7a6355"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "gravel",
+     "ramp": [
+      "#524c46",
+      "#59524b",
+      "#625950",
+      "#7f7c78"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "sandstone_top",
+     "ramp": [
+      "#a8a077",
+      "#c2bb92",
+      "#ccc69e",
+      "#cfc99d"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "red_sandstone_top",
+     "ramp": [
+      "#89552d",
+      "#a16335",
+      "#ab6a37",
+      "#ad6b38"
+     ],
+     "tags": [
+      "orange"
+     ]
+    }
+   ]
+  },
+  "dirt": {
+   "swatches": [
+    {
+     "name": "dirt",
+     "ramp": [
+      "#4e372b",
+      "#6b4834",
+      "#8a6143",
+      "#ac8058"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "coarse_dirt",
+     "ramp": [
+      "#44332a",
+      "#664533",
+      "#805b40",
+      "#a57b56"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "podzol_top",
+     "ramp": [
+      "#36250f",
+      "#473114",
+      "#5d401a",
+      "#855b23"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "rooted_dirt",
+     "ramp": [
+      "#2c371d",
+      "#5d432f",
+      "#7b593e",
+      "#a27955"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "mud",
+     "ramp": [
+      "#29201c",
+      "#362b24",
+      "#43362f",
+      "#54463e"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "mycelium_top",
+     "ramp": [
+      "#4f3d50",
+      "#58455a",
+      "#665268",
+      "#7a637b"
+     ],
+     "tags": [
+      "pink",
+      "alien"
+     ]
+    },
+    {
+     "name": "soul_soil",
+     "ramp": [
+      "#311f15",
+      "#402e23",
+      "#4a382d",
+      "#5e4c41"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "clay",
+     "ramp": [
+      "#969ca8",
+      "#9aa0ab",
+      "#9aa0ab",
+      "#9fa5af"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "packed_mud",
+     "ramp": [
+      "#4f3b2a",
+      "#5e4a39",
+      "#6e5a49",
+      "#7d6958"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "farmland",
+     "ramp": [
+      "#2d2217",
+      "#3a2b1e",
+      "#493825",
+      "#5d462d"
+     ],
+     "tags": [
+      "brown"
+     ]
+    }
+   ]
+  },
+  "snow": {
+   "swatches": [
+    {
+     "name": "snow",
+     "ramp": [
+      "#e3ecf5",
+      "#e8f1f9",
+      "#edf4fb",
+      "#f2f8fe"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "powder_snow",
+     "ramp": [
+      "#cfdae3",
+      "#d3dfe6",
+      "#d9e4eb",
+      "#e0e9f0"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "snow_layer",
+     "ramp": [
+      "#8fa0ac",
+      "#bec9cf",
+      "#d9e0e7",
+      "#e1e6ed"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "grass_block_snow",
+     "ramp": [
+      "#4a392a",
+      "#695136",
+      "#a0744d",
+      "#ebedee"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "mycelium_side_snow",
+     "ramp": [
+      "#3e3033",
+      "#4e3e41",
+      "#685453",
+      "#a9a4a8"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "podzol_side_snow",
+     "ramp": [
+      "#3a2d28",
+      "#564137",
+      "#765d4f",
+      "#ada8a8"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "white_concrete_powder",
+     "ramp": [
+      "#cecece",
+      "#d7d7d7",
+      "#dbdbdb",
+      "#e0e0e0"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "light_blue_concrete_powder",
+     "ramp": [
+      "#286988",
+      "#2e6f8d",
+      "#31728f",
+      "#357592"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "pink_concrete_powder",
+     "ramp": [
+      "#ee9aad",
+      "#f6a2b4",
+      "#f9a4b6",
+      "#fda8ba"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "light_gray_concrete_powder",
+     "ramp": [
+      "#b0b0b0",
+      "#b9b9b9",
+      "#bdbdbd",
+      "#c3c3c3"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "calcite",
+     "ramp": [
+      "#b3b1ae",
+      "#bfbdba",
+      "#cac7c4",
+      "#d8d5d2"
+     ],
+     "tags": [
+      "white"
+     ]
+    }
+   ]
+  },
+  "ice": {
+   "swatches": [
+    {
+     "name": "ice",
+     "ramp": [
+      "#c0dcf0",
+      "#c0dcf0",
+      "#c0dcf0",
+      "#c1ddf1"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "blue_ice",
+     "ramp": [
+      "#68b2f9",
+      "#a0c9f3",
+      "#acd2f3",
+      "#bbdcf5"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "frosted_ice_3",
+     "ramp": [
+      "#b1c8f0",
+      "#b1ccf0",
+      "#bfd8ed",
+      "#e1e1e1"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "packed_ice_particle",
+     "ramp": [
+      "#86aacb",
+      "#94badd",
+      "#a0c8ef",
+      "#b0daff"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "blue_ice_particle",
+     "ramp": [
+      "#4da1f4",
+      "#6ab7fa",
+      "#86c7fc",
+      "#b4dffe"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "light_blue_stained_glass",
+     "ramp": [
+      "#453c28",
+      "#6a93b4",
+      "#6bb7ff",
+      "#6db7fe"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "cyan_stained_glass",
+     "ramp": [
+      "#322e1f",
+      "#356c5c",
+      "#009f9f",
+      "#0c9d9a"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "white_stained_glass",
+     "ramp": [
+      "#8e826c",
+      "#ffffff",
+      "#ffffff",
+      "#ffffff"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "prismarine",
+     "ramp": [
+      "#356e5e",
+      "#418673",
+      "#4ea08a",
+      "#56ad96"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "diamond_block",
+     "ramp": [
+      "#2a5d59",
+      "#408c86",
+      "#72bfb9",
+      "#d7edec"
+     ],
+     "tags": [
+      "teal"
+     ]
+    }
+   ]
+  },
+  "crystal": {
+   "swatches": [
+    {
+     "name": "amethyst_block",
+     "ramp": [
+      "#6738a6",
+      "#8150c1",
+      "#a885d6",
+      "#d1beea"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "amethyst_cluster",
+     "ramp": [
+      "#6d4fa7",
+      "#8060bc",
+      "#a17ddf",
+      "#e5b9eb"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "prismarine",
+     "ramp": [
+      "#356e5e",
+      "#418673",
+      "#4ea08a",
+      "#56ad96"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "sea_lantern",
+     "ramp": [
+      "#24392f",
+      "#2a473b",
+      "#819d94",
+      "#e1ebe2"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "quartz_block_side",
+     "ramp": [
+      "#e2e0d4",
+      "#e7e7da",
+      "#e8e7db",
+      "#ecebe2"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "diamond_block",
+     "ramp": [
+      "#2a5d59",
+      "#408c86",
+      "#72bfb9",
+      "#d7edec"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "emerald_block",
+     "ramp": [
+      "#0e6f1f",
+      "#118c28",
+      "#17c037",
+      "#76e98b"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "lapis_block",
+     "ramp": [
+      "#354064",
+      "#35509f",
+      "#476edd",
+      "#95b3f8"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "redstone_block",
+     "ramp": [
+      "#450a0a",
+      "#680e0e",
+      "#9c1616",
+      "#ce1e1e"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "budding_amethyst",
+     "ramp": [
+      "#563891",
+      "#6a4ca4",
+      "#8261be",
+      "#bb8bea"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "blue_ice",
+     "ramp": [
+      "#68b2f9",
+      "#a0c9f3",
+      "#acd2f3",
+      "#bbdcf5"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "glowstone",
+     "ramp": [
+      "#3f230a",
+      "#553c14",
+      "#a37736",
+      "#fcce87"
+     ],
+     "tags": [
+      "orange"
+     ]
+    }
+   ]
+  },
+  "ore": {
+   "swatches": [
+    {
+     "name": "diamond_ore",
+     "ramp": [
+      "#224750",
+      "#2f7e91",
+      "#39bcd9",
+      "#89e4f5"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "emerald_ore",
+     "ramp": [
+      "#0c8a24",
+      "#0e9e3c",
+      "#16cb75",
+      "#4aebc3"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "lapis_ore",
+     "ramp": [
+      "#393f5c",
+      "#3c4a6f",
+      "#45669c",
+      "#629bd3"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "redstone_ore",
+     "ramp": [
+      "#540606",
+      "#790908",
+      "#941110",
+      "#a72a28"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "gold_ore",
+     "ramp": [
+      "#493a1d",
+      "#87642b",
+      "#dda72a",
+      "#fbf265"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "copper_ore",
+     "ramp": [
+      "#504227",
+      "#965925",
+      "#cb752b",
+      "#ccca73"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "iron_ore",
+     "ramp": [
+      "#4c150a",
+      "#652e1a",
+      "#8e462c",
+      "#ca7545"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "coal_ore",
+     "ramp": [
+      "#3f3f35",
+      "#404034",
+      "#4d4a41",
+      "#525043"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "nether_quartz_ore",
+     "ramp": [
+      "#3a1c1c",
+      "#492322",
+      "#5a2a2c",
+      "#8f6451"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "ruby_ore",
+     "ramp": [
+      "#96162d",
+      "#d02946",
+      "#fd405f",
+      "#ff5171"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "sapphire_ore",
+     "ramp": [
+      "#071f65",
+      "#193ea8",
+      "#2a56d6",
+      "#396bf0"
+     ],
+     "tags": [
+      "blue"
+     ]
+    }
+   ]
+  },
+  "metal": {
+   "swatches": [
+    {
+     "name": "iron_block",
+     "ramp": [
+      "#3c4344",
+      "#626262",
+      "#8a909c",
+      "#c5c6c6"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "gold_block",
+     "ramp": [
+      "#734928",
+      "#a66d2b",
+      "#e4aa29",
+      "#eced71"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "copper_block",
+     "ramp": [
+      "#6c3d14",
+      "#a65f1e",
+      "#de8f48",
+      "#eec39e"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "exposed_copper",
+     "ramp": [
+      "#554626",
+      "#816535",
+      "#a9915c",
+      "#bebc9d"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "weathered_copper",
+     "ramp": [
+      "#3d563a",
+      "#5c704a",
+      "#7b9269",
+      "#90b498"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "oxidized_copper",
+     "ramp": [
+      "#205f43",
+      "#319267",
+      "#5dc999",
+      "#a8e2c8"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "netherite_block",
+     "ramp": [
+      "#262626",
+      "#3b3b3b",
+      "#585858",
+      "#777777"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "raw_iron_block",
+     "ramp": [
+      "#642f11",
+      "#8b4a25",
+      "#b5683c",
+      "#d5946f"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "raw_gold_block",
+     "ramp": [
+      "#cd9200",
+      "#f8b206",
+      "#ffc535",
+      "#ffd97a"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "raw_copper_block",
+     "ramp": [
+      "#8c4600",
+      "#f17d09",
+      "#ff9e3c",
+      "#ffc486"
+     ],
+     "tags": [
+      "orange"
+     ]
+    }
+   ]
+  },
+  "lava": {
+   "swatches": [
+    {
+     "name": "lava_still",
+     "ramp": [
+      "#a91600",
+      "#d83900",
+      "#f05f00",
+      "#fa8900"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "lava_flow",
+     "ramp": [
+      "#c61f00",
+      "#dd3e00",
+      "#ef6400",
+      "#f59700"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "magma",
+     "ramp": [
+      "#432015",
+      "#4a2519",
+      "#5b2d1f",
+      "#c24e0c"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "magma_e",
+     "ramp": [
+      "#280a0b",
+      "#3f1414",
+      "#761e15",
+      "#ed460a"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "shroomlight",
+     "ramp": [
+      "#cd7c1f",
+      "#ea9420",
+      "#febd54",
+      "#ffe38e"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "ochre_froglight_side",
+     "ramp": [
+      "#4770ae",
+      "#cbb08a",
+      "#eacd9d",
+      "#f9eac9"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "resin_block",
+     "ramp": [
+      "#581411",
+      "#872516",
+      "#cf5a17",
+      "#ed9433"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "honey_block_side",
+     "ramp": [
+      "#7c5220",
+      "#c27b1a",
+      "#eca22b",
+      "#f4bf4d"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "orange_concrete",
+     "ramp": [
+      "#bd5700",
+      "#c66200",
+      "#cc6700",
+      "#d47200"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "red_concrete",
+     "ramp": [
+      "#601515",
+      "#661a1c",
+      "#691d1f",
+      "#6d2223"
+     ],
+     "tags": [
+      "red"
+     ]
+    }
+   ]
+  },
+  "mud": {
+   "swatches": [
+    {
+     "name": "mud",
+     "ramp": [
+      "#29201c",
+      "#362b24",
+      "#43362f",
+      "#54463e"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "packed_mud",
+     "ramp": [
+      "#4f3b2a",
+      "#5e4a39",
+      "#6e5a49",
+      "#7d6958"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "mud_bricks",
+     "ramp": [
+      "#3a291c",
+      "#5a4636",
+      "#6d5948",
+      "#776351"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "muddy_mangrove_roots_top",
+     "ramp": [
+      "#20180f",
+      "#291f15",
+      "#32271a",
+      "#413424"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "clay",
+     "ramp": [
+      "#969ca8",
+      "#9aa0ab",
+      "#9aa0ab",
+      "#9fa5af"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "soul_soil",
+     "ramp": [
+      "#311f15",
+      "#402e23",
+      "#4a382d",
+      "#5e4c41"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "mangrove_roots_top",
+     "ramp": [
+      "#20170d",
+      "#2b1f12",
+      "#342616",
+      "#44341f"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "brown_concrete_powder",
+     "ramp": [
+      "#5e3d20",
+      "#634325",
+      "#664527",
+      "#69482a"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "brown_terracotta",
+     "ramp": [
+      "#331d11",
+      "#3a2113",
+      "#3e2314",
+      "#442616"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "coarse_dirt",
+     "ramp": [
+      "#44332a",
+      "#664533",
+      "#805b40",
+      "#a57b56"
+     ],
+     "tags": [
+      "brown"
+     ]
+    }
+   ]
+  },
+  "bone": {
+   "swatches": [
+    {
+     "name": "bone_block_side",
+     "ramp": [
+      "#bab7a7",
+      "#d0cdbc",
+      "#d8d4c3",
+      "#dddaca"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "bone_block_top",
+     "ramp": [
+      "#aaa588",
+      "#b8b39a",
+      "#cac6b1",
+      "#d5d1be"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "calcite",
+     "ramp": [
+      "#b3b1ae",
+      "#bfbdba",
+      "#cac7c4",
+      "#d8d5d2"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "dripstone_block",
+     "ramp": [
+      "#4a3e37",
+      "#725f56",
+      "#91837b",
+      "#bcb3ad"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "be_dragon_bone_block_side",
+     "ramp": [
+      "#847973",
+      "#9e938a",
+      "#aba096",
+      "#bab1a5"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "white_terracotta",
+     "ramp": [
+      "#988e87",
+      "#afa59e",
+      "#c3b8b1",
+      "#dacec5"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "diorite",
+     "ramp": [
+      "#747474",
+      "#909090",
+      "#9c9c9c",
+      "#aeaeae"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "quartz_block_side",
+     "ramp": [
+      "#e2e0d4",
+      "#e7e7da",
+      "#e8e7db",
+      "#ecebe2"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "birch_planks",
+     "ramp": [
+      "#918749",
+      "#afa060",
+      "#bdb16e",
+      "#dcc488"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "end_stone",
+     "ramp": [
+      "#787556",
+      "#858261",
+      "#928f6b",
+      "#a5a283"
+     ],
+     "tags": [
+      "brown"
+     ]
+    }
+   ]
+  },
+  "fur": {
+   "swatches": [
+    {
+     "name": "wolf",
+     "ramp": [
+      "#232323",
+      "#3b3b3b",
+      "#6a6a6a",
+      "#cecbc9"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "wolf_ashen",
+     "ramp": [
+      "#6c767e",
+      "#869098",
+      "#b9c3cb",
+      "#fdfdfd"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "wolf_black",
+     "ramp": [
+      "#040404",
+      "#090909",
+      "#131313",
+      "#272626"
+     ],
+     "tags": [
+      "black"
+     ]
+    },
+    {
+     "name": "wolf_chestnut",
+     "ramp": [
+      "#c9a896",
+      "#e9c8b6",
+      "#fbdfcd",
+      "#fee7d5"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "wolf_rusty",
+     "ramp": [
+      "#884125",
+      "#97542b",
+      "#a76233",
+      "#b66f3f"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "wolf_snowy",
+     "ramp": [
+      "#d9d9d9",
+      "#f1f1f1",
+      "#fefefe",
+      "#ffffff"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "wolf_spotted",
+     "ramp": [
+      "#2f2d34",
+      "#39373f",
+      "#837f85",
+      "#e3dbdb"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "wolf_striped",
+     "ramp": [
+      "#a58458",
+      "#cda979",
+      "#dabd8d",
+      "#dcc494"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "wolf_woods",
+     "ramp": [
+      "#7e532d",
+      "#90653d",
+      "#a2774f",
+      "#a97e56"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "fox",
+     "ramp": [
+      "#ea881a",
+      "#e29936",
+      "#e6b765",
+      "#ecdba6"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "fox_snow",
+     "ramp": [
+      "#8a9c92",
+      "#c1d6cf",
+      "#dff0ea",
+      "#ecf9f9"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "polarbear",
+     "ramp": [
+      "#c3bfb5",
+      "#d9d5ca",
+      "#e5e1d5",
+      "#f0eddf"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "panda_brown",
+     "ramp": [
+      "#86837c",
+      "#bebcb5",
+      "#d3d1cb",
+      "#e7e5df"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "goat",
+     "ramp": [
+      "#b1a69b",
+      "#d6c9bd",
+      "#e6ddd4",
+      "#eee8e2"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "llama_brown",
+     "ramp": [
+      "#221208",
+      "#431f0f",
+      "#602e14",
+      "#77471e"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "llama_creamy",
+     "ramp": [
+      "#534433",
+      "#7b6e5f",
+      "#a79a88",
+      "#bdb09d"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "llama_gray",
+     "ramp": [
+      "#45423c",
+      "#55534e",
+      "#605e5b",
+      "#6d6a69"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "llama_white",
+     "ramp": [
+      "#6b6364",
+      "#bbb1b6",
+      "#e1dadc",
+      "#f7f2f1"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "rabbit_brown",
+     "ramp": [
+      "#41372b",
+      "#504435",
+      "#605140",
+      "#705f4c"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "rabbit_black",
+     "ramp": [
+      "#040404",
+      "#070707",
+      "#0b0b0b",
+      "#161616"
+     ],
+     "tags": [
+      "black"
+     ]
+    },
+    {
+     "name": "rabbit_gold",
+     "ramp": [
+      "#dcd189",
+      "#e5da90",
+      "#eadf94",
+      "#f0e69c"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "rabbit_salt",
+     "ramp": [
+      "#3e3429",
+      "#524739",
+      "#615444",
+      "#726454"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "camel",
+     "ramp": [
+      "#ab814c",
+      "#dcab64",
+      "#e4ba72",
+      "#eaca89"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "black",
+     "ramp": [
+      "#121111",
+      "#191818",
+      "#1e1e1e",
+      "#878883"
+     ],
+     "tags": [
+      "black"
+     ]
+    },
+    {
+     "name": "ocelot",
+     "ramp": [
+      "#5d4e35",
+      "#907146",
+      "#b89c76",
+      "#d6bd9a"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "red",
+     "ramp": [
+      "#541a17",
+      "#7f2723",
+      "#8c2a25",
+      "#a02f29"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "cow_temperate",
+     "ramp": [
+      "#27221d",
+      "#27221d",
+      "#312a25",
+      "#4b3f36"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "cow_warm",
+     "ramp": [
+      "#1f1814",
+      "#2a2018",
+      "#372921",
+      "#664836"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "cow_cold",
+     "ramp": [
+      "#463424",
+      "#533e2a",
+      "#644a33",
+      "#886647"
+     ],
+     "tags": [
+      "brown"
+     ]
+    }
+   ]
+  },
+  "hide": {
+   "swatches": [
+    {
+     "name": "pig_temperate",
+     "ramp": [
+      "#ab747d",
+      "#bc858e",
+      "#deacb7",
+      "#f6c7d7"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "pig_warm",
+     "ramp": [
+      "#553b1f",
+      "#97713f",
+      "#a8834e",
+      "#baa06a"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "pig_cold",
+     "ramp": [
+      "#484037",
+      "#645748",
+      "#968069",
+      "#a6947e"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "hoglin",
+     "ramp": [
+      "#423128",
+      "#574237",
+      "#735947",
+      "#8f735e"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "strider",
+     "ramp": [
+      "#2a1413",
+      "#391715",
+      "#451a18",
+      "#662421"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "strider_cold",
+     "ramp": [
+      "#241f26",
+      "#2c252e",
+      "#362d39",
+      "#534358"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "sniffer",
+     "ramp": [
+      "#300e0c",
+      "#36100e",
+      "#3d1917",
+      "#6a4232"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "camel",
+     "ramp": [
+      "#ab814c",
+      "#dcab64",
+      "#e4ba72",
+      "#eaca89"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "dolphin",
+     "ramp": [
+      "#666666",
+      "#757575",
+      "#8f8f8f",
+      "#d2d2d2"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "piglin",
+     "ramp": [
+      "#c4c2be",
+      "#cbc9c5",
+      "#e0deda",
+      "#e4e2df"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "zombified_piglin",
+     "ramp": [
+      "#3b221a",
+      "#463731",
+      "#625145",
+      "#967d6a"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "goat",
+     "ramp": [
+      "#b1a69b",
+      "#d6c9bd",
+      "#e6ddd4",
+      "#eee8e2"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "armadillo",
+     "ramp": [
+      "#846748",
+      "#8f714f",
+      "#9c7f59",
+      "#ad8e5f"
+     ],
+     "tags": [
+      "orange"
+     ]
+    }
+   ]
+  },
+  "scale": {
+   "swatches": [
+    {
+     "name": "turtle",
+     "ramp": [
+      "#61563b",
+      "#8b7857",
+      "#a79872",
+      "#ccbf9c"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "axolotl_blue",
+     "ramp": [
+      "#4d56ac",
+      "#6d77d7",
+      "#8f97e1",
+      "#a6ade7"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "axolotl_cyan",
+     "ramp": [
+      "#5788b2",
+      "#7cb0dd",
+      "#99c2e5",
+      "#aeceea"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "axolotl_gold",
+     "ramp": [
+      "#ae7a00",
+      "#d99e06",
+      "#e3b72d",
+      "#e9c659"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "axolotl_lucy",
+     "ramp": [
+      "#ad5d86",
+      "#d77dab",
+      "#e19cc0",
+      "#e7b1cd"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "axolotl_wild",
+     "ramp": [
+      "#5a3c27",
+      "#775034",
+      "#90623f",
+      "#9d6c45"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "frog_cold",
+     "ramp": [
+      "#447241",
+      "#497b45",
+      "#4f824c",
+      "#598d56"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "frog_temperate",
+     "ramp": [
+      "#552b1a",
+      "#8b4c34",
+      "#96553b",
+      "#a96c4a"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "frog_warm",
+     "ramp": [
+      "#8e8b8e",
+      "#afa9af",
+      "#beb8be",
+      "#d7d0d6"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "guardian",
+     "ramp": [
+      "#19221f",
+      "#1e2926",
+      "#36524c",
+      "#547a74"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "guardian_elder",
+     "ramp": [
+      "#4c4c4c",
+      "#5e5e5e",
+      "#757574",
+      "#b3b2b0"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "cod",
+     "ramp": [
+      "#617898",
+      "#7391b3",
+      "#81a0c1",
+      "#96b0cd"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "salmon",
+     "ramp": [
+      "#8c3137",
+      "#a13840",
+      "#c0454f",
+      "#eb646f"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "pufferfish",
+     "ramp": [
+      "#a49958",
+      "#c0b26a",
+      "#cebf6e",
+      "#d3c566"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "sniffer",
+     "ramp": [
+      "#300e0c",
+      "#36100e",
+      "#3d1917",
+      "#6a4232"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "armadillo",
+     "ramp": [
+      "#846748",
+      "#8f714f",
+      "#9c7f59",
+      "#ad8e5f"
+     ],
+     "tags": [
+      "orange"
+     ]
+    }
+   ]
+  },
+  "feather": {
+   "swatches": [
+    {
+     "name": "chicken",
+     "ramp": [
+      "#b6b09c",
+      "#ccc6af",
+      "#dad4bf",
+      "#e8e3d1"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "chicken_cold",
+     "ramp": [
+      "#474441",
+      "#585451",
+      "#6e6a66",
+      "#8b8681"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "chicken_temperate",
+     "ramp": [
+      "#8f938b",
+      "#a5aba0",
+      "#c7cac4",
+      "#e7eae6"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "chicken_warm",
+     "ramp": [
+      "#5a452c",
+      "#705737",
+      "#896c48",
+      "#b3905e"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "parrot_blue",
+     "ramp": [
+      "#1f2c6c",
+      "#283a89",
+      "#3149a8",
+      "#3d57ba"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "parrot_green",
+     "ramp": [
+      "#4b7416",
+      "#5f921e",
+      "#76b523",
+      "#89d226"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "parrot_grey",
+     "ramp": [
+      "#5c5d5a",
+      "#757774",
+      "#92948f",
+      "#b7b7b4"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "parrot_red_blue",
+     "ramp": [
+      "#831e14",
+      "#ab271d",
+      "#c62921",
+      "#d44e3d"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "parrot_yellow_blue",
+     "ramp": [
+      "#1a6e68",
+      "#248e86",
+      "#28b2a4",
+      "#32cabd"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "bat",
+     "ramp": [
+      "#2a1e11",
+      "#332619",
+      "#413425",
+      "#524330"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "bee",
+     "ramp": [
+      "#553c19",
+      "#93682e",
+      "#d6a742",
+      "#f8d560"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    }
+   ]
+  },
+  "shell": {
+   "swatches": [
+    {
+     "name": "shulker_white",
+     "ramp": [
+      "#716e6a",
+      "#a7a399",
+      "#c5c2b8",
+      "#e2e1d9"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "shulker_gray",
+     "ramp": [
+      "#1e1f1e",
+      "#363835",
+      "#454540",
+      "#605f55"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "shulker_black",
+     "ramp": [
+      "#0c0d0c",
+      "#111211",
+      "#1b1b18",
+      "#45423b"
+     ],
+     "tags": [
+      "black"
+     ]
+    },
+    {
+     "name": "shulker_brown",
+     "ramp": [
+      "#2f2518",
+      "#4a3d2c",
+      "#584934",
+      "#8b8064"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "shulker_red",
+     "ramp": [
+      "#410609",
+      "#6d1517",
+      "#831f22",
+      "#a02c2f"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "shulker_orange",
+     "ramp": [
+      "#733821",
+      "#ae5c38",
+      "#c56f46",
+      "#dc8455"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "shulker_yellow",
+     "ramp": [
+      "#614e2e",
+      "#ac8348",
+      "#cc9f57",
+      "#e2c879"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "shulker_lime",
+     "ramp": [
+      "#52703c",
+      "#66964c",
+      "#73ae53",
+      "#87ca60"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "shulker_green",
+     "ramp": [
+      "#212f1a",
+      "#365f2c",
+      "#437d37",
+      "#519842"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "shulker_cyan",
+     "ramp": [
+      "#15353a",
+      "#1f5559",
+      "#256874",
+      "#2e7a92"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "shulker_light_blue",
+     "ramp": [
+      "#4b5267",
+      "#727c9b",
+      "#8499bf",
+      "#8aa8d0"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "shulker_blue",
+     "ramp": [
+      "#142549",
+      "#1f3d7c",
+      "#274d9b",
+      "#2f60b6"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "shulker_purple",
+     "ramp": [
+      "#2b1c37",
+      "#432b57",
+      "#573872",
+      "#614082"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "shulker_magenta",
+     "ramp": [
+      "#543259",
+      "#81488b",
+      "#9b57a8",
+      "#ae64c4"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "shulker_pink",
+     "ramp": [
+      "#833e43",
+      "#bf7d83",
+      "#cf8e95",
+      "#e3aab4"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "shulker_light_gray",
+     "ramp": [
+      "#56615a",
+      "#7b867f",
+      "#919b93",
+      "#b4bfb7"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "turtle",
+     "ramp": [
+      "#61563b",
+      "#8b7857",
+      "#a79872",
+      "#ccbf9c"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "armadillo_scute",
+     "ramp": [
+      "#84674a",
+      "#8d7051",
+      "#a08360",
+      "#b2936f"
+     ],
+     "tags": [
+      "orange"
+     ]
+    }
+   ]
+  },
+  "chitin": {
+   "swatches": [
+    {
+     "name": "spider",
+     "ramp": [
+      "#211d1e",
+      "#3d3b3c",
+      "#6a6e6e",
+      "#b8bbbb"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "cave_spider",
+     "ramp": [
+      "#010308",
+      "#020711",
+      "#05142c",
+      "#2d5387"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "silverfish",
+     "ramp": [
+      "#535353",
+      "#6b6b6b",
+      "#777777",
+      "#949494"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "endermite",
+     "ramp": [
+      "#21172b",
+      "#3a284b",
+      "#3c2a4d",
+      "#402d52"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "bee",
+     "ramp": [
+      "#553c19",
+      "#93682e",
+      "#d6a742",
+      "#f8d560"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "magmacube",
+     "ramp": [
+      "#1b0f0e",
+      "#1f1110",
+      "#221312",
+      "#542217"
+     ],
+     "tags": [
+      "black"
+     ]
+    },
+    {
+     "name": "blaze",
+     "ramp": [
+      "#b36d08",
+      "#f2b20d",
+      "#ffdd20",
+      "#fff858"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "honeycomb_block",
+     "ramp": [
+      "#b7760e",
+      "#c68712",
+      "#cf9515",
+      "#e0b13a"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "resin_block",
+     "ramp": [
+      "#571310",
+      "#7c2115",
+      "#bb481a",
+      "#e77216"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "obsidian",
+     "ramp": [
+      "#1a1a1b",
+      "#212123",
+      "#272729",
+      "#302f34"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "purpur_block",
+     "ramp": [
+      "#4c4260",
+      "#65587f",
+      "#726593",
+      "#85779f"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "dark_prismarine",
+     "ramp": [
+      "#24382f",
+      "#283f36",
+      "#2d5342",
+      "#315b4f"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "brown_terracotta",
+     "ramp": [
+      "#331d11",
+      "#3a2113",
+      "#3e2314",
+      "#442616"
+     ],
+     "tags": [
+      "brown"
+     ]
+    }
+   ]
+  },
+  "slime": {
+   "swatches": [
+    {
+     "name": "slime",
+     "ramp": [
+      "#365222",
+      "#48772a",
+      "#70b046",
+      "#a2e474"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "magmacube",
+     "ramp": [
+      "#1b0f0e",
+      "#1f1110",
+      "#221312",
+      "#542217"
+     ],
+     "tags": [
+      "black"
+     ]
+    },
+    {
+     "name": "glow_squid",
+     "ramp": [
+      "#2e4962",
+      "#265c67",
+      "#216c7b",
+      "#3898a8"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "squid",
+     "ramp": [
+      "#203848",
+      "#234559",
+      "#2a5167",
+      "#43738d"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "allay",
+     "ramp": [
+      "#25c7ed",
+      "#38ddf4",
+      "#50edfb",
+      "#89fcff"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "vex",
+     "ramp": [
+      "#23110f",
+      "#331513",
+      "#521817",
+      "#9a2c21"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "breeze",
+     "ramp": [
+      "#1d1a2b",
+      "#31293d",
+      "#433c53",
+      "#5b546f"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "slime_block",
+     "ramp": [
+      "#3c84b4",
+      "#3f89bb",
+      "#5498c6",
+      "#589bc7"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "honey_block_side",
+     "ramp": [
+      "#7c5220",
+      "#c27b1a",
+      "#eca22b",
+      "#f4bf4d"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "verdant_froglight_side",
+     "ramp": [
+      "#cce9c8",
+      "#d6f1d0",
+      "#def5d7",
+      "#e6f9df"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "pearlescent_froglight_side",
+     "ramp": [
+      "#e9c9cc",
+      "#f2d8ce",
+      "#fcedd5",
+      "#fff8dd"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "ochre_froglight_side",
+     "ramp": [
+      "#e4ad5b",
+      "#eac17e",
+      "#f3d9aa",
+      "#f8e9c7"
+     ],
+     "tags": [
+      "orange"
+     ]
+    }
+   ]
+  },
+  "underbelly": {
+   "swatches": [
+    {
+     "name": "white_wool",
+     "ramp": [
+      "#eeeae2",
+      "#f5f3f0",
+      "#f6f7f3",
+      "#fbfaf9"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "light_gray_wool",
+     "ramp": [
+      "#605f5f",
+      "#787878",
+      "#7a7a7a",
+      "#7d7d7d"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "birch_planks",
+     "ramp": [
+      "#918749",
+      "#afa060",
+      "#bdb16e",
+      "#dcc488"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "bone_block_side",
+     "ramp": [
+      "#bab7a7",
+      "#d0cdbc",
+      "#d8d4c3",
+      "#dddaca"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "calcite",
+     "ramp": [
+      "#b3b1ae",
+      "#bfbdba",
+      "#cac7c4",
+      "#d8d5d2"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "sandstone_top",
+     "ramp": [
+      "#a8a077",
+      "#c2bb92",
+      "#ccc69e",
+      "#cfc99d"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "white_terracotta",
+     "ramp": [
+      "#988e87",
+      "#afa59e",
+      "#c3b8b1",
+      "#dacec5"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "mushroom_stem",
+     "ramp": [
+      "#d3ab8a",
+      "#dcb797",
+      "#e4c1a2",
+      "#edccb0"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "pink_wool",
+     "ramp": [
+      "#964862",
+      "#b3607c",
+      "#b46380",
+      "#b76682"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "yellow_terracotta",
+     "ramp": [
+      "#704a03",
+      "#7d5205",
+      "#885a06",
+      "#936208"
+     ],
+     "tags": [
+      "brown"
+     ]
+    }
+   ]
+  },
+  "membrane": {
+   "swatches": [
+    {
+     "name": "phantom",
+     "ramp": [
+      "#232b51",
+      "#232f59",
+      "#263b71",
+      "#2f488f"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "bat",
+     "ramp": [
+      "#2a1e11",
+      "#332619",
+      "#413425",
+      "#524330"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "glow_squid",
+     "ramp": [
+      "#2e4962",
+      "#265c67",
+      "#216c7b",
+      "#3898a8"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "squid",
+     "ramp": [
+      "#203848",
+      "#234559",
+      "#2a5167",
+      "#43738d"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "allay",
+     "ramp": [
+      "#25c7ed",
+      "#38ddf4",
+      "#50edfb",
+      "#89fcff"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "vex",
+     "ramp": [
+      "#23110f",
+      "#331513",
+      "#521817",
+      "#9a2c21"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "breeze",
+     "ramp": [
+      "#1d1a2b",
+      "#31293d",
+      "#433c53",
+      "#5b546f"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "axolotl_lucy",
+     "ramp": [
+      "#ad5d86",
+      "#d77dab",
+      "#e19cc0",
+      "#e7b1cd"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "axolotl_blue",
+     "ramp": [
+      "#4d56ac",
+      "#6d77d7",
+      "#8f97e1",
+      "#a6ade7"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "frog_warm",
+     "ramp": [
+      "#8e8b8e",
+      "#afa9af",
+      "#beb8be",
+      "#d7d0d6"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "frog_cold",
+     "ramp": [
+      "#447241",
+      "#497b45",
+      "#4f824c",
+      "#598d56"
+     ],
+     "tags": [
+      "green"
+     ]
+    }
+   ]
+  },
+  "eye": {
+   "swatches": [
+    {
+     "name": "redstone_block",
+     "ramp": [
+      "#450a0a",
+      "#680e0e",
+      "#9c1616",
+      "#ce1e1e"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "emerald_block",
+     "ramp": [
+      "#0e6f1f",
+      "#118c28",
+      "#17c037",
+      "#76e98b"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "lapis_block",
+     "ramp": [
+      "#354064",
+      "#35509f",
+      "#476edd",
+      "#95b3f8"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "gold_block",
+     "ramp": [
+      "#734928",
+      "#a66d2b",
+      "#e4aa29",
+      "#eced71"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "glowstone",
+     "ramp": [
+      "#3f230a",
+      "#553c14",
+      "#a37736",
+      "#fcce87"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "sea_lantern",
+     "ramp": [
+      "#24392f",
+      "#2a473b",
+      "#819d94",
+      "#e1ebe2"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "amethyst_block",
+     "ramp": [
+      "#6738a6",
+      "#8150c1",
+      "#a885d6",
+      "#d1beea"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "end_portal_frame_eye",
+     "ramp": [
+      "#081d23",
+      "#10292e",
+      "#284f47",
+      "#73a76e"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "diamond_block",
+     "ramp": [
+      "#2a5d59",
+      "#408c86",
+      "#72bfb9",
+      "#d7edec"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "ochre_froglight_side",
+     "ramp": [
+      "#4770ae",
+      "#cbb08a",
+      "#eacd9d",
+      "#f9eac9"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "verdant_froglight_side",
+     "ramp": [
+      "#476fae",
+      "#90bfa3",
+      "#b9dfbc",
+      "#def5d7"
+     ],
+     "tags": [
+      "green"
+     ]
+    }
+   ]
+  },
+  "glow": {
+   "swatches": [
+    {
+     "name": "glowstone",
+     "ramp": [
+      "#432a0c",
+      "#573e15",
+      "#a27535",
+      "#f8c370"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "shroomlight",
+     "ramp": [
+      "#cd7c1f",
+      "#e9931f",
+      "#febc52",
+      "#ffe18b"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "sea_lantern",
+     "ramp": [
+      "#23382e",
+      "#273d34",
+      "#2b4b3d",
+      "#325b52"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "glow_lichen",
+     "ramp": [
+      "#475b61",
+      "#52707a",
+      "#5e7f8a",
+      "#7b908f"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "ochre_froglight_side",
+     "ramp": [
+      "#3458a7",
+      "#929d9f",
+      "#e7b76f",
+      "#efcf97"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "verdant_froglight_side",
+     "ramp": [
+      "#24349f",
+      "#4172ac",
+      "#70a1af",
+      "#89bf97"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "pearlescent_froglight_side",
+     "ramp": [
+      "#212d9e",
+      "#3761a8",
+      "#5f90b7",
+      "#a398cb"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "redstone_lamp_on",
+     "ramp": [
+      "#463e29",
+      "#847442",
+      "#efdd72",
+      "#fdfa8d"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "jack_o_lantern",
+     "ramp": [
+      "#b34d0b",
+      "#cb7515",
+      "#ed921d",
+      "#fdcc28"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "end_rod",
+     "ramp": [
+      "#593e6c",
+      "#725391",
+      "#825da7",
+      "#8766a8"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "cave_vines_lit",
+     "ramp": [
+      "#3e3e17",
+      "#425322",
+      "#5a6825",
+      "#907e2b"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "magma",
+     "ramp": [
+      "#432015",
+      "#4a2519",
+      "#5b2d1f",
+      "#c24e0c"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "amethyst_cluster",
+     "ramp": [
+      "#6b4da5",
+      "#7d5db8",
+      "#9672d5",
+      "#c69af3"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "crying_obsidian",
+     "ramp": [
+      "#2b0f53",
+      "#320e64",
+      "#380f6d",
+      "#3d166b"
+     ],
+     "tags": [
+      "purple"
+     ]
+    }
+   ]
+  },
+  "water": {
+   "swatches": [
+    {
+     "name": "prismarine",
+     "ramp": [
+      "#356e5e",
+      "#418673",
+      "#4ea08a",
+      "#56ad96"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "dark_prismarine",
+     "ramp": [
+      "#24382f",
+      "#284137",
+      "#2c5442",
+      "#325c51"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "warped_wart_block",
+     "ramp": [
+      "#35888b",
+      "#3d9291",
+      "#479f9a",
+      "#54b2a9"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "tube_coral_block",
+     "ramp": [
+      "#154b79",
+      "#265c8b",
+      "#5283b0",
+      "#9cb9d8"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "blue_ice",
+     "ramp": [
+      "#68b2f9",
+      "#a0c9f3",
+      "#acd2f3",
+      "#bbdcf5"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "cyan_terracotta",
+     "ramp": [
+      "#2e4544",
+      "#334d4c",
+      "#375251",
+      "#3b5957"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "cyan_concrete_powder",
+     "ramp": [
+      "#67b8bc",
+      "#6dc0c6",
+      "#6ec7cb",
+      "#6fd0d2"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "light_blue_concrete_powder",
+     "ramp": [
+      "#286988",
+      "#2e6f8d",
+      "#31728f",
+      "#357592"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "blue_concrete_powder",
+     "ramp": [
+      "#191f54",
+      "#1d2561",
+      "#1e2666",
+      "#21296f"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "lime_concrete_powder",
+     "ramp": [
+      "#75992d",
+      "#7fa236",
+      "#84a639",
+      "#89ac3e"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "purple_concrete_powder",
+     "ramp": [
+      "#6e368b",
+      "#753d91",
+      "#773f93",
+      "#7c4497"
+     ],
+     "tags": [
+      "purple",
+      "alien"
+     ]
+    },
+    {
+     "name": "mud",
+     "ramp": [
+      "#29201c",
+      "#362b24",
+      "#43362f",
+      "#54463e"
+     ],
+     "tags": [
+      "brown",
+      "alien"
+     ]
+    },
+    {
+     "name": "green_concrete_powder",
+     "ramp": [
+      "#536f44",
+      "#5c7a4c",
+      "#61804f",
+      "#658553"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "magenta_concrete_powder",
+     "ramp": [
+      "#b656a3",
+      "#bc5ba8",
+      "#bf5daa",
+      "#c260ad"
+     ],
+     "tags": [
+      "pink",
+      "alien"
+     ]
+    },
+    {
+     "name": "brown_concrete_powder",
+     "ramp": [
+      "#5e3d20",
+      "#634325",
+      "#664527",
+      "#69482a"
+     ],
+     "tags": [
+      "brown",
+      "alien"
+     ]
+    },
+    {
+     "name": "orange_concrete_powder",
+     "ramp": [
+      "#db7929",
+      "#e3812f",
+      "#e58331",
+      "#e98635"
+     ],
+     "tags": [
+      "orange",
+      "alien"
+     ]
+    }
+   ]
+  },
+  "cloud": {
+   "swatches": [
+    {
+     "name": "white_wool",
+     "ramp": [
+      "#eeeae2",
+      "#f5f3f0",
+      "#f6f7f3",
+      "#fbfaf9"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "light_gray_wool",
+     "ramp": [
+      "#605f5f",
+      "#787878",
+      "#7a7a7a",
+      "#7d7d7d"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "gray_wool",
+     "ramp": [
+      "#2f2f2f",
+      "#393939",
+      "#3b3b3b",
+      "#3c3c3c"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "snow",
+     "ramp": [
+      "#e3ecf5",
+      "#e8f1f9",
+      "#edf4fb",
+      "#f2f8fe"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "powder_snow",
+     "ramp": [
+      "#cfdae3",
+      "#d3dfe6",
+      "#d9e4eb",
+      "#e0e9f0"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "calcite",
+     "ramp": [
+      "#b3b1ae",
+      "#bfbdba",
+      "#cac7c4",
+      "#d8d5d2"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "pink_wool",
+     "ramp": [
+      "#964862",
+      "#b3607c",
+      "#b46380",
+      "#b76682"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "yellow_wool",
+     "ramp": [
+      "#937f23",
+      "#ac983f",
+      "#ad9945",
+      "#af9b4c"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "light_blue_wool",
+     "ramp": [
+      "#45709a",
+      "#5f88b4",
+      "#648ab6",
+      "#688fb7"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "cloud_leaves",
+     "ramp": [
+      "#b7bec5",
+      "#c5ccd5",
+      "#f3f9fb",
+      "#ffffff"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "pearlescent_froglight_side",
+     "ramp": [
+      "#476fae",
+      "#bea2cb",
+      "#e8cdcf",
+      "#fef2d8"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "ochre_froglight_side",
+     "ramp": [
+      "#4770ae",
+      "#cbb08a",
+      "#eacd9d",
+      "#f9eac9"
+     ],
+     "tags": [
+      "orange"
+     ]
+    }
+   ]
+  },
+  "dust": {
+   "swatches": [
+    {
+     "name": "sand",
+     "ramp": [
+      "#bfb08b",
+      "#c9ba93",
+      "#cebd95",
+      "#d4c399"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "red_sand",
+     "ramp": [
+      "#975528",
+      "#a25c2c",
+      "#a45e2d",
+      "#a9602f"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "soul_sand",
+     "ramp": [
+      "#422e21",
+      "#4f382b",
+      "#594234",
+      "#7a6355"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "gravel",
+     "ramp": [
+      "#524c46",
+      "#59524b",
+      "#625950",
+      "#7f7c78"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "pink_sand",
+     "ramp": [
+      "#ecab86",
+      "#f1b28b",
+      "#f3b78e",
+      "#f6c598"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "silver_sand",
+     "ramp": [
+      "#a7a8a6",
+      "#b5b7b3",
+      "#c0c2bd",
+      "#cbcdc7"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "yellow_concrete_powder",
+     "ramp": [
+      "#f3c14a",
+      "#f8c64f",
+      "#fac74f",
+      "#fdca51"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "orange_concrete_powder",
+     "ramp": [
+      "#db7929",
+      "#e3812f",
+      "#e58331",
+      "#e98635"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "brown_concrete_powder",
+     "ramp": [
+      "#5e3d20",
+      "#634325",
+      "#664527",
+      "#69482a"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "light_gray_concrete_powder",
+     "ramp": [
+      "#b0b0b0",
+      "#b9b9b9",
+      "#bdbdbd",
+      "#c3c3c3"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "white_concrete_powder",
+     "ramp": [
+      "#cecece",
+      "#d7d7d7",
+      "#dbdbdb",
+      "#e0e0e0"
+     ],
+     "tags": [
+      "white"
+     ]
+    }
+   ]
+  },
+  "paint": {
+   "swatches": [
+    {
+     "name": "white_concrete",
+     "ramp": [
+      "#c6c6c6",
+      "#d2d2d2",
+      "#d8d8d8",
+      "#e0e0e0"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "light_gray_concrete",
+     "ramp": [
+      "#8b8b8b",
+      "#989898",
+      "#9f9f9f",
+      "#a8a8a8"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "gray_concrete",
+     "ramp": [
+      "#616161",
+      "#696969",
+      "#6e6e6e",
+      "#737373"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "black_concrete",
+     "ramp": [
+      "#0d0f10",
+      "#101314",
+      "#111415",
+      "#131616"
+     ],
+     "tags": [
+      "black"
+     ]
+    },
+    {
+     "name": "brown_concrete",
+     "ramp": [
+      "#3d230e",
+      "#422813",
+      "#442914",
+      "#472c18"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "red_concrete",
+     "ramp": [
+      "#601515",
+      "#661a1c",
+      "#691d1f",
+      "#6d2223"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "orange_concrete",
+     "ramp": [
+      "#bd5700",
+      "#c66200",
+      "#cc6700",
+      "#d47200"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "yellow_concrete",
+     "ramp": [
+      "#d2ac4d",
+      "#d9b354",
+      "#dcb657",
+      "#e0ba5b"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "lime_concrete",
+     "ramp": [
+      "#54841d",
+      "#5c8b24",
+      "#5f8f28",
+      "#64942e"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "green_concrete",
+     "ramp": [
+      "#4e6441",
+      "#546e4a",
+      "#58744e",
+      "#5f7951"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "cyan_concrete",
+     "ramp": [
+      "#478872",
+      "#4d9283",
+      "#4f9789",
+      "#4f9d89"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "light_blue_concrete",
+     "ramp": [
+      "#31617d",
+      "#376883",
+      "#3a6b87",
+      "#3e6f8b"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "blue_concrete",
+     "ramp": [
+      "#24286e",
+      "#2b2e76",
+      "#2e3179",
+      "#31357c"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "purple_concrete",
+     "ramp": [
+      "#522d77",
+      "#5a3580",
+      "#5f3a85",
+      "#66428d"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "magenta_concrete",
+     "ramp": [
+      "#8c3c89",
+      "#944390",
+      "#974794",
+      "#9b4b98"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "pink_concrete",
+     "ramp": [
+      "#ac6a85",
+      "#b5738e",
+      "#ba7893",
+      "#bf7d98"
+     ],
+     "tags": [
+      "red"
+     ]
+    }
+   ]
+  },
+  "cloth": {
+   "swatches": [
+    {
+     "name": "white_wool",
+     "ramp": [
+      "#eeeae2",
+      "#f5f3f0",
+      "#f6f7f3",
+      "#fbfaf9"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "light_gray_wool",
+     "ramp": [
+      "#605f5f",
+      "#787878",
+      "#7a7a7a",
+      "#7d7d7d"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "gray_wool",
+     "ramp": [
+      "#2f2f2f",
+      "#393939",
+      "#3b3b3b",
+      "#3c3c3c"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "black_wool",
+     "ramp": [
+      "#181818",
+      "#1e1e1e",
+      "#1e1e1e",
+      "#1e1e1e"
+     ],
+     "tags": [
+      "black"
+     ]
+    },
+    {
+     "name": "brown_wool",
+     "ramp": [
+      "#43372a",
+      "#514333",
+      "#524334",
+      "#554535"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "red_wool",
+     "ramp": [
+      "#7c1c1c",
+      "#962121",
+      "#992020",
+      "#9e2121"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "orange_wool",
+     "ramp": [
+      "#8b4b06",
+      "#a55e14",
+      "#a76222",
+      "#a9642a"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "yellow_wool",
+     "ramp": [
+      "#937f23",
+      "#ac983f",
+      "#ad9945",
+      "#af9b4c"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "lime_wool",
+     "ramp": [
+      "#4d7e3e",
+      "#639754",
+      "#679957",
+      "#699b5a"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "green_wool",
+     "ramp": [
+      "#294524",
+      "#31552c",
+      "#32562d",
+      "#33582d"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "cyan_wool",
+     "ramp": [
+      "#1f576c",
+      "#256a84",
+      "#276b86",
+      "#276e8b"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "light_blue_wool",
+     "ramp": [
+      "#45709a",
+      "#5f88b4",
+      "#648ab6",
+      "#688fb7"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "blue_wool",
+     "ramp": [
+      "#2c315b",
+      "#333b6e",
+      "#353d72",
+      "#373e76"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "purple_wool",
+     "ramp": [
+      "#4d3967",
+      "#5e457f",
+      "#604781",
+      "#624884"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "magenta_wool",
+     "ramp": [
+      "#8656a2",
+      "#a275bb",
+      "#a479bd",
+      "#a77fbf"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "pink_wool",
+     "ramp": [
+      "#964862",
+      "#b3607c",
+      "#b46380",
+      "#b76682"
+     ],
+     "tags": [
+      "red"
+     ]
+    }
+   ]
+  },
+  "clay": {
+   "swatches": [
+    {
+     "name": "white_terracotta",
+     "ramp": [
+      "#988e87",
+      "#afa59e",
+      "#c3b8b1",
+      "#dacec5"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "light_gray_terracotta",
+     "ramp": [
+      "#7a7475",
+      "#888080",
+      "#948a8a",
+      "#a09797"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "gray_terracotta",
+     "ramp": [
+      "#251e1a",
+      "#29211c",
+      "#2c241e",
+      "#312721"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "black_terracotta",
+     "ramp": [
+      "#231d19",
+      "#251f1a",
+      "#26201b",
+      "#29221d"
+     ],
+     "tags": [
+      "black"
+     ]
+    },
+    {
+     "name": "brown_terracotta",
+     "ramp": [
+      "#331d11",
+      "#3a2113",
+      "#3e2314",
+      "#442616"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "red_terracotta",
+     "ramp": [
+      "#58251d",
+      "#622920",
+      "#6a2d23",
+      "#743126"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "orange_terracotta",
+     "ramp": [
+      "#6a2c0b",
+      "#77310b",
+      "#81360c",
+      "#8c3a0e"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "yellow_terracotta",
+     "ramp": [
+      "#704a03",
+      "#7d5205",
+      "#885a06",
+      "#936208"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "lime_terracotta",
+     "ramp": [
+      "#4e6120",
+      "#576c24",
+      "#5d7327",
+      "#667f2a"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "green_terracotta",
+     "ramp": [
+      "#334a1d",
+      "#395320",
+      "#3e5923",
+      "#436126"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "cyan_terracotta",
+     "ramp": [
+      "#2e4544",
+      "#334d4c",
+      "#375251",
+      "#3b5957"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "light_blue_terracotta",
+     "ramp": [
+      "#3d4b81",
+      "#42538b",
+      "#475894",
+      "#4e609d"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "blue_terracotta",
+     "ramp": [
+      "#2f3b66",
+      "#34416f",
+      "#384676",
+      "#3e4c7d"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "purple_terracotta",
+     "ramp": [
+      "#482b4a",
+      "#503052",
+      "#573459",
+      "#5f3861"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "magenta_terracotta",
+     "ramp": [
+      "#581d42",
+      "#622049",
+      "#6a234f",
+      "#742656"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "pink_terracotta",
+     "ramp": [
+      "#662c30",
+      "#6e3033",
+      "#763337",
+      "#7e373a"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "terracotta",
+     "ramp": [
+      "#5f351f",
+      "#693b22",
+      "#714026",
+      "#7b4629"
+     ],
+     "tags": [
+      "brown"
+     ]
+    }
+   ]
+  },
+  "powder": {
+   "swatches": [
+    {
+     "name": "white_concrete_powder",
+     "ramp": [
+      "#cecece",
+      "#d7d7d7",
+      "#dbdbdb",
+      "#e0e0e0"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "light_gray_concrete_powder",
+     "ramp": [
+      "#b0b0b0",
+      "#b9b9b9",
+      "#bdbdbd",
+      "#c3c3c3"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "gray_concrete_powder",
+     "ramp": [
+      "#717171",
+      "#7a7a7a",
+      "#7e7e7e",
+      "#848484"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "black_concrete_powder",
+     "ramp": [
+      "#1e1e1e",
+      "#212121",
+      "#222222",
+      "#232323"
+     ],
+     "tags": [
+      "black"
+     ]
+    },
+    {
+     "name": "brown_concrete_powder",
+     "ramp": [
+      "#5e3d20",
+      "#634325",
+      "#664527",
+      "#69482a"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "red_concrete_powder",
+     "ramp": [
+      "#7e271e",
+      "#842e24",
+      "#873027",
+      "#8c352b"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "orange_concrete_powder",
+     "ramp": [
+      "#db7929",
+      "#e3812f",
+      "#e58331",
+      "#e98635"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "yellow_concrete_powder",
+     "ramp": [
+      "#f3c14a",
+      "#f8c64f",
+      "#fac74f",
+      "#fdca51"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "lime_concrete_powder",
+     "ramp": [
+      "#75992d",
+      "#7fa236",
+      "#84a639",
+      "#89ac3e"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "green_concrete_powder",
+     "ramp": [
+      "#536f44",
+      "#5c7a4c",
+      "#61804f",
+      "#658553"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "cyan_concrete_powder",
+     "ramp": [
+      "#67b8bc",
+      "#6dc0c6",
+      "#6ec7cb",
+      "#6fd0d2"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "light_blue_concrete_powder",
+     "ramp": [
+      "#286988",
+      "#2e6f8d",
+      "#31728f",
+      "#357592"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "blue_concrete_powder",
+     "ramp": [
+      "#191f54",
+      "#1d2561",
+      "#1e2666",
+      "#21296f"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "purple_concrete_powder",
+     "ramp": [
+      "#6e368b",
+      "#753d91",
+      "#773f93",
+      "#7c4497"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "magenta_concrete_powder",
+     "ramp": [
+      "#b656a3",
+      "#bc5ba8",
+      "#bf5daa",
+      "#c260ad"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "pink_concrete_powder",
+     "ramp": [
+      "#ee9aad",
+      "#f6a2b4",
+      "#f9a4b6",
+      "#fda8ba"
+     ],
+     "tags": [
+      "red"
+     ]
+    }
+   ]
+  },
+  "glaze": {
+   "swatches": [
+    {
+     "name": "brown_glazed_terracotta",
+     "ramp": [
+      "#37251b",
+      "#3f2a1f",
+      "#523626",
+      "#65412e"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "red_glazed_terracotta",
+     "ramp": [
+      "#3f0800",
+      "#691305",
+      "#8a3022",
+      "#ad4a3a"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "orange_glazed_terracotta",
+     "ramp": [
+      "#5b3018",
+      "#723c1e",
+      "#b36b2b",
+      "#ce823f"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "yellow_glazed_terracotta",
+     "ramp": [
+      "#674d10",
+      "#957204",
+      "#c39e21",
+      "#e7c554"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "lime_glazed_terracotta",
+     "ramp": [
+      "#3a5700",
+      "#598200",
+      "#74aa0a",
+      "#a1c847"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "green_glazed_terracotta",
+     "ramp": [
+      "#394323",
+      "#4b5929",
+      "#5a6d2b",
+      "#6b803c"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "cyan_glazed_terracotta",
+     "ramp": [
+      "#1c3e3e",
+      "#265656",
+      "#377b7a",
+      "#4fa09f"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "light_blue_glazed_terracotta",
+     "ramp": [
+      "#102779",
+      "#354fac",
+      "#3f5abb",
+      "#5f6fa7"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "blue_glazed_terracotta",
+     "ramp": [
+      "#101a3b",
+      "#1b2443",
+      "#293353",
+      "#3d4767"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "purple_glazed_terracotta",
+     "ramp": [
+      "#3e0742",
+      "#4a184d",
+      "#4e3550",
+      "#6d4c6f"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "magenta_glazed_terracotta",
+     "ramp": [
+      "#552843",
+      "#633050",
+      "#724460",
+      "#885575"
+     ],
+     "tags": [
+      "pink"
+     ]
+    },
+    {
+     "name": "pink_glazed_terracotta",
+     "ramp": [
+      "#95486a",
+      "#a3597a",
+      "#b26989",
+      "#c97399"
+     ],
+     "tags": [
+      "pink"
+     ]
+    }
+   ]
+  },
+  "brick": {
+   "swatches": [
+    {
+     "name": "bricks",
+     "ramp": [
+      "#482d17",
+      "#4f321b",
+      "#5e3f24",
+      "#6c675b"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "stone_bricks",
+     "ramp": [
+      "#5d5d59",
+      "#797b7a",
+      "#8c8e8c",
+      "#9fa19f"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "nether_bricks",
+     "ramp": [
+      "#1e1013",
+      "#291519",
+      "#30181c",
+      "#3a1c21"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "red_nether_bricks",
+     "ramp": [
+      "#210000",
+      "#2f0000",
+      "#380000",
+      "#420000"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "end_stone_bricks",
+     "ramp": [
+      "#6f6b4c",
+      "#8d8863",
+      "#999570",
+      "#a5a17f"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "prismarine_bricks",
+     "ramp": [
+      "#367060",
+      "#499883",
+      "#50a08b",
+      "#67b8a2"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "deepslate_bricks",
+     "ramp": [
+      "#2f2d29",
+      "#494945",
+      "#5d5d55",
+      "#72726a"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "mud_bricks",
+     "ramp": [
+      "#3a291c",
+      "#5a4636",
+      "#6d5948",
+      "#776351"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "polished_blackstone_bricks",
+     "ramp": [
+      "#151316",
+      "#1c191f",
+      "#1f1d22",
+      "#242127"
+     ],
+     "tags": [
+      "black"
+     ]
+    },
+    {
+     "name": "cut_sandstone",
+     "ramp": [
+      "#a9a279",
+      "#c3bc94",
+      "#ccc69e",
+      "#d0ca9f"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "cut_red_sandstone",
+     "ramp": [
+      "#8b562d",
+      "#a26435",
+      "#ab6a37",
+      "#ae6c38"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "quartz_bricks",
+     "ramp": [
+      "#d4d3c7",
+      "#e6e5d9",
+      "#e8e7db",
+      "#ebebdf"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "tuff_bricks",
+     "ramp": [
+      "#3a3c3c",
+      "#4f5251",
+      "#616463",
+      "#747876"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "obsidian_bricks",
+     "ramp": [
+      "#1b1227",
+      "#231830",
+      "#342641",
+      "#483955"
+     ],
+     "tags": [
+      "purple"
+     ]
+    }
+   ]
+  },
+  "glass": {
+   "swatches": [
+    {
+     "name": "white_stained_glass",
+     "ramp": [
+      "#8e826c",
+      "#ffffff",
+      "#ffffff",
+      "#ffffff"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "light_gray_stained_glass",
+     "ramp": [
+      "#5a4d32",
+      "#dcdcda",
+      "#e0e0e0",
+      "#e0e0e0"
+     ],
+     "tags": [
+      "white"
+     ]
+    },
+    {
+     "name": "gray_stained_glass",
+     "ramp": [
+      "#322e1f",
+      "#615949",
+      "#6f6f6f",
+      "#72716e"
+     ],
+     "tags": [
+      "grey"
+     ]
+    },
+    {
+     "name": "black_stained_glass",
+     "ramp": [
+      "#000000",
+      "#000000",
+      "#11110b",
+      "#544931"
+     ],
+     "tags": [
+      "black"
+     ]
+    },
+    {
+     "name": "brown_stained_glass",
+     "ramp": [
+      "#322e1f",
+      "#704719",
+      "#8e4500",
+      "#8c4d0d"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "red_stained_glass",
+     "ramp": [
+      "#322e1f",
+      "#c9110b",
+      "#f10000",
+      "#b4281b"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "orange_stained_glass",
+     "ramp": [
+      "#393424",
+      "#a0611e",
+      "#ee7300",
+      "#ed7403"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "yellow_stained_glass",
+     "ramp": [
+      "#5b4e32",
+      "#fbfa11",
+      "#ffff0b",
+      "#ffff0b"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "lime_stained_glass",
+     "ramp": [
+      "#453c28",
+      "#44c019",
+      "#2dff04",
+      "#30fe07"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "green_stained_glass",
+     "ramp": [
+      "#322e1f",
+      "#4f611d",
+      "#438400",
+      "#4a8508"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "cyan_stained_glass",
+     "ramp": [
+      "#322e1f",
+      "#356c5c",
+      "#009f9f",
+      "#0c9d9a"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "light_blue_stained_glass",
+     "ramp": [
+      "#453c28",
+      "#6a93b4",
+      "#6bb7ff",
+      "#6db7fe"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "blue_stained_glass",
+     "ramp": [
+      "#322e1f",
+      "#074cbe",
+      "#004dce",
+      "#3a5276"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "purple_stained_glass",
+     "ramp": [
+      "#300096",
+      "#300096",
+      "#2e1165",
+      "#544931"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "magenta_stained_glass",
+     "ramp": [
+      "#322e1f",
+      "#7911d4",
+      "#8504ff",
+      "#762da0"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "pink_stained_glass",
+     "ramp": [
+      "#463d29",
+      "#c8709a",
+      "#ff7dd1",
+      "#fe7ed0"
+     ],
+     "tags": [
+      "pink"
+     ]
+    }
+   ]
+  },
+  "candle": {
+   "swatches": [
+    {
+     "name": "white_candle",
+     "ramp": [
+      "#28273b",
+      "#28273b",
+      "#302f43",
+      "#323145"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "light_gray_candle",
+     "ramp": [
+      "#222235",
+      "#222235",
+      "#2a2a3d",
+      "#2c2c3f"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "brown_candle",
+     "ramp": [
+      "#362520",
+      "#4e2f1b",
+      "#52311d",
+      "#54331e"
+     ],
+     "tags": [
+      "brown"
+     ]
+    },
+    {
+     "name": "red_candle",
+     "ramp": [
+      "#380f0f",
+      "#441619",
+      "#772021",
+      "#822324"
+     ],
+     "tags": [
+      "red"
+     ]
+    },
+    {
+     "name": "orange_candle",
+     "ramp": [
+      "#5e2c14",
+      "#7e3b1b",
+      "#cb5f2c",
+      "#db662f"
+     ],
+     "tags": [
+      "orange"
+     ]
+    },
+    {
+     "name": "yellow_candle",
+     "ramp": [
+      "#5c4c15",
+      "#7a651c",
+      "#c5a32e",
+      "#d3af32"
+     ],
+     "tags": [
+      "yellow"
+     ]
+    },
+    {
+     "name": "lime_candle",
+     "ramp": [
+      "#284e1c",
+      "#356923",
+      "#56ac39",
+      "#5eba3e"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "green_candle",
+     "ramp": [
+      "#1e3319",
+      "#294f14",
+      "#34641a",
+      "#35671b"
+     ],
+     "tags": [
+      "green"
+     ]
+    },
+    {
+     "name": "cyan_candle",
+     "ramp": [
+      "#1a303a",
+      "#1f4b52",
+      "#2a6570",
+      "#2b6974"
+     ],
+     "tags": [
+      "teal"
+     ]
+    },
+    {
+     "name": "light_blue_candle",
+     "ramp": [
+      "#313b51",
+      "#40516b",
+      "#6d8ab7",
+      "#7897ca"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "blue_candle",
+     "ramp": [
+      "#121c3a",
+      "#192448",
+      "#253b7a",
+      "#294186"
+     ],
+     "tags": [
+      "blue"
+     ]
+    },
+    {
+     "name": "purple_candle",
+     "ramp": [
+      "#281640",
+      "#321c4f",
+      "#562c87",
+      "#5e3195"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "magenta_candle",
+     "ramp": [
+      "#42234d",
+      "#5b2c65",
+      "#9b4bac",
+      "#ab53be"
+     ],
+     "tags": [
+      "purple"
+     ]
+    },
+    {
+     "name": "pink_candle",
+     "ramp": [
+      "#553d44",
+      "#7b565c",
+      "#ca8c97",
+      "#d997a3"
+     ],
+     "tags": [
+      "red"
+     ]
+    }
+   ]
+  }
+ }
+}
