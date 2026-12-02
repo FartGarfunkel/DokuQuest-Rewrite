@@ -245,8 +245,9 @@ void buildSite(Level& lv, json& site) {
     const int gx = x + dx, gz = z + dz;
     for (int y = top - depth; y <= top + 3; y++) w.setBlock(gx, y, gz, AIR);   // the bowl it dug
     const u32 hh = hash32(gx, gz, n, 7);
-    // (embers glowing round the middle, not under the crate: reaching it they'd burn you)
-    const BlockId floor = d < 0.5f ? scorch : d < 2.3f && hh % 2 == 0 ? ember : hh % 5 == 0 ? gravel : hh % 3 == 0 ? ash : scorch;
+    // (embers glowing in the bowl, but none within 3.5 of the crate: you stand there to reach into it, and embers burn
+    // feet. Nearer, they burnt a newcomer at the first wreck about a heart a second while the part was taken out)
+    const BlockId floor = d < 0.5f ? scorch : d >= 3.5f && d < r - 0.5f && hh % 2 == 0 ? ember : hh % 5 == 0 ? gravel : hh % 3 == 0 ? ash : scorch;
     w.setBlock(gx, top - depth - 1, gz, floor);
   }
   // torn plating thrown about it, and the salvage crate in the middle
