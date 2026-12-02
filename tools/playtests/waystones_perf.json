@@ -1,0 +1,124 @@
+{
+"_comment": "The waystone gate's cost (sim/way_net.h, render/portal_view.cpp): home's stone and the Moon's; standing four blocks before home's gate, its view held 40 s shut (the land settles), 16 s open (the Moon's land, sky and light through it), 12 s shut again. Run with DQ_BENCH=<file.csv> DQ_BENCH_WATCH=portalView.opaque (frames with the window drawn have the watch column over zero); DQ_PORTAL_GPU=1 logs the window's own GPU time by part. Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true, the owner's settings at 3440x1380.",
+"steps": [
+{
+"wait": 30,
+"do": "rule",
+"key": "shipFaults",
+"value": 0
+},
+{
+"wait": 60,
+"do": "rule",
+"key": "shipDesign",
+"value": "scout"
+},
+{
+"wait": 1,
+"do": "rule",
+"key": "shipStart",
+"value": true
+},
+{
+"wait": 120,
+"secs": 4,
+"do": "expect",
+"realm": 4
+},
+{
+"do": "cmd",
+"text": "/ship repair"
+},
+{
+"do": "cmd",
+"text": "/gamemode creative"
+},
+{
+"do": "give",
+"item": "stick",
+"n": 1,
+"clear": true
+},
+{
+"do": "cmd",
+"text": "/ship land moon"
+},
+{
+"wait": 200,
+"secs": 4,
+"do": "expect",
+"realm": 5
+},
+{
+"wait": 60,
+"do": "cmd",
+"text": "/way place"
+},
+{
+"do": "cmd",
+"text": "/ship land home"
+},
+{
+"wait": 200,
+"secs": 4,
+"do": "expect",
+"realm": 0
+},
+{
+"wait": 60,
+"do": "cmd",
+"text": "/way place"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way front"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way open moon"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way approach 4"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way close"
+},
+{
+"wait": 60,
+"secs": 40,
+"do": "shot",
+"path": "perf_closed_before.png"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way open moon"
+},
+{
+"wait": 60,
+"secs": 16,
+"do": "shot",
+"path": "perf_window.png"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way close"
+},
+{
+"wait": 60,
+"secs": 12,
+"do": "shot",
+"path": "perf_closed_after.png"
+},
+{
+"do": "report"
+}
+]
+}

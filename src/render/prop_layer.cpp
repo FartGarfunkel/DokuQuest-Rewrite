@@ -35,9 +35,12 @@ class PropLayer : public RenderLayer {
 public:
   const char* name() const override { return "props"; }
   int order() const override { return 112; }
+  bool anyRealm() const override { return true; }
   void drawOpaque(GameSession& s, const FrameCtx& f) override {
     if (!s.player) return;
-    World& w = s.world();
+    // the player's own view, or a portal's window (into this realm or another: its props round its camera, scanned apart)
+    const bool own = f.portalDepth == 0 && f.cam.realm == s.player->realm;
+    World& w = own ? s.world() : s.level->world(f.cam.realm);
     const Registry& R = reg();
     if (keys.empty()) {   // (a bed's head half, meta bit 4, may be its own prop: "lowpolyHead")
       keys.assign(R.blocks.size(), std::string()); headKeys.assign(R.blocks.size(), std::string()); radius.assign(R.blocks.size(), 0.9f);
@@ -54,18 +57,28 @@ public:
         }
       }
     }
-    if (frameNo++ % SCAN_EVERY == 0) {
-      found.clear();
-      const ivec3 c = ivec3(glm::floor(vec3(s.player->pos)));
+    const ivec3 c = ivec3(glm::floor(own ? vec3(s.player->pos) : vec3(f.cam.pos)));
+    auto scan = [&](std::vector<ivec3>& into) {
+      into.clear();
       for (int x = c.x - SCAN_R; x <= c.x + SCAN_R; x++) for (int z = c.z - SCAN_R; z <= c.z + SCAN_R; z++) for (int y = c.y - SCAN_R; y <= c.y + SCAN_R; y++) {
         const BlockId b = w.getBlock(x, y, z);
-        if (b < keys.size() && !keys[b].empty()) found.push_back(ivec3(x, y, z));
+        if (b < keys.size() && !keys[b].empty()) into.push_back(ivec3(x, y, z));
       }
+    };
+    if (own && frameNo++ % SCAN_EVERY == 0) scan(found);
+    FarScan* far = nullptr;
+    if (!own) {
+      far = &farScans[f.cam.realm];
+      if (far->n++ % SCAN_EVERY == 0 || far->at.x == INT32_MIN || glm::length(vec3(c) - vec3(far->at)) > 6) { far->at = c; scan(far->found); }
+      far->used = f.time;
+      for (auto it = farScans.begin(); it != farScans.end();) it = f.time - it->second.used > 5 ? farScans.erase(it) : std::next(it);
+      far = &farScans[f.cam.realm];
     }
-    if (found.empty()) return;
+    const std::vector<ivec3>& list = own ? found : far->found;
+    if (list.empty()) return;
     VoxelRenderer& VR = voxelRenderer();
     bool begun = false;
-    for (const ivec3& p : found) {
+    for (const ivec3& p : list) {
       const BlockId b = w.getBlock(p.x, p.y, p.z);
       if (b >= keys.size() || keys[b].empty()) continue;
       const vec3 rel = f.cam.rel(glm::dvec3(p.x, p.y, p.z));
@@ -118,7 +131,7 @@ public:
         }
       }
       // a container standing open (or swinging): its body and its lid or doors, each turned on its hinge
-      if (openings[b] && !openings[b]->printer) {
+      if (own && openings[b] && !openings[b]->printer) {   // (seen through a window: shut)
         auto it = opened.find({p.x, p.y, p.z});
         if (it != opened.end() && it->second.t > 0.001f) {
           const VoxelModel& base = itemModel(keys[b] + "@base");
@@ -227,6 +240,8 @@ private:
   std::vector<float> radius;   // each prop's reach round its cell's middle (for the view's test)
   std::vector<ivec3> found;
   u64 frameNo = 0;
+  struct FarScan { std::vector<ivec3> found; ivec3 at{INT32_MIN}; u64 n = 0; double used = 0; };
+  std::map<int, FarScan> farScans;   // the props seen through portal windows, by realm (round the window's camera)
 };
 
 }  // namespace

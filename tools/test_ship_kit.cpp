@@ -144,7 +144,7 @@ int main(int argc, char** argv) {
   // the ship's machines wear the kit's pictures (none of the borrowed crafter, observer, cartography table or sea lantern
   // looks), and keep what they do
   const std::pair<const char*, const char*> MACHINES[] = {{"fabricator", "fabricator"}, {"breaker_panel", "rs"}, {"fuel_tank", "fuelTank"},
-    {"teleporter_pad", "teleporter"}, {"refinery", "furnace"}, {"life_support", "lifeSupport"}, {"suit_bench", "suitBench"}, {"med_bay", "medBay"},
+    {"teleporter_pad", "teleporter"}, {"refinery", "refiner"}, {"life_support", "lifeSupport"}, {"suit_bench", "suitBench"}, {"med_bay", "medBay"},
     {"nav_table", "navTable"}, {"status_lamp_green", nullptr}, {"status_lamp_amber", nullptr}, {"status_lamp_red", nullptr}};
   for (auto& [k, flag] : MACHINES) {
     const BlockId b = R.blockId(k);
@@ -156,6 +156,12 @@ int main(int argc, char** argv) {
       for (auto& [fk, fv] : B.props["f6"].items()) if (fv.is_number()) { auto it = tileName.find(fv.get<int>()); const std::string n = it == tileName.end() ? "?" : it->second; if (n.rfind("sk_", 0) != 0) bad = n + " (" + fk + ")"; }
     check(bad.empty(), std::string(k) + ": wears the kit's pictures" + (bad.empty() ? "" : " (not " + bad + ")"));
     if (flag) check(B.has(flag), std::string(k) + ": still " + flag);
+  }
+  {   // the refinery is worked by hand now (sim/refiner.h): three hoppers and a tray, no furnace screen, drawn as its low-poly unit
+    const BlockId b = R.blockId("refinery");
+    const BlockDef* B = b ? &R.block(b) : nullptr;
+    const bool three = B && B->props.contains("refiner") && B->props["refiner"].is_number_integer() && B->props["refiner"].get<int>() == 3;
+    check(three && !B->has("furnace") && B->str("lowpoly") == "refinery_unit", "refinery: a hands-on refiner with three hoppers, never a furnace's screen, its low-poly unit");
   }
 
   // the hull panel is not one picture repeated: it picks among its looks by where it stands (assets/pack_models.h)

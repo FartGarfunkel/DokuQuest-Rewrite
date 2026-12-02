@@ -1,6 +1,7 @@
 // sim/ship_builder.cpp — see ship_builder.h.
 #include "sim/ship_builder.h"
 #include "sim/starships.h"
+#include "sim/ship_paint.h"
 #include "sim/ship_workshop.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -44,12 +45,13 @@ json shipAssemblyToJson(const ShipAssembly& a) {
   json j = {{"design", a.design}, {"spine", json::array()}, {"mounts", json::array()}};
   for (const PlacedModule& m : a.spine) { json e = {{"module", m.def->key}, {"z", m.z}, {"cut", m.cut}}; if (!ownParams(m).empty()) e["params"] = m.own; j["spine"].push_back(e); }
   for (const PlacedModule& m : a.mounts) { json e = {{"module", m.def->key}, {"on", m.on}, {"face", m.face}, {"cut", m.cut}}; if (!ownParams(m).empty()) e["params"] = m.own; j["mounts"].push_back(e); }
+  if (!a.paint.empty()) j["paint"] = a.paint;
   return j;
 }
 
 bool shipAssemblyFromJson(const json& j, ShipAssembly& out) {
   if (!j.is_object()) return false;
-  out = ShipAssembly{}; out.design = j.value("design", std::string());
+  out = ShipAssembly{}; out.design = j.value("design", std::string()); out.paint = j.value("paint", std::string());
   auto place = [](const json& e, PlacedModule& p) {
     const ShipModuleDef* d = shipModule(e.value("module", std::string()));
     if (!d) return false;
@@ -382,6 +384,7 @@ bool shipBuilderAct(Level& lv, Player& p, const json& a, std::string* why) {
     return shipBuilderRemove(lv, p, spine, index, why);
   }
   if (op == "make" && a.contains("module") && a["module"].is_string()) return shipPartMake(lv, p, a["module"].get<std::string>(), why);
+  if (op == "paint") return shipPaintAct(lv, p, a, why);   // (the paint rack, a dye on a part: sim/ship_paint.h)
   return no("nothing to do");
 }
 static bool sendBuild(Level& lv, Player& p, json a) { contentAction(lv, p, "shipBuild", a); return true; }

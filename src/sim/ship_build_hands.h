@@ -22,6 +22,8 @@ struct HandSnap {
   int snap = -1;          // a place to fit: its index in shipSnaps for the part in hand
   bool fitted = false;    // a part on the ship (the wrench's): spine or a mount, its index
   bool spine = false; int index = -1;
+  bool paint = false;     // a dye in hand: the part painted that colour (sim/ship_paint.h)
+  u32 colour = 0;         // (the dye's, to light it in)
   std::string label;
 };
 
@@ -35,7 +37,7 @@ bool handHullToWorld(Level& lv, vec3 hull, vec3& world);
 vec3 shipFacePoint(const ShipAssembly& a, int on, const std::string& face);
 vec3 shipSeamPoint(const ShipAssembly& a, int spineAt);
 // what's lit for this player now: a part in hand, where it fits; the wrench in hand, what's fitted (not the cockpit or the
-// engine section); nothing otherwise
+// engine section); a dye in hand, every part (to paint, lit in the dye's colour); nothing otherwise
 std::vector<HandSnap> handSnaps(Level& lv, const Player& p);
 // the lit place looked at (from eye along dir): the nearest within a block and a half of the look, within 28 blocks; -1 none
 int handSnapLooked(const std::vector<HandSnap>& S, vec3 eye, vec3 dir);
@@ -46,6 +48,8 @@ bool handSnapPreview(Level& lv, const Player& p, const HandSnap& s, ShipAssembly
 bool handBuildUse(Level& lv, Player& p, vec3 eye, vec3 dir, std::string* said = nullptr);
 // the holo shelf's use: the next ship part from your bags into your hand, or (crouched) the next blueprint's part made
 bool holoShelfUse(Level& lv, Player& p);
+// the paint rack's use: the ship's next paint scheme (sim/ship_paint.h)
+bool paintRackUse(Level& lv, Player& p);
 
 void registerHandBuilder();   // its use hooks (sim/gameplay.h)
 

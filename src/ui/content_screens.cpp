@@ -8,6 +8,7 @@
 #include "client/session.h"
 #include "render/content_draw.h"
 #include "sim/travel.h"
+#include "sim/way_net.h"
 #include "sim/stable.h"
 #include "sim/places.h"
 #include <imgui.h>
@@ -56,38 +57,42 @@ public:
     GameSession* s = sess(a);
     if (!s) return;
     Level& lv = *s->level; Player& p = *s->player;
-    auto list = wayList(lv, p, here);
-    const json W = p.stats.value("ways", json::object());
-    std::string hereName = W.contains(here) ? W[here].value("name", std::string("Waystone")) : "Waystone";
+    // every waystone you know, on any world (sim/way_net.h): the gate opens beside this one (the screens in the world off:
+    // the list in the book instead of the stone's holo)
+    const auto list = wayDests(lv, p, here);
+    WayStone hs; const bool hsOk = wayStone(lv, here, hs, &p);
+    std::string hereName = hsOk ? hs.name : std::string("Waystone");
     ui::bookPagesBegin(a, "##waystones");   // (written in the book, like the inventory)
     ui::bookPageTitle(a, hereName.c_str());
     ImGui::TextDisabled("You have %d level%s", p.level, p.level == 1 ? "" : "s");
     ImGui::Dummy(ImVec2(1, 4 * ui::Z()));
     bool pressed = pad.step(a, (int)list.size());
     std::string go;
-    if (list.empty()) ImGui::TextWrapped("No other waystones yet. Use the waystone in each village you find (or one you've made) to attune to it, and you can come and go between them.");
+    if (list.empty()) ImGui::TextWrapped("No other waystones yet. Set one down on another world, board a station, or touch the waystone in a village you find, and it joins your network.");
     for (int i = 0; i < (int)list.size(); i++) {
       auto& o = list[i];
       ImGui::PushID(i);
       ImGui::BeginGroup();
-      ImGui::TextColored(o.can ? ImVec4(1, 1, 1, 1) : ImVec4(0.6f, 0.6f, 0.6f, 1), "%s", o.name.c_str());
-      ImGui::TextDisabled("%d blocks %s", (int)std::lround(o.dist), o.dir.c_str());
+      ImGui::TextColored(o.can ? ImVec4(1, 1, 1, 1) : ImVec4(0.6f, 0.6f, 0.6f, 1), "%s", o.s.name.c_str());
+      if (o.blocks >= 0) ImGui::TextDisabled("%d blocks %s", (int)std::lround(o.blocks), dirWord(o.s.pos.x - p.pos.x, o.s.pos.z - p.pos.z).c_str());
+      else if (o.ly > 0) ImGui::TextDisabled("%s, %s, %ld light-years", o.placeTitle.c_str(), o.starTitle.c_str(), std::lround(o.ly));
+      else ImGui::TextDisabled("%s, %s", o.placeTitle.c_str(), o.starTitle.c_str());
       ImGui::EndGroup();
       ImGui::SameLine(ImGui::GetWindowWidth() - 130);
-      std::string lbl = (i < 9 ? std::to_string(i + 1) + " \xC2\xB7 " : std::string()) + (creativeOf(p) ? "Go" : o.cost <= 0 ? "Free" : std::to_string(o.cost) + " level" + (o.cost > 1 ? "s" : ""));   // (free: a village's Hero going home)
-      if (selButton(lbl, pad.sel == i, o.can) || (pressed && pad.sel == i)) go = o.id;
-      if (i < 9 && ImGui::IsKeyPressed((ImGuiKey)(ImGuiKey_1 + i))) go = o.id;
+      std::string lbl = (i < 9 ? std::to_string(i + 1) + " \xC2\xB7 " : std::string()) + (creativeOf(p) || o.cost <= 0 ? "Open" : std::to_string(o.cost) + " level" + (o.cost > 1 ? "s" : ""));
+      if (selButton(lbl, pad.sel == i, o.can) || (pressed && pad.sel == i)) go = o.s.id;
+      if (i < 9 && ImGui::IsKeyPressed((ImGuiKey)(ImGuiKey_1 + i))) go = o.s.id;
       ImGui::PopID();
     }
     ui::bookPagesRight("##waystones-r");
     ui::bookPageTitle(a, "Travel");
     ImGui::PushTextWrapPos(0);
-    ImGui::TextUnformatted("Each waystone you've attuned to is one you can step to from any other. Use the waystone in every village you find (or one you've made) to attune to it.");
+    ImGui::TextUnformatted("Each waystone you know is one you can step to from any other, on any world, station or ship: a gate opens beside this stone onto it, and you walk through.");
     ImGui::Dummy(ImVec2(1, 6 * ui::Z()));
-    ImGui::TextDisabled("The further, the more it costs (a level for every 600 blocks, at most 5) \xC2\xB7 E to close");
+    ImGui::TextDisabled("To another world: free. Across this land: a level for every 600 blocks, at most 5 \xC2\xB7 E to close");
     ImGui::PopTextWrapPos();
     ui::bookPagesEnd();
-    if (!go.empty()) { a.popScreen(); wayGo(lv, p, go); }
+    if (!go.empty()) { a.popScreen(); wayOpenOrSend(lv, p, here, go); }
   }
 private:
   std::string here;

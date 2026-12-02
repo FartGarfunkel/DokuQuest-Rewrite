@@ -17,15 +17,19 @@
      "kinds": {
       "cockpit": 2,
       "hab": 5,
-      "wing": 6,
-      "thrusters": 7,
+      "wing": 2,
+      "booster": 2,
+      "fin_thruster": 2,
+      "drive": 4,
+      "thrusters": 3,
       "generator": 3,
       "turret": 3,
       "decoration": 1,
       "legs": 2,
-      "lift": 2,
+      "airlock": 1,
+      "lift": 1,
       "shield": 4,
-      "hopper": 1
+      "tractor": 1
      },
      "min": 1,
      "max": 2,
@@ -37,8 +41,11 @@
      "give": "parts",
      "kinds": {
       "wing": 9,
-      "decoration": 50,
-      "light": 19
+      "structure": 37,
+      "decoration": 13,
+      "connector": 19,
+      "light": 3,
+      "cargo_pod": 3
      },
      "min": 1,
      "max": 2,
@@ -347,15 +354,19 @@
      "kinds": {
       "cockpit": 2,
       "hab": 5,
-      "wing": 6,
-      "thrusters": 7,
+      "wing": 2,
+      "booster": 2,
+      "fin_thruster": 2,
+      "drive": 4,
+      "thrusters": 3,
       "generator": 3,
       "turret": 3,
       "decoration": 1,
       "legs": 2,
-      "lift": 2,
+      "airlock": 1,
+      "lift": 1,
       "shield": 4,
-      "hopper": 1
+      "tractor": 1
      },
      "min": 1,
      "max": 1,
@@ -367,8 +378,11 @@
      "give": "parts",
      "kinds": {
       "wing": 9,
-      "decoration": 50,
-      "light": 19
+      "structure": 37,
+      "decoration": 13,
+      "connector": 19,
+      "light": 3,
+      "cargo_pod": 3
      },
      "min": 1,
      "max": 1,

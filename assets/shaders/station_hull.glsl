@@ -62,6 +62,10 @@ void main() {
   n = dot(n, n) > 0.0 ? normalize(n) : vec3(0.0, 1.0, 0.0);
   if (dot(n, v) > 0.0) n = -n;
   vec3 c = vCol.a > 0.25 ? vCol.rgb : tile(vUV, vLayer).rgb;
+  if (vCol.a > 0.01 && vCol.a < 0.05) {   // a painted plate: its coat over the picture's own shading (seams and rivets stay), its brightest edges worn back to the metal
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(vCol.rgb * clamp(l / 0.37, 0.0, 1.5), c, smoothstep(0.52, 0.72, l));
+  }
   float sun = max(dot(n, normalize(uSunDir)), 0.0) * uSunK;
   float fill = 0.36 + 0.06 * n.y + 0.12 * max(-n.y, 0.0);   // (and the light off the world below)
   vec3 lit;
