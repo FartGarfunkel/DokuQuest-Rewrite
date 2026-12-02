@@ -146,20 +146,21 @@ def grounds(P, R, bk):
             blocks.append(ground_block(key, bk['sand'], '%s Sand' % s['name'].replace('_', ' ').title().replace('Concrete Powder', 'Dust'), key, drop=key))
             sands.append({'block': key, 'tags': s['tags'], 'from': s['name']})
     # a volcanic world's flats: the pack's smooth basalt (its fine grain, not the basalt top's big scales); a toxic world's
-    # mire: the pack's mud along the mud ramps
+    # mire: the pack's finer-grained grounds (its cracked packed mud, its clay, its moss) along the mud ramps, never the
+    # mud's own fist-sized cobbles, three to a block, that read as great scales over a plain
     made['block/far_basalt'] = P.pic('block/smooth_basalt')
     blocks.append(ground_block('far_basalt', bk['smooth_basalt'] if 'smooth_basalt' in bk else bk['basalt'], 'Basalt Flats', 'far_basalt', drop='smooth_basalt' if 'smooth_basalt' in bk else 'basalt'))
     mires = []
-    for i, name in enumerate(('mud', 'packed_mud', 'muddy_mangrove_roots_top')):
+    for i, (pic, name) in enumerate((('packed_mud', 'mud'), ('clay', 'packed_mud'), ('moss_block', 'muddy_mangrove_roots_top'))):
         key = 'far_mire_%d' % i
-        made['block/' + key] = paint(P.pic('block/mud'), R.get('mud', name), lift=0.05)
+        made['block/' + key] = paint(P.pic('block/' + pic), R.get('mud', name), lift=0.05)
         blocks.append(ground_block(key, bk['mud'], 'Mire', key, drop='mud'))
         mires.append(key)
-    # ash: where the home soul soil stood, the pack's coarse dirt in the dark rocks' ramps
+    # ash: where the home soul soil stood, the pack's gravel (fine cinders) in the dark rocks' ramps
     ash = []
     for name in ('basalt_side', 'tuff'):
         key = 'far_ash_%d' % len(ash)
-        made['block/' + key] = paint(P.pic('block/coarse_dirt'), R.get('rock_dark', name))
+        made['block/' + key] = paint(P.pic('block/gravel'), R.get('rock_dark', name))
         blocks.append(ground_block(key, bk['coarse_dirt'], 'Ash Soil', key, drop=key))
         ash.append(key)
     return made, blocks, fam_out, sands, ash, mires
@@ -426,6 +427,90 @@ HAZARDS = {
     'bugs':            {},
 }
 
+# ------------------------------------------------------------------ places to find (stream 8)
+# Sites on a grid round the landing ground (gen/far_sites.cpp), a site to a cell at the world's chance (the reference raises its
+# buildings with the flora level: [level 0..3]); the kinds weighted by its building densities (shelters 9, beacons 7, depots and
+# terminals 5, plaques 5 (3 on a dead world), dig sites 3, little wrecks 3, drop pods 2, crashed ships 1-2); the first site
+# always a beacon in sight of where you come down, the second always within a few minutes' walk. Each site its name, why it is
+# there, and the tables its crates are filled from when first opened (data/space/salvage.json's, or these below).
+SITES = {
+    'cell': 168, 'margin': 30, 'chance': [0.5, 0.62, 0.7, 0.75], 'found': 12,
+    'kinds': {'outpost': 9, 'beacon': 7, 'depot': 5, 'monolith': 5, 'cave': 3, 'wreck': 3, 'pod': 2, 'crash': 1.5},
+    'deadKinds': {'monolith': 3},
+    'first': {'kind': 'beacon', 'dist': [46, 76]},
+    'second': {'dist': [120, 230]},
+    'kindsInfo': {
+        'outpost':  {'name': 'Abandoned Outpost', 'loot': ['far_abandoned_crate'],
+                     'why': ['A survey shelter, left in a hurry. Its locker is still shut.', 'Someone lived here once. The door was never closed.']},
+        'beacon':   {'name': 'Signal Beacon', 'loot': [],
+                     'why': ['A relay mast, still calling. Its console reads the signals it hears.', 'An old mast, its lamp still turning. Its console can find what else is out here.']},
+        'depot':    {'name': 'Supply Depot', 'loot': ['crash_container_m', 'crash_container_s', 'crash_container_s'],
+                     'why': ['Cargo set down for a camp that never came.', 'A drop of supplies, sealed and waiting.']},
+        'monolith': {'name': 'Monolith', 'loot': ['far_abandoned_lootbox'],
+                     'why': ['A slab older than any map, its marks still lit. Something was left at its foot.', 'Ruins round a standing stone. Whoever raised it left an offering.']},
+        'cave':     {'name': 'Hidden Cache', 'loot': ['far_abandoned_lootbox', 'crash_container_s'],
+                     'why': ['Someone dug in here to wait out the storms, and left their stores.', 'A hollow in the ground, lamps still lit below.']},
+        'wreck':    {'name': 'Probe Wreck', 'loot': ['far_little_wreck'],
+                     'why': ['A survey probe broke up on landing. Its nav data may still read.', 'A little lander, burnt and broken. Its locker held.']},
+        'pod':      {'name': 'Drop Pod', 'loot': ['far_drop_pod'],
+                     'why': ['A supply pod, dropped for someone who never came for it.', 'A pod came down here. Its hatch is open, its locker shut.']},
+        'crash':    {'name': 'Crash Site', 'loot': ['crash_container_s', 'crash_container_s', 'crash_container_m'],
+                     'why': ['A ship came down hard here. Its cargo pods are still sealed.', 'Burnt furrows lead to a broken hull: its crew got out, its cargo did not.']},
+    },
+}
+# the crates' own tables (one pick, weighted by the numbers, as the reference's): the abandoned building's crate, its large
+# lootbox, the little wreck (whose locator half the time leads on to the next site) and the drop pod (a suit slot each);
+# its slot tokens ours: a better rolled module for the suit or the multitool, a slot in the ship's hold
+def line(chance, give, ref, **more):
+    d = {'give': give, 'chance': chance, 'ref': ref}; d.update(more); return d
+TABLES = {
+    'far_abandoned_crate': {'mode': 'one', 'lines': [
+        line(50, 'item', 'a piece of tech to break down', item='logic_core', min=1, max=1),
+        line(50, 'item', 'salvaged data', item='circuit_board', min=1, max=3),
+        line(50, 'tech', 'a rolled tech module', target='suit'),
+        line(15, 'tech', 'a suit slot token (ours: a better suit module)', target='suit', **{'class': 'B'}),
+        line(15, 'tech', 'a weapon slot token (ours: a better multitool module)', target='tool', **{'class': 'B'}),
+        line(10, 'holdSlot', 'a ship slot token: the hold gains a slot', min=1, max=1),
+        line(10, 'item', 'a locator to the next site', item='far_locator', min=1, max=1)]},
+    'far_abandoned_lootbox': {'mode': 'one', 'lines': [
+        line(50, 'tech', 'a rolled tech module', target='tool'),
+        line(15, 'tech', 'a suit slot token (ours: a better suit module)', target='suit', **{'class': 'B'}),
+        line(10, 'tech', 'a weapon slot token (ours: a better multitool module)', target='tool', **{'class': 'B'}),
+        line(10, 'holdSlot', 'a ship slot token: the hold gains a slot', min=1, max=1),
+        line(10, 'item', 'a locator to the next site', item='far_locator', min=1, max=1)]},
+    'far_little_wreck': {'mode': 'one', 'lines': [
+        line(100, 'item', 'a piece of tech to break down', item='logic_core', min=1, max=1),
+        line(100, 'item', 'scrap goods', item='ship_scrap', min=2, max=2),
+        line(100, 'item', 'scrap tech', item='circuit_board', min=1, max=1),
+        line(50, 'item', 'a locator to the next site', item='far_locator', min=1, max=1)]},
+    'far_drop_pod': {'mode': 'one', 'lines': [
+        line(100, 'tech', 'a suit slot token (ours: a better suit module)', target='suit', **{'class': 'B'})]},
+}
+
+def site_blocks(P, R, bk):
+    """the sites' low-poly shells (render/mesh_sites.cpp, each its pack pictures laid on a block to a picture), the invisible
+    shell cells that make them solid, the beacon's console, and the locator"""
+    made, blocks = {}, []
+    def shell(key, shape, tex, name, solid, light=0):
+        blocks.append({'key': key, 'render': 1 if solid else 3, 'solid': solid, 'opaque': False, 'replaceable': False, 'tool': None, 'sound': 'metal',
+                       'name': name, 'tex': tex, 'organic': True, 'organicShape': shape, 'drop': None, 'hardness': -1, 'needsSupport': False,
+                       'natural': True, 'farSite': True, 'light': light, 'lightAtt': 0, 'tier': 0, OWN: True})
+    shell('far_site_hull', 'site_hull', {'side': 'sk_hull_panel_c', 'top': 'sk_panel_cables', 'bottom': 'sk_framed_glass'}, 'Crashed Ship', True)
+    shell('far_site_dome', 'site_dome', {'side': 'sk_light_hull', 'top': 'sk_hull_panel', 'bottom': 'sk_framed_glass'}, 'Outpost Shelter', False, light=9)
+    shell('far_site_monolith', 'site_monolith', {'side': 'polished_blackstone', 'top': 'sk_lit_azure', 'bottom': 'smooth_basalt'}, 'Monolith', True, light=6)
+    shell('far_site_mast', 'site_mast', {'side': 'sk_hull_panel', 'top': 'sk_lit_amber', 'bottom': 'sk_hull_panel_b'}, 'Signal Mast', True, light=10)
+    shell('far_site_pod', 'site_pod', {'side': 'sk_light_hull', 'top': 'sk_hazard_panel', 'bottom': 'sk_panel_cables'}, 'Drop Pod', True)
+    blocks.append({'key': 'far_shell', 'render': 0, 'solid': True, 'opaque': False, 'replaceable': False, 'tool': None, 'sound': 'metal', 'name': 'Shell',
+                   'tex': 'sk_hull_panel', 'drop': None, 'hardness': -1, 'natural': True, 'farShell': True, 'light': 0, 'lightAtt': 0, 'tier': 0, OWN: True})
+    con = copy.deepcopy(bk['sk_status_screen'])
+    for k in ('id', 'shipHold', 'aliases'): con.pop(k, None)
+    con.update({'key': 'far_signal_booster', 'name': 'Signal Console', 'drop': None, 'hardness': -1, 'farSignal': True, 'light': 7, OWN: True})
+    blocks.append(con)
+    made['item/far_locator'] = paint(P.pic('item/compass_16'), R.get('eye', 'sea_lantern'))
+    item = {'key': 'far_locator', 'name': 'Site Locator', 'maxStack': 16, 'icon': 'far_locator', 'rarity': 'uncommon', 'farLocator': True,
+            'desc': "Navigation data from a lost survey. Use it on a far world: it points you to the nearest place there you haven't found.", OWN: True}
+    return made, blocks, item
+
 # ------------------------------------------------------------------ patching
 def put_blocks(bj, items, specs):
     bkeys = {b['key']: b for b in bj['blocks'] if isinstance(b, dict)}
@@ -466,6 +551,9 @@ def put_tiles(d, made, bj, specs):
                 if v not in names: raise SystemExit('far_life.py: %s: no tile %s' % (b['key'], v))
             side = names[t.get('side', t.get('top'))]; top = names[t.get('top', t.get('side'))]; bottom = names[t.get('bottom', t.get('top', t.get('side')))]
             f = [side, side, top, bottom, side, side]
+            if 'front' in t:
+                if t['front'] not in names: raise SystemExit('far_life.py: %s: no tile %s' % (b['key'], t['front']))
+                f[4] = names[t['front']]
         faces[b['id']] = f
     (d / 'tiles.json').write_text(json.dumps(tj, separators=(',', ':'), ensure_ascii=False))
     (d / 'packmap.json').write_text(json.dumps(pm, separators=(',', ':'), ensure_ascii=False))
@@ -515,9 +603,13 @@ def main(d):
     m, b, gfam, sands, ash, mires = grounds(P, R, bk); made.update(m); specs += b
     m, b, ffam = flora(P, R); made.update(m); specs += b
     b, rocks = decor_blocks(tnames); specs += b
+    m, b, locator = site_blocks(P, R, bk); made.update(m); specs += b
     part_trees(d, specs)
     put_blocks(bj, items, specs)
     put_tiles(d, made, bj, specs)
+    if items.get('far_locator') and not items['far_locator'].get(OWN): raise SystemExit("far_life.py: far_locator is someone else's item already")
+    items['far_locator'] = locator
+    for k in ('far_shell', 'far_site_hull', 'far_site_dome', 'far_site_monolith', 'far_site_mast', 'far_site_pod', 'far_signal_booster'): items[k]['hidden'] = True
     for k, im in made.items():
         p = d / 'textures' / (k + '.png'); p.parent.mkdir(parents=True, exist_ok=True)
         im.save(p)
@@ -538,7 +630,7 @@ def main(d):
         'version': 1, 'families': fams, 'sands': sands, 'ash': ash, 'mires': mires, 'flats': {'basalt': 'far_basalt'}, 'groundFor': GROUND_FOR, 'banned': BANNED, 'biomes': BIOMES, 'subTypes': SUBTYPES,
         'kindsByLevel': KINDS_BY_LEVEL, 'decor': DECOR, 'sharedDecor': SHARED_DECOR, 'rocks': rocks, 'rockOf': ROCK_OF,
         'bodies': BODIES, 'rosters': ROSTERS, 'archetypes': ARCHETYPE_WEIGHTS, 'parts': PARTS, 'sizes': SIZES, 'tierHp': TIER_HP, 'tierDamage': TIER_DMG,
-        'boss': BOSS, 'weather': WEATHER, 'hazards': HAZARDS, 'moons': MOONS, 'recombine': RECOMBINE,
+        'boss': BOSS, 'weather': WEATHER, 'hazards': HAZARDS, 'moons': MOONS, 'recombine': RECOMBINE, 'sites': SITES, 'tables': TABLES,
     }
     (d / 'space' / 'far_life.json').write_text(json.dumps(table, indent=1, ensure_ascii=False) + '\n')
     (d / 'blocks.json').write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))

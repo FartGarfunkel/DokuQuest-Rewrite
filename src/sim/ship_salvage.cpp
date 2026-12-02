@@ -10,6 +10,7 @@
 #include "common/noise.h"
 #include "core/registry.h"
 #include "gen/space_bodies.h"
+#include "gen/far_life.h"
 #include "world/world.h"
 #include <algorithm>
 #include <map>
@@ -25,7 +26,8 @@ const json& data() {
 }
 // (a part of the data by reference: value() would hand back a copy, gone at the end of the line)
 const json& sub(const json& j, const std::string& k) { static const json none; return j.is_object() && j.contains(k) ? j[k] : none; }
-const json& tableOf(const std::string& k) { return sub(sub(data(), "tables"), k); }
+// (the far worlds' sites add their crates' own: data/space/far_life.json "tables", gen/far_sites.h)
+const json& tableOf(const std::string& k) { const json& t = sub(sub(data(), "tables"), k); return t.is_object() ? t : sub(sub(farLifeTable(), "tables"), k); }
 // the market's goods by kind (data/space/market.json): the made ones first
 std::vector<std::string> goodsOf(const std::string& cat) {
   static std::map<std::string, std::vector<std::string>> cache;
@@ -100,6 +102,8 @@ std::vector<std::string> salvageTables() {
   std::vector<std::string> v;
   const json& T = sub(data(), "tables");
   if (T.is_object()) for (auto& [k, t] : T.items()) v.push_back(k);
+  const json& F = sub(farLifeTable(), "tables");
+  if (F.is_object()) for (auto& [k, t] : F.items()) v.push_back(k);
   return v;
 }
 

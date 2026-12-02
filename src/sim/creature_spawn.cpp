@@ -46,6 +46,7 @@ void registerStationFolk();   // sim/station_folk.cpp
 void registerStationTraffic();   // sim/station_traffic.cpp
 void registerSpaceLife();  // sim/space_life.cpp
 void registerFarWorld();   // sim/far_world.cpp
+void registerFarSites();   // sim/far_sites.cpp
 void registerPlanetFlora();   // sim/planet_flora.cpp
 void registerShipComputers();   // sim/shipcomp.cpp
 void registerEndShulkers();
@@ -1089,6 +1090,7 @@ void registerCreatures() {
   registerStationTraffic();     // sim/station_traffic.cpp: the traffic's touchdowns, lift-offs and thrusters
   registerSpaceLife();          // sim/space_life.cpp: the other worlds' own creatures
   registerFarWorld();           // sim/far_world.cpp: a rolled world's storms' warnings, its hazards, its boss
+  registerFarSites();           // sim/far_sites.cpp: its places found, their crates filled, the locator chain
   registerPlanetFlora();        // sim/planet_flora.cpp: their hostile plants (a tell, then the bite)
   registerShipComputers();      // sim/shipcomp.cpp: the ship computers run
   registerMoreItems(); registerEndShulkers();   // sim/end_shulkers.cpp

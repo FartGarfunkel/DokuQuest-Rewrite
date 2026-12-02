@@ -235,6 +235,24 @@ void farLifeApply(PlanetRecord& R, const PlanetAddress& a) {
     if (RK.contains("spire")) decor.push_back({{"block", RK["spire"]}, {"on", "cave"}, {"per", 4}, {"stack", json::array({1, 3})}});   // (its caves' stalagmites)
     R.land["decor"] = decor;
     far["rock"] = mat;
+
+    // ---- its places to find (gen/far_sites.h): the grid's numbers for this world, more where more grows (as the
+    // reference raises its buildings with the flora level), fewer monoliths on a dead world; its ruins in its own rock ----
+    const json SI = T.value("sites", json::object());
+    if (!SI.empty()) {
+      json kinds = SI.value("kinds", json::object());
+      const json deadKinds = SI.value("deadKinds", json::object());   // (held: items() of a temporary runs off its end)
+      if (R.biome == "dead") for (auto& [k, w] : deadKinds.items()) kinds[k] = w;
+      const json ch = SI.value("chance", json::array());
+      const int L = std::clamp(R.floraLevel, 0, 3);
+      json spec = {{"cell", SI.value("cell", 168)}, {"margin", SI.value("margin", 30)}, {"kinds", kinds},
+                   {"chance", ch.is_array() && (int)ch.size() > L ? ch[(size_t)L].get<double>() : 0.6},
+                   {"first", SI.value("first", json::object())}, {"second", SI.value("second", json::object())},
+                   {"seed", (u32)seeds::child(s, 0x5173, Purpose::Places)}};
+      if (RK.contains("rock")) spec["rock"] = RK["rock"];
+      if (RK.contains("boulder")) spec["boulder"] = RK["boulder"];
+      R.land["sites"] = spec;
+    }
   }
 
   // ---- its creatures: a roster by its kind's ecosystem ----
