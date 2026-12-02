@@ -36,6 +36,7 @@
 #include "sim/rooms.h"
 #include "sim/station.h"
 #include "sim/shipcomp.h"
+#include "sim/ship_damage.h"
 #include "sim/ship.h"
 #include "sim/ship_hold.h"
 #include "sim/suit.h"
@@ -765,8 +766,10 @@ void runStep(App& a, const json& st1) {
       for (const std::string& w : S.worlds) if (const BodyCard* b = bodyCard(w))
         DQ_LOG("test:   %s %s: %s, air %s, gravity %.2f, %d/%d C, rad %d, realm %d", w.c_str(), b->name.c_str(), b->kind.c_str(), b->air.c_str(), b->gravity, (int)b->tempDay, (int)b->tempNight, b->rad, b->realm);
     }
-  } else if (op == "fault" && s) {   // fault{kind}: a fault in flight, now (sim/ship.h)
-    shipStartFault(*s->level, st.value("kind", std::string("breaker")));
+  } else if (op == "fault" && s) {   // fault{kind}: a part damaged now (sim/ship_damage.h: "pulse", "shield" ...; the old names "coil", "breaker" too)
+    shipStartFault(*s->level, st.value("kind", std::string("pulse")));
+  } else if (op == "repairTech" && s && p) {   // repairTech{key}: the damaged part repaired from the bag, as the status screen's REPAIR
+    shipTechRepairOrSend(*s->level, *p, st.value("key", std::string("pulse")));
   } else if (op == "stormNow" && s && p) {   // stormNow: the clock moved on to the next storm on this world, two minutes in (gen/space_bodies.h)
     const BodyCard* b = bodyOfRealm(p->realm);
     bool found = false;
@@ -947,6 +950,11 @@ void runStep(App& a, const json& st1) {
     if (st.contains("mods") && p) { const SuitStats S = suitOf(*p); result((int)S.mods.size() == st.value("mods", 0), "the suit's modules " + std::to_string(st.value("mods", 0)) + " (has " + std::to_string(S.mods.size()) + ", tank " + std::to_string((int)S.airMax) + " s)"); }
     if (st.contains("airMax") && p) result(std::abs(suitOf(*p).airMax - st.value("airMax", 0.f)) < 0.5f, "the helmet holds " + std::to_string((int)st.value("airMax", 0.f)) + " s of air (" + std::to_string((int)suitOf(*p).airMax) + ")");
     if (st.contains("fault") && s) result(st.value("fault", std::string()) == "*" ? !shipFaultKind(*s->level).empty() : shipFaultKind(*s->level) == st.value("fault", std::string()), "the ship's fault '" + st.value("fault", std::string()) + "' ('" + shipFaultKind(*s->level) + "')");
+    if (st.contains("damaged") && s) {   // damaged: a part's key that must be damaged; "" none at all; "*" any (sim/ship_damage.h)
+      const std::string want = st.value("damaged", std::string()); const std::vector<std::string> D = shipDamagedTech(*s->level);
+      std::string have; for (const std::string& k : D) have += (have.empty() ? "" : ",") + k;
+      result(want == "*" ? !D.empty() : want.empty() ? D.empty() : std::find(D.begin(), D.end(), want) != D.end(), "the ship's damaged parts '" + want + "' ('" + have + "')");
+    }
     if (st.contains("design") && s) result(shipDesignOf(*s->level) == st.value("design", std::string()), "the ship's design " + st.value("design", std::string()) + " (" + shipDesignOf(*s->level) + ")");
     if (st.contains("keel") && s) result(shipKeel(*s->level) == st.value("keel", 1), "the ship's keel Mk " + std::to_string(st.value("keel", 1)) + " (Mk " + std::to_string(shipKeel(*s->level)) + ")");
     if (st.contains("shipPower") && s) result(shipPowered(*s->level) == st.value("shipPower", true), std::string("the ship's power ") + (st.value("shipPower", true) ? "on" : "off") + (shipPowered(*s->level) ? " (on)" : " (off)"));

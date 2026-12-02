@@ -219,15 +219,17 @@ TRAFFIC = {
 
 PIRATES = {
     # the reference's space-pirate timers: 300-500 s (a low chance, 30%, of the slower 400-600 s); interest within 8,000;
-    # the levels of cargo worth that draw more of them (in our coins); the easy pirate's numbers; its battle at most 20 s
-    # before it reconsiders, its interest 30 s; it arrives 3 s after its red warp, from 100 to its battle speed
+    # the levels of cargo worth that draw more of them (in our coins); first the warning (the hold scanned: its early-spawn
+    # time, 15 s, time to get away), then the red warp and 3 s in; the easy pirate's numbers; its battle at most 20 s before
+    # it reconsiders, its interest 30 s; how often each fires at you and how many land (a raider's hull, shield and gun are
+    # the reference's own: data/space/ai_ships.json; what a hit does, data/space/ship_damage.json)
     'timer': [300, 500], 'lowTimer': [400, 600], 'lowChance': 0.30,
     'chance': {'calm': 0.0, 'uneasy': 0.25, 'unsafe': 0.5, 'lawless': 0.85}, 'homeChance': 0.0,
     'interest': [4, 20, 100], 'count': [1, 2, 3, 3],
-    'arrive': 3.0, 'spawnFrom': [1500, 2600], 'follow': 120, 'battle': 20, 'interestTime': 30,
-    'health': 52, 'shield': 26, 'shotEvery': 1.6, 'shotDamage': 1, 'hitOdds': 0.6,
-    'faultEvery': 6, 'faults': ['breaker', 'leak'], 'takeShare': 0.1,
-    'hail': 'Pirates! They are scanning your hold. Fight them off from outside, or set a course to get away.',
+    'warn': 15.0, 'arrive': 3.0, 'spawnFrom': [1500, 2600], 'follow': 120, 'battle': 20, 'interestTime': 30,
+    'shotEvery': 1.6, 'hitOdds': 0.6, 'takeShare': 0.1,
+    'scan': "Your hold is being scanned: pirates. Set a course now and they won't catch you.",
+    'hail': 'Pirates! Fight them off from outside, or set a course to get away.',
     'loot': 'pirate_loot',
 }
 

@@ -265,6 +265,12 @@ add_test(NAME galaxy COMMAND test_galaxy)
 add_dependencies(test_galaxy dq_runtime_data)
 # The places in a system's space (tools/test_space_places.cpp, gen/asteroids.h, sim/space_places.h): their keys, each
 # system's fields and derelict, rocks in clusters at the reference's spacing and what they give, a rock mined on a level.
+# The ship never stuck and never struck (tools/test_ship_safety.cpp): the traffic's avoidance, bumps, trips that always end,
+# faults mended by hand, a stuck save recovered, pirates' warning and damage.
+add_executable(test_ship_safety tools/test_ship_safety.cpp)
+target_link_libraries(test_ship_safety PRIVATE dqcore)
+add_test(NAME ship_safety COMMAND test_ship_safety)
+add_dependencies(test_ship_safety dq_runtime_data)
 add_executable(test_space_places tools/test_space_places.cpp)
 target_link_libraries(test_space_places PRIVATE dqcore)
 add_test(NAME space_places COMMAND test_space_places)

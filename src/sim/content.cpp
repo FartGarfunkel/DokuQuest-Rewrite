@@ -20,6 +20,7 @@
 #include "sim/suit.h"
 #include "sim/air_lines.h"
 #include "sim/station.h"
+#include "sim/ship_damage.h"
 #include "sim/ship.h"
 #include "sim/shipcomp.h"
 #include "sim/maps.h"
@@ -222,6 +223,8 @@ public:
         const bool done = shipBuilderAct(lv, *p, args, &w);
         if (lv.fx) lv.fx->message(p->id, done ? std::string("The workshop has done it") : (w.empty() ? std::string("The workshop couldn't do that") : w), done ? "good" : "warn");
       }
+      if (args.is_object() && args.value("k", "") == "shipAbort" && p->realm == REALM_SHIP) shipTravelAbort(lv, p);   // (a guest calling the trip off at the nav: aboard)
+      if (args.is_object() && args.value("k", "") == "techFix" && args.contains("key") && args["key"].is_string()) shipTechRepairOrSend(lv, *p, args["key"].get<std::string>());   // (a guest's repair of a damaged part, sim/ship_damage.h)
       if (args.is_object() && args.value("k", "") == "shipTravel" && p->realm == REALM_SHIP && args.contains("to") && args["to"].is_string())
         shipTravel(lv, *p, args["to"].get<std::string>());   // (a guest at the nav table: aboard, checked)
       if (args.is_object() && args.value("k", "") == "coilBooster" && p->realm == REALM_SHIP)

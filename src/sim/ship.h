@@ -87,7 +87,12 @@ void shipDebugArriveNow(Level& lv);
 void shipDebugBeamDown(Level& lv, Player& p);
 void shipDebugBoard(Level& lv, Player& p);
 void shipTravelOrSend(Level& lv, Player& p, const std::string& to);   // a guest's course goes to the host (sim/content.cpp)
-// a fault in flight (sim/ship.cpp): "breaker", "coil", "leak"; "" when none
+// the trip under way called off: the drive spools down where it is and the ship holds over the place it set out from (its
+// fuel spent). False: none under way. A guest's goes to the host
+bool shipTravelAbort(Level& lv, Player* p);
+void shipTravelAbortOrSend(Level& lv, Player& p);
+// an old save's fault (sim/ship.cpp: "breaker", "coil", "leak"; "" none): read only, turned into a damaged part as the
+// world opens (sim/ship_damage.h shipFaultMigrate). Nothing makes one any more
 std::string shipFaultKind(Level& lv);
 // the repairs in their order, for the ship's screens (ui/screen_apps.cpp): each one's name, done or not; the next one's
 // still-wanted parts from that player's bags ("" when they have it all; p null: not looked at)
@@ -99,7 +104,8 @@ int shipRepairsDone(Level& lv);
 // (false: elsewhere). A guest's body is put there as they join, so their first word can't set them down on the home world
 bool shipNewcomerSpot(Level& lv, int& realm, vec3& at);
 bool shipPowered(Level& lv);
-void shipStartFault(Level& lv, const std::string& kind);
+void shipStartFault(Level& lv, const std::string& kind);   // (the old names, for the debug: "breaker" the shields, "coil" the pulse drive, or a part's key)
+void shipLampsRestore(Level& lv);                          // (the lamps up and the emergency lights off: an old breaker fault turned)
 // woken aboard (a bed on the ship, sim/beds.h) before its deck is in: held where the bed is till it is
 void shipHoldAt(Level& lv, Player& p, vec3 at);
 

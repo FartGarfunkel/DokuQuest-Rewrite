@@ -1,0 +1,232 @@
+{
+ "_doc": "The ship's damage (sim/ship_damage.h), written by tools/port/ship_damage.py from the reference's own tables. A hit: shields, then hull; it may break one part its source lists, at chance x difficulty x the shields' factor. A broken part stops only itself till repaired anywhere for \"repair\" from the bag. No whole-ship faults; nothing stalls a trip.",
+ "difficulty": 0.33,
+ "difficultyPreset": "Low",
+ "chance": {
+  "shieldFull": 0.01,
+  "shieldEmpty": 0.75,
+  "shieldedMax": 0.5,
+  "primary": 0.1
+ },
+ "wound": {
+  "limit": 150.0,
+  "time": 2.5,
+  "decay": 20.0
+ },
+ "repairFactor": 0.5,
+ "shield": {
+  "max": 200,
+  "wait": 60.0,
+  "rate": 6.0
+ },
+ "hull": {
+  "max": 200,
+  "dockRate": 5
+ },
+ "launchRegen": 1440.0,
+ "gunDamage": 320.0,
+ "techs": {
+  "launcher": {
+   "name": "Launch Thrusters",
+   "core": true,
+   "stats": [
+    "Ship_Launcher"
+   ],
+   "bill": {
+    "iron_ingot": 10,
+    "bonding_gel": 1
+   },
+   "repair": {
+    "iron_ingot": 5,
+    "bonding_gel": 1
+   },
+   "refBill": {
+    "LAND2": 100,
+    "JELLY": 1
+   },
+   "family": "launch"
+  },
+  "pulse": {
+   "name": "Pulse Drive",
+   "core": true,
+   "stats": [
+    "Ship_PulseDrive"
+   ],
+   "bill": {
+    "seal_strip": 1,
+    "metal_plating": 1
+   },
+   "repair": {
+    "seal_strip": 1,
+    "metal_plating": 1
+   },
+   "refBill": {
+    "CARBON_SEAL": 1,
+    "CASING": 1
+   },
+   "family": "pulse"
+  },
+  "hyperdrive": {
+   "name": "Jump Coil",
+   "core": true,
+   "stats": [
+    "Ship_Hyperdrive"
+   ],
+   "bill": {
+    "prism_alloy": 13,
+    "micro_chip": 5
+   },
+   "repair": {
+    "prism_alloy": 7,
+    "micro_chip": 3
+   },
+   "refBill": {
+    "STELLAR2": 125,
+    "MICROCHIP": 5
+   },
+   "family": "jump"
+  },
+  "shield": {
+   "name": "Deflector Shield",
+   "core": true,
+   "stats": [
+    "Ship_Armour_Shield"
+   ],
+   "bill": {
+    "prism_alloy": 10,
+    "salt_charge": 3
+   },
+   "repair": {
+    "prism_alloy": 5,
+    "salt_charge": 2
+   },
+   "refBill": {
+    "STELLAR2": 100,
+    "CATALYST2": 25
+   }
+  },
+  "weapons": {
+   "name": "Ship Cannon",
+   "core": false,
+   "stats": [
+    "Ship_Weapons_Guns",
+    "Ship_Weapons_Lasers",
+    "Ship_Weapons_Shotgun",
+    "Ship_Weapons_MiniGun",
+    "Ship_Weapons_Plasma",
+    "Ship_Weapons_Rockets"
+   ],
+   "bill": {
+    "iron_ingot": 10,
+    "salt_charge": 6
+   },
+   "repair": {
+    "iron_ingot": 5,
+    "salt_charge": 3
+   },
+   "refBill": {
+    "LAND2": 100,
+    "CATALYST2": 60
+   }
+  }
+ },
+ "sources": {
+  "bump": {
+   "ref": "IMPACTSHIP",
+   "damage": 10.0,
+   "chance": 0.1,
+   "techs": [
+    "launcher"
+   ]
+  },
+  "bumpHard": {
+   "ref": "IMPACTINSTANCE",
+   "damage": 30.0,
+   "chance": 0.1,
+   "techs": [
+    "launcher"
+   ]
+  },
+  "rockSmall": {
+   "ref": "SMALLASTEROID",
+   "damage": 5.0,
+   "chance": 0.1,
+   "techs": [
+    "launcher"
+   ]
+  },
+  "rockMedium": {
+   "ref": "MEDIUMASTEROID",
+   "damage": 15.0,
+   "chance": 0.1,
+   "techs": [
+    "launcher"
+   ]
+  },
+  "rockLarge": {
+   "ref": "LARGEASTEROID",
+   "damage": 40.0,
+   "chance": 0.1,
+   "techs": [
+    "launcher"
+   ]
+  },
+  "pirateGun": {
+   "ref": "AISHIPGUN",
+   "damage": 14.0,
+   "chance": 0.075,
+   "techs": [
+    "weapons",
+    "pulse",
+    "hyperdrive",
+    "shield"
+   ]
+  },
+  "policeGun": {
+   "ref": "POLICEGUN",
+   "damage": 16.0,
+   "chance": 0.075,
+   "techs": [
+    "weapons",
+    "pulse",
+    "hyperdrive",
+    "shield"
+   ]
+  },
+  "shipLaser": {
+   "ref": "SHIPLASER",
+   "damage": 15.0,
+   "chance": 0.075,
+   "techs": [
+    "weapons",
+    "pulse",
+    "hyperdrive",
+    "shield"
+   ]
+  },
+  "policeLaser": {
+   "ref": "POLICELASER",
+   "damage": 15.0,
+   "chance": 0.075,
+   "techs": [
+    "weapons",
+    "pulse",
+    "hyperdrive",
+    "shield"
+   ]
+  }
+ },
+ "rockSize": [
+  6,
+  14
+ ],
+ "collision": {
+  "deflectTime": 0.15,
+  "damping": 0.9,
+  "normalFactor": 2.0,
+  "rockDamp": 0.6,
+  "speedDamage": 1.0,
+  "shipRadius": 7,
+  "aiRadius": 9
+ }
+}
