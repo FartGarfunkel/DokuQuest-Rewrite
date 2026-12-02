@@ -1,47 +1,167 @@
-{"_comment": "The places in space by flight (sim/ship_fly.h): from orbit over home the nose set on the asteroid field, the pulse drive, flown in among its rocks: parked there; away again from the helm; the nose on the derelict freighter, the pulse drive, flown alongside it: parked; up from the helm, beamed over to the derelict's hangar (as its pad does). Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true, the owner's settings (sprint on Left Shift, sneak on Left Ctrl).",
+{
+ "_comment": "The places in space by flight (sim/ship_fly.h): from orbit over home the nose set on the asteroid field, the pulse drive brings her in among its rocks: parked there; away again from the helm; the nose on the derelict freighter, the pulse drive brings her alongside it: parked; up from the helm, beamed over to the derelict's hangar (as its pad does). Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true, the owner's settings (sprint on Left Shift, sneak on Left Ctrl).",
  "steps": [
-  {"wait": 30, "do": "rule", "key": "shipFaults", "value": 0},
-  {"wait": 30, "do": "rule", "key": "shipDesign", "value": "scout"},
-  {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
-  {"wait": 120, "secs": 4, "do": "expect", "realm": 4},
-  {"do": "cmd", "text": "/ship repair"},
-  {"do": "cmd", "text": "/ship fuel 30"},
-  {"wait": 10, "do": "sit", "find": "sk_captain_seat"},
-  {"wait": 10, "do": "cmd", "text": "/ship fly space"},
-  {"do": "cmd", "text": "/ship fly aim homeaf0"},
-  {"do": "view", "mode": 2},
-  {"wait": 10, "do": "press", "key": "Space"},
-  {"secs": 3, "do": "expect", "flyPhase": "pulse"},
-  {"do": "release", "key": "Space"},
-  {"secs": 1, "do": "shot", "path": "place_v2_01_pulse_chase.png"},
-  {"secs": 25, "do": "cmd", "text": "/ship fly aim homeaf0"},
-  {"do": "press", "key": "W"},
-  {"do": "press", "key": "Left Shift"},
-  {"secs": 15, "do": "expect", "orbit": "homeaf0"},
-  {"do": "release", "key": "W"},
-  {"do": "release", "key": "Left Shift"},
-  {"secs": 2, "do": "shot", "path": "place_v2_02_field_parked_chase.png"},
-  {"do": "view", "mode": 0},
-  {"secs": 1, "do": "shot", "path": "place_v2_03_field_parked_helm.png"},
-  {"do": "key", "key": "W", "hold": 10},
-  {"secs": 1, "do": "expect", "flyMode": "space"},
-  {"do": "cmd", "text": "/ship fly aim homedr"},
-  {"wait": 10, "do": "press", "key": "Space"},
-  {"secs": 3, "do": "expect", "flyPhase": "pulse"},
-  {"do": "release", "key": "Space"},
-  {"secs": 25, "do": "cmd", "text": "/ship fly aim homedr"},
-  {"do": "press", "key": "W"},
-  {"do": "press", "key": "Left Shift"},
-  {"secs": 15, "do": "expect", "orbit": "homedr"},
-  {"do": "release", "key": "W"},
-  {"do": "release", "key": "Left Shift"},
-  {"do": "view", "mode": 2},
-  {"secs": 2, "do": "shot", "path": "place_v2_04_derelict_alongside_chase.png"},
-  {"do": "view", "mode": 0},
-  {"wait": 10, "do": "key", "key": "Left Ctrl", "hold": 4},
-  {"wait": 30, "do": "expect", "riding": false},
-  {"do": "cmd", "text": "/ship land homedr"},
-  {"secs": 6, "do": "expect", "realm": 10},
-  {"secs": 2, "do": "shot", "path": "place_v2_05_derelict_hangar.png"},
-  {"do": "quit"}
- ]}
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 30"
+  },
+  {
+   "wait": 10,
+   "do": "sit",
+   "find": "sk_captain_seat"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/ship fly space"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fly aim homeaf0"
+  },
+  {
+   "do": "view",
+   "mode": 2
+  },
+  {
+   "wait": 10,
+   "do": "press",
+   "key": "Space"
+  },
+  {
+   "secs": 3,
+   "do": "expect",
+   "flyPhase": "pulse"
+  },
+  {
+   "do": "release",
+   "key": "Space"
+  },
+  {
+   "secs": 1,
+   "do": "shot",
+   "path": "place_v2_01_pulse_chase.png"
+  },
+  {
+   "secs": 40,
+   "do": "expect",
+   "orbit": "homeaf0"
+  },
+  {
+   "secs": 2,
+   "do": "shot",
+   "path": "place_v2_02_field_parked_chase.png"
+  },
+  {
+   "do": "view",
+   "mode": 0
+  },
+  {
+   "secs": 1,
+   "do": "shot",
+   "path": "place_v2_03_field_parked_helm.png"
+  },
+  {
+   "do": "key",
+   "key": "W",
+   "hold": 10
+  },
+  {
+   "secs": 1,
+   "do": "expect",
+   "flyMode": "space"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fly aim homedr"
+  },
+  {
+   "wait": 10,
+   "do": "press",
+   "key": "Space"
+  },
+  {
+   "secs": 3,
+   "do": "expect",
+   "flyPhase": "pulse"
+  },
+  {
+   "do": "release",
+   "key": "Space"
+  },
+  {
+   "secs": 40,
+   "do": "expect",
+   "orbit": "homedr"
+  },
+  {
+   "do": "view",
+   "mode": 2
+  },
+  {
+   "secs": 2,
+   "do": "shot",
+   "path": "place_v2_04_derelict_alongside_chase.png"
+  },
+  {
+   "do": "view",
+   "mode": 0
+  },
+  {
+   "wait": 10,
+   "do": "key",
+   "key": "Left Ctrl",
+   "hold": 4
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "riding": false
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land homedr"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "realm": 10
+  },
+  {
+   "secs": 2,
+   "do": "shot",
+   "path": "place_v2_05_derelict_hangar.png"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}
