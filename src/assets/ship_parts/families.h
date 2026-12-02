@@ -75,6 +75,10 @@ void registerWingSetParts();   // wingsets.cpp: pod, delta, blade and nacelle wi
 void registerWingParts();
 void registerLegParts();
 void registerLiftParts();
+void registerMeasuredMounts();   // measured_mounts.cpp: the wings, side boosters, thrusters and rear engines measured from the reference
+// a measured mount's frame on its host's face ("port", "starboard", "top", "belly", "aft"): the reference's metres (its
+// part's own frame) into hull space
+mat4 measuredMountFrame(const Section& host, const std::string& face);
 
 Outline outlineOf(const json& p);   // a module's "outline" param: [keel half width, flank x, flank foot, flank top, roof edge x, roof y]
 

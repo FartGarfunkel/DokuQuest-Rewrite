@@ -16,6 +16,7 @@
 #include "core/init.h"
 #include "core/registry.h"
 #include "assets/ship_hull.h"
+#include "assets/ship_parts/families.h"
 #include "assets/tileset.h"
 #include "gen/module_shape.h"
 #include "gen/ship_realm.h"
@@ -207,6 +208,73 @@ int main(int argc, char** argv) {
     }
   }
 
+  // ---- the mounts measured from the reference (assets/ship_parts/measured_mounts.cpp): each cut on the face it was
+  // measured for (side: the port side; top; belly; aft: a stern), its own planes taken back into the reference's frame,
+  // its silhouettes against the reference's within a quarter block (a folding wing laid out flat, as in flight)
+  {
+    int measured = 0, plumed = 0, engines = 0; std::string bad;
+    for (const std::string& k : keys) {
+      const ShipModuleDef* d = shipModule(k);
+      if (d->spine || d->build != "measured_mount") continue;
+      for (const char* cut : {"side", "top", "belly", "aft"}) {
+        const json& G = d->params.value(cut, json());
+        if (!G.is_object() || !G.contains("silhouette")) continue;
+        const std::string face = std::string(cut) == "side" ? "port" : cut;
+        ShipAssembly A; A.design = "bench"; PlacedModule h, m;
+        if (!shipPlace(face == "aft" ? "engine_room" : "hab_1x2", 0, h, 0) || !shipPlace(k, 0, m, 0, 0, face)) { bad += " " + k + "(place)"; continue; }
+        A.spine.push_back(h); ShipAssembly B = A; B.mounts.push_back(m);
+        auto MA = buildHull(A), MB = buildHull(B);
+        auto key = [](const Quad& q) { char b[160]; snprintf(b, sizeof b, "%.3f %.3f %.3f %.3f %.3f %.3f %d", q.p[0].x, q.p[0].y, q.p[0].z, q.p[2].x, q.p[2].y, q.p[2].z, (int)q.mat); return std::string(b); };
+        std::multiset<std::string> hostQ; for (const Quad& q : MA->quads) hostQ.insert(key(q));
+        Section sec; sec.z0 = 0.f; sec.z1 = (float)h.def->length; sec.o = outlineOf(h.params); sec.def = h.def;
+        const mat4 inv = glm::inverse(measuredMountFrame(sec, face));
+        const vec3 off(0.5f, (float)SHIP_DECK_Y, 0.f);
+        std::vector<Tri> T; int plumes = 0;
+        for (const Quad& q : MB->quads) {
+          if (auto it = hostQ.find(key(q)); it != hostQ.end()) { hostQ.erase(it); continue; }
+          if (q.part == P_PLUME) { plumes++; continue; }
+          if (matGlows(q.mat)) continue;   // (a nozzle's glowing throat: light, as its plume, not its body)
+          mat4 Mv(1);   // (a moving part laid as in flight: a folding wing out flat)
+          if (q.part >= P_MOVER && (size_t)(q.part - P_MOVER) < MB->movers.size()) Mv = Model::moverMatrix(MB->movers[(size_t)(q.part - P_MOVER)], 0.f);
+          vec3 r[4]; for (int i = 0; i < 4; i++) r[i] = vec3(inv * vec4(vec3(Mv * vec4(q.p[i], 1.f)) - off, 1.f));
+          T.push_back({r[0], r[1], r[2]}); if (!q.tri()) T.push_back({r[0], r[2], r[3]});
+        }
+        const json sil = G["silhouette"];
+        // (a quarter block, or the part's own measured "silTol" where its many small parts outrun our straight runs)
+        const float tol = G.value("silTol", 0.25f) / (7.f / 6.f);
+        if (const char* dir = getenv("DUMP_MOUNTS_DIR")) {   // (each cut's planes in the reference's frame, for a contact sheet)
+          if (FILE* f = fopen((std::string(dir) + "/" + k + "_" + cut + ".txt").c_str(), "w")) {
+            for (const Tri& t : T) fprintf(f, "0 %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f\n", t[0].x, t[0].y, t[0].z, t[1].x, t[1].y, t[1].z, t[2].x, t[2].y, t[2].z);
+            fclose(f);
+          }
+        }
+        if (getenv("DUMP_MOUNT") && k == getenv("DUMP_MOUNT")) {
+          Box bx; for (const Tri& t : T) for (const vec3& p : t) bx.add(p);
+          fprintf(stderr, "%s %s: ours %.2f %.2f %.2f .. %.2f %.2f %.2f, %zu tris\n", k.c_str(), cut, bx.lo.x, bx.lo.y, bx.lo.z, bx.hi.x, bx.hi.y, bx.hi.z, T.size());
+          if (FILE* f = fopen("build/tmp/st2/dump_mount.txt", "w")) { for (const Tri& t : T) fprintf(f, "0 %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f\n", t[0].x, t[0].y, t[0].z, t[1].x, t[1].y, t[1].z, t[2].x, t[2].y, t[2].z); fclose(f); }
+        }
+        float worst = 0; std::string at;
+        for (const char* view : {"side", "top", "front"}) for (const json& r : sil[view]) {
+          const float c = r[0].get<float>(), w = std::string(view) == "front" ? sil.value("dy", 0.25f) : sil.value("dz", 0.25f);
+          // (a hair wider than the bin: a face lying on a bin's edge, its frame's rounding either side of it)
+          const std::vector<vec3> P = slab(T, std::string(view) == "front" ? 1 : 2, c - w * 0.5f - 0.002f, c + w * 0.5f + 0.002f);
+          float e;
+          if (P.empty()) e = 9.f;
+          else if (std::string(view) == "side") { float lo = 1e9f, hi = -1e9f; for (const vec3& p : P) { lo = std::min(lo, p.y); hi = std::max(hi, p.y); } e = std::max(std::fabs(lo - r[1].get<float>()), std::fabs(hi - r[2].get<float>()));
+            if (getenv("DUMP_MOUNT") && k == getenv("DUMP_MOUNT") && e > tol) fprintf(stderr, "  side %.3f: ours %.2f..%.2f ref %.2f..%.2f\n", c, lo, hi, r[1].get<float>(), r[2].get<float>()); }
+          else { float x = 0; for (const vec3& p : P) x = std::max(x, std::fabs(p.x)); e = std::fabs(x - r[1].get<float>());
+            if (getenv("DUMP_MOUNT") && k == getenv("DUMP_MOUNT") && e > tol) fprintf(stderr, "  %s %.3f: ours %.2f ref %.2f\n", view, c, x, r[1].get<float>()); }
+          if (e > worst) { worst = e; at = std::string(view) + " " + f2(c); }
+        }
+        check(!T.empty() && worst <= tol, k + " (" + cut + "): its silhouettes within " + f2(tol * 7.f / 6.f) + " block of the reference's (worst " + f2(worst * 7.f / 6.f) + " blocks, " + at + " m; " + std::to_string(T.size()) + " triangles)");
+        measured++;
+        if (!G.value("nozzles", json::array()).empty()) { plumed += plumes > 0; engines++; }
+      }
+    }
+    check(measured >= 30 && bad.empty(), "the measured wings, boosters and engines: " + std::to_string(measured) + " cuts built on their faces" + bad);
+    check(engines > 0 && plumed == engines, "a plume out of every measured nozzle while the drive burns (" + std::to_string(plumed) + " of " + std::to_string(engines) + ")");
+  }
+
   // ---- every module on its own, in each of its variants
   for (const std::string& k : keys) {
     const ShipModuleDef* d = shipModule(k);
@@ -244,8 +312,10 @@ int main(int argc, char** argv) {
         if (matPlate(q.mat)) for (const vec2& uv : q.uv) if (uv.x < -1e-3f || uv.x > 1.001f || uv.y < -1e-3f || uv.y > 1.001f) { offCell++; break; }
         if (q.part != P_PLUME) for (const vec3& p : q.p) box.add(p);
       }
-      // (a module measured from the reference and drawn inside and out, its room and its glass: up to 12000)
-      const size_t budget = d->params.contains("shape") ? 12000 : 8000;
+      // (a module measured from the reference and drawn inside and out, its room and its glass, or a mount measured into its
+      // many parts: up to 12000)
+      // (the reference's biggest boosters, measured, plated a cell at a time: up to 14000)
+      const size_t budget = d->build == "measured_mount" ? 14000 : d->params.contains("shape") ? 12000 : 8000;
       check(why.empty() && own > 20 && own <= budget, tag + ": builds on the bench, " + std::to_string(own) + " triangles of its own" + (why.empty() ? "" : " (" + why + ")"));
       check(bad == 0 && unpainted == 0 && offCell == 0, tag + ": every plane sound and painted, plates a cell each (" + std::to_string(bad) + " bad, " + std::to_string(unpainted) + " unpainted, " + std::to_string(offCell) + " off their cell)");
       check(full->farTriangles() > 0 && full->farTriangles() < full->triangles(), tag + ": a cheaper far silhouette (" + std::to_string(full->farTriangles()) + ")");
@@ -394,6 +464,22 @@ int main(int argc, char** argv) {
     ShipAssembly big = A;
     for (int i = 0; i < 101; i++) big.mounts.push_back(A.mounts.front());
     check(!shipLimitsProblem(big).empty(), "the builder's limits: " + shipLimitsProblem(big));
+    {   // by kind: four wing pairs fit, a fifth refused; ten engines fit, an eleventh refused; four gear, a fifth refused
+      auto withMounts = [&](const std::string& mod, const std::string& face, int n) {
+        ShipAssembly X = A; PlacedModule m;
+        for (int i = 0; i < n; i++) if (shipPlace(mod, 0, m, 0, 1, face == "both" ? (i % 2 ? "starboard" : "port") : face)) X.mounts.push_back(m);
+        return X;
+      };
+      int wingsNow = 0; for (const PlacedModule& m : A.mounts) wingsNow += m.def->kind == "wing";
+      const ShipAssembly W4 = withMounts("wing_e", "both", 8 - wingsNow), W5 = withMounts("wing_e", "both", 10 - wingsNow);
+      check(shipLimitsProblem(W4).empty() && shipLimitsProblem(W5).find("wings") != std::string::npos, "four wing pairs fit, a fifth is refused (" + shipLimitsProblem(W5) + ")");
+      int drivesNow = 0; for (const PlacedModule& m : A.mounts) drivesNow += m.def->kind == "drive" || m.def->kind == "thrusters" || m.def->kind == "booster";
+      const ShipAssembly E10 = withMounts("booster_a", "both", 10 - drivesNow), E11 = withMounts("booster_a", "both", 11 - drivesNow);
+      check(shipLimitsProblem(E10).empty() && shipLimitsProblem(E11).find("engines") != std::string::npos, "ten engines fit, an eleventh is refused (" + shipLimitsProblem(E11) + ")");
+      int gearNow = 0; for (const PlacedModule& m : A.mounts) gearNow += m.def->kind == "legs";
+      const ShipAssembly G5 = withMounts("legs_squat", "belly", 5 - gearNow);
+      check(shipLimitsProblem(G5).find("landing gear") != std::string::npos, "a fifth landing gear is refused (" + shipLimitsProblem(G5) + ")");
+    }
     ShipAssembly R;
     check(fit && shipAssemblyFromJson(shipAssemblyToJson(C), R) && shipAssemblyToJson(R) == shipAssemblyToJson(C), "the ship's record of its assembly rebuilds it");
     const ItemStack it = shipPartItem("wing_swept", "drooped");
