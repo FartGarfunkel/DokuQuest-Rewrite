@@ -616,7 +616,7 @@ static void immersivePlay() {
   CHECK(g.craft("handstone") && g.craft("quern") && g.place("quern", 20, Y1, 10), "a handstone and a quern " + g.why);
   { g.pick(); auto lm = g.mine("limestone", 10); int fl = 0;
     for (int i = 0; i < 10 && g.count("limestone"); i++) { g.hold("limestone"); g.aim(20, Y1, 10); g.use(); for (int k = 0; k < 6; k++) g.use(false, true); fl += g.collect()["flux"]; }
-    CHECK(g.count("flux") >= 16, "limestone (" + Play::list(lm) + ") ground in the quern: flux " + S(g.count("flux"))); }
+    CHECK(g.count("flux") >= 16, "limestone (" + Play::list(lm) + ") ground in the quern: flux " + S(g.count("flux")) + (g.lastMine.empty() ? "" : " (" + g.lastMine + ")")); }
   // ---- the forge and the stone anvil ----
   for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (dx || dz) w.setBlock(g.FX + dx, Y1, g.FZ + dz, reg().blockId("stone"));
   g.hold("charcoal"); g.aim(g.FX, g.Y, g.FZ); g.use(true);

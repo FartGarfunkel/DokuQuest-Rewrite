@@ -334,20 +334,26 @@ int main(int argc, char** argv) {
     check(watchers <= 1, "at most one figure at a time");
     check(runCommand(*L, P, "/herobrine trace") == "Removed Herobrine.", "a trace on demand");
   }
-  // ------------------------------------------------------------ every boss: one Realm Fragment, the first time only
+  // ------------------------------------------------------------ every home boss: its reward, the first time only
+  // (the Realm Fragments are out among the stars now, one a system on the way to the centre: sim/trail.h. A home boss gives
+  // rift crystals and a class-A tech module the first time its kind falls, the first one ever a star chart too)
   {
     for (auto& e : L->entities()) if (e->type == "item") e->removed = true;
     tick(0.05);
-    const int f0 = countItems("realm_fragment");
+    const json& beaten = L->info.data.value("flags", json::object()).value("fragFoes", json::object());
+    const bool firstEver = !beaten.is_object() || beaten.empty();
+    const int f0 = countItems("realm_fragment"), c0 = countItems("rift_crystal"), s0 = countItems("star_chart");
     Entity n1; n1.type = "night_lord"; n1.pos = vec3(1000.5f, Y + 1, 4.5f); n1.realm = REALM_MAIN;
     onGreatFoeDied(*L, n1); tick(0.05);
-    const int f1 = countItems("realm_fragment");
-    check(f1 == f0 + 1, "a boss not on the old list (the Night Lord) drops a Realm Fragment");
+    const int c1 = countItems("rift_crystal");
+    check(c1 == c0 + 3 && countItems("realm_fragment") == f0 && countItems("star_chart") == s0 + (firstEver ? 1 : 0),
+          strFormat("a home boss (the Night Lord) drops 3 rift crystals%s and no Realm Fragment (crystals %d, fragments %d, charts %d)",
+                    firstEver ? " and a star chart (the first beaten)" : "", c1 - c0, countItems("realm_fragment") - f0, countItems("star_chart") - s0));
     onGreatFoeDied(*L, n1); tick(0.05);
-    check(countItems("realm_fragment") == f1, "beaten again, it drops none (no farming)");
+    check(countItems("rift_crystal") == c1, "beaten again, it drops none (no farming)");
     Entity g; g.type = "ghoul"; g.pos = n1.pos; g.realm = REALM_MAIN;
     onGreatFoeDied(*L, g); tick(0.05);
-    check(countItems("realm_fragment") == f1, "a plain creature drops none");
+    check(countItems("rift_crystal") == c1 && countItems("realm_fragment") == f0, "a plain creature drops none");
     for (auto& e : L->entities()) if (e->type == "item") e->removed = true;
     L->info.data["flags"]["fragFoes"].erase("night_lord");
     tick(0.05);
@@ -383,12 +389,12 @@ int main(int argc, char** argv) {
     check(!riftElderLine(*L).empty() && riftElderLabel(*L) == "The rift in the square\xE2\x80\xA6", "the elder knows the old tale");
     RiftLine q = riftAsk(*L, *P, "guard", {"farmer"});
     check(!q.text.empty() && !q.toast.empty(), "a villager has something to say about it");
-    // a keeper falls: the shard drops, and the boundary stays as it was
+    // a keeper falls: its rift crystals drop (no fragment: they're out among the stars), and the boundary stays as it was
+    const int crystals0 = countItems("rift_crystal");
     Creature* k = spawnCreature(*L, REALM_MAIN, "ghoul", vec3(1005.5f, Y + 1, 0.5f)); k->data["dungeon"] = "d1_1";
     kill(*k, P); tick(1.5);
-    check(riftRec(*L).value("frags", 0) == 0 && riftStability(*L) == 100 && countItems("realm_fragment") == frag0 + 1, "a keeper drops a fragment and the rift has not taken it");
-    tick(2);
-    check(fx.heard("It counts only once the rift drinks it."), "the shard waits to be given");
+    check(riftRec(*L).value("frags", 0) == 0 && riftStability(*L) == 100 && countItems("realm_fragment") == frag0 && countItems("rift_crystal") == crystals0 + 2,
+          strFormat("a dungeon's keeper drops 2 rift crystals and no fragment, and the rift is as it was (crystals +%d, fragments +%d)", countItems("rift_crystal") - crystals0, countItems("realm_fragment") - frag0));
     // standing at the tear with it in the pack, but not held up, does not count
     P->pos = vec3(1001.5f, Y + 1, 10.5f);
     for (auto& s : P->inv) if (s.id == "realm_fragment") s = ItemStack();

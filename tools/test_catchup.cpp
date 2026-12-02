@@ -256,7 +256,7 @@ int main(int argc, char** argv) {
       w.setBlock(x, G + 1, z, CHEST, 0); w.setBlockEntity(x, G + 1, z, json{{"type", "chest"}, {"items", json::array()}});
     }
     rg.tick(2);
-    catchUpStats(*rg.lv).maxTickMs = 0;
+    catchUpStats(*rg.lv).maxTickMs = 0; catchUpStats(*rg.lv).maxTickCpuMs = 0;
     const auto s0 = catchUpStats(*rg.lv);
     rg.tick(2);
     World& W = w;
@@ -287,7 +287,8 @@ int main(int argc, char** argv) {
            s1.chunks - s0.chunks, s1.events - s0.events, s1.hopperMoves - s0.hopperMoves, ticksToDone, s1.maxTickMs, s1.maxScanMs, (int)W.chunks().size(), worst, sum / n);
     check(ripeN == total && total > 900, "the whole field is ripe (" + std::to_string(ripeN) + " of " + std::to_string(total) + ")");
     check(moved == 24 * 64, "every chest emptied through its hopper (" + std::to_string(moved) + ")");
-    check(s1.maxTickMs < 4, "no tick spends more than a few milliseconds catching up (" + std::to_string(s1.maxTickMs) + " ms)");
+    // (its working time: on a computer busy with other work the wall clock also counts the time this thread was set aside)
+    check(s1.maxTickCpuMs < 4, "no tick spends more than a few milliseconds catching up (" + std::to_string(s1.maxTickCpuMs) + " ms of its own work; " + std::to_string(s1.maxTickMs) + " ms on the clock)");
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);

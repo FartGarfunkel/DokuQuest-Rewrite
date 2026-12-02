@@ -152,6 +152,7 @@ const std::map<std::string, PropOpening>& openings() {
     lk.hinge[0] = {vec3(-0.46f, 0, 0.34f), vec3(0, 1, 0), -1.9f};
     lk.hinge[1] = {vec3(0.46f, 0, 0.34f), vec3(0, 1, 0), 1.9f};
     m["kit_locker"] = lk;
+    m["cargo_rack"] = lk;   // (its cabinet under the frame: the same doors on the same front)
     PropOpening fab; fab.parts = 1; fab.printer = true; m["fabricator"] = fab;   // (its print head moves; the part on its bed is the real print)
     for (const std::string& n : dataPropNames()) if (const DataProp* d = dataProp(n); d && d->opens) m[n] = d->opening;   // (the data props' lids and doors: assets/prop_data.h)
     return m;

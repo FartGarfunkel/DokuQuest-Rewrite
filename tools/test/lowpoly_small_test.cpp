@@ -216,8 +216,10 @@ static void checkBuilds() {
   printf("\n");
 }
 static void printTable(const std::string& only) {
-  for (const std::string& key : SPECIES) {
-    if (!only.empty() && key != only) continue;
+  std::vector<std::string> keys = SPECIES;
+  if (!only.empty()) keys = {only};   // (any look: a kit creature's too)
+  for (const std::string& key : keys) {
+    if (!rigModel(key)) continue;
     const RigModel& M = *rigModel(key);
     LowPolyCreature C = buildSynth(key);
     printf("%s (%zu of %zu):", key.c_str(), C.triangles(), lowPolyCreatureBudget(M));
@@ -752,14 +754,17 @@ static void checkTrappings() {
       if (isTrapping(M->parts[p.parent])) continue;   // (a piece of another trapping: the harpoon's flights)
       const LowPolyMesh& pm = C.part[p.parent];
       const mat4 X = toParent(p);
-      float lo = 1e9f, hi = -1e9f;
+      float lo = 1e9f, hi = -1e9f, surfTop = -1e9f, offTop = -1e9f;
       for (auto& v : C.part[i].md.verts) {
         const vec3 q = vec3(X * vec4(C.part[i].at(v), 1));
         const float s = rayHit(pm, vec3(q.x, 60, q.z), vec3(0, -1, 0));
-        if (s < 0) continue;
+        if (s < 0) { offTop = std::max(offTop, q.y); continue; }
         const float gap = q.y - (60 - s);
-        lo = std::min(lo, gap); hi = std::max(hi, gap);
+        lo = std::min(lo, gap); hi = std::max(hi, gap); surfTop = std::max(surfTop, 60 - s);
       }
+      // (a feeler or horn rooted at the front of a head reaches out past it: its tip, with no body under it, stands proud
+      // when it is higher than the body's surface anywhere under the rest of it)
+      if (surfTop > -1e8f && offTop > surfTop) hi = std::max(hi, offTop - surfTop);
       if (!(lo <= 0.2f && hi >= 0.3f)) bad += " " + key + ":" + p.name + strFormat("(%.2f..%.2f over the body)", lo, hi);
     }
   }

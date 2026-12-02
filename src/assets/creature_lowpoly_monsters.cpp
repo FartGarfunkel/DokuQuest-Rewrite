@@ -256,6 +256,7 @@ void growths(Build& B) {
     const float side = std::min(n[(k + 1) % 3], n[(k + 2) % 3]), outLen = n[k];
     if (starts(r.name, "v_drape")) strip(G);
     else if (starts(r.name, "v_crest")) crest(G);
+    else if (starts(r.name, "v_crystal")) shard(G, 1);   // (the creature kit's crystals, a heart's too: not "v_c", a mushroom's cap)
     else if (starts(r.name, "v_c")) capOn(G);
     else if (side < 0.5f && outLen > 1.2f) sprig(G, has(tx, {"orchid", "cornflower", "tulip", "flower", "poppy", "dandelion"}));
     else if (outLen > 1.5f * std::max(n[(k + 1) % 3], n[(k + 2) % 3])) shard(G, has(tx, {"ice", "glass", "amethyst", "crystal", "quartz"}) ? 1 : tx == "mushroom_stem" || has(tx, {"planks", "stick"}) ? 2 : 0);   // (a stalk; an arrow's shaft)

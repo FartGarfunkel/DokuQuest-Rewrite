@@ -331,6 +331,7 @@ void shapeRest(Build& B) {
     else if (startsAny(n, {"girth", "band", "v_band", "v_ring", "v_strap", "v_drape"})) generic(*P, {0.22f, 0.8f, -1, 0.97f});
     else if (startsAny(n, {"bell", "v_bell"})) generic(*P, {0.4f, 1, 1.18f, 0.88f, 0, 0.7f, vec2(0), 1});
     else if (starts(n, "v_crest")) generic(*P, {0.35f, 1, 0.4f});
+    else if (starts(n, "v_plate")) decal(*P);   // (the creature kit's back plates, tools/port/life_kit.py: oval scutes shingled down the back)
     else if (starts(n, "v_hood")) { Gen g; g.bev = 0.3f; g.openFront = true; g.axis = 2; generic(*P, g); }
     else if (n == "ball") generic(*P, {0.45f, 1, -1, 0.8f, 0.2f});
     else generic(*P, {0.4f, 1});   // mud, moss, snow, a patch, a mask, a blaze, a pack, an eye: a rounded piece

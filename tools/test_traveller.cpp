@@ -9,6 +9,7 @@
 //      host keeps nothing of theirs (its saves, its records, the ship's rooms on its disk)
 //   test_traveller [--userdir DIR] [--port N] [--quick]      exit code 0 = everything passed
 #include "core/init.h"
+#include "test_ports.h"
 #include "core/registry.h"
 #include "server/server.h"
 #include "net/client.h"
@@ -147,8 +148,9 @@ template <class F> static bool pump(Guest& g, double seconds, F done) {
 template <class T> static T onHost(Guest& g, std::function<T(Level&)> f, T none) {
   std::atomic<bool> got{false}; T out = none;
   onServer([&](Level& lv) { out = f(lv); got = true; return true; });
-  if (g.lv) pump(g, 10, [&] { return got.load(); });
-  else { const double t0 = nowSeconds(); while (!got && nowSeconds() - t0 < 10) std::this_thread::sleep_for(std::chrono::milliseconds(10)); }
+  // (waited for, up to 60 s: on a busy computer the server's thread can be seconds late, and a 10 s wait gave back `none`)
+  if (g.lv) pump(g, 60, [&] { return got.load(); });
+  else { const double t0 = nowSeconds(); while (!got && nowSeconds() - t0 < 60) std::this_thread::sleep_for(std::chrono::milliseconds(10)); }
   return out;
 }
 static Player* hostPlayer(Level& lv, const std::string& n) {
@@ -313,7 +315,7 @@ static void netTests(ThreadPool* pool, int port) {
   // it comes down beside the host's
   const bool landed = pump(g, 90, [&] { return visitorPose(*g.lv, NAME).mode == FlyMode::Landed; });
   struct Two { int hostMode = -1, mineMode = -1, hostRealm = -1, mineRealm = -1; double apart = 0, need = 0; std::string hostDesign, mineDesign; size_t hostMods = 0, mineMods = 0; };
-  Two two = onHost<Two>(g, [](Level& lv) {
+  auto readTwo = [&] { return onHost<Two>(g, [](Level& lv) {
     Two o; const ShipPose a = shipPoseOf(lv), b = visitorPose(lv, NAME);
     o.hostMode = (int)a.mode; o.mineMode = (int)b.mode; o.hostRealm = a.realm; o.mineRealm = b.realm;
     o.apart = glm::distance(glm::dvec2(a.p.x, a.p.z), glm::dvec2(b.p.x, b.p.z));
@@ -321,7 +323,10 @@ static void netTests(ThreadPool* pool, int port) {
     o.need = std::max(std::fabs(fa.lo.x), std::fabs(fa.hi.x)) + std::max(std::fabs(fb.lo.x), std::fabs(fb.hi.x));
     ShipAssembly A, B; shipAssemblyOf(lv, A); visitorAssembly(lv, NAME, B);
     o.hostDesign = A.design; o.mineDesign = B.design; o.hostMods = A.spine.size() + A.mounts.size(); o.mineMods = B.spine.size() + B.mounts.size();
-    return o; }, Two());
+    return o; }, Two()); };
+  Two two = readTwo();
+  // (the host's own view of it landing comes a little after the guest's: on a busy computer, seconds after)
+  for (const double t1 = nowSeconds(); landed && !(two.mineMode == (int)FlyMode::Landed && two.hostMode == (int)FlyMode::Landed) && nowSeconds() - t1 < 30;) { pump(g, 0.5, [] { return false; }); two = readTwo(); }
   check(landed && two.mineMode == (int)FlyMode::Landed && two.hostMode == (int)FlyMode::Landed && two.mineRealm == two.hostRealm,
         "their ship lands in the host's world, beside the host's (both landed in realm " + std::to_string(two.hostRealm) + ")");
   check(two.apart > two.need, strFormat("two hulls apart: %.0f blocks between them (%.0f would touch)", two.apart, two.need));
@@ -393,7 +398,7 @@ static void netTests(ThreadPool* pool, int port) {
     return o; }, Hop());
   check(hop.took && hop.realm == REALM_BODY0 && hop.mode == (int)FlyMode::Air && hop.hostSame,
         "through a waystone to the Moon: their own ship follows them, coming down by the stone; the host's stays put (" + hop.said + ")");
-  check(pump(g, 15, [&] { return visitorPose(*g.lv, NAME).realm == REALM_BODY0; }), "and the guest's game sees their ship over the Moon");
+  check(pump(g, 45, [&] { return visitorPose(*g.lv, NAME).realm == REALM_BODY0; }), "and the guest's game sees their ship over the Moon");
   // write-ahead: 4 diamonds thrown down; the file has them gone before the host can have them
   const int before = g.nc->stats.travellerWrites;
   g.me->inv[0].n -= 4;
@@ -401,7 +406,7 @@ static void netTests(ThreadPool* pool, int port) {
   g.step(1.0 / 30);
   const int fileDia = travellerCount(travellerRead(NAME), "diamond");
   check(g.nc->stats.travellerWrites > (u64)before && fileDia == dia0 - 4, "the drop written to the file before it was sent (" + std::to_string(fileDia) + " diamonds in the file)");
-  const bool hostGot = pump(g, 15, [&] { return onHost<int>(g, [](Level& lv) { int n = 0; for (auto& e : lv.entities()) if (!e->removed && e->type == "item") n += travellerCount(json{{"body", e->data}}, "diamond"); return n; }, 0) == 4; });
+  const bool hostGot = pump(g, 45, [&] { return onHost<int>(g, [](Level& lv) { int n = 0; for (auto& e : lv.entities()) if (!e->removed && e->type == "item") n += travellerCount(json{{"body", e->data}}, "diamond"); return n; }, 0) == 4; });
   check(hostGot, "the 4 diamonds lie in the friend's world");
   // the crash: no goodbye. The host lets them go when the line times out, keeping nothing; home takes back the file
   g.crash();
@@ -451,13 +456,14 @@ static void netTests(ThreadPool* pool, int port) {
 int main(int argc, char** argv) {
   setvbuf(stdout, nullptr, _IOLBF, 0);
   std::string ud = (fs::current_path() / "build" / "tmp" / "dq-test-traveller").string();
-  int port = 25690; bool quick = false;
+  int port = -1; bool quick = false;   // (--port N, else a free port of this run's own: tools/test_ports.h)
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
     if (a == "--userdir" && i + 1 < argc) ud = argv[++i];
     else if (a == "--port" && i + 1 < argc) port = std::atoi(argv[++i]);
     else if (a == "--quick") quick = true;
   }
+  if (port < 0) port = dq_test::freePortBlock(1, 25690);
   std::error_code ec; fs::remove_all(ud, ec);
   CoreOptions co; co.server = true; co.userDirOverride = ud;
   if (!initCore(co)) { printf("FAIL initCore\n"); return 1; }
