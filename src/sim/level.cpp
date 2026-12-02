@@ -1,4 +1,5 @@
 #include "sim/level.h"
+#include "sim/ship_modules.h"
 #include "gen/ship_realm.h"
 #include "gen/space_bodies.h"
 #include "sim/celestial.h"
@@ -84,18 +85,28 @@ std::string shipDesignOf(Level& lv) {
   json& rec = lv.info.data["ship"];
   if (!rec.is_object()) rec = json::object();
   std::string d = rec.value("design", std::string());
+  bool fresh = false;
   if (d.empty()) {
     std::error_code ec;
     if (fs::exists(lv.folder / ("realm" + std::to_string(REALM_SHIP)), ec)) d = "scout";
-    else d = chooseShipDesign(lv.info.rules.is_object() ? lv.info.rules.value("shipDesign", std::string("random")) : std::string("random"), lv.info.seed);
+    else { d = chooseShipDesign(lv.info.rules.is_object() ? lv.info.rules.value("shipDesign", std::string("random")) : std::string("random"), lv.info.seed); fresh = true; }
     rec["design"] = d;
   }
+  // its modules' cuts (sim/ship_modules.h), kept: a new ship's the seed's picks; a ship saved before cuts were part trees
+  // keeps the cuts the old pick gave it (stored here once)
+  if (!rec.contains("cuts") && d != "custom") rec["cuts"] = shipCutsFor(d, lv.info.seed, !fresh);
   if (d == "custom") {   // (a ship the crew built: its layout from the record, set again only when it changes)
     static std::string seen;
     const std::string sig = rec.contains("custom") ? rec["custom"].dump() : std::string();
     if (sig != seen) { seen = sig; if (rec.contains("custom")) setCustomShipLayout(customLayoutFromJson(rec["custom"])); }
   }
   return d;
+}
+
+json shipCutsOf(Level& lv) {
+  shipDesignOf(lv);
+  const json& rec = lv.info.data["ship"];
+  return rec.is_object() && rec.contains("cuts") && rec["cuts"].is_object() ? rec["cuts"] : json::object();
 }
 
 World& Level::world(int realm) {

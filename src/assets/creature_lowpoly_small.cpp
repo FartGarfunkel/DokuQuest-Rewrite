@@ -10,7 +10,7 @@
 namespace dq::lpc {
 namespace sm {
 
-std::string kindOf(const Build& B) { return B.M.packBase.empty() ? B.M.key : B.M.packBase; }
+std::string kindOf(const Build& B) { return !B.M.lowPolyAs.empty() ? B.M.lowPolyAs : B.M.packBase.empty() ? B.M.key : B.M.packBase; }
 vec2 stOf(const Part& P, int f, vec3 p) {
   const vec3 q = (p - P.mn) / glm::max(P.mx - P.mn, vec3(1e-3f));
   switch (f) {

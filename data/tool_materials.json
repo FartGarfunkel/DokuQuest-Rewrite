@@ -781,6 +781,139 @@
     "damage": 3,
     "durability": 200
    }
+  },
+  "moonsilver": {
+   "items": [
+    "moonsilver_ingot"
+   ],
+   "name": "Moonsilver",
+   "prefix": "moonsilver",
+   "rgb": [
+    214,
+    226,
+    240
+   ],
+   "element": "frost",
+   "stats": {
+    "tier": 3,
+    "speed": 9,
+    "damage": 4,
+    "durability": 480,
+    "armor": 0.95,
+    "armorDur": 1.0
+   },
+   "planetLife": true
+  },
+  "ferrospar": {
+   "items": [
+    "ferrospar_ingot"
+   ],
+   "name": "Ferrospar",
+   "prefix": "ferrospar",
+   "rgb": [
+    160,
+    86,
+    72
+   ],
+   "element": "",
+   "stats": {
+    "tier": 3,
+    "speed": 6.5,
+    "damage": 5,
+    "durability": 1100,
+    "armor": 1.15,
+    "armorDur": 1.8
+   },
+   "planetLife": true
+  },
+  "sunbrass": {
+   "items": [
+    "sunbrass_ingot"
+   ],
+   "name": "Sunbrass",
+   "prefix": "sunbrass",
+   "rgb": [
+    240,
+    180,
+    80
+   ],
+   "element": "fire",
+   "stats": {
+    "tier": 3,
+    "speed": 10.5,
+    "damage": 4,
+    "durability": 360,
+    "armor": 0.85,
+    "armorDur": 0.8
+   },
+   "planetLife": true
+  },
+  "cloudgold": {
+   "items": [
+    "cloudgold_ingot"
+   ],
+   "name": "Cloudgold",
+   "prefix": "cloudgold",
+   "rgb": [
+    250,
+    236,
+    170
+   ],
+   "element": "",
+   "stats": {
+    "tier": 4,
+    "speed": 11,
+    "damage": 4.5,
+    "durability": 620,
+    "armor": 1.0,
+    "armorDur": 1.2
+   },
+   "planetLife": true
+  },
+  "fire_opal": {
+   "items": [
+    "fire_opal"
+   ],
+   "name": "Fire Opal",
+   "prefix": "fire_opal",
+   "rgb": [
+    255,
+    110,
+    60
+   ],
+   "element": "fire",
+   "stats": {
+    "tier": 4,
+    "speed": 9.5,
+    "damage": 6,
+    "durability": 900,
+    "armor": 1.2,
+    "armorDur": 1.6,
+    "fireResist": 0.15
+   },
+   "planetLife": true
+  },
+  "nebulite": {
+   "items": [
+    "nebulite_shard"
+   ],
+   "name": "Nebulite",
+   "prefix": "nebulite",
+   "rgb": [
+    150,
+    110,
+    220
+   ],
+   "element": "",
+   "stats": {
+    "tier": 5,
+    "speed": 12,
+    "damage": 7,
+    "durability": 2400,
+    "armor": 1.5,
+    "armorDur": 2.6
+   },
+   "planetLife": true
   }
  }
 }

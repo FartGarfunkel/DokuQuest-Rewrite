@@ -38,7 +38,7 @@ struct Model {
 
 // a design's outside, its modules' variants picked by the world's seed (0: the first of each); null: a design without its
 // outside yet (the scout has one)
-const Model* shipHull(const std::string& design, i32 seed = 0);
+const Model* shipHull(const std::string& design, i32 seed = 0, const json& cuts = json());   // cuts: the ship record's (sim/ship_modules.h)
 // any assembly's outside (built fresh, not kept): a design's assembly changed by upgrades, or a test bench
 std::unique_ptr<Model> buildHull(const ShipAssembly& a);
 

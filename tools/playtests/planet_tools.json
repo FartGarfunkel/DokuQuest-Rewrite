@@ -1,0 +1,28 @@
+{
+ "_doc": "The other worlds' gadgets (sim/planet_tools.cpp): on the home world, the terrain shaper cuts the ground where you aim and puts what it was in your bags; the vent tap draws a gas cell off an ash vent set before you; the survey scanner reads the world. Then the gadgets and the planet materials held, side by side (render/item_sheet.h). Shots to scratch/tools_*.png where the game is started from.",
+ "steps": [
+  {"wait": 200, "do": "cmd", "text": "/gamemode survival"},
+  {"do": "ground", "dy": 0.1},
+  {"do": "anchor"},
+  {"do": "give", "item": "terrain_shaper", "hand": true, "clear": true},
+  {"do": "look", "yaw": 0, "pitch": -70},
+  {"wait": 10, "do": "mouse", "button": "right"},
+  {"wait": 60, "do": "expect", "count": "dirt", "n": 1, "atLeast": true},
+  {"do": "setBlock", "rel": true, "x": 0, "y": 0, "z": -2, "key": "ash_vent"},
+  {"do": "give", "item": "vent_tap", "hand": true},
+  {"wait": 10, "do": "lookAt", "rel": true, "x": 0, "y": 0, "z": -2, "fy": 0.5},
+  {"wait": 10, "do": "mouse", "button": "right"},
+  {"wait": 60, "do": "expect", "count": "gas_cell", "n": 1, "atLeast": true},
+  {"do": "give", "item": "survey_scanner", "hand": true},
+  {"wait": 10, "do": "mouse", "button": "right"},
+  {"wait": 30, "do": "cmd", "text": "/gamemode creative"},
+  {"wait": 10, "do": "itemSheet", "path": "scratch/tools_items.png", "cell": [180, 180], "rows": [
+   [{"key": "survey_scanner", "look": 1, "yaw": -30, "pitch": 15}, {"key": "terrain_shaper", "look": 1, "yaw": -30, "pitch": 15}, {"key": "vent_tap", "look": 1, "yaw": -30, "pitch": 15}, {"key": "ore_scanner", "look": 1, "yaw": -30, "pitch": 15}, {"key": "pack_canister", "look": 1, "yaw": -30, "pitch": 15}],
+   [{"key": "mithril_ingot", "look": 1, "yaw": -30, "pitch": 15}, {"key": "cinderite_shard", "look": 1, "yaw": -30, "pitch": 15}, {"key": "sulphur", "look": 1, "yaw": -30, "pitch": 15}, {"key": "nebulite_shard", "look": 1, "yaw": -30, "pitch": 15}, {"key": "gust_puff", "look": 1, "yaw": -30, "pitch": 15}],
+   [{"key": "spine_flesh", "look": 1, "yaw": -30, "pitch": 15}, {"key": "fire_fruit", "look": 1, "yaw": -30, "pitch": 15}, {"key": "star_bulb", "look": 1, "yaw": -30, "pitch": 15}, {"key": "fungal_mould", "look": 1, "yaw": -30, "pitch": 15}, {"key": "glow_root", "look": 1, "yaw": -30, "pitch": 15}],
+   [{"key": "frost_petal", "look": 1, "yaw": -30, "pitch": 15}, {"key": "alien_hide", "look": 1, "yaw": -30, "pitch": 15}, {"key": "alien_horn", "look": 1, "yaw": -30, "pitch": 15}, {"key": "alien_quill", "look": 1, "yaw": -30, "pitch": 15}, {"key": "glow_organ", "look": 1, "yaw": -30, "pitch": 15}],
+   [{"key": "pt:pickaxe:moonsilver;moonsilver;moonsilver:stick:", "look": 1, "yaw": -30, "pitch": 15}, {"key": "pt:pickaxe:ferrospar;ferrospar;ferrospar:stick:", "look": 1, "yaw": -30, "pitch": 15}, {"key": "pt:pickaxe:cloudgold;cloudgold;cloudgold:stick:", "look": 1, "yaw": -30, "pitch": 15}, {"key": "pt:pickaxe:fire_opal;fire_opal;fire_opal:stick:", "look": 1, "yaw": -30, "pitch": 15}, {"key": "pt:pickaxe:nebulite;nebulite;nebulite:stick:", "look": 1, "yaw": -30, "pitch": 15}]
+  ]},
+  {"wait": 5, "do": "quit"}
+ ]
+}

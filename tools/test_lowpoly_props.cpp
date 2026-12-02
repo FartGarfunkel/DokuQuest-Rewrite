@@ -7,6 +7,7 @@
 #include "assets/item_models.h"
 #include "assets/prop_lowpoly.h"
 #include "world/placement.h"
+#include "gen/canopy_bay.h"
 #include <cstdio>
 #include <set>
 #include <string>
@@ -82,9 +83,10 @@ int main(int argc, char** argv) {
   }
   check(R.blockId("sk_bunk") && R.block(R.blockId("sk_bunk")).str("lowpolyItem") == "bunk_item" && names.count("bunk_item"), "sk_bunk: its item is the whole bunk bed");
 
-  // ---- the canopy bay (gen/canopy_bay.h): from the captain's seat (eyes 1.2 over the deck, 2.5 back from the sill,
-  // looking straight out) glass fills at least 40% of the screen at a 70-degree field of view (16:9): each of the screen's
-  // points sees glass first, not a strut, the ledge or the roof
+  // ---- the canopy bay (gen/canopy_bay.h), the glass nose of the cockpit's tube: from the captain's seat (eyes 1.2 over
+  // the deck, 2.5 back from the sill, looking straight out) glass fills at least 40% of the screen at a 70-degree field of
+  // view (16:9): each of the screen's points sees glass first, not a strut or the ledge (the tube's own glass walls
+  // behind the bay's cheeks counted as the glass they are)
   {
     VoxelModel m;
     const bool ok = buildProp("canopy_bay", ts, m);
@@ -100,6 +102,10 @@ int main(int argc, char** argv) {
         const bool glass = (m.data.verts[q].nao & 7) != VOXEL_FACE_TEX && a == VOXEL_GLASS;
         if ((m.data.verts[q].nao & 7) != VOXEL_FACE_TEX && a == VOXEL_GLOW) { if ((c & 255) > 200 && ((c >> 16) & 255) < 140) amberBars++; else if (((c >> 16) & 255) > 200) azureBars++; }
         T.push_back({P[0], P[1], P[2], glass}); T.push_back({P[0], P[2], P[3], glass});
+      }
+      for (float s : {-1.f, 1.f}) {   // (the tube's glass walls behind the cheeks: the cells at x +-2, deck to roof)
+        const float x = s * bay::HALF_OUT, za = bay::CHEEK_BACK, zb = 5.5f, ya = -0.5f, yb = 3.5f;
+        T.push_back({vec3(x, ya, za), vec3(x, yb, za), vec3(x, yb, zb), true}); T.push_back({vec3(x, ya, za), vec3(x, yb, zb), vec3(x, ya, zb), true});
       }
       const vec3 eye(0.f, 1.2f - 0.5f, 2.5f);
       const int W = 160, H = 90; const float th = std::tan(glm::radians(35.f)), tw = th * 16.f / 9.f;

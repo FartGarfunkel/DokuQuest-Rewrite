@@ -18,6 +18,7 @@
 #include "core/tool_parts.h"
 #include "render/item_layers.h"
 #include "assets/ship_hull.h"
+#include "assets/station_hull.h"
 #include "world/land.h"
 #include "render/place_pop.h"
 #include "sim/piles.h"
@@ -70,6 +71,7 @@ void registerDreamlightLayer();
 void registerStatueLayer();
 void registerHeadLayer();   // render/head_layer.cpp
 void registerNetherFxLayer();   // render/nether_fx_layer.cpp
+void registerPlanetFxLayer();   // render/planet_fx_layer.cpp
 void registerWeaponTrailLayer();   // render/weapon_trail_layer.cpp
 void registerFurnaceLayer();   // render/furnace_layer.cpp
 void registerHandsFurnaces();   // render/hands_furnaces.cpp
@@ -94,6 +96,7 @@ void registerItemLayers() {
   registerPropLayer();           // render/prop_layer.cpp: the low-poly props where their blocks stand
   registerSkinLayer();           // render/skin_layer.cpp: the low-poly skin of rooms walled with frame blocks
   registerHullLayer();           // render/hull_layer.cpp: the ship's sculpted hull round its rooms (assets/ship_hull.h)
+  registerStationLayer();        // render/station_layer.cpp: a station's outside, round its rooms or in the sky (assets/station_hull.h)
   registerShipScreensLayer();    // render/ship_screens_layer.cpp: the ship kit's live status screens and power boards
   registerWorldScreensLayer();   // render/world_screens_layer.cpp: the screens used where they stand (ui/world_screens.h)
   registerHoloLayer();           // render/holo_layer.cpp: the ship kit's holo panels and the star table's orrery
@@ -124,6 +127,7 @@ void registerItemLayers() {
   registerWaystoneLayer();  // the waystones' runes lit for the ones you know, motes, their names (render/waystone_layer.cpp)
   registerHeadLayer();      // placed mob heads (render/head_layer.cpp)
   registerNetherFxLayer();  // the Nether lands' eruptions, embers, fumes and glints (render/nether_fx_layer.cpp)
+  registerPlanetFxLayer();  // the other worlds' vents breathing (render/planet_fx_layer.cpp)
 }
 
 // ------------------------------------------------------------------ the arm

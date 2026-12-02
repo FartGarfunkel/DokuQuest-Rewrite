@@ -1,6 +1,6 @@
 // sim/station.cpp — the waystation's services (gen/station_realm.cpp builds it): its fuel depot and trade terminal sell
-// and buy for gold coins as the villages do (data/space/station.json; ui/trade_screen.cpp), its med bay heals you whole and clears the radiation
-// you've taken in.
+// and buy through your bank account (sim/wallet.h: coins are cashed in at its bank first; data/space/station.json;
+// ui/station_apps.cpp), its med bay heals you whole and clears the radiation you've taken in.
 #include "sim/station.h"
 #include "sim/content.h"
 #include "sim/level.h"
@@ -9,6 +9,8 @@
 #include "core/registry.h"
 #include "world/world.h"
 #include "sim/villagers_internal.h"
+#include "sim/wallet.h"
+#include "sim/ship_workshop.h"
 
 namespace dq {
 
@@ -41,23 +43,25 @@ bool stationDeal(Level& lv, Player& p, const std::string& stall, int index) {
   const TradeLine& t = T[index];
   Bags bags{&p.inv, nullptr};
   auto label = [](const std::string& k) { const ItemDef* d = reg().item(k); return d ? d->name : k; };
-  auto coins = [](int n) { return std::to_string(n) + " gold coin" + (n == 1 ? "" : "s"); };
   const int price = stationPrice(p, t);   // (your standing here: sim/station.h)
-  if (t.stationSells) {   // (paid as at a village's shop: coins first, emeralds at their worth)
-    if (!payCoins(lv, p, price)) { lv.fx->message(p.id, "That's " + coins(price) + ". You haven't enough."); return false; }
-    p.give(ItemStack(t.item, t.n));
-    lv.fx->message(p.id, "Bought " + std::to_string(t.n) + " " + label(t.item) + " for " + coins(price));
+  if (t.stationSells) {   // (paid from your account: sim/wallet.h)
+    if (!walletPay(lv, p, price, label(t.item))) {
+      lv.fx->message(p.id, "That's " + coinText(price) + ". Your account holds " + coinText(walletBalance(p)) + (coinsCarried(p) > 0 ? ": cash your coins in at the bank" : ""));
+      return false;
+    }
+    giveOrDrop(lv, p, ItemStack(t.item, t.n));
+    lv.fx->message(p.id, "Bought " + std::to_string(t.n) + " " + label(t.item) + " for " + coinText(price));
   } else {
     if (bags.count(t.item) < t.n) { lv.fx->message(p.id, "They want " + std::to_string(t.n) + " " + label(t.item)); return false; }
     bags.remove(t.item, t.n);
-    p.give(ItemStack("gold_coin", price));
-    lv.fx->message(p.id, "Sold " + std::to_string(t.n) + " " + label(t.item) + " for " + coins(price));
+    walletEarn(lv, p, price, label(t.item));
+    lv.fx->message(p.id, "Sold " + std::to_string(t.n) + " " + label(t.item) + " for " + coinText(price) + ", paid into your account");
   }
   lv.fx->sound("pop", p.pos, 8, 0.5f, 1.2f);
   return true;
 }
 
-int stationPurse(Player& p) { return purseOf(p); }
+int stationPurse(Player& p) { return (int)std::min<i64>(walletBalance(p), 2000000000); }
 
 namespace { const int STEPS[6] = {0, 20, 60, 150, 300, 600}; const char* NAMES[6] = {"Stranger", "Visitor", "Friend", "Trusted", "Honoured", "Hero"}; }
 int stationStanding(const Player& p) { return p.data.is_object() ? p.data.value("standing", 0) : 0; }
@@ -98,6 +102,14 @@ bool stationUse(UseCtx& u) {
   }
   if (b.has("jobBoard")) {
     if (!lv.isRemote()) openScreen(lv, p, "jobs", json::object());
+    return true;
+  }
+  if (b.has("blueprintVendor")) {   // the blueprint vendor's terminal (sim/ship_workshop.h)
+    if (!lv.isRemote()) openScreen(lv, p, "terminal", {{"name", b.name}, {"apps", json::array({json{{"app", "blueprints"}}})}});
+    return true;
+  }
+  if (b.has("shipWorkshop")) {   // the ship workshop's terminal by the build pad: the builder for your docked ship
+    if (!lv.isRemote()) stationOpenShipBuilder(lv, p);
     return true;
   }
   if (b.has("medBay")) {

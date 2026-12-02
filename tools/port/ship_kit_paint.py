@@ -202,9 +202,15 @@ def glass(frame=2, edge=True):
 
 def clear_glass():
     """A window's pane: no frame of its own (the hull frames it outside, the room's skin inside), so a run of them reads as
-    big clear panes: the faint blue glass, a pale glint across it."""
-    im = Image.new('RGBA', (S, S), GLASS)
-    for i in range(4, 14): im.putpixel((i + 6, 21 - i), GLINT); im.putpixel((i + 9, 21 - i), GLINT)
+    big clear panes: pale blue-grey glass you see through but see (the owner's example's cockpit), a soft sheen band
+    falling across it corner to corner, a faint lit hairline along its top and left (the panes' joints)."""
+    base, sheen = (176, 212, 230, 96), (206, 228, 240, 128)
+    im = Image.new('RGBA', (S, S), base)
+    for y in range(S):
+        for x in range(S):
+            d = (x + y) - S   # (the sheen: a band across the diagonal, fading out from its middle)
+            if abs(d) < 9: im.putpixel((x, y), tuple(int(base[k] + (sheen[k] - base[k]) * (1 - abs(d) / 9.0)) for k in range(4)))
+    for i in range(S): im.putpixel((i, 0), (214, 232, 242, 120)); im.putpixel((0, i), (214, 232, 242, 120))
     return im
 
 def strut_bar(im, cells):

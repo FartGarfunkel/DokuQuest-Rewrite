@@ -13,6 +13,9 @@ namespace dq {
 class World;
 
 constexpr int ROOM_MAX_CELLS = 4096, ROOM_MAX_SPAN = 64;   // (64 across: the waystation is 52 end to end; the cells still bound the work)
+// a station's halls (its hangar and tube are one room: gen/station_realm.h): in a station's realm the fill may go this far
+constexpr int ROOM_HALL_CELLS = 400000, ROOM_HALL_SPAN = 192;
+int roomMaxCells(const World& w); int roomMaxSpan(const World& w);
 
 struct RoomCheck { bool sealed = false; int cells = 0; ivec3 leak{0}; };
 bool sealsAir(const World& w, int x, int y, int z);

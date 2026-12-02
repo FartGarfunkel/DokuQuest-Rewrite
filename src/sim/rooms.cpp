@@ -44,6 +44,8 @@ bool blockSealsAir(u16 b, u8 meta, u8 lowerMeta) {
   if (s == 3) return !(meta & 4);
   return s == 1;
 }
+int roomMaxCells(const World& w) { return isStationRealm(w.realm) ? ROOM_HALL_CELLS : ROOM_MAX_CELLS; }
+int roomMaxSpan(const World& w) { return isStationRealm(w.realm) ? ROOM_HALL_SPAN : ROOM_MAX_SPAN; }
 bool sealsAir(const World& w, int x, int y, int z) {
   if (!inWorldY(y)) return false;
   const BlockId b = w.getBlock(x, y, z);
@@ -69,7 +71,7 @@ RoomCheck roomAround(const World& w, ivec3 from) {
       if (seen.count(cellKey(n.x, n.y, n.z))) continue;
       if (!inWorldY(n.y) || !w.isLoaded(n.x, n.y, n.z)) { out.leak = n; return out; }
       if (sealsAir(w, n.x, n.y, n.z)) continue;
-      if (std::abs(n.x - from.x) > ROOM_MAX_SPAN || std::abs(n.y - from.y) > ROOM_MAX_SPAN || std::abs(n.z - from.z) > ROOM_MAX_SPAN || (int)seen.size() >= ROOM_MAX_CELLS) { out.leak = n; return out; }
+      if (std::abs(n.x - from.x) > roomMaxSpan(w) || std::abs(n.y - from.y) > roomMaxSpan(w) || std::abs(n.z - from.z) > roomMaxSpan(w) || (int)seen.size() >= roomMaxCells(w)) { out.leak = n; return out; }
       seen.insert(cellKey(n.x, n.y, n.z)); q.push_back(n);
     }
   }
@@ -109,7 +111,7 @@ static bool sealedRoomFill(const World& w, ivec3 cell, bool* life) {
       if (L.cells.count(nk)) continue;
       if (!inWorldY(n.y) || !w.isLoaded(n.x, n.y, n.z)) { leak = true; break; }
       if (sealsAir(w, n.x, n.y, n.z)) { if (!L.life && lifeSupportAt(w, n.x, n.y, n.z)) L.life = true; continue; }
-      if (std::abs(n.x - cell.x) > ROOM_MAX_SPAN || std::abs(n.y - cell.y) > ROOM_MAX_SPAN || std::abs(n.z - cell.z) > ROOM_MAX_SPAN || (int)L.cells.size() >= ROOM_MAX_CELLS) { leak = true; break; }
+      if (std::abs(n.x - cell.x) > roomMaxSpan(w) || std::abs(n.y - cell.y) > roomMaxSpan(w) || std::abs(n.z - cell.z) > roomMaxSpan(w) || (int)L.cells.size() >= roomMaxCells(w)) { leak = true; break; }
       if (!L.life && lifeSupportAt(w, n.x, n.y, n.z)) L.life = true;   // (breathleaf growing in the room)
       L.cells.insert(nk); q.push_back(n);
     }

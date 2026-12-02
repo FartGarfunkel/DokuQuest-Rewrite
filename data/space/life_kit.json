@@ -1,0 +1,1483 @@
+{
+ "_doc": "The creature kit (tools/port/life_kit.py): body plans on the bodies the game animates, the parts that go on them, the palettes per kind of world, the roles, size classes and danger tiers, and the species made from it so far (each a genome: plan, role, palette, seed, size, parts).",
+ "plans": {
+  "strider": {
+   "base": "gazelle",
+   "mob": "gazelle",
+   "back": "body",
+   "head": "head",
+   "tail": "tail",
+   "surface": "hide",
+   "size": [
+    0.8,
+    1.5
+   ],
+   "drop": [
+    "saddle",
+    "girth",
+    "antL",
+    "antL2",
+    "antL3",
+    "antR",
+    "antR2",
+    "antR3"
+   ]
+  },
+  "hunter": {
+   "base": "wolf",
+   "mob": "wolf",
+   "back": "body",
+   "head": "head",
+   "tail": "tail",
+   "surface": "fur",
+   "size": [
+    0.9,
+    1.4
+   ],
+   "drop": [
+    "mane"
+   ]
+  },
+  "stalker": {
+   "base": "panther",
+   "mob": "panther",
+   "back": "body",
+   "head": "head",
+   "tail": "tail",
+   "surface": "fur",
+   "size": [
+    0.9,
+    1.3
+   ],
+   "drop": [
+    "saddle",
+    "girth"
+   ]
+  },
+  "bulk": {
+   "base": "bison",
+   "mob": "bison",
+   "back": "body",
+   "head": "head",
+   "tail": "tail",
+   "surface": "hide",
+   "size": [
+    0.9,
+    1.3
+   ],
+   "drop": [
+    "udder",
+    "beard"
+   ]
+  },
+  "runner": {
+   "base": "moa",
+   "mob": "moa",
+   "back": "body",
+   "head": "head",
+   "tail": "tailM",
+   "surface": "hide",
+   "size": [
+    0.8,
+    1.3
+   ],
+   "drop": [
+    "saddle",
+    "girth"
+   ]
+  },
+  "sixer": {
+   "base": "scorpion",
+   "mob": "scorpion",
+   "back": "thorax",
+   "head": "head",
+   "surface": "chitin",
+   "size": [
+    0.9,
+    1.5
+   ],
+   "drop": [
+    "tail1",
+    "tail2",
+    "tail3",
+    "tail4",
+    "tail5",
+    "sting",
+    "slegR3",
+    "slegL3",
+    "sshinR3",
+    "sshinL3"
+   ]
+  },
+  "serpent": {
+   "base": "green_snake",
+   "mob": "green_snake",
+   "back": "seg3",
+   "head": "head",
+   "surface": "scale",
+   "size": [
+    1.2,
+    2.2
+   ],
+   "drop": []
+  },
+  "mite": {
+   "base": "stone_mite",
+   "mob": "stone_mite",
+   "back": "seg2",
+   "head": "head",
+   "surface": "scale",
+   "size": [
+    1.0,
+    1.4
+   ],
+   "drop": []
+  },
+  "curler": {
+   "base": "armadillo",
+   "mob": "armadillo",
+   "back": "body",
+   "head": "head",
+   "tail": "tail",
+   "surface": "shell",
+   "size": [
+    1.0,
+    1.5
+   ],
+   "drop": []
+  },
+  "shell": {
+   "base": "turtle",
+   "mob": "turtle",
+   "back": "body",
+   "head": "head",
+   "surface": "shell",
+   "size": [
+    1.2,
+    2.2
+   ],
+   "drop": []
+  },
+  "moth": {
+   "base": "silk_moth",
+   "mob": "silk_moth",
+   "back": "body",
+   "head": "head",
+   "surface": "wing",
+   "size": [
+    1.0,
+    1.8
+   ],
+   "drop": []
+  },
+  "wisp": {
+   "base": "cinder_wisp",
+   "mob": "cinder_wisp",
+   "back": "core",
+   "head": "core",
+   "surface": "lava",
+   "size": [
+    1.0,
+    1.0
+   ],
+   "drop": []
+  },
+  "blob": {
+   "base": "slime",
+   "mob": "slime",
+   "back": "cube",
+   "head": "cube",
+   "surface": "wet",
+   "size": [
+    1.0,
+    1.0
+   ],
+   "drop": []
+  },
+  "rooted": {
+   "base": "aechor_plant",
+   "mob": "aechor_plant",
+   "back": "head",
+   "head": "head",
+   "surface": "leaf",
+   "size": [
+    0.9,
+    1.3
+   ],
+   "drop": []
+  },
+  "hopper": {
+   "base": "frog",
+   "mob": "frog",
+   "back": "body",
+   "head": "head",
+   "surface": "lava",
+   "size": [
+    1.2,
+    2.0
+   ],
+   "drop": [
+    "tongue",
+    "eyeL",
+    "eyeR"
+   ]
+  },
+  "floater": {
+   "base": "hydrogen_jellyfish",
+   "mob": "hydrogen_jellyfish",
+   "back": "body",
+   "head": "body",
+   "surface": "wet",
+   "size": [
+    0.8,
+    1.3
+   ],
+   "drop": []
+  },
+  "gust": {
+   "base": "whirlwind",
+   "mob": "dust_devil",
+   "back": "core",
+   "head": "core",
+   "surface": "wet",
+   "size": [
+    1.0,
+    1.2
+   ],
+   "drop": []
+  },
+  "brute": {
+   "base": "iron_golem",
+   "mob": "cinder_golem",
+   "back": "body",
+   "head": "head",
+   "shoulders": [
+    "armR",
+    "armL"
+   ],
+   "surface": "scale",
+   "size": [
+    1.2,
+    1.5
+   ],
+   "drop": [
+    "nose"
+   ]
+  }
+ },
+ "palettes": {
+  "airless": [
+   [
+    [
+     125,
+     122,
+     118
+    ],
+    [
+     184,
+     178,
+     168
+    ],
+    [
+     74,
+     71,
+     68
+    ],
+    [
+     159,
+     208,
+     255
+    ]
+   ],
+   [
+    [
+     163,
+     155,
+     139
+    ],
+    [
+     216,
+     208,
+     191
+    ],
+    [
+     85,
+     82,
+     78
+    ],
+    [
+     127,
+     255,
+     212
+    ]
+   ]
+  ],
+  "dust": [
+   [
+    [
+     168,
+     73,
+     43
+    ],
+    [
+     227,
+     199,
+     155
+    ],
+    [
+     63,
+     42,
+     34
+    ],
+    [
+     89,
+     214,
+     194
+    ]
+   ],
+   [
+    [
+     196,
+     138,
+     60
+    ],
+    [
+     241,
+     230,
+     207
+    ],
+    [
+     122,
+     48,
+     32
+    ],
+    [
+     255,
+     211,
+     107
+    ]
+   ]
+  ],
+  "frost": [
+   [
+    [
+     232,
+     238,
+     244
+    ],
+    [
+     159,
+     195,
+     220
+    ],
+    [
+     44,
+     62,
+     87
+    ],
+    [
+     127,
+     243,
+     255
+    ]
+   ],
+   [
+    [
+     111,
+     140,
+     163
+    ],
+    [
+     247,
+     251,
+     255
+    ],
+    [
+     31,
+     45,
+     68
+    ],
+    [
+     179,
+     255,
+     242
+    ]
+   ]
+  ],
+  "volcanic": [
+   [
+    [
+     43,
+     37,
+     34
+    ],
+    [
+     138,
+     122,
+     112
+    ],
+    [
+     255,
+     122,
+     26
+    ],
+    [
+     255,
+     211,
+     77
+    ]
+   ],
+   [
+    [
+     58,
+     54,
+     51
+    ],
+    [
+     125,
+     74,
+     47
+    ],
+    [
+     230,
+     210,
+     58
+    ],
+    [
+     255,
+     155,
+     58
+    ]
+   ]
+  ],
+  "crystal": [
+   [
+    [
+     185,
+     166,
+     230
+    ],
+    [
+     244,
+     241,
+     255
+    ],
+    [
+     106,
+     79,
+     179
+    ],
+    [
+     255,
+     102,
+     217
+    ]
+   ],
+   [
+    [
+     168,
+     224,
+     234
+    ],
+    [
+     255,
+     255,
+     255
+    ],
+    [
+     59,
+     79,
+     168
+    ],
+    [
+     157,
+     252,
+     255
+    ]
+   ]
+  ],
+  "toxic": [
+   [
+    [
+     107,
+     63,
+     134
+    ],
+    [
+     217,
+     163,
+     201
+    ],
+    [
+     47,
+     74,
+     31
+    ],
+    [
+     182,
+     255,
+     59
+    ]
+   ],
+   [
+    [
+     85,
+     107,
+     47
+    ],
+    [
+     232,
+     220,
+     174
+    ],
+    [
+     74,
+     35,
+     80
+    ],
+    [
+     255,
+     123,
+     232
+    ]
+   ]
+  ],
+  "radiation": [
+   [
+    [
+     154,
+     166,
+     58
+    ],
+    [
+     216,
+     220,
+     165
+    ],
+    [
+     45,
+     47,
+     36
+    ],
+    [
+     198,
+     255,
+     46
+    ]
+   ],
+   [
+    [
+     108,
+     111,
+     90
+    ],
+    [
+     227,
+     227,
+     207
+    ],
+    [
+     21,
+     21,
+     16
+    ],
+    [
+     232,
+     255,
+     90
+    ]
+   ]
+  ],
+  "gas": [
+   [
+    [
+     150,
+     120,
+     200
+    ],
+    [
+     230,
+     214,
+     236
+    ],
+    [
+     74,
+     60,
+     110
+    ],
+    [
+     200,
+     180,
+     255
+    ]
+   ],
+   [
+    [
+     210,
+     170,
+     110
+    ],
+    [
+     244,
+     232,
+     210
+    ],
+    [
+     110,
+     80,
+     50
+    ],
+    [
+     255,
+     236,
+     160
+    ]
+   ]
+  ],
+  "living": [
+   [
+    [
+     70,
+     150,
+     130
+    ],
+    [
+     220,
+     236,
+     200
+    ],
+    [
+     40,
+     70,
+     60
+    ],
+    [
+     255,
+     230,
+     120
+    ]
+   ],
+   [
+    [
+     150,
+     90,
+     170
+    ],
+    [
+     236,
+     220,
+     240
+    ],
+    [
+     70,
+     40,
+     90
+    ],
+    [
+     140,
+     255,
+     200
+    ]
+   ]
+  ]
+ },
+ "roles": {
+  "grazer": {
+   "hostile": false,
+   "ai": "passive",
+   "grazer": true,
+   "herd": true,
+   "skittish": 12,
+   "damage": null
+  },
+  "hunter": {
+   "hostile": true,
+   "ai": "predator",
+   "pack": true
+  },
+  "stalker": {
+   "hostile": true,
+   "ai": "predator",
+   "stalker": true,
+   "angersWhenHurt": true
+  },
+  "ambusher": {
+   "hostile": true,
+   "retaliates": true
+  },
+  "neutral": {
+   "hostile": null,
+   "ai": "passive",
+   "retaliates": true
+  },
+  "drifter": {
+   "hostile": null,
+   "ai": "flyer",
+   "ambient": true
+  },
+  "curler": {
+   "hostile": null,
+   "ai": "passive",
+   "curls": true
+  },
+  "blob": {
+   "hostile": true
+  },
+  "rooted": {
+   "hostile": true,
+   "speed": 0,
+   "noPush": true,
+   "knockResist": 1
+  }
+ },
+ "partDrops": {
+  "plates": [
+   "shell_plate",
+   1,
+   2,
+   0.8
+  ],
+  "spines": [
+   "alien_quill",
+   1,
+   3,
+   0.7
+  ],
+  "crystals": [
+   "@crystal",
+   1,
+   2,
+   0.6
+  ],
+  "fungus": [
+   "fungal_mould",
+   1,
+   2,
+   0.8
+  ],
+  "horns": [
+   "alien_horn",
+   1,
+   2,
+   0.6
+  ],
+  "frill": [
+   "alien_hide",
+   0,
+   1,
+   0.5
+  ],
+  "feelers": [
+   "alien_hide",
+   0,
+   1,
+   0.3
+  ],
+  "club": [
+   "alien_horn",
+   0,
+   1,
+   0.5
+  ],
+  "glow": [
+   "glow_organ",
+   1,
+   1,
+   0.7
+  ],
+  "sail": [
+   "alien_hide",
+   1,
+   1,
+   0.6
+  ]
+ },
+ "sizes": [
+  [
+   0.5,
+   "tiny",
+   4,
+   1,
+   1
+  ],
+  [
+   1.0,
+   "small",
+   10,
+   2,
+   3
+  ],
+  [
+   1.8,
+   "medium",
+   22,
+   3,
+   6
+  ],
+  [
+   3.0,
+   "large",
+   45,
+   5,
+   12
+  ],
+  [
+   99,
+   "huge",
+   90,
+   7,
+   25
+  ]
+ ],
+ "tierHp": {
+  "1": 1,
+  "2": 1.5,
+  "3": 2.2,
+  "4": 3.2,
+  "5": 4.5,
+  "6": 6
+ },
+ "tierDamage": {
+  "1": 1,
+  "2": 1.25,
+  "3": 1.5,
+  "4": 1.8,
+  "5": 2.1,
+  "6": 2.5
+ },
+ "species": [
+  {
+   "key": "regolith_mite",
+   "plan": "mite",
+   "role": "blob",
+   "pal": [
+    "airless",
+    0
+   ],
+   "seed": 101,
+   "size": 1.15,
+   "tier": 1,
+   "reskin": true,
+   "parts": {
+    "back": "plates"
+   },
+   "eyes": 4,
+   "glowEyes": true
+  },
+  {
+   "key": "moon_wisp",
+   "plan": "floater",
+   "role": "blob",
+   "pal": [
+    "airless",
+    0
+   ],
+   "seed": 102,
+   "size": 1.0,
+   "tier": 1,
+   "ways": "crystal_wisp",
+   "mobFrom": "crystal_wisp",
+   "parts": {
+    "glow": true,
+    "back": "crystals"
+   },
+   "crystal": "rime_shard",
+   "drops": [
+    [
+     "rime_shard",
+     0,
+     2,
+     0.6
+    ],
+    [
+     "glow_organ",
+     0,
+     1,
+     0.4
+    ]
+   ]
+  },
+  {
+   "key": "lunar_warden",
+   "plan": "brute",
+   "role": "neutral",
+   "pal": [
+    "airless",
+    1
+   ],
+   "seed": 103,
+   "size": 1.2,
+   "tier": 1,
+   "reskin": true,
+   "parts": {
+    "back": "crystals",
+    "crest": "horns",
+    "shoulders": "crystals",
+    "core": "crystals"
+   },
+   "glowEyes": true,
+   "eyes": 1,
+   "crystal": "rime_shard",
+   "surface": "scale",
+   "sliders": {
+    "build": -0.17,
+    "reach": -0.23
+   }
+  },
+  {
+   "key": "salt_hopper",
+   "plan": "curler",
+   "role": "curler",
+   "pal": [
+    "dust",
+    1
+   ],
+   "seed": 201,
+   "size": 1.2,
+   "tier": 2,
+   "reskin": true,
+   "parts": {
+    "back": "plates"
+   },
+   "pattern": "mottle",
+   "sliders": {
+    "build": 0.47,
+    "reach": 0.28
+   }
+  },
+  {
+   "key": "rust_crawler",
+   "plan": "sixer",
+   "role": "hunter",
+   "pal": [
+    "dust",
+    0
+   ],
+   "seed": 202,
+   "size": 1.1,
+   "tier": 2,
+   "reskin": true,
+   "parts": {
+    "back": "spines"
+   },
+   "eyes": 4,
+   "glowEyes": true
+  },
+  {
+   "key": "dust_devil",
+   "plan": "gust",
+   "role": "drifter",
+   "pal": [
+    "dust",
+    0
+   ],
+   "seed": 203,
+   "size": 1.0,
+   "tier": 2,
+   "reskin": true
+  },
+  {
+   "key": "brine_wader",
+   "plan": "runner",
+   "role": "grazer",
+   "pal": [
+    "dust",
+    1
+   ],
+   "seed": 204,
+   "size": 1.15,
+   "tier": 2,
+   "parts": {
+    "crest": "frill"
+   },
+   "pattern": "saddle",
+   "mob": {
+    "speed": 1.7,
+    "run": 6.5
+   },
+   "sliders": {
+    "build": -0.9,
+    "reach": -0.36
+   }
+  },
+  {
+   "key": "sand_lurker",
+   "plan": "serpent",
+   "role": "ambusher",
+   "pal": [
+    "dust",
+    0
+   ],
+   "seed": 205,
+   "size": 1.9,
+   "tier": 2,
+   "parts": {
+    "crest": "horns"
+   },
+   "pattern": "stripes",
+   "eyes": 2,
+   "glowEyes": true,
+   "mob": {
+    "onHit": null,
+    "speed": 2.2
+   }
+  },
+  {
+   "key": "snapjaw",
+   "plan": "rooted",
+   "role": "rooted",
+   "pal": [
+    "dust",
+    1
+   ],
+   "seed": 206,
+   "size": 1.0,
+   "tier": 2,
+   "mob": {
+    "plantKind": "snap",
+    "hp": 20
+   },
+   "drops": [
+    [
+     "reed_fibre",
+     1,
+     2,
+     0.8
+    ]
+   ],
+   "eyes": 0
+  },
+  {
+   "key": "spark_wisp",
+   "plan": "floater",
+   "role": "blob",
+   "pal": [
+    "gas",
+    0
+   ],
+   "seed": 301,
+   "size": 0.9,
+   "tier": 3,
+   "reskin": true,
+   "ways": "crystal_wisp",
+   "parts": {
+    "glow": true,
+    "crest": "feelers"
+   }
+  },
+  {
+   "key": "cloud_skipper",
+   "plan": "moth",
+   "role": "drifter",
+   "pal": [
+    "gas",
+    1
+   ],
+   "seed": 302,
+   "size": 1.7,
+   "tier": 3,
+   "drops": [
+    [
+     "cloud_down",
+     1,
+     2,
+     0.8
+    ]
+   ],
+   "mob": {
+    "fly": 5
+   }
+  },
+  {
+   "key": "magma_hopper",
+   "plan": "hopper",
+   "role": "blob",
+   "pal": [
+    "volcanic",
+    0
+   ],
+   "seed": 401,
+   "size": 1.6,
+   "tier": 3,
+   "ways": "magma_slime",
+   "mobFrom": "magma_slime",
+   "parts": {
+    "back": "crystals"
+   },
+   "crystal": "fire_opal",
+   "glowEyes": true,
+   "drops": [
+    [
+     "magma_cream",
+     0,
+     1,
+     0.5
+    ],
+    [
+     "ember_oil",
+     0,
+     1,
+     0.3
+    ]
+   ]
+  },
+  {
+   "key": "sulphur_hopper",
+   "plan": "hopper",
+   "role": "blob",
+   "pal": [
+    "volcanic",
+    1
+   ],
+   "seed": 402,
+   "size": 1.4,
+   "tier": 3,
+   "ways": "sulfur_slime",
+   "mobFrom": "sulfur_slime",
+   "parts": {
+    "back": "spines"
+   },
+   "pattern": "spots",
+   "drops": [
+    [
+     "slime_ball",
+     0,
+     1,
+     1
+    ],
+    [
+     "sulphur",
+     0,
+     2,
+     0.6
+    ]
+   ]
+  },
+  {
+   "key": "ember_wisp",
+   "plan": "floater",
+   "role": "blob",
+   "pal": [
+    "volcanic",
+    0
+   ],
+   "seed": 403,
+   "size": 1.0,
+   "tier": 3,
+   "ways": "cinder_wisp",
+   "mobFrom": "cinder_wisp",
+   "parts": {
+    "glow": true,
+    "back": "crystals"
+   },
+   "crystal": "fire_opal",
+   "drops": [
+    [
+     "cinder_rod",
+     0,
+     1,
+     0.5
+    ],
+    [
+     "ember_spores",
+     0,
+     2,
+     0.5
+    ]
+   ]
+  },
+  {
+   "key": "ash_hound",
+   "plan": "hunter",
+   "role": "hunter",
+   "pal": [
+    "volcanic",
+    0
+   ],
+   "seed": 404,
+   "size": 1.15,
+   "tier": 3,
+   "parts": {
+    "crest": "frill",
+    "tail": "club"
+   },
+   "pattern": "stripes",
+   "glowEyes": true,
+   "mob": {
+    "fireImmune": true,
+    "onHit": {
+     "fire": 2
+    }
+   },
+   "sliders": {
+    "build": -0.32,
+    "reach": 0.96
+   }
+  },
+  {
+   "key": "ember_thistle",
+   "plan": "rooted",
+   "role": "rooted",
+   "pal": [
+    "volcanic",
+    1
+   ],
+   "seed": 405,
+   "size": 0.85,
+   "tier": 3,
+   "mob": {
+    "plantKind": "thistle",
+    "hp": 14,
+    "fireImmune": true
+   },
+   "drops": [
+    [
+     "ember_spores",
+     1,
+     2,
+     0.8
+    ]
+   ],
+   "eyes": 0
+  },
+  {
+   "key": "cinder_colossus",
+   "plan": "brute",
+   "role": "neutral",
+   "pal": [
+    "volcanic",
+    1
+   ],
+   "seed": 406,
+   "size": 1.4,
+   "tier": 3,
+   "mobFrom": "cinder_golem",
+   "parts": {
+    "back": "crystals",
+    "crest": "horns",
+    "shoulders": "crystals",
+    "core": "crystals"
+   },
+   "crystal": "fire_opal",
+   "glowEyes": true,
+   "eyes": 1,
+   "drops": [
+    [
+     "cinder_core",
+     1,
+     1,
+     1
+    ],
+    [
+     "ferrospar_ingot",
+     2,
+     4,
+     1
+    ],
+    [
+     "fire_opal",
+     1,
+     2,
+     0.7
+    ],
+    [
+     "cinderite_shard",
+     1,
+     2,
+     0.5
+    ]
+   ],
+   "sliders": {
+    "build": -0.02,
+    "reach": 0.48
+   }
+  },
+  {
+   "key": "glade_grazer",
+   "plan": "strider",
+   "role": "grazer",
+   "pal": [
+    "living",
+    0
+   ],
+   "seed": 501,
+   "size": 1.25,
+   "tier": 5,
+   "parts": {
+    "crest": "horns"
+   },
+   "pattern": "spots",
+   "sliders": {
+    "build": -0.59,
+    "reach": -0.0
+   }
+  },
+  {
+   "key": "stalk_cat",
+   "plan": "stalker",
+   "role": "stalker",
+   "pal": [
+    "living",
+    1
+   ],
+   "seed": 502,
+   "size": 1.1,
+   "tier": 5,
+   "parts": {
+    "crest": "feelers"
+   },
+   "pattern": "stripes",
+   "glowEyes": true,
+   "sliders": {
+    "build": -0.49,
+    "reach": 0.13
+   }
+  },
+  {
+   "key": "prism_moth",
+   "plan": "moth",
+   "role": "drifter",
+   "pal": [
+    "crystal",
+    0
+   ],
+   "seed": 503,
+   "size": 1.5,
+   "tier": 4,
+   "drops": [
+    [
+     "glowstone_dust",
+     0,
+     1,
+     0.5
+    ]
+   ],
+   "parts": {
+    "glow": true
+   }
+  },
+  {
+   "key": "shell_grazer",
+   "plan": "shell",
+   "role": "grazer",
+   "pal": [
+    "frost",
+    0
+   ],
+   "seed": 504,
+   "size": 1.8,
+   "tier": 4,
+   "parts": {
+    "back": "plates"
+   },
+   "mob": {
+    "walks": true
+   }
+  },
+  {
+   "key": "frost_weevil",
+   "plan": "sixer",
+   "role": "hunter",
+   "pal": [
+    "frost",
+    1
+   ],
+   "seed": 505,
+   "size": 0.8,
+   "tier": 4,
+   "parts": {
+    "crest": "feelers"
+   },
+   "eyes": 4,
+   "glowEyes": true,
+   "mob": {
+    "onHit": {
+     "chill": 3
+    }
+   }
+  },
+  {
+   "key": "puffball_grazer",
+   "plan": "bulk",
+   "role": "grazer",
+   "pal": [
+    "toxic",
+    1
+   ],
+   "seed": 506,
+   "size": 1.1,
+   "tier": 4,
+   "parts": {
+    "back": "fungus"
+   },
+   "sliders": {
+    "build": -0.38,
+    "reach": 0.96
+   }
+  },
+  {
+   "key": "burst_bulb",
+   "plan": "rooted",
+   "role": "rooted",
+   "pal": [
+    "toxic",
+    0
+   ],
+   "seed": 507,
+   "size": 1.0,
+   "tier": 4,
+   "mob": {
+    "plantKind": "burst",
+    "hp": 12
+   },
+   "drops": [
+    [
+     "fungal_mould",
+     1,
+     2,
+     0.8
+    ]
+   ],
+   "eyes": 0
+  },
+  {
+   "key": "glow_hound",
+   "plan": "hunter",
+   "role": "hunter",
+   "pal": [
+    "radiation",
+    0
+   ],
+   "seed": 508,
+   "size": 1.1,
+   "tier": 4,
+   "parts": {
+    "back": "crystals"
+   },
+   "crystal": "glowstone_dust",
+   "pattern": "spots",
+   "glowEyes": true,
+   "sliders": {
+    "build": -0.9,
+    "reach": -0.32
+   }
+  },
+  {
+   "key": "shard_crawler",
+   "plan": "sixer",
+   "role": "neutral",
+   "pal": [
+    "crystal",
+    1
+   ],
+   "seed": 509,
+   "size": 1.2,
+   "tier": 4,
+   "parts": {
+    "back": "crystals"
+   },
+   "crystal": "amethyst_shard",
+   "eyes": 4
+  }
+ ]
+}

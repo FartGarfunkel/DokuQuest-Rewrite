@@ -34,6 +34,9 @@ struct RigModel {
   // a variant's model (tools/port/mob_variants.py): with a resource pack it wears its base's pack skin (packBase), the
   // pack's own picture for it when there is one (packTex), else the base's tinted (packTint {hue, sat, val, colVal, mix})
   std::string packBase; std::vector<std::string> packTex; json packTint;
+  // a model made from a body plan and parts (tools/port/planet_life.py's creature kit: the other worlds' life): the species
+  // whose low-poly shaper it takes (its plan's base: a wolf's, a moth's), with its own pictures (never the base's skin)
+  std::string lowPolyAs;
   std::string uvTex; int uvTexW = 64;   // the model's own picture under data/ (its parts' uv), and how wide its uv count
   std::unordered_map<std::string, int> index;
   int find(const std::string& n) const { auto it = index.find(n); return it == index.end() ? -1 : it->second; }

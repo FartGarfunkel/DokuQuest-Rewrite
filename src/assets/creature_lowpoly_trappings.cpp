@@ -169,6 +169,7 @@ void flight(Part& T) {
 void shapeTrappings(Build& B) {
   for (const RigPart& rp : B.M.parts) {
     if (rp.name.rfind("v_", 0) != 0 || rp.parent < 0) continue;
+    if (B.isShaped(B.M.find(rp.name))) continue;   // (shaped already: a kit creature's plan shaper may have called this first)
     const RigPart& par = B.M.parts[rp.parent];
     Part* T = B.part(rp.name);
     if (!T) continue;
@@ -185,6 +186,10 @@ void shapeTrappings(Build& B) {
     else if (tx.find("lily") != std::string::npos) lilyPad(*T, P, F);
     else if (rp.name.rfind("v_sac", 0) == 0) eggSac(*T, P, F);
     else if (rp.name.rfind("v_crest", 0) == 0) crestBlade(*T, P, F);
+    // the creature kit's parts (tools/port/life_kit.py): horns, spines, feelers and shoulder crystals pointed; back plates
+    // and sails blades along the back; a frill, a cap of fungus or a tail's club draped round what holds it
+    else if (!B.M.lowPolyAs.empty() && (rp.name.rfind("v_horn", 0) == 0 || rp.name.rfind("v_spine", 0) == 0 || rp.name.rfind("v_feeler", 0) == 0 || tx.find("crystal") != std::string::npos)) crystals(*T, P, F);
+    else if (!B.M.lowPolyAs.empty() && (rp.name.rfind("v_plate", 0) == 0 || rp.name.rfind("v_sail", 0) == 0)) crestBlade(*T, P, F);
     else drape(*T, P, F, 0.6f, 3);
   }
 }

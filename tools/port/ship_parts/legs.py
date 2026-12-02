@@ -5,25 +5,25 @@ MODULES = {
     'legs_squat': {   # short struts on wide pads (the scout's)
         'kind': 'legs', 'name': 'Squat Landing Legs',
         'params': {'at': [[3.1, 3.7]], 'ground': -1.95},
-        'variants': [{}],
+        'variants': [{'id': 'stock'}],
         'stats': {},
     },
     'legs_crawler': {   # a column on splayed hydraulics onto a wide ribbed crawler foot, in a railed mount plate
         'kind': 'legs', 'name': 'Crawler Gear',
         'params': {'at': [[2.9, 3.7]], 'ground': -1.95},
-        'variants': [{}, {'at': [[3.1, 3.5]]}],
+        'variants': [{'id': 'stock'}, {'id': 'forward', 'at': [[3.1, 3.5]]}],
         'stats': {'agility': -0.1},
     },
     'legs_pods': {   # a wedge plate carrying two round ribbed pod feet
         'kind': 'legs', 'name': 'Pod Gear',
         'params': {'at': [[2.6, 3.7]], 'ground': -1.95},
-        'variants': [{}, {'at': [[2.9, 3.7]]}],
+        'variants': [{'id': 'stock'}, {'id': 'narrow', 'at': [[2.9, 3.7]]}],
         'stats': {},
     },
     'legs_wheels': {   # angled struts on round tyred pads with guard bars, folding in under the belly
         'kind': 'legs', 'name': 'Wheel Pad Gear',
         'params': {'at': [[3.2, 3.7]], 'ground': -1.95},
-        'variants': [{}, {'at': [[3.4, 3.7]]}],
+        'variants': [{'id': 'stock'}, {'id': 'wide', 'at': [[3.4, 3.7]]}],
         'stats': {'agility': 0.1},
     },
 }

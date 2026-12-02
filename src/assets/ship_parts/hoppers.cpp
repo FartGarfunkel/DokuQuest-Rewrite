@@ -75,8 +75,16 @@ void hopperTrough(Builder& b, PartCtx& c) {
       const vec3 e = F.n * std::cos(pm) + F.w * std::sin(pm);
       b.cbox(rc + e * (rs + 0.02f), F.a, e, glm::cross(F.a, e), vec3(0.05f, 0.025f, rs * std::fabs(p1 - p0) * 0.5f), 0.01f, M_RIM_MID, M_RIM_MID, true);
     }
-    const vec3 ee = F.n * std::cos(p0) + F.w * std::sin(p0);
-    b.quad(ax + ee * (rs - 0.03f), ax + ee * (rs + 0.01f), ax1 + ee * (rs + 0.01f), ax1 + ee * (rs - 0.03f), M_GLOW_AMBER, glm::cross(F.a, ee) * s);
+    // its edges and ends closed (a shell, so it covers what's under it wherever it lies): the leading edge lit amber
+    const vec3 ee = F.n * std::cos(p0) + F.w * std::sin(p0), ef = F.n * std::cos(p1) + F.w * std::sin(p1);
+    const vec3 s0 = ax - F.a * 0.02f, s1 = ax1 + F.a * 0.02f;
+    b.quad(s0 + ee * (rs - 0.03f), s0 + ee * rs, s1 + ee * rs, s1 + ee * (rs - 0.03f), M_GLOW_AMBER, glm::cross(F.a, ee) * s);
+    b.quad(s0 + ef * (rs - 0.03f), s0 + ef * rs, s1 + ef * rs, s1 + ef * (rs - 0.03f), M_DARK, glm::cross(F.a, ef) * -s);
+    for (int end = 0; end < 2; end++) for (int k = 0; k < 4; k++) {
+      const float lo = std::min(p0, p1), hi = std::max(p0, p1), a0 = lo + (hi - lo) * k / 4, a1 = lo + (hi - lo) * (k + 1) / 4;
+      const vec3 e0 = F.n * std::cos(a0) + F.w * std::sin(a0), e1 = F.n * std::cos(a1) + F.w * std::sin(a1), cc = end ? s1 : s0;
+      b.quad(cc + e0 * (rs - 0.03f), cc + e1 * (rs - 0.03f), cc + e1 * rs, cc + e0 * rs, M_RIM_DARK, end ? F.a : -F.a);
+    }
     b.part = keep;
   }
   // the chute at its fore end down to the face
