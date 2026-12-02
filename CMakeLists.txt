@@ -325,6 +325,14 @@ add_dependencies(test_starting_system dq_runtime_data)
 # references' densities, every creature its own and low-poly, every new item with its shape and a use.
 # The far worlds' own land and life (tools/test_far_life.cpp; gen/far_life.h, tools/port/far_life.py): grounds without
 # home Nether tiles, plants, landing grounds, rosters of creatures shaped and painted, the boss roll, storm timings.
+# Settlements on the rolled worlds (tools/test_settlements.cpp; gen/settlements.h, sim/settlements.h, tools/port/settlements.py):
+# where, the plans (buildings, doorways, roofs, beds, the housing rule, the rooms' fullness), the land, the folk's day,
+# the quests (none that can't be done), trade, standing, the save
+add_executable(test_settlements tools/test_settlements.cpp tools/test_settlements_sim.cpp)
+target_link_libraries(test_settlements PRIVATE dqclient)
+add_test(NAME settlements COMMAND test_settlements)
+add_dependencies(test_settlements dq_runtime_data)
+
 add_executable(test_far_life tools/test_far_life.cpp)
 target_link_libraries(test_far_life PRIVATE dqclient)
 add_test(NAME far_life COMMAND test_far_life)

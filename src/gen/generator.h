@@ -41,6 +41,8 @@ public:
   virtual bool landingSpot(int& wx, int& wz) const { return false; }
   // the places to find on this land whose middles lie in [x0, x1] x [z0, z1] (a far world's: gen/far_sites.h); none here
   virtual void sitesIn(int x0, int z0, int x1, int z1, std::vector<struct FarSite>& out) const {}
+  // the settlements on this land whose middles lie in [x0, x1] x [z0, z1] (a far world's: gen/settlements.h); none here
+  virtual void settlesIn(int x0, int z0, int x1, int z1, std::vector<struct SettleSite>& out) const {}
   // decorations that need neighbours (trees crossing chunk edges, structures): called once all
   // 8 neighbours of a chunk exist; default none.
   virtual void populate(class World& w, Chunk& c) {}
