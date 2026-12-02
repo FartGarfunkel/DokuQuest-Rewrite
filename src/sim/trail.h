@@ -55,6 +55,11 @@ void trailNavDests(Level& lv, std::vector<NavDest>& out);   // the wells' jumps 
 // the next star on the way to the next fragment from where the ship is (a hop of its route, the well's far mouth, the Centre):
 // its key, "" when the ship is off the way (tests and /ship goto trail)
 std::string trailNextHop(Level& lv);
+// off the way: the ship is at a star that isn't on the next fragment's route (nor the last guardian's star, whose well leads
+// on), and the fragment's star is beyond the drive's reach. Then `star` is the guide star to go back to (the furthest along
+// the route the drive reaches from here, else the nearest of them) and `ly` how far it is. false: on the way, or no need
+bool trailWayBack(Level& lv, std::string& star, double& ly);
+std::string trailStarName(const std::string& starKey);   // a star's name ("Pherren"), or "a star" when it has none
 // where the teleporter can put you down by a fragment world's arena ({x, y, z}); false: no arena on this world
 bool trailBeamSpot(Level& lv, int realm, vec3& at);
 
@@ -71,6 +76,8 @@ struct TrailBearing {
   double ly = 0;        // light-years to its star (0 there)
   float blocks = 0;     // on its world: blocks to the arena
   int brightness = 0;   // fragments set (0..10)
+  bool offRoute = false;// off the guide stars with the fragment out of reach: dir and text are the way back (trailWayBack)
+  std::string backStar; double backLy = 0;
   std::string text;     // a short line: "The second fragment: 340 light-years, toward the core"
 };
 TrailBearing trailBearing(Level& lv, const Player& p);

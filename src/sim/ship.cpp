@@ -167,28 +167,54 @@ vec3 landingSite(Level& lv, int realm) {
 }
 
 // ---- the debris sites: where the ship's lost parts came down, round where you first beamed down ----
-// shipRec "sites": [{n, x, z, placed, found}]; made once the world's start is known, each built when its land is loaded
+// shipRec "sites": [{n, x, z, placed, found}]; made once the world's start is known, each built when its land is loaded.
+// Their rings are the open-space reference's opening: its crash site 150-600 blocks from the start, its shelter 500-1000;
+// ours stay within that, the first close (a short walk), each next a little further out (the first-hour pass: they were
+// 1,000-3,600 blocks out from the third on, a 1-2 km walk before the ship could fly)
+}  // namespace
+const float SITE_RING[6][2] = {{150, 260}, {200, 340}, {260, 420}, {320, 500}, {400, 600}, {450, 650}};
+bool shipSiteSpot(i32 seed, vec3 spawn, int n, const DimGenerator* g, int& bx, int& bz) {
+  if (n < 1 || n > 6) return false;
+  // somewhere in its ring, on dry land (the land's plan: no water over it), a dozen tries
+  for (int t = 0; t < 12; t++) {
+    const u32 h = hash32((i32)(seed & 0x7fffffff), n, 911 + t, 3);
+    const float ang = (h % 10000) / 10000.f * TAU, d = SITE_RING[n - 1][0] + ((h >> 14) % 1000) / 1000.f * (SITE_RING[n - 1][1] - SITE_RING[n - 1][0]);
+    bx = (int)std::lround(spawn.x + std::sin(ang) * d); bz = (int)std::lround(spawn.z - std::cos(ang) * d);
+    if (!g) break;
+    ColumnSample cs; g->sample(bx, bz, cs);
+    if (cs.water < 0 && cs.height > 0) break;
+  }
+  return true;
+}
+float shipSiteRingMax(int n) { return n >= 1 && n <= 6 ? SITE_RING[n - 1][1] : 0.f; }
 void makeSites(Level& lv) {
   json& rec = shipRec(lv);
-  if (rec.contains("sites") || lv.info.spawn.y < 0) return;
-  json sites = json::array();
-  static const float RING[6][2] = {{180, 520}, {260, 600}, {1000, 1700}, {1200, 2000}, {2000, 3000}, {2400, 3600}};
+  if (lv.info.spawn.y < 0) return;
   const DimGenerator* g = lv.gen ? lv.gen->forDim(DIM_OVERWORLD) : nullptr;
-  for (int n = 1; n <= 6; n++) {
-    // somewhere in its ring, on dry land (the land's plan: no water over it), a dozen tries
-    int bx = 0, bz = 0;
-    for (int t = 0; t < 12; t++) {
-      const u32 h = hash32((i32)(lv.info.seed & 0x7fffffff), n, 911 + t, 3);
-      const float ang = (h % 10000) / 10000.f * TAU, d = RING[n - 1][0] + ((h >> 14) % 1000) / 1000.f * (RING[n - 1][1] - RING[n - 1][0]);
-      bx = (int)std::lround(lv.info.spawn.x + std::sin(ang) * d); bz = (int)std::lround(lv.info.spawn.z - std::cos(ang) * d);
-      if (!g) break;
-      ColumnSample cs; g->sample(bx, bz, cs);
-      if (cs.water < 0 && cs.height > 0) break;
+  if (rec.contains("sites")) {
+    // a world whose sites were made on the old far rings: the ones not yet built (nobody has been near) come in to the
+    // new rings, once; the ones built or found stay where they are
+    if (rec.value("sitesV", 0) >= 2 || !rec["sites"].is_array()) return;
+    rec["sitesV"] = 2;
+    for (json& s : rec["sites"]) {
+      const int n = s.value("n", 0);
+      if (s.value("placed", false) || s.value("found", false) || n < 1 || n > 6) continue;
+      const float d = std::hypot(s.value("x", 0) - lv.info.spawn.x, s.value("z", 0) - lv.info.spawn.z);
+      if (d <= shipSiteRingMax(n) * 1.25f) continue;
+      int bx = 0, bz = 0;
+      if (shipSiteSpot((i32)lv.info.seed, vec3(lv.info.spawn), n, g, bx, bz)) { s["x"] = bx; s["z"] = bz; }
     }
+    return;
+  }
+  json sites = json::array();
+  for (int n = 1; n <= 6; n++) {
+    int bx = 0, bz = 0;
+    shipSiteSpot((i32)lv.info.seed, vec3(lv.info.spawn), n, g, bx, bz);
     sites.push_back({{"n", n}, {"x", bx}, {"z", bz}, {"placed", false}, {"found", false}});
   }
-  rec["sites"] = sites;
+  rec["sites"] = sites; rec["sitesV"] = 2;
 }
+namespace {
 json* siteOf(Level& lv, int n) {
   json& rec = shipRec(lv);
   if (!rec.contains("sites")) return nullptr;
@@ -643,6 +669,7 @@ struct ShipSystem : LevelSystem {
     }
     if (t >= 3 + cruise) {
       const bool jumped = T.value("jump", false);   // (read before the trip's record goes)
+      if (jumped) rec["jumps"] = rec.value("jumps", 0) + 1;   // (the story's "Past the Rim": sim/rpg.cpp)
       rec["orbit"] = to; rec.erase("travel");
       galaxyMarkVisited(galaxyRec(lv), galaxySystemKeyOf(to), lv.info.day);   // (the galaxy map marks it)
       shipSound(lv, jumped ? "ship_jump_out" : "ship_arrive", drivePos(lv), 80);
@@ -1107,6 +1134,10 @@ std::map<std::string, float> shipStats(Level& lv) {
 }
 void setShipTechStats(ShipTechStatsFn f) { g_techStats = std::move(f); }
 double shipJumpRange(Level& lv) { return shipLevel(lv) >= repairNo("jump") ? galaxyJumpRange(shipStats(lv)) : 0.0; }
+bool shipHasJumped(Level& lv) {
+  const json& rec = shipRec(lv);
+  return rec.value("jumps", 0) > 0 || shipStarKey(lv) != "home";   // (an older save's ship out at another star has jumped)
+}
 std::string shipStarKey(Level& lv) {
   const json& rec = shipRec(lv);
   if (underWay(lv) && rec["travel"].is_object() && rec["travel"].contains("from")) return rec["travel"].value("from", std::string("home"));

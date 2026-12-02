@@ -73,6 +73,7 @@ void setShipTechStats(ShipTechStatsFn f);
 double shipJumpRange(Level& lv);
 // the star the ship is at ("home", "s3", "s1048923745"): where the galaxy map is centred; under way, where it left from
 std::string shipStarKey(Level& lv);
+bool shipHasJumped(Level& lv);             // the jump coil has taken her to another star at least once
 // the jump coil booster in that player's hand fitted to the ship (aboard, the coil mended, one of each Mk); false and a
 // message to the player when it can't be
 bool shipFitBooster(Level& lv, Player& p);
@@ -99,6 +100,12 @@ int shipRepairsDone(Level& lv);
 // (false: elsewhere). A guest's body is put there as they join, so their first word can't set them down on the home world
 bool shipNewcomerSpot(Level& lv, int& realm, vec3& at);
 bool shipPowered(Level& lv);
+// the debris sites' rings (the open-space reference's opening: the crash 150-600 blocks out, the shelter 500-1000): site n's
+// spot round where you first came down (the world's seed, its spawn; dry land when the generator is given)
+class DimGenerator;
+bool shipSiteSpot(i32 seed, vec3 spawn, int n, const DimGenerator* g, int& x, int& z);
+float shipSiteRingMax(int n);
+void makeSites(Level& lv);   // (made once the world's start is known; an older world's unbuilt far sites come in once)
 void shipStartFault(Level& lv, const std::string& kind);
 // woken aboard (a bed on the ship, sim/beds.h) before its deck is in: held where the bed is till it is
 void shipHoldAt(Level& lv, Player& p, vec3 at);
