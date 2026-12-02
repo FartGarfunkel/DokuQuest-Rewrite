@@ -566,6 +566,10 @@ static void testTerrain() {
         if (s.height < O.seaLevel + 2) { dry = false; lows += " " + std::to_string(s.height) + "<" + std::to_string(O.seaLevel); }
       }
       check(dry, "the landing ground of a high or ocean sea's world stands out of the water" + lows);
+      const PlanetRecord O = forcedWorld(9, {{"biome", "ocean"}, {"terrain", "floating_isles"}, {"sea", "ocean"}});
+      auto W = genOf(O, 9); ColumnSample s; W->forDim(DIM_OVERWORLD)->sample(0, 0, s);
+      const std::string top = reg().block(s.top).key;
+      check(top != "stone" && top != "snow_block", "and its shore is shore, not mountain rock: the bands count from the sea (" + top + ")");
     }
     // the grass's tint: the palette's pick in the chunk's climate
     auto W = genOf(lush, 9); Chunk c(DIM_OVERWORLD, 0, 0); W->forDim(DIM_OVERWORLD)->generate(c);

@@ -300,7 +300,7 @@ PlanetRecord rollPlanet(const PlanetAddress& a) {
         rows[band] = row;
       }
       const json hb = K.value("heightBands", json::object());
-      R.land["grid"] = {{"temps", K.value("tempBands", json::array())}, {"hills", datum + num(hb, "hills", 14)}, {"mountains", datum + num(hb, "mountains", 36)},
+      R.land["grid"] = {{"temps", K.value("tempBands", json::array())}, {"hills", std::max(datum, (double)R.seaLevel) + num(hb, "hills", 14)}, {"mountains", std::max(datum, (double)R.seaLevel) + num(hb, "mountains", 36)},
                         {"lake", R.seaLevel >= 0 ? (double)R.seaLevel : datum - 24}, {"rows", rows}};
       const json cl = K.value("climate", json::object());
       SeedStream r(seeds::child(s, 0, Purpose::Climate));
