@@ -147,7 +147,7 @@ TABLES = {
         line(40, item('ship_scrap', 2, 6), 'rusted metal')]},
     'aband_caps': {'mode': 'one', 'lines': [
         line(20, item('air_canister', 1, 2), 'oxygen'),
-        line(20, NONE, 'sodium for the hazard shield (none of ours yet)')]},
+        line(20, item('thermal_pack'), 'sodium for the hazard shield: our thermal pack')]},
     'aband_locker': {'mode': 'one', 'lines': [
         line(10, NONE, 'grenade fuel (none of ours)'),
         line(1, tech('tool'), 'a rolled bolt-caster module'), line(1, tech('tool'), 'a rolled grenade module'),
@@ -170,7 +170,7 @@ TABLES = {
         line(100, NONE, 'three repair kits (none of ours)'),
         line(100, item('fuel_cell', 2, 3), 'launch fuel'),
         line(100, item('crude_lump', 2, 3), 'the pulse engine\'s fuel'),
-        line(100, NONE, 'sodium (none of ours yet)')]},
+        line(100, item('thermal_pack', 1, 2), 'sodium: our thermal packs')]},
     'aband_gift': {'mode': 'all', 'lines': [
         line(100, item('multitool_battery', 3), 'the hand tool\'s ammunition'),
         line(100, item('fuel_cell', 3), 'starship launch fuel'),

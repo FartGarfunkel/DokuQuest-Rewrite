@@ -738,9 +738,12 @@
      "ref": "oxygen"
     },
     {
-     "give": "none",
+     "give": "item",
+     "item": "thermal_pack",
+     "min": 1,
+     "max": 1,
      "chance": 20,
-     "ref": "sodium for the hazard shield (none of ours yet)"
+     "ref": "sodium for the hazard shield: our thermal pack"
     }
    ]
   },
@@ -986,9 +989,12 @@
      "ref": "the pulse engine's fuel"
     },
     {
-     "give": "none",
+     "give": "item",
+     "item": "thermal_pack",
+     "min": 1,
+     "max": 2,
      "chance": 100,
-     "ref": "sodium (none of ours yet)"
+     "ref": "sodium: our thermal packs"
     }
    ]
   },
