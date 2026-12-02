@@ -74,12 +74,22 @@ ImVec2 bookTextOrigin(ImVec2 o, float k, int side) { return side == 0 ? ImVec2(o
 // the station on the left page and your bag on the right, dark ink on the paper and the slots pressed into it. Returns
 // the slot size; bookPageRight() moves on to the right page, bookEnd() closes it.
 namespace { float g_bookPW = 0, g_bookPH = 0; ImVec2 g_bookR; }
+float bookSpreadScale(float W, float H, float mH, float mW, float cap) {
+  if (tabletMenus() && bookUiDrawing()) return std::max(0.5f, std::min((H - 8) / BOOK_H, (W - 8) / BOOK_W));
+  const float z = Z();
+  const float k = std::min({(H - mH * z) / BOOK_H, (W - mW * z) / BOOK_W, cap * z});
+  return std::max(1.f, std::floor(k * 4) / 4);
+}
+ImVec2 bookSpreadOrigin(float W, float H, float k, float lift) {
+  if (tabletMenus() && bookUiDrawing()) return ImVec2(std::round((W - BOOK_W * k) * 0.5f), std::round((H - BOOK_H * k) * 0.5f));
+  const float z = Z();
+  return ImVec2(std::round((W - BOOK_W * k) * 0.5f), std::round(std::max(44 * z, (H - BOOK_H * k) * 0.5f - lift * z)));
+}
 float bookPagesBegin(App& a, const char* id) {
   const float z = Z(), W = (float)a.width, H = (float)a.height;
   setBookTheme(a.settings.extra.value("bookDark", true));
-  float k = std::min({(H - 110 * z) / BOOK_H, (W - 170 * z) / BOOK_W, 4.6f * z});
-  k = std::max(1.f, std::floor(k * 4) / 4);
-  const ImVec2 org(std::round((W - BOOK_W * k) * 0.5f), std::round(std::max(44 * z, (H - BOOK_H * k) * 0.5f - 4 * z)));
+  const float k = bookSpreadScale(W, H, 110, 170, 4.6f);
+  const ImVec2 org = bookSpreadOrigin(W, H, k, 4);
   ImDrawList* bg = ImGui::GetBackgroundDrawList();
   if (!bookUiDrawing())   // (in the journal: no dimming over its pages)
     bg->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(4, 3, 2, 153));
@@ -526,7 +536,9 @@ void Book::draw(const std::vector<BookRows>& sections) {
     ImVec2 p0, p1; tabRect(i, p0, p1);
     ImGui::SetCursorScreenPos(g_glass ? p0 : ImVec2(o.x + bw, p0.y));
     if (ImGui::InvisibleButton(("##booktab" + std::to_string(i)).c_str(), g_glass ? ImVec2(std::max(4.f, p1.x - p0.x), std::max(4.f, p1.y - p0.y)) : ImVec2(std::max(4.f, p1.x + 3 * ts - (o.x + bw)), th))) { wantTab = i; playClick(); }
-    if (ImGui::IsItemHovered() && !bookUiScreenTip(tabs_[i].name)) {
+    bookUiNoteRect("mark", i, p0, p1);
+    if (ImGui::IsItemHovered() && g_glass && !bookUiScreenTip(tabs_[i].name)) glassTip(tabs_[i].name.c_str(), p0, p1);   // (the tablet: on the glass, beside nothing it covers)
+    else if (ImGui::IsItemHovered() && !bookUiScreenTip(tabs_[i].name)) {
       ImVec2 m = ImGui::GetIO().MousePos, s = textSize(F_MID, tabs_[i].name.c_str());
       ImVec2 b0(m.x + 14 * z, m.y - 4 * z), b1(b0.x + s.x + 12 * z, b0.y + s.y + 8 * z);
       ImDrawList* fg = ImGui::GetForegroundDrawList();
@@ -548,7 +560,7 @@ void Book::draw(const std::vector<BookRows>& sections) {
 void Book::hint(const std::string& t) { hint_ = app && app->input.usingPad() ? std::string() : t; }
 
 void Book::end() {
-  if (!hint_.empty() && app) {
+  if (!hint_.empty() && app && !g_glass) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     float z = Z(), y = org.y + PH * kk + 10 * z;
     ImVec2 s = textSize(F_MID, hint_.c_str(), (float)app->width - 40 * z);

@@ -25,7 +25,7 @@ namespace dq {
 class GameSession;
 
 enum class SiteKind : u8 { Computer, HelmNav, HelmStatus, HelmPower, Kiosk, Terminal, PowerBoard, Breaker, Trade, Jobs, Repair, Holo, Scan, Fab, Count };
-enum class SApp : u8 { Run, Prog, Ship, Power, Log, Repairs, Nav, Trade, Jobs, Breaker, Fix, Scan, Fab };
+enum class SApp : u8 { Run, Prog, Ship, Power, Log, Repairs, Nav, Trade, Jobs, Breaker, Fix, Scan, Fab, Debug };
 const std::vector<SApp>& siteApps(SiteKind k);
 const char* siteKindName(SiteKind k);
 const char* appName(SApp a);

@@ -4,6 +4,7 @@
 #include "ui/screen_apps.h"
 #include "client/session.h"
 #include "sim/ship.h"
+#include "sim/commands.h"
 #include "sim/shipcomp.h"
 #include "sim/shipcomp_font.h"
 #include "sim/station.h"
@@ -23,7 +24,7 @@ namespace dq {
 
 const std::vector<SApp>& siteApps(SiteKind k) {
   static const std::vector<SApp> A[(int)SiteKind::Count] = {
-      {SApp::Run, SApp::Prog, SApp::Ship, SApp::Power, SApp::Log},   // Computer
+      {SApp::Run, SApp::Prog, SApp::Ship, SApp::Power, SApp::Log, SApp::Debug},   // Computer (DEBUG: in creative, the ship for testing)
       {SApp::Nav},                                                    // HelmNav
       {SApp::Ship},                                                   // HelmStatus
       {SApp::Power},                                                  // HelmPower
@@ -44,7 +45,7 @@ const char* siteKindName(SiteKind k) {
   return N[std::clamp((int)k, 0, (int)SiteKind::Count - 1)];
 }
 const char* appName(SApp a) {
-  static const char* N[] = {"RUN", "PROG", "SHIP", "POWER", "LOG", "REPAIRS", "NAV", "TRADE", "JOBS", "BREAKER", "FIX", "SCAN", "FAB"};
+  static const char* N[] = {"RUN", "PROG", "SHIP", "POWER", "LOG", "REPAIRS", "NAV", "TRADE", "JOBS", "BREAKER", "FIX", "SCAN", "FAB", "DEBUG"};
   return N[(int)a];
 }
 SApp currentApp(const ScreenState& st) { const auto& A = siteApps(st.kind); return A[(size_t)std::clamp(st.app, 0, (int)A.size() - 1)]; }
@@ -157,6 +158,28 @@ void appPower(TouchUi& ui, ScreenState&, AppCtx& c, float y) {
     ui.text(vec2(ui.size.x - M - nw, y + lh * 0.5f - 7), b.n, ui.th.hot);
     y += lh;
   }
+}
+
+// ---- DEBUG (creative): the ship for testing, each button the /ship command's (sim/ship_debug.cpp): every repair done
+// and the tank filled, the tank topped up, each place it can go (arriving at once), beamed down where it is ----
+void appDebug(TouchUi& ui, ScreenState&, AppCtx& c, float y) {
+  Level* lv = levelOf(c); Player* p = playerOf(c);
+  header(ui, y, "DEBUG");
+  y += 20;
+  if (!lv || !p) { noSignal(ui, y, "NO SHIP ON THE BUS"); return; }
+  if (!p->creative()) { ui.text(vec2(M, y), "CREATIVE MODE ONLY", ui.th.warn); return; }
+  ui.text(vec2(M, y), "REP " + std::to_string(shipRepairsDone(*lv)) + "/8  FUEL " + std::to_string(shipFuel(*lv)) + "/" + std::to_string(shipFuelCap(*lv)), ui.th.ink);
+  y += 15;
+  const float bh = 16, gap = 3;
+  auto btn = [&](const std::string& id, const std::string& label, const std::string& cmd) {
+    if (y + bh > ui.size.y - M) return;
+    if (ui.button(touchId(id.c_str()), vec2(M, y), vec2(ui.size.x - M, y + bh), label.c_str(), !c.remote)) submitChat(*lv, p, cmd);
+    y += bh + gap;
+  };
+  btn("dbg_repair", "REPAIR ALL", "/ship repair");
+  btn("dbg_fuel", "FILL TANK", "/ship fuel 999");
+  btn("dbg_land", "BEAM DOWN HERE", "/ship land " + shipOrbitKey(*lv));
+  for (const NavDest& d : navDestinations(*lv)) if (!d.here) btn("dbg_go_" + d.key, std::string(d.jump ? "JUMP " : "GO ") + upper(d.name), "/ship goto " + d.key);
 }
 
 // ---- LOG: the ship's log, the newest at the bottom ----
@@ -601,6 +624,7 @@ void drawScreenApp(TouchUi& ui, ScreenState& st, AppCtx& c) {
     case SApp::Prog: appProg(ui, st, c, y); break;
     case SApp::Ship: appShip(ui, st, c, y); break;
     case SApp::Power: appPower(ui, st, c, y); break;
+    case SApp::Debug: appDebug(ui, st, c, y); break;
     case SApp::Log: appLog(ui, st, c, y); break;
     case SApp::Repairs: appRepairs(ui, st, c, y); break;
     case SApp::Nav: appNav(ui, st, c, y); break;

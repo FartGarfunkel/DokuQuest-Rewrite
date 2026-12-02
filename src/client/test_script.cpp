@@ -18,6 +18,7 @@
 //            container:[x,y,z],slot,item,n | blockEntity:[x,y,z],has:text | bedEye:[lo,hi] (lying in bed, your eyes' height; rel: over the anchor) | typing (the text box being edited holds it; null: none) | tooltipNear (true: a tooltip beside the pad's highlight; false: none) | nav (the highlight is on an item with this text in its label)} navlog{tag} setting{key,value} lookAt{entity,job?,dist?: aim at (and stand dist south of) the nearest creature of a type} report{near?,ents?: a type, to list where each stands} shot{path} save leave open{world} quit
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
+#include "ui/book_ui.h"
 #include "gen/space_bodies.h"
 #include "sim/wallet.h"
 #include "sim/ship_workshop.h"
@@ -269,6 +270,24 @@ void runStep(App& a, const json& st1) {
     json all = a.settings.toJson();
     if (all.contains(key)) { all[key] = st.contains("value") ? st["value"] : json(); a.settings.fromJson(all); }   // (a named setting: handsStations...)
     else a.settings.extra[key] = st.contains("value") ? st["value"] : json();
+  } else if (op == "hoverRect") {   // the pointer onto one of the pages' tabs ("tab", the tablet's strip) or bookmarks ("mark"), by number
+    ImVec2 c;
+    if (!bookUiRectOnWindow(st.value("kind", std::string("tab")), st.value("i", 0), c)) { result(false, "hoverRect: no such " + st.value("kind", std::string("tab")) + " drawn"); return; }
+    SDL_WarpMouseInWindow(a.window, (int)c.x, (int)c.y); pushMotion((int)c.x, (int)c.y, 0, 0);
+    if (st.value("click", false)) {   // (and a click on it)
+      const int x = (int)c.x, y = (int)c.y;
+      R.later.push_back({f + 1, [x, y] { pushMouseButton(SDL_BUTTON_LEFT, true, x, y); }});
+      R.later.push_back({f + 3, [x, y] { pushMouseButton(SDL_BUTTON_LEFT, false, x, y); }});
+    }
+  } else if (op == "layout") {   // the tablet's pages checked for writing laid out wrong (ui/layout_check.h): over other writing, cut off, off the glass, a word broken
+    const std::string tag = st.value("tag", std::string());
+    bookUiLayoutAsk();
+    R.later.push_back({f + 3, [tag] {
+      std::vector<std::string> issues; std::string scale;
+      if (!bookUiLayoutFound(issues, scale)) { result(false, "layout " + tag + ": no picture of the pages was drawn"); return; }
+      for (auto& i : issues) DQ_LOG("test: layout %s: %s", tag.c_str(), i.c_str());
+      result(issues.empty(), "layout " + tag + " (" + scale + ")" + (issues.empty() ? std::string() : ": " + std::to_string(issues.size()) + " problems"));
+    }});
   } else if (op == "navlog") {   // log what the pad's highlight is on (exploring a screen)
     std::string got; for (auto& l : ui::navLabels(true)) got += (got.empty() ? "" : " | ") + l;
     const std::string inv = inventoryPadFocus();
@@ -729,6 +748,11 @@ void runStep(App& a, const json& st1) {
     if (st.contains("doseAbove") && p) result(p->dose > st.value("doseAbove", 0.f), "radiation dose over " + strFormat("%g", st.value("doseAbove", 0.f)) + " (" + strFormat("%.1f", p->dose) + ")");
     if (st.contains("doseBelow") && p) result(p->dose < st.value("doseBelow", 0.f), "radiation dose under " + strFormat("%g", st.value("doseBelow", 0.f)) + " (" + strFormat("%.1f", p->dose) + ")");
     if (st.contains("monitorOn") && s) { const ivec3 m = at(st); const json* e = s->world().blockEntity(m.x, m.y, m.z); result(e && e->value("on", false) == st.value("monitorOn", true), std::string("the monitor ") + (st.value("monitorOn", true) ? "on" : "off")); }
+    if (st.contains("shipLevel") && s) { const int l = s->level->info.data["ship"].value("level", 0); result(l >= st.value("shipLevel", 0), "the ship mended to repair " + std::to_string(l)); }
+    if (st.contains("fuelAtLeast") && s) result(shipFuel(*s->level) >= st.value("fuelAtLeast", 0), "the tank holds " + std::to_string(shipFuel(*s->level)));
+    if (st.contains("realmNot") && p) result(p->realm != st.value("realmNot", 0), "out of realm " + std::to_string(st.value("realmNot", 0)) + " (in " + std::to_string(p->realm) + ")");
+    if (st.contains("underWay") && s) result(shipInTransit(*s->level) == st.value("underWay", true), std::string("the ship ") + (shipInTransit(*s->level) ? "under way" : "in orbit"));
+    if (st.contains("orbitPrefix") && s) result(shipOrbitKey(*s->level).rfind(st.value("orbitPrefix", std::string()), 0) == 0, "the ship over " + shipOrbitKey(*s->level));
     if (st.contains("orbit") && s) result(shipOrbitKey(*s->level) == st.value("orbit", std::string()), "the ship over " + st.value("orbit", std::string()) + " (over " + shipOrbitKey(*s->level) + ")");
     if (st.contains("fuel") && s) result(shipFuel(*s->level) == st.value("fuel", 0), "the ship's fuel " + std::to_string(st.value("fuel", 0)) + " (has " + std::to_string(shipFuel(*s->level)) + ")");
     if (st.contains("mods") && p) { const SuitStats S = suitOf(*p); result((int)S.mods.size() == st.value("mods", 0), "the suit's modules " + std::to_string(st.value("mods", 0)) + " (has " + std::to_string(S.mods.size()) + ", tank " + std::to_string((int)S.airMax) + " s)"); }
@@ -931,7 +955,8 @@ void runStep(App& a, const json& st1) {
     else if (n == "howto") a.pushScreen(makeHowToScreen());
     else if (n == "journal") { while (a.topScreen()) a.popScreen(); a.pushScreen(makeJournalScreen()); }
     else if (n == "guide") { while (a.topScreen()) a.popScreen(); a.pushScreen(makeGuideScreen(st.value("item", std::string()))); }
-    else if (n == "options") a.pushScreen(makeOptionsScreen());
+    else if (n == "options") a.pushScreen(st.contains("page") ? makeOptionsScreenAt(st.value("page", 0)) : makeOptionsScreen());
+    else if (n == "players") a.pushScreen(makePlayersScreen());
     else if (n == "board" && p) a.pushScreen(makeQuestBoardScreen(ivec3(ifloor(p->pos.x), ifloor(p->pos.y), ifloor(p->pos.z))));   // the village's quest board (stand in the village)
     else if (n == "stats") a.pushScreen(makeStatsScreen());
     else if (n == "tech") a.pushScreen(makeTechScreen());

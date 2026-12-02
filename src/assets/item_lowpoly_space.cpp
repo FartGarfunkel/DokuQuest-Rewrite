@@ -9,6 +9,8 @@
 //   core      the drive core: a glowing heart in a cage of four bars between two plates
 //   valve     the fuel tank's valve: a pipe stub, a red hand wheel on four spokes
 //   scrap     torn plating: two bent plates, a rusted edge
+//   module    a ship part (sim/ship_builder.h): a short ribbed hull section on its bolted mounting flange, a hazard band, its
+//             status light lit, its fore end capped
 #include "assets/item_lowpoly.h"
 #include "assets/item_lowpoly_kit.h"
 #include "core/registry.h"
@@ -123,6 +125,24 @@ void scrap(Kit& K) {
   K.box(vec3(-0.3f, -0.2f, 0.02f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.05f, 0.08f, 0.025f), 0.01f, rust);
 }
 
+// a ship part, as it comes from the workshop or a wreck: a short hull section along the diagonal, eight-sided, ribbed, on a
+// dark mounting flange bolted round, the hull's hazard band about it and its status light lit; its fore end capped
+void module(Kit& K) {
+  const int plate = K.paint(flatP(voxRGBA(150, 154, 160))), plateD = K.paint(flatP(voxRGBA(108, 112, 118))), dark = K.paint(flatP(voxRGBA(58, 60, 66)));
+  const int band = K.paint(flatP(voxRGBA(222, 118, 40))), bolt = K.paint(flatP(voxRGBA(170, 172, 176))), lit = K.paint(glowP(voxRGBA(110, 220, 255)));
+  const float ph = PI / 8;
+  K.shaft(diag(0.16f), diag(0.7f), 0.2f, 0.2f, plate, 8, true, true, 0, 0, ph);                 // the section
+  for (float u : {0.3f, 0.5f}) K.shaft(diag(u - 0.022f), diag(u + 0.022f), 0.22f, 0.22f, plateD, 8, true, true, 0, 0, ph);   // its ribs
+  K.shaft(diag(0.38f), diag(0.42f), 0.208f, 0.208f, band, 8, true, true, 0, 0, ph);              // the hazard band
+  K.shaft(diag(0.06f), diag(0.16f), 0.13f, 0.2f, plateD, 8, true, true, 0, 0, ph);               // the fore cap
+  K.shaft(diag(0.7f), diag(0.78f), 0.26f, 0.26f, dark, 8, true, true, 0, 0, ph);                 // the mounting flange
+  for (int i = 0; i < 8; i++) {                                                                  // its bolts
+    const float a = TAU * (i + 0.5f) / 8;
+    K.box(diag(0.79f, std::cos(a) * 0.22f, std::sin(a) * 0.22f), DU, DV, DZ, vec3(0.018f, 0.022f, 0.022f), 0.006f, bolt);
+  }
+  K.box(diag(0.6f, 0, 0.205f), DU, DV, DZ, vec3(0.035f, 0.035f, 0.012f), 0.006f, lit);            // the status light
+}
+
 // the jetpack: two tanks side by side on a back plate, their nozzles below, a lit gauge between them (its front, +z,
 // faces away from the back it's worn on)
 void jetpack(Kit& K) {
@@ -179,6 +199,7 @@ bool buildSpaceItem(const std::string& key, const TileSet& ts, VoxelModel& out) 
   else if (k == "core") core(K);
   else if (k == "valve") valve(K);
   else if (k == "scrap") scrap(K);
+  else if (k == "module") module(K);
   else if (k == "jetpack") jetpack(K);
   else if (k == "thrusters") thrusters(K);
   else if (k == "canister") canister(K);

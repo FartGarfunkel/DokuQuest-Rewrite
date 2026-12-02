@@ -137,7 +137,8 @@ class SkyBodiesLayer : public RenderLayer {
 public:
   const char* name() const override { return "sky_bodies"; }
   int order() const override { return -100; }
-  void drawOpaque(GameSession& s, const FrameCtx& f) override {
+  void drawOpaque(GameSession& s, const FrameCtx& f) override { (void)s; drawGlobes(f); }
+  void drawGlobes(const FrameCtx& f) {
     const SkyEnv& e = skyOf(f);
     if (e.globes.empty() || e.underwater || e.bodyVis < 0.01f) return;
     if (!ready && !init()) return;
@@ -230,6 +231,8 @@ GLuint skyBodyTexture(const BodyLook* L) {
   g_tex[key] = t;
   return t;
 }
+
+void drawSkyGlobes(const FrameCtx& f) { static SkyBodiesLayer L; L.drawGlobes(f); }   // (the title screen's view: render/menu_scene.cpp)
 
 void registerSkyBodiesLayer() { registerRenderLayer([](GameSession&) { return std::make_shared<SkyBodiesLayer>(); }); }
 
