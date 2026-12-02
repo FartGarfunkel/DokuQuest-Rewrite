@@ -53,7 +53,9 @@ struct SkinQuad { vec3 p[4]; u32 rgba = 0; bool glow = false; ivec3 cell{0}; ive
 // what each block (by id) is to the skin (SkinKind) and what it says of a room it stands in (SkinTag), from the registry
 void skinClassify(std::vector<signed char>& kinds, std::vector<signed char>& tags);
 
+// maxSpan / maxCells: the biggest room skinned here (a station's hangar and tube are one hall: render/skin_layer.cpp)
 void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std::vector<SkinQuad>& out,
-               const std::function<int(ivec3)>* tagAt = nullptr);
+               const std::function<int(ivec3)>* tagAt = nullptr, int maxSpan = SKIN_ROOM_SPAN, int maxCells = SKIN_ROOM_CELLS);
+constexpr int SKIN_HALL_SPAN = 192, SKIN_HALL_CELLS = 400000;   // a station's halls (its hangar with its tube)
 
 } // namespace dq

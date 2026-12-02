@@ -14,6 +14,7 @@
 #include "net/net_internal.h"
 #include "sim/commands.h"
 #include "sim/villagers.h"
+#include "sim/wallet.h"
 #include "gen/generator.h"
 #include <enet/enet.h>
 #ifdef _WIN32
@@ -846,6 +847,11 @@ void ServerHost::diffMirrors() {
       if (pl.data.is_object() && pl.data.contains("standing")) { if (!jb.is_object()) jb = json::object(); jb["_standing"] = pl.data["standing"]; }   // (their standing rides along)
       const std::string sig = jb.dump();
       if (sig != p.aJobs) { if (!jb.is_null() || !p.aJobs.empty()) s["jb"] = jb; p.aJobs = sig; }
+    }
+    {   // their bank account (sim/wallet.h): kept here, shown on their tablet
+      const json bk = walletSync(pl);
+      const std::string sig = bk.dump();
+      if (sig != p.aBank) { if (!bk.is_null() || !p.aBank.empty()) s["bk"] = bk; p.aBank = sig; }
     }
     if (!s.empty()) send(p.enet, SELF, s);
   }

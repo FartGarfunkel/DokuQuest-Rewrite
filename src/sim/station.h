@@ -14,7 +14,7 @@ struct TradeLine { std::string item; int n = 1, price = 1; bool stationSells = t
 std::vector<TradeLine> stationTrade(const std::string& stall);   // "depot", "terminal" or "shipyard": what it sells, then what it buys
 void stationTradeWorld(Level* lv);   // the world whose data the lines with a flag wait on (the trade screen and a deal set it)
 bool stationDeal(Level& lv, Player& p, const std::string& stall, int index);   // buy it (or sell it) once
-int stationPurse(Player& p);   // gold coins, emeralds at their worth (as at a village's shop)
+int stationPurse(Player& p);   // what your bank account holds (sim/wallet.h): the station deals in it
 // standing at the waystation (Player::data "standing", the host's; jobs done raise it): its name on the villages' ladder
 // (Stranger, Visitor, Friend, Trusted, Honoured, Hero), and the share off the stalls' prices it brings (5% a step)
 int stationStanding(const Player& p);

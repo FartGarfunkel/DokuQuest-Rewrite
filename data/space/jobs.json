@@ -79,9 +79,9 @@
    "xp": 6
   },
   {
-   "type": "crystal_wisp",
+   "type": "moon_wisp",
    "world": "moon",
-   "name": "crystal wisps",
+   "name": "moon wisps",
    "min": 2,
    "max": 4,
    "base": 8,
@@ -109,9 +109,9 @@
    "xp": 12
   },
   {
-   "type": "magma_slime",
+   "type": "magma_hopper",
    "world": "brimstone",
-   "name": "magma slimes",
+   "name": "magma hoppers",
    "min": 4,
    "max": 8,
    "base": 12,
@@ -119,9 +119,9 @@
    "xp": 10
   },
   {
-   "type": "cinder_wisp",
+   "type": "ember_wisp",
    "world": "brimstone",
-   "name": "cinder wisps",
+   "name": "ember wisps",
    "min": 2,
    "max": 5,
    "base": 14,

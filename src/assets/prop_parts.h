@@ -49,6 +49,10 @@ const std::vector<dq::PropScreen>& helmScreens();
 void shipComputerP(lpi::Kit& K); void crtMonitorP(lpi::Kit& K); void keyboardStandP(lpi::Kit& K); void statusKioskP(lpi::Kit& K);
 void wallTerminalP(lpi::Kit& K); void beaconOnP(lpi::Kit& K); void beaconOffP(lpi::Kit& K); void hangingLanternP(lpi::Kit& K);
 void mugsP(lpi::Kit& K); void datapadP(lpi::Kit& K); void toolboxP(lpi::Kit& K); void cableCoilP(lpi::Kit& K); void burntPanelP(lpi::Kit& K);
+// the stations' fittings (assets/prop_station.cpp)
+void railingP(lpi::Kit& K); void shopCounterP(lpi::Kit& K); void kioskTerminalP(lpi::Kit& K); void jobBoardP(lpi::Kit& K);
+void shipyardConsoleP(lpi::Kit& K); void fuelPumpP(lpi::Kit& K); void medPodP(lpi::Kit& K); void floodlightP(lpi::Kit& K);
+void padPostP(lpi::Kit& K); void plantPotP(lpi::Kit& K); void benchP(lpi::Kit& K); void standingLampP(lpi::Kit& K); void stairStepP(lpi::Kit& K);
 const std::vector<dq::PropScreen>& crtScreens();        // kind 5: the computer's picture (render/monitor_layer.cpp)
 const std::vector<dq::PropScreen>& kioskScreens();      // kind 1: the ship's status
 const std::vector<dq::PropScreen>& terminalScreens();   // kind 4: the ship's log, scrolling

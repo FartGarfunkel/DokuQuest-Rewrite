@@ -43,7 +43,11 @@ int main(int argc, char** argv) {
     check(is(L.pad, "teleporter_pad"), k + ": the teleporter pad where its layout says");
     check(has(L.breaker, "breakerPanel"), k + ": the breaker panel where its layout says");
     check(has(L.fabricator, "fabricator"), k + ": the fabricator where its layout says");
-    check(has(L.computer, "computer") && has(L.computer + ivec3(2, 0, 0), "monitor"), k + ": the bridge's computer and its monitor");
+    {   // (the computer links the nearest monitor: sim/shipcomp.cpp; one within a few blocks of it)
+      bool mon = false;
+      for (int dz = -3; dz <= 3; dz++) for (int dx = -3; dx <= 3; dx++) mon |= has(L.computer + ivec3(dx, 0, dz), "monitor");
+      check(has(L.computer, "computer") && mon, k + ": the bridge's computer and its monitor");
+    }
     check(B.entities.count({L.status.x, L.status.y, L.status.z}) && B.entities.at({L.status.x, L.status.y, L.status.z}).value("type", "") == "sign", k + ": the status board is a sign");
     check(L.lamps.size() >= 3 && L.mainLamps >= 1 && L.mainLamps < (int)L.lamps.size(), k + ": lamps for the breaker and more for the couplings");
     bool lampsOk = R.blockId(L.darkLamp) && R.block(R.blockId(L.darkLamp)).num("light") == 0; for (auto& l : L.lamps) lampsOk &= is(l, L.darkLamp.c_str());
@@ -146,17 +150,17 @@ int main(int argc, char** argv) {
       check(within(ivec3(a.x, a.y, a.z), 4.5f), k + ": the airlock's inner door within reach on foot");
     }
     check(L.lo.x >= -16 && L.hi.x <= 15 && L.lo.z >= -16 && L.hi.z <= 15, k + ": in the four chunks round the origin");
-    if (k == "scout") {   // the faceted canopy bay over the bridge (gen/canopy_bay.h): its glass cells exactly where the bay says
+    if (k == "scout") {   // the canopy bay, the cockpit tube's glass nose (gen/canopy_bay.h): its glass cells exactly where the bay says
       check(is(ivec3(0, D, -10), "sk_canopy_bay"), k + ": the canopy bay anchored under its centre pane's sill");
       int wrong = 0, cells = 0;
-      for (int z = -10; z <= -7; z++) for (int x = -3; x <= 3; x++) for (int y = D; y <= D + 3; y++) {
+      for (int z = -10; z <= -10 + bay::CELLS_Z; z++) for (int x = -bay::CELLS_X; x <= bay::CELLS_X; x++) for (int y = D; y <= D + bay::CELLS_Y; y++) {
         if (x == 0 && y == D && z == -10) continue;
         const bool want = bay::solidCell(vec3((float)x, y - D + 0.5f, (float)(z + 10)));
         const bool glassCell = is(ivec3(x, y, z), "sk_canopy");
         cells += glassCell;
         if (want != glassCell && !(want == false && id(x, y, z) != 0)) wrong++;   // (behind the glass: air, or a fitting)
       }
-      check(wrong == 0 && cells > 40, k + ": glass cells in front of the bay's glass, under its ledge and over it; air behind (" + std::to_string(cells) + " cells, " + std::to_string(wrong) + " wrong)");
+      check(wrong == 0 && cells >= 15, k + ": glass cells in front of the bay's glass, under its ledge and over it; air behind (" + std::to_string(cells) + " cells, " + std::to_string(wrong) + " wrong)");
       bool vanilla = false; std::string which;
       for (auto& [p, c] : B.cells) { const std::string& key = R.block(c.id).key; for (const char* v : {"chest", "crafting_table", "furnace", "barrel", "white_bed", "lectern", "spruce", "concrete", "andesite", "cauldron", "blast_furnace", "iron_bars", "copper", "glass_pane", "iron_door", "sea_lantern", "redstone"}) if (key == v || (std::string(v).size() > 6 && key.find(v) != std::string::npos)) { vanilla = true; which = key; } }
       check(!vanilla, k + ": nothing of stone, wood or the old kit aboard, only ship parts" + (vanilla ? " (" + which + ")" : std::string()));

@@ -26,6 +26,7 @@ static RigModel parseRig(const std::string& key, const json& d) {
   M.bodyDepth = num(d, "bodyDepth", 4); M.height = num(d, "height", 16); M.bodyY = num(d, "bodyY", 0); M.bodyLen = num(d, "bodyLen", 12);
   M.legH = num(d, "legH", 6); M.pitch0 = num(d, "pitch0", 0); M.seatY = num(d, "seatY", 0);
   M.packBase = d.value("packBase", std::string()); M.packTint = d.value("packTint", json());
+  M.lowPolyAs = d.value("lowPolyAs", std::string());
   if (d.contains("packTex") && d["packTex"].is_array()) for (auto& t : d["packTex"]) if (t.is_string()) M.packTex.push_back(t.get<std::string>());
   M.uvTex = d.value("uvTex", std::string()); M.uvTexW = (int)num(d, "uvTexW", 64);
   M.zyx = d.value("rotOrder", std::string()) == "zyx";

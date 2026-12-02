@@ -39,6 +39,7 @@ const std::map<std::string, Kit>& kits() {
     {"minotaur", {Style::Brute, "", true, false, true, "", 0}},
     {"valkyrie_queen", {Style::Brute, "", true, true, false, "", 0}},
     {"lunar_warden", {Style::Brute, "", true, true, false, "regolith_mite", 3}},   // (the Moon's Silent Observatory: sim/space_life.cpp)
+    {"cinder_colossus", {Style::Brute, "", true, false, true, "ember_wisp", 2, true}},   // (Brimstone's caves: tools/port/planet_life.py)
     {"pirate_captain", {Style::Brute, "", false, true, false, "", 0}},
     {"rot_king", {Style::Brute, "", false, false, true, "ghoul", 3}},
     {"slider", {Style::Brute, "", true, false, true, "", 0}},

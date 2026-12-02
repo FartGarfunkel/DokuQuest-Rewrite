@@ -1,0 +1,30 @@
+{
+ "_doc": "The other worlds' hostile plants (sim/planet_flora.cpp) on the home world's ground (no thin air to muddy it): walk up to a snapjaw and it bites after its click; to a burst bulb and its cloud poisons you; brush an ember thistle and you burn. Then the worlds' new creatures turn up when called: a magma hopper, a moon wisp.",
+ "steps": [
+  {"wait": 200, "do": "cmd", "text": "/gamemode survival"},
+  {"do": "health", "hp": 20},
+  {"do": "cmd", "text": "/summon snapjaw 1"},
+  {"wait": 20, "do": "lookAt", "entity": "snapjaw"},
+  {"do": "key", "key": "W", "hold": 40},
+  {"wait": 300, "do": "expect", "hpBelow": 19.5},
+  {"do": "cmd", "text": "/kill snapjaw"},
+  {"wait": 100, "do": "health", "hp": 20},
+  {"do": "cmd", "text": "/summon burst_bulb 1"},
+  {"wait": 20, "do": "lookAt", "entity": "burst_bulb"},
+  {"do": "key", "key": "W", "hold": 40},
+  {"wait": 500, "do": "expect", "hpBelow": 19.5},
+  {"do": "cmd", "text": "/kill burst_bulb"},
+  {"wait": 400, "do": "health", "hp": 20},
+  {"do": "cmd", "text": "/summon ember_thistle 1"},
+  {"wait": 20, "do": "lookAt", "entity": "ember_thistle"},
+  {"do": "key", "key": "W", "hold": 80},
+  {"wait": 200, "do": "expect", "hpBelow": 19.5},
+  {"do": "cmd", "text": "/kill ember_thistle"},
+  {"do": "cmd", "text": "/gamemode creative"},
+  {"do": "cmd", "text": "/summon magma_hopper 1"},
+  {"do": "cmd", "text": "/summon moon_wisp 1"},
+  {"wait": 200, "do": "expect", "entity": "magma_hopper", "near": 24, "count": 1},
+  {"do": "expect", "entity": "moon_wisp", "near": 24, "count": 1},
+  {"wait": 3, "do": "quit"}
+ ]
+}

@@ -374,6 +374,7 @@ void ServerHost::sendEnv() {
   json w = D.is_object() && D.contains("weather") ? D["weather"] : json();
   if (WeatherSystem* W = weatherOf(level)) w = W->netState();
   json m = {{"time", level.info.time}, {"day", level.info.day}, {"w", w}, {"rules", level.info.rules}};
+  if (D.is_object() && D.contains("stationClock")) m["sc"] = D["stationClock"];   // (the stations' clock: their traffic, sim/station_traffic.h)
   // the story and the world's shared happenings, for friends' games to show as the host's does: the rift (fragments,
   // stage, sealed: the quest line, the fog, the sky going wrong), the dragon eggs' countdowns, the End's state, tuned
   // portals' colours — when they change, and every ten seconds anyway

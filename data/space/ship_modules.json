@@ -208,7 +208,7 @@
    "kind": "cockpit",
    "name": "Glazed Cockpit",
    "length": 7,
-   "halfWidth": 4,
+   "halfWidth": 2,
    "roof": 3,
    "snaps": {
     "aft": [
@@ -234,45 +234,53 @@
    },
    "params": {
     "outline": [
-     4.5,
-     4.56,
+     4.45,
+     5.35,
+     -0.6,
+     3.9,
+     4.25,
+     5.0
+    ],
+    "tube": [
+     2.5,
+     2.56,
      -0.85,
      4.06,
-     4.52,
-     4.12
+     2.5,
+     4.06
     ],
-    "keel": -1.1,
+    "tubeKeel": -1.1,
+    "collar": 1.0,
     "bayZ": 0.5,
-    "front": 2.0,
+    "front": 3.0,
     "sideGlass": [
-     2,
-     7,
+     3,
+     6,
      4
     ],
-    "solid": [
-     [
-      5,
-      2
-     ]
-    ],
     "roofPanes": [
-     3.5,
-     4,
-     7
+     1.5,
+     3,
+     6
     ],
-    "ribs": 2.0,
-    "spines": 1.5,
+    "ribs": 1.0,
+    "spines": 0.0,
+    "glassNose": true,
+    "frames": "light",
     "chinLight": "amber"
    },
    "variants": [
-    {},
     {
-     "ribs": 1.0,
-     "spines": 0.0
+     "id": "paned"
     },
     {
-     "chinLight": "azure",
-     "spines": 2.5
+     "id": "wide_panes",
+     "ribs": 2.0,
+     "spines": 0.5
+    },
+    {
+     "id": "azure_sill",
+     "chinLight": "azure"
     }
    ],
    "stats": {
@@ -280,7 +288,7 @@
    },
    "interior": {
     "shell": [
-     2,
+     1,
      6
     ],
     "wall": "sk_frame_wood",
@@ -292,185 +300,16 @@
       "z": 0
      },
      {
-      "op": "wall",
-      "z": 6,
-      "block": "sk_frame_wood",
-      "open": [
-       2,
-       3
-      ]
-     },
-     {
       "op": "cells",
-      "block": "sk_frame_glass",
+      "block": "sk_frame_wood",
       "at": [
        [
         -4,
         0,
-        2
-       ],
-       [
-        4,
-        0,
-        2
-       ],
-       [
-        -4,
-        1,
-        2
-       ],
-       [
-        4,
-        1,
-        2
-       ],
-       [
-        -4,
-        2,
-        2
-       ],
-       [
-        4,
-        2,
-        2
-       ],
-       [
-        -4,
-        3,
-        2
-       ],
-       [
-        4,
-        3,
-        2
-       ],
-       [
-        -4,
-        0,
-        3
-       ],
-       [
-        4,
-        0,
-        3
-       ],
-       [
-        -4,
-        1,
-        3
-       ],
-       [
-        4,
-        1,
-        3
-       ],
-       [
-        -4,
-        2,
-        3
-       ],
-       [
-        4,
-        2,
-        3
-       ],
-       [
-        -4,
-        3,
-        3
-       ],
-       [
-        4,
-        3,
-        3
-       ],
-       [
-        -4,
-        0,
-        4
-       ],
-       [
-        4,
-        0,
-        4
-       ],
-       [
-        -4,
-        1,
-        4
-       ],
-       [
-        4,
-        1,
-        4
-       ],
-       [
-        -4,
-        2,
-        4
-       ],
-       [
-        4,
-        2,
-        4
-       ],
-       [
-        -4,
-        3,
-        4
-       ],
-       [
-        4,
-        3,
-        4
-       ],
-       [
-        -4,
-        0,
-        5
-       ],
-       [
-        4,
-        0,
-        5
-       ],
-       [
-        -4,
-        1,
-        5
-       ],
-       [
-        4,
-        1,
-        5
-       ],
-       [
-        -4,
-        3,
-        5
-       ],
-       [
-        4,
-        3,
-        5
-       ],
-       [
-        -4,
-        0,
-        6
-       ],
-       [
-        4,
-        0,
         6
        ],
        [
         -4,
-        1,
-        6
-       ],
-       [
-        4,
         1,
         6
        ],
@@ -480,13 +319,63 @@
         6
        ],
        [
-        4,
+        -4,
+        3,
+        6
+       ],
+       [
+        -3,
+        0,
+        6
+       ],
+       [
+        -3,
+        1,
+        6
+       ],
+       [
+        -3,
         2,
         6
        ],
        [
-        -4,
+        -3,
         3,
+        6
+       ],
+       [
+        3,
+        0,
+        6
+       ],
+       [
+        3,
+        1,
+        6
+       ],
+       [
+        3,
+        2,
+        6
+       ],
+       [
+        3,
+        3,
+        6
+       ],
+       [
+        4,
+        0,
+        6
+       ],
+       [
+        4,
+        1,
+        6
+       ],
+       [
+        4,
+        2,
         6
        ],
        [
@@ -498,17 +387,174 @@
      },
      {
       "op": "cells",
+      "block": "sk_frame",
+      "at": [
+       [
+        -4,
+        -1,
+        6
+       ],
+       [
+        -3,
+        -1,
+        6
+       ],
+       [
+        3,
+        -1,
+        6
+       ],
+       [
+        4,
+        -1,
+        6
+       ]
+      ]
+     },
+     {
+      "op": "cells",
       "block": "sk_frame_glass",
       "at": [
        [
-        -3,
+        -2,
+        0,
+        3
+       ],
+       [
+        2,
+        0,
+        3
+       ],
+       [
+        -2,
+        1,
+        3
+       ],
+       [
+        2,
+        1,
+        3
+       ],
+       [
+        -2,
+        2,
+        3
+       ],
+       [
+        2,
+        2,
+        3
+       ],
+       [
+        -2,
         3,
+        3
+       ],
+       [
+        2,
+        3,
+        3
+       ],
+       [
+        -2,
+        0,
+        4
+       ],
+       [
+        2,
+        0,
+        4
+       ],
+       [
+        -2,
+        1,
+        4
+       ],
+       [
+        2,
+        1,
+        4
+       ],
+       [
+        -2,
+        2,
+        4
+       ],
+       [
+        2,
+        2,
         4
        ],
        [
         -2,
         3,
         4
+       ],
+       [
+        2,
+        3,
+        4
+       ],
+       [
+        -2,
+        0,
+        5
+       ],
+       [
+        2,
+        0,
+        5
+       ],
+       [
+        -2,
+        1,
+        5
+       ],
+       [
+        2,
+        1,
+        5
+       ],
+       [
+        -2,
+        2,
+        5
+       ],
+       [
+        2,
+        2,
+        5
+       ],
+       [
+        -2,
+        3,
+        5
+       ],
+       [
+        2,
+        3,
+        5
+       ]
+      ]
+     },
+     {
+      "op": "cells",
+      "block": "sk_frame_glass",
+      "at": [
+       [
+        -1,
+        3,
+        3
+       ],
+       [
+        0,
+        3,
+        3
+       ],
+       [
+        1,
+        3,
+        3
        ],
        [
         -1,
@@ -526,26 +572,6 @@
         4
        ],
        [
-        2,
-        3,
-        4
-       ],
-       [
-        3,
-        3,
-        4
-       ],
-       [
-        -3,
-        3,
-        5
-       ],
-       [
-        -2,
-        3,
-        5
-       ],
-       [
         -1,
         3,
         5
@@ -559,51 +585,6 @@
         1,
         3,
         5
-       ],
-       [
-        2,
-        3,
-        5
-       ],
-       [
-        3,
-        3,
-        5
-       ],
-       [
-        -3,
-        3,
-        6
-       ],
-       [
-        -2,
-        3,
-        6
-       ],
-       [
-        -1,
-        3,
-        6
-       ],
-       [
-        0,
-        3,
-        6
-       ],
-       [
-        1,
-        3,
-        6
-       ],
-       [
-        2,
-        3,
-        6
-       ],
-       [
-        3,
-        3,
-        6
        ]
       ]
      }
@@ -1210,8 +1191,11 @@
     "flankSeed": 11
    },
    "variants": [
-    {},
     {
+     "id": "raked"
+    },
+    {
+     "id": "short",
      "cowl": [
       -1.0,
       3.9,
@@ -1224,6 +1208,7 @@
      "flankSeed": 21
     },
     {
+     "id": "tall",
      "cowl": [
       -1.0,
       3.9,
@@ -1479,8 +1464,11 @@
     ]
    },
    "variants": [
-    {},
     {
+     "id": "stepped"
+    },
+    {
+     "id": "level",
      "roofSteps": [
       0.6,
       0.6,
@@ -1489,6 +1477,7 @@
      "flankSeed": 17
     },
     {
+     "id": "humped",
      "roofSteps": [
       0.4,
       0.8,
@@ -1624,7 +1613,9 @@
     "ground": -1.95
    },
    "variants": [
-    {}
+    {
+     "id": "stock"
+    }
    ],
    "stats": {},
    "family": "legs"
@@ -1642,8 +1633,11 @@
     "ground": -1.95
    },
    "variants": [
-    {},
     {
+     "id": "stock"
+    },
+    {
+     "id": "forward",
      "at": [
       [
        3.1,
@@ -1670,8 +1664,11 @@
     "ground": -1.95
    },
    "variants": [
-    {},
     {
+     "id": "stock"
+    },
+    {
+     "id": "narrow",
      "at": [
       [
        2.9,
@@ -1696,8 +1693,11 @@
     "ground": -1.95
    },
    "variants": [
-    {},
     {
+     "id": "stock"
+    },
+    {
+     "id": "wide",
      "at": [
       [
        3.4,
@@ -1722,8 +1722,11 @@
     "size": 2.4
    },
    "variants": [
-    {},
     {
+     "id": "stock"
+    },
+    {
+     "id": "small",
      "size": 2.0
     }
    ],
@@ -2008,12 +2011,16 @@
     "plume": 3.8
    },
    "variants": [
-    {},
     {
+     "id": "stock"
+    },
+    {
+     "id": "slim",
      "r": 0.72,
      "z0": 2.7
     },
     {
+     "id": "long",
      "pitch": 1.48,
      "z1": 7.1
     }
@@ -2132,13 +2139,17 @@
     "tipThick": 0.3
    },
    "variants": [
-    {},
     {
+     "id": "swept"
+    },
+    {
+     "id": "short",
      "span": 3.6,
      "tz0": 1.6,
      "tz1": 4.6
     },
     {
+     "id": "drooped",
      "span": 4.3,
      "tz0": 2.8,
      "tz1": 5.0,
@@ -2415,7 +2426,16 @@
     {
      "module": "legs_squat",
      "on": 0,
-     "face": "belly"
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        1.5,
+        3.2
+       ]
+      ],
+      "keel": -1.1
+     }
     },
     {
      "module": "legs_squat",
@@ -2495,7 +2515,16 @@
     {
      "module": "legs_squat",
      "on": 0,
-     "face": "belly"
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        1.5,
+        3.2
+       ]
+      ],
+      "keel": -1.1
+     }
     },
     {
      "module": "legs_squat",
@@ -2569,7 +2598,16 @@
     {
      "module": "legs_squat",
      "on": 0,
-     "face": "belly"
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        1.5,
+        3.2
+       ]
+      ],
+      "keel": -1.1
+     }
     },
     {
      "module": "legs_squat",
@@ -2649,7 +2687,16 @@
     {
      "module": "legs_squat",
      "on": 0,
-     "face": "belly"
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        1.5,
+        3.2
+       ]
+      ],
+      "keel": -1.1
+     }
     },
     {
      "module": "legs_squat",
@@ -2718,7 +2765,16 @@
     {
      "module": "legs_squat",
      "on": 0,
-     "face": "belly"
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        1.5,
+        3.2
+       ]
+      ],
+      "keel": -1.1
+     }
     },
     {
      "module": "legs_squat",
@@ -2791,7 +2847,16 @@
     {
      "module": "legs_squat",
      "on": 0,
-     "face": "belly"
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        1.5,
+        3.2
+       ]
+      ],
+      "keel": -1.1
+     }
     },
     {
      "module": "legs_squat",
@@ -2865,7 +2930,16 @@
     {
      "module": "legs_wheels",
      "on": 0,
-     "face": "belly"
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        1.4,
+        3.2
+       ]
+      ],
+      "keel": -1.1
+     }
     },
     {
      "module": "legs_crawler",
@@ -2942,7 +3016,16 @@
     {
      "module": "legs_squat",
      "on": 0,
-     "face": "belly"
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        1.5,
+        3.2
+       ]
+      ],
+      "keel": -1.1
+     }
     },
     {
      "module": "legs_squat",
@@ -2978,7 +3061,7 @@
      "params": {
       "at": [
        2.6,
-       2.9
+       6.5
       ]
      }
     },
@@ -3186,7 +3269,16 @@
     {
      "module": "legs_squat",
      "on": 0,
-     "face": "belly"
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        1.5,
+        3.2
+       ]
+      ],
+      "keel": -1.1
+     }
     },
     {
      "module": "legs_squat",
@@ -3285,30 +3377,6 @@
        6.9
       ]
      }
-    },
-    {
-     "module": "scanner_dish",
-     "on": 0,
-     "face": "top",
-     "variant": 2,
-     "params": {
-      "at": [
-       2.6,
-       2.9
-      ]
-     }
-    },
-    {
-     "module": "scanner_array",
-     "on": 0,
-     "face": "top",
-     "variant": 2,
-     "params": {
-      "at": [
-       -2.6,
-       2.9
-      ]
-     }
     }
    ]
   },
@@ -3357,7 +3425,16 @@
     {
      "module": "legs_squat",
      "on": 0,
-     "face": "belly"
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        1.5,
+        3.2
+       ]
+      ],
+      "keel": -1.1
+     }
     },
     {
      "module": "legs_squat",
@@ -3504,7 +3581,16 @@
     {
      "module": "legs_squat",
      "on": 0,
-     "face": "belly"
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        1.5,
+        3.2
+       ]
+      ],
+      "keel": -1.1
+     }
     },
     {
      "module": "legs_squat",
@@ -3627,7 +3713,16 @@
     {
      "module": "legs_squat",
      "on": 0,
-     "face": "belly"
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        1.5,
+        3.2
+       ]
+      ],
+      "keel": -1.1
+     }
     },
     {
      "module": "legs_squat",
@@ -3774,7 +3869,16 @@
     {
      "module": "legs_squat",
      "on": 0,
-     "face": "belly"
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        1.5,
+        3.2
+       ]
+      ],
+      "keel": -1.1
+     }
     },
     {
      "module": "legs_squat",
@@ -3909,7 +4013,16 @@
     {
      "module": "legs_squat",
      "on": 0,
-     "face": "belly"
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        1.5,
+        3.2
+       ]
+      ],
+      "keel": -1.1
+     }
     },
     {
      "module": "legs_squat",
@@ -4056,7 +4169,16 @@
     {
      "module": "legs_squat",
      "on": 0,
-     "face": "belly"
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        1.5,
+        3.2
+       ]
+      ],
+      "keel": -1.1
+     }
     },
     {
      "module": "legs_squat",
@@ -4268,7 +4390,16 @@
     {
      "module": "legs_squat",
      "on": 0,
-     "face": "belly"
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        1.5,
+        3.2
+       ]
+      ],
+      "keel": -1.1
+     }
     },
     {
      "module": "legs_squat",

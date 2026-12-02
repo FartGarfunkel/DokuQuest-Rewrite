@@ -1,7 +1,7 @@
 {"steps": [
   {"wait": 120, "do": "cmd", "text": "/gamemode creative"},
   {"do": "cmd", "text": "/tp brimstone"},
-  {"wait": 20000, "do": "expect", "entity": "magma_slime", "near": 64, "count": 1},
-  {"do": "expect", "entity": "sulfur_slime", "near": 64, "count": 1},
+  {"wait": 20000, "do": "expect", "entity": "magma_hopper", "near": 64, "count": 1},
+  {"wait": 12000, "do": "expect", "entity": "sulphur_hopper", "near": 64, "count": 1},
   {"wait": 3, "do": "quit"}
 ]}

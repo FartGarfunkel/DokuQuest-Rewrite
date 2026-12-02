@@ -39,8 +39,8 @@
   {"do": "tp", "x": 2.5, "y": 1664, "z": 0.5},
   {"wait": 30, "do": "lookAt", "x": -12, "y": 1664.3, "z": 0},
   {"wait": 90, "do": "shot", "path": "parts_doorway_out.png"},
-  {"do": "tp", "x": 2.5, "y": 1664, "z": -3.2},
-  {"wait": 30, "do": "lookAt", "x": -3.5, "y": 1665.8, "z": -8.5},
+  {"do": "tp", "x": 1.5, "y": 1664, "z": -3.6},
+  {"wait": 30, "do": "lookAt", "x": -0.5, "y": 1665.4, "z": -10.5},
   {"wait": 90, "do": "shot", "path": "parts_bridge_glass.png"},
   {"do": "quit"}
  ]}

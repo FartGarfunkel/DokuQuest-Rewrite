@@ -255,12 +255,35 @@ add_executable(test_ship tools/test_ship.cpp)
 target_link_libraries(test_ship PRIVATE dqcore)
 add_test(NAME ship COMMAND test_ship)
 add_dependencies(test_ship dq_runtime_data)
+# The bank account (tools/test_wallet.cpp, sim/wallet.h): coins cashed in and drawn out, the station dealing in the account,
+# a guest's own account, an old save keeping its coins.
+add_executable(test_wallet tools/test_wallet.cpp)
+target_link_libraries(test_wallet PRIVATE dqcore)
+add_test(NAME wallet COMMAND test_wallet)
+add_dependencies(test_wallet dq_runtime_data)
+# The stations (tools/test_station.cpp): each system's picked from the variants, its outside round its rooms and its mouth
+# square with the tube, its place in the system real; its rooms, services, folk, market and traffic.
+add_executable(test_station tools/test_station.cpp)
+target_link_libraries(test_station PRIVATE dqclient)
+add_test(NAME station COMMAND test_station)
+add_dependencies(test_station dq_runtime_data)
+# A station with people in it (tools/test_station_life.cpp): its folk, its market, its traffic, on a level.
+add_executable(test_station_life tools/test_station_life.cpp)
+target_link_libraries(test_station_life PRIVATE dqcore)
+add_test(NAME station_life COMMAND test_station_life)
+add_dependencies(test_station_life dq_runtime_data)
 # The starting solar system (tools/test_starting_system.cpp): exactly its bodies, each reachable in the path's order, each
 # repair's needs from the worlds reached by then, a suit for each world, every new creature, item and plant modelled.
 add_executable(test_starting_system tools/test_starting_system.cpp)
 target_link_libraries(test_starting_system PRIVATE dqclient)
 add_test(NAME starting_system COMMAND test_starting_system)
 add_dependencies(test_starting_system dq_runtime_data)
+# Life on the other worlds (tools/test_planet_life.cpp): each world's decor, plants and creatures from their kits, at the
+# references' densities, every creature its own and low-poly, every new item with its shape and a use.
+add_executable(test_planet_life tools/test_planet_life.cpp)
+target_link_libraries(test_planet_life PRIVATE dqclient)
+add_test(NAME planet_life COMMAND test_planet_life)
+add_dependencies(test_planet_life dq_runtime_data)
 add_executable(test_skin tools/test_skin.cpp)
 target_link_libraries(test_skin PRIVATE dqclient)
 add_test(NAME skin COMMAND test_skin)
@@ -418,6 +441,12 @@ add_executable(test_lowpoly_consumables tools/test/lowpoly_consumables_test.cpp)
 target_link_libraries(test_lowpoly_consumables PRIVATE dqclient)
 add_test(NAME lowpoly_consumables COMMAND test_lowpoly_consumables)
 add_dependencies(test_lowpoly_consumables dq_runtime_data)
+# the materials and goods in the low-poly look (tools/test/lowpoly_goods_test.cpp): every item that isn't a block is low-poly
+# in look 1 (the exceptions listed); each goods item and music disc in planes within its budget, painted from its picture; no GL
+add_executable(test_lowpoly_goods tools/test/lowpoly_goods_test.cpp)
+target_link_libraries(test_lowpoly_goods PRIVATE dqclient)
+add_test(NAME lowpoly_goods COMMAND test_lowpoly_goods)
+add_dependencies(test_lowpoly_goods dq_runtime_data)
 # Dying (headless: the player's body keeps every slot and gives it back, the death compass with two bodies, saving,
 # lava and the void, a creature going limp). Run: build/test_death
 add_executable(test_death tools/test_death.cpp)
