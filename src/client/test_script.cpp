@@ -44,6 +44,7 @@
 #include "sim/magic.h"
 #include "client/test_script.h"
 #include "ui/world_screens.h"
+#include "sim/fabricator.h"
 #include "assets/prop_lowpoly.h"
 #include "gen/village_pieces.h"
 #include "client/app.h"
@@ -216,6 +217,9 @@ void runStep(App& a, const json& st1) {
     SDL_PushEvent(&e);
   } else if (op == "screenAim" && s) {   // screenAim{u,v}: the view turned so the crosshair is at that spot on the screen taken or pointed at
     result(worldScreenAim(*s, vec2(st.value("u", 0.5f), st.value("v", 0.5f))), "aimed at a screen's spot " + std::to_string(st.value("u", 0.5f)) + " " + std::to_string(st.value("v", 0.5f)));
+  } else if (op == "screenFit" && s) {   // screenFit: every screen about you, each app at its own size: no text over its edge
+    std::string rep; const int bad = worldScreensFitCheck(*s, rep);
+    result(bad == 0 && rep.rfind("0 apps", 0) != 0, "every screen's text fits it: " + rep);
   } else if (op == "screenLook" && s) {   // screenLook{x,y,z (rel) | found: true, idx, u, v}: from your eyes at that spot of a block's screen
     const ivec3 b = st.value("found", false) ? R.lastFound : at(st);
     result(worldScreenLookAt(*s, b, st.value("idx", 0), vec2(st.value("u", 0.5f), st.value("v", 0.5f))), "looked at screen " + std::to_string(st.value("idx", 0)) + " of the block at " + std::to_string(b.x) + " " + std::to_string(b.y) + " " + std::to_string(b.z));
@@ -657,7 +661,7 @@ void runStep(App& a, const json& st1) {
     const bool ok = stationDeal(*s->level, *p, st.value("stall", std::string("depot")), st.value("index", 0));
     result(ok == st.value("expect", true), "a deal at the " + st.value("stall", std::string("depot")) + (ok ? " made" : " refused"));
   } else if (op == "useBlock" && s && p) {   // useBlock{x,y,z}: as if the player used that block (aimed and right-clicked)
-    const ivec3 b = at(st); const vec3 c = vec3(b) + vec3(0.5f);
+    const ivec3 b = st.value("found", false) ? R.lastFound : at(st); const vec3 c = vec3(b) + vec3(0.5f);   // ("found": the block "find" found)
     const vec3 d = glm::normalize(c - (p->pos + vec3(0, p->eye, 0)));
     p->pitch = std::asin(std::clamp(d.y, -1.f, 1.f)); p->yaw = std::atan2(-d.x, -d.z);
   } else if (op == "travel" && s && p) {   // travel{to}: set off as the nav table would
@@ -699,11 +703,17 @@ void runStep(App& a, const json& st1) {
       if (!want.empty() && want[0] == '!') ok = got.find(want.substr(1)) == std::string::npos;   // ("!engaged": let go)
       result(ok, "screen in the world: " + want + " (" + got + ")");
     }
+    if (st.contains("fab") && s) {   // fab: "printing" | "ready" | "none", the fabricator "find" found (sim/fabricator.h)
+      const FabState fs = fabState(*s->level, s->world(), R.lastFound);
+      const std::string got = fs.ready ? "ready" : fs.printing ? "printing" : "none";
+      result(got == st.value("fab", std::string()), "the fabricator " + st.value("fab", std::string()) + " (" + got + (fs.out.empty() ? "" : " " + fs.out) + ")");
+    }
     if (st.contains("propOpen") && st["propOpen"].is_array()) {   // propOpen:[x,y,z] (rel), open:true/false: a crate's lid up, a locker's doors wide
       const ivec3 b = at(st, "propOpen"); const float o = propOpenNow(b); const bool want = st.value("open", true);
       result(want ? o > 0.9f : o < 0.05f, std::string("the container at ") + std::to_string(b.x) + " " + std::to_string(b.y) + " " + std::to_string(b.z) + (want ? " open" : " shut") + " (" + std::to_string(o) + ")");
     }
     if (st.contains("underWay") && s) result(shipInTransit(*s->level) == st.value("underWay", true), std::string("the ship ") + (st.value("underWay", true) ? "under way" : "in orbit") + (shipInTransit(*s->level) ? " (under way to " + s->level->info.data["ship"]["travel"].value("to", std::string()) + ")" : " (in orbit)"));
+    if (st.contains("spawnRealm") && p) result(p->spawnPoint.y >= 0 && p->spawnRealm == st.value("spawnRealm", 0), "spawn in realm " + std::to_string(st.value("spawnRealm", 0)) + " (in " + std::to_string(p->spawnRealm) + (p->spawnPoint.y >= 0 ? "" : ", none set") + ")");   // (a bed anywhere: sim/beds.h)
     if (st.contains("sleeping") && p) result(p->sleeping == st.value("sleeping", false), std::string(st.value("sleeping", false) ? "asleep" : "awake") + (p->sleeping ? " (asleep)" : " (awake)"));
     if (st.contains("techSlot") && p) {   // techSlot (0 head, 1 body, 2 legs) holds the chip "tech" ("" empty): sim/tech.h
       const int sl = st.value("techSlot", 0); const std::string want = st.value("tech", std::string());

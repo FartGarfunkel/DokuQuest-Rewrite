@@ -58,8 +58,17 @@ struct TouchUi {
   bool on(vec2 lo, vec2 hi) const { return ptr.x >= lo.x && ptr.y >= lo.y && ptr.x < hi.x && ptr.y < hi.y; }
   // a button: lit under the finger, pressed in when tapped (selected: shown chosen); returns true when tapped
   bool button(int id, vec2 lo, vec2 hi, const char* label, bool enabled = true, bool selected = false, bool big = false);
-  // text in the screen's face (size 1: its letters 13 px high; 2 double); returns its width
+  // text in the screen's face (size 1: its letters 13 px high; 2 double); returns its width. It always fits: a line too
+  // wide for the room left to the picture's right edge shrinks (to three quarters at most), then loses its end; a line
+  // below the picture's foot isn't drawn. Every line drawn is kept in `texts` (the fit check: tools/test_world_screens.cpp,
+  // the playtests' screenFit)
   float text(vec2 at, const std::string& t, u32 rgb, float size = 1, int alpha = 255);
+  // a paragraph wrapped at words to width w (a word longer than the line is broken); returns the lines it took
+  int wrap(vec2 at, float w, const std::string& t, u32 rgb, float size = 1, int maxLines = 99, float lineH = 14);
+  std::vector<std::string> wrapLines(const std::string& t, float w, float size = 1) const;
+  struct TextBox { vec2 lo, hi; std::string t; };
+  std::vector<TextBox> texts;
+  float edge = 3;   // no letter nearer the picture's sides than this
   float textWidth(const std::string& t, float size = 1) const;
   float lineH(float size = 1) const { return 14.f * size; }
   void rect(vec2 lo, vec2 hi, u32 rgb, int alpha = 255);

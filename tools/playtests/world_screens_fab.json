@@ -1,0 +1,33 @@
+{
+ "_comment": "The fabricator works in the world (sim/fabricator.h; the owner, 2026-12-02: no menu, no tablet page): aboard the scout (creative: nothing paid), stood at the fabricator, its holo pointed at (FAB: what it makes), taken with use, PRINT pressed with the pad (the first recipe, the beam pads: two to a print); the part prints on its bed (the head sweeping, the part growing); done, the fabricator used: the part taken off the bed by hand into the bag. Every screen about the bridge checked for text over its edge (screenFit). Start: --create, the owner's settings.",
+ "steps": [
+  {"wait": 60, "do": "rule", "key": "shipDesign", "value": "scout"},
+  {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
+  {"wait": 120, "do": "expect", "realm": 4},
+  {"do": "shipState", "level": 7, "fuel": 20, "power": true},
+  {"do": "cmd", "text": "/gamemode creative"},
+  {"do": "give", "item": "stick", "n": 1, "clear": true},
+  {"do": "pad", "button": "x"},
+  {"wait": 10, "do": "find", "key": "fabricator", "r": 20, "go": [1.6, 0, 0]},
+  {"wait": 20, "do": "screenLook", "found": true, "idx": 0, "u": 0.5, "v": 0.5},
+  {"wait": 30, "do": "expect", "wscreen": "pointing fab FAB"},
+  {"wait": 10, "do": "shot", "path": "ws_fab_holo.png"},
+  {"wait": 300, "do": "mouse", "button": "right"},
+  {"wait": 30, "do": "expect", "wscreen": "engaged fab FAB"},
+  {"wait": 30, "do": "screenAim", "u": 0.736, "v": 0.924},
+  {"wait": 10, "do": "pad", "button": "a"},
+  {"wait": 30, "do": "expect", "fab": "printing"},
+  {"wait": 20, "secs": 1.5, "do": "shot", "path": "ws_fab_printing.png"},
+  {"do": "pad", "button": "b"},
+  {"wait": 30, "secs": 10, "do": "expect", "fab": "ready"},
+  {"wait": 10, "do": "shot", "path": "ws_fab_ready.png"},
+  {"wait": 300, "do": "useBlock", "found": true},
+  {"wait": 5, "do": "mouse", "button": "right"},
+  {"wait": 40, "do": "expect", "fab": "none"},
+  {"do": "expect", "count": "beam_pad", "n": 2},
+  {"wait": 10, "do": "shot", "path": "ws_fab_taken.png"},
+  {"do": "tp", "x": 0.5, "y": 1664, "z": -6.5},
+  {"wait": 30, "do": "screenFit"},
+  {"do": "quit"}
+ ]
+}

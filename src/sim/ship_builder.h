@@ -50,6 +50,15 @@ ItemStack shipPartSalvaged(const std::string& module, u64 wreckSeed);
 // the cells laid in the ship's realm, the record kept; false and why
 bool shipBuilderFit(Level& lv, Player& p, const ShipSnap& s, int invSlot, std::string* why = nullptr);
 bool shipBuilderRemove(Level& lv, Player& p, bool spine, int index, std::string* why = nullptr);
+// a guest's builder (ui/ship_builder_screen.cpp): what they pressed, sent to the host (sim/content.cpp "shipBuild") and done
+// there once checked (aboard the station the ship is docked at): {op: "fit", module, snap (its index in shipSnaps), slot},
+// {op: "remove", spine, index}, {op: "make", module}. The ship's record (its assembly) reaches everyone with the world's
+// state (net/server_sync.cpp "st"), the guest's bags with theirs
+bool shipBuilderAct(Level& lv, Player& p, const json& a, std::string* why = nullptr);
+// the screen's three: done here (the host, one player), or sent to the host (a guest); false only when it failed here
+bool shipBuilderFitOrSend(Level& lv, Player& p, const std::string& module, int snap, int invSlot, std::string* why = nullptr);
+bool shipBuilderRemoveOrSend(Level& lv, Player& p, bool spine, int index, std::string* why = nullptr);
+bool shipPartMakeOrSend(Level& lv, Player& p, const std::string& module, std::string* why = nullptr);
 // the cells laid when the ship changes from one assembly to another (the ship's realm): what the shells differ in, the
 // rows aft of an inserted (or removed) spine module moved aft (or fore) first
 void shipApplyAssembly(Level& lv, const ShipAssembly& from, const ShipAssembly& to);

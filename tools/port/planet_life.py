@@ -87,13 +87,13 @@ def decor(key, shape, tex, name, solid, drop, count=(1, 1), hardness=1.2, **more
     return key, b
 DECOR = [
     # the Moon: grey regolith stones, boulders, old frost formations in the crater shadows, the old builders' broken pillars,
-    # a lander's wreckage
+    # a lander's wreckage (each wreck's "salvage": the chance it holds a ship part, sim/ship_salvage.h)
     decor('moon_stones', 'rocks', 'regolith_stone', 'Moon Stones', False, 'regolith', hardness=0.4, tool='shovel', rock={'count': [3, 7], 'rough': 0.25}),
     decor('moon_rock', 'rock', 'regolith_stone', 'Moon Rock', False, 'tuff', hardness=1.0, rock={'scale': [0.8, 1.25], 'rough': 0.2, 'flat': 0.85}),
     decor('moon_boulder', 'boulder', 'tuff', 'Moon Boulder', True, 'tuff', (2, 4), hardness=2.0, rock={'scale': [0.9, 1.3], 'rough': 0.16, 'flat': 0.8, 'sides': 9}),
     decor('rime_formation', 'formation', 'rime_formation', 'Rime Formation', True, 'rime_shard', (2, 4), hardness=1.2, light=7, sound='glass', rock={'scale': [0.8, 1.1]}),
     decor('builder_pillar', 'pillar', 'old_builder_stone', 'Broken Pillar', True, 'calcite', (1, 1), hardness=2.0),
-    decor('lander_wreck', 'wreck', 'sk_hull_panel', 'Lander Wreckage', False, 'ship_scrap', (1, 2), hardness=1.5, sound='metal'),
+    decor('lander_wreck', 'wreck', 'sk_hull_panel', 'Lander Wreckage', False, 'ship_scrap', (1, 2), hardness=1.5, sound='metal', salvage=0.25),
     # Rust: red stones, rocks, wind-cut spires, the bones of what lived there once
     decor('rust_stones', 'rocks', 'rust_stone', 'Rust Stones', False, 'red_sand', hardness=0.4, tool='shovel', rock={'count': [2, 5], 'flat': 0.8}),
     decor('rust_rock', 'rock', 'red_sandstone_side', 'Rust Rock', False, 'red_sandstone', hardness=1.0, rock={'scale': [0.8, 1.3], 'rough': 0.12, 'flat': 0.6, 'sides': 6}),
@@ -101,7 +101,7 @@ DECOR = [
     decor('rust_spire', 'spire', 'red_sandstone_side', 'Rust Spire', True, 'red_sandstone', hardness=1.5, rock={'scale': [0.9, 1.2], 'rough': 0.18, 'sides': 7}),
     decor('fossil_ribs', 'ribs', 'bone_block_side', 'Fossil Ribs', False, 'bone', (2, 4), hardness=1.0),
     decor('fossil_skull', 'skull', 'bone_block_side', 'Fossil Skull', False, 'bone', (3, 5), hardness=1.0),
-    decor('crashed_probe', 'wreck', 'sk_hull_panel_b', 'Probe Wreckage', False, 'ship_scrap', (1, 3), hardness=1.5, sound='metal'),
+    decor('crashed_probe', 'wreck', 'sk_hull_panel_b', 'Probe Wreckage', False, 'ship_scrap', (1, 3), hardness=1.5, sound='metal', salvage=0.15),
     # Brimstone: ash-dark stones, basalt spires, vents, burnt snags, fire opal formations by the lava
     decor('ash_stones', 'rocks', 'ash_stone', 'Ash Stones', False, 'blackstone', hardness=0.4, rock={'count': [3, 6], 'rough': 0.3}),
     decor('ash_rock', 'rock', 'blackstone', 'Ash Rock', False, 'blackstone', hardness=1.0, rock={'scale': [0.8, 1.3], 'rough': 0.28}),
@@ -114,7 +114,7 @@ DECOR = [
     decor('skyrock_stones', 'rocks', 'skyrock', 'Skyrock Stones', False, 'skyrock', hardness=0.4, rock={'count': [2, 5], 'rough': 0.15}),
     decor('skyrock_boulder', 'boulder', 'skyrock', 'Skyrock Boulder', True, 'skyrock', (2, 4), hardness=1.6, rock={'scale': [0.8, 1.2], 'rough': 0.2, 'flat': 0.9}),
     decor('storm_formation', 'formation', 'storm_formation', 'Storm Glass Formation', True, 'storm_glass', (2, 3), hardness=2.0, light=9, sound='glass', rock={'scale': [1.0, 1.4]}),
-    decor('crashed_hull', 'wreck', 'sk_hull_panel_c', 'Crashed Hull', False, 'ship_scrap', (2, 4), hardness=1.5, sound='metal'),
+    decor('crashed_hull', 'wreck', 'sk_hull_panel_c', 'Crashed Hull', False, 'ship_scrap', (2, 4), hardness=1.5, sound='metal', salvage=0.4),
     # caves everywhere: stalagmites in each world's rock
     decor('moon_stalagmite', 'spire', 'tuff', 'Moon Stalagmite', True, 'tuff', hardness=1.2, rock={'scale': [0.45, 0.7], 'rough': 0.1, 'sides': 6}),
     decor('rust_stalagmite', 'spire', 'granite', 'Rust Stalagmite', True, 'granite', hardness=1.2, rock={'scale': [0.45, 0.7], 'rough': 0.1, 'sides': 6}),
