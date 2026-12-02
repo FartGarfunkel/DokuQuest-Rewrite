@@ -350,17 +350,17 @@ void heldInHand(const mat4& fore, std::string id, float side, VoxelLight light, 
   if (fd && fd->has("multitool")) {   // a multitool (assets/item_lowpoly_multitool.cpp): held as a hand gun is, its grip in the
     // fist, its barrel on along the forearm (where the arm points, the tool points: render/char_poses.cpp holds it up), its top
     // up off the back of the hand. Its picture's frame: the barrel up the diagonal (DU), its top (DV), out of the picture (z)
-    static float G[5] = {0.5f, 0.f, 0.f, 0.f, 0.f}; static bool gl = false;   // (DQ_DEV_MTGRIP="scale,dx,dy,dz,tip")
+    static float G[5] = {0.66f, 0.f, 0.f, 0.f, 1.45f}; static bool gl = false;   // (DQ_DEV_MTGRIP="scale,dx,dy,dz,tip")
     if (!gl) { gl = true; if (const char* v = std::getenv("DQ_DEV_MTGRIP")) std::sscanf(v, "%f,%f,%f,%f,%f", &G[0], &G[1], &G[2], &G[3], &G[4]); }
     const float r2 = 0.70710678f;
     const mat3 src(vec3(r2, r2, 0), vec3(-r2, r2, 0), vec3(0, 0, 1));    // (columns: barrel, top, side, in the picture)
     const mat3 dst(vec3(0, -1, 0), vec3(0, 0, 1), vec3(-1, 0, 0));       // (in the forearm's frame: on past the fist, up, aside)
     mat4 g = glm::scale(hm, vec3(1 / CHAR_PX));
     g = glm::translate(g, vec3(G[1], G[2], G[3]));
-    g = glm::rotate(g, G[4], vec3(1, 0, 0));
+    g = glm::rotate(g, G[4], vec3(0, 1, 0));   // (rolled about the forearm, its top up out of the fist)
     g = g * mat4(dst * glm::transpose(src));
     g = glm::scale(g, vec3(G[0]));
-    g = glm::translate(g, -vec3(-0.19f, -0.45f, 0));   // (the grip's middle, in the picture, into the fist)
+    g = glm::translate(g, -vec3(-0.14f, -0.43f, 0));   // (the grip's middle, in the picture, into the fist)
     if (headOut) *headOut = vec3(g * vec4(0.19f, 0.27f, 0, 1));   // (its mouth: where the beam leaves it, render/multitool_beam_layer.cpp)
     voxelRenderer().draw(im.gl, g * im.matrix(), light, tint, glint ? 1.f : 0.f);
     return;

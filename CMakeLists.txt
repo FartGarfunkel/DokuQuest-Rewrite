@@ -475,6 +475,12 @@ add_test(NAME beds COMMAND test_beds)
 add_dependencies(test_beds dq_runtime_data)
 # The ship's assembly with a guest aboard (sim/ship_builder.h shipBuilderAct): a guest at the station's workshop fits and
 # takes off a part, done on the host; the record back to them. Run: build/test_ship_net
+# The ship's hold and wreck salvage by the reference's tables (sim/ship_hold.h, sim/ship_salvage.h): sizes, stow and take,
+# save and reload, an old locker emptied in, a guest's change; 10,000 rolls of each table. Run: build/test_ship_hold
+add_executable(test_ship_hold tools/test_ship_hold.cpp)
+target_link_libraries(test_ship_hold PRIVATE dqcore)
+add_test(NAME ship_hold COMMAND test_ship_hold)
+add_dependencies(test_ship_hold dq_runtime_data)
 add_executable(test_ship_net tools/test_ship_net.cpp)
 target_link_libraries(test_ship_net PRIVATE dqcore)
 add_test(NAME ship_net COMMAND test_ship_net)

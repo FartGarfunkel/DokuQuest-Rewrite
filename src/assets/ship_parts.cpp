@@ -81,9 +81,18 @@ void Builder::cell(vec3 tl, vec3 tr, vec3 br, vec3 bl, int mat, float k) {
   quadUV(tl, bl, br, tr, vec2(0, 0), vec2(0, 1), vec2(1, 1), vec2(1, 0), mat, k);
 }
 void Builder::poly(const std::vector<vec3>& P, int mat, vec3 face, float k) {
+  // (fanned in pairs; a pair with a sliver of no area split, the sliver left out: a measured section's nearly straight run)
+  auto area = [&](size_t a, size_t b, size_t c) { const vec3 n = glm::cross(P[b] - P[a], P[c] - P[a]); return glm::dot(n, n); };
   size_t i = 1;
-  for (; i + 2 < P.size(); i += 2) quad(P[0], P[i], P[i + 1], P[i + 2], mat, face, k);
-  if (i + 1 < P.size()) tri(P[0], P[i], P[i + 1], mat, face, k);
+  for (; i + 2 < P.size(); i += 2) {
+    const vec3 dg = glm::cross(P[i + 1] - P[0], P[i + 2] - P[i]);   // (its diagonals: none crossing, a fold)
+    if (area(0, i, i + 1) > 1e-12f && area(0, i + 1, i + 2) > 1e-12f && glm::dot(dg, dg) > 1e-12f) quad(P[0], P[i], P[i + 1], P[i + 2], mat, face, k);
+    else {
+      if (area(0, i, i + 1) > 1e-12f) tri(P[0], P[i], P[i + 1], mat, face, k);
+      if (area(0, i + 1, i + 2) > 1e-12f) tri(P[0], P[i + 1], P[i + 2], mat, face, k);
+    }
+  }
+  if (i + 1 < P.size() && area(0, i, i + 1) > 1e-12f) tri(P[0], P[i], P[i + 1], mat, face, k);
 }
 void Builder::bands(const std::vector<vec3>& A, const std::vector<vec3>& B, int mat, vec3 c, bool closed, float k) {
   const size_t n = A.size();
