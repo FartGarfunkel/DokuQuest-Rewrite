@@ -72,8 +72,10 @@ std::vector<ivec3> shipZoneChunks(const ivec3& lo, const ivec3& hi);
 
 // ---- the file ----
 fs::path travellerPath(const std::string& name);       // userDir()/travellers/<name>.json
-// written whole: seq + 1, saved time, a temporary file made whole and renamed over it, the one before kept as .bak
-bool travellerWrite(const std::string& name, json& t);
+// written whole: seq + 1, saved time, a temporary file made whole and renamed over it, the one before kept as .bak.
+// sync: flushed to the disk before the rename (a power cut can't lose it; slower on a busy disk): the trip's own frequent
+// writes skip it (a crash of the game itself never loses a renamed file), its last one and the trip's ends sync
+bool travellerWrite(const std::string& name, json& t, bool sync = true);
 json travellerRead(const std::string& name);           // the file (else its .bak when it's broken); null: none
 
 // ---- home and trips ----

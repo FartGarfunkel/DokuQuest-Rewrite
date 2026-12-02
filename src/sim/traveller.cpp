@@ -65,7 +65,7 @@ std::string newTripId() {
 
 // written whole and synced to the disk before it takes the old one's place (a rename is all-or-nothing): the file is
 // always one whole record, the old or the new
-bool writeSynced(const fs::path& p, const std::string& text) {
+bool writeSynced(const fs::path& p, const std::string& text, bool sync = true) {
   std::error_code ec;
   fs::create_directories(p.parent_path(), ec);
   fs::path tmp = p; tmp += ".tmp";
@@ -73,7 +73,9 @@ bool writeSynced(const fs::path& p, const std::string& text) {
   if (!f) return false;
   const bool ok = std::fwrite(text.data(), 1, text.size(), f) == text.size() && std::fflush(f) == 0;
 #if !defined(_WIN32)
-  if (ok) ::fsync(fileno(f));
+  if (ok && sync) ::fsync(fileno(f));
+#else
+  (void)sync;
 #endif
   std::fclose(f);
   if (!ok) { fs::remove(tmp, ec); return false; }
@@ -205,14 +207,14 @@ fs::path travellerPath(const std::string& name) {
   return userSub("travellers") / (safe + ".json");
 }
 
-bool travellerWrite(const std::string& name, json& t) {
+bool travellerWrite(const std::string& name, json& t, bool sync) {
   if (!t.is_object()) return false;
   t["v"] = TRAVELLER_VERSION; t["name"] = name;
   t["seq"] = t.value("seq", (i64)0) + 1; t["saved"] = unixMillis();
   const fs::path p = travellerPath(name);
   std::error_code ec;
   if (fs::exists(p, ec)) { fs::path bak = p; bak += ".bak"; fs::copy_file(p, bak, fs::copy_options::overwrite_existing, ec); }
-  return writeSynced(p, t.dump());
+  return writeSynced(p, t.dump(), sync);
 }
 
 json travellerRead(const std::string& name) {

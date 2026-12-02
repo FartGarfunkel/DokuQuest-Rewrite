@@ -72,7 +72,10 @@ bool shipLaunchRefill(Level& lv, Player& p);
 // the ramp's floor under a player aboard (landed), the hull solid from outside, and the crossing either way
 void shipCrossing(Level& lv, Player& p, float dt);
 // the same for any landed ship: its rooms' realm, its pose, layout and footprint (sim/visitor_ships.cpp: a visiting ship)
-void shipCrossingOf(Level& lv, Player& p, int shipRealm, const ShipPose& s, const struct ShipLayout& L, const ShipFootprint& fp);
+// groundAt: a point of the ship's rooms to its place in the world (oy) and the land's top under it (gy): the ramp's foot let
+// down to uneven land as it's drawn
+using ShipGroundAt = std::function<bool(glm::dvec3 shipPt, double& outerY, double& groundY)>;
+void shipCrossingOf(Level& lv, Player& p, int shipRealm, const ShipPose& s, const struct ShipLayout& L, const ShipFootprint& fp, const ShipGroundAt& groundAt = {});
 // the top of the ramp aboard (the doorway's sill, just inside), facing down it: false if the design has no ramp
 bool shipRampTop(Level& lv, vec3& at, float& yaw);
 

@@ -25,7 +25,7 @@ namespace {
 // far out and down it goes; side: which flank (-1 port)
 struct Ramp { bool has = false; int side = -1; double xOut = 0, z0 = 0, z1 = 0, sill = 0, reach = 3.5, drop = 1.95; };
 
-Ramp rampOf(const ShipLayout& L, const ShipFootprint& fp) {
+Ramp rampOf(const ShipLayout& L, const ShipFootprint& fp, bool landed, const ShipGroundAt& groundAt) {
   Ramp r;
   if (L.doorways.empty()) return r;
   const int base = dimBase(DIM_OVERWORLD);
@@ -40,7 +40,7 @@ Ramp rampOf(const ShipLayout& L, const ShipFootprint& fp) {
   r.reach = std::sqrt(std::max(1.0, 16.0 - r.drop * r.drop));   // (a 4-block ramp from the sill down to the legs' foot)
   // landed on uneven land, its foot let down (or up) to the land under it, as it's drawn (render/hull_layer.cpp)
   double oy = 0, gy = 0;
-  if (shipPoseOf(lv).mode == FlyMode::Landed && shipOuterGroundAt(lv, dvec3(r.xOut + r.side * r.reach, fp.anchor.y, (r.z0 + r.z1) * 0.5), oy, gy))
+  if (landed && groundAt && groundAt(dvec3(r.xOut + r.side * r.reach, fp.anchor.y, (r.z0 + r.z1) * 0.5), oy, gy))
     r.drop = std::clamp(r.drop - std::clamp(gy - oy, -2.5, 2.0), 0.4, 4.5);
   return r;
 }
@@ -72,17 +72,18 @@ void shipCrossing(Level& lv, Player& p, float dt) {
     const ShipPose& s0 = shipPoseOf(lv);
     if (s0.realm != p.realm || (s0.mode != FlyMode::Landed && s0.mode != FlyMode::Air)) return;
   }
-  shipCrossingOf(lv, p, REALM_SHIP, shipPoseOf(lv), shipLayoutOf(lv), shipFootprint(lv));
+  shipCrossingOf(lv, p, REALM_SHIP, shipPoseOf(lv), shipLayoutOf(lv), shipFootprint(lv),
+                 [&lv](dvec3 q, double& oy, double& gy) { return shipOuterGroundAt(lv, q, oy, gy); });
 }
 
-void shipCrossingOf(Level& lv, Player& p, int shipRealm, const ShipPose& s, const ShipLayout& L, const ShipFootprint& fp) {
+void shipCrossingOf(Level& lv, Player& p, int shipRealm, const ShipPose& s, const ShipLayout& L, const ShipFootprint& fp, const ShipGroundAt& groundAt) {
   if (p.dead || p.riding || p.sleeping) return;
   if (s.realm < 0 || (s.mode != FlyMode::Landed && s.mode != FlyMode::Air)) return;
   if (p.realm != shipRealm && p.realm != s.realm) return;
   ShipXform X;
   X.on = true; X.realm = s.realm; X.p = s.p; X.R = s.turn(); X.anchor = fp.anchor;
   const bool landed = s.mode == FlyMode::Landed;
-  const Ramp ramp = rampOf(L, fp);
+  const Ramp ramp = rampOf(L, fp, landed, groundAt);
   const double body = ramp.has ? std::fabs(ramp.xOut - fp.anchor.x) : std::max(std::fabs(fp.lo.x), std::fabs(fp.hi.x));
   if (p.realm == shipRealm) {
     if (!landed) return;   // (in flight the rooms are shut: a spacewalk keeps to the old rules round the hull)
@@ -137,7 +138,7 @@ void shipCrossingOf(Level& lv, Player& p, int shipRealm, const ShipPose& s, cons
 
 bool shipRampTop(Level& lv, vec3& at, float& yaw) {
   const ShipFootprint fp = shipFootprint(lv);
-  const Ramp r = rampOf(shipLayoutOf(lv), fp);
+  const Ramp r = rampOf(shipLayoutOf(lv), fp, shipPoseOf(lv).mode == FlyMode::Landed, [&lv](dvec3 q, double& oy, double& gy) { return shipOuterGroundAt(lv, q, oy, gy); });
   if (!r.has) return false;
   at = vec3((float)(r.xOut - r.side * 0.6), (float)r.sill, (float)((r.z0 + r.z1) * 0.5));
   yaw = r.side < 0 ? PI * 0.5f : -PI * 0.5f;   // (+yaw turns toward -x: the port flank)

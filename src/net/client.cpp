@@ -330,8 +330,10 @@ void NetClient::keepTraveller(bool force) {
     t["ship"]["chunks"] = trip["ship"]["chunksNow"];
     t["ship"].erase("chunksNow");
   }
-  if (travellerWrite(opts.name, t)) { trip["seq"] = t["seq"]; stats.travellerWrites++; }
+  const double w0 = nowSeconds();
+  if (travellerWrite(opts.name, t, force)) { trip["seq"] = t["seq"]; stats.travellerWrites++; }
   else DQ_WARN("net: the traveller couldn't be written");
+  if (nowSeconds() - w0 > 0.05) DQ_WARN("net: writing the traveller took %.0f ms", (nowSeconds() - w0) * 1000);
   tripSig = playerInvSig(*me) + "|" + walletSync(*me).dump() + "|" + (rec.is_null() ? std::string() : rec.dump());
   tripAt = now;
 }

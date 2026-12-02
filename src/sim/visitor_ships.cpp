@@ -125,6 +125,7 @@ struct VisitorFly : LevelSystem {
     bool autoLand = false; double searchT = 0; int searchN = 0; dvec3 searchAt{0};
     ShipPose netFrom, netTo; double netAt = -1, netGap = 0.05;
     std::string lastSay; double sayAt = -10, storeT = 0;
+    float lift = -1;   // its launch thrusters' charge (-1: not read from its record yet)
   };
   Level& lv;
   std::map<std::string, V> ships;
@@ -232,14 +233,19 @@ struct VisitorFly : LevelSystem {
         }
       }
       json& rec = vr["rec"];
-      const int fuel = rec.is_object() ? rec.value("fuel", SHIP_FUEL_MAX) : SHIP_FUEL_MAX;
+      if (!rec.is_object()) rec = json::object();
+      // its launch thrusters' charge, as its own record keeps it (filling again by themselves, as at home)
+      if (v.lift < 0) v.lift = std::clamp(rec.value("lift", N.launch.charge), 0.f, N.launch.charge);
+      v.lift = std::min(N.launch.charge, v.lift + N.launch.charge / std::max(1.f, N.launch.regenSeconds) * (float)dt);
       FlyEvents ev;
-      flyAir(N, s, in, G, fp, bandBase(), gravityOf(s.body), fuel, (float)dt, ev);
+      flyAir(N, s, in, G, fp, bandBase(), gravityOf(s.body), v.lift, (float)dt, ev);
+      if (ev.launch > 0) v.lift = std::max(0.f, v.lift - ev.launch);
+      if ((int)std::floor(v.lift) != rec.value("lift", -1)) rec["lift"] = (int)std::floor(v.lift);
       if (ev.exited) {   // (a visiting ship keeps to the air of the world it came to: the edge holds it)
         s.mode = FlyMode::Air; s.phase = FlyPhase::Air; s.p.y = bandBase() + N.edge.exitY - 6; s.climb = std::min(0.f, s.climb);
         say(owner, v, "The edge of the air: your ship keeps to this world's sky here", "warn");
       }
-      if (ev.cells > 0 && rec.is_object()) rec["fuel"] = std::max(0, fuel - ev.cells);
+      if (ev.cells > 0) rec["fuel"] = std::max(0, rec.value("fuel", 0) - ev.cells);
       if (ev.tookOff) say(owner, v, "Lifting off", "rare");
       if (ev.landed) say(owner, v, "Touchdown. The ramp is down.", "rare");
       if (!ev.say.empty()) say(owner, v, ev.say, ev.dry ? "warn" : "");
@@ -431,8 +437,15 @@ json visitorShipRec(Level& lv, const std::string& owner) {
 bool visitorAtHelm(Level& lv, const Player& p) {
   if (!p.riding || !isVisitorRealm(p.realm) || visitorOwnerOf(lv, p.realm) != p.name) return false;
   const Entity* se = lv.entity(p.riding);
-  if (!se || se->type != "seat" || !se->data.is_object()) return false;
-  return reg().block(reg().blockId(se->data.value("block", std::string()))).has("helm");
+  if (se && !se->removed && se->type == "seat" && se->data.is_object()) return reg().block(reg().blockId(se->data.value("block", std::string()))).has("helm");
+  // a seat a guest's own game sat them in (it goes to the host as a new thing and isn't theirs to hold after; the host
+  // never had theirs): sat right in the captain's seat
+  World* w = lv.worldIfOpen(p.realm);
+  if (!w) return false;
+  const ivec3 c(ifloor(p.pos.x), ifloor(p.pos.y + 0.3f), ifloor(p.pos.z));
+  for (int dy = -1; dy <= 0; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++)
+    if (reg().block(w->getBlock(c.x + dx, c.y + dy, c.z + dz)).has("helm") && std::abs(dx) + std::abs(dz) <= 1) return true;
+  return false;
 }
 
 namespace { struct GuestHelm { double at = -10; float ay = 0, ap = 0; std::string sig; }; GuestHelm g_vhelm; }
@@ -474,7 +487,16 @@ void visitorCrossing(Level& lv, Player& p, float dt) {
     const ShipPose s = visitorPose(lv, owner);
     if (p.realm != realm && p.realm != s.realm) continue;
     const int was = p.realm;
-    shipCrossingOf(lv, p, realm, s, visitorLayout(lv, owner), visitorFootprint(lv, owner));
+    ShipXform X;
+    const bool on = visitorXform(lv, owner, X, &s);
+    const ShipGroundAt ground = [&lv, X, on](dvec3 q, double& oy, double& gy) {   // (its ramp's foot let down to the land, as it's drawn)
+      if (!on || !lv.worldIfOpen(X.realm)) return false;
+      const dvec3 o = X.toOuter(q);
+      const GroundSample g = groundOf(lv, X.realm)(o.x, o.z);
+      if (!g.known) return false;
+      oy = o.y; gy = g.top; return true;
+    };
+    shipCrossingOf(lv, p, realm, s, visitorLayout(lv, owner), visitorFootprint(lv, owner), ground);
     if (p.realm != was) return;
   }
 }
