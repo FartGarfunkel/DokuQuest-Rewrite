@@ -962,7 +962,7 @@ void runStep(App& a, const json& st1) {
     std::string f = st.value("path", "");
     SDL_Event e{}; e.type = SDL_DROPFILE; e.drop.file = SDL_strdup(f.c_str()); e.drop.windowID = SDL_GetWindowID(a.window);
     SDL_PushEvent(&e);
-  } else if (op == "view") {   // one of the top screen's inner views (ui/screen.h showView): "create", "settings" + page, "add"...
+  } else if (op == "view" && st.contains("name")) {   // (a menu page; view{mode} below is the camera) one of the top screen's inner views (ui/screen.h showView): "create", "settings" + page, "add"...
     const std::string v = st.value("name", std::string());
     Screen* top = a.topScreen();
     const bool ok = top && top->showView(a, v, st.value("page", 0));
