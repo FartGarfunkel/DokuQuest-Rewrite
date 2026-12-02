@@ -86,10 +86,16 @@ Merged on smooth-world (local commits, not pushed; the owner's test build refres
   modelled on the references' peoples); bare feet in underwear; real belts; a rounded head that fits the suit's helmet.
 Merged since: the creator's fixes; the warm interior (timber, lantern pools, props); the glass tablet with progression by
 gear, active tech, stats and pets, and clothes over the network.
-Running (agents in worktrees, merge when each reports): the scout reshaped long and low with a big doorway into the main
-room, plus the interior's cool side, brightness and last cubes as props (done, held until the outside fits it); the
-outside rebuilt from corvette-style ship parts studied from the reference's builder (the owner rejected the first hull);
-the tablet's polish (bolder glass, bigger slots, readable text) and its hip hang from a carabiner with a swing.
+Running (agents in worktrees, merge when each reports): the scout as corvette-style modules (seed variants, upgrades
+by blueprint parts after the repairs), then the whole part catalogue (cockpits, gears, thrusters, wings, ramps, a lift,
+add-ons), split over two agents; the interior's floating strips; the tablet's polish (glass, slots, text, the recipe and
+creative panels, the carabiner hip hang); screens touched where they stand and crates opening in the world; the space
+station remade with variants, traders and folk, the trade terminal, AI ships at its pads, and the currency as a balance
+on the tablet.
+Next, in order, as agents free up: planet life for the four worlds and new ones (decor, foliage, creatures, resources,
+the references' items and tools, low-poly); free flight in a system and landing (the parts' landed states plug in);
+asteroid fields and mining; derelict freighters to board; AI ships across the system; the galaxy map and the endless
+galaxy's planet kinds; the multitool and its bench; portals and waystones across planets; the fragment trail.
 
 ## Where to look
 
