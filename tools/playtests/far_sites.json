@@ -1,0 +1,733 @@
+{
+ "_doc": "The far worlds' places to find (gen/far_sites.h), world seed hello, creative: land on s0p0, s0p1 and s1p0 in turn, look from the landing ground toward the first beacon, then visit a site of every kind (the nearest of each): a shot from outside, an outpost's inside from its door, each crate or locker opened (filled from its table the first time), a beacon's console used (it names the next site, how far and which way). Shots to build/tmp/far/pois/ under where the game is started.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "shipLevel": 8
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship goto nextstar"
+  },
+  {
+   "secs": 2,
+   "do": "expect",
+   "orbitPrefix": "s"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land s0p0"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s0p0",
+   "realmNot": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "do": "select",
+   "slot": 6
+  },
+  {
+   "wait": 500
+  },
+  {
+   "do": "look",
+   "yaw": -172.56859202882748,
+   "pitch": 2
+  },
+  {
+   "wait": 200,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_from_landing.png"
+  },
+  {
+   "do": "tp",
+   "x": -18.75786260452769,
+   "z": 67.42784432850921
+  },
+  {
+   "wait": 300,
+   "do": "ground",
+   "dy": 0.6
+  },
+  {
+   "wait": 30,
+   "do": "look",
+   "yaw": -6.566201561774077,
+   "pitch": -14
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_beacon_-18_56.png"
+  },
+  {
+   "wait": 20,
+   "do": "find",
+   "key": "far_signal_booster",
+   "r": 16,
+   "max": 3,
+   "go": [
+    1.1313708498984762,
+    0,
+    1.131370849898476
+   ]
+  },
+  {
+   "wait": 20,
+   "do": "useBlock",
+   "found": true
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_beacon_-18_56_console.png"
+  },
+  {
+   "do": "tp",
+   "x": 120.5,
+   "z": 11.5
+  },
+  {
+   "wait": 300,
+   "do": "ground",
+   "dy": 3.0
+  },
+  {
+   "wait": 30,
+   "do": "look",
+   "yaw": -90.0,
+   "pitch": -32
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_cave_127_11.png"
+  },
+  {
+   "do": "tp",
+   "x": 139.5,
+   "z": 11.5
+  },
+  {
+   "wait": 60,
+   "do": "ground",
+   "dy": 0.1
+  },
+  {
+   "wait": 20,
+   "do": "find",
+   "key": "sk_cargo_crate",
+   "r": 16,
+   "max": 3,
+   "go": [
+    -1.5,
+    0,
+    -1.5
+   ]
+  },
+  {
+   "wait": 20,
+   "do": "useBlock",
+   "found": true
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_cave_127_11_crate.png"
+  },
+  {
+   "wait": 30,
+   "do": "find",
+   "key": "sk_cargo_crate",
+   "r": 16,
+   "max": 3
+  },
+  {
+   "do": "tp",
+   "x": 81.88535146936515,
+   "z": 142.15598150898023
+  },
+  {
+   "wait": 300,
+   "do": "ground",
+   "dy": 0.6
+  },
+  {
+   "wait": 30,
+   "do": "look",
+   "yaw": -119.06620156177414,
+   "pitch": -14
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_wreck_91_147.png"
+  },
+  {
+   "wait": 20,
+   "do": "find",
+   "key": "sk_cargo_crate",
+   "r": 16,
+   "max": 3,
+   "go": [
+    -1.573306123194794,
+    0,
+    -0.8744757530759599
+   ]
+  },
+  {
+   "wait": 20,
+   "do": "useBlock",
+   "found": true
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_wreck_91_147_crate.png"
+  },
+  {
+   "wait": 30,
+   "do": "find",
+   "key": "sk_cargo_crate",
+   "r": 16,
+   "max": 3
+  },
+  {
+   "do": "tp",
+   "x": -224.5,
+   "z": -39.5
+  },
+  {
+   "wait": 300,
+   "do": "ground",
+   "dy": 0.6
+  },
+  {
+   "wait": 30,
+   "do": "look",
+   "yaw": 90.0,
+   "pitch": -14
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_outpost_-236_-40.png"
+  },
+  {
+   "do": "tp",
+   "x": -230.3,
+   "z": -39.5
+  },
+  {
+   "wait": 30,
+   "do": "ground",
+   "dy": 0.05
+  },
+  {
+   "do": "tp",
+   "x": -233.1,
+   "z": -39.5
+  },
+  {
+   "wait": 30,
+   "do": "look",
+   "yaw": 90.0,
+   "pitch": -12
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_outpost_-236_-40_inside.png"
+  },
+  {
+   "wait": 20,
+   "do": "find",
+   "key": "sk_kit_locker",
+   "r": 16,
+   "max": 3,
+   "go": [
+    1.8,
+    0,
+    0.0
+   ]
+  },
+  {
+   "wait": 20,
+   "do": "useBlock",
+   "found": true
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_outpost_-236_-40_crate.png"
+  },
+  {
+   "wait": 30,
+   "do": "find",
+   "key": "sk_kit_locker",
+   "r": 16,
+   "max": 3
+  },
+  {
+   "do": "tp",
+   "x": -140.33732514237585,
+   "z": 215.709517756016
+  },
+  {
+   "wait": 300,
+   "do": "ground",
+   "dy": 0.6
+  },
+  {
+   "wait": 30,
+   "do": "look",
+   "yaw": 67.49999999999994,
+   "pitch": -14
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_outpost_-151_211.png"
+  },
+  {
+   "do": "tp",
+   "x": -145.6958264309413,
+   "z": 213.48995384829846
+  },
+  {
+   "wait": 30,
+   "do": "ground",
+   "dy": 0.05
+  },
+  {
+   "do": "tp",
+   "x": -148.2826891219729,
+   "z": 212.4184402376762
+  },
+  {
+   "wait": 30,
+   "do": "look",
+   "yaw": 67.5000000000002,
+   "pitch": -12
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_outpost_-151_211_inside.png"
+  },
+  {
+   "wait": 20,
+   "do": "find",
+   "key": "sk_kit_locker",
+   "r": 16,
+   "max": 3,
+   "go": [
+    1.662983158520316,
+    0,
+    0.6888301782571616
+   ]
+  },
+  {
+   "wait": 20,
+   "do": "useBlock",
+   "found": true
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_outpost_-151_211_crate.png"
+  },
+  {
+   "wait": 30,
+   "do": "find",
+   "key": "sk_kit_locker",
+   "r": 16,
+   "max": 3
+  },
+  {
+   "do": "tp",
+   "x": -206.75009635558774,
+   "z": -325.82414952406
+  },
+  {
+   "wait": 300,
+   "do": "ground",
+   "dy": 0.6
+  },
+  {
+   "wait": 30,
+   "do": "look",
+   "yaw": 128.43379843822595,
+   "pitch": -14
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_monolith_-219_-317.png"
+  },
+  {
+   "wait": 20,
+   "do": "find",
+   "key": "sk_cargo_crate",
+   "r": 16,
+   "max": 3,
+   "go": [
+    -3.3065463576978537e-16,
+    0,
+    -1.8
+   ]
+  },
+  {
+   "wait": 20,
+   "do": "useBlock",
+   "found": true
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p0_monolith_-219_-317_crate.png"
+  },
+  {
+   "wait": 30,
+   "do": "find",
+   "key": "sk_cargo_crate",
+   "r": 16,
+   "max": 3
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land s0p1"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s0p1",
+   "realmNot": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "do": "select",
+   "slot": 6
+  },
+  {
+   "wait": 500
+  },
+  {
+   "do": "look",
+   "yaw": -29.21924669048461,
+   "pitch": 2
+  },
+  {
+   "wait": 200,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p1_from_landing.png"
+  },
+  {
+   "do": "tp",
+   "x": -295.40160590251253,
+   "z": 35.7847328120077
+  },
+  {
+   "wait": 300,
+   "do": "ground",
+   "dy": 0.6
+  },
+  {
+   "wait": 30,
+   "do": "look",
+   "yaw": -96.56620156177408,
+   "pitch": -14
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p1_crash_-281_37.png"
+  },
+  {
+   "do": "tp",
+   "x": -274.1360389693211,
+   "z": 31.13603896932107
+  },
+  {
+   "wait": 60,
+   "do": "ground",
+   "dy": 0.1
+  },
+  {
+   "wait": 20,
+   "do": "find",
+   "key": "sk_cargo_crate",
+   "r": 16,
+   "max": 3,
+   "go": [
+    1.2727922061357855,
+    0,
+    -1.2727922061357857
+   ]
+  },
+  {
+   "wait": 20,
+   "do": "useBlock",
+   "found": true
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s0p1_crash_-281_37_crate.png"
+  },
+  {
+   "wait": 30,
+   "do": "find",
+   "key": "sk_cargo_crate",
+   "r": 16,
+   "max": 3
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land s1p0"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s1p0",
+   "realmNot": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "do": "select",
+   "slot": 6
+  },
+  {
+   "wait": 500
+  },
+  {
+   "do": "look",
+   "yaw": 39.699073483474315,
+   "pitch": 2
+  },
+  {
+   "wait": 200,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s1p0_from_landing.png"
+  },
+  {
+   "do": "tp",
+   "x": 147.21270205770034,
+   "z": 33.610884359956614
+  },
+  {
+   "wait": 300,
+   "do": "ground",
+   "dy": 0.6
+  },
+  {
+   "wait": 30,
+   "do": "look",
+   "yaw": -29.06620156177406,
+   "pitch": -14
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s1p0_depot_154_20.png"
+  },
+  {
+   "wait": 20,
+   "do": "find",
+   "key": "sk_cargo_crate",
+   "r": 16,
+   "max": 3,
+   "go": [
+    1.5,
+    0,
+    1.5
+   ]
+  },
+  {
+   "wait": 20,
+   "do": "useBlock",
+   "found": true
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s1p0_depot_154_20_crate.png"
+  },
+  {
+   "wait": 30,
+   "do": "find",
+   "key": "sk_cargo_crate",
+   "r": 16,
+   "max": 3
+  },
+  {
+   "do": "tp",
+   "x": -299.72182540694797,
+   "z": -294.72182540694797
+  },
+  {
+   "wait": 300,
+   "do": "ground",
+   "dy": 0.6
+  },
+  {
+   "wait": 30,
+   "do": "look",
+   "yaw": 45.0,
+   "pitch": -14
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s1p0_pod_-308_-303.png"
+  },
+  {
+   "wait": 20,
+   "do": "find",
+   "key": "sk_kit_locker",
+   "r": 16,
+   "max": 3,
+   "go": [
+    1.2727922061357857,
+    0,
+    1.2727922061357855
+   ]
+  },
+  {
+   "wait": 20,
+   "do": "useBlock",
+   "found": true
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/pois/s1p0_pod_-308_-303_crate.png"
+  },
+  {
+   "wait": 30,
+   "do": "find",
+   "key": "sk_kit_locker",
+   "r": 16,
+   "max": 3
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "wait": 10,
+   "do": "quit"
+  }
+ ]
+}
