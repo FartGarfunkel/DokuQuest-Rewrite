@@ -36,6 +36,7 @@ ImU32 inkOf(ImU32 brightColour);   // a colour picked for dark panels, as ink on
 constexpr float BOOK_W = 292, BOOK_H = 180, BOOK_TW = 113, BOOK_TH = 136;   // the whole spread; one page's writing area
 ImVec2 bookTextOrigin(ImVec2 org, float k, int side);   // top-left of the writing on the left (0) or right (1) page
 void drawBookSpread(ImDrawList* dl, ImVec2 org, float k);
+void drawShipAlertStrip(ImDrawList* dl, ImVec2 org, ImVec2 end, float k);   // the ship's warnings along the tablet's foot (ui/ship_alert_strip.cpp)
 // the book spread filling a W x H picture (the journal for menus without one of their own: ui/book_ui.cpp)
 void drawBookBackdrop(ImDrawList* dl, float W, float H);
 // where the two pages' writing is on that backdrop: the left and right pages' top-left, one page's size

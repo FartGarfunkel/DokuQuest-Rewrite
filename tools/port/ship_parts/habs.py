@@ -6,8 +6,8 @@ MODULES = {
         'snaps': {'fore': ['cockpit', 'hab', 'corridor'], 'aft': ['engine', 'hab', 'cargo', 'corridor'], 'port': ['wing', 'thrusters'],
                   'starboard': ['wing', 'thrusters'], 'top': ['scanner', 'shield', 'turret'], 'belly': ['legs', 'turret', 'lift']},
         'params': {'outline': OUTLINES['body'], 'door': [-1, 1, 5, 3], 'doorThick': 1.0, 'windows': [[1, 2, 5, 2, 3]],
-                   'roofSteps': [0.25, 0.45, 0.65], 'roofEnd': 8.0, 'flankSeed': 7, 'mast': [2.6, 6.4]},
-        'variants': [{}, {'roofSteps': [0.35, 0.35, 0.6], 'flankSeed': 17}, {'roofSteps': [0.2, 0.55, 0.45], 'flankSeed': 27, 'mast': [-2.6, 5.4]}],
+                   'roofSteps': [0.45, 0.75, 0.55, 0.9], 'roofW': 6.4, 'roofEnd': 8.0, 'flankSeed': 7, 'mast': [3.7, 6.4]},
+        'variants': [{}, {'roofSteps': [0.6, 0.6, 0.85], 'flankSeed': 17}, {'roofSteps': [0.4, 0.8, 0.65, 0.5], 'roofW': 5.8, 'flankSeed': 27, 'mast': [-3.7, 5.4]}],
         'stats': {'cargo': 9, 'crew': 2},
         # its cells (gen/ship_shell.h): the main room and the bunk room behind a partition (row 5, a doorway 3 wide and 2
         # high), the big doorway in the port wall (rows 1..4, three high, its top corners cut), a window strip high in

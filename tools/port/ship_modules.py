@@ -45,8 +45,8 @@ KINDS = {
 # the flank's foot and top, the roof's edge x and height (src/assets/ship_parts.h Outline). Sections whose outlines match
 # join flush; a step between two is closed by a ring.
 OUTLINES = {
-    'cockpit': [4.45, 4.65, -1.0, 3.8, 4.3, 4.15],
-    'body': [4.45, 5.0, -0.6, 3.6, 4.0, 4.6],
+    'cockpit': [4.5, 4.56, -0.85, 4.06, 4.52, 4.12],   # (a glass box: its sides straight up to the roof's edge)
+    'body': [4.45, 5.35, -0.6, 3.9, 4.25, 5.0],    # (wider and taller than the cockpit's glass box: it runs out ahead of the body)
 }
 
 ASSEMBLIES = {

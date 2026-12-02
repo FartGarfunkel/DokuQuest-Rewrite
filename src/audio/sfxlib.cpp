@@ -12,6 +12,7 @@ namespace dq::snd {
 
 void addHalloweenSounds(json& table);   // audio/hw_sfx.cpp
 void addNetherSounds(json& table);      // audio/nether_sfx.cpp
+void addShipSounds(json& table);        // audio/ship_sfx.cpp
 
 bool SfxLibrary::load(const std::filesystem::path& dir) {
   auto j = readJson(dir / "sfx.json");
@@ -32,6 +33,7 @@ bool SfxLibrary::load(const std::filesystem::path& dir) {
   if (!files.empty()) DQ_LOG("audio: %d sounds replaced by recordings in sounds/", (int)files.size());
   addHalloweenSounds(table);
   addNetherSounds(table);
+  addShipSounds(table);
   if (!pack.load(dir / "sounds.json", dir / "sounds.bin")) DQ_WARN("audio: no resource-pack sound profiles (data/sounds.*)");
   // imported creatures' own voices (the creature voice import: local, git-ignored): <name>_sounds.json + .bin, merged in
   { std::error_code ec;
@@ -105,7 +107,7 @@ SoundRef SfxLibrary::resolve(const std::string& name) const {
     r.gain = e->value("gain", 0.8f); r.pv = e->value("pv", 0.07f);
     return r;
   }
-  if (e->contains("live")) { r.kind = SoundRef::Live; r.key = name; r.takes = (int)(*e)["live"].size(); r.jitter = false; return r; }
+  if (e->contains("live")) { r.kind = SoundRef::Live; r.key = name; r.takes = (int)(*e)["live"].size(); r.jitter = false; r.alert = e->value("alert", 0) != 0; return r; }
   if (e->contains("special")) { r.kind = SoundRef::Special; r.key = name == "cave_scrape" ? "cave_scrape" : "cave"; r.takes = 2; r.jitter = false; return r; }
   return r;
 }
@@ -192,7 +194,16 @@ std::vector<float> SfxLibrary::render(const SoundRef& r, int take, u32 seed, flo
       auto t = table.find(r.key);
       if (t == table.end()) return {};
       const json& l = (*t)["live"];
-      return renderLive(l[take % l.size()], seed);
+      std::vector<float> out = renderLive(l[take % l.size()], seed);
+      // a sound made to a level of its own ("peak": the ship's): brought to it, its very top softly rounded, its ends faded
+      if (const auto pk = t->find("peak"); pk != t->end() && pk->is_number() && !out.empty()) {
+        float m = 0; for (float& x : out) { if (!std::isfinite(x)) x = 0; m = std::max(m, std::fabs(x)); }
+        const float want = pk->get<float>(), k = m > 1e-6f ? want / m : 1.f, th = std::tanh(1.2f);
+        for (float& x : out) x = std::tanh(x * k / want * 1.2f) / th * want;
+        const size_t f = std::min(out.size() / 4, (size_t)(0.004 * SR));
+        for (size_t i = 0; i < f; i++) { const float g = (float)i / f; out[i] *= g; out[out.size() - 1 - i] *= g; }
+      }
+      return out;
     }
     case SoundRef::Special: return renderSpecial(r.key, seed);
     case SoundRef::Babble: return renderBabbleKey(r.key);

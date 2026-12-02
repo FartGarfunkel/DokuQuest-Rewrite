@@ -200,6 +200,13 @@ def glass(frame=2, edge=True):
     for i in range(S): px(im, i, 0, PAL['seam']); px(im, 0, i, PAL['seam'])
     return im
 
+def clear_glass():
+    """A window's pane: no frame of its own (the hull frames it outside, the room's skin inside), so a run of them reads as
+    big clear panes: the faint blue glass, a pale glint across it."""
+    im = Image.new('RGBA', (S, S), GLASS)
+    for i in range(4, 14): im.putpixel((i + 6, 21 - i), GLINT); im.putpixel((i + 9, 21 - i), GLINT)
+    return im
+
 def strut_bar(im, cells):
     """A dark strut over a pane: cells is {(x, y): part}, part 'bar', 'lit' (its azure edge) or 'shade'."""
     for (x, y), part in cells.items():

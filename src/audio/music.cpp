@@ -36,6 +36,7 @@ struct MusicSynth::Impl {
   std::vector<MV> voices;
   float bus[3] = {1, 0, 1}, busT[3] = {1, 0, 1}, busStep[3] = {0, 0, 0};
   Biquad tone; Reverb verb; float comp = 1;
+  float wet = 0.5f, wetT = 0.5f, width = 0.4f, widthT = 0.4f;   // the hall's send and width, eased to the piece's (bus 3)
   u32 seed = 1;
   void build(const AudioCmd& c, MV& v);
 };
@@ -45,6 +46,7 @@ MusicSynth::~MusicSynth() = default;
 
 void MusicSynth::command(const AudioCmd& c) {
   if (c.t == AudioCmd::Note) { if (m->waiting.size() < 2000) m->waiting.push_back(c); }
+  else if (c.t == AudioCmd::Bus && c.bus == 3) { m->wetT = std::clamp(c.a, 0.f, 1.2f); m->widthT = std::clamp(c.b, 0.f, 1.f); }   // (the hall, for the next piece)
   else if (c.t == AudioCmd::Bus) {
     int b = std::clamp((int)c.bus, 0, 2);
     m->busT[b] = c.a;
@@ -409,9 +411,10 @@ void MusicSynth::render(float* out, int n, double t0, float volume) {
   for (int i = 0; i < n; i++) {
     for (int b = 0; b < 3; b++) { if (s.bus[b] < s.busT[b]) s.bus[b] = std::min(s.busT[b], s.bus[b] + s.busStep[b]); else if (s.bus[b] > s.busT[b]) s.bus[b] = std::max(s.busT[b], s.bus[b] - s.busStep[b]); }
     if (!busy && vol <= 0) continue;
+    if ((i & 63) == 0) { s.wet += (s.wetT - s.wet) * 0.002f; s.width += (s.widthT - s.width) * 0.002f; s.verb.width = s.width; }
     float x = s.tone.run(mono[0][i] * s.bus[0] + mono[1][i] * s.bus[1] + mono[2][i] * s.bus[2]);
     float wl, wr; s.verb.process(x, x, wl, wr);
-    float L = (x * 0.72f + wl * 0.5f) * vol, R = (x * 0.72f + wr * 0.5f) * vol;
+    float L = (x * 0.72f + wl * s.wet) * vol, R = (x * 0.72f + wr * s.wet) * vol;
     // compressor: threshold -16 dB, ratio 4
     float lev = std::max(std::abs(L), std::abs(R)), th = 0.158f;
     float want = lev > th ? std::pow(lev / th, -0.75f) : 1.f;
@@ -432,6 +435,8 @@ struct Mood {
   std::vector<std::string> modes; std::vector<int> roots; float tempo[2]; float density; int reg; std::vector<std::vector<int>> progs; float bell;
   bool drone = false, arp = false; std::string lead, lead2, lh, padIns, perc, bellIns;
   bool edm = false;   // melodic EDM on a hammered dulcimer (Composer::piece3)
+  bool ambient = false;            // slow ambient pads, echoing arpeggios and long lines (Composer::piece4: space)
+  float wet = 0.5f, width = 0.4f;  // the hall it plays in: how much of it, how wide
 };
 static const std::map<std::string, Mood>& moods() {
   static const std::map<std::string, Mood> M = {
@@ -477,6 +482,20 @@ static const std::map<std::string, Mood>& moods() {
     {"thornscrub", {{"hijaz", "phrygian"}, {50, 52}, {72, 84}, 0.5f, 0, {{0, 1, 0, 6}, {0, 6, 1, 0}}, 0, true, false, "pluck", "flute", "bandora", "pad", "frame"}},
     {"tundra", {{"aeolian", "dorian"}, {50, 52}, {50, 60}, 0.38f, 2, {{0, 5, 3, 4}, {0, 3, 5, 4}}, 0.45f, false, false, "musicbox", "piano", "piano", "strings", "", "celesta"}},
     {"meadow", {{"major", "lydian"}, {52, 55}, {66, 78}, 0.6f, 2, {{0, 4, 5, 3}, {0, 3, 4, 0}}, 0.15f, false, false, "flute", "dulcimer", "harp", "pad", "shaker"}},
+    // ---- off the home world, our own (docs/research/SHIP_SOUNDS.md): open space slow and wide (pads, echoing arpeggios,
+    //      a low drone, long lines, a deep hall); a station calmer but busy (a light pulse); the ship homely and warm (a
+    //      small room); each kind of world its own colour, the way the references keep a pool of pieces per kind
+    {"space", {{"lydian", "whole", "aeolian"}, {45, 47, 50}, {50, 60}, 0.3f, 0, {{0, 4, 1, 4}, {0, 5, 3, 4}, {0, 1, 0, 5}}, 0.5f, true, true, "choir", "flute", "celesta", "pad", "", "bell", false, true, 0.95f, 1.0f}},
+    {"space2", {{"dorian", "lydian"}, {43, 45}, {44, 54}, 0.25f, -2, {{0, 6, 3, 4}, {0, 3, 6, 0}}, 0.4f, true, true, "flute", "choir", "kalimba", "pad", "", "celesta", false, true, 0.95f, 1.0f}},
+    {"station", {{"mixolydian", "major", "dorian"}, {50, 52, 55}, {84, 96}, 0.6f, 0, {{0, 4, 5, 3}, {0, 3, 4, 0}, {0, 5, 3, 4}}, 0.2f, false, true, "marimba", "kalimba", "pluck", "pad", "shaker", "celesta", false, false, 0.6f, 0.6f}},
+    {"ship", {{"major", "lydian"}, {48, 50, 53}, {60, 70}, 0.5f, 0, {{0, 4, 5, 3}, {0, 3, 4, 0}, {3, 4, 0, 0}}, 0.25f, false, false, "piano", "guitar", "harp", "strings", "", "musicbox", false, false, 0.35f, 0.4f}},
+    {"world_lush", {{"major", "lydian", "penta"}, {50, 53, 55}, {70, 84}, 0.6f, 2, {{0, 4, 3, 4}, {0, 3, 4, 0}}, 0.3f, false, true, "kalimba", "flute", "harp", "pad", "shaker", "celesta", false, false, 0.6f, 0.7f}},
+    {"world_frozen", {{"lydian", "aeolian"}, {52, 55, 57}, {46, 56}, 0.35f, 4, {{0, 5, 3, 4}, {0, 1, 4, 0}}, 0.6f, false, true, "celesta", "musicbox", "harp", "strings", "", "celesta", false, true, 0.8f, 0.9f}},
+    {"world_airless", {{"whole", "phrygian", "lydian"}, {40, 43}, {40, 50}, 0.22f, -2, {{0, 1, 0, 4}, {0, 5, 1, 0}}, 0.45f, true, false, "piano", "choir", "pad", "pad", "", "bell", false, true, 0.9f, 1.0f}},
+    {"world_dusty", {{"mixolydian", "dorian", "hijaz"}, {48, 50}, {60, 72}, 0.45f, 0, {{0, 6, 0, 4}, {0, 3, 1, 0}}, 0.1f, true, false, "guitar", "flute", "pluck", "pad", "frame", "bell", false, false, 0.6f, 0.7f}},
+    {"world_volcanic", {{"harmonic", "phrygian"}, {38, 40}, {54, 64}, 0.4f, -4, {{0, 1, 0, 4}, {0, 5, 1, 4}}, 0, true, false, "cello", "horn", "dronelow", "choir", "frame", "bell", false, false, 0.55f, 0.6f}},
+    {"world_toxic", {{"phrygian", "whole", "harmonic"}, {41, 43}, {52, 62}, 0.4f, -2, {{0, 1, 6, 0}, {0, 5, 1, 0}}, 0.2f, true, false, "clarinet", "tremolo", "pluck", "pad", "hand", "musicbox", false, false, 0.65f, 0.7f}},
+    {"world_stormy", {{"aeolian", "dorian"}, {43, 45}, {66, 76}, 0.5f, -2, {{0, 5, 6, 4}, {0, 3, 5, 4}}, 0, true, false, "strings", "horn", "cello", "strings", "", "bell", false, false, 0.7f, 0.8f}},
   };
   return M;
 }
@@ -650,7 +669,62 @@ struct Composer {
     }
     add(t, pad, deg(0, -1), 6, 0.5); add(t, "bass", deg(0, -2), 6, 0.5); add(t + 0.05, lead, deg(0), 4, 0.5); add(t + 0.1, lead, deg(4), 4, 0.4);
   }
+  // open space: long pad chords with a ninth over them, a low drone, an arpeggio in eighths that echoes into the hall
+  // (each note again three quarters of a beat later, softer, and again), long slow lines over it, a sparkle of bells; it
+  // swells in, thins to the pads and bells halfway, and drifts out. Our own.
+  void piece4() {
+    start();
+    const auto& prog = pick(M.progs); const auto& progB = pick(M.progs);
+    const std::string lead = M.lead.empty() ? "choir" : M.lead, lead2 = M.lead2.empty() ? lead : M.lead2, arp = M.lh.empty() ? "celesta" : M.lh,
+                      pad = M.padIns.empty() ? "pad" : M.padIns, sparkle = M.bellIns.empty() ? "bell" : M.bellIns;
+    struct Sec { int bars, kind; };   // 0 intro (pads), 1 arpeggio, 2 arpeggio and the line, 3 the pads and bells, 4 outro
+    const std::vector<Sec> secs = {{4, 0}, {8, 1}, {8, 2}, {4, 3}, {8, 2}, {4, 4}};
+    auto mo = motif(0.25, false);
+    double t = 0; int bar = 0;
+    for (const Sec& S : secs) {
+      for (int b = 0; b < S.bars; b++, bar++) {
+        const auto& P = S.kind == 3 ? progB : prog;
+        const bool last = S.kind == 4 && b == S.bars - 1;
+        const int ch = last ? 0 : P[(b / 2) % P.size()];
+        const double T0 = t + b * 4;
+        const double lvl = S.kind == 0 ? 0.5 + 0.12 * b : S.kind == 4 ? std::max(0.25, 1.0 - 0.18 * b) : 1.0;
+        if (b % 2 == 0 || last) { for (int k : {0, 2, 4}) add(T0, pad, deg(ch + k, -1), 8.5, (0.5 + r() * 0.15) * lvl); add(T0 + 0.5, pad, deg(ch + 8, -1), 7.5, 0.25 * lvl); }
+        if (M.drone && bar % 4 == 0) add(T0, "drone", root - 12, 16, 0.7 * lvl);
+        if (S.kind == 1 || S.kind == 2) {   // the arpeggio and its echoes
+          static const int up[8] = {0, 2, 4, 7, 9, 7, 4, 2};
+          for (int i = 0; i < 8; i++) {
+            if (r() > 0.85) continue;
+            const int m = deg(ch + up[i]); const double at = T0 + i * 0.5, v = (0.32 + r() * 0.08) * lvl;
+            add(at, arp, m, 0.9, v); add(at + 0.75, arp, m, 0.9, v * 0.4); add(at + 1.5, arp, m, 0.9, v * 0.16);
+          }
+        }
+        if (S.kind == 2 && (b % 2 == 0) && r() < M.density + 0.45) {   // a long line, slow
+          double at = T0 + (r() < 0.5 ? 0 : 1);
+          const int st = ch + pick(std::vector<int>{0, 2, 4}) + 7;
+          const std::string ins = b % 4 == 0 ? lead : lead2;
+          for (auto& n : mo) { if (!n.rest && at < T0 + 8) add(at, ins, deg(st + (int)n.s), n.len * 2, 0.55 + r() * 0.15); at += n.len * 2; }
+        }
+        if (M.bell > 0 && r() < M.bell * (S.kind == 3 ? 1.2 : 0.5)) add(T0 + pick(std::vector<double>{0.5, 1.5, 2.5, 3}), sparkle, deg(ch + pick(std::vector<int>{0, 2, 4}), 2), 1.5, 0.35);
+      }
+      t += S.bars * 4;
+    }
+    for (int k : {0, 2, 4}) add(t, pad, deg(k, -1), 8, 0.4);
+    add(t + 0.1, arp, deg(0, 1), 3, 0.3); add(t + 0.85, arp, deg(0, 1), 3, 0.12);
+  }
 };
+
+// off the home world: space, a station, the ship, a world by its kind (AudioScene::music); "" for none
+std::string placeMusicMood(const std::string& music, float r) {
+  if (music == "space") return r < 0.6f ? "space" : "space2";
+  if (music == "station") return "station";
+  if (music == "ship") return r < 0.7f ? "ship" : "space2";
+  if (music.rfind("world:", 0) == 0) {
+    const std::string kind = music.substr(6);
+    if (kind == "airless" && r < 0.35f) return "space";   // (no air, the sky black: space's own music now and then)
+    return moods().count("world_" + kind) ? "world_" + kind : "world_lush";
+  }
+  return "";
+}
 
 std::vector<MusicNote> composeMusic(const std::string& moodIn, u32 seed) {
   auto colon = moodIn.find(':');
@@ -658,7 +732,8 @@ std::vector<MusicNote> composeMusic(const std::string& moodIn, u32 seed) {
   auto it = moods().find(k); if (it == moods().end()) it = moods().find("day");
   Mood M = colon != std::string::npos ? night(it->second) : it->second;
   Composer c(M, seed);
-  if (M.edm) c.piece3();
+  if (M.ambient) c.piece4();
+  else if (M.edm) c.piece3();
   else if (M.lead.empty() && M.lh.empty() && M.perc.empty() && M.padIns.empty()) c.piece1(); else c.piece2();
   std::stable_sort(c.notes.begin(), c.notes.end(), [](const MusicNote& a, const MusicNote& b) { return a.t < b.t; });
   return c.notes;
@@ -670,6 +745,9 @@ struct MusicDirector::Impl {
   std::mt19937 rng{(u32)std::random_device{}()};
   float rnd() { return std::uniform_real_distribution<float>(0, 1)(rng); }
   std::vector<MusicNote> notes; size_t ni = 0; double start = 0, end = 0;
+  std::string placeNow, moodPlaying;   // the off-world place's music key (AudioScene::music), and the mood of the piece playing
+  std::string placeWant; double placeHeld = 0;   // a new place, and how long it has held
+  double fadeEnd = -1;                 // a piece fading out for a change of place (on the audio clock)
   double wait; bool playing = false, menuDone = false; double inWorldT = 0;
   struct Battle { bool on = false, dragon = false; double bpm = 140; int root = 50; std::vector<std::vector<int>> progs; std::vector<int> prog{0, 5, 3, 4};
     std::vector<std::pair<double, double>> motif; int bar = 0; double next = 0, lost = 0; float hp = 1; } battle;
@@ -697,6 +775,7 @@ struct MusicDirector::Impl {
     if (!s.inWorld) return "menu";
     if (s.realm == 2) return "hisrealm";   // (sim/level.h REALM_HIS)
     const float r = rnd();
+    if (std::string m = placeMusicMood(s.music, r); !m.empty()) return m;   // off the home world (client/ship_audio.cpp)
     if (s.dim == DIM_NETHER) return r < 0.35f ? "depths" : r < 0.65f ? "depths2" : "nether_edm";
     if (s.dim == DIM_SKYLANDS) return r < 0.3f ? "sky" : r < 0.6f ? "sky2" : "sky_edm";
     if (s.dim == DIM_END) return r < 0.5f ? "end" : r < 0.8f ? "end_edm" : "cave2";
@@ -776,6 +855,12 @@ struct MusicDirector::Impl {
       }
     // every world its own soundtrack: six pieces a mood, composed from the world's seed (the menu's are any)
     if (notes.empty()) notes = composeMusic(mood, inWorldNow && worldSeed ? hashMix(worldSeed, mood, (u32)(rnd() * 6)) : (u32)(rnd() * 1e9));
+    {   // the hall the piece plays in (space's wide and deep, the ship's cabin small)
+      const auto colon = mood.find(':'); auto it = moods().find(mood.substr(0, colon));
+      AudioCmd c; c.t = AudioCmd::Bus; c.bus = 3; c.a = it != moods().end() ? it->second.wet : 0.5f; c.b = it != moods().end() ? it->second.width : 0.4f; e.send(c);
+    }
+    moodPlaying = mood;
+    DQ_LOG("music: %s (%d notes, %.0f s)", mood.c_str(), (int)notes.size(), notes.empty() ? 0.0 : notes.back().t);
     ni = 0; start = e.audioNow() + 0.3; playing = true;
     end = start + (notes.empty() ? 1 : notes.back().t + 6);
     schedule();
@@ -848,6 +933,7 @@ struct MusicDirector::Impl {
 };
 
 MusicDirector::MusicDirector(AudioEngine::Impl& e) : m(std::make_unique<Impl>(e)) {}
+std::string musicMoodOf(const MusicDirector& d) { return d.m->playing ? d.m->moodPlaying : std::string(); }
 MusicDirector::~MusicDirector() = default;
 
 void MusicDirector::update(double dt, const AudioScene& s) {
@@ -877,6 +963,19 @@ void MusicDirector::update(double dt, const AudioScene& s) {
     return;
   }
   if (!d.discNow.empty()) { d.discNow.clear(); d.stop(); d.wait = 20 + d.rnd() * 30; return; }
+  // a change of place (aboard, out in space, a station, another world, home): the piece playing fades out over three
+  // seconds and the new place's music begins a few seconds later. (The new place must hold for a few seconds first: in and
+  // out of an airlock's door is no change of place.)
+  if (s.music != d.placeWant) { d.placeWant = s.music; d.placeHeld = 0; } else d.placeHeld += dt;
+  if (s.inWorld && d.placeWant != d.placeNow && (d.placeHeld > 4 || d.inWorldT == 0)) {
+    d.placeNow = d.placeWant;
+    if (d.playing && d.fadeEnd < 0) { d.busTo(0, 0, 3); d.fadeEnd = now + 3; }
+    d.wait = std::min(d.wait, 5.0 + d.rnd() * 5);
+  }
+  if (d.fadeEnd >= 0) {
+    if (now < d.fadeEnd) { d.schedule(); return; }
+    d.fadeEnd = -1; d.stop();
+  }
   // music.js update, with music2.js's shorter quiet spells
   bool wasPlaying = d.playing;
   if (s.jukebox && d.playing) d.stop();

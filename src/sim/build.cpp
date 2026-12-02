@@ -1,4 +1,5 @@
 #include "sim/world_life.h"
+#include "sim/redstone.h"
 #include "sim/chest_work.h"
 #include "sim/dyntree.h"
 #include "world/land.h"
@@ -86,6 +87,7 @@ static void mirrorDoorBeside(World& w, int x, int y, int z) {
 
 static std::string doorSound(BlockId id, bool open) {
   const std::string& k = reg().block(id).key;
+  if (std::string s = rs::shipDoorSound(k, open); !s.empty()) return s;   // (sim/redstone.h)
   std::string kind = (k.rfind("iron", 0) == 0 || k.find("_iron") != std::string::npos || k.rfind("copper", 0) == 0 || k.find("_copper") != std::string::npos) ? "door_iron"
                    : bhas(id, BF::Trapdoor) ? "trapdoor" : reg().tShape[id] == ShapeKind::Gate ? "gate" : "door";
   return kind + (open ? "_open" : "_close");

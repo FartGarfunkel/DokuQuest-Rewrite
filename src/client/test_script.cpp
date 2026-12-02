@@ -40,6 +40,7 @@
 #include "client/test_script.h"
 #include "gen/village_pieces.h"
 #include "client/app.h"
+#include "audio/audio.h"
 #include "client/session.h"
 #include "client/netplay.h"
 #include "ui/screen.h"
@@ -573,11 +574,28 @@ void runStep(App& a, const json& st) {
   } else if (op == "rule" && s) {   // rule{key, value}: set a world rule (shipStart, realSky...) on the open world
     if (!s->level->info.rules.is_object()) s->level->info.rules = json::object();
     s->level->info.rules[st.value("key", std::string())] = st.contains("value") ? st["value"] : json(true);
+  } else if (op == "hearReset") {   // hearReset: forget the sounds heard so far (the next "heard" counts only what's after)
+    if (a.audio) a.audio->heard(true);
   } else if (op == "shipLevel" && s) {   // shipLevel{n}: the ship's repairs done set straight (shots of a mended ship: sim/ship.cpp)
     json& d = s->level->info.data["ship"]; if (!d.is_object()) d = json::object();
     d["level"] = st.value("n", 0);
   } else if (op == "expect") {
     if (st.contains("realm") && p) result(p->realm == st.value("realm", 0), "in realm " + std::to_string(st.value("realm", 0)) + " (in " + std::to_string(p->realm) + ")");
+    // the sound (audio/): a sound made on the fly started lately ("heard"), a layer of the place's bed sounding ("bed") or
+    // silent ("noBed"), the music's mood ("music": the start of its name, or of one of several split by |)
+    if (a.audio && (st.contains("heard") || st.contains("bed") || st.contains("noBed") || st.contains("music"))) {
+      static const char* BN[] = {"air", "fan", "hum", "buzz", "engine", "", "", "", "roar", "hyper", "wind", "", "", "hiss", "", "rumble", "", "drone", "", "crackle", "", "breath", "", "murmur", "machine", "star", "muffle"};
+      auto layer = [&](const std::string& n) { for (int i = 0; i < (int)(sizeof(BN) / sizeof(BN[0])); i++) if (n == BN[i]) return a.audio->bedLevel(i); return -1.f; };
+      if (st.contains("heard")) { bool h = false; for (auto& n : a.audio->heard()) h |= n == st.value("heard", std::string()); result(h, "heard " + st.value("heard", std::string())); }
+      if (st.contains("bed")) for (auto& n : st["bed"]) { const float v = layer(n.get<std::string>()); result(v > 0.05f, "the bed's " + n.get<std::string>() + " sounding (" + std::to_string(v) + ")"); }
+      if (st.contains("noBed")) for (auto& n : st["noBed"]) { const float v = layer(n.get<std::string>()); result(v >= 0 && v < 0.05f, "the bed's " + n.get<std::string>() + " quiet (" + std::to_string(v) + ")"); }
+      if (st.contains("music")) {
+        const std::string m = a.audio->musicMood(), want = st.value("music", std::string());
+        bool ok = false; size_t b = 0;
+        for (size_t e = 0; e <= want.size(); e++) if (e == want.size() || want[e] == '|') { const std::string w = want.substr(b, e - b); ok |= !m.empty() && m.rfind(w, 0) == 0; b = e + 1; }
+        result(ok, "the music: " + want + " (playing '" + m + "')");
+      }
+    }
     if (st.contains("sleeping") && p) result(p->sleeping == st.value("sleeping", false), std::string(st.value("sleeping", false) ? "asleep" : "awake") + (p->sleeping ? " (asleep)" : " (awake)"));
     if (st.contains("techSlot") && p) {   // techSlot (0 head, 1 body, 2 legs) holds the chip "tech" ("" empty): sim/tech.h
       const int sl = st.value("techSlot", 0); const std::string want = st.value("tech", std::string());

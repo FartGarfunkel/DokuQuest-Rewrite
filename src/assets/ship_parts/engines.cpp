@@ -10,6 +10,8 @@
 namespace dq::hull {
 namespace {
 
+int M_SLAB = M_LIGHT;   // the cowl's light slab (registered with the family: tools/port/ship_parts/engines.py paints it)
+
 void engineCowled(Builder& b, PartCtx& c) {
   const Outline o = outlineOf(c.p);
   const Section& S = c.host();
@@ -43,7 +45,7 @@ void engineCowled(Builder& b, PartCtx& c) {
   belly(b, BellySpec{o.xb, o.yKeel, o.x, o.yFoot, S.z0, wall});
   const auto cw = c.nums("cowl");
   if (cw.size() >= 7) {
-    CowlSpec k; k.hw = o.x; k.z0 = c.z0 + cw[0]; k.yBase = cw[1]; k.yFront = cw[2]; k.z1 = c.z0 + cw[3]; k.yTop = cw[4]; k.zUnder = c.z0 + cw[5]; k.yUnder = cw[6];
+    CowlSpec k; k.hw = o.x; k.z0 = c.z0 + cw[0]; k.yBase = cw[1]; k.yFront = cw[2]; k.z1 = c.z0 + cw[3]; k.yTop = cw[4]; k.zUnder = c.z0 + cw[5]; k.yUnder = cw[6]; k.slab = M_SLAB;
     cowl(b, k);
   }
   const auto st = c.nums("stern");
@@ -53,6 +55,7 @@ void engineCowled(Builder& b, PartCtx& c) {
 } // namespace
 
 void registerEngineParts() {
+  if (M_SLAB == M_LIGHT) M_SLAB = registerHullMaterial("sk_hull_slab", 0x7E8483, MK_FILL);
   registerPartBuilder("engine_cowled", engineCowled);
 }
 

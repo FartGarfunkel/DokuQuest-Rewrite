@@ -33,9 +33,9 @@ const char* matTile(int m) {
 }
 u32 matColour(int m) {   // (r | g << 8 | b << 16): the pictures' means (tools/port/ship_hull_paint.py), the glows' colours
   if (const ExtraMat* e = extraMat(m)) return e->colour;
-  static const u32 C[M_COUNT] = {0x4A4440, 0x48423F, 0x47413D, 0x443E3B, 0x46403C, 0x757978, 0x534E4B, 0x2D435C, 0x4A4440, 0x4A4440, 0x4A4440, 0x757978, 0x757978,
-                                 0x504A46, 0x45403D, 0x35302D, 0x312C29, 0x2D4C6E, 0x4F4137, 0x332E2B, 0x24201E, 0x46413D, 0x1C587B,
-                                 0x7E8483, 0x524C48, 0x37322F,
+  static const u32 C[M_COUNT] = {0x3D4144, 0x3C3F42, 0x3A3E41, 0x383B3E, 0x3A3D40, 0x747978, 0x474C4F, 0x2B435D, 0x404447, 0x3E4245, 0x3A3E41, 0x7A7F7E, 0x727776,
+                                 0x43474B, 0x3A3E41, 0x2B2E31, 0x282B2D, 0x2E4C6E, 0x4F4238, 0x2A2C2F, 0x1E2022, 0x3B3F41, 0x1C597C,
+                                 0x7F8483, 0x45494C, 0x2D3034,
                                  0xFFC83F, 0xFFF6E8, 0x2E9CFF, 0xD8E03F, 0x7AFF7C, 0x3A30FF, 0x6AFF5A, 0xF2F6FF, 0xFFC860};
   return m >= 0 && m < M_COUNT ? C[m] : 0x808080;
 }
@@ -212,6 +212,23 @@ void ringFace(Builder& b, float z, const Outline& outer, const Outline& inner, f
     const size_t j = (i + 1) % O.size();
     b.quad(vec3(O[i], z), vec3(O[j], z), vec3(I[j], z), vec3(I[i], z), M_MID_B, AZ * facing, 0.95f);
   }
+  if (!b.detail) return;
+  const vec3 N = AZ * facing, U = facing < 0 ? -AX : AX;   // (seen from outside: right along U)
+  auto platesAt = [&](float xa, float xb, float ya, float yb) {   // a rectangle of the face, xa < xb
+    const float w = xb - xa - 0.1f, h = yb - ya - 0.1f;
+    if (w < 0.45f || h < 0.45f) return;
+    const int cols = std::max(1, (int)std::lround(w)), rows = std::max(1, (int)std::lround(h));
+    std::vector<int> mats; for (int k = 0; k < cols * rows; k++) mats.push_back(k % 4 == 1 ? M_PLATE_B : k % 5 == 3 ? M_LIGHT : k % 3 == 2 ? M_PLATE_D : M_PLATE);
+    b.plate(vec3(facing < 0 ? xb - 0.05f : xa + 0.05f, ya + 0.05f, z), U, AY, N, w, h, cols, rows, mats.data(), (int)mats.size(), 0.05f);
+  };
+  const Outline& hi = outer.yRoof >= inner.yRoof ? outer : inner;
+  const Outline& lo = outer.yRoof >= inner.yRoof ? inner : outer;
+  const float xr = std::min(hi.xr, lo.xr);
+  platesAt(-xr, xr, lo.yRoof, hi.yRoof);
+  if (hi.x > lo.x + 0.45f) for (float s : {-1.f, 1.f}) {
+    const float ya = std::max(lo.yFoot, hi.yFoot), yb = std::min(lo.yTop, hi.yTop);
+    if (s < 0) platesAt(-hi.x, -lo.x, ya, yb); else platesAt(lo.x, hi.x, ya, yb);
+  }
 }
 
 // ---------------------------------------------------------------- the flank
@@ -303,52 +320,91 @@ void flank(Builder& b, const FlankSpec& f) {
 void shoulder(Builder& b, const ShoulderSpec& s) {
   const float sd = (float)s.side;
   const vec3 a0(s.x * sd, s.yTop, 0), a1(s.xr * sd, s.yRoof, 0);
-  const vec3 V = glm::normalize(a1 - a0), N = glm::normalize(vec3(sd, 1, 0));
+  const vec3 V = glm::normalize(a1 - a0), N = glm::normalize(vec3(sd * (s.yRoof - s.yTop), s.x - s.xr, 0));
   const vec3 U = s.side < 0 ? AZ : -AZ;
   const float L = glm::length(a1 - a0);
   b.quad(a0 + AZ * s.z0, a0 + AZ * s.z1, a1 + AZ * s.z1, a1 + AZ * s.z0, M_SEAM, N);
   u32 keep = b.seed; b.seed = s.seed * 2246822519u + 3;
+  // chunky: plates a block wide, some raised light ones, now and then a raised vent box two blocks long (its louvre in a
+  // rust frame) or a small block standing on a plate; a rust rail along the crease at its foot
   const int zA = (int)std::floor(s.z0 + 1e-3f), zB = (int)std::ceil(s.z1 - 1e-3f);
   for (int zc = zA; zc < zB; zc++) {
     const float c0 = std::max((float)zc, s.z0) + 0.035f, c1 = std::min((float)zc + 1, s.z1) - 0.035f;
     if (c1 - c0 < 0.3f) continue;
     const vec3 o = (s.side < 0 ? a0 + AZ * c0 : a0 + AZ * c1) + V * 0.04f;
     const float q = b.rnd();
-    const int m = q < 0.4f ? M_PLATE : q < 0.6f ? M_PLATE_B : q < 0.75f ? M_PLATE_E : M_PLATE_D;
-    b.plate1(o, U, V, N, c1 - c0, L - 0.08f, m, 0.05f);
-    if (b.detail && s.hatches && q > 0.9f && c1 - c0 > 0.8f) vent(b, o + N * 0.05f + U * 0.12f + V * 0.12f, U, V, N, c1 - c0 - 0.24f, L - 0.32f, M_LOUVRE);
+    const bool two = zc + 1 < zB && std::min((float)zc + 2, s.z1) - 0.035f - c0 > 1.7f;
+    if (b.detail && s.hatches && q < 0.24f && two) {   // the vent box over this block and the next
+      const float e1 = std::min((float)zc + 2, s.z1) - 0.035f, hu = (e1 - c0) * 0.5f - 0.04f, hv = L * 0.5f - 0.1f, out = 0.24f;
+      const vec3 foot = a0 + AZ * ((c0 + e1) * 0.5f) + V * (L * 0.5f);
+      b.plate1(s.side < 0 ? a0 + AZ * c0 + V * 0.04f : a0 + AZ * e1 + V * 0.04f, U, V, N, e1 - c0, L - 0.08f, M_PLATE_D, 0.04f);
+      b.stud(foot + N * 0.04f, N, U, hu, hv, out, M_MID, 0.05f);
+      vent(b, foot + N * (0.04f + out) - U * (hu - 0.06f) - V * (hv - 0.06f), U, V, N, 2 * (hu - 0.06f), 2 * (hv - 0.06f), M_LOUVRE);
+      zc++;
+      continue;
+    }
+    const int m = q < 0.42f ? M_LIGHT : q < 0.6f ? M_PLATE : q < 0.72f ? M_PLATE_B : q < 0.84f ? M_PLATE_E : M_PLATE_D;
+    b.plate1(o, U, V, N, c1 - c0, L - 0.08f, m, m == M_LIGHT ? 0.12f : 0.05f);
+    if (b.detail && m == M_PLATE_D && L > 0.9f) b.stud(o + U * ((c1 - c0) * 0.5f) + V * (L * 0.45f) + N * 0.05f, N, U, 0.22f, 0.2f, 0.16f, M_MID, 0.04f);
   }
+  if (b.detail) b.cbox(vec3((s.x + 0.03f) * sd, s.yTop + 0.03f, (s.z0 + s.z1) * 0.5f), AX, AY, AZ, vec3(0.09f, 0.09f, (s.z1 - s.z0) * 0.5f), 0.03f, M_BRONZE, M_RIM_DARK, true);
   b.seed = keep;
 }
 
 void roofRun(Builder& b, const RoofSpec& r) {
   b.quad(vec3(-r.xr, r.y, r.z0), vec3(r.xr, r.y, r.z0), vec3(r.xr, r.y, r.z1), vec3(-r.xr, r.y, r.z1), M_SEAM, AY);
-  // plates a block square across the flat (the roof's edges either side of the segments)
+  const float hw = std::min(r.segW * 0.5f, r.xr - 0.3f);
+  // plates a block square across the flat either side of the spine
   const int zA = (int)std::floor(r.z0 + 1e-3f), zB = (int)std::ceil(r.z1 - 1e-3f);
   for (int zc = zA; zc < zB; zc++) {
     const float c0 = std::max((float)zc, r.z0) + 0.035f, c1 = std::min((float)zc + 1, r.z1) - 0.035f;
     if (c1 - c0 < 0.3f) continue;
     for (float xs : {-1.f, 1.f}) {
-      const float xa = r.segW * 0.5f + 0.04f, xb = r.xr - 0.04f;
+      const float xa = hw + 0.04f, xb = r.xr - 0.04f;
       if (xb - xa < 0.25f) continue;
       const vec3 o = xs < 0 ? vec3(-xb, r.y, c1) : vec3(xa, r.y, c1);
       b.plate1(o, AX, -AZ, AY, xb - xa, c1 - c0, (zc & 1) ? M_PLATE : M_PLATE_B, 0.05f);
     }
   }
-  // the segments: chamfered slabs down the middle, stepping
+  // the segmented spine: blocky slabs in a row down the middle, each its own height (stepping), plated over the top and
+  // down the sides, rust-trimmed along the top's edges, louvres on the tall ones' ends, a vent box on some
+  u32 keep = b.seed; b.seed = r.seed * 2654435761u + 91;
   float z = r.z0 + 0.1f;
   const size_t n = std::max<size_t>(1, r.steps.size());
   const float L = (r.z1 - r.z0 - 0.2f) / (float)n;
   for (size_t i = 0; i < n; i++) {
-    const float hgt = r.steps.empty() ? 0.3f : r.steps[i], za = z + 0.06f, zb = z + L - 0.06f;
+    const float hgt = r.steps.empty() ? 0.3f : r.steps[i], za = z + 0.08f, zb = z + L - 0.08f, len = zb - za;
     z += L;
-    if (hgt <= 0.02f) continue;
-    const vec3 c(0, r.y + hgt * 0.5f, (za + zb) * 0.5f);
-    b.cbox(c, AX, AY, AZ, vec3(r.segW * 0.5f, hgt * 0.5f, (zb - za) * 0.5f), std::min(0.18f, hgt * 0.4f), M_MID, M_LOUVRE, true);
-    const int cols = std::max(1, (int)std::lround(r.segW - 0.6f)), rows = std::max(1, (int)std::lround(zb - za - 0.4f));
-    std::vector<int> mats; for (int k = 0; k < cols * rows; k++) mats.push_back(k % 3 == 1 ? M_PLATE_D : k % 4 == 3 ? M_LIGHT : M_PLATE);
-    b.plate(vec3(-(r.segW * 0.5f - 0.2f), r.y + hgt, zb - 0.2f), AX, -AZ, AY, r.segW - 0.4f, zb - za - 0.4f, cols, rows, mats.data(), (int)mats.size(), 0.06f);
+    if (hgt <= 0.02f || len < 0.5f) continue;
+    const float yt = r.y + hgt;
+    b.cbox(vec3(0, r.y + hgt * 0.5f, (za + zb) * 0.5f), AX, AY, AZ, vec3(hw, hgt * 0.5f, len * 0.5f), std::min(0.1f, hgt * 0.3f), M_MID, M_MID_B, true);
+    {   // its top: plates a block square (a light one here and there)
+      const int cols = std::max(1, (int)std::lround(2 * hw - 0.3f)), rows = std::max(1, (int)std::lround(len - 0.2f));
+      std::vector<int> mats;
+      for (int k = 0; k < cols * rows; k++) { const float q = b.rnd(); mats.push_back(q < 0.22f ? M_LIGHT : q < 0.45f ? M_PLATE_B : q < 0.58f ? M_PLATE_D : q < 0.66f ? M_STENCIL : M_PLATE); }
+      b.plate(vec3(-(hw - 0.15f), yt, zb - 0.1f), AX, -AZ, AY, 2 * hw - 0.3f, len - 0.2f, cols, rows, mats.data(), (int)mats.size(), 0.05f);
+    }
+    if (!b.detail) continue;
+    for (float s : {-1.f, 1.f}) {   // its sides: a row of plates, a rust trim along the top's edge
+      if (hgt > 0.32f) {
+        const int cols = std::max(1, (int)std::lround(len - 0.1f));
+        std::vector<int> mats; for (int k = 0; k < cols; k++) mats.push_back((k + (int)i) % 3 == 1 ? M_PLATE_E : M_PLATE_B);
+        b.plate(s < 0 ? vec3(-hw, r.y + 0.06f, za + 0.05f) : vec3(hw, r.y + 0.06f, zb - 0.05f), s < 0 ? AZ : -AZ, AY, AX * s, len - 0.1f, hgt - 0.16f, cols, 1, mats.data(), (int)mats.size(), 0.04f);
+      }
+      b.cbox(vec3((hw - 0.05f) * s, yt + 0.02f, (za + zb) * 0.5f), AX, AY, AZ, vec3(0.07f, 0.06f, len * 0.5f - 0.04f), 0.02f, M_BRONZE, M_RIM_DARK, true);
+    }
+    if (hgt > 0.4f) for (float e : {-1.f, 1.f}) {   // louvres on its ends
+      const float ze = e < 0 ? za : zb, w = std::min(2.4f, 2 * hw - 0.8f);
+      vent(b, vec3(e < 0 ? w * 0.5f : -w * 0.5f, r.y + 0.08f, ze), e < 0 ? -AX : AX, AY, AZ * e, w, hgt - 0.16f, M_LOUVRE);
+    }
+    if (b.rnd() < 0.5f && len > 1.8f) {   // a raised vent box on its top, to one side
+      const float sx = b.rnd() < 0.5f ? -1.f : 1.f, bw = std::min(1.3f, hw - 0.5f), bl = std::min(1.6f, len - 0.6f);
+      const vec3 foot(sx * (hw - 0.3f - bw * 0.5f), yt + 0.05f, (za + zb) * 0.5f);
+      b.stud(foot, AY, AX, bw * 0.5f, bl * 0.5f, 0.22f, M_MID, 0.05f);
+      vent(b, foot + AY * 0.22f + vec3(-bw * 0.5f + 0.06f, 0, bl * 0.5f - 0.06f), AX, -AZ, AY, bw - 0.12f, bl - 0.12f, M_LOUVRE);
+    }
   }
+  b.seed = keep;
 }
 
 void belly(Builder& b, const BellySpec& s) {
@@ -371,114 +427,146 @@ void belly(Builder& b, const BellySpec& s) {
 void canopy(Builder& b, const CanopySpec& c) {
   const auto& R = bay::rings();
   auto bayPt = [&](const bay::Ring& r, int i, float dz = 0) { return vec3(r.p[i].x, r.y, c.zBay + r.p[i].y + dz); };
-  const float W = c.xSide, T = c.yRoof, zF = c.zFront - 0.15f, PIL = bay::HALF - 0.03f;
-  const float shTop = T - (W - (c.xIn - 0.2f)) + 0.0f;   // (the little shoulder's foot on the flank)
-  // ---- the chin: from the glass's sill ring down to the deck's edge and the keel, a light under the sill
+  const float W = c.xSide, T = c.yRoof, zF = c.zFront - 0.15f, PIL = bay::HALF - 0.03f, X = c.xIn, G = c.gy1;
+  const float FR = 0.06f;   // (the frames' half width: thin)
+  const bool glassTop = G >= c.edge - 0.01f;                         // (the glass up through the roof's edge: the glass box)
+  const float shTop = T - (W - (X - 0.2f)), Y0 = c.gy0;             // (else a plated header up to the shoulder's foot)
+  // ---- the slim underside: the dash panel from the glass's sill ring down to the deck's edge, a thin dark band round
+  // the deck down to the keel (its plan just round the bay's deck cells), a light strip under the sill, a light rail
   {
     std::vector<vec3> Sl, P0, Q0, Rb;
     for (int i = 0; i < bay::N; i++) Sl.push_back(bayPt(R[0], i, -0.04f) + AX * (i == 0 ? -0.03f : i == bay::N - 1 ? 0.03f : 0.f));
-    const float NW = bay::HALF + 0.35f, NZ = c.zBay - 0.7f, NC = 0.55f;   // (its plan: the deck's cells and a margin, the corners cut)
+    const float NW = bay::HALF + 0.07f, NZ = c.zBay - 0.57f, NC = 0.12f;   // (just round the deck's cells under the bay)
     const std::vector<vec2> plan = {{-NW, zF}, {-NW, NZ + NC}, {-NW + NC, NZ}, {NW - NC, NZ}, {NW, NZ + NC}, {NW, zF}};
-    const float kb = 0.9f;
-    const std::vector<vec2> keel = {{-NW + kb, zF}, {-NW + kb, NZ + 1.4f}, {-NW + kb + 0.25f, NZ + 1.15f}, {NW - kb - 0.25f, NZ + 1.15f}, {NW - kb, NZ + 1.4f}, {NW - kb, zF}};   // (raked back under the nose)
-    for (const vec2& p : plan) { P0.push_back(vec3(p.x, 0.f, p.y)); Q0.push_back(vec3(p.x, c.yFoot, p.y)); }
-    for (const vec2& p : keel) Rb.push_back(vec3(p.x, c.yKeel, p.y));
+    for (const vec2& p : plan) { P0.push_back(vec3(p.x, 0.f, p.y)); Q0.push_back(vec3(p.x, c.yKeel + 0.06f, p.y)); Rb.push_back(vec3(p.x * 0.97f, c.yKeel, p.y + (p.y < zF - 0.01f ? 0.06f : 0.f))); }
     const vec3 nc(0, -0.5f, c.zBay + 1.5f);
-    b.bands(Sl, P0, M_MID, nc, false);
-    b.bands(P0, Q0, M_MID_B, nc, false, 0.97f);
-    b.bands(Q0, Rb, M_DARK, nc + AY * 1.5f, false);
+    b.bands(Sl, P0, M_MID_B, nc, false);
+    b.bands(P0, Q0, M_DARK, nc, false, 0.95f);
+    b.bands(Q0, Rb, M_RIM_DARK, nc + AY * 1.5f, false);
     b.quad(Rb[0], Rb[1], Rb[4], Rb[5], M_DARK, -AY); b.quad(Rb[1], Rb[2], Rb[3], Rb[4], M_DARK, -AY);
     if (b.detail) {
-      // a thin amber light along the chin under the sill (the cabin's warm glow, outside), then a row of plates on the
-      // chin's front facets
-      for (int i = 1; i + 2 < bay::N; i++) {
-        const vec3 a0 = glm::mix(Sl[i], P0[i], 0.14f), a1 = glm::mix(Sl[i + 1], P0[i + 1], 0.14f), c0 = glm::mix(Sl[i], P0[i], 0.2f), c1 = glm::mix(Sl[i + 1], P0[i + 1], 0.2f);
+      for (int i = 1; i + 2 < bay::N; i++) {   // the light strip under the sill
+        const vec3 a0 = glm::mix(Sl[i], P0[i], 0.12f), a1 = glm::mix(Sl[i + 1], P0[i + 1], 0.12f), c0 = glm::mix(Sl[i], P0[i], 0.2f), c1 = glm::mix(Sl[i + 1], P0[i + 1], 0.2f);
         vec3 n = glm::normalize(glm::cross(a1 - a0, c0 - a0)); if (glm::dot(n, (a0 + c1) * 0.5f - nc) < 0) n = -n;
         b.quad(a0 + n * 0.012f, a1 + n * 0.012f, c1 + n * 0.012f, c0 + n * 0.012f, c.chinGlow, n);
       }
-      for (int i = 1; i + 2 < bay::N; i++) {   // the facets under the deck line: a plate each
-        const vec3 tl = P0[i], tr = P0[i + 1], bl = Q0[i], br = Q0[i + 1];
-        vec3 n = glm::normalize(glm::cross(tr - tl, bl - tl)); if (glm::dot(n, (tl + br) * 0.5f - nc) < 0) n = -n;
-        const vec3 in = (tr - tl) * 0.04f, dn = (bl - tl) * 0.06f;
-        const bool flip = glm::dot(glm::cross(tr - tl, bl - tl), n) > 0;
-        const vec3 A = tl + in + dn + n * 0.05f, Bq = tr - in + dn + n * 0.05f, C = br - in - dn + n * 0.05f, Dq = bl + in - dn + n * 0.05f;
-        if (flip) b.cell(Bq, A, Dq, C, i == 2 ? M_PLATE_C : M_PLATE); else b.cell(A, Bq, C, Dq, i == 2 ? M_PLATE_C : M_PLATE);
+      for (int i = 0; i + 1 < (int)plan.size(); i++) {   // a light rail along the deck's edge, at the band's top; the band plated
+        const vec3 a = P0[(size_t)i] - AY * 0.02f, d = P0[(size_t)i + 1] - AY * 0.02f;
+        vec3 n = glm::cross(d - a, AY); if (glm::dot(n, (a + d) * 0.5f - nc) < 0) n = -n;
+        n = glm::normalize(n);
+        b.quad(a + n * 0.03f, d + n * 0.03f, d + n * 0.03f - AY * 0.1f, a + n * 0.03f - AY * 0.1f, M_RIM_LIGHT, n, 1.05f);
+        const float len = glm::length(d - a);
+        if (len < 0.6f) continue;
+        vec3 U = (d - a) / len, o = a;
+        if (glm::dot(glm::cross(U, AY), n) < 0) { U = -U; o = d; }
+        const int cols = std::max(1, (int)std::lround(len - 0.1f));
+        std::vector<int> mats; for (int k = 0; k < cols; k++) mats.push_back((k + i) % 3 == 1 ? M_PLATE_D : M_PLATE);
+        b.plate(vec3(o.x, c.yKeel + 0.12f, o.z) + U * 0.05f, U, AY, n, len - 0.1f, -0.16f - (c.yKeel + 0.12f), cols, 1, mats.data(), (int)mats.size(), 0.04f);
       }
     }
-    // the cockpit's front round the nose (facing forward): the pillars over the deck, the step round the lower nose
-    for (int s : {1, -1}) {
+    for (int s : {1, -1}) {   // the band's step round to the box's sides, at its front
       const float f = (float)s;
-      b.poly({vec3(PIL * f, 0, zF), vec3(W * f, 0, zF), vec3(W * f, shTop, zF), vec3((c.xIn - 0.2f) * f, T, zF), vec3(PIL * f, T, zF)}, M_MID, -AZ);
-      b.quad(vec3(NW * f, 0, zF), vec3(NW * f, c.yFoot, zF), vec3(W * f, c.yFoot, zF), vec3(W * f, 0, zF), M_MID_B, -AZ, 0.97f);
-      b.quad(vec3(NW * f, c.yFoot, zF), vec3((NW - kb) * f, c.yKeel, zF), vec3((W - 0.75f) * f, c.yKeel, zF), vec3(W * f, c.yFoot, zF), M_DARK, -AZ);
-      // the pillar's inner face, from its front back to the glass (the bay's rings cross it), up to the brow
+      b.quad(vec3(NW * f, 0, zF), vec3(NW * f, c.yKeel + 0.06f, zF), vec3(W * f, c.yKeel + 0.06f, zF), vec3(W * f, 0, zF), M_DARK, -AZ, 0.95f);
+      b.quad(vec3(NW * f, c.yKeel + 0.06f, zF), vec3(NW * 0.97f * f, c.yKeel, zF), vec3((W - 0.05f) * f, c.yKeel, zF), vec3(W * f, c.yKeel + 0.06f, zF), M_DARK, -AZ);
+      // the pillar's inner face where the bay meets the box's corner glass: from the box's front back to the bay's glass
       const float xi = PIL * f;
       auto pz = [&](float z, float y) { return vec3(xi, y, z); };
-      const float zs = c.zBay + bay::ringZ(R[0], PIL), zj = c.zBay + bay::ringZ(R[1], PIL), zt = bayPt(R[2], 0).z - 0.03f;
-      b.quad(pz(zF, 0), pz(zs, 0), pz(zs, R[0].y), pz(zF, R[0].y), M_MID, -AX * f);
-      b.quad(pz(zF, R[0].y), pz(zs, R[0].y), pz(zj, R[1].y), pz(zF, R[1].y), M_MID, -AX * f);
-      b.quad(pz(zF, R[1].y), pz(zj, R[1].y), pz(zt, R[2].y), pz(zF, R[2].y), M_MID, -AX * f);
-      b.quad(pz(zF, R[2].y), pz(zt, R[2].y), pz(zt + 0.4f, T), pz(zF, T), M_MID, -AX * f);
-      if (b.detail) {   // the pillar's front: a tall light frame post and a column of plates beside it (seen from ahead,
-                        // right is -x: each piece's origin its larger x)
-        b.cbox(vec3((PIL + 0.19f) * f, (T - 0.2f) * 0.5f + 0.05f, zF - 0.05f), AX, AY, -AZ, vec3(0.14f, (T - 0.3f) * 0.5f, 0.05f), 0.03f, M_RIM_LIGHT, M_RIM_LIGHT, false);
-        const float xa = PIL + 0.4f, xb = W - 0.05f, hh = shTop - 0.4f;
-        const int mats[4] = {M_PLATE_B, M_PLATE, M_PLATE_C, M_PLATE};
-        b.plate(vec3(s > 0 ? xb : -xa, 0.2f, zF), -AX, AY, -AZ, xb - xa, hh, 1, std::max(1, (int)std::lround(hh)), mats, 4, 0.06f);
-      }
+      const float zs = c.zBay + bay::ringZ(R[0], PIL), zj = c.zBay + bay::ringZ(R[1], PIL);
+      b.quad(pz(zF, 0), pz(zs, 0), pz(zs, R[0].y), pz(zF, R[0].y), M_DARK, -AX * f);
+      b.quad(pz(zF, R[0].y), pz(zs, R[0].y), pz(zj, R[1].y), pz(zF, R[1].y), M_DARK, -AX * f);
+      b.quad(vec3(xi, 0, zF), vec3((PIL + 0.12f) * f, 0, zF), vec3((PIL + 0.12f) * f, R[1].y, zF), vec3(xi, R[1].y, zF), M_RIM_DARK, -AZ);
+      // the box's front beside the bay where its side's front column isn't glass: below the glass, above it to the
+      // roof's edge (its top following the shoulder), or all of it
+      const bool frontSolid = c.gz0 > zF + 0.5f;
+      auto front = [&](float ya, float yb) {
+        if (yb - ya < 0.02f) return;
+        if (yb < shTop + 1e-3f) { b.quad(vec3(PIL * f, ya, zF), vec3(W * f, ya, zF), vec3(W * f, yb, zF), vec3(PIL * f, yb, zF), M_DARK, -AZ); return; }
+        b.poly({vec3(PIL * f, ya, zF), vec3(W * f, ya, zF), vec3(W * f, shTop, zF), vec3((X - 0.2f) * f, T, zF), vec3(PIL * f, T, zF)}, M_DARK, -AZ);
+      };
+      if (frontSolid) front(0.f, T);
+      else { front(0.f, c.gy0); if (!glassTop) front(G, T); }
     }
-    // the bay's side panes meet the flank's line: a post down each side at the pillar's back edge
   }
-  // ---- the brow over the glass, and the canopy roof back to its end
+  // ---- the brow over the bay's glass, the roof's solid middle back to its panes (open over them: a reveal down to the
+  // glass); the rest of the top glass (the panes and the side glass's top row)
+  const float zRoofFront = c.zBay + bay::ROOF_BACK - 0.6f;
   {
     std::vector<vec3> lo, hi;
-    const float zRoofFront = c.zBay + bay::ROOF_BACK - 0.6f;
     lo.push_back(vec3(-PIL, R[2].y, bayPt(R[2], 0).z - 0.03f)); hi.push_back(vec3(-PIL, T, zRoofFront));
     for (int i = 0; i < bay::N; i++) { const vec3 g = bayPt(R[2], i, -0.03f); lo.push_back(g); hi.push_back(vec3(g.x, T, std::min(g.z - 0.2f, zRoofFront))); }
     lo.push_back(vec3(PIL, R[2].y, bayPt(R[2], bay::N - 1).z - 0.03f)); hi.push_back(vec3(PIL, T, zRoofFront));
-    for (size_t i = 0; i + 1 < lo.size(); i++) b.quad(lo[i], lo[i + 1], hi[i + 1], hi[i], M_RIM_LIGHT, vec3(0, -0.3f, -1.f));   // (it overhangs the glass: forward and down)
-    // the canopy roof back to its end, open over the roof panes (|x| <= rx, z rz0..rz1): a reveal down to the glass, a
-    // light frame round it
+    for (size_t i = 0; i + 1 < lo.size(); i++) b.quad(lo[i], lo[i + 1], hi[i + 1], hi[i], M_MID_B, vec3(0, -0.3f, -1.f));   // (it overhangs the glass)
     const bool panes = c.rx > 0.f;
-    const float zr0 = panes ? c.rz0 : c.z1;
-    for (size_t i = 0; i + 1 < hi.size(); i++) b.quad(hi[i], hi[i + 1], vec3(hi[i + 1].x, T, zr0), vec3(hi[i].x, T, zr0), M_DARK, AY);
+    const float zr0 = panes ? c.rz0 : c.z1, rx = std::min(c.rx, PIL);
+    for (size_t i = 0; i + 1 < hi.size(); i++) b.quad(hi[i], hi[i + 1], vec3(hi[i + 1].x, T, zr0), vec3(hi[i].x, T, zr0), M_MID, AY);
+    if (glassTop) for (int s : {1, -1}) b.quad(vec3(PIL * s, T, zF), vec3(PIL * s, T, zr0), vec3(PIL * s, G, zr0), vec3(PIL * s, G, zF), M_DARK, AX * (float)s);   // (the solid middle's edge over the side glass's top row)
+    else for (int s : {1, -1}) {   // the strip out to the shoulder, the shoulder down to the header
+      const float f = (float)s;
+      b.quad(vec3(PIL * f, T, zF), vec3((X - 0.2f) * f, T, zF), vec3((X - 0.2f) * f, T, c.z1), vec3(PIL * f, T, c.z1), M_MID, AY);
+      b.quad(vec3(W * f, shTop, zF), vec3(W * f, shTop, c.z1), vec3((X - 0.2f) * f, T, c.z1), vec3((X - 0.2f) * f, T, zF), M_RIM_LIGHT, glm::normalize(vec3(f, 1, 0)));
+    }
+    if (!panes && b.detail) {   // a plated roof: plates a block square over its middle
+      const float za = zRoofFront + 0.1f, zb = c.z1 - 0.05f, w = 2 * PIL - 0.2f;
+      const int cols = std::max(1, (int)std::lround(w)), rows = std::max(1, (int)std::lround(zb - za));
+      std::vector<int> mats; for (int k = 0; k < cols * rows; k++) mats.push_back(k % 4 == 1 ? M_PLATE_B : k % 7 == 3 ? M_LIGHT : k % 3 == 2 ? M_PLATE_D : M_PLATE);
+      b.plate(vec3(-PIL + 0.1f, T, zb), AX, -AZ, AY, w, zb - za, cols, rows, mats.data(), (int)mats.size(), 0.05f);
+    }
     if (panes) {
-      for (int s : {1, -1}) b.quad(vec3(c.rx * s, T, c.rz0), vec3(PIL * s, T, c.rz0), vec3(PIL * s, T, c.rz1), vec3(c.rx * s, T, c.rz1), M_DARK, AY);
-      b.quad(vec3(-PIL, T, c.rz1), vec3(PIL, T, c.rz1), vec3(PIL, T, c.z1), vec3(-PIL, T, c.z1), M_DARK, AY);
-      const float yg = c.yGlass;   // (the panes' top faces)
-      const vec3 mid(0, (T + yg) * 0.5f, (c.rz0 + c.rz1) * 0.5f);
-      auto Q = [&](vec3 p, vec3 q, vec3 r, vec3 t) { b.quad(p, q, r, t, M_DARK, mid - (p + q + r + t) * 0.25f); };
-      Q(vec3(-c.rx, T, c.rz0), vec3(c.rx, T, c.rz0), vec3(c.rx, yg, c.rz0), vec3(-c.rx, yg, c.rz0));
-      Q(vec3(-c.rx, T, c.rz1), vec3(c.rx, T, c.rz1), vec3(c.rx, yg, c.rz1), vec3(-c.rx, yg, c.rz1));
-      Q(vec3(-c.rx, T, c.rz0), vec3(-c.rx, T, c.rz1), vec3(-c.rx, yg, c.rz1), vec3(-c.rx, yg, c.rz0));
-      Q(vec3(c.rx, T, c.rz0), vec3(c.rx, T, c.rz1), vec3(c.rx, yg, c.rz1), vec3(c.rx, yg, c.rz0));
-      if (b.detail) {   // the frame: light bars round the opening, standing on the roof
-        const float fw = 0.14f, fh = 0.08f;
-        b.cbox(vec3(0, T + fh * 0.5f, c.rz0 - fw * 0.5f), AX, AY, AZ, vec3(c.rx + fw, fh * 0.5f, fw * 0.5f), 0.02f, M_RIM_LIGHT, M_RIM_LIGHT, true);
-        b.cbox(vec3(0, T + fh * 0.5f, c.rz1 + fw * 0.5f), AX, AY, AZ, vec3(c.rx + fw, fh * 0.5f, fw * 0.5f), 0.02f, M_RIM_LIGHT, M_RIM_LIGHT, true);
-        for (int s : {1, -1}) b.cbox(vec3((c.rx + fw * 0.5f) * s, T + fh * 0.5f, (c.rz0 + c.rz1) * 0.5f), AX, AY, AZ, vec3(fw * 0.5f, fh * 0.5f, (c.rz1 - c.rz0) * 0.5f), 0.02f, M_RIM_LIGHT, M_RIM_LIGHT, true);
-      }
-    }
-    for (int s : {1, -1}) b.quad(vec3(PIL * s, T, zF), vec3((c.xIn - 0.2f) * s, T, zF), vec3((c.xIn - 0.2f) * s, T, c.z1), vec3(PIL * s, T, c.z1), M_DARK, AY);
-    if (b.detail) {   // the canopy's frame ribs over the roof (light bars across it, a block apart: the panes' mullions) and a
-                      // spine bar down each side of the panes
-      if (c.ribs > 0.f) for (float z = std::ceil(zRoofFront + 0.3f); z < c.z1 - 0.2f; z += c.ribs)
-        b.cbox(vec3(0, T + 0.06f, z), AX, AY, AZ, vec3(c.xIn - 0.3f, 0.06f, 0.06f), 0.03f, M_RIM_LIGHT, M_RIM_LIGHT, true);
-      if (c.spines > 0.f) for (float xs : {-c.spines, c.spines}) b.cbox(vec3(xs, T + 0.05f, (zRoofFront + c.z1) * 0.5f), AX, AY, AZ, vec3(0.07f, 0.05f, (c.z1 - zRoofFront) * 0.5f - 0.1f), 0.02f, M_RIM_LIGHT, M_RIM_LIGHT, true);
+      if (rx < PIL - 0.01f) for (int s : {1, -1}) b.quad(vec3(rx * s, T, c.rz0), vec3(PIL * s, T, c.rz0), vec3(PIL * s, T, c.rz1), vec3(rx * s, T, c.rz1), M_DARK, AY);
+      if (c.rz1 < c.z1 - 0.01f) b.quad(vec3(-PIL, T, c.rz1), vec3(PIL, T, c.rz1), vec3(PIL, T, c.z1), vec3(-PIL, T, c.z1), M_DARK, AY);
+      const float yg = c.yGlass;
+      b.quad(vec3(-rx, T, c.rz0), vec3(rx, T, c.rz0), vec3(rx, yg, c.rz0), vec3(-rx, yg, c.rz0), M_DARK, AZ);   // (the reveal's front, facing back over the panes)
+      if (c.rz1 < c.z1 - 0.01f) b.quad(vec3(-rx, T, c.rz1), vec3(rx, T, c.rz1), vec3(rx, yg, c.rz1), vec3(-rx, yg, c.rz1), M_DARK, -AZ);
     }
   }
-  // ---- the flanks: plates round the side panes (each a strip of glass cells), light posts between the panes; the little
-  // shoulder up to the roof
+  // ---- the sides: the base band (plates a block long from the foot up to the deck), the glass from the deck up to the
+  // top in thin dark frames; the cells left solid in it closed by a framed panel
   for (int s : {1, -1}) {
-    FlankSpec fs; fs.side = s; fs.x = W; fs.xIn = c.xIn; fs.z0 = zF; fs.z1 = c.z1; fs.y0 = c.yFoot; fs.y1 = shTop; fs.seed = 41 + s;
-    fs.holes = c.panes; fs.lightCols = 0.f; fs.louvreCols = 0.3f; fs.screens = false;
-    flank(b, fs);
-    const vec3 N = AX * (float)s;
-    b.quad(vec3(W * s, shTop, zF), vec3(W * s, shTop, c.z1), vec3((c.xIn - 0.2f) * s, T, c.z1), vec3((c.xIn - 0.2f) * s, T, zF), M_RIM_LIGHT, glm::normalize(vec3((float)s, 1, 0)));
-    if (b.detail) for (const Hole& h : c.panes) for (float z = h.a0; z <= h.a1 + 1e-3f; z += 1.f)   // the light posts between the panes
-      b.cbox(vec3((W + 0.08f) * s, (h.y0 + h.y1) * 0.5f, z), AZ, AY, N, vec3(0.08f, (h.y1 - h.y0) * 0.5f + 0.18f, 0.08f), 0.03f, M_RIM_LIGHT, M_RIM_LIGHT, false);
+    const float f = (float)s;
+    const vec3 N = AX * f;
+    FlankSpec lo; lo.side = s; lo.x = W; lo.xIn = X; lo.z0 = zF; lo.z1 = c.z1; lo.y0 = c.yFoot; lo.y1 = Y0; lo.seed = 41 + s; lo.lightCols = 0.f; lo.louvreCols = 0.f; lo.screens = false;
+    flank(b, lo);
+    if (!glassTop && shTop > G + 0.05f) { FlankSpec hd = lo; hd.y0 = G; hd.y1 = shTop; hd.seed = 43 + s; flank(b, hd); }
+    auto end = [&](float za, float zb) {   // (beyond the glass along the side: a sliver one dark strip, longer plates)
+      if (zb - za < 0.05f) return;
+      if (zb - za < 0.6f) { b.quad(vec3(W * f, Y0, s < 0 ? za : zb), vec3(W * f, Y0, s < 0 ? zb : za), vec3(W * f, G, s < 0 ? zb : za), vec3(W * f, G, s < 0 ? za : zb), M_DARK, N); return; }
+      FlankSpec e = lo; e.z0 = za; e.z1 = zb; e.y0 = Y0; e.y1 = G; flank(b, e);
+    };
+    end(zF, c.gz0); end(c.gz1, c.z1);
+    for (const vec2& sc : c.solid) {
+      b.quad(vec3(X * f, sc.y, s < 0 ? sc.x : sc.x + 1.f), vec3(X * f, sc.y, s < 0 ? sc.x + 1.f : sc.x), vec3(X * f, sc.y + 1.f, s < 0 ? sc.x + 1.f : sc.x), vec3(X * f, sc.y + 1.f, s < 0 ? sc.x : sc.x + 1.f), M_SEAM, N);
+      b.plate1(s < 0 ? vec3(X * f, sc.y + 0.04f, sc.x + 0.04f) : vec3(X * f, sc.y + 0.04f, sc.x + 0.96f), s < 0 ? AZ : -AZ, AY, N, 0.92f, 0.92f, M_FRAME, 0.07f, 0.03f, M_RIM_DARK);
+    }
+    // the frames: posts up the glass (its ends and every few blocks: the panes), a sill rail and a top rail, the top
+    // rail turning in over the top row (the roof's edge), the box's front corner (the full model's)
+    if (!b.detail) continue;
+    const float px = X + 0.05f;
+    const float step = std::max(1.f, std::round(c.ribs));   // (on the cells' joints: never across a pane's middle)
+    std::vector<float> posts;
+    for (float z = c.gz0; z < c.gz1 - 0.5f; z += step) posts.push_back(z);
+    posts.push_back(c.gz1);
+    const float gh = (G - Y0) * 0.5f, gm = (G + Y0) * 0.5f, zr = c.gz0 > zF + 0.5f ? c.gz0 : zF;   // (the rails from the box's front, or the glass's)
+    for (float z : posts) {
+      b.cbox(vec3(px * f, gm, z), AZ, AY, N, vec3(FR, gh + FR, 0.06f), 0.015f, M_RIM_DARK, M_RIM_DARK, false);
+      if (glassTop && z > zRoofFront) b.cbox(vec3((X - 0.5f) * f, G + 0.05f, z), AX, AY, AZ, vec3(0.5f, 0.05f, FR), 0.015f, M_RIM_DARK, M_RIM_DARK, true);   // (over the top row to the roof's middle)
+    }
+    for (float y : {Y0, G}) b.cbox(vec3(px * f, y, (zr + c.gz1) * 0.5f), AZ, AY, N, vec3((c.gz1 - zr) * 0.5f, FR, 0.06f), 0.015f, M_RIM_DARK, M_RIM_DARK, false);
+    if (!glassTop) continue;
+    b.cbox(vec3(PIL * f, G + 0.05f, (zF + c.z1) * 0.5f), AX, AY, AZ, vec3(FR, 0.05f, (c.z1 - zF) * 0.5f), 0.015f, M_RIM_DARK, M_RIM_DARK, true);   // (the top row's inner edge)
+    b.cbox(vec3((X - 0.5f) * f, G + 0.05f, zF + 0.06f), AX, AY, AZ, vec3(0.5f + FR, 0.05f, 0.06f), 0.015f, M_RIM_DARK, M_RIM_DARK, true);           // (the top row's front)
+    b.cbox(vec3((X + 0.02f) * f, gm, zF + 0.04f), AX, AY, -AZ, vec3(0.08f, gh + FR, 0.05f), 0.015f, M_RIM_DARK, M_RIM_DARK, false);   // the front corner post
   }
-  // ---- the step up to the body behind (its front ring is the body's: assets/ship_hull.cpp)
+  // ---- the roof's frame: ribs across the panes (on the side posts' lines), spine bars along
+  if (c.rx > 0.f && b.detail) {
+    const float rx = std::min(c.rx, PIL);
+    const float step = std::max(1.f, std::round(c.ribs));
+    std::vector<float> ribs;
+    for (float z = c.rz0; z < c.rz1 - 0.5f; z += step) ribs.push_back(z);
+    ribs.push_back(c.rz1);
+    for (float z : ribs) b.cbox(vec3(0, c.yGlass + 0.05f, z), AX, AY, AZ, vec3(rx, 0.05f, FR), 0.015f, M_RIM_DARK, M_RIM_DARK, true);
+    if (c.spines > 0.f && c.spines < rx - 0.2f) for (float xs : {-c.spines, c.spines})
+      b.cbox(vec3(xs, c.yGlass + 0.05f, (c.rz0 + c.rz1) * 0.5f), AX, AY, AZ, vec3(FR, 0.05f, (c.rz1 - c.rz0) * 0.5f), 0.015f, M_RIM_DARK, M_RIM_DARK, true);
+  }
 }
 
 // ---------------------------------------------------------------- the doorway
@@ -647,33 +735,33 @@ void cowl(Builder& b, const CowlSpec& c) {
     for (int j = 0; j < rows; j++) for (int i = 0; i < cols; i++) mats.push_back(j == 0 ? M_PLATE_C : (i + j) % 4 == 1 ? M_PLATE_E : (i + 2 * j) % 5 == 0 ? M_LIGHT : M_PLATE);
     b.plate(vec3(-(hw - ch) + 0.1f, c.yUnder, c.zUnder) + V * 0.12f, AX, V, N, w, h, cols, rows, mats.data(), (int)mats.size(), 0.06f);
   }
-  // the sides: the light inset panel the owner's shot shows, as columns a block wide each reaching up under the raked top
-  // (a stair-step edge along the slope), in a dark border; plates under the slope's front; at each aft tip a nav light
-  // (red to port, green to starboard)
+  // the sides: one big light slab the owner's shot shows, inset from the side's edges (its top along the raked top, its
+  // back along the raked back), standing proud on a bevel, in the side's dark border; at each aft tip a nav light (red to
+  // port, green to starboard)
   if (!b.detail) return;
   for (int s : {-1, 1}) {
     const float sd = (float)s;
-    const Frame F = flankFrame(s);
-    const float ya = c.yBase + 0.15f;
     auto topAt = [&](float z) { return c.yFront - ch + slope * (z - c.z0); };   // (the side's top edge)
-    const int zA = (int)std::ceil(c.z0 + 1.2f), zB = (int)std::floor(c.zUnder - 0.15f);
-    for (int zc = zA; zc < zB; zc++) {
-      const float c0 = (float)zc + 0.04f, c1 = (float)zc + 0.96f;
-      const float room = topAt((float)zc) - 0.18f - ya;                         // (under the slope at the column's front)
-      const int n = std::min(3, (int)std::floor(room / 0.95f));
-      if (n < 1) continue;
-      const float hh = (float)n * 0.95f;
-      std::vector<int> mats((size_t)n, M_TALL_M);
-      if (n == 1) mats[0] = M_LIGHT; else { mats[0] = M_LIGHT_F; mats[(size_t)n - 1] = M_LIGHT_T; if (n == 3) mats[1] = M_LIGHT; }
-      b.plate(rectOrigin(s, hw, c0, c1, ya), F.U, F.V, F.N, c1 - c0, hh, 1, n, mats.data(), n, 0.09f, 0.04f, M_RIM_LIGHT);
+    const float in = 0.38f, pr = 0.08f, bv = 0.07f;
+    const float ya = std::max(c.yBase, c.yUnder) + in, zf = c.z0 + in;
+    const float yb = ytl - in, zbk = backZ(yb) - in * 1.4f, zbl = backZ(ya) - in * 1.4f;   // (its back edge, raked)
+    if (zbl - zf < 1.f || yb - ya < 0.6f) continue;
+    // (z, y) round it: foot front, foot back, the back's top, along the raked top to the front's top
+    const std::vector<vec2> O = {{zf, ya}, {zbl, ya}, {zbk, std::min(yb, topAt(zbk) - in)}, {zf, topAt(zf) - in}};
+    std::vector<vec3> outer, inner;
+    vec2 m(0); for (const vec2& q : O) m += q * 0.25f;
+    for (const vec2& q : O) {
+      outer.push_back(vec3((hw + 0.005f) * sd, q.y, q.x));
+      const vec2 t = q + glm::normalize(m - q) * bv * 1.41f;
+      inner.push_back(vec3((hw + pr) * sd, t.y, t.x));
     }
-    // plates along the front, under the slope's foot
-    const float zf1 = (float)zA - 0.08f;
-    if (zf1 - c.z0 > 0.6f) {
-      const float yy = c.yFront - ch - 0.12f;
-      const int mats[2] = {M_PLATE_C, M_PLATE};
-      b.plate(rectOrigin(s, hw, c.z0 + 0.1f, zf1, c.yBase + 0.12f), F.U, F.V, F.N, zf1 - c.z0 - 0.1f, yy - c.yBase - 0.12f, std::max(1, (int)std::lround(zf1 - c.z0)), 1, mats, 2, 0.06f);
-    }
+    if (s > 0) { std::reverse(outer.begin(), outer.end()); std::reverse(inner.begin(), inner.end()); }
+    b.bands(outer, inner, M_RIM_MID, vec3(hw * sd - sd * 1.f, (ya + yb) * 0.5f, (zf + zbl) * 0.5f), true);
+    b.poly(inner, c.slab, AX * sd);
+    // a dark seam across it a third of the way back, two rivet heads at its foot
+    const float zs = zf + (zbl - zf) * 0.36f;
+    b.quad(vec3((hw + pr + 0.004f) * sd, ya + bv, zs - 0.03f), vec3((hw + pr + 0.004f) * sd, ya + bv, zs + 0.03f),
+           vec3((hw + pr + 0.004f) * sd, topAt(zs) - in - bv, zs + 0.03f), vec3((hw + pr + 0.004f) * sd, topAt(zs) - in - bv, zs - 0.03f), M_RIM_DARK, AX * sd);
     const vec3 tip(hw * sd, c.yTop - 0.3f, c.z1 - 0.35f);
     navLight(b, tip, AX * sd, s < 0 ? M_NAV_RED : M_NAV_GREEN);
   }
