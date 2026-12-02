@@ -60,16 +60,12 @@ ASTEROIDS = {
     # the beam: seconds on a rock = its health / (the tool's speed x this): a common rock about five seconds of a Mk1's beam
     'beamPerSpeed': 33,
     'regrowSeconds': 1800,
-    # what a rock gives (the reference's: a common rock 3-5 of its main metal, 20% as many of its second, 50% its fuel x5, 20%
-    # a geode; a rare one 5-10 of its rare metal, 20% its geode, 0.5% a locator; a fuel-rich rock its fuel x10). Ours: gold
-    # (the reference's main asteroid metal is gold), silver, the far stars' crystal for the rare metal, crude for its fuel
-    # (in fuel cells' tens: a cell is about ten of its fuel), a mineral trade good for a geode
-    'yields': {
-        'common': {'count': [3, 5], 'main': 'gold_nugget', 'second': 'crushed_silver', 'secondOdds': 0.2,
-                   'fuel': 'crude_lump', 'fuelOdds': 0.5, 'fuelMul': 5, 'fuelUnit': 10, 'geodeOdds': 0.2, 'geode': 'minerals'},
-        'fuel':   {'count': [3, 5], 'fuel': 'crude_lump', 'fuelOdds': 1.0, 'fuelMul': 10, 'fuelUnit': 10},
-        'rare':   {'count': [5, 10], 'main': 'nebulite_shard', 'geodeOdds': 0.2, 'geode': 'exotics', 'locatorOdds': 0.005},
-    },
+    # what a rock gives (the reference's: a common rock 3-5 of its main metal, the pale one, 20% as many of its second, the
+    # yellow, 50% its fuel x5, 20% a geode; a rare one 5-10 of its white rare metal, 20% its geode, 0.5% a locator; a
+    # fuel-rich rock its fuel x10): the space era's own asteroid metals and cruise ice where the items stream has made them
+    # (tools/port/items_space.py), else our nearest (crushed silver, gold, crude, the far stars' crystal); fuel counted in
+    # fuel cells' worth (a cell is about ten of the reference's fuel)
+    'yields': 'YIELDS',
     # their looks: the Base pack's stone and ore pictures, a picture a facet (body: the rock; vein: the facets showing ore)
     'looks': {
         'common': {'body': ['cobbled_gabbro', 'basalt', 'cobbled_slate', 'cobbled_gabbro'], 'vein': ['gold_ore', 'silver_ore'], 'veins': 0.18, 'col': '6d89ab'},
@@ -234,8 +230,22 @@ PIRATES = {
     'loot': 'pirate_loot',
 }
 
+def yields(items):
+    has = lambda k: k in items
+    main = 'drift_silver' if has('drift_silver') else 'crushed_silver'
+    second = 'drift_gold' if has('drift_gold') else 'gold_nugget'
+    fuel, unit = ('void_ice', 7) if has('void_ice') else ('crude_lump', 10)   # (void ice: three refine into two cells)
+    rare = 'drift_platinum' if has('drift_platinum') else 'nebulite_shard'
+    return {
+        'common': {'count': [3, 5], 'main': main, 'second': second, 'secondOdds': 0.2,
+                   'fuel': fuel, 'fuelOdds': 0.5, 'fuelMul': 5, 'fuelUnit': unit, 'geodeOdds': 0.2, 'geode': 'minerals'},
+        'fuel':   {'count': [3, 5], 'fuel': fuel, 'fuelOdds': 1.0, 'fuelMul': 10, 'fuelUnit': unit},
+        'rare':   {'count': [5, 10], 'main': rare, 'geodeOdds': 0.2, 'geode': 'exotics', 'locatorOdds': 0.005},
+    }
+
 def check(d):
     items = json.loads((d / 'items.json').read_text())
+    ASTEROIDS['yields'] = yields(items)
     bad = []
     def walk(x):
         if isinstance(x, dict):

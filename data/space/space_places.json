@@ -99,8 +99,8 @@
      3,
      5
     ],
-    "main": "gold_nugget",
-    "second": "crushed_silver",
+    "main": "crushed_silver",
+    "second": "gold_nugget",
     "secondOdds": 0.2,
     "fuel": "crude_lump",
     "fuelOdds": 0.5,
