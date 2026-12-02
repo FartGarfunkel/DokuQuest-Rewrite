@@ -94,6 +94,7 @@ public:
   float packFuel = 0;               // the pack's burn left, seconds (a canister from the bag fills it when it's out)
   float exposure = 0;               // 0..100: too cold or too hot for your suit (sim/suit.h); at 100 it hurts
   float dose = 0;                   // radiation taken in (every 30: a heart off your maximum, five at most; it drains slowly)
+  float hazardGuard = 0, filterT = 0; // a thermal pack's guard and a toxin filter's breathing left, seconds (sim/hazard_packs.h; not saved)
   float hazardT = 0, hazardHurt = 0; // (the next look round for lava; harm waiting to be a whole point)
   bool packFiring = false, packWasJump = false, magStuck = false;   // (this step: the pack burning; the jump held last step; held to the hull)
   // floating in no gravity (sim/space_move.cpp): the pack's dampening switched off (drift; saved), and this step's push and

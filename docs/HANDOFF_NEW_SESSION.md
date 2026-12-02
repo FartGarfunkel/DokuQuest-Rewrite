@@ -215,7 +215,8 @@ against the merge base). Scripts in use: ship_kit.py, space_faces.py, ship_modul
 planet_life.py, life_kit.py (then **creature_joins.py**), home_flora.py, items_lowpoly_goods.py,
 items_lowpoly_consumables.py (re-run both after any items change), oxygen_tethers.py, station_kit.py, tech_chips.py,
 clothes_items.py, village_life.py, procgen_palettes.py, space_keels.py, space_flight.py, fragments.py (after
-planet_life.py; then the two low-poly item scripts and creature_joins.py).
+planet_life.py; then the two low-poly item scripts and creature_joins.py), items_space.py (after station_kit.py,
+ship_salvage.py, multitools.py and fragments.py; then the two low-poly item scripts).
 
 **Merge:** `git merge --no-ff <branch>` into smooth-world in its worktree; resolve; build; run the key suites; commit.
 Code conflicts so far were always "both sides added lines" — keep both.

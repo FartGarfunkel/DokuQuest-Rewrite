@@ -1,0 +1,202 @@
+{
+ "_comment": "The builder's grid aboard (sim/ship_modules.h ShipBranch): the scout with a walkway beside its cabin (starboard) and a long room on the cabin's roof as the deck above (refitted by /ship fit showcase_grid: its cells laid as the workshop lays them). Walked through the doorway between the cabin and the walkway, its air the cabin's; climbed up the holo-tube (the column of light at the cabin's aft end, x 0 z 1) rising while jump is held (it carries you up at a climb's pace), then stood on the deck above, its air the cabin's too; shots from outside and in each room. Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true. The ship realm's deck is at y 1663, you stand at 1664.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "aimShip",
+   "what": "breaker"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "wait": 20,
+   "do": "shipLevel",
+   "n": 5
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/ship fit showcase_grid"
+  },
+  {
+   "do": "tp",
+   "x": 1.5,
+   "y": 1664,
+   "z": 0.5
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "x": 9,
+   "y": 1665,
+   "z": 0.5
+  },
+  {
+   "do": "key",
+   "key": "W",
+   "hold": 50
+  },
+  {
+   "wait": 70,
+   "do": "expect",
+   "feetAbove": 1663.9,
+   "feetBelow": 1664.4
+  },
+  {
+   "do": "expect",
+   "air": "breathable",
+   "block": [
+    7,
+    1664,
+    0
+   ],
+   "is": "air"
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "g1_side_room.png"
+  },
+  {
+   "do": "expect",
+   "block": [
+    0,
+    1664,
+    1
+   ],
+   "is": "sk_holo_tube"
+  },
+  {
+   "do": "expect",
+   "block": [
+    0,
+    1667,
+    1
+   ],
+   "is": "sk_holo_tube"
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664,
+   "z": 1.5
+  },
+  {
+   "wait": 40,
+   "do": "look",
+   "yaw": 0,
+   "pitch": 0
+  },
+  {
+   "do": "key",
+   "key": "Space",
+   "hold": 600
+  },
+  {
+   "do": "expect",
+   "feetAbove": 1664.8,
+   "wait": 400
+  },
+  {
+   "wait": 200,
+   "do": "tp",
+   "x": 0.5,
+   "y": 1668,
+   "z": -2.5
+  },
+  {
+   "do": "expect",
+   "feetAbove": 1667.9,
+   "wait": 60
+  },
+  {
+   "do": "expect",
+   "air": "breathable",
+   "block": [
+    0,
+    1668,
+    -2
+   ],
+   "is": "air"
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "g2_deck_above.png"
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664,
+   "z": -2.5
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "x": 0.5,
+   "y": 1665.5,
+   "z": 1.5
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "g3_holo_tube.png"
+  },
+  {
+   "do": "key",
+   "key": "F1"
+  },
+  {
+   "do": "tp",
+   "x": 14.5,
+   "y": 1671,
+   "z": -14.5
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 2,
+   "y": 1665,
+   "z": 0
+  },
+  {
+   "wait": 240,
+   "do": "shot",
+   "path": "g4_outside.png"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

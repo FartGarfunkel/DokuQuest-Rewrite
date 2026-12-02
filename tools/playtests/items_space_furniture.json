@@ -1,0 +1,1282 @@
+{
+ "_doc": "The four space furniture themes (tools/port/items_space_props.py, assets/prop_data.h) set out on decks in clear air over home, each its back row against a wall (shelves, wall light, screen, sign, locker, console, its two own pieces, a ceiling light), its front row (seat, stool, sofa, table, desk, crate, trunk, floor lamp, planter, mat) and its bed set down by hand; then used by hand: sit in the station chair, open the alien coffer by hand, sleep in the outpost cot at midnight. Shots to build/tmp/furn/. (The owner's settings: sneak on Left Ctrl.)",
+ "steps": [
+  {
+   "wait": 200,
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "do": "setting",
+   "key": "handsStations",
+   "value": true
+  },
+  {
+   "do": "anchor"
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "to": [
+    8,
+    30,
+    8
+   ],
+   "key": "sk_carbon_deck",
+   "from": [
+    -8,
+    30,
+    -6
+   ]
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "to": [
+    8,
+    36,
+    8
+   ],
+   "key": "air",
+   "from": [
+    -8,
+    31,
+    -6
+   ]
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "to": [
+    8,
+    34,
+    -5
+   ],
+   "key": "sk_hull_panel",
+   "from": [
+    -8,
+    31,
+    -5
+   ]
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "to": [
+    8,
+    35,
+    -1
+   ],
+   "key": "sk_hull_panel",
+   "from": [
+    -8,
+    35,
+    -5
+   ]
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": -7,
+   "y": 31,
+   "z": -4,
+   "key": "st_shelves",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": -5,
+   "y": 32,
+   "z": -4,
+   "key": "st_wall_light",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": -3,
+   "y": 31,
+   "z": -4,
+   "key": "st_wall_screen",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": -1,
+   "y": 32,
+   "z": -4,
+   "key": "st_sign",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 1,
+   "y": 31,
+   "z": -4,
+   "key": "st_locker",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 31,
+   "z": -4,
+   "key": "st_console",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 5,
+   "y": 31,
+   "z": -4,
+   "key": "st_vending_machine",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 7,
+   "y": 31,
+   "z": -4,
+   "key": "st_holo_pedestal",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 8,
+   "y": 34,
+   "z": -3,
+   "key": "st_ceiling_light",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": -8,
+   "y": 31,
+   "z": -1,
+   "key": "st_chair",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": -6,
+   "y": 31,
+   "z": -1,
+   "key": "st_stool",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": -4,
+   "y": 31,
+   "z": -1,
+   "key": "st_sofa",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": -2,
+   "y": 31,
+   "z": -1,
+   "key": "st_table",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 0,
+   "y": 31,
+   "z": -1,
+   "key": "st_desk",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 2,
+   "y": 31,
+   "z": -1,
+   "key": "st_crate",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 4,
+   "y": 31,
+   "z": -1,
+   "key": "st_trunk",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 6,
+   "y": 31,
+   "z": -1,
+   "key": "st_floor_lamp",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 8,
+   "y": 31,
+   "z": -1,
+   "key": "st_planter",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 8,
+   "y": 31,
+   "z": 1,
+   "key": "st_floor_mat",
+   "meta": 0
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 2,
+   "y": 31,
+   "z": 3
+  },
+  {
+   "do": "give",
+   "item": "st_bed",
+   "n": 1,
+   "hand": true
+  },
+  {
+   "wait": 10,
+   "do": "lookAt",
+   "rel": true,
+   "x": 2,
+   "y": 30,
+   "z": 1,
+   "fy": 1.0
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "tp",
+   "rel": true,
+   "x": 0,
+   "y": 32,
+   "z": 7
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "rel": true,
+   "x": 0,
+   "y": 31,
+   "z": -2,
+   "fy": 0.5
+  },
+  {
+   "wait": 60,
+   "secs": 1.5,
+   "do": "shot",
+   "path": "build/tmp/furn/furn_st.png"
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "to": [
+    32,
+    30,
+    8
+   ],
+   "key": "sk_carbon_deck",
+   "from": [
+    16,
+    30,
+    -6
+   ]
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "to": [
+    32,
+    36,
+    8
+   ],
+   "key": "air",
+   "from": [
+    16,
+    31,
+    -6
+   ]
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "to": [
+    32,
+    34,
+    -5
+   ],
+   "key": "sk_hull_panel",
+   "from": [
+    16,
+    31,
+    -5
+   ]
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "to": [
+    32,
+    35,
+    -1
+   ],
+   "key": "sk_hull_panel",
+   "from": [
+    16,
+    35,
+    -5
+   ]
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 17,
+   "y": 31,
+   "z": -4,
+   "key": "op_shelves",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 19,
+   "y": 32,
+   "z": -4,
+   "key": "op_wall_light",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 31,
+   "z": -4,
+   "key": "op_wall_screen",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 23,
+   "y": 32,
+   "z": -4,
+   "key": "op_sign",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 25,
+   "y": 31,
+   "z": -4,
+   "key": "op_locker",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 27,
+   "y": 31,
+   "z": -4,
+   "key": "op_console",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 29,
+   "y": 31,
+   "z": -4,
+   "key": "op_generator",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 31,
+   "y": 31,
+   "z": -4,
+   "key": "op_water_tank",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 32,
+   "y": 34,
+   "z": -3,
+   "key": "op_ceiling_light",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 16,
+   "y": 31,
+   "z": -1,
+   "key": "op_chair",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 18,
+   "y": 31,
+   "z": -1,
+   "key": "op_stool",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 20,
+   "y": 31,
+   "z": -1,
+   "key": "op_sofa",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 22,
+   "y": 31,
+   "z": -1,
+   "key": "op_table",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 24,
+   "y": 31,
+   "z": -1,
+   "key": "op_desk",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 26,
+   "y": 31,
+   "z": -1,
+   "key": "op_crate",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 28,
+   "y": 31,
+   "z": -1,
+   "key": "op_trunk",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 30,
+   "y": 31,
+   "z": -1,
+   "key": "op_floor_lamp",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 32,
+   "y": 31,
+   "z": -1,
+   "key": "op_planter",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 32,
+   "y": 31,
+   "z": 1,
+   "key": "op_floor_mat",
+   "meta": 0
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 26,
+   "y": 31,
+   "z": 3
+  },
+  {
+   "do": "give",
+   "item": "op_bed",
+   "n": 1,
+   "hand": true
+  },
+  {
+   "wait": 10,
+   "do": "lookAt",
+   "rel": true,
+   "x": 26,
+   "y": 30,
+   "z": 1,
+   "fy": 1.0
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "tp",
+   "rel": true,
+   "x": 24,
+   "y": 32,
+   "z": 7
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "rel": true,
+   "x": 24,
+   "y": 31,
+   "z": -2,
+   "fy": 0.5
+  },
+  {
+   "wait": 60,
+   "secs": 1.5,
+   "do": "shot",
+   "path": "build/tmp/furn/furn_op.png"
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "to": [
+    56,
+    30,
+    8
+   ],
+   "key": "sk_carbon_deck",
+   "from": [
+    40,
+    30,
+    -6
+   ]
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "to": [
+    56,
+    36,
+    8
+   ],
+   "key": "air",
+   "from": [
+    40,
+    31,
+    -6
+   ]
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "to": [
+    56,
+    34,
+    -5
+   ],
+   "key": "sk_hull_panel",
+   "from": [
+    40,
+    31,
+    -5
+   ]
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "to": [
+    56,
+    35,
+    -1
+   ],
+   "key": "sk_hull_panel",
+   "from": [
+    40,
+    35,
+    -5
+   ]
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 41,
+   "y": 31,
+   "z": -4,
+   "key": "al_shelves",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 43,
+   "y": 32,
+   "z": -4,
+   "key": "al_wall_light",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 45,
+   "y": 31,
+   "z": -4,
+   "key": "al_wall_screen",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 47,
+   "y": 32,
+   "z": -4,
+   "key": "al_sign",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 49,
+   "y": 31,
+   "z": -4,
+   "key": "al_locker",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 51,
+   "y": 31,
+   "z": -4,
+   "key": "al_console",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 53,
+   "y": 31,
+   "z": -4,
+   "key": "al_obelisk",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 55,
+   "y": 31,
+   "z": -4,
+   "key": "al_orb_brazier",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 56,
+   "y": 34,
+   "z": -3,
+   "key": "al_ceiling_light",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 40,
+   "y": 31,
+   "z": -1,
+   "key": "al_chair",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 42,
+   "y": 31,
+   "z": -1,
+   "key": "al_stool",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 44,
+   "y": 31,
+   "z": -1,
+   "key": "al_sofa",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 46,
+   "y": 31,
+   "z": -1,
+   "key": "al_table",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 48,
+   "y": 31,
+   "z": -1,
+   "key": "al_desk",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 50,
+   "y": 31,
+   "z": -1,
+   "key": "al_crate",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 52,
+   "y": 31,
+   "z": -1,
+   "key": "al_trunk",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 54,
+   "y": 31,
+   "z": -1,
+   "key": "al_floor_lamp",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 56,
+   "y": 31,
+   "z": -1,
+   "key": "al_planter",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 56,
+   "y": 31,
+   "z": 1,
+   "key": "al_floor_mat",
+   "meta": 0
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 50,
+   "y": 31,
+   "z": 3
+  },
+  {
+   "do": "give",
+   "item": "al_bed",
+   "n": 1,
+   "hand": true
+  },
+  {
+   "wait": 10,
+   "do": "lookAt",
+   "rel": true,
+   "x": 50,
+   "y": 30,
+   "z": 1,
+   "fy": 1.0
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "tp",
+   "rel": true,
+   "x": 48,
+   "y": 32,
+   "z": 7
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "rel": true,
+   "x": 48,
+   "y": 31,
+   "z": -2,
+   "fy": 0.5
+  },
+  {
+   "wait": 60,
+   "secs": 1.5,
+   "do": "shot",
+   "path": "build/tmp/furn/furn_al.png"
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "to": [
+    80,
+    30,
+    8
+   ],
+   "key": "sk_carbon_deck",
+   "from": [
+    64,
+    30,
+    -6
+   ]
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "to": [
+    80,
+    36,
+    8
+   ],
+   "key": "air",
+   "from": [
+    64,
+    31,
+    -6
+   ]
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "to": [
+    80,
+    34,
+    -5
+   ],
+   "key": "sk_hull_panel",
+   "from": [
+    64,
+    31,
+    -5
+   ]
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "to": [
+    80,
+    35,
+    -1
+   ],
+   "key": "sk_hull_panel",
+   "from": [
+    64,
+    35,
+    -5
+   ]
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 65,
+   "y": 31,
+   "z": -4,
+   "key": "dr_shelves",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 67,
+   "y": 32,
+   "z": -4,
+   "key": "dr_wall_light",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 69,
+   "y": 31,
+   "z": -4,
+   "key": "dr_wall_screen",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 71,
+   "y": 32,
+   "z": -4,
+   "key": "dr_sign",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 73,
+   "y": 31,
+   "z": -4,
+   "key": "dr_locker",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 75,
+   "y": 31,
+   "z": -4,
+   "key": "dr_console",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 77,
+   "y": 31,
+   "z": -4,
+   "key": "dr_burnt_reactor",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 79,
+   "y": 31,
+   "z": -4,
+   "key": "dr_sparking_panel",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 80,
+   "y": 34,
+   "z": -3,
+   "key": "dr_ceiling_light",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 64,
+   "y": 31,
+   "z": -1,
+   "key": "dr_chair",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 66,
+   "y": 31,
+   "z": -1,
+   "key": "dr_stool",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 68,
+   "y": 31,
+   "z": -1,
+   "key": "dr_sofa",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 70,
+   "y": 31,
+   "z": -1,
+   "key": "dr_table",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 72,
+   "y": 31,
+   "z": -1,
+   "key": "dr_desk",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 74,
+   "y": 31,
+   "z": -1,
+   "key": "dr_crate",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 76,
+   "y": 31,
+   "z": -1,
+   "key": "dr_trunk",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 78,
+   "y": 31,
+   "z": -1,
+   "key": "dr_floor_lamp",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 80,
+   "y": 31,
+   "z": -1,
+   "key": "dr_planter",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 80,
+   "y": 31,
+   "z": 1,
+   "key": "dr_floor_mat",
+   "meta": 0
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 74,
+   "y": 31,
+   "z": 3
+  },
+  {
+   "do": "give",
+   "item": "dr_bed",
+   "n": 1,
+   "hand": true
+  },
+  {
+   "wait": 10,
+   "do": "lookAt",
+   "rel": true,
+   "x": 74,
+   "y": 30,
+   "z": 1,
+   "fy": 1.0
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "tp",
+   "rel": true,
+   "x": 72,
+   "y": 32,
+   "z": 7
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "rel": true,
+   "x": 72,
+   "y": 31,
+   "z": -2,
+   "fy": 0.5
+  },
+  {
+   "wait": 60,
+   "secs": 1.5,
+   "do": "shot",
+   "path": "build/tmp/furn/furn_dr.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/gamemode survival"
+  },
+  {
+   "wait": 10,
+   "do": "tp",
+   "rel": true,
+   "x": -8,
+   "y": 31,
+   "z": 1
+  },
+  {
+   "wait": 10,
+   "do": "lookAt",
+   "rel": true,
+   "x": -8,
+   "y": 31,
+   "z": -1,
+   "fy": 0.45
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right",
+   "hold": 1
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "entity": "seat",
+   "near": 2
+  },
+  {
+   "wait": 20,
+   "secs": 1,
+   "do": "shot",
+   "path": "build/tmp/furn/use_sit.png"
+  },
+  {
+   "do": "key",
+   "key": "Left Ctrl",
+   "hold": 3
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "entity": "seat",
+   "near": 3,
+   "none": true
+  },
+  {
+   "wait": 30,
+   "do": "tp",
+   "rel": true,
+   "x": 50,
+   "y": 31,
+   "z": 1
+  },
+  {
+   "do": "give",
+   "item": "aerium",
+   "n": 4,
+   "clear": true
+  },
+  {
+   "wait": 10,
+   "do": "aimSlot",
+   "rel": true,
+   "x": 50,
+   "y": 31,
+   "z": -1,
+   "slot": 13
+  },
+  {
+   "wait": 5,
+   "secs": 0.35,
+   "do": "pad",
+   "button": "lt"
+  },
+  {
+   "wait": 10,
+   "secs": 0.8,
+   "do": "expect",
+   "propOpen": [
+    50,
+    31,
+    -1
+   ],
+   "rel": true,
+   "open": true
+  },
+  {
+   "wait": 10,
+   "secs": 0.5,
+   "do": "shot",
+   "path": "build/tmp/furn/use_open.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/time set midnight"
+  },
+  {
+   "wait": 10,
+   "do": "tp",
+   "rel": true,
+   "x": 27,
+   "y": 31,
+   "z": 2
+  },
+  {
+   "wait": 10,
+   "do": "useBlock",
+   "rel": true,
+   "x": 26,
+   "y": 31,
+   "z": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "sleeping": true
+  },
+  {
+   "secs": 2,
+   "do": "shot",
+   "path": "build/tmp/furn/use_sleep.png"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

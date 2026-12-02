@@ -164,7 +164,8 @@ float suitHazards(Level& lv, Player& p, float dt) {
   if (!c.harmless) if (const BodyCard* body = bodyOfRealm(p.realm); body && nearLava[p.id]) c.temp = std::max(c.temp, body->tempLava);
   const SuitStats S = suitOf(p);
   float lo, hi; warmthRange(p, lo, hi);   // (the suit, or your clothes: sim/gear_stats.h)
-  const float out = c.harmless ? 0.f : std::max(0.f, c.temp - hi) + std::max(0.f, lo - c.temp);
+  float out = c.harmless ? 0.f : std::max(0.f, c.temp - hi) + std::max(0.f, lo - c.temp);
+  if (p.hazardGuard > 0) { p.hazardGuard = std::max(0.f, p.hazardGuard - dt); out = 0; }   // (a thermal pack's guard: the lining holds, sim/hazard_packs.h)
   const float before = p.exposure;
   if (out > 0) p.exposure = std::min(100.f, p.exposure + out / 10.f * dt);
   else p.exposure = std::max(0.f, p.exposure - 20.f * dt);
@@ -207,6 +208,7 @@ bool suitBreathe(Level& lv, Player& p, float dt, bool eyesUnderWater) {
   const bool safe = p.creative() || p.dead;
   PlaceAir here = safe ? PlaceAir::Breathable : placeAir(lv, p);
   if (here == PlaceAir::Poison && S.spores) here = PlaceAir::Thin;   // (the spore filter)
+  if (p.filterT > 0) { p.filterT = std::max(0.f, p.filterT - dt); if (here == PlaceAir::Poison) here = PlaceAir::Thin; }   // (a toxin filter while it lasts: sim/hazard_packs.h)
   const bool noAir = eyesUnderWater || here != PlaceAir::Breathable;
   // the air line (sim/air_lines.h): another world's bad air, within reach of your ship or a linked post, a helmet on
   const bool bad = noAir && !eyesUnderWater && !safe && S.airMax > 0;

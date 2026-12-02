@@ -20,6 +20,7 @@ bool initCore(const CoreOptions& o) {
   registerTrail();       // the fragment trail: guardians in their arenas, /trail (sim/trail.cpp)
   registerShipSalvage();   // wrecks on the other worlds give up ship parts now and then (sim/ship_salvage.cpp)
   registerSpacePlaces();   // asteroid fields mined by hand, derelicts, traffic and pirates (sim/space_places.h)
+  registerSpaceBasics();   // the four basics from every world off home (sim/space_basics.cpp)
   registerShipBuilder();   // the station workshop's builder (sim/ship_builder.h)
   registerPortals();
   registerMagic();
