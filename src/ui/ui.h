@@ -24,6 +24,7 @@ void uiDefer(std::function<void(App&)> f);
 std::unique_ptr<Screen> makeWorldsScreen();
 std::unique_ptr<Screen> makeNewWorldSettingsScreen();   // a new world's settings (--screen newworld)
 std::unique_ptr<Screen> makeOptionsScreen();
+std::unique_ptr<Screen> makeOptionsScreenAt(int page);   // (on one of its pages: 0 General .. 7 Language Packs, 8 search)
 std::unique_ptr<Screen> makeControlsScreen();
 std::unique_ptr<Screen> makeHudEditScreen();   // ui/hud_edit.cpp: move the HUD's pieces
 std::unique_ptr<Screen> makePadSetupScreen();

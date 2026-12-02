@@ -37,6 +37,7 @@
 #include "core/item_glint.h"
 #include "render/rod_tip.h"
 #include "assets/cape_tex.h"
+#include "render/pack_flames.h"
 #include "render/item_layers.h"
 #include "world/land.h"
 #include "render/fp_motion.h"
@@ -798,6 +799,7 @@ void CharacterLayer::update(GameSession& s, double dt) {
 
 // ------------------------------------------------------------------ drawing
 void CharacterLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
+  clearPackFlames();   // (this pass's pack flames are gathered as the bodies are drawn: render/pack_flames.h)
   if (!s.player) return;
   bool begun = false;
   std::vector<Dial> dials; g_dials = &dials;
@@ -908,6 +910,28 @@ bool giveCreationClothes(Player& p) {
   return true;
 }
 
+// a sealed suit's gloves on a skin: both arms in the glove's colour, their ends too, the outer layer there cleared (under
+// the suit's sleeves it isn't seen; one colour down the arm means the body finds no cuff at the wrist through the sleeve,
+// only a slim gloved hand)
+static void paintGloves(SkinImage& im, u32 rgba) {
+  auto put = [&](int x, int y, u32 c) { if (x < 0 || y < 0 || x >= 64 || y >= 64) return; u8* q = im.at(x, y); q[0] = c & 255; q[1] = (c >> 8) & 255; q[2] = (c >> 16) & 255; q[3] = 255; };
+  auto clear = [&](int x, int y) { if (x < 0 || y < 0 || x >= 64 || y >= 64) return; im.at(x, y)[3] = 0; };
+  const int w = im.slim ? 3 : 4;
+  for (int y = 20; y < 32; y++) for (int x = 40; x < 40 + 2 * (4 + w); x++) { put(x, y, rgba); if (!im.legacy) clear(x, y + 16); }   // the right arm
+  for (int x = 44; x < 44 + 2 * w; x++) for (int y = 16; y < 20; y++) put(x, y, rgba);                                                 // its ends
+  if (!im.legacy) {
+    for (int y = 52; y < 64; y++) for (int x = 32; x < 32 + 2 * (4 + w); x++) { put(x, y, rgba); clear(x + 16, y); }                  // the left arm
+    for (int x = 36; x < 36 + 2 * w; x++) for (int y = 48; y < 52; y++) put(x, y, rgba);
+  }
+}
+// the gloves of the suit a player wears (its suit piece's look: assets/suit_armour.cpp), 0 for none
+static u32 suitGloveOf(const Player& p) {
+  if (hidden(p, 7) || p.suit.size() < 2 || p.suit[1].empty()) return 0;
+  const ItemDef* d = reg().item(p.suit[1].id);
+  if (!d || !d->props.contains("suit") || !d->props["suit"].is_object()) return 0;
+  return suitGloveColour(d->props["suit"].value("look", std::string()));
+}
+
 std::shared_ptr<const CharacterSpec> playerSpec(const Player& p) {
   auto base = resolveCharacter(p.skin);
   WornSet w = wornSetOf(p);
@@ -915,15 +939,19 @@ std::shared_ptr<const CharacterSpec> playerSpec(const Player& p) {
   for (auto& g : w.clothes) any |= !g.empty();
   // never handed their clothes (a guest whose clothes live in the host's world): the clothes the character was made in
   if (!any && !p.clothesSet && base->baseBody) { w.clothes = base->creation; for (auto& g : w.clothes) any |= !g.empty(); }
-  if (!any) return base;
-  u64 key = base->hash * 1099511628211ull ^ garmentsHash(w.clothes);
+  // suited: the suit's gloves on the hands, here, so every view of them draws them (the hand view's arm, the tablet and the
+  // stations held, a limb on guard, the body in first and third person)
+  const u32 glove = suitGloveOf(p);
+  if (!any && !glove) return base;
+  u64 key = (base->hash * 1099511628211ull ^ garmentsHash(w.clothes)) * 31 + glove;
   for (int i = 0; i < 4; i++) key = key * 31 + (w.armour[(size_t)i] ? 1 : 0);
   for (int i = 0; i < 3; i++) key = key * 31 + (w.suit[(size_t)i] ? 1 : 0);
   static std::map<u64, std::shared_ptr<const CharacterSpec>> cache;
   if (auto it = cache.find(key); it != cache.end()) return it->second;
   if (cache.size() > 48) cache.clear();
   auto d = std::make_shared<CharacterSpec>(*base);
-  dressSkin(d->skin, w.clothes, &w);
+  if (any) dressSkin(d->skin, w.clothes, &w);
+  if (glove) { paintGloves(d->skin, glove); d->gloved = glove; }
   d->hash = d->skin.hash() ^ (d->body.hash() * 31) ^ std::hash<std::string>()(d->cape) ^ 0x636c6f74686573ull;
   cache[key] = d;
   return d;
@@ -1259,6 +1287,12 @@ void CharacterLayer::drawPlayer(GameSession& s, const FrameCtx& f, Player& p, An
   o.fpNoArms = fp && ps.sitGround && &p == s.player && bookUiStationOn(s.app);   // (your bag open by the fire: the hand view holds it)
   o.fp = fp; o.time = f.time; o.camPos = f.cam.origin; o.blend = &st.blend; o.cape = &st.cape;
   o.detail = fp || glm::dot(rel, rel) < 56.f * 56.f;   // far off, the detail is lost anyway: past 56 blocks only the skin
+  {   // the pack's flames: up quickly as it lights, down a little slower (Player::packFlame; the others': their flags)
+    const float want = p.packFiring ? clampv(p.packFlame, 0.f, 1.6f) : 0.f;
+    const float dtf = st.flameT < 0 ? 0.f : (float)std::clamp(f.time - st.flameT, 0.0, 0.1); st.flameT = f.time;
+    st.packFlame += (want - st.packFlame) * std::min(1.f, dtf * (want > st.packFlame ? 22.f : 12.f));
+    o.packFlame = st.packFlame; o.packSeed = p.id;
+  }
   {   // the journal: off the belt into both hands at a menu, its pages turned as they turn them (synced: Player::bookFlip)
     const bool want = (p.activity & Player::ACT_SCREEN) && !p.riding && !p.sleeping;
     const float dtb = st.bookT < 0 ? 0.f : (float)std::clamp(f.time - st.bookT, 0.0, 0.1); st.bookT = f.time;
@@ -1314,18 +1348,8 @@ static const CharacterSpec& glovedSpec(const CharacterSpec& spec, u32 rgba) {
   if (auto it = cache.find(key); it != cache.end()) return *it->second;
   if (cache.size() > 32) cache.clear();
   auto s = std::make_unique<CharacterSpec>(spec);
-  SkinImage& im = s->skin;
-  auto put = [&](int x, int y, u32 c) { if (x < 0 || y < 0 || x >= 64 || y >= 64) return; u8* q = im.at(x, y); q[0] = c & 255; q[1] = (c >> 8) & 255; q[2] = (c >> 16) & 255; q[3] = 255; };
-  auto clear = [&](int x, int y) { if (x < 0 || y < 0 || x >= 64 || y >= 64) return; im.at(x, y)[3] = 0; };
-  // the whole of each arm in the glove's colour (under the suit's sleeves it isn't seen; one colour down the arm means the
-  // body finds no cuff to stand out at the wrist through the sleeve, only a slim gloved hand)
-  const int w = im.slim ? 3 : 4;
-  for (int y = 20; y < 32; y++) for (int x = 40; x < 40 + 2 * (4 + w); x++) { put(x, y, rgba); if (!im.legacy) clear(x, y + 16); }   // the right arm
-  for (int x = 44; x < 44 + 2 * w; x++) for (int y = 16; y < 20; y++) put(x, y, rgba);                                                 // its ends
-  if (!im.legacy) {
-    for (int y = 52; y < 64; y++) for (int x = 32; x < 32 + 2 * (4 + w); x++) { put(x, y, rgba); clear(x + 16, y); }                  // the left arm
-    for (int x = 36; x < 36 + 2 * w; x++) for (int y = 48; y < 52; y++) put(x, y, rgba);
-  }
+  paintGloves(s->skin, rgba);
+  s->gloved = rgba;
   s->hash = spec.hash ^ (0x9e3779b97f4a7c15ull * ((u64)rgba + 1));
   return *cache.emplace(key, std::move(s)).first->second;
 }
@@ -1335,7 +1359,7 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
   VoxelRenderer& VR = voxelRenderer();
   const TileSet& ts = app().tiles;
   const u32 glove = !wear.armor[1].empty() ? suitGloveColour(armorMatOf(wear.armor[1])) : 0u;   // (a sealed suit: gloved hands)
-  const CharacterSpec& spec = glove ? glovedSpec(spec0, glove) : spec0;
+  const CharacterSpec& spec = glove && spec0.gloved != glove ? glovedSpec(spec0, glove) : spec0;   // (a player's own look has them already: playerSpec)
   const CharModel& M = charModel(spec);
   const GearLook* L = M.look ? &*M.look : nullptr;
   const VoxelLight light = o.light; const vec4 tint = o.tint; const bool fp = o.fp;
@@ -1652,7 +1676,7 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
     if (tablet) {
       const vec3 out = glm::normalize(fwd + left * 0.3f);                 // (off the thigh's front, turned a little outward)
       vec3 side = glm::normalize(glm::cross(up, out)); if (glm::dot(side, left) < 0) side = -side;
-      const vec3 loop = hip + left * 0.15f + fwd * 0.135f - up * 0.04f;  // (the belt loop the carabiner is clipped on: the trousers' waistband, under the shirt's hem)
+      const vec3 loop = hip + left * 0.15f + fwd * 0.15f + up * 0.22f;   // (the carabiner clipped on the belt itself, at the belt line, just proud of the shirt)
       // how far the left thigh has swung forward / out, toward where the tablet hangs (0 hanging straight down)
       const vec3 thTop = vec3(R.part[CP_LEGL_U][3]), knee = vec3(R.part[CP_LEGL_U] * vec4(0, -6, 0, 1));
       const vec3 thDir = glm::length(knee - thTop) > 1e-5f ? glm::normalize(knee - thTop) : -up;
@@ -1663,7 +1687,7 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
       if (o.bookKey && o.time > 0) hipSwingStep(sw, o.time, o.camPos + glm::dvec3(loop), side, out, up, ps.walk * 2, ps.walkAmt, thigh);
       else { rest.ph = HIP_THIGH_ANGLE + std::max(0.f, thigh); }
       vec3 down, nrm; hipSwingFrame(sw, side, out, up, down, nrm);
-      constexpr float CLIP = 0.09f, SIZE = 0.28f;
+      constexpr float CLIP = 0.075f, SIZE = 0.28f;
       // the carabiner hangs from the loop, tipped halfway toward the way the tablet hangs
       const vec3 cy = glm::normalize(up - down), cz0 = nrm - cy * glm::dot(nrm, cy);
       const vec3 cz = glm::length(cz0) > 1e-4f ? glm::normalize(cz0) : out, cx = glm::cross(cy, cz);
@@ -1673,7 +1697,7 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
         if (cm.ready()) VR.draw(cm.gl, C * cm.matrix(), light, tint);
       }
       const vec3 pivot = loop - cy * (CLIP * 0.86f);                      // (the inside of the carabiner's bottom)
-      const float strap = 0.04f + sw.bob, halfL = TABLET_CASE_W * 0.5f * SIZE, halfW = TABLET_CASE_H * 0.5f * SIZE;
+      const float strap = 0.025f + sw.bob, halfL = TABLET_CASE_W * 0.5f * SIZE, halfW = TABLET_CASE_H * 0.5f * SIZE;
       const vec3 across = glm::normalize(glm::cross(nrm, down));
       const vec3 top = pivot + down * strap;                               // (the middle of its top edge)
       hang = mat4(1); hang[0] = vec4(down * SIZE, 0); hang[1] = vec4(across * SIZE, 0); hang[2] = vec4(nrm * SIZE, 0);
@@ -1746,15 +1770,15 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
     if (!fp) m = glm::rotate(m, std::sin(ps.walk * 2) * 0.02f * ps.walkAmt, vec3(1, 0, 0));
     if (const CharMesh* pm = packWornMesh(back, fp, ov, ts)) VR.draw(pm->gl, m * pm->local(), light, tint);
   }
-  // ---- a jetpack or thruster pack (the cape slot's; assets/item_lowpoly_space.cpp): on the back, over a backpack if one's worn ----
-  if (!wear.pack.empty() && !fp) {
+  // ---- a jetpack or thruster pack (the cape slot's; assets/item_lowpoly_space.cpp): on the back, over a backpack if one's worn;
+  // its flames while it burns, in first person too (look down: they're under you; render/pack_flames.h) ----
+  if (!wear.pack.empty() && (!fp || o.packFlame > 0.03f)) {
+    mat4 m = glm::translate(B, vec3(0, 6.2f, (back.empty() ? 3.4f : 6.0f + ov.po) + (!suitLook[1].empty() ? 3.4f : AR[1].empty() ? 0.f : 1.f)));   // (on the suit's own pack)
+    m = glm::scale(m, vec3(1 / CHAR_PX));
+    m = glm::scale(m, vec3(0.62f));
     const VoxelModel& im = itemModel(wear.pack);
-    if (im.ready()) {
-      mat4 m = glm::translate(B, vec3(0, 6.2f, (back.empty() ? 3.4f : 6.0f + ov.po) + (!suitLook[1].empty() ? 3.4f : AR[1].empty() ? 0.f : 1.f)));   // (on the suit's own pack)
-      m = glm::scale(m, vec3(1 / CHAR_PX));
-      m = glm::scale(m, vec3(0.62f));
-      VR.draw(im.gl, m * im.matrix(), light, tint);
-    }
+    if (!fp && im.ready()) VR.draw(im.gl, m * im.matrix(), light, tint);
+    addPackFlames(m, wear.pack, o.packFlame, o.packSeed, o.time);
   }
   // ---- a quiver (assets/quiver3d.h): slung across the back from hip to shoulder, or strapped upright to the backpack's
   // side (the lantern hangs on the other). Empty it's just the case; the fuller it is, the more arrows stand in its mouth ----
@@ -1839,12 +1863,22 @@ void drawFirstPersonSleeve(const mat4& arm, VoxelLight light) {
   App& a = app();
   if (!a.session || !a.session->player) return;
   Player& p = *a.session->player;
-  if (p.armor.size() < 2 || p.armor[1].empty() || hidden(p, 1) || !reg().item(p.armor[1].id)) return;
+  // suited: the suit's own sleeve and its cuff over the gloved hand (as the body has them), whatever armour is under it
+  std::string suitLook;
+  if (!hidden(p, 7) && p.suit.size() > 1 && !p.suit[1].empty()) if (const ItemDef* sd = reg().item(p.suit[1].id); sd && sd->props.contains("suit") && sd->props["suit"].is_object())
+    suitLook = sd->props["suit"].value("look", std::string());
+  if (suitLook.empty() && (p.armor.size() < 2 || p.armor[1].empty() || hidden(p, 1) || !reg().item(p.armor[1].id))) return;
   auto spec = playerSpec(p);
   const CharModel& M = charModel(*spec);
   std::string dye;
-  if (p.armor[1].tag.is_object() && p.armor[1].tag.contains("col") && p.armor[1].tag["col"].is_string()) { std::string c = p.armor[1].tag["col"]; dye = c.size() == 7 ? c.substr(1) : ""; }
-  const ArmorSet& A = armorMeshes(partArmorWornLook(p.armor[1]), dye, 1, M.slim, M.look.has_value(), a.tiles, armourFitOf(M));   // (the low-poly look: the body arm's own sleeve)
+  if (suitLook.empty() && p.armor[1].tag.is_object() && p.armor[1].tag.contains("col") && p.armor[1].tag["col"].is_string()) { std::string c = p.armor[1].tag["col"]; dye = c.size() == 7 ? c.substr(1) : ""; }
+  const ArmorSet& A = armorMeshes(suitLook.empty() ? partArmorWornLook(p.armor[1]) : suitLook + "_chestplate", dye, 1, M.slim, M.look.has_value(), a.tiles, armourFitOf(M));   // (the low-poly look: the body arm's own sleeve)
+  if (!suitLook.empty()) for (const char* pc : {"cuff", "elbow"}) if (const VoxelModel* im = suitPiece(suitLook, pc, M.aw, a.tiles)) {   // (the suit's hard parts on the forearm)
+    const vec3 pv = M.pivot[CP_ARMR_D];
+    mat4 m = glm::translate(arm, vec3(0, (pv.y - 12) / 16.f - 0.34375f, 0));
+    m = glm::scale(m, vec3(1 / 16.f));
+    voxelRenderer().draw(im->gl, m * im->matrix(), light);
+  }
   // the first-person arm model (assets/char_model skinArmModel): 1/16 block a skin pixel, the hand's end at y -0.34375,
   // centred on the arm in x and z; the skin's right arm runs from y 12 (hand) to 24 (shoulder) about x = pivot.x
   using PP = std::pair<const char*, int>;

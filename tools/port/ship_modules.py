@@ -147,11 +147,12 @@ def pictures(P):   # the families' own pictures, painted with the hull's helpers
 def main(d):
     d = pathlib.Path(d); (d / 'space').mkdir(exist_ok=True)
     # the ship part item (sim/ship_builder.h): one item, its tag the module and its cut (made at the station workshop from
-    # a blueprint, or salvaged from a wreck); fitted at the workshop
+    # a blueprint, or salvaged from a wreck); fitted at the workshop. In hand a low-poly hull section on its flange
+    # (assets/item_lowpoly_space.cpp "module")
     ip = d / 'items.json'
     if ip.exists():
         items = json.loads(ip.read_text())
-        items['ship_part'] = {'key': 'ship_part', 'name': 'Ship Part', 'maxStack': 1, 'icon': 'block:sk_hull_panel', 'rarity': 'uncommon', 'shipModule': True,
+        items['ship_part'] = {'key': 'ship_part', 'name': 'Ship Part', 'maxStack': 1, 'icon': 'block:sk_hull_panel', 'rarity': 'uncommon', 'shipModule': True, 'spaceModel': 'module',
                               'desc': "A ship module, made at a station's ship workshop from its blueprint or salvaged from a wreck: fit it to your ship at the workshop."}
         ip.write_text(json.dumps(items, separators=(',', ':'), ensure_ascii=False))
     mods = modules()

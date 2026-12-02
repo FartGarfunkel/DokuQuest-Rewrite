@@ -16,6 +16,7 @@
 #include "sim/combat_rpg.h"
 #include "sim/magic.h"
 #include "sim/tech.h"
+#include "sim/jetpack.h"
 #include "sim/hip_swing.h"
 #include "sim/clothing.h"
 #include "sim/suit.h"
@@ -158,8 +159,8 @@ int main(int argc, char** argv) {
 
   // ---- active tech
   bare();
-  check(techDefs().size() == 5 && reg().item("tech_dash") && reg().item("tech_double_jump") && reg().item("tech_tumble") && reg().item("tech_jet_boost") && reg().item("tech_scanner"),
-        "five tech chips, each an item (dash, double jump, tumble, jet boost, scanner)");
+  check(techDefs().size() == 8 && reg().item("tech_leap_jets") && reg().item("tech_rebreather") && reg().item("tech_emergency_air") && reg().item("tech_dash") && reg().item("tech_double_jump") && reg().item("tech_tumble") && reg().item("tech_jet_boost") && reg().item("tech_scanner"),
+        "eight tech chips, each an item (dash, double jump, tumble, jet boost, scanner, rebreather, emergency air, leap jets)");
   const float cost0 = dodgeCost(p), time0 = dodgeTime(p);
   p.tech[TECH_BODY] = ItemStack("tech_tumble", 1);
   check(techFitted(p, TECH_BODY) && near(dodgeCost(p), cost0 * (1 - tech::TUMBLE_COST), 0.01) && near(dodgeTime(p), time0 * tech::TUMBLE_TIME),
@@ -209,8 +210,19 @@ int main(int argc, char** argv) {
   check(!again.contains("rpg") && !again["stats"].contains("skills"), "saved again: no attribute points, no skills");
   // the tech slots go through a save and a load
   p.tech[TECH_HEAD] = ItemStack("tech_scanner", 1);
+  p.tech[PACK_TECH0 + 1] = ItemStack("jet_tuning_2", 1);   // (a pack socket: sim/jetpack.h)
   auto q3 = std::make_unique<Player>(); q3->load(p.save());
-  check(q3->tech.size() == TECH_SLOTS && q3->tech[TECH_HEAD].id == "tech_scanner", "the fitted tech is saved with the character");
+  check(q3->tech.size() == TECH_ALL && q3->tech[TECH_HEAD].id == "tech_scanner" && q3->tech[PACK_TECH0 + 1].id == "jet_tuning_2",
+        "the fitted tech and pack tech are saved with the character");
+  p.tech[PACK_TECH0 + 1].clear();
+  // the jetpack's lines in the Stats tab (sim/jetpack.h statPack): its tank and where it comes from
+  p.cape[0] = ItemStack("jetpack", 1); p.tech[PACK_TECH0] = ItemStack("jet_tuning_1", 1);
+  {
+    const StatLine* tank = nullptr; std::vector<StatLine> sl = gearStats(p);
+    for (const StatLine& l : sl) if (l.key == "pack.tank") tank = &l;
+    check(tank && near(tank->total, 4.0f, 0.01f) && tank->src.size() >= 2, "a jetpack and Jet Tuning Mk1: the Stats tab's tank line, 2.75 s + 1.25 s (" + F(tank ? tank->total : 0) + " s)");
+  }
+  p.cape[0].clear(); p.tech[PACK_TECH0].clear();
 
   // ---- the tablet at the hip: a damped pendulum from its carabiner (sim/hip_swing.h)
   {

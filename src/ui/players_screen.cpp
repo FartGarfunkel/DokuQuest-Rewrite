@@ -103,17 +103,19 @@ public:
     ImGui::Dummy(ImVec2(1, 6 * z));
     padScrollHere();
     // ---- the four people of this screen (ui.js: one .profile card each; here a tab per person) ----
+    const float rowMaxX = ImGui::GetCursorScreenPos().x + pn.width - (bk ? 4 * z : 32 * z);   // (the buttons wrap onto another line before this)
     for (int i = 0; i < 4; i++) {
-      if (i) ImGui::SameLine();
       std::string tl = profileLook(a.settings, i).name + "##who" + std::to_string(i);   // (the chosen one is the lit button)
+      if (i) flowLine(buttonWidth(tl.c_str(), true), rowMaxX);
       if (button(tl.c_str(), i == who ? BTN_PRIMARY : BTN_NORMAL, true)) choose(a, i);
     }
     ImGui::Dummy(ImVec2(1, 6 * z));
     auto editors = [&]() {   // making your look: the creator, painting a skin, painting a cape
+      const float maxX = ImGui::GetCursorScreenPos().x + (bk ? pn.width - 4 * z : std::min(560 * z, pn.width - 32 * z));
       if (button("Character creator\xE2\x80\xA6", BTN_PRIMARY, true)) a.pushScreen(makeCreatorScreen());
-      if (!bk) ImGui::SameLine();   // (two rows on the book's page)
+      if (!bk) flowLine(buttonWidth("Skin editor\xE2\x80\xA6", true), maxX);   // (two rows on the tablet's page)
       if (button("Skin editor\xE2\x80\xA6", BTN_NORMAL, true)) a.pushScreen(makeSkinEditorScreen());
-      ImGui::SameLine();
+      flowLine(buttonWidth("Cape editor\xE2\x80\xA6", true), maxX);
       if (button("Cape editor\xE2\x80\xA6", BTN_NORMAL, true)) a.pushScreen(makeCapeEditorScreen());
     };
     if (bk) editors();
@@ -162,7 +164,7 @@ public:
     bool png = !ref.empty() && !startsWith(ref, "creator:");
     label(F_MID, col::muted, ("Skin: " + skinLabel(ref)).c_str(), rw);
     if (button(picker.busy() ? "Choosing\xE2\x80\xA6##pick" : "Choose skin.png\xE2\x80\xA6##pick", BTN_NORMAL, true, 0, picker.busy())) { msg.clear(); picker.open("Choose a skin (64\xC3\x97" "64 or 64\xC3\x97" "32 PNG)", "png"); }
-    if (!bk) ImGui::SameLine();   // (stacked in the narrow book page)
+    flowLine(buttonWidth("Default##skin", true), rx + rw);   // (stacked when the page is narrow)
     if (button("Default##skin", BTN_GHOST, true, 0, ref.empty())) { wearSkin(a, ""); msg = "The default skin."; }
     // .pf-arms: work it out / classic / slim (a skin's own arms; a character's come from its build)
     {
@@ -173,7 +175,12 @@ public:
       if (button("<##arms", BTN_NORMAL, true)) cur = (cur + 2) % 3, wearSkin(a, file + (ARMS[cur][0][0] ? std::string("#") + ARMS[cur][0] : ""));
       if (!bk) { ImGui::SameLine(); ImGui::AlignTextToFramePadding(); label(F_BODY, col::text, png ? ARMS[cur][1] : "From the character"); }
       ImGui::SameLine(); if (button(">##arms", BTN_NORMAL, true)) cur = (cur + 1) % 3, wearSkin(a, file + (ARMS[cur][0][0] ? std::string("#") + ARMS[cur][0] : ""));
-      if (bk) { ImGui::SameLine(); ImGui::AlignTextToFramePadding(); label(F_BODY, col::text, png ? ARMS[cur][1] : "From the character", rw - 70 * z); }   // (the two arrows together, the name after: the narrow page)
+      if (bk) {   // (the two arrows together, the name after: beside them when it fits on the line, else under them)
+        const char* an = png ? ARMS[cur][1] : "From the character";
+        const float left = rx + rw - ImGui::GetItemRectMax().x - ImGui::GetStyle().ItemSpacing.x;
+        if (textSize(F_BODY, an).x <= left) { ImGui::SameLine(); ImGui::AlignTextToFramePadding(); label(F_BODY, col::text, an); }
+        else label(F_BODY, col::text, an, rw);
+      }
       ImGui::EndDisabled();
     }
     if (!bk) { ImGui::Dummy(ImVec2(1, 4 * z)); editors(); }   // (in the book they're on the left page, under who's playing)
@@ -198,7 +205,7 @@ public:
     // ---- your skins and characters: one click to wear ----
     label(F_BODY, col::text, "Your skins");
     if (skins.empty() && chars.empty()) label(F_MID, col::muted, "None yet \xE2\x80\x94 choose a skin.png, drop one here, or make a character.", pn.width - 32 * z);
-    float bx = 0, maxW = pn.width - 32 * z;
+    float bx = 0, maxW = pn.width - (bk ? 4 * z : 32 * z);
     auto chip = [&](const std::string& lab, const std::string& wear, int i) {
       bool on = a.settings.skin == wear || skinArms(a.settings.skin).first == wear;
       std::string l = (on ? "\xE2\x9C\x93 " : "") + lab + "##sk" + std::to_string(i);
@@ -213,7 +220,12 @@ public:
     ImGui::Dummy(ImVec2(1, 8 * z));
     if (!bk) label(F_MID, col::muted, ("Skins folder: " + skinsDir().string()).c_str(), pn.width - 32 * z);
     };
-    if (bk) { skinList(); pn.nextPage(); card(); label(F_MID, col::muted, ("Skins folder: " + skinsDir().string()).c_str(), pn.width - 8 * z); }
+    if (bk) {   // (the folder's path shortened from the front to the line's room; left off when the page is already full)
+      skinList(); pn.nextPage(); card();
+      const float room = std::min(pn.width - 8 * z, ImGui::GetContentRegionAvail().x - 2 * z);
+      if (ImGui::GetContentRegionAvail().y >= textSize(F_MID, "Ag").y + 2 * z)
+        label(F_MID, col::muted, ("Skins folder: " + ellipsizeFront(F_MID, skinsDir().string(), room - textSize(F_MID, "Skins folder: ").x - 2 * z)).c_str(), room);
+    }
     else { card(); skinList(); ImGui::EndGroup(); }
     pn.endBody();
     pn.end();

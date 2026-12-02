@@ -27,6 +27,7 @@ enum class Act : int {
   PhotoMode,   // photo mode (ui/photo_mode.cpp)
   Dodge,       // the dodge roll (sim/combat_rpg.h: stamina, a moment untouchable), or the body tech fitted (sim/tech.h)
   TechHead,    // the head tech fitted to the suit (sim/tech.h: the Scanner)
+  Dampers,     // floating in no gravity: the pack's dampening on / off (drift; sim/space_move.cpp)
   Count
 };
 const char* actName(Act a);         // the original action id ("forward", "pick", "slot1", ...)
