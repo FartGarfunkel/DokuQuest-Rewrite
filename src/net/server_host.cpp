@@ -120,9 +120,8 @@ bool ServerHost::start(std::string* err) {
   fx = new NetFx(*this, innerFx);
   level.fx = fx;
   ensureWatchers();
-  // a screen the world opens for a guest (talking to a villager, a stable...) opens on their game; the experience their
-  // work here earned them (sim/deeds.h workXp) grows on their game
-  if (level.events) for (const char* ev : {"screenOpen", "villagerScreen", "contentScreen", "workXp"}) {
+  // a screen the world opens for a guest (talking to a villager, a stable...) opens on their game
+  if (level.events) for (const char* ev : {"screenOpen", "villagerScreen", "contentScreen"}) {
     const std::string name = ev;
     uiHandles.push_back(level.events->on(name, [this, name](const json& a) {
       if (!a.is_array() || a.empty() || !a[0].is_string()) return true;
@@ -717,6 +716,7 @@ void ServerHost::applyMe(Peer& p, const json& m) {
     pl.netOffItem = m.value("of", std::string()); pl.netOffItemModel = m.value("om", std::string());
     pl.netArmor = m.contains("ar") && m["ar"].is_array() && m["ar"].size() <= 8 ? m["ar"] : json();
     pl.netSuit = m.contains("su") && m["su"].is_array() && m["su"].size() <= 3 ? m["su"] : json();
+    if (m.contains("cl") && m["cl"].is_array() && m["cl"].size() <= 10) pl.netClothes = m["cl"];   // (their clothes: sent when they change)
     // (their dyes and trims, small: a colour and a trim's two names each)
     auto look = [](const json& t) { return t.is_object() && t.dump().size() < 200 ? t : json(); };
     pl.netHeldTag = m.contains("hdt") ? look(m["hdt"]) : json(); pl.netOffTag = m.contains("oft") ? look(m["oft"]) : json();

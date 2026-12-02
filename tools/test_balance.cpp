@@ -5,14 +5,15 @@
 #include "core/init.h"
 #include "core/tool_parts.h"
 #include "sim/balance.h"
+#include "sim/spell_items.h"
+#include "sim/gear_stats.h"
 #include "gen/structures_common.h"
 #include "sim/combat.h"
 #include "sim/combat_rpg.h"
 #include "sim/controller.h"
 #include "sim/creature.h"
 #include "sim/magic.h"
-#include "sim/skills.h"
-#include "sim/skilltree.h"
+#include "sim/gear_level.h"
 #include "sim/talent_fx.h"
 #include "sim/effects.h"
 #include "world/world.h"
@@ -37,9 +38,9 @@ struct QuietFx : LevelFx {
 };
 
 static const char* TIER[] = {"none", "copper", "iron", "diamond", "adamantite"};
-static const int SKILL[] = {1, 25, 50, 99};
+static const int SKILL[] = {1, 10, 25, 50};   // the gear's own level (sim/gear_level.h)
 
-// a player: gear of a tier, every skill at S, the stat points that brings spread evenly (each capped)
+// a player: gear of a tier, every piece at gear level S
 static void dress(Player& p, int tier, int S) {
   for (auto& s : p.armor) s.clear();
   for (auto& s : p.inv) s.clear();
@@ -50,11 +51,8 @@ static void dress(Player& p, int tier, int S) {
     p.armor[2] = ItemStack(t + "_leggings", 1); p.armor[3] = ItemStack(t + "_boots", 1);
     p.inv[0] = ItemStack(t + "_sword", 1);
   }
-  json sk = json::object(); for (auto& d : magicData().skills) sk[d.key] = skillXpFor(S); p.stats["skills"] = sk;
-  int pts = statPointsEarned(p);
-  int* st[] = {&p.statCon, &p.statStr, &p.statAgi, &p.statInt, &p.statLck, &p.statFoc};
-  for (int* s : st) *s = 0;
-  for (int i = 0; pts > 0 && i < 6 * bal::STAT_CAP; i++) if (*st[i % 6] < bal::STAT_CAP) { (*st[i % 6])++; pts--; }
+  for (auto& s : p.armor) if (!s.empty()) s.tag = json{{"gx", gearXpFor(S)}};
+  if (!p.inv[0].empty()) p.inv[0].tag = json{{"gx", gearXpFor(S)}};
   p.recalcMax(); p.hp = p.maxHp; p.secondChanceCd = 1e9f; p.invuln = 0; p.dead = false;
 }
 static Creature* foe(Level& lv, Player& p, int lvl, bool elite) {
@@ -112,76 +110,16 @@ int main(int argc, char** argv) {
   Player& p = *static_cast<Player*>(lv->spawn(std::move(pp)));
   lv->tick(TICK_DT);
 
-  printf("[stat points: none wasted]\n");
-  {
-    dress(p, 0, 99);
-    const int earned = statPointsEarned(p);
-    check(earned == (14 * 99 - 14) / bal::STAT_EVERY, "all skills 99: " + std::to_string(earned) + " stat points (a point every " + std::to_string(bal::STAT_EVERY) + " levels gained)");
-    { Player fresh; check(statPointsEarned(fresh) == 0, "a new character has none"); }
-    check(6 * bal::STAT_CAP >= earned, "six stats x " + std::to_string(bal::STAT_CAP) + " = " + std::to_string(6 * bal::STAT_CAP) + ": room for every point to the end");
-    check(p.statCon + p.statStr + p.statAgi + p.statInt + p.statLck + p.statFoc == earned, "...all of them spent");
-  }
-
-  printf("[every stat does what it says]\n");
-  {
-    dress(p, 0, 1);
-    Player& q = p;
-    auto with = [&](int* stat, int v, auto f) { const int keep = *stat; *stat = v; q.recalcMax(); combatRpgTick(*lv, q, TICK_DT); auto r = f(); *stat = keep; q.recalcMax(); return r; };
-    const int C = bal::STAT_CAP;
-    // Constitution: stamina, health, less harm
-    float st0 = with(&q.statCon, 0, [&] { return q.maxStamina; }), st1 = with(&q.statCon, C, [&] { return q.maxStamina; });
-    float hp0 = with(&q.statCon, 0, [&] { return q.maxHp; }), hp1 = with(&q.statCon, C, [&] { return q.maxHp; });
-    float rd = with(&q.statCon, C, [&] { return conReduction(q); });
-    check(st1 > st0 && hp1 > hp0 && rd > 0 && rd <= bal::CON_REDUCE_CAP, "Constitution: stamina " + std::to_string((int)st0) + " -> " + std::to_string((int)st1) + ", health " + std::to_string((int)hp0) + " -> " + std::to_string((int)hp1) + ", " + std::to_string((int)std::lround(rd * 100)) + "% less harm");
-    {   // ...and a real blow lands softer
-      Creature* m = foe(*lv, q, 1, false);
-      auto blow = [&](int con) { q.statCon = con; q.recalcMax(); double sum = 0; for (int i = 0; i < 40; i++) { q.hp = q.maxHp; q.invuln = 0; m->attackCd = 0; m->atkMove = 0; m->atkHit.clear(); m->meleeAt(*lv, q, 1.f, 0.f); landMob(*lv, *m); sum += q.maxHp - q.hp; } return sum; };
-      const double b0 = blow(0), b1 = blow(C);
-      q.statCon = 0; q.recalcMax(); m->removed = true;
-      check(b1 < b0, "...a ghoul's blows: " + std::to_string(b0 / 40).substr(0, 4) + " -> " + std::to_string(b1 / 40).substr(0, 4) + " a hit");
-    }
-    check(with(&q.statStr, C, [&] { return strDamageFactor(q); }) > 1.25f, "Strength: melee damage x" + std::to_string(strDamageFactor(q)).substr(0, 4) + " -> x" + std::to_string(with(&q.statStr, C, [&] { return strDamageFactor(q); })).substr(0, 4));
-    float mv0 = with(&q.statAgi, 0, [&] { return moveFactor(q); }), mv1 = with(&q.statAgi, C, [&] { return moveFactor(q); });
-    float dc0 = with(&q.statAgi, 0, [&] { return dodgeCost(q); }), dc1 = with(&q.statAgi, C, [&] { return dodgeCost(q); });
-    float dt0 = with(&q.statAgi, 0, [&] { return dodgeTime(q); }), dt1 = with(&q.statAgi, C, [&] { return dodgeTime(q); });
-    float as1 = with(&q.statAgi, C, [&] { return attackSpeedFactor(q); }), ds1 = with(&q.statAgi, C, [&] { return drawSpeedFactor(q); });
-    check(mv1 > mv0 && mv1 <= bal::MOVE_FACTOR_MAX && dc1 < dc0 && dt1 > dt0 && as1 > 1 && ds1 > 1,
-          "Agility: speed x" + std::to_string(mv1).substr(0, 4) + ", roll " + std::to_string((int)dc0) + " -> " + std::to_string((int)dc1) + " stamina, " + std::to_string(dt1).substr(0, 4) + " s safe, swings/draws x" + std::to_string(as1).substr(0, 4));
-    {   // ...a real swing recovers sooner
-      q.inv[0] = ItemStack("iron_sword", 1);
-      Creature* m = foe(*lv, q, 1, false);
-      auto cd = [&](int agi) { q.statAgi = agi; q.attackCd = 0; attackEntity(*lv, q, *m, 1, 1, false, true); m->hp = m->maxHp; return q.attackCd; };
-      const float c0 = cd(0), c1 = cd(C);
-      q.statAgi = 0; m->removed = true; q.inv[0].clear();
-      check(c1 < c0, "...a sword's recovery " + std::to_string(c0).substr(0, 4) + " -> " + std::to_string(c1).substr(0, 4) + " s");
-    }
-    float mana0 = with(&q.statInt, 0, [&] { return manaMax(q); }), mana1 = with(&q.statInt, C, [&] { return manaMax(q); });
-    float rg0 = with(&q.statInt, 0, [&] { return manaRegen(q); }), rg1 = with(&q.statInt, C, [&] { return manaRegen(q); });
-    check(mana1 > mana0 && rg1 > rg0 && with(&q.statInt, C, [&] { return spellPowerFactor(q); }) > 1.2f, "Intelligence: mana " + std::to_string((int)mana0) + " -> " + std::to_string((int)mana1) + ", regeneration and spell power up");
-    check(with(&q.statLck, C, [&] { return critChance(q); }) > 0.1f && with(&q.statLck, C, [&] { return lootLuck(q); }) > 0, "Luck: crit chance and loot luck");
-    check(with(&q.statFoc, C, [&] { return postureFactor(q); }) > 1.4f, "Focus: posture damage x" + std::to_string(with(&q.statFoc, C, [&] { return postureFactor(q); })).substr(0, 4));
-  }
-
   printf("[every talent attribute is read, and capped]\n");
   {
     // the attributes the systems read: the capped ones in TALENTS and these, read where they are used
     std::set<std::string> known = {"health", "mana", "mana_regen", "armor", "spell_resist", "spell_power", "damage", "stamina", "crit_chance", "crit_damage"};
     for (auto& r : bal::TALENTS) known.insert(r.attr);
-    std::set<std::string> unread; int nodes = 0, bonuses = 0;
-    for (const SkillTree& t : skillTrees()) for (const TreeNode& n : t.nodes) { nodes++; for (auto& b : n.bonus) { bonuses++; if (!known.count(b.attr) && b.attr.rfind("spell_power.", 0) != 0 && !(b.attr.rfind("grant_spell.", 0) == 0 && magicData().spell(b.attr.substr(12)))) unread.insert(b.attr); } }
-    if (skillTrees().empty()) printf("     (no skill-tree data here: data/skilltree.json is missing; checking the rules alone)\n");
+    std::set<std::string> unread;
+    for (const char* g : {"ruby", "sapphire", "emerald", "diamond", "amethyst_shard", "amber_gem", "zanite_gemstone", "quartz", "echo_shard", "mese_crystal"})
+      if (const GemDef* d = gemOf(g)) if (!known.count(d->attr) && std::string(d->attr).rfind("spell_power.", 0) != 0) unread.insert(d->attr);
     std::string list; for (auto& u : unread) list += " " + u;
-    // every node does something and says what: a bonus, and words for it (no "(stealth)"-style stand-ins left by the import)
-    {
-      std::string empty, vague; int bare = 0, unclear = 0;
-      for (const SkillTree& t : skillTrees()) for (const TreeNode& n : t.nodes) {
-        if (n.bonus.empty()) { bare++; if (bare <= 6) empty += " " + n.id; }
-        if (n.desc.empty() || n.desc.find('(') != std::string::npos || n.desc.find("+-") != std::string::npos) { unclear++; if (unclear <= 6) vague += " " + n.id + " \"" + n.desc + "\""; }
-      }
-      check(bare == 0, "every tree node gives something (" + std::to_string(bare) + " give nothing" + (empty.empty() ? "" : ":" + empty + (bare > 6 ? " ..." : "")) + ")");
-      check(unclear == 0, "every tree node says what it gives in plain words (" + std::to_string(unclear) + " don't" + (vague.empty() ? "" : ":" + vague + (unclear > 6 ? " ..." : "")) + ")");
-    }
-    check(unread.empty(),"every attribute in the trees (" + std::to_string(nodes) + " nodes, " + std::to_string(bonuses) + " bonuses) has a reader" + (list.empty() ? "" : ":" + list));
+    check(unread.empty(), "every attribute a gem gives has a reader" + (list.empty() ? "" : ":" + list));
     // everything, a hundred times over: still within the caps
     json big = json::object();
     for (auto& r : bal::TALENTS) big[r.attr] = json::array({100.f, 100.f});
@@ -215,7 +153,7 @@ int main(int argc, char** argv) {
     p.stats.erase("attrBonus");
   }
 
-  printf("[the trees' own mechanics do what their nodes say]\n");
+  printf("[the gear's attributes do what they say (sim/talent_fx.h)]\n");
   {
     dress(p, 0, 1);
     {   // the ground under the tests (a creature ticks only where its chunk is there)
@@ -338,14 +276,7 @@ int main(int argc, char** argv) {
       const auto ks = knownSpells(p);
       const bool viaBonus = std::find(ks.begin(), ks.end(), "fireball") != ks.end();
       none();
-      bool viaNode = true;
-      if (!skillTrees().empty()) {
-        p.stats["tree"] = json{{"nodes", json::array({"m_frost6"})}};
-        const auto kn = knownSpells(p);
-        viaNode = std::find(kn.begin(), kn.end(), "icenova") != kn.end();
-        treeReset(p);
-      }
-      check(before && viaBonus && viaNode && knownSpells(p).empty(), "grant_spell: Fireball known from a bonus, Ice Nova from Winter's Heart, gone again on a reset");
+      check(before && viaBonus && knownSpells(p).empty(), "grant_spell: Fireball known from a bonus, gone again when it goes");
     }
     none(); p.stats.erase("attrBonus");
   }
@@ -361,9 +292,9 @@ int main(int argc, char** argv) {
     int real = 0; std::set<std::string> kinds;
     for (int i = 0; i < 60; i++) { ItemStack g = mobGearRoll(e, i / 60.0, (i * 7 % 60) / 60.0, 0.5); if (!g.empty() && toolMaxDurability(g) > 0 && g.d > 0) real++, kinds.insert(g.id); }
     check(real == 60, "gear it drops is real, worn gear (" + std::to_string(kinds.size()) + " kinds)");
-    p.statLck = bal::STAT_CAP;
-    check(mobLoot(10, false, &p).chanceMul > mobLoot(10, false, nullptr).chanceMul + 0.15f, "Luck: better drops");
-    p.statLck = 0;
+    p.stats["attrBonus"] = json{{"luck", {4.f, 0.f}}};
+    check(mobLoot(10, false, &p).chanceMul > mobLoot(10, false, nullptr).chanceMul + 0.15f, "luck (a gem's, a roll's): better drops");
+    p.stats.erase("attrBonus");
     // a real kill: an elite at level 40 against a level-1 one, counted over many deaths
     auto haul = [&](int lvl, bool elite) {
       int items = 0;
@@ -378,74 +309,6 @@ int main(int argc, char** argv) {
     };
     const int h1 = haul(1, false), h40 = haul(40, true);
     check(h40 > h1 * 1.5, "forty ghouls' drops: level 1 " + std::to_string(h1) + " stacks, elite level 40 " + std::to_string(h40));
-  }
-
-  printf("[skills grow from play]\n");
-  {
-    dress(p, 0, 1);
-    json sk = json::object(); for (auto& d : magicData().skills) sk[d.key] = 0; p.stats["skills"] = sk;
-    PlayerController pc(*lv, p);
-    World& w = lv->world(0);
-    const BlockId logB = reg().blockId("birch_log"), stone = reg().blockId("stone");
-    for (double t0 = nowSeconds(); !w.chunk(DIM_OVERWORLD, 0, 0) && nowSeconds() - t0 < 60;) { w.stream({{p.pos, 1, false}}, 20); std::this_thread::sleep_for(std::chrono::milliseconds(20)); }   // (the ground about you loaded)
-    for (int x = 4; x < 10; x++) for (int z = 4; z < 10; z++) for (int y = 710; y < 714; y++) w.setBlock(x, y, z, AIR);
-    w.setBlock(5, 710, 5, logB);
-    p.inv[0] = ItemStack("iron_axe", 1); p.selected = 0;
-    pc.breakBlock(5, 710, 5);
-    check(skillXp(p, "woodcutting") > 0, "breaking a log: Woodcutting +" + std::to_string((int)skillXp(p, "woodcutting")));
-    w.setBlock(6, 710, 6, stone);
-    p.inv[0] = ItemStack("iron_pickaxe", 1);
-    const float slow = pc.breakTime(stone, nullptr);
-    pc.breakBlock(6, 710, 6);
-    const double mined = skillXp(p, "mining");
-    check(mined > 0, "breaking stone: Mining +" + std::to_string((int)mined));
-    bus.emit("blockPlace", json::array({p.name, 7, 710, 7, "stone"})); w.setBlock(7, 710, 7, stone);
-    pc.breakBlock(7, 710, 7);
-    check(skillXp(p, "mining") == mined, "...but not a block you put there yourself");
-    p.stats["skills"]["mining"] = skillXpFor(99);
-    check(pc.breakTime(stone, nullptr) < slow * 0.9f, "Mining 99 digs faster (" + std::to_string(slow).substr(0, 4) + " -> " + std::to_string(pc.breakTime(stone, nullptr)).substr(0, 4) + " s)");
-    bus.emit("skillGain", json::array({p.name, "farming", 30}));
-    check(skillXp(p, "farming") == 30, "the \"skillGain\" event (watering, machines) is heard");
-    skillQueueSmelt(p, "cooked_beef", 2); skillQueueSmelt(p, "iron_ingot", 3);
-    skillsTick(*lv, p);
-    check(skillXp(p, "cooking") > 0 && skillXp(p, "smithing") > 0 && !p.data.contains("smeltTaken"), "taking a furnace's food and ingots: Cooking and Smithing (once)");
-    p.stats["skills"]["cooking"] = skillXpFor(99);
-    check(cookingHealFactor(p) > 1.2f, "Cooking 99: food heals x" + std::to_string(cookingHealFactor(p)).substr(0, 4));
-    p.inv[0] = ItemStack("iron_sword", 1);
-    Creature* m = foe(*lv, p, 1, false);
-    auto swing = [&] { m->hp = m->maxHp = 1000; p.attackCd = 0; m->staggerT = 0; m->posture = 0; m->invulnT = 0; return attackEntity(*lv, p, *m, 1, 1, false, true); };
-    swing();   // (the first blow lands on an unaware one: a sneak attack)
-    p.stats["skills"]["melee"] = 0.0; double loSum = 0; for (int i = 0; i < 20; i++) loSum += swing();
-    check(skillXp(p, "melee") > 0, "a blow that lands: Melee +" + std::to_string((int)skillXp(p, "melee")));
-    p.stats["skills"]["melee"] = skillXpFor(99);
-    double hiSum = 0; for (int i = 0; i < 20; i++) hiSum += swing();
-    m->removed = true;
-    check(hiSum > loSum * 1.1, "Melee 99 hits harder (" + std::to_string(loSum / 20).substr(0, 4) + " -> " + std::to_string(hiSum / 20).substr(0, 4) + " a blow)");
-    Creature* c1 = spawnCreature(*lv, 0, "cow", p.pos + vec3(3, 0, 0)); Creature* c2 = spawnCreature(*lv, 0, "cow", p.pos + vec3(3.5f, 0, 0));
-    if (c1 && c2) {
-      c1->data["fedBy"] = p.name; c1->loveT = c2->loveT = 30;
-      c1->breedWith(*lv, *c2);
-      check(skillXp(p, "taming") > 0 && !c1->data.contains("fedBy"), "two animals you fed breed: Taming +" + std::to_string((int)skillXp(p, "taming")));
-      c1->removed = c2->removed = true;
-      for (auto& en : lv->entities()) if (en->type == "cow") en->removed = true;
-    } else check(false, "cows to breed");
-    p.inv[0].clear();
-    lv->tick(TICK_DT);
-  }
-
-  printf("[two kinds of level, told apart]\n");
-  {
-    fx.msgs.clear();
-    grantXP(*lv, p, 100000);
-    check(fx.heard("Experience level"), "the experience level: \"Experience level N!\"");
-    json sk = json::object(); for (auto& d : magicData().skills) sk[d.key] = 0; p.stats["skills"] = sk;
-    skillGain(*lv, p, "mining", skillXpFor(5));
-    check(fx.heard("Mining skill level 5!"), "a skill's level: \"Mining skill level 5!\"");
-    check(!fx.heard("talent point"), "no talent point for the first few levels");
-    skillGain(*lv, p, "mining", skillXpFor(10) - skillXpFor(5));
-    check(fx.heard("Mining 10: a talent point to spend"), "a skill's tenth level names a talent point");
-    skillGain(*lv, p, "melee", skillXpFor(5));
-    check(fx.heard("a stat point to spend"), "...and the stat point it brings is named");
   }
 
   printf("[ore ladder: copper < bronze < iron < steel < mithril < adamantite]\n");
@@ -472,11 +335,11 @@ int main(int argc, char** argv) {
     check(std::fabs(sp - ip) < 0.01f, "silver boots match iron (" + std::to_string(sp) + ")");
   }
 
-  printf("[the fight table: gear tier x skill level vs a ghoul of level x elite]\n");
-  printf("     %-11s %5s %4s | %-21s | %-21s\n", "gear", "skill", "lvl", "plain: TTK / TTD s", "elite: TTK / TTD s");
+  printf("[the fight table: gear tier x gear level vs a ghoul of level x elite]\n");
+  printf("     %-11s %5s %4s | %-21s | %-21s\n", "gear", "glvl", "lvl", "plain: TTK / TTD s", "elite: TTK / TTD s");
   bool bandsOk = true; std::string why;
   for (int i = 0; i <= 4; i++) {
-    const int tier = i, S = SKILL[std::max(0, i - 1)];   // gear and skill grow together: none/1, copper/1, iron/25, diamond/50, adamantite/99
+    const int tier = i, S = SKILL[std::max(0, i - 1)];   // gear and its level grow together: none/1, copper/1, iron/10, diamond/25, adamantite/50
     dress(p, tier, S);
     const int L = playerCombatLevel(p);
     for (int dl : {0, 3}) {
@@ -501,27 +364,28 @@ int main(int argc, char** argv) {
     p.stats["attrBonus"] = json{{"damage", {2.5f, 0.15f}}, {"health", {5.f, 0.f}}};
     Fight spent = fight(*lv, p, 1, 25, land, false, 6);
     p.stats.erase("attrBonus");
-    check(spent.ttk < empty.ttk * 0.85, "a spent tree kills a same-level ghoul faster (" + std::to_string(empty.ttk) + " -> " + std::to_string(spent.ttk) + ")");
+    check(spent.ttk < empty.ttk * 0.85, "gems of damage and health kill a same-level ghoul faster (" + std::to_string(empty.ttk) + " -> " + std::to_string(spent.ttk) + ")");
     check(spent.ttd > empty.ttd, "...and lasts longer (" + std::to_string(empty.ttd) + " -> " + std::to_string(spent.ttd) + ")");
   }
   {   // never immune, either way: the best gear and every stat against a level-1 ghoul still hurts; an ungeared novice vs a high level falls fast
-    dress(p, 4, 99);
-    Fight f = fight(*lv, p, 4, 99, 1, false, 3);
-    check(f.ttd < 600, "adamantite and every skill at 99 vs a level-1 ghoul: it still hurts you (TTD " + std::to_string((int)f.ttd) + " s)");
+    dress(p, 4, 50);
+    Fight f = fight(*lv, p, 4, 50, 1, false, 3);
+    check(f.ttd < 600, "adamantite at level 50 vs a level-1 ghoul: it still hurts you (TTD " + std::to_string((int)f.ttd) + " s)");
     Fight g = fight(*lv, p, 0, 1, 60, true, 2);
     check(g.ttd < g.ttk, "bare hands, level 1 vs a level-60 elite: run (TTK " + std::to_string((int)g.ttk) + " s, TTD " + std::to_string((int)g.ttd) + " s)");
   }
 
-  {   // progress, not distance: the tier rises with chapters, bosses and skills; the same chest gives more at a higher one; the creature band follows, capped
+  {   // progress, not distance: the tier rises with chapters, bosses and gear; the same chest gives more at a higher one; the creature band follows, capped
     Player q;
     const int t0 = progressTier(q);
     for (int i = 0; i < 4; i++) q.data["deeds"]["got"]["ch:c" + std::to_string(i)] = 1;
     const int t1 = progressTier(q);
     q.data["deeds"]["got"]["boss:wither"] = 1; q.data["deeds"]["got"]["boss:dragon"] = 1;
     const int t2 = progressTier(q);
-    for (const char* sk : {"melee", "mining", "defence", "archery", "exploring", "woodcutting"}) q.stats["skills"][sk] = skillXpFor(60);
+    { static const char* A[4] = {"adamantite_helmet", "adamantite_chestplate", "adamantite_leggings", "adamantite_boots"};
+      for (int i = 0; i < 4; i++) { q.armor[i] = ItemStack(A[i], 1); q.armor[i].tag = json{{"gx", gearXpFor(40)}}; } }
     const int t3 = progressTier(q);
-    check(t0 < t1 && t1 < t2 && t2 <= t3 && t3 <= bal::TIER_MAX, "tier rises with chapters (" + std::to_string(t0) + " -> " + std::to_string(t1) + "), bosses (" + std::to_string(t2) + ") and skills (" + std::to_string(t3) + ")");
+    check(t0 < t1 && t1 < t2 && t2 <= t3 && t3 <= bal::TIER_MAX, "tier rises with chapters (" + std::to_string(t0) + " -> " + std::to_string(t1) + "), bosses (" + std::to_string(t2) + ") and gear (" + std::to_string(t3) + ")");
     long n0 = 0, n1 = 0; const int N = 400;
     for (int i = 0; i < N; i++) {
       Mulberry32 r(1000 + i); json a = structLoot("temple", r), b = a;

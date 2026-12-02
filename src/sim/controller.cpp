@@ -1,6 +1,8 @@
 // sim/controller.cpp — port of game/local.js (LocalPlayer.update/interact/use/mining/breaking/tree
 // felling/breath/fire/falls/drop/pick block), fairplay.js (food over time), itemfix.js (eating for
 // effect, the off hand), blocks2.js (bow and arrows) and blockfx.js (cracks that mend).
+#include "sim/gear_stats.h"
+#include "sim/tech.h"
 #include "sim/suit.h"
 #include "sim/crafting.h"
 #include "sim/attach_play.h"
@@ -16,7 +18,7 @@
 #include "world/dirs.h"
 #include "sim/balance.h"
 #include "sim/talent_fx.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 #include "sim/weapon_quality.h"
 #include "sim/station_work.h"
 #include "sim/hands.h"
@@ -65,7 +67,6 @@ namespace dq {
 bool isCampfire(BlockId id);   // sim/camping.h (its header clashes with sim/gameplay.h here)
 // (declared out here: MSVC gives a function declared inside a block the global namespace, so these never linked on Windows)
 // the paths' talents (sim/villager_quests.cpp) and a poisoned arrow (sim/mob_combat.cpp)
-float pathArrowFactor(const Player& p, float distance); bool pathArrowPoisons(const Player& p); bool pathQuiverSaves(const Player& p);
 void poisonCreature(Entity& e, float secs);
 }
 
@@ -152,6 +153,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   World& w = world();
   if (p.dead) { mining.active = false; return; }
   combatRpgInput(lv, p, in, dt);
+  if (in.techHead) techHeadPress(lv, p);   // the head tech (sim/tech.h)
   p.yaw -= in.lookX; p.pitch = clampv(p.pitch - in.lookY, -1.55f, 1.55f);
   if (in.place) {
     // a Smooth world, ground in hand: the key puts it into the land, or down as cubes (world/land.h); else slabs and stairs
@@ -776,7 +778,7 @@ float PlayerController::breakTime(BlockId id, const RayHit* hit) {
     if (ok) t2 *= std::min(3.f, 1 + 0.1f * (logs.size() - 1));
   }
   if (p.contacts.eyeWater) t2 *= 3;
-  t2 /= skillBreakDivisor(p, b, p.inv[p.selected]);   // Mining/Woodcutting/Excavation, a well-used tool, the perks (sim/skills.h)
+  t2 /= gearBreakDivisor(p, b, p.inv[p.selected]);   // a well-used tool, haste (sim/gear_level.h)
   for (auto& h : hooks().breakTime) t2 = h(*this, id, t2);
   return std::max(0.05f, t2);
 }
@@ -818,7 +820,7 @@ void PlayerController::breakBlock(int x, int y, int z) {
   }
   bool harvest = canHarvest(id);
   u8 meta = w.getMeta(x, y, z);
-  const bool placed = skillTakePlaced(lv, p.realm, x, y, z);   // (put there by a player: no skill for breaking it)
+  const bool placed = blockTakePlaced(lv, p.realm, x, y, z);   // (put there by a player: the tool doesn't level on it)
   if (json* ent = w.blockEntity(x, y, z)) { json copy = *ent; spillEntity(lv, w, copy, x, y, z); }
   w.setBlock(x, y, z, AIR, 0, SetFlags::Urgent);
   afterBreak(x, y, z, id, meta);
@@ -834,7 +836,7 @@ void PlayerController::breakBlock(int x, int y, int z) {
   if (!p.creative() && bhas(id, BF::IsLeaves) && immersive(lv) && rnd() < LEAF_STICK_CHANCE) dropItem(lv, p.realm, ItemStack("stick", 1), c, true, (const vec3*)nullptr);   // immersive: sticks from leaves
   if (harvest && b.num("xp") > 0) { vec3 at(x + 0.5f, y + 0.8f, z + 0.5f); grantXP(lv, p, (int)b.num("xp"), &at); }
   if (!p.creative()) onBlockBroken(lv, p, x, y, z, b, meta, harvest, placed);   // the gathering skills, their luck and perks (sim/skills.h)
-  wearHeld(lv, p, b.hardness > 0 && !(bhas(id, BF::IsLog) && woodcuttingSavesWear(p)) && !toolSavesWear(p, b) ? 1 : 0);   // (Heartwood: a log spares the axe half the time)
+  wearHeld(lv, p, b.hardness > 0 ? 1 : 0);
   p.stats["blocksMined"] = p.stats.value("blocksMined", 0) + 1;
 }
 
@@ -922,12 +924,11 @@ void PlayerController::fellTree(int x, int y, int z, const std::vector<std::arra
       const std::string lk = R.block((BlockId)logs[0][3]).key;
       sap = lk == "log" ? "sapling" : endsWith(lk, "_log") ? lk.substr(0, lk.size() - 4) + "_sapling" : "";
     }
-    woodcuttingFelled(p, counts, extras, sap);
   }
-  if (!p.creative()) {   // Woodcutting: each log of the felled tree (none for logs a player put there)
-    double xp = 0; BlockSkill sk;
-    for (auto& l : logs) if (blockSkill(R.block((BlockId)l[3]), sk) && !skillTakePlaced(lv, p.realm, l[0], l[1], l[2])) xp += sk.xp;
-    if (xp > 0) { skillGain(lv, p, "woodcutting", xp); gearGain(lv, p, p.inv[p.selected], (double)logs.size()); }
+  if (!p.creative()) {   // the axe levels: each log of the felled tree (none for logs a player put there)
+    int grown = 0;
+    for (auto& l : logs) if (!blockTakePlaced(lv, p.realm, l[0], l[1], l[2])) grown++;
+    if (grown > 0) gearGain(lv, p, p.inv[p.selected], (double)grown);
   }
   for (auto& l : logs) w.setBlock(l[0], l[1], l[2], AIR, 0, SetFlags::Urgent);
   for (auto& l : leaves) w.setBlock(l[0], l[1], l[2], AIR, 0, SetFlags::Urgent);
@@ -942,7 +943,7 @@ void PlayerController::fellTree(int x, int y, int z, const std::vector<std::arra
     dropLooseBranches(lv, w, cut, !p.creative());
   }
   sfxMaterial(lv, "wood", "break", vec3(x, y, z));
-  wearHeld(lv, p, woodcuttingFellWear(p, (int)logs.size()));   // (Heartwood halves it)
+  wearHeld(lv, p, (int)std::ceil(logs.size() / 2.0));
   p.stats["blocksMined"] = p.stats.value("blocksMined", 0) + (int)logs.size();
   int got = 0; for (auto& [k, n] : counts) got += n;
   toastMsg("Timber! " + std::to_string(got) + " logs", "good");
@@ -958,7 +959,7 @@ void PlayerController::useOffhand(bool repeat, const PlayerInput& in) {
 bool interactable(BlockId id) {
   const BlockDef& b = reg().block(id);
   static const char* keys[] = {"anvil", "enchant", "brewing", "grindstone", "loom", "smithing", "cartography", "fletching", "composter", "cauldron", "lectern", "barrel", "chest", "furnace", "smoker", "crafting", "table", "bench", "bed", "door", "gate", "trapdoor", "bell", "note", "jukebox", "shelf", "bookcase", "campfire", "cooking", "altar", "forge", "press", "mill", "rack", "stand"};
-  for (const char* k : {"container", "table", "furnace", "lectern", "station", "enderChest", "partyChest", "machine", "stonecutter", "jukebox", "bed", "door", "trapdoor", "noteBlock", "bellBlock", "cauldron", "pile", "placedBackpack", "frame", "sign", "pot", "respecShrine"}) if (b.has(k)) return true;
+  for (const char* k : {"container", "table", "furnace", "lectern", "station", "enderChest", "partyChest", "machine", "stonecutter", "jukebox", "bed", "door", "trapdoor", "noteBlock", "bellBlock", "cauldron", "pile", "placedBackpack", "frame", "sign", "pot"}) if (b.has(k)) return true;
   if (b.has("grave") || b.has("rs") || b.has("carry")) return true;   // (your grave, levers and buttons, things you pick up)
   if (reg().tShape[id] == ShapeKind::Gate) return true;
   for (const char* k : keys) if (b.key.find(k) != std::string::npos) return true;
@@ -1170,7 +1171,6 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
     }
     if (reg().block(hit->id).key == "bellows" && held.empty() && bellowsPump(w, b.x, b.y, b.z)) {   // pumped by hand
       swingArm(); sfxMaterial(lv, "wool", "step", vec3(b) + vec3(0.5f));
-      if (p.age - p.data.value("bellowsAt", -1e9) >= workxp::BELLOWS_GAP) { p.data["bellowsAt"] = p.age; workXp(lv, p, "smithing", workxp::BELLOWS); }   // (sim/deeds.h)
       return;
     }
     if (reg().block(hit->id).key == "forge") {
@@ -1397,8 +1397,7 @@ bool PlayerController::eatFood(ItemStack& held, const ItemDef& def, bool repeat)
       if (--held.n <= 0) held.clear();
       p.eatAnim = EAT_ANIM; sfxUi(lv, p, held.id.find("bottle") != std::string::npos || held.id.find("stew") != std::string::npos || held.id.find("soup") != std::string::npos ? "drink" : "eat");
       p.data.erase("hurtLimbT"); p.data.erase("hurtLeg"); p.data.erase("hurtArm");
-      p.foodCd = FOOD_CD * foodWaitFactor(p);   // (Quick Bite)
-      if (const float rg = feastRegenSecs(p); rg > 0) giveEffect(lv, p, "regen", rg);   // (Feast: sim/skills.h)
+      p.foodCd = FOOD_CD;
       if (lv.events) lv.events->emit("foodEffect", json::array({p.name, def.key, food.value("effect", json()), food.value("cure", json())}));
       if (def.has("bowl") || def.has("returns")) { ItemStack bw(def.str("returns", "bowl"), 1); if (held.empty()) held = bw; else giveItem(lv, p, bw); }
       return true;
@@ -1410,7 +1409,7 @@ bool PlayerController::eatFood(ItemStack& held, const ItemDef& def, bool repeat)
     return true;
   }
   if (p.foodCd > 0) { if (!repeat && !chewTip) { chewTip = true; toastMsg("Still chewing \xE2\x80\x94 food heals over a few seconds"); } return true; }
-  float heal = food.value("heal", 0.0f) * cookingHealFactor(p), now = heal > 1 ? heal / 2 : heal;   // (Cooking: food heals more)
+  float heal = food.value("heal", 0.0f), now = heal > 1 ? heal / 2 : heal;
   if (heal > 1) p.foodPool += heal - now;
   float healed = p.heal(now);
   p.data.erase("hurtLimbT"); p.data.erase("hurtLeg"); p.data.erase("hurtArm");   // eating sets a hurt limb right
@@ -1418,9 +1417,7 @@ bool PlayerController::eatFood(ItemStack& held, const ItemDef& def, bool repeat)
   p.eatId = held.id;
   if (--held.n <= 0) held.clear();
   p.eatAnim = EAT_ANIM; sfxUi(lv, p, "eat"); sfxUi(lv, p, "heal");
-  p.foodCd = FOOD_CD * foodWaitFactor(p);   // (Quick Bite)
-  perkOnEat(lv, p);   // (Warm Belly)
-  if (const float rg = feastRegenSecs(p); rg > 0) giveEffect(lv, p, "regen", rg);   // (Feast: sim/skills.h)
+  p.foodCd = FOOD_CD;
   vec3 L = lookVector(p.yaw, p.pitch);
   burst(lv, p.pos + vec3(L.x * 0.4f, p.eye - 0.25f, L.z * 0.4f), icon, 8, 0.6f);
   char buf[32]; snprintf(buf, sizeof buf, "+%g \xE2\x99\xA5", healed / 2);
@@ -1516,10 +1513,9 @@ public:
           src.knock *= data.value("knockMul", 1.f); src.pierce = data.value("pierce", 0.f);   // (the archer's talents)
           src.ench = data.value("ench", 0);
           Entity* o = owner ? lv.entity(owner) : nullptr;
-          // the Ranger's path (Eagle Eye, Deadeye at range, Poisoned Tips: sim/villager_quests.cpp)
-          float pk = o && o->isPlayer() ? pathArrowFactor(*static_cast<Player*>(o), glm::distance(o->pos, e->pos)) : 1.f;
-          if (o && o->isPlayer()) pk *= skillHitFactor(*static_cast<Player*>(o), "archery", ItemStack()) * archeryRangeFactor(*static_cast<Player*>(o), glm::distance(o->pos, e->pos))
-                                         * arrowTechniqueFactor(*static_cast<Player*>(o), *e, glm::distance(o->pos, e->pos));   // the Archery skill, Eagle Eye (sim/skills.h)
+          // (the bow's own level is in the arrow's speed: its damage follows it; gems: far shot, first strike, backstab)
+          float pk = 1.f;
+          if (o && o->isPlayer()) pk *= arrowTechniqueFactor(*static_cast<Player*>(o), *e, glm::distance(o->pos, e->pos));
           const float hp0 = e->hp;
           float dealt = damageEntity(lv, *e, std::max(1.f, std::round(data.value("damage", 3.0f) * pk * speed / 30)), src);
           if (dealt <= 0 && (e->type == "wither" || e->type == "wither_storm") && e->hp > 0) {
@@ -1535,7 +1531,6 @@ public:
             return;
           }
           if (dealt > 0 && o && o->isPlayer() && !e->isPlayer() && !e->ghost) onPlayerHitMob(lv, *static_cast<Player*>(o), *e, "archery", dealt, hp0);   // (Archery grows with the arrows that land)
-          if (dealt > 0 && o && o->isPlayer() && !e->isPlayer() && pathArrowPoisons(*static_cast<Player*>(o))) poisonCreature(*e, 4);
           if (dealt > 0 && o && o->isPlayer() && !e->isPlayer() && !e->ghost) talentOnHit(lv, *static_cast<Player*>(o), *e, dealt);   // (the trees: sim/talent_fx.h)
           if ((data.value("flame", false) || data.value("fire", false)) && !e->isPlayer()) igniteEntity(*e, data.value("fire", false) ? 8 : 5);
           if (dealt > 0 && o && o->isPlayer()) { char buf[16]; snprintf(buf, sizeof buf, "%g", std::round(dealt * 10) / 10); floatText(lv, *static_cast<Player*>(o), e->pos + vec3(0, e->h + 0.2f, 0), buf, "#ffffff"); }
@@ -1593,7 +1588,7 @@ void PlayerController::updateHeldTools(float dt, const PlayerInput& in) {
         float power = std::min(1.f, bowPull);
         bool goldShot = false;
         std::string kind = "arrow";
-        const bool kept = !p.creative() && archeryKeepsArrow(p);   // Retrieval: this shot doesn't use its arrow (sim/skills.h)
+        const bool kept = false;
         bool fromStack = false;
         if (isArrow(p.offhand[0])) { kind = p.offhand[0].id; fromStack = true; if (!p.creative() && !kept && --p.offhand[0].n <= 0) p.offhand[0].clear(); }
         else if (std::string q = p.creative() ? std::string() : quiverTake(p); !q.empty()) {
@@ -1604,7 +1599,7 @@ void PlayerController::updateHeldTools(float dt, const PlayerInput& in) {
         else goldShot = golden && !p.creative();
         const ItemDef* ad = reg().item(kind);
         const json arrowProps = ad && ad->props.contains("arrow") && ad->props["arrow"].is_object() ? ad->props["arrow"] : json::object();
-        vec3 L = lookVector(p.yaw, p.pitch); float sp = (8 + power * 30) * arrowProps.value("speed", 1.0f) * arrowSpeedFactor(p) * archerySpeedFactor(p);   // (Steady Aim)
+        vec3 L = lookVector(p.yaw, p.pitch); float sp = (8 + power * 30) * arrowProps.value("speed", 1.0f) * arrowSpeedFactor(p) * (1 + gearBonus(p.inv[p.selected], 0.2f));   // (the bow's own level: sim/gear_level.h)
         // the trees' arrow_return: now and then the arrow taken is given back at once (not with Retrieval's, which never took it),
         // so the one loosed can't be picked up as well
         const bool tKept = !kept && !p.creative() && !goldShot && !enchInfinity(held) && rnd() < talent(p, "arrow_return");
@@ -1637,7 +1632,6 @@ void PlayerController::updateHeldTools(float dt, const PlayerInput& in) {
         lv.spawn(std::move(a));
         if (tKept) p.give(ItemStack(kind, 1));
         else if (enchInfinity(held) && !p.creative()) p.give(ItemStack(kind, 1));   // Infinity: the arrow isn't used up
-        else if (!p.creative() && !goldShot && pathQuiverSaves(p)) p.give(ItemStack(kind, 1));   // Quiver Master
         sfxUi(lv, p, "bow");
         wearHeld(lv, p, 1);
       }

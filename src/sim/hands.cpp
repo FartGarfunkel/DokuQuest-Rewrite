@@ -1,7 +1,7 @@
 // sim/hands.cpp — see hands-on.h
 #include "sim/hands.h"
 #include "world/placement.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 #include "sim/blockinfo.h"
 #include "sim/worldsys.h"
 #include "sim/gameplay.h"
@@ -75,7 +75,6 @@ bool handsFurnaceUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStac
     ItemStack s = slot(k); if (s.empty()) return false;
     items[k] = nullptr;
     if (k == 0) (*e)["cook"] = 0.0;
-    if (k == 2 || k >= 6) onSmeltedTaken(lv, p, s.id, s.n);   // its output taken by hand: Cooking / Smithing, as from its screen (sim/skills.h)
     give(s); changed(); sfxAt(lv, "pop", c);
     return true;
   };
@@ -83,7 +82,6 @@ bool handsFurnaceUse(Level& lv, Player& p, World& w, const RayHit& hit, ItemStac
     const bool done = furnaceCellDone(*e, k);
     ItemStack s = furnaceCellTake(*e, k);
     if (s.empty()) return false;
-    if (done) onSmeltedTaken(lv, p, s.id, s.n);
     give(s); changed(); sfxAt(lv, "pop", c);
     return true;
   };

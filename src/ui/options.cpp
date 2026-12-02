@@ -189,14 +189,16 @@ private:
           float ts = textScale(s.extra) * 100;
           if (kit.range("Text Size", &ts, 75, 150, 5, std::to_string((int)std::lround(ts)) + "%", 100, "How big all writing is, on top of the GUI scale.", &rel)) { s.extra["textSize"] = (int)std::lround(ts); s.save(); }
         }
+        { bool tb = s.extra.value("menuTablet", true);
+          if (kit.toggle("Menus on the Tablet", &tb, true, "The menus on the tablet's glass screen, held up in both hands with the world seen through it, its tabs along the top. Off: the paper book of before.")) { s.extra["menuTablet"] = tb; s.save(); } }
         { bool dk = s.extra.value("bookDark", true);
-          if (kit.toggle("Dark Book Pages", &dk, true, "The Help, Journal, Skills, Spellbook, Stable and the book inventory on dark pages with light writing, easier on the eyes. The moon on any open book switches it too.")) { s.extra["bookDark"] = dk; s.save(); } }
+          if (kit.toggle("Dark Book Pages", &dk, true, "The paper book's pages (when the menus aren't on the tablet) dark with light writing, easier on the eyes. The moon on any open book switches it too.")) { s.extra["bookDark"] = dk; s.save(); } }
         { bool cs = s.extra.value("cinematicStations", true);
           if (kit.toggle("Cinematic Crafting", &cs, true, "Stations are worked in the world: set the pieces on the crafting table's 3 x 3 top, bottles on the brewing stand, the work on the anvil, with your own hands, by mouse or pad. Off: the classic screens.")) { s.extra["cinematicStations"] = cs; s.save(); } }
         { bool cl = s.extra.value("cinematicLean", false);
           if (kit.toggle("Lean the camera over stations", &cl, false, "Off (seamless first person): your view stays your own while you work a station. On: the camera glides in to lean over it and back out.")) { s.extra["cinematicLean"] = cl; s.save(); } }
         { bool bi = s.extra.value("bookInventory", true);
-          if (kit.toggle("Book Inventory", &bi, true, "Your inventory as an open book: you, your gear and your skills on the left page, crafting and your bag on the right (in Creative, the item catalogue). Chests, furnaces, the trommel, crafting tables and every station open as books too: the block on the left, your bag on the right. Off: the classic panels.")) { s.extra["bookInventory"] = bi; s.save(); } }
+          if (kit.toggle("Book Inventory", &bi, true, "Your inventory as an open book (or on the tablet): you and your gear on one page, crafting and your bag on the right (in Creative, the item catalogue). Chests, furnaces, the trommel, crafting tables and every station open as books too: the block on the left, your bag on the right. Off: the classic panels.")) { s.extra["bookInventory"] = bi; s.save(); } }
         if (a.session) { if (kit.action("HUD Layout", "Edit HUD\xE2\x80\xA6", "Move the HUD's pieces where you like them.")) a.pushScreen(makeHudEditScreen()); }
         else if (s.extra.contains("hudLayout") && !s.extra["hudLayout"].empty()) { if (kit.action("HUD Layout", "Reset", "Put the HUD back where it was.")) { s.extra.erase("hudLayout"); s.save(); } }
       }

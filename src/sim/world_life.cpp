@@ -5,7 +5,7 @@
 #include "sim/creature.h"
 #include "sim/player.h"
 #include "sim/rules.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 #include "sim/villagers.h"
 #include "core/registry.h"
 #include "world/world.h"
@@ -118,8 +118,8 @@ bool enderTryLift(Level& lv, Creature& m) {
   const BlockId id = w.getBlock(x, y, z);
   if (!blockCarriable(id)) return false;
   // never a block a player put down, nor one in among them (a wall of dirt, a planted bed)
-  if (skillWasPlaced(lv, m.realm, x, y, z)) return false;
-  for (int k = 0; k < 6; k++) if (skillWasPlaced(lv, m.realm, x + D6X[k], y + D6Y[k], z + D6Z[k])) return false;
+  if (blockWasPlaced(lv, m.realm, x, y, z)) return false;
+  for (int k = 0; k < 6; k++) if (blockWasPlaced(lv, m.realm, x + D6X[k], y + D6Y[k], z + D6Z[k])) return false;
   // nothing sits on it (a torch, a flower someone set there, the next block of sand)
   if (w.getBlock(x, y + 1, z) != AIR) return false;
   // and nothing made lies near it: planks, bricks, glass, a torch, a station (a build from before the record was kept)

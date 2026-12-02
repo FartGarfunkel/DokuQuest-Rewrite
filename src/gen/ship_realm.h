@@ -1,7 +1,7 @@
 // gen/ship_realm.h — the ship you start aboard (world type "ship", the side realm REALM_SHIP; gen/ship_realm.cpp) and its
 // designs (gen/ship_designs.cpp): every world's ship is one of a handful of designs, each its own hull, look and rooms, with
 // the same systems in each (the teleporter pad, the main breaker, the status board, the lamps, the eight burnt-out panels
-// of the repairs) in places of its own. The world picks its design once (the rule shipDesign, else by its seed) and keeps it.
+// of the repairs) in places of its own. A new world starts aboard the scout (the rule shipDesign can name another) and keeps it.
 #pragma once
 #include "common/common.h"
 #include "common/fs.h"

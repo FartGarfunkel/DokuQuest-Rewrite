@@ -24,8 +24,11 @@ inline ImU32 text = col::rgb(0x3b2a1a), head = col::rgb(0x6b2a0e), muted = col::
   good = col::rgb(0x2e6a26), bad = col::rgb(0x9a2a1a), faint = col::rgb(0x3b2a1a, 60), hilite = col::rgb(0xc8a050, 90),
   field = col::rgb(0xe8dcc0), fieldHi = col::rgb(0xf6eedb);   // a text field on the page
 }
-// the pages' theme: extra "bookDark" (Options > User Interface, or the moon on any open book)
+// the pages' theme: extra "bookDark" (Options > User Interface, or the moon on any open book); on the tablet (extra
+// "menuTablet", the default: Options > User Interface > Menus on) the pages are its glass screen, light writing on blue
 void setBookTheme(bool dark);
+bool tabletMenus();                                   // the menus are on the tablet (else the paper book)
+bool lastSpreadRect(ImVec2& a, ImVec2& b);           // the spread (book or glass) drawn this frame: false if none yet
 bool bookThemeDark();
 ImU32 inkOf(ImU32 brightColour);   // a colour picked for dark panels, as ink on the current pages
 

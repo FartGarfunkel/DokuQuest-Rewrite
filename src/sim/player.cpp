@@ -1,8 +1,8 @@
 // sim/player.cpp — port of game/player.js (Player.move, climbStep, health, XP, save) and
 // game/movement.js (ledge shimmy, coyote time, jump buffering).
-#include "sim/progression.h"
 #include "sim/player.h"
-#include "sim/skilltree.h"
+#include "sim/gear_stats.h"
+#include "sim/tech.h"
 #include "sim/land_physics.h"
 #include "sim/rope_swing.h"
 #include "world/land.h"
@@ -12,15 +12,14 @@
 #include "sim/blockinfo.h"
 #include "world/shapes.h"
 
-namespace dq { float pathSpeedFactor(const Player& p); int pathMaxHealthBonus(const Player& p); }   // Fleet Foot, the Knight's hearts (sim/villager_quests.cpp)
 
 namespace dq {
 
 Player::Player() {
   type = "player"; w = PLAYER_W; h = PLAYER_H; hp = maxHp = 20;
   inv.resize(INV_MAIN); armor.resize(INV_ARMOR); offhand.resize(INV_OFFHAND);
-  back.resize(1); shield.resize(1); hook.resize(1); charm.resize(1); cape.resize(1); quiver.resize(1); ender.resize(INV_ENDER); suit.resize(3); clothes.resize(10);
-  stats = {{"blocksMined", 0}, {"mobsKilled", 0}, {"bossesKilled", 0}, {"deaths", 0}, {"rpgv", prog::RPG_VERSION}};
+  back.resize(1); shield.resize(1); hook.resize(1); charm.resize(1); cape.resize(1); quiver.resize(1); ender.resize(INV_ENDER); suit.resize(3); clothes.resize(10); tech.resize(3);
+  stats = {{"blocksMined", 0}, {"mobsKilled", 0}, {"bossesKilled", 0}, {"deaths", 0}};
 }
 
 float armSwingRate(const std::string& id, bool digging) {
@@ -33,9 +32,7 @@ float armSwingRate(const std::string& id, bool digging) {
 
 float Player::heal(float n) { float before = hp; hp = std::min(maxHp, hp + n); return hp - before; }
 void Player::recalcMax() {
-  treeSanitise(*this);
-  float m = 20 + 2 * std::min(10, heartCrystals) + 2 * charmBonus(*this, "hearts") + pathMaxHealthBonus(*this);   // (+ a Knight's two hearts)
-  m = std::round((m + conHealth(*this) + treeAttr(*this, "health")) * (1 + talent(*this, "health")));   // (Constitution; the skill tree, sim/skilltree.h)
+  float m = maxHealthOf(*this);   // (ten hearts, the crystals, the charm, gems: sim/gear_stats.h)
   m = std::max(4.f, m - 2.f * std::min(5, (int)(dose / 30)));   // (radiation taken in: a heart off for every 30, five at most: sim/suit.h)
   if (m != maxHp) { maxHp = m; if (hp > m) hp = m; }
 }
@@ -212,7 +209,6 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
   if (slow > 0) speed *= 0.55f;
   if (!flying && data.is_object() && data.value("hurtLeg", 0) != 0 && data.value("hurtLimbT", 0.f) > 0) speed *= 0.78f;
   if (atkMove && atkT < attackMove(atkMove).recovery) speed *= 0.35f;
-  speed *= pathSpeedFactor(*this);   // Fleet Foot (sim/villager_quests.cpp)
   if (!flying) speed *= moveFactor(*this);   // Agility, speed talents, load (sim/balance.h)
   if (!flying && (bowPull > 0 || blockT > 0)) speed *= useMoveFactor(*this);   // (the trees: on the move with a bow drawn or a shield up)
   speed *= opts.slow;
@@ -232,6 +228,10 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
     const float ds = std::sin(dodgeYaw), dc = std::cos(dodgeYaw);
     vel.x = -ds * 9.f; vel.z = -dc * 9.f;
     if (onGround && dodgeT > 0.28f) vel.y = std::max(vel.y, 2.2f);
+  } else if (techDashT > 0 && !flying) {   // the Dash (sim/tech.h): a burst the way it was set, height held
+    const float ds = std::sin(techDashYaw), dc = std::cos(techDashYaw);
+    vel.x = -ds * tech::DASH_SPEED; vel.z = -dc * tech::DASH_SPEED;
+    vel.y = std::max(vel.y, 0.f);
   } else {
     vel.x += (tx - vel.x) * k; vel.z += (tz - vel.z) * k;
   }
@@ -272,6 +272,8 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
     // lifts you (with sneak held too, it holds you where you are at half the burn)
     const bool freshJump = inp.jump && !packWasJump;
     packWasJump = inp.jump;
+    // the Double Jump (sim/tech.h): a fresh press in the air, unless a jetpack with fuel takes it
+    if (freshJump && !onGround && airT > 0.08f && !(opts.pack && packFuel > 0) && techAirJump(*this)) {}
     if (opts.pack && opts.packLift * 1.f > opts.gravity && !onGround && inp.jump && packFuel > 0 && (airT > 0.3f || freshJump || vel.y < 0)) {
       if (sneaking) { vel.y += (0.f - vel.y) * std::min(1.f, 6 * dt); packFuel -= dt * 0.5f; }
       else { vel.y += opts.packLift * GRAVITY * dt; vel.y = std::min(vel.y, opts.packClimb); packFuel -= dt; }
@@ -468,9 +470,8 @@ json Player::save() const {
   j["x"] = pos.x; j["y"] = pos.y; j["z"] = pos.z; j["dim"] = jsFromDim(dimOfY(ifloor(pos.y)));
   j["health"] = hp; j["maxHealth"] = maxHp; j["xp"] = xp; j["level"] = level; j["hv"] = 2;  j["heartCrystals"] = heartCrystals; j["air"] = air; j["suitTank"] = suitTank; j["packFuel"] = packFuel; j["exposure"] = exposure; j["dose"] = dose;
   j["stamina"] = stamina; j["secondChance"] = secondChanceCd;
-  j["rpg"] = {{"con", statCon}, {"str", statStr}, {"agi", statAgi}, {"int", statInt}, {"lck", statLck}, {"foc", statFoc}};
   j["inv"] = {{"main", slotsToJson(inv)}, {"armor", slotsToJson(armor)}, {"back", slotsToJson(back)}, {"off", slotsToJson(offhand)},
-              {"hook", slotsToJson(hook)}, {"shield", slotsToJson(shield)}, {"charm", slotsToJson(charm)}, {"cape", slotsToJson(cape)}, {"quiver", slotsToJson(quiver)}, {"ender", slotsToJson(ender)}, {"suit", slotsToJson(suit)}, {"clothes", slotsToJson(clothes)}, {"selected", selected}};
+              {"hook", slotsToJson(hook)}, {"shield", slotsToJson(shield)}, {"charm", slotsToJson(charm)}, {"cape", slotsToJson(cape)}, {"quiver", slotsToJson(quiver)}, {"ender", slotsToJson(ender)}, {"suit", slotsToJson(suit)}, {"clothes", slotsToJson(clothes)}, {"tech", slotsToJson(tech)}, {"selected", selected}};
   if (clothesSet) j["clothesSet"] = true;
   j["fuel"] = fuel;
   j["spawn"] = spawnPoint.y < 0 ? json() : json::array({spawnPoint.x, spawnPoint.y, spawnPoint.z});
@@ -498,6 +499,7 @@ void Player::load(const json& j) {
     slotsFromJson(o.value("cape", json()), cape); slotsFromJson(o.value("quiver", json()), quiver); slotsFromJson(o.value("ender", json()), ender);
     slotsFromJson(o.value("suit", json()), suit); if (suit.size() < 3) suit.resize(3);
     slotsFromJson(o.value("clothes", json()), clothes); if (clothes.size() < 10) clothes.resize(10);
+    slotsFromJson(o.value("tech", json()), tech); if (tech.size() < TECH_SLOTS) tech.resize(TECH_SLOTS);   // (the suit's tech: sim/tech.h)
     selected = clampv(o.value("selected", 0), 0, 8);
   } else {   // the engine foundation's first format
     if (j.contains("inv")) slotsFromJson(j["inv"], inv);
@@ -512,8 +514,6 @@ void Player::load(const json& j) {
   pocketReturn = j.value("pocketReturn", json());
   if (j.contains("stats") && j["stats"].is_object()) {
     for (auto& [k, v] : j["stats"].items()) stats[k] = v;
-    // a save from before the long road was re-paced: its skills onto our curve, what it learnt kept (sim/progression.h)
-    if (!j["stats"].contains("rpgv")) { stats.erase("rpgv"); progressionMigrate(*this); }
   }
   carrying = j.value("carrying", json());
   grave = j.value("grave", json());
@@ -521,13 +521,10 @@ void Player::load(const json& j) {
   heartCrystals = clampv(j.value("heartCrystals", 0), 0, 10);
   if (j.contains("stamina") && j["stamina"].is_number()) stamina = j["stamina"].get<float>();
   if (j.contains("secondChance") && j["secondChance"].is_number()) secondChanceCd = j["secondChance"].get<float>();
-  if (j.contains("rpg") && j["rpg"].is_object()) {
-    const json& r = j["rpg"];
-    const int C = bal::STAT_CAP;
-    statCon = clampv(r.value("con", 0), 0, C); statStr = clampv(r.value("str", 0), 0, C);
-    statAgi = clampv(r.value("agi", 0), 0, C); statInt = clampv(r.value("int", 0), 0, C);
-    statLck = clampv(r.value("lck", 0), 0, C); statFoc = clampv(r.value("foc", 0), 0, C);
-  }
+  // an older character's levels (skills, schools, a talent tree, a path, attribute points): set aside, read no more; its
+  // gear and the gear's levels are untouched (progression is by gear: sim/gear_stats.h)
+  if (j.contains("rpg") && j["rpg"].is_object()) { if (!stats.is_object()) stats = json::object(); stats["setAside"]["rpg"] = j["rpg"]; }
+  setAsideCharacterLevels(*this);
   air = j.contains("air") && j["air"].is_number() ? clampv(j["air"].get<float>(), 0.f, AIR_MAX) : AIR_MAX;
   // before 0.7, levels raised max health: those hearts come back as Heart Crystals
   if (j.value("hv", 0) != 2 && j.contains("health") && maxHp > 20) stats["refundHearts"] = (int)std::round((std::min(40.f, maxHp) - 20) / 2);

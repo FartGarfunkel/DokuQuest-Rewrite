@@ -214,7 +214,7 @@ private:
   void card(App& a, Level& lv, Player& p, const StableEntry& c, int me, ui::BookRows& rows, bool press) {
     using namespace ui;
     const float z = Z(), lh = textSize(F_BODY, "Ag").y + 2 * z, face = std::round(lh * 2.6f), bh = std::round(22 * z);
-    BookRow row; row.sel = me; row.h = std::max(face, lh * 4 + 6 * z) + bh + 16 * z;
+    BookRow row; row.sel = me; row.h = std::max(face, lh * 4 + 6 * z) + bh + 16 * z + lh * 1.1f;   // (+ its stats and gear: the tablet's Pets panel)
     // what it says where it is
     std::string where; ImU32 wc = ink::good;
     if (c.state == "resting") { char b[48]; std::snprintf(b, sizeof b, "Resting \xC2\xB7 %d:%02d", c.rest / 60, c.rest % 60); where = b; wc = ink::bad; }
@@ -255,7 +255,15 @@ private:
       dl->AddRect(b0, b1, withAlpha(ink::text, 0.5f), 0, 0, std::max(1.f, z));
       char hb[32]; std::snprintf(hb, sizeof hb, "%d / %d", (int)std::ceil(c.hp), (int)c.maxHp);
       text(dl, F_SMALL, ImVec2(b1.x + 6 * z, y - 1 * z), ink::muted, hb); y += lh * 0.8f;
-      text(dl, F_BODY, ImVec2(x, y), wc, where.c_str());
+      text(dl, F_BODY, ImVec2(x, y), wc, (c.doing.empty() || c.state != "out" ? where : where + " \xC2\xB7 " + c.doing).c_str());
+      {   // its stats and gear (the Pets panel): a bite, its armour, its speed; what it wears and carries
+        const float sy = q.y + std::max(face, lh * 4 + 6 * z) + bh + 12 * z;
+        char sb[96]; std::snprintf(sb, sizeof sb, "Attack %.0f \xC2\xB7 Armour %.0f \xC2\xB7 Speed %.1f", c.attack, c.armour, c.speed);
+        text(dl, F_SMALL, ImVec2(q.x, sy), ink::muted, sb);
+        float gx = q.x + textSize(F_SMALL, sb).x + 8 * z; const float gs = lh * 0.95f;
+        for (const std::string& g : c.gear) { drawIcon(dl, g, ImVec2(gx, sy - gs * 0.1f), gs, 1.f); gx += gs + 3 * z; }
+        if (c.gear.empty()) text(dl, F_SMALL, ImVec2(gx, sy), ink::faint, "no gear");
+      }
       // the buttons (the pack's): favourite, summon or here, dismiss, release
       const bool out = c.state == "out", rest = c.state == "resting";
       struct B { std::string label, op; bool off; };

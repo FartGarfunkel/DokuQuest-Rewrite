@@ -1,6 +1,7 @@
 // ui/book.cpp — the open book (see book.h).
 #include "ui/book.h"
 #include "ui/book_ui.h"
+#include "ui/theme.h"
 #include "assets/gui_textures.h"
 #include "client/app.h"
 #include "client/session.h"
@@ -15,7 +16,7 @@ namespace {
 // gui/book.png (a 256 sheet): the page from x 20 to 166, y 1 to 181 (its spine on the left, the paper's edge and the
 // gold corners on the right); the arrows under it: forward (0,192) and backward (0,205), 23 x 13, lit at x + 23
 constexpr float PX0 = 20, PX1 = 166, PY0 = 1, PY1 = 181, PW = PX1 - PX0, PH = PY1 - PY0;
-constexpr float TX = 13, TXL = 20, TY = 14, TW = 113, TH = 136;   // the writing on a right page / a left (mirrored) one
+constexpr float TX = 13, TXL = 20, TY0 = 14, TYG = 21, TW = 113, TH = 136;   // the writing on a right page / a left (mirrored) one (TYG: on the tablet's glass, under its tabs)
 
 GuiSprite pic(std::initializer_list<const char*> names, int sheetW = 0) {
   for (const char* n : names) {
@@ -35,10 +36,22 @@ void image(ImDrawList* dl, const GuiSprite& s, ImVec2 a, ImVec2 b, float u0, flo
 bool hovered(ImVec2 a, ImVec2 b) { ImVec2 m = ImGui::GetIO().MousePos; return m.x >= a.x && m.x < b.x && m.y >= a.y && m.y < b.y; }
 }
 
-static bool g_dark = false;
+static bool g_dark = false, g_glass = true;
+static float TY = TY0;
+static ImVec2 g_lastA, g_lastB; static u64 g_lastFrame = ~0ull;   // the spread drawn this frame (the tablet's tab strip goes on it)
+bool tabletMenus() { return app().settings.extra.value("menuTablet", true); }
+bool lastSpreadRect(ImVec2& a, ImVec2& b) { if (g_lastFrame != app().frame) return false; a = g_lastA; b = g_lastB; return true; }
 void setBookTheme(bool dark) {
+  g_glass = tabletMenus();
+  setGlassUi(g_glass);
+  TY = g_glass ? TYG : TY0;
+  if (g_glass) dark = true;   // (the glass is the dark screen of the tablet: light writing on it)
   g_dark = dark;
-  if (dark) {
+  if (g_glass) {   // the tablet's screen: a cool white on the blue glass, warm amber headings, cyan for the lit things
+    ink::text = col::rgb(0xe4f4ff); ink::head = col::rgb(0xffd987); ink::muted = col::rgb(0x9cc6dc); ink::key = col::rgb(0xffc861);
+    ink::good = col::rgb(0x8ef0a8); ink::bad = col::rgb(0xff8f80); ink::faint = col::rgb(0xbfe8ff, 56); ink::hilite = col::rgb(0x7fd8ff, 46);
+    ink::field = col::rgb(0x0e2c48); ink::fieldHi = col::rgb(0x16405f);
+  } else if (dark) {
     ink::text = col::rgb(0xe6dac2); ink::head = col::rgb(0xf2c46e); ink::muted = col::rgb(0xa89880); ink::key = col::rgb(0xe8b452);
     ink::good = col::rgb(0x9bd34a); ink::bad = col::rgb(0xff8a70); ink::faint = col::rgb(0xe6dac2, 46); ink::hilite = col::rgb(0xc8a050, 60);
     ink::field = col::rgb(0x2a211a); ink::fieldHi = col::rgb(0x3a2e24);
@@ -115,8 +128,34 @@ void drawBookBackdrop(ImDrawList* dl, float W, float H) {
   const float k = std::max(0.5f, std::min((H - 8) / PH, (W - 8) / (PW * 2)));
   drawBookSpread(dl, ImVec2(std::round((W - PW * 2 * k) * 0.5f), std::round((H - PH * k) * 0.5f)), k);
 }
+// the tablet's screen in place of the pages: blue glass (see-through: the world shows behind it, in your hands and over
+// the world alike), a lit rim, faint grid crosses as on a display, a thin line where the two halves meet
+static void drawGlassSpread(ImDrawList* dl, ImVec2 o, float k) {
+  const float bw = PW * 2 * k, bh = PH * k, r = 9 * k;
+  const ImVec2 b(o.x + bw, o.y + bh);
+  dl->AddRectFilled(o, b, IM_COL32(10, 46, 88, 132), r);
+  {   // a sheen down from the top, and a deeper blue toward the bottom
+    const ImVec2 a0(o.x + r * 0.35f, o.y + 1.5f * k), a1(b.x - r * 0.35f, o.y + bh * 0.42f);
+    dl->AddRectFilledMultiColor(a0, a1, IM_COL32(90, 170, 230, 46), IM_COL32(90, 170, 230, 46), IM_COL32(90, 170, 230, 0), IM_COL32(90, 170, 230, 0));
+    const ImVec2 c0(o.x + r * 0.35f, o.y + bh * 0.6f), c1(b.x - r * 0.35f, b.y - 1.5f * k);
+    dl->AddRectFilledMultiColor(c0, c1, IM_COL32(4, 20, 44, 0), IM_COL32(4, 20, 44, 0), IM_COL32(4, 20, 44, 60), IM_COL32(4, 20, 44, 60));
+  }
+  for (float y = o.y + 26 * k; y < b.y - 8 * k; y += 22 * k)   // the display's grid: small crosses
+    for (float x = o.x + 16 * k; x < b.x - 8 * k; x += 22 * k) {
+      dl->AddLine(ImVec2(x - 1.2f * k, y), ImVec2(x + 1.2f * k, y), IM_COL32(150, 215, 255, 34), std::max(1.f, 0.35f * k));
+      dl->AddLine(ImVec2(x, y - 1.2f * k), ImVec2(x, y + 1.2f * k), IM_COL32(150, 215, 255, 34), std::max(1.f, 0.35f * k));
+    }
+  const float mid = o.x + PW * k;
+  dl->AddRectFilledMultiColor(ImVec2(mid - 0.3f * k, o.y + 20 * k), ImVec2(mid + 0.3f * k, b.y - 10 * k), IM_COL32(150, 220, 255, 10), IM_COL32(150, 220, 255, 10), IM_COL32(150, 220, 255, 60), IM_COL32(150, 220, 255, 60));
+  dl->AddRect(ImVec2(o.x + 1.6f * k, o.y + 1.6f * k), ImVec2(b.x - 1.6f * k, b.y - 1.6f * k), IM_COL32(255, 255, 255, 26), r - 1.6f * k, 0, std::max(1.f, 0.4f * k));
+  dl->AddRect(o, b, IM_COL32(140, 215, 255, 165), r, 0, std::max(1.f, 0.7f * k));
+  // the band the tabs sit in, a little lighter
+  dl->AddRectFilled(ImVec2(o.x + r, o.y + 2.4f * k), ImVec2(b.x - r, o.y + 17.5f * k), IM_COL32(120, 200, 255, 14), 4 * k);
+}
 void drawBookSpread(ImDrawList* dl, ImVec2 o, float k) {
   bookUiSpread(o, ImVec2(o.x + PW * 2 * k, o.y + PH * k));   // (in the journal in your hands this drawn book IS the book: ui/book_ui.h)
+  g_lastA = o; g_lastB = ImVec2(o.x + PW * 2 * k, o.y + PH * k); g_lastFrame = app().frame;
+  if (g_glass) { drawGlassSpread(dl, o, k); return; }
   const GuiSprite book = pic({"gui/book.png"});
   const float bw = PW * 2 * k, bh = PH * k;
   const ImVec2 mid(o.x + PW * k, o.y);
@@ -165,6 +204,15 @@ bool bookThemeButton(App& a, ImDrawList* dl, ImVec2 p, float s) {
 }
 
 void drawBookTab(ImDrawList* dl, ImVec2 p0, float ts, int idx, bool sel, bool hot, const std::string& icon, bool left) {
+  if (g_glass) {   // on the tablet: a small glass key with the section's icon, lit when it's the one open
+    const float s = std::round(18 * ts);
+    const ImVec2 a(p0.x, p0.y), b(p0.x + s, p0.y + s);
+    dl->AddRectFilled(a, b, sel ? IM_COL32(60, 160, 230, 210) : hot ? IM_COL32(120, 200, 255, 70) : IM_COL32(120, 190, 240, 34), 3 * ts);
+    dl->AddRect(a, b, sel ? IM_COL32(220, 245, 255, 240) : IM_COL32(150, 215, 255, 150), 3 * ts, 0, std::max(1.f, ts * (sel ? 1.f : 0.7f)));
+    drawIcon(dl, icon, ImVec2(a.x + s * 0.16f, a.y + s * 0.16f), s * 0.68f, sel || hot ? 1.f : 0.8f);
+    (void)idx; (void)left;
+    return;
+  }
   // the ribbons' cloth: deep, slightly dusty colours that sit with the leather and the gold
   static const u32 CLOTH[] = {0x9b2d2a, 0x2f5b8a, 0x3f7a3a, 0xb8842a, 0x6d3f8a, 0x2f7f7a, 0xa8552a, 0x55606e, 0x8a6a3a, 0x7a2f5a, 0x4f6f2a, 0x3a4a8a};
   const u32 c = CLOTH[((idx % 12) + 12) % 12];
@@ -402,16 +450,21 @@ void Book::draw(const std::vector<BookRows>& sections) {
   // bookmarks: the chosen one in front of the pages, the rest behind them
   const int nt = (int)tabs_.size();
   const float ts = std::min(k * 0.8f, (bh - 16 * k) / std::max(1, nt) / 30.f), tw = 32 * ts, th = 28 * ts;
-  auto tabRect = [&](int i, ImVec2& p0, ImVec2& p1) { p0 = ImVec2(o.x + bw - 9 * ts, o.y + 8 * k + i * (th + 2 * ts)); p1 = ImVec2(p0.x + tw, p0.y + th); };
+  const float gts = std::min(k * 0.72f, (bh - 40 * k) / std::max(1, nt) / 20.f);   // (on the glass: keys down the right edge, inside it)
+  auto tabRect = [&](int i, ImVec2& p0, ImVec2& p1) {
+    if (g_glass) { p0 = ImVec2(o.x + bw - 4 * k - std::round(18 * gts), o.y + 24 * k + i * std::round(20 * gts)); p1 = ImVec2(p0.x + std::round(18 * gts), p0.y + std::round(18 * gts)); return; }
+    p0 = ImVec2(o.x + bw - 9 * ts, o.y + 8 * k + i * (th + 2 * ts)); p1 = ImVec2(p0.x + tw, p0.y + th);
+  };
   auto drawTab = [&](int i, bool sel, bool hot) {
     ImVec2 p0, p1; tabRect(i, p0, p1);
-    if (sel) p0.x += 3 * ts;   // the open section's ribbon sits further out
-    drawBookTab(dl, p0, ts, i, sel, hot, tabs_[i].icon, false);
+    if (sel && !g_glass) p0.x += 3 * ts;   // the open section's ribbon sits further out
+    drawBookTab(dl, p0, g_glass ? gts : ts, i, sel, hot, tabs_[i].icon, false);
   };
   int hotTab = -1;
-  for (int i = 0; i < nt; i++) { ImVec2 p0, p1; tabRect(i, p0, p1); if (hovered(ImVec2(o.x + bw, p0.y), ImVec2(p1.x + 3 * ts, p1.y))) hotTab = i; }
-  for (int i = 0; i < nt; i++) drawTab(i, i == curTab, i == hotTab && i != curTab);   // (all under the pages: they come out from between them)
+  for (int i = 0; i < nt; i++) { ImVec2 p0, p1; tabRect(i, p0, p1); if (g_glass ? hovered(p0, p1) : hovered(ImVec2(o.x + bw, p0.y), ImVec2(p1.x + 3 * ts, p1.y))) hotTab = i; }
+  if (!g_glass) for (int i = 0; i < nt; i++) drawTab(i, i == curTab, i == hotTab && i != curTab);   // (all under the pages: they come out from between them)
   drawBookSpread(dl, o, k);
+  if (g_glass && nt > 1) for (int i = 0; i < nt; i++) drawTab(i, i == curTab, i == hotTab && i != curTab);   // (on the glass, over it)
   // ---- the writing ----
   shownSel.clear();
   for (int side = 0; side < 2; side++) {
@@ -435,7 +488,7 @@ void Book::draw(const std::vector<BookRows>& sections) {
     if (!pages[pi].rows.empty()) {
       std::string n = std::to_string(pi + 1);
       ImVec2 ns = textSize(F_SMALL, n.c_str());
-      text(dl, F_SMALL, ImVec2(std::round(ta.x + (pw - ns.x) * 0.5f), std::round(o.y + 158 * k)), ink::muted, n.c_str());
+      text(dl, F_SMALL, ImVec2(std::round(ta.x + (pw - ns.x) * 0.5f), std::round(o.y + (g_glass ? 163 : 158) * k)), ink::muted, n.c_str());
     }
   }
   // ---- the arrows ----
@@ -444,20 +497,25 @@ void Book::draw(const std::vector<BookRows>& sections) {
     ImGui::SetCursorScreenPos(p);
     bool click = ImGui::InvisibleButton(fwd ? "##bookfwd" : "##bookback", ImVec2(23 * k, 13 * k));
     bool hot = ImGui::IsItemHovered();
-    if (book.valid() && book.w >= 166) { const float s = (float)book.w / 256.f; image(dl, book, p, p1, (hot ? 23 : 0) * s, (fwd ? 192 : 205) * s, (hot ? 46 : 23) * s, (fwd ? 205 : 218) * s); }
+    if (g_glass) {   // the glass's own arrow: a lit chevron
+      const ImU32 c = hot ? IM_COL32(220, 245, 255, 255) : IM_COL32(140, 210, 250, 200);
+      const float cx = (p.x + p1.x) * 0.5f, cy = (p.y + p1.y) * 0.5f, d = fwd ? 1.f : -1.f;
+      dl->AddTriangleFilled(ImVec2(cx + d * 6 * k, cy), ImVec2(cx - d * 4 * k, cy - 5 * k), ImVec2(cx - d * 4 * k, cy + 5 * k), c);
+    } else if (book.valid() && book.w >= 166) { const float s = (float)book.w / 256.f; image(dl, book, p, p1, (hot ? 23 : 0) * s, (fwd ? 192 : 205) * s, (hot ? 46 : 23) * s, (fwd ? 205 : 218) * s); }
     else {
       ImU32 c = hot ? ink::key : ink::muted; float cx = (p.x + p1.x) * 0.5f, cy = (p.y + p1.y) * 0.5f, d = fwd ? 1.f : -1.f;
       dl->AddTriangleFilled(ImVec2(cx + d * 7 * k, cy), ImVec2(cx - d * 5 * k, cy - 5 * k), ImVec2(cx - d * 5 * k, cy + 5 * k), c);
     }
     return click;
   };
-  if (spread > 0 && arrow(false, ImVec2(o.x + 18 * k, o.y + 155 * k))) { spread--; turned = true; playClick(); }
-  if (spread < nSpreads - 1 && arrow(true, ImVec2(o.x + bw - 41 * k, o.y + 155 * k))) { spread++; turned = true; playClick(); }
+  const float ay = (g_glass ? 161 : 155) * k;
+  if (spread > 0 && arrow(false, ImVec2(o.x + 18 * k, o.y + ay))) { spread--; turned = true; playClick(); }
+  if (spread < nSpreads - 1 && arrow(true, ImVec2(o.x + bw - 41 * k, o.y + ay))) { spread++; turned = true; playClick(); }
   // the bookmarks take clicks; their names show under the pointer
   for (int i = 0; i < nt; i++) {
     ImVec2 p0, p1; tabRect(i, p0, p1);
-    ImGui::SetCursorScreenPos(ImVec2(o.x + bw, p0.y));
-    if (ImGui::InvisibleButton(("##booktab" + std::to_string(i)).c_str(), ImVec2(std::max(4.f, p1.x + 3 * ts - (o.x + bw)), th))) { wantTab = i; playClick(); }
+    ImGui::SetCursorScreenPos(g_glass ? p0 : ImVec2(o.x + bw, p0.y));
+    if (ImGui::InvisibleButton(("##booktab" + std::to_string(i)).c_str(), g_glass ? ImVec2(std::max(4.f, p1.x - p0.x), std::max(4.f, p1.y - p0.y)) : ImVec2(std::max(4.f, p1.x + 3 * ts - (o.x + bw)), th))) { wantTab = i; playClick(); }
     if (ImGui::IsItemHovered() && !bookUiScreenTip(tabs_[i].name)) {
       ImVec2 m = ImGui::GetIO().MousePos, s = textSize(F_MID, tabs_[i].name.c_str());
       ImVec2 b0(m.x + 14 * z, m.y - 4 * z), b1(b0.x + s.x + 12 * z, b0.y + s.y + 8 * z);
@@ -467,7 +525,7 @@ void Book::draw(const std::vector<BookRows>& sections) {
     }
   }
   if (wantTab >= 0 && wantTab < (int)tabSpread.size()) { spread = tabSpread[wantTab]; openTab = wantTab; wantTab = -1; turned = true; }
-  {
+  if (!g_glass) {   // (dark or light pages: the paper book's; the glass has one look)
     const float s = std::round(18 * z);
     if (bookThemeButton(a, dl, ImVec2(o.x + bw + 4 * z, o.y + bh - s - 6 * k), s)) {
       a.settings.extra["bookDark"] = !bookThemeDark(); a.settings.save(); setBookTheme(!bookThemeDark()); playClick();

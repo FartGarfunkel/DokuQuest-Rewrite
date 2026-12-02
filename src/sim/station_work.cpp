@@ -7,7 +7,7 @@
 #include "sim/magic_combat.h"
 #include "core/registry.h"
 #include "world/dirs.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 #include "sim/spell_items.h"
 #include "sim/magic.h"
 #include "core/tool_parts.h"
@@ -179,7 +179,6 @@ bool smithWorkForge(Level& lv, Player& p, World& w, ivec3 at) {
   if (!v[1].empty() && (v[1].n -= std::max(1, r.useB)) <= 0) v[1] = ItemStack();
   savePair(w, at, "smithing", v, std::max(0, pairFacing(w, at)));
   sfxAt(lv, "anvil", vec3(at) + vec3(0.5f, 1.f, 0.5f));
-  onCrafted(lv, p, r.out.id, 1, true, false);
   return true;
 }
 
@@ -203,7 +202,6 @@ bool pairWorkDo(Level& lv, Player& p, World& w, ivec3 at, ItemStack* made) {
   if (r.xp > 0) { addXP(p, r.xp); sfxUi(lv, p, "xp"); }   // (the grindstone: the enchantments' experience back)
   const vec3 c = vec3(at) + vec3(0.5f, 1.f, 0.5f);
   sfxAt(lv, st == "grindstone" ? "grind" : st == "smithing" || st == "forge" ? "anvil" : st == "cartography" ? "map_paper" : st == "fletching" ? "bow" : "craft", c);
-  if (st == "smithing" || st == "fletching") onCrafted(lv, p, r.out.id, r.out.n, st == "smithing", false);   // (Smithing / Fine Work)
   return true;
 }
 

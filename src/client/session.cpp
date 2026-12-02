@@ -26,6 +26,7 @@
 #include "client/photo_mode.h"
 #include "gen/structures_api.h"
 #include "sim/rules.h"
+#include "sim/clothing.h"
 #include "sim/world_spawn.h"
 #include <imgui.h>
 
@@ -312,7 +313,8 @@ void GameSession::showReplicas(bool on) {
       // a guest's hands and armour as their game has them now (their bags here change only when their game saves them)
       if (!p || !p->netHands || p->inv.empty()) continue;
       Gear g; g.p = p; g.sel = clampv(p->selected, 0, (int)p->inv.size() - 1);
-      g.held = p->inv[g.sel]; g.off = p->offhand.empty() ? ItemStack() : p->offhand[0]; g.armor = p->armor;
+      g.held = p->inv[g.sel]; g.off = p->offhand.empty() ? ItemStack() : p->offhand[0]; g.armor = p->armor; g.clothes = p->clothes;
+      if (p->netClothes.is_array()) clothesFromNet(p->netClothes, p->clothes);   // (their clothes as their game has them: sim/clothing.h)
       if (g.held.id != p->netHeld) p->inv[g.sel] = p->netHeld.empty() ? ItemStack() : ItemStack(p->netHeld, 1);
       if (!p->offhand.empty() && p->offhand[0].id != p->netOffItem) p->offhand[0] = p->netOffItem.empty() ? ItemStack() : ItemStack(p->netOffItem, 1);
       if (p->netArmor.is_array())
@@ -325,7 +327,7 @@ void GameSession::showReplicas(bool on) {
   } else {
     for (auto& [p, v] : shownViews) std::swap(*p, *v);   // (the body back; the copy keeps what drawing did to it: its swing played on)
     for (auto& [e, a] : shownAt) { e->pos = vec3(a[0], a[1], a[2]); e->yaw = a[3]; e->pitch = a[4]; e->bodyYaw = a[5]; }
-    for (auto& g : shownGear) { g.p->inv[g.sel] = g.held; if (!g.p->offhand.empty()) g.p->offhand[0] = g.off; g.p->armor = g.armor; }
+    for (auto& g : shownGear) { g.p->inv[g.sel] = g.held; if (!g.p->offhand.empty()) g.p->offhand[0] = g.off; g.p->armor = g.armor; g.p->clothes = g.clothes; }
     shownAt.clear(); shownGear.clear(); shownViews.clear();
   }
 }

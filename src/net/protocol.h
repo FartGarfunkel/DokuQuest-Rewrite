@@ -14,7 +14,7 @@ struct _ENetHost;
 namespace dq { class Player; class Entity; }
 namespace dq::net {
 
-constexpr int PROTO = 5;                 // 5: the re-paced road (sim/progression.h): the same messages, but a player's skill experience in "stats" means other levels, points and perks than before, so an older game and this one would disagree about what each may do
+constexpr int PROTO = 6;                 // 6: progression by gear (sim/gear_stats.h): no skills, trees or attribute points (an older game would give its player what this one does not), and the clothes ("cl") in the snapshots
 // was 4                 // 4: Smooth land and placement (blk entries [x,y,z,"d",dens], [x,y,z,"p",rec], a block's land sixth; chunk records' 'D'), terrain 27
 // was 3                 // 3: attachments (blk entries [x,y,z,"a",parts]; chunk records carry them)
 // was 2                 // 2: timed, unreliable movement on its own channel; more of the players' state

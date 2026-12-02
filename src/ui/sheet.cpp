@@ -1,9 +1,11 @@
 // ui/sheet.cpp — item tooltips (invui.js itemInfoHTML with the dyeing.js and sheet.js additions: what a tool
-// or armour piece does in your hands and against what you have now) and the character sheet beside the doll
-// (sheet.js: skills, combat level, blow, protection, mana), the 3D doll (sheet.js drawDoll: the real voxel
+// or armour piece does in your hands and against what you have now) and what your gear makes of you beside the doll
+// (a blow, protection, energy, mana: sim/gear_stats.h), the 3D doll (sheet.js drawDoll: the real voxel
 // character, turned by dragging or the right stick) and the show/hide buttons for what you wear (charparts.js).
 #include "core/tool_parts.h"
 #include "sim/villagers.h"
+#include "sim/gear_stats.h"
+#include "sim/gear_level.h"
 #include "ui/ui.h"
 #include "ui/theme.h"
 #include "ui/book.h"
@@ -16,51 +18,16 @@
 namespace dq {
 using namespace ui;
 
-// ---- skills (game/skills.js) --------------------------------------------------------------------------------
+// ---- what your gear does (sim/gear_stats.h: the same numbers the game plays by) ------------------------------------
 namespace {
-const std::vector<std::array<const char*, 4>> SKILLS = {
-  {"mining", "Mining", "Min", "#9aa4b0"}, {"woodcutting", "Woodcutting", "Wood", "#8a6a3a"}, {"excavation", "Excavation", "Dig", "#b89a6a"},
-  {"farming", "Farming", "Farm", "#6ab04a"}, {"fishing", "Fishing", "Fish", "#4a8ad8"}, {"melee", "Melee", "Melee", "#d84a3a"},
-  {"archery", "Archery", "Arch", "#6ac08a"}, {"defence", "Defence", "Def", "#7a8ad0"}, {"smithing", "Smithing", "Smith", "#d8a04a"},
-  {"cooking", "Cooking", "Cook", "#e07a3a"}, {"taming", "Taming", "Tame", "#d88ab0"}, {"magic", "Magic", "Magic", "#9a6ad8"}};
-const std::vector<double>& skillXp() {
-  static std::vector<double> t;
-  if (t.empty()) { t = {0, 0}; double pts = 0; for (int L = 1; L < 99; L++) { pts += std::floor(L + 300 * std::pow(2.0, L / 7.0)); t.push_back(std::floor(pts / 4)); } }
-  return t;
-}
-int skillLevel(double xp) { const auto& T = skillXp(); int L = 1; while (L < 99 && xp >= T[L + 1]) L++; return L; }
-double skillXpOf(const Player& p, const char* k) { const json& s = p.stats; return s.is_object() && s.contains("skills") && s["skills"].is_object() ? s["skills"].value(k, 0.0) : 0.0; }
-int skillLv(const Player& p, const char* k) { return skillLevel(skillXpOf(p, k)); }
-double skillBonus(const Player& p, const char* k, double max) { return (skillLv(p, k) - 1) / 98.0 * max; }
-double gearBonus(const ItemStack& s, double max) {
-  int gx = s.tag.is_object() ? s.tag.value("gx", 0) : 0;
-  if (!gx) return 0;
-  int lv = std::min(50, 1 + (int)std::floor(std::sqrt(gx / 30.0)));
-  return (lv - 1) / 49.0 * max;
-}
-int armorPts(const Player& p) { int n = 0; for (auto& s : p.armor) if (!s.empty()) n += (int)std::lround(armorPointsOf(s)); return n; }
-// combatLevel (sheet.js): sim/villagers.h (one definition; the paths use it too)
-// how much of a blow your armour, your Defence and its wear turn aside (0..1)
-double protection(const Player& p) {
-  int worn = 0; double gb = 0;
-  for (auto& s : p.armor) if (!s.empty()) { worn++; gb += gearBonus(s, 0.03); }
-  double arm = std::min(0.8, armorPts(p) * 0.032);
-  double sk = worn ? skillBonus(p, "defence", 0.15) + gb : 0;
-  return 1 - (1 - arm) * (1 - sk);
-}
-// a weapon's blow in your hands (hearts): its damage, sharpened, times your Melee and its level
-double blowOf(const Player& p, const ItemStack& s) {
+// a weapon's blow in your hands (hearts): its damage, sharpened, times its level and make
+double blowOf(const ItemStack& s) {
   const ItemDef* d = s.empty() ? nullptr : s.def();
-  bool tool = d && d->hasTool;
+  const bool tool = d && d->hasTool;
   double dmg = tool ? toolOf(s).damage : 1;
-  int sh = s.tag.is_object() && s.tag.contains("en") && s.tag["en"].is_object() ? s.tag["en"].value("sharp", 0) : 0;
+  const int sh = s.tag.is_object() && s.tag.contains("en") && s.tag["en"].is_object() ? s.tag["en"].value("sharp", 0) : 0;
   if (tool && sh) dmg += 0.5 * sh + 0.5;
-  return dmg * (1 + skillBonus(p, "melee", 0.2) + (tool ? gearBonus(s, 0.25) : 0)) / 2;
-}
-double manaMax(const Player& p) {
-  double m = 20 + std::floor(skillLv(p, "magic") / 2.0);
-  for (auto& s : p.armor) if (!s.empty()) if (const ItemDef* d = s.def()) if (d->has("armor")) m += d->props["armor"].value("mana", 0.0);
-  return m;
+  return dmg * (tool ? blowLevelFactor(s) : 1.0) / 2;
 }
 std::string fmt1(double v) { double r = std::round(v * 10) / 10; char b[32]; snprintf(b, sizeof b, "%g", r); return b; }
 std::string num(double v) { char b[32]; snprintf(b, sizeof b, "%g", v); return b; }
@@ -165,15 +132,15 @@ std::string itemInfoText(const ItemStack& s, const Player* p, std::vector<std::p
     auto cmp = [](double a, double b, const char* unit) -> std::string { double dv = std::round((a - b) * 10) / 10; if (!dv) return ""; return dv > 0 ? " \xE2\x96\xB2 +" + fmt1(dv) + unit : " \xE2\x96\xBC " + fmt1(dv) + unit; };
     if (d->hasTool && d->tool.type != "bow" && d->tool.type != "igniter" && d->tool.type != "shears") {
       const ItemStack& held = p->inv[clampv(p->selected, 0, 8)];
-      double mine = blowOf(*p, s);
+      double mine = blowOf(s);
       std::string line = "In your hands: " + fmt1(mine) + " \xE2\x99\xA5 a blow";
-      if (!held.empty() && &held != &s) line += cmp(mine, blowOf(*p, held), "");
+      if (!held.empty() && &held != &s) line += cmp(mine, blowOf(held), "");
       L.push_back({line, TS});
       int tier = d->tool.tier;
       const std::string& ty = d->tool.type;
       if ((ty == "pickaxe" || ty == "axe" || ty == "shovel" || ty == "hoe" || ty == "hammer") && tier) {
         const std::string named = harvestMetalName(s, tier);
-        L.push_back({"Tier " + std::to_string(tier) + (named.empty() ? "" : " (" + named + ")") + " \xC2\xB7 digs " + fmt1(d->tool.speed * (1 + gearBonus(s, 0.35))) + "\xC3\x97 as fast as a bare hand", TD});
+        L.push_back({"Tier " + std::to_string(tier) + (named.empty() ? "" : " (" + named + ")") + " \xC2\xB7 digs " + fmt1(d->tool.speed * workLevelFactor(s)) + "\xC3\x97 as fast as a bare hand", TD});
       }
     }
     if (d->has("armor")) {
@@ -190,49 +157,18 @@ std::string itemInfoText(const ItemStack& s, const Player* p, std::vector<std::p
   return L[0].first;
 }
 
-// the character sheet (sheet.js sheetHTML), drawn into a box at p of width w; returns its height
+// what your gear makes of you, in a line or two beside the doll (the classic inventory; the tablet has its Stats tab):
+// a blow, protection, energy and mana (sim/gear_stats.h). Returns its height
 float drawSheet(ImDrawList* dl, ImVec2 p, float w, float is, const Player& pl, bool paper) {
-  // paper: written in the book's ink (the book inventory) instead of light on the dark panel
   const ImU32 DIM = paper ? ink::muted : col::dim, BRIGHT = paper ? ink::text : col::rgb(0xfff3d8);
-  float fs = is * 0.24f / Z() / fontPx(F_BODY);
-  float lh = textSize(F_BODY, "Ag", 0, fs).y;
-  int total = 0; for (auto& s : SKILLS) total += skillLevel(skillXpOf(pl, s[0]));
+  const float fs = is * 0.24f / Z() / fontPx(F_BODY), lh = textSize(F_BODY, "Ag", 0, fs).y;
   float y = p.y;
-  // sh-head: Combat N · Total N (numbers bright)
-  { std::string c = std::to_string(combatLevel(pl)), t = std::to_string(total);
-    float cw = textSize(F_BODY, "Combat ", 0, fs).x; text(dl, F_BODY, ImVec2(p.x, y), DIM, "Combat ", 0, fs); text(dl, F_BODY, ImVec2(p.x + cw, y), BRIGHT, c.c_str(), 0, fs);
-    float tw = textSize(F_BODY, t.c_str(), 0, fs).x, tl = textSize(F_BODY, "Total ", 0, fs).x;
-    text(dl, F_BODY, ImVec2(p.x + w - tw - tl, y), DIM, "Total ", 0, fs); text(dl, F_BODY, ImVec2(p.x + w - tw, y), BRIGHT, t.c_str(), 0, fs); }
-  y += lh + is * 0.08f;
-  // sh-grid: two columns of skills with a progress line under each
-  float gap = 6 * Z() * is / 40, cw = (w - gap) / 2, rh = lh + 4 * Z() * is / 40;
-  const auto& T = skillXp();
-  for (size_t i = 0; i < SKILLS.size(); i++) {
-    float x = p.x + (i % 2) * (cw + gap), yy = y + (i / 2) * (rh + 2 * Z() * is / 40);
-    double xp = skillXpOf(pl, SKILLS[i][0]); int L = skillLevel(xp);
-    double pr = L >= 99 ? 1 : (xp - T[L]) / std::max(1.0, T[std::min(99, L + 1)] - T[L]);
-    dl->AddRectFilled(ImVec2(x, yy), ImVec2(x + cw, yy + rh), paper ? ink::faint : IM_COL32(0, 0, 0, 71), 2 * Z());
-    ImU32 c = paper ? inkOf(col::rgb(hexCol(SKILLS[i][3]))) : col::rgb(hexCol(SKILLS[i][3]));
-    text(dl, F_BODY, ImVec2(x + 3 * Z(), yy + 1 * Z()), c, paper ? SKILLS[i][1] : SKILLS[i][2], 0, fs);
-    std::string lv = std::to_string(L); ImVec2 ls = textSize(F_BODY, lv.c_str(), 0, fs);
-    text(dl, F_BODY, ImVec2(x + cw - 3 * Z() - ls.x, yy + 1 * Z()), BRIGHT, lv.c_str(), 0, fs);
-    dl->AddRectFilled(ImVec2(x, yy + rh - 2 * Z()), ImVec2(x + cw * (float)clampv(pr, 0.0, 1.0), yy + rh), withAlpha(c, 0.85f));
-    if (ImGui::IsMouseHoveringRect(ImVec2(x, yy), ImVec2(x + cw, yy + rh))) {
-      std::string tip = std::string(SKILLS[i][1]) + " level " + lv + " \xC2\xB7 " + std::to_string((long long)xp) + " xp";
-      if (L < 99) tip += " \xC2\xB7 " + std::to_string((long long)std::ceil(T[L + 1] - xp)) + " to " + std::to_string(L + 1);
-      ui::setTooltip("%s", tip.c_str());
-    }
+  for (const StatLine& L : {statHealth(pl), statProtection(pl), statDamage(pl), statEnergy(pl), statMana(pl)}) {
+    text(dl, F_BODY, ImVec2(p.x, y), DIM, L.name.c_str(), 0, fs);
+    const std::string v = statValueText(L); const ImVec2 vs = textSize(F_BODY, v.c_str(), 0, fs);
+    text(dl, F_BODY, ImVec2(p.x + w - vs.x, y), BRIGHT, v.c_str(), 0, fs);
+    y += lh + is * 0.04f;
   }
-  y += ((SKILLS.size() + 1) / 2) * (rh + 2 * Z() * is / 40) + is * 0.04f;
-  // sh-foot: ⚔ blow · shield protection · ✦ mana
-  double mana = manaMax(pl);
-  std::string blow = "\xE2\x9A\x94 " + fmt1(blowOf(pl, pl.inv[clampv(pl.selected, 0, 8)])), prot = std::to_string((int)std::lround(protection(pl) * 100)) + "%";
-  float fx = p.x, sp = lh * 0.8f, gapx = 8 * Z() * is / 40;
-  text(dl, F_BODY, ImVec2(fx, y), DIM, blow.c_str(), 0, fs); fx += textSize(F_BODY, blow.c_str(), 0, fs).x + gapx;
-  drawSprite(dl, SP_SHIELD, ImVec2(fx, y + (lh - sp) * 0.5f), sp, 0.8f); fx += sp + 2 * Z();
-  text(dl, F_BODY, ImVec2(fx, y), DIM, prot.c_str(), 0, fs); fx += textSize(F_BODY, prot.c_str(), 0, fs).x + gapx;
-  if (mana > 0) text(dl, F_BODY, ImVec2(fx, y), DIM, ("\xE2\x9C\xA6 " + std::to_string((int)std::lround(mana))).c_str(), 0, fs);
-  y += lh;
   return y - p.y;
 }
 
@@ -244,8 +180,10 @@ DollState& doll() { static DollState d; if (!d.view) d.view = new CharPreview();
 }
 void drawDoll(ImDrawList* dl, ImVec2 a, ImVec2 b, const Player& pl, double t) {
   // canvas: radial-gradient(ellipse at 50% 80%, #2c241c, #0a0806) with a sunk border
-  dl->AddRectFilledMultiColor(a, b, col::rgb(0x0a0806), col::rgb(0x0a0806), col::rgb(0x2c241c), col::rgb(0x2c241c));
-  bevel(dl, a, b, col::slLo, col::slHi, 2 * Z());
+  if (!glassUi()) {   // (on the tablet's glass you stand on the glass itself)
+    dl->AddRectFilledMultiColor(a, b, col::rgb(0x0a0806), col::rgb(0x0a0806), col::rgb(0x2c241c), col::rgb(0x2c241c));
+    bevel(dl, a, b, col::slLo, col::slHi, 2 * Z());
+  }
   DollState& D = doll();
   ImGuiIO& io = ImGui::GetIO();
   // dragging turns it; let go and it carries on turning a little this way and that from there

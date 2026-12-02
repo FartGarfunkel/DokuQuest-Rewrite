@@ -10,6 +10,8 @@
 #include "render/book_model.h"
 #include "sim/physics.h"
 #include "render/journal_model.h"
+#include "render/tablet_glass.h"
+#include "ui/book.h"
 #include "ui/book_ui.h"
 #include "ui/held_book.h"
 #include "render/gl.h"
@@ -265,7 +267,7 @@ float st0yaw(const CharPose& ps) { return ps.hasBodyYaw && !ps.fp ? ps.bodyYaw :
 struct Dial { std::string id; mat4 m; vec2 light; };
 // the open books held in the bodies being drawn, the picture of their pages (Player::bookPic) to go on after the voxel pass
 // (leaf 0..1: a page turning over, as they turned it — Player::bookFlip — dir its way, flipAt when it lifted)
-struct BookPage { mat4 M; std::string pic, lay; u64 key; vec2 light; float w, h, bend; float leaf = -1; int dir = 1; double flipAt = -10; };
+struct BookPage { mat4 M; std::string pic, lay; u64 key; vec2 light; float w, h, bend; float leaf = -1; int dir = 1; double flipAt = -10; bool tablet = false; };   // (tablet: M is the screen's quad on its glass)
 std::vector<BookPage> g_bookPages;
 // a player's book picture, and the two before it (newest first, each with when it came): the page turning over shows
 // the one they had when it lifted. (A menu switch can send two pictures in a turn: the first caught mid-change.)
@@ -827,6 +829,15 @@ void CharacterLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
     ContentDraw& cd = contentDraw();
     if (cd.begin(f, f.cam.viewProj)) {
       for (auto& b : g_bookPages) {
+        if (b.tablet) {   // their tablet's glass: their screen's picture on it (no world behind: their view isn't ours)
+          if (b.pic.empty()) { cd.end(); drawTabletGlass(f, f.cam.viewProj, b.M, 0, vec4(0, 0, 1, 1), false, std::max(b.light.x, b.light.y)); cd.begin(f, f.cam.viewProj); continue; }
+          BookPicTex& bt = bookPicTex(b.key, b.pic, b.lay, f.time);
+          JournalPic jp; jp.tex = bt.h[0].tex; journalLayoutParse(bt.h[0].lay, jp);
+          cd.end();
+          drawTabletGlass(f, f.cam.viewProj, b.M, jp.tex, jp.spread, false, std::max(0.25f, std::max(b.light.x, b.light.y)));
+          cd.begin(f, f.cam.viewProj);
+          continue;
+        }
         BookPicTex& bt = bookPicTex(b.key, b.pic, b.lay, f.time);
         JournalPic jp; jp.tex = bt.h[0].tex;
         journalLayoutParse(bt.h[0].lay, jp);
@@ -1607,7 +1618,15 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
     const float pa = o.book < 0 ? 0.f : phs(0.f, 0.36f), pb = o.book < 0 ? 0.f : phs(0.33f, 0.62f);
     const vec3 beltAt = hip + left * 0.26f + up * 0.06f + fwd * 0.15f;
     mat4 Fbelt(1); Fbelt[0] = vec4(fwd, 0); Fbelt[1] = vec4(-left, 0); Fbelt[2] = vec4(up, 0); Fbelt[3] = vec4(beltAt, 1);
-    if (o.book < 0) {   // on the belt: upright on the front of the left hip (clear of the arm), its cover outward
+    const bool tablet = ui::tabletMenus();   // (the menus on the tablet: render/tablet_glass.h)
+    // the tablet's frame from the book's: the model's units (0.42 of a block across at the hip, as the book), screen out
+    auto tabletAt = [&](const mat4& Fb, float size) {
+      mat4 T(1); T[0] = Fb[1]; T[1] = Fb[2]; T[2] = Fb[0]; T[3] = Fb[3];   // (across the hip, up, out of it)
+      return glm::scale(T, vec3(size));
+    };
+    if (o.book < 0 && tablet) {   // at the hip: clipped upright on the front of the left hip, its screen dark
+      drawTabletCase(VR, tabletAt(Fbelt, 0.36f), light);
+    } else if (o.book < 0) {   // on the belt: upright on the front of the left hip (clear of the arm), its cover outward
       drawBook(VR, Fbelt, light, 0.f, -1.f, 1, 0.42f, 0x5A3418);
     } else if (pb < 0.999f) { if (!fp) {   // in the left fist, closed, on its way up (first person: the hand view has it)
       const vec3 fL = vec3(R.part[CP_ARML_D] * vec4(0, -6, -1, 1)), fR = vec3(R.part[CP_ARMR_D] * vec4(0, -6, -1, 1));
@@ -1616,7 +1635,8 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
       // turned from the belt's way (cover out) toward facing them as it comes up
       const vec3 fwd2 = glm::normalize(glm::mix(fwd, up, pb * 0.8f)), up2 = glm::normalize(glm::mix(up, -fwd, pb * 0.8f));
       mat4 F(1); F[0] = vec4(fwd2, 0); F[1] = vec4(-left, 0); F[2] = vec4(up2, 0); F[3] = vec4(at, 1);
-      drawBook(VR, F, light, 0.f, -1.f, 1, glm::mix(0.42f, 0.55f, pb), 0x5A3418);
+      if (tablet) drawTabletCase(VR, tabletAt(F, glm::mix(0.36f, 0.5f, pb)), light);
+      else drawBook(VR, F, light, 0.f, -1.f, 1, glm::mix(0.42f, 0.55f, pb), 0x5A3418);
     } } else if (!fp) {   // in both hands before them, open, the pages toward their face
       const vec3 fR = vec3(R.part[CP_ARMR_D] * vec4(0, -6, -1, 1)), fL = vec3(R.part[CP_ARML_D] * vec4(0, -6, -1, 1));
       const vec3 head = vec3(R.part[CP_HEAD] * vec4(0, 4, 0, 1));
@@ -1627,7 +1647,15 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
       mat4 F(1); F[0] = vec4(x, 0); F[1] = vec4(y, 0); F[2] = vec4(z, 0); F[3] = vec4(c, 1);
       const float sc = std::clamp(glm::length(fR - fL) / 0.75f, 0.4f, 0.75f);
       const bool pic = o.bookPic && !o.bookPic->empty() && o.book > 0.95f;
-      if (!pic) drawBook(VR, F, light, phs(0.6f, 1.f), o.bookLeaf, o.bookDir, sc, 0x5A3418);
+      if (tablet) {   // the tablet before them, its screen toward their face (x across it as they see it, y up, z out to them)
+        const vec3 zb = y, yb = z, xb = glm::cross(yb, zb);
+        const float tw = 0.75f * sc * 1.3f;   // (the case's width)
+        mat4 T(1); T[0] = vec4(xb, 0); T[1] = vec4(yb, 0); T[2] = vec4(zb, 0); T[3] = vec4(c, 1);
+        T = glm::scale(T, vec3(tw));
+        drawTabletCase(VR, T, light);
+        g_bookPages.push_back({tabletScreenMatrix(T), pic ? *o.bookPic : std::string(), o.bookLay ? *o.bookLay : std::string(), o.bookKey, vec2(light.sky, light.block), 0, 0, 0,
+                               -1, 1, -10, true});
+      } else if (!pic) drawBook(VR, F, light, phs(0.6f, 1.f), o.bookLeaf, o.bookDir, sc, 0x5A3418);
       else {   // the journal as they hold it: the drawn book of their menus as a real one (render/journal_model.h), its pages
         // toward their face — x across it as they read it, y up its pages, z out of them toward their eyes
         const vec3 zb = y, yb = z, xb = glm::cross(yb, zb);

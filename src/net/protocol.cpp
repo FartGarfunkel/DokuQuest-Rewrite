@@ -3,6 +3,7 @@
 #include "world/light.h"
 #include "sim/player.h"
 #include "sim/attack_moves.h"
+#include "sim/clothing.h"
 #include "sim/creature.h"
 #include <enet/enet.h>
 #ifdef _WIN32
@@ -247,6 +248,7 @@ void applyReplicaState(Entity* e, const json& s, u32 myEid, Player* me) {
     }
     if (p->suit.size() < 3) p->suit.resize(3);   // (their space suit: sim/suit.h)
     for (int i = 0; i < 3; i++) p->suit[i] = s.contains("su") && s["su"].is_array() && i < (int)s["su"].size() && s["su"][i].is_string() ? ItemStack(s["su"][i].get<std::string>(), 1) : ItemStack();
+    if (s.contains("cl")) { clothesFromNet(s["cl"], p->clothes); p->clothesSet = true; }   // (their clothes: sent when they change; sim/clothing.h)
     p->offhand[0] = s.contains("of") ? ItemStack(s["of"].get<std::string>(), 1) : ItemStack();
     if (!p->offhand[0].empty() && s.contains("oft") && s["oft"].is_object()) p->offhand[0].tag = s["oft"];
     if (s.contains("om")) p->data["om"] = s["om"]; else if (p->data.is_object()) p->data.erase("om");

@@ -2,7 +2,7 @@
 #include "sim/enchanting.h"
 #include "sim/magic_data.h"
 #include "sim/magic_fx.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 #include "sim/rpg.h"
 #include "world/world.h"
 #include <regex>
@@ -197,7 +197,6 @@ std::string enchApplyOffer(Level& lv, Player& p, ItemStack& item, ItemStack& lap
     return p.level < o.level ? "You need level " + std::to_string(o.level) : "That takes " + std::to_string(o.cost) + " lapis";
   }
   json en = o.en;
-  int lv0 = p.level;
   if (item.id == "book") {
     int extra = item.n - 1;
     item = ItemStack("enchanted_book", 1); item.tag = json{{"en", en}};
@@ -211,7 +210,6 @@ std::string enchApplyOffer(Level& lv, Player& p, ItemStack& item, ItemStack& lap
     float t = (float)rnd() * TAU, r = 0.3f + (float)rnd() * 0.6f;
     sfx::spark(lv, pos + vec3(0.5f + std::cos(t) * r, 1 + (float)rnd() * 0.8f, 0.5f + std::sin(t) * r), "ench_glyph_" + std::to_string(k % 6), json{{"vy", 0.6 + rnd()}, {"life", 0.9}, {"size", 0.12}});
   }
-  onEnchanted(lv, p, std::max(1, lv0 - p.level));
   return "";
 }
 

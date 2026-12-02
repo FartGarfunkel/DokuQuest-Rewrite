@@ -7,7 +7,7 @@
 #include "sim/player.h"
 #include "sim/weather.h"
 #include "sim/world_life.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 #include "sim/creature_rig.h"
 #include "core/registry.h"
 #include "world/world.h"
@@ -103,7 +103,7 @@ int main(int argc, char** argv) {
   // ------------------------------------------------------------ the enderman's block
   {
     for (int x = 0; x <= 4; x++) for (int z = 20; z <= 24; z++) w.setBlock(x, Y, z, grass);
-    for (int x = 10; x <= 14; x++) for (int z = 20; z <= 24; z++) { w.setBlock(x, Y, z, grass); skillNotePlaced(*L, REALM_MAIN, x, Y, z); }
+    for (int x = 10; x <= 14; x++) for (int z = 20; z <= 24; z++) { w.setBlock(x, Y, z, grass); blockNotePlaced(*L, REALM_MAIN, x, Y, z); }
     Creature* e = spawnCreature(*L, REALM_MAIN, "enderman", vec3(2.5f, Y + 1, 22.5f));
     e->calm = true;
     bool took = false;
@@ -128,11 +128,11 @@ int main(int argc, char** argv) {
       check(all && back.placed.size() == c->placed.size(), "the player-placed record survives saving and loading the chunk (" + std::to_string(back.placed.size()) + " cells)");
       w.setBlock(14, Y, 24, AIR);
       check(!w.placedAt(14, Y, 24) && w.placedAt(13, Y, 24), "  ...and forgets a placed block once it's broken");
-      w.setBlock(14, Y, 24, grass); skillNotePlaced(*L, REALM_MAIN, 14, Y, 24);
+      w.setBlock(14, Y, 24, grass); blockNotePlaced(*L, REALM_MAIN, 14, Y, 24);
       c->placed.clear();   // an old save: no record at all
       Chunk old(DIM_OVERWORLD, 0, 1); std::vector<u8> ob = encodeChunk(*c);
       check(decodeChunk(old, ob.data(), ob.size()) && old.placed.empty(), "  ...a chunk saved without one loads with none");
-      for (int x = 10; x <= 14; x++) for (int z = 20; z <= 24; z++) skillNotePlaced(*L, REALM_MAIN, x, Y, z);
+      for (int x = 10; x <= 14; x++) for (int z = 20; z <= 24; z++) blockNotePlaced(*L, REALM_MAIN, x, Y, z);
     }
     // a world with no record: a block within two of anything made (planks) is left alone, one further off may go
     {

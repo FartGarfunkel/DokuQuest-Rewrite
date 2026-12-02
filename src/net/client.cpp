@@ -6,6 +6,7 @@
 #include "net/client.h"
 #include "core/tool_parts.h"
 #include "sim/weather.h"
+#include "sim/clothing.h"
 #include "sim/creature.h"
 #include "net/server_host.h"
 #include "world/region.h"
@@ -479,6 +480,14 @@ void NetClient::sendMe() {
     m["of"] = off ? p.offhand[0].id : std::string(); if (off) if (std::string k = partToolModelKey(p.offhand[0]); !k.empty()) m["om"] = k;
     json ar = json::array(); for (auto& a : p.armor) ar.push_back(a.empty() ? json() : json(a.id)); m["ar"] = ar;
     json su = json::array(); for (auto& a : p.suit) su.push_back(a.empty() ? json() : json(a.id)); m["su"] = su;   // (the space suit: sim/suit.h)
+    {   // our clothes (sim/clothing.h): when they change (for half a second: a lost packet), and every two seconds besides
+      const json cl = clothesNetJson(p.clothes);
+      static size_t lastH = 0; static double changedAt = -1e9, sentAt = -1e9;
+      const size_t h = std::hash<std::string>()(cl.dump());
+      const double now = nowSeconds();
+      if (h != lastH) { lastH = h; changedAt = now; }
+      if (now - changedAt < 0.5 || now - sentAt > 2) { m["cl"] = cl; sentAt = now; }
+    }
     // (their dyes and trims: the others draw them so)
     if (json t = stackLookTag(h); !t.is_null()) m["hdt"] = std::move(t);
     if (off) if (json t = stackLookTag(p.offhand[0]); !t.is_null()) m["oft"] = std::move(t);

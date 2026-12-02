@@ -1,4 +1,4 @@
-// sim/rpg.cpp — game/rpg.js: perks, Exploring and Alchemy experience, Realm Fragments, the journal; paths.js lookups.
+// sim/rpg.cpp — game/rpg.js: discoveries (new lands, other worlds, the ground covered), Realm Fragments, the journal.
 #include "sim/endstory.h"
 #include "sim/rpg.h"
 #include "sim/creature.h"
@@ -17,15 +17,6 @@ static double rnd() { return mrand(); }
 static int keysOf(const json& j, const char* k) { return j.contains(k) && j[k].is_object() ? (int)j[k].size() : 0; }
 static const json& sub(const json& j, const char* k) { static const json E = json::object(); return j.is_object() && j.contains(k) && j[k].is_object() ? j[k] : E; }
 
-bool hasPerk(const Player& p, const std::string& k, int lvl) { return skillLv(p, k) >= lvl; }
-
-static const json* pathOf(const Player& p) {
-  const json& P = sub(p.stats, "path");
-  return P.contains("k") && P["k"].is_string() && magicData().paths.contains(P["k"].get<std::string>()) ? &P : nullptr;
-}
-bool onPath(const Player& p, const std::string& k) { const json* P = pathOf(p); return P && (*P)["k"] == k; }
-bool hasTal(const Player& p, const std::string& t) { const json* P = pathOf(p); return P && P->contains("t") && (*P)["t"].is_object() && (*P)["t"].contains(t) && (*P)["t"][t] != false; }
-std::string pathSkill(const Player& p) { const json* P = pathOf(p); return P ? magicData().paths[(*P)["k"].get<std::string>()].value("skill", "") : ""; }
 
 // the original's dimension numbers (DIM_LABEL keys): 0 overworld, 1 depths, 2 skylands, 3 pocket, 4 his realm, 5 the End
 static int jsDimOf(const Player& p) { return p.realm == REALM_POCKET ? 3 : p.realm == REALM_HIS ? 4 : jsFromDim(dimOfY(ifloor(p.pos.y))); }
@@ -33,7 +24,7 @@ static int jsDimOf(const Player& p) { return p.realm == REALM_POCKET ? 3 : p.rea
 static std::function<std::string(Level&, int, int)> g_biomeNamer;
 void setBiomeNamer(std::function<std::string(Level&, int, int)> f) { g_biomeNamer = std::move(f); }
 
-// ---- Exploring (exploreTick) -------------------------------------------------------------------------------
+// ---- discoveries (exploreTick: the original's Exploring, its news kept, no experience) -------------------------------------------------------------------------------
 static void exploreTick(Level& lv, Player& p, MagicState& m, double dt) {
   if (p.creative() || p.dead) return;
   if ((m.exT -= (float)dt) > 0) return;
@@ -61,25 +52,7 @@ static void exploreTick(Level& lv, Player& p, MagicState& m, double dt) {
   E["at"] = {p.pos.x, p.pos.y, p.pos.z, dim};
   int steps = (int)std::floor(E.value("walked", 0.0) / 64);
   if (steps > 0) { E["walked"] = E.value("walked", 0.0) - steps * 64; xp += steps * 4; st["walkedKm"] = st.value("walkedKm", 0.0) + steps * 0.064; }
-  if (xp >= 60) perkOnDiscovery(lv, p);   // (Second Sight: a place, a land or a world found, not the miles walked)
-  if (xp > 0) skillGain(lv, p, "exploring", xp);
-}
-
-// ---- Green Thumb (farming 30) ------------------------------------------------------------------------------
-static void greenThumb(Level& lv, Player& p, MagicState& m, double dt) {
-  if (!hasPerk(p, "farming", 30) || lv.isRemote()) return;
-  if ((m.gtT -= (float)dt) > 0) return;
-  m.gtT = 1.5f;
-  World& w = lv.world(p.realm);
-  for (int i = 0; i < 10; i++) {
-    int x = ifloor(p.pos.x + (rnd() - 0.5) * 14), z = ifloor(p.pos.z + (rnd() - 0.5) * 14), y = ifloor(p.pos.y + (rnd() - 0.5) * 4);
-    BlockId id = w.getBlock(x, y, z);
-    const BlockDef& b = reg().block(id);
-    const json& crop = b.props.value("crop", json());
-    if (!crop.is_object()) continue;
-    u8 mm = w.getMeta(x, y, z), s = mm & 15;
-    if (s < crop.value("stages", 1) - 1 && rnd() < 0.35) { w.setBlock(x, y, z, id, (u8)((mm & ~15) | (s + 1))); lv.fx->particles("happy", vec3(x + 0.5f, y + 0.6f, z + 0.5f), 2, json{{"speed", 0.3}}); }
-  }
+  (void)xp;   // (what it was worth to the old Exploring skill: discoveries are their own reward now)
 }
 
 // ---- the journal's "Iron and Fire" ----------------------------------------------------------------------------
@@ -146,27 +119,9 @@ void rpgTick(Level& lv, Player& p, double dt) {
   knownTick(p, dt);
   MagicState& m = magicState(lv, p);
   exploreTick(lv, p, m, dt);
-  greenThumb(lv, p, m, dt);
   storyTick(lv, p, m, dt);
 }
 
-// ---- Alchemy -----------------------------------------------------------------------------------------------------
-void onBrewDone(Level& lv, int realm, vec3 at, int made, ItemStack* sample) {
-  Player* best = nullptr; float bd = 12;
-  for (auto& e : lv.entities()) {
-    if (e->removed || !e->isPlayer() || e->realm != realm) continue;
-    Player* q = static_cast<Player*>(e.get());
-    float d = glm::length(vec2(q->pos.x - at.x, q->pos.z - at.z));
-    if (!q->dead && d < bd) { bd = d; best = q; }
-  }
-  if (!best) return;
-  skillGain(lv, *best, "alchemy", 35.0 * made);
-  if (hasPerk(*best, "alchemy", 60) && rnd() < 0.25 && sample && !sample->empty()) dropStack(lv, realm, ItemStack(sample->id, 1), at + vec3(0, 0.5f, 0));
-}
-void onEnchanted(Level& lv, Player& p, int spent) {
-  skillGain(lv, p, "alchemy", 40 + spent * 30.0);
-  if (hasPerk(p, "alchemy", 90) && spent > 0 && !p.creative()) p.level += 1;   // Philosopher
-}
 // "sealed" may be saved as true or as a number (a time): either counts (a number used to crash the journal)
 static bool sealedOf(const json& R) { auto it = R.find("sealed"); return it != R.end() && (it->is_boolean() ? it->get<bool>() : it->is_number() ? it->get<double>() != 0 : false); }
 

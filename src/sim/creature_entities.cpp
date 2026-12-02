@@ -349,7 +349,6 @@ public:
       if (frand() < 0.125f) for (int i = 0, n = frand() < 1.f / 32 ? 4 : 1; i < n; i++)
         if (Creature* c = spawnCreature(lv, realm, "chicken", pos - vec3(vel.x, 0, vel.z) * 0.02f + vec3(0, 0.1f, 0))) {
           c->baby = true; c->growT = 0;
-          if (auto* th = dynamic_cast<Player*>(lv.entity(data.value("owner", 0u)))) workXp(lv, *th, "taming", workxp::HATCH_CHICK);   // whoever threw it (sim/deeds.h)
         }
     } else if (kind == "slime") slimeGooAt(lv, realm, pos - glm::normalize(vel + vec3(1e-4f)) * 0.15f, 0.5f);   // a splat and a sticky puddle
     else mobBurst(lv, pos, "white", 10, 0.8f);

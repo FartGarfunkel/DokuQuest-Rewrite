@@ -7,6 +7,9 @@
 #include "ui/screen.h"
 #include <imgui_internal.h>
 #include "ui/ui.h"
+#include "ui/tablet_screens.h"
+#include "core/registry.h"
+#include "ui/book.h"
 #include "ui/theme.h"
 #include "client/app.h"
 #include "client/session.h"
@@ -142,10 +145,10 @@ static void registerMenuTabs() {
   registerMenuTab({"journal", "Journal", [](App& a) { a.pushScreen(makeJournalScreen()); }, nullptr});
   registerMenuTab({"guide", "Guide", [](App& a) { a.pushScreen(makeGuideScreen("")); }, nullptr});   // the crafting guide (ui/guide_screen.cpp)
   { registerMenuTab({"achievements", "Achievements", [](App& a) { a.pushScreen(makeAchievementsScreen()); }, nullptr}); }
-  registerMenuTab({"skills", "Skills", [](App& a) { a.pushScreen(makeSkillsScreen()); }, nullptr});
-  registerMenuTab({"skilltree", "Talents", [](App& a) { a.pushScreen(makeSkillTreeScreen()); }, nullptr});
+  registerMenuTab({"stats", "Stats", [](App& a) { a.pushScreen(makeStatsScreen()); }, nullptr});   // your gear's numbers (ui/tablet_screens.cpp)
+  registerMenuTab({"tech", "Tech", [](App& a) { a.pushScreen(makeTechScreen()); }, nullptr});      // the suit's active tech
   registerMenuTab({"spells", "Spellbook", [](App& a) { a.pushScreen(makeSpellbookScreen()); }, nullptr});
-  registerMenuTab({"stable", "Stable", [](App& a) { a.pushScreen(makeStableScreen()); }, nullptr});
+  registerMenuTab({"stable", "Pets", [](App& a) { a.pushScreen(makeStableScreen()); }, nullptr});   // your companions (ui/content_screens.cpp)
 }
 
 void registerUi(App& a) {
@@ -275,8 +278,8 @@ void throwStackFromPlayer(App& a, const ItemStack& s) {
 // ---- menu tabs (game/menutabs.js) ---------------------------------------------------------------------------
 static std::vector<MenuTab>& tabs() { static std::vector<MenuTab> t; return t; }
 void registerMenuTab(MenuTab t) {
-  // (the talents beside the skills they grow from: it had no place here, and came last, after the achievements)
-  static const char* order[] = {"inventory", "guide", "map", "journal", "skills", "skilltree", "spells", "stable", "achievements"};
+  // (your gear's stats and tech beside the inventory: the tablet's first tabs)
+  static const char* order[] = {"inventory", "stats", "tech", "stable", "guide", "map", "journal", "spells", "achievements"};
   auto rank = [](const std::string& k) { for (int i = 0; i < 9; i++) if (k == order[i]) return i; return 9; };
   auto& v = tabs();
   for (auto& o : v) if (o.key == t.key) { o = std::move(t); return; }
@@ -335,11 +338,11 @@ static const char* tabKeyOfScreen(const std::string& id) {
   if (id == "map") return "map";
   if (id == "journal") return "journal";
   if (id == "guide") return "guide";
-  if (id == "skills") return "skills";
+  if (id == "stats") return "stats";
+  if (id == "tech") return "tech";
   if (id == "spellbook") return "spells";
   if (id == "stable") return "stable";
   if (id == "achievements") return "achievements";
-  if (id == "skilltree") return "skilltree";
   return nullptr;
 }
 // ---- the pad's highlight across screens -----------------------------------------------------------------------
@@ -418,9 +421,60 @@ void uiAfterScreens(App& a) {
     uiDefer([s, cur, to, dir](App& a2) { if (a2.topScreen() == s) tabGo(a2, cur, to, dir); });
   }
 }
+// each tab's picture on the tablet's strip (an item's icon)
+static std::string tabIcon(const std::string& key) {
+  struct E { const char* key; const char* icons[3]; };
+  static const E M[] = {
+    {"inventory", {"chest", nullptr, nullptr}}, {"stats", {"iron_chestplate", nullptr, nullptr}}, {"tech", {"tech_dash", "redstone", nullptr}},
+    {"stable", {"lead", nullptr, nullptr}}, {"guide", {"crafting_table", nullptr, nullptr}}, {"map", {"filled_map", "map", "compass"}},
+    {"journal", {"writable_book", "book", nullptr}}, {"spells", {"enchanted_book", "book", nullptr}}, {"achievements", {"gold_ingot", "emerald", nullptr}}};
+  for (const E& e : M) if (key == e.key) for (const char* i : e.icons) if (i && reg().item(i)) return i;
+  return "book";
+}
+// on the tablet: the tabs along the top of its glass, each its picture on a slanted key, the open one lit; LB and RB at
+// the ends (a click on one opens it)
+static void glassTabs(App& a, const std::string& current, ImVec2 o, ImVec2 b) {
+  using namespace ui;
+  auto& v = tabs();
+  const float bw = b.x - o.x, k = bw / 292.f, z = Z();
+  ImDrawList* dl = bookUiDrawing() ? ImGui::GetForegroundDrawList() : ImGui::GetForegroundDrawList();
+  const float h = 12 * k, w = 22 * k, gap = 2.2f * k, skew = 2.5f * k;
+  const float total = v.size() * w + (v.size() - 1) * gap;
+  float x = std::round((o.x + b.x) * 0.5f - total * 0.5f);
+  const float y = std::round(o.y + 4 * k);
+  const ImVec2 m = ImGui::GetIO().MousePos;
+  std::string curName;
+  for (size_t i = 0; i < v.size(); i++) {
+    const bool on = v[i].key == current, off = v[i].can && !v[i].can(a);
+    const ImVec2 p[4] = {ImVec2(x + skew, y), ImVec2(x + w + skew, y), ImVec2(x + w - skew, y + h), ImVec2(x - skew, y + h)};
+    const bool hot = m.x >= x && m.x < x + w && m.y >= y && m.y < y + h;
+    dl->AddConvexPolyFilled(p, 4, on ? IM_COL32(52, 150, 226, 225) : hot ? IM_COL32(120, 200, 255, 80) : IM_COL32(110, 180, 235, 34));
+    dl->AddPolyline(p, 4, on ? IM_COL32(225, 246, 255, 245) : IM_COL32(150, 215, 255, off ? 70 : 160), ImDrawFlags_Closed, std::max(1.f, (on ? 0.9f : 0.6f) * k));
+    const float is = h * 0.8f;
+    drawIcon(dl, tabIcon(v[i].key), ImVec2(std::round(x + (w - is) * 0.5f), std::round(y + (h - is) * 0.5f)), is, off ? 0.35f : on || hot ? 1.f : 0.8f);
+    if (on) { curName = v[i].name; dl->AddRectFilled(ImVec2(x + w * 0.3f, y + h + 1.2f * k), ImVec2(x + w * 0.7f, y + h + 1.9f * k), IM_COL32(255, 206, 110, 230)); }
+    if (hot && ImGui::IsMouseClicked(0)) g_tabClick = (int)i;
+    if (hot && !bookUiScreenTip(v[i].name)) ui::setTooltip("%s", v[i].name.c_str());
+    x += w + gap;
+  }
+  // LB / RB (Q / E) at the ends
+  const bool kb = !a.input.usingPad();
+  const bool eShuts = current == "inventory" && a.input.sharesKey(Act::Inventory, Act::MenuTabRight);
+  const char* lbT = kb ? "Q" : "LB"; const char* rbT = kb ? (eShuts ? "" : "E") : "RB";
+  const float sc = h * 0.55f / z / fontPx(F_SMALL);
+  const ImVec2 ls = textSize(F_SMALL, lbT, 0, sc);
+  text(dl, F_SMALL, ImVec2(std::round((o.x + b.x) * 0.5f - total * 0.5f - ls.x - 4 * k), std::round(y + (h - ls.y) * 0.5f)), IM_COL32(150, 215, 255, 200), lbT, 0, sc);
+  if (*rbT) text(dl, F_SMALL, ImVec2(std::round((o.x + b.x) * 0.5f + total * 0.5f + 4 * k), std::round(y + (h - ls.y) * 0.5f)), IM_COL32(150, 215, 255, 200), rbT, 0, sc);
+  (void)curName;
+}
+
 void menuTabsDraw(App& a, const std::string& current) {
   ui::padHint(4, 5, "Tabs");   // (the controller hints bar: LB / RB switch these tabs)
   auto& v = tabs(); if (v.size() < 2) return;
+  {   // on the tablet: along the top of its glass (held or over the world)
+    ImVec2 o, b;
+    if (ui::tabletMenus() && ui::lastSpreadRect(o, b)) { glassTabs(a, current, o, b); return; }
+  }
   if (bookUiDrawing()) return;   // (in the journal the menus are its pages: Q / E, LB / RB turn them; no strip of tabs)
   using namespace ui;
   float z = Z();

@@ -1,5 +1,6 @@
 // sim/suit.cpp — see suit.h
 #include "sim/suit.h"
+#include "sim/gear_stats.h"
 #include "sim/rooms.h"
 #include "gen/space_bodies.h"
 #include "sim/level.h"
@@ -122,7 +123,7 @@ float suitHazards(Level& lv, Player& p, float dt) {
   }
   if (!c.harmless) if (const BodyCard* body = bodyOfRealm(p.realm); body && nearLava[p.id]) c.temp = std::max(c.temp, body->tempLava);
   const SuitStats S = suitOf(p);
-  const float lo = S.mk > 0 ? S.warmLo : -10.f, hi = S.mk > 0 ? S.warmHi : 40.f;
+  float lo, hi; warmthRange(p, lo, hi);   // (the suit, or your clothes: sim/gear_stats.h)
   const float out = c.harmless ? 0.f : std::max(0.f, c.temp - hi) + std::max(0.f, lo - c.temp);
   const float before = p.exposure;
   if (out > 0) p.exposure = std::min(100.f, p.exposure + out / 10.f * dt);

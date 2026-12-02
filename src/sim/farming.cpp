@@ -80,7 +80,6 @@ bool farmingUse(UseCtx& u) {
   vec3 c = vec3(hit.block) + vec3(0.5f, 1.4f, 0.5f);
   for (int i = 0; i < 16; i++) lv.fx->particles("water", c + vec3(frand2() * 2.4f, 0, frand2() * 2.4f), 1, {{"spread", 0.6}});
   sfxAt(lv, "splash_small", vec3(hit.block) + vec3(0.5f, 1, 0.5f), 12);
-  if (grew && lv.events) lv.events->emit("skillGain", json::array({p.name, "farming", 3 * grew}));
   return true;
 }
 

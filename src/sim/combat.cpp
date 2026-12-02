@@ -3,11 +3,11 @@
 #include "core/tool_parts.h"
 #include "sim/rpg.h"
 #include "sim/item_uses.h"
-#include "sim/skilltree.h"
 #include "sim/talent_fx.h"
 #include "sim/balance.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 #include "sim/combat.h"
+#include "sim/gear_stats.h"
 #include "sim/mob_carry.h"
 #include "sim/combat_rpg.h"
 #include "sim/attack_moves.h"
@@ -26,7 +26,6 @@
 namespace dq {
 std::string creatureLabelOf(Entity& e);   // sim/creature.cpp (creature.h clashes with gameplay.h here)
 bool creatureUnaware(const Entity& e, const Entity& p);   // sim/creature_monsters.cpp: a living creature that hasn't caught on to p
-float pathMeleeFactor(const Player& p); bool pathCheatDeath(Level& lv, Player& p);   // sim/villager_quests.cpp (the paths' talents)
 
 bool creatureTakesHit(Level& lv, Entity& e, float amount, const DamageSource& src, float& dealt);   // sim/mob_combat.cpp
 
@@ -83,7 +82,6 @@ bool wearHeld(Level& lv, Player& p, int n) {
   return false;
 }
 void wearArmor(Player& p) {
-  if (armourSavesWear(p)) return;   // Unbreakable: half the blows leave it be (sim/skills.h)
   for (int i = 0; i < 4; i++) {
     ItemStack& s = p.armor[i];
     if (s.empty()) continue;
@@ -110,10 +108,10 @@ static float playerHurtRaw(Player& p, float amount, const DamageSource& src) {
       const float struck = slotPts(src.armorSlot) + (src.armorSlot == 2 ? slotPts(3) * 0.5f : 0.f);
       pts = struck * 1.8f + pts * 0.35f;
     }
-    pts = (pts + treeAttr(p, "armor")) * (1 + treeAttrPct(p, "armor"));
+    pts = protectionPoints(p, pts);   // (the suit, gems: sim/gear_stats.h)
     dmg *= 1 - std::min(0.8f, pts * (1 - src.pierce) * 0.032f);
   }
-  if (src.type == "magic") dmg *= 1 - std::min(0.6f, treeAttrPct(p, "spell_resist") + treeAttr(p, "spell_resist"));
+  if (src.type == "magic") dmg *= 1 - std::min(0.6f, gearAttrPct(p, "spell_resist") + gearAttr(p, "spell_resist"));
   if (src.raw > 0 && !src.bypassArmor) dmg = std::max(dmg, src.raw * 0.2f);
   if (src.element == "fire" || src.type == "lava" || src.type == "burn") dmg *= 1 - fireResist(p);
   dmg *= gearHarmFactor(p, src);   // a dragon set's bonus, a cape (sim/item_uses.h)
@@ -169,7 +167,7 @@ float damagePlayer(Level& lv, Player& p, float amount, DamageSource src) {
   if (src.attacker && src.knock != 0) if (Entity* a = lv.entity(src.attacker)) knockback(p, a->pos, src.knock < 0 ? 5.f : src.knock, 4);
   if (src.element == "fire" && src.type != "burn") p.burn = std::max(p.burn, 2.f);
   // (the void and /kill are sure: no second chance, no cheating death there)
-  if (p.hp <= 0 && (src.type == "void" || (!pathCheatDeath(lv, p) && !combatRpgSecondChance(lv, p)))) playerDie(lv, p, src);
+  if (p.hp <= 0 && (src.type == "void" || !combatRpgSecondChance(lv, p))) playerDie(lv, p, src);
   return dealt;
 }
 
@@ -262,9 +260,7 @@ float attackEntity(Level& lv, Player& p, Entity& e, float dmgMul, float knockMul
   if (tool) src.tool = tool->type;
   if (!p.inv[p.selected].empty()) src.weapon = p.inv[p.selected].id;
   dmg = spellbladeHit(lv, p, e, dmg, src.element);   // a spell carried on the blade (sim/magic_hands.cpp)
-  dmg *= pathMeleeFactor(p);                          // the Knight's Heavy Blows (sim/villager_quests.cpp)
-  dmg *= skillHitFactor(p, "melee", p.inv[p.selected]);   // the Melee skill and a well-used weapon (sim/skills.h)
-  if (!isPartTool(p.inv[p.selected])) dmg *= weaponQualityFactor(p.inv[p.selected]);   // a plain sword's tag; a mixed tool already carries it in its stats
+  dmg *= gearHitFactor(p.inv[p.selected]);   // the weapon's own level, and a plain blade's make (a mixed tool carries it in its stats: sim/gear_stats.h)
   if (p.data.value("sneakHeavy", 0.f) > 1.f) dmg *= p.data.value("sneakHeavy", 1.f);   // the heavy opener, while you are sneaking
   const float hpBefore = e.hp;
   bool finishing = false;
@@ -305,18 +301,8 @@ float attackEntity(Level& lv, Player& p, Entity& e, float dmgMul, float knockMul
     dealt = dmg;
   } else dealt = damageEntity(lv, e, dmg, src);
   if (setCd) p.attackCd = (tool && tool->type == "sword" ? 0.45f : 0.6f) / attackSpeedFactor(p);   // (Agility, attack-speed talents)
-  if (dealt > 0 && !e.isPlayer() && !e.ghost) onPlayerHitMob(lv, p, e, "melee", dealt, hpBefore);   // (Melee grows with the blows that land)
-  if (dealt > 0 && !e.isPlayer() && !e.ghost) talentOnHit(lv, p, e, dealt);   // (the trees: bleeding, poison, slowness, fire, life drawn: sim/talent_fx.h)
-  if (dealt > 0 && !e.isPlayer()) {   // the Melee perks (sim/skills.h): Cleave's foe beside it, Bloodthirst's health back
-    if (Entity* o = cleaveTarget(lv, p, e)) {
-      const float part = dealt * bal::PERK_CLEAVE;
-      DamageSource cs; cs.attacker = p.id; cs.element = src.element; cs.knock = src.knock * 0.5f; cs.tool = src.tool; cs.weapon = src.weapon; cs.pierce = src.pierce;
-      if (o->ghost && lv.net && lv.net->isClient()) lv.net->hitEntity(p, o->id, part, {{"element", cs.element}, {"knock", cs.knock}, {"tool", cs.tool}, {"weapon", cs.weapon}});   // (a joined world: the host's creature)
-      else damageEntity(lv, *o, part, cs);
-      lv.fx->particles("crit", o->pos + vec3(0, o->h * 0.6f, 0), 4);
-    }
-    p.heal(bloodthirstHeal(p, dealt));
-  }
+  if (dealt > 0 && !e.isPlayer() && !e.ghost) onPlayerHitMob(lv, p, e, "melee", dealt, hpBefore);   // (the weapon levels with the blows that land)
+  if (dealt > 0 && !e.isPlayer() && !e.ghost) talentOnHit(lv, p, e, dealt);   // (gems: bleeding, poison, slowness, fire, life drawn: sim/talent_fx.h)
   if (dealt > 0) {
     sfxUi(lv, p, crit ? "crit" : "hit");
     if (crit) lv.fx->particles("crit", e.pos + vec3(0, e.h * 0.6f, 0), 10);   // a burst of stars on a critical blow
@@ -397,16 +383,7 @@ static void beginSwingOf(Player& p, bool sprint, bool air, bool off) {
   p.atkOff = off && p.atkMove != MV_NONE;
 }
 // a queued cut is the weapon in the hand now. A press stored on a fist must not follow through on a greatsword.
-static bool queuedSwingAllowed(Level& lv, Player& p) {
-  if (!p.data.value("atkQueue", false)) return false;
-  const bool off = p.data.value("atkQueueOff", false);
-  const ItemStack& hand = off && !p.offhand.empty() ? p.offhand[0] : p.inv[p.selected];
-  if (weaponSkillMet(p, hand)) return true;
-  toast(lv, p, "Needs more melee practice.", "info");
-  p.data.erase("atkQueue");
-  p.data.erase("atkQueueOff");
-  return false;
-}
+static bool queuedSwingAllowed(Level& lv, Player& p) { (void)lv; return p.data.value("atkQueue", false); }
 void tickMelee(Level& lv, Player& p, float dt, const PlayerInput& in, bool allowStart, bool offStart) {
   const ToolInfo* tool = heldTool(p);
   (void)tool;
@@ -422,9 +399,7 @@ void tickMelee(Level& lv, Player& p, float dt, const PlayerInput& in, bool allow
   const bool offPress = offStart || (dual && attack && (step & 1)) || (!dual && attack && offHandSwings(p, true, false));
   bool started = false;
   if ((attack || offStart) && allowStart) {
-    const ItemStack& hand = offPress && !p.offhand.empty() ? p.offhand[0] : p.inv[p.selected];
-    if (!weaponSkillMet(p, hand)) toast(lv, p, "Needs more melee practice.", "info");
-    else if (p.atkMove != MV_NONE && p.atkT < attackMove(p.atkMove).recovery) { p.data["atkQueue"] = true; p.data["atkQueueOff"] = offPress; }
+    if (p.atkMove != MV_NONE && p.atkT < attackMove(p.atkMove).recovery) { p.data["atkQueue"] = true; p.data["atkQueueOff"] = offPress; }
     else {
       if (p.data.value("counterT", 0.f) > 0) toast(lv, p, "Counter", "good");
       beginSwingOf(p, p.sprinting, !p.onGround, offPress);
@@ -532,9 +507,7 @@ void tickMelee(Level& lv, Player& p, float dt, const PlayerInput& in, bool allow
   // also the next one: that was spending the off-hand step, so the following click came back to the main hand.
   if (!(started && dual) && (attack || offStart) && p.atkT < m.recovery) {
     const bool qOff = dual ? ((int)p.atkCombo & 1) != 0 : offPress;
-    const ItemStack& qHand = qOff && !p.offhand.empty() ? p.offhand[0] : p.inv[p.selected];
-    if (weaponSkillMet(p, qHand)) { p.data["atkQueue"] = true; p.data["atkQueueOff"] = qOff; }
-    else toast(lv, p, "Needs more melee practice.", "info");
+    p.data["atkQueue"] = true; p.data["atkQueueOff"] = qOff;
   }
   if (p.atkT >= m.len) {
     p.atkMove = MV_NONE; p.atkT = 0; p.atkHit.clear(); p.atkGap = 0; p.atkOff = false; p.data.erase("sneakHeavy");

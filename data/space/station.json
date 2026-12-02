@@ -143,6 +143,31 @@
     "n": 1,
     "price": 240,
     "flag": "warden_moon"
+   },
+   {
+    "item": "tech_scanner",
+    "n": 1,
+    "price": 30
+   },
+   {
+    "item": "tech_dash",
+    "n": 1,
+    "price": 36
+   },
+   {
+    "item": "tech_tumble",
+    "n": 1,
+    "price": 28
+   },
+   {
+    "item": "tech_jet_boost",
+    "n": 1,
+    "price": 52
+   },
+   {
+    "item": "tech_double_jump",
+    "n": 1,
+    "price": 44
    }
   ],
   "buys": [

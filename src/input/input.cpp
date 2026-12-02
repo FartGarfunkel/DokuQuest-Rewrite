@@ -16,7 +16,8 @@ std::vector<ActInfo> buildTable() {
     {Act::Sneak, "sneak", "Sneak", V{"ShiftLeft", "ShiftRight"}, {1}, true, true},
     {Act::Sprint, "sprint", "Sprint", V{"ControlLeft", "ControlRight"}, {10}, true, true},
     {Act::Crawl, "crawl", "Crawl", V{"KeyC"}, {}, true, false},
-    {Act::Dodge, "dodge", "Dodge roll", V{"AltLeft"}, {14}, true, true},   // (pad: D-pad left; the hotbar keeps LB / RB)
+    {Act::Dodge, "dodge", "Dodge roll / body tech", V{"AltLeft"}, {14}, true, true},   // (pad: D-pad left; the hotbar keeps LB / RB)
+    {Act::TechHead, "techHead", "Head tech (the Scanner)", V{"KeyY"}, {15}, true, true},   // (pad: D-pad right, the dodge's other side)
     {Act::Attack, "attack", "Attack / mine", V{"Mouse0"}, {7}, true, true},
     {Act::Use, "use", "Use / place", V{"Mouse2"}, {6}, true, true},
     {Act::PickBlock, "pick", "Pick block", V{"Mouse1"}, {11}, true, true},
@@ -28,7 +29,7 @@ std::vector<ActInfo> buildTable() {
     {Act::Shoulder, "shoulder", "Camera: swap shoulder", V{"KeyX"}, {}, true, false},
     {Act::Chat, "chat", "Chat", V{"KeyT", "Enter", "NumpadEnter"}, {}, true, false},
     {Act::Command, "command", "Command", V{"Slash"}, {}, true, false},
-    {Act::Skills, "skills", "Skills", V{"KeyK"}, {}, true, false},
+    {Act::Skills, "skills", "Your gear stats (the tablet)", V{"KeyK"}, {}, true, false},
     {Act::Map, "map", "Look at your map", V{"KeyM"}, {}, true, false},
     {Act::Spell, "spell", "Change spell", V{"KeyG"}, {}, true, false},
     {Act::Stable, "stable", "Call companions (stable)", V{"KeyH"}, {}, true, false},
@@ -49,7 +50,7 @@ std::vector<ActInfo> buildTable() {
   }
   // controller-only rows (PAD_ACTIONS that have no key row)
   t.push_back({Act::HotPrev, "prev", "Hotbar left", V{}, {4}, false, true});   // (D-pad left: the dodge)
-  t.push_back({Act::HotNext, "next", "Hotbar right", V{}, {5, 15}, false, true});
+  t.push_back({Act::HotNext, "next", "Hotbar right", V{}, {5}, false, true});   // (D-pad right: the head tech)
   t.push_back({Act::Pause, "pause", "Pause", V{"Escape"}, {9}, false, true});
   // C++ additions (multiplayer list, zoom): bindable keys, no defaults for zoom
   t.push_back({Act::HotbarRow, "hotbarRow", "Next row of the bag into the hotbar", V{"Tab"}, {}, true, false});   // the hotbar pages

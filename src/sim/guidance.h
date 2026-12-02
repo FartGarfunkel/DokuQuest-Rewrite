@@ -13,7 +13,7 @@ struct NextGoal { std::string key, icon, title, why; };
 // 3 to 5 goals, the most pressing first (the story's step is always among them while it runs)
 std::vector<NextGoal> whatNext(Level& lv, Player& p);
 
-// the first-time hints: "stat", "talent", "path", "rep", "board", "perk", "tame"
+// the first-time hints: "tech", "rep", "board", "gearlevel", "tame"
 const char* hintText(const std::string& key);                 // its words ("" unknown)
 bool hintSeen(const Player& p, const std::string& key);
 bool hintOnce(Level& lv, Player& p, const std::string& key);   // shows it (a toast) if not yet seen; true if shown now

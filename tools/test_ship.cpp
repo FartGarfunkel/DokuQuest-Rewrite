@@ -201,10 +201,10 @@ int main(int argc, char** argv) {
     }
   }
   printf("[the world's choice]\n");
-  check(chooseShipDesign("random", 12345) == chooseShipDesign("random", 12345), "the same seed, the same ship");
-  check(chooseShipDesign("needle", 1) == "needle" && chooseShipDesign("nonsense", 7) != "nonsense", "the rule names one; a name not known falls back to the seed's");
-  std::set<std::string> seen; for (int s = 0; s < 400; s++) seen.insert(chooseShipDesign("", s));
-  check(seen.size() == shipDesigns().size(), "every design comes up for some seed (" + std::to_string(seen.size()) + ")");
+  // the starting ship is the scout, the owner's example ship, in every new world (made modular and upgradable by its parts)
+  bool allScout = true; for (int s = 0; s < 400; s++) allScout = allScout && chooseShipDesign("", s) == "scout" && chooseShipDesign("random", s) == "scout";
+  check(allScout, "every new world starts aboard the scout, whatever its seed");
+  check(chooseShipDesign("needle", 1) == "needle" && chooseShipDesign("nonsense", 7) == "scout", "the rule names one (tests, older worlds); a name not known is the scout");
   printf("%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;
 }
