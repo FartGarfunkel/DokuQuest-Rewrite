@@ -9,6 +9,8 @@
 #include "render/mesh_organic.h"
 #include "render/mesh_organic_kit.h"
 #include "common/noise.h"
+#include "common/part_tree.h"
+#include "common/seeds.h"
 #include <mutex>
 #include <unordered_map>
 
@@ -124,6 +126,27 @@ RockSpec rockSpec(const MeshCtx& c, const BlockDef& b) {
   g_rock.emplace(id, s);
   return s;
 }
+// a decor block that names its part tree (blocks.json "rockTree": data/parts/rock.json): its numbers picked for this
+// piece from its place's seed (each rock its own size, roughness and facets within its tree's ranges)
+std::mutex g_rtMx;
+std::unordered_map<BlockId, const PartTree*> g_rt;
+bool rockFromTree(const MeshCtx& c, const BlockDef& b, u64 seed, RockSpec& s) {
+  if (!b.props.contains("rockTree")) return false;
+  const BlockId id = c.R.blockId(b.key);
+  const PartTree* T = nullptr;
+  {
+    std::lock_guard<std::mutex> lk(g_rtMx);
+    auto it = g_rt.find(id);
+    if (it != g_rt.end()) T = it->second;
+    else { T = partTree(b.str("rockTree")); g_rt.emplace(id, T); }
+  }
+  if (!T) return false;
+  const PartPick pk = pickParts(*T, seed);
+  auto V = [&](const char* k, float def) { auto it = pk.values.find(k); return it == pk.values.end() ? def : it->second; };
+  s.sLo = s.sHi = V("scale", 1); s.rough = V("rough", -1); s.flat = V("flat", 1); s.sat = V("satellites", -1); s.sides = (int)V("sides", 0);
+  if (pk.values.count("count")) s.nLo = s.nHi = (int)V("count", 0);
+  return true;
+}
 
 } // namespace
 
@@ -143,7 +166,8 @@ bool emitDecorShape(MeshCtx& c, std::vector<ChunkVertex>& d, const BlockDef& b, 
   const vec3 o(x + 0.5f, (float)y, z + 0.5f);
   const float turn = R(0) * TAU_F;
   const BlockId id = c.R.blockId(b.key);
-  const RockSpec K = rockSpec(c, b);
+  RockSpec K;
+  if (!rockFromTree(c, b, seeds::at(0, wx, wy, wz, (u32)Purpose::Decor), K)) K = rockSpec(c, b);
   const float scl = K.sLo + (K.sHi - K.sLo) * R(77), fl = K.flat;
   auto rough = [&](float def) { return K.rough >= 0 ? K.rough : def; };
   auto sides = [&](int def) { return K.sides > 0 ? K.sides : def; };

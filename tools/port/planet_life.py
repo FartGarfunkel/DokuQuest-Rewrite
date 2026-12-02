@@ -535,6 +535,87 @@ def life_patch(d):
             b['name'] = {'moon_wisp': 'moon wisps', 'magma_hopper': 'magma hoppers', 'sulphur_hopper': 'sulphur hoppers', 'ember_wisp': 'ember wisps', 'cinder_colossus': 'the cinder colossus'}[b['type']]
     p.write_text(json.dumps(j, indent=1, ensure_ascii=False) + '\n')
 
+# ------------------------------------------------------------------ the kits as part trees (common/part_tree.h)
+# data/parts/plant.json, rock.json, creature.json: each kit's plans with their slots, variants (weights, the roles they
+# suit) and ranges, for the seed picker to make a world's own from; and every species here as a fixed tree of its own (one
+# variant a slot, its numbers in its ranges), which the mesher picks from per plant and per rock (render/mesh_flora.cpp,
+# render/mesh_decor.cpp: a block's "plantTree" / "rockTree")
+def rng(v):
+    return [v, v] if isinstance(v, (int, float)) else list(v)
+def slot(name, variants, count=None):
+    s = {'slot': name, 'variants': [v if isinstance(v, dict) else {'id': v} for v in variants]}
+    if count: s['count'] = count
+    return s
+def weighted(d):
+    return [{'id': k, 'weight': w} for k, w in d.items()]
+PLANT_DEFAULTS = {'count': [7, 11], 'height': [0.3, 0.6], 'spread': [0.3, 0.8], 'curl': [0, 0], 'heads': [0, 0], 'scale': [1, 1], 'width': [1, 1]}
+def parts_patch(d, bj):
+    P = {'_doc': "The plant kit as part trees (render/mesh_flora.cpp; tools/port/planet_life.py writes it): kit_<plan> trees are the kit's plans "
+                 "with their leaves and heads weighted for the seed picker; the rest are the other worlds' plants, fixed (a block's \"plantTree\").", 'trees': {}}
+    for plan, k in FLORA_KIT['plans'].items():
+        t = {'kit': 'plant', 'rig': plan, 'version': 1, 'slots': [], 'ranges': {}}
+        if 'leaf' in k: t['slots'].append(slot('leaf', weighted(k['leaf'])))
+        if 'head' in k: t['slots'].append(slot('head', weighted(k['head'])))
+        for r in ('count', 'height', 'heads', 'curl', 'stack'):
+            if r in k: t['ranges'][r] = {'min': k[r][0], 'max': k[r][1], 'int': r in ('count', 'heads', 'stack')} if r in ('count', 'heads', 'stack') else k[r]
+        P['trees']['kit_' + plan] = t
+    for key, b in FLORA:
+        s = b.get('plant')
+        if not s: continue
+        ranges = {r: rng(s.get(r, PLANT_DEFAULTS[r])) for r in PLANT_DEFAULTS}
+        P['trees'][key] = {'kit': 'plant', 'rig': s['plan'], 'version': 1, 'block': key, 'sway': s.get('sway', True),
+                           'slots': [slot('leaf', [s.get('leaf', 'blade')]), slot('head', [s.get('head', 'none')])], 'ranges': ranges}
+    R = {'_doc': "The rock kit as part trees (render/mesh_decor.cpp; tools/port/planet_life.py writes it): kit_<plan> trees are its plans' ranges "
+                 "for the seed picker, with the densities per kind of world in each world kind's tree; the rest are the worlds' own decor, fixed "
+                 "(a block's \"rockTree\").", 'trees': {}}
+    for plan, k in ROCK_KIT['plans'].items():
+        R['trees']['kit_' + plan] = {'kit': 'rock', 'rig': plan, 'version': 1, 'slots': [],
+                                     'ranges': {r: ({'min': v[0], 'max': v[1], 'int': True} if r in ('sides', 'count', 'stack') else v) for r, v in k.items()}}
+    R['trees']['kit_density'] = {'kit': 'rock', 'rig': 'density', 'version': 1, 'slots': [], 'ranges': {}, 'byKind': ROCK_KIT['byKind']}
+    for key, b in DECOR:
+        rk = b.get('rock', {})
+        ranges = {'scale': rng(rk.get('scale', 1))}
+        for r in ('rough', 'flat', 'satellites'):
+            if r in rk: ranges[r] = rng(rk[r])
+        if 'sides' in rk: ranges['sides'] = {'min': rk['sides'], 'max': rk['sides'], 'int': True}
+        if 'count' in rk: ranges['count'] = {'min': rk['count'][0], 'max': rk['count'][1], 'int': True}
+        R['trees'][key] = {'kit': 'rock', 'rig': b['organicShape'], 'version': 1, 'block': key, 'slots': [], 'ranges': ranges}
+    import life_kit as LK
+    BACK = {'none': 3, 'plates': 2, 'spines': 2, 'crystals': 2, 'fungus': 1, 'sail': 1}
+    CREST = {'none': 3, 'horns': 2, 'frill': 1, 'feelers': 1}
+    WHEN = {'horns': ['grazer', 'hunter', 'neutral', 'curler'], 'frill': ['hunter', 'stalker', 'grazer'], 'fungus': ['grazer', 'curler', 'drifter'],
+            'sail': ['hunter', 'stalker', 'ambusher'], 'feelers': ['stalker', 'hunter', 'drifter', 'neutral']}
+    def vars_(d):
+        return [dict({'id': k, 'weight': w}, **({'when': {'diet': WHEN[k]}} if k in WHEN else {})) for k, w in d.items()]
+    C = {'_doc': "The creature kit as part trees (tools/port/life_kit.py builds them into models; the generator picks from them in time): a plan's "
+                 "tree is its body (rig: the model it's built on) with the slots its sockets take, each variant's diet the roles it suits; sliders "
+                 "(build, reach: -1..1, the proportions that vary together), paint (the surface of the pack's skins it's cut from; the palettes by "
+                 "kind of world: data/space/life_kit.json), size (times its body). Every species made so far is a fixed tree of its own.", 'trees': {}}
+    for plan, p in LK.PLANS.items():
+        slots = [slot('back', vars_(BACK)), slot('crest', vars_(CREST))]
+        if p.get('tail'): slots.append(slot('tail', vars_({'none': 3, 'club': 1})))
+        if p.get('shoulders'): slots.append(slot('shoulders', vars_({'crystals': 2, 'plates': 1})))
+        if plan == 'brute': slots.append(slot('core', vars_({'crystals': 2, 'none': 1})))
+        slots.append(slot('glow', [{'id': 'none', 'weight': 3}, {'id': 'on', 'weight': 1, 'rare': True}]))
+        C['trees'][plan] = {'kit': 'creature', 'rig': p['base'], 'version': 1, 'slots': slots, 'ranges': {'size': list(p['size'])},
+                            'sliders': {'build': [-1, 1], 'reach': [-1, 1]} if plan in LK.SLIDER_PLANS else {},
+                            'paint': {'surface': p['surface'], 'patterns': {'plain': 3, 'stripes': 1, 'spots': 1, 'saddle': 1, 'mottle': 1}},
+                            'body': {'mob': p['mob'], 'back': p['back'], 'head': p['head'], 'drop': list(p['drop'])}}
+    for g in SPECIES:
+        parts = g.get('parts', {})
+        slots = [slot(s, [('on' if v is True else v)]) for s, v in parts.items()]
+        C['trees'][g['key']] = {'kit': 'creature', 'rig': LK.PLANS[g['plan']]['base'], 'version': 1, 'plan': g['plan'], 'slots': slots, 'ranges': {'size': rng(g['size'])},
+                                'species': {k: v for k, v in g.items() if k not in ('parts', 'size')}}
+    pd = d / 'parts'; pd.mkdir(exist_ok=True)
+    for name, j in (('plant', P), ('rock', R), ('creature', C)):
+        (pd / (name + '.json')).write_text(json.dumps(j, indent=1, ensure_ascii=False) + '\n')
+    # the blocks name their trees
+    byKey = {b['key']: b for b in bj['blocks'] if isinstance(b, dict)}
+    for key, b in FLORA:
+        if key in P['trees'] and key in byKey: byKey[key]['plantTree'] = 'plant/' + key
+    for key, b in DECOR:
+        if key in byKey: byKey[key]['rockTree'] = 'rock/' + key
+
 def main(d):
     d = pathlib.Path(d)
     made = pictures(d)
@@ -564,7 +645,7 @@ def main(d):
         p = d / 'textures' / (k + '.png'); p.parent.mkdir(parents=True, exist_ok=True)
         im.save(p)
     bodies_patch(d)
-    if UPTO >= 4: life_patch(d)
+    if UPTO >= 4: life_patch(d); parts_patch(d, bj)
     (d / 'blocks.json').write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))
     (d / 'items.json').write_text(json.dumps(items, separators=(',', ':'), ensure_ascii=False))
     print('planet_life: %d pictures, %d decor blocks, %d plants, %d produce; the four worlds\' decor and plants' % (len(made), len(DECOR), len(FLORA), len(PRODUCE)))

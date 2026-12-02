@@ -16,6 +16,8 @@
 #include "render/mesh_organic.h"
 #include "render/mesh_organic_kit.h"
 #include "common/noise.h"
+#include "common/part_tree.h"
+#include "common/seeds.h"
 #include <mutex>
 #include <unordered_map>
 
@@ -75,6 +77,33 @@ const PlantSpec* specOf(const MeshCtx& c, const BlockDef& b, const std::string& 
   const PlantSpec* out = s.get();
   g_spec.emplace(id, std::move(s));
   return out;
+}
+
+// a plant whose block names its part tree (blocks.json "plantTree": data/parts/plant.json): its plan the tree's rig, its
+// leaf and head the slots' picks and its numbers the tree's ranges, picked for this plant from its place's seed
+std::mutex g_treeMx;
+std::unordered_map<BlockId, const PartTree*> g_tree;
+const PartTree* treeOf(const MeshCtx& c, const BlockDef& b) {
+  if (!b.props.contains("plantTree")) return nullptr;
+  const BlockId id = c.R.blockId(b.key);
+  std::lock_guard<std::mutex> lk(g_treeMx);
+  auto it = g_tree.find(id);
+  if (it != g_tree.end()) return it->second;
+  const PartTree* t = partTree(b.str("plantTree"));
+  g_tree.emplace(id, t);
+  return t;
+}
+PlantSpec specFromPick(const PartTree& T, u64 seed) {
+  const PartPick pk = pickParts(T, seed);
+  PlantSpec s;
+  s.plan = T.rig;
+  const PartChoice* lf = pk.bySlot("leaf"); s.leaf = lf ? lf->id : "none";
+  const PartChoice* hd = pk.bySlot("head"); s.head = hd ? hd->id : "none";
+  auto V = [&](const char* k, Range def) { auto it = pk.values.find(k); return it == pk.values.end() ? def : Range{it->second, it->second}; };
+  s.count = V("count", s.count); s.height = V("height", s.height); s.spread = V("spread", s.spread); s.curl = V("curl", s.curl);
+  s.heads = V("heads", s.heads); s.scale = V("scale", s.scale); s.width = V("width", s.width);
+  s.sway = T.extra.value("sway", true);
+  return s;
 }
 
 // a stacked plant's place (as the decor's: meta, else the blocks over and under it)
@@ -159,13 +188,15 @@ bool floraShapeKnown(const std::string& s) {
 
 bool emitFloraShape(MeshCtx& c, std::vector<ChunkVertex>& d, const BlockDef& b, const std::string& shape, int x, int y, int z) {
   if (!floraShapeKnown(shape)) return false;
+  const int wx = c.wx0 + x, wy = c.wy0 + y, wz = c.wz0 + z;
   const PlantSpec* sp = specOf(c, b, shape);
+  PlantSpec picked;
+  if (const PartTree* T = treeOf(c, b)) { picked = specFromPick(*T, seeds::at(0, wx, wy, wz, (u32)Purpose::Flora)); sp = &picked; }
   if (!sp) return false;
   const PlantSpec& S = *sp;
   const int tile = b.faces[0];
   const Palette& pal = cachedPalette(c, tile);
   Plant P{c, d, tile, Lit{(float)c.skyAt(x, y, z), (float)c.blAt(x, y, z)}, (float)y};
-  const int wx = c.wx0 + x, wy = c.wy0 + y, wz = c.wz0 + z;
   const PlaceRand R{hash32(wx, wy, wz, 0xF10A)};
   const vec3 o(x + 0.5f, (float)y, z + 0.5f);
   const float turn = R(0) * TAU_F, sc = S.scale.at(R(90)), W = S.width.at(R(91));

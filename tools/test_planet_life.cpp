@@ -14,6 +14,7 @@
 #include "core/init.h"
 #include "core/registry.h"
 #include "common/fs.h"
+#include "common/part_tree.h"
 #include "world/chunk.h"
 #include "world/dims.h"
 #include "sim/creature_rig.h"
@@ -195,6 +196,32 @@ int main(int argc, char** argv) {
     bad.clear(); n = 0;
     for (auto& [k, m] : R.mobs.items()) if (m.is_object() && m.contains("plantKind")) { n++; if (m.value("speed", 1.0) != 0 || !m.value("noPush", false)) bad += " " + k; }
     check(n >= 3 && bad.empty(), "the hostile plants (" + std::to_string(n) + ") are rooted" + bad);
+  }
+
+  printf("[the kits as part trees]\n");
+  {
+    std::string bad; int n = 0;
+    for (const std::string& fam : {std::string("plant"), std::string("rock"), std::string("creature")})
+      for (const std::string& k : partTreeKeys(fam)) { n++; const PartTree* t = partTree(k); const std::string why = t ? partTreeProblem(*t) : "missing"; if (!why.empty()) bad += " " + k + "(" + why + ")"; }
+    check(n >= 60 && bad.empty(), "the plant, rock and creature kits are part trees (" + std::to_string(n) + "), every one sound" + bad);
+    bad.clear(); n = 0;
+    for (const BlockDef& D : R.blocks) {
+      const std::string key = D.has("plantTree") ? D.str("plantTree") : D.has("rockTree") ? D.str("rockTree") : std::string();
+      if (key.empty()) { if (D.has("planetDecor") || (D.has("planetFlora") && floraShapeKnown(D.str("organicShape")))) bad += " " + D.key + "(no tree)"; continue; }
+      n++;
+      const PartTree* t = partTree(key);
+      if (!t) { bad += " " + D.key + "(" + key + " missing)"; continue; }
+      const PartPick a = pickParts(*t, 1234), a2 = pickParts(*t, 1234), b = pickParts(*t, 98765);
+      if (a.signature() != a2.signature() || a.values != a2.values) bad += " " + D.key + "(not the same twice)";
+      bool differs = a.signature() != b.signature();
+      for (auto& [k, v] : a.values) { auto it = b.values.find(k); if (it != b.values.end() && it->second != v) differs = true; }
+      bool ranged = false; for (auto& [k, r] : t->ranges) ranged |= r.hi > r.lo;
+      if (ranged && !differs) bad += " " + D.key + "(every place the same)";
+    }
+    check(n >= 45 && bad.empty(), "every plant and decor block names its tree (" + std::to_string(n) + "); a place's pick is the same each time, places differ" + bad);
+    bad.clear(); n = 0;
+    for (auto& [k, m] : R.mobs.items()) if (m.is_object() && m.contains("lifeKit")) { n++; if (!partTree("creature/" + k)) bad += " " + k; }
+    check(n >= 25 && bad.empty(), "every kit creature (" + std::to_string(n) + ") is a fixed tree of the creature kit" + bad);
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);
