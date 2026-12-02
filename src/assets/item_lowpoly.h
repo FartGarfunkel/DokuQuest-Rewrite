@@ -34,6 +34,11 @@ bool buildLowPolyItem(const std::string& key, const TileSet& ts, VoxelModel& out
 // built from their shapes alone, in either look
 bool spaceItemKey(const std::string& key);
 bool buildSpaceItem(const std::string& key, const TileSet& ts, VoxelModel& out);
+// a pack's nozzles (the cape slot's jetpack or thruster pack): where each one's mouth is, the way it blows and its mouth's
+// radius, in the item model's own space (as m * model.matrix() places it); none for anything else. Their flames:
+// render/pack_flames.cpp
+struct PackNozzle { vec3 at{0}, dir{0, -1, 0}; float r = 0.05f; };
+const std::vector<PackNozzle>& packNozzles(const std::string& key);
 // the other worlds' materials (assets/item_lowpoly_materials.cpp): "spaceModel" ingot, gem, shard, lump, cell, flask...,
 // built on the item's own picture and painted from it
 bool materialShapeKind(const std::string& kind);
