@@ -111,6 +111,12 @@ struct PlaceRand {
   float operator()(int k) const { u32 x = h ^ (0x9E3779B9u * (u32)(k + 1)); x ^= x >> 15; x *= 0x2C1B3C6Du; x ^= x >> 12; x *= 0x297A2D39u; x ^= x >> 15; return (x & 0xFFFFFF) / (float)0x1000000; }
 };
 
+// the plant kit's parts (render/mesh_flora.cpp): a leaf of its kind ("blade", "broad", "frond", "lump", "none") from foot
+// along dir, len long, w wide; a head of its kind ("flower", "bulb", "glow", "pod", "puff", "cap", "crown", "none") at
+// `at` on a stalk pointing along `up`, s its size
+void leafPart(Plant& P, const Palette& pal, const std::string& kind, vec3 foot, vec3 dir, float len, float w, PlaceRand R, int salt, bool sway);
+void headPart(Plant& P, const Palette& pal, const std::string& kind, vec3 at, vec3 up, float s, PlaceRand R, int salt, bool sway);
+
 // how many of the same block stand in this column under (x, y, z) and over it (a stacked spire, a tall stalk): the piece's
 // place in its stack (0 at the foot) and the stack's height
 inline void stackOf(const MeshCtx& c, BlockId id, int x, int y, int z, int& below, int& total) {

@@ -127,9 +127,11 @@ vec3 curl(Plant& P, vec3 foot, vec3 dir, vec3 ax, float len, float curlA, float 
   return p;
 }
 
-// ---- the parts ----
+} // namespace
+
+// ---- the parts (okit: the home world's small plants are built from them too, render/mesh_home_flora.cpp) ----
 // a leaf of its kind from foot along dir (len long, w wide)
-void leafPart(Plant& P, const Palette& pal, const std::string& kind, vec3 foot, vec3 dir, float len, float w, PlaceRand R, int salt, bool sway) {
+void okit::leafPart(Plant& P, const Palette& pal, const std::string& kind, vec3 foot, vec3 dir, float len, float w, PlaceRand R, int salt, bool sway) {
   if (kind == "none") return;
   if (kind == "frond") {   // a stem up and out, curling over, leaflets down both sides
     vec3 p = foot, dd = dir;
@@ -149,7 +151,7 @@ void leafPart(Plant& P, const Palette& pal, const std::string& kind, vec3 foot, 
   leafBlade(P, foot, dir, len, (0.03f + 0.015f * R(salt)) * w, -0.06f * R(salt + 1), pal.at(0.3f + 0.3f * R(salt + 2)), pal.at(0.6f + 0.35f * R(salt + 3)), sway);
 }
 // a head of its kind at `at` (s: its size), on a stalk pointing along `up`
-void headPart(Plant& P, const Palette& pal, const std::string& kind, vec3 at, vec3 up, float s, PlaceRand R, int salt, bool sway) {
+void okit::headPart(Plant& P, const Palette& pal, const std::string& kind, vec3 at, vec3 up, float s, PlaceRand R, int salt, bool sway) {
   if (kind == "none" || kind.empty()) return;
   if (kind == "flower") {
     for (int i = 0; i < 5; i++) { const float pa = R(salt) * TAU_F + TAU_F * i / 5; leafBlade(P, at, glm::normalize(vec3(std::cos(pa), 0.35f, std::sin(pa)) + up * 0.2f), (0.1f + 0.03f * R(salt + 1)) * s, 0.045f * s, 0.02f * s, pal.vivid, pal.at(0.9f), sway); }
@@ -178,7 +180,6 @@ void headPart(Plant& P, const Palette& pal, const std::string& kind, vec3 at, ve
   }
 }
 
-} // namespace
 
 bool floraShapeKnown(const std::string& s) {
   static const char* K[] = {"grass", "scrub", "spines", "frond", "flower", "fungus", "tendril", "sponge", "glowcurve", "pod", "kit"};
