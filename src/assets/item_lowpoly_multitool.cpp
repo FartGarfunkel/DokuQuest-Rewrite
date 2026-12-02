@@ -76,11 +76,12 @@ void buildTool(Kit& K, const TileSet& ts, u32 seed, int cls, int mk) {
   const std::string frame = id("frame"), barrel = id("barrel"), stock = id("stock"), screen = id("screen"), clip = id("clip"), side = id("side"), grip = id("grip");
   const bool heavy = frame == "frame_heavy", sleek = frame == "frame_sleek" || frame == "frame_royal";
   // ---- the frame: the body over the grip, from f 0.1 to 0.62
-  const float bodyU = heavy ? 0.11f : 0.09f, bodyZ = heavy ? 0.085f : 0.07f;
+  const float bodyU = heavy ? 0.125f : 0.105f, bodyZ = heavy ? 0.1f : 0.085f;   // (chunky, as the reference's hand tools are)
+  const int accent = (int)val("accent", 0), shell = (accent & 1) ? C.light : C.dark, shellEnd = (accent & 1) ? C.dark : C.light;   // (half of them in light plate)
   if (sleek) {
     std::vector<Sec> S; std::vector<int> seg;
     const float fs[6] = {0.1f, 0.16f, 0.3f, 0.46f, 0.58f, 0.64f}, rs[6] = {0.05f, 0.085f, 0.095f, 0.09f, 0.075f, 0.06f};
-    for (int i = 0; i < 6; i++) { S.push_back(station(P(fs[i], 0.06f), F, ngon(8, rs[i], rs[i] * 0.8f, PI / 8), fs[i], Zs)); seg.push_back(i == 2 ? C.panel : C.dark); }
+    for (int i = 0; i < 6; i++) { S.push_back(station(P(fs[i], 0.06f), F, ngon(8, rs[i] * 1.15f, rs[i] * 0.95f, PI / 8), fs[i], Zs)); seg.push_back(i == 2 ? C.panel : shell); }
     seg.pop_back();
     K.loft(S, seg, true, true);
     tbox(K, 0.36f, 0.155f, vec3(0.2f, 0.012f, 0.03f), 0.006f, C.trim);   // the spine's trim
@@ -90,7 +91,7 @@ void buildTool(Kit& K, const TileSet& ts, u32 seed, int cls, int mk) {
       K.tri(P(0.24f, 0.15f, 0), P(0.3f, 0.26f, 0), P(0.46f, 0.15f, 0), C.trim, -Zs);
     }
   } else {
-    tbox(K, 0.36f, 0.06f, vec3(0.26f, bodyU, bodyZ), 0.025f, C.dark, C.light);                  // the body
+    tbox(K, 0.36f, 0.06f, vec3(0.26f, bodyU, bodyZ), 0.025f, shell, shellEnd);                  // the body
     tbox(K, 0.36f, 0.06f, vec3(0.2f, bodyU * 0.62f, bodyZ + 0.008f), 0.012f, C.panel);           // its side panels
     tbox(K, 0.38f, 0.06f + bodyU + 0.015f, vec3(0.21f, 0.018f, 0.035f), 0.008f, C.light);       // the top rail
     tbox(K, 0.38f, 0.06f + bodyU + 0.036f, vec3(0.17f, 0.006f, 0.014f), 0.003f, C.trim);        // its class stripe

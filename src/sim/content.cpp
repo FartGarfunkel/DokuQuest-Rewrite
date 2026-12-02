@@ -182,6 +182,8 @@ public:
           else if (args.value("op", std::string()) == "take") fabTake(lv, *p, at);
         }
       }
+      // a guest's multitool bolt or beam on a creature (sim/multitool.h: checked there, in its reach)
+      if (args.is_object() && args.value("k", "") == "mtHit" && args.contains("e") && args["e"].is_number_integer()) multitoolHostHit(lv, *p, (u32)args["e"].get<i64>(), args.value("burn", false));
       // a guest's deal or job at the waystation (sim/station.h): only aboard it, and checked
       if (args.is_object() && args.value("k", "") == "stationDeal" && isStationRealm(p->realm) && args.contains("stall") && args["stall"].is_string() && args.contains("item") && args["item"].is_string()) {
         const int i = stationLineIndex(lv, args["stall"].get<std::string>(), args["item"].get<std::string>(), args.value("sells", true));

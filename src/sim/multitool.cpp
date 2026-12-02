@@ -119,8 +119,24 @@ void multitoolTick(Level& lv, Player& p, float dt, bool beamOn, vec3 beamAt) {
   } else if (p.mtIdle > COOL_DELAY) p.mtHeat = std::max(0.f, p.mtHeat - dt / std::max(0.3f, S.coolTime * 0.8f));
 }
 
-void multitoolBurn(Level& lv, Player& p, u32 entity, float dt) {
+void multitoolHostHit(Level& lv, Player& p, u32 entity, bool burn) {
   if (lv.isRemote() || !holdingMultitool(p)) return;
+  Entity* e = lv.entity(entity);
+  if (!e || e->removed || e->hp <= 0 || e->realm != p.realm || !isMob(*e)) return;
+  const MultitoolStats S = statsOf(p.held());
+  if (glm::distance(e->pos, p.pos) > (burn ? S.reach : BOLT_RANGE) + 3) return;   // (checked: within its reach)
+  DamageSource src; src.attacker = p.id; src.type = burn ? "beam" : "projectile"; src.tool = "beam"; src.weapon = p.held().id; src.knock = burn ? 0 : 2;
+  damageEntity(lv, *e, burn ? S.boltDmg * 0.125f : S.boltDmg, src);
+}
+
+void multitoolBurn(Level& lv, Player& p, u32 entity, float dt) {
+  if (lv.isRemote()) {   // (a guest's beam: the host burns it, a quarter second's worth at a time)
+    static thread_local float tg = 0;
+    tg += dt;
+    if (tg >= 0.25f) { tg = 0; contentAction(lv, p, "mtHit", json{{"e", entity}, {"burn", true}}); }
+    return;
+  }
+  if (!holdingMultitool(p)) return;
   Entity* e = lv.entity(entity);
   if (!e || e->removed || e->hp <= 0) return;
   const MultitoolStats S = statsOf(p.held());
@@ -154,7 +170,8 @@ bool multitoolBolt(Level& lv, Player& p) {
   p.mtEnd = o + d * (float)best; p.mtFlash = 0.12f;
   sfx(lv, "pop", o, 0.6f, 1.8f);
   if (lv.fx) for (float s = 1.5f; s < (float)best; s += 2.5f) lv.fx->particles("end_mote", o + d * s, 1);
-  if (hitE && !lv.isRemote()) {
+  if (hitE && lv.isRemote()) contentAction(lv, p, "mtHit", json{{"e", hitE->id}, {"burn", false}});   // (a guest's bolt: the host lands it)
+  else if (hitE) {
     DamageSource src; src.attacker = p.id; src.type = "projectile"; src.tool = "beam"; src.weapon = p.held().id; src.knock = 2;
     src.hasRay = true; src.rayO = o; src.rayD = d;
     damageEntity(lv, *hitE, S.boltDmg, src);

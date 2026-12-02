@@ -36,6 +36,8 @@ float multitoolReach(const Player& p, float hand);
 void multitoolTick(Level& lv, Player& p, float dt, bool beamOn, vec3 beamAt);
 // the beam held on a creature for dt (its burn)
 void multitoolBurn(Level& lv, Player& p, u32 entity, float dt);
+// the host's side of a guest's bolt or a quarter second of its beam on a creature (checked: in reach)
+void multitoolHostHit(Level& lv, Player& p, u32 entity, bool burn);
 // a bolt fired along the look, if it's ready (not locked, its wait over, charge in it): true when one went
 bool multitoolBolt(Level& lv, Player& p);
 // take charge for a use (a battery from the bag first if it's short): false and a word to the player if there's none
