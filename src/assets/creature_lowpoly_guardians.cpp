@@ -683,8 +683,9 @@ void shapeStarheartEngine(Build& B) {
   });
   if (Part* P = B.part("head")) {   // a sensor dome, its visor burning across its face, an antenna
     P->loft(loft(B, 2, {{0, 0.8f, 0.7f, 0, -0.2f}, {0.4f, 1, 1}, {1, 0.9f, 0.9f}}, 1.6f, 0.6f, 0.3f));
-    slab(*P, {{-2.3f, 1.4f, P->mn.z + 0.45f}, {2.3f, 1.4f, P->mn.z + 0.45f}, {2.0f, 2.4f, P->mn.z + 0.3f}, {-2.0f, 2.4f, P->mn.z + 0.3f}}, vec3(0, 0, -1), 0.35f, glow);
-    slab(*P, {{-2.7f, 2.6f, P->mn.z + 0.2f}, {2.7f, 2.6f, P->mn.z + 0.2f}, {2.4f, 3.3f, P->mn.z + 0.7f}, {-2.4f, 3.3f, P->mn.z + 0.7f}}, vec3(0, 0.6f, -1), 0.5f, dark);
+    // (laid on the front: the dome's face is its box's front, drawn in a little at its edges)
+    slab(*P, {{-1.9f, 1.2f, P->mn.z - 0.1f}, {1.9f, 1.2f, P->mn.z - 0.1f}, {1.7f, 2.2f, P->mn.z - 0.15f}, {-1.7f, 2.2f, P->mn.z - 0.15f}}, vec3(0, 0, -1), 0.35f, glow);
+    slab(*P, {{-2.2f, 2.4f, P->mn.z - 0.2f}, {2.2f, 2.4f, P->mn.z - 0.2f}, {2.0f, 3.1f, P->mn.z + 0.3f}, {-2.0f, 3.1f, P->mn.z + 0.3f}}, vec3(0, 0.6f, -1), 0.5f, dark);
     P->tube({{vec3(1.4f, P->mx.y - 0.2f, 0.8f), vec3(1, 0, 0), 0.22f, 0.22f, dark}, {vec3(1.6f, P->mx.y + 3.0f, 1.4f), vec3(1, 0, 0), 0.12f, 0.12f, dark}}, 5, true, true);
     gem(*P, vec3(1.6f, P->mx.y + 3.2f, 1.4f), vec3(0, 1, 0), 0.35f, 0.9f, shard, 5);
   }
