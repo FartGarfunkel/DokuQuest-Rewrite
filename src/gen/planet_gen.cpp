@@ -468,8 +468,8 @@ public:
   // and rift crystal formations clustered within (low-poly decor, render/mesh_decor.cpp); its middle clear for the guardian.
   // top: the land's own top here, flattened to match
   void arena(Put& P, const json& pl, double (*top)[16]) const {
-    const int x0 = pl.value("x", 0), z0 = pl.value("z", 0), r = std::clamp(pl.value("r", 22), 8, 30), k = pl.value("step", 1), skirt = 7;
-    if (std::abs(x0 - P.bx - 8) > r + skirt + 8 || std::abs(z0 - P.bz - 8) > r + skirt + 8) return;
+    const int x0 = pl.value("x", 0), z0 = pl.value("z", 0), r = std::clamp(pl.value("r", 22), 8, 30), k = pl.value("step", 1), skirt = 11;
+    if (std::abs(x0 - P.bx - 8) > r + skirt + 8 || std::abs(z0 - P.bz - 8) > r + skirt + 8) return;   // (the card's place reaches 40 round: r + skirt <= 41)
     const Registry& R = reg();
     auto B = [&](const char* key) { const BlockId b = R.blockId(key); return b ? b : R.blockId("stone"); };
     int F = (int)std::floor(height(x0, z0));
@@ -498,14 +498,23 @@ public:
       for (int y = fy + 1; y <= std::max(hc, fy) + 3 && y <= fy + 24; y++) P.set(x, y, z, fluid && y <= fluidLevel ? fluid : AIR);
       if (top) { const int lx = x - P.bx, lz = z - P.bz; top[lz][lx] = fy + 0.5; }
     }
-    for (int i = 0; i < 10; i++) {   // the pillars round its rim, crystal formations clustered at every other's foot and within
-      const float a = i * TAU / 10 + k * 0.37f;
+    // its ring: standing stones of rift stone round its rim, the tall crags and the broken columns turn about, some fallen
+    // (a gap, its rubble), crystal formations growing at their feet and within (stacked decor: render/mesh_decor.cpp reads a
+    // piece's place and its stack's height from its meta)
+    auto stack = [&](BlockId id, int x, int z, int h) { for (int q = 0; q < h; q++) P.set(x, F + 1 + q, z, id, (u8)(((h - 1) << 4) | q)); };
+    const int N = 16;
+    for (int i = 0; i < N; i++) {
+      const float a = i * TAU / N + k * 0.37f;
+      const u32 hh = hash32(seed, x0 + i, z0, 0xA7E2);
       const int px = x0 + (int)std::lround(std::cos(a) * (r - 0.5f)), pz = z0 + (int)std::lround(std::sin(a) * (r - 0.5f));
-      P.set(px, F + 1, pz, B("rift_pillar"));
-      if (i % 2) {
-        P.set(x0 + (int)std::lround(std::cos(a) * (r - 2.5f)), F + 1, z0 + (int)std::lround(std::sin(a) * (r - 2.5f)), B("rift_formation"));
-        P.set(x0 + (int)std::lround(std::cos(a + 0.18f) * r * 0.62f), F + 1, z0 + (int)std::lround(std::sin(a + 0.18f) * r * 0.62f), B("rift_formation"));
-      }
+      if (hh % 7 == 0) { P.set(px, F + 1, pz, B("rift_pillar"), 0); continue; }   // (fallen: a stump)
+      if (i % 2 == 0) stack(B("rift_spire"), px, pz, 5 + (int)(hh % 4));          // a crag, 5 to 8 high
+      else stack(B("rift_pillar"), px, pz, 2 + (int)((hh >> 4) % 3));             // a broken column, 2 to 4
+      if (i % 4 == 1) stack(B("rift_formation"), x0 + (int)std::lround(std::cos(a) * (r - 2.5f)), z0 + (int)std::lround(std::sin(a) * (r - 2.5f)), 2);
+    }
+    for (int i = 0; i < 5; i++) {   // inner crystal clusters, the guardian's cover and the pulse's shelter
+      const float a = i * TAU / 5 + 0.3f + k * 0.21f;
+      stack(B("rift_formation"), x0 + (int)std::lround(std::cos(a) * r * 0.6f), z0 + (int)std::lround(std::sin(a) * r * 0.6f), 3);
     }
   }
   void build(Put& P, const std::string& kind, int x0, int z0) const {

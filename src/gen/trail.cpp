@@ -190,6 +190,13 @@ bool trailArenaOf(i32 seed, const std::string& starKey, int nWorlds, TrailArena&
   out.r = k == TRAIL_CENTRE ? 26 : 22;
   return true;
 }
+json trailWorldForce(int k) {
+  static const char* F[11][3] = {{"", "", ""}, {"arid", "dunes", "dunes"}, {"frozen", "glacier", "alpine"}, {"volcanic", "lava", "craters"},
+                                 {"toxic", "eggs", "ravines"}, {"fungal", "mushrooms", "arches"}, {"crystal", "spikes", "strange"},
+                                 {"dead", "standard", "craters"}, {"lush", "jungle", "ravines"}, {"exotic", "shards", "strange"}, {"exotic", "bone_spires", "mesas"}};
+  if (k < 1 || k > TRAIL_CENTRE) return json();
+  return {{"biome", F[k][0]}, {"subType", F[k][1]}, {"terrain", F[k][2]}, {"sea", "none"}};
+}
 int trailPlanetsOf(const StarSystem& S) {
   int n = 0;
   for (size_t i = 0; i < S.worlds.size(); i++) if (i >= S.moonOf.size() || S.moonOf[i] < 0) n++;

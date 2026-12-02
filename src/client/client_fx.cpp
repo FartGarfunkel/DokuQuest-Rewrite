@@ -201,7 +201,7 @@ public:
       if (auto* c = dynamic_cast<Creature*>(e.get()); c && (c->state == "sleep" || !c->alive() || c->tamed)) continue;   // sleeping dragons don't count
       float d = glm::distance(e->pos, p.pos);
       if (d < bd) { bd = d; sc.boss = true; sc.bossId = e->id; sc.bossHp = e->maxHp > 0 ? e->hp / e->maxHp : 1;
-        sc.bossDragon = e->type.find("dragon") != std::string::npos; sc.bossEerie = e->type == "herobrine"; }
+        sc.bossDragon = e->type.find("dragon") != std::string::npos; sc.bossEerie = e->type == "herobrine" || e->type == "rift_crowned"; }
     }
     fillPlaceAudio(s, p, sc, dt);   // (the ship, a station, a world: client/ship_audio.cpp)
     a->setScene(sc);
