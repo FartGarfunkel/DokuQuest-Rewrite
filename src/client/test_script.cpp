@@ -18,6 +18,7 @@
 //            container:[x,y,z],slot,item,n | blockEntity:[x,y,z],has:text | bedEye:[lo,hi] (lying in bed, your eyes' height; rel: over the anchor) | typing (the text box being edited holds it; null: none) | tooltipNear (true: a tooltip beside the pad's highlight; false: none) | nav (the highlight is on an item with this text in its label)} navlog{tag} setting{key,value} lookAt{entity,job?,dist?: aim at (and stand dist south of) the nearest creature of a type} report{near?,ents?: a type, to list where each stands} shot{path} save leave open{world} quit
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
+#include "sim/space_places.h"
 #include "gen/galaxy.h"
 #include "ui/book_ui.h"
 #include "gen/space_bodies.h"
@@ -412,6 +413,21 @@ void runStep(App& a, const json& st1) {
     vec3 d = what == "moon" ? v.moonDir : what == "planet" && !v.planets.empty() ? v.planets[std::clamp(st.value("i", 0), 0, (int)v.planets.size() - 1)].dir : v.sunDir;
     p->pitch = std::asin(std::clamp(d.y, -1.f, 1.f)); p->yaw = std::atan2(-d.x, -d.z);
     DQ_LOG("test: lookSky %s at %.2f %.2f %.2f (moon lit %.2f phase %d, eclipse %.2f)", what.c_str(), d.x, d.y, d.z, v.moonLit, v.moonPhase, v.eclipse);
+  } else if (op == "nearRock" && p && s) {   // nearRock{i, dist, side}: out by an asteroid field's rock (the i-th that breaks), aimed at it (sim/space_places.h)
+    const SpacePlace* F = shipField(*s->level);
+    if (!F) { result(false, "nearRock: the ship is in no field"); return; }
+    const std::vector<Rock>& R = spaceFieldRocks(*F);
+    int want = st.value("i", 0), k = -1;
+    for (size_t i = 0; i < R.size() && k < 0; i++) if (rockMineable(R[i].kind) && !rockMined(s->level->info, F->key, (int)i) && want-- == 0) k = (int)i;
+    if (k < 0) { result(false, "nearRock: no such rock"); return; }
+    const vec3 c = shipRealmMiddle(*s->level) + R[(size_t)k].at;
+    vec3 side = glm::normalize(-R[(size_t)k].at);   // (on its side toward the ship, unless told)
+    if (st.contains("side") && st["side"].is_array()) side = glm::normalize(vec3(st["side"][0].get<float>(), st["side"][1].get<float>(), st["side"][2].get<float>()));
+    const vec3 eye = c + side * (R[(size_t)k].r + st.value("dist", 3.f));
+    p->pos = eye - vec3(0, p->eye, 0); p->vel = vec3(0); p->hasFallStart = false; p->fallDist = 0;
+    const vec3 d = glm::normalize(c - eye);
+    p->pitch = std::asin(std::clamp(d.y, -1.f, 1.f)); p->yaw = std::atan2(-d.x, -d.z);
+    DQ_LOG("test: nearRock %d (r %.1f) at %.1f %.1f %.1f", k, R[(size_t)k].r, c.x, c.y, c.z);
   } else if (op == "tp" && p) {
     if (st.value("rel", false)) { ivec3 b = at(st); p->pos = vec3(b) + vec3(0.5f, 0, 0.5f); }
     else p->pos = vec3(st.value("x", p->pos.x), st.value("y", p->pos.y), st.value("z", p->pos.z));
@@ -755,6 +771,11 @@ void runStep(App& a, const json& st1) {
     if (st.contains("underWay") && s) result(shipInTransit(*s->level) == st.value("underWay", true), std::string("the ship ") + (st.value("underWay", true) ? "under way" : "in orbit") + (shipInTransit(*s->level) ? " (under way to " + s->level->info.data["ship"]["travel"].value("to", std::string()) + ")" : " (in orbit)"));
     if (st.contains("inHold") && s && st["inHold"].is_object()) for (auto& [k, v] : st["inHold"].items())   // inHold{item: n}: in the ship's hold (sim/ship_hold.h)
       result(shipHoldCount(*s->level, k) == v.get<int>(), "the ship's hold holds " + std::to_string(shipHoldCount(*s->level, k)) + " " + k + " (want " + std::to_string(v.get<int>()) + ")");
+    if (st.contains("rocksMined") && s) {   // rocksMined: at least that many of the field's rocks broken just now (sim/space_places.h)
+      const SpacePlace* F = shipField(*s->level);
+      const int n = F ? rocksMined(s->level->info, F->key) : -1;
+      result(n >= st.value("rocksMined", 1), "rocks mined in the field: " + std::to_string(n) + " (want " + std::to_string(st.value("rocksMined", 1)) + ")");
+    }
     if (st.contains("holdSlots") && s) result(shipHoldSlots(*s->level) == st.value("holdSlots", 0), "the ship's hold has " + std::to_string(shipHoldSlots(*s->level)) + " slots");
     if (st.contains("spawnRealm") && p) result(p->spawnPoint.y >= 0 && p->spawnRealm == st.value("spawnRealm", 0), "spawn in realm " + std::to_string(st.value("spawnRealm", 0)) + " (in " + std::to_string(p->spawnRealm) + (p->spawnPoint.y >= 0 ? "" : ", none set") + ")");   // (a bed anywhere: sim/beds.h)
     if (st.contains("sleeping") && p) result(p->sleeping == st.value("sleeping", false), std::string(st.value("sleeping", false) ? "asleep" : "awake") + (p->sleeping ? " (asleep)" : " (awake)"));

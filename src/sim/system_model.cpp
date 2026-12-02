@@ -1,6 +1,7 @@
 // sim/system_model.cpp — see system_model.h
 #include "gen/galaxy.h"
 #include "sim/system_model.h"
+#include "sim/space_places.h"
 #include "sim/celestial.h"
 #include "sim/level.h"
 #include "gen/space_bodies.h"
@@ -368,6 +369,7 @@ std::vector<dvec3> systemPositions(const SystemModel& S, const LevelInfo& info, 
 }
 
 bool placePosition(const std::string& place, const LevelInfo& info, dvec3& out, double ahead) {
+  if (isSpacePlaceKey(place)) return spacePlacePosition(info, place, out, nullptr, ahead);   // (an asteroid field, a derelict: sim/space_places.h)
   const SystemModel* S = systemOfPlace(place);
   if (!S) return false;
   std::string k = place;
@@ -429,6 +431,10 @@ bool placeSkyFrame(const LevelInfo& info, const std::string& placeIn, dvec3& cen
 }
 
 SystemSkyView systemSkyView(const LevelInfo& info, const std::string& placeIn, bool orbit, vec3 belowDir, float belowDist, const SkyTurn* turn) {
+  if (isSpacePlaceKey(placeIn)) {   // an asteroid field or a derelict (sim/space_places.h): the eye there, the sky its world's land axes
+    SkyTurn T; std::string body;
+    if (spacePlaceSkyTurn(info, placeIn, T, body)) return systemSkyView(info, body, orbit, belowDir, belowDist, turn ? turn : &T);
+  }
   SystemSkyView V;
   const SystemModel* S = systemOfPlace(placeIn);
   if (!S) S = &homeSystem();

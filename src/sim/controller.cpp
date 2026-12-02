@@ -10,6 +10,7 @@
 #include "sim/air_lines.h"
 #include "sim/crafting.h"
 #include "sim/fabricator.h"
+#include "sim/space_places.h"
 #include "sim/multitool.h"
 #include "sim/attach_play.h"
 #include "sim/item_uses.h"
@@ -754,6 +755,13 @@ void PlayerController::interact(float dt, const PlayerInput& in0) {
         mtBeamNow = true;
         mtAtNow = te ? te->pos + vec3(0, te->h * 0.5f, 0) : target.hit ? targetPoint : eye + lookVector(p.yaw, p.pitch) * multitoolReach(p, REACH);
         if (te) multitoolBurn(lv, p, te->id, (float)dt);
+        // out among an asteroid field's rocks (sim/space_places.h): the beam held on one breaks it
+        int rock = -1; vec3 rockAt;
+        if (!te && p.realm == REALM_SHIP && fieldRayRock(lv, eye, lookVector(p.yaw, p.pitch), multitoolReach(p, REACH), rock, rockAt)
+            && (!target.hit || glm::distance(eye, rockAt) < glm::distance(eye, targetPoint))) {
+          mtAtNow = rockAt; noDig = true;
+          spaceRockBeam(lv, p, rock, (float)dt);
+        }
       } else if (in.attack) noDig = true;   // (locked while it cools, or out of charge: it doesn't cut)
     } else {
       noDig = true;   // (the other modes never dig: the bolt caster shoots, the rest are used)

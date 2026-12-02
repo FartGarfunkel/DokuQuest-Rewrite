@@ -257,6 +257,12 @@ add_executable(test_galaxy tools/test_galaxy.cpp)
 target_link_libraries(test_galaxy PRIVATE dqcore)
 add_test(NAME galaxy COMMAND test_galaxy)
 add_dependencies(test_galaxy dq_runtime_data)
+# The places in a system's space (tools/test_space_places.cpp, gen/asteroids.h, sim/space_places.h): their keys, each
+# system's fields and derelict, rocks in clusters at the reference's spacing and what they give, a rock mined on a level.
+add_executable(test_space_places tools/test_space_places.cpp)
+target_link_libraries(test_space_places PRIVATE dqcore)
+add_test(NAME space_places COMMAND test_space_places)
+add_dependencies(test_space_places dq_runtime_data)
 add_executable(test_ship tools/test_ship.cpp)
 target_link_libraries(test_ship PRIVATE dqcore)
 add_test(NAME ship COMMAND test_ship)

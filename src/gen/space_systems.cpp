@@ -4,6 +4,7 @@
 // barren rock, dust, frost, ember, spore, garden) with its numbers picked between the archetype's bounds. The far ring's
 // worlds also carry nebulite. A far world's card is made the first time it's asked for and kept; generators ask from
 // their own threads, so the cards are kept under a lock and never move once made.
+#include "gen/asteroids.h"
 #include "gen/space_bodies.h"
 #include "gen/planet_record.h"
 #include "gen/galaxy.h"
@@ -313,6 +314,7 @@ const StarSystem* systemOfStation(const std::string& key) {
 }
 const StarSystem* systemOfWorld(const std::string& worldKey) {
   if (const StarSystem* st = systemOfStation(worldKey)) return st;   // (a far station is at its star too)
+  { SpacePlaceKey pk; if (parseSpacePlace(worldKey, pk)) return pk.system == "home" ? nullptr : starSystem(pk.system); }   // (an asteroid field, a derelict)
   std::string star; int p;
   if (!g_seedSet || !parseWorld(worldKey, star, p)) return nullptr;
   std::lock_guard<std::mutex> lk(g_mu);

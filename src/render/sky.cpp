@@ -1,6 +1,7 @@
 // render/sky.cpp — see sky.h. Ports the computeEnv chain of the original (game.js base, then
 // weather.js, skies.js, seamless.js, theend.js and riftarc.js) and the sky pass (renderer.js + gl.js skyFS).
 #include "gen/space_bodies.h"
+#include "gen/asteroids.h"
 #include "common/holiday.h"
 #include "sim/endstory.h"
 #include "render/sky.h"
@@ -201,7 +202,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
         if (const StationKind* sk = stationKind(dst, (i32)lv.info.seed)) { turned = stationSkyTurn(lv.info, *sk, pose, turn); if (turned) place = dst; }
     }
     const SystemSkyView V = systemSkyView(lv.info, place, true, e.globeDir, e.globeDist, turned ? &turn : nullptr);
-    if (turned) { e.globeDir = V.belowDir; e.globeDist = V.belowDist; }
+    if (turned || isSpacePlaceKey(place)) { e.globeDir = V.belowDir; e.globeDist = V.belowDist; }   // (out at an asteroid field or a derelict: its world where it really is)
     e.sunDir = V.sunDir;
     fillBodies(e, V, false);
     e.spaceGrad = true; e.gradK = 0.75f; e.sunDisc = V.sunAngRadius; e.backK = 1;

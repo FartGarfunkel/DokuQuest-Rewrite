@@ -1,0 +1,1431 @@
+{
+ "_doc": "Space places (tools/port/space_places_kit.py; gen/asteroids.h, gen/derelict_realm.h, sim/space_places.h, sim/space_traffic.h): asteroid fields and what their rocks give, the derelict freighters' layouts, rooms, hazards and stores (their tables merged with data/space/salvage.json's), the ships about a system and the pirates; the open-space reference's numbers on our scale (a block a metre, a system unit 50,000 blocks).",
+ "asteroids": {
+  "blocksPerUnit": 50000,
+  "baseRadius": 53,
+  "largeBaseRadius": 45,
+  "kinds": {
+   "common": {
+    "scale": 0.28,
+    "variance": [
+     0.25,
+     1.6
+    ],
+    "health": 1000,
+    "spacing": 3225,
+    "noise": [
+     0.78,
+     0.92
+    ],
+    "noiseScale": 50000,
+    "fade": 9000,
+    "mine": true
+   },
+   "fuel": {
+    "scale": 0.28,
+    "variance": [
+     0.25,
+     1.6
+    ],
+    "health": 1000,
+    "spacing": 4515,
+    "noise": null,
+    "noiseScale": 50000,
+    "fade": 9000,
+    "mine": true
+   },
+   "large": {
+    "scale": 2.0,
+    "variance": [
+     0.25,
+     1.6
+    ],
+    "health": 400,
+    "spacing": 9000,
+    "noise": [
+     0.3,
+     0.6
+    ],
+    "noiseScale": 120000,
+    "fade": 9000,
+    "mine": false
+   },
+   "rare": {
+    "scale": 1.6,
+    "variance": [
+     0.25,
+     1.6
+    ],
+    "health": 1400,
+    "spacing": 4250,
+    "noise": [
+     0.86,
+     0.9
+    ],
+    "noiseScale": 50000,
+    "fade": 9000,
+    "mine": true
+   }
+  },
+  "noiseOctaves": 2,
+  "worldClear": 10000,
+  "stationClear": 5000,
+  "fieldFrom": 15000,
+  "fieldTo": 32000,
+  "clusterSpread": 0.13,
+  "parkClear": 24,
+  "parkNear": [
+   34,
+   420
+  ],
+  "parkRocks": 46,
+  "fieldRadius": 12000,
+  "drawMost": 4000,
+  "rareSystem": {
+   "amber": 0.01,
+   "green": 0.05,
+   "blue": 0.1,
+   "red": 0.12,
+   "violet": 0.5
+  },
+  "someRares": 0.2,
+  "lotsOfRares": 0.9,
+  "fuelRichField": 0.25,
+  "beamPerSpeed": 33,
+  "regrowSeconds": 1800,
+  "yields": {
+   "common": {
+    "count": [
+     3,
+     5
+    ],
+    "main": "gold_nugget",
+    "second": "crushed_silver",
+    "secondOdds": 0.2,
+    "fuel": "crude_lump",
+    "fuelOdds": 0.5,
+    "fuelMul": 5,
+    "fuelUnit": 10,
+    "geodeOdds": 0.2,
+    "geode": "minerals"
+   },
+   "fuel": {
+    "count": [
+     3,
+     5
+    ],
+    "fuel": "crude_lump",
+    "fuelOdds": 1.0,
+    "fuelMul": 10,
+    "fuelUnit": 10
+   },
+   "rare": {
+    "count": [
+     5,
+     10
+    ],
+    "main": "nebulite_shard",
+    "geodeOdds": 0.2,
+    "geode": "exotics",
+    "locatorOdds": 0.005
+   }
+  },
+  "looks": {
+   "common": {
+    "body": [
+     "cobbled_gabbro",
+     "basalt",
+     "cobbled_slate",
+     "cobbled_gabbro"
+    ],
+    "vein": [
+     "gold_ore",
+     "silver_ore"
+    ],
+    "veins": 0.18,
+    "col": "6d89ab"
+   },
+   "fuel": {
+    "body": [
+     "crude_shale",
+     "cobbled_basalt"
+    ],
+    "vein": [
+     "frozen_crude",
+     "basalt_coal_ore"
+    ],
+    "veins": 0.3,
+    "col": "3c3a40"
+   },
+   "large": {
+    "body": [
+     "andesite",
+     "tuff",
+     "cobbled_gabbro"
+    ],
+    "vein": [],
+    "veins": 0,
+    "col": "7a7e86"
+   },
+   "rare": {
+    "body": [
+     "gloomstone",
+     "cobbled_basalt"
+    ],
+    "vein": [
+     "nebulite_ore",
+     "amethyst_block"
+    ],
+    "veins": 0.35,
+    "col": "5a5c8a"
+   }
+  }
+ },
+ "derelict": {
+  "cell": [
+   8,
+   4,
+   8
+  ],
+  "grid": [
+   13,
+   4,
+   13
+  ],
+  "entrance": [
+   6,
+   3,
+   0
+  ],
+  "straight": 1.25,
+  "layouts": {
+   "medi_turrets": {
+    "rooms": 7,
+    "main": {
+     "barracks": 0.75,
+     "barracks_s": 0.33,
+     "medical": 0.8,
+     "medical_s": 0.33
+    },
+    "need": {
+     "barracks": 1,
+     "barracks_s": 1,
+     "medical": 2
+    },
+    "hazard": "turrets"
+   },
+   "medi_floaters": {
+    "rooms": 7,
+    "main": {
+     "barracks": 0.75,
+     "barracks_s": 0.33,
+     "medical": 0.8,
+     "medical_s": 0.33
+    },
+    "need": {
+     "barracks": 1,
+     "barracks_s": 1
+    },
+    "hazard": "floaters"
+   },
+   "medi_bugs": {
+    "rooms": 7,
+    "main": {
+     "barracks": 0.75,
+     "barracks_s": 0.33,
+     "medical": 0.8,
+     "medical_s": 0.33
+    },
+    "need": {
+     "barracks": 1,
+     "barracks_s": 1,
+     "medical_s": 1
+    },
+    "hazard": "bugs"
+   },
+   "medi_slime": {
+    "rooms": 7,
+    "main": {
+     "barracks": 0.75,
+     "barracks_s": 0.33,
+     "medical": 0.8,
+     "medical_s": 0.33
+    },
+    "need": {
+     "barracks": 1,
+     "barracks_s": 1
+    },
+    "hazard": "slime"
+   },
+   "cargo_turrets": {
+    "rooms": 7,
+    "main": {
+     "barracks": 0.75,
+     "barracks_s": 0.33,
+     "cargo": 0.8,
+     "cargo_s": 0.33
+    },
+    "need": {
+     "barracks": 1,
+     "barracks_s": 1
+    },
+    "hazard": "turrets"
+   },
+   "cargo_floaters": {
+    "rooms": 7,
+    "main": {
+     "barracks": 0.75,
+     "barracks_s": 0.33,
+     "cargo": 0.8,
+     "cargo_s": 0.33
+    },
+    "need": {
+     "barracks": 1,
+     "barracks_s": 1
+    },
+    "hazard": "floaters"
+   },
+   "cargo_bugs": {
+    "rooms": 7,
+    "main": {
+     "barracks": 0.75,
+     "barracks_s": 0.33,
+     "cargo": 0.8,
+     "cargo_s": 0.33
+    },
+    "need": {
+     "barracks": 1,
+     "cargo_s": 1
+    },
+    "hazard": "bugs"
+   },
+   "cargo_slime": {
+    "rooms": 7,
+    "main": {
+     "barracks": 0.75,
+     "barracks_s": 0.33,
+     "cargo": 0.8,
+     "cargo_s": 0.33
+    },
+    "need": {
+     "barracks": 1,
+     "barracks_s": 1
+    },
+    "hazard": "slime"
+   }
+  },
+  "rooms": {
+   "hangar": {
+    "cells": [
+     3,
+     3
+    ],
+    "tall": 3,
+    "stores": []
+   },
+   "corridor": {
+    "cells": [
+     1,
+     1
+    ],
+    "tall": 1,
+    "stores": []
+   },
+   "barracks": {
+    "cells": [
+     2,
+     2
+    ],
+    "tall": 1,
+    "stores": [
+     [
+      "locker",
+      "aband_locker"
+     ],
+     [
+      "locker",
+      "aband_locker"
+     ],
+     [
+      "case",
+      "aband_case"
+     ]
+    ]
+   },
+   "barracks_s": {
+    "cells": [
+     1,
+     2
+    ],
+    "tall": 1,
+    "stores": [
+     [
+      "locker",
+      "aband_locker"
+     ],
+     [
+      "case",
+      "aband_case"
+     ]
+    ]
+   },
+   "medical": {
+    "cells": [
+     2,
+     2
+    ],
+    "tall": 1,
+    "stores": [
+     [
+      "caps",
+      "aband_caps"
+     ],
+     [
+      "caps",
+      "aband_caps"
+     ],
+     [
+      "crate",
+      "aband_crate"
+     ]
+    ]
+   },
+   "medical_s": {
+    "cells": [
+     1,
+     2
+    ],
+    "tall": 1,
+    "stores": [
+     [
+      "caps",
+      "aband_caps"
+     ],
+     [
+      "case",
+      "aband_nanites"
+     ]
+    ]
+   },
+   "cargo": {
+    "cells": [
+     2,
+     2
+    ],
+    "tall": 1,
+    "stores": [
+     [
+      "crate",
+      "aband_crate"
+     ],
+     [
+      "crate",
+      "aband_crate"
+     ],
+     [
+      "crate",
+      "aband_crate"
+     ],
+     [
+      "case",
+      "aband_case"
+     ]
+    ]
+   },
+   "cargo_s": {
+    "cells": [
+     1,
+     2
+    ],
+    "tall": 1,
+    "stores": [
+     [
+      "crate",
+      "aband_crate"
+     ],
+     [
+      "crate",
+      "aband_crate"
+     ]
+    ]
+   },
+   "supply": {
+    "cells": [
+     1,
+     1
+    ],
+    "tall": 1,
+    "stores": [
+     [
+      "crate",
+      "aband_supply"
+     ]
+    ]
+   },
+   "end": {
+    "cells": [
+     3,
+     2
+    ],
+    "tall": 2,
+    "stores": [
+     [
+      "crate",
+      "aband_end_parts"
+     ],
+     [
+      "case",
+      "aband_end_nanites"
+     ],
+     [
+      "locker",
+      "aband_slot"
+     ]
+    ]
+   }
+  },
+  "odds": {
+   "settled": 0.5,
+   "abandoned": 0.9,
+   "empty": 0.6
+  },
+  "fromWorld": [
+   18000,
+   30000
+  ],
+  "cold": -60,
+  "gravity": 1,
+  "hazards": {
+   "bugs": {
+    "creature": "rust_crawler",
+    "perRoom": [
+     1,
+     3
+    ]
+   },
+   "floaters": {
+    "perRoom": [
+     1,
+     3
+    ],
+    "radius": 2.6,
+    "damage": 8,
+    "drift": 0.6,
+    "health": 6
+   },
+   "turrets": {
+    "perRoom": [
+     1,
+     1
+    ],
+    "range": 14,
+    "damage": 2,
+    "rate": 1.2,
+    "health": 10
+   },
+   "slime": {
+    "perRoom": [
+     2,
+     5
+    ],
+    "radius": 1.6,
+    "damage": 1.5
+   }
+  }
+ },
+ "tables": {
+  "aband_crate": {
+   "mode": "one",
+   "lines": [
+    {
+     "give": "none",
+     "chance": 8,
+     "ref": "a furniture blueprint (none of ours yet)"
+    },
+    {
+     "give": "item",
+     "item": "multitool_battery",
+     "min": 1,
+     "max": 2,
+     "chance": 65,
+     "ref": "the hand tool's ammunition"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "B",
+     "min": 1,
+     "max": 1,
+     "chance": 3,
+     "ref": "a rolled hyperdrive module"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "B",
+     "min": 1,
+     "max": 1,
+     "chance": 3,
+     "ref": "a rolled pulse-engine module"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "B",
+     "min": 1,
+     "max": 1,
+     "chance": 3,
+     "ref": "a rolled ship-shield module"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "B",
+     "min": 1,
+     "max": 1,
+     "chance": 3,
+     "ref": "a rolled ship-gun module"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 1,
+     "chance": 2,
+     "ref": "old bones"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 1,
+     "chance": 2,
+     "ref": "salvage curios"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 1,
+     "chance": 2,
+     "ref": "a bio-sample"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 1,
+     "chance": 2,
+     "ref": "a deep-sea relic"
+    },
+    {
+     "give": "none",
+     "chance": 5,
+     "ref": "a frigate token (none of ours)"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 3,
+     "chance": 10,
+     "ref": "storm crystals"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 3,
+     "chance": 10,
+     "ref": "a fiend's core"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 3,
+     "chance": 10,
+     "ref": "a fish core"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 3,
+     "chance": 10,
+     "ref": "eyeballs"
+    },
+    {
+     "give": "goods",
+     "cat": "any",
+     "min": 1,
+     "max": 3,
+     "chance": 40,
+     "ref": "the top tier of the system's trade goods"
+    },
+    {
+     "give": "item",
+     "item": "ship_scrap",
+     "min": 2,
+     "max": 6,
+     "chance": 20,
+     "ref": "rusted metal"
+    }
+   ]
+  },
+  "aband_case": {
+   "mode": "one",
+   "lines": [
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 1,
+     "chance": 1,
+     "ref": "a crew document"
+    },
+    {
+     "give": "item",
+     "item": "gold_coin",
+     "min": 1,
+     "max": 4,
+     "chance": 10,
+     "ref": "units, the larger"
+    },
+    {
+     "give": "item",
+     "item": "gold_coin",
+     "min": 2,
+     "max": 5,
+     "chance": 40,
+     "ref": "nanites"
+    },
+    {
+     "give": "item",
+     "item": "gold_coin",
+     "min": 1,
+     "max": 1,
+     "chance": 40,
+     "ref": "units"
+    },
+    {
+     "give": "item",
+     "item": "gold_coin",
+     "min": 5,
+     "max": 20,
+     "chance": 10,
+     "ref": "nanites, the more"
+    },
+    {
+     "give": "item",
+     "item": "ship_scrap",
+     "min": 2,
+     "max": 6,
+     "chance": 40,
+     "ref": "rusted metal"
+    }
+   ]
+  },
+  "aband_caps": {
+   "mode": "one",
+   "lines": [
+    {
+     "give": "item",
+     "item": "air_canister",
+     "min": 1,
+     "max": 2,
+     "chance": 20,
+     "ref": "oxygen"
+    },
+    {
+     "give": "none",
+     "chance": 20,
+     "ref": "sodium for the hazard shield (none of ours yet)"
+    }
+   ]
+  },
+  "aband_locker": {
+   "mode": "one",
+   "lines": [
+    {
+     "give": "none",
+     "chance": 10,
+     "ref": "grenade fuel (none of ours)"
+    },
+    {
+     "give": "tech",
+     "target": "tool",
+     "class": "C",
+     "min": 1,
+     "max": 1,
+     "chance": 1,
+     "ref": "a rolled bolt-caster module"
+    },
+    {
+     "give": "tech",
+     "target": "tool",
+     "class": "C",
+     "min": 1,
+     "max": 1,
+     "chance": 1,
+     "ref": "a rolled grenade module"
+    },
+    {
+     "give": "tech",
+     "target": "tool",
+     "class": "C",
+     "min": 1,
+     "max": 1,
+     "chance": 1,
+     "ref": "a rolled grenade module"
+    },
+    {
+     "give": "tech",
+     "target": "tool",
+     "class": "C",
+     "min": 1,
+     "max": 1,
+     "chance": 1,
+     "ref": "a rolled rail module"
+    },
+    {
+     "give": "tech",
+     "target": "tool",
+     "class": "C",
+     "min": 1,
+     "max": 1,
+     "chance": 1,
+     "ref": "a rolled scatter module"
+    },
+    {
+     "give": "tech",
+     "target": "tool",
+     "class": "C",
+     "min": 1,
+     "max": 1,
+     "chance": 1,
+     "ref": "a rolled pulse module"
+    },
+    {
+     "give": "tech",
+     "target": "suit",
+     "class": "C",
+     "min": 1,
+     "max": 1,
+     "chance": 1,
+     "ref": "a rolled cold-shield module"
+    },
+    {
+     "give": "tech",
+     "target": "suit",
+     "class": "C",
+     "min": 1,
+     "max": 1,
+     "chance": 1,
+     "ref": "a rolled shield module"
+    },
+    {
+     "give": "tech",
+     "target": "suit",
+     "class": "C",
+     "min": 1,
+     "max": 1,
+     "chance": 1,
+     "ref": "a rolled jetpack module"
+    },
+    {
+     "give": "tech",
+     "target": "suit",
+     "class": "C",
+     "min": 1,
+     "max": 1,
+     "chance": 1,
+     "ref": "a rolled life-support module"
+    },
+    {
+     "give": "item",
+     "item": "multitool_battery",
+     "min": 1,
+     "max": 2,
+     "chance": 20,
+     "ref": "the hand tool's ammunition"
+    },
+    {
+     "give": "item",
+     "item": "gold_coin",
+     "min": 1,
+     "max": 1,
+     "chance": 20,
+     "ref": "units"
+    },
+    {
+     "give": "item",
+     "item": "gold_coin",
+     "min": 2,
+     "max": 5,
+     "chance": 20,
+     "ref": "nanites"
+    },
+    {
+     "give": "goods",
+     "cat": "commodities",
+     "min": 1,
+     "max": 1,
+     "chance": 10,
+     "ref": "buds"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 1,
+     "chance": 10,
+     "ref": "a war curio"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 1,
+     "chance": 10,
+     "ref": "a war curio"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 1,
+     "chance": 10,
+     "ref": "an explorer's curio"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 1,
+     "chance": 10,
+     "ref": "an explorer's curio"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 1,
+     "chance": 10,
+     "ref": "a trader's curio"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 1,
+     "chance": 10,
+     "ref": "a trader's curio"
+    },
+    {
+     "give": "goods",
+     "cat": "any",
+     "min": 1,
+     "max": 3,
+     "chance": 70,
+     "ref": "the first tier of the system's trade goods"
+    },
+    {
+     "give": "item",
+     "item": "ship_scrap",
+     "min": 2,
+     "max": 5,
+     "chance": 20,
+     "ref": "rusted metal"
+    }
+   ]
+  },
+  "aband_nanites": {
+   "mode": "one",
+   "lines": [
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 1,
+     "chance": 40,
+     "ref": "a found product"
+    },
+    {
+     "give": "item",
+     "item": "gold_coin",
+     "min": 2,
+     "max": 3,
+     "chance": 60,
+     "ref": "nanites"
+    }
+   ]
+  },
+  "aband_supply": {
+   "mode": "all",
+   "lines": [
+    {
+     "give": "none",
+     "chance": 100,
+     "ref": "three repair kits (none of ours)"
+    },
+    {
+     "give": "item",
+     "item": "fuel_cell",
+     "min": 2,
+     "max": 3,
+     "chance": 100,
+     "ref": "launch fuel"
+    },
+    {
+     "give": "item",
+     "item": "crude_lump",
+     "min": 2,
+     "max": 3,
+     "chance": 100,
+     "ref": "the pulse engine's fuel"
+    },
+    {
+     "give": "none",
+     "chance": 100,
+     "ref": "sodium (none of ours yet)"
+    }
+   ]
+  },
+  "aband_gift": {
+   "mode": "all",
+   "lines": [
+    {
+     "give": "item",
+     "item": "multitool_battery",
+     "min": 3,
+     "max": 3,
+     "chance": 100,
+     "ref": "the hand tool's ammunition"
+    },
+    {
+     "give": "item",
+     "item": "fuel_cell",
+     "min": 3,
+     "max": 3,
+     "chance": 100,
+     "ref": "starship launch fuel"
+    },
+    {
+     "give": "item",
+     "item": "air_canister",
+     "min": 3,
+     "max": 3,
+     "chance": 100,
+     "ref": "power cells"
+    }
+   ]
+  },
+  "aband_end_parts": {
+   "mode": "all",
+   "lines": [
+    {
+     "give": "parts",
+     "kinds": {
+      "cockpit": 2,
+      "hab": 5,
+      "wing": 6,
+      "thrusters": 7,
+      "generator": 3,
+      "turret": 3,
+      "decoration": 1,
+      "legs": 2,
+      "lift": 2,
+      "shield": 4,
+      "hopper": 1
+     },
+     "min": 1,
+     "max": 1,
+     "cockpits": true,
+     "chance": 60,
+     "ref": "a working corvette part"
+    },
+    {
+     "give": "parts",
+     "kinds": {
+      "wing": 9,
+      "decoration": 50,
+      "light": 19
+     },
+     "min": 2,
+     "max": 3,
+     "cockpits": true,
+     "chance": 100,
+     "ref": "two or three cosmetic corvette parts"
+    }
+   ]
+  },
+  "aband_end_nanites": {
+   "mode": "all",
+   "lines": [
+    {
+     "give": "item",
+     "item": "gold_coin",
+     "min": 40,
+     "max": 60,
+     "chance": 100,
+     "ref": "nanites for reaching the captain"
+    }
+   ]
+  },
+  "aband_slot": {
+   "mode": "all",
+   "lines": [
+    {
+     "give": "holdSlot",
+     "min": 1,
+     "max": 1,
+     "chance": 100,
+     "ref": "a freighter storage token: the hold gains a slot"
+    }
+   ]
+  },
+  "pirate_loot": {
+   "mode": "one",
+   "lines": [
+    {
+     "give": "item",
+     "item": "ship_scrap",
+     "min": 3,
+     "max": 6,
+     "chance": 40,
+     "ref": "salvage"
+    },
+    {
+     "give": "item",
+     "item": "gold_coin",
+     "min": 1,
+     "max": 2,
+     "chance": 25,
+     "ref": "units"
+    },
+    {
+     "give": "goods",
+     "cat": "any",
+     "min": 1,
+     "max": 2,
+     "chance": 20,
+     "ref": "stolen goods"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "C",
+     "min": 1,
+     "max": 1,
+     "chance": 10,
+     "ref": "a rolled ship module"
+    },
+    {
+     "give": "parts",
+     "kinds": {
+      "cockpit": 2,
+      "hab": 5,
+      "wing": 6,
+      "thrusters": 7,
+      "generator": 3,
+      "turret": 3,
+      "decoration": 1,
+      "legs": 2,
+      "lift": 2,
+      "shield": 4,
+      "hopper": 1
+     },
+     "min": 1,
+     "max": 1,
+     "cockpits": true,
+     "chance": 5,
+     "ref": "a corvette part"
+    }
+   ]
+  }
+ },
+ "traffic": {
+  "most": 15,
+  "near": 10000,
+  "arriveSpeed": 300,
+  "cruise": [
+   90,
+   220
+  ],
+  "warpIn": 0.5,
+  "fadeIn": 2.0,
+  "spawnFrom": [
+   2500,
+   9000
+  ],
+  "roundSeconds": [
+   70,
+   160
+  ],
+  "gapSeconds": [
+   10,
+   60
+  ],
+  "classes": [
+   "shuttle",
+   "hauler",
+   "fighter",
+   "explorer",
+   "exotic"
+  ],
+  "weights": [
+   {
+    "hauler": 100,
+    "fighter": 50,
+    "explorer": 50,
+    "shuttle": 100,
+    "exotic": 1
+   },
+   {
+    "hauler": 50,
+    "fighter": 100,
+    "explorer": 50,
+    "shuttle": 100,
+    "exotic": 1
+   },
+   {
+    "hauler": 50,
+    "fighter": 50,
+    "explorer": 100,
+    "shuttle": 100,
+    "exotic": 1
+   },
+   {
+    "hauler": 100,
+    "fighter": 100,
+    "explorer": 100,
+    "shuttle": 100,
+    "exotic": 1
+   },
+   {
+    "hauler": 100,
+    "fighter": 100,
+    "explorer": 100,
+    "shuttle": 100,
+    "exotic": 1
+   },
+   {
+    "hauler": 100,
+    "fighter": 100,
+    "explorer": 100,
+    "shuttle": 100,
+    "exotic": 1
+   },
+   {
+    "hauler": 100,
+    "fighter": 100,
+    "explorer": 100,
+    "shuttle": 100,
+    "exotic": 1
+   },
+   {
+    "hauler": 100,
+    "fighter": 100,
+    "explorer": 100,
+    "shuttle": 100,
+    "exotic": 1
+   }
+  ],
+  "busy": [
+   0.5,
+   2.0,
+   5.0,
+   2.0
+  ],
+  "slotsAt": [
+   4,
+   9,
+   15,
+   9
+  ],
+  "pirateClass": 0.1,
+  "pirateClassPirateSystem": 0.85,
+  "speeds": {
+   "shuttle": [
+    80,
+    140
+   ],
+   "hauler": [
+    60,
+    110
+   ],
+   "fighter": [
+    140,
+    240
+   ],
+   "explorer": [
+    100,
+    180
+   ],
+   "exotic": [
+    120,
+    200
+   ]
+  },
+  "looks": {
+   "shuttle": {
+    "cockpits": [
+     "cockpit_a",
+     "cockpit_b"
+    ],
+    "rooms": [
+     [
+      "hab_core_1x1"
+     ]
+    ],
+    "side": [
+     "wing_swept",
+     "wing_e",
+     "booster_n"
+    ],
+    "aft": [
+     "engine_a",
+     "engine_b",
+     "engine_c"
+    ]
+   },
+   "hauler": {
+    "cockpits": [
+     "cockpit_b",
+     "cockpit_d"
+    ],
+    "rooms": [
+     [
+      "hab_core",
+      "hab_core_1x1"
+     ],
+     [
+      "hab_core",
+      "hab_core"
+     ]
+    ],
+    "side": [
+     "booster_r",
+     "booster_n",
+     "booster_x"
+    ],
+    "aft": [
+     "engine_d",
+     "engine_e",
+     "engine_f"
+    ]
+   },
+   "fighter": {
+    "cockpits": [
+     "cockpit_c1",
+     "cockpit_c4",
+     "cockpit_c9"
+    ],
+    "rooms": [
+     []
+    ],
+    "side": [
+     "wing_i",
+     "wing_delta",
+     "wing_blade",
+     "wing_k"
+    ],
+    "aft": [
+     "engine_g",
+     "engine_h",
+     "engine_c"
+    ]
+   },
+   "explorer": {
+    "cockpits": [
+     "cockpit_e",
+     "cockpit_c4"
+    ],
+    "rooms": [
+     [
+      "hab_core_1x1"
+     ]
+    ],
+    "side": [
+     "wing_g",
+     "wing_j",
+     "booster_x"
+    ],
+    "aft": [
+     "engine_i",
+     "engine_j",
+     "engine_e"
+    ]
+   },
+   "exotic": {
+    "cockpits": [
+     "cockpit_c9",
+     "cockpit_e"
+    ],
+    "rooms": [
+     []
+    ],
+    "side": [
+     "wing_i",
+     "wing_o_1",
+     "wing_m"
+    ],
+    "aft": [
+     "engine_j",
+     "engine_a"
+    ]
+   }
+  }
+ },
+ "pirates": {
+  "timer": [
+   300,
+   500
+  ],
+  "lowTimer": [
+   400,
+   600
+  ],
+  "lowChance": 0.3,
+  "chance": {
+   "calm": 0.0,
+   "uneasy": 0.25,
+   "unsafe": 0.5,
+   "lawless": 0.85
+  },
+  "homeChance": 0.0,
+  "interest": [
+   4,
+   20,
+   100
+  ],
+  "count": [
+   1,
+   2,
+   3,
+   3
+  ],
+  "arrive": 3.0,
+  "spawnFrom": [
+   1500,
+   2600
+  ],
+  "follow": 120,
+  "battle": 20,
+  "interestTime": 30,
+  "health": 52,
+  "shield": 26,
+  "shotEvery": 1.6,
+  "shotDamage": 1,
+  "hitOdds": 0.6,
+  "faultEvery": 6,
+  "faults": [
+   "breaker",
+   "leak"
+  ],
+  "takeShare": 0.1,
+  "hail": "Pirates! They are scanning your hold. Fight them off from outside, or set a course to get away.",
+  "loot": "pirate_loot"
+ }
+}

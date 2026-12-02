@@ -1,4 +1,5 @@
 // sim/content.cpp — the content features' shared helpers and the ContentSystem that drives them.
+#include "sim/space_places.h"
 #include "sim/ship_hold.h"
 #include "sim/ship_builder.h"
 #include "sim/ship_lift.h"
@@ -185,6 +186,9 @@ public:
       }
       // a guest's multitool bolt or beam on a creature (sim/multitool.h: checked there, in its reach)
       if (args.is_object() && args.value("k", "") == "mtHit" && args.contains("e") && args["e"].is_number_integer()) multitoolHostHit(lv, *p, (u32)args["e"].get<i64>(), args.value("burn", false));
+      // a guest's beam on an asteroid (sim/space_places.h: checked there, in its reach, at most a second at a time)
+      if (args.is_object() && args.value("k", "") == "rock" && args.contains("f") && args["f"].is_string() && args.contains("i") && args["i"].is_number_integer())
+        spaceRockBeamHost(lv, *p, args["f"].get<std::string>(), args["i"].get<int>(), std::clamp(args.value("dt", 0.f), 0.f, 1.f));
       // a guest's deal or job at the waystation (sim/station.h): only aboard it, and checked
       if (args.is_object() && args.value("k", "") == "stationDeal" && isStationRealm(p->realm) && args.contains("stall") && args["stall"].is_string() && args.contains("item") && args["item"].is_string()) {
         const int i = stationLineIndex(lv, args["stall"].get<std::string>(), args["item"].get<std::string>(), args.value("sells", true));

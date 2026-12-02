@@ -21,6 +21,7 @@ void registerModApi();           // mod/*.cpp
 void registerWeatherSystem();    // sim/weather.cpp
 void registerShipDebug();        // sim/ship_debug.cpp (/ship)
 void registerShipSalvage();      // sim/ship_salvage.cpp (wrecks give up ship parts)
+void registerSpacePlaces();      // sim/space_places.cpp (asteroid fields, derelicts, traffic, pirates)
 void registerShipBuilder();      // sim/ship_builder.cpp
 void registerPortals();          // sim/portals.cpp (+ the stacked worlds, sim/seamless.cpp)
 void registerMagic();            // sim/magic.cpp (magic, enchanting, brewing, skills, rpg)
