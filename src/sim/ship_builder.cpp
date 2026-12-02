@@ -29,7 +29,7 @@ const char* faceWord(const std::string& f) {
 }
 json ownParams(const PlacedModule& m) { return m.own.is_object() ? m.own : json::object(); }
 // the kinds that take a face's whole side (a wing, a booster) and so can't share it with a room branching there
-bool sideKind(const std::string& k) { return k == "wing" || k == "booster" || k == "thrusters" || k == "fin_thruster"; }
+bool sideKind(const std::string& k) { return k == "wing" || k == "booster" || k == "thrusters" || k == "fin_thruster" || k == "airlock"; }
 // a face of spine module `on` taken by a branch room (or, room: by a room or a side part)
 bool faceTaken(const ShipAssembly& a, int on, const std::string& face, bool room) {
   for (const PlacedModule& m : a.mounts) if (m.on == on && m.face == face && (m.def->spine || (room && sideKind(m.def->kind)))) return true;

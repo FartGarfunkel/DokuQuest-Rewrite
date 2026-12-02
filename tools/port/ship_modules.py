@@ -34,6 +34,9 @@ KINDS = {
     'thrusters': {'mount': ['port', 'starboard'], 'name': 'Thruster Stack'},
     'booster': {'mount': ['port', 'starboard'], 'name': 'Side Booster'},   # (tools/port/ship_parts/mounts_measured.py)
     'fin_thruster': {'mount': ['port', 'starboard', 'top', 'belly'], 'name': 'Fin Thruster'},
+    'connector': {'mount': ['top'], 'name': 'Connector'},       # (tools/port/ship_parts/p3_measured.py)
+    'tractor': {'mount': ['top'], 'name': 'Tractor Beam'},
+    'airlock': {'mount': ['port', 'starboard'], 'name': 'Airlock'},
     'drive': {'mount': ['aft'], 'name': 'Rear Engine'},   # (on a section's stern: tools/port/ship_parts/drives.py)
     'legs': {'mount': ['belly'], 'name': 'Landing Legs'},
     'lift': {'mount': ['belly'], 'name': 'Lift'},

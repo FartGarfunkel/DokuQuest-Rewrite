@@ -169,7 +169,7 @@ std::string shipAssemblyProblem(const ShipAssembly& a) {
     if (m.def->spine) {   // (a branch room: beside or over its host, alone on that face)
       if (!m.def->branch || !K || std::find(K->branch.begin(), K->branch.end(), m.face) == K->branch.end()) return m.def->key + " can't branch onto a " + m.face + " face";
       if (m.def->length > a.spine[(size_t)m.on].def->length) return m.def->key + " is longer than the " + a.spine[(size_t)m.on].def->key + " it branches off (it would reach over its neighbours)";
-      for (const PlacedModule& o : a.mounts) if (&o != &m && o.on == m.on && o.face == m.face && (o.def->spine || o.def->kind == "wing" || o.def->kind == "booster" || o.def->kind == "thrusters" || o.def->kind == "fin_thruster"))
+      for (const PlacedModule& o : a.mounts) if (&o != &m && o.on == m.on && o.face == m.face && (o.def->spine || o.def->kind == "wing" || o.def->kind == "booster" || o.def->kind == "thrusters" || o.def->kind == "fin_thruster" || o.def->kind == "airlock"))
         return a.spine[(size_t)m.on].def->key + "'s " + m.face + " face has a room and " + o.def->key + " on it";
     } else
     if (!K || std::find(K->mount.begin(), K->mount.end(), m.face) == K->mount.end()) return m.def->key + " can't sit on a " + m.face + " face";
