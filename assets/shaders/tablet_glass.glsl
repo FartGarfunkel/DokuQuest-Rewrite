@@ -43,19 +43,22 @@ void main() {
     }
     world = acc / ws;
   }
-  // the glass: the world through it a little darker and bluer, its own faint glow (it lights in the dark)
-  vec3 tint = vec3(0.42, 0.70, 1.0);
-  vec3 col = world * mix(vec3(1.0), tint, 0.68) * 0.72 + vec3(0.03, 0.10, 0.19) * (0.6 + 0.4 * uLightK);
-  // a faint scan line drifting down, the sheen from the top left, the lit edge
+  // the glass: a deep, luminous blue, the world through it darker and drawn into the blue (it lights in the dark)
+  float lum = dot(world, vec3(0.299, 0.587, 0.114));
+  vec3 seen = mix(vec3(lum), world, 0.45) * vec3(0.36, 0.64, 1.0);
+  vec3 col = seen * 0.66 + vec3(0.025, 0.15, 0.36) * (0.62 + 0.38 * uLightK);
+  // a faint scan line drifting down, a brighter band now and then, the sheen from the top left
   float scan = 0.5 + 0.5 * sin(vQ.y * 260.0 - uTime * 4.0);
-  col += vec3(0.010, 0.030, 0.050) * scan;
+  col += vec3(0.010, 0.032, 0.060) * scan;
   float band = smoothstep(0.08, 0.0, abs(fract(vQ.y * 0.5 - uTime * 0.07) - 0.5) - 0.42);
-  col += vec3(0.02, 0.05, 0.08) * band * 0.6;
+  col += vec3(0.02, 0.06, 0.10) * band * 0.6;
   float sheen = smoothstep(0.62, 0.0, vQ.x * 0.65 + vQ.y * 0.75);   // (vQ.y 0 at the top)
-  col += vec3(0.07, 0.11, 0.15) * sheen * 0.45;
+  col += vec3(0.08, 0.14, 0.20) * sheen * 0.5;
+  // the edge: a bright cyan line right at it, a glow coming in from it
   vec2 e = min(vQ, 1.0 - vQ);
-  float edge = smoothstep(0.03, 0.0, min(e.x, e.y * 1.6));
-  col += vec3(0.14, 0.48, 0.85) * edge * 0.7;
+  float d = min(e.x, e.y * 1.6);
+  col += vec3(0.55, 0.95, 1.0) * smoothstep(0.010, 0.0, d) * 0.9;
+  col += vec3(0.10, 0.55, 1.0) * smoothstep(0.075, 0.0, d) * 0.55;
   if (uHasMenu > 0.5) {
     vec4 m = texture(uMenu, vUV);
     col = col * (1.0 - clamp(m.a, 0.0, 1.0)) + m.rgb;   // (the menus drawn over black: their colours already carry their alpha)
