@@ -189,6 +189,8 @@ public:
       return false;
     });
   }
+  // (its handlers come off the bus with it: a bus shared by several levels, as the tests' are, must not call a gone one)
+  ~ContentSystem() override { if (lv.events) { lv.events->off(hUse); lv.events->off(hBreak); lv.events->off(hAct); lv.events->off(hPlace); } }
   const char* name() const override { return "content"; }
   void tick(Level& l, double dt) override {
     if (!l.isRemote()) l.info.data["playTime"] = playTime(l) + dt;
