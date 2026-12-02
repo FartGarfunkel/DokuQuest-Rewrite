@@ -18,6 +18,8 @@
 #include "sim/gameplay.h"
 #include "sim/rules.h"
 #include "sim/corpse.h"
+#include "sim/beds.h"
+#include "sim/ship.h"
 #include "sim/physics.h"
 #include "gen/generator.h"
 #include <algorithm>
@@ -611,11 +613,18 @@ void placeAtSpawn(Level& lv, Player& p, bool initial) {
 void respawnPlayer(Level& lv, Player& p) {
   p.dead = false; p.hp = p.maxHp; p.burn = 0; p.invuln = 2; p.hasFallStart = false; p.air = AIR_MAX;
   p.vel = vec3(0); p.hang.reset(); p.climb.reset(); p.sleeping = false;
-  // back to your bed, if it's still there
+  // back to your bed, if it's still there: in whatever realm it is (sim/beds.h), aboard the ship wherever it has flown (and
+  // wherever the builder moved its row)
   if (p.spawnPoint.y >= 0) {
+    bedSpawnNow(lv, p);
     World& w = lv.world(p.spawnRealm);
     int bx = ifloor(p.spawnPoint.x), by = ifloor(p.spawnPoint.y), bz = ifloor(p.spawnPoint.z);
-    if (!w.isLoaded(bx, by, bz)) { p.realm = p.spawnRealm; p.pos = p.spawnPoint + vec3(0, 0.6f, 0); goto done; }
+    if (!w.isLoaded(bx, by, bz)) {
+      for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) w.requestChunk(dimOfY(by), (bx >> 4) + dx, (bz >> 4) + dz, 1000);
+      p.realm = p.spawnRealm; p.pos = p.spawnPoint + vec3(0, 0.6f, 0);
+      if (p.realm == REALM_SHIP) shipHoldAt(lv, p, p.pos);   // (held there till the ship's deck is in)
+      goto done;
+    }
     if (bhas(w.getBlock(bx, by, bz), BF::Bed)) {
       p.realm = p.spawnRealm;
       for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, -1}, {0, 0}}) {
