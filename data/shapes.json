@@ -20953,6 +20953,34 @@
     "side": "sk_metal_dark",
     "end": "sk_metal_dark"
    }
+  ],
+  "air_post_box": [
+   {
+    "b": [
+     6,
+     0,
+     6,
+     10,
+     15,
+     10
+    ],
+    "side": "iron_block",
+    "end": "iron_block"
+   }
+  ],
+  "air_oxygenator_box": [
+   {
+    "b": [
+     1,
+     0,
+     1,
+     15,
+     15.5,
+     15
+    ],
+    "side": "iron_block",
+    "end": "iron_block"
+   }
   ]
  }
 }
