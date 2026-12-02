@@ -1,5 +1,6 @@
 // gen/planet_record.cpp — see planet_record.h.
 #include "gen/planet_record.h"
+#include "gen/far_life.h"
 #include "gen/space_bodies.h"
 #include "common/seeds.h"
 #include <algorithm>
@@ -352,6 +353,8 @@ PlanetRecord rollPlanet(const PlanetAddress& a) {
     json ores = json::array();
     for (const PlanetResource& p : R.resources) ores.push_back({{"block", p.block}, {"from", p.from}, {"to", p.to}, {"per", p.per}, {"size", p.size}, {"tier", p.tier}});
     R.land["ores"] = ores;
+    // its own ground, plants, decor, creatures, boss and weather (gen/far_life.h)
+    farLifeApply(R, a);
   }
   return R;
 }

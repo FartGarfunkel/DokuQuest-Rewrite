@@ -6,6 +6,7 @@
 // their own threads, so the cards are kept under a lock and never move once made.
 #include "gen/space_bodies.h"
 #include "gen/planet_record.h"
+#include "gen/far_life.h"
 #include "common/fs.h"
 #include "common/noise.h"
 #include "core/registry.h"
@@ -269,7 +270,14 @@ const BodyCard* farCardOfRealm(int realm) {
 namespace dq {
 
 // ---- weather on other worlds: storms by the world's own clock (the same on every game in it) ----
+// a rolled far world's (its record's weather: gen/far_life.h), not a save's old far land
+static const PlanetRecord* rolledOf(const BodyCard& b, i32 seed) {
+  if (b.system.empty() || !b.land.is_object() || !b.land.contains("layers")) return nullptr;
+  const PlanetRecord* R = planetRecord(b.key, seed);
+  return R && R->source == "rolled" ? R : nullptr;
+}
 int bodyStormKind(const BodyCard& b) {
+  if (const PlanetRecord* R = g_seedSet ? rolledOf(b, g_seed) : nullptr) return farStormKind(*R);
   if (b.storms == "lightning") return 3;   // a giant's storms: lightning in a sky dark with cloud
   if (b.storms == "dust") return 1;
   if (b.storms == "snow") return 2;
@@ -279,6 +287,7 @@ int bodyStormKind(const BodyCard& b) {
   return 0;
 }
 float bodyStorm(const BodyCard& b, i32 seed, i64 day, double time, int& kind) {
+  if (const PlanetRecord* R = rolledOf(b, seed)) return farStorm(*R, day, time, kind);   // (the reference's storm timings)
   kind = bodyStormKind(b);
   if (!kind) return 0;
   const double t = (double)day * 1200.0 + time;   // (DAY_LEN seconds a day)

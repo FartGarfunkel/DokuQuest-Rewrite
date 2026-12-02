@@ -19,6 +19,8 @@
 #include "sim/creature.h"
 #include "core/registry.h"
 #include "core/init.h"
+#include "gen/far_life.h"
+#include "gen/space_bodies.h"
 #include <set>
 #include <map>
 #include <deque>
@@ -228,8 +230,17 @@ bool hovers(const RigModel& M) {
 }
 
 struct Model { std::string type, key; bool walker = false, water = false; };
+std::vector<std::string> g_far;   // (--far N: the far worlds' rolled creatures too, gen/far_life.h)
 std::vector<Model> allModels(const std::vector<std::string>& only) {
   std::vector<Model> out; std::set<std::string> seen;
+  for (const std::string& k : g_far) {
+    const CreatureType* T = creatureType(k);
+    if (!T || !rigModel(k)) continue;
+    Model m; m.type = k; m.key = k;
+    m.water = T->aquatic || (T->water && !T->walks);
+    m.walker = !m.water && !T->flyer && !T->floaty && T->fly <= 0;
+    out.push_back(m);
+  }
   auto mobs = readJson(dataDir() / "mobs.json"), ownj = readJson(dataDir() / "models.json");
   if (!mobs || !ownj) return out;
   const json& own = *ownj;
@@ -254,11 +265,13 @@ std::vector<Model> allModels(const std::vector<std::string>& only) {
 
 int main(int argc, char** argv) {
   std::string ud = (fs::temp_directory_path() / "dq-test-creature-integrity").string();
-  bool table = false; std::vector<std::string> only;
+  bool table = false; std::vector<std::string> only; int farN = 0; i32 farSeed = 4242;
   for (int i = 1; i < argc; i++) {
     const std::string a = argv[i];
     if (a == "--userdir" && i + 1 < argc) ud = argv[++i];
     else if (a == "--table") table = true;
+    else if (a == "--far" && i + 1 < argc) farN = std::atoi(argv[++i]);
+    else if (a == "--far-seed" && i + 1 < argc) farSeed = std::atoi(argv[++i]);
     else only.push_back(a);
   }
   CoreOptions co; co.server = true; co.userDirOverride = ud;
@@ -267,7 +280,18 @@ int main(int argc, char** argv) {
   TileSet ts;
   if (!loadBuiltinTiles(ts)) { printf("FAIL the built-in tiles load\n"); return 1; }
   applyResourcePack(ts, "");
-  const std::vector<Model> models = allModels(only);
+  if (farN > 0) {   // (only the far worlds' creatures: one world seed's near stars' worlds, every species and boss of their rosters)
+    const i32 seed = farSeed;
+    setGalaxySeed(seed); setFarLifeSeed(seed);
+    for (const StarSystem& S : starSystems()) for (const std::string& w : S.worlds) if (const PlanetRecord* P = planetRecord(w, seed)) {
+      const json far = P->card.value("farLife", json::object());
+      for (const json& sp : far.value("species", json::array())) g_far.push_back(sp.value("key", std::string()));
+      if (far.contains("boss")) g_far.push_back(far["boss"].value("key", std::string()));
+    }
+    if ((int)g_far.size() > farN) g_far.resize((size_t)farN);
+    printf("%zu far creatures (world seed %d)\n", g_far.size(), seed);
+  }
+  const std::vector<Model> models = farN > 0 && only.empty() ? allModels({"-none-"}) : allModels(only);
   printf("%zu creature models\n", models.size());
   std::map<std::string, std::string> bad[6];
   const char* what[6] = {"joined", "grounded", "in bounds", "the size of its voxel model", "covered, its legs clear of each other", "painted"};

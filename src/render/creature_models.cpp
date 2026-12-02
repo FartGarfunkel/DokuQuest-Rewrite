@@ -1,5 +1,6 @@
 // render/creature_models.cpp — voxel creature bodies (see creature_models.h); render/packmobs.js port.
 #include "render/creature_models.h"
+#include "gen/far_life.h"
 #include "assets/voxel_paint.h"
 #include "assets/tileset.h"
 #include "assets/pack_fs.h"
@@ -497,6 +498,63 @@ static bool packSkin(const RigModel& M, const std::string& key, std::vector<std:
   return true;
 }
 
+// ------------------------------------------------------------------ a far world's creature (gen/far_life.h)
+// Its body's own pictures (the pack's skin, else the game's tiles: the hand that drew the animal) turned along the world's
+// ramps, texel by texel by how light each is among the body's own: the pattern, the shading and the painted detail stay the
+// pack's, only the colours are the world's. Outlines and pupils (near black) and eyes stay as drawn; pale, unsaturated
+// texels (a belly, a muzzle) take the belly's ramp; the kit's parts their accent or glow.
+static void farRecolour(const RigModel& M, std::vector<std::array<Pic, 6>>& faces) {
+  if (!M.farPalette.is_object()) return;
+  auto rampOf = [&](const char* k, std::array<vec3, 4>& r) {
+    const json a = M.farPalette.value(k, json());
+    if (!a.is_array() || a.size() < 4) return false;
+    for (int i = 0; i < 4; i++) {
+      const std::string h = a[(size_t)i].is_string() ? a[(size_t)i].get<std::string>() : std::string();
+      if (h.size() != 7 || h[0] != '#') return false;
+      r[(size_t)i] = vec3(std::stoi(h.substr(1, 2), nullptr, 16), std::stoi(h.substr(3, 2), nullptr, 16), std::stoi(h.substr(5, 2), nullptr, 16));
+    }
+    return true;
+  };
+  std::array<vec3, 4> mainR, bellyR, accentR, glowR;
+  if (!rampOf("main", mainR)) return;
+  const bool hasBelly = rampOf("belly", bellyR), hasAccent = rampOf("accent", accentR), hasGlow = rampOf("glow", glowR);
+  auto lumOf = [](u32 c) { return (c & 255) * 0.299f + ((c >> 8) & 255) * 0.587f + ((c >> 16) & 255) * 0.114f; };
+  auto satOf = [](u32 c) { const int r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255; const int mx = std::max({r, g, b}), mn = std::min({r, g, b}); return mx > 0 ? (float)(mx - mn) / mx : 0.f; };
+  auto keep = [&](const RigPart& p) { return p.pal == "keep" || p.eyes || p.name.find("eye") != std::string::npos; };
+  auto range = [&](auto pick, float& lo, float& hi) {
+    std::vector<float> ls;
+    for (size_t i = 0; i < faces.size() && i < M.parts.size(); i++) if (pick(M.parts[i]) && !keep(M.parts[i]))
+      for (const Pic& f : faces[i]) for (u32 c : f) if (c && lumOf(c) >= 26) ls.push_back(lumOf(c));
+    if (ls.size() < 4) { lo = 40; hi = 220; return; }
+    std::sort(ls.begin(), ls.end());
+    lo = ls[ls.size() * 3 / 100]; hi = ls[std::min(ls.size() - 1, ls.size() * 98 / 100)];
+    if (hi - lo < 24) { lo = std::max(0.f, lo - 12); hi = lo + 48; }
+  };
+  float mlo, mhi; range([](const RigPart& p) { return p.pal.empty() || p.pal == "main"; }, mlo, mhi);
+  auto at = [](const std::array<vec3, 4>& r, float k) {
+    k = clampv(k, 0.f, 1.f) * 3; const int i = std::min(2, (int)k); const float t = k - i;
+    return r[(size_t)i] + (r[(size_t)i + 1] - r[(size_t)i]) * t;
+  };
+  for (size_t i = 0; i < faces.size() && i < M.parts.size(); i++) {
+    const RigPart& p = M.parts[i];
+    if (keep(p)) continue;
+    const std::array<vec3, 4>* R = &mainR;
+    float lo = mlo, hi = mhi;
+    if (p.pal == "accent" && hasAccent) { R = &accentR; float a, b; range([&](const RigPart& q) { return &q == &p; }, a, b); lo = a; hi = b; }
+    else if (p.pal == "glow" && hasGlow) { R = &glowR; float a, b; range([&](const RigPart& q) { return &q == &p; }, a, b); lo = a; hi = b; }
+    else if (p.pal == "belly" && hasBelly) R = &bellyR;
+    for (Pic& f : faces[i]) for (u32& c : f) {
+      if (!c) continue;
+      const float L = lumOf(c);
+      if (L < 26) continue;   // (an outline, a pupil: as drawn)
+      const std::array<vec3, 4>* use = R;
+      if (R == &mainR && hasBelly && satOf(c) < 0.14f && L > mlo + 0.72f * (mhi - mlo)) use = &bellyR;   // (a pale belly, a muzzle)
+      const vec3 o = at(*use, (L - lo) / std::max(1.f, hi - lo));
+      c = voxRGBA((int)std::lround(o.r), (int)std::lround(o.g), (int)std::lround(o.b), (u8)(c >> 24));
+    }
+  }
+}
+
 // ------------------------------------------------------------------ voxelising a part
 static float lum(u32 c) { return (c & 255) * 0.299f + ((c >> 8) & 255) * 0.587f + ((c >> 16) & 255) * 0.114f; }
 
@@ -599,7 +657,7 @@ void buildTileBox(VoxelGrid& g, ivec3 n, const std::string& tile, bool glow) {
 // ------------------------------------------------------------------ cache
 // one part of a creature as a voxel grid (CPU only: any thread), where it sits in the part's space (lo, size)
 static void partGrid(const TileSet& ts, const RigModel& M, const std::string& key, size_t i, const std::vector<std::array<Pic, 6>>& faces, bool pack,
-                     VoxelGrid& g, vec3& lo, vec3& size) {
+                     VoxelGrid& g, vec3& lo, vec3& size, bool filled = false) {
   const RigPart& p = M.parts[i];
   g = VoxelGrid();
   if (p.vox.is_object() || p.vox.is_array()) {   // straight from a voxel list (or nothing at all: a pivot)
@@ -621,7 +679,7 @@ static void partGrid(const TileSet& ts, const RigModel& M, const std::string& ke
   // clear texels (the skin draws the toes in it), and on the 1 px stick it carved the whole leg away
   const bool ownFeet = p.role == "bleg" && M.find(p.name == "legL" ? "footL" : "footR") >= 0;
   bool packed = !ownFeet && pack && std::any_of(faces[i].begin(), faces[i].end(), [](const Pic& x) { return !x.empty(); });
-  std::array<Pic, 6> F = packed ? faces[i] : tilesOf(ts, p.tex);
+  std::array<Pic, 6> F = packed || (filled && std::any_of(faces[i].begin(), faces[i].end(), [](const Pic& x) { return !x.empty(); })) ? faces[i] : tilesOf(ts, p.tex);
   lo = p.min; size = glm::max(p.max - p.min, vec3(1e-3f));
   // birds' feet: the rig's legs are 1 px sticks, which loses the toes. With a pack skin the leg takes
   // the skin's 3x5x3 box (its picture has the toes; the clear texels carve the rest away); with the
@@ -726,6 +784,7 @@ bool creaturePartPicsFrom(const TileSet& ts, const std::string& key, std::vector
   std::string used;
   const bool pack = pictureFaces(*M, key, out, hidden, used, overlay);
   fillPartPics(ts, *M, pack, out);
+  farRecolour(*M, out);
   return true;
 }
 bool creaturePartPics(const std::string& key, std::vector<std::array<std::vector<u32>, 6>>& out, std::vector<u8>& hidden, std::vector<std::array<std::vector<u32>, 6>>* overlay) {
@@ -741,7 +800,7 @@ const RigModel* creatureDrawRig(const std::string& key, int look) {
 const CreatureModelGL* creatureModel(const std::string& key) {
   const TileSet& ts = app().tiles;
   PackFS* pk = activePack();
-  std::string stamp = ts.packName + "#" + std::to_string(ts.count) + "#" + (pk ? pk->name() : "") + "#" + std::to_string(charLook());   // (the look changed: rebuilt)
+  std::string stamp = ts.packName + "#" + std::to_string(ts.count) + "#" + (pk ? pk->name() : "") + "#" + std::to_string(charLook()) + "#" + std::to_string(farLifeSeed());   // (the look changed, another world's far species: rebuilt)
   if (stamp != builtFor) { cache().clear(); builtFor = stamp; }
   auto it = cache().find(key);
   if (it != cache().end()) return it->second.get();
@@ -753,12 +812,14 @@ const CreatureModelGL* creatureModel(const std::string& key) {
   std::vector<std::array<Pic, 6>> faces(M->parts.size());
   std::vector<u8> hidden(M->parts.size(), 0);
   const bool pack = pictureFaces(*M, key, faces, hidden, out->packSkin);
+  const bool far = M->farPalette.is_object();   // (a far world's creature: every picture filled, then turned to its world's colours)
+  if (far) { fillPartPics(ts, *M, pack, faces); farRecolour(*M, faces); }
   for (size_t i = 0; i < M->parts.size(); i++) out->parts.push_back(std::make_unique<CreaturePartMesh>());
   // the low-poly look: the parts its species shapes, from the same pictures (assets/creature_lowpoly.h)
   LowPolyCreature LP;
   if (lowPolyCreatureFor(*M, charLook())) {
     std::vector<std::array<Pic, 6>> pics = faces;
-    fillPartPics(ts, *M, pack, pics);
+    if (!far) fillPartPics(ts, *M, pack, pics);
     buildLowPolyCreature(*M, pics, hidden, LP);
   }
   for (size_t i = 0; i < M->parts.size(); i++) {
@@ -773,7 +834,7 @@ const CreatureModelGL* creatureModel(const std::string& key) {
       continue;
     }
     VoxelGrid g; vec3 lo, size;
-    partGrid(ts, *M, key, i, faces, pack, g, lo, size);
+    partGrid(ts, *M, key, i, faces, pack, g, lo, size, far);
     VoxelMeshData md; buildVoxelMesh(g, md);
     if (md.verts.empty()) { pm.hidden = true; continue; }
     pm.gl.upload(md);

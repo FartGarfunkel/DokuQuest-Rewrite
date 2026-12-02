@@ -1,0 +1,2335 @@
+{
+ "_doc": "The far worlds' own land and life (tools/port/far_life.py writes it; gen/far_life.cpp reads it): the colour families (each its grounds, plants, trees, crystal and ramps, all painted from the Base pack's pictures along its own ramps), the sands and ash, which home ground a rolled world takes its own for (groundFor), the blocks no rolled world shows (banned), each kind of world's families, plants ([weight, plants a chunk at full growth]) and decor kind, the sub-types' leanings, how many plant kinds by flora level, the rock kit's densities by decor kind, the decor rocks, the creature bodies by role ([model, weight, palette kind, size class]) and the rosters by ecosystem, the parts, the size classes and danger tiers, the boss roll, the storm timings and the hazard events.",
+ "version": 1,
+ "families": {
+  "green": {
+   "turf": [
+    "far_turf_green_a",
+    "far_turf_green_b"
+   ],
+   "moss": "far_moss_green",
+   "mycel": "far_mycel_green",
+   "crust": "far_crust_green",
+   "flora": {
+    "blades": "far_blades_green",
+    "frond": "far_frond_green",
+    "bloom": "far_bloom_green",
+    "bulb": "far_bulb_green",
+    "shrub": "far_shrub_green",
+    "spines": "far_spines_green",
+    "fungus": "far_fungus_green",
+    "tendril": "far_tendril_green",
+    "sponge": "far_sponge_green",
+    "glowhorn": "far_glowhorn_green",
+    "pod": "far_pod_green"
+   },
+   "trees": {
+    "round": "far_tree_round_green",
+    "tiers": "far_tree_tiers_green",
+    "umbrella": "far_tree_umbrella_green",
+    "cap": "far_tree_cap_green"
+   },
+   "crystal": "far_crystal_green",
+   "ramps": {
+    "leaf": [
+     "#324d36",
+     "#3b5b40",
+     "#466c4c",
+     "#56855e"
+    ],
+    "accent": [
+     "#273c23",
+     "#4c633d",
+     "#f67784",
+     "#ff9e99"
+    ],
+    "glow": [
+     "#463e29",
+     "#847442",
+     "#efdd72",
+     "#fdfa8d"
+    ],
+    "turf": [
+     "#425a2f",
+     "#5e8042",
+     "#78a455",
+     "#86b85f"
+    ]
+   }
+  },
+  "olive": {
+   "turf": [
+    "far_turf_olive_a",
+    "far_turf_olive_b"
+   ],
+   "moss": "far_moss_olive",
+   "mycel": "far_mycel_olive",
+   "crust": "far_crust_olive",
+   "flora": {
+    "blades": "far_blades_olive",
+    "frond": "far_frond_olive",
+    "bloom": "far_bloom_olive",
+    "bulb": "far_bulb_olive",
+    "shrub": "far_shrub_olive",
+    "spines": "far_spines_olive",
+    "fungus": "far_fungus_olive",
+    "tendril": "far_tendril_olive",
+    "sponge": "far_sponge_olive",
+    "glowhorn": "far_glowhorn_olive",
+    "pod": "far_pod_olive"
+   },
+   "trees": {
+    "round": "far_tree_round_olive",
+    "tiers": "far_tree_tiers_olive",
+    "umbrella": "far_tree_umbrella_olive",
+    "cap": "far_tree_cap_olive"
+   },
+   "crystal": "far_crystal_olive",
+   "ramps": {
+    "leaf": [
+     "#485017",
+     "#555e1b",
+     "#657020",
+     "#7c8927"
+    ],
+    "accent": [
+     "#694f2d",
+     "#747e38",
+     "#998b39",
+     "#de923e"
+    ],
+    "glow": [
+     "#b34d0b",
+     "#cb7515",
+     "#ed921d",
+     "#fdcc28"
+    ],
+    "turf": [
+     "#595b19",
+     "#7e8123",
+     "#a2a62d",
+     "#b5ba32"
+    ]
+   }
+  },
+  "teal": {
+   "turf": [
+    "far_turf_teal_a",
+    "far_turf_teal_b"
+   ],
+   "moss": "far_moss_teal",
+   "mycel": "far_mycel_teal",
+   "crust": "far_crust_teal",
+   "flora": {
+    "blades": "far_blades_teal",
+    "frond": "far_frond_teal",
+    "bloom": "far_bloom_teal",
+    "bulb": "far_bulb_teal",
+    "shrub": "far_shrub_teal",
+    "spines": "far_spines_teal",
+    "fungus": "far_fungus_teal",
+    "tendril": "far_tendril_teal",
+    "sponge": "far_sponge_teal",
+    "glowhorn": "far_glowhorn_teal",
+    "pod": "far_pod_teal"
+   },
+   "trees": {
+    "round": "far_tree_round_teal",
+    "tiers": "far_tree_tiers_teal",
+    "umbrella": "far_tree_umbrella_teal",
+    "cap": "far_tree_cap_teal"
+   },
+   "crystal": "far_crystal_teal",
+   "ramps": {
+    "leaf": [
+     "#11374d",
+     "#123f52",
+     "#1c5d63",
+     "#248677"
+    ],
+    "accent": [
+     "#cd7c1f",
+     "#e9931f",
+     "#febc52",
+     "#ffe18b"
+    ],
+    "glow": [
+     "#24392f",
+     "#2a473b",
+     "#819d94",
+     "#e1ebe2"
+    ],
+    "turf": [
+     "#10675a",
+     "#1c8273",
+     "#2a9a87",
+     "#37c2ab"
+    ]
+   }
+  },
+  "blue": {
+   "turf": [
+    "far_turf_blue_a",
+    "far_turf_blue_b"
+   ],
+   "moss": "far_moss_blue",
+   "mycel": "far_mycel_blue",
+   "crust": "far_crust_blue",
+   "flora": {
+    "blades": "far_blades_blue",
+    "frond": "far_frond_blue",
+    "bloom": "far_bloom_blue",
+    "bulb": "far_bulb_blue",
+    "shrub": "far_shrub_blue",
+    "spines": "far_spines_blue",
+    "fungus": "far_fungus_blue",
+    "tendril": "far_tendril_blue",
+    "sponge": "far_sponge_blue",
+    "glowhorn": "far_glowhorn_blue",
+    "pod": "far_pod_blue"
+   },
+   "trees": {
+    "round": "far_tree_round_blue",
+    "tiers": "far_tree_tiers_blue",
+    "umbrella": "far_tree_umbrella_blue",
+    "cap": "far_tree_cap_blue"
+   },
+   "crystal": "far_crystal_blue",
+   "ramps": {
+    "leaf": [
+     "#104672",
+     "#235987",
+     "#497caa",
+     "#90b1d2"
+    ],
+    "accent": [
+     "#894b18",
+     "#a05c1c",
+     "#ae8521",
+     "#cca948"
+    ],
+    "glow": [
+     "#2a5d59",
+     "#408c86",
+     "#72bfb9",
+     "#d7edec"
+    ],
+    "turf": [
+     "#154b79",
+     "#265c8b",
+     "#5283b0",
+     "#9cb9d8"
+    ]
+   }
+  },
+  "purple": {
+   "turf": [
+    "far_turf_purple_a",
+    "far_turf_purple_b"
+   ],
+   "moss": "far_moss_purple",
+   "mycel": "far_mycel_purple",
+   "crust": "far_crust_purple",
+   "flora": {
+    "blades": "far_blades_purple",
+    "frond": "far_frond_purple",
+    "bloom": "far_bloom_purple",
+    "bulb": "far_bulb_purple",
+    "shrub": "far_shrub_purple",
+    "spines": "far_spines_purple",
+    "fungus": "far_fungus_purple",
+    "tendril": "far_tendril_purple",
+    "sponge": "far_sponge_purple",
+    "glowhorn": "far_glowhorn_purple",
+    "pod": "far_pod_purple"
+   },
+   "trees": {
+    "round": "far_tree_round_purple",
+    "tiers": "far_tree_tiers_purple",
+    "umbrella": "far_tree_umbrella_purple",
+    "cap": "far_tree_cap_purple"
+   },
+   "crystal": "far_crystal_purple",
+   "ramps": {
+    "leaf": [
+     "#3d173d",
+     "#512a51",
+     "#6b496b",
+     "#987d98"
+    ],
+    "accent": [
+     "#474021",
+     "#655b2d",
+     "#b88f30",
+     "#f6d14e"
+    ],
+    "glow": [
+     "#6b4da5",
+     "#7d5db8",
+     "#9672d5",
+     "#c69af3"
+    ],
+    "turf": [
+     "#6738a6",
+     "#8150c1",
+     "#a885d6",
+     "#d1beea"
+    ]
+   }
+  },
+  "pink": {
+   "turf": [
+    "far_turf_pink_a",
+    "far_turf_pink_b"
+   ],
+   "moss": "far_moss_pink",
+   "mycel": "far_mycel_pink",
+   "crust": "far_crust_pink",
+   "flora": {
+    "blades": "far_blades_pink",
+    "frond": "far_frond_pink",
+    "bloom": "far_bloom_pink",
+    "bulb": "far_bulb_pink",
+    "shrub": "far_shrub_pink",
+    "spines": "far_spines_pink",
+    "fungus": "far_fungus_pink",
+    "tendril": "far_tendril_pink",
+    "sponge": "far_sponge_pink",
+    "glowhorn": "far_glowhorn_pink",
+    "pod": "far_pod_pink"
+   },
+   "trees": {
+    "round": "far_tree_round_pink",
+    "tiers": "far_tree_tiers_pink",
+    "umbrella": "far_tree_umbrella_pink",
+    "cap": "far_tree_cap_pink"
+   },
+   "crystal": "far_crystal_pink",
+   "ramps": {
+    "leaf": [
+     "#4c3440",
+     "#795367",
+     "#bf8ea8",
+     "#d9a8c2"
+    ],
+    "accent": [
+     "#28422b",
+     "#2d696b",
+     "#368592",
+     "#5faec4"
+    ],
+    "glow": [
+     "#ad5d86",
+     "#d77dab",
+     "#e19cc0",
+     "#e7b1cd"
+    ],
+    "turf": [
+     "#4c3440",
+     "#5a3d4c",
+     "#b08099",
+     "#d5a5be"
+    ]
+   }
+  },
+  "red": {
+   "turf": [
+    "far_turf_red_a",
+    "far_turf_red_b"
+   ],
+   "moss": "far_moss_red",
+   "mycel": "far_mycel_red",
+   "crust": "far_crust_red",
+   "flora": {
+    "blades": "far_blades_red",
+    "frond": "far_frond_red",
+    "bloom": "far_bloom_red",
+    "bulb": "far_bulb_red",
+    "shrub": "far_shrub_red",
+    "spines": "far_spines_red",
+    "fungus": "far_fungus_red",
+    "tendril": "far_tendril_red",
+    "sponge": "far_sponge_red",
+    "glowhorn": "far_glowhorn_red",
+    "pod": "far_pod_red"
+   },
+   "trees": {
+    "round": "far_tree_round_red",
+    "tiers": "far_tree_tiers_red",
+    "umbrella": "far_tree_umbrella_red",
+    "cap": "far_tree_cap_red"
+   },
+   "crystal": "far_crystal_red",
+   "ramps": {
+    "leaf": [
+     "#651f1f",
+     "#7c2524",
+     "#9a2d27",
+     "#bf382f"
+    ],
+    "accent": [
+     "#474021",
+     "#655b2d",
+     "#b88f30",
+     "#f6d14e"
+    ],
+    "glow": [
+     "#450a0a",
+     "#680e0e",
+     "#9c1616",
+     "#ce1e1e"
+    ],
+    "turf": [
+     "#831118",
+     "#961e27",
+     "#ab2a31",
+     "#ce353f"
+    ]
+   }
+  },
+  "orange": {
+   "turf": [
+    "far_turf_orange_a",
+    "far_turf_orange_b"
+   ],
+   "moss": "far_moss_orange",
+   "mycel": "far_mycel_orange",
+   "crust": "far_crust_orange",
+   "flora": {
+    "blades": "far_blades_orange",
+    "frond": "far_frond_orange",
+    "bloom": "far_bloom_orange",
+    "bulb": "far_bulb_orange",
+    "shrub": "far_shrub_orange",
+    "spines": "far_spines_orange",
+    "fungus": "far_fungus_orange",
+    "tendril": "far_tendril_orange",
+    "sponge": "far_sponge_orange",
+    "glowhorn": "far_glowhorn_orange",
+    "pod": "far_pod_orange"
+   },
+   "trees": {
+    "round": "far_tree_round_orange",
+    "tiers": "far_tree_tiers_orange",
+    "umbrella": "far_tree_umbrella_orange",
+    "cap": "far_tree_cap_orange"
+   },
+   "crystal": "far_crystal_orange",
+   "ramps": {
+    "leaf": [
+     "#7f3414",
+     "#963d12",
+     "#b24b14",
+     "#dd6716"
+    ],
+    "accent": [
+     "#252d51",
+     "#2b4382",
+     "#3e6b9e",
+     "#618ddf"
+    ],
+    "glow": [
+     "#432a0c",
+     "#573e15",
+     "#a27535",
+     "#f8c370"
+    ],
+    "turf": [
+     "#7f3415",
+     "#943d14",
+     "#ae4914",
+     "#db6516"
+    ]
+   }
+  },
+  "yellow": {
+   "turf": [
+    "far_turf_yellow_a",
+    "far_turf_yellow_b"
+   ],
+   "moss": "far_moss_yellow",
+   "mycel": "far_mycel_yellow",
+   "crust": "far_crust_yellow",
+   "flora": {
+    "blades": "far_blades_yellow",
+    "frond": "far_frond_yellow",
+    "bloom": "far_bloom_yellow",
+    "bulb": "far_bulb_yellow",
+    "shrub": "far_shrub_yellow",
+    "spines": "far_spines_yellow",
+    "fungus": "far_fungus_yellow",
+    "tendril": "far_tendril_yellow",
+    "sponge": "far_sponge_yellow",
+    "glowhorn": "far_glowhorn_yellow",
+    "pod": "far_pod_yellow"
+   },
+   "trees": {
+    "round": "far_tree_round_yellow",
+    "tiers": "far_tree_tiers_yellow",
+    "umbrella": "far_tree_umbrella_yellow",
+    "cap": "far_tree_cap_yellow"
+   },
+   "crystal": "far_crystal_yellow",
+   "ramps": {
+    "leaf": [
+     "#95551a",
+     "#a86d1e",
+     "#ad861f",
+     "#bb9837"
+    ],
+    "accent": [
+     "#2c3a29",
+     "#46404a",
+     "#63516c",
+     "#725b7c"
+    ],
+    "glow": [
+     "#734928",
+     "#a66d2b",
+     "#e4aa29",
+     "#eced71"
+    ],
+    "turf": [
+     "#894b18",
+     "#a05c1c",
+     "#ae8521",
+     "#cca948"
+    ]
+   }
+  },
+  "pale": {
+   "turf": [
+    "far_turf_pale_a",
+    "far_turf_pale_b"
+   ],
+   "moss": "far_moss_pale",
+   "mycel": "far_mycel_pale",
+   "crust": "far_crust_pale",
+   "flora": {
+    "blades": "far_blades_pale",
+    "frond": "far_frond_pale",
+    "bloom": "far_bloom_pale",
+    "bulb": "far_bulb_pale",
+    "shrub": "far_shrub_pale",
+    "spines": "far_spines_pale",
+    "fungus": "far_fungus_pale",
+    "tendril": "far_tendril_pale",
+    "sponge": "far_sponge_pale",
+    "glowhorn": "far_glowhorn_pale",
+    "pod": "far_pod_pale"
+   },
+   "trees": {
+    "round": "far_tree_round_pale",
+    "tiers": "far_tree_tiers_pale",
+    "umbrella": "far_tree_umbrella_pale",
+    "cap": "far_tree_cap_pale"
+   },
+   "crystal": "far_crystal_pale",
+   "ramps": {
+    "leaf": [
+     "#646464",
+     "#909090",
+     "#b4b4b4",
+     "#ebebeb"
+    ],
+    "accent": [
+     "#28422b",
+     "#2d696b",
+     "#368592",
+     "#5faec4"
+    ],
+    "glow": [
+     "#24392f",
+     "#2a473b",
+     "#819d94",
+     "#e1ebe2"
+    ],
+    "turf": [
+     "#b7bec5",
+     "#c5ccd5",
+     "#f3f9fb",
+     "#ffffff"
+    ]
+   }
+  },
+  "dark": {
+   "turf": [
+    "far_turf_dark_a",
+    "far_turf_dark_b"
+   ],
+   "moss": "far_moss_dark",
+   "mycel": "far_mycel_dark",
+   "crust": "far_crust_dark",
+   "flora": {
+    "blades": "far_blades_dark",
+    "frond": "far_frond_dark",
+    "bloom": "far_bloom_dark",
+    "bulb": "far_bulb_dark",
+    "shrub": "far_shrub_dark",
+    "spines": "far_spines_dark",
+    "fungus": "far_fungus_dark",
+    "tendril": "far_tendril_dark",
+    "sponge": "far_sponge_dark",
+    "glowhorn": "far_glowhorn_dark",
+    "pod": "far_pod_dark"
+   },
+   "trees": {
+    "round": "far_tree_round_dark",
+    "tiers": "far_tree_tiers_dark",
+    "umbrella": "far_tree_umbrella_dark",
+    "cap": "far_tree_cap_dark"
+   },
+   "crystal": "far_crystal_dark",
+   "ramps": {
+    "leaf": [
+     "#203848",
+     "#234559",
+     "#2a5167",
+     "#43738d"
+    ],
+    "accent": [
+     "#24349f",
+     "#4172ac",
+     "#70a1af",
+     "#89bf97"
+    ],
+    "glow": [
+     "#25c7ed",
+     "#38ddf4",
+     "#50edfb",
+     "#89fcff"
+    ],
+    "turf": [
+     "#11374d",
+     "#123f52",
+     "#1c5d63",
+     "#248677"
+    ]
+   }
+  }
+ },
+ "sands": [
+  {
+   "block": "far_sand_0",
+   "tags": [
+    "yellow"
+   ],
+   "from": "sand"
+  },
+  {
+   "block": "far_sand_1",
+   "tags": [
+    "orange"
+   ],
+   "from": "red_sand"
+  },
+  {
+   "block": "far_sand_2",
+   "tags": [
+    "orange"
+   ],
+   "from": "desert_sand"
+  },
+  {
+   "block": "far_sand_3",
+   "tags": [
+    "orange"
+   ],
+   "from": "pink_sand"
+  },
+  {
+   "block": "far_sand_4",
+   "tags": [
+    "grey"
+   ],
+   "from": "silver_sand"
+  },
+  {
+   "block": "far_sand_5",
+   "tags": [
+    "yellow"
+   ],
+   "from": "glimmersand"
+  },
+  {
+   "block": "far_sand_6",
+   "tags": [
+    "brown"
+   ],
+   "from": "soul_sand"
+  },
+  {
+   "block": "far_sand_7",
+   "tags": [
+    "brown"
+   ],
+   "from": "gravel"
+  },
+  {
+   "block": "far_sand_8",
+   "tags": [
+    "yellow"
+   ],
+   "from": "yellow_concrete_powder"
+  },
+  {
+   "block": "far_sand_9",
+   "tags": [
+    "orange"
+   ],
+   "from": "orange_concrete_powder"
+  },
+  {
+   "block": "far_sand_10",
+   "tags": [
+    "white"
+   ],
+   "from": "white_concrete_powder"
+  }
+ ],
+ "ash": [
+  "far_ash_0",
+  "far_ash_1"
+ ],
+ "groundFor": {
+  "grass": "turf",
+  "moss": "moss",
+  "mycelium": "mycel",
+  "warped": "turf",
+  "crimson": "mycel",
+  "sculk": "moss",
+  "end_stone": "crust",
+  "soul": "ash",
+  "sand": "sand",
+  "red_sand": "sand"
+ },
+ "banned": [
+  "warped_nylium",
+  "crimson_nylium",
+  "netherrack",
+  "end_stone",
+  "end_stone_bricks",
+  "sculk",
+  "soul_soil",
+  "soul_sand",
+  "warped_wart_block",
+  "nether_wart_block",
+  "shroomlight",
+  "crimson_stem",
+  "warped_stem",
+  "purpur_block",
+  "nether_bricks",
+  "warped_roots",
+  "crimson_roots",
+  "nether_sprouts"
+ ],
+ "biomes": {
+  "lush": {
+   "families": {
+    "green": 3,
+    "olive": 2,
+    "teal": 1.5,
+    "yellow": 1,
+    "blue": 0.5,
+    "pink": 0.4,
+    "red": 0.3,
+    "purple": 0.3
+   },
+   "flora": {
+    "blades": [
+     6,
+     60
+    ],
+    "frond": [
+     3,
+     6
+    ],
+    "bloom": [
+     3,
+     5
+    ],
+    "bulb": [
+     1,
+     1.5
+    ],
+    "shrub": [
+     2,
+     3
+    ],
+    "pod": [
+     1,
+     1.2
+    ],
+    "tree_round": [
+     3,
+     1.4
+    ],
+    "tree_tiers": [
+     1.5,
+     1.2
+    ],
+    "tree_umbrella": [
+     1.2,
+     0.9
+    ]
+   },
+   "decor": "living"
+  },
+  "arid": {
+   "families": {
+    "olive": 2,
+    "yellow": 2,
+    "orange": 2,
+    "red": 1,
+    "pale": 0.6
+   },
+   "flora": {
+    "blades": [
+     4,
+     30
+    ],
+    "shrub": [
+     4,
+     5
+    ],
+    "spines": [
+     4,
+     1.5
+    ],
+    "bloom": [
+     1.5,
+     3
+    ],
+    "tree_umbrella": [
+     1,
+     0.5
+    ]
+   },
+   "decor": "dust"
+  },
+  "frozen": {
+   "families": {
+    "pale": 3,
+    "teal": 2,
+    "blue": 2,
+    "green": 0.6,
+    "purple": 0.6
+   },
+   "flora": {
+    "blades": [
+     4,
+     30
+    ],
+    "shrub": [
+     3,
+     4
+    ],
+    "frond": [
+     1.5,
+     2
+    ],
+    "tree_tiers": [
+     2,
+     1
+    ],
+    "bloom": [
+     0.6,
+     1.5
+    ]
+   },
+   "decor": "frost"
+  },
+  "ocean": {
+   "families": {
+    "green": 2,
+    "teal": 2,
+    "blue": 1,
+    "yellow": 1,
+    "pink": 0.6
+   },
+   "flora": {
+    "blades": [
+     5,
+     50
+    ],
+    "frond": [
+     3,
+     5
+    ],
+    "bloom": [
+     2,
+     4
+    ],
+    "pod": [
+     2,
+     2
+    ],
+    "tree_round": [
+     1.2,
+     1
+    ],
+    "tree_umbrella": [
+     1.2,
+     0.8
+    ]
+   },
+   "decor": "living"
+  },
+  "volcanic": {
+   "families": {
+    "dark": 2,
+    "red": 2,
+    "orange": 2,
+    "yellow": 1
+   },
+   "flora": {
+    "blades": [
+     3,
+     18
+    ],
+    "shrub": [
+     4,
+     3
+    ],
+    "glowhorn": [
+     2,
+     1.2
+    ],
+    "pod": [
+     1.5,
+     0.8
+    ],
+    "spines": [
+     1,
+     0.6
+    ]
+   },
+   "decor": "volcanic"
+  },
+  "toxic": {
+   "families": {
+    "olive": 2,
+    "yellow": 2,
+    "teal": 1.5,
+    "purple": 1.5,
+    "green": 1
+   },
+   "flora": {
+    "blades": [
+     4,
+     36
+    ],
+    "fungus": [
+     3,
+     2.5
+    ],
+    "tendril": [
+     3,
+     3
+    ],
+    "sponge": [
+     2,
+     1.2
+    ],
+    "pod": [
+     1,
+     1
+    ],
+    "tree_cap": [
+     1.5,
+     0.5
+    ]
+   },
+   "decor": "living"
+  },
+  "crystal": {
+   "families": {
+    "purple": 2,
+    "blue": 2,
+    "teal": 2,
+    "pale": 2,
+    "pink": 1
+   },
+   "flora": {
+    "glowhorn": [
+     3,
+     2
+    ],
+    "bloom": [
+     1.5,
+     2
+    ],
+    "shrub": [
+     1.5,
+     2
+    ],
+    "blades": [
+     2,
+     14
+    ]
+   },
+   "decor": "crystal"
+  },
+  "fungal": {
+   "families": {
+    "purple": 2,
+    "pink": 2,
+    "red": 2,
+    "orange": 1.5,
+    "teal": 1
+   },
+   "flora": {
+    "fungus": [
+     4,
+     3
+    ],
+    "tree_cap": [
+     3,
+     0.8
+    ],
+    "sponge": [
+     2,
+     1.5
+    ],
+    "tendril": [
+     2,
+     2.5
+    ],
+    "blades": [
+     2,
+     24
+    ],
+    "bloom": [
+     1,
+     2
+    ]
+   },
+   "decor": "living"
+  },
+  "barren": {
+   "families": {
+    "pale": 1,
+    "dark": 1,
+    "olive": 0.5
+   },
+   "flora": {
+    "shrub": [
+     2,
+     1.5
+    ],
+    "blades": [
+     1,
+     6
+    ],
+    "spines": [
+     0.6,
+     0.4
+    ]
+   },
+   "decor": "airless"
+  },
+  "dead": {
+   "families": {
+    "dark": 1,
+    "pale": 1
+   },
+   "flora": {
+    "shrub": [
+     1,
+     0.8
+    ]
+   },
+   "decor": "airless"
+  },
+  "exotic": {
+   "families": {
+    "teal": 1,
+    "blue": 1,
+    "purple": 1,
+    "pink": 1,
+    "red": 1,
+    "orange": 1,
+    "yellow": 1,
+    "dark": 1
+   },
+   "flora": {
+    "tendril": [
+     2,
+     2.5
+    ],
+    "glowhorn": [
+     2,
+     1.5
+    ],
+    "pod": [
+     2,
+     1.5
+    ],
+    "bloom": [
+     2,
+     3
+    ],
+    "fungus": [
+     1,
+     1
+    ],
+    "tree_umbrella": [
+     1,
+     0.6
+    ],
+    "sponge": [
+     1,
+     1
+    ],
+    "blades": [
+     2,
+     20
+    ]
+   },
+   "decor": "odd"
+  }
+ },
+ "subTypes": {
+  "jungle": {
+   "trees": 3.0,
+   "flora": 1.3
+  },
+  "flowers": {
+   "bloom": 3.0
+  },
+  "swamp": {
+   "pod": 2.0,
+   "frond": 2.0,
+   "trees": 0.6
+  },
+  "giant": {
+   "trees": 1.6,
+   "scale": 1.5
+  },
+  "rocky": {
+   "decor": 2.0,
+   "flora": 0.7
+  },
+  "ruins": {
+   "decor": 1.3
+  },
+  "dunes": {
+   "flora": 0.6
+  },
+  "spires": {
+   "decor": 1.6
+  },
+  "pillars": {
+   "decor": 1.6
+  },
+  "glacier": {
+   "flora": 0.5
+  },
+  "spores": {
+   "fungus": 2.0,
+   "sponge": 2.0
+  },
+  "eggs": {
+   "pod": 2.0
+  },
+  "tendrils": {
+   "tendril": 3.0
+  },
+  "noxious": {
+   "flora": 1.2
+  },
+  "mushrooms": {
+   "fungus": 2.0,
+   "tree_cap": 2.0
+  },
+  "bubbles": {
+   "pod": 2.5
+  },
+  "spikes": {
+   "decor": 1.5
+  },
+  "glowing": {
+   "glowhorn": 3.0
+  },
+  "lava": {
+   "flora": 0.5
+  },
+  "burnt": {
+   "flora": 0.4
+  },
+  "hives": {
+   "decor": 1.4
+  },
+  "islands": {
+   "trees": 1.5
+  },
+  "reefs": {
+   "pod": 2.0,
+   "bloom": 1.5
+  },
+  "frozen_sea": {
+   "flora": 0.6
+  },
+  "hot_sea": {
+   "flora": 0.8
+  },
+  "lattice": {
+   "glowhorn": 2.0
+  },
+  "shards": {
+   "decor": 2.0
+  },
+  "contours": {
+   "flora": 1.0
+  },
+  "bone_spires": {
+   "decor": 1.5
+  },
+  "gardens": {
+   "bloom": 3.0,
+   "flora": 1.4
+  },
+  "frozen": {
+   "flora": 0.5
+  }
+ },
+ "kindsByLevel": [
+  [
+   0,
+   0
+  ],
+  [
+   3,
+   4
+  ],
+  [
+   4,
+   5
+  ],
+  [
+   5,
+   7
+  ]
+ ],
+ "decor": {
+  "airless": {
+   "stones": 11,
+   "rock": 5,
+   "boulder": 0.8,
+   "spire": 0.1,
+   "wreck": 0.04
+  },
+  "dust": {
+   "stones": 9,
+   "rock": 2.5,
+   "boulder": 0.4,
+   "spire": 0.35,
+   "ribs": 0.2,
+   "skull": 0.1,
+   "wreck": 0.03
+  },
+  "volcanic": {
+   "stones": 8,
+   "rock": 3,
+   "boulder": 0.8,
+   "spire": 3.0,
+   "vent": 0.4,
+   "snag": 0.8
+  },
+  "frost": {
+   "stones": 6,
+   "rock": 2,
+   "boulder": 0.5,
+   "spire": 0.4,
+   "crystal": 0.15
+  },
+  "living": {
+   "stones": 4,
+   "rock": 1.5,
+   "boulder": 0.35,
+   "spire": 0.08,
+   "ribs": 0.03
+  },
+  "crystal": {
+   "stones": 5,
+   "rock": 2,
+   "boulder": 0.4,
+   "crystal": 1.6,
+   "spire": 0.5
+  },
+  "odd": {
+   "stones": 4,
+   "rock": 1.5,
+   "boulder": 0.5,
+   "crystal": 0.6,
+   "spire": 0.8,
+   "ribs": 0.1
+  }
+ },
+ "sharedDecor": {
+  "ribs": "fossil_ribs",
+  "skull": "fossil_skull",
+  "wreck": "crashed_probe",
+  "vent": "ash_vent",
+  "snag": "charred_snag"
+ },
+ "rocks": {
+  "stone": {
+   "stones": "far_stones_stone",
+   "rock": "far_rock_stone",
+   "boulder": "far_boulder_stone",
+   "spire": "far_spire_stone"
+  },
+  "andesite": {
+   "stones": "far_stones_andesite",
+   "rock": "far_rock_andesite",
+   "boulder": "far_boulder_andesite",
+   "spire": "far_spire_andesite"
+  },
+  "granite": {
+   "stones": "far_stones_granite",
+   "rock": "far_rock_granite",
+   "boulder": "far_boulder_granite",
+   "spire": "far_spire_granite"
+  },
+  "tuff": {
+   "stones": "far_stones_tuff",
+   "rock": "far_rock_tuff",
+   "boulder": "far_boulder_tuff",
+   "spire": "far_spire_tuff"
+  },
+  "basalt": {
+   "stones": "far_stones_basalt",
+   "rock": "far_rock_basalt",
+   "boulder": "far_boulder_basalt",
+   "spire": "far_spire_basalt"
+  },
+  "calcite": {
+   "stones": "far_stones_calcite",
+   "rock": "far_rock_calcite",
+   "boulder": "far_boulder_calcite",
+   "spire": "far_spire_calcite"
+  },
+  "blackstone": {
+   "stones": "far_stones_blackstone",
+   "rock": "far_rock_blackstone",
+   "boulder": "far_boulder_blackstone",
+   "spire": "far_spire_blackstone"
+  },
+  "terracotta": {
+   "stones": "far_stones_terracotta",
+   "rock": "far_rock_terracotta",
+   "boulder": "far_boulder_terracotta",
+   "spire": "far_spire_terracotta"
+  },
+  "red_sandstone": {
+   "stones": "far_stones_red_sandstone",
+   "rock": "far_rock_red_sandstone",
+   "boulder": "far_boulder_red_sandstone",
+   "spire": "far_spire_red_sandstone"
+  },
+  "sandstone": {
+   "stones": "far_stones_sandstone",
+   "rock": "far_rock_sandstone",
+   "boulder": "far_boulder_sandstone",
+   "spire": "far_spire_sandstone"
+  },
+  "dacite": {
+   "stones": "far_stones_dacite",
+   "rock": "far_rock_dacite",
+   "boulder": "far_boulder_dacite",
+   "spire": "far_spire_dacite"
+  },
+  "rhyolite": {
+   "stones": "far_stones_rhyolite",
+   "rock": "far_rock_rhyolite",
+   "boulder": "far_boulder_rhyolite",
+   "spire": "far_spire_rhyolite"
+  },
+  "slate": {
+   "stones": "far_stones_slate",
+   "rock": "far_rock_slate",
+   "boulder": "far_boulder_slate",
+   "spire": "far_spire_slate"
+  },
+  "regolith": {
+   "stones": "far_stones_regolith",
+   "rock": "far_rock_regolith",
+   "boulder": "far_boulder_regolith",
+   "spire": "far_spire_regolith"
+  },
+  "ice": {
+   "stones": "far_stones_ice",
+   "rock": "far_rock_ice",
+   "boulder": "far_boulder_ice",
+   "spire": "far_spire_ice"
+  },
+  "pumice": {
+   "stones": "far_stones_pumice",
+   "rock": "far_rock_pumice",
+   "boulder": "far_boulder_pumice",
+   "spire": "far_spire_pumice"
+  }
+ },
+ "rockOf": {
+  "stone": "stone",
+  "slate": "slate",
+  "terracotta": "terracotta",
+  "granite": "granite",
+  "andesite": "andesite",
+  "rhyolite": "rhyolite",
+  "packed_ice": "ice",
+  "basalt": "basalt",
+  "blackstone": "blackstone",
+  "sulphuric_rock": "basalt",
+  "calcite": "calcite",
+  "dacite": "dacite",
+  "tuff": "tuff",
+  "mud": "tuff",
+  "end_stone": "calcite",
+  "regolith": "regolith",
+  "pumice": "pumice",
+  "red_sandstone": "red_sandstone",
+  "sandstone": "sandstone"
+ },
+ "bodies": {
+  "grazer": [
+   [
+    "gazelle",
+    3,
+    "hide",
+    "medium"
+   ],
+   [
+    "deer",
+    2,
+    "fur",
+    "medium"
+   ],
+   [
+    "goat",
+    2,
+    "fur",
+    "medium"
+   ],
+   [
+    "moose",
+    1.5,
+    "fur",
+    "large"
+   ],
+   [
+    "bison",
+    1.5,
+    "fur",
+    "large"
+   ],
+   [
+    "camel",
+    1.2,
+    "hide",
+    "large"
+   ],
+   [
+    "cow",
+    1.5,
+    "hide",
+    "large"
+   ],
+   [
+    "sheep",
+    1,
+    "fur",
+    "medium"
+   ],
+   [
+    "llama",
+    1,
+    "fur",
+    "medium"
+   ],
+   [
+    "boar",
+    1.2,
+    "fur",
+    "medium"
+   ],
+   [
+    "pig",
+    1,
+    "hide",
+    "small"
+   ],
+   [
+    "donkey",
+    1,
+    "fur",
+    "medium"
+   ],
+   [
+    "kangaroo",
+    1,
+    "fur",
+    "medium"
+   ]
+  ],
+  "small": [
+   [
+    "rabbit",
+    3,
+    "fur",
+    "tiny"
+   ],
+   [
+    "armadillo",
+    2,
+    "shell",
+    "small"
+   ],
+   [
+    "raccoon",
+    1.5,
+    "fur",
+    "small"
+   ],
+   [
+    "mouse",
+    1,
+    "fur",
+    "tiny"
+   ],
+   [
+    "turtle",
+    1.5,
+    "shell",
+    "small"
+   ],
+   [
+    "frog",
+    1.5,
+    "hide",
+    "tiny"
+   ],
+   [
+    "chicken",
+    1,
+    "feather",
+    "tiny"
+   ],
+   [
+    "duck",
+    1,
+    "feather",
+    "tiny"
+   ]
+  ],
+  "giant": [
+   [
+    "elephant",
+    2,
+    "hide",
+    "huge"
+   ],
+   [
+    "moose",
+    1,
+    "fur",
+    "huge"
+   ],
+   [
+    "bison",
+    1,
+    "fur",
+    "huge"
+   ],
+   [
+    "camel",
+    1,
+    "hide",
+    "huge"
+   ]
+  ],
+  "hunter": [
+   [
+    "wolf",
+    3,
+    "fur",
+    "medium"
+   ],
+   [
+    "fox",
+    2,
+    "fur",
+    "small"
+   ],
+   [
+    "panther",
+    1.5,
+    "fur",
+    "medium"
+   ],
+   [
+    "tiger",
+    1.2,
+    "fur",
+    "large"
+   ],
+   [
+    "lion",
+    1,
+    "fur",
+    "large"
+   ],
+   [
+    "snow_leopard",
+    1,
+    "fur",
+    "medium"
+   ],
+   [
+    "brown_bear",
+    1,
+    "fur",
+    "large"
+   ],
+   [
+    "polar_bear",
+    0.8,
+    "fur",
+    "large"
+   ],
+   [
+    "crocodile",
+    1,
+    "scale",
+    "large"
+   ]
+  ],
+  "crawler": [
+   [
+    "spider",
+    3,
+    "chitin",
+    "medium"
+   ],
+   [
+    "scorpion",
+    2,
+    "chitin",
+    "medium"
+   ],
+   [
+    "lobster",
+    1.2,
+    "shell",
+    "small"
+   ],
+   [
+    "cave_spider",
+    1,
+    "chitin",
+    "small"
+   ]
+  ],
+  "flyer": [
+   [
+    "bat",
+    2,
+    "membrane",
+    "small"
+   ],
+   [
+    "silk_moth",
+    2,
+    "membrane",
+    "small"
+   ],
+   [
+    "dragonfly",
+    1.5,
+    "chitin",
+    "small"
+   ],
+   [
+    "crow",
+    1.5,
+    "feather",
+    "small"
+   ],
+   [
+    "seagull",
+    1.2,
+    "feather",
+    "small"
+   ],
+   [
+    "bald_eagle",
+    1,
+    "feather",
+    "medium"
+   ],
+   [
+    "toucan",
+    1,
+    "feather",
+    "small"
+   ],
+   [
+    "dune_skimmer",
+    1,
+    "membrane",
+    "small"
+   ],
+   [
+    "storm_ray",
+    0.6,
+    "hide",
+    "large"
+   ]
+  ],
+  "swimmer": [
+   [
+    "cod",
+    3,
+    "scale",
+    "tiny"
+   ],
+   [
+    "salmon",
+    2,
+    "scale",
+    "small"
+   ],
+   [
+    "shark",
+    1,
+    "scale",
+    "large"
+   ],
+   [
+    "dolphin",
+    1,
+    "hide",
+    "medium"
+   ],
+   [
+    "squid",
+    1.5,
+    "membrane",
+    "small"
+   ],
+   [
+    "pufferfish",
+    1,
+    "scale",
+    "tiny"
+   ]
+  ],
+  "cave": [
+   [
+    "cave_spider",
+    2,
+    "chitin",
+    "small"
+   ],
+   [
+    "stone_mite",
+    2,
+    "chitin",
+    "small"
+   ],
+   [
+    "green_snake",
+    1.5,
+    "scale",
+    "small"
+   ],
+   [
+    "bat",
+    1.5,
+    "membrane",
+    "small"
+   ],
+   [
+    "frog",
+    1,
+    "hide",
+    "tiny"
+   ]
+  ],
+  "drifter": [
+   [
+    "hydrogen_jellyfish",
+    2,
+    "slime",
+    "small"
+   ],
+   [
+    "slime",
+    2,
+    "slime",
+    "small"
+   ]
+  ],
+  "rooted": [
+   [
+    "aechor_plant",
+    1,
+    "leaf",
+    "small"
+   ]
+  ]
+ },
+ "rosters": {
+  "default": {
+   "grazer": [
+    2,
+    3
+   ],
+   "small": [
+    1,
+    2
+   ],
+   "hunter": [
+    1,
+    1
+   ],
+   "flyer": [
+    1,
+    1
+   ],
+   "cave": [
+    1,
+    1
+   ]
+  },
+  "herd": {
+   "grazer": [
+    2,
+    3
+   ],
+   "giant": [
+    0,
+    1
+   ],
+   "hunter": [
+    1,
+    2
+   ],
+   "flyer": [
+    1,
+    1
+   ],
+   "cave": [
+    1,
+    1
+   ]
+  },
+  "dangerous": {
+   "grazer": [
+    1,
+    2
+   ],
+   "hunter": [
+    2,
+    2
+   ],
+   "crawler": [
+    1,
+    1
+   ],
+   "flyer": [
+    1,
+    1
+   ],
+   "cave": [
+    1,
+    1
+   ],
+   "rooted": [
+    0,
+    1
+   ]
+  },
+  "sparse": {
+   "small": [
+    1,
+    2
+   ],
+   "crawler": [
+    1,
+    1
+   ],
+   "cave": [
+    1,
+    1
+   ],
+   "flyer": [
+    0,
+    1
+   ]
+  },
+  "alien": {
+   "drifter": [
+    1,
+    2
+   ],
+   "crawler": [
+    1,
+    2
+   ],
+   "grazer": [
+    1,
+    1
+   ],
+   "flyer": [
+    1,
+    1
+   ],
+   "rooted": [
+    0,
+    1
+   ],
+   "cave": [
+    1,
+    1
+   ]
+  },
+  "giant": {
+   "giant": [
+    1,
+    2
+   ],
+   "grazer": [
+    1,
+    2
+   ],
+   "hunter": [
+    1,
+    1
+   ],
+   "flyer": [
+    1,
+    1
+   ],
+   "cave": [
+    1,
+    1
+   ]
+  }
+ },
+ "archetypes": {
+  "lush": {
+   "default": 1,
+   "herd": 1.5,
+   "dangerous": 0.6,
+   "giant": 0.8,
+   "alien": 0.3
+  },
+  "ocean": {
+   "default": 1.5,
+   "herd": 1,
+   "giant": 0.4
+  },
+  "arid": {
+   "sparse": 1.5,
+   "dangerous": 1,
+   "default": 0.6,
+   "herd": 0.5
+  },
+  "frozen": {
+   "sparse": 1.5,
+   "herd": 1,
+   "dangerous": 0.6
+  },
+  "volcanic": {
+   "sparse": 1,
+   "dangerous": 1.5,
+   "alien": 0.4
+  },
+  "toxic": {
+   "dangerous": 1.2,
+   "alien": 1,
+   "default": 0.6
+  },
+  "crystal": {
+   "alien": 1.5,
+   "sparse": 1
+  },
+  "fungal": {
+   "alien": 1,
+   "default": 1,
+   "dangerous": 0.6
+  },
+  "barren": {
+   "sparse": 1
+  },
+  "dead": {
+   "sparse": 1
+  },
+  "exotic": {
+   "alien": 2,
+   "giant": 0.5
+  }
+ },
+ "parts": {
+  "back": {
+   "none": 3,
+   "plates": 2,
+   "spines": 2,
+   "crystals": 1.2,
+   "sail": 0.6
+  },
+  "crest": {
+   "none": 3,
+   "horns": 2,
+   "frill": 0.8,
+   "feelers": 0.8
+  }
+ },
+ "sizes": {
+  "tiny": [
+   4,
+   1,
+   1
+  ],
+  "small": [
+   10,
+   2,
+   3
+  ],
+  "medium": [
+   22,
+   3,
+   6
+  ],
+  "large": [
+   45,
+   5,
+   12
+  ],
+  "huge": [
+   90,
+   7,
+   25
+  ]
+ },
+ "tierHp": [
+  1,
+  1,
+  1.5,
+  2.2,
+  3.2,
+  4.5,
+  6
+ ],
+ "tierDamage": [
+  1,
+  1,
+  1.25,
+  1.5,
+  1.8,
+  2.1,
+  2.5
+ ],
+ "boss": {
+  "chance": {
+   "lush": 0.3,
+   "arid": 0.35,
+   "frozen": 0.3,
+   "ocean": 0.2,
+   "volcanic": 0.45,
+   "toxic": 0.4,
+   "crystal": 0.35,
+   "fungal": 0.35,
+   "barren": 0.2,
+   "dead": 0.15,
+   "exotic": 0.5
+  },
+  "bodies": [
+   [
+    "brown_bear",
+    2
+   ],
+   [
+    "polar_bear",
+    1
+   ],
+   [
+    "crocodile",
+    1.5
+   ],
+   [
+    "scorpion",
+    1.5
+   ],
+   [
+    "spider",
+    1.2
+   ],
+   [
+    "moose",
+    1
+   ],
+   [
+    "bison",
+    1
+   ],
+   [
+    "elephant",
+    1
+   ],
+   [
+    "tiger",
+    1
+   ]
+  ],
+  "scale": [
+   2.2,
+   3.2
+  ],
+  "hp": 2.5,
+  "damage": 2.2,
+  "lair": [
+   180,
+   300
+  ],
+  "wake": 14,
+  "leash": 30,
+  "titles": [
+   "the Warden of",
+   "the Old One of",
+   "the Great Beast of",
+   "the Devourer of",
+   "the Sleeper of",
+   "the Horned King of"
+  ]
+ },
+ "weather": {
+  "calm": {
+   "wait": [
+    900,
+    2400
+   ],
+   "last": [
+    120,
+    180
+   ]
+  },
+  "stormy": {
+   "wait": [
+    120,
+    620
+   ],
+   "last": [
+    150,
+    320
+   ]
+  },
+  "warning": 25
+ },
+ "hazards": {
+  "meteors": {
+   "every": [
+    90,
+    240
+   ],
+   "tell": 3.5,
+   "radius": 3,
+   "damage": 8,
+   "count": [
+    4,
+    6
+   ],
+   "near": [
+    6,
+    40
+   ]
+  },
+  "lava_vents": {
+   "every": [
+    40,
+    120
+   ],
+   "tell": 2.0,
+   "radius": 2,
+   "damage": 6,
+   "count": [
+    1,
+    3
+   ],
+   "near": [
+    6,
+    28
+   ],
+   "fire": 4
+  },
+  "firestorms": {
+   "every": [
+    120,
+    300
+   ],
+   "tell": 2.0,
+   "radius": 2,
+   "damage": 5,
+   "count": [
+    3,
+    5
+   ],
+   "near": [
+    4,
+    30
+   ],
+   "fire": 4,
+   "storm": true
+  },
+  "toxic_clouds": {
+   "every": [
+    60,
+    160
+   ],
+   "tell": 2.5,
+   "radius": 4,
+   "damage": 2,
+   "count": [
+    1,
+    2
+   ],
+   "near": [
+    4,
+    20
+   ],
+   "poison": 6
+  },
+  "spore_vents": {
+   "every": [
+    50,
+    140
+   ],
+   "tell": 2.0,
+   "radius": 3,
+   "damage": 1,
+   "count": [
+    1,
+    3
+   ],
+   "near": [
+    4,
+    22
+   ],
+   "poison": 5
+  },
+  "crystal_storms": {
+   "every": [
+    120,
+    300
+   ],
+   "tell": 3.0,
+   "radius": 1.5,
+   "damage": 3,
+   "count": [
+    4,
+    8
+   ],
+   "near": [
+    2,
+    24
+   ],
+   "storm": true
+  },
+  "radiation_pockets": {
+   "every": [
+    90,
+    240
+   ],
+   "tell": 3.0,
+   "radius": 5,
+   "damage": 2,
+   "count": [
+    1,
+    1
+   ],
+   "near": [
+    4,
+    18
+   ],
+   "wither": 4
+  },
+  "rain_storms": {
+   "every": [
+    6,
+    14
+   ],
+   "tell": 0.0,
+   "radius": 2.5,
+   "damage": 5,
+   "count": [
+    1,
+    1
+   ],
+   "near": [
+    6,
+    46
+   ],
+   "storm": true,
+   "lightning": true
+  },
+  "storms": {
+   "every": [
+    6,
+    14
+   ],
+   "tell": 0.0,
+   "radius": 2.5,
+   "damage": 5,
+   "count": [
+    1,
+    1
+   ],
+   "near": [
+    6,
+    46
+   ],
+   "storm": true,
+   "lightning": true
+  },
+  "blizzards": {
+   "storm": true
+  },
+  "dust_devils": {
+   "every": [
+    120,
+    300
+   ],
+   "tell": 0.0,
+   "count": [
+    1,
+    1
+   ],
+   "near": [
+    24,
+    40
+   ],
+   "spawn": "dust_devil"
+  },
+  "anomalies": {
+   "every": [
+    80,
+    200
+   ],
+   "tell": 2.0,
+   "radius": 4,
+   "damage": 0,
+   "count": [
+    1,
+    2
+   ],
+   "near": [
+    4,
+    20
+   ],
+   "levitate": 3
+  },
+  "bugs": {}
+ }
+}

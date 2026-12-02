@@ -1,0 +1,336 @@
+{
+ "_doc": "The far worlds' creatures (seed hello), each world's roster a row, posed side by side in the low-poly look (render/creature_sheet.h). Shots to build/tmp/far/shots/.",
+ "steps": [
+  {
+   "wait": 60,
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 10,
+   "do": "creatureSheet",
+   "path": "build/tmp/far/shots/sheet_0.png",
+   "cell": [
+    260,
+    260
+   ],
+   "span": 2.6,
+   "rows": [
+    [
+     {
+      "type": "far_s0p0_0",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s0p0_1",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s0p0_2",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     }
+    ],
+    [
+     {
+      "type": "far_s0p1_0",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s0p1_1",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s0p1_2",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     }
+    ],
+    [
+     {
+      "type": "far_s1p0_0",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s1p0_1",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s1p0_2",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s1p0_3",
+      "yaw": 135,
+      "look": 1,
+      "fit": true,
+      "fly": true,
+      "camPitch": 0.3
+     },
+     {
+      "type": "far_s1p0_4",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     }
+    ],
+    [
+     {
+      "type": "far_s2p0_0",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s2p0_1",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s2p0_2",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     }
+    ]
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "creatureSheet",
+   "path": "build/tmp/far/shots/sheet_4.png",
+   "cell": [
+    260,
+    260
+   ],
+   "span": 2.6,
+   "rows": [
+    [
+     {
+      "type": "far_s3p0_0",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s3p0_1",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s3p0_2",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s3p0_3",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s3p0_4",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s3p0_5",
+      "yaw": 135,
+      "look": 1,
+      "fit": true,
+      "fly": true,
+      "camPitch": 0.3
+     },
+     {
+      "type": "far_s3p0_6",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     }
+    ],
+    [
+     {
+      "type": "far_s3p1_0",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s3p1_1",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s3p1_2",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s3p1_3",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s3p1_4",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s3p1_5",
+      "yaw": 135,
+      "look": 1,
+      "fit": true,
+      "fly": true,
+      "camPitch": 0.3
+     },
+     {
+      "type": "far_s3p1_6",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     }
+    ],
+    [
+     {
+      "type": "far_s4p2_0",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s4p2_1",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s4p2_2",
+      "yaw": 135,
+      "look": 1,
+      "fit": true,
+      "fly": true,
+      "camPitch": 0.3
+     },
+     {
+      "type": "far_s4p2_3",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     }
+    ],
+    [
+     {
+      "type": "far_s5p0_0",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s5p0_1",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s5p0_2",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s5p0_3",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s5p0_4",
+      "yaw": 135,
+      "look": 1,
+      "fit": true,
+      "fly": true,
+      "camPitch": 0.3
+     },
+     {
+      "type": "far_s5p0_5",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     }
+    ]
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "creatureSheet",
+   "path": "build/tmp/far/shots/sheet_8.png",
+   "cell": [
+    260,
+    260
+   ],
+   "span": 2.6,
+   "rows": [
+    [
+     {
+      "type": "far_s1p0_boss",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s1p1_boss",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s4p0_boss",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s4p1_boss",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "far_s4p2_boss",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     }
+    ]
+   ]
+  },
+  {
+   "wait": 5,
+   "do": "quit"
+  }
+ ]
+}

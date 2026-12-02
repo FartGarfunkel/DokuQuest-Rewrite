@@ -2,6 +2,7 @@
 #include "sim/ship_modules.h"
 #include "gen/ship_realm.h"
 #include "gen/space_bodies.h"
+#include "gen/far_life.h"
 #include "sim/celestial.h"
 #include "sim/moving.h"
 #include "sim/attack_moves.h"
@@ -66,6 +67,7 @@ Level::Level(LevelInfo i, const fs::path& folder, ThreadPool* pool, EventBus* ev
   if (!info.layout) info.layout = 1;
   setWorldLayout(info.layout, info.underDepth);   // (before anything asks where a dimension is)
   setGalaxySeed(info.seed);                        // (the stars past the home system follow from it: gen/space_systems.cpp)
+  setFarLifeSeed(info.seed);                       // (and the far worlds' creatures: gen/far_life.h)
   info.data["farLand"] = farLandFor(info, folder);  // (far worlds set foot on before the planet records keep their land)
   setFarLandVersions(info.data["farLand"]);
   WorldGenOptions o; o.seed = info.seed; o.genVersion = info.genVersion; o.worldType = info.worldType;

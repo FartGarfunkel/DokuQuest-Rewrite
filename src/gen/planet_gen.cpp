@@ -34,6 +34,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <mutex>
 
 namespace dq {
 
@@ -283,6 +284,7 @@ public:
     veins(c, H, into);
     plants(c, H, into);
     places(c);
+    lair(c);
     landOf(c, HF);   // (the smooth land fill: the ground near its height from its fraction; arches, blobs and hollows from their blocks)
   }
 
@@ -398,6 +400,7 @@ public:
         for (int m = 0; m < f.cluster; m++) {
           const int lx = m == 0 ? cx : std::clamp(cx + (int)(rnd() * 5) - 2, 0, 15), lz = m == 0 ? cz : std::clamp(cz + (int)(rnd() * 5) - 2, 0, 15);
           if (f.patchScale > 0 && n1.noise2((c.cx * 16 + lx) / f.patchScale + 13.1, (c.cz * 16 + lz) / f.patchScale - 7.7) < f.patchMin) continue;   // (in its patches only)
+          if (f.on != 2 && padNear(c.cx * 16 + lx, c.cz * 16 + lz)) continue;   // (the landing ground kept clear)
           if (f.on == 0 || f.on == 1 || f.on == 3) {   // the top of the land: on it, or set into it
             if (f.on == 3 && into[lz][lx] < 0.4) continue;
             if (f.noCrater && into[lz][lx] >= 0) continue;
@@ -533,6 +536,90 @@ public:
     }
   }
 
+  // ---- a far world's landing ground (gen/far_life.h): of 64 spots round the middle, the flattest and most open, out of the
+  // sea, off any arch, never down a crevasse: its slope over 3 blocks and the sky seen from it (the horizon's height all
+  // round, out to 14 blocks); the plants and decor keep off it ----
+  bool landingSpot(int& wx, int& wz) const override {
+    if (!newLand || skyWorld()) return false;
+    std::call_once(padOnce, [this] { findPad(); });
+    wx = padX; wz = padZ;
+    return true;
+  }
+  bool padNear(int x, int z) const {
+    if (!newLand || skyWorld()) return false;
+    std::call_once(padOnce, [this] { findPad(); });
+    return std::abs(x - padX) <= 3 && std::abs(z - padZ) <= 3;
+  }
+  // the ground's slope (degrees, over 3 blocks) and how much of the sky it sees (0..1) at a spot; false: in the sea, on a
+  // floating span
+  bool padLook(int x, int z, double& slope, double& sky) const {
+    ColumnSample s; sample(x, z, s);
+    if (s.floatBottom >= 0) return false;
+    if (fluid && s.height < fluidLevel + 1) return false;
+    const double h0 = s.height;
+    double dh = 0;
+    for (int k = 0; k < 8; k++) {
+      const double a = k * 0.785398;
+      ColumnSample q; sample(x + (int)std::lround(std::cos(a) * 3), z + (int)std::lround(std::sin(a) * 3), q);
+      dh = std::max(dh, std::fabs(q.height - h0));
+    }
+    slope = std::atan(dh / 3.0) * 57.29578;
+    double seen = 0;
+    for (int k = 0; k < 12; k++) {   // (the horizon's rise in each of 12 ways: what it hides of that slice of sky)
+      const double a = k * 0.5235988;
+      double el = 0;
+      for (int r : {2, 4, 7, 10, 14}) {
+        ColumnSample q; sample(x + (int)std::lround(std::cos(a) * r), z + (int)std::lround(std::sin(a) * r), q);
+        el = std::max(el, std::atan2((double)q.height - h0 - 1.6, (double)r));
+      }
+      seen += 1 - std::sin(std::max(0.0, el));
+    }
+    sky = seen / 12;
+    return true;
+  }
+  void findPad() const {
+    double best = 1e18; int bx = 0, bz = 0;
+    for (int i = 0; i < 64; i++) {   // (a spiral out from the middle: the first spot the middle itself)
+      const double r = i == 0 ? 0 : 6 + 2.2 * i, a = i * 2.39996;
+      const int x = (int)std::lround(std::cos(a) * r), z = (int)std::lround(std::sin(a) * r);
+      double slope, sky;
+      if (!padLook(x, z, slope, sky)) continue;
+      const double score = slope + 120 * std::max(0.0, 0.85 - sky) + (slope > 20 ? 200 : 0) + (sky < 0.6 ? 400 : 0) + 0.04 * r;
+      if (score < best) { best = score; bx = x; bz = z; }
+    }
+    padX = bx; padZ = bz;
+  }
+  // ---- a boss's lair (gen/far_life.h): a ring of its world's spires and old bones round where it sleeps ----
+  void lair(Chunk& c) const {
+    const json& L = C.land;
+    if (!L.contains("lair") || !L["lair"].is_object()) return;
+    const json& K = L["lair"];
+    const int x0 = K.value("x", 0), z0 = K.value("z", 0), r = std::max(6, K.value("r", 14));
+    const int bx = c.cx * 16, bz = c.cz * 16;
+    if (x0 + r + 2 < bx || x0 - r - 2 > bx + 15 || z0 + r + 2 < bz || z0 - r - 2 > bz + 15) return;
+    const Registry& R = reg();
+    const BlockId spire = R.blockId(K.value("spire", std::string())), bone = R.blockId(K.value("bone", std::string())), ribs = R.blockId(K.value("ribs", std::string()));
+    auto topAt = [&](int lx, int lz) { for (int y = 250; y > 3; y--) { const BlockId b = c.get(lx, y, lz); if (b && R.tSolid[b] && !R.tOrganic[b] && !R.tLiquid[b]) return y; if (b && R.tLiquid[b]) return -1; } return -1; };
+    auto stack = [&](BlockId id, int x, int z, int h) {
+      const int lx = x - bx, lz = z - bz;
+      if (!id || lx < 0 || lx > 15 || lz < 0 || lz > 15) return;
+      const int y = topAt(lx, lz);
+      if (y < 0) return;
+      for (int k = 0; k < h; k++) { if (c.get(lx, y + 1 + k, lz) != AIR && !R.tOrganic[c.get(lx, y + 1 + k, lz)]) return; }
+      for (int k = 0; k < h; k++) c.set(lx, y + 1 + k, lz, id, h > 1 ? (u8)(((h - 1) << 4) | k) : (u8)0);
+    };
+    const int n = 9;
+    for (int i = 0; i < n; i++) {
+      const double a = 6.2831853 * i / n + hashFloat(seed, x0, z0, 0x1A1 + i) * 0.3;
+      const int x = x0 + (int)std::lround(std::cos(a) * r), z = z0 + (int)std::lround(std::sin(a) * r);
+      stack(spire, x, z, 3 + (int)(hashFloat(seed, x, z, 0x1A2) * 4));
+    }
+    for (int i = 0; i < 6; i++) {   // (what it has eaten)
+      const double a = hashFloat(seed, x0 + i, z0, 0x1A3) * 6.2831853, d = 2 + hashFloat(seed, x0, z0 + i, 0x1A4) * (r - 4);
+      stack(i % 2 ? bone : ribs, x0 + (int)std::lround(std::cos(a) * d), z0 + (int)std::lround(std::sin(a) * d), 1);
+    }
+  }
+
   void sample(int wx, int wz, ColumnSample& s) const override {
     s = ColumnSample();
     if (skyWorld()) {   // (an island floats: its mass from its bottom to its top; else the deck)
@@ -594,6 +681,7 @@ private:
   BlockId deck = 0; double deckLevel = 92, deckAmp = 5, deckScale = 80;
   bool islands = false; int iCell = 72; double iChance = 0.8, iRMin = 9, iRMax = 24, iYMin = 108, iYMax = 168, iDepth = 1;
   std::vector<Flora> flora, decor;
+  mutable std::once_flag padOnce; mutable int padX = 0, padZ = 0;   // (the landing ground: found once, the first time asked)
   static Flora floraOf(BlockId id, const json& f) {
     const std::string on = f.value("on", std::string("surface"));
     Flora F{id, on == "ground" ? 1 : on == "cave" ? 2 : on == "crater" ? 3 : on == "under" ? 4 : 0, f.value("per", 1.0), f.value("below", 999), std::max(1, f.value("cluster", 1))};
