@@ -13,14 +13,21 @@
 //   "rock"), the one over the landing ground always there;
 //   its plants ("flora": [{block, on, per, below, cluster}]: on the surface's top, set into the ground's top, in caves on
 //   their floors, on crater floors, or hanging under an island; per: plants a chunk; below: only where the land is lower;
-//   cluster: a few together).
+//   cluster: a few together; stack: [lo, hi] pieces high, each piece's place in its meta; patch: [scale, min] only where a
+//   slow noise is past min; above: only where the land is higher; noCrater: never in a crater's bowl);
+//   its decor ("decor", the same form: stones, boulders, spires, bones, wreckage, vents: render/mesh_decor.cpp), placed
+//   before the plants on a stream of numbers of its own, so the plants stand where they always stood less any a boulder takes.
 // Every world the same for the same seed. No trees, no water (but a sea of what the card says).
 #include "gen/space_bodies.h"
 #include "gen/dimgens.h"
 #include "core/registry.h"
 #include "core/itemstack.h"
 #include "world/dims.h"
+#include "gen/gendefs.h"
+#include <array>
 #include <cmath>
+#include <cstring>
+#include <limits>
 
 namespace dq {
 
@@ -69,6 +76,9 @@ struct Ore { BlockId id; int from, to; double per; int size; bool craterFloor; }
 
 class PlanetGen : public DimGenerator {
 public:
+  // on: 0 surface, 1 ground, 2 cave, 3 crater, 4 under; stack: pieces high (a range); patch: only where a slow noise is
+  // past patchMin (scale patchScale); above/below: the land's height it keeps to; noCrater: never in a crater's bowl
+  struct Flora { BlockId id; int on; double per; int below, cluster; int stackMin = 1, stackMax = 1; double patchScale = 0, patchMin = 0; int above = 0; bool noCrater = false; };
   PlanetGen(const BodyCard& card, i32 seed) : C(card), seed(seed), n1((u32)seed * 2654435761u + 11), n2((u32)seed * 40503u + 977), n3((u32)seed * 97u + 31337) {
     const Registry& R = reg();
     auto B = [&](const std::string& k) { const BlockId b = R.blockId(k); return b ? b : R.blockId("stone"); };
@@ -89,9 +99,11 @@ public:
       iYMin = k.value("yMin", 108.0); iYMax = k.value("yMax", 168.0); iDepth = k.value("depth", 1.0); }
     for (const json& f : L.value("flora", json::array())) {
       const BlockId id = R.blockId(f.value("block", std::string()));
-      if (!id) continue;
-      const std::string on = f.value("on", std::string("surface"));
-      flora.push_back({id, on == "ground" ? 1 : on == "cave" ? 2 : on == "crater" ? 3 : on == "under" ? 4 : 0, f.value("per", 1.0), f.value("below", 999), std::max(1, f.value("cluster", 1))});
+      if (id) flora.push_back(floraOf(id, f));
+    }
+    for (const json& f : L.value("decor", json::array())) {
+      const BlockId id = R.blockId(f.value("block", std::string()));
+      if (id) decor.push_back(floraOf(id, f));
     }
     if (L.contains("caves")) { const json& c = L["caves"]; caves = true; vScale = c.value("scale", 32.0); vThr = c.value("threshold", 0.65); vFrom = c.value("from", 6); vUnder = c.value("under", 10); vLava = c.value("lava", -1); }
     for (const json& o : L.value("ores", json::array())) ores.push_back({B(o.value("block", "iron_ore")), o.value("from", 0), o.value("to", 255), o.value("per", 1.0), o.value("size", 4), o.value("craterFloor", false)});
@@ -199,13 +211,14 @@ public:
     veins(c, H, into);
     plants(c, H, into);
     places(c);
+    landOf(c, nullptr);
   }
 
   void generate(Chunk& c) override {
     if (skyWorld()) { generateSky(c); return; }
     const int bx = c.cx * 16, bz = c.cz * 16;
-    int H[16][16]; double into[16][16];
-    for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) H[lz][lx] = (int)std::floor(height(bx + lx, bz + lz, &into[lz][lx]));
+    int H[16][16]; double into[16][16], HF[16][16];
+    for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) { HF[lz][lx] = height(bx + lx, bz + lz, &into[lz][lx]); H[lz][lx] = (int)std::floor(HF[lz][lx]); }
     for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) {
       const int x = bx + lx, z = bz + lz, h = H[lz][lx];
       const bool cap = capAt(z);
@@ -237,6 +250,29 @@ public:
     veins(c, H, into);
     plants(c, H, into);
     places(c);
+    landOf(c, HF);
+  }
+  // A Smooth world's land (gen/land_density.h): the chunk's blocks handed to the land fill with this world's own shape near
+  // its surface (the height's fraction: the land's top at height + 0.5, a slope through the columns), so the land runs in
+  // slopes as the height does. Read from the blocks alone, a gentle slope had come out a flight of flat terraces, each
+  // step's edge a dark band (the contour lines seen across the other worlds from above). Caves and the giant's islands
+  // keep the estimate from the blocks (their shape isn't a height); the blocks always win.
+  void landOf(Chunk& c, const double (*HF)[16]) const {
+    GenBuf& b = GenBuf::local();
+    if (!b.landOn) return;
+    for (int sy = 0; sy < SECS; sy++) if (const Section* s = c.secs[sy].get()) {
+      std::memcpy(b.blocks + sy * 4096, s->blocks, sizeof(s->blocks));
+      std::memcpy(b.meta + sy * 4096, s->meta, sizeof(s->meta));
+    }
+    if (HF) {
+      std::array<float, 256> top;
+      for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) top[z * 16 + x] = (float)HF[z][x];
+      b.landField = [top](int x, int y, int z) -> float {
+        const float f = (float)y - top[z * 16 + x];   // (a cell's middle y + 0.5 against the surface at height + 0.5)
+        return std::fabs(f) < 2.5f ? f : std::numeric_limits<float>::quiet_NaN();
+      };
+    }
+    b.store(c);
   }
   // ores, in veins (deterministic per chunk)
   void veins(Chunk& c, const int H[16][16], const double into[16][16]) const {
@@ -262,30 +298,44 @@ public:
       }
     }
   }
-  // the plants (the card's "flora"), deterministic per chunk: each on what holds it up
+  // the plants (the card's "flora") and the land's decor (its "decor": stones, boulders, spires, bones, wreckage, vents),
+  // deterministic per chunk: each on what holds it up. The decor first, on its own stream of numbers (so a world's plants
+  // stand where they always stood, less any a boulder now takes); a stacked piece (a spire, a snag) gets its place in the
+  // stack in its meta (render/mesh_decor.cpp)
   void plants(Chunk& c, const int H[16][16], const double into[16][16]) const {
-    if (flora.empty()) return;
+    if (!decor.empty()) place(c, H, into, decor, 7717);
+    if (!flora.empty()) place(c, H, into, flora, 7703);
+  }
+  void place(Chunk& c, const int H[16][16], const double into[16][16], const std::vector<Flora>& list, int salt) const {
     const Registry& R = reg();
-    Mulberry32 rnd((u32)hash32(seed, c.cx, c.cz, 7703));
-    auto solid = [&](int lx, int y, int lz) { const BlockId b = c.get(lx, y, lz); return b && R.tSolid[b] && !R.tLiquid[b] && b != deck; };
+    Mulberry32 rnd((u32)hash32(seed, c.cx, c.cz, salt));
+    auto solid = [&](int lx, int y, int lz) { const BlockId b = c.get(lx, y, lz); return b && R.tSolid[b] && !R.tLiquid[b] && b != deck && !R.tOrganic[b]; };
     auto open = [&](int lx, int y, int lz) { return y > 2 && y < 254 && c.get(lx, y, lz) == AIR; };
     auto topOf = [&](int lx, int lz) { for (int y = 253; y > 2; y--) if (c.get(lx, y, lz) != AIR) return y; return -1; };
-    for (const Flora& f : flora) {
+    // a stack of h pieces from y up (h > 1: each piece's place in its meta), if there's room for all of it
+    auto stand = [&](const Flora& f, int lx, int y, int lz, int h) {
+      for (int k = 0; k < h; k++) if (!open(lx, y + k, lz)) { if (k == 0) return; h = k; break; }
+      for (int k = 0; k < h; k++) c.set(lx, y + k, lz, f.id, h > 1 ? (u8)(((h - 1) << 4) | k) : (u8)0);
+    };
+    for (const Flora& f : list) {
       int n = (int)f.per; if (rnd() < f.per - n) n++;
       for (int k = 0; k < n; k++) {
         const int cx = (int)(rnd() * 16), cz = (int)(rnd() * 16);
+        const int h = f.stackMax > 1 ? f.stackMin + (int)(rnd() * (f.stackMax - f.stackMin + 1)) : 1;
         for (int m = 0; m < f.cluster; m++) {
           const int lx = m == 0 ? cx : std::clamp(cx + (int)(rnd() * 5) - 2, 0, 15), lz = m == 0 ? cz : std::clamp(cz + (int)(rnd() * 5) - 2, 0, 15);
+          if (f.patchScale > 0 && n1.noise2((c.cx * 16 + lx) / f.patchScale + 13.1, (c.cz * 16 + lz) / f.patchScale - 7.7) < f.patchMin) continue;   // (in its patches only)
           if (f.on == 0 || f.on == 1 || f.on == 3) {   // the top of the land: on it, or set into it
             if (f.on == 3 && into[lz][lx] < 0.4) continue;
+            if (f.noCrater && into[lz][lx] >= 0) continue;
             const int y = topOf(lx, lz);
-            if (y < 0 || y > f.below || !solid(lx, y, lz)) continue;
+            if (y < 0 || y > f.below || y < f.above || !solid(lx, y, lz)) continue;
             if (f.on == 1) c.set(lx, y, lz, f.id);
-            else if (open(lx, y + 1, lz)) c.set(lx, y + 1, lz, f.id);
+            else stand(f, lx, y + 1, lz, h);
           } else if (f.on == 2) {   // a cave's floor: up from somewhere in the rock to the first hollow
             const int top = std::min(H[lz][lx] - 6, 250);
             if (top < 8) continue;
-            for (int y = 4 + (int)(rnd() * (top - 4)); y < top; y++) if (open(lx, y, lz) && solid(lx, y - 1, lz)) { c.set(lx, y, lz, f.id); break; }
+            for (int y = 4 + (int)(rnd() * (top - 4)); y < top; y++) if (open(lx, y, lz) && solid(lx, y - 1, lz)) { stand(f, lx, y, lz, h); break; }
           } else if (f.on == 4) {   // under an island: the first rock over the open air above the deck
             int y = 3;
             while (y < 250 && c.get(lx, y, lz) != AIR) y++;
@@ -447,8 +497,15 @@ private:
   BlockId bedrock = 0, lava = 0;
   BlockId deck = 0; double deckLevel = 92, deckAmp = 5, deckScale = 80;
   bool islands = false; int iCell = 72; double iChance = 0.8, iRMin = 9, iRMax = 24, iYMin = 108, iYMax = 168, iDepth = 1;
-  struct Flora { BlockId id; int on; double per; int below, cluster; };   // on: 0 surface, 1 ground, 2 cave, 3 crater, 4 under
-  std::vector<Flora> flora;
+  std::vector<Flora> flora, decor;
+  static Flora floraOf(BlockId id, const json& f) {
+    const std::string on = f.value("on", std::string("surface"));
+    Flora F{id, on == "ground" ? 1 : on == "cave" ? 2 : on == "crater" ? 3 : on == "under" ? 4 : 0, f.value("per", 1.0), f.value("below", 999), std::max(1, f.value("cluster", 1))};
+    if (f.contains("stack") && f["stack"].is_array() && f["stack"].size() == 2) { F.stackMin = std::max(1, f["stack"][0].get<int>()); F.stackMax = std::clamp(f["stack"][1].get<int>(), F.stackMin, 8); }
+    if (f.contains("patch") && f["patch"].is_array() && f["patch"].size() == 2) { F.patchScale = f["patch"][0].get<double>(); F.patchMin = f["patch"][1].get<double>(); }
+    F.above = f.value("above", 0); F.noCrater = f.value("noCrater", false);
+    return F;
+  }
 };
 
 }  // namespace

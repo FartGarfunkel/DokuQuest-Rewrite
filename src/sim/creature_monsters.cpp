@@ -440,7 +440,7 @@ static Move zombieAI(Level& lv, Creature& m, Entity* p, float dist, float dyp, f
 }
 
 static OptMove monsterAI(Level& lv, Creature& m, Entity* p, float dist, float dyp, float toPlayer, float dt) {
-  const std::string& t = m.type;
+  const std::string& t = m.T->waysKey();   // (a kit creature: the ways of the kind it names)
   const CreatureType& T = *m.T;
   int dim = dimAt(m);
   float day = envDay(lv, dim);
@@ -749,7 +749,7 @@ static bool enderBlink(Level& lv, Creature& e, float cx, float cz, float r, bool
 std::optional<Move> witherBrain(Level& lv, Creature& m, Entity* p, float dist, float dyp, float toPlayer, float dt);   // sim/wither.cpp
 bool witherPreHurt(Creature& m, const std::string& type, const std::string& tool);
 static OptMove realmAI(Level& lv, Creature& m, Entity* p, float dist, float dyp, float toPlayer, float dt) {
-  const std::string& t = m.type;
+  const std::string& t = m.T->waysKey();   // (a kit creature: the ways of the kind it names)
   const CreatureType& T = *m.T;
   World& w = lv.world(m.realm);
   const Registry& R = reg();

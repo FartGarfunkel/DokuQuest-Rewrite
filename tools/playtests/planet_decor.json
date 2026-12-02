@@ -1,0 +1,47 @@
+{
+ "_doc": "Each world's decor (tools/port/planet_life.py, render/mesh_decor.cpp): on the Moon, Rust, Thane and Brimstone by day, a look across the land from the landing ground, one down over it from above, and close looks round about. Shots to scratch/decor_*.png where the game is started from.",
+ "steps": [
+  {"wait": 120, "do": "cmd", "text": "/gamemode creative"},
+  {"do": "cmd", "text": "/tp moon 0 0"},
+  {"wait": 900, "do": "ground", "dy": 0.1},
+  {"do": "cmd", "text": "/time set noon"},
+  {"wait": 5, "do": "look", "yaw": 30, "pitch": -12},
+  {"wait": 200, "do": "shot", "path": "scratch/decor_moon_land.png"},
+  {"wait": 5, "do": "look", "yaw": 150, "pitch": -25},
+  {"wait": 60, "do": "shot", "path": "scratch/decor_moon_near.png"},
+  {"do": "ground", "dy": 14},
+  {"wait": 3, "do": "look", "yaw": 30, "pitch": -45},
+  {"wait": 4, "do": "shot", "path": "scratch/decor_moon_over.png"},
+
+  {"do": "cmd", "text": "/tp rust 0 0"},
+  {"wait": 900, "do": "ground", "dy": 0.1},
+  {"do": "cmd", "text": "/time set noon"},
+  {"wait": 5, "do": "look", "yaw": 200, "pitch": -12},
+  {"wait": 200, "do": "shot", "path": "scratch/decor_rust_land.png"},
+  {"wait": 5, "do": "look", "yaw": 300, "pitch": -25},
+  {"wait": 60, "do": "shot", "path": "scratch/decor_rust_near.png"},
+  {"do": "ground", "dy": 14},
+  {"wait": 3, "do": "look", "yaw": 200, "pitch": -45},
+  {"wait": 4, "do": "shot", "path": "scratch/decor_rust_over.png"},
+
+  {"do": "cmd", "text": "/tp thane 0 0"},
+  {"wait": 900, "do": "ground", "dy": 0.1},
+  {"do": "cmd", "text": "/time set noon"},
+  {"wait": 5, "do": "look", "yaw": 45, "pitch": -15},
+  {"wait": 200, "do": "shot", "path": "scratch/decor_thane_land.png"},
+  {"wait": 5, "do": "look", "yaw": 225, "pitch": -25},
+  {"wait": 60, "do": "shot", "path": "scratch/decor_thane_near.png"},
+
+  {"do": "cmd", "text": "/tp brimstone 0 0"},
+  {"wait": 900, "do": "ground", "dy": 0.1},
+  {"do": "cmd", "text": "/time set noon"},
+  {"wait": 5, "do": "look", "yaw": 0, "pitch": -12},
+  {"wait": 200, "do": "shot", "path": "scratch/decor_brimstone_land.png"},
+  {"wait": 5, "do": "look", "yaw": 120, "pitch": -20},
+  {"wait": 60, "do": "shot", "path": "scratch/decor_brimstone_near.png"},
+  {"do": "ground", "dy": 14},
+  {"wait": 3, "do": "look", "yaw": 0, "pitch": -45},
+  {"wait": 4, "do": "shot", "path": "scratch/decor_brimstone_over.png"},
+  {"wait": 5, "do": "quit"}
+ ]
+}

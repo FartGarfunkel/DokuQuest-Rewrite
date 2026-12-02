@@ -253,5 +253,436 @@
     "price": 8
    }
   ]
+ },
+ "suit": {
+  "sells": [
+   {
+    "item": "patchwork_helmet",
+    "n": 1,
+    "price": 24
+   },
+   {
+    "item": "patchwork_suit",
+    "n": 1,
+    "price": 40
+   },
+   {
+    "item": "patchwork_boots",
+    "n": 1,
+    "price": 20
+   },
+   {
+    "item": "air_canister",
+    "n": 2,
+    "price": 4
+   },
+   {
+    "item": "pack_canister",
+    "n": 4,
+    "price": 4
+   },
+   {
+    "item": "jetpack",
+    "n": 1,
+    "price": 48
+   },
+   {
+    "item": "thruster_pack",
+    "n": 1,
+    "price": 56
+   },
+   {
+    "item": "mod_air_reserve",
+    "n": 1,
+    "price": 20
+   },
+   {
+    "item": "mod_heater",
+    "n": 1,
+    "price": 24
+   },
+   {
+    "item": "mod_cooler",
+    "n": 1,
+    "price": 24
+   },
+   {
+    "item": "mod_rad_baffle",
+    "n": 1,
+    "price": 32
+   },
+   {
+    "item": "mod_shock_pads",
+    "n": 1,
+    "price": 12
+   },
+   {
+    "item": "mod_signal_booster",
+    "n": 1,
+    "price": 28
+   },
+   {
+    "item": "mod_spore_filter",
+    "n": 1,
+    "price": 16
+   }
+  ],
+  "buys": [
+   {
+    "item": "breathleaf",
+    "n": 4,
+    "price": 3
+   }
+  ]
+ },
+ "tools": {
+  "sells": [
+   {
+    "item": "ore_scanner",
+    "n": 1,
+    "price": 16
+   },
+   {
+    "item": "hull_welder",
+    "n": 1,
+    "price": 20
+   },
+   {
+    "item": "ship_wrench",
+    "n": 1,
+    "price": 8
+   },
+   {
+    "item": "beam_pad",
+    "n": 2,
+    "price": 12
+   }
+  ],
+  "buys": [
+   {
+    "item": "ship_scrap",
+    "n": 8,
+    "price": 4
+   }
+  ]
+ },
+ "tech": {
+  "sells": [
+   {
+    "item": "tech_scanner",
+    "n": 1,
+    "price": 30
+   },
+   {
+    "item": "tech_dash",
+    "n": 1,
+    "price": 36
+   },
+   {
+    "item": "tech_tumble",
+    "n": 1,
+    "price": 28
+   },
+   {
+    "item": "tech_jet_boost",
+    "n": 1,
+    "price": 52
+   },
+   {
+    "item": "tech_double_jump",
+    "n": 1,
+    "price": 44
+   }
+  ],
+  "buys": [
+   {
+    "item": "logic_core",
+    "n": 1,
+    "price": 10
+   }
+  ]
+ },
+ "goods": {
+  "sells": [
+   {
+    "item": "copper_wire",
+    "n": 4,
+    "price": 6
+   },
+   {
+    "item": "circuit_board",
+    "n": 2,
+    "price": 10
+   },
+   {
+    "item": "logic_core",
+    "n": 1,
+    "price": 18
+   },
+   {
+    "item": "copper_coil",
+    "n": 2,
+    "price": 8
+   },
+   {
+    "item": "fuel_cell",
+    "n": 2,
+    "price": 5
+   }
+  ],
+  "buys": [
+   {
+    "item": "raw_moonsilver",
+    "n": 2,
+    "price": 5
+   },
+   {
+    "item": "heliotite_shard",
+    "n": 2,
+    "price": 5
+   },
+   {
+    "item": "fire_opal",
+    "n": 1,
+    "price": 14
+   },
+   {
+    "item": "crude_lump",
+    "n": 4,
+    "price": 4
+   },
+   {
+    "item": "frost_chunk",
+    "n": 2,
+    "price": 4
+   }
+  ]
+ },
+ "lounge": {
+  "sells": [
+   {
+    "item": "star_chart",
+    "n": 1,
+    "price": 240,
+    "flag": "warden_moon"
+   },
+   {
+    "item": "nebulite_shard",
+    "n": 1,
+    "price": 30
+   },
+   {
+    "item": "sunbrass_ingot",
+    "n": 1,
+    "price": 20
+   },
+   {
+    "item": "moonsilver_ingot",
+    "n": 2,
+    "price": 8
+   },
+   {
+    "item": "fire_opal",
+    "n": 1,
+    "price": 18
+   }
+  ],
+  "buys": [
+   {
+    "item": "nebulite_shard",
+    "n": 1,
+    "price": 20
+   },
+   {
+    "item": "sunbrass_ingot",
+    "n": 1,
+    "price": 12
+   },
+   {
+    "item": "fire_opal",
+    "n": 1,
+    "price": 12
+   }
+  ]
+ },
+ "workshop": {
+  "sells": [
+   {
+    "item": "fabricator",
+    "n": 1,
+    "price": 40
+   },
+   {
+    "item": "suit_bench",
+    "n": 1,
+    "price": 16
+   },
+   {
+    "item": "refinery",
+    "n": 1,
+    "price": 32
+   },
+   {
+    "item": "life_support",
+    "n": 1,
+    "price": 24
+   },
+   {
+    "item": "ship_computer",
+    "n": 1,
+    "price": 24
+   },
+   {
+    "item": "fuel_tank",
+    "n": 1,
+    "price": 24
+   }
+  ],
+  "buys": [
+   {
+    "item": "ship_scrap",
+    "n": 8,
+    "price": 4
+   }
+  ]
+ },
+ "med": {
+  "sells": [
+   {
+    "item": "mod_med_gel",
+    "n": 1,
+    "price": 36
+   },
+   {
+    "item": "breathleaf",
+    "n": 4,
+    "price": 6
+   }
+  ],
+  "buys": []
+ },
+ "talk": {
+  "greet": [
+   "Welcome aboard {station}.",
+   "Mind the pads: ships come in fast round here.",
+   "You came in on the scout? Neat little ship.",
+   "Good to see a new face."
+  ],
+  "keeper": {
+   "depot": [
+    "Fuel cells, canisters, refined to order. What'll it be?",
+    "Crude and frost brought in, cells handed out. That's the trade."
+   ],
+   "shipyard": [
+    "Hull parts, keel kits, the tools to fit them. All paid from your account.",
+    "Bring me ship scrap and I'll make it worth your while."
+   ],
+   "suit": [
+    "A good suit keeps you breathing. I've modules for heat, cold and worse.",
+    "Canisters, packs, suits. Try the boots, they fit everyone."
+   ],
+   "blueprints": [
+    "Every part a builder can fit, drawn up and ready. Buy the plans, build it at the workshop by the pad.",
+    "Want a better ship? It starts with a blueprint."
+   ],
+   "tools": [
+    "Scanners, welders, wrenches. The things that keep you alive out there.",
+    "I'll take your ship scrap, too."
+   ],
+   "terminal": [
+    "The terminal has every price in {system}. Buy low, sell where they want it.",
+    "{economy} station: {sells} are cheap here, {wants} sell well."
+   ],
+   "jobs": [
+    "The board's fresh every day. Deliveries and bounties, paid into your account.",
+    "Take a job, come back, get paid. Simple."
+   ],
+   "tech": [
+    "Tech for the suit: a dash, a roll, a double jump. Fit it and go.",
+    "Every chip here was tested. Mostly."
+   ],
+   "goods": [
+    "Wire, boards, cores, coils. The bits every machine needs.",
+    "I buy what the worlds round here dig up."
+   ],
+   "med": [
+    "Lie down in a pod and it'll mend you, radiation and all.",
+    "Breathleaf helps the lungs. Med gel helps everything else."
+   ],
+   "workshop": [
+    "The fabricator's free to use. Machines for your ship are mine to sell.",
+    "Need a refinery aboard? I've one crated."
+   ],
+   "lounge": [
+    "Rare things, from far stars. Nothing here's cheap and nothing's fake.",
+    "Find the warden on the Moon and I'll sell you a star chart."
+   ]
+  },
+  "economy": {
+   "Mining": [
+    "{system} digs: ore's cheap here, power's dear.",
+    "Miners everywhere. Bring energy and they'll pay well."
+   ],
+   "Power": [
+    "{system} makes power. Energy's cheap, tech's what they want.",
+    "The cells here are the cheapest you'll find."
+   ],
+   "High tech": [
+    "{system} builds tech. Bring components and name your price.",
+    "Every gadget in the market was made a few decks down."
+   ],
+   "Manufacturing": [
+    "The yards in {system} eat minerals. Components come out cheap.",
+    "Bring ore and you'll leave rich."
+   ],
+   "Trading": [
+    "{station} lives on trade: commodities cheap, exotics wanted.",
+    "Everyone passes through here sooner or later."
+   ],
+   "Scientific": [
+    "The labs in {system} pay for alloys. Exotics are cheap.",
+    "Half the folk aboard are scientists. They don't talk much."
+   ],
+   "Fusion": [
+    "{system} runs on fusion. Alloys come cheap, commodities sell well.",
+    "The core here runs hot. Good for business."
+   ]
+  },
+  "wealth": [
+   [
+    "Times are lean in {system}.",
+    "Credits are tight here. Don't expect bargains."
+   ],
+   [
+    "{system} gets by.",
+    "Business is steady."
+   ],
+   [
+    "{system} is doing well for itself.",
+    "Money flows through here. Spend some."
+   ]
+  ],
+  "conflict": [
+   [
+    "Quiet out there. Long may it last."
+   ],
+   [
+    "Some trouble on the outer routes lately. Keep your eyes open."
+   ],
+   [
+    "Raiders have been seen near the outer worlds. Fly careful."
+   ],
+   [
+    "Nobody's in charge out here. Watch your back and your cargo."
+   ]
+  ],
+  "small": [
+   "I've been on three stations this year. This one has the best coffee.",
+   "The core's humming louder today. Probably nothing.",
+   "Ever watched the ships come in from the mezzanine? Best view aboard.",
+   "My sister flies a hauler. Never home.",
+   "They say there's something at the middle of the galaxy. I'm not going to find out.",
+   "If you're heading out, top up your fuel first."
+  ]
  }
 }

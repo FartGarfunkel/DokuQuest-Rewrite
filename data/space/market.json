@@ -1,0 +1,239 @@
+{
+ "_doc": "The galaxy trade terminal's goods (sim/market.h; tools/port/station_kit.py): each an item, its category of the seven economies' (minerals, energy, tech, components, commodities, exotics, alloys), its base value in coins, raw or made (a made good's price moves more as it's sold).",
+ "goods": [
+  {
+   "item": "raw_moonsilver",
+   "cat": "minerals",
+   "base": 6,
+   "raw": true
+  },
+  {
+   "item": "heliotite_shard",
+   "cat": "minerals",
+   "base": 7,
+   "raw": true
+  },
+  {
+   "item": "coal",
+   "cat": "minerals",
+   "base": 2,
+   "raw": true
+  },
+  {
+   "item": "iron_ingot",
+   "cat": "minerals",
+   "base": 4,
+   "raw": false
+  },
+  {
+   "item": "copper_ingot",
+   "cat": "minerals",
+   "base": 4,
+   "raw": false
+  },
+  {
+   "item": "tin_ingot",
+   "cat": "minerals",
+   "base": 5,
+   "raw": false
+  },
+  {
+   "item": "quartz",
+   "cat": "minerals",
+   "base": 3,
+   "raw": true
+  },
+  {
+   "item": "crude_lump",
+   "cat": "energy",
+   "base": 3,
+   "raw": true
+  },
+  {
+   "item": "frost_chunk",
+   "cat": "energy",
+   "base": 3,
+   "raw": true
+  },
+  {
+   "item": "gas_cell",
+   "cat": "energy",
+   "base": 6,
+   "raw": true
+  },
+  {
+   "item": "fuel_cell",
+   "cat": "energy",
+   "base": 6,
+   "raw": false
+  },
+  {
+   "item": "pack_canister",
+   "cat": "energy",
+   "base": 2,
+   "raw": false
+  },
+  {
+   "item": "glowstone_dust",
+   "cat": "energy",
+   "base": 4,
+   "raw": true
+  },
+  {
+   "item": "logic_core",
+   "cat": "tech",
+   "base": 18,
+   "raw": false
+  },
+  {
+   "item": "circuit_board",
+   "cat": "tech",
+   "base": 9,
+   "raw": false
+  },
+  {
+   "item": "ore_scanner",
+   "cat": "tech",
+   "base": 14,
+   "raw": false
+  },
+  {
+   "item": "redstone",
+   "cat": "tech",
+   "base": 2,
+   "raw": true
+  },
+  {
+   "item": "copper_wire",
+   "cat": "components",
+   "base": 3,
+   "raw": false
+  },
+  {
+   "item": "copper_coil",
+   "cat": "components",
+   "base": 6,
+   "raw": false
+  },
+  {
+   "item": "ship_scrap",
+   "cat": "components",
+   "base": 1,
+   "raw": true
+  },
+  {
+   "item": "leather",
+   "cat": "commodities",
+   "base": 3,
+   "raw": true
+  },
+  {
+   "item": "wool",
+   "cat": "commodities",
+   "base": 2,
+   "raw": true
+  },
+  {
+   "item": "bread",
+   "cat": "commodities",
+   "base": 2,
+   "raw": false
+  },
+  {
+   "item": "paper",
+   "cat": "commodities",
+   "base": 1,
+   "raw": false
+  },
+  {
+   "item": "sugar",
+   "cat": "commodities",
+   "base": 1,
+   "raw": true
+  },
+  {
+   "item": "wheat",
+   "cat": "commodities",
+   "base": 1,
+   "raw": true
+  },
+  {
+   "item": "breathleaf",
+   "cat": "commodities",
+   "base": 3,
+   "raw": true
+  },
+  {
+   "item": "fire_opal",
+   "cat": "exotics",
+   "base": 16,
+   "raw": true
+  },
+  {
+   "item": "nebulite_shard",
+   "cat": "exotics",
+   "base": 26,
+   "raw": true
+  },
+  {
+   "item": "amethyst_shard",
+   "cat": "exotics",
+   "base": 5,
+   "raw": true
+  },
+  {
+   "item": "ender_pearl",
+   "cat": "exotics",
+   "base": 12,
+   "raw": true
+  },
+  {
+   "item": "diamond",
+   "cat": "exotics",
+   "base": 20,
+   "raw": true
+  },
+  {
+   "item": "emerald",
+   "cat": "exotics",
+   "base": 8,
+   "raw": true
+  },
+  {
+   "item": "moonsilver_ingot",
+   "cat": "alloys",
+   "base": 10,
+   "raw": false
+  },
+  {
+   "item": "sunbrass_ingot",
+   "cat": "alloys",
+   "base": 16,
+   "raw": false
+  },
+  {
+   "item": "bronze_ingot",
+   "cat": "alloys",
+   "base": 6,
+   "raw": false
+  },
+  {
+   "item": "steel_ingot",
+   "cat": "alloys",
+   "base": 8,
+   "raw": false
+  },
+  {
+   "item": "gold_ingot",
+   "cat": "alloys",
+   "base": 9,
+   "raw": false
+  },
+  {
+   "item": "cinderite_shard",
+   "cat": "alloys",
+   "base": 24,
+   "raw": true
+  }
+ ]
+}

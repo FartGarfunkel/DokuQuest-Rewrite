@@ -15,6 +15,10 @@
 #include "sim/shipcomp.h"
 #include "sim/maps.h"
 #include "sim/gear_level.h"
+#include "sim/wallet.h"
+#include "sim/ship_workshop.h"
+#include "sim/market.h"
+#include "sim/station_kind.h"
 #include <random>
 
 namespace dq {
@@ -133,7 +137,7 @@ public:
       Player* p = findPlayer(lv, a[0].is_string() ? a[0].get<std::string>() : "");
       if (!p || p->dead) return true;
       UseCtx u{lv, *p, a[1].is_string() ? a[1].get<std::string>() : "", ivec3(a[2].get<int>(), a[3].get<int>(), a[4].get<int>()), a[5].get<int>()};
-      bool used = shipUse(u) || suitModuleUse(u) || spaceToolUse(u) || stableUse(u) || fishingUse(u) || elytraUse(u) || farmingUse(u) || campingUse(u) || travelUse(u) || mapsUse(u);
+      bool used = shipUse(u) || suitModuleUse(u) || spaceToolUse(u) || planetToolUse(u) || stableUse(u) || fishingUse(u) || elytraUse(u) || farmingUse(u) || campingUse(u) || travelUse(u) || mapsUse(u);
       return !used;
     });
     // blockBreak [player, x, y, z, key] — before the block goes
@@ -164,6 +168,12 @@ public:
         const int i = stationLineIndex(lv, args["stall"].get<std::string>(), args["item"].get<std::string>(), args.value("sells", true));
         if (i >= 0) stationDeal(lv, *p, args["stall"].get<std::string>(), i);
       }
+      if (args.is_object() && args.value("k", "") == "bank" && args.contains("op") && args["op"].is_string() && args.contains("n") && args["n"].is_number_integer())
+        walletAct(lv, *p, args["op"].get<std::string>(), args["n"].get<int>());   // (a guest at a station's bank: checked there)
+      if (args.is_object() && args.value("k", "") == "market" && args.contains("item") && args["item"].is_string() && args.contains("n") && args["n"].is_number_integer())
+        marketDeal(lv, *p, stationKeyOfRealm(p->realm), args["item"].get<std::string>(), std::clamp(args["n"].get<int>(), 1, 640), args.value("buy", true));   // (a guest at the trade terminal: checked there)
+      if (args.is_object() && args.value("k", "") == "blueprint" && args.contains("module") && args["module"].is_string())
+        buyBlueprint(lv, *p, args["module"].get<std::string>());   // (a guest at the blueprint vendor: checked there)
       if (args.is_object() && args.value("k", "") == "comp") compAct(lv, *p, args);   // (a guest at a ship computer: checked there)
       if (args.is_object() && args.value("k", "") == "shipTravel" && p->realm == REALM_SHIP && args.contains("to") && args["to"].is_string())
         shipTravel(lv, *p, args["to"].get<std::string>());   // (a guest at the nav table: aboard, checked)

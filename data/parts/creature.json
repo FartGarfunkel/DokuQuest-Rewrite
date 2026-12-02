@@ -1,0 +1,3734 @@
+{
+ "_doc": "The creature kit as part trees (tools/port/life_kit.py builds them into models; the generator picks from them in time): a plan's tree is its body (rig: the model it's built on) with the slots its sockets take, each variant's diet the roles it suits; sliders (build, reach: -1..1, the proportions that vary together), paint (the surface of the pack's skins it's cut from; the palettes by kind of world: data/space/life_kit.json), size (times its body). Every species made so far is a fixed tree of its own.",
+ "trees": {
+  "strider": {
+   "kit": "creature",
+   "rig": "gazelle",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "tail",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "club",
+       "weight": 1
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     0.8,
+     1.5
+    ]
+   },
+   "sliders": {
+    "build": [
+     -1,
+     1
+    ],
+    "reach": [
+     -1,
+     1
+    ]
+   },
+   "paint": {
+    "surface": "hide",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "gazelle",
+    "back": "body",
+    "head": "head",
+    "drop": [
+     "saddle",
+     "girth",
+     "antL",
+     "antL2",
+     "antL3",
+     "antR",
+     "antR2",
+     "antR3"
+    ]
+   }
+  },
+  "hunter": {
+   "kit": "creature",
+   "rig": "wolf",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "tail",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "club",
+       "weight": 1
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     0.9,
+     1.4
+    ]
+   },
+   "sliders": {
+    "build": [
+     -1,
+     1
+    ],
+    "reach": [
+     -1,
+     1
+    ]
+   },
+   "paint": {
+    "surface": "fur",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "wolf",
+    "back": "body",
+    "head": "head",
+    "drop": [
+     "mane"
+    ]
+   }
+  },
+  "stalker": {
+   "kit": "creature",
+   "rig": "panther",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "tail",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "club",
+       "weight": 1
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     0.9,
+     1.3
+    ]
+   },
+   "sliders": {
+    "build": [
+     -1,
+     1
+    ],
+    "reach": [
+     -1,
+     1
+    ]
+   },
+   "paint": {
+    "surface": "fur",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "panther",
+    "back": "body",
+    "head": "head",
+    "drop": [
+     "saddle",
+     "girth"
+    ]
+   }
+  },
+  "bulk": {
+   "kit": "creature",
+   "rig": "bison",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "tail",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "club",
+       "weight": 1
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     0.9,
+     1.3
+    ]
+   },
+   "sliders": {
+    "build": [
+     -1,
+     1
+    ],
+    "reach": [
+     -1,
+     1
+    ]
+   },
+   "paint": {
+    "surface": "hide",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "bison",
+    "back": "body",
+    "head": "head",
+    "drop": [
+     "udder",
+     "beard"
+    ]
+   }
+  },
+  "runner": {
+   "kit": "creature",
+   "rig": "moa",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "tail",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "club",
+       "weight": 1
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     0.8,
+     1.3
+    ]
+   },
+   "sliders": {
+    "build": [
+     -1,
+     1
+    ],
+    "reach": [
+     -1,
+     1
+    ]
+   },
+   "paint": {
+    "surface": "hide",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "moa",
+    "back": "body",
+    "head": "head",
+    "drop": [
+     "saddle",
+     "girth"
+    ]
+   }
+  },
+  "sixer": {
+   "kit": "creature",
+   "rig": "scorpion",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     0.9,
+     1.5
+    ]
+   },
+   "sliders": {},
+   "paint": {
+    "surface": "chitin",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "scorpion",
+    "back": "thorax",
+    "head": "head",
+    "drop": [
+     "tail1",
+     "tail2",
+     "tail3",
+     "tail4",
+     "tail5",
+     "sting",
+     "slegR3",
+     "slegL3",
+     "sshinR3",
+     "sshinL3"
+    ]
+   }
+  },
+  "serpent": {
+   "kit": "creature",
+   "rig": "green_snake",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.2,
+     2.2
+    ]
+   },
+   "sliders": {},
+   "paint": {
+    "surface": "scale",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "green_snake",
+    "back": "seg3",
+    "head": "head",
+    "drop": []
+   }
+  },
+  "mite": {
+   "kit": "creature",
+   "rig": "stone_mite",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.0,
+     1.4
+    ]
+   },
+   "sliders": {},
+   "paint": {
+    "surface": "scale",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "stone_mite",
+    "back": "seg2",
+    "head": "head",
+    "drop": []
+   }
+  },
+  "curler": {
+   "kit": "creature",
+   "rig": "armadillo",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "tail",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "club",
+       "weight": 1
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.0,
+     1.5
+    ]
+   },
+   "sliders": {
+    "build": [
+     -1,
+     1
+    ],
+    "reach": [
+     -1,
+     1
+    ]
+   },
+   "paint": {
+    "surface": "shell",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "armadillo",
+    "back": "body",
+    "head": "head",
+    "drop": []
+   }
+  },
+  "shell": {
+   "kit": "creature",
+   "rig": "turtle",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.2,
+     2.2
+    ]
+   },
+   "sliders": {},
+   "paint": {
+    "surface": "shell",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "turtle",
+    "back": "body",
+    "head": "head",
+    "drop": []
+   }
+  },
+  "moth": {
+   "kit": "creature",
+   "rig": "silk_moth",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.0,
+     1.8
+    ]
+   },
+   "sliders": {},
+   "paint": {
+    "surface": "wing",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "silk_moth",
+    "back": "body",
+    "head": "head",
+    "drop": []
+   }
+  },
+  "wisp": {
+   "kit": "creature",
+   "rig": "cinder_wisp",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.0,
+     1.0
+    ]
+   },
+   "sliders": {},
+   "paint": {
+    "surface": "lava",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "cinder_wisp",
+    "back": "core",
+    "head": "core",
+    "drop": []
+   }
+  },
+  "blob": {
+   "kit": "creature",
+   "rig": "slime",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.0,
+     1.0
+    ]
+   },
+   "sliders": {},
+   "paint": {
+    "surface": "wet",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "slime",
+    "back": "cube",
+    "head": "cube",
+    "drop": []
+   }
+  },
+  "rooted": {
+   "kit": "creature",
+   "rig": "aechor_plant",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     0.9,
+     1.3
+    ]
+   },
+   "sliders": {},
+   "paint": {
+    "surface": "leaf",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "aechor_plant",
+    "back": "head",
+    "head": "head",
+    "drop": []
+   }
+  },
+  "hopper": {
+   "kit": "creature",
+   "rig": "frog",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.2,
+     2.0
+    ]
+   },
+   "sliders": {},
+   "paint": {
+    "surface": "lava",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "frog",
+    "back": "body",
+    "head": "head",
+    "drop": [
+     "tongue",
+     "eyeL",
+     "eyeR"
+    ]
+   }
+  },
+  "floater": {
+   "kit": "creature",
+   "rig": "hydrogen_jellyfish",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     0.8,
+     1.3
+    ]
+   },
+   "sliders": {},
+   "paint": {
+    "surface": "wet",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "hydrogen_jellyfish",
+    "back": "body",
+    "head": "body",
+    "drop": []
+   }
+  },
+  "gust": {
+   "kit": "creature",
+   "rig": "whirlwind",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.0,
+     1.2
+    ]
+   },
+   "sliders": {},
+   "paint": {
+    "surface": "wet",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "dust_devil",
+    "back": "core",
+    "head": "core",
+    "drop": []
+   }
+  },
+  "brute": {
+   "kit": "creature",
+   "rig": "iron_golem",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "plates",
+       "weight": 2
+      },
+      {
+       "id": "spines",
+       "weight": 2
+      },
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "fungus",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "grazer",
+         "curler",
+         "drifter"
+        ]
+       }
+      },
+      {
+       "id": "sail",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "ambusher"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "horns",
+       "weight": 2,
+       "when": {
+        "diet": [
+         "grazer",
+         "hunter",
+         "neutral",
+         "curler"
+        ]
+       }
+      },
+      {
+       "id": "frill",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "hunter",
+         "stalker",
+         "grazer"
+        ]
+       }
+      },
+      {
+       "id": "feelers",
+       "weight": 1,
+       "when": {
+        "diet": [
+         "stalker",
+         "hunter",
+         "drifter",
+         "neutral"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "shoulders",
+     "variants": [
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "plates",
+       "weight": 1
+      }
+     ]
+    },
+    {
+     "slot": "core",
+     "variants": [
+      {
+       "id": "crystals",
+       "weight": 2
+      },
+      {
+       "id": "none",
+       "weight": 1
+      }
+     ]
+    },
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 3
+      },
+      {
+       "id": "on",
+       "weight": 1,
+       "rare": true
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.2,
+     1.5
+    ]
+   },
+   "sliders": {
+    "build": [
+     -1,
+     1
+    ],
+    "reach": [
+     -1,
+     1
+    ]
+   },
+   "paint": {
+    "surface": "scale",
+    "patterns": {
+     "plain": 3,
+     "stripes": 1,
+     "spots": 1,
+     "saddle": 1,
+     "mottle": 1
+    }
+   },
+   "body": {
+    "mob": "cinder_golem",
+    "back": "body",
+    "head": "head",
+    "drop": [
+     "nose"
+    ]
+   }
+  },
+  "regolith_mite": {
+   "kit": "creature",
+   "rig": "stone_mite",
+   "version": 1,
+   "plan": "mite",
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "plates"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.15,
+     1.15
+    ]
+   },
+   "species": {
+    "key": "regolith_mite",
+    "plan": "mite",
+    "role": "blob",
+    "pal": [
+     "airless",
+     0
+    ],
+    "seed": 101,
+    "label": "a regolith mite",
+    "tier": 1,
+    "reskin": true,
+    "eyes": 4,
+    "glowEyes": true
+   }
+  },
+  "moon_wisp": {
+   "kit": "creature",
+   "rig": "hydrogen_jellyfish",
+   "version": 1,
+   "plan": "floater",
+   "slots": [
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "on"
+      }
+     ]
+    },
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.0,
+     1.0
+    ]
+   },
+   "species": {
+    "key": "moon_wisp",
+    "plan": "floater",
+    "role": "blob",
+    "pal": [
+     "airless",
+     0
+    ],
+    "seed": 102,
+    "label": "a moon wisp",
+    "tier": 1,
+    "ways": "crystal_wisp",
+    "mobFrom": "crystal_wisp",
+    "crystal": "rime_shard",
+    "drops": [
+     [
+      "rime_shard",
+      0,
+      2,
+      0.6
+     ],
+     [
+      "glow_organ",
+      0,
+      1,
+      0.4
+     ]
+    ]
+   }
+  },
+  "lunar_warden": {
+   "kit": "creature",
+   "rig": "iron_golem",
+   "version": 1,
+   "plan": "brute",
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "horns"
+      }
+     ]
+    },
+    {
+     "slot": "shoulders",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    },
+    {
+     "slot": "core",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.2,
+     1.2
+    ]
+   },
+   "species": {
+    "key": "lunar_warden",
+    "plan": "brute",
+    "role": "neutral",
+    "pal": [
+     "airless",
+     1
+    ],
+    "seed": 103,
+    "label": "the Lunar Warden",
+    "tier": 1,
+    "reskin": true,
+    "glowEyes": true,
+    "eyes": 1,
+    "crystal": "rime_shard",
+    "surface": "scale",
+    "sliders": {
+     "build": -0.17,
+     "reach": -0.23
+    }
+   }
+  },
+  "salt_hopper": {
+   "kit": "creature",
+   "rig": "armadillo",
+   "version": 1,
+   "plan": "curler",
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "plates"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.2,
+     1.2
+    ]
+   },
+   "species": {
+    "key": "salt_hopper",
+    "plan": "curler",
+    "role": "curler",
+    "pal": [
+     "dust",
+     1
+    ],
+    "seed": 201,
+    "label": "a salt hopper",
+    "tier": 2,
+    "reskin": true,
+    "pattern": "mottle",
+    "sliders": {
+     "build": 0.47,
+     "reach": 0.28
+    }
+   }
+  },
+  "rust_crawler": {
+   "kit": "creature",
+   "rig": "scorpion",
+   "version": 1,
+   "plan": "sixer",
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "spines"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.1,
+     1.1
+    ]
+   },
+   "species": {
+    "key": "rust_crawler",
+    "plan": "sixer",
+    "role": "hunter",
+    "pal": [
+     "dust",
+     0
+    ],
+    "seed": 202,
+    "label": "a rust crawler",
+    "tier": 2,
+    "reskin": true,
+    "eyes": 4,
+    "glowEyes": true
+   }
+  },
+  "dust_devil": {
+   "kit": "creature",
+   "rig": "whirlwind",
+   "version": 1,
+   "plan": "gust",
+   "slots": [],
+   "ranges": {
+    "size": [
+     1.0,
+     1.0
+    ]
+   },
+   "species": {
+    "key": "dust_devil",
+    "plan": "gust",
+    "role": "drifter",
+    "pal": [
+     "dust",
+     0
+    ],
+    "seed": 203,
+    "label": "a dust devil",
+    "tier": 2,
+    "reskin": true
+   }
+  },
+  "brine_wader": {
+   "kit": "creature",
+   "rig": "moa",
+   "version": 1,
+   "plan": "runner",
+   "slots": [
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "frill"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.15,
+     1.15
+    ]
+   },
+   "species": {
+    "key": "brine_wader",
+    "plan": "runner",
+    "role": "grazer",
+    "pal": [
+     "dust",
+     1
+    ],
+    "seed": 204,
+    "label": "a brine wader",
+    "tier": 2,
+    "pattern": "saddle",
+    "mob": {
+     "speed": 1.7,
+     "run": 6.5
+    },
+    "sliders": {
+     "build": -0.9,
+     "reach": -0.36
+    }
+   }
+  },
+  "sand_lurker": {
+   "kit": "creature",
+   "rig": "green_snake",
+   "version": 1,
+   "plan": "serpent",
+   "slots": [
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "horns"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.9,
+     1.9
+    ]
+   },
+   "species": {
+    "key": "sand_lurker",
+    "plan": "serpent",
+    "role": "ambusher",
+    "pal": [
+     "dust",
+     0
+    ],
+    "seed": 205,
+    "label": "a sand lurker",
+    "tier": 2,
+    "pattern": "stripes",
+    "eyes": 2,
+    "glowEyes": true,
+    "mob": {
+     "onHit": null,
+     "speed": 2.2
+    }
+   }
+  },
+  "snapjaw": {
+   "kit": "creature",
+   "rig": "aechor_plant",
+   "version": 1,
+   "plan": "rooted",
+   "slots": [],
+   "ranges": {
+    "size": [
+     1.0,
+     1.0
+    ]
+   },
+   "species": {
+    "key": "snapjaw",
+    "plan": "rooted",
+    "role": "rooted",
+    "pal": [
+     "dust",
+     1
+    ],
+    "seed": 206,
+    "label": "a snapjaw",
+    "tier": 2,
+    "mob": {
+     "plantKind": "snap",
+     "hp": 20
+    },
+    "drops": [
+     [
+      "reed_fibre",
+      1,
+      2,
+      0.8
+     ]
+    ],
+    "eyes": 0
+   }
+  },
+  "spark_wisp": {
+   "kit": "creature",
+   "rig": "hydrogen_jellyfish",
+   "version": 1,
+   "plan": "floater",
+   "slots": [
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "on"
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "feelers"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     0.9,
+     0.9
+    ]
+   },
+   "species": {
+    "key": "spark_wisp",
+    "plan": "floater",
+    "role": "blob",
+    "pal": [
+     "gas",
+     0
+    ],
+    "seed": 301,
+    "label": "a spark wisp",
+    "tier": 3,
+    "reskin": true,
+    "ways": "crystal_wisp"
+   }
+  },
+  "cloud_skipper": {
+   "kit": "creature",
+   "rig": "silk_moth",
+   "version": 1,
+   "plan": "moth",
+   "slots": [],
+   "ranges": {
+    "size": [
+     1.7,
+     1.7
+    ]
+   },
+   "species": {
+    "key": "cloud_skipper",
+    "plan": "moth",
+    "role": "drifter",
+    "pal": [
+     "gas",
+     1
+    ],
+    "seed": 302,
+    "label": "a cloud skipper",
+    "tier": 3,
+    "drops": [
+     [
+      "cloud_down",
+      1,
+      2,
+      0.8
+     ]
+    ],
+    "mob": {
+     "fly": 5
+    }
+   }
+  },
+  "magma_hopper": {
+   "kit": "creature",
+   "rig": "frog",
+   "version": 1,
+   "plan": "hopper",
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.6,
+     1.6
+    ]
+   },
+   "species": {
+    "key": "magma_hopper",
+    "plan": "hopper",
+    "role": "blob",
+    "pal": [
+     "volcanic",
+     0
+    ],
+    "seed": 401,
+    "label": "a magma hopper",
+    "tier": 3,
+    "ways": "magma_slime",
+    "mobFrom": "magma_slime",
+    "crystal": "fire_opal",
+    "glowEyes": true,
+    "drops": [
+     [
+      "magma_cream",
+      0,
+      1,
+      0.5
+     ],
+     [
+      "ember_oil",
+      0,
+      1,
+      0.3
+     ]
+    ]
+   }
+  },
+  "sulphur_hopper": {
+   "kit": "creature",
+   "rig": "frog",
+   "version": 1,
+   "plan": "hopper",
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "spines"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.4,
+     1.4
+    ]
+   },
+   "species": {
+    "key": "sulphur_hopper",
+    "plan": "hopper",
+    "role": "blob",
+    "pal": [
+     "volcanic",
+     1
+    ],
+    "seed": 402,
+    "label": "a sulphur hopper",
+    "tier": 3,
+    "ways": "sulfur_slime",
+    "mobFrom": "sulfur_slime",
+    "pattern": "spots",
+    "drops": [
+     [
+      "slime_ball",
+      0,
+      1,
+      1
+     ],
+     [
+      "sulphur",
+      0,
+      2,
+      0.6
+     ]
+    ]
+   }
+  },
+  "ember_wisp": {
+   "kit": "creature",
+   "rig": "hydrogen_jellyfish",
+   "version": 1,
+   "plan": "floater",
+   "slots": [
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "on"
+      }
+     ]
+    },
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.0,
+     1.0
+    ]
+   },
+   "species": {
+    "key": "ember_wisp",
+    "plan": "floater",
+    "role": "blob",
+    "pal": [
+     "volcanic",
+     0
+    ],
+    "seed": 403,
+    "label": "an ember wisp",
+    "tier": 3,
+    "ways": "cinder_wisp",
+    "mobFrom": "cinder_wisp",
+    "crystal": "fire_opal",
+    "drops": [
+     [
+      "cinder_rod",
+      0,
+      1,
+      0.5
+     ],
+     [
+      "ember_spores",
+      0,
+      2,
+      0.5
+     ]
+    ]
+   }
+  },
+  "ash_hound": {
+   "kit": "creature",
+   "rig": "wolf",
+   "version": 1,
+   "plan": "hunter",
+   "slots": [
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "frill"
+      }
+     ]
+    },
+    {
+     "slot": "tail",
+     "variants": [
+      {
+       "id": "club"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.15,
+     1.15
+    ]
+   },
+   "species": {
+    "key": "ash_hound",
+    "plan": "hunter",
+    "role": "hunter",
+    "pal": [
+     "volcanic",
+     0
+    ],
+    "seed": 404,
+    "label": "an ash hound",
+    "tier": 3,
+    "pattern": "stripes",
+    "glowEyes": true,
+    "mob": {
+     "fireImmune": true,
+     "onHit": {
+      "fire": 2
+     }
+    },
+    "sliders": {
+     "build": -0.32,
+     "reach": 0.96
+    }
+   }
+  },
+  "ember_thistle": {
+   "kit": "creature",
+   "rig": "aechor_plant",
+   "version": 1,
+   "plan": "rooted",
+   "slots": [],
+   "ranges": {
+    "size": [
+     0.85,
+     0.85
+    ]
+   },
+   "species": {
+    "key": "ember_thistle",
+    "plan": "rooted",
+    "role": "rooted",
+    "pal": [
+     "volcanic",
+     1
+    ],
+    "seed": 405,
+    "label": "an ember thistle",
+    "tier": 3,
+    "mob": {
+     "plantKind": "thistle",
+     "hp": 14,
+     "fireImmune": true
+    },
+    "drops": [
+     [
+      "ember_spores",
+      1,
+      2,
+      0.8
+     ]
+    ],
+    "eyes": 0
+   }
+  },
+  "cinder_colossus": {
+   "kit": "creature",
+   "rig": "iron_golem",
+   "version": 1,
+   "plan": "brute",
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "horns"
+      }
+     ]
+    },
+    {
+     "slot": "shoulders",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    },
+    {
+     "slot": "core",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.4,
+     1.4
+    ]
+   },
+   "species": {
+    "key": "cinder_colossus",
+    "plan": "brute",
+    "role": "neutral",
+    "pal": [
+     "volcanic",
+     1
+    ],
+    "seed": 406,
+    "label": "the Cinder Colossus",
+    "tier": 3,
+    "mobFrom": "cinder_golem",
+    "crystal": "fire_opal",
+    "glowEyes": true,
+    "eyes": 1,
+    "drops": [
+     [
+      "cinder_core",
+      1,
+      1,
+      1
+     ],
+     [
+      "ferrospar_ingot",
+      2,
+      4,
+      1
+     ],
+     [
+      "fire_opal",
+      1,
+      2,
+      0.7
+     ],
+     [
+      "cinderite_shard",
+      1,
+      2,
+      0.5
+     ]
+    ],
+    "sliders": {
+     "build": -0.02,
+     "reach": 0.48
+    }
+   }
+  },
+  "glade_grazer": {
+   "kit": "creature",
+   "rig": "gazelle",
+   "version": 1,
+   "plan": "strider",
+   "slots": [
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "horns"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.25,
+     1.25
+    ]
+   },
+   "species": {
+    "key": "glade_grazer",
+    "plan": "strider",
+    "role": "grazer",
+    "pal": [
+     "living",
+     0
+    ],
+    "seed": 501,
+    "label": "a glade grazer",
+    "tier": 5,
+    "pattern": "spots",
+    "sliders": {
+     "build": -0.59,
+     "reach": -0.0
+    }
+   }
+  },
+  "stalk_cat": {
+   "kit": "creature",
+   "rig": "panther",
+   "version": 1,
+   "plan": "stalker",
+   "slots": [
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "feelers"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.1,
+     1.1
+    ]
+   },
+   "species": {
+    "key": "stalk_cat",
+    "plan": "stalker",
+    "role": "stalker",
+    "pal": [
+     "living",
+     1
+    ],
+    "seed": 502,
+    "label": "a stalk cat",
+    "tier": 5,
+    "pattern": "stripes",
+    "glowEyes": true,
+    "sliders": {
+     "build": -0.49,
+     "reach": 0.13
+    }
+   }
+  },
+  "prism_moth": {
+   "kit": "creature",
+   "rig": "silk_moth",
+   "version": 1,
+   "plan": "moth",
+   "slots": [
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "on"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.5,
+     1.5
+    ]
+   },
+   "species": {
+    "key": "prism_moth",
+    "plan": "moth",
+    "role": "drifter",
+    "pal": [
+     "crystal",
+     0
+    ],
+    "seed": 503,
+    "label": "a prism moth",
+    "tier": 4,
+    "drops": [
+     [
+      "glowstone_dust",
+      0,
+      1,
+      0.5
+     ]
+    ]
+   }
+  },
+  "shell_grazer": {
+   "kit": "creature",
+   "rig": "turtle",
+   "version": 1,
+   "plan": "shell",
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "plates"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.8,
+     1.8
+    ]
+   },
+   "species": {
+    "key": "shell_grazer",
+    "plan": "shell",
+    "role": "grazer",
+    "pal": [
+     "frost",
+     0
+    ],
+    "seed": 504,
+    "label": "a shell grazer",
+    "tier": 4,
+    "mob": {
+     "walks": true
+    }
+   }
+  },
+  "frost_weevil": {
+   "kit": "creature",
+   "rig": "scorpion",
+   "version": 1,
+   "plan": "sixer",
+   "slots": [
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "feelers"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     0.8,
+     0.8
+    ]
+   },
+   "species": {
+    "key": "frost_weevil",
+    "plan": "sixer",
+    "role": "hunter",
+    "pal": [
+     "frost",
+     1
+    ],
+    "seed": 505,
+    "label": "a frost weevil",
+    "tier": 4,
+    "eyes": 4,
+    "glowEyes": true,
+    "mob": {
+     "onHit": {
+      "chill": 3
+     }
+    }
+   }
+  },
+  "puffball_grazer": {
+   "kit": "creature",
+   "rig": "bison",
+   "version": 1,
+   "plan": "bulk",
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "fungus"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.1,
+     1.1
+    ]
+   },
+   "species": {
+    "key": "puffball_grazer",
+    "plan": "bulk",
+    "role": "grazer",
+    "pal": [
+     "toxic",
+     1
+    ],
+    "seed": 506,
+    "label": "a puffball grazer",
+    "tier": 4,
+    "sliders": {
+     "build": -0.38,
+     "reach": 0.96
+    }
+   }
+  },
+  "burst_bulb": {
+   "kit": "creature",
+   "rig": "aechor_plant",
+   "version": 1,
+   "plan": "rooted",
+   "slots": [],
+   "ranges": {
+    "size": [
+     1.0,
+     1.0
+    ]
+   },
+   "species": {
+    "key": "burst_bulb",
+    "plan": "rooted",
+    "role": "rooted",
+    "pal": [
+     "toxic",
+     0
+    ],
+    "seed": 507,
+    "label": "a burst bulb",
+    "tier": 4,
+    "mob": {
+     "plantKind": "burst",
+     "hp": 12
+    },
+    "drops": [
+     [
+      "fungal_mould",
+      1,
+      2,
+      0.8
+     ]
+    ],
+    "eyes": 0
+   }
+  },
+  "glow_hound": {
+   "kit": "creature",
+   "rig": "wolf",
+   "version": 1,
+   "plan": "hunter",
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.1,
+     1.1
+    ]
+   },
+   "species": {
+    "key": "glow_hound",
+    "plan": "hunter",
+    "role": "hunter",
+    "pal": [
+     "radiation",
+     0
+    ],
+    "seed": 508,
+    "label": "a glow hound",
+    "tier": 4,
+    "crystal": "glowstone_dust",
+    "pattern": "spots",
+    "glowEyes": true,
+    "sliders": {
+     "build": -0.9,
+     "reach": -0.32
+    }
+   }
+  },
+  "shard_crawler": {
+   "kit": "creature",
+   "rig": "scorpion",
+   "version": 1,
+   "plan": "sixer",
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     1.2,
+     1.2
+    ]
+   },
+   "species": {
+    "key": "shard_crawler",
+    "plan": "sixer",
+    "role": "neutral",
+    "pal": [
+     "crystal",
+     1
+    ],
+    "seed": 509,
+    "label": "a shard crawler",
+    "tier": 4,
+    "crystal": "amethyst_shard",
+    "eyes": 4
+   }
+  }
+ }
+}

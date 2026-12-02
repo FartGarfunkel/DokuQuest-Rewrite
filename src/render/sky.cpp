@@ -13,6 +13,8 @@
 #include "gen/gendefs.h"
 #include "gen/dimgens.h"
 #include "gen/nether_painted.h"
+#include "sim/station_kind.h"
+#include "sim/station_dock.h"
 
 namespace dq {
 double netherExactTemperature(i32 seed, int x, int z);   // gen/nether_exact.cpp
@@ -130,9 +132,22 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     std::string place = sr.is_object() ? sr.value("orbit", std::string("home")) : std::string("home");
     if (realm == REALM_STATION) place = "home";
     else if (realm != REALM_SHIP) { const auto& SS = starSystems(); const int i = realm - REALM_FAR_STATION0; place = i >= 0 && i < (int)SS.size() ? SS[i].key + "st" : "home"; }
+    if (realm != REALM_SHIP) if (const StationKind* sk = stationKind(stationKeyOfRealm(realm), (i32)lv.info.seed)) {   // (a station: from where it hangs, sim/station_kind.h)
+      const vec3 up = vec3(0, 1, 0) + sk->skyDir * (float)STATION_ALT;   // (its world's centre is down this way, so far in its radii)
+      e.globeDir = -glm::normalize(up); e.globeDist = glm::length(up);
+    }
     // the ship keeps station over the landing ground below: the world under it stays put while the sun and the sky go round
     // once in its day (the land's clock: day and night sweep across the ground below)
-    const SystemSkyView V = systemSkyView(lv.info, place, true, e.globeDir, e.globeDist);
+    // your ship on its way into a station, or docked in it (sim/station_dock.h): the sky from where the ship really is on the
+    // way, turned with it; the world below found from there
+    SkyTurn turn; bool turned = false;
+    {
+      std::string dst; DockPose pose;
+      if (realm == REALM_SHIP && shipStationPose(lv.info, dst, pose))
+        if (const StationKind* sk = stationKind(dst, (i32)lv.info.seed)) { turned = stationSkyTurn(lv.info, *sk, pose, turn); if (turned) place = dst; }
+    }
+    const SystemSkyView V = systemSkyView(lv.info, place, true, e.globeDir, e.globeDist, turned ? &turn : nullptr);
+    if (turned) { e.globeDir = V.belowDir; e.globeDist = V.belowDist; }
     e.sunDir = V.sunDir;
     fillBodies(e, V, false);
     e.spaceGrad = true; e.gradK = 0.75f; e.sunDisc = V.sunAngRadius;
@@ -140,7 +155,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       const SysBody& me = V.sys->bodies[V.here];
       e.belowLook = &me.look; e.belowPole = V.herePole; e.belowSpin = (float)((me.look.seed % 628) / 100.0);
     }
-    if (realm == REALM_SHIP && sr.is_object() && sr.contains("travel")) e.globeDist = 400;
+    if (realm == REALM_SHIP && sr.is_object() && sr.contains("travel") && !turned) e.globeDist = 400;
     return e;
   }
   if (const BodyCard* body = bodyOfRealm(realm)) {   // another world of the home system (gen/space_bodies.h): its own sky
