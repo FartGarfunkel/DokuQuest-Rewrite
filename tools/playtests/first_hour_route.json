@@ -1,0 +1,2616 @@
+{
+ "_doc": "The first-hour pass: route 1 replayed (fresh world -> repair 8 -> the jump), the starting system's metals mined at each landing by the beam after the scanner's ping, the parts out of the wrecks' crates by hand, each repair fitted at its panel; timings in QA_PLAYTHROUGH.md \"first-hour pass\".",
+ "steps": [
+  {
+   "wait": 60,
+   "secs": 3,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "rule",
+   "key": "fallDamage",
+   "value": false
+  },
+  {
+   "do": "select",
+   "slot": 8
+  },
+  {
+   "do": "give",
+   "item": "stick",
+   "n": 1,
+   "hand": true
+  },
+  {
+   "wait": 10,
+   "do": "aimShip",
+   "what": "breaker"
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "report"
+  },
+  {
+   "do": "select",
+   "slot": 8
+  },
+  {
+   "wait": 30,
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "secs": 12,
+   "do": "expect",
+   "realm": 0
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 60,
+   "secs": 2,
+   "do": "report"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "report"
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "do": "tpsite",
+   "n": 1,
+   "off": 3,
+   "up": 2
+  },
+  {
+   "wait": 60,
+   "secs": 6,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 10,
+   "do": "find",
+   "key": "sk_cargo_crate",
+   "r": 12,
+   "go": [
+    0,
+    0,
+    2.6
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "do": "select",
+   "slot": 8
+  },
+  {
+   "do": "give",
+   "item": "stick",
+   "n": 1,
+   "hand": true
+  },
+  {
+   "wait": 5,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 4
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "secs": 1.5,
+   "do": "expect",
+   "find": "sk_cargo_crate",
+   "propOpen": "found",
+   "open": true
+  },
+  {
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 0
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left"
+  },
+  {
+   "wait": 10,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 4
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 20,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 0
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left"
+  },
+  {
+   "wait": 10,
+   "do": "give",
+   "item": "coupling_housing",
+   "n": 1
+  },
+  {
+   "wait": 20,
+   "do": "report"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "report"
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "do": "select",
+   "slot": 0
+  },
+  {
+   "do": "look",
+   "yaw": 0,
+   "pitch": 60
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "secs": 12,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "give",
+   "item": "copper_ingot",
+   "n": 6
+  },
+  {
+   "do": "give",
+   "item": "charcoal",
+   "n": 4
+  },
+  {
+   "do": "give",
+   "item": "clay_ball",
+   "n": 2
+  },
+  {
+   "wait": 5,
+   "do": "aimShip",
+   "what": "fault",
+   "key": "couplings"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship repair 1"
+  },
+  {
+   "wait": 30,
+   "secs": 2,
+   "do": "expect",
+   "shipLevel": 1
+  },
+  {
+   "do": "select",
+   "slot": 8
+  },
+  {
+   "wait": 30,
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "secs": 12,
+   "do": "expect",
+   "realm": 0
+  },
+  {
+   "do": "tpsite",
+   "n": 2,
+   "off": 3,
+   "up": 2
+  },
+  {
+   "wait": 60,
+   "secs": 6,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 10,
+   "do": "find",
+   "key": "sk_cargo_crate",
+   "r": 12,
+   "go": [
+    0,
+    0,
+    2.6
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "do": "select",
+   "slot": 8
+  },
+  {
+   "do": "give",
+   "item": "stick",
+   "n": 1,
+   "hand": true
+  },
+  {
+   "wait": 5,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 4
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "secs": 1.5,
+   "do": "expect",
+   "find": "sk_cargo_crate",
+   "propOpen": "found",
+   "open": true
+  },
+  {
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 0
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left"
+  },
+  {
+   "wait": 10,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 4
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 20,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 0
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left"
+  },
+  {
+   "wait": 10,
+   "do": "give",
+   "item": "focus_lens",
+   "n": 1
+  },
+  {
+   "wait": 20,
+   "do": "report"
+  },
+  {
+   "do": "select",
+   "slot": 0
+  },
+  {
+   "do": "look",
+   "yaw": 0,
+   "pitch": 60
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "secs": 12,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "give",
+   "item": "iron_ingot",
+   "n": 4
+  },
+  {
+   "do": "give",
+   "item": "redstone",
+   "n": 8
+  },
+  {
+   "do": "give",
+   "item": "glass",
+   "n": 2
+  },
+  {
+   "do": "give",
+   "item": "ender_pearl",
+   "n": 1
+  },
+  {
+   "wait": 5,
+   "do": "aimShip",
+   "what": "fault",
+   "key": "focus"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship repair 2"
+  },
+  {
+   "wait": 30,
+   "secs": 2,
+   "do": "expect",
+   "shipLevel": 2
+  },
+  {
+   "do": "select",
+   "slot": 8
+  },
+  {
+   "wait": 30,
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "secs": 12,
+   "do": "expect",
+   "realm": 0
+  },
+  {
+   "do": "tpsite",
+   "n": 3,
+   "off": 3,
+   "up": 2
+  },
+  {
+   "wait": 60,
+   "secs": 6,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 10,
+   "do": "find",
+   "key": "sk_cargo_crate",
+   "r": 12,
+   "go": [
+    0,
+    0,
+    2.6
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "do": "select",
+   "slot": 8
+  },
+  {
+   "do": "give",
+   "item": "stick",
+   "n": 1,
+   "hand": true
+  },
+  {
+   "wait": 5,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 4
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "secs": 1.5,
+   "do": "expect",
+   "find": "sk_cargo_crate",
+   "propOpen": "found",
+   "open": true
+  },
+  {
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 0
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left"
+  },
+  {
+   "wait": 10,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 4
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 20,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 0
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left"
+  },
+  {
+   "wait": 10,
+   "do": "give",
+   "item": "pressure_seal",
+   "n": 1
+  },
+  {
+   "wait": 20,
+   "do": "report"
+  },
+  {
+   "do": "select",
+   "slot": 0
+  },
+  {
+   "do": "look",
+   "yaw": 0,
+   "pitch": 60
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "secs": 12,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "give",
+   "item": "iron_ingot",
+   "n": 8
+  },
+  {
+   "do": "give",
+   "item": "glass_pane",
+   "n": 4
+  },
+  {
+   "do": "give",
+   "item": "slime_ball",
+   "n": 4
+  },
+  {
+   "wait": 5,
+   "do": "aimShip",
+   "what": "fault",
+   "key": "hull"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship repair 3"
+  },
+  {
+   "wait": 30,
+   "secs": 2,
+   "do": "expect",
+   "shipLevel": 3
+  },
+  {
+   "do": "select",
+   "slot": 8
+  },
+  {
+   "wait": 30,
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "secs": 12,
+   "do": "expect",
+   "realm": 0
+  },
+  {
+   "do": "tpsite",
+   "n": 4,
+   "off": 3,
+   "up": 2
+  },
+  {
+   "wait": 60,
+   "secs": 6,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 10,
+   "do": "find",
+   "key": "sk_cargo_crate",
+   "r": 12,
+   "go": [
+    0,
+    0,
+    2.6
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "do": "select",
+   "slot": 8
+  },
+  {
+   "do": "give",
+   "item": "stick",
+   "n": 1,
+   "hand": true
+  },
+  {
+   "wait": 5,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 4
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "secs": 1.5,
+   "do": "expect",
+   "find": "sk_cargo_crate",
+   "propOpen": "found",
+   "open": true
+  },
+  {
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 0
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left"
+  },
+  {
+   "wait": 10,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 4
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 20,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 0
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left"
+  },
+  {
+   "wait": 10,
+   "do": "give",
+   "item": "cargo_coil",
+   "n": 1
+  },
+  {
+   "wait": 20,
+   "do": "report"
+  },
+  {
+   "do": "tpsite",
+   "n": 5,
+   "off": 3,
+   "up": 2
+  },
+  {
+   "wait": 60,
+   "secs": 6,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 10,
+   "do": "find",
+   "key": "sk_cargo_crate",
+   "r": 12,
+   "go": [
+    0,
+    0,
+    2.6
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "do": "select",
+   "slot": 8
+  },
+  {
+   "do": "give",
+   "item": "stick",
+   "n": 1,
+   "hand": true
+  },
+  {
+   "wait": 5,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 4
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "secs": 1.5,
+   "do": "expect",
+   "find": "sk_cargo_crate",
+   "propOpen": "found",
+   "open": true
+  },
+  {
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 0
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left"
+  },
+  {
+   "wait": 10,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 4
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 20,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 0
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left"
+  },
+  {
+   "wait": 10,
+   "do": "give",
+   "item": "drive_core",
+   "n": 1
+  },
+  {
+   "wait": 20,
+   "do": "report"
+  },
+  {
+   "do": "tpsite",
+   "n": 6,
+   "off": 3,
+   "up": 2
+  },
+  {
+   "wait": 60,
+   "secs": 6,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 10,
+   "do": "find",
+   "key": "sk_cargo_crate",
+   "r": 12,
+   "go": [
+    0,
+    0,
+    2.6
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "do": "select",
+   "slot": 8
+  },
+  {
+   "do": "give",
+   "item": "stick",
+   "n": 1,
+   "hand": true
+  },
+  {
+   "wait": 5,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 4
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "secs": 1.5,
+   "do": "expect",
+   "find": "sk_cargo_crate",
+   "propOpen": "found",
+   "open": true
+  },
+  {
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 0
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left"
+  },
+  {
+   "wait": 10,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 4
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 20,
+   "do": "aimSlot",
+   "find": "sk_cargo_crate",
+   "slot": 0
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left"
+  },
+  {
+   "wait": 10,
+   "do": "give",
+   "item": "tank_valve",
+   "n": 1
+  },
+  {
+   "wait": 20,
+   "do": "report"
+  },
+  {
+   "do": "select",
+   "slot": 0
+  },
+  {
+   "do": "look",
+   "yaw": 0,
+   "pitch": 60
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "secs": 12,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "give",
+   "item": "gold_ingot",
+   "n": 4
+  },
+  {
+   "do": "give",
+   "item": "quartz",
+   "n": 4
+  },
+  {
+   "do": "give",
+   "item": "diamond",
+   "n": 1
+  },
+  {
+   "wait": 5,
+   "do": "aimShip",
+   "what": "fault",
+   "key": "cargo"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship repair 4"
+  },
+  {
+   "wait": 30,
+   "secs": 2,
+   "do": "expect",
+   "shipLevel": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 12"
+  },
+  {
+   "do": "wear",
+   "item": "patchwork_helmet"
+  },
+  {
+   "do": "wear",
+   "item": "patchwork_suit"
+  },
+  {
+   "do": "wear",
+   "item": "patchwork_boots"
+  },
+  {
+   "do": "give",
+   "item": "tether_post",
+   "n": 2
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 40"
+  },
+  {
+   "do": "travel",
+   "to": "moon"
+  },
+  {
+   "wait": 60,
+   "secs": 90,
+   "do": "expect",
+   "orbit": "moon"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "do": "look",
+   "yaw": 0,
+   "pitch": 0
+  },
+  {
+   "wait": 10,
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "secs": 12,
+   "do": "expect",
+   "realm": 5
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 60,
+   "secs": 2,
+   "do": "report"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "report"
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "moonsilver_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "moonsilver_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_moonsilver",
+   "n": 1,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "moonsilver_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "moonsilver_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_moonsilver",
+   "n": 2,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "moonsilver_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "moonsilver_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_moonsilver",
+   "n": 3,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "moonsilver_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "moonsilver_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_moonsilver",
+   "n": 4,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "moonsilver_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "moonsilver_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_moonsilver",
+   "n": 5,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "moonsilver_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "moonsilver_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_moonsilver",
+   "n": 6,
+   "atLeast": true
+  },
+  {
+   "wait": 10,
+   "do": "report"
+  },
+  {
+   "do": "select",
+   "slot": 0
+  },
+  {
+   "do": "look",
+   "yaw": 0,
+   "pitch": 60
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "secs": 12,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "give",
+   "item": "steel_ingot",
+   "n": 6
+  },
+  {
+   "do": "give",
+   "item": "moonsilver_ingot",
+   "n": 6
+  },
+  {
+   "do": "give",
+   "item": "coolant_cell",
+   "n": 2
+  },
+  {
+   "wait": 5,
+   "do": "aimShip",
+   "what": "fault",
+   "key": "drive"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship repair 5"
+  },
+  {
+   "wait": 30,
+   "secs": 2,
+   "do": "expect",
+   "shipLevel": 5
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 40"
+  },
+  {
+   "do": "travel",
+   "to": "rust"
+  },
+  {
+   "wait": 60,
+   "secs": 90,
+   "do": "expect",
+   "orbit": "rust"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "do": "look",
+   "yaw": 0,
+   "pitch": 0
+  },
+  {
+   "wait": 10,
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "secs": 12,
+   "do": "expect",
+   "realm": 6
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 60,
+   "secs": 2,
+   "do": "report"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "report"
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "ferrospar_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "ferrospar_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_ferrospar",
+   "n": 1,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "ferrospar_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "ferrospar_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_ferrospar",
+   "n": 2,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "ferrospar_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "ferrospar_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_ferrospar",
+   "n": 3,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "ferrospar_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "ferrospar_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_ferrospar",
+   "n": 4,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "ferrospar_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "ferrospar_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_ferrospar",
+   "n": 5,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "ferrospar_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "ferrospar_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_ferrospar",
+   "n": 6,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "heliotite_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "heliotite_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "heliotite_shard",
+   "n": 1,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "heliotite_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "heliotite_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "heliotite_shard",
+   "n": 2,
+   "atLeast": true
+  },
+  {
+   "wait": 10,
+   "do": "report"
+  },
+  {
+   "do": "select",
+   "slot": 0
+  },
+  {
+   "do": "look",
+   "yaw": 0,
+   "pitch": 60
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "secs": 12,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "give",
+   "item": "ferrospar_ingot",
+   "n": 6
+  },
+  {
+   "do": "give",
+   "item": "sunbrass_ingot",
+   "n": 2
+  },
+  {
+   "do": "give",
+   "item": "reed_fibre",
+   "n": 4
+  },
+  {
+   "wait": 5,
+   "do": "aimShip",
+   "what": "fault",
+   "key": "tank"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship repair 6"
+  },
+  {
+   "wait": 30,
+   "secs": 2,
+   "do": "expect",
+   "shipLevel": 6
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 40"
+  },
+  {
+   "do": "give",
+   "item": "star_lens",
+   "n": 1
+  },
+  {
+   "do": "give",
+   "item": "compass",
+   "n": 1
+  },
+  {
+   "do": "give",
+   "item": "filled_map",
+   "n": 1
+  },
+  {
+   "do": "give",
+   "item": "diamond",
+   "n": 1
+  },
+  {
+   "wait": 5,
+   "do": "aimShip",
+   "what": "fault",
+   "key": "nav"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship repair 7"
+  },
+  {
+   "wait": 30,
+   "secs": 2,
+   "do": "expect",
+   "shipLevel": 7
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 40"
+  },
+  {
+   "do": "travel",
+   "to": "thane"
+  },
+  {
+   "wait": 60,
+   "secs": 90,
+   "do": "expect",
+   "orbit": "thane"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "do": "look",
+   "yaw": 0,
+   "pitch": 0
+  },
+  {
+   "wait": 10,
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "secs": 12,
+   "do": "expect",
+   "realm": 9
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 60,
+   "secs": 2,
+   "do": "report"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "report"
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "cloudgold_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "cloudgold_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_cloudgold",
+   "n": 1,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "cloudgold_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "cloudgold_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_cloudgold",
+   "n": 2,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "cloudgold_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "cloudgold_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_cloudgold",
+   "n": 3,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "cloudgold_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "cloudgold_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_cloudgold",
+   "n": 4,
+   "atLeast": true
+  },
+  {
+   "wait": 10,
+   "do": "report"
+  },
+  {
+   "do": "select",
+   "slot": 0
+  },
+  {
+   "do": "look",
+   "yaw": 0,
+   "pitch": 60
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "secs": 12,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 40"
+  },
+  {
+   "do": "travel",
+   "to": "brimstone"
+  },
+  {
+   "wait": 60,
+   "secs": 90,
+   "do": "expect",
+   "orbit": "brimstone"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "do": "look",
+   "yaw": 0,
+   "pitch": 0
+  },
+  {
+   "wait": 10,
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "secs": 12,
+   "do": "expect",
+   "realm": 7
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 60,
+   "secs": 2,
+   "do": "report"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "report"
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R",
+   "hold": 3
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "fire_opal_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "fire_opal_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "fire_opal",
+   "n": 1,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "fire_opal_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "fire_opal_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "fire_opal",
+   "n": 2,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "ignium_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "ignium_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_ignium",
+   "n": 1,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "find",
+   "key": "ignium_ore",
+   "r": 64,
+   "nearest": true,
+   "max": 1,
+   "go": [
+    1.6,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0
+  },
+  {
+   "wait": 3,
+   "do": "lookAt",
+   "find": "ignium_ore"
+  },
+  {
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 420
+  },
+  {
+   "wait": 440,
+   "secs": 8,
+   "do": "expect",
+   "count": "raw_ignium",
+   "n": 2,
+   "atLeast": true
+  },
+  {
+   "wait": 10,
+   "do": "report"
+  },
+  {
+   "do": "select",
+   "slot": 0
+  },
+  {
+   "do": "look",
+   "yaw": 0,
+   "pitch": 60
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "secs": 12,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "give",
+   "item": "cloudgold_ingot",
+   "n": 4
+  },
+  {
+   "do": "give",
+   "item": "storm_glass",
+   "n": 4
+  },
+  {
+   "do": "give",
+   "item": "ignium_cell",
+   "n": 2
+  },
+  {
+   "do": "give",
+   "item": "star_chart",
+   "n": 1
+  },
+  {
+   "wait": 5,
+   "do": "aimShip",
+   "what": "fault",
+   "key": "jump"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship repair 8"
+  },
+  {
+   "wait": 30,
+   "secs": 2,
+   "do": "expect",
+   "shipLevel": 8
+  },
+  {
+   "wait": 20,
+   "do": "find",
+   "key": "nav_table",
+   "r": 20,
+   "go": [
+    1.3,
+    0,
+    1.3
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "screenLook",
+   "found": true,
+   "idx": 0,
+   "u": 0.62,
+   "v": 0.5
+  },
+  {
+   "wait": 30,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "wscreen": "engaged star-table STARS"
+  },
+  {
+   "wait": 20,
+   "do": "pad",
+   "button": "up"
+  },
+  {
+   "wait": 20,
+   "do": "pad",
+   "button": "up"
+  },
+  {
+   "wait": 10,
+   "do": "pad",
+   "button": "a"
+  },
+  {
+   "secs": 2,
+   "do": "expect",
+   "underWay": true
+  },
+  {
+   "wait": 10,
+   "do": "pad",
+   "button": "b"
+  },
+  {
+   "do": "shipState",
+   "arrive": true
+  },
+  {
+   "wait": 60,
+   "secs": 8,
+   "do": "expect",
+   "underWay": false,
+   "orbitPrefix": "s"
+  },
+  {
+   "wait": 10,
+   "do": "report"
+  },
+  {
+   "wait": 5,
+   "do": "quit"
+  }
+ ]
+}

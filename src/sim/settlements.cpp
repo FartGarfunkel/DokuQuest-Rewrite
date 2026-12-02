@@ -950,6 +950,20 @@ std::string settleCommand(CommandSource& src, const std::vector<std::string>& a)
     if (how == "out") { put(door - in * 4.5f + left * 1.5f, door + vec3(0, 1.8f, 0)); return "Before " + kind; }
     if (how == "door") { put(door + in * 1.0f, door + in * depth + vec3(0, 0.4f, 0)); return "In " + kind + "'s door"; }
     if (how == "back") { put(door + in * (depth - 1.2f) + left * 0.0f, door + vec3(0, 0.6f, 0)); return "At the back of " + kind; }
+    if (how == "gallery" || how == "stair") {   // a gallery (gen/settlements.cpp): on its deck looking down over the hall; at its stair's foot
+      if (b->h < 6) return "No gallery in " + kind;
+      if (how == "gallery") { put(door + in * (depth - 1.0f) + left * 1.0f + vec3(0, 3.05f, 0), door + in * 1.0f - left * 1.5f + vec3(0, 0.2f, 0)); return "On the gallery of " + kind; }
+      World& w = lv.world(p.realm);
+      for (int x = b->x0 + 1; x < b->x1; x++) for (int z = b->z0 + 1; z < b->z1; z++) {
+        const BlockId q = w.getBlock(x, b->doorAt.y + base, z);
+        if (q && (reg().tShape[q] == ShapeKind::Stairs || w.getCarve(x, b->doorAt.y + base, z))) {   // (a stair may be its planks chiselled)
+          const vec3 foot(x + 0.5f, (float)(b->doorAt.y + base), z + 0.5f);
+          put(foot - in * 2.6f + left * (glm::dot(foot - door, left) > 0 ? -1.2f : 1.2f) + vec3(0, 0.05f, 0), foot + in * 2.0f + vec3(0, 2.4f, 0));
+          return "At the foot of the gallery's stair in " + kind;
+        }
+      }
+      return "No stair in " + kind;
+    }
     if (how == "bed") {
       for (const SettleSpot& sp : P.spots) if ((sp.kind == "inn" || sp.kind == "bed") && sp.bld == (int)(b - P.blds.data())) {
         const vec3 bed = spotPos(sp);

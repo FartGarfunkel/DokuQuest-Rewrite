@@ -477,6 +477,7 @@ public:
       int b0 = hudPieceBegin(dl); drawBoss(s, dl, z, W); hudPieceEnd(a, dl, b0, "boss");
       drawBottom(s, dl, z, W, H0, vw, vh, eyeWater); drawDebug(s, dl, z);
       drawMinimap(s, dl, z, W);
+      if (!visorHudOn(s)) drawObjective(s, dl, W, H0, z, false);   // (the ship's next step: ui/visor_hud.h; on the glass with a helmet on)
     }
     // dimension name (dimIn 3.2 s)
     double dt = now() - h.dimAt;

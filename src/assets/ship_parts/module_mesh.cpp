@@ -35,16 +35,47 @@ vec2 rayHit(const std::vector<vec2>& P, vec2 c, vec2 d) {
 }
 
 // a face at z across an outline with a round hole (or none: r 0), facing `face`
-void holedFace(Builder& b, const std::vector<vec2>& P, vec2 c, float r, float z, int mat, vec3 face, int segs = 16) {
+// a round doorway's sill: the room's own floor at its bulkhead (a measured room's floor may stand a hair over the deck), so
+// the doorway's foot, its tunnel and the faces round it meet the floors either side with no crack
+float doorSill(const Shape& s) {
+  std::vector<vec2> h;
+  if (!sectionAt(s, s.zRoom(), true, h) || h.empty()) return 0.f;
+  float y = 1e9f; for (const vec2& q : h) y = std::min(y, q.y);
+  return std::clamp(y, 0.f, 0.1f);
+}
+void holedFace(Builder& b, const std::vector<vec2>& P, vec2 c, float r, float z, int mat, vec3 face, int segs = 16, float sill = 0.f) {
   if (r <= 0.f) { std::vector<vec3> V; for (const vec2& p : P) V.push_back(at(p, z)); b.poly(V, mat, face); return; }
   std::vector<vec3> O, I;
   for (int k = 0; k < segs; k++) {
     const float a = TAU * ((float)k + 0.5f) / (float)segs;
     const vec2 d(std::cos(a), std::sin(a));
-    vec2 h = c + d * r; h.y = std::max(h.y, 0.f);   // (the doorway's sill flat on the floor)
+    vec2 h = c + d * r; h.y = std::max(h.y, sill);   // (the doorway's sill flat on the room's floor)
     O.push_back(at(rayHit(P, c, d), z)); I.push_back(at(h, z));
   }
-  for (int k = 0; k < segs; k++) { const int j = (k + 1) % segs; b.quad(I[(size_t)k], I[(size_t)j], O[(size_t)j], O[(size_t)k], mat, face); }
+  // each sector from the doorway's rim out to the outline, the outline's own corners in it kept (a straight run from one
+  // ray's hit to the next cut across a corner: the owner saw the sky through the slivers left where the walls meet it)
+  const float span = TAU / (float)segs;
+  for (int k = 0; k < segs; k++) {
+    const int j = (k + 1) % segs;
+    const float a0 = TAU * ((float)k + 0.5f) / (float)segs;
+    std::vector<std::pair<float, vec3>> corners;
+    for (const vec2& q : P) {
+      const vec2 v = q - c;
+      if (glm::dot(v, v) < 1e-8f) continue;
+      const float rel = std::fmod(std::atan2(v.y, v.x) - a0 + 2.f * TAU, TAU);
+      if (rel > 1e-4f && rel < span - 1e-4f) corners.push_back({rel, at(q, z)});
+    }
+    if (corners.empty()) { b.quad(I[(size_t)k], I[(size_t)j], O[(size_t)j], O[(size_t)k], mat, face); continue; }
+    std::sort(corners.begin(), corners.end(), [](const auto& x, const auto& y) { return x.first < y.first; });
+    std::vector<vec3> chain{O[(size_t)k]};
+    for (const auto& cv : corners) chain.push_back(cv.second);
+    chain.push_back(O[(size_t)j]);
+    // (the first ray's rim corner fanned over the run out along the outline to halfway, the second's over the rest)
+    const size_t half = chain.size() / 2;
+    for (size_t m = 0; m < half; m++) b.tri(I[(size_t)k], chain[m], chain[m + 1], mat, face);
+    for (size_t m = half; m + 1 < chain.size(); m++) b.tri(I[(size_t)j], chain[m], chain[m + 1], mat, face);
+    b.tri(I[(size_t)k], chain[half], I[(size_t)j], mat, face);
+  }
 }
 
 // a frame bar along p..q, its face out along `out`, `w` wide, standing from `in` deep inside to a little proud
@@ -355,7 +386,7 @@ void moduleMesh(Builder& b, const Shape& s, const ModuleLook& L) {
     std::vector<vec3> V; for (const vec2& p : P) V.push_back(at(p, s.st.back().z));
     if (!s.openFront) b.poly(V, matPlate(L.nose) ? M_MID_B : L.nose, fwd);   // (a free polygon: a fill, its picture by position)
     else endRing(b, s, s.zNose(), fwd, matPlate(L.flange) ? M_MID_B : L.flange);
-    if (!s.openBack) holedFace(b, fullSection(s.st.front().out), vec2(0.f, s.doorY), s.door && b.detail ? s.doorR : 0.f, s.zBack(), L.flange, -fwd);
+    if (!s.openBack) holedFace(b, fullSection(s.st.front().out), vec2(0.f, s.doorY), s.door && b.detail ? s.doorR : 0.f, s.zBack(), L.flange, -fwd, 16, doorSill(s));
     else endRing(b, s, s.zBack(), -fwd, matPlate(L.flange) ? M_MID_B : L.flange);
   }
   if (!b.detail) return;
@@ -407,14 +438,15 @@ void moduleMesh(Builder& b, const Shape& s, const ModuleLook& L) {
   }
   // ---- the bulkhead's face toward the room, its doorway a short tunnel through to the flange, a lit ring round it
   const vec2 dc(0.f, s.doorY);
-  if (!s.openBack) holedFace(b, fullSection(R.front().in), dc, s.door ? s.doorR : 0.f, R.front().z, wallFill, fwd);
+  const float sill = doorSill(s);
+  if (!s.openBack) holedFace(b, fullSection(R.front().in), dc, s.door ? s.doorR : 0.f, R.front().z, wallFill, fwd, 16, sill);
   if (s.door && !s.openBack) {
     const int segs = 16;
     std::vector<vec3> P0, P1, G0, G1;
     for (int k = 0; k < segs; k++) {
       const float a = TAU * ((float)k + 0.5f) / (float)segs;
-      vec2 h = dc + vec2(std::cos(a), std::sin(a)) * s.doorR; h.y = std::max(h.y, 0.f);
-      vec2 g = dc + vec2(std::cos(a), std::sin(a)) * (s.doorR + 0.09f); g.y = std::max(g.y, 0.f);
+      vec2 h = dc + vec2(std::cos(a), std::sin(a)) * s.doorR; h.y = std::max(h.y, sill);
+      vec2 g = dc + vec2(std::cos(a), std::sin(a)) * (s.doorR + 0.09f); g.y = std::max(g.y, sill);
       P0.push_back(at(h, s.zBack())); P1.push_back(at(h, R.front().z));
       G0.push_back(at(h, R.front().z + s.dir * 0.015f)); G1.push_back(at(g, R.front().z + s.dir * 0.015f));
     }

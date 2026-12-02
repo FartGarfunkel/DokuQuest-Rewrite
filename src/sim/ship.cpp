@@ -167,28 +167,54 @@ vec3 landingSite(Level& lv, int realm) {
 }
 
 // ---- the debris sites: where the ship's lost parts came down, round where you first beamed down ----
-// shipRec "sites": [{n, x, z, placed, found}]; made once the world's start is known, each built when its land is loaded
+// shipRec "sites": [{n, x, z, placed, found}]; made once the world's start is known, each built when its land is loaded.
+// Their rings are the open-space reference's opening: its crash site 150-600 blocks from the start, its shelter 500-1000;
+// ours stay within that, the first close (a short walk), each next a little further out (the first-hour pass: they were
+// 1,000-3,600 blocks out from the third on, a 1-2 km walk before the ship could fly)
+}  // namespace
+const float SITE_RING[6][2] = {{150, 260}, {200, 340}, {260, 420}, {320, 500}, {400, 600}, {450, 650}};
+bool shipSiteSpot(i32 seed, vec3 spawn, int n, const DimGenerator* g, int& bx, int& bz) {
+  if (n < 1 || n > 6) return false;
+  // somewhere in its ring, on dry land (the land's plan: no water over it), a dozen tries
+  for (int t = 0; t < 12; t++) {
+    const u32 h = hash32((i32)(seed & 0x7fffffff), n, 911 + t, 3);
+    const float ang = (h % 10000) / 10000.f * TAU, d = SITE_RING[n - 1][0] + ((h >> 14) % 1000) / 1000.f * (SITE_RING[n - 1][1] - SITE_RING[n - 1][0]);
+    bx = (int)std::lround(spawn.x + std::sin(ang) * d); bz = (int)std::lround(spawn.z - std::cos(ang) * d);
+    if (!g) break;
+    ColumnSample cs; g->sample(bx, bz, cs);
+    if (cs.water < 0 && cs.height > 0) break;
+  }
+  return true;
+}
+float shipSiteRingMax(int n) { return n >= 1 && n <= 6 ? SITE_RING[n - 1][1] : 0.f; }
 void makeSites(Level& lv) {
   json& rec = shipRec(lv);
-  if (rec.contains("sites") || lv.info.spawn.y < 0) return;
-  json sites = json::array();
-  static const float RING[6][2] = {{180, 520}, {260, 600}, {1000, 1700}, {1200, 2000}, {2000, 3000}, {2400, 3600}};
+  if (lv.info.spawn.y < 0) return;
   const DimGenerator* g = lv.gen ? lv.gen->forDim(DIM_OVERWORLD) : nullptr;
-  for (int n = 1; n <= 6; n++) {
-    // somewhere in its ring, on dry land (the land's plan: no water over it), a dozen tries
-    int bx = 0, bz = 0;
-    for (int t = 0; t < 12; t++) {
-      const u32 h = hash32((i32)(lv.info.seed & 0x7fffffff), n, 911 + t, 3);
-      const float ang = (h % 10000) / 10000.f * TAU, d = RING[n - 1][0] + ((h >> 14) % 1000) / 1000.f * (RING[n - 1][1] - RING[n - 1][0]);
-      bx = (int)std::lround(lv.info.spawn.x + std::sin(ang) * d); bz = (int)std::lround(lv.info.spawn.z - std::cos(ang) * d);
-      if (!g) break;
-      ColumnSample cs; g->sample(bx, bz, cs);
-      if (cs.water < 0 && cs.height > 0) break;
+  if (rec.contains("sites")) {
+    // a world whose sites were made on the old far rings: the ones not yet built (nobody has been near) come in to the
+    // new rings, once; the ones built or found stay where they are
+    if (rec.value("sitesV", 0) >= 2 || !rec["sites"].is_array()) return;
+    rec["sitesV"] = 2;
+    for (json& s : rec["sites"]) {
+      const int n = s.value("n", 0);
+      if (s.value("placed", false) || s.value("found", false) || n < 1 || n > 6) continue;
+      const float d = std::hypot(s.value("x", 0) - lv.info.spawn.x, s.value("z", 0) - lv.info.spawn.z);
+      if (d <= shipSiteRingMax(n) * 1.25f) continue;
+      int bx = 0, bz = 0;
+      if (shipSiteSpot((i32)lv.info.seed, vec3(lv.info.spawn), n, g, bx, bz)) { s["x"] = bx; s["z"] = bz; }
     }
+    return;
+  }
+  json sites = json::array();
+  for (int n = 1; n <= 6; n++) {
+    int bx = 0, bz = 0;
+    shipSiteSpot((i32)lv.info.seed, vec3(lv.info.spawn), n, g, bx, bz);
     sites.push_back({{"n", n}, {"x", bx}, {"z", bz}, {"placed", false}, {"found", false}});
   }
-  rec["sites"] = sites;
+  rec["sites"] = sites; rec["sitesV"] = 2;
 }
+namespace {
 json* siteOf(Level& lv, int n) {
   json& rec = shipRec(lv);
   if (!rec.contains("sites")) return nullptr;
@@ -315,6 +341,7 @@ void writeStatus(Level& lv) {
 }
 
 u8 roomFacing(World& w, ivec3 p);   // (below)
+void setKeepingPlace(World& w, int x, int y, int z, BlockId id, u8 meta);   // (below)
 // a repair done: the panel becomes working kit, what it brings back comes back
 void finishRepair(Level& lv, Player& p, const Repair& r) {
   World& w = lv.world(REALM_SHIP);
@@ -323,7 +350,7 @@ void finishRepair(Level& lv, Player& p, const Repair& r) {
   const ivec3 spot = spotOf(lv, r);
   const vec3 at = vec3(spot.x + 0.5f, b + spot.y + 0.5f, spot.z + 0.5f);
   const BlockId fixed = reg().blockId(r.fixed == "@hull" ? Ly.hullBlock : r.fixed);   // ("@hull": the design's own plating)
-  w.setBlock(spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"), fixed ? roomFacing(w, ivec3(spot.x, b + spot.y, spot.z)) : 0);
+  setKeepingPlace(w, spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"), fixed ? roomFacing(w, ivec3(spot.x, b + spot.y, spot.z)) : 0);
   shipRec(lv)["level"] = r.n;
   if (r.key == "couplings") {   // full power: the last lamps
     const BlockId lit = reg().blockId(Ly.litLamp) ? reg().blockId(Ly.litLamp) : reg().blockId("sea_lantern");
@@ -376,6 +403,19 @@ std::string stillNeeds(Level& lv, Player& p, const Repair& r) {
   for (auto& [k, c] : r.needs) { const int have = bags.count(k); if (have < c) missing += std::string(missing.empty() ? "" : ", ") + std::to_string(c - have) + " " + itemLabel(k); }
   return missing;
 }
+}  // namespace
+bool shipNextRepair(Level& lv, Player* p, RepairNext& out) {
+  const Repair* r = nextRepair(lv);
+  if (!r) return false;
+  out = RepairNext{};
+  out.n = r->n; out.key = r->key; out.name = r->name; out.part = r->part; out.locked = r->locked; out.site = r->site;
+  Bags bags{p ? &p->inv : nullptr, nullptr};
+  out.partHeld = r->part.empty() || (p && bags.count(r->part) >= 1);
+  if (json* s = siteOf(lv, r->site)) { out.siteKnown = true; out.siteFound = s->value("found", false); out.siteAt = ivec3(s->value("x", 0), s->value("y", 0), s->value("z", 0)); }
+  for (auto& [k, c] : r->needs) { const int have = p ? bags.count(k) : 0; if (have < c) out.missing.push_back({k, c - have}); }
+  return true;
+}
+namespace {
 // fuel cells from your hand into the tank (or, while it's cracked, its reserve bay)
 void pourFuel(Level& lv, Player& p, ivec3 at) {
   int fuel = shipFuel(lv);
@@ -403,6 +443,14 @@ u8 roomFacing(World& w, ivec3 p) {
 }
 // an emergency light lit or out (out: the design's dark beacon, or gone), a beacon facing off the wall beside it (its back
 // to the wall: meta 0..3 the wall toward -z, +x, +z, -x)
+// a fitting swapped for another of its shape where it stands (a lamp lit or out, a panel mended): it keeps its place in its
+// cell (world/placement.h: set flush on its wall, gen/ship_designs.cpp), which a block's change would clear
+void setKeepingPlace(World& w, int x, int y, int z, BlockId id, u8 meta) {
+  const PlaceRec* r = w.placeRec(x, y, z);
+  const PlaceRec keep = r ? *r : PlaceRec{};
+  w.setBlock(x, y, z, id, meta);
+  if (!keep.empty() && id && reg().block(id).has("lowpoly")) w.setPlaceRec(x, y, z, keep);
+}
 void setEmergency(World& w, const ShipLayout& Ly, ivec3 e, bool lit) {
   const int b = dimBase(DIM_OVERWORLD);
   const std::string& key = lit ? Ly.emergencyLamp : Ly.emergencyOff;
@@ -412,7 +460,7 @@ void setEmergency(World& w, const ShipLayout& Ly, ivec3 e, bool lit) {
     static const ivec3 N[4] = {{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}};
     for (u8 k = 0; k < 4; k++) if (reg().tOpaque[w.getBlock(e.x + N[k].x, b + e.y, e.z + N[k].z)]) { meta = k; break; }   // (the wall, not a crate)
   }
-  w.setBlock(e.x, b + e.y, e.z, id, meta);
+  setKeepingPlace(w, e.x, b + e.y, e.z, id, meta);
 }
 // an emergency light's place still holds one (lit or out, or the old red torch an older ship has), or nothing: a light
 // the crew broke or built over is left alone
@@ -452,7 +500,7 @@ void upgradeKit(Level& lv) {
     if (r.n > shipLevel(lv) || r.fixed.empty() || r.fixed == "@hull") continue;
     const ivec3 s = spotOf(lv, r), g(s.x, b + s.y, s.z);
     const BlockId c = w.getBlock(g.x, g.y, g.z), now = reg().blockId(r.fixed);
-    if (now && c != now && (c == oldA || c == oldB || c == oldC)) w.setBlock(g.x, g.y, g.z, now, roomFacing(w, g));
+    if (now && c != now && (c == oldA || c == oldB || c == oldC)) setKeepingPlace(w, g.x, g.y, g.z, now, roomFacing(w, g));
   }
   if (Ly.key != "scout") return;
   const int D = SHIP_DECK_Y;
@@ -462,6 +510,42 @@ void upgradeKit(Level& lv) {
   auto turn = [&](ivec3 p, const char* key, u8 meta) { if (w.getBlock(p.x, b + p.y, p.z) == reg().blockId(key)) w.setBlock(p.x, b + p.y, p.z, reg().blockId(key), meta); };
   turn(Ly.fabricator, "fabricator", 5); turn(Ly.breaker, "breaker_panel", 5);   // (six-way: their fronts toward +x, into the room)
   turn(ivec3(-3, D, 8), "fuel_tank", 3); turn(ivec3(3, D, 8), "life_support", 1);
+}
+
+// a scout built before its fittings were set onto its rooms' real walls (the owner, 2026-12-02): once, the first time it's
+// loaded, each fitting the design sets flush (gen/ship_designs.cpp, ShipBuilt::placed) takes its place where it still
+// stands as built; the galley counter becomes the maintenance bench (its own pegboard: the tool rack over it goes); the
+// tank's burnt panel (or the tank it was mended into), set in the stern's wall at head height, goes to the deck below it
+// beside the other tank; the hull's patch is the wall's own mesh again
+void upgradeFit(Level& lv) {
+  json& rec = shipRec(lv);
+  if (rec.value("fitV1", false)) return;
+  rec["fitV1"] = true;
+  const ShipLayout& Ly = layout(lv);
+  if (Ly.key != "scout" && Ly.key != "scout_c9") return;
+  World& w = lv.world(REALM_SHIP);
+  const int b = dimBase(DIM_OVERWORLD), D = SHIP_DECK_Y;
+  auto id = [](const char* k) { return reg().blockId(k); };
+  if (w.getBlock(2, b + D, -1) == id("sk_galley_counter")) {
+    w.setBlock(2, b + D, -1, id("sk_maint_bench"), 1);
+    if (w.getBlock(2, b + D + 1, -1) == id("sk_tool_rack")) w.setBlock(2, b + D + 1, -1, AIR);
+  }
+  const BlockId tank = w.getBlock(-3, b + D + 2, 9);
+  if ((tank == id("ship_fault") || tank == id("fuel_tank")) && w.getBlock(-2, b + D, 9) == AIR) {
+    if (const json* e = w.blockEntity(-3, b + D + 2, 9)) { const json keep = *e; w.setBlockEntity(-2, b + D, 9, keep); w.setBlockEntity(-3, b + D + 2, 9, nullptr); }
+    w.setBlock(-2, b + D, 9, tank, roomFacing(w, ivec3(-2, b + D, 9)));
+    w.setBlock(-3, b + D + 2, 9, id("sk_hull_cell"));
+  }
+  if (w.getBlock(-3, b + D + 1, -3) == id("sk_frame")) w.setBlock(-3, b + D + 1, -3, id("sk_hull_cell"));
+  const ShipBuilt& B = shipBuilt(Ly.key);
+  for (auto& [k, r] : B.placed) {
+    auto [x, y, z] = k;
+    const auto it = B.cells.find(k);
+    if (it == B.cells.end()) continue;
+    const BlockId now = w.getBlock(x, b + y, z), was = it->second.id;
+    const bool kin = now == was || (reg().block(now).has("lowpoly") && reg().block(was).has("lowpoly") && reg().block(now).str("shape") == reg().block(was).str("shape"));   // (lit or out, burnt or mended)
+    if (kin) w.setPlaceRec(x, b + y, z, r);
+  }
 }
 
 // the main breaker thrown: the first lamps come up white, the red emergency lights go out, the status board says so
@@ -643,6 +727,7 @@ struct ShipSystem : LevelSystem {
     }
     if (t >= 3 + cruise) {
       const bool jumped = T.value("jump", false);   // (read before the trip's record goes)
+      if (jumped) rec["jumps"] = rec.value("jumps", 0) + 1;   // (the story's "Past the Rim": sim/rpg.cpp)
       rec["orbit"] = to; rec.erase("travel");
       galaxyMarkVisited(galaxyRec(lv), galaxySystemKeyOf(to), lv.info.day);   // (the galaxy map marks it)
       shipSound(lv, jumped ? "ship_jump_out" : "ship_arrive", drivePos(lv), 80);
@@ -695,6 +780,7 @@ struct ShipSystem : LevelSystem {
     commissionTick(lv);
     if (!lv.info.data.value("ship", json::object()).value("lightsKit", false) && shipLoaded(lv)) upgradeLights(lv);
     if (!lv.info.data.value("ship", json::object()).value("kitV2", false) && shipLoaded(lv)) upgradeKit(lv);
+    if (!lv.info.data.value("ship", json::object()).value("fitV1", false) && shipLoaded(lv)) upgradeFit(lv);
     for (auto& e : lv.entities()) {
       if (!e || e->removed || !e->isPlayer()) continue;
       Player& p = *static_cast<Player*>(e.get());
@@ -1112,6 +1198,10 @@ std::map<std::string, float> shipStats(Level& lv) {
 }
 void setShipTechStats(ShipTechStatsFn f) { g_techStats = std::move(f); }
 double shipJumpRange(Level& lv) { return shipLevel(lv) >= repairNo("jump") ? galaxyJumpRange(shipStats(lv)) : 0.0; }
+bool shipHasJumped(Level& lv) {
+  const json& rec = shipRec(lv);
+  return rec.value("jumps", 0) > 0 || shipStarKey(lv) != "home";   // (an older save's ship out at another star has jumped)
+}
 std::string shipStarKey(Level& lv) {
   const json& rec = shipRec(lv);
   if (underWay(lv) && rec["travel"].is_object() && rec["travel"].contains("from")) return rec["travel"].value("from", std::string("home"));
@@ -1226,7 +1316,7 @@ int shipDebugRepair(Level& lv, Player* p, int upTo) {
     if (r.n > upTo || r.n <= shipLevel(lv)) continue;
     const ivec3 spot = spotOf(lv, r);
     const BlockId fixed = reg().blockId(r.fixed == "@hull" ? Ly.hullBlock : r.fixed);
-    if (spot.y > -1000) w.setBlock(spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"), fixed ? roomFacing(w, ivec3(spot.x, b + spot.y, spot.z)) : 0);
+    if (spot.y > -1000) setKeepingPlace(w, spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"), fixed ? roomFacing(w, ivec3(spot.x, b + spot.y, spot.z)) : 0);
     shipRec(lv)["level"] = r.n;
     if (r.key == "couplings") for (size_t i = Ly.mainLamps; i < Ly.lamps.size(); i++) w.setBlock(Ly.lamps[i].x, b + Ly.lamps[i].y, Ly.lamps[i].z, lit);
   }

@@ -26,7 +26,72 @@ vec3 worktableCellSpot(int cell) {
   const float w = (g_grid.z - g_grid.x) / 3, d = (g_grid.w - g_grid.y) / 3;
   return vec3(g_grid.x + (cell % 3 + 0.5f) * w, 1.f, g_grid.y + (cell / 3 + 0.5f) * d);
 }
-vec3 worktableCellCenter(const World& w, ivec3 at, int cell) { return placeWorld(w, at, worktableCellSpot(cell)); }
+// ---- a bench's own top (sim/worktable.h WorkTop)
+const WorkTop* worktopOfProp(const std::string& prop) {
+  // the maintenance bench: its 3 x 3 inlaid in its steel top, left of the vice (assets/prop_ship_fittings.cpp draws it here)
+  static const WorkTop BENCH{0.676f, -0.29f, -0.22f, 0.25f, 0.32f};
+  return prop == "maint_bench" ? &BENCH : nullptr;
+}
+const WorkTop* worktopAt(const World& w, ivec3 at) {
+  const BlockId id = w.getBlock(at.x, at.y, at.z);
+  return id ? worktopOfProp(reg().block(id).str("lowpoly")) : nullptr;
+}
+namespace {
+// a bench's model point in its cell's own frame (0..1), and back: turned as its block is (its back toward -z at meta 0, +x at
+// 1, +z at 2, -x at 3: assets/prop_lowpoly.h propCellMatrix)
+vec3 benchToCell(const World& w, ivec3 at, vec3 m) {
+  static const float TURN[4] = {0.f, -PI / 2, PI, PI / 2};
+  const float a = TURN[w.getMeta(at.x, at.y, at.z) & 3], c = std::cos(a), s = std::sin(a);
+  return vec3(0.5f + m.x * c + m.z * s, 0.5f + m.y, 0.5f - m.x * s + m.z * c);
+}
+vec3 cellToBench(const World& w, ivec3 at, vec3 l) {
+  static const float TURN[4] = {0.f, -PI / 2, PI, PI / 2};
+  const float a = TURN[w.getMeta(at.x, at.y, at.z) & 3], c = std::cos(a), s = std::sin(a);
+  const float x = l.x - 0.5f, z = l.z - 0.5f;
+  return vec3(x * c - z * s, l.y - 0.5f, x * s + z * c);
+}
+}  // namespace
+vec3 worktableCellSpot(const World& w, ivec3 at, int cell) {
+  const WorkTop* t = worktopAt(w, at);
+  if (!t) return worktableCellSpot(cell);
+  const float cw = (t->x1 - t->x0) / 3, cd = (t->z1 - t->z0) / 3;
+  return benchToCell(w, at, vec3(t->x0 + (cell % 3 + 0.5f) * cw, t->y, t->z0 + (cell / 3 + 0.5f) * cd));
+}
+int worktableCellAt(const World& w, ivec3 at, vec3 l) {
+  const WorkTop* t = worktopAt(w, at);
+  if (!t) return worktableCellAt(l);
+  const vec3 m = cellToBench(w, at, l);
+  const float e = 0.015f;
+  if (m.x < t->x0 - e || m.x > t->x1 + e || m.z < t->z0 - e || m.z > t->z1 + e) return -1;
+  const int cx = std::clamp((int)std::floor((m.x - t->x0) / (t->x1 - t->x0) * 3), 0, 2), cz = std::clamp((int)std::floor((m.z - t->z0) / (t->z1 - t->z0) * 3), 0, 2);
+  return cz * 3 + cx;
+}
+float worktableTopY(const World& w, ivec3 at) { const WorkTop* t = worktopAt(w, at); return t ? t->y + 0.5f : 1.f; }
+void worktableCellCorners(const World& w, ivec3 at, int cell, vec3 out[4]) {
+  const WorkTop* t = worktopAt(w, at);
+  if (!t) {
+    const vec4 gr = g_grid; const float cw = (gr.z - gr.x) / 3, cd = (gr.w - gr.y) / 3;
+    const float x0 = gr.x + (cell % 3) * cw, z0 = gr.y + (cell / 3) * cd;
+    out[0] = vec3(x0, 1, z0); out[1] = vec3(x0 + cw, 1, z0); out[2] = vec3(x0 + cw, 1, z0 + cd); out[3] = vec3(x0, 1, z0 + cd);
+    return;
+  }
+  const float cw = (t->x1 - t->x0) / 3, cd = (t->z1 - t->z0) / 3, x0 = t->x0 + (cell % 3) * cw, z0 = t->z0 + (cell / 3) * cd;
+  out[0] = benchToCell(w, at, vec3(x0, t->y, z0)); out[1] = benchToCell(w, at, vec3(x0 + cw, t->y, z0));
+  out[2] = benchToCell(w, at, vec3(x0 + cw, t->y, z0 + cd)); out[3] = benchToCell(w, at, vec3(x0, t->y, z0 + cd));
+}
+float worktableCellSize(const World& w, ivec3 at) {
+  const WorkTop* t = worktopAt(w, at);
+  return t ? (t->x1 - t->x0) / 3 : (g_grid.z - g_grid.x) / 3;
+}
+vec3 worktableCellCenter(const World& w, ivec3 at, int cell) { return placeWorld(w, at, worktableCellSpot(w, at, cell)); }
+vec3 worktableResultSpot(const World& w, ivec3 at) {   // 0.38 over the middle of its squares
+  const vec3 m = (worktableCellSpot(w, at, 4));
+  return placeWorld(w, at, vec3(m.x, m.y + 0.38f, m.z));
+}
+float worktableYawOff(const World& w, ivec3 at) {   // (a bench's squares turn with its facing too)
+  static const float TURN[4] = {0.f, -PI / 2, PI, PI / 2};
+  return placeYaw(w, at) + (worktopAt(w, at) ? TURN[w.getMeta(at.x, at.y, at.z) & 3] : 0.f);
+}
 static bool offGridAt(vec3 l) {
   const float e = 0.015f;
   return l.x < g_grid.x - e || l.x > g_grid.z + e || l.z < g_grid.y - e || l.z > g_grid.w + e;
@@ -41,11 +106,12 @@ int worktableCellAt(vec3 l) {
 }
 bool worktableOffGrid(const World& w, const RayHit& hit) {
   if (!hit.hit || hit.normal.y != 1) return false;
+  if (worktopAt(w, hit.block)) return worktableCellAt(w, hit.block, placeLocal(w, hit.block, hit.point)) < 0;   // (a bench: its inlaid squares)
   return offGridAt(placeLocal(w, hit.block, hit.point));   // (in the table's own frame: it may have been set down turned)
 }
 int worktableCell(const World& w, const RayHit& hit) {
   if (!hit.hit || hit.normal.y != 1) return -1;
-  return worktableCellAt(placeLocal(w, hit.block, hit.point));
+  return worktableCellAt(w, hit.block, placeLocal(w, hit.block, hit.point));
 }
 
 std::array<int, 9> worktableOrder(float yaw) {
@@ -109,7 +175,7 @@ std::string worktableLayout(Level& lv, Player& p, World& w, ivec3 at, int recipe
     if (!got) { const std::string why = "You haven't got all it takes: " + ingredientLabel(want); toast(lv, p, why); return why; }
   }
   for (int c = 0; c < 9; c++) worktableTake(lv, p, w, at, c);
-  const std::array<int, 9> order = worktableOrder(p.yaw - placeYaw(w, at));
+  const std::array<int, 9> order = worktableOrder(p.yaw - worktableYawOff(w, at));
   for (int k = 0; k < 9; k++) {
     if (lay[k].empty()) continue;
     for (auto& b : p.inv) if (matches(lay[k], b)) { worktablePut(lv, p, w, at, order[k], b); break; }
@@ -141,7 +207,7 @@ CraftMatch worktableMatch(World& w, ivec3 at, float yaw, bool immersiveWorld) {
   std::vector<ItemStack> g = gridAt(w, at);
   recipeGate().immersive = immersiveWorld; recipeGate().shipLevel = w.shipLevel; recipeGate().fabricator = reg().block(w.getBlock(at.x, at.y, at.z)).has("fabricator");
   std::array<int, 9> ord;
-  return matchAround(g, yaw - placeYaw(w, at), ord);
+  return matchAround(g, yaw - worktableYawOff(w, at), ord);
 }
 
 bool worktableCraft(Level& lv, Player& p, World& w, ivec3 at) {
@@ -150,7 +216,7 @@ bool worktableCraft(Level& lv, Player& p, World& w, ivec3 at) {
   if (empty) return false;
   recipeGate().immersive = w.immersive; recipeGate().shipLevel = w.shipLevel; recipeGate().fabricator = reg().block(w.getBlock(at.x, at.y, at.z)).has("fabricator");
   std::array<int, 9> ord;
-  CraftMatch r = matchAround(g, p.yaw - placeYaw(w, at), ord);
+  CraftMatch r = matchAround(g, p.yaw - worktableYawOff(w, at), ord);
   if (!r) { toast(lv, p, "Those make nothing yet"); return false; }
   std::vector<ItemStack> rg(9); for (int i = 0; i < 9; i++) rg[i] = g[ord[i]];
   ItemStack out = r.result();
@@ -189,7 +255,7 @@ bool worktableResultAlong(World& w, vec3 eye, vec3 dir, float maxT, float yaw, i
     const vec3 q = eye + dir * t;
     const ivec3 b((int)std::floor(q.x), (int)std::floor(q.y) - 1, (int)std::floor(q.z));
     if (!reg().block(w.getBlock(b.x, b.y, b.z)).has("table")) continue;
-    if (glm::distance(q, placeWorld(w, b, vec3(0.5f, 1.38f, 0.5f))) > 0.3f) continue;
+    if (glm::distance(q, worktableResultSpot(w, b)) > 0.3f) continue;
     if (!worktableMatch(w, b, yaw, w.immersive)) continue;
     at = b; return true;
   }

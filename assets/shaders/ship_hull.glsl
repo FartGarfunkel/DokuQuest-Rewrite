@@ -88,7 +88,7 @@ void main() {
   vec3 lit = lightingAt(vLight.x, vLight.y, false, vRel, n) * (vec3(fill) + uSunCol * (0.58 * sun));
   if (vCol.a > 0.05 && vCol.a < 0.2) {   // (a room's own face: its lamps light it as they light the props beside it)
     float face = n.y > 0.5 ? 1.0 : n.y < -0.5 ? 0.55 : 0.68 + 0.12 * abs(n.x);
-    lit = max(lit, lightingAt(0.0, vLight.y, false, vRel, n) * face);
+    lit = max(lit, lightingAtBlock(vLight.y, vRel, n) * face);
   }
   if (uGlass > 0.0) {   // a pane: its tint lit like the hull, a glancing look and a sheen band brighter and less clear
     float glance = 1.0 - abs(dot(n, normalize(-v)));

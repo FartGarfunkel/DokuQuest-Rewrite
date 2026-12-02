@@ -3,6 +3,7 @@
 #include "assets/prop_parts.h"
 #include "assets/item_lowpoly_kit.h"
 #include <map>
+#include <set>
 #include <mutex>
 
 namespace dq {
@@ -18,7 +19,7 @@ struct Table { std::vector<std::string> names; std::map<std::string, DataProp> p
 const Table& table() {
   static const Table T = [] {
     Table t;
-    for (const char* file : {"props_space.json", "props_settle.json"}) {   // (the space furniture and the refiners; the settlements' kit)
+    for (const char* file : {"props_space.json", "props_settle.json", "props_interior.json"}) {   // (the space furniture and the refiners; the settlements' kit; the rooms' small things)
     auto j = readJson(dataDir() / "space" / file);
     if (!j || !j->contains("props") || !(*j)["props"].is_object()) continue;
     for (auto& [name, d] : (*j)["props"].items()) {
@@ -29,9 +30,8 @@ const Table& table() {
       p.paints = d.value("paints", json::object()); p.ops = d.value("ops", json::array());
       if (d.contains("open") && d["open"].is_object()) {
         const json& o = d["open"];
-        if (o.contains("lid") && o["lid"].is_array() && o["lid"].size() >= 3) {   // a lid above the seam, hinged along its back top edge, thrown back
-          p.opens = true; p.opening.parts = 1; p.opening.splitY = o["lid"][0].get<float>();
-          p.opening.hinge[0] = {vec3(0, o["lid"][1].get<float>(), o["lid"][2].get<float>()), vec3(1, 0, 0), -1.95f};
+        if (o.contains("lid") && o["lid"].is_array() && o["lid"].size() >= 3) {   // a lid above the seam [seam, top, back], hinged along the seam's back edge
+          p.opens = true; p.opening = lidOpening(o["lid"][0].get<float>(), o["lid"][2].get<float>());
         } else if (o.contains("doors") && o["doors"].is_array() && o["doors"].size() >= 3) {   // two doors on the front, hinged at its sides
           p.opens = true; p.opening.parts = 2; p.opening.doors = true; p.opening.splitY = o["doors"][0].get<float>();
           const float hx = o["doors"][1].get<float>(), hz = o["doors"][2].get<float>();
@@ -81,7 +81,12 @@ const DataProp* dataProp(const std::string& name) { auto it = table().props.find
 
 void buildDataProp(const DataProp& p, Kit& K) {
   std::map<std::string, int> paints;
+  // only the paints its shapes use: every paint is a patch in the prop's picture, and a kit's whole palette on every prop
+  // ran its picture past the atlas (planes read the wrong place)
+  std::set<std::string> used;
+  for (const json& op : p.ops) if (op.is_object()) for (const char* k : {"p", "t", "f", "e"}) if (op.contains(k) && op[k].is_string()) used.insert(op[k].get<std::string>());
   for (auto& [k, s] : p.paints.items()) {
+    if (!used.count(k) && !paints.empty()) continue;   // (the first stays: a shape naming no paint takes it)
     int id = -1;
     if (s.contains("glow")) { const vec3 c = v3(s["glow"]); id = K.paint(glowP(voxRGBA((int)c.x, (int)c.y, (int)c.z))); }
     else if (s.contains("glass")) { const vec3 c = v3(s["glass"]); id = K.paint(glassP(voxRGBA((int)c.x, (int)c.y, (int)c.z))); }

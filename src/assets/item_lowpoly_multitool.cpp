@@ -17,6 +17,7 @@
 #include "assets/item_lowpoly_kit.h"
 #include "assets/tileset.h"
 #include "core/tech_modules.h"
+#include "core/multitool_hold.h"
 #include "core/registry.h"
 #include <cmath>
 
@@ -169,9 +170,10 @@ void buildTool(Kit& K, const TileSet& ts, u32 seed, int cls, int mk) {
   const bool heavy = frame == "frame_heavy", sleek = frame == "frame_sleek" || frame == "frame_royal";
   // ---- the receiver: its frame's outline, a shroud on top, its class's armour plates on each side
   const float zh = heavy ? 0.105f : sleek ? 0.08f : 0.092f;
-  float topU = 0.2f, frontF = 0.68f;
-  if (heavy) { side(K, {{0.04f, 0.0f}, {0.12f, -0.09f}, {0.62f, -0.09f}, {0.71f, -0.02f}, {0.71f, 0.16f}, {0.63f, 0.22f}, {0.17f, 0.22f}, {0.05f, 0.15f}}, zh, 0.022f, C.shell); topU = 0.22f; frontF = 0.71f; }
-  else if (sleek) { side(K, {{0.08f, 0.05f}, {0.2f, -0.05f}, {0.62f, -0.04f}, {0.7f, 0.03f}, {0.67f, 0.12f}, {0.32f, 0.18f}, {0.14f, 0.15f}}, zh, 0.02f, C.shell); topU = 0.17f; frontF = 0.7f; }
+  const MtLayout lay = multitoolLayout(seed, cls);   // (where its barrel starts and ends: the hold and the beam use it too)
+  const float topU = lay.topU, frontF = lay.frontF;
+  if (heavy) side(K, {{0.04f, 0.0f}, {0.12f, -0.09f}, {0.62f, -0.09f}, {0.71f, -0.02f}, {0.71f, 0.16f}, {0.63f, 0.22f}, {0.17f, 0.22f}, {0.05f, 0.15f}}, zh, 0.022f, C.shell);
+  else if (sleek) side(K, {{0.08f, 0.05f}, {0.2f, -0.05f}, {0.62f, -0.04f}, {0.7f, 0.03f}, {0.67f, 0.12f}, {0.32f, 0.18f}, {0.14f, 0.15f}}, zh, 0.02f, C.shell);
   else side(K, {{0.06f, 0.02f}, {0.14f, -0.07f}, {0.6f, -0.07f}, {0.68f, 0.0f}, {0.68f, 0.14f}, {0.6f, 0.2f}, {0.2f, 0.2f}, {0.08f, 0.15f}}, zh, 0.02f, C.shell);
   // the shroud along its top (the light plate over the dark, or the other way)
   side(K, {{0.2f, topU - 0.03f}, {0.62f, topU - 0.03f}, {0.67f, topU + 0.0f}, {0.62f, topU + 0.05f}, {0.26f, topU + 0.05f}}, zh * 0.72f, 0.014f, C.shroud);
@@ -194,7 +196,7 @@ void buildTool(Kit& K, const TileSet& ts, u32 seed, int cls, int mk) {
     if (grip == "grip_guard") { side(K, {{0.33f, -0.17f}, {0.46f, -0.15f}, {0.46f, -0.13f}, {0.33f, -0.15f}}, 0.02f, 0.005f, C.dark); side(K, {{0.44f, -0.15f}, {0.47f, -0.15f}, {0.47f, -0.07f}, {0.44f, -0.07f}}, 0.02f, 0.005f, C.dark); }
   }
   // ---- the barrel, from the receiver's front
-  const float f0 = frontF - 0.02f, f1 = f0 + 0.34f * bl;
+  const float f0 = lay.f0, f1 = lay.f1;
   if (barrel == "barrel_emitter") {
     tube(K, f0, f1 - 0.08f, 0.07f, 0.07f, 0.064f, C.light, 10);
     tube(K, f0 + 0.03f, f0 + 0.1f, 0.07f, 0.085f, 0.085f, C.copper, 10);                 // a coil at its root

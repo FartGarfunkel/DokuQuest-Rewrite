@@ -37,6 +37,23 @@ vec3 worktableCellCenter(const World& w, ivec3 at, int cell);   // ... in the wo
 int worktableCellAt(vec3 local);       // the square a point on the top (the table's own frame) falls in, -1 if not on the grid
 int worktableCell(const World& w, const RayHit& hit);   // 0..8 (row-major from the north-west), -1 if not on the grid
 bool worktableOffGrid(const World& w, const RayHit& hit);   // on the top, but on the rim round the drawn squares
+// A crafting bench with its own top (a prop with its 3 x 3 inlaid: assets/prop_ship_fittings.cpp maint_bench): its grid in
+// its model's space (one block across, the floor at y -0.5, its back toward -z), the cells' surface at y, the squares over
+// x0..x1 and z0..z1. The grid turns with the bench (its block's facing) and sits where the bench sits (world/placement.h).
+// Any other table: its picture's squares (setWorktableGrid) on its block's top.
+struct WorkTop { float y, x0, z0, x1, z1; };
+const WorkTop* worktopOfProp(const std::string& prop);
+const WorkTop* worktopAt(const World& w, ivec3 at);   // the bench's there (null: a plain table's top)
+// the same squares for any table at `at`, in its cell's own frame (0..1 over the cell, before it was set down where it sits):
+// a square's middle on its top, the square a point on its top falls in (-1: off the grid), its top's height (the cells'
+// surface), and a square's four corners (the crafting scene lights the one aimed at)
+vec3 worktableCellSpot(const World& w, ivec3 at, int cell);
+int worktableCellAt(const World& w, ivec3 at, vec3 local);
+float worktableTopY(const World& w, ivec3 at);
+void worktableCellCorners(const World& w, ivec3 at, int cell, vec3 out[4]);
+float worktableCellSize(const World& w, ivec3 at);   // a square's side (blocks)
+float worktableYawOff(const World& w, ivec3 at);
+vec3 worktableResultSpot(const World& w, ivec3 at);  // where what it makes hovers (the world), over the middle square     // the grid's own turn (a look's yaw less this reads the recipe as you stand)
 // the made thing hovering over a table, met along a look before maxT (true: at = that table)
 bool worktableResultAlong(World& w, vec3 eye, vec3 dir, float maxT, float yaw, ivec3& at);
 // recipe slot (row-major, row 0 the side away from someone looking along yaw, the yaw in the table's own frame: world/

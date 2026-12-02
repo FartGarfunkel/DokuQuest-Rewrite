@@ -51,7 +51,7 @@ float wrapPi(float a) { while (a > PI) a -= TAU; while (a < -PI) a += TAU; retur
 
 // where to lean from: over the side of the table you stand at (so the grid reads square to you), above its top
 void leanPose(Scene& S, vec3 eye) {
-  const vec3 c = vec3(S.at) + vec3(0.5f, 1.f, 0.5f);
+  const vec3 c = S.kind == 0 && S.hasMid ? S.workMid : vec3(S.at) + vec3(0.5f, 1.f, 0.5f);
   vec3 d = vec3(eye.x - c.x, 0, eye.z - c.z);
   d = std::fabs(d.x) > std::fabs(d.z) ? vec3(d.x > 0 ? 1.f : -1.f, 0, 0) : vec3(0, 0, d.z > 0 ? 1.f : -1.f);
   if (glm::length(S.front) > 0.5f) d = S.front;
@@ -133,7 +133,17 @@ public:
     Player& p = *a.session->player;
     const bool fresh = S.phase == 0;
     S.at = at; S.t = 0; S.phase = 1; S.kind = 0;
+    {   // a bench with its own top (sim/worktable.h): lean over its grid from its front, wherever you came up to it
+      World& w = a.session->world();
+      S.hasMid = worktopAt(w, at) != nullptr;
+      if (S.hasMid) {
+        static const vec3 FRONT[4] = {{0, 0, 1}, {-1, 0, 0}, {0, 0, -1}, {1, 0, 0}};   // (its model's +z turned by its facing)
+        S.workMid = worktableCellCenter(w, at, 4);
+        S.front = FRONT[w.getMeta(at.x, at.y, at.z) & 3];
+      }
+    }
     leanPose(S, p.pos + vec3(0, p.eye, 0));
+    S.front = vec3(0); S.hasMid = false;
     if (fresh) { S.lastPos = a.session->frame.cam.pos; S.lastYaw = a.session->frame.cam.yaw; S.lastPitch = a.session->frame.cam.pitch; }
     p.yaw = S.viewYaw;   // (turned to the table: the grid reads from where you stand)
   }
@@ -192,22 +202,26 @@ public:
       const vec3 a0 = vec3(n0) / n0.w, a1 = vec3(n1) / n1.w;
       // (the ray into the table's own frame: it may have been set down turned or moved in its cell)
       const vec3 l0 = placeLocal(w, at, vec3(glm::dvec3(a0) + cam.origin)), l1 = placeLocal(w, at, vec3(glm::dvec3(a1) + cam.origin));
+      const float topY = worktableTopY(w, at);   // (a bench's cells lie on its own top, not the block's)
       if (std::fabs(l1.y - l0.y) > 1e-5f) {
-        const float u = (1.f - l0.y) / (l1.y - l0.y);
+        const float u = (topY - l0.y) / (l1.y - l0.y);
         const vec3 lp = l0 + (l1 - l0) * u;
-        const vec4 gr = worktableGridRect();
-        if (u > 0 && lp.x >= gr.x - 0.02f && lp.x < gr.z + 0.02f && lp.z >= gr.y - 0.02f && lp.z < gr.w + 0.02f)
-          hover = worktableCellAt(vec3(std::clamp(lp.x, gr.x, gr.z - 1e-4f), 1.f, std::clamp(lp.z, gr.y, gr.w - 1e-4f)));
+        if (worktopAt(w, at)) { if (u > 0) hover = worktableCellAt(w, at, lp); }
+        else {
+          const vec4 gr = worktableGridRect();
+          if (u > 0 && lp.x >= gr.x - 0.02f && lp.x < gr.z + 0.02f && lp.z >= gr.y - 0.02f && lp.z < gr.w + 0.02f)
+            hover = worktableCellAt(vec3(std::clamp(lp.x, gr.x, gr.z - 1e-4f), 1.f, std::clamp(lp.z, gr.y, gr.w - 1e-4f)));
+        }
       }
     }
     const int shown = padMode ? cursor : hover;
     cinematicSetAim(scene().phase == 2 ? shown : -1);
-    if (shown >= 0 && scene().phase == 2) {   // the square lit
-      const vec4 gr = worktableGridRect();   // (the squares as the table's picture draws them)
-      const float cw = (gr.z - gr.x) / 3, cd = (gr.w - gr.y) / 3;
-      const float x0 = at.x + gr.x + (shown % 3) * cw, z0 = at.z + gr.y + (shown / 3) * cd, y = at.y + 1.005f;
+    if (shown >= 0 && scene().phase == 2) {   // the square lit (as the table's picture draws them, or a bench's inlaid ones),
+      // turned and moved as the table sits (world/placement.h)
+      vec3 cq[4]; worktableCellCorners(w, at, shown, cq);
       ImVec2 q[4];
-      if (project({x0, y, z0}, q[0]) && project({x0 + cw, y, z0}, q[1]) && project({x0 + cw, y, z0 + cd}, q[2]) && project({x0, y, z0 + cd}, q[3])) {
+      auto wp = [&](vec3 l) { return placeWorld(w, at, l + vec3(0, 0.005f, 0)); };
+      if (project(wp(cq[0]), q[0]) && project(wp(cq[1]), q[1]) && project(wp(cq[2]), q[2]) && project(wp(cq[3]), q[3])) {
         dl->AddQuadFilled(q[0], q[1], q[2], q[3], IM_COL32(255, 236, 160, 60));
         dl->AddQuad(q[0], q[1], q[2], q[3], IM_COL32(255, 236, 160, 220), 2 * z);
       }
@@ -215,7 +229,7 @@ public:
     // what it makes, floating over the table (render/pile_layer.cpp draws it): click it to make it
     const CraftMatch m = worktableMatch(w, at, p.yaw, w.immersive);
     ImVec2 ghost; bool ghostOn = false;
-    if (m && project(vec3(at) + vec3(0.5f, 1.5f, 0.5f), ghost)) {
+    if (m && project(worktableResultSpot(w, at) + vec3(0, 0.12f, 0), ghost)) {
       ghostOn = true;
       const ImVec2 mp = ImGui::GetIO().MousePos;
       const bool overGhost = !padMode && !overUi && std::hypot(mp.x - ghost.x, mp.y - ghost.y) < 48 * z;

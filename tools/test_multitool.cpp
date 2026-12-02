@@ -7,6 +7,7 @@
 #include "core/init.h"
 #include "core/registry.h"
 #include "core/tech_modules.h"
+#include "core/multitool_hold.h"
 #include "common/part_tree.h"
 #include <cstdio>
 #include <cmath>
@@ -152,6 +153,37 @@ int main(int argc, char** argv) {
       check(!royalOnC && !prongsOnC, "a C-class never gets the royal frame or the prong barrel");
       check(partCombinations(*T, PickContext{{{"cls", "S"}}, json::object()}) > partCombinations(*T, PickContext{{{"cls", "C"}}, json::object()}), "an S-class has more shapes to be than a C");
     }
+  }
+
+  printf("[held as a hand gun]\n");
+  {   // for every kind of barrel and frame, looks level, up, down and round: the barrel along the look, the grip in the fist
+    int worstAt = 0; float worst = 0, gripOff = 0, muzzleAhead = 1e9f; std::set<std::string> barrels;
+    for (u32 sd = 0; sd < 160; sd++) for (int c = 0; c < 4; c++) {
+      const PartPick pk = multitoolParts(sd * 97 + 3, c);
+      if (const PartChoice* b = pk.bySlot("barrel")) barrels.insert(b->id);
+      for (float yaw : {0.f, 1.3f, -2.4f}) for (float pitch : {0.f, -0.9f, 0.6f}) {
+        const vec3 fist(0.3f, -0.4f, -0.5f);
+        const mat4 g = multitoolHoldMatrix(fist, yaw, pitch);
+        const vec3 look(-std::sin(yaw) * std::cos(pitch), std::sin(pitch), -std::cos(yaw) * std::cos(pitch));
+        const vec3 ax = glm::normalize(vec3(g * vec4(multitoolBarrelAxisModel(), 0)));
+        const float deg = std::acos(std::clamp(glm::dot(ax, look), -1.f, 1.f)) * 57.29578f;
+        if (deg > worst) { worst = deg; worstAt = (int)sd; }
+        gripOff = std::max(gripOff, glm::distance(vec3(g * vec4(multitoolGripModel(), 1)), fist));
+        const vec3 mz = vec3(g * vec4(multitoolMuzzleModel(sd * 97 + 3, c), 1));
+        muzzleAhead = std::min(muzzleAhead, glm::dot(mz - fist, look));
+      }
+    }
+    char b[160]; snprintf(b, sizeof b, "the barrel points along the look within a few degrees for every tool and look (worst %.1f deg, tool %d)", worst, worstAt);
+    check(worst < 5.f, b);
+    check(gripOff < 1e-3f, "the grip's middle sits in the fist (" + std::to_string(gripOff) + " off)");
+    check(muzzleAhead > 0.25f, "the muzzle is well ahead of the fist, along the look (" + std::to_string(muzzleAhead) + " blocks at the nearest)");
+    check(barrels.size() >= 5, "every kind of barrel was checked (" + std::to_string(barrels.size()) + ")");
+    const vec3 up = glm::normalize(vec3(multitoolHoldMatrix(vec3(0), 0.7f, 0.f) * vec4(glm::normalize(vec3(-1, 1, 0)), 0)));
+    check(up.y > 0.95f, "its top is up, looking level");
+    // the grip runs down from the receiver: its bottom under its top in the world, looking level
+    const mat4 g0 = multitoolHoldMatrix(vec3(0), 0.f, 0.f);
+    const float topY = (g0 * vec4(multitoolModelPoint(0.25f, -0.05f), 1)).y, botY = (g0 * vec4(multitoolModelPoint(0.2f, -0.37f), 1)).y;
+    check(botY < topY - 0.1f, "the grip hangs down from the receiver into the palm");
   }
 
   printf("[the suit and the ship]\n");
