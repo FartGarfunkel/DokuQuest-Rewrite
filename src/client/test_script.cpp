@@ -463,6 +463,14 @@ void runStep(App& a, const json& st1) {
     const vec3 d = glm::normalize(mid + best - (p->pos + vec3(0, p->eye, 0)));
     p->pitch = std::asin(std::clamp(d.y, -1.f, 1.f)); p->yaw = std::atan2(-d.x, -d.z);
     DQ_LOG("test: lookShip %.0f blocks off", bd);
+  } else if (op == "lookPlace" && p && s) {   // lookPlace{key}: aim at a space place (a field, a derelict) from where the ship is (sim/space_places.h)
+    const std::string here = shipOrbitKey(*s->level);
+    const SystemSkyView V = systemSkyView(s->level->info, here, true);
+    glm::dvec3 at;
+    if (!spacePlacePosition(s->level->info, st.value("key", std::string()), at)) { result(false, "lookPlace: no such place"); return; }
+    const vec3 d = vec3(glm::normalize(glm::dmat3(V.eclToSky) * (at - V.eye)));
+    p->pitch = std::asin(std::clamp(d.y, -1.f, 1.f)); p->yaw = std::atan2(-d.x, -d.z);
+    DQ_LOG("test: lookPlace %s %.0f blocks off", st.value("key", std::string()).c_str(), glm::length(at - V.eye) * SPACE_BLOCKS_PER_UNIT);
   } else if (op == "tp" && p) {
     if (st.value("rel", false)) { ivec3 b = at(st); p->pos = vec3(b) + vec3(0.5f, 0, 0.5f); }
     else p->pos = vec3(st.value("x", p->pos.x), st.value("y", p->pos.y), st.value("z", p->pos.z));

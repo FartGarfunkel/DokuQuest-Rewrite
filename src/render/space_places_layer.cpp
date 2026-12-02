@@ -47,7 +47,7 @@ public:
     Level& lv = *s.level;
     if (isDerelictRealm(s.player->realm)) { drawHazards(s, f); return; }
     if (s.player->realm != REALM_SHIP || shipInTransit(lv)) return;
-    if (const SpacePlace* F = shipField(lv)) drawField(s, f, *F);
+    if (const SpacePlace* atField = shipField(lv)) drawField(s, f, *atField);
     const SpacePlace* here = spacePlace(shipOrbitKey(lv), (i32)lv.info.seed);
     if (here && here->kind == 'd') drawDerelictAlongside(s, f, *here);
     else drawDerelictInSky(s, f);
