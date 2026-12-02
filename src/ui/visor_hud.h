@@ -14,5 +14,8 @@ class GameSession;
 bool visorHudOn(GameSession& s);   // a helmet worn, seen from your own eyes (first person, not through a spyglass)
 // the rim and the glass (always, while it's on), the readout on it (not while the HUD is hidden)
 void drawVisor(GameSession& s, ImDrawList* dl, float W, float H, float z, bool hudHidden);
+// the lining's walk along a row of texels skips the clear middle of the view: from column gx (inside the middle), the
+// column to carry on from, so that the next one is the first at or past W - reach (texels px wide, centres at (g + 0.5) px)
+int visorSkipTo(float W, float reach, float px, int gx);
 
 } // namespace dq
