@@ -14,7 +14,8 @@
 //     wall       a bulkhead across at z (block), open |x| <= open[0] below y = open[1]
 //     door       a doorway in the side wall (side -1 port, +1 starboard) over z0..z1, h high, its top corners cut by cut:
 //                air curtains, each a doorway cell
-//     cells      cells at each [x, y, z] of `at`: a block (block, meta), or by kind (a module drawn as a low-poly mesh
+//     cells      cells at each [x, y, z] of `at` (or, fromAt, one at y under the mount's own "at" [x, z]: a lift's hatch
+//                under its platform): a block (block, meta), or by kind (a module drawn as a low-poly mesh
 //                inside and out keeps blocks only for its deck and its collision and air):
 //                  "deck"     the template's deck block (placeable on: benches, fittings)
 //                  "air"      the room's air

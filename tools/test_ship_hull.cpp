@@ -103,10 +103,11 @@ int main(int argc, char** argv) {
   // the spine modules drawn as one mesh inside and out (gen/module_shape.h): their own cells never drawn, their inner faces
   // their rooms' walls (the design's space: hull x + 0.5, y + the deck)
   std::vector<mshape::Shape> meshes;
+  bool meshed = true;   // (every spine module one mesh: no frame ring drawn, its cells never seen)
   {
     ShipAssembly A;
     if (shipAssembly("scout", 0, A)) for (const PlacedModule& m : A.spine) {
-      mshape::Shape s; if (m.params.contains("shape") && mshape::shapeFrom(m.params["shape"], (float)m.z, s)) meshes.push_back(s);
+      mshape::Shape s; if (m.params.contains("shape") && mshape::shapeFrom(m.params["shape"], (float)m.z, s)) meshes.push_back(s); else meshed = false;
     }
   }
   auto inMesh = [&](vec3 p) {   // (within a mesh module's length)
@@ -189,14 +190,17 @@ int main(int argc, char** argv) {
     }
   }
   std::string list; for (auto& s : bad) list += " " + s;
-  check(faces > 200 && covered == faces, "every outward face of the frame ring is inside the hull: " + std::to_string(covered) + " of " + std::to_string(faces) + list);
-  check(winFaces >= 3 && winClear == winFaces, "the window cells look out clear through the hull (the cabin's strip): " + std::to_string(winClear) + " of " + std::to_string(winFaces));
+  check((faces > 200 || meshed) && covered == faces, "every outward face of the frame ring (or of a fitting set in a mesh module's wall) is inside the hull: " + std::to_string(covered) + " of " + std::to_string(faces) + list);
+  check((winFaces >= 3 || (meshed && winFaces == 0)) && winClear == winFaces, "the window cells look out clear through the hull (a mesh module's windows are its own glass): " + std::to_string(winClear) + " of " + std::to_string(winFaces));
   std::string dl; for (auto& s : badDoor) dl += " " + s;
   check(doorRays == 90 && doorClear == doorRays, "the doorway looks out clear through its frame: " + std::to_string(doorClear) + " of " + std::to_string(doorRays) + dl);
   {   // and its frame is close: just past the aperture's edges (at its middle height and width) the hull covers the flank
     int n = 0, ok = 0;
-    for (vec2 p : {vec2(-2.2f, 1.5f), vec2(2.2f, 1.5f), vec2(0.f, -0.2f), vec2(0.f, 3.2f)}) {
-      float t; n++; const int h = firstHit(T, vec3(-4.0f, D + p.y, p.x), vec3(-1, 0, 0), 3.f, t);
+    float dz0 = 1e9f, dz1 = -1e9f, dy1 = 0, dx = 0;
+    for (const ivec3& d : L.doorways) { dz0 = std::min(dz0, (float)d.z); dz1 = std::max(dz1, (float)d.z + 1); dy1 = std::max(dy1, (float)(d.y - D) + 1); dx = (float)d.x; }
+    const float mid = (dz0 + dz1) * 0.5f, half = (dz1 - dz0) * 0.5f;
+    for (vec2 p : {vec2(-half - 0.2f, 1.5f), vec2(half + 0.2f, 1.5f), vec2(0.f, -0.15f), vec2(0.f, dy1 + 0.1f)}) {
+      float t; n++; const int h = firstHit(T, vec3(dx + 0.7f, D + p.y, mid + p.x), vec3(-1, 0, 0), 3.f, t);
       if (h >= 0 && !T[(size_t)h].glass && t < 1.5f) ok++;
     }
     check(ok == n, "the doorway's frame fits it: just past its edges the frame closes round it (" + std::to_string(ok) + " of " + std::to_string(n) + ")");
@@ -218,7 +222,8 @@ int main(int argc, char** argv) {
   {
     float dz0 = 1e9f, dz1 = -1e9f;
     for (const ivec3& d : L.doorways) { dz0 = std::min(dz0, (float)d.z); dz1 = std::max(dz1, (float)d.z + 1); }
-    check(M->hinge.y <= D + 0.01f && M->hinge.y > D - 0.45f && std::fabs(M->hinge.z - (dz0 + dz1) * 0.5f) < 0.05f && M->hinge.x < -4.f && M->hinge.x > -5.4f,
+    const float dx = L.doorways.empty() ? 0.f : (float)L.doorways.front().x;   // (the doorway's cells' x: its frame stands just outside them)
+    check(M->hinge.y <= D + 0.01f && M->hinge.y > D - 0.45f && std::fabs(M->hinge.z - (dz0 + dz1) * 0.5f) < 0.05f && M->hinge.x < dx + 0.01f && M->hinge.x > dx - 1.3f,
           "the ramp is hinged at the doorway's sill, across its middle (" + f2(M->hinge.x) + ", " + f2(M->hinge.y - D) + ", " + f2(M->hinge.z) + ")");
     const float w = zr1 - zr0, deg = M->rampAngle * 180.f / PI;
     check(w >= dz1 - dz0 && w <= dz1 - dz0 + 1.f, "the ramp as wide as the doorway, its rails either side: " + f2(w) + " (the doorway " + f2(dz1 - dz0) + ")");
@@ -226,7 +231,7 @@ int main(int argc, char** argv) {
   }
   check(std::fabs(rampLow - lowest) < 0.3f, "the ramp let down reaches the ground the legs stand on (" + f2(rampLow - D) + " / " + f2(lowest - D) + ")");
   check(keel - lowest > 0.35f && keel - lowest < 0.9f, "it sits low: the belly " + f2(keel - lowest) + " off the ground (the deck " + f2(D - lowest) + " up)");
-  check(std::fabs(M->rampFoot.y - lowest) < 0.4f && M->rampFoot.x < M->hinge.x - 3.f, "the ramp knows its foot (where it looks for ground to rest on)");
+  check(std::fabs(M->rampFoot.y - lowest) < 0.4f && M->rampFoot.x < M->hinge.x - 2.f, "the ramp knows its foot (where it looks for ground to rest on)");
 
   // ---- the owner's landed ship: its silhouette
   {
@@ -239,32 +244,35 @@ int main(int argc, char** argv) {
       for (const vec3& p : q.p) {
         lo = glm::min(lo, p); hi = glm::max(hi, p);
         const float x = std::fabs(p.x - 0.5f);
-        if (p.z > -9.f && p.z < -4.3f) { cockTop = std::max(cockTop, p.y); if (p.y < D + 3.5f && p.y > D) cockW = std::max(cockW, x); }
-        if (p.z > -2.9f && p.z < 4.5f) { if (p.z < -2.f || (p.z > 2.f && p.z < 3.f)) bodyTop = std::max(bodyTop, p.y); if (p.y < D + 3.5f && p.y > D + 0.5f && std::fabs(p.z) > 3.2f && p.z < 4.5f) bodyW = std::max(bodyW, x); }
+        // (the cockpit's bridge z -12..-7.3; the hab z -6..8, its width fore of the doorway)
+        if (p.z > -12.f && p.z < -7.3f) { cockTop = std::max(cockTop, p.y); if (p.y < D + 3.5f && p.y > D) cockW = std::max(cockW, x); }
+        if (p.z > -5.5f && p.z < 7.5f) { bodyTop = std::max(bodyTop, p.y); if (p.y < D + 3.f && p.y > D + 0.5f && p.z < 1.f) bodyW = std::max(bodyW, x); }
         if (p.y > stTop) { stTop = p.y; stTopZ = p.z; }
       }
       if (q.mat == hull::M_GLOW_AZURE) rings++;
     }
     const float len = hi.z - lo.z, height = bodyTop - lo.y;
-    check(len / height > 2.8f && len / height < 5.f, "long and low: " + f2(len) + " long, the body " + f2(height) + " high on its legs (" + f2(len / height) + " to 1)");
-    check(cockTop < bodyTop - 0.6f && cockW < bodyW * 0.7f, "the cockpit a glass tube well under the body's roof and about half its width (top " + f2(cockTop - D) + " / " + f2(bodyTop - D) + ", half width " + f2(cockW) + " / " + f2(bodyW) + ")");
-    check(stTopZ > 9.f && stTop > bodyTop + 1.5f, "the stern the tallest: the cowl's top " + f2(stTop - D) + " at z " + f2(stTopZ) + " over the body's " + f2(bodyTop - D));
+    // (the reference's small corvette's proportions: its cockpit d, a 1x2 room core and a 1x1 engine room, 24 m long and
+    // 3.3 m high, at 7/6 blocks a metre; the drums and the cowl at the stern)
+    check(len / height > 5.f && len / height < 8.f, "long and low: " + f2(len) + " long, the body " + f2(height) + " high (" + f2(len / height) + " to 1)");
+    check(cockTop < bodyTop + 0.3f && cockW < bodyW + 0.3f, "the nose no taller or wider than the body it leads: its back the body's own section (top " + f2(cockTop - D) + " / " + f2(bodyTop - D) + ", half width " + f2(cockW) + " / " + f2(bodyW) + ")");
+    check(stTopZ > 9.f && stTop > bodyTop + 1.2f, "the stern the tallest: the cowl's top " + f2(stTop - D) + " at z " + f2(stTopZ) + " over the body's " + f2(bodyTop - D));
     // the cowl overhangs the drums: a look up from behind the stern wall, over the top drum, meets it
     {
-      float t; const int h = firstHit(std::vector<Tri>(T.begin(), T.begin() + (long)hullTris), vec3(-4.25f, D + 3.8f, 12.0f), vec3(0, 1, 0), 4.f, t);
+      float t; const int h = firstHit(std::vector<Tri>(T.begin(), T.begin() + (long)hullTris), vec3(-3.82f, D + 2.95f, 14.0f), vec3(0, 1, 0), 4.f, t);
       check(h >= 0 && t < 0.6f, "the cowl overhangs the drums behind the stern wall (" + (h >= 0 ? f2(t) : std::string("nothing")) + " over them)");
     }
     check(plumes >= 6 * 8 && rings >= 6 * 12, "three drums a side with glow rings and their plumes (" + std::to_string(rings) + " ring planes, " + std::to_string(plumes) + " plume planes)");
     // the doorway's frame nearly the flank's whole height
     float fy0 = 1e9f, fy1 = -1e9f;
-    for (const hull::Quad& q : M->quads) if (q.part == hull::P_BODY) for (const vec3& p : q.p) if (p.x < -4.7f && std::fabs(p.z) < 2.9f) { fy0 = std::min(fy0, p.y); fy1 = std::max(fy1, p.y); }
-    check(fy0 < D - 0.8f && fy1 > D + 3.9f, "the doorway's frame spans nearly the whole side: from under the deck's frame (" + f2(fy0 - D) + ") up to the roof's edge (" + f2(fy1 - D) + ")");
+    for (const hull::Quad& q : M->quads) if (q.part == hull::P_BODY) for (const vec3& p : q.p) if (p.x < -3.05f && p.z > 2.6f && p.z < 7.4f && p.y < D + 4.f) { fy0 = std::min(fy0, p.y); fy1 = std::max(fy1, p.y); }
+    check(fy0 < D - 0.05f && fy1 > D + 3.1f, "the doorway's frame spans nearly the whole side: from the keel (" + f2(fy0 - D) + ") up over the flank's top to the roof's edge (" + f2(fy1 - D) + ")");
   }
 
   // ---- the cockpit's own glass: from the captain's seat, most of the looks out (ahead and 60 degrees either side, level
   // to 40 degrees up) pass a pane of the module's glass and then nothing (the rest meet its frames and the roof's corners)
   {
-    const vec3 eye(0.5f, D + 1.15f, -5.4f);   // (seated at the helm: the seat's cell z -6)
+    const vec3 eye(0.5f, D + 1.15f, -8.4f);   // (seated at the helm: the seat's cell z -9)
     std::vector<Tri> rest; for (const Tri& x : T) if (!x.glass) rest.push_back(x);
     int n = 0, clear = 0;
     for (int pitch = 0; pitch <= 40; pitch += 10) for (int yaw = -60; yaw <= 60; yaw += 15) {

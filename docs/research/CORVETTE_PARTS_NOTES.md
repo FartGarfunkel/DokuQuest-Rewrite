@@ -260,3 +260,20 @@ station's decks, a derelict's.
   windscreen in three panes from 3.4 m to its nose's lip, a big triangle of glass each side from 1.85 m, a round doorway
   1.18 m in radius at its back; its bridge five cells wide and three high at its back, two under the windscreen; the
   captain's seat where the reference's pilot sits, the helm before it, the deck under the windscreen left clear.
+- **The body** (2026-12-02): the reference's room cores measured the same way (`tools/port/ship_measure.py`: one section for
+  both, its 1x2 and 1x1 cores' outsides with their side walls': 6.04 m across, the flank straight from 0.12 m to 2.78 m, a
+  deep chamfer in to the roof at 3.04 m, a small one down to the keel at -0.1 m with two rails under it; the room an octagon
+  over a floor at 0.13 m, 5 cells wide and 3 high at 7/6). `hab_core` (12 m, 14 blocks) and `engine_room` (6 m, 7 blocks)
+  are each one mesh inside and out (`src/assets/ship_parts/habs.cpp`, `engines.cpp`), their outsides the reference's ring
+  in the kit's language (`ringOutside` in `module_mesh.h`: the flanks' plate columns and the shoulders' plates where the
+  shape leaves its flanks and chamfers open, raised frame rings at 0, 6 and 12 m, V grooves every 1.5 m across the roof
+  and keel, hatch plates on the roof, the rails), timber ribs inside at the frames and beams at the grooves. The hab is
+  open at both ends (its neighbours' bulkheads close its room); its big octagonal doorway near its back in the port flank
+  (the owner's shots: just before the engines), a flat bay inside where the room's curved wall gives way to it, the ramp
+  hinged under its sill. The engine room's bulkhead has the cockpit's round doorway; behind its closed stern the kit's
+  housing. The cowl is a mount (`cowl_raked`, kind `cowl` on an engine section's top): the reference's raked structural
+  piece's top profile (0.5 m rising to 3.0 m over 6 m), its rise drawn to the owner's shots at 0.55 of the piece's (the
+  full piece would stand the stern twice the body's height), wide enough to overhang the stacks. Lamps in these rooms are
+  invisible cells in the ceiling's row giving light (`tools/port/ship_lamp_cells.py`); the meshes draw the light runs.
+  Proved like the nose: silhouettes within a quarter block, cells sealed with a deck under every standing cell.
+

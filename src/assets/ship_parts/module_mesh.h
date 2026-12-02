@@ -9,6 +9,8 @@
 //             tunnel, a lit ring round its room side), or closed
 //   nose      the last station's faces closed, outside and in
 // The far silhouette (b.detail false): the outer masses alone, the glass dark.
+//   ends      an end left open for the next module (gen/module_shape.h "open"): only the ring between its outer and room
+//             sections there, the next module's bulkhead or room meeting it
 #pragma once
 #include "assets/ship_parts.h"
 #include "gen/module_shape.h"
@@ -43,5 +45,33 @@ float shapeRoofAt(const mshape::Shape& s, float z);
 float shapeKeelAt(const mshape::Shape& s, float z);
 // a straight rod p..q, its square section h each way, its edges chamfered, its ends capped
 void rod(Builder& b, vec3 p, vec3 q, float h, int mat);
+
+// A room core's outside (a hab, an engine room: the reference's ring of a room) over its measured shape, whose flanks and
+// roof chamfers the shape leaves open (its gaps) for the kit's language: plate columns on the flanks (assets/ship_parts.h
+// flank, its holes cut: a doorway's span left bare, a vent framed), the kit's shoulders on the roof's chamfers, raised
+// frame rings round the whole section, V grooves across the roof, the keel and its chamfers, hatch plates on the roof,
+// two rails along under the keel. Inside: a timber rib round the room at each frame, beams across its ceiling at the
+// grooves. Every z in hull space.
+struct RingSpec {
+  float zFore = 0, zBack = 0;                    // its span (zFore < zBack)
+  std::vector<float> frames, grooves, hatches;   // where the frame rings, the grooves and the roof's hatch plates are
+  std::vector<std::pair<int, Hole>> holes;       // a flank's openings (side, hole: open false leaves it bare for a part)
+  float railX = 0, railW = 0, railY = 0;         // the rails under the keel: their middle's x, half width, foot (0: none)
+  u32 seed = 7;
+  float lightCols = 0.14f, louvreCols = 0.16f; bool screens = true;
+  float frameW = 0.36f, frameProud = 0.14f;
+};
+void ringOutside(Builder& b, const mshape::Shape& S, const RingSpec& r);
+// a room core's ring from its params (frames, grooves, hatches in metres from its back; rails [x, half width, foot] in
+// metres; flankSeed) over its shape
+RingSpec ringSpecOf(const json& p, const mshape::Shape& S);
+// a room core's look: plates outside where the kit's parts don't cover it (the keel, its chamfers, the roof), the rooms'
+// own pictures inside (the carbon deck, plated skirts and walls, timber above them and up the ceiling's chamfers, the
+// ceiling's panels), a warm light run down the ceiling and along the walls' waist
+ModuleLook roomCoreLook();
+// a band round a closed outline at z, grown out (or in: grow < 0) by `grow`, w long along z: its outer face and both sides
+void ringBand(Builder& b, const std::vector<vec2>& P, float z, float w, float grow, int mat, int sideMat);
+// the outline grown out by d (each corner along its two edges' outward normals, mitred)
+std::vector<vec2> grownOutline(const std::vector<vec2>& P, float d, bool closed = true);
 
 } // namespace dq::hull

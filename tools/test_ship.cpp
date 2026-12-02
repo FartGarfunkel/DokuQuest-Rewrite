@@ -149,9 +149,9 @@ int main(int argc, char** argv) {
       check(within(ivec3(a.x, a.y, a.z), 4.5f), k + ": the airlock's inner door within reach on foot");
     }
     check(L.lo.x >= -16 && L.hi.x <= 15 && L.lo.z >= -16 && L.hi.z <= 15, k + ": in the four chunks round the origin");
-    if (k == "scout") {   // the bridge in the wedge cockpit's own mesh (gen/module_shape.h): under it only its invisible cells
+    if (k == "scout") {   // every module its own mesh (gen/module_shape.h): under the whole ship only its invisible cells
       int drawn = 0, glassCells = 0, deck = 0;
-      for (int z = -11; z <= -4; z++) for (int x = -5; x <= 5; x++) for (int y = D - 1; y <= D + 4; y++) {
+      for (int z = -16; z <= 15; z++) for (int x = -6; x <= 6; x++) for (int y = D - 1; y <= D + 4; y++) {
         const BlockId b = id(x, y, z);
         if (!b) continue;
         const BlockDef& bd = R.block(b);
@@ -159,20 +159,23 @@ int main(int argc, char** argv) {
         deck += bd.key == "sk_hull_cell" && y == D - 1;
         if (!bd.str("skin").empty() || bd.key.rfind("sk_frame", 0) == 0 || bd.key.rfind("sk_canopy", 0) == 0) drawn++;
       }
-      check(drawn == 0 && glassCells >= 10 && deck >= 15, k + ": the bridge drawn by its module alone (" + std::to_string(drawn) + " frame or skin blocks under it), cells under its glass (" +
+      check(drawn == 0 && glassCells >= 10 && deck >= 120, k + ": the ship drawn by its modules alone (" + std::to_string(drawn) + " frame or skin blocks under it), cells under its glass (" +
             std::to_string(glassCells) + "), a deck to build on (" + std::to_string(deck) + " cells)");
-      check(is(ivec3(0, D - 1, -6), "sk_hull_cell") && R.block(id(0, D, -6)).key == "sk_captain_seat", k + ": the captain's seat on the bridge's deck");
+      check(is(ivec3(0, D - 1, -9), "sk_hull_cell") && R.block(id(0, D, -9)).key == "sk_captain_seat", k + ": the captain's seat on the bridge's deck");
       bool vanilla = false; std::string which;
       for (auto& [p, c] : B.cells) { const std::string& key = R.block(c.id).key; for (const char* v : {"chest", "crafting_table", "furnace", "barrel", "white_bed", "lectern", "spruce", "concrete", "andesite", "cauldron", "blast_furnace", "iron_bars", "copper", "glass_pane", "iron_door", "sea_lantern", "redstone"}) if (key == v || (std::string(v).size() > 6 && key.find(v) != std::string::npos)) { vanilla = true; which = key; } }
       check(!vanilla, k + ": nothing of stone, wood or the old kit aboard, only ship parts" + (vanilla ? " (" + which + ")" : std::string()));
       // its lamps a trough's segments and its emergency lights the kit's beacons (lit, and dark when the power's back)
-      check(L.darkLamp == "sk_ceiling_light_off" && L.litLamp == "sk_ceiling_light" && R.block(R.blockId(L.darkLamp)).has("skinLamp"), k + ": its lamps a trough's segments, dark and lit");
+      // (its lamps cells in its modules' ceilings giving their light, never drawn: the meshes draw the light runs)
+      const BlockId lampOn = R.blockId(L.litLamp), lampOff = R.blockId(L.darkLamp);
+      check(L.darkLamp == "sk_lamp_cell_off" && L.litLamp == "sk_lamp_cell" && lampOn && lampOff && R.block(lampOn).render == Render::None && R.block(lampOff).render == Render::None &&
+            R.block(lampOn).num("light") > 0 && R.block(lampOff).num("light") == 0, k + ": its lamps cells in its ceilings, dark and lit (the meshes draw the light runs)");
       check(L.emergencyLamp == "sk_emergency_beacon" && L.emergencyOff == "sk_emergency_beacon_off" && !R.block(R.blockId(L.emergencyLamp)).str("lowpoly").empty() && !R.block(R.blockId(L.emergencyOff)).str("lowpoly").empty(), k + ": its emergency lights low-poly beacons, lit and out");
       // no cube blocks on the bridge: every fitting a low-poly prop (the frame, the bay's glass and a burnt-out panel aside)
       std::string cubes;
       for (auto& [p, c] : B.cells) {
         auto [x, y, z] = p;
-        if (std::abs(x) > 3 || z < -9 || z > -5 || y < D || y > D + 2 || !c.id) continue;
+        if (std::abs(x) > 3 || z < -12 || z > -8 || y < D || y > D + 2 || !c.id) continue;
         const BlockDef& bd = R.block(c.id);
         if (!bd.str("skin").empty() || bd.has("shipFault") || !bd.str("lowpoly").empty() || bd.has("door")) continue;
         if (bd.render == Render::Cube || bd.render == Render::Cutout) cubes += " " + bd.key;

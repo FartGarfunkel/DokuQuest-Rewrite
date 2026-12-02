@@ -58,9 +58,72 @@ def measured(stations, floor, plate=PLATE_T, roof=ROOF_T):
         out.append(s)
     return out
 
-def shape(stations, floor, flange, bulkhead=0.0, door=None, dir=-1):
-    """a module's "shape" param (src/gen/module_shape.h) from its stations"""
+def shape(stations, floor, flange, bulkhead=0.0, door=None, dir=-1, open=None):
+    """a module's "shape" param (src/gen/module_shape.h) from its stations (each its z, outer and room sections, glass
+    facets, and the facets left open for a part to fill: gaps outside, igaps in the room); open: [back, front] ends joined
+    by the next module"""
     s = {'metre': METRE, 'floor': floor, 'flange': flange, 'dir': dir, 'bulkhead': bulkhead,
-         'stations': [{k: v for k, v in st.items() if k in ('z', 'out', 'in', 'glass')} for st in stations]}
+         'stations': [{k: v for k, v in st.items() if k in ('z', 'out', 'in', 'glass', 'gaps', 'igaps')} for st in stations]}
     if door: s['door'] = door
+    if open: s['open'] = list(open)
     return s
+
+# ---------------------------------------------------------------- the room cores (the habs, the engine room)
+# The reference's room core seen from outside (its 1x2 and 1x1 cores with the side walls' outer faces; the same section
+# for both): a box 6.04 m across with rounded-off chamfers, a deep one along the roof's edges and a small one along the
+# keel's. Each section 5 points a side: the keel's corner, the flank's foot, its waist, its top, the roof's corner (its
+# outer faces: the keel at -0.1 m with two rails under it to -0.2 m, the flank straight at 3.02 m from 0.12 m to 2.78 m,
+# the roof chamfered in to 2.42 m at 3.04 m). The room inside an octagon over a floor at 0.13 m: 1.9 m out at the floor,
+# chamfered out to 2.5 m at 0.9 m, its walls at 2.62 m from 1.45 m to 2.15 m, the ceiling's chamfer in to 1.76 m at 2.9 m.
+# Measured from the study's section slices (z every 0.5 m along the core) and its silhouettes binned a quarter metre.
+ROOM_OUT = [[2.45, -0.10], [3.02, 0.12], [3.02, 1.45], [3.02, 2.78], [2.42, 3.04]]
+ROOM_IN = [[1.90, 0.13], [2.50, 0.90], [2.62, 1.45], [2.62, 2.15], [1.76, 2.90]]
+ROOM_FLOOR = 0.13
+FLANKS = [[-1, 2, 3, 4], [1, 2, 3, 4]]   # (the flanks and the roof's chamfers on both sides: the kit's plate columns and shoulders fill them)
+
+def room_stations(zs, door=None):
+    """the core's stations at zs (metres from its back), its flanks and chamfers left for the kit's columns; door: [z0, z1]
+    on the port side, the room's wall there left open for the doorway's bay"""
+    out = []
+    for z in zs:
+        st = {'z': z, 'out': ROOM_OUT, 'in': ROOM_IN, 'glass': [], 'gaps': FLANKS}
+        if door and abs(z - door[0]) < 1e-6: st['igaps'] = [[-1, 1, 2, 3, 4]]
+        out.append(st)
+    return out
+
+# the reference's silhouettes (the cores with their walls' outsides, the end walls left out), binned a quarter metre
+# from the back: side [z, lowest y, highest y], top [z, widest |x|], front [y, widest |x|] (tools/test_ship_parts.cpp
+# holds ours within a quarter block of them)
+SIL_1X2 = {'dz': 0.25, 'dy': 0.25,
+ 'side': [[0.125, -0.2, 3.01], [0.375, -0.2, 3.01], [0.625, -0.2, 3.01], [0.875, -0.2, 3.08], [1.125, -0.2, 3.08],
+    [1.375, -0.2, 3.08], [1.625, -0.2, 3.08], [1.875, -0.2, 3.08], [2.125, -0.2, 3.07], [2.375, -0.2, 3.01],
+    [2.625, -0.2, 3.01], [2.875, -0.2, 3.01], [3.125, -0.2, 3.01], [3.375, -0.2, 3.01], [3.625, -0.2, 3.01],
+    [3.875, -0.2, 3.07], [4.125, -0.2, 3.08], [4.375, -0.2, 3.08], [4.625, -0.2, 3.08], [4.875, -0.2, 3.08],
+    [5.125, -0.2, 3.08], [5.375, -0.2, 3.01], [5.625, -0.2, 3.01], [5.875, -0.2, 3.01], [6.125, -0.2, 3.01],
+    [6.375, -0.2, 3.01], [6.625, -0.2, 3.01], [6.875, -0.2, 3.08], [7.125, -0.2, 3.08], [7.375, -0.2, 3.08],
+    [7.625, -0.2, 3.08], [7.875, -0.2, 3.08], [8.125, -0.2, 3.07], [8.375, -0.2, 3.01], [8.625, -0.2, 3.01],
+    [8.875, -0.2, 3.01], [9.125, -0.2, 3.01], [9.375, -0.2, 3.01], [9.625, -0.2, 3.01], [9.875, -0.2, 3.07],
+    [10.125, -0.2, 3.08], [10.375, -0.2, 3.08], [10.625, -0.2, 3.08], [10.875, -0.2, 3.08],
+    [11.125, -0.2, 3.08], [11.375, -0.2, 3.01], [11.625, -0.2, 3.01], [11.875, -0.2, 3.01]],
+ 'top': [[0.125, 3.0], [0.375, 3.01], [0.625, 3.01], [0.875, 3.01], [1.125, 3.01], [1.375, 3.01], [1.625, 3.0],
+    [1.875, 3.0], [2.125, 3.0], [2.375, 3.0], [2.625, 3.0], [2.875, 3.0], [3.125, 3.0], [3.375, 3.0],
+    [3.625, 3.0], [3.875, 3.0], [4.125, 3.0], [4.375, 3.0], [4.625, 3.01], [4.875, 3.01], [5.125, 3.08],
+    [5.375, 3.01], [5.625, 3.01], [5.875, 3.0], [6.125, 3.0], [6.375, 3.01], [6.625, 3.01], [6.875, 3.08],
+    [7.125, 3.01], [7.375, 3.01], [7.625, 3.0], [7.875, 3.0], [8.125, 3.0], [8.375, 3.0], [8.625, 3.0],
+    [8.875, 3.0], [9.125, 3.0], [9.375, 3.0], [9.625, 3.0], [9.875, 3.0], [10.125, 3.0], [10.375, 3.0],
+    [10.625, 3.01], [10.875, 3.01], [11.125, 3.01], [11.375, 3.01], [11.625, 3.01], [11.875, 3.0]],
+ 'front': [[-0.125, 2.8], [0.125, 3.01], [0.375, 3.01], [0.625, 3.01], [0.875, 3.01], [1.125, 3.0], [1.375, 3.0],
+    [1.625, 3.01], [1.875, 3.08], [2.125, 3.01], [2.375, 3.01], [2.625, 3.01], [2.875, 2.95]]}
+SIL_1X1 = {'dz': 0.25, 'dy': 0.25,
+ 'side': [[0.125, -0.2, 3.01], [0.375, -0.2, 3.01], [0.625, -0.2, 3.01], [0.875, -0.2, 3.06], [1.125, -0.2, 3.08],
+    [1.375, -0.2, 3.08], [1.625, -0.2, 3.08], [1.875, -0.2, 3.08], [2.125, -0.2, 3.07], [2.375, -0.2, 3.01],
+    [2.625, -0.2, 3.01], [2.875, -0.2, 3.01], [3.125, -0.2, 3.01], [3.375, -0.2, 3.01], [3.625, -0.2, 3.01],
+    [3.875, -0.2, 3.07], [4.125, -0.2, 3.08], [4.375, -0.2, 3.08], [4.625, -0.2, 3.08], [4.875, -0.2, 3.08],
+    [5.125, -0.2, 3.08], [5.375, -0.2, 3.02], [5.625, -0.2, 3.01], [5.875, -0.2, 3.01]],
+ 'top': [[0.125, 3.0], [0.375, 3.01], [0.625, 3.01], [0.875, 3.01], [1.125, 3.01], [1.375, 3.01], [1.625, 3.0],
+    [1.875, 3.0], [2.125, 3.0], [2.375, 3.0], [2.625, 3.0], [2.875, 3.0], [3.125, 3.0], [3.375, 3.0],
+    [3.625, 3.0], [3.875, 3.0], [4.125, 3.0], [4.375, 3.0], [4.625, 3.01], [4.875, 3.01], [5.125, 3.08],
+    [5.375, 3.01], [5.625, 3.01], [5.875, 3.0]],
+ 'front': [[-0.125, 2.57], [0.125, 3.01], [0.375, 3.01], [0.625, 3.01], [0.875, 3.01], [1.125, 2.94], [1.375, 2.94],
+    [1.625, 3.01], [1.875, 3.08], [2.125, 3.01], [2.375, 3.01], [2.625, 3.01], [2.875, 2.95]]}
+

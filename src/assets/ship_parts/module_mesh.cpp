@@ -61,7 +61,159 @@ void bar(Builder& b, vec3 p, vec3 q, vec3 out, float w, float in, int mat) {
 
 struct Ring { float z = 0; std::vector<vec2> out, in; };
 
+// the ring between the outer and the room's sections at an open end (the next module's bulkhead or room meets it)
+void endRing(Builder& b, const Shape& s, float z, vec3 face, int mat) {
+  std::vector<vec2> ho, hi;
+  if (!sectionAt(s, z, false, ho)) return;
+  if (!sectionAt(s, z, true, hi)) { std::vector<vec3> V; for (const vec2& p : fullSection(ho)) V.push_back(at(p, z)); b.poly(V, mat, face); return; }
+  const std::vector<vec2> O = fullSection(ho), I = fullSection(hi);
+  for (size_t k = 0; k < O.size(); k++) { const size_t j = (k + 1) % O.size(); b.quad(at(O[k], z), at(O[j], z), at(I[j], z), at(I[k], z), mat, face); }
+}
+
+// an open polyline's or a closed outline's band: the outline grown by `grow` (out; in when negative) at z - w/2 .. z + w/2,
+// its face (toward where it grows) and its sides
+void band(Builder& b, const std::vector<vec2>& P, bool closed, float z, float w, float grow, int mat, int sideMat) {
+  if (P.size() < 2) return;
+  const std::vector<vec2> G = grownOutline(P, grow, closed);
+  const float z0 = z - w * 0.5f, z1 = z + w * 0.5f;
+  vec2 c(0); for (const vec2& p : P) c += p / (float)P.size();
+  const size_t n = P.size();
+  for (size_t i = 0; i < (closed ? n : n - 1); i++) {
+    const size_t j = (i + 1) % n;
+    const vec2 m = (G[i] + G[j]) * 0.5f, o = (P[i] + P[j]) * 0.5f;
+    const vec2 d = m - o;
+    b.quad(at(G[i], z0), at(G[j], z0), at(G[j], z1), at(G[i], z1), mat, vec3(d.x, d.y, 0.f));   // (its face, toward where it grows)
+    b.quad(at(P[i], z0), at(P[j], z0), at(G[j], z0), at(G[i], z0), sideMat, -AZ);
+    b.quad(at(P[i], z1), at(P[j], z1), at(G[j], z1), at(G[i], z1), sideMat, AZ);
+  }
+  if (!closed) for (size_t e : {(size_t)0, n - 1}) {   // (an open band's two ends)
+    const size_t k = e == 0 ? 1 : n - 2;
+    const vec2 t = glm::normalize(P[e] - P[k]);
+    b.quad(at(P[e], z0), at(G[e], z0), at(G[e], z1), at(P[e], z1), sideMat, vec3(t.x, t.y, 0.f));
+  }
+}
+
 } // namespace
+
+std::vector<vec2> grownOutline(const std::vector<vec2>& P, float d, bool closed) {
+  const size_t n = P.size();
+  std::vector<vec2> G(n);
+  if (n < 2) return P;
+  float area = 0; for (size_t i = 0; i < n; i++) { const vec2 a = P[i], c = P[(i + 1) % n]; area += a.x * c.y - c.x * a.y; }
+  const float o = area >= 0 ? 1.f : -1.f;   // (counter-clockwise: the outward normal of a -> c is (dy, -dx))
+  auto nrm = [&](size_t i, size_t j) { const vec2 e = P[j] - P[i]; const float L = glm::length(e); return L < 1e-6f ? vec2(0) : vec2(e.y, -e.x) * (o / L); };
+  for (size_t k = 0; k < n; k++) {
+    const bool first = !closed && k == 0, last = !closed && k + 1 == n;
+    vec2 n1 = first ? vec2(0) : nrm((k + n - 1) % n, k), n2 = last ? vec2(0) : nrm(k, (k + 1) % n);
+    if (glm::dot(n1, n1) < 1e-8f) n1 = n2;
+    if (glm::dot(n2, n2) < 1e-8f) n2 = n1;
+    vec2 m = n1 + n2; const float ml = glm::length(m);
+    m = ml > 1e-6f ? m / ml : n1;
+    G[k] = P[k] + m * (d / std::max(0.5f, glm::dot(m, n1)));
+  }
+  return G;
+}
+void ringBand(Builder& b, const std::vector<vec2>& P, float z, float w, float grow, int mat, int sideMat) { band(b, P, true, z, w, grow, mat, sideMat); }
+
+ModuleLook roomCoreLook() {
+  const RoomPics& R = roomPics();
+  ModuleLook L;
+  L.outer = {M_PLATE_D, M_PLATE_B, M_PLATE, M_PLATE_C, M_PLATE_B, M_PLATE};
+  L.inner = {R.deck, R.skirt, R.wall, R.timber, R.timber, R.ceiling};
+  L.glass = R.glass; L.bulkhead = R.bulkhead; L.tunnel = R.bulkhead; L.flange = M_MID_B;
+  L.ceilingGlow = M_GLOW_AMBER; L.ceilingW = 0.26f; L.barGlow = M_GLOW_AMBER; L.barPoint = 2;
+  return L;
+}
+
+RingSpec ringSpecOf(const json& p, const Shape& S) {
+  RingSpec r;
+  r.zFore = std::min(S.zBack(), S.zNose()); r.zBack = std::max(S.zBack(), S.zNose());
+  auto nums = [&](const char* k) { std::vector<float> v; if (p.contains(k) && p[k].is_array()) for (const json& x : p[k]) if (x.is_number()) v.push_back(x.get<float>()); return v; };
+  auto zs = [&](const char* k) { std::vector<float> v; for (float m : nums(k)) v.push_back(S.hull(vec3(0, 0, m)).z); return v; };
+  r.frames = zs("frames"); r.grooves = zs("grooves"); r.hatches = zs("hatches");
+  const auto rl = nums("rails");
+  if (rl.size() >= 3) { r.railX = rl[0] * S.metre; r.railW = rl[1] * S.metre; r.railY = S.hull(vec3(0, rl[2], 0)).y; }
+  r.seed = (u32)p.value("flankSeed", 7);
+  return r;
+}
+
+void ringOutside(Builder& b, const Shape& S, const RingSpec& r) {
+  std::vector<vec2> h;
+  if (!sectionAt(S, (r.zFore + r.zBack) * 0.5f, false, h) || h.size() < 5) return;
+  // (the section's points: the keel's corner 0, the flank's foot 1, its waist 2, its top 3, the roof's corner 4)
+  const float x = h[1].x, y0 = h[1].y, y1 = h[3].y, len = r.zBack - r.zFore;
+  for (int side : {-1, 1}) {
+    FlankSpec f; f.side = side; f.x = x; f.xIn = x - 0.4f; f.z0 = r.zFore; f.z1 = r.zBack; f.y0 = y0; f.y1 = y1;
+    f.seed = r.seed * 2u + (side > 0 ? 1u : 0u); f.lightCols = r.lightCols; f.louvreCols = r.louvreCols; f.screens = r.screens;
+    for (const auto& [s, hole] : r.holes) if (s == side) f.holes.push_back(hole);
+    flank(b, f);
+    ShoulderSpec sh; sh.side = side; sh.x = x; sh.yTop = y1; sh.xr = h[4].x; sh.yRoof = h[4].y; sh.z0 = r.zFore; sh.z1 = r.zBack;
+    sh.seed = r.seed + 3u + (side > 0 ? 1u : 0u); sh.hatches = false;
+    shoulder(b, sh);
+  }
+  // the frame rings: raised bands round the whole section (inside the span at its ends)
+  for (float z : r.frames) {
+    const float zc = std::clamp(z, r.zFore + r.frameW * 0.5f, r.zBack - r.frameW * 0.5f);
+    std::vector<vec2> hz; if (!sectionAt(S, zc, false, hz) || hz.size() < 5) continue;
+    std::vector<vec2> P;   // (from one flank's foot up over the roof and down to the other's: the keel and its chamfers left smooth)
+    for (size_t k = 1; k < hz.size(); k++) P.push_back(hz[k]);
+    for (size_t k = hz.size(); k-- > 1;) P.push_back(vec2(-hz[k].x, hz[k].y));
+    band(b, P, false, zc, r.frameW, r.frameProud, M_MID_B, M_RIM_DARK);
+    if (!b.detail) continue;
+    for (float s : {-1.f, 1.f}) for (float yb : {y0 + 0.35f, y1 - 0.35f})   // (bolt heads on the band at the flank's foot and top)
+      b.stud(vec3((x + r.frameProud) * s, yb, zc), AX * s, AZ, 0.07f, 0.07f, 0.03f, M_RIM_LIGHT, 0.02f);
+  }
+  if (!b.detail) return;
+  // V grooves across the roof, the keel and the keel's chamfers: a dark seam with a lit lip on its aft side
+  for (float z : r.grooves) {
+    if (z <= r.zFore + 0.2f || z >= r.zBack - 0.2f) continue;
+    std::vector<vec2> hz; if (!sectionAt(S, z, false, hz)) continue;
+    auto seam = [&](vec2 a, vec2 c) {   // across a facet a..c, faced out
+      const vec2 d = c - a, nn = glm::normalize(vec2(-d.y, d.x)), mid = (a + c) * 0.5f;
+      const vec2 out = glm::dot(nn, mid - vec2(0.f, (hz.front().y + hz.back().y) * 0.5f)) >= 0 ? nn : -nn, oo = out * 0.012f;
+      b.quad(at(a + oo, z - 0.05f), at(c + oo, z - 0.05f), at(c + oo, z + 0.05f), at(a + oo, z + 0.05f), M_SEAM, vec3(out.x, out.y, 0));
+      b.quad(at(a + oo, z + 0.05f), at(c + oo, z + 0.05f), at(c + oo, z + 0.08f), at(a + oo, z + 0.08f), M_RIM_LIGHT, vec3(out.x, out.y, 0), 1.05f);
+    };
+    seam(vec2(-hz[4].x, hz[4].y), hz[4]);                        // the roof
+    seam(vec2(-hz[0].x, hz[0].y), hz[0]);                        // the keel
+    for (float s : {-1.f, 1.f}) seam(vec2(hz[0].x * s, hz[0].y), vec2(hz[1].x * s, hz[1].y));   // its chamfers
+  }
+  // hatch plates on the roof, a pair of light squares either side of each
+  for (float z : r.hatches) {
+    std::vector<vec2> hz; if (!sectionAt(S, z, false, hz)) continue;
+    const float yr = hz[4].y;
+    const int hm[2] = {M_PLATE_E, M_STENCIL};
+    b.plate(vec3(-0.8f, yr, z + 0.65f), AX, -AZ, AY, 1.6f, 1.3f, 2, 1, hm, 2, 0.07f);
+    b.stud(vec3(0.f, yr + 0.07f, z), AY, AX, 0.18f, 0.32f, 0.05f, M_RIM_MID, 0.03f);   // (its handle)
+    for (float s : {-1.f, 1.f}) b.plate1(vec3(s < 0 ? -hz[4].x + 0.25f : hz[4].x - 0.85f, yr, z + 0.3f), AX, -AZ, AY, 0.6f, 0.6f, M_LIGHT, 0.05f);
+  }
+  // the rails along under the keel
+  if (r.railW > 0.f) for (float s : {-1.f, 1.f}) {
+    const float yk = h[0].y + 0.02f;
+    b.cbox(vec3(r.railX * s, (yk + r.railY) * 0.5f, (r.zFore + r.zBack) * 0.5f), AX, AY, AZ, vec3(r.railW, (yk - r.railY) * 0.5f, len * 0.5f - 0.15f), 0.05f, M_DARK, M_RIM_DARK);
+  }
+  // inside: a timber rib round the room's walls and ceiling at each frame, beams across the ceiling at the grooves
+  const RoomPics& R = roomPics();
+  static const int timber = registerHullMaterial("sk_skin_wood_m", 0x6A4A2E, MK_FILL);   // (the rooms' timber laid by position along a beam)
+  auto room = [&](float z, bool ceilingOnly) {
+    std::vector<vec2> hi; if (!sectionAt(S, z, true, hi) || hi.size() < 5) return std::vector<vec2>();
+    std::vector<vec2> P;   // (up the right from the floor's corner, across the ceiling, down the left: the floor left clear)
+    const int k0 = ceilingOnly ? 3 : 0;
+    for (int k = k0; k < (int)hi.size(); k++) P.push_back(hi[(size_t)k]);
+    for (int k = (int)hi.size() - 1; k >= k0; k--) P.push_back(vec2(-hi[(size_t)k].x, hi[(size_t)k].y));
+    return P;
+  };
+  for (float z : r.frames) {
+    const float zc = std::clamp(z, r.zFore + 0.2f, r.zBack - 0.2f);
+    const auto P = room(zc, false);
+    if (P.size() >= 2) band(b, P, false, zc, 0.3f, -0.1f, timber, R.bulkhead);
+  }
+  for (float z : r.grooves) {
+    if (z <= r.zFore + 0.3f || z >= r.zBack - 0.3f) continue;
+    const auto P = room(z, true);
+    if (P.size() >= 2) band(b, P, false, z, 0.22f, -0.07f, timber, R.bulkhead);
+  }
+}
 
 const RoomPics& roomPics() {
   static const RoomPics P{registerHullMaterial("sk_window_glass", 0xD8C4A0, MK_GLASS), registerHullMaterial("sk_carbon_deck", 0x2E2B2A, MK_PLATE),
@@ -132,7 +284,9 @@ void moduleMesh(Builder& b, const Shape& s, const ModuleLook& L) {
     std::vector<vec2> P = fullSection(s.st.back().out);
     std::vector<vec3> V; for (const vec2& p : P) V.push_back(at(p, s.st.back().z));
     if (!s.openFront) b.poly(V, matPlate(L.nose) ? M_MID_B : L.nose, fwd);   // (a free polygon: a fill, its picture by position)
+    else endRing(b, s, s.zNose(), fwd, matPlate(L.flange) ? M_MID_B : L.flange);
     if (!s.openBack) holedFace(b, fullSection(s.st.front().out), vec2(0.f, s.doorY), s.door && b.detail ? s.doorR : 0.f, s.zBack(), L.flange, -fwd);
+    else endRing(b, s, s.zBack(), -fwd, matPlate(L.flange) ? M_MID_B : L.flange);
   }
   if (!b.detail) return;
   // ---- the inside: rings from the bulkhead's face to the nose (each station's sections, the first where the room starts)

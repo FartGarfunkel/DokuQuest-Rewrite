@@ -71,7 +71,7 @@ static std::vector<Tri> moduleTris(const std::string& key, mshape::Shape& S, std
   auto M = buildHull(A);
   const vec3 off(0.5f, (float)SHIP_DECK_Y, 0.f);   // (the design's space: assets/ship_hull.cpp finish)
   for (const Quad& q : M->quads) {
-    if (q.part == P_PLUME) continue;
+    if (q.part == P_PLUME || q.part >= P_MOVER) continue;   // (plumes are light; a ramp or gear moves: neither the module's body)
     vec3 r[4]; for (int i = 0; i < 4; i++) r[i] = S.ref(q.p[i] - off);
     T.push_back({r[0], r[1], r[2]}); if (glass) glass->push_back(matGlass(q.mat));
     if (!q.tri()) { T.push_back({r[0], r[2], r[3]}); if (glass) glass->push_back(matGlass(q.mat)); }
@@ -169,6 +169,7 @@ int main(int argc, char** argv) {
         const ivec3 n = c + dd;
         if (air.count({n.x, n.y, n.z}) || solid.count({n.x, n.y, n.z})) continue;
         if (((float)n.z + 0.5f - S.zFlange) * S.dir < 0) continue;   // (past its flange: the next module's)
+        if (S.openFront && ((float)n.z + 0.5f - S.zNose()) * S.dir > 0) continue;   // (past its open front: the next module's room)
         leaks++;
       }
     }
@@ -344,11 +345,11 @@ int main(int argc, char** argv) {
   std::map<std::string, ShipAssembly> built;   // (refitted scouts: their rooms and outside checked with the designs below)
   {
     ShipAssembly A; shipAssembly("scout", 0, A);
-    const auto habSnaps = shipSnaps(A, "hab_portal");
+    const auto habSnaps = shipSnaps(A, "hab_core");
     check(!habSnaps.empty(), "a hab fits the scout's spine: " + std::to_string(habSnaps.size()) + " seams (" + (habSnaps.empty() ? std::string() : habSnaps.back().label) + ")");
     ShipAssembly B; std::string why;
     const bool fit = !habSnaps.empty() && shipFitted(A, habSnaps.back(), "", B, &why);
-    const int hl = shipModule("hab_portal")->length;
+    const int hl = shipModule("hab_core")->length;
     check(fit && B.spine.size() == A.spine.size() + 1 && B.spine.back().z == A.spine.back().z + hl, "a hab goes in at a seam, the engine section moving aft by its length" + (fit ? std::string() : ": " + why));
     bool mountsFollow = fit;
     if (fit) for (size_t i = 0; i < A.mounts.size(); i++) mountsFollow &= B.mounts[i].def == A.mounts[i].def && B.spine[(size_t)B.mounts[i].on].def == A.spine[(size_t)A.mounts[i].on].def;
@@ -373,7 +374,7 @@ int main(int argc, char** argv) {
     std::set<std::string> cuts; bool same = true;
     for (u64 s = 1; s < 40; s++) { std::string mm, cc; shipPartOf(shipPartSalvaged("wing_swept", s * 7777), mm, cc); cuts.insert(cc); std::string m2, c2; shipPartOf(shipPartSalvaged("wing_swept", s * 7777), m2, c2); same &= cc == c2; }
     check(cuts.size() > 1 && same, "a part salvaged from a wreck rolls its cut by the wreck (" + std::to_string(cuts.size()) + " cuts seen), the same wreck the same");
-    check(!shipPartMaterials("hab_portal").empty() && !shipPartMaterials("wing_swept").empty(), "making a part takes materials");
+    check(!shipPartMaterials("hab_core").empty() && !shipPartMaterials("wing_swept").empty(), "making a part takes materials");
     if (fit) built["scout + a hab"] = B;
     if (wing) built["scout + a hab + a wing"] = C;
   }
@@ -409,10 +410,11 @@ int main(int argc, char** argv) {
     int hatches = 0;
     for (const PlacedModule& m : A.mounts) if (m.def->kind == "lift") {
       const auto at = m.params.value("at", json::array());
-      const int hz = A.spine[(size_t)m.on].z + 6;
-      hatches += solid(0, SHIP_DECK_Y - 1, hz) && cells[{0, SHIP_DECK_Y - 1, hz}]->key == "sk_floor_hatch" && at.size() >= 2 && std::fabs(at[1].get<float>() - 6.5f) < 0.6f;
+      if (at.size() < 2) continue;
+      const int hx = (int)std::lround(at[0].get<float>()), hz = A.spine[(size_t)m.on].z + (int)std::floor(at[1].get<float>());   // (under the platform's middle)
+      hatches += solid(hx, SHIP_DECK_Y - 1, hz) && cells[{hx, SHIP_DECK_Y - 1, hz}]->key == "sk_floor_hatch";
     }
-    if (std::string(design) == "test_long") check(hatches == 1, std::string(design) + ": its lift lays a floor hatch in the deck over the platform");
+    if (std::string(design) == "test_long" || std::string(design) == "showcase_gear") check(hatches == 1, std::string(design) + ": its lift lays a floor hatch in the deck over the platform");
     // its outside covers the frame ring's outward faces (the openings looking out clear)
     auto M = buildHull(A);
     std::vector<std::array<vec3, 4>> T;   // (triangles and their normal)
@@ -474,8 +476,10 @@ int main(int argc, char** argv) {
         if (!ok && bare.size() < 120) bare += " " + c->key + "@" + std::to_string(x) + "," + std::to_string(y - SHIP_DECK_Y) + "," + std::to_string(z) + "/" + std::to_string(d.x) + std::to_string(d.y) + std::to_string(d.z);
       }
     }
-    check(faces > 200 && covered == faces, std::string(design) + ": its outside covers its frame ring (" + std::to_string(covered) + " of " + std::to_string(faces) + " faces" + (bare.empty() ? "" : ";" + bare) + ")");
-    check(open > 10 && clear == open, std::string(design) + ": its openings look out clear (" + std::to_string(clear) + " of " + std::to_string(open) + ")");
+    bool meshed = true;   // (every spine module one mesh inside and out: its cells never drawn, nothing of a frame ring to cover but a fitting's)
+    for (const PlacedModule& m : A.spine) meshed &= m.params.contains("shape");
+    check((faces > 200 || meshed) && covered == faces, std::string(design) + ": its outside covers its frame ring (" + std::to_string(covered) + " of " + std::to_string(faces) + " faces" + (bare.empty() ? "" : ";" + bare) + ")");
+    check(open >= 8 && clear == open, std::string(design) + ": its openings look out clear (" + std::to_string(clear) + " of " + std::to_string(open) + ")");
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);

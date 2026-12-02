@@ -160,7 +160,8 @@ void canopy(Builder& b, const CanopySpec& c);
 // `proud` out of the flank, bevelled both sides; its reveal in to the room, a warm lit lip down the inner edge; a threshold
 // plate at the sill and the ramp's slot under it.
 struct DoorSpec { int side = -1; float x = 4.9f, xIn = 4.5f, a0 = -2.f, a1 = 2.f, y1 = 3.f, cutTop = 1.f, cutFoot = 0.3f, thick = 0.85f, proud = 0.35f;
-                  float yF0 = -0.6f, yF1 = 3.6f; };   // (the flank's foot and top: it leaves the frame's z span bare over them)
+                  float yF0 = -0.6f, yF1 = 3.6f;    // (the flank's foot and top: it leaves the frame's z span bare over them)
+                  float thickFoot = -1.f; };        // the frame's width under the sill (< 0: thick; a shallow hull under its deck: less)
 void doorway(Builder& b, const DoorSpec& d);
 
 // The ramp (its planes take the builder's part: a moving part), let down from a doorway's sill: hinged along z at (hinge), width w across the door, length L,

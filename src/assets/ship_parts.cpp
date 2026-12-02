@@ -596,8 +596,8 @@ std::vector<vec2> octagon(float a0, float a1, float y0, float y1, float ct, floa
   return {{a1, y1 - ct}, {a1 - ct, y1}, {a0 + ct, y1}, {a0, y1 - ct}, {a0, y0 + cf}, {a0 + cf, y0}, {a1 - cf, y0}, {a1, y0 + cf}};
 }
 std::vector<vec2> grow(const DoorSpec& d, float g) {
-  const float k = 2.f - std::sqrt(2.f);
-  return octagon(d.a0 - g, d.a1 + g, -g, d.y1 + g, d.cutTop + g * k, d.cutFoot + g * k);
+  const float k = 2.f - std::sqrt(2.f), gf = d.thickFoot >= 0.f && d.thick > 0.f ? g * d.thickFoot / d.thick : g;   // (under the sill: its own width)
+  return octagon(d.a0 - g, d.a1 + g, -gf, d.y1 + g, d.cutTop + g * k, d.cutFoot + gf * k);
 }
 }
 void doorway(Builder& b, const DoorSpec& d) {
@@ -674,9 +674,9 @@ void doorway(Builder& b, const DoorSpec& d) {
     const vec3 n = AZ * (z < mid2.x ? 1.f : -1.f);
     b.quad(vec3(xx, d.cutFoot + 0.1f, z), vec3(xx, d.y1 - d.cutTop - 0.05f, z), vec3(xx + 0.09f * s, d.y1 - d.cutTop - 0.05f, z), vec3(xx + 0.09f * s, d.cutFoot + 0.1f, z), M_GLOW_AMBER, n);
   }
-  {
-    const float xs = (xf + 0.006f) * s;
-    b.quad(vec3(xs, -0.53f, d.a0 - 0.25f), vec3(xs, -0.53f, d.a1 + 0.25f), vec3(xs, -0.11f, d.a1 + 0.25f), vec3(xs, -0.11f, d.a0 - 0.25f), M_SEAM, out);
+  {   // (the slot in the frame's foot, or under it when the foot is too thin to hold it)
+    const float xs = (xf + 0.006f) * s, tf = d.thickFoot >= 0.f ? d.thickFoot : d.thick, s0 = tf > 0.6f ? -0.53f : -tf + 0.05f, s1 = tf > 0.6f ? -0.11f : -0.05f;
+    if (s1 - s0 > 0.06f) b.quad(vec3(xs, s0, d.a0 - 0.25f), vec3(xs, s0, d.a1 + 0.25f), vec3(xs, s1, d.a1 + 0.25f), vec3(xs, s1, d.a0 - 0.25f), M_SEAM, out);
   }
   b.stud(vec3(xf * s, d.y1 + d.thick * 0.55f, mid2.x), out, AZ, 0.55f, 0.06f, 0.07f, M_GLOW_AMBER, 0.02f);
 }

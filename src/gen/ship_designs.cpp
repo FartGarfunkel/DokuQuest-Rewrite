@@ -129,40 +129,38 @@ struct Kit {
 };
 
 // ---------------------------------------------------------------- the scout
-// Rooms walled with frame blocks (the low-poly skin dresses them: render/skin_mesh.h), the bridge in the wedge cockpit's
-// own mesh (gen/module_shape.h: its walls, glass and deck drawn by the hull), every fitting the kit's own low-poly prop (no stone, wood, chests or cubes aboard). Its systems
-// keep their places. Warm timber over the bridge and the cabin and in their walls' upper panels, lanterns on the walls and
-// hung from the beams (warm pools), the screens' cool light against them.
-// Long and low (the owner's landed ship), in sections along its length like a builder's modules, each a straight box on
-// whole cells (the hull's parts wrap them: the deck at F, no keel):
-//   cockpit  z -11..-4: the reference's cockpit d measured (tools/port/ship_parts/cockpits.py), one mesh inside and out,
-//            its flange against the hab at z -3; its bridge z -9..-5 under the raked windscreen and the side glass, its
-//            round doorway through the bulkhead at z -4
-//   hab      z -3..5 (x +-4, roof D + 3): the main room (z -3..1) with the big doorway in its port (left) flank, z -2..1,
-//            near the middle of the ship's length; the partition at z 2; the bunk room z 3..5
-//   engine   z 6..10 (x +-4, roof D + 4: a block taller), the drive room z 7..9, the nozzles out behind at z 11
+// Every module one low-poly mesh inside and out (gen/module_shape.h): its walls, glass and deck drawn by the hull, under
+// them only invisible cells (the deck you stand and build on, collision and air); every fitting the kit's own low-poly
+// prop (no stone, wood, chests or cubes aboard). Warm timber over the cabin, lanterns on the walls and hung from the
+// ceiling (warm pools), the screens' cool light against them. Long and low (the owner's landed ship), at 7/6 blocks a
+// metre, in three modules along its length:
+//   cockpit  z -14..-7: the reference's cockpit d measured (tools/port/ship_parts/cockpits.py), its flange against the hab
+//            at z -6; its bridge z -12..-8 under the raked windscreen and the side glass, its round doorway through the
+//            bulkhead at z -7
+//   hab      z -6..7: the reference's 1x2 room core measured (tools/port/ship_parts/habs.py): one long room, an octagon 5
+//            wide and 3 high (x -2..2) under timber, the pad at its middle (the origin); the big doorway in its port wall
+//            z 3..6 near its back (the owner's shots: just before the engines), its ramp let down landed
+//   engine   z 8..14: the reference's 1x1 room core (engines.py), its bulkhead at z 8 with a round doorway, the engine
+//            room z 9..14, its stern closed; the cowl over it and the triple stacks on its sides (mounts)
 // The way aboard is the doorway: an air curtain across it (walked through, the air kept in: sim/rooms.h), the warm room
 // on show from outside.
-//   bridge  z -9..-5, 5 wide, 3 high at its back under the ceiling's light run: the captain's seat facing the windscreen,
+//   bridge  z -12..-8, 5 wide, 3 high at its back under the ceiling's light run: the captain's seat facing the windscreen,
 //           the helm console before it between the computer and its tube monitor, a holo panel, the status kiosk, a crew
 //           seat and a locker at the back, a lamp hung there; the deck under the windscreen clear
-//   cabin   z -3..5, 7 wide, 3 high under timber and beams: the main room round the pad, its doorway in the left wall
-//           (z -2..1, its top corners cut: an octagon), the fabricator beside it; across from it, what you see from
+//   cabin   the bunks at its fore end (the bunk bed along the starboard wall, lockers and crates, mugs); the pad in the
+//           middle; the main room aft round the doorway: the fabricator before it; across from it, what you see from
 //           outside: the workbench with its tool rack, the wall terminal, the holo panel and a seat at them, containers
-//           and crates, a datapad; a window strip in the right wall; then through a partition the bunk room (the bunk
-//           bed, lockers, crates, mugs); lamps in a trough down the middle, a lantern hung by the doorway
-//   engines z 7..9 behind a bulkhead: the breaker, the drive core (its manifold, coils and cable trays), the fuel tank
+//           and crates, a datapad; lanterns on the walls, one hung inside the doorway
+//   engines z 9..14 behind the bulkhead: the breaker, the drive core (its manifold, coils and cable trays), the fuel tank
 //           and the life support, every machine a low-poly prop
 void scout(Design& d) {
   Kit K(d);
   ShipLayout& L = d.lay;
   L.key = "scout"; L.name = "Scout";
-  L.blurb = "A small scout, long and low: a glass-nosed wedge of a bridge, a big doorway into the cabin round the pad, an engine room behind.";
-  // ---- the shell: the scout's modules' cells (gen/ship_shell.h, their templates in data/space/ship_modules.json): the
-  // wedge cockpit (a mesh inside and out: under it its deck, its room's air, the invisible cells round it and under its
-  // glass, its bulkhead with the round doorway: gen/module_shape.h), the portal hab (the main room with the big doorway in its port wall, its air curtain across it,
-  // a window strip to starboard, the bunk room's partition), the cowled engine section (a block taller in metal frames,
-  // its fore bulkhead's doorway, the back wall, the drive's nozzles out behind); the deck under it all (no keel: it sits low)
+  L.blurb = "A small scout, long and low: a glass-nosed wedge of a bridge, a long cabin round the pad with a big doorway, an engine room behind.";
+  // ---- the shell: the scout's modules' cells (gen/ship_shell.h, their templates in data/space/ship_modules.json): each
+  // module's deck, its room's air, the invisible cells round it and under its glass, its bulkheads with their round
+  // doorways; the hab's doorway an air curtain in its port wall
   {
     ShipAssembly A;
     if (shipAssembly("scout", 0, A))
@@ -171,64 +169,71 @@ void scout(Design& d) {
         if (c.doorway) L.doorways.push_back(c.p);
       }
   }
-  // ---- the bridge: the wedge cockpit's room (its deck z -9..-5, five wide and three high at its back, two under the
-  // windscreen, one in its foot at z -9; z -4 the doorway's short tunnel from the cabin): the captain's seat at z -6 facing
-  // the windscreen (where the reference's pilot sits, under the side glass's start), the helm console before it between
-  // the computer and its tube monitor, the keyboard by the pilot's left hand, a holo panel, the status kiosk and a crew
-  // seat at the room's back, a locker; a lamp hung from the ceiling over the door; the deck under the windscreen clear
-  K.set(0, D, -6, "sk_captain_seat", 2);                     // (its back toward the cabin: you face the windscreen)
-  K.set(0, D, -7, "sk_helm_console", 0);
-  K.set(-1, D, -7, "ship_computer", 0); K.set(1, D, -7, "computer_monitor", 0);   // (the tube monitor: its keyboard in front of it)
-  d.built.entities[{-1, D, -7}] = json{{"type", "computer"}};
-  L.computer = {-1, D, -7};
-  K.set(-1, D, -6, "computer_keyboard", 0);                 // (on a stand by the pilot's left hand: typing to the computer)
-  K.set(2, D, -5, "sk_crew_seat", 2);                       // (the deck under the windscreen left clear: the view out and down)
-  K.set(2, D, -6, "sk_kit_locker", 1);
-  K.set(-2, D, -6, "sk_holo_panel", 3);
-  K.set(0, D + 2, -5, "sk_hanging_lamp", 0);                // (a warm pool at the room's back; the dash lit by its screens and the sky)
-  L.status = {-2, D, -5};
+  // ---- the bridge: the wedge cockpit's room (its deck z -12..-8, five wide and three high at its back, two under the
+  // windscreen, one in its foot at z -12; z -7 the doorway's short tunnel from the cabin): the captain's seat at z -9
+  // facing the windscreen (where the reference's pilot sits, under the side glass's start), the helm console before it
+  // between the computer and its tube monitor, the keyboard by the pilot's left hand, a holo panel, the status kiosk and a
+  // crew seat at the room's back, a locker; a lamp hung from the ceiling over the door; the deck under the windscreen clear
+  K.set(0, D, -9, "sk_captain_seat", 2);                     // (its back toward the cabin: you face the windscreen)
+  K.set(0, D, -10, "sk_helm_console", 0);
+  K.set(-1, D, -10, "ship_computer", 0); K.set(1, D, -10, "computer_monitor", 0);   // (the tube monitor: its keyboard in front of it)
+  d.built.entities[{-1, D, -10}] = json{{"type", "computer"}};
+  L.computer = {-1, D, -10};
+  K.set(-1, D, -9, "computer_keyboard", 0);                 // (on a stand by the pilot's left hand: typing to the computer)
+  K.set(2, D, -8, "sk_crew_seat", 2);                       // (the deck under the windscreen left clear: the view out and down)
+  K.set(2, D, -9, "sk_kit_locker", 1);
+  K.set(-2, D, -9, "sk_holo_panel", 3);
+  K.set(0, D + 2, -8, "sk_hanging_lamp", 0);                // (a warm pool at the room's back; the dash lit by its screens and the sky)
+  L.status = {-2, D, -8};
   K.set(L.status.x, L.status.y, L.status.z, "sk_status_screen", 3);
   { const char* S[4]; shipStatusLines(false, S); d.built.entities[{L.status.x, L.status.y, L.status.z}] = json{{"type", "sign"}, {"lines", {S[0], S[1], S[2], S[3]}}}; }
 
-  // ---- the main room round the pad (z -3..1): in from the doorway, the fabricator beside it; across from it (what you see
-  // from outside) the workbench and its tool rack, the wall terminal, the holo panel and a seat at them, containers and
-  // crates, a datapad
+  // ---- the bunks at the cabin's fore end (z -6..-2): the bunk bed along the starboard wall, lockers and crates, mugs; the
+  // bridge's round doorway at z -7 kept clear (x -1..1)
+  K.set(2, D, -4, "sk_bunk", 0); K.set(2, D, -5, "sk_bunk", 4);   // (the head toward the bow)
+  K.set(2, D + 1, -4, "sk_bunk_top", 0); K.set(2, D + 1, -5, "sk_bunk_top", 4);
+  K.set(2, D, -3, "sk_kit_locker", 1); K.set(2, D, -6, "sk_wood_crate", 0); K.set(2, D + 1, -6, "sk_clutter_mugs", 2);
+  K.locker(-2, D, -4, 3, "sk_kit_locker");                   // (what's left aboard)
+  K.set(-2, D, -5, "sk_container_red", 0); K.set(-2, D + 1, -5, "sk_wood_crate", 1); K.set(-2, D, -6, "sk_wood_crate", 0);
+  K.set(-2, D + 2, -4, "sk_wall_lamp", 3); K.set(2, D + 2, -6, "sk_wall_lamp", 1);
+
+  // ---- the main room round the pad and the doorway (z -1..7): the fabricator just before the doorway; across from it (what
+  // you see from outside) the workbench and its tool rack, the wall terminal, the holo panel and a seat at them, containers
+  // and crates, a datapad; crates either side of the engine room's round doorway
   K.set(0, D, 0, "teleporter_pad");
-  K.fabricator(-3, -3, 5);                                    // (six-way: its front toward +x, into the room)
-  K.set(3, D, -3, "sk_galley_counter", 1); K.set(3, D + 1, -3, "sk_tool_rack", 1);
-  K.set(3, D, -2, "sk_wall_terminal", 1);
-  K.set(3, D, -1, "sk_holo_panel", 1);
-  K.set(2, D, -2, "sk_crew_seat", 3);                         // (at the terminal and the holo)
-  K.set(3, D, 0, "sk_container_teal", 0); K.set(3, D + 1, 0, "sk_wood_crate", 1); K.set(3, D, 1, "sk_wood_crate", 0);
-  K.set(3, D + 1, 1, "sk_clutter_datapad", 1);
-  K.set(-3, D + 2, -3, "sk_wall_lamp", 3); K.set(3, D + 2, -3, "sk_wall_lamp", 1);
-  K.set(-2, D + 2, 1, "sk_hanging_lamp", 0);                  // (by the doorway: its warm light the first thing you see)
-  // ---- the bunk room (z 3..5), through the partition: the bunk bed along the right wall, lockers and crates, lanterns
-  K.set(3, D, 4, "sk_bunk", 0); K.set(3, D, 3, "sk_bunk", 4);   // (the head toward the bow)
-  K.set(3, D + 1, 4, "sk_bunk_top", 0); K.set(3, D + 1, 3, "sk_bunk_top", 4);
-  K.set(3, D, 5, "sk_kit_locker", 1); K.set(2, D, 5, "sk_wood_crate", 0); K.set(2, D + 1, 5, "sk_clutter_mugs", 2);
-  K.locker(-3, D, 3, 3, "sk_kit_locker");                    // (what's left aboard)
-  K.set(-3, D, 5, "sk_container_red", 0); K.set(-3, D + 1, 5, "sk_wood_crate", 1);
-  K.set(-3, D + 2, 3, "sk_wall_lamp", 3); K.set(3, D + 2, 5, "sk_wall_lamp", 1);
+  K.fabricator(-2, 1, 5);                                     // (six-way: its front toward +x, into the room)
+  K.set(2, D, 2, "sk_galley_counter", 1); K.set(2, D + 1, 2, "sk_tool_rack", 1);
+  K.set(2, D, 3, "sk_wall_terminal", 1);
+  K.set(2, D, 4, "sk_holo_panel", 1);
+  K.set(1, D, 3, "sk_crew_seat", 3);                          // (at the terminal and the holo)
+  K.set(2, D, 5, "sk_container_teal", 0); K.set(2, D + 1, 5, "sk_wood_crate", 1); K.set(2, D, 6, "sk_wood_crate", 0);
+  K.set(2, D + 1, 6, "sk_clutter_datapad", 1);
+  K.set(-2, D, 7, "sk_wood_crate", 1); K.set(2, D, 7, "sk_container_red", 0);
+  K.set(-2, D + 2, 1, "sk_wall_lamp", 3); K.set(2, D + 2, 1, "sk_wall_lamp", 1);
+  K.set(2, D + 2, 5, "sk_wall_lamp", 1);                      // (across from the doorway: the room lit for the look in)
+  K.set(-1, D + 2, 4, "sk_hanging_lamp", 0);                  // (inside the doorway: its warm light the first thing you see)
 
-  // ---- the engine room
-  L.breaker = {-4, D + 1, 7};
+  // ---- the engine room (z 9..14)
+  L.breaker = {-2, D + 1, 10};
   K.set(L.breaker.x, L.breaker.y, L.breaker.z, "breaker_panel", 5);   // (six-way: its front toward +x, into the room)
-  for (int x = -1; x <= 1; x++) { K.set(x, D, 9, "sk_drive_base", 2); K.set(x, D + 1, 9, "sk_drive_coil", 2); K.set(x, D + 2, 9, "sk_drive_cap", 2); }   // the drive core
-  K.set(-3, D, 8, "fuel_tank", 3); K.set(3, D, 8, "life_support", 1);
-  K.set(-2, D, 9, "sk_pallet_rack", 0); K.set(2, D, 9, "sk_pallet_rack", 0);
-  // (the drive's nozzles out behind at z 11: the engine section's own cells, laid with the shell)
+  for (int x = -1; x <= 1; x++) { K.set(x, D, 12, "sk_drive_base", 2); K.set(x, D + 1, 12, "sk_drive_coil", 2); K.set(x, D + 2, 12, "sk_drive_cap", 2); }   // the drive core
+  K.set(-2, D, 11, "fuel_tank", 3); K.set(2, D, 11, "life_support", 1);
+  K.set(-2, D, 14, "sk_pallet_rack", 0); K.set(2, D, 14, "sk_pallet_rack", 0);   // (the way round the core to the stern kept clear)
 
-  // ---- lamps: a trough down the cabin and one in the engine room (dark till the breaker's thrown); the red emergency
-  // lights on the walls
-  L.lamps = {{0, D + 3, -2}, {0, D + 3, 4}, {0, D + 4, 8}, {0, D + 3, 0}};
-  L.mainLamps = 2;
-  L.litLamp = "sk_ceiling_light"; L.darkLamp = "sk_ceiling_light_off";   // (a trough's segments, lit and dark)
-  L.emergency = {{-3, D + 1, 4}, {3, D + 1, -1}};                        // (beacons on the walls, west and east)
+  // ---- lamps: cells in the ceiling's row down the cabin and one in the engine room giving the ceiling's light (dark till
+  // the breaker's thrown; the modules' meshes draw the light runs: tools/port/ship_lamp_cells.py); the red emergency lights
+  // on the walls
+  L.lamps = {{0, D + 3, -4}, {0, D + 3, 4}, {0, D + 3, 10}, {0, D + 3, 13}, {0, D + 3, -1}, {0, D + 3, 6}};
+  L.mainLamps = 3;
+  L.litLamp = "sk_lamp_cell"; L.darkLamp = "sk_lamp_cell_off";
+  L.emergency = {{-2, D + 1, -3}, {2, D + 1, 1}};                        // (beacons on the walls, west and east)
   L.emergencyLamp = "sk_emergency_beacon"; L.emergencyOff = "sk_emergency_beacon_off";
   K.lamps();
-  L.faults = {{"couplings", {4, 129, 7}}, {"focus", {1, 128, -1}}, {"hull", {-2, 130, 10}}, {"cargo", {-3, 128, 4}},
-              {"drive", {0, 129, 9}}, {"tank", {-4, 130, 8}}, {"nav", {0, 128, -9}}, {"jump", {4, 130, 8}}};
+  // the burnt-out panels: in the engine room's walls (the couplings, the tank, the jump), the drive's coil, the cabin's port
+  // wall (the hull), on the cabin's deck by the pad (the focus) and at its fore end (the cargo), the bridge's deck at its
+  // foot (the nav)
+  L.faults = {{"couplings", {3, D + 1, 10}}, {"focus", {1, D, -1}}, {"hull", {-3, D + 1, -1}}, {"cargo", {-2, D, -2}},
+              {"drive", {0, D + 1, 12}}, {"tank", {-3, D + 2, 13}}, {"nav", {0, D, -12}}, {"jump", {3, D + 2, 13}}};
   L.hullBlock = "sk_frame";
   K.faults();
   K.finish();

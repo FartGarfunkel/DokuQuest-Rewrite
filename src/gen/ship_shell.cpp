@@ -3,6 +3,7 @@
 #include "gen/canopy_bay.h"
 #include "gen/module_shape.h"
 #include "gen/ship_realm.h"
+#include <cmath>
 
 namespace dq {
 namespace {
@@ -58,7 +59,10 @@ void ops(Out& o, const json& T, int z0, int hw, int roof, const json& params) {
       const std::string b = kind == "deck" ? gets(T, "deck", "sk_frame") : kind == "solid" || kind == "seal" ? std::string("sk_canopy")
                           : kind == "doorway" ? gets(op, "block", "sk_air_curtain") : gets(op, "block", "sk_frame");
       const u8 meta = (u8)geti(op, "meta", 0);
-      if (op.contains("at")) for (const json& a : op["at"]) if (a.is_array() && a.size() >= 3) {
+      if (op.value("fromAt", false) && params.contains("at") && params["at"].is_array() && params["at"].size() >= 2) {   // (one cell under the mount's own place)
+        const int x = (int)std::lround(params["at"][0].get<float>()), y = D + geti(op, "y", -1), z = z0 + (int)std::floor(params["at"][1].get<float>());
+        if (kind == "air") o.air(x, y, z); else o.set(x, y, z, b, meta, kind == "doorway");
+      } else if (op.contains("at")) for (const json& a : op["at"]) if (a.is_array() && a.size() >= 3) {
         const int x = a[0].get<int>(), y = D + a[1].get<int>(), z = z0 + a[2].get<int>();
         if (kind == "air") o.air(x, y, z); else o.set(x, y, z, b, meta, kind == "doorway");
       }
