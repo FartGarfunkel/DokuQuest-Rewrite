@@ -1,0 +1,493 @@
+// ui/screen_apps.cpp — see screen_apps.h. Every app reads the same records the old menus and the screens' readouts read
+// (the ship's in lv.info.data["ship"], synced to guests; a computer's block; the waystation's lines), so every screen
+// aboard agrees, and its buttons make the same calls the menus made.
+#include "ui/screen_apps.h"
+#include "client/session.h"
+#include "sim/ship.h"
+#include "sim/shipcomp.h"
+#include "sim/shipcomp_font.h"
+#include "sim/station.h"
+#include "sim/level.h"
+#include "sim/player.h"
+#include "sim/crafting.h"
+#include "sim/system_model.h"
+#include "gen/space_bodies.h"
+#include "gen/ship_realm.h"
+#include "core/registry.h"
+#include "world/world.h"
+#include <algorithm>
+#include <cmath>
+
+namespace dq {
+
+const std::vector<SApp>& siteApps(SiteKind k) {
+  static const std::vector<SApp> A[(int)SiteKind::Count] = {
+      {SApp::Run, SApp::Prog, SApp::Ship, SApp::Power, SApp::Log},   // Computer
+      {SApp::Nav},                                                    // HelmNav
+      {SApp::Ship},                                                   // HelmStatus
+      {SApp::Power},                                                  // HelmPower
+      {SApp::Ship, SApp::Repairs, SApp::Log},                         // Kiosk
+      {SApp::Log, SApp::Repairs, SApp::Ship},                         // Terminal
+      {SApp::Power},                                                  // PowerBoard
+      {SApp::Breaker},                                                // Breaker
+      {SApp::Trade},                                                  // Trade
+      {SApp::Jobs}};                                                  // Jobs
+  return A[std::clamp((int)k, 0, (int)SiteKind::Count - 1)];
+}
+const char* siteKindName(SiteKind k) {
+  static const char* N[] = {"computer", "helm-nav", "helm-status", "helm-power", "kiosk", "terminal", "power-board", "breaker", "trade", "jobs"};
+  return N[std::clamp((int)k, 0, (int)SiteKind::Count - 1)];
+}
+const char* appName(SApp a) {
+  static const char* N[] = {"RUN", "PROG", "SHIP", "POWER", "LOG", "REPAIRS", "NAV", "TRADE", "JOBS", "BREAKER"};
+  return N[(int)a];
+}
+SApp currentApp(const ScreenState& st) { const auto& A = siteApps(st.kind); return A[(size_t)std::clamp(st.app, 0, (int)A.size() - 1)]; }
+void screenAppStep(ScreenState& st, int dir) {
+  const int n = (int)siteApps(st.kind).size();
+  st.app = ((st.app + dir) % n + n) % n; st.sel = 0; st.scroll = 0;
+}
+bool appTakesTyping(const ScreenState& st) { const SApp a = currentApp(st); return a == SApp::Prog || a == SApp::Run; }
+const TouchTheme& siteTheme(SiteKind k) {
+  switch (k) {
+    case SiteKind::HelmNav: case SiteKind::Trade: case SiteKind::Jobs: return themeAzure();
+    case SiteKind::HelmPower: case SiteKind::PowerBoard: case SiteKind::Breaker: return themeAmber();
+    default: return themeGreen();
+  }
+}
+
+namespace {
+
+constexpr float M = 6;   // the margin inside the bezel
+
+std::string upper(std::string s) { for (char& c : s) c = (char)std::toupper((unsigned char)c); return s; }
+std::string itemName(const std::string& k) { const ItemDef* d = reg().item(k); return d ? d->name : k; }
+std::string fit(const TouchUi& ui, std::string s, float w, float size = 1) {   // cut to the width, with a dot or two
+  while (s.size() > 1 && ui.textWidth(s, size) > w) s.pop_back();
+  return s;
+}
+std::string shortPlace(const std::string& key) {
+  if (key.empty() || key == "home") return "HOME";
+  if (const BodyCard* b = bodyCard(key)) {
+    if (!b->shortName.empty()) return upper(b->shortName);
+    std::string n = b->name; if (n.rfind("the ", 0) == 0 || n.rfind("The ", 0) == 0) n = n.substr(4);
+    return upper(n);
+  }
+  return upper(key);
+}
+Level* levelOf(AppCtx& c) { return c.s && c.s->level ? c.s->level.get() : nullptr; }
+Player* playerOf(AppCtx& c) { return c.s ? c.s->player : nullptr; }
+const json& shipOf(Level& lv) { static const json none = json::object(); auto it = lv.info.data.find("ship"); return it != lv.info.data.end() && it->is_object() ? *it : none; }
+
+void note(ScreenState& st, TouchUi& ui, const std::string& w) { st.note = w; st.noteAt = ui.time; }
+
+// a list that scrolls: rows of h pixels in [lo, hi]; the wheel, a drag or the pad move st.scroll (lines); the rows shown
+struct Rows { int first = 0, shown = 0; float h = 16; vec2 lo, hi; };
+Rows rows(TouchUi& ui, ScreenState& st, vec2 lo, vec2 hi, int n, float h) {
+  Rows r; r.h = h; r.lo = lo; r.hi = hi;
+  r.shown = std::max(1, (int)((hi.y - lo.y) / h));
+  st.scroll = std::clamp(st.scroll, 0.f, (float)std::max(0, n - r.shown));
+  r.first = (int)st.scroll;
+  if (n > r.shown && ui.dl) {   // its scroll bar
+    const float th = (hi.y - lo.y) * r.shown / n, ty = lo.y + (hi.y - lo.y - th) * (st.scroll / std::max(1, n - r.shown));
+    ui.rect(vec2(hi.x - 3, ty), vec2(hi.x, ty + th), ui.th.ink, 160);
+  }
+  return r;
+}
+
+void header(TouchUi& ui, float y, const std::string& title) {
+  ui.text(vec2(M, y), title, ui.th.ink);
+  const bool blink = std::fmod(ui.time, 1.0) < 0.5;
+  if (blink) ui.rect(vec2(ui.size.x - M - 6, y + 3), vec2(ui.size.x - M, y + 9), ui.th.good);
+  ui.line(vec2(M, y + 15), vec2(ui.size.x - M, y + 15), ui.th.dim, 200);
+}
+
+void noSignal(TouchUi& ui, float y, const char* why) { ui.text(vec2(M, y + 4), why, ui.th.dim); }
+
+// ---- SHIP: the ship's state at a glance ----
+void appShip(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
+  Level* lv = levelOf(c);
+  header(ui, y, "SHIP STATUS");
+  y += 20;
+  if (!lv) { noSignal(ui, y, "NO SHIP ON THE BUS"); return; }
+  const json& sh = shipOf(*lv);
+  const bool power = sh.value("power", false);
+  const float lh = ui.size.y < 150 ? 14 : 16, x2 = std::min(70.f, ui.size.x * 0.34f), bw = ui.size.x - x2 - M;
+  auto row = [&](const char* k, const std::string& v, u32 col) { ui.text(vec2(M, y), k, ui.th.dim); ui.text(vec2(x2, y), fit(ui, v, ui.size.x - x2 - M), col); y += lh; };
+  row("POWER", power ? "ON" : "OFF", power ? ui.th.good : ui.th.warn);
+  row("FUEL", std::to_string(shipFuel(*lv)) + "/" + std::to_string(shipFuelCap(*lv)), ui.th.ink);
+  if (bw > 30) { ui.bar(vec2(x2, y - 2), vec2(x2 + bw, y + 6), shipFuel(*lv) / (float)std::max(1, shipFuelCap(*lv)), ui.th.ink); y += 10; }
+  if (shipInTransit(*lv)) {
+    std::string to = sh.contains("travel") && sh["travel"].is_object() ? sh["travel"].value("to", std::string()) : std::string();
+    row("UNDER WAY", std::to_string((int)std::ceil(shipTransitLeft(*lv))) + "S TO " + shortPlace(to), ui.th.hot);
+  } else row("AT", shortPlace(shipOrbitKey(*lv)), ui.th.ink);
+  const std::string f = shipFaultKind(*lv);
+  const bool blink = std::fmod(ui.time, 0.8) < 0.5;
+  if (!f.empty()) row("FAULT", f == "coil" ? "DRIVE COIL" : f == "leak" ? "FUEL LEAK" : "MAIN BREAKER", blink ? ui.th.warn : ui.th.dim);
+  else row("SYSTEMS", power ? "OK" : "DOWN", power ? ui.th.good : ui.th.warn);
+  const int done = shipRepairsDone(*lv);
+  row("REPAIRS", std::to_string(done) + "/8", ui.th.ink);
+  if (bw > 30 && y + 8 < ui.size.y) { ui.bar(vec2(x2, y - 2), vec2(x2 + bw, y + 6), done / 8.f, ui.th.ink); y += 10; }
+  if (y + lh < ui.size.y) row("KEEL", "MK " + std::to_string(shipKeel(*lv)), ui.th.ink);
+}
+
+// ---- POWER: the board's bars ----
+void appPower(TouchUi& ui, ScreenState&, AppCtx& c, float y) {
+  Level* lv = levelOf(c);
+  header(ui, y, "POWER");
+  y += 20;
+  if (!lv) { noSignal(ui, y, "NO SHIP ON THE BUS"); return; }
+  const json& sh = shipOf(*lv);
+  struct B { const char* k; float v; std::string n; };
+  const int done = shipRepairsDone(*lv);
+  const B bars[4] = {{"PWR", sh.value("power", false) ? 1.f : 0.f, sh.value("power", false) ? "ON" : "OFF"},
+                     {"FUEL", shipFuel(*lv) / (float)std::max(1, shipFuelCap(*lv)), std::to_string(shipFuel(*lv))},
+                     {"KEEL", shipKeel(*lv) / (float)std::max(1, shipKeelMax()), "MK" + std::to_string(shipKeel(*lv))},
+                     {"REP", done / 8.f, std::to_string(done) + "/8"}};
+  const float avail = ui.size.y - y - M, lh = std::min(28.f, avail / 4), nw = ui.textWidth("MK0 ");
+  for (const B& b : bars) {
+    ui.text(vec2(M, y + lh * 0.5f - 7), b.k, ui.th.ink);
+    ui.bar(vec2(M + 40, y + lh * 0.2f), vec2(ui.size.x - M - nw - 4, y + lh * 0.8f), b.v, ui.th.ink);
+    ui.text(vec2(ui.size.x - M - nw, y + lh * 0.5f - 7), b.n, ui.th.hot);
+    y += lh;
+  }
+}
+
+// ---- LOG: the ship's log, the newest at the bottom ----
+const char* const CHECKS[] = {"DIAG BUS 1  OK", "COOLANT    71%", "HULL TEMP  OK", "NAV SYNC  ....", "O2 MIX     21%", "CELL BAL   OK",
+                              "AUX PWR  STBY", "SCAN SWEEP", "GYRO TRIM  OK", "COMMS  QUIET", "FILTER 3   OK", "PUMP 2     OK",
+                              "SEALS      OK", "GRAV TRIM  OK", "LOG ROTATE", "RAD  NOMINAL"};
+void appLog(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
+  Level* lv = levelOf(c);
+  header(ui, y, "SHIP'S LOG");
+  y += 20;
+  if (!lv) { noSignal(ui, y, "NO SHIP ON THE BUS"); return; }
+  const json& sh = shipOf(*lv);
+  std::vector<std::pair<std::string, u32>> L;
+  for (const RepairLine& r : shipRepairs(*lv, nullptr)) if (r.done) L.push_back({"FIXED " + upper(r.name), ui.th.ink});
+  if (!sh.value("power", false)) L.push_back({"MAIN POWER OFF", ui.th.warn});
+  else {
+    const long long t = (long long)ui.time;
+    for (int i = 0; i < 6; i++) L.push_back({"> " + std::string(CHECKS[(t + i) % 16]), i == 5 ? ui.th.hot : ui.th.dim});
+  }
+  const std::string f = shipFaultKind(*lv);
+  if (!f.empty()) L.push_back({"! FAULT: " + std::string(f == "coil" ? "DRIVE COIL" : f == "leak" ? "FUEL LEAK" : "MAIN BREAKER"), ui.th.warn});
+  L.push_back({std::fmod(ui.time, 1.0) < 0.5 ? "> _" : "> ", ui.th.ink});
+  const Rows r = rows(ui, st, vec2(M, y), vec2(ui.size.x - M, ui.size.y - M), (int)L.size(), 15);
+  for (int i = r.first; i < (int)L.size() && i < r.first + r.shown; i++) ui.text(vec2(M, y + (i - r.first) * 15), fit(ui, L[(size_t)i].first, ui.size.x - 2 * M - 4), L[(size_t)i].second);
+}
+
+// ---- REPAIRS: the list in order, the next one's needs ----
+void appRepairs(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
+  Level* lv = levelOf(c);
+  header(ui, y, "REPAIRS");
+  y += 20;
+  if (!lv) { noSignal(ui, y, "NO SHIP ON THE BUS"); return; }
+  std::vector<std::pair<std::string, u32>> L;
+  for (const RepairLine& r : shipRepairs(*lv, c.remote ? nullptr : playerOf(c))) {
+    L.push_back({std::string(r.done ? "[X] " : r.next ? "[>] " : "[ ] ") + upper(r.name), r.done ? ui.th.dim : r.next ? ui.th.hot : ui.th.ink});
+    if (r.next) {
+      if (r.locked) L.push_back({"    NOT TO BE HAD HERE YET", ui.th.warn});
+      else if (!r.needs.empty()) {   // (wrapped to the screen)
+        std::string w = "    NEEDS " + upper(r.needs);
+        const float room = ui.size.x - 2 * M - 6;
+        while (!w.empty()) { std::string part = fit(ui, w, room); if (part.size() < w.size()) { const size_t sp = part.rfind(' '); if (sp != std::string::npos && sp > 6) part = part.substr(0, sp); }
+          L.push_back({part, ui.th.accent}); w = w.substr(part.size()); if (!w.empty()) w = "    " + w.substr(w.find_first_not_of(' ') == std::string::npos ? w.size() : w.find_first_not_of(' ')); }
+      } else if (c.s) L.push_back({"    READY: FIT IT AT ITS PANEL", ui.th.good});
+    }
+  }
+  const Rows r = rows(ui, st, vec2(M, y), vec2(ui.size.x - M, ui.size.y - M), (int)L.size(), 15);
+  for (int i = r.first; i < (int)L.size() && i < r.first + r.shown; i++) ui.text(vec2(M, y + (i - r.first) * 15), fit(ui, L[(size_t)i].first, ui.size.x - 2 * M - 4), L[(size_t)i].second);
+}
+
+// ---- NAV: the system map, the places, the chosen one's card, Set off (the nav table's screen, on the helm) ----
+void drawMap(TouchUi& ui, Level& lv, vec2 lo, vec2 hi, const std::string& chosen) {
+  if (!ui.dl) return;
+  ui.frame(lo, hi, ui.th.dim, 160);
+  const std::string here = shipOrbitKey(lv);
+  const SystemModel* S = systemOfPlace(here);
+  if (!S) return;
+  const auto pos = systemPositions(*S, lv.info);
+  double amax = 1e-9; for (size_t i = 0; i < S->bodies.size(); i++) if (S->bodies[i].parent < 0) amax = std::max(amax, glm::length(glm::dvec2(pos[i])));
+  const vec2 C = (lo + hi) * 0.5f; const float R = std::min(hi.x - lo.x, hi.y - lo.y) * 0.46f;
+  auto at = [&](glm::dvec3 p) { const double L = glm::length(glm::dvec2(p)); const double k = L > 1e-12 ? std::sqrt(L / amax) * R / L : 0; return C + vec2((float)(p.x * k), (float)(-p.y * k)); };
+  for (size_t i = 0; i < S->bodies.size(); i++) if (S->bodies[i].parent < 0) { const float r = glm::length(at(pos[i]) - C); ui.ring(C, vec2(r), ui.th.dim, 150); }
+  ui.dot(C, 4, 0xFFF0C8); ui.ring(C, vec2(6), 0xFF9A3C, 200);
+  auto bodyAt = [&](int i) { const SysBody& b = S->bodies[(size_t)i]; return b.parent < 0 ? at(pos[(size_t)i]) : at(pos[(size_t)b.parent]) + vec2(5, -3); };
+  for (size_t i = 0; i < S->bodies.size(); i++) {
+    const vec3 cc = S->bodies[i].look.col[0];
+    const u32 col = (u32)std::clamp((int)(cc.x * 255), 60, 255) << 16 | (u32)std::clamp((int)(cc.y * 255), 60, 255) << 8 | (u32)std::clamp((int)(cc.z * 255), 60, 255);
+    const vec2 q = bodyAt((int)i);
+    ui.dot(q, S->bodies[i].parent < 0 ? 3.f : 2.f, col);
+    if (S->bodies[i].key == chosen && chosen != here) ui.ring(q, vec2(6), ui.th.accent, 255, 1.5f);
+    if (S->bodies[i].key == here) ui.ring(q, vec2(7), ui.th.hot, std::fmod(ui.time, 0.8) < 0.5 ? 255 : 120, 1.5f);
+  }
+}
+
+void appNav(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
+  Level* lv = levelOf(c); Player* p = playerOf(c);
+  if (!lv || !p) { header(ui, y, "NAVIGATION"); noSignal(ui, y + 20, "NO SHIP TO STEER"); return; }
+  header(ui, y, "NAV  " + shortPlace(shipOrbitKey(*lv)) + "  FUEL " + std::to_string(shipFuel(*lv)) + "/" + std::to_string(shipFuelCap(*lv)));
+  y += 20;
+  if (p->realm != REALM_SHIP) { noSignal(ui, y, "NO SHIP TO STEER"); return; }
+  int cargo = 99; for (const RepairLine& r : shipRepairs(*lv, nullptr)) if (r.key == "cargo") cargo = r.n;
+  if (shipRepairsDone(*lv) < cargo) { noSignal(ui, y, "CAN'T CRUISE YET:"); noSignal(ui, y + 15, "THE HULL AND THE CARGO"); noSignal(ui, y + 30, "BEAM COME FIRST"); drawMap(ui, *lv, vec2(M, y + 52), vec2(ui.size.x - M, ui.size.y - M), ""); return; }
+  const auto D = navDestinations(*lv);
+  const int n = (int)D.size();
+  st.sel = n ? std::clamp(st.sel, 0, n - 1) : 0;
+  const float colW = std::floor(ui.size.x * 0.46f), mapH = std::min(88.f, (ui.size.y - y) * 0.38f);
+  drawMap(ui, *lv, vec2(M, y), vec2(colW, y + mapH), n ? D[(size_t)st.sel].key : std::string());
+  if (shipInTransit(*lv)) ui.text(vec2(M + 3, y + 2), "UNDER WAY " + std::to_string((int)std::ceil(shipTransitLeft(*lv))) + "S", ui.th.hot);
+  // the places
+  const float ly = y + mapH + 4, rh = 18;
+  const Rows r = rows(ui, st, vec2(M, ly), vec2(colW, ui.size.y - M), n, rh);
+  for (int i = r.first; i < n && i < r.first + r.shown; i++) {
+    const NavDest& d = D[(size_t)i];
+    const float yy = ly + (i - r.first) * rh;
+    std::string label = (d.jump ? "J " : "") + upper(d.jump && !d.star.empty() ? d.star : d.name) + (d.here ? " *" : "");
+    if (ui.button(TAB_ID + 50 + i, vec2(M, yy), vec2(colW - 5, yy + rh - 2), fit(ui, label, colW - M - 12).c_str(), true, i == st.sel)) st.sel = i;
+  }
+  // the chosen one's card
+  const float cx = colW + 6, cw = ui.size.x - cx - M;
+  if (!n) { ui.text(vec2(cx, y), "NO CHARTS", ui.th.dim); return; }
+  const NavDest& d = D[(size_t)st.sel];
+  float yy = y;
+  auto line = [&](const std::string& s, u32 col) { if (yy + 14 > ui.size.y - 30) return; ui.text(vec2(cx, yy), fit(ui, s, cw), col); yy += 14; };
+  line(upper(d.name), ui.th.hot);
+  if (!d.star.empty()) line((d.jump ? "JUMP TO " : "AT ") + upper(d.star), ui.th.dim);
+  line(upper(d.kind), ui.th.ink);
+  if (d.tier) { static const char* T[] = {"SAFE", "HARSH", "HOSTILE", "DEADLY", "LETHAL"}; line(std::string("DANGER ") + T[std::clamp(d.tier, 0, 4)], d.tier >= 2 ? ui.th.warn : ui.th.accent); }
+  if (d.key != "home") {
+    line("GRAVITY " + std::to_string((int)std::lround(d.gravity * 100)) + "%", ui.th.ink);
+    line("AIR " + upper(d.air), d.air == "breathable" ? ui.th.good : ui.th.accent);
+    line(std::to_string((int)d.tempDay) + "C DAY  " + std::to_string((int)d.tempNight) + "C NIGHT", ui.th.ink);
+    if (d.rad) line("RADIATION " + std::to_string(d.rad), ui.th.accent);
+  }
+  if (!d.here) {
+    line("TRIP ~" + std::to_string((int)std::lround(d.seconds + 3)) + "S", ui.th.ink);
+    line("FUEL " + std::to_string(d.crawl ? 0 : d.cost) + "  AFTER " + std::to_string(d.crawl ? shipFuel(*lv) : shipFuel(*lv) - d.cost), ui.th.ink);
+  }
+  if (!d.why.empty()) line(upper(d.why), d.can ? ui.th.accent : ui.th.warn);
+  const bool go = ui.button(touchId("nav-go"), vec2(cx, ui.size.y - M - 24), vec2(ui.size.x - M, ui.size.y - M), d.here ? "HERE" : d.crawl ? "CRAWL HOME" : "SET OFF", d.can && !d.here && !c.remote, false, false);
+  if (go && !c.remote) { shipTravelOrSend(*lv, *p, d.key); note(st, ui, "COURSE SET: " + upper(d.name)); }   // (a guest's goes to the host)
+}
+
+// ---- the computer: its program's picture (RUN), its program (PROG) ----
+CompState compOf(AppCtx& c, Level& lv, Player& p) {
+  CompState cs = compState(lv, p.realm, c.comp);
+  if (lv.isRemote()) { const json* e = lv.world(p.realm).blockEntity(c.comp.x, c.comp.y, c.comp.z); cs.running = e && e->is_object() && e->value("run", false); }   // (a guest: the host runs it)
+  return cs;
+}
+json compAct(AppCtx& c, const char* op) { return json{{"op", op}, {"x", c.comp.x}, {"y", c.comp.y}, {"z", c.comp.z}}; }
+
+void runStop(TouchUi& ui, ScreenState& st, AppCtx& c, Level& lv, Player& p, const CompState& cs, float x, float y, float h) {
+  const float bw = 54;
+  if (ui.button(touchId("run"), vec2(x, y), vec2(x + bw, y + h), "RUN", !c.remote)) {
+    json j = compAct(c, "run"); j["src"] = st.srcLoaded ? st.src : cs.src; compActOrSend(lv, p, j); note(st, ui, "RUN");
+  }
+  if (ui.button(touchId("stop"), vec2(x + bw + 4, y), vec2(x + 2 * bw + 4, y + h), "STOP", !c.remote && cs.running)) { compActOrSend(lv, p, compAct(c, "stop")); note(st, ui, "STOPPED"); }
+}
+
+const u16 PAL[16] = {0x000, 0x00a, 0x0a0, 0x0aa, 0xa00, 0xa0a, 0xa50, 0xaaa, 0x555, 0x55f, 0x5f5, 0x5ff, 0xf55, 0xf5f, 0xff5, 0xfff};
+u32 rgb12(u16 c) { return (u32)(((c >> 8) & 15) * 17) << 16 | (u32)(((c >> 4) & 15) * 17) << 8 | (u32)((c & 15) * 17); }
+
+void appRun(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
+  Level* lv = levelOf(c); Player* p = playerOf(c);
+  if (!lv || !p || !c.hasComp) { header(ui, y, "SHIP COMPUTER"); noSignal(ui, y + 20, c.hasComp || !lv ? "NO SIGNAL" : "NO COMPUTER WITHIN 8"); return; }
+  const CompState cs = compOf(c, *lv, *p);
+  // its picture (the monitor's block: 32 x 12 cells, 128 x 96 dots), as big as the screen allows
+  const float bh = 20, availW = ui.size.x - 2 * M, availH = ui.size.y - y - M - bh - 4;
+  const float k = std::max(1.f, std::floor(std::min(availW / 136.f, availH / 104.f) * 4) / 4);
+  const vec2 sz(136 * k, 104 * k), o(std::floor((ui.size.x - sz.x) * 0.5f), y);
+  const json* e = lv->world(p->realm).blockEntity(c.pos.x, c.pos.y, c.pos.z);
+  const bool on = e && e->is_object() && e->value("on", false);
+  if (ui.dl) {
+    if (!on) {
+      ui.rect(o, o + sz, 0x020804);
+      ui.text(o + vec2(8, 8), cs.burnt ? "BURNT OUT" : cs.running ? "NO PICTURE" : "READY.", cs.burnt ? ui.th.warn : ui.th.ink);
+      if (std::fmod(ui.time, 1.0) < 0.5) ui.text(o + vec2(8, 24), "> _", ui.th.ink);
+    } else {
+      u16 pal[16]; for (int i = 0; i < 16; i++) pal[i] = PAL[i];
+      if (e->contains("pal") && (*e)["pal"].is_array()) for (int i = 0; i < 16 && i < (int)(*e)["pal"].size(); i++) pal[i] = (u16)(*e)["pal"][i].get<int>();
+      u16 font[256]; for (int i = 0; i < 256; i++) font[i] = SHIPCOMP_FONT[i];
+      if (e->contains("font") && (*e)["font"].is_array()) for (int i = 0; i < 256 && i < (int)(*e)["font"].size(); i++) font[i] = (u16)(*e)["font"][i].get<int>();
+      ui.rect(o, o + sz, rgb12(pal[e->value("border", 0) & 15]));
+      const json& scr = e->value("scr", json::array());
+      const bool blinkOn = std::fmod(ui.time, 1.0) < 0.5;
+      const vec2 g = o + vec2(4 * k);
+      for (int cy = 0; cy < 12; cy++) for (int cx = 0; cx < 32; cx++) {
+        const int i = cy * 32 + cx;
+        const u16 w = i < (int)scr.size() && scr[(size_t)i].is_number() ? (u16)scr[(size_t)i].get<int>() : 0;
+        const vec2 cell = g + vec2(cx * 4 * k, cy * 8 * k);
+        ui.rect(cell, cell + vec2(4 * k, 8 * k), rgb12(pal[(w >> 8) & 15]));
+        if ((w & 0x80) && !blinkOn) continue;
+        const int ch = w & 0x7f; const u32 fg = rgb12(pal[(w >> 12) & 15]);
+        const u16 c0 = font[ch * 2], c1 = font[ch * 2 + 1];
+        const u8 cols[4] = {(u8)(c0 >> 8), (u8)(c0 & 255), (u8)(c1 >> 8), (u8)(c1 & 255)};
+        for (int x = 0; x < 4; x++) for (int yy = 0; yy < 8; yy++) if (cols[x] >> yy & 1) ui.rect(cell + vec2(x * k, yy * k), cell + vec2((x + 1) * k, (yy + 1) * k), fg);
+      }
+    }
+  }
+  const float by = ui.size.y - M - bh;
+  runStop(ui, st, c, *lv, *p, cs, M, by, bh);
+  ui.text(vec2(M + 120, by + 3), cs.burnt ? "BURNT OUT" : cs.running ? "RUNNING" : "STOPPED", cs.burnt ? ui.th.warn : cs.running ? ui.th.good : ui.th.dim);
+  if (!c.remote && st.typing) ui.text(vec2(ui.size.x - M - ui.textWidth("KEYS > PROGRAM"), by + 3), "KEYS > PROGRAM", ui.th.accent);
+}
+
+void appProg(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
+  Level* lv = levelOf(c); Player* p = playerOf(c);
+  if (!lv || !p || !c.hasComp) { header(ui, y, "PROGRAM"); noSignal(ui, y + 20, c.hasComp || !lv ? "NO SIGNAL" : "NO COMPUTER WITHIN 8"); return; }
+  const CompState cs = compOf(c, *lv, *p);
+  if (!st.srcLoaded && cs.found) { st.src = cs.src; st.srcLoaded = true; }
+  // the buttons along the foot; the text above
+  const float bh = 20, by = ui.size.y - M - bh;
+  runStop(ui, st, c, *lv, *p, cs, M, by, bh);
+  if (ui.button(touchId("example"), vec2(M + 116, by), vec2(M + 186, by + bh), "EXAMPLE", !c.remote)) { st.src = SHIPCOMP_HELLO; st.srcLoaded = true; st.cursor = 0; note(st, ui, "EXAMPLE LOADED"); }
+  if (c.usingPad && ui.button(touchId("type"), vec2(M + 190, by), vec2(std::min(ui.size.x - M, M + 250.f), by + bh), "TYPE", !c.remote)) st.wantType = true;
+  // its lines (numbered), the cursor where it is
+  std::vector<std::string> L; { size_t a = 0; for (;;) { const size_t b = st.src.find('\n', a); L.push_back(st.src.substr(a, b == std::string::npos ? std::string::npos : b - a)); if (b == std::string::npos) break; a = b + 1; } }
+  int cl = -1, cc = 0;   // the cursor's line and column
+  if (st.cursor >= 0) { int n = 0; for (int i = 0; i < (int)L.size(); i++) { if (st.cursor <= n + (int)L[(size_t)i].size()) { cl = i; cc = st.cursor - n; break; } n += (int)L[(size_t)i].size() + 1; } }
+  const int errs = std::min(2, (int)cs.errors.size());
+  const float textBot = by - 4 - errs * 14;
+  const float lh = 14;
+  const int shown = std::max(1, (int)((textBot - y) / lh));
+  if (cl >= 0 && st.typing) {   // (the cursor kept in view)
+    if (cl < (int)st.scroll) st.scroll = (float)cl;
+    if (cl >= (int)st.scroll + shown) st.scroll = (float)(cl - shown + 1);
+  }
+  const Rows r = rows(ui, st, vec2(M, y), vec2(ui.size.x - M, textBot), (int)L.size(), lh);
+  const float gx = M + ui.textWidth("000 ");
+  for (int i = r.first; i < (int)L.size() && i < r.first + r.shown; i++) {
+    const float yy = y + (i - r.first) * lh;
+    char num[8]; std::snprintf(num, sizeof num, "%3d", i + 1);
+    bool bad = false; for (const auto& er : cs.errors) if (er.line == i + 1) bad = true;
+    ui.text(vec2(M, yy), num, bad ? ui.th.warn : ui.th.dim);
+    const std::string& s = L[(size_t)i];
+    const size_t semi = s.find(';');
+    const float w0 = ui.text(vec2(gx, yy), fit(ui, s.substr(0, semi), ui.size.x - gx - M), ui.th.ink);
+    if (semi != std::string::npos) ui.text(vec2(gx + w0, yy), fit(ui, s.substr(semi), ui.size.x - gx - M - w0), ui.th.dim);   // (its remarks dimmer)
+    if (i == cl && st.typing && std::fmod(ui.time, 1.0) < 0.6) { const float cx = gx + ui.textWidth(s.substr(0, (size_t)std::clamp(cc, 0, (int)s.size()))); ui.rect(vec2(cx, yy), vec2(cx + 2, yy + 13), ui.th.hot); }
+  }
+  for (int i = 0; i < errs; i++) ui.text(vec2(M, textBot + 2 + i * 14), fit(ui, "LINE " + std::to_string(cs.errors[(size_t)i].line) + ": " + upper(cs.errors[(size_t)i].what), ui.size.x - 2 * M), ui.th.warn);
+  if (!c.remote && !st.typing && ui.dl) ui.text(vec2(ui.size.x - M - ui.textWidth(c.usingPad ? "TYPE: Y" : "TYPE AWAY"), by + 3), c.usingPad ? "TYPE: Y" : "TYPE AWAY", ui.th.dim);
+}
+
+// ---- the breaker panel: its main breaker, thrown with your hand (the block's own use) ----
+void appBreaker(TouchUi& ui, ScreenState&, AppCtx& c, float y) {
+  Level* lv = levelOf(c);
+  header(ui, y, "MAIN BREAKER");
+  y += 20;
+  const bool power = lv && shipOf(*lv).value("power", false), fault = lv && shipFaultKind(*lv) == "breaker";
+  ui.text(vec2(M, y), fault ? "TRIPPED" : power ? "ON" : "OFF", fault || !power ? ui.th.warn : ui.th.good, 2);
+  y += 30;
+  if (ui.button(touchId("throw"), vec2(M, std::min(y, ui.size.y - M - 34)), vec2(ui.size.x - M, std::min(y + 30, ui.size.y - M)), fault || !power ? "THROW IT" : "ON", !c.remote && (fault || !power), false, true))
+    ui.passUse = true;   // (the world's use of the block: sim/ship.cpp powerOn / clearFault, as the hand on it always did)
+}
+
+// ---- the waystation's stalls ----
+void appTrade(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
+  Level* lv = levelOf(c); Player* p = playerOf(c);
+  const std::string stall = c.stall.empty() ? "terminal" : c.stall;
+  header(ui, y, stall == "depot" ? "FUEL DEPOT" : stall == "shipyard" ? "SHIPYARD" : "TRADE TERMINAL");
+  y += 20;
+  if (!lv || !p) { noSignal(ui, y, "OFFLINE"); return; }
+  stationTradeWorld(lv);
+  const auto T = stationTrade(stall);
+  const int n = (int)T.size();
+  st.sel = n ? std::clamp(st.sel, 0, n - 1) : 0;
+  const int purse = c.remote ? 0 : stationPurse(*p);
+  if (!c.remote) ui.text(vec2(M, y), "PURSE " + std::to_string(purse) + "  " + upper(stationStandingName(*p)), ui.th.accent);
+  y += 16;
+  Bags bags{&p->inv, nullptr};
+  const float colW = std::floor(ui.size.x * 0.58f), rh = 18;
+  const Rows r = rows(ui, st, vec2(M, y), vec2(colW, ui.size.y - M), n, rh);
+  for (int i = r.first; i < n && i < r.first + r.shown; i++) {
+    const TradeLine& t = T[(size_t)i];
+    const float yy = y + (i - r.first) * rh;
+    const std::string label = std::string(t.stationSells ? "BUY " : "SELL ") + std::to_string(t.n) + " " + upper(itemName(t.item));
+    if (ui.button(TAB_ID + 50 + i, vec2(M, yy), vec2(colW - 5, yy + rh - 2), fit(ui, label, colW - M - 12).c_str(), true, i == st.sel)) st.sel = i;
+  }
+  if (!n) return;
+  const TradeLine& t = T[(size_t)st.sel];
+  const float cx = colW + 4, cw = ui.size.x - cx - M;
+  float yy = y;
+  const int price = stationPrice(*p, t);
+  for (const std::string& s : {upper(itemName(t.item)), std::string("X") + std::to_string(t.n), std::to_string(price) + " COIN" + (price == 1 ? "" : "S"),
+                               t.stationSells ? std::string("FOR SALE") : "YOU HAVE " + std::to_string(bags.count(t.item))}) {
+    ui.text(vec2(cx, yy), fit(ui, s, cw), yy == y ? ui.th.hot : ui.th.ink); yy += 14;
+  }
+  if (ui.button(touchId("deal"), vec2(cx, ui.size.y - M - 24), vec2(ui.size.x - M, ui.size.y - M), t.stationSells ? "BUY" : "SELL", !c.remote)) {
+    stationDealOrSend(*lv, *p, stall, st.sel); note(st, ui, t.stationSells ? "BOUGHT" : "SOLD");   // (a guest's goes to the host)
+  }
+}
+
+void appJobs(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
+  Level* lv = levelOf(c); Player* p = playerOf(c);
+  header(ui, y, "JOB BOARD");
+  y += 20;
+  if (!lv || !p) { noSignal(ui, y, "OFFLINE"); return; }
+  const auto J = stationJobs(*lv, p->realm);
+  const int n = (int)J.size();
+  if (!n) { ui.text(vec2(M, y), "THE BOARD IS EMPTY TODAY", ui.th.dim); return; }
+  st.sel = std::clamp(st.sel, 0, n - 1);
+  const float colW = std::floor(ui.size.x * 0.5f), rh = 18;
+  const Rows r = rows(ui, st, vec2(M, y), vec2(colW, ui.size.y - M), n, rh);
+  for (int i = r.first; i < n && i < r.first + r.shown; i++) {
+    const JobState js = stationJobState(*p, J[(size_t)i], lv->info.day);
+    const float yy = y + (i - r.first) * rh;
+    const std::string mark = js.done ? " OK" : js.taken ? (js.have >= J[(size_t)i].need ? " !" : " ..") : "";
+    if (ui.button(TAB_ID + 50 + i, vec2(M, yy), vec2(colW - 5, yy + rh - 2), fit(ui, upper(J[(size_t)i].title) + mark, colW - M - 12).c_str(), true, i == st.sel)) st.sel = i;
+  }
+  const StationJob& j = J[(size_t)st.sel];
+  const JobState js = stationJobState(*p, j, lv->info.day);
+  const float cx = colW + 4, cw = ui.size.x - cx - M;
+  float yy = y;
+  ui.text(vec2(cx, yy), fit(ui, upper(j.title), cw), ui.th.hot); yy += 14;
+  ui.text(vec2(cx, yy), "PAY " + std::to_string(j.pay) + "  XP " + std::to_string(j.xp), ui.th.ink); yy += 14;
+  ui.text(vec2(cx, yy), js.done ? "DONE TODAY" : js.taken ? std::string(j.kind == "deliver" ? "CARRY " : "KILLED ") + std::to_string(js.have) + "/" + std::to_string(j.need) : "OPEN", js.done ? ui.th.dim : ui.th.accent);
+  const char* btn = js.done ? "DONE" : !js.taken ? "TAKE IT" : js.have >= j.need ? "TURN IN" : "NOT YET";
+  if (ui.button(touchId("job"), vec2(cx, ui.size.y - M - 24), vec2(ui.size.x - M, ui.size.y - M), btn, !c.remote && !js.done && !(js.taken && js.have < j.need))) {
+    stationJobOrSend(*lv, *p, j.id); note(st, ui, !js.taken ? "JOB TAKEN" : "TURNED IN");
+  }
+}
+
+}  // namespace
+
+void drawScreenApp(TouchUi& ui, ScreenState& st, AppCtx& c) {
+  ui.flashId = st.flashId; ui.flashAt = st.flashAt;
+  ui.th = siteTheme(st.kind);
+  ui.background();
+  const auto& A = siteApps(st.kind);
+  st.app = std::clamp(st.app, 0, (int)A.size() - 1);
+  float y = M;
+  if (A.size() > 1) {   // the tabs: one per app
+    const float gap = 3, w = (ui.size.x - 2 * M - gap * (A.size() - 1)) / A.size();
+    for (size_t i = 0; i < A.size(); i++) {
+      const vec2 lo(M + i * (w + gap), M), hi(lo.x + w, M + 18);
+      if (ui.button(TAB_ID + (int)i, lo, hi, appName(A[i]), true, (int)i == st.app) && (int)i != st.app) { st.app = (int)i; st.sel = 0; st.scroll = 0; }
+    }
+    y = M + 24;
+  }
+  switch (A[(size_t)st.app]) {
+    case SApp::Run: appRun(ui, st, c, y); break;
+    case SApp::Prog: appProg(ui, st, c, y); break;
+    case SApp::Ship: appShip(ui, st, c, y); break;
+    case SApp::Power: appPower(ui, st, c, y); break;
+    case SApp::Log: appLog(ui, st, c, y); break;
+    case SApp::Repairs: appRepairs(ui, st, c, y); break;
+    case SApp::Nav: appNav(ui, st, c, y); break;
+    case SApp::Trade: appTrade(ui, st, c, y); break;
+    case SApp::Jobs: appJobs(ui, st, c, y); break;
+    case SApp::Breaker: appBreaker(ui, st, c, y); break;
+  }
+  if (ui.time - st.noteAt < 1.6 && !st.note.empty() && ui.dl) {   // a word after a press
+    const float w = ui.textWidth(st.note) + 12, x = (ui.size.x - w) * 0.5f, yy = ui.size.y * 0.5f - 10;
+    ui.rect(vec2(x, yy), vec2(x + w, yy + 20), ui.th.bg, 235); ui.frame(vec2(x, yy), vec2(x + w, yy + 20), ui.th.hot);
+    ui.text(vec2(x + 6, yy + 3), st.note, ui.th.hot);
+  }
+  ui.finger();
+  st.flashId = ui.flashId; st.flashAt = ui.flashAt;
+}
+
+} // namespace dq

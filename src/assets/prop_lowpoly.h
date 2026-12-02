@@ -27,6 +27,14 @@ bool propOnWall(const std::string& name);              // hung on a wall (its fo
 struct PropScreen { vec3 c, right, up; int kind = 0; };
 const std::vector<PropScreen>& propScreens(const std::string& name);
 u64 propModelsStamp(const TileSet& ts);                // a hash of every prop as built (the item icons' cache is made again when one changes)
+// a container that opens in the world (the owner, 2026-12-01: crates and lockers open where they stand): its moving
+// parts, cut from its own model — a crate's lid above its seam, a locker's two doors — each turning on its hinge (model
+// space) to `angle` radians when fully open. Its body without them is the model "prop:<name>@base" (with its dark inside,
+// so the open box isn't hollow), part i "prop:<name>@part<i>" (its underside or back painted dark).
+struct PropHinge { vec3 pivot{0}, axis{1, 0, 0}; float angle = 0; };
+struct PropOpening { int parts = 1; PropHinge hinge[2]; float splitY = 0; bool doors = false; };
+const PropOpening* propOpening(const std::string& name);
+mat4 propPartMatrix(const PropOpening& o, int part, float open);   // model space: part `part` turned `open` (0..1) of the way
 void registerPropLayer();                              // render/prop_layer.cpp
 // where a prop is drawn over its cell (block units, the cell's low corner at 0): its model (foot at y = -0.5, back toward
 // -z) turned by its block's quarter turn (meta & 3: its back toward -z, +x, +z, -x), sunk onto a bottom half slab under it

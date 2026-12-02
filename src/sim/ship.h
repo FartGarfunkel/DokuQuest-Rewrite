@@ -42,6 +42,12 @@ bool shipTravel(Level& lv, Player& p, const std::string& to);
 void shipTravelOrSend(Level& lv, Player& p, const std::string& to);   // a guest's course goes to the host (sim/content.cpp)
 // a fault in flight (sim/ship.cpp): "breaker", "coil", "leak"; "" when none
 std::string shipFaultKind(Level& lv);
+// the repairs in their order, for the ship's screens (ui/screen_apps.cpp): each one's name, done or not; the next one's
+// still-wanted parts from that player's bags ("" when they have it all; p null: not looked at)
+struct RepairLine { int n = 0; std::string key, name, fixed, needs; bool done = false, next = false, locked = false; };
+std::vector<RepairLine> shipRepairs(Level& lv, Player* p);
+int shipRepairsDone(Level& lv);
+bool shipPowered(Level& lv);
 void shipStartFault(Level& lv, const std::string& kind);
 
 // the keel (sim/ship_keel.cpp; data/space/keels.json): its Mk, the build zone round the hull (global y), a refit one Mk up
