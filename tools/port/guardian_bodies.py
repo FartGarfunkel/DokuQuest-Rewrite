@@ -169,13 +169,14 @@ def dune_maw(P, pal, h):
     R.add('jawB', 'head', (0, 2.4, -9.0), (-6.0, -1.6, -10.5, 6.0, 1.8, 0.4), [rim, rim, flesh, rim, rim, rim], rest=[0.36, 0, 0])
     R.add('jawR', 'head', (6.0, 7.0, -9.0), (-1.8, -4.6, -10.5, 1.6, 4.6, 0.4), [rim, flesh, rim, rim, rim, rim], rest=[0, 0.38, 0], side=1)
     R.add('jawL', 'head', (-6.0, 7.0, -9.0), (-1.6, -4.6, -10.5, 1.8, 4.6, 0.4), [flesh, rim, rim, rim, rim, rim], rest=[0, -0.38, 0], side=-1)
-    # the body: ringed segments, each a little smaller, down to a spiked tail
-    par, z = 'head', 2.4
+    # the body: ringed segments, each a little smaller, down to a spiked tail; each turns about its own middle (its spine),
+    # so the neck bends as one when it rears
+    par, z, below = 'head', 2.4, 0.0
     for i in range(1, MAW_SEGS + 1):
         k = (i - 1) / (MAW_SEGS - 1)
         w, hh, ln = 6.6 - 3.9 * k ** 1.2, 12.0 - 7.2 * k ** 1.2, 7.4 - 1.6 * k
-        R.add('seg%d' % i, par, (0, 0, z), (-w, 0, -0.6, w, hh, ln), faces(plate, top=plate, bottom=under, front=rim, back=rim), role='seg')
-        par, z = 'seg%d' % i, ln - 0.6
+        R.add('seg%d' % i, par, (0, hh / 2 - below, z), (-w, -hh / 2, -0.6, w, hh / 2, ln), faces(plate, top=plate, bottom=under, front=rim, back=rim), role='seg')
+        par, z, below = 'seg%d' % i, ln - 0.6, hh / 2
     return R.model(), M
 
 # ------------------------------------------------------------------ 2: the Hollow Mother, a brood-mother of the ice
@@ -358,7 +359,7 @@ def starheart_engine(P, pal, h):
 def rift_crowned(P, pal, h):
     M = Mats('g_crowned', P)
     robe = M.turn('robe', 'block/black_wool', (64, 36, 96), 0.5)
-    robe2 = M.turn('trim', 'block/crying_obsidian', (92, 48, 140), 0.45)
+    robe2 = M.turn('trim', 'block/smooth_basalt', (112, 62, 164), 0.45)
     skin = M.turn('skin', 'block/calcite', (176, 128, 102), 0.35)
     hair = M.turn('hair', 'block/black_wool', (52, 36, 28), 0.4)
     gold = M.turn('gold', 'block/gold_block', (176, 132, 220), 0.5)
