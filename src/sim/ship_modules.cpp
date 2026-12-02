@@ -1,0 +1,124 @@
+// sim/ship_modules.cpp — see ship_modules.h.
+#include "sim/ship_modules.h"
+#include <algorithm>
+#include <mutex>
+
+namespace dq {
+namespace {
+
+struct Registry {
+  std::map<std::string, ShipModuleKind> kinds;
+  std::map<std::string, ShipModuleDef> modules;
+  json assemblies = json::object();
+};
+
+const Registry& reg() {
+  static Registry R;
+  static std::once_flag once;
+  std::call_once(once, [] {
+    auto j = readJson(dataDir() / "space" / "ship_modules.json");
+    if (!j) { DQ_WARN("space: data/space/ship_modules.json missing (tools/port/ship_modules.py)"); return; }
+    const json kinds = (*j).value("kinds", json::object()), modules = (*j).value("modules", json::object());   // (kept: their items are iterated)
+    for (auto& [k, v] : kinds.items()) {
+      ShipModuleKind K; K.key = k; K.name = v.value("name", k); K.spine = v.value("spine", false);
+      if (v.contains("mount")) for (auto& f : v["mount"]) K.mount.push_back(f.get<std::string>());
+      R.kinds[k] = K;
+    }
+    for (auto& [k, v] : modules.items()) {
+      ShipModuleDef D; D.key = k; D.kind = v.value("kind", std::string()); D.name = v.value("name", k); D.build = v.value("build", k);
+      auto ki = R.kinds.find(D.kind); D.spine = ki != R.kinds.end() && ki->second.spine;
+      D.length = v.value("length", 0); D.halfWidth = v.value("halfWidth", 4); D.roof = v.value("roof", 3);
+      const json snaps = v.value("snaps", json::object()), stats = v.value("stats", json::object());
+      for (auto& [f, ks] : snaps.items()) for (auto& x : ks) D.snaps[f].push_back(x.get<std::string>());
+      D.params = v.value("params", json::object());
+      if (v.contains("variants")) for (auto& x : v["variants"]) D.variants.push_back(x);
+      if (D.variants.empty()) D.variants.push_back(json::object());
+      for (auto& [s, x] : stats.items()) D.stats[s] = x.get<float>();
+      R.modules[k] = D;
+    }
+    R.assemblies = (*j).value("assemblies", json::object());
+  });
+  return R;
+}
+
+json merged(const json& base, const json& over) {
+  json o = base.is_object() ? base : json::object();
+  if (over.is_object()) for (auto& [k, v] : over.items()) o[k] = v;
+  return o;
+}
+
+} // namespace
+
+const ShipModuleKind* shipModuleKind(const std::string& key) { auto& R = reg(); auto it = R.kinds.find(key); return it == R.kinds.end() ? nullptr : &it->second; }
+const ShipModuleDef* shipModule(const std::string& key) { auto& R = reg(); auto it = R.modules.find(key); return it == R.modules.end() ? nullptr : &it->second; }
+std::vector<std::string> shipModuleKeys() { std::vector<std::string> v; for (auto& [k, d] : reg().modules) v.push_back(k); return v; }
+std::vector<std::string> shipAssemblyKeys() { std::vector<std::string> v; for (auto& [k, a] : reg().assemblies.items()) v.push_back(k); return v; }
+
+int shipModuleVariant(const ShipModuleDef& d, i32 seed) {
+  if (seed == 0 || d.variants.size() < 2) return 0;
+  u32 h = (u32)seed * 2654435761u;
+  for (char c : d.key) h = (h ^ (u8)c) * 16777619u;
+  h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
+  return (int)(h % (u32)d.variants.size());
+}
+
+bool shipAssembly(const std::string& design, i32 seed, ShipAssembly& out) {
+  const Registry& R = reg();
+  if (!R.assemblies.contains(design)) return false;
+  const json& A = R.assemblies[design];
+  out = ShipAssembly{}; out.design = design;
+  auto place = [&](const json& e, PlacedModule& p) {
+    p.def = shipModule(e.value("module", std::string()));
+    if (!p.def) return false;
+    p.z = e.value("z", 0); p.on = e.value("on", -1); p.face = e.value("face", std::string());
+    p.variant = e.contains("variant") ? e.value("variant", 0) : shipModuleVariant(*p.def, seed);
+    p.params = merged(merged(p.def->params, p.def->variants[(size_t)std::clamp(p.variant, 0, (int)p.def->variants.size() - 1)]), e.value("params", json::object()));
+    return true;
+  };
+  for (auto& e : A.value("spine", json::array())) { PlacedModule p; if (place(e, p)) out.spine.push_back(p); else DQ_WARN("ship modules: no module %s", e.value("module", std::string()).c_str()); }
+  for (auto& e : A.value("mounts", json::array())) { PlacedModule p; if (place(e, p)) out.mounts.push_back(p); else DQ_WARN("ship modules: no module %s", e.value("module", std::string()).c_str()); }
+  return true;
+}
+
+bool shipPlace(const std::string& key, int variant, PlacedModule& out, int z, int on, const std::string& face) {
+  out = PlacedModule{};
+  out.def = shipModule(key);
+  if (!out.def) return false;
+  out.z = z; out.on = on; out.face = face;
+  out.variant = std::clamp(variant, 0, (int)out.def->variants.size() - 1);
+  out.params = merged(out.def->params, out.def->variants[(size_t)out.variant]);
+  return true;
+}
+
+std::string shipAssemblyProblem(const ShipAssembly& a) {
+  auto takes = [](const ShipModuleDef& d, const std::string& face, const std::string& kind) {
+    auto it = d.snaps.find(face);
+    return it != d.snaps.end() && std::find(it->second.begin(), it->second.end(), kind) != it->second.end();
+  };
+  if (a.spine.empty()) return "no spine";
+  for (size_t i = 0; i < a.spine.size(); i++) {
+    const PlacedModule& m = a.spine[i];
+    if (!m.def->spine) return m.def->key + " isn't a spine module";
+    if (i + 1 < a.spine.size()) {
+      const PlacedModule& n = a.spine[i + 1];
+      if (m.z + m.def->length != n.z) return m.def->key + " (z " + std::to_string(m.z) + ", " + std::to_string(m.def->length) + " long) doesn't meet " + n.def->key + " at z " + std::to_string(n.z);
+      if (!takes(*m.def, "aft", n.def->kind)) return m.def->key + "'s aft face doesn't take a " + n.def->kind;
+      if (!takes(*n.def, "fore", m.def->kind)) return n.def->key + "'s fore face doesn't take a " + m.def->kind;
+    }
+  }
+  for (const PlacedModule& m : a.mounts) {
+    if (m.on < 0 || m.on >= (int)a.spine.size()) return m.def->key + " is on no spine module";
+    const ShipModuleKind* K = shipModuleKind(m.def->kind);
+    if (!K || std::find(K->mount.begin(), K->mount.end(), m.face) == K->mount.end()) return m.def->key + " can't sit on a " + m.face + " face";
+    if (!takes(*a.spine[(size_t)m.on].def, m.face, m.def->kind)) return a.spine[(size_t)m.on].def->key + "'s " + m.face + " face doesn't take a " + m.def->kind;
+  }
+  return "";
+}
+
+std::map<std::string, float> shipAssemblyStats(const ShipAssembly& a) {
+  std::map<std::string, float> s;
+  for (auto* L : {&a.spine, &a.mounts}) for (const PlacedModule& m : *L) for (auto& [k, v] : m.def->stats) s[k] += v;
+  return s;
+}
+
+} // namespace dq

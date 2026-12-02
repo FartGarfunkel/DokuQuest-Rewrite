@@ -1,138 +1,190 @@
-// render/hull_layer.cpp — the ship's sculpted hull (assets/ship_hull.h) drawn round its rooms where the ship is: in the
-// ship realm (seen from a spacewalk, out of the airlock), at the design's own place in the realm's band. One mesh, built
-// once per tile set (its pictures are the block pictures' layers, sampled a picture a block and repeated), drawn with
+// render/hull_layer.cpp — the ship's outside (assets/ship_hull.h: its modules dressed by the ship-part families) drawn round
+// its rooms where the ship is: in the ship realm (seen from a spacewalk, out of the doorway), at the design's own place in
+// the realm's band, its modules' variants picked by the world's seed. Built once per tile set (its pictures are the block
+// pictures' layers: a plate's laid a picture a cell, a fill's a picture a block, repeating), drawn with
 // assets/shaders/ship_hull.glsl: lit by the sun where it really is, each corner by the light in the cell it looks into (a
-// lamp's glow through a window or the open door reaches it), glowing parts unlit. The ramp follows the airlock's outer
-// door: let down when it's open, drawn up level and slid in under the deck when it's shut (over a second or so). What it
-// costs: a few thousand triangles in one draw (two with the ramp moving); the light under its corners is looked up again
-// twice a second and uploaded only when it changed.
+// lamp's glow through a window or the open doorway reaches it), glowing parts unlit.
+//   moving parts  gear, ramps and lifts (the model's movers): landed (ground under any of their probes: the ramp's foot,
+//                 a leg's pad) they let down, gear first and then the ramp; with none (in space) they stow, over a second
+//                 or so. Landing itself comes with free flight; this is the state it will drive.
+//   the plumes    the drive's flames behind the thruster drums, added to what's behind them (the translucent pass): a soft
+//                 idle burn once the drive is mended, full while the ship is under way, none while it's burnt out
+//   far off       past the model's farFrom blocks, its silhouette alone (the masses, a few hundred triangles)
+// What it costs: one draw for the body and one a moving part, one for the plumes; the light under its corners is looked up
+// again twice a second and uploaded only when it changed.
 #include "client/session.h"
 #include "client/app.h"
 #include "assets/ship_hull.h"
 #include "assets/tileset.h"
 #include "gen/ship_realm.h"
+#include "core/registry.h"
 #include "render/gl.h"
 #include "render/sky.h"
 #include "sim/level.h"
 #include "sim/player.h"
+#include "sim/ship.h"
 #include "world/world.h"
 
 namespace dq {
 namespace {
 
 struct HV { float x, y, z, u, v, layer, shade; u8 col[4]; u8 light[2], pad[2]; };   // 36 bytes
+struct Part { Mesh mesh; std::vector<HV> v; std::vector<ivec3> c; };               // a mesh, its vertices, the cell each takes its light from
 
 class HullLayer : public RenderLayer {
 public:
+  explicit HullLayer(App* a) : app(a) {}
   const char* name() const override { return "ship hull"; }
   int order() const override { return 110; }
   void update(GameSession& s, double dt) override {
     if (!model) return;
-    deploy = std::clamp(deploy + (doorOpen ? 1.f : -1.f) * (float)dt / 1.4f, 0.f, 1.f);
+    deploy = std::clamp(deploy + (landed ? 1.f : -1.f) * (float)dt / 2.2f, 0.f, 1.f);
+    plume += (burn - plume) * std::min(1.f, (float)dt * 2.5f);
+    clock += dt;
   }
   void drawOpaque(GameSession& s, const FrameCtx& f) override {
+    visible = false;
     if (!s.player || s.player->realm != REALM_SHIP || f.portalDepth > 0) { model = nullptr; return; }
     if (frameNo++ % 60 == 0 || design.empty()) design = shipDesignOf(*s.level);
-    const hull::Model* M = hull::shipHull(design);
+    const hull::Model* M = hull::shipHull(design, s.level->info.seed);
     if (!M) { model = nullptr; return; }
     if (failed || (!shader.ok() && !shader.load("ship_hull.glsl", "ship_hull.glsl"))) { failed = true; return; }
-    const TileSet& ts = s.app.tiles;
+    const TileSet& ts = app->tiles;
     const std::string stamp = ts.packName + "#" + std::to_string(ts.count);
     if (M != model || stamp != tilesStamp) { model = M; tilesStamp = stamp; build(ts); lightAt = 0; }
     World& w = s.world();
     const int base = dimBase(DIM_OVERWORLD);
-    const ivec3 od = M->outerDoor + ivec3(0, base, 0);   // (design space is band-local)
-    const BlockId db = w.getBlock(od.x, od.y, od.z);
-    doorOpen = db != AIR && (w.getMeta(od.x, od.y, od.z) & 4);
-    if (frameNo >= lightAt) { lightAt = frameNo + 30; relight(w, base); }
-    const glm::dvec3 origin(0, base, 0);
-    const vec3 rel = f.cam.rel(origin);
+    if (frameNo >= lightAt) { lightAt = frameNo + 30; relight(w, base); landed = groundUnder(w, base); }
+    burn = shipInTransit(*s.level) ? 1.f : shipDriveMended(*s.level) ? 0.45f : 0.f;
+    rel = f.cam.rel(glm::dvec3(0, base, 0));
     const vec3 mid = (M->lo + M->hi) * 0.5f;
     if (!f.cam.frustum.sphere(rel + mid, glm::length(M->hi - M->lo) * 0.5f + 8.f)) return;
+    visible = true;
+    farView = glm::length(rel + mid) > M->farFrom;
+    setup(f);
+    GLboolean cull = glIsEnabled(GL_CULL_FACE);
+    glEnable(GL_DEPTH_TEST); glDepthMask(GL_TRUE); glEnable(GL_CULL_FACE); glCullFace(GL_BACK);
+    const mat4 m = glm::translate(mat4(1), rel);
+    shader.set("uModel", m); shader.set("uPlume", 0.f);
+    if (farView) farMesh.mesh.draw();
+    else {
+      body.mesh.draw();
+      for (size_t i = 0; i < movers.size() && i < M->movers.size(); i++) {
+        if (!movers[i]->mesh.indexCount()) continue;
+        shader.set("uModel", m * hull::Model::moverMatrix(M->movers[i], deploy));
+        movers[i]->mesh.draw();
+      }
+    }
+    if (!cull) glDisable(GL_CULL_FACE);
+  }
+  void drawTranslucent(GameSession& s, const FrameCtx& f) override {
+    if (!visible || !model || farView || plume < 0.02f || !plumes.mesh.indexCount()) return;
+    setup(f);
+    GLboolean cull = glIsEnabled(GL_CULL_FACE);
+    glDisable(GL_CULL_FACE); glEnable(GL_DEPTH_TEST); glDepthMask(GL_FALSE);
+    glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE);
+    const float flicker = 0.9f + 0.06f * std::sin((float)clock * 31.f) + 0.04f * std::sin((float)clock * 13.f + 1.7f);
+    shader.set("uModel", glm::translate(mat4(1), rel)); shader.set("uPlume", plume * flicker);
+    plumes.mesh.draw();
+    shader.set("uPlume", 0.f);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(GL_TRUE);
+    if (cull) glEnable(GL_CULL_FACE);
+  }
+private:
+  App* app = nullptr;
+  Shader shader;
+  bool failed = false, visible = false, farView = false;
+  const hull::Model* model = nullptr;
+  std::string design, tilesStamp;
+  Part body, plumes, farMesh;
+  std::vector<std::unique_ptr<Part>> movers;
+  u64 frameNo = 0, lightAt = 0;
+  bool landed = false;
+  float deploy = 0, burn = 0, plume = 0;   // the landing: 0 in flight (all stowed), 1 landed; the plumes' burn
+  double clock = 0;
+  vec3 rel{0};
+
+  void setup(const FrameCtx& f) {
+    shader.use();
+    f.apply(shader);
+    app->tileTex.bind(shader);
     // the sun: in space from wherever the star is; on a land by its height over the horizon
     const SkyEnv& e = skyOf(f);
     const float sunK = e.space ? 1.f : std::clamp((f.sunDir.y + 0.05f) / 0.25f, 0.f, 1.f) * f.daylight;
     const vec3 sunCol = e.space ? glm::mix(vec3(1), e.sysLight, 0.35f) : vec3(1);
-    GLboolean cull = glIsEnabled(GL_CULL_FACE);
-    glEnable(GL_DEPTH_TEST); glDepthMask(GL_TRUE); glEnable(GL_CULL_FACE); glCullFace(GL_BACK);
-    shader.use();
-    f.apply(shader);
-    s.app.tileTex.bind(shader);
     shader.set("uViewProj", f.cam.viewProj);
     shader.set("uCamFrac", vec3(f.cam.pos - f.cam.origin));
     shader.set("uSunK", sunK); shader.set("uSunCol", sunCol);
-    const mat4 m = glm::translate(mat4(1), rel);
-    shader.set("uModel", m);
-    body.draw();
-    if (deploy > 0.001f && ramp.indexCount()) { shader.set("uModel", m * rampMatrix(*M)); ramp.draw(); }
-    if (!cull) glDisable(GL_CULL_FACE);
   }
-private:
-  Shader shader;
-  bool failed = false;
-  const hull::Model* model = nullptr;
-  std::string design, tilesStamp;
-  Mesh body, ramp;
-  std::vector<HV> vb, vr;          // the vertices (kept: their light is updated in place)
-  std::vector<ivec3> cb, cr;       // the cell each vertex takes its light from (design space)
-  u64 frameNo = 0, lightAt = 0;
-  bool doorOpen = false;
-  float deploy = 0;                // the ramp: 0 stowed, 1 let down
-
-  // the ramp's turn: let down (1) as built; at 0.5 turned up level; at 0 slid in under the deck its whole length
-  mat4 rampMatrix(const hull::Model& M) const {
-    const float turn = -M.rampAngle * (1.f - std::clamp((deploy - 0.5f) * 2.f, 0.f, 1.f));
-    const float slide = M.rampLen * std::clamp(1.f - deploy * 2.f, 0.f, 1.f);
-    return glm::translate(mat4(1), M.hinge + vec3(slide, 0, 0)) * glm::rotate(mat4(1), turn, vec3(0, 0, 1)) * glm::translate(mat4(1), -M.hinge);
+  // is the ship landed: a solid block within a block and a half under any moving part's probe (the ramp's foot, a pad)?
+  bool groundUnder(World& w, int base) const {
+    if (!model) return false;
+    const Registry& R = reg();
+    for (const hull::Mover& m : model->movers) {
+      if (!m.hasProbe) continue;
+      for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) for (int dy = -2; dy <= 0; dy++) {
+        const int x = (int)std::floor(m.probe.x) + dx, y = (int)std::floor(m.probe.y) + dy + base, z = (int)std::floor(m.probe.z) + dz;
+        const BlockId id = w.getBlock(x, y, z);
+        if (id != AIR && R.tSolid[id]) return true;
+      }
+    }
+    return false;
   }
   void build(const TileSet& ts) {
-    vb.clear(); vr.clear(); cb.clear(); cr.clear();
-    int layer[hull::M_COUNT];
-    for (int i = 0; i < hull::M_COUNT; i++) {
+    for (Part* p : {&body, &plumes, &farMesh}) { p->v.clear(); p->c.clear(); }
+    movers.clear();
+    for (size_t i = 0; i < model->movers.size(); i++) movers.push_back(std::make_unique<Part>());
+    std::vector<int> layer((size_t)hull::hullMaterialCount(), -1);
+    for (int i = 0; i < hull::hullMaterialCount(); i++) {
       layer[i] = -1;
       if (const char* t = hull::matTile(i)) { auto it = ts.index.find(t); if (it != ts.index.end()) layer[i] = it->second; }
     }
-    for (const hull::Quad& q : model->quads) {
-      auto& V = q.part == hull::P_RAMP ? vr : vb;
-      auto& C = q.part == hull::P_RAMP ? cr : cb;
+    auto add = [&](const hull::Quad& q, Part& P) {
       const vec3 n = q.normal();
       const u32 col = hull::matColour(q.mat);
-      const bool glow = hull::matGlows(q.mat), flat = !glow && layer[q.mat] < 0;
+      const bool glow = hull::matGlows(q.mat), flat = !glow && (q.mat >= layer.size() || layer[q.mat] < 0);
       for (int k = 0; k < 4; k++) {
         HV h{};
         h.x = q.p[k].x; h.y = q.p[k].y; h.z = q.p[k].z; h.u = q.uv[k].x; h.v = q.uv[k].y;
-        h.layer = (float)std::max(0, layer[q.mat]); h.shade = q.shade[k];
+        h.layer = (float)std::max(0, q.mat < layer.size() ? layer[q.mat] : 0); h.shade = q.shade[k];
         h.col[0] = (u8)(col & 255); h.col[1] = (u8)((col >> 8) & 255); h.col[2] = (u8)((col >> 16) & 255);
         h.col[3] = glow ? 255 : flat ? 128 : 0;
         h.light[0] = 255; h.light[1] = 0;
-        V.push_back(h);
-        C.push_back(ivec3(glm::floor(q.p[k] + n * 0.45f)));   // (the cell its face looks into)
+        P.v.push_back(h);
+        P.c.push_back(ivec3(glm::floor(q.p[k] + n * 0.45f)));   // (the cell its face looks into)
       }
+    };
+    for (const hull::Quad& q : model->quads) {
+      if (q.part == hull::P_PLUME) add(q, plumes);
+      else if (q.part >= hull::P_MOVER && (size_t)(q.part - hull::P_MOVER) < movers.size()) add(q, *movers[(size_t)(q.part - hull::P_MOVER)]);
+      else add(q, body);
     }
+    for (const hull::Quad& q : model->far) add(q, farMesh);
     const std::vector<VertexAttrib> at = {{0, 3, GL_FLOAT, GL_FALSE, false, 0}, {1, 2, GL_FLOAT, GL_FALSE, false, 12}, {2, 1, GL_FLOAT, GL_FALSE, false, 20},
                                           {3, 1, GL_FLOAT, GL_FALSE, false, 24}, {4, 4, GL_UNSIGNED_BYTE, GL_TRUE, false, 28}, {5, 2, GL_UNSIGNED_BYTE, GL_TRUE, false, 32}};
-    body.setup(sizeof(HV), at); ramp.setup(sizeof(HV), at);
-    body.uploadQuads(vb.data(), vb.size() * sizeof(HV), vb.size() / 4);
-    if (!vr.empty()) ramp.uploadQuads(vr.data(), vr.size() * sizeof(HV), vr.size() / 4);
+    auto upload = [&](Part& P) { P.mesh.setup(sizeof(HV), at); if (!P.v.empty()) P.mesh.uploadQuads(P.v.data(), P.v.size() * sizeof(HV), P.v.size() / 4); };
+    upload(body); upload(plumes); upload(farMesh);
+    for (auto& m : movers) upload(*m);
   }
-  // the light under each corner, looked up again; uploaded when it changed
+  // the light under each corner, looked up again; uploaded when it changed (a moving part takes the light where it's built)
   void relight(World& w, int base) {
-    auto pass = [&](std::vector<HV>& V, const std::vector<ivec3>& C, Mesh& mesh) {
+    auto pass = [&](Part& P) {
       bool changed = false;
-      for (size_t i = 0; i < V.size(); i++) {
-        const ivec3 c = C[i];
+      for (size_t i = 0; i < P.v.size(); i++) {
+        const ivec3 c = P.c[i];
         const u8 l = w.getLight(c.x, c.y + base, c.z);
         const u8 sky = (u8)((l >> 4) * 17), blk = (u8)((l & 15) * 17);
-        if (V[i].light[0] != sky || V[i].light[1] != blk) { V[i].light[0] = sky; V[i].light[1] = blk; changed = true; }
+        if (P.v[i].light[0] != sky || P.v[i].light[1] != blk) { P.v[i].light[0] = sky; P.v[i].light[1] = blk; changed = true; }
       }
-      if (changed && !V.empty()) mesh.uploadQuads(V.data(), V.size() * sizeof(HV), V.size() / 4);
+      if (changed && !P.v.empty()) P.mesh.uploadQuads(P.v.data(), P.v.size() * sizeof(HV), P.v.size() / 4);
     };
-    pass(vb, cb, body); pass(vr, cr, ramp);
+    pass(body); pass(farMesh);
+    for (auto& m : movers) pass(*m);
   }
 };
 
 }  // namespace
 
-void registerHullLayer() { registerRenderLayer([](GameSession&) { return std::make_shared<HullLayer>(); }); }
+void registerHullLayer() { registerRenderLayer([](GameSession& s) { return std::make_shared<HullLayer>(&s.app); }); }
 
 } // namespace dq

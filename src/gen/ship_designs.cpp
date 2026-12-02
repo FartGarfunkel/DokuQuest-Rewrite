@@ -188,6 +188,11 @@ void scout(Design& d) {
   // bay (the canopy's long row of panes), over the consoles and crates
   for (int z = -1; z <= 1; z++) K.set(4, D + 2, z, window);
   for (int z = -8; z <= -6; z++) { K.set(-4, D + 2, z, window); K.set(4, D + 2, z, window); }
+  // the cockpit glazed like the owner's example, one glass cockpit with the bay: its side walls glass from the sill up
+  // (z -8..-5; the consoles and containers along them show through; the wall lamps at z -5 keep their wall), and roof
+  // panes over the bridge's middle (x -1..1, z -6..-5) in the hull's frames
+  for (int z = -8; z <= -5; z++) { K.set(-4, D + 1, z, window); K.set(4, D + 1, z, window); }
+  for (int z = -6; z <= -5; z++) for (int x = -1; x <= 1; x++) K.set(x, D + 3, z, window);
 
   // ---- the bridge (z -9 the walkway along the glass, the nav core in the dash's middle; z -8 the console row; z -7 the
   // captain's seat; behind, the status board, a crew seat, lockers, a tool rack, containers and crates stacked; the
