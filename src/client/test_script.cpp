@@ -18,6 +18,7 @@
 //            container:[x,y,z],slot,item,n | blockEntity:[x,y,z],has:text | bedEye:[lo,hi] (lying in bed, your eyes' height; rel: over the anchor) | typing (the text box being edited holds it; null: none) | tooltipNear (true: a tooltip beside the pad's highlight; false: none) | nav (the highlight is on an item with this text in its label)} navlog{tag} setting{key,value} lookAt{entity,job?,dist?: aim at (and stand dist south of) the nearest creature of a type} report{near?,ents?: a type, to list where each stands} shot{path} save leave open{world} quit
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
+#include "ui/book_ui.h"
 #include "gen/space_bodies.h"
 #include "sim/rooms.h"
 #include "sim/station.h"
@@ -231,6 +232,24 @@ void runStep(App& a, const json& st) {
     json all = a.settings.toJson();
     if (all.contains(key)) { all[key] = st.contains("value") ? st["value"] : json(); a.settings.fromJson(all); }   // (a named setting: handsStations...)
     else a.settings.extra[key] = st.contains("value") ? st["value"] : json();
+  } else if (op == "hoverRect") {   // the pointer onto one of the pages' tabs ("tab", the tablet's strip) or bookmarks ("mark"), by number
+    ImVec2 c;
+    if (!bookUiRectOnWindow(st.value("kind", std::string("tab")), st.value("i", 0), c)) { result(false, "hoverRect: no such " + st.value("kind", std::string("tab")) + " drawn"); return; }
+    SDL_WarpMouseInWindow(a.window, (int)c.x, (int)c.y); pushMotion((int)c.x, (int)c.y, 0, 0);
+    if (st.value("click", false)) {   // (and a click on it)
+      const int x = (int)c.x, y = (int)c.y;
+      R.later.push_back({f + 1, [x, y] { pushMouseButton(SDL_BUTTON_LEFT, true, x, y); }});
+      R.later.push_back({f + 3, [x, y] { pushMouseButton(SDL_BUTTON_LEFT, false, x, y); }});
+    }
+  } else if (op == "layout") {   // the tablet's pages checked for writing laid out wrong (ui/layout_check.h): over other writing, cut off, off the glass, a word broken
+    const std::string tag = st.value("tag", std::string());
+    bookUiLayoutAsk();
+    R.later.push_back({f + 3, [tag] {
+      std::vector<std::string> issues; std::string scale;
+      if (!bookUiLayoutFound(issues, scale)) { result(false, "layout " + tag + ": no picture of the pages was drawn"); return; }
+      for (auto& i : issues) DQ_LOG("test: layout %s: %s", tag.c_str(), i.c_str());
+      result(issues.empty(), "layout " + tag + " (" + scale + ")" + (issues.empty() ? std::string() : ": " + std::to_string(issues.size()) + " problems"));
+    }});
   } else if (op == "navlog") {   // log what the pad's highlight is on (exploring a screen)
     std::string got; for (auto& l : ui::navLabels(true)) got += (got.empty() ? "" : " | ") + l;
     const std::string inv = inventoryPadFocus();
@@ -851,7 +870,8 @@ void runStep(App& a, const json& st) {
     else if (n == "howto") a.pushScreen(makeHowToScreen());
     else if (n == "journal") { while (a.topScreen()) a.popScreen(); a.pushScreen(makeJournalScreen()); }
     else if (n == "guide") { while (a.topScreen()) a.popScreen(); a.pushScreen(makeGuideScreen(st.value("item", std::string()))); }
-    else if (n == "options") a.pushScreen(makeOptionsScreen());
+    else if (n == "options") a.pushScreen(st.contains("page") ? makeOptionsScreenAt(st.value("page", 0)) : makeOptionsScreen());
+    else if (n == "players") a.pushScreen(makePlayersScreen());
     else if (n == "board" && p) a.pushScreen(makeQuestBoardScreen(ivec3(ifloor(p->pos.x), ifloor(p->pos.y), ifloor(p->pos.z))));   // the village's quest board (stand in the village)
     else if (n == "stats") a.pushScreen(makeStatsScreen());
     else if (n == "tech") a.pushScreen(makeTechScreen());

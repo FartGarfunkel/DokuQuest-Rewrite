@@ -25,6 +25,13 @@ bool bookUiStationInUse();             // the station's journal being used now (
 // a tooltip that may reach past the pages (beside a ribbon): in the book it's shown on the screen at the pointer, not
 // on the page picture (it was cut off there); outside the book, false (draw it as ever)
 bool bookUiScreenTip(const std::string& text);
+// the layout check (ui/layout_check.h) on the next picture of the pages: ask, then read what it found (false: not drawn yet)
+void bookUiLayoutAsk();
+// where a tab or bookmark of the pages is (picture pixels), noted as they're drawn: kind "tab" (the tablet's strip) or
+// "mark" (a book's bookmarks); bookUiRectOnWindow: where one was last drawn, on the window (false: not drawn)
+void bookUiNoteRect(const char* kind, int i, ImVec2 a, ImVec2 b);
+bool bookUiRectOnWindow(const std::string& kind, int i, ImVec2& centre);
+bool bookUiLayoutFound(std::vector<std::string>& issues, std::string& scale);
 void bookUiDrawScreenTip();
 // a point on the pages' picture to where it is on the window (the journal held flat in front; false: not that way up)
 bool bookUiPicToWindow(ImVec2& p);
