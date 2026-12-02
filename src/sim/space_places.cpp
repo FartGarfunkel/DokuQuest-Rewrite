@@ -9,6 +9,7 @@
 #include "sim/content.h"
 #include "sim/multitool.h"
 #include "sim/ship_salvage.h"
+#include "sim/ship_hold.h"
 #include "sim/station_traffic.h"
 #include "core/tech_modules.h"
 #include "core/registry.h"
@@ -273,6 +274,39 @@ void spaceRockBeamHost(Level& lv, Player& p, const std::string& field, int rock,
   }
   if (lv.fx) lv.fx->message(p.id, got.empty() ? "The rock breaks apart: nothing worth keeping in it" : "The rock breaks apart: " + got, "good");
   if (y.locator && lv.fx) lv.fx->message(p.id, "A data shard was in it: it points somewhere (the locators aren't charted yet)", "rare");
+}
+
+std::string spaceRockBreakToHold(Level& lv, const std::string& field, int rock, vec3 at) {
+  const SpacePlace* F = spacePlace(field, (i32)lv.info.seed);
+  if (!F || lv.isRemote()) return "";
+  const std::vector<Rock>& R = spaceFieldRocks(*F);
+  if (rock < 0 || rock >= (int)R.size() || rockMined(lv.info, field, rock)) return "";
+  const Rock& k = R[(size_t)rock];
+  json& m = lv.info.data["spaceplaces"]["mined"][field];
+  if (!m.is_object()) m = json::object();
+  m[std::to_string(rock)] = stationClock(lv.info);
+  const RockLook& L = rockLook(k.kind);
+  if (lv.fx) {
+    FxRealmScope fr(lv, REALM_SHIP);
+    lv.fx->particles("block", at, 40, json{{"tile", L.body[0]}, {"speed", 6.0}, {"grav", 0}});
+    if (!L.vein.empty()) lv.fx->particles("block", at, 16, json{{"tile", L.vein[0]}, {"speed", 5.0}, {"grav", 0}});
+    lv.fx->sound("explode", at, 400, 0.7f, 1.3f);
+  }
+  const RockYield y = rockYield(k);
+  std::string got;
+  for (const auto& [item, n] : y.items) {
+    if (!reg().item(item) || n <= 0) continue;
+    shipHoldPut(lv, ItemStack(item, n));
+    got += (got.empty() ? "" : ", ") + std::to_string(n) + " " + reg().item(item)->name;
+  }
+  u64 gs = seeds::child(k.seed, 9, Purpose::Loot);
+  for (const std::string& cat : y.goods) {
+    const std::string g = salvageGoodOf(cat, gs++);
+    if (g.empty() || !reg().item(g)) continue;
+    shipHoldPut(lv, ItemStack(g, 1));
+    got += (got.empty() ? "" : ", ") + std::string("a ") + reg().item(g)->name;
+  }
+  return got;
 }
 
 float spaceRockBeam(Level& lv, Player& p, int rock, float dt) {

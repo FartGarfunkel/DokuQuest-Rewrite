@@ -214,6 +214,18 @@ int main(int argc, char** argv) {
     int want3 = 0; for (auto& [k, n] : y.items) if (k == mainItem) want3 += n;
     check(want3 > 0 && count(mainItem) == goldBefore + want3 && rocksMined(lv->info, F->key) == 1, "its things in the bag (" + std::to_string(want3) + " " + mainItem + "), the rock gone");
     check(!fieldRayRock(*lv, P.pos + vec3(0, P.eye, 0), way, 8.f, rk, hit) || rk != target, "the beam passes where it was");
+    // the ship's cannon breaks a rock (sim/ship_fly.cpp: enough bolts on it): its yield goes into the hold, the rock gone
+    {
+      int gun = target + 1; while (gun < (int)R.size() && (!rockMineable(R[(size_t)gun].kind) || rockMined(lv->info, F->key, gun))) gun++;
+      const RockYield yg = rockYield(R[(size_t)gun]);
+      const std::string gItem = yg.items.empty() ? std::string() : yg.items[0].first;
+      const int inHold = gItem.empty() ? 0 : shipHoldCount(*lv, gItem);
+      const std::string got = spaceRockBreakToHold(*lv, F->key, gun, mid + R[(size_t)gun].at);
+      check(!got.empty() && rockMined(lv->info, F->key, gun) && (gItem.empty() || shipHoldCount(*lv, gItem) > inHold),
+            "a rock broken by the ship's cannon: into the hold " + got + ", the rock gone");
+      check(spaceRockBreakToHold(*lv, F->key, gun, mid).empty(), "a rock already broken gives nothing more");
+      lv->info.data["spaceplaces"]["mined"][F->key].erase(std::to_string(gun));   // (back for the rest of the tests)
+    }
     // a spacewalker drifting into a rock is kept to its surface
     int other = target + 1; while (other < (int)R.size() && !rockMineable(R[(size_t)other].kind)) other++;
     const vec3 c2 = mid + R[(size_t)other].at;

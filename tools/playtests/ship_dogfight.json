@@ -1,0 +1,177 @@
+{
+ "_comment": "The ship's fight in free flight (sim/ship_combat.h, sim/ship_fly.cpp): the mended scout flown out from orbit over home, a raid of two pirates dropped on her; they close in and fire (the shields, then the hull); the pilot fires back with the mouse (the nose kept on them by /ship fight track, the playtests' gunner) till they're down or run; the bounty and their salvage in the hold. Then the pad: the right bumper fires. Shots in the chase view and from the helm (the brackets, the bars). Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true, the owner's settings (sprint on Left Shift).",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 30"
+  },
+  {
+   "wait": 10,
+   "do": "sit",
+   "find": "sk_captain_seat"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/ship fly space"
+  },
+  {
+   "secs": 1,
+   "do": "expect",
+   "flyMode": "space"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship pirates 2"
+  },
+  {
+   "untilFly": "raiders",
+   "max": 5,
+   "do": "expect",
+   "raidersOn": 2
+  },
+  {
+   "do": "view",
+   "mode": 2
+  },
+  {
+   "secs": 1,
+   "do": "shot",
+   "path": "dogfight_v3_01_raiders_drop_chase.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fight track"
+  },
+  {
+   "secs": 4,
+   "do": "view",
+   "mode": 0
+  },
+  {
+   "secs": 1,
+   "do": "shot",
+   "path": "dogfight_v3_02_brackets_helm.png"
+  },
+  {
+   "do": "press",
+   "button": "left"
+  },
+  {
+   "secs": 1.5,
+   "do": "shot",
+   "path": "dogfight_v3_03_firing_helm.png"
+  },
+  {
+   "do": "view",
+   "mode": 2
+  },
+  {
+   "secs": 1,
+   "do": "shot",
+   "path": "dogfight_v3_04_firing_chase.png"
+  },
+  {
+   "do": "expect",
+   "firedAtLeast": 8
+  },
+  {
+   "secs": 1,
+   "do": "expect",
+   "shieldsHit": true
+  },
+  {
+   "untilFly": "clear",
+   "max": 90,
+   "do": "release",
+   "button": "left"
+  },
+  {
+   "do": "expect",
+   "raidersOn": 0
+  },
+  {
+   "do": "expect",
+   "raidersDownAtLeast": 1
+  },
+  {
+   "do": "expect",
+   "holdHas": "gold_coin"
+  },
+  {
+   "secs": 1,
+   "do": "shot",
+   "path": "dogfight_v3_05_after_chase.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fight"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship pirates 1"
+  },
+  {
+   "untilFly": "raiders",
+   "max": 5,
+   "do": "expect",
+   "raidersOn": 1
+  },
+  {
+   "secs": 3,
+   "do": "expect",
+   "fireMark": true
+  },
+  {
+   "do": "pad",
+   "button": "rb",
+   "hold": 600
+  },
+  {
+   "secs": 2,
+   "do": "view",
+   "mode": 0
+  },
+  {
+   "do": "shot",
+   "path": "dogfight_v3_06_pad_firing_helm.png"
+  },
+  {
+   "secs": 2,
+   "do": "expect",
+   "firedSinceMark": 12
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fight"
+  }
+ ]
+}

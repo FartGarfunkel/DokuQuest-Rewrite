@@ -127,7 +127,8 @@
    "path": "ff_07_pulse_helm.png"
   },
   {
-   "secs": 14,
+   "untilFly": "moon",
+   "max": 60,
    "do": "expect",
    "orbit": "moon"
   },

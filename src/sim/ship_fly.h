@@ -77,7 +77,10 @@ void shipFlightToOrbit(Level& lv);                       // parked over ship.orb
 // over the landing ground of `place` (or x, z there), coming down to land on its own
 bool shipFlightTouchdown(Level& lv, const std::string& place, double x, double z, bool at, std::string* why = nullptr);
 bool shipFlightSpace(Level& lv);                         // from orbit to flying in space (as the helm's first push)
-bool shipFlightAim(Level& lv, const std::string& body);    // (playtests: in space, the nose turned to a body)
+bool shipFlightAim(Level& lv, const std::string& body);
+bool shipFlightAimAt(Level& lv, glm::dvec3 at);           // (playtests: the nose on a point of the frame she flies in)
+bool shipFightTrack(Level& lv, bool on);
+std::string shipFlightLineNote(Level& lv, const std::string& key);   // (debug: how far, and how near the line passes the bodies)                  // (playtests: the nose kept on the nearest raider's lead)    // (playtests: in space, the nose turned to a body)
 // the beam can reach the world under the ship (in orbit, near a body in space, in its air, landed on it)
 bool shipBeamInRange(Level& lv);
 // the land's top under a point of the ship realm, in the world the ship stands in or flies over (the chase camera kept out
@@ -97,6 +100,15 @@ bool shipPlaceFrame(Level& lv, const SpacePlace& P, glm::dmat3& T, glm::dvec3& o
 
 // flying free: how far the ship is from a station's middle, a place in space or a body's centre (blocks); < 0: not known
 double shipDistanceTo(Level& lv, const std::string& key);
+
+// ---- the ship's fight (sim/ship_combat.h), for the HUD, the dash and the drawing ----
+struct CombatState;
+const CombatState& shipCombatOf(Level& lv);
+// a point of the frame the ship flies in (its body's land frame) in the ship realm, as the ship is (pose: the drawn one)
+glm::dvec3 shipFrameToRealm(Level& lv, glm::dvec3 framePoint, const ShipPose& pose);
+glm::dmat3 shipFrameTurn(const ShipPose& pose);   // (the frame's axes -> the ship realm's)
+// flying free with a pirate raid on where she is: its raiders are real ships fought here (space_traffic.h stands back)
+bool shipCombatOwnsRaid(Level& lv);
 
 // a guest's game: the pose the host sent (net/client.cpp)
 void shipFlightFromNet(Level& lv, const json& j);

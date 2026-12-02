@@ -52,6 +52,20 @@ FLIGHT = {
         'reach': 40.0, 'maxSpeed': 20.0, 'maxAngle': 45.0, 'maxSlope': 25.0, 'hover': 3.0, 'time': 2.2,
         'press': 0.5, 'lowFrac': 0.3, 'obstacle': 2.0, 'sink': 1.5,
     },
+    # the ship's own fight (sim/ship_combat.h): the reference's photon cannon (7.5 a second, 320 a hit, 3,200 fast, 1,500
+    # out; held 7.5 s it overheats), its shield (200, back after 3 s clear), its pirate (5,200 health under a 5,600 shield
+    # back over 5 s after 6 s; a gun of 15 a bolt at 3,000; flying 90, boosting to 1,200, turning 1.6), the lock-on's 10
+    # degrees for a pad (the reference's auto-aim) and a mouse's 3; a bounty of gold coins a raider
+    'combat': {
+        'gunDamage': 320.0, 'gunRate': 7.5, 'gunHeatTime': 7.5, 'gunCoolTime': 1.5, 'gunRange': 1500.0, 'gunSpeed': 3200.0,
+        'gunPerModule': 0.25, 'assistPad': 10.0, 'assistMouse': 3.0, 'lockCone': 30.0, 'lockRange': 2600.0,
+        'shieldBase': 200.0, 'shieldPerModule': 0.5, 'shieldRegen': 20.0, 'shieldDelay': 3.0,
+        'hullBase': 400.0, 'faultEvery': 0.25, 'hullRegen': 2.0, 'hullRegenAfter': 30.0,
+        'aiHealth': 5200.0, 'aiShield': 5600.0, 'aiShieldTime': 5.0, 'aiShieldDelay': 6.0,
+        'aiGunDamage': 15.0, 'aiGunSpeed': 3000.0, 'aiGunRate': 6.0, 'aiBurst': 1.2, 'aiBurstGap': 2.0, 'aiRange': 900.0, 'aiAim': 15.0,
+        'aiCruise': 90.0, 'aiBoost': 1200.0, 'aiTurn': 1.6, 'aiFlee': 0.25, 'aiFleeTime': 6.0, 'aiRadius': 12.0, 'aiSpawn': 2000.0,
+        'bountyCoins': 4,
+    },
     'edge': {'exitY': 250, 'exitAlt': 0.12, 'entryAlt': 0.08, 'entryY': 236, 'park': 1.16, 'poleDeg': 85.0},
 }
 

@@ -340,7 +340,7 @@ private:
     }
     // a raid: the raiders, their bolts in flight at the ship
     const PirateRaid R = pirateRaid(lv.info, ahead);
-    if (R.on && R.place == place) {
+    if (R.on && R.place == place && !shipCombatOwnsRaid(lv)) {   // (flying free they're real ships: render/ship_combat_layer.cpp)
       for (const Pirate& p : R.ships) {
         if (p.down) continue;
         ModelMesh* M = shipMesh(s, p.cls, p.look);

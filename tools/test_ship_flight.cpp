@@ -6,6 +6,7 @@
 // realms. Run: build/test_ship_flight (exit code = failures)
 #include "core/init.h"
 #include "sim/ship_flight.h"
+#include "sim/ship_combat.h"
 #include "common/fs.h"
 #include <cstdio>
 #include <cmath>
@@ -242,6 +243,79 @@ int main(int argc, char** argv) {
     t.p = glm::length(t.p) * glm::dvec3(std::sin(-0.2), std::cos(-0.2), 0.0);   // (moved round to 0.2 rad west of the landing ground)
     spaceToAir(N, t, 1000, mark, 7, base);
     check(std::fabs(t.p.x - (1234.5 + (-0.2 - 1.2345) * 1000)) < 1, "coming in elsewhere: the land that far round from where it left (" + f2(t.p.x) + ")");
+  }
+
+  printf("[the ship's fight]\n");
+  {
+    const CombatNums& C = combatNums();
+    check(C.gunDamage == 320 && C.gunRate == 7.5f && C.gunHeatTime == 7.5f && C.aiHealth == 5200 && C.aiShield == 5600 && C.assistPad == 10,
+          "the reference's numbers: the cannon 320 a hit 7.5 a second, overheating in 7.5 s; a raider 5,200 under a 5,600 shield; a pad's lock-on 10 degrees");
+    ShipPose me; me.mode = FlyMode::Space; me.phase = FlyPhase::Space; me.p = dvec3(0, 50000, 0);
+    CombatState c; combatFit(C, c, 0, 0, 1, 1);
+    check(c.shMax == 200 && c.hullMax == 400 && c.gunMul == 1, "the bare ship: 200 of shield over 400 of hull, the plain cannon");
+    combatFit(C, c, 2, 2, 1, 1);
+    check(c.shMax == 400 && std::fabs(c.gunMul - 1.5f) < 1e-4f, "two shield modules double the shield, two cannon modules half as much again a hit");
+    combatFit(C, c, 0, 0, 1, 1);
+    auto stepC = [&](CombatState& st, CombatIn in, float secs, CombatEvents* all, const RockRay& rr = nullptr) {
+      for (int i = 0; i < (int)std::lround(secs / dt); i++) { CombatEvents ev; combatStep(C, st, me, in, dt, ev, rr);
+        if (all) { all->down.insert(all->down.end(), ev.down.begin(), ev.down.end()); all->fled.insert(all->fled.end(), ev.fled.begin(), ev.fled.end());
+          all->shieldHits += ev.shieldHits; all->hullHits += ev.hullHits; all->overheat |= ev.overheat; all->fault |= ev.fault; all->rocks.insert(all->rocks.end(), ev.rocks.begin(), ev.rocks.end()); } }
+    };
+    CombatIn fire; fire.fire = true; CombatEvents e1;
+    stepC(c, fire, 1.f, &e1);
+    check(c.fired >= 7 && c.fired <= 9 && std::fabs(c.heat - 1.f / 7.5f) < 0.02f, "held a second the cannon fires 7 or 8 bolts and warms (" + std::to_string(c.fired) + ", heat " + f2(c.heat) + ")");
+    stepC(c, fire, 7.f, &e1);
+    check(e1.overheat && c.hot, "held 7.5 s it overheats");
+    const size_t hotBolts = c.bolts.size(); stepC(c, fire, 0.3f, &e1);
+    check(c.bolts.size() <= hotBolts, "overheated, it won't fire");
+    stepC(c, CombatIn(), 1.6f, &e1);
+    check(!c.hot && c.heat == 0, "let go, it cools in a moment and fires again");
+    // a raider dead ahead: brought down in a few seconds of fire, inside the heat
+    CombatState k; combatFit(C, k, 0, 0, 1, 1);
+    CombatShip r; r.id = 1; r.p = me.p + dvec3(0, 3, -800); r.hp = r.hpMax = C.aiHealth; r.sh = r.shMax = C.aiShield; r.state = CombatShip::ATTACK;
+    r.q = glm::angleAxis(FPI, dvec3(0, 1, 0));   // (its nose on the ship, coming at it)
+    k.ships.push_back(r); k.nextId = 2;
+    CombatEvents e2; double t = 0; CombatIn padFire = fire; padFire.pad = true;
+    while (t < 10 && !k.ships.empty() && k.ships[0].state != CombatShip::FLEE) { stepC(k, padFire, dt, &e2); t += dt; }
+    check(!k.ships.empty() && k.ships[0].sh == 0 && k.ships[0].hp < 0.25f * k.ships[0].hpMax && t < C.gunHeatTime,
+          "a raider coming at the ship has its shield and most of its health shot away in " + f2(t) + " s (inside the cannon's heat), and turns tail");
+    CombatShip last = k.ships.empty() ? CombatShip() : k.ships[0];
+    last.state = CombatShip::FLEE; last.p = me.p + dvec3(0, 3, -300); last.q = glm::dquat(1, 0, 0, 0); last.hp = 0.2f * last.hpMax; last.sh = 0; last.hitAt = 0; last.stateT = 0;   // (running straight away ahead)
+    CombatState k2; combatFit(C, k2, 0, 0, 1, 1); k2.ships.push_back(last); k2.nextId = 3;
+    CombatEvents e2b; double t2 = 0;
+    while (e2b.down.empty() && t2 < 3) { stepC(k2, padFire, dt, &e2b); t2 += dt;
+      if (std::getenv("DQ_FLY_DEBUG") && !k2.ships.empty()) printf("  c %.2f hp %.0f sh %.0f st %d d %.0f hot %d bolts %zu\n", t2, k2.ships[0].hp, k2.ships[0].sh, (int)k2.ships[0].state, glm::length(k2.ships[0].p - me.p), (int)k2.hot, k2.bolts.size()); }
+    check(!e2b.down.empty(), "caught running before it gets away, it's brought down (" + f2(t2) + " s)");
+    // the lock-on: a raider 6 degrees off the nose is hit with a pad's help, missed with a mouse's
+    auto offNose = [&](bool pad) {
+      CombatState q; combatFit(C, q, 0, 0, 1, 1);
+      CombatShip o = r; o.p = me.p + dvec3(0, 3, 0) + glm::dvec3(std::sin(6 * FPI / 180) * 800, 0, -std::cos(6 * FPI / 180) * 800);
+      q.ships.push_back(o); q.nextId = 2;
+      CombatIn in = fire; in.pad = pad; CombatEvents ev; stepC(q, in, 1.f, &ev);
+      return q.ships.empty() || q.ships[0].sh < q.ships[0].shMax;
+    };
+    check(offNose(true) && !offNose(false), "6 degrees off the nose: a pad's lock-on lands the bolts, a mouse's nudge doesn't");
+    // raiders come at the ship: through the shields, then the hull, a fault on the way
+    CombatState a; combatFit(C, a, 0, 0, 1, 1);
+    combatSpawn(C, a, me, 3, 12345);
+    check(a.ships.size() == 3 && glm::length(a.ships[0].p - me.p) > 1000, "three raiders drop out round the ship, out at their distance");
+    CombatEvents e3; stepC(a, CombatIn(), 40.f, &e3);
+    check(e3.shieldHits > 0 && e3.hullHits > 0 && a.hull < a.hullMax && e3.fault, "they close in and fire: the shields take the first hits, then the hull, a fault as it wears (" +
+          std::to_string(e3.shieldHits) + " on the shields, " + std::to_string(e3.hullHits) + " on the hull)");
+    // hurt, a raider turns tail and is gone
+    for (CombatShip& s2 : a.ships) s2.hp = s2.hpMax * 0.2f;
+    CombatEvents e4; stepC(a, CombatIn(), 8.f, &e4);
+    check(e4.fled.size() == 3 && a.ships.empty(), "at a fifth of its health each turns tail and is gone");
+    stepC(a, CombatIn(), 6.f, nullptr);
+    check(a.sh == a.shMax, "clear of hits, the ship's shields come back");
+    // a bolt into a rock
+    CombatState b; combatFit(C, b, 0, 0, 1, 1);
+    RockRay rr = [&](dvec3 from, dvec3 to, std::string& field, int& rock, dvec3& at) {
+      if (from.z > me.p.z - 300 && to.z <= me.p.z - 300) { field = "f"; rock = 7; at = to; return true; }
+      return false;
+    };
+    CombatEvents e5; stepC(b, fire, 0.5f, &e5, rr);
+    check(!e5.rocks.empty() && e5.rocks[0].second == 7, "the cannon's bolts strike a rock in their way (" + std::to_string(e5.rocks.size()) + " hits)");
   }
 
   test_ship_fly_world(ud);

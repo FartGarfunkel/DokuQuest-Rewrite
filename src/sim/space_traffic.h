@@ -55,6 +55,10 @@ struct Pirate {
 struct PirateRaid { bool on = false; double t = 0; int count = 0; u64 seed = 0; std::string place; std::vector<Pirate> ships; bool leaving = false; };
 PirateRaid pirateRaid(const LevelInfo& info, double ahead = 0);   // the raid now (on: false: none)
 bool pirateRaidStart(Level& lv, int count = 0);                      // one now, where your ship is (count 0: by the hold); false: can't
+// the raid over (sim/ship_fly.cpp: its raiders fought in free flight, all down or gone): the next roll's wait begins
+void pirateRaidEnd(Level& lv);
+// raiders who got through take this share of the hold's biggest stack (what they took, "" none)
+std::string pirateTakeShare(Level& lv, float share);
 // a ray (the ship's realm, global) against the raiders: the nearest within reach
 bool pirateRay(Level& lv, vec3 from, vec3 dir, float reach, int& pirate, vec3& hit);
 void pirateHit(Level& lv, Player& p, int pirate, float damage);     // the host's side; a guest's goes as content action "pirate"

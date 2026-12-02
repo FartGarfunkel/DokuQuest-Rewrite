@@ -103,6 +103,7 @@ void registerItemLayers() {
   registerSkinLayer();           // render/skin_layer.cpp: the low-poly skin of rooms walled with frame blocks
   registerHullLayer();           // render/hull_layer.cpp: the ship's sculpted hull round its rooms (assets/ship_hull.h)
   registerShipOutsideLayer();    // render/ship_outside_layer.cpp: the world outside the flying ship, the ship's rooms from outside
+  registerShipCombatLayer();     // render/ship_combat_layer.cpp: the ship's fight: raiders and bolts
   registerPackFlames();          // render/pack_flames.cpp: the flames out of a worn jetpack's or thruster pack's nozzles
   registerStationLayer();        // render/station_layer.cpp: a station's outside, round its rooms or in the sky (assets/station_hull.h)
   registerSpacePlacesLayer();    // render/space_places_layer.cpp: asteroid fields, derelicts, ships and pirates in a system's space

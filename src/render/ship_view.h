@@ -8,5 +8,6 @@ namespace dq {
 
 Camera shipViewCamera(const Camera& in, const ShipXform& X, bool toOuter);
 void registerShipOutsideLayer();
+void registerShipCombatLayer();   // render/ship_combat_layer.cpp: the raiders and the bolts round the flying ship
 
 } // namespace dq

@@ -3,6 +3,7 @@
 // F3 debug / FPS / coordinates, screen effects, damage numbers, name tags; the chat log and chat line
 // (game/commands.js chatEls/openChat/submitChat), the death screen. Also the in-game keys that open menus.
 #include "sim/ship_fly.h"
+#include "sim/ship_combat.h"
 #include "sim/station_kind.h"
 #include "sim/space_places.h"
 #include "sim/trail.h"
@@ -726,6 +727,60 @@ public:
         case FlyPhase::Exit: case FlyPhase::Space: t = strFormat("SPACE \xC2\xB7 %d b/s \xC2\xB7 HOLD JUMP: PULSE", sp0); break;
         case FlyPhase::PulseCharge: t = "PULSE CHARGING"; c = IM_COL32(255, 210, 120, 255); break;
         case FlyPhase::Pulse: case FlyPhase::PulseExit: t = strFormat("PULSE \xC2\xB7 %d b/s", sp0); c = IM_COL32(200, 170, 255, 255); break;
+      }
+      // her fight (sim/ship_combat.h): the shields, the hull and the cannon's heat while she's out in space or hurt
+      const CombatState& CB = shipCombatOf(*s.level);
+      if (I.mode == FlyMode::Space || CB.sh < CB.shMax - 0.5f || CB.hull < CB.hullMax - 0.5f) {
+        const float bw = rowW * 0.5f, bh = sp * 0.42f;
+        auto bar = [&](float v, ImU32 fill, const std::string& label, bool beat) {
+          const ImVec2 a0(x0 + rowW - bw, y - bh), a1(x0 + rowW, y);
+          const float k = beat ? 0.55f + 0.45f * std::sin((float)now() * 9.f) : 1.f;
+          dl->AddRectFilled(a0 - ImVec2(1, 1) * z, a1 + ImVec2(1, 1) * z, IM_COL32(0, 0, 0, 150), 2 * z);
+          if (v > 0) dl->AddRectFilled(a0, ImVec2(a0.x + bw * std::clamp(v, 0.f, 1.f), a1.y), (fill & 0x00FFFFFFu) | ((u32)(230 * k) << 24), 2 * z);
+          const ImVec2 ts = textSize(F_SMALL, label.c_str());
+          textOutline(dl, F_SMALL, ImVec2(a0.x - ts.x - 4 * z, a0.y + (bh - ts.y) * 0.5f), IM_COL32(220, 235, 255, 255), label.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
+          y -= bh + 4 * z;
+        };
+        bar(CB.heat, CB.hot ? IM_COL32(240, 80, 60, 255) : IM_COL32(255, 186, 84, 255), CB.hot ? "OVERHEATED" : "CANNON", CB.hot);
+        bar(CB.hull / std::max(1.f, CB.hullMax), IM_COL32(230, 150, 70, 255), "HULL " + std::to_string((int)std::lround(CB.hull)), CB.hull < CB.hullMax * 0.25f);
+        bar(CB.sh / std::max(1.f, CB.shMax), IM_COL32(110, 190, 255, 255), "SHIELD " + std::to_string((int)std::lround(CB.sh)), false);
+        // the raiders bracketed where they are on the screen, the one locked brighter with the mark where to aim to meet it
+        if (I.mode == FlyMode::Space && !CB.ships.empty()) {
+          const ShipPose dp = shipPoseDrawn(*s.level, nowSeconds());
+          const Camera& cam = s.frame.cam;
+          const float W = (float)s.app.width, H = (float)s.app.height;
+          auto toScreen = [&](glm::dvec3 realm, ImVec2& out) {
+            const vec4 c = cam.viewProj * vec4(vec3(realm - cam.origin), 1.f);
+            if (c.w <= 0.1f) return false;
+            out = ImVec2((c.x / c.w * 0.5f + 0.5f) * W, (1.f - (c.y / c.w * 0.5f + 0.5f)) * H);
+            return out.x > -50 && out.x < W + 50 && out.y > -50 && out.y < H + 50;
+          };
+          for (const CombatShip& e : CB.ships) {
+            ImVec2 c;
+            const glm::dvec3 at = shipFrameToRealm(*s.level, e.p, dp);
+            if (!toScreen(at, c)) continue;
+            const float d = (float)glm::length(at - cam.pos);
+            const float r = std::clamp(12.f / std::max(1.f, d) * H / (2.f * std::tan(glm::radians(cam.fov) * 0.5f)), 10.f * z, 90.f * z);
+            const bool locked = e.id == CB.target;
+            const ImU32 col = locked ? IM_COL32(255, 90, 70, 255) : IM_COL32(255, 150, 120, 170);
+            const float q = r * 0.4f, th = (locked ? 2.5f : 1.5f) * z;
+            for (int sx : {-1, 1}) for (int sy : {-1, 1}) {
+              const ImVec2 k(c.x + sx * r, c.y + sy * r);
+              dl->AddLine(k, ImVec2(k.x - sx * q, k.y), col, th); dl->AddLine(k, ImVec2(k.x, k.y - sy * q), col, th);
+            }
+            // its shield over its health under the bracket
+            const float bw2 = r * 2;
+            dl->AddRectFilled(ImVec2(c.x - r, c.y + r + 3 * z), ImVec2(c.x - r + bw2 * std::clamp(e.sh, 0.f, 1.f), c.y + r + 5 * z), IM_COL32(110, 190, 255, 220));
+            dl->AddRectFilled(ImVec2(c.x - r, c.y + r + 6 * z), ImVec2(c.x - r + bw2 * std::clamp(e.hp, 0.f, 1.f), c.y + r + 8 * z), IM_COL32(255, 110, 80, 220));
+            if (locked) {
+              ImVec2 l;
+              const glm::dvec3 lead = shipFrameToRealm(*s.level, combatLead(combatNums(), e, dp.p), dp);
+              if (toScreen(lead, l)) dl->AddCircle(l, 5 * z, IM_COL32(255, 90, 70, 255), 12, 2 * z);
+              const std::string dist = std::to_string((int)std::lround(d)) + " m";
+              textOutline(dl, F_SMALL, ImVec2(c.x + r + 4 * z, c.y - r), col, dist.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
+            }
+          }
+        }
       }
       if (I.phase == FlyPhase::PulseCharge) {
         const float bw = rowW * 0.5f, bh = sp * 0.5f;

@@ -16,6 +16,8 @@
 #include "sim/ship_hold.h"
 #include "sim/ship_workshop.h"
 #include "sim/ship_fly.h"
+#include "sim/ship_combat.h"
+#include "sim/space_traffic.h"
 #include "sim/ship.h"
 #include "sim/content.h"
 #include "gen/ship_realm.h"
@@ -248,6 +250,21 @@ int main(int argc, char** argv) {
       return s.mode == FlyMode::Space && s.speed > 20;
     });
     check(seated && flew, "a guest at the helm pushes the throttle: the host flies the ship, the guest sees it go (" + std::to_string((int)seen) + " b/s)");
+    // her fight: a raid dropped on her shows on the guest's game, raiders and all; the guest at the helm fires, the host's
+    // cannon fires and the guest sees the bolts go
+    std::atomic<bool> raid{false};
+    onServer([&](Level& lv) { raid = pirateRaidStart(lv, 2); return true; });
+    pump(g, 10, [&] { return raid.load(); });
+    const bool seenRaiders = pump(g, 20, [&] { return shipCombatOf(*g.lv).ships.size() >= 2; });
+    check(raid && seenRaiders, "a raid dropped on her: the guest's game has the raiders round the ship (" + std::to_string(shipCombatOf(*g.lv).ships.size()) + ")");
+    size_t bolts = 0; int fired = 0;
+    const bool shot = pump(g, 20, [&] {
+      contentAction(*g.lv, *g.me, "helm", json{{"t", 0.0}, {"b", 0.0}, {"r", 0.0}, {"u", 0.0}, {"d", 0.0}, {"bo", false}, {"pu", false}, {"l", false}, {"fi", true}, {"pd", true}, {"ay", 0.0}, {"ap", 0.0}});
+      const CombatState& C = shipCombatOf(*g.lv); fired = C.fired;
+      for (const Bolt& b : C.bolts) bolts += b.mine;
+      return C.fired > 4 && bolts > 0;
+    });
+    check(shot, "the guest at the helm fires: the host's cannon fires and the guest sees her bolts (" + std::to_string(fired) + " fired)");
   }
   srv.stop();
   printf("\n%d passed, %d failed\n", passes, fails);

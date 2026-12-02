@@ -5,6 +5,7 @@
 #include "client/session.h"
 #include "sim/ship.h"
 #include "sim/ship_fly.h"
+#include "sim/ship_combat.h"
 #include "sim/commands.h"
 #include "sim/shipcomp.h"
 #include "sim/shipcomp_font.h"
@@ -131,6 +132,10 @@ void appShip(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
   {   // the launch thrusters' charge (sim/ship_fly.h): a take-off's worth or not
     const ShipFlightInfo FI = shipFlightInfo(*lv);
     row("LIFT", std::to_string((int)FI.launch) + "/" + std::to_string((int)FI.launchMax), FI.launch >= FI.launchCost ? ui.th.ink : ui.th.warn);
+    const CombatState& CB = shipCombatOf(*lv);   // (her fight: sim/ship_combat.h)
+    row("SHIELD", std::to_string((int)std::lround(CB.sh)) + "/" + std::to_string((int)std::lround(CB.shMax)), CB.sh < CB.shMax * 0.25f ? ui.th.warn : ui.th.ink);
+    row("HULL", std::to_string((int)std::lround(CB.hull)) + "/" + std::to_string((int)std::lround(CB.hullMax)), CB.hull < CB.hullMax * 0.5f ? ui.th.warn : ui.th.ink);
+    row("CANNON", CB.hot ? std::string("OVERHEATED") : std::to_string((int)std::lround(CB.heat * 100)) + "% HEAT", CB.hot ? ui.th.warn : ui.th.ink);
   }
   if (shipInTransit(*lv)) {
     std::string to = sh.contains("travel") && sh["travel"].is_object() ? sh["travel"].value("to", std::string()) : std::string();

@@ -91,6 +91,7 @@ void clientTickLocalPlayer(GameSession& s, double dt) {
     pi.techHead = in.pressed(Act::TechHead);   // (sim/tech.h)
     pi.dampers = in.pressed(Act::Dampers);   // (floating: the pack's dampening; sim/space_move.cpp)
     pi.attack = in.down(Act::Attack); pi.attackPressed = in.pressed(Act::Attack);
+    pi.padAim = in.usingPad(); pi.padFire = in.usingPad() && in.padButtonDown(5);
     pi.use = in.down(Act::Use); pi.usePressed = in.pressed(Act::Use);
     // a press with the crosshair on a screen is the screen's: its button pressed where it stands (ui/world_screens.h)
     // (flying from the helm the triggers are the throttle and the brake, not the screens before the pilot: sim/ship_fly.h)
@@ -102,8 +103,9 @@ void clientTickLocalPlayer(GameSession& s, double dt) {
     for (int i = 0; i < 9; i++) if (in.pressed((Act)((int)Act::Hot1 + i))) pi.slot = i;
     pi.wheel = -(int)in.wheel();
     const bool padCast = in.usingPad() && in.down(Act::Sneak) && (in.padButtonDown(4) || in.padButtonDown(5));   // sneak + a bumper casts (render/magic_fx.cpp)
-    if (in.pressed(Act::HotNext) && !padCast) pi.wheel += 1;
-    if (in.pressed(Act::HotPrev) && !padCast) pi.wheel -= 1;
+    const bool helmPad = in.usingPad() && shipHelmSteers(*s.level, p);   // (at the helm a pad's right bumper is the cannon, not the hotbar)
+    if (in.pressed(Act::HotNext) && !padCast && !helmPad) pi.wheel += 1;
+    if (in.pressed(Act::HotPrev) && !padCast && !helmPad) pi.wheel -= 1;
     if (in.pressed(Act::Debug)) s.debugOverlay = !s.debugOverlay;
     if (in.pressed(Act::HideHud)) s.hudHidden = !s.hudHidden;
     if (in.pressed(Act::View)) s.viewMode = (s.viewMode + 1) % 4;   // first person, over the shoulder, behind, in front

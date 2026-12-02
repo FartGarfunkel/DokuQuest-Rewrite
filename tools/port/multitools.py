@@ -52,6 +52,13 @@ STATS = {
     'cruise':    ('Cruise speed', 'mul', 'high', '%'),
     'tripFuel':  ('Fuel a trip takes', 'mul', 'low', '%'),
     'cells':     ('Fuel tank', 'add', 'high', ' cells'),
+    'launchCost': ('Take-off cost', 'mul', 'low', '%'),
+    'launchRegen': ('Launch recharge', 'mul', 'high', '%'),
+    'shipGun':   ('Cannon damage', 'add', 'high', '%'),
+    'gunRate':   ('Cannon fire rate', 'mul', 'high', '%'),
+    'gunHeat':   ('Cannon heat time', 'mul', 'high', '%'),
+    'shipShield': ('Shield strength', 'add', 'high', '%'),
+    'shipScan':  ('Scanner reach', 'mul', 'high', '%'),
 }
 
 def R(lo, hi, curve='even', always=False, integer=False):
@@ -150,11 +157,34 @@ FAMILIES = {
         ([2, 2], 'even', {'cruise': R(1.1, 1.2, 'max_uncommon', True), 'tripFuel': R(0.8, 0.85, 'min_uncommon')}),
         ([2, 2], 'even', {'cruise': R(1.1, 1.25, 'max_uncommon', True), 'tripFuel': R(0.8, 0.8)}),
     ]),
-    'launch': ('ship', 'Launch Upgrade', 'Each trip takes less fuel.', [
-        ([1, 1], 'even', {'tripFuel': R(0.9, 0.95, 'min_uncommon', True)}),
-        ([1, 1], 'even', {'tripFuel': R(0.85, 0.9, 'min_uncommon', True)}),
-        ([1, 1], 'even', {'tripFuel': R(0.8, 0.85, 'min_uncommon', True)}),
-        ([1, 1], 'even', {'tripFuel': R(0.8, 0.8, always=True)}),
+    # the launch thrusters (sim/ship_fly.h): a take-off costs less of their charge, which fills again sooner (the reference's
+    # launch upgrade: its take-off cost always, its second stat's ranges for the recharge)
+    'launch': ('ship', 'Launch Upgrade', 'A take-off costs the launch thrusters less of their charge, and it fills again sooner.', [
+        ([1, 1], 'even', {'launchCost': R(0.9, 0.95, 'min_uncommon', True), 'launchRegen': R(1.01, 1.01, 'max_uncommon')}),
+        ([1, 2], 'max_super_rare', {'launchCost': R(0.85, 0.9, 'min_uncommon', True), 'launchRegen': R(1.02, 1.05, 'max_uncommon')}),
+        ([1, 2], 'max_uncommon', {'launchCost': R(0.8, 0.85, 'min_uncommon', True), 'launchRegen': R(1.05, 1.08, 'max_uncommon')}),
+        ([2, 2], 'even', {'launchCost': R(0.8, 0.8, always=True), 'launchRegen': R(1.08, 1.1, 'max_uncommon')}),
+    ]),
+    # the ship's cannon (sim/ship_combat.h): the reference's cannon upgrade (damage a percentage more, the rate and the heat time)
+    'cannon': ('ship', 'Cannon Upgrade', "The ship's cannon: each bolt hits harder, it fires faster and runs longer before it overheats.", [
+        ([1, 2], 'max_rare', {'shipGun': R(0.08, 0.16, 'max_uncommon'), 'gunRate': R(1.001, 1.011, 'max_uncommon'), 'gunHeat': R(1.001, 1.01, 'max_uncommon')}),
+        ([1, 2], 'max_uncommon', {'shipGun': R(0.12, 0.2, 'max_uncommon'), 'gunRate': R(1.006, 1.016, 'max_uncommon'), 'gunHeat': R(1.01, 1.02, 'max_uncommon')}),
+        ([2, 3], 'max_uncommon', {'shipGun': R(0.16, 0.24, 'max_uncommon'), 'gunRate': R(1.016, 1.021, 'max_uncommon'), 'gunHeat': R(1.02, 1.03, 'max_uncommon')}),
+        ([3, 3], 'even', {'shipGun': R(0.2, 0.28, 'max_uncommon'), 'gunRate': R(1.021, 1.021), 'gunHeat': R(1.03, 1.03, 'max_uncommon')}),
+    ]),
+    # the ship's shields (sim/ship_combat.h): the reference's shield upgrade (strength a percentage more)
+    'deflector': ('ship', 'Shield Upgrade', "The ship's shields hold more before the hull takes the hits.", [
+        ([1, 1], 'even', {'shipShield': R(0.05, 0.1, 'max_super_rare', True)}),
+        ([1, 1], 'even', {'shipShield': R(0.05, 0.1, 'max_uncommon', True)}),
+        ([1, 1], 'even', {'shipShield': R(0.1, 0.2, 'max_uncommon', True)}),
+        ([1, 1], 'even', {'shipShield': R(0.2, 0.2, always=True)}),
+    ]),
+    # the ship's scanner: raiders picked out and locked on from further away (the reference's scanner upgrade's reach)
+    'radar': ('ship', 'Ship Scanner Upgrade', "The ship's scanner reaches further: raiders are picked out and locked on from further away.", [
+        ([1, 1], 'even', {'shipScan': R(1.05, 1.1, 'max_uncommon', True)}),
+        ([1, 1], 'even', {'shipScan': R(1.1, 1.2, 'max_uncommon', True)}),
+        ([1, 1], 'even', {'shipScan': R(1.2, 1.3, 'max_uncommon', True)}),
+        ([1, 1], 'even', {'shipScan': R(1.3, 1.4, 'max_uncommon', True)}),
     ]),
     'hold': ('ship', 'Fuel Bay Upgrade', 'The ship\'s tank holds more cells.', [
         ([1, 1], 'even', {'cells': R(1, 1, always=True, integer=True)}),

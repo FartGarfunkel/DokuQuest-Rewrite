@@ -157,6 +157,7 @@ std::string shipHoldTakeShare(Level& lv, float share) {
 }
 bool shipOutInSpace(Level& lv) {
   if (shipInTransit(lv)) return false;
+  { const FlyMode m = shipPoseOf(lv).mode; if (m == FlyMode::Air || m == FlyMode::Landed) return false; }   // (down in a world's air or on its land: sim/ship_fly.h)
   const std::string k = shipOrbitKey(lv);
   return !isStation(k);
 }
@@ -223,7 +224,8 @@ bool pirateRaidStart(Level& lv, int count) {
   rec["on"] = {{"start", stationClock(lv.info)}, {"count", std::clamp(count, 1, 3)}, {"seed", std::to_string(seed)}, {"place", shipOrbitKey(lv)}, {"hits", 0}, {"hull", 0}, {"down", json::array()}, {"hp", json::array()}};
   for (int i = 0; i < count; i++) rec["on"]["hp"].push_back(num(PR(), "health", 52) + num(PR(), "shield", 26));
   if (lv.fx) {
-    for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->message(e->id, PR().value("hail", std::string("Pirates!")), "warn");
+    if (!shipCombatOwnsRaid(lv))   // (flying free the flight hails them: sim/ship_fly.cpp)
+      for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->message(e->id, PR().value("hail", std::string("Pirates!")), "warn");
     lv.fx->sound("ship_klaxon", shipRealmMiddle(lv), 64, 0.8f, 1.f);
     lv.fx->sound("ship_jump_out", shipRealmMiddle(lv) + vec3(0, 0, -60), 260, 0.7f, 0.75f);
   }
@@ -232,7 +234,7 @@ bool pirateRaidStart(Level& lv, int count) {
 
 bool pirateRay(Level& lv, vec3 from, vec3 dir, float reach, int& pirate, vec3& hit) {
   const PirateRaid R = pirateRaid(lv.info);
-  if (!R.on || R.place != shipOrbitKey(lv)) return false;
+  if (!R.on || R.place != shipOrbitKey(lv) || shipCombatOwnsRaid(lv)) return false;
   const vec3 mid = shipRealmMiddle(lv);
   float best = reach; pirate = -1;
   for (const Pirate& p : R.ships) {
@@ -247,6 +249,14 @@ bool pirateRay(Level& lv, vec3 from, vec3 dir, float reach, int& pirate, vec3& h
   if (pirate < 0) return false;
   hit = from + dir * best;
   return true;
+}
+
+std::string pirateTakeShare(Level& lv, float share) { return shipHoldTakeShare(lv, share); }
+
+void pirateRaidEnd(Level& lv) {
+  json& rec = raidRec(lv);
+  rec.erase("on");
+  rec["next"] = stationClock(lv.info) + lerp2(sub(PR(), "timer"), 1.0, 300, 500);
 }
 
 void pirateHit(Level& lv, Player& p, int i, float damage) {
@@ -319,6 +329,7 @@ struct TrafficSystem : LevelSystem {
         if (!on.value("fled", false)) for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP && lv.fx) lv.fx->message(e->id, "The pirates are left behind", "good");
         rec.erase("on"); return;
       }
+      if (shipCombatOwnsRaid(lv)) return;   // (flying free: its raiders are real ships the flight fights: sim/ship_fly.cpp, sim/ship_combat.h)
       // their shots at the ship: the shields take them first, then the hull (a fault every few hits); the alarm
       int shotsNow = 0;
       for (const Pirate& p : R.ships) if (p.firing && p.shotT > 0.9f) shotsNow++;

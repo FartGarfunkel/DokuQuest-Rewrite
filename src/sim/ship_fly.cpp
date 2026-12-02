@@ -5,6 +5,11 @@
 #include "sim/ship_modules.h"
 #include "sim/system_model.h"
 #include "sim/space_places.h"
+#include "sim/space_traffic.h"
+#include "sim/ship_combat.h"
+#include "common/seeds.h"
+#include "sim/ship_hold.h"
+#include "sim/ship_salvage.h"
 #include "gen/asteroids.h"
 #include "sim/station_kind.h"
 #include "sim/station_dock.h"
@@ -89,7 +94,7 @@ struct ShipFly : LevelSystem {
       HelmIn h;
       h.thrust = std::clamp(m.value("t", 0.f), 0.f, 1.f); h.brake = std::clamp(m.value("b", 0.f), 0.f, 1.f);
       h.roll = std::clamp(m.value("r", 0.f), -1.f, 1.f); h.up = std::clamp(m.value("u", 0.f), 0.f, 1.f); h.down = std::clamp(m.value("d", 0.f), 0.f, 1.f);
-      h.boost = m.value("bo", false); h.pulse = m.value("pu", false); h.land = m.value("l", false);
+      h.boost = m.value("bo", false); h.pulse = m.value("pu", false); h.land = m.value("l", false); h.fire = m.value("fi", false); h.pad = m.value("pd", false);
       feed(*p, h, std::clamp(m.value("ay", 0.f), -1.f, 1.f), std::clamp(m.value("ap", 0.f), -1.f, 1.f));
       return true;
     });
@@ -108,6 +113,9 @@ struct ShipFly : LevelSystem {
   bool autoLand = false, pulseLatch = false, pushLatch = false;
   std::string justLeft;   // (the station it just undocked from: its reach doesn't take her back till she's well out)
   float lift = -1;   // the launch thrusters' charge (-1: not read yet: a full one)
+  CombatState combat;   // her own fight (sim/ship_combat.h): her shields, hull and heat, raiders, bolts
+  bool track = false;   // (/ship fight track: the nose kept on the locked raider's lead, for playtests)
+  std::map<std::pair<std::string, int>, float> rockDmg;   // (a field's rocks hit by her bolts: how much each has taken)
   double searchT = 0; int searchN = 0; glm::dvec3 searchAt{0};   // (/ship touchdown looking round for ground that will take the legs)
   // a guest's: the last two poses heard and when
   ShipPose netFrom, netTo; double netAt = -1, netGap = SEND_EVERY;
@@ -122,12 +130,13 @@ struct ShipFly : LevelSystem {
       for (auto& [k, v] : j["marks"].items()) if (v.is_array() && v.size() >= 4) marks[std::atoi(k.c_str())] = GlobeMark{v[0].get<double>(), v[1].get<double>(), v[2].get<double>(), v[3].get<double>()};
     autoLand = j.value("autoLand", false);
     lift = std::clamp(j.value("lift", shipFlightNums().launch.charge), 0.f, shipFlightNums().launch.charge);
+    combat.sh = j.value("sh", combat.sh); combat.hull = j.value("hull", combat.hull);
     prev = pose; netFrom = netTo = pose;
   }
   void store() {
     json m = json::object();
     for (auto& [r, g] : marks) m[std::to_string(r)] = json::array({g.x, g.z, g.lam, g.phi});
-    lv.info.data["flight"] = {{"pose", pose.toJson()}, {"marks", m}, {"autoLand", autoLand}, {"lift", lift}};
+    lv.info.data["flight"] = {{"pose", pose.toJson()}, {"marks", m}, {"autoLand", autoLand}, {"lift", lift}, {"sh", combat.sh}, {"hull", combat.hull}};
     writeDock(lv.info, pose);
   }
   void save(Level&) override { if (loaded && !lv.isRemote()) store(); }
@@ -238,7 +247,7 @@ struct ShipFly : LevelSystem {
       if (pose.mode == FlyMode::Orbit) { finish(dt); return; }
       if (pose.phase == FlyPhase::Undocking) { dockTick(dt); finish(dt); return; }
     }
-    if (!piloted || !flyable) in = HelmIn();
+    if (!piloted || !flyable) { const bool fi = piloted && in.fire, pd = in.pad; in = HelmIn(); in.fire = fi; in.pad = pd; }   // (a stalled drive still leaves her the cannon)
     // the pulse drive answers a fresh press made in space (the lift held out of the air, or the push that woke the helm in
     // orbit, doesn't fire it)
     if (pulseLatch && piloted && !in.pulse) pulseLatch = false;
@@ -257,6 +266,7 @@ struct ShipFly : LevelSystem {
       for (const SpaceBody& b : B) { if (!b.solid) continue; const double d = glm::length(b.c - pose.p) - b.r; if (b.key == pose.body) here = d; if (d < best) { best = d; bk = b.key; } }
       if (!bk.empty() && bk != pose.body && best < here * 0.8) rebase(bk);
       if (pose.phase != FlyPhase::Pulse && pose.phase != FlyPhase::PulseExit) rockBumps(dt);   // (a field's rocks are solid: she glances off them, slowed; the pulse drive's field shoulders them aside)
+      fight(in, piloted, dt);   // (her cannon, her shields, the raiders: sim/ship_combat.h)
       if (ev.entered) enter(pose.entryBody);
       else if (pose.phase == FlyPhase::Space || pose.phase == FlyPhase::Exit) nearPlaces(B);   // (a station's reach: docking; a field or a derelict: parked there)
       if (ev.pulseStart) { say("Pulse drive", "rare"); sound("ship_jump_charge", 60, 0.7f); }
@@ -289,7 +299,112 @@ struct ShipFly : LevelSystem {
     if (!ev.say.empty()) say(ev.say, ev.dry ? "warn" : "");
     finish(dt);
   }
+  // ---- her own fight: the cannon from the helm, a raid's raiders as real ships, what's brought down into the hold ----
+  dvec3 realmOf(dvec3 framePoint) { return shipFootprint(lv).anchor + shipFrameTurn(pose) * (framePoint - pose.p); }
+  bool rockRay(dvec3 a, dvec3 b, std::string& field, int& rock, dvec3& at) {
+    const SystemModel* S = systemOfPlace(pose.body);
+    dvec3 c; dmat3 M; double r;
+    if (!S || !placeSkyFrame(lv.info, pose.body, c, M, r)) return false;
+    double best = 2;
+    for (const SpacePlace& P : systemSpacePlaces(S->key, (i32)lv.info.seed)) {
+      if (P.kind != 'f') continue;
+      dvec3 pa, cw; dmat3 Mw; double rw;
+      if (!spacePlacePosition(lv.info, P.key, pa) || !placeSkyFrame(lv.info, P.body, cw, Mw, rw)) continue;
+      const dvec3 spot = M * (pa - c) * shipFlightNums().blocksPerUnit;
+      if (glm::length(a - spot) > 40000) continue;
+      const dmat3 W = M * glm::transpose(Mw);
+      const std::vector<Rock>& R = spaceFieldRocks(P);
+      for (size_t i = 0; i < R.size(); i++) {
+        const dvec3 rc = spot + W * dvec3(R[i].at), d = b - a, m = a - rc;
+        const double A = glm::dot(d, d), Bq = glm::dot(m, d), C = glm::dot(m, m) - (double)R[i].r * R[i].r;
+        double t = C <= 0 ? 0 : -1;
+        if (t < 0 && A > 1e-9) { const double disc = Bq * Bq - A * C; if (disc >= 0) { t = (-Bq - std::sqrt(disc)) / A; if (t > 1) t = -1; } }
+        if (t >= 0 && t < best && !rockMined(lv.info, P.key, (int)i)) { best = t; field = P.key; rock = (int)i; at = a + d * t; }
+      }
+    }
+    return best <= 1;
+  }
+  void fight(const HelmIn& in, bool piloted, double dt) {
+    const CombatNums& C = combatNums();
+    combatFit(C, combat, shipStat(lv, "firepower"), shipStat(lv, "shield"), 1 + shipTechStat(lv, "shipGun", 0.f), 1 + shipTechStat(lv, "shipShield", 0.f),
+              shipTechStat(lv, "gunRate", 1.f), shipTechStat(lv, "gunHeat", 1.f), shipTechStat(lv, "shipScan", 1.f));   // (her modules and tech)
+    {   // her guns: one at the nose bare, a pair out on her flanks with two or more gun modules fitted, firing in turn
+      const ShipFootprint& fp = shipFootprint(lv);
+      const int guns = std::clamp((int)std::lround(shipStat(lv, "firepower")), 1, 4);
+      combat.muzzles.clear();
+      if (guns < 2) combat.muzzles.push_back(vec3(0, 2.5f, fp.lo.z - 1));
+      else for (int g = 0; g < guns; g++) combat.muzzles.push_back(vec3((g % 2 ? 1 : -1) * fp.hi.x * (g < 2 ? 0.85f : 0.45f), g < 2 ? 2.f : 4.f, fp.lo.z * (g < 2 ? 0.7f : 0.9f)));
+    }
+    // a raid where she is: its raiders drop out of a red flash as real ships
+    const PirateRaid R = pirateRaid(lv.info);
+    if (combat.raid && (!R.on || R.seed != combat.raid)) { combat.raid = 0; combat.ships.clear(); }   // (the raid over or left behind)
+    if (R.on && R.place == pose.body && combat.raid != R.seed) {
+      combat.raid = R.seed; combat.ships.clear();
+      combatSpawn(C, combat, pose, std::max(1, R.count), R.seed);
+      say("Pirates! They drop out of a red flash: fight them off or run", "warn"); sound("ship_klaxon", 60);
+      for (const CombatShip& sh : combat.ships) { FxRealmScope fr(lv, REALM_SHIP); lv.fx->particles("flash", vec3(realmOf(sh.p)), 12); }
+    }
+    if (track && pose.phase == FlyPhase::Space) {   // (the playtests' gunner: the nose turned on the nearest raider's lead, 120 degrees a second)
+      const int t = combatPickTarget(C, combat, pose) >= 0 ? combatPickTarget(C, combat, pose) : -1;
+      const CombatShip* aim = nullptr; double best = 1e18;
+      for (const CombatShip& e : combat.ships) if (e.state < CombatShip::GONE && (e.id == t || (t < 0 && glm::length(e.p - pose.p) < best))) { aim = &e; best = glm::length(e.p - pose.p); if (e.id == t) break; }
+      if (aim) {
+        const dvec3 d = glm::normalize(combatLead(C, *aim, pose.p) - pose.p);
+        const dvec3 up = std::fabs(d.y) > 0.95 ? dvec3(0, 0, 1) : dvec3(0, 1, 0);
+        const dvec3 x = glm::normalize(glm::cross(d, up)), y = glm::cross(x, d);
+        const glm::dquat want = glm::normalize(glm::quat_cast(dmat3(x, y, -d)));
+        const double ang = 2 * std::acos(std::clamp(std::fabs(glm::dot(pose.q, want)), 0.0, 1.0)), step = glm::radians(120.0) * dt;
+        pose.q = glm::normalize(ang <= step ? want : glm::slerp(pose.q, want, step / ang));
+      }
+    }
+    CombatIn ci; ci.fire = piloted && in.fire && pose.phase != FlyPhase::Pulse; ci.pad = in.pad;
+    if (std::getenv("DQ_FLY_DEBUG") && std::fmod(combat.t, 1.0) < dt) DQ_LOG("fight: piloted %d fire %d pad %d phase %s ships %zu fired %d", (int)piloted, (int)in.fire, (int)in.pad, flyPhaseName(pose.phase), combat.ships.size(), combat.fired);
+    CombatEvents ev;
+    combatStep(C, combat, pose, ci, (float)dt, ev, [this](dvec3 a, dvec3 b, std::string& f, int& k, dvec3& at) { return rockRay(a, b, f, k, at); });
+    combat.at = nowSeconds();
+    if (ev.shieldHits) sound("ship_shield_hit", 50, 0.8f);
+    if (ev.hullHits) { sound("ship_hull_hit", 60, 0.9f); FxRealmScope fr(lv, REALM_SHIP); lv.fx->particles("crit", vec3(shipRealmMiddle(lv)), 6); }
+    if (ev.fault && shipFaultKind(lv).empty()) shipStartFault(lv, "leak");   // (the hull holed: a leak to patch; the drive keeps going)
+    if (ev.overheat) { say("The cannon has overheated: let it cool", "warn"); sound("ship_warning", 30, 0.7f); }
+    for (const dvec3& h : ev.hits) { FxRealmScope fr(lv, REALM_SHIP); lv.fx->particles("crit", vec3(realmOf(h)), 4); }
+    for (size_t i = 0; i < ev.down.size(); i++) {   // brought down: its wreck's salvage and the bounty into the hold
+      const vec3 at = vec3(realmOf(ev.downAt[i]));
+      { FxRealmScope fr(lv, REALM_SHIP); lv.fx->particles("explosion", at, 8); lv.fx->particles("smoke", at, 30); lv.fx->sound("explode", at, 600, 1.f, 0.8f); }
+      std::string got;
+      const SalvageLoot L = salvageRoll("pirate_loot", seeds::child(combat.raid, 100 + (u64)ev.down[i], Purpose::Loot));
+      for (const ItemStack& st : L.items) { shipHoldPut(lv, st); if (reg().item(st.id)) got += (got.empty() ? "" : ", ") + std::to_string(st.n) + " " + reg().item(st.id)->name; }
+      const int bounty = C.bountyCoins * (1 + systemConflict(lv.info, systemOfPlace(pose.body) ? systemOfPlace(pose.body)->key : std::string("home")));
+      if (reg().item("gold_coin")) shipHoldPut(lv, ItemStack("gold_coin", bounty));
+      say("A pirate breaks apart. Into the hold: " + (got.empty() ? std::string("") : got + " and ") + "a bounty of " + std::to_string(bounty) + " gold", "good");
+    }
+    for (auto& [field, rock] : ev.rocks) {   // her bolts on a field's rocks: enough of them and one breaks, its yield into the hold
+      const SpacePlace* F = spacePlace(field, (i32)lv.info.seed);
+      if (!F || rock < 0) continue;
+      const std::vector<Rock>& RR = spaceFieldRocks(*F);
+      if (rock >= (int)RR.size()) continue;
+      float& d = rockDmg[{field, rock}];
+      d += C.gunDamage * combat.gunMul;
+      dvec3 c, pa, cw; dmat3 M, Mw; double r;
+      vec3 at = vec3(shipRealmMiddle(lv));
+      if (placeSkyFrame(lv.info, pose.body, c, M, r) && spacePlacePosition(lv.info, field, pa) && placeSkyFrame(lv.info, F->body, cw, Mw, r))
+        at = vec3(realmOf(M * (pa - c) * shipFlightNums().blocksPerUnit + M * glm::transpose(Mw) * dvec3(RR[(size_t)rock].at)));
+      if (d < rockHealth(RR[(size_t)rock].kind)) { FxRealmScope fr(lv, REALM_SHIP); lv.fx->particles("crit", at, 3); continue; }
+      rockDmg.erase({field, rock});
+      const std::string got = spaceRockBreakToHold(lv, field, rock, at);
+      say(got.empty() ? "The rock breaks apart: nothing worth keeping in it" : "The rock breaks apart. Into the hold: " + got, "good");
+    }
+    if (combat.raid && R.on && R.seed == combat.raid && !combat.fighting()) {   // all down or gone: the raid is over
+      pirateRaidEnd(lv); say(ev.down.empty() && !ev.fled.empty() ? "The last of the raiders runs" : "The raiders are driven off", "good");
+    }
+    if (combat.hull <= 0) {   // beaten: they take a share of the hold and break off; the hull holds at a quarter
+      const std::string took = pirateTakeShare(lv, 0.1f);
+      for (CombatShip& sh : combat.ships) if (sh.state < CombatShip::FLEE) { sh.state = CombatShip::FLEE; sh.stateT = 0; }
+      combat.hull = combat.hullMax * 0.25f;
+      say(took.empty() ? "The hull is failing: the pirates break off" : "The hull is failing: the pirates break off with " + took + " from the hold", "warn");
+    }
+  }
   void finish(double dt) {
+    if (pose.mode != FlyMode::Space && (!combat.ships.empty() || !combat.bolts.empty())) { combat.ships.clear(); combat.bolts.clear(); }
     shipRecOf(lv)["orbit"] = pose.body;   // (the teleporter, the beacon, the nav table: where the ship is)
     shipRecOf(lv)["lift"] = (int)std::floor(lift);   // (the dash's and a guest's: whole points, so it changes now and then)
     if ((saveT += dt) >= 1.0) { saveT = 0; store(); }
@@ -560,7 +675,9 @@ namespace {
 // jump up (and lift off; in space, the pulse drive), sneak down (and land), sprint boost
 HelmIn helmFrom(const PlayerInput& in) {
   HelmIn h;
-  h.thrust = std::clamp(std::max(0.f, -in.mz) + (in.attack ? 1.f : 0.f), 0.f, 1.f);
+  // (the cannon: the left button with a mouse; on a pad the right bumper, the right trigger still the throttle)
+  h.thrust = std::clamp(std::max(0.f, -in.mz) + (in.padAim && in.attack ? 1.f : 0.f), 0.f, 1.f);
+  h.fire = in.padAim ? in.padFire : in.attack; h.pad = in.padAim;
   h.brake = std::clamp(std::max(0.f, in.mz) + (in.use ? 1.f : 0.f), 0.f, 1.f);
   h.roll = std::clamp(in.mx, -1.f, 1.f);
   h.up = in.jump ? 1.f : 0.f; h.down = in.sneak ? 1.f : 0.f;
@@ -583,7 +700,7 @@ bool shipHelmInput(Level& lv, Player& p, const PlayerInput& in, float dt, bool* 
   if (lv.isRemote()) {   // a guest's helm: to the host, 15 times a second (the look's turn summed between)
     GuestHelm& G = g_guestHelm;
     G.ay += h.aimYaw; G.ap += h.aimPitch;
-    const json m = {{"t", h.thrust}, {"b", h.brake}, {"r", h.roll}, {"u", h.up}, {"d", h.down}, {"bo", h.boost}, {"pu", h.pulse}, {"l", h.land}};
+    const json m = {{"t", h.thrust}, {"b", h.brake}, {"r", h.roll}, {"u", h.up}, {"d", h.down}, {"bo", h.boost}, {"pu", h.pulse}, {"l", h.land}, {"fi", h.fire}, {"pd", h.pad}};
     const std::string sig = m.dump();
     const double now = nowSeconds();
     if ((now - G.at > 1.0 / 15 && (sig != G.sig || G.ay != 0 || G.ap != 0)) || now - G.at > 0.2) {   // (changed, turning, or held: the host lets go of input older than 0.3 s)
@@ -657,6 +774,39 @@ bool shipFlightSpace(Level& lv) {
   orbitToSpace(shipFlightNums(), f->pose, bodyRadiusBlocks(lv, key));
   f->prev = f->pose;
   f->store();
+  return true;
+}
+
+std::string shipFlightLineNote(Level& lv, const std::string& key) {
+  ShipFly* f = flyOf(lv);
+  if (!f || f->pose.mode != FlyMode::Space) return "";
+  const std::vector<SpaceBody> B = f->bodiesNear(f->pose.body);
+  glm::dvec3 to(0); bool found = false;
+  for (const SpaceBody& b : B) if (b.key == key) { to = b.c; found = true; }
+  if (!found) return "";
+  const glm::dvec3 a = f->pose.p, d = to - a;
+  const double L = glm::length(d);
+  char at[96]; snprintf(at, sizeof at, " away, at %.0f %.0f %.0f", to.x, to.y, to.z);
+  std::string out = std::to_string((int)std::lround(L)) + at;
+  for (const SpaceBody& b : B) {
+    if (!b.solid || b.key == key) continue;
+    const double t = std::clamp(glm::dot(b.c - a, d) / std::max(1e-9, L * L), 0.0, 1.0);
+    const double miss = glm::length(a + d * t - b.c) - b.r;
+    if (miss < 20000) out += "; the line passes " + std::to_string((int)std::lround(miss)) + " over " + b.key;
+  }
+  return out;
+}
+
+bool shipFightTrack(Level& lv, bool on) { ShipFly* f = flyOf(lv); if (!f) return false; f->track = on; return true; }
+
+bool shipFlightAimAt(Level& lv, glm::dvec3 at) {
+  ShipFly* f = flyOf(lv);
+  if (!f || f->pose.mode != FlyMode::Space || glm::length(at - f->pose.p) < 1) return false;
+  const glm::dvec3 d = glm::normalize(at - f->pose.p);
+  const glm::dvec3 up = std::fabs(d.y) > 0.95 ? glm::dvec3(0, 0, 1) : glm::dvec3(0, 1, 0);
+  const glm::dvec3 x = glm::normalize(glm::cross(d, up)), y = glm::cross(x, d);
+  f->pose.q = glm::normalize(glm::quat_cast(glm::dmat3(x, y, -d)));
+  f->pose.speed = 0; f->prev = f->pose;
   return true;
 }
 
@@ -748,10 +898,21 @@ double shipDistanceTo(Level& lv, const std::string& key) {
   return glm::length(M * (at - c) * shipFlightNums().blocksPerUnit - s.p);
 }
 
+const CombatState& shipCombatOf(Level& lv) { static const CombatState none; ShipFly* f = flyOf(lv); return f ? f->combat : none; }
+dmat3 shipFrameTurn(const ShipPose& s) { return s.mode == FlyMode::Space ? glm::transpose(dmat3(glm::mat3_cast(s.q))) : dmat3(1); }
+dvec3 shipFrameToRealm(Level& lv, dvec3 frameP, const ShipPose& s) { return shipFootprint(lv).anchor + shipFrameTurn(s) * (frameP - s.p); }
+bool shipCombatOwnsRaid(Level& lv) {
+  const ShipPose& s = shipPoseOf(lv);
+  if (s.mode != FlyMode::Space || s.phase == FlyPhase::Docking || s.phase == FlyPhase::Undocking) return false;
+  const PirateRaid R = pirateRaid(lv.info);
+  return R.on && R.place == s.body;
+}
+
 json shipFlightNetState(Level& lv) {
   ShipFly* f = flyOf(lv);
   if (!f || !shipWorld(lv)) return json();
   json j = f->pose.toJson();
+  if (f->pose.mode == FlyMode::Space || f->combat.sh < f->combat.shMax || f->combat.hull < f->combat.hullMax) j["cb"] = f->combat.toJson();   // (her fight: what the guests see)
   const std::string sig = j.dump();
   if (f->pose.mode == FlyMode::Orbit && sig == f->sentSig && nowSeconds() - f->sentAt < 2) return json();   // (parked: now and then)
   f->sentSig = sig; f->sentAt = nowSeconds();
@@ -767,6 +928,7 @@ void shipFlightFromNet(Level& lv, const json& j) {
   if (f->netAt > 0) f->netGap = std::clamp(now - f->netAt, 0.02, 0.25);
   f->netAt = now;
   f->pose = f->netTo;
+  if (j.contains("cb")) f->combat.fromJson(j["cb"]); else { f->combat.ships.clear(); f->combat.bolts.clear(); }
   ShipFly::writeDock(lv.info, f->netTo);   // (the station's path for the sky and the station's drawing: sim/station_dock.h)
 }
 

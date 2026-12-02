@@ -68,6 +68,7 @@ struct HelmIn {
   float up = 0, down = 0;             // 0..1: lift (and take off); down (and, held, land)
   float aimYaw = 0, aimPitch = 0;     // radians the look turned this step (+ left, + nose up)
   bool boost = false, pulse = false, land = false;
+  bool fire = false, pad = false;     // the cannon held (attack / the right trigger); the pilot on a pad (its lock-on)
   bool any() const { return thrust > 0.05f || brake > 0.05f || std::fabs(roll) > 0.05f || up > 0.05f || down > 0.05f || std::fabs(aimYaw) > 1e-4f || std::fabs(aimPitch) > 1e-4f || boost || pulse; }
 };
 
