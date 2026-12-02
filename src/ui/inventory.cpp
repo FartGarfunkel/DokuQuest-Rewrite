@@ -40,7 +40,7 @@ const std::pair<const char*, const char*> BOOK_CATS[] = {{"all", "All"}, {"block
 struct BookState { bool open = false; std::string cat = "all", ccat = "all"; bool only = false; std::string query; std::string creativeWorld; };   // ccat: the creative tab
 BookState& book() { static BookState b; return b; }
 
-enum HK { H_SLOT, H_BOOKR, H_CI, H_CAT, H_BOOKBTN, H_BOOKCLOSE, H_TRASH, H_VIS, H_CUT };
+enum HK { H_SLOT, H_BOOKR, H_CI, H_CAT, H_BOOKBTN, H_BOOKCLOSE, H_TRASH, H_VIS, H_CUT, H_VIEW, H_PAGE };   // (the tablet: H_VIEW its right page's views, H_PAGE the bag's pages)
 std::string g_invFocus; u64 g_invFocusFrame = 0;
 struct Hit { HK k; Grp g = Grp::Main; int i = 0; std::string s; ImVec2 a, b; bool contains(ImVec2 p) const { return p.x >= a.x && p.y >= a.y && p.x < b.x && p.y < b.y; } };
 bool sameKey(const Hit& x, const Hit& y) { return x.k == y.k && x.g == y.g && x.i == y.i && x.s == y.s; }
@@ -131,6 +131,7 @@ public:
     }
   }
   bool pendingBookFocus = false, padActed = false;
+  int bagPage = 0, bagPages = 1, eqView = 0;   // the tablet: the bag's page shown, how many, the right page's view (0 gear, 1 suit and tech, 2 clothes)
 
   // ---- per frame: controller, keys, closing ---------------------------------------------------------
   void update(App& a, double) override {
@@ -144,6 +145,10 @@ public:
     if (o.mode == "inventory" && !creative && menuTabsUpdate(a, "inventory")) return;
     if (o.mode == "inventory" && creative && menuTabsUpdate(a, "inventory")) return;
     if (o.mode == "table" && (in.padButtonPressed(4) || in.padButtonPressed(5))) toggleBook(a);   // (Q drops here, E closes)
+    if (o.mode == "inventory" && glassUi() && !in.textActive) {   // the tablet's bag: LT / RT (Page Up / Down) turn its pages
+      if (in.padButtonPressed(6) || in.keyPressed(SDL_SCANCODE_PAGEUP)) turnBag(-1);
+      if (in.padButtonPressed(7) || in.keyPressed(SDL_SCANCODE_PAGEDOWN)) turnBag(1);
+    }
     // spatial navigation between everything focusable
     ivec2 nav = in.textActive ? ivec2(0) : in.navStep();
     if (nav != ivec2(0) && in.usingPad()) { if (!padActed && focusFromMouse) { hasFocus = false; focusFromMouse = false; } padActed = true; }
@@ -201,6 +206,8 @@ public:
       case H_TRASH: sess->trashCursor(); break;
       case H_VIS: toggleGearVis(sess->p, h.i); break;
       case H_CUT: sess->cutPick(h.i, shift); break;
+      case H_VIEW: eqView = h.i; playClick(); break;
+      case H_PAGE: turnBag(h.i); break;
     }
   }
   // the work station's result: levels for enchantments, experience back from the grindstone (enchanting.js)
@@ -382,7 +389,7 @@ public:
   void finish(App& a) {
     {   // (playtests: where the pad's cursor is, "slot Cont 3" etc.)
       static const char* const GN[] = {"Main", "Armor", "Off", "Back", "Hook", "Charm", "Cape", "Bp", "Grid", "Cont", "Furn", "Out", "Mach", "Sta", "SOut", "Cut", "Quiver", "Qv", "Mount", "Shield", "Suit", "Clothes", "Tech"};
-      static const char* const KN[] = {"slot", "recipe", "item", "cat", "bookbtn", "bookclose", "trash", "vis", "cut"};
+      static const char* const KN[] = {"slot", "recipe", "item", "cat", "bookbtn", "bookclose", "trash", "vis", "cut", "view", "page"};
       g_invFocus = hasFocus && a.input.usingPad() ? std::string(KN[focus.k]) + (focus.k == H_SLOT ? std::string(" ") + GN[(int)focus.g] : std::string()) + " " + std::to_string(focus.i) : std::string();
       g_invFocusFrame = a.frame;
     }
@@ -577,107 +584,152 @@ public:
   // a heading on the glass: its name in capitals, a short amber line under it
   float glassHead(ImDrawList* dl, ImVec2 p, const char* t) {
     std::string up = t; for (auto& c : up) c = (char)std::toupper((unsigned char)c);
-    const float sc = is * 0.34f / Z() / fontPx(F_BODY);
+    const float sc = is * 0.5f / Z() / fontPx(F_BODY);   // (the tablet's heading: half a bag slot tall)
     const ImVec2 s = textSize(F_BODY, up.c_str(), 0, sc);
     text(dl, F_BODY, p, ink::text, up.c_str(), 0, sc);
     dl->AddRectFilled(ImVec2(p.x, p.y + s.y + 1.5f * Z()), ImVec2(p.x + s.x + is * 0.4f, p.y + s.y + 1.5f * Z() + std::max(1.f, 1.6f * Z())), IM_COL32(255, 206, 110, 230));
     return s.y + 4 * Z();
   }
-  // the left page: your bag (and the backpack), then the small crafting grid under it, the recipe book's button by its result
+  // turn the tablet's bag a page (wraps round); a pad's highlight on a slot no longer shown moves to the page's first
+  void turnBag(int d) {
+    if (bagPages <= 1) return;
+    bagPage = ((bagPage + d) % bagPages + bagPages) % bagPages;
+    playClick();
+    if (hasFocus && focus.k == H_SLOT && (focus.g == Grp::Main || focus.g == Grp::Bp || focus.g == Grp::Qv)) pendingBagFocus = true;
+  }
+  bool pendingBagFocus = false;
+  // the slots the bag's pages hold, in order: the hotbar, the rest of the bag, the backpack, the quiver's arrows
+  std::vector<std::pair<Grp, int>> bagSlots() {
+    std::vector<std::pair<Grp, int>> v;
+    for (int i = 0; i < 36; i++) v.push_back({Grp::Main, i});
+    for (int i = 0; i < sess->groupSize(Grp::Bp); i++) v.push_back({Grp::Bp, i});
+    for (int i = 0; i < sess->groupSize(Grp::Qv); i++) v.push_back({Grp::Qv, i});
+    return v;
+  }
+  // the left page: your bag in big glass tiles, six across, a page at a time (LT / RT, the dots, the wheel), then the small
+  // crafting grid under it, the recipe book's button by its result
   void bookPageBagCraft(App& a, ImDrawList* dl, ImVec2 p, float w, float h) {
     (void)a; (void)h;
-    const float z = Z();
+    const float z = Z(), keep = is;
+    constexpr int COLS = 6, ROWS = 4, PER = COLS * ROWS;
+    const float ts = std::floor(w / (COLS + 0.12f));
     float y = p.y;
-    y += glassHead(dl, ImVec2(p.x, y), "Inventory") + is * 0.12f;
-    grid9(dl, Grp::Main, 9, 36, ImVec2(p.x, y)); y += 3 * is + is * 0.12f;
-    grid9(dl, Grp::Main, 0, 9, ImVec2(p.x, y)); y += is + is * 0.22f;
-    const int bpRows = (sess->groupSize(Grp::Bp) + 8) / 9, qn = sess->groupSize(Grp::Qv);
-    if (bpRows) { y += inkLbl(dl, ImVec2(p.x, y), "Backpack") + 2 * z; grid9(dl, Grp::Bp, 0, sess->groupSize(Grp::Bp), ImVec2(p.x, y)); y += bpRows * is + is * 0.2f; }
-    y += inkLbl(dl, ImVec2(p.x, y), "Crafting") + 2 * z;
-    const float craftW = 2 * is + is * 0.2f + is * 0.9f + is * 0.2f + is * 1.3f;
-    float cx = p.x;
-    if (qn) {   // the quiver's four slots, two by two, left of the grid
-      for (int k = 0; k < qn; k++) slot(dl, Grp::Qv, k, ImVec2(p.x + (k % 2) * is, y + (k / 2) * is), is);
-      cx = p.x + 2 * is + is * 0.4f;
+    y += glassHead(dl, ImVec2(p.x, y), "Inventory") + ts * 0.12f;
+    const auto slots = bagSlots();
+    bagPages = std::max(1, ((int)slots.size() + PER - 1) / PER);
+    bagPage = std::clamp(bagPage, 0, bagPages - 1);
+    is = ts;
+    const ImVec2 g0(p.x, y);
+    for (int k = 0; k < PER; k++) {
+      const int n = bagPage * PER + k;
+      const ImVec2 q(g0.x + (k % COLS) * ts, g0.y + (k / COLS) * ts);
+      if (n >= (int)slots.size()) { SlotLook lk; lk.dimmed = true; lk.bg = IM_COL32(150, 205, 240, 12); drawSlot(dl, q, ts, lk); continue; }
+      const auto [g, i] = slots[(size_t)n];
+      slot(dl, g, i, q, ts);
+      if (g == Grp::Main && i < 9) {   // the hotbar's tiles: their number in the corner
+        const std::string nn = std::to_string(i + 1);
+        const float sc = ts * 0.2f / z / fontPx(F_SMALL);
+        text(dl, F_SMALL, ImVec2(q.x + ts * 0.1f, q.y + ts * 0.06f), IM_COL32(170, 225, 255, 170), nn.c_str(), 0, sc);
+      } else if (g == Grp::Bp && i == 0) text(dl, F_SMALL, ImVec2(q.x + ts * 0.1f, q.y + ts * 0.04f), IM_COL32(255, 210, 130, 190), "pack", 0, ts * 0.18f / z / fontPx(F_SMALL));
+      else if (g == Grp::Qv && i == 0) text(dl, F_SMALL, ImVec2(q.x + ts * 0.1f, q.y + ts * 0.04f), IM_COL32(255, 210, 130, 190), "quiver", 0, ts * 0.18f / z / fontPx(F_SMALL));
     }
-    craft(dl, ImVec2(cx, y), 2, ImVec2(cx + craftW + is * 0.2f, y + is * 0.15f));
+    const ImVec2 g1(g0.x + COLS * ts, g0.y + ROWS * ts);
+    // the wheel over the bag turns its pages
+    { const ImVec2 m = ImGui::GetIO().MousePos; const float wh = ImGui::GetIO().MouseWheel;
+      if (wh != 0 && m.x >= g0.x && m.x < g1.x && m.y >= g0.y && m.y < g1.y) turnBag(wh < 0 ? 1 : -1); }
+    y = g1.y + ts * 0.1f;
+    {   // the pages: a dot each (the one shown lit), the triggers named beside them
+      const float dr = ts * 0.11f, gap = ts * 0.42f, cx = p.x + w * 0.5f - (bagPages - 1) * gap * 0.5f, cy = y + ts * 0.2f;
+      for (int k2 = 0; k2 < bagPages; k2++) {
+        const ImVec2 c(cx + k2 * gap, cy);
+        const bool on = k2 == bagPage, hot = isHover(c - ImVec2(dr * 2, dr * 2), c + ImVec2(dr * 2, dr * 2)) || isFocus(H_PAGE, Grp::Main, k2 - bagPage);
+        if (on) dl->AddCircleFilled(c, dr * 2.2f, IM_COL32(90, 200, 255, 50));
+        dl->AddCircleFilled(c, dr, on ? IM_COL32(200, 240, 255, 255) : IM_COL32(120, 190, 240, hot ? 220 : 120));
+        addHit(H_PAGE, Grp::Main, k2 - bagPage, "", c - ImVec2(dr * 2, dr * 2), c + ImVec2(dr * 2, dr * 2));
+      }
+      if (bagPages > 1) {
+        const char* L = app().input.usingPad() ? "LT" : "PgUp"; const char* R = app().input.usingPad() ? "RT" : "PgDn";
+        const float sc = ts * 0.2f / z / fontPx(F_SMALL);
+        const ImVec2 ls = textSize(F_SMALL, L, 0, sc);
+        text(dl, F_SMALL, ImVec2(cx - gap * 0.6f - ls.x, cy - ls.y * 0.5f), ink::muted, L, 0, sc);
+        text(dl, F_SMALL, ImVec2(cx + (bagPages - 1) * gap + gap * 0.6f, cy - ls.y * 0.5f), ink::muted, R, 0, sc);
+      }
+      y += ts * 0.42f;
+    }
+    if (pendingBagFocus) {   // (the page turned: the pad's highlight onto its first slot)
+      pendingBagFocus = false;
+      const int n = bagPage * PER;
+      if (n < (int)slots.size()) focus = Hit{H_SLOT, slots[(size_t)n].first, slots[(size_t)n].second};
+    }
+    y += inkLbl(dl, ImVec2(p.x, y), "Crafting") + 2 * z;
+    const float craftW = 2 * ts + ts * 0.2f + ts * 0.9f + ts * 0.2f + ts * 1.3f;
+    craft(dl, ImVec2(p.x, y), 2, ImVec2(p.x + craftW + ts * 0.2f, y + ts * 0.15f));
+    is = keep;
     (void)w;
   }
-  // the right page: you, in what you wear (the 3D figure), the gear worn round you in circles — armour on the left, the suit
-  // and your back on the right, what's in your other hand and on your belt further out — then your clothes and your tech
+  // the right page: you, in what you wear (the 3D figure in a ring of glass), the gear round you in big circles the way
+  // the tablet shows a ring; three views by the keys at its top (or the pad: up to them, A): your gear (armour, hands,
+  // back), your suit and its tech, your clothes
   void bookPageEquipped(App& a, ImDrawList* dl, ImVec2 p, float w, float h) {
     (void)h;
     Player& pl = sess->p; const float z = Z();
+    const float ts = std::floor(w / 6.12f);
     float y = p.y;
-    y += glassHead(dl, ImVec2(p.x, y), "Equipped") + is * 0.1f;
-    const float cs = std::round(is * 0.96f), rowH = std::round(cs * 1.06f);
-    const float xOL = p.x, xIL = p.x + cs * 1.06f, xIR = p.x + w - cs * 2.06f, xOR = p.x + w - cs;
-    static const char* APH[] = {"iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots"};
-    static const char* SPH[3] = {"patchwork_helmet", "patchwork_suit", "patchwork_boots"};
-    auto circ = [&](Grp g, int i, float x, float yy, const char* ph) {
-      const ImVec2 q(x, yy);
-      const ItemStack* st = sess->at(g, i);
-      SlotLook lk; lk.round = true; lk.focus = isFocus(H_SLOT, g, i); lk.hover = isHover(q, q + ImVec2(cs, cs));
+    const float head = glassHead(dl, ImVec2(p.x, y), "Equipped");
+    {   // the views' keys
+      static const char* VIEWS[3][2] = {{"Gear", "iron_chestplate"}, {"Suit & tech", "tech_dash"}, {"Clothes", "homespun_jacket"}};
+      const float kh = std::round(ts * 0.62f), kw = std::round(ts * 0.86f);
+      for (int v = 2; v >= 0; v--) {
+        const ImVec2 k0(p.x + w - (3 - v) * (kw + ts * 0.08f), y - kh * 0.12f), k1 = k0 + ImVec2(kw, kh);
+        const bool on = eqView == v, hot = isHover(k0, k1) || isFocus(H_VIEW, Grp::Main, v);
+        glowRect(dl, k0, k1, kh * 0.25f, on ? IM_COL32(200, 240, 255, 250) : IM_COL32(120, 200, 255, hot ? 220 : 140), std::max(1.f, (on ? 1.4f : 1.f) * z), (on ? 4.f : 2.5f) * z);
+        dl->AddRectFilled(k0, k1, on ? IM_COL32(40, 150, 240, 200) : hot ? IM_COL32(110, 200, 255, 70) : IM_COL32(90, 170, 240, 30), kh * 0.25f);
+        drawIcon(dl, VIEWS[v][1], ImVec2(k0.x + (kw - kh * 0.78f) * 0.5f, k0.y + kh * 0.11f), kh * 0.78f, on || hot ? 1.f : 0.75f);
+        addHit(H_VIEW, Grp::Main, v, VIEWS[v][0], k0, k1);
+        if (hot) { if (!bookUiScreenTip(VIEWS[v][0])) setTooltip("%s", VIEWS[v][0]); }
+      }
+    }
+    y += head + ts * 0.18f;
+    // the ring: big circles evenly round the figure (angles in degrees, 0 to the right, 90 down)
+    struct S { Grp g; int i; const char* ph; float ang; };
+    std::vector<S> ring;
+    if (eqView == 0) ring = {{Grp::Armor, 0, "iron_helmet", -126}, {Grp::Armor, 1, "iron_chestplate", -162}, {Grp::Armor, 2, "iron_leggings", 162}, {Grp::Armor, 3, "iron_boots", 126},
+                             {Grp::Quiver, 0, "quiver", 90}, {Grp::Shield, 0, "shield", 54}, {Grp::Off, 0, nullptr, 18}, {Grp::Cape, 0, "red_cape", -18},
+                             {Grp::Back, 0, "leather_backpack", -54}, {Grp::Hook, 0, "lantern", -90}};
+    else if (eqView == 1) ring = {{Grp::Suit, 0, "patchwork_helmet", -135}, {Grp::Suit, 1, "patchwork_suit", 180}, {Grp::Suit, 2, "patchwork_boots", 135},
+                                  {Grp::Charm, 0, "vigor_charm", 90}, {Grp::Tech, 2, "tech_double_jump", 45}, {Grp::Tech, 1, "tech_dash", 0}, {Grp::Tech, 0, "tech_scanner", -45}};
+    else for (int c = 0; c < CL_COUNT; c++) ring.push_back({Grp::Clothes, c, CLOTH_PH[c], -90.f + 36.f * c});
+    const float cs = std::round(ts * 1.24f), R = cs * 1.8f;
+    const ImVec2 C(p.x + w * 0.5f, y + R + cs * 0.5f);
+    {   // the figure: you, in 3D, in everything you wear, in its own ring of glass (drag it, or the right stick, to turn it)
+      const float fr = R - cs * 0.5f - 3 * z;
+      glowRect(dl, C - ImVec2(fr, fr), C + ImVec2(fr, fr), fr, IM_COL32(120, 215, 255, 170), std::max(1.f, 1.2f * z), 4 * z);
+      dl->AddCircleFilled(C, fr - 1 * z, IM_COL32(110, 190, 255, 30), 48);
+      drawDoll(dl, ImVec2(C.x - fr * 0.78f, C.y - fr * 0.98f), ImVec2(C.x + fr * 0.78f, C.y + fr * 0.92f), pl, a.time);
+    }
+    for (const S& s : ring) {
+      const float an = glm::radians(s.ang);
+      const ImVec2 q(std::round(C.x + std::cos(an) * R - cs * 0.5f), std::round(C.y + std::sin(an) * R - cs * 0.5f));
+      const ItemStack* st = sess->at(s.g, s.i);
+      SlotLook lk; lk.round = true; lk.focus = isFocus(H_SLOT, s.g, s.i); lk.hover = isHover(q, q + ImVec2(cs, cs));
       drawSlot(dl, q, cs, lk);
       const float in = cs * 0.2f;
       if (st && !st->empty()) drawItem(dl, *st, q + ImVec2(in, in) * 0.5f, cs - in);
-      else if (ph) drawIcon(dl, ph, q + ImVec2(in, in), cs - in * 2, 0.24f);
-      addHit(H_SLOT, g, i, "", q, q + ImVec2(cs, cs));
-    };
-    for (int i = 0; i < 4; i++) circ(Grp::Armor, i, xIL, y + i * rowH, APH[i]);
-    circ(Grp::Off, 0, xOL, y + 0.5f * rowH, nullptr);
-    circ(Grp::Shield, 0, xOL, y + 1.5f * rowH, "shield");
-    circ(Grp::Quiver, 0, xOL, y + 2.5f * rowH, "quiver");
-    for (int i = 0; i < 3; i++) circ(Grp::Suit, i, xIR, y + i * rowH, SPH[i]);
-    circ(Grp::Back, 0, xIR, y + 3 * rowH, "leather_backpack");
-    circ(Grp::Cape, 0, xOR, y + 0.5f * rowH, "red_cape");
-    circ(Grp::Charm, 0, xOR, y + 1.5f * rowH, "vigor_charm");
-    circ(Grp::Hook, 0, xOR, y + 2.5f * rowH, "lantern");
-    {   // the figure: you, in 3D, in everything you wear (drag it, or the right stick, to turn it)
-      const ImVec2 d0(xIL + cs + cs * 0.12f, y - cs * 0.05f), d1(xIR - cs * 0.12f, y + 4 * rowH - cs * 0.1f);
-      const ImVec2 c = (d0 + d1) * 0.5f; const float rr = std::min(d1.x - d0.x, d1.y - d0.y) * 0.5f;
-      dl->AddCircleFilled(ImVec2(c.x, c.y + rr * 0.05f), rr, IM_COL32(120, 200, 255, 26), 48);
-      dl->AddCircle(ImVec2(c.x, c.y + rr * 0.05f), rr, IM_COL32(150, 215, 255, 120), 48, std::max(1.f, 1.2f * z));
-      drawDoll(dl, d0, d1, pl, a.time);
+      else if (s.ph) drawIcon(dl, s.ph, q + ImVec2(in, in), cs - in * 2, 0.26f);
+      addHit(H_SLOT, s.g, s.i, "", q, q + ImVec2(cs, cs));
     }
-    y += 4 * rowH + is * 0.05f;
-    {   // show / hide what you wear (it still does its work): helmet, chestplate, leggings, boots, backpack, cape...
-      const float bw = (w - 2 * cs) / 8, bh = is * 0.42f;
+    y = C.y + R + cs * 0.5f + ts * 0.14f;
+    if (eqView == 0) {   // show / hide what you wear (it still does its work)
+      const float bw = w / 8, bh = ts * 0.4f;
       for (int k2 = 0; k2 < 8; k2++) {
-        ImVec2 b0(p.x + cs + k2 * bw, y), b1 = b0 + ImVec2(bw - 2 * z, bh);
+        ImVec2 b0(p.x + k2 * bw, y), b1 = b0 + ImVec2(bw - 2 * z, bh);
         drawGearVis(dl, b0, b1, pl, k2, isFocus(H_VIS, Grp::Main, k2), isHover(b0, b1));
         addHit(H_VIS, Grp::Main, k2, "", b0, b1);
       }
-      y += bh + is * 0.14f;
-    }
-    {   // your clothes (sim/clothing.h): a row of ten small circles
-      y += inkLbl(dl, ImVec2(p.x, y), "Clothes") + 2 * z;
-      const float s2 = std::floor(std::min(cs * 0.92f, w / (CL_COUNT + 0.15f)));
-      for (int i = 0; i < CL_COUNT; i++) {
-        const ImVec2 q(p.x + i * (w / CL_COUNT) + (w / CL_COUNT - s2) * 0.5f, y);
-        const ItemStack* st = sess->at(Grp::Clothes, i);
-        SlotLook lk; lk.round = true; lk.focus = isFocus(H_SLOT, Grp::Clothes, i); lk.hover = isHover(q, q + ImVec2(s2, s2));
-        drawSlot(dl, q, s2, lk);
-        const float in = s2 * 0.16f;
-        if (st && !st->empty()) drawItem(dl, *st, q + ImVec2(in, in) * 0.5f, s2 - in);
-        else drawIcon(dl, CLOTH_PH[i], q + ImVec2(in, in), s2 - in * 2, 0.22f);
-        addHit(H_SLOT, Grp::Clothes, i, "", q, q + ImVec2(s2, s2));
-      }
-      y += s2 + is * 0.16f;
-    }
-    {   // the suit's active tech (sim/tech.h): its three slots, each with its button (the Tech tab says more)
-      y += inkLbl(dl, ImVec2(p.x, y), "Active tech") + 2 * z;
-      static const char* TPH[3] = {"tech_scanner", "tech_dash", "tech_double_jump"};
-      static const char* TBTN[3] = {"Y", "Dodge", "Air jump"};
-      const float s3 = std::round(cs * 0.95f), gapx = (w - 3 * s3) / 3;
-      for (int i = 0; i < 3; i++) {
-        const float x = p.x + gapx * 0.5f + i * (s3 + gapx);
-        circ(Grp::Tech, i, x, y, TPH[i]);
-        const float sc = is * 0.2f / z / fontPx(F_SMALL);
-        const std::string lab = std::string(techSlotName(i)) + " Â· " + TBTN[i];
-        const ImVec2 ts = textSize(F_SMALL, lab.c_str(), 0, sc);
-        text(dl, F_SMALL, ImVec2(x + (s3 - ts.x) * 0.5f, y + s3 + 1 * z), ink::muted, lab.c_str(), 0, sc);
-      }
+    } else if (eqView == 1) {   // the tech's buttons
+      const float sc = ts * 0.22f / z / fontPx(F_SMALL);
+      const char* line = "Head tech: Y or d-pad right \xC2\xB7 body: the dodge button \xC2\xB7 legs: jump in the air";
+      text(dl, F_SMALL, ImVec2(p.x, y), ink::muted, line, w, sc);
     }
   }
 

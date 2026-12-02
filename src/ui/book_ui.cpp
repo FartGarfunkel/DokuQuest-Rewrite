@@ -309,18 +309,24 @@ void bookUiRender(App& a, bool station) {
   if (!typed.empty()) io.AddInputCharactersUTF8(typed.c_str());
   const int sw = a.width, sh = a.height; const float su = a.uiScale;
   a.width = W; a.height = H;
-  const float k = clampv(std::min(W / 900.f, H / 600.f) / std::max(0.1f, ui::baseZoom()), 0.35f, 1.f);
+  // the interface's size on the pages: on the tablet it grows with the glass (the window), never under a readable
+  // minimum; the paper book keeps the screen's own size at most
+  const bool glassPics = ui::tabletMenus() && !station;
+  const float k = glassPics ? clampv(std::min(W / 720.f, H / 470.f), 1.05f, 2.6f) / std::max(0.1f, ui::baseZoom())
+                            : clampv(std::min(W / 900.f, H / 600.f) / std::max(0.1f, ui::baseZoom()), 0.35f, 1.f);
   ui::localZoom(k); a.uiScale = ui::Z();
   ui::feedNav(a);
   ImGui::NewFrame();
   ImGui::PushFont(a.fontUi);
   g_drawing = true; g_spread = false; g_ribs.clear();
+  ui::setGlassTextShadow(ui::tabletMenus());   // (light writing on the glass: a soft shadow under it)
   if (station) drawStationBag(a, g_stationPad);   // (the scene's own UI is drawn over the world as ever)
   else {
   for (size_t i = 0; i < a.screens.size(); i++) if (i + 1 == a.screens.size() || a.screens[i + 1]->showsWorld()) a.screens[i]->draw(a);
   uiAfterScreens(a);
   ui::oskGame(a);   // the on-screen keyboard on the pages (ui/osk.cpp)
   }
+  ui::setGlassTextShadow(false);
   g_drawing = false;
   {   // (the menus dim the world behind them on the background layer: on the pages that's only the paper, left clean)
     ImDrawList* bg = ImGui::GetBackgroundDrawList();

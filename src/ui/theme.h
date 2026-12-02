@@ -94,6 +94,12 @@ struct SlotLook { bool sel = false, focus = false, hover = false, out = false, r
 // glass tiles, the pages as the tablet's screen. Set with the book's theme each frame a menu draws (ui/book.cpp)
 void setGlassUi(bool on);
 bool glassUi();
+// the glass's light: a lit line with a soft glow round it (layers of fainter lines outward and inward), and the corner
+// brackets that mark a panel on it (a lit L at each corner)
+void glowRect(ImDrawList* dl, ImVec2 a, ImVec2 b, float rounding, ImU32 col, float width, float spread);
+void glowCorners(ImDrawList* dl, ImVec2 a, ImVec2 b, float len, ImU32 col, float width);
+// light writing on the glass gets a soft dark shadow under it (set while the menus are drawn onto the tablet)
+void setGlassTextShadow(bool on);
 void drawSlot(ImDrawList* dl, ImVec2 p, float size, const SlotLook& lk);
 void drawItem(ImDrawList* dl, const ItemStack& s, ImVec2 p, float size, float alpha = 1, bool count = true);
 void drawIcon(ImDrawList* dl, const std::string& key, ImVec2 p, float size, float alpha = 1);
