@@ -27,6 +27,7 @@
 #include "sim/shipcomp.h"
 #include "sim/ship.h"
 #include "sim/suit.h"
+#include "sim/air_lines.h"
 #include "sim/physics.h"
 #include "gen/ship_realm.h"
 #include "sim/celestial.h"
@@ -289,8 +290,9 @@ void runStep(App& a, const json& st1) {
   } else if (op == "fill" && s) {
     ivec3 a0 = at(st, "from"), a1 = at(st, "to"); BlockId id = reg().blockId(st.value("key", "air"));
     if (!id && st.value("key", "air") != "air") { result(false, "fill: no block called " + st.value("key", "")); return; }
+    const BlockId only = st.contains("only") ? reg().blockId(st.value("only", std::string())) : (BlockId)0;   // "only": that block's cells alone (a post broken wherever it stood)
     for (int x = std::min(a0.x, a1.x); x <= std::max(a0.x, a1.x); x++) for (int y = std::min(a0.y, a1.y); y <= std::max(a0.y, a1.y); y++)
-      for (int z = std::min(a0.z, a1.z); z <= std::max(a0.z, a1.z); z++) s->world().setBlock(x, y, z, id, (u8)st.value("meta", 0));
+      for (int z = std::min(a0.z, a1.z); z <= std::max(a0.z, a1.z); z++) if (!only || s->world().getBlock(x, y, z) == only) s->world().setBlock(x, y, z, id, (u8)st.value("meta", 0));
   } else if (op == "landRamp" && s) {   // landRamp{from, to (rel), slope, key}: Smooth land from `from` (its surface at from.y) rising `slope` a block along +x, over the box
     ivec3 a0 = at(st, "from"), a1 = at(st, "to"); BlockId id = reg().blockId(st.value("key", "grass"));
     if (!id) id = reg().blockId("stone");
@@ -708,6 +710,9 @@ void runStep(App& a, const json& st1) {
     if (st.contains("visor") && p) result(p->visorDown == st.value("visor", false), std::string("the visor ") + (st.value("visor", false) ? "down" : "up") + " (" + (p->visorDown ? "down" : "up") + ")");
     if (st.contains("tankBelow") && p) result(p->suitTank < st.value("tankBelow", 0.f), "the helmet's tank under " + strFormat("%g", st.value("tankBelow", 0.f)) + " (" + strFormat("%.1f", p->suitTank) + ")");
     if (st.contains("tankAbove") && p) result(p->suitTank > st.value("tankAbove", 0.f), "the helmet's tank over " + strFormat("%g", st.value("tankAbove", 0.f)) + " (" + strFormat("%.1f", p->suitTank) + ")");
+    // the air line (sim/air_lines.h): on it or not; how many tether posts carry air here
+    if (st.contains("line") && p) result(((p->airFlags & AIR_LINE) != 0) == st.value("line", false), std::string("on the air line: ") + (st.value("line", false) ? "yes" : "no") + " (" + ((p->airFlags & AIR_LINE) ? "yes" : "no") + ")");
+    if (st.contains("linkedPosts") && s && p) { int n = 0; for (const AirNode& a : airNet(*s->level, p->realm).nodes) n += a.kind == AirKind::Post && a.live; result(n == st.value("linkedPosts", 0), "tether posts linked: " + std::to_string(st.value("linkedPosts", 0)) + " (" + std::to_string(n) + ")"); }
     if (st.contains("hpBelow") && p) result(p->hp < st.value("hpBelow", 0.f), "health under " + strFormat("%g", st.value("hpBelow", 0.f)) + " (" + strFormat("%.1f", p->hp) + ")");
     if (st.contains("hpAbove") && p) result(p->hp > st.value("hpAbove", 0.f), "health over " + strFormat("%g", st.value("hpAbove", 0.f)) + " (" + strFormat("%.1f", p->hp) + ")");
     if (st.contains("exposureAbove") && p) result(p->exposure > st.value("exposureAbove", 0.f), "exposure over " + strFormat("%g", st.value("exposureAbove", 0.f)) + " (" + strFormat("%.1f", p->exposure) + ")");
@@ -715,6 +720,11 @@ void runStep(App& a, const json& st1) {
     if (st.contains("doseAbove") && p) result(p->dose > st.value("doseAbove", 0.f), "radiation dose over " + strFormat("%g", st.value("doseAbove", 0.f)) + " (" + strFormat("%.1f", p->dose) + ")");
     if (st.contains("doseBelow") && p) result(p->dose < st.value("doseBelow", 0.f), "radiation dose under " + strFormat("%g", st.value("doseBelow", 0.f)) + " (" + strFormat("%.1f", p->dose) + ")");
     if (st.contains("monitorOn") && s) { const ivec3 m = at(st); const json* e = s->world().blockEntity(m.x, m.y, m.z); result(e && e->value("on", false) == st.value("monitorOn", true), std::string("the monitor ") + (st.value("monitorOn", true) ? "on" : "off")); }
+    if (st.contains("shipLevel") && s) { const int l = s->level->info.data["ship"].value("level", 0); result(l >= st.value("shipLevel", 0), "the ship mended to repair " + std::to_string(l)); }
+    if (st.contains("fuelAtLeast") && s) result(shipFuel(*s->level) >= st.value("fuelAtLeast", 0), "the tank holds " + std::to_string(shipFuel(*s->level)));
+    if (st.contains("realmNot") && p) result(p->realm != st.value("realmNot", 0), "out of realm " + std::to_string(st.value("realmNot", 0)) + " (in " + std::to_string(p->realm) + ")");
+    if (st.contains("underWay") && s) result(shipInTransit(*s->level) == st.value("underWay", true), std::string("the ship ") + (shipInTransit(*s->level) ? "under way" : "in orbit"));
+    if (st.contains("orbitPrefix") && s) result(shipOrbitKey(*s->level).rfind(st.value("orbitPrefix", std::string()), 0) == 0, "the ship over " + shipOrbitKey(*s->level));
     if (st.contains("orbit") && s) result(shipOrbitKey(*s->level) == st.value("orbit", std::string()), "the ship over " + st.value("orbit", std::string()) + " (over " + shipOrbitKey(*s->level) + ")");
     if (st.contains("fuel") && s) result(shipFuel(*s->level) == st.value("fuel", 0), "the ship's fuel " + std::to_string(st.value("fuel", 0)) + " (has " + std::to_string(shipFuel(*s->level)) + ")");
     if (st.contains("mods") && p) { const SuitStats S = suitOf(*p); result((int)S.mods.size() == st.value("mods", 0), "the suit's modules " + std::to_string(st.value("mods", 0)) + " (has " + std::to_string(S.mods.size()) + ", tank " + std::to_string((int)S.airMax) + " s)"); }
@@ -1009,7 +1019,8 @@ void runStep(App& a, const json& st1) {
     }
   } else if (op == "ground" && p && s) {   // ground{dy}: just over the land (or the water) here, "dy" above it
     World& w = s->world(); const int x = ifloor(p->pos.x), z = ifloor(p->pos.z), base = dimBase(dimOfY(ifloor(p->pos.y)));
-    for (int y = base + DIM_H - 1; y > base; y--) if (w.isLoaded(x, y, z) && reg().tSolid[w.getBlock(x, y, z)] | reg().tLiquid[w.getBlock(x, y, z)]) { p->pos.y = (float)(y + 1 + st.value("dy", 2)); break; }
+    for (int y = base + DIM_H - 1; y > base; y--)
+      if (w.isLoaded(x, y, z) && (reg().tSolid[w.getBlock(x, y, z)] || reg().tLiquid[w.getBlock(x, y, z)] || (w.smooth && w.getBlock(x, y, z) == AIR && landInside(w.getDens(x, y, z))))) { p->pos.y = (float)(y + 1 + st.value("dy", 2)); break; }   // (a Smooth world's land too)
     p->vel = vec3(0);
   } else if (op == "lanterns" && s) {   // hanging lanterns in a box and what's over them (logged): where a chain falls short
     ivec3 a0 = at(st, "from"), a1 = at(st, "to"); World& w = s->world(); std::map<std::string, int> kinds; std::string eg;

@@ -158,8 +158,8 @@ int main(int argc, char** argv) {
 
   // ---- active tech
   bare();
-  check(techDefs().size() == 5 && reg().item("tech_dash") && reg().item("tech_double_jump") && reg().item("tech_tumble") && reg().item("tech_jet_boost") && reg().item("tech_scanner"),
-        "five tech chips, each an item (dash, double jump, tumble, jet boost, scanner)");
+  check(techDefs().size() == 7 && reg().item("tech_rebreather") && reg().item("tech_emergency_air") && reg().item("tech_dash") && reg().item("tech_double_jump") && reg().item("tech_tumble") && reg().item("tech_jet_boost") && reg().item("tech_scanner"),
+        "seven tech chips, each an item (dash, double jump, tumble, jet boost, scanner, rebreather, emergency air)");
   const float cost0 = dodgeCost(p), time0 = dodgeTime(p);
   p.tech[TECH_BODY] = ItemStack("tech_tumble", 1);
   check(techFitted(p, TECH_BODY) && near(dodgeCost(p), cost0 * (1 - tech::TUMBLE_COST), 0.01) && near(dodgeTime(p), time0 * tech::TUMBLE_TIME),

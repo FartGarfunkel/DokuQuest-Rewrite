@@ -94,6 +94,8 @@ const std::vector<std::string>& shipSoundNames() {
     "ship_voice_emergency", "ship_voice_clear", "ship_voice_shields", "ship_voice_hull",
     // the suit's own (its tank, its visor)
     "suit_chime", "suit_empty", "visor_close", "visor_open",
+    // the air line (sim/air_lines.h)
+    "tether_clip", "tether_unclip", "tether_snap",
     // the places off world
     "station_announce", "space_radio", "world_vent", "world_creak", "world_gust", "world_ice",
   };
@@ -450,6 +452,24 @@ void addShipSounds(json& table) {
   { json t = json::array(); for (int k = 0; k < 2; k++) t.push_back(pad(k * 0.3, 0.22, pts({{0, 445 - 50 * k}, {1, 375 - 40 * k}}), 0.3, 0.01, 0.08)); add("suit_empty", one(t), 0.5, 1.0, true); }
   add("visor_close", one(json::array({air(0, 0.3, "highpass", pts({{0, 4000}, {1, 2500}}), 0.7, 0.2, 0.01, 0.2), clank(0.22, 0.2, modes({{520, 0.05, 1}, {1400, 0.03, 0.4}}), 0.15, 200, 0.4)})), 0.35, 0.3);
   add("visor_open", one(json::array({clank(0, 0.2, modes({{480, 0.05, 1}, {1300, 0.03, 0.4}}), 0.12, 200, 0.4), air(0.05, 0.35, "highpass", pts({{0, 2500}, {1, 4500}}), 0.7, 0.15, 0.05, 0.25)})), 0.3, 0.3);
+
+  // ---- the air line (sim/air_lines.h): clipping on (a carabiner's snap, the air hissing into the tank and two rising
+  // pips), coming off it (the clip let go, a short falling hiss), and a line cut (the cord snapping: a sharp crack and a
+  // twanging string that wobbles away, a long falling whip through the air)
+  add("tether_clip", one(json::array({clank(0, 0.12, modes({{1900, 0.03, 1}, {3100, 0.02, 0.5}}), 0.16, 400, 0.2, 5000),
+                                      air(0.05, 0.4, "bandpass", pts({{0, 1800}, {1, 3200}}), 1.2, 0.12, 0.05, 0.25),
+                                      tone(0.08, 880, 0.08, "sine", 0.08), tone(0.18, 1175, 0.1, "sine", 0.08)})), 0.32, 0.4);
+  add("tether_unclip", one(json::array({clank(0, 0.12, modes({{1700, 0.03, 1}, {2800, 0.02, 0.5}}), 0.14, 400, 0.2, 5000),
+                                        air(0.03, 0.3, "bandpass", pts({{0, 3000}, {1, 1400}}), 1.2, 0.1, 0.02, 0.2),
+                                        tone(0.1, 1175, 0.08, "sine", 0.07), tone(0.2, 880, 0.1, "sine", 0.07)})), 0.3, 0.4);
+  {
+    json t = json::array();
+    t.push_back(nh(0, 0.05, 2600, 1, 0.6, "highpass"));                                                          // the crack
+    t.push_back(pad(0.01, 0.9, pts({{0, 196}, {0.15, 180}, {1, 150}}), 0.35, 0.003, 0.7,
+                    {{"wave", "triangle"}, {"harm", json::array({json::array({1, 1}), json::array({2, 0.5}), json::array({3, 0.25})})}, {"am", json::array({11, 0.6})}}));   // the twang
+    t.push_back(air(0.04, 0.6, "bandpass", pts({{0, 2400}, {1, 500}}), 1.5, 0.18, 0.01, 0.4));                 // the cord whipping away
+    add("tether_snap", one(t), 0.55, 0.5);
+  }
 }
 
 } // namespace dq::snd

@@ -41,6 +41,14 @@ float shipTransitLeft(Level& lv);            // seconds till it arrives
 std::vector<NavDest> navDestinations(Level& lv);
 // set off (the nav table's engage): false and a message to the player if it can't
 bool shipTravel(Level& lv, Player& p, const std::string& to);
+// for testing (sim/ship_debug.cpp: /ship and the computer's DEBUG page in creative): every repair up to n done at once as if
+// fitted by hand (the breaker thrown first), the tank filled; returns the repairs done. The tank set; a trip under way over
+// at once; beamed down to the world it's over; brought aboard
+int shipDebugRepair(Level& lv, Player* p, int upTo);
+void shipDebugFuel(Level& lv, int n);
+void shipDebugArriveNow(Level& lv);
+void shipDebugBeamDown(Level& lv, Player& p);
+void shipDebugBoard(Level& lv, Player& p);
 void shipTravelOrSend(Level& lv, Player& p, const std::string& to);   // a guest's course goes to the host (sim/content.cpp)
 // a fault in flight (sim/ship.cpp): "breaker", "coil", "leak"; "" when none
 std::string shipFaultKind(Level& lv);
