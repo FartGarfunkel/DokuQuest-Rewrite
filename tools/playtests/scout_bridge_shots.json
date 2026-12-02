@@ -1,4 +1,4 @@
-{"_comment": "The scout from the owner's two target angles (docs/research/DIRECTION_NOTES.md E acceptance): the cockpit view (standing behind the helm by the captain's seat, looking at the bay's front corner over the dash, the room's warm side to the right), the bridge view from behind, down the aisle to the canopy (third person), the view seated in the captain's seat, then the cabin and the bunk room; day (the breaker thrown, its lamps lit), then night. Light surveys of the bridge's and cabin's floors are logged. Start: --rule shipDesign=scout --rule shipStart=true. The ship realm's deck is at y 1664 (its band's base 1536 + 128). Shots are written where the game is started from.",
+{"_comment": "The scout from the owner's two target angles (docs/research/DIRECTION_NOTES.md E acceptance): the cockpit view (standing behind the helm by the captain's seat, looking at the bay's front corner over the dash, the room's warm side to the right), the bridge view from behind, down the aisle to the canopy (third person), the view seated in the captain's seat, then the cabin, the main room as you come in at its doorway, and the bunk room; day (the breaker thrown, its lamps lit), then night. Light surveys of the bridge's and cabin's floors are logged. Start: --rule shipDesign=scout --rule shipStart=true. The ship realm's deck is at y 1664 (its band's base 1536 + 128). Shots are written where the game is started from.",
  "steps": [
   {"wait": 60, "do": "rule", "key": "shipDesign", "value": "scout"},
   {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
@@ -25,6 +25,9 @@
   {"wait": 20, "do": "tp", "x": 0.5, "y": 1664, "z": -2.6},
   {"wait": 30, "do": "lookAt", "x": 0, "y": 1665, "z": 8},
   {"wait": 90, "do": "shot", "path": "scout_cabin.png"},
+  {"do": "tp", "x": -3.3, "y": 1664, "z": -0.4},
+  {"wait": 30, "do": "lookAt", "x": 3, "y": 1665.2, "z": -0.8},
+  {"wait": 90, "do": "shot", "path": "scout_doorway.png"},
   {"do": "tp", "x": -1.5, "y": 1664, "z": 5.4},
   {"wait": 30, "do": "lookAt", "x": 3, "y": 1665, "z": 3},
   {"wait": 90, "do": "shot", "path": "scout_bunks.png"},

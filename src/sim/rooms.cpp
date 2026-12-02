@@ -20,6 +20,7 @@ const std::vector<u8>& sealTable() {
     for (size_t i = 1; i < R.blocks.size(); i++) {
       const BlockId id = (BlockId)i;
       const std::string& k = R.blocks[i].key;
+      if (R.blocks[i].has("sealsAir")) { t[i] = 1; continue; }   // (an air curtain: walked through, the air kept in)
       if (bhas(id, BF::Door)) { t[i] = 2; continue; }
       if (bhas(id, BF::Trapdoor)) { t[i] = 3; continue; }
       if (R.tLiquid[id]) continue;

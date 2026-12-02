@@ -103,9 +103,13 @@ private:
       if (s.what.empty()) continue;
       const std::string t = statSourceText(s), kw = kindWord(s.kind);
       const ImU32 c = kindInk(s.kind);
-      BookRow row; row.h = textSize(F_SMALL, "Ag").y + 2 * z;
-      row.draw = [t, kw, c, ih, z](ImDrawList* dl, ImVec2 q, float w) {
-        text(dl, F_SMALL, ImVec2(q.x + ih + 5 * z, q.y), c, t.c_str(), w - ih - 50 * z);
+      // (a long source wraps onto lines of its own: the row is as tall as they are)
+      const float sh = textSize(F_SMALL, "Ag").y, kwW = textSize(F_SMALL, kw.c_str()).x + 8 * z;
+      const std::vector<std::string> lines = Book::wrap(F_SMALL, t, book.pageW() - ih - 5 * z - kwW);
+      BookRow row; row.h = std::max<size_t>(1, lines.size()) * sh + 2 * z;
+      row.draw = [lines, kw, c, ih, z, sh](ImDrawList* dl, ImVec2 q, float w) {
+        float y = q.y;
+        for (const std::string& ln : lines) { text(dl, F_SMALL, ImVec2(q.x + ih + 5 * z, y), c, ln.c_str()); y += sh; }
         const ImVec2 ks = textSize(F_SMALL, kw.c_str());
         text(dl, F_SMALL, ImVec2(q.x + w - ks.x - 2 * z, q.y), ink::muted, kw.c_str());
       };

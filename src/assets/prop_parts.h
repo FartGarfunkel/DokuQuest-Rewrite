@@ -42,6 +42,7 @@ void woodCrateP(lpi::Kit& K); void containerTealP(lpi::Kit& K); void containerRe
 void bunkFootP(lpi::Kit& K); void bunkHeadP(lpi::Kit& K); void bunkTopFootP(lpi::Kit& K); void bunkTopHeadP(lpi::Kit& K);
 void kitLocker(lpi::Kit& K); void wallLantern(lpi::Kit& K); void toolRackP(lpi::Kit& K);
 void menuTablet(lpi::Kit& K);   // the tablet the menus are held up on (assets/prop_tablet.cpp)
+void tabletClip(lpi::Kit& K); void tabletStrap(lpi::Kit& K);   // the carabiner it hangs from at the hip, its lanyard
 
 const std::vector<dq::PropScreen>& helmScreens();
 // the computers, screens, lights and clutter (assets/prop_computers.cpp)
@@ -55,5 +56,11 @@ void padPostP(lpi::Kit& K); void plantPotP(lpi::Kit& K); void benchP(lpi::Kit& K
 const std::vector<dq::PropScreen>& crtScreens();        // kind 5: the computer's picture (render/monitor_layer.cpp)
 const std::vector<dq::PropScreen>& kioskScreens();      // kind 1: the ship's status
 const std::vector<dq::PropScreen>& terminalScreens();   // kind 4: the ship's log, scrolling
+void fabricatorP(lpi::Kit& K); void breakerP(lpi::Kit& K); void fuelTankP(lpi::Kit& K); void lifeSupportP(lpi::Kit& K); void navTableP(lpi::Kit& K);
+void driveBaseP(lpi::Kit& K); void driveCoilP(lpi::Kit& K); void driveCapP(lpi::Kit& K); void mendedPanelP(lpi::Kit& K);
+void holoScanP(lpi::Kit& K); void holoShipP(lpi::Kit& K);
+const std::vector<dq::PropScreen>& fabricatorScreens();  // kind 8: what the fabricator's doing
+const std::vector<dq::PropScreen>& holoScanScreens();    // kind 6: the world below
+const std::vector<dq::PropScreen>& holoShipScreens();    // kind 7: the ship's systems
 
 } // namespace dq::prop

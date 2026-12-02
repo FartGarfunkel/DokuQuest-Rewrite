@@ -90,8 +90,8 @@ Running (agents in worktrees, merge when each reports): the scout as corvette-st
 by blueprint parts after the repairs), then the whole part catalogue (cockpits, gears, thrusters, wings, ramps, a lift,
 add-ons), split over two agents; the interior's floating strips; the tablet's polish (glass, slots, text, the recipe and
 creative panels, the carabiner hip hang); screens touched where they stand and crates opening in the world; the space
-station remade with variants, traders and folk, the trade terminal, AI ships at its pads, and the currency as a balance
-on the tablet.
+station remade with variants, traders and folk, the trade terminal, AI ships at its pads, and a bank account on the tablet
+(gold coins stay physical, cashed in and out at the station's terminals).
 Next, in order, as agents free up: planet life for the four worlds and new ones (decor, foliage, creatures, resources,
 the references' items and tools, low-poly); free flight in a system and landing (the parts' landed states plug in);
 asteroid fields and mining; derelict freighters to board; AI ships across the system; the galaxy map and the endless

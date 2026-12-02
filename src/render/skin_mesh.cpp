@@ -3,20 +3,32 @@
 // without meeting the unknown; the outside of a hull, open to the world, is left bare under its hull model):
 //   wall     bands by height over the room's floor: the skirt (0..0.5), the lower plate (0.5..1.4: one plate along three
 //            blocks, its ends capped where the wall turns), the waist strip, the upper plates (to under the ceiling's
-//            chamfer: portrait pairs, their tops and feet kept whatever the room's height, the middle repeating; wood infill
-//            in a cabin's frame), the edge strip, a dark trim, the chamfer up to the ceiling; a heavy light rib every
-//            third block (its face slotted, a foot plate); the fillet down to the floor. The strips are thin and dashed,
-//            the waist one the room's first colour, the edge one its second
+//            chamfer: portrait pairs, their tops and feet kept whatever the room's height, the middle repeating; timber in
+//            a wood frame), the edge strip, a dark trim, the chamfer up to the ceiling, the fillet down to the floor and a
+//            bar along the wall's foot; a heavy rib (a timber post in a wood frame) on the joint every third block, with a
+//            lit bar up it. The strips run whole: from a face's end to its other end, or to the side of a post, never
+//            dashed. A rib stands only between two plates of one wall, all the way down to the floor (never at a wall's
+//            end, never hung from a lintel), its top closed where the wall above doesn't carry it on. At an inside corner
+//            every layer stops short at the panels across it; at an outside corner it runs on round the corner to meet the
+//            end face's (a strip only where that face has the same strip); the fillets and chamfers are mitred there, or
+//            squared off and capped where they stand clear
 //   floor    the deck plan along the room's long way: a twill aisle two wide, an amber runner on its left and an azure one
-//            on its right (dashed), light plates two by two outside them (riveted in their corners), hazard edging where
-//            a door is
-//   ceiling  plates three blocks by two; between two lamps along the room's long way, the trough's channel
+//            on its right (whole lines), light plates two by two outside them (riveted in their corners), hazard edging
+//            where a door is
+//   ceiling  plates three blocks by two; a beam across every third block, straddling the joint where the ceiling runs on
+//            and closed at its ends where it stops (a lamp, glass, an open edge); between two lamps along the room's long
+//            way, the trough's channel
 //   lamp     a lamp set into the frame (a ceiling's trough light, a ship's lamp): a segment of the trough, its diffuser
 //            lit warm white or dark with the lamp
-//   window   a frame round a run of windows (stiles only at its ends, a mullion every second block), a hairline of light
+//   window   a frame round a run of windows (rails along its top and foot, stiles at its ends, a mullion every second
+//            block between), a hairline of light along the top rail
+//   doorway  a face looking into a door (an air curtain): plain, its threshold hazard-striped, nothing reaching into it
 // Every face's corners are shaded by how near they are to where it meets another (the creases: 0.70 within a quarter
 // block, blended open over 0.4). Pictures are read in their own texels (32 a block, y down the picture).
 #include "render/skin_mesh.h"
+#include "core/registry.h"
+#include "sim/blockinfo.h"
+#include "world/shapes.h"
 #include <cmath>
 #include <deque>
 #include <unordered_map>
@@ -32,10 +44,36 @@ const char* skinPicTile(int pic) {
   return pic >= 0 && pic < SP_COUNT ? N[pic] : "";
 }
 
+void skinClassify(std::vector<signed char>& kinds, std::vector<signed char>& tags) {
+  const Registry& R = reg();
+  tags.assign(R.blocks.size(), 0);   // (its strips' colours: SkinTag)
+  for (size_t i = 1; i < R.blocks.size(); i++) {
+    const BlockDef& b = R.blocks[i]; const std::string& k = b.key; const BlockId id = (BlockId)i;
+    auto has = [&](const char* t) { return k.find(t) != std::string::npos; };
+    if (b.has("helm") || b.has("navTable") || has("helm_console") || has("ship_computer") || has("star_table")) tags[i] = TAG_BRIDGE;
+    else if (has("med_bay") || has("cryo")) tags[i] = TAG_MED;
+    else if (has("fuel_tank") || has("breaker") || has("refinery") || has("drive") || has("life_support")) tags[i] = TAG_ENGINE;
+    else if (has("galley")) tags[i] = TAG_GALLEY;
+    else if (bhas(id, BF::Bed)) tags[i] = TAG_CABIN;
+    else if (bhas(id, BF::Container)) tags[i] = TAG_CARGO;
+  }
+  kinds.assign(R.blocks.size(), (signed char)SKIN_OTHER);
+  for (size_t i = 0; i < R.blocks.size(); i++) {
+    const BlockDef& b = R.blocks[i];
+    const std::string k = b.str("skin");
+    const BlockId id = (BlockId)i;
+    if (k == "wall") kinds[i] = b.str("skinFamily") == "wood" ? SKIN_WALL_WOOD : SKIN_WALL; else if (k == "floor") kinds[i] = SKIN_FLOOR; else if (k == "window") kinds[i] = SKIN_WINDOW;
+    else if (k == "canopy" || b.has("skinSolid")) kinds[i] = SKIN_OTHER;   // (a canopy bay's glass cell, a burnt panel: solid, closes its room, dressed by its model)
+    else if (k == "lamp" || b.has("skinLamp")) kinds[i] = R.tLight[id] > 0 ? SKIN_LAMP_ON : SKIN_LAMP_OFF;   // (set into a frame: a trough segment)
+    else if (i != AIR && (bhas(id, BF::Door) || R.tShape[id] == ShapeKind::Door || R.tShape[id] == ShapeKind::Trapdoor || b.has("sealsAir"))) kinds[i] = SKIN_DOOR;   // (an air curtain too)
+    else if (i == AIR || !b.solid || b.has("lowpoly") || (b.render != Render::Cube && b.render != Render::Cutout) || R.tShape[id]) kinds[i] = SKIN_AIR;
+  }
+}
+
 namespace {
 
 constexpr int REACH = 32;   // (how far down and up to look for a wall's floor and ceiling)
-constexpr float LIFT = 0.03f, STRIP_T = 0.06f, RIB_W = 0.4f, RIB_D = 0.25f, FILLET = 0.2f, CHAMFER = 0.4f, DASH = 1.5f, DASH_ON = 1.2f;
+constexpr float LIFT = 0.03f, STRIP_T = 0.1f, STRIP_L = LIFT + 0.012f, FOOT_L = LIFT + 0.012f, RIB_W = 0.4f, RIB_D = 0.25f, FILLET = 0.2f, CHAMFER = 0.4f;
 const u32 C_AZURE = skinRGB(143, 214, 255), C_AMBER = skinRGB(255, 180, 92), C_GREEN = skinRGB(107, 255, 138), C_WHITE = skinRGB(226, 236, 246);
 const u32 C_LIGHT = skinRGB(255, 226, 184), C_LAMP_OFF = skinRGB(74, 78, 84);
 const ivec3 DIRS[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
@@ -45,6 +83,7 @@ inline bool wallKind(int k) { return k == SKIN_WALL || k == SKIN_WALL_WOOD; }
 struct Out {
   std::vector<SkinQuad>& q;
   ivec3 cell{0};   // the air the face being dressed looks into
+  ivec3 dir{0};    // the way the face looks
   // a quad, flat (pic < 0) or painted (its picture's texels at each corner); turned to face n
   void quad(vec3 a, vec3 b, vec3 c, vec3 d, vec3 n, u32 col, bool glow, int pic = -1, vec2 ta = {}, vec2 tb = {}, vec2 tc = {}, vec2 td = {}) {
     const vec3 P[4] = {a, b, c, d}; const vec2 T[4] = {ta, tb, tc, td};
@@ -52,7 +91,7 @@ struct Out {
     if (glm::dot(glm::cross(b - a, c - a), n) < 0) { o[1] = 3; o[3] = 1; }
     SkinQuad s;
     for (int k = 0; k < 4; k++) { s.p[k] = P[o[k]]; s.uv[k] = T[o[k]]; }
-    s.rgba = col; s.glow = glow; s.cell = cell; s.pic = pic;
+    s.rgba = col; s.glow = glow; s.cell = cell; s.dir = dir; s.pic = pic;
     q.push_back(s);
   }
   // a flat rectangle round c, half widths hu along u and hv along v, lifted along n
@@ -67,15 +106,16 @@ struct Out {
     quad(o + u * u0 + v * v0, o + u * u1 + v * v0, o + u * u1 + v * v1, o + u * u0 + v * v1, n, 0, false, pic, {x0, yv0}, {x1, yv0}, {x1, yv1}, {x0, yv1});
   }
   // a painted box standing on a face: across u0..u1, up v0..v1, out lift0..lift1; its front from `pic`, its sides from `side`
-  void block(vec3 fc, vec3 u, vec3 v, vec3 n, float u0, float u1, float v0, float v1, float l0, float l1, int pic, float x0, float x1, float yv0, float yv1, int side) {
+  // force: sides drawn even on the face's edge, where the piece stands clear of the next cell (1 u0, 2 u1, 4 v0, 8 v1)
+  void block(vec3 fc, vec3 u, vec3 v, vec3 n, float u0, float u1, float v0, float v1, float l0, float l1, int pic, float x0, float x1, float yv0, float yv1, int side, int force = 0) {
     paint(fc, u, v, n, l1, u0, u1, v0, v1, pic, x0, x1, yv0, yv1);
     const vec3 b = fc + n * l0, t = fc + n * l1;
     const float dl = std::min(32.f, (l1 - l0) * 32.f), dv = std::min(32.f, (v1 - v0) * 32.f), du = std::min(32.f, (u1 - u0) * 32.f);
     auto atEdge = [](float e) { return std::fabs(std::fabs(e) - 0.5f) < 1e-3f; };   // (a side lying on the face's edge is against the next cell: hidden)
-    if (!atEdge(u0)) quad(b + u * u0 + v * v0, b + u * u0 + v * v1, t + u * u0 + v * v1, t + u * u0 + v * v0, -u, 0, false, side, {0, 0}, {0, dv}, {dl, dv}, {dl, 0});
-    if (!atEdge(u1)) quad(b + u * u1 + v * v0, b + u * u1 + v * v1, t + u * u1 + v * v1, t + u * u1 + v * v0, u, 0, false, side, {0, 0}, {0, dv}, {dl, dv}, {dl, 0});
-    if (!atEdge(v1)) quad(b + u * u0 + v * v1, b + u * u1 + v * v1, t + u * u1 + v * v1, t + u * u0 + v * v1, v, 0, false, side, {0, 0}, {du, 0}, {du, dl}, {0, dl});
-    if (!atEdge(v0)) quad(b + u * u0 + v * v0, b + u * u1 + v * v0, t + u * u1 + v * v0, t + u * u0 + v * v0, -v, 0, false, side, {0, 0}, {du, 0}, {du, dl}, {0, dl});
+    if (!atEdge(u0) || (force & 1)) quad(b + u * u0 + v * v0, b + u * u0 + v * v1, t + u * u0 + v * v1, t + u * u0 + v * v0, -u, 0, false, side, {0, 0}, {0, dv}, {dl, dv}, {dl, 0});
+    if (!atEdge(u1) || (force & 2)) quad(b + u * u1 + v * v0, b + u * u1 + v * v1, t + u * u1 + v * v1, t + u * u1 + v * v0, u, 0, false, side, {0, 0}, {0, dv}, {dl, dv}, {dl, 0});
+    if (!atEdge(v1) || (force & 8)) quad(b + u * u0 + v * v1, b + u * u1 + v * v1, t + u * u1 + v * v1, t + u * u0 + v * v1, v, 0, false, side, {0, 0}, {du, 0}, {du, dl}, {0, dl});
+    if (!atEdge(v0) || (force & 4)) quad(b + u * u0 + v * v0, b + u * u1 + v * v0, t + u * u1 + v * v0, t + u * u0 + v * v0, -v, 0, false, side, {0, 0}, {du, 0}, {du, dl}, {0, dl});
   }
   // the creases' shade over the quads from n0 on: each corner darker the nearer it is to where this face meets another
   void crease(size_t n0, const std::vector<std::pair<vec3, float>>& planes) {
@@ -147,11 +187,6 @@ void axes(ivec3 d, vec3& u, vec3& v) {   // across and up on a face looking alon
   else if (d.x != 0) { u = vec3(0, 0, 1); v = vec3(0, 1, 0); }
   else { u = vec3(1, 0, 0); v = vec3(0, 1, 0); }
 }
-// the lit lengths of a dashed strip along [w0, w1] (on DASH_ON of every DASH, by where along the room it is)
-template <class F> void dashes(float w0, float w1, F fn) {
-  for (float p = std::floor(w0 / DASH) * DASH; p < w1; p += DASH) { const float a = std::max(w0, p), b = std::min(w1, p + DASH_ON); if (b > a + 1e-3f) fn(a, b); }
-}
-
 } // namespace
 
 void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std::vector<SkinQuad>& out, const std::function<int(ivec3)>* tagAt, int maxSpan, int maxCells) {
@@ -167,11 +202,17 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
       const ivec3 a = c + d;
       const Rooms::Room* room = rooms.inside(a);
       if (!room) continue;
-      O.cell = a;
+      O.cell = a; O.dir = d;
       vec3 u, v; axes(d, u, v);
       const vec3 n(d), fc = vec3(c) + vec3(0.5f) + n * 0.5f;
       const ivec3 longAx = room->hi.x - room->lo.x >= room->hi.z - room->lo.z ? ivec3(1, 0, 0) : ivec3(0, 0, 1);   // (the room's long way)
       const size_t n0 = out.size();
+      if (skinAt(a) == SKIN_DOOR) {   // ---- a doorway's frame (the face looks into a door, an air curtain): its jambs, lintel and
+        // threshold plain, nothing reaching into the doorway; the threshold hazard-striped
+        if (d.y == 1) O.paint(fc, u, v, n, LIFT, -0.5f, 0.5f, -0.5f, 0.5f, SP_HAZARD, 0, 32, 32, 0);
+        else O.paint(fc, u, v, n, LIFT, -0.5f, 0.5f, -0.5f, 0.5f, SP_DARK, 0, 32, 32, 0);
+        continue;
+      }
       std::vector<std::pair<vec3, float>> creases;   // (where this face meets another, for the shade)
       auto edgeIf = [&](ivec3 h) { if (!air(a + h)) creases.push_back({glm::abs(vec3(h)), glm::dot(vec3(a) + vec3(0.5f) + vec3(h) * 0.5f, glm::abs(vec3(h)))}); };
 
@@ -186,16 +227,19 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
         O.crease(n0, creases);
         continue;
       }
-      if (kind == SKIN_WINDOW) {   // ---- a window: a frame round its run, a mullion every second block, a hairline of light
+      if (kind == SKIN_WINDOW) {   // ---- a window: a frame round its run (rails along its top and foot, stiles at its ends and a
+        // mullion every second block between them), a hairline of light along the top rail's lower edge
         const int along = (int)std::floor(glm::dot(vec3(c), u));
         auto same = [&](vec3 h) { const ivec3 hh(h); return skinAt(c + hh) == SKIN_WINDOW && air(a + hh); };
         const bool prev = same(-u), next = same(u), below = same(-v), above = same(v);
-        auto bar = [&](float u0, float u1, float v0, float v1) { O.block(fc, u, v, n, u0, u1, v0, v1, 0.f, 0.05f, SP_DARK, 0, (u1 - u0) * 32, (v1 - v0) * 32, 0, SP_LIGHT); };
-        if (!above) { bar(-0.5f, 0.5f, 0.41f, 0.5f); O.rect(fc + v * 0.395f, u, v, 0.5f, 0.006f, n, 0.03f, C_AZURE, true); }
-        if (!below) bar(-0.5f, 0.5f, -0.5f, -0.41f);
-        if (!prev) bar(-0.5f, -0.41f, -0.5f, 0.5f);
-        if (!next) bar(0.41f, 0.5f, -0.5f, 0.5f);
-        else if ((along & 1) == 1) { bar(0.47f, 0.5f, -0.5f, 0.5f); bar(0.5f, 0.53f, -0.5f, 0.5f); }   // (a mullion every second block)
+        auto bar = [&](float u0, float u1, float v0, float v1, int force) { O.block(fc, u, v, n, u0, u1, v0, v1, 0.f, 0.05f, SP_DARK, 0, (u1 - u0) * 32, (v1 - v0) * 32, 0, SP_LIGHT, force); };
+        const int ends = (prev ? 0 : 1) | (next ? 0 : 2);   // (a rail's end where the run ends: closed)
+        const float sv0 = below ? -0.5f : -0.41f, sv1 = above ? 0.5f : 0.41f;   // (the stiles and mullions between the rails)
+        if (!above) { bar(-0.5f, 0.5f, 0.41f, 0.5f, ends); O.rect(fc + v * 0.425f, u, v, 0.5f, 0.012f, n, 0.054f, C_AZURE, true); }
+        if (!below) bar(-0.5f, 0.5f, -0.5f, -0.41f, ends);
+        if (!prev) bar(-0.5f, -0.41f, sv0, sv1, 1);
+        if (!next) bar(0.41f, 0.5f, sv0, sv1, 2);
+        else if ((along & 1) == 1) bar(0.47f, 0.53f, sv0, sv1, 0);   // (a mullion every second block, on the joint)
         continue;
       }
       if (d.y == 1) {   // ---- a floor: the deck plan
@@ -219,9 +263,8 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
         for (int s = 0; s < 2; s++) {   // the runners: amber on the aisle's left, azure on its right
           const float w = mid + (s ? 1.f : -1.f);
           if (w < ca || w >= ca + 1.f) continue;
-          dashes((float)cl, cl + 1.f, [&](float s0, float s1) {
-            O.quad(P(w - 0.06f, s0, 0.018f), P(w + 0.06f, s0, 0.018f), P(w + 0.06f, s1, 0.018f), P(w - 0.06f, s1, 0.018f), vec3(0, 1, 0), s ? C_AZURE : C_AMBER, true);
-          });
+          const float s0 = (float)cl, s1 = cl + 1.f;   // (whole, cell after cell, so the runner reads as one line)
+          O.quad(P(w - 0.06f, s0, 0.018f), P(w + 0.06f, s0, 0.018f), P(w + 0.06f, s1, 0.018f), P(w - 0.06f, s1, 0.018f), vec3(0, 1, 0), s ? C_AZURE : C_AMBER, true);
         }
         for (const ivec3& h : FLAT4) if (skinAt(a + h) == SKIN_DOOR) {   // hazard edging at a door
           const vec3 hv(h), al2 = h.x ? vec3(0, 0, 1) : vec3(1, 0, 0);
@@ -239,9 +282,15 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
         const bool timber = kind == SKIN_WALL_WOOD;
         O.paint(fc, alx, acx, n, 0.02f, -0.5f, 0.5f, -0.5f, 0.5f, timber ? SP_TIMBER : PIECE[row][col], 0, 32, 0, 32);
         if (col == 0) {   // a beam across, over the walls' ribs: a heavy timber in a cabin, light steel elsewhere
-          const float b0 = air(a - longAx) ? -0.7f : -0.5f;   // (straddling the joint, unless a wall ends there)
-          if (timber) O.block(fc, alx, acx, n, b0, b0 + 0.45f, -0.5f, 0.5f, 0.02f, 0.3f, SP_BEAM, 2, 30, 0, 32, SP_BEAM);
-          else O.block(fc, alx, acx, n, b0, b0 + 0.4f, -0.5f, 0.5f, 0.02f, 0.24f, SP_RIB, 0, 32, 0, 32, SP_LIGHT);
+          // (straddling the joint where the ceiling runs on over the room; else flush, its side closed; its ends closed where
+          // the ceiling across stops: a lamp's trough, glass, the room's edge)
+          auto ceilOn = [&](vec3 h) { const ivec3 hh(h); return wallKind(skinAt(c + hh)) && air(a + hh) && rooms.inside(a + hh) == room; };
+          const bool straddle = ceilOn(-vec3(longAx));
+          const float b0 = straddle ? -0.7f : -0.5f;
+          auto open = [&](vec3 h) { const int kk = skinAt(a + ivec3(h)); return !ceilOn(h) && (kk == SKIN_AIR || kk == SKIN_DOOR); };   // (open past it: closed off)
+          const int force = (open(-vec3(longAx)) ? 1 : 0) | (open(-acx) ? 4 : 0) | (open(acx) ? 8 : 0);
+          if (timber) O.block(fc, alx, acx, n, b0, b0 + 0.45f, -0.5f, 0.5f, 0.02f, 0.3f, SP_BEAM, 2, 30, 0, 32, SP_BEAM, force);
+          else O.block(fc, alx, acx, n, b0, b0 + 0.4f, -0.5f, 0.5f, 0.02f, 0.24f, SP_RIB, 0, 32, 0, 32, SP_LIGHT, force);
         }
         bool toward[2] = {false, false};
         for (int sg = 0; sg < 2; sg++) for (int k = 1; k <= 3; k++) {
@@ -259,20 +308,68 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
         continue;
       }
       // ---- a wall: its bands by height over the room's floor
-      int k = 0; while (k < REACH && air(a - ivec3(0, k + 1, 0))) k++;            // (cells of air under this one: its height's floor)
-      int up = 0; while (up < REACH && air(a + ivec3(0, up + 1, 0))) up++;
-      const float H = (float)(k + 1 + up);
+      // a column of air's floor and height (cells of air under the cell, and the room's height there)
+      auto column = [&](ivec3 aa, int& kk, int& hh) {
+        kk = 0; while (kk < REACH && air(aa - ivec3(0, kk + 1, 0))) kk++;
+        int uu = 0; while (uu < REACH && air(aa + ivec3(0, uu + 1, 0))) uu++;
+        hh = kk + 1 + uu;
+      };
+      int k = 0, Hi = 0; column(a, k, Hi);
+      int up = Hi - k - 1;
+      const float H = (float)Hi;
       const bool wood = kind == SKIN_WALL_WOOD;
       // across: the run along the wall as you face it (left to right), its ends where the wall turns
       const vec3 right = glm::cross(-n, vec3(0, 1, 0));
       const bool flip = glm::dot(right, u) < 0;
-      const int along = (int)std::floor(glm::dot(vec3(c), u)), sRun = flip ? -along : along;
-      auto continuing = [&](int side) { const ivec3 h = ivec3(u) * (flip ? -side : side); return wallKind(skinAt(c + h)) && air(a + h) && rooms.inside(a + h) == room; };
-      const bool prevOn = continuing(-1), nextOn = continuing(1);
+      const ivec3 U(u), Y(0, 1, 0);
+      auto alongOf = [&](ivec3 cc) { return (int)std::floor(glm::dot(vec3(cc), u)); };
+      const int along = alongOf(c);
+      auto runsOn = [&](ivec3 cc, ivec3 aa, ivec3 h) { return wallKind(skinAt(cc + h)) && air(aa + h) && rooms.inside(aa + h) == room; };
+      const bool prevOn = runsOn(c, a, flip ? U : -U), nextOn = runsOn(c, a, flip ? -U : U);
       const int m3 = ((along % 3) + 3) % 3;
       int piece = flip ? 2 - m3 : m3;   // (the plates run between the ribs, which stand where along is a multiple of three)
-      (void)sRun;
       if (!nextOn) piece = 2; else if (!prevOn) piece = 0;
+      // a rib stands on the joint at a face's low end (along u) where along is a multiple of three, between two plates of
+      // the same wall: only where the wall runs on past that joint, all the way down to the floor (a post never hangs from
+      // a lintel or stands at a wall's end), the room tall enough
+      auto ribOn = [&](ivec3 cc, ivec3 aa) {
+        if (!wallKind(skinAt(cc)) || !air(aa) || rooms.inside(aa) != room) return false;
+        if (((alongOf(cc) % 3) + 3) % 3 != 0 || !runsOn(cc, aa, -U)) return false;
+        int kk, hh; column(aa, kk, hh);
+        if (hh < 2) return false;
+        for (int j = 1; j <= kk; j++) if (!wallKind(skinAt(cc - Y * j)) || !runsOn(cc - Y * j, aa - Y * j, -U)) return false;   // (on down to the floor)
+        return true;
+      };
+      const bool lowRib = ribOn(c, a), highRib = ribOn(c + U, a + U);
+      // what the wall does past this face's end s (-1 its low end along u, +1 its high end): 0 runs on, 1 an inside corner
+      // (something solid across the room's air; panelled if it's a frame), 2 an outside corner (the wall's end face looks into
+      // the room; a partner if that face has the same bands and strips), 3 an opening in the wall's line (a window, glass,
+      // something solid)
+      struct End { int kind = 0; bool panelled = false, partner = false, partnerLow = false; };   // (partnerLow: its strips set by the floor alone: the foot's and the waist's)
+      auto endOf = [&](int s) {
+        const ivec3 h = U * s;
+        const int kc = skinAt(c + h), ka = skinAt(a + h);
+        End e;
+        if (ka != SKIN_AIR) { e.kind = 1; e.panelled = wallKind(ka) || ka == SKIN_WINDOW; e.partner = e.partnerLow = wallKind(ka); return e; }
+        if (wallKind(kc)) { e.kind = rooms.inside(a + h) == room ? 0 : 3; return e; }
+        if (kc == SKIN_AIR) {
+          int k2, h2; column(c + h, k2, h2);
+          e.kind = 2; e.panelled = true; e.partnerLow = (c + h).y - k2 == a.y - k && h2 >= 3; e.partner = e.partnerLow && h2 == Hi;
+          return e;
+        }
+        if (kc == SKIN_DOOR) { e.kind = 2; e.panelled = true; return e; }   // (a doorway beside: its jamb panelled plain)
+        e.kind = 3; return e;
+      };
+      const End lowEnd = endOf(-1), highEnd = endOf(1);
+      // where a layer lifted `lift` off the wall ends at end s: on to the face's edge; at an inside corner short of the
+      // panels across it; at an outside corner on round to meet the end face's (its strips only with a partner)
+      // (strip: 0 a band, 1 a strip set by the floor alone, 2 one set by the room's height too)
+      auto endU = [&](const End& e, int s, float lift, int strip) {
+        float x = 0.5f;
+        if (e.kind == 1 && e.panelled) x -= lift;
+        if (e.kind == 2 && (strip == 0 ? e.panelled : strip == 1 ? e.partnerLow : e.partner)) x += lift;
+        return x * s;
+      };
       auto tx = [&](float uu) { return flip ? (0.5f - uu) * 32.f : (uu + 0.5f) * 32.f; };
       auto hv = [&](float h) { return h - k - 0.5f; };   // (height over the floor -> the face's v)
       // a band from height b0 to b1, its picture's rows yb0 at b0 to yb1 at b1, cut to this face
@@ -280,17 +377,18 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
         const float h0 = std::max(b0, (float)k), h1 = std::min(b1, (float)k + 1);
         if (h1 <= h0 + 1e-4f) return;
         auto row = [&](float h) { return yb0 + (yb1 - yb0) * (h - b0) / (b1 - b0); };
-        O.paint(fc, u, v, n, lift, -0.5f, 0.5f, hv(h0), hv(h1), pic, tx(-0.5f), tx(0.5f), row(h0), row(h1));
+        const float u0 = endU(lowEnd, -1, lift, 0), u1 = endU(highEnd, 1, lift, 0);
+        O.paint(fc, u, v, n, lift, u0, u1, hv(h0), hv(h1), pic, tx(u0), tx(u1), row(h0), row(h1));
       };
-      // a dashed lit strip at height h0..h0 + STRIP_T, along this face (by where along the room it is)
-      auto strip = [&](float h0, u32 col) {
-        if (h0 + STRIP_T <= k || h0 >= k + 1) return;
-        const float a0 = std::max(h0, (float)k), a1 = std::min(h0 + STRIP_T, (float)k + 1);
-        const vec3 o = fc + n * (LIFT + 0.012f);
-        dashes((float)along, along + 1.f, [&](float w0, float w1) {
-          const float u0 = w0 - along - 0.5f, u1 = w1 - along - 0.5f;
-          O.quad(o + u * u0 + v * hv(a0), o + u * u1 + v * hv(a0), o + u * u1 + v * hv(a1), o + u * u0 + v * hv(a1), n, col, true);
-        });
+      // a lit strip at height h0..h0 + t, whole along this face: from its low end or the rib there to its high end or the
+      // rib straddling it from the next face
+      auto strip = [&](float h0, float t, float lift, u32 col, int byFloor) {
+        if (h0 + t <= k || h0 >= k + 1) return;
+        const float a0 = std::max(h0, (float)k), a1 = std::min(h0 + t, (float)k + 1);
+        const float u0 = lowRib ? -0.5f + RIB_W * 0.5f : endU(lowEnd, -1, lift, byFloor ? 1 : 2), u1 = highRib ? 0.5f - RIB_W * 0.5f : endU(highEnd, 1, lift, byFloor ? 1 : 2);
+        if (u1 <= u0 + 1e-3f) return;
+        const vec3 o = fc + n * lift;
+        O.quad(o + u * u0 + v * hv(a0), o + u * u1 + v * hv(a0), o + u * u1 + v * hv(a1), o + u * u0 + v * hv(a1), n, col, true);
       };
       static const int LOWM[3] = {SP_LOWER_L, SP_LOWER_M, SP_LOWER_R}, UP[3] = {SP_UPPER_L, SP_UPPER_M, SP_UPPER_R}, WOOD[3] = {SP_WOOD_L, SP_WOOD_M, SP_WOOD_R};
       static const int LOWW[3] = {SP_WLOW_L, SP_WLOW_M, SP_WLOW_R};
@@ -307,30 +405,43 @@ void buildSkin(const std::function<int(ivec3)>& skinAt, ivec3 lo, ivec3 hi, std:
         for (float m = b0 + cap; m < b1 - cap - 1e-4f; m += 0.5f) band(m, std::min(m + 0.5f, b1 - cap), pic, 24, 24 - std::min(0.5f, b1 - cap - m) * 32, LIFT);
         band(b1 - cap, b1, pic, cap * 32, 0, LIFT);
         band(top, H - CHAMFER, SP_DARK, 6, 0, LIFT * 0.8f);
-        strip(1.4f, room->first);
-        strip(top + 0.02f, room->second);
+        strip(1.4f, STRIP_T, STRIP_L, room->first, 1);
+        strip(top + 0.02f, STRIP_T, STRIP_L, room->second, 0);
+        if (k == 0) strip(0.24f, 0.07f, FOOT_L, room->second, 1);   // (a bar along the wall's foot, over the fillet)
       } else {   // (a low space: one plate, no strips)
         band(0.f, H, LOW[piece], 32, 3.2f, LIFT);
       }
-      // the rib, every third block, standing on the joint at the left end of its plate (its foot plate at the floor)
-      const bool lowOn = flip ? nextOn : prevOn;   // (the wall carries on past its low end along u)
-      if (m3 == 0 && H >= 2.f) {
-        const float edge = -0.5f, sgn = 1.f;
-        const float c0 = lowOn ? edge - sgn * RIB_W * 0.5f : edge, c1 = c0 + sgn * RIB_W;
-        const float u0 = std::min(c0, c1), u1 = std::max(c0, c1);
+      if (lowRib) {   // the rib on the joint at the face's low end, its foot plate at the floor, a lit bar up its face
+        const float u0 = -0.5f - RIB_W * 0.5f, u1 = u0 + RIB_W;
         const float r0 = std::max(FILLET, (float)k), r1 = std::min(H - CHAMFER, (float)k + 1);
-        if (r1 > r0) O.block(fc, u, v, n, u0, u1, hv(r0), hv(r1), LIFT, LIFT + RIB_D, wood ? SP_POST : SP_RIB, 0, 32, (k + 1 - r0) * 32, (k + 1 - r1) * 32, wood ? SP_POST : SP_LIGHT);   // (in a wood frame: a timber post)
-        const float f0 = lowOn ? u0 - 0.05f : u0, f1 = u1 + 0.05f;   // (at a corner: not into the wall beside)
-        if (k == 0) O.block(fc, u, v, n, f0, f1, hv(0.f), hv(0.16f), LIFT, LIFT + RIB_D + 0.06f, SP_DARK, 0, 16, 5, 0, SP_DARK);
+        const int capTop = r1 >= k + 1 - 1e-4f && !ribOn(c + Y, a + Y) ? 8 : 0;   // (closed on top where the wall above doesn't carry it on)
+        if (r1 > r0) O.block(fc, u, v, n, u0, u1, hv(r0), hv(r1), LIFT, LIFT + RIB_D, wood ? SP_POST : SP_RIB, 0, 32, (k + 1 - r0) * 32, (k + 1 - r1) * 32, wood ? SP_POST : SP_LIGHT, capTop);   // (in a wood frame: a timber post)
+        const float g0 = std::max(1.55f, (float)k), g1 = std::min(H - CHAMFER - 0.25f, (float)k + 1);
+        if (H >= 2.4f && g1 > g0 + 0.05f) O.rect(fc + u * ((u0 + u1) * 0.5f) + v * ((hv(g0) + hv(g1)) * 0.5f), u, v, 0.035f, (g1 - g0) * 0.5f, n, LIFT + RIB_D + 0.004f, room->first, true);
+        if (k == 0) O.block(fc, u, v, n, u0 - 0.05f, u1 + 0.05f, hv(0.f), hv(0.16f), LIFT, LIFT + RIB_D + 0.06f, SP_DARK, 0, 16, 5, 0, SP_DARK);
       }
-      if (k == 0) {   // the fillet down to the floor
-        const vec3 w0 = fc + v * hv(FILLET) + n * LIFT, f0 = fc + v * hv(0.f) + n * FILLET;
-        O.quad(w0 - u * 0.5f, w0 + u * 0.5f, f0 + u * 0.5f, f0 - u * 0.5f, glm::normalize(n + v), 0, false, SP_DARK, {tx(-0.5f), 0}, {tx(0.5f), 0}, {tx(0.5f), 9}, {tx(-0.5f), 9});
-      }
-      if (up == 0) {   // the chamfer up to the ceiling
-        const vec3 w0 = fc + v * hv(H - CHAMFER) + n * LIFT, c0 = fc + v * hv(H) + n * CHAMFER;
-        O.quad(w0 - u * 0.5f, w0 + u * 0.5f, c0 + u * 0.5f, c0 - u * 0.5f, glm::normalize(n - v), 0, false, SP_DARK, {tx(-0.5f), 18}, {tx(0.5f), 18}, {tx(0.5f), 0}, {tx(-0.5f), 0});
-      }
+      // the fillet down to the floor and the chamfer up to the ceiling: mitred where the face round the corner has its own
+      // (the end at the wall at the panels' lift, the end out on the floor or ceiling at its reach), squared off against a
+      // window or a solid, and closed with a cap where it stands clear (a doorway, the end of a wall with no partner)
+      auto slopeEnd = [&](const End& e, int s, float reach, bool byFloor, float& atWall, float& atFar) {
+        const bool partner = byFloor ? e.partnerLow : e.partner;
+        if (e.kind == 1) { if (e.partner) { atWall = 0.5f - LIFT; atFar = 0.5f - reach; } else atWall = atFar = e.panelled ? 0.5f - LIFT : 0.5f; }
+        else if (e.kind == 2 && partner) { atWall = 0.5f + LIFT; atFar = 0.5f + reach; }
+        else atWall = atFar = 0.5f;
+        atWall *= s; atFar *= s;
+        return (e.kind == 2 && !partner) || e.kind == 3;
+      };
+      auto slope = [&](float hWall, float hFar, float hCrease, float reach, bool byFloor, int pic, float t0, float t1, vec3 sn) {
+        float a0, f0, a1, f1;
+        const bool cap0 = slopeEnd(lowEnd, -1, reach, byFloor, a0, f0), cap1 = slopeEnd(highEnd, 1, reach, byFloor, a1, f1);
+        const vec3 w = fc + v * hv(hWall) + n * LIFT, fl = fc + v * hv(hFar) + n * reach, cr = fc + v * hv(hCrease);
+        O.quad(w + u * a0, w + u * a1, fl + u * f1, fl + u * f0, sn, 0, false, pic, {tx(a0), t0}, {tx(a1), t0}, {tx(f1), t1}, {tx(f0), t1});
+        const float tc = (t0 + t1) * 0.5f;
+        if (cap0) O.quad(cr + u * a0, w + u * a0, fl + u * a0, fl + u * a0, -u, 0, false, pic, {0, tc}, {0, t0}, {6, t1}, {6, t1});
+        if (cap1) O.quad(cr + u * a1, w + u * a1, fl + u * a1, fl + u * a1, u, 0, false, pic, {0, tc}, {0, t0}, {6, t1}, {6, t1});
+      };
+      if (k == 0) slope(FILLET, 0.f, 0.f, FILLET, true, SP_DARK, 0, 9, glm::normalize(n + v));
+      if (up == 0) slope(H - CHAMFER, H, H, CHAMFER, false, SP_DARK, 18, 0, glm::normalize(n - v));
       if (k == 0) edgeIf(ivec3(0, -1, 0));
       if (up == 0) edgeIf(ivec3(0, 1, 0));
       for (float sg : {-1.f, 1.f}) { const ivec3 h = ivec3(u * sg); if (!air(a + h) && !air(c + h)) edgeIf(h); }   // (an inner corner)

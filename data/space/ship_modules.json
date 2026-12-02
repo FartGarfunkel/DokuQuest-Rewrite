@@ -1,0 +1,1061 @@
+{
+ "_doc": "The ship modules (tools/port/ship_modules.py and tools/port/ship_parts/*.py; sim/ship_modules.h): kinds, modules (cells, snap faces and the kinds they take, exterior params, variants picked by the world seed, stats), and each design's starting assembly. Hull space: x from the middle line (port -x), y from the deck, z along (the bow -z).",
+ "faces": [
+  "fore",
+  "aft",
+  "port",
+  "starboard",
+  "top",
+  "belly"
+ ],
+ "kinds": {
+  "cockpit": {
+   "spine": true,
+   "name": "Cockpit"
+  },
+  "hab": {
+   "spine": true,
+   "name": "Hab"
+  },
+  "corridor": {
+   "spine": true,
+   "name": "Corridor"
+  },
+  "cargo": {
+   "spine": true,
+   "name": "Cargo Hold"
+  },
+  "engine": {
+   "spine": true,
+   "name": "Engine Section"
+  },
+  "wing": {
+   "mount": [
+    "port",
+    "starboard"
+   ],
+   "name": "Wing"
+  },
+  "thrusters": {
+   "mount": [
+    "port",
+    "starboard"
+   ],
+   "name": "Thruster Stack"
+  },
+  "legs": {
+   "mount": [
+    "belly"
+   ],
+   "name": "Landing Legs"
+  },
+  "lift": {
+   "mount": [
+    "belly"
+   ],
+   "name": "Lift"
+  },
+  "scanner": {
+   "mount": [
+    "top"
+   ],
+   "name": "Scanner Mast"
+  },
+  "shield": {
+   "mount": [
+    "top"
+   ],
+   "name": "Shield Housing"
+  },
+  "turret": {
+   "mount": [
+    "top",
+    "belly"
+   ],
+   "name": "Turret"
+  },
+  "generator": {
+   "mount": [
+    "top",
+    "port",
+    "starboard"
+   ],
+   "name": "Generator"
+  },
+  "hopper": {
+   "mount": [
+    "top",
+    "port",
+    "starboard"
+   ],
+   "name": "Hopper"
+  },
+  "cargo_pod": {
+   "mount": [
+    "port",
+    "starboard",
+    "top"
+   ],
+   "name": "Cargo Pod"
+  },
+  "light": {
+   "mount": [
+    "top",
+    "belly",
+    "port",
+    "starboard"
+   ],
+   "name": "Light"
+  },
+  "decoration": {
+   "mount": [
+    "top",
+    "port",
+    "starboard"
+   ],
+   "name": "Decoration"
+  }
+ },
+ "modules": {
+  "cockpit_glazed": {
+   "kind": "cockpit",
+   "name": "Glazed Cockpit",
+   "length": 7,
+   "halfWidth": 4,
+   "roof": 3,
+   "snaps": {
+    "aft": [
+     "hab",
+     "corridor",
+     "cargo"
+    ],
+    "belly": [
+     "legs"
+    ],
+    "top": [
+     "scanner"
+    ]
+   },
+   "params": {
+    "outline": [
+     4.45,
+     4.65,
+     -1.0,
+     3.8,
+     4.3,
+     4.15
+    ],
+    "bayZ": 0.5,
+    "front": 2.0,
+    "panes": [
+     [
+      2,
+      6,
+      1,
+      2
+     ],
+     [
+      2,
+      5,
+      2,
+      3
+     ]
+    ],
+    "roofPanes": [
+     1.5,
+     4,
+     6
+    ],
+    "ribs": 1.0,
+    "spines": 1.6,
+    "chinLight": "amber"
+   },
+   "variants": [
+    {},
+    {
+     "ribs": 2.0,
+     "spines": 0.0
+    },
+    {
+     "chinLight": "azure",
+     "spines": 2.2
+    }
+   ],
+   "stats": {
+    "scan": 1
+   },
+   "interior": {
+    "shell": [
+     2,
+     6
+    ],
+    "wall": "sk_frame_wood",
+    "roofBlock": "sk_frame_wood",
+    "closeFore": false,
+    "ops": [
+     {
+      "op": "bay",
+      "z": 0
+     },
+     {
+      "op": "wall",
+      "z": 6,
+      "block": "sk_frame_wood",
+      "open": [
+       2,
+       3
+      ]
+     },
+     {
+      "op": "cells",
+      "block": "sk_frame_glass",
+      "at": [
+       [
+        -4,
+        2,
+        2
+       ],
+       [
+        4,
+        2,
+        2
+       ],
+       [
+        -4,
+        2,
+        3
+       ],
+       [
+        4,
+        2,
+        3
+       ],
+       [
+        -4,
+        2,
+        4
+       ],
+       [
+        4,
+        2,
+        4
+       ]
+      ]
+     },
+     {
+      "op": "cells",
+      "block": "sk_frame_glass",
+      "at": [
+       [
+        -4,
+        1,
+        2
+       ],
+       [
+        4,
+        1,
+        2
+       ],
+       [
+        -4,
+        1,
+        3
+       ],
+       [
+        4,
+        1,
+        3
+       ],
+       [
+        -4,
+        1,
+        4
+       ],
+       [
+        4,
+        1,
+        4
+       ],
+       [
+        -4,
+        1,
+        5
+       ],
+       [
+        4,
+        1,
+        5
+       ]
+      ]
+     },
+     {
+      "op": "cells",
+      "block": "sk_frame_glass",
+      "at": [
+       [
+        -1,
+        3,
+        4
+       ],
+       [
+        0,
+        3,
+        4
+       ],
+       [
+        1,
+        3,
+        4
+       ],
+       [
+        -1,
+        3,
+        5
+       ],
+       [
+        0,
+        3,
+        5
+       ],
+       [
+        1,
+        3,
+        5
+       ]
+      ]
+     }
+    ]
+   },
+   "family": "cockpits"
+  },
+  "engine_cowled": {
+   "kind": "engine",
+   "name": "Cowled Engine Section",
+   "length": 6,
+   "halfWidth": 4,
+   "roof": 4,
+   "snaps": {
+    "fore": [
+     "hab",
+     "cargo",
+     "corridor"
+    ],
+    "port": [
+     "thrusters",
+     "wing"
+    ],
+    "starboard": [
+     "thrusters",
+     "wing"
+    ],
+    "belly": [
+     "legs"
+    ],
+    "top": [
+     "scanner"
+    ]
+   },
+   "params": {
+    "outline": [
+     4.45,
+     5.0,
+     -0.6,
+     3.6,
+     4.0,
+     4.6
+    ],
+    "flankTop": 4.0,
+    "wall": 5.0,
+    "cowl": [
+     -1.0,
+     3.9,
+     5.5,
+     7.6,
+     7.4,
+     6.3,
+     4.1
+    ],
+    "vent": [
+     0.1,
+     2.45,
+     0.15,
+     3.05
+    ],
+    "stern": [
+     4.5,
+     6.15
+    ],
+    "flankSeed": 11
+   },
+   "variants": [
+    {},
+    {
+     "cowl": [
+      -1.0,
+      3.9,
+      5.6,
+      7.3,
+      7.1,
+      6.1,
+      4.1
+     ],
+     "flankSeed": 21
+    },
+    {
+     "cowl": [
+      -1.0,
+      3.9,
+      5.4,
+      7.8,
+      7.7,
+      6.4,
+      4.1
+     ],
+     "vent": [
+      0.2,
+      2.2,
+      0.4,
+      2.8
+     ],
+     "flankSeed": 31
+    }
+   ],
+   "stats": {
+    "speed": 1.0,
+    "fuel": 20,
+    "jump": 1
+   },
+   "interior": {
+    "shell": [
+     0,
+     4
+    ],
+    "wall": "sk_frame",
+    "roofBlock": "sk_frame",
+    "closeAft": true,
+    "ops": [
+     {
+      "op": "wall",
+      "z": 0,
+      "block": "sk_frame",
+      "open": [
+       1,
+       3
+      ]
+     },
+     {
+      "op": "cells",
+      "block": "sk_drive_nozzle",
+      "meta": 2,
+      "at": [
+       [
+        -2,
+        0,
+        5
+       ],
+       [
+        -2,
+        1,
+        5
+       ],
+       [
+        0,
+        0,
+        5
+       ],
+       [
+        0,
+        1,
+        5
+       ],
+       [
+        2,
+        0,
+        5
+       ],
+       [
+        2,
+        1,
+        5
+       ]
+      ]
+     }
+    ]
+   },
+   "family": "engines"
+  },
+  "hab_portal": {
+   "kind": "hab",
+   "name": "Portal Hab",
+   "length": 9,
+   "halfWidth": 4,
+   "roof": 3,
+   "snaps": {
+    "fore": [
+     "cockpit",
+     "hab",
+     "corridor"
+    ],
+    "aft": [
+     "engine",
+     "hab",
+     "cargo",
+     "corridor"
+    ],
+    "port": [
+     "wing",
+     "thrusters"
+    ],
+    "starboard": [
+     "wing",
+     "thrusters"
+    ],
+    "top": [
+     "scanner",
+     "shield",
+     "turret"
+    ],
+    "belly": [
+     "legs",
+     "turret",
+     "lift"
+    ]
+   },
+   "params": {
+    "outline": [
+     4.45,
+     5.0,
+     -0.6,
+     3.6,
+     4.0,
+     4.6
+    ],
+    "door": [
+     -1,
+     1,
+     5,
+     3
+    ],
+    "doorThick": 1.0,
+    "windows": [
+     [
+      1,
+      2,
+      5,
+      2,
+      3
+     ]
+    ],
+    "roofSteps": [
+     0.25,
+     0.45,
+     0.65
+    ],
+    "roofEnd": 8.0,
+    "flankSeed": 7,
+    "mast": [
+     2.6,
+     6.4
+    ]
+   },
+   "variants": [
+    {},
+    {
+     "roofSteps": [
+      0.35,
+      0.35,
+      0.6
+     ],
+     "flankSeed": 17
+    },
+    {
+     "roofSteps": [
+      0.2,
+      0.55,
+      0.45
+     ],
+     "flankSeed": 27,
+     "mast": [
+      -2.6,
+      5.4
+     ]
+    }
+   ],
+   "stats": {
+    "cargo": 9,
+    "crew": 2
+   },
+   "interior": {
+    "shell": [
+     0,
+     8
+    ],
+    "wall": "sk_frame_wood",
+    "roofBlock": "sk_frame_wood",
+    "ops": [
+     {
+      "op": "wall",
+      "z": 5,
+      "block": "sk_frame_wood",
+      "open": [
+       1,
+       2
+      ]
+     },
+     {
+      "op": "door",
+      "side": -1,
+      "z0": 1,
+      "z1": 4,
+      "h": 3,
+      "cut": 1
+     },
+     {
+      "op": "cells",
+      "block": "sk_frame_glass",
+      "at": [
+       [
+        4,
+        2,
+        2
+       ],
+       [
+        4,
+        2,
+        3
+       ],
+       [
+        4,
+        2,
+        4
+       ]
+      ]
+     }
+    ]
+   },
+   "family": "habs"
+  },
+  "legs_squat": {
+   "kind": "legs",
+   "name": "Squat Landing Legs",
+   "params": {
+    "at": [
+     [
+      3.1,
+      3.7
+     ]
+    ],
+    "ground": -1.95
+   },
+   "variants": [
+    {}
+   ],
+   "stats": {},
+   "family": "legs"
+  },
+  "legs_crawler": {
+   "kind": "legs",
+   "name": "Crawler Gear",
+   "params": {
+    "at": [
+     [
+      2.9,
+      3.7
+     ]
+    ],
+    "ground": -1.95
+   },
+   "variants": [
+    {},
+    {
+     "at": [
+      [
+       3.1,
+       3.5
+      ]
+     ]
+    }
+   ],
+   "stats": {
+    "agility": -0.1
+   },
+   "family": "legs"
+  },
+  "legs_pods": {
+   "kind": "legs",
+   "name": "Pod Gear",
+   "params": {
+    "at": [
+     [
+      2.6,
+      3.7
+     ]
+    ],
+    "ground": -1.95
+   },
+   "variants": [
+    {},
+    {
+     "at": [
+      [
+       2.9,
+       3.7
+      ]
+     ]
+    }
+   ],
+   "stats": {},
+   "family": "legs"
+  },
+  "legs_wheels": {
+   "kind": "legs",
+   "name": "Wheel Pad Gear",
+   "params": {
+    "at": [
+     [
+      3.2,
+      3.7
+     ]
+    ],
+    "ground": -1.95
+   },
+   "variants": [
+    {},
+    {
+     "at": [
+      [
+       3.4,
+       3.7
+      ]
+     ]
+    }
+   ],
+   "stats": {
+    "agility": 0.1
+   },
+   "family": "legs"
+  },
+  "lift_platform": {
+   "kind": "lift",
+   "name": "Belly Lift",
+   "params": {
+    "at": [
+     0.0,
+     6.5
+    ],
+    "size": 2.4
+   },
+   "variants": [
+    {},
+    {
+     "size": 2.0
+    }
+   ],
+   "stats": {
+    "cargo": 1
+   },
+   "interior": {
+    "ops": [
+     {
+      "op": "cells",
+      "block": "sk_floor_hatch",
+      "at": [
+       [
+        0,
+        -1,
+        6
+       ]
+      ]
+     }
+    ]
+   },
+   "family": "lifts"
+  },
+  "thrusters_stack3": {
+   "kind": "thrusters",
+   "name": "Triple Thruster Stack",
+   "params": {
+    "x": 4.85,
+    "y0": -0.1,
+    "pitch": 1.5,
+    "r": 0.74,
+    "z0": 2.5,
+    "z1": 6.9,
+    "n": 3,
+    "plume": 3.8
+   },
+   "variants": [
+    {},
+    {
+     "r": 0.72,
+     "z0": 2.7
+    },
+    {
+     "pitch": 1.48,
+     "z1": 7.1
+    }
+   ],
+   "stats": {
+    "speed": 0.5
+   },
+   "family": "thrusters"
+  },
+  "wing_swept": {
+   "kind": "wing",
+   "name": "Swept Wing",
+   "params": {
+    "x": 4.75,
+    "y": -1.2,
+    "z0": -2.6,
+    "z1": 5.0,
+    "span": 4.0,
+    "tz0": 2.3,
+    "tz1": 4.9,
+    "droop": 0.18,
+    "thick": 0.64,
+    "tipThick": 0.3
+   },
+   "variants": [
+    {},
+    {
+     "span": 3.6,
+     "tz0": 1.6,
+     "tz1": 4.6
+    },
+    {
+     "span": 4.3,
+     "tz0": 2.8,
+     "tz1": 5.0,
+     "droop": 0.3
+    }
+   ],
+   "stats": {
+    "agility": 0.5
+   },
+   "family": "wings"
+  }
+ },
+ "assemblies": {
+  "scout": {
+   "spine": [
+    {
+     "module": "cockpit_glazed",
+     "z": -10
+    },
+    {
+     "module": "hab_portal",
+     "z": -3
+    },
+    {
+     "module": "engine_cowled",
+     "z": 6
+    }
+   ],
+   "mounts": [
+    {
+     "module": "wing_swept",
+     "on": 2,
+     "face": "port"
+    },
+    {
+     "module": "wing_swept",
+     "on": 2,
+     "face": "starboard"
+    },
+    {
+     "module": "thrusters_stack3",
+     "on": 2,
+     "face": "port"
+    },
+    {
+     "module": "thrusters_stack3",
+     "on": 2,
+     "face": "starboard"
+    },
+    {
+     "module": "legs_squat",
+     "on": 0,
+     "face": "belly"
+    },
+    {
+     "module": "legs_squat",
+     "on": 1,
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        3.1,
+        7.6
+       ]
+      ]
+     }
+    },
+    {
+     "module": "legs_squat",
+     "on": 2,
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        2.6,
+        3.8
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "test_long": {
+   "spine": [
+    {
+     "module": "cockpit_glazed",
+     "z": -10
+    },
+    {
+     "module": "hab_portal",
+     "z": -3
+    },
+    {
+     "module": "hab_portal",
+     "z": 6
+    },
+    {
+     "module": "engine_cowled",
+     "z": 15
+    }
+   ],
+   "mounts": [
+    {
+     "module": "wing_swept",
+     "on": 3,
+     "face": "port"
+    },
+    {
+     "module": "wing_swept",
+     "on": 3,
+     "face": "starboard"
+    },
+    {
+     "module": "thrusters_stack3",
+     "on": 3,
+     "face": "port"
+    },
+    {
+     "module": "thrusters_stack3",
+     "on": 3,
+     "face": "starboard"
+    },
+    {
+     "module": "legs_squat",
+     "on": 0,
+     "face": "belly"
+    },
+    {
+     "module": "legs_squat",
+     "on": 2,
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        3.1,
+        7.6
+       ]
+      ]
+     }
+    },
+    {
+     "module": "legs_squat",
+     "on": 3,
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        2.6,
+        3.8
+       ]
+      ]
+     }
+    },
+    {
+     "module": "lift_platform",
+     "on": 2,
+     "face": "belly"
+    }
+   ]
+  },
+  "showcase_gear": {
+   "spine": [
+    {
+     "module": "cockpit_glazed",
+     "z": -10
+    },
+    {
+     "module": "hab_portal",
+     "z": -3
+    },
+    {
+     "module": "engine_cowled",
+     "z": 6
+    }
+   ],
+   "mounts": [
+    {
+     "module": "wing_swept",
+     "on": 2,
+     "face": "port"
+    },
+    {
+     "module": "wing_swept",
+     "on": 2,
+     "face": "starboard"
+    },
+    {
+     "module": "thrusters_stack3",
+     "on": 2,
+     "face": "port"
+    },
+    {
+     "module": "thrusters_stack3",
+     "on": 2,
+     "face": "starboard"
+    },
+    {
+     "module": "legs_wheels",
+     "on": 0,
+     "face": "belly"
+    },
+    {
+     "module": "legs_crawler",
+     "on": 1,
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        2.9,
+        7.6
+       ]
+      ]
+     }
+    },
+    {
+     "module": "legs_pods",
+     "on": 2,
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        2.6,
+        3.8
+       ]
+      ]
+     }
+    },
+    {
+     "module": "lift_platform",
+     "on": 1,
+     "face": "belly"
+    }
+   ]
+  }
+ }
+}

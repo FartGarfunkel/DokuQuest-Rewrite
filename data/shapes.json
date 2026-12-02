@@ -20897,6 +20897,256 @@
     "side": "sk_metal_dark",
     "end": "sk_metal_dark"
    }
+  ],
+  "sk_fabricator_box": [
+   {
+    "b": [
+     0.5,
+     0,
+     0.5,
+     15.5,
+     9.5,
+     15.5
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "sk_life_support_box": [
+   {
+    "b": [
+     0.5,
+     0,
+     0.5,
+     15.5,
+     15.5,
+     14.5
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "sk_nav_table_box": [
+   {
+    "b": [
+     1,
+     0,
+     1,
+     15,
+     8.5,
+     15
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "sk_holo_box": [
+   {
+    "b": [
+     3,
+     0,
+     3.5,
+     13,
+     8,
+     12.5
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "sk_railing": [
+   {
+    "b": [
+     0,
+     0,
+     11,
+     16,
+     17,
+     16
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   }
+  ],
+  "sk_shop_counter": [
+   {
+    "b": [
+     0,
+     0,
+     0,
+     16,
+     15.5,
+     16
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "sk_floodlight": [
+   {
+    "b": [
+     4,
+     3,
+     4,
+     12,
+     16,
+     12
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "sk_pad_post": [
+   {
+    "b": [
+     4,
+     0,
+     4,
+     12,
+     14,
+     12
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   }
+  ],
+  "sk_plant_pot": [
+   {
+    "b": [
+     4,
+     0,
+     4,
+     12,
+     10,
+     12
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   }
+  ],
+  "sk_bench": [
+   {
+    "b": [
+     0,
+     0,
+     3,
+     16,
+     8,
+     13
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "sk_standing_lamp": [
+   {
+    "b": [
+     6,
+     0,
+     6,
+     10,
+     16,
+     10
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   }
+  ],
+  "sk_kiosk": [
+   {
+    "b": [
+     3,
+     0,
+     3,
+     13,
+     16,
+     13
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "sk_job_board": [
+   {
+    "b": [
+     0,
+     1,
+     0,
+     16,
+     15,
+     2
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "sk_console": [
+   {
+    "b": [
+     0,
+     0,
+     1,
+     16,
+     14,
+     15
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "sk_pump": [
+   {
+    "b": [
+     2,
+     0,
+     2,
+     14,
+     16,
+     14
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "sk_med_pod": [
+   {
+    "b": [
+     2,
+     0,
+     2,
+     14,
+     16,
+     14
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   }
+  ],
+  "sk_stair": [
+   {
+    "b": [
+     0,
+     0,
+     0,
+     16,
+     8,
+     16
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   },
+   {
+    "b": [
+     0,
+     8,
+     0,
+     16,
+     16,
+     8
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
   ]
  }
 }

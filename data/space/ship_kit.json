@@ -321,6 +321,17 @@
    "turns": false
   },
   {
+   "key": "sk_air_curtain",
+   "group": "door",
+   "glow": true,
+   "model": null,
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": true,
+   "turns": false
+  },
+  {
    "key": "sk_floor_hatch",
    "group": "door",
    "glow": false,
@@ -665,6 +676,28 @@
    "turns": false
   },
   {
+   "key": "sk_holo_scan",
+   "group": "console",
+   "glow": true,
+   "model": "sk_holo_box",
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_holo_ship",
+   "group": "console",
+   "glow": true,
+   "model": "sk_holo_box",
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
    "key": "sk_star_table",
    "group": "console",
    "glow": false,
@@ -713,6 +746,50 @@
    "group": "storage",
    "glow": false,
    "model": "sk_clutter",
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_drive_base",
+   "group": "machine",
+   "glow": false,
+   "model": "sk_full_cell",
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_drive_coil",
+   "group": "machine",
+   "glow": true,
+   "model": "sk_full_cell",
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_drive_cap",
+   "group": "machine",
+   "glow": false,
+   "model": "sk_full_cell",
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
+   "key": "sk_mended_panel",
+   "group": "machine",
+   "glow": true,
+   "model": "sk_full_cell",
    "container": 0,
    "seat": 0,
    "helm": false,

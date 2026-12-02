@@ -233,30 +233,8 @@ private:
     }
   }
   void classify(const Registry& R) {
-    // what each block says of the room it stands in (its strips' colours: render/skin_mesh.h SkinTag)
-    tags.assign(R.blocks.size(), 0);
-    for (size_t i = 1; i < R.blocks.size(); i++) {
-      const BlockDef& b = R.blocks[i]; const std::string& k = b.key; const BlockId id = (BlockId)i;
-      auto has = [&](const char* t) { return k.find(t) != std::string::npos; };
-      if (b.has("helm") || b.has("navTable") || has("helm_console") || has("ship_computer") || has("star_table")) tags[i] = TAG_BRIDGE;
-      else if (has("med_bay") || has("cryo")) tags[i] = TAG_MED;
-      else if (has("fuel_tank") || has("breaker") || has("refinery") || has("drive") || has("life_support")) tags[i] = TAG_ENGINE;
-      else if (has("galley")) tags[i] = TAG_GALLEY;
-      else if (bhas(id, BF::Bed)) tags[i] = TAG_CABIN;
-      else if (bhas(id, BF::Container)) tags[i] = TAG_CARGO;
-    }
-    kinds.assign(R.blocks.size(), (i8)SKIN_OTHER);
-    for (size_t i = 0; i < R.blocks.size(); i++) {
-      const BlockDef& b = R.blocks[i];
-      const std::string k = b.str("skin");
-      const BlockId id = (BlockId)i;
-      if (k == "wall") kinds[i] = b.str("skinFamily") == "wood" ? SKIN_WALL_WOOD : SKIN_WALL; else if (k == "floor") kinds[i] = SKIN_FLOOR; else if (k == "window") kinds[i] = SKIN_WINDOW;
-      else if (k == "canopy" || b.has("skinSolid")) kinds[i] = SKIN_OTHER;   // (a canopy bay's glass cell, a burnt panel: solid, closes its room, dressed by its model)
-      else if (k == "lamp" || b.has("skinLamp")) kinds[i] = R.tLight[id] > 0 ? SKIN_LAMP_ON : SKIN_LAMP_OFF;   // (set into a frame: a trough segment)
-      else if (i != AIR && (bhas(id, BF::Door) || R.tShape[id] == ShapeKind::Door || R.tShape[id] == ShapeKind::Trapdoor)) kinds[i] = SKIN_DOOR;
-      else if (i == AIR || !b.solid || b.has("lowpoly") || (b.render != Render::Cube && b.render != Render::Cutout) || R.tShape[id]) kinds[i] = SKIN_AIR;
-      if (!k.empty()) anySkin = true;
-    }
+    skinClassify(kinds, tags);
+    for (size_t i = 0; i < R.blocks.size(); i++) if (!R.blocks[i].str("skin").empty()) anySkin = true;
     kindsP = std::make_shared<std::vector<i8>>(kinds); tagsP = std::make_shared<std::vector<i8>>(tags);
   }
   bool skinKind(BlockId b) const { return b < kinds.size() && ((kinds[b] >= SKIN_WALL && kinds[b] <= SKIN_WINDOW) || kinds[b] == SKIN_WALL_WOOD); }
