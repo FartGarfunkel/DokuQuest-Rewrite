@@ -30,6 +30,8 @@ enum class Purpose : u32 {
   // what grows and lives there
   Flora = 0x54000001u, Decor = 0x54000002u, Placement = 0x54000003u, Life = 0x54000004u, Species = 0x54000005u,
   Individual = 0x54000006u,
+  // a rolled world's own (gen/far_life.h): its ground's colours, its plants, its creatures, its boss, its weather
+  FarGround = 0x54000007u, FarFlora = 0x54000008u, FarFauna = 0x54000009u, Boss = 0x5400000Au, FarWeather = 0x5400000Bu,
   // places on the land
   Places = 0x55000001u, Settlement = 0x55000002u, Structure = 0x55000003u,
   // things made by seed

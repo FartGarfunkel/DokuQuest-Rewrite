@@ -1,5 +1,6 @@
 // gen/planet_record.cpp — see planet_record.h.
 #include "gen/planet_record.h"
+#include "gen/far_life.h"
 #include "gen/space_bodies.h"
 #include "common/seeds.h"
 #include <algorithm>
@@ -138,7 +139,7 @@ bool planetAddressOf(const std::string& key, i32 worldSeed, PlanetAddress& out) 
   const StarSystem* S = systemOfWorld(key);
   if (!S) return false;
   out.system = S->key; out.systemIndex = S->index; out.ring = S->ring;
-  for (size_t j = 0; j < S->worlds.size(); j++) if (S->worlds[j] == key) out.body = (int)j;
+  for (size_t j = 0; j < S->worlds.size(); j++) if (S->worlds[j] == key) { out.body = (int)j; farMoonAddress(*S, (int)j, out); }   // (a moon: its planet's body, its own number and kind)
   out.starClass = S->cls;   // (a near star's from its kind: planet_kinds.json starClasses; an open star's rolled with it)
   out.coreLy = S->open ? S->coreLy : 45000 - 400.0 * S->ring;   // (the near stars' records keep the place they were first rolled at)
   return true;
@@ -351,6 +352,8 @@ PlanetRecord rollPlanet(const PlanetAddress& a) {
     json ores = json::array();
     for (const PlanetResource& p : R.resources) ores.push_back({{"block", p.block}, {"from", p.from}, {"to", p.to}, {"per", p.per}, {"size", p.size}, {"tier", p.tier}});
     R.land["ores"] = ores;
+    // its own ground, plants, decor, creatures, boss and weather (gen/far_life.h)
+    farLifeApply(R, a);
   }
   return R;
 }

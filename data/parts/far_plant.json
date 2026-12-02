@@ -1,0 +1,7761 @@
+{
+ "_doc": "The far worlds' plants as fixed trees of the plant kit (tools/port/far_life.py writes it): each a block's (blocks.json \"plantTree\").",
+ "family": "plant",
+ "trees": {
+  "far_blades_green": {
+   "kit": "plant",
+   "rig": "tuft",
+   "version": 1,
+   "block": "far_blades_green",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     8,
+     12
+    ],
+    "height": [
+     0.3,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_frond_green": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_frond_green",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "frond"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.8,
+     1.3
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bloom_green": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bloom_green",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "flower"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.35,
+     0.65
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     3
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bulb_green": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bulb_green",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "bulb"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     6
+    ],
+    "height": [
+     0.25,
+     0.4
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_shrub_green": {
+   "kit": "plant",
+   "rig": "bush",
+   "version": 1,
+   "block": "far_shrub_green",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "lump"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.35,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_spines_green": {
+   "kit": "plant",
+   "rig": "column",
+   "version": 1,
+   "block": "far_spines_green",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "crown"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_fungus_green": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_fungus_green",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tendril_green": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_tendril_green",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     5
+    ],
+    "height": [
+     1.0,
+     1.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     2.4,
+     3.4
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     0.7,
+     0.7
+    ]
+   }
+  },
+  "far_sponge_green": {
+   "kit": "plant",
+   "rig": "mound",
+   "version": 1,
+   "block": "far_sponge_green",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_glowhorn_green": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_glowhorn_green",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     6
+    ],
+    "height": [
+     0.6,
+     1.2
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     1.1,
+     1.6
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1.2,
+     1.2
+    ]
+   }
+  },
+  "far_pod_green": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_pod_green",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "pod"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.22,
+     0.22
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1.0,
+     1.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tree_round_green": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_round_green",
+   "sway": true,
+   "crown": "round",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_tiers_green": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_tiers_green",
+   "sway": true,
+   "crown": "tiers",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_umbrella_green": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_umbrella_green",
+   "sway": true,
+   "crown": "umbrella",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_cap_green": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_tree_cap_green",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.6,
+     2.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_blades_olive": {
+   "kit": "plant",
+   "rig": "tuft",
+   "version": 1,
+   "block": "far_blades_olive",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     8,
+     12
+    ],
+    "height": [
+     0.3,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_frond_olive": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_frond_olive",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "frond"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.8,
+     1.3
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bloom_olive": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bloom_olive",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "flower"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.35,
+     0.65
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     3
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bulb_olive": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bulb_olive",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "bulb"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     6
+    ],
+    "height": [
+     0.25,
+     0.4
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_shrub_olive": {
+   "kit": "plant",
+   "rig": "bush",
+   "version": 1,
+   "block": "far_shrub_olive",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "lump"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.35,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_spines_olive": {
+   "kit": "plant",
+   "rig": "column",
+   "version": 1,
+   "block": "far_spines_olive",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "crown"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_fungus_olive": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_fungus_olive",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tendril_olive": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_tendril_olive",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     5
+    ],
+    "height": [
+     1.0,
+     1.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     2.4,
+     3.4
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     0.7,
+     0.7
+    ]
+   }
+  },
+  "far_sponge_olive": {
+   "kit": "plant",
+   "rig": "mound",
+   "version": 1,
+   "block": "far_sponge_olive",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_glowhorn_olive": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_glowhorn_olive",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     6
+    ],
+    "height": [
+     0.6,
+     1.2
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     1.1,
+     1.6
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1.2,
+     1.2
+    ]
+   }
+  },
+  "far_pod_olive": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_pod_olive",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "pod"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.22,
+     0.22
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1.0,
+     1.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tree_round_olive": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_round_olive",
+   "sway": true,
+   "crown": "round",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_tiers_olive": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_tiers_olive",
+   "sway": true,
+   "crown": "tiers",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_umbrella_olive": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_umbrella_olive",
+   "sway": true,
+   "crown": "umbrella",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_cap_olive": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_tree_cap_olive",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.6,
+     2.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_blades_teal": {
+   "kit": "plant",
+   "rig": "tuft",
+   "version": 1,
+   "block": "far_blades_teal",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     8,
+     12
+    ],
+    "height": [
+     0.3,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_frond_teal": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_frond_teal",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "frond"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.8,
+     1.3
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bloom_teal": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bloom_teal",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "flower"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.35,
+     0.65
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     3
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bulb_teal": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bulb_teal",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "bulb"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     6
+    ],
+    "height": [
+     0.25,
+     0.4
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_shrub_teal": {
+   "kit": "plant",
+   "rig": "bush",
+   "version": 1,
+   "block": "far_shrub_teal",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "lump"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.35,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_spines_teal": {
+   "kit": "plant",
+   "rig": "column",
+   "version": 1,
+   "block": "far_spines_teal",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "crown"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_fungus_teal": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_fungus_teal",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tendril_teal": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_tendril_teal",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     5
+    ],
+    "height": [
+     1.0,
+     1.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     2.4,
+     3.4
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     0.7,
+     0.7
+    ]
+   }
+  },
+  "far_sponge_teal": {
+   "kit": "plant",
+   "rig": "mound",
+   "version": 1,
+   "block": "far_sponge_teal",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_glowhorn_teal": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_glowhorn_teal",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     6
+    ],
+    "height": [
+     0.6,
+     1.2
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     1.1,
+     1.6
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1.2,
+     1.2
+    ]
+   }
+  },
+  "far_pod_teal": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_pod_teal",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "pod"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.22,
+     0.22
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1.0,
+     1.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tree_round_teal": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_round_teal",
+   "sway": true,
+   "crown": "round",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_tiers_teal": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_tiers_teal",
+   "sway": true,
+   "crown": "tiers",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_umbrella_teal": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_umbrella_teal",
+   "sway": true,
+   "crown": "umbrella",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_cap_teal": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_tree_cap_teal",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.6,
+     2.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_blades_blue": {
+   "kit": "plant",
+   "rig": "tuft",
+   "version": 1,
+   "block": "far_blades_blue",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     8,
+     12
+    ],
+    "height": [
+     0.3,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_frond_blue": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_frond_blue",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "frond"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.8,
+     1.3
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bloom_blue": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bloom_blue",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "flower"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.35,
+     0.65
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     3
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bulb_blue": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bulb_blue",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "bulb"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     6
+    ],
+    "height": [
+     0.25,
+     0.4
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_shrub_blue": {
+   "kit": "plant",
+   "rig": "bush",
+   "version": 1,
+   "block": "far_shrub_blue",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "lump"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.35,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_spines_blue": {
+   "kit": "plant",
+   "rig": "column",
+   "version": 1,
+   "block": "far_spines_blue",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "crown"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_fungus_blue": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_fungus_blue",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tendril_blue": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_tendril_blue",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     5
+    ],
+    "height": [
+     1.0,
+     1.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     2.4,
+     3.4
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     0.7,
+     0.7
+    ]
+   }
+  },
+  "far_sponge_blue": {
+   "kit": "plant",
+   "rig": "mound",
+   "version": 1,
+   "block": "far_sponge_blue",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_glowhorn_blue": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_glowhorn_blue",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     6
+    ],
+    "height": [
+     0.6,
+     1.2
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     1.1,
+     1.6
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1.2,
+     1.2
+    ]
+   }
+  },
+  "far_pod_blue": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_pod_blue",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "pod"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.22,
+     0.22
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1.0,
+     1.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tree_round_blue": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_round_blue",
+   "sway": true,
+   "crown": "round",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_tiers_blue": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_tiers_blue",
+   "sway": true,
+   "crown": "tiers",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_umbrella_blue": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_umbrella_blue",
+   "sway": true,
+   "crown": "umbrella",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_cap_blue": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_tree_cap_blue",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.6,
+     2.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_blades_purple": {
+   "kit": "plant",
+   "rig": "tuft",
+   "version": 1,
+   "block": "far_blades_purple",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     8,
+     12
+    ],
+    "height": [
+     0.3,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_frond_purple": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_frond_purple",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "frond"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.8,
+     1.3
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bloom_purple": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bloom_purple",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "flower"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.35,
+     0.65
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     3
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bulb_purple": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bulb_purple",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "bulb"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     6
+    ],
+    "height": [
+     0.25,
+     0.4
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_shrub_purple": {
+   "kit": "plant",
+   "rig": "bush",
+   "version": 1,
+   "block": "far_shrub_purple",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "lump"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.35,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_spines_purple": {
+   "kit": "plant",
+   "rig": "column",
+   "version": 1,
+   "block": "far_spines_purple",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "crown"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_fungus_purple": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_fungus_purple",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tendril_purple": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_tendril_purple",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     5
+    ],
+    "height": [
+     1.0,
+     1.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     2.4,
+     3.4
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     0.7,
+     0.7
+    ]
+   }
+  },
+  "far_sponge_purple": {
+   "kit": "plant",
+   "rig": "mound",
+   "version": 1,
+   "block": "far_sponge_purple",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_glowhorn_purple": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_glowhorn_purple",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     6
+    ],
+    "height": [
+     0.6,
+     1.2
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     1.1,
+     1.6
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1.2,
+     1.2
+    ]
+   }
+  },
+  "far_pod_purple": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_pod_purple",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "pod"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.22,
+     0.22
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1.0,
+     1.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tree_round_purple": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_round_purple",
+   "sway": true,
+   "crown": "round",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_tiers_purple": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_tiers_purple",
+   "sway": true,
+   "crown": "tiers",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_umbrella_purple": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_umbrella_purple",
+   "sway": true,
+   "crown": "umbrella",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_cap_purple": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_tree_cap_purple",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.6,
+     2.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_blades_pink": {
+   "kit": "plant",
+   "rig": "tuft",
+   "version": 1,
+   "block": "far_blades_pink",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     8,
+     12
+    ],
+    "height": [
+     0.3,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_frond_pink": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_frond_pink",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "frond"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.8,
+     1.3
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bloom_pink": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bloom_pink",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "flower"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.35,
+     0.65
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     3
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bulb_pink": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bulb_pink",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "bulb"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     6
+    ],
+    "height": [
+     0.25,
+     0.4
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_shrub_pink": {
+   "kit": "plant",
+   "rig": "bush",
+   "version": 1,
+   "block": "far_shrub_pink",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "lump"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.35,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_spines_pink": {
+   "kit": "plant",
+   "rig": "column",
+   "version": 1,
+   "block": "far_spines_pink",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "crown"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_fungus_pink": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_fungus_pink",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tendril_pink": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_tendril_pink",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     5
+    ],
+    "height": [
+     1.0,
+     1.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     2.4,
+     3.4
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     0.7,
+     0.7
+    ]
+   }
+  },
+  "far_sponge_pink": {
+   "kit": "plant",
+   "rig": "mound",
+   "version": 1,
+   "block": "far_sponge_pink",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_glowhorn_pink": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_glowhorn_pink",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     6
+    ],
+    "height": [
+     0.6,
+     1.2
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     1.1,
+     1.6
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1.2,
+     1.2
+    ]
+   }
+  },
+  "far_pod_pink": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_pod_pink",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "pod"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.22,
+     0.22
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1.0,
+     1.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tree_round_pink": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_round_pink",
+   "sway": true,
+   "crown": "round",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_tiers_pink": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_tiers_pink",
+   "sway": true,
+   "crown": "tiers",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_umbrella_pink": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_umbrella_pink",
+   "sway": true,
+   "crown": "umbrella",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_cap_pink": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_tree_cap_pink",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.6,
+     2.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_blades_red": {
+   "kit": "plant",
+   "rig": "tuft",
+   "version": 1,
+   "block": "far_blades_red",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     8,
+     12
+    ],
+    "height": [
+     0.3,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_frond_red": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_frond_red",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "frond"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.8,
+     1.3
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bloom_red": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bloom_red",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "flower"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.35,
+     0.65
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     3
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bulb_red": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bulb_red",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "bulb"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     6
+    ],
+    "height": [
+     0.25,
+     0.4
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_shrub_red": {
+   "kit": "plant",
+   "rig": "bush",
+   "version": 1,
+   "block": "far_shrub_red",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "lump"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.35,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_spines_red": {
+   "kit": "plant",
+   "rig": "column",
+   "version": 1,
+   "block": "far_spines_red",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "crown"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_fungus_red": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_fungus_red",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tendril_red": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_tendril_red",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     5
+    ],
+    "height": [
+     1.0,
+     1.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     2.4,
+     3.4
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     0.7,
+     0.7
+    ]
+   }
+  },
+  "far_sponge_red": {
+   "kit": "plant",
+   "rig": "mound",
+   "version": 1,
+   "block": "far_sponge_red",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_glowhorn_red": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_glowhorn_red",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     6
+    ],
+    "height": [
+     0.6,
+     1.2
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     1.1,
+     1.6
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1.2,
+     1.2
+    ]
+   }
+  },
+  "far_pod_red": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_pod_red",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "pod"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.22,
+     0.22
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1.0,
+     1.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tree_round_red": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_round_red",
+   "sway": true,
+   "crown": "round",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_tiers_red": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_tiers_red",
+   "sway": true,
+   "crown": "tiers",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_umbrella_red": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_umbrella_red",
+   "sway": true,
+   "crown": "umbrella",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_cap_red": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_tree_cap_red",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.6,
+     2.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_blades_orange": {
+   "kit": "plant",
+   "rig": "tuft",
+   "version": 1,
+   "block": "far_blades_orange",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     8,
+     12
+    ],
+    "height": [
+     0.3,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_frond_orange": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_frond_orange",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "frond"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.8,
+     1.3
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bloom_orange": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bloom_orange",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "flower"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.35,
+     0.65
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     3
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bulb_orange": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bulb_orange",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "bulb"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     6
+    ],
+    "height": [
+     0.25,
+     0.4
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_shrub_orange": {
+   "kit": "plant",
+   "rig": "bush",
+   "version": 1,
+   "block": "far_shrub_orange",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "lump"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.35,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_spines_orange": {
+   "kit": "plant",
+   "rig": "column",
+   "version": 1,
+   "block": "far_spines_orange",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "crown"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_fungus_orange": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_fungus_orange",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tendril_orange": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_tendril_orange",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     5
+    ],
+    "height": [
+     1.0,
+     1.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     2.4,
+     3.4
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     0.7,
+     0.7
+    ]
+   }
+  },
+  "far_sponge_orange": {
+   "kit": "plant",
+   "rig": "mound",
+   "version": 1,
+   "block": "far_sponge_orange",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_glowhorn_orange": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_glowhorn_orange",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     6
+    ],
+    "height": [
+     0.6,
+     1.2
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     1.1,
+     1.6
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1.2,
+     1.2
+    ]
+   }
+  },
+  "far_pod_orange": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_pod_orange",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "pod"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.22,
+     0.22
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1.0,
+     1.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tree_round_orange": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_round_orange",
+   "sway": true,
+   "crown": "round",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_tiers_orange": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_tiers_orange",
+   "sway": true,
+   "crown": "tiers",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_umbrella_orange": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_umbrella_orange",
+   "sway": true,
+   "crown": "umbrella",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_cap_orange": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_tree_cap_orange",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.6,
+     2.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_blades_yellow": {
+   "kit": "plant",
+   "rig": "tuft",
+   "version": 1,
+   "block": "far_blades_yellow",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     8,
+     12
+    ],
+    "height": [
+     0.3,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_frond_yellow": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_frond_yellow",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "frond"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.8,
+     1.3
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bloom_yellow": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bloom_yellow",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "flower"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.35,
+     0.65
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     3
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bulb_yellow": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bulb_yellow",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "bulb"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     6
+    ],
+    "height": [
+     0.25,
+     0.4
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_shrub_yellow": {
+   "kit": "plant",
+   "rig": "bush",
+   "version": 1,
+   "block": "far_shrub_yellow",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "lump"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.35,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_spines_yellow": {
+   "kit": "plant",
+   "rig": "column",
+   "version": 1,
+   "block": "far_spines_yellow",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "crown"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_fungus_yellow": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_fungus_yellow",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tendril_yellow": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_tendril_yellow",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     5
+    ],
+    "height": [
+     1.0,
+     1.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     2.4,
+     3.4
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     0.7,
+     0.7
+    ]
+   }
+  },
+  "far_sponge_yellow": {
+   "kit": "plant",
+   "rig": "mound",
+   "version": 1,
+   "block": "far_sponge_yellow",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_glowhorn_yellow": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_glowhorn_yellow",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     6
+    ],
+    "height": [
+     0.6,
+     1.2
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     1.1,
+     1.6
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1.2,
+     1.2
+    ]
+   }
+  },
+  "far_pod_yellow": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_pod_yellow",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "pod"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.22,
+     0.22
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1.0,
+     1.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tree_round_yellow": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_round_yellow",
+   "sway": true,
+   "crown": "round",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_tiers_yellow": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_tiers_yellow",
+   "sway": true,
+   "crown": "tiers",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_umbrella_yellow": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_umbrella_yellow",
+   "sway": true,
+   "crown": "umbrella",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_cap_yellow": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_tree_cap_yellow",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.6,
+     2.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_blades_pale": {
+   "kit": "plant",
+   "rig": "tuft",
+   "version": 1,
+   "block": "far_blades_pale",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     8,
+     12
+    ],
+    "height": [
+     0.3,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_frond_pale": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_frond_pale",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "frond"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.8,
+     1.3
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bloom_pale": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bloom_pale",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "flower"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.35,
+     0.65
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     3
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bulb_pale": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bulb_pale",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "bulb"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     6
+    ],
+    "height": [
+     0.25,
+     0.4
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_shrub_pale": {
+   "kit": "plant",
+   "rig": "bush",
+   "version": 1,
+   "block": "far_shrub_pale",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "lump"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.35,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_spines_pale": {
+   "kit": "plant",
+   "rig": "column",
+   "version": 1,
+   "block": "far_spines_pale",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "crown"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_fungus_pale": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_fungus_pale",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tendril_pale": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_tendril_pale",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     5
+    ],
+    "height": [
+     1.0,
+     1.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     2.4,
+     3.4
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     0.7,
+     0.7
+    ]
+   }
+  },
+  "far_sponge_pale": {
+   "kit": "plant",
+   "rig": "mound",
+   "version": 1,
+   "block": "far_sponge_pale",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_glowhorn_pale": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_glowhorn_pale",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     6
+    ],
+    "height": [
+     0.6,
+     1.2
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     1.1,
+     1.6
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1.2,
+     1.2
+    ]
+   }
+  },
+  "far_pod_pale": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_pod_pale",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "pod"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.22,
+     0.22
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1.0,
+     1.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tree_round_pale": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_round_pale",
+   "sway": true,
+   "crown": "round",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_tiers_pale": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_tiers_pale",
+   "sway": true,
+   "crown": "tiers",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_umbrella_pale": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_umbrella_pale",
+   "sway": true,
+   "crown": "umbrella",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_cap_pale": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_tree_cap_pale",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.6,
+     2.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_blades_dark": {
+   "kit": "plant",
+   "rig": "tuft",
+   "version": 1,
+   "block": "far_blades_dark",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     8,
+     12
+    ],
+    "height": [
+     0.3,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_frond_dark": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_frond_dark",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "frond"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.8,
+     1.3
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bloom_dark": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bloom_dark",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "flower"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.35,
+     0.65
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     3
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_bulb_dark": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_bulb_dark",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "bulb"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     6
+    ],
+    "height": [
+     0.25,
+     0.4
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_shrub_dark": {
+   "kit": "plant",
+   "rig": "bush",
+   "version": 1,
+   "block": "far_shrub_dark",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "lump"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.35,
+     0.7
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     1.3
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_spines_dark": {
+   "kit": "plant",
+   "rig": "column",
+   "version": 1,
+   "block": "far_spines_dark",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "crown"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_fungus_dark": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_fungus_dark",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tendril_dark": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_tendril_dark",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     5
+    ],
+    "height": [
+     1.0,
+     1.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     2.4,
+     3.4
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     0.7,
+     0.7
+    ]
+   }
+  },
+  "far_sponge_dark": {
+   "kit": "plant",
+   "rig": "mound",
+   "version": 1,
+   "block": "far_sponge_dark",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_glowhorn_dark": {
+   "kit": "plant",
+   "rig": "curls",
+   "version": 1,
+   "block": "far_glowhorn_dark",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "glow"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     3,
+     6
+    ],
+    "height": [
+     0.6,
+     1.2
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     1.1,
+     1.6
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "width": [
+     1.2,
+     1.2
+    ]
+   }
+  },
+  "far_pod_dark": {
+   "kit": "plant",
+   "rig": "rosette",
+   "version": 1,
+   "block": "far_pod_dark",
+   "sway": true,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "broad"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "pod"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     4,
+     4
+    ],
+    "height": [
+     0.22,
+     0.22
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     1,
+     1
+    ],
+    "scale": [
+     1.0,
+     1.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  },
+  "far_tree_round_dark": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_round_dark",
+   "sway": true,
+   "crown": "round",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_tiers_dark": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_tiers_dark",
+   "sway": true,
+   "crown": "tiers",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_umbrella_dark": {
+   "kit": "plant",
+   "rig": "tree",
+   "version": 1,
+   "block": "far_tree_umbrella_dark",
+   "sway": true,
+   "crown": "umbrella",
+   "slots": [],
+   "ranges": {
+    "scale": [
+     0.85,
+     1.25
+    ]
+   }
+  },
+  "far_tree_cap_dark": {
+   "kit": "plant",
+   "rig": "stalk",
+   "version": 1,
+   "block": "far_tree_cap_dark",
+   "sway": false,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "cap"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.6
+    ],
+    "spread": [
+     0.3,
+     0.8
+    ],
+    "curl": [
+     0,
+     0
+    ],
+    "heads": [
+     0,
+     0
+    ],
+    "scale": [
+     1.6,
+     2.4
+    ],
+    "width": [
+     1,
+     1
+    ]
+   }
+  }
+ }
+}

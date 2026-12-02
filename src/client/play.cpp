@@ -2,6 +2,7 @@
 #include <cstdlib>
 // client/play.cpp — local player glue (input -> PlayerController, camera). The rules are in sim/.
 #include "client/play.h"
+#include "render/travel_fx.h"
 #include "assets/cape_tex.h"
 #include "client/app.h"
 #include "ui/screen.h"
@@ -169,7 +170,7 @@ void clientPlayerCamera(GameSession& s, Camera& cam, double dtd) {
   float sx = 0, sy = 0;
   if (c.shakeAmt > 0) { sx = U(rng) * c.shakeAmt * 0.4f; sy = U(rng) * c.shakeAmt * 0.4f; c.shakeAmt = std::max(0.f, c.shakeAmt - dt * 1.5f); }
   float rx = std::cos(p.yaw), rz = -std::sin(p.yaw);
-  float fov = set.fov + (p.sprinting ? 6.f : 0.f);
+  float fov = set.fov + (p.sprinting ? 6.f : 0.f) + travelFovKick();   // (the drive's kick and the jump widen the view: render/travel_fx.h)
   if (c.bowPull > 0) fov -= std::min(1.f, c.bowPull) * 10;
   if (p.scoping) fov = set.fov * 0.1f;                       // through a spyglass: a tenth
   else if (st.zoomKey && !s.app.topScreen()) fov = set.fov * 0.25f;
