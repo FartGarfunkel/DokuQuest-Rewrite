@@ -1,0 +1,747 @@
+{
+ "_doc": "The plant and rock kits (render/mesh_flora.cpp, render/mesh_decor.cpp; tools/port/planet_life.py): each kit's plans, their slots with how often each variant turns up, their numbers' ranges, and the fixed species made from them (blocks.json \"plant\" and \"rock\"); the rocks' densities by kind of world, per chunk (from the references' own tables).",
+ "flora": {
+  "plans": {
+   "tuft": {
+    "leaf": {
+     "blade": 4,
+     "broad": 1
+    },
+    "head": {
+     "none": 5,
+     "puff": 2,
+     "glow": 1,
+     "flower": 1
+    },
+    "count": [
+     6,
+     13
+    ],
+    "height": [
+     0.18,
+     0.8
+    ]
+   },
+   "bush": {
+    "leaf": {
+     "lump": 4,
+     "blade": 1
+    },
+    "head": {
+     "none": 4,
+     "glow": 1,
+     "bulb": 1
+    },
+    "count": [
+     4,
+     9
+    ],
+    "height": [
+     0.25,
+     0.7
+    ]
+   },
+   "rosette": {
+    "leaf": {
+     "blade": 2,
+     "broad": 2,
+     "frond": 2
+    },
+    "head": {
+     "flower": 3,
+     "pod": 1,
+     "bulb": 1,
+     "none": 1
+    },
+    "count": [
+     3,
+     8
+    ],
+    "height": [
+     0.2,
+     1.3
+    ],
+    "heads": [
+     0,
+     3
+    ]
+   },
+   "column": {
+    "head": {
+     "crown": 3,
+     "flower": 1,
+     "none": 1
+    },
+    "stack": [
+     1,
+     4
+    ]
+   },
+   "stalk": {
+    "head": {
+     "cap": 4,
+     "glow": 1,
+     "bulb": 1
+    },
+    "stack": [
+     1,
+     5
+    ]
+   },
+   "curls": {
+    "head": {
+     "glow": 3,
+     "bulb": 1,
+     "flower": 1,
+     "none": 1
+    },
+    "count": [
+     2,
+     6
+    ],
+    "height": [
+     0.5,
+     1.8
+    ],
+    "curl": [
+     0.8,
+     3.6
+    ]
+   },
+   "mound": {
+    "head": {
+     "none": 4,
+     "glow": 1,
+     "puff": 1
+    }
+   }
+  },
+  "rare": 0.1,
+  "species": {
+   "rust_grass": {
+    "plan": "tuft",
+    "leaf": "blade",
+    "head": "none",
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.22,
+     0.5
+    ],
+    "spread": [
+     0.4,
+     0.9
+    ]
+   },
+   "dust_scrub": {
+    "plan": "bush",
+    "leaf": "lump",
+    "head": "none",
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.3,
+     0.55
+    ]
+   },
+   "rust_spines": {
+    "plan": "column",
+    "head": "crown",
+    "sway": false
+   },
+   "dust_bloom": {
+    "plan": "rosette",
+    "leaf": "blade",
+    "head": "flower",
+    "count": 4,
+    "height": [
+     0.3,
+     0.55
+    ],
+    "heads": [
+     1,
+     3
+    ]
+   },
+   "cloud_fern": {
+    "plan": "rosette",
+    "leaf": "frond",
+    "head": "none",
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.55,
+     0.85
+    ],
+    "heads": 0
+   },
+   "thane_bloom": {
+    "plan": "rosette",
+    "leaf": "blade",
+    "head": "flower",
+    "count": 4,
+    "height": [
+     0.3,
+     0.55
+    ],
+    "heads": [
+     1,
+     3
+    ]
+   },
+   "ash_grass": {
+    "plan": "tuft",
+    "leaf": "blade",
+    "head": "none",
+    "count": [
+     6,
+     9
+    ],
+    "height": [
+     0.18,
+     0.4
+    ]
+   },
+   "cinder_bush": {
+    "plan": "bush",
+    "leaf": "lump",
+    "head": "glow",
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.3,
+     0.55
+    ],
+    "scale": [
+     0.9,
+     1.2
+    ]
+   },
+   "fire_fruit_plant": {
+    "plan": "rosette",
+    "leaf": "broad",
+    "head": "pod",
+    "count": 4,
+    "height": 0.22,
+    "heads": 1,
+    "scale": [
+     0.8,
+     1.0
+    ]
+   },
+   "lush_grass": {
+    "plan": "tuft",
+    "leaf": "blade",
+    "head": "puff",
+    "count": [
+     9,
+     13
+    ],
+    "height": [
+     0.35,
+     0.75
+    ],
+    "heads": [
+     0,
+     2
+    ]
+   },
+   "lush_frond": {
+    "plan": "rosette",
+    "leaf": "frond",
+    "head": "none",
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.85,
+     1.3
+    ],
+    "heads": 0,
+    "scale": [
+     1.0,
+     1.3
+    ]
+   },
+   "lush_bloom": {
+    "plan": "rosette",
+    "leaf": "blade",
+    "head": "flower",
+    "count": 4,
+    "height": [
+     0.3,
+     0.55
+    ],
+    "heads": [
+     1,
+     3
+    ]
+   },
+   "frost_grass": {
+    "plan": "tuft",
+    "leaf": "blade",
+    "head": "none",
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.2,
+     0.45
+    ],
+    "width": 1.3
+   },
+   "ice_shrub": {
+    "plan": "bush",
+    "leaf": "lump",
+    "head": "none",
+    "count": [
+     5,
+     8
+    ],
+    "height": [
+     0.3,
+     0.55
+    ],
+    "scale": [
+     0.8,
+     1.1
+    ]
+   },
+   "toxic_grass": {
+    "plan": "tuft",
+    "leaf": "blade",
+    "head": "none",
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.3,
+     0.7
+    ],
+    "width": 1.4
+   },
+   "fungal_tree": {
+    "plan": "stalk",
+    "head": "cap",
+    "sway": false
+   },
+   "spore_tendril": {
+    "plan": "curls",
+    "head": "glow",
+    "count": [
+     3,
+     5
+    ],
+    "height": [
+     1.0,
+     1.6
+    ],
+    "curl": [
+     2.4,
+     3.4
+    ],
+    "width": 0.7
+   },
+   "spore_sponge": {
+    "plan": "mound",
+    "head": "none",
+    "sway": false
+   },
+   "glow_grass": {
+    "plan": "tuft",
+    "leaf": "blade",
+    "head": "glow",
+    "count": [
+     7,
+     11
+    ],
+    "height": [
+     0.25,
+     0.5
+    ],
+    "heads": [
+     0,
+     1
+    ]
+   },
+   "glow_curve": {
+    "plan": "curls",
+    "head": "glow",
+    "count": [
+     3,
+     6
+    ],
+    "height": [
+     0.6,
+     1.2
+    ],
+    "curl": [
+     1.1,
+     1.6
+    ],
+    "width": 1.2
+   },
+   "chime_bloom": {
+    "plan": "rosette",
+    "leaf": "blade",
+    "head": "flower",
+    "count": 4,
+    "height": [
+     0.3,
+     0.55
+    ],
+    "heads": [
+     1,
+     3
+    ]
+   },
+   "hydro_pod": {
+    "plan": "rosette",
+    "leaf": "broad",
+    "head": "pod",
+    "count": 4,
+    "height": 0.22,
+    "heads": 1,
+    "scale": [
+     1.0,
+     1.4
+    ]
+   }
+  }
+ },
+ "rocks": {
+  "plans": {
+   "rocks": {
+    "count": [
+     2,
+     8
+    ],
+    "rough": [
+     0.12,
+     0.3
+    ],
+    "flat": [
+     0.6,
+     1.1
+    ]
+   },
+   "rock": {
+    "scale": [
+     0.7,
+     1.4
+    ],
+    "rough": [
+     0.08,
+     0.28
+    ],
+    "flat": [
+     0.5,
+     1.1
+    ],
+    "sides": [
+     5,
+     9
+    ]
+   },
+   "boulder": {
+    "scale": [
+     0.8,
+     1.5
+    ],
+    "rough": [
+     0.06,
+     0.2
+    ],
+    "flat": [
+     0.6,
+     1.2
+    ],
+    "sides": [
+     6,
+     10
+    ],
+    "satellites": [
+     0,
+     1
+    ]
+   },
+   "spire": {
+    "scale": [
+     0.4,
+     1.3
+    ],
+    "rough": [
+     0.04,
+     0.2
+    ],
+    "sides": [
+     5,
+     8
+    ],
+    "stack": [
+     1,
+     6
+    ]
+   },
+   "pillar": {
+    "stack": [
+     1,
+     4
+    ]
+   },
+   "formation": {
+    "scale": [
+     0.7,
+     1.5
+    ],
+    "stack": [
+     1,
+     3
+    ]
+   },
+   "vent": {},
+   "ribs": {},
+   "skull": {},
+   "wreck": {},
+   "snag": {
+    "stack": [
+     2,
+     5
+    ]
+   }
+  },
+  "byKind": {
+   "airless": {
+    "rocks": 11,
+    "rock": 5,
+    "boulder": 0.8,
+    "wreck": 0.04,
+    "pillar": 0.12
+   },
+   "dust": {
+    "rocks": 9,
+    "rock": 2.5,
+    "boulder": 0.4,
+    "spire": 0.35,
+    "ribs": 0.25,
+    "skull": 0.12
+   },
+   "volcanic": {
+    "rocks": 8,
+    "rock": 3,
+    "boulder": 0.8,
+    "spire": 4.5,
+    "vent": 0.5,
+    "snag": 1.2,
+    "formation": 0.2
+   },
+   "gas": {
+    "rocks": 6,
+    "boulder": 0.3,
+    "formation": 0.4,
+    "wreck": 0.06
+   },
+   "cave": {
+    "spire": 5
+   }
+  },
+  "species": {
+   "moon_stones": {
+    "count": [
+     3,
+     7
+    ],
+    "rough": 0.25,
+    "plan": "rocks"
+   },
+   "moon_rock": {
+    "scale": [
+     0.8,
+     1.25
+    ],
+    "rough": 0.2,
+    "flat": 0.85,
+    "plan": "rock"
+   },
+   "moon_boulder": {
+    "scale": [
+     0.9,
+     1.3
+    ],
+    "rough": 0.16,
+    "flat": 0.8,
+    "sides": 9,
+    "plan": "boulder"
+   },
+   "rime_formation": {
+    "scale": [
+     0.8,
+     1.1
+    ],
+    "plan": "formation"
+   },
+   "builder_pillar": {
+    "plan": "pillar"
+   },
+   "lander_wreck": {
+    "plan": "wreck"
+   },
+   "rust_stones": {
+    "count": [
+     2,
+     5
+    ],
+    "flat": 0.8,
+    "plan": "rocks"
+   },
+   "rust_rock": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": 0.12,
+    "flat": 0.6,
+    "sides": 6,
+    "plan": "rock"
+   },
+   "rust_boulder": {
+    "scale": [
+     0.9,
+     1.4
+    ],
+    "rough": 0.12,
+    "flat": 0.65,
+    "sides": 7,
+    "satellites": 0.8,
+    "plan": "boulder"
+   },
+   "rust_spire": {
+    "scale": [
+     0.9,
+     1.2
+    ],
+    "rough": 0.18,
+    "sides": 7,
+    "plan": "spire"
+   },
+   "fossil_ribs": {
+    "plan": "ribs"
+   },
+   "fossil_skull": {
+    "plan": "skull"
+   },
+   "crashed_probe": {
+    "plan": "wreck"
+   },
+   "ash_stones": {
+    "count": [
+     3,
+     6
+    ],
+    "rough": 0.3,
+    "plan": "rocks"
+   },
+   "ash_rock": {
+    "scale": [
+     0.8,
+     1.3
+    ],
+    "rough": 0.28,
+    "plan": "rock"
+   },
+   "basalt_boulder": {
+    "scale": [
+     0.9,
+     1.3
+    ],
+    "rough": 0.08,
+    "sides": 6,
+    "flat": 1.1,
+    "plan": "boulder"
+   },
+   "basalt_spire": {
+    "scale": [
+     0.75,
+     1.15
+    ],
+    "rough": 0.06,
+    "sides": 6,
+    "plan": "spire"
+   },
+   "ash_vent": {
+    "plan": "vent"
+   },
+   "charred_snag": {
+    "plan": "snag"
+   },
+   "fire_opal_formation": {
+    "plan": "formation"
+   },
+   "skyrock_stones": {
+    "count": [
+     2,
+     5
+    ],
+    "rough": 0.15,
+    "plan": "rocks"
+   },
+   "skyrock_boulder": {
+    "scale": [
+     0.8,
+     1.2
+    ],
+    "rough": 0.2,
+    "flat": 0.9,
+    "plan": "boulder"
+   },
+   "storm_formation": {
+    "scale": [
+     1.0,
+     1.4
+    ],
+    "plan": "formation"
+   },
+   "crashed_hull": {
+    "plan": "wreck"
+   },
+   "moon_stalagmite": {
+    "scale": [
+     0.45,
+     0.7
+    ],
+    "rough": 0.1,
+    "sides": 6,
+    "plan": "spire"
+   },
+   "rust_stalagmite": {
+    "scale": [
+     0.45,
+     0.7
+    ],
+    "rough": 0.1,
+    "sides": 6,
+    "plan": "spire"
+   },
+   "ash_stalagmite": {
+    "scale": [
+     0.45,
+     0.7
+    ],
+    "rough": 0.06,
+    "sides": 6,
+    "plan": "spire"
+   }
+  }
+ }
+}

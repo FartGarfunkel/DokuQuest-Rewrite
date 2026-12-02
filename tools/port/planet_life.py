@@ -30,7 +30,7 @@ def plant_pictures(P, out):
     out['block/rust_spines'] = two('cactus_side', (150, 132, 84), (236, 214, 160))
     out['block/dust_bloom'] = two('torchflower', (128, 104, 62), (240, 150, 54))
     out['block/cloud_fern'] = G('fern', (214, 196, 150))
-    out['block/sky_bloom'] = two('cornflower', (176, 160, 120), (176, 150, 240))
+    out['block/thane_bloom'] = two('cornflower', (176, 160, 120), (176, 150, 240))
     out['block/ash_grass'] = G('short_grass', (120, 104, 92))
     out['block/cinder_bush'] = two('dead_bush', (230, 110, 40), (60, 48, 44))
     out['block/fire_fruit_plant'] = two('sweet_berry_bush_stage3', (90, 70, 60), (255, 120, 40))
@@ -73,9 +73,6 @@ def pictures(d):
     out['block/ash_stone'] = recolour(P.pic('block/basalt_side'), (70, 64, 62))
     out['block/old_builder_stone'] = recolour(P.pic('block/calcite'), (214, 214, 220))
     if UPTO >= 3: plant_pictures(P, out)
-    for k, im in out.items():
-        p = d / 'textures' / (k + '.png'); p.parent.mkdir(parents=True, exist_ok=True)
-        im.save(p)
     return out
 
 # ------------------------------------------------------------------ blocks
@@ -144,7 +141,7 @@ FLORA = [
     plant('dust_bloom', 'flower', 'dust_bloom', 'Dust Bloom', 'orange_dye'),
     # Thane: fronds and blooms on the islands
     plant('cloud_fern', 'frond', 'cloud_fern', 'Cloud Fern', 'cloud_down', chance=0.5),
-    plant('sky_bloom', 'flower', 'sky_bloom', 'Sky Bloom', 'purple_dye', light=4),
+    plant('thane_bloom', 'flower', 'thane_bloom', 'Storm Bloom', 'purple_dye', light=4),
     # Brimstone (scorched): ash grass, cinder bushes glowing at their tips, fire fruit
     plant('ash_grass', 'grass', 'ash_grass', 'Ash Grass', 'dry_grass', chance=0.2),
     plant('cinder_bush', 'scrub', 'cinder_bush', 'Cinder Bush', 'charcoal', chance=0.6, light=5),
@@ -170,6 +167,57 @@ FLORA = [
     plant('chime_bloom', 'flower', 'chime_bloom', 'Chime Bloom', 'light_blue_dye', light=7),
     plant('hydro_pod', 'pod', 'hydro_pod', 'Hydro Pod', 'slime_ball', (1, 2), light=4),
 ]
+# each plant's own numbers on its plan (blocks.json "plant", render/mesh_flora.cpp): the presets the shapes' names stand
+# for, written out so the kit's tables are all in data
+PLANT_SPECS = {
+    'grass': {'plan': 'tuft', 'leaf': 'blade', 'head': 'none', 'count': [7, 11], 'height': [0.28, 0.6]},
+    'scrub': {'plan': 'bush', 'leaf': 'lump', 'head': 'none', 'count': [5, 8], 'height': [0.3, 0.55]},
+    'spines': {'plan': 'column', 'head': 'crown', 'sway': False},
+    'frond': {'plan': 'rosette', 'leaf': 'frond', 'head': 'none', 'count': [5, 8], 'height': [0.7, 1.05], 'heads': 0},
+    'flower': {'plan': 'rosette', 'leaf': 'blade', 'head': 'flower', 'count': 4, 'height': [0.3, 0.55], 'heads': [1, 3]},
+    'fungus': {'plan': 'stalk', 'head': 'cap', 'sway': False},
+    'tendril': {'plan': 'curls', 'head': 'glow', 'count': [3, 5], 'height': [1.0, 1.6], 'curl': [2.4, 3.4], 'width': 0.7},
+    'sponge': {'plan': 'mound', 'head': 'none', 'sway': False},
+    'glowcurve': {'plan': 'curls', 'head': 'glow', 'count': [3, 6], 'height': [0.6, 1.2], 'curl': [1.1, 1.6], 'width': 1.2},
+    'pod': {'plan': 'rosette', 'leaf': 'broad', 'head': 'pod', 'count': 4, 'height': 0.22, 'heads': 1},
+}
+# and where a plant differs from its shape's preset: its own scale or parts
+PLANT_OWN = {
+    'rust_grass': {'height': [0.22, 0.5], 'spread': [0.4, 0.9]},
+    'ash_grass': {'height': [0.18, 0.4], 'count': [6, 9]},
+    'lush_grass': {'height': [0.35, 0.75], 'count': [9, 13], 'head': 'puff', 'heads': [0, 2]},
+    'frost_grass': {'height': [0.2, 0.45], 'width': 1.3},
+    'toxic_grass': {'height': [0.3, 0.7], 'width': 1.4},
+    'glow_grass': {'height': [0.25, 0.5], 'head': 'glow', 'heads': [0, 1]},
+    'cinder_bush': {'head': 'glow', 'scale': [0.9, 1.2]},
+    'ice_shrub': {'scale': [0.8, 1.1]},
+    'cloud_fern': {'height': [0.55, 0.85]},
+    'lush_frond': {'height': [0.85, 1.3], 'scale': [1.0, 1.3]},
+    'hydro_pod': {'scale': [1.0, 1.4]},
+    'fire_fruit_plant': {'scale': [0.8, 1.0]},
+}
+# the kits' slots and how often each variant turns up (for the picker that makes a world's own plants and rocks from its
+# seed: docs/superpowers/specs/2026-12-01-procgen-design.md steps 6 and 7); the species above are fixed entries in it
+FLORA_KIT = {
+    'plans': {'tuft': {'leaf': {'blade': 4, 'broad': 1}, 'head': {'none': 5, 'puff': 2, 'glow': 1, 'flower': 1}, 'count': [6, 13], 'height': [0.18, 0.8]},
+              'bush': {'leaf': {'lump': 4, 'blade': 1}, 'head': {'none': 4, 'glow': 1, 'bulb': 1}, 'count': [4, 9], 'height': [0.25, 0.7]},
+              'rosette': {'leaf': {'blade': 2, 'broad': 2, 'frond': 2}, 'head': {'flower': 3, 'pod': 1, 'bulb': 1, 'none': 1}, 'count': [3, 8], 'height': [0.2, 1.3], 'heads': [0, 3]},
+              'column': {'head': {'crown': 3, 'flower': 1, 'none': 1}, 'stack': [1, 4]},
+              'stalk': {'head': {'cap': 4, 'glow': 1, 'bulb': 1}, 'stack': [1, 5]},
+              'curls': {'head': {'glow': 3, 'bulb': 1, 'flower': 1, 'none': 1}, 'count': [2, 6], 'height': [0.5, 1.8], 'curl': [0.8, 3.6]},
+              'mound': {'head': {'none': 4, 'glow': 1, 'puff': 1}}},
+    'rare': 0.1,
+}
+ROCK_KIT = {
+    'plans': {'rocks': {'count': [2, 8], 'rough': [0.12, 0.3], 'flat': [0.6, 1.1]}, 'rock': {'scale': [0.7, 1.4], 'rough': [0.08, 0.28], 'flat': [0.5, 1.1], 'sides': [5, 9]},
+              'boulder': {'scale': [0.8, 1.5], 'rough': [0.06, 0.2], 'flat': [0.6, 1.2], 'sides': [6, 10], 'satellites': [0, 1]},
+              'spire': {'scale': [0.4, 1.3], 'rough': [0.04, 0.2], 'sides': [5, 8], 'stack': [1, 6]}, 'pillar': {'stack': [1, 4]}, 'formation': {'scale': [0.7, 1.5], 'stack': [1, 3]},
+              'vent': {}, 'ribs': {}, 'skull': {}, 'wreck': {}, 'snag': {'stack': [2, 5]}},
+    'byKind': {'airless': {'rocks': 11, 'rock': 5, 'boulder': 0.8, 'wreck': 0.04, 'pillar': 0.12}, 'dust': {'rocks': 9, 'rock': 2.5, 'boulder': 0.4, 'spire': 0.35, 'ribs': 0.25, 'skull': 0.12},
+               'volcanic': {'rocks': 8, 'rock': 3, 'boulder': 0.8, 'spire': 4.5, 'vent': 0.5, 'snag': 1.2, 'formation': 0.2}, 'gas': {'rocks': 6, 'boulder': 0.3, 'formation': 0.4, 'wreck': 0.06},
+               'cave': {'spire': 5}},
+}
+
 # key, name, words, low-poly shape (assets/item_lowpoly_materials.cpp), its colours (main, dark, accent), more
 PRODUCE = [
     ('spine_flesh', 'Spine Flesh', "The watery flesh of a spine succulent, its spines scraped off. It quenches as well as it feeds.", 'bulb', [[150, 196, 110], [100, 140, 70], [236, 220, 170]], {'food': {'heal': 3}}),
@@ -191,7 +239,7 @@ WORLD_FLORA = {
     ],
     'thane': [
         {"block": "cloud_fern", "on": "surface", "per": 3},
-        {"block": "sky_bloom", "on": "surface", "per": 2, "cluster": 2},
+        {"block": "thane_bloom", "on": "surface", "per": 2, "cluster": 2},
     ],
     'brimstone': [
         {"block": "ash_grass", "on": "surface", "per": 16, "patch": [80, 0.0], "below": 170},
@@ -246,6 +294,7 @@ def block_patch(bj, items, specs):
         b = copy.deepcopy(upd)
         b['key'] = key; b['planetLife'] = True
         b.setdefault('light', 0); b.setdefault('lightAtt', 0); b.setdefault('tier', 0)
+        if key in bkeys and not bkeys[key].get('planetLife'): raise SystemExit('planet_life.py: %s is someone else\'s block already' % key)
         if key in bkeys: b['id'] = bkeys[key]['id']; bj['blocks'][b['id']] = b
         else: b['id'] = len(bj['blocks']); bj['blocks'].append(b)
         bkeys[key] = b
@@ -255,6 +304,7 @@ def block_patch(bj, items, specs):
 
 def items_patch(items, lst):
     for key, name, desc, shape, cols, more in lst:
+        if key in items and not items[key].get('planetLife'): raise SystemExit('planet_life.py: %s is someone else\'s item already' % key)
         it = {'key': key, 'name': name, 'maxStack': more.get('maxStack', 64), 'icon': key, 'desc': desc, 'spaceModel': shape, 'spaceCol': cols, 'planetLife': True}
         for k, v in more.items():
             if k != 'maxStack': it[k] = v
@@ -268,6 +318,7 @@ def tiles_patch(d, made, bj, specs):
     entry = {e[0]: i for i, e in enumerate(pm)}
     for rel in made:
         kind, name = rel.split('/')
+        if name in names and files[names[name]] != 'textures/%s.png' % rel: raise SystemExit('planet_life.py: the picture %s is someone else\'s already' % name)
         if name not in names:
             names[name] = tj['count']; files.append('textures/%s.png' % rel); tj['res'].append(32); tj['count'] += 1
         e = [name, [name], [name]]
@@ -449,9 +500,6 @@ def creatures(d, P, mobs, models, items, rj):
         r.update(extra); r['idx'] = idx; r['planetLife'] = 'creatures'; idx += 1
         rs.append(r)
     (d / 'space' / 'life_kit.json').write_text(json.dumps(kit_doc, indent=1, ensure_ascii=False) + '\n')
-    for k, im in made.items():
-        p = d / 'textures' / (k + '.png'); p.parent.mkdir(parents=True, exist_ok=True)
-        im.save(p)
     return made
 
 def life_patch(d):
@@ -480,7 +528,16 @@ def main(d):
     made = pictures(d)
     bj = json.loads((d / 'blocks.json').read_text()); items = json.loads((d / 'items.json').read_text())
     specs = DECOR + (FLORA if UPTO >= 3 else [])
+    for key, b in FLORA:   # (each plant's numbers on its plan, in data)
+        if b['organicShape'] in PLANT_SPECS: b['plant'] = dict(PLANT_SPECS[b['organicShape']], **PLANT_OWN.get(key, {}))
     block_patch(bj, items, specs)
+    if UPTO >= 3:
+        kits = {'_doc': "The plant and rock kits (render/mesh_flora.cpp, render/mesh_decor.cpp; tools/port/planet_life.py): each kit's plans, their slots with "
+                        "how often each variant turns up, their numbers' ranges, and the fixed species made from them (blocks.json \"plant\" and \"rock\"); "
+                        "the rocks' densities by kind of world, per chunk (from the references' own tables).",
+                'flora': dict(FLORA_KIT, species={k: b['plant'] for k, b in FLORA if 'plant' in b}),
+                'rocks': dict(ROCK_KIT, species={k: dict(b.get('rock', {}), plan=b['organicShape']) for k, b in DECOR})}
+        (d / 'space' / 'flora_kit.json').write_text(json.dumps(kits, indent=1, ensure_ascii=False) + '\n')
     for b in bj['blocks']:   # (Thane's storm vents breathe too: render/planet_fx_layer.cpp)
         if isinstance(b, dict) and b.get('key') == 'storm_vent': b['planetVent'] = 'storm'
     if UPTO >= 3: items_patch(items, PRODUCE)
@@ -491,6 +548,9 @@ def main(d):
         (d / 'models.json').write_text(json.dumps(models, separators=(',', ':'), ensure_ascii=False))
         (d / 'recipes.json').write_text(json.dumps(rj, separators=(',', ':'), ensure_ascii=False))
     tiles_patch(d, made, bj, specs)
+    for k, im in made.items():   # (saved once every name is known to be ours: tiles_patch stops on another's)
+        p = d / 'textures' / (k + '.png'); p.parent.mkdir(parents=True, exist_ok=True)
+        im.save(p)
     bodies_patch(d)
     if UPTO >= 4: life_patch(d)
     (d / 'blocks.json').write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))
