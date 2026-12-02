@@ -190,6 +190,12 @@ bool shipRefit(Level& lv, Player* p, int mk) {
   if (mk > shipKeelMax()) { say("No keel of that Mk"); return false; }
   if (mk <= now) { say("The keel is Mk " + std::to_string(now) + " already"); return false; }
   if (mk != now + 1) { say("The keel must be refitted one Mk at a time: Mk " + std::to_string(now + 1) + " first"); return false; }
+  // (retired: a ship grows by its modules now, fitted at a station's ship workshop: sim/ship_builder.h; the rooms a keel
+  // grew before stay where they are; the rule keelGrowth brings it back, for tests)
+  if (!lv.info.rules.is_object() || !lv.info.rules.value("keelGrowth", false)) {
+    say("Keels don't grow rooms any more: take your ship to a station's ship workshop and fit a module (a hab, a cargo hold, wings)");
+    return false;
+  }
   World& w = lv.world(REALM_SHIP);
   ivec3 hatch;
   json& R = rec(lv);
