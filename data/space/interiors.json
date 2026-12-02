@@ -576,5 +576,34 @@
   "cobblestone": [
    "mossy_cobblestone"
   ]
+ },
+ "galleries": {
+  "tavern": {
+   "rows": 2,
+   "h": 6,
+   "minW": 9,
+   "minD": 7,
+   "clear": "qpjRXQYeagwlfK",
+   "upper": "RKXT.QRT.KXRTY",
+   "banner": 3
+  },
+  "tavern_small": {
+   "rows": 2,
+   "h": 6,
+   "minW": 9,
+   "minD": 7,
+   "clear": "qpjRXQYeagwlfK",
+   "upper": "RXT.KQ.TR",
+   "banner": 3
+  },
+  "hall": {
+   "rows": 2,
+   "h": 6,
+   "minW": 9,
+   "minD": 7,
+   "clear": "qpjRXQYeagwlfkK",
+   "upper": "D.TpRDT.D",
+   "banner": 2
+  }
  }
 }

@@ -24177,6 +24177,118 @@
     "side": "spruce_planks",
     "end": "spruce_planks"
    }
+  ],
+  "iv_rail_box": [
+   {
+    "b": [
+     0.0,
+     0.32,
+     14.24,
+     16.0,
+     14.64,
+     15.84
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_rail_banner_red_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     14.24,
+     16.0,
+     14.64,
+     16.0
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_rail_banner_blue_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     14.24,
+     16.0,
+     14.64,
+     16.0
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_rail_banner_green_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     14.24,
+     16.0,
+     14.64,
+     16.0
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_rail_banner_yellow_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     14.24,
+     16.0,
+     14.64,
+     16.0
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_rail_banner_cyan_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     14.24,
+     16.0,
+     14.64,
+     16.0
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_rail_banner_orange_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     14.24,
+     16.0,
+     14.64,
+     16.0
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_rail_banner_purple_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     14.24,
+     16.0,
+     14.64,
+     16.0
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
   ]
  }
 }

@@ -333,6 +333,21 @@ def cl_chandelier_iron():   # a great iron ring of candles for a hall
     return ops
 
 
+# ------------------------------------------------------------------ a gallery's edge (its front, +z, over the hall below)
+def rail():   # a wooden balustrade along the deck's edge: a top rail, a foot rail, turned balusters, a post at each end
+    ops = [pbox((0, 0.38, 0.44), (0.5, 0.035, 0.05), 'dark', 'wood'), box((0, -0.45, 0.44), (0.5, 0.03, 0.035), 'dark', 0.008)]
+    for x in (-0.47, 0.47): ops.append(pbox((x, -0.04, 0.44), (0.04, 0.44, 0.045), 'dark', 'dark'))
+    for x in (-0.3, -0.1, 0.1, 0.3):
+        ops += [shaft((x, -0.42, 0.44), (x, -0.25, 0.44), 0.028, 0.035, 'wood', 6), shaft((x, -0.25, 0.44), (x, 0.1, 0.44), 0.035, 0.022, 'wood', 6),
+                shaft((x, 0.1, 0.44), (x, 0.35, 0.44), 0.022, 0.03, 'wood', 6)]
+    return ops
+def rail_banner(col):   # the rail with the people's banner hung from it over the hall
+    return rail() + [shaft((-0.32, 0.3, 0.5), (0.32, 0.3, 0.5), 0.016, 0.016, 'dark', 5), pbox((0, -0.45, 0.505), (0.28, 0.72, 0.006), col, col, col),
+                     box((0, -1.15, 0.505), (0.28, 0.02, 0.008), 'gold', 0.002), box((0, -0.35, 0.512), (0.06, 0.5, 0.004), 'gold', 0.001),
+                     quad((-0.28, -1.17, 0.512), (0.0, -1.32, 0.512), (0.0, -1.17, 0.512), (-0.28, -1.17, 0.512), col),
+                     quad((0.0, -1.17, 0.512), (0.0, -1.32, 0.512), (0.28, -1.17, 0.512), (0.28, -1.17, 0.512), col)]
+
+
 # ------------------------------------------------------------------ the kit: name -> (builder, budget, flags)
 #   flags: rests (on what's under it: a table's things), wall (hangs on the wall behind it), solid, light n, glow colour
 def kit():
@@ -355,6 +370,8 @@ def kit():
         'iv_cl_sausages': (cl_sausages, 900, {'solid': False, 'ceiling': True}), 'iv_cl_pots': (cl_pots, 1100, {'solid': False, 'ceiling': True}),
         'iv_cl_chandelier': (cl_chandelier_iron, 1600, {'solid': False, 'light': 15, 'ceiling': True}),
     }
+    K['iv_rail'] = (rail, 900, {'rail': True})
+    for c in KIT.COLOURS: K['iv_rail_banner_' + c] = ((lambda c=c: rail_banner(c)), 1100, {'rail': True})
     for g in GLOWS:
         K['iv_fl_mush_' + g] = ((lambda g=g: fl_mush(g)), 900, {'light': 10, 'glow': g, 'solid': False})
         K['iv_fl_crystals_' + g] = ((lambda g=g: fl_crystals(g)), 700, {'light': 12, 'glow': g})
@@ -372,6 +389,8 @@ NAMES = {
     'iv_wg_moss': 'Wall Moss', 'iv_wg_web_hang': 'Hanging Webs', 'iv_cl_lantern': 'Hanging Lantern', 'iv_cl_herbs': 'Hanging Herbs', 'iv_cl_sausages': 'Hanging Sausages',
     'iv_cl_pots': 'Pot Rack', 'iv_cl_chandelier': 'Iron Chandelier',
 }
+NAMES['iv_rail'] = 'Gallery Rail'
+for _c in KIT.COLOURS: NAMES['iv_rail_banner_' + _c] = KIT.CNAME[_c] + ' Rail Banner'
 for _g, _n in (('green', 'Green'), ('blue', 'Blue'), ('violet', 'Violet')):
     NAMES['iv_fl_mush_' + _g] = _n + ' Glowcaps'; NAMES['iv_fl_crystals_' + _g] = _n + ' Crystals'; NAMES['iv_wg_fungus_' + _g] = _n + ' Shelf Fungus'
 
@@ -421,6 +440,17 @@ PEOPLES = {
     'frogkin': {'green': 2.6, 'glow': 'green', 'more': {'floor': ['glow_mush', 'iv_fl_moss'], 'shelf': ['iv_sh_potions']}},
     'finfolk': {'green': 1.6, 'glow': 'blue', 'more': {'floor': ['glow_crystals']}},
     'automaton': {'green': 0.3, 'glow': 'blue', 'more': {'shelf': ['iv_sh_tools'], 'table': ['iv_tt_smith']}},
+}
+
+
+# galleries: a deck along the back wall a floor up (its rows deep), the walls raised to h, a stair along a side wall (three steps
+# up from the hall to the deck, in the cells in front of it: only where those cells hold nothing, or only the small things
+# listed in clear); on the deck against the back wall the pieces of upper (a letter a cell, as the floor's; '.' left open);
+# its edge railed (a rail with the people's banner every few cells)
+GALLERIES = {
+    'tavern': {'rows': 2, 'h': 6, 'minW': 9, 'minD': 7, 'clear': 'qpjRXQYeagwlfK', 'upper': 'RKXT.QRT.KXRTY', 'banner': 3},
+    'tavern_small': {'rows': 2, 'h': 6, 'minW': 9, 'minD': 7, 'clear': 'qpjRXQYeagwlfK', 'upper': 'RXT.KQ.TR', 'banner': 3},
+    'hall': {'rows': 2, 'h': 6, 'minW': 9, 'minD': 7, 'clear': 'qpjRXQYeagwlfkK', 'upper': 'D.TpRDT.D', 'banner': 2},
 }
 
 
@@ -497,7 +527,7 @@ def main(d):
         '_doc': "How the settlements' rooms are dressed with the small things (tools/port/interiors.py; gen/settlements.cpp dressRoom): by kind of room its "
                 "tables' things, its wall shelves, its corners, what hangs from its beams, how much its walls have grown over and its webs; each people's "
                 "leaning (how green, what colour their glowcaps and crystals glow, what they keep more of). glow_mush / glow_crystals: the people's colour.",
-        'version': 1, 'kinds': DRESS, 'peoples': PEOPLES, 'glows': {g: v[1] for g, v in GLOWS.items()}, 'age': AGE}, indent=1) + '\n')
+        'version': 1, 'kinds': DRESS, 'peoples': PEOPLES, 'glows': {g: v[1] for g, v in GLOWS.items()}, 'age': AGE, 'galleries': GALLERIES}, indent=1) + '\n')
     pj = {name: {k: v for k, v in p.items() if k not in ('box', 'flags')} for name, p in props.items()}
     for v in pj.values():   # (each its own paints only: a prop's picture holds so many patches)
         used = {o[k] for o in v['ops'] for k in ('p', 't', 'f', 'e') if isinstance(o.get(k), str)}

@@ -1,5 +1,5 @@
 {
- "_doc": "Interiors (render/room_light.h, tools/port/interiors.py): the scout's cabin at noon and midnight, then the first settlement on s0p0 (seed hello) and the goliaths' on s2p0 room by room at noon and at night. Shots to build/tmp/interiors/shots/.",
+ "_doc": "Interiors (render/room_light.h, tools/port/interiors.py): the scout's cabin at noon and midnight, then the first settlement on s0p0 (seed hello) and the goliaths' on s2p0 room by room at noon and at night (the tavern's and the hall's galleries and the stair up). Shots to build/tmp/interiors/shots/.",
  "steps": [
   {
    "wait": 30,
@@ -152,30 +152,12 @@
   },
   {
    "do": "cmd",
-   "text": "/settle at crypt corner"
-  },
-  {
-   "wait": 150,
-   "do": "shot",
-   "path": "build/tmp/interiors/shots/s0_crypt_noon.png"
-  },
-  {
-   "do": "cmd",
    "text": "/settle at alchemy corner"
   },
   {
    "wait": 150,
    "do": "shot",
    "path": "build/tmp/interiors/shots/s0_alchemy_noon.png"
-  },
-  {
-   "do": "cmd",
-   "text": "/settle at mage corner"
-  },
-  {
-   "wait": 150,
-   "do": "shot",
-   "path": "build/tmp/interiors/shots/s0_mage_noon.png"
   },
   {
    "do": "cmd",
@@ -197,6 +179,33 @@
   },
   {
    "do": "cmd",
+   "text": "/settle at tavern gallery"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_tavern_gallery_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at tavern stair"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_tavern_stair_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at hall gallery"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_hall_gallery_noon.png"
+  },
+  {
+   "do": "cmd",
    "text": "/time set midnight"
   },
   {
@@ -211,6 +220,15 @@
   },
   {
    "do": "cmd",
+   "text": "/settle at tavern gallery"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_tavern_gallery_night.png"
+  },
+  {
+   "do": "cmd",
    "text": "/settle at storehouse corner"
   },
   {
@@ -220,30 +238,12 @@
   },
   {
    "do": "cmd",
-   "text": "/settle at crypt corner"
-  },
-  {
-   "wait": 150,
-   "do": "shot",
-   "path": "build/tmp/interiors/shots/s0_crypt_night.png"
-  },
-  {
-   "do": "cmd",
    "text": "/settle at alchemy corner"
   },
   {
    "wait": 150,
    "do": "shot",
    "path": "build/tmp/interiors/shots/s0_alchemy_night.png"
-  },
-  {
-   "do": "cmd",
-   "text": "/settle at mage corner"
-  },
-  {
-   "wait": 150,
-   "do": "shot",
-   "path": "build/tmp/interiors/shots/s0_mage_night.png"
   },
   {
    "do": "cmd",

@@ -3,6 +3,7 @@
 #include "assets/prop_parts.h"
 #include "assets/item_lowpoly_kit.h"
 #include <map>
+#include <set>
 #include <mutex>
 
 namespace dq {
@@ -80,7 +81,12 @@ const DataProp* dataProp(const std::string& name) { auto it = table().props.find
 
 void buildDataProp(const DataProp& p, Kit& K) {
   std::map<std::string, int> paints;
+  // only the paints its shapes use: every paint is a patch in the prop's picture, and a kit's whole palette on every prop
+  // ran its picture past the atlas (planes read the wrong place)
+  std::set<std::string> used;
+  for (const json& op : p.ops) if (op.is_object()) for (const char* k : {"p", "t", "f", "e"}) if (op.contains(k) && op[k].is_string()) used.insert(op[k].get<std::string>());
   for (auto& [k, s] : p.paints.items()) {
+    if (!used.count(k) && !paints.empty()) continue;   // (the first stays: a shape naming no paint takes it)
     int id = -1;
     if (s.contains("glow")) { const vec3 c = v3(s["glow"]); id = K.paint(glowP(voxRGBA((int)c.x, (int)c.y, (int)c.z))); }
     else if (s.contains("glass")) { const vec3 c = v3(s["glass"]); id = K.paint(glassP(voxRGBA((int)c.x, (int)c.y, (int)c.z))); }
