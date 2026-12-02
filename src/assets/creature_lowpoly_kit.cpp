@@ -1,6 +1,7 @@
 // assets/creature_lowpoly_kit.cpp — see creature_lowpoly_kit.h. Sizes in model pixels, profiles along a part's box from
 // its low end (t 0) to its high end (t 1); along z the front is the low end, along y the foot.
 #include "assets/creature_lowpoly_kit.h"
+#include "assets/creature_lowpoly_small.h"
 #include <cmath>
 #include <algorithm>
 
@@ -335,6 +336,11 @@ void shapeRest(Build& B) {
     else if (n == "ball") generic(*P, {0.45f, 1, -1, 0.8f, 0.2f});
     else generic(*P, {0.4f, 1});   // mud, moss, snow, a patch, a mask, a blaze, a pack, an eye: a rounded piece
   }
+}
+
+void finishKitCreature(Build& B) {
+  sm::shapeTrappings(B);
+  shapeRest(B);
 }
 
 } // namespace dq::lpc

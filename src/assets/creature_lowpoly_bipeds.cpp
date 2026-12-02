@@ -1,9 +1,10 @@
 // assets/creature_lowpoly_bipeds.cpp — the two-legged creatures that keep a rig of their own in the low-poly look (see
 // creature_lowpoly_monsters.h): the golems (iron and every look of it, frost, moss, sandstone, savanna, cinder), the
-// enderman (lean and jointed: shapeLean, as the imported bosses on the kit are), the witch and the warlock, the raiders
-// and pirates, the ogre, the minotaur, the werewolf, the naga, the warden, the giant and the rest whose shape is not a
-// plain person's (those wear the shared body: render/creature_layer creatureWearsSharedBody). Each: a torso fuller at the chest, a head with its face on a flat front, upper arms rounded
-// at the shoulder, forearms narrowing to the wrist over a rounded fist, thighs, shins standing on a boot; and what more
+// enderman (lean and jointed: shapeLean), the witch and the warlock, the raiders and pirates, the ogre, the minotaur, the
+// werewolf, the naga, the warden, the giant and the rest whose shape is not a plain person's (those wear the shared
+// body: render/creature_layer creatureWearsSharedBody). Each: a torso fuller at the chest, a head with its face on a
+// flat front, upper arms rounded at the shoulder, forearms narrowing to the wrist over a rounded fist, thighs, shins
+// standing on a boot; and what more
 // it has shaped by what it is: a hood with the face sunk inside it, a nose, a brow, a snout, horns, ears, a mane, a
 // tail, spikes, a beard, a skirt, a sash, a belt, glowing eyes and souls. A look's own pieces ("v_": a hat, a quiver, a
 // parrot, a flag) are rounded pieces; its growths (moss, flowers, mushrooms, rags) are set on the shaped surface.
@@ -101,7 +102,7 @@ void shapeBiped(Build& B) {
   growths(B);
 }
 
-// ---- a lean body, jointed (the enderman; the imported bosses on the kit): a torso narrowing from its shoulders to a
+// ---- a lean body, jointed (the enderman): a torso narrowing from its shoulders to a
 // small waist, a skull of a head narrower at the jaw, upper arms from a round shoulder to a knob of an elbow, forearms
 // thinning to a wrist over a long flat hand, thighs swelling below the hip to a knee, shins thinning to an ankle over a
 // foot pointing forward. Profiles from the limb's low end (t 0) up.
@@ -154,8 +155,6 @@ void shapeLean(Build& B, const Lean& s) {
   shapeBiped(B);   // (the rest as any two-legged one's: its eyes, a hood, a skirt, a beard, a crown...)
 }
 void shapeEnderman(Build& B) { Lean s; s.waist = 0.56f; s.hand = 1.35f; s.foot = 2.2f; s.skull = 0.74f; shapeLean(B, s); }
-// the imported bosses' and spirits' bodies on the kit (tools/port/home_beasts.py): a person's build, lean
-void shapeHumanoid(Build& B) { Lean s; s.waist = 0.74f; s.hand = 1.12f; s.foot = 1.45f; s.skull = 0.84f; shapeLean(B, s); }
 
 } // namespace
 
@@ -174,7 +173,6 @@ void bipedSpecies(std::vector<Species>& out) {
     out.push_back(s);
   }
   out.push_back(sm::on("biped", "enderman", 1700, shapeEnderman));    // (lean, long-limbed: its crystal and end-stone looks too)
-  out.push_back(sm::on("biped", "humanoid", 2600, shapeHumanoid));    // (a kit body's plan only: the bosses on the kit)
 }
 
 } // namespace dq::lpc::mon

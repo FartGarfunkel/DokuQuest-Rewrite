@@ -5,9 +5,10 @@
 // hash of where it is; the wood's bark all round, its end grain on a stub. A trunk's foot reaches down to what it stands on
 // (on a Smooth world's land, to the land's surface). A branch a whole block thick is round too, as wide as its cell.
 // A felled tree's wood (MeshInput::feet, render/felled_mesh.h) keeps the foot it stood on, with end grain where it was cut.
-// Leaves at foliage detail Medium or High are sprigs of leaves: fans of pointed leaves, each cut from the species' own
-// leaf picture (alpha-cut, tinted by the climate), leaning out where the crown is open, gaps between them for the sky,
-// up to 0.35 past their cell, swaying with the leaves; a leaf buried in leaves on every side draws nothing.
+// Leaves at foliage detail Medium or High are clumps on twigs: a twig from the wood beside it (or from deeper in the
+// crown) into the clump's middle, round it overlapping leaf cards cut from the species' own leaf picture (alpha-cut,
+// tinted by the climate), shaded as one rounded mass, the crown's clumps overlapping into one with the block tree's
+// outline, swaying with the leaves; a leaf buried in leaves on every side draws nothing.
 #pragma once
 #include "render/mesh_ctx.h"
 

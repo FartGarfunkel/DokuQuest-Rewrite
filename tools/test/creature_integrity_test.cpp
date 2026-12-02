@@ -195,10 +195,20 @@ Posed pose(const Built& B, const std::string& type, const std::string& key, floa
         g.add({v[0], v[1], v[2]}); g.add({v[0], v[2], v[3]});
       }
     } else {
-      if (rp.vox.is_object() && rp.vox.contains("c") && rp.vox["c"].is_array() && rp.vox["c"].empty()) continue;   // (a pivot only)
-      vec3 c[8]; for (int k = 0; k < 8; k++) c[k] = W(vec3((k & 1) ? rp.max.x : rp.min.x, (k & 2) ? rp.max.y : rp.min.y, (k & 4) ? rp.max.z : rp.min.z));
+      if ((rp.vox.is_object() && (!rp.vox.contains("c") || (rp.vox["c"].is_array() && rp.vox["c"].empty()))) || (rp.vox.is_array() && rp.vox.empty())) continue;   // (a pivot only)
       const int F[6][4] = {{0, 1, 3, 2}, {4, 5, 7, 6}, {0, 1, 5, 4}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 3, 7, 5}};
-      for (auto& f : F) { g.add({c[f[0]], c[f[1]], c[f[2]]}); g.add({c[f[0]], c[f[2]], c[f[3]]}); }
+      auto addBox = [&](vec3 lo, vec3 hi) {
+        vec3 c[8]; for (int k = 0; k < 8; k++) c[k] = W(vec3((k & 1) ? hi.x : lo.x, (k & 2) ? hi.y : lo.y, (k & 4) ? hi.z : lo.z));
+        for (auto& f : F) { g.add({c[f[0]], c[f[1]], c[f[2]]}); g.add({c[f[0]], c[f[2]], c[f[3]]}); }
+      };
+      // (a voxel list as its voxels' own runs, as the voxel look draws it: a hollow case is hollow, not a solid box)
+      if (rp.vox.is_object() && rp.vox.contains("n") && rp.vox.contains("c") && rp.vox["c"].is_array() && !rp.vox["c"].empty()) {
+        const json& nn = rp.vox["n"]; const vec3 n(nn[0].get<float>(), nn[1].get<float>(), nn[2].get<float>()), vs = (rp.max - rp.min) / glm::max(n, vec3(1));
+        for (auto& e : rp.vox["c"]) if (e.is_array() && e.size() >= 6) {
+          const vec3 a(e[0].get<float>(), e[1].get<float>(), e[2].get<float>()), d(e[3].get<float>(), e[4].get<float>(), e[5].get<float>());
+          addBox(rp.min + a * vs, rp.min + (a + d) * vs);
+        }
+      } else addBox(rp.min, rp.max);
     }
     P.lo = glm::min(P.lo, g.lo); P.hi = glm::max(P.hi, g.hi);
     for (int k = 0; k < 8; k++) { const vec3 q = vec3(m.mats[i] * vec4((k & 1) ? rp.max.x : rp.min.x, (k & 2) ? rp.max.y : rp.min.y, (k & 4) ? rp.max.z : rp.min.z, 1)); P.rlo = glm::min(P.rlo, q); P.rhi = glm::max(P.rhi, q); g.rlo = glm::min(g.rlo, q); g.rhi = glm::max(g.rhi, q); }
@@ -283,20 +293,19 @@ int main(int argc, char** argv) {
   applyResourcePack(ts, "");
   const std::vector<Model> models = allModels(only);
   printf("%zu creature models\n", models.size());
-  std::map<std::string, std::string> bad[7];
+  std::map<std::string, std::string> bad[7], importOwn;
   const char* what[7] = {"joined", "grounded", "in bounds", "the size of its voxel model", "covered, its legs clear of each other", "painted",
                          "low-poly in the low-poly look (no part left a voxel box)"};
   for (const Model& md : models) {
-    if (md.imported) {   // (strict: every creature of the home world has a low-poly body of ours; the import's is all voxels)
-      if (!md.skin) bad[6][md.key] = " (an imported body, no low-poly body of ours: drawn in voxels)";
-      continue;
-    }
     Built B;
     B.M = creatureDrawRig(md.key, 1);
     if (!B.M || !creaturePartPicsFrom(ts, md.key, B.pics, B.hidden)) { bad[5][md.key] = "no pictures"; continue; }
     buildLowPolyCreature(*B.M, B.pics, B.hidden, B.LP);
     const RigModel& M = *B.M;
     std::string why[7];
+    // (the checks on its shape, as drawn: B its low-poly body, or the cubed model it is made from)
+    auto shapeChecks = [&](const Built& B, std::string* why) {
+    const RigModel& M = *B.M;
     for (int ps = 0; ps < 2; ps++) {
       if (ps && (!md.walker || hovers(M))) continue;   // (mid-stride: what walks)
       const Posed P = pose(B, md.type, md.key, ps ? 1.57f : -1, false, md.water);
@@ -317,7 +326,11 @@ int main(int argc, char** argv) {
         // anything else by touching it)
         const int pi = P.parts[i].idx, pj = P.parts[j].idx;
         const bool limb = (bearer(M.parts[pi]) && legOf(M, pj) < 0) || (bearer(M.parts[pj]) && legOf(M, pi) < 0);
-        if (limb ? k >= std::max(3.f, JOIN * std::min(area(i), area(j))) : touches(P.solid[i], P.solid[j])) grp[root((int)i)] = root((int)j);
+        // (an imported creature's chamfered edges may open a seam of a pixel or two where its cubed parts only met at a corner)
+        auto near = [&]() { const vec3 lo = glm::max(P.parts[i].lo, P.parts[j].lo), hi = glm::min(P.parts[i].hi, P.parts[j].hi); return glm::all(glm::lessThanEqual(lo, hi + vec3(2.5f / 16))); };
+        const bool kin = md.imported && near();
+        if (limb ? k >= std::max(3.f, JOIN * std::min(area(i), area(j))) : (touches(P.solid[i], P.solid[j]) || (md.imported && kin && gapOf(P.solid[i], P.solid[j], P.cell) * 16 <= 2.5f)))
+          grp[root((int)i)] = root((int)j);
       }
       size_t big = 0; for (size_t i = 0; i < n; i++) if (P.solid[i].cells > P.solid[big].cells) big = i;
       std::vector<int> drawnAt(M.parts.size(), -1); for (size_t i = 0; i < n; i++) drawnAt[P.parts[i].idx] = (int)i;
@@ -423,6 +436,15 @@ int main(int argc, char** argv) {
                P.hi.x - P.lo.x, P.hi.y - P.lo.y, P.hi.z - P.lo.z, P.rhi.x - P.rlo.x, P.rhi.y - P.rlo.y, P.rhi.z - P.rlo.z);
       }
     }
+    };
+    shapeChecks(B, why);
+    // an imported creature (data/local_models) is checked against its cubed model: a flaw that model has too (where its
+    // parts are posed apart by its own animation, a hovering one off the ground) is the import's own, noted, not failed
+    if (md.imported) {
+      Built C = B; C.LP.shaped.assign(C.LP.shaped.size(), 0); C.LP.baby.clear();
+      std::string whyC[7]; shapeChecks(C, whyC);
+      for (int c = 0; c < 5; c++) if (!whyC[c].empty()) { importOwn[md.key] += whyC[c]; why[c].clear(); }
+    }
     // low-poly: a species shapes it (or it wears the shared low-poly body), every part it draws shaped; a voxel list, a
     // real block or item it carries, and the see-through ones (a slime's jelly, a whirlwind) are their own kind of thing
     // (strict: a voxel list with voxels in it is a box of voxels too, and a see-through part is shaped see-through; only a
@@ -451,6 +473,7 @@ int main(int argc, char** argv) {
     std::string s; for (auto& [k, w] : bad[c]) s += "\n      " + k + ":" + w;
     CHECK(bad[c].empty(), "every creature %s (%zu not)%s", what[c], bad[c].size(), s.c_str());
   }
+  if (!importOwn.empty()) { printf("  (the import's own, as its cubed model is: %zu)", importOwn.size()); for (auto& [k, w] : importOwn) printf(" %s", k.c_str()); printf("\n"); }
   printf("%d passed, %d failed\n", passes, fails);
   return fails;
 }

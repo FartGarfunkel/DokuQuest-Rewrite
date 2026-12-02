@@ -92,7 +92,7 @@ bool emitTreeWood(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, in
   const float r = r16 / 16.f;
   const int wx = c.wx0 + x, wy = c.wy0 + y, wz = c.wz0 + z;
   // the middle, a little off by where it is (thick wood hardly moves)
-  const float j = 0.12f * (1.f - r * 2.f);
+  const float j = 0.05f * (1.f - r * 2.f);   // (a little: a limb runs straight, it doesn't wander like a pipe)
   const vec3 mid = vec3(x + 0.5f, y + 0.5f, z + 0.5f);
   vec3 ctr = mid + vec3((h01(wx, wy, wz, 1) - 0.5f) * 2 * j, (h01(wx, wy, wz, 2) - 0.5f) * j, (h01(wx, wy, wz, 3) - 0.5f) * 2 * j);
   WoodDraw W{c, d, side, end, (float)c.skyAt(x, y, z), std::max<float>(c.blAt(x, y, z), R.tLight[id]), (u8)Mat::NoRelief};
@@ -113,7 +113,7 @@ bool emitTreeWood(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, in
   }
   // a bend in a limb (it steps a cell aside as it goes, through two of its faces): its middle drawn toward the bend's inside,
   // so the limb rounds the corner instead of turning square (its pieces drawn as square frames)
-  if (nj == 2 && joins[0] + joins[1] != ivec3(0)) ctr += ((vec3(joins[0]) + vec3(joins[1])) * 0.25f) * 0.8f;
+  if (nj == 2 && joins[0] + joins[1] != ivec3(0)) ctr += ((vec3(joins[0]) + vec3(joins[1])) * 0.25f) * 0.35f;   // (a gentle turn: a crook, not a pipe's bend)
   // the foot: on what it stands on (no wood under it), down to it — to the land's surface on a Smooth world's land
   bool foot = false, cut = false; float footY = (float)y;
   if (!woodFace(c, x, y - 1, z)) {
@@ -243,40 +243,80 @@ bool emitLeafCluster(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x,
   if (tile < 0) return false;
   if (T.tint) { c.tint = c.cornerTint((float)x + 1, (float)z + 1, T.tint == 2 ? 1 : 0); c.tintKind = (u8)(1 + (T.tint == 2 ? 1 : 0)); }
   const int wx = c.wx0 + x, wy = c.wy0 + y, wz = c.wz0 + z;
-  // leaves as leaves: a few sprigs about the cell, each a fan of leaves out from its twig, every leaf a pointed cut of the
-  // species' own leaf picture (its pixels and its holes, alpha-cut), tinted by the climate as the block is and swaying with
-  // the foliage; small enough that the sky shows between them. Leaning out the way the crown is open; a leaf in a crown's
-  // skin (one face out) has fewer sprigs than one standing clear.
+  // leaves in clumps on twigs: the leaf block is a clump of overlapping leaf cards round the end of a twig that runs into
+  // its middle from the wood beside it (or, out in the crown, from further in), every card cut from the species' own leaf
+  // picture (alpha-cut, its holes kept), tinted by the climate as the block is, swaying with the foliage. A crown's
+  // clumps overlap into one mass with the block tree's own outline; each clump is shaded as one rounded mass (each card's
+  // corners lit by where they lie on it: lighter up and out, darker in and under). A spruce's clumps hang in drooping
+  // tiers, an acacia's lie flat.
+  const std::string& key = R.block(id).key;
+  const bool droop = key.find("spruce") != std::string::npos || key.find("pine") != std::string::npos || key.find("fir") != std::string::npos;
+  const bool flat = key.find("acacia") != std::string::npos;
   const vec3 mid(x + 0.5f, y + 0.5f, z + 0.5f);
   const u8 mat = Mat::Cutout | Mat::NoRelief;
   vec3 outw(0);
   for (int f = 0; f < 6; f++) {
     const int ax = x + NX[f], ay = y + NY[f], az = z + NZ[f];
-    const BlockId nb = c.at(ax, ay, az);
-    if (!R.tLeaves[nb] && !c.fillsCell(ax, ay, az)) outw += vec3((float)NX[f], (float)NY[f], (float)NZ[f]);
+    if (!R.tLeaves[c.at(ax, ay, az)] && !c.fillsCell(ax, ay, az)) outw += vec3((float)NX[f], (float)NY[f], (float)NZ[f]);
   }
   if (glm::dot(outw, outw) > 1e-4f) outw = glm::normalize(outw);
-  const int sprigs = std::min(4, (c.opt.foliage >= 2 ? 2 : 1) + (open + 1) / 2), leavesPer = 5;
-  for (int s = 0; s < sprigs; s++) {
-    const vec3 ctr = mid + outw * 0.14f + vec3(h01(wx, wy, wz, 30 + s) - 0.5f, h01(wx, wy, wz, 40 + s) - 0.5f, h01(wx, wy, wz, 50 + s) - 0.5f) * 0.4f;
-    const float yaw0 = h01(wx, wy, wz, 9 + s) * TAU_F;
-    for (int j = 0; j < leavesPer; j++) {
-      const float yaw = yaw0 + TAU_F * j / leavesPer + (h01(wx + j, wy, wz + s, 60) - 0.5f) * 0.6f;
-      const float pitch = -0.35f + 1.05f * h01(wx, wy + j, wz + s, 61) + glm::dot(outw, vec3(0, 1, 0)) * 0.25f;   // (most of them up and out)
-      const vec3 dir(std::cos(yaw) * std::cos(pitch), std::sin(pitch), std::sin(yaw) * std::cos(pitch));
-      const float L = 0.34f + 0.15f * h01(wx + s, wy, wz + j, 62), W = L * (0.38f + 0.12f * h01(wx, wy + s, wz + j, 63));
-      vec3 side = glm::cross(dir, vec3(0, 1, 0));
-      if (glm::dot(side, side) < 1e-4f) side = vec3(1, 0, 0);
-      side = glm::normalize(side);
-      const vec3 base = ctr + dir * 0.03f, m = ctr + dir * (L * 0.42f), tip = ctr + dir * L;
-      // (its own window of the picture: a leaf's worth of it, a different one each leaf)
-      const float u0 = 0.5f * h01(wx + j, wy + s, wz, 64), v0 = 0.5f * h01(wx, wy + j, wz + s, 65), us = 0.5f;
-      const float up = std::clamp(0.5f + 0.5f * glm::normalize(glm::cross(side, dir)).y, 0.f, 1.f);
-      const float sh = 0.72f + 0.28f * (0.5f + 0.5f * dir.y) * (0.6f + 0.4f * up);
-      MV v[4] = {{base, {u0 + us * 0.5f, v0 + us}, sky, bl, sh, Sway::Leaves}, {m + side * W, {u0 + us, v0 + us * 0.55f}, sky, bl, sh, Sway::Leaves},
-                 {tip, {u0 + us * 0.5f, v0}, sky, bl, sh, Sway::Leaves}, {m - side * W, {u0, v0 + us * 0.55f}, sky, bl, sh, Sway::Leaves}};
-      c.quad2(d, v, tile, NORMAL_NONE, mat);
+  const vec3 C = mid + outw * 0.08f + vec3(h01(wx, wy, wz, 30) - 0.5f, (h01(wx, wy, wz, 31) - 0.5f) * 0.6f, h01(wx, wy, wz, 32) - 0.5f) * 0.18f;
+  const vec3 rad(0.64f, flat ? 0.4f : droop ? 0.5f : 0.6f, 0.64f);
+  // its twig: from the wood beside it (the nearest through a face, an edge or a corner), else from deeper in the crown,
+  // in that wood's bark (else the species' own log's)
+  ivec3 wd(0); int wk = 9;
+  for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+    const int k = std::abs(dx) + std::abs(dy) + std::abs(dz);
+    if (k && k < wk && woodFace(c, x + dx, y + dy, z + dz)) { wk = k; wd = ivec3(dx, dy, dz); }
+  }
+  int bark = -1, barkEnd = -1;
+  if (wk < 9) { const BlockDef& wb = R.block(c.at(x + wd.x, y + wd.y, z + wd.z)); bark = wb.faces[0]; barkEnd = wb.faces[2]; }
+  else {
+    const size_t cut = key.rfind("_leaves");
+    const BlockId lg = cut != std::string::npos ? R.blockId(key.substr(0, cut) + "_log") : 0;
+    const BlockId any = lg ? lg : R.blockId("oak_log");
+    if (any) { bark = R.block(any).faces[0]; barkEnd = R.block(any).faces[2]; }
+  }
+  if (bark >= 0) {
+    vec3 from;
+    if (wk < 9) from = mid + vec3(wd) * 0.62f;
+    else { vec3 in = -outw + vec3(0, -0.7f, 0); if (glm::dot(in, in) < 1e-4f) in = vec3(0, -1, 0); from = C + glm::normalize(in) * 0.85f; }
+    const vec3 ax = glm::normalize(C - from), ref = std::fabs(ax.y) < 0.9f ? vec3(0, 1, 0) : vec3(1, 0, 0);
+    const vec3 fu = glm::normalize(glm::cross(ax, ref));
+    WoodDraw W{c, d, bark, barkEnd >= 0 ? barkEnd : bark, sky, bl, (u8)Mat::NoRelief};
+    W.tube(from, wk < 9 ? 0.055f : 0.04f, C, 0.022f, Frame{ax, fu, glm::cross(ax, fu)}, 4, false, true);
+  }
+  // (as many as show: a clump in the crown's skin, one face out, fewer than one standing clear)
+  const int cards = (open >= 3 ? 14 : open == 2 ? 12 : 9) + (c.opt.foliage >= 2 ? 6 : 0);
+  for (int k = 0; k < cards; k++) {
+    // (where on the clump: anywhere round it, most toward the open side and up; some deep in it)
+    vec3 dir(h01(wx + k, wy, wz, 40) - 0.5f, h01(wx, wy + k, wz, 41) - 0.5f, h01(wx, wy, wz + k, 42) - 0.5f);
+    dir = dir * 2.f + outw * 0.55f + vec3(0, droop ? -0.1f : 0.25f, 0);
+    if (glm::dot(dir, dir) < 1e-4f) dir = vec3(0, 1, 0);
+    dir = glm::normalize(dir);
+    const float depth = 0.45f + 0.55f * h01(wx + k, wy + k, wz, 43);
+    const vec3 P = C + dir * rad * depth;
+    // its face out from the clump, turned a little; a spruce's hanging down its tier, an acacia's lying flat
+    vec3 n = glm::normalize(dir + vec3(h01(wx, wy + k, wz + k, 44) - 0.5f, 0, h01(wx + k, wy, wz + k, 45) - 0.5f) * 0.9f + vec3(0, flat ? 1.2f : 0.f, 0));
+    vec3 sU = glm::cross(n, std::fabs(n.y) < 0.95f ? vec3(0, 1, 0) : vec3(1, 0, 0));
+    sU = glm::normalize(sU);
+    vec3 sV = glm::cross(n, sU);
+    const float spin = h01(wx + k, wy, wz + k, 46) * TAU_F;
+    const vec3 a = sU * std::cos(spin) + sV * std::sin(spin), b = glm::cross(n, a);
+    const vec3 along = droop ? glm::normalize(a + vec3(0, -0.6f, 0)) : a;
+    const float hw = 0.27f + 0.1f * h01(wx, wy + k, wz + k, 47), hl = hw * (droop ? 1.35f : 1.12f);
+    const vec3 q[4] = {P - along * hl, P + b * hw, P + along * hl, P - b * hw};   // (a diamond: a leafy outline, not a square)
+    const float u0 = 0.4f * h01(wx + k, wy + k, wz + k, 48), v0 = 0.4f * h01(wx, wy, wz + k, 49), us = 0.6f;
+    const vec2 uv[4] = {{u0 + us * 0.5f, v0 + us}, {u0 + us, v0 + us * 0.5f}, {u0 + us * 0.5f, v0}, {u0, v0 + us * 0.5f}};
+    MV v[4];
+    for (int m = 0; m < 4; m++) {
+      const vec3 rn = q[m] - C; const float rl = glm::length(rn);
+      const vec3 rd = rl > 1e-4f ? rn / rl : vec3(0, 1, 0);
+      const float lit = 0.62f + 0.24f * rd.y + 0.14f * glm::dot(rd, outw);
+      const float sh = std::clamp(lit * (0.7f + 0.3f * std::min(1.f, rl / rad.x)), 0.42f, 1.f);   // (a round mass: darker in and under)
+      v[m] = {q[m], uv[m], sky, bl, sh, Sway::Leaves};
     }
+    c.quad2(d, v, tile, NORMAL_NONE, mat);
   }
   c.tint = 0xFFFFFF; c.tintKind = 0;
   (void)meta;
