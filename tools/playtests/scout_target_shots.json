@@ -1,44 +1,260 @@
-{"_comment": "The scout from the owner's four target angles and from inside (its body at 7/6 blocks a metre: cockpit d z -14..-7, the ring hab z -6..7 with the big doorway in its port flank z 3..6, the engine room z 8..14 under its cowl, the triple stacks on its sides). Landed on a grass pad set under the ship in its realm (its gear lets down onto it, the ramp down; the drive mended by /ship repair, its plumes burn): the port front quarter toward the doorway (the landed-ship shot), the port bow by the cockpit and its legs (the glass-cockpit shot), the port side; in space (the pad cleared): the front quarter from above, the port side (the door-and-ramp shot, seen from the side the doorway is on); inside: from the captain's seat out through the windscreen (the cockpit shot), the bridge from its round doorway (the bridge shot), the cabin toward the doorway (the warm room), the engine room. Start: --rule shipDesign=scout --rule shipStart=true --rule commands=true. The ship realm's deck is at y 1663, you stand at 1664 (its band's base 1536 + 128). Shots are written where the game is started from.",
+{
+ "_comment": "The scout from the owner's four target angles and from inside (its body at 7/6 blocks a metre: cockpit d z -11..-4, the short ring hab z -3..3 with the big doorway in its port flank z -1..2, the engine room z 4..10 under its cowl, the triple stacks on its sides). Landed on a grass pad set under the ship in its realm (its gear lets down onto it, the ramp down; the drive mended by /ship repair, its plumes burn): the port front quarter toward the doorway (the landed-ship shot), the port bow by the cockpit and its legs (the glass-cockpit shot), the port side; in space (the pad cleared): the front quarter from above, the port side (the door-and-ramp shot, seen from the side the doorway is on); inside: from the captain's seat out through the windscreen (the cockpit shot), the bridge from its round doorway (the bridge shot), the cabin toward the doorway (the warm room), the engine room. Start: --rule shipDesign=scout --rule shipStart=true --rule commands=true. The ship realm's deck is at y 1663, you stand at 1664 (its band's base 1536 + 128). Shots are written where the game is started from.",
  "steps": [
-  {"wait": 60, "do": "rule", "key": "shipDesign", "value": "scout"},
-  {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
-  {"wait": 120, "do": "expect", "realm": 4},
-  {"do": "aimShip", "what": "breaker"},
-  {"wait": 10, "do": "mouse", "button": "right"},
-  {"wait": 60, "do": "cmd", "text": "/gamemode creative"},
-  {"do": "cmd", "text": "/time set 3000"},
-  {"do": "cmd", "text": "/ship repair"},
-  {"wait": 20, "do": "shipLevel", "n": 5},
-  {"do": "fillBlocks", "from": [-28, 1662, -28], "to": [22, 1662, 32], "key": "moss_block"},
-  {"do": "fillBlocks", "from": [-28, 1661, -28], "to": [22, 1661, 32], "key": "dirt"},
-  {"do": "key", "key": "F1"},
-  {"do": "tp", "x": -17.5, "y": 1666.5, "z": -10.5},
-  {"wait": 30, "do": "lookAt", "x": 0, "y": 1664.5, "z": 3},
-  {"wait": 1500, "do": "shot", "path": "t1_landed_port_front_quarter.png"},
-  {"do": "tp", "x": -8.5, "y": 1665.5, "z": -16.5},
-  {"wait": 30, "do": "lookAt", "x": 0, "y": 1665, "z": -4},
-  {"wait": 90, "do": "shot", "path": "t2_landed_port_bow.png"},
-  {"do": "tp", "x": -22.5, "y": 1666, "z": 0.5},
-  {"wait": 30, "do": "lookAt", "x": 0, "y": 1665, "z": 0.5},
-  {"wait": 90, "do": "shot", "path": "t5_landed_port_side.png"},
-  {"do": "fillBlocks", "from": [-28, 1661, -28], "to": [22, 1662, 32], "key": "air"},
-  {"do": "tp", "x": -7.5, "y": 1667.5, "z": -17.5},
-  {"wait": 30, "do": "lookAt", "x": 0.5, "y": 1665, "z": -4},
-  {"wait": 240, "do": "shot", "path": "t3_space_front_quarter.png"},
-  {"do": "tp", "x": -21.5, "y": 1666, "z": 0.5},
-  {"wait": 30, "do": "lookAt", "x": 0, "y": 1665, "z": 0.5},
-  {"wait": 90, "do": "shot", "path": "t4_space_port_side.png"},
-  {"do": "tp", "x": 0.5, "y": 1664, "z": -6.5},
-  {"wait": 30, "do": "lookAt", "x": 0, "y": 1665.2, "z": -13},
-  {"wait": 120, "do": "shot", "path": "i2_bridge_from_door.png"},
-  {"do": "tp", "x": 0.5, "y": 1664, "z": -5.5},
-  {"wait": 30, "do": "lookAt", "x": -2.5, "y": 1664.6, "z": 5},
-  {"wait": 90, "do": "shot", "path": "i3_cabin_to_door.png"},
-  {"do": "tp", "x": 0.5, "y": 1664, "z": 6.5},
-  {"wait": 30, "do": "lookAt", "x": 0, "y": 1665, "z": 13},
-  {"wait": 90, "do": "shot", "path": "i4_engine_room.png"},
-  {"do": "sit", "x": 0, "y": 1664, "z": -9},
-  {"wait": 30, "do": "lookAt", "x": -2.5, "y": 1664.8, "z": -13},
-  {"wait": 120, "do": "shot", "path": "i1_captains_seat.png"},
-  {"do": "quit"}
- ]}
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "aimShip",
+   "what": "breaker"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "do": "cmd",
+   "text": "/time set 3000"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "wait": 20,
+   "do": "shipLevel",
+   "n": 5
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    -28,
+    1662,
+    -28
+   ],
+   "to": [
+    22,
+    1662,
+    32
+   ],
+   "key": "moss_block"
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    -28,
+    1661,
+    -28
+   ],
+   "to": [
+    22,
+    1661,
+    32
+   ],
+   "key": "dirt"
+  },
+  {
+   "do": "key",
+   "key": "F1"
+  },
+  {
+   "do": "tp",
+   "x": -15.5,
+   "y": 1666.2,
+   "z": -8.5
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 0,
+   "y": 1664.5,
+   "z": 0.5
+  },
+  {
+   "wait": 1500,
+   "do": "shot",
+   "path": "t1_landed_port_front_quarter.png"
+  },
+  {
+   "do": "tp",
+   "x": -8.5,
+   "y": 1665.5,
+   "z": -13.5
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 0,
+   "y": 1665,
+   "z": -1
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "t2_landed_port_bow.png"
+  },
+  {
+   "do": "tp",
+   "x": -19.5,
+   "y": 1666,
+   "z": 0.5
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 0,
+   "y": 1665,
+   "z": 0.5
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "t5_landed_port_side.png"
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    -28,
+    1661,
+    -28
+   ],
+   "to": [
+    22,
+    1662,
+    32
+   ],
+   "key": "air"
+  },
+  {
+   "do": "tp",
+   "x": -7.5,
+   "y": 1667.5,
+   "z": -14.5
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 0.5,
+   "y": 1665,
+   "z": -1
+  },
+  {
+   "wait": 240,
+   "do": "shot",
+   "path": "t3_space_front_quarter.png"
+  },
+  {
+   "do": "tp",
+   "x": -18.5,
+   "y": 1666,
+   "z": 0.5
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 0,
+   "y": 1665,
+   "z": 0.5
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "t4_space_port_side.png"
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664,
+   "z": -3.5
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 0,
+   "y": 1665.2,
+   "z": -10
+  },
+  {
+   "wait": 120,
+   "do": "shot",
+   "path": "i2_bridge_from_door.png"
+  },
+  {
+   "do": "tp",
+   "x": 1.5,
+   "y": 1664,
+   "z": -2.5
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": -3,
+   "y": 1664.8,
+   "z": 1.5
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "i3_cabin_to_door.png"
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664,
+   "z": 5.5
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 0,
+   "y": 1665,
+   "z": 10
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "i4_engine_room.png"
+  },
+  {
+   "do": "sit",
+   "x": 0,
+   "y": 1664,
+   "z": -6
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": -2.5,
+   "y": 1664.8,
+   "z": -10
+  },
+  {
+   "wait": 120,
+   "do": "shot",
+   "path": "i1_captains_seat.png"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

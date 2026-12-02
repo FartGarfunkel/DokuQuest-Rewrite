@@ -21,6 +21,7 @@
 #include "ui/book_ui.h"
 #include "gen/space_bodies.h"
 #include "sim/wallet.h"
+#include "sim/chest_work.h"
 #include "sim/ship_workshop.h"
 #include "sim/ship_builder.h"
 #include "sim/rooms.h"
@@ -107,6 +108,7 @@ struct Runner {
   float cParry = 0, cHp = -1, cDodge = 0;   // the combat watcher (testScriptFrame): logs each parry, roll and hit taken
   ivec3 anchor{0};           // "anchor": the player's block; steps with "rel": true are relative to it
   ivec3 lastFound{0};        // the first block the last "find" found (explode "at": "rug")
+  fs::path lastWorld;        // the world the last "leave" left ("open" with no "world" opens it again, whatever --create named it)
 };
 Runner R;
 
@@ -195,8 +197,8 @@ static json resolveFind(App& a, const json& st0) {
   const json off = st.value("off", json::array({0, 0, 0}));
   const bool frac = st.value("do", std::string()) == "tp";   // (a tp stands you beside it: its middle plus the offset)
   st["x"] = frac ? at.x + 0.5f + off[0].get<float>() : (float)at.x; st["y"] = frac ? at.y + off[1].get<float>() : (float)at.y; st["z"] = frac ? at.z + 0.5f + off[2].get<float>() : (float)at.z;
-  if (!frac) { st["x"] = at.x; st["y"] = at.y; st["z"] = at.z; }
-  for (const char* k : {"propOpen", "blockEntity"}) if (st.value(k, json()) == "found") st[k] = json::array({at.x, at.y, at.z});   // (an expect on what was found)
+  if (!frac) { st["x"] = at.x + (int)std::lround(off[0].get<float>()); st["y"] = at.y + (int)std::lround(off[1].get<float>()); st["z"] = at.z + (int)std::lround(off[2].get<float>()); }   // (a cell that far from it: a fitting set down beside another)
+  for (const char* k : {"propOpen", "blockEntity", "container"}) if (st.value(k, json()) == "found") st[k] = json::array({at.x, at.y, at.z});   // (an expect on what was found)
   return st;
 }
 
@@ -578,9 +580,10 @@ void runStep(App& a, const json& st1) {
     if (st.value("open", false)) result(stationOpenShipBuilder(lv, *p), "the ship builder opened at the workshop");
     if (st.contains("earn")) walletEarn(lv, *p, st.value("earn", 0), "a test's coins");
     if (st.contains("buy")) result(buyBlueprint(lv, *p, st.value("buy", std::string())), "bought the " + st.value("buy", std::string()) + " blueprint");
-    if (st.contains("make")) result(shipPartMake(lv, *p, st.value("make", std::string()), &why), "made a " + st.value("make", std::string()) + (why.empty() ? std::string() : ": " + why));
+    if (st.contains("make")) { why.clear(); const bool ok = shipPartMake(lv, *p, st.value("make", std::string()), &why); result(ok, "made a " + st.value("make", std::string()) + (why.empty() ? std::string() : ": " + why)); }
     if (st.contains("salvage")) { const ItemStack part = shipPartSalvaged(st.value("salvage", std::string()), st.value("seed", 1ull)); p->inv.push_back(part); for (size_t i = 0; i + 1 < p->inv.size(); i++) if (p->inv[i].empty()) { p->inv[i] = part; p->inv.pop_back(); break; } }
     if (st.contains("fit")) {
+      why.clear();
       const std::string mod = st.value("fit", std::string());
       int slot = -1; for (size_t i = 0; i < p->inv.size(); i++) { std::string m, c; if (shipPartOf(p->inv[i], m, c) && m == mod) { slot = (int)i; break; } }
       ShipAssembly A; shipAssemblyOf(lv, A);
@@ -589,7 +592,7 @@ void runStep(App& a, const json& st1) {
       const bool ok = slot >= 0 && k >= 0 && k < (int)snaps.size() && shipBuilderFit(lv, *p, snaps[(size_t)k], slot, &why);
       result(ok, "fitted the " + mod + (k >= 0 && k < (int)snaps.size() ? " on " + snaps[(size_t)k].label : std::string()) + (why.empty() ? std::string() : ": " + why));
     }
-    if (st.contains("remove")) result(shipBuilderRemove(lv, *p, st.value("spine", false), st.value("remove", 0), &why), "took a module off" + (why.empty() ? std::string() : ": " + why));
+    if (st.contains("remove")) { why.clear(); const bool ok = shipBuilderRemove(lv, *p, st.value("spine", false), st.value("remove", 0), &why); result(ok, "took a module off" + (why.empty() ? std::string() : ": " + why)); }
     if (st.contains("expectSpine") || st.contains("expectMounts")) {
       ShipAssembly A; shipAssemblyOf(lv, A);
       if (st.contains("expectSpine")) result((int)A.spine.size() == st.value("expectSpine", 0), "the ship's spine " + std::to_string(A.spine.size()) + " modules");
@@ -673,6 +676,10 @@ void runStep(App& a, const json& st1) {
   } else if (op == "deal" && s && p) {   // deal{stall, index}: buy (or sell) once at the waystation (sim/station.h)
     const bool ok = stationDeal(*s->level, *p, st.value("stall", std::string("depot")), st.value("index", 0));
     result(ok == st.value("expect", true), "a deal at the " + st.value("stall", std::string("depot")) + (ok ? " made" : " refused"));
+  } else if (op == "aimSlot" && s && p) {   // aimSlot{x,y,z (rel), slot}: look at a store's slot as a hand would reach it (sim/chest_work.h chestSlotAim)
+    const ivec3 b = at(st); const vec3 t = chestSlotAim(s->world(), b, st.value("slot", 0));
+    const vec3 d = glm::normalize(t - (p->pos + vec3(0, p->eye, 0)));
+    p->pitch = std::asin(std::clamp(d.y, -1.f, 1.f)); p->yaw = std::atan2(-d.x, -d.z);
   } else if (op == "useBlock" && s && p) {   // useBlock{x,y,z}: as if the player used that block (aimed and right-clicked)
     const ivec3 b = st.value("found", false) ? R.lastFound : at(st); const vec3 c = vec3(b) + vec3(0.5f);   // ("found": the block "find" found)
     const vec3 d = glm::normalize(c - (p->pos + vec3(0, p->eye, 0)));
@@ -966,7 +973,7 @@ void runStep(App& a, const json& st1) {
     std::string f = st.value("path", "");
     SDL_Event e{}; e.type = SDL_DROPFILE; e.drop.file = SDL_strdup(f.c_str()); e.drop.windowID = SDL_GetWindowID(a.window);
     SDL_PushEvent(&e);
-  } else if (op == "view") {   // one of the top screen's inner views (ui/screen.h showView): "create", "settings" + page, "add"...
+  } else if (op == "view" && st.contains("name")) {   // (a menu page; view{mode} below is the camera) one of the top screen's inner views (ui/screen.h showView): "create", "settings" + page, "add"...
     const std::string v = st.value("name", std::string());
     Screen* top = a.topScreen();
     const bool ok = top && top->showView(a, v, st.value("page", 0));
@@ -1275,9 +1282,10 @@ void runStep(App& a, const json& st1) {
   } else if (op == "save" && s) {
     s->save();
   } else if (op == "leave") {
+    if (a.session && a.session->level) R.lastWorld = a.session->level->folder;
     a.leaveWorld(st.value("toTitle", true));
   } else if (op == "open") {
-    a.openWorld(a.savesDir() / st.value("world", "Test"));
+    a.openWorld(!st.contains("world") && !R.lastWorld.empty() ? R.lastWorld : a.savesDir() / st.value("world", "Test"));
   } else if (op == "kill" && s && p) {   // the player (or split-screen "local") dies: the death screen opens in their viewport
     DamageSource ds; p->hp = 0; playerDie(*s->level, *p, ds);
   } else if (op == "unjoin") {   // split screen: the partner "local" (1..3) leaves (the pause screen's Leave button)

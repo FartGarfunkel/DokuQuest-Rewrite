@@ -131,6 +131,17 @@ void woodCrate(Kit& K) {
   const int side = tilePaint(K, "sk_wood_crate", FULL, voxRGBA(122, 86, 48));
   pbox(K, vec3(0, -0.06f, 0), X, Y, Z, vec3(0.44f, 0.44f, 0.44f), side, side);
 }
+// the kit's bulk crate: a heavy steel box in its own panels (stencilled, hazard-striped corners), dark posts up its corners, a
+// grip each side, a seam band where its lid lifts and two lifting bars across the lid
+void bulkCrate(Kit& K) {
+  const Mat M(K);
+  const int side = tilePaint(K, "sk_bulk_side", FULL, voxRGBA(58, 62, 68));
+  pbox(K, vec3(0, -0.03f, 0), X, Y, Z, vec3(0.46f, 0.47f, 0.46f), side, side);
+  for (float sx : {-1.f, 1.f}) for (float sz : {-1.f, 1.f}) upright(K, vec3(0.45f * sx, -0.03f, 0.45f * sz), vec3(0.035f, 0.475f, 0.035f), 0.01f, M.dark);
+  upright(K, vec3(0, 0.28f, 0), vec3(0.47f, 0.012f, 0.47f), 0.f, M.dark);
+  for (float sx : {-1.f, 1.f}) upright(K, vec3(0.475f * sx, 0.06f, 0), vec3(0.012f, 0.03f, 0.13f), 0.f, M.light);   // (square: it keeps to a fitting's 600 triangles)
+  for (float sx : {-1.f, 1.f}) upright(K, vec3(0.17f * sx, 0.455f, 0), vec3(0.03f, 0.016f, 0.3f), 0.f, M.ochre);
+}
 void containerOf(Kit& K, const char* tile, u32 fb) {
   const Mat M(K);
   const int side = tilePaint(K, tile, FULL, fb);
@@ -208,6 +219,7 @@ void crewSeat(Kit& K) { seat(K, false); }
 void helmConsole(Kit& K) { helm(K); }
 void cargoCrate(Kit& K) { crate(K); }
 void woodCrateP(Kit& K) { woodCrate(K); }
+void bulkCrateP(Kit& K) { bulkCrate(K); }
 void containerTealP(Kit& K) { containerTeal(K); }
 void containerRedP(Kit& K) { containerRed(K); }
 void containerOchreP(Kit& K) { containerOchre(K); }

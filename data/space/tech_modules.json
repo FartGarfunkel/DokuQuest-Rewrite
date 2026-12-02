@@ -1,0 +1,1936 @@
+{
+ "_doc": "core/tech_modules.h: the rolled upgrades for the multitool, the suit and the ship (tools/port/multitools.py)",
+ "stats": {
+  "mine": {
+   "name": "Mining speed",
+   "op": "mul",
+   "better": "high",
+   "unit": "%"
+  },
+  "heat": {
+   "name": "Heat capacity",
+   "op": "mul",
+   "better": "high",
+   "unit": "%"
+  },
+  "drain": {
+   "name": "Charge use",
+   "op": "mul",
+   "better": "low",
+   "unit": "%"
+  },
+  "cool": {
+   "name": "Cool-down",
+   "op": "mul",
+   "better": "low",
+   "unit": "%"
+  },
+  "scan": {
+   "name": "Scan radius",
+   "op": "mul",
+   "better": "high",
+   "unit": "%"
+  },
+  "dmg": {
+   "name": "Bolt damage",
+   "op": "mul",
+   "better": "high",
+   "unit": "%"
+  },
+  "rate": {
+   "name": "Fire rate",
+   "op": "mul",
+   "better": "high",
+   "unit": "%"
+  },
+  "clip": {
+   "name": "Bolts before it heats",
+   "op": "add",
+   "better": "high",
+   "unit": ""
+  },
+  "shape": {
+   "name": "Terrain radius",
+   "op": "mul",
+   "better": "high",
+   "unit": "%"
+  },
+  "charge": {
+   "name": "Charge capacity",
+   "op": "mul",
+   "better": "high",
+   "unit": "%"
+  },
+  "tank": {
+   "name": "Jetpack tank",
+   "op": "mul",
+   "better": "high",
+   "unit": "%"
+  },
+  "burn": {
+   "name": "Jetpack burn",
+   "op": "mul",
+   "better": "low",
+   "unit": "%"
+  },
+  "refill": {
+   "name": "Jetpack refill",
+   "op": "mul",
+   "better": "high",
+   "unit": "%"
+  },
+  "launch": {
+   "name": "Jetpack launch",
+   "op": "mul",
+   "better": "high",
+   "unit": "%"
+  },
+  "energy": {
+   "name": "Energy",
+   "op": "add",
+   "better": "high",
+   "unit": "%"
+  },
+  "energyRegen": {
+   "name": "Energy recovery",
+   "op": "add",
+   "better": "high",
+   "unit": "%"
+  },
+  "air": {
+   "name": "Air tank",
+   "op": "mul",
+   "better": "high",
+   "unit": "%"
+  },
+  "airUse": {
+   "name": "Air drawn",
+   "op": "mul",
+   "better": "low",
+   "unit": "%"
+  },
+  "warmHi": {
+   "name": "Heat kept off",
+   "op": "add",
+   "better": "high",
+   "unit": "C"
+  },
+  "warmLo": {
+   "name": "Cold kept off",
+   "op": "add",
+   "better": "low",
+   "unit": "C"
+  },
+  "rad": {
+   "name": "Radiation shield",
+   "op": "add",
+   "better": "high",
+   "unit": ""
+  },
+  "def": {
+   "name": "Suit armour",
+   "op": "add",
+   "better": "high",
+   "unit": ""
+  },
+  "cruise": {
+   "name": "Cruise speed",
+   "op": "mul",
+   "better": "high",
+   "unit": "%"
+  },
+  "tripFuel": {
+   "name": "Fuel a trip takes",
+   "op": "mul",
+   "better": "low",
+   "unit": "%"
+  },
+  "cells": {
+   "name": "Fuel tank",
+   "op": "add",
+   "better": "high",
+   "unit": " cells"
+  }
+ },
+ "families": {
+  "beam": {
+   "target": "tool",
+   "name": "Beam Upgrade",
+   "does": "The mining beam: it cuts faster, runs longer before it overheats, uses less charge and cools quicker."
+  },
+  "lens": {
+   "target": "tool",
+   "name": "Scanner Upgrade",
+   "does": "The scanner's pulse reaches further."
+  },
+  "bolt": {
+   "target": "tool",
+   "name": "Bolt Upgrade",
+   "does": "The bolt caster: harder bolts, faster, more of them before it heats, a quicker cool-down."
+  },
+  "shaper": {
+   "target": "tool",
+   "name": "Terrain Upgrade",
+   "does": "The terrain tool cuts a bigger ball of the land for less charge."
+  },
+  "cell": {
+   "target": "tool",
+   "name": "Power Cell Upgrade",
+   "does": "A bigger store of charge, and a little less of it used."
+  },
+  "jet": {
+   "target": "suit",
+   "name": "Jetpack Upgrade",
+   "does": "The jetpack: a bigger tank, a gentler burn, a quicker refill, a harder launch, and your energy back sooner."
+  },
+  "life": {
+   "target": "suit",
+   "name": "Life Support Upgrade",
+   "does": "The helmet's air tank holds more."
+  },
+  "breather": {
+   "target": "suit",
+   "name": "Rebreather Upgrade",
+   "does": "The tank is drawn on more slowly."
+  },
+  "thermal": {
+   "target": "suit",
+   "name": "Heat Shield Upgrade",
+   "does": "Keeps off more of a hot world's heat (degrees more the suit bears)."
+  },
+  "insulation": {
+   "target": "suit",
+   "name": "Insulation Upgrade",
+   "does": "Keeps off more of a cold world's cold (degrees lower the suit bears)."
+  },
+  "hazard": {
+   "target": "suit",
+   "name": "Radiation Shield Upgrade",
+   "does": "More of the radiation turned aside."
+  },
+  "shield": {
+   "target": "suit",
+   "name": "Shield Upgrade",
+   "does": "The suit turns aside more of a blow."
+  },
+  "stride": {
+   "target": "suit",
+   "name": "Stamina Upgrade",
+   "does": "More energy for running, rolling and dashing, and it comes back sooner."
+  },
+  "pulse": {
+   "target": "ship",
+   "name": "Cruise Upgrade",
+   "does": "The ship cruises between worlds sooner and burns less fuel on the way."
+  },
+  "launch": {
+   "target": "ship",
+   "name": "Launch Upgrade",
+   "does": "Each trip takes less fuel."
+  },
+  "hold": {
+   "target": "ship",
+   "name": "Fuel Bay Upgrade",
+   "does": "The ship's tank holds more cells."
+  }
+ },
+ "templates": {
+  "beam_c": {
+   "family": "beam",
+   "target": "tool",
+   "class": "C",
+   "name": "Beam Upgrade",
+   "n": {
+    "min": 1,
+    "max": 2,
+    "curve": "max_rare",
+    "int": true
+   },
+   "stats": {
+    "mine": {
+     "min": 1.05,
+     "max": 1.11,
+     "curve": "max_uncommon"
+    },
+    "heat": {
+     "min": 1.05,
+     "max": 1.15,
+     "curve": "max_rare"
+    },
+    "drain": {
+     "min": 0.91,
+     "max": 0.99,
+     "curve": "min_rare"
+    },
+    "cool": {
+     "min": 0.9,
+     "max": 0.95,
+     "curve": "min_super_rare"
+    }
+   }
+  },
+  "beam_b": {
+   "family": "beam",
+   "target": "tool",
+   "class": "B",
+   "name": "Beam Upgrade",
+   "n": {
+    "min": 2,
+    "max": 3,
+    "curve": "max_rare",
+    "int": true
+   },
+   "stats": {
+    "mine": {
+     "min": 1.05,
+     "max": 1.18,
+     "curve": "max_uncommon"
+    },
+    "heat": {
+     "min": 1.15,
+     "max": 1.2,
+     "curve": "max_uncommon"
+    },
+    "drain": {
+     "min": 0.87,
+     "max": 0.91,
+     "curve": "min_rare"
+    },
+    "cool": {
+     "min": 0.85,
+     "max": 0.9,
+     "curve": "min_rare"
+    }
+   }
+  },
+  "beam_a": {
+   "family": "beam",
+   "target": "tool",
+   "class": "A",
+   "name": "Beam Upgrade",
+   "n": {
+    "min": 3,
+    "max": 4,
+    "curve": "max_rare",
+    "int": true
+   },
+   "stats": {
+    "mine": {
+     "min": 1.11,
+     "max": 1.25,
+     "curve": "max_uncommon"
+    },
+    "heat": {
+     "min": 1.2,
+     "max": 1.4,
+     "curve": "max_uncommon"
+    },
+    "drain": {
+     "min": 0.83,
+     "max": 0.87,
+     "curve": "min_rare"
+    },
+    "cool": {
+     "min": 0.85,
+     "max": 0.9,
+     "curve": "min_uncommon"
+    }
+   }
+  },
+  "beam_s": {
+   "family": "beam",
+   "target": "tool",
+   "class": "S",
+   "name": "Beam Upgrade",
+   "n": {
+    "min": 4,
+    "max": 4,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "mine": {
+     "min": 1.18,
+     "max": 1.25,
+     "curve": "max_uncommon"
+    },
+    "heat": {
+     "min": 1.4,
+     "max": 1.5,
+     "curve": "max_uncommon"
+    },
+    "drain": {
+     "min": 0.83,
+     "max": 0.83,
+     "curve": "even"
+    },
+    "cool": {
+     "min": 0.8,
+     "max": 0.85,
+     "curve": "min_uncommon"
+    }
+   }
+  },
+  "lens_c": {
+   "family": "lens",
+   "target": "tool",
+   "class": "C",
+   "name": "Scanner Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "scan": {
+     "min": 1.05,
+     "max": 1.1,
+     "curve": "max_uncommon",
+     "always": true
+    }
+   }
+  },
+  "lens_b": {
+   "family": "lens",
+   "target": "tool",
+   "class": "B",
+   "name": "Scanner Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "scan": {
+     "min": 1.1,
+     "max": 1.2,
+     "curve": "max_uncommon",
+     "always": true
+    }
+   }
+  },
+  "lens_a": {
+   "family": "lens",
+   "target": "tool",
+   "class": "A",
+   "name": "Scanner Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "scan": {
+     "min": 1.2,
+     "max": 1.3,
+     "curve": "max_uncommon",
+     "always": true
+    }
+   }
+  },
+  "lens_s": {
+   "family": "lens",
+   "target": "tool",
+   "class": "S",
+   "name": "Scanner Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "scan": {
+     "min": 1.3,
+     "max": 1.4,
+     "curve": "max_uncommon",
+     "always": true
+    }
+   }
+  },
+  "bolt_c": {
+   "family": "bolt",
+   "target": "tool",
+   "class": "C",
+   "name": "Bolt Upgrade",
+   "n": {
+    "min": 1,
+    "max": 2,
+    "curve": "max_rare",
+    "int": true
+   },
+   "stats": {
+    "dmg": {
+     "min": 1.03,
+     "max": 1.06,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "rate": {
+     "min": 1.01,
+     "max": 1.1,
+     "curve": "max_rare"
+    },
+    "clip": {
+     "min": 2,
+     "max": 2,
+     "curve": "even",
+     "int": true
+    },
+    "cool": {
+     "min": 0.9,
+     "max": 0.95,
+     "curve": "min_uncommon"
+    }
+   }
+  },
+  "bolt_b": {
+   "family": "bolt",
+   "target": "tool",
+   "class": "B",
+   "name": "Bolt Upgrade",
+   "n": {
+    "min": 2,
+    "max": 3,
+    "curve": "max_rare",
+    "int": true
+   },
+   "stats": {
+    "dmg": {
+     "min": 1.05,
+     "max": 1.1,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "rate": {
+     "min": 1.05,
+     "max": 1.1,
+     "curve": "max_uncommon"
+    },
+    "clip": {
+     "min": 4,
+     "max": 4,
+     "curve": "even",
+     "int": true
+    },
+    "cool": {
+     "min": 0.85,
+     "max": 0.9,
+     "curve": "min_uncommon"
+    }
+   }
+  },
+  "bolt_a": {
+   "family": "bolt",
+   "target": "tool",
+   "class": "A",
+   "name": "Bolt Upgrade",
+   "n": {
+    "min": 3,
+    "max": 4,
+    "curve": "max_rare",
+    "int": true
+   },
+   "stats": {
+    "dmg": {
+     "min": 1.1,
+     "max": 1.15,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "rate": {
+     "min": 1.1,
+     "max": 1.15,
+     "curve": "max_super_rare"
+    },
+    "clip": {
+     "min": 6,
+     "max": 6,
+     "curve": "even",
+     "int": true
+    },
+    "cool": {
+     "min": 0.8,
+     "max": 0.9,
+     "curve": "min_super_rare"
+    }
+   }
+  },
+  "bolt_s": {
+   "family": "bolt",
+   "target": "tool",
+   "class": "S",
+   "name": "Bolt Upgrade",
+   "n": {
+    "min": 4,
+    "max": 4,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "dmg": {
+     "min": 1.15,
+     "max": 1.2,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "rate": {
+     "min": 1.1,
+     "max": 1.15,
+     "curve": "max_uncommon"
+    },
+    "clip": {
+     "min": 8,
+     "max": 8,
+     "curve": "even",
+     "int": true
+    },
+    "cool": {
+     "min": 0.8,
+     "max": 0.9,
+     "curve": "min_uncommon"
+    }
+   }
+  },
+  "shaper_c": {
+   "family": "shaper",
+   "target": "tool",
+   "class": "C",
+   "name": "Terrain Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "shape": {
+     "min": 1.05,
+     "max": 1.1,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "drain": {
+     "min": 0.91,
+     "max": 0.99,
+     "curve": "min_rare"
+    }
+   }
+  },
+  "shaper_b": {
+   "family": "shaper",
+   "target": "tool",
+   "class": "B",
+   "name": "Terrain Upgrade",
+   "n": {
+    "min": 1,
+    "max": 2,
+    "curve": "max_rare",
+    "int": true
+   },
+   "stats": {
+    "shape": {
+     "min": 1.1,
+     "max": 1.2,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "drain": {
+     "min": 0.87,
+     "max": 0.91,
+     "curve": "min_rare"
+    }
+   }
+  },
+  "shaper_a": {
+   "family": "shaper",
+   "target": "tool",
+   "class": "A",
+   "name": "Terrain Upgrade",
+   "n": {
+    "min": 2,
+    "max": 2,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "shape": {
+     "min": 1.2,
+     "max": 1.3,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "drain": {
+     "min": 0.83,
+     "max": 0.87,
+     "curve": "min_rare"
+    }
+   }
+  },
+  "shaper_s": {
+   "family": "shaper",
+   "target": "tool",
+   "class": "S",
+   "name": "Terrain Upgrade",
+   "n": {
+    "min": 2,
+    "max": 2,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "shape": {
+     "min": 1.3,
+     "max": 1.4,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "drain": {
+     "min": 0.83,
+     "max": 0.83,
+     "curve": "even"
+    }
+   }
+  },
+  "cell_c": {
+   "family": "cell",
+   "target": "tool",
+   "class": "C",
+   "name": "Power Cell Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "charge": {
+     "min": 1.02,
+     "max": 1.05,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "drain": {
+     "min": 0.95,
+     "max": 0.99,
+     "curve": "min_rare"
+    }
+   }
+  },
+  "cell_b": {
+   "family": "cell",
+   "target": "tool",
+   "class": "B",
+   "name": "Power Cell Upgrade",
+   "n": {
+    "min": 1,
+    "max": 2,
+    "curve": "max_super_rare",
+    "int": true
+   },
+   "stats": {
+    "charge": {
+     "min": 1.05,
+     "max": 1.2,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "drain": {
+     "min": 0.91,
+     "max": 0.95,
+     "curve": "min_rare"
+    }
+   }
+  },
+  "cell_a": {
+   "family": "cell",
+   "target": "tool",
+   "class": "A",
+   "name": "Power Cell Upgrade",
+   "n": {
+    "min": 2,
+    "max": 2,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "charge": {
+     "min": 1.2,
+     "max": 1.5,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "drain": {
+     "min": 0.87,
+     "max": 0.91,
+     "curve": "min_rare"
+    }
+   }
+  },
+  "cell_s": {
+   "family": "cell",
+   "target": "tool",
+   "class": "S",
+   "name": "Power Cell Upgrade",
+   "n": {
+    "min": 2,
+    "max": 2,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "charge": {
+     "min": 1.5,
+     "max": 2.0,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "drain": {
+     "min": 0.83,
+     "max": 0.87,
+     "curve": "min_rare"
+    }
+   }
+  },
+  "jet_c": {
+   "family": "jet",
+   "target": "suit",
+   "class": "C",
+   "name": "Jetpack Upgrade",
+   "n": {
+    "min": 2,
+    "max": 3,
+    "curve": "max_rare",
+    "int": true
+   },
+   "stats": {
+    "tank": {
+     "min": 1.0,
+     "max": 1.5,
+     "curve": "max_rare",
+     "always": true
+    },
+    "burn": {
+     "min": 0.9,
+     "max": 0.95,
+     "curve": "min_uncommon"
+    },
+    "refill": {
+     "min": 1.01,
+     "max": 1.05,
+     "curve": "max_rare"
+    },
+    "energyRegen": {
+     "min": 0.01,
+     "max": 0.1,
+     "curve": "max_rare"
+    }
+   }
+  },
+  "jet_b": {
+   "family": "jet",
+   "target": "suit",
+   "class": "B",
+   "name": "Jetpack Upgrade",
+   "n": {
+    "min": 2,
+    "max": 4,
+    "curve": "max_rare",
+    "int": true
+   },
+   "stats": {
+    "tank": {
+     "min": 1.0,
+     "max": 1.65,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "burn": {
+     "min": 0.85,
+     "max": 0.9,
+     "curve": "min_uncommon"
+    },
+    "refill": {
+     "min": 1.05,
+     "max": 1.15,
+     "curve": "max_rare"
+    },
+    "launch": {
+     "min": 1.01,
+     "max": 1.05,
+     "curve": "max_rare"
+    },
+    "energyRegen": {
+     "min": 0.1,
+     "max": 0.2,
+     "curve": "max_rare"
+    }
+   }
+  },
+  "jet_a": {
+   "family": "jet",
+   "target": "suit",
+   "class": "A",
+   "name": "Jetpack Upgrade",
+   "n": {
+    "min": 3,
+    "max": 4,
+    "curve": "max_uncommon",
+    "int": true
+   },
+   "stats": {
+    "tank": {
+     "min": 1.5,
+     "max": 2.2,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "burn": {
+     "min": 0.8,
+     "max": 0.85,
+     "curve": "min_super_rare"
+    },
+    "refill": {
+     "min": 1.1,
+     "max": 1.3,
+     "curve": "max_uncommon"
+    },
+    "launch": {
+     "min": 1.01,
+     "max": 1.1,
+     "curve": "max_uncommon"
+    },
+    "energyRegen": {
+     "min": 0.2,
+     "max": 0.3,
+     "curve": "max_uncommon"
+    }
+   }
+  },
+  "jet_s": {
+   "family": "jet",
+   "target": "suit",
+   "class": "S",
+   "name": "Jetpack Upgrade",
+   "n": {
+    "min": 4,
+    "max": 4,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "tank": {
+     "min": 2.0,
+     "max": 2.35,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "burn": {
+     "min": 0.75,
+     "max": 0.85,
+     "curve": "min_uncommon"
+    },
+    "refill": {
+     "min": 1.15,
+     "max": 1.35,
+     "curve": "max_uncommon"
+    },
+    "launch": {
+     "min": 1.05,
+     "max": 1.15,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "energyRegen": {
+     "min": 0.3,
+     "max": 0.5,
+     "curve": "max_uncommon"
+    }
+   }
+  },
+  "life_c": {
+   "family": "life",
+   "target": "suit",
+   "class": "C",
+   "name": "Life Support Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "air": {
+     "min": 1.02,
+     "max": 1.05,
+     "curve": "max_uncommon",
+     "always": true
+    }
+   }
+  },
+  "life_b": {
+   "family": "life",
+   "target": "suit",
+   "class": "B",
+   "name": "Life Support Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "air": {
+     "min": 1.05,
+     "max": 1.2,
+     "curve": "max_uncommon",
+     "always": true
+    }
+   }
+  },
+  "life_a": {
+   "family": "life",
+   "target": "suit",
+   "class": "A",
+   "name": "Life Support Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "air": {
+     "min": 1.2,
+     "max": 1.5,
+     "curve": "max_uncommon",
+     "always": true
+    }
+   }
+  },
+  "life_s": {
+   "family": "life",
+   "target": "suit",
+   "class": "S",
+   "name": "Life Support Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "air": {
+     "min": 1.5,
+     "max": 2.0,
+     "curve": "max_uncommon",
+     "always": true
+    }
+   }
+  },
+  "breather_c": {
+   "family": "breather",
+   "target": "suit",
+   "class": "C",
+   "name": "Rebreather Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "airUse": {
+     "min": 0.95,
+     "max": 0.98,
+     "curve": "min_uncommon",
+     "always": true
+    }
+   }
+  },
+  "breather_b": {
+   "family": "breather",
+   "target": "suit",
+   "class": "B",
+   "name": "Rebreather Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "airUse": {
+     "min": 0.9,
+     "max": 0.95,
+     "curve": "min_uncommon",
+     "always": true
+    }
+   }
+  },
+  "breather_a": {
+   "family": "breather",
+   "target": "suit",
+   "class": "A",
+   "name": "Rebreather Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "airUse": {
+     "min": 0.85,
+     "max": 0.9,
+     "curve": "min_rare",
+     "always": true
+    }
+   }
+  },
+  "breather_s": {
+   "family": "breather",
+   "target": "suit",
+   "class": "S",
+   "name": "Rebreather Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "airUse": {
+     "min": 0.8,
+     "max": 0.85,
+     "curve": "min_uncommon",
+     "always": true
+    }
+   }
+  },
+  "thermal_c": {
+   "family": "thermal",
+   "target": "suit",
+   "class": "C",
+   "name": "Heat Shield Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "warmHi": {
+     "min": 6,
+     "max": 10,
+     "curve": "max_rare",
+     "always": true
+    }
+   }
+  },
+  "thermal_b": {
+   "family": "thermal",
+   "target": "suit",
+   "class": "B",
+   "name": "Heat Shield Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "warmHi": {
+     "min": 10,
+     "max": 15,
+     "curve": "max_super_rare",
+     "always": true
+    }
+   }
+  },
+  "thermal_a": {
+   "family": "thermal",
+   "target": "suit",
+   "class": "A",
+   "name": "Heat Shield Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "warmHi": {
+     "min": 12,
+     "max": 16,
+     "curve": "max_rare",
+     "always": true
+    }
+   }
+  },
+  "thermal_s": {
+   "family": "thermal",
+   "target": "suit",
+   "class": "S",
+   "name": "Heat Shield Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "warmHi": {
+     "min": 14,
+     "max": 18,
+     "curve": "max_uncommon",
+     "always": true
+    }
+   }
+  },
+  "insulation_c": {
+   "family": "insulation",
+   "target": "suit",
+   "class": "C",
+   "name": "Insulation Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "warmLo": {
+     "min": -10,
+     "max": -6,
+     "curve": "min_rare",
+     "always": true
+    }
+   }
+  },
+  "insulation_b": {
+   "family": "insulation",
+   "target": "suit",
+   "class": "B",
+   "name": "Insulation Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "warmLo": {
+     "min": -15,
+     "max": -10,
+     "curve": "min_super_rare",
+     "always": true
+    }
+   }
+  },
+  "insulation_a": {
+   "family": "insulation",
+   "target": "suit",
+   "class": "A",
+   "name": "Insulation Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "warmLo": {
+     "min": -16,
+     "max": -12,
+     "curve": "min_rare",
+     "always": true
+    }
+   }
+  },
+  "insulation_s": {
+   "family": "insulation",
+   "target": "suit",
+   "class": "S",
+   "name": "Insulation Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "warmLo": {
+     "min": -18,
+     "max": -14,
+     "curve": "min_uncommon",
+     "always": true
+    }
+   }
+  },
+  "hazard_b": {
+   "family": "hazard",
+   "target": "suit",
+   "class": "B",
+   "name": "Radiation Shield Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "rad": {
+     "min": 1,
+     "max": 1,
+     "curve": "even",
+     "always": true,
+     "int": true
+    }
+   }
+  },
+  "hazard_a": {
+   "family": "hazard",
+   "target": "suit",
+   "class": "A",
+   "name": "Radiation Shield Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "rad": {
+     "min": 1,
+     "max": 2,
+     "curve": "max_rare",
+     "always": true,
+     "int": true
+    }
+   }
+  },
+  "hazard_s": {
+   "family": "hazard",
+   "target": "suit",
+   "class": "S",
+   "name": "Radiation Shield Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "rad": {
+     "min": 2,
+     "max": 2,
+     "curve": "even",
+     "always": true,
+     "int": true
+    }
+   }
+  },
+  "shield_c": {
+   "family": "shield",
+   "target": "suit",
+   "class": "C",
+   "name": "Shield Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "def": {
+     "min": 1.0,
+     "max": 1.5,
+     "curve": "max_uncommon",
+     "always": true
+    }
+   }
+  },
+  "shield_b": {
+   "family": "shield",
+   "target": "suit",
+   "class": "B",
+   "name": "Shield Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "def": {
+     "min": 1.5,
+     "max": 2.0,
+     "curve": "max_uncommon",
+     "always": true
+    }
+   }
+  },
+  "shield_a": {
+   "family": "shield",
+   "target": "suit",
+   "class": "A",
+   "name": "Shield Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "def": {
+     "min": 2.0,
+     "max": 3.0,
+     "curve": "max_super_rare",
+     "always": true
+    }
+   }
+  },
+  "shield_s": {
+   "family": "shield",
+   "target": "suit",
+   "class": "S",
+   "name": "Shield Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "def": {
+     "min": 3.0,
+     "max": 3.5,
+     "curve": "max_uncommon",
+     "always": true
+    }
+   }
+  },
+  "stride_c": {
+   "family": "stride",
+   "target": "suit",
+   "class": "C",
+   "name": "Stamina Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "energy": {
+     "min": 0.03,
+     "max": 0.06,
+     "curve": "max_uncommon"
+    },
+    "energyRegen": {
+     "min": 0.03,
+     "max": 0.06,
+     "curve": "max_uncommon"
+    }
+   }
+  },
+  "stride_b": {
+   "family": "stride",
+   "target": "suit",
+   "class": "B",
+   "name": "Stamina Upgrade",
+   "n": {
+    "min": 1,
+    "max": 2,
+    "curve": "max_rare",
+    "int": true
+   },
+   "stats": {
+    "energy": {
+     "min": 0.05,
+     "max": 0.1,
+     "curve": "max_uncommon"
+    },
+    "energyRegen": {
+     "min": 0.05,
+     "max": 0.15,
+     "curve": "max_rare"
+    }
+   }
+  },
+  "stride_a": {
+   "family": "stride",
+   "target": "suit",
+   "class": "A",
+   "name": "Stamina Upgrade",
+   "n": {
+    "min": 2,
+    "max": 2,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "energy": {
+     "min": 0.1,
+     "max": 0.2,
+     "curve": "max_uncommon"
+    },
+    "energyRegen": {
+     "min": 0.15,
+     "max": 0.25,
+     "curve": "max_uncommon"
+    }
+   }
+  },
+  "stride_s": {
+   "family": "stride",
+   "target": "suit",
+   "class": "S",
+   "name": "Stamina Upgrade",
+   "n": {
+    "min": 2,
+    "max": 2,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "energy": {
+     "min": 0.2,
+     "max": 0.25,
+     "curve": "max_uncommon"
+    },
+    "energyRegen": {
+     "min": 0.25,
+     "max": 0.35,
+     "curve": "max_uncommon"
+    }
+   }
+  },
+  "pulse_c": {
+   "family": "pulse",
+   "target": "ship",
+   "class": "C",
+   "name": "Cruise Upgrade",
+   "n": {
+    "min": 1,
+    "max": 2,
+    "curve": "max_rare",
+    "int": true
+   },
+   "stats": {
+    "cruise": {
+     "min": 1.01,
+     "max": 1.1,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "tripFuel": {
+     "min": 0.9,
+     "max": 0.95,
+     "curve": "min_uncommon"
+    }
+   }
+  },
+  "pulse_b": {
+   "family": "pulse",
+   "target": "ship",
+   "class": "B",
+   "name": "Cruise Upgrade",
+   "n": {
+    "min": 2,
+    "max": 2,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "cruise": {
+     "min": 1.1,
+     "max": 1.15,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "tripFuel": {
+     "min": 0.85,
+     "max": 0.9,
+     "curve": "min_uncommon"
+    }
+   }
+  },
+  "pulse_a": {
+   "family": "pulse",
+   "target": "ship",
+   "class": "A",
+   "name": "Cruise Upgrade",
+   "n": {
+    "min": 2,
+    "max": 2,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "cruise": {
+     "min": 1.1,
+     "max": 1.2,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "tripFuel": {
+     "min": 0.8,
+     "max": 0.85,
+     "curve": "min_uncommon"
+    }
+   }
+  },
+  "pulse_s": {
+   "family": "pulse",
+   "target": "ship",
+   "class": "S",
+   "name": "Cruise Upgrade",
+   "n": {
+    "min": 2,
+    "max": 2,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "cruise": {
+     "min": 1.1,
+     "max": 1.25,
+     "curve": "max_uncommon",
+     "always": true
+    },
+    "tripFuel": {
+     "min": 0.8,
+     "max": 0.8,
+     "curve": "even"
+    }
+   }
+  },
+  "launch_c": {
+   "family": "launch",
+   "target": "ship",
+   "class": "C",
+   "name": "Launch Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "tripFuel": {
+     "min": 0.9,
+     "max": 0.95,
+     "curve": "min_uncommon",
+     "always": true
+    }
+   }
+  },
+  "launch_b": {
+   "family": "launch",
+   "target": "ship",
+   "class": "B",
+   "name": "Launch Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "tripFuel": {
+     "min": 0.85,
+     "max": 0.9,
+     "curve": "min_uncommon",
+     "always": true
+    }
+   }
+  },
+  "launch_a": {
+   "family": "launch",
+   "target": "ship",
+   "class": "A",
+   "name": "Launch Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "tripFuel": {
+     "min": 0.8,
+     "max": 0.85,
+     "curve": "min_uncommon",
+     "always": true
+    }
+   }
+  },
+  "launch_s": {
+   "family": "launch",
+   "target": "ship",
+   "class": "S",
+   "name": "Launch Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "tripFuel": {
+     "min": 0.8,
+     "max": 0.8,
+     "curve": "even",
+     "always": true
+    }
+   }
+  },
+  "hold_c": {
+   "family": "hold",
+   "target": "ship",
+   "class": "C",
+   "name": "Fuel Bay Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "cells": {
+     "min": 1,
+     "max": 1,
+     "curve": "even",
+     "always": true,
+     "int": true
+    }
+   }
+  },
+  "hold_b": {
+   "family": "hold",
+   "target": "ship",
+   "class": "B",
+   "name": "Fuel Bay Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "cells": {
+     "min": 1,
+     "max": 2,
+     "curve": "max_rare",
+     "always": true,
+     "int": true
+    }
+   }
+  },
+  "hold_a": {
+   "family": "hold",
+   "target": "ship",
+   "class": "A",
+   "name": "Fuel Bay Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "cells": {
+     "min": 2,
+     "max": 3,
+     "curve": "max_rare",
+     "always": true,
+     "int": true
+    }
+   }
+  },
+  "hold_s": {
+   "family": "hold",
+   "target": "ship",
+   "class": "S",
+   "name": "Fuel Bay Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "cells": {
+     "min": 3,
+     "max": 4,
+     "curve": "max_uncommon",
+     "always": true,
+     "int": true
+    }
+   }
+  }
+ },
+ "multitool": {
+  "classes": {
+   "C": {
+    "bonus": [
+     0.0,
+     0.05
+    ],
+    "slots": 2
+   },
+   "B": {
+    "bonus": [
+     0.05,
+     0.15
+    ],
+    "slots": 3
+   },
+   "A": {
+    "bonus": [
+     0.15,
+     0.3
+    ],
+    "slots": 4
+   },
+   "S": {
+    "bonus": [
+     0.3,
+     0.45
+    ],
+    "slots": 5
+   }
+  },
+  "marks": [
+   {
+    "mk": 1,
+    "tier": 3,
+    "speed": 6,
+    "reach": 6,
+    "heatTime": 6,
+    "coolTime": 3.0,
+    "charge": 100,
+    "drain": 2.5,
+    "boltDmg": 4,
+    "boltRate": 3,
+    "clip": 10,
+    "scan": 24,
+    "shape": 1.6
+   },
+   {
+    "mk": 2,
+    "tier": 3,
+    "speed": 7,
+    "reach": 7,
+    "heatTime": 7,
+    "coolTime": 2.8,
+    "charge": 120,
+    "drain": 2.5,
+    "boltDmg": 5,
+    "boltRate": 3,
+    "clip": 12,
+    "scan": 28,
+    "shape": 1.8
+   },
+   {
+    "mk": 3,
+    "tier": 4,
+    "speed": 8,
+    "reach": 8,
+    "heatTime": 8,
+    "coolTime": 2.5,
+    "charge": 140,
+    "drain": 2.5,
+    "boltDmg": 6,
+    "boltRate": 3.5,
+    "clip": 14,
+    "scan": 32,
+    "shape": 2.0
+   },
+   {
+    "mk": 4,
+    "tier": 4,
+    "speed": 10,
+    "reach": 9,
+    "heatTime": 9,
+    "coolTime": 2.2,
+    "charge": 170,
+    "drain": 2.5,
+    "boltDmg": 7,
+    "boltRate": 3.5,
+    "clip": 16,
+    "scan": 36,
+    "shape": 2.2
+   },
+   {
+    "mk": 5,
+    "tier": 5,
+    "speed": 11,
+    "reach": 10,
+    "heatTime": 10,
+    "coolTime": 2.0,
+    "charge": 200,
+    "drain": 2.5,
+    "boltDmg": 8,
+    "boltRate": 4,
+    "clip": 18,
+    "scan": 40,
+    "shape": 2.4
+   }
+  ],
+  "modes": [
+   {
+    "key": "laser",
+    "name": "Mining Beam",
+    "does": "Hold attack: a beam that cuts what you aim at. It heats as it works and uses charge; let it overheat and it locks till it cools."
+   },
+   {
+    "key": "scan",
+    "name": "Scanner",
+    "does": "Use: a pulse that finds the richest ores and fuels round you and reads the creatures near."
+   },
+   {
+    "key": "terrain",
+    "name": "Terrain Tool",
+    "does": "Use on the land: a ball of the world's own rock, soil and sand cut away into your bags (never what was built)."
+   },
+   {
+    "key": "bolt",
+    "name": "Bolt Caster",
+    "does": "Attack: bolts of light at what you aim at. Each heats it a little; too many too fast and it locks till it cools."
+   },
+   {
+    "key": "weld",
+    "name": "Welder",
+    "does": "Use on a block's face: a hull plate welded into the gap there from a piece of ship's scrap or an iron ingot."
+   }
+  ],
+  "battery": 100
+ },
+ "wealthOdds": [
+  [
+   60,
+   30,
+   10,
+   0
+  ],
+  [
+   40,
+   35,
+   20,
+   5
+  ],
+  [
+   20,
+   35,
+   30,
+   15
+  ]
+ ],
+ "shipSlots": 4
+}

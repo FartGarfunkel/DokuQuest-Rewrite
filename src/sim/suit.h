@@ -30,6 +30,7 @@ struct SuitStats {
   int mk = 0;                     // the suit piece's Mk (0: none)
   // its modules (sim/suit_modules.cpp; tools/port/space_modules.py), what they add already counted in the numbers above
   std::vector<std::string> mods;
+  std::vector<std::string> tech;  // the rolled upgrades among them ("jet_b#01234": core/tech_modules.h), what they add counted too
   bool signal = false, gel = false, spores = false;   // the beacon reaches you underground; hazards' harm healed back; poison air thin
 };
 SuitStats suitOf(const Player& p);

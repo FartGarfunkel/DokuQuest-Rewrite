@@ -11,6 +11,9 @@
 #include <algorithm>
 #include <mutex>
 
+#include "core/tech_modules.h"
+#include "sim/suit.h"
+
 namespace dq {
 
 const JetModel& jetModel() {
@@ -64,10 +67,15 @@ PackStats packStats(const Player& p) {
     const json* t = packTechOf(p.tech[(size_t)i].id);
     if (!t || std::find(S.fitted.begin(), S.fitted.end(), p.tech[(size_t)i].id) != S.fitted.end()) continue;   // (one of each counts)
     S.fitted.push_back(p.tech[(size_t)i].id);
-    S.tank += t->value("tank", 0.f);
+    S.tank *= t->value("tank", 1.f);   // (a multiplier, as the reference's jetpack upgrades: x1-1.5 ... x2-2.35)
     S.burn *= t->value("burn", 1.f); S.launch *= t->value("launch", 1.f); S.refill *= t->value("refill", 1.f);
     S.airRefill = S.airRefill || t->value("airRefill", false);
     S.energyRegen += t->value("energyRegen", 0.f); S.energy += t->value("energy", 0.f);
+  }
+  {   // the suit's rolled jetpack upgrades (core/tech_modules.h; fitted at an upgrade bench)
+    const auto T = techSums(suitOf(p).tech, "suit");
+    auto mul = [&](const char* k) { auto it = T.find(k); return it == T.end() ? 1.f : it->second; };
+    S.tank *= mul("tank"); S.burn *= mul("burn"); S.refill *= mul("refill"); S.launch *= mul("launch");
   }
   if (!S.worn()) S.tank = 0;
   S.leap = techHas(p, "leap_jets");
@@ -169,6 +177,8 @@ float packTechAttr(const Player& p, const std::string& attr, bool pct) {
     seen.push_back(p.tech[(size_t)i].id);
     v += t->value(attr == "stamina" ? "energy" : "energyRegen", 0.f);
   }
+  const auto T = techSums(suitOf(p).tech, "suit");   // (the suit's rolled jetpack and stamina upgrades)
+  if (auto it = T.find(attr == "stamina" ? "energy" : "energyRegen"); it != T.end()) v += it->second;
   return v;
 }
 
@@ -181,7 +191,8 @@ std::vector<StatLine> statPack(const Player& p) {
   {
     StatLine L; L.key = "pack.tank"; L.name = "Jetpack tank"; L.unit = "s"; L.group = "pack";
     L.src.push_back({own, S.baseTank, S.worn() ? 'p' : 'b', "s"});
-    for (const std::string& f : S.fitted) if (const json* t = packTechOf(f); t && t->value("tank", 0.f) != 0) L.src.push_back({name(f), t->value("tank", 0.f), 't', "s"});
+    for (const std::string& f : S.fitted) if (const json* t = packTechOf(f); t && std::fabs(t->value("tank", 1.f) - 1) > 1e-4f) L.src.push_back({name(f), t->value("tank", 1.f) - 1, 't', "%"});
+    for (const std::string& id : suitOf(p).tech) { const TechRoll r = rollTechModule(id); if (r.get("tank", 1) != 1) L.src.push_back({techModuleName(r), r.get("tank", 1) - 1, 't', "%"}); }
     L.src.push_back({"Floating in no gravity: it never runs out", 0, 'b', ""});
     L.total = S.tank;
     v.push_back(std::move(L));
@@ -190,6 +201,7 @@ std::vector<StatLine> statPack(const Player& p) {
     StatLine L; L.key = key; L.name = nm; L.unit = "%"; L.group = "pack";
     L.src.push_back({"Your pack", 1, 'b', "%"});
     for (const std::string& f : S.fitted) if (const json* t = packTechOf(f); t && std::fabs(t->value(field, 1.f) - 1) > 1e-4f) L.src.push_back({name(f), t->value(field, 1.f) - 1, 't', "%"});
+    for (const std::string& id : suitOf(p).tech) { const TechRoll r = rollTechModule(id); if (std::fabs(r.get(field, 1) - 1) > 1e-4f) L.src.push_back({techModuleName(r), r.get(field, 1) - 1, 't', "%"}); }
     (void)lowerBetter;
     L.total = total;
     v.push_back(std::move(L));

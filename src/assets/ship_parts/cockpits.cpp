@@ -13,6 +13,11 @@
 //                    intake facing forward, stepping down to a tail, pipes running on along the head's flanks, louvres), the
 //                    masts, the nose's lamps. Inside the narrow cabin: the carbon deck, plated walls, the ceiling's light run.
 //                    params: outline, keel, shape (gen/module_shape.h), details
+//   cockpit_measured the rest of the reference's cockpits measured by our study tools (cockpits_measured.py: a, b, the
+//                    canopies' heads 1 and 2 on their four sides pieces, e): its head one mesh inside and out lofted through
+//                    seven-point sections, its glass where the reference's is, the round doorway at its back; the pieces
+//                    beside it (sides, a turret's dome) eight-sided lofts (module_mesh.h measuredPieces); nav and landing
+//                    lights. params: outline, keel, shape, silhouette, pieces
 //   cockpit_glazed   the owner's example (the reference's corvette cockpit c7: its head_03 on sides_01): a glass tube
 //                    running out ahead of the body, about half its width and below its roof, its sides glass from the deck
 //                    up through the roof's edge and its roof in panes, thin light frames on the cells' joints; the bay
@@ -170,6 +175,7 @@ void cockpitC9(Builder& b, PartCtx& c) {
   L.crossAt = {7, 9, 12, 13};                          // (frames across the glass: the cabin's and the nose's)
   L.mullions = {0.0f};                                 // (a bar down the ridge's glass)
   moduleMesh(b, S, L);
+  measuredPieces(b, S, c.p.value("pieces", json::array()));   // (its cuts on the other sides pieces: their sides measured)
   const json& D = c.p.value("details", json::object());
   auto H = [&](float x, float y, float z) { return S.hull(vec3(x, y, z)); };
   auto rowsOf = [&](const char* k) { std::vector<std::vector<float>> v; if (D.contains(k) && D[k].is_array()) for (const json& r : D[k]) if (r.is_array()) { std::vector<float> q; for (const json& x : r) if (x.is_number()) q.push_back(x.get<float>()); v.push_back(q); } return v; };
@@ -228,9 +234,48 @@ void cockpitC9(Builder& b, PartCtx& c) {
   for (float s : {-1.f, 1.f}) b.stud(H(0.7f * s, -0.02f, 4.3f), -AY, AX, 0.12f, 0.12f, 0.04f, M_NAV_WHITE, 0.03f);   // (landing lights)
 }
 
+// a cockpit measured by our study tools (tools/port/ship_parts/cockpits_measured.py): its head one mesh inside and out
+// through its seven-point sections, its pieces beside it; nav lamps on the nose's flanks, landing lights under it
+void cockpitMeasured(Builder& b, PartCtx& c) {
+  mshape::Shape S;
+  if (!c.p.contains("shape") || !mshape::shapeFrom(c.p["shape"], c.z0, S)) return;
+  const RoomPics& R = roomPics();
+  ModuleLook L;
+  if (S.points() >= 7) {   // (facets: 0 the keel, 1-2 the lower chamfers, 3-4 the flank, 5-6 the upper chamfers, 7 the roof)
+    L.outer = {M_PLATE_D, M_PLATE_D, M_PLATE_B, M_PLATE, M_PLATE_C, M_PLATE_B, M_PLATE, M_PLATE};
+    L.inner = {R.deck, R.skirt, R.skirt, R.wall, R.timber, R.upper, R.upper, R.ceiling};
+  } else {
+    L.outer = {M_PLATE_D, M_PLATE_B, M_PLATE, M_PLATE_C, M_PLATE_B, M_PLATE};
+    L.inner = {R.deck, R.skirt, R.wall, R.timber, R.upper, R.ceiling};
+  }
+  L.glass = R.glass; L.bulkhead = R.bulkhead; L.tunnel = R.bulkhead;
+  moduleMesh(b, S, L);
+  measuredPieces(b, S, c.p.value("pieces", json::array()));
+  // its masts: a rod up from the roof to each one's top ([x, z, top] metres; x mirrored when not 0), a light at its tip
+  for (const json& m : c.p.value("masts", json::array())) if (m.is_array() && m.size() >= 3)
+    for (float s : (m[0].get<float>() == 0.f ? std::vector<float>{1.f} : std::vector<float>{-1.f, 1.f})) {
+      const vec3 base = S.hull(vec3(m[0].get<float>() * s, 0, m[1].get<float>())), top = S.hull(vec3(m[0].get<float>() * s, m[2].get<float>(), m[1].get<float>()));
+      const float y0 = std::max(shapeRoofAt(S, base.z) - 0.05f, 0.f);
+      if (top.y <= y0 + 0.05f) continue;
+      rod(b, vec3(base.x, y0, base.z), top, 0.035f, M_RIM_MID);
+      if (b.detail) b.stud(top, AY, AX, 0.05f, 0.05f, 0.05f, M_NAV_WHITE, 0.01f);
+    }
+  if (!b.detail) return;
+  // lights: red to port and green to starboard on the nose's flanks a little back from its tip, white landing lights under
+  const float zn = S.zNose() - S.dir * 0.45f * S.metre, zl = S.zNose() - S.dir * 1.6f * S.metre;
+  std::vector<vec2> h;
+  if (mshape::sectionAt(S, zn, false, h) && h.size() >= 5) {
+    const vec2 w = h[h.size() / 2];
+    for (float s : {-1.f, 1.f}) b.stud(vec3(w.x * s, w.y, zn), AX * s, AZ, 0.08f, 0.08f, 0.04f, s < 0 ? M_NAV_RED : M_NAV_GREEN, 0.02f);
+  }
+  if (mshape::sectionAt(S, zl, false, h) && !h.empty())
+    for (float s : {-1.f, 1.f}) b.stud(vec3(h[0].x * 0.5f * s, h[0].y, zl), -AY, AX, 0.12f, 0.12f, 0.04f, M_NAV_WHITE, 0.03f);
+}
+
 } // namespace
 
 void registerCockpitParts() {
+  registerPartBuilder("cockpit_measured", cockpitMeasured);
   registerPartBuilder("cockpit_c9", cockpitC9);
   registerPartBuilder("cockpit_d", cockpitD);
   registerPartBuilder("cockpit_glazed", cockpitGlazed);

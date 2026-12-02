@@ -5,10 +5,10 @@
 //
 // The scout's assembly (data/space/ship_modules.json, tools/port/ship_modules.py), round its cells (gen/ship_designs.cpp),
 // every spine module one measured mesh inside and out at 7/6 blocks a metre (gen/module_shape.h):
-//   cockpit_d       z -14..-7: the reference's cockpit d, its own glass panes, its round doorway through its bulkhead at z -7
-//   hab_core        z -6..7: the reference's 1x2 room core, its ring outside in the kit's language, the big doorway in its
-//                   port flank (z 3..6) and the ramp, both ends open to its neighbours' bulkheads
-//   engine_room     z 8..14: the reference's 1x1 room core, a round doorway through its fore bulkhead, its stern closed with
+//   cockpit_d       z -11..-4: the reference's cockpit d, its own glass panes, its round doorway through its bulkhead at z -4
+//   hab_core_1x1    z -3..3: the reference's 1x1 room core, its ring outside in the kit's language, the big doorway in its
+//                   port flank (z -1..2) and the ramp, both ends open to its neighbours' bulkheads
+//   engine_room     z 4..10: the reference's 1x1 room core, a round doorway through its fore bulkhead, its stern closed with
 //                   the stern housing behind it
 //   mounts          the raked cowl over the engine room, the triple thruster stacks and swept wings on its sides, squat legs
 //                   under each section

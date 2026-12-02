@@ -159,9 +159,9 @@ int main(int argc, char** argv) {
         deck += bd.key == "sk_hull_cell" && y == D - 1;
         if (!bd.str("skin").empty() || bd.key.rfind("sk_frame", 0) == 0 || bd.key.rfind("sk_canopy", 0) == 0) drawn++;
       }
-      check(drawn == 0 && glassCells >= 10 && deck >= 120, k + ": the ship drawn by its modules alone (" + std::to_string(drawn) + " frame or skin blocks under it), cells under its glass (" +
+      check(drawn == 0 && glassCells >= 10 && deck >= 90, k + ": the ship drawn by its modules alone (" + std::to_string(drawn) + " frame or skin blocks under it), cells under its glass (" +
             std::to_string(glassCells) + "), a deck to build on (" + std::to_string(deck) + " cells)");
-      check(is(ivec3(0, D - 1, -9), "sk_hull_cell") && R.block(id(0, D, -9)).key == "sk_captain_seat", k + ": the captain's seat on the bridge's deck");
+      check(is(ivec3(0, D - 1, -6), "sk_hull_cell") && R.block(id(0, D, -6)).key == "sk_captain_seat", k + ": the captain's seat on the bridge's deck");
       bool vanilla = false; std::string which;
       for (auto& [p, c] : B.cells) { const std::string& key = R.block(c.id).key; for (const char* v : {"chest", "crafting_table", "furnace", "barrel", "white_bed", "lectern", "spruce", "concrete", "andesite", "cauldron", "blast_furnace", "iron_bars", "copper", "glass_pane", "iron_door", "sea_lantern", "redstone"}) if (key == v || (std::string(v).size() > 6 && key.find(v) != std::string::npos)) { vanilla = true; which = key; } }
       check(!vanilla, k + ": nothing of stone, wood or the old kit aboard, only ship parts" + (vanilla ? " (" + which + ")" : std::string()));

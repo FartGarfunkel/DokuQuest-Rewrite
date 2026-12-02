@@ -18,8 +18,8 @@
   {"do": "give", "item": "hull_plate", "n": 24},
   {"do": "give", "item": "iron_ingot", "n": 16},
   {"do": "give", "item": "copper_ingot", "n": 2},
-  {"wait": 5, "do": "shipBuild", "make": "hab_core", "expectPart": "hab_core"},
-  {"wait": 5, "do": "shipBuild", "fit": "hab_core", "snap": 1, "expectSpine": 4},
+  {"wait": 5, "do": "shipBuild", "make": "hab_core_1x1", "expectPart": "hab_core_1x1"},
+  {"wait": 5, "do": "shipBuild", "fit": "hab_core_1x1", "snap": 1, "expectSpine": 4},
   {"wait": 5, "do": "shipBuild", "earn": 5000, "buy": "lift_platform"},
   {"wait": 5, "do": "shipBuild", "make": "lift_platform", "expectPart": "lift_platform", "cut": "stock"},
   {"wait": 5, "do": "shipBuild", "fit": "lift_platform", "snap": 0, "expectMounts": 9},
@@ -31,7 +31,7 @@
   {"do": "tp", "x": -31.5, "y": 1669, "z": -45.5},
   {"wait": 20, "do": "lookAt", "x": 10, "y": 1666, "z": 0},
   {"wait": 120, "do": "shot", "path": "builder_refitted_on_pad.png"},
-  {"wait": 5, "do": "shipBuild", "remove": 2, "spine": true, "expectSpine": 3, "expectPart": "hab_core"},
+  {"wait": 5, "do": "shipBuild", "remove": 2, "spine": true, "expectSpine": 3, "expectPart": "hab_core_1x1"},
   {"wait": 60, "do": "shot", "path": "builder_hab_off.png"},
   {"do": "quit"}
  ]}

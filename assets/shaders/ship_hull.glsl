@@ -57,11 +57,19 @@ void main() {
   n = dot(n, n) > 0.0 ? normalize(n) : vec3(0.0, 1.0, 0.0);
   if (dot(n, v) > 0.0) n = -n;
   vec3 c = vCol.a > 0.25 ? vCol.rgb : tile(vUV, vLayer).rgb;
-  // the sun on the side facing it, a fill from the sky and the world below on every side (the shadow side never black);
-  // a face inside a module's room has the sun only as far as the sky reaches in (its windows)
+  // the sun on the side facing it, a fill from the sky and the world below on every side (the shadow side never black),
+  // held to the plates' own paint in full daylight (the owner's lit plates: gunmetal, never pale); a face inside a module's
+  // room has the sun only as far as the sky reaches in (its windows). A room's own faces (vCol.a 0.1: its pictures) are lit
+  // by the lamps (block light) as the props beside them are (a face's shade by its facing, as the world's blocks), so a lit
+  // room reads warm through its doorway and windows; the hull's outside keeps the lamps' light under the fill (a corner
+  // of it looking into the room's cells takes their light dimly)
   float sun = max(dot(n, normalize(uSunDir)), 0.0) * uSunK * clamp(vLight.x * 1.25, 0.0, 1.0);
-  float fill = 0.34 + 0.08 * n.y;
-  vec3 lit = lightingAt(vLight.x, vLight.y, false, vRel, n) * (vec3(fill) + uSunCol * (0.78 * sun));
+  float fill = 0.29 + 0.06 * n.y;
+  vec3 lit = lightingAt(vLight.x, vLight.y, false, vRel, n) * (vec3(fill) + uSunCol * (0.58 * sun));
+  if (vCol.a > 0.05 && vCol.a < 0.2) {   // (a room's own face: its lamps light it as they light the props beside it)
+    float face = n.y > 0.5 ? 1.0 : n.y < -0.5 ? 0.55 : 0.68 + 0.12 * abs(n.x);
+    lit = max(lit, lightingAt(0.0, vLight.y, false, vRel, n) * face);
+  }
   if (uGlass > 0.0) {   // a pane: its tint lit like the hull, a glancing look and a sheen band brighter and less clear
     float glance = 1.0 - abs(dot(n, normalize(-v)));
     float s = fract((vUV.x + vUV.y * 0.6) * 0.22);

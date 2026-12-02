@@ -38,6 +38,7 @@ const PropOpening* propOpening(const std::string& name);
 mat4 propPartMatrix(const PropOpening& o, int part, float open);   // model space: part `part` turned `open` (0..1) of the way
 void registerPropLayer();                              // render/prop_layer.cpp
 float propOpenNow(ivec3 pos);                          // how far a container there stands open (0..1; render/prop_layer.cpp)
+int propLidSideNow(ivec3 pos);                         // ... and the quarter turn of the edge its lid lifts on (sim/chest_work.h chestLidSide)
 // where a prop is drawn over its cell (block units, the cell's low corner at 0): its model (foot at y = -0.5, back toward
 // -z) turned by its block's quarter turn (meta & 3: its back toward -z, +x, +z, -x), sunk onto a bottom half slab under it
 // (sinkPx: world/shapes.h sinkOffset, sixteenths), then placed as it was set down (placed: world/placement.h, the offset

@@ -16,9 +16,10 @@ Where the numbers come from (docs/research/OPEN_SPACE_NOTES.md 2.3 and 2.7, SUIT
 
 The jetpack where there's gravity (sim/jetpack.h; its "jetpack" numbers): a short boost from a small tank (2.75 s of
 burn) that fills itself again on the ground; floating in no gravity it never runs out. Its pack tech (Player::tech's
-three pack sockets, fitted in the tablet's Tech tab): each item's "packTech" adds seconds to the tank and multiplies the
+three pack sockets, fitted in the tablet's Tech tab): each item's "packTech" multiplies the tank, the
 burn, the launch kick and the refill, or lets the tank fill in the air, or speeds your energy's recovery:
-  * Jet Tuning Mk1-4: the open-space reference's four jetpack upgrade classes, the middle of each one's rolled ranges
+  * Jet Tuning Mk1-4: the open-space reference's four jetpack upgrade classes, the middle of each one's rolled ranges (its
+    tank a multiplier, as the reference's: x1-1.5 for the first class up to x2-2.35 for the best)
   * the Reserve Pump: a little more tank, a quicker refill, and your energy comes back faster
   * the Updraft Recycler: the tank fills in the air too (not while it burns)
 Their pictures are the tech chips' (tools/port/tech_chips.py paint: the pack's iron case, gold contacts, a lens of the
@@ -82,19 +83,19 @@ UPDRAFT = [(13, 18), (12, 19), (13, 19), (14, 19), (13, 20), (13, 21), (13, 22),
 PACK_TECH = [
  ('jet_tuning_1', 'Jet Tuning Mk1', 'lapis_lazuli', FLAME + pips(1), {'tank': 1.25, 'burn': 0.925, 'launch': 1.0, 'refill': 1.03},
   {'shape': ['ICI', 'RBR', 'ICI'], 'key': {'I': 'iron_ingot', 'C': 'copper_ingot', 'R': 'redstone', 'B': 'circuit_board'}}, 3, 40, 'uncommon',
-  'Pack tech: a bigger burn chamber. +1.25 s in the tank, the burn 7.5% gentler, the tank fills 3% faster.'),
+  'Pack tech: a bigger burn chamber. The tank holds 25% more, the burn 7.5% gentler, the tank fills 3% faster.'),
  ('jet_tuning_2', 'Jet Tuning Mk2', 'emerald', FLAME + pips(2), {'tank': 1.33, 'burn': 0.875, 'launch': 1.03, 'refill': 1.10},
   {'shape': ['MGM', 'CBC', 'MGM'], 'key': {'M': 'moonsilver_ingot', 'G': 'moon_garnet', 'C': 'copper_ingot', 'B': 'circuit_board'}}, 4, 70, 'rare',
-  'Pack tech: Moon-metal jets. +1.33 s in the tank, the burn 12.5% gentler, a 3% harder launch, the tank fills 10% faster.'),
+  'Pack tech: Moon-metal jets. The tank holds 33% more, the burn 12.5% gentler, a 3% harder launch, the tank fills 10% faster.'),
  ('jet_tuning_3', 'Jet Tuning Mk3', 'amethyst_shard', FLAME + pips(3), {'tank': 1.85, 'burn': 0.825, 'launch': 1.055, 'refill': 1.20},
   {'shape': ['FSF', 'SLS', 'FSF'], 'key': {'F': 'ferrospar_ingot', 'S': 'sunbrass_ingot', 'L': 'logic_core'}}, 5, 0, 'epic',
-  'Pack tech: a ferrospar burn chamber. +1.85 s in the tank, the burn 17.5% gentler, a 5.5% harder launch, the tank fills 20% faster.'),
+  'Pack tech: a ferrospar burn chamber. The tank holds 85% more, the burn 17.5% gentler, a 5.5% harder launch, the tank fills 20% faster.'),
  ('jet_tuning_4', 'Jet Tuning Mk4', 'blaze_powder', FLAME + pips(4), {'tank': 2.18, 'burn': 0.80, 'launch': 1.10, 'refill': 1.25},
   {'shape': ['ONO', 'NLN', 'ONO'], 'key': {'O': 'fire_opal', 'N': 'nebulite_shard', 'L': 'logic_core'}}, 7, 0, 'epic',
-  'Pack tech: the finest jets. +2.18 s in the tank, the burn 20% gentler, a 10% harder launch, the tank fills 25% faster.'),
- ('jet_reserve', 'Reserve Pump', 'diamond', PUMP, {'tank': 0.25, 'refill': 1.10, 'energyRegen': 0.4, 'energy': 0.1},
+  'Pack tech: the finest jets. The tank holds more than twice as much (x2.18), the burn 20% gentler, a 10% harder launch, the tank fills 25% faster.'),
+ ('jet_reserve', 'Reserve Pump', 'diamond', PUMP, {'tank': 1.1, 'refill': 1.10, 'energyRegen': 0.4, 'energy': 0.1},
   {'shape': ['IPI', 'CBC', 'IPI'], 'key': {'I': 'iron_ingot', 'P': 'pack_canister', 'C': 'copper_ingot', 'B': 'circuit_board'}}, 3, 45, 'uncommon',
-  'Pack tech: a small reserve tank and pump. +0.25 s in the tank, the tank fills 10% faster, and your energy comes back 40% faster (10% more of it).'),
+  'Pack tech: a small reserve tank and pump. The tank holds 10% more, the tank fills 10% faster, and your energy comes back 40% faster (10% more of it).'),
  ('jet_updraft', 'Updraft Recycler', 'echo_shard', UPDRAFT, {'airRefill': True},
   {'shape': ['GFG', 'MLM', 'GFG'], 'key': {'G': 'moon_garnet', 'F': 'feather', 'M': 'moonsilver_ingot', 'L': 'logic_core'}}, 4, 60, 'rare',
   'Pack tech: catches the air you fall through. The jetpack\'s tank fills in the air too (slowly, and not while it burns).'),
