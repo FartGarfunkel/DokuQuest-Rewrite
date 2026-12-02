@@ -5,6 +5,7 @@
 // common.glsl's dynLightRgb() adds them in their own colour, falling off one level per block and lighting only
 // the faces turned toward them. A held torch stays the warm colour of a placed torch.
 #include "render/env_layers.h"
+#include "render/pack_flames.h"
 #include "client/session.h"
 #include "client/app.h"
 #include "sim/player.h"
@@ -74,6 +75,13 @@ public:
       if (e->type == "player") {
         auto* p = dynamic_cast<Player*>(e.get());
         if (!p || p->dead) continue;
+        // a pack burning on their back: its flames light the ground under them (render/pack_flames.h)
+        if (p->packFiring && !p->cape.empty() && !p->cape[0].empty()) {
+          vec3 pc; const float pl = packFlameLight(p->cape[0].id, p->packFlame, pc);
+          const float fl = 0.85f + 0.15f * std::sin(t * 29.f + (float)(e->id % 11));
+          const float yaw = p->bodyYaw;
+          if (pl > 0) add(glm::dvec3(e->pos) + glm::dvec3(std::sin(yaw) * 0.35, 0.45, std::cos(yaw) * 0.35), pl * fl, pc);
+        }
         bool torchy = false; vec3 col = kWarm;
         int lv = carried(*p, torchy, col);
         if (!lv) continue;
