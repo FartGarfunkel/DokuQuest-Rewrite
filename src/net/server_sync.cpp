@@ -304,7 +304,8 @@ void ServerHost::updateRange(Peer& p, bool first) {
     const bool aboard = pl.realm == vr, beside = pl.realm == V.realm && glm::distance(glm::dvec3(pl.pos), V.p) < R * 16.0 + 32;
     if (!aboard && !beside) continue;
     const int realm = aboard ? V.realm : vr;
-    const glm::dvec3 at = aboard ? V.p : V.anchor;
+    glm::dvec3 at = aboard ? V.p : V.anchor;
+    if (glm::dvec3 c; aboard && visitorSearching(level, o, c)) at = glm::dvec3(c.x, V.p.y, c.z);   // (looking for ground: the land round where it looks)
     const int r = aboard ? std::min(R, 4) : 2, cx0 = (int)std::floor(at.x) >> 4, cz0 = (int)std::floor(at.z) >> 4;
     const int bd = dimOfY(clampv((int)std::floor(at.y), 0, WORLD_H - 1));
     for (int dz = -r; dz <= r; dz++) for (int dx = -r; dx <= r; dx++) {

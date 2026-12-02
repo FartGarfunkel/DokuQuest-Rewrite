@@ -5,6 +5,7 @@
 #include "sim/suit.h"
 #include "sim/player.h"
 #include "sim/level.h"
+#include "sim/first_hour.h"
 #include "core/registry.h"
 #include "assets/tileset.h"
 #include "assets/voxel_paint.h"
@@ -68,6 +69,31 @@ int visorSkipTo(float W, float reach, float px, int gx) {
   int first = (int)std::ceil((W - reach) / px - 0.5f);
   while ((first + 0.5f) * px < W - reach) first++;   // (float rounding)
   return std::max(gx, first - 1);
+}
+
+extern float g_minimapBottom;   // (ui/hud.cpp: where the minimap ends, 0 when it doesn't show)
+void drawObjective(GameSession& s, ImDrawList* dl, float W, float H, float z, bool visor, float ox, float oy, float top) {
+  if (!s.player || !s.level || s.app.topScreen()) return;
+  static Objective o; static double at = -1;   // (read twice a second: it changes when the bags or the ship do)
+  if (at < 0 || s.app.time - at > 0.5 || s.app.time < at) { o = shipObjective(*s.level, *s.player); at = s.app.time; }
+  if (!o.on || o.head.empty()) return;
+  const float wrap = std::min(W * 0.3f, 560 * z);
+  const ImVec2 hs = textSize(F_SMALL, o.head.c_str()), ls = textSize(F_SMALL, o.line.c_str(), wrap);
+  const float w = std::max(hs.x, ls.x), h = hs.y + 4 * z + ls.y;
+  const float y0 = std::max(top, g_minimapBottom > 0 ? g_minimapBottom + 8 * z : 0.f) + oy;
+  const ImVec2 q(W - w - (visor ? 0.f : 14 * z) + ox, y0 + (visor ? 0.f : 12 * z));
+  if (visor) {   // (on the glass: the readout's cyan, a bracket down its side)
+    const ImU32 CYAN = IM_COL32(130, 222, 242, 235), DIM = IM_COL32(130, 222, 242, 170), outline = IM_COL32(0, 12, 20, 150);
+    dl->AddLine(ImVec2(q.x - 8 * z, q.y), ImVec2(q.x - 8 * z, q.y + h), DIM, 2 * z);
+    textOutline(dl, F_SMALL, q, CYAN, o.head.c_str(), 1 * z, outline);
+    text(dl, F_SMALL, ImVec2(q.x + 1 * z, q.y + hs.y + 5 * z), IM_COL32(0, 12, 20, 160), o.line.c_str(), wrap);
+    text(dl, F_SMALL, ImVec2(q.x, q.y + hs.y + 4 * z), DIM, o.line.c_str(), wrap);
+  } else {
+    dl->AddRectFilled(ImVec2(q.x - 10 * z, q.y - 6 * z), ImVec2(q.x + w + 10 * z, q.y + h + 6 * z), IM_COL32(0, 0, 0, 120), 3 * z);
+    dl->AddRectFilled(ImVec2(q.x - 10 * z, q.y - 6 * z), ImVec2(q.x - 7 * z, q.y + h + 6 * z), IM_COL32(232, 190, 90, 220));
+    text(dl, F_SMALL, q, IM_COL32(240, 206, 120, 255), o.head.c_str());
+    text(dl, F_SMALL, ImVec2(q.x, q.y + hs.y + 4 * z), col::text, o.line.c_str(), wrap);
+  }
 }
 
 void drawVisor(GameSession& s, ImDrawList* dl, float W, float H, float z, bool hudHidden) {
@@ -146,6 +172,7 @@ void drawVisor(GameSession& s, ImDrawList* dl, float W, float H, float z, bool h
   if (hudHidden) return;
 
   // ---- the readout on the glass (sim/visor.h)
+  drawObjective(s, dl, O.x1 - O.rTop * 0.55f, H, z, true, OX, OY, O.y0 + H * 0.05f);   // (the objective, top right in from the curve)
   const VisorReadout r = visorReadout(s.level.get(), p, now);
   const ImU32 CYAN = IM_COL32(130, 222, 242, 235), AMBER = IM_COL32(255, 186, 84, 240), RED = IM_COL32(244, 96, 72, 245), DIM = IM_COL32(130, 222, 242, 60);
   auto bandCol = [&](O2Band b) { return b == O2_RED ? RED : b == O2_AMBER ? AMBER : CYAN; };

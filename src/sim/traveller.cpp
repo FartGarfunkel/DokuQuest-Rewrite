@@ -32,6 +32,30 @@ const char* const GEAR_DATA[] = {"bank", "standing", "deeds", "jobs"};   // (the
 // a ship record's place: where it is, a trip under way, landing pads and sites in the world it's in
 const char* const SHIP_PLACE[] = {"orbit", "travel", "arriving", "pads", "sites", "holdAt", "tractor", "target"};
 
+// the multitools (a stack with a tool roll, "mt") travel with the gear though they're carried in the bags: on the
+// receiving side its own tools go out of its bags and the sender's come in, each to its own slot when that's free, else
+// the first free one in the bags, then in the ender store (always room for them at home: they came from there)
+bool isToolStack(const json& s) { return s.is_object() && s.contains("mt"); }
+void copyTools(json& toInv, const json& fromInv) {
+  const char* const KEYS[] = {"main", "off", "ender"};
+  for (const char* k : KEYS) if (toInv.contains(k) && toInv[k].is_array()) for (json& s : toInv[k]) if (isToolStack(s)) s = nullptr;
+  for (const char* k : KEYS) {
+    if (!fromInv.contains(k) || !fromInv[k].is_array()) continue;
+    const json& fv = fromInv[k];
+    for (size_t i = 0; i < fv.size(); i++) {
+      if (!isToolStack(fv[i])) continue;
+      json& own = toInv[k];
+      if (own.is_array() && i < own.size() && own[i].is_null()) { own[i] = fv[i]; continue; }
+      bool put = false;
+      for (const char* f : {"main", "ender"}) {
+        if (put || !toInv.contains(f) || !toInv[f].is_array()) continue;
+        for (json& s : toInv[f]) if (s.is_null()) { s = fv[i]; put = true; break; }
+      }
+      if (!put) { if (!toInv["main"].is_array()) toInv["main"] = json::array(); toInv["main"].push_back(fv[i]); DQ_WARN("traveller: no room for a multitool: put past the bags"); }
+    }
+  }
+}
+
 // a whole body record's parts the mask carries, copied from `from` onto the json record `to` (Player::save's form)
 void copyParts(json& to, const json& from, TravelMask m) {
   if (!to.is_object()) to = json::object();
@@ -43,6 +67,7 @@ void copyParts(json& to, const json& from, TravelMask m) {
   }
   if (travelCarriesGear(m)) {
     for (const char* k : GEAR_SLOTS) if (fi.contains(k)) to["inv"][k] = fi[k];
+    if (!travelCarriesBag(m)) copyTools(to["inv"], fi);   // (the bags stay, but the multitools in them go: gear)
     for (const char* k : GEAR_KEYS) { if (from.contains(k)) to[k] = from[k]; else to.erase(k); }
     if (!to.contains("data") || !to["data"].is_object()) to["data"] = json::object();
     const json fd = from.value("data", json::object());

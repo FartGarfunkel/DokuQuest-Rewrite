@@ -15,6 +15,7 @@
 // It runs on the host; a guest's game sees what it does.
 #include "sim/trail.h"
 #include "sim/creature.h"
+#include "sim/creature_rig.h"
 #include "sim/player.h"
 #include "sim/mob_combat.h"
 #include "sim/physics.h"
@@ -33,7 +34,10 @@ void registerGuardianFights();
 
 namespace {
 
-struct GKit { std::string intro, move, device, pool, late; };
+// parts: where a blow lands on its body (mobs.json "guardianFight"."parts": {part: share}; "name*" every part whose name
+// starts so): a weak point (its throat, its heart, its vents: x2 and more, bared when its weak window opens) or an armour
+// plate (its shell, its shutters: a quarter); a part not listed takes the blow as it is
+struct GKit { std::string intro, move, device, pool, late; std::vector<std::pair<std::string, float>> parts; };
 const GKit* kitOf(const std::string& type) {
   static std::map<std::string, GKit> K;
   static bool made = false;
@@ -42,7 +46,9 @@ const GKit* kitOf(const std::string& type) {
     if (reg().mobs.is_object()) for (auto& [k, m] : reg().mobs.items()) {
       if (!m.is_object() || !m.contains("guardianFight") || !m["guardianFight"].is_object()) continue;
       const json& g = m["guardianFight"];
-      K[k] = GKit{g.value("intro", std::string("rise")), g.value("move", std::string()), g.value("device", std::string()), g.value("pool", std::string()), g.value("late", std::string())};
+      K[k] = GKit{g.value("intro", std::string("rise")), g.value("move", std::string()), g.value("device", std::string()), g.value("pool", std::string()), g.value("late", std::string()), {}};
+      const json parts = g.value("parts", json::object());
+      if (parts.is_object()) for (auto& [pn, v] : parts.items()) if (v.is_number()) K[k].parts.push_back({pn, v.get<float>()});
     }
   }
   auto it = K.find(type);
@@ -281,6 +287,24 @@ OptMove guardianBrain(const std::function<OptMove(Level&, Creature&, Entity*, fl
   return inner ? inner(lv, m, p, dist, dyp, toPlayer, dt) : Move{m.T ? m.T->speed : 2.f, toPlayer};
 }
 
+// the share of a blow its part takes (1: none listed, or no telling where it landed); `part` the part's name
+float guardianPartShare(Creature& m, const DamageSrc& src, std::string* part = nullptr) {
+  const GKit* K = kitOf(m.type);
+  if (!K || K->parts.empty()) return 1.f;
+  const RigModel* RM = rigModel(m.modelKey());
+  if (!RM || RM->parts.empty()) return 1.f;
+  int pi = src.hitPart >= 0 && src.hitPart < (int)RM->parts.size() ? src.hitPart : -1;
+  if (pi < 0 && src.hasRay && glm::length(src.rayD) > 1e-4f) pi = rigHitPartAny(m, *RM, src.rayO, glm::normalize(src.rayD));
+  if (pi < 0) return 1.f;
+  const std::string& nm = RM->parts[(size_t)pi].name;
+  if (part) *part = nm;
+  for (auto& [k, v] : K->parts) {
+    const bool pre = !k.empty() && k.back() == '*';
+    if (pre ? nm.rfind(k.substr(0, k.size() - 1), 0) == 0 : nm == k) return v;
+  }
+  return 1.f;
+}
+
 bool guardianBeforeHurt(const std::function<bool(Level&, Creature&, float&, const DamageSrc&)>& inner, Level& lv, Creature& m, float& amount, const DamageSrc& src) {
   if (inner && !inner(lv, m, amount, src)) return false;
   const GKit* K = kitOf(m.type);
@@ -290,6 +314,12 @@ bool guardianBeforeHurt(const std::function<bool(Level&, Creature&, float&, cons
   if (K->device == "wards" && wardsStanding(lv, m) > 0) amount *= 0.2f;
   if (K->device == "swarm" && brood(lv, m) >= 2) amount *= 0.5f;
   if (num(m.data, "gExposed") > 0) amount *= 2.f;
+  // where it landed: its weak point or its armour (the player sees which)
+  if (const float k = guardianPartShare(m, src); k != 1.f) {
+    amount *= k;
+    if (Entity* a = src.attacker ? lv.entity(src.attacker) : nullptr; a && a->isPlayer() && lv.fx)
+      floatText(lv, a->id, m.pos + vec3(0, m.h * 0.85f, 0), k > 1 ? "Weak spot!" : "Armour", k > 1 ? "#ffe07a" : "#9aa4ae");
+  }
   return true;
 }
 

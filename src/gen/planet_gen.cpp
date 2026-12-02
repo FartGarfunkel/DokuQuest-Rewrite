@@ -117,6 +117,11 @@ public:
     for (const json& f : L.value("basics", json::array())) if (const BlockId id = R.blockId(f.value("block", std::string()))) basics.push_back(floraOf(id, f));
     if (L.contains("caves")) { const json& c = L["caves"]; caves = true; vScale = c.value("scale", 32.0); vThr = c.value("threshold", 0.65); vFrom = c.value("from", 6); vUnder = c.value("under", 10); vLava = c.value("lava", -1); }
     for (const json& o : L.value("ores", json::array())) ores.push_back({B(o.value("block", "iron_ore")), o.value("from", 0), o.value("to", 255), o.value("per", 1.0), o.value("size", 4), o.value("craterFloor", false)});
+    for (const json& o : L.value("landing", json::array())) {
+      const json r = o.value("r", json::array({12, 56}));
+      const BlockId id = R.blockId(o.value("block", std::string()));
+      if (id && r.is_array() && r.size() == 2) landingOres.push_back({id, o.value("n", 1), r[0].get<int>(), r[1].get<int>(), o.value("size", 2.0), o.value("depth", 4), o.value("top", 0)});
+    }
     bedrock = B("bedrock"); lava = B("lava");
     rockIds.clear(); for (auto& l : rock) rockIds.push_back(l.id);
     // a rolled world's (gen/planet_record.h): its ground by temperature and height bands, its climate, its grass's tint,
@@ -240,6 +245,7 @@ public:
       H[lz][lx] = h;
     }
     veins(c, H, into);
+    landingDeposits(c, H);
     plants(c, H, into);
     places(c);
     landOf(c, nullptr);
@@ -288,6 +294,7 @@ public:
       }
     }
     veins(c, H, into);
+    landingDeposits(c, H);
     plants(c, H, into);
     double HFa[16][16]; std::memcpy(HFa, HF, sizeof HFa);   // (an arena's floor flattens the land's own top under it)
     places(c, HFa);
@@ -332,6 +339,7 @@ public:
       }
     }
     veins(c, H, into);
+    landingDeposits(c, H);
     plants(c, H, into);
     places(c, HF);
     landOf(c, HF);
@@ -378,6 +386,62 @@ public:
           }
           const int dir = (int)(rnd() * 6);
           if (dir == 0) lx++; else if (dir == 1) lx--; else if (dir == 2) lz++; else if (dir == 3) lz--; else if (dir == 4) y++; else y--;
+        }
+      }
+    }
+  }
+  // ---- the landing ground's own seams (the card's "landing": [{block, n, r: [min, max], size, depth, top}]): a few seams of
+  // the world's special metals a short walk from where you beam down (r blocks from the landing ground), each showing at
+  // the surface (top 0: its middle open to the sky; top k: k blocks under it) and running a few blocks down (depth), as the
+  // open-space reference seeds its opening (the first resource it sends you to is the nearest deposit to the crash). The
+  // deep veins stay as they were: these are the landing's, enough for the repair the world is the way to.
+  struct LandingOre { BlockId id; int n, rMin, rMax; double size; int depth, top; };
+  struct Seam { BlockId id; int x, z, depth, top; double r; u32 salt; };
+  std::vector<LandingOre> landingOres;
+  mutable std::once_flag seamOnce; mutable std::vector<Seam> seams;
+  void findSeams() const {
+    int lx = 0, lz = 0;
+    if (newLand && !skyWorld()) { std::call_once(padOnce, [this] { findPad(); }); lx = padX; lz = padZ; }
+    int k = 0;
+    for (const LandingOre& o : landingOres) for (int i = 0; i < o.n; i++, k++) {
+      for (int t = 0; t < 12; t++) {   // (somewhere dry and on land: off the lava sea, on an island over the deck)
+        const u32 h = hash32(seed, 7331 + k, t, 17);
+        const double a = (h % 10000) / 10000.0 * 6.2831853 + k * 2.39996, d = o.rMin + ((h >> 14) % 1000) / 1000.0 * (o.rMax - o.rMin);
+        const int x = lx + (int)std::lround(std::cos(a) * d), z = lz + (int)std::lround(std::sin(a) * d);
+        if (skyWorld()) { const int top = isleTop(x, z); if (top < 0 || (deck && top <= deckAt(x, z) + 2)) continue; }
+        else if (fluid && height(x, z) < fluidLevel + 2) continue;
+        seams.push_back({o.id, x, z, o.depth, o.top, o.size, (u32)(k * 977 + 13)});
+        break;
+      }
+    }
+  }
+  void landingDeposits(Chunk& c, const int H[16][16]) const {
+    if (landingOres.empty()) return;
+    std::call_once(seamOnce, [this] { findSeams(); });
+    const int bx = c.cx * 16, bz = c.cz * 16;
+    const BlockId flu = fluid;
+    for (const Seam& sm : seams) {
+      const int R = (int)std::ceil(sm.r) + 1;
+      if (sm.x + R < bx || sm.x - R > bx + 15 || sm.z + R < bz || sm.z - R > bz + 15) continue;
+      for (int dz = -R; dz <= R; dz++) for (int dx = -R; dx <= R; dx++) {
+        const int x = sm.x + dx, z = sm.z + dz, lx = x - bx, lz = z - bz;
+        if (lx < 0 || lx > 15 || lz < 0 || lz > 15) continue;
+        const double d = std::hypot((double)dx, (double)dz) + 0.35 * ((hash32(x, z, sm.salt, 3) % 100) / 100.0);   // (a ragged edge)
+        if (d > sm.r) continue;
+        const int top = sm.top + (d > sm.r * 0.55 ? 1 : 0);   // (the middle open, the edge under a skin of the ground)
+        const int bottom = sm.top + std::max(1, (int)std::lround(sm.depth * (1 - d / (sm.r + 0.5))));
+        for (int k = top; k <= bottom; k++) {
+          const int y = H[lz][lx] - k;
+          if (y <= 3 || y >= 254) continue;
+          const BlockId at = c.get(lx, y, lz);
+          if (at == AIR || at == bedrock || at == deck || (flu && at == flu) || at == lava || at == sm.id) continue;
+          if (hash32(x, y, z, sm.salt) % 100 >= 80) continue;   // (a seam, not a solid lump)
+          bool host = false;
+          for (BlockId r : rockIds) host |= at == r;
+          for (const Layer& l : surface) host |= at == l.id;
+          for (const Patch& pt : patches) host |= at == pt.id;
+          if (iceBlock) host |= at == iceBlock;
+          if (host) c.set(lx, y, lz, sm.id);
         }
       }
     }

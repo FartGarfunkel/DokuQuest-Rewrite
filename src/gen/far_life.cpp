@@ -657,7 +657,10 @@ bool farSpeciesJson(const std::string& key, i32 seed, json& mob, json& model) {
     const json huge = T.value("sizes", json::object()).value("huge", json::array({90, 7, 25}));
     hp = huge[0].get<double>() * hpM * num(BS, "hp", 8);
     dmg = huge[1].get<double>() * dmM * num(BS, "damage", 2.2) / 2.0;
-    mob["boss"] = true; mob["hostile"] = true; mob["ai"] = "predator"; mob["damage"] = std::round(dmg * 10) / 10; mob["knockResist"] = 0.9; mob["noPush"] = true;
+    // (a fighter, not a beast: the beasts' "predator" way hunts prey animals, leaves players be and runs when hurt, so a
+    // world's boss had wandered off from whoever woke it and never struck: the first-hour pass's balance test)
+    mob["boss"] = true; mob["hostile"] = true; mob.erase("ai"); mob.erase("skittish"); mob.erase("prey"); mob.erase("pack"); mob["retaliates"] = true;
+    mob["damage"] = std::round(dmg * 10) / 10; mob["knockResist"] = 0.9; mob["noPush"] = true;
     mob["xp"] = 120 + 40 * tier; mob["speed"] = std::max(1.6, bm.value("speed", 2.0) * 0.9);
     const BodyCard* wc = bodyCard(world);
     mob["label"] = sp.value("title", std::string("the Warden of")) + " " + (wc ? wc->name : world);

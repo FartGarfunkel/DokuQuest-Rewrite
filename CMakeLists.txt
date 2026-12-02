@@ -315,6 +315,18 @@ add_executable(test_station_life tools/test_station_life.cpp)
 target_link_libraries(test_station_life PRIVATE dqcore)
 add_test(NAME station_life COMMAND test_station_life)
 add_dependencies(test_station_life dq_runtime_data)
+# The first hours (tools/test_first_hour.cpp): the debris sites within the reference's opening distances, the starting
+# system's repair metals near each landing ground, the ship era's story and objective, the scanner's ping, off the trail
+add_executable(test_first_hour tools/test_first_hour.cpp)
+target_link_libraries(test_first_hour PRIVATE dqcore)
+add_test(NAME first_hour COMMAND test_first_hour)
+add_dependencies(test_first_hour dq_runtime_data)
+# The fights on the fragment trail against the gear of each step (tools/test_fight_balance.cpp): the guardians, a world's
+# own boss, the pirates and a derelict's hazards, both ways (a standing player's time to die, a firing player's time to kill)
+add_executable(test_fight_balance tools/test_fight_balance.cpp)
+target_link_libraries(test_fight_balance PRIVATE dqcore)
+add_test(NAME fight_balance COMMAND test_fight_balance)
+add_dependencies(test_fight_balance dq_runtime_data)
 # The starting solar system (tools/test_starting_system.cpp): exactly its bodies, each reachable in the path's order, each
 # repair's needs from the worlds reached by then, a suit for each world, every new creature, item and plant modelled.
 add_executable(test_starting_system tools/test_starting_system.cpp)

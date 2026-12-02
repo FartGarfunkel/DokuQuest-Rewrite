@@ -1,5 +1,6 @@
 // core/tech_modules.cpp — see tech_modules.h
 #include "core/tech_modules.h"
+#include "core/multitool_hold.h"
 #include "common/fs.h"
 #include "common/seeds.h"
 #include <algorithm>
@@ -367,4 +368,49 @@ std::string takeModule(ItemStack& tool, int index) {
   return id;
 }
 
+// ---- the hold (core/multitool_hold.h) -----------------------------------------------------------------------------------
+MtLayout multitoolLayout(u32 seed, int cls) {
+  MtLayout L;
+  const PartPick pick = multitoolParts(seed, cls);
+  auto id = [&](const char* slot) { const PartChoice* c = pick.bySlot(slot); return c ? c->id : std::string(); };
+  auto it = pick.values.find("barrel");
+  const float bl = it == pick.values.end() ? 1.f : it->second;
+  const std::string frame = id("frame"), barrel = id("barrel");
+  const bool heavy = frame == "frame_heavy", sleek = frame == "frame_sleek" || frame == "frame_royal";
+  L.frontF = heavy ? 0.71f : sleek ? 0.7f : 0.68f;
+  L.topU = heavy ? 0.22f : sleek ? 0.17f : 0.2f;
+  L.barrelK = bl; L.f0 = L.frontF - 0.02f; L.f1 = L.f0 + 0.34f * bl;
+  if (barrel == "barrel_rail") L.muzzle = vec2(L.f1 + 0.08f, 0.065f);
+  else if (barrel == "barrel_block") L.muzzle = vec2(L.f0 + 0.3f * bl + 0.04f, 0.075f);
+  else if (barrel == "barrel_tube") L.muzzle = vec2(L.f1 + 0.13f, 0.075f);
+  else if (barrel == "barrel_prongs") L.muzzle = vec2(L.f1 + 0.04f, 0.07f);
+  else L.muzzle = vec2(L.f1 + 0.01f, 0.07f);
+  return L;
+}
+
+vec3 multitoolModelPoint(float f, float u, float z) {
+  const float r2 = 0.70710678f;
+  return vec3(-0.44f + r2 * f - r2 * u, -0.44f + r2 * f + r2 * u, z);
+}
+vec3 multitoolGripModel() { return multitoolModelPoint(0.225f, -0.17f); }
+vec3 multitoolMuzzleModel(u32 seed, int cls) { const MtLayout L = multitoolLayout(seed, cls); return multitoolModelPoint(L.muzzle.x, L.muzzle.y); }
+vec3 multitoolBarrelAxisModel() { return glm::normalize(vec3(1, 1, 0)); }
+
+mat4 multitoolHoldMatrix(vec3 fist, float yaw, float pitch, float scale) {
+  const float cp = std::cos(pitch);
+  const vec3 f(-std::sin(yaw) * cp, std::sin(pitch), -std::cos(yaw) * cp);   // (the look, as lookVector)
+  vec3 r = glm::cross(f, vec3(0, 1, 0));
+  r = glm::length(r) < 1e-4f ? vec3(std::cos(yaw), 0, -std::sin(yaw)) : glm::normalize(r);
+  const vec3 u = glm::cross(r, f);
+  const vec3 fw = glm::normalize(f - r * std::tan(MT_TOE_IN) + u * std::tan(MT_TOE_UP));   // (in toward the middle, a little up)
+  const vec3 up = glm::normalize(u - fw * glm::dot(u, fw)), side = glm::cross(fw, up);
+  const float r2 = 0.70710678f;
+  const mat3 src(vec3(r2, r2, 0), vec3(-r2, r2, 0), vec3(0, 0, 1));   // (the picture's barrel, top, side)
+  const mat3 dst(fw, up, side);
+  mat4 g = glm::translate(mat4(1), fist) * mat4(dst * glm::transpose(src));
+  g = glm::scale(g, vec3(scale));
+  return glm::translate(g, -multitoolGripModel());
+}
+
 } // namespace dq
+
