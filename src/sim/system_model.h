@@ -107,8 +107,11 @@ struct SystemSkyView {
 bool placeSkyFrame(const LevelInfo& info, const std::string& place, glm::dvec3& centre, glm::dmat3& M, double& radius, double ahead = 0);
 // the sky over `place` (a body's key: "home", "moon", "s3p1"; a station "s3st" is over its star's first world), or from
 // the ship in orbit over it (orbit: belowDir/belowDist place the ship)
+// turn: a ship on a way of its own over the place's land (into a station: sim/station_dock.h): the eye where it is (the
+// system's frame) and the turn from the land's sky to the ship's; the world below is found from there
+struct SkyTurn { glm::dvec3 eye{0}; glm::dmat3 frame{1}; };
 SystemSkyView systemSkyView(const LevelInfo& info, const std::string& place, bool orbit,
-                            vec3 belowDir = vec3(0.104f, -0.966f, 0.19f), float belowDist = 1.16f);
+                            vec3 belowDir = vec3(0.104f, -0.966f, 0.19f), float belowDist = 1.16f, const SkyTurn* turn = nullptr);
 // the share of a body's face lit as seen: view (eye -> body) and light (body -> sun), unit
 inline float litShare(vec3 view, vec3 light) { return 0.5f * (1.f + glm::dot(-view, light)); }
 // the frame of a world other than home: its day clock puts the sun where the land's light has it (dawn east, noon high to

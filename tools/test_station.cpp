@@ -12,6 +12,9 @@
 #include "core/registry.h"
 #include "render/skin_mesh.h"
 #include "sim/rooms.h"
+#include "sim/station_dock.h"
+#include "sim/ship_workshop.h"
+#include "gen/ship_realm.h"
 #include <map>
 #include <cstdio>
 #include <set>
@@ -76,7 +79,7 @@ int main(int argc, char** argv) {
     check(M && hull::stationHull(*k) == M, name + ": its outside built once and kept");
     if (!M) continue;
     const size_t tris = M->triangles();
-    check(tris >= 3000 && tris <= 16000, name + ": " + std::to_string(tris) + " triangles (3,000..16,000)");
+    check(tris >= 3000 && tris <= 22000, name + ": " + std::to_string(tris) + " triangles (3,000..22,000)");
     // the front face is cut at the mouth: nothing of the body in the tube's opening in front of the field
     const float D = (float)STATION_DECK_Y, zf = (float)ST_MOUTH_Z - 2;
     bool open = true, frame = false, shell = false, glow = false;
@@ -203,6 +206,38 @@ int main(int argc, char** argv) {
       check(n > 0 && ok == n, std::string("every ") + k + " is in reach on foot from where you arrive (" + std::to_string(ok) + " of " + std::to_string(n) + ")");
     }
     check(reach.count({-ST_HANGAR_HX + 2, D + ST_DECK_UP, -20}) && reach.count({ST_HANGAR_HX - 3, D + ST_DECK_UP, -20}), "both decks reached by the stairs");
+  }
+
+  // ---- the way in (sim/station_dock.h): from far out on the axis, through the mouth and the tube, onto the build pad
+  {
+    const DockPose a = dockPath(0, STATION_BUILD_PAD), z = dockPath(1, STATION_BUILD_PAD);
+    ShipBuildSite site; stationBuildSite("waystation", site);
+    check(a.origin.z < ST_MOUTH_Z - 1000 && std::fabs(a.origin.x) < 1, "the way in starts far out on the station's axis, in front of the mouth");
+    check(glm::distance(z.origin, site.shipOrigin) < 0.01f && std::fabs(z.yaw - site.yaw) < 0.01f, "...and ends settled on the build pad, where the workshop works on it");
+    bool clear = true; float worst = 1e9f;
+    for (int i = 0; i <= 400; i++) {
+      const DockPose p = dockPath(i / 400.f, STATION_BUILD_PAD);
+      const vec3 deck = p.origin + vec3(0, SHIP_DECK_Y, 0);
+      if (deck.z < ST_MOUTH_Z - 2) continue;   // (still outside)
+      // inside: the ship's deck in the tube's air or the hangar's, its keel over the floor and its roof under the ceiling
+      const bool tube = deck.z <= ST_TUBE_Z1 + 1 && std::fabs(deck.x) < ST_TUBE_HX - 4;
+      const bool hang = deck.z >= ST_HANGAR_Z0 - 1 && deck.z <= ST_HANGAR_Z1 && std::fabs(deck.x) < ST_HANGAR_HX - ST_DECK_W;
+      const bool high = deck.y - 3 >= STATION_DECK_Y - 0.01f && deck.y + 6 <= STATION_DECK_Y + ST_HANGAR_H;
+      if (!(tube || hang) || !high) { clear = false; worst = deck.z; }
+    }
+    check(clear, "inside, the ship stays in the tube's and the hangar's air, clear of the floor, the ceiling and the decks" + (clear ? std::string() : " (out at z " + std::to_string(worst) + ")"));
+    LevelInfo li; li.seed = 1;
+    std::string st; DockPose p;
+    li.data = json{{"ship", {{"orbit", "home"}}}};
+    check(!shipStationPose(li, st, p), "in orbit over a world: no station pose");
+    li.data = json{{"ship", {{"orbit", "home"}, {"travel", {{"to", "waystation"}, {"t", 1.0}, {"cruise", 60.0}}}}}};
+    check(!shipStationPose(li, st, p), "early in a long trip to the station: still far off");
+    li.data = json{{"ship", {{"orbit", "home"}, {"travel", {{"to", "waystation"}, {"t", 55.0}, {"cruise", 60.0}}}}}};
+    check(shipStationPose(li, st, p) && st == "waystation" && p.origin.z < ST_MOUTH_Z, "the trip's last seconds: on the way in, out in front of the mouth");
+    li.data = json{{"ship", {{"orbit", "waystation"}}}};
+    check(shipStationPose(li, st, p) && glm::distance(p.origin, site.shipOrigin) < 0.01f, "docked: on the build pad");
+    li.data = json{{"ship", {{"orbit", "waystation"}, {"travel", {{"to", "home"}, {"t", 8.0}, {"cruise", 8.0}}}}}};
+    check(shipStationPose(li, st, p) && p.origin.z < (float)ST_TUBE_Z1 && std::fabs(p.yaw) < 0.01f, "leaving: out through the tube, its bow to the mouth");
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);

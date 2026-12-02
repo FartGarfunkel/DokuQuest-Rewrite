@@ -44,9 +44,12 @@ struct StationKind {
   int arcs = 3;                       // SR_ARCS: how many
   StationTop top = ST_NONE;
   StationBottom bottom = SBT_NONE;
-  int tone = 0;                       // its plates: 0 light, 1 mid, 2 dark
+  int tone = 0;                       // its plates (the ships' dark plated values): 0 charcoal with light squares, 1 darker, 2 darkest
   int band = 0;                       // its livery band: 0 bronze, 1 hazard, 2 stencil
-  int lights = 0;                     // its strip lights: 0 azure, 1 amber, 2 white, 3 green
+  int lights = 0;                     // its strip lights: 0 azure, 1 amber
+  // its structure kit, each piece's count (0: none): docking arms out of its flanks, panel arrays on trusses (arrayKind 0
+  // solar, 1 radiator), antenna masts with dishes, clusters of tanks and pods at its stern, bands of lit windows round it
+  int arms = 0, arrays = 0, arrayKind = 0, masts = 0, tanks = 0, bands = 1;
   int economy = EC_TRADING, wealth = 1, conflict = 0;
   vec3 skyDir{0.45f, 0.62f, -0.64f};  // where it hangs in its world's sky over the landing ground (unit, x east, y up, z south)
   std::string variantName() const;    // e.g. "a ringed octahedron with a dome and a wheel"

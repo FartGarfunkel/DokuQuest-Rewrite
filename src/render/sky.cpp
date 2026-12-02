@@ -14,6 +14,7 @@
 #include "gen/dimgens.h"
 #include "gen/nether_painted.h"
 #include "sim/station_kind.h"
+#include "sim/station_dock.h"
 
 namespace dq {
 double netherExactTemperature(i32 seed, int x, int z);   // gen/nether_exact.cpp
@@ -137,7 +138,16 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     }
     // the ship keeps station over the landing ground below: the world under it stays put while the sun and the sky go round
     // once in its day (the land's clock: day and night sweep across the ground below)
-    const SystemSkyView V = systemSkyView(lv.info, place, true, e.globeDir, e.globeDist);
+    // your ship on its way into a station, or docked in it (sim/station_dock.h): the sky from where the ship really is on the
+    // way, turned with it; the world below found from there
+    SkyTurn turn; bool turned = false;
+    {
+      std::string dst; DockPose pose;
+      if (realm == REALM_SHIP && shipStationPose(lv.info, dst, pose))
+        if (const StationKind* sk = stationKind(dst, (i32)lv.info.seed)) { turned = stationSkyTurn(lv.info, *sk, pose, turn); if (turned) place = dst; }
+    }
+    const SystemSkyView V = systemSkyView(lv.info, place, true, e.globeDir, e.globeDist, turned ? &turn : nullptr);
+    if (turned) { e.globeDir = V.belowDir; e.globeDist = V.belowDist; }
     e.sunDir = V.sunDir;
     fillBodies(e, V, false);
     e.spaceGrad = true; e.gradK = 0.75f; e.sunDisc = V.sunAngRadius;
@@ -145,7 +155,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       const SysBody& me = V.sys->bodies[V.here];
       e.belowLook = &me.look; e.belowPole = V.herePole; e.belowSpin = (float)((me.look.seed % 628) / 100.0);
     }
-    if (realm == REALM_SHIP && sr.is_object() && sr.contains("travel")) e.globeDist = 400;
+    if (realm == REALM_SHIP && sr.is_object() && sr.contains("travel") && !turned) e.globeDist = 400;
     return e;
   }
   if (const BodyCard* body = bodyOfRealm(realm)) {   // another world of the home system (gen/space_bodies.h): its own sky

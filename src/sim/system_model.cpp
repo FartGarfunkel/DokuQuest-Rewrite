@@ -322,7 +322,7 @@ bool placeSkyFrame(const LevelInfo& info, const std::string& placeIn, dvec3& cen
   return true;
 }
 
-SystemSkyView systemSkyView(const LevelInfo& info, const std::string& placeIn, bool orbit, vec3 belowDir, float belowDist) {
+SystemSkyView systemSkyView(const LevelInfo& info, const std::string& placeIn, bool orbit, vec3 belowDir, float belowDist, const SkyTurn* turn) {
   SystemSkyView V;
   const SystemModel* S = systemOfPlace(placeIn);
   if (!S) S = &homeSystem();
@@ -351,6 +351,15 @@ SystemSkyView systemSkyView(const LevelInfo& info, const std::string& placeIn, b
     }
     if (!orbit && !me.air.empty()) V.air = airSky(me.air);
     V.herePole = vec3(glm::normalize(M * poleOf(me)));
+  }
+  if (turn) {   // (a ship of its own way in the sky: sim/station_dock.h): its eye, the sky turned with it, the world below found from there
+    eye = turn->eye; M = turn->frame * M;
+    if (o >= 0) {
+      const SysBody& me = S->bodies[o];
+      const dvec3 down = P[o] - eye;
+      V.belowDist = (float)(glm::length(down) / std::max(1e-9, me.radius)); V.belowDir = vec3(glm::normalize(M * down));
+      V.herePole = vec3(glm::normalize(M * poleOf(me)));
+    }
   }
   V.eclToSky = mat3(M);
   V.eye = eye;

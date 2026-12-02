@@ -120,18 +120,18 @@ struct B {
   void light(vec3 c, float r, int mat) { cbox(c, X, Y, Z, vec3(r), r * 0.4f, mat); }
 };
 
-int toneMat(int tone, int k) {   // the plates' pictures: mostly the station's tone, some a step off
-  static const int T[3][3] = {{M_LIGHT, M_LIGHT, M_MID}, {M_MID, M_MID_B, M_LIGHT}, {M_DARK, M_MID_B, M_DARK}};
+int toneMat(int tone, int k) {   // the ships' dark plated values: warm charcoal mostly, a step off, light squares as accents
+  static const int T[3][3] = {{M_DARK, M_MID_B, M_LIGHT}, {M_DARK, M_DARK, M_MID}, {M_DARK, M_SEAM, M_MID_B}};
+
   return T[std::clamp(tone, 0, 2)][k % 3];
 }
 int bandMat(int band) { return band == 1 ? M_HAZARD : band == 2 ? M_STENCIL : M_BRONZE; }
-int lightMat(int l) { return l == 1 ? M_GLOW_AMBER : l == 2 ? M_GLOW_HOT : l == 3 ? M_NAV_GREEN : M_GLOW_AZURE; }
+int lightMat(int l) { return l == 1 ? M_GLOW_AMBER : M_GLOW_AZURE; }
 
 // the room's centre and the body's planes for its shape (inside: dot(n, p - centre) <= d)
 StationShape shapeOf(const StationKind& k) {
   StationShape S;
-  const float D = (float)STATION_DECK_Y;
-  S.centre = vec3(0, D + 7.5f, -15.f);
+  S.centre = stationBodyCentre();
   const float s = k.scale;
   auto add = [&](vec3 n, float d) { const float L = glm::length(n); S.planes.push_back({n / L, d / L}); };
   switch (k.body) {
@@ -240,7 +240,7 @@ void panelFace(B& b, const Poly& F, vec3 n, const StationKind& k, float cell, bo
     const vec3 pc = centroid(P);
     const u32 h = (u32)(i * 73856093) ^ (u32)(j * 19349663) ^ k.seed ^ (u32)(std::fabs(pc.x) * 7 + std::fabs(pc.z) * 13);
     const bool band = !small && std::fabs(pc.y - yMid) < dv * 0.5f + 1.f;
-    const int mat = band ? bm : toneMat(k.tone, (int)(h % 6 == 1 ? 2 : h % 4 == 0 ? 1 : 0));
+    const int mat = small ? M_BRONZE : band ? bm : toneMat(k.tone, (int)(h % 6 == 1 ? 2 : h % 4 == 0 ? 1 : 0));   // (the chamfers: rust-brown framing)
     b.plate(P, n, mat, small ? 0.5f : 0.9f, small ? 0.35f : 0.7f);
     if (small) continue;
     vec3 top = pc + n * 0.92f;
@@ -342,6 +342,17 @@ void buildMouth(B& b, const StationShape& S, const StationKind& k, const Poly& f
     else p = vec3(-fx + 2, fy1 - (t - 2 * W - H), zt - 0.6f);
     b.light(p, 0.7f, M_GLOW_HOT);
   }
+  // the mouth reads from far off: two halos of light stepping out round the frame on the face, in the station's light,
+  // and rows of landing lights down either side of it
+  for (int r = 0; r < 2; r++) {
+    const float gx = fx + 3 + r * 4, gy0 = fy0 - 3 - r * 4, gy1 = fy1 + 3 + r * 4, w2 = 0.8f, zz2 = zf - 0.4f;
+    const int m2 = r == 0 ? lm : M_GLOW_HOT;
+    b.quad({-gx, gy0, zz2}, {gx, gy0, zz2}, {gx, gy0 + w2, zz2}, {-gx, gy0 + w2, zz2}, m2, n);
+    b.quad({-gx, gy1 - w2, zz2}, {gx, gy1 - w2, zz2}, {gx, gy1, zz2}, {-gx, gy1, zz2}, m2, n);
+    b.quad({-gx, gy0, zz2}, {-gx + w2, gy0, zz2}, {-gx + w2, gy1, zz2}, {-gx, gy1, zz2}, m2, n);
+    b.quad({gx - w2, gy0, zz2}, {gx, gy0, zz2}, {gx, gy1, zz2}, {gx - w2, gy1, zz2}, m2, n);
+  }
+  for (int i = 0; i < 6; i++) for (float sx : {-1.f, 1.f}) b.light(vec3(sx * (fx + 13), fy0 + 2 + i * (fy1 - fy0 - 4) / 5.f, zf - 1.2f), 1.0f, i % 2 ? M_GLOW_AMBER : M_GLOW_HOT);
   // afar: the tube's walls inside, gate rings of light, the hangar's glow at its end
   const u8 keep = b.part; b.part = P_SHELL;
   const float z1 = (float)ST_TUBE_Z1 + 1;
@@ -349,8 +360,7 @@ void buildMouth(B& b, const StationShape& S, const StationKind& k, const Poly& f
   auto zb = [&](vec3 q) { return vec3(q.x, q.y, z1); };
   b.quad(a0, a1, zb(a1), zb(a0), M_DARK, Y); b.quad(a2, a3, zb(a3), zb(a2), M_MID, -Y);
   b.quad(a1, a2, zb(a2), zb(a1), M_MID, -X); b.quad(a3, a0, zb(a0), zb(a3), M_MID, X);
-  b.quad(zb(a0), zb(a1), zb(a2), zb(a3), M_SEAM, -Z);
-  for (float z : {zfield + 12, zfield + 28}) {
+  for (float z : {zfield + 4, zfield + 12, zfield + 20, zfield + 28, zfield + 36}) {
     b.quad({-hx + 0.05f, y0, z}, {-hx + 0.05f, y1, z}, {-hx + 0.05f, y1, z + 1}, {-hx + 0.05f, y0, z + 1}, lm, X);
     b.quad({hx - 0.05f, y0, z}, {hx - 0.05f, y1, z}, {hx - 0.05f, y1, z + 1}, {hx - 0.05f, y0, z + 1}, lm, -X);
     b.quad({-hx, y1 - 0.05f, z}, {hx, y1 - 0.05f, z}, {hx, y1 - 0.05f, z + 1}, {-hx, y1 - 0.05f, z + 1}, lm, -Y);
@@ -366,6 +376,189 @@ void buildMouth(B& b, const StationShape& S, const StationKind& k, const Poly& f
     }
   }
   (void)S;
+}
+
+// the hangar seen from outside its rooms (part P_SHELL: through the mouth from afar, or round your ship docked on its build
+// pad, render/station_layer.cpp): its floor with the four pads set in it, the side decks, ribbed walls lit at deck height,
+// the ceiling's light runs and the pads' floodlights, the lit concourse through the back, the tube's mouth in the front wall
+void buildHangarShell(B& b, const StationKind& k) {
+  const u8 keep = b.part; b.part = P_SHELL;
+  const float D = (float)STATION_DECK_Y, H = D + ST_HANGAR_H, x0 = -(float)ST_HANGAR_HX, x1 = (float)ST_HANGAR_HX, z0 = (float)ST_HANGAR_Z0, z1 = (float)ST_HANGAR_Z1 + 1;
+  const float th = (float)ST_TUBE_HX, deck = D + ST_DECK_UP, dw = (float)ST_DECK_W;
+  const int lm = lightMat(k.lights);
+  // the floor in plates, the pads over it
+  for (float z = z0; z < z1; z += 10.f) for (float x = x0; x < x1; x += 12.f) {
+    const float xb = std::min(x + 12.f, x1), zbb = std::min(z + 10.f, z1);
+    b.quad({x, D, z}, {xb, D, z}, {xb, D, zbb}, {x, D, zbb}, ((int)(x + z) / 2) % 3 ? M_DARK : M_MID_B, Y);
+  }
+  for (int i = 0; i < 4; i++) {
+    const ivec3 c = stationPadCentre(i);
+    const float px0 = c.x - ST_PAD_W / 2.f, px1 = c.x + ST_PAD_W / 2.f, pz0 = c.z - ST_PAD_L / 2.f, pz1 = c.z + ST_PAD_L / 2.f, y = D + 0.05f;
+    b.quad({px0, y, pz0}, {px1, y, pz0}, {px1, y, pz1}, {px0, y, pz1}, M_DARK, Y);
+    const float e = 1.f, y2 = D + 0.08f;
+    b.quad({px0, y2, pz0}, {px1, y2, pz0}, {px1, y2, pz0 + e}, {px0, y2, pz0 + e}, M_HAZARD, Y);
+    b.quad({px0, y2, pz1 - e}, {px1, y2, pz1 - e}, {px1, y2, pz1}, {px0, y2, pz1}, M_HAZARD, Y);
+    b.quad({px0, y2, pz0}, {px0 + e, y2, pz0}, {px0 + e, y2, pz1}, {px0, y2, pz1}, M_HAZARD, Y);
+    b.quad({px1 - e, y2, pz0}, {px1, y2, pz0}, {px1, y2, pz1}, {px1 - e, y2, pz1}, M_HAZARD, Y);
+    for (int j = 0; j < 10; j++) {   // its ring of lights
+      const float t = j / 10.f * 2 * (ST_PAD_W + ST_PAD_L) - 0.01f, w = ST_PAD_W - 4.f, l = ST_PAD_L - 4.f;
+      vec3 p = t < w ? vec3(px0 + 2 + t, y2, pz0 + 2) : t < w + l ? vec3(px1 - 2, y2, pz0 + 2 + (t - w)) : t < 2 * w + l ? vec3(px1 - 2 - (t - w - l), y2, pz1 - 2) : vec3(px0 + 2, y2, pz1 - 2 - (t - 2 * w - l));
+      b.quad(p + vec3(-0.4f, 0.02f, -0.4f), p + vec3(0.4f, 0.02f, -0.4f), p + vec3(0.4f, 0.02f, 0.4f), p + vec3(-0.4f, 0.02f, 0.4f), M_GLOW_AZURE, Y);
+    }
+    for (int j = -1; j <= 1; j++) {   // its floodlights overhead
+      const vec3 f((float)c.x, H - 0.05f, c.z + j * 9.f);
+      b.quad(f + vec3(-1.f, 0, -1.f), f + vec3(1.f, 0, -1.f), f + vec3(1.f, 0, 1.f), f + vec3(-1.f, 0, 1.f), M_GLOW_HOT, -Y);
+    }
+  }
+  // the ceiling, its light runs every twelve
+  b.quad({x0, H, z0}, {x1, H, z0}, {x1, H, z1}, {x0, H, z1}, M_DARK, -Y);
+  for (float z = z0 + 6; z < z1; z += 12.f) b.quad({x0 + dw, H - 0.05f, z}, {x1 - dw, H - 0.05f, z}, {x1 - dw, H - 0.05f, z + 1}, {x0 + dw, H - 0.05f, z + 1}, M_GLOW_HOT, -Y);
+  // the long walls: ribbed, a lit strip at the decks, the decks themselves with their edges and undersides
+  for (float sx : {-1.f, 1.f}) {
+    const float wx = sx < 0 ? x0 : x1, in = -sx;
+    b.quad({wx, D, z0}, {wx, D, z1}, {wx, H, z1}, {wx, H, z0}, M_MID_B, vec3(in, 0, 0));
+    b.quad({wx + in * 0.05f, deck + 1.6f, z0}, {wx + in * 0.05f, deck + 1.6f, z1}, {wx + in * 0.05f, deck + 2.2f, z1}, {wx + in * 0.05f, deck + 2.2f, z0}, lm, vec3(in, 0, 0));
+    for (float z = z0 + 12; z < z1; z += 12.f) b.cbox(vec3(wx + in * 0.4f, (D + H) * 0.5f, z), Y, X, Z, vec3(ST_HANGAR_H * 0.5f, 0.4f, 0.6f), 0.15f, M_BRONZE);
+    const float de = wx + in * dw;
+    b.quad({wx, deck, z0}, {de, deck, z0}, {de, deck, z1}, {wx, deck, z1}, M_MID, Y);                    // its top
+    b.quad({wx, deck - 1, z0}, {de, deck - 1, z0}, {de, deck - 1, z1}, {wx, deck - 1, z1}, M_SEAM, -Y);  // its underside
+    b.quad({de, deck - 1, z0}, {de, deck - 1, z1}, {de, deck, z1}, {de, deck, z0}, M_DARK, vec3(in, 0, 0));   // its edge
+    b.quad({de + in * 0.05f, deck + 1.0f, z0}, {de + in * 0.05f, deck + 1.0f, z1}, {de + in * 0.05f, deck + 1.15f, z1}, {de + in * 0.05f, deck + 1.15f, z0}, M_GLOW_AZURE, vec3(in, 0, 0));   // its railing's light
+  }
+  // the back: the lit concourse under the wall; the front: the wall round the tube's mouth
+  {   // the concourse behind it, a room of its own: its floor, its lit ceiling, its back wall with the core's window glowing
+    const float cz = (float)ST_CONC_Z1 - 1, cy = D + ST_CONC_H;
+    b.quad({x0, D, z1}, {x1, D, z1}, {x1, D, cz}, {x0, D, cz}, M_MID_B, Y);
+    b.quad({x0, cy, z1}, {x1, cy, z1}, {x1, cy, cz}, {x0, cy, cz}, M_DARK, -Y);
+    for (float z = z1 + 4; z < cz; z += 6.f) b.quad({x0 + 4, cy - 0.05f, z}, {x1 - 4, cy - 0.05f, z}, {x1 - 4, cy - 0.05f, z + 1}, {x0 + 4, cy - 0.05f, z + 1}, M_GLOW_HOT, -Y);
+    b.quad({x0, D, cz}, {x1, D, cz}, {x1, cy, cz}, {x0, cy, cz}, M_MID_B, -Z);
+    b.quad({-6, D + 1, cz - 0.05f}, {6, D + 1, cz - 0.05f}, {6, D + 10, cz - 0.05f}, {-6, D + 10, cz - 0.05f}, M_GLOW_AMBER, -Z);   // (the core's glow)
+    for (float sx : {-1.f, 1.f}) b.quad({sx * x1, D, z1}, {sx * x1, D, cz}, {sx * x1, cy, cz}, {sx * x1, cy, z1}, M_MID_B, vec3(-sx, 0, 0));
+    b.quad({x0, D + ST_DECK_UP, cz - 9}, {x1, D + ST_DECK_UP, cz - 9}, {x1, D + ST_DECK_UP, cz}, {x0, D + ST_DECK_UP, cz}, M_MID, Y);   // (its mezzanine)
+    b.quad({x0, D + ST_DECK_UP - 1, cz - 9}, {x1, D + ST_DECK_UP - 1, cz - 9}, {x1, D + ST_DECK_UP, cz - 9}, {x0, D + ST_DECK_UP, cz - 9}, M_DARK, -Z);
+  }
+  b.quad({x0, D + ST_CONC_H, z1}, {x1, D + ST_CONC_H, z1}, {x1, H, z1}, {x0, H, z1}, M_MID_B, -Z);
+  b.quad({x0, D, z0}, {-th, D, z0}, {-th, H, z0}, {x0, H, z0}, M_MID_B, Z);
+  b.quad({th, D, z0}, {x1, D, z0}, {x1, H, z0}, {th, H, z0}, M_MID_B, Z);
+  b.part = keep;
+}
+
+// the core in its well behind the concourse's window (inside the body: hidden by the hull from outside, seen through the
+// window from the concourse and the pads): a faceted glowing sphere, two tilted rings round it, its cradle's arms
+void buildCore(B& b, const StationKind& k) {
+  const vec3 c(0, (float)STATION_DECK_Y + 5.f, (float)(ST_CORE_Z0 + ST_CORE_Z1) * 0.5f);
+  const float r = 6.5f;
+  const int rings = 6, segs = 12;
+  for (int i = 0; i < rings; i++) for (int j = 0; j < segs; j++) {
+    auto P = [&](int ri, int sj) { const float la = 3.14159f * (-0.5f + (float)ri / rings), lo = 6.2831853f * sj / segs; return c + vec3(std::cos(la) * std::cos(lo), std::sin(la), std::cos(la) * std::sin(lo)) * r; };
+    const vec3 a = P(i, j), bb = P(i, j + 1), cc = P(i + 1, j + 1), d = P(i + 1, j);
+    b.quad(a, bb, cc, d, (i + j) % 3 == 0 ? M_GLOW_HOT : lightMat(k.lights) == M_GLOW_AZURE ? M_GLOW_AZURE : M_GLOW_AMBER, (a + cc) * 0.5f - c);
+  }
+  for (int t = 0; t < 2; t++) {   // two rings round it, tilted
+    const float tilt = t ? 0.5f : -0.5f;
+    for (int j = 0; j < 20; j++) {
+      const float a0 = 6.2831853f * j / 20, a1 = 6.2831853f * (j + 1) / 20, R = r + 2.2f;
+      auto at = [&](float a) { return c + vec3(std::cos(a) * R, std::sin(a) * R * std::sin(tilt), std::sin(a) * R * std::cos(tilt)); };
+      b.prism(at(a0), at(a1), 0.45f, 0.45f, 6, M_MID, false, false);
+    }
+  }
+  for (float sx : {-1.f, 1.f}) b.cbox(c + vec3(sx * (r + 3.f), -2.f, 0), X, Y, Z, vec3(1.f, 6.f, 1.f), 0.3f, M_BRONZE, M_DARK);   // its cradle
+}
+
+// the structure kit (sim/station_kind.h), each piece as the station's seed has it: bands of lit windows round the body,
+// docking arms out of its flanks with a lit collar and a pad at their ends, panel arrays on trusses (solar: ribbed dark
+// panes; radiators: vented fins), antenna masts with dishes on its back, clusters of tanks banded in rust at its stern
+void buildKit(B& b, const StationShape& S, const StationKind& k) {
+  const vec3 c = S.centre;
+  const int lm = lightMat(k.lights);
+  u32 hs = k.seed * 2654435761u + 17;
+  auto rnd = [&]() { hs = hs * 1664525u + 1013904223u; return (float)((hs >> 8) & 0xFFFF) / 65536.f; };
+  float reach = 0;
+  for (int i = 0; i < 8; i++) { const float t = 6.2831853f * i / 8; reach = std::max(reach, toSurface(S, c, vec3(std::cos(t), std::sin(t), 0))); }
+  // windows: a row on every side face each band's level crosses, stood off the plates
+  const auto F = facesOf(S);
+  for (int i = 0; i < k.bands; i++) {
+    const float y = c.y + 9.f + i * 11.f * (i % 2 ? -1.f : 1.f) * ((i + 1) / 2);
+    for (auto& [P, n] : F) {
+      if (std::fabs(n.y) > 0.8f || n.z < -0.999f) continue;
+      Poly st = clip(clip(P, Y, y + 0.9f), -Y, -(y - 0.9f));
+      if (st.size() < 3) continue;
+      vec3 U = glm::cross(Y, n); if (glm::length(U) < 0.2f) continue; U = glm::normalize(U);
+      float u0 = 1e9f, u1 = -1e9f; for (auto& q : st) { u0 = std::min(u0, glm::dot(q, U)); u1 = std::max(u1, glm::dot(q, U)); }
+      for (float u = u0 + 3.f; u + 2.6f < u1 - 3.f; u += 4.f) {
+        Poly w = clip(clip(st, -U, -u), U, u + 2.6f);
+        if (w.size() < 3) continue;
+        for (vec3& q : w) q += n * 2.4f;
+        const int m = ((int)(u * 7.3f) % 5 == 0) ? M_GLOW_HOT : ((int)(u * 3.1f) % 3 == 0) ? lm : M_GLOW_AMBER;
+        b.poly(w, m, n);
+      }
+    }
+  }
+  // docking arms
+  for (int a = 0; a < k.arms; a++) {
+    const float s = a % 2 ? 1.f : -1.f, za = c.z + (k.arms > 2 ? (a < 2 ? -38.f : 28.f) : -12.f);
+    const vec3 dir = glm::normalize(vec3(s, -0.12f, 0));
+    const vec3 st = vec3(c.x, c.y - 4, za) + dir * (toSurface(S, vec3(c.x, c.y - 4, za), dir) - 2.f);
+    const float L = 55.f + 15.f * rnd();
+    const vec3 en = st + dir * L;
+    const vec3 V = glm::normalize(glm::cross(dir, Z)), W = Z;
+    b.cbox((st + en) * 0.5f, dir, V, W, vec3(L * 0.5f, 3.f, 4.f), 1.2f, M_MID_B, M_DARK);
+    for (int r = 1; r < 4; r++) b.cbox(st + dir * (L * r / 4.f), dir, V, W, vec3(0.8f, 3.6f, 4.6f), 0.4f, M_BRONZE);   // its collars along it
+    // the docking collar at its end, its ring lit, a pad under it with lamps at its corners
+    b.prism(en - dir * 2.5f, en + dir * 2.5f, 8.f, 8.f, 10, M_DARK, true, true, M_MID);
+    b.prism(en + dir * 2.5f, en + dir * 2.8f, 6.2f, 6.2f, 10, lm, false, true);
+    const vec3 pc = en - Y * 9.f;
+    b.cbox(pc, X, Y, Z, vec3(9.f, 0.8f, 9.f), 0.6f, M_DARK, M_HAZARD);
+    b.prism(en - Y * 8.f, en - Y * 1.f, 1.2f, 1.2f, 6, M_MID, false, false);
+    for (float dx : {-8.f, 8.f}) for (float dz : {-8.f, 8.f}) b.light(pc + vec3(dx, 1.f, dz), 0.6f, M_GLOW_HOT);
+  }
+  // panel arrays
+  for (int a = 0; a < k.arrays; a++) {
+    const float s = a % 2 ? 1.f : -1.f, yo = (a < 2 ? 1.f : -1.f) * (14.f + 6.f * rnd());
+    const float za = c.z + 42.f;
+    const vec3 st = vec3(c.x, c.y + yo, za), dir = vec3(s, 0, 0);
+    const float x0 = toSurface(S, st, dir) - 2.f, x1 = reach + 22.f, len = 70.f + 25.f * rnd();
+    b.cbox(st + dir * ((x0 + x1 + len) * 0.5f), X, Y, Z, vec3((x1 + len - x0) * 0.5f, 1.2f, 1.2f), 0.4f, M_MID, M_DARK);   // the truss
+    const int pane = k.arrayKind ? M_VENT : M_LOUVRE;
+    for (float x = x1; x < x1 + len - 4; x += 12.f) {
+      const float xa = x, xb = std::min(x + 11.f, x1 + len);
+      for (float sgn : {1.f, -1.f}) {   // (both faces)
+        const float yy = c.y + yo + sgn * 0.5f;
+        auto P = [&](float px, float pz) { return vec3(s * px + c.x, yy, za + pz); };
+        b.quad(P(xa, -13), P(xb, -13), P(xb, 13), P(xa, 13), pane, Y * sgn);
+      }
+      b.cbox(vec3(c.x + s * (xa - 0.3f), c.y + yo, za), X, Y, Z, vec3(0.4f, 0.8f, 13.6f), 0.2f, M_MID);   // its frame between panes
+    }
+    b.light(vec3(c.x + s * (x1 + len), c.y + yo, za), 0.9f, s < 0 ? M_NAV_RED : M_NAV_GREEN);
+  }
+  // masts with dishes on its back
+  for (int m = 0; m < k.masts; m++) {
+    const float ang = 1.1f + m * 1.9f, dx = std::cos(ang) * (18.f + 14.f * rnd()), dz = 30.f + std::sin(ang) * 22.f;
+    const vec3 p0(c.x + dx, c.y, c.z + dz);
+    const float t = toSurface(S, p0, Y);
+    if (t > 400) continue;
+    const vec3 base = p0 + Y * (t - 0.5f);
+    const float hgt = 22.f + 24.f * rnd();
+    b.prism(base, base + Y * hgt, 1.3f, 0.8f, 6, M_MID, false, true);
+    b.cbox(base + Y * (hgt * 0.6f), X, Y, Z, vec3(7.f, 0.5f, 0.5f), 0.2f, M_DARK);
+    const vec3 dd = glm::normalize(vec3(std::cos(ang * 2.f), 0.6f, std::sin(ang * 2.f)));
+    const vec3 dc = base + Y * (hgt * 0.75f);
+    b.prism(dc, dc + dd * 3.f, 1.f, 6.f + 3.f * rnd(), 10, M_LIGHT, true, false);   // the dish
+    b.light(base + Y * (hgt + 0.6f), 0.7f, M_NAV_RED);
+  }
+  // tank clusters at the stern (and under it)
+  for (int tk = 0; tk < k.tanks; tk++) {
+    const vec3 dir = tk == 0 ? Z : glm::normalize(vec3(0, -0.6f, 0.8f));
+    const vec3 s0 = c + dir * (toSurface(S, c, dir) - 3.f);
+    for (int i = 0; i < 3; i++) {
+      const vec3 off = vec3((i - 1) * 13.f, (i % 2) * 9.f - 4.f, 0);
+      const vec3 a = s0 + off, e = s0 + off + dir * 24.f;
+      b.prism(a, e, 5.5f, 5.5f, 12, M_MID_B, true, true, M_DARK);
+      for (float f : {0.25f, 0.75f}) b.prism(a + (e - a) * f - dir * 0.6f, a + (e - a) * f + dir * 0.6f, 5.9f, 5.9f, 12, M_BRONZE);
+      b.light(e + dir * 0.6f, 0.6f, i == 1 ? lm : M_GLOW_AMBER);
+    }
+    b.prism(s0 - X * 13.f + dir * 12.f, s0 + X * 13.f + dir * 12.f, 1.2f, 1.2f, 6, M_DARK, false, false);   // the pipe across them
+  }
 }
 
 // the ring round the long axis at the body's middle (or arcs of it), on spokes
@@ -552,6 +745,9 @@ const Model* stationHull(const StationKind& k) {
   buildMouth(b, S, k, front);
   buildRing(b, S, k);
   buildFeatures(b, S, k);
+  buildKit(b, S, k);
+  buildHangarShell(b, k);
+  buildCore(b, k);
   M->lo = vec3(1e9f); M->hi = vec3(-1e9f);
   for (const Quad& q : M->quads) for (const vec3& p : q.p) { M->lo = glm::min(M->lo, p); M->hi = glm::max(M->hi, p); }
   const Model* out = M.get();

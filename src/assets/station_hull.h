@@ -16,7 +16,7 @@
 
 namespace dq::hull {
 
-constexpr u8 P_SHELL = 7;   // (beside ship_hull.h's P_BODY, P_RAMP)
+constexpr u8 P_SHELL = 250;   // (clear of assets/ship_parts.h's P_BODY, P_PLUME and the movers' P_MOVER + i)
 
 struct StationShape {
   vec3 centre{0};                                  // the body's middle (the station's place in the system is here)

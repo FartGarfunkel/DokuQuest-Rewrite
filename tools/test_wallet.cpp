@@ -3,6 +3,8 @@
 // the host's record sent back), and an old save keeping its coins where they were. No GL, no chunks.
 #include "sim/wallet.h"
 #include "sim/station.h"
+#include "sim/ship_workshop.h"
+#include "gen/station_realm.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/events.h"
@@ -112,6 +114,41 @@ int main(int argc, char** argv) {
     Player copy; copy.name = "Guest";
     walletApply(copy, walletSync(G));
     check(walletBalance(copy) == 7 && walletLog(copy).size() == walletLog(G).size(), "the host's record of a guest's account reaches the guest whole");
+  }
+
+  // ---- ship blueprints from the vendor, and the workshop's builder for the docked ship (sim/ship_workshop.h)
+  {
+    Player& Bd = *spawn("Builder"); Bd.realm = REALM_STATION;
+    const auto stock = blueprintStock();
+    check(!stock.empty(), "the blueprint vendor's stock is the modules registry's (" + std::to_string(stock.size()) + ")");
+    std::string want, other; int known = 0;
+    for (auto& k : stock) { if (blueprintKnown(Bd, k)) known++; else if (want.empty()) want = k; else if (other.empty()) other = k; }
+    check(known > 0, "the ship you started with: its own modules known (" + std::to_string(known) + ")");
+    check(!want.empty() && blueprintPrice(want) > 0 && blueprintPrice("no_such_module") == 0, "the others for sale, each with a price (" + want + ": " + coinText(blueprintPrice(want)) + ")");
+    check(!buyBlueprint(L, Bd, want) && blueprintsKnown(Bd).empty(), "an empty account: nothing bought");
+    walletEarn(L, Bd, blueprintPrice(want) + 5, "a test");
+    check(buyBlueprint(L, Bd, want) && blueprintKnown(Bd, want) && walletBalance(Bd) == 5, "bought: paid from the account, and known");
+    check(!buyBlueprint(L, Bd, want) && walletBalance(Bd) == 5, "a blueprint known isn't sold twice");
+    if (!other.empty()) {
+      Bd.realm = REALM_MAIN; walletEarn(L, Bd, blueprintPrice(other), "a test");
+      check(!buyBlueprint(L, Bd, other), "away from a station there's no vendor");
+      Bd.realm = REALM_STATION;
+      bus.emit("netAction", json::array({"Builder", "content", json{{"k", "blueprint"}, {"module", other}}}));
+      check(blueprintKnown(Bd, other), "a guest's purchase is asked of the host and made there");
+      Player copy; walletApply(copy, walletSync(Bd));
+      check(blueprintKnown(copy, other) && blueprintKnown(copy, want), "...and their blueprints reach them with their account");
+    }
+    ShipBuildSite site;
+    check(stationBuildSite("waystation", site) && site.realm == REALM_STATION && site.padCentre == stationPadCentre(STATION_BUILD_PAD), "the waystation's build pad, where its layout says");
+    bool opened = false;
+    setShipBuilderOpen([&](Level&, Player&, const ShipBuildSite& s) { opened = s.station == "waystation"; return true; });
+    L.info.data["ship"] = json{{"orbit", "home"}};
+    check(!stationOpenShipBuilder(L, Bd) && !opened, "the ship not docked here: the builder doesn't open");
+    L.info.data["ship"] = json{{"orbit", "waystation"}};
+    check(stationOpenShipBuilder(L, Bd) && opened, "docked on the build pad: the builder opens for it, with the pad's site");
+    setShipBuilderOpen(nullptr);
+    check(!stationOpenShipBuilder(L, Bd), "with no builder fitted the terminal says so");
+    L.info.data.erase("ship");
   }
 
   // ---- an old save keeps its coins where they were

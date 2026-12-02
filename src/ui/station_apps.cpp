@@ -12,6 +12,8 @@
 #include "client/session.h"
 #include "sim/station.h"
 #include "sim/wallet.h"
+#include "sim/ship_workshop.h"
+#include "sim/ship_modules.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/crafting.h"
@@ -189,10 +191,44 @@ void jobsDraw(App& a, Level& lv, Player& p, StationAppState& st, const StationAp
   }
 }
 
+// ---- blueprints (the vendor's: sim/ship_workshop.h, the modules registry)
+void blueprintsDraw(App& a, Level& lv, Player& p, StationAppState& st, const StationAppIn& in, int page) {
+  const float z = ui::Z();
+  const auto keys = blueprintStock();
+  const int n = (int)keys.size();
+  if (page == 0) {
+    ui::bookPageTitle(a, "Ship Blueprints");
+    ImGui::TextDisabled("Your account: %s \xC2\xB7 the workshop by the build pad builds what you know", coinText(walletBalance(p)).c_str());
+    ImGui::Dummy(ImVec2(1, 4 * z));
+    std::vector<std::pair<std::string, bool>> rows;
+    for (const std::string& k : keys) {
+      const ShipModuleDef* d = shipModule(k);
+      const bool known = blueprintKnown(p, k);
+      rows.push_back({(d ? d->name : k) + (known ? "  [known]" : "  \xE2\x80\x94  " + coinText(blueprintPrice(k))), !known && walletBalance(p) >= blueprintPrice(k)});
+    }
+    if (!n) ImGui::TextWrapped("No blueprints on offer.");
+    const int hit = buttonRun(st, in, rows, 28 * z);
+    if (hit >= 0 && hit < n) buyBlueprintOrSend(lv, p, keys[hit]);
+  } else if (n) {
+    const std::string& k = keys[std::clamp(st.sel, 0, n - 1)];
+    const ShipModuleDef* d = shipModule(k);
+    const ShipModuleKind* kind = d ? shipModuleKind(d->kind) : nullptr;
+    ui::bookPageTitle(a, d ? d->name.c_str() : k.c_str());
+    ImGui::TextDisabled("%s%s", kind ? kind->name.c_str() : "", d && d->spine ? " \xC2\xB7 a section of the hull" : " \xC2\xB7 mounted on a section");
+    ImGui::Dummy(ImVec2(1, 6 * z));
+    if (d) for (auto& [s, v] : d->stats) ImGui::Text("%s %s%g", s.c_str(), v >= 0 ? "+" : "", v);
+    if (d && d->stats.empty()) ImGui::TextDisabled("Its look and its fittings, nothing more to the ship's numbers.");
+    ImGui::Dummy(ImVec2(1, 6 * z));
+    if (blueprintKnown(p, k)) ImGui::TextDisabled("Known: build it at the workshop with your ship on the build pad.");
+    else ImGui::Text("%s from your account. A buys it.", coinText(blueprintPrice(k)).c_str());
+  }
+}
+
 }  // namespace
 
 const std::vector<StationAppInfo>& stationAppList() {
-  static const std::vector<StationAppInfo> L = {{"market", "Market", "emerald"}, {"trade", "Trade", "chest"}, {"bank", "Bank", "gold_coin"}, {"jobs", "Jobs", "writable_book"}};
+  static const std::vector<StationAppInfo> L = {{"market", "Market", "emerald"}, {"trade", "Trade", "chest"}, {"bank", "Bank", "gold_coin"}, {"jobs", "Jobs", "writable_book"},
+                                                {"blueprints", "Blueprints", "paper"}};
   return L;
 }
 const StationAppInfo* stationAppInfo(const std::string& key) { for (const auto& i : stationAppList()) if (key == i.key) return &i; return nullptr; }
@@ -202,6 +238,7 @@ void stationAppDraw(App& a, Level& lv, Player& p, StationAppState& st, const Sta
   else if (st.app == "trade") tradeDraw(a, lv, p, st, in, page);
   else if (st.app == "jobs") jobsDraw(a, lv, p, st, in, page);
   else if (st.app == "market") marketAppDraw(a, lv, p, st, in, page);
+  else if (st.app == "blueprints") blueprintsDraw(a, lv, p, st, in, page);
 }
 
 namespace {

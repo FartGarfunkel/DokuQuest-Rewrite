@@ -10,6 +10,7 @@
 #include "world/world.h"
 #include "sim/villagers_internal.h"
 #include "sim/wallet.h"
+#include "sim/ship_workshop.h"
 
 namespace dq {
 
@@ -101,6 +102,14 @@ bool stationUse(UseCtx& u) {
   }
   if (b.has("jobBoard")) {
     if (!lv.isRemote()) openScreen(lv, p, "jobs", json::object());
+    return true;
+  }
+  if (b.has("blueprintVendor")) {   // the blueprint vendor's terminal (sim/ship_workshop.h)
+    if (!lv.isRemote()) openScreen(lv, p, "terminal", {{"name", b.name}, {"apps", json::array({json{{"app", "blueprints"}}})}});
+    return true;
+  }
+  if (b.has("shipWorkshop")) {   // the ship workshop's terminal by the build pad: the builder for your docked ship
+    if (!lv.isRemote()) stationOpenShipBuilder(lv, p);
     return true;
   }
   if (b.has("medBay")) {

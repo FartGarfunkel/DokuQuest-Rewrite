@@ -28,6 +28,8 @@ struct Cell { BlockId id = 0; u8 meta = 0; };
 struct Built {
   std::vector<Cell> grid;                                        // the plan's box, x fastest, then z, then y
   std::map<std::tuple<int, int, int>, json> entities;
+  std::vector<StationStall> stalls;
+  std::vector<std::vector<vec3>> walks;
   ivec3 lo{1 << 20}, hi{-(1 << 20)};
   bool in(int x, int y, int z) const { return x >= GX0 && x <= GX1 && y >= GY0 && y <= GY1 && z >= GZ0 && z <= GZ1; }
   size_t idx(int x, int y, int z) const { return ((size_t)(y - GY0) * NZ + (z - GZ0)) * NX + (x - GX0); }
@@ -110,7 +112,8 @@ const Built& station() {
     }
     // ---- the stalls along the decks: a counter facing the walkway, the stall's machine against the wall behind, crates
     // and a lamp; the keeper stands between (sim/station_folk.cpp)
-    auto stall = [&](int s, int zc, const char* machine, const char* left, const char* right, bool wallHung = false) {
+    auto stall = [&](const char* kind, int s, int zc, const char* machine, const char* left, const char* right, bool wallHung = false) {
+      b.stalls.push_back({kind, vec3(s < 0 ? -ST_HANGAR_HX + 1.5f : ST_HANGAR_HX - 1.5f, (float)RY, zc + 0.5f), s < 0 ? -PI / 2 : PI / 2});
       const int wallX = s < 0 ? -ST_HANGAR_HX : ST_HANGAR_HX - 1, counterX = s < 0 ? -ST_HANGAR_HX + 3 : ST_HANGAR_HX - 4;
       const u8 face = s < 0 ? 3 : 1;   // (their fronts toward the walkway)
       for (int z = zc - 1; z <= zc + 1; z++) set(counterX, RY, z, B("sk_shop_counter"), face);
@@ -119,15 +122,15 @@ const Built& station() {
       if (right) set(wallX, RY, zc + 2, B(right), face);
       set(wallX, RY + 2, zc, B("sk_wall_lamp"), face);
     };
-    stall(-1, -50, "fuel_depot", "refinery", "fuel_tank");
-    stall(-1, -42, "shipyard", "sk_container_teal", "sk_cargo_crate");
-    stall(-1, -22, "suit_bench", "sk_kit_locker", "sk_container_red");
-    stall(-1, -12, "sk_blueprint_terminal", "sk_container_ochre", "sk_cargo_crate");
-    stall(-1, 10, "sk_tool_rack", "sk_cargo_crate", "sk_wood_crate", true);
-    stall(1, -50, "trade_terminal", "sk_container_teal", "sk_container_ochre");
-    stall(1, -42, "job_board", "sk_kit_locker", "sk_cargo_crate", true);
-    stall(1, -22, "sk_holo_panel", "sk_server_wall", "sk_container_red");
-    stall(1, 10, "trade_terminal", "sk_cargo_crate", "sk_wood_crate");
+    stall("depot", -1, -50, "fuel_depot", "refinery", "fuel_tank");
+    stall("shipyard", -1, -42, "shipyard", "sk_container_teal", "sk_cargo_crate");
+    stall("suit", -1, -22, "suit_bench", "sk_kit_locker", "sk_container_red");
+    stall("blueprints", -1, -12, "sk_blueprint_terminal", "sk_container_ochre", "sk_cargo_crate");
+    stall("tools", -1, 10, "sk_tool_rack", "sk_cargo_crate", "sk_wood_crate", true);
+    stall("terminal", 1, -50, "trade_terminal", "sk_container_teal", "sk_container_ochre");
+    stall("jobs", 1, -42, "job_board", "sk_kit_locker", "sk_cargo_crate", true);
+    stall("tech", 1, -22, "sk_holo_panel", "sk_server_wall", "sk_container_red");
+    stall("goods", 1, 10, "trade_terminal", "sk_cargo_crate", "sk_wood_crate");
     set(-ST_HANGAR_HX, RY, -52 + 4, B("refinery"), 3);   // (the depot's second refinery, a fuel tank more)
     set(-ST_HANGAR_HX + 1, RY, -47, B("fuel_tank"));
     // ---- the build pad (pad 2, the back left): your ship sits there; the ship workshop's terminal and the arrival pad by it
@@ -146,6 +149,7 @@ const Built& station() {
     {   // the med bay (left, front): two pods facing the door, plants at the walls' middles, lamps
       const ivec3 m = roomMid(-1, ST_ROOM_Z[0]);
       set(m.x - 2, RY, m.z - 2, B("med_bay"), 3); set(m.x - 2, RY, m.z + 2, B("med_bay"), 3);
+      b.stalls.push_back({"med", vec3(m.x + 1.5f, (float)RY, m.z + 0.5f), -PI / 2});
       set(m.x - 5, RY, m.z, B("sk_wall_terminal"), 3);
       for (auto [dx, dz] : {std::pair{0, -5}, {0, 5}}) set(m.x + dx, RY, m.z + dz, B("sk_plant_pot"));
       set(m.x + 4, RY, m.z - 5, B("sk_standing_lamp")); set(m.x + 4, RY, m.z + 5, B("sk_standing_lamp"));
@@ -153,6 +157,7 @@ const Built& station() {
     {   // the workshop (left, back): the fabricator in the middle, the crafting table and suit bench on the corners, a tool rack
       const ivec3 m = roomMid(-1, ST_ROOM_Z[1]);
       set(m.x, RY, m.z, B("fabricator"), 3);
+      b.stalls.push_back({"workshop", vec3(m.x + 1.5f, (float)RY, m.z + 2.5f), -PI / 2});
       set(m.x - 4, RY, m.z - 4, B("crafting_table")); set(m.x - 4, RY, m.z + 4, B("suit_bench"), 3);
       set(m.x - 5, RY + 1, m.z, B("sk_tool_rack"), 3);
       set(m.x + 3, RY, m.z - 5, B("sk_cargo_crate")); set(m.x + 3, RY, m.z + 5, B("sk_container_teal"));
@@ -166,9 +171,24 @@ const Built& station() {
     {   // the trader's lounge (right, back): the trader's counter across the far wall, seats, a lamp
       const ivec3 m = roomMid(1, ST_ROOM_Z[1]);
       for (int z = m.z - 1; z <= m.z + 1; z++) set(m.x + 3, RY, z, B("sk_shop_counter"), 1);
+      b.stalls.push_back({"lounge", vec3(m.x + 4.5f, (float)RY, m.z + 0.5f), PI / 2});
       set(m.x + 5, RY, m.z, B("sk_holo_panel"), 1);
       set(m.x - 2, RY, m.z - 3, B("sk_crew_seat"), 1); set(m.x - 2, RY, m.z + 3, B("sk_crew_seat"), 1);
       set(m.x - 4, RY, m.z - 5, B("sk_standing_lamp")); set(m.x - 4, RY, m.z + 5, B("sk_plant_pot"));
+    }
+    // ---- the travellers' walks: each deck's walkway, the concourse floor, the hangar's floor by the pads, the crew rest
+    {
+      std::vector<vec3> L, Rr, C, H, Cr;
+      for (int z = ST_HANGAR_Z0 + 2; z <= 30; z += 6) { L.push_back(vec3(-ST_HANGAR_HX + ST_DECK_W - 2.5f, (float)RY, z + 0.5f)); Rr.push_back(vec3(ST_HANGAR_HX - ST_DECK_W + 1.5f, (float)RY, z + 0.5f)); }
+      for (int x = -20; x <= 20; x += 8) for (int z : {26, 33}) C.push_back(vec3(x + 0.5f, (float)D, z + 0.5f));
+      for (int i = 0; i < 4; i++) if (i != STATION_BUILD_PAD) {
+        const ivec3 c = stationPadCentre(i);
+        const float ex = c.x < 0 ? c.x + ST_PAD_W / 2 + 1.5f : c.x - ST_PAD_W / 2 - 1.5f;
+        H.push_back(vec3(ex, (float)D, c.z - 10.f)); H.push_back(vec3(ex, (float)D, c.z + 10.f));
+      }
+      const ivec3 m(ST_ROOM_X0 + ST_ROOM_W / 2, RY, ST_ROOM_Z[0]);
+      for (auto [dx, dz] : {std::pair{-3, 0}, {3, 0}, {0, -3}, {0, 3}}) Cr.push_back(vec3(m.x + dx + 0.5f, (float)RY, m.z + dz + 0.5f));
+      b.walks = {L, Rr, C, H, Cr};
     }
     // ---- its bounds (for the generator's sample)
     for (int y = GY0; y <= GY1; y++) for (int z = GZ0; z <= GZ1; z++) for (int x = GX0; x <= GX1; x++)
@@ -202,6 +222,8 @@ public:
 }  // namespace
 
 ivec3 stationLo() { return station().lo; }
+const std::vector<StationStall>& stationStalls() { return station().stalls; }
+const std::vector<std::vector<vec3>>& stationWalks() { return station().walks; }
 ivec3 stationHi() { return station().hi; }
 u16 stationPlanBlock(int x, int y, int z, u8* meta) { const Cell c = station().at(x, y, z); if (meta) *meta = c.meta; return c.id; }
 

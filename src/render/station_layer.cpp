@@ -15,6 +15,7 @@
 #include "render/gl.h"
 #include "render/sky.h"
 #include "sim/station_kind.h"
+#include "sim/station_dock.h"
 #include "sim/system_model.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -38,21 +39,70 @@ public:
     Level& lv = *s.level;
     const int realm = s.player->realm;
     const std::string here = stationKeyOfRealm(realm);
-    if (!here.empty()) { drawHome(s, f, here); return; }
+    if (!here.empty()) { drawHome(s, f, here); drawDockedShip(s, f, here); return; }
+    std::string st; DockPose pose;
+    if (realm == REALM_SHIP && shipStationPose(lv.info, st, pose)) { drawFromShip(s, f, st, pose); return; }
     drawSky(s, f);
   }
 private:
+  // aboard your ship arriving at a station or docked in it: the station round the ship where the ship is on its way in (the
+  // outside growing to fill the canopy, the mouth, the tube, the hangar's shell), drawn behind everything of the ship
+  void drawFromShip(GameSession& s, const FrameCtx& f, const std::string& key, const DockPose& pose) {
+    const StationKind* k = kindOf(key, (i32)s.level->info.seed);
+    if (!k) return;
+    Built* B = meshFor(s, *k);
+    if (!B) return;
+    const hull::StationShape S = hull::stationShape(*k);
+    // station -> the ship's realm: undo the ship's pose (station = R design + origin), then the realm's band
+    const mat4 R = glm::rotate(mat4(1), pose.yaw, vec3(0, 1, 0)) * glm::rotate(mat4(1), pose.pitch, vec3(1, 0, 0));
+    const mat4 toShip = glm::translate(mat4(1), f.cam.rel(glm::dvec3(0, dimBase(DIM_OVERWORLD), 0))) * glm::inverse(R) * glm::translate(mat4(1), -pose.origin);
+    const vec3 eye = vec3(f.cam.pos - f.cam.origin);
+    const vec3 mid = vec3(toShip * vec4(S.centre, 1));
+    const float dc = glm::length(mid - eye);
+    const float kk = std::min(1.f, 900.f / (dc + S.radius));   // (drawn shrunk about the eye: the same picture, inside the far plane)
+    const mat4 model = glm::translate(mat4(1), eye) * glm::scale(mat4(1), vec3(kk)) * glm::translate(mat4(1), -eye) * toShip;
+    const bool inside = pose.origin.z > (float)(ST_MOUTH_Z - 2);   // (in the tube or the hangar: its own lamps, no sun)
+    const SkyEnv& e = skyOf(f);
+    GLboolean cull = glIsEnabled(GL_CULL_FACE);
+    begin(s, f, inside ? 0.12f : 1.f, glm::mix(vec3(1), e.sysLight, 0.35f), true, vec2(std::max(0.f, dc - S.radius) * kk, (dc + S.radius) * kk), inside ? 1.05f : 0.55f);
+    shader.set("uModel", model);
+    B->body.draw();
+    if (B->hasShell) B->shell.draw();
+    if (!cull) glDisable(GL_CULL_FACE);
+  }
+  // in a station's realm: your ship on the build pad while it's docked (or on its way in and out through the hangar)
+  void drawDockedShip(GameSession& s, const FrameCtx& f, const std::string& here) {
+    std::string st; DockPose pose;
+    if (!shipStationPose(s.level->info, st, pose) || st != here) return;
+    const std::string design = shipDesignOf(*s.level);
+    const hull::Model* M = hull::shipHull(design, (i32)s.level->info.seed);
+    if (!M) return;
+    Built* B = meshForModel(s, M, "ship:" + design);
+    if (!B) return;
+    const mat4 R = glm::rotate(mat4(1), pose.yaw, vec3(0, 1, 0)) * glm::rotate(mat4(1), pose.pitch, vec3(1, 0, 0));
+    const vec3 rel = f.cam.rel(glm::dvec3(0, dimBase(DIM_OVERWORLD), 0));
+    const mat4 model = glm::translate(mat4(1), rel + pose.origin) * R;
+    const vec3 mid = vec3(model * vec4((M->lo + M->hi) * 0.5f, 1));
+    if (!f.cam.frustum.sphere(mid, glm::length(M->hi - M->lo) * 0.5f + 4)) return;
+    const SkyEnv& e = skyOf(f);
+    GLboolean cull = glIsEnabled(GL_CULL_FACE);
+    begin(s, f, 0.15f, glm::mix(vec3(1), e.sysLight, 0.35f), false, vec2(0, 1), 1.f);
+    shader.set("uFog", 1.f);
+    shader.set("uModel", model);
+    B->body.draw();
+    if (!cull) glDisable(GL_CULL_FACE);
+  }
   Shader shader;
   bool failed = false;
   std::map<std::string, Built> meshes;
 
-  Built* meshFor(GameSession& s, const StationKind& k) {
-    const hull::Model* M = hull::stationHull(k);
+  Built* meshFor(GameSession& s, const StationKind& k) { return meshForModel(s, hull::stationHull(k), k.key + "#" + std::to_string(k.seed)); }
+  Built* meshForModel(GameSession& s, const hull::Model* M, const std::string& key) {
     if (!M) return nullptr;
     if (failed || (!shader.ok() && !shader.load("station_hull.glsl", "station_hull.glsl"))) { failed = true; return nullptr; }
     const TileSet& ts = s.app.tiles;
     const std::string stamp = ts.packName + "#" + std::to_string(ts.count);
-    Built& B = meshes[k.key + "#" + std::to_string(k.seed)];
+    Built& B = meshes[key];
     if (B.model == M && B.stamp == stamp) return &B;
     B.model = M; B.stamp = stamp;
     int layer[hull::M_COUNT];
@@ -62,6 +112,7 @@ private:
     }
     std::vector<HV> vb, vs;
     for (const hull::Quad& q : M->quads) {
+      if (q.part == hull::P_PLUME) continue;   // (a ship's plumes burn only in flight)
       auto& V = q.part == hull::P_SHELL ? vs : vb;
       const u32 col = hull::matColour(q.mat);
       const bool glow = hull::matGlows(q.mat), flat = !glow && layer[q.mat] < 0;

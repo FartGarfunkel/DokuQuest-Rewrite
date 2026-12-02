@@ -94,12 +94,19 @@ void walletOrSend(Level& lv, Player& p, const std::string& op, int n) {
   }
 }
 
-json walletSync(const Player& p) {
-  return p.data.is_object() && p.data.contains("bank") ? p.data["bank"] : json();
+json walletSync(const Player& p) {   // (the ship blueprints bought ride along: sim/ship_workshop.h)
+  if (!p.data.is_object() || !p.data.contains("bank")) return json();
+  json j = p.data["bank"];
+  if (j.is_object() && p.data.contains("blueprints")) j["_bp"] = p.data["blueprints"];
+  return j;
 }
 void walletApply(Player& p, const json& j) {
   if (!p.data.is_object()) p.data = json::object();
-  if (j.is_object()) p.data["bank"] = j; else p.data.erase("bank");
+  if (j.is_object()) {
+    json b = j;
+    if (b.contains("_bp")) { p.data["blueprints"] = b["_bp"]; b.erase("_bp"); }
+    p.data["bank"] = b;
+  } else p.data.erase("bank");
 }
 
 std::string coinNumber(i64 n) {

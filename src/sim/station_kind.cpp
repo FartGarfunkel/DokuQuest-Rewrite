@@ -55,7 +55,10 @@ StationKind make(const std::string& key, i32 seed) {
   k.top = (StationTop)roll(ST_COUNT);
   k.bottom = (StationBottom)roll(SBT_COUNT);
   if (k.top == ST_NONE && k.bottom == SBT_NONE) k.top = ST_DOME;   // (never a bare body: something stands off it)
-  k.tone = roll(3); k.band = roll(3); k.lights = roll(4);
+  k.tone = roll(3); k.band = roll(3); k.lights = roll(2);
+  // the structure kit: every station busy with some of it, no two alike
+  k.arms = roll(3) * 2; k.arrays = roll(3) * 2; k.arrayKind = roll(2); k.masts = roll(4); k.tanks = roll(3); k.bands = 1 + roll(3);
+  if (k.arms + k.arrays + k.masts + k.tanks < 3) { k.arms = std::max(k.arms, 2); k.masts = std::max(k.masts, 2); }
   k.economy = roll(EC_COUNT); k.wealth = roll(3); k.conflict = roll(10) < 6 ? 0 : 1 + roll(3);
   if (key == "waystation") { k.economy = EC_TRADING; k.wealth = 1; k.conflict = 0; }   // (the home system's: a trading post, quiet)
   // where it hangs over the landing ground: up in the sky (40 to 65 degrees), round from the south-east to the west

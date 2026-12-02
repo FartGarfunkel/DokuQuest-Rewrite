@@ -5,6 +5,7 @@
 // off the decks. The numbers here are the rooms' air (band-local blocks; the frame walls one block outside them).
 #pragma once
 #include "common/common.h"
+#include <string>
 #include <vector>
 
 namespace dq {
@@ -23,6 +24,8 @@ constexpr int ST_CORE_Z0 = 48, ST_CORE_Z1 = 65, ST_CORE_HX = 10, ST_CORE_DOWN = 
 constexpr int ST_ROOM_X0 = 42, ST_ROOM_W = 12, ST_ROOM_H = 5, ST_ROOM_Z[2] = {-31, -1};
 // the four pads: 22 x 30, centred at x +-16, z (from the hangar's front) 22 and 58 in
 constexpr int ST_PAD_W = 22, ST_PAD_L = 30;
+// the body's middle (its place in the system is here: sim/station_kind.h; the outside is built round it)
+inline vec3 stationBodyCentre() { return vec3(0, STATION_DECK_Y + 7.5f, -15.f); }
 inline ivec3 stationPadCentre(int i) { return ivec3(i % 2 ? 16 : -16, STATION_DECK_Y, ST_HANGAR_Z0 + (i < 2 ? 22 : 58)); }
 // the whole station's air and walls (for the outside to wrap: assets/station_hull.cpp keeps a margin past it)
 inline ivec3 stationRoomsLo() { return ivec3(-(ST_ROOM_X0 + ST_ROOM_W) - 1, STATION_DECK_Y - ST_CORE_DOWN - 2, ST_MOUTH_Z - 1); }
@@ -50,6 +53,14 @@ inline std::vector<StationBox> stationRoomBoxes() {
 constexpr int STATION_BUILD_PAD = 2;
 constexpr int STATION_PAD_X = -20, STATION_PAD_Z = 19;
 inline vec3 stationStand() { return vec3(STATION_PAD_X + 0.5f, (float)STATION_DECK_Y, STATION_PAD_Z + 1.5f); }   // (band-local)
+// the stalls and the rooms' keepers (sim/station_folk.cpp puts a keeper at each): what it is ("depot", "shipyard", "suit",
+// "blueprints", "tools", "terminal", "jobs", "tech", "goods", "med", "workshop", "lounge"), where its keeper stands (band-local,
+// the floor they stand on) and the way they face (the game's yaw: 0 toward -z)
+struct StationStall { std::string kind; vec3 keeper{0}; float yaw = 0; };
+const std::vector<StationStall>& stationStalls();
+// the travellers' walks: each a run of spots on one floor (a deck's walkway, the concourse, the hangar's floor by the pads,
+// the crew rest's seats), band-local
+const std::vector<std::vector<vec3>>& stationWalks();
 ivec3 stationLo();
 u16 stationPlanBlock(int x, int y, int z, u8* meta = nullptr);   // the block the plan has in a cell (band-local; 0: air)
 ivec3 stationHi();
