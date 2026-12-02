@@ -15,6 +15,7 @@
 #include "assets/char_lowpoly.h"
 #include "assets/tileset.h"
 #include "render/creature_models.h"
+#include "render/creature_layer.h"
 #include "sim/creature_rig.h"
 #include "sim/creature.h"
 #include "core/registry.h"
@@ -269,15 +270,16 @@ int main(int argc, char** argv) {
   applyResourcePack(ts, "");
   const std::vector<Model> models = allModels(only);
   printf("%zu creature models\n", models.size());
-  std::map<std::string, std::string> bad[6];
-  const char* what[6] = {"joined", "grounded", "in bounds", "the size of its voxel model", "covered, its legs clear of each other", "painted"};
+  std::map<std::string, std::string> bad[7];
+  const char* what[7] = {"joined", "grounded", "in bounds", "the size of its voxel model", "covered, its legs clear of each other", "painted",
+                         "low-poly in the low-poly look (no part left a voxel box)"};
   for (const Model& md : models) {
     Built B;
     B.M = creatureDrawRig(md.key, 1);
     if (!B.M || !creaturePartPicsFrom(ts, md.key, B.pics, B.hidden)) { bad[5][md.key] = "no pictures"; continue; }
     buildLowPolyCreature(*B.M, B.pics, B.hidden, B.LP);
     const RigModel& M = *B.M;
-    std::string why[6];
+    std::string why[7];
     for (int ps = 0; ps < 2; ps++) {
       if (ps && (!md.walker || hovers(M))) continue;   // (mid-stride: what walks)
       const Posed P = pose(B, md.type, md.key, ps ? 1.57f : -1, false, md.water);
@@ -403,6 +405,16 @@ int main(int argc, char** argv) {
                P.hi.x - P.lo.x, P.hi.y - P.lo.y, P.hi.z - P.lo.z, P.rhi.x - P.rlo.x, P.rhi.y - P.rlo.y, P.rhi.z - P.rlo.z);
       }
     }
+    // low-poly: a species shapes it (or it wears the shared low-poly body), every part it draws shaped; a voxel list, a
+    // real block or item it carries, and the see-through ones (a slime's jelly, a whirlwind) are their own kind of thing
+    if (!creatureWearsSharedBody(M)) {
+      if (lowPolySpeciesOf(M).empty()) why[6] = " (no low-poly shape: drawn in voxels)";
+      else for (size_t i = 0; i < M.parts.size(); i++) {
+        const RigPart& rp = M.parts[i];
+        if ((i < B.hidden.size() && B.hidden[i]) || rp.vox.is_object() || rp.vox.is_array() || !rp.item.empty() || rp.alpha < 1) continue;
+        if (i >= B.LP.shaped.size() || !B.LP.shaped[i]) why[6] += " " + rp.name;
+      }
+    }
     // painted: every drawn part has pictures of its own (or a voxel list), none all dark
     for (size_t i = 0; i < M.parts.size(); i++) {
       const RigPart& rp = M.parts[i];
@@ -411,9 +423,9 @@ int main(int argc, char** argv) {
       size_t k = 0; for (auto& f : B.pics[i]) for (u32 c : f) if (c) k++;
       if (!k) why[5] += " " + rp.name + "(no pictures)";
     }
-    for (int c = 0; c < 6; c++) if (!why[c].empty()) bad[c][md.key] = why[c];
+    for (int c = 0; c < 7; c++) if (!why[c].empty()) bad[c][md.key] = why[c];
   }
-  for (int c = 0; c < 6; c++) {
+  for (int c = 0; c < 7; c++) {
     std::string s; for (auto& [k, w] : bad[c]) s += "\n      " + k + ":" + w;
     CHECK(bad[c].empty(), "every creature %s (%zu not)%s", what[c], bad[c].size(), s.c_str());
   }

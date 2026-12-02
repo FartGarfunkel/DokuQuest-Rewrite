@@ -114,10 +114,11 @@ int main(int argc, char** argv) {
     // on its ground (a vine hangs on its wall; a lily pad lies on the water), as tall as its kind
     const PartRange hr = T->ranges.count("height") ? T->ranges.at("height") : PartRange{0.3f, 1.f};
     const PartRange sr = T->ranges.count("scale") ? T->ranges.at("scale") : PartRange{1, 1};
-    if (T->rig != "vine" && T->rig != "pad" && std::fabs(D.lo - SY) > 0.12f) bad[1][b.key] = strFormat(" (its foot at %+.2f)", D.lo - SY);
+    const bool hangs = T->rig == "vine" || T->rig == "lichen" || T->rig == "blossom" || T->rig == "strand" || T->rig == "spike" || T->rig == "chorus";   // (on a wall, or from what is over it)
+    if (!hangs && T->rig != "pad" && std::fabs(D.lo - SY) > 0.12f) bad[1][b.key] = strFormat(" (its foot at %+.2f)", D.lo - SY);
     if (T->rig == "pad" && (D.lo < SY - 0.02f || D.hi > SY + 0.15f)) bad[1][b.key] = strFormat(" (a pad from %+.2f to %+.2f)", D.lo - SY, D.hi - SY);
     const float top = D.hi - SY, want = hr.hi * std::max(1.f, sr.hi) * 1.35f + 0.25f;
-    if (T->rig != "vine" && T->rig != "pad" && T->rig != "cane" && T->rig != "kelp" && (top > want || top < hr.lo * sr.lo * 0.5f)) bad[2][b.key] = strFormat(" (%.2f tall, its kind up to %.2f)", top, want);
+    if (!hangs && T->rig != "pad" && T->rig != "cane" && T->rig != "kelp" && (top > want || top < hr.lo * sr.lo * 0.5f)) bad[2][b.key] = strFormat(" (%.2f tall, its kind up to %.2f)", top, want);
     if (dbl) {   // two tall: reaching up into the upper half's cell, which draws nothing of its own
       if (top < 1.1f) bad[2][b.key] += strFormat(" (two-tall but %.2f tall)", top);
       auto in = emptyInput(); put(*in, SX, SY, SZ, id, 1);

@@ -2,6 +2,7 @@
 #include "render/tree_mesh.h"
 #include "sim/dyntree.h"
 #include "world/land.h"
+#include "render/mesh_organic_kit.h"
 #include <cmath>
 
 namespace dq {
@@ -150,6 +151,81 @@ bool emitTreeWood(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, in
   return true;
 }
 
+namespace {
+// soil a tree stands on
+bool soilAt(const MeshCtx& c, int x, int y, int z) {
+  static const char* K[] = {"grass_block", "dirt", "coarse_dirt", "podzol", "rooted_dirt", "mycelium", "mud", "moss_block", "sand", "red_sand",
+                            "snow_block", "gravel", "clay", "farmland", "dirt_path", "rooty_soil", "nylium", "crimson_nylium", "warped_nylium", "end_stone"};
+  const BlockId b = c.at(x, y, z);
+  if (!b) return false;
+  const std::string& k = c.R.block(b).key;
+  for (const char* s : K) if (k == s) return true;
+  return k.find("grass") != std::string::npos || k.find("dirt") != std::string::npos || k.find("soil") != std::string::npos;
+}
+bool verticalLog(const MeshCtx& c, int x, int y, int z) {
+  const BlockId b = c.at(x, y, z);
+  if (!b) return false;
+  const BlockTraits& t = traits(b);
+  return t.logLike && !t.branch && (!t.axis || (c.metaAt(x, y, z) & 3) == 0);
+}
+bool leafy(const MeshCtx& c, int x, int y, int z) { const BlockId b = c.at(x, y, z); return b && (c.R.tLeaves[b] || traits(b).branch); }
+// a log of a tree, round: upright, in a column of logs that stands on soil or meets leaves (or runs on past what this
+// section can see both ways: a tall tree's middle), nothing solid beside it but other wood, not one of a 2x2 trunk
+bool roundTrunk(const MeshCtx& c, int x, int y, int z) {
+  if (!verticalLog(c, x, y, z)) return false;
+  static const int DX[8] = {1, -1, 0, 0, 1, 1, -1, -1}, DZ[8] = {0, 0, 1, -1, 1, -1, 1, -1};
+  bool leaves = false;
+  for (int k = 0; k < 8; k++) {
+    const int ax = x + DX[k], az = z + DZ[k];
+    const BlockId nb = c.at(ax, y, az);
+    if (k < 4) {
+      if (verticalLog(c, ax, y, az)) return false;   // (a 2x2 trunk: the cubes it was)
+      if (nb && c.R.tOpaque[nb] && !traits(nb).logLike && !c.R.tLeaves[nb]) return false;   // (built against: its face would show a hole)
+    }
+    leaves = leaves || leafy(c, ax, y, az);
+  }
+  const BlockId up = c.at(x, y + 1, z);
+  if (up && c.R.tOpaque[up] && !traits(up).logLike && !c.R.tLeaves[up]) return false;   // (a beam over a post: built)
+  int lo = y; while (lo > MeshInput::Y0 && verticalLog(c, x, lo - 1, z)) lo--;
+  int hi = y; while (hi < 16 && verticalLog(c, x, hi + 1, z)) hi++;
+  const bool footKnown = lo > MeshInput::Y0, topKnown = hi < 16;
+  const bool foot = footKnown && soilAt(c, x, lo - 1, z);
+  bool crown = leaves || (topKnown && leafy(c, x, hi + 1, z));
+  if (topKnown && !crown) for (int k = 0; k < 8 && !crown; k++) crown = leafy(c, x + DX[k], hi, z + DZ[k]) || leafy(c, x + DX[k], hi + 1, z + DZ[k]);
+  return foot || crown || (!footKnown && !topKnown);
+}
+} // namespace
+
+bool emitTrunkLog(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta) {
+  if (!c.opt.detail || c.opt.foliage == 0 || !roundTrunk(c, x, y, z)) return false;   // (foliage detail Low: the cube)
+  const Registry& R = c.R;
+  const BlockDef& self = R.block(id);
+  const int side = self.faces[0], end = self.faces[2] >= 0 ? self.faces[2] : self.faces[0];
+  WoodDraw W{c, d, side, end, (float)c.skyAt(x, y, z), std::max<float>(c.blAt(x, y, z), R.tLight[id]), (u8)Mat::NoRelief};
+  const float r = 0.44f, cover = 0.74f;   // (cover: an octagon round the whole cell, out to its corners)
+  const vec3 ax(x + 0.5f, 0, z + 0.5f);
+  const Frame f = frameOf(ivec3(0, 1, 0));
+  const bool logUnder = verticalLog(c, x, y - 1, z), logOver = verticalLog(c, x, y + 1, z);
+  const bool roundUnder = logUnder && roundTrunk(c, x, y - 1, z), roundOver = logOver && roundTrunk(c, x, y + 1, z);
+  float y0 = (float)y, y1 = (float)y + 1;
+  // its foot: on the ground (to the land's surface on a Smooth world's land) or on wood drawn square, flared out over the
+  // whole cell there, as roots, so nothing it stood on shows a hole where the cube had hidden it
+  const BlockId dn = c.at(x, y - 1, z);
+  const bool flareFoot = !roundUnder && dn && (R.tSolid[dn] || logUnder) && !R.tLiquid[dn];
+  if (!roundUnder && c.in.smooth) {
+    const i8 dd = c.inside(y - 1) ? c.in.dens[MeshInput::idx(x, y - 1, z)] : 0, dh = c.in.dens[MeshInput::idx(x, y, z)];
+    if (landInside(dd) && !landInside(dh)) { const float fa = std::clamp(landDecode(dd), -1.f, 1.f), fb = std::clamp(landDecode(dh > 0 ? dh : (i8)1), -1.f, 1.f); y0 = y - 0.5f + fa / (fa - fb) - 1.f / 64; }
+  }
+  const bool flareTop = logOver && !roundOver;
+  float a = y0, b = y1;
+  if (flareFoot) { W.tube(ax + vec3(0, y0 + 0.3f, 0), r, ax + vec3(0, y0, 0), cover, f, 8, false, false); a = y0 + 0.3f; }
+  if (flareTop) { W.tube(ax + vec3(0, y1 - 0.25f, 0), r, ax + vec3(0, y1, 0), cover, f, 8, false, false); b = y1 - 0.25f; }
+  // the trunk: end grain where it ends (under open air, or leaves), none where the column runs on
+  W.tube(ax + vec3(0, a, 0), r, ax + vec3(0, b, 0), r, f, 8, !logUnder && !flareFoot, !logOver);
+  (void)meta;
+  return true;
+}
+
 bool emitLeafCluster(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta) {
   const Registry& R = c.R;
   if (!R.tLeaves[id] || c.opt.foliage == 0) return false;
@@ -167,28 +243,36 @@ bool emitLeafCluster(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x,
   if (tile < 0) return false;
   if (T.tint) { c.tint = c.cornerTint((float)x + 1, (float)z + 1, T.tint == 2 ? 1 : 0); c.tintKind = (u8)(1 + (T.tint == 2 ? 1 : 0)); }
   const int wx = c.wx0 + x, wy = c.wy0 + y, wz = c.wz0 + z;
-  // (as many cards as show: a leaf in a crown's skin, one face out, needs fewer than one standing clear)
-  const int n = c.opt.foliage >= 2 ? std::min(5, 2 + open) : std::min(3, 1 + open);
+  // a faceted clump of leaves, bigger than its cell so a crown's clumps run together into one lumpy canopy: each facet one
+  // colour of the species' own leaf picture (lighter on top, darker under), tinted by the climate, swaying with the leaves.
+  // A leaf in a crown's skin (one face out) a plainer clump than one standing clear.
+  const okit::Palette& pal = okit::cachedPalette(c, tile);
   const vec3 mid(x + 0.5f, y + 0.5f, z + 0.5f);
   const u8 mat = Mat::Cutout | Mat::NoRelief;
-  for (int k = 0; k < n; k++) {
-    const float yaw = (k + h01(wx, wy, wz, 10 + k) * 0.7f) * (TAU_F * 0.5f / n) + h01(wx, wy, wz, 9) * TAU_F;
-    const float tilt = (h01(wx, wy, wz, 20 + k) - 0.5f) * 1.1f;
-    const vec3 u(std::cos(yaw), 0, std::sin(yaw));
-    const vec3 up(0, 1, 0), w = glm::cross(u, up);
-    const vec3 vv = up * std::cos(tilt) + w * std::sin(tilt);
-    const vec3 ctr = mid + vec3(h01(wx, wy, wz, 30 + k) - 0.5f, h01(wx, wy, wz, 40 + k) - 0.5f, h01(wx, wy, wz, 50 + k) - 0.5f) * 0.25f;
-    float hw = 0.62f + 0.18f * h01(wx, wy, wz, 60 + k);
-    // no corner more than LEAF_CARD_REACH past the cell
-    for (int axis = 0; axis < 3; axis++) {
-      const float ext = hw * (std::fabs(u[axis]) + std::fabs(vv[axis]));
-      const float room = std::min(ctr[axis] - (mid[axis] - 0.5f - LEAF_CARD_REACH), (mid[axis] + 0.5f + LEAF_CARD_REACH) - ctr[axis]);
-      if (ext > room && ext > 0) hw *= room / ext;
-    }
-    const float sh = 0.85f + 0.15f * h01(wx, wy, wz, 70 + k);
-    MV v[4] = {{ctr - u * hw - vv * hw, {0, 1}, sky, bl, sh, Sway::Leaves}, {ctr + u * hw - vv * hw, {1, 1}, sky, bl, sh, Sway::Leaves},
-               {ctr + u * hw + vv * hw, {1, 0}, sky, bl, sh, Sway::Leaves}, {ctr - u * hw + vv * hw, {0, 0}, sky, bl, sh, Sway::Leaves}};
-    c.quad2(d, v, tile, NORMAL_NONE, mat);
+  const int lat = c.opt.foliage >= 2 && open >= 2 ? 3 : 2, lon = open >= 3 ? 7 : 6;
+  const vec3 ctr = mid + vec3(h01(wx, wy, wz, 30) - 0.5f, (h01(wx, wy, wz, 40) - 0.5f) * 0.6f, h01(wx, wy, wz, 50) - 0.5f) * 0.22f;
+  const vec3 rad(0.6f + 0.12f * h01(wx, wy, wz, 60), 0.5f + 0.1f * h01(wx, wy, wz, 61), 0.6f + 0.12f * h01(wx, wy, wz, 62));
+  const float twist = h01(wx, wy, wz, 9) * TAU_F;
+  auto pt = [&](int i, int j) {
+    const float th = 3.14159265f * i / lat, ph = TAU_F * j / lon + twist + (i & 1) * (TAU_F * 0.5f / lon);
+    const float k = 1.f + (h01(wx * 7 + i, wy * 5 + j, wz, 70) - 0.5f) * 0.18f * (i > 0 && i < lat);   // (lumpy)
+    return ctr + vec3(std::sin(th) * std::cos(ph) * rad.x * k, -std::cos(th) * rad.y * k, std::sin(th) * std::sin(ph) * rad.z * k);
+  };
+  for (int i = 0; i < lat; i++) for (int j = 0; j < lon; j++) {
+    const vec3 q[4] = {pt(i, j), pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j)};
+    vec3 n = glm::cross(q[1] - q[0], q[2] - q[0]) + glm::cross(q[2] - q[0], q[3] - q[0]);
+    if (glm::dot(n, n) < 1e-10f) continue;
+    n = glm::normalize(n);
+    const vec3 out = (q[0] + q[1] + q[2] + q[3]) * 0.25f - ctr;
+    if (glm::dot(n, out) < 0) n = -n;
+    const float up = n.y * 0.5f + 0.5f;
+    const vec2 uv = pal.at(std::clamp(0.18f + 0.62f * up + (h01(wx + i, wy + j, wz, 80) - 0.5f) * 0.16f, 0.f, 1.f));
+    const float sh = std::clamp(n.y >= 0 ? 0.8f + 0.2f * n.y : 0.8f + 0.3f * n.y, 0.45f, 1.f);
+    MV v[4];
+    for (int k = 0; k < 4; k++) v[k] = {q[k], uv, sky, bl, sh, Sway::Leaves};
+    const vec3 wn = glm::cross(v[1].p - v[0].p, v[2].p - v[0].p);
+    if (glm::dot(wn, out) < 0) std::swap(v[1], v[3]);
+    c.quad(d, v, tile, NORMAL_NONE, mat);
   }
   c.tint = 0xFFFFFF; c.tintKind = 0;
   (void)meta;

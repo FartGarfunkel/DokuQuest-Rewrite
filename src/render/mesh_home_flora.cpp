@@ -119,6 +119,10 @@ void ear(Plant& P, const Palette& pal, vec3 at, vec3 up, float s, bool sway) {
 }
 void head(Plant& P, const Palette& pal, const std::string& kind, vec3 at, vec3 up, float s, PlaceRand R, int salt, bool sway) {
   if (kind == "ear") ear(P, pal, at, up, s, sway);
+  else if (kind == "cattail") {   // a fat dark spike on its stalk, a thin point over it
+    const vec3 u = glm::normalize(up);
+    prism(P, at - u * 0.2f * s, u, 0.045f * s, 0.2f * s, 0.07f * s, 6, pal.at(0.06f), pal.at(0.12f), pal.at(0.3f), sway, 0.045f * s);
+  }
   else headPart(P, pal, kind, at, up, s, R, salt, sway);
 }
 
@@ -281,10 +285,147 @@ void pad(Ctx& k, int f) {
   }
 }
 
+
+// a crystal growth: shards from one foot, the middle one tallest, six-sided and pointed (amethyst, emberglass)
+void crystal(Ctx& k) {
+  for (int i = 0; i < k.n; i++) {
+    const float a = k.turn + TAU_F * i / k.n + k.R(i + 2) * 0.6f, lean = i == 0 ? 0.08f : 0.3f + 0.35f * k.R(i + 3);
+    const vec3 A = glm::normalize(vec3(std::cos(a) * lean, 1, std::sin(a) * lean));
+    const float len = k.H * (i == 0 ? 1.f : 0.45f + 0.45f * k.R(i + 4)), r = k.sc * (i == 0 ? 0.1f : 0.055f + 0.035f * k.R(i + 5));
+    const vec3 base = k.o + vec3(std::cos(a), 0, std::sin(a)) * (i == 0 ? 0.f : 0.07f * k.sc) + vec3(0, -0.04f, 0);
+    prism(k.P, base, A, r, len, r * 1.8f, 6, k.pal.at(0.55f), k.pal.at(0.78f), k.pal.at(0.97f), false, r * 0.9f);
+  }
+}
+// a strand of a stack (cave vines, weeping vines, roots, the End's furs and vines): a few thin strands through the block
+// from the side it hangs from, leaves (or berries, buds) along them, a tip where the stack ends; one strand up the whole stack
+void strand(Ctx& k, BlockId id, int x, int y, int z, bool down) {
+  const int wx = k.c.wx0 + x, wz = k.c.wz0 + z, wy = k.c.wy0 + y;
+  const bool more = k.c.at(x, y + (down ? -1 : 1), z) == id;   // (the stack goes on past this block)
+  const PlaceRand Q{hash32(wx, 0, wz, 0x57AD)};   // (the column's own: every block of it the same strands)
+  const int n = std::max(1, k.n);
+  for (int s = 0; s < n; s++) {
+    const float a = Q(s) * TAU_F, rr = n == 1 ? 0.f : 0.08f + 0.18f * Q(s + 5);
+    auto at = [&](float yy) { const float t = yy + Q(s + 9) * 7; return vec3(std::cos(a) * rr + std::sin(t * 2.1f) * 0.05f, 0, std::sin(a) * rr + std::cos(t * 1.7f) * 0.05f); };
+    const float from = down ? 1.f : 0.f, len = more ? 1.f : 0.55f + 0.35f * Q(s + 13), to = down ? 1.f - len : len;
+    const vec3 p0 = k.o + at((float)wy + from) + vec3(0, from, 0), p1 = k.o + at((float)wy + to) + vec3(0, to, 0);
+    const float r = 0.025f * k.S.width;
+    prism(k.P, p0, glm::normalize(p1 - p0), r, glm::length(p1 - p0), more ? 0.f : 0.04f, 4, k.leaves.at(0.25f), k.leaves.at(0.4f), k.leaves.at(0.5f), false, more ? r : r * 0.6f);
+    for (int j = 0; j < 3; j++) {
+      const float t = (j + 0.4f) / 3.f;
+      if (t > len) break;
+      const vec3 q = p0 + (p1 - p0) * (t / len);
+      const float la = a + (j + s + wy) * 2.2f;
+      leaf(k.P, k.leaves, k.S.leaf, q, glm::normalize(vec3(std::cos(la), down ? -0.5f : 0.6f, std::sin(la))), 0.16f * k.S.width, 1.f, k.R, 70 + s * 3 + j, false);
+      if (k.S.head != "none" && (j + s + wy) % 2 == 0 && k.nh > 0) head(k.Ph, k.heads, k.S.head, q + vec3(std::cos(la), 0, std::sin(la)) * 0.05f, vec3(0, down ? -1 : 1, 0), k.sc * 0.6f, k.R, 90 + s * 3 + j, false);
+    }
+  }
+}
+// a coral: forked branches up from one foot, rounded at their tips (or, "lump", a brain coral's folded mound)
+void coral(Ctx& k) {
+  if (k.S.leaf == "lump") {
+    lumpBall(k.P, k.o + vec3(0, k.H * 0.42f, 0), vec3(0.32f, k.H * 0.45f, 0.32f) * k.sc, 3, 7, k.pal.at(0.35f), k.pal.at(0.6f), k.pal.at(0.85f), false, k.turn);
+    return;
+  }
+  for (int i = 0; i < k.n; i++) {
+    const float a = k.turn + TAU_F * i / k.n + k.R(i + 2) * 0.5f, out = 0.25f + 0.35f * k.R(i + 3);
+    const vec3 d0 = glm::normalize(vec3(std::cos(a) * out, 1, std::sin(a) * out));
+    const float L = k.H * (0.45f + 0.25f * k.R(i + 4));
+    const vec3 m = k.o + d0 * L;
+    prism(k.P, k.o + vec3(0, -0.03f, 0), d0, 0.05f * k.sc, L, 0, 5, k.pal.at(0.4f), k.pal.at(0.55f), k.pal.at(0.55f), false, 0.04f * k.sc);
+    for (int f = 0; f < 2; f++) {
+      const float b2 = a + (f ? 0.8f : -0.8f);
+      const vec3 d2 = glm::normalize(d0 + vec3(std::cos(b2) * 0.5f, 0.3f, std::sin(b2) * 0.5f));
+      const float L2 = k.H * (0.3f + 0.2f * k.R(i * 3 + f + 20));
+      prism(k.P, m, d2, 0.035f * k.sc, L2, 0.03f, 5, k.pal.at(0.5f), k.pal.at(0.65f), k.pal.at(0.85f), false, 0.03f * k.sc);
+      if (k.S.head != "none") head(k.P, k.pal, k.S.head, m + d2 * L2, d2, k.sc * 0.7f, k.R, 40 + i * 2 + f, false);
+    }
+  }
+}
+// a coral fan: blades fanned out in one upright plane from its foot, a thin rib down each
+void fan(Ctx& k) {
+  const float a = k.turn;
+  const vec3 side(std::cos(a), 0, std::sin(a));
+  for (int i = 0; i < k.n; i++) {
+    const float t = (i + 0.5f) / k.n - 0.5f;
+    const vec3 dir = glm::normalize(side * (t * 1.6f) + vec3(0, 1, 0));
+    leafBlade(k.P, k.o + vec3(0, 0.02f, 0), dir, k.H * (0.8f + 0.25f * k.R(i + 3)), 0.12f * k.sc, 0.f, k.pal.at(0.45f + 0.1f * (i & 1)), k.pal.at(0.75f), false);
+  }
+}
+// a lichen on its wall (meta & 3, as a vine's): flat round patches of it pressed to the wall
+void lichen(Ctx& k, int f) {
+  auto onWall = [&](float lx, float yy, float out) {
+    vec2 r; const float lz = 0.02f + out;
+    switch (f) { case 1: r = vec2(1 - lz, lx); break; case 2: r = vec2(1 - lx, 1 - lz); break; case 3: r = vec2(lz, 1 - lx); break; default: r = vec2(lx, lz); }
+    return vec3(k.o.x - 0.5f + r.x, k.o.y + yy, k.o.z - 0.5f + r.y);
+  };
+  const vec3 nrm = glm::normalize(onWall(0.5f, 0.5f, 0.1f) - onWall(0.5f, 0.5f, 0.f));
+  for (int i = 0; i < k.n; i++) {
+    const vec3 c0 = onWall(0.15f + 0.7f * k.R(i + 2), 0.15f + 0.7f * k.R(i + 3), 0.f);
+    const float r = (0.08f + 0.08f * k.R(i + 4)) * k.sc;
+    vec3 U, W; frame(nrm, U, W);
+    const int N = 6;
+    for (int j = 0; j < N; j++) {
+      const float a0 = TAU_F * j / N, a1 = TAU_F * (j + 1) / N;
+      const vec3 q[4] = {c0 + nrm * 0.02f, c0 + (U * std::cos(a0) + W * std::sin(a0)) * r, c0 + (U * std::cos(a1) + W * std::sin(a1)) * r, c0 + nrm * 0.02f};
+      vec3 t[4] = {q[0], q[2], q[1], q[3]};
+      if (glm::dot(glm::cross(q[1] - q[0], q[2] - q[0]), nrm) > 0) { t[1] = q[1]; t[2] = q[2]; }
+      k.P.face(t, (j & 1) ? k.pal.at(0.6f) : k.pal.at(0.8f), false);
+    }
+  }
+}
+// a blossom hanging from the ceiling: its petals spread round under it, a ring of leaves over them
+void blossom(Ctx& k) {
+  const vec3 top = k.o + vec3(0, 0.98f, 0);
+  for (int i = 0; i < 6; i++) {
+    const float a = k.turn + TAU_F * i / 6;
+    leafBlade(k.P, top, glm::normalize(vec3(std::cos(a), -0.1f, std::sin(a))), 0.42f * k.sc, 0.11f * k.sc, -0.02f, k.leaves.at(0.4f), k.leaves.at(0.6f), false);
+    leafBlade(k.Ph, top - vec3(0, 0.05f, 0), glm::normalize(vec3(std::cos(a + 0.5f), -0.6f, std::sin(a + 0.5f))), 0.3f * k.sc, 0.08f * k.sc, 0.f, k.heads.vivid, k.heads.at(0.95f), false);
+  }
+  lumpBall(k.Ph, top - vec3(0, 0.1f, 0), vec3(0.08f) * k.sc, 2, 5, k.heads.at(0.85f), k.heads.vivid, k.heads.vivid, false);
+}
+// a little pile: a few faceted lumps (stones, bones, a boulder) lying on the ground
+void pile(Ctx& k) {
+  for (int i = 0; i < k.n; i++) {
+    const float a = k.turn + TAU_F * i / k.n, rr = i == 0 ? 0.f : 0.18f + 0.1f * k.R(i + 2);
+    const float r = (i == 0 ? 0.24f : 0.11f + 0.06f * k.R(i + 3)) * k.H * 2.f;
+    lumpBall(k.P, k.o + vec3(std::cos(a) * rr, r * 0.6f, std::sin(a) * rr), vec3(r, r * 0.75f, r * 0.9f), 2, 5, k.pal.at(0.3f), k.pal.at(0.55f), k.pal.at(0.8f), false, k.R(i + 4) * TAU_F);
+  }
+}
+// a spike of a hanging stack (a stalactite): wide at its root, to a point at its free end
+void spike(Ctx& k, BlockId id, int x, int y, int z, bool down) {
+  int ahead = 0; while (ahead < 8 && k.c.inside(y + (down ? -1 : 1) * (ahead + 1)) && k.c.at(x, y + (down ? -1 : 1) * (ahead + 1), z) == id) ahead++;
+  const float rRoot = std::min(0.38f, 0.06f + 0.11f * (ahead + 1)), rTip = ahead == 0 ? 0.01f : std::min(0.38f, 0.06f + 0.11f * ahead);
+  const vec3 a = k.o + vec3(0, down ? 1.f : 0.f, 0), b = k.o + vec3(0, down ? 0.f : 1.f, 0);
+  prism(k.P, a, glm::normalize(b - a), rRoot, 1.f, 0, 7, k.pal.at(0.35f), k.pal.at(0.55f), k.pal.at(0.75f), false, rTip);
+}
+
+// a chorus plant: a knotted joint in the cell's middle, a faceted stem out to each piece of it beside it (and down to the
+// end stone it grows from); its flower a round bloom of fat petals
+void chorus(Ctx& k, int x, int y, int z, bool flower) {
+  const vec3 m = k.o + vec3(0, 0.5f, 0);
+  auto isC = [&](int dx, int dy, int dz) { const BlockId b = k.c.at(x + dx, y + dy, z + dz); return b && traits(b).chorus; };
+  if (flower) {
+    lumpBall(k.P, m, vec3(0.3f, 0.28f, 0.3f), 3, 6, k.pal.at(0.35f), k.pal.at(0.65f), k.pal.at(0.9f), false, k.turn);
+    for (int i = 0; i < 5; i++) {
+      const float a = k.turn + TAU_F * i / 5;
+      leafBlade(k.P, m + vec3(0, 0.12f, 0), glm::normalize(vec3(std::cos(a), 0.5f, std::sin(a))), 0.32f, 0.12f, 0.06f, k.pal.at(0.75f), k.pal.at(0.95f), false);
+    }
+    if (isC(0, -1, 0)) prism(k.P, m, vec3(0, -1, 0), 0.16f, 0.5f, 0, 6, k.pal.at(0.3f), k.pal.at(0.45f), k.pal.at(0.45f), false);
+    return;
+  }
+  lumpBall(k.P, m, vec3(0.24f), 2, 6, k.pal.at(0.3f), k.pal.at(0.55f), k.pal.at(0.75f), false, k.turn);
+  const BlockId below = k.c.at(x, y - 1, z);
+  const bool down = isC(0, -1, 0) || (below && k.c.R.block(below).key == "end_stone");
+  const ivec3 D[6] = {{0, -1, 0}, {0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
+  const bool on[6] = {down, isC(0, 1, 0), isC(1, 0, 0), isC(-1, 0, 0), isC(0, 0, 1), isC(0, 0, -1)};
+  for (int i = 0; i < 6; i++) if (on[i])
+    prism(k.P, m, vec3(D[i]), 0.18f, 0.5f, 0, 6, k.pal.at(0.35f), k.pal.at(0.5f), k.pal.at(0.5f), false, 0.17f);
+}
 } // namespace
 
 bool homeFloraPlanKnown(const std::string& p) {
-  static const char* K[] = {"tuft", "rosette", "bush", "sapling", "mushroom", "sunflower", "cane", "kelp", "vine", "pad"};
+  static const char* K[] = {"tuft", "rosette", "bush", "sapling", "mushroom", "sunflower", "cane", "kelp", "vine", "pad",
+                            "crystal", "strand", "coral", "fan", "lichen", "blossom", "pile", "spike", "chorus"};
   for (const char* k : K) if (p == k) return true;
   return false;
 }
@@ -333,6 +474,15 @@ bool emitHomeFlora(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, i
   else if (S.plan == "kelp") kelp(k, id, x, y, z);
   else if (S.plan == "vine") vine(k, meta & 3);
   else if (S.plan == "pad") pad(k, meta & 3);
+  else if (S.plan == "crystal") crystal(k);
+  else if (S.plan == "strand") strand(k, id, x, y, z, b.props.value("hangs", false));
+  else if (S.plan == "coral") coral(k);
+  else if (S.plan == "fan") fan(k);
+  else if (S.plan == "lichen") lichen(k, meta & 3);
+  else if (S.plan == "blossom") blossom(k);
+  else if (S.plan == "pile") pile(k);
+  else if (S.plan == "chorus") chorus(k, x, y, z, BT.chorusFlower);
+  else if (S.plan == "spike") spike(k, id, x, y, z, b.props.value("hangs", false) || (b.props.value("altTile", false) && (meta & 1)));
   c.tint = 0xFFFFFF; c.tintKind = 0;
   return true;
 }

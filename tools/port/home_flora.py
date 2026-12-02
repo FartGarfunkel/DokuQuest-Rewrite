@@ -52,6 +52,27 @@ TREES = {
     'home_seagrass': tree('tuft', count=irng(5, 8), height=rng(0.5, 0.85), spread=rng(0.15, 0.35), width=rng(1.1, 1.4)),
     'home_vine': tree('vine', count=irng(4, 6)),
     'home_lily_pad': tree('pad', scale=rng(0.9, 1.05), sway=False),
+    # the caves, the Nether and the End, and the rest of the home world's plants
+    'home_puff_grass': tree('tuft', head=('puff',), count=irng(5, 8), height=rng(0.45, 0.75), spread=rng(0.2, 0.45), heads=irng(3, 5), width=rng(1.0, 1.3)),
+    'home_cattail': tree('tuft', head=('cattail',), count=irng(6, 9), height=rng(1.35, 1.7), spread=rng(0.05, 0.18), heads=irng(1, 2), width=rng(0.9, 1.1), double=True),
+    'home_pitcher': tree('rosette', leaf=('broad',), head=('pod',), count=irng(5, 7), height=rng(1.1, 1.4), heads=irng(1, 1), width=rng(1.6, 2.0), double=True, leafLen=0.75),
+    'home_succulent': tree('rosette', leaf=('broad',), count=irng(8, 10), height=rng(0.26, 0.36), spread=rng(0.05, 0.2), width=rng(1.8, 2.2), leafLen=0.8, sway=False),
+    'home_crop_wart': tree('tuft', head=('bulb',), count=irng(4, 6), height=rng(0.3, 0.45), spread=rng(0.3, 0.5), heads=irng(3, 5), width=rng(1.2, 1.4), stages=True),
+    'home_crystal_small': tree('crystal', count=irng(3, 4), height=rng(0.22, 0.32), scale=rng(0.7, 0.8), sway=False),
+    'home_crystal_medium': tree('crystal', count=irng(4, 5), height=rng(0.38, 0.5), scale=rng(0.85, 0.95), sway=False),
+    'home_crystal_large': tree('crystal', count=irng(4, 6), height=rng(0.58, 0.7), sway=False),
+    'home_crystal_cluster': tree('crystal', count=irng(5, 7), height=rng(0.75, 0.9), scale=rng(1.0, 1.15), sway=False),
+    'home_strand': tree('strand', count=irng(2, 3), sway=False),
+    'home_strand_berries': tree('strand', head=('glow',), count=irng(2, 3), heads=irng(1, 1), sway=False),
+    'home_coral': tree('coral', count=irng(3, 5), height=rng(0.6, 0.85), sway=False),
+    'home_coral_bubble': tree('coral', head=('bulb',), count=irng(3, 4), height=rng(0.55, 0.75), sway=False),
+    'home_coral_brain': tree('coral', leaf=('lump',), height=rng(0.5, 0.65), sway=False),
+    'home_coral_fan': tree('fan', count=irng(5, 7), height=rng(0.45, 0.6), sway=False),
+    'home_lichen': tree('lichen', count=irng(4, 7), sway=False),
+    'home_blossom': tree('blossom', sway=False),
+    'home_pile': tree('pile', count=irng(3, 5), height=rng(0.28, 0.38), sway=False),
+    'home_spike': tree('spike', sway=False),
+    'home_chorus': tree('chorus', sway=False),
 }
 
 # the home world's small plants, by the tree each takes (a key the data hasn't is skipped)
@@ -89,7 +110,43 @@ PLANTS = {
     'home_seagrass': ['seagrass'],
     'home_vine': ['vine'],
     'home_lily_pad': ['lily_pad'],
+    'home_puff_grass': ['umbrella_moss', 'twisted_umbrella_moss', 'aeridium'],
+    'home_cattail': ['cattail'],
+    'home_pitcher': ['pitcher_plant'],
+    'home_succulent': ['aureate_succulent', 'drowsy_succulent', 'foamy_succulent', 'imperial_succulent', 'ornate_succulent', 'regal_succulent', 'sage_succulent'],
+    'home_crop_wart': ['nether_wart'],
+    'home_crystal_small': ['small_amethyst_bud'],
+    'home_crystal_medium': ['medium_amethyst_bud'],
+    'home_crystal_large': ['large_amethyst_bud', 'smaragdant_crystal_shard'],
+    'home_crystal_cluster': ['amethyst_cluster', 'emberglass_cluster', 'red_crystal_cluster', 'rubyglass_growth', 'hollow_crystal'],
+    'home_strand': ['cave_vines', 'weeping_vines', 'twisting_vines', 'hanging_roots', 'mossy_glowshroom_fur', 'amaranita_fur', 'dense_vine', 'twisted_vine',
+                    'jungle_vine', 'blue_vine', 'black_vine', 'golden_vine', 'eye_vine', 'filalux'],
+    'home_strand_berries': ['cave_vines_lit', 'blooming_vine', 'tenanea_flowers'],
+    'home_coral': ['tube_coral', 'fire_coral', 'horn_coral'],
+    'home_coral_bubble': ['bubble_coral'],
+    'home_coral_brain': ['brain_coral'],
+    'home_coral_fan': ['tube_coral_fan', 'brain_coral_fan', 'bubble_coral_fan', 'fire_coral_fan', 'horn_coral_fan'],
+    'home_lichen': ['glow_lichen'],
+    'home_blossom': ['spore_blossom'],
+    'home_pile': ['bone_pile', 'magmatic_boulder', 'sulfuric_boulder'],
+    'home_spike': ['end_stone_stalactite'],
+    'home_chorus': ['chorus_plant', 'chorus_flower'],
 }
+# the other worlds' kinds: more of the home world's grasses, ferns, flowers, bushes, fungi and canes
+MORE = {
+    'home_grass': ['crimson_roots', 'warped_roots', 'nether_sprouts', 'spinifex', 'creeping_moss', 'chorus_grass', 'crystal_grass', 'shadow_plant', 'bushy_grass',
+                   'amber_grass', 'jungle_grass_be', 'fracturn', 'lamellarium', 'inflexia', 'needlegrass', 'murkweed', 'cave_grass', 'tail_moss', 'cyan_moss',
+                   'twisted_moss', 'red_bitter_sprouts', 'green_bitter_sprouts', 'purple_bitter_sprouts'],
+    'home_fern': ['vaiolush_fern', 'clawfern', 'charnia_cyan', 'charnia_purple', 'charnia_red', 'charnia_orange', 'charnia_green'],
+    'home_flower': ['sky_bloom', 'blooming_cooksonia', 'lutebus', 'white_flower', 'purple_flower', 'end_lily'],
+    'home_flower_ball': ['globulagus', 'orango', 'blue_bulbs'],
+    'home_leafy_bush': ['salteago', 'ruscus', 'black_bush', 'breathleaf'],
+    'home_berry_bush': ['shadow_berry', 'black_apple_bush'],
+    'home_mushroom': ['crimson_fungus', 'warped_fungus', 'lucis_mushroom', 'jellyfish_mushroom', 'purple_polypore', 'aurant_polypore'],
+    'home_sugar_cane': ['nether_reed'],
+    'home_crop_leafy': ['desert_turnip_stem'],
+}
+for k, v in MORE.items(): PLANTS[k] = PLANTS[k] + v
 
 
 def main(d):

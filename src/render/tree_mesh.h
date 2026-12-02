@@ -5,9 +5,9 @@
 // hash of where it is; the wood's bark all round, its end grain on a stub. A trunk's foot reaches down to what it stands on
 // (on a Smooth world's land, to the land's surface). A branch a whole block thick is round too, as wide as its cell.
 // A felled tree's wood (MeshInput::feet, render/felled_mesh.h) keeps the foot it stood on, with end grain where it was cut.
-// Leaves at foliage detail Medium or High are leafy cards crossing in their cell (up to 3 or 5: fewer the fewer of its
-// sides show), each reaching up to 0.35 past it,
-// turned by a hash of where they are, swaying with the leaves; a leaf buried in leaves on every side draws nothing.
+// Leaves at foliage detail Medium or High are faceted clumps (each facet one colour of the species' leaf picture), up to
+// 0.35 past their cell so a crown's run together, swaying with the leaves; a leaf buried in leaves on every side draws
+// nothing.
 #pragma once
 #include "render/mesh_ctx.h"
 
@@ -17,6 +17,11 @@ constexpr float LEAF_CARD_REACH = 0.35f;   // how far past its cell a leafy card
 
 // false: not a growing tree's branch drawn this way (the caller draws it as before)
 bool emitTreeWood(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta);
+// A tree's log (an upright log in a column standing on soil or meeting leaves, nothing built against it) round, as the
+// growing trees' wood is: eight-sided, its bark all round, end grain where its column ends, flared over its cell where it
+// stands (so nothing it stood on shows a hole); the block itself is the log it was. false: drawn as the cube (foliage
+// detail Low, a built log, a 2x2 trunk)
+bool emitTrunkLog(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta);
 // false: leaves drawn as cubes (foliage detail Low, or not a leaf block)
 bool emitLeafCluster(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta);
 
