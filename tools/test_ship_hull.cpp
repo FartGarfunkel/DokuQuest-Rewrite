@@ -195,10 +195,13 @@ int main(int argc, char** argv) {
   }
 
   // ---- the ramp: at the doorway's sill, across it, short, wide and low, its foot on the ground the legs stand on
+  const int rampI = M->mover("ramp"), legsI = M->mover("legs");
+  check(rampI >= 0 && legsI >= 0, "the ramp and the gear are moving parts (landed and flight states)");
+  const int RAMP = hull::P_MOVER + rampI, LEGS = hull::P_MOVER + legsI;
   float lowest = 1e9f, rampLow = 1e9f, zr0 = 1e9f, zr1 = -1e9f, keel = 1e9f;
   for (const hull::Quad& q : M->quads) for (const vec3& p : q.p) {
-    if (q.part == hull::P_RAMP) { rampLow = std::min(rampLow, p.y); zr0 = std::min(zr0, p.z); zr1 = std::max(zr1, p.z); }
-    else if (q.part == hull::P_BODY) lowest = std::min(lowest, p.y);
+    if (q.part == RAMP) { rampLow = std::min(rampLow, p.y); zr0 = std::min(zr0, p.z); zr1 = std::max(zr1, p.z); }
+    else if (q.part == LEGS) lowest = std::min(lowest, p.y);
   }
   for (const hull::Quad& q : M->quads) if (q.part == hull::P_BODY && q.normal().y < -0.95f) {   // the belly: the lowest downward face under the deck, legs aside
     const vec3 c = (q.p[0] + q.p[1] + q.p[2] + q.p[3]) * 0.25f;
@@ -283,7 +286,7 @@ int main(int argc, char** argv) {
     };
     int pts = 0, inside = 0; std::string where;
     for (const hull::Quad& q : M->quads) {
-      if (q.part == hull::P_RAMP) continue;   // (it moves: stowed, it slides in under the deck plating)
+      if (q.part >= hull::P_MOVER) continue;   // (moving parts: stowed, the ramp slides in under the deck plating, the gear up under the belly)
       const vec3 c = (q.p[0] + q.p[1] + q.p[2] + q.p[3]) * 0.25f;
       std::vector<vec3> P = {c};
       for (int k = 0; k < 4; k++) { P.push_back(glm::mix(q.p[k], c, 0.03f)); P.push_back(glm::mix((q.p[k] + q.p[(k + 1) % 4]) * 0.5f, c, 0.03f)); }

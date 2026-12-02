@@ -72,7 +72,7 @@ allowed to cut into the ring's corners but never into the rooms. Each part cover
 | **thrusters** | drums in a cage, a glow ring and a hot throat in each bell | **three drums stacked** a side, bright blue rings, blue plumes behind while the drive burns |
 | **stern** | the engine housing filling the rear face | a dark housing between the stacks, a grille and small bells |
 | **leg** | the squat gear | short struts and wide pads: the belly half a block off the ground |
-| **wing** | the swept plates | (in the kit for later ships; the scout has none, as the shot has none) |
+| **wing** | the swept plates and boxy pods on a side strip | a chunky swept wing a side, low under the drums (the owner asked the scout keep its wings): a root fairing, plates, a lit leading edge, a tip pod with its fin and nav lights |
 | **vent, pipes, screen, mast, navLight** | the greeble clusters and lights | the rust-framed vent on the engine flank, pipes over it, a mast on the roof, nav lights on the cowl's tips |
 
 **Paint** (`tools/port/ship_hull_paint.py`): a plate is painted the way the Base pack paints its metal blocks (the
@@ -82,8 +82,39 @@ like its copper grate's: in the owner's values, dark gunmetal (`#474B51` face, l
 charcoal trim, near-black seams, light grey squares, rust-brown frames. Plates are laid **a picture a cell** (each cell of
 a panel shows the whole picture, its bevel on the cell's edges, at the blocks' 32 pixels a block), fills by position.
 
-**Budget**: about 13,000 triangles for the scout at full detail (a few thousand a part family: the flanks' plates are most
-of it), about a thousand for its far silhouette (masses only, beyond 96 blocks).
+**Budget**: about 8,000 triangles for the scout at full detail (a thousand or so a module: the flanks' plates are most
+of it), about 900 for its far silhouette (masses only, beyond 96 blocks).
+
+## 5. Modules: how a ship is put together (and grows)
+
+- **The registry** (`data/space/ship_modules.json`, written by `tools/port/ship_modules.py`, read by
+  `src/sim/ship_modules.h`, no GL): module **kinds** (spine: cockpit, hab, corridor, cargo, engine; mounts: wing,
+  thrusters, legs, scanner, shield, turret, each with the faces it may sit on) and **modules**: a kind, a name, its cells
+  (a spine module's length in cells, half width, roof), its **snaps** (each face and the kinds it takes there: the attach
+  rules), its **params** (the exterior's measures, relative to its own fore cell), its **variants** (other cuts of the
+  same module; one picked per world by its seed, the same wherever the module is used, so pairs match) and its **stats**
+  (cargo, fuel, speed, agility, jump, shield, scan).
+- **Assemblies**: each design's starting ship: its spine (modules nose first, each at its fore cell's z) and its mounts
+  (module, the spine module it's on, the face). `shipAssemblyProblem` checks the rules: spine modules abut, each face takes
+  what's on it, a mount sits on a face its kind may use. The scout is `cockpit_glazed` + `hab_portal` + `engine_cowled`, swept
+  wings and triple thruster stacks on the engine section, squat legs under each section.
+- **Families** (`src/assets/ship_parts/<family>.cpp`, one file a family): each registers builders by name; a module's
+  `build` (default its key) picks one. A builder reads its params, adds planes with the kit (`src/assets/ship_parts.h`:
+  the builder, plates a cell at a time, flanks, shoulders, roofs, bellies, vents, pipes, screens, masts, nav lights and the
+  bigger shared parts) and declares its **moving parts**: built landed, each says how it turns and moves back in for flight
+  and when in the landing it moves (gear first, then the ramp), and a probe that finds the ground under it. The hull's
+  render layer runs them (landed: ground under a probe; in space: stowed); landing itself comes with free flight.
+- **Building**: `assets/ship_hull.cpp` builds an assembly's outside module by module, closes the steps between spine
+  sections with rings, and builds it twice: full detail and a far silhouette (masses only). `shipHull(design, seed)` keeps
+  each design's starting ship per world; `buildHull(assembly)` builds any assembly (an upgraded ship, a test bench).
+- **Tests**: `tools/test_ship_parts` builds every module on its own (a mount on a bench spine module that takes it), in
+  every variant, and checks it: planes sound and painted, plates a cell each, a far silhouette, moving parts that move
+  and stow, variants that stay the same module; every assembly holds together; the scout across world seeds.
+  `tools/test_ship_hull` checks the scout against its cells (nothing of the rooms shows, the openings line up) and the
+  owner's shot.
+- **Adding a family**: its modules in `tools/port/ship_modules.py` (run it alone), its builders in a new
+  `src/assets/ship_parts/<family>.cpp` with `register<Family>Parts()`, that function declared in `families.h` and called in
+  `families.cpp`; `test_ship_parts` then checks its modules with no change.
 
 **What we leave**: the reference's mid-poly detail from trim sheets (we model a block-scale step instead and let the
 pictures carry the rest), its two dozen hull styles (one style now; a part's look can take a seed and a palette later),

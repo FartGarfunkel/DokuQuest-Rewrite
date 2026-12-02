@@ -377,7 +377,7 @@ void canopy(Builder& b, const CanopySpec& c) {
       for (int i = 1; i + 2 < bay::N; i++) {
         const vec3 a0 = glm::mix(Sl[i], P0[i], 0.14f), a1 = glm::mix(Sl[i + 1], P0[i + 1], 0.14f), c0 = glm::mix(Sl[i], P0[i], 0.2f), c1 = glm::mix(Sl[i + 1], P0[i + 1], 0.2f);
         vec3 n = glm::normalize(glm::cross(a1 - a0, c0 - a0)); if (glm::dot(n, (a0 + c1) * 0.5f - nc) < 0) n = -n;
-        b.quad(a0 + n * 0.012f, a1 + n * 0.012f, c1 + n * 0.012f, c0 + n * 0.012f, M_GLOW_AMBER, n);
+        b.quad(a0 + n * 0.012f, a1 + n * 0.012f, c1 + n * 0.012f, c0 + n * 0.012f, c.chinGlow, n);
       }
       for (int i = 1; i + 2 < bay::N; i++) {   // the facets under the deck line: a plate each
         const vec3 tl = P0[i], tr = P0[i + 1], bl = Q0[i], br = Q0[i + 1];
@@ -445,9 +445,9 @@ void canopy(Builder& b, const CanopySpec& c) {
     for (int s : {1, -1}) b.quad(vec3(PIL * s, T, zF), vec3((c.xIn - 0.2f) * s, T, zF), vec3((c.xIn - 0.2f) * s, T, c.z1), vec3(PIL * s, T, c.z1), M_DARK, AY);
     if (b.detail) {   // the canopy's frame ribs over the roof (light bars across it, a block apart: the panes' mullions) and a
                       // spine bar down each side of the panes
-      for (float z = std::ceil(zRoofFront + 0.3f); z < c.z1 - 0.2f; z += 1.f)
+      if (c.ribs > 0.f) for (float z = std::ceil(zRoofFront + 0.3f); z < c.z1 - 0.2f; z += c.ribs)
         b.cbox(vec3(0, T + 0.06f, z), AX, AY, AZ, vec3(c.xIn - 0.3f, 0.06f, 0.06f), 0.03f, M_RIM_LIGHT, M_RIM_LIGHT, true);
-      for (float xs : {-1.6f, 1.6f}) b.cbox(vec3(xs, T + 0.05f, (zRoofFront + c.z1) * 0.5f), AX, AY, AZ, vec3(0.07f, 0.05f, (c.z1 - zRoofFront) * 0.5f - 0.1f), 0.02f, M_RIM_LIGHT, M_RIM_LIGHT, true);
+      if (c.spines > 0.f) for (float xs : {-c.spines, c.spines}) b.cbox(vec3(xs, T + 0.05f, (zRoofFront + c.z1) * 0.5f), AX, AY, AZ, vec3(0.07f, 0.05f, (c.z1 - zRoofFront) * 0.5f - 0.1f), 0.02f, M_RIM_LIGHT, M_RIM_LIGHT, true);
     }
   }
   // ---- the flanks: plates round the side panes (each a strip of glass cells), light posts between the panes; the little
@@ -557,7 +557,7 @@ void doorway(Builder& b, const DoorSpec& d) {
 
 // ---------------------------------------------------------------- the ramp
 void ramp(Builder& b, const RampSpec& r) {
-  const u8 keep = b.part; b.part = P_RAMP;
+  // (its planes take the builder's part: the caller sets its moving part)
   const float s = (float)r.side;
   const vec3 dn(std::cos(r.angle) * s, -std::sin(r.angle), 0), up(std::sin(r.angle) * s, std::cos(r.angle), 0);
   auto P = [&](float along, float z, float o) { return r.hinge + dn * along + AZ * z + up * o; };
@@ -584,7 +584,6 @@ void ramp(Builder& b, const RampSpec& r) {
     b.quad(P(L - 0.22f, -hw + rw, 0.03f), P(L - 0.22f, hw - rw, 0.03f), P(L, hw - rw, 0.03f), P(L, -hw + rw, 0.03f), M_RIM_LIGHT, up, 1.05f);
     for (float a : {L * 0.33f, L * 0.7f}) b.quad(P(a - 0.1f, -hw + 0.2f, -r.thick - 0.08f), P(a + 0.1f, -hw + 0.2f, -r.thick - 0.08f), P(a + 0.1f, hw - 0.2f, -r.thick - 0.08f), P(a - 0.1f, hw - 0.2f, -r.thick - 0.08f), M_DARK, -up);
   }
-  b.part = keep;
 }
 
 // ---------------------------------------------------------------- the engine section

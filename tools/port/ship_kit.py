@@ -121,10 +121,11 @@ def paint_fittings():
     from PIL import Image
     cur = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
     mrng = random.Random(77)
-    motes = {(mrng.randrange(32), mrng.randrange(32)) for _ in range(14)}
+    motes = set()
+    while len(motes) < 22: motes.add((mrng.randrange(32), mrng.randrange(32)))   # (enough to glow: a shimmer, not a sheet)
     for y in range(32):
         for x in range(32):
-            cur.putpixel((x, y), (190, 232, 255, 46) if (x, y) in motes else (47, 168, 255, 6))
+            cur.putpixel((x, y), (143, 214, 255, 46) if (x, y) in motes else (47, 168, 255, 6))
     out['sk_air_curtain'] = cur; glow['sk_air_curtain'] = P.GLOW['azure']
     out['sk_ceiling_light'] = P.ceiling_light(rng); glow['sk_ceiling_light'] = P.GLOW['white']
     out['sk_metal_dark'] = P.flat(rng, P.PAL['panel'])

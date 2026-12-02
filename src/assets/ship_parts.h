@@ -40,7 +40,7 @@ bool matPlate(int m);          // a plate picture (laid a cell at a time)
 const char* matTile(int m);    // its picture's tile (null: a glow or a plume)
 u32 matColour(int m);          // a glow's colour; a picture's mean, for a pack without the picture (r | g << 8 | b << 16)
 
-enum Part : u8 { P_BODY = 0, P_RAMP = 1, P_PLUME = 2 };
+enum Part : u8 { P_BODY = 0, P_PLUME = 1, P_MOVER = 2 };   // (a moving part i: P_MOVER + i, assets/ship_parts/families.h)
 // a plane: its corners counter-clockwise seen from outside (a triangle repeats its last), each corner's place in the
 // picture (in blocks for a fill; 0..1 across a cell for a plate) and its shade (a vertical value step, a bevel's lift; a
 // plume's: how bright it burns there)
@@ -138,7 +138,8 @@ void belly(Builder& b, const BellySpec& s);
 // the side panes (glass cells in its flanks) framed in light posts, roof panes in a light frame: one glass cockpit with the bay.
 struct CanopySpec { float zBay = -9.5f, zFront = -8.f, z1 = -3.f, xSide = 4.65f, xIn = 4.5f, yRoof = 4.1f, yFoot = -0.6f, yKeel = -1.35f;
                     std::vector<Hole> panes;                                   // the side panes (glass cells in the flanks), framed in light posts
-                    float rx = 0.f, rz0 = 0.f, rz1 = 0.f, yGlass = 4.f; };   // the roof panes, |x| <= rx over rz0..rz1 (rx 0: none), their tops at yGlass
+                    float rx = 0.f, rz0 = 0.f, rz1 = 0.f, yGlass = 4.f;      // the roof panes, |x| <= rx over rz0..rz1 (rx 0: none), their tops at yGlass
+                    float ribs = 1.f, spines = 1.6f; int chinGlow = M_GLOW_AMBER; };   // the roof frame's rib spacing and spine bars (0: none), the chin's light
 void canopy(Builder& b, const CanopySpec& c);
 
 // The doorway: a big octagonal portal on a flank (side, its plane at x), its aperture (z a0..a1, y 0..y1, the top corners
@@ -149,7 +150,7 @@ struct DoorSpec { int side = -1; float x = 4.9f, xIn = 4.5f, a0 = -2.f, a1 = 2.f
                   float yF0 = -0.6f, yF1 = 3.6f; };   // (the flank's foot and top: it leaves the frame's z span bare over them)
 void doorway(Builder& b, const DoorSpec& d);
 
-// The ramp (part P_RAMP), let down from a doorway's sill: hinged along z at (hinge), width w across the door, length L,
+// The ramp (its planes take the builder's part: a moving part), let down from a doorway's sill: hinged along z at (hinge), width w across the door, length L,
 // let down `angle` radians; a slatted tread between raised side rails, a lip at its foot, amber corner markers.
 struct RampSpec { vec3 hinge{0}; int side = -1; float w = 4.4f, L = 4.4f, angle = 0.42f, thick = 0.18f, rail = 0.16f; };
 void ramp(Builder& b, const RampSpec& r);
