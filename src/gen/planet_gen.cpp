@@ -23,7 +23,11 @@
 #include "core/registry.h"
 #include "core/itemstack.h"
 #include "world/dims.h"
+#include "gen/gendefs.h"
+#include <array>
 #include <cmath>
+#include <cstring>
+#include <limits>
 
 namespace dq {
 
@@ -207,13 +211,14 @@ public:
     veins(c, H, into);
     plants(c, H, into);
     places(c);
+    landOf(c, nullptr);
   }
 
   void generate(Chunk& c) override {
     if (skyWorld()) { generateSky(c); return; }
     const int bx = c.cx * 16, bz = c.cz * 16;
-    int H[16][16]; double into[16][16];
-    for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) H[lz][lx] = (int)std::floor(height(bx + lx, bz + lz, &into[lz][lx]));
+    int H[16][16]; double into[16][16], HF[16][16];
+    for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) { HF[lz][lx] = height(bx + lx, bz + lz, &into[lz][lx]); H[lz][lx] = (int)std::floor(HF[lz][lx]); }
     for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) {
       const int x = bx + lx, z = bz + lz, h = H[lz][lx];
       const bool cap = capAt(z);
@@ -245,6 +250,29 @@ public:
     veins(c, H, into);
     plants(c, H, into);
     places(c);
+    landOf(c, HF);
+  }
+  // A Smooth world's land (gen/land_density.h): the chunk's blocks handed to the land fill with this world's own shape near
+  // its surface (the height's fraction: the land's top at height + 0.5, a slope through the columns), so the land runs in
+  // slopes as the height does. Read from the blocks alone, a gentle slope had come out a flight of flat terraces, each
+  // step's edge a dark band (the contour lines seen across the other worlds from above). Caves and the giant's islands
+  // keep the estimate from the blocks (their shape isn't a height); the blocks always win.
+  void landOf(Chunk& c, const double (*HF)[16]) const {
+    GenBuf& b = GenBuf::local();
+    if (!b.landOn) return;
+    for (int sy = 0; sy < SECS; sy++) if (const Section* s = c.secs[sy].get()) {
+      std::memcpy(b.blocks + sy * 4096, s->blocks, sizeof(s->blocks));
+      std::memcpy(b.meta + sy * 4096, s->meta, sizeof(s->meta));
+    }
+    if (HF) {
+      std::array<float, 256> top;
+      for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) top[z * 16 + x] = (float)HF[z][x];
+      b.landField = [top](int x, int y, int z) -> float {
+        const float f = (float)y - top[z * 16 + x];   // (a cell's middle y + 0.5 against the surface at height + 0.5)
+        return std::fabs(f) < 2.5f ? f : std::numeric_limits<float>::quiet_NaN();
+      };
+    }
+    b.store(c);
   }
   // ores, in veins (deterministic per chunk)
   void veins(Chunk& c, const int H[16][16], const double into[16][16]) const {

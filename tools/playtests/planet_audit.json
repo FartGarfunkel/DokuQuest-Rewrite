@@ -25,7 +25,7 @@
   {"wait": 5, "do": "look", "yaw": 0, "pitch": -20},
   {"do": "cmd", "text": "/summon regolith_hopper 2"},
   {"wait": 20, "do": "cmd", "text": "/summon regolith_mite 2"},
-  {"wait": 20, "do": "cmd", "text": "/summon crystal_wisp 1"},
+  {"wait": 20, "do": "cmd", "text": "/summon moon_wisp 1"},
   {"wait": 160, "do": "shot", "path": "scratch/audit_moon_life.png"},
 
   {"do": "cmd", "text": "/tp rust 0 0"},
@@ -48,7 +48,7 @@
   {"do": "cmd", "text": "/summon rust_beetle 1"},
   {"wait": 20, "do": "cmd", "text": "/summon salt_hopper 1"},
   {"wait": 20, "do": "cmd", "text": "/summon rust_crawler 1"},
-  {"wait": 20, "do": "cmd", "text": "/summon dust_devil 1"},
+  {"wait": 20, "do": "cmd", "text": "/summon brine_wader 3"},
   {"wait": 20, "do": "cmd", "text": "/summon dune_skimmer 1"},
   {"wait": 160, "do": "shot", "path": "scratch/audit_rust_life.png"},
 
@@ -85,9 +85,9 @@
   {"wait": 5, "do": "look", "yaw": 45, "pitch": -20},
   {"do": "cmd", "text": "/summon sulphur_crab 1"},
   {"wait": 20, "do": "cmd", "text": "/summon magma_slug 1"},
-  {"wait": 20, "do": "cmd", "text": "/summon magma_slime 1"},
-  {"wait": 20, "do": "cmd", "text": "/summon sulfur_slime 1"},
-  {"wait": 20, "do": "cmd", "text": "/summon cinder_wisp 1"},
+  {"wait": 20, "do": "cmd", "text": "/summon magma_hopper 1"},
+  {"wait": 20, "do": "cmd", "text": "/summon sulphur_hopper 1"},
+  {"wait": 20, "do": "cmd", "text": "/summon ash_hound 2"},
   {"wait": 160, "do": "shot", "path": "scratch/audit_brimstone_life.png"},
 
   {"do": "cmd", "text": "/kill @e"},

@@ -15,6 +15,7 @@
 #include "core/registry.h"
 #include "common/fs.h"
 #include "common/part_tree.h"
+#include "core/tool_parts.h"
 #include "world/chunk.h"
 #include "world/dims.h"
 #include "sim/creature_rig.h"
@@ -196,6 +197,45 @@ int main(int argc, char** argv) {
     bad.clear(); n = 0;
     for (auto& [k, m] : R.mobs.items()) if (m.is_object() && m.contains("plantKind")) { n++; if (m.value("speed", 1.0) != 0 || !m.value("noPush", false)) bad += " " + k; }
     check(n >= 3 && bad.empty(), "the hostile plants (" + std::to_string(n) + ") are rooted" + bad);
+  }
+
+  printf("[materials, items and tools]\n");
+  {
+    // a mining tool tier per world along the path: the Moon's and Rust's metals cut what the giant and Brimstone hold, theirs
+    // what lies deep in the far stars' worlds
+    auto tierOf = [&](const char* item) { const ToolMaterial* m = toolMaterialOfItem(item); return m && m->stats ? m->sTier : -1; };
+    const int moon = tierOf("moonsilver_ingot"), fer = tierOf("ferrospar_ingot"), sun = tierOf("sunbrass_ingot"), cg = tierOf("cloudgold_ingot"), fo = tierOf("fire_opal"), neb = tierOf("nebulite_shard");
+    check(moon >= 3 && fer >= 3 && sun >= 3 && cg >= 4 && fo >= 4 && neb >= 5, "each world's metal makes tools a tier on (moonsilver " + std::to_string(moon) + ", ferrospar " + std::to_string(fer) +
+          ", sunbrass " + std::to_string(sun) + ", cloudgold " + std::to_string(cg) + ", fire opal " + std::to_string(fo) + ", nebulite " + std::to_string(neb) + ")");
+    std::string bad;
+    for (const char* k : {"cloudgold_ore", "ignium_ore", "fire_opal_ore", "heliotite_ore", "cinderite_ore"}) if (R.blockId(k) && (int)R.block(R.blockId(k)).tier > std::max(moon, fer)) bad += std::string(" ") + k;
+    for (const char* k : {"nebulite_ore", "mithril_ore"}) if (R.blockId(k) && (int)R.block(R.blockId(k)).tier > std::max(cg, fo)) bad += std::string(" ") + k;
+    check(bad.empty(), "the next worlds' ores can be cut with the last world's metal" + bad);
+    // every new item: its low-poly shape, and a use
+    TileSet ts; loadBuiltinTiles(ts); applyResourcePack(ts, "");
+    std::set<std::string> ingredients;
+    for (const Recipe& r : R.recipes) {
+      for (const std::string& i : r.items) ingredients.insert(i);
+      for (auto& [c, i] : r.key) ingredients.insert(i);
+    }
+    for (const ToolMaterial& m : toolMaterials()) for (const std::string& i : m.items) ingredients.insert(i);   // (a tool's head)
+    bad.clear(); int n = 0;
+    for (const ItemDef& d : R.items) {
+      if (!d.has("planetLife")) continue;
+      n++;
+      VoxelModel vm;
+      if (!spaceItemKey(d.key) || !buildSpaceItem(d.key, ts, vm) || vm.data.verts.empty()) bad += " " + d.key + "(no shape)";
+      const bool used = ingredients.count(d.key) || d.has("food") || d.has("ventTap") || d.has("surveyScanner") || d.has("terrainShaper") || d.has("fuel") || d.has("light");
+      if (!used) bad += " " + d.key + "(no use)";
+    }
+    check(n >= 13 && bad.empty(), "every new item (" + std::to_string(n) + ") has its low-poly shape and a use" + bad);
+    bad.clear();
+    for (const char* k : {"mithril_ingot", "cinderite_shard", "sulphur", "nebulite_shard", "gust_puff"}) {
+      VoxelModel vm;
+      if (!R.item(k)) continue;
+      if (!spaceItemKey(k) || !buildSpaceItem(k, ts, vm) || vm.data.verts.empty()) bad += std::string(" ") + k;
+    }
+    check(bad.empty(), "the planet materials once drawn flat have their shapes" + bad);
   }
 
   printf("[the kits as part trees]\n");

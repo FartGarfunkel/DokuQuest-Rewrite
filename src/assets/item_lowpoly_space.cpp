@@ -161,6 +161,8 @@ void canister(Kit& K) {
 
 }  // namespace
 
+bool buildPlanetGadget(const std::string& k, const TileSet& ts, lpi::Kit& K);   // assets/item_lowpoly_planet.cpp
+
 bool spaceItemKey(const std::string& key) { return !spaceKind(key).empty(); }
 
 bool buildSpaceItem(const std::string& key, const TileSet& ts, VoxelModel& out) {
@@ -180,6 +182,7 @@ bool buildSpaceItem(const std::string& key, const TileSet& ts, VoxelModel& out) 
   else if (k == "jetpack") jetpack(K);
   else if (k == "thrusters") thrusters(K);
   else if (k == "canister") canister(K);
+  else if (buildPlanetGadget(k, ts, K)) {}   // (the other worlds' gadgets: assets/item_lowpoly_planet.cpp)
   else return false;
   if (K.quads.empty()) return false;
   Kit::Finish f; f.sz = 1;

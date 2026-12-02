@@ -103,6 +103,7 @@ static std::vector<std::string> deadEndItems() {
     "horseArmor", "knife", "arrow", "javelin", "hammer", "scythe", "saw", "enderEye", "chorus", "wateringCan", "paintbrush", "summonWand", "cannonAmmo",
     "charges", "calendar", "label", "propick", "tongs", "shield", "mixedTool", "mixedArmor", "warHorn",
     "shipPart", "suit", "shipBeacon", "pack", "keelKit", "suitModule", "shipWrench", "airCanister", "oreScanner", "hullWelder",
+    "ventTap", "surveyScanner", "terrainShaper",   // (the other worlds' gadgets: sim/planet_tools.cpp)
     "garment"};   // (clothes are worn in the clothing slots: sim/clothing.h)   // (the ship's parts are fitted to its burnt-out panels, a suit is worn: sim/ship.cpp, sim/suit.h)
   // what the ship's repairs ask for (data/space/repairs.json "needs": sim/ship.cpp fits them)
   if (auto rj = readJson(dataDir() / "space" / "repairs.json"))
