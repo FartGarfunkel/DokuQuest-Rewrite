@@ -180,9 +180,13 @@ private:
     movers.clear();
     for (size_t i = 0; i < model->movers.size(); i++) movers.push_back(std::make_unique<Part>());
     std::vector<int> layer((size_t)hull::hullMaterialCount(), -1);
+    std::vector<bool> room((size_t)hull::hullMaterialCount(), false);   // (a room's own pictures: its faces lit by its lamps as its props are)
     for (int i = 0; i < hull::hullMaterialCount(); i++) {
       layer[i] = -1;
-      if (const char* t = hull::matTile(i)) { auto it = ts.index.find(t); if (it != ts.index.end()) layer[i] = it->second; }
+      if (const char* t = hull::matTile(i)) {
+        auto it = ts.index.find(t); if (it != ts.index.end()) layer[i] = it->second;
+        const std::string n(t); room[(size_t)i] = n.rfind("sk_skin", 0) == 0 || n == "sk_carbon_deck";
+      }
     }
     auto add = [&](const hull::Quad& q, Part& P) {
       const vec3 n = q.normal();
@@ -193,7 +197,7 @@ private:
         h.x = q.p[k].x; h.y = q.p[k].y; h.z = q.p[k].z; h.u = q.uv[k].x; h.v = q.uv[k].y;
         h.layer = (float)std::max(0, q.mat < layer.size() ? layer[q.mat] : 0); h.shade = q.shade[k];
         h.col[0] = (u8)(col & 255); h.col[1] = (u8)((col >> 8) & 255); h.col[2] = (u8)((col >> 16) & 255);
-        h.col[3] = glow ? 255 : flat ? 128 : 0;
+        h.col[3] = glow ? 255 : flat ? 128 : q.mat < room.size() && room[q.mat] ? 26 : 0;   // (26: a room's face)
         h.light[0] = 255; h.light[1] = 0;
         P.v.push_back(h);
         P.c.push_back(ivec3(glm::floor(q.p[k] + n * 0.45f)));   // (the cell its face looks into)

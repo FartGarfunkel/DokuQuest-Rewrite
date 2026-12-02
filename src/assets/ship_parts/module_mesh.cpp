@@ -134,6 +134,8 @@ RingSpec ringSpecOf(const json& p, const Shape& S) {
   const auto rl = nums("rails");
   if (rl.size() >= 3) { r.railX = rl[0] * S.metre; r.railW = rl[1] * S.metre; r.railY = S.hull(vec3(0, rl[2], 0)).y; }
   r.seed = (u32)p.value("flankSeed", 7);
+  r.frameProud = p.value("frameProud", r.frameProud);
+  r.screens = p.value("screens", r.screens);
   return r;
 }
 
@@ -231,17 +233,75 @@ void rod(Builder& b, vec3 p, vec3 q, float h, int mat) {
 
 void platePatch(Builder& b, vec3 p00, vec3 p10, vec3 p11, vec3 p01, int mat, vec3 out, float cell) {
   const float lu = std::max(glm::length(p10 - p00), glm::length(p11 - p01)), lv = std::max(glm::length(p01 - p00), glm::length(p11 - p10));
-  if (lu < 1e-3f || lv < 1e-3f) { if (lu + lv > 1e-3f) b.quad(p00, p10, p11, p01, matPlate(mat) ? M_MID : mat, out); return; }
+  if (lu < 1e-3f || lv < 1e-3f) {   // (a sliver: a fill, unless it has no area at all)
+    const vec3 n = glm::cross(p11 - p00, p01 - p10);
+    if (glm::dot(n, n) > 1e-12f) b.quad(p00, p10, p11, p01, matPlate(mat) ? M_MID : mat, out);
+    return;
+  }
   if (!b.detail || !matPlate(mat)) { b.quad(p00, p10, p11, p01, matPlate(mat) ? M_MID : mat, out); return; }
   const int nu = std::max(1, (int)std::lround(lu / cell)), nv = std::max(1, (int)std::lround(lv / cell));
   auto P = [&](int i, int j) { const float u = (float)i / (float)nu, v = (float)j / (float)nv; return glm::mix(glm::mix(p00, p10, u), glm::mix(p01, p11, u), v); };
   for (int j = 0; j < nv; j++) for (int i = 0; i < nu; i++) {
     const vec3 q00 = P(i, j), q10 = P(i + 1, j), q11 = P(i + 1, j + 1), q01 = P(i, j + 1);
     const vec3 n = glm::cross(q11 - q00, q01 - q10);   // (twice its area)
-    if (glm::dot(n, n) < 1e-8f) { b.quad(q00, q10, q11, q01, M_MID, out); continue; }   // (a sliver: a fill)
+    if (glm::dot(n, n) < 1e-8f) { if (glm::dot(n, n) > 1e-13f) b.quad(q00, q10, q11, q01, M_MID, out); continue; }   // (a sliver: a fill; none at all: nothing)
     // (Builder::cell takes the corners as seen from outside: top left, top right, bottom right, bottom left)
     if (glm::dot(glm::cross(q01 - q00, q11 - q00), out) >= 0.f) b.cell(q00, q10, q11, q01, mat);
     else b.cell(q10, q00, q01, q11, mat);
+  }
+}
+
+std::vector<vec2> pieceSection(const float* h, int n) {
+  std::vector<vec2> out;
+  for (int k = 0; k < n; k++) {
+    const float a1 = (float)k * TAU / (float)n, a2 = (float)(k + 1) * TAU / (float)n;
+    const float c1 = std::cos(a1), s1 = std::sin(a1), c2 = std::cos(a2), s2 = std::sin(a2), det = c1 * s2 - s1 * c2;
+    const float h1 = h[k], h2 = h[(k + 1) % n];
+    out.push_back(vec2((h1 * s2 - h2 * s1) / det, (c1 * h2 - c2 * h1) / det));
+  }
+  return out;
+}
+
+void measuredPieces(Builder& b, const Shape& S, const json& pieces) {
+  if (!pieces.is_array()) return;
+  for (const json& pc : pieces) {
+    if (!pc.is_object() || !pc.contains("st") || !pc["st"].is_array()) continue;
+    const std::string m = pc.value("mat", std::string("plate"));
+    const int mat = m == "dark" ? M_DARK : m == "mid" ? M_MID_B : M_PLATE, capMat = m == "plate" ? M_MID_B : mat;
+    std::vector<std::pair<float, std::vector<vec2>>> secs;
+    int n = 0;
+    for (const json& r : pc["st"]) {
+      if (!r.is_array() || r.size() < 9) continue;
+      if (n == 0) n = (int)r.size() - 1;
+      if ((int)r.size() - 1 != n) continue;
+      std::vector<float> h; for (int k = 0; k < n; k++) h.push_back(r[(size_t)k + 1].get<float>());
+      secs.push_back({r[0].get<float>(), pieceSection(h.data(), n)});
+    }
+    if (secs.size() < 2) continue;
+    const bool mirror = pc.value("mirror", true);
+    // its axis: "z" along the module (a section across it: x, y), "y" up (a section across: x, z), "x" across (z, y)
+    const std::string ax = pc.value("axis", std::string("z"));
+    const int iu = ax == "x" ? 2 : 0, iv = ax == "y" ? 2 : 1, ia = ax == "x" ? 0 : ax == "y" ? 1 : 2;
+    for (float side : mirror ? std::vector<float>{1.f, -1.f} : std::vector<float>{1.f}) {
+      auto H = [&](vec2 p, float z) { vec3 r(0); r[iu] = p.x; r[iv] = p.y; r[ia] = z; r.x *= side; return S.hull(r); };
+      for (size_t i = 0; i + 1 < secs.size(); i++) {
+        const auto &A = secs[i].second, &B = secs[i + 1].second;
+        const float za = secs[i].first, zb = secs[i + 1].first;
+        for (int k = 0; k < n; k++) {
+          const int j = (k + 1) % n;
+          const float an = (float)j * TAU / (float)n;   // (the facet between corners k and k+1 lies on line k+1: it faces that way)
+          vec3 o(0); o[iu] = std::cos(an); o[iv] = std::sin(an); o.x *= side; o.z *= S.dir < 0 ? -1.f : 1.f;
+          const vec3 out = glm::normalize(o);
+          platePatch(b, H(A[(size_t)k], za), H(A[(size_t)j], za), H(B[(size_t)j], zb), H(B[(size_t)k], zb), std::sin(an) < -0.5f ? M_PLATE_D : mat, out);
+        }
+      }
+      for (int e = 0; e < 2; e++) {   // its ends
+        const auto& E = e == 0 ? secs.front() : secs.back();
+        std::vector<vec3> P; for (const vec2& q : E.second) P.push_back(H(q, E.first));
+        vec3 f(0); f[ia] = e == 0 ? -1.f : 1.f; if (ia == 0) f.x *= side; if (ia == 2) f.z *= S.dir;
+        b.poly(P, capMat, f);
+      }
+    }
   }
 }
 

@@ -32,6 +32,17 @@ struct ModuleLook {
 };
 void moduleMesh(Builder& b, const mshape::Shape& s, const ModuleLook& L);
 
+// a module's measured pieces beside its loft (a cockpit's sides, a turret's dome, a pod): each lofted through its
+// n-sided sections, a section's support distance toward each of n directions evenly round (0 deg +x, then round to +y and
+// on; the reference's metres and frame, measured on its right side), mirrored to the left when "mirror", plated a cell at
+// a time, its ends closed. params "pieces": [{"mirror": bool, "axis": "z" (along the module; its sections across it in
+// x, y) | "y" (up; sections in x, z) | "x" (across; sections in z, y), "st": [[a, h0..h(n-1)]...] (a along the axis),
+// "mat": "plate"|"dark"|"mid"}].
+// Built in the module's own hull space (its shape's).
+void measuredPieces(Builder& b, const mshape::Shape& S, const json& pieces);
+// the n-sided section of a piece from its support distances (the n lines' consecutive corners), metres
+std::vector<vec2> pieceSection(const float* h, int n);
+
 // a plate laid a picture a cell over a four-sided patch (p00 p10 along its top edge, p01 p11 along its bottom), split into
 // about a block each way, facing `out`
 void platePatch(Builder& b, vec3 p00, vec3 p10, vec3 p11, vec3 p01, int mat, vec3 out, float cell = 1.f);
@@ -63,7 +74,7 @@ struct RingSpec {
 };
 void ringOutside(Builder& b, const mshape::Shape& S, const RingSpec& r);
 // a room core's ring from its params (frames, grooves, hatches in metres from its back; rails [x, half width, foot] in
-// metres; flankSeed) over its shape
+// metres; flankSeed; frameProud, how far its frame rings stand out) over its shape
 RingSpec ringSpecOf(const json& p, const mshape::Shape& S);
 // a room core's look: plates outside where the kit's parts don't cover it (the keel, its chamfers, the roof), the rooms'
 // own pictures inside (the carbon deck, plated skirts and walls, timber above them and up the ceiling's chamfers, the
