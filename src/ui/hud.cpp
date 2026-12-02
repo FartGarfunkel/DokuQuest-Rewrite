@@ -13,6 +13,7 @@
 #include "sim/inventory.h"
 #include "ui/ui.h"
 #include "ui/world_screens.h"
+#include "ui/visor_hud.h"
 #include "sim/weather.h"
 #include "sim/magic.h"
 #include "sim/magic_data.h"
@@ -431,6 +432,8 @@ public:
       dl->AddCircle(c, r + 3, IM_COL32(150, 110, 40, 255), 128, 6);
       dl->AddCircle(c, r - 2, IM_COL32(0, 0, 0, 90), 128, 4);
     }
+    // the helmet from inside, its readout on the glass (ui/visor_hud.h): it takes over the tank's and the pack's bars below
+    drawVisor(s, dl, W, H0, z, hidden);
     // ---- floaters and name tags ----
     Camera& cam = s.frame.cam;
     auto project = [&](vec3 wp, ImVec2& out) {
@@ -648,7 +651,7 @@ public:
     }
     // the helmet's tank (sim/suit.h), while the visor is down or it isn't full: a bar of air and its seconds, beating once
     // it's under a quarter
-    if (const SuitStats S = suitOf(p); S.airMax > 0 && (p.visorDown || (p.suitTank >= 0 && p.suitTank < S.airMax - 0.5f))) {
+    if (const SuitStats S = suitOf(p); !visorHudOn(s) && S.airMax > 0 && (p.visorDown || (p.suitTank >= 0 && p.suitTank < S.airMax - 0.5f))) {
       const float tank = p.suitTank < 0 ? S.airMax : p.suitTank, f = clampv(tank / S.airMax, 0.f, 1.f);
       const float bw = rowW * 0.5f, bh = sp * 0.55f;
       const ImVec2 a0(x0 + rowW - bw, y - bh), a1(x0 + rowW, y);
@@ -670,7 +673,7 @@ public:
     // the pack on your back (sim/jetpack.h): where there's gravity, its tank while it burns or fills (amber; red and beating
     // when it's too low to light); floating (sim/space_move.cpp: it never runs out there), whether its dampening is on (it
     // stops you when you let go) or off (drift), and how fast you're going
-    if (const PackStats pk = packStats(p); pk.worn() && pk.tank > 0 && (p.adrift || (!p.creative() && (p.packFiring || p.packFuel < pk.tank - 0.02f)))) {
+    if (const PackStats pk = packStats(p); !visorHudOn(s) && pk.worn() && pk.tank > 0 && (p.adrift || (!p.creative() && (p.packFiring || p.packFuel < pk.tank - 0.02f)))) {
       const float f = clampv(p.packFuel / pk.tank, 0.f, 1.f);
       if (!p.creative() && !p.adrift) {
         const float bw = rowW * 0.5f, bh = sp * 0.55f;

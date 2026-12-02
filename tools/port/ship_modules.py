@@ -32,6 +32,8 @@ KINDS = {
     'engine': {'spine': True, 'name': 'Engine Section'},
     'wing': {'mount': ['port', 'starboard'], 'name': 'Wing'},
     'thrusters': {'mount': ['port', 'starboard'], 'name': 'Thruster Stack'},
+    'booster': {'mount': ['port', 'starboard'], 'name': 'Side Booster'},   # (tools/port/ship_parts/mounts_measured.py)
+    'fin_thruster': {'mount': ['port', 'starboard', 'top', 'belly'], 'name': 'Fin Thruster'},
     'drive': {'mount': ['aft'], 'name': 'Rear Engine'},   # (on a section's stern: tools/port/ship_parts/drives.py)
     'legs': {'mount': ['belly'], 'name': 'Landing Legs'},
     'lift': {'mount': ['belly'], 'name': 'Lift'},
@@ -188,7 +190,8 @@ def main(d):
                    'faces and the kinds they take, exterior params, variants picked by the world seed, stats), and each design\'s starting assembly. '
                    'Hull space: x from the middle line (port -x), y from the deck, z along (the bow -z).',
            'faces': ['fore', 'aft', 'port', 'starboard', 'top', 'belly'], 'kinds': KINDS, 'modules': mods, 'assemblies': dict(ASSEMBLIES, **showcases())}
-    (d / 'space' / 'ship_modules.json').write_text(json.dumps(out, indent=1))
+    # (compact: the measured parts' numbers run to megabytes laid out a number a line; it's generated, never edited by hand)
+    (d / 'space' / 'ship_modules.json').write_text(json.dumps(out, separators=(',', ':')))
     print('ship_modules: %d kinds, %d modules from %d families, %d assemblies' % (len(KINDS), len(mods), len(families()), len(out['assemblies'])))
 
 if __name__ == '__main__':

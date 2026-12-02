@@ -688,6 +688,16 @@ void runStep(App& a, const json& st1) {
   } else if (op == "deal" && s && p) {   // deal{stall, index}: buy (or sell) once at the waystation (sim/station.h)
     const bool ok = stationDeal(*s->level, *p, st.value("stall", std::string("depot")), st.value("index", 0));
     result(ok == st.value("expect", true), "a deal at the " + st.value("stall", std::string("depot")) + (ok ? " made" : " refused"));
+  } else if (op == "behind" && s && p) {   // behind{dist}: stand that far behind the nearest other player, looking at their head (their back to you)
+    Entity* best = nullptr; float bd = 1e9f;
+    for (auto& e : s->level->entities()) if (e && !e->removed && e.get() != p && e->realm == p->realm && e->isPlayer()) { const float d = glm::distance(e->pos, p->pos); if (d < bd) { bd = d; best = e.get(); } }
+    if (!best) { result(false, "behind: no other player here"); return; }
+    const vec3 fwd(-std::sin(best->yaw), 0, -std::cos(best->yaw));
+    p->pos = best->pos - fwd * st.value("dist", 2.5f); p->vel = vec3(0); p->prevPos = p->pos;
+    const vec3 d = best->pos + vec3(0, 1.5f, 0) - (p->pos + vec3(0, p->eye, 0));
+    p->yaw = std::atan2(-d.x, -d.z); p->pitch = std::atan2(d.y, std::hypot(d.x, d.z));
+  } else if (op == "suit" && p) {   // suit{tank}: the helmet's tank set to that many seconds of air (sim/suit.h; shots of a low tank)
+    if (st.contains("tank")) p->suitTank = st.value("tank", -1.f);
   } else if (op == "aimSlot" && s && p) {   // aimSlot{x,y,z (rel), slot}: look at a store's slot as a hand would reach it (sim/chest_work.h chestSlotAim)
     const ivec3 b = at(st); const vec3 t = chestSlotAim(s->world(), b, st.value("slot", 0));
     const vec3 d = glm::normalize(t - (p->pos + vec3(0, p->eye, 0)));
@@ -775,6 +785,11 @@ void runStep(App& a, const json& st1) {
     if (st.contains("adrift") && p) result(p->adrift == st.value("adrift", true), std::string(st.value("adrift", true) ? "floating" : "not floating") + (p->adrift ? " (floating)" : " (not floating)"));
     if (st.contains("yAbove") && p) result(p->pos.y > st.value("yAbove", 0.f), "higher than " + strFormat("%g", st.value("yAbove", 0.f)) + " (" + strFormat("%.2f", p->pos.y) + ")");
     if (st.contains("visor") && p) result(p->visorDown == st.value("visor", false), std::string("the visor ") + (st.value("visor", false) ? "down" : "up") + " (" + (p->visorDown ? "down" : "up") + ")");
+    if (st.contains("othersAirBelow") && s && p) {   // the nearest other player's air as we're told it (Player::airPct: net/)
+      const Player* o = nullptr; float bd = 1e9f;
+      for (auto& e : s->level->entities()) if (e && !e->removed && e.get() != p && e->isPlayer() && glm::distance(e->pos, p->pos) < bd) { bd = glm::distance(e->pos, p->pos); o = static_cast<const Player*>(e.get()); }
+      result(o && o->airPct < st.value("othersAirBelow", 100), std::string("the other player's air under ") + std::to_string(st.value("othersAirBelow", 100)) + "% (" + (o ? std::to_string(o->airPct) + "%" : std::string("no one")) + ")");
+    }
     if (st.contains("tankBelow") && p) result(p->suitTank < st.value("tankBelow", 0.f), "the helmet's tank under " + strFormat("%g", st.value("tankBelow", 0.f)) + " (" + strFormat("%.1f", p->suitTank) + ")");
     if (st.contains("tankAbove") && p) result(p->suitTank > st.value("tankAbove", 0.f), "the helmet's tank over " + strFormat("%g", st.value("tankAbove", 0.f)) + " (" + strFormat("%.1f", p->suitTank) + ")");
     // the air line (sim/air_lines.h): on it or not; how many tether posts carry air here
@@ -984,6 +999,12 @@ void runStep(App& a, const json& st1) {
     DQ_LOG("test perf arena: %.0f MB in pages, %.0f MB in use, %zu free blocks", s->worldRenderer.arenaBytes / 1048576.0, s->worldRenderer.usedBytes / 1048576.0, s->worldRenderer.freeBlocks());
     if (st.value("items", false)) { std::map<std::string, int> n; for (auto& e : s->level->entities()) if (e && !e->removed && e->type == "item") n[(e->data.is_object() && e->data.contains("stack") ? e->data["stack"].value("id", std::string("?")) : std::string("?")) + strFormat(" y%d", displayY(ifloor(e->pos.y)) / 50 * 50)]++;
       for (auto& [k, c] : n) DQ_LOG("test perf item: %d %s", c, k.c_str()); }
+  } else if (op == "tripShot") {   // tripShot{left, path}: held (polled each frame) until the trip has `left` seconds to go (-1: till
+    // it is over), then a shot (none without a path)
+    if (s && shipInTransit(*s->level) && shipTransitLeft(*s->level) > st.value("left", 0.f)) { R.next--; return; }
+    if (!st.contains("path")) return;
+    if (p) DQ_LOG("test: trip shot with %.2f s to go", s ? shipTransitLeft(*s->level) : 0.f);
+    a.takeScreenshot(st.value("path", "/tmp/dq_test.png"));
   } else if (op == "shot") {
     if (p) DQ_LOG("test: shot pos %.2f %.2f %.2f yaw %.1f pitch %.1f", p->pos.x, p->pos.y, p->pos.z, p->yaw * 180.f / (float)PI, p->pitch * 180.f / (float)PI);
     a.takeScreenshot(st.value("path", "/tmp/dq_test.png"));
