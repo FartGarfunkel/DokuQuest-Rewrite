@@ -9,6 +9,7 @@
 #include "sim/creature.h"
 #include <cmath>
 #include <algorithm>
+#include "common/common.h"
 
 namespace dq {
 
@@ -156,6 +157,73 @@ void hollowMother(Creature& m, const GS& g, Out& P) {
   P.r("sshinR0").z -= 0.8f * raise; P.r("sshinL0").z += 0.8f * raise;
 }
 
+// ------------------------------------------------------------------ 4: the Swarm Mother: hovering on a blur of wings, her legs
+// trailing, her abdomen swaying; open, she sinks on drooping wings and her abdomen tips up off her glowing brood
+void swarmMother(Creature& m, const GS& g, Out& P) {
+  const float down = std::max(g.open, g.st == "dazed" ? 1.f : 0.f);
+  const float buzz = std::fabs(std::sin(g.t * 38.f)) * (1 - 0.8f * down) * (1 - 0.7f * g.roar);
+  const float spread = 0.25f + 0.65f * buzz + 0.6f * g.roar - 0.85f * down;
+  const float hind = 0.15f + 0.6f * std::fabs(std::sin(g.t * 38.f + 1.2f)) * (1 - 0.8f * down) + 0.5f * g.roar - 0.75f * down;
+  P.r("wingFR").z += spread; P.r("wingFL").z -= spread; P.r("wingBR").z += hind; P.r("wingBL").z -= hind;
+  P.o.lift += 0.12f * std::sin(g.t * 2.2f) - 0.7f * down;
+  float lunge = 0;
+  if (g.st == "charge") lunge = g.stT < 0.75f ? -0.25f * ramp(g.stT, 0, 0.5f) : 0.35f;
+  else if (g.st == "leap" || g.st == "swing") lunge = g.stT < 0.4f ? -0.2f * ramp(g.stT, 0, 0.3f) : 0.3f * (1 - ramp(g.stT, 0.5f, 0.9f));
+  P.o.pitch -= lunge;
+  P.r("abdomen").x += 0.08f * std::sin(g.t * 1.5f) + 0.75f * down + 0.2f * g.roar - 0.3f * (g.st == "throw" ? ramp(g.stT, 0, 0.4f) : 0.f);
+  P.r("head").x += 0.3f * g.roar - 0.15f * down;
+  for (int i = 0; i < 3; i++) {
+    const std::string a = "leg" + std::to_string(i), b = "shin" + std::to_string(i);
+    const float k = 0.12f * std::sin(g.t * 2.6f + i * 0.9f);
+    P.r((a + "R").c_str()).x += k; P.r((a + "L").c_str()).x += k * 0.8f;
+    P.r((b + "R").c_str()).z += 0.15f * std::sin(g.t * 2.0f + i); P.r((b + "L").c_str()).z -= 0.15f * std::sin(g.t * 2.0f + i + 0.5f);
+  }
+  P.r("antR").x += 0.15f * std::sin(g.t * 3.1f); P.r("antL").x += 0.15f * std::sin(g.t * 3.1f + 0.8f);
+  P.r("mandR").y -= 0.5f * g.maw; P.r("mandL").y += 0.5f * g.maw;
+}
+
+// ------------------------------------------------------------------ 5: the Bloom Queen: swaying on her stem, her tendrils
+// writhing and lashing out as she spits; her petals parting a little when she bites, flung wide while she stands open
+void bloomQueen(Creature& m, const GS& g, Out& P) {
+  P.r("stem").x += 0.05f * std::sin(g.t * 0.9f); P.r("stem").z += 0.04f * std::sin(g.t * 0.7f + 1);
+  P.r("neck").x += 0.08f * std::sin(g.t * 1.1f + 0.5f) - 0.12f * g.maw + 0.2f * g.roar;
+  const float petals = std::clamp(0.3f * g.maw + 1.15f * g.open + 0.7f * g.roar, 0.f, 1.25f) + 0.04f * std::sin(g.t * 2.f);
+  for (int i = 0; i < 8; i++) { const std::string n = "pet" + std::to_string(i); if (P.M.find(n) < 0) break; P.r(n.c_str()).x += petals; }
+  const bool lash = g.st == "volley" || g.st == "nova" || g.st == "throw";
+  for (int i = 0; i < 4; i++) {
+    const std::string a = "ten" + std::to_string(i);
+    const float ph = g.t * 1.6f + i * 1.7f, droop = 0.5f * g.open;
+    const float strike = lash ? 0.7f * std::sin(std::min(1.f, g.stT / 0.6f) * PI) * ((i + (int)(g.stT * 2)) % 2 ? 1.f : 0.4f) : 0;
+    P.r((a + "a").c_str()) += vec3(0.12f * std::sin(ph) + droop * 0.4f + strike * 0.4f, 0, 0.1f * std::sin(ph * 0.7f));
+    P.r((a + "b").c_str()) += vec3(0.25f * std::sin(ph + 0.8f) + droop + strike, 0, 0.15f * std::sin(ph * 0.9f + 1));
+    P.r((a + "c").c_str()) += vec3(0.3f * std::sin(ph + 1.6f) + droop * 0.6f - strike * 0.5f, 0, 0);
+  }
+}
+
+// ------------------------------------------------------------------ 6: the Geode Choir: its heart turning, its shards circling
+// it, its two halves breathing apart; open, the halves split wide and the shards drift out; gathering a pulse, the shards
+// draw in and spin
+void geodeChoir(Creature& m, const GS& g, Out& P) {
+  const RigModel& M = P.M;
+  P.r("core").y += g.t * 0.6f;
+  const float gather = g.mv == "pulse" ? ramp(g.mvT, 0, 1.6f) : 0.f;
+  const float gap = (0.12f + 0.08f * std::sin(g.t * 1.8f) + 2.6f * g.open + 1.2f * g.roar + 0.6f * gather) / 16.f;   // (model units)
+  P.at("shellT").y += gap; P.at("shellB").y -= gap;
+  P.r("shellT").x += -0.25f * g.open; P.r("shellB").x += 0.25f * g.open;
+  P.o.lift += 0.15f * std::sin(g.t * 1.3f);
+  // the shards: round it on a ring (they hang off the heart's pivot, so the heart's own turn is taken off them)
+  for (int i = 0; i < 8; i++) {
+    const int k = M.find("shard" + std::to_string(i));
+    if (k < 0) break;
+    const vec3 piv = M.parts[k].pivot;
+    const float r0 = std::hypot(piv.x, piv.z), a0 = std::atan2(piv.x, piv.z);
+    const float a = a0 + g.t * (0.9f + 2.5f * gather) - g.t * 0.6f, r = r0 * (1 + 0.35f * g.open - 0.4f * gather);
+    const float y = (0.08f * std::sin(g.t * 2.1f + i * 1.3f) - 0.12f * g.open) * 1.f;
+    P.at(("shard" + std::to_string(i)).c_str()) += vec3(std::sin(a) * r - piv.x, y, std::cos(a) * r - piv.z);
+    P.r(("shard" + std::to_string(i)).c_str()) += vec3(0.3f * std::sin(g.t + i), -(g.t * 0.6f) + g.t * 1.5f, 0.25f * std::cos(g.t * 0.8f + i));
+  }
+}
+
 void guardianPost(Creature& m, const RigModel& M, RigAnimOut& o) {
   GS g = stateOf(m);
   Out P{M, o};
@@ -163,6 +231,9 @@ void guardianPost(Creature& m, const RigModel& M, RigAnimOut& o) {
   if (k == "dune_maw") duneMaw(m, g, P);
   else if (k == "hollow_mother") hollowMother(m, g, P);
   else if (k == "forge_titan") forgeTitan(m, g, P);
+  else if (k == "swarm_mother") swarmMother(m, g, P);
+  else if (k == "bloom_queen") bloomQueen(m, g, P);
+  else if (k == "geode_choir") geodeChoir(m, g, P);
 }
 
 }  // namespace

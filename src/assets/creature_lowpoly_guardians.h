@@ -29,5 +29,8 @@ inline void slab(Part& P, const std::vector<vec3>& o, vec3 n, float thick, u32 c
 void shapeDuneMaw(Build& B);
 void shapeHollowMother(Build& B);
 void shapeForgeTitan(Build& B);
+void shapeSwarmMother(Build& B);
+void shapeBloomQueen(Build& B);
+void shapeGeodeChoir(Build& B);
 
 } // namespace dq::lpc::gd

@@ -318,12 +318,199 @@ void shapeHollowMother(Build& B) {
   });
 }
 
+// ------------------------------------------------------------------ 4: the Swarm Mother, a winged queen of the egg worlds: a
+// crowned head with great glowing eyes and hooked mandibles, two pairs of veined wings, six folded legs, a great striped
+// abdomen studded with glowing eggs and tipped with a sting, her brood glowing under it
+static float keySu(const std::vector<Key>& K, float t) {   // (a loft's width at t along it)
+  if (t <= K.front().t) return K.front().su;
+  for (size_t i = 1; i < K.size(); i++) if (t <= K[i].t) return K[i - 1].su + (K[i].su - K[i - 1].su) * (t - K[i - 1].t) / std::max(1e-4f, K[i].t - K[i - 1].t);
+  return K.back().su;
+}
+void shapeSwarmMother(Build& B) {
+  const u32 eye = glowCol(B.meanOf("brood", rgbCol(182, 255, 59)));
+  const u32 dark = B.meanOf("mandR", rgbCol(50, 40, 60)), band_ = shadeCol(dark, 0.9f);
+  if (Part* P = B.part("thorax")) {
+    Loft L = loft(B, 2, {{0, 0.78f, 0.8f}, {0.4f, 1, 1}, {1, 0.82f, 0.84f}}, 2.2f, 1.f, 0.5f);
+    L.dome[0] = L.dome[1] = 0.6f;
+    P->loft(L);
+    for (float s : {-1.f, 1.f}) lump(*P, vec3(s * 2.6f, 3.0f, -0.2f), vec3(1.2f, 0.7f, 2.4f), dark, 6);   // (where the wings join)
+    band(*P, vec3(0, 0, P->mn.z + 0.4f), vec3(0, 0, 1), 3.1f, 0.9f, band_, 8);
+  }
+  if (Part* P = B.part("head")) {   // a crowned head: great glowing eyes on its sides, a tiara of spikes
+    Loft L = loft(B, 2, {{0, 0.62f, 0.6f, 0, -0.6f}, {0.4f, 0.95f, 0.95f}, {1, 0.85f, 0.85f}}, 1.8f, 1.f, 0.3f);
+    L.dome[0] = 0.5f;
+    P->loft(L);
+    for (float s : {-1.f, 1.f}) {
+      lump(*P, vec3(s * 2.55f, 0.9f, -2.6f), vec3(1.25f, 1.6f, 1.8f), eye, 7, 0.3f);
+      gem(*P, vec3(s * 1.0f, 2.2f, -4.0f), vec3(s * 0.2f, 0.4f, -1), 0.4f, 0.8f, eye, 5);   // (small eyes over the beak)
+    }
+    for (int i = -2; i <= 2; i++) spike(*P, vec3(i * 1.0f, P->mx.y - 0.3f, -1.0f + std::abs(i) * 0.4f), vec3(i * 1.5f, P->mx.y + 2.4f - std::abs(i) * 0.5f, 0.4f + std::abs(i) * 0.3f), 0.45f, dark, 5);
+    gem(*P, vec3(0, P->mx.y + 0.5f, -1.6f), vec3(0, 1, -0.3f), 0.55f, 1.2f, eye, 6);   // (the crown's jewel)
+  }
+  B.each([](const RigPart& p) { return p.name == "mandR" || p.name == "mandL"; }, [&](Part& P) {
+    P.loft(loft(B, 2, {{0, 0.25f, 0.4f, P.side() * -0.4f}, {0.5f, 0.85f, 0.9f}, {1, 1, 1}}, 0.5f, 0.8f));
+    spike(P, vec3(-P.side() * 0.3f, -0.2f, P.mn.z + 0.8f), vec3(-P.side() * 1.4f, -0.4f, P.mn.z - 0.4f), 0.35f, shadeCol(dark, 0.8f), 4);
+  });
+  B.each([](const RigPart& p) { return p.name == "antR" || p.name == "antL"; }, [&](Part& P) {   // feathered feelers
+    const float s = P.side();
+    P.tube({{vec3(0, 0, 0), vec3(1, 0, 0), 0.32f, 0.32f, dark}, {vec3(s * 0.2f, 3.0f, -0.3f), vec3(1, 0, 0), 0.24f, 0.24f, dark}, {vec3(s * 0.4f, 6.6f, -0.9f), vec3(1, 0, 0), 0.16f, 0.16f, dark}}, 5, true, false);
+    lump(P, vec3(s * 0.45f, 6.6f, -0.9f), vec3(0.7f, 0.45f, 0.5f), eye, 5);
+  });
+  if (Part* P = B.part("abdomen")) {   // the great abdomen: bands of dark chitin, glowing eggs along its sides, a sting
+    const std::vector<Key> K = {{0, 0.6f, 0.6f}, {0.15f, 0.9f, 0.92f}, {0.5f, 1, 1, 0, -0.3f}, {0.82f, 0.9f, 0.88f}, {1, 0.35f, 0.35f, 0, 0.6f}};
+    Loft L = loft(B, 2, K, 4.0f, 1.f, 0.6f);
+    L.dome[0] = 0.6f; L.dome[1] = 1.0f;
+    P->loft(L);
+    const float z0 = P->mn.z, n = P->mx.z - P->mn.z, half = P->mx.x;
+    for (int i = 0; i < 4; i++) {
+      const float t = 0.22f + i * 0.17f, z = z0 + t * n;
+      band(*P, vec3(0, -0.1f, z), vec3(0, 0, 1), half * keySu(K, t) * 0.97f, 1.1f, band_, 10);
+      if (i < 3) for (float s : {-1.f, 1.f}) lump(*P, vec3(s * half * keySu(K, t + 0.085f) * 0.86f, -0.5f, z + 0.085f * n), vec3(0.9f, 1.1f, 1.1f), eye, 6);
+    }
+    spike(*P, vec3(0, 0.3f, P->mx.z - 1.2f), vec3(0, -0.8f, P->mx.z + 3.4f), 0.9f, dark, 6);
+  }
+  if (Part* P = B.part("brood")) {
+    Loft L = loft(B, 2, {{0, 0.6f, 0.7f}, {0.5f, 1, 1}, {1, 0.6f, 0.7f}}, 1.6f, 1.f, 0.4f);
+    L.dome[0] = L.dome[1] = 0.6f;
+    P->loft(L);
+  }
+  // the wings: veined membranes, rounded at the tips (the picture's own veins kept, clear between: Loft::sheer)
+  B.each([](const RigPart& p) { return p.role == "wing"; }, [&](Part& P) {
+    const float s = P.side();
+    std::vector<Key> k = {{0, 0.36f, 1}, {0.22f, 0.95f, 1, 0.5f, 0.5f}, {0.6f, 1.0f, 1, 0.9f, 0.9f}, {0.88f, 0.7f, 1, 0.9f, 0.4f}, {1, 0.18f, 1, 0.6f, -0.3f}};   // (arched along its span)
+    if (s < 0) { for (Key& q : k) q.t = 1 - q.t; std::reverse(k.begin(), k.end()); }
+    Loft L = loft(B, 0, k, 0.2f, 0.f);
+    L.tile = 0; L.sheer = 2;
+    P.loft(L);
+  });
+  B.each([](const RigPart& p) { return p.name.rfind("leg", 0) == 0; }, [&](Part& P) {
+    P.loft(loft(B, 1, {{0, 0.7f, 0.7f}, {0.7f, 1, 1}, {1, 0.9f, 0.9f}}, 0.4f, 1.f));
+  });
+  B.each([](const RigPart& p) { return p.name.rfind("shin", 0) == 0; }, [&](Part& P) {
+    P.loft(loft(B, 1, {{0, 0.3f, 0.3f}, {0.6f, 0.85f, 0.85f}, {1, 1, 1}}, 0.35f, 1.f));
+    spike(P, vec3(0, P.mn.y + 0.6f, 0), vec3(0, P.mn.y - 0.6f, -1.2f), 0.3f, shadeCol(dark, 0.8f), 4);
+  });
+}
+
+// ------------------------------------------------------------------ 5: the Bloom Queen, a carnivorous bloom of the spore
+// worlds: a mound of roots and leaves, a thick stem with shelf fungi, a bulb whose spotted petals close over a glowing
+// heart and open wide while she stands open, four tendrils round her ending in toothed pods
+void shapeBloomQueen(Build& B) {
+  const u32 glow = glowCol(B.meanOf("core", rgbCol(255, 123, 232)));
+  const u32 leafC = shadeCol(B.meanOf("base", rgbCol(85, 107, 47)), 1.05f), capC = B.meanOf("pet0", rgbCol(90, 40, 90));
+  const u32 tooth = rgbCol(236, 226, 200), stemC = B.meanOf("stem", rgbCol(200, 190, 150));
+  if (Part* P = B.part("base")) {   // a mound of roots under a rosette of great leaves
+    Loft L = loft(B, 1, {{0, 1, 1}, {0.6f, 0.8f, 0.8f}, {1, 0.45f, 0.45f}}, 3.0f, 1.f, 0.5f);
+    L.dome[1] = 0.8f;
+    P->loft(L);
+    for (int i = 0; i < 7; i++) {
+      const float a = TAU * (i + 0.3f) / 7, c = std::cos(a), sn = std::sin(a), r0 = 3.2f, r1 = 9.5f + (i % 3) * 1.2f, w = 2.2f;
+      const vec3 dir(sn, 0, c), side(c, 0, -sn);
+      auto at = [&](float r, float y, float wv) { return dir * r + side * wv + vec3(0, y, 0); };
+      slab(*P, {at(r0, 1.6f, -0.6f), at((r0 + r1) * 0.45f, 0.5f, -w), at(r1 * 0.85f, 0.25f, -w * 0.7f), at(r1, 0.2f, 0), at(r1 * 0.85f, 0.25f, w * 0.7f), at((r0 + r1) * 0.45f, 0.5f, w), at(r0, 1.6f, 0.6f)},
+           vec3(0, 1, 0), 0.35f, i % 2 ? leafC : shadeCol(leafC, 0.88f));
+    }
+    for (int i = 0; i < 5; i++) {   // roots crawling out over the ground
+      const float a = TAU * (i + 0.8f) / 5;
+      const vec3 d(std::sin(a), 0, std::cos(a));
+      P->tube({{d * 4.0f + vec3(0, 1.2f, 0), vec3(0, 1, 0), 0.9f, 0.9f, stemC}, {d * 6.5f + vec3(0, 0.6f, 0), vec3(0, 1, 0), 0.6f, 0.5f, stemC}, {d * 8.6f + vec3(0, 0.25f, 0), vec3(0, 1, 0), 0.25f, 0.2f, shadeCol(stemC, 0.85f)}}, 5, true, true);
+    }
+  }
+  if (Part* P = B.part("stem")) {
+    P->loft(loft(B, 1, {{0, 1.14f, 1.14f}, {0.25f, 0.95f, 0.95f}, {0.7f, 0.86f, 0.86f}, {1, 0.92f, 0.92f}}, 1.4f, 1.f, 0.3f));
+    for (int i = 0; i < 3; i++) {   // shelf fungi up the stem
+      const float a = 1.3f + i * 2.2f, y = 3.0f + i * 2.6f;
+      const vec3 d(std::sin(a), 0, std::cos(a)), sd(std::cos(a), 0, -std::sin(a));
+      slab(*P, {d * 1.6f + sd * -1.6f + vec3(0, y, 0), d * 3.2f + sd * -1.2f + vec3(0, y + 0.3f, 0), d * 3.8f + vec3(0, y + 0.4f, 0), d * 3.2f + sd * 1.2f + vec3(0, y + 0.3f, 0), d * 1.6f + sd * 1.6f + vec3(0, y, 0)}, vec3(0, 1, 0), 0.7f, capC);
+    }
+    for (int i = 0; i < 4; i++) { const float a = i * 1.6f, y = 1.5f + i * 2.2f; const vec3 d(std::sin(a), 0, std::cos(a)); spike(*P, d * 1.8f + vec3(0, y, 0), d * 3.6f + vec3(0, y + 0.9f, 0), 0.4f, tooth, 4); }
+  }
+  if (Part* P = B.part("neck")) P->loft(loft(B, 1, {{0, 1.05f, 1.05f}, {0.5f, 0.85f, 0.85f}, {1, 1.0f, 1.0f}}, 1.1f, 1.f, 0.2f));
+  if (Part* P = B.part("bulb")) {   // the cup the petals rise from
+    Loft L = loft(B, 1, {{0, 0.5f, 0.5f}, {0.45f, 0.95f, 0.95f}, {1, 1.0f, 1.0f}}, 2.6f, 1.f, 0.5f);
+    L.dome[0] = 0.8f;
+    P->loft(L);
+    for (int i = 0; i < 6; i++) { const float a = TAU * i / 6 + 0.5f; lump(*P, vec3(std::sin(a) * 4.0f, 0.4f, std::cos(a) * 4.0f), vec3(0.9f, 0.7f, 0.9f), shadeCol(capC, 1.1f), 5); }
+  }
+  if (Part* P = B.part("core")) {   // the glowing heart, stamens round it
+    Loft L = loft(B, 1, {{0, 0.8f, 0.8f}, {0.6f, 1, 1}, {1, 0.5f, 0.5f}}, 1.4f, 1.f, 0.4f);
+    L.dome[1] = 1.0f;
+    P->loft(L);
+    for (int i = 0; i < 6; i++) { const float a = TAU * i / 6; const vec3 d(std::sin(a), 0, std::cos(a)); spike(*P, d * 1.4f + vec3(0, 3.0f, 0), d * 2.6f + vec3(0, 7.0f, 0), 0.25f, stemC, 4); lump(*P, d * 2.6f + vec3(0, 7.0f, 0), vec3(0.45f), glow, 5); }
+  }
+  B.each([](const RigPart& p) { return p.name.rfind("pet", 0) == 0; }, [&](Part& P) {   // a spotted petal, jagged at its tip
+    P.loft(loft(B, 1, {{0, 0.5f, 1}, {0.3f, 1.0f, 1}, {0.75f, 0.82f, 1, 0, -0.3f}, {1, 0.16f, 1, 0, -0.6f}}, 0.4f, 0.6f, 0.45f));
+    for (int k = -1; k <= 1; k++) spike(P, vec3(k * 1.0f, P.mx.y - 1.6f + std::abs(k) * 0.8f, -0.7f), vec3(k * 1.2f, P.mx.y - 2.4f + std::abs(k) * 0.6f, -2.2f), 0.32f, tooth, 4);
+  });
+  B.each([](const RigPart& p) { return p.name.rfind("ten", 0) == 0; }, [&](Part& P) {
+    const char seg = P.rig().name.back();
+    if (seg == 'c') {   // the biting pod
+      Loft L = loft(B, 1, {{0, 0.55f, 0.55f}, {0.45f, 1, 1}, {0.85f, 0.85f, 0.85f}, {1, 0.6f, 0.6f}}, 1.2f, 1.f, 0.4f);
+      L.dome[0] = 0.4f;
+      P.loft(L);
+      for (int i = 0; i < 6; i++) { const float a = TAU * i / 6; const vec3 d(std::sin(a), 0, std::cos(a)); spike(P, d * 1.1f + vec3(0, P.mx.y - 0.3f, 0), d * 0.3f + vec3(0, P.mx.y + 1.3f, 0), 0.3f, tooth, 4); }
+      lump(P, vec3(0, P.mx.y - 0.1f, 0), vec3(0.8f, 0.25f, 0.8f), glow, 6);
+    } else {
+      P.loft(loft(B, 1, {{0, 1, 1}, {0.5f, 0.86f, 0.86f}, {1, 0.92f, 0.92f}}, 0.8f, 1.f, 0.2f));
+      for (int i = 0; i < 2; i++) { const float a = 0.8f + i * 2.9f + (seg == 'b') * 1.2f, y = 1.6f + i * 2.4f; const vec3 d(std::sin(a), 0, std::cos(a)); spike(P, d * 0.8f + vec3(0, y, 0), d * 2.0f + vec3(0, y + 0.8f, 0), 0.3f, tooth, 4); }
+    }
+  });
+}
+
+// ------------------------------------------------------------------ 6: the Geode Choir, a geode split open round a singing
+// heart: two halves of a rough stone shell lined with crystal, teeth of crystal round their rims, a heart of glowing crystal
+// with an eye in it between them, five great shards circling it
+void shapeGeodeChoir(Build& B) {
+  const u32 glow = glowCol(B.meanOf("core", rgbCol(255, 150, 230))), lineC = B.meanOf("shellT", rgbCol(160, 140, 210));
+  const u32 crystal = shadeCol(rgbCol(196, 170, 255), 1.0f), crust = shadeCol(B.meanOf("shellT", rgbCol(150, 140, 160)), 0.85f);
+  if (Part* P = B.part("core")) {   // the heart: a crystal pointed at both ends, an eye in its front
+    Loft L = loft(B, 1, {{0, 0.12f, 0.12f}, {0.4f, 1, 1}, {0.62f, 0.92f, 0.92f}, {1, 0.12f, 0.12f}}, 1.6f, 0.f);
+    P->loft(L);
+    lump(*P, vec3(0, 0.2f, P->mn.z + 0.4f), vec3(1.5f, 1.5f, 0.6f), rgbCol(40, 20, 60), 8);   // (the iris)
+    gem(*P, vec3(0, 0.2f, P->mn.z - 0.1f), vec3(0, 0, -1), 0.7f, 1.0f, glowCol(rgbCol(255, 255, 255)), 6);   // (the pupil's light)
+  }
+  auto shell = [&](Part& P, bool top) {
+    std::vector<Key> k = {{0, 1, 1}, {0.35f, 0.95f, 0.95f}, {0.75f, 0.7f, 0.7f}, {1, 0.32f, 0.32f}};
+    if (!top) { for (Key& q : k) q.t = 1 - q.t; std::reverse(k.begin(), k.end()); }
+    Loft L = loft(B, 1, k, 4.2f, 1.f, 0.7f);
+    L.dome[top ? 1 : 0] = 1.0f;
+    P.loft(L);
+    const float rim = top ? P.mn.y : P.mx.y, out = top ? 1.f : -1.f;
+    for (int i = 0; i < 9; i++) {   // teeth of crystal round the rim, pointing in to the heart
+      const float a = TAU * i / 9 + (top ? 0 : 0.35f), r = 5.6f - (i % 2) * 0.6f;
+      const vec3 root(std::sin(a) * r, rim + out * 0.6f, std::cos(a) * r);
+      gem(P, root, vec3(-std::sin(a) * 0.7f, -out, -std::cos(a) * 0.7f), 0.9f - (i % 2) * 0.2f, 3.0f + (i % 3) * 0.8f, i % 3 ? crystal : lineC, 6);
+    }
+    for (int i = 0; i < 6; i++) {   // the rough outside: knobs of stone
+      const float a = TAU * i / 6 + 0.4f, y = rim + out * (2.6f + (i % 2) * 1.4f);
+      lump(P, vec3(std::sin(a) * 5.6f, y, std::cos(a) * 5.6f), vec3(1.4f, 1.0f, 1.4f), i % 2 ? crust : shadeCol(crust, 1.1f), 6, 0.4f);
+    }
+    if (!top) for (int i = 0; i < 4; i++) {   // crystals hanging under it
+      const float a = TAU * i / 4 + 0.7f, r = i ? 2.4f : 0.f;
+      gem(P, vec3(std::sin(a) * r, P.mn.y + 1.0f, std::cos(a) * r), vec3(0, -1, 0), 1.0f - (i ? 0.25f : 0.f), 4.6f - (i ? 1.4f : 0.f), crystal, 6);
+    }
+    else for (int i = 0; i < 3; i++) {   // and a cluster on its crown
+      const float a = TAU * i / 3 + 0.2f;
+      gem(P, vec3(std::sin(a) * 1.4f, P.mx.y - 0.8f, std::cos(a) * 1.4f), vec3(std::sin(a) * 0.4f, 1, std::cos(a) * 0.4f), 0.9f, 3.6f - i * 0.6f, crystal, 6);
+    }
+  };
+  if (Part* P = B.part("shellT")) shell(*P, true);
+  if (Part* P = B.part("shellB")) shell(*P, false);
+  B.each([](const RigPart& p) { return p.name.rfind("shard", 0) == 0; }, [&](Part& P) {
+    P.loft(loft(B, 1, {{0, 0.1f, 0.1f}, {0.3f, 1, 1}, {0.7f, 0.9f, 0.9f}, {1, 0.08f, 0.08f}}, 0.9f, 0.f));
+    gem(P, vec3(0.6f, -0.5f, 0.4f), vec3(0.5f, 0.8f, 0.2f), 0.5f, 2.6f, glow, 5);
+  });
+}
+
 } // namespace gd
 
 void guardianSpecies(std::vector<Species>& out) {
   out.push_back({"dune_maw", 12000, gd::shapeDuneMaw, false, 0, 0, nullptr, nullptr, true});
   out.push_back({"hollow_mother", 9000, gd::shapeHollowMother, false, 0, 0, nullptr, nullptr, true});
   out.push_back({"forge_titan", 9000, gd::shapeForgeTitan, false, 0, 0, nullptr, nullptr, true});
+  out.push_back({"swarm_mother", 9000, gd::shapeSwarmMother, false, 0, 0, nullptr, nullptr, true});
+  out.push_back({"bloom_queen", 11000, gd::shapeBloomQueen, false, 0, 0, nullptr, nullptr, true});
+  out.push_back({"geode_choir", 9000, gd::shapeGeodeChoir, false, 0, 0, nullptr, nullptr, true});
 }
 
 } // namespace dq::lpc

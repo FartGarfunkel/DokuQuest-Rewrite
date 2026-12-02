@@ -125,7 +125,7 @@ int main(int argc, char** argv) {
         const vec3 k((c & 1) ? hi.x : lo.x, (c & 2) ? hi.y : lo.y, (c & 4) ? hi.z : lo.z);
         for (auto& v : m.md.verts) if (glm::length(m.at(v) - k) < 0.05f) { corners++; break; }
       }
-      if (planes.size() <= 6 || corners > 2) boxes += " " + p.name;
+      if (planes.size() <= 6 || corners > 2) boxes += " " + p.name + "(" + std::to_string(planes.size()) + " planes, " + std::to_string(corners) + " of its box's corners)";
     }
     const float share = area > 0 ? (float)(square / area) : 1.f;
     const size_t tris = C.triangles(), budget = lowPolyCreatureBudget(*M);
@@ -138,7 +138,7 @@ int main(int argc, char** argv) {
     std::string loose;
     for (size_t i = 0; i < M->parts.size(); i++) {
       const RigPart& p = M->parts[i];
-      if (p.parent < 0) continue;
+      if (p.parent < 0 || p.role == "rod") continue;   // (a shard circling its heart is loose by design)
       const RigPart& q = M->parts[p.parent];
       const vec3 lo = p.pivot + p.min, hi = p.pivot + p.max;   // (in the parent's frame, its rest turn aside: near enough for a touch)
       const float g = std::max({q.min.x - hi.x, lo.x - q.max.x, q.min.y - hi.y, lo.y - q.max.y, q.min.z - hi.z, lo.z - q.max.z});

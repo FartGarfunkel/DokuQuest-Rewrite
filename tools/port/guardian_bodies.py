@@ -203,7 +203,88 @@ def hollow_mother(P, pal, h):
                   faces(leg, top=chitin), rest=[0, 0, 0.35 * s], role='sshin', limb='sleg%s%d' % (nm, i), side=s, idx=i)
     return R.model(), M
 
-BODIES = {'dune_maw': dune_maw, 'hollow_mother': hollow_mother, 'forge_titan': forge_titan}
+# ------------------------------------------------------------------ 4: the Swarm Mother, a winged queen of the egg worlds
+def swarm_mother(P, pal, h):
+    main, belly, accent, glow = pal
+    M = Mats('g_swarm', P)
+    from life_kit import Painter
+    chitin = M.turn('chitin', 'block/smooth_basalt', mix(main, accent, 0.2), 0.45)
+    dark = M.turn('dark', 'block/obsidian', mix(accent, main, 0.3), 0.35)
+    gut = M.turn('gut', 'block/honeycomb_block', mix(belly, main, 0.25), 0.45)
+    wing = M.put('wing', tint(Painter(P).surface('wing'), mix(belly, glow, 0.2), 0.7))
+    brood = M.turn('brood', 'block/shroomlight', glow)
+    R = Rig('swarm', 22.0, h, 13.0)
+    R.add('thorax', None, (0, 13.0, 0), (-3.6, -3.4, -3.8, 3.6, 3.6, 3.8), faces(chitin, top=chitin, bottom=dark), role='body')
+    R.add('head', 'thorax', (0, 1.0, -3.6), (-3.2, -3.0, -5.0, 3.2, 3.2, 0.6), faces(chitin, front=dark, bottom=dark), role='bhead', limb='head', rest=[-0.15, 0, 0])
+    R.pair('mand', 'head', (1.3, -2.2, -4.4), (-0.8, -0.9, -2.8, 0.8, 0.7, 0.4), faces(dark), rest=[0.2, 0.2, 0])
+    R.pair('ant', 'head', (1.2, 2.6, -3.4), (-0.4, 0, -0.4, 0.4, 7.0, 0.4), faces(dark), rest=[-0.9, 0.3, 0.2])
+    # the abdomen: great and egg-laden, hanging back and down, its glowing brood beneath
+    R.add('abdomen', 'thorax', (0, -0.6, 3.4), (-5.0, -5.2, -0.6, 5.0, 5.0, 15.0), faces(chitin, top=chitin, bottom=gut, back=dark), role='abdomen', rest=[-0.5, 0, 0])
+    R.add('brood', 'abdomen', (0, -4.6, 7.0), (-3.4, -2.4, -4.4, 3.4, 1.0, 4.6), brood, glow=True)
+    # two pairs of wings, veined and clear
+    R.pair('wingF', 'thorax', (2.6, 3.2, -1.6), (0, -0.25, -3.6, 17.0, 0.25, 3.6), wing, rest=[0, 0.25, 0.3], role='wing', limb='wingR', noCull=True)
+    R.pair('wingB', 'thorax', (2.6, 2.8, 1.4), (0, -0.25, -2.8, 13.0, 0.25, 2.8), wing, rest=[0, -0.25, 0.15], role='wing', limb='wingR', noCull=True)
+    # six legs folded under her, a joint at each knee
+    for i in range(3):
+        zz = -2.0 + i * 2.0
+        R.pair('leg%d' % i, 'thorax', (2.6, -2.6, zz), (-0.75, -6.0, -0.75, 0.75, 0.6, 0.75), faces(dark), rest=[0.3 - 0.35 * i, 0, 0.6])
+        R.pair('shin%d' % i, 'leg%dR' % i, (0, -6.0, 0), (-0.6, -6.5, -0.6, 0.6, 0.4, 0.6), faces(dark), rest=[0.2 + 0.25 * i, 0, -1.1])
+    return R.model(), M
+
+# ------------------------------------------------------------------ 5: the Bloom Queen, a carnivorous bloom of the spore worlds
+BLOOM_PETALS = 6
+def bloom_queen(P, pal, h):
+    main, belly, accent, glow = pal
+    M = Mats('g_bloom', P)
+    stem = M.turn('stem', 'block/mushroom_stem', mix(belly, main, 0.35), 0.5)
+    moss = M.turn('moss', 'block/moss_block', mix(main, accent, 0.2), 0.45)
+    cap = M.turn('cap', 'block/red_mushroom_block', mix(accent, main, 0.1), 0.6)
+    inner = M.turn('inner', 'block/mushroom_block_inside', mix(belly, glow, 0.35), 0.5)
+    vine = M.turn('vine', 'block/stripped_oak_log', mix(main, accent, 0.35), 0.45)
+    core = M.turn('core', 'block/shroomlight', glow)
+    R = Rig('bloom', 25.0, h, 2.0)
+    R.add('base', None, (0, 0, 0), (-6.0, 0, -6.0, 6.0, 2.6, 6.0), faces(moss, top=moss), role='body')
+    R.add('stem', 'base', (0, 2.0, 0.6), (-2.3, 0, -2.3, 2.3, 10.5, 2.3), faces(stem), rest=[0.08, 0, 0])
+    R.add('neck', 'stem', (0, 10.3, 0), (-1.9, 0, -1.9, 1.9, 5.5, 1.9), faces(stem), rest=[-0.22, 0, 0])
+    R.add('bulb', 'neck', (0, 5.3, -0.4), (-4.6, -1.2, -4.6, 4.6, 3.6, 4.6), faces(cap, top=inner, bottom=stem), role='head', limb='head', rest=[0.1, 0, 0])
+    R.add('core', 'bulb', (0, 3.2, 0), (-2.3, 0, -2.3, 2.3, 5.6, 2.3), core, glow=True)
+    # the petals round the core: closed into a pod over it, opening wide while it stands open (sim/guardian_pose.cpp)
+    import math
+    for i in range(BLOOM_PETALS):
+        a = 2 * math.pi * (i + 0.5) / BLOOM_PETALS
+        R.add('pet%d' % i, 'bulb', (round(3.3 * math.sin(a), 3), 2.6, round(3.3 * math.cos(a), 3)), (-2.4, 0, -0.9, 2.4, 9.0, 0.7),
+              [cap, cap, cap, cap, cap, inner], rest=[-0.42, round(a, 4), 0], idx=i)
+    # four tendrils round it, each ending in a hooked biting pod
+    for i in range(4):
+        a = 2 * math.pi * (i + 0.5) / 4
+        x, z = round(4.6 * math.sin(a), 3), round(4.6 * math.cos(a), 3)
+        R.add('ten%da' % i, 'base', (x, 1.6, z), (-1.1, 0, -1.1, 1.1, 6.4, 1.1), faces(vine), rest=[0.45, round(a, 4), 0], idx=i)
+        R.add('ten%db' % i, 'ten%da' % i, (0, 6.2, 0), (-0.95, 0, -0.95, 0.95, 5.6, 0.95), faces(vine), rest=[-0.35, 0, 0])
+        R.add('ten%dc' % i, 'ten%db' % i, (0, 5.4, 0), (-1.7, 0, -1.7, 1.7, 3.6, 1.7), faces(cap, top=inner), rest=[-0.45, 0, 0])
+    return R.model(), M
+
+# ------------------------------------------------------------------ 6: the Geode Choir, a geode split open round a singing heart
+CHOIR_SHARDS = 5
+def geode_choir(P, pal, h):
+    main, belly, accent, glow = pal
+    M = Mats('g_choir', P)
+    rock = M.turn('rock', 'block/calcite', mix(main, (150, 146, 156), 0.55), 0.5)
+    crust = M.turn('crust', 'block/tuff', mix(main, (110, 104, 118), 0.5), 0.45)
+    lining = M.turn('lining', 'block/amethyst_block', mix(main, accent, 0.25), 0.55)
+    heart = M.turn('heart', 'block/amethyst_block', mix(glow, belly, 0.25), 0.5)
+    shard = M.turn('shard', 'block/budding_amethyst', mix(main, glow, 0.35), 0.5)
+    R = Rig('geode', 21.0, h, 13.0)
+    R.add('core', None, (0, 13.0, 0), (-3.0, -3.2, -3.0, 3.0, 3.2, 3.0), heart, role='body', glow=True)
+    R.add('shellT', 'core', (0, 2.6, 0), (-7.2, 0, -7.2, 7.2, 6.4, 7.2), faces(rock, top=crust, bottom=lining))
+    R.add('shellB', 'core', (0, -2.6, 0), (-7.2, -6.6, -7.2, 7.2, 0, 7.2), faces(rock, bottom=crust, top=lining))
+    import math
+    for i in range(CHOIR_SHARDS):
+        a = 2 * math.pi * i / CHOIR_SHARDS
+        R.add('shard%d' % i, 'core', (round(10.5 * math.sin(a), 3), 0, round(10.5 * math.cos(a), 3)), (-1.3, -3.4, -1.3, 1.3, 3.4, 1.3), shard, role='rod', idx=i, glow=True)
+    return R.model(), M
+
+BODIES = {'dune_maw': dune_maw, 'hollow_mother': hollow_mother, 'forge_titan': forge_titan, 'swarm_mother': swarm_mother, 'bloom_queen': bloom_queen,
+          'geode_choir': geode_choir}
 
 def body(key, P, pal, h):
     """(model, Mats) for a guardian with a body of its own here; None for one still on its kit body"""
