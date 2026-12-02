@@ -19,11 +19,11 @@ void drawShipAlertStrip(ImDrawList* dl, ImVec2 o, ImVec2 b, float k) {
   if (now - at > 0.25 || now < at) { at = now; list = shipAlerts(*a.session->level, a.session->player); }
   if (list.empty()) return;
   if (a.session->player->realm != REALM_SHIP) {   // (off the ship: only your own suit's)
-    bool own = false; for (auto& x : list) own |= x.key == "air";
+    bool own = false; for (auto& x : list) own |= x.key == "air" || x.key == "crewair";
     if (!own) return;
   }
   std::string text;
-  for (const ShipAlert& x : list) { if (a.session->player->realm != REALM_SHIP && x.key != "air") continue; text += (text.empty() ? "" : "   \xC2\xB7   ") + x.text; }
+  for (const ShipAlert& x : list) { if (a.session->player->realm != REALM_SHIP && x.key != "air" && x.key != "crewair") continue; text += (text.empty() ? "" : "   \xC2\xB7   ") + x.text; }
   const int lvl = list[0].level;
   const ImU32 col = lvl >= SHIP_WARNING ? IM_COL32(255, 96, 80, 255) : IM_COL32(255, 196, 90, 255);
   const float fs = ImGui::GetFontSize() * 1.05f;

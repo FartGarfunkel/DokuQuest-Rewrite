@@ -139,7 +139,7 @@ NAME = [
 
 def ours(v):
     k = v['key']
-    if v.get('block') or k in THEIRS or v.get('planetLife') or 'spaceModel' in v: return False
+    if v.get('block') or k in THEIRS or v.get('planetLife') or 'spaceModel' in v or v.get('shipModule'): return False   # (a ship part draws its own module)
     if any(p in v for p in CONSUMABLE_PROPS) or CONSUMABLE_RX.search(k) or k in EATEN: return False
     if re.match(r'^unfinished_(helmet|chestplate|leggings|boots)$', k): return False   # (armour pieces: drawn as worn)
     if 'mobHead' in v: return False   # (the creature's own head: test_lowpoly_goods lists it)
