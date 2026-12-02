@@ -5,6 +5,7 @@
 // worlds also carry nebulite. A far world's card is made the first time it's asked for and kept; generators ask from
 // their own threads, so the cards are kept under a lock and never move once made.
 #include "gen/space_bodies.h"
+#include "gen/planet_record.h"
 #include "common/fs.h"
 #include "common/noise.h"
 #include "core/registry.h"
@@ -58,6 +59,32 @@ std::string syllableName(Rand& r) {
   return s;
 }
 
+// a world's notes from its record: its land, its sea, what its rock holds
+std::string recordNotes(const PlanetRecord& R) {
+  const Registry& G = reg();
+  std::string t = R.terrain;
+  if (const json k = terrainKinds().value("kinds", json::object()).value(R.terrain, json()); k.is_object()) t = k.value("name", t);
+  for (char& ch : t) ch = (char)std::tolower((unsigned char)ch);
+  std::string o = "Land of " + t + (R.rich ? ", towering" : "") + ".";
+  if (R.sea == "ocean") o += " Nearly all of it under its sea.";
+  else if (R.sea == "high") o += " A high sea over the low ground.";
+  else if (R.sea == "standard" || R.sea == "low") o += " Seas in the low ground.";
+  std::vector<std::string> finds;
+  for (const PlanetResource& p : R.resources) {
+    if (p.block == "iron_ore") continue;
+    const BlockId b = G.blockId(p.block);
+    std::string nm = b ? G.block(b).name : p.block;
+    if (p.tier == R.dominantTier) nm += " (rich)";
+    finds.push_back(nm);
+  }
+  if (!finds.empty()) {
+    o += " Iron near the top;";
+    for (size_t i = 0; i < finds.size(); i++) o += std::string(i ? (i + 1 == finds.size() ? " and " : ", ") : " ") + finds[i];
+    o += " deeper.";
+  }
+  return o;
+}
+
 struct Galaxy {
   std::vector<StarSystem> systems;
   std::map<std::string, json> cardJson;               // each far world's card, as data
@@ -81,55 +108,43 @@ Galaxy& galaxyLocked(i32 seed) {
     S.star = STARS[sk].kind; S.starCol = vec3(STARS[sk].r, STARS[sk].g, STARS[sk].b);
     S.jumpCost = 10 + 2 * S.ring; S.jumpSeconds = 40.f + 15.f * S.ring;
     S.station = i == 0 || hash32(seed, i, 77, 0x57A710) % 100 < 60;   // (about three stars in five keep a station; the nearest always does. Its own hash: the worlds stay as they were)
-    // its worlds: archetypes that turn up in its ring, by weight
-    std::vector<std::pair<std::string, int>> pool; int total = 0;
-    for (auto& [k, a] : A.items()) {
-      bool ok = false; for (const json& g : a.value("rings", json::array())) if (g.get<int>() == S.ring) ok = true;
-      if (ok) { pool.push_back({k, a.value("weight", 1)}); total += a.value("weight", 1); }
-    }
+    // its worlds: each one's record rolled from its address (gen/planet_record.h: its kind by the star's colour among the
+    // kinds that turn up in its ring, its land, palettes and resources; the far ring's rock carries nebulite), its card
+    // from that
+    const std::string starClass = planetKinds().value("starClasses", json::object()).value(S.star, std::string("amber"));
     const int n = std::min(FAR_PLANETS, r.i(2, 4));
     double orbitA = 0;   // (each world's orbit outward of the last: the system model, sim/system_model.h)
-    for (int j = 0; j < n && total > 0; j++) {
-      int w = (int)(r.next() % (u32)total); std::string arch;
-      for (auto& [k, wt] : pool) { if (w < wt) { arch = k; break; } w -= wt; }
-      const json& a = A[arch];
-      Rand rw(hash32(seed, i, j + 1, 0x77A2C1));
-      json c = json::object();
+    for (int j = 0; j < n; j++) {
       const std::string key = S.key + "p" + std::to_string(j);
+      PlanetAddress ad; ad.worldSeed = seed; ad.key = key; ad.system = S.key; ad.systemIndex = i; ad.body = j; ad.starClass = starClass; ad.ring = S.ring;
+      ad.coreLy = 45000 - 400.0 * S.ring;
+      const PlanetRecord rec = rollPlanet(ad);
+      const std::string arch = rec.card.value("archetype", std::string("barren"));
+      const json& a = rec.card;
+      json c = json::object();
       c["name"] = S.name + " " + ROMAN[j]; c["short"] = c["name"];
-      c["realm"] = REALM_FAR0 + i * FAR_PLANETS + j; c["tier"] = 2 + S.ring;
-      c["kind"] = resolve(a.value("kind", json("a world")), rw);
-      c["air"] = resolve(a.value("air", json("none")), rw);
-      c["gravity"] = resolve(a.value("gravity", json(1)), rw);
-      c["temp"] = resolve(a.value("temp", json::object()), rw);
-      c["rad"] = std::min(5, resolve(a.value("rad", json(0)), rw).get<int>() + (S.ring >= 3 ? 1 : 0));
-      c["dayDays"] = resolve(a.value("dayDays", json(1)), rw);
-      c["sky"] = resolve(a.value("sky", json::object()), rw);
+      c["realm"] = REALM_FAR0 + i * FAR_PLANETS + j; c["tier"] = rec.tier;
+      for (const char* k : {"kind", "air", "gravity", "temp", "dayDays", "sky"}) if (a.contains(k)) c[k] = a[k];
+      c["rad"] = std::min(5, a.value("rad", 0) + (S.ring >= 3 ? 1 : 0));
       c["orbitGlobe"] = a.value("orbitGlobe", 0);
-      c["notes"] = a.value("notes", std::string());
       c["trip"] = {{"seconds", 14 + 8 * j}, {"out", 2 + j / 2}, {"back", 2}};
-      json land = resolve(a.value("land", json::object()), rw);
-      // the far ring's worlds carry nebulite; the middle ring's now and then
-      if (S.ring >= 3 || (S.ring == 2 && rw.f() < 0.3)) {
-        if (!land.contains("ores")) land["ores"] = json::array();
-        land["ores"].push_back({{"block", "nebulite_ore"}, {"from", 6}, {"to", 70}, {"per", S.ring >= 3 ? 1.2 : 0.6}, {"size", 3}});
-        c["notes"] = c["notes"].get<std::string>() + " Nebulite deep in its rock.";
-      }
-      c["land"] = land;
+      c["land"] = rec.land;
+      if (!rec.storms.empty()) c["storms"] = rec.storms;
       c["life"] = a.value("life", json::array());
+      c["notes"] = recordNotes(rec);
       // a place or two to find: an old lander on the bare rock, a camp in the dust and the ice, a rig by the lava
       static const std::map<std::string, std::string> PLACE = {{"barren", "lander"}, {"dust", "camp"}, {"frost", "camp"}, {"ember", "rig"}};
       if (auto pk = PLACE.find(arch); pk != PLACE.end()) c["places"] = json::array({{{"kind", pk->second}, {"cell", 512}, {"chance", 0.35}}});
       c["system"] = S.key;
       c["archetype"] = arch;
+      c["biome"] = rec.biome;
       {   // its orbit and size, from a stream of their own (the numbers above stay as they were): the first world 0.42-0.67
           // out (the home world's orbit is 1), each next 1.45-1.85 times further; a little tilted; its radius by its kind
         Rand ro(hash32(seed, i, j + 1, 0x0B17A5));
         orbitA = j == 0 ? 0.42 + 0.25 * ro.f() : orbitA * (1.45 + 0.4 * ro.f());
         c["orbit"] = {{"a", std::round(orbitA * 1000) / 1000}, {"phase", std::round(ro.f() * 3600) / 10}, {"incl", std::round((ro.f() * 2 - 1) * 30) / 10}};
-        double lo = 0.01, hi = 0.015;
-        if (const json rr = a.value("radius", json()); rr.is_object() && rr.contains("range")) { lo = rr["range"][0].get<double>(); hi = rr["range"][1].get<double>(); }
-        c["radius"] = std::round((lo + (hi - lo) * ro.f()) * 10000) / 10000;
+        const double rad = a.value("radius", 0.0), wob = ro.f();   // (its radius rolled in the record; the stream still steps)
+        c["radius"] = rad > 0 ? std::round(rad * 10000) / 10000 : std::round((0.01 + 0.005 * wob) * 10000) / 10000;
       }
       G->cardJson[key] = c;
       S.worlds.push_back(key);

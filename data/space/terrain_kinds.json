@@ -1,0 +1,116 @@
+{
+ "_doc": "Our ten terrain kinds (gen/terrain_layers.h; docs/research/PROCGEN_OPEN_SPACE_NOTES.md 2.3, scaled to the 256-tall band: the reference's 400 m elevation is about 70 blocks here, its widths a quarter). Each kind is a list of layers on the datum (band-local y); a number written [lo, hi] is picked per planet between them (its seed: the same planet, the same land). role: what a biome may scale (data/space/planet_kinds.json terrainScale). sea: whether a sea can lie on it (the planet's sea class from its biome). rich: a rich world's elevation layers are taller by this. tunnels: winding cave tubes under the land, as well as the biome's caves.",
+ "version": 1,
+ "datum": 120,
+ "rich": 1.6,
+ "kinds": {
+  "floating_isles": {
+   "name": "Floating isles", "sea": true,
+   "layers": [
+    {"type": "noise", "role": "elevation", "height": 70, "width": 400, "octaves": 4},
+    {"type": "noise", "role": "base", "height": 7, "width": 150, "octaves": 3},
+    {"type": "noise", "role": "hills", "height": 12, "width": 125, "octaves": 4},
+    {"type": "noise", "role": "mountains", "height": 26, "width": 90, "octaves": 5, "mode": "lift", "shape": "ridged", "patches": {"ratio": 0.2, "size": 500}},
+    {"type": "noise", "role": "rock", "height": 2, "width": 12, "octaves": 2},
+    {"type": "shapes", "role": "boulders", "shape": "sphere", "cell": 64, "chance": 0.3, "w": [3, 5], "h": [3, 5], "sink": [-2, 1], "rough": 0.2},
+    {"type": "blobs", "role": "isles", "cell": 250, "chance": 0.6, "r": [16, 24], "h": [7, 10], "lift": [26, 36], "rough": 0.25}
+   ]
+  },
+  "canyons": {
+   "name": "Canyons", "sea": false,
+   "layers": [
+    {"type": "noise", "role": "elevation", "height": 70, "width": 400, "octaves": 4, "mode": "signed", "terraces": {"steps": 5, "sharp": 0.25}},
+    {"type": "noise", "role": "base", "height": 7, "width": 125, "octaves": 4, "shape": "ridged"},
+    {"type": "noise", "role": "hills", "height": 12, "width": 125, "octaves": 7},
+    {"type": "noise", "role": "mountains", "height": 26, "width": 125, "octaves": 4, "mode": "lift", "terraces": {"steps": 2, "sharp": 0.2}},
+    {"type": "canyons", "role": "canyons", "scale": 520, "width": 0.08, "depth": [34, 44]},
+    {"type": "noise", "role": "rock", "height": 2, "width": 12, "octaves": 2}
+   ]
+  },
+  "ravines": {
+   "name": "Mountain ravines", "sea": true,
+   "layers": [
+    {"type": "noise", "role": "elevation", "height": 70, "width": 500, "octaves": 6},
+    {"type": "noise", "role": "base", "height": 7, "width": 125, "octaves": 7, "shape": "ridged"},
+    {"type": "noise", "role": "hills", "height": 12, "width": 90, "octaves": 4},
+    {"type": "noise", "role": "mountains", "height": 30, "width": 125, "octaves": 6, "mode": "lift", "shape": "ridged", "erode": 0.4, "patches": {"ratio": 0.25, "size": 600}},
+    {"type": "canyons", "role": "ravines", "scale": 300, "width": 0.05, "depth": [22, 30]},
+    {"type": "shapes", "role": "boulders", "shape": "sphere", "cell": 48, "chance": 0.3, "w": [2, 4], "h": [2, 4], "sink": [-1, 1], "rough": 0.2}
+   ]
+  },
+  "arches": {
+   "name": "Huge arches", "sea": true,
+   "layers": [
+    {"type": "noise", "role": "elevation", "height": 70, "width": 620, "octaves": 4},
+    {"type": "noise", "role": "base", "height": 7, "width": 125, "octaves": 3},
+    {"type": "noise", "role": "hills", "height": 12, "width": 90, "octaves": 4},
+    {"type": "arches", "role": "arches", "cell": 300, "chance": 0.6, "span": [16, 28], "thick": [4, 7], "sink": [-4, -1]},
+    {"type": "blobs", "role": "isles", "cell": 300, "chance": 0.25, "r": [12, 18], "h": [6, 9], "lift": [18, 26], "rough": 0.2},
+    {"type": "shapes", "role": "boulders", "shape": "sphere", "cell": 56, "chance": 0.25, "w": [3, 4], "h": [3, 4], "sink": [-1, 1], "rough": 0.2}
+   ]
+  },
+  "strange": {
+   "name": "Strange lumps", "sea": false,
+   "layers": [
+    {"type": "noise", "role": "elevation", "height": 60, "width": 620, "octaves": 4},
+    {"type": "noise", "role": "base", "height": 7, "width": 200, "octaves": 3},
+    {"type": "noise", "role": "hills", "height": 2, "width": 25, "octaves": 2},
+    {"type": "shapes", "role": "lumps", "shape": "superformula", "cell": 150, "chance": 0.55, "w": [16, 26], "h": [14, 30], "sink": [-4, 0], "m": 5, "rough": 0.1},
+    {"type": "shapes", "role": "lumps", "shape": "superformula", "cell": 210, "chance": 0.4, "w": [10, 18], "h": [26, 42], "sink": [-4, 0], "m": 7},
+    {"type": "blobs", "role": "isles", "cell": 330, "chance": 0.3, "r": [18, 26], "h": [8, 12], "lift": [30, 42], "rough": 0.35}
+   ]
+  },
+  "craters": {
+   "name": "Craters", "sea": false,
+   "layers": [
+    {"type": "noise", "role": "elevation", "height": 70, "width": 500, "octaves": 4, "erode": 0.5},
+    {"type": "noise", "role": "base", "height": 4, "width": 125, "octaves": 3},
+    {"type": "noise", "role": "hills", "height": 12, "width": 90, "octaves": 4},
+    {"type": "shapes", "role": "mounds", "shape": "hemisphere", "cell": 400, "chance": 0.4, "w": [40, 64], "h": [18, 28], "sink": [-12, -6], "rough": 0.15},
+    {"type": "shapes", "role": "hollows", "shape": "sphere", "subtract": true, "cell": 360, "chance": 0.35, "w": [26, 44], "h": [14, 22], "sink": [4, 9], "rough": 0.1},
+    {"type": "craters", "role": "craters", "cell": 200, "count": 1, "rMin": 8, "rMax": 26, "depth": 0.55, "rim": 0.3}
+   ]
+  },
+  "caverns": {
+   "name": "Caverns", "sea": true, "tunnels": {"scale": 110, "width": 0.07, "from": 14, "under": 10},
+   "layers": [
+    {"type": "noise", "role": "elevation", "height": 55, "width": 1000, "octaves": 2},
+    {"type": "noise", "role": "base", "height": 26, "width": 300, "octaves": 4},
+    {"type": "noise", "role": "hills", "height": 12, "width": 90, "octaves": 4},
+    {"type": "noise", "role": "mountains", "height": 26, "width": 125, "octaves": 8, "mode": "lift", "patches": {"ratio": 0.4, "size": 500}},
+    {"type": "shapes", "role": "boulders", "shape": "sphere", "cell": 60, "chance": 0.3, "w": [3, 5], "h": [3, 5], "sink": [-1, 1], "rough": 0.2}
+   ]
+  },
+  "alpine": {
+   "name": "Alpine", "sea": true,
+   "layers": [
+    {"type": "noise", "role": "elevation", "height": 70, "width": 620, "octaves": 4},
+    {"type": "noise", "role": "base", "height": 7, "width": 200, "octaves": 3},
+    {"type": "noise", "role": "hills", "height": 12, "width": 90, "octaves": 4},
+    {"type": "noise", "role": "mountains", "height": [36, 46], "width": 250, "octaves": 6, "mode": "lift", "shape": "ridged", "erode": 0.5, "patches": {"ratio": 0.9, "size": 700}}
+   ]
+  },
+  "mesas": {
+   "name": "Flat pads", "sea": false,
+   "layers": [
+    {"type": "noise", "role": "elevation", "height": 70, "width": [600, 900], "octaves": 2, "terraces": {"steps": 3, "sharp": 0.3}},
+    {"type": "noise", "role": "base", "height": [7, 20], "width": 200, "octaves": 3},
+    {"type": "noise", "role": "hills", "height": 2, "width": 25, "octaves": 2},
+    {"type": "noise", "role": "mountains", "height": 26, "width": 90, "octaves": 4, "mode": "lift", "patches": {"ratio": 0.3, "size": 500}},
+    {"type": "shapes", "role": "pads", "shape": "cube", "cell": 120, "chance": 0.5, "w": [10, 18], "h": [10, 24], "sink": [-4, 2]}
+   ]
+  },
+  "dunes": {
+   "name": "Desert", "sea": false,
+   "layers": [
+    {"type": "noise", "role": "elevation", "height": 70, "width": 2000, "octaves": 4},
+    {"type": "noise", "role": "base", "height": 7, "width": 125, "octaves": 3, "erode": 0.5, "shape": "billow"},
+    {"type": "noise", "role": "hills", "height": 12, "width": 125, "octaves": 4},
+    {"type": "noise", "role": "mountains", "height": 26, "width": 90, "octaves": 4, "mode": "lift", "patches": {"ratio": 0.2, "size": 600}},
+    {"type": "shapes", "role": "domes", "shape": "hemisphere", "cell": 200, "chance": 0.4, "w": [12, 18], "h": [8, 14], "sink": [-3, 0]},
+    {"type": "shapes", "role": "spires", "shape": "cone", "cell": 260, "chance": 0.3, "w": [16, 24], "h": [24, 34], "sink": [-3, 0], "rough": 0.15},
+    {"type": "canyons", "role": "rivers", "scale": 1000, "width": 0.03, "depth": 16}
+   ]
+  }
+ }
+}
