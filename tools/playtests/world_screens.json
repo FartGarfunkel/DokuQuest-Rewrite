@@ -32,7 +32,7 @@
   {"wait": 20, "do": "expect", "wscreen": "engaged computer PROG"},
   {"wait": 30, "secs": 0.5, "do": "shot", "path": "ws_apps_prog.png"},
   {"do": "view", "mode": 2},
-  {"wait": 20, "do": "screenAim", "u": 0.5, "v": 0.061},
+  {"wait": 20, "do": "screenAim", "u": 0.417, "v": 0.061},
   {"wait": 5, "do": "mouse", "button": "left"},
   {"wait": 5, "do": "shot", "path": "ws_press_3p.png"},
   {"wait": 20, "do": "expect", "wscreen": "engaged computer SHIP"},

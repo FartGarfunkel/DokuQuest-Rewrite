@@ -382,6 +382,23 @@ SkyEnv landEnv(Level& lv, int dim, int realm, const Settings* st) {
 const Settings* g_settings = nullptr;
 } // namespace
 
+SkyEnv orbitSkyEnv(const LevelInfo& info, const std::string& place, const SkyTurn* turn) {
+  SkyEnv e;   // (as baseEnv's ship in orbit)
+  e.day = 1; e.zenith = rgb(0x000003); e.horizon = rgb(0x02030b); e.fog = rgb(0x000000); e.fogStart = 0.92f;
+  e.stars = 1; e.showSun = true; e.voidBelow = false; e.minLight = 0.22f;
+  e.realSky = true; e.moonSize = 0; e.space = true;
+  const SystemSkyView V = systemSkyView(info, place, true, e.globeDir, e.globeDist, turn);
+  e.globeDir = V.belowDir; e.globeDist = V.belowDist;
+  e.sunDir = V.sunDir;
+  fillBodies(e, V, false);
+  e.spaceGrad = true; e.gradK = 0.75f; e.sunDisc = V.sunAngRadius;
+  if (V.here >= 0) {
+    const SysBody& me = V.sys->bodies[V.here];
+    e.belowLook = &me.look; e.belowPole = V.herePole; e.belowSpin = (float)((me.look.seed % 628) / 100.0);
+  }
+  return e;
+}
+
 void setSkyFarRange(float b) { g_farRange = b; }
 float skyFarRange() { return g_farRange; }
 const SkyEnv& currentSkyEnv() { return g_env; }

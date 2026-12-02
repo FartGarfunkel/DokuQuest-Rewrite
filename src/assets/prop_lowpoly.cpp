@@ -106,6 +106,9 @@ const std::map<std::string, Builder>& builders() {
       {"mended_panel", {prop::mendedPanelP, 800}},
       {"holo_scan", {prop::holoScanP, 600, vec3(-0.5f), vec3(0.5f, 0.85f, 0.5f)}},
       {"holo_ship", {prop::holoShipP, 600, vec3(-0.5f), vec3(0.5f, 0.85f, 0.5f)}},
+      {"tether_post", {prop::tetherPostP, 600}},
+      {"oxygenator", {prop::oxygenatorP, 1200}},
+      {"oxygenator_on", {prop::oxygenatorOnP, 1200}},
   };
   return B;
 }
@@ -124,6 +127,7 @@ const std::map<std::string, PropOpening>& openings() {
     lk.hinge[0] = {vec3(-0.46f, 0, 0.34f), vec3(0, 1, 0), -1.9f};
     lk.hinge[1] = {vec3(0.46f, 0, 0.34f), vec3(0, 1, 0), 1.9f};
     m["kit_locker"] = lk;
+    PropOpening fab; fab.parts = 1; fab.printer = true; m["fabricator"] = fab;   // (its print head moves; the part on its bed is the real print)
     return m;
   }();
   return O;
@@ -154,6 +158,17 @@ std::vector<LVert> polyOf(const LQuad& q) {
 
 // keeps only the body (part -1) or one moving part of the model just built, and closes what the cut leaves open
 void cutOpening(Kit& K, const PropOpening& o, int part) {
+  if (o.printer) {   // the fabricator: its print head (the arm out over the bed, the head, its nozzle) apart; the model's half-made part gone
+    std::vector<LQuad> keep;
+    for (const LQuad& q : K.quads) {
+      vec3 c(0); for (const LVert& v : q.v) c += v.p; c *= 0.25f;
+      const bool head = std::fabs(c.x) < 0.07f && c.y > 0.34f && c.y < 0.62f && c.z > -0.24f && c.z < 0.07f;
+      const bool fake = c.y > 0.095f && c.y < 0.17f && std::fabs(c.x - 0.02f) < 0.17f && std::fabs(c.z - 0.03f) < 0.12f;
+      if (part < 0 ? (!head && !fake) : (part == 0 && head)) keep.push_back(q);
+    }
+    K.quads.swap(keep);
+    return;
+  }
   std::vector<LQuad> keep;
   vec3 lo(1e9f), hi(-1e9f);
   for (const LQuad& q : K.quads) for (const LVert& v : q.v) { lo = glm::min(lo, v.p); hi = glm::max(hi, v.p); }

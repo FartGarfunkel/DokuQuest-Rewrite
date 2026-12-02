@@ -41,6 +41,14 @@ float shipTransitLeft(Level& lv);            // seconds till it arrives
 std::vector<NavDest> navDestinations(Level& lv);
 // set off (the nav table's engage): false and a message to the player if it can't
 bool shipTravel(Level& lv, Player& p, const std::string& to);
+// for testing (sim/ship_debug.cpp: /ship and the computer's DEBUG page in creative): every repair up to n done at once as if
+// fitted by hand (the breaker thrown first), the tank filled; returns the repairs done. The tank set; a trip under way over
+// at once; beamed down to the world it's over; brought aboard
+int shipDebugRepair(Level& lv, Player* p, int upTo);
+void shipDebugFuel(Level& lv, int n);
+void shipDebugArriveNow(Level& lv);
+void shipDebugBeamDown(Level& lv, Player& p);
+void shipDebugBoard(Level& lv, Player& p);
 void shipTravelOrSend(Level& lv, Player& p, const std::string& to);   // a guest's course goes to the host (sim/content.cpp)
 // a fault in flight (sim/ship.cpp): "breaker", "coil", "leak"; "" when none
 std::string shipFaultKind(Level& lv);
@@ -52,6 +60,8 @@ bool shipRepairAt(Level& lv, Player* p, ivec3 at, RepairLine& out);   // the rep
 int shipRepairsDone(Level& lv);
 bool shipPowered(Level& lv);
 void shipStartFault(Level& lv, const std::string& kind);
+// woken aboard (a bed on the ship, sim/beds.h) before its deck is in: held where the bed is till it is
+void shipHoldAt(Level& lv, Player& p, vec3 at);
 
 // the keel (sim/ship_keel.cpp; data/space/keels.json): its Mk, the build zone round the hull (global y), a refit one Mk up
 // (the ship grows its piece for the new Mk; false and a message to the player, if one's given, when it can't)

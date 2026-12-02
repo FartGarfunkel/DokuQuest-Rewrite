@@ -145,6 +145,26 @@
     "flag": "warden_moon"
    },
    {
+    "item": "jet_tuning_1",
+    "n": 1,
+    "price": 40
+   },
+   {
+    "item": "jet_tuning_2",
+    "n": 1,
+    "price": 70
+   },
+   {
+    "item": "jet_reserve",
+    "n": 1,
+    "price": 45
+   },
+   {
+    "item": "jet_updraft",
+    "n": 1,
+    "price": 60
+   },
+   {
     "item": "tech_scanner",
     "n": 1,
     "price": 30
@@ -168,6 +188,11 @@
     "item": "tech_double_jump",
     "n": 1,
     "price": 44
+   },
+   {
+    "item": "tech_leap_jets",
+    "n": 1,
+    "price": 48
    }
   ],
   "buys": [
@@ -200,11 +225,6 @@
  },
  "shipyard": {
   "sells": [
-   {
-    "item": "keel_kit_mk2",
-    "n": 1,
-    "price": 160
-   },
    {
     "item": "fuel_tank",
     "n": 1,
@@ -574,7 +594,7 @@
     "Crude and frost brought in, cells handed out. That's the trade."
    ],
    "shipyard": [
-    "Hull parts, keel kits, the tools to fit them. All paid from your account.",
+    "Hull parts, fuel tanks, the tools to fit them. All paid from your account.",
     "Bring me ship scrap and I'll make it worth your while."
    ],
    "suit": [

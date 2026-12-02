@@ -13,7 +13,8 @@
 //   Repair     a burnt-out panel's readout: the repair it stands for, what it still wants from your bags, Fit (its use)
 //   Holo       a holo panel's sheet, the ship's systems holo (see-through): SHIP, POWER, REPAIRS
 //   Scan       the scan holo: SCAN (the world below: its kind, danger, air, warmth), SHIP
-//   Fab        the fabricator's holo: FAB (its power, the part the next repair wants; RECIPES: its use, the tablet's page)
+//   Fab        the fabricator's holo: FAB (what it makes, the chosen part's materials against your bag, PRINT: the part
+//              prints on its bed and waits there for your hand: sim/fabricator.h)
 #pragma once
 #include "ui/touch_screen.h"
 #include <string>
@@ -24,7 +25,7 @@ namespace dq {
 class GameSession;
 
 enum class SiteKind : u8 { Computer, HelmNav, HelmStatus, HelmPower, Kiosk, Terminal, PowerBoard, Breaker, Trade, Jobs, Repair, Holo, Scan, Fab, Count };
-enum class SApp : u8 { Run, Prog, Ship, Power, Log, Repairs, Nav, Trade, Jobs, Breaker, Fix, Scan, Fab };
+enum class SApp : u8 { Run, Prog, Ship, Power, Log, Repairs, Nav, Trade, Jobs, Breaker, Fix, Scan, Fab, Debug };
 const std::vector<SApp>& siteApps(SiteKind k);
 const char* siteKindName(SiteKind k);
 const char* appName(SApp a);

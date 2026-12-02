@@ -259,6 +259,13 @@ void applyReplicaState(Entity* e, const json& s, u32 myEid, Player* me) {
     if (const int f = s.value("qf", 0)) p->data["quiverFill"] = f; else p->data.erase("quiverFill");
     int pf = s.value("pf", 0);
     p->sneaking = pf & 1; p->sprinting = pf & 2; p->flying = pf & 4; p->swimming = pf & 8; p->crawling = pf & 16; p->dead = pf & 32;
+    if (p != me) {   // the pack on their back and its flames (render/pack_flames.h, render/dyn_light.cpp): drawn only, never saved
+      p->packFiring = pf & 64; p->packFlame = p->packFiring ? clampv(s.value("pl", 1.f), 0.f, 1.6f) : 0.f;
+      if (p->cape.empty()) p->cape.resize(1);
+      const std::string pk = s.value("pk", std::string());
+      if (pk.empty()) p->cape[0].clear(); else if (p->cape[0].id != pk) p->cape[0] = ItemStack(pk, 1);
+    }
+    if (p != me) { const json* ox = s.contains("ox") && s["ox"].is_array() && s["ox"].size() == 2 ? &s["ox"] : nullptr; p->airPct = ox ? (u8)std::clamp((*ox)[0].get<int>(), 0, 100) : 100; p->airFlags = ox ? (u8)((*ox)[1].get<int>() & 63) : 0; }   // (their air: sim/air_lines.h)
     p->activity = (u8)(s.value("ac", 0) & 7); p->typeRate = clampv(s.value("tr", 0.f), 0.f, 40.f);
     p->stationKind = (i8)s.value("wk", -1); p->workTap = (u8)s.value("wt", (int)p->workTap);
     if (s.contains("ws") && s["ws"].is_array() && s["ws"].size() == 3) { p->screenApp = (u8)s["ws"][0].get<int>(); p->screenSel = (u8)s["ws"][1].get<int>(); p->screenScroll = (u8)s["ws"][2].get<int>(); } else p->screenApp = 0;

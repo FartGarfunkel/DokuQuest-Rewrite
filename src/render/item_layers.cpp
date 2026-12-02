@@ -78,6 +78,7 @@ void registerHandsFurnaces();   // render/hands_furnaces.cpp
 void registerBurningFx();       // render/fire_fx.cpp
 void registerHandsChests();     // render/hands_chests.cpp
 void registerSkyBodiesLayer();  // render/sky_bodies.cpp
+void registerPackFlames();      // render/pack_flames.cpp
 
 void registerItemLayers() {
   static bool done = false;
@@ -96,6 +97,7 @@ void registerItemLayers() {
   registerPropLayer();           // render/prop_layer.cpp: the low-poly props where their blocks stand
   registerSkinLayer();           // render/skin_layer.cpp: the low-poly skin of rooms walled with frame blocks
   registerHullLayer();           // render/hull_layer.cpp: the ship's sculpted hull round its rooms (assets/ship_hull.h)
+  registerPackFlames();          // render/pack_flames.cpp: the flames out of a worn jetpack's or thruster pack's nozzles
   registerStationLayer();        // render/station_layer.cpp: a station's outside, round its rooms or in the sky (assets/station_hull.h)
   registerShipScreensLayer();    // render/ship_screens_layer.cpp: the ship kit's live status screens and power boards
   registerWorldScreensLayer();   // render/world_screens_layer.cpp: the screens used where they stand (ui/world_screens.h)
@@ -116,6 +118,7 @@ void registerItemLayers() {
   registerFurnaceLayer();   // fuel and fire inside furnaces (render/furnace_layer.cpp)
   registerFallenLayer();    // the fallen adventurers as real skeletons (render/fallen_layer.cpp)
   registerStrungLayer();    // chains and ropes strung between blocks (render/strung_layer.cpp)
+  registerAirLineLayer();   // the air line's cords, its posts' lamps, the ship's beam (render/air_line_layer.cpp)
   registerSpawnerLayer();   // the spinning monster inside a monster cage (render/spawner_layer.cpp)
   registerStationWorkLayer();
   registerStationCards(); registerCinematicHands(); // your arms at the crafting table scene (render/cinematic_hands.cpp)

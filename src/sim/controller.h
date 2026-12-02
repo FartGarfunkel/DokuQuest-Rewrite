@@ -9,6 +9,7 @@
 // drive remote players with the same code. Screens are asked for through the EventBus
 // ("screenOpen" [player, kind, opts]) and the UI calls back into the controller/inventory.
 #pragma once
+#include "sim/jetpack.h"
 #include "sim/hands.h"
 #include "sim/gameplay.h"
 #include "sim/combat.h"
@@ -50,7 +51,13 @@ public:
   double t = 0;                  // this controller's clock (the original's g.time)
   double lastJump = -10, interactAt = -10, carryHint = -10;
   bool ledgeTip = false, chewTip = false, ropeTip = false;
+  void packFx(float dt);   // the pack's burn, seen and heard (floating: its jets and the dampers' puffs)
+  void packOpts(MoveOpts& mo);   // the pack and its tech into the move's options (sim/jetpack.h)
+  PlayerInput floatInput(const MoveOpts& mo, const PlayerInput& in);   // floating: the dampening switched; the move's input
+  void packAfterMove(const MoveOpts& mo, float dt);   // the tank's refill, the pack's sounds and burn
+  PackStats packNow;       // the pack and its tech this step (sim/jetpack.h)
   float packFxT = 0;   // the next puff of the pack's burn (sim/space_move.cpp)
+  float packHissT = 0, packPuffT = 0, packWashT = 0, packWashA = 0; int puffSide = 1; bool adriftTip = false;   // (washT/A: the jet wash's next puffs, their turn)   // (floating: the jets' hiss, the dampers' puffs and which side puffs next; the first float's hint)
   bool usedOnEntity = false;   // (the use held down was spent on a creature or a cart: use())
   float fallDistSeen = 0;
   float breathAcc = 0;           // a breath of fog in the cold, every few seconds        // the fall we last wrote to Entity::fallDist

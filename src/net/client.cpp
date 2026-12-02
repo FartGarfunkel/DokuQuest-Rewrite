@@ -469,11 +469,13 @@ void NetClient::updateSub(Level& level, double dt) {
 
 void NetClient::sendMe() {
   Player& p = *me;
-  int f = (p.onGround ? 1 : 0) | (p.inWater ? 2 : 0) | (p.sneaking ? 4 : 0) | (p.sprinting ? 8 : 0) | (p.flying ? 16 : 0) | (p.swimming ? 32 : 0) | (p.crawling ? 64 : 0);
+  int f = (p.onGround ? 1 : 0) | (p.inWater ? 2 : 0) | (p.sneaking ? 4 : 0) | (p.sprinting ? 8 : 0) | (p.flying ? 16 : 0) | (p.swimming ? 32 : 0) | (p.crawling ? 64 : 0) |
+          (p.packFiring ? 128 : 0);   // (128: our pack burning, its flame "pl": render/pack_flames.h)
   json m = {{"x", r3(p.pos.x)}, {"y", r3(p.pos.y)}, {"z", r3(p.pos.z)}, {"vx", r3(p.vel.x)}, {"vy", r3(p.vel.y)}, {"vz", r3(p.vel.z)},
             {"r", r3(p.yaw)}, {"p", r3(p.pitch)}, {"b", r3(p.bodyYaw)}, {"rl", p.realm}, {"f", f}, {"hp", std::round(p.hp * 10) / 10},
             {"dead", p.dead ? 1 : 0}, {"sel", p.selected}, {"ct", nowSeconds()}};   // ct: when we were here (our clock: the host draws us by it)
   playerPoseInto(p, m);   // swings, digging, the bow, gliding, a ledge, a ladder, what's in our arms
+  if (p.packFiring) m["pl"] = r3(p.packFlame);
   {   // what's in our hands and on us, at once (the host's copy of our bags only changes when we save them)
     const ItemStack& h = p.inv[clampv(p.selected, 0, INV_MAIN - 1)];
     m["hd"] = h.empty() ? std::string() : h.id; if (!h.empty()) if (std::string k = partToolModelKey(h); !k.empty()) m["hm"] = k;
@@ -496,6 +498,7 @@ void NetClient::sendMe() {
   }
   // the combat batch (sim/combat_rpg.h): our game rolls and raises the shield, the host's decides the hits, so it has to know
   m["st"] = std::round(p.stamina * 10) / 10;
+  if (p.airFlags || p.airPct < 100) m["ox"] = json::array({p.airPct, p.airFlags});   // our air (sim/air_lines.h): the crew's warnings, the cord to our belt
   if (p.dodgeT > 0) { m["dg"] = r3(p.dodgeT); m["dy"] = r3(p.dodgeYaw); }
   if (p.blockT > 0) m["bk"] = r3(p.blockT);
   if (p.atkMove) { m["am"] = p.atkMove; m["at"] = r3(p.atkT); m["ay"] = r3(p.atkYaw); m["ap"] = r3(p.atkPitch); if (p.atkOff) m["ao"] = 1; }   // a swing (sim/attack_moves.h): drawn on the others' screens

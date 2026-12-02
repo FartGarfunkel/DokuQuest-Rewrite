@@ -1,6 +1,7 @@
 // sim/player.cpp — port of game/player.js (Player.move, climbStep, health, XP, save) and
 // game/movement.js (ledge shimmy, coyote time, jump buffering).
 #include "sim/player.h"
+#include "sim/jetpack.h"
 #include "sim/gear_stats.h"
 #include "sim/tech.h"
 #include "sim/land_physics.h"
@@ -18,7 +19,7 @@ namespace dq {
 Player::Player() {
   type = "player"; w = PLAYER_W; h = PLAYER_H; hp = maxHp = 20;
   inv.resize(INV_MAIN); armor.resize(INV_ARMOR); offhand.resize(INV_OFFHAND);
-  back.resize(1); shield.resize(1); hook.resize(1); charm.resize(1); cape.resize(1); quiver.resize(1); ender.resize(INV_ENDER); suit.resize(3); clothes.resize(10); tech.resize(3);
+  back.resize(1); shield.resize(1); hook.resize(1); charm.resize(1); cape.resize(1); quiver.resize(1); ender.resize(INV_ENDER); suit.resize(3); clothes.resize(10); tech.resize(6);   // (tech: three active slots, three pack sockets: sim/jetpack.h)
   stats = {{"blocksMined", 0}, {"mobsKilled", 0}, {"bossesKilled", 0}, {"deaths", 0}};
 }
 
@@ -232,6 +233,7 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
     const float ds = std::sin(techDashYaw), dc = std::cos(techDashYaw);
     vel.x = -ds * tech::DASH_SPEED; vel.z = -dc * tech::DASH_SPEED;
     vel.y = std::max(vel.y, 0.f);
+  } else if (leapT > 0 && !flying) {   // the Leap Jets' leap: the pack carries you, the air doesn't slow you to a walk (sim/jetpack.cpp)
   } else {
     vel.x += (tx - vel.x) * k; vel.z += (tz - vel.z) * k;
   }
@@ -272,13 +274,9 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
     // lifts you (with sneak held too, it holds you where you are at half the burn)
     const bool freshJump = inp.jump && !packWasJump;
     packWasJump = inp.jump;
-    // the Double Jump (sim/tech.h): a fresh press in the air, unless a jetpack with fuel takes it
-    if (freshJump && !onGround && airT > 0.08f && !(opts.pack && packFuel > 0) && techAirJump(*this)) {}
-    if (opts.pack && opts.packLift * 1.f > opts.gravity && !onGround && inp.jump && packFuel > 0 && (airT > 0.3f || freshJump || vel.y < 0)) {
-      if (sneaking) { vel.y += (0.f - vel.y) * std::min(1.f, 6 * dt); packFuel -= dt * 0.5f; }
-      else { vel.y += opts.packLift * GRAVITY * dt; vel.y = std::min(vel.y, opts.packClimb); packFuel -= dt; }
-      packFuel = std::max(0.f, packFuel); packFiring = true; hasFallStart = false;
-    }
+    // the Double Jump (sim/tech.h): a fresh press in the air, unless a jetpack that can lift you takes it
+    if (freshJump && !onGround && airT > 0.08f && !(opts.pack && opts.packLift > opts.gravity && packFuel >= jetModel().minLight) && techAirJump(*this)) {}
+    jetpackStep(*this, wd, inp, opts, dt, freshJump);   // (sim/jetpack.h: the pack lit, or the Leap Jets' leap)
     if (vel.y < -60) vel.y = -60;
     if (c.web) vel.y = std::max(vel.y, -1.f);
     if (c.leaves) { vel.y = std::max(vel.y, -5.f); hasFallStart = false; }   // the branches break your fall
@@ -412,7 +410,7 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
 }
 
 MoveInfo Player::move(const World& wd, const PlayerInput& inp, float dt, const MoveOpts& opts) {
-  packFiring = false;
+  packFiring = false; adrift = false; packPush = packFix = vec3(0); packBoost = false; packFlame = 0; leapStarted = false; packDry = false;
   if (opts.zeroG && !flying && mode != "spectator" && !ropeHold) {
     // magnetic boots on the hull: walk held to it, a little slower (jump lets go); else adrift
     if (opts.magBoots && !inp.jump && magFooting(wd)) {
@@ -468,11 +466,12 @@ json Player::save() const {
   json j = Entity::save();
   j["name"] = name; j["skin"] = skin; j["mode"] = mode; j["flying"] = flying; if (landCubes) j["landCubes"] = true;
   j["x"] = pos.x; j["y"] = pos.y; j["z"] = pos.z; j["dim"] = jsFromDim(dimOfY(ifloor(pos.y)));
-  j["health"] = hp; j["maxHealth"] = maxHp; j["xp"] = xp; j["level"] = level; j["hv"] = 2;  j["heartCrystals"] = heartCrystals; j["air"] = air; j["suitTank"] = suitTank; j["packFuel"] = packFuel; j["exposure"] = exposure; j["dose"] = dose;
+  j["health"] = hp; j["maxHealth"] = maxHp; j["xp"] = xp; j["level"] = level; j["hv"] = 2;  j["heartCrystals"] = heartCrystals; j["air"] = air; j["suitTank"] = suitTank; j["suitReserve"] = suitReserve; j["packFuel"] = packFuel; j["exposure"] = exposure; j["dose"] = dose;
   j["stamina"] = stamina; j["secondChance"] = secondChanceCd;
   j["inv"] = {{"main", slotsToJson(inv)}, {"armor", slotsToJson(armor)}, {"back", slotsToJson(back)}, {"off", slotsToJson(offhand)},
               {"hook", slotsToJson(hook)}, {"shield", slotsToJson(shield)}, {"charm", slotsToJson(charm)}, {"cape", slotsToJson(cape)}, {"quiver", slotsToJson(quiver)}, {"ender", slotsToJson(ender)}, {"suit", slotsToJson(suit)}, {"clothes", slotsToJson(clothes)}, {"tech", slotsToJson(tech)}, {"selected", selected}};
   if (clothesSet) j["clothesSet"] = true;
+  if (dampOff) j["drift"] = true;   // (the pack's dampening switched off: sim/space_move.cpp)
   j["fuel"] = fuel;
   j["spawn"] = spawnPoint.y < 0 ? json() : json::array({spawnPoint.x, spawnPoint.y, spawnPoint.z});
   j["spawnDim"] = spawnPoint.y < 0 ? 0 : jsFromDim(dimOfY(ifloor(spawnPoint.y)));
@@ -489,9 +488,10 @@ void Player::load(const json& j) {
   name = j.value("name", name); skin = j.value("skin", skin); mode = j.value("mode", mode); flying = j.value("flying", false); landCubes = j.value("landCubes", false);
   num("x", pos.x); num("y", pos.y); num("z", pos.z); num("yaw", yaw); num("pitch", pitch);
   num("health", hp); num("maxHealth", maxHp); num("fuel", fuel);
-  suitTank = j.value("suitTank", -1.f); packFuel = j.value("packFuel", 0.f); exposure = j.value("exposure", 0.f); dose = j.value("dose", 0.f);
+  suitTank = j.value("suitTank", -1.f); suitReserve = j.value("suitReserve", -1.f); packFuel = j.value("packFuel", 0.f); exposure = j.value("exposure", 0.f); dose = j.value("dose", 0.f);
   xp = j.value("xp", 0); level = j.value("level", 0);
   clothesSet = j.value("clothesSet", false);
+  dampOff = j.value("drift", false);
   if (j.contains("inv") && j["inv"].is_object()) {
     const json& o = j["inv"];
     slotsFromJson(o.value("main", json()), inv); slotsFromJson(o.value("armor", json()), armor); slotsFromJson(o.value("back", json()), back);
@@ -499,7 +499,7 @@ void Player::load(const json& j) {
     slotsFromJson(o.value("cape", json()), cape); slotsFromJson(o.value("quiver", json()), quiver); slotsFromJson(o.value("ender", json()), ender);
     slotsFromJson(o.value("suit", json()), suit); if (suit.size() < 3) suit.resize(3);
     slotsFromJson(o.value("clothes", json()), clothes); if (clothes.size() < 10) clothes.resize(10);
-    slotsFromJson(o.value("tech", json()), tech); if (tech.size() < TECH_SLOTS) tech.resize(TECH_SLOTS);   // (the suit's tech: sim/tech.h)
+    if (tech.size() < TECH_ALL) tech.resize(TECH_ALL); slotsFromJson(o.value("tech", json()), tech);   // (the suit's tech: sim/tech.h)
     selected = clampv(o.value("selected", 0), 0, 8);
   } else {   // the engine foundation's first format
     if (j.contains("inv")) slotsFromJson(j["inv"], inv);

@@ -16,6 +16,8 @@ bool initCore(const CoreOptions& o) {
   registerCreatures();
   registerModApi();
   registerWeatherSystem();
+  registerShipDebug();   // /ship: the ship for testing (sim/ship_debug.cpp)
+  registerShipSalvage();   // wrecks on the other worlds give up ship parts now and then (sim/ship_salvage.cpp)
   registerShipBuilder();   // the station workshop's builder (sim/ship_builder.h)
   registerPortals();
   registerMagic();
