@@ -15,8 +15,10 @@
 //                          land by itself (free flight, sim/ship_fly.h); you're put aboard
 //   /ship fly [orbit|space|aim <body>] where it flies now; parked in orbit again; from orbit out flying in space; the nose
 //                          on a body (in space)
+//   /ship pirates [n]      a pirate raid now, one to three of them (sim/space_traffic.h)
 #include "sim/ship.h"
 #include "sim/ship_fly.h"
+#include "sim/space_traffic.h"
 #include "sim/trail.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -118,6 +120,10 @@ void registerShipDebug() {
       const ShipPose& s = shipPoseOf(lv);
       char b[200]; snprintf(b, sizeof b, "%s (%s) over %s, %.0f b/s, %.0f up, at %.1f %.1f %.1f", flyModeName(I.mode), flyPhaseName(I.phase), I.body.c_str(), I.speed, I.altitude, s.p.x, s.p.y, s.p.z);
       return b;
+    }
+    if (op == "pirates") {   // a raid now, where the ship is (sim/space_traffic.h)
+      const int n = a.size() >= 2 ? std::atoi(a[1].c_str()) : 0;
+      return pirateRaidStart(lv, n) ? std::string("Pirates drop out of a red flash") : std::string("No raid: the ship must be out in space (not docked, not under way), with none on already");
     }
     if (op == "list") {
       std::string out = "From " + shipOrbitName(lv) + ":";

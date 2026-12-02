@@ -1,4 +1,7 @@
 // sim/content.cpp — the content features' shared helpers and the ContentSystem that drives them.
+#include "sim/space_places.h"
+#include "sim/derelict.h"
+#include "sim/space_traffic.h"
 #include "sim/trail.h"
 #include "sim/ship_hold.h"
 #include "sim/ship_builder.h"
@@ -189,6 +192,15 @@ public:
       }
       // a guest's multitool bolt or beam on a creature (sim/multitool.h: checked there, in its reach)
       if (args.is_object() && args.value("k", "") == "mtHit" && args.contains("e") && args["e"].is_number_integer()) multitoolHostHit(lv, *p, (u32)args["e"].get<i64>(), args.value("burn", false));
+      // a guest's bolt on a raiding pirate (sim/space_traffic.h: checked there)
+      if (args.is_object() && args.value("k", "") == "pirate" && args.contains("i") && args["i"].is_number_integer() && p->realm == REALM_SHIP)
+        pirateHit(lv, *p, args["i"].get<int>(), std::clamp(args.value("d", 0.f), 0.f, 20.f));
+      // a guest's beam or bolt on a derelict's floater or turret (sim/derelict.h: checked there)
+      if (args.is_object() && args.value("k", "") == "dhz" && args.contains("id") && args["id"].is_number_integer())
+        derelictHazardHit(lv, *p, args["id"].get<u32>(), std::clamp(args.value("dt", 0.f), 0.f, 1.f));
+      // a guest's beam on an asteroid (sim/space_places.h: checked there, in its reach, at most a second at a time)
+      if (args.is_object() && args.value("k", "") == "rock" && args.contains("f") && args["f"].is_string() && args.contains("i") && args["i"].is_number_integer())
+        spaceRockBeamHost(lv, *p, args["f"].get<std::string>(), args["i"].get<int>(), std::clamp(args.value("dt", 0.f), 0.f, 1.f));
       // a guest's deal or job at the waystation (sim/station.h): only aboard it, and checked
       if (args.is_object() && args.value("k", "") == "stationDeal" && isStationRealm(p->realm) && args.contains("stall") && args["stall"].is_string() && args.contains("item") && args["item"].is_string()) {
         const int i = stationLineIndex(lv, args["stall"].get<std::string>(), args["item"].get<std::string>(), args.value("sells", true));

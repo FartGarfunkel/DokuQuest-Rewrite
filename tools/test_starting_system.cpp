@@ -4,6 +4,7 @@
 // order; each repair's needs can be had on the worlds the ship reaches by then, and each one off home needs its own
 // world's; each world's suit is to be had before you first go; every new creature has its low-poly model, every new
 // item its low-poly shape, every new plant its own shape; the giant's land is islands over a cloud deck.
+#include "gen/asteroids.h"
 #include "sim/system_model.h"
 #include "sim/ship.h"
 #include "sim/level.h"
@@ -92,7 +93,7 @@ int main(int argc, char** argv) {
     ship = json{{"power", true}, {"orbit", "home"}};
     auto canGo = [&](int level, int fuel, const std::string& from) {
       ship["level"] = level; ship["fuel"] = fuel; ship["orbit"] = from;
-      std::set<std::string> s; for (const NavDest& d : navDestinations(*lv)) if (d.can && !d.jump && !d.crawl) s.insert(d.key);
+      std::set<std::string> s; for (const NavDest& d : navDestinations(*lv)) if (d.can && !d.jump && !d.crawl && !isSpacePlaceKey(d.key)) s.insert(d.key);   // (the bodies: the fields and derelicts off them are sim/space_places.h's)
       return s;
     };
     const auto at3 = canGo(3, 12, "home"), at4 = canGo(4, 12, "home"), at5 = canGo(5, 12, "home"), at7 = canGo(7, 40, "home");

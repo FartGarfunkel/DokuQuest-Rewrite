@@ -22,6 +22,7 @@ std::string salvageWealth(int realm);                                   // poor 
 SalvageLoot wreckLoot(i32 worldSeed, int realm, ivec3 at, const std::string& kind);   // what that wreck gives up
 std::vector<std::string> salvageTables();                               // (tests: every table's name)
 std::vector<std::string> salvageModulesOfKind(const std::string& kind, bool cockpits);
+std::string salvageGoodOf(const std::string& cat, u64 seed);            // a made trade good of the market's of a kind ("" none)
 void registerShipSalvage();                                             // the drops hook (core/init.cpp)
 
 } // namespace dq
