@@ -80,7 +80,7 @@ public:
       if (const char* w = std::getenv("DQ_MENU_PLACE"); w && *w) {   // (shots: "moon", "station", "ship"; "station@0.25": a quarter of the way through the day)
         std::string ws = w; LevelInfo li = mp.info;
         if (const size_t at = ws.find('@'); at != std::string::npos) { li.time = std::atof(ws.c_str() + at + 1) * DAY_LEN; ws.resize(at); }
-        MenuPlace o = menuPlaceNamed(ws, li); o.world = mp.world; mp = o;
+        MenuPlace o = menuPlaceNamed(ws, li); o.world = mp.world; o.folder = mp.folder; mp = o;
       }
       scene.start(mp, a.height > 0 ? (float)a.width / a.height : 16.f / 9.f);
     }
@@ -130,7 +130,7 @@ public:
         text(dl, F_HUGE, p1 + o, c, w1, 0, k); text(dl, F_HUGE, p2 + o, c, w2, 0, k);
       }
       const ImVec2 sh(0, std::max(2.f, 3 * z));
-      text(dl, F_HUGE, p1 + sh, IM_COL32(0, 10, 28, 230), w1, 0, k); text(dl, F_HUGE, p2 + sh, IM_COL32(0, 10, 28, 230), w2, 0, k);
+      text(dl, F_HUGE, p1 + sh, IM_COL32(0, 10, 28, 230), w1, 0, k); text(dl, F_HUGE, p2 + sh, IM_COL32(0, 10, 29, 230), w2, 0, k);   // (each word's own shadow: read as such)
       text(dl, F_HUGE, p1, IM_COL32(255, 217, 135, 255), w1, 0, k); text(dl, F_HUGE, p2, IM_COL32(232, 244, 255, 255), w2, 0, k);
       // a lit rule under it, fading at its ends
       const float ry = y + s1.y * 0.96f, rw = tw * 0.62f, cx = W * 0.5f, rh = std::max(1.f, 1.5f * z);

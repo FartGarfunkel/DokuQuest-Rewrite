@@ -481,6 +481,7 @@ void App::frameLoop() {
         if (glassIt) glassSpans.push_back({w0, bookUiWindowsBegun()});
       }
       uiAfterScreens(*this);   // the menu tab strip (ui/ui_main.cpp)
+      if (!session) drawMenuToasts(*this);   // (no HUD with no world: a failed join's word, the host gone, on the title)
       if (bookUiStationOn(*this)) { bookUiRender(*this, true); bookUiDrawScreenTip(); bookUiDebugQuad(ImGui::GetForegroundDrawList()); }   // at a station: your bag in the journal in your off hand
     }
     ui::oskGame(*this);      // the on-screen keyboard while a controller player edits a text box (ui/osk.cpp)

@@ -12,6 +12,7 @@
 //   far off       past the model's farFrom blocks, its silhouette alone (the masses, a few hundred triangles)
 // What it costs: one draw for the body and one a moving part, one for the plumes; the light under its corners is looked up
 // again twice a second and uploaded only when it changed.
+#include "render/hull_layer.h"
 #include "sim/ship_lift.h"
 #include "client/session.h"
 #include "client/app.h"
@@ -67,10 +68,24 @@ public:
     if (!f.cam.frustum.sphere(rel + mid, glm::length(M->hi - M->lo) * 0.5f + 8.f)) return;
     visible = true;
     farView = glm::length(rel + mid) > M->farFrom;
+    drawModel(f, glm::translate(mat4(1), rel));
+  }
+  // the title's view (render/hull_layer.h ShipHullPicture): the same model drawn with no world open, at m
+  void drawStandalone(const hull::Model& M, const FrameCtx& f, const mat4& m, float burnK, double dt) {
+    if (failed || (!shader.ok() && !shader.load("ship_hull.glsl", "ship_hull.glsl"))) { failed = true; return; }
+    const TileSet& ts = app->tiles;
+    const std::string stamp = ts.packName + "#" + std::to_string(ts.count);
+    if (&M != model || stamp != tilesStamp) { model = &M; tilesStamp = stamp; build(ts); }   // (its corners lit as under the open sky: build's)
+    deploy = 0; burn = burnK; plume = burnK; farView = false; visible = true; clock += dt;
+    drawModel(f, m);
+    drawModelClear(f, m);
+  }
+  // the body and its moving parts (or far off its silhouette) at m
+  void drawModel(const FrameCtx& f, const mat4& m) {
+    const hull::Model* M = model;
     setup(f);
     GLboolean cull = glIsEnabled(GL_CULL_FACE);
     glEnable(GL_DEPTH_TEST); glDepthMask(GL_TRUE); glEnable(GL_CULL_FACE); glCullFace(GL_BACK);
-    const mat4 m = glm::translate(mat4(1), rel);
     shader.set("uModel", m); shader.set("uPlume", 0.f);
     if (farView) farMesh.mesh.draw();
     else {
@@ -86,13 +101,18 @@ public:
     if (!cull) glDisable(GL_CULL_FACE);
   }
   void drawTranslucent(GameSession& s, const FrameCtx& f) override {
-    if (!visible || !model || farView || plume < 0.02f || !plumes.mesh.indexCount()) return;
+    if (!visible || !model || farView) return;
+    drawModelClear(f, glm::translate(mat4(1), rel));
+  }
+  // what's drawn over what's behind it (the plumes) at m
+  void drawModelClear(const FrameCtx& f, const mat4& m) {
+    if (plume < 0.02f || !plumes.mesh.indexCount()) return;
     setup(f);
     GLboolean cull = glIsEnabled(GL_CULL_FACE);
     glDisable(GL_CULL_FACE); glEnable(GL_DEPTH_TEST); glDepthMask(GL_FALSE);
     glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE);
     const float flicker = 0.9f + 0.06f * std::sin((float)clock * 31.f) + 0.04f * std::sin((float)clock * 13.f + 1.7f);
-    shader.set("uModel", glm::translate(mat4(1), rel)); shader.set("uPlume", plume * flicker);
+    shader.set("uModel", m); shader.set("uPlume", plume * flicker);
     plumes.mesh.draw();
     shader.set("uPlume", 0.f);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(GL_TRUE);
@@ -195,5 +215,10 @@ private:
 }  // namespace
 
 void registerHullLayer() { registerRenderLayer([](GameSession& s) { return std::make_shared<HullLayer>(&s.app); }); }
+
+struct ShipHullPicture::Impl { HullLayer layer; explicit Impl(App* a) : layer(a) {} };
+ShipHullPicture::ShipHullPicture(App& a) : impl_(std::make_unique<Impl>(&a)) {}
+ShipHullPicture::~ShipHullPicture() = default;
+void ShipHullPicture::draw(const hull::Model& M, const FrameCtx& f, const mat4& model, float burn, double dt) { impl_->layer.drawStandalone(M, f, model, burn, dt); }
 
 } // namespace dq

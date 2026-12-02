@@ -54,13 +54,14 @@ bool shipAssemblyFromJson(const json& j, ShipAssembly& out) {
   return !out.spine.empty();
 }
 
-bool shipAssemblyOf(Level& lv, ShipAssembly& out) {
-  const std::string design = shipDesignOf(lv);
-  const json& rec = lv.info.data["ship"];
+bool shipAssemblyOf(Level& lv, ShipAssembly& out) { return shipAssemblyOfInfo(lv.info, lv.folder, out); }
+bool shipAssemblyOfInfo(LevelInfo& info, const fs::path& folder, ShipAssembly& out) {
+  const std::string design = shipDesignOfInfo(info, folder);
+  const json& rec = info.data["ship"];
   if (rec.is_object() && rec.contains("assembly") && shipAssemblyFromJson(rec["assembly"], out)) return true;
-  const json& rules = lv.info.rules;
-  if (rules.is_object() && rules.contains("shipAssembly") && rules["shipAssembly"].is_string() && shipAssembly(rules["shipAssembly"].get<std::string>(), lv.info.seed, out)) return true;
-  return shipAssembly(design, lv.info.seed, out, shipCutsOf(lv));
+  const json& rules = info.rules;
+  if (rules.is_object() && rules.contains("shipAssembly") && rules["shipAssembly"].is_string() && shipAssembly(rules["shipAssembly"].get<std::string>(), info.seed, out)) return true;
+  return shipAssembly(design, info.seed, out, shipCutsOfInfo(info, folder));
 }
 
 // ---------------------------------------------------------------- where a part can go, and the ship with it

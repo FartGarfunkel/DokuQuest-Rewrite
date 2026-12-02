@@ -18,6 +18,7 @@ public:
   virtual bool showsWorld() const { return true; }      // world keeps rendering behind it
   virtual bool wantsMouse() const { return true; }      // release mouse capture
   virtual bool onBack(App& a) { return false; }         // Esc / B: true if handled (else the screen closes)
+  virtual bool showView(App& a, const std::string& view, int page) { return false; }   // (playtests, shots: one of its inner views)
   virtual void onOpen(App& a) {}
   virtual void onClose(App& a) {}
   // controllers (ui/ui_main.cpp padNavAfterScreens): the highlight this screen had when another went over it, put

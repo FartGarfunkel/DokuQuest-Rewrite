@@ -858,6 +858,10 @@ int shipFuel(Level& lv) { return shipRec(lv).value("fuel", 0); }
 int shipRepairNo(const std::string& key) { return repairNo(key.c_str()); }
 bool shipInTransit(Level& lv) { return underWay(lv); }
 bool shipDriveMended(Level& lv) { return shipLevel(lv) >= repairNo("drive"); }
+bool shipDriveMendedInfo(const LevelInfo& info) {
+  const json* rec = info.data.is_object() && info.data.contains("ship") && info.data["ship"].is_object() ? &info.data["ship"] : nullptr;
+  return rec && rec->value("level", 0) >= repairNo("drive");
+}
 int shipFuelCap(Level& lv) { return fuelCap(lv); }
 float shipTransitLeft(Level& lv) {
   if (!underWay(lv)) return 0;

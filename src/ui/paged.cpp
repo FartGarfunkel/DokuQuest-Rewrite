@@ -670,10 +670,12 @@ bool Paged::action(const char* label, const char* btn, const char* tip, bool dis
 
 bool Paged::textField(const char* label, std::string* s, const char* hint, const char* tip, float ctrlU, int flags, size_t maxLen) {
   ImVec2 cp; bool reset;
-  if (!rowBegin(label, tip, ctrlU, true, cp, reset)) return false;
+  const bool first = focusFirst_; focusFirst_ = false;   // (the first highlight on a text box: highlighted, not typing in it — the keyboard took the pad)
+  if (!rowBegin(label, tip, ctrlU, true, cp, reset)) { focusFirst_ = first; return false; }
   const float U = unit;
   float w = std::min(ctrlU * U, (cw - (curCat.empty() ? 0 : 16 * U)) * (book_ ? 0.44f : 0.62f));
   bool ch = greyTextField("##tx", s, hint, ImVec2(std::round(w), 20 * U), flags, maxLen);
+  if (first && (navVisible() || app().input.usingPad())) { ImGui::FocusItem(); ImGui::SetNavCursorVisible(true); }
   rowEnd(tip, true, nullptr);
   return ch;
 }

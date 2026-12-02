@@ -52,6 +52,9 @@ void openInventory(App& a, const InvOpen& o = InvOpen());   // chest/furnace/tab
 void openChat(App& a, const std::string& prefill = "");
 void chatLine(const std::string& text, const std::string& kind = "");     // kind: "" | ok | err | dim
 void hudToast(const std::string& text, const std::string& kind = "");
+// the toasts with no world open (the title and the menus off it: a join that failed, the host gone, a world that wouldn't
+// open), top left in the tablet's glass; App::frameLoop after the screens
+void drawMenuToasts(App& a);
 bool hudTakesMessages();   // the HUD layer is up and shows Level::fx messages itself (ClientFx then leaves them to it)     // good | warn | boss | rare | whisper | epic
 void hudPickup(const std::string& itemKey, int n);
 void hudDimName(const std::string& name);

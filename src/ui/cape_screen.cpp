@@ -331,7 +331,9 @@ private:
       dl->AddRect(ImVec2(a.x + (hov % 64 - off) * fz, a.y + (hov / 64 - off) * fz), ImVec2(a.x + (hov % 64 - off + size) * fz, a.y + (hov / 64 - off + size) * fz), IM_COL32(255, 255, 255, 255), 0, 0, std::max(1.5f, fz / 6));
     }
     dl->PopClipRect();
-    ImGui::TextDisabled("Left paint - right pick - wheel zoom - middle drag moves");
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));   // (wrapped: it was cut at the panel's side)
+    ImGui::TextWrapped("Left paint - right pick - wheel zoom - middle drag moves");
+    ImGui::PopStyleColor();
   }
   // ---- the 3D preview: your character with the cape on ----
   void draw3D(ImGuiIO& io, App&) {
@@ -386,7 +388,13 @@ private:
       if (ImGui::Selectable((c + (c == worn ? "  (worn)" : "")).c_str(), c == name)) { CapePixels cp; if (loadCapeNamed(c, cp)) { pushUndo(); px = cp; name = c; changed(); dirty = false; status("Opened " + c); } }
       ImGui::PopID();
     }
-    ImGui::TextDisabled("Folder: %s", capesDir().string().c_str());
+    {   // the folder, its path shortened from the front to the column (in the writing's own font)
+      std::string path = capesDir().string();
+      const float room = ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("Folder: \xE2\x80\xA6").x - 4;
+      bool cut = false;
+      while (path.size() > 4 && ImGui::CalcTextSize(path.c_str()).x > room) { path.erase(0, 1); cut = true; }
+      ImGui::TextDisabled("Folder: %s%s", cut ? "\xE2\x80\xA6" : "", path.c_str());
+    }
   }
   void keys(App&) {
     ImGuiIO& io = ImGui::GetIO();

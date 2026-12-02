@@ -7,7 +7,7 @@
 
 namespace dq {
 
-class Level;
+class Level; struct LevelInfo;
 class Player;
 
 constexpr int SHIP_FUEL_MAX = 40;   // fuel cells the tank holds (two tanks' worth)
@@ -37,6 +37,7 @@ int shipRepairNo(const std::string& key);    // a repair's number in the order (
 int shipFuelCap(Level& lv);                  // what it can hold now: the reserve bay till the tank is mended, then the tank
 bool shipInTransit(Level& lv);
 bool shipDriveMended(Level& lv);             // the drive's repair done: it can burn (the hull's plumes idle; full in transit)
+bool shipDriveMendedInfo(const LevelInfo& info);   // (the same from a save's record, no world open)
 float shipTransitLeft(Level& lv);            // seconds till it arrives
 std::vector<NavDest> navDestinations(Level& lv);
 // set off (the nav table's engage): false and a message to the player if it can't
