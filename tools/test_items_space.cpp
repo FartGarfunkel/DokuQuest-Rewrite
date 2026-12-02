@@ -14,6 +14,7 @@
 #include "gen/planet_record.h"
 #include "gen/generator.h"
 #include "gen/space_bodies.h"
+#include "gen/galaxy.h"
 #include "world/chunk.h"
 #include "world/dims.h"
 #include "sim/refiner.h"
@@ -67,7 +68,7 @@ int main(int argc, char** argv) {
     // rolled worlds of every biome kind: each of the four within 200 blocks of the middle
     int worlds = 0, good = 0; std::string bad;
     for (auto& [biome, def] : planetKinds()["biomes"].items()) {
-      PlanetAddress a; a.worldSeed = 777; a.key = "s7p0"; a.system = "s7"; a.body = 0; a.starClass = "amber"; a.ring = 3; a.force = {{"biome", biome}};
+      PlanetAddress a; a.worldSeed = 777; a.key = "s7p0"; a.system = "s7"; a.body = 0; a.starClass = "amber"; a.ring = -1; a.coreLy = 40000; a.force = {{"biome", biome}};
       const PlanetRecord rec = rollPlanet(a);
       WorldGenOptions o; o.seed = 777; o.worldType = "planet";
       o.extra = {{"card", {{"land", rec.land}, {"name", "test"}}}, {"body", "itest_" + biome}};
@@ -87,9 +88,38 @@ int main(int argc, char** argv) {
         }
       if (found.size() == 4) good++; else bad += " " + biome + "(" + std::to_string(found.size()) + ")";
     }
-    check(worlds >= 8 && good == worlds, "every rolled world kind has all four within 200 blocks (" + std::to_string(good) + " of " + std::to_string(worlds) + ")" + bad);
+    check(worlds >= 8 && good == worlds, "every rolled world kind out in the open galaxy has all four within 200 blocks (" + std::to_string(good) + " of " + std::to_string(worlds) + ")" + bad);
+    {   // real open-galaxy worlds of a real seed (the stars a jump out from home): all four round where you land
+      const i32 seed = 1335831723;   // ("hello")
+      setGalaxySeed(seed);
+      int n = 0, ok = 0; std::string bad;
+      std::vector<std::string> keys = {"s537888608p0"};   // (the one the loop playtest lands on: "/ship land outward")
+      for (const GalaxyStar& gs : galaxyStarsNear(seed, galaxyHomePos(), 160)) if (gs.packed != 0 && keys.size() < 6) keys.push_back(gs.key + "p0");
+      for (const std::string& key : keys) {
+        const PlanetRecord* rec = planetRecord(key, seed);
+        if (!rec) continue;
+        n++;
+        WorldGenOptions o; o.seed = seed; o.worldType = "planet"; o.extra = {{"card", {{"land", rec->land}, {"name", "test"}}}, {"body", "itest_" + key}};
+        WorldGen gen(o); DimGenerator* g = gen.forDim(DIM_OVERWORLD);
+        std::map<std::string, int> cnt;
+        for (int cz = -6; cz < 6; cz++) for (int cx = -6; cx < 6; cx++) {
+          Chunk c(DIM_OVERWORLD, cx, cz); g->generate(c);
+          for (int i = 0; i < 16 * 16 * 256; i++) { const BlockId b = c.get(i & 15, i >> 8, (i >> 4) & 15); if (b && gives.count(R.block(b).key)) cnt[gives[R.block(b).key]]++; }
+        }
+        if (cnt.size() == 4) ok++;
+        bad += " " + key + "(" + rec->biome + ":"; for (auto& [k, v] : cnt) bad += " " + k + " " + std::to_string(v); bad += ")";
+      }
+      check(n >= 3 && ok == n, "the worlds a jump out from home have all four near the landing (" + std::to_string(ok) + " of " + std::to_string(n) + ")" + bad);
+    }
+    {   // the near six keep their land as it was (old saves): no deposits rolled into it, their old star metal
+      PlanetAddress a; a.worldSeed = 777; a.key = "s0p0"; a.system = "s0"; a.body = 0; a.starClass = "red"; a.ring = 1;
+      const PlanetRecord rec = rollPlanet(a);
+      bool ruby = false; for (const PlanetResource& r : rec.resources) if (r.block == "ruby_ore" || r.block == "rubrite_ore") ruby |= r.block == "ruby_ore";
+      check(!rec.land.contains("basics") && ruby, "a near star's world is rolled as it always was (no deposits, its old red-star ruby)");
+    }
     // the land's share: plants give biomass, rock iron dust (off home only)
     const BlockId stone = R.blockId("stone"), leaves = R.blockId("leaves"), sand = R.blockId("sand");
+    check(basicKindOf(R.blockId("frost_bloom")) == "crystal", "a crystal breathes out aerium now and then");
     check(basicKindOf(stone) == "rock" && basicKindOf(leaves) == "leaves" && basicKindOf(sand) == "sand" && basicKindOf(R.blockId("iron_ore")).empty() && basicKindOf(R.blockId("salt_crust")).empty(),
           "stone is rock, leaves leaves, sand sand; an ore and a deposit give only their own");
     std::vector<ItemStack> homeOut, moonOut;
@@ -106,7 +136,7 @@ int main(int argc, char** argv) {
     for (const char* c : {"amber", "red", "green", "blue", "violet"}) {
       const json m = SM.value(c, json::object());
       const std::string ore = m.value("ore", std::string()), metal = m.value("metal", std::string());
-      PlanetAddress a; a.worldSeed = 99; a.key = "s7p1"; a.system = "s7"; a.body = 1; a.starClass = c; a.ring = 3; a.force = {{"biome", "barren"}};
+      PlanetAddress a; a.worldSeed = 99; a.key = "s7p1"; a.system = "s7"; a.body = 1; a.starClass = c; a.ring = -1; a.coreLy = 40000; a.force = {{"biome", "barren"}};
       const PlanetRecord rec = rollPlanet(a);
       bool rolled = false; for (const PlanetResource& r : rec.resources) if (r.block == ore) rolled = true;
       const bool good = R.blockId(ore) && R.block(R.blockId(ore)).str("drop") == metal && R.item(metal) && rolled;

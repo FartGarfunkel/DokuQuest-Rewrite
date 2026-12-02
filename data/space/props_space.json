@@ -7294,10 +7294,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -7306,10 +7306,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -7342,10 +7342,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -7430,10 +7430,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -7442,10 +7442,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -7478,10 +7478,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -7589,10 +7589,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -7601,10 +7601,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -7637,10 +7637,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -7725,10 +7725,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -7737,10 +7737,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -7773,10 +7773,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -7853,10 +7853,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -7865,10 +7865,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -7901,10 +7901,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -7981,10 +7981,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -7993,10 +7993,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -8029,10 +8029,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -8123,10 +8123,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -8135,10 +8135,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -8171,10 +8171,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -8322,10 +8322,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -8334,10 +8334,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -8370,10 +8370,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -8498,10 +8498,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -8510,10 +8510,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -8546,10 +8546,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -8640,10 +8640,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -8652,10 +8652,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -8688,10 +8688,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -8767,10 +8767,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -8779,10 +8779,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -8815,10 +8815,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -8995,10 +8995,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -9007,10 +9007,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -9043,10 +9043,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -9134,10 +9134,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -9146,10 +9146,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -9182,10 +9182,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -9253,10 +9253,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -9265,10 +9265,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -9301,10 +9301,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -9390,10 +9390,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -9402,10 +9402,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -9438,10 +9438,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -9535,10 +9535,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -9547,10 +9547,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -9583,10 +9583,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -9654,10 +9654,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -9666,10 +9666,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -9702,10 +9702,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -9809,10 +9809,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -9821,10 +9821,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -9857,10 +9857,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -9912,10 +9912,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -9924,10 +9924,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -9960,10 +9960,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -10056,10 +10056,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -10068,10 +10068,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -10104,10 +10104,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -10218,10 +10218,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -10230,10 +10230,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -10266,10 +10266,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -10393,10 +10393,10 @@
 ],
 "paints": {
 "body": {
-"tile": "purpur_block"
+"tile": "amethyst_block"
 },
 "trim": {
-"tile": "dark_prismarine"
+"tile": "al_shell_dark"
 },
 "soft": {
 "tile": "al_moss"
@@ -10405,10 +10405,10 @@
 "tile": "calcite"
 },
 "accent": {
-"tile": "amethyst_block"
+"tile": "al_teal"
 },
 "metal": {
-"tile": "prismarine"
+"tile": "al_teal"
 },
 "screen": {
 "tile": "crying_obsidian"
@@ -10441,10 +10441,10 @@
 ]
 },
 "crate": {
-"tile": "purpur_pillar"
+"tile": "al_shell_dark"
 },
 "front": {
-"tile": "prismarine_bricks"
+"tile": "al_teal"
 }
 }
 },
@@ -10570,13 +10570,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -10710,13 +10710,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -10882,13 +10882,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -11051,13 +11051,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -11181,13 +11181,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -11309,13 +11309,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -11438,13 +11438,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -11624,13 +11624,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -11786,13 +11786,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -11970,13 +11970,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -12140,13 +12140,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -12354,13 +12354,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -12474,13 +12474,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -12590,13 +12590,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -12724,13 +12724,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -12870,13 +12870,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -12985,13 +12985,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -13128,13 +13128,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -13228,13 +13228,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -13330,13 +13330,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -13496,13 +13496,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"
@@ -13661,13 +13661,13 @@
 "tile": "dr_torn"
 },
 "top": {
-"tile": "weathered_copper"
+"tile": "exposed_copper"
 },
 "accent": {
 "tile": "dr_hazard"
 },
 "metal": {
-"tile": "oxidized_copper"
+"tile": "iron_block"
 },
 "screen": {
 "tile": "sk_burnt_panel"

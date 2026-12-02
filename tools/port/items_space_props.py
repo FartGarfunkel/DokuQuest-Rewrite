@@ -20,14 +20,14 @@ THEMES = {
         'accent': {'tile': 'sk_hazard_panel'}, 'metal': {'tile': 'sk_metal_dark'}, 'screen': {'tile': 'sk_screen_bars'}, 'leaf': {'tile': 'moss_block'},
         'pot': {'tile': 'sk_container_ochre', 'rect': [2, 2, 6, 14]}, 'glow': {'glow': [255, 180, 92]}, 'lamp': {'glow': [255, 212, 145]},
         'glass': {'glass': [220, 200, 150]}, 'crate': {'tile': 'sk_container_ochre'}, 'front': {'tile': 'op_olive'}}, 'light': [1.0, 0.71, 0.36]},
-    'al': {'name': 'Alien', 'tex': 'purpur_block', 'paints': {
-        'body': {'tile': 'purpur_block'}, 'trim': {'tile': 'dark_prismarine'}, 'soft': {'tile': 'al_moss'}, 'top': {'tile': 'calcite'},
-        'accent': {'tile': 'amethyst_block'}, 'metal': {'tile': 'prismarine'}, 'screen': {'tile': 'crying_obsidian'}, 'leaf': {'tile': 'warped_wart_block'},
+    'al': {'name': 'Alien', 'tex': 'amethyst_block', 'paints': {
+        'body': {'tile': 'amethyst_block'}, 'trim': {'tile': 'al_shell_dark'}, 'soft': {'tile': 'al_moss'}, 'top': {'tile': 'calcite'},
+        'accent': {'tile': 'al_teal'}, 'metal': {'tile': 'al_teal'}, 'screen': {'tile': 'crying_obsidian'}, 'leaf': {'tile': 'warped_wart_block'},
         'pot': {'tile': 'obsidian'}, 'glow': {'glow': [186, 120, 255]}, 'lamp': {'glow': [110, 255, 222]}, 'glass': {'glass': [190, 150, 255]},
-        'crate': {'tile': 'purpur_pillar'}, 'front': {'tile': 'prismarine_bricks'}}, 'light': [0.72, 0.47, 1.0]},
+        'crate': {'tile': 'al_shell_dark'}, 'front': {'tile': 'al_teal'}}, 'light': [0.72, 0.47, 1.0]},
     'dr': {'name': 'Derelict', 'tex': 'dr_rust', 'paints': {
-        'body': {'tile': 'dr_rust'}, 'trim': {'tile': 'dr_rust_dark'}, 'soft': {'tile': 'dr_torn'}, 'top': {'tile': 'weathered_copper'},
-        'accent': {'tile': 'dr_hazard'}, 'metal': {'tile': 'oxidized_copper'}, 'screen': {'tile': 'sk_burnt_panel'}, 'leaf': {'tile': 'dr_dead'},
+        'body': {'tile': 'dr_rust'}, 'trim': {'tile': 'dr_rust_dark'}, 'soft': {'tile': 'dr_torn'}, 'top': {'tile': 'exposed_copper'},
+        'accent': {'tile': 'dr_hazard'}, 'metal': {'tile': 'iron_block'}, 'screen': {'tile': 'sk_burnt_panel'}, 'leaf': {'tile': 'dr_dead'},
         'pot': {'tile': 'dr_rust_dark'}, 'glow': {'glow': [255, 70, 56]}, 'lamp': {'glow': [255, 170, 90]}, 'glass': {'glass': [150, 160, 150]},
         'crate': {'tile': 'dr_rust'}, 'front': {'tile': 'dr_rust_dark'}}, 'light': [1.0, 0.45, 0.3]},
 }
@@ -35,8 +35,8 @@ THEMES = {
 PAINTED = [
     ('st_panel', 'ship:sk_skin_light', (226, 230, 236)), ('st_cushion', 'ship:sk_blanket', (46, 140, 150)),
     ('op_olive', 'ship:sk_skin_light', (112, 118, 78)), ('op_canvas', 'ship:sk_mattress', (196, 178, 132)),
-    ('al_moss', 'pack:block/moss_block', (60, 170, 150)),
-    ('dr_rust', 'ship:sk_skin_dark', (112, 62, 40)), ('dr_rust_dark', 'ship:sk_skin_dark', (70, 44, 34)), ('dr_torn', 'ship:sk_blanket', (96, 90, 84)),
+    ('al_moss', 'pack:block/moss_block', (60, 170, 150)), ('al_shell_dark', 'pack:block/amethyst_block', (84, 58, 120)), ('al_teal', 'pack:block/amethyst_block', (70, 172, 160)),
+    ('dr_rust', 'pack:block/iron_block', (132, 74, 46)), ('dr_rust_dark', 'pack:block/iron_block', (78, 50, 38)), ('dr_torn', 'ship:sk_blanket', (104, 98, 76)),
     ('dr_hazard', 'ship:sk_hazard_panel', (150, 120, 60)), ('dr_dead', 'pack:block/moss_block', (110, 96, 70)),
 ]
 

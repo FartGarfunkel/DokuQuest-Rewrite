@@ -43,7 +43,8 @@ std::string basicKindOf(BlockId id) {
   static const char* ROCKS[] = {"rocks", "rock", "boulder", "spire", "pillar", "formation"};
   for (const char* s : ROCKS) if (shape == s) return "rock";
   if (b.has("planetFlora") || R.tLeaves[id] || bhas(id, BF::IsLog)) return R.tLeaves[id] ? "leaves" : "plant";
-  if (!shape.empty() && shape != "wreck" && shape != "ribs" && shape != "skull" && shape != "vent" && shape != "crystal") return "plant";
+  if (shape == "crystal") return "crystal";
+  if (!shape.empty() && shape != "wreck" && shape != "ribs" && shape != "skull" && shape != "vent") return "plant";
   const std::string& k = b.key;
   if (k.find("ore") != std::string::npos) return "";
   if (k.find("sand") != std::string::npos || k.find("gravel") != std::string::npos || b.str("sound") == "sand") return "sand";

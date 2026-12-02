@@ -113,11 +113,11 @@ DEPOSITS = [   # key, name, copied from, picture source, colour, drop, counts, m
     ('ironstone', 'Ironstone', 'rust_rock', 'block/tuff', (128, 92, 76), 'iron_dust', [3, 5], {}),
 ]
 ORE_OF = {'red': 'rubrite_ore', 'green': 'verdite_ore', 'blue': 'azurine_ore', 'violet': 'violite_ore'}
-BASICS_PLACE = [   # (planet_kinds.json resources.basics: gen/planet_gen.cpp places them on every world, per chunk)
-    {"block": "husk_scrub", "on": "surface", "per": 0.4},
-    {"block": "aerium_cluster", "on": "surface", "per": 0.3},
-    {"block": "salt_crust", "on": "surface", "per": 0.3},
-    {"block": "ironstone", "on": "surface", "per": 0.35},
+BASICS_PLACE = [   # (planet_kinds.json resources.basics: gen/planet_gen.cpp places them on every open-galaxy world, per chunk, in little groups)
+    {"block": "husk_scrub", "on": "surface", "per": 0.35, "cluster": 3},
+    {"block": "aerium_cluster", "on": "surface", "per": 0.35, "cluster": 3},
+    {"block": "salt_crust", "on": "surface", "per": 0.35, "cluster": 3},
+    {"block": "ironstone", "on": "surface", "per": 0.35, "cluster": 2},
 ]
 BASIC_RULES = [   # (data/space/basics.json: sim/space_basics.cpp, the land's share off home)
     {"what": "plant", "item": "biomass", "min": 1, "max": 2, "chance": 0.7},
@@ -125,6 +125,7 @@ BASIC_RULES = [   # (data/space/basics.json: sim/space_basics.cpp, the land's sh
     {"what": "leaves", "item": "biomass", "min": 1, "max": 1, "chance": 0.3},
     {"what": "rock", "item": "iron_dust", "min": 1, "max": 2, "chance": 0.3},
     {"what": "sand", "item": "salt_crystal", "min": 1, "max": 1, "chance": 0.15},
+    {"what": "crystal", "item": "aerium", "min": 1, "max": 1, "chance": 0.35},
 ]
 
 # ------------------------------------------------------------------ recipes
@@ -372,18 +373,19 @@ def basics_and_metals(d):
     for ln in lines:
         if ln.strip().startswith('"starMetal":'):
             ln = '  "starMetal": {"amber": "heliotite_ore", "red": "rubrite_ore", "green": "verdite_ore", "blue": "azurine_ore", "violet": "violite_ore"},'
-        if ln.strip().startswith('"basics":'): continue
-        if ln.strip().startswith('{"block": "starheart_ore"') or ln.strip().startswith('{"block": "ruby_ore", "tier": 3, "chance"'): continue
+        if ln.strip().startswith('"basics":') or ln.strip().startswith('"starMetalNear":'): continue
+        if ln.strip().startswith('{"block": "starheart_ore"'): continue
         out.append(ln)
         if ln.strip().startswith('"starMetal":'):
+            out.append('  "starMetalNear": {"amber": "heliotite_ore", "red": "ruby_ore", "green": "emerald_ore", "blue": "sapphire_ore", "violet": "nebulite_ore"},')
             out.append('  "basics": ' + json.dumps(BASICS_PLACE) + ',')
     txt = '\n'.join(out)
     # the deep finds: the Centre's starheart, and the gems the colours used to give (kept, rarer)
-    deep = '  "deep": [\n'
-    add = ('   {"block": "starheart_ore", "tier": 4, "minDifficulty": 0.88, "chance": 0.7},\n'
-           '   {"block": "ruby_ore", "tier": 3, "chance": 0.25},\n')
-    if deep in txt and '"starheart_ore"' not in txt:
-        txt = txt.replace(deep, deep + add, 1)
+    # the Centre's starheart: the last of the deep finds (after the others, so their rolls stay as they were)
+    last = '   {"block": "nebulite_ore", "tier": 4, "rings": {"3": 1.0, "2": 0.3}}\n'
+    txt = txt.replace(last.rstrip('\n') + ',\n', last)   # (its line as it was before: a rerun puts the starheart back after it)
+    if last in txt and '"starheart_ore"' not in txt:
+        txt = txt.replace(last, last.rstrip('\n') + ',\n   {"block": "starheart_ore", "tier": 4, "minDifficulty": 0.88, "chance": 0.7}\n', 1)
     p.write_text(txt)
     json.loads(txt)   # (still JSON)
 
