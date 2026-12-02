@@ -5,6 +5,7 @@
 // cut into its top. Painted from the pack's own clay (unfired), terracotta (fired) and white terracotta (fire clay).
 #include "assets/item_lowpoly_goods.h"
 #include "sim/knapping.h"
+#include "core/tool_parts.h"
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -76,8 +77,9 @@ void thrown(Kit& K, const Clay& P, const std::vector<float>& prof, int floorRows
   }
 }
 
-// a mold: a block of clay 25 voxels square, 8 high, the pattern's chipped cells cut 3 deep into its top
-void mold(Kit& K, const Clay& P, const std::string& unfiredKey) {
+// a mold: a block of clay 25 voxels square, 8 high, the pattern's chipped cells cut 3 deep into its top (metal >= 0: filled
+// with it nearly to the brim)
+void mold(Kit& K, const Clay& P, const std::string& unfiredKey, int metal = -1) {
   const KnapPattern* pat = nullptr;
   for (const KnapPattern& p : knapPatterns("clay")) if (p.out == unfiredKey) { pat = &p; break; }
   bool kept[5][5];
@@ -102,6 +104,17 @@ void mold(Kit& K, const Clay& P, const std::string& unfiredKey) {
     for (int dz = 0; dz < d; dz++) for (int k = 0; k < w; k++) used[z + dz][x + k] = true;
     cellBox(K, vec3(X0 + x * C5, y0 + H - D, X0 + z * C5), vec3(X0 + (x + w) * C5, y0 + H, X0 + (z + d) * C5), P.body, P.lip, false);
   }
+  if (metal >= 0) {   // the poured metal: the cavity's cells, joined the same way, a voxel short of the brim
+    bool done[5][5] = {};
+    for (int z = 0; z < 5; z++) for (int x = 0; x < 5; x++) {
+      if (kept[z][x] || done[z][x]) continue;
+      int w = 1; while (x + w < 5 && !kept[z][x + w] && !done[z][x + w]) w++;
+      int d = 1;
+      for (bool ok = true; ok && z + d < 5; ) { for (int k = 0; k < w; k++) if (kept[z + d][x + k] || done[z + d][x + k]) ok = false; if (ok) d++; }
+      for (int dz = 0; dz < d; dz++) for (int k = 0; k < w; k++) done[z + dz][x + k] = true;
+      cellBox(K, vec3(X0 + x * C5 + 0.002f, y0 + H - D, X0 + z * C5 + 0.002f), vec3(X0 + (x + w) * C5 - 0.002f, y0 + H - V, X0 + (z + d) * C5 - 0.002f), metal, metal, false);
+    }
+  }
 }
 }  // namespace
 
@@ -119,7 +132,15 @@ bool buildPottery(GCtx& C) {
   auto paintK = [&](float k) { if (t >= 0) { Paint q = tileP(t, vec4(0, 0, 16, 16), k); return K.paint(q); } return K.paint(flatP(unfired ? voxRGBA(150, 146, 140) : voxRGBA(150, 80, 54), k)); };
   P.body = paintK(1.f); P.lip = paintK(1.1f); P.inner = paintK(0.72f); P.floor = paintK(0.82f);
   C.fin.stand = true; C.fin.sz = 1;   // (the voxel model's size, its foot on the ground)
-  if (shape.size() > 5 && shape.compare(shape.size() - 5, 5, "_mold") == 0) { mold(K, P, "unfired_" + shape); return true; }
+  if (shape.size() > 5 && shape.compare(shape.size() - 5, 5, "_mold") == 0) {
+    int metal = -1;
+    if (!C.metal.empty()) {   // (painted from the pack's block of that metal; one there isn't: the material's own colour)
+      const int mt = C.tile(C.metal + "_block");
+      metal = mt >= 0 ? K.paint(tileP(mt, vec4(0, 0, 16, 16))) : [&] { const vec3 b = materialPaint(C.metal).base; return K.paint(flatP(voxRGBA((int)(b.x * 255), (int)(b.y * 255), (int)(b.z * 255)))); }();
+    }
+    mold(K, P, "unfired_" + shape, metal);
+    return true;
+  }
   if (key == "firestarter") {   // a hearth board, its charred notch, the drill stick standing in it (the pack's oak)
     const int board = C.tile("planks"), log = C.tile("stripped_oak_log_side") >= 0 ? C.tile("stripped_oak_log_side") : C.tile("log_side"), coal = C.tile("coal_block");
     auto tp = [&](int t, float k, u32 fb) { return t >= 0 ? K.paint(tileP(t, vec4(0, 0, 16, 16), k)) : K.paint(flatP(fb, k)); };

@@ -134,12 +134,17 @@ void refill(SpriteInfo& I) {
   for (const SpritePx& p : I.px) rim[(size_t)p.j * R + p.i] = !op(p.i + 1, p.j) || !op(p.i - 1, p.j) || !op(p.i, p.j + 1) || !op(p.i, p.j - 1);
   std::vector<u8> outline((size_t)R * R, 0);
   bool anyBody = false;
+  // (a rim texel with nothing inside it, a thin thing's, is judged against the picture's lighter half)
+  std::vector<float> ls; for (const SpritePx& p : I.px) ls.push_back(p.lum);
+  std::sort(ls.begin(), ls.end());
+  float light = 0; for (size_t i = ls.size() / 2; i < ls.size(); i++) light += ls[i];
+  light /= (float)std::max<size_t>(1, ls.size() - ls.size() / 2);
   for (const SpritePx& p : I.px) {
     const size_t k = (size_t)p.j * R + p.i;
     if (rim[k]) {   // (dark against what lies inside it)
       float in = 0; int n = 0;
       for (int dj = -1; dj <= 1; dj++) for (int di = -1; di <= 1; di++) if (op(p.i + di, p.j + dj) && !rim[(size_t)(p.j + dj) * R + p.i + di]) { in += lum[(size_t)(p.j + dj) * R + p.i + di]; n++; }
-      outline[k] = p.lum < I.edge || (n && p.lum < in / n * 0.7f);
+      outline[k] = p.lum < I.edge || p.lum < (n ? in / n : light) * 0.7f;
     }
     if (!outline[k]) anyBody = true;
   }
@@ -407,8 +412,8 @@ using namespace lpg;
 
 namespace {
 // "mc:<item>:<material>": an ingot or a head of some makeup (core/tool_parts.h partToolModelKey), its metal that material's
-bool castKey(const std::string& key, std::string& item, std::string& mat) {
-  if (key.size() < 4 || key.compare(0, 3, "mc:") != 0) return false;
+bool castKey(const std::string& key, std::string& item, std::string& mat, const char* prefix = "mc:") {
+  if (key.size() < 4 || key.compare(0, 3, prefix) != 0) return false;
   const size_t a = key.find(':', 3);
   if (a == std::string::npos) return false;
   item = key.substr(3, a - 3); mat = key.substr(a + 1);
@@ -418,14 +423,15 @@ bool castKey(const std::string& key, std::string& item, std::string& mat) {
 
 bool goodsItemKey(const std::string& key) {
   std::string item, mat;
-  if (castKey(key, item, mat)) return specOf(reg().item(item)) != nullptr;
+  if (castKey(key, item, mat) || castKey(key, item, mat, "mf:")) return specOf(reg().item(item)) != nullptr;
   return specOf(reg().item(key)) != nullptr;
 }
 
 bool buildGoodsItem(const std::string& keyIn, const TileSet& ts, VoxelModel& out) {
   std::string key = keyIn, castMat;
   MixSpec cast;
-  { std::string item; if (castKey(keyIn, item, castMat)) { key = item; cast.mats = {castMat}; } }
+  std::string filled;   // (a filled mold: "mf:<mold>:<material>")
+  { std::string item; if (castKey(keyIn, item, castMat)) { key = item; cast.mats = {castMat}; } else if (castKey(keyIn, item, filled, "mf:")) key = item; }
   const ItemDef* def = reg().item(key);
   const json* P = specOf(def);
   if (!P) return false;
@@ -441,6 +447,7 @@ bool buildGoodsItem(const std::string& keyIn, const TileSet& ts, VoxelModel& out
   Kit K(ts, I);
   GCtx C{K, I, ts, key, def, *P, {}, shapeOf(I, P->value("minPx", 2), P->value("holes", -1))};
   C.fin.sz = itemSize(key);
+  C.metal = filled;
   bool ok = false;
   if (fam == "lathe") ok = buildLathe(C);
   else if (fam == "ingot") ok = buildIngot(C);

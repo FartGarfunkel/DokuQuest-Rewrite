@@ -82,6 +82,7 @@ struct GCtx {
   const json& P;                    // its "lpGoods" parameters
   Kit::Finish fin;
   Shape S;
+  std::string metal;                // a filled mold's metal ("mf:<mold>:<material>": its material)
   float num(const char* k, float d) const { return P.contains(k) && P[k].is_number() ? P[k].get<float>() : d; }
   std::string str(const char* k, const std::string& d = "") const { return P.contains(k) && P[k].is_string() ? P[k].get<std::string>() : d; }
   bool flag(const char* k) const { return P.contains(k) && P[k].is_boolean() && P[k].get<bool>(); }

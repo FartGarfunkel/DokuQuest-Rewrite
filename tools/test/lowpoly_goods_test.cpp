@@ -241,6 +241,17 @@ static void checkCast() {
   }
 }
 
+// a filled mold ("mf:<mold>:<material>"): the low-poly mold with its metal poured in, nearly to the brim
+static void checkFilledMold() {
+  printf("-- a filled mold is the low-poly mold, its metal poured in\n");
+  for (const char* k : {"mf:ceramic_axe_mold:copper", "mf:ceramic_ingot_mold:gold", "mf:ceramic_sword_mold:bronze"}) {
+    VoxelModel m, empty;
+    const std::string mold = std::string(k).substr(3, std::string(k).rfind(':') - 3);
+    build(k, m, 1); build(mold, empty, 1);
+    CHECK(lowPolyItemKey(k) && lowPoly(m) && m.data.quads() > empty.data.quads(), "%s: low-poly, the metal in it (%zu planes, %zu empty)", k, m.data.quads(), empty.data.quads());
+  }
+}
+
 static void checkVoxelLook() {
   printf("-- the voxel look is unchanged\n");
   int changed = 0, n = 0;
@@ -305,6 +316,7 @@ int main(int argc, char** argv) {
   checkPicture("the built-in pack");
   checkPlanes();
   checkCast();
+  checkFilledMold();
   checkVoxelLook();
   printf("%d passed, %d failed\n", passes, fails);
   return fails;
