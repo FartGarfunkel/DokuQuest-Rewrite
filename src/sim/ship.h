@@ -7,7 +7,7 @@
 
 namespace dq {
 
-class Level;
+class Level; struct LevelInfo;
 class Player;
 
 constexpr int SHIP_FUEL_MAX = 40;   // fuel cells the tank holds (two tanks' worth)
@@ -37,6 +37,7 @@ int shipRepairNo(const std::string& key);    // a repair's number in the order (
 int shipFuelCap(Level& lv);                  // what it can hold now: the reserve bay till the tank is mended, then the tank
 bool shipInTransit(Level& lv);
 bool shipDriveMended(Level& lv);             // the drive's repair done: it can burn (the hull's plumes idle; full in transit)
+bool shipDriveMendedInfo(const LevelInfo& info);   // (the same from a save's record, no world open)
 float shipTransitLeft(Level& lv);            // seconds till it arrives
 std::vector<NavDest> navDestinations(Level& lv);
 // set off (the nav table's engage): false and a message to the player if it can't
@@ -60,6 +61,8 @@ bool shipRepairAt(Level& lv, Player* p, ivec3 at, RepairLine& out);   // the rep
 int shipRepairsDone(Level& lv);
 bool shipPowered(Level& lv);
 void shipStartFault(Level& lv, const std::string& kind);
+// woken aboard (a bed on the ship, sim/beds.h) before its deck is in: held where the bed is till it is
+void shipHoldAt(Level& lv, Player& p, vec3 at);
 
 // the keel (sim/ship_keel.cpp; data/space/keels.json): its Mk, the build zone round the hull (global y), a refit one Mk up
 // (the ship grows its piece for the new Mk; false and a message to the player, if one's given, when it can't)

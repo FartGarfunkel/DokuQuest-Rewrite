@@ -60,8 +60,11 @@ static bool glassTab(const char* label, ImVec2 p, float w, float h, float slide,
   return hit;
 }
 
+class TitleScreen;
+static TitleScreen* g_title = nullptr;   // (the title open now: its view drawn behind the menus over it)
 class TitleScreen : public Screen {
 public:
+  ~TitleScreen() override { if (g_title == this) g_title = nullptr; }
   const char* id() const override { return "title"; }
   bool showsWorld() const override { return false; }
   bool pausesGame() const override { return false; }
@@ -70,13 +73,14 @@ public:
   float slide[6] = {};
   bool focusPending = true, newsChecked = false; double newsAt = -1;
   void onOpen(App& a) override {
+    g_title = this;
     splash = SPLASHES[(size_t)(unixMillis() / 7) % (sizeof SPLASHES / sizeof SPLASHES[0])];
     if (!a.session) {
       MenuPlace mp = lastMenuPlace(a.savesDir(), a.settings.playerName);
       if (const char* w = std::getenv("DQ_MENU_PLACE"); w && *w) {   // (shots: "moon", "station", "ship"; "station@0.25": a quarter of the way through the day)
         std::string ws = w; LevelInfo li = mp.info;
         if (const size_t at = ws.find('@'); at != std::string::npos) { li.time = std::atof(ws.c_str() + at + 1) * DAY_LEN; ws.resize(at); }
-        MenuPlace o = menuPlaceNamed(ws, li); o.world = mp.world; mp = o;
+        MenuPlace o = menuPlaceNamed(ws, li); o.world = mp.world; o.folder = mp.folder; mp = o;
       }
       scene.start(mp, a.height > 0 ? (float)a.width / a.height : 16.f / 9.f);
     }
@@ -126,7 +130,7 @@ public:
         text(dl, F_HUGE, p1 + o, c, w1, 0, k); text(dl, F_HUGE, p2 + o, c, w2, 0, k);
       }
       const ImVec2 sh(0, std::max(2.f, 3 * z));
-      text(dl, F_HUGE, p1 + sh, IM_COL32(0, 10, 28, 230), w1, 0, k); text(dl, F_HUGE, p2 + sh, IM_COL32(0, 10, 28, 230), w2, 0, k);
+      text(dl, F_HUGE, p1 + sh, IM_COL32(0, 10, 28, 230), w1, 0, k); text(dl, F_HUGE, p2 + sh, IM_COL32(0, 10, 29, 230), w2, 0, k);   // (each word's own shadow: read as such)
       text(dl, F_HUGE, p1, IM_COL32(255, 217, 135, 255), w1, 0, k); text(dl, F_HUGE, p2, IM_COL32(232, 244, 255, 255), w2, 0, k);
       // a lit rule under it, fading at its ends
       const float ry = y + s1.y * 0.96f, rw = tw * 0.62f, cx = W * 0.5f, rh = std::max(1.f, 1.5f * z);
@@ -201,5 +205,9 @@ public:
 };
 
 std::unique_ptr<Screen> makeTitleScreen() { return std::make_unique<TitleScreen>(); }
+void drawTitleBackdrop(App& a) {
+  if (!g_title || a.session || a.topScreen() == g_title || !g_title->scene.ok()) return;
+  g_title->scene.render(a);
+}
 
 } // namespace dq

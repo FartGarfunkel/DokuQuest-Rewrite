@@ -594,6 +594,8 @@ bool buildItemModel(const std::string& key, VoxelModel& out) {
     }
     if (!prop.empty()) if (auto tsp = itemTilesSnapshot()) if (buildProp(prop, *tsp, out)) { out.key = key; return true; }
   }
+  if (!g_recolour && (startsWith(key, "mt:") || startsWith(key, "tm:")))   // (a multitool from its seed, an upgrade module in its class)
+    if (auto tsp = itemTilesSnapshot()) if (buildMultitoolItem(key, *tsp, out)) return true;
   if (!g_recolour && spaceItemKey(key))   // (the space kit's things: their shapes alone, in either look)
     if (auto tsp = itemTilesSnapshot()) if (buildSpaceItem(key, *tsp, out)) return true;
   if (key.size() > 5 && startsWith(key, "eat") && key[4] == ':' && key[3] >= '1' && key[3] <= '3') {   // "eat<n>:<model>": bitten n times

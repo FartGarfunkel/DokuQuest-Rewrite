@@ -481,6 +481,16 @@ def main(d):
     block('sk_emergency_beacon_off', 'sk_emergency_beacon', dict(METAL, render=6, opaque=False, facingModel=True, lightAtt=0, name='Emergency Beacon', tex='sk_beacon_red', drop='sk_emergency_beacon', light=0, shape='sk_emergency_beacon'))
     for k in ('sk_ceiling_light_off', 'sk_emergency_beacon_off'):
         items.pop(k, None); bkeys[k].pop('lightColor', None)
+    # what's under a module drawn as one mesh inside and out (src/gen/module_shape.h, the template op "shape"): never drawn,
+    # solid, sealed and fixed (the mesh is the module; it's changed by changing modules): the deck you build on and the
+    # walls' collision, light-tight; and the cells under its glass, the daylight let in. To the rooms' skin they close a
+    # room and are dressed by their module (skinSolid). No items of their own.
+    CELL = dict(METAL, render=0, hardness=-1, mech='none', skinSolid=True, tex='sk_hull_panel')
+    block('sk_hull_cell', 'sk_frame', dict(CELL, name='Hull Cell', opaque=True, lightAtt=15))
+    block('sk_glass_cell', 'sk_canopy', dict(CELL, name='Hull Glass Cell', opaque=False, lightAtt=1, sound='glass', tex='sk_framed_glass'))
+    for k in ('sk_hull_cell', 'sk_glass_cell'):
+        items.pop(k, None)
+        for x in ('skin', 'skinFamily', 'itemIcon', 'color', 'drop', 'tool', 'tier'): bkeys[k].pop(x, None)
     # the ship computer's blocks drawn as props, not cubes (their own patch makes them; this runs after it)
     for key, shape in PROP_BLOCKS.items():
         if key in bkeys:

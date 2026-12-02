@@ -15,6 +15,8 @@
 #include "render/chest_layer.h"
 #include "sim/chest_work.h"
 #include "sim/fabricator.h"
+#include "sim/tool_bench.h"
+#include "core/tool_parts.h"
 #include "sim/player.h"
 #include "sim/level.h"
 #include "audio/audio.h"
@@ -37,7 +39,7 @@ public:
     const Registry& R = reg();
     if (keys.empty()) {   // (a bed's head half, meta bit 4, may be its own prop: "lowpolyHead")
       keys.assign(R.blocks.size(), std::string()); headKeys.assign(R.blocks.size(), std::string()); radius.assign(R.blocks.size(), 0.9f);
-      rests.assign(R.blocks.size(), 0); six.assign(R.blocks.size(), 0); solidProp.assign(R.blocks.size(), 0); tops.assign(R.blocks.size(), -1.f); openings.assign(R.blocks.size(), nullptr);
+      rests.assign(R.blocks.size(), 0); six.assign(R.blocks.size(), 0); benches.assign(R.blocks.size(), 0); solidProp.assign(R.blocks.size(), 0); tops.assign(R.blocks.size(), -1.f); openings.assign(R.blocks.size(), nullptr);
       for (size_t i = 1; i < R.blocks.size(); i++) {
         const std::string p = R.blocks[i].str("lowpoly"), h = R.blocks[i].str("lowpolyHead");
         if (!p.empty()) {
@@ -45,6 +47,7 @@ public:
           vec3 lo, hi; propBounds(p, lo, hi); radius[i] = std::max(glm::length(lo), glm::length(hi)) + 0.2f;   // (a hull piece reaches past its cell)
           rests[i] = R.blocks[i].has("restsOn"); six[i] = R.blocks[i].has("facing6"); solidProp[i] = R.blocks[i].has("skinSolid");
           if (R.blocks[i].has("container") || p == "fabricator") openings[i] = propOpening(p);   // (a crate or a locker opens in the world; the fabricator prints)
+          benches[i] = R.blocks[i].has("toolBench");
         }
       }
     }
@@ -96,6 +99,19 @@ public:
             }
           }
           continue;
+        }
+      }
+      // the upgrade bench (sim/tool_bench.h): what's laid on it lies flat on its mat, its top up
+      if (benches[b]) {
+        const ItemStack on = benchItem(w, p);
+        if (!on.empty()) {
+          std::string k = partToolModelKey(on); if (k.empty()) k = on.id;
+          const VoxelModel& tm = itemModel(k);
+          if (tm.ready()) {
+            if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
+            const mat4 lay = m * glm::translate(mat4(1), vec3(0.02f, 0.395f, 0.04f)) * glm::rotate(mat4(1), -PI / 2, vec3(1, 0, 0)) * glm::rotate(mat4(1), PI / 4, vec3(0, 0, 1)) * glm::scale(mat4(1), vec3(0.62f));
+            VR.draw(tm.gl, lay * tm.matrix(), L);
+          }
         }
       }
       // a container standing open (or swinging): its body and its lid or doors, each turned on its hinge
@@ -182,6 +198,7 @@ private:
     return tops[below] - 1.f;
   }
   std::vector<u8> rests;     // drawn resting on the prop under it
+  std::vector<u8> benches;   // an upgrade bench: what's laid on it drawn on its mat
   std::vector<u8> six;       // a six-way machine (its meta its front's way)
   std::vector<u8> solidProp; // fills its cell, light-tight (its light read in front of it)
   std::vector<float> tops;   // each prop's top over its cell's floor (-1: not measured yet)

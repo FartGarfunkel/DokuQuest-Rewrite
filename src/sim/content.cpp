@@ -1,4 +1,6 @@
 // sim/content.cpp — the content features' shared helpers and the ContentSystem that drives them.
+#include "sim/ship_builder.h"
+#include "sim/ship_lift.h"
 #include "sim/heat.h"
 #include "sim/pit_kiln.h"
 #include "sim/charcoal_pit.h"
@@ -21,6 +23,8 @@
 #include "sim/ship_workshop.h"
 #include "sim/market.h"
 #include "sim/station_kind.h"
+#include "sim/multitool.h"
+#include "sim/tool_bench.h"
 #include <random>
 
 namespace dq {
@@ -139,7 +143,7 @@ public:
       Player* p = findPlayer(lv, a[0].is_string() ? a[0].get<std::string>() : "");
       if (!p || p->dead) return true;
       UseCtx u{lv, *p, a[1].is_string() ? a[1].get<std::string>() : "", ivec3(a[2].get<int>(), a[3].get<int>(), a[4].get<int>()), a[5].get<int>()};
-      bool used = shipUse(u) || airLineUse(u) || suitModuleUse(u) || spaceToolUse(u) || planetToolUse(u) || stableUse(u) || fishingUse(u) || elytraUse(u) || farmingUse(u) || campingUse(u) || travelUse(u) || mapsUse(u);
+      bool used = toolBenchUse(u) || multitoolUse(u) || shipUse(u) || airLineUse(u) || suitModuleUse(u) || spaceToolUse(u) || planetToolUse(u) || stableUse(u) || fishingUse(u) || elytraUse(u) || farmingUse(u) || campingUse(u) || travelUse(u) || mapsUse(u);
       return !used;
     });
     // blockBreak [player, x, y, z, key] — before the block goes
@@ -149,6 +153,7 @@ public:
       if (!p) return true;
       World& w = lv.world(p->realm);
       int x = a[1], y = a[2], z = a[3];
+      if (reg().block(w.getBlock(x, y, z)).has("toolBench")) toolBenchBreak(lv, w, x, y, z, p->realm);   // (what lay on it drops)
       return campingBreak(lv, *p, x, y, z, w.getBlock(x, y, z), w.getMeta(x, y, z));
     });
     // blockPlace [player, x, y, z, key]: a block put down by hand levels no tool when broken again (sim/gear_level.h)
@@ -161,7 +166,11 @@ public:
     // netAction [player, name, args] — the host does what a client asked
     hAct = lv.events->on("netAction", [this](const json& a) {
       if (!a.is_array() || a.size() < 3 || a[1] != "content") return true;
-      Player* p = findPlayer(lv, a[0].is_string() ? a[0].get<std::string>() : "");
+      // (the guest's body here: a ghost the network moves, which findPlayer leaves out, so every guest's ask had gone
+      // unanswered: their deals, the bank, the market, blueprints, the nav table, the ship computer, the workshop)
+      Player* p = nullptr;
+      const std::string who = a[0].is_string() ? a[0].get<std::string>() : std::string();
+      for (Player* q : levelPlayers(lv, true)) if (q->name == who) { p = q; if (!q->ghost) break; }
       if (!p) return true;
       const json& args = a[2];
       if (args.is_object() && args.value("k", "") == "stable") stableAction(lv, *p, args);
@@ -173,6 +182,8 @@ public:
           else if (args.value("op", std::string()) == "take") fabTake(lv, *p, at);
         }
       }
+      // a guest's multitool bolt or beam on a creature (sim/multitool.h: checked there, in its reach)
+      if (args.is_object() && args.value("k", "") == "mtHit" && args.contains("e") && args["e"].is_number_integer()) multitoolHostHit(lv, *p, (u32)args["e"].get<i64>(), args.value("burn", false));
       // a guest's deal or job at the waystation (sim/station.h): only aboard it, and checked
       if (args.is_object() && args.value("k", "") == "stationDeal" && isStationRealm(p->realm) && args.contains("stall") && args["stall"].is_string() && args.contains("item") && args["item"].is_string()) {
         const int i = stationLineIndex(lv, args["stall"].get<std::string>(), args["item"].get<std::string>(), args.value("sells", true));
@@ -185,6 +196,12 @@ public:
       if (args.is_object() && args.value("k", "") == "blueprint" && args.contains("module") && args["module"].is_string())
         buyBlueprint(lv, *p, args["module"].get<std::string>());   // (a guest at the blueprint vendor: checked there)
       if (args.is_object() && args.value("k", "") == "comp") compAct(lv, *p, args);   // (a guest at a ship computer: checked there)
+      if (args.is_object() && args.value("k", "") == "shipHatch") shipLiftHatchAct(lv, *p, args.value("open", false));   // (a guest riding the ship's lift: checked there)
+      if (args.is_object() && args.value("k", "") == "shipBuild") {   // a guest at the station's ship workshop (sim/ship_builder.h): checked there
+        std::string w;
+        const bool done = shipBuilderAct(lv, *p, args, &w);
+        if (lv.fx) lv.fx->message(p->id, done ? std::string("The workshop has done it") : (w.empty() ? std::string("The workshop couldn't do that") : w), done ? "good" : "warn");
+      }
       if (args.is_object() && args.value("k", "") == "shipTravel" && p->realm == REALM_SHIP && args.contains("to") && args["to"].is_string())
         shipTravel(lv, *p, args["to"].get<std::string>());   // (a guest at the nav table: aboard, checked)
       if (args.is_object() && args.value("k", "") == "stationJob" && isStationRealm(p->realm) && args.contains("id") && args["id"].is_string())

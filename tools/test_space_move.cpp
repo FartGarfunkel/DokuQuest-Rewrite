@@ -296,14 +296,14 @@ int main(int argc, char** argv) {
   {
     P->tech[PACK_TECH0] = ItemStack("jet_tuning_1", 1);
     PackStats a = packStats(*P);
-    check(std::fabs(a.tank - (2.75f + 1.25f)) < 1e-3f && std::fabs(a.burn - 0.925f) < 1e-4f && std::fabs(a.refill - 1.03f) < 1e-4f,
-          "Jet Tuning Mk1 in a pack socket: +1.25 s, burn x0.925, refill x1.03 (" + f2(a.tank) + " s)");
+    check(std::fabs(a.tank - 2.75f * 1.25f) < 1e-3f && std::fabs(a.burn - 0.925f) < 1e-4f && std::fabs(a.refill - 1.03f) < 1e-4f,
+          "Jet Tuning Mk1 in a pack socket: the tank x1.25 (a multiplier, as the reference's), burn x0.925, refill x1.03 (" + f2(a.tank) + " s)");
     P->tech[PACK_TECH0 + 1] = ItemStack("jet_tuning_1", 1);
     check(std::fabs(packStats(*P).tank - a.tank) < 1e-4f, "the same one twice counts once");
     P->tech[PACK_TECH0 + 1] = ItemStack("jet_tuning_4", 1);
     P->tech[PACK_TECH0 + 2] = ItemStack("jet_reserve", 1);
     PackStats b = packStats(*P);
-    check(std::fabs(b.tank - (2.75f + 1.25f + 2.18f + 0.25f)) < 1e-3f && std::fabs(b.launch - 1.10f) < 1e-4f && b.fitted.size() == 3,
+    check(std::fabs(b.tank - 2.75f * 1.25f * 2.18f * 1.1f) < 1e-3f && std::fabs(b.launch - 1.10f) < 1e-4f && b.fitted.size() == 3,
           "three sockets stack: Mk1, Mk4 and the Reserve Pump (" + f2(b.tank) + " s, launch x" + f2(b.launch) + ")");
     check(std::fabs(packTechAttr(*P, "stamina_regen", true) - 0.4f) < 1e-4f && std::fabs(packTechAttr(*P, "stamina", true) - 0.1f) < 1e-4f,
           "the Reserve Pump: your energy back 40% faster, 10% more of it");

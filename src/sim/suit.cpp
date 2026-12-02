@@ -14,6 +14,8 @@
 
 #include <unordered_map>
 
+#include "core/tech_modules.h"
+
 namespace dq {
 
 SuitStats suitOf(const Player& p) {
@@ -36,6 +38,7 @@ SuitStats suitOf(const Player& p) {
   if (p.suit.size() > 1 && !p.suit[1].empty()) {
     float airMul = 1;
     for (const std::string& k : suitModsOf(p.suit[1])) {
+      if (k.find('#') != std::string::npos) { S.tech.push_back(k); continue; }   // (a rolled upgrade: summed below)
       const ItemDef* m = reg().item(k);
       if (!m || !m->props.contains("suitModule") || !m->props["suitModule"].is_object()) continue;
       const json& e = m->props["suitModule"];
@@ -47,6 +50,14 @@ SuitStats suitOf(const Player& p) {
       S.rad += e.value("rad", 0); S.fall = std::min(0.9f, S.fall + e.value("fall", 0.f));
       S.signal |= e.value("signal", false); S.gel |= e.value("gel", false); S.spores |= e.value("spores", false);
     }
+    // the rolled upgrades fitted at an upgrade bench (core/tech_modules.h): multipliers multiplied, additions added
+    const auto T = techSums(S.tech, "suit");
+    auto get = [&](const char* k, float d) { auto it = T.find(k); return it == T.end() ? d : it->second; };
+    airMul *= get("air", 1);
+    if (S.warmLo > -1e8f) S.warmLo += get("warmLo", 0);
+    if (S.warmHi < 1e8f) S.warmHi += get("warmHi", 0);
+    S.rad += (int)std::lround(get("rad", 0));
+    S.def += get("def", 0);
     S.airMul = airMul;
   }
   // the helmet's tank: its own and the oxygen tanks', the reserve module's share on top (tanks without a helmet hold nothing)
@@ -56,6 +67,8 @@ SuitStats suitOf(const Player& p) {
   if (S.airHelmet > 0) {
     if (techHas(p, "rebreather")) S.airUse = 0.7f;
     if (techHas(p, "emergency_air")) S.reserveMax = 45;
+    const auto T = techSums(S.tech, "suit");   // (a rolled rebreather upgrade: drawn slower still)
+    if (auto it = T.find("airUse"); it != T.end()) S.airUse *= it->second;
   }
   return S;
 }

@@ -25,7 +25,8 @@
 
 namespace dq {
 namespace ui {
-static bool g_glassUi = true, g_glassShadow = false;   // the tablet's glass look; light writing shadowed on it (setGlassUi, setGlassTextShadow)
+static bool g_glassUi = true, g_glassShadow = false, g_glassFlat = false;   // the tablet's glass look; light writing shadowed on it (setGlassUi, setGlassTextShadow); a flat menu in it (setGlassFlat)
+static ImVec4 g_classicCols[ImGuiCol_COUNT]; static bool g_classicKept = false;   // (ImGui's colours as init gave them: menuStyle(false))
 
 namespace {
 struct FontSet { ImFont* f[F_COUNT]{}; float zoom = 0, dpi = 1; std::string uiFile, titleFile; float textK = 1; };
@@ -227,13 +228,16 @@ void drawPadHints(App& a) {
   if (items.empty()) return;
   // (bottom right, in the corner: the screens keep their own buttons along the bottom middle)
   float x = std::round(a.width - (total - gap) - 18 * z), y = std::round(a.height - h - 8 * z);
-  dl->AddRectFilled(ImVec2(x - 10 * z, y - 4 * z), ImVec2(x + total - gap + 10 * z, y + h + 4 * z), IM_COL32(0, 0, 0, 150), 6 * z);
+  const bool glass = tabletMenus();   // (the tablet's glass: a lit pane, the buttons as its keys)
+  const ImVec2 p0(x - 10 * z, y - 4 * z), p1(x + total - gap + 10 * z, y + h + 4 * z);
+  if (glass) { dl->AddRectFilled(p0, p1, IM_COL32(6, 30, 70, 215), 6 * z); glowRect(dl, p0, p1, 6 * z, IM_COL32(110, 215, 255, 200), std::max(1.f, z), 2.f * z); }
+  else dl->AddRectFilled(p0, p1, IM_COL32(0, 0, 0, 150), 6 * z);
   for (auto& [b, what] : items) {
     const float bw = textSize(F_SMALL, b.c_str()).x + padX * 2;
-    dl->AddRectFilled(ImVec2(x, y), ImVec2(x + bw, y + h), col::rgb(0xe0e0e0), 4 * z);
-    text(dl, F_SMALL, ImVec2(x + padX, y + 3 * z), col::ink, b.c_str());
+    if (glass) { glassKey(dl, ImVec2(x, y), ImVec2(x + bw, y + h), true, false, 4 * z); text(dl, F_SMALL, ImVec2(x + padX, y + 3 * z), IM_COL32(255, 255, 255, 255), b.c_str()); }
+    else { dl->AddRectFilled(ImVec2(x, y), ImVec2(x + bw, y + h), col::rgb(0xe0e0e0), 4 * z); text(dl, F_SMALL, ImVec2(x + padX, y + 3 * z), col::ink, b.c_str()); }
     x += bw + 4 * z;
-    text(dl, F_SMALL, ImVec2(x, y + 3 * z), col::white, what.c_str());
+    text(dl, F_SMALL, ImVec2(x, y + 3 * z), glass ? GLASS_TEXT : col::white, what.c_str());
     x += textSize(F_SMALL, what.c_str()).x + gap;
   }
 }
@@ -328,6 +332,8 @@ void init(App& a) {
   c[ImGuiCol_ScrollbarBg] = C(0x000000, 0.6f); c[ImGuiCol_ScrollbarGrab] = C(0x808080); c[ImGuiCol_ScrollbarGrabHovered] = C(0xa0a0a0); c[ImGuiCol_ScrollbarGrabActive] = C(0xc0c0c0);
   c[ImGuiCol_Separator] = C(0x000000); c[ImGuiCol_NavCursor] = C(0xffffff); c[ImGuiCol_TextSelectedBg] = C(0x3050ff, 0.45f);
   c[ImGuiCol_ModalWindowDimBg] = C(0x101010, 0.6f);
+  for (int i = 0; i < ImGuiCol_COUNT; i++) g_classicCols[i] = c[i];
+  g_classicKept = true;
   // pads are fed by beginFrame (standard layout, pad maps, Nintendo swap)
   ImGui_ImplSDL2_SetGamepadMode(ImGui_ImplSDL2_GamepadMode_Manual, nullptr, 0);
 }
@@ -396,7 +402,33 @@ void beginFrame(App& a) {
   g_baseZoom = g_zoom;
   ImGuiIO& io = ImGui::GetIO();
   a.input.textActive = io.WantTextInput || (a.session && a.session->uiWantsText);
+  menuStyle(tabletMenus());   // (the flat menus' own ImGui widgets in the glass with the tablet, else the classic grey)
   feedNav(a);
+}
+void menuStyle(bool glass) {
+  ImGuiStyle& st = ImGui::GetStyle();
+  ImVec4* c = st.Colors;
+  if (!glass) {
+    if (g_classicKept) for (int i = 0; i < ImGuiCol_COUNT; i++) c[i] = g_classicCols[i];
+    st.WindowRounding = 0; st.ChildRounding = 0; st.FrameRounding = 0; st.PopupRounding = 0; st.GrabRounding = 0; st.ScrollbarRounding = 0; st.FrameBorderSize = 2;
+    return;
+  }
+  // (the tablet's own, ui/book_ui.cpp bookUiRender; a window off the tablet has no glass behind it: a deeper pane)
+  auto C = [](int r, int g, int b, int al) { return ImVec4(r / 255.f, g / 255.f, b / 255.f, al / 255.f); };
+  c[ImGuiCol_Text] = C(232, 244, 255, 255); c[ImGuiCol_TextDisabled] = C(150, 185, 215, 255);
+  c[ImGuiCol_WindowBg] = C(8, 40, 90, 222); c[ImGuiCol_ChildBg] = C(0, 0, 0, 0); c[ImGuiCol_PopupBg] = C(8, 40, 90, 236);
+  c[ImGuiCol_Border] = C(110, 210, 255, 200); c[ImGuiCol_BorderShadow] = C(0, 0, 0, 0);
+  c[ImGuiCol_TitleBg] = C(10, 50, 110, 230); c[ImGuiCol_TitleBgActive] = C(20, 80, 150, 240); c[ImGuiCol_TitleBgCollapsed] = C(10, 50, 110, 200);
+  c[ImGuiCol_FrameBg] = C(6, 34, 76, 170); c[ImGuiCol_FrameBgHovered] = C(16, 64, 128, 190); c[ImGuiCol_FrameBgActive] = C(24, 84, 160, 205);
+  c[ImGuiCol_CheckMark] = C(150, 240, 255, 255); c[ImGuiCol_SliderGrab] = C(120, 220, 255, 230); c[ImGuiCol_SliderGrabActive] = C(190, 245, 255, 255);
+  c[ImGuiCol_Button] = C(12, 56, 112, 150); c[ImGuiCol_ButtonHovered] = C(30, 100, 180, 190); c[ImGuiCol_ButtonActive] = C(48, 140, 228, 210);
+  c[ImGuiCol_Header] = C(20, 80, 150, 150); c[ImGuiCol_HeaderHovered] = C(36, 110, 190, 180); c[ImGuiCol_HeaderActive] = C(48, 140, 228, 200);
+  c[ImGuiCol_ScrollbarBg] = C(4, 24, 56, 90); c[ImGuiCol_ScrollbarGrab] = C(90, 190, 255, 170); c[ImGuiCol_ScrollbarGrabHovered] = C(130, 215, 255, 210); c[ImGuiCol_ScrollbarGrabActive] = C(170, 235, 255, 240);
+  c[ImGuiCol_Separator] = C(90, 190, 255, 120); c[ImGuiCol_SeparatorHovered] = C(130, 215, 255, 170); c[ImGuiCol_SeparatorActive] = C(170, 235, 255, 220);
+  c[ImGuiCol_Tab] = C(12, 56, 112, 150); c[ImGuiCol_TabHovered] = C(30, 100, 180, 190); c[ImGuiCol_TabSelected] = C(48, 140, 228, 210);
+  c[ImGuiCol_NavCursor] = C(120, 240, 255, 255); c[ImGuiCol_TextSelectedBg] = C(60, 160, 255, 110);
+  c[ImGuiCol_ModalWindowDimBg] = C(0, 10, 30, 110);
+  st.WindowRounding = 8; st.ChildRounding = 4; st.FrameRounding = 4; st.PopupRounding = 6; st.GrabRounding = 3; st.ScrollbarRounding = 4; st.FrameBorderSize = 1;
 }
 
 // ---- text ---------------------------------------------------------------------------------------------
@@ -427,7 +459,7 @@ ImVec2 textSize(FontId f, const char* t, float wrap, float scale) {
 void text(ImDrawList* dl, FontId f, ImVec2 p, ImU32 c, const char* t, float wrap, float scale) {
   std::string fit; if (fitWords(f, t, wrap, scale, fit)) t = fit.c_str();
   const ImVec2 q(std::round(p.x), std::round(p.y));
-  if (g_glassShadow) {   // (light writing on the tablet's glass: a soft shadow under it keeps it clear over a bright world)
+  if (g_glassShadow || g_glassFlat) {   // (light writing on the glass: a soft shadow under it keeps it clear over a bright world)
     const int r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255, a = (c >> 24) & 255;
     if (r * 0.299f + g * 0.587f + b * 0.114f > 110 && a > 60) {
       const float o = std::max(1.f, std::round(Z()));
@@ -676,7 +708,7 @@ bool Panel::begin(const char* id, const char* title, float maxW, const char* clo
     return true;
   }
   // backdrop (.panel-screen)
-  ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)a.width, (float)a.height), IM_COL32(16, 16, 16, 160));   // the dim over the world
+  ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)a.width, (float)a.height), g_glassFlat ? IM_COL32(0, 8, 22, 120) : IM_COL32(16, 16, 16, 160));   // the dim over the world
   width = std::min(maxW * z, a.width - pad * 2);
   float maxH = a.height - pad * 2;
   ImGui::SetNextWindowPos(ImVec2(a.width * 0.5f, a.height * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
@@ -696,14 +728,22 @@ bool Panel::begin(const char* id, const char* title, float maxW, const char* clo
   // the title with the name centred in white, black lines between, a black frame
   const float U = 2 * z, tile = 32 * U;
   ImVec2 b0 = pos, b1 = pos + ImVec2(width, std::max(size.y, 60 * z));
-  classicDirt(dl, b0, b1, tile, 0.62f);
   headH = 32 * z + 24 * z;
   ImVec2 h1 = b0 + ImVec2(width, headH);
+  ImVec2 ts = textSize(F_BIG, title);
+  if (g_glassFlat) {   // (the tablet's glass: a screen of it, the heading on a lighter band over a lit rule)
+    glassScreen(dl, b0, b1, 8 * z);
+    dl->AddRectFilled(ImVec2(b0.x + 2 * z, b0.y + 2 * z), ImVec2(b1.x - 2 * z, h1.y), IM_COL32(120, 200, 255, 22), 7 * z, ImDrawFlags_RoundCornersTop);
+    dl->AddRectFilledMultiColor(ImVec2(b0.x + 12 * z, h1.y - std::max(1.f, z)), ImVec2((b0.x + b1.x) * 0.5f, h1.y), IM_COL32(110, 210, 255, 0), IM_COL32(110, 210, 255, 200), IM_COL32(110, 210, 255, 200), IM_COL32(110, 210, 255, 0));
+    dl->AddRectFilledMultiColor(ImVec2((b0.x + b1.x) * 0.5f, h1.y - std::max(1.f, z)), ImVec2(b1.x - 12 * z, h1.y), IM_COL32(110, 210, 255, 200), IM_COL32(110, 210, 255, 0), IM_COL32(110, 210, 255, 0), IM_COL32(110, 210, 255, 200));
+    text(dl, F_BIG, ImVec2(std::floor(b0.x + (width - ts.x) * 0.5f), std::floor(b0.y + (headH - ts.y) * 0.5f)), GLASS_TEXT, title);
+  } else {
+  classicDirt(dl, b0, b1, tile, 0.62f);
   classicDirt(dl, b0, h1, tile, 0.3f);
   dl->AddLine(ImVec2(b0.x, h1.y), ImVec2(h1.x, h1.y), IM_COL32(0, 0, 0, 255), U);
   dl->AddRect(b0, b1, IM_COL32(0, 0, 0, 255), 0, 0, U);
-  ImVec2 ts = textSize(F_BIG, title);
   textShadow(dl, F_BIG, ImVec2(std::floor(b0.x + (width - ts.x) * 0.5f), std::floor(b0.y + (headH - ts.y) * 0.5f)), IM_COL32(255, 255, 255, 255), title, ImVec2(2, 2) * z, IM_COL32(63, 63, 63, 255));
+  }
   if (closeLabel) {
     float bw = textSize(F_BODY, closeLabel).x + 40 * z;
     ImGui::SetCursorScreenPos(ImVec2(b0.x + width - 16 * z - bw, b0.y + (headH - 44 * z) * 0.5f));
@@ -759,7 +799,7 @@ void Panel::beginFooter() {
   float z = Z();
   hasFooter = true;
   ImVec2 p = ImGui::GetCursorScreenPos();
-  if (!book_) dl->AddRectFilled(ImVec2(pos.x, p.y - 8 * z), ImVec2(pos.x + width, p.y - 6 * z), IM_COL32(0, 0, 0, 255));   // the black line over the button band
+  if (!book_) dl->AddRectFilled(ImVec2(pos.x + (g_glassFlat ? 12 * z : 0), p.y - 8 * z), ImVec2(pos.x + width - (g_glassFlat ? 12 * z : 0), p.y - 7 * z + (g_glassFlat ? 0 : z)), g_glassFlat ? IM_COL32(110, 210, 255, 150) : IM_COL32(0, 0, 0, 255));   // the line over the button band (the glass: a lit one)
   ImGui::SetCursorScreenPos(ImVec2(p.x + 16 * z, p.y + 4 * z));
   ImGui::BeginGroup();
 }
@@ -768,7 +808,7 @@ void Panel::end() {
   float z = Z();
   ImVec2 sz = ImGui::GetWindowSize();
   if (book_ && left_) beginRightPage();   // (nothing written on the right page: it shows blank)
-  if (!book_) ImGui::GetWindowDrawList()->AddRect(pos, pos + ImVec2(width, sz.y), IM_COL32(0, 0, 0, 255), 0, 0, 2 * z);
+  if (!book_ && !g_glassFlat) ImGui::GetWindowDrawList()->AddRect(pos, pos + ImVec2(width, sz.y), IM_COL32(0, 0, 0, 255), 0, 0, 2 * z);
   ImGui::PopFont();
   ImGui::End();
   ImGui::PopStyleVar(2);
@@ -779,7 +819,27 @@ void Panel::end() {
 void setGlassUi(bool on) { g_glassUi = on; }
 bool glassUi() { return g_glassUi; }
 void setGlassTextShadow(bool on) { g_glassShadow = on; }
-bool onGlass() { return g_glassShadow; }
+bool onGlass() { return g_glassShadow || g_glassFlat; }
+void setGlassFlat(bool on) { g_glassFlat = on; }
+bool glassFlat() { return g_glassFlat; }
+bool onTablet() { return g_glassShadow; }
+void glassScreen(ImDrawList* dl, ImVec2 a, ImVec2 b, float r) {
+  const float z = Z(); if (r < 0) r = 10 * z;
+  if (b.x - a.x < 8 || b.y - a.y < 8) return;
+  const float h = b.y - a.y;
+  dl->AddRectFilled(a, b, IM_COL32(10, 50, 110, 182), r);
+  // a sheen down from the top, a deeper blue toward the foot
+  dl->AddRectFilledMultiColor(ImVec2(a.x + r * 0.35f, a.y + 1), ImVec2(b.x - r * 0.35f, a.y + h * 0.42f), IM_COL32(90, 180, 255, 36), IM_COL32(90, 180, 255, 36), IM_COL32(90, 180, 255, 0), IM_COL32(90, 180, 255, 0));
+  dl->AddRectFilledMultiColor(ImVec2(a.x + r * 0.35f, a.y + h * 0.6f), ImVec2(b.x - r * 0.35f, b.y - 1), IM_COL32(4, 20, 44, 0), IM_COL32(4, 20, 44, 0), IM_COL32(4, 20, 44, 70), IM_COL32(4, 20, 44, 70));
+  // the display's grid of small crosses
+  const float s = std::max(16.f, 44 * z), arm = std::max(2.f, 5 * z), lw = std::max(1.f, 0.8f * z);
+  for (float y = a.y + s * 0.6f; y < b.y - s * 0.3f; y += s)
+    for (float x = a.x + s * 0.6f; x < b.x - s * 0.3f; x += s) {
+      dl->AddLine(ImVec2(x - arm, y), ImVec2(x + arm, y), IM_COL32(150, 215, 255, 30), lw);
+      dl->AddLine(ImVec2(x, y - arm), ImVec2(x, y + arm), IM_COL32(150, 215, 255, 30), lw);
+    }
+  glowRect(dl, ImVec2(a.x + z, a.y + z), ImVec2(b.x - z, b.y - z), r, IM_COL32(120, 225, 255, 235), std::max(1.f, 1.2f * z), 5.f * z);
+}
 void glassPanel(ImDrawList* dl, ImVec2 a, ImVec2 b, float r) {
   const float z = Z(); if (r < 0) r = 7 * z;
   dl->AddRectFilled(a, b, IM_COL32(8, 44, 96, 120), r);

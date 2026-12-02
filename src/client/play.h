@@ -8,6 +8,9 @@
 namespace dq {
 
 PlayerController* localController(GameSession& s);   // the local player's controller (null before spawn)
+// the sim's respawn for this session's local player p (sim/combat.cpp respawnPlayer: the bed wherever it is, the rules):
+// what the death screen's Respawn does (ui/hud.cpp); false when p isn't the one the controller drives
+bool localRespawn(GameSession& s, Player& p);
 bool localSitOn(GameSession& s, int x, int y, int z);  // sat on that seat as the use does (client/test_script.cpp)
 void clientTickLocalPlayer(GameSession& s, double dt);
 void clientPlayerCamera(GameSession& s, Camera& cam, double dt);

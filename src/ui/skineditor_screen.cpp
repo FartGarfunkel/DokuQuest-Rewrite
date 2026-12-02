@@ -95,7 +95,9 @@ public:
     if (ImGui::Button("Reset views (R)")) resetViews();
     ImGui::SeparatorText("Controller");
     if (ImGui::Button(padMode ? "Stop stick painting" : "Paint with stick")) setPad(!padMode);
-    ImGui::TextDisabled("View: stick cursor\nA paint, B stop\nLB/RB tool, X/Y undo/redo\nLT/RT zoom, R-stick turn");
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));   // (wrapped to the tools' column: it was cut at its side)
+    ImGui::TextWrapped("View: stick cursor\nA paint, B stop\nLB/RB tool, X/Y undo/redo\nLT/RT zoom, R-stick turn");
+    ImGui::PopStyleColor();
     ImGui::EndChild();
     ImGui::SameLine();
     // ---- the two views ----
