@@ -267,7 +267,7 @@ def hazard():
     return im
 
 def all_pictures():
-    return {
+    pics = {
         'sk_hull_plate': plate(GUN, 11), 'sk_hull_plate_b': plate_b(GUN, 12), 'sk_hull_plate_c': plate_c(GUN, 13),
         'sk_hull_plate_d': plate_d(GUN, 14), 'sk_hull_plate_e': plate_e(GUN, 15), 'sk_hull_light': plate(PALE, 16),
         'sk_hull_tall_t': tall(GUN, 19, 't'), 'sk_hull_tall_m': tall(GUN, 19, 'm'), 'sk_hull_tall_f': tall(GUN, 19, 'f'),
@@ -278,6 +278,14 @@ def all_pictures():
         'sk_hull_louvre': louvre(CHAR), 'sk_hull_vent': grille(CHAR, RUST), 'sk_hull_tread': tread(GUN), 'sk_hull_hazard': hazard(),
         'sk_hull_rim_light': rim(PALE, 31), 'sk_hull_rim_mid': rim(GUN, 32), 'sk_hull_rim_dark': rim(CHAR, 33),
     }
+    # the part families' own pictures (tools/port/ship_parts/<family>.py PICTURES())
+    _sm = importlib.util.spec_from_file_location('ship_modules', pathlib.Path(__file__).with_name('ship_modules.py'))
+    SM = importlib.util.module_from_spec(_sm); _sm.loader.exec_module(SM)
+    import types
+    for k, im in SM.pictures(types.SimpleNamespace(**globals())).items():   # (each family paints with these helpers: plate, tall, fill, frame, GUN, RUST...)
+        if k in pics: raise SystemExit('ship_hull_paint: %s painted twice' % k)
+        pics[k] = im
+    return pics
 
 if __name__ == '__main__':   # a look at them tiled 2 x 2 (seams show if any) beside the pack's metal, 3x
     import sys

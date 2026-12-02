@@ -2,20 +2,24 @@
 """tools/port/ship_modules.py — the ship modules (data/space/ship_modules.json): the units a ship is assembled from, the
 way the open-space reference's builder snaps room cells and bolts parts onto their faces (docs/research/
 CORVETTE_PARTS_NOTES.md). A module is a span of the ship's cells (its frame ring and rooms) plus the exterior parts that
-dress it (src/assets/ship_parts.h), with snap faces that say which kinds may join it there. Spine modules run nose to tail
+dress it (src/assets/ship_parts/), with snap faces that say which kinds may join it there. Spine modules run nose to tail
 along z (a cockpit, habs, corridors, cargo holds, an engine section); mounts bolt onto a spine module's face (wings and
 thrusters on its sides, legs under it, a scanner or turret on top).
 
-  kinds       each kind: spine or mount (the faces it may sit on)
-  modules     each: kind, name, cells (z0..z1 within its spine, its half width, roof height over the deck), snaps (face ->
-              the kinds it takes there), params (the exterior parts' measures, src/assets/ship_hull.cpp reads them),
-              variants (overrides of params, one picked per world by its seed: still the same module, a different cut),
-              stats (what it adds to the ship: cargo, fuel, speed, agility, jump, shield, scan)
-  assemblies  each ship design's starting assembly: its spine (modules in order, nose first, each at its fore cell z)
-              and its mounts (module, the spine part it's on, the face); the scout is the owner's example ship
+  kinds       here: each kind, spine or mount (the faces it may sit on)
+  modules     one file a family, tools/port/ship_parts/<family>.py (MODULES = {...}; given OUTLINES): each module's kind,
+              name, cells (a spine module's length, half width, roof over the deck), snaps (face -> the kinds it takes
+              there), build (its builder in src/assets/ship_parts/, default its key), params (its exterior's measures, z from
+              its own fore cell: a mount's from its host's), variants (overrides of params, one picked per world by its seed:
+              still the same module, a different cut), stats (what it adds: cargo, fuel, speed, agility, jump, shield, scan).
+              A family file may also define PICTURES(P) -> {tile name: 32x32 image}, P the hull's paint helpers
+              (tools/port/ship_hull_paint.py: the Base pack's hand), for materials its builders register (registerHullMaterial).
+  assemblies  here: each design's starting assembly: its spine (modules nose first, each at its fore cell's z) and its
+              mounts (module, the spine module it's on, the face, its own params over the module's); the scout is the
+              owner's example ship
 
 Run alone, idempotent: python3 tools/port/ship_modules.py [data]"""
-import json, pathlib, sys
+import importlib.util, json, pathlib, sys
 
 KINDS = {
     'cockpit': {'spine': True, 'name': 'Cockpit'},
@@ -26,63 +30,23 @@ KINDS = {
     'wing': {'mount': ['port', 'starboard'], 'name': 'Wing'},
     'thrusters': {'mount': ['port', 'starboard'], 'name': 'Thruster Stack'},
     'legs': {'mount': ['belly'], 'name': 'Landing Legs'},
+    'lift': {'mount': ['belly'], 'name': 'Lift'},
     'scanner': {'mount': ['top'], 'name': 'Scanner Mast'},
     'shield': {'mount': ['top'], 'name': 'Shield Housing'},
     'turret': {'mount': ['top', 'belly'], 'name': 'Turret'},
+    'generator': {'mount': ['top', 'port', 'starboard'], 'name': 'Generator'},
+    'hopper': {'mount': ['top', 'port', 'starboard'], 'name': 'Hopper'},
+    'cargo_pod': {'mount': ['port', 'starboard', 'top'], 'name': 'Cargo Pod'},
+    'light': {'mount': ['top', 'belly', 'port', 'starboard'], 'name': 'Light'},
+    'decoration': {'mount': ['top', 'port', 'starboard'], 'name': 'Decoration'},
 }
 
 # a section's outline across the ship (hull space: x from the middle line, y from the deck): keel half width, flank x,
-# the flank's foot and top, the roof's edge x and height (src/assets/ship_parts.h Outline)
-COCKPIT_OUTLINE = [4.45, 4.65, -1.0, 3.8, 4.3, 4.15]
-BODY_OUTLINE = [4.45, 5.0, -0.6, 3.6, 4.0, 4.6]
-
-# Every z below is the module's own: from its fore cell (a spine module's cells run 0..length-1 from where the assembly puts
-# it; a mount's measures from its host's fore cell). x is mirrored to the mount's side.
-MODULES = {
-    'cockpit_glazed': {
-        'kind': 'cockpit', 'name': 'Glazed Cockpit', 'length': 7, 'halfWidth': 4, 'roof': 3,
-        'snaps': {'aft': ['hab', 'corridor', 'cargo'], 'belly': ['legs'], 'top': ['scanner']},
-        'params': {'outline': COCKPIT_OUTLINE, 'bayZ': 0.5, 'front': 2.0,
-                   'panes': [[2, 6, 1, 2], [2, 5, 2, 3]], 'roofPanes': [1.5, 4, 6], 'ribs': 1.0, 'spines': 1.6, 'chinLight': 'amber'},
-        'variants': [{}, {'ribs': 2.0, 'spines': 0.0}, {'chinLight': 'azure', 'spines': 2.2}],
-        'stats': {'scan': 1},
-    },
-    'hab_portal': {
-        'kind': 'hab', 'name': 'Portal Hab', 'length': 9, 'halfWidth': 4, 'roof': 3,
-        'snaps': {'fore': ['cockpit', 'hab', 'corridor'], 'aft': ['engine', 'hab', 'cargo', 'corridor'], 'port': ['wing', 'thrusters'],
-                  'starboard': ['wing', 'thrusters'], 'top': ['scanner', 'shield', 'turret'], 'belly': ['legs', 'turret']},
-        'params': {'outline': BODY_OUTLINE, 'door': [-1, 1, 5, 3], 'doorThick': 1.0, 'windows': [[1, 2, 5, 2, 3]],
-                   'roofSteps': [0.25, 0.45, 0.65], 'roofEnd': 8.0, 'flankSeed': 7, 'mast': [2.6, 6.4]},
-        'variants': [{}, {'roofSteps': [0.35, 0.35, 0.6], 'flankSeed': 17}, {'roofSteps': [0.2, 0.55, 0.45], 'flankSeed': 27, 'mast': [-2.6, 5.4]}],
-        'stats': {'cargo': 9, 'crew': 2},
-    },
-    'engine_cowled': {
-        'kind': 'engine', 'name': 'Cowled Engine Section', 'length': 6, 'halfWidth': 4, 'roof': 4,   # (its last cell row: the drive's nozzles)
-        'snaps': {'fore': ['hab', 'cargo', 'corridor'], 'port': ['thrusters', 'wing'], 'starboard': ['thrusters', 'wing'], 'belly': ['legs'], 'top': ['scanner']},
-        'params': {'outline': BODY_OUTLINE, 'flankTop': 4.0, 'wall': 5.0,
-                   'cowl': [-1.0, 3.9, 5.05, 7.6, 6.9, 6.3, 4.1], 'vent': [0.1, 2.45, 0.15, 3.05], 'stern': [4.5, 6.15], 'flankSeed': 11},
-        'variants': [{}, {'cowl': [-1.0, 3.9, 5.2, 7.3, 6.6, 6.1, 4.1], 'flankSeed': 21},
-                     {'cowl': [-1.0, 3.9, 4.95, 7.8, 7.2, 6.4, 4.1], 'vent': [0.2, 2.2, 0.4, 2.8], 'flankSeed': 31}],
-        'stats': {'speed': 1.0, 'fuel': 20, 'jump': 1},
-    },
-    'thrusters_stack3': {
-        'kind': 'thrusters', 'name': 'Triple Thruster Stack',
-        'params': {'x': 4.85, 'y0': -0.1, 'pitch': 1.5, 'r': 0.74, 'z0': 2.5, 'z1': 6.9, 'n': 3, 'plume': 3.8},
-        'variants': [{}, {'r': 0.72, 'z0': 2.7}, {'pitch': 1.48, 'z1': 7.1}],
-        'stats': {'speed': 0.5},
-    },
-    'wing_swept': {
-        'kind': 'wing', 'name': 'Swept Wing',
-        'params': {'x': 4.75, 'y': -1.2, 'z0': -2.6, 'z1': 5.0, 'span': 4.0, 'tz0': 2.3, 'tz1': 4.9, 'droop': 0.18, 'thick': 0.64, 'tipThick': 0.3},
-        'variants': [{}, {'span': 3.6, 'tz0': 1.6, 'tz1': 4.6}, {'span': 4.3, 'tz0': 2.8, 'tz1': 5.0, 'droop': 0.3}],
-        'stats': {'agility': 0.5},
-    },
-    'legs_squat': {
-        'kind': 'legs', 'name': 'Squat Landing Legs',
-        'params': {'at': [[3.1, 3.7]], 'ground': -1.95},
-        'variants': [{}],
-        'stats': {},
-    },
+# the flank's foot and top, the roof's edge x and height (src/assets/ship_parts.h Outline). Sections whose outlines match
+# join flush; a step between two is closed by a ring.
+OUTLINES = {
+    'cockpit': [4.45, 4.65, -1.0, 3.8, 4.3, 4.15],
+    'body': [4.45, 5.0, -0.6, 3.6, 4.0, 4.6],
 }
 
 ASSEMBLIES = {
@@ -95,14 +59,42 @@ ASSEMBLIES = {
     },
 }
 
+FAMILIES = pathlib.Path(__file__).with_name('ship_parts')
+
+def families():
+    """Each family file, loaded (OUTLINES given to it): [(name, module)], in name order."""
+    out = []
+    for f in sorted(FAMILIES.glob('*.py')):
+        spec = importlib.util.spec_from_file_location('ship_parts_' + f.stem, f)
+        m = importlib.util.module_from_spec(spec); m.OUTLINES = OUTLINES
+        spec.loader.exec_module(m)
+        out.append((f.stem, m))
+    return out
+
+def modules():
+    mods = {}
+    for name, m in families():
+        for k, v in getattr(m, 'MODULES', {}).items():
+            if k in mods: raise SystemExit('ship_modules: %s defined twice (%s)' % (k, name))
+            if v.get('kind') not in KINDS: raise SystemExit('ship_modules: %s has no kind %r' % (k, v.get('kind')))
+            mods[k] = dict(v, family=name)
+    return mods
+
+def pictures(P):   # the families' own pictures, painted with the hull's helpers P (tools/port/ship_hull_paint.py adds them)
+    out = {}
+    for name, m in families():
+        if hasattr(m, 'PICTURES'): out.update(m.PICTURES(P))
+    return out
+
 def main(d):
     d = pathlib.Path(d); (d / 'space').mkdir(exist_ok=True)
-    out = {'_doc': 'The ship modules (tools/port/ship_modules.py; sim/ship_modules.h): kinds, modules (cells, snap faces and the kinds they take, '
-                   'exterior params, variants picked by the world seed, stats), and each design\'s starting assembly. Hull space: x from the middle '
-                   'line (port -x), y from the deck, z along (the bow -z).',
-           'faces': ['fore', 'aft', 'port', 'starboard', 'top', 'belly'], 'kinds': KINDS, 'modules': MODULES, 'assemblies': ASSEMBLIES}
+    mods = modules()
+    out = {'_doc': 'The ship modules (tools/port/ship_modules.py and tools/port/ship_parts/*.py; sim/ship_modules.h): kinds, modules (cells, snap '
+                   'faces and the kinds they take, exterior params, variants picked by the world seed, stats), and each design\'s starting assembly. '
+                   'Hull space: x from the middle line (port -x), y from the deck, z along (the bow -z).',
+           'faces': ['fore', 'aft', 'port', 'starboard', 'top', 'belly'], 'kinds': KINDS, 'modules': mods, 'assemblies': ASSEMBLIES}
     (d / 'space' / 'ship_modules.json').write_text(json.dumps(out, indent=1))
-    print('ship_modules: %d kinds, %d modules, %d assemblies' % (len(KINDS), len(MODULES), len(ASSEMBLIES)))
+    print('ship_modules: %d kinds, %d modules from %d families, %d assemblies' % (len(KINDS), len(mods), len(families()), len(ASSEMBLIES)))
 
 if __name__ == '__main__':
     main(sys.argv[1] if len(sys.argv) > 1 else 'data')

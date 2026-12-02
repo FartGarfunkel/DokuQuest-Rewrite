@@ -302,12 +302,52 @@ int main(int argc, char** argv) {
     check(inside == 0, "none of the hull comes into the rooms: " + std::to_string(inside) + " of " + std::to_string(pts) + " points in their air" + where);
   }
 
+  // ---- the same for the scout as other worlds' seeds cut it (its modules' variants): still nothing of the rooms shows,
+  // the glass and the doorway still look out clear
+  for (i32 seed : {7919, 15838, 23757, 31676, 39595}) {
+    const hull::Model* V = hull::shipHull("scout", seed);
+    if (!V) { check(false, "the scout builds for seed " + std::to_string(seed)); continue; }
+    std::vector<Tri> TV;
+    for (const hull::Quad& q : V->quads) {
+      if (q.part == hull::P_PLUME) continue;
+      const vec3 n = q.normal();
+      TV.push_back({q.p[0], q.p[1], q.p[2], n});
+      if (!q.tri()) TV.push_back({q.p[0], q.p[2], q.p[3], n});
+    }
+    for (size_t i = hullTris; i < T.size(); i++) TV.push_back(T[i]);   // (the bay's glass)
+    int vf = 0, vc = 0, vo = 0, vclear = 0;
+    for (auto& [k, c] : sb.cells) {
+      auto [x, y, z] = k;
+      if (c.id == AIRB || c.id == canopy || c.id == bayB) continue;
+      for (const ivec3& d : DIR) {
+        if (!isOutside(x + d.x, y + d.y, z + d.z)) continue;
+        const vec3 dn(d), fc = vec3(x, y, z) + vec3(0.5f) + dn * 0.5f;
+        vec3 U = std::fabs(dn.x) > 0.5f ? vec3(0, 1, 0) : vec3(1, 0, 0), W = glm::cross(dn, U);
+        if (doorCells.count({x, y, z}) || c.id == win) {   // an opening: its middle looks out clear
+          if ((doorCells.count({x, y, z}) && d.x != -1) || (c.id == win && d.x == 0 && d.y != 1)) continue;
+          float t; vo++; if (firstHit(TV, fc, dn, 40.f, t) < 0) vclear++;
+          continue;
+        }
+        vf++;
+        bool ok = true;
+        for (float a : {-0.4f, 0.f, 0.4f}) for (float b : {-0.4f, 0.f, 0.4f}) {
+          float t; const vec3 o = fc + U * a + W * b;
+          const int h = firstHit(TV, o, dn, 40.f, t);
+          if (h < 0 || TV[(size_t)h].glass || crossings(TV, o, dn, 40.f) < 1) { ok = false; break; }
+        }
+        vc += ok;
+      }
+    }
+    check(vf == faces && vc == vf && vclear == vo, "seed " + std::to_string(seed) + "'s cut covers the frame ring too (" + std::to_string(vc) + " of " + std::to_string(vf) +
+                                                    "), its openings clear (" + std::to_string(vclear) + " of " + std::to_string(vo) + ")");
+  }
+
   // ---- painted in the pack's hand to the target's values
   {
     TileSet ts; loadBuiltinTiles(ts);
     int unpainted = 0, missing = 0, badCell = 0, cells = 0;
     for (const hull::Quad& q : M->quads) if (!hull::matGlows(q.mat) && !hull::matTile(q.mat)) unpainted++;
-    for (int m = 0; m < hull::M_COUNT; m++) if (const char* t = hull::matTile(m)) if (!ts.index.count(t)) { missing++; printf("     (no tile %s)\n", t); }
+    for (int m = 0; m < hull::hullMaterialCount(); m++) if (const char* t = hull::matTile(m)) if (!ts.index.count(t)) { missing++; printf("     (no tile %s)\n", t); }
     for (const hull::Quad& q : M->quads) if (hull::matPlate(q.mat)) {
       cells++;
       for (const vec2& uv : q.uv) if (uv.x < -1e-3f || uv.x > 1.001f || uv.y < -1e-3f || uv.y > 1.001f) { badCell++; break; }

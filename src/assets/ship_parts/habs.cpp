@@ -42,7 +42,7 @@ void habPortal(Builder& b, PartCtx& c) {
   // the ramp, let down from the doorway's sill to the ground the legs stand on (the full model only: it moves)
   if (hasDoor && b.detail) {
     const float hingeY = -0.3f;   // (just under the threshold: its slot there)
-    RampSpec rs; rs.side = d.side; rs.w = d.a1 - d.a0 + 0.4f; rs.L = 4.2f; rs.thick = 0.17f; rs.rail = 0.16f;
+    RampSpec rs; rs.side = d.side; rs.w = d.a1 - d.a0 + 0.4f; rs.L = c.num("rampLen", 3.6f); rs.thick = 0.17f; rs.rail = 0.16f;
     rs.hinge = vec3((float)d.side * (o.x + d.proud), hingeY, (d.a0 + d.a1) * 0.5f);
     rs.angle = std::asin(std::clamp((hingeY - c.ground - rs.thick) / rs.L, 0.f, 0.9f));
     Mover mv; mv.name = "ramp"; mv.pivot = rs.hinge; mv.axis = AZ; mv.angle = (float)d.side * rs.angle; mv.stow = vec3(-(float)d.side * rs.L, 0, 0);

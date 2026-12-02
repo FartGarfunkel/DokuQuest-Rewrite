@@ -4,9 +4,16 @@
 // (assets/ship_parts.h) and declares its moving parts: each has a landed state (as built) and a flight state (turned and
 // moved back in), so gear, ramps and lifts let down when the ship lands and stow when it flies (render/hull_layer.cpp).
 //
-// Adding a family: write src/assets/ship_parts/<family>.cpp with `void register<Family>Parts()` that calls
-// registerPartBuilder for each of its builders; add its declaration below and its call in families.cpp; add its modules in
-// tools/port/ship_modules.py (run it alone); tools/test_ship_parts.cpp then builds and checks every module on its own.
+// Adding a family (each in its own files, so families are built side by side without touching each other's):
+//   1. its modules: tools/port/ship_parts/<family>.py (MODULES = {...}, and PICTURES(P) for pictures of its own, painted
+//      with the hull's helpers in the Base pack's hand); then run python3 tools/port/ship_modules.py data, and for new
+//      pictures python3 tools/port/ship_kit.py data and python3 tools/port/space_faces.py data (each alone)
+//   2. its builders: src/assets/ship_parts/<family>.cpp with `void register<Family>Parts()` calling registerPartBuilder for
+//      each (a module's "build" names its builder, default its key); its own pictures by registerHullMaterial; its
+//      moving parts by PartCtx::mover; the shared kit in assets/ship_parts.h
+//   3. one line each: its declaration below and its call in families.cpp
+//   4. tools/test_ship_parts.cpp builds and checks every module on its own with no change; add checks of its own there
+//      if the family needs them (a lift reaching the ground, a turret's arc).
 #pragma once
 #include "assets/ship_parts.h"
 #include "sim/ship_modules.h"

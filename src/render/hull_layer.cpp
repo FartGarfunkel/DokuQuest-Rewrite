@@ -134,19 +134,19 @@ private:
     for (Part* p : {&body, &plumes, &farMesh}) { p->v.clear(); p->c.clear(); }
     movers.clear();
     for (size_t i = 0; i < model->movers.size(); i++) movers.push_back(std::make_unique<Part>());
-    int layer[hull::M_COUNT];
-    for (int i = 0; i < hull::M_COUNT; i++) {
+    std::vector<int> layer((size_t)hull::hullMaterialCount(), -1);
+    for (int i = 0; i < hull::hullMaterialCount(); i++) {
       layer[i] = -1;
       if (const char* t = hull::matTile(i)) { auto it = ts.index.find(t); if (it != ts.index.end()) layer[i] = it->second; }
     }
     auto add = [&](const hull::Quad& q, Part& P) {
       const vec3 n = q.normal();
       const u32 col = hull::matColour(q.mat);
-      const bool glow = hull::matGlows(q.mat), flat = !glow && layer[q.mat] < 0;
+      const bool glow = hull::matGlows(q.mat), flat = !glow && (q.mat >= layer.size() || layer[q.mat] < 0);
       for (int k = 0; k < 4; k++) {
         HV h{};
         h.x = q.p[k].x; h.y = q.p[k].y; h.z = q.p[k].z; h.u = q.uv[k].x; h.v = q.uv[k].y;
-        h.layer = (float)std::max(0, layer[q.mat]); h.shade = q.shade[k];
+        h.layer = (float)std::max(0, q.mat < layer.size() ? layer[q.mat] : 0); h.shade = q.shade[k];
         h.col[0] = (u8)(col & 255); h.col[1] = (u8)((col >> 8) & 255); h.col[2] = (u8)((col >> 16) & 255);
         h.col[3] = glow ? 255 : flat ? 128 : 0;
         h.light[0] = 255; h.light[1] = 0;

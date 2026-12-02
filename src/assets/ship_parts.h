@@ -21,6 +21,7 @@
 //   greebles  vent, pipe run, small screen, antenna mast, nav light, hatch
 #pragma once
 #include "common/common.h"
+#include <string>
 #include <vector>
 
 namespace dq::hull {
@@ -35,6 +36,11 @@ enum Mat : u8 {
   M_GLOW_AZURE, M_GLOW_HOT, M_GLOW_AMBER, M_GLOW_SCREEN, M_GLOW_GREEN, M_NAV_RED, M_NAV_GREEN, M_NAV_WHITE, // glows
   M_PLUME,                                                                                               // a flame
   M_COUNT };
+// a family's own picture or glow, added at run time (its id from M_COUNT up; the same tile and kind give the same id): a
+// plate picture (laid a cell at a time), a fill (by position), or a glow (unlit, `colour`). Call it from a builder.
+enum MatKind : u8 { MK_PLATE, MK_FILL, MK_GLOW };
+int registerHullMaterial(const std::string& tile, u32 colour, MatKind kind);
+int hullMaterialCount();       // M_COUNT and the families' own
 bool matGlows(int m);          // unlit (a plume too)
 bool matPlate(int m);          // a plate picture (laid a cell at a time)
 const char* matTile(int m);    // its picture's tile (null: a glow or a plume)

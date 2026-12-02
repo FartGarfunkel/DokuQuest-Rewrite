@@ -112,9 +112,12 @@ of it), about 900 for its far silhouette (masses only, beyond 96 blocks).
   and stow, variants that stay the same module; every assembly holds together; the scout across world seeds.
   `tools/test_ship_hull` checks the scout against its cells (nothing of the rooms shows, the openings line up) and the
   owner's shot.
-- **Adding a family**: its modules in `tools/port/ship_modules.py` (run it alone), its builders in a new
-  `src/assets/ship_parts/<family>.cpp` with `register<Family>Parts()`, that function declared in `families.h` and called in
-  `families.cpp`; `test_ship_parts` then checks its modules with no change.
+- **Adding a family** (its own files, so families are built side by side): its modules in
+  `tools/port/ship_parts/<family>.py` (`MODULES`, and `PICTURES(P)` for pictures of its own painted with the hull's
+  helpers), run `tools/port/ship_modules.py` (and for pictures `ship_kit.py` then `space_faces.py`) alone; its builders in
+  `src/assets/ship_parts/<family>.cpp` with `register<Family>Parts()` (its own materials by `registerHullMaterial`, its
+  moving parts by `PartCtx::mover`); one line each in `families.h` and `families.cpp`; `test_ship_parts` then checks its
+  modules with no change.
 
 **What we leave**: the reference's mid-poly detail from trim sheets (we model a block-scale step instead and let the
 pictures carry the rest), its two dozen hull styles (one style now; a part's look can take a seed and a palette later),

@@ -6,9 +6,25 @@
 
 namespace dq::hull {
 
-bool matGlows(int m) { return m >= M_GLOW_AZURE && m < M_COUNT; }
-bool matPlate(int m) { return m >= M_PLATE && m <= M_LIGHT_F; }
+namespace {
+// the materials a family adds at run time (registerHullMaterial): ids from M_COUNT up
+struct ExtraMat { std::string tile; u32 colour; MatKind kind; };
+std::vector<ExtraMat>& extraMats() { static std::vector<ExtraMat> v; return v; }
+const ExtraMat* extraMat(int m) { const int i = m - M_COUNT; return i >= 0 && i < (int)extraMats().size() ? &extraMats()[(size_t)i] : nullptr; }
+}
+
+int registerHullMaterial(const std::string& tile, u32 colour, MatKind kind) {
+  auto& v = extraMats();
+  for (size_t i = 0; i < v.size(); i++) if (v[i].tile == tile && v[i].kind == kind) return M_COUNT + (int)i;
+  v.push_back({tile, colour, kind});
+  return M_COUNT + (int)v.size() - 1;
+}
+int hullMaterialCount() { return M_COUNT + (int)extraMats().size(); }
+
+bool matGlows(int m) { if (const ExtraMat* e = extraMat(m)) return e->kind == MK_GLOW; return m >= M_GLOW_AZURE && m < M_COUNT; }
+bool matPlate(int m) { if (const ExtraMat* e = extraMat(m)) return e->kind == MK_PLATE; return m >= M_PLATE && m <= M_LIGHT_F; }
 const char* matTile(int m) {
+  if (const ExtraMat* e = extraMat(m)) return e->kind == MK_GLOW ? nullptr : e->tile.c_str();
   static const char* T[M_COUNT] = {"sk_hull_plate", "sk_hull_plate_b", "sk_hull_plate_c", "sk_hull_plate_d", "sk_hull_plate_e", "sk_hull_light",
                                    "sk_hull_stencil", "sk_hull_frame", "sk_hull_tall_t", "sk_hull_tall_m", "sk_hull_tall_f", "sk_hull_light_t", "sk_hull_light_f", "sk_hull_mid", "sk_hull_mid_b", "sk_hull_dark", "sk_hull_seam", "sk_hull_bronze",
                                    "sk_hull_drum", "sk_hull_louvre", "sk_hull_vent", "sk_hull_tread", "sk_hull_hazard",
@@ -16,6 +32,7 @@ const char* matTile(int m) {
   return m >= 0 && m < M_COUNT ? T[m] : nullptr;
 }
 u32 matColour(int m) {   // (r | g << 8 | b << 16): the pictures' means (tools/port/ship_hull_paint.py), the glows' colours
+  if (const ExtraMat* e = extraMat(m)) return e->colour;
   static const u32 C[M_COUNT] = {0x4A4440, 0x48423F, 0x47413D, 0x443E3B, 0x46403C, 0x757978, 0x534E4B, 0x2D435C, 0x4A4440, 0x4A4440, 0x4A4440, 0x757978, 0x757978,
                                  0x504A46, 0x45403D, 0x35302D, 0x312C29, 0x2D4C6E, 0x4F4137, 0x332E2B, 0x24201E, 0x46413D, 0x1C587B,
                                  0x7E8483, 0x524C48, 0x37322F,
