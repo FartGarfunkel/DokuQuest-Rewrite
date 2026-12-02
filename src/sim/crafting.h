@@ -27,9 +27,10 @@ struct CraftMatch {
 bool tagMatch(const std::string& want, const std::string& id);          // want = key or #tag
 // the recipes the crafting being done can use: an immersive world (sim/immersive.h) turns the "classicOnly" ones off. Set by
 // whoever matches (sim/inv_ops.cpp, from its World's flag); per thread, so a server's worlds don't mix.
-struct RecipeGate { bool immersive = false; int shipLevel = 0; bool fabricator = false; };   // fabricator: crafting at the ship's fabricator (a recipe's "fabricator": made only there)   // shipLevel: the world's ship's repairs done (a recipe's "shipLevel": open from then)
+struct RecipeGate { bool immersive = false; int shipLevel = 0; bool fabricator = false; u32 trailPlans = 0; };   // trailPlans: the drive patterns the world's fabricators know (sim/trail.h; a recipe's "trailPlan": open once known), a bit each   // fabricator: crafting at the ship's fabricator (a recipe's "fabricator": made only there)   // shipLevel: the world's ship's repairs done (a recipe's "shipLevel": open from then)
 RecipeGate& recipeGate();
-bool recipeOpen(const Recipe& r);                                        // not switched off by the gate ("classicOnly" / "immersiveOnly")
+bool recipeOpen(const Recipe& r);
+u32 trailPlanBit(const std::string& plan);                               // "ember" 1, "verdant" 2, "azure" 4, "violet" 8, "heart" 16 (0: none)                                        // not switched off by the gate ("classicOnly" / "immersiveOnly")
 // take what a craft uses from the grid: one of each; a recipe's "keep" gives containers back (buckets...), its "keepTool"
 // (an item property, "saw") leaves that tool in the grid worn by one instead of using it up
 void consumeCraft(std::vector<ItemStack>& grid, const CraftMatch& r, const std::function<void(const ItemStack&)>& giveBack);

@@ -1,7 +1,9 @@
 // sim/rift.cpp — game/riftarc.js (the Temporal Incursion: the players' story) and riftlore.js (what the villagers make
 // of it). Phase 1: he watches (sim/haunt.cpp). Phase 2: a while after the first village is found a rift tears open in
-// its square, a window onto his realm. Phase 3: the keepers drop Realm Fragments. Carrying one does nothing. Hold it
-// up to the tear and use it (right click, or the controller's use/place) and the rift drinks that one: the tear opens
+// its square, a window onto his realm. Phase 3: the Realm Fragments, out among the stars now (sim/trail.h: one in a
+// system of each band on the way to the centre of the galaxy, the tenth at the Centre). Carrying one does nothing. Hold it
+// up to the tear and use it (right click, or the controller's use/place), or set it in the Rift Compass anywhere, and the
+// rift drinks that one: the tear opens
 // a little wider, and he grows bolder by the same count (doorways, little rifts, things coming through, time standing
 // still). Phase 4: the tenth fragment given, the tear steadies into a gateway into his realm (REALM_HIS): hall
 // after hall of rift stone, corrupted creatures, and at the end, him. Beaten, the rift is sealed.
@@ -10,6 +12,7 @@
 #include "sim/endstory_int.h"
 #include <cstdlib>
 #include "sim/portals.h"
+#include "sim/trail.h"
 #include "sim/commands.h"
 #include "gen/dimgens.h"
 
@@ -74,11 +77,29 @@ static void syncTears(Level& lv, EndStory& S) {
       want.push_back({"rift_home", y});
     }
   }
+  // the Centre (sim/trail.h): once the tenth is given, a gateway stands in the Rift-Crowned's arena too, and a door from his
+  // realm's first hall back to it (beside the one home, or in its place when no tear ever opened at home)
+  if (stage >= 3) {
+    const json& T = sub(lv.info.data, "trail");
+    if (T.contains("centreAt") && T["centreAt"].is_object()) {
+      const json& C = T["centreAt"];
+      const int realm = C.value("realm", -1);
+      if (realm >= 0) {
+        VirtualPortal v; v.realm = realm; v.bottom = glm::dvec3(C.value("x", 0.0), C.value("y", 0.0), C.value("z", 0.0)); v.yaw = 0;
+        v.w = 2.6f; v.h = 4.2f; v.destRealm = REALM_HIS; v.destBottom = glm::dvec3(exitAt); v.destYaw = PI / 2; v.walk = true; v.torn = true;
+        want.push_back({"rift_centre", v});
+        const bool homeDoor = stage >= 1 && R.contains("at");
+        VirtualPortal x; x.realm = REALM_HIS; x.bottom = glm::dvec3(exitAt) + (homeDoor ? glm::dvec3(0, 0, 5) : glm::dvec3(0)); x.yaw = PI / 2; x.w = 2.6f; x.h = 4.2f;
+        x.destRealm = realm; x.destBottom = v.bottom + glm::dvec3(0, 0, 3.5); x.destYaw = 0; x.walk = true; x.torn = true;
+        want.push_back({"rift_exit_centre", x});
+      }
+    }
+  }
   std::string sig;
   for (auto& t : want) sig += t.id + ":" + std::to_string(t.v.w) + "," + std::to_string(t.v.walk) + "," + std::to_string(t.v.bottom.x) + ";";
   if (S.tearSig == sig) return;
   S.tearSig = sig;
-  for (const char* id : {"rift_square", "rift_exit", "rift_home"}) ps->removeVirtual(id);
+  for (const char* id : {"rift_square", "rift_exit", "rift_home", "rift_centre", "rift_exit_centre"}) ps->removeVirtual(id);
   for (auto& t : want) ps->setVirtual(t.id, t.v);
 }
 
@@ -720,18 +741,10 @@ void riftOnDeath(Level& lv, EndStory& S, Creature& c, Entity*) {
   const json& dg = c.data.contains("dungeon") ? c.data["dungeon"] : json();
   bool keeper = !dg.is_null() && dg != false && dg != "" && dg != 0;
   vec3 at = c.pos + vec3(0, 1, 0); int realm = c.realm;
-  if (keeper && !truthy(R, "sealed") && jint(R, "stage") >= 3) { S.later(0, [at, realm](Level& l) { if (reg().item("rift_crystal")) dropItem(l, realm, ItemStack("rift_crystal", 2), at, true); }); }   // (0.9.0.31) the gate is open
-  else if (keeper && !truthy(R, "sealed")) {
-    // The drop is only a shard in the pack. frags (and so the tear, and how bold he is) moves when the rift drinks it.
-    S.later(0, [at, realm](Level& l) { dropItem(l, realm, ItemStack("realm_fragment", 1), at, true); });
-    if (jint(R, "stage") < 3) S.later(2.5, [](Level& l) {
-      const json& R = riftRec(l);
-      if (truthy(R, "sealed") || jint(R, "stage") >= 3) return;
-      riftSay(l, jint(R, "stage") >= 1
-        ? "A Realm Fragment. Hold it up to the rift in the square and use it. It counts only once the rift drinks it."
-        : "A Realm Fragment. Keep it until a rift tears open in a village square, then hold it up to the tear and use it.", "warn");
-    });
-  }
+  // A keeper's dungeon gives its keeper's own loot and rift crystals: the Realm Fragments are out among the stars now, one
+  // in a system of each band on the way to the centre of the galaxy and the tenth at the Centre (sim/trail.h)
+  if (keeper) S.later(0, [at, realm](Level& l) { if (reg().item("rift_crystal")) dropItem(l, realm, ItemStack("rift_crystal", 2), at, true); });
+  (void)R;
   if (c.type == "herobrine") riftSeal(lv, c);
 }
 
@@ -750,9 +763,11 @@ static int takeOneFragment(Player& p) {
 bool riftItemUse(Level& lv, EndStory&, Player& p, const std::string& item, ivec3, int) {
   json& R = riftRec(lv);
   int stage = jint(R, "stage");
-  if (p.realm != REALM_MAIN || stage < 1 || stage >= 3 || !R.contains("at")) return false;
+  const bool atTear = p.realm == REALM_MAIN && stage >= 1 && stage < 3 && R.contains("at") &&
+                      std::hypot(p.pos.x - jvec(R["at"]).x, p.pos.z - jvec(R["at"]).z) < 3.5f && std::fabs(p.pos.y - jvec(R["at"]).y) < 3;
+  // anywhere else: a fragment set in the Rift Compass the player carries (sim/trail.h); the rift drinks it all the same
+  if (!atTear) { if ((item == "realm_fragment" || item == "rift_compass") && trailSetFragment(lv, p)) { p.swingT = 0.01f; return true; } return false; }
   vec3 at = jvec(R["at"]);
-  if (std::hypot(p.pos.x - at.x, p.pos.z - at.z) >= 3.5f || std::fabs(p.pos.y - at.y) >= 3) return false;
   p.swingT = 0.01f;
   if (item != "realm_fragment") {
     say(lv, p.id, countItem(p, "realm_fragment") ? "Hold a Realm Fragment up to the rift and use it." : "The rift hums. Beyond it, something is looking back.");
@@ -882,6 +897,7 @@ static OptMove riftMobAI(Level& lv, Creature& m, Entity* p, float dist, float dy
 void registerRift() {
   for (const char* k : {"rift_ghoul", "rift_skeleton", "rift_spider"}) { CreatureHooks h; h.brain = riftMobAI; setCreatureHooks(k, h); }
   CreatureHooks hb; hb.brain = herobrineAI; setCreatureHooks("herobrine", hb);
+  setCreatureHooks("rift_crowned", hb);   // (him at the Centre, crowned with the rift: his own fight, out among the stars; sim/trail.h)
   registerEntityFactory("rift_bolt", [](const std::string&) { return std::make_unique<RiftBolt>(); });
   registerChatCommand("rift", "Move the rift story along", [](CommandSource& src, const std::vector<std::string>& a) -> std::string {
     if (!src.level) return "";
@@ -973,7 +989,7 @@ std::string riftElderLine(Level& lv) {
   int n = std::min(RIFT_NEED, jint(R, "frags"));
   if (truthy(R, "sealed")) return "You did it. The square is quiet, the nights are only nights again. We will sing of this for a hundred winters.";
   if (jint(R, "stage") >= 3) return "The gateway stands open. He waits beyond it, at the end of his halls. Go together, go ready, and end this.";
-  return std::string("It opened when you came. Something old is pressing on our world from the other side. The old tales say the keepers of the deep places hold the keys of time. Find the dungeons, defeat their keepers, bring their Realm Fragments to the rift. Ten of them. ") +
+  return std::string("It opened when you came. Something old is pressing on our world from the other side. The old tales say the pieces of his realm fell far from here, out among the stars, scattered on the way to the heart of them, each kept by something terrible. Ten of them. Bring them back to the rift, or set them in a compass that knows the rift. ") +
          (n ? "The rift has taken " + std::to_string(n) + " so far. Each one opens it a little wider." : "Hold one up to the tear and use it. One at a time.");
 }
 std::string riftCorruptSay(Level& lv, const std::string& job) {
