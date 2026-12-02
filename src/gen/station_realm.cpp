@@ -143,6 +143,9 @@ const Built& station() {
     for (int x : {-20, -8, 7, 19}) set(x, D, 25, B("sk_plant_pot"));
     for (int x : {-18, 17}) set(x, D, 40, B("sk_standing_lamp"));
     for (int x : {-30, 29}) for (int z : {39, 43}) set(x, RY, z, B("sk_plant_pot"));
+    // the station's waystone, its gate opening beside it (sim/way_net.h): every station is in the network
+    set(ST_WAYSTONE_X, D, ST_WAYSTONE_Z, B("waystone"), ST_WAYSTONE_FACING); set(ST_WAYSTONE_X, D + 1, ST_WAYSTONE_Z, B("waystone_upper"), ST_WAYSTONE_FACING);
+    b.entities[{ST_WAYSTONE_X, D, ST_WAYSTONE_Z}] = {{"type", "waystone"}, {"station", true}, {"name", "Station Waystone"}};
     for (int x : {-20, 19}) set(x, RY, 42, B("sk_bench"), 2);
     // ---- the side rooms
     auto roomMid = [&](int s, int zc) { return ivec3(s > 0 ? ST_ROOM_X0 + ST_ROOM_W / 2 : -ST_ROOM_X0 - ST_ROOM_W / 2, RY, zc); };

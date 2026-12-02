@@ -26,6 +26,7 @@ class CharacterLayer : public RenderLayer {
 public:
   const char* name() const override { return "characters"; }
   int order() const override { return 200; }
+  bool anyRealm() const override { return true; }   // (the others seen through a portal's window into another realm)
   void update(GameSession& s, double dt) override;
   void drawOpaque(GameSession& s, const FrameCtx& f) override;
 

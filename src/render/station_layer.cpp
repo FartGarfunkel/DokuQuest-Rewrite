@@ -36,10 +36,11 @@ class StationLayer : public RenderLayer {
 public:
   const char* name() const override { return "station"; }
   int order() const override { return 112; }
+  bool anyRealm() const override { return true; }   // (a portal's window into a station, or onto a sky with one in it)
   void drawOpaque(GameSession& s, const FrameCtx& f) override {
-    if (!s.player || f.portalDepth > 0) return;
+    if (!s.player) return;
     Level& lv = *s.level;
-    const int realm = s.player->realm;
+    const int realm = f.cam.realm;   // (the player's own, or a portal window's)
     const std::string here = stationKeyOfRealm(realm);
     if (!here.empty()) { drawHome(s, f, here); drawDockedShip(s, f, here); drawTraffic(s, f, here, glm::translate(mat4(1), f.cam.rel(glm::dvec3(0, dimBase(DIM_OVERWORLD), 0))), false, 1.f, vec2(0, 1), true); return; }
     std::string st; DockPose pose;
@@ -215,7 +216,7 @@ private:
     const SkyEnv& e = skyOf(f);
     if (!e.realSky || e.underwater) return;
     Level& lv = *s.level;
-    const int realm = s.player->realm;
+    const int realm = f.cam.realm;
     // where you are: the ship over (or under way between) the places of a system; a world's land
     std::string place; bool orbit = false;
     if (realm == REALM_SHIP) {

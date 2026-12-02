@@ -1,0 +1,519 @@
+{
+"_comment": "The waystones' network across the universe (sim/way_net.h): aboard the scout with every repair done, a waystone set down aboard; beamed down home, one set down; to the Moon, one set down; to the waystation (its own stone joins your network once you're aboard); to the first other star's first world, one set down. There, hands on: its holo pointed at and taken, the first place chosen (the ship: it's over this world, in this system), OPEN GATE pressed, its window shot and walked through. Then the tour through live windows: the ship -> home -> the Moon -> the waystation -> the far world -> home, each window shot from before it and each arrival shot looking back through its gate. Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true, the owner's settings.",
+"steps": [
+{
+"wait": 30,
+"do": "rule",
+"key": "shipFaults",
+"value": 0
+},
+{
+"wait": 60,
+"do": "rule",
+"key": "shipDesign",
+"value": "scout"
+},
+{
+"wait": 1,
+"do": "rule",
+"key": "shipStart",
+"value": true
+},
+{
+"wait": 120,
+"secs": 4,
+"do": "expect",
+"realm": 4
+},
+{
+"do": "cmd",
+"text": "/ship repair"
+},
+{
+"do": "cmd",
+"text": "/ship fuel 99"
+},
+{
+"do": "cmd",
+"text": "/gamemode creative"
+},
+{
+"do": "give",
+"item": "stick",
+"n": 1,
+"clear": true
+},
+{
+"wait": 20,
+"do": "look",
+"yaw": 180,
+"pitch": 0
+},
+{
+"wait": 5,
+"do": "cmd",
+"text": "/way place"
+},
+{
+"do": "cmd",
+"text": "/ship land home"
+},
+{
+"wait": 200,
+"secs": 3,
+"do": "expect",
+"realm": 0
+},
+{
+"wait": 60,
+"do": "cmd",
+"text": "/way place"
+},
+{
+"do": "cmd",
+"text": "/ship land moon"
+},
+{
+"wait": 200,
+"secs": 4,
+"do": "expect",
+"realm": 5
+},
+{
+"wait": 60,
+"do": "cmd",
+"text": "/way place"
+},
+{
+"do": "cmd",
+"text": "/ship land waystation"
+},
+{
+"wait": 200,
+"secs": 4,
+"do": "expect",
+"realm": 8
+},
+{
+"wait": 60,
+"do": "cmd",
+"text": "/way list"
+},
+{
+"do": "cmd",
+"text": "/ship land nextstar"
+},
+{
+"wait": 300,
+"secs": 6,
+"do": "expect",
+"wayPlace": "s0p0"
+},
+{
+"wait": 60,
+"do": "cmd",
+"text": "/way place"
+},
+{
+"wait": 20,
+"do": "cmd",
+"text": "/way list"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way front"
+},
+{
+"wait": 60,
+"secs": 1,
+"do": "shot",
+"path": "way_01_far_stone.png"
+},
+{
+"wait": 10,
+"do": "screenLook",
+"find": "waystone",
+"idx": 0,
+"u": 0.5,
+"v": 0.45
+},
+{
+"wait": 30,
+"do": "expect",
+"wscreen": "pointing waystone WAYS"
+},
+{
+"wait": 300,
+"do": "mouse",
+"button": "right"
+},
+{
+"wait": 30,
+"do": "expect",
+"wscreen": "engaged waystone WAYS"
+},
+{
+"wait": 20,
+"secs": 0.5,
+"do": "shot",
+"path": "way_02_far_holo.png"
+},
+{
+"wait": 10,
+"do": "screenAim",
+"u": 0.74,
+"v": 0.93
+},
+{
+"wait": 10,
+"do": "pad",
+"button": "a"
+},
+{
+"wait": 30,
+"do": "expect",
+"wayGates": 1
+},
+{
+"wait": 10,
+"do": "pad",
+"button": "b"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way approach 4"
+},
+{
+"wait": 120,
+"secs": 2,
+"do": "shot",
+"path": "way_03_far_window_ship.png"
+},
+{
+"do": "press",
+"key": "W"
+},
+{
+"wait": 60,
+"secs": 1.5,
+"do": "release",
+"key": "W"
+},
+{
+"wait": 20,
+"do": "expect",
+"realm": 4
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way approach 4"
+},
+{
+"wait": 90,
+"secs": 2,
+"do": "shot",
+"path": "way_04_ship_back_to_far.png"
+},
+{
+"do": "cmd",
+"text": "/way close"
+},
+{
+"wait": 30,
+"do": "expect",
+"wayGates": 0
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way front"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way open home"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way approach 4"
+},
+{
+"wait": 120,
+"secs": 2,
+"do": "shot",
+"path": "way_05_ship_window_home.png"
+},
+{
+"do": "press",
+"key": "W"
+},
+{
+"wait": 60,
+"secs": 1.5,
+"do": "release",
+"key": "W"
+},
+{
+"wait": 20,
+"do": "expect",
+"realm": 0
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way approach 4"
+},
+{
+"wait": 90,
+"secs": 2,
+"do": "shot",
+"path": "way_06_home_back_to_ship.png"
+},
+{
+"do": "cmd",
+"text": "/way close"
+},
+{
+"wait": 30,
+"do": "expect",
+"wayGates": 0
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way front"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way open moon"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way approach 4"
+},
+{
+"wait": 120,
+"secs": 2,
+"do": "shot",
+"path": "way_07_home_window_moon.png"
+},
+{
+"do": "perf"
+},
+{
+"do": "press",
+"key": "W"
+},
+{
+"wait": 60,
+"secs": 1.5,
+"do": "release",
+"key": "W"
+},
+{
+"wait": 20,
+"do": "expect",
+"realm": 5
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way approach 4"
+},
+{
+"wait": 90,
+"secs": 2,
+"do": "shot",
+"path": "way_08_moon_back_home.png"
+},
+{
+"do": "cmd",
+"text": "/way close"
+},
+{
+"wait": 30,
+"do": "expect",
+"wayGates": 0
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way front"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way open waystation"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way approach 4"
+},
+{
+"wait": 120,
+"secs": 2,
+"do": "shot",
+"path": "way_09_moon_window_station.png"
+},
+{
+"do": "press",
+"key": "W"
+},
+{
+"wait": 60,
+"secs": 1.5,
+"do": "release",
+"key": "W"
+},
+{
+"wait": 20,
+"do": "expect",
+"realm": 8
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way approach 4"
+},
+{
+"wait": 90,
+"secs": 2,
+"do": "shot",
+"path": "way_10_station_back_moon.png"
+},
+{
+"do": "cmd",
+"text": "/way close"
+},
+{
+"wait": 30,
+"do": "expect",
+"wayGates": 0
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way front"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way open s0p0"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way approach 4"
+},
+{
+"wait": 120,
+"secs": 2,
+"do": "shot",
+"path": "way_11_station_window_far.png"
+},
+{
+"do": "perf"
+},
+{
+"do": "press",
+"key": "W"
+},
+{
+"wait": 60,
+"secs": 1.5,
+"do": "release",
+"key": "W"
+},
+{
+"wait": 20,
+"do": "expect",
+"wayPlace": "s0p0"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way approach 4"
+},
+{
+"wait": 90,
+"secs": 2,
+"do": "shot",
+"path": "way_12_far_back_station.png"
+},
+{
+"do": "cmd",
+"text": "/way close"
+},
+{
+"wait": 30,
+"do": "expect",
+"wayGates": 0
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way front"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way open home"
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way approach 4"
+},
+{
+"wait": 120,
+"secs": 2,
+"do": "shot",
+"path": "way_13_far_window_home.png"
+},
+{
+"do": "press",
+"key": "W"
+},
+{
+"wait": 60,
+"secs": 1.5,
+"do": "release",
+"key": "W"
+},
+{
+"wait": 20,
+"do": "expect",
+"realm": 0
+},
+{
+"wait": 10,
+"do": "cmd",
+"text": "/way approach 4"
+},
+{
+"wait": 90,
+"secs": 2,
+"do": "shot",
+"path": "way_14_home_back_far.png"
+},
+{
+"do": "cmd",
+"text": "/way close"
+},
+{
+"wait": 30,
+"do": "expect",
+"wayGates": 0
+},
+{
+"do": "report"
+}
+]
+}

@@ -295,6 +295,25 @@ void ServerHost::updateRange(Peer& p, bool first) {
       if (!p.inRange.count(k)) p.ckQ.push_back({k, false, d2 + 16});
     }
   }
+  // a portal window near them into another realm (a waystone's gate, a rift): the land round its far end is what their game
+  // draws through it, and where they come out when they walk through
+  if (PortalSystem* ps = portalSystem(level)) {
+    const float far = std::max(48.f, R * 16.f);
+    for (auto& w : ps->windows(pl.realm)) {
+      if (glm::distance(vec3(w.c), pl.pos) > far) continue;
+      const PortalDest d = ps->dest(w);
+      if (!d.linked || d.realm == pl.realm) continue;
+      const int r = glm::distance(vec3(w.c), pl.pos) < 24 ? 3 : 2, cx0 = (int)std::floor(d.c.x) >> 4, cz0 = (int)std::floor(d.c.z) >> 4;
+      const int bd = dimOfY(clampv((int)std::floor(d.c.y), 0, WORLD_H - 1));
+      for (int dz = -r; dz <= r; dz++) for (int dx = -r; dx <= r; dx++) {
+        const int d2 = dx * dx + dz * dz;
+        if (d2 > (r + 0.5f) * (r + 0.5f)) continue;
+        RCKey k{d.realm, bd, cx0 + dx, cz0 + dz};
+        now.insert(k);
+        if (!p.inRange.count(k)) p.ckQ.push_back({k, false, d2 + 24});
+      }
+    }
+  }
   p.inRange = std::move(now);
   // the realms whose block news reaches them: their own, and the far side of any portal window near them (their game draws
   // that land through it)
@@ -405,7 +424,7 @@ void ServerHost::sendEnv() {
   // stage, sealed: the quest line, the fog, the sky going wrong), the dragon eggs' countdowns, the End's state, tuned
   // portals' colours — when they change, and every ten seconds anyway
   json st = json::object();
-  if (D.is_object()) for (const char* k : {"rift", "eggs", "end", "portalDye", "dungeons", "structs", "ship", "galaxy", "spaceplaces", "derelicts", "trail"}) if (D.contains(k)) st[k] = D[k];   // (ship: its orbit, fuel, trip, faults, keel: their sky, the status, the nav table; galaxy: the open stars' realms and the stars been to, gen/galaxy.h)
+  if (D.is_object()) for (const char* k : {"rift", "eggs", "end", "portalDye", "dungeons", "structs", "ship", "galaxy", "spaceplaces", "derelicts", "trail", "wayNet", "wayGates", "wayGone"}) if (D.contains(k)) st[k] = D[k];   // (ship: its orbit, fuel, trip, faults, keel: their sky, the status, the nav table; galaxy: the open stars' realms and the stars been to, gen/galaxy.h)
   const std::string sig = st.dump();
   if (sig != storySig || t - storyAt > 10) { m["st"] = st; storySig = sig; storyAt = t; }
   toAll(ENV, m, 0, 1);

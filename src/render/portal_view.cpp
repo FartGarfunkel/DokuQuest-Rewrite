@@ -195,10 +195,10 @@ private:
     shader.set("uCamFrac", vec3(f.cam.pos - f.cam.origin));
     shader.set("uMode", mode);
     if (w) {
-      shader.set("uKind", (int)w->kind);
+      shader.set("uKind", w->round ? 5 : (int)w->kind);   // (5: a waystone's gate)
       shader.set("uRim", w->rim);
       shader.set("uDyed", w->dye.empty() ? 0 : 1);   // a tuned portal swirls in its dye's colour
-      shader.set("uTorn", w->torn ? 1 : 0);
+      shader.set("uTorn", w->torn ? 1 : w->round ? 2 : 0);
     }
     shader.set("uFade", fade);
   }
@@ -289,7 +289,7 @@ private:
       wr->clipPlane = clipRel;
       wr->drawOpaque(vf);
       wr->drawCutout(vf);
-      if (sameRealm) for (auto& l : s.layers) if (l.get() != this) l->drawOpaque(s, vf);
+      for (auto& l : s.layers) if (l.get() != this && (sameRealm || l->anyRealm())) l->drawOpaque(s, vf);   // (another realm: the layers that draw any)
       if (level + 1 < maxDepth) {
         wr->clipPlane = keepClip;
         drawViews(s, vf, L.d.realm, level + 1, L.w.key, L.d.c);
@@ -298,7 +298,7 @@ private:
         wr->clipPlane = clipRel;
       }
       wr->drawTranslucent(vf);
-      if (sameRealm) for (auto& l : s.layers) if (l.get() != this) l->drawTranslucent(s, vf);
+      for (auto& l : s.layers) if (l.get() != this && (sameRealm || l->anyRealm())) l->drawTranslucent(s, vf);
       drawSurfaces(s, vf, L.d.realm, live[std::min(level + 1, 3)], L.d.c);
       wr->clipPlane = keepClip;
       wr->popView();

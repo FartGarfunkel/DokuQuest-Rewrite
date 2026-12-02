@@ -44,6 +44,7 @@ public:
   explicit HullLayer(App* a) : app(a) {}
   const char* name() const override { return "ship hull"; }
   int order() const override { return 110; }
+  bool anyRealm() const override { return true; }   // (a portal's window into the ship's realm: its rooms' outside and modules)
   void update(GameSession& s, double dt) override {
     if (!model) return;
     deploy = std::clamp(deploy + (landed ? 1.f : -1.f) * (float)dt / 2.2f, 0.f, 1.f);
@@ -52,12 +53,15 @@ public:
   }
   void drawOpaque(GameSession& s, const FrameCtx& f) override {
     visible = false;
-    if (!s.player || f.portalDepth > 0) { model = nullptr; return; }
-    // aboard: round its rooms where they are; in a world the ship flies in or stands on: at its pose there (sim/ship_fly.h)
+    if (!s.player) { model = nullptr; return; }
+    // aboard: round its rooms where they are; in a world the ship flies in or stands on: at its pose there (sim/ship_fly.h).
+    // The realm the frame looks into: the player's own, or a portal window's (a waystone's gate aboard, or onto the land
+    // where the ship stands)
     const ShipPose pose = shipPoseDrawn(*s.level, nowSeconds());
     ShipXform X;
-    const bool aboard = s.player->realm == REALM_SHIP, outside = !aboard && shipOuterXform(*s.level, X, &pose) && X.realm == s.player->realm;
-    if (!aboard && !outside) { model = nullptr; return; }
+    const int realm = f.cam.realm;
+    const bool aboard = realm == REALM_SHIP, outside = !aboard && shipOuterXform(*s.level, X, &pose) && X.realm == realm;
+    if (!aboard && !outside) { if (f.portalDepth == 0) model = nullptr; return; }
     if (frameNo++ % 60 == 0 || design.empty()) {   // (the rule shipAssembly shows another assembly's outside: a showcase of parts on the test pad)
       design = shipDesignOf(*s.level);
       const json& rules = s.level->info.rules;
