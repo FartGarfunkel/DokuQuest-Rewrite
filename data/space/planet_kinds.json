@@ -4,10 +4,10 @@
  "starClasses": {"a yellow star": "amber", "an orange dwarf": "amber", "a red dwarf": "red", "a white star": "green", "a blue giant": "blue"},
  "rare": ["violet"],
  "biomeWeights": {
-  "amber":  {"lush": 2, "toxic": 1, "volcanic": 1, "frozen": 1, "arid": 1, "barren": 1, "dead": 2, "ocean": 0.3, "fungal": 0.7, "crystal": 0.5, "exotic": 0},
-  "red":    {"lush": 1, "toxic": 1, "volcanic": 1.4, "frozen": 1, "arid": 1, "barren": 1, "dead": 2, "ocean": 0.2, "fungal": 0.7, "crystal": 0.5, "exotic": 3},
-  "green":  {"lush": 1, "toxic": 1.4, "volcanic": 1, "frozen": 1, "arid": 1, "barren": 1, "dead": 2, "ocean": 0.3, "fungal": 1, "crystal": 0.6, "exotic": 1},
-  "blue":   {"lush": 1, "toxic": 1, "volcanic": 1, "frozen": 1.4, "arid": 1, "barren": 1, "dead": 2, "ocean": 0.4, "fungal": 0.6, "crystal": 1, "exotic": 2},
+  "amber":  {"lush": 2, "toxic": 1, "volcanic": 1, "frozen": 1, "arid": 1, "barren": 1, "dead": 1, "ocean": 0.3, "fungal": 0.7, "crystal": 0.5, "exotic": 0},
+  "red":    {"lush": 1, "toxic": 1, "volcanic": 1.4, "frozen": 1, "arid": 1, "barren": 1, "dead": 1.3, "ocean": 0.2, "fungal": 0.7, "crystal": 0.5, "exotic": 3},
+  "green":  {"lush": 1, "toxic": 1.4, "volcanic": 1, "frozen": 1, "arid": 1, "barren": 1, "dead": 1.3, "ocean": 0.3, "fungal": 1, "crystal": 0.6, "exotic": 1},
+  "blue":   {"lush": 1, "toxic": 1, "volcanic": 1, "frozen": 1.4, "arid": 1, "barren": 1, "dead": 1.3, "ocean": 0.4, "fungal": 0.6, "crystal": 1, "exotic": 2},
   "violet": {"lush": 1, "toxic": 1, "volcanic": 1, "frozen": 1, "arid": 1, "barren": 1, "dead": 1, "ocean": 0.66, "fungal": 1, "crystal": 1, "exotic": 2}
  },
  "rich": 0.17,
