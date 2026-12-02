@@ -1,4 +1,5 @@
 // sim/ship_flight.cpp — see ship_flight.h
+#include <cstdlib>
 #include "sim/ship_flight.h"
 #include <algorithm>
 #include <cmath>
@@ -41,11 +42,39 @@ const ShipFlightNums& shipFlightNums() {
     f(s, "thrust", N.space.thrust); f(s, "top", N.space.top); f(s, "boostThrust", N.space.boostThrust); f(s, "boostTop", N.space.boostTop);
     f(s, "brake", N.space.brake); f(s, "coast", N.space.coast);
     f(s, "yawRate", N.space.yawRate); f(s, "pitchRate", N.space.pitchRate); f(s, "rollRate", N.space.rollRate); f(s, "aimMax", N.space.aimMax);
+    auto eng = [&](const json& o, ShipFlightNums::Engine& E) {
+      f(o, "thrustForce", E.thrustForce); f(o, "maxSpeed", E.maxSpeed); f(o, "minSpeed", E.minSpeed); f(o, "falloff", E.falloff);
+      f(o, "minSpeedForce", E.minSpeedForce); f(o, "boostThrustForce", E.boostThrustForce); f(o, "boostMaxSpeed", E.boostMaxSpeed);
+      f(o, "boostFalloff", E.boostFalloff); f(o, "boostingTurnDamp", E.boostingTurnDamp); f(o, "directionBrakeMin", E.directionBrakeMin);
+      f(o, "directionBrake", E.directionBrake); f(o, "reverseBrake", E.reverseBrake); f(o, "overspeedBrake", E.overspeedBrake);
+      f(o, "lowSpeedTurnDamper", E.lowSpeedTurnDamper); f(o, "turnBrakeMin", E.turnBrakeMin); f(o, "turnBrakeMax", E.turnBrakeMax);
+      f(o, "turnStrength", E.turnStrength); f(o, "rollAmount", E.rollAmount); f(o, "rollForce", E.rollForce); f(o, "rollAutoTime", E.rollAutoTime);
+      f(o, "balanceTimeMin", E.balanceTimeMin); f(o, "balanceTimeMax", E.balanceTimeMax);
+      f(o, "followP", E.followP); f(o, "followD", E.followD); f(o, "followI", E.followI);
+      f(o, "followPLimit", E.followPLimit); f(o, "followDLimit", E.followDLimit); f(o, "followILimit", E.followILimit); f(o, "followIDecay", E.followIDecay);
+    };
+    const json en = J.value("engines", json::object());
+    eng(en.value("space", json::object()), N.spaceEngine); eng(en.value("planet", json::object()), N.planetEngine);
+    const json st = J.value("steer", json::object());
+    auto& T = N.steer;
+    for (auto [k, v] : std::initializer_list<std::pair<const char*, float*>>{
+           {"kTurn", &T.kTurn}, {"turnRudder", &T.turnRudder}, {"mouseDeadPx", &T.mouseDeadPx}, {"mouseMaxPx", &T.mouseMaxPx},
+           {"mouseRadPerPx", &T.mouseRadPerPx}, {"padDead", &T.padDead}, {"bankDown", &T.bankDown}, {"bankUp", &T.bankUp},
+           {"rudderToRollSpace", &T.rudderToRollSpace}, {"levelRollMin", &T.levelRollMin}, {"levelRollMax", &T.levelRollMax},
+           {"levelPitchMin", &T.levelPitchMin}, {"levelPitchMax", &T.levelPitchMax}, {"freeLookYaw", &T.freeLookYaw},
+           {"freeLookPitch", &T.freeLookPitch}, {"freeLookReturn", &T.freeLookReturn}, {"thrustSmooth", &T.thrustSmooth},
+           {"thrustDecay", &T.thrustDecay}, {"linearDamping", &T.linearDamping}, {"groundSoft", &T.groundSoft},
+           {"groundSoftForce", &T.groundSoftForce}, {"groundHard", &T.groundHard}, {"pitchSoftDown", &T.pitchSoftDown},
+           {"pitchMaxDown", &T.pitchMaxDown}, {"pitchSoftHeight", &T.pitchSoftHeight}, {"landingMaxSpeed", &T.landingMaxSpeed}, {"m2b", &T.m2b}})
+      f(st, k, *v);
     const json p = J.value("pulse", json::object());
     f(p, "charge", N.pulse.charge); f(p, "spool", N.pulse.spool); f(p, "speedMin", N.pulse.speedMin); f(p, "speedMax", N.pulse.speedMax);
     f(p, "speedPerBlock", N.pulse.speedPerBlock); f(p, "stopRadii", N.pulse.stopRadii); f(p, "stopMin", N.pulse.stopMin);
     f(p, "exitSpeed", N.pulse.exitSpeed); f(p, "cooldown", N.pulse.cooldown); f(p, "cellSeconds", N.pulse.cellSeconds);
     f(p, "alignDeg", N.pulse.alignDeg); f(p, "alignRate", N.pulse.alignRate);
+    f(p, "speed", N.pulse.speed); f(p, "corvetteBoost", N.pulse.corvetteBoost); f(p, "marginPlanet", N.pulse.marginPlanet);
+    f(p, "marginDefault", N.pulse.marginDefault); f(p, "minPlanet", N.pulse.minPlanet); f(p, "noPulseStation", N.pulse.noPulseStation);
+    f(p, "exitStation", N.pulse.exitStation);
     const json t = J.value("takeoff", json::object());
     f(t, "height", N.takeoff.height); f(t, "time", N.takeoff.time);
     const json ln = J.value("launch", json::object());
@@ -76,6 +105,9 @@ json ShipPose::toJson() const {
             {"t", t}, {"gear", gear}, {"pc", pulseCharge}, {"pco", pulseCool}, {"ps", pulseSpeed}, {"pp", pulsePaid}};
   if (phase == FlyPhase::Takeoff || phase == FlyPhase::Landing) { j["from"] = v3j(from); j["to"] = v3j(to); j["fy"] = fromYaw; j["ty"] = toYaw; }
   if (!entryBody.empty()) j["eb"] = entryBody;
+  // the turn, the reticle, the throttle and the thrusters' show (the guests draw the same burn)
+  j["w"] = json::array({w.x, w.y, w.z}); j["aim"] = json::array({aimY, aimP}); j["thl"] = throttle;
+  j["th"] = json::array({thr, retro, hover, rcs.x, rcs.y, rcs.z});
   if (!dockKey.empty()) j["dk"] = {{"st", dockKey}, {"u", dockU}, {"from", v3j(dockFrom)}, {"fy", dockFromYaw}, {"fp", dockFromPitch}, {"o", v3j(dockO)}, {"y", dockYaw}, {"pi", dockPitch}};
   return j;
 }
@@ -94,6 +126,12 @@ ShipPose ShipPose::fromJson(const json& j) {
   s.pulseCharge = j.value("pc", 0.f); s.pulseCool = j.value("pco", 0.f); s.pulseSpeed = j.value("ps", 0.f); s.pulsePaid = j.value("pp", 0.0);
   s.from = jv3(j.value("from", json()), s.p); s.to = jv3(j.value("to", json()), s.p); s.fromYaw = j.value("fy", s.yaw); s.toYaw = j.value("ty", s.yaw);
   s.entryBody = j.value("eb", std::string());
+  if (j.contains("w") && j["w"].is_array() && j["w"].size() >= 3) s.w = vec3(j["w"][0].get<float>(), j["w"][1].get<float>(), j["w"][2].get<float>());
+  if (j.contains("aim") && j["aim"].is_array() && j["aim"].size() >= 2) { s.aimY = j["aim"][0].get<float>(); s.aimP = j["aim"][1].get<float>(); }
+  s.throttle = j.value("thl", 0.f);
+  if (j.contains("th") && j["th"].is_array() && j["th"].size() >= 6) {
+    const json& t = j["th"]; s.thr = t[0].get<float>(); s.retro = t[1].get<float>(); s.hover = t[2].get<float>(); s.rcs = vec3(t[3].get<float>(), t[4].get<float>(), t[5].get<float>());
+  }
   if (j.contains("dk") && j["dk"].is_object()) {
     const json& d = j["dk"];
     s.dockKey = d.value("st", std::string()); s.dockU = d.value("u", 0.f); s.dockFrom = vec3(jv3(d.value("from", json())));
@@ -173,17 +211,99 @@ dvec3 landingSpot(dvec3 at, float yaw, double footY, const ShipFootprint& fp) {
 }
 
 // ---- in the air ----
+// ---- the reference's ship controls, shared by the air and space (their engines differ) ----
+// the reticle: the mouse moves it (its offset in the reference's screen pixels / mouseMaxPx: aimY + left, aimP + up, at most
+// 1 out) and it stays where it's left; a pad's stick is it, held out. The stick it makes: its way, its length past the dead
+// zone eased out (ease-out-expo).
+float easeOutExpo(float x) { return x >= 1.f ? 1.f : 1.f - std::pow(2.f, -10.f * std::max(0.f, x)); }
+void steerAim(const ShipFlightNums& N, const ShipFlightNums::Engine&, ShipPose& s, const HelmIn& in) {
+  const auto& T = N.steer;
+  if (in.stick) { s.aimY = -in.stickX; s.aimP = in.stickY; }
+  else {
+    const float k = 1.f / std::max(1e-5f, T.mouseRadPerPx * T.mouseMaxPx);   // (radians of look -> the reticle's share of its reach)
+    s.aimY += in.aimYaw * k; s.aimP += in.aimPitch * k;
+  }
+  const float m = std::sqrt(s.aimY * s.aimY + s.aimP * s.aimP);
+  if (m > 1.f) { s.aimY /= m; s.aimP /= m; }
+}
+vec2 steerStick(const ShipFlightNums& N, const ShipPose& s, bool pad) {
+  const auto& T = N.steer;
+  const float m = std::sqrt(s.aimY * s.aimY + s.aimP * s.aimP);
+  if (m < 1e-6f) return vec2(0);
+  const float dead = pad ? T.padDead : T.mouseDeadPx / T.mouseMaxPx;
+  const float x = std::clamp((m - dead) / std::max(1e-3f, 1.f - dead), 0.f, 1.f);
+  const float k = (pad ? x : easeOutExpo(x)) / m;
+  return vec2(s.aimY * k, s.aimP * k);   // (x: + left, y: + up)
+}
+// the turn: each axis's rate eases toward the stick's ask (kTurn x turnStrength at full stick; the yaw x turnRudder; less
+// while boosting), the angular acceleration a quarter second's worth; the roll on its keys at rollAmount, eased in by
+// rollForce, plus any bank asked (bankRate). Returns the turn made this step (pitch, yaw, roll radians).
+vec3 steerTurn(const ShipFlightNums& N, const ShipFlightNums::Engine& E, ShipPose& s, const HelmIn& in, float rollWant, float dt, float slow, float bankRate = 0) {
+  const vec2 st = steerStick(N, s, in.stick);
+  const float boostK = in.boost ? 1.f / (1.f + E.boostingTurnDamp * std::max(0.f, s.speed) / 100.f) : 1.f;   // ([INFER] the boost's stiffer turn)
+  const float k = N.steer.kTurn * E.turnStrength * slow * boostK;
+  const float maxP = k, maxY = k * N.steer.turnRudder, maxR = E.rollAmount * slow;
+  const float wantP = st.y * maxP, wantY = st.x * maxY;
+  const float wantR = std::clamp(rollWant, -1.f, 1.f) * maxR + bankRate;
+  auto ease = [&](float& w, float want, float maxRate, float force) {
+    const float acc = std::max(0.2f, maxRate) / 0.25f * force;
+    w += std::clamp(want - w, -acc * dt, acc * dt);
+  };
+  ease(s.w.x, wantP, maxP, 1.f); ease(s.w.y, wantY, maxY, 1.f); ease(s.w.z, wantR, std::max(maxR, std::fabs(bankRate)), std::max(0.5f, E.rollForce));
+  s.rcs = vec3(maxP > 1e-3f ? s.w.x / maxP : 0.f, maxY > 1e-3f ? s.w.y / maxY : 0.f, maxR > 1e-3f ? std::clamp(s.w.z / maxR, -1.f, 1.f) : 0.f);
+  return s.w * dt;
+}
+// the speed along the nose (the reference's engine [INFER: the shape from its keys, its numbers exact]): the throttle eased
+// in (thrustSmooth), let go it falls away (thrustDecay); the speed it asks min + throttle x (max - min) (boosting: the
+// boost's top); pushed toward it at thrustForce x (1 - v / v*)^falloff, never under minSpeedForce below the floor; over the
+// top braked at overspeedBrake x the excess; let go above the ask it keeps its way (linearDamping); braked (S, the left
+// trigger) down to the floor; a turn bleeds some (turnBrake). floorOff: landing (down to a stop). Sets the drive's show.
+void engineSpeed(const ShipFlightNums& N, const ShipFlightNums::Engine& E, ShipPose& s, const HelmIn& in, float turnFrac, bool floorOff, float dt) {
+  const auto& T = N.steer;
+  const float want = std::clamp(in.thrust, 0.f, 1.f);
+  if (want > s.throttle) s.throttle += (want - s.throttle) * std::min(1.f, dt / std::max(0.02f, T.thrustSmooth));
+  else s.throttle += (want - s.throttle) * std::min(1.f, dt * T.thrustDecay);
+  const bool braking = in.brake > 0.05f, boosting = in.boost && !braking;
+  const float floor = floorOff ? 0.f : E.minSpeed;
+  const float vstar = boosting ? E.boostMaxSpeed : floor + s.throttle * (E.maxSpeed - floor);
+  float thr = 0, retro = 0;
+  if (s.speed < vstar - 1e-3f && (boosting || s.throttle > 0.01f)) {
+    const float k = std::pow(std::clamp(1.f - s.speed / std::max(1e-3f, vstar), 0.f, 1.f), boosting ? E.boostFalloff : E.falloff);
+    const float a = (boosting ? E.boostThrustForce : E.thrustForce) * k;
+    s.speed = std::min(vstar, s.speed + a * dt);
+    thr = boosting ? 1.f + k : s.throttle * std::max(0.3f, k);
+  }
+  const float top = boosting ? E.boostMaxSpeed : E.maxSpeed;
+  if (s.speed > top + 1e-3f) { s.speed = std::max(top, s.speed - E.overspeedBrake * (s.speed - top) * dt); retro = std::max(retro, 0.3f); }   // (after a boost)
+  if (braking) {   // (the retro jets burn as long as the brake is held, down to the floor and while sitting on it)
+    if (s.speed > floor) s.speed = std::max(floor, s.speed - E.thrustForce * (1 + 2 * E.reverseBrake) * std::min(1.f, in.brake) * dt);   // ([INFER] the brake's pull)
+    retro = std::min(1.f, in.brake);
+  }
+  if (boosting) thr = std::max(thr, 1.4f);   // (held at its boost top the drive still flares: it is what holds her there)
+  else if (s.throttle > 0.01f) thr = std::max(thr, s.throttle * 0.7f);   // (a held cruise shows a steady burn by the throttle)
+  if (!braking && s.speed < floor) { s.speed = std::min(floor, s.speed + E.minSpeedForce * dt); thr = std::max(thr, 0.3f); }
+  if (!braking && thr <= 0 && s.speed > floor) s.speed = std::max(floor, s.speed - s.speed * T.linearDamping * dt);   // (coasting: only the slow drag)
+  if (turnFrac > 0.05f) {   // (a hard turn bleeds its way: turnBrake, by how hard it turns)
+    const float tb = E.turnBrakeMin + (E.turnBrakeMax - E.turnBrakeMin) * std::clamp(turnFrac, 0.f, 1.f);
+    s.speed -= s.speed * std::clamp(turnFrac, 0.f, 1.f) * tb * 0.05f * dt;
+  }
+  s.speed = std::max(0.f, s.speed);
+  s.thr += (thr - s.thr) * std::min(1.f, dt * 8); s.retro += (retro - s.retro) * std::min(1.f, dt * 8);
+}
+
 void flyAir(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const GroundFn& ground, const ShipFootprint& fp,
             int bandBase, float gravity, float launch, float dt, FlyEvents& ev) {
   const auto& A = N.air;
   if (dt <= 0) return;
   if (s.mode == FlyMode::Landed) {
     s.phase = FlyPhase::Landed; s.gear = 1; s.v = vec3(0); s.speed = s.climb = 0; s.aimY = s.aimP = 0; s.pitch = s.roll = 0;
+    s.w = vec3(0); s.thr = s.retro = s.hover = 0; s.rcs = vec3(0); s.throttle = 0;   // (standing: every thruster out)
     if (in.up > 0.5f) {   // lift off: up on the launch thrusters, the gear stowed on the way
       (void)gravity;
       if (launch < N.launch.cost) { ev.dry = true; ev.say = "The launch thrusters are drained: they fill again by themselves, or use a fuel cell on the drive core"; return; }
       s.mode = FlyMode::Air; s.phase = FlyPhase::Takeoff; s.t = 0;
       s.from = s.p; s.to = s.p + dvec3(0, N.takeoff.height, 0);
+      s.to.y = std::max(s.p.y + 4.0, std::min(s.to.y, (double)bandBase + N.edge.exitY - 14));   // (kept under the edge of space)
       ev.tookOff = true; ev.launch += N.launch.cost;
     }
     return;
@@ -191,6 +311,7 @@ void flyAir(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const Ground
   s.mode = FlyMode::Air;
   if (s.phase == FlyPhase::Takeoff) {
     s.t += dt;
+    s.hover = 1; s.thr = 0; s.retro = 0; s.rcs = vec3(0);   // (up on the hover jets)
     const float u = std::clamp(s.t / std::max(0.1f, N.takeoff.time), 0.f, 1.f);
     const dvec3 np = glm::mix(s.from, s.to, (double)ease(u));
     s.v = vec3((np - s.p) / (double)dt); s.p = np;
@@ -202,6 +323,7 @@ void flyAir(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const Ground
   if (s.phase == FlyPhase::Landing) {
     if (in.up > 0.5f) { s.phase = FlyPhase::Air; s.t = 0; s.gear = 0; ev.say = "Landing called off"; return; }   // (pulled up)
     s.t += dt;
+    s.hover = 1; s.thr = 0; s.retro = std::max(0.f, s.retro - dt); s.w = vec3(0); s.rcs = vec3(0);   // (down on the hover jets)
     const float u = std::clamp(s.t / std::max(0.2f, N.landing.time), 0.f, 1.f);
     // over the spot at the hover height first, turning square to the land; then down onto the legs
     const dvec3 hover = s.to + dvec3(0, N.landing.hover, 0);
@@ -221,38 +343,35 @@ void flyAir(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const Ground
   if (s.phase == FlyPhase::Entry) { s.t += dt; if (s.t >= 2.5f) { s.phase = FlyPhase::Air; s.t = 0; } }
   else s.phase = FlyPhase::Air;
   s.gear = std::max(0.f, s.gear - dt);
-  // ---- turning: the nose follows the look at the hull's own rates; a bank into the turn, the pilot's own roll ----
-  s.aimY = std::clamp(s.aimY + in.aimYaw, -A.aimMax, A.aimMax);
-  s.aimP = std::clamp(s.aimP + in.aimPitch, -A.aimMax, A.aimMax);
-  const float dy = std::clamp(s.aimY, -A.yawRate * dt, A.yawRate * dt); s.aimY -= dy;
-  const float dp = std::clamp(s.aimP, -A.pitchRate * dt, A.pitchRate * dt); s.aimP -= dp;
+  s.hover = std::max(0.f, s.hover - dt * 2);
+  // ---- turning (the reference's planet engine): the reticle is a stick, the nose turns at its rates; the pilot's roll on
+  // its keys, or let go a bank into the yaw (rudder to roll: at most bankDown, bankUp nose-up) that rights itself in
+  // rollAutoTime; the nose held above pitchMaxDown, and pitchSoftDown near the land ----
+  const ShipFlightNums::Engine& E = N.planetEngine;
+  steerAim(N, E, s, in);
+  const vec3 turn = steerTurn(N, E, s, in, in.roll, dt, 1.f);
+  const vec2 stk = steerStick(N, s, in.stick);
+  const float dy = turn.y, dp = turn.x;
   const float np0 = s.pitch + dp;
-  s.pitch = std::clamp(np0, rad(A.pitchMin), rad(A.pitchMax));
-  if (s.pitch != np0) s.aimP = 0;
-  // the nose eases up out of a dive the pilot isn't holding (to 10 degrees down), and level while the land key is held
-  if (std::fabs(s.aimP) < 1e-3f) {
-    const float floorP = in.land ? 0.f : -rad(10), ceilP = in.land ? 0.f : rad(A.pitchMax);
-    if (s.pitch < floorP) s.pitch = std::min(floorP, s.pitch + 0.6f * dt);
-    else if (s.pitch > ceilP) s.pitch = std::max(ceilP, s.pitch - 0.6f * dt);
-  }
-  if (std::fabs(in.roll) > 0.05f) s.roll = std::clamp(s.roll + in.roll * A.rollRate * dt, -rad(A.bankMax), rad(A.bankMax));
+  s.pitch = std::clamp(np0, -rad(N.steer.pitchMaxDown), rad(A.pitchMax));
+  if (s.pitch != np0) s.w.x = 0;
+  if (std::fabs(in.roll) > 0.05f) s.roll = std::clamp(s.roll + turn.z, -rad(A.bankMax), rad(A.bankMax));
   else {
-    const float want = std::clamp(-(dy / dt) / std::max(0.1f, A.yawRate), -1.f, 1.f) * rad(10.5f);   // (into the look's turn)
-    s.roll += (want - s.roll) * std::min(1.f, dt * 3.f / std::max(0.05f, A.rollAuto));
+    const float most = rad(s.pitch > rad(10) ? N.steer.bankUp : N.steer.bankDown);
+    const float want = -stk.x * most;
+    s.roll += (want - s.roll) * std::min(1.f, dt * 2.f / std::max(0.05f, E.rollAutoTime));
   }
   const float bankK = std::min(1.f, std::fabs(s.speed) / 12.f);
-  const float bank = std::fabs(in.roll) > 0.05f ? s.roll : 0.f;   // (a bank the pilot holds turns the ship; the look's own lean doesn't add to it)
+  const float bank = std::fabs(in.roll) > 0.05f ? s.roll : 0.f;   // (a bank the pilot holds turns the ship; the yaw's own lean doesn't add to it)
   s.yaw = (float)wrapPi((double)s.yaw + dy - std::sin(bank) * A.bankTurn * bankK * dt);
-  // ---- speed along the nose: thrust toward its top, let go and it slows to a hover, braked to a stop and backed ----
-  const bool high = s.p.y - bandBase > A.highFrom;
-  const float top = in.boost ? (high ? A.boostTopHigh : A.boostTop) : (high ? A.topHigh : A.top);
-  const bool thrusting = in.thrust > 0.05f, braking = in.brake > 0.05f;
-  float target = thrusting ? top * std::min(1.f, in.thrust) : 0.f;
-  if (braking) target = s.speed > 0.5f ? 0.f : -A.reverseTop * std::min(1.f, in.brake);
-  if (s.speed < target) s.speed = std::min(target, s.speed + (thrusting ? (in.boost ? A.boostThrust : A.thrust) : braking ? A.brake * 0.5f : A.coast) * dt);
-  else s.speed = std::max(target, s.speed - (braking ? A.brake * std::max(0.3f, in.brake) : A.coast) * dt);
-  // the hover's own climb and drop
-  const float wantClimb = (in.up - in.down) * A.lift;
+  // ---- speed along the nose (the planet engine): never under its floor in flight; held to land it slows right down ----
+  {
+    HelmIn e = in;
+    if (in.land) { e.brake = std::max(e.brake, 0.6f); e.boost = false; e.thrust = 0; }
+    engineSpeed(N, E, s, e, std::max(std::fabs(s.rcs.x), std::fabs(s.rcs.y)), in.land, dt);
+  }
+  // no hover in flight: only coming down to land (held low) does it sink
+  const float wantClimb = in.land ? -A.lift : 0.f;
   s.climb += std::clamp(wantClimb - s.climb, -A.liftAccel * dt, A.liftAccel * dt);
   // ---- moving: never into land not loaded yet (it waits), always its clearance over the land (it rides up a slope) ----
   const vec3 fwd = s.forward();
@@ -264,7 +383,16 @@ void flyAir(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const Ground
     s.speed *= std::exp(-dt * 3); ev.held = true;
     known = groundTop(ground, np, s.yaw, fp, gtop);
   }
-  if (known && np.y < gtop + A.clearance) { np.y = gtop + A.clearance; s.climb = std::max(s.climb, 0.f); }
+  if (known) {   // (the land's two layers: a soft one pushing her up, a hard floor; and the nose held up near it)
+    const double h = np.y - gtop;
+    if (!in.land && h < N.steer.groundSoft) {
+      const float k = (float)std::sin(FPI * 0.5 * std::clamp(1.0 - h / N.steer.groundSoft, 0.0, 1.0));   // (ease-out-sine)
+      np.y += N.steer.groundSoftForce * 0.25f * k * dt;
+      if (h < N.steer.pitchSoftHeight && s.pitch < -rad(N.steer.pitchSoftDown)) s.pitch = std::min(-rad(N.steer.pitchSoftDown), s.pitch + 1.2f * dt);
+    }
+    const double floorY = gtop + std::max((double)A.clearance, in.land ? (double)A.clearance : (double)N.steer.groundHard);
+    if (np.y < floorY) { np.y = floorY; s.climb = std::max(s.climb, 0.f); }
+  }
   if (np.y - bandBase > A.ceilingY) np.y = bandBase + A.ceilingY;
   if (np.y - bandBase >= N.edge.exitY) ev.exited = true;   // (the edge: out to space, sim/ship_fly.cpp)
   s.v = vec3((np - s.p) / (double)dt); s.p = np;
@@ -275,7 +403,7 @@ void flyAir(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const Ground
     const bool sayNow = wasHeld < N.landing.press || std::floor((s.landHold - N.landing.press) / 2.f) != std::floor((wasHeld - N.landing.press) / 2.f);
     std::string why;
     if (s.p.y - gtop > N.landing.reach) why = "Too high to land: keep holding down to come lower";
-    else if (std::fabs(s.speed) > N.landing.maxSpeed) why = "Too fast to land: slow down first";
+    else if (std::fabs(s.speed) > N.steer.landingMaxSpeed) why = "Too fast to land: slow down first";
     else if (std::fabs(s.pitch) > rad(N.landing.maxAngle) || std::fabs(s.roll) > rad(N.landing.maxAngle)) why = "Level out to land";
     else {
       const float qy = quarterYaw(s.yaw);
@@ -315,12 +443,22 @@ void flySpace(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const std:
   const bool pulsing = s.phase == FlyPhase::Pulse || s.phase == FlyPhase::PulseExit;
   // turning (slow while the pulse drive runs)
   const float slow = pulsing ? 0.35f : 1.f;
-  s.aimY = std::clamp(s.aimY + in.aimYaw, -S.aimMax, S.aimMax);
-  s.aimP = std::clamp(s.aimP + in.aimPitch, -S.aimMax, S.aimMax);
-  const float dy = std::clamp(s.aimY, -S.yawRate * slow * dt, S.yawRate * slow * dt); s.aimY -= dy;
-  const float dp = std::clamp(s.aimP, -S.pitchRate * slow * dt, S.pitchRate * slow * dt); s.aimP -= dp;
-  const float dr = in.roll * S.rollRate * dt;
-  s.q = glm::normalize(s.q * glm::angleAxis((double)dy, dvec3(0, 1, 0)) * glm::angleAxis((double)dp, dvec3(1, 0, 0)) * glm::angleAxis(-(double)dr, dvec3(0, 0, 1)));
+  const ShipFlightNums::Engine& E = N.spaceEngine;
+  (void)S;
+  // the nose follows the aim (the reticle) at the hull's rates, eased in and out; the roll on its keys (no levelling out here)
+  steerAim(N, E, s, in);
+  float bankRate = 0;
+  if (std::fabs(in.roll) <= 0.05f) {   // (let go: a yaw leans her into it a little; rolled 5..110 degrees off the frame's up with the nose
+    // between 10 down and 45 up, she rights herself over rollAutoTime)
+    const dvec3 f0 = s.q * dvec3(0, 0, -1), r0 = s.q * dvec3(1, 0, 0), u0 = s.q * dvec3(0, 1, 0);
+    const double pitch = std::asin(std::clamp(f0.y, -1.0, 1.0)), roll = std::atan2(-r0.y, u0.y);
+    const double ar = std::fabs(roll) * 180 / FPI, ap = pitch * 180 / FPI;
+    if (ar >= N.steer.levelRollMin && ar <= N.steer.levelRollMax && ap >= N.steer.levelPitchMin && ap <= N.steer.levelPitchMax)
+      bankRate = (float)(-roll / std::max(0.1f, E.rollAutoTime));
+    bankRate += -steerStick(N, s, in.stick).x * E.rollAmount * N.steer.rudderToRollSpace;
+  }
+  const vec3 turn = steerTurn(N, E, s, in, in.roll, dt, slow, bankRate);
+  s.q = glm::normalize(s.q * glm::angleAxis((double)turn.y, dvec3(0, 1, 0)) * glm::angleAxis((double)turn.x, dvec3(1, 0, 0)) * glm::angleAxis(-(double)turn.z, dvec3(0, 0, 1)));
   dvec3 fwd = s.q * dvec3(0, 0, -1);
   double clear = 1e18;
   for (const SpaceBody& b : bodies) clear = std::min(clear, glm::length(b.c - s.p) - b.r);
@@ -331,7 +469,7 @@ void flySpace(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const std:
       double bestAng = P.alignDeg * FPI / 180.0; dvec3 bestTo(0);
       for (const SpaceBody& b : bodies) {
         const dvec3 to = b.c - s.p; const double d = glm::length(to);
-        if (d < 1) continue;
+        if (d < 1 || s.pulseLeaving.find("|" + b.key + "|") != std::string::npos) continue;
         const double ang = std::acos(std::clamp(glm::dot(fwd, to / d), -1.0, 1.0));
         if (ang < bestAng) { bestAng = ang; bestTo = to / d; }
       }
@@ -341,18 +479,29 @@ void flySpace(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const std:
         fwd = s.q * dvec3(0, 0, -1);
       }
     }
-    const float target = pulseSpeedFor(N, clear);
+    const float target = P.speed * P.corvetteBoost;   // (the reference's: one speed, reached in a tenth of a second)
     s.pulseSpeed += (target - s.pulseSpeed) * std::min(1.f, dt / std::max(0.02f, P.spool));
+    (void)clear;
     s.pulsePaid -= dt;
     bool stop = in.brake > 0.5f, dry = false;
     if (s.pulsePaid <= 0) { if (fuel - ev.cells >= 1) { ev.cells++; s.pulsePaid += P.cellSeconds; } else { stop = true; dry = true; } }
-    for (const SpaceBody& b : bodies) {   // (a body its course runs into: out of the drive that far short of its face)
+    {   // (the bodies she pulsed away from count again once she is well clear of them, so coming back still drops her out)
+      std::string keep;
+      for (const SpaceBody& b : bodies)
+        if (s.pulseLeaving.find("|" + b.key + "|") != std::string::npos &&
+            glm::length(b.c - s.p) - b.r < 2.0 * (b.solid ? P.marginPlanet : P.marginDefault)) keep += "|" + b.key + "|";
+      s.pulseLeaving = keep;
+    }
+    for (const SpaceBody& b : bodies) {   // (a body ahead: out of the drive its margin short of its face)
+      if (s.pulseLeaving.find("|" + b.key + "|") != std::string::npos) continue;   // (the one she is leaving, planet or station)
       const dvec3 to = b.c - s.p;
-      const double along = glm::dot(fwd, to), miss2 = glm::dot(to, to) - along * along, rr = b.r * b.r;
-      if (along <= 0 || miss2 >= rr) continue;
-      const double hit = along - std::sqrt(rr - miss2);
-      // (a body: well short of its face; a station or a place in space: close enough to fly the rest in a few seconds)
-      if (hit < (b.solid ? std::max((double)P.stopMin, (double)P.stopRadii * b.r) : (double)P.stopMin * 0.6)) stop = true;
+      const double d = glm::length(to), along = glm::dot(fwd, to);
+      if (along <= 0 || d < 1e-6) continue;
+      // (a planet: its margin short of its face; anything else: the default margin; within the cone the course is drawn
+      // into (or right on it), and looked a step ahead at this speed plus the way the drop-out itself still runs)
+      const double miss = std::sqrt(std::max(0.0, d * d - along * along));
+      const bool onCourse = miss < b.r + (b.solid ? P.marginPlanet : P.marginDefault) || along / d > std::cos(P.alignDeg * FPI / 180.0);
+      if (onCourse && d - b.r < (b.solid ? (double)P.marginPlanet : (double)P.marginDefault) + (double)s.pulseSpeed * (dt + 1.0 / 12.0)) stop = true;
     }
     if (stop) {
       s.phase = FlyPhase::PulseExit; s.t = 0; s.pulseCool = P.cooldown; s.pulseCharge = 0; ev.pulseEnd = true;
@@ -360,30 +509,38 @@ void flySpace(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const std:
     }
     s.v = vec3(fwd * (double)s.pulseSpeed);
     s.p += fwd * (double)s.pulseSpeed * (double)dt;
+    s.thr = 2.f; s.retro = 0;   // (the drive flaring)
   } else if (s.phase == FlyPhase::PulseExit) {
+    s.thr += (0.5f - s.thr) * std::min(1.f, dt * 4); s.retro = 0.6f;
     s.t += dt;
-    s.pulseSpeed += (P.exitSpeed - s.pulseSpeed) * std::min(1.f, dt * 8.f);
+    s.pulseSpeed = P.exitSpeed + (s.pulseSpeed - P.exitSpeed) * std::exp(-12.f * dt);   // (out over half a second)
     s.v = vec3(fwd * (double)s.pulseSpeed);
     s.p += fwd * (double)s.pulseSpeed * (double)dt;
     if (s.t >= 0.5f) { s.phase = FlyPhase::Space; s.t = 0; s.speed = P.exitSpeed; s.pulseSpeed = 0; }
   } else {
-    if (in.pulse && s.pulseCool <= 0) {
+    bool nearStation = false;   // (no pulse within its reach of a station: the reference's)
+    for (const SpaceBody& b : bodies) if (b.station && glm::length(b.c - s.p) - b.r < P.noPulseStation) nearStation = true;
+    if (in.pulse && s.pulseCool <= 0 && nearStation && s.phase != FlyPhase::PulseCharge) { if (ev.say.empty()) ev.say = "Too near the station for the pulse drive"; }
+    else if (in.pulse && s.pulseCool <= 0) {
       if (s.phase != FlyPhase::PulseCharge) { s.phase = FlyPhase::PulseCharge; s.pulseCharge = 0; }
       s.pulseCharge += dt;
       if (s.pulseCharge >= P.charge) {
         if (fuel < 1) { ev.dry = true; ev.say = "The tank is dry: the pulse drive runs on fuel cells"; s.phase = FlyPhase::Space; s.pulseCharge = 0; s.pulseCool = P.cooldown; }
-        else { s.phase = FlyPhase::Pulse; s.t = 0; s.pulsePaid = P.cellSeconds; ev.cells += 1; ev.pulseStart = true; s.pulseSpeed = std::max(0.f, s.speed); s.pulseCharge = 0; }
+        else {
+          s.phase = FlyPhase::Pulse; s.t = 0; s.pulsePaid = P.cellSeconds; ev.cells += 1; ev.pulseStart = true; s.pulseSpeed = std::max(0.f, s.speed); s.pulseCharge = 0;
+          s.pulseLeaving.clear();   // (a place or station she's still alongside: the one she's leaving, not where she's going)
+          for (const SpaceBody& b : bodies) if (glm::length(b.c - s.p) < b.r + 2.0 * (b.solid ? P.marginPlanet : P.marginDefault)) s.pulseLeaving += "|" + b.key + "|";
+        }
       }
     } else if (s.phase == FlyPhase::PulseCharge) { s.phase = FlyPhase::Space; s.pulseCharge = 0; }   // (let go too soon)
     else if (s.phase != FlyPhase::Exit) s.phase = FlyPhase::Space;
-    // thrust along the nose; let go and the dampers bring it to rest
-    const bool thrusting = in.thrust > 0.05f, braking = in.brake > 0.05f;
-    const float top = in.boost ? S.boostTop : S.top;
-    const float target = braking ? 0.f : thrusting ? top * std::min(1.f, in.thrust) : 0.f;
-    if (s.speed < target) s.speed = std::min(target, s.speed + (in.boost ? S.boostThrust : S.thrust) * dt);
-    else s.speed = std::max(target, s.speed - (braking ? S.brake : S.coast) * dt);
+    // the engine: the throttle toward cruise, boost, the brake, the floor; the way swings onto the nose (directionBrake)
+    const float turnFrac = std::max(std::fabs(s.rcs.x), std::fabs(s.rcs.y));
+    engineSpeed(N, E, s, in, turnFrac, false, dt);
     if (s.phase == FlyPhase::Exit) s.speed = std::max(s.speed, glm::dot(s.v, vec3(fwd)) * std::exp(-dt));   // (carried out of the air)
-    s.v = vec3(fwd * (double)s.speed);
+    const dvec3 v0(s.v);
+    const dvec3 lateral = (v0 - fwd * glm::dot(v0, fwd)) * std::exp(-(double)std::max(E.directionBrakeMin, E.directionBrake) * dt);
+    s.v = vec3(fwd * (double)s.speed + lateral);
     s.p += dvec3(s.v) * (double)dt;
   }
   // ---- never into a body; low over one with land, heading down: into its air ----
