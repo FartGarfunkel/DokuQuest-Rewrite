@@ -33,7 +33,9 @@ public:
     const std::string people = P.empty() ? std::string() : P[(u32)F->value("pi", 0) % P.size()].name;
     ui::bookPagesBegin(a, "##folk");
     ui::bookPageTitle(a, name.c_str());
+    ImGui::PushTextWrapPos(0);
     ImGui::TextDisabled("%s%s%s", people.c_str(), people.empty() ? "" : ", ", folkRoleName(kind).c_str());
+    ImGui::PopTextWrapPos();
     ImGui::Dummy(ImVec2(1, 8 * z));
     std::string line = folkLine(lv, *e, said);
     if (line.empty()) line = folkLine(lv, *e, 0);

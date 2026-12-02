@@ -29,13 +29,21 @@ void marketAppDraw(App& a, Level& lv, Player& p, StationAppState& st, const Stat
   Bags bags{&p.inv, nullptr};
   auto name = [](const std::string& it) { const ItemDef* d = reg().item(it); return d ? d->name : it; };
   if (n) st.sel = std::clamp(st.sel, 0, n - 1);
+  std::string sys = "the home system";
+  if (k->systemKey != "home") if (const StarSystem* s = starSystem(k->systemKey)) sys = s->name;
   if (page == 0) {
-    std::string sys = "the home system";
-    if (k->systemKey != "home") if (const StarSystem* s = starSystem(k->systemKey)) sys = s->name;
-    ui::bookPageTitle(a, ("Market \xC2\xB7 " + sys).c_str());
-    ImGui::TextDisabled("Sells %s cheap, pays well for %s \xC2\xB7 your account %s", economySells(k->economy), economyWants(k->economy), coinText(walletBalance(p)).c_str());
+    ui::bookPageTitle(a, "Market");
+    ImGui::PushTextWrapPos(0);
+    ImGui::TextDisabled("%s cheap, %s wanted", economySells(k->economy), economyWants(k->economy));   // (the system and your account: the right page)
+    ImGui::PopTextWrapPos();
     ImGui::Dummy(ImVec2(1, 2 * z));
-    ImGui::TextDisabled("%-20s %6s %6s %5s", "", "buy at", "sells", "you");
+    {   // the columns' heads, over the rows' numbers (right-aligned like them): what you pay, what you get, what you carry
+      const char* head = "buy  sell  have";
+      const ImVec2 at = ImGui::GetCursorScreenPos();
+      const ImVec2 ts = ui::textSize(ui::F_SMALL, head);
+      ui::text(ImGui::GetWindowDrawList(), ui::F_SMALL, ImVec2(at.x + ImGui::GetContentRegionAvail().x - ts.x - 6 * z - ImGui::GetStyle().ScrollbarSize, at.y), ui::ink::muted, head);
+      ImGui::Dummy(ImVec2(1, ts.y + 2 * z));
+    }
     if (in.down) st.sel = (st.sel + 1) % std::max(1, n);
     if (in.up) st.sel = (st.sel + std::max(1, n) - 1) % std::max(1, n);
     ImGui::BeginChild("##market-list", ImVec2(0, ImGui::GetContentRegionAvail().y - 4 * z), false);
@@ -66,20 +74,27 @@ void marketAppDraw(App& a, Level& lv, Player& p, StationAppState& st, const Stat
     const MarketLine& l = L[st.sel];
     ui::bookPageTitle(a, name(l.item).c_str());
     ImGui::TextDisabled("%s%s", marketCategoryName(l.cat), l.cheap ? " \xC2\xB7 made here: cheap" : l.wanted ? " \xC2\xB7 wanted here: it pays well" : "");
+    ImGui::Dummy(ImVec2(1, 3 * z));
+    ImGui::PushTextWrapPos(0);
+    ImGui::Text("Buy for %s \xC2\xB7 sell for %s", coinText(l.sell).c_str(), coinText(l.buy).c_str());
+    if (l.trend < 0) ImGui::TextDisabled("Paying less than usual: much sold here lately");
+    else if (l.trend > 0) ImGui::TextDisabled("Dearer than usual: much bought here lately");
+    ImGui::TextDisabled("You carry %d \xC2\xB7 your account %s", bags.count(l.item), coinText(walletBalance(p)).c_str());
+    ImGui::PopTextWrapPos();
     ImGui::Dummy(ImVec2(1, 4 * z));
-    ImGui::Text("The terminal sells one for %s", coinText(l.sell).c_str());
-    ImGui::Text("It pays %s for one%s", coinText(l.buy).c_str(), l.trend < 0 ? " (less than usual: much sold here lately)" : "");
-    ImGui::Text("You carry %d", bags.count(l.item));
-    ImGui::Dummy(ImVec2(1, 6 * z));
-    const float w = ImGui::GetContentRegionAvail().x;
+    const float gap = 4 * z, w = (ImGui::GetContentRegionAvail().x - gap) * 0.5f, bh = 26 * z;
     const int have = bags.count(l.item);
-    if (ImGui::Button(("Buy 1  \xE2\x80\x94  " + coinText(l.sell)).c_str(), ImVec2(w, 26 * z))) marketDealOrSend(lv, p, l.item, 1, true);
-    if (ImGui::Button(("Buy 10  \xE2\x80\x94  " + coinText(l.sell * 10)).c_str(), ImVec2(w, 26 * z))) marketDealOrSend(lv, p, l.item, 10, true);
-    if (ImGui::Button("Sell 1", ImVec2(w, 26 * z))) marketDealOrSend(lv, p, l.item, 1, false);
-    if (ImGui::Button("Sell 10", ImVec2(w, 26 * z))) marketDealOrSend(lv, p, l.item, 10, false);
-    if (ImGui::Button(("Sell all (" + std::to_string(have) + ")").c_str(), ImVec2(w, 26 * z)) && have > 0) marketDealOrSend(lv, p, l.item, have, false);
-    ImGui::Dummy(ImVec2(1, 6 * z));
-    ImGui::TextDisabled("%s \xC2\xB7 %s \xC2\xB7 %s", economyName(k->economy), wealthName(k->wealth), conflictName(k->conflict));
+    if (ImGui::Button(("Buy 1 \xC2\xB7 " + std::to_string(l.sell)).c_str(), ImVec2(w, bh))) marketDealOrSend(lv, p, l.item, 1, true);
+    ImGui::SameLine(0, gap);
+    if (ImGui::Button(("Buy 10 \xC2\xB7 " + std::to_string(l.sell * 10)).c_str(), ImVec2(w, bh))) marketDealOrSend(lv, p, l.item, 10, true);
+    if (ImGui::Button("Sell 1", ImVec2(w, bh))) marketDealOrSend(lv, p, l.item, 1, false);
+    ImGui::SameLine(0, gap);
+    if (ImGui::Button("Sell 10", ImVec2(w, bh))) marketDealOrSend(lv, p, l.item, 10, false);
+    if (ImGui::Button(("Sell all (" + std::to_string(have) + ")").c_str(), ImVec2(w * 2 + gap, bh)) && have > 0) marketDealOrSend(lv, p, l.item, have, false);
+    ImGui::Dummy(ImVec2(1, 4 * z));
+    ImGui::PushTextWrapPos(0);
+    ImGui::TextDisabled("%s \xC2\xB7 %s \xC2\xB7 %s \xC2\xB7 %s", sys.c_str(), economyName(k->economy), wealthName(k->wealth), conflictName(k->conflict));
+    ImGui::PopTextWrapPos();
   }
 }
 

@@ -4,10 +4,12 @@
 //   {"do":"expectBalance","n":N}                      (or "min": N) the account holds that
 //   {"do":"expectCoins","n":N}                        the gold coins carried
 //   {"do":"openApp","app":"bank"|"trade"|"jobs"|"market","stall":S}   a station terminal's screen opened on that app
+//   {"do":"traffic","u":U}                            the stations' clock on to a ship coming in at U on its way (sim/station_traffic.h)
 #include "client/app.h"
 #include "client/session.h"
 #include "sim/wallet.h"
 #include "sim/market.h"
+#include "sim/station_traffic.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "ui/station_apps.h"
@@ -81,6 +83,22 @@ bool stationTestStep(App& a, const json& st, const std::string& op, void (*resul
     const float yaw0 = std::atan2(-d.x, -d.z) + st.value("dx", 0.f) * 0.0174533f, pitch0 = std::asin(std::clamp(d.y, -1.f, 1.f)) + st.value("dy", 0.f) * 0.0174533f;
     p->yaw = yaw0; p->pitch = std::clamp(pitch0, -1.55f, 1.55f);
     DQ_LOG("test: lookStation %s from %s: up %.2f, %.2f degrees across%s", keys[0].c_str(), place.c_str(), d.y, 2 * std::atan(stationRadiusUnits(*k) / sg.dist) * 57.2958, sg.hidden ? " (hidden by its world)" : "");
+    return true;
+  }
+  if (op == "traffic") {   // {"do":"traffic","u":U}: the stations' clock moved on to the next moment a ship coming in is at U on its way
+    const std::string key = stationKeyOfRealm(p->realm).empty() ? std::string("waystation") : stationKeyOfRealm(p->realm);
+    const float want = st.value("u", 0.75f);
+    const double c0 = stationClock(lv.info);
+    for (double t = 0; t < 4 * TRAFFIC_ROUND; t += 0.05) {
+      bool hit = false;
+      for (const TrafficShip& s : stationTraffic(lv.info, key, t)) {
+        if (s.phase != TrafficShip::ARRIVING) continue;
+        const DockPose at = dockPath(want, s.pad);
+        if (glm::distance(at.origin, s.pose.origin) < 0.6f) hit = true;
+      }
+      if (hit) { lv.info.data["stationClock"] = c0 + t; result(true, "the traffic: a ship coming in, " + std::to_string((int)t) + " s on"); return true; }
+    }
+    result(false, "the traffic: no ship coming in within four rounds");
     return true;
   }
   if (op == "market") {   // {"do":"market","item":K,"n":N,"buy":true|false}: a deal at the trade terminal, as its app makes it

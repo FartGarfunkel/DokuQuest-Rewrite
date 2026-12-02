@@ -46,6 +46,7 @@ public:
     drawSky(s, f);
   }
 private:
+  double seenClock = -1, seenAt = 0;   // the stations' clock as last seen, and the frame's time then (the traffic run on between ticks)
   // aboard your ship arriving at a station or docked in it: the station round the ship where the ship is on its way in (the
   // outside growing to fill the canopy, the mouth, the tube, the hangar's shell), drawn behind everything of the ship
   void drawFromShip(GameSession& s, const FrameCtx& f, const std::string& key, const DockPose& pose) {
@@ -75,7 +76,10 @@ private:
   // the station's traffic (sim/station_traffic.h): each ship where it is on its round. stationTo: the station's frame -> the
   // camera's; far: drawn shrunk about the eye by kk into the depth band (seen from your ship), else at full size
   void drawTraffic(GameSession& s, const FrameCtx& f, const std::string& key, const mat4& stationTo, bool far, float kk, vec2 range, bool inside) {
-    const auto T = stationTraffic(s.level->info, key);
+    // (between the sim's ticks, run on by the frame's own time: smooth at any frame rate)
+    const double clock = stationClock(s.level->info);
+    if (clock != seenClock) { seenClock = clock; seenAt = f.time; }
+    const auto T = stationTraffic(s.level->info, key, std::clamp(f.time - seenAt, 0.0, 3 * TICK_DT));
     if (T.empty()) return;
     const vec3 eye = vec3(f.cam.pos - f.cam.origin);
     const SkyEnv& e = skyOf(f);
@@ -132,8 +136,8 @@ private:
     Built& B = meshes[key];
     if (B.model == M && B.stamp == stamp) return &B;
     B.model = M; B.stamp = stamp;
-    int layer[hull::M_COUNT];
-    for (int i = 0; i < hull::M_COUNT; i++) {
+    std::vector<int> layer((size_t)std::max<int>(hull::M_COUNT, hull::hullMaterialCount()), -1);   // (the families' own materials too: their ids run on past M_COUNT)
+    for (int i = 0; i < (int)layer.size(); i++) {
       layer[i] = -1;
       if (const char* t = hull::matTile(i)) { auto it = ts.index.find(t); if (it != ts.index.end()) layer[i] = it->second; }
     }
@@ -142,11 +146,12 @@ private:
       if (q.part == hull::P_PLUME) continue;   // (a ship's plumes burn only in flight)
       auto& V = q.part == hull::P_SHELL ? vs : vb;
       const u32 col = hull::matColour(q.mat);
-      const bool glow = hull::matGlows(q.mat), flat = !glow && layer[q.mat] < 0;
+      const int lay = (size_t)q.mat < layer.size() ? layer[(size_t)q.mat] : -1;
+      const bool glow = hull::matGlows(q.mat), flat = !glow && lay < 0;
       for (int k2 = 0; k2 < 4; k2++) {
         HV h{};
         h.x = q.p[k2].x; h.y = q.p[k2].y; h.z = q.p[k2].z; h.u = q.uv[k2].x; h.v = q.uv[k2].y;
-        h.layer = (float)std::max(0, layer[q.mat]); h.shade = q.shade[k2];
+        h.layer = (float)std::max(0, lay); h.shade = q.shade[k2];
         h.col[0] = (u8)(col & 255); h.col[1] = (u8)((col >> 8) & 255); h.col[2] = (u8)((col >> 16) & 255);
         h.col[3] = glow ? 255 : flat ? 128 : 0;
         h.light[0] = 255; h.light[1] = 0;   // (out in space: open to the sky, no lamp)
