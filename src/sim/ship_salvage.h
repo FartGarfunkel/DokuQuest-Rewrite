@@ -1,6 +1,7 @@
 // sim/ship_salvage.h — wreck salvage by the open-space reference's own tables (data/space/salvage.json, written by
 // tools/port/ship_salvage.py): a table is either one pick weighted by its lines' chances ("one") or every line rolled on
-// its own ("all"); a line gives our things (an item, a made trade good of a kind, ship parts by module kind, storage slot
+// its own ("all"), and may name a second table rolled "also" beside it (our own finds, kept out of the reference's pick so
+// its odds stay its own); a line gives our things (an item, a made trade good of a kind, ship parts by module kind, storage slot
 // tokens for the ship's hold). The wrecks on the other worlds name their kind (a block's "salvage"): a lander's or a
 // probe's wreckage is a little wreck, a crashed hull a ship's wreck (the corvette wreck's table, no cockpits on the
 // ground) whose class is rolled by its system's wealth and adds its class's table. Everything a wreck gives is its own

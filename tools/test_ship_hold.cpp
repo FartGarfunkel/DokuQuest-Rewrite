@@ -79,7 +79,13 @@ static void salvageOdds() {
     }
     check(ok, std::string("a ") + t + ": each line as often as its weight (" + std::to_string(L.size()) + " lines)" + worst);
   }
-  check(salvageRoll("crash_container_s", 1).lines.size() == 1 && salvageRoll("little_wreck", 2).lines.size() == 1, "a one-pick table gives one line");
+  {   // a one-pick table gives one line of its own; our space-era goods come from their own pick beside it ("also")
+    auto own = [](const std::string& t, u64 s) { int n = 0; for (const std::string& l : salvageRoll(t, s).lines) n += l.rfind(t + "#", 0) == 0; return n; };
+    bool one = true; for (u64 s = 1; s < 200; s++) one = one && own("crash_container_s", s) == 1 && own("little_wreck", s) == 1 && own("crash_container_m", s) == 1;
+    check(one, "a one-pick table gives one line of its own");
+    auto m = shares("little_wreck"); double space = 0; for (auto& [k, v] : m) if (k.rfind("little_wreck_space#", 0) == 0 && k != "little_wreck_space#4") space += v;
+    check(space > 0.20 && space < 0.32, "the space era's goods still turn up beside a little wreck's pick (" + pct(space) + ", about 120 of 470)");
+  }
   {   // the reference's sums (its own numbers, not the data read back): the small container's 221, the medium's 154
     auto j = readJson(dataDir() / "space" / "salvage.json");
     double s = 0, m = 0; for (const json& l : (*j)["tables"]["crash_container_s"]["lines"]) s += l.value("chance", 0.0);
@@ -124,7 +130,8 @@ static void salvageOdds() {
     for (int i = 0; i < 2000; i++) {
       const ivec3 at(i * 13, 1650 + i % 5, -i * 29);
       const SalvageLoot a = wreckLoot(4242, REALM_BODY0, at, "little_wreck"), b = wreckLoot(4242, REALM_BODY0 + 1, at, "ship_wreck");
-      little += a.lines.size() == 1;
+      int own = 0; for (const std::string& l : a.lines) own += l.rfind("little_wreck#", 0) == 0;
+      little += own == 1;
       ship += !b.lines.empty(); classed += b.cls != 0;
       for (const ItemStack& it : b.items) { std::string mm, cc; if (shipPartOf(it, mm, cc) && shipModule(mm) && shipModule(mm)->kind == "cockpit") cockpits++; }
     }
