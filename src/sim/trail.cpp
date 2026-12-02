@@ -214,7 +214,7 @@ bool specialJump(Level& lv, const std::string& star, const std::string& kind, in
   d.kind = kind + ", " + std::to_string((int)std::lround(d.ly)) + " light-years: " + std::to_string(S->worlds.size()) + " worlds" + (S->station ? " and a station" : "");
   d.jump = true; d.cost = fuel; d.costBack = 0; d.seconds = seconds;
   const int have = shipFuel(lv);
-  if (shipInTransit(lv)) d.why = "Under way already";
+  if (shipInTransit(lv)) d.why = "Under way (or call the trip off)";
   else if (shipRepairsDone(lv) < shipRepairNo("jump")) d.why = "The jump coil must be mended";
   else {
     std::string below;

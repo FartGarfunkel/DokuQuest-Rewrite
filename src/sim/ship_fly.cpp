@@ -7,6 +7,7 @@
 #include "sim/space_places.h"
 #include "sim/station_kind.h"
 #include "sim/station_dock.h"
+#include "sim/ship_damage.h"
 #include "gen/station_realm.h"
 #include "sim/tool_bench.h"
 #include "sim/level.h"
@@ -275,6 +276,7 @@ struct ShipFly : LevelSystem {
     // orbit, doesn't fire it)
     if (pulseLatch && piloted && !in.pulse) pulseLatch = false;
     if (pulseLatch) in.pulse = false;
+    if (in.pulse && shipTechDamaged(lv, "pulse")) { say("The pulse drive is damaged: repair it (" + shipTechBillText("pulse") + ")", "warn"); in.pulse = false; }   // (sim/ship_damage.h)
     const int fuel = shipFuel(lv);
     FlyEvents ev;
     const ShipFlightNums& N = shipFlightNums();
@@ -284,6 +286,7 @@ struct ShipFly : LevelSystem {
     if (pose.mode == FlyMode::Space) {
       const std::vector<SpaceBody> B = bodiesNear(pose.body);
       flySpace(N, pose, in, B, fuel, (float)dt, ev);
+      if (const BumpResult bump = shipBumpSpace(lv, pose, dt); bump.hit && bump.damage > 0) say("Bumped " + bump.what + ": thrown off it", "");   // (rocks, ships, hulls: sim/ship_damage.h)
       // the nearest body takes over the frame (a little nearer than the one it's in, so it doesn't flicker between them)
       double best = 1e18, here = 1e18; std::string bk;
       for (const SpaceBody& b : B) { if (!b.solid) continue; const double d = glm::length(b.c - pose.p) - b.r; if (b.key == pose.body) here = d; if (d < best) { best = d; bk = b.key; } }
@@ -308,7 +311,9 @@ struct ShipFly : LevelSystem {
           pose.p.x = searchAt.x + std::cos(a) * r; pose.p.z = searchAt.z + std::sin(a) * r;
         }
       }
-      flyAir(N, pose, in, G, fp, bandBase(), gravityOf(pose.body), lift / std::max(0.1f, shipTechStat(lv, "launchCost", 1.f)), (float)dt, ev);
+      const bool noLaunch = shipTechDamaged(lv, "launcher");   // (the launch thrusters damaged: no take-off till they're repaired, sim/ship_damage.h)
+      flyAir(N, pose, in, G, fp, bandBase(), gravityOf(pose.body), noLaunch ? 0.f : lift / std::max(0.1f, shipTechStat(lv, "launchCost", 1.f)), (float)dt, ev);
+      if (noLaunch && ev.dry) ev.say = "The launch thrusters are damaged: repair them (" + shipTechBillText("launcher") + ") on the ship's status screen or at the drive";
       if (ev.launch > 0) lift = std::max(0.f, lift - ev.launch * shipTechStat(lv, "launchCost", 1.f));   // (efficient thrusters: less a take-off)
       if (ev.tookOff) { say("Lifting off", "rare"); sound("ship_liftoff", 60); sound("ship_gear_up", 30, 0.8f); }
       if (ev.landingStarted) { say("Coming in to land", ""); sound("ship_gear_down", 30, 0.8f); }
@@ -554,8 +559,7 @@ bool shipFlyable(Level& lv, std::string* why) {
   if (shipInTransit(lv)) return no("Under way: the nav computer has the helm");
   if (!shipPowered(lv)) return no("Dead: there's no power. Throw the main breaker in the engine room first.");
   if (shipRepairsDone(lv) < shipRepairNo("cargo")) return no("The ship can't fly yet: the hull and the cargo beam come first");
-  const std::string f = shipFaultKind(lv);
-  if (f == "breaker" || f == "coil") return no("The drive is stalled: see to the fault first");
+  // (a damaged part never keeps her from the helm: it stops only itself, sim/ship_damage.h)
   const std::string o = orbitKeyOf(lv);
   (void)o;   // (docked at a station or parked at a field or a derelict: the helm takes her out: sim/ship_fly.cpp undock, leavePlace)
   return true;

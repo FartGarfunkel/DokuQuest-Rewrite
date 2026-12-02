@@ -1,6 +1,7 @@
 // sim/ship_alerts.cpp — see ship_alerts.h.
 #include "sim/space_places.h"
 #include "sim/space_traffic.h"
+#include "sim/ship_damage.h"
 #include "sim/ship_alerts.h"
 #include "sim/ship.h"
 #include "sim/level.h"
@@ -19,7 +20,7 @@ namespace dq {
 const char* shipAlertVoice(const std::string& k) {
   return k == "power" ? "ship_voice_power" : k == "drive" ? "ship_voice_drive" : k == "leak" ? "ship_voice_leak" : k == "fuel" ? "ship_voice_fuel"
        : k == "breach" ? "ship_voice_breach" : k == "air" ? "ship_voice_air" : k == "range" ? "ship_voice_range" : k == "emergency" ? "ship_voice_emergency"
-       : k == "pirates" ? "ship_voice_shields" : "";
+       : k == "pirates" ? "ship_voice_shields" : k == "shields" ? "ship_voice_shields" : k == "hull" ? "ship_voice_hull" : "";
 }
 
 std::vector<ShipAlert> shipAlerts(Level& lv, const Player* p) {
@@ -28,12 +29,17 @@ std::vector<ShipAlert> shipAlerts(Level& lv, const Player* p) {
   const bool shipWorld = lv.info.rules.is_object() && lv.info.rules.value("shipStart", false);
   if (!rec.is_object() && !shipWorld) return out;
   const bool power = rec.is_object() && rec.value("power", false);
-  // a fault in flight (sim/ship.cpp): the breaker's is the power failing — the lights out, the drive stalled
-  const std::string f = shipFaultKind(lv);
-  if (shipWorld) { const PirateRaid R = pirateRaid(lv.info); if (R.on && !R.leaving) out.push_back({"pirates", SHIP_WARNING, "PIRATES"}); }   // (sim/space_traffic.h)
-  if (f == "breaker") out.push_back({"power", SHIP_CRITICAL, "POWER FAILURE"});
-  else if (f == "coil") out.push_back({"drive", SHIP_WARNING, "DRIVE FAULT"});
-  else if (f == "leak") out.push_back({"leak", SHIP_WARNING, "FUEL LEAK"});
+  const std::string f = shipFaultKind(lv);   // (an old save's, about to be turned into a damaged part)
+  if (shipWorld) { const PirateRaid R = pirateRaid(lv.info); if (R.on && !R.leaving) out.push_back({"pirates", SHIP_WARNING, R.t < 0 ? "HOLD SCANNED" : "PIRATES"}); }   // (sim/space_traffic.h: the warning, then them)
+  if (shipWorld) {   // the shields and the hull (sim/ship_damage.h)
+    const ShipHealth h = shipHealth(lv);
+    if (h.hull < h.hullMax * 0.5f) out.push_back({"hull", SHIP_WARNING, "HULL " + std::to_string((int)std::lround(100 * h.hull / std::max(1.f, h.hullMax))) + "%"});
+    else if (h.shield < h.shieldMax * 0.1f) out.push_back({"shields", SHIP_CAUTION, "SHIELDS DOWN"});
+  }
+  if (shipWorld) for (const std::string& k : shipDamagedTech(lv)) {   // a damaged part (sim/ship_damage.h): it stops only itself, repaired anywhere
+    std::string n = shipTechName(k); for (char& c : n) c = (char)std::toupper((unsigned char)c);
+    out.push_back({"tech_" + k, SHIP_WARNING, n + " DAMAGED"});
+  }
   // waking on the reserve: the main breaker not yet thrown
   if (!power && f.empty()) out.push_back({"emergency", SHIP_CAUTION, "EMERGENCY POWER"});
   // low on fuel, once the ship can cruise at all (before that the empty tank is part of the wreck, not news)

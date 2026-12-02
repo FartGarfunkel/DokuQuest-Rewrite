@@ -25,8 +25,11 @@ struct TrafficShip {
 // the stations' clock: real seconds the world has run (info.data["stationClock"], kept by the host and sent to guests
 // with the time of day: the day's own clock stops, speeds up and slows down with the rules, the traffic mustn't)
 double stationClock(const LevelInfo& info);
-// the ships at or on their way to and from a station now (+ ahead seconds)
-std::vector<TrafficShip> stationTraffic(const LevelInfo& info, const std::string& station, double ahead = 0);
+// the ships at or on their way to and from a station now (+ ahead seconds); avoid: your ship there (its middle and heading in
+// the station's frame, sim/traffic_avoid.h): the ones under way swerve round it, never into it
+struct ShipAvoid;
+std::vector<TrafficShip> stationTraffic(const LevelInfo& info, const std::string& station, double ahead = 0, const ShipAvoid* avoid = nullptr);
+vec3 trafficShipMiddle(const TrafficShip& t);   // its hull's middle in the station's frame
 // the traffic heard aboard (the host: touchdown, lift-off, the thrusters inside): from initCore's creature spawning
 void registerStationTraffic();
 

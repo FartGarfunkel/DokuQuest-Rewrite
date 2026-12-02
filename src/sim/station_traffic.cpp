@@ -1,5 +1,7 @@
 // sim/station_traffic.cpp — see station_traffic.h
 #include "sim/station_traffic.h"
+#include "sim/traffic_avoid.h"
+#include <glm/gtc/matrix_transform.hpp>
 #include "sim/ship_modules.h"
 #include "sim/level.h"
 #include "gen/station_realm.h"
@@ -25,7 +27,12 @@ double stationClock(const LevelInfo& info) {
   return it != info.data.end() && it->is_number() ? std::max(0.0, it->get<double>()) : 0.0;
 }
 
-std::vector<TrafficShip> stationTraffic(const LevelInfo& info, const std::string& station, double ahead) {
+vec3 trafficShipMiddle(const TrafficShip& t) {
+  const mat4 R = glm::rotate(mat4(1), t.pose.yaw, vec3(0, 1, 0)) * glm::rotate(mat4(1), t.pose.pitch, vec3(1, 0, 0));
+  return t.pose.origin + vec3(R * vec4(0, SHIP_DECK_Y + 2, 0, 0));
+}
+
+std::vector<TrafficShip> stationTraffic(const LevelInfo& info, const std::string& station, double ahead, const ShipAvoid* avoid) {
   std::vector<TrafficShip> out;
   const double now = stationClock(info) + ahead;
   const u32 st = (u32)(std::hash<std::string>()(station) & 0x7fffffff);
@@ -52,6 +59,10 @@ std::vector<TrafficShip> stationTraffic(const LevelInfo& info, const std::string
       s.pose = dockPath(u, pad, +1);
       s.pose.yaw = PI * smooth((u - 0.9f) / 0.1f);
     } else continue;   // (the pad stands empty)
+    if (avoid && avoid->on && s.phase != TrafficShip::SAT) {   // (under way: round your ship, never into it: sim/traffic_avoid.h)
+      const vec3 m = trafficShipMiddle(s);
+      s.pose.origin += avoidShip(*avoid, m) - m;
+    }
     out.push_back(s);
   }
   return out;

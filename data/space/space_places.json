@@ -1035,15 +1035,19 @@
      "kinds": {
       "cockpit": 2,
       "hab": 5,
-      "wing": 6,
-      "thrusters": 7,
+      "wing": 2,
+      "booster": 2,
+      "fin_thruster": 2,
+      "drive": 4,
+      "thrusters": 3,
       "generator": 3,
       "turret": 3,
       "decoration": 1,
       "legs": 2,
-      "lift": 2,
+      "airlock": 1,
+      "lift": 1,
       "shield": 4,
-      "hopper": 1
+      "tractor": 1
      },
      "min": 1,
      "max": 1,
@@ -1055,8 +1059,11 @@
      "give": "parts",
      "kinds": {
       "wing": 9,
-      "decoration": 50,
-      "light": 19
+      "structure": 37,
+      "decoration": 13,
+      "connector": 19,
+      "light": 3,
+      "cargo_pod": 3
      },
      "min": 2,
      "max": 3,
@@ -1132,15 +1139,19 @@
      "kinds": {
       "cockpit": 2,
       "hab": 5,
-      "wing": 6,
-      "thrusters": 7,
+      "wing": 2,
+      "booster": 2,
+      "fin_thruster": 2,
+      "drive": 4,
+      "thrusters": 3,
       "generator": 3,
       "turret": 3,
       "decoration": 1,
       "legs": 2,
-      "lift": 2,
+      "airlock": 1,
+      "lift": 1,
       "shield": 4,
-      "hopper": 1
+      "tractor": 1
      },
      "min": 1,
      "max": 1,
@@ -1412,6 +1423,7 @@
    3,
    3
   ],
+  "warn": 15.0,
   "arrive": 3.0,
   "spawnFrom": [
    1500,
@@ -1420,19 +1432,13 @@
   "follow": 120,
   "battle": 20,
   "interestTime": 30,
-  "health": 52,
-  "shield": 26,
   "shotEvery": 1.6,
-  "shotDamage": 1,
   "hitOdds": 0.5,
-  "faultEvery": 8,
-  "faults": [
-   "breaker",
-   "leak"
-  ],
   "takeShare": 0.1,
-  "hail": "Pirates! They are scanning your hold. Fight them off from outside, or set a course to get away.",
-  "loot": "pirate_loot"
+  "scan": "Your hold is being scanned: pirates. Set a course now and they won't catch you.",
+  "hail": "Pirates! Fight them off from outside, or set a course to get away.",
+  "loot": "pirate_loot",
+  "faultEvery": 8
  },
  "money": {
   "unitsPerCoin": 2500,

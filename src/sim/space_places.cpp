@@ -2,6 +2,7 @@
 #include "sim/space_places.h"
 #include "sim/derelict.h"
 #include "sim/space_traffic.h"
+#include "sim/ship_damage.h"
 #include "sim/system_model.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -348,6 +349,7 @@ void registerSpacePlaces() {
   registerLevelSystem([](Level&) -> std::shared_ptr<LevelSystem> { return std::make_shared<SpacePlacesSystem>(); });
   registerDerelicts();   // (sim/derelict.h: its stores' rolls and its hazards)
   registerSpaceTraffic();   // (sim/space_traffic.h: the pirates' raids)
+  registerShipDamage();     // (sim/ship_damage.h: the shields coming back, the hull mended docked)
 }
 
 } // namespace dq
