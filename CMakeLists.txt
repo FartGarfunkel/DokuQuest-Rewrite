@@ -492,6 +492,13 @@ add_test(NAME lowpoly_armour_items COMMAND test_lowpoly_armour_items)
 add_dependencies(test_lowpoly_armour_items dq_runtime_data)
 # the foods, potions, spawn eggs, drinks and stews in the low-poly look (tools/test/lowpoly_consumables_test.cpp): every one
 # builds low-poly within the item budget, painted from its own picture, shaped; potions glass and liquid; eggs spotted; no GL
+# The fragment guardians' sculpted bodies (tools/test/guardian_models_test.cpp, assets/creature_lowpoly_guardians*.cpp):
+# no plain boxes, their triangle budgets, their joints and the weak points their fights lay bare. Run: build/test_guardian_models
+add_executable(test_guardian_models tools/test/guardian_models_test.cpp)
+target_link_libraries(test_guardian_models PRIVATE dqclient)
+add_test(NAME guardian_models COMMAND test_guardian_models)
+add_dependencies(test_guardian_models dq_runtime_data)
+
 add_executable(test_lowpoly_consumables tools/test/lowpoly_consumables_test.cpp)
 target_link_libraries(test_lowpoly_consumables PRIVATE dqclient)
 add_test(NAME lowpoly_consumables COMMAND test_lowpoly_consumables)

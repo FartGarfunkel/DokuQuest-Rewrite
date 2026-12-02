@@ -9,7 +9,8 @@ Numbers from the open-space reference's flight tables (study notes: docs/researc
   * in space it cruises at 180 (boost 1,200); ours 60 (boost 150) round a body: the orbit bubble
   * the pulse drive charges 2 s, reaches its speed in 0.1 s, drops out short of a body and cools 2 s; ours runs on fuel
     cells (one per 20 s), quick near a body and quicker in the open (its speed grows with the clear space ahead)
-  * take-off is a hover to 90 m in about 2 s; ours to 24 blocks. It costs a quarter of the lift charge: ours a fuel cell
+  * take-off is a hover to 90 m in about 2 s; ours to 24 blocks. It costs 50 of the launch thrusters' 200 charge, which
+    fills again by itself over 1,440 s, or at once from launch fuel (400): ours from a fuel cell used on the drive core
   * landing wants speed under 80 (of 125) and an angle under 45 degrees, hovers 3 up and settles; ours under 20 b/s, a
     slope under 25 degrees under the legs
   * one system unit (the home world's orbit) is 50,000 blocks: the home world's radius (0.02) is 1,000 blocks
@@ -41,7 +42,10 @@ FLIGHT = {
         'stopRadii': 0.5, 'stopMin': 400.0, 'exitSpeed': 60.0, 'cooldown': 2.0, 'cellSeconds': 20.0,
         'alignDeg': 10.0, 'alignRate': 0.6,
     },
-    'takeoff': {'height': 24.0, 'time': 2.0, 'cells': 1},
+    'takeoff': {'height': 24.0, 'time': 2.0},
+    # the launch thrusters' own charge (the reference's: 200, a take-off 50 of it, refilling by itself in 1,440 s; its launch
+    # fuel fills 400): ours is filled the same way, a fuel cell used on the drive core standing for the launch fuel
+    'launch': {'charge': 200.0, 'cost': 50.0, 'regenSeconds': 1440.0, 'cellCharge': 400.0},
     'landing': {
         'reach': 40.0, 'maxSpeed': 20.0, 'maxAngle': 45.0, 'maxSlope': 25.0, 'hover': 3.0, 'time': 2.2,
         'press': 0.5, 'lowFrac': 0.3, 'obstacle': 2.0, 'sink': 1.5,

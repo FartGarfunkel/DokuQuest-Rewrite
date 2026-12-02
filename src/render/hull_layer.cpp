@@ -85,6 +85,7 @@ public:
       mid = vec3(X.toOuter(glm::dvec3(mid) + glm::dvec3(0, base, 0)) - f.cam.origin);
     } else mid += rel;
     if (!f.cam.frustum.sphere(mid, glm::length(M->hi - M->lo) * 0.5f + 8.f)) return;
+    if (frameNo % 15 == 0 || pose.mode != FlyMode::Landed) fitLegs(*s.level, *M, pose);
     visible = true;
     farView = glm::length(mid) > M->farFrom;
     drawModel(f, place);
@@ -106,16 +107,25 @@ public:
     GLboolean cull = glIsEnabled(GL_CULL_FACE);
     glEnable(GL_DEPTH_TEST); glDepthMask(GL_TRUE); glEnable(GL_CULL_FACE); glCullFace(GL_BACK);
     shader.set("uModel", m); shader.set("uPlume", 0.f);
+    shader.set("uLeg", vec3(0)); shader.set("uRampA", vec4(0)); shader.set("uRampB", vec4(0)); shader.set("uLegPlane", legPlane);
     if (farView) farMesh.mesh.draw();
     else {
       body.mesh.draw();
       for (size_t i = 0; i < movers.size() && i < M->movers.size(); i++) {
         if (!movers[i]->mesh.indexCount()) continue;
-        const bool liftPart = M->movers[i].name == "lift" || M->movers[i].name == "lift_rams";   // (the lift follows a ride: sim/ship_lift.h)
+        const std::string& n = M->movers[i].name;
+        const bool liftPart = n == "lift" || n == "lift_rams";   // (the lift follows a ride: sim/ship_lift.h)
         const float dp = liftPart && shipLiftAt() >= 0.f ? 0.35f + 0.65f * (1.f - shipLiftAt()) : deploy;
         shader.set("uModel", m * hull::Model::moverMatrix(M->movers[i], dp));
+        // the gear and the ramp let down to the land as it lies under them (landed on uneven ground: legReach)
+        const bool gear = n.find("leg") != std::string::npos || n.find("gear") != std::string::npos || n.find("wheel") != std::string::npos || n.find("skid") != std::string::npos;
+        const float k = std::clamp((deploy - 0.6f) / 0.4f, 0.f, 1.f) * legOn;
+        shader.set("uLeg", gear ? vec3(legKeel, legFoot, k) : vec3(0));
+        shader.set("uRampA", n == "ramp" && k > 0 ? vec4(M->hinge, rampReach) : vec4(0));
+        shader.set("uRampB", n == "ramp" && k > 0 ? vec4((float)M->rampSide, 0, 0, rampDelta * k) : vec4(0));
         movers[i]->mesh.draw();
       }
+      shader.set("uLeg", vec3(0)); shader.set("uRampA", vec4(0)); shader.set("uRampB", vec4(0));
     }
     if (!cull) glDisable(GL_CULL_FACE);
   }
@@ -149,6 +159,41 @@ public:
     if (cull) glEnable(GL_CULL_FACE);
   }
 private:
+  // landed on a world (sim/ship_fly.h): the land under the legs as a plane in the model's own space (y = a + b x + c z), the
+  // keel and the feet's height, and how much the ramp's foot moves to meet the land under it
+  vec3 legPlane{0}; float legKeel = 0, legFoot = 0, legOn = 0, rampReach = 0, rampDelta = 0;
+  void fitLegs(Level& lv, const hull::Model& M, const ShipPose& pose) {
+    legOn = 0; rampDelta = 0;
+    if (pose.mode != FlyMode::Landed) return;
+    const ShipFootprint fp = shipFootprint(lv);
+    const double base = dimBase(DIM_OVERWORLD);
+    legFoot = (float)(fp.anchor.y - base);                 // (the model's y of the feet: the design's band-local)
+    legKeel = legFoot + 1.4f;                               // (the struts' tops, about the keel)
+    double sx = 0, sz = 0, sxx = 0, szz = 0, sxz = 0, sh = 0, sxh = 0, szh = 0; int n = 0;
+    for (int iz = -1; iz <= 1; iz++) for (int ix = -1; ix <= 1; ix++) {
+      const glm::dvec3 q = fp.anchor + glm::dvec3(ix * fp.legX, 0, iz * fp.legZ);
+      double oy = 0, gy = 0;
+      if (!shipOuterGroundAt(lv, q, oy, gy)) continue;
+      const double x = q.x, z = q.z, h = std::clamp(gy - oy, -2.5, 2.5) + legFoot;   // (the land there, in the model's y)
+      sx += x; sz += z; sxx += x * x; szz += z * z; sxz += x * z; sh += h; sxh += x * h; szh += z * h; n++;
+    }
+    if (n < 6) return;
+    // least squares: h = a + b x + c z
+    const double mx = sx / n, mz = sz / n, mh = sh / n;
+    const double cxx = sxx / n - mx * mx, czz = szz / n - mz * mz, cxz = sxz / n - mx * mz, cxh = sxh / n - mx * mh, czh = szh / n - mz * mh;
+    const double det = cxx * czz - cxz * cxz;
+    double b = 0, c = 0;
+    if (std::fabs(det) > 1e-9) { b = (cxh * czz - czh * cxz) / det; c = (czh * cxx - cxh * cxz) / det; }
+    legPlane = vec3((float)(mh - b * mx - c * mz), (float)b, (float)c);
+    legOn = 1;
+    // the ramp's foot: the land under it against where the ramp's built to reach
+    if (M.rampLen > 0) {
+      const glm::dvec3 foot = glm::dvec3(M.rampFoot) + glm::dvec3(0, base, 0);
+      double oy = 0, gy = 0;
+      rampReach = std::max(0.5f, std::fabs(M.rampFoot.x - M.hinge.x));
+      if (shipOuterGroundAt(lv, foot, oy, gy)) rampDelta = (float)std::clamp(gy - oy, -2.5, 2.0);
+    }
+  }
   App* app = nullptr;
   Shader shader;
   bool failed = false, visible = false, farView = false;

@@ -6,18 +6,23 @@
 //     The world is kept loaded round the ship (with any friends in it).
 //   - outside, in that world: the ship's rooms drawn through the pose the other way (the doorway and the canopy's glass
 //     show the real cabin); render/hull_layer.cpp draws the hull at the same pose.
+// Both ways the creatures and the people over there are drawn too (their own layers, from the camera over there), and from
+// aboard the far land past the loaded chunks and the world's clouds.
 // Space needs nothing here: the ship realm's own sky is the outside (render/sky.cpp turned with the ship).
 #include "render/ship_view.h"
 #include "client/session.h"
 #include "client/app.h"
 #include "render/sky.h"
 #include "render/world_renderer.h"
+#include "render/distant.h"
+#include "render/clouds.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/ship_fly.h"
 #include "world/world.h"
 #include "world/dims.h"
 #include <map>
+#include <cstring>
 
 namespace dq {
 
@@ -68,6 +73,13 @@ public:
     if (!wr) return;
     cam = shipViewCamera(s.frame.cam, X, mode == 1);
     wr->update(cam, *s.app.pool, 2.0);
+    if (mode == 1) {   // aboard: the far land past the chunks and the world's clouds, from the camera out there
+      FrameCtx uf = s.frame; uf.cam = cam;
+      if (lodRealm != X.realm) { lod.reset(); lodRealm = X.realm; }
+      lod.realR = s.worldRenderer.budgetR;
+      lod.update(*s.level, lv.world(X.realm), uf, *s.app.pool, dt, s.app.tiles);
+      clouds.update(*s.level, uf, skyOf(uf));
+    }
   }
 
   void drawOpaque(GameSession& s, const FrameCtx& f) override {
@@ -83,7 +95,24 @@ public:
     r->drawOpaque(vf);
     r->drawCutout(vf);
     r->popView();
+    if (mode == 1) lod.draw(vf, skyOf(vf), s.app.tileTex);
+    drawOthers(s);
+    if (mode == 1) { clouds.drawOpaque(vf, skyOf(vf)); clouds.drawWisps(vf, skyOf(vf)); }
     drawn = true;
+  }
+  // the creatures and the people on the other side, drawn by their own layers from the camera over there: as if you stood
+  // there for the moment (your own body stays where it is, in the cabin or out on the land)
+  void drawOthers(GameSession& s) {
+    if (others.empty()) for (auto& l : s.layers) if (!std::strcmp(l->name(), "creatures") || !std::strcmp(l->name(), "characters")) others.push_back(l.get());
+    Player& me = *s.player;
+    const int realm0 = me.realm; const vec3 pos0 = me.pos, prev0 = me.prevPos; const bool gone0 = me.removed;
+    me.realm = vf.cam.realm;
+    me.pos = vec3(mode == 1 ? X.toOuter(glm::dvec3(pos0)) : X.toShip(glm::dvec3(pos0)));
+    me.prevPos = vec3(mode == 1 ? X.toOuter(glm::dvec3(prev0)) : X.toShip(glm::dvec3(prev0)));
+    me.removed = true;   // (not drawn a second time over there)
+    glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glEnable(GL_CULL_FACE); glCullFace(GL_BACK);
+    for (RenderLayer* l : others) l->drawOpaque(s, vf);
+    me.realm = realm0; me.pos = pos0; me.prevPos = prev0; me.removed = gone0;
   }
   void drawTranslucent(GameSession& s, const FrameCtx& f) override {
     (void)s;
@@ -102,6 +131,9 @@ private:
   Camera cam;
   FrameCtx vf;
   bool drawn = false;
+  DistantTerrain lod; int lodRealm = -1;   // (the far land of the world outside)
+  CloudRenderer clouds;
+  std::vector<RenderLayer*> others;
   WorldRenderer* r = nullptr;   // (this frame's: the other side's)
   // a renderer each for the world outside and the ship's rooms, kept while the ship is in a world (walking out and back in
   // needs both meshed already: no hitch at the ramp)

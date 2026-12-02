@@ -140,6 +140,11 @@ SalvageLoot salvageRoll(const std::string& table, u64 seed, bool cockpits) {
     for (size_t i = 0; i < L.size(); i++)
       if (unitOf(seed, 10 + i) * 100.0 < L[i].value("chance", 0.0)) { give(L[i], seeds::child(seed, 1000 + i, Purpose::Loot), cockpits, out); out.lines.push_back(table + "#" + std::to_string(i)); }
   }
+  // a second table rolled beside it (items_space.py's goods: their own pick, so the reference's stays as it is)
+  if (const json& a = sub(T, "also"); a.is_string() && a.get<std::string>() != table) {
+    SalvageLoot l = salvageRoll(a.get<std::string>(), seeds::child(seed, 4242, Purpose::Loot), cockpits);
+    out.items.insert(out.items.end(), l.items.begin(), l.items.end()); out.holdSlots += l.holdSlots; out.lines.insert(out.lines.end(), l.lines.begin(), l.lines.end());
+  }
   return out;
 }
 

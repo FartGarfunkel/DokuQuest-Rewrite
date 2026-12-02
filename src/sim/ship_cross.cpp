@@ -38,6 +38,10 @@ Ramp rampOf(const ShipLayout& L, const ShipFootprint& fp) {
   r.sill = base + SHIP_DECK_Y;
   r.drop = std::max(0.5, r.sill - fp.anchor.y);
   r.reach = std::sqrt(std::max(1.0, 16.0 - r.drop * r.drop));   // (a 4-block ramp from the sill down to the legs' foot)
+  // landed on uneven land, its foot let down (or up) to the land under it, as it's drawn (render/hull_layer.cpp)
+  double oy = 0, gy = 0;
+  if (shipPoseOf(lv).mode == FlyMode::Landed && shipOuterGroundAt(lv, dvec3(r.xOut + r.side * r.reach, fp.anchor.y, (r.z0 + r.z1) * 0.5), oy, gy))
+    r.drop = std::clamp(r.drop - std::clamp(gy - oy, -2.5, 2.0), 0.4, 4.5);
   return r;
 }
 

@@ -25,6 +25,7 @@
 #include "sim/station_traffic.h"
 #include "assets/derelict_hull.h"
 #include "sim/space_traffic.h"
+#include "sim/ship_fly.h"
 #include "sim/ship_modules.h"
 #include "render/travel_fx.h"
 #include "world/dims.h"
@@ -313,14 +314,16 @@ private:
     const vec3 rel = f.cam.rel(glm::dvec3(shipRealmMiddle(lv)));
     GLboolean cull = glIsEnabled(GL_CULL_FACE);
     const vec3 white(0.85f, 0.92f, 1.f), red(1.f, 0.3f, 0.22f);
+    const ShipPose fp = shipPoseDrawn(lv, nowSeconds());   // (flying free: the traffic stays where it is in the world, sim/ship_fly.h)
     for (const SpaceShip& t : spaceTraffic(lv.info, place, ahead)) {
       ModelMesh* M = shipMesh(s, t.cls, t.look);
       if (!M) continue;
       const WarpFlash wf = t.phase == SpaceShip::WARP_IN ? warpInFlash(t.since) : t.phase == SpaceShip::WARP_OUT ? warpOutFlash(t.left) : WarpFlash();
       if (t.phase == SpaceShip::WARP_OUT && t.left < 0.05) continue;
       const vec3 col = t.pirate ? red : white;
-      drawShipAt(s, f, M, rel + t.pos, t.fwd, col, wf.fadeIn);
-      if (wf.flash > 0.003f || wf.line > 0.003f) glows.push_back({rel + t.pos, 30.f, t.fwd, col, wf.flash, wf.line});
+      const vec3 tp = vec3(shipPlaceToRealm(lv, place, glm::dvec3(t.pos), false, &fp)), tf = vec3(shipPlaceToRealm(lv, place, glm::dvec3(t.fwd), true, &fp));
+      drawShipAt(s, f, M, rel + tp, tf, col, wf.fadeIn);
+      if (wf.flash > 0.003f || wf.line > 0.003f) glows.push_back({rel + tp, 30.f, tf, col, wf.flash, wf.line});
     }
     // a raid: the raiders, their bolts in flight at the ship
     const PirateRaid R = pirateRaid(lv.info, ahead);
@@ -330,10 +333,11 @@ private:
         ModelMesh* M = shipMesh(s, p.cls, p.look);
         if (!M) continue;
         const WarpFlash wf = R.t < 2.5 ? warpInFlash(R.t) : WarpFlash();
-        drawShipAt(s, f, M, rel + p.pos, p.fwd, red, wf.fadeIn);
-        if (wf.flash > 0.003f || wf.line > 0.003f) glows.push_back({rel + p.pos, 30.f, p.fwd, red, wf.flash, wf.line});
+        const vec3 pp = vec3(shipPlaceToRealm(lv, place, glm::dvec3(p.pos), true, &fp)), pf = vec3(shipPlaceToRealm(lv, place, glm::dvec3(p.fwd), true, &fp));   // (they keep to the ship, turned with it)
+        drawShipAt(s, f, M, rel + pp, pf, red, wf.fadeIn);
+        if (wf.flash > 0.003f || wf.line > 0.003f) glows.push_back({rel + pp, 30.f, pf, red, wf.flash, wf.line});
         if (p.firing) {   // (a red bolt flying from its nose at the ship)
-          const vec3 a = rel + p.pos + p.fwd * 6.f, b = rel + vec3(0, 2, 0);
+          const vec3 a = rel + pp + pf * 6.f, b = rel + vec3(0, 2, 0);
           const vec3 at = glm::mix(a, b, p.shotT);
           glows.push_back({at, 4.f, glm::normalize(b - a), red, 0.6f, 0.9f});
         }
