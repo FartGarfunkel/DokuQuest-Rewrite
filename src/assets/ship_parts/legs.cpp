@@ -17,9 +17,15 @@ GearCtx gearOf(PartCtx& c) {
   g.lift = std::max(0.f, g.o.yKeel - g.ground - 0.15f);
   return g;
 }
-// the gear as one moving part drawn up by `lift` (its probe under the first pair)
+// the gear as one moving part drawn up by `lift` (its probe under the first pair); under a shallow hull (a module drawn as
+// one mesh: its floor just over its keel) where that would raise it into the room, it swings up aft about its mounts
+// instead, to lie along under the belly
 u8 drawnUp(PartCtx& c, const GearCtx& g, const char* name, float lift) {
   Mover mv; mv.name = name; mv.stow = vec3(0, lift, 0); mv.t0 = 0.f; mv.t1 = 0.35f;
+  const float room = -0.05f - g.o.yKeel;   // (how far it may rise before its top meets the floor)
+  if (lift > room + 1e-3f && !g.at.empty() && g.at[0].size() >= 2) {
+    mv.pivot = vec3(0, g.o.yKeel - 0.1f, c.z0 + g.at[0][1]); mv.axis = AX; mv.angle = -PI * 0.5f; mv.stow = vec3(0, std::max(0.f, room), 0);
+  }
   if (!g.at.empty() && g.at[0].size() >= 2) { mv.hasProbe = true; mv.probe = vec3(g.at[0][0], g.ground, c.z0 + g.at[0][1]); }
   return c.mover(mv);
 }

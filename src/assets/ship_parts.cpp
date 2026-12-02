@@ -22,6 +22,7 @@ int registerHullMaterial(const std::string& tile, u32 colour, MatKind kind) {
 int hullMaterialCount() { return M_COUNT + (int)extraMats().size(); }
 
 bool matGlows(int m) { if (const ExtraMat* e = extraMat(m)) return e->kind == MK_GLOW; return m >= M_GLOW_AZURE && m < M_COUNT; }
+bool matGlass(int m) { const ExtraMat* e = extraMat(m); return e && e->kind == MK_GLASS; }
 bool matPlate(int m) { if (const ExtraMat* e = extraMat(m)) return e->kind == MK_PLATE; return m >= M_PLATE && m <= M_LIGHT_F; }
 const char* matTile(int m) {
   if (const ExtraMat* e = extraMat(m)) return e->kind == MK_GLOW ? nullptr : e->tile.c_str();

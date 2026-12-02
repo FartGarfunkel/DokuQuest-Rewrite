@@ -15,6 +15,10 @@
 //     door       a doorway in the side wall (side -1 port, +1 starboard) over z0..z1, h high, its top corners cut by cut:
 //                air curtains, each a doorway cell
 //     cells      blocks at each [x, y, z] of `at` (block, meta)
+//     shape      a module drawn as one low-poly mesh inside and out (its params' "shape": gen/module_shape.h): the room's
+//                air, and round it what the game needs underneath, never drawn: the deck you stand and build on and the
+//                light-tight cells for collision and air (hull, default sk_hull_cell), the cells under its glass (glass,
+//                default sk_glass_cell: the daylight let in); the bulkhead across its flange but the doorway
 #pragma once
 #include "common/common.h"
 #include "sim/ship_modules.h"

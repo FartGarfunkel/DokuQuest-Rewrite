@@ -129,24 +129,23 @@ struct Kit {
 };
 
 // ---------------------------------------------------------------- the scout
-// Rooms walled with frame blocks (the low-poly skin dresses them: render/skin_mesh.h), the bridge under the faceted canopy
-// bay (gen/canopy_bay.h), every fitting the kit's own low-poly prop (no stone, wood, chests or cubes aboard). Its systems
+// Rooms walled with frame blocks (the low-poly skin dresses them: render/skin_mesh.h), the bridge in the wedge cockpit's
+// own mesh (gen/module_shape.h: its walls, glass and deck drawn by the hull), every fitting the kit's own low-poly prop (no stone, wood, chests or cubes aboard). Its systems
 // keep their places. Warm timber over the bridge and the cabin and in their walls' upper panels, lanterns on the walls and
 // hung from the beams (warm pools), the screens' cool light against them.
 // Long and low (the owner's landed ship), in sections along its length like a builder's modules, each a straight box on
 // whole cells (the hull's parts wrap them: the deck at F, no keel):
-//   cockpit  z -10..-4: the canopy bay's glass (x -3..3, z -10..-7, its top under the body's roof) and the bridge behind it
-//            (walls x +-4, z -8..-4, roof D + 3), the glass carried back along both sides (a strip at D + 2, z -8..-6)
+//   cockpit  z -11..-4: the reference's cockpit d measured (tools/port/ship_parts/cockpits.py), one mesh inside and out,
+//            its flange against the hab at z -3; its bridge z -9..-5 under the raked windscreen and the side glass, its
+//            round doorway through the bulkhead at z -4
 //   hab      z -3..5 (x +-4, roof D + 3): the main room (z -3..1) with the big doorway in its port (left) flank, z -2..1,
 //            near the middle of the ship's length; the partition at z 2; the bunk room z 3..5
 //   engine   z 6..10 (x +-4, roof D + 4: a block taller), the drive room z 7..9, the nozzles out behind at z 11
 // The way aboard is the doorway: an air curtain across it (walked through, the air kept in: sim/rooms.h), the warm room
 // on show from outside.
-//   bridge  z -9..-5, 7 wide, 3 high under timber: the helm console between the computer and its tube monitor (its
-//           keyboard in front of it) on the dash, two big holo displays at its left (the ship's systems, a scan of the
-//           world below), the captain's seat behind with a keyboard on a stand at its left hand, a crew seat, the status
-//           kiosk, a wall terminal, lockers and crates along the walls, a toolbox and a cable coil, caged lanterns on the
-//           walls and one hung over the crew seat
+//   bridge  z -9..-5, 5 wide, 3 high at its back under the ceiling's light run: the captain's seat facing the windscreen,
+//           the helm console before it between the computer and its tube monitor, a holo panel, the status kiosk, a crew
+//           seat and a locker at the back, a lamp hung there; the deck under the windscreen clear
 //   cabin   z -3..5, 7 wide, 3 high under timber and beams: the main room round the pad, its doorway in the left wall
 //           (z -2..1, its top corners cut: an octagon), the fabricator beside it; across from it, what you see from
 //           outside: the workbench with its tool rack, the wall terminal, the holo panel and a seat at them, containers
@@ -158,10 +157,10 @@ void scout(Design& d) {
   Kit K(d);
   ShipLayout& L = d.lay;
   L.key = "scout"; L.name = "Scout";
-  L.blurb = "A small scout, long and low: a faceted glass bay over the bridge, a big doorway into the cabin round the pad, an engine room behind.";
+  L.blurb = "A small scout, long and low: a glass-nosed wedge of a bridge, a big doorway into the cabin round the pad, an engine room behind.";
   // ---- the shell: the scout's modules' cells (gen/ship_shell.h, their templates in data/space/ship_modules.json): the
-  // glazed cockpit (the bay at its nose, the bridge's timber walls and roof, its glass sides and roof panes, its aft
-  // bulkhead open 5 wide), the portal hab (the main room with the big doorway in its port wall, its air curtain across it,
+  // wedge cockpit (a mesh inside and out: under it its deck, its room's air, the invisible cells round it and under its
+  // glass, its bulkhead with the round doorway: gen/module_shape.h), the portal hab (the main room with the big doorway in its port wall, its air curtain across it,
   // a window strip to starboard, the bunk room's partition), the cowled engine section (a block taller in metal frames,
   // its fore bulkhead's doorway, the back wall, the drive's nozzles out behind); the deck under it all (no keel: it sits low)
   {
@@ -172,28 +171,22 @@ void scout(Design& d) {
         if (c.doorway) L.doorways.push_back(c.p);
       }
   }
-  // ---- the bridge (z -9 the walkway along the glass, the nav core in the dash's middle; z -8 the console row; z -7 the
-  // captain's seat; behind, the status board, a crew seat, lockers, a tool rack, containers and crates stacked; the
-  // airlock's door in the left wall; caged lanterns on the walls)
-  K.set(0, D, -7, "sk_captain_seat", 2);                     // (its back toward the cabin: you face the bay)
-  K.set(0, D, -8, "sk_helm_console", 0);
-  K.set(-1, D, -8, "ship_computer", 0); K.set(1, D, -8, "computer_monitor", 0);   // (the tube monitor: its keyboard in front of it)
-  d.built.entities[{-1, D, -8}] = json{{"type", "computer"}};
-  L.computer = {-1, D, -8};
-  K.set(-1, D, -7, "computer_keyboard", 0);                 // (on a stand by the pilot's left hand: typing to the computer)
-  K.set(2, D, -6, "sk_crew_seat", 2);
-  K.set(-3, D, -8, "sk_holo_scan", 0);                      // (a big holo display in the bay's left corner: the world below)
-  K.set(-3, D, -7, "sk_holo_panel", 3);
-  K.set(-2, D, -8, "sk_holo_ship", 0);                      // (beside the computer: the ship's systems; the walkway along the glass reached at x 2)
-  K.set(3, D, -8, "sk_wood_crate", 0); K.set(3, D + 1, -8, "sk_container_ochre", 0);
-  K.set(3, D, -7, "sk_wall_terminal", 1); K.set(3, D, -6, "sk_kit_locker", 1); K.set(3, D + 1, -6, "sk_tool_rack", 1);
-  K.set(3, D, -5, "sk_container_teal", 1); K.set(3, D + 1, -5, "sk_clutter_tools", 1);
-  K.set(-3, D, -5, "sk_clutter_cables", 0);                 // (a coil on the deck by the bulkhead: stepped over)
-  K.set(-3, D, -6, "sk_kit_locker", 3);
-  // the lanterns at the bridge's back (warm pools there; the dash lit by its screens' cool light and the sky)
-  K.set(-3, D + 2, -5, "sk_wall_lamp", 3); K.set(3, D + 2, -5, "sk_wall_lamp", 1);
-  K.set(2, D + 2, -6, "sk_hanging_lamp", 0);                // (hung from the timber over the crew seat)
-  L.status = {-2, D, -6};
+  // ---- the bridge: the wedge cockpit's room (its deck z -9..-5, five wide and three high at its back, two under the
+  // windscreen, one in its foot at z -9; z -4 the doorway's short tunnel from the cabin): the captain's seat at z -6 facing
+  // the windscreen (where the reference's pilot sits, under the side glass's start), the helm console before it between
+  // the computer and its tube monitor, the keyboard by the pilot's left hand, a holo panel, the status kiosk and a crew
+  // seat at the room's back, a locker; a lamp hung from the ceiling over the door; the deck under the windscreen clear
+  K.set(0, D, -6, "sk_captain_seat", 2);                     // (its back toward the cabin: you face the windscreen)
+  K.set(0, D, -7, "sk_helm_console", 0);
+  K.set(-1, D, -7, "ship_computer", 0); K.set(1, D, -7, "computer_monitor", 0);   // (the tube monitor: its keyboard in front of it)
+  d.built.entities[{-1, D, -7}] = json{{"type", "computer"}};
+  L.computer = {-1, D, -7};
+  K.set(-1, D, -6, "computer_keyboard", 0);                 // (on a stand by the pilot's left hand: typing to the computer)
+  K.set(2, D, -5, "sk_crew_seat", 2);                       // (the deck under the windscreen left clear: the view out and down)
+  K.set(2, D, -6, "sk_kit_locker", 1);
+  K.set(-2, D, -6, "sk_holo_panel", 3);
+  K.set(0, D + 2, -5, "sk_hanging_lamp", 0);                // (a warm pool at the room's back; the dash lit by its screens and the sky)
+  L.status = {-2, D, -5};
   K.set(L.status.x, L.status.y, L.status.z, "sk_status_screen", 3);
   { const char* S[4]; shipStatusLines(false, S); d.built.entities[{L.status.x, L.status.y, L.status.z}] = json{{"type", "sign"}, {"lines", {S[0], S[1], S[2], S[3]}}}; }
 

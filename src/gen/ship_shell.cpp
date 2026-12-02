@@ -1,6 +1,7 @@
 // gen/ship_shell.cpp — see ship_shell.h.
 #include "gen/ship_shell.h"
 #include "gen/canopy_bay.h"
+#include "gen/module_shape.h"
 #include "gen/ship_realm.h"
 
 namespace dq {
@@ -15,8 +16,8 @@ struct Out {
   void air(int x, int y, int z) { ShellCell c; c.p = ivec3(x, y, z); c.air = true; v.push_back(c); }
 };
 
-// a module's ops (its z0: where its z counts from; hw, roof: its host's frame)
-void ops(Out& o, const json& T, int z0, int hw, int roof) {
+// a module's ops (its z0: where its z counts from; hw, roof: its host's frame; params: the module's own, its variant's in)
+void ops(Out& o, const json& T, int z0, int hw, int roof, const json& params) {
   const int D = SHIP_DECK_Y;
   if (!T.contains("ops") || !T["ops"].is_array()) return;
   for (const json& op : T["ops"]) {
@@ -30,6 +31,15 @@ void ops(Out& o, const json& T, int z0, int hw, int roof) {
         }
       }
       o.set(0, D, bz, "sk_canopy_bay", 0);
+    } else if (k == "shape") {   // a module drawn as a mesh inside and out (gen/module_shape.h): under it the deck, the room's
+      // air, the invisible light-tight cells round it and the cells under its glass, laid from its measured shape
+      mshape::Shape S;
+      if (params.contains("shape") && mshape::shapeFrom(params["shape"], (float)z0, S)) {
+        const mshape::Cells C = mshape::cellsOf(S);
+        for (const ivec3& c : C.air) o.air(c.x, D + c.y, c.z);
+        for (const ivec3& c : C.hull) o.set(c.x, D + c.y, c.z, gets(op, "hull", "sk_hull_cell"));
+        for (const ivec3& c : C.glass) o.set(c.x, D + c.y, c.z, gets(op, "glass", "sk_glass_cell"));
+      }
     } else if (k == "wall") {   // a bulkhead across, its opening
       const int z = z0 + geti(op, "z", 0);
       const std::string b = gets(op, "block", gets(T, "wall", "sk_frame"));
@@ -76,11 +86,11 @@ std::vector<ShellCell> shipShell(const ShipAssembly& a) {
     }
   }
   // then each module's ops (a spine module's from its own fore cell; a mount's from its host's, in its host's frame)
-  for (const PlacedModule& m : a.spine) if (m.def->interior.is_object()) ops(o, m.def->interior, m.z, m.def->halfWidth, m.def->roof);
+  for (const PlacedModule& m : a.spine) if (m.def->interior.is_object()) ops(o, m.def->interior, m.z, m.def->halfWidth, m.def->roof, m.params);
   for (const PlacedModule& m : a.mounts) {
     if (!m.def->interior.is_object() || m.on < 0 || m.on >= (int)a.spine.size()) continue;
     const PlacedModule& h = a.spine[(size_t)m.on];
-    ops(o, m.def->interior, h.z, h.def->halfWidth, h.def->roof);
+    ops(o, m.def->interior, h.z, h.def->halfWidth, h.def->roof, m.params);
   }
   return v;
 }

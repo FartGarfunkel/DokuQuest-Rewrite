@@ -38,10 +38,13 @@ enum Mat : u8 {
   M_COUNT };
 // a family's own picture or glow, added at run time (its id from M_COUNT up; the same tile and kind give the same id): a
 // plate picture (laid a cell at a time), a fill (by position), or a glow (unlit, `colour`). Call it from a builder.
-enum MatKind : u8 { MK_PLATE, MK_FILL, MK_GLOW };
+// MK_GLASS: a pane seen through (drawn blended after the rest, both its faces, `colour` its tint; its picture only its
+// sheen's place), the glass of a module's own windows (gen/module_shape.h)
+enum MatKind : u8 { MK_PLATE, MK_FILL, MK_GLOW, MK_GLASS };
 int registerHullMaterial(const std::string& tile, u32 colour, MatKind kind);
 int hullMaterialCount();       // M_COUNT and the families' own
 bool matGlows(int m);          // unlit (a plume too)
+bool matGlass(int m);          // a pane seen through
 bool matPlate(int m);          // a plate picture (laid a cell at a time)
 const char* matTile(int m);    // its picture's tile (null: a glow or a plume)
 u32 matColour(int m);          // a glow's colour; a picture's mean, for a pack without the picture (r | g << 8 | b << 16)

@@ -210,3 +210,44 @@ the shared nozzle, plume, petal, loft and cage pieces in `engine_bits.h`):
   covers and seals its cells.
 - **Left**: the reference's dense greebles round the bells (ours: petals and a skirt), its curved plate wings (ours are
   flat facets), its smooth single-pod engines and the ducted-fan plate.
+
+## 8. Measured modules: one mesh inside and out (from 2026-12-01)
+
+The owner's ruling: a module is not built from blocks. Like the reference's modules, each is **one low-poly mesh inside
+and out** (its room's walls, ceiling, frames and glass are the mesh's inner faces, at any angle; its outside the outer
+faces), and blocks stay only as what the game needs underneath, never drawn: the **deck** you stand on and build on
+(blocks, benches, work tables, storage, machines: a customised ship is a mobile base) and an invisible volume of cells for
+**collision and air**. The same builder serves any module with a room: cockpits now, then habs, corridors, hangars, a
+station's decks, a derelict's.
+
+- **Measured, not impressed.** Each module is sliced across its length at a dozen stations (the study's section
+  slices), each section fitted as five points a side (the keel's corner, the glass's sill, the waist, the glass's head,
+  the roof's corner) for the outside and again for the room; per interval, which facets are glass; the details (spines,
+  skids, pods, balls, bumpers, lamps) as boxes and caps with their measured places; the whole outside's side, top and
+  front silhouettes binned a quarter metre. All of it numbers in `tools/port/ship_parts/<family>.py` (our measurements,
+  never mesh copies).
+- **One scale for every module: 7/6 blocks a metre.** The reference's 6 m room cell is then 7 blocks (modules join on
+  whole blocks), its 2.8 m clear room 3.3 blocks over our one-block deck (three cells of air for a player 1.8 tall, a
+  little headroom over them), its proportions kept.
+- **The shape** (`src/gen/module_shape.h`, its "shape" param): the stations, the floor's height (our deck's top), where
+  the flange is (where the next module joins), the bulkhead's depth and a round doorway through it. Between stations
+  every point runs straight.
+- **The mesh** (`src/assets/ship_parts/module_mesh.h`): the outer facets in plates a cell at a time, glass facets as
+  panes seen through from both sides (a hull material of its own, drawn blended after the rest) in thin frames (along
+  every edge where glass meets plate, across at chosen stations, mullions down the windscreen); inside, the room's
+  facets in the rooms' own pictures (the carbon deck, plated walls under timber, the ceiling's panels), the wall's
+  thickness round every window, a light run down the ceiling and cool light along the windows' sills, the bulkhead's
+  face and the doorway's short tunnel with a lit ring. The hull layer lights the inner faces by the room's own light.
+- **The cells** (the template op `shape`, `src/gen/ship_shell.h`): the room's air (a cell whose box, less a fifth of a
+  block round its sides, is inside the room; a doorway's cells by their middles), round it the solid cells: under glass
+  `sk_glass_cell` (the daylight let in), elsewhere `sk_hull_cell` (light-tight), both never drawn, unbreakable and fixed
+  (the module is changed by changing modules), closing the room to the skin; the deck under the room; the bulkhead across
+  the flange's outline but the doorway. Under sloped glass the cells are simply solid.
+- **Proof** (`tools/test_ship_parts`): each measured module's side, top and front silhouettes within a quarter block of
+  the reference's (each bin's extremes from the triangles' corners and edge crossings, both sides the same way); its air
+  inside its room, a deck under every cell you stand in, sealed round, cells under its glass, its doorway walked
+  through. Overlay sheets (ours over the reference's from the side, top, front and front quarter) are made in the study.
+- **cockpit_d** (the owner's pick, the scout's nose): a low wedge of a bridge 6.1 m across its back, 3.0 m tall, a raked
+  windscreen in three panes from 3.4 m to its nose's lip, a big triangle of glass each side from 1.85 m, a round doorway
+  1.18 m in radius at its back; its bridge five cells wide and three high at its back, two under the windscreen; the
+  captain's seat where the reference's pilot sits, the helm before it, the deck under the windscreen left clear.

@@ -4,8 +4,8 @@
 // masses alone, no moving parts or plumes).
 //
 // The scout's assembly (data/space/ship_modules.json, tools/port/ship_modules.py), round its cells (gen/ship_designs.cpp):
-//   cockpit_glazed  z -10..-4: the canopy bay's glass (x -3..3, z -10..-7), the bridge behind with glass side walls (z -8..-5
-//                   at the deck + 1, z -8..-6 at + 2) and roof panes (x -1..1, z -6..-5), its roof under the body's
+//   cockpit_d       z -11..-4: the reference's cockpit d measured, one mesh inside and out (its glass its own panes), its
+//                   flange against the hab at z -3, its round doorway through the bulkhead at z -4
 //   hab_portal      z -3..5: the main room with the big doorway in the port flank (z -2..1, three high, its top corners cut)
 //                   and the ramp, a window strip in the starboard flank (z -1..1, the deck + 2), the bunk room behind
 //   engine_cowled   z 6..11: a block taller (its roof at the deck + 4), the back wall at z 10, the drive's nozzles at z 11
@@ -67,8 +67,9 @@ void build(const ShipAssembly& a, Model& M, std::vector<Quad>& out, bool detail)
     if (i > 0) {   // the step between this section and the one before: a ring facing whichever way is the smaller
       const Outline &p = S[i - 1].o, &o = S[i].o;
       const bool bigger = o.x + o.yRoof > p.x + p.yRoof;
+      // (a hair off the joint toward the smaller section, so it stands clear of the bigger one's end cells)
       if (std::fabs(o.x - p.x) > 1e-3f || std::fabs(o.yRoof - p.yRoof) > 1e-3f || std::fabs(o.yTop - p.yTop) > 1e-3f)
-        ringFace(b, S[i].z0, bigger ? o : p, bigger ? p : o, bigger ? -1.f : 1.f);
+        ringFace(b, S[i].z0 + (bigger ? -0.02f : 0.02f), bigger ? o : p, bigger ? p : o, bigger ? -1.f : 1.f);
     }
   }
   for (const PlacedModule& m : a.mounts) {
