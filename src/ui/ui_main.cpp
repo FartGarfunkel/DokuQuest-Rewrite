@@ -1,5 +1,6 @@
 // ui/ui_main.cpp — start-up of the UI: theme, the HUD render layer, EventBus listeners, menu tabs,
 // the --screen test hook, and small shared helpers.
+#include "sim/ship_hold.h"
 #include "sim/chest_work.h"
 #include "ui/book_ui.h"
 #include "ui/cinematic.h"
@@ -72,6 +73,13 @@ static void onScreenOpen(App& a, const json& args) {
         return &d;
       };
       io.entTitle = "Party Chest";   // (its pos kept: the lid lifts)
+    }
+    if (jflag(o, "shipHold")) {   // the ship's hold (sim/ship_hold.h): one store in the ship's record, from any kit locker aboard
+      Level* lv = a.session->level.get(); Player* pl = a.session->player;
+      auto seen = std::make_shared<json>();   // (the hold as it stood before a change: a guest's go to the host slot by slot)
+      io.entItems = [lv, seen]() -> json* { json& h = shipHoldItems(*lv); *seen = h; return &h; };
+      io.entSaved = [lv, pl, seen](const json& now) { shipHoldChanged(*lv, *pl, *seen, now); *seen = now; };
+      io.entTitle = "Ship's Hold";   // (its pos kept: the locker's doors swing open)
     }
   }
   else if (kind == "fabricator") { io.mode = "table"; }   // (the screens off: the fabricator's making as the old table screen)

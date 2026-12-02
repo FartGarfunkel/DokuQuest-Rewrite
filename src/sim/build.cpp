@@ -15,6 +15,7 @@
 #include "sim/rules.h"
 #include "sim/blockfx.h"
 #include "sim/beds.h"
+#include "sim/ship_hold.h"
 #include "world/carve_faces.h"
 #include "world/carve_forms.h"
 #include "sim/worldsys.h"
@@ -874,6 +875,10 @@ bool PlayerController::useBlockAt(const RayHit& hit, ItemStack* held, const Item
       toastMsg("Now playing: " + nm, "good"); swingArm(); return true;
     }
     return false;
+  }
+  if (shipHoldAt(lv, b, p.realm)) {   // the ship's hold (sim/ship_hold.h): any kit locker aboard opens it, its doors swinging open
+    swingArm(); sfxAt(lv, "chest", vec3(x, y, z) + vec3(0.5f)); shipHoldOpening(lv, p.realm, ivec3(x, y, z));
+    openScreen(lv, p, "container", {{"shipHold", true}, {"pos", {x, y, z}}}); return true;
   }
   if (b.has("partyChest")) { swingArm(); sfxUi(lv, p, "chest"); openScreen(lv, p, "container", {{"party", true}, {"pos", {x, y, z}}}); return true; }   // (pos: its lid lifts, the chest scene)
   if (b.has("enderChest")) { swingArm(); sfxUi(lv, p, "chest"); openScreen(lv, p, "container", {{"ender", true}, {"pos", {x, y, z}}}); return true; }

@@ -101,6 +101,12 @@ int repairNo(const char* key) { for (const Repair& r : repairs()) if (r.key == k
 // the ship's modules summed (sim/ship_modules.h): its tank once mended, its cruise (the scout's own: SHIP_FUEL_MAX cells, the
 // charts' seconds); a ship of the older designs, with no assembly, keeps the scout's
 int tankCells(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipTankCells(A) : SHIP_FUEL_MAX; }
+}   // namespace
+float shipStat(Level& lv, const std::string& key) { ShipAssembly A; if (!shipAssemblyOf(lv, A)) return 0; const auto s = shipAssemblyStats(A); auto it = s.find(key); return it == s.end() ? 0.f : it->second; }
+float shipScanScale(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipScanScale(A) : 1.f; }
+float shipAgilityScale(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipAgilityScale(A) : 1.f; }
+float shipJumpScale(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipJumpScale(A) : 1.f; }
+namespace {
 float cruiseScale(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipCruiseScale(A) : 1.f; }
 int fuelCap(Level& lv) { return shipLevel(lv) >= repairNo("tank") ? tankCells(lv) : SHIP_FUEL_RESERVE; }
 

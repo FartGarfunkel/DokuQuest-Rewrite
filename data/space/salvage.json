@@ -1,0 +1,420 @@
+{
+ "_doc": "Wreck salvage and the ship's hold (tools/port/ship_salvage.py; sim/ship_salvage.h, sim/ship_hold.h): the open-space reference's own numbers mapped onto our things. A table's mode: one (a single pick weighted by the chances) or all (each line on its own).",
+ "tables": {
+  "corvette_wreck": {
+   "mode": "all",
+   "lines": [
+    {
+     "give": "item",
+     "item": "ship_scrap",
+     "min": 4,
+     "max": 6,
+     "chance": 10,
+     "ref": "a salvage product"
+    },
+    {
+     "give": "parts",
+     "kinds": {
+      "cockpit": 2,
+      "hab": 5,
+      "wing": 6,
+      "thrusters": 7,
+      "generator": 3,
+      "turret": 3,
+      "decoration": 1,
+      "legs": 2,
+      "lift": 2,
+      "shield": 4,
+      "hopper": 1
+     },
+     "min": 1,
+     "max": 2,
+     "cockpits": true,
+     "chance": 40,
+     "ref": "one or two of its working parts"
+    },
+    {
+     "give": "parts",
+     "kinds": {
+      "wing": 9,
+      "decoration": 50,
+      "light": 19
+     },
+     "min": 1,
+     "max": 2,
+     "cockpits": true,
+     "chance": 100,
+     "ref": "one or two of its cosmetic parts"
+    }
+   ]
+  },
+  "little_wreck": {
+   "mode": "one",
+   "lines": [
+    {
+     "give": "item",
+     "item": "logic_core",
+     "min": 1,
+     "max": 1,
+     "chance": 100,
+     "ref": "a piece of tech to break down"
+    },
+    {
+     "give": "item",
+     "item": "ship_scrap",
+     "min": 2,
+     "max": 2,
+     "chance": 100,
+     "ref": "scrap goods"
+    },
+    {
+     "give": "item",
+     "item": "circuit_board",
+     "min": 1,
+     "max": 1,
+     "chance": 100,
+     "ref": "scrap tech"
+    },
+    {
+     "give": "none",
+     "chance": 50,
+     "ref": "a locator to the next site (none of ours yet)"
+    }
+   ]
+  },
+  "crash_container_s": {
+   "mode": "one",
+   "lines": [
+    {
+     "give": "item",
+     "item": "gold_coin",
+     "min": 20,
+     "max": 20,
+     "chance": 100,
+     "ref": "twenty of the tech currency"
+    },
+    {
+     "give": "none",
+     "chance": 8,
+     "ref": "a frigate token (none of ours)"
+    },
+    {
+     "give": "none",
+     "chance": 8,
+     "ref": "a weapon slot token (the multitools')"
+    },
+    {
+     "give": "item",
+     "item": "fuel_cell",
+     "min": 2,
+     "max": 2,
+     "chance": 15,
+     "ref": "antimatter"
+    },
+    {
+     "give": "item",
+     "item": "copper_coil",
+     "min": 2,
+     "max": 2,
+     "chance": 15,
+     "ref": "an antimatter housing"
+    },
+    {
+     "give": "item",
+     "item": "fuel_cell",
+     "min": 3,
+     "max": 3,
+     "chance": 15,
+     "ref": "a warp cell"
+    },
+    {
+     "give": "item",
+     "item": "fuel_cell",
+     "min": 1,
+     "max": 1,
+     "chance": 35,
+     "ref": "launch fuel"
+    },
+    {
+     "give": "item",
+     "item": "gold_coin",
+     "min": 10,
+     "max": 30,
+     "chance": 25,
+     "ref": "units"
+    }
+   ]
+  },
+  "crash_container_m": {
+   "mode": "one",
+   "lines": [
+    {
+     "give": "none",
+     "chance": 10,
+     "ref": "a frigate token (none of ours)"
+    },
+    {
+     "give": "none",
+     "chance": 8,
+     "ref": "a weapon slot token (the multitools')"
+    },
+    {
+     "give": "holdSlot",
+     "min": 1,
+     "max": 1,
+     "chance": 5,
+     "ref": "a storage slot token: the hold gains a slot"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 1,
+     "chance": 8,
+     "ref": "contraband"
+    },
+    {
+     "give": "item",
+     "item": "fuel_cell",
+     "min": 6,
+     "max": 6,
+     "chance": 10,
+     "ref": "a warp cell, the bigger"
+    },
+    {
+     "give": "item",
+     "item": "circuit_board",
+     "min": 1,
+     "max": 3,
+     "chance": 25,
+     "ref": "salvaged data"
+    },
+    {
+     "give": "goods",
+     "cat": "any",
+     "min": 5,
+     "max": 5,
+     "chance": 20,
+     "ref": "five of the local trade goods"
+    },
+    {
+     "give": "goods",
+     "cat": "commodities",
+     "min": 1,
+     "max": 1,
+     "chance": 15,
+     "ref": "farm goods"
+    },
+    {
+     "give": "goods",
+     "cat": "commodities",
+     "min": 1,
+     "max": 1,
+     "chance": 9,
+     "ref": "farm goods"
+    },
+    {
+     "give": "goods",
+     "cat": "commodities",
+     "min": 1,
+     "max": 1,
+     "chance": 5,
+     "ref": "farm goods"
+    },
+    {
+     "give": "goods",
+     "cat": "commodities",
+     "min": 1,
+     "max": 1,
+     "chance": 5,
+     "ref": "farm goods"
+    },
+    {
+     "give": "goods",
+     "cat": "commodities",
+     "min": 1,
+     "max": 1,
+     "chance": 1,
+     "ref": "farm goods"
+    },
+    {
+     "give": "item",
+     "item": "gold_coin",
+     "min": 60,
+     "max": 100,
+     "chance": 5,
+     "ref": "units"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 1,
+     "chance": 1,
+     "ref": "a compound"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 1,
+     "chance": 1,
+     "ref": "a compound"
+    },
+    {
+     "give": "goods",
+     "cat": "exotics",
+     "min": 1,
+     "max": 1,
+     "chance": 1,
+     "ref": "a compound"
+    },
+    {
+     "give": "goods",
+     "cat": "alloys",
+     "min": 1,
+     "max": 1,
+     "chance": 3,
+     "ref": "a compound"
+    },
+    {
+     "give": "parts",
+     "kinds": {
+      "cockpit": 2,
+      "hab": 5,
+      "wing": 6,
+      "thrusters": 7,
+      "generator": 3,
+      "turret": 3,
+      "decoration": 1,
+      "legs": 2,
+      "lift": 2,
+      "shield": 4,
+      "hopper": 1
+     },
+     "min": 1,
+     "max": 1,
+     "cockpits": true,
+     "chance": 7,
+     "ref": "a corvette part"
+    },
+    {
+     "give": "parts",
+     "kinds": {
+      "wing": 9,
+      "decoration": 50,
+      "light": 19
+     },
+     "min": 1,
+     "max": 1,
+     "cockpits": true,
+     "chance": 15,
+     "ref": "a corvette part, cosmetic"
+    }
+   ]
+  },
+  "ship_class_c": {
+   "mode": "all",
+   "lines": [
+    {
+     "give": "holdSlot",
+     "min": 1,
+     "max": 1,
+     "chance": 20,
+     "ref": "a storage slot token"
+    }
+   ]
+  },
+  "ship_class_b": {
+   "mode": "all",
+   "lines": [
+    {
+     "give": "holdSlot",
+     "min": 1,
+     "max": 1,
+     "chance": 35,
+     "ref": "a storage slot token"
+    }
+   ]
+  },
+  "ship_class_a": {
+   "mode": "all",
+   "lines": [
+    {
+     "give": "holdSlot",
+     "min": 1,
+     "max": 2,
+     "chance": 65,
+     "ref": "one or two storage slot tokens"
+    }
+   ]
+  },
+  "ship_class_s": {
+   "mode": "all",
+   "lines": [
+    {
+     "give": "holdSlot",
+     "min": 1,
+     "max": 3,
+     "chance": 100,
+     "ref": "one to three storage slot tokens"
+    }
+   ]
+  }
+ },
+ "wrecks": {
+  "little_wreck": {
+   "tables": [
+    "little_wreck"
+   ]
+  },
+  "ship_wreck": {
+   "tables": [
+    "corvette_wreck"
+   ],
+   "cockpits": false,
+   "classed": true
+  }
+ },
+ "classOdds": {
+  "poor": [
+   60,
+   30,
+   10,
+   0
+  ],
+  "average": [
+   49,
+   35,
+   15,
+   1
+  ],
+  "wealthy": [
+   30,
+   40,
+   28,
+   2
+  ]
+ },
+ "wealth": {
+  "home": "poor",
+  "ring1": "average",
+  "ring2": "wealthy",
+  "ring3": "wealthy"
+ },
+ "hold": {
+  "base": 40,
+  "least": 20,
+  "classCap": {
+   "C": 60,
+   "B": 80,
+   "A": 100,
+   "S": 120
+  },
+  "shipClass": "C",
+  "perRack": 16,
+  "rackModule": "cargo_rack",
+  "racksMost": 10,
+  "broken": 6
+ }
+}

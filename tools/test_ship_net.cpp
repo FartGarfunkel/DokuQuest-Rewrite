@@ -13,6 +13,7 @@
 #include "sim/player.h"
 #include "sim/ship_builder.h"
 #include "sim/ship_modules.h"
+#include "sim/ship_hold.h"
 #include "sim/ship_workshop.h"
 #include "gen/station_realm.h"
 #include "world/dims.h"
@@ -155,6 +156,38 @@ int main(int argc, char** argv) {
       shipBuilderRemoveOrSend(*g.lv, *g.me, true, idx);
       const bool back = pump(g, 20, [&] { return spineOf(*g.lv) == 3 && partSlot(*g.me, "hab_portal") >= 0; });
       check(back, "taken off by the guest: the ship three modules long again, the hab back in their bags");
+    }
+    // the ship's hold with a guest aboard (sim/ship_hold.h): the host stows, the guest sees it; the guest takes it out and
+    // stows something of their own, slot by slot to the host; a stale change of theirs refused
+    {
+      std::atomic<bool> ok{false};
+      onServer([&](Level& lv) { lv.info.data["ship"]["level"] = 8; shipHoldPut(lv, ItemStack("iron_ingot", 30)); ok = shipHoldCount(lv, "iron_ingot") == 30; return true; });
+      onServer([&](Level& lv) { auto* h = dynamic_cast<net::ServerHost*>(lv.net.get()); return h && h->teleport(g.name, vec3(0.5f, (float)dimBase(DIM_OVERWORLD) + 170, 0.5f), REALM_SHIP); });
+      const bool sees = pump(g, 30, [&] { return ok && g.me->realm == REALM_SHIP && shipHoldCount(*g.lv, "iron_ingot") == 30; });
+      check(sees, "the host stows 30 iron in the hold: the guest's game has it");
+      int seen = -1; for (int i = 0; i < 20 && seen != REALM_SHIP; i++) { std::atomic<int> r{-1}; onServer([&](Level& lv) { for (auto& e : lv.entities()) if (e->isPlayer() && static_cast<Player*>(e.get())->name == g.name) r = e->realm; return true; }); pump(g, 2, [&] { return r != -1; }); seen = r; }
+      if (sees) {
+        json before = shipHoldItems(*g.lv), after = before;
+        int iron = -1; for (size_t i = 0; i < after.size(); i++) if (!after[i].is_null() && ItemStack::fromJson(after[i]).id == "iron_ingot") iron = (int)i;
+        after[(size_t)iron] = nullptr; after[(size_t)iron + 1] = ItemStack("ship_scrap", 4).toJson();
+        shipHoldChanged(*g.lv, *g.me, before, after);
+        std::atomic<int> hostIron{-1}, hostScrap{-1};
+        pump(g, 20, [&] {
+          onServer([&](Level& lv) { hostIron = shipHoldCount(lv, "iron_ingot"); hostScrap = shipHoldCount(lv, "ship_scrap"); return true; });
+          pump(g, 0.3, [] { return false; });
+          return hostIron == 0 && hostScrap == 4;
+        });
+        check(hostIron == 0 && hostScrap == 4, "the guest takes the iron out and stows 4 scrap: done on the host (iron " + std::to_string(hostIron.load()) + ", scrap " + std::to_string(hostScrap.load()) + ")");
+        check(pump(g, 20, [&] { return shipHoldCount(*g.lv, "ship_scrap") == 4 && shipHoldCount(*g.lv, "iron_ingot") == 0; }), "and their game has the hold as the host has it");
+        json stale = after; stale[(size_t)iron] = ItemStack("diamond", 5).toJson();
+        json staleBefore = before;   // (what they saw before: the iron, gone now)
+        staleBefore[(size_t)iron] = before[(size_t)iron];
+        shipHoldChanged(*g.lv, *g.me, before, stale);
+        pump(g, 4, [] { return false; });
+        std::atomic<int> dia{-1}; onServer([&](Level& lv) { dia = shipHoldCount(lv, "diamond"); return true; });
+        pump(g, 5, [&] { return dia >= 0; });
+        check(dia == 0, "a change made on a slot that has changed since is refused (no diamonds from nowhere)");
+      }
     }
   }
   srv.stop();

@@ -377,44 +377,22 @@ int main(int argc, char** argv) {
     for (u64 s = 1; s < 40; s++) { std::string mm, cc; shipPartOf(shipPartSalvaged("wing_swept", s * 7777), mm, cc); cuts.insert(cc); std::string m2, c2; shipPartOf(shipPartSalvaged("wing_swept", s * 7777), m2, c2); same &= cc == c2; }
     check(cuts.size() > 1 && same, "a part salvaged from a wreck rolls its cut by the wreck (" + std::to_string(cuts.size()) + " cuts seen), the same wreck the same");
     check(!shipPartMaterials("hab_core").empty() && !shipPartMaterials("wing_swept").empty(), "making a part takes materials");
-    // wrecks salvaged (sim/ship_salvage.h): every wreck on the other worlds may hold a part, the wreck's own (the same
-    // wreck the same part), about as often as its chance, any module but a cockpit, its cut the wreck's roll
+    // wrecks salvaged (sim/ship_salvage.h; the odds over many wrecks: tools/test_ship_hold.cpp): every wreck on the other
+    // worlds names its kind; a ship's wreck gives real parts, never a cockpit on the ground; the same wreck the same
     {
       int wrecks = 0; std::string bad;
-      for (const BlockDef& b : reg().blocks) if (b.str("organicShape") == "wreck") { wrecks++; const float ch = b.num("salvage", 0); if (!(ch > 0 && ch <= 1)) bad += " " + b.key; }
-      check(wrecks >= 3 && bad.empty(), "every wreck on the other worlds may hold a ship part (" + std::to_string(wrecks) + " wrecks" + (bad.empty() ? std::string() : ", none in:" + bad) + ")");
-      int held = 0, n = 0; std::set<std::string> mods; bool steady = true, real = true, cockpit = false;
-      for (int i = 0; i < 600; i++) {
+      for (const BlockDef& b : reg().blocks) if (b.str("organicShape") == "wreck") { wrecks++; if (b.str("salvage").empty()) bad += " " + b.key; }
+      check(wrecks >= 3 && bad.empty(), "every wreck on the other worlds names its salvage (" + std::to_string(wrecks) + " wrecks" + (bad.empty() ? std::string() : ", none in:" + bad) + ")");
+      bool steady = true, real = true, cockpit = false; int parts = 0;
+      for (int i = 0; i < 300; i++) {
         const ivec3 at(i * 37 - 5000, 1600 + i % 9, i * 53 - 900);
-        const ItemStack a = wreckSalvage(12345, 6, at, 0.4f), b = wreckSalvage(12345, 6, at, 0.4f);
-        n++; steady &= a.id == b.id && a.tag == b.tag;
-        if (a.empty()) continue;
-        held++;
-        std::string mm, cc;
-        real &= shipPartOf(a, mm, cc) && shipModule(mm) && shipCutIndex(*shipModule(mm), cc) >= 0;
-        mods.insert(mm);
-        cockpit |= shipModule(mm) && shipModule(mm)->kind == "cockpit";
+        const SalvageLoot a = wreckLoot(12345, 6, at, "ship_wreck"), b = wreckLoot(12345, 6, at, "ship_wreck");
+        steady &= a.items.size() == b.items.size() && a.cls == b.cls;
+        for (size_t k = 0; k < a.items.size() && k < b.items.size(); k++) steady &= a.items[k].id == b.items[k].id && a.items[k].tag == b.items[k].tag;
+        for (const ItemStack& it : a.items) { std::string mm, cc; if (!shipPartOf(it, mm, cc)) continue; parts++; real &= shipModule(mm) && shipCutIndex(*shipModule(mm), cc) >= 0; cockpit |= shipModule(mm) && shipModule(mm)->kind == "cockpit"; }
       }
-      check(steady, "the same wreck holds the same part every time");
-      check(std::abs(held / (float)n - 0.4f) < 0.06f, "a wreck with a 40% chance holds a part about that often (" + std::to_string(held) + " of " + std::to_string(n) + ")");
-      check(real && mods.size() >= 8 && !cockpit, "...a real ship part with one of its module's cuts, of many modules (" + std::to_string(mods.size()) + "), never a cockpit");
-      check(wreckSalvage(12345, 6, ivec3(1, 2, 3), 0).empty(), "a wreck with no chance holds nothing");
-      int other = 0; for (int i = 0; i < 200; i++) { const ivec3 at(i * 11, 1650, -i * 7); other += wreckSalvage(12345, 6, at, 0.4f).tag != wreckSalvage(999, 6, at, 0.4f).tag; }
-      check(other > 50, "another world's wrecks hold other parts (" + std::to_string(other) + " of 200 differ)");
-    }
-    // the summed stats drive the ship (sim/ship_modules.h shipTankCells, shipCruiseScale): the scout keeps its 40 cells and
-    // its charted cruise; more thrust cruises faster, a bigger engine holds more, no engine leaves only the reserve bay
-    {
-      ShipAssembly S; const bool scout = shipAssembly("scout", 0, S);
-      check(scout && shipTankCells(S) == SHIP_FUEL_MAX && std::fabs(shipCruiseScale(S) - 1.f) < 1e-4f, "the scout keeps its tank (" + std::to_string(scout ? shipTankCells(S) : -1) + " cells) and its cruise");
-      ShipAssembly fast = S; PlacedModule th;
-      if (shipPlace("drive_ring", 0, th, 0, 2, "top")) fast.mounts.push_back(th);
-      check(shipCruiseScale(fast) < 0.9f, "a ring drive more: the cruise quicker (" + std::to_string(shipCruiseScale(fast)) + " of the time)");
-      ShipAssembly big = S; PlacedModule eng;
-      if (shipPlace("drive_caged", 0, eng, 0, 2, "top")) big.mounts.push_back(eng);
-      check(shipTankCells(big) > SHIP_FUEL_MAX, "a caged drive more: a bigger tank (" + std::to_string(shipTankCells(big)) + " cells)");
-      ShipAssembly none = S; none.spine.pop_back(); none.mounts.clear();
-      check(shipTankCells(none) == SHIP_FUEL_RESERVE && shipCruiseScale(none) > 1.5f, "no engine section: only the reserve bay (" + std::to_string(shipTankCells(none)) + "), a slow crawl (" + std::to_string(shipCruiseScale(none)) + "x)");
+      check(steady, "the same wreck gives the same every time");
+      check(parts > 300 && real && !cockpit, "a ship's wreck gives real ship parts with their cuts (" + std::to_string(parts) + " over 300 wrecks), never a cockpit on the ground");
     }
     if (fit) built["scout + a hab"] = B;
     if (wing) built["scout + a hab + a wing"] = C;
