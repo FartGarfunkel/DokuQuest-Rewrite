@@ -38,8 +38,9 @@ struct LowPolyCreature {
 std::string lowPolySpeciesOf(const RigModel& M);
 // That species' triangle budget (every part built, the whole creature); 0: none
 size_t lowPolyCreatureBudget(const RigModel& M);
-// Is this model drawn low-poly in this look? (look 1 and a species that is shaped; look 0 is always the voxel model)
-inline bool lowPolyCreatureFor(const RigModel& M, int look) { return look == 1 && !lowPolySpeciesOf(M).empty(); }
+// Is this model drawn low-poly in this look? (look 1 and a species that is shaped; look 0 is the voxel model, but for the
+// species that have no voxel body worth the name: the fragment guardians, sculpted in every look)
+bool lowPolyCreatureFor(const RigModel& M, int look);
 // Build it (any thread, no GL). pics: per part, as creaturePartPics gives them; hidden: parts the skin puts away
 // (never shaped). False: no shaper for it.
 bool buildLowPolyCreature(const RigModel& M, const std::vector<CreaturePics>& pics, const std::vector<u8>& hidden, LowPolyCreature& out);

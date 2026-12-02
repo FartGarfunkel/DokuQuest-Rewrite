@@ -1,0 +1,19 @@
+{
+ "_comment": "the fragment guardians' glowing pixels per picture (tools/port/fragments.py, guardian_bodies.py)",
+ "tiles": {
+  "g_titan_seam": [
+   [
+    "ff7a1a",
+    255
+   ],
+   [
+    "ffa633",
+    255
+   ],
+   [
+    "ffd34d",
+    255
+   ]
+  ]
+ }
+}

@@ -161,7 +161,8 @@ int main(int argc, char** argv) {
       n++;
       const RigModel* M = rigModel(m.value("model", std::string()));
       if (!M || M->key != k) { bad += " " + k + "(not its own model)"; continue; }
-      if (M->lowPolyAs.empty()) { bad += " " + k + "(no plan shaper)"; continue; }
+      // (a fragment guardian is sculpted on a body of its own, its species its own key: tools/test/guardian_models_test.cpp)
+      if (M->lowPolyAs.empty() && !(m.contains("trailGuardian") && lowPolySpeciesOf(*M) == k)) { bad += " " + k + "(no plan shaper)"; continue; }
       std::vector<CreaturePics> pics; std::vector<u8> hidden;
       LowPolyCreature C;
       if (lowPolySpeciesOf(*M).empty() || !creaturePartPicsFrom(ts, M->key, pics, hidden) || !buildLowPolyCreature(*M, pics, hidden, C)) { bad += " " + k + "(no low-poly)"; continue; }

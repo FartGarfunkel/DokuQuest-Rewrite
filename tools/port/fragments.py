@@ -29,6 +29,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from starting_system import Pack, recolour
 from tech_chips import paint as paint_chip
 import life_kit as LK
+import guardian_bodies as GB
 
 
 def sp(key, plan, role, pal, seed, size, label, tier, **more):
@@ -77,10 +78,10 @@ GUARDIAN_FIGHT = {
     'rift_crowned':     {'intro': 'rise', 'move': '', 'device': 'wards', 'pool': ''},
 }
 
-# the tenth: him, crowned with the rift (his own fight: sim/rift.cpp herobrineAI; his own model and skin)
+# the tenth: him, crowned with the rift (his own fight: sim/rift.cpp herobrineAI; his own sculpted body: guardian_bodies.py)
 RIFT_CROWNED = {'model': 'herobrine', 'label': 'the Rift-Crowned', 'hp': 1600, 'w': 0.3, 'h': 1.8, 'speed': 4.6, 'hostile': True, 'special': True, 'boss': True,
                 'mini': True, 'damage': 9, 'knockResist': 0.95, 'xp': 1200, 'fireImmune': True, 'drops': [['rift_crown', 1, 1, 1]], 'trailGuardian': 10,
-                'crown': 'rift_crown'}   # (worn on his head: render/creature_layer.cpp; it falls when he flees)
+                'crown': 'rift_crown'}   # (worn on his head: his sculpted body's own crown, else render/creature_layer.cpp draws the item; it falls when he flees)
 
 # the items: key, name, rarity, picture (gem lens over the pack's iron case, or the pack's compass turned), words, more
 DRIVE_MARK = 'swirl'   # (the chips' own mark for a drive's turning field, under the lens)
@@ -93,6 +94,7 @@ DRIVES = [
 ]
 JUMP_LEVEL = 8   # the jump coil's repair: the drives go on it
 EGG_KEYS = []
+GLOW = {}   # the guardians' glowing pixels, per picture (data/creature_glow.json: src/assets/tileset.cpp)
 
 # the arena's stones: decor on the worlds' own low-poly shapes, in rift stone and rift crystal
 SOLID = {'render': 1, 'solid': True, 'opaque': False, 'replaceable': False, 'tool': 'pickaxe', 'sound': 'stone'}
@@ -242,6 +244,12 @@ def guardians(d, P, mobs, models):
             part_pics[kind] = name; made['entity/' + name] = im
         model = LK.build_model(models, g['key'], plan, g, pics, part_pics)
         m = LK.build_mob(mobs, g['key'], plan, g, model)
+        # its own sculpted body (tools/port/guardian_bodies.py) over the kit's, at the kit body's size (the fight's hit box)
+        own = GB.body(g['key'], P, pal, m['h'])
+        if own:
+            models[g['key']], mats = own
+            for name, im in mats.pics.items(): made['entity/' + name] = im
+            GLOW.update(mats.glow)
         # a guardian: a boss that keeps its circle (never a world's wandering life), its numbers the notes', its kit's ways
         for k in ('spaceLife', 'planetLife', 'ambient', 'herd', 'skittish', 'grazer', 'pack', 'carry', 'carryScale', 'tame', 'ride', 'mount'): m.pop(k, None)
         m.update({'hostile': True, 'boss': True, 'special': True, 'hp': hp, 'damage': dmg, 'knockResist': 0.95, 'xp': 200 + 60 * step,
@@ -251,7 +259,15 @@ def guardians(d, P, mobs, models):
         else: m['speed'] = max(m.get('speed', 2.5), 2.6)
         m['drops'] = [d_ for d_ in m.get('drops', []) if d_[0] not in ('alien_meat',)] + [['alien_hide', 2, 4, 1]]
     rc = dict(RIFT_CROWNED)
-    if 'herobrine' in mobs and 'skin' in mobs['herobrine']: rc['skin'] = mobs['herobrine']['skin']
+    # his own sculpted body (tools/port/guardian_bodies.py: robed, caped, crowned with the rift), at a man's height as his
+    # fight was made for; the crown it wears is part of it (it falls as an item when he flees)
+    own = GB.body('rift_crowned', P, None, rc['h'])
+    if own:
+        models['rift_crowned'], mats = own
+        for name, im in mats.pics.items(): made['entity/' + name] = im
+        GLOW.update(mats.glow)
+        rc['model'] = 'rift_crowned'; rc.pop('crown', None)
+    elif 'herobrine' in mobs and 'skin' in mobs['herobrine']: rc['skin'] = mobs['herobrine']['skin']
     rc['guardianFight'] = GUARDIAN_FIGHT['rift_crowned']
     mobs['rift_crowned'] = rc
     # the Moon's warden carries the compass now (the way to the first fragment)
@@ -323,6 +339,7 @@ def main(d):
     (d / 'mobs.json').write_text(json.dumps(mobs, separators=(',', ':'), ensure_ascii=False))
     (d / 'models.json').write_text(json.dumps(models, separators=(',', ':'), ensure_ascii=False))
     (d / 'recipes.json').write_text(json.dumps(rj, separators=(',', ':'), ensure_ascii=False))
+    (d / 'creature_glow.json').write_text(json.dumps({'_comment': 'the fragment guardians\' glowing pixels per picture (tools/port/fragments.py, guardian_bodies.py)', 'tiles': GLOW}, indent=1) + '\n')
     print('fragments: %d guardians and the Rift-Crowned, %d drives, the Rift Compass, %d arena stones, %d pictures' % (len(GUARDIANS), len(DRIVES), len(ARENA_DECOR), len(made)))
 
 
