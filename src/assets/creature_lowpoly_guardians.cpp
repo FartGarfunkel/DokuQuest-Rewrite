@@ -228,7 +228,7 @@ void shapeDuneMaw(Build& B) {
   int n = 0; while (B.M.find("seg" + std::to_string(n + 1)) >= 0) n++;
   for (int i = 1; i <= n; i++) if (Part* P = B.part("seg" + std::to_string(i))) {
     const vec3 lo = P->mn, hi = P->mx;
-    const float w = hi.x, hh = hi.y, ln = hi.z, last = i == n;
+    const float w = hi.x, hh = hi.y - lo.y, ln = hi.z, y0 = lo.y, last = i == n;
     // (scaled about its middle, its belly kept on the ground at its rings and arched a little between them)
     auto K = [&](float t, float s, float arch = 0) { return Key{t, s, s, 0, (s - 1) * hh * 0.5f + arch}; };
     std::vector<Key> keys = last ? std::vector<Key>{K(0, 1), K(0.1f, 1.02f), K(0.16f, 0.9f, 0.3f), K(0.5f, 0.72f, 0.5f), K(1, 0.14f, 0.9f)}
@@ -236,11 +236,11 @@ void shapeDuneMaw(Build& B) {
     Loft L = loft(B, 2, keys, std::min(w, hh * 0.5f) * 0.62f, 1.f, 0.4f);
     L.dome[0] = L.dome[1] = std::min(1.2f, w * 0.2f);
     P->loft(L);
-    const float zk = last ? ln * 0.45f : ln - 0.6f, top = last ? hh * 0.78f : hh;
+    const float zk = last ? ln * 0.45f : ln - 0.6f, top = y0 + (last ? hh * 0.78f : hh);
     slab(*P, {{0, top - 0.4f, 0.4f}, {0, top + 1.4f, 1.6f}, {0, top + 1.9f, zk * 0.6f}, {0, top - 0.3f, zk}}, vec3(1, 0, 0), std::max(0.8f, w * 0.3f), rimC);
-    for (float s : {-1.f, 1.f}) spike(*P, vec3(s * w * 0.5f, top * 0.86f, ln * 0.3f), vec3(s * w * 0.85f, top + 2.2f - 0.6f * (i / (float)n), ln * 0.72f), std::max(0.4f, w * 0.13f), i % 2 ? boneD : bone, 5);
+    for (float s : {-1.f, 1.f}) spike(*P, vec3(s * w * 0.5f, y0 + (top - y0) * 0.86f, ln * 0.3f), vec3(s * w * 0.85f, top + 2.2f - 0.6f * (i / (float)n), ln * 0.72f), std::max(0.4f, w * 0.13f), i % 2 ? boneD : bone, 5);
     if (last) for (int k = -1; k <= 1; k++)   // the tail's spikes
-      spike(*P, vec3(k * 0.4f, hh * 0.3f, ln - 1.2f), vec3(k * 1.8f, hh * 0.45f + (k == 0 ? 1.6f : 0.6f), ln + 2.4f), 0.55f, bone, 5);
+      spike(*P, vec3(k * 0.4f, y0 + hh * 0.3f, ln - 1.2f), vec3(k * 1.8f, y0 + hh * 0.45f + (k == 0 ? 1.6f : 0.6f), ln + 2.4f), 0.55f, bone, 5);
   }
 }
 
@@ -744,19 +744,20 @@ void shapeRiftCrowned(Build& B) {
     P->loft(loft(B, 1, {{0, 1.1f, 1, 0, 0.5f}, {0.25f, 1.05f, 1, 0, -0.2f}, {0.5f, 1.0f, 1, 0, 0.6f}, {0.75f, 0.92f, 1, 0, 0.0f}, {1, 0.8f, 1, 0, 0.4f}}, 0.3f, 0.6f, 0.4f));
     for (int i = 0; i < 6; i++) { const float x = -4.2f + i * 1.7f; spike(*P, vec3(x, P->mn.y + 0.8f, 0.3f), vec3(x * 1.05f, P->mn.y - 1.2f - (i % 2) * 1.0f, 0.6f), 0.7f, robe, 4); }
   }
-  if (Part* P = B.part("head")) {   // his face: a brow, a nose, a hard jaw, eyes burning white; dark hair swept back
-    P->loft(loft(B, 1, {{0, 0.62f, 0.72f, 0, -0.3f}, {0.3f, 0.94f, 0.96f}, {0.72f, 1, 1}, {1, 0.86f, 0.9f}}, 1.5f, 0.9f, 0.2f));
+  if (Part* P = B.part("head")) {   // his face: a heavy brow over eyes burning white in dark sockets, high cheekbones, a hard jaw; dark hair swept back
+    P->loft(loft(B, 1, {{0, 0.56f, 0.66f, 0, -0.35f}, {0.28f, 0.9f, 0.94f, 0, -0.1f}, {0.7f, 1, 1}, {1, 0.86f, 0.9f}}, 1.5f, 0.9f, 0.2f));
     const float zf = P->mn.z + 0.3f;
-    slab(*P, {{-2.4f, 4.0f, zf + 0.3f}, {2.4f, 4.0f, zf + 0.3f}, {2.2f, 3.4f, zf - 0.1f}, {-2.2f, 3.4f, zf - 0.1f}}, vec3(0, 0.3f, -1), 0.6f, shadeCol(skin, 0.85f));   // (the brow)
-    for (float s : {-1.f, 1.f}) gem(*P, vec3(s * 1.05f, 3.0f, zf - 0.15f), vec3(s * 0.2f, 0, -1), 0.45f, 0.5f, white, 6);
-    P->tube({{vec3(0, 3.1f, zf), vec3(1, 0, 0), 0.45f, 0.3f, shadeCol(skin, 0.92f)}, {vec3(0, 1.9f, zf - 0.6f), vec3(1, 0, 0), 0.5f, 0.35f, shadeCol(skin, 0.92f)}}, 4, true, true);   // (the nose)
-    slab(*P, {{-1.0f, 1.1f, zf + 0.1f}, {1.0f, 1.1f, zf + 0.1f}, {0.8f, 0.8f, zf + 0.2f}, {-0.8f, 0.8f, zf + 0.2f}}, vec3(0, 0, -1), 0.2f, shadeCol(skin, 0.55f));   // (a hard mouth)
-    // the hair: swept back over the crown in locks, down to the nape
-    lump(*P, vec3(0, P->mx.y - 0.9f, 0.7f), vec3(3.05f, 1.3f, 3.0f), hair, 7, 0.2f);
-    for (int i = 0; i < 5; i++) {
-      const float x = -2.2f + i * 1.1f;
-      spike(*P, vec3(x, P->mx.y - 0.5f, -1.2f + std::abs(x) * 0.3f), vec3(x * 1.15f, P->mx.y - 2.2f - (i % 2) * 0.6f, 3.6f), 0.75f, i % 2 ? shadeCol(hair, 0.85f) : hair, 5);
+    slab(*P, {{-2.5f, 4.1f, zf + 0.4f}, {0, 4.3f, zf - 0.3f}, {2.5f, 4.1f, zf + 0.4f}, {2.3f, 3.5f, zf}, {0, 3.6f, zf - 0.5f}, {-2.3f, 3.5f, zf}}, vec3(0, 0.3f, -1), 0.7f, shadeCol(skin, 0.8f));   // (the brow)
+    for (float s : {-1.f, 1.f}) {
+      lump(*P, vec3(s * 1.1f, 3.0f, zf + 0.15f), vec3(0.85f, 0.55f, 0.45f), rgbCol(26, 14, 34), 6);   // (a sunken socket)
+      slab(*P, {{s * 0.45f, 3.05f, zf - 0.32f}, {s * 1.1f, 3.3f, zf - 0.3f}, {s * 1.75f, 3.15f, zf - 0.22f}, {s * 1.2f, 2.85f, zf - 0.3f}}, vec3(0, 0, -1), 0.2f, white);   // (an eye burning white, narrowed)
+      lump(*P, vec3(s * 1.9f, 2.1f, zf + 0.5f), vec3(0.7f, 0.45f, 0.6f), shadeCol(skin, 1.05f), 5);   // (a cheekbone)
     }
+    P->tube({{vec3(0, 3.2f, zf - 0.1f), vec3(1, 0, 0), 0.45f, 0.3f, shadeCol(skin, 0.92f)}, {vec3(0, 2.0f, zf - 0.7f), vec3(1, 0, 0), 0.55f, 0.38f, shadeCol(skin, 0.92f)}}, 4, true, true);   // (the nose)
+    slab(*P, {{-1.0f, 1.15f, zf + 0.05f}, {1.0f, 1.15f, zf + 0.05f}, {0.8f, 0.85f, zf + 0.2f}, {-0.8f, 0.85f, zf + 0.2f}}, vec3(0, 0, -1), 0.2f, shadeCol(skin, 0.5f));   // (a hard mouth)
+    // the hair: close over the crown and down the back of the head to the nape
+    lump(*P, vec3(0, P->mx.y - 0.9f, 0.6f), vec3(3.05f, 1.1f, 3.05f), hair, 8);
+    lump(*P, vec3(0, 3.4f, 2.3f), vec3(2.85f, 2.6f, 1.0f), shadeCol(hair, 0.9f), 8);
   }
   if (Part* P = B.part("crown")) {   // the crown of the rift: a band of gold, tall spikes, the rift's gems
     band(*P, vec3(0, 0.6f, 0), vec3(0, 1, 0), 3.1f, 1.2f, gold, 12);

@@ -129,7 +129,11 @@ void duneMaw(Creature& m, const GS& g, Out& P) {
   for (int i = 0; i < 6; i++) {
     P.r(names[i]).x += ang[i] - prev;
     prev = ang[i];
-    if (i < 5) { const int c = M.find(names[i + 1]); if (c >= 0) lift += M.parts[c].pivot.z * M.scale * std::sin(ang[i]); }   // (the next one's pivot, behind and below)
+    // (the next one's pivot, in this one's frame turned by its angle: the lift that sets the flat part back at its rest height)
+    if (i < 5) if (const int c = M.find(names[i + 1]); c >= 0) {
+      const vec3 d = M.parts[c].pivot * M.scale;
+      lift += d.y - (d.y * std::cos(ang[i]) - d.z * std::sin(ang[i]));
+    }
   }
   P.o.lift += lift;
   // swaying side to side down its length, more as it goes
