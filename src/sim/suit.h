@@ -45,6 +45,11 @@ PlaceAir placeAir(Level& lv, const Player& p);
 // out past them (open space, a breached room, an airlock open to space) there is none (sim/space_move.cpp)
 float placeGravity(Level& lv, const Player& p);
 
+// the pack worn in the cape slot (sim/space_move.cpp): its item, kind ("jet", "thruster"; "" none), tank (seconds of burn
+// at home) and the flight model it flies by in no gravity (data/space/flight.json); canisters: pack canisters in the bag
+struct PackInfo { std::string item, kind, flight; float tank = 0; int canisters = 0; };
+PackInfo packOf(const Player& p);
+
 // how warm it is where the player is (degrees C) and the radiation reaching them (0-5): the home world's are mild and
 // harmless; another world's come from its card (day and night by its own sun, deep under the rock, its polar caps, beside
 // lava); the ship's sealed rooms are warm, open space round the home world cold

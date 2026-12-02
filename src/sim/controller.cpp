@@ -4,6 +4,7 @@
 #include "sim/gear_stats.h"
 #include "sim/tech.h"
 #include "sim/suit.h"
+#include "sim/flight_model.h"
 #include "sim/crafting.h"
 #include "sim/attach_play.h"
 #include "sim/item_uses.h"
@@ -223,7 +224,8 @@ void PlayerController::update(float dt, const PlayerInput& in) {
       const json& k = d->props["pack"];
       const std::string kind = k.value("kind", std::string());
       mo.pack = kind == "jet" ? 1 : kind == "thruster" ? 2 : 0;
-      mo.packLift = k.value("lift", 0.f); mo.packClimb = k.value("climb", 4.f); mo.packAccel = k.value("zeroAccel", 1.f); mo.packTop = k.value("top", 4.f); mo.packBrake = k.value("brake", 0.f);
+      mo.packLift = k.value("lift", 0.f); mo.packClimb = k.value("climb", 4.f);
+      if (mo.pack) mo.flight = &flightModel(packOf(p).flight);   // (in no gravity: data/space/flight.json)
       const float tank = k.value("tank", 20.f);
       p.packFuel = std::min(p.packFuel, tank);
       if (p.creative()) p.packFuel = tank;
@@ -235,19 +237,25 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   }
   ropeTick(lv, p, (float)dt);   // (jumped into a free rope: holding it; held to where it hangs: sim/rope_swing.h)
   const bool wasRope = (bool)p.ropeHold;
-  MoveInfo mv = p.move(w, in, dt, mo);
-  if (p.packFiring && (packFxT -= dt) <= 0) {   // the pack's burn: a jet's flame and smoke, a thruster's puffs of cold gas
-    packFxT = 0.1f;
-    const vec3 back(std::sin(p.yaw) * 0.32f, 0.75f, std::cos(p.yaw) * 0.32f);
-    const ItemDef* pd = !p.cape.empty() && !p.cape[0].empty() ? reg().item(p.cape[0].id) : nullptr;
-    const bool jet = pd && pd->props.contains("pack") && pd->props["pack"].value("kind", std::string()) == "jet";
-    if (jet) { lv.fx->particles("flame", p.pos + back, 3); lv.fx->particles("smoke", p.pos + back - vec3(0, 0.3f, 0), 2); }
-    else lv.fx->particles("white", p.pos + back, 3);
-    if ((int)(gameClock(lv) * 4) % 2 == 0) sfxAt(lv, jet ? "jet_burn" : "thruster_puff", p.pos + back, 14);
+  // floating in no gravity (sim/space_move.cpp): sneak tapped twice (the crawl's gesture: there's nothing to crawl on) or
+  // the Dampers key switches the pack's dampening
+  PlayerInput mi = in;
+  if (mo.zeroG && !p.flying && p.mode != "spectator" && !p.ropeHold && !p.magStuck) {
+    if (in.crawl || in.dampers) {
+      if (mo.flight) {
+        p.dampOff = !p.dampOff;
+        toastMsg(p.dampOff ? "Dampening off: drifting \xE2\x80\x94 you keep your way until you push against it" : "Dampening on: the pack stops you when you let go");
+        sfxUi(lv, p, p.dampOff ? "click_off" : "click");
+      } else toastMsg("No pack on your back to fly with: a jetpack or thruster pack goes in the cape slot");
+    }
+    mi.crawl = false;
+    if (mo.flight && !adriftTip) { adriftTip = true; toastMsg("Floating \xE2\x80\x94 move to fly where you look, jump up, sneak down, sprint to boost \xC2\xB7 tap sneak twice for drift"); }
   }
+  MoveInfo mv = p.move(w, mi, dt, mo);
+  if (p.packFiring) packFx(dt);
   if (p.ropeHold && !ropeTip) { ropeTip = true; toastMsg("On the rope \xE2\x80\x94 move to swing, hold jump to climb, sneak to slide down, use to let go"); }
   if (p.ropeHold && !wasRope) sfxAt(lv, "rope_place", p.pos + vec3(0, ROPE_HANDS, 0), 12);
-  if (in.crawl) toastMsg(p.crawlWant ? "Crawling" : "Standing up");
+  if (mi.crawl) toastMsg(p.crawlWant ? "Crawling" : "Standing up");
   if (p.hang && !wasHang) { sfxMaterial(lv, "stone", "step", p.pos); if (!ledgeTip) { ledgeTip = true; toastMsg("Hanging on \xE2\x80\x94 move left or right along the ledge, jump to climb up, sneak to drop"); } }
   if (p.climb && !wasClimb) sfxMaterial(lv, "stone", "step", p.pos);
   if (p.shimSound) { p.shimSound = false; sfxMaterial(lv, "stone", "step", p.pos); }
@@ -272,6 +280,47 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   if (p.foodPool > 0) {
     if (p.dead || p.hp >= p.maxHp) p.foodPool = 0;
     else { float k = std::min(p.foodPool, dt * std::max(1.6f, p.foodPool / 2)); p.foodPool -= k; p.heal(k); }
+  }
+}
+
+// the pack's burn, seen and heard. At home: a jet's flame and smoke, a thruster's puffs of cold gas. Floating
+// (sim/space_move.cpp): its jets blow out of the pack against the way you push, and as the dampers correct, little puffs
+// from the nozzles at your shoulders blow against the correction (stopping you, ahead of you where you see them)
+void PlayerController::packFx(float dt) {
+  const vec3 back(std::sin(p.yaw) * 0.32f, 0.75f, std::cos(p.yaw) * 0.32f);
+  const ItemDef* pd = !p.cape.empty() && !p.cape[0].empty() ? reg().item(p.cape[0].id) : nullptr;
+  const bool jet = pd && pd->props.contains("pack") && pd->props["pack"].value("kind", std::string()) == "jet";
+  if (!p.adrift) {
+    if ((packFxT -= dt) > 0) return;
+    packFxT = 0.1f;
+    if (jet) { lv.fx->particles("flame", p.pos + back, 3); lv.fx->particles("smoke", p.pos + back - vec3(0, 0.3f, 0), 2); }
+    else lv.fx->particles("white", p.pos + back, 3);
+    if ((int)(gameClock(lv) * 4) % 2 == 0) sfxAt(lv, jet ? "jet_burn" : "thruster_puff", p.pos + back, 14);
+    return;
+  }
+  packFxT -= dt; packHissT -= dt; packPuffT -= dt;
+  const float pk = glm::length(p.packPush), fk = glm::length(p.packFix);
+  const vec3 Rt(std::cos(p.yaw), 0, -std::sin(p.yaw));
+  auto gas = [&](vec3 at, vec3 d, int n, float speed, float size) {
+    lv.fx->particles("gas_puff", at, n, {{"dx", d.x}, {"dy", d.y}, {"dz", d.z}, {"speed", speed}, {"size", size}});
+  };
+  if (pk > 1e-5f && packFxT <= 0) {   // the push: out of the pack's nozzles, the way opposite
+    packFxT = 0.07f;
+    const vec3 d = -p.packPush / pk;
+    gas(p.pos + back + d * 0.12f, d, p.packBoost ? 3 : 2, p.packBoost ? 3.2f : 2.2f, p.packBoost ? 0.07f : 0.05f);
+    if (jet && p.packBoost) lv.fx->particles("flame", p.pos + back + d * 0.1f, 1, {{"size", 0.05f}, {"life", 0.18f}, {"vel", json::array({d.x * 2.5f, d.y * 2.5f, d.z * 2.5f})}, {"grav", 0}});
+  }
+  if (pk > 1e-5f && packHissT <= 0) {   // its hiss, quicker and rougher on boost
+    packHissT = p.packBoost ? 0.1f : 0.14f;
+    lv.fx->sound(jet ? "jet_burn" : "thruster_puff", p.pos + back, 14, p.packBoost ? 0.55f : 0.35f, p.packBoost ? 0.9f : 1.15f);
+  }
+  if (fk > 1e-5f && packPuffT <= 0) {   // the dampers: a short puff a side at a time, as hard as they pull
+    const float pull = clampv(fk / std::max(1e-3f, dt) / 12.f, 0.2f, 1.f);
+    packPuffT = 0.11f + 0.12f * (1 - pull);
+    const vec3 d = -p.packFix / fk;
+    puffSide = -puffSide;
+    gas(p.pos + vec3(0, 1.05f, 0) + Rt * (0.36f * (float)puffSide) + d * 0.22f, d, 1 + (pull > 0.6f), 1.2f + 1.4f * pull, 0.035f + 0.02f * pull);
+    lv.fx->sound("ship_thruster_puff", p.pos + vec3(0, 1.0f, 0), 12, 0.12f + 0.2f * pull, 1.55f + 0.2f * (float)(puffSide > 0));
   }
 }
 

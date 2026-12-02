@@ -34,10 +34,13 @@ def main(d):
     # thruster pack flies you every way in no gravity and brakes itself; both burn pack canisters from your bag
     items['jetpack'] = {'key': 'jetpack', 'name': 'Jetpack', 'maxStack': 1, 'icon': 'jetpack', 'spaceModel': 'jetpack', 'rarity': 'rare',
                         'pack': {'kind': 'jet', 'mk': 1, 'lift': 1.6, 'climb': 6.0, 'tank': 20, 'zeroAccel': 1.5},
-                        'desc': 'Worn in the cape slot. Hold jump in the air to climb; with sneak held too, hover. It burns pack canisters (20 s each).'}
+                        'desc': 'Worn in the cape slot. Hold jump in the air to climb; with sneak held too, hover. In no gravity it flies you every way '
+                                'you push and stops you when you let go (tap sneak twice for drift). It burns pack canisters: 20 s of climbing each, '
+                                'about a minute of flying in no gravity.'}   # (the zero-gravity numbers: tools/port/space_flight.py)
     items['thruster_pack'] = {'key': 'thruster_pack', 'name': 'Thruster Pack', 'maxStack': 1, 'icon': 'thruster_pack', 'spaceModel': 'thrusters', 'rarity': 'rare',
                               'pack': {'kind': 'thruster', 'mk': 1, 'lift': 0.8, 'climb': 3.0, 'tank': 120, 'zeroAccel': 4.0, 'top': 8.0, 'brake': 6.0},
-                              'desc': 'Worn in the cape slot. In no gravity it flies you every way you push and brakes you when you let go. Too weak to lift you at home.'}
+                              'desc': 'Worn in the cape slot. In no gravity it flies you every way you push, quicker than a jetpack, and stops you '
+                                      'when you let go (tap sneak twice for drift). Too weak to lift you at home.'}
     items['pack_canister'] = {'key': 'pack_canister', 'name': 'Pack Canister', 'maxStack': 16, 'icon': 'pack_canister', 'spaceModel': 'canister',
                               'desc': "Fuel for a jetpack or a thruster pack. A pack takes one from your bag when it runs dry."}
     rj = json.loads((d / 'recipes.json').read_text())

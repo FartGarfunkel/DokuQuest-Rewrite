@@ -1,15 +1,20 @@
-// sim/space_move.cpp — moving where there's no gravity (space, stage 3; docs/research/SUIT_AIR_PACK_NOTES.md 5): open space
-// round the ship, out past its sealed rooms (sim/suit.h placeGravity). Nothing pulls you down and nothing slows you: you
-// drift on as you were going till you push or hit something.
-//   * a thruster pack flies you every way: the way you look and strafe, jump up, sneak down; 4 blocks a second each
-//     second, at most 8 (12 sprinting); let go and it brakes you to a stop (6 a second each second)
-//   * a jetpack pushes weakly the way you look (1.5), no brakes
+// sim/space_move.cpp — moving where there's no gravity (space, stage 3; docs/research/SUIT_AIR_PACK_NOTES.md 5,
+// OPEN_SPACE_NOTES.md 2.3): open space round the ship, out past its sealed rooms (sim/suit.h placeGravity). Nothing pulls
+// you down and nothing slows you but what you wear:
+//   * a pack in the cape slot flies you as a space suit's thrusters do (sim/flight_model.h; its numbers by kind in
+//     data/space/flight.json): push the way you look and strafe, jump up and sneak down (the suit's own up, square to
+//     your look), sprint to boost. It builds up speed rather than jumping to it. Dampening is on by default: let go and
+//     its thrusters stop you within a second, and while you push they cancel your drift sideways, so you go where you
+//     look. Switched off (drift: tap sneak twice, or the Dampers key) you keep your way until you push against it
+//   * thrust and corrections burn the pack's fuel (Player::packFuel; the controller fills it from a canister). Dry:
+//     nothing fires, no thrust and no dampening, and you drift
 //   * a suit alone puffs its air: a slow drift (1 a second each second, at most 1.2), no fuel
 //   * nothing: jump against something solid to push off it (4 a second the way you look)
 //   * magnetic boots hold you to the hull, walking a little slower (Player::move); jump lets go
-// Every push but the suit's burns the pack's fuel (Player::packFuel; the controller fills it from a canister).
+// The view stays level with the ship's or station's deck (the realm's up): you look round freely but never roll.
 #include "sim/player.h"
 #include "sim/physics.h"
+#include "sim/flight_model.h"
 #include "core/registry.h"
 #include "world/world.h"
 
@@ -25,23 +30,28 @@ bool Player::magFooting(const World& wd) const {
 
 MoveInfo Player::spaceStep(const World& wd, const PlayerInput& inp, float dt, const MoveOpts& o) {
   const Registry& R = reg();
-  sneaking = false; crawling = false; swimming = false; h = PLAYER_H; eye = EYE;
+  sneaking = false; crawling = false; swimming = false; sprinting = false; h = PLAYER_H; eye = EYE;
   hang.reset(); climb.reset();
   hasFallStart = false; fallDist = 0;
-  // the way you push: forward along your look, sideways, jump up, sneak down
-  const vec3 F = lookVector(yaw, pitch), Rt(std::cos(yaw), 0, -std::sin(yaw));
-  vec3 want = F * (-inp.mz) + Rt * inp.mx + vec3(0, (inp.jump ? 1.f : 0.f) - (inp.sneak ? 1.f : 0.f), 0);
+  adrift = true;
+  // the suit's frame: ahead along your look, right level with the deck, up square to both (the camera's own up)
+  const vec3 F = lookVector(yaw, pitch), Rt(std::cos(yaw), 0, -std::sin(yaw)), U = glm::cross(Rt, F);
+  // sneak tapped is a gesture (twice: the dampening, sim/controller.cpp), so down waits for it to be held a moment
+  sneakHeldT = inp.sneak ? sneakHeldT + dt : 0.f;
+  const float down = inp.sneak && sneakHeldT > SNEAK_TAP ? 1.f : 0.f;
+  vec3 want = F * (-inp.mz) + Rt * inp.mx + U * ((inp.jump ? 1.f : 0.f) - down);
   if (glm::length(want) > 1) want = glm::normalize(want);
   const bool pushing = glm::length(want) > 0.05f;
   const float speed = glm::length(vel);
   auto cap = [&](float top) { const float s = glm::length(vel); if (s > top) vel *= top / s; };
-  if (o.pack == 2 && packFuel > 0) {   // the thruster pack
-    const float top = (inp.sprint ? 1.5f : 1.f) * o.packTop;
-    if (pushing) { vel += want * o.packAccel * dt; if (glm::length(vel) > top) cap(std::max(top, speed - o.packBrake * dt)); packFuel -= dt; packFiring = true; }
-    else if (speed > 0.02f) { const float s = std::max(0.f, speed - o.packBrake * dt); vel *= speed > 0 ? s / speed : 0.f; packFuel -= dt * 0.5f; packFiring = true; }
-    else vel = vec3(0);
-  } else if (o.pack == 1 && packFuel > 0 && pushing && inp.jump) {   // a jetpack: a weak shove where you look
-    vel += F * o.packAccel * dt; cap(4.f); packFuel -= dt; packFiring = true;
+  packPush = packFix = vec3(0); packBoost = false;
+  const bool packFlies = o.flight && packFuel > 0;
+  if (packFlies) {   // the pack: thrust, dampening, boost (sim/flight_model.h)
+    FlightIn fi; fi.want = want; fi.boost = inp.sprint; fi.damp = !dampOff; fi.fuel = packFuel;
+    const FlightOut fo = flightStep(*o.flight, fi, vel, dt);
+    packFuel -= fo.fuel;
+    packPush = fo.push; packFix = fo.fix; packBoost = fo.boosting; sprinting = fo.boosting;
+    packFiring = fo.thrust || fo.correct;
   } else if (o.suitPuffs && pushing) {   // the suit's puffs of air: a slow drift
     if (speed < 1.2f) { vel += want * 1.f * dt; cap(std::max(1.2f, speed)); }
   }
@@ -49,7 +59,7 @@ MoveInfo Player::spaceStep(const World& wd, const PlayerInput& inp, float dt, co
   // pushing off: jump with something solid beside you (a fresh press)
   const bool fresh = inp.jump && !packWasJump;
   packWasJump = inp.jump;
-  if (fresh && !(o.pack == 2 && packFuel > 0)) {
+  if (fresh && !packFlies) {
     bool touch = false;
     for (int dy = 0; dy <= 2 && !touch; dy++) for (int dz = -1; dz <= 1 && !touch; dz++) for (int dx = -1; dx <= 1 && !touch; dx++) {
       const int bx = ifloor(pos.x + dx * (w + 0.2f)), by = ifloor(pos.y + dy * 0.9f - 0.15f), bz = ifloor(pos.z + dz * (w + 0.2f));

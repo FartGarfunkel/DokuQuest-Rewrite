@@ -1,0 +1,65 @@
+{
+ "_about": "sim/flight_model.h: thrust, dampening and boost where nothing holds you up (tools/port/space_flight.py)",
+ "models": {
+  "suit_jet": {
+   "accel": 6.0,
+   "top": 7.0,
+   "boostAccel": 11.0,
+   "boostTop": 11.0,
+   "brake": 11.0,
+   "settle": 0.15,
+   "floor": 2.0,
+   "burn": 0.3,
+   "boostBurn": 2.0,
+   "dampBurn": 0.5
+  },
+  "suit_thruster": {
+   "accel": 9.0,
+   "top": 9.0,
+   "boostAccel": 16.0,
+   "boostTop": 15.0,
+   "brake": 16.0,
+   "settle": 0.12,
+   "floor": 2.5,
+   "burn": 1.0,
+   "boostBurn": 2.0,
+   "dampBurn": 0.5
+  },
+  "ship_light": {
+   "accel": 27.0,
+   "top": 60.0,
+   "boostAccel": 70.0,
+   "boostTop": 160.0,
+   "brake": 30.0,
+   "settle": 0.6,
+   "floor": 5.0,
+   "burn": 1.0,
+   "boostBurn": 4.0,
+   "dampBurn": 0.3
+  },
+  "ship_standard": {
+   "accel": 13.0,
+   "top": 60.0,
+   "boostAccel": 62.0,
+   "boostTop": 150.0,
+   "brake": 20.0,
+   "settle": 0.8,
+   "floor": 4.0,
+   "burn": 1.0,
+   "boostBurn": 4.0,
+   "dampBurn": 0.3
+  },
+  "ship_heavy": {
+   "accel": 10.0,
+   "top": 55.0,
+   "boostAccel": 50.0,
+   "boostTop": 135.0,
+   "brake": 14.0,
+   "settle": 1.0,
+   "floor": 3.0,
+   "burn": 1.0,
+   "boostBurn": 4.0,
+   "dampBurn": 0.3
+  }
+ }
+}

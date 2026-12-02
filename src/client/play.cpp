@@ -80,6 +80,7 @@ void clientTickLocalPlayer(GameSession& s, double dt) {
     pi.jump = in.down(Act::Jump); pi.sneak = in.down(Act::Sneak); pi.sprint = in.down(Act::Sprint);
     pi.dodge = in.pressed(Act::Dodge);   // (sim/combat_rpg.cpp: stamina, a moment untouchable; or the body tech: sim/tech.h)
     pi.techHead = in.pressed(Act::TechHead);   // (sim/tech.h)
+    pi.dampers = in.pressed(Act::Dampers);   // (floating: the pack's dampening; sim/space_move.cpp)
     pi.attack = in.down(Act::Attack); pi.attackPressed = in.pressed(Act::Attack);
     pi.use = in.down(Act::Use); pi.usePressed = in.pressed(Act::Use);
     // a press with the crosshair on a screen is the screen's: its button pressed where it stands (ui/world_screens.h)

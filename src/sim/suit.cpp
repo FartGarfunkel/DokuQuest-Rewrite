@@ -1,6 +1,7 @@
 // sim/suit.cpp — see suit.h
 #include "sim/suit.h"
 #include "sim/gear_stats.h"
+#include "sim/crafting.h"
 #include "sim/rooms.h"
 #include "gen/space_bodies.h"
 #include "sim/level.h"
@@ -79,6 +80,20 @@ float placeGravity(Level& lv, const Player& p) {
   const World& w = lv.world(p.realm);
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
   return inSealedRoom(w, head) ? 1.f : 0.f;
+}
+
+PackInfo packOf(const Player& p) {
+  PackInfo k;
+  if (p.cape.empty() || p.cape[0].empty()) return k;
+  const ItemDef* d = reg().item(p.cape[0].id);
+  if (!d || !d->props.contains("pack") || !d->props["pack"].is_object()) return k;
+  const json& j = d->props["pack"];
+  k.item = d->key; k.kind = j.value("kind", std::string());
+  k.tank = j.value("tank", 20.f);
+  k.flight = j.value("flight", std::string(k.kind == "jet" ? "suit_jet" : "suit_thruster"));
+  Bags b{const_cast<std::vector<ItemStack>*>(&p.inv), nullptr};
+  k.canisters = b.count("pack_canister");
+  return k;
 }
 
 PlaceClimate placeClimate(Level& lv, const Player& p) {

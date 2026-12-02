@@ -412,7 +412,7 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
 }
 
 MoveInfo Player::move(const World& wd, const PlayerInput& inp, float dt, const MoveOpts& opts) {
-  packFiring = false;
+  packFiring = false; adrift = false; packPush = packFix = vec3(0); packBoost = false;
   if (opts.zeroG && !flying && mode != "spectator" && !ropeHold) {
     // magnetic boots on the hull: walk held to it, a little slower (jump lets go); else adrift
     if (opts.magBoots && !inp.jump && magFooting(wd)) {
@@ -473,6 +473,7 @@ json Player::save() const {
   j["inv"] = {{"main", slotsToJson(inv)}, {"armor", slotsToJson(armor)}, {"back", slotsToJson(back)}, {"off", slotsToJson(offhand)},
               {"hook", slotsToJson(hook)}, {"shield", slotsToJson(shield)}, {"charm", slotsToJson(charm)}, {"cape", slotsToJson(cape)}, {"quiver", slotsToJson(quiver)}, {"ender", slotsToJson(ender)}, {"suit", slotsToJson(suit)}, {"clothes", slotsToJson(clothes)}, {"tech", slotsToJson(tech)}, {"selected", selected}};
   if (clothesSet) j["clothesSet"] = true;
+  if (dampOff) j["drift"] = true;   // (the pack's dampening switched off: sim/space_move.cpp)
   j["fuel"] = fuel;
   j["spawn"] = spawnPoint.y < 0 ? json() : json::array({spawnPoint.x, spawnPoint.y, spawnPoint.z});
   j["spawnDim"] = spawnPoint.y < 0 ? 0 : jsFromDim(dimOfY(ifloor(spawnPoint.y)));
@@ -492,6 +493,7 @@ void Player::load(const json& j) {
   suitTank = j.value("suitTank", -1.f); packFuel = j.value("packFuel", 0.f); exposure = j.value("exposure", 0.f); dose = j.value("dose", 0.f);
   xp = j.value("xp", 0); level = j.value("level", 0);
   clothesSet = j.value("clothesSet", false);
+  dampOff = j.value("drift", false);
   if (j.contains("inv") && j["inv"].is_object()) {
     const json& o = j["inv"];
     slotsFromJson(o.value("main", json()), inv); slotsFromJson(o.value("armor", json()), armor); slotsFromJson(o.value("back", json()), back);

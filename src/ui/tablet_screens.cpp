@@ -10,6 +10,8 @@
 #include "sim/gear_level.h"
 #include "sim/combat_rpg.h"
 #include "sim/tech.h"
+#include "sim/suit.h"
+#include "sim/player.h"
 #include "sim/inventory.h"
 #include "core/registry.h"
 #include <imgui.h>
@@ -136,6 +138,8 @@ public:
     const float z = Z();
     // the rows the pad walks: the three slots (0..2), then each chip carried (100 + its bag index), then the kinds not found
     std::vector<int> order = {0, 1, 2};
+    const PackInfo pk = packOf(*p);
+    if (!pk.kind.empty()) order.push_back(3);   // (the pack on your back: its dampening switched)
     for (int i = 0; i < (int)p->inv.size(); i++) if (!p->inv[i].empty() && techOfItem(p->inv[i].id)) order.push_back(100 + i);
     bool press = false;
     if (!a.input.textActive) {
@@ -153,6 +157,7 @@ public:
     book.para(fitted, "Three slots, each with its own button. Found and made over time: the ship's fabricator makes them, the waystation sells them.", ink::muted, F_SMALL);
     book.gap(fitted, 4 * z);
     for (int s = 0; s < TECH_SLOTS; s++) slotRow(a, *p, fitted, s, z, press && order[cur] == s);
+    if (!pk.kind.empty()) { book.gap(fitted, 6 * z); book.sub(fitted, "The pack on your back"); packRow(a, *p, pk, fitted, z, press && order[cur] == 3); }
     book.heading(chips, "Your tech chips");
     bool any = false;
     for (int i = 0; i < (int)p->inv.size(); i++) if (!p->inv[i].empty() && techOfItem(p->inv[i].id)) { any = true; chipRow(*p, chips, i, z, press && order[cur] == 100 + i); }
@@ -169,10 +174,51 @@ public:
     book.end();
     if (pendingFit >= 0) { fit(*p, pendingFit); pendingFit = -1; }
     if (pendingOff >= 0) { takeOff(*p, pendingOff); pendingOff = -1; }
+    if (pendingDamp) { p->dampOff = !p->dampOff; pendingDamp = false; playClick(); }
   }
 private:
   Book book;
   int frames = 0, cur = 0, curId = 0, pendingFit = -1, pendingOff = -1;
+  bool pendingDamp = false;
+  // the pack worn in the cape slot (sim/space_move.cpp): its fuel and canisters, and its dampening in no gravity (on: it
+  // stops you when you let go; off: drift), switched by selecting the row
+  void packRow(App& a, Player& p, const PackInfo& pk, BookRows& r, float z, bool press) {
+    const float lh = textSize(F_BODY, "Ag").y, box = std::round(lh * 2.4f), sh = textSize(F_SMALL, "Ag").y;
+    const ItemDef* d = reg().item(pk.item);
+    const std::string icon = pk.item, name = d ? d->name : pk.item;
+    const float f = pk.tank > 0 ? std::clamp(p.packFuel / pk.tank, 0.f, 1.f) : 0.f;
+    const std::string fuel = p.creative() ? std::string("Fuel: no end to it in creative")
+      : "Fuel " + std::to_string((int)std::ceil(f * 100)) + "% \xC2\xB7 " + std::to_string(pk.canisters) + " canister" + (pk.canisters == 1 ? "" : "s") + " in your bag";
+    const bool off = p.dampOff;
+    const std::string damp = off ? "Dampening off (drift): floating, you keep your way until you push against it"
+                                 : "Dampening on: floating, the pack stops you when you let go and keeps you going where you look";
+    const SDL_Scancode sc = a.input.keyFor(Act::Dampers);
+    const std::string how = std::string("Select to switch \xC2\xB7 floating: tap sneak twice") + (sc != SDL_SCANCODE_UNKNOWN ? " or " + keyName(scancodeToCode(sc)) : std::string());
+    const float tw = book.pageW() - box - 9 * z;
+    const int nl = (int)Book::wrap(F_SMALL, fuel, tw).size() + (int)Book::wrap(F_SMALL, damp, tw).size() + (int)Book::wrap(F_SMALL, how, tw).size();
+    BookRow row; row.h = std::max(box, lh * 1.75f + nl * sh) + 8 * z; row.sel = 3;
+    if (press) pendingDamp = true;
+    row.draw = [this, icon, name, fuel, damp, how, off, box, lh, sh, z](ImDrawList* dl, ImVec2 q, float w) {
+      const ImVec2 mp = ImGui::GetIO().MousePos;
+      const bool hot = mp.x >= q.x && mp.x < q.x + w && mp.y >= q.y && mp.y < q.y + box;
+      if (hot || curId == 3) dl->AddRectFilled(ImVec2(q.x - 3 * z, q.y - 2 * z), ImVec2(q.x + w, q.y + box + 2 * z), ink::hilite, 4 * z);
+      SlotLook lk; lk.round = true; lk.focus = curId == 3 && app().input.usingPad(); lk.hover = hot;
+      drawSlot(dl, q, box, lk);
+      drawIcon(dl, icon, ImVec2(q.x + box * 0.15f, q.y + box * 0.15f), box * 0.7f, 1.f);
+      const float x = q.x + box + 7 * z, tw = w - box - 9 * z;
+      text(dl, F_SMALL, ImVec2(x, q.y), ink::muted, "Cape slot \xC2\xB7 flies you in no gravity", tw);
+      const char* tag = off ? "DRIFT" : "DAMPENING ON";
+      const ImVec2 ts = textSize(F_SMALL, tag);
+      text(dl, F_SMALL, ImVec2(q.x + w - ts.x - 2 * z, q.y), off ? col::rgb(0xffc45c) : col::rgb(0x8ce2ff), tag);
+      text(dl, F_BODY, ImVec2(x, q.y + lh * 0.8f), ink::head, name.c_str(), tw);
+      float yy = q.y + lh * 1.75f;
+      for (const std::string& ln : Book::wrap(F_SMALL, fuel, tw)) { text(dl, F_SMALL, ImVec2(x, yy), ink::text, ln.c_str()); yy += sh; }
+      for (const std::string& ln : Book::wrap(F_SMALL, damp, tw)) { text(dl, F_SMALL, ImVec2(x, yy), off ? col::rgb(0xffc45c) : col::rgb(0x8ce2ff), ln.c_str()); yy += sh; }
+      for (const std::string& ln : Book::wrap(F_SMALL, how, tw)) { text(dl, F_SMALL, ImVec2(x, yy), ink::muted, ln.c_str()); yy += sh; }
+      if (hot && ImGui::IsMouseClicked(0)) pendingDamp = true;
+    };
+    r.push_back(std::move(row));
+  }
   static const char* buttonOf(int slot) { return slot == TECH_HEAD ? "Y / d-pad right" : slot == TECH_BODY ? "the dodge button (Alt / d-pad left)" : "jump again in the air"; }
   void fit(Player& p, int bagIdx) {
     if (bagIdx < 0 || bagIdx >= (int)p.inv.size()) return;
