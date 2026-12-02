@@ -88,9 +88,15 @@ float bookPagesBegin(App& a, const char* id) {
   g_bookR = bookTextOrigin(org, k, 1); g_bookPW = BOOK_TW * k; g_bookPH = BOOK_TH * k;
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(ink::text));
   ImGui::PushStyleColor(ImGuiCol_TextDisabled, ImGui::ColorConvertU32ToFloat4(ink::muted));
+  if (g_glass) {   // (the tablet: glass keys)
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.05f, 0.22f, 0.44f, 0.5f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.12f, 0.40f, 0.70f, 0.6f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.19f, 0.55f, 0.90f, 0.7f));
+  } else {
   ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.30f, 0.20f, 0.10f, 0.22f));
   ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.55f, 0.38f, 0.16f, 0.35f));
   ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.65f, 0.45f, 0.18f, 0.5f));
+  }
   ImGui::PushStyleColor(ImGuiCol_Border, ImGui::ColorConvertU32ToFloat4(ink::faint));
   ImGui::PushStyleColor(ImGuiCol_Separator, ImGui::ColorConvertU32ToFloat4(ink::faint));
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0)); ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 2 * z);

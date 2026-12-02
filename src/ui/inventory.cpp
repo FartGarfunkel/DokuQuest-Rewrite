@@ -40,7 +40,7 @@ const std::pair<const char*, const char*> BOOK_CATS[] = {{"all", "All"}, {"block
 struct BookState { bool open = false; std::string cat = "all", ccat = "all"; bool only = false; std::string query; std::string creativeWorld; };   // ccat: the creative tab
 BookState& book() { static BookState b; return b; }
 
-enum HK { H_SLOT, H_BOOKR, H_CI, H_CAT, H_BOOKBTN, H_BOOKCLOSE, H_TRASH, H_VIS, H_CUT, H_VIEW, H_PAGE };   // (the tablet: H_VIEW its right page's views, H_PAGE the bag's pages)
+enum HK { H_SLOT, H_BOOKR, H_CI, H_CAT, H_BOOKBTN, H_BOOKCLOSE, H_TRASH, H_VIS, H_CUT, H_VIEW, H_PAGE, H_SCROLL };   // (H_SCROLL: the catalogue's scroll bar on the tablet, dragged)   // (the tablet: H_VIEW its right page's views, H_PAGE the bag's pages)
 std::string g_invFocus; u64 g_invFocusFrame = 0;
 struct Hit { HK k; Grp g = Grp::Main; int i = 0; std::string s; ImVec2 a, b; bool contains(ImVec2 p) const { return p.x >= a.x && p.y >= a.y && p.x < b.x && p.y < b.y; } };
 bool sameKey(const Hit& x, const Hit& y) { return x.k == y.k && x.g == y.g && x.i == y.i && x.s == y.s; }
@@ -145,7 +145,7 @@ public:
     if (o.mode == "inventory" && !creative && menuTabsUpdate(a, "inventory")) return;
     if (o.mode == "inventory" && creative && menuTabsUpdate(a, "inventory")) return;
     if (o.mode == "table" && (in.padButtonPressed(4) || in.padButtonPressed(5))) toggleBook(a);   // (Q drops here, E closes)
-    if (o.mode == "inventory" && glassUi() && !in.textActive) {   // the tablet's bag: LT / RT (Page Up / Down) turn its pages
+    if (glassUi() && !in.textActive) {   // the tablet's bag: LT / RT (Page Up / Down) turn its pages
       if (in.padButtonPressed(6) || in.keyPressed(SDL_SCANCODE_PAGEUP)) turnBag(-1);
       if (in.padButtonPressed(7) || in.keyPressed(SDL_SCANCODE_PAGEDOWN)) turnBag(1);
     }
@@ -208,6 +208,7 @@ public:
       case H_CUT: sess->cutPick(h.i, shift); break;
       case H_VIEW: eqView = h.i; playClick(); break;
       case H_PAGE: turnBag(h.i); break;
+      case H_SCROLL: break;   // (dragged where it's drawn)
     }
   }
   // the work station's result: levels for enchantments, experience back from the grindstone (enchanting.js)
@@ -259,6 +260,14 @@ public:
   void arrow(ImDrawList* dl, ImVec2 p, float fill = -1) {
     // .arrow: a bar and a head in #5c4c3c (the furnace's fills gold as it cooks)
     float w = is * 0.9f, h = is * 0.6f;
+    if (glassUi()) {   // the tablet: a lit cyan arrow on the glass, filling amber as it works
+      const ImU32 c = IM_COL32(110, 215, 255, 215), g = IM_COL32(110, 215, 255, 60);
+      dl->AddRectFilled(ImVec2(p.x, p.y + h * 0.32f) - ImVec2(Z(), Z()), ImVec2(p.x + w * 0.7f, p.y + h * 0.68f) + ImVec2(Z(), Z()), g, 2 * Z());
+      dl->AddRectFilled(ImVec2(p.x, p.y + h * 0.38f), ImVec2(p.x + w * 0.7f, p.y + h * 0.62f), c, Z());
+      dl->AddTriangleFilled(ImVec2(p.x + w - is * 0.32f, p.y), ImVec2(p.x + w, p.y + h * 0.5f), ImVec2(p.x + w - is * 0.32f, p.y + h), c);
+      if (fill > 0) dl->AddRectFilled(ImVec2(p.x, p.y + h * 0.38f), ImVec2(p.x + std::min(w * 0.7f, w * fill), p.y + h * 0.62f), IM_COL32(255, 206, 110, 255), Z());
+      return;
+    }
     dl->AddRectFilled(ImVec2(p.x, p.y + h * 0.35f), ImVec2(p.x + w * 0.7f, p.y + h * 0.65f), col::rgb(0x5c4c3c));
     dl->AddTriangleFilled(ImVec2(p.x + w - is * 0.32f, p.y), ImVec2(p.x + w, p.y + h * 0.5f), ImVec2(p.x + w - is * 0.32f, p.y + h), col::rgb(0x5c4c3c));
     if (fill > 0) dl->AddRectFilled(ImVec2(p.x, p.y + h * 0.35f), ImVec2(p.x + std::min(w * 0.7f, w * fill), p.y + h * 0.65f), col::gold);
@@ -266,6 +275,18 @@ public:
   void bookButton(ImDrawList* dl, ImVec2 p) {
     ImVec2 b = p + ImVec2(is * 0.9f, is * 0.75f);
     float w = is * 0.9f;
+    if (glassUi()) {   // the tablet: a glass key, an open book drawn in light on it; lit while the recipes are open
+      const bool on = book().open, hot = isHover(p, b) || isFocus(H_BOOKBTN, Grp::Main, 0);
+      glassKey(dl, p, b, on, hot);
+      const ImVec2 m = (p + b) * 0.5f; const float u = (b.y - p.y) * 0.3f, lw = std::max(1.f, 1.6f * Z());
+      const ImU32 ink = on ? IM_COL32(240, 250, 255, 255) : IM_COL32(170, 230, 255, 235);
+      dl->AddQuad(m + ImVec2(0, -u * 0.8f), m + ImVec2(-u * 1.3f, -u), m + ImVec2(-u * 1.3f, u * 0.9f), m + ImVec2(0, u), ink, lw);
+      dl->AddQuad(m + ImVec2(0, -u * 0.8f), m + ImVec2(u * 1.3f, -u), m + ImVec2(u * 1.3f, u * 0.9f), m + ImVec2(0, u), ink, lw);
+      for (float k : {-0.35f, 0.1f}) { dl->AddLine(m + ImVec2(-u, u * k), m + ImVec2(-u * 0.3f, u * k), ink, lw); dl->AddLine(m + ImVec2(u * 0.3f, u * k), m + ImVec2(u, u * k), ink, lw); }
+      if (isFocus(H_BOOKBTN, Grp::Main, 0)) dl->AddRect(p - ImVec2(2, 2) * Z(), b + ImVec2(2, 2) * Z(), GLASS_CYAN, 5 * Z(), 0, 2.5f * Z());
+      addHit(H_BOOKBTN, Grp::Main, 0, "", p, b);
+      return;
+    }
     dl->AddRectFilled(p, ImVec2(p.x + w * 0.18f, b.y), col::rgb(0x4a2d16));
     dl->AddRectFilled(ImVec2(p.x + w * 0.18f, p.y), ImVec2(p.x + w * 0.82f, b.y), col::rgb(0x7a4a24));
     dl->AddRectFilled(ImVec2(p.x + w * 0.82f, p.y), b, col::rgb(0xd9cfae));
@@ -280,6 +301,7 @@ public:
   void panelBg(ImDrawList* dl, ImVec2 a, ImVec2 b) {
     // .ipanel: the stone texture multiplied with #6b5a4a under a dark wash, bevelled walnut edges, black rim
     float z = Z();
+    if (glassUi()) { glassPanel(dl, a, b); return; }   // (the tablet: a pane of its glass)
     for (int i = 4; i >= 1; i--) dl->AddRectFilled(a - ImVec2(0, -i * 3.f) * z - ImVec2(i * 3.f, 0) * z, b + ImVec2(i * 3.f, i * 6.f) * z, IM_COL32(0, 0, 0, 22), 6 * z);
     dl->AddRectFilled(a - ImVec2(2, 2) * z, b + ImVec2(2, 2) * z, col::black);
     dl->AddRectFilled(a, b, col::pn);
@@ -389,7 +411,7 @@ public:
   void finish(App& a) {
     {   // (playtests: where the pad's cursor is, "slot Cont 3" etc.)
       static const char* const GN[] = {"Main", "Armor", "Off", "Back", "Hook", "Charm", "Cape", "Bp", "Grid", "Cont", "Furn", "Out", "Mach", "Sta", "SOut", "Cut", "Quiver", "Qv", "Mount", "Shield", "Suit", "Clothes", "Tech"};
-      static const char* const KN[] = {"slot", "recipe", "item", "cat", "bookbtn", "bookclose", "trash", "vis", "cut", "view", "page"};
+      static const char* const KN[] = {"slot", "recipe", "item", "cat", "bookbtn", "bookclose", "trash", "vis", "cut", "view", "page", "scroll"};
       g_invFocus = hasFocus && a.input.usingPad() ? std::string(KN[focus.k]) + (focus.k == H_SLOT ? std::string(" ") + GN[(int)focus.g] : std::string()) + " " + std::to_string(focus.i) : std::string();
       g_invFocusFrame = a.frame;
     }
@@ -466,7 +488,7 @@ public:
     // creative: the bookmarks (tabs) — "your inventory", then the catalogue's; half down each edge of the book
     struct Mark { std::string key, name, icon; };
     std::vector<Mark> marks;
-    if (creative) { marks.push_back({"inv", "Your inventory & crafting", "chest"}); for (auto& tb : creativeTabs()) marks.push_back({tb.key, tb.name, tb.icon}); }
+    if (creative && !(glassUi() && o.mode == "inventory")) { marks.push_back({"inv", "Your inventory & crafting", "chest"}); for (auto& tb : creativeTabs()) marks.push_back({tb.key, tb.name, tb.icon}); }
     const int nl = ((int)marks.size() + 1) / 2, nr = (int)marks.size() - nl;
     const float ts = marks.empty() ? 0 : std::min(k * 0.62f, (BOOK_H - 14) * k / std::max(nl, nr) / 30.f);
     auto markAt = [&](int i, bool& left, bool& first, bool& last) {
@@ -499,8 +521,12 @@ public:
     const float pw = BOOK_TW * k, ph = BOOK_TH * k;
     bookShown = false;
     if (o.mode == "inventory" && glassUi()) {   // the tablet: your bag and crafting on the left, you in what you wear on the right
-      if (creative && B.ccat != "inv") { bookPageEquipped(a, dl, L, pw, ph); bookPageCreative(a, dl, R, pw, ph); }
-      else {
+      if (creative) {   // creative: your bag on the left; on the right the catalogue's keys, then its items (or what you wear)
+        bookPageBagCraft(a, dl, L, pw, ph);
+        const float kh = creativeKeys(dl, R, pw);
+        if (B.ccat == "inv") bookPageEquipped(a, dl, ImVec2(R.x, R.y + kh), pw, ph - kh);
+        else bookPageCreative(a, dl, ImVec2(R.x, R.y + kh), pw, ph - kh);
+      } else {
         bookPageBagCraft(a, dl, L, pw, ph);
         if (book().open && !creative) { onPage = true; bookA = R; bookB = R + ImVec2(pw, ph); bookShown = true; drawBook(a, dl); onPage = false; }
         else bookPageEquipped(a, dl, R, pw, ph);
@@ -511,7 +537,10 @@ public:
       else bookPageCraft(a, dl, R, pw, ph);
     } else {   // a chest, a furnace, a station...: the block on the left page, you on the right
       bookPageBlock(a, dl, L, pw, ph);
-      bookPageBag(a, dl, R, pw, ph);
+      if (glassUi() && o.mode == "table" && book().open) {   // (the tablet: the table's recipes take the right page, as the inventory's do)
+        onPage = true; bookA = R; bookB = R + ImVec2(pw, ph); bookShown = true; drawBook(a, dl); onPage = false;
+      } else if (glassUi()) bookPageBagCraft(a, dl, R, pw, ph, false);   // (the tablet: the bag as the inventory shows it)
+      else bookPageBag(a, dl, R, pw, ph);
     }
     if (!tip.empty() && !bookUiScreenTip(tip)) { const ImVec2 s = textSize(F_MID, tip.c_str()), q = tipPlace(s + ImVec2(12, 8) * z); ImDrawList* fg = ImGui::GetForegroundDrawList();
       fg->AddRectFilled(q, q + s + ImVec2(12, 8) * z, col::rgb(0x1a120c, 235), 3 * z); text(fg, F_MID, q + ImVec2(6, 4) * z, col::rgb(0xf0e0b8), tip.c_str()); }
@@ -608,7 +637,7 @@ public:
   }
   // the left page: your bag in big glass tiles, six across, a page at a time (LT / RT, the dots, the wheel), then the small
   // crafting grid under it, the recipe book's button by its result
-  void bookPageBagCraft(App& a, ImDrawList* dl, ImVec2 p, float w, float h) {
+  void bookPageBagCraft(App& a, ImDrawList* dl, ImVec2 p, float w, float h, bool craftToo = true) {   // craftToo: the 2x2 grid under it (not beside a block's own screen)
     (void)a; (void)h;
     const float z = Z(), keep = is;
     constexpr int COLS = 6, ROWS = 4, PER = COLS * ROWS;
@@ -661,9 +690,11 @@ public:
       const int n = bagPage * PER;
       if (n < (int)slots.size()) focus = Hit{H_SLOT, slots[(size_t)n].first, slots[(size_t)n].second};
     }
-    y += inkLbl(dl, ImVec2(p.x, y), "Crafting") + 2 * z;
-    const float craftW = 2 * ts + ts * 0.2f + ts * 0.9f + ts * 0.2f + ts * 1.3f;
-    craft(dl, ImVec2(p.x, y), 2, ImVec2(p.x + craftW + ts * 0.2f, y + ts * 0.15f));
+    if (craftToo) {
+      y += inkLbl(dl, ImVec2(p.x, y), "Crafting") + 2 * z;
+      const float craftW = 2 * ts + ts * 0.2f + ts * 0.9f + ts * 0.2f + ts * 1.3f;
+      craft(dl, ImVec2(p.x, y), 2, ImVec2(p.x + craftW + ts * 0.2f, y + ts * 0.15f));
+    }
     is = keep;
     (void)w;
   }
@@ -671,9 +702,8 @@ public:
   // the tablet shows a ring; three views by the keys at its top (or the pad: up to them, A): your gear (armour, hands,
   // back), your suit and its tech, your clothes
   void bookPageEquipped(App& a, ImDrawList* dl, ImVec2 p, float w, float h) {
-    (void)h;
     Player& pl = sess->p; const float z = Z();
-    const float ts = std::floor(w / 6.12f);
+    const float ts = std::floor(std::min(w / 6.12f, h / 7.4f));   // (as big as the page lets it: the width, or a shorter page's height)
     float y = p.y;
     const float head = glassHead(dl, ImVec2(p.x, y), "Equipped");
     {   // the views' keys
@@ -764,18 +794,44 @@ public:
   void bookPageBlock(App& a, ImDrawList* dl, ImVec2 p, float w, float h) {
     const float z = Z();
     std::string title = sess->title.empty() ? std::string("Crafting") : sess->title;
+    if (glassUi()) {   // the tablet: the block's slots sized to the page (as big as its width lets them), its heading the glass's
+      const float keep = is;
+      const float F = o.mode == "table" || o.mode == "furnace" ? 6.f : 7.6f;
+      is = std::floor(std::min(is * 1.7f, w / F));
+      const float head = glassHead(dl, p, title.c_str()) + is * 0.2f;
+      const ImVec2 q(p.x, p.y + head);
+      const int n = sess->groupSize(Grp::Cont);
+      const bool plainGrid = o.mode != "table" && o.mode != "furnace" && o.mode != "machine" && o.mode != "station" && o.mode != "stonecutter" && !o.gearGet && n > 9;
+      if (plainGrid) {   // a chest, a barrel, a hopper's row...: six to nine across, whichever first fits the page's height
+        const float availH = h - head - is * 0.3f;
+        int cols = 6; float ts = std::floor(w / (cols + 0.12f));
+        while (cols < 9 && ((n + cols - 1) / cols) * ts > availH) { cols++; ts = std::floor(w / (cols + 0.12f)); }
+        is = ts;
+        paper = true;
+        for (int k = 0; k < n; k++) slot(dl, Grp::Cont, k, ImVec2(q.x + (k % cols) * ts, q.y + (k / cols) * ts), ts);
+        paper = false;
+        is = keep;
+        return;
+      }
+      bookPageBlockBody(a, dl, q, w, h - head);
+      is = keep;
+      return;
+    }
     { float sc = is * 0.5f / z / fontPx(F_H3);
       text(dl, F_H3, p, ink::head, title.c_str(), 0, sc);
       float hy = p.y + textSize(F_H3, "Ag", 0, sc).y + 2 * z;
       dl->AddRectFilled(ImVec2(p.x, hy), ImVec2(p.x + w, hy + std::max(1.f, z)), ink::faint);
       p.y = hy + is * 0.25f; }
+    bookPageBlockBody(a, dl, p, w, h);
+  }
+  void bookPageBlockBody(App& a, ImDrawList* dl, ImVec2 p, float w, float h) {   // (under its heading)
     paper = true;
     const bool trommel = o.mode == "furnace" && sess->furnaceKind == "trommel";
     if (o.mode == "table") {
       const float gw = 3 * is + is * 0.2f + is * 0.9f + is * 0.2f + is * 1.3f;
       craft(dl, ImVec2(p.x + (w - gw) * 0.5f, p.y), 3);
       const float y = p.y + 3 * is + is * 0.15f + is * 0.75f + is * 0.3f;
-      if (book().open) { onPage = true; bookA = ImVec2(p.x, y); bookB = ImVec2(p.x + w, p.y + h - (p.y - bookTextTop)); bookShown = true; drawBook(a, dl); onPage = false; }
+      if (book().open && !glassUi()) { onPage = true; bookA = ImVec2(p.x, y); bookB = ImVec2(p.x + w, p.y + h - (p.y - bookTextTop)); bookShown = true; drawBook(a, dl); onPage = false; }
     } else if (trommel) drawTrommel(a, dl, p, w);
     else if (o.mode == "furnace") drawFurnace(a, dl, p, w);
     else if (o.mode == "machine") drawMachine(a, dl, p, w);
@@ -801,8 +857,44 @@ public:
     grid9(dl, Grp::Main, 9, 36, ImVec2(p.x, y)); y += 3 * is + is * 0.15f;
     grid9(dl, Grp::Main, 0, 9, ImVec2(p.x, y));
   }
+  // the tablet in creative: a row of glass keys across the top of the right page — what you wear, then the catalogue's
+  // tabs — the name of the one under the pointer (or the pad) under them, then what it shows. Returns their height.
+  float creativeKeys(ImDrawList* dl, ImVec2 p, float w) {
+    BookState& B = book(); const float z = Z();
+    struct K { std::string key, name, icon; };
+    std::vector<K> keys = {{"inv", "What you wear", "iron_chestplate"}};
+    for (auto& tb : creativeTabs()) keys.push_back({tb.key, tb.name, tb.icon});
+    const int per = (int)(keys.size() + 1) / 2;
+    const float gap = std::round(w * 0.012f), ks = std::floor((w - gap * (per - 1)) / per);
+    std::string tipName;
+    for (size_t i = 0; i < keys.size(); i++) {
+      const ImVec2 k0(p.x + (i % per) * (ks + gap), p.y + (i / per) * (ks + gap)), k1 = k0 + ImVec2(ks, ks);
+      const bool on = B.ccat == keys[i].key, foc = isFocus(H_CAT, Grp::Main, 0, keys[i].key), hot = isHover(k0, k1) || foc;
+      glassKey(dl, k0, k1, on, hot, ks * 0.2f);
+      drawIcon(dl, keys[i].icon, k0 + ImVec2(ks * 0.16f, ks * 0.16f), ks * 0.68f, on || hot ? 1.f : 0.72f);
+      if (foc) dl->AddRect(k0 - ImVec2(2, 2) * z, k1 + ImVec2(2, 2) * z, GLASS_CYAN, ks * 0.2f + 2 * z, 0, 2.5f * z);
+      if (hot) tipName = keys[i].name;
+      addHit(H_CAT, Grp::Main, 0, keys[i].key, k0, k1);
+    }
+    float y = p.y + 2 * (ks + gap);
+    std::string nm = tipName;
+    if (nm.empty()) for (auto& k : keys) if (B.ccat == k.key) nm = k.name;
+    if (!B.query.empty() && B.ccat != "inv" && tipName.empty()) nm = "Searching everything";
+    const float sc = std::max(ks * 0.34f, 9.f * z) / z / fontPx(F_BODY);
+    text(dl, F_BODY, ImVec2(p.x, y), IM_COL32(255, 214, 140, 255), nm.c_str(), 0, sc);
+    return y - p.y + textSize(F_BODY, "Ag", 0, sc).y + gap * 1.5f;
+  }
+
   void bookPageCreative(App& a, ImDrawList* dl, ImVec2 p, float w, float h) {
     const float z = Z();
+    if (glassUi() && o.mode == "inventory") {   // the tablet: the catalogue fills the page (your bag is the left page), big tiles
+      const float keep = is;
+      is = std::floor((w - std::max(10 * z, w * 0.025f) - 6 * z - w * 0.05f) / 7);
+      onPage = true; bookA = p; bookB = p + ImVec2(w, h); bookShown = true;
+      drawBook(a, dl);
+      onPage = false; is = keep;
+      return;
+    }
     const float labelH = textSize(F_BODY, "Ag", 0, is * 0.32f / z / fontPx(F_BODY)).y;
     const float invH = labelH + 2 * z + 3 * is + is * 0.15f + is;
     onPage = true; bookA = p; bookB = ImVec2(p.x + w, p.y + h - invH - is * 0.25f); bookShown = true;
@@ -819,7 +911,7 @@ public:
     float gx = p.x + Wd * is + is * 0.2f, mid = p.y + Wd * is * 0.5f;
     arrow(dl, ImVec2(gx, mid - is * 0.3f));
     slot(dl, Grp::Out, 0, ImVec2(gx + is * 0.9f + is * 0.2f, mid - is * 0.65f), is * 1.3f, nullptr, true);
-    bookButton(dl, bookAt.x >= 0 ? bookAt : ImVec2(p.x, p.y + Wd * is + is * 0.15f));
+    if (!(creative && glassUi())) bookButton(dl, bookAt.x >= 0 ? bookAt : ImVec2(p.x, p.y + Wd * is + is * 0.15f));   // (creative on the tablet: the catalogue is always open)
   }
 
   void drawInvTop(App& a, ImDrawList* dl, ImVec2 p, float w, float h, float labelH) {
@@ -1094,9 +1186,14 @@ public:
     const ImVec2 size(w + 16 * z, hgt + 10 * z);
     const ImVec2 p = tipPlace(size + ImVec2(8, 8) * z, ia, ib) + ImVec2(4, 4) * z;   // (the frame is 4 px round the box)
     (void)a;
+    if (glassUi() && onGlass()) {   // (on the tablet: a deep pane of the glass with its lit edge)
+      dl->AddRectFilled(p - ImVec2(4, 4) * z, p + size + ImVec2(4, 4) * z, IM_COL32(4, 22, 52, 228), 6 * z);
+      glowRect(dl, p - ImVec2(4, 4) * z, p + size + ImVec2(4, 4) * z, 6 * z, IM_COL32(120, 220, 255, 220), std::max(1.f, z), 2.5f * z);
+    } else {
     dl->AddRectFilled(p - ImVec2(4, 4) * z, p + size + ImVec2(4, 4) * z, col::black);
     dl->AddRectFilled(p - ImVec2(2, 2) * z, p + size + ImVec2(2, 2) * z, col::pnHi);
     dl->AddRectFilled(p, p + size, IM_COL32(18, 12, 8, 245));
+    }
     float y = p.y + 5 * z;
     for (auto& [t, c] : lines) {
       std::string s = t; float x = p.x + 8 * z;
@@ -1116,7 +1213,9 @@ public:
   void drawBook(App& a, ImDrawList* dl) {
     BookState& B = book(); float z = Z();
     // on a page of the book inventory: a dark card on the paper; the creative tabs are the book's bookmarks there
-    if (onPage) dl->AddRectFilled(bookA, bookB, IM_COL32(26, 20, 15, 238), 6 * z), dl->AddRect(bookA, bookB, col::rgb(0x6b5a3a), 6 * z, 0, std::max(1.f, z));
+    const bool glass = glassUi();   // (on the tablet: a pane of glass, its keys and field glass too)
+    if (glass) glassPanel(dl, bookA, bookB);
+    else if (onPage) dl->AddRectFilled(bookA, bookB, IM_COL32(26, 20, 15, 238), 6 * z), dl->AddRect(bookA, bookB, col::rgb(0x6b5a3a), 6 * z, 0, std::max(1.f, z));
     else panelBg(dl, bookA, bookB);
     float pad = onPage ? is * 0.15f : is * 0.22f + 3 * z;
     ImVec2 c = bookA + ImVec2(pad, pad); float w = bookB.x - bookA.x - pad * 2;
@@ -1126,15 +1225,17 @@ public:
     ImGui::PushFont(font(F_BODY));
     ImGui::SetWindowFontScale(std::max(0.6f, is * 0.32f / z / fontPx(F_BODY)));
     float onlyW = creative ? 0 : textSize(F_BODY, "Craftable", 0, is * 0.28f / z / fontPx(F_BODY)).x + hh + 6 * z;
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, col::rgb(0x0a0806)); ImGui::PushStyleColor(ImGuiCol_Border, col::slHi);
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6 * z, std::max(2.f, (hh - ImGui::GetFontSize()) * 0.5f))); ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0);
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, glass ? GLASS_FIELD : col::rgb(0x0a0806)); ImGui::PushStyleColor(ImGuiCol_Border, glass ? GLASS_EDGE : col::slHi);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6 * z, std::max(2.f, (hh - ImGui::GetFontSize()) * 0.5f))); ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, glass ? 4 * z : 0);
     ImGui::SetNextItemWidth(w - hh - onlyW - 8 * z);
     ImGui::InputTextWithHint("##search", creative ? "Search all items" : "Search recipes", &B.query);
     ImGui::PopStyleVar(2); ImGui::PopStyleColor(2);
     if (!creative) {
       ImGui::SameLine(0, 4 * z);
       ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(2, 2));
+      if (glass) { ImGui::PushStyleColor(ImGuiCol_FrameBg, GLASS_FIELD); ImGui::PushStyleColor(ImGuiCol_Border, GLASS_EDGE); ImGui::PushStyleColor(ImGuiCol_CheckMark, GLASS_CYAN); ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 3 * z); }
       if (ImGui::Checkbox("Craftable", &B.only)) playClick();
+      if (glass) { ImGui::PopStyleColor(3); ImGui::PopStyleVar(); }
       ImGui::PopStyleVar();
     }
     ImGui::SetWindowFontScale(1);
@@ -1142,24 +1243,29 @@ public:
     if (onPage && creative) {   // the bin where the close button would be
       ImVec2 t0(c.x + w - hh, c.y), t1 = t0 + ImVec2(hh, hh);
       bool hot = isHover(t0, t1) || isFocus(H_TRASH, Grp::Main, 0);
-      dl->AddRectFilled(t0, t1, hot ? col::rgb(0x8a3333) : col::rgb(0x5a2626)); dl->AddRect(t0, t1, col::rgb(0x2a0f0f), 0, 0, 2 * z);
+      if (glass) { glassKey(dl, t0, t1, false, hot); if (hot) dl->AddRectFilled(t0, t1, IM_COL32(255, 90, 80, 70), 4 * z); }   // (the tablet: a glass key, red under the pointer)
+      else { dl->AddRectFilled(t0, t1, hot ? col::rgb(0x8a3333) : col::rgb(0x5a2626)); dl->AddRect(t0, t1, col::rgb(0x2a0f0f), 0, 0, 2 * z); }
+      const ImU32 binC = glass ? (hot ? IM_COL32(255, 200, 190, 255) : IM_COL32(200, 238, 255, 255)) : col::white;
       float u = hh / 10; ImVec2 q0 = t0 + ImVec2(3 * u, 3 * u);
-      dl->AddRectFilled(q0 + ImVec2(-0.6f * u, 0), q0 + ImVec2(4.6f * u, 0.8f * u), col::white); dl->AddRectFilled(q0 + ImVec2(1.4f * u, -0.8f * u), q0 + ImVec2(2.6f * u, 0), col::white);
-      dl->AddRectFilled(q0 + ImVec2(0, 1.2f * u), q0 + ImVec2(4 * u, 5 * u), col::white);
-      if (isFocus(H_TRASH, Grp::Main, 0)) dl->AddRect(t0 - ImVec2(1, 1) * z, t1 + ImVec2(1, 1) * z, col::gold, 0, 0, 3 * z);
+      dl->AddRectFilled(q0 + ImVec2(-0.6f * u, 0), q0 + ImVec2(4.6f * u, 0.8f * u), binC); dl->AddRectFilled(q0 + ImVec2(1.4f * u, -0.8f * u), q0 + ImVec2(2.6f * u, 0), binC);
+      dl->AddRectFilled(q0 + ImVec2(0, 1.2f * u), q0 + ImVec2(4 * u, 5 * u), binC);
+      if (isFocus(H_TRASH, Grp::Main, 0)) dl->AddRect(t0 - ImVec2(1, 1) * z, t1 + ImVec2(1, 1) * z, glass ? GLASS_CYAN : col::gold, glass ? 5 * z : 0, 0, 3 * z);
       addHit(H_TRASH, Grp::Main, 0, "", t0, t1);
     } else
     { ImVec2 x0(c.x + w - hh, c.y), x1 = x0 + ImVec2(hh, hh);
-      dl->AddRectFilled(x0, x1, col::rgb(0x3a3027)); bevel(dl, x0, x1, col::pnHi, col::pnLo, 2 * z);
+      if (glass) glassKey(dl, x0, x1, false, isHover(x0, x1) || isFocus(H_BOOKCLOSE, Grp::Main, 0));
+      else { dl->AddRectFilled(x0, x1, col::rgb(0x3a3027)); bevel(dl, x0, x1, col::pnHi, col::pnLo, 2 * z); }
       float u = hh * 0.3f; ImVec2 m = (x0 + x1) * 0.5f;
-      dl->AddLine(m - ImVec2(u, u), m + ImVec2(u, u), col::ink2, 2 * z); dl->AddLine(m + ImVec2(-u, u), m + ImVec2(u, -u), col::ink2, 2 * z);
-      if (isFocus(H_BOOKCLOSE, Grp::Main, 0)) dl->AddRect(x0 - ImVec2(2, 2) * z, x1 + ImVec2(2, 2) * z, col::gold, 0, 0, 3 * z);
+      const ImU32 xc = glass ? IM_COL32(200, 238, 255, 255) : col::ink2;
+      dl->AddLine(m - ImVec2(u, u), m + ImVec2(u, u), xc, 2 * z); dl->AddLine(m + ImVec2(-u, u), m + ImVec2(u, -u), xc, 2 * z);
+      if (isFocus(H_BOOKCLOSE, Grp::Main, 0)) dl->AddRect(x0 - ImVec2(2, 2) * z, x1 + ImVec2(2, 2) * z, glass ? GLASS_CYAN : col::gold, glass ? 5 * z : 0, 0, 3 * z);
       addHit(H_BOOKCLOSE, Grp::Main, 0, "", x0, x1); }
     float y = c.y + hh + 4 * z;
     // tabs
     float tsc = is * 0.28f / z / fontPx(F_BODY), tx = c.x;
     float tabH = textSize(F_BODY, "Ag", 0, tsc).y + 8 * z;
-    if (creative && onPage) {   // (the bookmarks are the tabs): the tab's name
+    if (creative && onPage && glass) { tabH = -4 * z; }   // (the tablet: its keys and the name are above the panel)
+    else if (creative && onPage) {   // (the bookmarks are the tabs): the tab's name
       std::string nm; for (auto& tb : creativeTabs()) if (B.ccat == tb.key) nm = tb.name;
       if (!B.query.empty()) nm = "Searching everything";
       text(dl, F_BODY, ImVec2(c.x, y), col::gold, nm.c_str(), 0, tsc); y += textSize(F_BODY, "Ag", 0, tsc).y + 1 * z;
@@ -1171,10 +1277,11 @@ public:
         if (tx + ts > c.x + w + 1) { tx = c.x; y += ts + 2 * z; }
         ImVec2 t0(tx, y), t1 = t0 + ImVec2(ts, ts);
         bool on = B.ccat == tb.key, hot = isHover(t0, t1);
-        dl->AddRectFilled(t0, t1, on ? col::rgb(0x5a4632) : hot ? col::rgb(0x3a2e24) : col::rgb(0x241c16));
-        bevel(dl, t0, t1, on ? col::gold : col::pnHi, col::pnLo, 2 * z);
+        if (glass) glassKey(dl, t0, t1, on, hot);
+        else { dl->AddRectFilled(t0, t1, on ? col::rgb(0x5a4632) : hot ? col::rgb(0x3a2e24) : col::rgb(0x241c16));
+        bevel(dl, t0, t1, on ? col::gold : col::pnHi, col::pnLo, 2 * z); }
         drawIcon(dl, tb.icon, t0 + ImVec2(ts * 0.14f, ts * 0.14f), ts * 0.72f, on || hot ? 1.f : 0.7f);
-        if (isFocus(H_CAT, Grp::Main, 0, tb.key)) dl->AddRect(t0 - ImVec2(2, 2) * z, t1 + ImVec2(2, 2) * z, col::gold, 0, 0, 3 * z);
+        if (isFocus(H_CAT, Grp::Main, 0, tb.key)) dl->AddRect(t0 - ImVec2(2, 2) * z, t1 + ImVec2(2, 2) * z, glass ? GLASS_CYAN : col::gold, glass ? 5 * z : 0, 0, 3 * z);
         if (hot || isFocus(H_CAT, Grp::Main, 0, tb.key)) catTip = tb.name;
         addHit(H_CAT, Grp::Main, 0, tb.key, t0, t1);
         tx += ts + 2 * z;
@@ -1192,10 +1299,11 @@ public:
       if (tx + tw > c.x + w) { tx = c.x; y += tabH + 2 * z; }
       ImVec2 t0(tx, y), t1 = t0 + ImVec2(tw, tabH);
       bool on = B.cat == k;
-      dl->AddRectFilled(t0, t1, on ? col::rgb(0x4a3c2f) : col::rgb(0x2a221b));
-      bevel(dl, t0, t1, on ? col::gold : col::pnHi, col::pnLo, 2 * z);
-      text(dl, F_BODY, t0 + ImVec2(8 * z, 4 * z), on ? col::rgb(0xfff6e0) : col::dim, l, 0, tsc);
-      if (isFocus(H_CAT, Grp::Main, 0, k)) dl->AddRect(t0 - ImVec2(2, 2) * z, t1 + ImVec2(2, 2) * z, col::gold, 0, 0, 3 * z);
+      if (glass) glassKey(dl, t0, t1, on, isHover(t0, t1));
+      else { dl->AddRectFilled(t0, t1, on ? col::rgb(0x4a3c2f) : col::rgb(0x2a221b));
+      bevel(dl, t0, t1, on ? col::gold : col::pnHi, col::pnLo, 2 * z); }
+      text(dl, F_BODY, t0 + ImVec2(8 * z, 4 * z), glass ? (on ? GLASS_TEXT : GLASS_DIM) : on ? col::rgb(0xfff6e0) : col::dim, l, 0, tsc);
+      if (isFocus(H_CAT, Grp::Main, 0, k)) dl->AddRect(t0 - ImVec2(2, 2) * z, t1 + ImVec2(2, 2) * z, glass ? GLASS_CYAN : col::gold, glass ? 5 * z : 0, 0, 3 * z);
       addHit(H_CAT, Grp::Main, 0, k, t0, t1);
       tx += tw + 2 * z;
     }
@@ -1203,7 +1311,9 @@ public:
     // list (scrolls) and detail
     float detailH = onPage && creative ? -2 * z : is * 1.6f;
     ImVec2 l0(c.x, y), l1(c.x + w, bookB.y - pad - detailH - 4 * z);
-    int perRow = std::max(1, (int)(w / is));
+    const float sbw = glass ? std::max(10 * z, w * 0.025f) : 0;   // (the tablet's scroll bar: room for it beside the tiles)
+    if (glass) l1.x -= sbw + 6 * z;
+    int perRow = std::max(1, (int)((l1.x - l0.x) / is));
     std::string q = lower(B.query);
     Bags bags = sess->bags();
     struct E { HK k; int idx; std::string key; ItemStack st; int look; };   // look: 0 dim, 1 ok, 2 table, 3 catalogue
@@ -1255,7 +1365,21 @@ public:
       if (h1.y > h0.y) addHit(e.k, Grp::Main, e.k == H_BOOKR ? e.idx : 0, e.key, h0, h1);
     }
     dl->PopClipRect();
-    if (maxScroll > 0) { float th = viewH * viewH / (rowsTotal * is), ty = l0.y + (viewH - th) * bookScroll / maxScroll; dl->AddRectFilled(ImVec2(l1.x - 3 * z, ty), ImVec2(l1.x, ty + th), col::pnHi); }
+    if (glass) {   // the glass scroll bar: a groove the list's height, a lit handle its share of it; drag either
+      const ImVec2 s0(l1.x + 6 * z, l0.y), s1(l1.x + 6 * z + sbw, l1.y);
+      dl->AddRectFilled(s0, s1, IM_COL32(4, 24, 56, 120), sbw * 0.5f);
+      dl->AddRect(s0, s1, IM_COL32(90, 180, 240, 140), sbw * 0.5f, 0, std::max(1.f, z));
+      const float th = maxScroll > 0 ? std::max(sbw * 2, viewH * viewH / (rowsTotal * is)) : viewH;
+      const float ty = l0.y + (maxScroll > 0 ? (viewH - th) * bookScroll / maxScroll : 0);
+      const bool over = isHover(s0, s1);
+      if (over && ImGui::IsMouseClicked(0)) sbDrag = true;
+      if (!ImGui::IsMouseDown(0)) sbDrag = false;
+      if (sbDrag && maxScroll > 0) bookScroll = clampv((ImGui::GetIO().MousePos.y - l0.y - th * 0.5f) / std::max(1.f, viewH - th) * maxScroll, 0.f, maxScroll);
+      const ImVec2 h0(s0.x + 2 * z, ty + 2 * z), h1(s1.x - 2 * z, ty + th - 2 * z);
+      dl->AddRectFilled(h0, h1, over || sbDrag ? IM_COL32(150, 230, 255, 235) : IM_COL32(90, 190, 255, 190), (sbw - 4 * z) * 0.5f);
+      glowRect(dl, h0, h1, (sbw - 4 * z) * 0.5f, IM_COL32(150, 230, 255, 150), std::max(1.f, z), 2.f * z);
+      addHit(H_SCROLL, Grp::Main, 0, "", s0, s1);
+    } else if (maxScroll > 0) { float th = viewH * viewH / (rowsTotal * is), ty = l0.y + (viewH - th) * bookScroll / maxScroll; dl->AddRectFilled(ImVec2(l1.x - 3 * z, ty), ImVec2(l1.x, ty + th), col::pnHi); }
     // detail
     ImVec2 d0(c.x, l1.y + 4 * z);
     float dsc = is * 0.28f / z / fontPx(F_BODY);
@@ -1282,6 +1406,7 @@ public:
     } else text(dl, F_BODY, d0, col::dim, "Pick a recipe to see what it needs. Ones you can make now are lit.", w, dsc);
   }
   float bookScroll = 0;
+  bool sbDrag = false;   // (the tablet's scroll bar held)
   bool onPage = false;   // drawBook is drawing onto a page of the book inventory
   float bookTextTop = 0; // the pages' writing starts here (this frame)
   bool paper = false;    // a block's screen is being drawn onto a page: its words in the book's ink

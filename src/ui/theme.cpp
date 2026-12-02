@@ -254,8 +254,10 @@ ImVec2 tipPlace(ImVec2 size, const ImVec2* ra, const ImVec2* rb) {
     const ImVec2 mp = ImGui::GetIO().MousePos;
     p = ImVec2(mp.x + 14 * z, mp.y + 10 * z);
   }
-  p.x = std::max(m, std::min(p.x, ds.x - size.x - m));
-  p.y = std::max(m, std::min(p.y, ds.y - size.y - m));
+  ImVec2 lo(0, 0), hi = ds;
+  if (g_glassShadow) { ImVec2 sa, sb; if (lastSpreadRect(sa, sb)) { lo = sa; hi = sb; } }   // (on the tablet: inside its glass)
+  p.x = std::max(lo.x + m, std::min(p.x, hi.x - size.x - m));
+  p.y = std::max(lo.y + m, std::min(p.y, hi.y - size.y - m));
   p = ImVec2(std::round(p.x), std::round(p.y));
   g_lastTip = {app().frame, item, a, b, p, size};
   return p;
@@ -411,6 +413,7 @@ void drawTiled(ImDrawList* dl, const char* tileName, ImVec2 a, ImVec2 b, float t
   int t = reg().tile(tileName);
   IconRef r = t >= 0 ? itemIcons().tile(t) : IconRef();
   if (!r.valid() || tilePx < 2) return;
+  if (g_glassShadow) return;   // (on the tablet's glass: no stone or planks under a panel, the glass is its background)
   dl->PushClipRect(a, b, true);
   for (float y = a.y; y < b.y; y += tilePx) for (float x = a.x; x < b.x; x += tilePx)
     dl->AddImage((ImTextureID)(intptr_t)r.tex, ImVec2(x, y), ImVec2(x + tilePx, y + tilePx), ImVec2(r.uv0.x, r.uv0.y), ImVec2(r.uv1.x, r.uv1.y), tint);
@@ -706,6 +709,20 @@ void Panel::end() {
 void setGlassUi(bool on) { g_glassUi = on; }
 bool glassUi() { return g_glassUi; }
 void setGlassTextShadow(bool on) { g_glassShadow = on; }
+bool onGlass() { return g_glassShadow; }
+void glassPanel(ImDrawList* dl, ImVec2 a, ImVec2 b, float r) {
+  const float z = Z(); if (r < 0) r = 7 * z;
+  dl->AddRectFilled(a, b, IM_COL32(8, 44, 96, 120), r);
+  dl->AddRectFilledMultiColor(a + ImVec2(r, 1), ImVec2(b.x - r, a.y + (b.y - a.y) * 0.18f), IM_COL32(150, 215, 255, 26), IM_COL32(150, 215, 255, 26), IM_COL32(150, 215, 255, 0), IM_COL32(150, 215, 255, 0));
+  glowRect(dl, a, b, r, IM_COL32(110, 215, 255, 210), std::max(1.f, 1.1f * z), 3.f * z);
+}
+void glassKey(ImDrawList* dl, ImVec2 a, ImVec2 b, bool on, bool hot, float r) {
+  const float z = Z(); if (r < 0) r = 4 * z;
+  dl->AddRectFilled(a, b, on ? IM_COL32(48, 140, 228, 170) : hot ? IM_COL32(30, 100, 180, 150) : IM_COL32(12, 56, 112, 125), r);
+  dl->AddRectFilledMultiColor(a + ImVec2(r * 0.5f, 1), ImVec2(b.x - r * 0.5f, (a.y + b.y) * 0.5f), IM_COL32(255, 255, 255, on ? 40 : 18), IM_COL32(255, 255, 255, on ? 40 : 18), IM_COL32(255, 255, 255, 0), IM_COL32(255, 255, 255, 0));
+  if (on) glowRect(dl, a, b, r, IM_COL32(170, 238, 255, 235), std::max(1.f, 1.2f * z), 2.2f * z);
+  else dl->AddRect(a, b, hot ? IM_COL32(150, 225, 255, 220) : IM_COL32(90, 180, 240, 150), r, 0, std::max(1.f, z));
+}
 void glowRect(ImDrawList* dl, ImVec2 a, ImVec2 b, float r, ImU32 col, float w, float spread) {
   const int A = (int)((col >> IM_COL32_A_SHIFT) & 255);
   for (int i = 3; i >= 1; i--) {   // the glow: wider, fainter lines round the lit one

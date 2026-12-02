@@ -100,6 +100,13 @@ void glowRect(ImDrawList* dl, ImVec2 a, ImVec2 b, float rounding, ImU32 col, flo
 void glowCorners(ImDrawList* dl, ImVec2 a, ImVec2 b, float len, ImU32 col, float width);
 // light writing on the glass gets a soft dark shadow under it (set while the menus are drawn onto the tablet)
 void setGlassTextShadow(bool on);
+bool onGlass();   // drawing on the tablet's glass right now (its screens: ui/book_ui.cpp bookUiRender)
+// the tablet's glass pieces: a panel (a deeper pane of glass with a glowing cyan edge) and a key (a button, a tab, a tick
+// box: lit when on, brighter under the pointer)
+void glassPanel(ImDrawList* dl, ImVec2 a, ImVec2 b, float rounding = -1);
+void glassKey(ImDrawList* dl, ImVec2 a, ImVec2 b, bool on, bool hot, float rounding = -1);
+constexpr ImU32 GLASS_TEXT = IM_COL32(232, 244, 255, 255), GLASS_DIM = IM_COL32(165, 200, 230, 255), GLASS_CYAN = IM_COL32(120, 240, 255, 255),
+  GLASS_EDGE = IM_COL32(110, 210, 255, 200), GLASS_FIELD = IM_COL32(6, 34, 76, 170);
 void drawSlot(ImDrawList* dl, ImVec2 p, float size, const SlotLook& lk);
 void drawItem(ImDrawList* dl, const ItemStack& s, ImVec2 p, float size, float alpha = 1, bool count = true);
 void drawIcon(ImDrawList* dl, const std::string& key, ImVec2 p, float size, float alpha = 1);

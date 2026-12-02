@@ -166,10 +166,10 @@ void bookUiStationBag(int padCur) { g_stationAsked = app().frame; g_stationPad =
 bool bookUiMouseOverBook() { return g_overBook; }
 bool bookUiStationInUse() { return g_stationPad >= 0 || g_overBook; }   // (the pad in the bag, or the pointer on its pages)
 namespace { std::string g_screenTip; std::function<void()> g_screenDraw; }
-bool bookUiScreenDraw(std::function<void()> f) { if (!g_drawing) return false; g_screenDraw = std::move(f); return true; }
+bool bookUiScreenDraw(std::function<void()> f) { if (!g_drawing || ui::tabletMenus()) return false; g_screenDraw = std::move(f); return true; }   // (the tablet: tips on its glass)
 namespace { bool g_screenTipAt = false; ImVec2 g_screenTipA, g_screenTipB; }
 bool bookUiScreenTip(const std::string& t) {
-  if (!g_drawing) return false;
+  if (!g_drawing || ui::tabletMenus()) return false;   // (the tablet: every tip on its glass, inside its screen: ui/theme.cpp tipPlace)
   g_screenTip = t;
   // the pad points: the tip goes beside the highlighted item (on the pages, carried to the window); else at the pointer
   ImVec2 a, b;
@@ -246,6 +246,97 @@ std::string bookUiLayout() { JournalPic p; p.spread = g_spreadUV; p.ribbons = g_
 vec2 bookUiSize() { return g_size; }
 void bookUiSetRect(vec2 lo, vec2 hi) { g_lo = lo; g_hi = hi; g_rect = hi.x - lo.x > 8 && hi.y - lo.y > 8; }
 
+// THE RULE for the tablet: every panel drawn on its glass takes the glass look, whatever drew it, so no menu (an old one,
+// a new one, a pop-up, a tooltip) shows the book's walnut, paper or grey there. Run over the whole picture before it's
+// put on the glass: solid fills in the book's colours (its browns and tans, the greys, black, the paper) turn to glass —
+// boxes to the glass's translucent blues (a lighter box a lighter blue), thin lines and bevels to its cyan edges, light
+// ones to a cool white — and writing in dark ink or the paper's warm tones turns light (a black shadow or outline stays a
+// shadow, the glass's own deep blue). Coloured things (hearts, bars, the amber accents, the glass's own blues and
+// cyans) and pictures (items, icons, the map) are left as they are. Screens that draw their own glass (ui/theme.h
+// glassPanel, glassKey) pass through it untouched.
+static void glassOnTablet(ImDrawData* dd, ImVec2 white, float z) {
+  struct HSL { float h, s, l; };
+  auto hsl = [](ImU32 c) {
+    const float r = (c & 255) / 255.f, g = (c >> 8 & 255) / 255.f, b = (c >> 16 & 255) / 255.f;
+    const float mx = std::max({r, g, b}), mn = std::min({r, g, b}), d = mx - mn;
+    float h = 0;
+    if (d > 1e-4f) { if (mx == r) h = std::fmod((g - b) / d + 6.f, 6.f); else if (mx == g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60; }
+    return HSL{h, mx > 1e-4f ? d / mx : 0.f, r * 0.299f + g * 0.587f + b * 0.114f};
+  };
+  auto bookish = [](const HSL& c) {   // the book's own colours: greys, black and white, the browns, tans and the paper
+    if (c.s < 0.2f) return true;
+    if (c.h >= 12 && c.h <= 50 && c.s < 0.78f && c.l < 0.6f) return true;   // walnut, leather, the dull ambers of its tabs
+    if (c.h >= 28 && c.h <= 58 && c.s < 0.36f) return true;                  // paper, cream
+    return false;
+  };
+  auto mixc = [](ImU32 a, ImU32 b, float t, int al) {
+    t = std::clamp(t, 0.f, 1.f);
+    auto ch = [&](int s) { return (int)std::lround((a >> s & 255) * (1 - t) + (b >> s & 255) * t); };
+    return IM_COL32(ch(0), ch(8), ch(16), std::clamp(al, 0, 255));
+  };
+  const float thin = 3.5f * z + 0.5f, near = 4.f * z + 1.f;
+  const ImTextureID fontTex = ImGui::GetIO().Fonts->TexID;
+  // a letter's shadow or outline is the same letter (the same picture in the font) a pixel or two off a lighter one:
+  // every letter's picture and place, to tell a shadow from dark writing
+  struct Seen { float x, y, l; };
+  auto glyphKey = [](const ImDrawVert& a, const ImDrawVert& b) {
+    return ((u64)(u32)std::lround(a.uv.x * 65535.f) << 48) ^ ((u64)(u32)std::lround(a.uv.y * 65535.f) << 32) ^ ((u64)(u32)std::lround(b.uv.x * 65535.f) << 16) ^ (u64)(u32)std::lround(b.uv.y * 65535.f);
+  };
+  for (ImDrawList* dl : dd->CmdLists) {
+    ImDrawVert* V = dl->VtxBuffer.Data;
+    const ImDrawIdx* I = dl->IdxBuffer.Data;
+    std::vector<char> done(dl->VtxBuffer.Size, 0);
+    std::unordered_map<u64, std::vector<Seen>> glyphs;
+    for (const ImDrawCmd& cmd : dl->CmdBuffer) {
+      if (cmd.UserCallback || cmd.GetTexID() != fontTex) continue;
+      for (unsigned t = 0; t + 2 < cmd.ElemCount; t += 3) {
+        const ImDrawVert& a = V[cmd.VtxOffset + I[cmd.IdxOffset + t]]; const ImDrawVert& b = V[cmd.VtxOffset + I[cmd.IdxOffset + t + 1]];
+        if (a.uv.x == white.x && a.uv.y == white.y) continue;
+        glyphs[glyphKey(a, b)].push_back({a.pos.x, a.pos.y, hsl(a.col).l});
+      }
+    }
+    auto isShadow = [&](const ImDrawVert& a, const ImDrawVert& b, float l) {
+      auto it = glyphs.find(glyphKey(a, b));
+      if (it == glyphs.end()) return false;
+      for (const Seen& s : it->second) {
+        const float dx = std::fabs(s.x - a.pos.x), dy = std::fabs(s.y - a.pos.y);
+        if (dx <= near && dy <= near && (dx > 0.01f || dy > 0.01f) && s.l > l + 0.2f) return true;
+      }
+      return false;
+    };
+    for (const ImDrawCmd& cmd : dl->CmdBuffer) {
+      if (cmd.UserCallback || cmd.GetTexID() != fontTex) continue;   // (pictures: items, icons, the map — as they are)
+      for (unsigned t = 0; t + 2 < cmd.ElemCount; t += 3) {
+        unsigned ix[3]; ImDrawVert* v[3];
+        for (int k = 0; k < 3; k++) { ix[k] = cmd.VtxOffset + I[cmd.IdxOffset + t + k]; v[k] = &V[ix[k]]; }
+        if (done[ix[0]] && done[ix[1]] && done[ix[2]]) continue;
+        const bool fill = v[0]->uv.x == white.x && v[0]->uv.y == white.y && v[1]->uv.x == white.x && v[1]->uv.y == white.y && v[2]->uv.x == white.x && v[2]->uv.y == white.y;
+        const float bw = std::max({v[0]->pos.x, v[1]->pos.x, v[2]->pos.x}) - std::min({v[0]->pos.x, v[1]->pos.x, v[2]->pos.x});
+        const float bh = std::max({v[0]->pos.y, v[1]->pos.y, v[2]->pos.y}) - std::min({v[0]->pos.y, v[1]->pos.y, v[2]->pos.y});
+        const bool line = std::min(bw, bh) <= thin;
+        const bool shadow = !fill && hsl(v[0]->col).l < 0.5f && isShadow(*v[0], *v[1], hsl(v[0]->col).l);
+        for (int k = 0; k < 3; k++) {
+          if (done[ix[k]]) continue;
+          done[ix[k]] = 1;
+          const ImU32 c = v[k]->col; const int A = (int)(c >> 24);
+          if (A < 4) continue;
+          const HSL h = hsl(c);
+          if (!bookish(h)) continue;
+          if (fill) {
+            if (h.l >= 0.7f) v[k]->col = mixc(IM_COL32(200, 232, 255, 0), IM_COL32(232, 245, 255, 0), (h.l - 0.7f) / 0.3f, A);   // light: a cool white
+            else if (line) v[k]->col = mixc(IM_COL32(40, 120, 200, 0), IM_COL32(150, 228, 255, 0), h.l / 0.45f, std::min(255, A));   // an edge: cyan
+            else v[k]->col = mixc(IM_COL32(6, 34, 78, 0), IM_COL32(56, 140, 220, 0), h.l / 0.5f, (int)(A * (0.56f + 0.16f * std::min(1.f, h.l / 0.5f))));   // a box: glass
+          } else {   // a letter
+            if (shadow || h.l < 0.06f) v[k]->col = IM_COL32(0, 14, 34, A * 3 / 4);   // a shadow, an outline: the glass's deep blue
+            else if (h.l < 0.5f || h.l >= 0.72f) v[k]->col = (ui::GLASS_TEXT & 0x00FFFFFF) | ((ImU32)A << 24);
+            else v[k]->col = (ui::GLASS_DIM & 0x00FFFFFF) | ((ImU32)A << 24);
+          }
+        }
+      }
+    }
+  }
+}
+
 void drawStationBag(App& a, int padCur);
 void bookUiRender(App& a, bool station) {
   ImGuiContext* mainCtx = ImGui::GetCurrentContext();
@@ -291,6 +382,22 @@ void bookUiRender(App& a, bool station) {
     ImGuiStyle& st = ImGui::GetStyle();
     for (ImGuiCol c : {ImGuiCol_WindowBg, ImGuiCol_ChildBg}) st.Colors[c].w *= 0.25f;
   }
+  if (ui::tabletMenus()) {   // the tablet: ImGui's own widgets in glass (fields, ticks, buttons, scroll bars, pop-ups)
+    ImGuiStyle& st = ImGui::GetStyle();
+    auto C = [](int r, int g, int b, int al) { return ImVec4(r / 255.f, g / 255.f, b / 255.f, al / 255.f); };
+    ImVec4* c = st.Colors;
+    c[ImGuiCol_Text] = C(232, 244, 255, 255); c[ImGuiCol_TextDisabled] = C(150, 185, 215, 255);
+    c[ImGuiCol_WindowBg] = C(8, 40, 88, 60); c[ImGuiCol_ChildBg] = C(0, 0, 0, 0); c[ImGuiCol_PopupBg] = C(8, 40, 90, 232);
+    c[ImGuiCol_Border] = C(110, 210, 255, 200); c[ImGuiCol_BorderShadow] = C(0, 0, 0, 0);
+    c[ImGuiCol_FrameBg] = C(6, 34, 76, 170); c[ImGuiCol_FrameBgHovered] = C(16, 64, 128, 190); c[ImGuiCol_FrameBgActive] = C(24, 84, 160, 205);
+    c[ImGuiCol_CheckMark] = C(150, 240, 255, 255); c[ImGuiCol_SliderGrab] = C(120, 220, 255, 230); c[ImGuiCol_SliderGrabActive] = C(190, 245, 255, 255);
+    c[ImGuiCol_Button] = C(12, 56, 112, 150); c[ImGuiCol_ButtonHovered] = C(30, 100, 180, 190); c[ImGuiCol_ButtonActive] = C(48, 140, 228, 210);
+    c[ImGuiCol_Header] = C(20, 80, 150, 150); c[ImGuiCol_HeaderHovered] = C(36, 110, 190, 180); c[ImGuiCol_HeaderActive] = C(48, 140, 228, 200);
+    c[ImGuiCol_ScrollbarBg] = C(4, 24, 56, 90); c[ImGuiCol_ScrollbarGrab] = C(90, 190, 255, 170); c[ImGuiCol_ScrollbarGrabHovered] = C(130, 215, 255, 210); c[ImGuiCol_ScrollbarGrabActive] = C(170, 235, 255, 240);
+    c[ImGuiCol_Separator] = C(90, 190, 255, 120); c[ImGuiCol_NavCursor] = C(120, 240, 255, 255); c[ImGuiCol_TextSelectedBg] = C(60, 160, 255, 110);
+    c[ImGuiCol_ModalWindowDimBg] = C(0, 10, 30, 90);
+    st.FrameRounding = 4; st.PopupRounding = 6; st.GrabRounding = 3; st.ScrollbarRounding = 4; st.FrameBorderSize = 1;
+  }
   // the mouse where you point on the pages
   g_overBook = false;
   if (station) {   // (a book at an angle: cast onto its pages (bookUiSetBook); off it, the scene has the mouse)
@@ -313,7 +420,7 @@ void bookUiRender(App& a, bool station) {
   // minimum; the paper book keeps the screen's own size at most
   const bool glassPics = ui::tabletMenus() && !station;
   const float k = glassPics ? clampv(std::min(W / 720.f, H / 470.f), 1.05f, 2.6f) / std::max(0.1f, ui::baseZoom())
-                            : clampv(std::min(W / 900.f, H / 600.f) / std::max(0.1f, ui::baseZoom()), 0.35f, 1.f);
+                            : clampv(std::min(W / 900.f, H / 600.f) / std::max(0.1f, ui::baseZoom()), 0.35f, ui::tabletMenus() ? 1.3f : 1.f);   // (the tablet at a station: its writing a little larger than the paper's)
   ui::localZoom(k); a.uiScale = ui::Z();
   ui::feedNav(a);
   ImGui::NewFrame();
@@ -364,6 +471,7 @@ void bookUiRender(App& a, bool station) {
   ImGui::Render();
   ImDrawData* dd = ImGui::GetDrawData();
   if (!bookUiDark(a)) inkOnPaper(dd, ImGui::GetIO().Fonts->TexUvWhitePixel);
+  if (ui::tabletMenus()) glassOnTablet(dd, ImGui::GetIO().Fonts->TexUvWhitePixel, ui::Z());   // (the rule: all of it glass, held up or at a station)
   ui::localZoom(1);
   a.width = sw; a.height = sh; a.uiScale = su;
   ImGui::SetCurrentContext(mainCtx);
