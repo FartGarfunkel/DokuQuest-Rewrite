@@ -1,4 +1,5 @@
 // sim/content.cpp — the content features' shared helpers and the ContentSystem that drives them.
+#include "sim/trail.h"
 #include "sim/ship_hold.h"
 #include "sim/ship_builder.h"
 #include "sim/ship_lift.h"
@@ -26,6 +27,8 @@
 #include "sim/station_kind.h"
 #include "sim/multitool.h"
 #include "sim/tool_bench.h"
+#include "sim/refiner.h"
+#include "sim/hazard_packs.h"
 #include <random>
 
 namespace dq {
@@ -144,7 +147,7 @@ public:
       Player* p = findPlayer(lv, a[0].is_string() ? a[0].get<std::string>() : "");
       if (!p || p->dead) return true;
       UseCtx u{lv, *p, a[1].is_string() ? a[1].get<std::string>() : "", ivec3(a[2].get<int>(), a[3].get<int>(), a[4].get<int>()), a[5].get<int>()};
-      bool used = toolBenchUse(u) || multitoolUse(u) || shipUse(u) || airLineUse(u) || suitModuleUse(u) || spaceToolUse(u) || planetToolUse(u) || stableUse(u) || fishingUse(u) || elytraUse(u) || farmingUse(u) || campingUse(u) || travelUse(u) || mapsUse(u);
+      bool used = toolBenchUse(u) || refinerUse(u) || hazardPackUse(u) || multitoolUse(u) || shipUse(u) || airLineUse(u) || suitModuleUse(u) || spaceToolUse(u) || planetToolUse(u) || stableUse(u) || fishingUse(u) || elytraUse(u) || farmingUse(u) || campingUse(u) || travelUse(u) || mapsUse(u);
       return !used;
     });
     // blockBreak [player, x, y, z, key] — before the block goes
@@ -155,6 +158,7 @@ public:
       World& w = lv.world(p->realm);
       int x = a[1], y = a[2], z = a[3];
       if (reg().block(w.getBlock(x, y, z)).has("toolBench")) toolBenchBreak(lv, w, x, y, z, p->realm);   // (what lay on it drops)
+      if (reg().block(w.getBlock(x, y, z)).has("refiner")) refinerBreak(lv, w, x, y, z);   // (what's in its hoppers and on its tray drops: sim/refiner.h)
       return campingBreak(lv, *p, x, y, z, w.getBlock(x, y, z), w.getMeta(x, y, z));
     });
     // blockPlace [player, x, y, z, key]: a block put down by hand levels no tool when broken again (sim/gear_level.h)
@@ -207,7 +211,7 @@ public:
       if (args.is_object() && args.value("k", "") == "shipTravel" && p->realm == REALM_SHIP && args.contains("to") && args["to"].is_string())
         shipTravel(lv, *p, args["to"].get<std::string>());   // (a guest at the nav table: aboard, checked)
       if (args.is_object() && args.value("k", "") == "coilBooster" && p->realm == REALM_SHIP)
-        shipFitBooster(lv, *p);   // (a guest's jump coil booster: aboard, the one in their hand, checked)
+        { if (trailIsDrive(p->held().id)) trailFitDrive(lv, *p); else shipFitBooster(lv, *p); }   // (a guest's jump coil booster or colour drive: aboard, the one in their hand, checked)
       if (args.is_object() && args.value("k", "") == "stationJob" && isStationRealm(p->realm) && args.contains("id") && args["id"].is_string())
         stationJobAct(lv, *p, args["id"].get<std::string>());
       if (args.is_object() && args.value("k", "") == "firepitSticks") {   // a guest's firestarter on sticks (sim/firestarter.cpp)

@@ -16,6 +16,7 @@
 #include "assets/local_models.h"
 #include "sim/anvil_work.h"
 #include "sim/tool_bench.h"
+#include "sim/refiner.h"
 #include "sim/enchanting.h"
 #include "sim/player.h"
 #include "sim/physics.h"
@@ -132,6 +133,10 @@ public:
     std::vector<BenchLine> bench; ivec3 benchAt(0);
     if (s.target.hit && reg().block(s.target.id).has("toolBench") && glm::distance(vec3(s.target.block) + vec3(0.5f), s.player->pos) < 6.f) {
       benchAt = s.target.block; bench = benchCard(s.world(), benchAt, s.player->held());
+    }
+    // a refiner aimed at (sim/refiner.h): what's in its hoppers, what it makes and how far it is, what's on its tray
+    if (bench.empty() && s.level && s.target.hit && reg().block(s.target.id).has("refiner") && glm::distance(vec3(s.target.block) + vec3(0.5f), s.player->pos) < 6.f) {
+      benchAt = s.target.block; bench = refinerCard(*s.level, s.world(), benchAt, s.player->held());
     }
     if (!en && !an && worldTables.empty() && bench.empty()) return;
     ContentDraw& cd = contentDraw();

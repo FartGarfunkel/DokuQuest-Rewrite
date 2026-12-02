@@ -21,6 +21,23 @@
 namespace dq::hull {
 namespace {
 
+// a holo-tube at z (hull space) in the middle of the room: a column of light from the deck up through the roof (up: the
+// host's, from its deck to its roof's top) or up out of the room's keel to head height (the room above's): four thin lit
+// bars round it and lit rings where it meets the deck and the ceiling
+void holoTube(Builder& b, const mshape::Shape& S, float z, bool up) {
+  const float r = 0.42f, y0 = up ? 0.f : shapeKeelAt(S, z), y1 = up ? shapeRoofAt(S, z) : 1.9f;
+  if (y1 <= y0) return;
+  for (int k = 0; k < 4; k++) {
+    const float a = (float)k * PI * 0.5f + PI * 0.25f;
+    const vec3 p(std::cos(a) * r, 0, z + std::sin(a) * r);
+    b.cbox(vec3(p.x, (y0 + y1) * 0.5f, p.z), AX, AY, AZ, vec3(0.03f, (y1 - y0) * 0.5f, 0.03f), 0.f, M_GLOW_AZURE);
+  }
+  for (float y : up ? std::vector<float>{0.02f, 3.25f} : std::vector<float>{0.02f}) {
+    const float yy = up ? y : 0.02f;
+    b.drum(vec3(0, yy, z), AY, AZ, 12, {{0.f, r + 0.08f, M_GLOW_AZURE}, {0.03f, r + 0.08f, M_GLOW_AZURE}, {0.03f, r - 0.02f, M_GLOW_AZURE}, {0.f, r - 0.02f, M_GLOW_AZURE}}, -1, -1);
+  }
+}
+
 void habCore(Builder& b, PartCtx& c) {
   mshape::Shape S;
   if (!c.p.contains("shape") || !mshape::shapeFrom(c.p["shape"], c.z0, S)) return;
@@ -28,9 +45,19 @@ void habCore(Builder& b, PartCtx& c) {
   if (!mshape::sectionAt(S, (S.zBack() + S.zNose()) * 0.5f, false, h) || h.size() < 5) return;
   std::vector<vec2> hi;
   mshape::sectionAt(S, (S.zBack() + S.zNose()) * 0.5f, true, hi);
+  // the passages to the rooms branching off it, or to the room it branches off (sim/ship_modules.h ShipBranch): beside, its
+  // room's wall left open over the doorway (its skirt and walls) and its flank's columns round a framed doorway through it;
+  // a holo-tube between decks drawn as a column of light (assets/ship_parts/habs.cpp holoTube)
+  std::vector<std::array<float, 3>> pass;
+  for (const json& q : c.p.value("passages", json::array())) if (q.is_array() && q.size() >= 3) pass.push_back({q[0].get<float>(), q[1].get<float>(), q[2].get<float>()});
+  for (const auto& q : pass) if (std::fabs(q[0]) == 1.f) mshape::openSpan(S, (int)q[0], q[1], q[2], {1, 2, 3}, false, true);
   moduleMesh(b, S, roomCoreLook());
   RingSpec r = ringSpecOf(c.p, S);
   r.lightCols = 0.12f; r.louvreCols = 0.07f;   // (the cabin's flanks: big plain plates, a light pair or a louvre now and then)
+  for (const auto& q : pass) {
+    if (std::fabs(q[0]) == 1.f) r.holes.push_back({(int)q[0], Hole{q[1], q[2], 0.f, 2.f, true}});
+    else holoTube(b, S, q[1] + 0.5f, q[0] > 0);
+  }
   // ---- the doorway: the big octagonal portal in its flank, its frame filling the flank's span it leaves bare
   const auto door = c.nums("door");   // side, z0, z1, the aperture's height
   const bool hasDoor = door.size() >= 4 && hi.size() >= 5;

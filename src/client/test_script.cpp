@@ -18,6 +18,8 @@
 //            container:[x,y,z],slot,item,n | blockEntity:[x,y,z],has:text | bedEye:[lo,hi] (lying in bed, your eyes' height; rel: over the anchor) | typing (the text box being edited holds it; null: none) | tooltipNear (true: a tooltip beside the pad's highlight; false: none) | nav (the highlight is on an item with this text in its label)} navlog{tag} setting{key,value} lookAt{entity,job?,dist?: aim at (and stand dist south of) the nearest creature of a type} report{near?,ents?: a type, to list where each stands} shot{path} save leave open{world} quit
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
+#include "sim/trail.h"
+#include "sim/endstory.h"
 #include "gen/galaxy.h"
 #include "ui/book_ui.h"
 #include "gen/space_bodies.h"
@@ -810,6 +812,13 @@ void runStep(App& a, const json& st1) {
       const double ly = ok ? glm::distance(g.pos, galaxyHomePos()) : -1;
       result(ok && ly >= st.value("starFromHomeAtLeast", 0.0), "the ship's star " + shipStarKey(*s->level) + " is " + std::to_string((int)std::lround(ly)) + " light-years from home");
     }
+    // the fragment trail (sim/trail.h): the fragments the rift has, the next guardian's step, the ship at a step's star
+    if (st.contains("riftFrags") && s) { const int f = riftRec(*s->level).value("frags", 0); result(f == st.value("riftFrags", 0), "the rift has drunk " + std::to_string(st.value("riftFrags", 0)) + " fragments (" + std::to_string(f) + ")"); }
+    if (st.contains("trailNext") && s) result(trailNext(*s->level) == st.value("trailNext", 0), "the trail's next step " + std::to_string(st.value("trailNext", 0)) + " (" + std::to_string(trailNext(*s->level)) + ")");
+    if (st.contains("atFragmentStar") && s) { const TrailPlan& TP = trailPlanOf(*s->level); const int k = st.value("atFragmentStar", 0); const bool ok = TP.ok() && TP.step(k) && shipStarKey(*s->level) == TP.step(k)->star;
+      result(ok, "the ship at " + trailStepName(k) + "'s star (at " + shipStarKey(*s->level) + ")"); }
+    if (st.contains("driveFitted") && s) result(shipDriveFitted(*s->level, st.value("driveFitted", std::string())), "the drive core carries the " + st.value("driveFitted", std::string()) + " drive");
+    if (st.contains("riftStageAtLeast") && s) { const int g = riftRec(*s->level).value("stage", 0); result(g >= st.value("riftStageAtLeast", 0), "the rift at stage " + std::to_string(g)); }
     if (st.contains("jumpRangeAtLeast") && s) result(shipJumpRange(*s->level) >= st.value("jumpRangeAtLeast", 0.0), "the jump range is " + std::to_string((int)std::lround(shipJumpRange(*s->level))) + " light-years");
     if (st.contains("orbit") && s) result(shipOrbitKey(*s->level) == st.value("orbit", std::string()), "the ship over " + st.value("orbit", std::string()) + " (over " + shipOrbitKey(*s->level) + ")");
     if (st.contains("fuel") && s) result(shipFuel(*s->level) == st.value("fuel", 0), "the ship's fuel " + std::to_string(st.value("fuel", 0)) + " (has " + std::to_string(shipFuel(*s->level)) + ")");
@@ -1109,9 +1118,13 @@ void runStep(App& a, const json& st1) {
     const int nMax = st.value("max", 8);   // "max": how many to list
     const bool rugs = st.value("key", "") == "rug";   // key "rug": floors with a rug on them (world/rug.h)
     std::string out; int n = 0; World& w = s->world(); ivec3 first(0, -1, 0);
+    const bool nearest = st.value("nearest", false);   // "nearest": the one nearest you (not the first in the scan), out of all within r
+    float bestD = 1e9f;
     const int yLo = st.contains("y0") ? st.value("y0", 0) : ifloor(p->pos.y) - 16;   // "y0": no lower than that (the surface's water, not the sea floor's)
-    for (int y = std::max(yLo, ifloor(p->pos.y) - 16); y <= ifloor(p->pos.y) + 16 && n < nMax; y++) for (int z = ifloor(p->pos.z) - r; z <= ifloor(p->pos.z) + r && n < nMax; z++)
-      for (int x = ifloor(p->pos.x) - r; x <= ifloor(p->pos.x) + r && n < nMax; x++) if (w.isLoaded(x, y, z) && (rugs ? isRugCoat(w.getCoat(x, y, z)) : w.getBlock(x, y, z) == want)) { if (first.y < 0) first = ivec3(x, y, z); out += " " + std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(z) + "/m" + std::to_string(w.getMeta(x, y, z));
+    for (int y = std::max(yLo, ifloor(p->pos.y) - 16); y <= ifloor(p->pos.y) + 16 && (n < nMax || nearest); y++) for (int z = ifloor(p->pos.z) - r; z <= ifloor(p->pos.z) + r && (n < nMax || nearest); z++)
+      for (int x = ifloor(p->pos.x) - r; x <= ifloor(p->pos.x) + r && (n < nMax || nearest); x++) if (w.isLoaded(x, y, z) && (rugs ? isRugCoat(w.getCoat(x, y, z)) : w.getBlock(x, y, z) == want)) {
+          if (nearest) { const float dd = glm::distance(vec3(x, y, z) + vec3(0.5f), p->pos); if (dd < bestD) { bestD = dd; first = ivec3(x, y, z); } if (n >= nMax) continue; }
+          if (first.y < 0) first = ivec3(x, y, z); out += " " + std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(z) + "/m" + std::to_string(w.getMeta(x, y, z));
           if (const json* e = w.blockEntity(x, y, z); e && e->contains("items") && (*e)["items"].is_array()) { int k = 0; for (auto& it : (*e)["items"]) k += !it.is_null(); out += "/items" + std::to_string(k); }   // (what it holds)
           n++; }
     DQ_LOG("test: find %s:%s", st.value("key", "stone").c_str(), out.c_str());

@@ -111,6 +111,9 @@ public:
       const BlockId id = R.blockId(f.value("block", std::string()));
       if (id) decor.push_back(floraOf(id, f));
     }
+    // the four basics' deposits (data/space/planet_kinds.json resources.basics, tools/port/items_space.py: a rolled world's
+    // land out in the open galaxy names them, gen/planet_record.cpp)
+    for (const json& f : L.value("basics", json::array())) if (const BlockId id = R.blockId(f.value("block", std::string()))) basics.push_back(floraOf(id, f));
     if (L.contains("caves")) { const json& c = L["caves"]; caves = true; vScale = c.value("scale", 32.0); vThr = c.value("threshold", 0.65); vFrom = c.value("from", 6); vUnder = c.value("under", 10); vLava = c.value("lava", -1); }
     for (const json& o : L.value("ores", json::array())) ores.push_back({B(o.value("block", "iron_ore")), o.value("from", 0), o.value("to", 255), o.value("per", 1.0), o.value("size", 4), o.value("craterFloor", false)});
     bedrock = B("bedrock"); lava = B("lava");
@@ -285,10 +288,11 @@ public:
     }
     veins(c, H, into);
     plants(c, H, into);
-    places(c);
+    double HFa[16][16]; std::memcpy(HFa, HF, sizeof HFa);   // (an arena's floor flattens the land's own top under it)
+    places(c, HFa);
     sites(c);
     lair(c);
-    landOf(c, HF);   // (the smooth land fill: the ground near its height from its fraction; arches, blobs and hollows from their blocks)
+    landOf(c, HFa);   // (the smooth land fill: the ground near its height from its fraction; arches, blobs and hollows from their blocks)
   }
 
   void generate(Chunk& c) override {
@@ -327,7 +331,7 @@ public:
     }
     veins(c, H, into);
     plants(c, H, into);
-    places(c);
+    places(c, HF);
     landOf(c, HF);
   }
   // A Smooth world's land (gen/land_density.h): the chunk's blocks handed to the land fill with this world's own shape near
@@ -383,6 +387,7 @@ public:
   void plants(Chunk& c, const int H[16][16], const double into[16][16]) const {
     if (!decor.empty()) place(c, H, into, decor, 7717);
     if (!flora.empty()) place(c, H, into, flora, 7703);
+    for (size_t i = 0; i < basics.size(); i++) place(c, H, into, {basics[i]}, 7741 + 131 * (int)i);   // (after the plants, each deposit on a stream of its own: they stand where they stood)
   }
   void place(Chunk& c, const int H[16][16], const double into[16][16], const std::vector<Flora>& list, int salt) const {
     const Registry& R = reg();
@@ -436,12 +441,13 @@ public:
     int n = 0; for (auto& [k, c] : L) if (reg().item(k) && n < 27) items[n++] = ItemStack(k, c).toJson();
     return json{{"type", "chest"}, {"items", items}};
   }
-  void places(Chunk& c) const {
+  void places(Chunk& c, double (*top)[16] = nullptr) const {
     if (!C.places.is_array() || C.places.empty()) return;
     const int bx = c.cx * 16, bz = c.cz * 16;
     Put P{c, bx, bz};
     for (const json& pl : C.places) {
       const std::string kind = pl.value("kind", std::string());
+      if (kind == "arena") { arena(P, pl, top); continue; }
       if (pl.contains("x")) { const int x = pl.value("x", 0), z = pl.value("z", 0); if (std::abs(x - bx - 8) < 40 && std::abs(z - bz - 8) < 40) build(P, kind, x, z); continue; }
       const int cell = std::max(64, pl.value("cell", 448));
       const double chance = pl.value("chance", 0.5);
@@ -451,6 +457,51 @@ public:
         if ((h & 1023) / 1023.0 >= chance) continue;
         const int x = cx * cell + 24 + (int)((h >> 10) % (u32)(cell - 48)), z = cz * cell + 24 + (int)((h >> 20) % (u32)(cell - 48));
         if (std::abs(x - bx - 8) < 24 && std::abs(z - bz - 8) < 24) build(P, kind, x, z);
+      }
+    }
+  }
+  // a fragment guardian's arena (gen/trail.h; sim/trail.cpp wakes it): a round floor of the world's own ground set level
+  // into the land (out of any sea), the land eased down or up to it all round, ten rift-stone pillars standing round its rim
+  // and rift crystal formations clustered within (low-poly decor, render/mesh_decor.cpp); its middle clear for the guardian.
+  // top: the land's own top here, flattened to match
+  void arena(Put& P, const json& pl, double (*top)[16]) const {
+    const int x0 = pl.value("x", 0), z0 = pl.value("z", 0), r = std::clamp(pl.value("r", 22), 8, 30), k = pl.value("step", 1), skirt = 7;
+    if (std::abs(x0 - P.bx - 8) > r + skirt + 8 || std::abs(z0 - P.bz - 8) > r + skirt + 8) return;
+    const Registry& R = reg();
+    auto B = [&](const char* key) { const BlockId b = R.blockId(key); return b ? b : R.blockId("stone"); };
+    int F = (int)std::floor(height(x0, z0));
+    if (fluid) F = std::max(F, fluidLevel + 1);
+    F = std::clamp(F, 12, 226);
+    const BlockId body = rock.empty() ? B("stone") : rock[0].id;
+    for (int dz = -r - skirt; dz <= r + skirt; dz++) for (int dx = -r - skirt; dx <= r + skirt; dx++) {
+      const int x = x0 + dx, z = z0 + dz;
+      if (!P.in(x, z)) continue;
+      const float d = std::hypot((float)dx, (float)dz);
+      if (d > r + skirt + 0.5f) continue;
+      const int hc = (int)std::floor(height(x, z));
+      int fy = F;   // this column's top
+      if (d > r + 0.5f) {   // the skirt: the land eased to the floor
+        const float t = std::clamp((d - r) / (float)skirt, 0.f, 1.f), e = t * t * (3 - 2 * t);
+        fy = (int)std::lround(F + (std::max(hc, fluid ? fluidLevel : 0) - F) * e);
+      }
+      // the world's own ground on top (its ground's layers here), its rock under
+      const std::vector<Layer>& gl = grid ? groundAt(x, z, fy) : surface;
+      int depth = 0;
+      for (int y = fy; y >= std::min(hc, fy) - 3; y--, depth++) {
+        BlockId b = body; int dd = depth;
+        for (const Layer& l : gl) { if (dd < l.depth) { b = l.id; break; } dd -= l.depth; }
+        P.set(x, y, z, b);
+      }
+      for (int y = fy + 1; y <= std::max(hc, fy) + 3 && y <= fy + 24; y++) P.set(x, y, z, fluid && y <= fluidLevel ? fluid : AIR);
+      if (top) { const int lx = x - P.bx, lz = z - P.bz; top[lz][lx] = fy + 0.5; }
+    }
+    for (int i = 0; i < 10; i++) {   // the pillars round its rim, crystal formations clustered at every other's foot and within
+      const float a = i * TAU / 10 + k * 0.37f;
+      const int px = x0 + (int)std::lround(std::cos(a) * (r - 0.5f)), pz = z0 + (int)std::lround(std::sin(a) * (r - 0.5f));
+      P.set(px, F + 1, pz, B("rift_pillar"));
+      if (i % 2) {
+        P.set(x0 + (int)std::lround(std::cos(a) * (r - 2.5f)), F + 1, z0 + (int)std::lround(std::sin(a) * (r - 2.5f)), B("rift_formation"));
+        P.set(x0 + (int)std::lround(std::cos(a + 0.18f) * r * 0.62f), F + 1, z0 + (int)std::lround(std::sin(a + 0.18f) * r * 0.62f), B("rift_formation"));
       }
     }
   }
@@ -753,7 +804,7 @@ private:
   BlockId bedrock = 0, lava = 0;
   BlockId deck = 0; double deckLevel = 92, deckAmp = 5, deckScale = 80;
   bool islands = false; int iCell = 72; double iChance = 0.8, iRMin = 9, iRMax = 24, iYMin = 108, iYMax = 168, iDepth = 1;
-  std::vector<Flora> flora, decor;
+  std::vector<Flora> flora, decor, basics;
   mutable std::mutex siteMx; mutable std::unordered_map<u64, u8> siteMemoMap;   // (sitesIn's answers by place)
   mutable std::once_flag padOnce; mutable int padX = 0, padZ = 0;   // (the landing ground: found once, the first time asked)
   static Flora floraOf(BlockId id, const json& f) {

@@ -16,6 +16,18 @@
     "item": "air_canister",
     "n": 2,
     "price": 4
+   },
+   {
+    "item": "air_gel",
+    "n": 2,
+    "price": 10,
+    "itemsSpace": true
+   },
+   {
+    "item": "packed_biomass",
+    "n": 4,
+    "price": 10,
+    "itemsSpace": true
    }
   ],
   "buys": [
@@ -33,6 +45,18 @@
     "item": "gas_cell",
     "n": 1,
     "price": 4
+   },
+   {
+    "item": "biomass",
+    "n": 8,
+    "price": 6,
+    "itemsSpace": true
+   },
+   {
+    "item": "aerium",
+    "n": 4,
+    "price": 6,
+    "itemsSpace": true
    }
   ]
  },
@@ -350,6 +374,36 @@
     "item": "mod_spore_filter",
     "n": 1,
     "price": 16
+   },
+   {
+    "item": "air_gel",
+    "n": 2,
+    "price": 10,
+    "itemsSpace": true
+   },
+   {
+    "item": "thermal_pack",
+    "n": 2,
+    "price": 18,
+    "itemsSpace": true
+   },
+   {
+    "item": "rad_flush",
+    "n": 1,
+    "price": 12,
+    "itemsSpace": true
+   },
+   {
+    "item": "toxin_filter",
+    "n": 2,
+    "price": 16,
+    "itemsSpace": true
+   },
+   {
+    "item": "med_patch",
+    "n": 2,
+    "price": 14,
+    "itemsSpace": true
    }
   ],
   "buys": [
@@ -357,6 +411,12 @@
     "item": "breathleaf",
     "n": 4,
     "price": 3
+   },
+   {
+    "item": "salt_crystal",
+    "n": 4,
+    "price": 6,
+    "itemsSpace": true
    }
   ]
  },
@@ -397,6 +457,12 @@
     "item": "tool_bench",
     "n": 1,
     "price": 18
+   },
+   {
+    "item": "field_refiner",
+    "n": 1,
+    "price": 24,
+    "itemsSpace": true
    }
   ],
   "buys": [
@@ -404,6 +470,12 @@
     "item": "ship_scrap",
     "n": 8,
     "price": 4
+   },
+   {
+    "item": "metal_plating",
+    "n": 4,
+    "price": 10,
+    "itemsSpace": true
    }
   ]
  },
@@ -451,6 +523,12 @@
     "n": 1,
     "price": 60,
     "roll": "ship"
+   },
+   {
+    "item": "flux_core",
+    "n": 1,
+    "price": 48,
+    "itemsSpace": true
    }
   ],
   "buys": [
@@ -458,6 +536,24 @@
     "item": "logic_core",
     "n": 1,
     "price": 10
+   },
+   {
+    "item": "data_shard",
+    "n": 1,
+    "price": 10,
+    "itemsSpace": true
+   },
+   {
+    "item": "micro_chip",
+    "n": 1,
+    "price": 12,
+    "itemsSpace": true
+   },
+   {
+    "item": "logic_lattice",
+    "n": 1,
+    "price": 60,
+    "itemsSpace": true
    }
   ]
  },
@@ -487,6 +583,36 @@
     "item": "fuel_cell",
     "n": 2,
     "price": 5
+   },
+   {
+    "item": "metal_plating",
+    "n": 4,
+    "price": 12,
+    "itemsSpace": true
+   },
+   {
+    "item": "carbon_weave",
+    "n": 2,
+    "price": 8,
+    "itemsSpace": true
+   },
+   {
+    "item": "seal_strip",
+    "n": 2,
+    "price": 8,
+    "itemsSpace": true
+   },
+   {
+    "item": "wiring_loom",
+    "n": 1,
+    "price": 10,
+    "itemsSpace": true
+   },
+   {
+    "item": "micro_chip",
+    "n": 1,
+    "price": 18,
+    "itemsSpace": true
    }
   ],
   "buys": [
@@ -514,6 +640,36 @@
     "item": "frost_chunk",
     "n": 2,
     "price": 4
+   },
+   {
+    "item": "iron_dust",
+    "n": 8,
+    "price": 6,
+    "itemsSpace": true
+   },
+   {
+    "item": "salt_crystal",
+    "n": 4,
+    "price": 6,
+    "itemsSpace": true
+   },
+   {
+    "item": "ore_concentrate",
+    "n": 1,
+    "price": 10,
+    "itemsSpace": true
+   },
+   {
+    "item": "fastener_kit",
+    "n": 1,
+    "price": 10,
+    "itemsSpace": true
+   },
+   {
+    "item": "ration_crate",
+    "n": 1,
+    "price": 10,
+    "itemsSpace": true
    }
   ]
  },
@@ -544,6 +700,18 @@
     "item": "fire_opal",
     "n": 1,
     "price": 18
+   },
+   {
+    "item": "rubrite_shard",
+    "n": 2,
+    "price": 30,
+    "itemsSpace": true
+   },
+   {
+    "item": "prism_alloy",
+    "n": 1,
+    "price": 16,
+    "itemsSpace": true
    }
   ],
   "buys": [
@@ -561,6 +729,30 @@
     "item": "fire_opal",
     "n": 1,
     "price": 12
+   },
+   {
+    "item": "star_pearl",
+    "n": 1,
+    "price": 9,
+    "itemsSpace": true
+   },
+   {
+    "item": "cut_geode",
+    "n": 1,
+    "price": 26,
+    "itemsSpace": true
+   },
+   {
+    "item": "builder_idol",
+    "n": 1,
+    "price": 66,
+    "itemsSpace": true
+   },
+   {
+    "item": "heartsteel_billet",
+    "n": 1,
+    "price": 66,
+    "itemsSpace": true
    }
   ]
  },
@@ -595,6 +787,18 @@
     "item": "fuel_tank",
     "n": 1,
     "price": 24
+   },
+   {
+    "item": "refinery",
+    "n": 1,
+    "price": 32,
+    "itemsSpace": true
+   },
+   {
+    "item": "field_refiner",
+    "n": 1,
+    "price": 24,
+    "itemsSpace": true
    }
   ],
   "buys": [
