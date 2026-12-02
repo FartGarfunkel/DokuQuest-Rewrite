@@ -256,8 +256,9 @@ void runStep(App& a, const json& st) {
   } else if (op == "fill" && s) {
     ivec3 a0 = at(st, "from"), a1 = at(st, "to"); BlockId id = reg().blockId(st.value("key", "air"));
     if (!id && st.value("key", "air") != "air") { result(false, "fill: no block called " + st.value("key", "")); return; }
+    const BlockId only = st.contains("only") ? reg().blockId(st.value("only", std::string())) : (BlockId)0;   // "only": that block's cells alone (a post broken wherever it stood)
     for (int x = std::min(a0.x, a1.x); x <= std::max(a0.x, a1.x); x++) for (int y = std::min(a0.y, a1.y); y <= std::max(a0.y, a1.y); y++)
-      for (int z = std::min(a0.z, a1.z); z <= std::max(a0.z, a1.z); z++) s->world().setBlock(x, y, z, id, (u8)st.value("meta", 0));
+      for (int z = std::min(a0.z, a1.z); z <= std::max(a0.z, a1.z); z++) if (!only || s->world().getBlock(x, y, z) == only) s->world().setBlock(x, y, z, id, (u8)st.value("meta", 0));
   } else if (op == "landRamp" && s) {   // landRamp{from, to (rel), slope, key}: Smooth land from `from` (its surface at from.y) rising `slope` a block along +x, over the box
     ivec3 a0 = at(st, "from"), a1 = at(st, "to"); BlockId id = reg().blockId(st.value("key", "grass"));
     if (!id) id = reg().blockId("stone");
