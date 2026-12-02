@@ -16,6 +16,7 @@
 #include "sim/combat_rpg.h"
 #include "sim/magic.h"
 #include "sim/tech.h"
+#include "sim/hip_swing.h"
 #include "sim/clothing.h"
 #include "sim/suit.h"
 #include "sim/events.h"
@@ -210,6 +211,53 @@ int main(int argc, char** argv) {
   p.tech[TECH_HEAD] = ItemStack("tech_scanner", 1);
   auto q3 = std::make_unique<Player>(); q3->load(p.save());
   check(q3->tech.size() == TECH_SLOTS && q3->tech[TECH_HEAD].id == "tech_scanner", "the fitted tech is saved with the character");
+
+  // ---- the tablet at the hip: a damped pendulum from its carabiner (sim/hip_swing.h)
+  {
+    const vec3 Fw(0, 0, -1), Ou(-1, 0, 0), Up(0, 1, 0);   // facing -z, the tablet on the left (-x), up
+    auto run = [&](HipSwing& s, double& tt, glm::dvec3& x, glm::dvec3 vel, double secs, float walk = 0, float minPh = 9, float* maxTh = nullptr) {
+      for (double e = 0; e < secs; e += 1 / 60.0) {
+        tt += 1 / 60.0; x += vel / 60.0;
+        hipSwingStep(s, tt, x, Fw, Ou, Up, (float)tt * 9.f, walk);
+        if (maxTh) *maxTh = std::max(*maxTh, std::fabs(s.th));
+        minPh = std::min(minPh, s.ph);
+      }
+      return minPh;
+    };
+    HipSwing s; double tt = 0; glm::dvec3 x(0, 1, 0);
+    run(s, tt, x, glm::dvec3(0), 4);
+    check(std::fabs(s.th) < 0.01f && std::fabs(s.ph - HIP_THIGH_ANGLE) < 0.01f && std::fabs(s.bob) < 0.002f, "still: it hangs straight down against the thigh (" + F(s.th) + ", " + F(s.ph) + ")");
+    float mt = 0;
+    run(s, tt, x, glm::dvec3(0, 0, -4.3), 3, 1.f, 9, &mt);
+    check(mt > 0.05f && mt < 0.96f, "walking: it swings with the stride (" + F(mt) + " rad at most)");
+    float peak = 0;
+    for (int i = 0; i < 20; i++) { tt += 1 / 60.0; hipSwingStep(s, tt, x, Fw, Ou, Up, 0, 0); peak = std::max(peak, s.th); }
+    check(peak > 0.1f, "stopping short: it swings on forward (" + F(peak) + " rad)");
+    run(s, tt, x, glm::dvec3(0), 5);
+    check(std::fabs(s.th) < 0.02f, "...and settles again (" + F(s.th) + ")");
+    float lowest = 9;
+    for (int i = 0; i < 40; i++) {   // the body flung toward the tablet's side, then back hard: it must not pass into the leg
+      tt += 1 / 60.0; x += glm::dvec3(i < 20 ? -0.2 : 0.2, 0, 0);
+      hipSwingStep(s, tt, x, Fw, Ou, Up, 0, 0); lowest = std::min(lowest, s.ph);
+    }
+    check(lowest >= HIP_THIGH_ANGLE - 1e-4f, "turning hard either way: it never swings into the leg (" + F(lowest) + " >= " + F(HIP_THIGH_ANGLE) + ")");
+    {   // walking: the thigh swings forward under it each stride and pushes it out; it never hangs inside the thigh
+      float worst = 9, most = 0;
+      for (int i = 0; i < 180; i++) {
+        tt += 1 / 60.0; const float th = std::max(0.f, 0.45f * std::sin((float)tt * 9.f));
+        hipSwingStep(s, tt, x, Fw, Ou, Up, (float)tt * 9.f, 1.f, th);
+        worst = std::min(worst, s.ph - (HIP_THIGH_ANGLE + th)); most = std::max(most, s.ph);
+      }
+      check(worst >= -1e-4f && most > HIP_THIGH_ANGLE + 0.4f, "the thigh coming forward pushes it out, never through it (" + F(worst) + ", out to " + F(most) + ")");
+    }
+    run(s, tt, x, glm::dvec3(0), 4);
+    float bobMax = 0;   // a landing: falling, then stopped on the ground
+    for (int i = 0; i < 30; i++) { tt += 1 / 60.0; x += glm::dvec3(0, -0.25, 0); hipSwingStep(s, tt, x, Fw, Ou, Up, 0, 0); }
+    for (int i = 0; i < 30; i++) { tt += 1 / 60.0; hipSwingStep(s, tt, x, Fw, Ou, Up, 0, 0); bobMax = std::max(bobMax, s.bob); }
+    check(bobMax > 0.005f, "landing from a fall: the strap gives and it bobs (" + F(bobMax) + " blocks)");
+    vec3 down, normal; hipSwingFrame(s, Fw, Ou, Up, down, normal);
+    check(glm::dot(down, -Up) > 0.9f && glm::dot(normal, Ou) > 0.9f, "it hangs upright, its screen turned out from the leg");
+  }
 
   printf("\n%d passed, %d failed\n", passes, fails);
   return fails;

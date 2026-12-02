@@ -42,6 +42,7 @@ void woodCrateP(lpi::Kit& K); void containerTealP(lpi::Kit& K); void containerRe
 void bunkFootP(lpi::Kit& K); void bunkHeadP(lpi::Kit& K); void bunkTopFootP(lpi::Kit& K); void bunkTopHeadP(lpi::Kit& K);
 void kitLocker(lpi::Kit& K); void wallLantern(lpi::Kit& K); void toolRackP(lpi::Kit& K);
 void menuTablet(lpi::Kit& K);   // the tablet the menus are held up on (assets/prop_tablet.cpp)
+void tabletClip(lpi::Kit& K); void tabletStrap(lpi::Kit& K);   // the carabiner it hangs from at the hip, its lanyard
 
 const std::vector<dq::PropScreen>& helmScreens();
 // the computers, screens, lights and clutter (assets/prop_computers.cpp)

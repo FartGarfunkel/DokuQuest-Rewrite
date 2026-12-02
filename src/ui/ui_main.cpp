@@ -448,8 +448,13 @@ static void glassTabs(App& a, const std::string& current, ImVec2 o, ImVec2 b) {
     const bool on = v[i].key == current, off = v[i].can && !v[i].can(a);
     const ImVec2 p[4] = {ImVec2(x + skew, y), ImVec2(x + w + skew, y), ImVec2(x + w - skew, y + h), ImVec2(x - skew, y + h)};
     const bool hot = m.x >= x && m.x < x + w && m.y >= y && m.y < y + h;
-    dl->AddConvexPolyFilled(p, 4, on ? IM_COL32(52, 150, 226, 225) : hot ? IM_COL32(120, 200, 255, 80) : IM_COL32(110, 180, 235, 34));
-    dl->AddPolyline(p, 4, on ? IM_COL32(225, 246, 255, 245) : IM_COL32(150, 215, 255, off ? 70 : 160), ImDrawFlags_Closed, std::max(1.f, (on ? 0.9f : 0.6f) * k));
+    // each key glows: the open one bright, lit through; the others a cyan line with a soft glow round it
+    const ImU32 glow = on ? IM_COL32(90, 200, 255, 70) : IM_COL32(90, 190, 255, off ? 10 : hot ? 46 : 26);
+    dl->AddPolyline(p, 4, glow, ImDrawFlags_Closed, std::max(2.f, (on ? 3.2f : 2.2f) * k));
+    dl->AddPolyline(p, 4, (glow & ~IM_COL32_A_MASK) | ((ImU32)((glow >> IM_COL32_A_SHIFT) * 2) << IM_COL32_A_SHIFT), ImDrawFlags_Closed, std::max(1.5f, (on ? 1.8f : 1.2f) * k));
+    dl->AddConvexPolyFilled(p, 4, on ? IM_COL32(40, 150, 240, 235) : hot ? IM_COL32(110, 200, 255, 90) : IM_COL32(90, 170, 240, 46));
+    if (on) { const ImVec2 hi[4] = {p[0], p[1], ImVec2((p[1].x + p[2].x) * 0.5f, (p[1].y + p[2].y) * 0.5f), ImVec2((p[0].x + p[3].x) * 0.5f, (p[0].y + p[3].y) * 0.5f)}; dl->AddConvexPolyFilled(hi, 4, IM_COL32(170, 230, 255, 60)); }
+    dl->AddPolyline(p, 4, on ? IM_COL32(230, 250, 255, 255) : IM_COL32(150, 220, 255, off ? 70 : 190), ImDrawFlags_Closed, std::max(1.f, (on ? 1.0f : 0.7f) * k));
     const float is = h * 0.8f;
     drawIcon(dl, tabIcon(v[i].key), ImVec2(std::round(x + (w - is) * 0.5f), std::round(y + (h - is) * 0.5f)), is, off ? 0.35f : on || hot ? 1.f : 0.8f);
     if (on) { curName = v[i].name; dl->AddRectFilled(ImVec2(x + w * 0.3f, y + h + 1.2f * k), ImVec2(x + w * 0.7f, y + h + 1.9f * k), IM_COL32(255, 206, 110, 230)); }
