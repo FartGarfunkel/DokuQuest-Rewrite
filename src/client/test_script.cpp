@@ -686,6 +686,16 @@ void runStep(App& a, const json& st1) {
   } else if (op == "deal" && s && p) {   // deal{stall, index}: buy (or sell) once at the waystation (sim/station.h)
     const bool ok = stationDeal(*s->level, *p, st.value("stall", std::string("depot")), st.value("index", 0));
     result(ok == st.value("expect", true), "a deal at the " + st.value("stall", std::string("depot")) + (ok ? " made" : " refused"));
+  } else if (op == "behind" && s && p) {   // behind{dist}: stand that far behind the nearest other player, looking at their head (their back to you)
+    Entity* best = nullptr; float bd = 1e9f;
+    for (auto& e : s->level->entities()) if (e && !e->removed && e.get() != p && e->realm == p->realm && e->isPlayer()) { const float d = glm::distance(e->pos, p->pos); if (d < bd) { bd = d; best = e.get(); } }
+    if (!best) { result(false, "behind: no other player here"); return; }
+    const vec3 fwd(-std::sin(best->yaw), 0, -std::cos(best->yaw));
+    p->pos = best->pos - fwd * st.value("dist", 2.5f); p->vel = vec3(0); p->prevPos = p->pos;
+    const vec3 d = best->pos + vec3(0, 1.5f, 0) - (p->pos + vec3(0, p->eye, 0));
+    p->yaw = std::atan2(-d.x, -d.z); p->pitch = std::atan2(d.y, std::hypot(d.x, d.z));
+  } else if (op == "suit" && p) {   // suit{tank}: the helmet's tank set to that many seconds of air (sim/suit.h; shots of a low tank)
+    if (st.contains("tank")) p->suitTank = st.value("tank", -1.f);
   } else if (op == "aimSlot" && s && p) {   // aimSlot{x,y,z (rel), slot}: look at a store's slot as a hand would reach it (sim/chest_work.h chestSlotAim)
     const ivec3 b = at(st); const vec3 t = chestSlotAim(s->world(), b, st.value("slot", 0));
     const vec3 d = glm::normalize(t - (p->pos + vec3(0, p->eye, 0)));
@@ -773,6 +783,11 @@ void runStep(App& a, const json& st1) {
     if (st.contains("adrift") && p) result(p->adrift == st.value("adrift", true), std::string(st.value("adrift", true) ? "floating" : "not floating") + (p->adrift ? " (floating)" : " (not floating)"));
     if (st.contains("yAbove") && p) result(p->pos.y > st.value("yAbove", 0.f), "higher than " + strFormat("%g", st.value("yAbove", 0.f)) + " (" + strFormat("%.2f", p->pos.y) + ")");
     if (st.contains("visor") && p) result(p->visorDown == st.value("visor", false), std::string("the visor ") + (st.value("visor", false) ? "down" : "up") + " (" + (p->visorDown ? "down" : "up") + ")");
+    if (st.contains("othersAirBelow") && s && p) {   // the nearest other player's air as we're told it (Player::airPct: net/)
+      const Player* o = nullptr; float bd = 1e9f;
+      for (auto& e : s->level->entities()) if (e && !e->removed && e.get() != p && e->isPlayer() && glm::distance(e->pos, p->pos) < bd) { bd = glm::distance(e->pos, p->pos); o = static_cast<const Player*>(e.get()); }
+      result(o && o->airPct < st.value("othersAirBelow", 100), std::string("the other player's air under ") + std::to_string(st.value("othersAirBelow", 100)) + "% (" + (o ? std::to_string(o->airPct) + "%" : std::string("no one")) + ")");
+    }
     if (st.contains("tankBelow") && p) result(p->suitTank < st.value("tankBelow", 0.f), "the helmet's tank under " + strFormat("%g", st.value("tankBelow", 0.f)) + " (" + strFormat("%.1f", p->suitTank) + ")");
     if (st.contains("tankAbove") && p) result(p->suitTank > st.value("tankAbove", 0.f), "the helmet's tank over " + strFormat("%g", st.value("tankAbove", 0.f)) + " (" + strFormat("%.1f", p->suitTank) + ")");
     // the air line (sim/air_lines.h): on it or not; how many tether posts carry air here

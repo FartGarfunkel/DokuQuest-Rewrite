@@ -87,6 +87,7 @@ struct CharWear {
   std::vector<std::string> carried; // carried.js: hotbar things not in the hand (third person)
   std::vector<std::string> carriedModel;   // each one's own model (a mixed or gemmed blade's: partToolModelKey), "" = the item's
   bool hatItem = false;             // the helmet slot holds a hat (no 3D-look hiding under it)
+  int airPct = -1; u8 airFlags = 0;  // the wearer's air as they've told it (sim/air_lines.h): a suit helmet's O2 light bar (-1: none shown)
 };
 // p's equipment slots (Player::cape/back/hook or the inventory's Player::data copies, whichever holds the stack)
 std::string wornItem(const Player& p, const char* slot);

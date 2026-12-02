@@ -168,6 +168,15 @@ void helmet(Kit& K, const Paints& P) {
   K.ball(vec3(-6.6f, 9.3f, 2.4f), vec3(0.35f), P.glowC, 2, 6);
 }
 
+// the O2 light bar on the helmet's back (sim/visor.h o2Bar): a dark strip on the back facet of the bowl, and its five cells
+// (k 0..4 left to right as seen from behind; c: o dark, g green, a amber, r red, the lit ones glowing), each its own model so
+// the body draws the ones the wearer's air lights (render/char_layer.cpp)
+void o2Housing(Kit& K, const Paints& P) { flatBox(K, vec3(0, 4.1f, 5.7f), vec3(1.5f, 0.9f, 0.07f), P.dark); }
+void o2Cell(Kit& K, const Paints& P, int k, char c) {
+  const int paint = c == 'g' ? K.paint(glowP(RGB(96, 236, 124))) : c == 'a' ? P.glowB : c == 'r' ? P.glowC : K.paint(flatP(RGB(34, 38, 44)));
+  flatBox(K, vec3(-1.12f + k * 0.56f, 4.1f, 5.8f), vec3(0.24f, 0.62f, 0.05f), paint);   // (filling from the left as you see it from behind)
+}
+
 void collar(Kit& K, const Paints& P) {
   ringBand(K, 10.9f, 12.9f, 5.0f, 3.6f, 0.9f, P.dark);
   ringBand(K, 12.3f, 13.1f, 5.25f, 3.85f, 0.6f, P.metal);
@@ -266,6 +275,8 @@ bool buildSuitPiece(const std::string& look, const std::string& piece, float aw,
   else if (piece == "cuff") cuff(K, P, aw);
   else if (piece == "knee") knee(K, P);
   else if (piece == "bootcuff") bootCuff(K, P);
+  else if (piece == "o2bar") o2Housing(K, P);
+  else if (piece.size() == 8 && piece.compare(0, 6, "o2cell") == 0 && piece[6] >= '0' && piece[6] < '5') o2Cell(K, P, piece[6] - '0', piece[7]);
   else return false;
   if (K.quads.empty()) return false;
   Kit::Finish f; f.sz = 1;
