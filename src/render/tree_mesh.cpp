@@ -249,14 +249,17 @@ bool emitLeafCluster(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x,
   const okit::Palette& pal = okit::cachedPalette(c, tile);
   const vec3 mid(x + 0.5f, y + 0.5f, z + 0.5f);
   const u8 mat = Mat::Cutout | Mat::NoRelief;
-  const int lat = c.opt.foliage >= 2 && open >= 2 ? 3 : 2, lon = open >= 3 ? 7 : 6;
-  const vec3 ctr = mid + vec3(h01(wx, wy, wz, 30) - 0.5f, (h01(wx, wy, wz, 40) - 0.5f) * 0.6f, h01(wx, wy, wz, 50) - 0.5f) * 0.22f;
-  const vec3 rad(0.6f + 0.12f * h01(wx, wy, wz, 60), 0.5f + 0.1f * h01(wx, wy, wz, 61), 0.6f + 0.12f * h01(wx, wy, wz, 62));
+  // (three bands, never two: two made each clump a double pyramid, and a crown a field of points in rows; set off its
+  // cell's middle and sized by its place so the rows break up, its underside flatter than its top)
+  const int lat = 3, lon = open >= 3 ? 6 : 5;
+  const vec3 ctr = mid + vec3(h01(wx, wy, wz, 30) - 0.5f, (h01(wx, wy, wz, 40) - 0.5f) * 0.5f, h01(wx, wy, wz, 50) - 0.5f) * 0.38f;
+  const vec3 rad(0.58f + 0.2f * h01(wx, wy, wz, 60), 0.5f + 0.14f * h01(wx, wy, wz, 61), 0.58f + 0.2f * h01(wx, wy, wz, 62));
   const float twist = h01(wx, wy, wz, 9) * TAU_F;
   auto pt = [&](int i, int j) {
     const float th = 3.14159265f * i / lat, ph = TAU_F * j / lon + twist + (i & 1) * (TAU_F * 0.5f / lon);
-    const float k = 1.f + (h01(wx * 7 + i, wy * 5 + j, wz, 70) - 0.5f) * 0.18f * (i > 0 && i < lat);   // (lumpy)
-    return ctr + vec3(std::sin(th) * std::cos(ph) * rad.x * k, -std::cos(th) * rad.y * k, std::sin(th) * std::sin(ph) * rad.z * k);
+    const float k = 1.f + (h01(wx * 7 + i, wy * 5 + j, wz, 70) - 0.5f) * 0.22f * (i > 0 && i < lat);   // (lumpy)
+    const float down = -std::cos(th) < 0 ? 0.72f : 1.f;
+    return ctr + vec3(std::sin(th) * std::cos(ph) * rad.x * k, -std::cos(th) * rad.y * k * down, std::sin(th) * std::sin(ph) * rad.z * k);
   };
   for (int i = 0; i < lat; i++) for (int j = 0; j < lon; j++) {
     const vec3 q[4] = {pt(i, j), pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j)};
