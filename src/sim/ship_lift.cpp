@@ -1,5 +1,6 @@
 // sim/ship_lift.cpp — see ship_lift.h.
 #include "sim/ship_lift.h"
+#include "sim/content.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/ship_modules.h"
@@ -26,7 +27,20 @@ void setHatch(World& w, ivec3 h, bool open) {
   if (want != m) w.setBlock(h.x, h.y, h.z, b, want, SetFlags::Urgent);
 }
 
+// the hatch opened or shut for a ride: here, and a guest's on the host as well (sim/content.cpp)
+void hatchFor(Level& lv, Player& p, World& w, ivec3 h, bool open) {
+  setHatch(w, h, open);
+  if (lv.isRemote()) contentAction(lv, p, "shipHatch", json{{"open", open}});
+}
+
 } // namespace
+
+void shipLiftHatchAct(Level& lv, Player& p, bool open) {
+  if (p.realm != REALM_SHIP) return;
+  const ShipLift L = shipLiftOf(lv);
+  if (!L.has || std::fabs(p.pos.x - L.centre.x) > 6 || std::fabs(p.pos.z - L.centre.z) > 6) return;
+  setHatch(lv.world(REALM_SHIP), L.hatch, open);
+}
 
 ShipLift shipLiftOf(Level& lv) {
   ShipLift L;
@@ -78,7 +92,7 @@ bool shipLiftRide(Level& lv, Player& p, const PlayerInput& in, float dt) {
     else if ((in.sneak || in.usePressed || hatchOpen(w, L.hatch)) && std::fabs(p.pos.y - deck) < 0.6f && (int)std::floor(p.pos.x) == L.hatch.x && (int)std::floor(p.pos.z) == L.hatch.z) { r.t = 1; r.dir = -1; }   // (on the hatch, crouching or using it: down)
     else return false;
     it = g_rides.emplace(p.id, r).first;
-    setHatch(w, L.hatch, true);
+    hatchFor(lv, p, w, L.hatch, true);
     if (lv.fx) lv.fx->sound("piston", p.pos, 16, 0.5f, 0.8f);
   }
   Ride& r = it->second;
@@ -91,7 +105,7 @@ bool shipLiftRide(Level& lv, Player& p, const PlayerInput& in, float dt) {
   g_at = r.t;
   if ((r.dir > 0 && r.t >= 1.f) || (r.dir < 0 && r.t <= 0.f)) {   // (arrived: the hatch shuts behind them)
     p.pos.y = r.dir > 0 ? deck : r.ground;
-    setHatch(w, L.hatch, false);
+    hatchFor(lv, p, w, L.hatch, false);
     g_rides.erase(it);
     if (g_rides.empty()) g_at = -1.f;
     return true;

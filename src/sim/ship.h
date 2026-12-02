@@ -61,6 +61,8 @@ bool shipRepairAt(Level& lv, Player* p, ivec3 at, RepairLine& out);   // the rep
 int shipRepairsDone(Level& lv);
 bool shipPowered(Level& lv);
 void shipStartFault(Level& lv, const std::string& kind);
+// woken aboard (a bed on the ship, sim/beds.h) before its deck is in: held where the bed is till it is
+void shipHoldAt(Level& lv, Player& p, vec3 at);
 
 // the keel (sim/ship_keel.cpp; data/space/keels.json): its Mk, the build zone round the hull (global y), a refit one Mk up
 // (the ship grows its piece for the new Mk; false and a message to the player, if one's given, when it can't)

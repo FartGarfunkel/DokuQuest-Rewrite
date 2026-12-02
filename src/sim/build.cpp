@@ -14,6 +14,7 @@
 #include "sim/minecart.h"
 #include "sim/rules.h"
 #include "sim/blockfx.h"
+#include "sim/beds.h"
 #include "world/carve_faces.h"
 #include "world/carve_forms.h"
 #include "sim/worldsys.h"
@@ -1128,11 +1129,11 @@ void PlayerController::editSign(int x, int y, int z) {
 }
 
 // ---- beds ----
+// a bed anywhere (sim/beds.h): the home world, the ship, any world or moon, a station, any realm. Your spawn set to it; you
+// sleep in the night where it is (a world's own night, or the home world's hours where there's no sky of your own)
 void PlayerController::sleep(int x, int y, int z, u8 meta) {
-  p.spawnPoint = vec3(x + 0.5f, y + 0.6f, z + 0.5f);
-  p.spawnRealm = p.realm;
-  if (p.realm != REALM_MAIN || dimOfY(y) != DIM_OVERWORLD) { toastMsg("Beds only work in the Overworld \xE2\x80\x94 your spawn is set here anyway", "warn"); return; }
-  if (!isNightForSleep(lv)) { toastMsg("Spawn point set. You can only sleep at night.", "good"); return; }
+  bedSetSpawn(lv, p, ivec3(x, y, z));
+  if (!bedNightAt(lv, p.realm)) { toastMsg(bedDayLine(lv, p.realm), "good"); return; }
   if (!rule(lv, "allowSleeping")) { toastMsg("Spawn point set. Sleeping is off in this world.", "good"); return; }
   for (auto& e : lv.entities()) {
     if (e->removed || e->realm != p.realm || !isMob(*e) || e->hp <= 0) continue;

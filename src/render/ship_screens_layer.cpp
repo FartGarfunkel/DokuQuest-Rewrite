@@ -30,7 +30,19 @@ namespace {
 constexpr int TW = 64, TH = 40;          // 16 characters by 5 lines of the computers' 4 x 8 font
 constexpr int SCAN_R = 16, SCAN_EVERY = 15;
 
-void glyphs(std::vector<u8>& px, int x0, int y0, const std::string& s, u32 rgb) {
+// a line made to fit the screen from x0, inside its frame (3 texels each side): cut at a word where it can be, so no
+// letter runs off the edge (the owner, 2026-12-02: "some text still runs off screens")
+std::string fitLine(const std::string& s, int x0) {
+  const int room = std::max(0, (TW - 3 - x0) / 4);
+  if ((int)s.size() <= room) return s;
+  const size_t sp = s.rfind(' ', (size_t)room);
+  std::string t = sp != std::string::npos && (int)sp >= room / 2 ? s.substr(0, sp) : s.substr(0, (size_t)room);
+  while (!t.empty() && t.back() == ' ') t.pop_back();
+  return t;
+}
+
+void glyphs(std::vector<u8>& px, int x0, int y0, const std::string& s0, u32 rgb) {
+  const std::string s = fitLine(s0, x0);
   for (size_t i = 0; i < s.size() && x0 + (int)i * 4 < TW; i++) {
     const int ch = (unsigned char)s[i] & 0x7f;
     const u16 c0 = SHIPCOMP_FONT[ch * 2], c1 = SHIPCOMP_FONT[ch * 2 + 1];
@@ -195,7 +207,8 @@ std::vector<u8> clearPic() { return std::vector<u8>((size_t)TW * TH * 4, 0); }
 void hline(std::vector<u8>& px, int x0, int x1, int y, u32 c) { for (int x = std::max(0, x0); x <= std::min(TW - 1, x1); x++) if (y >= 0 && y < TH) { u8* d = &px[((size_t)y * TW + x) * 4]; d[0] = c >> 16 & 255; d[1] = c >> 8 & 255; d[2] = c & 255; d[3] = 255; } }
 void vline(std::vector<u8>& px, int x, int y0, int y1, u32 c) { for (int y = std::max(0, y0); y <= std::min(TH - 1, y1); y++) if (x >= 0 && x < TW) { u8* d = &px[((size_t)y * TW + x) * 4]; d[0] = c >> 16 & 255; d[1] = c >> 8 & 255; d[2] = c & 255; d[3] = 255; } }
 void frameRect(std::vector<u8>& px, int x0, int y0, int x1, int y1, u32 c) { hline(px, x0, x1, y0, c); hline(px, x0, x1, y1, c); vline(px, x0, y0, y1, c); vline(px, x1, y0, y1, c); }
-void glyphsA(std::vector<u8>& px, int x0, int y0, const std::string& s, u32 rgb) {   // (glyphs on clear glass: lit texels opaque)
+void glyphsA(std::vector<u8>& px, int x0, int y0, const std::string& s0, u32 rgb) {   // (glyphs on clear glass: lit texels opaque)
+  const std::string s = fitLine(s0, x0);
   for (size_t i = 0; i < s.size() && x0 + (int)i * 4 < TW; i++) {
     const int ch = (unsigned char)s[i] & 0x7f;
     const u16 c0 = SHIPCOMP_FONT[ch * 2], c1 = SHIPCOMP_FONT[ch * 2 + 1];

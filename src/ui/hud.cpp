@@ -52,6 +52,7 @@ static void hudPieceEnd(App& a, ImDrawList* dl, int start, const char* piece) {
 }
 using namespace ui;
 
+bool localRespawn(GameSession& s, Player& p);   // client/play.h (its header and this file's sim headers clash)
 namespace {
 struct Toast { std::string text, kind; double t; double life; std::string pickId; int pickN = 0; };
 struct ChatLine { std::string text, kind; double t; };
@@ -259,8 +260,11 @@ public:
   void respawn(App& a) {
     if (!a.session || !a.session->player) { a.popScreen(); return; }
     Player& p = *a.session->player;
-    // the gameplay side respawns the player (bed, rules) and returns false; this is the plain fallback
-    if (a.events.emit("respawn", json::array({p.name}))) {
+    // the sim's own respawn (sim/combat.cpp respawnPlayer): back to your bed in whatever realm it is (sim/beds.h: aboard the
+    // ship wherever it has flown, on the Moon...), else the world's spawn on the home world; the rules and the event with it.
+    // (It had set only the place, the realm left as it was: a bed aboard the ship put you at its spot on the Moon.)
+    if (localRespawn(*a.session, p)) {}
+    else if (a.events.emit("respawn", json::array({p.name}))) {   // (a mod may still take it: the plain fallback)
       p.dead = false; p.hp = p.maxHp; p.vel = vec3(0); p.fallDist = 0;
       p.pos = p.spawnPoint.y >= 0 ? p.spawnPoint : a.session->level->info.spawn;
     }

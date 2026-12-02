@@ -114,7 +114,7 @@ public:
         ImGui::BeginDisabled(!can);
         if ((ImGui::Button("Take it off##off", ImVec2(160 * z, 28 * z)) || in.pressed(Act::MenuX)) && can) {
           std::string w2;
-          if (shipBuilderRemove(lv, p, cur->spine, cur->index, &w2)) say = "Taken off: back in your bags"; else say = w2;
+          if (shipBuilderRemoveOrSend(lv, p, cur->spine, cur->index, &w2)) say = lv.isRemote() ? "Sent to the workshop" : "Taken off: back in your bags"; else say = w2;
         }
         ImGui::EndDisabled();
       } else if (cur->kind == 1) {   // a part in the bags: where it fits
@@ -128,7 +128,7 @@ public:
           const bool press = ImGui::Button("Fit it##fit", ImVec2(160 * z, 28 * z)) || (in.pressed(Act::MenuOk) && was == sel && snapWas >= 0);
           if (press && canFit) {
             std::string w;
-            if (shipBuilderFit(lv, p, snaps[(size_t)snap], cur->slot, &w)) { say = "Fitted"; snap = -1; hull::setShipHullPreview(nullptr); }
+            if (shipBuilderFitOrSend(lv, p, cur->module, snap, cur->slot, &w)) { say = lv.isRemote() ? "Sent to the workshop" : "Fitted"; snap = -1; hull::setShipHullPreview(nullptr); }
             else say = w;
           }
           ImGui::EndDisabled();
@@ -138,7 +138,7 @@ public:
         for (auto& [item, k] : shipPartMaterials(cur->module)) ImGui::BulletText("%d %s", k, item.c_str());
         if (ImGui::Button("Make it##make", ImVec2(160 * z, 28 * z)) || in.pressed(Act::MenuOk)) {
           std::string w;
-          say = shipPartMake(lv, p, cur->module, &w) ? "Made: it's in your bags" : w;
+          say = shipPartMakeOrSend(lv, p, cur->module, &w) ? (lv.isRemote() ? "Sent to the workshop" : "Made: it's in your bags") : w;
         }
       }
     }
