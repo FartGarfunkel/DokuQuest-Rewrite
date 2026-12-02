@@ -105,6 +105,19 @@ std::string shipLimitsProblem(const ShipAssembly& a, const ShipLimits& L) {
   for (const PlacedModule& m : a.spine) { cockpits += m.def->kind == "cockpit"; engines += m.def->kind == "engine"; }
   if (cockpits < 1) return "a ship needs its cockpit";
   if (engines < 1) return "a ship needs an engine section";
+  // the reference builder's limits by kind: landing gear 4, guns 10, ways in (lifts, airlocks) 4, wings 4 (pairs: one a
+  // side), engines 10 (rear engines, thruster stacks, boosters)
+  int gear = 0, guns = 0, access = 0, wings = 0, drives = 0;
+  for (const PlacedModule& m : a.mounts) {
+    const std::string& k = m.def->kind;
+    gear += k == "legs"; guns += k == "turret"; access += k == "lift" || k == "airlock"; wings += k == "wing";
+    drives += k == "drive" || k == "thrusters" || k == "booster" || k == "fin_thruster";
+  }
+  if (gear > L.gear) return "too many landing gear: " + std::to_string(L.gear) + " at most";
+  if (guns > L.guns) return "too many turrets: " + std::to_string(L.guns) + " at most";
+  if (access > L.access) return "too many ways in: " + std::to_string(L.access) + " at most";
+  if ((wings + 1) / 2 > L.wingPairs) return "too many wings: " + std::to_string(L.wingPairs) + " pairs at most";
+  if (drives > L.engines) return "too many engines: " + std::to_string(L.engines) + " at most";
   return "";
 }
 

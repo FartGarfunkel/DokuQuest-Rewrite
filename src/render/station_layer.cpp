@@ -17,6 +17,7 @@
 #include "sim/station_kind.h"
 #include "sim/station_dock.h"
 #include "sim/station_traffic.h"
+#include "render/travel_fx.h"
 #include "sim/system_model.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -94,13 +95,24 @@ private:
       const vec3 mid = vec3(model * vec4((M->lo + M->hi) * 0.5f, 1));
       if (!f.cam.frustum.sphere(mid, glm::length(M->hi - M->lo) * 0.5f * (far ? kk : 1.f) + 2)) continue;
       GLboolean cull = glIsEnabled(GL_CULL_FACE);
-      begin(s, f, inside ? 0.15f : 1.f, glm::mix(vec3(1), e.sysLight, 0.35f), far, range, inside ? 1.0f : 0.6f);
+      // dropping out of its jump far out (or jumping away): it comes into being out of a burst of light (render/travel_fx.h)
+      const WarpFlash wf = t.phase == TrafficShip::ARRIVING ? warpInFlash(t.since) : t.phase == TrafficShip::LEAVING ? warpOutFlash(t.left) : WarpFlash();
+      const vec3 lightCol = glm::mix(vec3(1), e.sysLight, 0.35f), burst = glm::mix(vec3(0.85f, 0.92f, 1.f), e.sysLight, 0.3f);
+      begin(s, f, inside ? 0.15f : 1.f, glm::mix(burst * 4.f, lightCol, wf.fadeIn), far, range, inside ? 1.0f : 0.6f);
       if (!far) shader.set("uFog", 1.f);
       shader.set("uModel", model);
       B->body.draw();
       if (!cull) glDisable(GL_CULL_FACE);
+      if (wf.flash > 0.003f || wf.line > 0.003f) {
+        const vec3 way = glm::normalize(vec3(model * vec4(0, 0, -1, 0)) + vec3(1e-6f));
+        glows.push_back({mid, glm::length(M->hi - M->lo) * 1.1f * (far ? kk : 1.f), way, burst, wf.flash, wf.line});
+      }
     }
+    for (const Glow& g : glows) drawWarpGlow(f, g.at, g.size, g.way, g.col, g.flash, g.line);
+    glows.clear();
   }
+  struct Glow { vec3 at; float size; vec3 way, col; float flash, line; };
+  std::vector<Glow> glows;
   // in a station's realm: your ship on the build pad while it's docked (or on its way in and out through the hangar)
   void drawDockedShip(GameSession& s, const FrameCtx& f, const std::string& here) {
     std::string st; DockPose pose;

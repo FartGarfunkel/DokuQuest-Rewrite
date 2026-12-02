@@ -44,10 +44,10 @@ std::vector<TrafficShip> stationTraffic(const LevelInfo& info, const std::string
     s.design = designs[(h >> 8) % designs.size()];
     s.seed = (int)((h >> 12) % 6) + 1;
     s.name = NAMES[(h >> 16) % (sizeof(NAMES) / sizeof(NAMES[0]))];
-    if (in < DOCK_ARRIVE_S) { s.phase = TrafficShip::ARRIVING; s.pose = dockPath((float)(in / DOCK_ARRIVE_S), pad); }
-    else if (in < DOCK_ARRIVE_S + sit) { s.phase = TrafficShip::SAT; s.pose = dockPath(1.f, pad); }
+    if (in < DOCK_ARRIVE_S) { s.phase = TrafficShip::ARRIVING; s.pose = dockPath((float)(in / DOCK_ARRIVE_S), pad); s.since = in; s.left = DOCK_ARRIVE_S - in; }
+    else if (in < DOCK_ARRIVE_S + sit) { s.phase = TrafficShip::SAT; s.pose = dockPath(1.f, pad); s.since = in - DOCK_ARRIVE_S; s.left = DOCK_ARRIVE_S + sit - in; }
     else if (in < DOCK_ARRIVE_S + sit + DOCK_LEAVE_S) {
-      s.phase = TrafficShip::LEAVING;
+      s.phase = TrafficShip::LEAVING; s.since = in - DOCK_ARRIVE_S - sit; s.left = DOCK_ARRIVE_S + sit + DOCK_LEAVE_S - in;
       const float u = 1.f - (float)((in - DOCK_ARRIVE_S - sit) / DOCK_LEAVE_S) * 0.66f;
       s.pose = dockPath(u, pad, +1);
       s.pose.yaw = PI * smooth((u - 0.9f) / 0.1f);
@@ -62,6 +62,7 @@ namespace {
 struct TrafficSystem : LevelSystem {
   double clock = 0;
   std::map<std::pair<int, int>, int> last;   // (realm, pad) -> its phase last heard
+  std::set<std::pair<int, int>> jumped;       // (realm, pad): heard jumping away
   const char* name() const override { return "station traffic"; }
   void tick(Level& lv, double dt) override {
     // the stations' clock runs with the world (a guest's between the host's, which it follows: net/server_sync.cpp)
@@ -83,6 +84,10 @@ struct TrafficSystem : LevelSystem {
         const vec3 at = t.pose.origin + vec3(0, base + SHIP_DECK_Y, 0);
         auto it = last.find({realm, t.pad});
         const int was = it == last.end() ? -1 : it->second;
+        // dropping out of its jump far out past the mouth (a flash there: render/station_layer.cpp), and jumping away
+        if (was != TrafficShip::ARRIVING && t.phase == TrafficShip::ARRIVING && t.since < 0.6) lv.fx->sound("ship_jump_out", at, 260, 0.45f, 1.15f);
+        if (t.phase == TrafficShip::LEAVING && t.left < 0.5 && !jumped.count({realm, t.pad})) { jumped.insert({realm, t.pad}); lv.fx->sound("ship_jump", at, 260, 0.4f, 1.2f); }
+        if (t.phase != TrafficShip::LEAVING) jumped.erase({realm, t.pad});
         if (was == TrafficShip::ARRIVING && t.phase == TrafficShip::SAT) lv.fx->sound("ship_touchdown", at, 64, 0.9f, 1.f);
         if (was == TrafficShip::SAT && t.phase == TrafficShip::LEAVING) lv.fx->sound("ship_liftoff", at, 72, 0.9f, 1.f);
         // under its own power inside: its thrusters puffing as it steers (in through the tube and down; up and out)

@@ -5,6 +5,8 @@
 #include "sim/endstory.h"
 #include "render/sky.h"
 #include "render/sky_bodies.h"
+#include "render/space_backdrop.h"
+#include "sim/trip_phase.h"
 #include "sim/celestial.h"
 #include "render/height_fog.h"
 #include "sim/level.h"
@@ -16,6 +18,7 @@
 #include "sim/station_kind.h"
 #include "sim/station_dock.h"
 #include "sim/ship_fly.h"
+#include <glm/gtc/quaternion.hpp>
 
 namespace dq {
 double netherExactTemperature(i32 seed, int x, int z);   // gen/nether_exact.cpp
@@ -98,7 +101,58 @@ void fillBodies(SkyEnv& e, const SystemSkyView& V, bool homeLand) {
   // the system's space colours (drawn in space and on airless land; a land with air keeps them for the way down from orbit)
   e.palTop = V.pal.top; e.palMid = V.pal.mid; e.palBottom = V.pal.bottom; e.sysUp = V.systemUp;
   e.sunCol = V.sunCol;
+  e.spaceSys = V.sys;
+  e.nSuns2 = 0;
+  for (const SunSight& o : V.otherSuns) if (e.nSuns2 < 2) { e.sun2[e.nSuns2] = vec4(o.dir, o.angRadius); e.sun2Col[e.nSuns2] = o.col; e.nSuns2++; }
 }
+// under way (sim/trip_phase.h): the sky from where the ship really is on its way. The drive's trip: the ship turns its nose
+// to where it is going over the spool-up, crosses the space between (its eye carried from the one orbit to the other, eased
+// in and out, so the world ahead grows as it nears and the one behind shrinks), and turns into its new orbit over the last
+// 3 s, arriving at the very sky the orbit there has. The jump: the coil charges under the old system's sky, its nose's way
+// ahead; then the tunnel hides it (render/travel_fx_layer.cpp) and the drop out opens on the new system's.
+glm::dmat3 slerpFrame(const glm::dmat3& a, const glm::dmat3& b, double k) {
+  const glm::dquat qa = glm::quat_cast(a), qb = glm::quat_cast(b);
+  return glm::mat3_cast(glm::slerp(qa, qb, std::clamp(k, 0.0, 1.0)));
+}
+void tripSky(const LevelInfo& info, SkyEnv& e) {
+  const TripPhase P = tripPhase(info);
+  e.tripAxis = vec3(0, 0, -1);
+  if (!P.on()) return;
+  const SystemModel* SA = systemOfPlace(P.from), *SB = systemOfPlace(P.to);
+  if (P.jump || !SA || SA != SB) return;   // (the jump: the orbit's sky till the tunnel takes it)
+  const SystemSkyView VA = systemSkyView(info, P.from, true), VB = systemSkyView(info, P.to, true);
+  if (VA.here < 0 || VB.here < 0) return;
+  const glm::dvec3 EA = VA.eye, EB = VB.eye;
+  const glm::dmat3 MA = glm::dmat3(VA.eclToSky), MB = glm::dmat3(VB.eclToSky);
+  glm::dvec3 f = EB - EA; const double len = glm::length(f);
+  if (len < 1e-9) return;
+  f /= len;
+  // the way's own frame: the nose along it, the system's north as near up as it can be
+  glm::dvec3 up(0, 0, 1); if (std::fabs(glm::dot(up, f)) > 0.95) up = glm::dvec3(1, 0, 0);
+  up = glm::normalize(up - f * glm::dot(up, f));
+  const glm::dvec3 r = glm::cross(f, up);
+  const glm::dmat3 T = glm::transpose(glm::dmat3(r, up, -f));   // (rows: r, up, -f: the way ahead is the sky's -z, the ship's nose)
+  auto ease = [](double x) { x = std::clamp(x, 0.0, 1.0); return 0.5 - 0.5 * std::cos(x * 3.14159265358979); };
+  glm::dmat3 F;
+  double s = 0;
+  if (P.kind == TripPhase::CHARGE) F = slerpFrame(MA, T, ease(P.charged()));
+  else {
+    s = ease(P.through());
+    F = P.left > 3 ? T : slerpFrame(T, MB, ease(1.0 - P.left / 3.0));
+  }
+  const bool nearB = s >= 0.5;
+  SkyTurn turn; turn.eye = EA + (EB - EA) * s; turn.frame = F * glm::transpose(nearB ? MB : MA);
+  const SystemSkyView V = systemSkyView(info, nearB ? P.to : P.from, true, e.globeDir, e.globeDist, &turn);
+  e.sunDir = V.sunDir; e.sunDisc = V.sunAngRadius;
+  fillBodies(e, V, false);
+  e.globeDir = V.belowDir; e.globeDist = V.belowDist;
+  if (V.here >= 0) {
+    const SysBody& me = V.sys->bodies[V.here];
+    e.belowLook = &me.look; e.belowPole = V.herePole; e.belowSpin = (float)((me.look.seed % 628) / 100.0);
+  }
+  e.tripAxis = vec3(glm::normalize(F * f));
+}
+
 // a land with air: its day, dusk and night colours by the sun's height
 AirSkySet blendAir(const AirSky& A, float sunH) {
   const float day = smoothstepf(-0.04f, 0.28f, sunH), night = 1.f - smoothstepf(-0.3f, -0.04f, sunH), dusk = std::max(0.f, 1.f - day - night);
@@ -166,12 +220,12 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     if (turned) { e.globeDir = V.belowDir; e.globeDist = V.belowDist; }
     e.sunDir = V.sunDir;
     fillBodies(e, V, false);
-    e.spaceGrad = true; e.gradK = 0.75f; e.sunDisc = V.sunAngRadius;
+    e.spaceGrad = true; e.gradK = 0.75f; e.sunDisc = V.sunAngRadius; e.backK = 1;
     if (V.here >= 0) {
       const SysBody& me = V.sys->bodies[V.here];
       e.belowLook = &me.look; e.belowPole = V.herePole; e.belowSpin = (float)((me.look.seed % 628) / 100.0);
     }
-    if (realm == REALM_SHIP && sr.is_object() && sr.contains("travel") && !turned) e.globeDist = 400;
+    if (realm == REALM_SHIP && sr.is_object() && sr.contains("travel") && !turned) tripSky(lv.info, e);
     return e;
   }
   if (const BodyCard* body = bodyOfRealm(realm)) {   // another world of the home system (gen/space_bodies.h): its own sky
@@ -184,6 +238,10 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     e.moonDir = vec3(0, -1, 0); e.moonSize = 0;
     fillBodies(e, V, false);
     e.sunDisc = V.sunAngRadius;
+    if (V.here >= 0) {   // its own rings, if it wears them: a great arch across its sky, the world's shadow across them at night
+      const BodyLook& L = V.sys->bodies[V.here].look;
+      if (L.rings) { e.ownRing = vec4(L.ringIn, L.ringOut, L.ringAlpha, 1); e.ownRingN = V.herePole; e.ownRingA = L.ringCol[0]; e.ownRingB = L.ringCol[1]; }
+    }
     if (body->skyKind == "thin") {   // air: a sky of its own colours by day, at dusk and by night, stars through it at night
       e.day = 0.12f + 0.88f * dayF;
       const AirSky* A = V.air ? V.air : airSky("rust");
@@ -197,6 +255,14 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       e.fogStart = 0.5f;
       e.stars = std::max(0.f, 1.f - dayF * 1.1f); e.minLight = std::max(e.minLight, 0.08f);
       e.bodyDay = dayF; e.bodyThick = A ? A->thick : 0.25f; e.bodyHaze = s.horizon;
+      // its cloud deck (lit by the sun, warm at dusk, dim at night), the sun's halo in its air, the galaxy faint at night
+      e.deck = A ? A->clouds : 0.3f;
+      e.deckLit = glm::mix(glm::mix(s.horizon, vec3(1), 0.35f) * (0.25f + 0.75f * dayF), s.solar, 0.25f * (1.f - std::fabs(sh) * 3.f > 0 ? 1.f - std::fabs(sh) * 3.f : 0.f));
+      e.deckShade = glm::mix(s.fog, s.upper, 0.35f) * (0.45f + 0.35f * dayF);
+      e.deckAlpha = 0.92f * (0.4f + 0.6f * dayF);   // (by night thin and dim: the stars through its gaps, not blots on them)
+      if (dayF < 0.5f) { const vec3 nightC = glm::mix(s.upper, s.light * 0.25f, 0.3f); e.deckShade = glm::mix(nightC * 0.7f, e.deckShade, dayF * 2); e.deckLit = glm::mix(nightC * 1.3f, e.deckLit, dayF * 2); }
+      e.halo = (A ? A->thick : 0.25f) * 1.4f * dayF;
+      e.backK = 0.28f * e.stars;
       int sk = 0; float storm = bodyStorm(*body, lv.info.seed, lv.info.day, lv.info.time, sk);   // a dust storm or a blizzard: the air thick with it
       if (storm > 0.01f) {
         static float open = 1;   // (eased: under a roof the storm's haze gives way)
@@ -208,6 +274,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
         e.fog = mixc(e.fog, sc, storm); e.horizon = mixc(e.horizon, sc, storm); e.zenith = mixc(e.zenith, sc, storm * 0.8f); e.skyLow = mixc(e.skyLow, sc, storm * 0.9f);
         e.fogStart = e.fogStart + (0.04f - e.fogStart) * storm; e.stars *= 1 - storm; e.mist = std::max(e.mist, storm * 0.9f);
         e.bodyVis *= 1 - storm;
+        e.deck = std::min(1.f, e.deck + storm); e.deckShade = glm::mix(e.deckShade, sc * 0.8f, storm); e.deckLit = glm::mix(e.deckLit, sc, storm); e.halo *= 1 - storm; e.backK *= 1 - storm;
         if (storm > 0.6f) e.showSun = false;
       }
       if (WeatherSystem* W = weatherOf(lv); W && W->flashT > 0 && bodyStormKind(*body) == 3) {   // (its lightning lights the clouds)
@@ -217,7 +284,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       }
     } else {   // no air: the system's dark space colours and the stars by day; the sun a hard disc; its neighbours crisp
       e.day = 0.06f + 0.94f * dayF;
-      e.spaceGrad = true; e.gradK = 0.55f;
+      e.spaceGrad = true; e.gradK = 0.55f; e.backK = 0.9f - 0.3f * dayF;
       e.zenith = vec3(0); e.horizon = mixc(vec3(0), vec3(body->dust) * 0.12f, dayF);
       e.fog = mixc(e.palMid * e.gradK, vec3(body->dust) * 0.18f, dayF);
       e.fogStart = 0.9f; e.stars = 1; e.minLight = std::max(e.minLight, 0.05f);
@@ -264,6 +331,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
         fillBodies(e, V, true);
         e.starRot = sv.starRot;
         e.bodyDay = dayF; e.bodyThick = 0.32f; e.bodyHaze = e.horizon;
+        e.backK = 0.2f * e.stars;   // (the galaxy's band and the nebulae faint over a clear night)
       }
       if (realm == REALM_MAIN && riftStability(lv) < 15) {   // riftarc.js: the Overworld's sky going wrong near the end
         e.zenith = mixc(e.zenith, rgb(0x3a0a5a), 0.35f); e.horizon = mixc(e.horizon, rgb(0x8a2aa0), 0.35f); e.fog = mixc(e.fog, rgb(0x4a1a5a), 0.35f);
@@ -350,6 +418,7 @@ void weatherEnv(Level& lv, int dim, int realm, SkyEnv& e) {
       e.zenith = mixc(e.zenith, vec3(0.9f), k * 0.6f); e.horizon = mixc(e.horizon, vec3(0.95f), k * 0.6f);
     }
     e.raining = r; e.bodyVis *= 1 - std::min(1.f, r * 1.3f);   // (the bodies behind the rain cloud)
+    e.backK *= 1 - std::min(1.f, r * 1.3f);
   }
   float mist = std::min(1.f, W->mistNow);
   if (W->leadDim != dim) mist = dim == DIM_NETHER ? 0.12f + std::max(0.f, W->ash - 0.2f) * 0.55f : 0.f;   // a sky for another land than the weather's
@@ -384,7 +453,7 @@ void weatherEnv(Level& lv, int dim, int realm, SkyEnv& e) {
     e.fog = mixc(e.fog, col, std::min(1.f, mist * 1.1f));
     e.horizon = mixc(e.horizon, e.fog, mist);
     e.zenith = mixc(e.zenith, e.fog, mist * 0.85f);
-    e.sunGlow *= 1 - mist; e.stars *= 1 - mist; e.bodyVis *= 1 - std::min(1.f, mist * 1.2f);
+    e.sunGlow *= 1 - mist; e.stars *= 1 - mist; e.bodyVis *= 1 - std::min(1.f, mist * 1.2f); e.backK *= 1 - std::min(1.f, mist * 1.2f);
     if (mist > 0.6f) e.showSun = false;
     e.mist = mist;
   }
@@ -407,7 +476,8 @@ SkyEnv orbitSkyEnv(const LevelInfo& info, const std::string& place, const SkyTur
   e.globeDir = V.belowDir; e.globeDist = V.belowDist;
   e.sunDir = V.sunDir;
   fillBodies(e, V, false);
-  e.spaceGrad = true; e.gradK = 0.75f; e.sunDisc = V.sunAngRadius;
+  e.galaxySeed = (i32)info.seed;
+  e.spaceGrad = true; e.gradK = 0.75f; e.sunDisc = V.sunAngRadius; e.backK = 1;
   if (V.here >= 0) {
     const SysBody& me = V.sys->bodies[V.here];
     e.belowLook = &me.look; e.belowPole = V.herePole; e.belowSpin = (float)((me.look.seed % 628) / 100.0);
@@ -422,6 +492,7 @@ const SkyEnv& currentSkyEnv() { return g_env; }
 SkyEnv computeSkyEnv(Level& lv, int dim, int realm, glm::dvec3 camPos, bool blend) {
   g_cam = camPos;
   SkyEnv e = landEnv(lv, landOf(dim), realm, g_settings);   // (the Underworld and the open sky: the Overworld's)
+  e.galaxySeed = (i32)lv.info.seed;
   if (isUnderworld(dim) && realm == REALM_MAIN) {
     // the Underworld: no sky, a cave's dark (its top band eases into the Overworld's look on the way up)
     const float up = dim == DIM_UNDER1 ? smoothstepf(DIM_H - 40, DIM_H, (float)(camPos.y - dimBase(dim))) : 0.f;
@@ -658,6 +729,8 @@ void SkyRenderer::computeFrame(const Level& clv, FrameCtx& f, int rd, bool prima
   if (primary) skyT = f.time;
 }
 
+static int viewportH() { GLint vp[4]; glGetIntegerv(GL_VIEWPORT, vp); return vp[3]; }
+
 void SkyRenderer::draw(const FrameCtx& f, bool behind) {
   const SkyEnv& e = f.sky ? *f.sky : env;
   // Full-screen triangle. It has no back face: leave culling off for this draw.
@@ -689,14 +762,34 @@ void SkyRenderer::draw(const FrameCtx& f, bool behind) {
   shader.set("uAirSky", e.airSky ? 1.f : 0.f); shader.set("uSkyLow", e.skyLow); shader.set("uSolar", e.solar); shader.set("uSpaceMix", e.spaceMix);
   {
     const BodyLook* L = e.space ? e.belowLook : nullptr;
-    const GLuint tex = L ? skyBodyTexture(L) : 0;   // (while its picture is being painted: its plain colour)
+    const GLuint tex = L ? skyBodyTexture(L) : 0, clouds = L ? skyBodyClouds(L) : 0;   // (while its picture is being painted: its plain colour)
     shader.set("uGlobeTexOn", !L ? 0.f : tex ? 1.f : 0.6f);
     if (L) {
-      glActiveTexture(GL_TEXTURE0 + 15); glBindTexture(GL_TEXTURE_2D, tex); glActiveTexture(GL_TEXTURE0);
+      glActiveTexture(GL_TEXTURE0 + 15); glBindTexture(GL_TEXTURE_2D, tex);
+      glActiveTexture(GL_TEXTURE0 + 11); glBindTexture(GL_TEXTURE_2D, clouds); glActiveTexture(GL_TEXTURE0);
       shader.set("uGlobeFlat", L->col[0]);
-      shader.set("uGlobeTex", 15); shader.set("uGlobePole", e.belowPole); shader.set("uGlobeSpin", e.belowSpin);
-      shader.set("uGlobeAir", L->air * (L->airThick > 0 ? 1.f : 0.f)); shader.set("uGlobeLight", e.sysLight);
+      shader.set("uGlobeTex", 15); shader.set("uGlobeClouds", 11); shader.set("uGlobePole", e.belowPole); shader.set("uGlobeSpin", e.belowSpin);
+      shader.set("uGlobeAir", L->air * (L->airThick > 0 ? 1.f : 0.f)); shader.set("uGlobeThick", L->airThick); shader.set("uGlobeLight", e.sysLight);
+      const double clock = std::fmod(f.time, 100000.0);
+      shader.set("uGlobeCover", L->hasAir() && L->type != "gas" ? std::max(L->clouds, 0.15f) * 1.6f : 0.f);
+      shader.set("uGlobeCloudSpin", e.belowSpin * 1.04f + (float)std::fmod(clock * 0.004, 6.2831853));
+      shader.set("uGlobeFlow", L->type == "gas" ? (float)std::fmod(clock * 0.006, 628.0) : 0.f); shader.set("uGlobeGas", L->type == "gas" ? 1 : 0);
+      shader.set("uGlobeRing", L->rings ? vec4(L->ringIn, L->ringOut, L->ringAlpha, 1) : vec4(0));
+      shader.set("uGlobeRingA", L->ringCol[0]); shader.set("uGlobeRingB", L->ringCol[1]);
     }
+  }
+  // space's backdrop for the system this sky is of (painted a few strips a frame the first time it's wanted)
+  {
+    const GLuint bd = e.spaceSys && e.backK > 0.f ? spaceBackdrop(*e.spaceSys, skyPalette(e.spaceSys->palette)) : 0;
+    shader.use();
+    glActiveTexture(GL_TEXTURE0 + 14); glBindTexture(GL_TEXTURE_2D, bd);
+    glActiveTexture(GL_TEXTURE0 + 12); glBindTexture(GL_TEXTURE_2D, spaceNoiseTexture()); glActiveTexture(GL_TEXTURE0);
+    shader.set("uNoise", 12); shader.set("uBackdrop", 14); shader.set("uBackOn", bd ? 1.f : 0.f); shader.set("uBackK", e.backK);
+    shader.set("uPix", 2.f / std::max(1.f, f.cam.proj[1][1] * (float)std::max(1, viewportH())));
+    shader.set("uNSuns2", e.nSuns2);
+    shader.set("uSun2[0]", e.sun2[0]); shader.set("uSun2[1]", e.sun2[1]); shader.set("uSun2Col[0]", e.sun2Col[0]); shader.set("uSun2Col[1]", e.sun2Col[1]);
+    shader.set("uOwnRing", e.ownRing); shader.set("uOwnRingN", e.ownRingN); shader.set("uOwnRingA", e.ownRingA); shader.set("uOwnRingB", e.ownRingB);
+    shader.set("uDeck", e.deck); shader.set("uDeckAlpha", e.deckAlpha); shader.set("uDeckLit", e.deckLit); shader.set("uDeckShade", e.deckShade); shader.set("uHalo", e.halo);
   }
   if (e.realSky) {
     shader.set("uMoonDir", e.moonDir); shader.set("uMoonSize", std::max(0.001f, e.moonSize)); shader.set("uEclipse", e.eclipse); shader.set("uLunarEclipse", e.lunarEclipse);

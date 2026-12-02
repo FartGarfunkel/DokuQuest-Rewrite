@@ -40,6 +40,9 @@ void moduleMesh(Builder& b, const mshape::Shape& s, const ModuleLook& L);
 // "mat": "plate"|"dark"|"mid"}].
 // Built in the module's own hull space (its shape's).
 void measuredPieces(Builder& b, const mshape::Shape& S, const json& pieces);
+// the same in any frame: M takes the reference's metres (its frame) into hull space (a mount's: assets/ship_parts/
+// measured_mounts.cpp)
+void measuredPiecesAt(Builder& b, const mat4& M, const json& pieces);
 // the n-sided section of a piece from its support distances (the n lines' consecutive corners), metres
 std::vector<vec2> pieceSection(const float* h, int n);
 

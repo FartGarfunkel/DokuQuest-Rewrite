@@ -9,6 +9,7 @@
 //                own rate, the sun and the stars stay put
 //   ship/station B is fixed in the frame of the land below (a ship and a station both keep station over the landing ground):
 //                the world below and the hull hold still while the sun and the other bodies go slowly round
+#include "gen/far_life.h"
 #include "render/menu_scene.h"
 #include "render/hull_layer.h"
 #include "render/sky.h"
@@ -60,7 +61,7 @@ struct HV { float x, y, z, u, v, layer, shade; u8 col[4]; u8 light[2], pad[2]; }
 // ---- where ------------------------------------------------------------------------------------------------------------
 MenuPlace menuPlaceNamed(const std::string& what, const LevelInfo& info) {
   MenuPlace p; p.info = info;
-  setGalaxySeed(info.seed);
+  setGalaxySeed(info.seed); setFarLifeSeed(info.seed);
   if (what == "ship" || what.rfind("ship:", 0) == 0) { p.kind = MenuPlace::SHIP; p.place = what.size() > 5 ? what.substr(5) : "home"; }
   else if (what == "station" || stationKind(what, info.seed)) {
     p.kind = MenuPlace::STATION; p.station = what == "station" ? "waystation" : what;
@@ -84,7 +85,7 @@ MenuPlace lastMenuPlace(const fs::path& savesDir, const std::string& playerName)
   LevelInfo info;
   if (best.empty()) { MenuPlace p = menuPlaceNamed("home", info); return p; }
   info.fromJson(bestJ);
-  setGalaxySeed(info.seed);
+  setGalaxySeed(info.seed); setFarLifeSeed(info.seed);
   setFarLandVersions(farLandFor(info, best));
   int realm = REALM_MAIN;
   if (auto pj = readJson(best / "players" / (playerName + ".json")); pj && pj->is_object()) realm = pj->value("realm", (int)REALM_MAIN);

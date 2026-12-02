@@ -6,9 +6,11 @@
 // their own threads, so the cards are kept under a lock and never move once made.
 #include "gen/space_bodies.h"
 #include "gen/planet_record.h"
+#include "gen/far_life.h"
 #include "gen/galaxy.h"
 #include "common/fs.h"
 #include "common/noise.h"
+#include "common/seeds.h"
 #include "core/registry.h"
 #include <atomic>
 #include <map>
@@ -102,7 +104,42 @@ static const char* ROMAN[] = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", 
 // a world's card from its record: its name, its land, its place, its orbit round its star (h: the star's own number in
 // the streams: a near star's index, an open star's packed address; an open star's realm -1: given when the card is made).
 // Its orbit is outward of the world before it's: that one's stepped from its own stream, so any world's card can be made alone
+json recordCard(i32 seed, const StarSystem& S, i32 h, int j);
+// an open star's moon's card: its own record (rolled as a moon of its planet: a moon's kind of world), small, going round
+// its planet a few of the planet's sizes out, its trip a short hop from it
+json moonCard(i32 seed, const StarSystem& S, i32 h, int j) {
+  const int pi = S.moonOf[(size_t)j];
+  const json P = recordCard(seed, S, h, pi);
+  PlanetAddress ad; ad.worldSeed = seed; ad.key = S.worlds[(size_t)j]; ad.system = S.key; ad.systemIndex = S.index; ad.starClass = S.cls; ad.ring = S.ring; ad.coreLy = S.coreLy;
+  farMoonAddress(S, j, ad);
+  const PlanetRecord rec = rollPlanet(ad);
+  const json& a = rec.card;
+  json c = json::object();
+  static const char* LETTER[] = {"a", "b", "c", "d"};
+  c["name"] = P.value("name", std::string("?")) + "-" + LETTER[std::clamp(ad.moon, 0, 3)]; c["short"] = c["name"];
+  c["realm"] = -1; c["tier"] = rec.tier;
+  for (const char* k : {"kind", "air", "gravity", "temp", "dayDays", "sky"}) if (a.contains(k)) c[k] = a[k];
+  c["gravity"] = std::round(std::min(a.value("gravity", 1.0), 0.45 + 0.25 * (ad.moon % 2)) * 100) / 100;   // (a moon: light underfoot)
+  c["rad"] = std::min(5, a.value("rad", 0));
+  c["orbitGlobe"] = a.value("orbitGlobe", 0);
+  const json pt = P.value("trip", json::object());
+  c["trip"] = {{"seconds", pt.value("seconds", 20.0) + 6 + 3 * ad.moon}, {"out", pt.value("out", 2) + 1}, {"back", 2}};
+  c["land"] = rec.land;
+  if (!rec.storms.empty()) c["storms"] = rec.storms;
+  c["life"] = a.value("life", json::array());
+  c["notes"] = "A moon of " + P.value("name", std::string("its planet")) + ". " + recordNotes(rec);
+  c["system"] = S.key; c["archetype"] = a.value("archetype", std::string("barren")); c["biome"] = rec.biome;
+  c["parent"] = S.worlds[(size_t)pi];
+  {   // round its planet (the system's units), a few of its sizes out, each next one further; a little tilted
+    Rand ro(hash32(seed, h, j + 1, 0x300B7));
+    const double pr = P.value("radius", 0.012);
+    c["radius"] = std::round(pr * (0.22 + 0.13 * ro.f()) * 100000) / 100000;
+    c["orbit"] = {{"a", std::round(pr * (7.0 + 5.0 * ad.moon + 3.0 * ro.f()) * 100000) / 100000}, {"phase", std::round(ro.f() * 3600) / 10}, {"incl", std::round((ro.f() * 2 - 1) * 120) / 10}};
+  }
+  return c;
+}
 json recordCard(i32 seed, const StarSystem& S, i32 h, int j) {
+  if (j >= 0 && (size_t)j < S.moonOf.size() && S.moonOf[(size_t)j] >= 0) return moonCard(seed, S, h, j);
   double orbitA = 0;
   for (int k = 0; k < j; k++) { Rand ro(hash32(seed, h, k + 1, 0x0B17A5)); orbitA = k == 0 ? 0.42 + 0.25 * ro.f() : orbitA * (1.45 + 0.4 * ro.f()); }
   const std::string key = S.key + "p" + std::to_string(j);
@@ -263,6 +300,21 @@ const StarSystem* openStarLocked(i32 seed, Galaxy& G, u32 packed) {
   const double home = glm::distance(S->pos, galaxyHomePos());
   S->jumpCost = galaxyJumpFuel(home); S->jumpSeconds = galaxyJumpSeconds(home);
   for (int j = 0; j < n; j++) S->worlds.push_back(S->key + "p" + std::to_string(j));   // (their cards rolled when first asked for: farCard)
+  // its moons, on a stream of their own (the planets above stay as they were): by the references' odds, a planet has moons
+  // 35% of the time, one or two; the prime world half the time, up to three; never past the star's room for worlds
+  S->moonOf.assign((size_t)n, -1);
+  {
+    const json M = farLifeTable().value("moons", json::object());
+    Rand rm(hash32(seed, (i32)packed, 0, 0x300A5));
+    for (int j = 0; j < n && (int)S->worlds.size() < OPEN_PLANETS; j++) {
+      const bool prime = j == S->prime;
+      const double ch = prime ? M.value("primeChance", 0.5) : M.value("chance", 0.35);
+      const int most = prime ? M.value("primeMost", 3) : M.value("most", 2);
+      const double u = rm.f(); const int k = 1 + (int)(rm.next() % (u32)std::max(1, most));
+      if (u >= ch) continue;
+      for (int m = 0; m < k && (int)S->worlds.size() < OPEN_PLANETS; m++) { S->worlds.push_back(S->key + "p" + std::to_string(S->worlds.size())); S->moonOf.push_back(j); }
+    }
+  }
   return G.open.emplace(packed, std::move(S)).first->second.get();
 }
 
@@ -377,7 +429,14 @@ const BodyCard* farCardOfRealm(int realm) {
 namespace dq {
 
 // ---- weather on other worlds: storms by the world's own clock (the same on every game in it) ----
+// a rolled far world's (its record's weather: gen/far_life.h), not a save's old far land
+static const PlanetRecord* rolledOf(const BodyCard& b, i32 seed) {
+  if (b.system.empty() || !b.land.is_object() || !b.land.contains("layers")) return nullptr;
+  const PlanetRecord* R = planetRecord(b.key, seed);
+  return R && R->source == "rolled" ? R : nullptr;
+}
 int bodyStormKind(const BodyCard& b) {
+  if (const PlanetRecord* R = g_seedSet ? rolledOf(b, g_seed) : nullptr) return farStormKind(*R);
   if (b.storms == "lightning") return 3;   // a giant's storms: lightning in a sky dark with cloud
   if (b.storms == "dust") return 1;
   if (b.storms == "snow") return 2;
@@ -387,6 +446,7 @@ int bodyStormKind(const BodyCard& b) {
   return 0;
 }
 float bodyStorm(const BodyCard& b, i32 seed, i64 day, double time, int& kind) {
+  if (const PlanetRecord* R = rolledOf(b, seed)) return farStorm(*R, day, time, kind);   // (the reference's storm timings)
   kind = bodyStormKind(b);
   if (!kind) return 0;
   const double t = (double)day * 1200.0 + time;   // (DAY_LEN seconds a day)
@@ -401,3 +461,26 @@ float bodyStorm(const BodyCard& b, i32 seed, i64 day, double time, int& kind) {
 }
 
 } // namespace dq
+
+namespace dq {
+
+bool farMoonAddress(const StarSystem& S, int n, PlanetAddress& a) {
+  if (n < 0 || (size_t)n >= S.moonOf.size() || S.moonOf[(size_t)n] < 0) return false;
+  const int pi = S.moonOf[(size_t)n];
+  int m = 0; for (int k = 0; k < n; k++) if (S.moonOf[(size_t)k] == pi) m++;
+  a.body = pi; a.moon = m;
+  // its kind: a moon's (data/space/far_life.json "moons" kinds: airless rock the most, ice, dead stone, now and then a
+  // volcanic or a crystal one), by its own seed; never a sea
+  const json kinds = farLifeTable().value("moons", json::object()).value("kinds", json::object({{"barren", 3}, {"frozen", 2}, {"dead", 1.5}}));
+  std::vector<std::string> names; std::vector<double> w;
+  for (auto& [k, v] : kinds.items()) { names.push_back(k); w.push_back(v.get<double>()); }
+  SeedStream r(seeds::child(seeds::child(seeds::root(a.worldSeed), S.key, Purpose::System), (u64)(n * 31 + 7), Purpose::Moon));
+  const int i = r.weighted(w);
+  json f = a.force.is_object() ? a.force : json::object();
+  f["biome"] = i >= 0 ? names[(size_t)i] : std::string("barren");
+  f["sea"] = "none";
+  a.force = f;
+  return true;
+}
+
+}  // namespace dq

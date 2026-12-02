@@ -21,6 +21,7 @@ struct RigPart {
   // only, nothing drawn); res: voxels per block (default 32) for big parts (the Wither Storm's)
   json uv, vox; bool uvMirror = false; float res = 0;
   std::string item;               // a real block or item drawn filling the part's box (the Storm's command block: render/creature_layer.cpp)
+  std::string pal;                // a far world's creature (gen/far_life.h): the palette ramp its pictures are turned to ("" main, belly, accent, glow, keep)
   // old (pre-rig) models: animation flags
   float swing = 0, look = 0, hop = 0, flap = 0, reach = 0, slam = 0;
 };
@@ -37,6 +38,9 @@ struct RigModel {
   // a model made from a body plan and parts (tools/port/planet_life.py's creature kit: the other worlds' life): the species
   // whose low-poly shaper it takes (its plan's base: a wolf's, a moth's), with its own pictures (never the base's skin)
   std::string lowPolyAs;
+  // a far world's creature (gen/far_life.h): its pictures (its body's own) turned along the world's ramps: {main, belly,
+  // accent, glow: four colours dark to light} (render/creature_models.cpp)
+  json farPalette;
   std::string uvTex; int uvTexW = 64;   // the model's own picture under data/ (its parts' uv), and how wide its uv count
   std::unordered_map<std::string, int> index;
   int find(const std::string& n) const { auto it = index.find(n); return it == index.end() ? -1 : it->second; }

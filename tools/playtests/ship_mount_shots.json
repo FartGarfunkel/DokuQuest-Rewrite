@@ -1,0 +1,156 @@
+{
+ "_comment": "The measured wings, boosters and rear engines on the test pad: the rule shipAssembly picks a showcase (data/space/ship_modules.json, tools/port/ship_parts/mounts_measured.py: cockpit d, a long room with a different part each side and one on its roof, the engine room with side boosters and a rear engine), landed on a grass pad (the folding wing stands folded), then in flight (the pad cleared: the gear up, the folding wing out flat, the plumes burning): the port quarter, the starboard aft quarter, from above and from astern. Start: --rule shipDesign=scout --rule shipStart=true --rule commands=true --rule shipAssembly=<showcase>. The ship realm's deck is at y 1663. Shots are written where the game is started from.",
+ "steps": [
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "aimShip",
+   "what": "breaker"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "do": "cmd",
+   "text": "/time set 3000"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "wait": 20,
+   "do": "shipLevel",
+   "n": 5
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    -30,
+    1661,
+    -30
+   ],
+   "to": [
+    30,
+    1661,
+    30
+   ],
+   "key": "moss_block"
+  },
+  {
+   "do": "key",
+   "key": "F1"
+  },
+  {
+   "do": "tp",
+   "x": -17.5,
+   "y": 1668,
+   "z": -12.5
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 0,
+   "y": 1664.5,
+   "z": 1
+  },
+  {
+   "wait": 900,
+   "do": "shot",
+   "path": "w1_port_quarter.png"
+  },
+  {
+   "do": "tp",
+   "x": 16.5,
+   "y": 1668,
+   "z": 17.5
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 0,
+   "y": 1664.5,
+   "z": 2
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "w2_starboard_aft_quarter.png"
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    -30,
+    1661,
+    -30
+   ],
+   "to": [
+    30,
+    1661,
+    30
+   ],
+   "key": "air"
+  },
+  {
+   "do": "tp",
+   "x": -4.5,
+   "y": 1683,
+   "z": -10.5
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 0,
+   "y": 1664,
+   "z": 2
+  },
+  {
+   "wait": 240,
+   "do": "shot",
+   "path": "w3_above_in_flight.png"
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1665,
+   "z": 30.5
+  },
+  {
+   "wait": 30,
+   "do": "lookAt",
+   "x": 0.5,
+   "y": 1664.5,
+   "z": 5
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "w4_astern_in_flight.png"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

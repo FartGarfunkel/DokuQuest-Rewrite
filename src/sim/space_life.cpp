@@ -7,6 +7,7 @@
 #include "sim/creature.h"
 #include "sim/player.h"
 #include "gen/space_bodies.h"
+#include "gen/planet_record.h"
 #include "core/registry.h"
 #include "world/world.h"
 #include "world/dims.h"
@@ -66,10 +67,12 @@ struct SpaceLife : LevelSystem {
       World& w = lv.world(body.realm);
       const float t = (float)std::fmod(((double)lv.info.day * DAY_LEN + lv.info.time) / ((double)DAY_LEN * std::max(0.05f, body.dayDays)), 1.0);
       const bool day = std::sin(t * TAU) > -0.05f;
+      int cap = 10;   // (a rolled world: as many as its life level makes it: 7 at low, 9 mid, 12 full)
+      if (!body.system.empty() && body.land.contains("layers")) if (const PlanetRecord* R = planetRecord(body.key, lv.info.seed)) cap = (int)std::lround(4 + 8 * R->lifeDensity / 1.2f);
       for (Player* p : here) {
         int nearby = 0;
         for (auto& e : lv.entities()) if (e && !e->removed && e->realm == body.realm && !e->isPlayer() && dynamic_cast<Creature*>(e.get()) && glm::distance(e->pos, p->pos) < 64) nearby++;
-        if (nearby >= 10) continue;
+        if (nearby >= cap) continue;
         Mulberry32 rnd(hash32((i32)lv.info.seed, (i32)beat, (i32)p->id, body.realm));
         if (rnd() > 0.35) continue;   // (about one try in three a second)
         // which kind: by weight, among those for this time of day
@@ -80,7 +83,7 @@ struct SpaceLife : LevelSystem {
         for (const json& l : life) { if ((l.value("day", false) && !day) || (l.value("night", false) && day)) continue; pick -= l.value("weight", 1.0); if (pick <= 0) { L = &l; break; } }
         if (!L) continue;
         const std::string type = L->value("type", std::string());
-        if (!reg().mobs.is_object() || !reg().mobs.contains(type)) continue;
+        if (!isCreatureType(type)) continue;   // (a far world's species: made the first time it's wanted, gen/far_life.h)
         // where: 20 to 44 blocks off; the surface's top, or a hollow in the rock under it
         const float ang = (float)(rnd() * TAU), dist = 20 + (float)rnd() * 24;
         const int x = ifloor(p->pos.x + std::cos(ang) * dist), z = ifloor(p->pos.z + std::sin(ang) * dist);
@@ -89,7 +92,7 @@ struct SpaceLife : LevelSystem {
         const Registry& R = reg();
         int top = -1;
         for (int y = base + 250; y > base + 4; y--) if (R.tSolid[w.getBlock(x, y, z)] || landInside(w.getDens(x, y, z))) { top = y; break; }
-        if (top < 0) continue;
+        if (top < 0 && L->value("where", std::string()) != "water") continue;
         int at = -1;
         if (L->value("where", std::string("surface")) == "cave") {
           for (int k = 0; k < 12 && at < 0; k++) {
@@ -101,7 +104,11 @@ struct SpaceLife : LevelSystem {
         } else if (L->value("where", std::string()) == "air") {   // a flier: in the open air some way over the land (a giant's: over its islands and its deck)
           const int y = top + 6 + (int)(rnd() * 18);
           if (y < base + 250 && w.getBlock(x, y, z) == AIR && w.getBlock(x, y + 1, z) == AIR && w.getBlock(x, y + 2, z) == AIR) at = y;
-        } else if (!R.tLiquid[w.getBlock(x, top + 1, z)] && !R.tLiquid[w.getBlock(x, top, z)]) at = top + 1;
+        } else if (L->value("where", std::string()) == "water") {   // a swimmer: in its sea, a block or three under the top of it
+          int wt = -1;
+          for (int y = base + 250; y > base + 4; y--) { const BlockId b = w.getBlock(x, y, z); if (b && R.tLiquid[b]) { wt = y; break; } if (b || landInside(w.getDens(x, y, z))) break; }
+          if (wt > 0) { const int y = wt - 1 - (int)(rnd() * 3); if (R.tLiquid[w.getBlock(x, y, z)]) at = y; }
+        } else if (top >= 0 && !R.tLiquid[w.getBlock(x, top + 1, z)] && !R.tLiquid[w.getBlock(x, top, z)]) at = top + 1;
         if (at < 0) continue;
         const json g = L->value("group", json::array({1, 1}));
         const int lo = g.is_array() && g.size() == 2 ? g[0].get<int>() : 1, hi = g.is_array() && g.size() == 2 ? g[1].get<int>() : 1;
