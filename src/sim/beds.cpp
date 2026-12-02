@@ -26,7 +26,13 @@ float homeSunAhead(const Level& lv, double ahead) {
   while (i.time >= DAY_LEN) { i.time -= DAY_LEN; i.day++; }
   return homeSunHeight(i);
 }
-json& rowShifts(Level& lv) { json& r = lv.info.data["ship"]; if (!r.is_object()) r = json::object(); if (!r["rowShifts"].is_array()) r["rowShifts"] = json::array(); return r["rowShifts"]; }
+// the builder's row moves so far (sim/ship_builder.cpp; read only: the ship's record is the ship's to make)
+const json& rowShifts(const Level& lv) {
+  static const json none = json::array();
+  const json& D = lv.info.data;
+  if (!D.is_object() || !D.contains("ship") || !D["ship"].is_object() || !D["ship"].contains("rowShifts") || !D["ship"]["rowShifts"].is_array()) return none;
+  return D["ship"]["rowShifts"];
+}
 }
 
 std::string bedSkyOf(const Level&, int realm) {
