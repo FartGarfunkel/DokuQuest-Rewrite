@@ -148,7 +148,8 @@ struct CanopySpec { float zBay = -9.5f, zFront = -8.f, z1 = -3.f, xSide = 4.65f,
                     float gz0 = 0.f, gz1 = 0.f, gy0 = 0.f, gy1 = 3.f, edge = 4.f; // the side glass: rows gz0..gz1, from gy0 up to gy1 (edge: the roof cells' top)
                     std::vector<vec2> solid;                                  // cells left solid in it: (z, y) of their low corner
                     float rx = 0.f, rz0 = 0.f, rz1 = 0.f, yGlass = 4.f;      // the roof panes, |x| <= rx over rz0..rz1 (rx 0: none), their tops at yGlass
-                    float ribs = 1.f, spines = 1.5f; int chinGlow = M_GLOW_AMBER; };   // the roof frame's rib spacing and spine bars (0: none), the chin's light
+                    float ribs = 1.f, spines = 1.5f; int chinGlow = M_GLOW_AMBER;     // the frames' spacing and the roof's spine bars (0: none), the chin's light
+                    bool glassNose = false; int frame = M_RIM_DARK; };                 // the bay glazed over its top (only a thin brow, no roof over it); the frames' material
 void canopy(Builder& b, const CanopySpec& c);
 
 // The doorway: a big octagonal portal on a flank (side, its plane at x), its aperture (z a0..a1, y 0..y1, the top corners

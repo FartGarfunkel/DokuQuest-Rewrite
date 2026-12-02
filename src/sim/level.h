@@ -147,5 +147,7 @@ void registerLevelSystem(LevelSystemFactory f);   // added to every level when i
 
 // the world's ship design (gen/ship_designs.cpp), chosen the first time it's asked for and kept in the level's data
 std::string shipDesignOf(Level& lv);
+// the world's ship's module cuts, {module key: cut id} (kept in its record by shipDesignOf)
+json shipCutsOf(Level& lv);
 
 } // namespace dq

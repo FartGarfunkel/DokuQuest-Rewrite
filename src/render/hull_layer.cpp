@@ -50,7 +50,8 @@ public:
       const json& rules = s.level->info.rules;
       if (rules.is_object() && rules.contains("shipAssembly") && rules["shipAssembly"].is_string()) design = rules["shipAssembly"].get<std::string>();
     }
-    const hull::Model* M = hull::shipHull(design, s.level->info.seed);
+    if (frameNo % 60 == 1 || cuts.is_null()) cuts = shipCutsOf(*s.level);   // (the record's cuts: the ship as built and refitted)
+    const hull::Model* M = hull::shipHull(design, s.level->info.seed, cuts);
     if (!M) { model = nullptr; return; }
     if (failed || (!shader.ok() && !shader.load("ship_hull.glsl", "ship_hull.glsl"))) { failed = true; return; }
     const TileSet& ts = app->tiles;
@@ -100,6 +101,7 @@ private:
   bool failed = false, visible = false, farView = false;
   const hull::Model* model = nullptr;
   std::string design, tilesStamp;
+  json cuts;   // (the ship record's module cuts)
   Part body, plumes, farMesh;
   std::vector<std::unique_ptr<Part>> movers;
   u64 frameNo = 0, lightAt = 0;

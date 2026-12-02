@@ -14,6 +14,7 @@ namespace {
 struct GearCtx { Outline o; float ground, lift; std::vector<std::vector<float>> at; };
 GearCtx gearOf(PartCtx& c) {
   GearCtx g{c.host().o, c.num("ground", c.ground), 0.f, c.rows("at")};
+  g.o.yKeel = c.num("keel", g.o.yKeel);   // (a mount under a narrower part of its host: its own keel there)
   g.lift = std::max(0.f, g.o.yKeel - g.ground - 0.15f);
   return g;
 }

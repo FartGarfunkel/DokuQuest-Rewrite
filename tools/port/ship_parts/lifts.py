@@ -5,7 +5,7 @@ MODULES = {
     'lift_platform': {   # a railed platform flush in a framed belly well, lowering on telescoping rams when landed
         'kind': 'lift', 'name': 'Belly Lift',
         'params': {'at': [0.0, 6.5], 'size': 2.4},
-        'variants': [{}, {'size': 2.0}],
+        'variants': [{'id': 'stock'}, {'id': 'small', 'size': 2.0}],
         'stats': {'cargo': 1},
         # its cell (gen/ship_shell.h, from its host's fore cell): a floor hatch in the deck over the platform's middle
         'interior': {'ops': [{'op': 'cells', 'block': 'sk_floor_hatch', 'at': [[0, -1, 6]]}]},

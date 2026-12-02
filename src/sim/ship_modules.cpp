@@ -1,5 +1,6 @@
 // sim/ship_modules.cpp — see ship_modules.h.
 #include "sim/ship_modules.h"
+#include "common/seeds.h"
 #include <algorithm>
 #include <mutex>
 
@@ -34,6 +35,19 @@ const Registry& reg() {
       if (v.contains("interior")) D.interior = v["interior"];
       if (v.contains("variants")) for (auto& x : v["variants"]) D.variants.push_back(x);
       if (D.variants.empty()) D.variants.push_back(json::object());
+      {   // its cuts as a tree: one slot, "cut"
+        json t = {{"slots", json::array({{{"slot", "cut"}, {"variants", json::array()}}})}};
+        for (size_t i = 0; i < D.variants.size(); i++) {
+          const std::string id = D.variants[i].value("id", "v" + std::to_string(i));
+          D.cutIds.push_back(id);
+          json p = D.variants[i]; if (p.is_object()) p.erase("id");
+          json v = {{"id", id}, {"params", p}};
+          if (D.variants[i].contains("weight")) v["weight"] = D.variants[i]["weight"];
+          t["slots"][0]["variants"].push_back(v);
+        }
+        std::string why;
+        if (!partTreeFromJson("ship/" + k, t, D.cuts, &why)) DQ_WARN("ship modules: %s's cuts: %s", k.c_str(), why.c_str());
+      }
       for (auto& [s, x] : stats.items()) D.stats[s] = x.get<float>();
       R.modules[k] = D;
     }
@@ -55,6 +69,28 @@ const ShipModuleDef* shipModule(const std::string& key) { auto& R = reg(); auto 
 std::vector<std::string> shipModuleKeys() { std::vector<std::string> v; for (auto& [k, d] : reg().modules) v.push_back(k); return v; }
 std::vector<std::string> shipAssemblyKeys() { std::vector<std::string> v; for (auto& [k, a] : reg().assemblies.items()) v.push_back(k); return v; }
 
+int shipCutIndex(const ShipModuleDef& d, const std::string& id) {
+  for (size_t i = 0; i < d.cutIds.size(); i++) if (d.cutIds[i] == id) return (int)i;
+  return -1;
+}
+
+int shipModuleCut(const ShipModuleDef& d, i32 worldSeed, const json& fixed) {
+  if (fixed.is_object() && fixed.contains("cut") && fixed["cut"].is_string()) {
+    const int i = shipCutIndex(d, fixed["cut"].get<std::string>());
+    if (i >= 0) return i;
+  }
+  if (worldSeed == 0 || d.variants.size() < 2) return 0;
+  const PartPick p = pickParts(d.cuts, seeds::child(seeds::root(worldSeed), d.key, Purpose::ShipParts));
+  const PartChoice* c = p.find("cut");
+  return c ? std::max(0, shipCutIndex(d, c->id)) : 0;
+}
+
+json shipAssemblyCuts(const ShipAssembly& a) {
+  json o = json::object();
+  for (const auto* v : {&a.spine, &a.mounts}) for (const PlacedModule& m : *v) if (m.def) o[m.def->key] = m.cut;
+  return o;
+}
+
 int shipModuleVariant(const ShipModuleDef& d, i32 seed) {
   if (seed == 0 || d.variants.size() < 2) return 0;
   u32 h = (u32)seed * 2654435761u;
@@ -63,7 +99,7 @@ int shipModuleVariant(const ShipModuleDef& d, i32 seed) {
   return (int)(h % (u32)d.variants.size());
 }
 
-bool shipAssembly(const std::string& design, i32 seed, ShipAssembly& out) {
+bool shipAssembly(const std::string& design, i32 seed, ShipAssembly& out, const json& cuts) {
   const Registry& R = reg();
   if (!R.assemblies.contains(design)) return false;
   const json& A = R.assemblies[design];
@@ -72,7 +108,12 @@ bool shipAssembly(const std::string& design, i32 seed, ShipAssembly& out) {
     p.def = shipModule(e.value("module", std::string()));
     if (!p.def) return false;
     p.z = e.value("z", 0); p.on = e.value("on", -1); p.face = e.value("face", std::string());
-    p.variant = e.contains("variant") ? e.value("variant", 0) : shipModuleVariant(*p.def, seed);
+    json fixed;   // (an entry's own cut, else the ship record's for this module)
+    if (e.contains("cut")) fixed = {{"cut", e["cut"]}};
+    else if (cuts.is_object() && cuts.contains(p.def->key)) fixed = {{"cut", cuts[p.def->key]}};
+    p.variant = e.contains("variant") ? e.value("variant", 0) : shipModuleCut(*p.def, seed, fixed);
+    p.variant = std::clamp(p.variant, 0, (int)p.def->variants.size() - 1);
+    p.cut = p.def->cutIds[(size_t)p.variant];
     p.params = merged(merged(p.def->params, p.def->variants[(size_t)std::clamp(p.variant, 0, (int)p.def->variants.size() - 1)]), e.value("params", json::object()));
     return true;
   };
@@ -87,8 +128,19 @@ bool shipPlace(const std::string& key, int variant, PlacedModule& out, int z, in
   if (!out.def) return false;
   out.z = z; out.on = on; out.face = face;
   out.variant = std::clamp(variant, 0, (int)out.def->variants.size() - 1);
+  out.cut = out.def->cutIds[(size_t)out.variant];
   out.params = merged(out.def->params, out.def->variants[(size_t)out.variant]);
   return true;
+}
+
+json shipCutsFor(const std::string& design, i32 seed, bool legacy) {
+  ShipAssembly a;
+  if (!shipAssembly(design, seed, a)) return json::object();
+  if (!legacy) return shipAssemblyCuts(a);
+  json o = json::object();   // (the pick before cuts were part trees)
+  for (const auto* v : {&a.spine, &a.mounts}) for (const PlacedModule& m : *v)
+    if (m.def) o[m.def->key] = m.def->cutIds[(size_t)std::clamp(shipModuleVariant(*m.def, seed), 0, (int)m.def->cutIds.size() - 1)];
+  return o;
 }
 
 std::string shipAssemblyProblem(const ShipAssembly& a) {

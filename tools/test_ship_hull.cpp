@@ -8,7 +8,7 @@
 //     sill and top rings; the ramp is hinged at the doorway's sill, as wide as it, short and low, its foot on the ground
 //     the legs stand on;
 //   - none of the hull comes into the rooms (no point of it in the rooms' air but in front of the bay's glass);
-//   - the owner's landed ship: long and low; the canopy lower and narrower than the body; the stern the tallest, its cowl
+//   - the owner's landed ship: long and low; the cockpit a glass tube lower than the body and about half its width; the stern the tallest, its cowl
 //     overhanging the drums; the doorway's frame nearly the flank's whole height; three drums a side with their plumes;
 //   - painted in the pack's hand to the target's values: every plane but the lights a picture, each a tile; the plates
 //     laid a cell at a time; the plates a warm charcoal, the light squares light, the frames rust-brown.
@@ -156,7 +156,7 @@ int main(int argc, char** argv) {
       }
       if (c.id == win) {   // a pane: looks out clear (a side pane's front, at the cockpit's corner, may be framed)
         if (d.x == 0 && d.y != 1) continue;   // (the side panes look out sideways, the roof panes up)
-        float t; winFaces++; if (firstHit(T, fc, dn, 40.f, t) < 0) winClear++;
+        float t; winFaces++; { const int h = firstHit(T, fc, dn, 40.f, t); if (h < 0) winClear++; else if (getenv("DEBUG_GLASS")) printf("  glass (%d,%d,%d) dir (%d,%d,%d) hit at %.2f: tri %.2f %.2f %.2f\n", x, y, z, d.x, d.y, d.z, t, T[(size_t)h].a.x, T[(size_t)h].a.y, T[(size_t)h].a.z); }
         continue;
       }
       faces++;
@@ -182,7 +182,7 @@ int main(int argc, char** argv) {
   }
   std::string list; for (auto& s : bad) list += " " + s;
   check(faces > 200 && covered == faces, "every outward face of the frame ring is inside the hull: " + std::to_string(covered) + " of " + std::to_string(faces) + list);
-  check(winFaces == 72 && winClear == winFaces, "the glass looks out clear through the hull (the cockpit's glass box: 38 side panes, 31 on top; the cabin's strip): " + std::to_string(winClear) + " of " + std::to_string(winFaces));
+  check(winFaces == 42 && winClear == winFaces, "the glass looks out clear through the hull (the cockpit's tube behind its nose: 24 side panes, 15 on top; the cabin's strip): " + std::to_string(winClear) + " of " + std::to_string(winFaces));
   std::string dl; for (auto& s : badDoor) dl += " " + s;
   check(doorRays == 90 && doorClear == doorRays, "the doorway looks out clear through its frame: " + std::to_string(doorClear) + " of " + std::to_string(doorRays) + dl);
   {   // and its frame is close: just past the aperture's edges (at its middle height and width) the hull covers the flank
@@ -231,7 +231,7 @@ int main(int argc, char** argv) {
       for (const vec3& p : q.p) {
         lo = glm::min(lo, p); hi = glm::max(hi, p);
         const float x = std::fabs(p.x - 0.5f);
-        if (p.z > -7.5f && p.z < -3.5f) { cockTop = std::max(cockTop, p.y); if (p.y < D + 3.5f && p.y > D) cockW = std::max(cockW, x); }
+        if (p.z > -9.f && p.z < -4.3f) { cockTop = std::max(cockTop, p.y); if (p.y < D + 3.5f && p.y > D) cockW = std::max(cockW, x); }
         if (p.z > -2.9f && p.z < 4.5f) { if (p.z < -2.f || (p.z > 2.f && p.z < 3.f)) bodyTop = std::max(bodyTop, p.y); if (p.y < D + 3.5f && p.y > D + 0.5f && std::fabs(p.z) > 3.2f && p.z < 4.5f) bodyW = std::max(bodyW, x); }
         if (p.y > stTop) { stTop = p.y; stTopZ = p.z; }
       }
@@ -239,7 +239,7 @@ int main(int argc, char** argv) {
     }
     const float len = hi.z - lo.z, height = bodyTop - lo.y;
     check(len / height > 2.8f && len / height < 5.f, "long and low: " + f2(len) + " long, the body " + f2(height) + " high on its legs (" + f2(len / height) + " to 1)");
-    check(cockTop < bodyTop - 0.3f && cockW < bodyW - 0.2f, "the canopy lower and narrower than the body (top " + f2(cockTop - D) + " / " + f2(bodyTop - D) + ", half width " + f2(cockW) + " / " + f2(bodyW) + ")");
+    check(cockTop < bodyTop - 0.6f && cockW < bodyW * 0.7f, "the cockpit a glass tube well under the body's roof and about half its width (top " + f2(cockTop - D) + " / " + f2(bodyTop - D) + ", half width " + f2(cockW) + " / " + f2(bodyW) + ")");
     check(stTopZ > 9.f && stTop > bodyTop + 1.5f, "the stern the tallest: the cowl's top " + f2(stTop - D) + " at z " + f2(stTopZ) + " over the body's " + f2(bodyTop - D));
     // the cowl overhangs the drums: a look up from behind the stern wall, over the top drum, meets it
     {

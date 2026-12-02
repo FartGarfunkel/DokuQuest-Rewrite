@@ -172,6 +172,55 @@ int main(int argc, char** argv) {
     check(g("cargo") >= 9 && g("fuel") >= 20 && g("speed") >= 1.f && g("agility") > 0 && g("scan") > 0, "its stats add up from its modules (cargo " + f2(g("cargo")) + ", fuel " + f2(g("fuel")) + ", speed " + f2(g("speed")) + ", agility " + f2(g("agility")) + ")");
   }
 
+  // ---- cuts: a module's variants are a part tree (common/part_tree.h: one slot, "cut", a variant a cut by id); a bought
+  // part is exactly the cut bought, a salvaged one the seed's pick; a ship's record keeps its cuts and rebuilds the same
+  // assembly from them; a ship saved before cuts were part trees keeps what the old pick gave it
+  {
+    const ShipModuleDef* w = shipModule("wing_swept");
+    check(w && w->cuts.slots.size() == 1 && w->cuts.slots[0].name == "cut" && w->cuts.slots[0].variants.size() == w->variants.size() && w->cutIds.size() == w->variants.size(),
+          "a module's cuts are a part tree: one slot, \"cut\", a variant a cut by its id");
+    bool named = true;
+    { ShipAssembly S; shipAssembly("scout", 0, S);
+      for (const auto* v : {&S.spine, &S.mounts}) for (const PlacedModule& m : *v) for (const std::string& id : m.def->cutIds) named &= !(id.size() <= 3 && id[0] == 'v'); }
+    check(named, "the scout's modules' cuts named in their families' data (a save keeps the name, never the list position)");
+    bool bought = w != nullptr;
+    if (w) for (i32 s : {7, 99, 12345, -4}) bought &= shipModuleCut(*w, s, json{{"cut", "drooped"}}) == shipCutIndex(*w, "drooped");
+    check(bought, "a bought part is exactly the cut bought, whatever the world's seed");
+    std::set<std::string> seen; bool pair = true;
+    for (i32 s = 1; s < 60; s++) {
+      ShipAssembly A; shipAssembly("scout", s * 104729, A);
+      std::string cut;
+      for (const PlacedModule& m : A.mounts) if (m.def->key == "wing_swept") { if (cut.empty()) cut = m.cut; else pair &= cut == m.cut; }
+      seen.insert(cut);
+    }
+    check(pair && seen.size() > 1, "a salvaged part rolls its cut by the world's seed: a pair matches, worlds differ (" + std::to_string(seen.size()) + " cuts seen)");
+    ShipAssembly A, B; shipAssembly("scout", 4242, A);
+    const json cuts = shipAssemblyCuts(A);
+    shipAssembly("scout", 31337, B, cuts);
+    check(shipAssemblyCuts(B) == cuts && !cuts.empty(), "a ship's record of cuts rebuilds the same assembly under any seed");
+    const json legacy = shipCutsFor("scout", 4242, true);
+    bool kept = !legacy.empty();
+    for (auto& [k, id] : legacy.items()) { const ShipModuleDef* d = shipModule(k); kept &= d && id.get<std::string>() == d->cutIds[(size_t)shipModuleVariant(*d, 4242)]; }
+    check(kept, "a ship saved before keeps the cuts the old pick gave it");
+  }
+
+  // ---- a template's cells by kind (a module drawn as a mesh keeps blocks only for its deck, collision and air)
+  {
+    ShipModuleDef d; d.key = "test_kinds"; d.kind = "hab"; d.spine = true; d.length = 3; d.halfWidth = 2; d.roof = 3;
+    d.interior = json::parse(R"({"shell": [0, 2], "deck": "sk_frame", "ops": [
+      {"op": "cells", "kind": "deck", "at": [[0, -1, 1]]}, {"op": "cells", "kind": "air", "at": [[2, 0, 1]]},
+      {"op": "cells", "kind": "solid", "at": [[2, 1, 1]]}, {"op": "cells", "kind": "seal", "at": [[2, 2, 1]]},
+      {"op": "cells", "kind": "doorway", "at": [[-2, 0, 1]]}, {"op": "cells", "block": "sk_frame_glass", "at": [[-2, 1, 1]]}]})");
+    ShipAssembly A; PlacedModule m; m.def = &d; m.z = 0; A.spine.push_back(m);
+    std::map<std::tuple<int, int, int>, ShellCell> got;
+    for (const ShellCell& c : shipShell(A)) got[{c.p.x, c.p.y, c.p.z}] = c;
+    const int D = SHIP_DECK_Y;
+    auto at = [&](int x, int y, int z) { return got[{x, D + y, z}]; };
+    check(at(0, -1, 1).key == "sk_frame" && at(2, 0, 1).air && at(2, 1, 1).key == "sk_canopy" && at(2, 2, 1).key == "sk_canopy"
+          && at(-2, 0, 1).doorway && at(-2, 0, 1).key == "sk_air_curtain" && at(-2, 1, 1).key == "sk_frame_glass",
+          "a template's cells by kind: deck, air, invisible solid, seal, doorway, or a block by key");
+  }
+
   // ---- modules compose: a ship's cells from its modules' templates (gen/ship_shell.h) seal its rooms, a lift lays its
   // hatch, and its outside from the same assembly covers its frame ring (the scout, and a longer ship with a hab inserted)
   for (const std::string& design : shipAssemblyKeys()) {   // (every assembly: the scout, test_long, the showcases)
@@ -240,7 +289,9 @@ int main(int argc, char** argv) {
           const bool outsideBox = glm::any(glm::lessThan(q, lo)) || glm::any(glm::greaterThan(q, hi));
           // (an unset cell inside the box is the rooms' air when the fill from inside reaches it: approximate by its row
           // being within the walls and under the roof)
-          if (!outsideBox && std::abs(q.x) < 4 && q.y >= SHIP_DECK_Y && q.y < SHIP_DECK_Y + 4) inRoom = true;
+          int hw = 4, roof = 3;   // (the spine module over that row: its walls' half width and its roof)
+          for (const PlacedModule& m : A.spine) if (q.z >= m.z && q.z < m.z + m.def->length) { hw = m.def->halfWidth; roof = m.def->roof; }
+          if (!outsideBox && std::abs(q.x) < hw && q.y >= SHIP_DECK_Y && q.y < SHIP_DECK_Y + roof) inRoom = true;
         }
         if (inRoom) continue;
         const vec3 dn(d), fc = vec3(x, y, z) + vec3(0.5f) + dn * 0.5f;
@@ -250,7 +301,7 @@ int main(int argc, char** argv) {
           if (c->doorway && d.x == 0) continue;
           if (c->key == "sk_frame_glass" && d.x == 0 && d.y != 1) continue;
           if (c->key == "sk_floor_hatch") continue;   // (under the belly: the lift's well)
-          open++; if (!hits(fc, dn, w)) clear++;
+          open++; if (!hits(fc, dn, w)) clear++; else if (getenv("DEBUG_GLASS")) printf("  %s: opening (%d,%d,%d) dir (%d,%d,%d) blocked\n", std::string(design).c_str(), x, y, z, d.x, d.y, d.z);
           continue;
         }
         faces++;

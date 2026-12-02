@@ -14,7 +14,14 @@
 //     wall       a bulkhead across at z (block), open |x| <= open[0] below y = open[1]
 //     door       a doorway in the side wall (side -1 port, +1 starboard) over z0..z1, h high, its top corners cut by cut:
 //                air curtains, each a doorway cell
-//     cells      blocks at each [x, y, z] of `at` (block, meta)
+//     cells      cells at each [x, y, z] of `at`: a block (block, meta), or by kind (a module drawn as a low-poly mesh
+//                inside and out keeps blocks only for its deck and its collision and air):
+//                  "deck"     the template's deck block (placeable on: benches, fittings)
+//                  "air"      the room's air
+//                  "solid"    an invisible solid cell (collision; seals the air): the mesh draws what you see
+//                  "seal"     the same, kept apart by name for an invisible pane the air stops at (a glass panel's cell)
+//                  "doorway"  an air curtain you walk through, a doorway cell (the hull leaves it open)
+//                  "block"    the cell's block by key (the default when "block" is given)
 #pragma once
 #include "common/common.h"
 #include "sim/ship_modules.h"

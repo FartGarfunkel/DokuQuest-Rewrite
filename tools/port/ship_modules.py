@@ -48,13 +48,13 @@ KINDS = {
 # the flank's foot and top, the roof's edge x and height (src/assets/ship_parts.h Outline). Sections whose outlines match
 # join flush; a step between two is closed by a ring.
 OUTLINES = {
-    'cockpit': [4.5, 4.56, -0.85, 4.06, 4.52, 4.12],   # (a glass box: its sides straight up to the roof's edge)
+    'tube': [2.5, 2.56, -0.85, 4.06, 2.5, 4.06],   # (the glazed cockpit's tube: about half the body's width, under its roof)
     'body': [4.45, 5.35, -0.6, 3.9, 4.25, 5.0],    # (wider and taller than the cockpit's glass box: it runs out ahead of the body)
 }
 
 def _pair(module, on, **params):   # a mount on both sides (one variant: a matched pair)
     return [dict({'module': module, 'on': on, 'face': f}, **({'params': params} if params else {})) for f in ('port', 'starboard')]
-_SCOUT_LEGS = [{'module': 'legs_squat', 'on': 0, 'face': 'belly'}, {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
+_SCOUT_LEGS = [{'module': 'legs_squat', 'on': 0, 'face': 'belly', 'params': {'at': [[1.5, 3.2]], 'keel': -1.1}}, {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
                {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}]
 _SCOUT_STERN = [{'module': 'cockpit_glazed', 'z': -10}, {'module': 'hab_portal', 'z': -3}, {'module': 'engine_stern', 'z': 6}]
 
@@ -75,7 +75,7 @@ ASSEMBLIES = {
         'spine': [{'module': 'cockpit_glazed', 'z': -10}, {'module': 'hab_portal', 'z': -3}, {'module': 'engine_cowled', 'z': 6}],
         'mounts': [{'module': 'wing_swept', 'on': 2, 'face': 'port'}, {'module': 'wing_swept', 'on': 2, 'face': 'starboard'},
                    {'module': 'thrusters_stack3', 'on': 2, 'face': 'port'}, {'module': 'thrusters_stack3', 'on': 2, 'face': 'starboard'},
-                   {'module': 'legs_squat', 'on': 0, 'face': 'belly'}, {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
+                   {'module': 'legs_squat', 'on': 0, 'face': 'belly', 'params': {'at': [[1.5, 3.2]], 'keel': -1.1}}, {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
                    {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}],
     },
     # a test of modules composing: the scout with a second hab inserted (the engines moved aft) and a lift under it; its
@@ -85,7 +85,7 @@ ASSEMBLIES = {
                   {'module': 'engine_cowled', 'z': 15}],
         'mounts': [{'module': 'wing_swept', 'on': 3, 'face': 'port'}, {'module': 'wing_swept', 'on': 3, 'face': 'starboard'},
                    {'module': 'thrusters_stack3', 'on': 3, 'face': 'port'}, {'module': 'thrusters_stack3', 'on': 3, 'face': 'starboard'},
-                   {'module': 'legs_squat', 'on': 0, 'face': 'belly'}, {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
+                   {'module': 'legs_squat', 'on': 0, 'face': 'belly', 'params': {'at': [[1.5, 3.2]], 'keel': -1.1}}, {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
                    {'module': 'legs_squat', 'on': 3, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}, {'module': 'lift_platform', 'on': 2, 'face': 'belly'}],
     },
     # showcases: the scout's cells dressed in other parts, to see them on the test pad (the rule shipAssembly picks one;
@@ -94,7 +94,7 @@ ASSEMBLIES = {
         'spine': [{'module': 'cockpit_glazed', 'z': -10}, {'module': 'hab_portal', 'z': -3}, {'module': 'engine_cowled', 'z': 6}],
         'mounts': [{'module': 'wing_swept', 'on': 2, 'face': 'port'}, {'module': 'wing_swept', 'on': 2, 'face': 'starboard'},
                    {'module': 'thrusters_stack3', 'on': 2, 'face': 'port'}, {'module': 'thrusters_stack3', 'on': 2, 'face': 'starboard'},
-                   {'module': 'legs_wheels', 'on': 0, 'face': 'belly'}, {'module': 'legs_crawler', 'on': 1, 'face': 'belly', 'params': {'at': [[2.9, 7.6]]}},
+                   {'module': 'legs_wheels', 'on': 0, 'face': 'belly', 'params': {'at': [[1.4, 3.2]], 'keel': -1.1}}, {'module': 'legs_crawler', 'on': 1, 'face': 'belly', 'params': {'at': [[2.9, 7.6]]}},
                    {'module': 'legs_pods', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}},
                    {'module': 'lift_platform', 'on': 1, 'face': 'belly'}],
     },

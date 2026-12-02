@@ -8,7 +8,7 @@ only its [x, z] is given: on the hab, x -2.2 the port strip and 2.2 the starboar
 2.1..4.0, 4.1..5.9, 6.0..7.9; its starboard flank [z, y] with the window strip at z 2..5, y 2..3."""
 SCOUT_MOUNTS = [{'module': 'wing_swept', 'on': 2, 'face': 'port'}, {'module': 'wing_swept', 'on': 2, 'face': 'starboard'},
                 {'module': 'thrusters_stack3', 'on': 2, 'face': 'port'}, {'module': 'thrusters_stack3', 'on': 2, 'face': 'starboard'},
-                {'module': 'legs_squat', 'on': 0, 'face': 'belly'}, {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
+                {'module': 'legs_squat', 'on': 0, 'face': 'belly', 'params': {'at': [[1.5, 3.2]], 'keel': -1.1}}, {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
                 {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}]
 
 def spine(mast=True):
@@ -30,7 +30,7 @@ SHOWCASES = {
     'showcase_addons': {   # the scout carrying the add-ons where a ship would
         'spine': spine(),
         'mounts': SCOUT_MOUNTS + [
-            m('scanner_dish', 0, 'top', [2.6, 2.9]),
+            m('scanner_dish', 0, 'top', [2.6, 6.5]),
             m('light_nav', 0, 'port', [3.0, -0.45]), m('light_nav', 0, 'starboard', [3.0, -0.45]),
             m('light_flood', 0, 'belly', [0.0, 2.7]),
             roof('turret_twin', 0.0, 3.0),
@@ -45,8 +45,7 @@ SHOWCASES = {
         ],
     },
     'bench_scanners': bench([roof('scanner_dish', P, Z3[0]), roof('scanner_array', P, Z3[1]), roof('scanner_radome', P, Z3[2]),
-                             roof('scanner_dish', S, Z3[0], 1), roof('scanner_array', S, Z3[1], 1), roof('scanner_radome', S, Z3[2], 1),
-                             m('scanner_dish', 0, 'top', [2.6, 2.9], variant=2), m('scanner_array', 0, 'top', [-2.6, 2.9], variant=2)]),
+                             roof('scanner_dish', S, Z3[0], 1), roof('scanner_array', S, Z3[1], 1), roof('scanner_radome', S, Z3[2], 1)]),   # (none on the cockpit: its tube is glass)
     'bench_shields': bench([roof('shield_pylon', P, Z3[0]), roof('shield_dome', P, Z3[1]), roof('shield_ring', P, Z3[2]),
                             roof('shield_pylon', S, Z3[0], 1), roof('shield_dome', S, Z3[1], 1), roof('shield_ring', S, Z3[2], 1)]),
     'bench_turrets': bench([roof('turret_twin', P, 1.1), roof('turret_cannon', P, 5.0), roof('turret_rotary', S, 1.1), roof('turret_twin', S, 5.0, 1)]),
