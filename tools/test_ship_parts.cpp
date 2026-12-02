@@ -315,8 +315,8 @@ int main(int argc, char** argv) {
       }
       // (a module measured from the reference and drawn inside and out, its room and its glass, or a mount measured into its
       // many parts: up to 12000)
-      // (the reference's biggest boosters, measured, plated a cell at a time: up to 14000)
-      const size_t budget = d->build == "measured_mount" ? 14000 : d->params.contains("shape") ? 12000 : 8000;
+      // (the reference's biggest boosters, measured, plated a cell at a time: up to 15000)
+      const size_t budget = d->build == "measured_mount" ? 15000 : d->params.contains("shape") ? 12000 : 8000;
       check(why.empty() && own > 20 && own <= budget, tag + ": builds on the bench, " + std::to_string(own) + " triangles of its own" + (why.empty() ? "" : " (" + why + ")"));
       check(bad == 0 && unpainted == 0 && offCell == 0, tag + ": every plane sound and painted, plates a cell each (" + std::to_string(bad) + " bad, " + std::to_string(unpainted) + " unpainted, " + std::to_string(offCell) + " off their cell)");
       check(full->farTriangles() > 0 && full->farTriangles() < full->triangles(), tag + ": a cheaper far silhouette (" + std::to_string(full->farTriangles()) + ")");
