@@ -22,6 +22,19 @@ void relief(GCtx& C, const Loops& L, const ReliefSpec& s, float z0) {
     RG.push_back(std::move(in));
     Z.push_back(s.e + (s.t - s.e) * r.up);
   }
+  // the face: the innermost rings as one polygon, cut in triangles; where the rings came in past each other (a ragged
+  // outline, a bevel too wide for it) a triangle strays out of the shape: a narrower bevel then
+  const std::vector<vec2> F = bridged(RG.back());
+  const std::vector<std::array<int, 3>> T = triangulate(F);
+  bool good = !T.empty();
+  const float slack = 0.6f / std::max(4, C.I.R);
+  for (const auto& t : T) {
+    const vec2 a = F[(size_t)t[0]], b = F[(size_t)t[1]], c = F[(size_t)t[2]];
+    for (vec2 q : {(a + b + c) / 3.f, (a + b) * 0.5f, (b + c) * 0.5f, (c + a) * 0.5f})
+      if (!insideLoops(q, L) && distToLoops(q, L) > slack) { good = false; break; }
+    if (!good) break;
+  }
+  if (!good && !s.rings.empty() && s.b > 0.004f) { ReliefSpec s2 = s; s2.b *= 0.55f; relief(C, L, s2, z0); return; }
   for (int side : {1, -1}) {
     const float k = side > 0 ? 1.f : s.back;
     auto at = [&](vec2 p, float z) { return vec3(p, z0 + side * z * k); };
@@ -35,9 +48,24 @@ void relief(GCtx& C, const Loops& L, const ReliefSpec& s, float z0) {
         K.quad(at(RG[r - 1][l][i], Z[r - 1]), at(RG[r - 1][l][j], Z[r - 1]), at(RG[r][l][j], Z[r]), at(RG[r][l][i], Z[r]), r == 1 ? bp : fp, vec3(out, 0) + vec3(0, 0, (float)side));
       }
     }
-    // the face: the innermost rings as one polygon, cut in triangles
-    const std::vector<vec2> F = bridged(RG.back());
-    for (const auto& t : triangulate(F)) K.tri(at(F[(size_t)t[0]], Z.back()), at(F[(size_t)t[1]], Z.back()), at(F[(size_t)t[2]], Z.back()), fp, vec3(0, 0, (float)side));
+    if (s.fine > 0) {   // (cut in squares, so it can bend: the face clipped to a grid, each cell in triangles)
+      vec2 lo(1e9f), hi(-1e9f); for (vec2 q : F) { lo = glm::min(lo, q); hi = glm::max(hi, q); }
+      auto clip = [](const std::vector<vec2>& P, int axis, float v, bool keepBelow) {
+        std::vector<vec2> out;
+        for (size_t i = 0; i < P.size(); i++) {
+          const vec2 a = P[i], b = P[(i + 1) % P.size()];
+          const bool ia = keepBelow ? a[axis] <= v : a[axis] >= v, ib = keepBelow ? b[axis] <= v : b[axis] >= v;
+          if (ia) out.push_back(a);
+          if (ia != ib) { const float t = (v - a[axis]) / (b[axis] - a[axis]); out.push_back(a + (b - a) * t); }
+        }
+        return out;
+      };
+      for (float y = lo.y; y < hi.y - 1e-5f; y += s.fine) for (float x = lo.x; x < hi.x - 1e-5f; x += s.fine) {
+        std::vector<vec2> c = clip(clip(clip(clip(F, 0, x, false), 0, x + s.fine, true), 1, y, false), 1, y + s.fine, true);
+        if (c.size() < 3 || std::fabs(polyArea(c)) < 1e-7f) continue;
+        for (const auto& t : triangulate(c)) K.tri(at(c[(size_t)t[0]], Z.back()), at(c[(size_t)t[1]], Z.back()), at(c[(size_t)t[2]], Z.back()), fp, vec3(0, 0, (float)side));
+      }
+    } else for (const auto& t : T) K.tri(at(F[(size_t)t[0]], Z.back()), at(F[(size_t)t[1]], Z.back()), at(F[(size_t)t[2]], Z.back()), fp, vec3(0, 0, (float)side));
   }
   if (s.e > 1e-5f)   // the wall round the edge
     for (const auto& P : L) for (size_t i = 0; i < P.size(); i++) {
@@ -94,7 +122,9 @@ bool buildRelief(GCtx& C) {
       const int share = std::max(5, (int)std::floor(budget * k * (float)p.n / std::max(1, texels)));
       const Loops L = outlineOf(p, C.num("tol", 0.55f) / std::sqrt(k), std::min(share, (int)C.num("maxPts", 48)));
       if (L.empty()) continue;
-      relief(C, L, reliefSpec(prof, p.thick, C), C.num("z", 0.f));
+      ReliefSpec rs = reliefSpec(prof, p.thick, C);
+      if (C.num("curl", 0.f) != 0 || C.num("wave", 0.f) != 0 || C.num("folds", 0.f) != 0) rs.fine = 0.14f;
+      relief(C, L, rs, C.num("z", 0.f));
     }
     if ((C.K.quads.size() - q0) * 2 <= LOWPOLY_ITEM_TRI_BUDGET) break;
   }

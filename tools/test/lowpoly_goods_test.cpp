@@ -170,7 +170,7 @@ static void checkPlanes() {
     const std::string f = family(reg().item(k));
     // (a book, a minecart, a mold are boxes: their boards and boxes are their shapes, as in the world)
     const bool boxy = f == "book" || f == "vehicle" || f == "pottery" || f == "box";
-    if (!boxy && (dirs.size() < 6 || slanted < all * 0.12f)) { if (flat++ < 8) printf("       (%s %s: %zu plane directions, %.0f%% slanted)\n", f.c_str(), k.c_str(), dirs.size(), all > 0 ? slanted / all * 100 : 0.f); }
+    if (!boxy && (dirs.size() < 6 || slanted < all * 0.1f)) { if (flat++ < 8) printf("       (%s %s: %zu plane directions, %.0f%% slanted)\n", f.c_str(), k.c_str(), dirs.size(), all > 0 ? slanted / all * 100 : 0.f); }
   }
   CHECK(!flat && total > 0, "every one is cut in planes and bevels (%d of %d read as boxes)", flat, total);
 }

@@ -76,9 +76,9 @@ HAND = {
     'firestarter': {'f': 'pottery'}, 'handstone': {'f': 'relief', 'p': 'pillow', 'tk': 0.8},
     'magma_cream': {'f': 'relief', 'p': 'pillow'}, 'clay_ball': {'f': 'relief', 'p': 'pillow'}, 'fire_clay': {'f': 'relief', 'p': 'pillow'},
     # sheets
-    'paper': {'f': 'relief', 'p': 'thin', 'curl': 0.05}, 'empty_map': {'f': 'relief', 'p': 'thin', 'curl': 0.04},
-    'filled_map': {'f': 'relief', 'p': 'thin', 'curl': 0.04}, 'treasure_map': {'f': 'relief', 'p': 'thin', 'curl': 0.04},
-    'star_chart': {'f': 'relief', 'p': 'thin', 'curl': 0.04}, 'spell_scroll': {'f': 'relief', 'p': 'slab', 'tk': 0.7},
+    'paper': {'f': 'relief', 'p': 'thin', 'curl': 0.05}, 'empty_map': {'f': 'relief', 'p': 'thin', 'curl': 0.06},
+    'filled_map': {'f': 'relief', 'p': 'thin', 'curl': 0.06}, 'treasure_map': {'f': 'relief', 'p': 'thin', 'curl': 0.06},
+    'star_chart': {'f': 'relief', 'p': 'thin', 'curl': 0.06}, 'spell_scroll': {'f': 'relief', 'p': 'slab', 'tk': 0.7},
     'label': {'f': 'relief', 'p': 'thin', 'curl': 0.02},
     'feather': {'f': 'relief', 'p': 'thin', 'curl': 0.06}, 'golden_feather': {'f': 'relief', 'p': 'thin', 'curl': 0.06},
     # arrows: a round shaft through the flat head and fletching

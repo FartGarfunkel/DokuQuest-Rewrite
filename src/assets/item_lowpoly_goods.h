@@ -101,6 +101,7 @@ struct ReliefSpec {
   float back = 1;                          // the back's depth as a share of the front's (a tent drawn flat behind: 0.4)
   int face = -1, bevel = -1, wall = -1;    // paints (-1: the usual)
   float tol = 0.55f; int maxPts = 48;
+  float fine = 0;                          // the face cut into triangles no longer than this (a sheet that curls or folds: 0 = as few as can be)
 };
 // a piece (its outline and holes) raised as the spec says, in the picture's plane; z0: where its middle plane lies
 void relief(GCtx& C, const Loops& L, const ReliefSpec& s, float z0 = 0);
