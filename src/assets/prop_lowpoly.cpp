@@ -67,7 +67,7 @@ const std::map<std::string, Builder>& builders() {
       {"menu_tablet", {prop::menuTablet, 1400, vec3(-0.5f), vec3(0.5f), true}},   // (held in the hands, never placed: render/item_layers.cpp; "wall": its foot on no floor)
       {"tablet_clip", {prop::tabletClip, 600, vec3(-0.5f), vec3(0.5f), true}},     // (at the hip: render/char_layer.cpp)
       {"tablet_strap", {prop::tabletStrap, 100, vec3(-0.5f, -1.f, -0.5f), vec3(0.5f), true}},
-      {"canopy_bay", {prop::canopyBay, 2400, vec3(-3.75f, -0.5f, -0.3f), vec3(3.75f, 3.3f, 3.65f)}},
+      {"canopy_bay", {prop::canopyBay, 2400, vec3(-2.75f, -0.5f, -0.3f), vec3(2.75f, 3.6f, 2.7f)}},
       {"ship_computer", {prop::shipComputerP, 1200}},
       {"crt_monitor", {prop::crtMonitorP, 1200}},
       {"keyboard_stand", {prop::keyboardStandP, 600}},

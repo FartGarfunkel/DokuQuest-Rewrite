@@ -1,7 +1,9 @@
-// gen/canopy_bay.h — the faceted canopy bay: a bridge's window (docs/research/DIRECTION_NOTES.md B4). Five facets in plan
-// (a centre pane 3 wide, two quarter panes turned 30 degrees, two side panes turned 60), two bands in section (the lower
-// raked 20 degrees back from upright, the upper 55, running back into the roof), the sill at 0.9 over the deck, a dash
-// ledge 0.6 deep under the glass. One geometry for everything that needs it: the ship designs lay the cells by it (glass
+// gen/canopy_bay.h — the faceted canopy bay: the glass nose of the scout's cockpit tube (the reference's corvette cockpit
+// c7 head: docs/research/CORVETTE_PARTS_NOTES.md), the tube's whole width: five facets in plan (a wide centre pane, its
+// corners turned back), two bands in section raked back (about 20 degrees, then 33), the sill low (0.55 over the deck) on
+// a slim dash ledge, the top band's glass running on flat over the nose to the tube's roof glass, and a cheek pane each
+// side from the raked edge back to the tube's glass walls (its side glass raked with the nose). The room inside is 3
+// wide; the cells beside it under the cheeks are glass cells. One geometry for everything that needs it: the cockpit's template lays the cells by it (glass
 // cells, invisible and solid, in front of the glass and under the ledge; air behind), the bay's low-poly model is built on
 // it (assets/prop_hull.cpp), and the tests measure its glass from the captain's seat.
 //
@@ -14,11 +16,13 @@
 
 namespace dq::bay {
 
-constexpr float SILL = 0.9f, MID = 2.2f, TOP = 3.55f;   // the rings' heights: the sill, the band joint, the glass's top
-constexpr float HALF = 3.5f;                            // the room's half width at the bay (it meets the side walls there)
-constexpr float LEDGE = 0.6f;                           // the dash ledge's depth under the glass
-constexpr float CEIL = 3.0f;                            // the bridge's ceiling behind the bay
-constexpr float ROOF_BACK = 3.5f;                       // where the bay's roof meets the ceiling (z)
+constexpr float SILL = 0.55f, MID = 2.0f, TOP = 3.9f;  // the rings' heights: the sill, the band joint, the glass's top
+constexpr float HALF = 1.5f;                            // the room's half width at the bay
+constexpr float HALF_OUT = 2.5f;                        // the glass's: the tube's outer sides (its cheeks there)
+constexpr float CHEEK_BACK = 2.5f;                      // where the cheeks meet the tube's glass walls (z)
+constexpr float LEDGE = 0.5f;                           // the dash ledge's depth under the glass
+constexpr float CEIL = 3.0f;                            // the tube's roof row's foot behind the bay
+constexpr float ROOF_BACK = 2.5f;                       // where the glass over the nose meets the tube's roof glass (z)
 constexpr int N = 6;                                    // points per ring: left end, left quarter join, left centre join, and the right's
 
 struct Ring { float y; std::array<vec2, N> p; };        // p: (x, z), left to right
@@ -26,9 +30,9 @@ inline const std::array<Ring, 3>& rings() {
   static const std::array<Ring, 3> R = [] {
     auto mirror = [](vec2 j1, vec2 j2, vec2 e) { return std::array<vec2, N>{vec2(-e.x, e.y), vec2(-j2.x, j2.y), vec2(-j1.x, j1.y), j1, j2, e}; };
     std::array<Ring, 3> r;
-    r[0] = {SILL, mirror({1.5f, 0.f}, {2.75f, 0.75f}, {HALF, 1.9f})};     // 3 wide, then 31 and 57 degrees back
-    r[1] = {MID, mirror({1.35f, 0.47f}, {2.5f, 1.2f}, {HALF, 2.45f})};     // 20 degrees back over 1.3
-    r[2] = {TOP, mirror({1.0f, 2.4f}, {1.9f, 2.75f}, {2.9f, 3.4f})};       // 55 degrees back over 1.35, closing in
+    r[0] = {SILL, mirror({0.8f, 0.f}, {1.9f, 0.25f}, {HALF_OUT, 0.7f})};      // 1.6 wide, its corners turned back to the sides
+    r[1] = {MID, mirror({0.75f, 0.55f}, {1.8f, 0.75f}, {HALF_OUT, 1.15f})};   // 21 degrees back over 1.45
+    r[2] = {TOP, mirror({0.6f, 1.75f}, {1.6f, 1.9f}, {HALF_OUT, 2.2f})};      // 33 degrees back over 1.9
     return r;
   }();
   return R;
@@ -50,11 +54,13 @@ inline float glassZ(float x, float y) {
 // what the cell whose middle is c (the bay's frame) is: false the room's air, true glass cell (in front of the glass,
 // under the dash ledge, or the roof over the bay)
 inline bool solidCell(vec3 c) {
+  if (std::fabs(c.x) > HALF + 0.01f) return true;        // (beside the room: under the cheeks)
   if (c.y > CEIL) return c.z < ROOF_BACK;
   if (c.y < SILL) return c.z < ringZ(rings()[0], c.x) + LEDGE;
   return c.z < glassZ(c.x, c.y);
 }
-// the cells the bay spans: x -3..3, y 0..3, z 0..3 from its anchor (its glass cells and the room's air among them)
-constexpr int CELLS_X = 3, CELLS_Y = 3, CELLS_Z = 3;
+// the cells the bay spans: x -2..2, y 0..3, z 0..2 from its anchor (its glass cells and the room's air among them; the
+// tube's glass walls at x +-2 from z 3)
+constexpr int CELLS_X = 2, CELLS_Y = 3, CELLS_Z = 2;
 
 } // namespace dq::bay

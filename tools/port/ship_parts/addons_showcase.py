@@ -8,7 +8,7 @@ only its [x, z] is given: on the hab, x -2.2 the port strip and 2.2 the starboar
 2.1..4.0, 4.1..5.9, 6.0..7.9; its starboard flank [z, y] with the window strip at z 2..5, y 2..3."""
 SCOUT_MOUNTS = [{'module': 'wing_swept', 'on': 2, 'face': 'port'}, {'module': 'wing_swept', 'on': 2, 'face': 'starboard'},
                 {'module': 'thrusters_stack3', 'on': 2, 'face': 'port'}, {'module': 'thrusters_stack3', 'on': 2, 'face': 'starboard'},
-                {'module': 'legs_squat', 'on': 0, 'face': 'belly'}, {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
+                {'module': 'legs_squat', 'on': 0, 'face': 'belly', 'params': {'at': [[1.5, 3.2]], 'keel': -1.1}}, {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
                 {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}]
 
 def spine(mast=True):
