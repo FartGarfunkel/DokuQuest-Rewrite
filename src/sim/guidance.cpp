@@ -9,10 +9,25 @@
 #include "sim/creature.h"
 #include "sim/content.h"
 #include "sim/events.h"
+#include "sim/ship.h"
+#include "sim/trail.h"
 
 namespace dq {
 
 namespace {
+// where a repair's materials are had (data/space/repairs.json "where"), in words: "" when unknown
+std::string repairWhere(int n) {
+  static const json R = [] { auto j = readJson(dataDir() / "space" / "repairs.json"); return j && j->contains("repairs") ? (*j)["repairs"] : json::array(); }();
+  for (const json& r : R) if (r.value("n", 0) == n) {
+    const std::string w = r.value("where", std::string());
+    if (w == "home") return "the home world";
+    if (w == "moon") return "the Moon";
+    if (w == "rust") return "Rust";
+    if (w == "thane+brimstone") return "Thane and its moon Brimstone";
+    return w;
+  }
+  return "";
+}
 const json& sub(const json& j, const char* k) { static const json none = json::object(); return j.is_object() && j.contains(k) && j[k].is_object() ? j[k] : none; }
 // a tech chip in the bag that would fill an empty slot (sim/tech.h)
 const ItemStack* techToFit(const Player& p) {
@@ -56,6 +71,23 @@ void hintsCheck(Level& lv, Player& p) {
 // ---- What next ----
 std::vector<NextGoal> whatNext(Level& lv, Player& p) {
   std::vector<NextGoal> g;
+  // a world begun aboard the ship (the rule shipStart, sim/ship.h): the ship's next step is the most pressing, then (all
+  // eight repairs done) the next fragment out among the stars
+  if (lv.info.rules.is_object() && lv.info.rules.value("shipStart", false)) {
+    if (!shipPowered(lv))
+      g.push_back({"ship", "ship_beacon", "Get your ship's power back", "Throw the main breaker in the engine room, at the stern: the lights, the screens and the fabricator wake, and the debris scanner finds the first wreck."});
+    else if (shipRepairsDone(lv) < 8) {
+      for (const RepairLine& r : shipRepairs(lv, &p)) if (r.next) {
+        const std::string where = repairWhere(r.n);
+        std::string why = r.needs.empty() ? "You carry all it needs: use its burnt-out panel aboard to fit it."
+                                          : "It still needs " + r.needs + ". Then use its burnt-out panel aboard.";
+        if (!where.empty() && !r.needs.empty()) why += where == "the home world" ? " All of it is had on the home world." : " Its new metals are had on " + where + " (each one's card says where).";
+        g.push_back({"ship", "ship_beacon", "Mend the ship: " + r.name + " (" + std::to_string(r.n) + " of 8)", why});
+        break;
+      }
+    } else if (const int k = trailNext(lv); k <= 10)
+      g.push_back({"ship", "rift_compass", "Follow the fragments: " + trailStepName(k), trailGuardianName(k) + " guards it, out among the stars. The navigation table's STARS and the Rift Compass show the way; the journal's The Way In tells the stars."});
+  }
   // the story's next step: the journal's clue
   Story s = storyOf(lv, p);
   if (s.cur >= 0 && s.cur < (int)s.ch.size() && !s.ch[s.cur].done) {

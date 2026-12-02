@@ -311,6 +311,7 @@ bool tileOpaqueBounds(int tile, float out[4]) {
   return true;
 }
 void setPlacedShapes(BlockId id, PlacedShapeFn fn) { if (g_placed.size() <= id) g_placed.resize((size_t)id + 1, nullptr); g_placed[id] = fn; }
+bool hasPlacedShapes(BlockId id) { return id < g_placed.size() && g_placed[id] != nullptr; }
 
 const std::vector<ShapeBox>* modelShape(int i) { return i >= 0 && i < (int)g_models.size() ? &g_models[i] : nullptr; }
 int modelShapeIndex(const std::string& name) { auto it = g_modelIdx.find(name); return it == g_modelIdx.end() ? -1 : it->second; }

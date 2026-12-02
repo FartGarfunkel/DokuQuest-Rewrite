@@ -58,8 +58,13 @@ struct ShipFlightInfo {
   float altitude = -1;      // over the land (air) or the body's surface (space), blocks; -1 unknown
   float gear = 1;           // 1 down .. 0 stowed
   bool piloted = false;     // someone at the helm
+  float launch = 0, launchMax = 200, launchCost = 50;   // the launch thrusters' charge, its most, a take-off's cost
 };
 ShipFlightInfo shipFlightInfo(Level& lv);
+// the launch thrusters' charge (200 full; a take-off 50; it fills again by itself over 1,440 s), and a fuel cell from that
+// player's hand into it (used on the drive core aboard: 400, so a cell fills them; a guest's goes to the host)
+float shipLaunchCharge(Level& lv);
+bool shipLaunchRefill(Level& lv, Player& p);
 
 // ---- walking between the ship and the world it stands in (the controller, after each move) ----
 // the ramp's floor under a player aboard (landed), the hull solid from outside, and the crossing either way
@@ -78,6 +83,11 @@ bool shipBeamInRange(Level& lv);
 // the land's top under a point of the ship realm, in the world the ship stands in or flies over (the chase camera kept out
 // of a hill); false: not in a world, or that land isn't loaded
 bool shipOuterGroundAt(Level& lv, glm::dvec3 shipPt, double& outerY, double& groundY);
+
+// a place's own space (blocks from where the ship parks there, along its world's land axes: the system's traffic) into the
+// ship realm's (from its middle) as the ship is now: parked, as it is; flying free near that world, turned and moved with
+// the ship so the traffic stays where it is in the world (dir: a way, turned only; the raiders keep to the ship, turned)
+glm::dvec3 shipPlaceToRealm(Level& lv, const std::string& place, glm::dvec3 v, bool dir = false, const ShipPose* pose = nullptr);
 
 // a guest's game: the pose the host sent (net/client.cpp)
 void shipFlightFromNet(Level& lv, const json& j);

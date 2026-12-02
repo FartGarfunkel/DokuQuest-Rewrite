@@ -1,6 +1,7 @@
 // client/test_script.cpp — scripted playtests: `dokuquest --smoke-script steps.json` drives the real game the
 // way a person does (keys, mouse, a virtual controller), runs commands, checks state and takes screenshots,
-// so bugs can be reproduced headless. Each step waits `wait` frames (default 1) after the previous one, and `secs` real
+// so bugs can be reproduced headless. Each step waits `wait` frames (default 1) after the previous one (and, with untilFly, for
+// the ship's flight to reach that phase, mode or place, at most `max` seconds), and `secs` real
 // seconds too if given (for what runs on the clock: lying down in bed, the night's fade).
 //   {"steps":[{"wait":120,"do":"give","item":"chest"}, {"do":"key","key":"E","hold":3},
 //             {"do":"pad","button":"a"}, {"do":"expect","screen":"inventory"}, {"do":"shot","path":"/tmp/a.png"}]}
@@ -31,6 +32,7 @@
 #include "sim/chest_work.h"
 #include "sim/ship_workshop.h"
 #include "sim/ship_builder.h"
+#include "sim/ship_build_hands.h"
 #include "sim/rooms.h"
 #include "sim/station.h"
 #include "sim/shipcomp.h"
@@ -111,6 +113,7 @@ struct Later { u64 frame; std::function<void()> fn; };
 struct Runner {
   std::vector<json> steps; size_t next = 0; u64 due = 0; bool on = false, done = false;
   double dueT = 0;           // a step's "secs": real seconds to wait as well as its frames (what runs on the clock: sleep, ticks)
+  double untilAt = -1;       // (a step's untilFly: how long it may wait)
   std::vector<Later> later;
   SDL_Joystick* vjoy = nullptr;               // virtual pad 0 (the one every step used before)
   std::vector<SDL_Joystick*> vjoys;           // virtual pads 0..3 (split screen: a step's "id" picks one)
@@ -621,6 +624,19 @@ void runStep(App& a, const json& st1) {
   } else if (op == "tpship" && p && s) {   // aboard your ship, by its pad
     const ShipLayout& L = shipLayout(shipDesignOf(*s->level));
     p->realm = REALM_SHIP; p->pos = L.stand() + vec3(0, (float)dimBase(DIM_OVERWORLD), 0); p->vel = vec3(0); p->hasFallStart = false;
+  } else if (op == "aimSnap" && p && s) {   // aimSnap{i, dist}: stand dist blocks off the i'th lit place of the hands-on builder (sim/ship_build_hands.h) and look at it
+    const auto S = handSnaps(*s->level, *p);
+    const int k = st.value("i", 0) < 0 ? (int)S.size() + st.value("i", 0) : st.value("i", 0);   // (-1: the last)
+    if (k < 0 || k >= (int)S.size()) { result(false, "a lit place " + std::to_string(k) + " (" + std::to_string(S.size()) + " lit)"); return; }
+    vec3 mid; handHullToWorld(*s->level, vec3(0, 2, 0), mid);
+    vec3 d = S[(size_t)k].at - mid; d.y = 0;
+    if (glm::length(d) < 0.5f) d = vec3(1, 0, 0);
+    d = glm::normalize(d);
+    const float dist = st.value("dist", 7.f);
+    p->pos = vec3(S[(size_t)k].at.x + d.x * dist, p->pos.y, S[(size_t)k].at.z + d.z * dist); p->prevPos = p->pos; p->vel = vec3(0);
+    const vec3 look = glm::normalize(S[(size_t)k].at - (vec3(p->pos) + vec3(0, p->eye, 0)));
+    p->pitch = std::asin(std::clamp(look.y, -1.f, 1.f)); p->yaw = std::atan2(-look.x, -look.z);
+    result(true, "looking at lit place " + std::to_string(k) + " of " + std::to_string(S.size()) + ": " + S[(size_t)k].label);
   } else if (op == "aimShip" && p && s) {   // aimShip{what: breaker|pad|status|fault, key}: stand within reach of it aboard this world's ship, looking at it
     const ShipLayout& L = shipLayout(shipDesignOf(*s->level));
     const std::string what = st.value("what", std::string("fault"));
@@ -1450,6 +1466,14 @@ void testScriptFrame(App& a) {
     R.cParry = p.parryFlash; R.cDodge = p.dodgeT; R.cHp = p.hp;
   }
   while (R.next < R.steps.size() && a.frame >= R.due && nowSeconds() >= R.dueT) {
+    // untilFly{phase | mode | place, max}: the step waits (at most max seconds) for the ship's flight to get there (sim/ship_fly.h)
+    if (const json& pk = R.steps[R.next]; pk.contains("untilFly") && pk["untilFly"].is_string() && a.session && a.session->level) {
+      if (R.untilAt < 0) R.untilAt = nowSeconds() + pk.value("max", 60.0);
+      const ShipFlightInfo I = shipFlightInfo(*a.session->level);
+      const std::string want = pk["untilFly"].get<std::string>();
+      if (want != flyPhaseName(I.phase) && want != flyModeName(I.mode) && want != shipOrbitKey(*a.session->level) && nowSeconds() < R.untilAt) break;
+      R.untilAt = -1;
+    }
     const json st = R.steps[R.next++];
     try { runStep(a, st); } catch (const std::exception& e) { result(false, std::string("step threw: ") + e.what()); }
     if (R.next < R.steps.size()) {

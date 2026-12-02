@@ -246,8 +246,9 @@ void buildSite(Level& lv, json& site) {
     const int gx = x + dx, gz = z + dz;
     for (int y = top - depth; y <= top + 3; y++) w.setBlock(gx, y, gz, AIR);   // the bowl it dug
     const u32 hh = hash32(gx, gz, n, 7);
-    // (embers glowing round the middle, not under the crate: reaching it they'd burn you)
-    const BlockId floor = d < 0.5f ? scorch : d < 2.3f && hh % 2 == 0 ? ember : hh % 5 == 0 ? gravel : hh % 3 == 0 ? ash : scorch;
+    // (embers glowing in the bowl, but none within 3.5 of the crate: you stand there to reach into it, and embers burn
+    // feet. Nearer, they burnt a newcomer at the first wreck about a heart a second while the part was taken out)
+    const BlockId floor = d < 0.5f ? scorch : d >= 3.5f && d < r - 0.5f && hh % 2 == 0 ? ember : hh % 5 == 0 ? gravel : hh % 3 == 0 ? ash : scorch;
     w.setBlock(gx, top - depth - 1, gz, floor);
   }
   // torn plating thrown about it, and the salvage crate in the middle
@@ -371,7 +372,7 @@ void fitRepair(Level& lv, Player& p, ivec3 hit) {
 std::string stillNeeds(Level& lv, Player& p, const Repair& r) {
   Bags bags{&p.inv, nullptr};
   std::string missing;
-  if (!r.part.empty() && bags.count(r.part) < 1) missing += itemLabel(r.part) + " (from " + siteHint(lv, r.site) + ")";
+  if (!r.part.empty() && bags.count(r.part) < 1) { const std::string at = siteHint(lv, r.site); missing += itemLabel(r.part) + (at.empty() ? std::string() : " (from " + at + ")"); }   // (no wreck known yet: just the part)
   for (auto& [k, c] : r.needs) { const int have = bags.count(k); if (have < c) missing += std::string(missing.empty() ? "" : ", ") + std::to_string(c - have) + " " + itemLabel(k); }
   return missing;
 }
@@ -826,6 +827,11 @@ bool shipUse(UseCtx& u) {
     openScreen(lv, p, "nav", table && !helm ? json{{"pos", {u.hit.x, u.hit.y, u.hit.z}}} : json::object());
     return true;
   }
+  // a fuel cell on the drive core: into the launch thrusters' charge (sim/ship_fly.h: the reference's launch fuel)
+  if (u.hasHit() && p.realm == REALM_SHIP && !p.held().empty() && p.held().id == "fuel_cell" && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).key.rfind("sk_drive_", 0) == 0) {
+    shipLaunchRefill(lv, p);
+    return true;
+  }
   // a jump coil booster (tools/port/galaxy.py) fitted by hand: used on the jump coil's panel or on the drive core, it's
   // the coil's for good (shipRec "boosters"), and the hyperdrive reaches further (shipJumpRange)
   if (u.hasHit() && !p.held().empty()) if (const ItemDef* bi = reg().item(p.held().id); bi && (bi->num("coilBooster", 0) > 0 || !bi->str("starDrive").empty())) {
@@ -1197,6 +1203,11 @@ bool shipRepairAt(Level& lv, Player* p, ivec3 at, RepairLine& out) {
   return true;
 }
 int shipRepairsDone(Level& lv) { return shipLevel(lv); }
+bool shipNewcomerSpot(Level& lv, int& realm, vec3& at) {
+  if (!shipWorld(lv)) return false;
+  realm = REALM_SHIP; at = padStand(lv);
+  return true;
+}
 bool shipPowered(Level& lv) { return shipPower(lv); }
 
 // ---- for testing (sim/ship_debug.cpp: /ship, and the computer's DEBUG page in creative) ----

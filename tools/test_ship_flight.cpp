@@ -39,10 +39,10 @@ int main(int argc, char** argv) {
   GroundFn flat = [&](double x, double z) {
     GroundSample g; g.known = !(holeAhead && x > 40); g.top = 600 + std::tan(slope) * z; g.water = water; return g;
   };
-  auto run = [&](ShipPose& s, HelmIn in, float secs, FlyEvents* all = nullptr, int fuel = 10) {
+  auto run = [&](ShipPose& s, HelmIn in, float secs, FlyEvents* all = nullptr, float launch = 200) {
     for (int i = 0; i < (int)std::lround(secs / dt); i++) {
-      FlyEvents ev; flyAir(N, s, in, flat, fp, base, 1.f, fuel, dt, ev);
-      if (all) { all->tookOff |= ev.tookOff; all->landed |= ev.landed; all->landingStarted |= ev.landingStarted; all->exited |= ev.exited; all->held |= ev.held; all->dry |= ev.dry; all->cells += ev.cells; if (!ev.say.empty()) all->say = ev.say; }
+      FlyEvents ev; flyAir(N, s, in, flat, fp, base, 1.f, launch - (all ? all->launch : 0.f), dt, ev);
+      if (all) { all->tookOff |= ev.tookOff; all->landed |= ev.landed; all->landingStarted |= ev.landingStarted; all->exited |= ev.exited; all->held |= ev.held; all->dry |= ev.dry; all->cells += ev.cells; all->launch += ev.launch; if (!ev.say.empty()) all->say = ev.say; }
       in.aimYaw = in.aimPitch = 0;   // (a look's turn is one step's)
     }
   };
@@ -55,12 +55,16 @@ int main(int argc, char** argv) {
     check(s.mode == FlyMode::Landed && s.p.y == 600 && s.gear == 1, "landed and left alone it stands on its legs");
     in.up = 1; ev = FlyEvents();
     run(s, in, 1.f, &ev);
-    check(ev.tookOff && ev.cells == 1 && s.phase == FlyPhase::Takeoff && s.p.y > 605 && s.p.y < 620, "lift held: it rises on its hover thrusters (" + f2(s.p.y - 600) + " up after 1 s), a fuel cell spent");
+    check(ev.tookOff && ev.launch == N.launch.cost && ev.cells == 0 && s.phase == FlyPhase::Takeoff && s.p.y > 605 && s.p.y < 620, "lift held: it rises on its launch thrusters (" + f2(s.p.y - 600) + " up after 1 s), 50 of their 200 charge spent, no fuel cell");
     run(s, HelmIn(), 1.1f, &ev);
     check(s.phase == FlyPhase::Air && std::fabs(s.p.y - 624) < 0.01 && s.gear == 0, "in 2 s it hangs 24 blocks up, the gear stowed (the reference's hover to 90 m in about 2 s)");
     ShipPose d; d.mode = FlyMode::Landed; d.p = dvec3(0, 600, 0); FlyEvents e2;
     run(d, in, 1.f, &e2, 0);
-    check(d.mode == FlyMode::Landed && e2.dry && !e2.say.empty(), "with the tank dry it can't lift off, and says why");
+    check(d.mode == FlyMode::Landed && e2.dry && !e2.say.empty(), "with the launch thrusters drained it can't lift off, and says why");
+    ShipPose d2; d2.mode = FlyMode::Landed; d2.p = dvec3(0, 600, 0); FlyEvents e3;
+    run(d2, in, 1.f, &e3, 49);
+    check(d2.mode == FlyMode::Landed && e3.dry, "49 left of the charge: still not enough for a take-off (50)");
+    check(N.launch.charge == 200 && N.launch.regenSeconds == 1440 && N.launch.cellCharge == 400, "the launch charge's numbers: 200, refilling over 1,440 s, a fuel cell 400");
   }
 
   printf("[hover and the clearance]\n");
@@ -98,7 +102,7 @@ int main(int argc, char** argv) {
   {
     ShipPose s; s.mode = FlyMode::Air; s.phase = FlyPhase::Air; s.p = dvec3(0, 650, 0); s.speed = 20;
     HelmIn in; in.aimYaw = 0.3f;
-    FlyEvents ev; flyAir(N, s, in, flat, fp, base, 1, 10, dt, ev);
+    FlyEvents ev; flyAir(N, s, in, flat, fp, base, 1, 200, dt, ev);
     check(s.yaw > 0 && s.yaw < 0.05f && s.roll < 0, "the look turns it left at its own rate, banking into the turn");
     run(s, HelmIn(), 0.5f);
     check(std::fabs(s.yaw - 0.3f) < 0.01f, "the nose follows the look round: 0.3 rad turned (" + f2(s.yaw) + ")");
@@ -247,6 +251,11 @@ int main(int argc, char** argv) {
 // ---- the flight in a world (sim/ship_fly.cpp): the helm, take-off from home, the edge, the pulse to the Moon, landing ----
 #include "sim/ship_fly.h"
 #include "sim/ship.h"
+#include "core/itemstack.h"
+#include "sim/station_kind.h"
+#include "sim/station_dock.h"
+#include "sim/space_places.h"
+#include "gen/station_realm.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/events.h"
@@ -347,7 +356,16 @@ int test_ship_fly_world(const std::string& ud) {
   simT = 0;
   const int fuel0 = shipFuel(lv);
   { PlayerInput j; j.jump = true; fly(j, 2.4); }
-  check(shipPoseOf(lv).mode == FlyMode::Air && shipPoseOf(lv).p.y > landed.p.y + 20 && shipFuel(lv) == fuel0 - 1, "lift held: it takes off, 24 blocks up in about 2 s, a fuel cell spent");
+  check(shipPoseOf(lv).mode == FlyMode::Air && shipPoseOf(lv).p.y > landed.p.y + 20 && shipFuel(lv) == fuel0 && shipFlightInfo(lv).launch < 151 && shipFlightInfo(lv).launch > 149,
+        "lift held: it takes off, 24 blocks up in about 2 s, 50 of the launch charge spent (" + f2(shipFlightInfo(lv).launch) + " left), the tank untouched");
+  {   // a fuel cell on the drive core fills the launch thrusters (the reference's launch fuel)
+    p->inv[(size_t)p->selected] = ItemStack("fuel_cell", 2);
+    const bool took = shipLaunchRefill(lv, *p);
+    check(took && shipLaunchCharge(lv) == shipFlightNums().launch.charge && p->held().n == 1, "a fuel cell used on the drive core fills the launch thrusters (" + f2(shipLaunchCharge(lv)) + "), one cell gone");
+    const float before = shipLaunchCharge(lv);
+    shipLaunchRefill(lv, *p);
+    check(p->held().n == 1 && shipLaunchCharge(lv) == before, "full, it takes no more");
+  }
   // up and out: nose up, thrust on, lift held
   const bool out = fly(PlayerInput(), 40, [&] { return shipPoseOf(lv).mode == FlyMode::Space; }, [&](PlayerInput& f) {
     f.jump = true; f.mz = -1; f.sprint = true; if (shipPoseOf(lv).pitch < 0.6f) f.lookY = -0.03f; });
@@ -384,6 +402,49 @@ int test_ship_fly_world(const std::string& ud) {
   const json net = shipFlightNetState(lv);
   const ShipPose back = ShipPose::fromJson(net);
   check(net.is_object() && back.mode == FlyMode::Landed && glm::distance(back.p, shipPoseOf(lv).p) < 1e-6 && back.realm == shipPoseOf(lv).realm, "the pose as a guest gets it");
+  // ---- docking with the waystation by flight, out again; parked among a field's rocks and alongside the derelict ----
+  {
+    printf("[stations and places by flight]\n");
+    const ShipPose onMoon = shipPoseOf(lv);
+    auto aimAt = [&](const std::string& key) {
+      return [&, key](PlayerInput& f) {
+        glm::dvec3 c0, at; glm::dmat3 M0; double r;
+        placeSkyFrame(lv.info, shipPoseOf(lv).body, c0, M0, r);
+        if (const StationKind* k = stationKind(key, (i32)lv.info.seed)) stationPosition(*k, lv.info, at); else spacePlacePosition(lv.info, key, at);
+        const glm::dvec3 d = glm::inverse(shipPoseOf(lv).q) * glm::normalize(M0 * (at - c0) * shipFlightNums().blocksPerUnit - shipPoseOf(lv).p);
+        f.lookX = -std::clamp((float)std::atan2(-d.x, -d.z), -0.05f, 0.05f); f.lookY = -std::clamp((float)std::asin(std::clamp(d.y, -1.0, 1.0)), -0.05f, 0.05f);
+        f.mz = -1; f.sprint = true;
+      };
+    };
+    lv.info.data["ship"]["orbit"] = "home"; shipFlightToOrbit(lv); shipFlightSpace(lv);
+    const bool docking = fly(PlayerInput(), 60, [&] { return shipPoseOf(lv).phase == FlyPhase::Docking; }, aimAt("waystation"));
+    check(docking, "flown at the waystation, in its reach the docking takes her (" + std::string(flyPhaseName(shipPoseOf(lv).phase)) + ")");
+    std::string st; DockPose dp;
+    check(shipStationPose(lv.info, st, dp) && st == "waystation", "on the way in the station's own path has her (the sky and the station drawn from it)");
+    const bool docked = fly(PlayerInput(), 30, [&] { return shipPoseOf(lv).mode == FlyMode::Orbit; });
+    check(docked && shipOrbitKey(lv) == "waystation" && shipStationPose(lv.info, st, dp) && glm::distance(dp.origin, dockPath(1.f, STATION_BUILD_PAD).origin) < 0.01f,
+          "docked on the build pad, as a nav-table trip leaves her (" + shipOrbitKey(lv) + ")");
+    { PlayerInput w; w.mz = -1; fly(w, 0.3); }
+    check(shipPoseOf(lv).mode == FlyMode::Orbit, "the push still held as she docked doesn't take her straight out");
+    fly(PlayerInput(), 0.2);
+    { PlayerInput w; w.mz = -1; fly(w, 0.3); }
+    check(shipPoseOf(lv).phase == FlyPhase::Undocking, "a fresh push from the helm, she undocks");
+    const bool out = fly(PlayerInput(), 30, [&] { return shipPoseOf(lv).phase == FlyPhase::Space; });
+    check(out && shipOrbitKey(lv) == "home" && !lv.info.data["flight"].contains("dock"), "out through the mouth, flying free over home again");
+    auto distTo = [&](const std::string& key) { glm::dvec3 c0, at; glm::dmat3 M0; double r; placeSkyFrame(lv.info, shipPoseOf(lv).body, c0, M0, r); spacePlacePosition(lv.info, key, at); return glm::length(M0 * (at - c0) * shipFlightNums().blocksPerUnit - shipPoseOf(lv).p); };
+    const bool field = fly(PlayerInput(), 120, [&] { return shipPoseOf(lv).mode == FlyMode::Orbit; }, [&](PlayerInput& f) {
+      aimAt("homeaf0")(f); f.jump = (int)(simT * 2) % 6 < 5 && distTo("homeaf0") > 1500; });
+    check(field && shipOrbitKey(lv) == "homeaf0" && shipField(lv), "flown into the asteroid field: parked among its rocks (" + shipOrbitKey(lv) + (field ? "" : ", " + f2(distTo("homeaf0")) + " off it") + ")");
+    fly(PlayerInput(), 0.2);
+    { PlayerInput w; w.mz = -1; fly(w, 0.3); }
+    check(shipPoseOf(lv).mode == FlyMode::Space && shipOrbitKey(lv) != "homeaf0", "pushed from the helm, away from the rocks, flying free");
+    const bool der = fly(PlayerInput(), 120, [&] { return shipPoseOf(lv).mode == FlyMode::Orbit; }, [&](PlayerInput& f) {
+      aimAt("homedr")(f); f.jump = (int)(simT * 2) % 6 < 5 && distTo("homedr") > 1500; });
+    check(der && shipOrbitKey(lv) == "homedr", "flown at the derelict: alongside it, its hangar in the teleporter's reach (" + shipOrbitKey(lv) + (der ? "" : ", " + f2(distTo("homedr")) + " off it") + ")");
+    (void)onMoon;
+    shipFlightTouchdown(lv, "moon", onMoon.p.x, onMoon.p.z, true);   // (back down for the save check)
+    fly(PlayerInput(), 60, [&] { return shipPoseOf(lv).mode == FlyMode::Landed; });
+  }
   const ShipPose keep = shipPoseOf(lv);
   L->save(true); L->close(); L.reset();
   auto L2 = Level::open(folder, &pool, &bus);

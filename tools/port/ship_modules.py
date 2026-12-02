@@ -37,6 +37,7 @@ KINDS = {
     'connector': {'mount': ['top'], 'name': 'Connector'},       # (tools/port/ship_parts/p3_measured.py)
     'tractor': {'mount': ['top'], 'name': 'Tractor Beam'},
     'airlock': {'mount': ['port', 'starboard'], 'name': 'Airlock'},
+    'structure': {'mount': ['port', 'starboard', 'top', 'belly', 'aft'], 'name': 'Hull Fairing'},   # (tools/port/ship_parts/hull_styles.py)
     'drive': {'mount': ['aft'], 'name': 'Rear Engine'},   # (on a section's stern: tools/port/ship_parts/drives.py)
     'legs': {'mount': ['belly'], 'name': 'Landing Legs'},
     'lift': {'mount': ['belly'], 'name': 'Lift'},

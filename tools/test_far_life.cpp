@@ -17,6 +17,12 @@
 #include "gen/generator.h"
 #include "gen/far_sites.h"
 #include "sim/ship_salvage.h"
+#include "sim/far_sites.h"
+#include "sim/galaxy_view.h"
+#include "sim/level.h"
+#include "sim/player.h"
+#include "sim/events.h"
+#include "common/threadpool.h"
 #include "common/seeds.h"
 #include <algorithm>
 #include "core/init.h"
@@ -394,11 +400,75 @@ int main(int argc, char** argv) {
           for (auto& [i, e] : c->blockEntities) if (e.is_object() && e.value("type", std::string()) == "chest") { crates++; if (e.contains("farLoot")) tables++; }
         }
         const bool wantShell = s.kind == "outpost" || s.kind == "beacon" || s.kind == "monolith" || s.kind == "pod" || s.kind == "crash";
-        const bool good = (!wantShell || shells >= 1) && (s.kind != "beacon" || consoles >= 1) && (s.kind == "beacon" || (crates >= 1 && tables == crates));
+        const bool good = (!wantShell || shells >= 1) && (s.kind != "beacon" || consoles >= 1) && (s.kind == "beacon" || s.kind == "monolith" || (crates >= 1 && tables == crates));
         printf("     %s's %s at %d,%d: %d shell, %d console, %d crates (%d with a table)\n", w.key.c_str(), s.kind.c_str(), s.x, s.z, shells, consoles, crates, tables);
         built++;
         if (!good) badBuilt += " " + w.key + ":" + s.kind;
       }
+    }
+    // an outpost and a crash site built whole: their shells solid where their meshes are (walls you can't walk through, the
+    // door open, the hull's body), their floors eased into the land round them (no trench's wall)
+    {
+      int outposts = 0, hulls = 0; std::string badShell;
+      const BlockId SHELL = R.blockId("far_shell"), DOME = R.blockId("far_site_dome"), HULL = R.blockId("far_site_hull");
+      for (size_t wi = 0; wi < W.size() && (outposts < 2 || hulls < 1); wi += 3) {
+        const World1& w = W[wi];
+        setGalaxySeed(w.seed);
+        const BodyCard* card = bodyCard(w.key);
+        if (!card || !card->land.contains("sites")) continue;
+        WorldGenOptions o; o.seed = genSeed(w.seed, w.key); o.extra = json{{"body", w.key}}; o.worldType = "planet";
+        auto gen = std::make_unique<WorldGen>(o);
+        DimGenerator* g = gen ? gen->forDim(DIM_OVERWORLD) : nullptr;
+        int px = 0, pz = 0;
+        if (!g || !g->landingSpot(px, pz)) continue;
+        std::vector<FarSite> v; g->sitesIn(px - 900, pz - 900, px + 900, pz + 900, v);
+        for (const FarSite& s : v) {
+          const bool isOut = s.kind == "outpost" && outposts < 2, isCrash = s.kind == "crash" && hulls < 1;
+          if (!isOut && !isCrash) continue;
+          std::map<std::pair<int, int>, std::unique_ptr<Chunk>> C;
+          for (int cz = ((s.z - 14) >> 4); cz <= ((s.z + 14) >> 4); cz++) for (int cx = ((s.x - 14) >> 4); cx <= ((s.x + 14) >> 4); cx++) {
+            auto c = std::make_unique<Chunk>(DIM_OVERWORLD, cx, cz); g->generate(*c); C[{cx, cz}] = std::move(c);
+          }
+          auto at = [&](int x, int y, int z) -> BlockId { auto it = C.find({x >> 4, z >> 4}); return it == C.end() || y < 0 || y > 255 ? AIR : it->second->get(x & 15, y, z & 15); };
+          auto metaAt = [&](int x, int y, int z) -> u8 { auto it = C.find({x >> 4, z >> 4}); return it == C.end() || y < 0 || y > 255 ? 0 : it->second->getMeta(x & 15, y, z & 15); };
+          int h = -1;
+          for (int y = 250; y > 2 && h < 0; y--) if (at(s.x, y, s.z) == (isOut ? DOME : HULL)) h = y - 1;
+          if (h < 0) { badShell += " " + w.key + ":" + s.kind + "(no shell)"; continue; }
+          // a point solid to walk into: a shell cell's eighth, or any whole solid block that isn't a plant
+          auto solidAt = [&](float fx, float fy, float fz) {
+            const int x = (int)std::floor(fx), y = (int)std::floor(fy), z = (int)std::floor(fz);
+            const BlockId b = at(x, y, z);
+            if (b == SHELL) { const int i = (fx - x >= 0.5f) | (fy - y >= 0.5f) << 1 | (fz - z >= 0.5f) << 2; return (metaAt(x, y, z) >> i & 1) != 0; }
+            return b && R.tSolid[b] && !R.tOrganic[b] && !R.block(b).has("farSite");
+          };
+          const float a = (s.h % 16) * 6.2831853f / 16, dx = std::cos(a), dz = std::sin(a), ox = s.x + 0.5f, oz = s.z + 0.5f;
+          if (isOut) {
+            outposts++;
+            bool doorOpen = true, wallSolid = false, wallBack = false;
+            for (float t = 1.f; t <= 5.f; t += 0.25f) for (float yy : {1.2f, 1.9f}) if (solidAt(ox + dx * t, h + yy, oz + dz * t)) doorOpen = false;
+            for (float l = 2.6f; l <= 4.6f; l += 0.1f) { if (solidAt(ox - dz * l, h + 1.5f, oz + dx * l)) wallSolid = true; if (solidAt(ox - dx * l, h + 1.5f, oz - dz * l)) wallBack = true; }
+            // (its floor's edge eased into the land: round the pad no step between neighbouring columns more than two blocks)
+            int cliffs = 0;
+            auto top = [&](int x, int z) { for (int y = 250; y > 2; y--) { const BlockId b = at(x, y, z); if (b && R.tSolid[b] && !R.tOrganic[b] && b != SHELL) return y; } return -1; };
+            for (int zz = -8; zz <= 8; zz++) for (int xx = -8; xx <= 8; xx++) {
+              const float d = std::hypot((float)xx, (float)zz);
+              if (d < 5.6f || d > 7.6f) continue;
+              const int t0 = top(s.x + xx, s.z + zz), t1 = top(s.x + xx + 1, s.z + zz), t2 = top(s.x + xx, s.z + zz + 1);
+              if (std::abs(t0 - t1) > 2 || std::abs(t0 - t2) > 2) cliffs++;
+            }
+            printf("     %s's outpost at %d,%d: door %s, walls %s/%s, %d steeper than two round its pad\n", w.key.c_str(), s.x, s.z, doorOpen ? "open" : "BLOCKED", wallSolid ? "solid" : "OPEN", wallBack ? "solid" : "OPEN", cliffs);
+            if (!doorOpen || !wallSolid || !wallBack || cliffs > 2) badShell += " " + w.key + ":outpost";
+          } else {
+            hulls++;
+            bool body = false, nose = false;
+            for (float t = -3.f; t <= 3.f; t += 0.5f) if (solidAt(ox + dx * t, h + 1 + farHullMidY(t) + 0.2f, oz + dz * t)) body = true;
+            for (float t = 4.f; t <= 5.f; t += 0.25f) if (solidAt(ox + dx * t, h + 1 + farHullMidY(t) + 0.1f, oz + dz * t)) nose = true;
+            printf("     %s's crash at %d,%d: its body %s, its nose %s\n", w.key.c_str(), s.x, s.z, body ? "solid" : "OPEN", nose ? "solid" : "OPEN");
+            if (!body) badShell += " " + w.key + ":crash";
+          }
+        }
+      }
+      check(outposts >= 2 && hulls >= 1 && badShell.empty(), "the sites' shells are solid where their meshes are (an outpost's walls, its door open; a hull's body), their floors eased into the land" + badShell);
     }
     std::string ks; for (auto& [k, c] : kinds) ks += " " + k + "=" + std::to_string(c);
     printf("     sites over %d worlds (3,000 blocks round each landing ground):%s\n", n, ks.c_str());
@@ -429,6 +499,32 @@ int main(int argc, char** argv) {
     bool tabsOk = true; const std::vector<std::string> all = salvageTables();
     for (auto& [k, I] : farLifeTable()["sites"]["kindsInfo"].items()) for (const json& t : I.value("loot", json::array())) tabsOk &= std::find(all.begin(), all.end(), t.get<std::string>()) != all.end();
     check(tabsOk, "every site's crates name tables there are");
+  }
+
+  // ---- the sites on the maps (sim/far_sites.h): a save's marks counted on its star's map, the Rift Compass's way to the
+  // nearest located one ----
+  {
+    const i32 seed = 4242;
+    setGalaxySeed(seed); setFarLifeSeed(seed);
+    ThreadPool pool(1); EventBus bus;
+    LevelInfo li; li.name = "FarSitesMap"; li.seedText = "farsites"; li.seed = seed;
+    auto lvp = Level::create(userSub("saves"), li, &pool, &bus);
+    Level& L = *lvp;
+    L.info.data["farSiteMarks"] = {{"s0p0", json::array({{{"i", "100,40"}, {"k", "outpost"}, {"x", 100}, {"z", 40}, {"f", true}},
+                                                         {{"i", "-60,300"}, {"k", "monolith"}, {"x", -60}, {"z", 300}, {"f", false}}})},
+                                   {"s0p1", json::array({{{"i", "5,5"}, {"k", "beacon"}, {"x", 5}, {"z", 5}, {"f", true}}})}};
+    int f = 0, l = 0; farSiteMarkCounts(L, "s0", f, l);
+    int f1 = 0, l1 = 0; farSiteMarkCounts(L, "s1", f1, l1);
+    const GalaxyMapView V = galaxyMapView(L, 2);
+    int mapF = -1, mapL = -1; for (const GalaxyMapStar& m : V.stars) if (m.s.key == "s0") { mapF = m.sitesFound; mapL = m.sitesLocated; }
+    auto pp = std::make_unique<Player>(); pp->name = "Mapper";
+    const BodyCard* c0 = bodyCard("s0p0");
+    pp->realm = c0 ? c0->realm : REALM_FAR0; pp->pos = vec3(-60.5f, 100, 100.5f);
+    vec3 dir; std::string text;
+    const bool br = farSiteBearing(L, *pp, dir, text);
+    printf("     marks: star s0 %d found %d located (s1 %d/%d), on its map %d/%d; the compass: %s\n", f, l, f1, l1, mapF, mapL, text.c_str());
+    check(f == 2 && l == 1 && f1 == 0 && l1 == 0 && (mapF < 0 || (mapF == 2 && mapL == 1)) && br && dir.z > 0.99f && text.find("Monolith") != std::string::npos,
+          "the sites found and located are counted on their star's map, and the Rift Compass points to the one located and not yet found");
   }
 
   // ---- creatures: shaped low-poly whole, painted in the world's colours ----

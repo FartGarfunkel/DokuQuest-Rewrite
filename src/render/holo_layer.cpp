@@ -178,6 +178,7 @@ private:
       for (auto& r : P) v.insert(v.end(), r, r + 5);
     };
     std::vector<std::pair<vec3, float>> visited;
+    std::vector<std::pair<vec3, bool>> sited;   // (stars with places marked on their worlds: true while one is located, not yet found)
     vec3 herePt = c, chosenPt(0), toPt(0); bool haveChosen = false, haveTo = false;
     size_t n = 0;
     for (const GalaxyMapStar& m : view.stars) {
@@ -187,11 +188,16 @@ private:
       quad(tri[m.here ? 5 : classIndex(m.s.cls)], q, h);
       if (m.here) herePt = q;
       if (m.visited && !m.here && visited.size() < 80) visited.push_back({q, h});
+      if ((m.sitesFound || m.sitesLocated) && sited.size() < 40) { sited.push_back({q + camU * (h + 0.04f), m.sitesLocated > 0}); cd.lines({q + camU * h, q + camU * (h + 0.024f)}, m.sitesLocated ? HOT : GOOD, vec2(1, 1)); }
       if (m.s.key == chosen && !m.here) { chosenPt = q; haveChosen = true; }
       if (m.course) { toPt = q; haveTo = true; }
     }
     for (int i = 0; i < 6; i++) if (!tri[i].empty()) cd.tris(dot[i], tri[i], vec4(1), vec2(1, 1), false);
     for (auto& [q, h] : visited) circle(q, camR, camU, h + 0.008f, GOOD, 12);   // (been there)
+    for (auto& [q, loc] : sited) {   // (places on its worlds: a small diamond over it, warm while one is still to find)
+      const vec4 col = loc ? HOT : GOOD;
+      for (const float r : {0.016f, 0.011f}) cd.lines({q + camU * r, q + camR * r, q - camU * r, q - camR * r, q + camU * r}, col, vec2(1, 1));
+    }
     circle(herePt, camR, camU, 0.026f + 0.005f * std::sin(t * 4.f), BEAM, 16);   // (the ship's star)
     if (haveChosen) {
       cd.lines({herePt, chosenPt}, REACH, vec2(1, 1));

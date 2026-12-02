@@ -47,7 +47,9 @@ const ShipFlightNums& shipFlightNums() {
     f(p, "exitSpeed", N.pulse.exitSpeed); f(p, "cooldown", N.pulse.cooldown); f(p, "cellSeconds", N.pulse.cellSeconds);
     f(p, "alignDeg", N.pulse.alignDeg); f(p, "alignRate", N.pulse.alignRate);
     const json t = J.value("takeoff", json::object());
-    f(t, "height", N.takeoff.height); f(t, "time", N.takeoff.time); i(t, "cells", N.takeoff.cells);
+    f(t, "height", N.takeoff.height); f(t, "time", N.takeoff.time);
+    const json ln = J.value("launch", json::object());
+    f(ln, "charge", N.launch.charge); f(ln, "cost", N.launch.cost); f(ln, "regenSeconds", N.launch.regenSeconds); f(ln, "cellCharge", N.launch.cellCharge);
     const json l = J.value("landing", json::object());
     f(l, "reach", N.landing.reach); f(l, "maxSpeed", N.landing.maxSpeed); f(l, "maxAngle", N.landing.maxAngle); f(l, "maxSlope", N.landing.maxSlope);
     f(l, "hover", N.landing.hover); f(l, "time", N.landing.time); f(l, "press", N.landing.press); f(l, "lowFrac", N.landing.lowFrac);
@@ -61,11 +63,11 @@ const ShipFlightNums& shipFlightNums() {
 
 // ---- names ----
 static const char* const MODES[] = {"orbit", "space", "air", "landed"};
-static const char* const PHASES[] = {"idle", "landed", "takeoff", "air", "landing", "exit", "space", "pulse_charge", "pulse", "pulse_exit", "entry"};
+static const char* const PHASES[] = {"idle", "landed", "takeoff", "air", "landing", "exit", "space", "pulse_charge", "pulse", "pulse_exit", "entry", "docking", "undocking"};
 const char* flyModeName(FlyMode m) { return MODES[(int)m]; }
 FlyMode flyModeOf(const std::string& s) { for (int i = 0; i < 4; i++) if (s == MODES[i]) return (FlyMode)i; return FlyMode::Orbit; }
 const char* flyPhaseName(FlyPhase p) { return PHASES[(int)p]; }
-FlyPhase flyPhaseOf(const std::string& s) { for (int i = 0; i < 11; i++) if (s == PHASES[i]) return (FlyPhase)i; return FlyPhase::Idle; }
+FlyPhase flyPhaseOf(const std::string& s) { for (int i = 0; i < 13; i++) if (s == PHASES[i]) return (FlyPhase)i; return FlyPhase::Idle; }
 
 // ---- the pose ----
 json ShipPose::toJson() const {
@@ -74,6 +76,7 @@ json ShipPose::toJson() const {
             {"t", t}, {"gear", gear}, {"pc", pulseCharge}, {"pco", pulseCool}, {"ps", pulseSpeed}, {"pp", pulsePaid}};
   if (phase == FlyPhase::Takeoff || phase == FlyPhase::Landing) { j["from"] = v3j(from); j["to"] = v3j(to); j["fy"] = fromYaw; j["ty"] = toYaw; }
   if (!entryBody.empty()) j["eb"] = entryBody;
+  if (!dockKey.empty()) j["dk"] = {{"st", dockKey}, {"u", dockU}, {"from", v3j(dockFrom)}, {"fy", dockFromYaw}, {"fp", dockFromPitch}, {"o", v3j(dockO)}, {"y", dockYaw}, {"pi", dockPitch}};
   return j;
 }
 
@@ -91,6 +94,12 @@ ShipPose ShipPose::fromJson(const json& j) {
   s.pulseCharge = j.value("pc", 0.f); s.pulseCool = j.value("pco", 0.f); s.pulseSpeed = j.value("ps", 0.f); s.pulsePaid = j.value("pp", 0.0);
   s.from = jv3(j.value("from", json()), s.p); s.to = jv3(j.value("to", json()), s.p); s.fromYaw = j.value("fy", s.yaw); s.toYaw = j.value("ty", s.yaw);
   s.entryBody = j.value("eb", std::string());
+  if (j.contains("dk") && j["dk"].is_object()) {
+    const json& d = j["dk"];
+    s.dockKey = d.value("st", std::string()); s.dockU = d.value("u", 0.f); s.dockFrom = vec3(jv3(d.value("from", json())));
+    s.dockFromYaw = d.value("fy", 0.f); s.dockFromPitch = d.value("fp", 0.f);
+    s.dockO = vec3(jv3(d.value("o", json()))); s.dockYaw = d.value("y", 0.f); s.dockPitch = d.value("pi", 0.f);
+  }
   return s;
 }
 
@@ -165,17 +174,17 @@ dvec3 landingSpot(dvec3 at, float yaw, double footY, const ShipFootprint& fp) {
 
 // ---- in the air ----
 void flyAir(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const GroundFn& ground, const ShipFootprint& fp,
-            int bandBase, float gravity, int fuel, float dt, FlyEvents& ev) {
+            int bandBase, float gravity, float launch, float dt, FlyEvents& ev) {
   const auto& A = N.air;
   if (dt <= 0) return;
   if (s.mode == FlyMode::Landed) {
     s.phase = FlyPhase::Landed; s.gear = 1; s.v = vec3(0); s.speed = s.climb = 0; s.aimY = s.aimP = 0; s.pitch = s.roll = 0;
-    if (in.up > 0.5f) {   // lift off: up on the hover thrusters, the gear stowed on the way
-      const int cells = gravity >= 0.3f ? N.takeoff.cells : 0;
-      if (fuel < cells) { ev.dry = true; ev.say = "The tank is dry: the lift thrusters need a fuel cell to take off"; return; }
+    if (in.up > 0.5f) {   // lift off: up on the launch thrusters, the gear stowed on the way
+      (void)gravity;
+      if (launch < N.launch.cost) { ev.dry = true; ev.say = "The launch thrusters are drained: they fill again by themselves, or use a fuel cell on the drive core"; return; }
       s.mode = FlyMode::Air; s.phase = FlyPhase::Takeoff; s.t = 0;
       s.from = s.p; s.to = s.p + dvec3(0, N.takeoff.height, 0);
-      ev.tookOff = true; ev.cells += cells;
+      ev.tookOff = true; ev.launch += N.launch.cost;
     }
     return;
   }
@@ -318,16 +327,18 @@ void flySpace(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const std:
   // ---- the pulse drive: held 2 s it charges, then it runs till a body comes up ahead, it's braked or the cells run out ----
   if (s.phase == FlyPhase::Pulse) {
     s.t += dt;
-    for (const SpaceBody& b : bodies) {   // a body near the nose draws the course in
-      const dvec3 to = b.c - s.p; const double d = glm::length(to);
-      if (d < 1) continue;
-      const double ang = std::acos(std::clamp(glm::dot(fwd, to / d), -1.0, 1.0));
-      if (ang > 1e-4 && ang < P.alignDeg * FPI / 180.0) {
-        const dvec3 axis = glm::normalize(glm::cross(fwd, to / d));
-        const double turn = std::min(ang, (double)P.alignRate * dt);
-        s.q = glm::normalize(glm::angleAxis(turn, axis) * s.q);
+    {   // the body (or station, or place) nearest the nose within its cone draws the course in
+      double bestAng = P.alignDeg * FPI / 180.0; dvec3 bestTo(0);
+      for (const SpaceBody& b : bodies) {
+        const dvec3 to = b.c - s.p; const double d = glm::length(to);
+        if (d < 1) continue;
+        const double ang = std::acos(std::clamp(glm::dot(fwd, to / d), -1.0, 1.0));
+        if (ang < bestAng) { bestAng = ang; bestTo = to / d; }
+      }
+      if (glm::dot(bestTo, bestTo) > 0.5 && bestAng > 1e-4) {
+        const dvec3 axis = glm::normalize(glm::cross(fwd, bestTo));
+        s.q = glm::normalize(glm::angleAxis(std::min(bestAng, (double)P.alignRate * dt), axis) * s.q);
         fwd = s.q * dvec3(0, 0, -1);
-        break;
       }
     }
     const float target = pulseSpeedFor(N, clear);
@@ -340,7 +351,8 @@ void flySpace(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const std:
       const double along = glm::dot(fwd, to), miss2 = glm::dot(to, to) - along * along, rr = b.r * b.r;
       if (along <= 0 || miss2 >= rr) continue;
       const double hit = along - std::sqrt(rr - miss2);
-      if (hit < std::max((double)P.stopMin, (double)P.stopRadii * b.r)) stop = true;
+      // (a body: well short of its face; a station or a place in space: close enough to fly the rest in a few seconds)
+      if (hit < (b.solid ? std::max((double)P.stopMin, (double)P.stopRadii * b.r) : (double)P.stopMin * 0.6)) stop = true;
     }
     if (stop) {
       s.phase = FlyPhase::PulseExit; s.t = 0; s.pulseCool = P.cooldown; s.pulseCharge = 0; ev.pulseEnd = true;
@@ -377,6 +389,7 @@ void flySpace(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const std:
   // ---- never into a body; low over one with land, heading down: into its air ----
   for (const SpaceBody& b : bodies) {
     const dvec3 off = s.p - b.c; const double d = glm::length(off);
+    if (!b.solid) continue;
     if (d < b.r * 1.005 && d > 1e-6) { s.p = b.c + off / d * (b.r * 1.005); s.speed = 0; }
     if (!b.landable || s.phase == FlyPhase::Pulse) continue;
     if (d - b.r < N.edge.entryAlt * b.r && glm::dot(dvec3(s.v), -off) > 0) { ev.entered = true; s.entryBody = b.key; }

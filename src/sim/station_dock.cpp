@@ -46,6 +46,16 @@ bool stationSkyTurn(const LevelInfo& info, const StationKind& k, const DockPose&
 }
 
 bool shipStationPose(const LevelInfo& info, std::string& station, DockPose& pose) {
+  // docking or undocking by the ship's own flight (sim/ship_fly.h): its pose on the way, as the flight keeps it
+  if (info.data.is_object() && info.data.contains("flight") && info.data["flight"].is_object() && info.data["flight"].contains("dock")) {
+    const json& d = info.data["flight"]["dock"];
+    if (d.is_object() && d.contains("o") && d["o"].is_array() && d["o"].size() >= 3) {
+      station = d.value("st", std::string());
+      pose.origin = vec3(d["o"][0].get<float>(), d["o"][1].get<float>(), d["o"][2].get<float>());
+      pose.yaw = d.value("yaw", 0.f); pose.pitch = d.value("pitch", 0.f);
+      return !station.empty();
+    }
+  }
   const json& rec = info.data.is_object() && info.data.contains("ship") && info.data["ship"].is_object() ? info.data["ship"] : json();
   if (!rec.is_object()) return false;
   const std::string orbit = rec.value("orbit", std::string("home"));

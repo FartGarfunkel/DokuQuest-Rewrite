@@ -1,9 +1,11 @@
 // sim/space_traffic.cpp — see space_traffic.h
+#include "sim/ship_fly.h"
 #include "sim/space_traffic.h"
 #include "sim/space_places.h"
 #include "sim/station_traffic.h"
 #include "sim/station_kind.h"
 #include "sim/ship_modules.h"
+#include "sim/starships.h"
 #include "sim/ship_salvage.h"
 #include "sim/ship_hold.h"
 #include "core/itemstack.h"
@@ -53,6 +55,8 @@ int systemEconomy(const LevelInfo& info, const std::string& sys) {
 }
 
 bool spaceShipAssembly(const std::string& cls, int look, ShipAssembly& out) {
+  // the class's starship family (sim/starships.h: its part tree of our ship parts), a look a seed of it
+  if (starshipAssembly(cls, seeds::child(seeds::hashStr(cls), (u64)look, Purpose::Ship), out)) { out.design = "ai_" + cls + "_" + std::to_string(look); return true; }
   const json& L = sub(sub(TR(), "looks"), cls.c_str());
   auto pick = [&](const char* k, int i) -> std::string {
     const json& a = sub(L, k);
@@ -118,7 +122,7 @@ std::vector<SpaceShip> spaceTraffic(const LevelInfo& info, const std::string& pl
     // its class by the economy's weights; a pirate's colours now and then
     double r = u01(hash32(sd, ph, (int)h, 0x7A4)) * wsum; size_t ci = 0;
     for (; ci + 1 < cls.size(); ci++) { if (r < wt[ci]) break; r -= wt[ci]; }
-    s.cls = cls[ci]; s.look = (int)(h >> 26) % 4;
+    s.cls = cls[ci]; s.look = (int)(h >> 26) % 16;
     s.pirate = u01(hash32(sd, ph, (int)h, 0x7A5)) < pirateOdds;
     s.name = s.pirate ? PIRATE_NAMES[(h >> 11) % (sizeof(PIRATE_NAMES) / sizeof(PIRATE_NAMES[0]))] : NAMES[(h >> 11) % (sizeof(NAMES) / sizeof(NAMES[0]))];
     s.speed = (float)lerp2(sub(sub(T, "speeds"), s.cls.c_str()), u01(h >> 5), 80, 200);
@@ -179,7 +183,7 @@ PirateRaid pirateRaid(const LevelInfo& info, double ahead) {
     Pirate p; p.i = i;
     SeedStream s(seeds::child(R.seed, (u64)i, Purpose::Ship));
     static const char* C[3] = {"fighter", "shuttle", "hauler"};
-    p.cls = C[s.rangeInt(0, i == 0 ? 0 : 2)]; p.look = s.rangeInt(0, 3);
+    p.cls = C[s.rangeInt(0, i == 0 ? 0 : 2)]; p.look = s.rangeInt(0, 15);
     p.down = down.is_array() && std::find(down.begin(), down.end(), json(i)) != down.end();
     // out of its red flash 1,500-2,600 off, closing to its follow distance, circling you (in and out on attack runs)
     const vec3 from = wayOf((u32)s.next(), (u32)s.next(), 0.3f) * (float)lerp2(sub(P, "spawnFrom"), s.f(), 1500, 2600);
@@ -236,7 +240,7 @@ bool pirateRay(Level& lv, vec3 from, vec3 dir, float reach, int& pirate, vec3& h
   float best = reach; pirate = -1;
   for (const Pirate& p : R.ships) {
     if (p.down) continue;
-    const vec3 c = mid + p.pos, oc = from - c;
+    const vec3 c = mid + vec3(shipPlaceToRealm(lv, R.place, glm::dvec3(p.pos), true)), oc = from - c;   // (flying free: turned with the ship, sim/ship_fly.h)
     const float rr = 7.f;   // (a corvette's reach about its middle)
     const float b = glm::dot(oc, dir), cc = glm::dot(oc, oc) - rr * rr, disc = b * b - cc;
     if (disc < 0 || (cc > 0 && b > 0)) continue;
