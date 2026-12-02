@@ -91,7 +91,7 @@ struct ShipFly : LevelSystem {
   HelmIn helm; float aimY = 0, aimP = 0; double helmAt = -10; u32 pilot = 0;
   double saveT = 0, sentAt = -10; std::string sentSig;
   std::string lastSay; double sayAt = -10;
-  bool autoLand = false;
+  bool autoLand = false, pulseLatch = false;
   double searchT = 0; int searchN = 0; glm::dvec3 searchAt{0};   // (/ship touchdown looking round for ground that will take the legs)
   // a guest's: the last two poses heard and when
   ShipPose netFrom, netTo; double netAt = -1, netGap = SEND_EVERY;
@@ -202,11 +202,15 @@ struct ShipFly : LevelSystem {
       const bool push = in.thrust > 0.05f || in.brake > 0.05f || std::fabs(in.roll) > 0.05f || in.up > 0.05f || in.boost;   // (not sneak: that's getting up)
       if (!underWay && piloted && push) {
         if (!flyable) say(why, "warn");
-        else if (shipFlightSpace(lv)) { say("The ship answers the helm: flying over " + shipOrbitName(lv), "rare"); sound("ship_engine_start", 40); }
+        else if (shipFlightSpace(lv)) { say("The ship answers the helm: flying over " + shipOrbitName(lv), "rare"); sound("ship_engine_start", 40); pulseLatch = true; }
       }
       if (pose.mode == FlyMode::Orbit) { finish(dt); return; }
     }
     if (!piloted || !flyable) in = HelmIn();
+    // the pulse drive answers a fresh press made in space (the lift held out of the air, or the push that woke the helm in
+    // orbit, doesn't fire it)
+    if (pulseLatch && !in.pulse) pulseLatch = false;
+    if (pulseLatch) in.pulse = false;
     const int fuel = shipFuel(lv);
     FlyEvents ev;
     const ShipFlightNums& N = shipFlightNums();
@@ -256,6 +260,7 @@ struct ShipFly : LevelSystem {
     const int realm = pose.realm;
     GlobeMark& m = marks[realm];
     airToSpace(shipFlightNums(), pose, bodyRadiusBlocks(lv, pose.body), m);
+    pulseLatch = true;
     say("Out of the air: in space over " + shipOrbitName(lv), "rare");
     sound("ship_cruise_start", 60, 0.8f);
     store();
@@ -409,6 +414,12 @@ bool shipHelmInput(Level& lv, Player& p, const PlayerInput& in, float dt, bool* 
   return flying;
 }
 
+bool shipHelmSteers(Level& lv, const Player& p) {
+  if (!atHelm(lv, p)) return false;
+  const FlyMode m = shipPoseOf(lv).mode;
+  return (m == FlyMode::Air || m == FlyMode::Space) && shipFlyable(lv);
+}
+
 ShipFlightInfo shipFlightInfo(Level& lv) {
   ShipFlightInfo I;
   const ShipPose& s = shipPoseOf(lv);
@@ -442,6 +453,20 @@ bool shipFlightSpace(Level& lv) {
   return true;
 }
 
+bool shipFlightAim(Level& lv, const std::string& body) {
+  ShipFly* f = flyOf(lv);
+  if (!f || f->pose.mode != FlyMode::Space) return false;
+  for (const SpaceBody& b : f->bodiesNear(f->pose.body)) if (b.key == body) {
+    const glm::dvec3 d = glm::normalize(b.c - f->pose.p);
+    const glm::dvec3 up = std::fabs(d.y) > 0.95 ? glm::dvec3(0, 0, 1) : glm::dvec3(0, 1, 0);
+    const glm::dvec3 x = glm::normalize(glm::cross(d, up)), y = glm::cross(x, d);
+    f->pose.q = glm::normalize(glm::quat_cast(glm::dmat3(x, y, -d)));   // (the nose, -z, on the body; level as near as it goes)
+    f->pose.speed = 0; f->prev = f->pose;
+    return true;
+  }
+  return false;
+}
+
 bool shipFlightTouchdown(Level& lv, const std::string& place, double x, double z, bool at, std::string* why) {
   ShipFly* f = flyOf(lv);
   if (!f) { if (why) *why = "no ship"; return false; }
@@ -458,6 +483,17 @@ bool shipFlightTouchdown(Level& lv, const std::string& place, double x, double z
   f->pose = s; f->prev = s; f->autoLand = true; f->searchAt = s.p; f->searchN = 0; f->searchT = 0;
   lv.world(r);
   f->store();
+  return true;
+}
+
+bool shipOuterGroundAt(Level& lv, glm::dvec3 shipPt, double& outerY, double& groundY) {
+  ShipXform X;
+  ShipFly* f = flyOf(lv);
+  if (!f || !shipOuterXform(lv, X) || !lv.worldIfOpen(X.realm)) return false;
+  const glm::dvec3 o = X.toOuter(shipPt);
+  const GroundSample g = f->groundFn(X.realm)(o.x, o.z);
+  if (!g.known) return false;
+  outerY = o.y; groundY = g.top;
   return true;
 }
 

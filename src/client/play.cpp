@@ -1,3 +1,4 @@
+#include "sim/ship_fly.h"
 #include <cstdio>
 #include <cstdlib>
 // client/play.cpp — local player glue (input -> PlayerController, camera). The rules are in sim/.
@@ -19,6 +20,7 @@ struct LocalState {
   std::unique_ptr<PlayerController> ctl;
   Player* player = nullptr;
   Level* level = nullptr;
+  float chaseLift = 0;   // (the helm's chase camera lifted clear of the land outside)
   double sneakTapT = -10, deadT = 0;
   bool sneakWas = false;
   // camera smoothing
@@ -225,6 +227,22 @@ void clientPlayerCamera(GameSession& s, Camera& cam, double dtd) {
       const double rest = dist - lean;   // still far off: the view narrows (to 0.6 at most) as if you were near
       cam.fov *= 1.f - (1.f - (float)std::clamp((st.leanKeep + 0.15) / rest, 0.6, 1.0)) * k;
     }
+  }
+  // at the helm, the views past first person are a chase camera behind the hull (in front of it, the last), still in the
+  // ship's own frame: the world outside turns round it (render/ship_outside_layer.cpp; sim/ship_fly.h)
+  if (s.viewMode != 0 && !p.dead && !s.split() && atHelm(*s.level, p)) {
+    const ShipFootprint fp = shipFootprint(*s.level);
+    const double len = fp.hi.z - fp.lo.z, h = fp.hi.y - fp.lo.y, k = s.viewMode == 1 ? 0.42 : 0.62;
+    const glm::dvec3 a = fp.anchor;
+    if (s.viewMode == 3) { cam.pos = a + glm::dvec3(len * 0.35, h * 0.7 + 2.5, fp.lo.z - len * 0.45); cam.yaw = PI * 0.82f; cam.pitch = -0.16f; }   // (the nose, from a front quarter)
+    else { cam.pos = a + glm::dvec3(0, h + 4.0 + len * 0.12 * k, fp.hi.z + len * k); cam.yaw = 0; cam.pitch = -0.2f; }
+    cam.roll = 0;
+    // never under the land outside (a hillside behind the ship, a crater's rim before it): lifted clear of it, eased
+    double oy = 0, gy = 0;
+    const double lift = shipOuterGroundAt(*s.level, cam.pos, oy, gy) ? std::max(0.0, gy + 1.5 - oy) : 0.0;
+    st.chaseLift += (float)((lift - st.chaseLift) * std::min(1.0, (double)dt * (lift > st.chaseLift ? 12.0 : 2.0)));
+    cam.pos.y += st.chaseLift;
+    return;
   }
   vec3 L = lookVector(p.yaw, p.pitch);
   if (s.viewMode == 1 && !p.dead) {

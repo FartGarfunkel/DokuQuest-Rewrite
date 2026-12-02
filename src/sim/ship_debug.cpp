@@ -10,7 +10,12 @@
 //   /ship land <place>     go there, then beam down (the landing itself will come with landing)
 //   /ship list             where it can go from here, and what stops it
 //   /ship status           the repairs, the fuel, where it is
+//   /ship touchdown <place> [x z]   the ship set over that world's landing ground (or x, z there) in its air, coming down to
+//                          land by itself (free flight, sim/ship_fly.h); you're put aboard
+//   /ship fly [orbit|space|aim <body>] where it flies now; parked in orbit again; from orbit out flying in space; the nose
+//                          on a body (in space)
 #include "sim/ship.h"
+#include "sim/ship_fly.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/commands.h"
@@ -62,7 +67,7 @@ std::string go(Level& lv, Player& p, const std::string& to, bool land) {
 } // namespace
 
 void registerShipDebug() {
-  registerChatCommand("ship", "Test the ship: repair [n], fuel <n>, goto <place>, land <place>, list, status", [](CommandSource& src, const std::vector<std::string>& a) -> std::string {
+  registerChatCommand("ship", "Test the ship: repair [n], fuel <n>, goto <place>, land <place>, touchdown <place>, fly, list, status", [](CommandSource& src, const std::vector<std::string>& a) -> std::string {
     if (!src.level || !src.player) return "Only a player aboard a world can use /ship";
     Level& lv = *src.level; Player& p = *src.player;
     if (!allowed(lv, p)) return "Commands are off in this world (creative mode can still use /ship)";
@@ -78,6 +83,24 @@ void registerShipDebug() {
       return "The tank holds " + std::to_string(shipFuel(lv)) + "/" + std::to_string(shipFuelCap(lv));
     }
     if (op == "goto" || op == "land") return go(lv, p, placeKey(lv, a.size() >= 2 ? a[1] : std::string()), op == "land");
+    if (op == "touchdown") {
+      const std::string to = placeKey(lv, a.size() >= 2 ? a[1] : std::string("home"));
+      if (p.realm != REALM_SHIP) shipDebugBoard(lv, p);
+      std::string why;
+      const bool at = a.size() >= 4;
+      if (!shipFlightTouchdown(lv, to, at ? std::atof(a[2].c_str()) : 0.0, at ? std::atof(a[3].c_str()) : 0.0, at, &why)) return "No touchdown at " + to + ": " + why;
+      return "Coming down to land on " + shipOrbitName(lv);
+    }
+    if (op == "fly") {
+      const std::string w = a.size() >= 2 ? a[1] : std::string();
+      if (w == "orbit") { shipFlightToOrbit(lv); return "Parked in orbit over " + shipOrbitName(lv); }
+      if (w == "space") return shipFlightSpace(lv) ? "Flying in space over " + shipOrbitName(lv) : std::string("It can't: not parked in orbit (or docked)");
+      if (w == "aim" && a.size() >= 3) return shipFlightAim(lv, placeKey(lv, a[2])) ? "The nose on " + a[2] : std::string("It can't: flying in space, a body of this system");
+      const ShipFlightInfo I = shipFlightInfo(lv);
+      const ShipPose& s = shipPoseOf(lv);
+      char b[200]; snprintf(b, sizeof b, "%s (%s) over %s, %.0f b/s, %.0f up, at %.1f %.1f %.1f", flyModeName(I.mode), flyPhaseName(I.phase), I.body.c_str(), I.speed, I.altitude, s.p.x, s.p.y, s.p.z);
+      return b;
+    }
     if (op == "list") {
       std::string out = "From " + shipOrbitName(lv) + ":";
       for (const NavDest& d : navDestinations(lv)) out += "\n " + d.key + (d.jump ? " (jump)" : "") + (d.here ? " (here)" : d.can ? "" : " - " + d.why);
@@ -89,8 +112,8 @@ void registerShipDebug() {
              ", jump range " + std::to_string((int)std::lround(shipJumpRange(lv))) + " ly, star " + shipStarKey(lv) + " " + std::to_string((int)std::lround(glm::distance(g.pos, galaxyHomePos()))) + " ly from home, " +
              std::to_string((int)std::lround(g.coreLy())) + " ly from the core";
     }
-    return "Usage: /ship repair [n] | fuel <n> | goto <place> | land <place> | list | status";
-  }, false, "repair [n] | fuel <n> | goto <place> | land <place> | list | status");
+    return "Usage: /ship repair [n] | fuel <n> | goto <place> | land <place> | touchdown <place> [x z] | fly [orbit|space] | list | status";
+  }, false, "repair [n] | fuel <n> | goto <place> | land <place> | touchdown <place> | fly | list | status");
 }
 
 } // namespace dq

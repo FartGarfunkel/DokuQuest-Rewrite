@@ -1,4 +1,5 @@
 // render/item_layers.cpp — the first-person hand with the held item, and dropped items (voxel models).
+#include "render/ship_view.h"
 #include "sim/attack_moves.h"
 #include "sim/maps.h"
 #include "sim/treasure_maps.h"
@@ -98,6 +99,7 @@ void registerItemLayers() {
   registerPropLayer();           // render/prop_layer.cpp: the low-poly props where their blocks stand
   registerSkinLayer();           // render/skin_layer.cpp: the low-poly skin of rooms walled with frame blocks
   registerHullLayer();           // render/hull_layer.cpp: the ship's sculpted hull round its rooms (assets/ship_hull.h)
+  registerShipOutsideLayer();    // render/ship_outside_layer.cpp: the world outside the flying ship, the ship's rooms from outside
   registerPackFlames();          // render/pack_flames.cpp: the flames out of a worn jetpack's or thruster pack's nozzles
   registerStationLayer();        // render/station_layer.cpp: a station's outside, round its rooms or in the sky (assets/station_hull.h)
   registerShipScreensLayer();    // render/ship_screens_layer.cpp: the ship kit's live status screens and power boards

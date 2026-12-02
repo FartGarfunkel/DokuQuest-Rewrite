@@ -45,6 +45,8 @@ bool shipFlyable(Level& lv, std::string* why = nullptr);
 // the pilot's input this frame (the controller calls it while they sit at the helm). True: the helm took the movement and
 // the look (the head stays on the glass); ownsSneak: sneak is the ship's (down / land in the air), not getting up
 bool shipHelmInput(Level& lv, Player& p, const PlayerInput& in, float dt, bool* ownsSneak = nullptr);
+// at the helm with the ship flying (air or space): the look steers it
+bool shipHelmSteers(Level& lv, const Player& p);
 
 // ---- what the effects and screens read (space-look's travel layer: the phase, the speed, the pulse) ----
 struct ShipFlightInfo {
@@ -62,14 +64,20 @@ ShipFlightInfo shipFlightInfo(Level& lv);
 // ---- walking between the ship and the world it stands in (the controller, after each move) ----
 // the ramp's floor under a player aboard (landed), the hull solid from outside, and the crossing either way
 void shipCrossing(Level& lv, Player& p, float dt);
+// the top of the ramp aboard (the doorway's sill, just inside), facing down it: false if the design has no ramp
+bool shipRampTop(Level& lv, vec3& at, float& yaw);
 
 // ---- set straight (sim/ship_debug.cpp /ship fly, playtests, nav trips) ----
 void shipFlightToOrbit(Level& lv);                       // parked over ship.orbit (a nav trip sets off; arrival)
 // over the landing ground of `place` (or x, z there), coming down to land on its own
 bool shipFlightTouchdown(Level& lv, const std::string& place, double x, double z, bool at, std::string* why = nullptr);
 bool shipFlightSpace(Level& lv);                         // from orbit to flying in space (as the helm's first push)
+bool shipFlightAim(Level& lv, const std::string& body);    // (playtests: in space, the nose turned to a body)
 // the beam can reach the world under the ship (in orbit, near a body in space, in its air, landed on it)
 bool shipBeamInRange(Level& lv);
+// the land's top under a point of the ship realm, in the world the ship stands in or flies over (the chase camera kept out
+// of a hill); false: not in a world, or that land isn't loaded
+bool shipOuterGroundAt(Level& lv, glm::dvec3 shipPt, double& outerY, double& groundY);
 
 // a guest's game: the pose the host sent (net/client.cpp)
 void shipFlightFromNet(Level& lv, const json& j);

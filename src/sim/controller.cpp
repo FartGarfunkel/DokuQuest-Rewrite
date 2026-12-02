@@ -70,6 +70,7 @@
 #include "world/rug.h"
 #include "sim/mob_carry.h"
 #include "sim/ship_lift.h"
+#include "sim/ship_fly.h"
 
 namespace dq {
 bool isCampfire(BlockId id);   // sim/camping.h (its header clashes with sim/gameplay.h here)
@@ -162,7 +163,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   if (p.dead) { mining.active = false; return; }
   combatRpgInput(lv, p, in, dt);
   if (in.techHead) techHeadPress(lv, p);   // the head tech (sim/tech.h)
-  p.yaw -= in.lookX; p.pitch = clampv(p.pitch - in.lookY, -1.55f, 1.55f);
+  if (!(p.riding && shipHelmSteers(lv, p))) { p.yaw -= in.lookX; p.pitch = clampv(p.pitch - in.lookY, -1.55f, 1.55f); }   // (at the helm in flight the look steers the ship: sim/ship_fly.h)
   if (in.place && holdingMultitool(p)) multitoolCycleMode(lv, p);   // the multitool in hand: the mode button steps its modes (sim/multitool.h)
   else if (in.place) {
     // a Smooth world, ground in hand: the key puts it into the land, or down as cubes (world/land.h); else slabs and stairs
@@ -202,8 +203,20 @@ void PlayerController::update(float dt, const PlayerInput& in) {
     } else if ((in.wheel || in.slot >= 0) && !(t - carryHint < 4)) { carryHint = t; toastMsg("Your hands are full: put down what you're carrying to use the hotbar"); }
   };
   if (p.riding) {
-    if (in.sneak && !sneakWas) { dismount(); sneakWas = true; return; }
+    // the captain's seat: the ship flown from it (sim/ship_fly.h); in the air sneak is the ship's (down, and held, land)
+    bool helmSneak = false;
+    const bool helm = shipHelmInput(lv, p, in, (float)dt, &helmSneak);
+    if (in.sneak && !sneakWas && helmSneak && !helmTip) { helmTip = true; toastMsg("Hold sneak to set her down; you can get up once she's landed"); }
+    if (in.sneak && !sneakWas && !helmSneak) { dismount(); sneakWas = true; return; }
     sneakWas = in.sneak;
+    if (helm) {   // (flying: the hands on the controls, nothing else)
+      p.contacts = sampleContacts(w, p, p.eye);
+      if (p.invuln > 0) p.invuln -= dt;
+      if (p.hurtFlash > 0) p.hurtFlash = std::max(0.f, p.hurtFlash - dt * 2.5f);
+      p.swing = 0; p.swinging = false; p.armJob = 0; p.bobAmt *= 0.9f;
+      mining.active = false;
+      return;
+    }
     flyToggle(); hotbar();
     p.contacts = sampleContacts(w, p, p.eye);
     if (p.invuln > 0) p.invuln -= dt;
@@ -234,6 +247,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   const bool wasRope = (bool)p.ropeHold;
   const PlayerInput mi = floatInput(mo, in);   // (floating: sneak tapped twice or the Dampers key switch the pack's dampening)
   MoveInfo mv = shipLiftRide(lv, p, mi, (float)dt) ? MoveInfo{} : p.move(w, mi, dt, mo);   // (riding the ship's lift: sim/ship_lift.h)
+  shipCrossing(lv, p, (float)dt);   // (the ship landed: its ramp underfoot, its hull solid from outside, walking between it and the world: sim/ship_fly.h)
   packAfterMove(mo, (float)dt);   // (the pack's tank filling, its sounds and burn: sim/jetpack.h)
   if (p.ropeHold && !ropeTip) { ropeTip = true; toastMsg("On the rope \xE2\x80\x94 move to swing, hold jump to climb, sneak to slide down, use to let go"); }
   if (p.ropeHold && !wasRope) sfxAt(lv, "rope_place", p.pos + vec3(0, ROPE_HANDS, 0), 12);
