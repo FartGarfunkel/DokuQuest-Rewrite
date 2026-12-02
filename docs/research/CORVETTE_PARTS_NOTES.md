@@ -62,13 +62,13 @@ allowed to cut into the ring's corners but never into the rooms. Each part cover
 | Our part | From the study | From the owner's shot |
 |---|---|---|
 | **flank** | the per-face hull piece; panel breakup a metre across | plate **columns a block wide**, dark grooves, louvred columns, a pair of light squares, rust-framed panels, small lit screens |
-| **shoulder** | the raked wedge along a top edge | a 45° chamfer between flank and roof, hatches in frames on it |
-| **roofRun** | stepped slabs on top | a row of raised, **stepped roof segments** rising toward the stern |
-| **belly**, **ringFace** | the room core's underside; the corner pieces closing the ends | dark underside plates; the step from the low canopy up to the body |
-| **canopy** | the long-nosed cockpit with its glass ahead of the cell | the **long glazed canopy**, lower and narrower than the body, light frames between the panes, a chin under the glass |
+| **shoulder** | the raked wedge along a top edge | a 45° chamfer between flank and roof, chunky: raised light plates, raised vent boxes (a louvre in a rust frame), small blocks, a rust rail along its foot |
+| **roofRun** | stepped slabs on top | the **segmented spine**: a row of raised blocky slabs nearly the roof's width, each its own height, plated over the top and down the sides, rust-trimmed, louvres on the tall ones' ends, a vent box on some |
+| **belly**, **ringFace** | the room core's underside; the corner pieces closing the ends | dark underside plates; the step from the low canopy up to the body, plated where it's broad |
+| **canopy** | the long-nosed cockpit with its glass ahead of the cell | a **glass box** running out ahead of the body, narrower and lower than it: the side walls glass from the deck up through the roof's edge and the roof in panes (the module's template lays those cells: `sk_frame_glass`, whose picture has no frame of its own), thin dark frames outside (posts on the cells' joints, sill and top rails, ribs and spine bars over the roof), the faceted bay as its raked nose, a slim plated underside round the deck |
 | **doorway** | the framed hatch | the **big octagonal portal**, a thick bevelled frame nearly the side's height, the warm room straight behind it |
 | **ramp** | the wide slatted ramp at ~20° hinged under the doorway | **short and wide**, raised side rails, slatted tread, amber corner markers |
-| **cowl** | the rear housing's fairing | the **raked wedge** rising from the roof line over the stern, overhanging the engines, a light inset panel in its side |
+| **cowl** | the rear housing's fairing | the **raked wedge** rising from the roof line over the stern, overhanging the engines, **one big light slab** in its side (its top along the raked top, its back along the raked back) |
 | **thrusters** | drums in a cage, a glow ring and a hot throat in each bell | **three drums stacked** a side, bright blue rings, blue plumes behind while the drive burns |
 | **stern** | the engine housing filling the rear face | a dark housing between the stacks, a grille and small bells |
 | **leg** | the squat gear | short struts and wide pads: the belly half a block off the ground |
@@ -78,8 +78,8 @@ allowed to cut into the ring's corners but never into the rooms. Each part cover
 **Paint** (`tools/port/ship_hull_paint.py`): a plate is painted the way the Base pack paints its metal blocks (the
 netherite and iron blocks' bevel: an inked rim, a lit top band with a bright streak into the mitre, a step down on the
 left, shadow down the right and along the foot), its face mottled like the pack's anvil, rivets like its trapdoor, frames
-like its copper grate's: in the owner's values, dark gunmetal (`#474B51` face, lit edge `#63686F`, highlight `#80868D`),
-charcoal trim, near-black seams, light grey squares, rust-brown frames. Plates are laid **a picture a cell** (each cell of
+like its copper grate's: in the owner's values, a warm charcoal (`#4B4844` face, lit edge `#67635D`, highlight `#86817A`;
+the target's plates sample `#393435`-`#47463F`), dark charcoal trim, near-black seams, light grey squares, rust-brown frames. Plates are laid **a picture a cell** (each cell of
 a panel shows the whole picture, its bevel on the cell's edges, at the blocks' 32 pixels a block), fills by position.
 
 **Budget**: about 8,000 triangles for the scout at full detail (a thousand or so a module: the flanks' plates are most
