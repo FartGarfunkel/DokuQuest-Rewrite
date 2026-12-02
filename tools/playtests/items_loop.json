@@ -1,5 +1,5 @@
 {
- "_doc": "The space loop, end to end (tools/port/items_space.py, sim/refiner.h, sim/station.h): jump out to an open star and beam down on its world in a suit (a thermal pack and a toxin filter used from the hand), gather the four basics from the deposits every open-galaxy world grows (ironstone, husk scrub, salt crust, aerium cluster) with a pickaxe, set down a field refiner and refine biomass by hand (six in, three batches, the tray taken up by an empty hand), press iron dust into metal plating, jump home and land at the waystation, sell the plating at the tools stall from an empty account, and buy a multitool upgrade at the tech stall with what it earned. Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true.",
+ "_doc": "The space loop, end to end (tools/port/items_space.py, sim/refiner.h, sim/station.h): jump out to the open star on the way to the first fragment and beam down on its world in a suit (a thermal pack and a toxin filter used from the hand), gather the four basics from the deposits every open-galaxy world grows (ironstone, husk scrub, salt crust, aerium cluster) with a pickaxe, set down a field refiner and refine biomass by hand (six in, three batches, the tray taken up by an empty hand), press iron dust into metal plating, jump home and land at the waystation, sell the plating at the tools stall from an empty account, and buy a multitool upgrade at the tech stall with what it earned. Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true.",
  "steps": [
   {
    "wait": 30,
@@ -51,7 +51,7 @@
   },
   {
    "do": "cmd",
-   "text": "/ship land outward"
+   "text": "/ship land trail"
   },
   {
    "secs": 6,
