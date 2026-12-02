@@ -57,6 +57,15 @@ ASSEMBLIES = {
                    {'module': 'legs_squat', 'on': 0, 'face': 'belly'}, {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
                    {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}],
     },
+    # showcases: the scout's cells dressed in other parts, to see them on the test pad (the rule shipAssembly picks one;
+    # tools/playtests/ship_parts_showcase.json); their spines are the scout's, so only mounts differ
+    'showcase_gear': {
+        'spine': [{'module': 'cockpit_glazed', 'z': -10}, {'module': 'hab_portal', 'z': -3}, {'module': 'engine_cowled', 'z': 6}],
+        'mounts': [{'module': 'wing_swept', 'on': 2, 'face': 'port'}, {'module': 'wing_swept', 'on': 2, 'face': 'starboard'},
+                   {'module': 'thrusters_stack3', 'on': 2, 'face': 'port'}, {'module': 'thrusters_stack3', 'on': 2, 'face': 'starboard'},
+                   {'module': 'legs_wheels', 'on': 0, 'face': 'belly'}, {'module': 'legs_crawler', 'on': 1, 'face': 'belly', 'params': {'at': [[2.9, 7.6]]}},
+                   {'module': 'legs_pods', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}],
+    },
 }
 
 FAMILIES = pathlib.Path(__file__).with_name('ship_parts')

@@ -108,7 +108,7 @@ int main(int argc, char** argv) {
         check(n > 0 && mv.t0 < mv.t1 && glm::length(cl - c) < 1e-3f && glm::length(cf - c) > 0.2f,
               tag + ": its " + mv.name + " moves between its landed state (as built) and its flight state (" + f2(glm::length(cf - c)) + " away)");
         if (mv.hasProbe) check(mv.probe.y < full->lo.y + 0.6f, tag + ": its " + mv.name + "'s probe looks for ground under it");
-        if (mv.name == "legs") {   // stowed: drawn up off the ground
+        if (mv.name.rfind("legs", 0) == 0) {   // stowed: drawn up off the ground (any gear)
           float low = 1e9f; for (const Quad& q : full->quads) if (q.part == P_MOVER + i) for (const vec3& p : q.p) low = std::min(low, vec3(F * vec4(p, 1)).y);
           check(low > mb.lo.y + 0.3f, tag + ": in flight the gear draws up (" + f2(low - mb.lo.y) + " off the ground)");
         }
