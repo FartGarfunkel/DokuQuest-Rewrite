@@ -43,6 +43,12 @@
    ],
    "name": "Thruster Stack"
   },
+  "drive": {
+   "mount": [
+    "aft"
+   ],
+   "name": "Rear Engine"
+  },
   "legs": {
    "mount": [
     "belly"
@@ -715,6 +721,423 @@
    ],
    "stats": {},
    "family": "decorations"
+  },
+  "engine_stern": {
+   "kind": "engine",
+   "name": "Stern Engine Section",
+   "length": 6,
+   "halfWidth": 4,
+   "roof": 4,
+   "snaps": {
+    "fore": [
+     "hab",
+     "cargo",
+     "corridor"
+    ],
+    "aft": [
+     "drive"
+    ],
+    "port": [
+     "thrusters",
+     "wing"
+    ],
+    "starboard": [
+     "thrusters",
+     "wing"
+    ],
+    "belly": [
+     "legs"
+    ],
+    "top": [
+     "scanner"
+    ]
+   },
+   "params": {
+    "outline": [
+     4.45,
+     5.35,
+     -0.6,
+     4.6,
+     4.25,
+     5.6
+    ],
+    "wall": 6.0,
+    "roofSteps": [
+     0.35,
+     0.6,
+     0.45
+    ],
+    "segW": 5.6,
+    "vent": [
+     0.6,
+     2.4,
+     0.3,
+     2.9
+    ],
+    "socket": [
+     3.4,
+     -0.4,
+     3.5
+    ],
+    "flankSeed": 41
+   },
+   "variants": [
+    {},
+    {
+     "roofSteps": [
+      0.5,
+      0.35,
+      0.65
+     ],
+     "flankSeed": 51
+    },
+    {
+     "roofSteps": [
+      0.3,
+      0.45,
+      0.6
+     ],
+     "segW": 5.0,
+     "vent": [
+      0.4,
+      2.6,
+      0.5,
+      3.1
+     ],
+     "flankSeed": 61
+    }
+   ],
+   "stats": {
+    "fuel": 16,
+    "jump": 1
+   },
+   "interior": {
+    "shell": [
+     0,
+     4
+    ],
+    "wall": "sk_frame",
+    "roofBlock": "sk_frame",
+    "closeAft": true,
+    "ops": [
+     {
+      "op": "wall",
+      "z": 0,
+      "block": "sk_frame",
+      "open": [
+       1,
+       3
+      ]
+     },
+     {
+      "op": "cells",
+      "block": "sk_drive_nozzle",
+      "meta": 2,
+      "at": [
+       [
+        -2,
+        0,
+        5
+       ],
+       [
+        -2,
+        1,
+        5
+       ],
+       [
+        0,
+        0,
+        5
+       ],
+       [
+        0,
+        1,
+        5
+       ],
+       [
+        2,
+        0,
+        5
+       ],
+       [
+        2,
+        1,
+        5
+       ]
+      ]
+     }
+    ]
+   },
+   "family": "drives"
+  },
+  "drive_twin": {
+   "kind": "drive",
+   "name": "Twin-Bell Drive",
+   "params": {
+    "y": 1.55,
+    "hw": 3.6,
+    "hh": 1.6,
+    "len": 2.4,
+    "ch": 0.55,
+    "bells": [
+     1.85,
+     1.02,
+     1.7
+    ],
+    "hood": 1.1,
+    "plume": 4.6
+   },
+   "variants": [
+    {},
+    {
+     "hh": 1.45,
+     "bells": [
+      1.9,
+      0.92,
+      1.6
+     ],
+     "hood": 0.8
+    },
+    {
+     "hw": 3.4,
+     "len": 2.7,
+     "bells": [
+      1.75,
+      1.05,
+      1.35
+     ],
+     "hood": 1.3
+    }
+   ],
+   "stats": {
+    "speed": 1.2,
+    "agility": 0.2
+   },
+   "family": "drives"
+  },
+  "drive_ring": {
+   "kind": "drive",
+   "name": "Ring Drive",
+   "params": {
+    "y": 2.0,
+    "r": 2.3,
+    "len": 2.1,
+    "bell": [
+     1.9,
+     0.92
+    ],
+    "clamps": 12,
+    "plume": 6.2
+   },
+   "variants": [
+    {},
+    {
+     "r": 2.2,
+     "clamps": 10,
+     "bell": [
+      2.0,
+      0.85
+     ]
+    },
+    {
+     "r": 2.4,
+     "len": 1.8,
+     "clamps": 8,
+     "bell": [
+      1.6,
+      0.9
+     ]
+    }
+   ],
+   "stats": {
+    "speed": 1.6,
+    "jump": 1
+   },
+   "family": "drives"
+  },
+  "drive_pods": {
+   "kind": "drive",
+   "name": "Twin-Pod Drive",
+   "params": {
+    "x": 2.6,
+    "y": 1.4,
+    "r": 1.15,
+    "len": 4.2,
+    "nozzle": [
+     0.66,
+     0.9
+    ],
+    "plume": 4.2
+   },
+   "variants": [
+    {},
+    {
+     "x": 2.75,
+     "r": 1.05,
+     "len": 4.6
+    },
+    {
+     "y": 1.6,
+     "r": 1.25,
+     "len": 3.8,
+     "nozzle": [
+      0.72,
+      0.8
+     ]
+    }
+   ],
+   "stats": {
+    "speed": 1.1,
+    "agility": 0.4
+   },
+   "family": "drives"
+  },
+  "drive_caged": {
+   "kind": "drive",
+   "name": "Caged Twin Drive",
+   "params": {
+    "x": 2.25,
+    "y": 1.45,
+    "cage": [
+     1.3,
+     1.3,
+     1.65
+    ],
+    "r": 0.95,
+    "spike": 2.0,
+    "bar": 0.16,
+    "plume": 4.0
+   },
+   "variants": [
+    {},
+    {
+     "cage": [
+      1.25,
+      1.35,
+      1.9
+     ],
+     "r": 0.9
+    },
+    {
+     "x": 2.4,
+     "cage": [
+      1.4,
+      1.25,
+      1.5
+     ],
+     "r": 1.0,
+     "spike": 1.1
+    }
+   ],
+   "stats": {
+    "speed": 1.3,
+    "fuel": 4
+   },
+   "family": "drives"
+  },
+  "thrusters_slot": {
+   "kind": "thrusters",
+   "name": "Slot Thruster",
+   "params": {
+    "y0": -0.3,
+    "y1": 3.5,
+    "z0": 1.4,
+    "z1": 5.7,
+    "out": 1.0,
+    "plume": 3.6
+   },
+   "variants": [
+    {},
+    {
+     "y0": 0.1,
+     "y1": 3.3,
+     "z0": 1.8
+    },
+    {
+     "y0": -0.4,
+     "y1": 3.7,
+     "out": 1.15
+    }
+   ],
+   "stats": {
+    "speed": 0.5,
+    "agility": 0.2
+   },
+   "family": "drives"
+  },
+  "thrusters_cage": {
+   "kind": "thrusters",
+   "name": "Caged Thruster Stack",
+   "params": {
+    "y0": 0.35,
+    "pitch": 2.15,
+    "n": 2,
+    "half": 1.0,
+    "z0": 1.6,
+    "z1": 5.6,
+    "r": 0.74,
+    "spike": 1.1,
+    "bar": 0.13,
+    "plume": 3.6
+   },
+   "variants": [
+    {},
+    {
+     "half": 0.95,
+     "pitch": 2.05,
+     "z0": 1.9
+    },
+    {
+     "half": 1.05,
+     "r": 0.8,
+     "z1": 5.4
+    }
+   ],
+   "stats": {
+    "speed": 0.6
+   },
+   "family": "drives"
+  },
+  "rcs_quad": {
+   "kind": "thrusters",
+   "name": "Manoeuvring Thrusters",
+   "params": {
+    "at": [
+     [
+      4.0,
+      0.7
+     ],
+     [
+      -0.25,
+      0.7
+     ]
+    ],
+    "size": 0.34,
+    "plume": 0.55
+   },
+   "variants": [
+    {},
+    {
+     "size": 0.3
+    },
+    {
+     "at": [
+      [
+       4.0,
+       0.9
+      ],
+      [
+       -0.25,
+       0.9
+      ]
+     ],
+     "size": 0.38
+    }
+   ],
+   "stats": {
+    "agility": 0.6
+   },
+   "family": "drives"
   },
   "engine_cowled": {
    "kind": "engine",
@@ -1726,9 +2149,536 @@
     "agility": 0.5
    },
    "family": "wings"
+  },
+  "wing_pod": {
+   "kind": "wing",
+   "name": "Pod Wing",
+   "params": {
+    "y": -0.55,
+    "gap": 0.45,
+    "w": 2.8,
+    "h": 1.5,
+    "z0": -1.4,
+    "z1": 6.0,
+    "pylon": [
+     0.0,
+     4.8,
+     0.8
+    ],
+    "nozzle": [
+     0.5,
+     0.6
+    ],
+    "foot": 2.6,
+    "plume": 2.4,
+    "edge": "azure"
+   },
+   "variants": [
+    {},
+    {
+     "w": 2.5,
+     "h": 1.4,
+     "z0": -1.0,
+     "edge": "amber"
+    },
+    {
+     "gap": 0.6,
+     "w": 3.0,
+     "h": 1.6,
+     "z1": 6.3,
+     "nozzle": [
+      0.55,
+      0.55
+     ]
+    }
+   ],
+   "stats": {
+    "cargo": 2,
+    "agility": 0.2
+   },
+   "family": "wingsets"
+  },
+  "wing_delta": {
+   "kind": "wing",
+   "name": "Delta Wing",
+   "params": {
+    "y": -1.05,
+    "z0": -2.8,
+    "z1": 5.6,
+    "span": 4.8,
+    "tz0": 4.4,
+    "tz1": 5.7,
+    "droop": 0.15,
+    "thick": 0.6,
+    "tipThick": 0.18,
+    "fold": 0.52,
+    "foldAngle": 1.25,
+    "fin": 0.85,
+    "edge": "amber"
+   },
+   "variants": [
+    {},
+    {
+     "span": 4.5,
+     "tz0": 4.0,
+     "fold": 0.5,
+     "edge": "azure"
+    },
+    {
+     "span": 5.1,
+     "z0": -2.4,
+     "tz0": 4.7,
+     "fin": 1.0,
+     "foldAngle": 1.4
+    }
+   ],
+   "stats": {
+    "agility": 0.7
+   },
+   "family": "wingsets"
+  },
+  "wing_blade": {
+   "kind": "wing",
+   "name": "Swept Blade",
+   "params": {
+    "y": 1.0,
+    "z0": 0.2,
+    "z1": 4.6,
+    "out": 0.8,
+    "hh": 0.65,
+    "tanks": 3,
+    "span": 5.4,
+    "bz0": 0.7,
+    "bz1": 4.3,
+    "tz0": 6.6,
+    "tz1": 7.5,
+    "droop": 0.35,
+    "thick": 0.34,
+    "tipThick": 0.1,
+    "flap": [
+     0.12,
+     0.72,
+     0.32,
+     0.32
+    ],
+    "edge": "azure"
+   },
+   "variants": [
+    {},
+    {
+     "span": 5.0,
+     "tz0": 6.2,
+     "tz1": 7.2,
+     "tanks": 2,
+     "edge": "amber"
+    },
+    {
+     "span": 5.8,
+     "droop": 0.5,
+     "flap": [
+      0.1,
+      0.66,
+      0.3,
+      0.38
+     ]
+    }
+   ],
+   "stats": {
+    "agility": 0.6,
+    "speed": 0.1
+   },
+   "family": "wingsets"
+  },
+  "wing_nacelle": {
+   "kind": "wing",
+   "name": "Nacelle Wing",
+   "params": {
+    "y": -0.4,
+    "z0": 0.6,
+    "z1": 4.4,
+    "span": 3.3,
+    "rise": 0.5,
+    "tz0": 2.6,
+    "tz1": 4.6,
+    "thick": 0.42,
+    "tipThick": 0.26,
+    "nacelle": [
+     0.82,
+     -0.4,
+     6.4
+    ],
+    "plume": 4.0,
+    "edge": "amber"
+   },
+   "variants": [
+    {},
+    {
+     "span": 3.0,
+     "nacelle": [
+      0.78,
+      -0.8,
+      6.2
+     ],
+     "edge": "azure"
+    },
+    {
+     "span": 3.5,
+     "rise": 0.8,
+     "nacelle": [
+      0.88,
+      -0.2,
+      6.6
+     ]
+    }
+   ],
+   "stats": {
+    "speed": 0.4,
+    "agility": 0.3
+   },
+   "family": "wingsets"
   }
  },
  "assemblies": {
+  "showcase_drive_twin": {
+   "spine": [
+    {
+     "module": "cockpit_glazed",
+     "z": -10
+    },
+    {
+     "module": "hab_portal",
+     "z": -3
+    },
+    {
+     "module": "engine_stern",
+     "z": 6
+    }
+   ],
+   "mounts": [
+    {
+     "module": "drive_twin",
+     "on": 2,
+     "face": "aft"
+    },
+    {
+     "module": "thrusters_slot",
+     "on": 2,
+     "face": "port",
+     "params": {
+      "y0": 0.45
+     }
+    },
+    {
+     "module": "thrusters_slot",
+     "on": 2,
+     "face": "starboard",
+     "params": {
+      "y0": 0.45
+     }
+    },
+    {
+     "module": "rcs_quad",
+     "on": 2,
+     "face": "port",
+     "params": {
+      "at": [
+       [
+        4.0,
+        0.7
+       ]
+      ]
+     }
+    },
+    {
+     "module": "rcs_quad",
+     "on": 2,
+     "face": "starboard",
+     "params": {
+      "at": [
+       [
+        4.0,
+        0.7
+       ]
+      ]
+     }
+    },
+    {
+     "module": "wing_pod",
+     "on": 2,
+     "face": "port"
+    },
+    {
+     "module": "wing_pod",
+     "on": 2,
+     "face": "starboard"
+    },
+    {
+     "module": "legs_squat",
+     "on": 0,
+     "face": "belly"
+    },
+    {
+     "module": "legs_squat",
+     "on": 1,
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        3.1,
+        7.6
+       ]
+      ]
+     }
+    },
+    {
+     "module": "legs_squat",
+     "on": 2,
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        2.6,
+        3.8
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "showcase_drive_ring": {
+   "spine": [
+    {
+     "module": "cockpit_glazed",
+     "z": -10
+    },
+    {
+     "module": "hab_portal",
+     "z": -3
+    },
+    {
+     "module": "engine_stern",
+     "z": 6
+    }
+   ],
+   "mounts": [
+    {
+     "module": "drive_ring",
+     "on": 2,
+     "face": "aft"
+    },
+    {
+     "module": "thrusters_cage",
+     "on": 2,
+     "face": "port"
+    },
+    {
+     "module": "thrusters_cage",
+     "on": 2,
+     "face": "starboard"
+    },
+    {
+     "module": "wing_delta",
+     "on": 2,
+     "face": "port",
+     "params": {
+      "y": -1.15
+     }
+    },
+    {
+     "module": "wing_delta",
+     "on": 2,
+     "face": "starboard",
+     "params": {
+      "y": -1.15
+     }
+    },
+    {
+     "module": "legs_squat",
+     "on": 0,
+     "face": "belly"
+    },
+    {
+     "module": "legs_squat",
+     "on": 1,
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        3.1,
+        7.6
+       ]
+      ]
+     }
+    },
+    {
+     "module": "legs_squat",
+     "on": 2,
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        2.6,
+        3.8
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "showcase_drive_pods": {
+   "spine": [
+    {
+     "module": "cockpit_glazed",
+     "z": -10
+    },
+    {
+     "module": "hab_portal",
+     "z": -3
+    },
+    {
+     "module": "engine_stern",
+     "z": 6
+    }
+   ],
+   "mounts": [
+    {
+     "module": "drive_pods",
+     "on": 2,
+     "face": "aft"
+    },
+    {
+     "module": "rcs_quad",
+     "on": 2,
+     "face": "port"
+    },
+    {
+     "module": "rcs_quad",
+     "on": 2,
+     "face": "starboard"
+    },
+    {
+     "module": "wing_blade",
+     "on": 2,
+     "face": "port"
+    },
+    {
+     "module": "wing_blade",
+     "on": 2,
+     "face": "starboard"
+    },
+    {
+     "module": "legs_squat",
+     "on": 0,
+     "face": "belly"
+    },
+    {
+     "module": "legs_squat",
+     "on": 1,
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        3.1,
+        7.6
+       ]
+      ]
+     }
+    },
+    {
+     "module": "legs_squat",
+     "on": 2,
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        2.6,
+        3.8
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "showcase_drive_caged": {
+   "spine": [
+    {
+     "module": "cockpit_glazed",
+     "z": -10
+    },
+    {
+     "module": "hab_portal",
+     "z": -3
+    },
+    {
+     "module": "engine_stern",
+     "z": 6
+    }
+   ],
+   "mounts": [
+    {
+     "module": "drive_caged",
+     "on": 2,
+     "face": "aft"
+    },
+    {
+     "module": "thrusters_stack3",
+     "on": 2,
+     "face": "port"
+    },
+    {
+     "module": "thrusters_stack3",
+     "on": 2,
+     "face": "starboard"
+    },
+    {
+     "module": "wing_nacelle",
+     "on": 2,
+     "face": "port",
+     "params": {
+      "y": -1.1
+     }
+    },
+    {
+     "module": "wing_nacelle",
+     "on": 2,
+     "face": "starboard",
+     "params": {
+      "y": -1.1
+     }
+    },
+    {
+     "module": "legs_squat",
+     "on": 0,
+     "face": "belly"
+    },
+    {
+     "module": "legs_squat",
+     "on": 1,
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        3.1,
+        7.6
+       ]
+      ]
+     }
+    },
+    {
+     "module": "legs_squat",
+     "on": 2,
+     "face": "belly",
+     "params": {
+      "at": [
+       [
+        2.6,
+        3.8
+       ]
+      ]
+     }
+    }
+   ]
+  },
   "scout": {
    "spine": [
     {

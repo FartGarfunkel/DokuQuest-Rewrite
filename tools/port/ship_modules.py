@@ -31,6 +31,7 @@ KINDS = {
     'engine': {'spine': True, 'name': 'Engine Section'},
     'wing': {'mount': ['port', 'starboard'], 'name': 'Wing'},
     'thrusters': {'mount': ['port', 'starboard'], 'name': 'Thruster Stack'},
+    'drive': {'mount': ['aft'], 'name': 'Rear Engine'},   # (on a section's stern: tools/port/ship_parts/drives.py)
     'legs': {'mount': ['belly'], 'name': 'Landing Legs'},
     'lift': {'mount': ['belly'], 'name': 'Lift'},
     'scanner': {'mount': ['top'], 'name': 'Scanner Mast'},
@@ -51,7 +52,25 @@ OUTLINES = {
     'body': [4.45, 5.35, -0.6, 3.9, 4.25, 5.0],    # (wider and taller than the cockpit's glass box: it runs out ahead of the body)
 }
 
+def _pair(module, on, **params):   # a mount on both sides (one variant: a matched pair)
+    return [dict({'module': module, 'on': on, 'face': f}, **({'params': params} if params else {})) for f in ('port', 'starboard')]
+_SCOUT_LEGS = [{'module': 'legs_squat', 'on': 0, 'face': 'belly'}, {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
+               {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}]
+_SCOUT_STERN = [{'module': 'cockpit_glazed', 'z': -10}, {'module': 'hab_portal', 'z': -3}, {'module': 'engine_stern', 'z': 6}]
+
 ASSEMBLIES = {
+    # showcases of the drive and wing-set families (tools/port/ship_parts/drives.py, wingsets.py) fitted to the scout's cells:
+    # its cockpit and hab, the stern engine section in place of the cowled one, a rear engine on its bulkhead, back or
+    # manoeuvring thrusters and a pair of wings on its sides (the rule shipAssembly picks one: tools/playtests/
+    # ship_drives_wings_showcase.json)
+    'showcase_drive_twin': {'spine': _SCOUT_STERN, 'mounts': [{'module': 'drive_twin', 'on': 2, 'face': 'aft'}] + _pair('thrusters_slot', 2, y0=0.45)
+                            + _pair('rcs_quad', 2, at=[[4.0, 0.7]]) + _pair('wing_pod', 2) + _SCOUT_LEGS},
+    'showcase_drive_ring': {'spine': _SCOUT_STERN, 'mounts': [{'module': 'drive_ring', 'on': 2, 'face': 'aft'}] + _pair('thrusters_cage', 2)
+                            + _pair('wing_delta', 2, y=-1.15) + _SCOUT_LEGS},
+    'showcase_drive_pods': {'spine': _SCOUT_STERN, 'mounts': [{'module': 'drive_pods', 'on': 2, 'face': 'aft'}] + _pair('rcs_quad', 2)
+                            + _pair('wing_blade', 2) + _SCOUT_LEGS},
+    'showcase_drive_caged': {'spine': _SCOUT_STERN, 'mounts': [{'module': 'drive_caged', 'on': 2, 'face': 'aft'}] + _pair('thrusters_stack3', 2)
+                             + _pair('wing_nacelle', 2, y=-1.1) + _SCOUT_LEGS},
     'scout': {   # the owner's example ship: the glazed cockpit, the portal hab, the cowled engines, swept wings, three drums a side
         'spine': [{'module': 'cockpit_glazed', 'z': -10}, {'module': 'hab_portal', 'z': -3}, {'module': 'engine_cowled', 'z': 6}],
         'mounts': [{'module': 'wing_swept', 'on': 2, 'face': 'port'}, {'module': 'wing_swept', 'on': 2, 'face': 'starboard'},

@@ -174,7 +174,7 @@ int main(int argc, char** argv) {
 
   // ---- modules compose: a ship's cells from its modules' templates (gen/ship_shell.h) seal its rooms, a lift lays its
   // hatch, and its outside from the same assembly covers its frame ring (the scout, and a longer ship with a hab inserted)
-  for (const char* design : {"scout", "test_long"}) {
+  for (const std::string& design : shipAssemblyKeys()) {   // (every assembly: the scout, test_long, the showcases)
     ShipAssembly A;
     if (!shipAssembly(design, 0, A)) { check(false, std::string(design) + ": an assembly"); continue; }
     const std::vector<ShellCell> shell = shipShell(A);
