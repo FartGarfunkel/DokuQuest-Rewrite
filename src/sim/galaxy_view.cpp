@@ -1,5 +1,6 @@
 // sim/galaxy_view.cpp — see galaxy_view.h
 #include "sim/galaxy_view.h"
+#include "sim/far_sites.h"
 #include "sim/ship.h"
 #include "sim/trail.h"
 #include "sim/level.h"
@@ -46,6 +47,7 @@ GalaxyMapView galaxyMapView(Level& lv, int zoom) {
     m.ly = glm::distance(s.pos, v.herePos);
     m.reach = m.ly <= v.shownRange + 1e-9;
     m.visited = galaxyVisited(grec, s.key);
+    farSiteMarkCounts(lv, s.key, m.sitesFound, m.sitesLocated);
     m.here = s.key == v.here;
     m.course = !v.to.empty() && s.key == v.to;
     m.s = std::move(s);

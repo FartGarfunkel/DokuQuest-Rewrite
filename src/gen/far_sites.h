@@ -14,6 +14,7 @@
 #pragma once
 #include "common/common.h"
 #include "core/registry.h"
+#include <algorithm>
 #include <functional>
 #include <string>
 #include <vector>
@@ -52,7 +53,24 @@ const json& farSiteInfo(const std::string& kind);
 // length t (-5.4 its torn tail .. 5.6 its nose), its half width and the height of its middle over the ground
 float farHullHalfWidth(float t);
 float farHullMidY(float t);
-constexpr float FAR_HULL_SQUASH = 0.78f;   // (its height to its width)
-constexpr float FAR_DOME_R = 4.0f, FAR_DOME_H = 3.4f;
+constexpr float FAR_HULL_SQUASH = 0.78f, FAR_HULL_ROLL = 0.22f;   // (its height to its width; how far it lies over)
+// the outpost's dome: its outer and inner skins, rows (height over the floor, radius as a share of the skin's) from the floor up
+constexpr float FAR_DOME_R = 4.0f, FAR_DOME_H = 3.4f, FAR_DOME_RI = FAR_DOME_R - 0.75f;
+inline constexpr float FAR_DOME_OY[5] = {0, 2.3f, 3.0f, 3.3f, 3.4f}, FAR_DOME_OR[5] = {1, 0.86f, 0.6f, 0.32f, 0};
+inline constexpr float FAR_DOME_IY[5] = {0, 2.15f, 2.6f, 2.8f, 2.9f}, FAR_DOME_IR[5] = {1, 0.82f, 0.55f, 0.28f, 0};
+constexpr float FAR_DOOR_H = 2.15f, FAR_DOOR_HALF = 1.05f;
+// the monolith: a straight shaft, tapering, its corners cut, a capstone point over it
+constexpr float FAR_MONO_SHAFT = 6.6f, FAR_MONO_CAP = 1.0f, FAR_MONO_FOOT = -0.3f;
+inline float farMonoHalfThick(float y) { const float f = std::clamp((y - FAR_MONO_FOOT) / (FAR_MONO_SHAFT - FAR_MONO_FOOT), 0.f, 1.f); return 0.40f + (0.30f - 0.40f) * f; }
+inline float farMonoHalfWide(float y) { const float f = std::clamp((y - FAR_MONO_FOOT) / (FAR_MONO_SHAFT - FAR_MONO_FOOT), 0.f, 1.f); return 0.80f + (0.56f - 0.80f) * f; }
+
+// the shell a site's middle block draws (its block's "organicShape" without the "site_"): dome, hull, monolith, mast, pod;
+// "" for a kind with none
+std::string farSiteShell(const std::string& kind);
+// whether a point (from the site's middle at its floor: x and z across, y up) is in its shell's solid part (doors open,
+// walls solid, an inside hollow), the shell turned by its facing (0..15)
+bool farShellSolid(const std::string& shell, int facing, float x, float y, float z);
+// which eighths of a cell (its low corner from the site's middle, as above) are solid: bit (ix | iy << 1 | iz << 2)
+u8 farShellOctants(const std::string& shell, int facing, float x0, float y0, float z0);
 
 }  // namespace dq

@@ -2539,12 +2539,10 @@
    },
    "monolith": {
     "name": "Monolith",
-    "loot": [
-     "far_abandoned_lootbox"
-    ],
+    "loot": [],
     "why": [
-     "A slab older than any map, its marks still lit. Something was left at its foot.",
-     "Ruins round a standing stone. Whoever raised it left an offering."
+     "A carved stone older than any map. Its marks are dark, waiting for a hand.",
+     "Ruins round a standing stone. Its glyphs stir as you come near."
     ]
    },
    "cave": {
@@ -2737,6 +2735,64 @@
      "class": "B"
     }
    ]
+  },
+  "far_monolith": {
+   "mode": "one",
+   "lines": [
+    {
+     "give": "tech",
+     "chance": 40,
+     "ref": "a rolled module for the suit",
+     "target": "suit",
+     "class": "B"
+    },
+    {
+     "give": "tech",
+     "chance": 40,
+     "ref": "a rolled module for the multitool",
+     "target": "tool",
+     "class": "B"
+    },
+    {
+     "give": "tech",
+     "chance": 20,
+     "ref": "a rolled module for the ship",
+     "target": "ship",
+     "class": "B"
+    }
+   ]
   }
- }
+ },
+ "monolithLore": [
+  "The marks run warm under your hand: \"We counted the stars here, and they were enough.\"",
+  "The glyphs wake, one row at a time: \"Whoever reads this, the road goes on past the last light.\"",
+  "A low hum, the marks lit: \"Nothing that walked here was alone for long.\"",
+  "The stone answers your touch: \"We left before the cold came. Follow the bright ones inward.\"",
+  "Light runs down the carving: \"The world remembers every step. So do we.\"",
+  "The marks flare and settle: \"This was a gate once. Now it is only a promise.\"",
+  "A warmth in the stone: \"Our names wore away. The way did not.\"",
+  "The glyphs glow, patient: \"Rest here. Then keep going.\""
+ ],
+ "outpostLogs": [
+  [
+   "LOG 1: Survey shelter up. Soil readings odd, air thin. Two weeks of stores.",
+   "LOG 9: Beacon to the north stopped answering. Going to look."
+  ],
+  [
+   "LOG 3: Something walks past the dome at night. Big. It never comes close.",
+   "LOG 4: Packing up. Leaving the locker for whoever comes next."
+  ],
+  [
+   "LOG 2: Found a slab out east with marks that glow when touched. Not ours.",
+   "LOG 6: The marks showed the way to a wreck. The locator still works."
+  ],
+  [
+   "LOG 5: Storm three days now. Generator holding. Do not open the door.",
+   "LOG 7: Pickup never came. Walking to the relay mast."
+  ],
+  [
+   "LOG 1: This world has no name on the charts. I gave it one. Nobody will use it.",
+   "LOG 8: Done here. Left the cot made."
+  ]
+ ]
 }

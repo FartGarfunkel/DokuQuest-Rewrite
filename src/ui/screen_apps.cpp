@@ -372,6 +372,11 @@ void appStars(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
       if (m.visited && !m.here) ui.ring(q, vec2(r + 2.2f), ui.th.good, 200);
       if (m.here) ui.ring(q, vec2(r + 3.5f), ui.th.hot, std::fmod(ui.time, 0.8) < 0.5 ? 255 : 110, 1.5f);
       if (m.s.centre) ui.ring(q, vec2(r + 5.f), ui.th.hot, 200, 1.5f);
+      if (m.sitesFound || m.sitesLocated) {   // (places marked on its worlds, sim/far_sites.h: a small diamond over it, warm while one is still to find)
+        const u32 sc = m.sitesLocated ? ui.th.hot : ui.th.good; const vec2 d = q + vec2(0, -r - 5.f);
+        ui.line(d + vec2(0, -3), d + vec2(3, 0), sc, 230, 1.2f); ui.line(d + vec2(3, 0), d + vec2(0, 3), sc, 230, 1.2f);
+        ui.line(d + vec2(0, 3), d + vec2(-3, 0), sc, 230, 1.2f); ui.line(d + vec2(-3, 0), d + vec2(0, -3), sc, 230, 1.2f);
+      }
     }
     if (!m.here && ui.spot(5000 + i, q - vec2(5), q + vec2(5)) && !c.remote) { setGalaxyMapChoice(m.s.key); chosen = m.s.key; st.sel = i; }
   }
@@ -440,6 +445,7 @@ void appStars(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
   else if (V.range > 0) line(lyText(m.ly - V.range) + " PAST YOUR DRIVE", ui.th.warn);
   else line("NO JUMP DRIVE YET", ui.th.warn);
   if (m.visited) line("BEEN HERE", ui.th.good);
+  if (m.sitesFound || m.sitesLocated) line("SITES " + std::to_string(m.sitesFound) + " FOUND" + (m.sitesLocated ? "  " + std::to_string(m.sitesLocated) + " LOCATED" : std::string()), m.sitesLocated ? ui.th.hot : ui.th.good);
   { const int b = galaxyBand(m.s.coreLy()); line(m.s.centre ? "THE CENTRE" : b == 0 ? "THE RIM" : "BAND " + std::to_string(b) + " IN", ui.th.dim); }
   if (listed) line("FUEL " + std::to_string(nd.cost) + "  ~" + std::to_string((int)std::lround(nd.seconds + 3)) + "S", ui.th.ink);
   if (listed && !nd.why.empty() && !nd.can && m.reach && V.range > 0) line(upper(nd.why), ui.th.warn);

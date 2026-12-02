@@ -6,6 +6,7 @@
 #include "sim/station_kind.h"
 #include "sim/space_places.h"
 #include "sim/trail.h"
+#include "sim/far_sites.h"
 #include "sim/suit.h"
 #include "sim/jetpack.h"
 #include "sim/multitool.h"
@@ -806,11 +807,14 @@ public:
     // the Rift Compass in hand: where its needle points, in a line over the hotbar (sim/trail.h)
     if (h.heldId == "rift_compass" && s.level) {
       const TrailBearing tb = trailBearing(*s.level, p);
-      if (!tb.text.empty()) {
-        const ImVec2 ts = textSize(F_BODY, tb.text.c_str());
+      std::string say = tb.text;
+      vec3 sd; std::string st2;   // (no fragment to point at: a far world's nearest place located, sim/far_sites.h)
+      if (!(tb.ok && !tb.inSystem) && farSiteBearing(*s.level, p, sd, st2)) say = st2;
+      if (!say.empty()) {
+        const ImVec2 ts = textSize(F_BODY, say.c_str());
         const ImVec2 q(W * 0.5f - ts.x * 0.5f, y - ts.y * 2 - 10 * z);
-        for (ImVec2 o : {ImVec2(0, 2), ImVec2(1, 1), ImVec2(-1, 1), ImVec2(0, 0)}) text(dl, F_BODY, q + o * z, IM_COL32(0, 0, 0, 160), tb.text.c_str());
-        text(dl, F_BODY, q, IM_COL32(206, 168, 255, 255), tb.text.c_str());
+        for (ImVec2 o : {ImVec2(0, 2), ImVec2(1, 1), ImVec2(-1, 1), ImVec2(0, 0)}) text(dl, F_BODY, q + o * z, IM_COL32(0, 0, 0, 160), say.c_str());
+        text(dl, F_BODY, q, IM_COL32(206, 168, 255, 255), say.c_str());
       }
     }
     hudPieceEnd(a, dl, bars0, "bars");
