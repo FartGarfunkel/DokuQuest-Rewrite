@@ -79,6 +79,28 @@ HudState& H() { static HudState h; return h; }
 double now() { return app().time; }
 }
 
+void drawMenuToasts(App& a) {
+  auto& h = H();
+  while (!h.toasts.empty() && now() - h.toasts.front().t > h.toasts.front().life + 0.45) h.toasts.pop_front();
+  if (h.toasts.empty()) return;
+  ImDrawList* dl = ImGui::GetForegroundDrawList();
+  const float z = Z(), vw = (float)a.width / std::max(0.1f, z), k = 14.f / 15.f;
+  const float maxW = std::min(420.f, vw * 0.6f) * z - 23 * z;
+  float y = 12 * z;
+  for (auto& t : h.toasts) {
+    const double age = now() - t.t;
+    const float al = age < 0.2 ? (float)(age / 0.2) : age > t.life ? std::max(0.f, 1 - (float)((age - t.life) / 0.4)) : 1.f;
+    const ImVec2 ts = textSize(F_BODY, t.text.c_str(), maxW, k);
+    const ImVec2 p0(12 * z, y), p1(p0.x + ts.x + 23 * z, p0.y + ts.y + 10 * z);
+    const ImU32 bar = t.kind == "good" ? col::xp : t.kind == "warn" || t.kind == "bad" ? col::bad : IM_COL32(120, 230, 255, 255);
+    dl->AddRectFilled(p0, p1, withAlpha(IM_COL32(6, 30, 70, 225), al), 5 * z);
+    glowRect(dl, p0, p1, 5 * z, withAlpha(IM_COL32(110, 215, 255, 210), al), std::max(1.f, z), 2 * z);
+    dl->AddRectFilled(ImVec2(p0.x + 3 * z, p0.y + 4 * z), ImVec2(p0.x + 6 * z, p1.y - 4 * z), withAlpha(bar, al), 1.5f * z);
+    text(dl, F_BODY, p0 + ImVec2(13, 5) * z, withAlpha(GLASS_TEXT, al), t.text.c_str(), maxW, k);
+    y = p1.y + 6 * z;
+  }
+}
+
 void hudToast(const std::string& text, const std::string& kind) {
   auto& t = H().toasts;
   t.push_back({text, kind, now(), kind == "boss" ? 4.2 : kind == "whisper" ? 2.6 : kind == "hint" ? 8.0 : 2.8});   // (a first-time hint: time to read it, sim/guidance.h)

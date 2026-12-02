@@ -53,11 +53,13 @@
 #include "client/netplay.h"
 #include "ui/screen.h"
 #include "ui/ui.h"
+#include "ui/char_screens.h"
 #include "ui/villager_screens.h"
 #include "ui/magic_screens.h"
 #include "ui/content_screens.h"
 #include "ui/osk.h"
 #include "ui/theme.h"
+#include "ui/layout_check.h"
 #include <imgui_internal.h>
 #include "sim/commands.h"
 #include "sim/endstory_int.h"
@@ -281,6 +283,16 @@ void runStep(App& a, const json& st1) {
     }
   } else if (op == "layout") {   // the tablet's pages checked for writing laid out wrong (ui/layout_check.h): over other writing, cut off, off the glass, a word broken
     const std::string tag = st.value("tag", std::string());
+    if (st.value("flat", false)) {   // (the window's own menus: a flat screen, not the tablet's pages)
+      layoutAskMain();
+      R.later.push_back({f + 3, [tag] {
+        std::vector<std::string> issues;
+        if (!layoutMainFound(issues)) { result(false, "layout " + tag + ": no picture drawn"); return; }
+        for (auto& i : issues) DQ_LOG("test: layout %s: %s", tag.c_str(), i.c_str());
+        char sc[96]; std::snprintf(sc, sizeof sc, "%dx%d zoom %.2f", app().width, app().height, ui::Z());
+        result(issues.empty(), "layout " + tag + " (" + sc + ")" + (issues.empty() ? std::string() : ": " + std::to_string(issues.size()) + " problems"));
+      }});
+    } else {
     bookUiLayoutAsk();
     R.later.push_back({f + 3, [tag] {
       std::vector<std::string> issues; std::string scale;
@@ -288,6 +300,7 @@ void runStep(App& a, const json& st1) {
       for (auto& i : issues) DQ_LOG("test: layout %s: %s", tag.c_str(), i.c_str());
       result(issues.empty(), "layout " + tag + " (" + scale + ")" + (issues.empty() ? std::string() : ": " + std::to_string(issues.size()) + " problems"));
     }});
+    }
   } else if (op == "navlog") {   // log what the pad's highlight is on (exploring a screen)
     std::string got; for (auto& l : ui::navLabels(true)) got += (got.empty() ? "" : " | ") + l;
     const std::string inv = inventoryPadFocus();
@@ -947,10 +960,17 @@ void runStep(App& a, const json& st1) {
     std::string f = st.value("path", "");
     SDL_Event e{}; e.type = SDL_DROPFILE; e.drop.file = SDL_strdup(f.c_str()); e.drop.windowID = SDL_GetWindowID(a.window);
     SDL_PushEvent(&e);
+  } else if (op == "view") {   // one of the top screen's inner views (ui/screen.h showView): "create", "settings" + page, "add"...
+    const std::string v = st.value("name", std::string());
+    Screen* top = a.topScreen();
+    const bool ok = top && top->showView(a, v, st.value("page", 0));
+    result(ok, "view " + v + " on " + (top ? std::string(top->id()) : std::string("(none)")));
   } else if (op == "screen") {   // open a screen: players creator skineditor inventory pause ...
     std::string n = st.value("name", "");
     if (n == "creator") a.pushScreen(makeCreatorScreen());
     else if (n == "skineditor") a.pushScreen(makeSkinEditorScreen());
+    else if (n == "capeeditor") a.pushScreen(makeCapeEditorScreen());
+    else if (n == "joining") a.pushScreen(makeJoiningScreen(st.value("address", std::string("10.255.255.1:25580")), st.value("label", std::string("A friend's world"))));   // (an address that never answers: the joining screen, then its failure)
     else if (n == "close") { if (a.topScreen()) a.popScreen(); }
     else if (n == "nav" || n == "jobs") { if (s && p) openScreen(*s->level, *p, n, json::object()); }   // (the ship's nav table, the waystation's job board)
     else if (n == "hud_edit") a.pushScreen(makeHudEditScreen());

@@ -7,6 +7,8 @@
 #include "assets/font_files.h"
 #include "render/ore_overlay.h"
 #include "ui/book_ui.h"
+#include "ui/book.h"
+#include "ui/layout_check.h"
 #include "render/gpu_select.h"
 #include "render/weather_sprites.h"
 #include <algorithm>
@@ -465,10 +467,21 @@ void App::frameLoop() {
     // screens draw back to front (an overlay may sit over another menu)
     // (in the book too the system pointer is the one pointer: ui/book_ui.cpp carries it onto the pages)
     if (session && !session->split() && !bookUiOn(*this)) session->uiWantsText = false;   // (only the journal's pages set it: off with them)
+    std::vector<std::pair<int, int>> glassSpans;   // (the flat menus' windows, turned to glass after ImGui::Render)
     if (bookUiOn(*this)) { bookUiRender(*this); bookUiDrawScreenTip(); }   // first person: the menus on the pages of the journal in your hands (ui/book_ui.h)
     else {
-      for (size_t i = 0; i < screens.size(); i++) if (i + 1 == screens.size() || screens[i + 1]->showsWorld()) screens[i]->draw(*this);
+      const bool glassMenus = ui::tabletMenus();   // (the flat menus in the tablet's glass too: ui/theme.h setGlassFlat; the title draws its own)
+      if (!session) drawTitleBackdrop(*this);   // (the menus opened from the title over its live view)
+      for (size_t i = 0; i < screens.size(); i++) if (i + 1 == screens.size() || screens[i + 1]->showsWorld()) {
+        const bool glassIt = glassMenus && screens[i]->id() != std::string("title");
+        const int w0 = bookUiWindowsBegun();
+        ui::setGlassFlat(glassIt);
+        screens[i]->draw(*this);
+        ui::setGlassFlat(false);
+        if (glassIt) glassSpans.push_back({w0, bookUiWindowsBegun()});
+      }
       uiAfterScreens(*this);   // the menu tab strip (ui/ui_main.cpp)
+      if (!session) drawMenuToasts(*this);   // (no HUD with no world: a failed join's word, the host gone, on the title)
       if (bookUiStationOn(*this)) { bookUiRender(*this, true); bookUiDrawScreenTip(); bookUiDebugQuad(ImGui::GetForegroundDrawList()); }   // at a station: your bag in the journal in your off hand
     }
     ui::oskGame(*this);      // the on-screen keyboard while a controller player edits a text box (ui/osk.cpp)
@@ -503,6 +516,8 @@ void App::frameLoop() {
     if (audio) audio->setMuted(settings.muteOnLostFocus && !focused);
     ImGui::PopFont();
     ImGui::Render();
+    bookUiGlassOver(ImGui::GetDrawData(), glassSpans);   // (the tablet's rule over the flat menus' own windows)
+    layoutAfterRender(ImGui::GetDrawData(), ImVec2((float)width, (float)height));   // (a playtest's layout check of the flat menus: ui/layout_check.h)
     if (!gfx.vulkan) {
       // the menus and HUD always reach the screen: whatever the world's passes left bound (an off-screen picture, a cut-down
       // viewport, scissor) is put back first. A phone's OpenGL ES driver had a joined world draw black, its menus too: what was

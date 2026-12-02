@@ -107,7 +107,19 @@ void glowRect(ImDrawList* dl, ImVec2 a, ImVec2 b, float rounding, ImU32 col, flo
 void glowCorners(ImDrawList* dl, ImVec2 a, ImVec2 b, float len, ImU32 col, float width);
 // light writing on the glass gets a soft dark shadow under it (set while the menus are drawn onto the tablet)
 void setGlassTextShadow(bool on);
-bool onGlass();   // drawing on the tablet's glass right now (its screens: ui/book_ui.cpp bookUiRender)
+bool onGlass();   // drawing in the tablet's glass look right now: on the tablet (ui/book_ui.cpp bookUiRender) or a flat menu in it
+// the glass off the tablet: the flat menus (the title's own, the worlds, Options and Players & Skins from the title, the
+// creator, death, joining...) in the tablet's glass too. App::frameLoop sets it round each screen's draw while the menus
+// are the tablet's (ui/book.h tabletMenus); onTablet(): on the tablet's own glass only (its pages, inside the spread)
+void setGlassFlat(bool on);
+bool glassFlat();
+bool onTablet();
+// a whole screen of the glass where a flat menu had its dirt: the deep blue pane, its sheen, the display's small crosses
+// and its lit rim (as the tablet's own screen, ui/book.cpp)
+void glassScreen(ImDrawList* dl, ImVec2 a, ImVec2 b, float rounding = -1);
+// ImGui's own widgets on the window's context: the glass (fields, ticks, buttons, scroll bars, pop-ups, windows) or the
+// classic grey ui::init gave them; every frame (beginFrame) by the menus' setting
+void menuStyle(bool glass);
 // the tablet's glass pieces: a panel (a deeper pane of glass with a glowing cyan edge) and a key (a button, a tab, a tick
 // box: lit when on, brighter under the pointer)
 void glassPanel(ImDrawList* dl, ImVec2 a, ImVec2 b, float rounding = -1);

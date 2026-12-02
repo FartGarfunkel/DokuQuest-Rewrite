@@ -18,6 +18,7 @@ public:
   virtual bool showsWorld() const { return true; }      // world keeps rendering behind it
   virtual bool wantsMouse() const { return true; }      // release mouse capture
   virtual bool onBack(App& a) { return false; }         // Esc / B: true if handled (else the screen closes)
+  virtual bool showView(App& a, const std::string& view, int page) { return false; }   // (playtests, shots: one of its inner views)
   virtual void onOpen(App& a) {}
   virtual void onClose(App& a) {}
   // controllers (ui/ui_main.cpp padNavAfterScreens): the highlight this screen had when another went over it, put
@@ -29,6 +30,9 @@ public:
 
 // Built-in screen factories (implemented in ui/*.cpp)
 std::unique_ptr<Screen> makeTitleScreen();
+// the title's live view (render/menu_scene.h) drawn behind a menu opened from the title (the worlds, Options...: their
+// glass over it); nothing in a world or with the title itself on top (it draws its own)
+void drawTitleBackdrop(App& a);
 std::unique_ptr<Screen> makePauseScreen();
 // the voxel character creator and the skin editor (ui/creator_screen.cpp, ui/skineditor_screen.cpp)
 std::unique_ptr<Screen> makeCreatorScreen();

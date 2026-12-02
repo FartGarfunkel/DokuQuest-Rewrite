@@ -11,6 +11,8 @@
 #include "client/app.h"
 #include "render/sky.h"
 #include "ui/theme.h"
+#include "ui/book.h"
+#include "ui/book_ui.h"
 #include "ui/ui.h"
 #include "ui/osk.h"
 #include "ui/profiles.h"
@@ -279,7 +281,12 @@ void GameSession::splitUi() {
     ImGui::PushFont(app.fontUi);
     drawHud();
     drawNameTags();
+    const bool glass = ui::tabletMenus();   // (this person's menus in the tablet's glass too: ui/theme.h setGlassFlat)
+    const int g0 = bookUiWindowsBegun();
+    ui::setGlassFlat(glass);
     for (size_t j = 0; j < app.screens.size(); j++) if (j + 1 == app.screens.size() || app.screens[j + 1]->showsWorld()) app.screens[j]->draw(app);
+    ui::setGlassFlat(false);
+    const int g1 = bookUiWindowsBegun();
     uiAfterScreens(app);
     ui::oskGame(app);   // this person's on-screen keyboard (their controller, their viewport)
     ImGui::GetForegroundDrawList()->AddRect(ImVec2(0.5f, 0.5f), ImVec2(v.w - 0.5f, v.h - 0.5f), IM_COL32(0, 0, 0, 200));
@@ -287,6 +294,7 @@ void GameSession::splitUi() {
     ImGui::PopFont();
     ImGui::Render();
     ImDrawData* dd = ImGui::GetDrawData();
+    if (glass) bookUiGlassOver(dd, {{g0, g1}});   // (the tablet's rule over this person's menus' own windows)
     dd->DisplayPos = ImVec2((float)-v.x, (float)-v.y); dd->DisplaySize = full;   // layout (0,0) lands at the viewport's corner
     ui::localZoom(1);
     app.width = sw; app.height = sh; app.uiScale = su;

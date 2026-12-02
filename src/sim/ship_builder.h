@@ -8,6 +8,7 @@
 // the build pad's room, the attach rules.
 #pragma once
 #include "common/common.h"
+#include "common/fs.h"
 #include "core/itemstack.h"
 #include "sim/ship_modules.h"
 #include <string>
@@ -21,6 +22,8 @@ class Player;
 // the ship's assembly now: its record's ("assembly"), else the rule shipAssembly's (a showcase), else its design's starting
 // one with the record's cuts
 bool shipAssemblyOf(Level& lv, ShipAssembly& out);
+struct LevelInfo;
+bool shipAssemblyOfInfo(LevelInfo& info, const fs::path& folder, ShipAssembly& out);   // (the same from a save, no world open)
 json shipAssemblyToJson(const ShipAssembly& a);
 bool shipAssemblyFromJson(const json& j, ShipAssembly& out);
 

@@ -10,6 +10,7 @@
 //   ship/station B is fixed in the frame of the land below (a ship and a station both keep station over the landing ground):
 //                the world below and the hull hold still while the sun and the other bodies go slowly round
 #include "render/menu_scene.h"
+#include "render/hull_layer.h"
 #include "render/sky.h"
 #include "render/sky_bodies.h"
 #include "render/frame.h"
@@ -20,6 +21,7 @@
 #include "client/app.h"
 #include "gen/ship_realm.h"
 #include "gen/space_bodies.h"
+#include "sim/ship.h"
 #include "sim/ship_builder.h"
 #include "sim/ship_modules.h"
 #include "sim/station_dock.h"
@@ -49,17 +51,6 @@ std::string captionOf(const MenuPlace& p) {
   if (p.kind == MenuPlace::STATION) return "Docked at " + stationName(p.station, p.info.seed);
   if (p.kind == MenuPlace::SHIP) return "Aboard your ship, above " + bodyName(p.place);
   return "Above " + bodyName(p.place);
-}
-
-// a ship's assembly from the save's record (sim/ship_builder.cpp shipAssemblyOf, without the world open)
-bool shipAssemblyOfInfo(const LevelInfo& info, ShipAssembly& out) {
-  const json rec = info.data.is_object() && info.data.contains("ship") && info.data["ship"].is_object() ? info.data["ship"] : json::object();
-  if (rec.contains("assembly") && shipAssemblyFromJson(rec["assembly"], out)) return true;
-  if (info.rules.is_object() && info.rules.contains("shipAssembly") && info.rules["shipAssembly"].is_string() && shipAssembly(info.rules["shipAssembly"].get<std::string>(), info.seed, out)) return true;
-  std::string design = rec.value("design", std::string());
-  if (design.empty() || design == "custom") design = chooseShipDesign(info.rules.is_object() ? info.rules.value("shipDesign", std::string("random")) : std::string("random"), info.seed);
-  const json cuts = rec.contains("cuts") && rec["cuts"].is_object() ? rec["cuts"] : shipCutsFor(design, info.seed);
-  return shipAssembly(design, info.seed, out, cuts);
 }
 
 struct HV { float x, y, z, u, v, layer, shade; u8 col[4]; u8 light[2], pad[2]; };   // (render/station_layer.cpp's)
@@ -110,7 +101,7 @@ MenuPlace lastMenuPlace(const fs::path& savesDir, const std::string& playerName)
     if (what.empty()) what = "station";
   } else if (const BodyCard* b = bodyOfRealm(realm)) what = b->key;
   MenuPlace p = menuPlaceNamed(what, info);
-  p.fromSave = true; p.world = info.name;
+  p.fromSave = true; p.world = info.name; p.folder = best;
   return p;
 }
 
@@ -118,6 +109,7 @@ MenuPlace lastMenuPlace(const fs::path& savesDir, const std::string& playerName)
 struct MenuScene::Impl {
   SkyRenderer sky; bool skyOk = false;
   Shader hullShader; bool hullFailed = false;
+  std::unique_ptr<ShipHullPicture> shipPic;   // (your ship: the game's own drawing of it)
   struct Built { Mesh body; const hull::Model* model = nullptr; std::string stamp; vec3 lo{0}, hi{0}; };
   Built hullMesh;
   // the chosen view
@@ -238,8 +230,8 @@ struct MenuScene::Impl {
       }
       pitch = -0.2f;
     } else {
-      ShipAssembly sa;
-      if (shipAssemblyOfInfo(p.info, sa)) hullModel = hull::shipHullOf(sa);
+      ShipAssembly sa; LevelInfo li = p.info;   // (the ship as the game builds it from this save: sim/ship_builder.h)
+      if (shipAssemblyOfInfo(li, p.folder, sa)) hullModel = hull::shipHullOf(sa);
       if (hullModel) size = hullModel->hi - hullModel->lo;
       pitch = -0.13f;
     }
@@ -359,21 +351,24 @@ void MenuScene::render(App& a) {
   glClear(GL_DEPTH_BUFFER_BIT);
   I.sky.draw(f);
   drawSkyGlobes(f);
-  // the hull: the station as it lies (square to the land's sky), or your ship turned three-quarters on, bobbing a little
-  if (I.hullModel) {
+  // your ship turned three-quarters on, bobbing a little: drawn as the game draws it (its modules, glass, a mended drive's
+  // idle burn), in front of the sky
+  if (I.hullModel && place_.kind == MenuPlace::SHIP) {
+    if (!I.shipPic) I.shipPic = std::make_unique<ShipHullPicture>(a);
+    const vec3 mid = (I.hullModel->lo + I.hullModel->hi) * 0.5f;
+    const vec3 bob(0, 0.012f * I.hullR * std::sin(t * 0.4f), 0);
+    const mat4 model = glm::translate(mat4(1), I.hullAt + bob) * glm::rotate(mat4(1), I.hullYaw + 0.04f * std::sin(t * 0.09f), vec3(0, 1, 0))
+                     * glm::rotate(mat4(1), 0.05f + 0.015f * std::sin(t * 0.23f), vec3(1, 0, 0)) * glm::rotate(mat4(1), 0.03f * std::sin(t * 0.17f), vec3(0, 0, 1))
+                     * glm::translate(mat4(1), -mid);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    I.shipPic->draw(*I.hullModel, f, model, shipDriveMendedInfo(info) ? 0.45f : 0.f, a.dt);
+  }
+  // the station as it lies (square to the land's sky)
+  if (I.hullModel && place_.kind == MenuPlace::STATION) {
     I.buildHull(a);
     if (I.hullMesh.body.indexCount() && !I.hullFailed && (I.hullShader.ok() || I.hullShader.load("station_hull.glsl", "station_hull.glsl"))) {
-      const vec3 mid = (I.hullMesh.lo + I.hullMesh.hi) * 0.5f;
-      mat4 model;
-      if (place_.kind == MenuPlace::STATION) {
-        const hull::StationShape S = hull::stationShape(*I.station);
-        model = glm::translate(mat4(1), I.hullAt) * mat4(I.stationAxes) * glm::rotate(mat4(1), 0.02f * std::sin(t * 0.07f), vec3(0, 1, 0)) * glm::translate(mat4(1), -S.centre);
-      } else {
-        const vec3 bob(0, 0.012f * I.hullR * std::sin(t * 0.4f), 0);
-        model = glm::translate(mat4(1), I.hullAt + bob) * glm::rotate(mat4(1), I.hullYaw + 0.04f * std::sin(t * 0.09f), vec3(0, 1, 0))
-              * glm::rotate(mat4(1), 0.05f + 0.015f * std::sin(t * 0.23f), vec3(1, 0, 0)) * glm::rotate(mat4(1), 0.03f * std::sin(t * 0.17f), vec3(0, 0, 1))
-              * glm::translate(mat4(1), -mid);
-      }
+      const hull::StationShape S = hull::stationShape(*I.station);
+      const mat4 model = glm::translate(mat4(1), I.hullAt) * mat4(I.stationAxes) * glm::rotate(mat4(1), 0.02f * std::sin(t * 0.07f), vec3(0, 1, 0)) * glm::translate(mat4(1), -S.centre);
       const float dc = glm::length(I.hullAt);
       GLboolean cull = glIsEnabled(GL_CULL_FACE);
       glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE); glEnable(GL_CULL_FACE); glCullFace(GL_BACK); glDisable(GL_BLEND);
