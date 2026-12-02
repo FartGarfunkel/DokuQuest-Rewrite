@@ -1,4 +1,5 @@
 // sim/ship_flight.cpp — see ship_flight.h
+#include <cstdlib>
 #include "sim/ship_flight.h"
 #include <algorithm>
 #include <cmath>
@@ -273,11 +274,13 @@ void engineSpeed(const ShipFlightNums& N, const ShipFlightNums::Engine& E, ShipP
     thr = boosting ? 1.f + k : s.throttle * std::max(0.3f, k);
   }
   const float top = boosting ? E.boostMaxSpeed : E.maxSpeed;
-  if (s.speed > top + 1e-3f) { s.speed = std::max(top, s.speed - std::min(1000.f, E.overspeedBrake * (s.speed - top)) * dt); retro = std::max(retro, 0.3f); }   // (after a boost)
-  if (braking && s.speed > floor) {
-    s.speed = std::max(floor, s.speed - E.thrustForce * (1 + 2 * E.reverseBrake) * std::min(1.f, in.brake) * dt);   // ([INFER] the brake's pull)
+  if (s.speed > top + 1e-3f) { s.speed = std::max(top, s.speed - E.overspeedBrake * (s.speed - top) * dt); retro = std::max(retro, 0.3f); }   // (after a boost)
+  if (braking) {   // (the retro jets burn as long as the brake is held, down to the floor and while sitting on it)
+    if (s.speed > floor) s.speed = std::max(floor, s.speed - E.thrustForce * (1 + 2 * E.reverseBrake) * std::min(1.f, in.brake) * dt);   // ([INFER] the brake's pull)
     retro = std::min(1.f, in.brake);
   }
+  if (boosting) thr = std::max(thr, 1.4f);   // (held at its boost top the drive still flares: it is what holds her there)
+  else if (s.throttle > 0.01f) thr = std::max(thr, s.throttle * 0.7f);   // (a held cruise shows a steady burn by the throttle)
   if (!braking && s.speed < floor) { s.speed = std::min(floor, s.speed + E.minSpeedForce * dt); thr = std::max(thr, 0.3f); }
   if (!braking && thr <= 0 && s.speed > floor) s.speed = std::max(floor, s.speed - s.speed * T.linearDamping * dt);   // (coasting: only the slow drag)
   if (turnFrac > 0.05f) {   // (a hard turn bleeds its way: turnBrake, by how hard it turns)
@@ -466,7 +469,7 @@ void flySpace(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const std:
       double bestAng = P.alignDeg * FPI / 180.0; dvec3 bestTo(0);
       for (const SpaceBody& b : bodies) {
         const dvec3 to = b.c - s.p; const double d = glm::length(to);
-        if (d < 1 || (!b.solid && s.pulseLeaving.find("|" + b.key + "|") != std::string::npos)) continue;
+        if (d < 1 || s.pulseLeaving.find("|" + b.key + "|") != std::string::npos) continue;
         const double ang = std::acos(std::clamp(glm::dot(fwd, to / d), -1.0, 1.0));
         if (ang < bestAng) { bestAng = ang; bestTo = to / d; }
       }
@@ -482,8 +485,15 @@ void flySpace(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const std:
     s.pulsePaid -= dt;
     bool stop = in.brake > 0.5f, dry = false;
     if (s.pulsePaid <= 0) { if (fuel - ev.cells >= 1) { ev.cells++; s.pulsePaid += P.cellSeconds; } else { stop = true; dry = true; } }
+    {   // (the bodies she pulsed away from count again once she is well clear of them, so coming back still drops her out)
+      std::string keep;
+      for (const SpaceBody& b : bodies)
+        if (s.pulseLeaving.find("|" + b.key + "|") != std::string::npos &&
+            glm::length(b.c - s.p) - b.r < 2.0 * (b.solid ? P.marginPlanet : P.marginDefault)) keep += "|" + b.key + "|";
+      s.pulseLeaving = keep;
+    }
     for (const SpaceBody& b : bodies) {   // (a body ahead: out of the drive its margin short of its face)
-      if (!b.solid && s.pulseLeaving.find("|" + b.key + "|") != std::string::npos) continue;
+      if (s.pulseLeaving.find("|" + b.key + "|") != std::string::npos) continue;   // (the one she is leaving, planet or station)
       const dvec3 to = b.c - s.p;
       const double d = glm::length(to), along = glm::dot(fwd, to);
       if (along <= 0 || d < 1e-6) continue;
@@ -519,7 +529,7 @@ void flySpace(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const std:
         else {
           s.phase = FlyPhase::Pulse; s.t = 0; s.pulsePaid = P.cellSeconds; ev.cells += 1; ev.pulseStart = true; s.pulseSpeed = std::max(0.f, s.speed); s.pulseCharge = 0;
           s.pulseLeaving.clear();   // (a place or station she's still alongside: the one she's leaving, not where she's going)
-          for (const SpaceBody& b : bodies) if (!b.solid && glm::length(b.c - s.p) < b.r + 2.0 * P.marginDefault) s.pulseLeaving += "|" + b.key + "|";
+          for (const SpaceBody& b : bodies) if (glm::length(b.c - s.p) < b.r + 2.0 * (b.solid ? P.marginPlanet : P.marginDefault)) s.pulseLeaving += "|" + b.key + "|";
         }
       }
     } else if (s.phase == FlyPhase::PulseCharge) { s.phase = FlyPhase::Space; s.pulseCharge = 0; }   // (let go too soon)
