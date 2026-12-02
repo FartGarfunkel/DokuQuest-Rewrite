@@ -101,7 +101,7 @@ void main() {
   bool glass = abs(a8 - 253.0) < 0.5, liquid = abs(a8 - 252.0) < 0.5;
   if (dot(uClip.xyz, vRel) + uClip.w > 0.0) discard;
   if ((uPass > 0.5 && uPass < 1.5 && glass) || (uPass > 1.5 && !glass)) discard;
-  bool glow = a8 > 253.5 && a8 < 254.7;
+  bool glow = (a8 > 253.5 && a8 < 254.7) || (liquid && uGlint.x > 0.0);   // (an enchanted potion's liquid glows)
   vec3 c = vCol.rgb;
   if (vUV.z > 0.5) {   // the skin, texel for texel
     vec4 t = texelFetch(uSkin, clamp(ivec2(floor(vUV.xy)), ivec2(0), textureSize(uSkin, 0) - 1), 0);

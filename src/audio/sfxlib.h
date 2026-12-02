@@ -17,6 +17,7 @@ struct SoundRef {
   std::string key;          // pack event / recipe key / sound name / "n:<n>:<mat>" / a babble line (babble.h)
   float gain = 1, pv = 0, gap = 0.04f;
   bool mob = false;         // a creature's voice: the mob volume applies
+  bool alert = false;       // a warning (the ship's alarms, its voice): heard over the rest, which ducks under it
   bool jitter = true;       // play a little louder or softer each time (Sfx.sample)
   int takes = 1;
   explicit operator bool() const { return kind != None; }

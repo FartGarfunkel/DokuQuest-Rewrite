@@ -86,16 +86,19 @@ Merged on smooth-world (local commits, not pushed; the owner's test build refres
   modelled on the references' peoples); bare feet in underwear; real belts; a rounded head that fits the suit's helmet.
 Merged since: the creator's fixes; the warm interior (timber, lantern pools, props); the glass tablet with progression by
 gear, active tech, stats and pets, and clothes over the network.
-Running (agents in worktrees, merge when each reports): the scout as corvette-style modules (seed variants, upgrades
-by blueprint parts after the repairs), then the whole part catalogue (cockpits, gears, thrusters, wings, ramps, a lift,
-add-ons), split over two agents; the interior's floating strips; the tablet's polish (glass, slots, text, the recipe and
-creative panels, the carabiner hip hang); screens touched where they stand and crates opening in the world; the space
-station remade with variants, traders and folk, the trade terminal, AI ships at its pads, and a bank account on the tablet
-(gold coins stay physical, cashed in and out at the station's terminals).
-Next, in order, as agents free up: planet life for the four worlds and new ones (decor, foliage, creatures, resources,
-the references' items and tools, low-poly); free flight in a system and landing (the parts' landed states plug in);
-asteroid fields and mining; derelict freighters to board; AI ships across the system; the galaxy map and the endless
-galaxy's planet kinds; the multitool and its bench; portals and waystones across planets; the fragment trail.
+Merged since: the tablet's polish; the scout reshaped and rebuilt from corvette-style modules (glass cockpit, open
+portal door, wings, drums, gear, ramp and lift as moving parts, interior templates); the three generation studies
+(docs/research/PROCGEN_*.md) and their design (docs/superpowers/specs/2026-12-01-procgen-design.md).
+Running (agents in worktrees, merge when each reports): the scout's look pass then the ship builder at the station's
+workshop (blueprints bought = exact part, salvaged = random variant; keel growth retired); engines, thrusters and wings;
+add-ons; screens touched where they stand and crates opening; the station (variants, inside, traders, bank, trade
+terminal, workshop pad, AI ships); ship sounds, ambience and music; planet life (decor, plants, creatures, materials
+and tools as part kits); every item low-poly (goods; consumables); the generation core (seeds, part trees, planet
+record, palettes, terrain layers, placement).
+Next, in order, as agents free up: creatures and plants on the core's part trees across planet kinds; small places and
+settlements; upgrades, gear and multitools by seed; free flight in a system and landing; asteroid fields and mining;
+derelict freighters to board; AI ships across the system; the galaxy map; portals and waystones across planets; the
+fragment trail.
 
 ## Where to look
 

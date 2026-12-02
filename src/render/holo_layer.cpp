@@ -6,6 +6,7 @@
 // The blocks are found by a light scan round the camera a few times a second, as render/ship_screens_layer.cpp does.
 #include "render/item_layers.h"
 #include "render/content_draw.h"
+#include "ui/world_screens.h"
 #include "client/app.h"
 
 namespace dq {
@@ -92,6 +93,7 @@ public:
       const vec3 rel = f.cam.rel(glm::dvec3(p.x, p.y, p.z));
       if (!f.cam.frustum.sphere(rel + vec3(0.5f, 1.f, 0.5f), 1.5f)) continue;
       if (!begin()) return;
+      if (k == 1 && worldScreenCovers(p, 0)) continue;   // (shown live with its apps: ui/world_screens.h)
       if (k == 1) {
         const int meta = w.getMeta(p.x, p.y, p.z) & 3;
         const vec3 n(std::sin(ANG[meta]), 0, std::cos(ANG[meta]));

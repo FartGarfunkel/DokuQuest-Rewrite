@@ -5,6 +5,7 @@
 #include "ui/ui.h"
 #include "ui/book.h"
 #include "client/app.h"
+#include "audio/audio.h"
 #include "client/session.h"
 #include "sim/ship.h"
 #include "sim/level.h"
@@ -54,6 +55,9 @@ class NavScreen : public Screen {
 public:
   const char* id() const override { return "nav"; }
   bool pausesGame() const override { return false; }
+  // the table's screen waking and going dark; its blips as you choose (audio/ship_sfx.cpp)
+  void onOpen(App& a) override { if (a.audio) a.audio->play("ship_ui_open"); }
+  void onClose(App& a) override { if (a.audio) a.audio->play("ship_ui_close"); }
   void update(App& a, double) override { if (a.input.pressed(Act::Inventory)) a.popScreen(); }
   void draw(App& a) override {
     GameSession* s = a.session && a.session->player ? a.session.get() : nullptr;
@@ -70,6 +74,7 @@ public:
     Input& in = a.input;
     const int n = (int)D.size();
     bool moved = false;
+    const int was = sel;   // (a choice made this frame, by the pad or a click: its blip)
     if (n) {
       if (in.pressed(Act::MenuDown) || in.pressed(Act::MenuRight)) { sel = (sel + 1) % n; moved = true; }
       if (in.pressed(Act::MenuUp) || in.pressed(Act::MenuLeft)) { sel = (sel + n - 1) % n; moved = true; }
@@ -155,13 +160,16 @@ public:
       if (!d.why.empty()) ImGui::TextColored(d.can ? ImVec4(0.95f, 0.8f, 0.4f, 1) : ImVec4(0.95f, 0.45f, 0.35f, 1), "%s", d.why.c_str());
       ImGui::Dummy(ImVec2(1, 8 * z));
       ImGui::BeginDisabled(!d.can);
-      if ((ImGui::Button(d.crawl ? "Crawl home##go" : "Set off##go", ImVec2(160 * z, 30 * z)) || ok) && d.can) go = d.key;
+      const bool press = ImGui::Button(d.crawl ? "Crawl home##go" : "Set off##go", ImVec2(160 * z, 30 * z)) || ok;
+      if (press && d.can) go = d.key;
+      else if (ok && !d.can && !d.here && a.audio) a.audio->play(d.why.rfind("Not enough fuel", 0) == 0 ? "ship_no_fuel" : "ship_ui_deny");   // (it can't: the screen says no)
       ImGui::EndDisabled();
       ImGui::TextDisabled("Up and down choose \xC2\xB7 A sets off \xC2\xB7 E closes");
       ImGui::PopTextWrapPos();
     }
     ui::bookPagesEnd();
-    if (!go.empty()) { shipTravelOrSend(lv, p, go); a.popScreen(); }   // (a guest's goes to the host)
+    if (sel != was && a.audio) a.audio->play("ship_ui_blip");
+    if (!go.empty()) { if (a.audio) a.audio->play("ship_ui_confirm"); shipTravelOrSend(lv, p, go); a.popScreen(); }   // (a guest's goes to the host)
   }
 private:
   int sel = 0;

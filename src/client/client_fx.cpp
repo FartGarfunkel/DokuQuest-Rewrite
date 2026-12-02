@@ -203,6 +203,7 @@ public:
       if (d < bd) { bd = d; sc.boss = true; sc.bossId = e->id; sc.bossHp = e->maxHp > 0 ? e->hp / e->maxHp : 1;
         sc.bossDragon = e->type.find("dragon") != std::string::npos; sc.bossEerie = e->type == "herobrine"; }
     }
+    fillPlaceAudio(s, p, sc, dt);   // (the ship, a station, a world: client/ship_audio.cpp)
     a->setScene(sc);
   }
 private:

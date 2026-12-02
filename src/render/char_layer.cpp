@@ -55,6 +55,7 @@
 #include "sim/quiver.h"
 
 namespace dq {
+vec3 cameraLeanOffset(GameSession& s);   // client/play.h (its header brings the sim's controller)
 std::unordered_map<u32, std::pair<std::array<glm::dvec3, 2>, double>>& palmsOf();   // (the fists' last places, by player)
 
 
@@ -1107,7 +1108,24 @@ void CharacterLayer::drawPlayer(GameSession& s, const FrameCtx& f, Player& p, An
   const bool settled = !fpStation || cinematicCrouch() > 0.5f;   // (first person: sat or crouched once the view has come down)
   // holding a piece to a grindstone's wheel (sim/hands.h): your own body's forearms there, seen from your eyes too
   const bool fpGrind = fp && &p == s.player && p.stationKind == 6 && !cinematicActive();
-  if ((!fp || fpStation || fpGrind) && p.stationKind >= 0 && !p.dead && !p.riding) {
+  // touching a screen where it stands (ui/world_screens.h, stationKind 20): your own right arm reaches out to it for each
+  // touch, from your eyes as the others see it, the other hand down at your side; seated at the helm too. Between touches
+  // both rest. (21: a container held open, the tablet in both hands: no reach)
+  if (p.stationKind == 20 && !p.dead) {
+    if (p.workTap != st.workTapSeen) { st.workTapSeen = p.workTap; st.workTapAt = f.time; }
+    const double since = f.time - st.workTapAt;
+    if (since < 0.95) {
+      const float yaw = p.yaw; const vec3 right(std::cos(yaw), 0, -std::sin(yaw)), fwd(-std::sin(yaw), 0, -std::cos(yaw));
+      const float out = since < 0.18 ? (float)(since / 0.18) : since < 0.55 ? 1.f : std::max(0.f, 1.f - (float)((since - 0.55) / 0.4));   // out, the fingertip held on it a moment, back
+      const vec3 lo = fp && &p == s.player ? cameraLeanOffset(s) : vec3(0), in(lo.x, 0, lo.z);   // (leant in with the eye: the body with it)
+      const vec3 rest = p.pos + in + right * 0.26f + fwd * 0.08f + vec3(0, p.riding ? 0.45f : 0.72f, 0);   // (from the hip: up from below, not across your eyes)
+      const vec3 hand = glm::mix(rest, p.workAt, out * out * (3 - 2 * out));
+      ps.reach = true;
+      ps.reachR = f.cam.rel(glm::dvec3(hand));
+      ps.reachL = f.cam.rel(glm::dvec3(p.pos + in - right * 0.3f + fwd * 0.05f + vec3(0, p.riding ? 0.5f : 0.78f, 0)));
+    }
+  }
+  else if ((!fp || fpStation || fpGrind) && p.stationKind >= 0 && p.stationKind != 21 && !p.dead && !p.riding) {
     if (p.workTap != st.workTapSeen) { st.workTapSeen = p.workTap; st.workTapAt = f.time; }
     const float tap = f.time - st.workTapAt < 0.22 ? std::sin((float)((f.time - st.workTapAt) / 0.22) * 3.14159f) : 0.f;
     const float yaw = p.yaw; const vec3 right(std::cos(yaw), 0, -std::sin(yaw));
@@ -1212,6 +1230,7 @@ void CharacterLayer::drawPlayer(GameSession& s, const FrameCtx& f, Player& p, An
   // (bent to a station: the body goes down and in with the eye; sat by the campfire the pose itself sits it down, so only
   // the in: it stayed on the ground as the others see it, not sunk under it)
   vec3 viewOff = fp && cinematicActive() ? cinematicViewOffset() : vec3(0);
+  if (fp && &p == s.player && !cinematicActive()) { const vec3 lo = cameraLeanOffset(s); viewOff += vec3(lo.x, 0, lo.z); }   // (leaning in to read a screen or a lectern's book: the body goes in with the eye)
   if (ps.sitGround) viewOff.y = 0;
   if (inBed) { rel = f.cam.rel(glm::dvec3(bedFeet)); viewOff = vec3(0); }
   if (!fp) rel.y += st.climbY;   // (the step eased: render/char_layer.h climbY)

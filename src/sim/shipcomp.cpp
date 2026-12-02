@@ -154,7 +154,7 @@ struct BusDev : ShipDevice {
     World& w = lv->world(REALM_SHIP); const int b = dimBase(DIM_OVERWORLD);
     if (ch >= 16 && ch < 32) {
       const ivec3 d = door((ch - 16) / 2, (ch - 16) % 2);
-      if (d.y > -1000 && doorOpen(d) != (v != 0)) { setDoorOpen(w, d.x, b + d.y, d.z, v != 0); sfxAt(*lv, v ? "door_iron_open" : "door_iron_close", vec3(d.x + 0.5f, b + d.y + 1.f, d.z + 0.5f)); }
+      if (d.y > -1000 && doorOpen(d) != (v != 0)) { setDoorOpen(w, d.x, b + d.y, d.z, v != 0); sfxAt(*lv, rs::doorSound(reg().block(w.getBlock(d.x, b + d.y, d.z)), v != 0), vec3(d.x + 0.5f, b + d.y + 1.f, d.z + 0.5f)); }
     } else if (ch == 32) {
       if (!rec().value("power", false)) return;
       const bool on = v != 0;

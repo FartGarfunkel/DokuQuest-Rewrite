@@ -15,10 +15,13 @@ const PartBuilder* partBuilder(const std::string& name) { auto it = builders().f
 void registerPartFamilies() {
   static std::once_flag once;
   std::call_once(once, [] {
+    registerAddonParts();
     registerCockpitParts();
     registerHabParts();
     registerEngineParts();
     registerThrusterParts();
+    registerDriveParts();
+    registerWingSetParts();
     registerWingParts();
     registerLegParts();
     registerLiftParts();

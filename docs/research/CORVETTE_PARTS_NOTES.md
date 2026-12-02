@@ -127,3 +127,86 @@ of it), about 900 for its far silhouette (masses only, beyond 96 blocks).
 **What we leave**: the reference's mid-poly detail from trim sheets (we model a block-scale step instead and let the
 pictures carry the rest), its two dozen hull styles (one style now; a part's look can take a seed and a palette later),
 and its dense greebles (ours stay chunky, a cluster per section).
+
+## 6. The add-on mounts: what a ship carries on its faces
+
+The study's add-on parts (its builder's generators, hoppers, lights, decoration, shield housings and guns), what they are,
+and our families built from them (`src/assets/ship_parts/mounts.h` and a file each; data in `tools/port/ship_parts/`).
+
+**What the study shows.** Each add-on fills a whole room cell's face or stands on one: a 6 × 3 × 6 generator block, a
+1 × 2 hopper, a shield housing or a gun on a cell's top (2–4 m), decoration from a 2 m mast to a 12 m saucer. Their shapes:
+- *Generators*: a reactor sphere and tanks in a barred box frame; a ring of coil drums round a core with tall plated
+  housings at the corners; a long cell bank; dome-topped boxes. Most are a frame round a lit core.
+- *Shield housings*: a column of stacked coils between two capacitor fins on an octagonal foot, a crown on top; a
+  ring standing in a yoke on a plated base; a faceted dome on a stepped foot; a ball on a short neck; a low hood.
+- *Guns*: always a fixed octagonal foot and a turning head: a chamfered housing with a mantlet and twin barrels; a wedge
+  head with one long barrel; drum magazines either side of a barrel cluster; a low rotary dome.
+- *Hoppers*: a long trough with rounded end rings on a deck; curved roll-up shutters over a drum.
+- *Lights*: a flat dome on a ring for the hull, a deep cup for landing pads, a small lamp by every airlock.
+- *Decoration*: masts with discs, a dish on a mast, pipe racks, banks of three louvred vents in a moulded housing,
+  ribbed half-drum sheds, tanks.
+Their detail language is the hull's: chamfered blocks, lit rims, rows of bolts, lit bands round drums, louvres in frames.
+
+**Our families** (each module three cuts; a mount's place is its "at" on a roof, belly or flank face, and it is built in
+that face's frame, so one part stands on a roof or juts from a flank; each is built at its own size and scaled about its
+foot, plates still a cell a block):
+
+| Family | Modules | Moving parts | Stats |
+|---|---|---|---|
+| scanners | dish on a yoke, a fanned sensor array, a faceted dome | | scan |
+| shields | coil pylon with capacitor towers, blued dome (or ball on a neck), ring in a yoke | | shield |
+| turrets | twin, cannon, rotary: each a fixed foot, a head and barrels | the head's traverse; the barrels' elevation with it | firepower |
+| generators | caged reactor, coil generator, battery bank | | power |
+| hoppers | trough with roll-up shutters, square funnel | the shutters: open landed, closed in flight | cargo |
+| cargo pods | container, tank, crate rack, on clamps | | cargo |
+| lights | nav light (dome, wedge, stalk; red to port, green to starboard), floodlight, light strip | the floodlight's lamp: out landed, folded flat in flight | |
+| decoration | antenna cluster, vent bank, pipe run, greeble cluster | | |
+
+A turret parks landed (its head turned aft, the barrels level) and readies in flight (the head to the bow, the barrels
+raised). The barrels' two turns, elevation and then traverse, about axes through their trunnion on the traverse axis,
+are one turn about one axis (a moving part has one), so they stay in the head at both ends.
+
+**Where they fit.** Each mount family says which faces of the spine modules take its kind (`FITS`, added to the
+modules' snaps); the showcases `showcase_addons` and `bench_<family>` (`tools/port/ship_parts/addons_showcase.py`) fit
+them to the scout for the test pad (`tools/playtests/ship_addons_showcase.json`).
+
+**What we leave**: the study's add-ons are sized to a whole cell; ours are sized to the scout's roof strips and flanks
+(a block or two), and their dense pipework and trim-sheet detail stays out (a chunky cluster instead).
+
+## 7. Engines, thrusters and wings (the drive and wing-set families)
+
+What the builder's engine and wing parts are, measured (grey contact sheets in the scratchpad, ours beside them):
+
+- **Rear engines** snap to a cell's side face (the same snap points as the back thrusters), almost always the stern: each
+  a housing the width of a cell face (about 6 × 3 m, 4–7 m deep) with its nozzles out behind. The kinds: twin bells under
+  a chamfered fairing (a cross groove across its top, petal flaps round each bell, a fin between them); one big ring
+  engine (a wide drum, a dozen clamps round its rim like teeth, a converging exhaust with deep rings and a centre cone);
+  two rounded pods joined by a lattice truss, a small nozzle each; smooth single pods with intakes.
+- **Back thrusters**: one or two ribbed drums each in a braced square cage (X braces on the faces), a flared skirt at the
+  bell and a long spike out of it; and a long flat "letterbox" thruster, a stadium-section housing with a slot nozzle.
+- **Wings** are 1×2 strips either side, left and right versions: **boxy pods** (a slab 6 out, 3 tall, 11 long, flush on
+  the hull: chamfered ends, a raised block down the middle, panel insets, a grille in the nose, a small nozzle aft);
+  **swept plates** (broad curved sheets, tanks and pipes at the root); **deltas** with fins above and below; **nacelle
+  wings** (a long fluted engine pod on a strut, fins round both ends); ducted-fan plates.
+- Lights on all of them at the tips; the engines' blue glow rings and white-hot throats.
+
+What ours take (`tools/port/ship_parts/drives.py`, `wingsets.py`; `src/assets/ship_parts/drives.cpp`, `wingsets.cpp`,
+the shared nozzle, plume, petal, loft and cage pieces in `engine_bits.h`):
+
+| Ours | From the study | How |
+|---|---|---|
+| **engine_stern** | the room whose stern takes an engine | a spine engine section on the scout's engine cells: taller flanks, a stepped roof, a raked brow over the hab's last row, its stern a plated bulkhead with a framed socket (three small ports glow there when no rear engine is fitted) |
+| **drive_twin, drive_ring, drive_pods, drive_caged** | the rear engines and the caged back thruster | mounts of a new kind, `drive`, on an aft face, each on a plated mounting plate over the socket |
+| **thrusters_slot, thrusters_cage** | the letterbox and caged back thrusters | side mounts (kind `thrusters`) pointing aft |
+| **rcs_quad** | the lights-and-jets clusters at the extremities | small blocks with jets up, down, fore, aft and out |
+| **wing_pod, wing_delta, wing_blade, wing_nacelle** | the boxy pods, deltas, swept plates and nacelle wings | side mounts (kind `wing`), mirrored by side, a lit edge (amber or azure), red/green tip lights and white aft |
+
+- **Idle and full burn**: a nozzle's plume, its throat flare and a slot's sheet of flame are plume planes, burnt by the
+  hull layer soft at idle (the drive mended) and bright under way, none while the drive is out; the glow rings always glow.
+- **Landed states** where they fit, as moving parts: the pod's outrigger foot lets down with the gear; the delta's outer
+  panel folds up about its hinge; the blade's flaps run out aft and lower. In flight they stow.
+- **Showcases**: `showcase_drive_twin`, `_ring`, `_pods`, `_caged` dress the scout's cells in them (the rule
+  `shipAssembly`; `tools/playtests/ship_drives_wings_showcase.json`), and `tools/test_ship_parts` checks every assembly
+  covers and seals its cells.
+- **Left**: the reference's dense greebles round the bells (ours: petals and a skirt), its curved plate wings (ours are
+  flat facets), its smooth single-pod engines and the ducted-fan plate.

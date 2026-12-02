@@ -77,7 +77,7 @@ static bool voxelOnly(const VoxelModel& m) {
 // the items the low-poly look draws (every tool and weapon kind), one of each kind first
 static std::vector<std::string> ourItems() {
   std::vector<std::string> out;
-  for (const ItemDef& d : reg().items) if (lowPolyItemKey(d.key)) out.push_back(d.key);
+  for (const ItemDef& d : reg().items) if (lowPolyItemKey(d.key) && !goodsItemKey(d.key)) out.push_back(d.key);   // (not the goods: test_lowpoly_goods)
   return out;
 }
 static const char* BUSY[] = {"mixed_mace", "bow_pulling_0", "bow_pulling_1", "bow_pulling_2", "bow_pq1", "bow_pq4", "bow_pq8", "fishing_rod", "fishing_rod_cast", "fishing_rod_tp"};
@@ -320,7 +320,7 @@ static void checkVoxelLook() {
     VoxelModel m; build(k, m, 0);
     CHECK(voxelOnly(m) && std::fabs(m.data.glintScale - 1) < 1e-6f, "%s in the voxel look: a voxel model (%zu quads)", k, m.data.quads());
   }
-  for (const char* k : {"apple", "stone", "potion_healing", "iron_ingot", "torch", "bucket", "bread", "oak_log"}) {
+  for (const char* k : {"stone", "torch", "oak_log"}) {   // (the foods and potions, and the goods, have low-poly models of their own: lowpoly_consumables_test.cpp, test_lowpoly_goods)
     if (!reg().item(k)) continue;
     VoxelModel a, b; build(k, a, 0); build(k, b, 1);
     bool same = a.data.verts.size() == b.data.verts.size();

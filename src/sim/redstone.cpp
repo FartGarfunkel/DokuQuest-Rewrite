@@ -124,8 +124,15 @@ void wireConnects(const World& w, int x, int y, int z, int out[4]) {
 
 float rnd() { static thread_local std::mt19937 g(0xD0C0u); return std::uniform_real_distribution<float>(0.f, 1.f)(g); }
 
+// the ship kit's doors (tools/port/ship_kit.py): a bulkhead's pneumatic slide, an airlock's seal, the floor hatch (audio/ship_sfx.cpp)
+std::string shipDoorSound(const std::string& k, bool open) {
+  if (k.rfind("sk_", 0) != 0) return "";
+  const char* kind = k.find("airlock") != std::string::npos ? "ship_airlock" : k.find("hatch") != std::string::npos ? "ship_hatch" : k.find("door") != std::string::npos ? "ship_door" : nullptr;
+  return kind ? std::string(kind) + (open ? "_open" : "_close") : "";
+}
 std::string doorSound(const BlockDef& b, bool open) {
   const std::string& k = b.key;
+  if (std::string s = shipDoorSound(k, open); !s.empty()) return s;
   bool metal = startsWith(k, "iron") || startsWith(k, "copper") || k.find("_iron") != std::string::npos || k.find("_copper") != std::string::npos;
   std::string kind = metal ? "door_iron" : b.has("trapdoor") ? "trapdoor" : b.shapeKind == ShapeKind::Gate ? "gate" : "door";
   return kind + (open ? "_open" : "_close");

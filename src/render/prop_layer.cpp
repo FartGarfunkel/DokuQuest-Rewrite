@@ -12,6 +12,13 @@
 #include "client/app.h"
 #include "world/placement.h"
 #include "world/shapes.h"
+#include "render/chest_layer.h"
+#include "sim/player.h"
+#include "sim/level.h"
+#include "audio/audio.h"
+#include <map>
+#include <set>
+#include <tuple>
 
 namespace dq {
 namespace {
@@ -28,13 +35,14 @@ public:
     const Registry& R = reg();
     if (keys.empty()) {   // (a bed's head half, meta bit 4, may be its own prop: "lowpolyHead")
       keys.assign(R.blocks.size(), std::string()); headKeys.assign(R.blocks.size(), std::string()); radius.assign(R.blocks.size(), 0.9f);
-      rests.assign(R.blocks.size(), 0); six.assign(R.blocks.size(), 0); solidProp.assign(R.blocks.size(), 0); tops.assign(R.blocks.size(), -1.f);
+      rests.assign(R.blocks.size(), 0); six.assign(R.blocks.size(), 0); solidProp.assign(R.blocks.size(), 0); tops.assign(R.blocks.size(), -1.f); openings.assign(R.blocks.size(), nullptr);
       for (size_t i = 1; i < R.blocks.size(); i++) {
         const std::string p = R.blocks[i].str("lowpoly"), h = R.blocks[i].str("lowpolyHead");
         if (!p.empty()) {
           keys[i] = "prop:" + p; headKeys[i] = h.empty() ? keys[i] : "prop:" + h;
           vec3 lo, hi; propBounds(p, lo, hi); radius[i] = std::max(glm::length(lo), glm::length(hi)) + 0.2f;   // (a hull piece reaches past its cell)
           rests[i] = R.blocks[i].has("restsOn"); six[i] = R.blocks[i].has("facing6"); solidProp[i] = R.blocks[i].has("skinSolid");
+          if (R.blocks[i].has("container")) openings[i] = propOpening(p);   // (a crate or a locker opens in the world)
         }
       }
     }
@@ -67,11 +75,66 @@ public:
       const float drop = rests[b] ? dropOnto(w.getBlock(p.x, p.y - 1, p.z)) : 0.f;   // (clutter: onto the top of what's under it)
       const mat4 m = glm::translate(mat4(1), rel + vec3(0, drop, 0)) * propCellMatrix(w.placeRec(p.x, p.y, p.z), sinkOffset(b, nb), meta);
       if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
+      // a container standing open (or swinging): its body and its lid or doors, each turned on its hinge
+      if (openings[b]) {
+        auto it = opened.find({p.x, p.y, p.z});
+        if (it != opened.end() && it->second.t > 0.001f) {
+          const VoxelModel& base = itemModel(keys[b] + "@base");
+          bool parts = base.ready();
+          for (int k = 0; k < openings[b]->parts && parts; k++) parts = itemModel(keys[b] + "@part" + std::to_string(k)).ready();
+          if (parts) {
+            const float e = it->second.t * it->second.t * (3 - 2 * it->second.t);
+            VR.draw(base.gl, m * base.matrix(), L);
+            for (int k = 0; k < openings[b]->parts; k++) { const VoxelModel& pm = itemModel(keys[b] + "@part" + std::to_string(k)); VR.draw(pm.gl, m * propPartMatrix(*openings[b], k, e) * pm.matrix(), L); }
+            continue;
+          }
+        }
+      }
       VR.draw(im.gl, m * im.matrix(), L);
     }
     if (begun) VR.end();
   }
+  // which containers stand open: yours (its screen open: the tablet's page of it, render/chest_layer.h chestScreenWants)
+  // and the others' (Player::stationKind 21 at it); each swings to open in a third of a second, with its sound
+  void update(GameSession& s, double dt) override {
+    if (!s.player || openings.empty()) return;
+    World& w = s.world();
+    std::set<std::tuple<int, int, int>> want;
+    bool mine = false; ivec3 mineAt{0};
+    for (const ivec3& p : found) {
+      const BlockId b = w.getBlock(p.x, p.y, p.z);
+      if (b >= openings.size() || !openings[b]) continue;
+      if (chestScreenWants(p)) { want.insert({p.x, p.y, p.z}); if (!mine) { mine = true; mineAt = p; } continue; }
+      for (auto& e : s.level->entities()) if (e && e.get() != s.player && !e->removed && e->isPlayer() && e->realm == s.player->realm) {
+        const Player& o = *static_cast<const Player*>(e.get());
+        if (o.stationKind == 21 && glm::distance(o.workAt, vec3(p) + vec3(0.5f, 0.9f, 0.5f)) < 0.6f) want.insert({p.x, p.y, p.z});
+      }
+    }
+    // yours, to the others: you at that crate (no reach: the tablet is up in both hands)
+    Player& me = *s.player;
+    if (mine) { me.stationKind = 21; me.workAt = vec3(mineAt) + vec3(0.5f, 0.9f, 0.5f); }
+    else if (me.stationKind == 21) me.stationKind = -1;
+    for (const auto& k : want) if (!opened.count(k)) opened[k] = Swing{};
+    for (auto it = opened.begin(); it != opened.end();) {
+      const bool on = want.count(it->first) > 0;
+      const ivec3 p(std::get<0>(it->first), std::get<1>(it->first), std::get<2>(it->first));
+      if (on != it->second.wasOn && s.app.audio) {
+        const bool doors = openings[w.getBlock(p.x, p.y, p.z)] && openings[w.getBlock(p.x, p.y, p.z)]->doors;
+        s.app.audio->playAt(on ? (doors ? "door_open" : "chest") : (doors ? "door_close" : "chest_close"), vec3(p) + vec3(0.5f), 12, 0.7f, doors ? 1.3f : 1.1f);
+        it->second.wasOn = on;
+      }
+      it->second.t = std::clamp(it->second.t + (on ? 3.2f : -2.6f) * (float)dt, 0.f, 1.f);
+      if (!on && it->second.t <= 0) it = opened.erase(it); else ++it;
+    }
+  }
+  PropLayer() { live() = this; }
+  ~PropLayer() override { if (live() == this) live() = nullptr; }
+  static PropLayer*& live() { static PropLayer* p = nullptr; return p; }
+  float openAt(ivec3 p) const { auto it = opened.find({p.x, p.y, p.z}); return it == opened.end() ? 0.f : it->second.t; }
 private:
+  struct Swing { float t = 0; bool wasOn = false; };
+  std::map<std::tuple<int, int, int>, Swing> opened;   // containers open or swinging
+  std::vector<const PropOpening*> openings;            // per block: how it opens (null: it doesn't)
   // how far a thing resting on a block is drawn down: onto its prop's top (the highest point of its model), else none
   float dropOnto(BlockId below) {
     if (below >= keys.size() || keys[below].empty()) return 0.f;
@@ -95,6 +158,7 @@ private:
 
 }  // namespace
 
+float propOpenNow(ivec3 pos) { return PropLayer::live() ? PropLayer::live()->openAt(pos) : 0.f; }
 void registerPropLayer() { registerRenderLayer([](GameSession&) { return std::make_shared<PropLayer>(); }); }
 
 } // namespace dq

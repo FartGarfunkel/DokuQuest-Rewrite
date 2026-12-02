@@ -184,6 +184,11 @@ target_link_libraries(test_net_realms PRIVATE dqcore)
 # dq-sfx: offline sound renderer for checking the audio (tools/sfx_render.cpp)
 add_executable(dq-sfx tools/sfx_render.cpp)
 target_link_libraries(dq-sfx PRIVATE dqclient)
+# The ship's and the off-world places' sound (headless): every sound made and in bounds, measured against the references'
+# character; the warnings' cadence and ducking; the beds by place; the ship's events raising their sounds. build/test_ship_sounds
+add_executable(test_ship_sounds tools/test_ship_sounds.cpp)
+target_link_libraries(test_ship_sounds PRIVATE dqclient)
+add_dependencies(test_ship_sounds dq_runtime_data)
 # The Music Studio's song core (headless): build/test_song <recording.wav>
 add_executable(test_song tools/test_song.cpp)
 target_link_libraries(test_song PRIVATE dqclient)
@@ -240,6 +245,12 @@ add_executable(test_sky_kit tools/test_sky_kit.cpp)
 target_link_libraries(test_sky_kit PRIVATE dqcore)
 add_test(NAME sky_kit COMMAND test_sky_kit)
 add_dependencies(test_sky_kit dq_runtime_data)
+# The generation core (tools/test_procgen.cpp; docs/superpowers/specs/2026-12-01-procgen-design.md): the seed tree, part
+# trees and their picker, the planet record, palettes, terrain layers, placement. Run: build/test_procgen [section...]
+add_executable(test_procgen tools/test_procgen.cpp)
+target_link_libraries(test_procgen PRIVATE dqcore)
+add_test(NAME procgen COMMAND test_procgen)
+add_dependencies(test_procgen dq_runtime_data)
 add_executable(test_ship tools/test_ship.cpp)
 target_link_libraries(test_ship PRIVATE dqcore)
 add_test(NAME ship COMMAND test_ship)
@@ -257,6 +268,11 @@ add_executable(test_lowpoly_props tools/test_lowpoly_props.cpp)
 target_link_libraries(test_lowpoly_props PRIVATE dqclient)
 add_test(NAME lowpoly_props COMMAND test_lowpoly_props)
 add_dependencies(test_lowpoly_props dq_runtime_data)
+# screens used where they stand and crates that open (ui/touch_screen.h, ui/screen_apps.h). Run: build/test_world_screens
+add_executable(test_world_screens tools/test_world_screens.cpp)
+target_link_libraries(test_world_screens PRIVATE dqclient)
+add_test(NAME world_screens COMMAND test_world_screens)
+add_dependencies(test_world_screens dq_runtime_data)
 add_executable(test_ship_kit tools/test_ship_kit.cpp)
 target_link_libraries(test_ship_kit PRIVATE dqclient)
 add_test(NAME ship_kit COMMAND test_ship_kit)
@@ -389,6 +405,18 @@ add_executable(test_lowpoly_armour_items tools/test/lowpoly_armour_items_test.cp
 target_link_libraries(test_lowpoly_armour_items PRIVATE dqclient)
 add_test(NAME lowpoly_armour_items COMMAND test_lowpoly_armour_items)
 add_dependencies(test_lowpoly_armour_items dq_runtime_data)
+# the foods, potions, spawn eggs, drinks and stews in the low-poly look (tools/test/lowpoly_consumables_test.cpp): every one
+# builds low-poly within the item budget, painted from its own picture, shaped; potions glass and liquid; eggs spotted; no GL
+add_executable(test_lowpoly_consumables tools/test/lowpoly_consumables_test.cpp)
+target_link_libraries(test_lowpoly_consumables PRIVATE dqclient)
+add_test(NAME lowpoly_consumables COMMAND test_lowpoly_consumables)
+add_dependencies(test_lowpoly_consumables dq_runtime_data)
+# the materials and goods in the low-poly look (tools/test/lowpoly_goods_test.cpp): every item that isn't a block is low-poly
+# in look 1 (the exceptions listed); each goods item and music disc in planes within its budget, painted from its picture; no GL
+add_executable(test_lowpoly_goods tools/test/lowpoly_goods_test.cpp)
+target_link_libraries(test_lowpoly_goods PRIVATE dqclient)
+add_test(NAME lowpoly_goods COMMAND test_lowpoly_goods)
+add_dependencies(test_lowpoly_goods dq_runtime_data)
 # Dying (headless: the player's body keeps every slot and gives it back, the death compass with two bodies, saving,
 # lava and the void, a creature going limp). Run: build/test_death
 add_executable(test_death tools/test_death.cpp)

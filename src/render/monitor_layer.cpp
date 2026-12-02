@@ -9,6 +9,7 @@
 #include "sim/shipcomp_font.h"
 #include "client/app.h"
 #include "assets/prop_lowpoly.h"
+#include "ui/world_screens.h"
 #include "world/placement.h"
 #include "world/shapes.h"
 #include <map>
@@ -61,6 +62,7 @@ public:
       const BlockId mb = w.getBlock(x, y, z);
       const BlockDef& md = reg().block(mb);
       if (!md.has("monitor")) return;
+      if (worldScreenCovers(ivec3(x, y, z), -1)) return;   // (shown live with its apps: ui/world_screens.h)
       const vec3 rel = f.cam.rel(glm::dvec3(x, y, z));
       if (!f.cam.frustum.sphere(rel + vec3(0.5f), 1.f)) return;
       const int meta = w.getMeta(x, y, z) & 3;
