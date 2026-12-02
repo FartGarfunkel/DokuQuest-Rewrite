@@ -1,0 +1,423 @@
+{
+"note": "Split screen by the pad: a second player joins with Start, opens the shared game menu with their own Start, walks it with the d-pad and opens Players & Skins (the highlight on their own tab, their profile's card), the skin file chooser, Options (LB/RB its pages), World Settings, How to Play and Open to LAN, B back out of each to the button it came from; their bag in their own view (and both at once), their death screen's Respawn by their pad. Shots and the walk's notes: ~/Documents/DokuQuest-Smooth/menus-review/INDEX.md (split screen).",
+"steps": [
+{
+"wait": 150,
+"do": "pad",
+"button": "a",
+"id": 0,
+"hold": 2
+},
+{
+"wait": 20,
+"do": "pad",
+"button": "start",
+"id": 1,
+"hold": 3
+},
+{
+"wait": 60,
+"do": "pad",
+"button": "start",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"screen": "pause",
+"wait": 40
+},
+{
+"do": "expect",
+"nav": "Back to Game"
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "down",
+"id": 1,
+"hold": 3
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "right",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"nav": "Players & Skins",
+"wait": 10
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "a",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"screen": "players",
+"wait": 30
+},
+{
+"do": "expect",
+"nav": "##who1"
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "down",
+"id": 1,
+"hold": 3
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "down",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"nav": "Choose skin.png",
+"wait": 10
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "a",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"screen": "filebrowser",
+"wait": 30
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "b",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"screen": "players",
+"wait": 30
+},
+{
+"do": "expect",
+"nav": "Choose skin.png"
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "b",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"screen": "pause",
+"wait": 30
+},
+{
+"do": "expect",
+"nav": "Players & Skins"
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "left",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"nav": "Options...",
+"wait": 10
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "a",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"screen": "settings",
+"wait": 30
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "rb",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"screen": "settings",
+"wait": 15
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "b",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"nav": "Options...",
+"wait": 30
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "right",
+"id": 1,
+"hold": 3
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "down",
+"id": 1,
+"hold": 3
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "down",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"nav": "World Settings",
+"wait": 10
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "a",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"screen": "wsettings",
+"wait": 30
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "b",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"nav": "World Settings",
+"wait": 30
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "left",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"nav": "How to Play",
+"wait": 10
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "a",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"screen": "howto",
+"wait": 30
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "b",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"nav": "How to Play",
+"wait": 30
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "down",
+"id": 1,
+"hold": 3
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "down",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"nav": "Open to LAN",
+"wait": 10
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "a",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"screen": "lanhost",
+"wait": 30
+},
+{
+"do": "expect",
+"nav": "##lanport"
+},
+{
+"wait": 8,
+"do": "pad",
+"button": "b",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"nav": "Open to LAN",
+"wait": 30
+},
+{
+"wait": 10,
+"do": "pad",
+"button": "start",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"screen": "(none)",
+"wait": 30
+},
+{
+"wait": 10,
+"do": "pad",
+"button": "y",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"screen": "inventory",
+"local": 1,
+"wait": 30
+},
+{
+"do": "expect",
+"screen": "(none)",
+"local": 0
+},
+{
+"wait": 5,
+"do": "pad",
+"button": "y",
+"id": 0,
+"hold": 3
+},
+{
+"do": "expect",
+"screen": "inventory",
+"local": 0,
+"wait": 30
+},
+{
+"do": "expect",
+"screen": "inventory",
+"local": 1
+},
+{
+"wait": 10,
+"do": "pad",
+"button": "b",
+"id": 1,
+"hold": 3
+},
+{
+"wait": 5,
+"do": "pad",
+"button": "b",
+"id": 0,
+"hold": 3
+},
+{
+"do": "expect",
+"screen": "(none)",
+"local": 1,
+"wait": 30
+},
+{
+"do": "expect",
+"screen": "(none)",
+"local": 0
+},
+{
+"wait": 10,
+"do": "kill",
+"local": 1
+},
+{
+"do": "expect",
+"screen": "death",
+"local": 1,
+"wait": 40
+},
+{
+"do": "expect",
+"nav": "Respawn"
+},
+{
+"do": "expect",
+"screen": "(none)",
+"local": 0
+},
+{
+"wait": 10,
+"do": "pad",
+"button": "a",
+"id": 1,
+"hold": 3
+},
+{
+"do": "expect",
+"screen": "(none)",
+"local": 1,
+"wait": 40
+},
+{
+"do": "report"
+}
+]
+}
