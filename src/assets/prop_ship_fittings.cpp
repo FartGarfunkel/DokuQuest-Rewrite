@@ -13,7 +13,8 @@
 //   nutrition_unit a galley cooker: a cabinet, a hob of two lit rings, a dispenser hood with its nozzle and a green screen
 //   refiner_unit   a squat furnace drum with a hopper funnel on top, its glowing window, pipes down the back, a panel (it
 //                  refines as the refinery does)
-//   mission_radar  hung on the wall: a framed round screen, its range rings and sweep in green, contacts in amber
+//   mission_radar  hung on the wall: a framed round screen, its range rings and sweep in green, contacts in amber; live, it
+//                  shows the system map (render/ship_screens_layer.cpp: the sun, the worlds on their orbits, the ship, its course)
 //   mini_portal    a short transit tube: a lit floor ring on a plinth, three posts and a crown ring, glass between them
 //   holo_shelf     the build pad's shelf of parts (sim/ship_build_hands.h): a pedestal, three raked holo trays one over
 //                  another, a part's lit outline floating over each
@@ -210,6 +211,11 @@ void holoShelf(Kit& K) {
 } // namespace
 
 void holoShelfP(Kit& K) { holoShelf(K); }
+// the mission radar's screen: the system map (kind 3) over its round screen's face
+const std::vector<dq::PropScreen>& radarScreens() {
+  static const std::vector<dq::PropScreen> S = {{vec3(0, 0.12f, -0.388f), X * 0.2f, Y * 0.2f, 3}};
+  return S;
+}
 void mediPodP(Kit& K) { mediPod(K); }
 void wasteUnitP(Kit& K) { wasteUnit(K); }
 void livingWallP(Kit& K) { livingWall(K); }

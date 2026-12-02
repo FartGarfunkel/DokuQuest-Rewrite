@@ -295,11 +295,13 @@ bool propKey(const std::string& key) {
   return (builders().count(base) || dataProp(base)) && (base.size() == n.size() || propOpening(base));
 }
 size_t propBudget(const std::string& name) { auto it = builders().find(name); if (it == builders().end()) { const DataProp* d = dataProp(name); return d ? d->budget : 600; } return it->second.budget; }
+namespace prop { const std::vector<PropScreen>& radarScreens(); }   // (assets/prop_ship_fittings.cpp)
 const std::vector<PropScreen>& propScreens(const std::string& name) {
   static const std::vector<PropScreen> none;
   return name == "helm_console" ? prop::helmScreens() : name == "crt_monitor" ? prop::crtScreens() : name == "status_kiosk" ? prop::kioskScreens()
        : name == "wall_terminal" ? prop::terminalScreens() : name == "fabricator" ? prop::fabricatorScreens() : name == "holo_scan" ? prop::holoScanScreens()
-       : name == "holo_ship" ? prop::holoShipScreens() : name == "burnt_panel" ? prop::burntScreens() : name == "nav_table" ? prop::navTableScreens() : none;
+       : name == "holo_ship" ? prop::holoShipScreens() : name == "burnt_panel" ? prop::burntScreens() : name == "nav_table" ? prop::navTableScreens()
+       : name == "mission_radar" ? prop::radarScreens() : none;
 }
 bool propOnWall(const std::string& name) { auto it = builders().find(name); if (it == builders().end()) { const DataProp* d = dataProp(name); return d && d->wall; } return it->second.wall; }
 bool propBounds(const std::string& name, vec3& lo, vec3& hi) {
