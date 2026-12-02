@@ -38,6 +38,8 @@ static int passes = 0, fails = 0;
 static void check(bool ok, const std::string& what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str()); (ok ? passes : fails)++; }
 
 struct World1 { i32 seed; std::string key; };
+// the seed a far world's land is made with in the game (sim/level.cpp Level::world: the world's seed and its realm)
+static i32 genSeed(i32 seed, const std::string& key) { const BodyCard* b = bodyCard(key); return (i32)((u32)seed + (u32)(b ? b->realm : 0) * 1013u); }
 
 static std::vector<World1> worldsOf(const std::vector<i32>& seeds) {
   std::vector<World1> out;
@@ -61,7 +63,7 @@ int main(int argc, char** argv) {
       if (!P) continue;
       const json far = P->card.value("farLife", json::object());
       int px = 0, pz = 0;
-      WorldGenOptions o; o.seed = seed; o.extra = json{{"body", k}}; o.worldType = "planet";
+      WorldGenOptions o; o.seed = genSeed(seed, k); o.extra = json{{"body", k}}; o.worldType = "planet";
       auto gen = std::make_unique<WorldGen>(o);
       if (DimGenerator* g = gen->forDim(DIM_OVERWORLD)) g->landingSpot(px, pz);
       printf("%s %s/%s %s flora %d life %d sea %s turf %s plants %s rock %s pad %d,%d%s\n   flora:", k.c_str(), P->biome.c_str(), P->subType.c_str(), P->terrain.c_str(), P->floraLevel, P->lifeLevel, P->sea.c_str(),
@@ -207,7 +209,7 @@ int main(int argc, char** argv) {
       const PlanetRecord* P = planetRecord(w.key, w.seed);
       const BodyCard* card = bodyCard(w.key);
       if (!P || !card || P->source != "rolled" || !card->land.contains("layers")) continue;
-      WorldGenOptions o; o.seed = w.seed; o.extra = json{{"body", w.key}}; o.worldType = "planet";
+      WorldGenOptions o; o.seed = genSeed(w.seed, w.key); o.extra = json{{"body", w.key}}; o.worldType = "planet";
       auto gen = std::make_unique<WorldGen>(o);
       DimGenerator* g = gen ? gen->forDim(DIM_OVERWORLD) : nullptr;
       if (!g) continue;

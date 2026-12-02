@@ -531,6 +531,12 @@ static void farRecolour(const RigModel& M, std::vector<std::array<Pic, 6>>& face
     if (hi - lo < 24) { lo = std::max(0.f, lo - 12); hi = lo + 48; }
   };
   float mlo, mhi; range([](const RigPart& p) { return p.pal.empty() || p.pal == "main"; }, mlo, mhi);
+  // (a grey or white animal, an elephant or a polar bear: its pale texels are its hide, not a belly; the belly's ramp only
+  // where the hide itself has colour)
+  size_t greyN = 0, allN = 0;
+  for (size_t i = 0; i < faces.size() && i < M.parts.size(); i++) if ((M.parts[i].pal.empty() || M.parts[i].pal == "main") && !keep(M.parts[i]))
+    for (const Pic& f : faces[i]) for (u32 c : f) if (c && lumOf(c) >= 26) { allN++; greyN += satOf(c) < 0.14f; }
+  const bool bellies = hasBelly && allN && greyN < allN / 2;
   auto at = [](const std::array<vec3, 4>& r, float k) {
     k = clampv(k, 0.f, 1.f) * 3; const int i = std::min(2, (int)k); const float t = k - i;
     return r[(size_t)i] + (r[(size_t)i + 1] - r[(size_t)i]) * t;
@@ -548,7 +554,7 @@ static void farRecolour(const RigModel& M, std::vector<std::array<Pic, 6>>& face
       const float L = lumOf(c);
       if (L < 26) continue;   // (an outline, a pupil: as drawn)
       const std::array<vec3, 4>* use = R;
-      if (R == &mainR && hasBelly && satOf(c) < 0.14f && L > mlo + 0.72f * (mhi - mlo)) use = &bellyR;   // (a pale belly, a muzzle)
+      if (R == &mainR && bellies && satOf(c) < 0.14f && L > mlo + 0.72f * (mhi - mlo)) use = &bellyR;   // (a pale belly, a muzzle)
       const vec3 o = at(*use, (L - lo) / std::max(1.f, hi - lo));
       c = voxRGBA((int)std::lround(o.r), (int)std::lround(o.g), (int)std::lround(o.b), (u8)(c >> 24));
     }

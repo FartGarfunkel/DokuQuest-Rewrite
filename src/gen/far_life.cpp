@@ -134,6 +134,11 @@ void farLifeApply(PlanetRecord& R, const PlanetAddress& a) {
     S.to = {{"grass", turf}, {"moss_block", TF.value("moss", turf)}, {"mycelium", TF.value("mycel", turf)}, {"warped_nylium", turf},
             {"crimson_nylium", fams[plantFam].value("mycel", turf)}, {"sculk", TF.value("moss", turf)}, {"end_stone", TF.value("crust", std::string("calcite"))},
             {"soul_soil", ashB}, {"soul_sand", ashB}, {"netherrack", TF.value("crust", std::string("tuff"))}, {"sand", sandA}, {"red_sand", sandB}};
+    // (a cold dust world is a frost-bitten desert, not a snowfield: its coldest ground its second sand; a volcanic world's
+    // plains its ash, not the home world's magma)
+    if (R.biome == "arid") { S.to["snow_block"] = sandB; S.to["packed_ice"] = sandB; S.to["blue_ice"] = "sandstone"; }
+    S.to["podzol"] = TF.value("moss", turf);   // (the home woods' litter: its own moss)
+    if (R.biome == "volcanic") S.to["magma_block"] = ashB;
     if (R.land.contains("grid") && R.land["grid"].contains("rows"))
       for (auto& [band, row] : R.land["grid"]["rows"].items()) for (json& cell : row) swapIn(cell, S);
     swapIn(R.land["patches"], S);
@@ -284,6 +289,8 @@ void farLifeApply(PlanetRecord& R, const PlanetAddress& a) {
           sp["tier"] = R.tier;
           SeedStream nm(ss ^ 0x9A3E);
           sp["name"] = syllables(nm, 2);
+          SeedStream sl(ss ^ 0x51DE);   // (its proportions: lanky or stocky, reaching or compact)
+          sp["sliders"] = {{"build", std::round(sl.range(-1, 1) * 100) / 100}, {"reach", std::round(sl.range(-1, 1) * 100) / 100}};
           const RoleWays W = waysOf(role);
           json e = {{"type", sp["key"]}, {"where", W.where}, {"weight", W.weight}, {"group", json::array({W.lo, W.hi})}};
           if (W.time == 1) e["day"] = true;
@@ -375,6 +382,61 @@ void addPart(json& parts, const std::string& name, const std::string& parent, ve
 
 }  // namespace
 
+// ---- pose sliders (the reference's: proportions that vary together, so two kinds on one body plan look related but not
+// alike): build -1..1 (lanky: long legs, a slimmer body, a smaller head; stocky the other way), reach -1..1 (a long neck
+// and tail, a bigger head). The legs' new length lifts or lowers the body so its feet stay on the ground. Only on four-legged
+// bodies whose pictures are the game's own tiles (a pack skin sets its own boxes) ----
+namespace {
+bool slidable(const json& model, const std::string& modelKey) {
+  static const std::set<std::string> SKINNED = {"wolf", "cow", "pig", "sheep", "chicken", "spider", "cave_spider", "bee", "slime", "stone_mite", "iron_golem", "enderman", "ghast",
+                                                "lion", "lioness"};   // (and a mane that would open where the body narrows)
+  return model.value("rig", std::string()) == "quad" && !SKINNED.count(modelKey) && !SKINNED.count(model.value("packBase", std::string()));
+}
+void applySliders(json& model, float build, float reach) {
+  json& parts = model["parts"];
+  // (the head keeps its size: its eyes and ears sit on its shaped surface; a tail only grows a little, so a long one never
+  // drags through the ground mid-stride)
+  const float L = 1 + 0.15f * build, G = 1 - 0.1f * build, H = 1, N = 1 + 0.3f * reach, T = 1 + (reach < 0 ? 0.25f : 0.06f) * reach;
+  std::map<std::string, size_t> at; for (size_t i = 0; i < parts.size(); i++) at[parts[i].value("name", std::string())] = i;
+  auto parentOf = [&](const json& q) { return q.contains("parent") && q["parent"].is_string() ? q["parent"].get<std::string>() : std::string(); };
+  auto rootOf = [&](size_t i) { std::string n = parts[i].value("name", std::string()); for (int g = 0; g < 16; g++) { const std::string pn = parentOf(parts[at[n]]); if (pn.empty() || !at.count(pn)) break; n = pn; } return n; };
+  auto inLeg = [&](size_t i) { const std::string r = rootOf(i); return r.rfind("leg", 0) == 0 && parentOf(parts[at[r]]).empty(); };
+  auto scaleBox = [&](json& q, vec3 k) { const vec3 a = v3(q["min"]) * k, b = v3(q["max"]) * k; q["min"] = j3(a); q["max"] = j3(b); };
+  auto scaleKids = [&](const std::string& par, vec3 k) { for (json& q : parts) if (parentOf(q) == par) q["pivot"] = j3(v3(q["pivot"]) * k); };
+  // the feet's lowest point (each leg's chain: its pivots down, its box's bottom), model space
+  auto feetLow = [&]() {
+    float low = 1e9f;
+    for (size_t i = 0; i < parts.size(); i++) if (inLeg(i)) {
+      float y = v3(parts[i]["pivot"]).y; std::string pn = parentOf(parts[i]);
+      for (int g = 0; g < 16 && !pn.empty() && at.count(pn); g++) { y += v3(parts[at[pn]]["pivot"]).y; pn = parentOf(parts[at[pn]]); }
+      low = std::min(low, y + v3(parts[i]["min"]).y);
+    }
+    return low;
+  };
+  const float low0 = feetLow();
+  if (low0 > 1e8f) return;
+  for (size_t i = 0; i < parts.size(); i++) {
+    json& q = parts[i];
+    const std::string n = q.value("name", std::string());
+    if (inLeg(i)) {   // longer or shorter, under a narrower or wider body
+      scaleBox(q, vec3(1, L, 1));
+      if (parentOf(q).empty()) { vec3 pv = v3(q["pivot"]); pv.x *= G; q["pivot"] = j3(pv); }
+      else { vec3 pv = v3(q["pivot"]); pv.y *= L; q["pivot"] = j3(pv); }
+    } else if (n == "body") {   // slimmer or stouter, its underside kept on the tops of its legs
+      const float y0 = v3(q["min"]).y;
+      scaleBox(q, vec3(G, G, 1)); scaleKids(n, vec3(G, G, 1));
+      vec3 pv = v3(q["pivot"]); pv.y += y0 * (1 - G) - (std::fabs(G - 1) > 0.01f ? 0.6f / 16 : 0.f); q["pivot"] = j3(pv);
+    } else if (n == "head" && H != 1) { scaleBox(q, vec3(H)); scaleKids(n, vec3(H)); }
+    else if (n == "neck") { scaleBox(q, vec3(1, N, 1)); scaleKids(n, vec3(1, N, 1)); }
+    else if (n.rfind("tail", 0) == 0) { const vec3 e = glm::abs(v3(q["max"]) - v3(q["min"])); vec3 k(1); k[e.x >= e.y && e.x >= e.z ? 0 : e.y >= e.z ? 1 : 2] = T; scaleBox(q, k); }
+  }
+  const float delta = low0 - feetLow();   // (set down on the ground again)
+  for (json& q : parts) if (parentOf(q).empty()) { vec3 pv = v3(q["pivot"]); pv.y += delta; q["pivot"] = j3(pv); }
+  for (const char* f : {"hipY", "height", "bodyY"}) if (model.contains(f) && model[f].is_number()) model[f] = model[f].get<float>() + delta * 16;
+  if (model.contains("legH") && model["legH"].is_number()) model["legH"] = model["legH"].get<float>() * L;
+}
+}  // namespace
+
 bool farSpeciesJson(const std::string& key, i32 seed, json& mob, json& model) {
   std::string world; const PlanetRecord* rec = nullptr;
   const json* spp = speciesSpec(key, seed, world, rec);
@@ -399,6 +461,7 @@ bool farSpeciesJson(const std::string& key, i32 seed, json& mob, json& model) {
     model["lowPolyAs"] = modelKey != base && modelKey.rfind(base + "_", 0) == 0 ? json(base) : model["packBase"];
   model["farPalette"] = sp.value("palette", json::object());
   model["scale"] = std::round(model.value("scale", 1.0) * scale * 1000) / 1000;
+  if (sp.contains("sliders") && slidable(model, modelKey)) applySliders(model, sp["sliders"].value("build", 0.f), sp["sliders"].value("reach", 0.f));
   json& parts = model["parts"];
   const std::string backN = firstPart(parts, {"body", "thorax", "torso", "seg2", "cube"}), headN = firstPart(parts, {"head"});
   const json* back0 = backN.empty() ? nullptr : partNamed(parts, backN);

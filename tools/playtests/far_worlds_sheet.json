@@ -9,6 +9,68 @@
   {
    "wait": 10,
    "do": "creatureSheet",
+   "path": "build/tmp/far/shots/sheet_home.png",
+   "cell": [
+    260,
+    260
+   ],
+   "span": 2.6,
+   "rows": [
+    [
+     {
+      "type": "spider",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "cave_spider",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "gazelle",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "wolf",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "boar",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "brown_bear",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "crow",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     },
+     {
+      "type": "lobster",
+      "yaw": 135,
+      "look": 1,
+      "fit": true
+     }
+    ]
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "creatureSheet",
    "path": "build/tmp/far/shots/sheet_0.png",
    "cell": [
     260,

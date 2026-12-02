@@ -20,6 +20,7 @@
 #include "core/registry.h"
 #include "core/init.h"
 #include "gen/far_life.h"
+#include "common/noise.h"
 #include "gen/space_bodies.h"
 #include <set>
 #include <map>
@@ -271,7 +272,7 @@ int main(int argc, char** argv) {
     if (a == "--userdir" && i + 1 < argc) ud = argv[++i];
     else if (a == "--table") table = true;
     else if (a == "--far" && i + 1 < argc) farN = std::atoi(argv[++i]);
-    else if (a == "--far-seed" && i + 1 < argc) farSeed = std::atoi(argv[++i]);
+    else if (a == "--far-seed" && i + 1 < argc) { const std::string v = argv[++i]; farSeed = !v.empty() && (std::isdigit((unsigned char)v[0]) || v[0] == '-') ? std::atoi(v.c_str()) : seedFromString(v); }
     else only.push_back(a);
   }
   CoreOptions co; co.server = true; co.userDirOverride = ud;

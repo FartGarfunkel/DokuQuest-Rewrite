@@ -578,14 +578,21 @@ public:
     return true;
   }
   void findPad() const {
-    double best = 1e18; int bx = 0, bz = 0;
-    for (int i = 0; i < 64; i++) {   // (a spiral out from the middle: the first spot the middle itself)
-      const double r = i == 0 ? 0 : 6 + 2.2 * i, a = i * 2.39996;
-      const int x = (int)std::lround(std::cos(a) * r), z = (int)std::lround(std::sin(a) * r);
+    double best = 1e18; int bx = 0, bz = 0; bool good = false;
+    auto consider = [&](int x, int z) {
       double slope, sky;
-      if (!padLook(x, z, slope, sky)) continue;
-      const double score = slope + 120 * std::max(0.0, 0.85 - sky) + (slope > 20 ? 200 : 0) + (sky < 0.6 ? 400 : 0) + 0.04 * r;
-      if (score < best) { best = score; bx = x; bz = z; }
+      if (!padLook(x, z, slope, sky)) return;
+      const double r = std::sqrt((double)x * x + (double)z * z);
+      const double score = slope + 120 * std::max(0.0, 0.85 - sky) + (slope >= 19 ? 200 : 0) + (sky < 0.62 ? 400 : 0) + 0.04 * r;
+      if (score < best) { best = score; bx = x; bz = z; good = slope < 19 && sky >= 0.62; }
+    };
+    // a spiral out from the middle (the first spot the middle itself); on rough land, further out, then the best spots'
+    // own ground searched close round for the flat of it
+    for (int i = 0; i < 64; i++) { const double r = i == 0 ? 0 : 6 + 2.2 * i, a = i * 2.39996; consider((int)std::lround(std::cos(a) * r), (int)std::lround(std::sin(a) * r)); }
+    for (int i = 64; i < 192 && !good; i++) { const double r = 6 + 2.2 * i, a = i * 2.39996; consider((int)std::lround(std::cos(a) * r), (int)std::lround(std::sin(a) * r)); }
+    for (int pass = 0; pass < 3 && !good; pass++) {
+      const int cx = bx, cz = bz;
+      for (int dz = -6; dz <= 6; dz += 2) for (int dx = -6; dx <= 6; dx += 2) if (dx || dz) consider(cx + dx, cz + dz);
     }
     padX = bx; padZ = bz;
   }
