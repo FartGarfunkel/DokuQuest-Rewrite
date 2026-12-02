@@ -227,7 +227,7 @@ void buildSite(Level& lv, json& site) {
   }
   const int cy = groundOver(w, x, z, top + 2);
   if (cy >= 0) {
-    w.setBlock(x, cy, z, R.blockId("chest"), 0);
+    w.setBlock(x, cy, z, R.blockId(R.blockId("sk_cargo_crate") ? "sk_cargo_crate" : "chest"), 0);   // (a low-poly crate, opened where it stands: sim/prop_store.h)
     json items = json::array(); for (int i = 0; i < 27; i++) items.push_back(nullptr);
     int k = 0;
     for (const Repair& rp : repairs()) if (rp.site == n && !rp.part.empty() && R.item(rp.part)) items[k++] = ItemStack(rp.part, 1).toJson();
@@ -843,6 +843,8 @@ bool shipUse(UseCtx& u) {
   // the ship's beacon: back up to the pad, from anywhere in the home world
   const ItemDef* held = !p.held().empty() ? reg().item(p.held().id) : nullptr;
   if (held && held->has("shipBeacon")) {
+    // (aimed at a store, a crate or a locker, its use comes first: the beacon in hand doesn't stop your hands opening it)
+    if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("container")) return false;
     if (lv.isRemote()) return true;
     if (!shipWorld(lv) && !p.data.contains("ship")) { lv.fx->message(p.id, "It's silent: no ship answers"); return true; }
     if (p.realm == REALM_SHIP) { lv.fx->message(p.id, "You're aboard already"); return true; }

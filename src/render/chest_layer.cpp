@@ -20,6 +20,8 @@
 #include <cstring>
 #include "assets/local_models.h"
 #include "sim/hands.h"
+#include "sim/prop_store.h"
+#include "assets/prop_lowpoly.h"
 #include "render/hands_kit.h"
 #include "render/content_draw.h"
 #include "sim/physics.h"
@@ -184,18 +186,27 @@ ChestModels& cabinetModels(BlockId id) {
   return *(cache[k] = std::move(m));
 }
 bool isCabinetBlock(BlockId id) { const BlockDef& b = reg().block(id); return id && b.str("furniture") == "cabinet" && b.has("container"); }
+// a crate, a cargo container or a kit locker (sim/prop_store.h): render/prop_layer.cpp draws it and swings its lid or doors;
+// here only what lies in it, and the note inside its lid or door
+bool isPropStoreBlock(BlockId id) {
+  static std::vector<char> is; static size_t made = 0;
+  const Registry& R = reg();
+  if (made != R.blocks.size()) { is.assign(R.blocks.size(), 0); for (size_t i = 1; i < R.blocks.size(); i++) is[i] = R.blocks[i].has("container") && propStore(R.blocks[i].str("lowpoly")); made = R.blocks.size(); }
+  return id && id < is.size() && is[id];
+}
 
 // a chest (painted, ender, party) or a barrel: a store with a lid (a sealed barrel has none to lift); a cabinet (doors)
 bool isChest(BlockId id) {
   if (!id) return false;
   const BlockDef& b = reg().block(id);
-  if (isCabinetBlock(id)) return true;
+  if (isCabinetBlock(id) || isPropStoreBlock(id)) return true;
   const std::string& k = b.key;
   auto ends = [&](const char* e) { const size_t n = std::strlen(e); return k.size() >= n && k.compare(k.size() - n, n, e) == 0; };
   return b.render == Render::Cube && (ends("chest") || (ends("barrel") && b.has("container")));
 }
 
-struct DoorThing { ivec3 at; mat4 dm; VoxelLight L; float e; };   // a cupboard door's inside: its note and sort button (the hands-on chest lid's)
+struct DoorThing { ivec3 at; mat4 dm; VoxelLight L; float e; };
+struct PropNote { ivec3 at; vec3 rel; VoxelLight L; float open; };   // a crate's or a locker's note inside its lid or door   // a cupboard door's inside: its note and sort button (the hands-on chest lid's)
 struct Open { BlockId id = 0; int facing = 0, lidRow = 20; float t = 0, linger = 0; bool settling = false, mine = false, listed = false; };   // listed: left out of the mesh (drawn here)
 
 class ChestLayer : public RenderLayer {
@@ -208,6 +219,7 @@ public:
   std::vector<ivec3> lidOpen; float lidScanT = 0;
   std::vector<ivec3> coffins;   // open coffins: the mesher still draws them (lid hinged), this layer lays the things inside
   std::vector<DoorThing> doorThings;   // (lids left open about you)
+  std::vector<PropNote> propNotes;
 
   void update(GameSession& s, double dt) override {
     if (!s.player) return;
@@ -295,8 +307,10 @@ public:
     // ones listed are drawn open here, so a store is never drawn both shut by the mesher and open by this layer
     for (auto& [k, o] : open) o.listed = false;
     for (int pass = 0; pass < 2; pass++)
-      for (auto& [k, o] : open) if (!o.settling && !o.listed && (pass == 1 || o.mine) && n < CHEST_HIDE_MAX) {
-        g_chestHidden[n][0] = std::get<0>(k); g_chestHidden[n][1] = std::get<1>(k); g_chestHidden[n][2] = std::get<2>(k); n++; o.listed = true;
+      for (auto& [k, o] : open) if (!o.settling && !o.listed && (pass == 1 || o.mine) && (n < CHEST_HIDE_MAX || isPropStoreBlock(o.id))) {
+        o.listed = true;
+        if (isPropStoreBlock(o.id)) continue;   // (a prop: the mesher never drew it)
+        g_chestHidden[n][0] = std::get<0>(k); g_chestHidden[n][1] = std::get<1>(k); g_chestHidden[n][2] = std::get<2>(k); n++;
       }
     g_chestHiddenN = n;
   }
@@ -306,18 +320,26 @@ public:
     if (!nh || !s.level) return;
     // your own chest open in front of you: its well not so dark that its things are lost (a little light falls in);
     // the slot you point at (mouse or d-pad: ui/cinematic_table.cpp) has its thing lifted up to you, turning slowly
-    vec3 aim; const bool aiming = o.mine && cinematicAimPoint(aim);
-    if (o.mine) { L.block = std::max(L.block, 0.62f); L.sky = std::max(L.sky, 0.35f); }
+    vec3 aim; bool aiming = o.mine && cinematicAimPoint(aim);
+    // a crate or a locker you look into by hand: the thing at the spot you look at lifted up to you (as the chest scene lifts it)
+    const bool prop = isPropStoreBlock(o.id), looking = prop && s.target.hit && s.target.block == pos;
+    if (looking && !aiming) {
+      const int at = chestSlotAtRay(w, pos, vec3(s.player->pos.x, s.player->pos.y + s.player->eye, s.player->pos.z), lookVector(s.player->yaw, s.player->pitch));
+      if (at >= 0) { aim = chestSlotCenter(w, pos, at); aiming = true; }
+    }
+    if (o.mine || looking) { L.block = std::max(L.block, 0.62f); L.sky = std::max(L.sky, 0.35f); }
     const std::vector<ItemStack> items = chestHalfItems(*s.level, o.mine ? s.player : nullptr, w, pos);
     const int per = (int)items.size(), h = nh == 2 && hs[1] == pos ? 1 : 0;
     const float cs = chestSlotSize(w, pos);
+    const vec3 front = chestFront(w, pos);
+    const float turn = std::atan2(front.x, front.z);   // (laid square to its front, read from where you stand)
     for (int i = 0; i < per; i++) {
       const ItemStack& st = items[i];
       if (st.empty()) continue;
       const VoxelModel& im = itemModel(stackModelKey(st));
       if (!im.ready()) continue;
       const vec3 c = chestSlotCenter(w, hs[0], h * per + i) - vec3(pos);
-      const bool shelved = isCabinet(w, pos);   // (a cupboard's shelf: 3.5 px under the board above, one of it, kept under)
+      const bool shelved = chestShelved(w, pos);   // (a cupboard's or a locker's shelf: 3.5 px under the board above, one of it, kept under)
       const int layers = shelved ? 1 : st.n > 1 ? (st.n >= 16 ? 3 : 2) : 1;   // (a stack: a few of it piled)
       const bool lifted = aiming && glm::distance(c + vec3(pos), aim) < cs * 0.3f;
       // its own extent (a picture fills only part of its frame; a 3D one stands off its middle): sized to its slot
@@ -325,8 +347,9 @@ public:
       const bool cube = im.kind == VoxelModel::Block && !im.torch3d;
       if (lifted) {   // held up out of the well: bigger, turning, a gentle bob
         const float ext = std::max({hi.x - lo.x, hi.y - lo.y, hi.z - lo.z, 0.05f});
-        const float sc = (cube ? cs * 1.5f : cs * 2.0f) / ext;
-        mat4 im4 = glm::translate(m, c + vec3(0, cs * 1.0f + std::sin(time * 2.4f) * cs * 0.06f, 0));
+        const float sc = std::max(cube ? cs * 1.5f : cs * 2.0f, prop ? 0.2f : 0.f) / ext;   // (out of a crate's small spots: a hand's size)
+        const vec3 out = prop && shelved ? front * 0.22f : vec3(0);   // (off a locker's shelf: out toward you, clear of the shelf over it)
+        mat4 im4 = glm::translate(m, c + out + vec3(0, cs * 1.0f + std::sin(time * 2.4f) * cs * 0.06f, 0));
         im4 = glm::rotate(im4, time * 1.3f, vec3(0, 1, 0));
         im4 = glm::translate(glm::scale(im4, vec3(sc)), -ctr);
         VR.draw(im.gl, im4 * im.matrix(), VoxelLight{std::max(L.sky, 0.6f), std::max(L.block, 0.85f)}, vec4(0), itemGlints(st) ? 1.f : 0.f);
@@ -334,11 +357,12 @@ public:
       }
       for (int ly = 0; ly < layers; ly++) {
         mat4 im4 = glm::translate(m, c + vec3((ly & 1) * cs * 0.08f, 0.002f, (ly == 2) * -cs * 0.08f));
-        im4 = glm::rotate(im4, (o.facing & 3) * PI / 2 + ly * 0.35f, vec3(0, 1, 0));
-        if (cube) { const float k = shelved ? std::min(cs * 0.8f, 3.f / 16) : cs * 0.8f; im4 = glm::scale(glm::translate(im4, vec3(0, k * 0.52f + ly * cs * 0.55f, 0)), vec3(k)); }
+        im4 = glm::rotate(im4, turn + ly * 0.35f, vec3(0, 1, 0));
+        const float grow = prop ? 1.3f : 1.f, shelfH = prop ? 0.24f : 3.f / 16;   // (a crate's things heaped a little bigger than their spots; a locker's shelves are taller)
+        if (cube) { const float k = shelved ? std::min(cs * 0.8f * grow, shelfH) : cs * 0.8f * grow; im4 = glm::scale(glm::translate(im4, vec3(0, k * 0.52f + ly * cs * 0.55f, 0)), vec3(k)); }
         else {   // lying flat, filling its slot, resting on the floor (not sunk into it)
-          float sc = std::min(cs * 1.15f / std::max({hi.x - lo.x, hi.y - lo.y, 0.05f}), cs * 2.4f);
-          if (shelved) sc = std::min(sc, (3.f / 16) / std::max(hi.z - lo.z, 0.01f));   // (its height under the shelf above)
+          float sc = std::min(cs * 1.15f * grow / std::max({hi.x - lo.x, hi.y - lo.y, 0.05f}), cs * 2.4f * grow);
+          if (shelved) sc = std::min(sc, shelfH / std::max(hi.z - lo.z, 0.01f));   // (its height under the shelf above)
           im4 = glm::translate(im4, vec3(0, -lo.z * sc + ly * std::min((hi.z - lo.z) * sc * 0.9f, cs * 0.12f), 0));   // (a round thing piled sits on the last, not over the shelf above)
           im4 = glm::rotate(im4, -PI / 2, vec3(1, 0, 0));
           im4 = glm::translate(glm::scale(im4, vec3(sc)), vec3(-ctr.x, -ctr.y, 0));
@@ -356,6 +380,18 @@ public:
     for (auto& [k, o] : open) {
       if (!o.listed && !o.settling) continue;   // (past the list: the mesher still draws it, shut)
       const ivec3 pos(std::get<0>(k), std::get<1>(k), std::get<2>(k));
+      if (isPropStoreBlock(o.id)) {   // a crate's or a locker's things, once its lid or doors stand open (render/prop_layer.cpp)
+        const float opened = propOpenNow(pos);
+        if (o.settling || opened < 0.55f) continue;
+        const vec3 rel = f.cam.rel(glm::dvec3(pos));
+        if (!f.cam.frustum.sphere(rel + vec3(0.5f), 1.2f)) continue;
+        if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
+        const u8 l = aroundAirLight(w, pos.x, pos.y, pos.z);
+        const VoxelLight L{(l >> 4) / 15.f, (l & 15) / 15.f};
+        drawInside(s, w, VR, o, pos, glm::translate(mat4(1), rel), L, (float)f.time);   // (its slots are where the prop stands: sim/prop_store.h)
+        if (s.app.settings.handsStations) propNotes.push_back({pos, rel, L, opened});
+        continue;
+      }
       if (isCabinetBlock(o.id)) {   // its door swings out on its left edge (as you face it); the shelves inside
         ChestModels& cab = cabinetModels(o.id);
         if (!cab.base.ready()) continue;
@@ -448,6 +484,46 @@ public:
         cd.end();
       }
       doorThings.clear();
+    }
+    // a crate's or a locker's manifest inside its lid or its left door: the name of what you look at in it
+    if (!propNotes.empty()) {
+      ContentDraw& cd = contentDraw();
+      if (cd.begin(f, f.cam.viewProj)) {
+        const vec3 eye(s.player->pos.x, s.player->pos.y + s.player->eye, s.player->pos.z);
+        const vec3 dir = lookVector(s.player->yaw, s.player->pitch);
+        for (const PropNote& pn : propNotes) {
+          const std::string prop = reg().block(w.getBlock(pn.at.x, pn.at.y, pn.at.z)).str("lowpoly");
+          const PropOpening* op = propOpening(prop); const PropStore* ps = propStore(prop);
+          if (!op || !ps) continue;
+          const float e = pn.open * pn.open * (3 - 2 * pn.open);   // (eased as render/prop_layer.cpp swings it)
+          const mat4 turn = glm::rotate(mat4(1), propLidSideNow(pn.at) * PI / 2, vec3(0, 1, 0));   // (a lid lifts on the edge away from its opener)
+          const mat4 pm = glm::translate(mat4(1), pn.rel) * propStoreMatrix(w, pn.at) * turn * propPartMatrix(*op, 0, e) * glm::inverse(turn);   // (the lid; a locker's left door)
+          const vec2 light(pn.L.sky, std::max(pn.L.block, 0.3f));
+          TPose tp; mat4 paper;
+          float cx = 8, maxW = 10, big = 0.0075f;
+          if (op->doors) {   // on the door's inside (x -0.46..0 of its front, facing in), high on it; written to be read from in front of it
+            paper = pm * glm::translate(mat4(1), vec3(-0.23f, 0.12f, 0.326f)) * glm::rotate(mat4(1), PI, vec3(0, 1, 0)) * glm::scale(mat4(1), vec3(0.34f, 0.4f, 1));
+            mat4 R(1); R[0] = vec4(1, 0, 0, 0); R[1] = vec4(0, 0, -1, 0); R[2] = vec4(0, 1, 0, 0);   // (the writing's across, out of the door and up it)
+            tp.m = pm * glm::translate(mat4(1), vec3(-0.73f, -0.38f, 0.326f)) * R;
+            maxW = 5.5f; big = 0.005f;
+          } else {   // on the lid's underside, its top toward the lid's front edge (up, when the lid is thrown back)
+            paper = pm * glm::translate(mat4(1), vec3(0, op->splitY - 0.004f, 0)) * glm::rotate(mat4(1), PI / 2, vec3(1, 0, 0)) * glm::scale(mat4(1), vec3(0.62f, 0.5f, 1));
+            tp.m = pm * glm::translate(mat4(1), vec3(0.5f, op->splitY - 0.004f, -0.5f)) * glm::rotate(mat4(1), PI, vec3(0, 0, 1));   // (out of the underside, its letters' up toward the free edge)
+          }
+          cd.picture(mapPaperTexture(), paper, vec4(0, 0, 1, 1), vec4(1), light, true);
+          if (!(s.target.hit && s.target.block == pn.at)) continue;
+          const int slot = chestSlotAtRay(w, pn.at, eye, dir);
+          const std::vector<ItemStack> v = chestHalfItems(*s.level, s.player, w, pn.at);
+          if (slot < 0 || slot >= (int)v.size() || v[slot].empty()) continue;
+          const std::vector<std::string> lines = itemTooltipLines(v[slot]);
+          const vec4 ink(0.15f, 0.1f, 0.05f, 1);
+          handsText(cd, tp, cx, 0.002f, 10.5f, lines[0], big, maxW, ink, light);   // (higher on the page further along z)
+          if (lines.size() > 1) handsText(cd, tp, cx, 0.002f, 8.f, lines[1], big * 0.65f, maxW, ink, light);
+          handsText(cd, tp, cx, 0.002f, 5.5f, "\xC3\x97" + std::to_string(v[slot].n), big * 0.8f, maxW, ink, light);
+        }
+        cd.end();
+      }
+      propNotes.clear();
     }
   }
 };
