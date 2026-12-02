@@ -67,5 +67,10 @@ bool trailArenaOf(i32 seed, const std::string& starKey, int nWorlds, TrailArena&
 // a system's planets (its worlds less its moons: the arena stands on a planet), the count to give trailArenaOf
 int trailPlanetsOf(const struct StarSystem& S);
 json trailArenaPlace(const TrailArena& a);   // as a card's place: {kind: "arena", x, z, r, step, guardian}
+// the kind of world its guardian belongs on, forced on the arena's world's record (gen/planet_record.h PlanetAddress force):
+// the Dune Maw's dunes, the Hollow Mother's glacier, the Forge Titan's lava plains, the Swarm Mother's egg-fields, the Bloom
+// Queen's mushroom forest, the Geode Choir's crystal spikes, the Pale Colossus's dead craters, the Lantern Stalker's jungle,
+// the Starheart Engine's shards; the Centre's bone spires
+json trailWorldForce(int k);
 
 } // namespace dq

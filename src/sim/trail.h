@@ -59,7 +59,9 @@ std::string trailNextHop(Level& lv);
 bool trailBeamSpot(Level& lv, int realm, vec3& at);
 
 // ---- the Rift Compass ----
-bool trailSetFragment(Level& lv, Player& p);   // the fragment in hand (or in the pack) set in the compass the player carries
+// the fragment in hand (or in the pack) set in the compass the player carries, or (atPanel) in the ship's Rift Compass
+// panel it was used on
+bool trailSetFragment(Level& lv, Player& p, bool atPanel = false);
 struct TrailBearing {
   bool ok = false;      // something to point at
   int step = 0;         // its step (1..10)
