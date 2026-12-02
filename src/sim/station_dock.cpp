@@ -13,14 +13,15 @@ namespace {
 float smooth(float t) { t = std::clamp(t, 0.f, 1.f); return t * t * (3 - 2 * t); }
 }
 
-DockPose dockPath(float u, int pad) {
+DockPose dockPath(float u, int pad, int lane) {
   u = std::clamp(u, 0.f, 1.f);
   const ivec3 pc = stationPadCentre(std::clamp(pad, 0, 3));
   const float D = (float)STATION_DECK_Y, mouth = (float)(ST_MOUTH_Z - 2);
   const float fly = D + 10 - SHIP_DECK_Y, rest = D + 3 - SHIP_DECK_Y;   // (the deck mid-tube in flight; three over the pad landed)
   struct K { float u; vec3 p; };
-  const K keys[] = {{0.f, vec3(0, fly + 40, mouth - 1800)}, {0.5f, vec3(0, fly, mouth - 260)}, {0.66f, vec3(0, fly, mouth)},
-                    {0.78f, vec3(0, fly, (float)ST_TUBE_Z1)}, {0.9f, vec3((float)pc.x, rest + 9, (float)pc.z)}, {1.f, vec3((float)pc.x, rest, (float)pc.z)}};
+  const float lx = 9.f * (float)lane;   // (its lane)
+  const K keys[] = {{0.f, vec3(lx * 4, fly + 40, mouth - 1800)}, {0.5f, vec3(lx, fly, mouth - 260)}, {0.66f, vec3(lx, fly, mouth)},
+                    {0.78f, vec3(lx, fly, (float)ST_TUBE_Z1)}, {0.9f, vec3((float)pc.x, rest + 9, (float)pc.z)}, {1.f, vec3((float)pc.x, rest, (float)pc.z)}};
   DockPose P; P.yaw = PI;
   for (int i = 0; i + 1 < (int)(sizeof(keys) / sizeof(keys[0])); i++) {
     if (u > keys[i + 1].u) continue;
@@ -58,7 +59,7 @@ bool shipStationPose(const LevelInfo& info, std::string& station, DockPose& pose
     }
     if (stationRealmOfKey(orbit) >= 0 && t < DOCK_LEAVE_S) {   // leaving: lifting off, turning to the mouth, out the way it came
       const float u = 1.f - (float)(t / DOCK_LEAVE_S) * 0.66f;
-      station = orbit; pose = dockPath(u, STATION_BUILD_PAD);
+      station = orbit; pose = dockPath(u, STATION_BUILD_PAD, +1);
       pose.yaw = PI * smooth((u - 0.9f) / 0.1f);
       return true;
     }

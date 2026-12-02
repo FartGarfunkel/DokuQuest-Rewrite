@@ -19,7 +19,8 @@ constexpr float DOCK_ARRIVE_S = 20.f;   // the trip's last seconds: in from far 
 constexpr float DOCK_LEAVE_S = 16.f;    // off the pad and out past the approach point
 struct DockPose { vec3 origin{0}; float yaw = 0; float pitch = 0; };
 // a ship's pose on the way in to pad `pad` (0..3), u from 0 (far out) to 1 (settled); leaving is the way in backwards
-DockPose dockPath(float u, int pad);
+// lane: -1 the way in (the tube's left as you come in), +1 the way out (the other side), so ships coming and going pass
+DockPose dockPath(float u, int pad, int lane = -1);
 // your ship and a station: the station it's arriving at or docked at, and its pose there now (false: neither: in orbit
 // over a world, under way elsewhere, or still far off on the trip)
 bool shipStationPose(const LevelInfo& info, std::string& station, DockPose& pose);

@@ -16,6 +16,7 @@
 #include "render/sky.h"
 #include "sim/station_kind.h"
 #include "sim/station_dock.h"
+#include "sim/station_traffic.h"
 #include "sim/system_model.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -39,7 +40,7 @@ public:
     Level& lv = *s.level;
     const int realm = s.player->realm;
     const std::string here = stationKeyOfRealm(realm);
-    if (!here.empty()) { drawHome(s, f, here); drawDockedShip(s, f, here); return; }
+    if (!here.empty()) { drawHome(s, f, here); drawDockedShip(s, f, here); drawTraffic(s, f, here, glm::translate(mat4(1), f.cam.rel(glm::dvec3(0, dimBase(DIM_OVERWORLD), 0))), false, 1.f, vec2(0, 1), true); return; }
     std::string st; DockPose pose;
     if (realm == REALM_SHIP && shipStationPose(lv.info, st, pose)) { drawFromShip(s, f, st, pose); return; }
     drawSky(s, f);
@@ -69,6 +70,32 @@ private:
     B->body.draw();
     if (B->hasShell) B->shell.draw();
     if (!cull) glDisable(GL_CULL_FACE);
+    drawTraffic(s, f, key, toShip, true, kk, vec2(std::max(0.f, dc - S.radius) * kk, (dc + S.radius) * kk), inside);   // (the other ships round you)
+  }
+  // the station's traffic (sim/station_traffic.h): each ship where it is on its round. stationTo: the station's frame -> the
+  // camera's; far: drawn shrunk about the eye by kk into the depth band (seen from your ship), else at full size
+  void drawTraffic(GameSession& s, const FrameCtx& f, const std::string& key, const mat4& stationTo, bool far, float kk, vec2 range, bool inside) {
+    const auto T = stationTraffic(s.level->info, key);
+    if (T.empty()) return;
+    const vec3 eye = vec3(f.cam.pos - f.cam.origin);
+    const SkyEnv& e = skyOf(f);
+    for (const TrafficShip& t : T) {
+      const hull::Model* M = hull::shipHull(t.design, t.seed);
+      if (!M) continue;
+      Built* B = meshForModel(s, M, "ship:" + t.design + "#" + std::to_string(t.seed));
+      if (!B) continue;
+      const mat4 R = glm::rotate(mat4(1), t.pose.yaw, vec3(0, 1, 0)) * glm::rotate(mat4(1), t.pose.pitch, vec3(1, 0, 0));
+      mat4 model = stationTo * glm::translate(mat4(1), t.pose.origin) * R;
+      if (far) model = glm::translate(mat4(1), eye) * glm::scale(mat4(1), vec3(kk)) * glm::translate(mat4(1), -eye) * model;
+      const vec3 mid = vec3(model * vec4((M->lo + M->hi) * 0.5f, 1));
+      if (!f.cam.frustum.sphere(mid, glm::length(M->hi - M->lo) * 0.5f * (far ? kk : 1.f) + 2)) continue;
+      GLboolean cull = glIsEnabled(GL_CULL_FACE);
+      begin(s, f, inside ? 0.15f : 1.f, glm::mix(vec3(1), e.sysLight, 0.35f), far, range, inside ? 1.0f : 0.6f);
+      if (!far) shader.set("uFog", 1.f);
+      shader.set("uModel", model);
+      B->body.draw();
+      if (!cull) glDisable(GL_CULL_FACE);
+    }
   }
   // in a station's realm: your ship on the build pad while it's docked (or on its way in and out through the hangar)
   void drawDockedShip(GameSession& s, const FrameCtx& f, const std::string& here) {

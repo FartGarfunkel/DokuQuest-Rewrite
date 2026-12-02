@@ -13,6 +13,7 @@
 #include "render/skin_mesh.h"
 #include "sim/rooms.h"
 #include "sim/station_dock.h"
+#include "sim/station_traffic.h"
 #include "sim/ship_workshop.h"
 #include "gen/ship_realm.h"
 #include <map>
@@ -212,7 +213,7 @@ int main(int argc, char** argv) {
   {
     const DockPose a = dockPath(0, STATION_BUILD_PAD), z = dockPath(1, STATION_BUILD_PAD);
     ShipBuildSite site; stationBuildSite("waystation", site);
-    check(a.origin.z < ST_MOUTH_Z - 1000 && std::fabs(a.origin.x) < 1, "the way in starts far out on the station's axis, in front of the mouth");
+    check(a.origin.z < ST_MOUTH_Z - 1000 && std::fabs(a.origin.x) < 40, "the way in starts far out along the station's axis (in its lane), in front of the mouth");
     check(glm::distance(z.origin, site.shipOrigin) < 0.01f && std::fabs(z.yaw - site.yaw) < 0.01f, "...and ends settled on the build pad, where the workshop works on it");
     bool clear = true; float worst = 1e9f;
     for (int i = 0; i <= 400; i++) {
@@ -238,6 +239,45 @@ int main(int argc, char** argv) {
     check(shipStationPose(li, st, p) && glm::distance(p.origin, site.shipOrigin) < 0.01f, "docked: on the build pad");
     li.data = json{{"ship", {{"orbit", "waystation"}, {"travel", {{"to", "home"}, {"t", 8.0}, {"cruise", 8.0}}}}}};
     check(shipStationPose(li, st, p) && p.origin.z < (float)ST_TUBE_Z1 && std::fabs(p.yaw) < 0.01f, "leaving: out through the tube, its bow to the mouth");
+  }
+
+  // ---- the traffic (sim/station_traffic.h): ships coming and going at the other pads, on the way in and out
+  {
+    LevelInfo li; li.seed = 77; li.day = 2;
+    bool buildFree = true, onePerPad = true, clear = true, lanes = true;
+    std::set<std::pair<int, int>> phases; std::set<std::string> looks;
+    int samples = 0, ships = 0;
+    for (int s = 0; s < (int)(TRAFFIC_ROUND * 3); s++) {
+      li.time = s;
+      const auto T = stationTraffic(li, "waystation");
+      std::set<int> pads;
+      samples++; ships += (int)T.size();
+      for (const TrafficShip& t : T) {
+        buildFree &= t.pad != STATION_BUILD_PAD;
+        onePerPad &= pads.insert(t.pad).second;
+        phases.insert({t.pad, (int)t.phase});
+        looks.insert(t.design + "#" + std::to_string(t.seed));
+        const vec3 deck = t.pose.origin + vec3(0, SHIP_DECK_Y, 0);
+        if (deck.z >= ST_MOUTH_Z - 2) {
+          const bool tube = deck.z <= ST_TUBE_Z1 + 1 && std::fabs(deck.x) < ST_TUBE_HX - 4;
+          const bool hang = deck.z >= ST_HANGAR_Z0 - 1 && deck.z <= ST_HANGAR_Z1 && std::fabs(deck.x) < ST_HANGAR_HX - ST_DECK_W;
+          clear &= (tube || hang) && deck.y - 3 >= STATION_DECK_Y - 0.01f;
+        }
+      }
+      for (size_t i = 0; i < T.size(); i++) for (size_t j = i + 1; j < T.size(); j++) {   // (two in the tube at once: apart, or in their own lanes)
+        const vec3 a = T[i].pose.origin, b = T[j].pose.origin;
+        if (a.z < ST_TUBE_Z1 && b.z < ST_TUBE_Z1 && a.z > ST_MOUTH_Z - 300 && b.z > ST_MOUTH_Z - 300 && glm::distance(a, b) < 14.f) lanes = false;
+      }
+    }
+    check(buildFree, "the traffic never takes the build pad (it's your ship's)");
+    check(onePerPad, "one ship a pad at a time");
+    check(phases.size() == 9, "every other pad sees ships come in, sit and leave (" + std::to_string(phases.size()) + " of 9)");
+    check(clear, "inside, every ship stays in the tube's and hangar's air");
+    check(lanes, "ships meeting in the tube pass in their own lanes");
+    check(looks.size() >= 3, "they differ (" + std::to_string(looks.size()) + " looks over three rounds)");
+    check(ships > samples / 2, "the hangar's busy: " + std::to_string(ships * 100 / std::max(1, samples)) + " ships a hundred moments");
+    li.time = 40; const auto A = stationTraffic(li, "waystation"); const auto B = stationTraffic(li, "waystation");
+    check(A.size() == B.size() && (A.empty() || glm::distance(A[0].pose.origin, B[0].pose.origin) < 1e-4f), "the same moment, the same ships in the same places (for everyone)");
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);

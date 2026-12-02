@@ -1,0 +1,26 @@
+// sim/station_traffic.h — the ships that come and go at a station (docs/research/OPEN_SPACE_NOTES.md 1.8 traffic): each of
+// its pads but the build pad has its own round, worked out from the world's clock (so everyone sees the same ships in
+// the same places, nothing to send or save): a ship comes in from far out along the station's one way in
+// (sim/station_dock.h), through the mouth and the tube, settles on its pad, sits there a while, lifts off, turns to the
+// mouth and goes out the way it came; then the pad stands empty a while before the next. Each round's ship is one of the
+// ship designs with an outside, its modules' variants picked by the round (so they differ), and a name.
+#pragma once
+#include "sim/station_dock.h"
+#include <string>
+#include <vector>
+
+namespace dq {
+
+constexpr double TRAFFIC_ROUND = 170.0;   // seconds: a pad's round (in, sat, out, empty)
+struct TrafficShip {
+  int pad = 0;
+  std::string design;   // the ship design its outside is built from
+  int seed = 0;         // its modules' variants (assets/ship_hull.h shipHull(design, seed))
+  std::string name;
+  DockPose pose;
+  enum Phase { ARRIVING, SAT, LEAVING } phase = SAT;
+};
+// the ships at or on their way to and from a station now (+ ahead seconds)
+std::vector<TrafficShip> stationTraffic(const LevelInfo& info, const std::string& station, double ahead = 0);
+
+} // namespace dq
