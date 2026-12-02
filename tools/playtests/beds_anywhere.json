@@ -57,7 +57,7 @@
   {"wait": 30, "secs": 3, "do": "expect", "realm": 5, "pos": [2, 0, 1], "rel": true, "within": 3},
   {"do": "save"},
   {"wait": 30, "do": "leave"},
-  {"wait": 60, "do": "open", "world": "W"},
+  {"wait": 60, "do": "open"},
   {"wait": 200, "secs": 4, "do": "expect", "spawnRealm": 5},
   {"do": "kill"},
   {"wait": 120, "do": "expect", "screen": "death"},

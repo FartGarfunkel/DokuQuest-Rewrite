@@ -163,15 +163,16 @@ bool oskFrame(Osk& k, const OskPad& pad, bool padInUse, float dt, ImFont* font, 
   p0 = ImVec2(std::round(p0.x), std::round(p0.y));
   const ImVec2 p1 = p0 + ImVec2(W, H);
   dropShadow(dl, p0, p1, 4 * z, 10 * z, 0.5f);
-  dl->AddRectFilled(p0, p1, col::pn);
-  bevel(dl, p0, p1, col::pnHi, col::pnLo, 2 * z);
-  dl->AddRect(p0 - ImVec2(1, 1), p1 + ImVec2(1, 1), col::black, 0, 0, 1);
+  // the tablet's glass: a deep pane with its lit rim
+  dl->AddRectFilled(p0, p1, IM_COL32(8, 40, 90, 238), 8 * z);
+  dl->AddRectFilledMultiColor(ImVec2(p0.x + 6 * z, p0.y + 1), ImVec2(p1.x - 6 * z, p0.y + (p1.y - p0.y) * 0.3f), IM_COL32(150, 215, 255, 28), IM_COL32(150, 215, 255, 28), IM_COL32(150, 215, 255, 0), IM_COL32(150, 215, 255, 0));
+  glowRect(dl, p0, p1, 8 * z, IM_COL32(110, 215, 255, 220), std::max(1.f, 1.1f * z), 3 * z);
 
   // what the box holds, with the cursor
   {
     ImVec2 b0 = p0 + ImVec2(padPx, padPx), b1 = ImVec2(p1.x - padPx, b0.y + previewH);
-    dl->AddRectFilled(b0, b1, col::sl);
-    bevel(dl, b0, b1, col::slLo, col::slHi, 2 * z);
+    dl->AddRectFilled(b0, b1, GLASS_FIELD, 4 * z);
+    dl->AddRect(b0, b1, GLASS_EDGE, 4 * z, 0, std::max(1.f, z));
     const ImGuiInputTextState& st = g.InputTextState;
     const char* t = st.TextA.Data ? st.TextA.Data : "";
     const int len = std::min(st.TextLen, std::max(0, st.TextA.Size - 1));
@@ -192,9 +193,9 @@ bool oskFrame(Osk& k, const OskPad& pad, bool padInUse, float dt, ImFont* font, 
     const float off = wb > avail * 0.85f ? avail * 0.85f - wb : 0;
     ImVec2 tp(b0.x + 8 * z + off, b0.y + (previewH - fs) * 0.5f);
     dl->PushClipRect(b0 + ImVec2(4 * z, 0), b1 - ImVec2(4 * z, 0), true);
-    dl->AddText(font, fs, ImVec2(std::round(tp.x), std::round(tp.y)), col::text, before.c_str());
-    dl->AddText(font, fs, ImVec2(std::round(tp.x + wb), std::round(tp.y)), col::text, after.c_str());
-    if (std::fmod(ImGui::GetTime(), 1.0) < 0.6) dl->AddRectFilled(ImVec2(tp.x + wb, tp.y), ImVec2(tp.x + wb + std::max(1.f, 2 * z), tp.y + fs), col::ember);
+    dl->AddText(font, fs, ImVec2(std::round(tp.x), std::round(tp.y)), GLASS_TEXT, before.c_str());
+    dl->AddText(font, fs, ImVec2(std::round(tp.x + wb), std::round(tp.y)), GLASS_TEXT, after.c_str());
+    if (std::fmod(ImGui::GetTime(), 1.0) < 0.6) dl->AddRectFilled(ImVec2(tp.x + wb, tp.y), ImVec2(tp.x + wb + std::max(1.f, 2 * z), tp.y + fs), GLASS_CYAN);
     dl->PopClipRect();
   }
 
@@ -205,12 +206,12 @@ bool oskFrame(Osk& k, const OskPad& pad, bool padInUse, float dt, ImFont* font, 
     ImVec2 a(p0.x + padPx + x * (unit + gap), ky0 + r * (keyH + gap));
     ImVec2 b(a.x + w * unit + (w - 1) * gap, a.y + keyH);
     const bool hot = r == k.row && c == k.col;
-    btnFace(dl, a, b, hot, hot && pad.down[0]);
-    if (hot) dl->AddRect(a - ImVec2(1, 1) * z, b + ImVec2(1, 1) * z, col::ember, 3 * z, 0, 2 * z);
-    char buf[8]; const char* label = buf; ImU32 fg = hot ? col::ember : col::text;
+    glassKey(dl, a, b, hot && pad.down[0], hot, 4 * z);
+    if (hot) glowRect(dl, a, b, 4 * z, IM_COL32(150, 235, 255, 230), std::max(1.f, 1.2f * z), 2.5f * z);
+    char buf[8]; const char* label = buf; ImU32 fg = hot ? IM_COL32(255, 255, 255, 255) : GLASS_TEXT;
     if (r < 4) { u32 ch = pageChar(k.page, r, c); ImTextCharToUtf8(buf, k.shift ? upper(ch) : ch); }
     else switch (BOTTOM[c].kind) {
-      case K_SHIFT: label = k.shift == 2 ? "CAPS" : "Shift"; if (k.shift) fg = col::gold; break;
+      case K_SHIFT: label = k.shift == 2 ? "CAPS" : "Shift"; if (k.shift) fg = IM_COL32(255, 217, 135, 255); break;
       case K_PAGE: label = PAGE_NAME[(k.page + 1) % 3]; break;
       case K_SPACE: label = "Space"; break;
       case K_LEFT: label = "\xE2\x86\x90"; break;
@@ -221,11 +222,11 @@ bool oskFrame(Osk& k, const OskPad& pad, bool padInUse, float dt, ImFont* font, 
     }
     ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0, label);
     ImVec2 tp(std::round((a.x + b.x - ts.x) * 0.5f), std::round((a.y + b.y - ts.y) * 0.5f) - (hot && pad.down[0] ? 0 : 1 * z));
-    dl->AddText(font, fs, tp + ImVec2(1, 1) * z, IM_COL32(0, 0, 0, 160), label);
+    dl->AddText(font, fs, tp + ImVec2(1, 1) * z, IM_COL32(0, 14, 34, 180), label);
     dl->AddText(font, fs, tp, fg, label);
   }
   // what the buttons do
-  dl->AddText(font, small, ImVec2(p0.x + padPx, p1.y - padPx - hintsH), col::muted, hints.c_str(), nullptr, W - 2 * padPx);
+  dl->AddText(font, small, ImVec2(p0.x + padPx, p1.y - padPx - hintsH), GLASS_DIM, hints.c_str(), nullptr, W - 2 * padPx);
   return true;
 }
 

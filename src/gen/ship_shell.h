@@ -14,7 +14,8 @@
 //     wall       a bulkhead across at z (block), open |x| <= open[0] below y = open[1]
 //     door       a doorway in the side wall (side -1 port, +1 starboard) over z0..z1, h high, its top corners cut by cut:
 //                air curtains, each a doorway cell
-//     cells      cells at each [x, y, z] of `at`: a block (block, meta), or by kind (a module drawn as a low-poly mesh
+//     cells      cells at each [x, y, z] of `at` (or, fromAt, one at y under the mount's own "at" [x, z]: a lift's hatch
+//                under its platform): a block (block, meta), or by kind (a module drawn as a low-poly mesh
 //                inside and out keeps blocks only for its deck and its collision and air):
 //                  "deck"     the template's deck block (placeable on: benches, fittings)
 //                  "air"      the room's air
@@ -22,6 +23,10 @@
 //                  "seal"     the same, kept apart by name for an invisible pane the air stops at (a glass panel's cell)
 //                  "doorway"  an air curtain you walk through, a doorway cell (the hull leaves it open)
 //                  "block"    the cell's block by key (the default when "block" is given)
+//     shape      a module drawn as one low-poly mesh inside and out (its params' "shape": gen/module_shape.h): the room's
+//                air, and round it what the game needs underneath, never drawn: the deck you stand and build on and the
+//                light-tight cells for collision and air (hull, default sk_hull_cell), the cells under its glass (glass,
+//                default sk_glass_cell: the daylight let in); the bulkhead across its flange but the doorway
 #pragma once
 #include "common/common.h"
 #include "sim/ship_modules.h"

@@ -275,7 +275,17 @@ public:
     worlds = listWorlds(); form.init(json(), false, nullptr, nullptr);
     view = startSettings ? SETTINGS : LIST; selected = worlds.empty() ? -1 : 0;
   }
-  bool startSettings = false;
+  bool startSettings = false, importFocus = false;
+  // (playtests and shots: create, settings + page, import, rename, delete (the first world), list)
+  bool showView(App&, const std::string& v, int page) override {
+    if (v == "list") view = LIST;
+    else if (v == "create") { view = CREATE; msg.clear(); name = "New World"; seed.clear(); mode = 0; wtype = 0; underDepth = 4; form.init(json(), false, nullptr, nullptr); }
+    else if (v == "settings") { if (view != CREATE) showView(app(), "create", 0); setKit.page = page; view = SETTINGS; }
+    else if (v == "import") { view = IMPORT; msg.clear(); importFocus = true; }
+    else if ((v == "rename" || v == "delete") && !worlds.empty()) { selected = 0; if (v == "rename") renameTo = worlds[0].level.value("name", std::string("World")); view = v == "rename" ? RENAME : DELETE; }
+    else return false;
+    return true;
+  }
   bool onBack(App&) override {
     if (backConsumedByText()) return true;
     if (view == SETTINGS) { view = CREATE; return true; }
@@ -390,7 +400,7 @@ public:
     bool cheats = form.rules.value("commands", false);
     if (kit.buttonAt(cheats ? "Cheats: ON###cheats" : "Cheats: OFF###cheats", ImVec2(cx + 2 * U, 124 * U), 98, 20, mode == 2)) form.rules["commands"] = !cheats;
     if (kit.buttonAt("World Settings", ImVec2(cx - 100 * U, 148 * U), 200, 20)) { setKit.page = 0; view = SETTINGS; }
-    if (kit.buttonAt("Import World File", ImVec2(cx - 100 * U, 172 * U), 200, 20)) { view = IMPORT; msg.clear(); }
+    if (kit.buttonAt("Import World File", ImVec2(cx - 100 * U, 172 * U), 200, 20)) { view = IMPORT; msg.clear(); importFocus = true; }
     float yc = std::max(a.height / 4.f + 116 * U, 200 * U);
     if (kit.buttonAt("Create New World", ImVec2(cx - 100 * U, yc), 200, 20)) createWorld(a);
     if (kit.buttonAt("Cancel##create", ImVec2(cx - 100 * U, yc + 24 * U), 200, 20)) view = LIST;
@@ -414,10 +424,12 @@ public:
     fs::path dir = userSub("backups");
     kit.note("World backups (.zip) in " + dir.string() + ". Put a backup there to bring it in.");
     std::error_code ec; int n = 0;
+    const bool focusNow = importFocus && (navVisible() || a.input.usingPad()); importFocus = false;   // (the pad's first highlight: the first backup, or Cancel)
     for (auto& e : fs::directory_iterator(dir, ec)) {
       if (!e.is_regular_file() || e.path().extension() != ".zip") continue;
       n++;
       std::string fn = e.path().filename().string();
+      if (focusNow && n == 1) { ImGui::SetKeyboardFocusHere(); ImGui::SetNavCursorVisible(true); }
       if (kit.listRow(fn.c_str(), 20, false, nullptr, 270)) {
         std::string nm, err;
         if (importWorldZip(e.path(), nm, err)) { msg = "Imported \xE2\x80\x9C" + nm + "\xE2\x80\x9D."; worlds = listWorlds(); view = LIST; }
@@ -428,6 +440,7 @@ public:
     if (!n) kit.note("No backups found yet.");
     if (!msg.empty()) kit.note(msg);
     kit.endContent();
+    if (focusNow && !n) { ImGui::SetKeyboardFocusHere(); ImGui::SetNavCursorVisible(true); }
     int f = kit.footer({"Cancel"});
     kit.end();
     if (f == 0) view = CREATE;

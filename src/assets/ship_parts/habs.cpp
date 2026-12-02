@@ -1,4 +1,13 @@
 // assets/ship_parts/habs.cpp — the hab family (spine modules: the rooms between the cockpit and the engines).
+//   hab_core     the reference's 1x2 room core measured (tools/port/ship_parts/habs.py, tools/port/ship_measure.py): one mesh
+//                inside and out lofted through its shape (module_mesh.h), the room an octagon under timber; its outside the
+//                reference's ring in the kit's language (ringOutside: plate columns, shoulders, frame rings, grooves, hatch
+//                plates, rails); the big octagonal doorway in its port flank near its back with the ramp (a moving part), a
+//                bay inside it where the room's curved wall gives way to the doorway's flat reveal; both ends open (the
+//                cockpit's and the engine room's bulkheads meet its room).
+//                params: outline, keel, shape (gen/module_shape.h), silhouette, frames, grooves, hatches (metres from its
+//                back), rails [x, half width, foot] (metres), flankSeed, door [side, z0, z1, aperture height] (blocks from its
+//                fore cell), doorThick, doorFoot, doorProud, rampLen
 //   hab_portal   the owner's example's body: plated flanks in tall columns, the big octagonal doorway with its ramp (a
 //                moving part: let down landed, stowed under the deck in flight), window strips, shoulders, a roof of
 //                stepped segments, a mast, the belly's beacon.
@@ -6,10 +15,87 @@
 //                windows [[side, z0, z1, y0, y1]...], roofSteps (the spine's segments' heights, fore to aft), roofW (their width), roofEnd (where the
 //                roof run stops: the cowl over the engines takes it from there), flankSeed, mast [x, z]
 #include "assets/ship_parts/families.h"
+#include "assets/ship_parts/module_mesh.h"
 #include "assets/ship_hull.h"
 
 namespace dq::hull {
 namespace {
+
+void habCore(Builder& b, PartCtx& c) {
+  mshape::Shape S;
+  if (!c.p.contains("shape") || !mshape::shapeFrom(c.p["shape"], c.z0, S)) return;
+  std::vector<vec2> h;
+  if (!mshape::sectionAt(S, (S.zBack() + S.zNose()) * 0.5f, false, h) || h.size() < 5) return;
+  std::vector<vec2> hi;
+  mshape::sectionAt(S, (S.zBack() + S.zNose()) * 0.5f, true, hi);
+  moduleMesh(b, S, roomCoreLook());
+  RingSpec r = ringSpecOf(c.p, S);
+  r.lightCols = 0.12f; r.louvreCols = 0.07f;   // (the cabin's flanks: big plain plates, a light pair or a louvre now and then)
+  // ---- the doorway: the big octagonal portal in its flank, its frame filling the flank's span it leaves bare
+  const auto door = c.nums("door");   // side, z0, z1, the aperture's height
+  const bool hasDoor = door.size() >= 4 && hi.size() >= 5;
+  DoorSpec d;
+  if (hasDoor) {
+    d.side = (int)door[0]; d.x = h[1].x; d.xIn = hi[2].x; d.a0 = c.z0 + door[1]; d.a1 = c.z0 + door[2]; d.y1 = door[3];
+    d.cutTop = 0.75f; d.cutFoot = 0.22f; d.thick = c.num("doorThick", 0.6f); d.thickFoot = c.num("doorFoot", 0.25f); d.proud = c.num("doorProud", 0.15f);
+    d.yF0 = h[1].y; d.yF1 = h[3].y;
+    r.holes.push_back({d.side, Hole{d.a0 - d.thick, d.a1 + d.thick, -5.f, 9.f, false}});
+  }
+  ringOutside(b, S, r);
+  if (!hasDoor) return;
+  doorway(b, d);
+  // ---- its bay inside: the room's curved wall gives way over the doorway's span (the shape's igaps) to a flat wall at the
+  // room's waist round the aperture, a floor out to it, a ceiling over it where the room's upper chamfer meets it, and the
+  // two ends closing the bay against the room's section
+  const RoomPics& R = roomPics();
+  const float s = (float)d.side, zb0 = d.a0 - d.thick, zb1 = d.a1 + d.thick, xw = d.xIn;
+  const vec2 B = hi[0], Sk = hi[1], W = hi[2], H = hi[3], T = hi[4];
+  const float yB = std::min(std::max(d.y1 + 0.15f, H.y + 0.3f), T.y - 0.05f), tB = (yB - H.y) / std::max(1e-4f, T.y - H.y), xc = H.x + (T.x - H.x) * tB;   // (the bay's ceiling, where it meets the chamfer)
+  const vec3 in(-s, 0, 0);
+  {   // the flat wall round the aperture (the doorway's reveal runs out from it), in plates a cell each
+    auto P = [&](float z, float y) { return vec3(xw * s, y, z); };
+    // round the octagon: above it to the bay's ceiling, and either side down to the floor
+    platePatch(b, P(zb0, yB), P(zb1, yB), P(zb1, d.y1), P(zb0, d.y1), R.wall, in);
+    platePatch(b, P(zb0, d.y1), P(d.a0, d.y1), P(d.a0, 0.f), P(zb0, 0.f), R.skirt, in);
+    platePatch(b, P(d.a1, d.y1), P(zb1, d.y1), P(zb1, 0.f), P(d.a1, 0.f), R.skirt, in);
+    // the octagon's cut corners, filled from the rectangle's corners
+    b.tri(P(d.a0, d.y1), P(d.a0 + d.cutTop, d.y1), P(d.a0, d.y1 - d.cutTop), R.bulkhead, in);
+    b.tri(P(d.a1, d.y1), P(d.a1, d.y1 - d.cutTop), P(d.a1 - d.cutTop, d.y1), R.bulkhead, in);
+    b.tri(P(d.a0, 0.f), P(d.a0, d.cutFoot), P(d.a0 + d.cutFoot, 0.f), R.bulkhead, in);
+    b.tri(P(d.a1, 0.f), P(d.a1 - d.cutFoot, 0.f), P(d.a1, d.cutFoot), R.bulkhead, in);
+  }
+  // its floor out to the wall (the room's deck carried to the threshold), its ceiling, and its two ends against the room
+  platePatch(b, vec3(B.x * s, 0.002f, zb0), vec3(xw * s, 0.002f, zb0), vec3(xw * s, 0.002f, zb1), vec3(B.x * s, 0.002f, zb1), R.deck, AY);
+  platePatch(b, vec3(xc * s, yB, zb0), vec3(xw * s, yB, zb0), vec3(xw * s, yB, zb1), vec3(xc * s, yB, zb1), R.ceiling, -AY);
+  for (float e : {-1.f, 1.f}) {
+    const float z = e < 0 ? zb0 : zb1;
+    const vec3 f(0, 0, -e);   // (facing into the bay)
+    static const int plates = registerHullMaterial("sk_skin_upper_m", 0x6E6862, MK_FILL);   // (the room's plates laid by position)
+    b.poly({vec3(B.x * s, 0.f, z), vec3(xw * s, 0.f, z), vec3(xw * s, W.y, z), vec3(W.x * s, W.y, z), vec3(Sk.x * s, Sk.y, z)}, plates, f);
+    b.poly({vec3(H.x * s, H.y, z), vec3(xw * s, H.y, z), vec3(xw * s, yB, z), vec3(xc * s, yB, z)}, plates, f);
+  }
+  // the chamfer over the bay (the room's facet from the bay's ceiling up to the ceiling's edge), over the gap's span
+  platePatch(b, vec3(xc * s, yB, zb0), vec3(xc * s, yB, zb1), vec3(T.x * s, T.y, zb1), vec3(T.x * s, T.y, zb0), R.timber, vec3(-s, -1.f, 0.f));
+  if (b.detail) {   // a warm light strip along the bay's ceiling edge
+    b.quad(vec3((xw - 0.05f) * s, yB - 0.01f, zb0 + 0.1f), vec3((xw - 0.25f) * s, yB - 0.01f, zb0 + 0.1f), vec3((xw - 0.25f) * s, yB - 0.01f, zb1 - 0.1f), vec3((xw - 0.05f) * s, yB - 0.01f, zb1 - 0.1f), M_GLOW_AMBER, -AY);
+  }
+  // ---- the ramp, let down from the doorway's sill to the ground the legs stand on (the full model only: it moves)
+  if (b.detail) {
+    const float hingeY = -0.2f;   // (just under the threshold, in the frame's foot)
+    RampSpec rs; rs.side = d.side; rs.w = d.a1 - d.a0 + 0.4f; rs.L = c.num("rampLen", 4.f); rs.thick = 0.16f; rs.rail = 0.15f;
+    rs.hinge = vec3(s * (d.x + d.proud), hingeY, (d.a0 + d.a1) * 0.5f);
+    rs.angle = std::asin(std::clamp((hingeY - c.ground - rs.thick) / rs.L, 0.f, 0.9f));
+    Mover mv; mv.name = "ramp"; mv.pivot = rs.hinge; mv.axis = AZ; mv.angle = s * rs.angle; mv.stow = vec3(-s * rs.L, 0, 0);
+    mv.t0 = 0.35f; mv.t1 = 1.f;
+    const vec3 foot = rs.hinge + vec3(s * std::cos(rs.angle), -std::sin(rs.angle), 0) * rs.L;
+    mv.hasProbe = true; mv.probe = foot;
+    const u8 keep = b.part; b.part = c.mover(mv);
+    ramp(b, rs);
+    b.part = keep;
+    c.M.hinge = rs.hinge; c.M.rampAngle = rs.angle; c.M.rampLen = rs.L; c.M.rampSide = rs.side; c.M.rampFoot = foot;
+    b.stud(vec3(0, h[0].y, (S.zBack() + S.zNose()) * 0.5f), -AY, AX, 0.16f, 0.16f, 0.06f, M_GLOW_AMBER, 0.04f);   // the belly's beacon
+  }
+}
 
 void habPortal(Builder& b, PartCtx& c) {
   const Outline o = outlineOf(c.p);
@@ -62,6 +148,7 @@ void habPortal(Builder& b, PartCtx& c) {
 } // namespace
 
 void registerHabParts() {
+  registerPartBuilder("hab_core", habCore);
   registerPartBuilder("hab_portal", habPortal);
 }
 

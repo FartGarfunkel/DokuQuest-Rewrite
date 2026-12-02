@@ -33,6 +33,11 @@ void bookUiNoteRect(const char* kind, int i, ImVec2 a, ImVec2 b);
 bool bookUiRectOnWindow(const std::string& kind, int i, ImVec2& centre);
 bool bookUiLayoutFound(std::vector<std::string>& issues, std::string& scale);
 void bookUiDrawScreenTip();
+// the flat menus in the glass (ui/theme.h setGlassFlat): ImGui's count of windows begun this frame (before and after a
+// screen's draw), then, after ImGui::Render, the tablet's rule run over only the windows begun in those spans (their
+// panels in the book's or the classic menus' colours turned to glass; the HUD, the title's own glass left alone)
+int bookUiWindowsBegun();
+void bookUiGlassOver(ImDrawData* dd, const std::vector<std::pair<int, int>>& spans);
 // a point on the pages' picture to where it is on the window (the journal held flat in front; false: not that way up)
 bool bookUiPicToWindow(ImVec2& p);
 // something drawn on the window itself after the book (an item's tooltip: on the pages it was cut off at their edge and

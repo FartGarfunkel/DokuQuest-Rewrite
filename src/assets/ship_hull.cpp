@@ -3,13 +3,15 @@
 // by rings, then the whole moved into the design's own space. Built twice: at full detail, and as its far silhouette (the
 // masses alone, no moving parts or plumes).
 //
-// The scout's assembly (data/space/ship_modules.json, tools/port/ship_modules.py), round its cells (gen/ship_designs.cpp):
-//   cockpit_glazed  z -10..-4: the canopy bay's glass (x -3..3, z -10..-7), the bridge behind with glass side walls (z -8..-5
-//                   at the deck + 1, z -8..-6 at + 2) and roof panes (x -1..1, z -6..-5), its roof under the body's
-//   hab_portal      z -3..5: the main room with the big doorway in the port flank (z -2..1, three high, its top corners cut)
-//                   and the ramp, a window strip in the starboard flank (z -1..1, the deck + 2), the bunk room behind
-//   engine_cowled   z 6..11: a block taller (its roof at the deck + 4), the back wall at z 10, the drive's nozzles at z 11
-//   mounts          swept wings and the triple thruster stacks on the engine section's sides, squat legs under each section
+// The scout's assembly (data/space/ship_modules.json, tools/port/ship_modules.py), round its cells (gen/ship_designs.cpp),
+// every spine module one measured mesh inside and out at 7/6 blocks a metre (gen/module_shape.h):
+//   cockpit_d       z -14..-7: the reference's cockpit d, its own glass panes, its round doorway through its bulkhead at z -7
+//   hab_core        z -6..7: the reference's 1x2 room core, its ring outside in the kit's language, the big doorway in its
+//                   port flank (z 3..6) and the ramp, both ends open to its neighbours' bulkheads
+//   engine_room     z 8..14: the reference's 1x1 room core, a round doorway through its fore bulkhead, its stern closed with
+//                   the stern housing behind it
+//   mounts          the raked cowl over the engine room, the triple thruster stacks and swept wings on its sides, squat legs
+//                   under each section
 // Hull space: x from the middle line (port -x), y from the deck you stand on, z along; the design's space is x + 0.5,
 // y + SHIP_DECK_Y, z.
 #include "assets/ship_hull.h"
@@ -53,8 +55,9 @@ void build(const ShipAssembly& a, Model& M, std::vector<Quad>& out, bool detail)
   Builder b(out);
   b.detail = detail;
   const std::vector<Section> S = sectionsOf(a);
-  float ground = -1.95f;   // (where the legs stand it: the lowest of the gear's)
-  for (const PlacedModule& m : a.mounts) if (m.def->kind == "legs" && m.params.contains("ground")) ground = std::min(ground, m.params.value("ground", -1.95f));
+  float ground = 0.f; bool legs = false;   // (where the legs stand it: the lowest of the gear's; without gear, 1.95 under the deck)
+  for (const PlacedModule& m : a.mounts) if (m.def->kind == "legs") { const float g = m.params.value("ground", -1.95f); ground = legs ? std::min(ground, g) : g; legs = true; }
+  if (!legs) ground = -1.95f;
   Model scratch;   // (the far pass keeps no moving parts)
   Model& MM = detail ? M : scratch;
   auto run = [&](const PlacedModule& m, int index, int side, float z0) {
@@ -67,11 +70,13 @@ void build(const ShipAssembly& a, Model& M, std::vector<Quad>& out, bool detail)
   };
   for (size_t i = 0; i < a.spine.size(); i++) {
     run(a.spine[i], (int)i, 0, (float)a.spine[i].z);
-    if (i > 0) {   // the step between this section and the one before: a ring facing whichever way is the smaller
+    // (two modules drawn as one mesh each close their own ends: no ring between them)
+    if (i > 0 && !(a.spine[i - 1].params.contains("shape") && a.spine[i].params.contains("shape"))) {   // the step between this section and the one before: a ring facing whichever way is the smaller
       const Outline &p = S[i - 1].o, &o = S[i].o;
       const bool bigger = o.x + o.yRoof > p.x + p.yRoof;
+      // (a hair off the joint toward the smaller section, so it stands clear of the bigger one's end cells)
       if (std::fabs(o.x - p.x) > 1e-3f || std::fabs(o.yRoof - p.yRoof) > 1e-3f || std::fabs(o.yTop - p.yTop) > 1e-3f)
-        ringFace(b, S[i].z0, bigger ? o : p, bigger ? p : o, bigger ? -1.f : 1.f);
+        ringFace(b, S[i].z0 + (bigger ? -0.02f : 0.02f), bigger ? o : p, bigger ? p : o, bigger ? -1.f : 1.f);
     }
   }
   for (const PlacedModule& m : a.mounts) {
