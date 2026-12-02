@@ -129,7 +129,7 @@ def lower(part):   # rows 3..31: 0.9 high; one plate over three blocks
 
 def lower_wood(part):   # the lower panel in a wood frame: the ship's timber laid along the wall in a dark iron frame
     im = _new(); rect(im, 0, 0, 31, 2, DARK[0])
-    _wood_boards(im, 0, 3, 31, 31, vertical=False, k=1.25, src=DOAK)
+    _wood_boards(im, 0, 3, 31, 31, vertical=False, k=1.4, src=DOAK)
     _bar(im, 0, 3, 31, 6, DARK); _bar(im, 0, 28, 31, 31, DARK)
     if part == 'l': _bar(im, 0, 3, 3, 31, DARK, horizontal=False); _rivet(im, 6, 9, DARK); _rivet(im, 6, 23, DARK)
     if part == 'r': _bar(im, 28, 3, 31, 31, DARK, horizontal=False); _rivet(im, 24, 9, DARK); _rivet(im, 24, 23, DARK)
@@ -141,7 +141,7 @@ def lower_wood(part):   # the lower panel in a wood frame: the ship's timber lai
 
 def upper(part, wood=False):   # rows 0..7 top edge, 8..23 the middle (repeats), 24..31 foot; two plates over three blocks
     im = _new()
-    if wood: _wood_boards(im, 0, 0, 31, 31, vertical=True, k=1.35, src=DOAK)
+    if wood: _wood_boards(im, 0, 0, 31, 31, vertical=True, k=1.5, src=DOAK)
     else: _gloss(im, MIDS, 0, 0, 31, 31, hi=0.7)
     fr = DARK if wood else MIDS
     _bar(im, 0, 0, 31, 4, fr); _bar(im, 0, 27, 31, 31, fr)
@@ -167,16 +167,18 @@ def ceiling(col, row):   # a plate three blocks (col l/m/r) by two (row a/b)
         if ((col == 'l' and x < 16) or (col == 'r' and x > 16)) and ((row == 'a' and y < 16) or (row == 'b' and y > 16)): _rivet(im, x, y, DARK)
     return im
 
-def deck_plate(tb, lr):   # a 2 x 2 deck plate in the mid grade (a deck is never the brightest thing in a room): this
+DECK = [mix(a, b, 0.5) for a, b in zip(MIDS, LIGHT)]   # the deck's plates: between the mid grade and light steel
+
+def deck_plate(tb, lr):   # a 2 x 2 deck plate (a deck is never the brightest thing in a room, nor the darkest): this
     # quarter's corner gets the rivet; a raised tread pattern
-    im = _new(); _gloss(im, MIDS, 0, 0, 31, 31, lo=0.5)
+    im = _new(); _gloss(im, DECK, 0, 0, 31, 31, lo=0.5)
     for y in range(1, S, 6):
-        for x in range((y // 6) % 2 * 3 + 1, S, 6): px(im, x, y, MIDS[4]); px(im, x + 1, y + 1, MIDS[1])
-    if tb == 't': _bar(im, 0, 0, 31, 2, MIDS)
-    else: _bar(im, 0, 29, 31, 31, MIDS)
-    if lr == 'l': _bar(im, 0, 0, 2, 31, MIDS, horizontal=False)
-    else: _bar(im, 29, 0, 31, 31, MIDS, horizontal=False)
-    _rivet(im, 6 if lr == 'l' else 24, 6 if tb == 't' else 24, MIDS)
+        for x in range((y // 6) % 2 * 3 + 1, S, 6): px(im, x, y, DECK[4]); px(im, x + 1, y + 1, DECK[1])
+    if tb == 't': _bar(im, 0, 0, 31, 2, DECK)
+    else: _bar(im, 0, 29, 31, 31, DECK)
+    if lr == 'l': _bar(im, 0, 0, 2, 31, DECK, horizontal=False)
+    else: _bar(im, 29, 0, 31, 31, DECK, horizontal=False)
+    _rivet(im, 6 if lr == 'l' else 24, 6 if tb == 't' else 24, DECK)
     return im
 
 def rib():
@@ -243,7 +245,7 @@ def ship_beam():   # a beam across the timber: one heavy dark board along it, in
 
 def ship_post():   # a timber post up a wood-framed wall (the rib's place): one heavy dark board running up it, inked,
     # lit down its left edge, two iron bands across with a rivet each
-    im = _new(); _wood_boards(im, 0, 0, 31, 31, vertical=True, k=1.15, src=DOAK)
+    im = _new(); _wood_boards(im, 0, 0, 31, 31, vertical=True, k=1.25, src=DOAK)
     for y in range(S):
         px(im, 0, y, INK); px(im, 1, y, TIMBER[4]); px(im, 2, y, TIMBER[3]); px(im, 29, y, TIMBER[1]); px(im, 30, y, TIMBER[0]); px(im, 31, y, INK)
     for y0 in (4, 24):

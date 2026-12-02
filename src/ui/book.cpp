@@ -88,9 +88,15 @@ float bookPagesBegin(App& a, const char* id) {
   g_bookR = bookTextOrigin(org, k, 1); g_bookPW = BOOK_TW * k; g_bookPH = BOOK_TH * k;
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(ink::text));
   ImGui::PushStyleColor(ImGuiCol_TextDisabled, ImGui::ColorConvertU32ToFloat4(ink::muted));
+  if (g_glass) {   // (the tablet: glass keys)
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.05f, 0.22f, 0.44f, 0.5f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.12f, 0.40f, 0.70f, 0.6f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.19f, 0.55f, 0.90f, 0.7f));
+  } else {
   ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.30f, 0.20f, 0.10f, 0.22f));
   ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.55f, 0.38f, 0.16f, 0.35f));
   ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.65f, 0.45f, 0.18f, 0.5f));
+  }
   ImGui::PushStyleColor(ImGuiCol_Border, ImGui::ColorConvertU32ToFloat4(ink::faint));
   ImGui::PushStyleColor(ImGuiCol_Separator, ImGui::ColorConvertU32ToFloat4(ink::faint));
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0)); ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 2 * z);
@@ -133,10 +139,10 @@ void drawBookBackdrop(ImDrawList* dl, float W, float H) {
 static void drawGlassSpread(ImDrawList* dl, ImVec2 o, float k) {
   const float bw = PW * 2 * k, bh = PH * k, r = 9 * k;
   const ImVec2 b(o.x + bw, o.y + bh);
-  dl->AddRectFilled(o, b, IM_COL32(10, 46, 88, 132), r);
+  dl->AddRectFilled(o, b, IM_COL32(16, 68, 138, 118), r);
   {   // a sheen down from the top, and a deeper blue toward the bottom
     const ImVec2 a0(o.x + r * 0.35f, o.y + 1.5f * k), a1(b.x - r * 0.35f, o.y + bh * 0.42f);
-    dl->AddRectFilledMultiColor(a0, a1, IM_COL32(90, 170, 230, 46), IM_COL32(90, 170, 230, 46), IM_COL32(90, 170, 230, 0), IM_COL32(90, 170, 230, 0));
+    dl->AddRectFilledMultiColor(a0, a1, IM_COL32(90, 180, 255, 40), IM_COL32(90, 180, 255, 40), IM_COL32(90, 180, 255, 0), IM_COL32(90, 180, 255, 0));
     const ImVec2 c0(o.x + r * 0.35f, o.y + bh * 0.6f), c1(b.x - r * 0.35f, b.y - 1.5f * k);
     dl->AddRectFilledMultiColor(c0, c1, IM_COL32(4, 20, 44, 0), IM_COL32(4, 20, 44, 0), IM_COL32(4, 20, 44, 60), IM_COL32(4, 20, 44, 60));
   }
@@ -147,10 +153,14 @@ static void drawGlassSpread(ImDrawList* dl, ImVec2 o, float k) {
     }
   const float mid = o.x + PW * k;
   dl->AddRectFilledMultiColor(ImVec2(mid - 0.3f * k, o.y + 20 * k), ImVec2(mid + 0.3f * k, b.y - 10 * k), IM_COL32(150, 220, 255, 10), IM_COL32(150, 220, 255, 10), IM_COL32(150, 220, 255, 60), IM_COL32(150, 220, 255, 60));
-  dl->AddRect(ImVec2(o.x + 1.6f * k, o.y + 1.6f * k), ImVec2(b.x - 1.6f * k, b.y - 1.6f * k), IM_COL32(255, 255, 255, 26), r - 1.6f * k, 0, std::max(1.f, 0.4f * k));
-  dl->AddRect(o, b, IM_COL32(140, 215, 255, 165), r, 0, std::max(1.f, 0.7f * k));
+  // the screen's lit rim, glowing; and each half's panel marked by lit corners
+  glowRect(dl, ImVec2(o.x + 1.2f * k, o.y + 1.2f * k), ImVec2(b.x - 1.2f * k, b.y - 1.2f * k), r - 1.2f * k, IM_COL32(120, 225, 255, 235), std::max(1.f, 0.6f * k), 2.6f * k);
+  for (int side = 0; side < 2; side++) {
+    const float x0 = side == 0 ? o.x + 14 * k : mid + 7 * k, x1 = side == 0 ? mid - 7 * k : b.x - 14 * k;
+    glowCorners(dl, ImVec2(x0, o.y + 19.5f * k), ImVec2(x1, b.y - 7 * k), 5 * k, IM_COL32(120, 215, 255, 170), std::max(1.f, 0.4f * k));
+  }
   // the band the tabs sit in, a little lighter
-  dl->AddRectFilled(ImVec2(o.x + r, o.y + 2.4f * k), ImVec2(b.x - r, o.y + 17.5f * k), IM_COL32(120, 200, 255, 14), 4 * k);
+  dl->AddRectFilled(ImVec2(o.x + r, o.y + 2.4f * k), ImVec2(b.x - r, o.y + 17.5f * k), IM_COL32(120, 200, 255, 20), 4 * k);
 }
 void drawBookSpread(ImDrawList* dl, ImVec2 o, float k) {
   bookUiSpread(o, ImVec2(o.x + PW * 2 * k, o.y + PH * k));   // (in the journal in your hands this drawn book IS the book: ui/book_ui.h)
