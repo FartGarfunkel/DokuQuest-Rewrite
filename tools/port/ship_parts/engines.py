@@ -1,9 +1,57 @@
 """tools/port/ship_parts/engines.py — the engine family's modules (src/assets/ship_parts/engines.cpp builds them).
 Loaded by tools/port/ship_modules.py, which gives it OUTLINES. z from the module's fore cell."""
+import importlib.util, pathlib
+_spec = importlib.util.spec_from_file_location('ship_measure', pathlib.Path(__file__).resolve().parent.parent / 'ship_measure.py')
+SM = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(SM)   # (the measured modules' helpers)
+_hspec = importlib.util.spec_from_file_location('ship_habs', pathlib.Path(__file__).resolve().parent / 'habs.py')
+M = SM.METRE
+
+# the engine room: the reference's 1x1 room core measured (the section the habs share: tools/port/ship_measure.py), its
+# fore end the flange where the hab before it joins, a bulkhead a block deep there with a round doorway through it (the
+# cockpit's: 1.18 m round, its sill on the floor), its stern closed; behind it the kit's stern housing, the cowl over it
+# (a mount: cowl_raked) and the triple thruster stacks on its sides (thrusters_stack3)
+ENGINE_LEN = 7   # (6 m)
+ENGINE_STATIONS = SM.room_stations([0.0, 6.0])
+
+# the cowl: the reference's raked structural piece (the wedge a builder bolts over a free face: its top rising from 0.5 m
+# at its low end through 1.04 m at 1 m, 1.6 at 2, 2.08 at 3, 2.5 at 4, 2.86 at 4.5, 2.95 at 5 to 3.0 m over its last metre;
+# measured along its length), laid over the engine room's roof rising toward the stern and overhanging the stacks behind
+# it. Its rise drawn to the owner's shots (its top about half the body's height over the roof, not the piece's full 3 m,
+# which would stand twice the body's height): the profile's heights times 0.55.
+COWL_PROFILE = [[0.0, 0.5], [1.0, 1.04], [2.0, 1.6], [3.0, 2.08], [4.0, 2.5], [4.5, 2.86], [5.0, 2.95], [6.0, 3.0]]
+COWL_RISE = 0.55
 def PICTURES(P):   # the cowl's big light slab: a light fill laid a picture a block (registered by engines.cpp)
     return {'sk_hull_slab': P.fill(P.PALE, 43, 0.55)}
 
+def _engine_params(seed):
+    hab = importlib.util.module_from_spec(_hspec); hab.OUTLINES = OUTLINES; _hspec.loader.exec_module(hab)
+    return dict(hab.ring_params(ENGINE_LEN, SM.SIL_1X1, seed),
+                shape=SM.shape(ENGINE_STATIONS, SM.ROOM_FLOOR, 0, bulkhead=1.0, door=[1.31, 1.18], dir=1),
+                vent=[2.2, 5.6, 0.45, 2.55], stern=[2.55, 0.65])
+
 MODULES = {
+    'engine_room': {   # the reference's 1x1 room core measured: the scout's engine section, the cowl over it, stacks on its sides
+        'kind': 'engine', 'name': 'Engine Room', 'length': ENGINE_LEN, 'halfWidth': 3, 'roof': 3,
+        'snaps': {'fore': ['hab', 'cargo', 'corridor'], 'port': ['thrusters', 'wing'], 'starboard': ['thrusters', 'wing'], 'belly': ['legs'],
+                  'top': ['scanner', 'cowl']},
+        # params: the room core's (tools/port/ship_parts/habs.py ring_params); the big rust-framed vent on each flank [z0, z1,
+        # y0, y1] (blocks from its fore cell, over the deck); the stern housing [half width, depth] behind its closed end
+        'params': _engine_params(11),
+        'variants': [{'id': 'vented'}, {'id': 'plated', 'flankSeed': 21}, {'id': 'louvred', 'flankSeed': 31, 'vent': [2.6, 5.4, 0.6, 2.4]}],
+        'stats': {'speed': 1.0, 'fuel': 20, 'jump': 1},
+        # its cells (gen/ship_shell.h): from its shape, the engine room's air, the deck, the cells round it, the bulkhead at
+        # its fore end round the round doorway
+        'interior': {'ops': [{'op': 'shape'}]},
+    },
+    'cowl_raked': {   # the raked wedge over the engine room, overhanging the stacks behind it
+        'kind': 'cowl', 'name': 'Raked Cowl',
+        # params: its side profile [[z, height over the roof]...] (blocks: z from its host's fore cell), its half width (out
+        # over the stacks on the host's sides, as the owner's shots show it)
+        'params': {'profile': [[round(1.0 + z * M, 3), round(h * COWL_RISE * M, 3)] for z, h in COWL_PROFILE], 'hw': 4.9},
+        'variants': [{'id': 'raked'}, {'id': 'low', 'profile': [[round(1.0 + z * M, 3), round(h * 0.42 * M, 3)] for z, h in COWL_PROFILE]},
+                     {'id': 'tall', 'profile': [[round(1.0 + z * M, 3), round(h * 0.68 * M, 3)] for z, h in COWL_PROFILE]}],
+        'stats': {},
+    },
     'engine_cowled': {   # the owner's example's engine section: a raked cowl over the stern, the big rust-framed vents
         'kind': 'engine', 'name': 'Cowled Engine Section', 'length': 6, 'halfWidth': 4, 'roof': 4,   # (its last cell row: the drive's nozzles)
         'snaps': {'fore': ['hab', 'cargo', 'corridor'], 'port': ['thrusters', 'wing'], 'starboard': ['thrusters', 'wing'], 'belly': ['legs'], 'top': ['scanner']},

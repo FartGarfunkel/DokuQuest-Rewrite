@@ -11,6 +11,7 @@ uniform vec3 uCamFrac;      // the camera inside its block (fog distance)
 uniform float uSunK;        // how much the sun lights (1 in space; by its height on a land)
 uniform vec3 uSunCol;       // its colour (the system's light)
 uniform float uPlume;       // > 0: drawing the drive's plumes, this bright (unlit, each corner's shade its burn there)
+uniform float uGlass;       // > 0: drawing a module's windows (blended: a faint tint, more at a glancing look, a sheen band)
 
 #ifdef VERTEX
 layout(location = 0) in vec3 aPos;
@@ -56,10 +57,19 @@ void main() {
   n = dot(n, n) > 0.0 ? normalize(n) : vec3(0.0, 1.0, 0.0);
   if (dot(n, v) > 0.0) n = -n;
   vec3 c = vCol.a > 0.25 ? vCol.rgb : tile(vUV, vLayer).rgb;
-  // the sun on the side facing it, a fill from the sky and the world below on every side (the shadow side never black)
-  float sun = max(dot(n, normalize(uSunDir)), 0.0) * uSunK;
+  // the sun on the side facing it, a fill from the sky and the world below on every side (the shadow side never black);
+  // a face inside a module's room has the sun only as far as the sky reaches in (its windows)
+  float sun = max(dot(n, normalize(uSunDir)), 0.0) * uSunK * clamp(vLight.x * 1.25, 0.0, 1.0);
   float fill = 0.34 + 0.08 * n.y;
   vec3 lit = lightingAt(vLight.x, vLight.y, false, vRel, n) * (vec3(fill) + uSunCol * (0.78 * sun));
+  if (uGlass > 0.0) {   // a pane: its tint lit like the hull, a glancing look and a sheen band brighter and less clear
+    float glance = 1.0 - abs(dot(n, normalize(-v)));
+    float s = fract((vUV.x + vUV.y * 0.6) * 0.22);
+    float band = smoothstep(0.0, 0.03, s) * (1.0 - smoothstep(0.05, 0.09, s));
+    vec3 g = vCol.rgb * (0.55 + 0.45 * lit) + vec3(0.10 + 0.22 * band);
+    fragColor = vec4(DQ_GRADE(applyFog(g, length(v), v)), clamp(0.10 + 0.32 * glance * glance + 0.16 * band, 0.0, 0.6));
+    return;
+  }
   c *= vShade * lit;
   fragColor = vec4(DQ_GRADE(applyFog(c, length(v), v)), 1.0);
 }

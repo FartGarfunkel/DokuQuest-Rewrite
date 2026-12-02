@@ -3,7 +3,7 @@
 kit; docs/research/CORVETTE_PARTS_NOTES.md), in the hand of the DokuQuest Base pack's metal: a plate is drawn the way the
 pack draws its metal blocks (netherite and iron: an inked rim, a bevel lit along the top with a bright streak running into
 the corner mitre, shadowed down the right and along the foot, the face mottled like the anvil's iron), at the blocks' 32
-pixels a block. The values are the owner's landed ship: dark gunmetal and charcoal plates, near-black seams, a lighter
+pixels a block. The values are the owner's landed ship: gunmetal mid-grey plates, charcoal trim, near-black seams, a lighter
 bevelled top edge on every plate, rust-brown frames round the windows and the vents, light grey squares among the dark.
 
 A plate picture covers one cell of a panel (the kit lays one per cell, its edges on the cell's: the bevel always meets the
@@ -30,8 +30,8 @@ def _px(im, x, y, c): im.putpixel((x % S, y % S), tuple(int(max(0, min(255, v)))
 def _get(im, x, y): return im.getpixel((x % S, y % S))[:3]
 
 # the ramps (ink, shadow, dark, base, lit, highlight): the pack's metal steps, set to the owner's ship's values
-GUN = [hx('141312'), hx('252321'), hx('373431'), hx('4B4844'), hx('67635D'), hx('86817A')]     # warm charcoal: the plates (the target's #393435-#47463F)
-CHAR = [hx('0E0D0C'), hx('1A1817'), hx('252321'), hx('322F2C'), hx('46423E'), hx('5D5954')]    # dark charcoal: trim, recesses
+GUN = [hx('22211F'), hx('393734'), hx('4E4C48'), hx('64625C'), hx('828079'), hx('A29F97')]     # gunmetal mid-grey: the plates (the owner's lit plates #606057-#66645E)
+CHAR = [hx('121110'), hx('201F1D'), hx('2E2C2A'), hx('3D3B38'), hx('53504C'), hx('6C6964')]    # dark charcoal: trim, recesses, the seams' dark
 PALE = [hx('222324'), hx('4A4B4A'), hx('6A6B68'), hx('84857F'), hx('A2A39C'), hx('BDBEB6')]    # the light grey squares
 RUST = [hx('1A110A'), hx('3A2716'), hx('553A22'), hx('6E4C2E'), hx('8E663F'), hx('B08452')]     # rust-brown frames
 DRUM = [hx('0E1116'), hx('1C222B'), hx('29313C'), hx('384250'), hx('4E5B6C'), hx('6C7B8E')]    # a thruster's blued steel
