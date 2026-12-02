@@ -402,6 +402,19 @@ std::string stillNeeds(Level& lv, Player& p, const Repair& r) {
   for (auto& [k, c] : r.needs) { const int have = bags.count(k); if (have < c) missing += std::string(missing.empty() ? "" : ", ") + std::to_string(c - have) + " " + itemLabel(k); }
   return missing;
 }
+}  // namespace
+bool shipNextRepair(Level& lv, Player* p, RepairNext& out) {
+  const Repair* r = nextRepair(lv);
+  if (!r) return false;
+  out = RepairNext{};
+  out.n = r->n; out.key = r->key; out.name = r->name; out.part = r->part; out.locked = r->locked; out.site = r->site;
+  Bags bags{p ? &p->inv : nullptr, nullptr};
+  out.partHeld = r->part.empty() || (p && bags.count(r->part) >= 1);
+  if (json* s = siteOf(lv, r->site)) { out.siteKnown = true; out.siteFound = s->value("found", false); out.siteAt = ivec3(s->value("x", 0), s->value("y", 0), s->value("z", 0)); }
+  for (auto& [k, c] : r->needs) { const int have = p ? bags.count(k) : 0; if (have < c) out.missing.push_back({k, c - have}); }
+  return true;
+}
+namespace {
 // fuel cells from your hand into the tank (or, while it's cracked, its reserve bay)
 void pourFuel(Level& lv, Player& p, ivec3 at) {
   int fuel = shipFuel(lv);

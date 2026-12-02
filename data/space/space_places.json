@@ -1424,8 +1424,8 @@
   "shield": 26,
   "shotEvery": 1.6,
   "shotDamage": 1,
-  "hitOdds": 0.6,
-  "faultEvery": 6,
+  "hitOdds": 0.5,
+  "faultEvery": 8,
   "faults": [
    "breaker",
    "leak"

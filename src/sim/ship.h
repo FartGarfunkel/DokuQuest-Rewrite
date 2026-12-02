@@ -100,6 +100,14 @@ int shipRepairsDone(Level& lv);
 // (false: elsewhere). A guest's body is put there as they join, so their first word can't set them down on the home world
 bool shipNewcomerSpot(Level& lv, int& realm, vec3& at);
 bool shipPowered(Level& lv);
+// the next repair, item by item (sim/first_hour.h reads it): its number and name, its lost part (and whether you carry it),
+// that part's wreck (where it lies, and whether its crate has been reached), what it still needs from the bags
+struct RepairNext {
+  int n = 0; std::string key, name, part; bool partHeld = false, locked = false;
+  int site = 0; bool siteKnown = false, siteFound = false; ivec3 siteAt{0};
+  std::vector<std::pair<std::string, int>> missing;
+};
+bool shipNextRepair(Level& lv, Player* p, RepairNext& out);   // false: all eight done
 // the debris sites' rings (the open-space reference's opening: the crash 150-600 blocks out, the shelter 500-1000): site n's
 // spot round where you first came down (the world's seed, its spawn; dry land when the generator is given)
 class DimGenerator;

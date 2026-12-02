@@ -15,6 +15,14 @@
 #include "sim/events.h"
 #include "sim/player.h"
 #include "sim/ship.h"
+#include "sim/rpg.h"
+#include "sim/guidance.h"
+#include "sim/first_hour.h"
+#include "sim/trail.h"
+#include "gen/galaxy.h"
+#include "gen/trail.h"
+#include <chrono>
+#include <thread>
 #include "world/world.h"
 #include "world/dims.h"
 #include <cmath>
@@ -100,6 +108,127 @@ static void debrisSites() {
   }
 }
 
+
+// ---- the ship era's story, its objective, the scanner's ping, off the fragment route ----
+static const StoryChapter* chap(const Story& s, const std::string& id) { for (auto& c : s.ch) if (c.id == id) return &c; return nullptr; }
+static std::string curId(Level& L, Player& P) { Story s = storyOf(L, P); return s.cur >= 0 ? s.ch[(size_t)s.cur].id : std::string("-"); }
+static bool anyVillage(Level& L, Player& P) {
+  for (const NextGoal& g : whatNext(L, P)) if (g.title.find("village") != std::string::npos || g.title.find("Village") != std::string::npos) return true;
+  const Story s = storyOf(L, P);
+  return s.cur >= 0 && s.ch[(size_t)s.cur].id == "village";
+}
+static void shipEra() {
+  printf("[a world begun aboard the ship: its story is the ship's]\n");
+  LevelInfo li; li.name = "ShipEra"; li.seedText = "hello"; li.rules = json{{"shipStart", true}};
+  auto lv = Level::create(userSub("saves"), li, &pool(), &bus());
+  Level& L = *lv;
+  trailEnsure(L);
+  auto pl = std::make_unique<Player>(); pl->name = "Waker"; pl->realm = REALM_SHIP; pl->pos = vec3(0, 600, 0);
+  Player& P = *static_cast<Player*>(L.spawn(std::move(pl)));
+  {
+    const Story s = storyOf(L, P);
+    const StoryChapter* v = chap(s, "village");
+    check(curId(L, P) == "ship_power" && s.ch[0].id == "ship_power" && v && !v->shown, "waking: the story opens on the breaker (\"" + curId(L, P) + "\"), the village hidden");
+    check(!anyVillage(L, P), "  ...and nothing says find a village");
+    const Objective o = shipObjective(L, P);
+    check(o.on && o.head == "RESTORE POWER", "  ...the objective: " + o.head + " (" + o.line + ")");
+  }
+  shipDebugRepair(L, &P, 0);
+  {
+    const Story s = storyOf(L, P);
+    const StoryChapter* m = chap(s, "ship_mend");
+    check(curId(L, P) == "ship_mend" && m && m->goal.find("(0 of 8)") != std::string::npos && m->goal.find("Power Couplings") != std::string::npos, "the power on: mending the ship, 0 of 8, next the couplings (" + (m ? m->goal : std::string()) + ")");
+    const Objective o = shipObjective(L, P);
+    check(o.head == "MEND THE SHIP 1/8: POWER COUPLINGS" && o.line.find("Coupling Housing") != std::string::npos && o.line.find("Copper") != std::string::npos, "  ...the objective: " + o.head + " · " + o.line);
+    check(!anyVillage(L, P), "  ...and still no village");
+  }
+  shipDebugRepair(L, &P, 4);
+  {
+    const Objective o = shipObjective(L, P);
+    const Story st = storyOf(L, P);
+    const StoryChapter* m = chap(st, "ship_mend");
+    check(m && m->goal.find("(4 of 8)") != std::string::npos && o.head == "MEND THE SHIP 5/8: DRIVE COILS" && o.line.find("the Moon") != std::string::npos,
+          "four mended: 4 of 8, the drive next, its metal on the Moon (" + o.head + " · " + o.line + ")");
+  }
+  shipDebugRepair(L, &P, 8);
+  {
+    check(curId(L, P) == "ship_jump" && shipObjective(L, P).head == "JUMP TO THE STARS", "all eight: past the rim next (" + curId(L, P) + ", " + shipObjective(L, P).head + ")");
+    bool jumpGoal = false; for (const NextGoal& g : whatNext(L, P)) jumpGoal |= g.title == "Jump to the stars";
+    check(jumpGoal, "  ...What next says jump to the stars");
+  }
+  L.info.data["ship"]["jumps"] = 1;
+  {
+    const Objective o = shipObjective(L, P);
+    check(curId(L, P) == "trail" && o.head.rfind("THE FIRST FRAGMENT: ", 0) == 0, "the first jump made: the fragment trail is the story (" + curId(L, P) + ", " + o.head + ")");
+    P.stats["vseen"] = json{{"v1", 1}};
+    const Story st = storyOf(L, P);
+    const StoryChapter* v = chap(st, "village");
+    check(v && v->shown && v->branch != 0 && curId(L, P) == "trail", "a village found: a branch off the trunk, not the story's step");
+  }
+  printf("[off the fragment route: the Rift Compass and the journal say so and point the way back]\n");
+  {
+    const TrailPlan& TP = trailPlanOf(L);
+    std::string ignored; double ly0 = 0;
+    check(TP.ok() && !trailWayBack(L, ignored, ly0), "at home: on the way");
+    // a star near home, off the first fragment's route, the fragment beyond a jump from it
+    const i32 seed = (i32)L.info.seed;
+    GalaxyStar F; galaxyStar(seed, TP.step(1)->star, F);
+    std::string off;
+    for (const GalaxyStar& g : galaxyStarsNear(seed, galaxyHomePos(), 200)) {
+      if (g.home || g.centre || !g.packed) continue;
+      const auto& R = TP.step(1)->route;
+      if (std::find(R.begin(), R.end(), g.key) != R.end() || g.key == F.key) continue;
+      if (glm::distance(g.pos, F.pos) > shipJumpRange(L) + 20) { off = g.key; break; }
+    }
+    check(!off.empty(), "a star off the way to find (" + off + ")");
+    if (!off.empty()) {
+      L.info.data["ship"]["orbit"] = off + "p0";
+      std::string back; double ly = 0;
+      const bool wb = trailWayBack(L, back, ly);
+      const auto& R = TP.step(1)->route;
+      check(wb && std::find(R.begin(), R.end(), back) != R.end() && ly > 0, "off the way: the guide star to go back to is on the route (" + back + ", " + std::to_string((int)ly) + " ly)");
+      const TrailBearing b = trailBearing(L, P);
+      check(b.offRoute && b.backStar == back && b.text.find("Off the guide stars") == 0, "  ...the Rift Compass's needle swings to it: \"" + b.text + "\"");
+      const Story st = storyOf(L, P);
+      const StoryChapter* t = chap(st, "trail");
+      check(t && t->goal.find("off the guide stars") != std::string::npos, "  ...the journal's The Way In says so");
+      bool wn = false; for (const NextGoal& g : whatNext(L, P)) wn |= g.why.find("off the guide stars") != std::string::npos;
+      check(wn && shipObjective(L, P).line.find("Off the guide stars") == 0, "  ...What next and the visor's objective too");
+      L.info.data["ship"]["orbit"] = "home";
+    }
+  }
+  printf("[the scanner pings the next repair's wreck and its metal]\n");
+  {
+    auto srcs = [](const char* it) { std::string o; for (const std::string& k : sourceBlocksOf(it)) o += " " + k; return o; };
+    printf("     sources: moonsilver_ingot:%s | copper_ingot:%s | ignium_cell:%s | fire_opal:%s\n", srcs("moonsilver_ingot").c_str(), srcs("copper_ingot").c_str(), srcs("ignium_cell").c_str(), srcs("fire_opal").c_str());
+    check(std::find(sourceBlocksOf("moonsilver_ingot").begin(), sourceBlocksOf("moonsilver_ingot").end(), "moonsilver_ore") != sourceBlocksOf("moonsilver_ingot").end() &&
+          std::find(sourceBlocksOf("copper_ingot").begin(), sourceBlocksOf("copper_ingot").end(), "copper_ore") != sourceBlocksOf("copper_ingot").end() &&
+          std::find(sourceBlocksOf("ignium_cell").begin(), sourceBlocksOf("ignium_cell").end(), "ignium_ore") != sourceBlocksOf("ignium_cell").end() &&
+          std::find(sourceBlocksOf("fire_opal").begin(), sourceBlocksOf("fire_opal").end(), "fire_opal_ore") != sourceBlocksOf("fire_opal").end(),
+          "what each repair metal comes out of the ground as (moonsilver, copper, ignium, fire opal)");
+    LevelInfo li2; li2.name = "Ping"; li2.seedText = "hello"; li2.rules = json{{"shipStart", true}};
+    auto lv2 = Level::create(userSub("saves"), li2, &pool(), &bus());
+    Level& L2 = *lv2;
+    auto p2 = std::make_unique<Player>(); p2->name = "Scanner"; p2->realm = REALM_MAIN; p2->pos = vec3(0.5f, 700, 0.5f);
+    Player& Q = *static_cast<Player*>(L2.spawn(std::move(p2)));
+    L2.info.spawn = ivec3(0, 650, 0);
+    shipDebugRepair(L2, &Q, 0);
+    World& w = L2.world(REALM_MAIN);
+    const int y0 = 700;
+    for (auto t0 = std::chrono::steady_clock::now(); std::chrono::steady_clock::now() - t0 < std::chrono::seconds(60) && !w.isLoaded(0, y0, 0);) { w.stream({{vec3(0, (float)y0, 0), 2, false}}, 20); std::this_thread::sleep_for(std::chrono::milliseconds(20)); }
+    const int told = shipRepairPing(L2, Q, 24);
+    check(told >= 1, "the part not yet found: its wreck pinged (" + std::to_string(told) + " lines)");
+    Q.inv[1] = ItemStack("coupling_housing", 1);
+    for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) for (int y = y0 - 24; y <= y0 + 12; y++) {
+      const std::string k = reg().block(w.getBlock(x, y, z)).key;
+      if (k.find("copper") != std::string::npos || k.find("coal") != std::string::npos || k.find("clay") != std::string::npos || k.find("log") != std::string::npos) w.setBlock(x, y, z, reg().blockId("stone"), 0);
+    }
+    w.setBlock(4, y0 - 3, 2, reg().blockId("copper_ore"), 0);
+    const int told2 = shipRepairPing(L2, Q, 24);
+    check(told2 >= 1, "the part in the bag: the nearest copper ore pinged for the couplings (" + std::to_string(told2) + " lines)");
+  }
+}
+
 int main(int argc, char** argv) {
   std::string ud = (fs::temp_directory_path() / "dq-test-first-hour").string();
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) ud = argv[++i];
@@ -108,6 +237,7 @@ int main(int argc, char** argv) {
   if (!initCore(co)) { printf("FAIL initCore\n"); return 1; }
   landingSeams();
   debrisSites();
+  shipEra();
   printf("\n%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;
 }

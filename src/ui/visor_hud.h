@@ -17,5 +17,9 @@ void drawVisor(GameSession& s, ImDrawList* dl, float W, float H, float z, bool h
 // the lining's walk along a row of texels skips the clear middle of the view: from column gx (inside the middle), the
 // column to carry on from, so that the next one is the first at or past W - reach (texels px wide, centres at (g + 0.5) px)
 int visorSkipTo(float W, float reach, float px, int gx);
+// the current objective in a world begun aboard the ship (sim/first_hour.h): on the visor's glass, top right, in its
+// readout's cyan, riding with it (visor), or with no helmet on a small dark plate in the HUD's top-right corner (under the
+// minimap when it shows). Not while a screen is up or the HUD is hidden
+void drawObjective(GameSession& s, ImDrawList* dl, float W, float H, float z, bool visor, float ox = 0, float oy = 0, float top = 0);
 
 } // namespace dq
