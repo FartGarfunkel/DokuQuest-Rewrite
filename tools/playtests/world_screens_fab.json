@@ -8,7 +8,7 @@
   {"do": "cmd", "text": "/gamemode creative"},
   {"do": "give", "item": "stick", "n": 1, "clear": true},
   {"do": "pad", "button": "x"},
-  {"wait": 10, "do": "find", "key": "fabricator", "r": 20, "go": [0, 0, -1.8]},
+  {"wait": 10, "do": "find", "key": "fabricator", "r": 20, "go": [1.6, 0, 0]},
   {"wait": 20, "do": "screenLook", "found": true, "idx": 0, "u": 0.5, "v": 0.5},
   {"wait": 30, "do": "expect", "wscreen": "pointing fab FAB"},
   {"wait": 10, "do": "shot", "path": "ws_fab_holo.png"},

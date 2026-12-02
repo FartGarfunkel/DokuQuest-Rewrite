@@ -14,7 +14,7 @@ class Level; class Player; class World; struct Recipe;
 
 struct FabState { bool printing = false, ready = false; std::string out; int n = 0; float progress = 0; double left = 0; };
 FabState fabState(Level& lv, World& w, ivec3 at);
-double fabClock(Level& lv);                      // the world's clock in seconds (its days and the time of day)
+double fabClock(Level& lv);                      // real seconds the world has run (sim/station_traffic.h stationClock)
 bool fabPowered(Level& lv, const Player& p);     // aboard the ship it runs once the power couplings are mended
 // what it makes, in the recipe book's order: the fabricator's own recipes open at this ship's repairs (indices into the
 // registry's recipes)

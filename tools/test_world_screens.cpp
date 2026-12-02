@@ -10,6 +10,12 @@
 #include "assets/prop_lowpoly.h"
 #include "ui/touch_screen.h"
 #include "ui/screen_apps.h"
+#include "sim/fabricator.h"
+#include "sim/level.h"
+#include "sim/rules.h"
+#include "sim/events.h"
+#include "common/threadpool.h"
+#include "common/fs.h"
 #include <cstdio>
 #include <cmath>
 #include <string>
@@ -137,6 +143,22 @@ int main(int argc, char** argv) {
       }
       check(propKey(std::string("prop:") + n + "@base"), std::string(n) + ": its part's model key is a prop's");
     }
+  }
+  // ---- the fabricator prints on real seconds (sim/fabricator.h): the day's own clock runs at a sixth of that in the day
+  // and stops with the day-night cycle off, which left a print never done
+  {
+    ThreadPool pool(1); EventBus bus;
+    LevelInfo li; li.name = "FabClock"; li.seedText = "fab";
+    auto lvp = Level::create(userSub("saves"), li, &pool, &bus);
+    Level& L = *lvp;
+    L.info.time = DAY_LEN * 0.1;   // (the middle of a long day)
+    const double c0 = fabClock(L);
+    for (int i = 0; i < 90; i++) L.tick(TICK_DT);
+    check(std::fabs(fabClock(L) - c0 - 3.0) < 0.05, "in the day, 3 s of ticks are 3 s on the fabricator's clock (" + std::to_string(fabClock(L) - c0) + ")");
+    L.info.rules["daylightCycle"] = false;
+    const double c1 = fabClock(L), t1 = L.info.time;
+    for (int i = 0; i < 90; i++) L.tick(TICK_DT);
+    check(L.info.time == t1 && std::fabs(fabClock(L) - c1 - 3.0) < 0.05, "with the day stopped the fabricator's clock still runs");
   }
   printf("passes=%d fails=%d\n", passes, fails);
   return fails ? 1 : 0;

@@ -5,6 +5,7 @@
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/ship.h"
+#include "sim/station_traffic.h"
 #include "sim/blockfx.h"
 #include "gen/ship_realm.h"
 #include "core/registry.h"
@@ -13,7 +14,9 @@
 
 namespace dq {
 
-double fabClock(Level& lv) { return (double)lv.info.day * DAY_LEN + std::fmod(lv.info.time, DAY_LEN); }
+// real seconds the world has run (the stations' clock, kept by the host and sent to guests): the day's own clock runs at a
+// sixth of that in the day and stops with the day-night cycle off, which left a print never done
+double fabClock(Level& lv) { return stationClock(lv.info); }
 
 bool fabPowered(Level& lv, const Player& p) { return p.realm != REALM_SHIP || (shipPowered(lv) && shipRepairsDone(lv) >= 1); }
 
