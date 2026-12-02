@@ -263,7 +263,14 @@ std::vector<vec2> pieceSection(const float* h, int n) {
 }
 
 void measuredPieces(Builder& b, const Shape& S, const json& pieces) {
+  // (the shape's own frame: x by the metre, y from its floor, z from its flange toward its nose)
+  const mat4 M = glm::translate(mat4(1), vec3(0, -S.floorY * S.metre, S.zFlange)) * glm::scale(mat4(1), vec3(S.metre, S.metre, S.dir * S.metre));
+  measuredPiecesAt(b, M, pieces);
+}
+
+void measuredPiecesAt(Builder& b, const mat4& M, const json& pieces) {
   if (!pieces.is_array()) return;
+  const mat3 N = glm::transpose(glm::inverse(mat3(M)));   // (a direction's way in hull space: the faces' outward ways)
   for (const json& pc : pieces) {
     if (!pc.is_object() || !pc.contains("st") || !pc["st"].is_array()) continue;
     const std::string m = pc.value("mat", std::string("plate"));
@@ -283,23 +290,24 @@ void measuredPieces(Builder& b, const Shape& S, const json& pieces) {
     const std::string ax = pc.value("axis", std::string("z"));
     const int iu = ax == "x" ? 2 : 0, iv = ax == "y" ? 2 : 1, ia = ax == "x" ? 0 : ax == "y" ? 1 : 2;
     for (float side : mirror ? std::vector<float>{1.f, -1.f} : std::vector<float>{1.f}) {
-      auto H = [&](vec2 p, float z) { vec3 r(0); r[iu] = p.x; r[iv] = p.y; r[ia] = z; r.x *= side; return S.hull(r); };
+      auto H = [&](vec2 p, float z) { vec3 r(0); r[iu] = p.x; r[iv] = p.y; r[ia] = z; r.x *= side; return vec3(M * vec4(r, 1.f)); };
+      auto Dir = [&](vec3 d) { d.x *= side; return glm::normalize(N * d); };
       for (size_t i = 0; i + 1 < secs.size(); i++) {
         const auto &A = secs[i].second, &B = secs[i + 1].second;
         const float za = secs[i].first, zb = secs[i + 1].first;
         for (int k = 0; k < n; k++) {
           const int j = (k + 1) % n;
           const float an = (float)j * TAU / (float)n;   // (the facet between corners k and k+1 lies on line k+1: it faces that way)
-          vec3 o(0); o[iu] = std::cos(an); o[iv] = std::sin(an); o.x *= side; o.z *= S.dir < 0 ? -1.f : 1.f;
-          const vec3 out = glm::normalize(o);
-          platePatch(b, H(A[(size_t)k], za), H(A[(size_t)j], za), H(B[(size_t)j], zb), H(B[(size_t)k], zb), std::sin(an) < -0.5f ? M_PLATE_D : mat, out);
+          vec3 o(0); o[iu] = std::cos(an); o[iv] = std::sin(an);
+          const vec3 out = Dir(o);
+          platePatch(b, H(A[(size_t)k], za), H(A[(size_t)j], za), H(B[(size_t)j], zb), H(B[(size_t)k], zb), out.y < -0.5f ? M_PLATE_D : mat, out);
         }
       }
       for (int e = 0; e < 2; e++) {   // its ends
         const auto& E = e == 0 ? secs.front() : secs.back();
         std::vector<vec3> P; for (const vec2& q : E.second) P.push_back(H(q, E.first));
-        vec3 f(0); f[ia] = e == 0 ? -1.f : 1.f; if (ia == 0) f.x *= side; if (ia == 2) f.z *= S.dir;
-        b.poly(P, capMat, f);
+        vec3 f(0); f[ia] = e == 0 ? -1.f : 1.f;
+        b.poly(P, capMat, Dir(f));
       }
     }
   }
