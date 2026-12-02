@@ -576,3 +576,6 @@ _s40 = _u.spec_from_file_location('ship_kit', pathlib.Path(__file__).with_name('
 
 # ---- space: the space kit's pictures as tiles and its blocks' faces (tools/port/space_faces.py; after the other space patches) ----
 _s33 = _u.spec_from_file_location('space_faces', pathlib.Path(__file__).with_name('space_faces.py')); _m33 = _u.module_from_spec(_s33); _s33.loader.exec_module(_m33); _m33.main(d)
+
+# ---- every creature's parts joined to what they hang from (tools/port/creature_joins.py; after every script that makes models) ----
+_s41 = _u.spec_from_file_location('creature_joins', pathlib.Path(__file__).with_name('creature_joins.py')); _m41 = _u.module_from_spec(_s41); _s41.loader.exec_module(_m41); _m41.main(d)

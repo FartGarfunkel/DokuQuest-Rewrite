@@ -527,7 +527,8 @@ static void checkShellsAndLegs() {
     const LowPolyMesh* s = mesh(m, "body"); const RigPart& p = rp(*m.M, "body");
     CHECK(s && meshBox(*s).hi.y >= boxMax(p).y - 0.3f && extentAt(*s, 1, 0.92f, 0) < extentAt(*s, 1, 0.1f, 0) * 0.7f, "the turtle's shell is domed");
     bool fl = true;
-    for (const char* f : {"flipFR", "flipFL", "flipBR", "flipBL"}) { const LowPolyMesh* fm = mesh(m, f); fl = fl && fm && meshBox(*fm).size().y <= 1.7f; }
+    // (flat out past its root: the root itself rises into the belly to the shell's rim, so it never floats loose of it)
+    for (const char* f : {"flipFR", "flipFL", "flipBR", "flipBL"}) { const LowPolyMesh* fm = mesh(m, f); const int ax = f[4] == 'F' ? 0 : 2; const float at = f[4] == 'F' ? (f[5] == 'R' ? 0.7f : 0.3f) : 0.75f; fl = fl && fm && extentAt(*fm, ax, at, 1) <= 1.7f; }
     CHECK(fl && tapers(mesh(m, "flipFR"), 0, 0.3f, 0.97f, 2, 0.5f) && tapers(mesh(m, "flipFL"), 0, 0.7f, 0.03f, 2, 0.5f), "its flippers are flat and pointed");
   }
   {

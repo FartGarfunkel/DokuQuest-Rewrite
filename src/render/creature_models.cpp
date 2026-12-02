@@ -307,7 +307,7 @@ static std::unordered_map<std::string, PMSpec> buildPackMobs() {   // (built onc
   }
   { // turtle: 128x64. Flippers take the head's hide so they are not left on the old tiles.
     PMSpec s; s.texW = 128;
-    PM bd{7, 37, 12, 20, 6}, hd{3, 0, 6, 5, 6};
+    PM bd{7, 37, 19, 20, 6}, hd{3, 0, 6, 5, 6};   // (the shell: 19 wide, its carapace the box's back, its plastron its front; cut 12 wide its sides took the plastron)
     s.parts = {P("body", bd, ly), P("belly", bd, ly), P("head", hd),
       P("flipFR", hd), P("flipFL", hd), P("flipBR", hd), P("flipBL", hd)};
     put(s, "turtle", {"entity/turtle/big_sea_turtle", "entity/turtle"});
@@ -334,7 +334,7 @@ static std::unordered_map<std::string, PMSpec> buildPackMobs() {   // (built onc
   }
   { // frog: 48x48.
     PMSpec s; s.texW = 48;
-    PM bd{3, 1, 7, 3, 9}, hd{23, 13, 7, 3, 9}, ey{0, 0, 3, 2, 3}, lg{14, 25, 4, 3, 3};
+    PM bd{3, 1, 7, 3, 9}, hd{0, 13, 7, 3, 9}, ey{0, 0, 3, 2, 3}, lg{14, 25, 4, 3, 3};   // (the head: its own box at 0,13; at 23,13 is the mouth's inside, which had laid a dark slab over its top)
     s.parts = {P("body", bd), P("throat", bd), P("head", hd), P("eyeL", ey), P("eyeR", ey),
       P("legFL", lg, wh), P("legFR", lg, wh), P("legBL", lg, wh), P("legBR", lg, wh)};
     put(s, "frog", {"entity/frog_temperate", "entity/frog/temperate_frog"});

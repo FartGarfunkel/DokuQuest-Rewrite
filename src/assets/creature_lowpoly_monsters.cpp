@@ -386,7 +386,7 @@ static void barFrame(Part& P) {   // a cube of glowing bars, its corners knobbed
   int e = 0;
   for (int c = 0; c < 8; c++) for (int bit : {1, 2, 4}) if (!(c & bit)) {
     const vec3 a = corner(c), b = corner(c | bit), d = glm::normalize(b - a);
-    P.tube({{a + d * r, vec3(0), r, r, (e++ & 1) ? dark : col}, {b - d * r, vec3(0), r, r, col}}, 4, false, false);
+    P.tube({{a + d * r, vec3(0), r, r, (e++ & 1) ? dark : col}, {b - d * r, vec3(0), r, r, col}}, 4, true, true);   // (closed: their ends showed past the knobs)
   }
   for (int c = 0; c < 8; c++) { const vec3 p = corner(c); P.tube({{p - vec3(0, r * 1.3f, 0), vec3(1, 0, 0), r * 1.35f, r * 1.35f, col}, {p + vec3(0, r * 1.3f, 0), vec3(1, 0, 0), r * 1.35f, r * 1.35f, col}}, 4, true, true); }
 }
@@ -450,7 +450,7 @@ void monsterSpecies(std::vector<Species>& out) {
   out.push_back(on("ghast", "ghast", 1460, mon::shapeGhast));
   out.push_back(on("zephyr", "zephyr", 1570, mon::shapeZephyr));
   out.push_back(on("shulker", "shulker", 370, mon::shapeShulker));
-  out.push_back(on("crystal", "end_crystal", 580, mon::shapeCrystal));
+  out.push_back(on("crystal", "end_crystal", 670, mon::shapeCrystal));   // (its frame's bars closed at their ends)
   out.push_back(on("wisp", "cinder_wisp", 1590, mon::shapeWisp));
   for (const char* k : {"whirlwind", "evil_whirlwind"}) out.push_back(on("wisp", k, 1520, mon::shapeWisp));
   out.push_back(on("wisp", "skull", 1540, mon::shapeWisp));

@@ -397,6 +397,13 @@ add_executable(test_lowpoly_small tools/test/lowpoly_small_test.cpp)
 target_link_libraries(test_lowpoly_small PRIVATE dqclient)
 add_test(NAME lowpoly_small COMMAND test_lowpoly_small)
 add_dependencies(test_lowpoly_small dq_runtime_data)
+# every creature the mobs use, as the low-poly look draws it, standing and mid-stride (tools/test/creature_integrity_test.cpp):
+# no part floating loose, walkers on their feet, parts near their rig boxes, the size of the voxel model, nothing swallowed
+# by a part it isn't joined to, no open edge in sight, every part painted; no GL
+add_executable(test_creature_integrity tools/test/creature_integrity_test.cpp)
+target_link_libraries(test_creature_integrity PRIVATE dqclient)
+add_test(NAME creature_integrity COMMAND test_creature_integrity)
+add_dependencies(test_creature_integrity dq_runtime_data)
 # tools and weapons in the low-poly look (tools/test/lowpoly_tools_test.cpp): every kind builds low-poly within its budget,
 # in planes and bevels, painted from its picture; mixed tools' sections, hafts and gems; the voxel look unchanged; no GL
 add_executable(test_lowpoly_tools tools/test/lowpoly_tools_test.cpp)
