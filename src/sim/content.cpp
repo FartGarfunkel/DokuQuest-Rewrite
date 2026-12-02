@@ -17,6 +17,8 @@
 #include "sim/gear_level.h"
 #include "sim/wallet.h"
 #include "sim/ship_workshop.h"
+#include "sim/market.h"
+#include "sim/station_kind.h"
 #include <random>
 
 namespace dq {
@@ -168,6 +170,8 @@ public:
       }
       if (args.is_object() && args.value("k", "") == "bank" && args.contains("op") && args["op"].is_string() && args.contains("n") && args["n"].is_number_integer())
         walletAct(lv, *p, args["op"].get<std::string>(), args["n"].get<int>());   // (a guest at a station's bank: checked there)
+      if (args.is_object() && args.value("k", "") == "market" && args.contains("item") && args["item"].is_string() && args.contains("n") && args["n"].is_number_integer())
+        marketDeal(lv, *p, stationKeyOfRealm(p->realm), args["item"].get<std::string>(), std::clamp(args["n"].get<int>(), 1, 640), args.value("buy", true));   // (a guest at the trade terminal: checked there)
       if (args.is_object() && args.value("k", "") == "blueprint" && args.contains("module") && args["module"].is_string())
         buyBlueprint(lv, *p, args["module"].get<std::string>());   // (a guest at the blueprint vendor: checked there)
       if (args.is_object() && args.value("k", "") == "comp") compAct(lv, *p, args);   // (a guest at a ship computer: checked there)

@@ -7,6 +7,7 @@
 #include "client/app.h"
 #include "client/session.h"
 #include "sim/wallet.h"
+#include "sim/market.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "ui/station_apps.h"
@@ -80,6 +81,10 @@ bool stationTestStep(App& a, const json& st, const std::string& op, void (*resul
     const float yaw0 = std::atan2(-d.x, -d.z) + st.value("dx", 0.f) * 0.0174533f, pitch0 = std::asin(std::clamp(d.y, -1.f, 1.f)) + st.value("dy", 0.f) * 0.0174533f;
     p->yaw = yaw0; p->pitch = std::clamp(pitch0, -1.55f, 1.55f);
     DQ_LOG("test: lookStation %s from %s: up %.2f, %.2f degrees across%s", keys[0].c_str(), place.c_str(), d.y, 2 * std::atan(stationRadiusUnits(*k) / sg.dist) * 57.2958, sg.hidden ? " (hidden by its world)" : "");
+    return true;
+  }
+  if (op == "market") {   // {"do":"market","item":K,"n":N,"buy":true|false}: a deal at the trade terminal, as its app makes it
+    marketDealOrSend(lv, *p, st.value("item", std::string()), st.value("n", 1), st.value("buy", true));
     return true;
   }
   if (op == "openApp") {

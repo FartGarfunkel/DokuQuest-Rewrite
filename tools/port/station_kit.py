@@ -113,8 +113,26 @@ TALK = {
               "They say there's something at the middle of the galaxy. I'm not going to find out.", "If you're heading out, top up your fuel first."],
 }
 
+# the trade terminal's market (sim/market.h): each good, its category of the seven, its base value in coins, raw or made
+def good(item, cat, base, raw=True): return {'item': item, 'cat': cat, 'base': base, 'raw': raw}
+MARKET = [
+    good('raw_moonsilver', 'minerals', 6), good('heliotite_shard', 'minerals', 7), good('coal', 'minerals', 2), good('iron_ingot', 'minerals', 4, False),
+    good('copper_ingot', 'minerals', 4, False), good('tin_ingot', 'minerals', 5, False), good('quartz', 'minerals', 3),
+    good('crude_lump', 'energy', 3), good('frost_chunk', 'energy', 3), good('gas_cell', 'energy', 6), good('fuel_cell', 'energy', 6, False),
+    good('pack_canister', 'energy', 2, False), good('glowstone_dust', 'energy', 4),
+    good('logic_core', 'tech', 18, False), good('circuit_board', 'tech', 9, False), good('ore_scanner', 'tech', 14, False), good('redstone', 'tech', 2),
+    good('copper_wire', 'components', 3, False), good('copper_coil', 'components', 6, False), good('ship_scrap', 'components', 1),
+    good('leather', 'commodities', 3), good('wool', 'commodities', 2), good('bread', 'commodities', 2, False), good('paper', 'commodities', 1, False),
+    good('sugar', 'commodities', 1), good('wheat', 'commodities', 1), good('breathleaf', 'commodities', 3),
+    good('fire_opal', 'exotics', 16), good('nebulite_shard', 'exotics', 26), good('amethyst_shard', 'exotics', 5), good('ender_pearl', 'exotics', 12),
+    good('diamond', 'exotics', 20), good('emerald', 'exotics', 8),
+    good('moonsilver_ingot', 'alloys', 10, False), good('sunbrass_ingot', 'alloys', 16, False), good('bronze_ingot', 'alloys', 6, False),
+    good('steel_ingot', 'alloys', 8, False), good('gold_ingot', 'alloys', 9, False), good('cinderite_shard', 'alloys', 24),
+]
+
 def main(d):
     d = pathlib.Path(d)
+    (d / 'space' / 'market.json').write_text(json.dumps({'_doc': "The galaxy trade terminal's goods (sim/market.h; tools/port/station_kit.py): each an item, its category of the seven economies' (minerals, energy, tech, components, commodities, exotics, alloys), its base value in coins, raw or made (a made good's price moves more as it's sold).", 'goods': MARKET}, indent=1))
     mp = d / 'mobs.json'; mj = json.loads(mp.read_text()); mj['station_folk'] = FOLK; mp.write_text(json.dumps(mj, separators=(',', ':'), ensure_ascii=False))
     sp2 = d / 'space' / 'station.json'; st = json.loads(sp2.read_text())
     for k, v in STALLS.items(): st[k] = v

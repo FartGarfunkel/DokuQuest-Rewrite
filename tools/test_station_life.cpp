@@ -3,6 +3,11 @@
 // their walks, all of them talking and none hurt; they go when everyone's left. The stalls they keep have stock.
 #include "sim/station_folk.h"
 #include "sim/station.h"
+#include "sim/market.h"
+#include "sim/wallet.h"
+#include "sim/crafting.h"
+#include "sim/station_kind.h"
+#include "gen/space_bodies.h"
 #include "sim/creature.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -100,6 +105,64 @@ int main(int argc, char** argv) {
   P->realm = REALM_STATION;
   tick(2);
   check(stationFolkCount(L, REALM_STATION) == n, "back aboard: the same number come again");
+
+  // ---- the galaxy trade terminal's market (sim/market.h)
+  {
+    const auto M0 = marketLines(L, "waystation");
+    check(M0.size() >= 20, "the terminal lists the market's goods (" + std::to_string(M0.size()) + ")");
+    bool spread = true; for (auto& l : M0) spread &= l.buy < l.sell && l.buy >= 1;
+    check(spread, "every good: the terminal pays less for it than it sells it for");
+    // the waystation trades: commodities cheap, exotics wanted
+    const MarketGood* com = nullptr; const MarketGood* exo = nullptr;
+    for (auto& g : marketGoods()) { if (g.cat == "commodities" && !com) com = &g; if (g.cat == "exotics" && !exo) exo = &g; }
+    const MarketLine* lc = com ? marketLine(M0, com->item) : nullptr; const MarketLine* le = exo ? marketLine(M0, exo->item) : nullptr;
+    check(lc && lc->cheap && lc->sell < com->base, "a trading post sells commodities cheap (" + (com ? com->item : std::string("?")) + ")");
+    check(le && le->wanted && le->buy > exo->base * 0.9f, "...and pays well for exotics (" + (exo ? exo->item : std::string("?")) + ")");
+    // selling moves the price: a raw good a little, a made one a lot
+    const MarketGood* raw = nullptr; const MarketGood* made = nullptr;
+    for (auto& g : marketGoods()) { if (g.raw && !raw && g.base >= 3) raw = &g; if (!g.raw && !made && g.base >= 6) made = &g; }
+    check(raw && made, "the market has raw goods and made ones");
+    if (raw && made) {
+      const int rb0 = marketLine(M0, raw->item)->buy, mb0 = marketLine(M0, made->item)->buy;
+      P->inv.assign(P->inv.size(), ItemStack());
+      for (int i = 0; i < 4; i++) { P->give(ItemStack(raw->item, 25)); P->give(ItemStack(made->item, 25)); }
+      const i64 bal0 = walletBalance(*P);
+      check(marketDeal(L, *P, "waystation", raw->item, 100, false), "a hundred " + raw->item + " sold at the terminal");
+      check(walletBalance(*P) > bal0, "...paid into your account");
+      check(marketDeal(L, *P, "waystation", made->item, 100, false), "a hundred " + made->item + " sold");
+      const auto M1 = marketLines(L, "waystation");
+      const int rb1 = marketLine(M1, raw->item)->buy, mb1 = marketLine(M1, made->item)->buy;
+      const float rd = 1.f - rb1 / (float)rb0, md = 1.f - mb1 / (float)mb0;
+      check(rd >= 0 && rd < 0.1f && md > 0.15f, "the raw good's price eased a little (" + std::to_string((int)(rd * 100)) + "%), the made one's a lot (" + std::to_string((int)(md * 100)) + "%)");
+      check(marketLine(M1, made->item)->trend < 0, "...and the terminal shows it below its usual");
+      check(!marketDeal(L, *P, "waystation", made->item, 5, false), "none left to sell: refused");
+      L.info.day += 6;
+      const int mb2 = marketLine(marketLines(L, "waystation"), made->item)->buy;
+      check(mb2 > mb1 && mb2 >= mb0 * 0.95f, "days on, the price has come back (" + std::to_string(mb1) + " -> " + std::to_string(mb2) + " of " + std::to_string(mb0) + ")");
+      // buying from it through the account
+      walletEarn(L, *P, 1000, "a test");
+      const MarketLine* s1 = marketLine(marketLines(L, "waystation"), raw->item);
+      const i64 b1 = walletBalance(*P);
+      Bags bags{&P->inv, nullptr};
+      const int had = bags.count(raw->item);
+      check(marketDeal(L, *P, "waystation", raw->item, 10, true) && walletBalance(*P) == b1 - 10 * s1->sell && bags.count(raw->item) == had + 10, "ten bought: paid from the account, into the bags");
+      Player& Poor = *static_cast<Player*>(L.spawn(std::make_unique<Player>()));
+      Poor.name = "Poor"; Poor.realm = REALM_STATION;
+      check(!marketDeal(L, Poor, "waystation", raw->item, 1, true), "an empty account can't buy");
+      Poor.realm = REALM_MAIN; walletEarn(L, Poor, 100, "a test");
+      check(!marketDeal(L, Poor, "waystation", raw->item, 1, true), "away from the station there's no terminal");
+    }
+    // another economy, other prices
+    setGalaxySeed((i32)L.info.seed);
+    for (const StarSystem& st : starSystems()) if (st.station) {
+      const StationKind* k = stationKind(st.stationKey(), (i32)L.info.seed);
+      if (!k || k->economy == EC_TRADING) continue;
+      const auto MF = marketLines(L, st.stationKey());
+      int differ = 0; for (auto& l : MF) if (const MarketLine* h = marketLine(M0, l.item)) if (h->sell != l.sell || h->buy != l.buy) differ++;
+      check(differ > 5, st.stationKey() + " (" + economyName(k->economy) + ", " + wealthName(k->wealth) + "): its own prices (" + std::to_string(differ) + " differ)");
+      break;
+    }
+  }
 
   printf("\n%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;
