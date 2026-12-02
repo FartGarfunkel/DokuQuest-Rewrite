@@ -90,7 +90,33 @@
    "secs": 5,
    "do": "pad",
    "button": "x",
-   "hold": 600
+   "hold": 420
+  },
+  {
+   "secs": 8,
+   "do": "pad",
+   "axis": "lefty",
+   "value": -0.6,
+   "hold": 90
+  },
+  {
+   "secs": 2,
+   "do": "pad",
+   "button": "x",
+   "hold": 420
+  },
+  {
+   "secs": 8,
+   "do": "pad",
+   "axis": "lefty",
+   "value": -0.6,
+   "hold": 90
+  },
+  {
+   "secs": 2,
+   "do": "pad",
+   "button": "x",
+   "hold": 420
   },
   {
    "secs": 30,
@@ -105,8 +131,8 @@
   {
    "secs": 25,
    "do": "pad",
-   "button": "b",
-   "hold": 4
+   "button": "x",
+   "hold": 20
   },
   {
    "secs": 1,

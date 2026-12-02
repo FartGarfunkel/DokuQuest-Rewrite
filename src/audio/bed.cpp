@@ -44,6 +44,13 @@ BedTargets bedTargets(const AudioScene& s) {
       case ShipAudio::CRAWLING: eng = 0.5f; pitch = 0.8f; roar = 0.3f; break;
       default: break;   // cold, stalled
     }
+    if (sh.power && sh.flying) {   // flown from the helm: the drive's voice follows its burn, as the flames do
+      const float th = std::clamp(sh.thr, 0.f, 1.f), bo = std::clamp((sh.thr - 1.f) / 0.4f, 0.f, 1.f);
+      eng = 0.3f + 0.5f * th + 0.2f * bo + 0.15f * sh.hover;                       // (idle under a coast; up with the throttle)
+      pitch = 0.85f + 0.45f * std::clamp(sh.speed01, 0.f, 1.f) + 0.3f * bo;        // (her speed lifts the note; boost kicks it)
+      roar = 0.1f + 0.45f * th + 0.45f * bo + 0.35f * sh.retro + 0.3f * sh.hover;  // (the burn's roar; retros and hover jets add theirs)
+      hyper = std::clamp(sh.pulse, 0.f, 1.f);                                      // (the pulse drive: its whine charging, its drone running)
+    }
     // the drive is felt through the deck everywhere aboard, and heard more the nearer the stern
     const float d = glm::distance(s.head, sh.engine);
     const float near = 0.45f + 0.55f * std::clamp(1.f - d / 40.f, 0.f, 1.f);
