@@ -136,6 +136,7 @@ const Built& station() {
     // ---- the build pad (pad 2, the back left): your ship sits there; the ship workshop's terminal and the arrival pad by it
     set(STATION_PAD_X, D, STATION_PAD_Z, B("teleporter_pad"));
     set(STATION_PAD_X - 3, D, STATION_PAD_Z, B("sk_workshop_terminal"), 0);
+    set(STATION_PAD_X - 5, D, STATION_PAD_Z, B("sk_holo_shelf"), 0);   // (the shelf of parts: the pad's builder by hand, sim/ship_build_hands.h)
     // ---- the concourse: three trade terminals facing the hangar, the job board, benches, plants and lamps
     for (int x : {-3, 0, 3}) set(x, D, 28, B("trade_terminal"), 2);
     set(12, D + 1, ST_CONC_Z1 - 2, B("job_board"), 2);

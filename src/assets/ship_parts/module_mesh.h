@@ -74,6 +74,7 @@ struct RingSpec {
   u32 seed = 7;
   float lightCols = 0.14f, louvreCols = 0.16f; bool screens = true;
   float frameW = 0.36f, frameProud = 0.14f;
+  bool kitFlanks = true;                         // the kit's plate columns and shoulders on its flanks (false: its own loft's plates)
 };
 void ringOutside(Builder& b, const mshape::Shape& S, const RingSpec& r);
 // a room core's ring from its params (frames, grooves, hatches in metres from its back; rails [x, half width, foot] in
