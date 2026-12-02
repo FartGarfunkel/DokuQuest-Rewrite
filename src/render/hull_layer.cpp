@@ -45,7 +45,11 @@ public:
   void drawOpaque(GameSession& s, const FrameCtx& f) override {
     visible = false;
     if (!s.player || s.player->realm != REALM_SHIP || f.portalDepth > 0) { model = nullptr; return; }
-    if (frameNo++ % 60 == 0 || design.empty()) design = shipDesignOf(*s.level);
+    if (frameNo++ % 60 == 0 || design.empty()) {   // (the rule shipAssembly shows another assembly's outside: a showcase of parts on the test pad)
+      design = shipDesignOf(*s.level);
+      const json& rules = s.level->info.rules;
+      if (rules.is_object() && rules.contains("shipAssembly") && rules["shipAssembly"].is_string()) design = rules["shipAssembly"].get<std::string>();
+    }
     const hull::Model* M = hull::shipHull(design, s.level->info.seed);
     if (!M) { model = nullptr; return; }
     if (failed || (!shader.ok() && !shader.load("ship_hull.glsl", "ship_hull.glsl"))) { failed = true; return; }
