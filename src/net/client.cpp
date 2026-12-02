@@ -476,6 +476,7 @@ void NetClient::sendMe() {
             {"dead", p.dead ? 1 : 0}, {"sel", p.selected}, {"ct", nowSeconds()}};   // ct: when we were here (our clock: the host draws us by it)
   playerPoseInto(p, m);   // swings, digging, the bow, gliding, a ledge, a ladder, what's in our arms
   if (p.packFiring) m["pl"] = r3(p.packFlame);
+  if (p.mtBeam || p.mtFlash > 0) { m["mb"] = json::array({r3(p.mtEnd.x), r3(p.mtEnd.y), r3(p.mtEnd.z)}); m["mbf"] = p.mtBeam ? 1 : 2; }   // (our multitool's beam or a bolt, and where it went: render/multitool_beam_layer.cpp)
   {   // what's in our hands and on us, at once (the host's copy of our bags only changes when we save them)
     const ItemStack& h = p.inv[clampv(p.selected, 0, INV_MAIN - 1)];
     m["hd"] = h.empty() ? std::string() : h.id; if (!h.empty()) if (std::string k = partToolModelKey(h); !k.empty()) m["hm"] = k;
