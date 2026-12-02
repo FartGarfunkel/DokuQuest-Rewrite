@@ -263,6 +263,14 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
     vel.y *= drag;
     if (inp.jump && hitWallLast) vel.y = std::max(vel.y, 5.5f);   // hop out at the edge of a pool
   } else if (c.ladder) {
+    {   // a ship's holo-tube (tools/port/ship_decks.py): its light draws you to its middle as you ride it up or down
+      static const BlockId tube = R.blockId("sk_holo_tube");
+      const int bx = ifloor(pos.x), by = ifloor(pos.y + 0.5f), bz = ifloor(pos.z);
+      if (tube && wd.getBlock(bx, by, bz) == tube && std::fabs(inp.mx) < 0.3f && std::fabs(inp.mz) < 0.3f) {
+        const float kk = std::min(1.f, 6.f * dt);
+        vel.x += (((float)bx + 0.5f - pos.x) * 4.f - vel.x) * kk; vel.z += (((float)bz + 0.5f - pos.z) * 4.f - vel.z) * kk;
+      }
+    }
     vel.y -= GRAVITY * dt;
     vel.y = std::max(vel.y, -2.4f);
     if (inp.jump || (inp.mz < -0.3f && hitWallLast) || (inp.mz < -0.3f && !onGround)) vel.y = 2.6f;
@@ -411,7 +419,8 @@ MoveInfo Player::baseMove(const World& wd, const PlayerInput& inp, float dt, con
 
 MoveInfo Player::move(const World& wd, const PlayerInput& inp, float dt, const MoveOpts& opts) {
   packFiring = false; adrift = false; packPush = packFix = vec3(0); packBoost = false; packFlame = 0; leapStarted = false; packDry = false;
-  if (opts.zeroG && !flying && mode != "spectator" && !ropeHold) {
+  // (in a ship's holo-tube or on a ladder you climb as you would anywhere: the tube's own pull holds you to it, even adrift)
+  if (opts.zeroG && !flying && mode != "spectator" && !ropeHold && !contacts.ladder) {
     // magnetic boots on the hull: walk held to it, a little slower (jump lets go); else adrift
     if (opts.magBoots && !inp.jump && magFooting(wd)) {
       magStuck = true;
