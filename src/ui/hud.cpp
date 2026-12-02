@@ -3,6 +3,8 @@
 // F3 debug / FPS / coordinates, screen effects, damage numbers, name tags; the chat log and chat line
 // (game/commands.js chatEls/openChat/submitChat), the death screen. Also the in-game keys that open menus.
 #include "sim/ship_fly.h"
+#include "sim/station_kind.h"
+#include "sim/space_places.h"
 #include "sim/trail.h"
 #include "sim/suit.h"
 #include "sim/jetpack.h"
@@ -706,7 +708,12 @@ public:
       const int sp0 = (int)std::lround(I.speed), up = (int)std::lround(std::max(0.f, I.altitude));
       std::string t; ImU32 c = IM_COL32(140, 226, 255, 255);
       switch (I.phase) {
-        case FlyPhase::Idle: t = shipFlyable(*s.level) ? "IN ORBIT \xC2\xB7 PUSH TO FLY" : "IN ORBIT"; break;
+        case FlyPhase::Idle:
+          t = stationKind(I.body, (i32)s.level->info.seed) ? "DOCKED \xC2\xB7 PUSH TO TAKE HER OUT" : spacePlace(I.body, (i32)s.level->info.seed) ? "PARKED \xC2\xB7 PUSH TO FLY"
+            : shipFlyable(*s.level) ? "IN ORBIT \xC2\xB7 PUSH TO FLY" : "IN ORBIT";
+          break;
+        case FlyPhase::Docking: t = "DOCKING \xC2\xB7 THE BEAM HAS HER"; c = IM_COL32(255, 210, 120, 255); break;
+        case FlyPhase::Undocking: t = "UNDOCKING"; c = IM_COL32(255, 210, 120, 255); break;
         case FlyPhase::Landed:
           t = strFormat("LANDED \xC2\xB7 LIFT %d/%d", (int)I.launch, (int)I.launchMax) + (I.launch >= I.launchCost ? " \xC2\xB7 HOLD JUMP TO LIFT OFF" : " \xC2\xB7 A FUEL CELL ON THE DRIVE CORE");
           if (I.launch < I.launchCost) c = IM_COL32(255, 150, 120, 255);

@@ -55,7 +55,7 @@ const ShipFlightNums& shipFlightNums();
 
 enum class FlyMode : u8 { Orbit, Space, Air, Landed };
 // what the ship is doing (for the effects, the sounds and the screens): space-look's travel effects read it
-enum class FlyPhase : u8 { Idle, Landed, Takeoff, Air, Landing, Exit, Space, PulseCharge, Pulse, PulseExit, Entry };
+enum class FlyPhase : u8 { Idle, Landed, Takeoff, Air, Landing, Exit, Space, PulseCharge, Pulse, PulseExit, Entry, Docking, Undocking };
 const char* flyModeName(FlyMode m);
 FlyMode flyModeOf(const std::string& s);
 const char* flyPhaseName(FlyPhase p);
@@ -97,6 +97,12 @@ struct ShipPose {
   glm::dvec3 from{0}, to{0};          // a take-off's or a landing's start and end
   float fromYaw = 0, toYaw = 0;
   std::string entryBody;              // (space: the body it is coming in to, once it's low enough)
+  // docking with a station by flight (sim/ship_fly.cpp; sim/station_dock.h's path): the station, how far through (0..1),
+  // where the ship came into the station's reach (its own frame: the design's origin there) and how it was turned then
+  std::string dockKey;
+  float dockU = 0, dockFromYaw = 0, dockFromPitch = 0;
+  vec3 dockFrom{0};
+  vec3 dockO{0}; float dockYaw = 0, dockPitch = 0;   // (the path's pose now, in the station's frame: what the sky and the station draw)
   json toJson() const;
   static ShipPose fromJson(const json& j);
   glm::dmat3 turn() const;            // ship -> the frame (air: from yaw, pitch, roll; space: q)
@@ -133,7 +139,7 @@ void flyAir(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const Ground
             int bandBase, float gravity, float launch, float dt, FlyEvents& ev);
 
 // a body near the ship in space, in the frame body's land frame (blocks)
-struct SpaceBody { std::string key; glm::dvec3 c{0}; double r = 1000; bool landable = false; };
+struct SpaceBody { std::string key; glm::dvec3 c{0}; double r = 1000; bool landable = false; bool solid = true; };   // solid false: a station or a place in space (the pulse drive stops short of it, nothing else)
 // the pulse drive's speed with `clear` blocks of clear space ahead
 float pulseSpeedFor(const ShipFlightNums& N, double clear);
 // one step in space: thrust, turning, the pulse drive; entered: low over a landable body (s.entryBody)

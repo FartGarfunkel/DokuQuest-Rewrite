@@ -84,6 +84,11 @@ bool shipBeamInRange(Level& lv);
 // of a hill); false: not in a world, or that land isn't loaded
 bool shipOuterGroundAt(Level& lv, glm::dvec3 shipPt, double& outerY, double& groundY);
 
+// a place's own space (blocks from where the ship parks there, along its world's land axes: the system's traffic) into the
+// ship realm's (from its middle) as the ship is now: parked, as it is; flying free near that world, turned and moved with
+// the ship so the traffic stays where it is in the world (dir: a way, turned only; the raiders keep to the ship, turned)
+glm::dvec3 shipPlaceToRealm(Level& lv, const std::string& place, glm::dvec3 v, bool dir = false, const ShipPose* pose = nullptr);
+
 // a guest's game: the pose the host sent (net/client.cpp)
 void shipFlightFromNet(Level& lv, const json& j);
 json shipFlightNetState(Level& lv);   // (the host's: what goes out; null while parked and unchanged)

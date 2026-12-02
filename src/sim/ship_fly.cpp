@@ -5,6 +5,9 @@
 #include "sim/ship_modules.h"
 #include "sim/system_model.h"
 #include "sim/space_places.h"
+#include "sim/station_kind.h"
+#include "sim/station_dock.h"
+#include "gen/station_realm.h"
 #include "sim/tool_bench.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -101,7 +104,8 @@ struct ShipFly : LevelSystem {
   HelmIn helm; float aimY = 0, aimP = 0; double helmAt = -10; u32 pilot = 0;
   double saveT = 0, sentAt = -10; std::string sentSig;
   std::string lastSay; double sayAt = -10;
-  bool autoLand = false, pulseLatch = false;
+  bool autoLand = false, pulseLatch = false, pushLatch = false;
+  std::string justLeft;   // (the station it just undocked from: its reach doesn't take her back till she's well out)
   float lift = -1;   // the launch thrusters' charge (-1: not read yet: a full one)
   double searchT = 0; int searchN = 0; glm::dvec3 searchAt{0};   // (/ship touchdown looking round for ground that will take the legs)
   // a guest's: the last two poses heard and when
@@ -123,6 +127,7 @@ struct ShipFly : LevelSystem {
     json m = json::object();
     for (auto& [r, g] : marks) m[std::to_string(r)] = json::array({g.x, g.z, g.lam, g.phi});
     lv.info.data["flight"] = {{"pose", pose.toJson()}, {"marks", m}, {"autoLand", autoLand}, {"lift", lift}};
+    writeDock(lv.info, pose);
   }
   void save(Level&) override { if (loaded && !lv.isRemote()) store(); }
 
@@ -154,6 +159,15 @@ struct ShipFly : LevelSystem {
       SpaceBody sb; sb.key = b.key; sb.c = M * (P[i] - c0) * bpu; sb.r = b.radius * bpu;
       sb.landable = realmOfBody(b.key) >= 0 || b.key == "home";
       out.push_back(sb);
+    }
+    // the system's station and its places in space: where the pulse drive drops out short of them (not bodies of the frame)
+    for (const std::string& key : stationsOfSystem(S->key)) {
+      const StationKind* k = stationKind(key, (i32)lv.info.seed); glm::dvec3 at;
+      if (k && stationPosition(*k, lv.info, at)) out.push_back({key, M * (at - c0) * bpu, std::max(5.0, stationRadiusUnits(*k) * bpu), false, false});
+    }
+    for (const SpacePlace& P : systemSpacePlaces(S->key, (i32)lv.info.seed)) {
+      glm::dvec3 at;
+      if (spacePlacePosition(lv.info, P.key, at)) out.push_back({P.key, M * (at - c0) * bpu, 30.0, false, false});
     }
     return out;
   }
@@ -212,30 +226,37 @@ struct ShipFly : LevelSystem {
       if (pose.mode != FlyMode::Orbit) { pose = ShipPose(); }
       pose.mode = FlyMode::Orbit; pose.phase = FlyPhase::Idle; pose.body = orbitKeyOf(lv); pose.realm = -1;
       const bool push = in.thrust > 0.05f || in.brake > 0.05f || std::fabs(in.roll) > 0.05f || in.up > 0.05f || in.boost;   // (not sneak: that's getting up)
-      if (!underWay && piloted && push) {
+      if (pushLatch && piloted && !push) pushLatch = false;   // (just parked or docked: a fresh push takes her out, not the one still held; a stale helm proves nothing)
+      if (!underWay && piloted && push && !pushLatch) {
+        const std::string here = orbitKeyOf(lv);
         if (!flyable) say(why, "warn");
+        else if (stationKind(here, (i32)lv.info.seed)) undock(here);
+        else if (const SpacePlace* P = spacePlace(here, (i32)lv.info.seed)) leavePlace(*P);
         else if (shipFlightSpace(lv)) { say("The ship answers the helm: flying over " + shipOrbitName(lv), "rare"); sound("ship_engine_start", 40); pulseLatch = true; }
       }
       if (pose.mode == FlyMode::Orbit) { finish(dt); return; }
+      if (pose.phase == FlyPhase::Undocking) { dockTick(dt); finish(dt); return; }
     }
     if (!piloted || !flyable) in = HelmIn();
     // the pulse drive answers a fresh press made in space (the lift held out of the air, or the push that woke the helm in
     // orbit, doesn't fire it)
-    if (pulseLatch && !in.pulse) pulseLatch = false;
+    if (pulseLatch && piloted && !in.pulse) pulseLatch = false;
     if (pulseLatch) in.pulse = false;
     const int fuel = shipFuel(lv);
     FlyEvents ev;
     const ShipFlightNums& N = shipFlightNums();
     // the launch thrusters fill again by themselves (the ship's tech may hurry them: "launchRegen")
     lift = std::min(N.launch.charge, lift + N.launch.charge / std::max(1.f, N.launch.regenSeconds) * (float)dt * shipTechStat(lv, "launchRegen", 1.f));
+    if (pose.mode == FlyMode::Space && (pose.phase == FlyPhase::Docking || pose.phase == FlyPhase::Undocking)) { dockTick(dt); finish(dt); return; }
     if (pose.mode == FlyMode::Space) {
       const std::vector<SpaceBody> B = bodiesNear(pose.body);
       flySpace(N, pose, in, B, fuel, (float)dt, ev);
       // the nearest body takes over the frame (a little nearer than the one it's in, so it doesn't flicker between them)
       double best = 1e18, here = 1e18; std::string bk;
-      for (const SpaceBody& b : B) { const double d = glm::length(b.c - pose.p) - b.r; if (b.key == pose.body) here = d; if (d < best) { best = d; bk = b.key; } }
+      for (const SpaceBody& b : B) { if (!b.solid) continue; const double d = glm::length(b.c - pose.p) - b.r; if (b.key == pose.body) here = d; if (d < best) { best = d; bk = b.key; } }
       if (!bk.empty() && bk != pose.body && best < here * 0.8) rebase(bk);
       if (ev.entered) enter(pose.entryBody);
+      else if (pose.phase == FlyPhase::Space || pose.phase == FlyPhase::Exit) nearPlaces(B);   // (a station's reach: docking; a field or a derelict: parked there)
       if (ev.pulseStart) { say("Pulse drive", "rare"); sound("ship_jump_charge", 60, 0.7f); }
       if (ev.pulseEnd && !ev.dry) sound("ship_arrive", 60, 0.6f);
     } else {
@@ -280,6 +301,120 @@ struct ShipFly : LevelSystem {
     say("Out of the air: in space over " + shipOrbitName(lv), "rare");
     sound("ship_cruise_start", 60, 0.8f);
     store();
+  }
+  // ---- stations (sim/station_dock.h: the same path a trip's arrival takes) and the places in space ----
+  static dmat3 dockTurn(float yaw, float pitch) { return dmat3(glm::rotate(glm::dmat4(1), (double)yaw, dvec3(0, 1, 0)) * glm::rotate(glm::dmat4(1), (double)pitch, dvec3(1, 0, 0))); }
+  dvec3 anchorDesign() { return shipFootprint(lv).anchor - dvec3(0, bandBase(), 0); }
+  // flying free (the body's land frame) -> a station's own frame (its blocks): the design's origin there, its yaw and pitch;
+  // dist: the anchor from the station's middle
+  bool flightToStation(const StationKind& k, vec3& origin, float& yaw, float& pitch, double& dist) {
+    dvec3 c, at; dmat3 M, frame; double r;
+    if (!placeSkyFrame(lv.info, pose.body, c, M, r) || !stationPosition(k, lv.info, at, &frame)) return false;
+    const dvec3 sys = c + glm::transpose(M) * (pose.p / shipFlightNums().blocksPerUnit);
+    const dvec3 q = dvec3(stationBodyCentre()) + glm::transpose(frame) * (sys - at) / STATION_UNITS_PER_BLOCK;
+    const dvec3 f = glm::transpose(frame) * glm::transpose(M) * glm::mat3_cast(pose.q) * dvec3(0, 0, -1);
+    yaw = (float)std::atan2(-f.x, -f.z); pitch = (float)std::asin(std::clamp(f.y, -1.0, 1.0));
+    origin = vec3(q - dockTurn(yaw, pitch) * anchorDesign());
+    dist = glm::length(q - dvec3(stationBodyCentre()));
+    return true;
+  }
+  // out of a station's reach at the end of an undocking: flying free over the world it keeps station over
+  void stationToFlight(const StationKind& k, const DockPose& P) {
+    dvec3 c, at; dmat3 M, frame; double r;
+    if (!placeSkyFrame(lv.info, k.world, c, M, r) || !stationPosition(k, lv.info, at, &frame)) { shipFlightToOrbit(lv); return; }
+    const dmat3 R = dockTurn(P.yaw, P.pitch);
+    const dvec3 sys = at + frame * (R * anchorDesign() + dvec3(P.origin) - dvec3(stationBodyCentre())) * STATION_UNITS_PER_BLOCK;
+    ShipPose s; s.mode = FlyMode::Space; s.phase = FlyPhase::Space; s.body = k.world; s.gear = 0;
+    s.p = M * (sys - c) * shipFlightNums().blocksPerUnit; s.q = glm::normalize(glm::quat_cast(M * frame * R)); s.speed = 30;
+    pose = s; prev = s; shipRecOf(lv)["orbit"] = k.world; pulseLatch = true;
+    say("Clear of " + k.name + ": flying over " + shipOrbitName(lv), "rare");
+    store();
+  }
+  static void writeDock(LevelInfo& info, const ShipPose& s) {
+    json& F = info.data["flight"];
+    if (!F.is_object()) F = json::object();
+    if (s.dockKey.empty() || (s.phase != FlyPhase::Docking && s.phase != FlyPhase::Undocking)) { F.erase("dock"); return; }
+    F["dock"] = {{"st", s.dockKey}, {"o", json::array({s.dockO.x, s.dockO.y, s.dockO.z})}, {"yaw", s.dockYaw}, {"pitch", s.dockPitch}};
+  }
+  void dockTick(double dt) {
+    const StationKind* k = stationKind(pose.dockKey, (i32)lv.info.seed);
+    if (!k) { pose.phase = FlyPhase::Space; pose.dockKey.clear(); writeDock(lv.info, pose); return; }
+    DockPose P;
+    auto smooth = [](float t) { t = std::clamp(t, 0.f, 1.f); return t * t * (3 - 2 * t); };
+    if (pose.phase == FlyPhase::Docking) {   // from where it came into reach to the approach point, then the station's path in
+      pose.dockU = std::min(1.f, pose.dockU + (float)dt / 16.f);
+      const float u = pose.dockU;
+      if (u < 0.5f) {
+        const DockPose A = dockPath(0.5f, STATION_BUILD_PAD);
+        const float e = smooth(u / 0.5f);
+        P.origin = glm::mix(pose.dockFrom, A.origin, e);
+        const float dy = (float)std::remainder((double)A.yaw - pose.dockFromYaw, 2 * FPI);
+        P.yaw = pose.dockFromYaw + dy * std::min(1.f, e * 1.6f); P.pitch = pose.dockFromPitch * (1 - e);
+      } else P = dockPath(u, STATION_BUILD_PAD);
+      if (u >= 1) {   // on the pad: docked as a trip leaves it (the workshop, the station's own ways in and out)
+        shipRecOf(lv)["orbit"] = pose.dockKey;
+        pose = ShipPose(); pose.body = shipRecOf(lv)["orbit"].get<std::string>(); prev = pose;
+        writeDock(lv.info, pose);
+        pushLatch = true;
+        say("Docked at " + k->name + ". The pad beams you aboard the station; the helm takes her out again.", "rare");
+        sound("ship_touchdown", 60); store();
+        return;
+      }
+    } else {   // off the pad, turned to the mouth, out the way it came (the trip's leaving path)
+      pose.dockU = std::min(1.f, pose.dockU + (float)dt / DOCK_LEAVE_S);
+      const float lu = 1.f - pose.dockU * 0.66f;
+      P = dockPath(lu, STATION_BUILD_PAD, +1);
+      P.yaw = PI * smooth((lu - 0.9f) / 0.1f);
+      if (pose.dockU >= 1) { justLeft = pose.dockKey; pose.dockKey.clear(); stationToFlight(*k, P); writeDock(lv.info, pose); return; }
+    }
+    pose.dockO = P.origin; pose.dockYaw = P.yaw; pose.dockPitch = P.pitch;
+    writeDock(lv.info, pose);
+  }
+  void undock(const std::string& key) {
+    for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm != REALM_SHIP && !static_cast<Player*>(e.get())->dead) {
+      say(static_cast<Player*>(e.get())->name + " is still off the ship: she won't leave without them", "warn"); return;
+    }
+    pose = ShipPose(); pose.mode = FlyMode::Space; pose.phase = FlyPhase::Undocking; pose.body = key; pose.dockKey = key; pose.dockU = 0; pose.gear = 1;
+    prev = pose;
+    say("Undocking: off the pad and out through the mouth", "rare"); sound("ship_liftoff", 60);
+  }
+  void leavePlace(const SpacePlace& P) {
+    dvec3 c, at; dmat3 M; double r;
+    if (!placeSkyFrame(lv.info, P.body, c, M, r) || !spacePlacePosition(lv.info, P.key, at)) return;
+    ShipPose s; s.mode = FlyMode::Space; s.phase = FlyPhase::Space; s.body = P.body; s.gear = 0;
+    s.p = M * (at - c) * shipFlightNums().blocksPerUnit; s.speed = 20;
+    pose = s; prev = s; shipRecOf(lv)["orbit"] = P.body; pulseLatch = true; justLeft = P.key;
+    say("Away from " + P.name + ": flying over " + shipOrbitName(lv), "rare"); sound("ship_engine_start", 40);
+    store();
+  }
+  // in a station's reach (2,000 of its blocks from its middle: the docking begins), or among a field's rocks or alongside
+  // a derelict (parked there: what the nav table's trip would have done)
+  void nearPlaces(const std::vector<SpaceBody>& B) {
+    for (const SpaceBody& b : B) {
+      if (b.solid) continue;
+      if (const StationKind* k = stationKind(b.key, (i32)lv.info.seed)) {
+        if (glm::length(b.c - pose.p) > 400) continue;   // (well out: not worth the frames)
+        vec3 o; float y = 0, pt = 0; double d = 1e9;
+        if (!flightToStation(*k, o, y, pt, d)) continue;
+        if (b.key == justLeft) { if (d > 2600) justLeft.clear(); continue; }   // (just out of it: not taken straight back in)
+        if (d > 2000) continue;
+        pose.phase = FlyPhase::Docking; pose.dockKey = b.key; pose.dockU = 0; pose.dockFrom = o; pose.dockFromYaw = y; pose.dockFromPitch = pt;
+        pose.dockO = o; pose.dockYaw = y; pose.dockPitch = pt; pose.speed = 0;
+        say("In " + k->name + "'s reach: the docking beam has her", "rare"); sound("ship_tractor", 40);
+        writeDock(lv.info, pose);
+        return;
+      }
+      if (const SpacePlace* P = spacePlace(b.key, (i32)lv.info.seed)) {
+        const double d = glm::length(b.c - pose.p);
+        if (b.key == justLeft) { if (d > 700) justLeft.clear(); continue; }   // (just away from it: not parked straight back)
+        if (d > (P->kind == 'f' ? 450.0 : 300.0)) continue;
+        shipRecOf(lv)["orbit"] = P->key;
+        pose = ShipPose(); pose.body = P->key; prev = pose; pushLatch = true;
+        say(P->kind == 'f' ? "Parked among " + P->name + ": out on a spacewalk to mine; the helm takes her away" : "Alongside " + P->name + ": the teleporter reaches its hangar; the helm takes her away", "rare");
+        sound("ship_arrive", 60); store();
+        return;
+      }
+    }
   }
   // low over a body with land: into its air, over the land under the ship
   void enter(const std::string& key) {
@@ -381,8 +516,7 @@ bool shipFlyable(Level& lv, std::string* why) {
   const std::string f = shipFaultKind(lv);
   if (f == "breaker" || f == "coil") return no("The drive is stalled: see to the fault first");
   const std::string o = orbitKeyOf(lv);
-  if (o == "waystation" || systemOfStation(o)) return no("Docked: set a course at the nav table to leave the station");
-  if (spacePlace(o, (i32)lv.info.seed)) return no("Parked at a place in space: set a course at the nav table to leave it");   // (a field's rocks, a derelict: sim/space_places.h)
+  (void)o;   // (docked at a station or parked at a field or a derelict: the helm takes her out: sim/ship_fly.cpp undock, leavePlace)
   return true;
 }
 
@@ -541,6 +675,15 @@ bool shipBeamInRange(Level& lv) {
   return glm::length(s.p) < bodyRadiusBlocks(lv, s.body) * 3.0;
 }
 
+glm::dvec3 shipPlaceToRealm(Level& lv, const std::string& place, glm::dvec3 v, bool dir, const ShipPose* pose) {
+  const ShipPose& s = pose ? *pose : shipPoseOf(lv);
+  if (s.mode != FlyMode::Space || s.phase == FlyPhase::Docking || s.phase == FlyPhase::Undocking) return v;
+  const dmat3 T = glm::transpose(dmat3(glm::mat3_cast(s.q)));   // (the land's axes -> the ship's)
+  if (dir || place != s.body) return T * v;
+  const dvec3 spot = glm::normalize(dvec3(-0.104, 0.966, -0.19)) * (shipFlightNums().edge.park * bodyRadiusBlocks(lv, s.body));   // (where it parks over that world)
+  return T * (spot + v - s.p);
+}
+
 json shipFlightNetState(Level& lv) {
   ShipFly* f = flyOf(lv);
   if (!f || !shipWorld(lv)) return json();
@@ -560,6 +703,7 @@ void shipFlightFromNet(Level& lv, const json& j) {
   if (f->netAt > 0) f->netGap = std::clamp(now - f->netAt, 0.02, 0.25);
   f->netAt = now;
   f->pose = f->netTo;
+  ShipFly::writeDock(lv.info, f->netTo);   // (the station's path for the sky and the station's drawing: sim/station_dock.h)
 }
 
 void registerShipFly() {

@@ -252,6 +252,10 @@ int main(int argc, char** argv) {
 #include "sim/ship_fly.h"
 #include "sim/ship.h"
 #include "core/itemstack.h"
+#include "sim/station_kind.h"
+#include "sim/station_dock.h"
+#include "sim/space_places.h"
+#include "gen/station_realm.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/events.h"
@@ -398,6 +402,49 @@ int test_ship_fly_world(const std::string& ud) {
   const json net = shipFlightNetState(lv);
   const ShipPose back = ShipPose::fromJson(net);
   check(net.is_object() && back.mode == FlyMode::Landed && glm::distance(back.p, shipPoseOf(lv).p) < 1e-6 && back.realm == shipPoseOf(lv).realm, "the pose as a guest gets it");
+  // ---- docking with the waystation by flight, out again; parked among a field's rocks and alongside the derelict ----
+  {
+    printf("[stations and places by flight]\n");
+    const ShipPose onMoon = shipPoseOf(lv);
+    auto aimAt = [&](const std::string& key) {
+      return [&, key](PlayerInput& f) {
+        glm::dvec3 c0, at; glm::dmat3 M0; double r;
+        placeSkyFrame(lv.info, shipPoseOf(lv).body, c0, M0, r);
+        if (const StationKind* k = stationKind(key, (i32)lv.info.seed)) stationPosition(*k, lv.info, at); else spacePlacePosition(lv.info, key, at);
+        const glm::dvec3 d = glm::inverse(shipPoseOf(lv).q) * glm::normalize(M0 * (at - c0) * shipFlightNums().blocksPerUnit - shipPoseOf(lv).p);
+        f.lookX = -std::clamp((float)std::atan2(-d.x, -d.z), -0.05f, 0.05f); f.lookY = -std::clamp((float)std::asin(std::clamp(d.y, -1.0, 1.0)), -0.05f, 0.05f);
+        f.mz = -1; f.sprint = true;
+      };
+    };
+    lv.info.data["ship"]["orbit"] = "home"; shipFlightToOrbit(lv); shipFlightSpace(lv);
+    const bool docking = fly(PlayerInput(), 60, [&] { return shipPoseOf(lv).phase == FlyPhase::Docking; }, aimAt("waystation"));
+    check(docking, "flown at the waystation, in its reach the docking takes her (" + std::string(flyPhaseName(shipPoseOf(lv).phase)) + ")");
+    std::string st; DockPose dp;
+    check(shipStationPose(lv.info, st, dp) && st == "waystation", "on the way in the station's own path has her (the sky and the station drawn from it)");
+    const bool docked = fly(PlayerInput(), 30, [&] { return shipPoseOf(lv).mode == FlyMode::Orbit; });
+    check(docked && shipOrbitKey(lv) == "waystation" && shipStationPose(lv.info, st, dp) && glm::distance(dp.origin, dockPath(1.f, STATION_BUILD_PAD).origin) < 0.01f,
+          "docked on the build pad, as a nav-table trip leaves her (" + shipOrbitKey(lv) + ")");
+    { PlayerInput w; w.mz = -1; fly(w, 0.3); }
+    check(shipPoseOf(lv).mode == FlyMode::Orbit, "the push still held as she docked doesn't take her straight out");
+    fly(PlayerInput(), 0.2);
+    { PlayerInput w; w.mz = -1; fly(w, 0.3); }
+    check(shipPoseOf(lv).phase == FlyPhase::Undocking, "a fresh push from the helm, she undocks");
+    const bool out = fly(PlayerInput(), 30, [&] { return shipPoseOf(lv).phase == FlyPhase::Space; });
+    check(out && shipOrbitKey(lv) == "home" && !lv.info.data["flight"].contains("dock"), "out through the mouth, flying free over home again");
+    auto distTo = [&](const std::string& key) { glm::dvec3 c0, at; glm::dmat3 M0; double r; placeSkyFrame(lv.info, shipPoseOf(lv).body, c0, M0, r); spacePlacePosition(lv.info, key, at); return glm::length(M0 * (at - c0) * shipFlightNums().blocksPerUnit - shipPoseOf(lv).p); };
+    const bool field = fly(PlayerInput(), 120, [&] { return shipPoseOf(lv).mode == FlyMode::Orbit; }, [&](PlayerInput& f) {
+      aimAt("homeaf0")(f); f.jump = (int)(simT * 2) % 6 < 5 && distTo("homeaf0") > 1500; });
+    check(field && shipOrbitKey(lv) == "homeaf0" && shipField(lv), "flown into the asteroid field: parked among its rocks (" + shipOrbitKey(lv) + (field ? "" : ", " + f2(distTo("homeaf0")) + " off it") + ")");
+    fly(PlayerInput(), 0.2);
+    { PlayerInput w; w.mz = -1; fly(w, 0.3); }
+    check(shipPoseOf(lv).mode == FlyMode::Space && shipOrbitKey(lv) != "homeaf0", "pushed from the helm, away from the rocks, flying free");
+    const bool der = fly(PlayerInput(), 120, [&] { return shipPoseOf(lv).mode == FlyMode::Orbit; }, [&](PlayerInput& f) {
+      aimAt("homedr")(f); f.jump = (int)(simT * 2) % 6 < 5 && distTo("homedr") > 1500; });
+    check(der && shipOrbitKey(lv) == "homedr", "flown at the derelict: alongside it, its hangar in the teleporter's reach (" + shipOrbitKey(lv) + (der ? "" : ", " + f2(distTo("homedr")) + " off it") + ")");
+    (void)onMoon;
+    shipFlightTouchdown(lv, "moon", onMoon.p.x, onMoon.p.z, true);   // (back down for the save check)
+    fly(PlayerInput(), 60, [&] { return shipPoseOf(lv).mode == FlyMode::Landed; });
+  }
   const ShipPose keep = shipPoseOf(lv);
   L->save(true); L->close(); L.reset();
   auto L2 = Level::open(folder, &pool, &bus);
