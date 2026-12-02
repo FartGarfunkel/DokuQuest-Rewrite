@@ -98,7 +98,11 @@ const Repair* nextRepair(Level& lv) { const auto& R = repairs(); const int l = s
 int repairNo(const char* key) { for (const Repair& r : repairs()) if (r.key == key) return r.n; return 99; }
 // what the tank holds now: the reserve bay alone till the fuel tank is mended (the trips to the Moon and to Rust and back
 // fit in it; the giant and its moon need the whole tank)
-int fuelCap(Level& lv) { return shipLevel(lv) >= repairNo("tank") ? SHIP_FUEL_MAX : SHIP_FUEL_RESERVE; }
+// the ship's modules summed (sim/ship_modules.h): its tank once mended, its cruise (the scout's own: SHIP_FUEL_MAX cells, the
+// charts' seconds); a ship of the older designs, with no assembly, keeps the scout's
+int tankCells(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipTankCells(A) : SHIP_FUEL_MAX; }
+float cruiseScale(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipCruiseScale(A) : 1.f; }
+int fuelCap(Level& lv) { return shipLevel(lv) >= repairNo("tank") ? tankCells(lv) : SHIP_FUEL_RESERVE; }
 
 // where the ship is: in orbit over the home world ("home") or one of the others; under way between them
 std::string orbitKey(Level& lv) { return shipRec(lv).value("orbit", std::string("home")); }
@@ -335,8 +339,9 @@ std::string stillNeeds(Level& lv, Player& p, const Repair& r) {
 void pourFuel(Level& lv, Player& p, ivec3 at) {
   int fuel = shipFuel(lv);
   const int cap = fuelCap(lv), room = cap - fuel, n = std::min(room, p.held().n);
-  const char* what = cap < SHIP_FUEL_MAX ? "the reserve bay" : "the tank";
-  if (n <= 0) { lv.fx->message(p.id, std::string(cap < SHIP_FUEL_MAX ? "The reserve bay is full (" : "The tank is full (") + std::to_string(fuel) + "/" + std::to_string(cap) + ")"); return; }
+  const bool bay = shipLevel(lv) < repairNo("tank");
+  const char* what = bay ? "the reserve bay" : "the tank";
+  if (n <= 0) { lv.fx->message(p.id, std::string(bay ? "The reserve bay is full (" : "The tank is full (") + std::to_string(fuel) + "/" + std::to_string(cap) + ")"); return; }
   p.held().n -= n; if (p.held().n <= 0) p.held().clear();
   fuel += n; shipRec(lv)["fuel"] = fuel; writeStatus(lv);
   shipSound(lv, "ship_fuel_pour", vec3(at) + vec3(0.5f), 16);
@@ -874,6 +879,7 @@ std::vector<NavDest> navDestinations(Level& lv) {
   const BodyCard* from = bodyCard(here);
   const StarSystem* hereSys = systemOfWorld(here);   // (null: the home system)
   const int fuel = shipFuel(lv);
+  const float scale = cruiseScale(lv);   // (the cruise: the ship's drives and thrusters against the scout's)
   // someone still down on a world: the ship won't leave them
   std::string below;
   for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm != REALM_SHIP && !static_cast<Player*>(e.get())->dead) { below = static_cast<Player*>(e.get())->name; break; }
@@ -905,9 +911,9 @@ std::vector<NavDest> navDestinations(Level& lv) {
     d.here = key == here;
     d.cost = (from ? from->tripBack : here == "waystation" ? 1 : 0) + (b ? b->tripOut : way ? 1 : 0);
     d.costBack = b ? b->tripBack : way ? 1 : 0;
-    d.seconds = (from ? from->tripSeconds : here == "waystation" ? 8.f : 0.f) + (b ? b->tripSeconds : way ? 8.f : 0.f);
+    d.seconds = ((from ? from->tripSeconds : here == "waystation" ? 8.f : 0.f) + (b ? b->tripSeconds : way ? 8.f : 0.f)) * scale;   // (its drives' push)
     if (from && from->hops.is_object() && from->hops.contains(key) && from->hops[key].is_object()) {   // (a neighbour: the giant and its moon)
-      d.cost = from->hops[key].value("cost", d.cost); d.seconds = from->hops[key].value("seconds", d.seconds);
+      d.cost = from->hops[key].value("cost", d.cost); d.seconds = from->hops[key].value("seconds", d.seconds / scale) * scale;
     }
     if (hereSys) judge(d, 7, "The drive, the tank and the navigation core must all be mended");
     else {

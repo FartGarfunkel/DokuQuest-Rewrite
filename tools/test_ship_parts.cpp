@@ -16,6 +16,7 @@
 #include "gen/ship_realm.h"
 #include "gen/ship_shell.h"
 #include "sim/ship_builder.h"
+#include "sim/ship.h"
 #include "sim/ship_salvage.h"
 #include <map>
 #include <tuple>
@@ -290,6 +291,20 @@ int main(int argc, char** argv) {
       check(wreckSalvage(12345, 6, ivec3(1, 2, 3), 0).empty(), "a wreck with no chance holds nothing");
       int other = 0; for (int i = 0; i < 200; i++) { const ivec3 at(i * 11, 1650, -i * 7); other += wreckSalvage(12345, 6, at, 0.4f).tag != wreckSalvage(999, 6, at, 0.4f).tag; }
       check(other > 50, "another world's wrecks hold other parts (" + std::to_string(other) + " of 200 differ)");
+    }
+    // the summed stats drive the ship (sim/ship_modules.h shipTankCells, shipCruiseScale): the scout keeps its 40 cells and
+    // its charted cruise; more thrust cruises faster, a bigger engine holds more, no engine leaves only the reserve bay
+    {
+      ShipAssembly S; const bool scout = shipAssembly("scout", 0, S);
+      check(scout && shipTankCells(S) == SHIP_FUEL_MAX && std::fabs(shipCruiseScale(S) - 1.f) < 1e-4f, "the scout keeps its tank (" + std::to_string(scout ? shipTankCells(S) : -1) + " cells) and its cruise");
+      ShipAssembly fast = S; PlacedModule th;
+      if (shipPlace("drive_ring", 0, th, 0, 2, "top")) fast.mounts.push_back(th);
+      check(shipCruiseScale(fast) < 0.9f, "a ring drive more: the cruise quicker (" + std::to_string(shipCruiseScale(fast)) + " of the time)");
+      ShipAssembly big = S; PlacedModule eng;
+      if (shipPlace("drive_caged", 0, eng, 0, 2, "top")) big.mounts.push_back(eng);
+      check(shipTankCells(big) > SHIP_FUEL_MAX, "a caged drive more: a bigger tank (" + std::to_string(shipTankCells(big)) + " cells)");
+      ShipAssembly none = S; none.spine.pop_back(); none.mounts.clear();
+      check(shipTankCells(none) == SHIP_FUEL_RESERVE && shipCruiseScale(none) > 1.5f, "no engine section: only the reserve bay (" + std::to_string(shipTankCells(none)) + "), a slow crawl (" + std::to_string(shipCruiseScale(none)) + "x)");
     }
     if (fit) built["scout + a hab"] = B;
     if (wing) built["scout + a hab + a wing"] = C;

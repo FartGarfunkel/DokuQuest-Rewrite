@@ -1,5 +1,6 @@
 // sim/ship_modules.cpp — see ship_modules.h.
 #include "sim/ship_modules.h"
+#include "sim/ship.h"
 #include "common/seeds.h"
 #include <algorithm>
 #include <mutex>
@@ -173,6 +174,25 @@ std::map<std::string, float> shipAssemblyStats(const ShipAssembly& a) {
   std::map<std::string, float> s;
   for (auto* L : {&a.spine, &a.mounts}) for (const PlacedModule& m : *L) for (auto& [k, v] : m.def->stats) s[k] += v;
   return s;
+}
+
+namespace {
+float statOf(const std::map<std::string, float>& s, const char* k) { auto it = s.find(k); return it == s.end() ? 0.f : it->second; }
+// the scout's sums: the measure (its tank SHIP_FUEL_MAX cells, its cruise as the charts give it)
+const std::map<std::string, float>& scoutStats() {
+  static const std::map<std::string, float> S = [] { ShipAssembly A; return shipAssembly("scout", 0, A) ? shipAssemblyStats(A) : std::map<std::string, float>(); }();
+  return S;
+}
+}
+int shipTankCells(const ShipAssembly& a) {
+  const float base = statOf(scoutStats(), "fuel"), f = statOf(shipAssemblyStats(a), "fuel");
+  if (base <= 0) return SHIP_FUEL_MAX;
+  return std::clamp((int)std::lround(SHIP_FUEL_MAX * f / base), SHIP_FUEL_RESERVE, SHIP_FUEL_MAX * 3);
+}
+float shipCruiseScale(const ShipAssembly& a) {
+  const float base = statOf(scoutStats(), "speed"), v = statOf(shipAssemblyStats(a), "speed");
+  if (base <= 0) return 1.f;
+  return std::clamp(base / std::max(0.05f, v), 0.4f, 3.f);   // (a ship with no drive at all still crawls along: three times as long)
 }
 
 } // namespace dq
