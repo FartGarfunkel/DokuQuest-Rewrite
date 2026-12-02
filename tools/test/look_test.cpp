@@ -395,17 +395,40 @@ static void checkSuitFixes() {
   TileSet ts;
   VoxelModel h;
   buildSuitPiece("patchwork", "helmet", 4, ts, h);
-  int inside = 0, insideBack = 0;
+  // from the middle of the head, look out every way but through the visor: the first surface met must face back in (drawn
+  // with its back culled, a shell whose only faces look out leaves the world showing through it from inside)
+  std::vector<std::array<vec3, 4>> Q;
+  vec3 lo(1e9f), hi(-1e9f);
   for (size_t q = 0; q + 3 < h.data.verts.size(); q += 4) {
-    vec3 v[4];
-    for (int k = 0; k < 4; k++) v[k] = h.frame.toModel(vec3(h.data.verts[q + k].x, h.data.verts[q + k].y, h.data.verts[q + k].z));
-    const vec3 n = glm::cross(v[1] - v[0], v[2] - v[0]) + glm::cross(v[2] - v[0], v[3] - v[0]);
-    const vec3 c = (v[0] + v[1] + v[2] + v[3]) * 0.25f;
-    const vec3 out(c.x, 0, c.z);
-    if (glm::length(out) < 4.7f || c.y < -1.0f || c.y > 9.5f || glm::length(n) < 1e-6f) continue;   // (on the bowl, not the ear pieces or the crown)
-    if (glm::dot(n, out) < 0) { inside++; if (c.z > 1.0f) insideBack++; }
+    std::array<vec3, 4> v;
+    for (int k = 0; k < 4; k++) { v[k] = h.frame.toModel(vec3(h.data.verts[q + k].x, h.data.verts[q + k].y, h.data.verts[q + k].z)); lo = glm::min(lo, v[k]); hi = glm::max(hi, v[k]); }
+    Q.push_back(v);
   }
-  CHECK(inside > 0 && insideBack > 0, "the helmet's bowl has its inside (padding facing in: %d planes, %d behind the head)", inside, insideBack);
+  auto firstHit = [&](vec3 o, vec3 d, float& facing) {   // the nearest quad along the ray: how it faces the ray (< 0: toward it)
+    float best = 1e9f; bool any = false;
+    for (const auto& v : Q) for (int tri = 0; tri < 2; tri++) {
+      const vec3 a = v[0], b = v[tri ? 2 : 1], c = v[tri ? 3 : 2];
+      const vec3 e1 = b - a, e2 = c - a, pv = glm::cross(d, e2);
+      const float det = glm::dot(e1, pv);
+      if (std::fabs(det) < 1e-9f) continue;
+      const vec3 tv = o - a; const float u = glm::dot(tv, pv) / det;
+      if (u < 0 || u > 1) continue;
+      const vec3 qv = glm::cross(tv, e1); const float w = glm::dot(d, qv) / det;
+      if (w < 0 || u + w > 1) continue;
+      const float t = glm::dot(e2, qv) / det;
+      if (t > 1e-4f && t < best) { const vec3 n = glm::cross(v[1] - v[0], v[2] - v[0]) + glm::cross(v[2] - v[0], v[3] - v[0]); best = t; facing = glm::dot(n, d); any = true; }
+    }
+    return any;
+  };
+  const vec3 mid((lo.x + hi.x) * 0.5f, 4.5f, (lo.z + hi.z) * 0.5f);
+  int rays = 0, seen = 0;
+  for (int ai = 0; ai < 24; ai++) for (int ei = 0; ei < 6; ei++) {
+    const float a = glm::radians(-30.f + ai * 10.f), e = glm::radians(-5.f + ei * 11.f);   // (all round but the visor's -135..-45)
+    const vec3 d(std::cos(a) * std::cos(e), std::sin(e), std::sin(a) * std::cos(e));
+    float f = 0; rays++;
+    if (firstHit(mid, d, f) && f < 0) seen++;
+  }
+  CHECK(seen >= rays * 95 / 100, "from inside the helmet its inside faces you all round behind the visor (%d of %d looks)", seen, rays);
   // the hands: whatever draws them (the hand view's arm, a limb on guard, the body) takes the same worn look
   Player p;
   p.suit[0] = ItemStack("patchwork_helmet", 1); p.suit[1] = ItemStack("patchwork_suit", 1); p.suit[2] = ItemStack("patchwork_boots", 1);
