@@ -1,0 +1,863 @@
+{
+ "_doc": "The refiners' recipes (sim/refiner.h; tools/port/items_space.py): what's in a refiner's hoppers, each thing at least its count, makes `out` every `secs` seconds. The field refiner takes the one-input ones, the refinery all of them (and the recipe book's one-input \"refining\" fuel lines). Shapes: refine up 2:1, down 1:2, concentrate with air or a catalyst, star metal into prism alloy (2 -> 1, 2, 3, 4 by colour), the biome finds' cycle, trade goods made and broken down.",
+ "recipes": [
+  {
+   "in": [
+    [
+     "biomass",
+     2
+    ]
+   ],
+   "out": [
+    "packed_biomass",
+    1
+   ],
+   "secs": 10,
+   "shape": "refine up"
+  },
+  {
+   "in": [
+    [
+     "packed_biomass",
+     1
+    ]
+   ],
+   "out": [
+    "biomass",
+    2
+   ],
+   "secs": 6,
+   "shape": "refine down"
+  },
+  {
+   "in": [
+    [
+     "aerium",
+     2
+    ]
+   ],
+   "out": [
+    "air_gel",
+    1
+   ],
+   "secs": 12,
+   "shape": "refine up"
+  },
+  {
+   "in": [
+    [
+     "salt_crystal",
+     2
+    ]
+   ],
+   "out": [
+    "salt_charge",
+    1
+   ],
+   "secs": 12,
+   "shape": "refine up"
+  },
+  {
+   "in": [
+    [
+     "salt_charge",
+     1
+    ]
+   ],
+   "out": [
+    "salt_crystal",
+    2
+   ],
+   "secs": 6,
+   "shape": "refine down"
+  },
+  {
+   "in": [
+    [
+     "iron_dust",
+     3
+    ]
+   ],
+   "out": [
+    "iron_ingot",
+    1
+   ],
+   "secs": 12,
+   "shape": "refine up"
+  },
+  {
+   "in": [
+    [
+     "ship_scrap",
+     1
+    ]
+   ],
+   "out": [
+    "iron_dust",
+    2
+   ],
+   "secs": 8,
+   "shape": "salvage"
+  },
+  {
+   "in": [
+    [
+     "cobblestone",
+     4
+    ]
+   ],
+   "out": [
+    "iron_dust",
+    1
+   ],
+   "secs": 10,
+   "shape": "refine down"
+  },
+  {
+   "in": [
+    [
+     "raw_moonsilver",
+     1
+    ]
+   ],
+   "out": [
+    "moonsilver_ingot",
+    1
+   ],
+   "secs": 12,
+   "shape": "smelt"
+  },
+  {
+   "in": [
+    [
+     "raw_ferrospar",
+     1
+    ]
+   ],
+   "out": [
+    "ferrospar_ingot",
+    1
+   ],
+   "secs": 14,
+   "shape": "smelt"
+  },
+  {
+   "in": [
+    [
+     "raw_cloudgold",
+     1
+    ]
+   ],
+   "out": [
+    "cloudgold_ingot",
+    1
+   ],
+   "secs": 16,
+   "shape": "smelt"
+  },
+  {
+   "in": [
+    [
+     "heliotite_shard",
+     2
+    ]
+   ],
+   "out": [
+    "prism_alloy",
+    1
+   ],
+   "secs": 15,
+   "shape": "star metal"
+  },
+  {
+   "in": [
+    [
+     "rubrite_shard",
+     2
+    ]
+   ],
+   "out": [
+    "prism_alloy",
+    2
+   ],
+   "secs": 15,
+   "shape": "star metal"
+  },
+  {
+   "in": [
+    [
+     "verdite_shard",
+     2
+    ]
+   ],
+   "out": [
+    "prism_alloy",
+    3
+   ],
+   "secs": 15,
+   "shape": "star metal"
+  },
+  {
+   "in": [
+    [
+     "azurine_shard",
+     2
+    ]
+   ],
+   "out": [
+    "prism_alloy",
+    4
+   ],
+   "secs": 15,
+   "shape": "star metal"
+  },
+  {
+   "in": [
+    [
+     "violite_shard",
+     2
+    ]
+   ],
+   "out": [
+    "prism_alloy",
+    4
+   ],
+   "secs": 15,
+   "shape": "star metal"
+  },
+  {
+   "in": [
+    [
+     "starheart",
+     1
+    ]
+   ],
+   "out": [
+    "prism_alloy",
+    8
+   ],
+   "secs": 30,
+   "shape": "star metal"
+  },
+  {
+   "in": [
+    [
+     "biomass",
+     2
+    ],
+    [
+     "aerium",
+     1
+    ]
+   ],
+   "out": [
+    "packed_biomass",
+    2
+   ],
+   "secs": 12,
+   "shape": "concentrate (air)"
+  },
+  {
+   "in": [
+    [
+     "biomass",
+     1
+    ],
+    [
+     "salt_crystal",
+     1
+    ]
+   ],
+   "out": [
+    "salt_charge",
+    1
+   ],
+   "secs": 12,
+   "shape": "concentrate (catalyst)"
+  },
+  {
+   "in": [
+    [
+     "iron_dust",
+     2
+    ],
+    [
+     "salt_crystal",
+     1
+    ]
+   ],
+   "out": [
+    "iron_ingot",
+    1
+   ],
+   "secs": 12,
+   "shape": "concentrate (catalyst)"
+  },
+  {
+   "in": [
+    [
+     "aerium",
+     1
+    ],
+    [
+     "salt_crystal",
+     1
+    ]
+   ],
+   "out": [
+    "bonding_gel",
+    1
+   ],
+   "secs": 14,
+   "shape": "concentrate (catalyst)"
+  },
+  {
+   "in": [
+    [
+     "prism_alloy",
+     2
+    ],
+    [
+     "packed_biomass",
+     2
+    ]
+   ],
+   "out": [
+    "flux_core",
+    1
+   ],
+   "secs": 30,
+   "shape": "concentrate"
+  },
+  {
+   "in": [
+    [
+     "crude_lump",
+     2
+    ],
+    [
+     "aerium",
+     1
+    ]
+   ],
+   "out": [
+    "fuel_cell",
+    3
+   ],
+   "secs": 12,
+   "shape": "fuel (air)"
+  },
+  {
+   "in": [
+    [
+     "frost_chunk",
+     1
+    ],
+    [
+     "salt_crystal",
+     1
+    ]
+   ],
+   "out": [
+    "coolant_cell",
+    1
+   ],
+   "secs": 14,
+   "shape": "fuel (catalyst)"
+  },
+  {
+   "in": [
+    [
+     "star_bulb",
+     2
+    ],
+    [
+     "iron_dust",
+     1
+    ]
+   ],
+   "out": [
+    "fungal_mould",
+    1
+   ],
+   "secs": 12,
+   "shape": "cycle"
+  },
+  {
+   "in": [
+    [
+     "fungal_mould",
+     2
+    ],
+    [
+     "iron_dust",
+     1
+    ]
+   ],
+   "out": [
+    "frost_petal",
+    1
+   ],
+   "secs": 12,
+   "shape": "cycle"
+  },
+  {
+   "in": [
+    [
+     "frost_petal",
+     2
+    ],
+    [
+     "iron_dust",
+     1
+    ]
+   ],
+   "out": [
+    "fire_fruit",
+    1
+   ],
+   "secs": 12,
+   "shape": "cycle"
+  },
+  {
+   "in": [
+    [
+     "fire_fruit",
+     2
+    ],
+    [
+     "iron_dust",
+     1
+    ]
+   ],
+   "out": [
+    "spine_flesh",
+    1
+   ],
+   "secs": 12,
+   "shape": "cycle"
+  },
+  {
+   "in": [
+    [
+     "spine_flesh",
+     2
+    ],
+    [
+     "iron_dust",
+     1
+    ]
+   ],
+   "out": [
+    "star_bulb",
+    1
+   ],
+   "secs": 12,
+   "shape": "cycle"
+  },
+  {
+   "in": [
+    [
+     "biomass",
+     2
+    ],
+    [
+     "aerium",
+     1
+    ],
+    [
+     "salt_crystal",
+     1
+    ]
+   ],
+   "out": [
+    "med_patch",
+    1
+   ],
+   "secs": 18,
+   "shape": "three in"
+  },
+  {
+   "in": [
+    [
+     "iron_dust",
+     4
+    ],
+    [
+     "salt_charge",
+     1
+    ],
+    [
+     "prism_alloy",
+     1
+    ]
+   ],
+   "out": [
+    "lattice_bar",
+    1
+   ],
+   "secs": 40,
+   "shape": "trade good"
+  },
+  {
+   "in": [
+    [
+     "prism_alloy",
+     2
+    ],
+    [
+     "iron_ingot",
+     2
+    ],
+    [
+     "flux_core",
+     1
+    ]
+   ],
+   "out": [
+    "heartsteel_billet",
+    1
+   ],
+   "secs": 60,
+   "shape": "trade good"
+  },
+  {
+   "in": [
+    [
+     "aerium",
+     3
+    ],
+    [
+     "packed_biomass",
+     2
+    ],
+    [
+     "salt_charge",
+     1
+    ]
+   ],
+   "out": [
+    "star_battery",
+    1
+   ],
+   "secs": 50,
+   "shape": "trade good"
+  },
+  {
+   "in": [
+    [
+     "iron_dust",
+     4
+    ],
+    [
+     "salt_crystal",
+     2
+    ],
+    [
+     "packed_biomass",
+     1
+    ]
+   ],
+   "out": [
+    "ore_concentrate",
+    2
+   ],
+   "secs": 20,
+   "shape": "trade good"
+  },
+  {
+   "in": [
+    [
+     "ore_concentrate",
+     1
+    ]
+   ],
+   "out": [
+    "iron_dust",
+    4
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "cut_geode",
+     1
+    ]
+   ],
+   "out": [
+    "iron_dust",
+    8
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "core_sample",
+     1
+    ]
+   ],
+   "out": [
+    "iron_dust",
+    16
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "charge_bank",
+     1
+    ]
+   ],
+   "out": [
+    "packed_biomass",
+    2
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "fusion_pellets",
+     1
+    ]
+   ],
+   "out": [
+    "packed_biomass",
+    4
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "star_battery",
+     1
+    ]
+   ],
+   "out": [
+    "packed_biomass",
+    8
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "data_shard",
+     1
+    ]
+   ],
+   "out": [
+    "micro_chip",
+    1
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "sensor_array",
+     1
+    ]
+   ],
+   "out": [
+    "micro_chip",
+    2
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "nav_matrix",
+     1
+    ]
+   ],
+   "out": [
+    "micro_chip",
+    4
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "fastener_kit",
+     1
+    ]
+   ],
+   "out": [
+    "metal_plating",
+    2
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "servo_pack",
+     1
+    ]
+   ],
+   "out": [
+    "metal_plating",
+    4
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "gyro_assembly",
+     1
+    ]
+   ],
+   "out": [
+    "metal_plating",
+    8
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "ration_crate",
+     1
+    ]
+   ],
+   "out": [
+    "biomass",
+    4
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "spice_tin",
+     1
+    ]
+   ],
+   "out": [
+    "biomass",
+    8
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "moonsilk_bolt",
+     1
+    ]
+   ],
+   "out": [
+    "biomass",
+    16
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "star_pearl",
+     1
+    ]
+   ],
+   "out": [
+    "salt_charge",
+    2
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "seed_vault",
+     1
+    ]
+   ],
+   "out": [
+    "salt_charge",
+    4
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "builder_idol",
+     1
+    ]
+   ],
+   "out": [
+    "salt_charge",
+    8
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "bonded_sheet",
+     1
+    ]
+   ],
+   "out": [
+    "prism_alloy",
+    1
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "lattice_bar",
+     1
+    ]
+   ],
+   "out": [
+    "prism_alloy",
+    2
+   ],
+   "secs": 8,
+   "shape": "break down"
+  },
+  {
+   "in": [
+    [
+     "heartsteel_billet",
+     1
+    ]
+   ],
+   "out": [
+    "prism_alloy",
+    4
+   ],
+   "secs": 8,
+   "shape": "break down"
+  }
+ ]
+}
