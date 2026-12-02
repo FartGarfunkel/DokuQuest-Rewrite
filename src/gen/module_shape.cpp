@@ -27,13 +27,19 @@ bool shapeFrom(const json& p, float z0, Shape& s) {
   if (p.contains("door") && p["door"].is_array() && p["door"].size() >= 2) {
     s.door = true; s.doorY = (p["door"][0].get<float>() - s.floorY) * s.metre; s.doorR = p["door"][1].get<float>() * s.metre;
   }
+  if (p.contains("open") && p["open"].is_array() && p["open"].size() >= 2) { s.openBack = p["open"][0].get<bool>(); s.openFront = p["open"][1].get<bool>(); }
   for (const json& j : p["stations"]) {
     Station t; t.z = s.zFlange + s.dir * num(j, "z", 0.f) * s.metre;
     if (!j.contains("out") || !outline(j["out"], s, t.out)) return false;
     if (j.contains("in") && !outline(j["in"], s, t.in)) return false;
     if (!t.in.empty() && t.in.size() != t.out.size()) return false;
-    t.glass.assign(t.out.size() + 1, 0);
+    t.glass.assign(t.out.size() + 1, 0); t.gap.assign(t.out.size() + 1, 0); t.igap.assign(t.out.size() + 1, 0);
     if (j.contains("glass") && j["glass"].is_array()) for (const json& g : j["glass"]) if (g.is_number_integer() && g.get<int>() >= 0 && g.get<int>() < (int)t.glass.size()) t.glass[(size_t)g.get<int>()] = 1;
+    for (const char* key : {"gaps", "igaps"}) if (j.contains(key) && j[key].is_array()) for (const json& g : j[key]) if (g.is_array() && g.size() >= 2) {
+      std::vector<u8>& into = key[0] == 'g' ? t.gap : t.igap;
+      const u8 bit = g[0].get<int>() < 0 ? 1 : 2;
+      for (size_t k = 1; k < g.size(); k++) { const int f = g[k].get<int>(); if (f >= 0 && f < (int)into.size()) into[(size_t)f] |= bit; }
+    }
     if (!s.st.empty() && t.out.size() != s.st[0].out.size()) return false;
     s.st.push_back(t);
   }
@@ -51,12 +57,23 @@ bool sectionAt(const Shape& s, float z, bool inner, std::vector<vec2>& half, int
     const Station &a = s.st[i], &b = s.st[i + 1];
     const float ta = (a.z - s.zBack()) * s.dir, tb = (b.z - s.zBack()) * s.dir;
     if (along > tb + 1e-4f && i + 2 < s.st.size()) continue;
-    const std::vector<vec2>&A = inner ? a.in : a.out, &B = inner ? b.in : b.out;
-    if (A.empty() || B.empty()) return false;
-    const float t = std::clamp((along - ta) / std::max(1e-5f, tb - ta), 0.f, 1.f);
-    half.resize(A.size());
-    for (size_t k = 0; k < A.size(); k++) half[k] = A[k] + (B[k] - A[k]) * t;
     if (interval) *interval = (int)i;
+    if (!inner) {
+      const float t = std::clamp((along - ta) / std::max(1e-5f, tb - ta), 0.f, 1.f);
+      half.resize(a.out.size());
+      for (size_t k = 0; k < a.out.size(); k++) half[k] = a.out[k] + (b.out[k] - a.out[k]) * t;
+      return true;
+    }
+    // the room's section: straight between the stations either side that have one
+    int lo = -1, hi = -1;
+    for (int k = (int)i + 1; k >= 0; k--) if (!s.st[(size_t)k].in.empty() && (s.st[(size_t)k].z - s.zBack()) * s.dir <= along + 1e-4f) { lo = k; break; }
+    for (int k = (int)i; k < (int)s.st.size(); k++) if (!s.st[(size_t)k].in.empty() && (s.st[(size_t)k].z - s.zBack()) * s.dir >= along - 1e-4f) { hi = k; break; }
+    if (lo < 0 || hi < 0) return false;
+    const Station &A = s.st[(size_t)lo], &B = s.st[(size_t)hi];
+    const float la = (A.z - s.zBack()) * s.dir, lb = (B.z - s.zBack()) * s.dir;
+    const float t = lb - la > 1e-5f ? std::clamp((along - la) / (lb - la), 0.f, 1.f) : 0.f;
+    half.resize(A.in.size());
+    for (size_t k = 0; k < A.in.size(); k++) half[k] = A.in[k] + (B.in[k] - A.in[k]) * t;
     return true;
   }
   return false;
@@ -116,13 +133,13 @@ Cells cellsOf(const Shape& s) {
   const int xr = (int)std::ceil(X + 0.5f), yr = (int)std::ceil(Y), z0 = (int)std::floor(zlo), z1 = (int)std::ceil(zhi) - 1;
   using K = std::tuple<int, int, int>;
   std::set<K> air;
-  // the room's air: every corner of the cell less a fifth round its sides inside (or the doorway's: its middle inside, so
-  // a round doorway walks as wide as it looks)
+  // the room's air: every corner of the cell less a fifth round its sides (from shin height up) inside (or the doorway's:
+  // its middle inside, so a round doorway walks as wide as it looks)
   for (int z = z0; z <= z1; z++) for (int y = 0; y <= yr; y++) for (int x = -xr; x <= xr; x++) {
     bool ok = insideDoor(s, vec3((float)x, (float)y + 0.5f, (float)z + 0.5f));
     if (!ok) {
       ok = true;
-      for (float dx : {-0.3f, 0.3f}) for (float dy : {0.05f, 0.95f}) for (float dz : {0.2f, 0.8f}) {
+      for (float dx : {-0.3f, 0.3f}) for (float dy : {0.3f, 0.95f}) for (float dz : {0.2f, 0.8f}) {
         const vec3 p((float)x + dx, (float)y + dy, (float)z + dz);
         if (ok && !insideRoom(s, p) && !insideDoor(s, p)) ok = false;
       }
@@ -133,6 +150,7 @@ Cells cellsOf(const Shape& s) {
   auto put = [&](int x, int y, int z, bool deck) {
     const K k{x, y, z};
     if (((float)z + 0.5f - s.zFlange) * s.dir < 0) return;   // (past its flange: the next module's cells)
+    if (s.openFront && ((float)z + 0.5f - s.zNose()) * s.dir > 0) return;   // (past its open front: the next module's)
     if (air.count(k) || !solid.insert(k).second) return;
     bool g = false;
     if (!deck) nearestFacet(s, vec3((float)x, (float)y + 0.5f, (float)z + 0.5f), &g);

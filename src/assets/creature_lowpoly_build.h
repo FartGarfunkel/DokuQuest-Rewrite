@@ -76,6 +76,12 @@ public:
   struct Impl; std::unique_ptr<Impl> I;
 };
 
+// a joint (assets/creature_lowpoly_kit.cpp): a rounded piece filling the box lo..hi (part space, model pixels; it may
+// reach out of the part's own box into the part it joins), painted from the part's picture where its box has it (its
+// nearest edge beyond): what joins a limb to the body it grows from where their boxes only meet at an edge or a corner
+// (a frog's haunch, a flipper's root, a block-footed walker's hip)
+void joint(Part& P, vec3 lo, vec3 hi);
+
 // colour helpers
 u32 shadeCol(u32 c, float k);                // darker (k < 1) or lighter
 u32 mixCol(u32 a, u32 b, float k);

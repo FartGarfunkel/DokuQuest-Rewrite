@@ -60,3 +60,26 @@ The open-space reference is the model ("like [it]"), with the other two filling 
 
 Each step is tested (determinism: the same seed gives the same thing; variety: different seeds differ; no unvisited
 place stored) and shown with contact sheets in the owner's settings.
+
+## As built (steps 1-5, branch procgen-core)
+
+- **Seeds** `src/common/seeds.h`: `seeds::root(worldSeed)`, `seeds::child(parent, index or label, Purpose::X)` (every
+  purpose's salt fixed in one enum), `SeedStream` for things made once, `seeds::at(seed, x, y, z, salt)` for scattered things.
+- **Part trees** `src/common/part_tree.h`, data in `data/parts/<family>.json` (format note: `data/parts/_format.json`):
+  slots, variants (weight, rare = 0.1, `when` filters, params, ranges, child slots, refs), counted slots; `pickParts(tree,
+  seed, {tags, fixed})` picks each slot from hash(seed, its path); `ids()` is what a save keeps.
+- **Planet record** `src/gen/planet_record.h`: `rollPlanet(address)` / `planetRecord(key, seed)` (kept in memory, never
+  saved); tables in `data/space/planet_kinds.json` (eleven biome kinds with sub-types, weights by star colour, sea, levels,
+  weather, hazards, palette rules, ground grids, rock, caves, resource rules); named worlds by override files
+  `data/space/worlds/{home,moon,rust,thane,brimstone}.json` (their land stays the card's own, block for block). The six
+  near stars' worlds now take their cards from their records (`gen/space_systems.cpp`). `address.force` forces rolls.
+- **Palettes** `data/space/palettes.json` (`tools/port/procgen_palettes.py`): 55 kinds, 809 swatches, every ramp from a Base
+  pack picture; `record.palette[kind]` (name, ramp, and for grass the colour map's bytes the ground is tinted by).
+- **Terrain layers** `src/gen/terrain_layers.h` + `data/space/terrain_kinds.json` (ten kinds): noise layers (patches,
+  terraces, ridges, erosion, warp), canyons and trenches, craters, and the 3D layers (shapes: sphere, hemisphere, cone,
+  cube, star-shaped lumps, added or cut; arches; floating blobs); `gen/planet_gen.cpp` reads every card through them, with the
+  ground by warmth and height bands, the grass tint and tunnels for rolled worlds.
+- **Placement** `src/gen/scatter.h`: object lists with the three styles (everywhere, patches with variants in groves, one
+  cluster a grid cell), slope, height and ground limits, scale, tilt, lean, LOD distances; `scatterChunk(list, seed, cx, cz,
+  scatterGroundOf(generator, seaLevel), out, record.floraDensity)`; each thing has a stable id.
+- Tests: `build/test_procgen [seeds parts terrain record placement]`; sheet data: `build/test_procgen sheets <dir>`.

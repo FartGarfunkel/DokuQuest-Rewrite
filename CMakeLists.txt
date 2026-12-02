@@ -255,6 +255,23 @@ add_executable(test_ship tools/test_ship.cpp)
 target_link_libraries(test_ship PRIVATE dqcore)
 add_test(NAME ship COMMAND test_ship)
 add_dependencies(test_ship dq_runtime_data)
+# The bank account (tools/test_wallet.cpp, sim/wallet.h): coins cashed in and drawn out, the station dealing in the account,
+# a guest's own account, an old save keeping its coins.
+add_executable(test_wallet tools/test_wallet.cpp)
+target_link_libraries(test_wallet PRIVATE dqcore)
+add_test(NAME wallet COMMAND test_wallet)
+add_dependencies(test_wallet dq_runtime_data)
+# The stations (tools/test_station.cpp): each system's picked from the variants, its outside round its rooms and its mouth
+# square with the tube, its place in the system real; its rooms, services, folk, market and traffic.
+add_executable(test_station tools/test_station.cpp)
+target_link_libraries(test_station PRIVATE dqclient)
+add_test(NAME station COMMAND test_station)
+add_dependencies(test_station dq_runtime_data)
+# A station with people in it (tools/test_station_life.cpp): its folk, its market, its traffic, on a level.
+add_executable(test_station_life tools/test_station_life.cpp)
+target_link_libraries(test_station_life PRIVATE dqcore)
+add_test(NAME station_life COMMAND test_station_life)
+add_dependencies(test_station_life dq_runtime_data)
 # The starting solar system (tools/test_starting_system.cpp): exactly its bodies, each reachable in the path's order, each
 # repair's needs from the worlds reached by then, a suit for each world, every new creature, item and plant modelled.
 add_executable(test_starting_system tools/test_starting_system.cpp)
@@ -380,6 +397,13 @@ add_executable(test_lowpoly_small tools/test/lowpoly_small_test.cpp)
 target_link_libraries(test_lowpoly_small PRIVATE dqclient)
 add_test(NAME lowpoly_small COMMAND test_lowpoly_small)
 add_dependencies(test_lowpoly_small dq_runtime_data)
+# every creature the mobs use, as the low-poly look draws it, standing and mid-stride (tools/test/creature_integrity_test.cpp):
+# no part floating loose, walkers on their feet, parts near their rig boxes, the size of the voxel model, nothing swallowed
+# by a part it isn't joined to, no open edge in sight, every part painted; no GL
+add_executable(test_creature_integrity tools/test/creature_integrity_test.cpp)
+target_link_libraries(test_creature_integrity PRIVATE dqclient)
+add_test(NAME creature_integrity COMMAND test_creature_integrity)
+add_dependencies(test_creature_integrity dq_runtime_data)
 # tools and weapons in the low-poly look (tools/test/lowpoly_tools_test.cpp): every kind builds low-poly within its budget,
 # in planes and bevels, painted from its picture; mixed tools' sections, hafts and gems; the voxel look unchanged; no GL
 add_executable(test_lowpoly_tools tools/test/lowpoly_tools_test.cpp)

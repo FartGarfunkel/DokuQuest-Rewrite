@@ -17,6 +17,9 @@
 #include "ui/content_screens.h"
 #include "ui/world_screens.h"
 #include "core/tool_parts.h"
+#include "ui/station_apps.h"
+#include "ui/wallet_ui.h"
+namespace dq { std::unique_ptr<Screen> makeFolkScreen(u32 id); }   // ui/folk_screen.cpp
 #include <imgui.h>
 #include <cmath>
 #include <cstdlib>
@@ -42,10 +45,9 @@ std::unique_ptr<Screen> makeKnappingScreen(const std::string& material, const st
 std::unique_ptr<Screen> makeAnvilScreen(ivec3 at, int tier);
 std::unique_ptr<Screen> makeHeldBookScreen(int slot);          // ui/held_book.cpp
 std::unique_ptr<Screen> makeNavScreen();                       // ui/nav_screen.cpp
+std::unique_ptr<Screen> makeShipBuilderScreen();               // ui/ship_builder_screen.cpp
 std::unique_ptr<Screen> makeComputerScreen(ivec3 pos);         // ui/computer_screen.cpp
 std::unique_ptr<Screen> makeKeysScreen(ivec3 pos);
-std::unique_ptr<Screen> makeTradeScreen(const std::string& stall, const std::string& title);   // ui/trade_screen.cpp
-std::unique_ptr<Screen> makeJobsScreen();   // ui/jobs_screen.cpp   // ui/anvil_screen.cpp
 static void onScreenOpen(App& a, const json& args) {
   if (!args.is_array() || args.size() < 2 || !args[1].is_string() || !a.session || !a.session->player) return;
   if (args[0].is_string() && args[0].get<std::string>() != a.session->player->name) return;
@@ -96,10 +98,22 @@ static void onScreenOpen(App& a, const json& args) {
   else if (kind == "lectern") { if (!io.hasPos) return; ivec3 p = io.pos; make = [p] { return makeLecternScreen(p); }; }
   else if (kind == "book") { const int slot = o.value("slot", 0); make = [slot] { return makeHeldBookScreen(slot); }; }   // ui/held_book.cpp
   else if (kind == "nav") make = [] { return makeNavScreen(); };   // the ship's navigation table (ui/nav_screen.cpp)
+  else if (kind == "ship_builder") make = [] { return makeShipBuilderScreen(); };   // the station workshop's ship builder (ui/ship_builder_screen.cpp)
   else if (kind == "computer" && io.hasPos) { ivec3 p = io.pos; make = [p] { return makeComputerScreen(p); }; }   // a ship computer's program (ui/computer_screen.cpp)
   else if (kind == "keys" && io.hasPos) { ivec3 p = io.pos; make = [p] { return makeKeysScreen(p); }; }           // typing to it
-  else if (kind == "jobs") make = [] { return makeJobsScreen(); };   // the waystation's job board
-  else if (kind == "trade") { const std::string st = o.value("stall", std::string("terminal")), nm = o.value("name", std::string("Trade")); make = [st, nm] { return makeTradeScreen(st, nm); }; }   // the waystation's trade (ui/trade_screen.cpp)
+  else if (kind == "folk") { const u32 id = o.value("id", 0u); make = [id] { return makeFolkScreen(id); }; }   // talking to a station's people (ui/folk_screen.cpp)
+  else if (kind == "jobs" || kind == "trade" || kind == "terminal" || kind == "bank") {   // a station's screen apps (ui/station_apps.h)
+    std::vector<StationAppState> apps;
+    auto add = [&](const std::string& app, const std::string& stall) { StationAppState s; s.app = app; s.stall = stall; apps.push_back(s); };
+    if (kind == "jobs") add("jobs", "");
+    else if (kind == "trade") { const std::string st = o.value("stall", std::string("terminal")); if (st == "terminal") add("market", st); add("trade", st); }
+    else if (kind == "terminal" && o.contains("apps") && o["apps"].is_array())
+      for (const json& x : o["apps"]) if (x.is_object()) add(x.value("app", std::string("bank")), x.value("stall", std::string()));
+    if (kind != "bank" || apps.empty()) { bool bank = false; for (auto& s : apps) bank |= s.app == "bank"; if (!bank) add("bank", ""); }
+    const std::string nm = o.value("name", std::string(kind == "jobs" ? "Job Board" : "Terminal"));
+    const int start = o.value("start", 0);
+    make = [nm, apps, start] { return makeTerminalScreen(nm, apps, start); };
+  }
   else if (kind == "jukebox") {   // its scene (ui/cinematic_work.cpp); the classic use: a record in, or out
     if (!io.hasPos) return;
     const ivec3 p = io.pos;
@@ -447,7 +461,8 @@ static void glassTabs(App& a, const std::string& current, ImVec2 o, ImVec2 b) {
   ImDrawList* dl = bookUiDrawing() ? ImGui::GetForegroundDrawList() : ImGui::GetForegroundDrawList();
   const float h = 12 * k, w = 22 * k, gap = 2.2f * k, skew = 2.5f * k;
   const float total = v.size() * w + (v.size() - 1) * gap;
-  float x = std::round((o.x + b.x) * 0.5f - total * 0.5f);
+  const float mid = (o.x + b.x) * 0.5f - (a.session && a.session->player ? walletChipWidth(h) * 0.5f + 4 * k : 0.f);   // (room for the bank's readout at the right: ui/wallet_ui.h)
+  float x = std::round(mid - total * 0.5f);
   const float y = std::round(o.y + 4 * k);
   const ImVec2 m = ImGui::GetIO().MousePos;
   std::string curName;
@@ -475,9 +490,10 @@ static void glassTabs(App& a, const std::string& current, ImVec2 o, ImVec2 b) {
   const char* lbT = kb ? "Q" : "LB"; const char* rbT = kb ? (eShuts ? "" : "E") : "RB";
   const float sc = h * 0.55f / z / fontPx(F_SMALL);
   const ImVec2 ls = textSize(F_SMALL, lbT, 0, sc);
-  text(dl, F_SMALL, ImVec2(std::round((o.x + b.x) * 0.5f - total * 0.5f - ls.x - 4 * k), std::round(y + (h - ls.y) * 0.5f)), IM_COL32(150, 215, 255, 200), lbT, 0, sc);
-  if (*rbT) text(dl, F_SMALL, ImVec2(std::round((o.x + b.x) * 0.5f + total * 0.5f + 4 * k), std::round(y + (h - ls.y) * 0.5f)), IM_COL32(150, 215, 255, 200), rbT, 0, sc);
+  text(dl, F_SMALL, ImVec2(std::round(mid - total * 0.5f - ls.x - 4 * k), std::round(y + (h - ls.y) * 0.5f)), IM_COL32(150, 215, 255, 200), lbT, 0, sc);
+  if (*rbT) text(dl, F_SMALL, ImVec2(std::round(mid + total * 0.5f + 4 * k), std::round(y + (h - ls.y) * 0.5f)), IM_COL32(150, 215, 255, 200), rbT, 0, sc);
   (void)curName;
+  if (a.session && a.session->player) drawWalletChip(dl, std::round(b.x - 8 * k), y, h, *a.session->player);   // your bank account (ui/wallet_ui.h)
 }
 
 void menuTabsDraw(App& a, const std::string& current) {

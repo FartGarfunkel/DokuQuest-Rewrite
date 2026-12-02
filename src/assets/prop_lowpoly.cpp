@@ -67,7 +67,7 @@ const std::map<std::string, Builder>& builders() {
       {"menu_tablet", {prop::menuTablet, 1400, vec3(-0.5f), vec3(0.5f), true}},   // (held in the hands, never placed: render/item_layers.cpp; "wall": its foot on no floor)
       {"tablet_clip", {prop::tabletClip, 600, vec3(-0.5f), vec3(0.5f), true}},     // (at the hip: render/char_layer.cpp)
       {"tablet_strap", {prop::tabletStrap, 100, vec3(-0.5f, -1.f, -0.5f), vec3(0.5f), true}},
-      {"canopy_bay", {prop::canopyBay, 2400, vec3(-3.75f, -0.5f, -0.3f), vec3(3.75f, 3.3f, 3.65f)}},
+      {"canopy_bay", {prop::canopyBay, 2400, vec3(-2.75f, -0.5f, -0.3f), vec3(2.75f, 3.6f, 2.7f)}},
       {"ship_computer", {prop::shipComputerP, 1200}},
       {"crt_monitor", {prop::crtMonitorP, 1200}},
       {"keyboard_stand", {prop::keyboardStandP, 600}},
@@ -81,6 +81,20 @@ const std::map<std::string, Builder>& builders() {
       {"toolbox", {prop::toolboxP, 600}},
       {"cable_coil", {prop::cableCoilP, 600}},
       {"burnt_panel", {prop::burntPanelP, 1000, vec3(-0.5f), vec3(0.5f, 0.5f, 0.9f)}},   // (its hatch swung out into the room)
+      // the stations' fittings (assets/prop_station.cpp)
+      {"railing", {prop::railingP, 400, vec3(-0.5f), vec3(0.5f, 0.62f, 0.5f)}},
+      {"shop_counter", {prop::shopCounterP, 600}},
+      {"kiosk_terminal", {prop::kioskTerminalP, 900, vec3(-0.5f), vec3(0.5f, 0.66f, 0.5f)}},
+      {"job_board", {prop::jobBoardP, 600, vec3(-0.5f), vec3(0.5f), true}},
+      {"shipyard_console", {prop::shipyardConsoleP, 900, vec3(-0.5f), vec3(0.5f, 0.7f, 0.5f)}},
+      {"fuel_pump", {prop::fuelPumpP, 900}},
+      {"med_pod", {prop::medPodP, 1200, vec3(-0.5f), vec3(0.5f, 0.55f, 0.5f)}},
+      {"floodlight", {prop::floodlightP, 600, vec3(-0.5f), vec3(0.5f), true}},
+      {"pad_post", {prop::padPostP, 600}},
+      {"plant_pot", {prop::plantPotP, 600}},
+      {"bench", {prop::benchP, 600}},
+      {"standing_lamp", {prop::standingLampP, 600, vec3(-0.5f), vec3(0.5f, 0.8f, 0.5f)}},
+      {"stair_step", {prop::stairStepP, 600}},
       {"fabricator", {prop::fabricatorP, 1200, vec3(-0.5f), vec3(0.5f, 1.0f, 0.5f)}},
       {"breaker", {prop::breakerP, 1000, vec3(-0.5f), vec3(0.5f, 0.5f, 0.7f)}},
       {"fuel_tank", {prop::fuelTankP, 1000}},

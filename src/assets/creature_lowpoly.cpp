@@ -266,9 +266,13 @@ void Part::loft(const Loft& L) {
   // (keepPicture: where the part's own box has its picture, a slab of a cube taking its own band of it)
   const vec3 pmn = L.ownBox && L.keepPicture ? mn : bmn, pn = L.ownBox && L.keepPicture ? glm::max(mx - mn, vec3(1e-3f)) : n;
   auto uvOf = [&](int f, vec3 p) {
-    const vec3 q = glm::clamp((p - pmn) / pn, vec3(0), vec3(1));
-    const vec2 st = faceST(f, q);
+    const vec3 q0 = (p - pmn) / pn, q = glm::clamp(q0, vec3(0), vec3(1));
+    vec2 st = faceST(f, q);
     const Rect& r = D.rect[f];
+    // (a point past the picture's box, as a joint reaching into the body is: held half a texel inside the face's own
+    // picture, so a plane all of whose corners are held to one edge reads that edge's texel, not its neighbour's in the
+    // atlas, or a gap)
+    if (q != q0) st = glm::clamp(st, vec2(0.5f / r.w, 0.5f / r.h), vec2(1 - 0.5f / r.w, 1 - 0.5f / r.h));
     return vec2(r.x + st.x * r.w, r.y + st.y * r.h);
   };
   auto cell = [&](int f, vec3 p0, vec3 p1, vec3 p2, vec3 p3, vec3 hint) {

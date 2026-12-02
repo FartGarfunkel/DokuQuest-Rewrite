@@ -26,11 +26,22 @@ struct ModuleLook {
   int ceilingGlow = M_GLOW_AMBER;  // a light run down the ceiling's middle (-1: none), ceilingW wide
   float ceilingW = 0.3f;
   int sillGlow = M_GLOW_AZURE;     // a light run along the inside of each side window's foot (-1: none)
+  int barGlow = -1, barPoint = 2;  // a light bar along the room's walls at that point of its section (the waist), each side
 };
 void moduleMesh(Builder& b, const mshape::Shape& s, const ModuleLook& L);
 
 // a plate laid a picture a cell over a four-sided patch (p00 p10 along its top edge, p01 p11 along its bottom), split into
 // about a block each way, facing `out`
 void platePatch(Builder& b, vec3 p00, vec3 p10, vec3 p11, vec3 p01, int mat, vec3 out, float cell = 1.f);
+
+// the measured modules' shared looks: their glass, and the rooms' own pictures (the skin's: render/skin_mesh.h) on their
+// inner faces (the carbon deck, plated skirts and walls under timber, the ceiling's panels, the bulkheads' fill)
+struct RoomPics { int glass, deck, skirt, wall, timber, upper, ceiling, bulkhead; };
+const RoomPics& roomPics();
+// the outer section's roof and keel heights at z (hull space; 0 beyond the loft)
+float shapeRoofAt(const mshape::Shape& s, float z);
+float shapeKeelAt(const mshape::Shape& s, float z);
+// a straight rod p..q, its square section h each way, its edges chamfered, its ends capped
+void rod(Builder& b, vec3 p, vec3 q, float h, int mat);
 
 } // namespace dq::hull

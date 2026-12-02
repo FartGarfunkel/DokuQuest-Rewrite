@@ -54,10 +54,14 @@ void ops(Out& o, const json& T, int z0, int hw, int roof, const json& params) {
         o.set(x, y, z, gets(op, "block", "sk_air_curtain"), 0, true);
       }
     } else if (k == "cells") {
-      const std::string b = gets(op, "block", "sk_frame");
+      const std::string kind = gets(op, "kind", "block");
+      const std::string b = kind == "deck" ? gets(T, "deck", "sk_frame") : kind == "solid" || kind == "seal" ? std::string("sk_canopy")
+                          : kind == "doorway" ? gets(op, "block", "sk_air_curtain") : gets(op, "block", "sk_frame");
       const u8 meta = (u8)geti(op, "meta", 0);
-      if (op.contains("at")) for (const json& a : op["at"]) if (a.is_array() && a.size() >= 3)
-        o.set(a[0].get<int>(), D + a[1].get<int>(), z0 + a[2].get<int>(), b, meta);
+      if (op.contains("at")) for (const json& a : op["at"]) if (a.is_array() && a.size() >= 3) {
+        const int x = a[0].get<int>(), y = D + a[1].get<int>(), z = z0 + a[2].get<int>();
+        if (kind == "air") o.air(x, y, z); else o.set(x, y, z, b, meta, kind == "doorway");
+      }
     }
   }
 }

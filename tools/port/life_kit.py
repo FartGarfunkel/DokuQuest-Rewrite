@@ -178,6 +178,21 @@ def retex(t, m):
 # the other way; a reaching one a long neck and tail), picked from the seed unless the genome sets them ("build", "reach",
 # each -1..1); the legs' length lifts the body so the feet stay on the ground ----
 SLIDER_PLANS = ('strider', 'hunter', 'stalker', 'bulk', 'runner', 'brute', 'curler')
+def feet_low(parts):
+    """the lowest point of its legs at rest (each root leg and all under it: its pivots and boxes), model pixels"""
+    kids = {}
+    for p in parts: kids.setdefault(p.get('parent'), []).append(p)
+    low = None
+    def walk(p, y):
+        nonlocal low
+        y = y + p['at'][1]
+        b = y + p['box'][1]
+        low = b if low is None else min(low, b)
+        for c in kids.get(p['name'], []): walk(c, y)
+    for p in parts:
+        if p.get('parent') is None and p['name'].startswith('leg'): walk(p, 0.0)
+    return low
+
 def pose_sliders(m, parts, g, rnd):
     build = g.get('build', rnd.uniform(-1, 1)); reach = g.get('reach', rnd.uniform(-1, 1))
     L, G, H = 1 + 0.25 * build, 1 - 0.14 * build, 1 - 0.1 * build + 0.08 * reach
@@ -188,31 +203,37 @@ def pose_sliders(m, parts, g, rnd):
     def box(p, sx, sy, sz): b = p['box']; p['box'] = [round(b[0] * sx, 3), round(b[1] * sy, 3), round(b[2] * sz, 3), round(b[3] * sx, 3), round(b[4] * sy, 3), round(b[5] * sz, 3)]
     def kidsAt(p, sx, sy, sz):
         for c in kids.get(p['name'], []): c['at'] = [round(c['at'][0] * sx, 3), round(c['at'][1] * sy, 3), round(c['at'][2] * sz, 3)]
-    delta = 0.0
-    for p in parts:   # the legs: each root leg and the shin under it, longer or shorter
+    low0 = feet_low(parts)
+    for p in parts:   # the legs: each root leg and the shin under it, longer or shorter, under a narrower or wider body
         if p.get('parent') is None and p['name'].startswith('leg'):
             chain, q = [p], p
             while True:
                 nxt = [c for c in kids.get(q['name'], []) if c['name'].startswith('shin')]
                 if not nxt: break
                 q = nxt[0]; chain.append(q)
-            length = sum(-c['box'][1] for c in chain)
             for c in chain: box(c, 1, L, 1); kidsAt(c, 1, L, 1)
-            delta = max(delta, length * (L - 1))
             p['at'] = [round(p['at'][0] * G, 3), p['at'][1], round(p['at'][2] * Z, 3)]
     body = byName.get('body')
-    if body: box(body, G, G, Z); kidsAt(body, G, G, Z)
+    if body:   # slimmer or stouter about its middle, its underside kept where it was: on the tops of its legs
+        y0 = body['box'][1]
+        box(body, G, G, Z); kidsAt(body, G, G, Z)
+        sink = 0.6 if abs(G - 1) > 0.01 else 0.0   # (its rounded underside, reshaped: set a little down over its legs, so they meet it full, not at an edge)
+        body['at'] = [body['at'][0], round(body['at'][1] + y0 * (1 - G) - sink, 3), body['at'][2]]
     if 'head' in byName: box(byName['head'], H, H, H); kidsAt(byName['head'], H, H, H)
     if 'neck' in byName: box(byName['neck'], 1, N, 1); kidsAt(byName['neck'], 1, N, 1)
     for p in parts:
         if p['name'].startswith('tail'):
             b = p['box']; ext = [abs(b[3] - b[0]), abs(b[4] - b[1]), abs(b[5] - b[2])]
             ax = ext.index(max(ext)); s = [1, 1, 1]; s[ax] = T; box(p, *s)
+    # set down on the ground again, whatever the sliders did: its feet as low as its body's own were
+    low1 = feet_low(parts)
+    delta = (low0 - low1) if low0 is not None and low1 is not None else 0.0
     for p in parts:
         if p.get('parent') is None: p['at'] = [p['at'][0], round(p['at'][1] + delta, 3), p['at'][2]]
     for f in ('hipY', 'height', 'bodyY'):
         if f in m: m[f] = round(m[f] + delta, 3)
     if 'legH' in m: m['legH'] = round(m['legH'] * L, 3)
+    if low0 is not None and abs(feet_low(parts) - low0) > 0.01: raise SystemExit('life_kit.py: %s: its feet left the ground' % g['key'])   # (for any seed)
     return {'build': round(build, 2), 'reach': round(reach, 2)}
 
 def build_model(models, key, plan, g, pics, part_pics):
@@ -290,6 +311,8 @@ def build_mob(mobs, key, plan, g, model):
     for k in ('variantDefs', 'tame', 'farm', 'food', 'name', 'paintedNether', 'endLands', 'roosts', 'frogTongue', 'swims', 'amphibious', 'swimSpeed', 'lands',
               'special', 'spawnIn', 'prey', 'ride', 'mount', 'pecker', 'snake', 'deathBlast', 'tint', 'water', 'flyer'):
         m.pop(k, None)
+    if m.get('carry') == 'pet':   # (carried as a pet is for a creature you can tame; the kit's aren't tamed: a hound, a shell grazer stay wild)
+        m.pop('carry', None); m.pop('carryScale', None)
     for k, v in ROLES[g['role']].items():
         if v is None: m.pop(k, None)
         else: m[k] = v

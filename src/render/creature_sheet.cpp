@@ -46,9 +46,11 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
       glViewport((int)c * cw, H - (int)(r + 1) * ch, cw, ch);
       glClear(GL_DEPTH_BUFFER_BIT);
       // the camera: a little above, looking down at a span-tall view of the ground under the creature (centred on it)
-      const float cspan = e.value("span", span);   // (a cell's own span: a dragon beside its hatchling)
+      float cspanFit = 0;   // (fit: the span the creature's own size asks for)
+      const float cspan0 = e.value("span", span);   // (a cell's own span: a dragon beside its hatchling)
       bool aimY = false;   // (focused on a part: at its height)
       auto aim = [&](vec3 ctr) {
+        const float cspan = cspanFit > 0 ? cspanFit : cspan0;
         const vec3 target(ctr.x, aimY ? ctr.y : cspan * 0.42f, ctr.z);
         const float fov = 0.32f, dist = cspan * 0.5f / std::tan(fov * 0.5f), pitch = e.value("camPitch", 0.2f);   // (camPitch: from higher up)
         const vec3 eye = target + vec3(0, std::sin(pitch), std::cos(pitch)) * dist;
@@ -91,6 +93,7 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
       m.baby = e.value("baby", false); m.sheared = e.value("sheared", false); m.color = e.value("color", std::string());
       m.saddled = e.value("saddled", false); m.stag = e.value("stag", false);
       m.pos = vec3(0); m.yaw = yaw; m.age = e.value("time", 1.f); m.onGround = true; m.walkAmt = 0;
+      if (e.contains("walk")) { m.walk = e.value("walk", 0.f); m.walkAmt = e.value("walkAmt", 1.f); m.speedNow = e.value("speed", 2.f); }   // walk: mid-stride at this phase (radians)
       if (e.value("fly", false)) { m.onGround = false; m.noGravity = true; }   // fly: in the air (a dragon's wings spread)
       if (e.contains("phase")) m.life.tilt = e.value("phase", 0.f);   // where its wings are in their beat (a dragon: 3.14 level and open)
       m.saddled = e.value("saddled", false);
@@ -114,7 +117,10 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
         }
       }
       aimY = focus >= 0;
-      if (lo.x <= hi.x) aim((lo + hi) * 0.5f);
+      if (e.value("fit", false) && lo.x <= hi.x && focus < 0) {   // fit: the cell's span set to the creature's own size (a bee beside a dragon)
+        const vec3 sz = hi - lo; cspanFit = std::max({sz.y * 1.35f, std::max(sz.x, sz.z) * 1.3f, 0.3f});   // (room for what a low-poly shape grows past its boxes)
+        aimY = true; aim(vec3((lo.x + hi.x) * 0.5f, std::max((lo.y + hi.y) * 0.5f, cspanFit * 0.42f), (lo.z + hi.z) * 0.5f));
+      } else if (lo.x <= hi.x) aim((lo + hi) * 0.5f);
       CreatureDraw& D = creatureDraw();
       if (!D.begin(f)) continue;
       const vec4 wool = creatureWoolTint(m);

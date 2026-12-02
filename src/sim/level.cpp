@@ -1,4 +1,5 @@
 #include "sim/level.h"
+#include "sim/ship_modules.h"
 #include "gen/ship_realm.h"
 #include "gen/space_bodies.h"
 #include "sim/celestial.h"
@@ -65,6 +66,8 @@ Level::Level(LevelInfo i, const fs::path& folder, ThreadPool* pool, EventBus* ev
   if (!info.layout) info.layout = 1;
   setWorldLayout(info.layout, info.underDepth);   // (before anything asks where a dimension is)
   setGalaxySeed(info.seed);                        // (the stars past the home system follow from it: gen/space_systems.cpp)
+  info.data["farLand"] = farLandFor(info, folder);  // (far worlds set foot on before the planet records keep their land)
+  setFarLandVersions(info.data["farLand"]);
   WorldGenOptions o; o.seed = info.seed; o.genVersion = info.genVersion; o.worldType = info.worldType;
   if (const char* gv = std::getenv("DQ_FORCE_GENVER")) o.genVersion = std::atoi(gv);   // (tests: compare terrain versions)
   o.looseGround = info.rules.is_object() && info.rules.value("immersive", false);
@@ -78,24 +81,44 @@ Level::Level(LevelInfo i, const fs::path& folder, ThreadPool* pool, EventBus* ev
 }
 Level::~Level() { close(); }
 
+json farLandFor(const LevelInfo& info, const fs::path& folder) {
+  if (info.data.is_object() && info.data.contains("farLand") && info.data["farLand"].is_object()) return info.data["farLand"];
+  json fl = json::object();
+  std::error_code ec;
+  for (int r = REALM_FAR0; r < REALM_FAR0 + FAR_SYSTEMS * FAR_PLANETS; r++)
+    if (fs::exists(folder / ("realm" + std::to_string(r)), ec))
+      fl["s" + std::to_string((r - REALM_FAR0) / FAR_PLANETS) + "p" + std::to_string((r - REALM_FAR0) % FAR_PLANETS)] = 1;
+  return fl;
+}
+
 // the world's ship design, chosen once and kept in its data: the rule shipDesign, else by the seed; a ship already built
 // before there were designs (its realm saved, no design noted) is the scout it was built as
 std::string shipDesignOf(Level& lv) {
   json& rec = lv.info.data["ship"];
   if (!rec.is_object()) rec = json::object();
   std::string d = rec.value("design", std::string());
+  bool fresh = false;
   if (d.empty()) {
     std::error_code ec;
     if (fs::exists(lv.folder / ("realm" + std::to_string(REALM_SHIP)), ec)) d = "scout";
-    else d = chooseShipDesign(lv.info.rules.is_object() ? lv.info.rules.value("shipDesign", std::string("random")) : std::string("random"), lv.info.seed);
+    else { d = chooseShipDesign(lv.info.rules.is_object() ? lv.info.rules.value("shipDesign", std::string("random")) : std::string("random"), lv.info.seed); fresh = true; }
     rec["design"] = d;
   }
+  // its modules' cuts (sim/ship_modules.h), kept: a new ship's the seed's picks; a ship saved before cuts were part trees
+  // keeps the cuts the old pick gave it (stored here once)
+  if (!rec.contains("cuts") && d != "custom") rec["cuts"] = shipCutsFor(d, lv.info.seed, !fresh);
   if (d == "custom") {   // (a ship the crew built: its layout from the record, set again only when it changes)
     static std::string seen;
     const std::string sig = rec.contains("custom") ? rec["custom"].dump() : std::string();
     if (sig != seen) { seen = sig; if (rec.contains("custom")) setCustomShipLayout(customLayoutFromJson(rec["custom"])); }
   }
   return d;
+}
+
+json shipCutsOf(Level& lv) {
+  shipDesignOf(lv);
+  const json& rec = lv.info.data["ship"];
+  return rec.is_object() && rec.contains("cuts") && rec["cuts"].is_object() ? rec["cuts"] : json::object();
 }
 
 World& Level::world(int realm) {

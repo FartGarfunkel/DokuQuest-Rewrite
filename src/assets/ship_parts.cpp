@@ -34,9 +34,9 @@ const char* matTile(int m) {
 }
 u32 matColour(int m) {   // (r | g << 8 | b << 16): the pictures' means (tools/port/ship_hull_paint.py), the glows' colours
   if (const ExtraMat* e = extraMat(m)) return e->colour;
-  static const u32 C[M_COUNT] = {0x3D4144, 0x3C3F42, 0x3A3E41, 0x383B3E, 0x3A3D40, 0x747978, 0x474C4F, 0x2B435D, 0x404447, 0x3E4245, 0x3A3E41, 0x7A7F7E, 0x727776,
-                                 0x43474B, 0x3A3E41, 0x2B2E31, 0x282B2D, 0x2E4C6E, 0x4F4238, 0x2A2C2F, 0x1E2022, 0x3B3F41, 0x1C597C,
-                                 0x7F8483, 0x45494C, 0x2D3034,
+  static const u32 C[M_COUNT] = {0x54595B, 0x53585A, 0x525658, 0x4F5355, 0x515557, 0x747978, 0x5C6264, 0x2E455F, 0x585D5F, 0x555B5D, 0x515658, 0x7A7F7E, 0x727776,
+                                 0x5C6264, 0x4F5456, 0x373A3C, 0x333638, 0x2E4C6E, 0x4F4238, 0x343739, 0x252729, 0x515658, 0x1C597C,
+                                 0x7F8483, 0x5D6365, 0x393C3E,
                                  0xFFC83F, 0xFFF6E8, 0x2E9CFF, 0xD8E03F, 0x7AFF7C, 0x3A30FF, 0x6AFF5A, 0xF2F6FF, 0xFFC860};
   return m >= 0 && m < M_COUNT ? C[m] : 0x808080;
 }
@@ -437,7 +437,7 @@ void canopy(Builder& b, const CanopySpec& c) {
   {
     std::vector<vec3> Sl, P0, Q0, Rb;
     for (int i = 0; i < bay::N; i++) Sl.push_back(bayPt(R[0], i, -0.04f) + AX * (i == 0 ? -0.03f : i == bay::N - 1 ? 0.03f : 0.f));
-    const float NW = bay::HALF + 0.07f, NZ = c.zBay - 0.57f, NC = 0.12f;   // (just round the deck's cells under the bay)
+    const float NW = (c.glassNose ? bay::HALF_OUT : bay::HALF) + 0.07f, NZ = c.zBay - 0.57f, NC = 0.12f;   // (just round the deck's cells under the bay)
     const std::vector<vec2> plan = {{-NW, zF}, {-NW, NZ + NC}, {-NW + NC, NZ}, {NW - NC, NZ}, {NW, NZ + NC}, {NW, zF}};
     for (const vec2& p : plan) { P0.push_back(vec3(p.x, 0.f, p.y)); Q0.push_back(vec3(p.x, c.yKeel + 0.06f, p.y)); Rb.push_back(vec3(p.x * 0.97f, c.yKeel, p.y + (p.y < zF - 0.01f ? 0.06f : 0.f))); }
     const vec3 nc(0, -0.5f, c.zBay + 1.5f);
@@ -466,6 +466,7 @@ void canopy(Builder& b, const CanopySpec& c) {
       }
     }
     for (int s : {1, -1}) {   // the band's step round to the box's sides, at its front
+      if (c.glassNose) break;   // (a glass nose the tube's whole width: its cheeks run back to the walls, nothing to close)
       const float f = (float)s;
       b.quad(vec3(NW * f, 0, zF), vec3(NW * f, c.yKeel + 0.06f, zF), vec3(W * f, c.yKeel + 0.06f, zF), vec3(W * f, 0, zF), M_DARK, -AZ, 0.95f);
       b.quad(vec3(NW * f, c.yKeel + 0.06f, zF), vec3(NW * 0.97f * f, c.yKeel, zF), vec3((W - 0.05f) * f, c.yKeel, zF), vec3(W * f, c.yKeel + 0.06f, zF), M_DARK, -AZ);
@@ -475,7 +476,7 @@ void canopy(Builder& b, const CanopySpec& c) {
       const float zs = c.zBay + bay::ringZ(R[0], PIL), zj = c.zBay + bay::ringZ(R[1], PIL);
       b.quad(pz(zF, 0), pz(zs, 0), pz(zs, R[0].y), pz(zF, R[0].y), M_DARK, -AX * f);
       b.quad(pz(zF, R[0].y), pz(zs, R[0].y), pz(zj, R[1].y), pz(zF, R[1].y), M_DARK, -AX * f);
-      b.quad(vec3(xi, 0, zF), vec3((PIL + 0.12f) * f, 0, zF), vec3((PIL + 0.12f) * f, R[1].y, zF), vec3(xi, R[1].y, zF), M_RIM_DARK, -AZ);
+      b.quad(vec3(xi, 0, zF), vec3((PIL + 0.12f) * f, 0, zF), vec3((PIL + 0.12f) * f, R[1].y, zF), vec3(xi, R[1].y, zF), c.frame, -AZ);
       // the box's front beside the bay where its side's front column isn't glass: below the glass, above it to the
       // roof's edge (its top following the shoulder), or all of it
       const bool frontSolid = c.gz0 > zF + 0.5f;
@@ -493,14 +494,20 @@ void canopy(Builder& b, const CanopySpec& c) {
   const float zRoofFront = c.zBay + bay::ROOF_BACK - 0.6f;
   {
     std::vector<vec3> lo, hi;
-    lo.push_back(vec3(-PIL, R[2].y, bayPt(R[2], 0).z - 0.03f)); hi.push_back(vec3(-PIL, T, zRoofFront));
+    const float PB = c.glassNose ? bay::HALF_OUT - 0.03f : PIL;
+    lo.push_back(vec3(-PB, R[2].y, bayPt(R[2], 0).z - 0.03f)); hi.push_back(vec3(-PB, T, zRoofFront));
     for (int i = 0; i < bay::N; i++) { const vec3 g = bayPt(R[2], i, -0.03f); lo.push_back(g); hi.push_back(vec3(g.x, T, std::min(g.z - 0.2f, zRoofFront))); }
-    lo.push_back(vec3(PIL, R[2].y, bayPt(R[2], bay::N - 1).z - 0.03f)); hi.push_back(vec3(PIL, T, zRoofFront));
+    lo.push_back(vec3(PB, R[2].y, bayPt(R[2], bay::N - 1).z - 0.03f)); hi.push_back(vec3(PB, T, zRoofFront));
+    if (c.glassNose) {   // (the bay glazed over its top: only a thin light brow along its top ring)
+      for (size_t i = 0; i < lo.size(); i++) hi[i] = vec3(lo[i].x, T, lo[i].z - 0.04f);
+      for (size_t i = 0; i + 1 < lo.size(); i++) b.quad(lo[i], lo[i + 1], hi[i + 1], hi[i], c.frame, vec3(0, -0.3f, -1.f));
+      for (size_t i = 0; i + 1 < hi.size(); i++) b.quad(hi[i], hi[i + 1], hi[i + 1] + AZ * 0.12f, hi[i] + AZ * 0.12f, c.frame, AY);
+    } else
     for (size_t i = 0; i + 1 < lo.size(); i++) b.quad(lo[i], lo[i + 1], hi[i + 1], hi[i], M_MID_B, vec3(0, -0.3f, -1.f));   // (it overhangs the glass)
     const bool panes = c.rx > 0.f;
     const float zr0 = panes ? c.rz0 : c.z1, rx = std::min(c.rx, PIL);
-    for (size_t i = 0; i + 1 < hi.size(); i++) b.quad(hi[i], hi[i + 1], vec3(hi[i + 1].x, T, zr0), vec3(hi[i].x, T, zr0), M_MID, AY);
-    if (glassTop) for (int s : {1, -1}) b.quad(vec3(PIL * s, T, zF), vec3(PIL * s, T, zr0), vec3(PIL * s, G, zr0), vec3(PIL * s, G, zF), M_DARK, AX * (float)s);   // (the solid middle's edge over the side glass's top row)
+    if (!c.glassNose) for (size_t i = 0; i + 1 < hi.size(); i++) b.quad(hi[i], hi[i + 1], vec3(hi[i + 1].x, T, zr0), vec3(hi[i].x, T, zr0), M_MID, AY);
+    if (glassTop) { if (!c.glassNose) for (int s : {1, -1}) b.quad(vec3(PIL * s, T, zF), vec3(PIL * s, T, zr0), vec3(PIL * s, G, zr0), vec3(PIL * s, G, zF), M_DARK, AX * (float)s); }   // (the solid middle's edge over the side glass's top row)
     else for (int s : {1, -1}) {   // the strip out to the shoulder, the shoulder down to the header
       const float f = (float)s;
       b.quad(vec3(PIL * f, T, zF), vec3((X - 0.2f) * f, T, zF), vec3((X - 0.2f) * f, T, c.z1), vec3(PIL * f, T, c.z1), M_MID, AY);
@@ -526,6 +533,19 @@ void canopy(Builder& b, const CanopySpec& c) {
     const float f = (float)s;
     const vec3 N = AX * f;
     FlankSpec lo; lo.side = s; lo.x = W; lo.xIn = X; lo.z0 = zF; lo.z1 = c.z1; lo.y0 = c.yFoot; lo.y1 = Y0; lo.seed = 41 + s; lo.lightCols = 0.f; lo.louvreCols = 0.f; lo.screens = false;
+    // (a band of glass well inside a thick side: one plated side round it, the band a window in it, its reveal in to
+    // the glass and a rust frame round it, mullions on the cells' joints)
+    const bool recessed = !glassTop && W - X > 0.15f;
+    if (recessed) {
+      FlankSpec sd = lo; sd.y1 = shTop; sd.holes = {{c.gz0, c.gz1, Y0, G, true}};
+      flank(b, sd);
+      if (b.detail) for (float z = c.gz0 + std::max(1.f, std::round(c.ribs)); z < c.gz1 - 0.5f; z += std::max(1.f, std::round(c.ribs)))
+        b.cbox(vec3((X + 0.05f) * f, (Y0 + G) * 0.5f, z), AZ, AY, N, vec3(FR, (G - Y0) * 0.5f, 0.06f), 0.015f, c.frame, c.frame, false);
+    }
+    if (recessed) {
+      for (const vec2& sc : c.solid) b.plate1(s < 0 ? vec3(X * f, sc.y + 0.04f, sc.x + 0.04f) : vec3(X * f, sc.y + 0.04f, sc.x + 0.96f), s < 0 ? AZ : -AZ, AY, N, 0.92f, 0.92f, M_FRAME, 0.07f, 0.03f, M_RIM_DARK);
+      continue;
+    }
     flank(b, lo);
     if (!glassTop && shTop > G + 0.05f) { FlankSpec hd = lo; hd.y0 = G; hd.y1 = shTop; hd.seed = 43 + s; flank(b, hd); }
     auto end = [&](float za, float zb) {   // (beyond the glass along the side: a sliver one dark strip, longer plates)
@@ -548,14 +568,14 @@ void canopy(Builder& b, const CanopySpec& c) {
     posts.push_back(c.gz1);
     const float gh = (G - Y0) * 0.5f, gm = (G + Y0) * 0.5f, zr = c.gz0 > zF + 0.5f ? c.gz0 : zF;   // (the rails from the box's front, or the glass's)
     for (float z : posts) {
-      b.cbox(vec3(px * f, gm, z), AZ, AY, N, vec3(FR, gh + FR, 0.06f), 0.015f, M_RIM_DARK, M_RIM_DARK, false);
-      if (glassTop && z > zRoofFront) b.cbox(vec3((X - 0.5f) * f, G + 0.05f, z), AX, AY, AZ, vec3(0.5f, 0.05f, FR), 0.015f, M_RIM_DARK, M_RIM_DARK, true);   // (over the top row to the roof's middle)
+      b.cbox(vec3(px * f, gm, z), AZ, AY, N, vec3(FR, gh + FR, 0.06f), 0.015f, c.frame, c.frame, false);
+      if (glassTop && (c.glassNose || z > zRoofFront)) b.cbox(vec3((X - 0.5f) * f, G + 0.05f, z), AX, AY, AZ, vec3(0.5f, 0.05f, FR), 0.015f, c.frame, c.frame, true);   // (over the top row to the roof's middle)
     }
-    for (float y : {Y0, G}) b.cbox(vec3(px * f, y, (zr + c.gz1) * 0.5f), AZ, AY, N, vec3((c.gz1 - zr) * 0.5f, FR, 0.06f), 0.015f, M_RIM_DARK, M_RIM_DARK, false);
+    for (float y : {Y0, G}) b.cbox(vec3(px * f, y, (zr + c.gz1) * 0.5f), AZ, AY, N, vec3((c.gz1 - zr) * 0.5f, FR, 0.06f), 0.015f, c.frame, c.frame, false);
     if (!glassTop) continue;
-    b.cbox(vec3(PIL * f, G + 0.05f, (zF + c.z1) * 0.5f), AX, AY, AZ, vec3(FR, 0.05f, (c.z1 - zF) * 0.5f), 0.015f, M_RIM_DARK, M_RIM_DARK, true);   // (the top row's inner edge)
-    b.cbox(vec3((X - 0.5f) * f, G + 0.05f, zF + 0.06f), AX, AY, AZ, vec3(0.5f + FR, 0.05f, 0.06f), 0.015f, M_RIM_DARK, M_RIM_DARK, true);           // (the top row's front)
-    b.cbox(vec3((X + 0.02f) * f, gm, zF + 0.04f), AX, AY, -AZ, vec3(0.08f, gh + FR, 0.05f), 0.015f, M_RIM_DARK, M_RIM_DARK, false);   // the front corner post
+    b.cbox(vec3(PIL * f, G + 0.05f, (zF + c.z1) * 0.5f), AX, AY, AZ, vec3(FR, 0.05f, (c.z1 - zF) * 0.5f), 0.015f, c.frame, c.frame, true);   // (the top row's inner edge)
+    b.cbox(vec3((X - 0.5f) * f, G + 0.05f, zF + 0.06f), AX, AY, AZ, vec3(0.5f + FR, 0.05f, 0.06f), 0.015f, c.frame, c.frame, true);           // (the top row's front)
+    b.cbox(vec3((X + 0.02f) * f, gm, zF + 0.04f), AX, AY, -AZ, vec3(0.08f, gh + FR, 0.05f), 0.015f, c.frame, c.frame, false);   // the front corner post
   }
   // ---- the roof's frame: ribs across the panes (on the side posts' lines), spine bars along
   if (c.rx > 0.f && b.detail) {
@@ -564,9 +584,9 @@ void canopy(Builder& b, const CanopySpec& c) {
     std::vector<float> ribs;
     for (float z = c.rz0; z < c.rz1 - 0.5f; z += step) ribs.push_back(z);
     ribs.push_back(c.rz1);
-    for (float z : ribs) b.cbox(vec3(0, c.yGlass + 0.05f, z), AX, AY, AZ, vec3(rx, 0.05f, FR), 0.015f, M_RIM_DARK, M_RIM_DARK, true);
+    for (float z : ribs) b.cbox(vec3(0, c.yGlass + 0.05f, z), AX, AY, AZ, vec3(rx, 0.05f, FR), 0.015f, c.frame, c.frame, true);
     if (c.spines > 0.f && c.spines < rx - 0.2f) for (float xs : {-c.spines, c.spines})
-      b.cbox(vec3(xs, c.yGlass + 0.05f, (c.rz0 + c.rz1) * 0.5f), AX, AY, AZ, vec3(FR, 0.05f, (c.rz1 - c.rz0) * 0.5f), 0.015f, M_RIM_DARK, M_RIM_DARK, true);
+      b.cbox(vec3(xs, c.yGlass + 0.05f, (c.rz0 + c.rz1) * 0.5f), AX, AY, AZ, vec3(FR, 0.05f, (c.rz1 - c.rz0) * 0.5f), 0.015f, c.frame, c.frame, true);
   }
 }
 

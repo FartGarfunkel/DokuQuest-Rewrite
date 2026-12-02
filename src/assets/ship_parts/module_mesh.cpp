@@ -63,6 +63,20 @@ struct Ring { float z = 0; std::vector<vec2> out, in; };
 
 } // namespace
 
+const RoomPics& roomPics() {
+  static const RoomPics P{registerHullMaterial("sk_window_glass", 0xD8C4A0, MK_GLASS), registerHullMaterial("sk_carbon_deck", 0x2E2B2A, MK_PLATE),
+                          registerHullMaterial("sk_skin_lower_m", 0x5C5650, MK_PLATE), registerHullMaterial("sk_skin_upper_m", 0x6E6862, MK_PLATE),
+                          registerHullMaterial("sk_skin_wood_m", 0x2E4A6A, MK_PLATE), registerHullMaterial("sk_skin_upper_m", 0x6E6862, MK_PLATE),
+                          registerHullMaterial("sk_skin_ceil_ma", 0x5E5852, MK_PLATE), registerHullMaterial("sk_skin_dark", 0x4A4642, MK_FILL)};
+  return P;
+}
+float shapeRoofAt(const Shape& s, float z) { std::vector<vec2> h; return sectionAt(s, z, false, h) ? h.back().y : 0.f; }
+float shapeKeelAt(const Shape& s, float z) { std::vector<vec2> h; return sectionAt(s, z, false, h) ? h.front().y : 0.f; }
+void rod(Builder& b, vec3 p, vec3 q, float h, int mat) {
+  const vec3 W = glm::normalize(q - p), U = glm::normalize(glm::cross(std::fabs(W.y) < 0.9f ? AY : AX, W)), V = glm::cross(W, U);
+  b.cbox((p + q) * 0.5f, U, V, W, vec3(h, h, glm::length(q - p) * 0.5f), h * 0.4f, mat);
+}
+
 void platePatch(Builder& b, vec3 p00, vec3 p10, vec3 p11, vec3 p01, int mat, vec3 out, float cell) {
   const float lu = std::max(glm::length(p10 - p00), glm::length(p11 - p01)), lv = std::max(glm::length(p01 - p00), glm::length(p11 - p10));
   if (lu < 1e-3f || lv < 1e-3f) { if (lu + lv > 1e-3f) b.quad(p00, p10, p11, p01, matPlate(mat) ? M_MID : mat, out); return; }
@@ -93,6 +107,7 @@ void moduleMesh(Builder& b, const Shape& s, const ModuleLook& L) {
     const Station &A = s.st[(size_t)i], &B = s.st[(size_t)i + 1];
     for (int f = 0; f < F; f++) for (int side : {1, -1}) {
       if ((f == 0 || f == n) && side < 0) continue;
+      if (s.gapAt(i, f, side)) continue;   // (left open: a part fills it)
       vec2 a0, a1, b0, b1; facetEdge(A.out, f, side, a0, a1); facetEdge(B.out, f, side, b0, b1);
       const vec3 p00 = at(a0, A.z), p10 = at(a1, A.z), p11 = at(b1, B.z), p01 = at(b0, B.z);
       const vec3 out = patchOut(p00, p10, p11, p01, A.out);
@@ -116,8 +131,8 @@ void moduleMesh(Builder& b, const Shape& s, const ModuleLook& L) {
   {
     std::vector<vec2> P = fullSection(s.st.back().out);
     std::vector<vec3> V; for (const vec2& p : P) V.push_back(at(p, s.st.back().z));
-    b.poly(V, matPlate(L.nose) ? M_MID_B : L.nose, fwd);   // (a free polygon: a fill, its picture by position)
-    holedFace(b, fullSection(s.st.front().out), vec2(0.f, s.doorY), s.door && b.detail ? s.doorR : 0.f, s.zBack(), L.flange, -fwd);
+    if (!s.openFront) b.poly(V, matPlate(L.nose) ? M_MID_B : L.nose, fwd);   // (a free polygon: a fill, its picture by position)
+    if (!s.openBack) holedFace(b, fullSection(s.st.front().out), vec2(0.f, s.doorY), s.door && b.detail ? s.doorR : 0.f, s.zBack(), L.flange, -fwd);
   }
   if (!b.detail) return;
   // ---- the inside: rings from the bulkhead's face to the nose (each station's sections, the first where the room starts)
@@ -134,11 +149,16 @@ void moduleMesh(Builder& b, const Shape& s, const ModuleLook& L) {
     const Ring &A = R[j], &B = R[j + 1];
     for (int f = 0; f < F; f++) for (int side : {1, -1}) {
       if ((f == 0 || f == n) && side < 0) continue;
+      if (s.gapAt(iv[j], f, side, true)) continue;   // (left open: a part fills it)
       vec2 a0, a1, b0, b1; facetEdge(A.in, f, side, a0, a1); facetEdge(B.in, f, side, b0, b1);
       const vec3 q00 = at(a0, A.z), q10 = at(a1, A.z), q11 = at(b1, B.z), q01 = at(b0, B.z);
       const vec3 in = -patchOut(q00, q10, q11, q01, A.in);
       if (!gl((int)j, f)) {
         platePatch(b, q00, q10, q11, q01, pick(L.inner, f, M_MID), in);
+        if (L.barGlow >= 0 && f == L.barPoint + 1 && f > 0 && f < n) {   // the cool light bar along the wall at its point (this facet's foot)
+          const vec3 up = glm::normalize(q00 - q10) * 0.05f, inn = glm::normalize(in) * 0.025f, lo = -up;
+          b.quad(q00 + inn + lo, q01 + inn + lo, q01 + inn + up, q00 + inn + up, L.barGlow, in);
+        }
         if (f == n && L.ceilingGlow >= 0) {   // the light run down the ceiling's middle
           const float hw = std::min(L.ceilingW * 0.5f, std::min(a0.x, b0.x) * 0.5f);
           if (hw > 0.04f) b.quad(vec3(-hw, a0.y - 0.02f, A.z), vec3(hw, a0.y - 0.02f, A.z), vec3(hw, b0.y - 0.02f, B.z), vec3(-hw, b0.y - 0.02f, B.z), L.ceilingGlow, -AY);
@@ -163,8 +183,8 @@ void moduleMesh(Builder& b, const Shape& s, const ModuleLook& L) {
   }
   // ---- the bulkhead's face toward the room, its doorway a short tunnel through to the flange, a lit ring round it
   const vec2 dc(0.f, s.doorY);
-  holedFace(b, fullSection(R.front().in), dc, s.door ? s.doorR : 0.f, R.front().z, wallFill, fwd);
-  if (s.door) {
+  if (!s.openBack) holedFace(b, fullSection(R.front().in), dc, s.door ? s.doorR : 0.f, R.front().z, wallFill, fwd);
+  if (s.door && !s.openBack) {
     const int segs = 16;
     std::vector<vec3> P0, P1, G0, G1;
     for (int k = 0; k < segs; k++) {
@@ -181,8 +201,8 @@ void moduleMesh(Builder& b, const Shape& s, const ModuleLook& L) {
       if (L.doorGlow >= 0 && G0[(size_t)k].y > 0.01f && G0[(size_t)j].y > 0.01f) b.quad(G0[(size_t)k], G0[(size_t)j], G1[(size_t)j], G1[(size_t)k], L.doorGlow, fwd);
     }
   }
-  // ---- the room's front closed (inside the nose)
-  {
+  // ---- the room's front closed (inside the nose; an open front: the next module's)
+  if (!s.openFront) {
     std::vector<vec3> V; for (const vec2& p : fullSection(R.back().in)) V.push_back(at(p, R.back().z));
     b.poly(V, wallFill, -fwd);
   }

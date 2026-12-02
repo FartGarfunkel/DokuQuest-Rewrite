@@ -1,7 +1,7 @@
 // sim/station_jobs.cpp — the waystation's job board (data/space/jobs.json; ui/jobs_screen.cpp): three jobs a day, the same
 // for everyone, each player taking their own: deliveries (bring the board so many of a world's goods) and bounties (kill so
-// many of a world's creatures, on that world). Take one at the board, come back and turn it in for gold coins and
-// experience. A player's jobs are kept in Player::data "jobs" ({day, taken: {id: have}, done: [ids]}); a guest's go to
+// many of a world's creatures, on that world). Take one at the board, come back and turn it in for its pay (into your bank
+// account: sim/wallet.h) and experience. A player's jobs are kept in Player::data "jobs" ({day, taken: {id: have}, done: [ids]}); a guest's go to
 // their game with the rest of their own record (net/server_host.cpp "jb").
 #include "sim/station.h"
 #include "sim/content.h"
@@ -10,6 +10,7 @@
 #include "sim/events.h"
 #include "sim/crafting.h"
 #include "sim/villagers_internal.h"
+#include "sim/wallet.h"
 #include "gen/space_bodies.h"
 #include <set>
 #include "sim/creature.h"
@@ -22,7 +23,6 @@ namespace dq {
 namespace {
 const json& data() { static const json J = readJson(dataDir() / "space" / "jobs.json").value_or(json::object()); return J; }
 std::string label(const std::string& k) { const ItemDef* d = reg().item(k); return d ? d->name : k; }
-std::string coins(int n) { return std::to_string(n) + " gold coin" + (n == 1 ? "" : "s"); }
 i64 today(Level& lv) { return lv.info.day; }
 
 json& jobsOf(Player& p, i64 day) {
@@ -122,7 +122,7 @@ bool stationJobAct(Level& lv, Player& p, const std::string& id) {
   if (s.have < j->need) { lv.fx->message(p.id, j->title + ": " + std::to_string(s.have) + " of " + std::to_string(j->need)); return false; }
   if (j->kind == "deliver") { Bags bags{&p.inv, nullptr}; bags.remove(j->item, j->need); }
   J["taken"].erase(j->id); J["done"].push_back(j->id);
-  p.give(ItemStack("gold_coin", j->pay));
+  walletEarn(lv, p, j->pay, j->title);
   {   // (your standing at the waystation: sim/station.h)
     const int before = stationStandingLevel(p);
     if (!p.data.is_object()) p.data = json::object();
@@ -130,7 +130,7 @@ bool stationJobAct(Level& lv, Player& p, const std::string& id) {
     if (stationStandingLevel(p) > before) lv.fx->message(p.id, std::string("The waystation counts you a ") + stationStandingName(p) + " now: its stalls give you a better price", "rare");
   }
   grantXp(lv, p, j->xp, p.pos + vec3(0, 1, 0));
-  lv.fx->message(p.id, "Job done: " + j->title + ". " + coins(j->pay) + " and " + std::to_string(j->xp) + " experience", "rare");
+  lv.fx->message(p.id, "Job done: " + j->title + ". " + coinText(j->pay) + " into your account and " + std::to_string(j->xp) + " experience", "rare");
   lv.fx->sound("levelup", p.pos, 10, 0.5f, 1.2f);
   return true;
 }

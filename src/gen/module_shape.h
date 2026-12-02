@@ -18,7 +18,11 @@
 //   flange     where its back face (z 0) is, in blocks from its fore cell; dir: -1, its nose toward the bow (hull -z)
 //   bulkhead   the back wall's thickness in blocks (the room starts that far in front of the flange; 0: open)
 //   door       [y, r]: a round doorway through the bulkhead, its middle that high, that wide (metres)
-//   stations   [{z, out: [[x, y]...], in: [[x, y]...] (optional: no room there), glass: [facets...]}...], back to nose
+//   open       [back, front]: an end joined by the next module, left open (no faces across it, no cells past it: the
+//              next module's bulkhead or room meets it)
+//   stations   [{z, out: [[x, y]...], in: [[x, y]...] (optional: the room's section runs straight between the stations
+//              that have one), glass: [facets...], gaps: [[side, facets...]...] (on that side, to the next station, those
+//              facets left open outside and in, for a part to fill: a doorway's frame)}...], back to nose
 // Hull space: x from the middle line (a cell's middle at its x), y from the deck you stand on, z along (a cell's low edge
 // at its z; the bow -z).
 #pragma once
@@ -28,12 +32,19 @@
 
 namespace dq::mshape {
 
-struct Station { float z = 0; std::vector<vec2> out, in; std::vector<u8> glass; };   // in hull space; glass: per facet, to the next station
+struct Station {   // in hull space; glass, gaps: per facet, to the next station (gaps: bit 1 port, bit 2 starboard; gap the
+  // outside's, igap the room's: "igaps", as "gaps")
+  float z = 0; std::vector<vec2> out, in; std::vector<u8> glass, gap, igap;
+};
 
 struct Shape {
   std::vector<Station> st;          // from the back (the flange) to the nose
   float metre = 7.f / 6.f, floorY = 0, zFlange = 0, dir = -1, bulkhead = 0;
   bool door = false; float doorY = 0, doorR = 0;   // (hull: its middle's height, its radius)
+  bool openBack = false, openFront = false;        // (ends left open for the next module)
+  bool gapAt(int interval, int facet, int side, bool inner = false) const {
+    return interval >= 0 && interval + 1 < (int)st.size() && ((inner ? st[(size_t)interval].igap : st[(size_t)interval].gap)[(size_t)facet] & (side < 0 ? 1 : 2)) != 0;
+  }
   int points() const { return st.empty() ? 0 : (int)st[0].out.size(); }
   int facets() const { return points() + 1; }
   float zBack() const { return st.empty() ? 0 : st.front().z; }

@@ -500,8 +500,7 @@ def creatures(d, P, mobs, models, items, rj):
                         ('glow_organ', 'glow_ink_sac', (170, 250, 210))):
         made['item/' + k] = recolour(P.pic('item/' + src), col)
     rs = rj['recipes']
-    rs[:] = [r for r in rs if not (isinstance(r, dict) and r.get('planetLife') == 'creatures')]
-    idx = max(r.get('idx', 0) for r in rs if isinstance(r, dict)) + 1
+    new = []
     for out, n, ins, extra in CREATURE_RECIPES:
         if isinstance(ins, tuple):
             shape, key = ins
@@ -509,8 +508,8 @@ def creatures(d, P, mobs, models, items, rj):
         else:
             w = 1 if len(ins) == 1 else 2 if len(ins) <= 4 else 3
             r = {'out': out, 'n': n, 'items': ins, 'w': w, 'h': (len(ins) + w - 1) // w}
-        r.update(extra); r['idx'] = idx; r['planetLife'] = 'creatures'; idx += 1
-        rs.append(r)
+        r.update(extra); new.append(r)
+    upsert_recipes(rs, 'creatures', new)
     (d / 'space' / 'life_kit.json').write_text(json.dumps(kit_doc, indent=1, ensure_ascii=False) + '\n')
     return made
 
@@ -534,6 +533,85 @@ def life_patch(d):
             b['type'] = SWAP[b['type']]
             b['name'] = {'moon_wisp': 'moon wisps', 'magma_hopper': 'magma hoppers', 'sulphur_hopper': 'sulphur hoppers', 'ember_wisp': 'ember wisps', 'cinder_colossus': 'the cinder colossus'}[b['type']]
     p.write_text(json.dumps(j, indent=1, ensure_ascii=False) + '\n')
+
+# ------------------------------------------------------------------ materials, items and tools (stage 5)
+# a mining tool tier per world, along the repair path: each world's metal a material for the game's own made-of-parts
+# tools (core/tool_parts.cpp, data/tool_materials.json), its harvest tier the next world's ores want: the Moon's moonsilver
+# and Rust's ferrospar and sunbrass cut the giant's and Brimstone's ores (tier 3); Thane's cloudgold and Brimstone's fire
+# opal the deep mithril and the far stars' nebulite (tier 4); nebulite itself the hardest there is (tier 5)
+TOOL_MATERIALS = {
+    'moonsilver': {'items': ['moonsilver_ingot'], 'name': 'Moonsilver', 'prefix': 'moonsilver', 'rgb': [214, 226, 240], 'element': 'frost',
+                   'stats': {'tier': 3, 'speed': 9, 'damage': 4, 'durability': 480, 'armor': 0.95, 'armorDur': 1.0}},
+    'ferrospar': {'items': ['ferrospar_ingot'], 'name': 'Ferrospar', 'prefix': 'ferrospar', 'rgb': [160, 86, 72], 'element': '',
+                  'stats': {'tier': 3, 'speed': 6.5, 'damage': 5, 'durability': 1100, 'armor': 1.15, 'armorDur': 1.8}},
+    'sunbrass': {'items': ['sunbrass_ingot'], 'name': 'Sunbrass', 'prefix': 'sunbrass', 'rgb': [240, 180, 80], 'element': 'fire',
+                 'stats': {'tier': 3, 'speed': 10.5, 'damage': 4, 'durability': 360, 'armor': 0.85, 'armorDur': 0.8}},
+    'cloudgold': {'items': ['cloudgold_ingot'], 'name': 'Cloudgold', 'prefix': 'cloudgold', 'rgb': [250, 236, 170], 'element': '',
+                  'stats': {'tier': 4, 'speed': 11, 'damage': 4.5, 'durability': 620, 'armor': 1.0, 'armorDur': 1.2}},
+    'fire_opal': {'items': ['fire_opal'], 'name': 'Fire Opal', 'prefix': 'fire_opal', 'rgb': [255, 110, 60], 'element': 'fire',
+                  'stats': {'tier': 4, 'speed': 9.5, 'damage': 6, 'durability': 900, 'armor': 1.2, 'armorDur': 1.6, 'fireResist': 0.15}},
+    'nebulite': {'items': ['nebulite_shard'], 'name': 'Nebulite', 'prefix': 'nebulite', 'rgb': [150, 110, 220], 'element': '',
+                 'stats': {'tier': 5, 'speed': 12, 'damage': 7, 'durability': 2400, 'armor': 1.5, 'armorDur': 2.6}},
+}
+# the planet materials still drawn as flat pictures pushed out: given the material shapes (assets/item_lowpoly_materials.cpp)
+MATERIAL_SHAPES = {
+    'mithril_ingot': ('ingot', [[93, 160, 191], [60, 110, 140], [180, 220, 240]]),
+    'cinderite_shard': ('shard', [[220, 90, 50], [150, 50, 30], [255, 180, 110]]),
+    'sulphur': ('dust', [[230, 210, 60], [170, 150, 30], [255, 245, 150]]),
+    'nebulite_shard': ('shard', [[150, 110, 220], [90, 60, 160], [220, 200, 255]]),
+    'gust_puff': ('puff', [[230, 236, 240], [190, 200, 210], [255, 255, 255]]),
+}
+# the gadgets: what they are, their shapes in hand (assets/item_lowpoly_planet.cpp), what they do (sim/planet_tools.cpp)
+GADGETS = [
+    ('vent_tap', 'Vent Tap', "A canister with a valve and a nozzle. Hold it to a vent or a gas pocket to draw off its gas: storm gas from Thane's storm vents, a gas cell from the rest.",
+     'tap', {'ventTap': True, 'durability': 120, 'maxStack': 1}, ('bucket', (176, 182, 190))),
+    ('survey_scanner', 'Survey Scanner', "Reads the world you stand on: its air, its warmth, the ores in its rock, what grows and lives there, and the creatures near you and which way they are.",
+     'surveyor', {'surveyScanner': True, 'scanRange': 32, 'maxStack': 1}, ('spyglass', (150, 190, 200))),
+    ('terrain_shaper', 'Terrain Shaper', "Cuts a ball out of the land where you aim it (its own rock, soil, sand and ice, never what was built) and puts what it was in your bags.",
+     'shaper', {'terrainShaper': True, 'shapeRadius': 1.6, 'durability': 400, 'maxStack': 1}, ('brush', (200, 140, 80))),
+]
+GADGET_RECIPES = [
+    ('vent_tap', 1, (['I', 'C', 'I'], {'I': 'iron_ingot', 'C': 'copper_ingot'}), {}),   # (from home: Thane's and Brimstone's gas when the ship reaches them)
+    ('survey_scanner', 1, (['GH', 'CR'], {'G': 'glass', 'H': 'heliotite_shard', 'C': 'copper_ingot', 'R': 'redstone'}), {}),   # (Rust's heliotite)
+    ('terrain_shaper', 1, (['FFC', ' MF'], {'F': 'ferrospar_ingot', 'C': 'copper_coil', 'M': 'moon_garnet'}), {}),   # (Rust's ferrospar, the Moon's garnet)
+]
+
+def materials_patch(d, items, rj, made, P):
+    p = d / 'tool_materials.json'
+    j = json.loads(p.read_text())
+    for k, m in TOOL_MATERIALS.items():
+        if k in j['materials'] and not j['materials'][k].get('planetLife'): raise SystemExit('planet_life.py: the tool material %s is someone else\'s already' % k)
+        j['materials'][k] = dict(m, planetLife=True)
+    p.write_text(json.dumps(j, indent=1, ensure_ascii=False) + '\n')
+    for k, (shape, cols) in MATERIAL_SHAPES.items():
+        if k in items and not items[k].get('spaceModel'): items[k]['spaceModel'] = shape; items[k]['spaceCol'] = cols
+    for key, name, desc, shape, more, (src, col) in GADGETS:
+        if key in items and not items[key].get('planetLife'): raise SystemExit('planet_life.py: %s is someone else\'s item already' % key)
+        it = {'key': key, 'name': name, 'maxStack': more.get('maxStack', 1), 'icon': key, 'desc': desc, 'spaceModel': shape, 'planetLife': True}
+        it.update({k: v for k, v in more.items() if k != 'maxStack'})
+        items[key] = it
+        made['item/' + key] = recolour(P.pic('item/' + src), col)
+    rs = rj['recipes']
+    new = []
+    for out, n, (shape, key), extra in GADGET_RECIPES:
+        r = {'out': out, 'n': n, 'shape': shape, 'key': key, 'h': len(shape), 'w': len(shape[0])}
+        r.update(extra); new.append(r)
+    upsert_recipes(rs, 'gadgets', new)
+
+def upsert_recipes(rs, tag, new):
+    """our recipes (planetLife: tag) made as `new` says, each kept where it stands with its own idx when it's there already
+    (so a re-run changes nothing, and others' recipes added since keep theirs); new ones after the rest, gone ones taken out"""
+    def sig(r): return json.dumps([r.get('out'), r.get('shape'), r.get('key'), r.get('items')], sort_keys=True)
+    have = {sig(r): r for r in rs if isinstance(r, dict) and r.get('planetLife') == tag}
+    want = {sig(r) for r in new}
+    rs[:] = [r for r in rs if not (isinstance(r, dict) and r.get('planetLife') == tag and sig(r) not in want)]
+    idx = max(r.get('idx', 0) for r in rs if isinstance(r, dict)) + 1
+    for r in new:
+        old = have.get(sig(r))
+        if old is not None:
+            r['idx'] = old['idx']; r['planetLife'] = tag; old.clear(); old.update(r)
+        else:
+            r['idx'] = idx; r['planetLife'] = tag; idx += 1; rs.append(r)
 
 # ------------------------------------------------------------------ the kits as part trees (common/part_tree.h)
 # data/parts/plant.json, rock.json, creature.json: each kit's plans with their slots, variants (weights, the roles they
@@ -637,6 +715,7 @@ def main(d):
     if UPTO >= 4:
         mobs = json.loads((d / 'mobs.json').read_text()); models = json.loads((d / 'models.json').read_text()); rj = json.loads((d / 'recipes.json').read_text())
         made.update(creatures(d, Pack(d), mobs, models, items, rj))
+        if UPTO >= 5: materials_patch(d, items, rj, made, Pack(d))
         (d / 'mobs.json').write_text(json.dumps(mobs, separators=(',', ':'), ensure_ascii=False))
         (d / 'models.json').write_text(json.dumps(models, separators=(',', ':'), ensure_ascii=False))
         (d / 'recipes.json').write_text(json.dumps(rj, separators=(',', ':'), ensure_ascii=False))

@@ -48,11 +48,22 @@ void podHead(Part& P) {
 void podLeg(Part& P, const Part* body) {
   const vec3 h = half(P);
   float rise = 0;
+  bool hip = false; vec3 hipLo(0), hipHi(0);
   if (body) {   // (under the body: its top grown up into it; out in front of it, as a block's feet are, left flat)
     const vec3 lp = P.rig().pivot * 16.f, bp = body->rig().pivot * 16.f;
-    const float ox = std::min(lp.x + P.mx.x, bp.x + body->mx.x) - std::max(lp.x + P.mn.x, bp.x + body->mn.x);
-    const float oz = std::min(lp.z + P.mx.z, bp.z + body->mx.z) - std::max(lp.z + P.mn.z, bp.z + body->mn.z);
+    const float x0 = std::max(lp.x + P.mn.x, bp.x + body->mn.x), x1 = std::min(lp.x + P.mx.x, bp.x + body->mx.x);
+    const float z0 = std::max(lp.z + P.mn.z, bp.z + body->mn.z), z1 = std::min(lp.z + P.mx.z, bp.z + body->mx.z);
+    const float ox = x1 - x0, oz = z1 - z0;
     if (ox > 0 && oz > 0 && ox * oz > 0.4f * (P.mx.x - P.mn.x) * (P.mx.z - P.mn.z)) rise = std::min(1.6f, h.y * 0.4f);
+    else if (ox > 0 && oz > -0.05f) {   // (out in front or behind, its top under the body's edge only along a strip or a line: a hip
+                                        // across that edge, into the leg and up into the body, so a step doesn't lift the foot
+                                        // off the body and open a gap)
+      hip = true;
+      const bool front = lp.z + (P.mn.z + P.mx.z) * 0.5f < bp.z;
+      const float edge = front ? bp.z + body->mn.z : bp.z + body->mx.z, inLeg = std::min(1.5f, h.z * 0.65f), inBody = std::min(1.6f, (body->mx.z - body->mn.z) * 0.4f);
+      hipLo = vec3(x0 + ox * 0.06f - lp.x, -std::min(1.5f, h.y * 0.5f), (front ? edge - inLeg : edge - inBody) - lp.z);
+      hipHi = vec3(x1 - ox * 0.06f - lp.x, std::min(2.2f, h.y * 0.5f), (front ? edge + inBody : edge + inLeg) - lp.z);
+    }
   }
   Loft L; L.axis = 1; L.ownBox = true; L.mn = P.mn; L.mx = P.mx; L.mx.y += rise;
   const float tt = (P.mx.y - P.mn.y) / (P.mx.y - P.mn.y + rise);
@@ -60,6 +71,7 @@ void podLeg(Part& P, const Part* body) {
   L.keys = {{0, 1.14f, 1.18f, 0, -0.15f}, {tt * 0.16f, 1.04f, 1.08f, 0, -0.1f}, {tt * 0.4f, 0.86f, 0.86f}, {tt, 0.98f, 0.98f}};
   if (rise > 0) L.keys.push_back({1, 0.9f, 0.9f});
   P.loft(L);
+  if (hip) joint(P, hipLo, hipHi);
 }
 // a leaf from its root up to a point (a frond on a head, a flame on a magma one)
 void frond(Part& P) {
@@ -127,12 +139,12 @@ void shapePod(Build& B) {
 } // namespace
 
 // budgets: the whole creature, every part built, in every look of it (an elder's moss and stones, a look's growths count),
-// about 10% over the most of any look of it now
+// about 10% over the most of any look of it now (since raised for the hips under the block bodies' edges)
 void fuseSpecies(std::vector<Species>& out) {
   const std::pair<const char*, size_t> kinds[] = {
-    {"fuseling", 2720}, {"frost_fuseling", 1440}, {"dune_fuseling", 1570}, {"bog_fuseling", 1650}, {"ember_fuseling", 2710}, {"moss_fuseling", 2010},
-    {"sky_fuseling", 2710}, {"redlands_fuseling", 2450}, {"jungle_fuseling", 1860}, {"beach_fuseling", 1830}, {"savanna_fuseling", 2380},
-    {"meadow_fuseling", 2290}, {"mushroom_fuseling", 1470}, {"gravel_fuseling", 1260}, {"swamp_fuseling", 1770}};
+    {"fuseling", 2720}, {"frost_fuseling", 1880}, {"dune_fuseling", 2010}, {"bog_fuseling", 2090}, {"ember_fuseling", 2710}, {"moss_fuseling", 2440},
+    {"sky_fuseling", 2710}, {"redlands_fuseling", 2870}, {"jungle_fuseling", 2290}, {"beach_fuseling", 2260}, {"savanna_fuseling", 2380},
+    {"meadow_fuseling", 2740}, {"mushroom_fuseling", 1900}, {"gravel_fuseling", 1700}, {"swamp_fuseling", 2200}};
   for (auto& [k, n] : kinds) out.push_back(sm::on("pod", k, n, shapePod));
 }
 

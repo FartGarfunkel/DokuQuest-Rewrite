@@ -1,69 +1,30 @@
 """tools/port/ship_parts/cockpits.py — the cockpit family's modules (src/assets/ship_parts/cockpits.cpp builds them).
 Loaded by tools/port/ship_modules.py, which gives it OUTLINES. z from the module's fore cell."""
-SIDE_GLASS = [[x, y, z] for z in (2, 3, 4, 5, 6) for y in (0, 1, 2, 3) for x in (-4, 4) if not (y == 2 and z == 5)]
-ROOF_GLASS = [[x, 3, z] for z in (4, 5, 6) for x in (-3, -2, -1, 0, 1, 2, 3)]
+import importlib.util, pathlib
+_spec = importlib.util.spec_from_file_location('ship_measure', pathlib.Path(__file__).resolve().parent.parent / 'ship_measure.py')
+SM = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(SM)   # (the measured modules' helpers)
+METRE = SM.METRE
+
+# the glazed cockpit's cells: the tube 5 wide (walls x +-2) from row 1 (rows 1..2 under the nose's cheeks: the bay's glass
+# cells, gen/canopy_bay.h), its glass walls rows 3..5 from the deck up through the roof's edge, its roof glass x -1..1 over
+# rows 3..5 (rows 0..2 over the nose: the bay's glass); the collar at row 6 out to the body's walls (x +-3, +-4): the
+# body's front bulkhead the tube comes out of
+TUBE_SIDES = [[x, y, z] for z in (3, 4, 5) for y in (0, 1, 2, 3) for x in (-2, 2)]   # (rows 0..2: the nose's cheeks, glass cells under them)
+TUBE_ROOF = [[x, 3, z] for z in (3, 4, 5) for x in (-1, 0, 1)]
+COLLAR = [[x, y, 6] for x in (-4, -3, 3, 4) for y in (0, 1, 2, 3)]
+COLLAR_DECK = [[x, -1, 6] for x in (-4, -3, 3, 4)]
 
 # ---------------------------------------------------------------- the measured modules (src/gen/module_shape.h)
-# One factor for every module measured from the open-space reference: 7/6 blocks a metre (its 6 m room cell 7 blocks, so
-# modules join on whole blocks; its 2.8 m clear room 3.3 blocks over our one-block deck).
-METRE = 7.0 / 6.0
-GLASS_T, PLATE_T, ROOF_T = 0.04, 0.10, 0.08   # the wall's thickness (metres) where it's glass, plate, roof
-
-def _full(h):   # the whole section from the half (left from the top's corner down, then right from the keel's corner up)
-    return [(-x, y) for x, y in reversed(h)] + list(h)
-
-def _facet_of(k, n):   # the full outline's edge k: its facet (gen/module_shape.cpp nearestFacet)
-    return n - 1 - k if k < n - 1 else 0 if k == n - 1 else k - n + 1 if k < 2 * n - 1 else n
-
-def inset(half, t, floor):
-    """the section moved in by the wall's thickness: each corner along the bisector of its two facets' inward normals, by
-    the thicker of them (mitred, at most twice it), nothing below the floor"""
-    P = _full(half); n = len(half); m = len(P)
-    def edge(k):   # the edge from P[k] to the next point that isn't P[k] (its inward normal, its facet)
-        j = (k + 1) % m
-        while (P[j][0] - P[k][0]) ** 2 + (P[j][1] - P[k][1]) ** 2 < 1e-10: j = (j + 1) % m
-        dx, dy = P[j][0] - P[k][0], P[j][1] - P[k][1]; L = (dx * dx + dy * dy) ** 0.5
-        return (-dy / L, dx / L), t[_facet_of(k, n)]   # (in: the outline runs counter-clockwise)
-    def back(k):   # the edge arriving at P[k] from the last point before it that isn't P[k]
-        i = (k - 1) % m
-        while (P[i][0] - P[k][0]) ** 2 + (P[i][1] - P[k][1]) ** 2 < 1e-10: i = (i - 1) % m
-        dx, dy = P[k][0] - P[i][0], P[k][1] - P[i][1]; L = (dx * dx + dy * dy) ** 0.5
-        return (-dy / L, dx / L), t[_facet_of((k - 1) % m, n)]
-    out = []
-    for k in range(n, m):
-        (n1, t1), (n2, t2) = back(k), edge(k)
-        bx, by = n1[0] + n2[0], n1[1] + n2[1]; bl = (bx * bx + by * by) ** 0.5
-        bx, by = (bx / bl, by / bl) if bl > 1e-6 else n2
-        d = max(t1, t2) / max(0.5, bx * n1[0] + by * n1[1])
-        x, y = P[k][0] + bx * d, max(floor, P[k][1] + by * d)
-        out.append([round(x, 3), round(y, 3)])
-    return out
-
-def measured(stations, floor):
-    """each station's room section: measured where given, else the outer moved in by the wall's thickness (thin round its
-    glass, the floor flat at the deck)"""
-    out = []
-    for i, s in enumerate(stations):
-        s = dict(s)
-        if s.get('in') == 'derive':
-            n = len(s['out']); prev = stations[i - 1]['glass'] if i > 0 else []
-            t = [GLASS_T if (f in s['glass'] or f in prev) else PLATE_T for f in range(n + 1)]
-            t[0] = floor - s['out'][0][1]; t[n] = ROOF_T if n not in s['glass'] + prev else GLASS_T
-            s['in'] = inset(s['out'], t, floor)
-            s['in'][0][1] = floor
-        out.append(s)
-    return out
-
 # cockpit_d (the reference's _BIGGS_COK_D, the owner's pick): a low wedge of a bridge. Its back a rounded box 6.1 m wide and
 # 3.0 tall round a round doorway; a section six-sided forward of it (flat keel, the widest at the waist, raked sides in to
 # a flat roof), tapering in plan to a blunt nose 3.9 m across; the roof falling gently and then, from 3.4 m, the windscreen
 # raked at about 38 degrees down to the nose's lip; a big triangle of glass each side from 1.85 m to the nose (from its
 # sill 0.2 m over the keel up to the roof's corner), the windscreen in three panes; a spine on the roof, two skid rails
-# converging under the belly with teeth on their outer sides and two pairs of pods between them, a half ball each side
+# converging under the belly with teeth on their outer sides and two pairs of pods between them, a shallow cap each side
 # by its back, a bumper bar ahead of the nose. Measured at 13 stations (tools: the study's section slices), each section
 # 5 points a side: the keel's corner, the glass's sill, the waist (widest), the glass's head, the roof's corner; the
 # room's sections measured at 0.6-1.85 m (its walls thick there), the outer moved in by the wall's thickness elsewhere.
-COK_D_STATIONS = measured([
+COK_D_STATIONS = SM.measured([
     {'z': 0.00, 'out': [[2.55, -0.04], [3.06, 0.65], [3.06, 1.35], [3.06, 2.10], [2.50, 2.97]], 'glass': []},
     {'z': 0.60, 'out': [[2.45, -0.04], [3.07, 0.65], [3.07, 1.10], [3.06, 1.50], [2.58, 2.88]], 'glass': [],
      'in': [[2.45, 0.05], [2.60, 0.70], [2.72, 1.10], [2.67, 1.50], [2.32, 2.72]]},
@@ -113,8 +74,7 @@ MODULES = {
         # roof edge x, roof] in blocks over the deck) and keel (its bottom there: the gear hangs from it, up inside the skid
         # rails), its shape (the stations, the doorway, the bulkhead a block deep), its silhouettes and details (metres)
         'params': {'outline': [2.97, 3.57, 0.70, 2.39, 2.92, 3.41], 'keel': -0.1,
-                   'shape': {'metre': METRE, 'floor': 0.05, 'flange': 8, 'dir': -1, 'bulkhead': 1.0, 'door': [1.28, 1.18],
-                             'stations': [{k: v for k, v in s.items() if k in ('z', 'out', 'in', 'glass')} for s in COK_D_STATIONS]},
+                   'shape': SM.shape(COK_D_STATIONS, 0.05, 8, bulkhead=1.0, door=[1.28, 1.18]),
                    'silhouette': COK_D_SILHOUETTE, 'details': COK_D_DETAILS},
         'variants': [{'id': 'wedge'}],
         'stats': {'scan': 1},
@@ -123,26 +83,27 @@ MODULES = {
         # that's drawn
         'interior': {'ops': [{'op': 'shape'}]},
     },
-    'cockpit_glazed': {   # the owner's example: a glass box running out ahead of the body, round the faceted bay
-        'kind': 'cockpit', 'name': 'Glazed Cockpit', 'length': 7, 'halfWidth': 4, 'roof': 3,
+    'cockpit_glazed': {   # the owner's example: the reference's corvette cockpit c7 (head_03 on sides_01), a glass tube ahead of the body
+        'kind': 'cockpit', 'name': 'Glazed Cockpit', 'length': 7, 'halfWidth': 2, 'roof': 3,
         'snaps': {'aft': ['hab', 'corridor', 'cargo'], 'belly': ['legs'], 'top': ['scanner']},
-        # params: the side glass (rows z0..z1 from the deck to y1, its top row the roof's edge; the cells left solid in it,
-        # [z, y]: the wall lamps'), the roof's glass (half width, rows z0..z1), the frames' spacing (the posts up the sides and
-        # the ribs across the roof, in blocks) and the roof's spine bars, the underside's light
-        'params': {'outline': OUTLINES['cockpit'], 'keel': -1.1, 'bayZ': 0.5, 'front': 2.0,
-                   'sideGlass': [2, 7, 4], 'solid': [[5, 2]], 'roofPanes': [3.5, 4, 7], 'ribs': 2.0, 'spines': 1.5, 'chinLight': 'amber'},
-        'variants': [{}, {'ribs': 1.0, 'spines': 0.0}, {'chinLight': 'azure', 'spines': 2.5}],
+        # params: the body's outline (the collar's, and the spine's step), the tube's section and keel, the collar's length,
+        # the bay's anchor and the tube's fore edge, its side glass [z0, z1, y1] and roof panes [half width, z0, z1], the
+        # frames' spacing (posts up the sides, ribs over the roof, in blocks), the roof's spine bars (0: none), the nose
+        # glazed over its top, light frames, the underside's light
+        'params': {'outline': OUTLINES['body'], 'tube': OUTLINES['tube'], 'tubeKeel': -1.1, 'collar': 1.0, 'bayZ': 0.5, 'front': 3.0,
+                   'sideGlass': [3, 6, 4], 'roofPanes': [1.5, 3, 6], 'ribs': 1.0, 'spines': 0.0, 'glassNose': True, 'frames': 'light',
+                   'chinLight': 'amber'},
+        'variants': [{'id': 'paned'}, {'id': 'wide_panes', 'ribs': 2.0, 'spines': 0.5}, {'id': 'azure_sill', 'chinLight': 'azure'}],
         'stats': {'scan': 1},
-        # its cells (gen/ship_shell.h): the bay at its nose, the bridge behind (rows 2..6), its aft bulkhead open 5 wide (the
-        # bridge seen from the cabin); one glass box with the bay: the side walls glass from the deck up through the roof's
-        # edge (rows 2..6, the wall lamps' cells at +2 row 5 keep their wall) and the roof in panes over the bridge (x -3..3,
-        # rows 4..6)
+        # its cells (gen/ship_shell.h): the bay at its nose, the tube behind it (its walls glass, its roof glass behind the
+        # nose's), the collar round its back (the bridge open to the cabin through it)
         'interior': {
-            'shell': [2, 6], 'wall': 'sk_frame_wood', 'roofBlock': 'sk_frame_wood', 'closeFore': False,
+            'shell': [1, 6], 'wall': 'sk_frame_wood', 'roofBlock': 'sk_frame_wood', 'closeFore': False,
             'ops': [{'op': 'bay', 'z': 0},
-                    {'op': 'wall', 'z': 6, 'block': 'sk_frame_wood', 'open': [2, 3]},
-                    {'op': 'cells', 'block': 'sk_frame_glass', 'at': SIDE_GLASS},
-                    {'op': 'cells', 'block': 'sk_frame_glass', 'at': ROOF_GLASS}],
+                    {'op': 'cells', 'block': 'sk_frame_wood', 'at': COLLAR},
+                    {'op': 'cells', 'block': 'sk_frame', 'at': COLLAR_DECK},
+                    {'op': 'cells', 'block': 'sk_frame_glass', 'at': TUBE_SIDES},
+                    {'op': 'cells', 'block': 'sk_frame_glass', 'at': TUBE_ROOF}],
         },
     },
 }

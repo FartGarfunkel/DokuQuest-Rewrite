@@ -18,12 +18,22 @@
 //   its decor ("decor", the same form: stones, boulders, spires, bones, wreckage, vents: render/mesh_decor.cpp), placed
 //   before the plants on a stream of numbers of its own, so the plants stand where they always stood less any a boulder takes.
 // Every world the same for the same seed. No trees, no water (but a sea of what the card says).
+// The height is a layer list (gen/terrain_layers.h): a hand-made card's old fields read as layers (the same land, block for
+// block); a rolled world's card (gen/planet_record.h) brings its terrain kind's layers ("layers": noise, canyons, craters,
+// and the 3D ones: shapes, arches, floating blobs, cut hollows), its ground by warmth and height bands ("grid", "climate"),
+// its grass's tint ("tint": the palette's pick in the chunk's climate bytes) and winding tunnels ("tunnels"); its sea fills
+// every open cell under its level.
 #include "gen/space_bodies.h"
 #include "gen/dimgens.h"
+#include "gen/terrain_layers.h"
 #include "core/registry.h"
 #include "core/itemstack.h"
 #include "world/dims.h"
+#include "gen/gendefs.h"
+#include <array>
 #include <cmath>
+#include <cstring>
+#include <limits>
 
 namespace dq {
 
@@ -79,10 +89,7 @@ public:
     const Registry& R = reg();
     auto B = [&](const std::string& k) { const BlockId b = R.blockId(k); return b ? b : R.blockId("stone"); };
     const json& L = C.land;
-    base = L.value("base", 150.0); amp = L.value("amp", 10.0); scale = L.value("scale", 250.0);
-    if (L.contains("detail") && L["detail"].is_array() && L["detail"].size() == 2) { dAmp = L["detail"][0].get<double>(); dScale = L["detail"][1].get<double>(); }
-    if (L.contains("craters")) { const json& c = L["craters"]; crater = true; cCell = c.value("cell", 112); cCount = c.value("count", 2); cRMin = c.value("rMin", 6.0); cRMax = c.value("rMax", 30.0); cDepth = c.value("depth", 0.45); cRim = c.value("rim", 0.2); }
-    if (L.contains("canyons")) { const json& c = L["canyons"]; canyon = true; kScale = c.value("scale", 500.0); kWidth = c.value("width", 0.07); kDepth = c.value("depth", 40.0); }
+    land.build(L, seed);   // (the height: the datum and its layers; an old card's fields read as layers, the same land)
     if (L.contains("caps")) { const json& c = L["caps"]; caps = true; capFrom = c.value("from", 2048); capTop = B(c.value("top", "snow_block")); capUnder = B(c.value("under", "packed_ice")); capDepth = c.value("depth", 10); capCrude = c.value("crude", 0.05); crude = B("frozen_crude"); }
     if (L.contains("fluid")) { fluid = B(L["fluid"].value("block", "lava")); fluidLevel = L["fluid"].value("level", -1); }
     for (const json& s : L.value("surface", json::array())) if (s.is_array() && s.size() == 2) surface.push_back({B(s[0].get<std::string>()), s[1].get<int>()});
@@ -105,32 +112,53 @@ public:
     for (const json& o : L.value("ores", json::array())) ores.push_back({B(o.value("block", "iron_ore")), o.value("from", 0), o.value("to", 255), o.value("per", 1.0), o.value("size", 4), o.value("craterFloor", false)});
     bedrock = B("bedrock"); lava = B("lava");
     rockIds.clear(); for (auto& l : rock) rockIds.push_back(l.id);
+    // a rolled world's (gen/planet_record.h): its ground by temperature and height bands, its climate, its grass's tint,
+    // its winding tunnels
+    if (L.contains("grid")) {
+      const json& G = L["grid"];
+      grid = true;
+      for (auto& t : G.value("temps", json::array())) tempBands.push_back(t.get<double>());
+      gLake = G.value("lake", -1.0); gHills = G.value("hills", 999.0); gMountains = G.value("mountains", 999.0);
+      static const char* ROWS[4] = {"lake", "plains", "hills", "mountains"};
+      for (int r = 0; r < 4; r++) {
+        const json row = G.value("rows", json::object()).value(ROWS[r], json::array());
+        for (int c = 0; c < 7; c++) {
+          std::vector<Layer>& g = ground[r][c];
+          if (c < (int)row.size()) for (const json& l : row[(size_t)c]) if (l.is_array() && l.size() == 2) g.push_back({B(l[0].get<std::string>()), l[1].get<int>()});
+          if (g.empty()) g = surface.empty() ? std::vector<Layer>{{rock[0].id, 1}} : surface;
+        }
+      }
+    }
+    if (L.contains("climate")) { const json& c = L["climate"]; climT = c.value("temp", 15.0); poleDrop = c.value("poleDrop", -60.0); altDrop = c.value("altDrop", 0.5); wander = c.value("wander", 7.0); wanderWidth = std::max(16.0, c.value("wanderWidth", 900.0)); climSea = c.value("sea", 120); }
+    if (L.contains("tint") && L["tint"].is_array() && L["tint"].size() == 2) { tintT = L["tint"][0].get<int>(); tintH = L["tint"][1].get<int>(); }
+    if (L.contains("tunnels")) { const json& t = L["tunnels"]; tunnels = true; tScale = std::max(8.0, t.value("scale", 110.0)); tWidth = t.value("width", 0.07); tFrom = t.value("from", 14); tUnder = t.value("under", 10); }
+    newLand = L.contains("layers");
+  }
+
+  // ---- a rolled world's ground: its warmth at a column, the ground set its band takes ----
+  double warmth(int x, int z, int h) const {
+    const double lat = std::min(1.0, std::abs(z) / 4096.0);
+    return climT + poleDrop * lat * lat - altDrop * std::max(0, h - climSea) + wander * n2.noise2(x / wanderWidth + 51.3, z / wanderWidth - 18.9);
+  }
+  const std::vector<Layer>& groundAt(int x, int z, int h, int* bandOut = nullptr) const {
+    const double t = warmth(x, z, h);
+    int c = 0; while (c < (int)tempBands.size() && c < 6 && t >= tempBands[(size_t)c]) c++;
+    const int r = h < gLake ? 0 : h >= gMountains ? 3 : h >= gHills ? 2 : 1;
+    if (bandOut) *bandOut = r;
+    return ground[r][c];
+  }
+  // the block `depth` under a column's top, from its ground set then the rock
+  BlockId layered(const std::vector<Layer>& top, int depth) const {
+    int d = depth;
+    for (const Layer& l : top) { if (d < l.depth) return l.id; d -= l.depth; }
+    for (const Layer& l : rock) { if (d < l.depth) return l.id; d -= l.depth; }
+    return rock.back().id;
   }
 
   // the land's height here, and how far into a crater's bowl (0 rim .. 1 the middle; -1 not in one)
   double height(int x, int z, double* inCrater = nullptr) const {
     if (skyWorld()) { if (inCrater) *inCrater = -1; return std::max(isleTop(x, z), deck ? deckAt(x, z) : 0); }   // (a giant: the island's top, else the deck's)
-    double h = base + amp * n1.fbm2(x / scale, z / scale, 4);
-    if (dAmp > 0) h += dAmp * n2.noise2(x / dScale, z / dScale);
-    if (canyon) {
-      const double r = std::fabs(n3.fbm2(x / kScale + 31.7, z / kScale - 12.2, 3));
-      if (r < kWidth) { const double t = 1 - r / kWidth; h -= kDepth * t * t * (3 - 2 * t); }   // (a smooth-walled cut, deepest down its middle)
-    }
-    double into = -1;
-    if (crater) {
-      const int gx = (int)std::floor((double)x / cCell), gz = (int)std::floor((double)z / cCell);
-      for (int cz = gz - 1; cz <= gz + 1; cz++) for (int cx = gx - 1; cx <= gx + 1; cx++) for (int k = 0; k < cCount; k++) {
-        const u32 hsh = hash32(seed, cx, cz, 7919 + k);
-        if ((hsh & 255) < 70) continue;   // (not every cell has its craters)
-        const double ox = cx * cCell + ((hsh >> 8) & 1023) / 1023.0 * cCell, oz = cz * cCell + ((hsh >> 18) & 1023) / 1023.0 * cCell;
-        const double r = cRMin + (hashFloat(seed, cx, cz, 41 + k)) * (cRMax - cRMin);
-        const double d = std::hypot(x + 0.5 - ox, z + 0.5 - oz) / r;
-        if (d < 1) { h -= cDepth * r * (1 - d * d); into = std::max(into, 1 - d); }
-        else if (d < 1.5) h += cRim * r * (1 - (d - 1) / 0.5) * (1 - (d - 1) / 0.5);
-      }
-    }
-    if (inCrater) *inCrater = into;
-    return std::clamp(h, 12.0, 240.0);
+    return land.height(x, z, inCrater);
   }
   bool capAt(int z) const { return caps && std::abs(z) >= capFrom; }
 
@@ -207,13 +235,63 @@ public:
     veins(c, H, into);
     plants(c, H, into);
     places(c);
+    landOf(c, nullptr);
+  }
+
+  // a rolled world's chunk (gen/planet_record.h): the ground by its bands, the 3D spans over it (arches, blobs, shapes added;
+  // hollows cut), the sea in every hollow under its level, caves and tunnels, the grass's tint
+  void generateRolled(Chunk& c, int H[16][16], double into[16][16], const double (*HF)[16]) {
+    const int bx = c.cx * 16, bz = c.cz * 16;
+    ColumnSpans sp;
+    for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) {
+      const int x = bx + lx, z = bz + lz, h = H[lz][lx];
+      int band = 1;
+      const std::vector<Layer>& top = grid ? groundAt(x, z, h, &band) : surface;
+      BlockId patch = 0;
+      if (band == 1 || band == 2) for (const Patch& p : patches) { const double v = n2.noise2(x / p.scale + 77.3, z / p.scale - 41.9); if (v >= p.min || v <= p.max) { patch = p.id; break; } }
+      const int topDepth = top.empty() ? 0 : top[0].depth;
+      for (int y = 0; y <= h; y++) {
+        const int depth = h - y;
+        BlockId b = (y <= 1 || (y == 2 && hash32(seed, x, z, 3) % 2)) ? bedrock : layered(top, depth);
+        if (patch && depth < topDepth && y > 2) b = patch;
+        if (iceBlock && into[lz][lx] > iceDepth && depth < 2 && y > 2) b = iceBlock;
+        c.set(lx, y, lz, b);
+      }
+      if (land.has3D() && land.spans(x, z, h, sp)) {
+        for (const LandSpan& s : sp.add) {   // (land added: its top the ground of its own height's band, then that ground's layers, then rock)
+          const std::vector<Layer>& st = grid ? groundAt(x, z, s.y1) : top;
+          for (int y = std::max(3, s.y0); y <= std::min(250, s.y1); y++) if (c.get(lx, y, lz) == AIR) c.set(lx, y, lz, layered(st, s.y1 - y));
+        }
+        for (const LandSpan& s : sp.cut) for (int y = std::max(3, s.y0); y <= std::min(250, s.y1); y++) c.set(lx, y, lz, AIR);
+      }
+      // the sea: every open cell up to its level
+      if (fluid && fluidLevel > 0) for (int y = 3; y <= fluidLevel && y < 255; y++) if (c.get(lx, y, lz) == AIR) c.set(lx, y, lz, fluid);
+      if (caves) for (int y = vFrom; y < h - vUnder; y++) {
+        const double v = n3.noise3(x / vScale, y / (vScale * 0.7), z / vScale) * 0.5 + 0.5;
+        if (v > vThr) c.set(lx, y, lz, y < vLava ? lava : AIR);
+      }
+      if (tunnels) for (int y = tFrom; y < h - tUnder; y++) {   // (winding tubes: where two noises both pass near nothing)
+        const double a = n1.noise3(x / tScale, y / (tScale * 0.5), z / tScale), b = n2.noise3(x / tScale + 40.1, y / (tScale * 0.5) - 12.7, z / tScale + 3.3);
+        if (std::fabs(a) < tWidth && std::fabs(b) < tWidth) c.set(lx, y, lz, y < vLava ? lava : AIR);
+      }
+      if (tintT >= 0) {   // (the world's grass colour: its palette's pick, wandering a little)
+        const int w = (int)std::lround(10 * n1.noise2(x / 300.0 + 9.7, z / 300.0 - 4.1));
+        c.climate[(size_t)(lz * 16 + lx) * 2] = (u8)std::clamp(tintT + w, 0, 255);
+        c.climate[(size_t)(lz * 16 + lx) * 2 + 1] = (u8)std::clamp(tintH - w / 2, 0, 255);
+      }
+    }
+    veins(c, H, into);
+    plants(c, H, into);
+    places(c);
+    landOf(c, HF);   // (the smooth land fill: the ground near its height from its fraction; arches, blobs and hollows from their blocks)
   }
 
   void generate(Chunk& c) override {
     if (skyWorld()) { generateSky(c); return; }
     const int bx = c.cx * 16, bz = c.cz * 16;
-    int H[16][16]; double into[16][16];
-    for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) H[lz][lx] = (int)std::floor(height(bx + lx, bz + lz, &into[lz][lx]));
+    int H[16][16]; double into[16][16], HF[16][16];
+    for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) { HF[lz][lx] = height(bx + lx, bz + lz, &into[lz][lx]); H[lz][lx] = (int)std::floor(HF[lz][lx]); }
+    if (newLand) { generateRolled(c, H, into, HF); return; }
     for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) {
       const int x = bx + lx, z = bz + lz, h = H[lz][lx];
       const bool cap = capAt(z);
@@ -245,6 +323,29 @@ public:
     veins(c, H, into);
     plants(c, H, into);
     places(c);
+    landOf(c, HF);
+  }
+  // A Smooth world's land (gen/land_density.h): the chunk's blocks handed to the land fill with this world's own shape near
+  // its surface (the height's fraction: the land's top at height + 0.5, a slope through the columns), so the land runs in
+  // slopes as the height does. Read from the blocks alone, a gentle slope had come out a flight of flat terraces, each
+  // step's edge a dark band (the contour lines seen across the other worlds from above). Caves and the giant's islands
+  // keep the estimate from the blocks (their shape isn't a height); the blocks always win.
+  void landOf(Chunk& c, const double (*HF)[16]) const {
+    GenBuf& b = GenBuf::local();
+    if (!b.landOn) return;
+    for (int sy = 0; sy < SECS; sy++) if (const Section* s = c.secs[sy].get()) {
+      std::memcpy(b.blocks + sy * 4096, s->blocks, sizeof(s->blocks));
+      std::memcpy(b.meta + sy * 4096, s->meta, sizeof(s->meta));
+    }
+    if (HF) {
+      std::array<float, 256> top;
+      for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) top[z * 16 + x] = (float)HF[z][x];
+      b.landField = [top](int x, int y, int z) -> float {
+        const float f = (float)y - top[z * 16 + x];   // (a cell's middle y + 0.5 against the surface at height + 0.5)
+        return std::fabs(f) < 2.5f ? f : std::numeric_limits<float>::quiet_NaN();
+      };
+    }
+    b.store(c);
   }
   // ores, in veins (deterministic per chunk)
   void veins(Chunk& c, const int H[16][16], const double into[16][16]) const {
@@ -442,6 +543,19 @@ public:
     }
     double into = -1;
     s.height = (i16)std::floor(height(wx, wz, &into));
+    if (newLand) {   // (a rolled world: its band's ground; the highest span over it, floating or not; its grass's tint)
+      int band = 1;
+      const std::vector<Layer>& top = grid ? groundAt(wx, wz, s.height, &band) : surface;
+      s.top = top.empty() ? rock[0].id : top[0].id; s.under = layered(top, top.empty() ? 1 : top[0].depth);
+      ColumnSpans sp;
+      if (land.has3D() && land.spans(wx, wz, s.height, sp)) {
+        for (const LandSpan& a : sp.add) if (a.y1 > s.height) { if (a.floating) s.floatBottom = (i16)std::max(0, a.y0); s.height = (i16)std::min(250, a.y1); }
+        for (const LandSpan& k : sp.cut) if (k.y0 <= s.height && k.y1 >= s.height && s.floatBottom < 0) s.height = (i16)std::max(3, k.y0 - 1);
+      }
+      if (fluid && s.height < fluidLevel) { s.water = (i16)fluidLevel; s.fluid = fluid; }
+      if (tintT >= 0) { s.temp = (u8)tintT; s.humid = (u8)tintH; }
+      return;
+    }
     const bool cap = capAt(wz);
     BlockId top = surface.empty() ? rock[0].id : surface[0].id;
     for (const Patch& p : patches) { const double v = n2.noise2(wx / p.scale + 77.3, wz / p.scale - 41.9); if (v >= p.min || v <= p.max) { top = p.id; break; } }
@@ -450,15 +564,25 @@ public:
     s.top = top; s.under = cap ? capUnder : rock[0].id;
     if (fluid && s.height < fluidLevel) { s.water = (i16)fluidLevel; s.fluid = fluid; }
   }
-  int spawnHeight(int wx, int wz) const override { return std::max((int)std::floor(height(wx, wz)), fluid ? fluidLevel : 0) + 1; }
+  int spawnHeight(int wx, int wz) const override {
+    if (newLand) {   // (on the top of whatever's there: an arch, a lump, the floor of a hollow)
+      ColumnSample s; sample(wx, wz, s);
+      return std::max((int)s.height, fluid ? fluidLevel : 0) + 1;
+    }
+    return std::max((int)std::floor(height(wx, wz)), fluid ? fluidLevel : 0) + 1;
+  }
 
 private:
-  const BodyCard& C;
+  const BodyCard C;   // (its own copy: a card handed in whole, for a sheet or a test, lives as long as the generator)
   i32 seed;
   SimplexNoise n1, n2, n3;
-  double base = 150, amp = 10, scale = 250, dAmp = 0, dScale = 40;
-  bool crater = false; int cCell = 112, cCount = 2; double cRMin = 6, cRMax = 30, cDepth = 0.45, cRim = 0.2;
-  bool canyon = false; double kScale = 500, kWidth = 0.07, kDepth = 40;
+  TerrainLayers land;
+  bool newLand = false;   // a rolled world's land (its "layers"): its 3D spans, the sea filling every hollow under it
+  bool grid = false; std::vector<double> tempBands; double gLake = -1, gHills = 999, gMountains = 999;
+  std::vector<Layer> ground[4][7];   // by height band (lake, plains, hills, mountains) and warmth band
+  double climT = 15, poleDrop = -60, altDrop = 0.5, wander = 7, wanderWidth = 900; int climSea = 120;
+  int tintT = -1, tintH = -1;
+  bool tunnels = false; double tScale = 110, tWidth = 0.07; int tFrom = 14, tUnder = 10;
   bool caps = false; int capFrom = 2048, capDepth = 10; BlockId capTop = 0, capUnder = 0, crude = 0; double capCrude = 0;
   BlockId fluid = 0; int fluidLevel = -1;
   std::vector<Layer> surface, rock; std::vector<BlockId> rockIds;
@@ -486,6 +610,8 @@ void registerPlanetWorldGen() {
   WorldGen::registerType("planet", [](int d, const WorldGenOptions& o) -> std::unique_ptr<DimGenerator> {
     const BodyCard* card = o.extra.is_object() ? bodyCard(o.extra.value("body", std::string())) : nullptr;
     if (d == DIM_OVERWORLD && card) return std::make_unique<PlanetGen>(*card, o.seed);
+    if (d == DIM_OVERWORLD && o.extra.is_object() && o.extra.contains("card") && o.extra["card"].is_object())   // (a card handed in whole: tests, sheets)
+      return std::make_unique<PlanetGen>(cardFromJson(o.extra.value("body", std::string("custom")), o.extra["card"]), o.seed);
     return std::make_unique<VoidGen>();
   });
 }

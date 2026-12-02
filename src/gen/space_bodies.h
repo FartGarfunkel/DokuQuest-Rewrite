@@ -55,6 +55,9 @@ struct StarSystem {
 };
 const StarSystem* systemOfStation(const std::string& key);   // "s3st" -> its star; null otherwise
 void setGalaxySeed(i32 seed);                 // the open world's (sim/level.cpp, before anything asks)
+// far worlds this save keeps on the land they had before the planet records ({"s0p1": 1}: an archetype's card, land and
+// look, so its saved chunks meet land made the same way); every other far world's card is its record's (sim/level.cpp)
+void setFarLandVersions(const json& v);
 const std::vector<StarSystem>& starSystems();
 const StarSystem* starSystem(const std::string& key);
 const StarSystem* systemOfWorld(const std::string& worldKey);   // a far world's star; null for the home system's

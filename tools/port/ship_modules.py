@@ -48,7 +48,7 @@ KINDS = {
 # the flank's foot and top, the roof's edge x and height (src/assets/ship_parts.h Outline). Sections whose outlines match
 # join flush; a step between two is closed by a ring.
 OUTLINES = {
-    'cockpit': [4.5, 4.56, -0.85, 4.06, 4.52, 4.12],   # (a glass box: its sides straight up to the roof's edge)
+    'tube': [2.5, 2.56, -0.85, 4.06, 2.5, 4.06],   # (the glazed cockpit's tube: about half the body's width, under its roof)
     'body': [4.45, 5.35, -0.6, 3.9, 4.25, 5.0],    # (wider and taller than the cockpit's glass box: it runs out ahead of the body)
 }
 
@@ -146,6 +146,14 @@ def pictures(P):   # the families' own pictures, painted with the hull's helpers
 
 def main(d):
     d = pathlib.Path(d); (d / 'space').mkdir(exist_ok=True)
+    # the ship part item (sim/ship_builder.h): one item, its tag the module and its cut (made at the station workshop from
+    # a blueprint, or salvaged from a wreck); fitted at the workshop
+    ip = d / 'items.json'
+    if ip.exists():
+        items = json.loads(ip.read_text())
+        items['ship_part'] = {'key': 'ship_part', 'name': 'Ship Part', 'maxStack': 1, 'icon': 'block:sk_hull_panel', 'rarity': 'uncommon', 'shipModule': True,
+                              'desc': "A ship module, made at a station's ship workshop from its blueprint or salvaged from a wreck: fit it to your ship at the workshop."}
+        ip.write_text(json.dumps(items, separators=(',', ':'), ensure_ascii=False))
     mods = modules()
     out = {'_doc': 'The ship modules (tools/port/ship_modules.py and tools/port/ship_parts/*.py; sim/ship_modules.h): kinds, modules (cells, snap '
                    'faces and the kinds they take, exterior params, variants picked by the world seed, stats), and each design\'s starting assembly. '

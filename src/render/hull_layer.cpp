@@ -15,6 +15,7 @@
 //                 its room (the light in the cell they look into, past the module's own light-tight cells)
 // What it costs: one draw for the body and one a moving part, one for the plumes; the light under its corners is looked up
 // again twice a second and uploaded only when it changed.
+#include "sim/ship_lift.h"
 #include "client/session.h"
 #include "client/app.h"
 #include "assets/ship_hull.h"
@@ -55,7 +56,8 @@ public:
       const json& rules = s.level->info.rules;
       if (rules.is_object() && rules.contains("shipAssembly") && rules["shipAssembly"].is_string()) design = rules["shipAssembly"].get<std::string>();
     }
-    const hull::Model* M = hull::shipHull(design, s.level->info.seed);
+    if (frameNo % 60 == 1 || cuts.is_null()) cuts = shipCutsOf(*s.level);   // (the record's cuts: the ship as built and refitted)
+    const hull::Model* M = hull::shipHullFor(*s.level);   // (as it stands: its record's assembly, or the builder's preview)
     if (!M) { model = nullptr; return; }
     if (failed || (!shader.ok() && !shader.load("ship_hull.glsl", "ship_hull.glsl"))) { failed = true; return; }
     const TileSet& ts = app->tiles;
@@ -80,7 +82,9 @@ public:
       body.mesh.draw();
       for (size_t i = 0; i < movers.size() && i < M->movers.size(); i++) {
         if (!movers[i]->mesh.indexCount()) continue;
-        shader.set("uModel", m * hull::Model::moverMatrix(M->movers[i], deploy));
+        const bool liftPart = M->movers[i].name == "lift" || M->movers[i].name == "lift_rams";   // (the lift follows a ride: sim/ship_lift.h)
+        const float dp = liftPart && shipLiftAt() >= 0.f ? 0.35f + 0.65f * (1.f - shipLiftAt()) : deploy;
+        shader.set("uModel", m * hull::Model::moverMatrix(M->movers[i], dp));
         movers[i]->mesh.draw();
       }
     }
@@ -117,6 +121,7 @@ private:
   bool failed = false, visible = false, farView = false;
   const hull::Model* model = nullptr;
   std::string design, tilesStamp;
+  json cuts;   // (the ship record's module cuts)
   Part body, plumes, farMesh, glass;
   std::vector<std::unique_ptr<Part>> movers;
   u64 frameNo = 0, lightAt = 0;

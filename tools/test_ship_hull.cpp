@@ -11,7 +11,7 @@
 //   - the owner's landed ship: long and low; the canopy lower and narrower than the body; the stern the tallest, its cowl
 //     overhanging the drums; the doorway's frame nearly the flank's whole height; three drums a side with their plumes;
 //   - painted in the pack's hand to the target's values: every plane but the lights a picture, each a tile; the plates
-//     laid a cell at a time; the plates a warm charcoal, the light squares light, the frames rust-brown.
+//     laid a cell at a time; the plates a gunmetal mid-grey, the light squares light, the frames rust-brown.
 // --shots <dir>: black silhouettes on white from the side, the front three-quarter and the top. No GL.
 #include "core/init.h"
 #include "core/registry.h"
@@ -164,7 +164,7 @@ int main(int argc, char** argv) {
       }
       if (c.id == win) {   // a pane: looks out clear (a side pane's front, at the cockpit's corner, may be framed)
         if (d.x == 0 && d.y != 1) continue;   // (the side panes look out sideways, the roof panes up)
-        float t; winFaces++; if (firstHit(T, fc, dn, 40.f, t) < 0) winClear++;
+        float t; winFaces++; { const int h = firstHit(T, fc, dn, 40.f, t); if (h < 0) winClear++; else if (getenv("DEBUG_GLASS")) printf("  glass (%d,%d,%d) dir (%d,%d,%d) hit at %.2f: tri %.2f %.2f %.2f\n", x, y, z, d.x, d.y, d.z, t, T[(size_t)h].a.x, T[(size_t)h].a.y, T[(size_t)h].a.z); }
         continue;
       }
       faces++;
@@ -239,7 +239,7 @@ int main(int argc, char** argv) {
       for (const vec3& p : q.p) {
         lo = glm::min(lo, p); hi = glm::max(hi, p);
         const float x = std::fabs(p.x - 0.5f);
-        if (p.z > -7.5f && p.z < -3.5f) { cockTop = std::max(cockTop, p.y); if (p.y < D + 3.5f && p.y > D) cockW = std::max(cockW, x); }
+        if (p.z > -9.f && p.z < -4.3f) { cockTop = std::max(cockTop, p.y); if (p.y < D + 3.5f && p.y > D) cockW = std::max(cockW, x); }
         if (p.z > -2.9f && p.z < 4.5f) { if (p.z < -2.f || (p.z > 2.f && p.z < 3.f)) bodyTop = std::max(bodyTop, p.y); if (p.y < D + 3.5f && p.y > D + 0.5f && std::fabs(p.z) > 3.2f && p.z < 4.5f) bodyW = std::max(bodyW, x); }
         if (p.y > stTop) { stTop = p.y; stTopZ = p.z; }
       }
@@ -247,7 +247,7 @@ int main(int argc, char** argv) {
     }
     const float len = hi.z - lo.z, height = bodyTop - lo.y;
     check(len / height > 2.8f && len / height < 5.f, "long and low: " + f2(len) + " long, the body " + f2(height) + " high on its legs (" + f2(len / height) + " to 1)");
-    check(cockTop < bodyTop - 0.3f && cockW < bodyW - 0.2f, "the canopy lower and narrower than the body (top " + f2(cockTop - D) + " / " + f2(bodyTop - D) + ", half width " + f2(cockW) + " / " + f2(bodyW) + ")");
+    check(cockTop < bodyTop - 0.6f && cockW < bodyW * 0.7f, "the cockpit a glass tube well under the body's roof and about half its width (top " + f2(cockTop - D) + " / " + f2(bodyTop - D) + ", half width " + f2(cockW) + " / " + f2(bodyW) + ")");
     check(stTopZ > 9.f && stTop > bodyTop + 1.5f, "the stern the tallest: the cowl's top " + f2(stTop - D) + " at z " + f2(stTopZ) + " over the body's " + f2(bodyTop - D));
     // the cowl overhangs the drums: a look up from behind the stern wall, over the top drum, meets it
     {
@@ -361,7 +361,7 @@ int main(int argc, char** argv) {
     };
     auto lum = [](vec3 c) { return 0.3f * c.r + 0.59f * c.g + 0.11f * c.b; };
     const vec3 pl = mean("sk_hull_plate"), li = mean("sk_hull_light"), fr = mean("sk_hull_frame"), br = mean("sk_hull_bronze");
-    check(lum(pl) > 0.18f && lum(pl) < 0.34f && pl.r >= pl.b, "the plates a warm charcoal (" + f2(lum(pl)) + ": the target's #393435-#47463F)");
+    check(lum(pl) > 0.3f && lum(pl) < 0.45f && pl.r >= pl.b, "the plates a gunmetal mid-grey (" + f2(lum(pl)) + ": the owner's lit plates #606057-#66645E)");
     check(lum(li) > 0.4f && lum(li) < 0.62f, "the light squares light (" + f2(lum(li)) + ")");
     check(br.r > br.g && br.g > br.b && fr.r > fr.b, "the frames rust-brown (" + f2(br.r) + " " + f2(br.g) + " " + f2(br.b) + ")");
     int glow = 0; for (const hull::Quad& q : M->quads) glow += hull::matGlows(q.mat) && q.part != hull::P_PLUME;

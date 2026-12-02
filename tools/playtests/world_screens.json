@@ -1,500 +1,97 @@
 {
- "_comment": "Screens used where they stand and crates that open in the world (ui/world_screens.h). Aboard the scout (deck y 1664): a cargo container opened (its lid up, the tablet's page of it), shut again; the ship computer's tube monitor pointed at (the fingertip on it), pressed with the mouse (taken: the view leans in), its PROG tab pressed, its RUN button pressed with the pad (the program runs), RB to the SHIP app, B to let go; the computer's own use takes its screen too; with Options 'Screens in the World' off the old menu opens instead; then sat in the captain's seat, the helm's middle screen pressed, a destination chosen with the mouse and Set off pressed with the pad (the ship under way). Shots: hover, the lean, the press, the apps, the helm, the crate. Start: --create, the owner's settings in the userdir. The bridge's two big holo displays: the ship's systems taken and stepped to POWER with RB, the scan pointed at.",
+ "_comment": "Screens used where they stand and crates that open in the world (ui/world_screens.h). Aboard the scout (deck y 1664): a cargo container opened (its lid up, the tablet's page of it), shut again; the ship computer's tube monitor pointed at (the fingertip on it), pressed with the mouse (taken: the view leans in), its PROG tab pressed, its RUN button pressed with the pad (the program runs), RB to the SHIP app, B to let go; the computer's own use takes its screen too; with Options 'Screens in the World' off the old menu opens instead; then sat in the captain's seat, the helm's middle screen pressed, a destination chosen with the mouse and Set off pressed with the pad (the ship under way). Shots: hover, the lean, the press, the apps, the helm, the crate. Start: --create, the owner's settings in the userdir. The bridge's two big holo displays: the ship's systems taken and stepped to POWER with RB, the scan pointed at. Fittings are found by kind (the nearest of that block: tools/playtests use \"find\"), so the bridge can be refitted; the holos it tests are set down by the playtest on the bridge's aisle.",
  "steps": [
-  {
-   "wait": 60,
-   "do": "rule",
-   "key": "shipDesign",
-   "value": "scout"
-  },
-  {
-   "wait": 1,
-   "do": "rule",
-   "key": "shipStart",
-   "value": true
-  },
-  {
-   "wait": 120,
-   "do": "expect",
-   "realm": 4
-  },
-  {
-   "do": "shipState",
-   "level": 7,
-   "fuel": 20,
-   "power": true
-  },
-  {
-   "do": "cmd",
-   "text": "/time set noon"
-  },
-  {
-   "do": "pad",
-   "button": "x"
-  },
-  {
-   "wait": 30,
-   "do": "tp",
-   "x": 1.5,
-   "y": 1664,
-   "z": -4.6
-  },
-  {
-   "wait": 10,
-   "do": "useBlock",
-   "x": 3,
-   "y": 1664,
-   "z": -5
-  },
-  {
-   "wait": 20,
-   "do": "expect",
-   "propOpen": [
-    3,
-    1664,
-    -5
-   ],
-   "open": false
-  },
-  {
-   "wait": 5,
-   "do": "mouse",
-   "button": "right"
-  },
-  {
-   "wait": 30,
-   "do": "expect",
-   "screen": "inventory"
-  },
-  {
-   "wait": 30,
-   "do": "expect",
-   "propOpen": [
-    3,
-    1664,
-    -5
-   ],
-   "open": true
-  },
-  {
-   "do": "look",
-   "yaw": -50,
-   "pitch": -8
-  },
-  {
-   "wait": 20,
-   "do": "shot",
-   "path": "ws_crate.png"
-  },
-  {
-   "do": "key",
-   "key": "Escape"
-  },
-  {
-   "wait": 60,
-   "do": "expect",
-   "screen": null
-  },
-  {
-   "wait": 30,
-   "do": "expect",
-   "propOpen": [
-    3,
-    1664,
-    -5
-   ],
-   "open": false
-  },
-  {
-   "wait": 10,
-   "do": "tp",
-   "x": 1.5,
-   "y": 1664,
-   "z": -6.2
-  },
-  {
-   "wait": 10,
-   "do": "screenLook",
-   "x": 1,
-   "y": 1664,
-   "z": -8,
-   "idx": 0,
-   "u": 0.5,
-   "v": 0.5
-  },
-  {
-   "wait": 30,
-   "do": "expect",
-   "wscreen": "pointing computer RUN"
-  },
-  {
-   "do": "shot",
-   "path": "ws_hover.png"
-  },
-  {
-   "wait": 300,
-   "do": "mouse",
-   "button": "right"
-  },
-  {
-   "wait": 30,
-   "do": "expect",
-   "wscreen": "engaged computer RUN"
-  },
-  {
-   "wait": 60,
-   "secs": 1,
-   "do": "shot",
-   "path": "ws_lean.png"
-  },
-  {
-   "do": "screenAim",
-   "u": 0.306,
-   "v": 0.061
-  },
-  {
-   "wait": 5,
-   "do": "mouse",
-   "button": "left"
-  },
-  {
-   "wait": 4,
-   "do": "shot",
-   "path": "ws_press.png"
-  },
-  {
-   "wait": 20,
-   "do": "expect",
-   "wscreen": "engaged computer PROG"
-  },
-  {
-   "wait": 30,
-   "secs": 0.5,
-   "do": "shot",
-   "path": "ws_apps_prog.png"
-  },
-  {
-   "do": "view",
-   "mode": 2
-  },
-  {
-   "wait": 20,
-   "do": "screenAim",
-   "u": 0.5,
-   "v": 0.061
-  },
-  {
-   "wait": 5,
-   "do": "mouse",
-   "button": "left"
-  },
-  {
-   "wait": 5,
-   "do": "shot",
-   "path": "ws_press_3p.png"
-  },
-  {
-   "wait": 20,
-   "do": "expect",
-   "wscreen": "engaged computer SHIP"
-  },
-  {
-   "do": "view",
-   "mode": 0
-  },
-  {
-   "wait": 20,
-   "do": "screenAim",
-   "u": 0.306,
-   "v": 0.061
-  },
-  {
-   "wait": 5,
-   "do": "mouse",
-   "button": "left"
-  },
-  {
-   "wait": 20,
-   "do": "expect",
-   "wscreen": "engaged computer PROG"
-  },
-  {
-   "do": "screenAim",
-   "u": 0.103,
-   "v": 0.935
-  },
-  {
-   "wait": 10,
-   "do": "pad",
-   "button": "a"
-  },
-  {
-   "wait": 200,
-   "do": "expect",
-   "blockEntity": [
-    -1,
-    1664,
-    -8
-   ],
-   "has": "\"run\":true"
-  },
-  {
-   "do": "screenAim",
-   "u": 0.1,
-   "v": 0.061
-  },
-  {
-   "wait": 10,
-   "do": "pad",
-   "button": "a"
-  },
-  {
-   "wait": 60,
-   "do": "expect",
-   "wscreen": "engaged computer RUN"
-  },
-  {
-   "wait": 30,
-   "do": "shot",
-   "path": "ws_apps_run.png"
-  },
-  {
-   "do": "pad",
-   "button": "rb"
-  },
-  {
-   "wait": 20,
-   "do": "pad",
-   "button": "rb"
-  },
-  {
-   "wait": 20,
-   "do": "expect",
-   "wscreen": "engaged computer SHIP"
-  },
-  {
-   "wait": 30,
-   "do": "shot",
-   "path": "ws_apps_ship.png"
-  },
-  {
-   "do": "pad",
-   "button": "b"
-  },
-  {
-   "wait": 30,
-   "do": "expect",
-   "wscreen": "!engaged"
-  },
-  {
-   "wait": 300,
-   "do": "useBlock",
-   "x": -1,
-   "y": 1664,
-   "z": -8
-  },
-  {
-   "wait": 5,
-   "do": "mouse",
-   "button": "right"
-  },
-  {
-   "wait": 30,
-   "do": "expect",
-   "wscreen": "engaged computer PROG"
-  },
-  {
-   "do": "key",
-   "key": "Escape"
-  },
-  {
-   "wait": 30,
-   "do": "setting",
-   "key": "worldScreens",
-   "value": false
-  },
-  {
-   "wait": 300,
-   "do": "useBlock",
-   "x": -1,
-   "y": 1664,
-   "z": -8
-  },
-  {
-   "wait": 5,
-   "do": "mouse",
-   "button": "right"
-  },
-  {
-   "wait": 30,
-   "do": "expect",
-   "screen": "computer"
-  },
-  {
-   "do": "key",
-   "key": "Escape"
-  },
-  {
-   "wait": 30,
-   "do": "setting",
-   "key": "worldScreens",
-   "value": true
-  },
-  {
-   "wait": 10,
-   "do": "tp",
-   "x": -1.6,
-   "y": 1664,
-   "z": -6.6
-  },
-  {
-   "wait": 10,
-   "do": "screenLook",
-   "x": -2,
-   "y": 1664,
-   "z": -8,
-   "idx": 0,
-   "u": 0.5,
-   "v": 0.5
-  },
-  {
-   "wait": 30,
-   "do": "expect",
-   "wscreen": "pointing holo SHIP"
-  },
-  {
-   "wait": 300,
-   "do": "mouse",
-   "button": "right"
-  },
-  {
-   "wait": 30,
-   "do": "expect",
-   "wscreen": "engaged holo"
-  },
-  {
-   "do": "pad",
-   "button": "rb"
-  },
-  {
-   "wait": 20,
-   "do": "expect",
-   "wscreen": "engaged holo POWER"
-  },
-  {
-   "wait": 30,
-   "do": "shot",
-   "path": "ws_holo.png"
-  },
-  {
-   "do": "pad",
-   "button": "b"
-  },
-  {
-   "wait": 20,
-   "do": "screenLook",
-   "x": -3,
-   "y": 1664,
-   "z": -8,
-   "idx": 0,
-   "u": 0.5,
-   "v": 0.5
-  },
-  {
-   "wait": 30,
-   "do": "expect",
-   "wscreen": "pointing scan SCAN"
-  },
-  {
-   "wait": 10,
-   "do": "shot",
-   "path": "ws_scan.png"
-  },
-  {
-   "wait": 30,
-   "do": "sit",
-   "x": 0,
-   "y": 1664,
-   "z": -7
-  },
-  {
-   "wait": 30,
-   "do": "screenLook",
-   "x": 0,
-   "y": 1664,
-   "z": -8,
-   "idx": 0,
-   "u": 0.5,
-   "v": 0.5
-  },
-  {
-   "wait": 30,
-   "do": "expect",
-   "wscreen": "pointing helm-nav NAV"
-  },
-  {
-   "wait": 300,
-   "do": "mouse",
-   "button": "right"
-  },
-  {
-   "wait": 30,
-   "do": "expect",
-   "wscreen": "engaged helm-nav NAV"
-  },
-  {
-   "wait": 60,
-   "do": "screenAim",
-   "u": 0.23,
-   "v": 0.572
-  },
-  {
-   "wait": 5,
-   "do": "mouse",
-   "button": "left"
-  },
-  {
-   "wait": 20,
-   "do": "expect",
-   "wscreen": "engaged helm-nav NAV sel=1"
-  },
-  {
-   "wait": 30,
-   "secs": 0.5,
-   "do": "shot",
-   "path": "ws_helm.png"
-  },
-  {
-   "do": "screenAim",
-   "u": 0.729,
-   "v": 0.925
-  },
-  {
-   "wait": 10,
-   "do": "pad",
-   "button": "a"
-  },
-  {
-   "wait": 60,
-   "do": "expect",
-   "underWay": true
-  },
-  {
-   "wait": 10,
-   "do": "shot",
-   "path": "ws_helm_course.png"
-  },
-  {
-   "do": "pad",
-   "button": "b"
-  },
-  {
-   "wait": 30,
-   "do": "expect",
-   "wscreen": "!engaged"
-  },
-  {
-   "do": "quit"
-  }
- ]
-}
+  {"wait": 60, "do": "rule", "key": "shipDesign", "value": "scout"},
+  {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
+  {"wait": 120, "do": "expect", "realm": 4},
+  {"do": "shipState", "level": 7, "fuel": 20, "power": true},
+  {"do": "cmd", "text": "/time set noon"},
+  {"do": "pad", "button": "x"},
+  {"do": "fillBlocks", "from": [0, 1664, -4], "to": [0, 1664, -4], "key": "sk_container_ochre", "meta": 1},
+  {"wait": 30, "do": "tp", "find": "sk_container_ochre", "off": [1.0, 0, 0.6]},
+  {"wait": 10, "do": "useBlock", "find": "sk_container_ochre"},
+  {"wait": 20, "do": "expect", "propOpen": "found", "open": false, "find": "sk_container_ochre"},
+  {"wait": 5, "do": "mouse", "button": "right"},
+  {"wait": 30, "do": "expect", "screen": "inventory"},
+  {"wait": 150, "do": "expect", "propOpen": "found", "open": true, "find": "sk_container_ochre"},
+  {"do": "look", "yaw": -50, "pitch": -8},
+  {"wait": 20, "do": "shot", "path": "ws_crate.png"},
+  {"do": "key", "key": "Escape"},
+  {"wait": 60, "do": "expect", "screen": null},
+  {"wait": 400, "do": "expect", "propOpen": "found", "open": false, "find": "sk_container_ochre"},
+  {"wait": 10, "do": "tp", "find": "computer_monitor", "off": [2.0, 0, 1.0]},
+  {"wait": 10, "do": "screenLook", "idx": 0, "u": 0.5, "v": 0.5, "find": "computer_monitor"},
+  {"wait": 30, "do": "expect", "wscreen": "pointing computer RUN"},
+  {"do": "shot", "path": "ws_hover.png"},
+  {"wait": 300, "do": "mouse", "button": "right"},
+  {"wait": 30, "do": "expect", "wscreen": "engaged computer RUN"},
+  {"wait": 60, "secs": 1, "do": "shot", "path": "ws_lean.png"},
+  {"do": "screenAim", "u": 0.306, "v": 0.061},
+  {"wait": 5, "do": "mouse", "button": "left"},
+  {"wait": 4, "do": "shot", "path": "ws_press.png"},
+  {"wait": 20, "do": "expect", "wscreen": "engaged computer PROG"},
+  {"wait": 30, "secs": 0.5, "do": "shot", "path": "ws_apps_prog.png"},
+  {"do": "view", "mode": 2},
+  {"wait": 20, "do": "screenAim", "u": 0.5, "v": 0.061},
+  {"wait": 5, "do": "mouse", "button": "left"},
+  {"wait": 5, "do": "shot", "path": "ws_press_3p.png"},
+  {"wait": 20, "do": "expect", "wscreen": "engaged computer SHIP"},
+  {"do": "view", "mode": 0},
+  {"wait": 20, "do": "screenAim", "u": 0.306, "v": 0.061},
+  {"wait": 5, "do": "mouse", "button": "left"},
+  {"wait": 20, "do": "expect", "wscreen": "engaged computer PROG"},
+  {"do": "screenAim", "u": 0.103, "v": 0.935},
+  {"wait": 10, "do": "pad", "button": "a"},
+  {"wait": 200, "do": "expect", "blockEntity": "found", "has": "\"run\":true", "find": "ship_computer"},
+  {"do": "screenAim", "u": 0.1, "v": 0.061},
+  {"wait": 10, "do": "pad", "button": "a"},
+  {"wait": 60, "do": "expect", "wscreen": "engaged computer RUN"},
+  {"wait": 30, "do": "shot", "path": "ws_apps_run.png"},
+  {"do": "pad", "button": "rb"},
+  {"wait": 20, "do": "pad", "button": "rb"},
+  {"wait": 20, "do": "expect", "wscreen": "engaged computer SHIP"},
+  {"wait": 30, "do": "shot", "path": "ws_apps_ship.png"},
+  {"do": "pad", "button": "b"},
+  {"wait": 30, "do": "expect", "wscreen": "!engaged"},
+  {"wait": 300, "do": "useBlock", "find": "ship_computer"},
+  {"wait": 5, "do": "mouse", "button": "right"},
+  {"wait": 30, "do": "expect", "wscreen": "engaged computer PROG"},
+  {"do": "key", "key": "Escape"},
+  {"wait": 30, "do": "setting", "key": "worldScreens", "value": false},
+  {"wait": 300, "do": "useBlock", "find": "ship_computer"},
+  {"wait": 5, "do": "mouse", "button": "right"},
+  {"wait": 30, "do": "expect", "screen": "computer"},
+  {"do": "key", "key": "Escape"},
+  {"wait": 30, "do": "setting", "key": "worldScreens", "value": true},
+  {"do": "fillBlocks", "from": [1, 1664, -6], "to": [1, 1664, -6], "key": "sk_holo_ship"},
+  {"do": "fillBlocks", "from": [0, 1664, -6], "to": [0, 1664, -6], "key": "sk_holo_scan"},
+  {"wait": 10, "do": "tp", "x": 1.5, "y": 1664, "z": -4.4},
+  {"wait": 10, "do": "screenLook", "x": 1, "y": 1664, "z": -6, "idx": 0, "u": 0.5, "v": 0.5},
+  {"wait": 30, "do": "expect", "wscreen": "pointing holo SHIP"},
+  {"wait": 300, "do": "mouse", "button": "right"},
+  {"wait": 30, "do": "expect", "wscreen": "engaged holo"},
+  {"do": "pad", "button": "rb"},
+  {"wait": 20, "do": "expect", "wscreen": "engaged holo POWER"},
+  {"wait": 30, "do": "shot", "path": "ws_holo.png"},
+  {"do": "pad", "button": "b"},
+  {"wait": 10, "do": "tp", "x": 0.5, "y": 1664, "z": -4.4},
+  {"wait": 20, "do": "screenLook", "x": 0, "y": 1664, "z": -6, "idx": 0, "u": 0.5, "v": 0.5},
+  {"wait": 30, "do": "expect", "wscreen": "pointing scan SCAN"},
+  {"wait": 10, "do": "shot", "path": "ws_scan.png"},
+  {"wait": 30, "do": "sit", "find": "sk_captain_seat"},
+  {"wait": 30, "do": "screenLook", "idx": 0, "u": 0.5, "v": 0.5, "find": "sk_helm_console"},
+  {"wait": 30, "do": "expect", "wscreen": "pointing helm-nav NAV"},
+  {"wait": 300, "do": "mouse", "button": "right"},
+  {"wait": 30, "do": "expect", "wscreen": "engaged helm-nav NAV"},
+  {"wait": 60, "do": "screenAim", "u": 0.23, "v": 0.572},
+  {"wait": 5, "do": "mouse", "button": "left"},
+  {"wait": 20, "do": "expect", "wscreen": "engaged helm-nav NAV sel=1"},
+  {"wait": 30, "secs": 0.5, "do": "shot", "path": "ws_helm.png"},
+  {"do": "screenAim", "u": 0.729, "v": 0.925},
+  {"wait": 10, "do": "pad", "button": "a"},
+  {"wait": 60, "do": "expect", "underWay": true},
+  {"wait": 10, "do": "shot", "path": "ws_helm_course.png"},
+  {"do": "pad", "button": "b"},
+  {"wait": 30, "do": "expect", "wscreen": "!engaged"},
+  {"do": "quit"}
+ ]}

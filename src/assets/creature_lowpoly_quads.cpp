@@ -86,7 +86,7 @@ void featherGill(Part& P) {
   }
   for (const auto& [root, tip] : stalks) {
     const vec3 d = tip - root, up(0, 1, 0), side = glm::normalize(glm::cross(d, up) + vec3(1e-4f, 0, 0));
-    P.tube({{root, side, 0.42f, 0.32f, col}, {root + d * 0.5f, side, 0.32f, 0.25f, col}, {tip, side, 0.12f, 0.1f, col}}, 5, false, true);
+    P.tube({{root, side, 0.42f, 0.32f, col}, {root + d * 0.5f, side, 0.32f, 0.25f, col}, {tip, side, 0.12f, 0.1f, col}}, 5, true, true);   // (closed at its root: it stands out of the head's side)
     for (int k = 0; k < 5; k++) {   // filaments, both ways along the stalk's outer two thirds: its feathery fringe
       const vec3 at = root + d * (0.3f + 0.15f * k);
       for (float sg : {-1.f, 1.f}) {

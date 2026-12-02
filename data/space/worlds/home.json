@@ -1,0 +1,21 @@
+{
+ "_doc": "The home world's record by hand (gen/planet_record.h: an override replaces the roll). Its land is the main world's own generator (gen/overworld.cpp), never a rolled one; this record is what the rest of the generation core reads of it (palettes, resources, levels). Resources: the home table (tools/port/starting_system.py), band-local heights rough.",
+ "biome": "lush", "subType": "home", "terrain": "home",
+ "sea": "standard", "fluid": "water",
+ "flora": 3, "life": 3,
+ "weather": "temperate", "storms": "", "stormy": 0.3,
+ "hazards": [],
+ "tier": 1,
+ "palette": {"grass": "map_175_111", "leaf": "oak_leaves_95_159", "bark": "oak_log", "wood": "oak_planks", "rock": "stone", "sand": "sand", "dirt": "dirt", "water": "prismarine", "fur": "cow_temperate", "flower": "poppy"},
+ "dominantTier": 1,
+ "resources": [
+  {"block": "coal_ore", "tier": 1, "from": 0, "to": 128, "per": 20, "size": 16},
+  {"block": "copper_ore", "tier": 1, "from": 0, "to": 96, "per": 10, "size": 10},
+  {"block": "tin_ore", "tier": 1, "from": 0, "to": 96, "per": 8, "size": 8},
+  {"block": "iron_ore", "tier": 1, "from": 0, "to": 64, "per": 20, "size": 8},
+  {"block": "gold_ore", "tier": 2, "from": 0, "to": 32, "per": 2, "size": 8},
+  {"block": "redstone_ore", "tier": 2, "from": 0, "to": 16, "per": 8, "size": 7},
+  {"block": "diamond_ore", "tier": 3, "from": 0, "to": 16, "per": 1, "size": 7},
+  {"block": "crude_shale", "tier": 3, "from": 0, "to": 24, "per": 2, "size": 6}
+ ]
+}

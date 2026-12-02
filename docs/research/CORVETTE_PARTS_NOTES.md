@@ -65,7 +65,7 @@ allowed to cut into the ring's corners but never into the rooms. Each part cover
 | **shoulder** | the raked wedge along a top edge | a 45° chamfer between flank and roof, chunky: raised light plates, raised vent boxes (a louvre in a rust frame), small blocks, a rust rail along its foot |
 | **roofRun** | stepped slabs on top | the **segmented spine**: a row of raised blocky slabs nearly the roof's width, each its own height, plated over the top and down the sides, rust-trimmed, louvres on the tall ones' ends, a vent box on some |
 | **belly**, **ringFace** | the room core's underside; the corner pieces closing the ends | dark underside plates; the step from the low canopy up to the body, plated where it's broad |
-| **canopy** | the long-nosed cockpit with its glass ahead of the cell | a **glass box** running out ahead of the body, narrower and lower than it: the side walls glass from the deck up through the roof's edge and the roof in panes (the module's template lays those cells: `sk_frame_glass`, whose picture has no frame of its own), thin dark frames outside (posts on the cells' joints, sill and top rails, ribs and spine bars over the roof), the faceted bay as its raked nose, a slim plated underside round the deck |
+| **canopy** | the reference's cockpit c7 (head_03 on sides_01): a narrow glass head about half the module's width (2.7 m of 6.1), under its back flange (glass top 2.7 m of 3.5), running out about 5 m, flat panes along its sides and over its top, a raked glass nose tapering in plan, a slim flat lip under it, its back meeting a full-width plated flange | the scout's **glass tube**: 5 wide against the body's 10.7, its top at 4 against the body's 5 and its spine; glass walls from the deck through the roof's edge and a glass roof (the template's sk_frame_glass, clear panes), thin light frames on the cells' joints; the bay its raked glass nose the tube's whole width, its cheeks raked with it, glazed over its top, light struts; a slim plated underside; a collar of the body's section at its back whose front face is the plated bulkhead it comes out of |
 | **doorway** | the framed hatch | the **big octagonal portal**, a thick bevelled frame nearly the side's height, the warm room straight behind it |
 | **ramp** | the wide slatted ramp at ~20° hinged under the doorway | **short and wide**, raised side rails, slatted tread, amber corner markers |
 | **cowl** | the rear housing's fairing | the **raked wedge** rising from the roof line over the stern, overhanging the engines, **one big light slab** in its side (its top along the raked top, its back along the raked back) |
@@ -84,6 +84,15 @@ a panel shows the whole picture, its bevel on the cell's edges, at the blocks' 3
 
 **Budget**: about 8,000 triangles for the scout at full detail (a thousand or so a module: the flanks' plates are most
 of it), about 900 for its far silhouette (masses only, beyond 96 blocks).
+
+### The reference's cockpits, and our noses
+
+Rendered with the parts their rules add (scratchpad sheets cockpit_compare_sheet2.png, cockpit_modules_sheet.png): **a**
+a box core under a greebled glass dome; **b** a rounded pod with glass blisters; **c1-c3** a narrow ribbed, rounded glass
+head (head_01) on three kinds of sides; **c4-c6** a faceted head with a pointed nose (head_02); **c7-c9** the flat-paned
+head with the raked nose (head_03), the owner's example; **d** a wedge with big triangular side glass; **e** the wide flat
+bridge for big ships (18 m). The sides pieces (sides_01-03) dress the head's back: tall slabs, raked wedges, a big pipe.
+Each kind becomes one of our cockpit noses, its sides pieces its seed cuts; the glazed cockpit (c7) is the scout's.
 
 ## 5. Modules: how a ship is put together (and grows)
 

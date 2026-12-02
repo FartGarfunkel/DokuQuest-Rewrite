@@ -115,7 +115,7 @@ void shapeFish(Build& B) {
     const vec3 h = half(*P);
     Loft L = k == "orca" ? loftOf(2, {{0, 0.72f, 0.68f, 0, -0.1f}, {0.5f, 0.9f, 0.9f}, {1, 1, 1}}, h.x * 0.6f, h.y * 0.6f)
                          : loftOf(2, {{0, 0.5f, 0.55f, 0, -0.1f}, {0.5f, 0.75f, 0.8f}, {1, 0.95f, 0.95f}}, h.x * 0.6f, h.y * 0.6f);
-    L.dome[0] = 0.3f; L.cap[1] = false;
+    L.dome[0] = 0.3f;   // (closed at its root too: it showed round the face)
     P->loft(L);
   }
   // a puffed pufferfish's spines: cones out of its round sides
@@ -206,7 +206,17 @@ void shapeSquid(Build& B) {
       std::vector<Key> K;
       const float T[4] = {0, 0.3f, 0.62f, 1}, S[4] = {0.14f, 0.24f, 0.34f, 0.45f}, W[4] = {0.8f, -1, 0.8f, 0};
       for (int j = 0; j < 4; j++) K.push_back({T[j], S[j], S[j], sd.x * w * W[j], sd.y * w * W[j]});
-      P->loft(loftOf(1, K, h.x * 0.15f, h.z * 0.15f, 0.5f));
+      // (its root up into the bell: under its hollow, rounded rim the tentacle had hung loose of it; reaching up to where
+      // the bell's underside is over it, and a little into it)
+      float rise = 1.8f;
+      if (const Part* bell = B.part("body")) {
+        const vec3 at = P->rig().pivot * 16.f + vec3((P->mn.x + P->mx.x) * 0.5f, P->mx.y, (P->mn.z + P->mx.z) * 0.5f);
+        const float s = bell->hit(at - vec3(0, 0.5f, 0), vec3(0, 1, 0));
+        if (s >= 0) rise = clampv(s - 0.5f + 0.7f, 1.f, 8.f);
+      }
+      Loft L = loftOf(1, K, h.x * 0.15f, h.z * 0.15f, 0.5f);
+      L.ownBox = true; L.mn = P->mn; L.mx = P->mx; L.mx.y += rise;
+      P->loft(L);
     }
   }
 }
@@ -235,13 +245,18 @@ void shapeTurtle(Build& B) {
   for (const char* f : {"flipFR", "flipFL", "flipBR", "flipBL"}) if (Part* P = B.part(f)) {
     const vec3 h = half(*P);
     const float s = P->side();
+    // (the flippers hang from the belly's edge, their boxes meeting it only along a line: each roots in under the shell
+    // with a shoulder that runs up into the belly to the shell's rim, so none floats loose of the body)
+    const float up = h.y * 2 + 1.4f;   // (from the flipper's underside up to the shell's: its box is a pixel and a half tall)
     if (P->rig().front) {
       const std::vector<Key> K = {{0, 0.8f, 0.9f}, {0.35f, 1, 0.8f, -0.2f}, {0.75f, 0.7f, 0.6f, 0.6f}, {1, 0.2f, 0.4f, 1.4f}};
       P->loft(loftOf(0, s > 0 ? K : flipped(K), h.z * 0.45f, h.y * 0.45f));
+      lpc::joint(*P, vec3(s > 0 ? -2.4f : -1.8f, P->mn.y + 0.3f, -h.z * 0.62f), vec3(s > 0 ? 1.8f : 2.4f, P->mn.y + up, h.z * 0.62f));
     } else {
       Loft L = loftOf(2, {{0, 0.8f, 0.9f}, {0.5f, 1, 0.8f, s * 0.2f}, {1, 0.45f, 0.5f, s * 0.6f}}, h.x * 0.4f, h.y * 0.4f);
       L.dome[1] = 0.4f;
       P->loft(L);
+      lpc::joint(*P, vec3(-h.x * 0.8f, P->mn.y + 0.3f, -2.2f), vec3(h.x * 0.8f, P->mn.y + up, 1.8f));
     }
   }
   shapeTrappings(B);   // (a look's own moss, barnacles, crystals...)
@@ -254,13 +269,13 @@ void shapeAerwhale(Build& B) {
   if (Part* P = B.part("body")) {
     const vec3 h = half(*P);
     Loft L = loftOf(2, {{0, 0.95f, 0.95f, 0, 0, 0.92f, 1.05f}, {0.3f, 1.02f, 1.02f, 0, 0, 0.92f, 1.05f}, {0.7f, 0.95f, 0.95f, 0, 0, 0.92f, 1.05f}, {1, 0.66f, 0.6f, 0, 0.8f}}, h.x * 0.62f, h.y * 0.64f);
-    L.puff = 0.6f; L.cap[1] = false;
+    L.puff = 0.6f;   // (its back end closed: the narrower tail had left a ring of it open)
     P->loft(L);
   }
   if (Part* P = B.part("head")) {
     const vec3 h = half(*P);
     Loft L = loftOf(2, {{0, 0.72f, 0.72f, 0, -0.3f}, {0.2f, 0.9f, 0.9f}, {0.6f, 1, 1}, {1, 1.1f, 1.12f}}, h.x * 0.6f, h.y * 0.63f);
-    L.dome[0] = 1.2f; L.cap[1] = false;
+    L.dome[0] = 1.2f;
     P->loft(L);
   }
   if (Part* P = B.part("hump")) {
@@ -294,7 +309,8 @@ void shapeAerwhale(Build& B) {
 void seaSpecies(std::vector<Species>& out) {
   // budgets: the whole creature, every part built, about 10% over what it is now (a cod 312, a reef fish 262, the
   // pufferfish 808 with its puffed-up body and spines, a dolphin 506, the shark 312, the orca 794 with its patches; a
-  // squid 984, a jellyfish 900; the turtle 738; the aerwhale 706)
+  // squid 984, a jellyfish 900; the turtle 738; the aerwhale 706. Since: the turtle 1362 in its barnacled look, its flippers
+  // rooted under its shell)
   for (const char* k : {"cod", "salmon", "end_fish"}) out.push_back(on("fish", k, 350, shapeFish));
   out.push_back(on("fish", "shark", 450, shapeFish));   // (its scarred look's harpoon)
   for (const char* k : {"tropical_orange", "tropical_blue", "tropical_pink"}) out.push_back(on("fish", k, 290, shapeFish));
@@ -303,7 +319,7 @@ void seaSpecies(std::vector<Species>& out) {
   out.push_back(on("fish", "orca", 880, shapeFish));
   for (const char* k : {"squid", "glow_squid"}) out.push_back(on("squid", k, 1090, shapeSquid));
   for (const char* k : {"cubozoa", "hydrogen_jellyfish"}) out.push_back(on("squid", k, 990, shapeSquid));
-  out.push_back(on("turtle", "turtle", 1020, shapeTurtle, 1.3f));   // (its barnacled look)
+  out.push_back(on("turtle", "turtle", 1450, shapeTurtle, 1.3f));   // (its barnacled look)
   out.push_back(on("aerwhale", "aerwhale", 1100, shapeAerwhale));   // (its barnacled look)
   // Thane's (tools/port/starting_system.py): the storm ray, wide and flat on the whale's plan; the gasbag drifter on the jellyfish's
   out.push_back(on("aerwhale", "storm_ray", 1100, shapeAerwhale));
