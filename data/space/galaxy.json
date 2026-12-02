@@ -1,0 +1,315 @@
+{
+ "_about": "gen/galaxy.h: the endless galaxy: its shape, its stars by cell, their colours and their odds, the bands toward the centre, jumps by distance, the hyperdrive range and the map (tools/port/galaxy.py)",
+ "version": 1,
+ "radiusLy": 50000,
+ "homeCoreLy": 45000,
+ "sectorLy": 50,
+ "firstBox": [
+  0.3,
+  0.7
+ ],
+ "thickness": {
+  "rim": 250,
+  "bulge": 500,
+  "bulgeLy": 7000
+ },
+ "extra": {
+  "base": 0.18,
+  "arms": 0.42,
+  "core": 0.35,
+  "falloff": [
+   0.55,
+   0.3
+  ],
+  "max": 3,
+  "armCount": 2,
+  "armTwist": 1.7,
+  "armSharp": 3.0,
+  "coreLy": 9000
+ },
+ "keepClearLy": 6,
+ "classes": {
+  "amber": {
+   "weight": 0.5,
+   "tint": "#ffcf10",
+   "glow": 0.2,
+   "size": [
+    0.8,
+    2.0
+   ],
+   "stars": [
+    "a yellow star",
+    "an orange dwarf"
+   ],
+   "empty": 0.0,
+   "abandoned": 0.0,
+   "pirates": 0.25,
+   "extreme": 0.2,
+   "rareAsteroids": 0.01
+  },
+  "red": {
+   "weight": 0.18,
+   "tint": "#f10b39",
+   "glow": 0.4,
+   "size": [
+    4.2,
+    6.0
+   ],
+   "stars": [
+    "a red dwarf",
+    "a red giant"
+   ],
+   "empty": 0.95,
+   "abandoned": 0.0,
+   "pirates": 0.5,
+   "extreme": 0.25,
+   "rareAsteroids": 0.12
+  },
+  "green": {
+   "weight": 0.16,
+   "tint": "#3eef13",
+   "glow": 0.4,
+   "size": [
+    2.2,
+    3.5
+   ],
+   "stars": [
+    "a white star",
+    "a green star"
+   ],
+   "empty": 0.4,
+   "abandoned": 0.1,
+   "pirates": 0.15,
+   "extreme": 0.2,
+   "rareAsteroids": 0.05
+  },
+  "blue": {
+   "weight": 0.13,
+   "tint": "#4b85ff",
+   "glow": 0.4,
+   "size": [
+    3.1,
+    5.1
+   ],
+   "stars": [
+    "a blue giant",
+    "a blue-white star"
+   ],
+   "empty": 0.4,
+   "abandoned": 0.1,
+   "pirates": 0.15,
+   "extreme": 0.6,
+   "rareAsteroids": 0.1
+  },
+  "violet": {
+   "weight": 0.03,
+   "tint": "#903fff",
+   "glow": 0.55,
+   "size": [
+    1.0,
+    5.0
+   ],
+   "stars": [
+    "a violet star"
+   ],
+   "empty": 0.2,
+   "abandoned": 0.35,
+   "pirates": 0.05,
+   "extreme": 0.33,
+   "rareAsteroids": 0.5
+  }
+ },
+ "skyByClass": {
+  "amber": [
+   [
+    "amber",
+    7
+   ],
+   [
+    "amber_dusk",
+    2
+   ],
+   [
+    "verdant",
+    1
+   ]
+  ],
+  "red": [
+   [
+    "ember",
+    7
+   ],
+   [
+    "ember_rose",
+    3
+   ]
+  ],
+  "green": [
+   [
+    "verdant",
+    5
+   ],
+   [
+    "verdant_acid",
+    2
+   ],
+   [
+    "azure",
+    1
+   ]
+  ],
+  "blue": [
+   [
+    "azure",
+    6
+   ],
+   [
+    "azure_ice",
+    2
+   ],
+   [
+    "violet",
+    1
+   ]
+  ],
+  "violet": [
+   [
+    "violet",
+    5
+   ],
+   [
+    "violet_orchid",
+    3
+   ]
+  ]
+ },
+ "suns": [
+  [
+   1,
+   0.75
+  ],
+  [
+   2,
+   0.2
+  ],
+  [
+   3,
+   0.05
+  ]
+ ],
+ "worlds": [
+  [
+   2,
+   0.15
+  ],
+  [
+   3,
+   0.25
+  ],
+  [
+   4,
+   0.28
+  ],
+  [
+   5,
+   0.2
+  ],
+  [
+   6,
+   0.12
+  ]
+ ],
+ "ringed": 0.3,
+ "prime": 0.33,
+ "bands": {
+  "width": 5000,
+  "count": 9
+ },
+ "centre": {
+  "name": "the Centre",
+  "star": "the heart of the galaxy",
+  "class": "violet",
+  "keepClearLy": 30
+ },
+ "near": {
+  "ringLy": 32,
+  "spreadDeg": 70,
+  "tiltDeg": 8
+ },
+ "jump": {
+  "fuel": [
+   [
+    0,
+    10
+   ],
+   [
+    32,
+    12
+   ],
+   [
+    64,
+    14
+   ],
+   [
+    96,
+    16
+   ],
+   [
+    200,
+    20
+   ],
+   [
+    500,
+    26
+   ],
+   [
+    1000,
+    32
+   ]
+  ],
+  "seconds": [
+   [
+    0,
+    40
+   ],
+   [
+    32,
+    55
+   ],
+   [
+    64,
+    70
+   ],
+   [
+    96,
+    85
+   ],
+   [
+    300,
+    95
+   ],
+   [
+    1000,
+    110
+   ]
+  ],
+  "pathMaxLy": 209
+ },
+ "hyperdrive": {
+  "baseLy": 100,
+  "perJumpPoint": 50,
+  "boosterMax": 1,
+  "boosters": {
+   "coil_booster_1": 75,
+   "coil_booster_2": 140,
+   "coil_booster_3": 190
+  }
+ },
+ "map": {
+  "minRadiusLy": 180,
+  "maxRadiusLy": 420,
+  "reachScale": 1.7,
+  "maxStars": 700,
+  "navJumps": 40
+ }
+}

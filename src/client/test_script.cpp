@@ -18,6 +18,7 @@
 //            container:[x,y,z],slot,item,n | blockEntity:[x,y,z],has:text | bedEye:[lo,hi] (lying in bed, your eyes' height; rel: over the anchor) | typing (the text box being edited holds it; null: none) | tooltipNear (true: a tooltip beside the pad's highlight; false: none) | nav (the highlight is on an item with this text in its label)} navlog{tag} setting{key,value} lookAt{entity,job?,dist?: aim at (and stand dist south of) the nearest creature of a type} report{near?,ents?: a type, to list where each stands} shot{path} save leave open{world} quit
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
+#include "gen/galaxy.h"
 #include "ui/book_ui.h"
 #include "gen/space_bodies.h"
 #include "sim/wallet.h"
@@ -770,6 +771,12 @@ void runStep(App& a, const json& st1) {
     if (st.contains("realmNot") && p) result(p->realm != st.value("realmNot", 0), "out of realm " + std::to_string(st.value("realmNot", 0)) + " (in " + std::to_string(p->realm) + ")");
     if (st.contains("underWay") && s) result(shipInTransit(*s->level) == st.value("underWay", true), std::string("the ship ") + (shipInTransit(*s->level) ? "under way" : "in orbit"));
     if (st.contains("orbitPrefix") && s) result(shipOrbitKey(*s->level).rfind(st.value("orbitPrefix", std::string()), 0) == 0, "the ship over " + shipOrbitKey(*s->level));
+    if (st.contains("starFromHomeAtLeast") && s) {   // the ship's star (gen/galaxy.h) at least this many light-years from home
+      GalaxyStar g; const bool ok = galaxyStar((i32)s->level->info.seed, shipStarKey(*s->level), g);
+      const double ly = ok ? glm::distance(g.pos, galaxyHomePos()) : -1;
+      result(ok && ly >= st.value("starFromHomeAtLeast", 0.0), "the ship's star " + shipStarKey(*s->level) + " is " + std::to_string((int)std::lround(ly)) + " light-years from home");
+    }
+    if (st.contains("jumpRangeAtLeast") && s) result(shipJumpRange(*s->level) >= st.value("jumpRangeAtLeast", 0.0), "the jump range is " + std::to_string((int)std::lround(shipJumpRange(*s->level))) + " light-years");
     if (st.contains("orbit") && s) result(shipOrbitKey(*s->level) == st.value("orbit", std::string()), "the ship over " + st.value("orbit", std::string()) + " (over " + shipOrbitKey(*s->level) + ")");
     if (st.contains("fuel") && s) result(shipFuel(*s->level) == st.value("fuel", 0), "the ship's fuel " + std::to_string(st.value("fuel", 0)) + " (has " + std::to_string(shipFuel(*s->level)) + ")");
     if (st.contains("mods") && p) { const SuitStats S = suitOf(*p); result((int)S.mods.size() == st.value("mods", 0), "the suit's modules " + std::to_string(st.value("mods", 0)) + " (has " + std::to_string(S.mods.size()) + ", tank " + std::to_string((int)S.airMax) + " s)"); }

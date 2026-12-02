@@ -80,7 +80,7 @@ void sitesOf(const World& w, ivec3 p, std::vector<Site>& out) {
       const int k = S[i].kind;   // (assets/prop_lowpoly.h PropScreen kinds)
       s.kind = lp == "helm_console" ? (k == 3 ? SiteKind::HelmNav : k == 1 ? SiteKind::HelmStatus : SiteKind::HelmPower)
              : k == 5 ? SiteKind::Computer : k == 1 ? SiteKind::Kiosk : k == 2 ? SiteKind::PowerBoard : k == 3 ? SiteKind::HelmNav
-             : k == 6 ? SiteKind::Scan : k == 7 ? SiteKind::Holo : k == 8 ? SiteKind::Fab : k == 9 ? SiteKind::Repair : SiteKind::Terminal;
+             : k == 6 ? SiteKind::Scan : k == 7 ? SiteKind::Holo : k == 8 ? SiteKind::Fab : k == 9 ? SiteKind::Repair : k == 10 ? SiteKind::StarMap : SiteKind::Terminal;
       s.face = screenFaceOf(cell, S[i].c, S[i].right, S[i].up);
       s.px = pictureSize(s.face);
       out.push_back(s);
@@ -96,6 +96,16 @@ void sitesOf(const World& w, ivec3 p, std::vector<Site>& out) {
   else if (ss == "log") s.kind = SiteKind::Terminal;
   else if (b.has("tradeTerminal") || b.has("fuelDepot") || b.has("shipyard")) { s.kind = SiteKind::Trade; s.stall = b.has("fuelDepot") ? "depot" : b.has("shipyard") ? "shipyard" : "terminal"; }
   else if (b.has("jobBoard")) s.kind = SiteKind::Jobs;
+  else if (b.str("holo") == "globe") {   // a star table's top (the kit's, not a prop): its map, the galaxy's holo over it
+    static const float ANG[4] = {0.f, -PI * 0.5f, PI, PI * 0.5f};
+    const float a = ANG[w.getMeta(p.x, p.y, p.z) & 3];
+    s.kind = SiteKind::StarMap;
+    s.face.c = vec3(0.5f, 0.6f, 0.5f);
+    s.face.right = vec3(std::cos(a), 0, -std::sin(a)) * 0.3f; s.face.up = -vec3(std::sin(a), 0, std::cos(a)) * 0.3f;
+    s.px = pictureSize(s.face);
+    out.push_back(s);
+    return;
+  }
   else if (b.str("holo") == "panel") {   // a holo panel's sheet, where render/holo_layer.cpp hangs it off the wall
     static const float ANG[4] = {0.f, -PI * 0.5f, PI, PI * 0.5f};
     const float a = ANG[w.getMeta(p.x, p.y, p.z) & 3];
@@ -399,7 +409,7 @@ bool nearestSite(GameSession& s, vec3 from, int r, SiteKind kind, Site& out) {
     const BlockId id = w.getBlock(x, y, z);
     if (!id) continue;
     const BlockDef& b = reg().block(id);
-    if (b.str("lowpoly").empty() && !b.has("breakerPanel") && b.str("shipScreen").empty() && !b.has("tradeTerminal") && !b.has("fuelDepot") && !b.has("shipyard") && !b.has("jobBoard") && b.str("holo") != "panel") continue;
+    if (b.str("lowpoly").empty() && !b.has("breakerPanel") && b.str("shipScreen").empty() && !b.has("tradeTerminal") && !b.has("fuelDepot") && !b.has("shipyard") && !b.has("jobBoard") && b.str("holo") != "panel" && b.str("holo") != "globe") continue;
     std::vector<Site> S; sitesOf(w, ivec3(x, y, z), S);
     for (const Site& si : S) if (si.kind == kind) { const float d = glm::distance(vec3(si.pos) + si.face.c, from); if (d < best) { best = d; out = si; } }
   }
@@ -429,7 +439,7 @@ void worldScreensTick(GameSession& s, double dt) {
       const BlockId id = w.getBlock(x, y, z);
       if (!id) continue;
       const BlockDef& b = reg().block(id);
-      const bool screen = !propScreens(b.str("lowpoly")).empty() || b.has("breakerPanel") || !b.str("shipScreen").empty() || b.has("tradeTerminal") || b.has("fuelDepot") || b.has("shipyard") || b.has("jobBoard") || b.str("holo") == "panel";
+      const bool screen = !propScreens(b.str("lowpoly")).empty() || b.has("breakerPanel") || !b.str("shipScreen").empty() || b.has("tradeTerminal") || b.has("fuelDepot") || b.has("shipyard") || b.has("jobBoard") || b.str("holo") == "panel" || b.str("holo") == "globe";
       if (screen) g.near.push_back(ivec3(x, y, z));
     }
   }
@@ -517,7 +527,8 @@ bool worldScreenOpen(App& a, const std::string& kind, const ivec3* pos, const st
     for (const Site& si : S) if (si.kind == SiteKind::Fab) { engage(a, si, 0, false); return true; }
     return false;
   }
-  if (kind == "nav") {   // the helm's big screen, before the seat
+  if (kind == "nav") {   // a star table's top (the table used: its map), else the helm's big screen, before the seat
+    if (pos) { std::vector<Site> S; sitesOf(s.world(), *pos, S); for (const Site& si : S) if (si.kind == SiteKind::StarMap) { engage(a, si, 0, false); return true; } }
     if (!nearestSite(s, eye, 3, SiteKind::HelmNav, site)) return false;
     engage(a, site, 0, false);
     return true;

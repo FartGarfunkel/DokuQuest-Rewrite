@@ -1,13 +1,20 @@
 // render/holo_layer.cpp — the ship kit's holograms (tools/port/ship_kit.py): a holo panel's sheet hangs a little off the
 // wall above its projector (bright line art, corner brackets, a faint grid, a ship's outline, a scan band sweeping down
-// every two seconds; filled in scanlines so it reads as light you can see through), and the star table's orrery turns
-// above its projector (the system's orbits as rings of light, the sun and its worlds going round, a beam from the table).
+// every two seconds; filled in scanlines so it reads as light you can see through), and over a star table (the nav table,
+// the kit's star table) the galaxy round the ship stands in light (sim/galaxy_view.h): every star within the map's reach
+// a dot of its colour where it really is, the ship's star at the middle, the hyperdrive's reach a sphere of rings, the
+// stars been to ringed in green, the way to the Centre a dashed arrow, the star chosen on the table's map (ui/screen_apps.h
+// STARS) ringed with the course drawn to it, a jump under way its course with the ship along it. Turned with the table, so
+// the map on its top and the holo over it agree.
 // Drawn with the content kit (assets/shaders/content.glsl, a cutout pass: the see-through fill is every other row).
 // The blocks are found by a light scan round the camera a few times a second, as render/ship_screens_layer.cpp does.
 #include "render/item_layers.h"
 #include "render/content_draw.h"
 #include "ui/world_screens.h"
 #include "client/app.h"
+#include "client/session.h"
+#include "sim/galaxy_view.h"
+#include "sim/level.h"
 
 namespace dq {
 namespace {
@@ -78,11 +85,16 @@ public:
     if (found.empty()) return;
     if (!sheet[0]) {
       for (int i = 0; i < FRAMES; i++) { auto px = paintSheet(1 + i * (PH - 3) / FRAMES); sheet[i] = makeTexRGBA(PW, PH, px.data(), true, false); }
-      const u32 C[5][2] = {{0xFFE2B0, 0xFF8A1F}, {0x8FD6FF, 0x2FA8FF}, {0x9CF5B4, 0x3BE36B}, {0xFF7A6E, 0xFF3B30}, {0xE0D0FF, 0x9A7AFF}};
-      for (int i = 0; i < 5; i++) { auto px = paintDot(C[i][0], C[i][1]); dot[i] = makeTexRGBA(DOT, DOT, px.data(), true, false); }
+      // a star's dot by its colour (data/space/galaxy.json tints: a lighter core, the tint round it), and the ship's star white
+      for (int i = 0; i < 5; i++) {
+        const vec3 t = galaxyClassTint(CLASSES[i]), core = glm::mix(t, vec3(1), 0.55f);
+        auto hex = [](vec3 c) { return (u32)std::clamp((int)(c.x * 255), 0, 255) << 16 | (u32)std::clamp((int)(c.y * 255), 0, 255) << 8 | (u32)std::clamp((int)(c.z * 255), 0, 255); };
+        auto px = paintDot(hex(core), hex(t)); dot[i] = makeTexRGBA(DOT, DOT, px.data(), true, false);
+      }
+      { auto px = paintDot(0xFFFFFF, 0xBFEAFF); dot[5] = makeTexRGBA(DOT, DOT, px.data(), true, false); }
     }
     ContentDraw& cd = contentDraw();
-    bool begun = false;
+    bool begun = false, galaxyDrawn = false;
     auto begin = [&] { if (!begun) begun = cd.begin(f, f.cam.viewProj); return begun; };
     // a model's front (its back against the wall it was turned to: tools/port/ship_kit_models.py)
     static const float ANG[4] = {0.f, -PI * 0.5f, PI, PI * 0.5f};
@@ -102,34 +114,82 @@ public:
         m = glm::scale(m, vec3(0.86f, 0.86f * PH / PW, 1));
         cd.picture(sheet[(int)(t * FRAMES / 2.f) % FRAMES], m, vec4(0, 0, 1, 1), vec4(1), vec2(1, 1), false);
       } else {
-        const vec3 c = rel + vec3(0.5f, 1.25f, 0.5f);
-        // the beam up from the projector, and the orbits as rings of light (each a little tilted, as a real system's are)
-        cd.lines({rel + vec3(0.5f, 0.57f, 0.5f), c}, vec4(0.31f, 0.76f, 1.f, 1), vec2(1, 1));
-        static const float RAD[4] = {0.18f, 0.28f, 0.38f, 0.47f}, SPD[4] = {1.1f, 0.7f, 0.45f, 0.3f}, TILT[4] = {0.05f, -0.08f, 0.1f, -0.04f};
-        for (int i = 0; i < 4; i++) {
-          std::vector<vec3> ring;
-          for (int a = 0; a <= 40; a++) { const float th = a * TAU / 40; ring.push_back(c + vec3(std::cos(th) * RAD[i], std::sin(th) * RAD[i] * TILT[i], std::sin(th) * RAD[i])); }
-          cd.lines(ring, vec4(0.12f, 0.45f, 0.65f, 1), vec2(1, 1));
-        }
-        // the sun and the worlds, as dots that face you
-        const vec3 toCam = -c; const float yaw = std::atan2(toCam.x, toCam.z);
-        auto dotAt = [&](vec3 q, int col, float size) {
-          mat4 m = glm::translate(mat4(1), q); m = glm::rotate(m, yaw, vec3(0, 1, 0)); m = glm::scale(m, vec3(size));
-          cd.picture(dot[col], m, vec4(0, 0, 1, 1), vec4(1), vec2(1, 1), false);
-        };
-        dotAt(c, 0, 0.12f);
-        for (int i = 0; i < 4; i++) {
-          const float th = t * SPD[i] + i * 1.7f;
-          dotAt(c + vec3(std::cos(th) * RAD[i], std::sin(th) * RAD[i] * TILT[i], std::sin(th) * RAD[i]), 1 + i, 0.06f);
-        }
+        if (!galaxyDrawn) { view = s.level ? galaxyMapView(*s.level, 0) : GalaxyMapView(); chosen = galaxyMapChoice(); galaxyDrawn = true; }
+        drawGalaxy(cd, f, rel, ANG[w.getMeta(p.x, p.y, p.z) & 3], t);
       }
     }
     if (begun) cd.end();
   }
 private:
+  static constexpr const char* CLASSES[5] = {"amber", "red", "green", "blue", "violet"};
+  static int classIndex(const std::string& c) { for (int i = 0; i < 5; i++) if (c == CLASSES[i]) return i; return 0; }
+  GalaxyMapView view;
+  std::string chosen;
+  // the galaxy over the table whose cell is at rel, turned by its facing
+  void drawGalaxy(ContentDraw& cd, const FrameCtx& f, vec3 rel, float turn, float t) {
+    constexpr float RADIUS = 0.42f;
+    const vec3 c = rel + vec3(0.5f, 1.22f, 0.5f);
+    const float k = (float)(RADIUS / std::max(1.0, view.radius));
+    const mat3 R = mat3(glm::rotate(mat4(1), turn, vec3(0, 1, 0)));
+    auto at = [&](const glm::dvec3& g) { return c + R * (vec3(g - view.herePos) * k); };
+    const vec3 camR = f.cam.right(), camU = glm::normalize(glm::cross(camR, f.cam.forward()));
+    const vec4 BEAM(0.31f, 0.76f, 1.f, 1), DIM(0.12f, 0.45f, 0.65f, 1), REACH(0.45f, 0.9f, 1.f, 1), HOT(1.f, 0.78f, 0.3f, 1), GOOD(0.4f, 1.f, 0.55f, 1);
+    cd.lines({rel + vec3(0.5f, 0.57f, 0.5f), c - vec3(0, 0.05f, 0)}, BEAM, vec2(1, 1));   // the beam up from the projector
+    auto circle = [&](vec3 o, vec3 a, vec3 b, float r, vec4 col, int n = 48) {
+      std::vector<vec3> L; L.reserve((size_t)n + 1);
+      for (int i = 0; i <= n; i++) { const float th = i * TAU / n; L.push_back(o + (a * std::cos(th) + b * std::sin(th)) * r); }
+      cd.lines(L, col, vec2(1, 1));
+    };
+    // the map's edge, faint, and the reach: a ring in the plane and two upright (a sphere of light)
+    circle(c, vec3(1, 0, 0), vec3(0, 0, 1), RADIUS, DIM, 64);
+    const float rr = (float)(view.shownRange * k);
+    if (rr < RADIUS * 1.05f) {
+      const vec4 rc = view.range > 0 ? REACH : DIM;
+      circle(c, vec3(1, 0, 0), vec3(0, 0, 1), rr, rc, 64);
+      circle(c, R * vec3(1, 0, 0), vec3(0, 1, 0), rr, rc * vec4(0.6f, 0.6f, 0.6f, 1), 48);
+      circle(c, R * vec3(0, 0, 1), vec3(0, 1, 0), rr, rc * vec4(0.6f, 0.6f, 0.6f, 1), 48);
+    }
+    // the way to the Centre: dashes out to the edge, an arrowhead
+    {
+      vec3 d = R * vec3(view.toCore); d.y = 0; d = glm::length(d) > 1e-4f ? glm::normalize(d) : vec3(0, 0, -1);
+      for (float s0 = 0.08f; s0 < RADIUS * 1.08f; s0 += 0.05f) cd.lines({c + d * s0, c + d * std::min(s0 + 0.028f, RADIUS * 1.1f)}, HOT, vec2(1, 1));
+      const vec3 tip = c + d * (RADIUS * 1.12f), side = glm::normalize(glm::cross(d, vec3(0, 1, 0)));
+      cd.lines({tip - d * 0.05f + side * 0.03f, tip, tip - d * 0.05f - side * 0.03f}, HOT, vec2(1, 1));
+    }
+    // the stars: one draw a colour, each a dot facing you, its size by its kind (the reference's map sizes)
+    std::vector<float> tri[6];
+    auto quad = [&](std::vector<float>& v, vec3 q, float h) {
+      const vec3 a = q - camR * h - camU * h, b = q + camR * h - camU * h, e = q + camR * h + camU * h, g = q - camR * h + camU * h;
+      const float P[6][5] = {{a.x, a.y, a.z, 0, 1}, {b.x, b.y, b.z, 1, 1}, {e.x, e.y, e.z, 1, 0}, {a.x, a.y, a.z, 0, 1}, {e.x, e.y, e.z, 1, 0}, {g.x, g.y, g.z, 0, 0}};
+      for (auto& r : P) v.insert(v.end(), r, r + 5);
+    };
+    std::vector<std::pair<vec3, float>> visited;
+    vec3 herePt = c, chosenPt(0), toPt(0); bool haveChosen = false, haveTo = false;
+    for (const GalaxyMapStar& m : view.stars) {
+      const vec3 q = at(m.s.pos);
+      const float h = m.here ? 0.022f : 0.006f + m.s.size * 0.0022f * (m.reach ? 1.f : 0.75f);
+      quad(tri[m.here ? 5 : classIndex(m.s.cls)], q, h);
+      if (m.here) herePt = q;
+      if (m.visited && !m.here && visited.size() < 80) visited.push_back({q, h});
+      if (m.s.key == chosen && !m.here) { chosenPt = q; haveChosen = true; }
+      if (m.course) { toPt = q; haveTo = true; }
+    }
+    for (int i = 0; i < 6; i++) if (!tri[i].empty()) cd.tris(dot[i], tri[i], vec4(1), vec2(1, 1), false);
+    for (auto& [q, h] : visited) circle(q, camR, camU, h + 0.012f, GOOD, 12);   // (been there)
+    circle(herePt, camR, camU, 0.034f + 0.006f * std::sin(t * 4.f), BEAM, 16);   // (the ship's star)
+    if (haveChosen) {
+      cd.lines({herePt, chosenPt}, REACH, vec2(1, 1));
+      circle(chosenPt, camR, camU, 0.026f + 0.008f * (0.5f + 0.5f * std::sin(t * 5.f)), REACH, 16);
+    }
+    if (haveTo) {   // under way: the course, the ship along it
+      cd.lines({herePt, toPt}, HOT, vec2(1, 1));
+      const vec3 sp = herePt + (toPt - herePt) * view.progress;
+      circle(sp, camR, camU, 0.014f, HOT, 10);
+    }
+  }
   std::vector<u8> kinds;
   std::vector<std::pair<ivec3, u8>> found;
-  GLuint sheet[FRAMES] = {}, dot[5] = {};
+  GLuint sheet[FRAMES] = {}, dot[6] = {};
   u64 frameNo = 0;
 };
 

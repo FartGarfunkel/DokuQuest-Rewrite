@@ -58,6 +58,8 @@ struct TouchUi {
   bool on(vec2 lo, vec2 hi) const { return ptr.x >= lo.x && ptr.y >= lo.y && ptr.x < hi.x && ptr.y < hi.y; }
   // a button: lit under the finger, pressed in when tapped (selected: shown chosen); returns true when tapped
   bool button(int id, vec2 lo, vec2 hi, const char* label, bool enabled = true, bool selected = false, bool big = false);
+  // a spot that takes a press without a button's look (a star on a map: the app draws it); returns true when tapped
+  bool spot(int id, vec2 lo, vec2 hi, bool enabled = true);
   // text in the screen's face (size 1: its letters 13 px high; 2 double); returns its width. It always fits: a line too
   // wide for the room left to the picture's right edge shrinks (to three quarters at most), then loses its end; a line
   // below the picture's foot isn't drawn. Every line drawn is kept in `texts` (the fit check: tools/test_world_screens.cpp,

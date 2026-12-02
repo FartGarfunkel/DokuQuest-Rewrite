@@ -199,6 +199,8 @@ public:
       }
       if (args.is_object() && args.value("k", "") == "shipTravel" && p->realm == REALM_SHIP && args.contains("to") && args["to"].is_string())
         shipTravel(lv, *p, args["to"].get<std::string>());   // (a guest at the nav table: aboard, checked)
+      if (args.is_object() && args.value("k", "") == "coilBooster" && p->realm == REALM_SHIP)
+        shipFitBooster(lv, *p);   // (a guest's jump coil booster: aboard, the one in their hand, checked)
       if (args.is_object() && args.value("k", "") == "stationJob" && isStationRealm(p->realm) && args.contains("id") && args["id"].is_string())
         stationJobAct(lv, *p, args["id"].get<std::string>());
       if (args.is_object() && args.value("k", "") == "firepitSticks") {   // a guest's firestarter on sticks (sim/firestarter.cpp)

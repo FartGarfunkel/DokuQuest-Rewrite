@@ -2,6 +2,7 @@
 // places it can go and what each costs (the nav table's screen, ui/nav_screen.cpp).
 #pragma once
 #include "common/common.h"
+#include <map>
 #include <string>
 #include <vector>
 
@@ -27,6 +28,10 @@ struct NavDest {
   bool jump = false;     // a jump to another star (or home from one): the jump coil (repair 8)
   std::string star;      // the star a far world goes round ("Velor, a red dwarf")
   std::string why;       // why not, or a warning
+  // a jump's star (gen/galaxy.h): its key ("home", "s3", "s1048923745"), colour, how far, how far from the core, been there
+  std::string starKey, cls;
+  double ly = 0, coreLy = 0;
+  bool visited = false;
 };
 
 std::string shipOrbitKey(Level& lv);         // "home", "moon", ...
@@ -40,6 +45,22 @@ bool shipDriveMended(Level& lv);             // the drive's repair done: it can 
 bool shipDriveMendedInfo(const LevelInfo& info);   // (the same from a save's record, no world open)
 float shipTransitLeft(Level& lv);            // seconds till it arrives
 std::vector<NavDest> navDestinations(Level& lv);
+// a jump to that star from where the ship is (its first world's key in out.key; "home" for home), judged: in reach, fuel,
+// the coil mended, nobody left below. False: no such star (or the ship is at it). The galaxy map's JUMP and shipTravel
+// take any star this way (the nav list keeps only the nearest few)
+bool shipJumpDest(Level& lv, const std::string& starKey, NavDest& out);
+// the ship's numbers summed: its modules' (sim/ship_modules.h shipAssemblyStats; a ship of the older designs, with no
+// assembly, the scout's), the jump coil's boosters fitted (shipRec "boosters": item keys, each its "coilBooster" light-years
+// as "jumpLy"), and any tech fitted to the ship (shipRec "tech": [{..., "stats": {stat: amount}}], added in as they are:
+// the rolled ship tech feeds "jumpLy" or "jumpPct" here)
+std::map<std::string, float> shipStats(Level& lv);
+// the hyperdrive's reach in light-years (gen/galaxy.h galaxyJumpRange over shipStats): 0 till the jump coil is mended
+double shipJumpRange(Level& lv);
+// the star the ship is at ("home", "s3", "s1048923745"): where the galaxy map is centred; under way, where it left from
+std::string shipStarKey(Level& lv);
+// the jump coil booster in that player's hand fitted to the ship (aboard, the coil mended, one of each Mk); false and a
+// message to the player when it can't be
+bool shipFitBooster(Level& lv, Player& p);
 // set off (the nav table's engage): false and a message to the player if it can't
 bool shipTravel(Level& lv, Player& p, const std::string& to);
 // for testing (sim/ship_debug.cpp: /ship and the computer's DEBUG page in creative): every repair up to n done at once as if

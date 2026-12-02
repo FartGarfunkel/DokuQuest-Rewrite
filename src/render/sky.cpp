@@ -131,7 +131,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     const json& sr = lv.info.data.is_object() && lv.info.data.contains("ship") ? lv.info.data["ship"] : json();
     std::string place = sr.is_object() ? sr.value("orbit", std::string("home")) : std::string("home");
     if (realm == REALM_STATION) place = "home";
-    else if (realm != REALM_SHIP) { const auto& SS = starSystems(); const int i = realm - REALM_FAR_STATION0; place = i >= 0 && i < (int)SS.size() ? SS[i].key + "st" : "home"; }
+    else if (realm != REALM_SHIP) { const std::string k = stationKeyOfRealm(realm); place = k.empty() ? std::string("home") : k; }
     if (realm != REALM_SHIP) if (const StationKind* sk = stationKind(stationKeyOfRealm(realm), (i32)lv.info.seed)) {   // (a station: from where it hangs, sim/station_kind.h)
       const vec3 up = vec3(0, 1, 0) + sk->skyDir * (float)STATION_ALT;   // (its world's centre is down this way, so far in its radii)
       e.globeDir = -glm::normalize(up); e.globeDist = glm::length(up);
