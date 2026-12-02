@@ -1,0 +1,525 @@
+{
+ "_comment": "The guardians' sculpted bodies (assets/creature_lowpoly_guardians.cpp, tools/port/guardian_bodies.py, sim/guardian_pose.cpp): a sheet of all ten beside you at one scale, a close look at each (its front quarter, its side, and standing open: what its fight lays bare), then into the Forge Titan's arena for a shot of the fight. Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true, the owner's settings.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "wait": 10,
+   "do": "creatureSheet",
+   "path": "guardians_sheet_v3.png",
+   "cell": [
+    420,
+    460
+   ],
+   "span": 13,
+   "camPitch": 0.12,
+   "rows": [
+    [
+     {
+      "player": true,
+      "yaw": 135
+     },
+     {
+      "type": "dune_maw",
+      "yaw": 135
+     },
+     {
+      "type": "hollow_mother",
+      "yaw": 135
+     },
+     {
+      "type": "forge_titan",
+      "yaw": 135
+     },
+     {
+      "type": "swarm_mother",
+      "yaw": 135
+     },
+     {
+      "type": "bloom_queen",
+      "yaw": 135
+     }
+    ],
+    [
+     {
+      "player": true,
+      "yaw": 135
+     },
+     {
+      "type": "geode_choir",
+      "yaw": 135
+     },
+     {
+      "type": "pale_colossus",
+      "yaw": 135
+     },
+     {
+      "type": "lantern_stalker",
+      "yaw": 135
+     },
+     {
+      "type": "starheart_engine",
+      "yaw": 135
+     },
+     {
+      "type": "rift_crowned",
+      "yaw": 135
+     }
+    ]
+   ]
+  },
+  {
+   "wait": 2,
+   "do": "creatureSheet",
+   "path": "guardian_01_dune_maw_v3.png",
+   "cell": [
+    460,
+    480
+   ],
+   "span": 20,
+   "camPitch": 0.14,
+   "rows": [
+    [
+     {
+      "type": "dune_maw",
+      "yaw": 145
+     },
+     {
+      "type": "dune_maw",
+      "yaw": 80
+     },
+     {
+      "type": "dune_maw",
+      "yaw": 160,
+      "data": {
+       "gExposed": 2
+      },
+      "time": 3
+     }
+    ]
+   ]
+  },
+  {
+   "wait": 2,
+   "do": "creatureSheet",
+   "path": "guardian_02_hollow_mother_v3.png",
+   "cell": [
+    460,
+    480
+   ],
+   "span": 11,
+   "camPitch": 0.14,
+   "rows": [
+    [
+     {
+      "type": "hollow_mother",
+      "yaw": 145
+     },
+     {
+      "type": "hollow_mother",
+      "yaw": 80
+     },
+     {
+      "type": "hollow_mother",
+      "yaw": 160,
+      "data": {
+       "gExposed": 2
+      },
+      "time": 3
+     }
+    ]
+   ]
+  },
+  {
+   "wait": 2,
+   "do": "creatureSheet",
+   "path": "guardian_03_forge_titan_v3.png",
+   "cell": [
+    460,
+    480
+   ],
+   "span": 11,
+   "camPitch": 0.14,
+   "rows": [
+    [
+     {
+      "type": "forge_titan",
+      "yaw": 145
+     },
+     {
+      "type": "forge_titan",
+      "yaw": 80
+     },
+     {
+      "type": "forge_titan",
+      "yaw": 160,
+      "data": {
+       "gExposed": 2
+      },
+      "time": 3
+     }
+    ]
+   ]
+  },
+  {
+   "wait": 2,
+   "do": "creatureSheet",
+   "path": "guardian_04_swarm_mother_v3.png",
+   "cell": [
+    460,
+    480
+   ],
+   "span": 11,
+   "camPitch": 0.14,
+   "rows": [
+    [
+     {
+      "type": "swarm_mother",
+      "yaw": 145
+     },
+     {
+      "type": "swarm_mother",
+      "yaw": 80
+     },
+     {
+      "type": "swarm_mother",
+      "yaw": 160,
+      "data": {
+       "gExposed": 2
+      },
+      "time": 3
+     }
+    ]
+   ]
+  },
+  {
+   "wait": 2,
+   "do": "creatureSheet",
+   "path": "guardian_05_bloom_queen_v3.png",
+   "cell": [
+    460,
+    480
+   ],
+   "span": 11,
+   "camPitch": 0.14,
+   "rows": [
+    [
+     {
+      "type": "bloom_queen",
+      "yaw": 145
+     },
+     {
+      "type": "bloom_queen",
+      "yaw": 80
+     },
+     {
+      "type": "bloom_queen",
+      "yaw": 160,
+      "data": {
+       "gExposed": 2
+      },
+      "time": 3
+     }
+    ]
+   ]
+  },
+  {
+   "wait": 2,
+   "do": "creatureSheet",
+   "path": "guardian_06_geode_choir_v3.png",
+   "cell": [
+    460,
+    480
+   ],
+   "span": 11,
+   "camPitch": 0.14,
+   "rows": [
+    [
+     {
+      "type": "geode_choir",
+      "yaw": 145
+     },
+     {
+      "type": "geode_choir",
+      "yaw": 80
+     },
+     {
+      "type": "geode_choir",
+      "yaw": 160,
+      "data": {
+       "gExposed": 2
+      },
+      "time": 3
+     }
+    ]
+   ]
+  },
+  {
+   "wait": 2,
+   "do": "creatureSheet",
+   "path": "guardian_07_pale_colossus_v3.png",
+   "cell": [
+    460,
+    480
+   ],
+   "span": 11,
+   "camPitch": 0.14,
+   "rows": [
+    [
+     {
+      "type": "pale_colossus",
+      "yaw": 145
+     },
+     {
+      "type": "pale_colossus",
+      "yaw": 80
+     },
+     {
+      "type": "pale_colossus",
+      "yaw": 160,
+      "data": {
+       "gExposed": 2
+      },
+      "time": 3
+     }
+    ]
+   ]
+  },
+  {
+   "wait": 2,
+   "do": "creatureSheet",
+   "path": "guardian_08_lantern_stalker_v3.png",
+   "cell": [
+    460,
+    480
+   ],
+   "span": 11,
+   "camPitch": 0.14,
+   "rows": [
+    [
+     {
+      "type": "lantern_stalker",
+      "yaw": 145
+     },
+     {
+      "type": "lantern_stalker",
+      "yaw": 80
+     },
+     {
+      "type": "lantern_stalker",
+      "yaw": 160,
+      "data": {
+       "gExposed": 2
+      },
+      "time": 3
+     }
+    ]
+   ]
+  },
+  {
+   "wait": 2,
+   "do": "creatureSheet",
+   "path": "guardian_09_starheart_engine_v3.png",
+   "cell": [
+    460,
+    480
+   ],
+   "span": 11,
+   "camPitch": 0.14,
+   "rows": [
+    [
+     {
+      "type": "starheart_engine",
+      "yaw": 145
+     },
+     {
+      "type": "starheart_engine",
+      "yaw": 80
+     },
+     {
+      "type": "starheart_engine",
+      "yaw": 160,
+      "data": {
+       "gExposed": 2
+      },
+      "time": 3
+     }
+    ]
+   ]
+  },
+  {
+   "wait": 2,
+   "do": "creatureSheet",
+   "path": "guardian_10_rift_crowned_v3.png",
+   "cell": [
+    460,
+    480
+   ],
+   "span": 3.0,
+   "camPitch": 0.14,
+   "rows": [
+    [
+     {
+      "type": "rift_crowned",
+      "yaw": 145
+     },
+     {
+      "type": "rift_crowned",
+      "yaw": 80
+     },
+     {
+      "type": "rift_crowned",
+      "yaw": 160,
+      "data": {
+       "gExposed": 2
+      },
+      "time": 3
+     }
+    ]
+   ]
+  },
+  {
+   "do": "cmd",
+   "text": "/trail skip 3"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship goto trail"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship goto trail"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship goto trail"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship goto trail"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship goto trail"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship goto trail"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "wait": 5,
+   "do": "cmd",
+   "text": "/ship goto trail"
+  },
+  {
+   "wait": 20,
+   "do": "expect",
+   "atFragmentStar": 3
+  },
+  {
+   "do": "cmd",
+   "text": "/trail arena"
+  },
+  {
+   "secs": 12,
+   "do": "cmd",
+   "text": "/gamemode survival"
+  },
+  {
+   "do": "cmd",
+   "text": "/trail enter"
+  },
+  {
+   "secs": 4.5,
+   "do": "cmd",
+   "text": "/trail face 14 5"
+  },
+  {
+   "wait": 30,
+   "secs": 1,
+   "do": "shot",
+   "path": "guardian_midfight_v3.png"
+  },
+  {
+   "secs": 3,
+   "do": "cmd",
+   "text": "/trail face 12 4"
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "guardian_midfight2_v3.png"
+  }
+ ]
+}

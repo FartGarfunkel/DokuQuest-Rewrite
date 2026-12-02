@@ -101,6 +101,8 @@ struct RigLife {
   float anT = -1, anYaw = 0, anLean = 0;
   float aggro = 0, gallopW = 0, landK = 1;   // lifelike ramps: arms up while hunting, trot to gallop; how hard the last landing was
   float sqAge = -1, tilt = -1, sqYaw = 0, sqRoll = 0;
+  // a fragment guardian's poses eased in and out (sim/guardian_pose.cpp): open to blows, roaring, its mouth, its last frame
+  float gOpen = 0, gRoar = 0, gMaw = 0, gLast = -1;
   // sim/creature_rig.cpp rigBlend: easing from one state's pose to the next (sitting down, lying down, a jump, swimming)
   u32 bKey = 0; float bT = 0, bDur = 0, bLast = -1; std::vector<vec3> bFrom, bShown; vec3 bFrom3{0}, bShown3{0};
 };

@@ -327,7 +327,9 @@ struct GuardianSystem : LevelSystem {
 
 }  // namespace
 
+void registerGuardianPoses();   // sim/guardian_pose.cpp (their bodies show what the fight does)
 void registerGuardianFights() {
+  registerGuardianPoses();
   registerLevelSystem([](Level&) -> std::shared_ptr<LevelSystem> { return std::make_shared<GuardianSystem>(); });
   if (!reg().mobs.is_object()) return;
   for (auto& [type, m] : reg().mobs.items()) {
