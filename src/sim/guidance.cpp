@@ -85,12 +85,19 @@ std::vector<NextGoal> whatNext(Level& lv, Player& p) {
         g.push_back({"ship", "ship_beacon", "Mend the ship: " + r.name + " (" + std::to_string(r.n) + " of 8)", why});
         break;
       }
-    } else if (const int k = trailNext(lv); k <= 10)
-      g.push_back({"ship", "rift_compass", "Follow the fragments: " + trailStepName(k), trailGuardianName(k) + " guards it, out among the stars. The navigation table's STARS and the Rift Compass show the way; the journal's The Way In tells the stars."});
+    } else if (!shipHasJumped(lv))
+      g.push_back({"ship", "star_chart", "Jump to the stars", "The jump coil is mended. At the star table open STARS, choose a star in the drive's reach and set off: the first fragment's star is a few jumps in toward the core, along the guide stars the map marks."});
+    else if (const int k = trailNext(lv); k <= 10) {
+      std::string why = trailGuardianName(k) + " guards it, out among the stars. The navigation table's STARS and the Rift Compass show the way; the journal's The Way In tells the stars.";
+      std::string back; double bl = 0;
+      if (trailWayBack(lv, back, bl)) why = "You are off the guide stars: jump back to " + trailStarName(back) + " (" + std::to_string((int)std::lround(bl)) + " light-years), then on along them. " + why;
+      g.push_back({"ship", "rift_compass", "Follow the fragments: " + trailStepName(k), why});
+    }
   }
+  const bool shipEra = lv.info.rules.is_object() && lv.info.rules.value("shipStart", false) && shipRepairsDone(lv) < 8;
   // the story's next step: the journal's clue
   Story s = storyOf(lv, p);
-  if (s.cur >= 0 && s.cur < (int)s.ch.size() && !s.ch[s.cur].done) {
+  if (s.cur >= 0 && s.cur < (int)s.ch.size() && !s.ch[s.cur].done && s.ch[s.cur].id.rfind("ship_", 0) != 0 && !(s.ch[s.cur].id == "trail" && !g.empty() && g[0].key == "ship")) {
     const StoryChapter& c = s.ch[s.cur];
     g.push_back({"story", "book", "The story: " + c.t, "\"" + c.clue + "\" (Your story, a page back, reads it closer.)"});
   }
@@ -105,7 +112,7 @@ std::vector<NextGoal> whatNext(Level& lv, Player& p) {
     if (ready) g.push_back({"quest", "emerald", "Hand in: " + ready->value("title", std::string("a job")), "It's done: go back to the village for the reward."});
     else if (going) g.push_back({"quest", "paper", "Under way: " + going->value("title", std::string("a job")), going->value("text", std::string())});
     else if (!sub(p.stats, "vseen").empty()) g.push_back({"quest", "paper", "Take a job from a quest board", "Every village's board has bounties and supply runs, new each day: coins, experience and standing."});
-    else g.push_back({"quest", "bell", "Find a village", "Villagers trade and give out jobs. Their quest board has work every day."});
+    else if (!shipEra) g.push_back({"quest", "bell", "Find a village", "Villagers trade and give out jobs. Their quest board has work every day."});
   }
   // a piece of gear close to its next level
   {
