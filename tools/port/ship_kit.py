@@ -229,7 +229,7 @@ SKIN_LAMPS = ('sk_ceiling_light', 'sk_ceiling_light_off', 'redstone_lamp')
 PROPS = {'sk_canopy_bay': 'canopy_bay', 'sk_wall_lamp': 'wall_lantern', 'sk_tool_rack': 'tool_rack', 'sk_wood_crate': 'wood_crate',
          'sk_container_teal': 'container_teal', 'sk_container_red': 'container_red', 'sk_container_ochre': 'container_ochre',
          'sk_captain_seat': 'captain_seat', 'sk_crew_seat': 'crew_seat', 'sk_helm_console': 'helm_console', 'sk_cargo_crate': 'cargo_crate',
-         'sk_bunk': 'bunk_foot', 'sk_bunk_top': 'bunk_top_foot', 'sk_kit_locker': 'kit_locker',
+         'sk_bunk': 'bunk_foot', 'sk_bunk_top': 'bunk_top_foot', 'sk_kit_locker': 'kit_locker', 'sk_bulk_crate': 'bulk_crate',
          # the computers and screens (no cube blocks aboard: src/assets/prop_computers.cpp), the beacons, the lantern, the clutter
          'ship_computer': 'ship_computer', 'computer_monitor': 'crt_monitor', 'computer_keyboard': 'keyboard_stand',
          'sk_status_screen': 'status_kiosk', 'sk_wall_terminal': 'wall_terminal', 'sk_emergency_beacon': 'emergency_beacon',
@@ -366,7 +366,7 @@ def pieces():
     add('sk_wood_crate', 'Wooden Crate', 'sk_wood_crate', 'storage', dict(CONT, sound='wood'), (['WWW', 'WCW', 'WWW'], {'W': 'stick', 'C': 'chest'}), n=1, model='sk_cargo_crate')
     for col, dye in (('teal', 'cyan_dye'), ('red', 'red_dye'), ('ochre', 'yellow_dye')):
         add('sk_container_' + col, col.capitalize() + ' Container', 'sk_container_' + col, 'storage', dict(CONT), (['PDP', 'PCP', 'PPP'], {'P': Pn, 'D': dye, 'C': 'chest'}), n=1, model='sk_cargo_crate')
-    add('sk_bulk_crate', 'Bulk Crate', 'sk_bulk_side', 'storage', dict(METAL, container=27, carry=True, hardness=4), (['PPP', 'YCY', 'PPP'], {'P': Pn, 'Y': 'yellow_dye', 'C': 'chest'}), n=1)
+    add('sk_bulk_crate', 'Bulk Crate', 'sk_bulk_side', 'storage', dict(CONT, hardness=4), (['PPP', 'YCY', 'PPP'], {'P': Pn, 'Y': 'yellow_dye', 'C': 'chest'}), n=1, model='sk_cargo_crate')
     add('sk_galley_counter', 'Galley Counter', 'sk_galley_front', 'living', dict(MODEL, table=True, carry=True, sound='metal', hardness=3), (['III', 'PTP', 'PPP'], {'I': 'iron_ingot', 'T': 'crafting_table', 'P': Pn}), n=1, base='crafting_table', model='sk_galley_counter')
     add('sk_pallet_rack', 'Pallet Rack', 'sk_grating', 'storage', dict(MODEL, sound='metal', hardness=3), (['I I', 'GGG', 'I I'], {'I': 'iron_ingot', 'G': 'sk_grating'}), n=2, model='sk_pallet_rack')
     add('sk_tool_rack', 'Tool Rack', 'sk_pegboard', 'storage', dict(MODEL, sound='metal', hardness=2), (['ISI', 'PPP'], {'I': 'iron_ingot', 'S': 'stick', 'P': Pn}), n=1, model='sk_tool_rack')

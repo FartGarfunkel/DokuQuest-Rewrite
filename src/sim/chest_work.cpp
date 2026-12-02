@@ -3,6 +3,7 @@
 #include "sim/controller.h"
 #include "sim/gameplay.h"
 #include "sim/player.h"
+#include "sim/prop_store.h"
 #include "core/registry.h"
 #include "sim/balance.h"
 #include "gen/structures_common.h"
@@ -16,7 +17,7 @@ const vec3 FRONT[4] = {{0, 0, 1}, {1, 0, 0}, {0, 0, -1}, {-1, 0, 0}};   // meta 
 // door faces back at them), which runs the other way round from a chest's for east and west; using the chest's table,
 // an east- or west-facing cabinet opened (and took its shelves' clicks) on its back
 const vec3 CABINET_FRONT[4] = {{0, 0, 1}, {-1, 0, 0}, {0, 0, -1}, {1, 0, 0}};
-vec3 storeFront(World& w, ivec3 at) { const u8 m = w.getMeta(at.x, at.y, at.z) & 3; return isCabinet(w, at) ? CABINET_FRONT[m] : FRONT[m]; }
+vec3 storeFront(World& w, ivec3 at) { const u8 m = w.getMeta(at.x, at.y, at.z) & 3; return isCabinet(w, at) || propStoreAt(w, at) ? CABINET_FRONT[m] : FRONT[m]; }   // (a low-poly prop turns as a model does)
 enum Kind { K_NONE, K_BLOCK, K_ENDER, K_PARTY };
 
 bool endsWith(const std::string& k, const char* e) { const size_t n = std::strlen(e); return k.size() >= n && k.compare(k.size() - n, n, e) == 0; }
@@ -25,6 +26,7 @@ Kind kindAt(World& w, ivec3 at) {
   const BlockDef& b = reg().block(w.getBlock(at.x, at.y, at.z));
   if (b.key == "oak_coffin") return K_BLOCK;   // a coffin is a chest: its lid lifts and what's in it lies inside (a model, not a cube)
   if (b.str("furniture") == "cabinet" && b.has("container")) return K_BLOCK;   // (its doors open on shelves: cabinetShelf)
+  if (propStoreAt(w, at)) return K_BLOCK;   // a crate, a cargo container, a kit locker (sim/prop_store.h): its lid or its doors open where it stands
   if (b.render != Render::Cube) return K_NONE;
   if (b.has("enderChest")) return K_ENDER;
   if (b.has("partyChest")) return K_PARTY;
@@ -103,7 +105,10 @@ int chestSlotsPerHalf(World& w, ivec3 at) { const Kind k = kindAt(w, at); return
 int chestLidRow(World& w, ivec3 at) { return isBarrel(reg().block(w.getBlock(at.x, at.y, at.z))) ? 27 : 20; }   // (a barrel's top board; a chest's lid at the tiles' seam)
 // chests and barrels are hollow inside (render/chest_layer.cpp CHEST_FLOOR_ROW): their things lie on the floor of the well
 float chestFloorY(World&, ivec3) { return 8 / 32.f; }
-float chestSlotSize(World& w, ivec3 at) { return isCabinet(w, at) ? CABINET_COL_W : (1 - 2 * margin(w, at)) / 9; }
+float chestSlotSize(World& w, ivec3 at) {
+  if (const PropStore* ps = propStoreAt(w, at)) return (ps->x1 - ps->x0) / ps->cols;
+  return isCabinet(w, at) ? CABINET_COL_W : (1 - 2 * margin(w, at)) / 9;
+}
 
 std::vector<ItemStack> chestItems(Level& lv, Player& p, World& w, ivec3 at) {
   ivec3 hs[2]; const int n = chestHalves(w, at, hs), per = chestSlotsPerHalf(w, at);
@@ -128,6 +133,7 @@ vec3 chestSlotCenter(World& w, ivec3 at, int slot) {
   }
   ivec3 half; int i;
   if (!locate(w, at, slot, half, i)) return vec3(at) + vec3(0.5f);
+  if (const PropStore* ps = propStoreAt(w, half)) return vec3(half) + vec3(propStoreMatrix(w, half) * vec4(propStoreSlot(*ps, i), 1));   // (its tray or its shelves, as the prop stands)
   const vec3 d = storeFront(w, half), right(d.z, 0, -d.x);   // (the right of someone facing its front)
   if (isCabinet(w, half)) {   // three shelves of three, top shelf first, left to right as you face it
     const int r = i / CABINET_COLS, c = i % CABINET_COLS;
@@ -140,6 +146,36 @@ vec3 chestSlotCenter(World& w, ivec3 at, int slot) {
 }
 
 bool isCabinet(World& w, ivec3 at) { return reg().block(w.getBlock(at.x, at.y, at.z)).str("furniture") == "cabinet"; }
+bool chestShelved(World& w, ivec3 at) { if (isCabinet(w, at)) return true; const PropStore* ps = propStoreAt(w, at); return ps && ps->shelves; }
+vec3 chestFront(World& w, ivec3 at) { return storeFront(w, at); }
+int chestLidSideFrom(World& w, ivec3 at, vec3 from) {
+  const PropStore* ps = propStoreAt(w, at);
+  if (!ps || ps->shelves) return 0;
+  const vec3 q = vec3(glm::inverse(propStoreMatrix(w, at)) * vec4(from - vec3(at), 1));   // (the opener in the crate's own frame)
+  int best = 0; float bd = -1e9f;
+  for (int k = 0; k < 4; k++) {   // its hinge (the back edge, -z) turned k quarters about y: the one farthest from the opener
+    const float a = k * PI / 2;
+    const float d = -glm::dot(vec3(-std::sin(a), 0, -std::cos(a)), vec3(q.x, 0, q.z));
+    if (d > bd + 1e-4f) { bd = d; best = k; }
+  }
+  return best;
+}
+void chestLidFaceAway(World& w, ivec3 at, vec3 from) {
+  const PropStore* ps = propStoreAt(w, at);
+  if (!ps || ps->shelves) return;
+  const int side = chestLidSideFrom(w, at, from);
+  json* e = containerEntity(w, at.x, at.y, at.z);
+  if (e && e->is_object() && e->value("lidSide", 0) != side) { (*e)["lidSide"] = side; w.blockEntityChanged(at.x, at.y, at.z); }
+}
+int chestLidSide(World& w, ivec3 at) {
+  const json* e = w.blockEntity(at.x, at.y, at.z);
+  return e && e->is_object() && (*e)["lidSide"].is_number_integer() ? (*e)["lidSide"].get<int>() & 3 : 0;
+}
+vec3 chestSlotAim(World& w, ivec3 at, int slot) {
+  ivec3 half; int i;
+  if (locate(w, at, slot, half, i)) if (const PropStore* ps = propStoreAt(w, half)) return vec3(half) + vec3(propStoreMatrix(w, half) * vec4(propStoreSlotAim(*ps, i), 1));
+  return chestSlotCenter(w, at, slot);
+}
 
 int chestSlotAtRay(World& w, ivec3 at, vec3 o, vec3 dir) {
   if (reg().block(w.getBlock(at.x, at.y, at.z)).key == "oak_coffin") {
@@ -156,6 +192,10 @@ int chestSlotAtRay(World& w, ivec3 at, vec3 o, vec3 dir) {
       if (d < bd) { bd = d; best = i; }
     }
     return best;
+  }
+  if (const PropStore* ps = propStoreAt(w, at)) {   // a crate's tray, a locker's shelves: in the prop's own frame, as it stands
+    const mat4 inv = glm::inverse(propStoreMatrix(w, at));
+    return propStoreSlotAtRay(*ps, vec3(inv * vec4(o - vec3(at), 1)), vec3(inv * vec4(dir, 0)));
   }
   if (isCabinet(w, at)) {   // onto its open front: which shelf (by height) and which third across
     const vec3 d = storeFront(w, at), right(d.z, 0, -d.x);
@@ -182,6 +222,10 @@ int chestSlotAtRay(World& w, ivec3 at, vec3 o, vec3 dir) {
 }
 
 int chestSlotAt(World& w, ivec3 at, vec3 p) {
+  if (const PropStore* ps = propStoreAt(w, at)) {   // (a crate's tray: the spot under the point)
+    const vec3 q = vec3(glm::inverse(propStoreMatrix(w, at)) * vec4(p - vec3(at), 1));
+    return propStoreSlotAtRay(*ps, q + vec3(0, 2, 0), vec3(0, -1, 0));
+  }
   ivec3 hs[2]; const int n = chestHalves(w, at, hs), per = chestSlotsPerHalf(w, at);
   for (int h = 0; h < n; h++) {
     const ivec3 half = hs[h];
