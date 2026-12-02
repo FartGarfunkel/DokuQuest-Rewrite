@@ -7,10 +7,12 @@ it (assets/item_lowpoly_goods.h has the families).
 Each item is classed by, in order: the hand table (the odd ones), its name, then its picture (the pack's sprite when the
 DokuQuest Base pack has one, else ours): how many pieces it falls in, how long and thin it is, how much of its box it
 fills. The families:
-  relief  p: slab | pillow | tent | thin | dome   (curl / wave for sheets and hides, tk thicker or thinner)
+  relief  p: slab | pillow | tent | thin | dome   (curl / wave / folds for sheets, hides and capes, tk thicker or thinner)
   lathe   upright (turned round the picture's up line: a gem seen from the side, a canister) or along: true (a stick, a
           bone, a horn); sides, dk (depth / width), tips (pointed ends)
-  ingot, gem, book, disc, dial, pouch, bucket (fill: a tile), pottery, ball, box, heap
+  ingot, gem, book, disc, dial, pouch, bucket (fill: a tile), pottery, ball, box, heap, arrow, vehicle
+  (fill: "keep" keeps a picture's dark body, "kit" takes its dark texels for outline as the tools do; holes: a hole of
+  this many texels stays one; tol / maxPts: how closely its outline is followed)
 
 Idempotent: run it alone on data/ (then ninja copies data/ to build/). The items another agent looks after are left
 alone (the planet-life items, the foods, potions, eggs and drinks).
@@ -89,7 +91,7 @@ HAND = {
     # gadgets and the like
     'end_portal_frame': {'f': 'box'},
     'gold_coin': {'f': 'relief', 'p': 'dome', 'tk': 0.45},
-    'ember_effigy': {'f': 'lathe', 'sides': 8}, 'ember_igniter': {'f': 'lathe', 'sides': 8},
+    'ember_effigy': {'f': 'lathe', 'sides': 8, 'fill': 'keep'}, 'ember_igniter': {'f': 'lathe', 'sides': 8, 'fill': 'keep'},
     'whistle': {'f': 'relief', 'p': 'pillow', 'tk': 0.9}, 'wicker_basket': {'f': 'lathe', 'sides': 9}, 'glue': {'f': 'lathe', 'sides': 10},
     'explosive_charge': {'f': 'ball', 'dk': 0.9, 'rings': 5, 'segs': 10},
     'tongs': {'f': 'lathe', 'along': True, 'sides': 5, 'pieces': 2},
@@ -127,6 +129,7 @@ NAME = [
     (r'^(wheat|barley|oat|rye|rice|straw|jute_fibre|dried_kelp)$', {'f': 'relief', 'p': 'dome', 'tk': 0.55}),
     (r'_sac$|^(fermented_spider_eye|rabbit_foot|ectoplasm|honeycomb|ghast_tear|glistering_melon_slice|popped_chorus_fruit)$', {'f': 'relief', 'p': 'pillow'}),
     (r'^homespun_', {'f': 'relief', 'p': 'thin', 'wave': 0.015}),
+    (r'^black_firework_rocket$', {'f': 'lathe', 'sides': 8, 'fill': 'keep'}),
     (r'firework_rocket$', {'f': 'lathe', 'sides': 8}),
     (r'^mod_', {'f': 'relief', 'p': 'slab', 'tk': 0.9}),
     (r'_(knife|javelin|saw|scythe|sword)_head$', {'f': 'relief', 'p': 'tent', 'tk': 0.6}),

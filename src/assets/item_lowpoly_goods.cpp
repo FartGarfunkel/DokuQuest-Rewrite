@@ -124,7 +124,7 @@ Shape shapeOf(const SpriteInfo& I, int minPx, int holes) {
   return S;
 }
 
-void refill(SpriteInfo& I) {
+void refill(SpriteInfo& I, bool deep) {
   const int R = I.R;
   if (I.empty()) return;
   std::vector<float> lum((size_t)R * R, -1);
@@ -146,8 +146,18 @@ void refill(SpriteInfo& I) {
       for (int dj = -1; dj <= 1; dj++) for (int di = -1; di <= 1; di++) if (op(p.i + di, p.j + dj) && !rim[(size_t)(p.j + dj) * R + p.i + di]) { in += lum[(size_t)(p.j + dj) * R + p.i + di]; n++; }
       outline[k] = p.lum < I.edge || p.lum < (n ? in / n : light) * 0.7f;
     }
-    if (!outline[k]) anyBody = true;
   }
+  if (deep)   // (an outline two texels thick: the dark texel just inside a dark rim one goes with it)
+    for (const SpritePx& p : I.px) {
+      const size_t k = (size_t)p.j * R + p.i;
+      if (rim[k] || p.lum >= I.edge) continue;
+      const int D[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+      for (auto& d : D) {
+        const int ii = p.i + d[0], jj = p.j + d[1];
+        if (op(ii, jj) && rim[(size_t)jj * R + ii] && outline[(size_t)jj * R + ii]) { outline[k] = 2; break; }
+      }
+    }
+  for (const SpritePx& p : I.px) if (!outline[(size_t)p.j * R + p.i]) anyBody = true;
   std::fill(I.fill.begin(), I.fill.end(), 0u);
   std::deque<int> q;
   for (const SpritePx& p : I.px) { const int k = p.j * R + p.i; if (!anyBody || !outline[(size_t)k]) { I.fill[(size_t)k] = I.raw[(size_t)k] | 0xFF000000u; q.push_back(k); } }
@@ -440,8 +450,12 @@ bool buildGoodsItem(const std::string& keyIn, const TileSet& ts, VoxelModel& out
     if (const BlockId b = reg().blockId(def->icon.substr(6))) tile = reg().block(b).faces[0];
   } else { auto it = ts.index.find(def->icon == "white_wool" ? "wool" : def->icon); if (it != ts.index.end()) tile = it->second; }
   SpriteInfo I = SpriteInfo::of(ts, tile);
-  refill(I);
   const std::string fam = P->value("f", std::string("relief"));
+  // (a bar, a turned thing, a cut stone: their pictures' dark sides and facet lines are shading the planes do themselves,
+  // so they go as the tools' and materials' do; the rest keep their dark bodies, a disc's vinyl, a star chart's night,
+  // and lose only their outlines, a texel or two thick round the rim; "keep": only the rim's single texel)
+  const std::string fillMode = P->value("fill", std::string(fam == "ingot" || fam == "lathe" || fam == "gem" ? "kit" : "auto"));
+  if (fillMode != "kit") refill(I, fillMode != "keep");
   const bool noPicture = fam == "pottery" || fam == "vehicle";   // (thrown from its profile, painted from the pack's clay)
   if (I.empty() && !noPicture) return false;
   Kit K(ts, I);

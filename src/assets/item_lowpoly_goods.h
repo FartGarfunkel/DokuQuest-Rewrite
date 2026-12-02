@@ -55,7 +55,7 @@ struct Shape {
 Shape shapeOf(const SpriteInfo& I, int minPx = 2, int holes = -1);
 // the picture's colours spread over its clear texels and its rim's dark outline (as SpriteInfo::of does), but a dark
 // texel inside it stays: only the rim's outline goes (a star chart's night, a book's dark cover, a clock's hands)
-void refill(SpriteInfo& I);
+void refill(SpriteInfo& I, bool deep = true);   // deep: a dark texel just inside the rim's outline goes too
 Piece pieceOfMask(int R, std::vector<u8> m, int keepHoles = 4);   // a piece of its own (holes under keepHoles texels filled)
 // a piece's outline: traced round its texels' edges (through the edges' middles, so a staircase is a straight line),
 // straightened to within tol texels, model space: the outer loop first (counter-clockwise), then its holes (clockwise),
