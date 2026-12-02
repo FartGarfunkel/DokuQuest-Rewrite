@@ -4,6 +4,8 @@
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/suit.h"
+#include "sim/air_lines.h"
+#include <cctype>
 #include "sim/rooms.h"
 #include "gen/ship_realm.h"
 #include "world/world.h"
@@ -54,10 +56,28 @@ std::vector<ShipAlert> shipAlerts(Level& lv, const Player* p) {
     const float d = glm::distance(p->pos, mid);
     if (d > 30) { ShipAlert a{"range", SHIP_CAUTION, "DRIFTING FROM SHIP"}; a.urgency = std::clamp((d - 30) / 10.f, 0.f, 1.f); out.push_back(a); }
   }
-  // the suit's air (any realm with none: its own chimes are the suit's)
-  if (p && !p->dead && p->visorDown && p->suitTank >= 0) {
+  // the suit's air (any realm with none: its own chimes are the suit's; on the air line it's filling, no warning)
+  if (p && !p->dead && p->visorDown && p->suitTank >= 0 && !(p->airFlags & AIR_LINE)) {
     const float mx = suitOf(*p).airMax;
-    if (mx > 0 && p->suitTank < mx * 0.5f) { ShipAlert a{"air", p->suitTank < mx * 0.25f ? SHIP_WARNING : SHIP_CAUTION, "AIR LOW"}; a.tones = false; out.push_back(a); }
+    if (p->airFlags & (AIR_HELD | AIR_CHOKE)) { ShipAlert a{"air", SHIP_CRITICAL, p->airFlags & AIR_CHOKE ? "NO AIR" : "AIR OUT"}; a.tones = false; out.push_back(a); }
+    else if (mx > 0 && p->suitTank < mx * 0.5f) { ShipAlert a{"air", p->suitTank < mx * 0.25f ? SHIP_WARNING : SHIP_CAUTION, "AIR LOW"}; a.tones = false; out.push_back(a); }
+  }
+  // the crew's air (each player's game tells the others: net/), for the helm and every crewmate's tablet: the worst of them
+  {
+    int worst = 0; std::string who; int n = 0;
+    for (auto& e : lv.entities()) {
+      const Player* q = e && !e->removed && e->isPlayer() ? static_cast<const Player*>(e.get()) : nullptr;
+      if (!q || q == p || q->dead || (q->airFlags & AIR_LINE) || !(q->airFlags & AIR_VISOR)) continue;
+      const int l = q->airFlags & (AIR_CHOKE | AIR_HELD) ? SHIP_CRITICAL : q->airFlags & AIR_LOW ? SHIP_WARNING : q->airFlags & AIR_HALF ? SHIP_CAUTION : 0;
+      if (!l) continue;
+      n++;
+      if (l > worst) { worst = l; who = q->name; }
+    }
+    if (worst) {
+      std::string up; for (char ch : who) up += (char)std::toupper((unsigned char)ch);
+      ShipAlert a{"crewair", worst, n > 1 ? "CREW AIR LOW" : (worst == SHIP_CRITICAL ? "NO AIR: " : "AIR LOW: ") + up.substr(0, 14)};
+      a.tones = false; out.push_back(a);
+    }
   }
   std::stable_sort(out.begin(), out.end(), [](const ShipAlert& a, const ShipAlert& b) { return a.level > b.level; });
   return out;
