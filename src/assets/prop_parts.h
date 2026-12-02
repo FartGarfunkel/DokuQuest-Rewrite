@@ -35,7 +35,8 @@ void raked(lpi::Kit& K, vec3 c, float lean, vec3 half, float ch, int paint);    
 void upright(lpi::Kit& K, vec3 c, vec3 half, float ch, int paint);               // a box standing square (half: x, y up, z)
 void yawed(lpi::Kit& K, vec3 c, float yaw, vec3 half, float ch, int paint);      // a box turned about y
 
-void canopyBay(lpi::Kit& K);    // the bridge's faceted window (gen/canopy_bay.h), anchored under its centre pane's sill
+void canopyBay(lpi::Kit& K);
+void riftCompassPanel(lpi::Kit& K);   // the fragment trail's Rift Compass on a wall (assets/prop_rift.cpp)    // the bridge's faceted window (gen/canopy_bay.h), anchored under its centre pane's sill
 // the ship's fittings (assets/prop_ship.cpp)
 void captainSeat(lpi::Kit& K); void crewSeat(lpi::Kit& K); void helmConsole(lpi::Kit& K); void cargoCrate(lpi::Kit& K);
 void woodCrateP(lpi::Kit& K); void bulkCrateP(lpi::Kit& K); void containerTealP(lpi::Kit& K); void containerRedP(lpi::Kit& K); void containerOchreP(lpi::Kit& K);

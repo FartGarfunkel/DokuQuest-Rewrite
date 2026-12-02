@@ -117,7 +117,9 @@ struct FarWorld : LevelSystem {
         if (H.value("storm", false) && storm < 0.3f) continue;
         const std::string k = std::to_string(p->id) + ":" + h;
         Mulberry32 rnd(hash32((i32)lv.info.seed, (i32)p->id, (i32)(clock * 4), (i32)seeds::hashStr(h)));
-        const double e0 = H["every"][0].get<double>(), e1 = H["every"][1].get<double>();
+        // (the danger tier: deeper in toward the core, every band's worlds harsher: their events come oftener, up to twice as often)
+        const double tierK = 1.0 + 0.2 * std::clamp(b.tier - 1, 0, 5);
+        const double e0 = H["every"][0].get<double>() / tierK, e1 = H["every"][1].get<double>() / tierK;
         auto it = next.find(k);
         if (it == next.end()) { next[k] = clock + e0 * 0.5 + rnd() * (e1 - e0); continue; }   // (not the moment you arrive)
         if (clock < it->second) continue;
@@ -165,7 +167,8 @@ struct FarWorld : LevelSystem {
         ++i; continue;
       }
       const json& H = P.H;
-      const float rad = H.value("radius", 2.f), dmg = H.value("damage", 0.f);
+      const BodyCard* pb = bodyOfRealm(P.realm);   // (and they hit harder: a sixth more a danger tier)
+      const float rad = H.value("radius", 2.f), dmg = H.value("damage", 0.f) * (1.f + 0.16f * (float)std::clamp((pb ? pb->tier : 1) - 1, 0, 5));
       vec3 at = P.at;
       if (H.value("lightning", false)) {   // (the home weather's bolts, wherever they are: render/env_layers.cpp draws them)
         if (WeatherSystem* W = weatherOf(lv)) { W->flashT = 0.35f; W->bolts.push_back({at, (u32)(clock * 1000), 0.45f}); }

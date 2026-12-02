@@ -21,7 +21,9 @@ void registerModApi();           // mod/*.cpp
 void registerWeatherSystem();    // sim/weather.cpp
 void registerShipDebug();        // sim/ship_debug.cpp (/ship)
 void registerTrail();            // sim/trail.cpp (the fragment trail: guardians, /trail)
+void registerGuardianFights();   // sim/guardian_fight.cpp (the guardians' fights over their styles)
 void registerShipSalvage();      // sim/ship_salvage.cpp (wrecks give up ship parts)
+void registerSpacePlaces();      // sim/space_places.cpp (asteroid fields, derelicts, traffic, pirates)
 void registerSpaceBasics();      // sim/space_basics.cpp (the four basics from every world off home)
 void registerShipBuilder();      // sim/ship_builder.cpp
 void registerHandBuilder();      // sim/ship_build_hands.cpp

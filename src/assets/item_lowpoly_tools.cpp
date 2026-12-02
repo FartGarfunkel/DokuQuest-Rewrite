@@ -513,6 +513,7 @@ const std::unordered_map<std::string, std::string>& kinds() {
       if (k == "pickaxe" || k == "axe" || k == "shovel" || k == "hoe" || k == "sword") out[d.key] = "head:" + k;
     }
     if (reg().item("ember_crown")) out["ember_crown"] = "crown";
+    if (reg().item("rift_crown")) out["rift_crown"] = "crown";   // (the Rift-Crowned's: painted from its own picture)
     if (reg().item("ice_skates")) out["ice_skates"] = "skates";
     if (reg().item("rocket_launcher")) out["rocket_launcher"] = "launcher";
     return out;

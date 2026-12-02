@@ -1,6 +1,7 @@
 // net/client.cpp — the guest side of net.js: join (hello / welcome / ckdone), guestMsg, guestTick, applyEntities,
 // chunkLoaded (checksums and stale chunks), plus what netsync.js does on a guest (block changes reported, things
 // made here handed to the server).
+#include "sim/ship_fly.h"
 #include "gen/trail.h"
 #include "gen/galaxy.h"
 #include "world/attach.h"
@@ -614,6 +615,7 @@ void NetClient::handle(u8 ty, json& m) {
 
 void NetClient::applyEntities(const json& m) {
   Level& L = *lv;
+  if (m.contains("fl")) shipFlightFromNet(L, m["fl"]);   // (the ship's pose while it flies: sim/ship_fly.h)
   int realm = m.value("rl", 0);
   if (me && realm != me->realm) return;   // on the way through a portal: that land's news isn't for here
   // the host's clock against ours (net/protocol.h NetClock): what it sends is put on ours by it
@@ -735,7 +737,7 @@ void NetClient::applyEnv(const json& m) {
   if (m.contains("sc") && m["sc"].is_number()) { if (!I.data.is_object()) I.data = json::object(); I.data["stationClock"] = m["sc"]; }   // (the stations' traffic, as the host has it)
   if (m.contains("st") && m["st"].is_object()) {   // the story's state, as the host has it (server_sync.cpp sendEnv)
     if (!I.data.is_object()) I.data = json::object();
-    for (const char* k : {"rift", "eggs", "end", "portalDye", "dungeons", "structs", "ship", "galaxy", "trail"}) { if (m["st"].contains(k)) I.data[k] = m["st"][k]; else I.data.erase(k); }
+    for (const char* k : {"rift", "eggs", "end", "portalDye", "dungeons", "structs", "ship", "galaxy", "spaceplaces", "derelicts", "trail"}) { if (m["st"].contains(k)) I.data[k] = m["st"][k]; else I.data.erase(k); }
     if (m["st"].contains("galaxy")) setGalaxyRealms(m["st"]["galaxy"]);   // (the open stars' realms as the host handed them out)
     if (m["st"].contains("trail") && m["st"]["trail"].is_object() && m["st"]["trail"].contains("plan") && !trailPlanPinned((i32)I.seed)) setTrailPlan(m["st"]["trail"]["plan"]);   // (the host's fragment trail: gen/trail.h)
   }

@@ -1,5 +1,6 @@
 // gen/galaxy.cpp — see galaxy.h. The star field: a cell's stars are rolled from the world's seed and the cell alone, so
 // any piece of the galaxy is made the same whichever way it's asked for.
+#include "gen/asteroids.h"
 #include "gen/galaxy.h"
 #include "gen/space_bodies.h"
 #include "gen/planet_record.h"
@@ -237,6 +238,7 @@ bool galaxyStar(i32 seed, const std::string& key, GalaxyStar& out) {
 
 std::string galaxySystemKeyOf(const std::string& k) {
   if (k.empty()) return "";
+  { SpacePlaceKey pk; if (parseSpacePlace(k, pk)) return pk.system; }   // (an asteroid field, a derelict: gen/asteroids.h)
   if (k == "home" || k == "waystation") return "home";
   if (k[0] != 's' || k.size() < 2 || !std::isdigit((unsigned char)k[1])) {
     const BodyCard* c = bodyCard(k);

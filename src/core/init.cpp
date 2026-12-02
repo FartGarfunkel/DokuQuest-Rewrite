@@ -19,6 +19,7 @@ bool initCore(const CoreOptions& o) {
   registerShipDebug();   // /ship: the ship for testing (sim/ship_debug.cpp)
   registerTrail();       // the fragment trail: guardians in their arenas, /trail (sim/trail.cpp)
   registerShipSalvage();   // wrecks on the other worlds give up ship parts now and then (sim/ship_salvage.cpp)
+  registerSpacePlaces();   // asteroid fields mined by hand, derelicts, traffic and pirates (sim/space_places.h)
   registerSpaceBasics();   // the four basics from every world off home (sim/space_basics.cpp)
   registerShipBuilder();   // the station workshop's builder (sim/ship_builder.h)
   registerHandBuilder();   // ... and by hand at the build pad (sim/ship_build_hands.h)
@@ -32,6 +33,7 @@ bool initCore(const CoreOptions& o) {
   registerRedstone();
   registerBossKits();   // imported bosses fight by their own attack tables (sim/boss_kit.cpp)
   registerBossBrains();   // the great foes that had no fight of their own (sim/boss_brains.cpp)
+  registerGuardianFights();   // the fragment guardians' comings, phases, great moves and arena devices, over their styles (sim/guardian_fight.cpp)
   registerVillageTheft();   // stealing in villages (sim/village_theft.cpp)
   registerTreasureMaps();   // a treasure map's X and the chest buried there (sim/treasure_maps.cpp)
   registerStrung();         // chains and ropes strung between blocks (sim/strung.cpp)

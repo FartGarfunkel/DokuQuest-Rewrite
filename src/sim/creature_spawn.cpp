@@ -3,6 +3,7 @@
 // colonies (game/husbandry.js), bodies that don't share space (game/crowd.js: not ported by gameplay, so it
 // lives here), item merging (game.js updateEntities), players' status effects; plus registerCreatures().
 // No phantoms, ever.
+#include "gen/derelict_realm.h"
 #include "gen/space_bodies.h"
 #include "sim/weather.h"
 #include "gen/nether_lands.h"
@@ -40,6 +41,7 @@ void registerSnowSentry();
 void registerExtraItems();   // sim/extra_items.cpp
 void registerDrift();      // sim/drift.cpp
 void registerShip();       // sim/ship.cpp
+void registerShipFly();    // sim/ship_fly.cpp
 void registerShipKeel();   // sim/ship_keel.cpp
 void registerStationJobs();   // sim/station_jobs.cpp
 void registerStationFolk();   // sim/station_folk.cpp
@@ -275,7 +277,7 @@ public:
   void spawnMobs(Level& lv, int realm) {
     if (!rule(lv, "mobSpawning") || lv.info.difficulty == "peaceful_all") return;
     if (realm == REALM_DRIFT) return;   // the Drift: only its chickens (sim/drift.cpp)
-    if (realm == REALM_SHIP || isStationRealm(realm)) return;    // your ship, the waystation: nothing spawns aboard
+    if (realm == REALM_SHIP || isStationRealm(realm) || isDerelictRealm(realm)) return;    // your ship, the waystation, a derelict: nothing spawns aboard (a derelict's own: sim/derelict.h)
     if (bodyOfRealm(realm)) return;     // another world of the home system: none of the home world's creatures (its own to come)
     World& w = lv.world(realm);
     std::vector<Entity*> ps = pawnsOf(lv, realm);
@@ -866,7 +868,7 @@ public:
     if (!rule(lv, "mobSpawning")) return;
     const Registry& R = reg();
     for (int realm : realmsWithPlayers(lv)) {
-      if (realm == REALM_SHIP || isStationRealm(realm) || bodyOfRealm(realm)) continue;   // (the ship and the other worlds: no home herds)
+      if (realm == REALM_SHIP || isStationRealm(realm) || isDerelictRealm(realm) || bodyOfRealm(realm)) continue;   // (the ship and the other worlds: no home herds)
       World& w = lv.world(realm);
       std::vector<Entity*> ps = pawnsOf(lv, realm);
       std::vector<Chunk*> todo;
@@ -1083,6 +1085,7 @@ void registerCreatures() {
   registerExtraItems();           // sim/extra_items.cpp: steel bucket, wolf armour, label
   registerDrift();              // sim/drift.cpp: the Drift (its portal, the way there and back, its chickens)
   registerShip();               // sim/ship.cpp: the ship you start aboard, beaming down and back up
+  registerShipFly();            // sim/ship_fly.cpp: the ship flown from its helm: take-off, the air, space, the pulse drive, landing
   registerShipKeel();           // sim/ship_keel.cpp: the build zone round the hull, keel refits
   registerStationJobs();        // sim/station_jobs.cpp: the waystation's job board, its bounties counted
   registerStationFolk();        // sim/station_folk.cpp: the stations' keepers and travellers

@@ -67,6 +67,7 @@ const std::map<std::string, Builder>& builders() {
       {"bunk_item", {bunkItem, 4000}},
       {"kit_locker", {prop::kitLocker, 600}},
       {"wall_lantern", {prop::wallLantern, 600, vec3(-0.5f), vec3(0.5f), true}},
+      {"rift_compass_panel", {prop::riftCompassPanel, 900, vec3(-0.5f), vec3(0.5f), true}},   // (the fragment trail's: assets/prop_rift.cpp)
       {"tool_rack", {prop::toolRackP, 800, vec3(-0.5f), vec3(0.5f), true}},
       // the ship's other interior fittings (assets/prop_ship_fittings.cpp)
       {"medi_pod", {prop::mediPodP, 1200, vec3(-0.5f), vec3(0.5f, 0.82f, 0.5f)}},
