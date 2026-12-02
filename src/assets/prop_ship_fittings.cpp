@@ -16,6 +16,8 @@
 //   mission_radar  hung on the wall: a framed round screen, its range rings and sweep in green, contacts in amber; live, it
 //                  shows the system map (render/ship_screens_layer.cpp: the sun, the worlds on their orbits, the ship, its course)
 //   mini_portal    a short transit tube: a lit floor ring on a plinth, three posts and a crown ring, glass between them
+//   paint_rack     the build pad's paint rack (sim/ship_paint.h): a frame of shelves, paint drums banded in the schemes'
+//                  colours, a spray hose coiled on its hook, a lit swatch strip
 //   holo_shelf     the build pad's shelf of parts (sim/ship_build_hands.h): a pedestal, three raked holo trays one over
 //                  another, a part's lit outline floating over each
 #include "assets/prop_parts.h"
@@ -208,8 +210,30 @@ void holoShelf(Kit& K) {
   upright(K, vec3(0, 0.74f, -0.14f), vec3(0.3f, 0.008f, 0.01f), 0.f, M.amber);
 }
 
+void paintRack(Kit& K) {
+  const Mat M(K);
+  for (float x : {-0.42f, 0.42f}) upright(K, vec3(x, 0.15f, -0.3f), vec3(0.035f, 0.65f, 0.035f), 0.01f, M.light);   // its uprights
+  for (float y : {-0.46f, 0.02f, 0.5f}) upright(K, vec3(0, y, -0.18f), vec3(0.46f, 0.025f, 0.26f), 0.01f, M.dark);  // three shelves
+  const int bands[6] = {M.redc, M.ochre, M.teal, M.redc, M.teal, M.ochre};
+  for (int i = 0; i < 6; i++) {   // paint drums, two shelves of three, each banded in its colour
+    const float x = -0.28f + 0.28f * (float)(i % 3), y = i < 3 ? -0.435f : 0.045f;
+    K.shaft(vec3(x, y, -0.16f), vec3(x, y + 0.3f, -0.16f), 0.11f, 0.11f, M.light, 8);
+    K.shaft(vec3(x, y + 0.1f, -0.16f), vec3(x, y + 0.2f, -0.16f), 0.115f, 0.115f, bands[i], 8);
+    K.shaft(vec3(x, y + 0.3f, -0.16f), vec3(x, y + 0.32f, -0.16f), 0.08f, 0.08f, M.dark, 8);
+  }
+  K.shaft(vec3(0.42f, 0.7f, -0.2f), vec3(0.42f, 0.7f, 0.05f), 0.02f, 0.02f, M.dark, 5);                    // the hose's hook
+  for (int k = 0; k < 6; k++) {   // its coiled hose
+    const float a0 = (float)k / 6.f * 6.2832f, a1 = (float)(k + 1) / 6.f * 6.2832f;
+    K.shaft(vec3(0.42f, 0.55f + std::sin(a0) * 0.12f, -0.05f + std::cos(a0) * 0.12f), vec3(0.42f, 0.55f + std::sin(a1) * 0.12f, -0.05f + std::cos(a1) * 0.12f), 0.018f, 0.018f, M.twill, 4);
+  }
+  const int sw[4] = {M.red, M.amber, M.azure, M.green};
+  for (int i = 0; i < 4; i++) upright(K, vec3(-0.27f + 0.18f * (float)i, 0.62f, 0.09f), vec3(0.07f, 0.05f, 0.006f), 0.f, sw[i]);   // a lit swatch strip
+  upright(K, vec3(0, 0.62f, 0.075f), vec3(0.4f, 0.075f, 0.01f), 0.005f, M.dark);
+}
+
 } // namespace
 
+void paintRackP(Kit& K) { paintRack(K); }
 void holoShelfP(Kit& K) { holoShelf(K); }
 // the mission radar's screen: the system map (kind 3) over its round screen's face
 const std::vector<dq::PropScreen>& radarScreens() {

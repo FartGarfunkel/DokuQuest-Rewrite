@@ -44,7 +44,7 @@ void bunkFootP(lpi::Kit& K); void bunkHeadP(lpi::Kit& K); void bunkTopFootP(lpi:
 void kitLocker(lpi::Kit& K); void wallLantern(lpi::Kit& K); void toolRackP(lpi::Kit& K);
 // the ship's other interior fittings (assets/prop_ship_fittings.cpp)
 void mediPodP(lpi::Kit& K); void wasteUnitP(lpi::Kit& K); void livingWallP(lpi::Kit& K); void cargoRackP(lpi::Kit& K); void maintBenchP(lpi::Kit& K);
-void nutritionUnitP(lpi::Kit& K); void refinerUnitP(lpi::Kit& K); void missionRadarP(lpi::Kit& K); void miniPortalP(lpi::Kit& K); void holoShelfP(lpi::Kit& K);
+void nutritionUnitP(lpi::Kit& K); void refinerUnitP(lpi::Kit& K); void missionRadarP(lpi::Kit& K); void miniPortalP(lpi::Kit& K); void holoShelfP(lpi::Kit& K); void paintRackP(lpi::Kit& K);
 void menuTablet(lpi::Kit& K);   // the tablet the menus are held up on (assets/prop_tablet.cpp)
 void tabletClip(lpi::Kit& K); void tabletStrap(lpi::Kit& K);   // the carabiner it hangs from at the hip, its lanyard
 
@@ -66,6 +66,9 @@ void holoScanP(lpi::Kit& K); void holoShipP(lpi::Kit& K);
 // the air line's props (assets/prop_air.cpp): the tether post, the oxygenator idle and running
 void tetherPostP(lpi::Kit& K); void oxygenatorP(lpi::Kit& K); void oxygenatorOnP(lpi::Kit& K);
 void toolBenchP(lpi::Kit& K);   // the upgrade bench (assets/prop_tool_bench.cpp)
+// the waystone (assets/prop_way.cpp): its lower block, its top (the address ring), the runes' light, the whole for its item
+void waystoneP(lpi::Kit& K); void waystoneTopP(lpi::Kit& K); void waystoneRunesP(lpi::Kit& K); void waystoneItemP(lpi::Kit& K);
+void wayGateBandP(lpi::Kit& K); void wayGateStoneP(lpi::Kit& K);   // its gate's rim of light, one of the rune stones turning round it
 const std::vector<dq::PropScreen>& fabricatorScreens();  // kind 8: what the fabricator's doing
 const std::vector<dq::PropScreen>& holoScanScreens();    // kind 6: the world below
 const std::vector<dq::PropScreen>& holoShipScreens();    // kind 7: the ship's systems

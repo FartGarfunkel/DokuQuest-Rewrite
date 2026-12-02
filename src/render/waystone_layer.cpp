@@ -1,46 +1,38 @@
-// render/waystone_layer.cpp — the waystones (a pillar two blocks tall: tools/port/polish_data.py): the runes cut down the shaft light up on the ones you're attuned to (a glowing inlay over each groove,
-// breathing slowly), violet motes drift up round them, and close by the stone's name stands over it. One you haven't
-// found keeps its runes dark, a mote now and then the only sign it's more than stone. The record of which ones you know
-// is Player::stats["ways"] (sim/travel.h wayKnown); the stone's name and id are its block entity {type:"waystone"}.
+// render/waystone_layer.cpp — the waystones (sim/way_net.h; the stone itself is a low-poly prop drawn by render/prop_layer.cpp,
+// assets/prop_way.cpp) and their gates:
+//   - the runes cut down the shaft, the glyph notches round its address ring and the heart hung in it light up on the ones
+//     you know (the prop "waystone_runes" over the stone, breathing slowly); violet-blue motes drift up round them. One you
+//     haven't found keeps its runes dark, a mote now and then the only sign it's more than stone.
+//   - before a stone you're near, its holo hangs faint over the shaft (its name, a word to touch it); pointed at or taken it
+//     is the live list (ui/world_screens.h, painted by render/world_screens_layer.cpp), so this one steps aside.
+//   - a gate open at a stone (the true portal is render/portal_view.cpp's): a rim of light round the window's oval and twelve
+//     rune stones turning slowly round it; it opens from a point over 0.8 s and closes in 0.65 s (the reference's mini
+//     portal's appear and disappear times), with a flash.
+//   - close by, the stone's name stands over it.
 #include "client/session.h"
 #include "client/app.h"
 #include "render/be_scan.h"
 #include "render/item_layers.h"
+#include "render/content_draw.h"
 #include "assets/voxel.h"
+#include "assets/item_models.h"
+#include "assets/prop_lowpoly.h"
+#include "world/shapes.h"
+#include "world/placement.h"
 #include "sim/travel.h"
-#include "render/land_seat.h"
+#include "sim/way_net.h"
+#include "sim/portals.h"
 #include "core/registry.h"
 #include "ui/theme.h"
+#include "ui/world_canvas.h"
+#include "ui/world_screens.h"
+#include "ui/touch_screen.h"
+#include <set>
 
 namespace dq {
 namespace {
 
-// the glowing inlay over the rune grooves of the shaft's four faces, both blocks: a grid of 1/32 block, 32 x 64 x 32
-// (data/waystone_runes.json: the cells of the "waystone_rune" tile, 16 x 16, y down, a block pixel each)
-bool buildRuneGrid(VoxelGrid& g) {
-  const std::optional<json> jf = readJson(dataDir() / "waystone_runes.json");
-  if (!jf || !jf->is_object() || !jf->contains("cells")) return false;
-  const json& j = *jf;
-  g.resize(ivec3(32, 64, 32));
-  const u32 lit = voxRGBA(170, 236, 255), core = voxRGBA(236, 252, 255);
-  for (auto& c : j["cells"]) {
-    const int cx = c[0].get<int>(), cy = c[1].get<int>();
-    const int ypx = 15 - cy;   // the cell's block pixel from the bottom (v = 16 - y)
-    for (int half = 0; half < 2; half++) {   // the lower block's shaft is y 5..16, the upper's 0..9 (the cap above)
-      if (half == 0 ? ypx < 5 : ypx >= 9) continue;
-      const int y0 = half * 32 + ypx * 2;
-      for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) {
-        const int y = y0 + b;
-        const u32 col = (a + b) % 2 ? lit : core;
-        g.set(26, y, 2 * (15 - cx) + a, col);   // +x: u = 16 - z
-        g.set(5, y, 2 * cx + a, col);           // -x: u = z
-        g.set(2 * cx + a, y, 26, col);          // +z: u = x
-        g.set(2 * (15 - cx) + a, y, 5, col);    // -z: u = 16 - x
-      }
-    }
-  }
-  return true;
-}
+constexpr float OPEN_SECS = 0.8f, CLOSE_SECS = 0.65f;
 
 class WaystoneLayer : public RenderLayer {
 public:
@@ -57,10 +49,28 @@ public:
       stones.clear();
       forBlockEntities(w, s.frame, 40.f, [&](const Chunk&, json& e, int x, int y, int z) {
         if (e.value("type", "") != "waystone" || w.getBlock(x, y, z) != lower) return;
-        Stone st; st.at = ivec3(x, y, z); st.name = e.value("name", std::string("A waystone"));
-        st.known = wayKnown(*s.player, wayIdAt(w, x, y, z));
+        Stone st; st.at = ivec3(x, y, z);
+        st.id = wayIdAt(w, x, y, z);
+        WayStone ws;
+        st.name = wayStone(*s.level, st.id, ws, s.player) ? ws.name : e.value("name", std::string("A waystone"));
+        st.known = wayKnows(*s.player, st.id) || wayKnown(*s.player, st.id);
         stones.push_back(st);
       });
+    }
+    // the gates in this realm: opening, standing, closing
+    std::set<std::string> now;
+    if (PortalSystem* ps = portalSystem(*s.level))
+      for (const PortalWindow& pw : ps->windows(s.player->realm)) {
+        if (!pw.round || pw.key.rfind("rift:way:", 0) != 0) continue;
+        now.insert(pw.key);
+        Gate& g = gates[pw.key];
+        if (g.born < 0) { g.born = time; flash(s, pw); }
+        g.c = pw.c; g.n = pw.n; g.along = pw.along; g.closing = -1;
+      }
+    for (auto it = gates.begin(); it != gates.end();) {
+      if (!now.count(it->first) && it->second.closing < 0) it->second.closing = time;
+      if (it->second.closing >= 0 && time - it->second.closing > CLOSE_SECS) { it = gates.erase(it); continue; }
+      ++it;
     }
     moteAcc += dt;
     if (moteAcc < 0.06) return;
@@ -76,32 +86,91 @@ public:
         {{"vel", {std::cos(a) * 0.1f, 0.25f + frand() * 0.3f, std::sin(a) * 0.1f}}, {"life", 1.4f + frand() * 0.8f}, {"size", 0.05f + frand() * 0.03f},
          {"glow", true}, {"grav", 0}, {"shrink", true}});
     }
-  }
-  void drawOpaque(GameSession& s, const FrameCtx& f) override {
-    bool any = false;
-    for (auto& st : stones) if (st.known) any = true;
-    if (!any) return;
-    if (!runes) {
-      runes = std::make_unique<VoxelMeshGL>();
-      VoxelGrid g; VoxelMeshData d;
-      if (buildRuneGrid(g)) { buildVoxelMesh(g, d); runes->upload(d); }
+    // a gate's motes, drawn in at its rim
+    for (auto& [k, g] : gates) {
+      if (g.closing >= 0 || glm::distance(vec3(g.c), cam) > 32.f || frand() > 0.7f) continue;
+      const float a = frand() * TAU;
+      const vec3 at = vec3(g.c) + g.along * (std::sin(a) * WAY_GATE_W * 0.55f) + vec3(0, std::cos(a) * WAY_GATE_H * 0.55f, 0);
+      lv.fx->particles("mana_arcane", at, 1, {{"vel", {-std::sin(a) * g.along.x * 0.4f, -std::cos(a) * 0.4f, -std::sin(a) * g.along.z * 0.4f}}, {"life", 0.9f},
+                                             {"size", 0.05f}, {"glow", true}, {"grav", 0}, {"shrink", true}});
     }
-    if (!runes->ready()) return;
+  }
+
+  void drawOpaque(GameSession& s, const FrameCtx& f) override {
+    if (f.portalDepth > 0 || !s.player) return;   // (a window's far side: its own realm's stones aren't ours to scan)
+    World& w = s.world();
     VoxelRenderer& VR = voxelRenderer();
     bool begun = false;
     const float breath = 0.5f + 0.5f * std::sin((float)time * 1.6f);
-    for (auto& st : stones) {
-      if (!st.known) continue;
-      const vec3 rel = f.cam.rel(glm::dvec3(st.at.x, st.at.y, st.at.z));
-      if (!f.cam.frustum.sphere(rel + vec3(0.5f, 1, 0.5f), 1.4f)) continue;
+    // the runes' light on the stones you know
+    const VoxelModel& runes = itemModel("prop:waystone_runes");
+    if (runes.ready())
+      for (auto& st : stones) {
+        if (!st.known) continue;
+        const vec3 rel = f.cam.rel(glm::dvec3(st.at.x, st.at.y, st.at.z));
+        if (!f.cam.frustum.sphere(rel + vec3(0.5f, 1, 0.5f), 1.4f)) continue;
+        if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
+        VR.draw(runes.gl, cellMatrix(w, st.at, rel) * runes.matrix(), VoxelLight{1, 1}, vec4(0.85f, 0.97f, 1.f, 0.1f + 0.3f * breath));
+      }
+    // the gates' rims and their turning stones
+    const VoxelModel& band = itemModel("prop:way_gate_band");
+    const VoxelModel& rune = itemModel("prop:way_gate_stone");
+    for (auto& [k, g] : gates) {
+      const float open = g.closing >= 0 ? 1.f - std::min(1.f, (float)(time - g.closing) / CLOSE_SECS) : std::min(1.f, (float)(time - g.born) / OPEN_SECS);
+      const float e = open * open * (3 - 2 * open);
+      if (e <= 0.001f) continue;
+      const vec3 rel = f.cam.rel(g.c);
+      if (!f.cam.frustum.sphere(rel, 2.4f)) continue;
+      const float yaw = std::atan2(g.n.x, g.n.z);
+      const mat4 M = glm::rotate(glm::translate(mat4(1), rel), yaw, vec3(0, 1, 0));
       if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
-      // (on Smooth land the stone is drawn set down on the land: render/mesher.cpp seats it by the land under its foot, the
-      //  lowest of its corners as drawn, half a block under its middle at most; its runes with it)
-      const float sy = landSeatOffset(s.world(), st.at);
-      VR.draw(*runes, glm::scale(glm::translate(mat4(1), rel + vec3(0, sy, 0)), vec3(1.f / 32)), VoxelLight{1, 1}, vec4(0.85f, 0.97f, 1.f, 0.15f + 0.3f * breath));
+      if (band.ready()) VR.draw(band.gl, M * glm::scale(mat4(1), vec3(e, e, 1)) * band.matrix(), VoxelLight{1, 1}, vec4(0.9f, 0.98f, 1.f, 0.15f * breath));
+      if (rune.ready())
+        for (int i = 0; i < 12; i++) {
+          const float a = (i + 0.5f) / 12.f * TAU + (float)time * 0.25f;
+          const vec3 at(std::sin(a) * (WAY_GATE_W * 0.5f + 0.32f) * e, std::cos(a) * (WAY_GATE_H * 0.5f + 0.32f) * e, 0);
+          const mat4 R = glm::rotate(glm::translate(M, at), -a, vec3(0, 0, 1));
+          const u8 l = w.getLight(ifloor(g.c.x), ifloor(g.c.y), ifloor(g.c.z));
+          VR.draw(rune.gl, R * glm::scale(mat4(1), vec3(e)) * rune.matrix(), VoxelLight{std::max(0.35f, (l >> 4) / 15.f), std::max(0.4f, (l & 15) / 15.f)});
+        }
     }
     if (begun) VR.end();
   }
+
+  void drawTranslucent(GameSession& s, const FrameCtx& f) override {
+    if (f.portalDepth > 0 || !s.player || !worldScreensOn(s.app)) return;
+    // the holo, faint, before a stone you're near (the live one steps in when you point at it)
+    ContentDraw& cd = contentDraw();
+    bool begun = false;
+    const vec3 me = s.player->pos;
+    World& w = s.world();
+    for (auto& st : stones) {
+      const vec3 foot = vec3(st.at) + vec3(0.5f, 0, 0.5f);
+      const float d = glm::distance(foot, me);
+      if (d > 7.f || worldScreenCovers(st.at, -1)) continue;
+      const int facing = w.getMeta(st.at.x, st.at.y, st.at.z) & 3;
+      const vec3 fr = wayFront(facing);
+      if (glm::dot(me - foot, fr) < 0.2f) continue;   // (from behind: nothing)
+      vec3 hc, hr, hu; wayHoloFace(facing, hc, hr, hu);
+      const CanvasPic pic = canvasPaint("way:" + st.id, std::hash<std::string>()(st.name) + (st.known ? 1 : 0), 360, 250, [&](ImDrawList* dl, ImVec2) {
+        TouchUi ui; ui.dl = dl; ui.size = vec2(360, 250); ui.th = themeHolo(); ui.time = 0;
+        ui.begin(); ui.background();
+        ui.text(vec2(10, 10), st.name, ui.th.hot, 1.3f);
+        ui.line(vec2(10, 32), vec2(350, 32), ui.th.dim, 200);
+        ui.text(vec2(10, 42), st.known ? "ATTUNED" : "NOT YET ATTUNED", st.known ? ui.th.good : ui.th.dim);
+        ui.wrap(vec2(10, 66), 340, "TOUCH TO CHOOSE A WAYSTONE YOU KNOW. A GATE OPENS BESIDE THE STONE: WALK THROUGH.", ui.th.ink, 1, 6, 16);
+      });
+      if (!pic.tex) continue;
+      const float alpha = std::clamp((7.f - d) / 3.f, 0.f, 1.f) * 0.75f;
+      mat4 M(1);   // (the picture's quad is -0.5..0.5: twice the half sizes)
+      M[0] = vec4(hr * 2.f, 0); M[1] = vec4(hu * 2.f, 0); M[2] = vec4(glm::normalize(glm::cross(hr, hu)), 0);
+      M[3] = vec4(f.cam.rel(glm::dvec3(st.at)) + hc, 1);
+      if (!begun) { if (!cd.begin(f, f.cam.viewProj)) return; begun = true; }
+      cd.picture(pic.tex, M, vec4(0, 1, 1, 0), vec4(1, 1, 1, alpha), vec2(1, 1), false);
+    }
+    if (begun) cd.end();
+  }
+
   void drawHud(GameSession& s) override {   // the stone's name over it, up close
     if (!s.player || s.hudHidden || stones.empty()) return;
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
@@ -123,10 +192,26 @@ public:
   }
 
 private:
-  struct Stone { ivec3 at; std::string name; bool known = false; };
+  struct Stone { ivec3 at; std::string id, name; bool known = false; };
+  struct Gate { double born = -1, closing = -1; glm::dvec3 c{0}; vec3 n{0, 0, 1}, along{1, 0, 0}; };
   std::vector<Stone> stones;
-  std::unique_ptr<VoxelMeshGL> runes;
+  std::map<std::string, Gate> gates;
   double time = 0, scanT = 0, moteAcc = 0;
+
+  // where the stone's prop is drawn (render/prop_layer.cpp's way: its turn, a slab under it, as it was set down)
+  static mat4 cellMatrix(World& w, ivec3 p, vec3 rel) {
+    const BlockId b = w.getBlock(p.x, p.y, p.z);
+    const WorldShapeNb nb(w, p.x, p.y, p.z);
+    return glm::translate(mat4(1), rel) * propCellMatrix(w.placeRec(p.x, p.y, p.z), sinkOffset(b, nb), propMeta(false, w.getMeta(p.x, p.y, p.z)));
+  }
+  void flash(GameSession& s, const PortalWindow& pw) {   // a gate opening: a burst of light at its middle
+    if (!s.level || !s.level->fx) return;
+    for (int i = 0; i < 40; i++) {
+      const float a = i / 40.f * TAU;
+      const vec3 dir = pw.along * std::sin(a) + vec3(0, std::cos(a), 0);
+      s.level->fx->particles("mana_arcane", vec3(pw.c), 1, {{"vel", {dir.x * 2.2f, dir.y * 2.2f, dir.z * 2.2f}}, {"life", 0.8f}, {"size", 0.09f}, {"glow", true}, {"grav", 0}, {"shrink", true}});
+    }
+  }
 };
 
 } // namespace

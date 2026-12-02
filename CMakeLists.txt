@@ -253,6 +253,12 @@ add_test(NAME procgen COMMAND test_procgen)
 add_dependencies(test_procgen dq_runtime_data)
 # The endless galaxy (tools/test_galaxy.cpp, gen/galaxy.h): the near stars as they were, the same address the same system,
 # density and colours, neighbours in a base jump, the bands toward the centre, the jump range, the realm allocator.
+# The waystones' network across the universe (tools/test_waystones.cpp, sim/way_net.h): the address, one to a base, the
+# list and its costs, a gate from home to the Moon walked through both ways, the station's stone, the ship's, a save.
+add_executable(test_waystones tools/test_waystones.cpp)
+target_link_libraries(test_waystones PRIVATE dqcore)
+add_test(NAME waystones COMMAND test_waystones)
+add_dependencies(test_waystones dq_runtime_data)
 add_executable(test_galaxy tools/test_galaxy.cpp)
 target_link_libraries(test_galaxy PRIVATE dqcore)
 add_test(NAME galaxy COMMAND test_galaxy)

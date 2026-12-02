@@ -591,7 +591,7 @@ void drawSkinFigure(const Creature& m, vec3 pos, float yaw, World& w, const Fram
 
 void CreatureLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
   if (!s.player) return;
-  World& w = s.world();
+  World& w = s.level->world(f.cam.realm);   // (the player's realm, or a portal window's)
   CreatureDraw& D = creatureDraw();
   if (!D.begin(f)) return;
   bool skinBegun = false;   // the voxelRenderer batch for skin mobs (separate from CreatureDraw's)
@@ -600,7 +600,7 @@ void CreatureLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
   float maxD = std::min(128.f, (float)s.app.settings.renderDist * 16);
   for (auto& up : s.level->entities()) {
     Entity& e = *up;
-    if (e.removed || e.realm != s.player->realm) continue;
+    if (e.removed || e.realm != f.cam.realm) continue;
     Interp ip = interp(e, a);
     vec3 rel = f.cam.rel(glm::dvec3(ip.pos));
     if (glm::dot(rel, rel) > maxD * maxD && !(e.type == "wither_storm" && glm::dot(rel, rel) < 480.f * 480.f)) continue;   // (a Storm is seen from afar)
@@ -900,7 +900,7 @@ void CreatureLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
 
 void CreatureLayer::drawTranslucent(GameSession& s, const FrameCtx& f) {
   if (!s.player) return;
-  World& w = s.world();
+  World& w = s.level->world(f.cam.realm);
   CreatureDraw& D = creatureDraw();
   if (!D.begin(f)) return;
   glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -909,7 +909,7 @@ void CreatureLayer::drawTranslucent(GameSession& s, const FrameCtx& f) {
   SmallMeshes& S = small();
   for (auto& up : s.level->entities()) {
     auto* m = dynamic_cast<Creature*>(up.get());
-    if (!m || m->removed || m->realm != s.player->realm || m->mats.empty()) continue;
+    if (!m || m->removed || m->realm != f.cam.realm || m->mats.empty()) continue;
     if (m->deathTime > 0 && clientRagdolls().find(m->id)) continue;
     Interp ip = interp(*m, a);
     vec3 rel = f.cam.rel(glm::dvec3(ip.pos));
