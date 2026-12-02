@@ -1,0 +1,580 @@
+{
+ "_doc": "How the settlements' rooms are dressed with the small things (tools/port/interiors.py; gen/settlements.cpp dressRoom): by kind of room its tables' things, its wall shelves, its corners, what hangs from its beams, how much its walls have grown over and its webs; each people's leaning (how green, what colour their glowcaps and crystals glow, what they keep more of). glow_mush / glow_crystals: the people's colour.",
+ "version": 1,
+ "kinds": {
+  "tavern": {
+   "table": [
+    "iv_tt_drinks",
+    "iv_tt_meal",
+    "iv_tt_drinks",
+    "iv_tt_kitchen"
+   ],
+   "top": [
+    "iv_ts_bottles",
+    "iv_ts_lantern",
+    "iv_ts_candle"
+   ],
+   "shelf": [
+    "iv_sh_plates",
+    "iv_sh_jars",
+    "iv_sh_food"
+   ],
+   "floor": [
+    "iv_fl_jars",
+    "iv_fl_baskets",
+    "iv_fl_barrel_open"
+   ],
+   "hang": [
+    "iv_cl_herbs",
+    "iv_cl_sausages",
+    "iv_cl_pots",
+    "iv_cl_lantern"
+   ],
+   "sconce": 0.3,
+   "tableP": 0.95,
+   "topP": 0.7,
+   "shelfP": 0.7,
+   "floorP": 0.6,
+   "hangP": 0.15,
+   "growth": 0.08,
+   "webs": 0.15
+  },
+  "hall": {
+   "table": [
+    "iv_tt_meal",
+    "iv_tt_books",
+    "iv_tt_drinks"
+   ],
+   "top": [
+    "iv_ts_candle",
+    "iv_ts_lantern"
+   ],
+   "shelf": [
+    "iv_sh_books",
+    "iv_sh_plates",
+    "iv_sh_jars"
+   ],
+   "floor": [
+    "iv_fl_jars",
+    "iv_fl_books"
+   ],
+   "hang": [
+    "iv_cl_lantern",
+    "iv_cl_chandelier"
+   ],
+   "sconce": 0.3,
+   "tableP": 0.95,
+   "topP": 0.7,
+   "shelfP": 0.65,
+   "floorP": 0.5,
+   "hangP": 0.1,
+   "growth": 0.05,
+   "webs": 0.1
+  },
+  "workshop": {
+   "table": [
+    "iv_tt_smith"
+   ],
+   "top": [
+    "iv_ts_bottles",
+    "iv_ts_candle"
+   ],
+   "shelf": [
+    "iv_sh_tools",
+    "iv_sh_jars",
+    "iv_sh_tools"
+   ],
+   "floor": [
+    "iv_fl_jars",
+    "iv_fl_baskets"
+   ],
+   "hang": [
+    "iv_cl_lantern",
+    "iv_cl_pots"
+   ],
+   "sconce": 0.1,
+   "tableP": 0.95,
+   "topP": 0.6,
+   "shelfP": 0.7,
+   "floorP": 0.6,
+   "hangP": 0.12,
+   "growth": 0.1,
+   "webs": 0.5,
+   "dark": 0.25
+  },
+  "storehouse": {
+   "table": [
+    "iv_tt_store"
+   ],
+   "top": [
+    "iv_ts_candle",
+    "iv_ts_bottles"
+   ],
+   "shelf": [
+    "iv_sh_jars",
+    "iv_sh_food",
+    "iv_sh_jars"
+   ],
+   "floor": [
+    "iv_fl_jars",
+    "iv_fl_baskets",
+    "iv_fl_barrel_open"
+   ],
+   "hang": [
+    "iv_cl_sausages",
+    "iv_cl_herbs",
+    "iv_cl_lantern"
+   ],
+   "sconce": 0.1,
+   "tableP": 0.95,
+   "topP": 0.7,
+   "shelfP": 0.8,
+   "floorP": 0.7,
+   "hangP": 0.15,
+   "growth": 0.25,
+   "webs": 0.8,
+   "dark": 0.45
+  },
+  "shrine": {
+   "table": [
+    "iv_tt_books"
+   ],
+   "top": [
+    "iv_ts_candle"
+   ],
+   "shelf": [
+    "iv_sh_books"
+   ],
+   "floor": [
+    "iv_fl_books",
+    "iv_fl_jars"
+   ],
+   "hang": [
+    "iv_cl_lantern"
+   ],
+   "sconce": 0.5,
+   "tableP": 0.95,
+   "topP": 0.7,
+   "shelfP": 0.5,
+   "floorP": 0.5,
+   "hangP": 0.05,
+   "growth": 0.2,
+   "webs": 0.3,
+   "dark": 0.2
+  },
+  "crypt": {
+   "table": [
+    "iv_tt_crypt"
+   ],
+   "top": [
+    "iv_ts_candle"
+   ],
+   "shelf": [
+    "iv_sh_books",
+    "iv_sh_jars"
+   ],
+   "floor": [
+    "iv_fl_skulls",
+    "iv_fl_jars",
+    "glow_mush",
+    "iv_fl_moss"
+   ],
+   "hang": [
+    "iv_cl_lantern"
+   ],
+   "sconce": 0.4,
+   "tableP": 0.95,
+   "topP": 0.8,
+   "shelfP": 0.5,
+   "floorP": 0.7,
+   "hangP": 0.04,
+   "growth": 0.85,
+   "webs": 1.0,
+   "fungus": 0.35,
+   "dark": 0.55,
+   "floorMoss": 0.3
+  },
+  "alchemy": {
+   "table": [
+    "iv_tt_alchemy",
+    "iv_tt_books"
+   ],
+   "top": [
+    "iv_ts_bottles",
+    "iv_ts_candle"
+   ],
+   "shelf": [
+    "iv_sh_potions",
+    "iv_sh_jars",
+    "iv_sh_potions"
+   ],
+   "floor": [
+    "iv_fl_jars",
+    "glow_mush",
+    "iv_fl_baskets"
+   ],
+   "hang": [
+    "iv_cl_herbs",
+    "iv_cl_herbs",
+    "iv_cl_lantern"
+   ],
+   "sconce": 0.2,
+   "tableP": 0.95,
+   "topP": 0.7,
+   "shelfP": 0.8,
+   "floorP": 0.65,
+   "hangP": 0.25,
+   "growth": 0.35,
+   "webs": 0.4,
+   "fungus": 0.2,
+   "dark": 0.2
+  },
+  "mage": {
+   "table": [
+    "iv_tt_mage",
+    "iv_tt_books"
+   ],
+   "top": [
+    "iv_ts_candle",
+    "iv_ts_lantern"
+   ],
+   "shelf": [
+    "iv_sh_books",
+    "iv_sh_crystals",
+    "iv_sh_potions",
+    "iv_sh_books"
+   ],
+   "floor": [
+    "iv_fl_books",
+    "glow_crystals",
+    "iv_fl_jars"
+   ],
+   "hang": [
+    "iv_cl_lantern"
+   ],
+   "sconce": 0.3,
+   "tableP": 0.95,
+   "topP": 0.7,
+   "shelfP": 0.8,
+   "floorP": 0.65,
+   "hangP": 0.05,
+   "growth": 0.25,
+   "webs": 0.4,
+   "fungus": 0.15,
+   "dark": 0.35
+  },
+  "house": {
+   "table": [
+    "iv_tt_meal",
+    "iv_tt_kitchen",
+    "iv_tt_drinks"
+   ],
+   "top": [
+    "iv_ts_candle",
+    "iv_ts_bottles"
+   ],
+   "shelf": [
+    "iv_sh_jars",
+    "iv_sh_plates",
+    "iv_sh_food",
+    "iv_sh_books"
+   ],
+   "floor": [
+    "iv_fl_baskets",
+    "iv_fl_jars",
+    "iv_fl_books"
+   ],
+   "hang": [
+    "iv_cl_herbs",
+    "iv_cl_sausages",
+    "iv_cl_pots"
+   ],
+   "sconce": 0.15,
+   "tableP": 0.95,
+   "topP": 0.6,
+   "shelfP": 0.65,
+   "floorP": 0.55,
+   "hangP": 0.15,
+   "growth": 0.06,
+   "webs": 0.1
+  },
+  "tavern_small": {
+   "table": [
+    "iv_tt_drinks",
+    "iv_tt_meal",
+    "iv_tt_drinks",
+    "iv_tt_kitchen"
+   ],
+   "top": [
+    "iv_ts_bottles",
+    "iv_ts_lantern",
+    "iv_ts_candle"
+   ],
+   "shelf": [
+    "iv_sh_plates",
+    "iv_sh_jars",
+    "iv_sh_food"
+   ],
+   "floor": [
+    "iv_fl_jars",
+    "iv_fl_baskets",
+    "iv_fl_barrel_open"
+   ],
+   "hang": [
+    "iv_cl_herbs",
+    "iv_cl_sausages",
+    "iv_cl_pots",
+    "iv_cl_lantern"
+   ],
+   "sconce": 0.3,
+   "tableP": 0.95,
+   "topP": 0.7,
+   "shelfP": 0.7,
+   "floorP": 0.6,
+   "hangP": 0.15,
+   "growth": 0.08,
+   "webs": 0.15
+  },
+  "hall_small": {
+   "table": [
+    "iv_tt_meal",
+    "iv_tt_books",
+    "iv_tt_drinks"
+   ],
+   "top": [
+    "iv_ts_candle",
+    "iv_ts_lantern"
+   ],
+   "shelf": [
+    "iv_sh_books",
+    "iv_sh_plates",
+    "iv_sh_jars"
+   ],
+   "floor": [
+    "iv_fl_jars",
+    "iv_fl_books"
+   ],
+   "hang": [
+    "iv_cl_lantern",
+    "iv_cl_chandelier"
+   ],
+   "sconce": 0.3,
+   "tableP": 0.95,
+   "topP": 0.7,
+   "shelfP": 0.65,
+   "floorP": 0.5,
+   "hangP": 0.1,
+   "growth": 0.05,
+   "webs": 0.1
+  },
+  "house_l": {
+   "table": [
+    "iv_tt_meal",
+    "iv_tt_kitchen",
+    "iv_tt_drinks"
+   ],
+   "top": [
+    "iv_ts_candle",
+    "iv_ts_bottles"
+   ],
+   "shelf": [
+    "iv_sh_jars",
+    "iv_sh_plates",
+    "iv_sh_food",
+    "iv_sh_books"
+   ],
+   "floor": [
+    "iv_fl_baskets",
+    "iv_fl_jars",
+    "iv_fl_books"
+   ],
+   "hang": [
+    "iv_cl_herbs",
+    "iv_cl_sausages",
+    "iv_cl_pots"
+   ],
+   "sconce": 0.15,
+   "tableP": 0.95,
+   "topP": 0.6,
+   "shelfP": 0.65,
+   "floorP": 0.55,
+   "hangP": 0.15,
+   "growth": 0.06,
+   "webs": 0.1
+  }
+ },
+ "peoples": {
+  "human": {
+   "green": 1.0,
+   "glow": "green"
+  },
+  "elf": {
+   "green": 1.4,
+   "glow": "blue",
+   "more": {
+    "shelf": [
+     "iv_sh_books",
+     "iv_sh_crystals"
+    ]
+   }
+  },
+  "dwarf": {
+   "green": 0.6,
+   "glow": "blue",
+   "more": {
+    "table": [
+     "iv_tt_smith",
+     "iv_tt_drinks"
+    ],
+    "floor": [
+     "glow_crystals"
+    ]
+   }
+  },
+  "halfling": {
+   "green": 1.2,
+   "glow": "green",
+   "more": {
+    "table": [
+     "iv_tt_meal",
+     "iv_tt_kitchen"
+    ],
+    "shelf": [
+     "iv_sh_food",
+     "iv_sh_jars"
+    ],
+    "hang": [
+     "iv_cl_sausages",
+     "iv_cl_herbs"
+    ]
+   }
+  },
+  "gnome": {
+   "green": 0.9,
+   "glow": "violet",
+   "more": {
+    "shelf": [
+     "iv_sh_crystals",
+     "iv_sh_tools"
+    ],
+    "floor": [
+     "glow_crystals"
+    ]
+   }
+  },
+  "goliath": {
+   "green": 0.6,
+   "glow": "blue",
+   "more": {
+    "table": [
+     "iv_tt_drinks"
+    ],
+    "floor": [
+     "iv_fl_skulls"
+    ]
+   }
+  },
+  "plumed": {
+   "green": 0.8,
+   "glow": "violet",
+   "more": {
+    "floor": [
+     "iv_fl_baskets"
+    ]
+   }
+  },
+  "leafkin": {
+   "green": 2.4,
+   "glow": "green",
+   "more": {
+    "floor": [
+     "glow_mush",
+     "iv_fl_moss"
+    ],
+    "hang": [
+     "iv_cl_herbs"
+    ]
+   }
+  },
+  "vulpin": {
+   "green": 1.0,
+   "glow": "violet",
+   "more": {
+    "shelf": [
+     "iv_sh_books"
+    ]
+   }
+  },
+  "simian": {
+   "green": 1.3,
+   "glow": "green",
+   "more": {
+    "floor": [
+     "iv_fl_baskets",
+     "iv_fl_barrel_open"
+    ]
+   }
+  },
+  "frogkin": {
+   "green": 2.6,
+   "glow": "green",
+   "more": {
+    "floor": [
+     "glow_mush",
+     "iv_fl_moss"
+    ],
+    "shelf": [
+     "iv_sh_potions"
+    ]
+   }
+  },
+  "finfolk": {
+   "green": 1.6,
+   "glow": "blue",
+   "more": {
+    "floor": [
+     "glow_crystals"
+    ]
+   }
+  },
+  "automaton": {
+   "green": 0.3,
+   "glow": "blue",
+   "more": {
+    "shelf": [
+     "iv_sh_tools"
+    ],
+    "table": [
+     "iv_tt_smith"
+    ]
+   }
+  }
+ },
+ "glows": {
+  "green": [
+   0.45,
+   1.0,
+   0.52
+  ],
+  "blue": [
+   0.42,
+   0.68,
+   1.0
+  ],
+  "violet": [
+   0.76,
+   0.5,
+   1.0
+  ]
+ },
+ "age": {
+  "stone_bricks": [
+   "mossy_stone_bricks",
+   "cracked_stone_bricks",
+   "mossy_stone_bricks"
+  ],
+  "cobblestone": [
+   "mossy_cobblestone"
+  ]
+ }
+}
