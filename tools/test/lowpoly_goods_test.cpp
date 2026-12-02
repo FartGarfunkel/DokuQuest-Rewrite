@@ -12,6 +12,7 @@
 #include "assets/tileset.h"
 #include "core/registry.h"
 #include "core/init.h"
+#include "core/tool_parts.h"
 #include "common/fs.h"
 #include <set>
 #include <map>
@@ -77,9 +78,9 @@ static const std::map<std::string, std::string>& exceptions() {
   };
   return E;
 }
-// the ships of hundreds of boxes: past an item's budget in planes, they keep the voxel model of the very boxes the world draws
+// a boat of hundreds of boxes: past an item's budget in planes, it keeps the voxel model of the very boxes the world draws
 static const std::set<std::string>& bigShips() {
-  static const std::set<std::string> S = {"sailboat", "sailing_ship", "galleon"};
+  static const std::set<std::string> S = {"sailboat"};   // (its sail is a hundred little boxes)
   return S;
 }
 static bool noPicture(const std::string& k) {   // (an item with no picture in these tiles: nothing to build in either look)
@@ -106,7 +107,7 @@ static void checkCoverage() {
   for (size_t i = 0; i < voxel.size() && i < 40; i++) printf("       (still voxels: %s)\n", voxel[i].c_str());
   CHECK(voxel.empty(), "no goods item is left a voxel model (%zu are)", voxel.size());
   CHECK(n["goods"] >= 450, "the goods are ours: %d items", n["goods"]);
-  for (const std::string& k : bigShips()) printf("       exception: %s (a ship of hundreds of boxes: the voxel model of the boxes the world draws)\n", k.c_str());
+  for (const std::string& k : bigShips()) printf("       exception: %s (its sail a hundred little boxes: the voxel model of the boxes the world draws)\n", k.c_str());
   int discOk = 0; for (auto& k : discs) if (goodsItemKey(k)) discOk++;
   CHECK(discs.size() >= 12 && discOk == (int)discs.size(), "every music disc is ours (%d of %zu)", discOk, discs.size());
   for (auto& [k, why] : exceptions()) printf("       exception: %s (%s)\n", k.c_str(), why.c_str());
@@ -214,6 +215,32 @@ static void checkPicture(const char* label) {
   CHECK(!off && n > 350, "%d models are painted in their own pictures' colours (%d not)", n, off);
 }
 
+// an ingot or a head of some makeup ("mc:<item>:<material>", a cast or forged one): the low-poly model, its metal recoloured
+// to the material as the voxel model's is
+static void checkCast() {
+  printf("-- an ingot or a head of some makeup is the low-poly one in its material's colour\n");
+  for (const char* k : {"mc:iron_ingot:bronze", "mc:iron_ingot:copper", "mc:metal_knife_head:gold", "mc:metal_sheet:silver"}) {
+    VoxelModel m, plain;
+    const std::string base = std::string(k).substr(3, std::string(k).find(':', 3) - 3), mat = std::string(k).substr(std::string(k).find(':', 3) + 1);
+    if (!build(k, m, 1) || !lowPoly(m) || !lowPolyItemKey(k)) { CHECK(false, "%s is low-poly", k); continue; }
+    build(base, plain, 1);
+    auto mean = [](const VoxelModel& v) {
+      vec3 c(0); float w = 0;
+      for (size_t q = 0; q < v.data.quads(); q++) {
+        const VoxelVertex* x = &v.data.verts[q * 4];
+        if (face(x[0]) != VOXEL_FACE_TEX || !v.data.tex) continue;
+        vec2 uv(0); for (int i = 0; i < 4; i++) uv += voxelUV(x[i].rgba);
+        const u8* t = v.data.tex->at((int)std::floor(uv.x * 0.25f), (int)std::floor(uv.y * 0.25f));
+        c += vec3(t[0], t[1], t[2]); w++;
+      }
+      return w > 0 ? c / w : c;
+    };
+    auto chroma = [](vec3 c) { const float s = c.x + c.y + c.z; return s > 1e-3f ? c / s : vec3(1.f / 3); };
+    const vec3 want = chroma(materialPaint(mat).base * 255.f), got = chroma(mean(m)), was = chroma(mean(plain));
+    CHECK(glm::length(got - want) < glm::length(was - want) && glm::length(got - want) < 0.08f, "%s: low-poly, in %s's colour (%.3f from it; the plain one %.3f)", k, mat.c_str(), glm::length(got - want), glm::length(was - want));
+  }
+}
+
 static void checkVoxelLook() {
   printf("-- the voxel look is unchanged\n");
   int changed = 0, n = 0;
@@ -277,6 +304,7 @@ int main(int argc, char** argv) {
   checkBuilds("the built-in pack");
   checkPicture("the built-in pack");
   checkPlanes();
+  checkCast();
   checkVoxelLook();
   printf("%d passed, %d failed\n", passes, fails);
   return fails;

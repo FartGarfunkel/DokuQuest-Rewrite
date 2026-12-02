@@ -405,9 +405,27 @@ const json* specOf(const ItemDef* d) {
 
 using namespace lpg;
 
-bool goodsItemKey(const std::string& key) { return specOf(reg().item(key)) != nullptr; }
+namespace {
+// "mc:<item>:<material>": an ingot or a head of some makeup (core/tool_parts.h partToolModelKey), its metal that material's
+bool castKey(const std::string& key, std::string& item, std::string& mat) {
+  if (key.size() < 4 || key.compare(0, 3, "mc:") != 0) return false;
+  const size_t a = key.find(':', 3);
+  if (a == std::string::npos) return false;
+  item = key.substr(3, a - 3); mat = key.substr(a + 1);
+  return true;
+}
+}  // namespace
 
-bool buildGoodsItem(const std::string& key, const TileSet& ts, VoxelModel& out) {
+bool goodsItemKey(const std::string& key) {
+  std::string item, mat;
+  if (castKey(key, item, mat)) return specOf(reg().item(item)) != nullptr;
+  return specOf(reg().item(key)) != nullptr;
+}
+
+bool buildGoodsItem(const std::string& keyIn, const TileSet& ts, VoxelModel& out) {
+  std::string key = keyIn, castMat;
+  MixSpec cast;
+  { std::string item; if (castKey(keyIn, item, castMat)) { key = item; cast.mats = {castMat}; } }
   const ItemDef* def = reg().item(key);
   const json* P = specOf(def);
   if (!P) return false;
@@ -447,8 +465,9 @@ bool buildGoodsItem(const std::string& key, const TileSet& ts, VoxelModel& out) 
     for (LQuad& q : K.quads) for (LVert& v : q.v) v.p.y += dy;
     for (Paint& p : K.paints) if (p.mode == Paint::Pic) p.off.y -= dy;   // (painted from the same place on its picture)
   }
+  if (cast.any()) C.fin.mix = &cast;   // (its metal recoloured as the voxel model's is: the material's colour, the picture's shading)
   K.finish(out, C.fin);
-  out.key = key;
+  out.key = keyIn;
   return true;
 }
 

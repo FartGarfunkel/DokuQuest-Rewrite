@@ -34,6 +34,8 @@ bool buildVehicle(GCtx& C) {
   const float ext = std::max({hi.x - lo.x, hi.y - lo.y, hi.z - lo.z, 0.1f}), sc = 1.f / ext;   // (brought down to an item's size, as the voxel one)
   const vec3 mid = (lo + hi) * 0.5f;
   Kit& K = C.K;
+  auto lay = [&](bool big) {
+  K.quads.clear();
   for (const ModelPart& p : parts) {
     const vec3 h = glm::max(p.h, vec3(1e-3f));
     for (int f = 0; f < 6; f++) {
@@ -49,7 +51,13 @@ bool buildVehicle(GCtx& C) {
         vec3 l(0); l[ax] = sgn > 0 ? 2 * h[ax] : 0; l[ia] = a; l[ib] = b;
         return (p.c + p.R * (l - h) - mid) * sc;
       };
-      // cut at each block's edge, so the tile repeats as it does in the world
+      // cut at each block's edge, so the tile repeats as it does in the world; a ship brought down from ten blocks long
+      // to an item's size takes each face's tile once across it (a tile a block would be finer than its texels)
+      if (big) {
+        const float M = std::max({A, B, 1.f}), u = A / M, v = B / M;   // (the tile's own proportions kept)
+        K.quad(world(0, 0), world(A, 0), world(A, B), world(0, B), paint, p.R * nrm, vec2(0, 1), vec2(u, 1), vec2(u, 1 - v), vec2(0, 1 - v));
+        continue;
+      }
       for (float a0 = 0; a0 < A - 1e-4f; a0 = std::floor(a0 + 1 + 1e-4f)) {
         const float a1 = std::min(A, std::floor(a0 + 1 + 1e-4f));
         for (float b0 = 0; b0 < B - 1e-4f; b0 = std::floor(b0 + 1 + 1e-4f)) {
@@ -61,7 +69,10 @@ bool buildVehicle(GCtx& C) {
       }
     }
   }
-  if (K.triangles() > LOWPOLY_ITEM_TRI_MAX) return false;   // (a ship of hundreds of boxes: its voxel model)
+  };
+  lay(ext > 3.f);
+  if (K.triangles() > LOWPOLY_ITEM_TRI_MAX) lay(true);      // (a sailboat's many small boxes: each face its tile once)
+  if (K.triangles() > LOWPOLY_ITEM_TRI_MAX) return false;   // (still too many: its voxel model)
   C.fin.kind = VoxelModel::Block; C.fin.sz = 1;
   return true;
 }
