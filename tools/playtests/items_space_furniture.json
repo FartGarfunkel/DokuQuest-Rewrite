@@ -1,5 +1,5 @@
 {
- "_doc": "The four space furniture themes (tools/port/items_space_props.py, assets/prop_data.h) set out on decks in clear air over home, each its back row against a wall (shelves, wall light, screen, sign, locker, console, its two own pieces, a ceiling light), its front row (seat, stool, sofa, table, desk, crate, trunk, floor lamp, planter, mat) and its bed set down by hand; then used by hand: sit in the station chair, open the alien coffer by hand, sleep in the outpost cot at midnight. Shots to build/tmp/furn/.",
+ "_doc": "The four space furniture themes (tools/port/items_space_props.py, assets/prop_data.h) set out on decks in clear air over home, each its back row against a wall (shelves, wall light, screen, sign, locker, console, its two own pieces, a ceiling light), its front row (seat, stool, sofa, table, desk, crate, trunk, floor lamp, planter, mat) and its bed set down by hand; then used by hand: sit in the station chair, open the alien coffer by hand, sleep in the outpost cot at midnight. Shots to build/tmp/furn/. (The owner's settings: sneak on Left Ctrl.)",
  "steps": [
   {
    "wait": 200,
@@ -24,7 +24,7 @@
    "to": [
     8,
     30,
-    5
+    8
    ],
    "key": "sk_carbon_deck",
    "from": [
@@ -39,7 +39,7 @@
    "to": [
     8,
     36,
-    5
+    8
    ],
    "key": "air",
    "from": [
@@ -305,7 +305,7 @@
    "to": [
     32,
     30,
-    5
+    8
    ],
    "key": "sk_carbon_deck",
    "from": [
@@ -320,7 +320,7 @@
    "to": [
     32,
     36,
-    5
+    8
    ],
    "key": "air",
    "from": [
@@ -586,7 +586,7 @@
    "to": [
     56,
     30,
-    5
+    8
    ],
    "key": "sk_carbon_deck",
    "from": [
@@ -601,7 +601,7 @@
    "to": [
     56,
     36,
-    5
+    8
    ],
    "key": "air",
    "from": [
@@ -867,7 +867,7 @@
    "to": [
     80,
     30,
-    5
+    8
    ],
    "key": "sk_carbon_deck",
    "from": [
@@ -882,7 +882,7 @@
    "to": [
     80,
     36,
-    5
+    8
    ],
    "key": "air",
    "from": [
@@ -1148,16 +1148,32 @@
   },
   {
    "wait": 10,
-   "do": "sit",
+   "do": "tp",
    "rel": true,
    "x": -8,
    "y": 31,
-   "z": -1
+   "z": 1
   },
   {
-   "wait": 20,
+   "wait": 10,
+   "do": "lookAt",
+   "rel": true,
+   "x": -8,
+   "y": 31,
+   "z": -1,
+   "fy": 0.45
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right",
+   "hold": 1
+  },
+  {
+   "wait": 10,
    "do": "expect",
-   "riding": true
+   "entity": "seat",
+   "near": 2
   },
   {
    "wait": 20,
@@ -1167,7 +1183,15 @@
   },
   {
    "do": "key",
-   "key": "LeftShift"
+   "key": "Left Ctrl",
+   "hold": 3
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "entity": "seat",
+   "near": 3,
+   "none": true
   },
   {
    "wait": 30,
