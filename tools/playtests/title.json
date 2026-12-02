@@ -14,7 +14,7 @@
 {
 "wait": 8,
 "do": "shot",
-"path": "/tmp/menus_t1.png"
+"path": "menus_t1.png"
 },
 {
 "do": "pad",
@@ -28,7 +28,7 @@
 {
 "wait": 8,
 "do": "shot",
-"path": "/tmp/menus_t2.png"
+"path": "menus_t2.png"
 },
 {
 "do": "report"
@@ -43,7 +43,7 @@
 },
 {
 "do": "shot",
-"path": "/tmp/menus_t3.png"
+"path": "menus_t3.png"
 },
 {
 "do": "pad",
@@ -62,7 +62,7 @@
 {
 "wait": 8,
 "do": "shot",
-"path": "/tmp/menus_t4.png"
+"path": "menus_t4.png"
 },
 {
 "do": "padaxis",
@@ -73,7 +73,7 @@
 {
 "wait": 25,
 "do": "shot",
-"path": "/tmp/menus_t5.png"
+"path": "menus_t5.png"
 },
 {
 "do": "pad",
@@ -85,7 +85,7 @@
 },
 {
 "do": "shot",
-"path": "/tmp/menus_t6.png"
+"path": "menus_t6.png"
 }
 ]
 }

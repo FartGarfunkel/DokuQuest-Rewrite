@@ -143,7 +143,7 @@ struct MenuScene::Impl {
   // a direction in the view onto the screen (-1..1 across and up; false: behind)
   bool toScreen(vec3 d, vec2& s) const {
     const float cp = std::cos(pitch), sp = std::sin(pitch);
-    const float cx = d.x, cy = d.y * cp - d.z * sp, cz = d.y * sp - d.z * cp;   // (right, up, ahead)
+    const float cx = d.x, cy = d.y * cp + d.z * sp, cz = d.y * sp - d.z * cp;   // (right, up, ahead: the view pitched by `pitch`)
     if (cz <= 0.02f) return false;
     s = vec2(cx / cz / hfovTan, cy / cz / vfovTan);
     return true;
@@ -164,20 +164,25 @@ struct MenuScene::Impl {
       const vec3 m = -below * (1.f / d) + h * std::sqrt(std::max(0.f, 1.f - 1.f / (d * d)));
       sc += std::clamp(glm::dot(m, sun), -0.6f, 0.6f) * 2.5f;
     }
-    // a neighbour or a moon in the open sky, clear of the logo (top middle) and the menu (low left)
-    float best = 0;
+    // a neighbour or a moon in the open sky, clear of the logo (top middle) and the menu (low left); at a station a ringed
+    // body of the system, where it really is, may stand behind the logo instead (the view turned to put it there)
+    float best = 0, ringed = 0;
     const float hide = std::asin(std::min(1.f, 1.f / d));
     for (const SkyGlobe& g : e.globes) {
       if (!toScreen(g.dir, s)) continue;
       if (std::acos(std::clamp(glm::dot(glm::normalize(g.dir), below), -1.f, 1.f)) < hide + g.angRadius) continue;   // (behind the world)
       if (std::fabs(s.x) > 1.05f || std::fabs(s.y) > 1.05f) continue;
+      if (p.kind == MenuPlace::STATION && g.look && g.look->rings) {
+        const float k = 1.f - std::hypot(s.x / 0.45f, (s.y - 0.74f) / 0.22f);
+        if (k > 0) { ringed = std::max(ringed, k * (0.5f + 0.5f * g.lit)); continue; }
+      }
       if (s.y > 0.35f && std::fabs(s.x) < 0.55f) { sc -= 5.f; continue; }   // (behind the logo: not there)
       if (s.x < -0.85f || s.x > 0.9f || s.y < -0.35f || s.y > 0.8f) continue;
       if (s.x < -0.5f && s.y < 0.05f) continue;               // (the menu)
       const float deg = std::min(3.f, g.angRadius * 57.3f);
       best = std::max(best, (0.35f + deg) * (0.4f + 0.6f * g.lit));
     }
-    sc += best * 1.5f;
+    sc += best * 1.5f + ringed * 6.f;
     // a hull's near side lit
     if (p.kind != MenuPlace::WORLD) sc += std::clamp(sun.z + 0.4f * sun.y, -0.5f, 1.f);
     if (station) {   // (the station's mouth toward the camera a little)
@@ -256,6 +261,18 @@ struct MenuScene::Impl {
       hullYaw = (float)(2.1 + 0.5 * std::sin(be * 3));
       const float s = score(p, turnAt(p));
       if (s > bestS) bestS = s; else { B = keepB; camLand = keepC; stationAxes = keepA; hullYaw = keepY; }
+    }
+    if (p.kind == MenuPlace::STATION) {   // (said in the log: whether the system's ringed body stands behind the logo here)
+      const SkyTurn t = turnAt(p); const SkyEnv ev = orbitSkyEnv(p.info, p.place, &t);
+      std::string where = "none in the picture";
+      for (const SkyGlobe& g : ev.globes) {
+        if (!g.look || !g.look->rings) continue;
+        vec2 sc2;
+        const float elev = std::asin(std::clamp(glm::normalize(g.dir).y, -1.f, 1.f)) * 57.3f;   // (over the station's level: the view's up is the land's)
+        if (toScreen(g.dir, sc2) && std::fabs(sc2.x) < 1 && std::fabs(sc2.y) < 1) where = strFormat("at %.2f, %.2f (%.1f degrees across, %.0f up)", sc2.x, sc2.y, g.angRadius * 114.6f, elev);
+        else where = strFormat("out of the picture (%.0f degrees up: the view can't turn to it under the logo)", elev);
+      }
+      DQ_LOG("menu scene: at the station, the ringed body %s", where.c_str());
     }
   }
 
@@ -367,7 +384,7 @@ void MenuScene::render(App& a) {
       sh.set("uViewProj", cam.viewProj);
       sh.set("uCamFrac", vec3(0));
       sh.set("uSunK", 1.f); sh.set("uSunCol", glm::mix(vec3(1), env->sysLight, 0.35f));
-      sh.set("uFar", 1.f); sh.set("uFarRange", vec2(std::max(0.f, dc - I.hullR * 1.5f), dc + I.hullR * 1.5f)); sh.set("uLit", 0.62f);
+      sh.set("uFar", 1.f); sh.set("uFarRange", vec2(std::max(0.f, dc - I.hullR * 1.5f), dc + I.hullR * 1.5f)); sh.set("uLit", 1.05f);   // (its shaded side lit by the world below: the hull reads in the picture)
       sh.set("uFog", 0.f);
       sh.set("uModel", model);
       I.hullMesh.body.draw();

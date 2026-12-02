@@ -39,7 +39,7 @@ static bool glassTab(const char* label, ImVec2 p, float w, float h, float slide,
   using namespace ui;
   ImGui::SetCursorScreenPos(p);
   const bool hit = ImGui::InvisibleButton(label, ImVec2(w + slide + h * 0.5f, h), ImGuiButtonFlags_EnableNav);
-  hot = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && navVisible());
+  hot = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && (navVisible() || app().input.usingPad()));   // (the pad's first highlight shows before any move)
   const bool held = ImGui::IsItemActive();
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const float x0 = p.x - 2 * z, x1 = p.x + w + slide, cut = h * 0.42f, y0 = p.y, y1 = p.y + h;
@@ -73,7 +73,11 @@ public:
     splash = SPLASHES[(size_t)(unixMillis() / 7) % (sizeof SPLASHES / sizeof SPLASHES[0])];
     if (!a.session) {
       MenuPlace mp = lastMenuPlace(a.savesDir(), a.settings.playerName);
-      if (const char* w = std::getenv("DQ_MENU_PLACE"); w && *w) { MenuPlace o = menuPlaceNamed(w, mp.info); o.world = mp.world; mp = o; }   // (shots: "moon", "station", "ship")
+      if (const char* w = std::getenv("DQ_MENU_PLACE"); w && *w) {   // (shots: "moon", "station", "ship"; "station@0.25": a quarter of the way through the day)
+        std::string ws = w; LevelInfo li = mp.info;
+        if (const size_t at = ws.find('@'); at != std::string::npos) { li.time = std::atof(ws.c_str() + at + 1) * DAY_LEN; ws.resize(at); }
+        MenuPlace o = menuPlaceNamed(ws, li); o.world = mp.world; mp = o;
+      }
       scene.start(mp, a.height > 0 ? (float)a.width / a.height : 16.f / 9.f);
     }
     newsCheck(a);
@@ -170,10 +174,11 @@ public:
     bool isNew = a.settings.extra.value("seenVersion", "") != DQ_VERSION;
     ImVec2 vs = textSize(F_BODY, ver.c_str());
     const float newW = isNew ? textSize(F_SMALL, "New").x + 18 * z : 0;
-    ImVec2 vp(std::round(W - 12 * z - vs.x - newW), std::round(H - 10 * z - vs.y));
+    const float hintLift = a.input.usingPad() ? textSize(F_SMALL, "Ag").y + 22 * baseZoom() : 0;   // (over the pad's button hints, ui/theme.cpp drawPadHints)
+    ImVec2 vp(std::round(W - 12 * z - vs.x - newW), std::round(H - 10 * z - vs.y - hintLift));
     ImGui::SetCursorScreenPos(vp);
     bool vClick = ImGui::InvisibleButton("##version", vs);
-    bool vHot = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && navVisible());
+    bool vHot = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && (navVisible() || a.input.usingPad()));
     text(dl, F_BODY, vp, vHot ? IM_COL32(255, 255, 255, 255) : GLASS_DIM, ver.c_str());
     if (vHot) dl->AddLine(ImVec2(vp.x, vp.y + vs.y), ImVec2(vp.x + vs.x, vp.y + vs.y), GLASS_CYAN, 1 * z);
     if (isNew) {
