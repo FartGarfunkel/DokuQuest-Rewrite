@@ -8,6 +8,7 @@
 #include "sim/crafting.h"
 #include "sim/content.h"
 #include "sim/beds.h"
+#include "sim/way_net.h"
 
 #include "common/seeds.h"
 #include "gen/ship_shell.h"
@@ -260,6 +261,7 @@ ItemStack shipPartSalvaged(const std::string& module, u64 wreckSeed) {
 // ---------------------------------------------------------------- laying the change in the ship
 void shipApplyAssembly(Level& lv, const ShipAssembly& from, const ShipAssembly& to) {
   World& w = lv.world(REALM_SHIP);
+  const std::vector<WayStone> ways = wayShipStones(lv);   // (the waystones aboard: kept through the refit, sim/way_net.h)
   const int base = dimBase(DIM_OVERWORLD), D = SHIP_DECK_Y;
   // a spine module in or out: the rows aft of it move aft (or fore) first, fittings and all
   int z0 = 0, dz = 0;
@@ -329,6 +331,7 @@ void shipApplyAssembly(Level& lv, const ShipAssembly& from, const ShipAssembly& 
       lay({c.x, c.y, c.z}, it == B.end() ? nullptr : &it->second);
     }
   }
+  wayAfterShipRefit(lv, ways, z0, dz);   // (each waystone aboard followed to its row's new place, or set down again: sim/way_net.h)
 }
 
 // ---------------------------------------------------------------- the change, made
