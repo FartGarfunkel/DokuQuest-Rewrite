@@ -28,13 +28,13 @@ public:
     const Registry& R = reg();
     if (keys.empty()) {   // (a bed's head half, meta bit 4, may be its own prop: "lowpolyHead")
       keys.assign(R.blocks.size(), std::string()); headKeys.assign(R.blocks.size(), std::string()); radius.assign(R.blocks.size(), 0.9f);
-      rests.assign(R.blocks.size(), 0); six.assign(R.blocks.size(), 0); tops.assign(R.blocks.size(), -1.f);
+      rests.assign(R.blocks.size(), 0); six.assign(R.blocks.size(), 0); solidProp.assign(R.blocks.size(), 0); tops.assign(R.blocks.size(), -1.f);
       for (size_t i = 1; i < R.blocks.size(); i++) {
         const std::string p = R.blocks[i].str("lowpoly"), h = R.blocks[i].str("lowpolyHead");
         if (!p.empty()) {
           keys[i] = "prop:" + p; headKeys[i] = h.empty() ? keys[i] : "prop:" + h;
           vec3 lo, hi; propBounds(p, lo, hi); radius[i] = std::max(glm::length(lo), glm::length(hi)) + 0.2f;   // (a hull piece reaches past its cell)
-          rests[i] = R.blocks[i].has("restsOn"); six[i] = R.blocks[i].has("facing6");
+          rests[i] = R.blocks[i].has("restsOn"); six[i] = R.blocks[i].has("facing6"); solidProp[i] = R.blocks[i].has("skinSolid");
         }
       }
     }
@@ -61,7 +61,7 @@ public:
       // takes the light a little way into the room it faces, where you see it from
       u8 l = w.getLight(p.x, p.y, p.z);
       if (radius[b] > 1.5f) { static const int FX[4] = {0, -1, 0, 1}, FZ[4] = {1, 0, -1, 0}; const int t = meta & 3; l = w.getLight(p.x + 2 * FX[t], p.y + 1, p.z + 2 * FZ[t]); }
-      else if (R.tOpaque[b]) { static const int FX[4] = {0, -1, 0, 1}, FZ[4] = {1, 0, -1, 0}; const int t = meta & 3; l = w.getLight(p.x + FX[t], p.y, p.z + FZ[t]); }   // (filling its cell: the light in front of it)
+      else if (solidProp[b]) { static const int FX[4] = {0, -1, 0, 1}, FZ[4] = {1, 0, -1, 0}; const int t = meta & 3; l = w.getLight(p.x + FX[t], p.y, p.z + FZ[t]); }   // (filling its cell: the light in front of it)
       const VoxelLight L{(l >> 4) / 15.f, (l & 15) / 15.f};
       const WorldShapeNb nb(w, p.x, p.y, p.z);
       const float drop = rests[b] ? dropOnto(w.getBlock(p.x, p.y - 1, p.z)) : 0.f;   // (clutter: onto the top of what's under it)
@@ -85,6 +85,7 @@ private:
   }
   std::vector<u8> rests;     // drawn resting on the prop under it
   std::vector<u8> six;       // a six-way machine (its meta its front's way)
+  std::vector<u8> solidProp; // fills its cell, light-tight (its light read in front of it)
   std::vector<float> tops;   // each prop's top over its cell's floor (-1: not measured yet)
   std::vector<std::string> keys, headKeys;
   std::vector<float> radius;   // each prop's reach round its cell's middle (for the view's test)

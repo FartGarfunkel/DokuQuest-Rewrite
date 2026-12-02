@@ -241,8 +241,10 @@ PROPS = {'sk_canopy_bay': 'canopy_bay', 'sk_wall_lamp': 'wall_lantern', 'sk_tool
 PROP_BLOCKS = {'ship_computer': 'sk_ship_computer', 'computer_monitor': 'sk_crt_monitor', 'computer_keyboard': 'sk_keyboard_stand',
                # (the machines other patches make, cubes, drawn as props: their own boxes; the fabricator keeps its six-way facing)
                'fabricator': 'sk_fabricator_box', 'life_support': 'sk_life_support_box', 'nav_table': 'sk_nav_table_box'}
-# a repair's burnt panel (tools/port/space_ship.py makes it, a cube) drawn as a prop that fills its cell: opaque and solid
-# as before (it can stand in a hull's wall: it keeps the light and the air), a full block's box, solid to the rooms' skin
+# a repair's burnt panel (tools/port/space_ship.py makes it, a cube) drawn as a prop that fills its cell: solid as before
+# and light-tight (it can stand in a hull's wall: it keeps the light and the air), but not opaque, so the frame faces round
+# it are still drawn (an opaque one would cull them and leave a crack to the void at its edges), a full block's box, solid
+# to the rooms' skin
 SOLID_PROPS = {'ship_fault': 'sk_full_cell', 'breaker_panel': 'sk_full_cell', 'fuel_tank': 'sk_full_cell', 'sk_drive_base': 'sk_full_cell',
                'sk_drive_coil': 'sk_full_cell', 'sk_drive_cap': 'sk_full_cell', 'sk_mended_panel': 'sk_full_cell'}
 # what a burnt panel becomes when its repair is done (data/space/repairs.json "fixed"): a kit piece, never an older block
@@ -385,7 +387,7 @@ def pieces():
     add('sk_clutter_tools', 'Toolbox', 'sk_container_red', 'storage', dict(CLUT), (['I I', 'III'], {'I': 'iron_nugget'}), n=1, model='sk_clutter')
     add('sk_clutter_cables', 'Cable Coil', 'sk_skin_twill', 'storage', dict(CLUT), (['WWW', 'W W', 'WWW'], {'W': 'copper_wire'}), n=1, model='sk_clutter')
     # the drive core's courses (a wall of machinery: the manifold, the coil, the cable trays) and a mended panel
-    FULL = dict(MODEL, opaque=True, sound='metal', hardness=4, hull=True)
+    FULL = dict(MODEL, lightAtt=15, sound='metal', hardness=4, hull=True)   # (light-tight but not opaque: the frame round it is drawn, no gap to the void)
     add('sk_drive_base', 'Drive Manifold', 'sk_panel_pipes', 'machine', dict(FULL), (['PIP', 'III', 'PIP'], {'P': Pn, 'I': 'iron_ingot'}), n=1, model='sk_full_cell')
     add('sk_drive_coil', 'Drive Coil Housing', 'sk_server_wall', 'machine', dict(FULL, light=6), (['PCP', 'CKC', 'PCP'], {'P': Pn, 'C': 'copper_wire', 'K': 'circuit_board'}), glow=True, n=1, model='sk_full_cell')
     add('sk_drive_cap', 'Cable Trays', 'sk_panel_cables', 'machine', dict(FULL), (['PWP', 'WWW', 'PWP'], {'P': Pn, 'W': 'copper_wire'}), n=1, model='sk_full_cell')
@@ -483,7 +485,7 @@ def main(d):
             if not bkeys[key].get('facing6'): bkeys[key]['facingModel'] = True
     for key, shape in SOLID_PROPS.items():
         if key in bkeys:
-            bkeys[key].update(dict(render=6, opaque=True, shape=shape, skinSolid=True))
+            bkeys[key].update(dict(render=6, opaque=False, lightAtt=15, shape=shape, skinSolid=True))   # (light-tight, but the frame faces round it still drawn)
             if not bkeys[key].get('facing6'): bkeys[key]['facingModel'] = True   # (a six-way machine keeps its own facing: its prop turns to it)
     bkeys['nav_table']['holo'] = 'globe'   # (the system's globe turning over it: render/holo_layer.cpp)
     rp = d / 'space' / 'repairs.json'
