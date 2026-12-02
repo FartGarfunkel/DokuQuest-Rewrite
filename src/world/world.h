@@ -45,6 +45,7 @@ namespace SetFlags { enum : u32 { None = 0, NoNotify = 1, NoRemesh = 2, NoModify
 class World {
 public:
   int shipLevel = 0;        // the level's ship's repairs done (sim/ship.cpp), copied every tick: recipes opened by the ship (sim/crafting.h)
+  int holdSlots = 0;        // the ship's hold's slots (sim/ship_hold.h), copied every tick: what its lockers' shelves can take
   bool immersive = false;   // sim/immersive.h: the level's rule, copied every tick (leaves don't hold you up, classic-only recipes are off)
   u64 editSerial = 0;       // one more each time a block changes (what's built on the blocks keeps its answer till then: sim/rooms.h)
   bool smooth = false;      // a Smooth land world (rules.smoothTerrain, chosen at creation): natural ground is a smooth surface (world/land.h)

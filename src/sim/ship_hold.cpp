@@ -83,16 +83,38 @@ bool shipHoldAt(Level& lv, const BlockDef& b, int realm) {
   return b.has("shipHold") && realm == REALM_SHIP && lv.info.rules.is_object() && lv.info.rules.value("shipStart", false);
 }
 
-ItemStack shipHoldPut(Level& lv, ItemStack s) {
+int shipHoldPageOf(World& w, ivec3 at) {
+  const json* e = w.blockEntity(at.x, at.y, at.z);
+  return e && e->is_object() && (*e)["holdPage"].is_number_integer() ? std::max(0, (*e)["holdPage"].get<int>()) : 0;
+}
+
+ItemStack shipHoldItem(Level& lv, int idx) {
+  const json& d = lv.info.data;
+  if (idx < 0 || !d.is_object() || !d.contains("ship") || !d["ship"].is_object() || !d["ship"].contains("hold") || !d["ship"]["hold"].is_array()) return ItemStack();
+  const json& h = d["ship"]["hold"];
+  return idx < (int)h.size() ? ItemStack::fromJson(h[(size_t)idx]) : ItemStack();
+}
+
+void shipHoldSetSlot(Level& lv, Player& p, int idx, const ItemStack& s) {
+  if (idx < 0) return;
   json& h = shipHoldItems(lv);
-  for (size_t i = 0; i < h.size() && !s.empty(); i++) {   // onto what's there, then into empty slots
+  while ((int)h.size() <= idx) h.push_back(nullptr);
+  const json before = h[(size_t)idx], after = s.empty() ? json() : s.toJson();
+  h[(size_t)idx] = after;
+  if (lv.isRemote() && before != after) contentAction(lv, p, "shipHold", json{{"changes", json::array({json::array({idx, before, after})})}});
+}
+
+namespace {
+ItemStack putInto(json& h, ItemStack s, size_t from, size_t to) {
+  to = std::min(to, h.size());
+  for (size_t i = from; i < to && !s.empty(); i++) {   // onto what's there, then into empty slots
     ItemStack t = ItemStack::fromJson(h[i]);
     if (!t.canMerge(s)) continue;
     const int k = std::min(s.n, t.maxStack() - t.n);
     if (k <= 0) continue;
     t.n += k; s.n -= k; h[i] = t.toJson();
   }
-  for (size_t i = 0; i < h.size() && !s.empty(); i++) {
+  for (size_t i = from; i < to && !s.empty(); i++) {
     if (!h[i].is_null()) continue;
     ItemStack t = s; t.n = std::min(s.n, std::max(1, s.maxStack()));
     s.n -= t.n; h[i] = t.toJson();
@@ -100,27 +122,50 @@ ItemStack shipHoldPut(Level& lv, ItemStack s) {
   if (s.n <= 0) s.clear();
   return s;
 }
+}
+
+void shipHoldOpened(Level& lv, Player&, ivec3 at) {
+  if (lv.isRemote()) return;   // (the host's: the page and the hold come back with the world)
+  World& w = lv.world(REALM_SHIP);
+  json* e = w.blockEntity(at.x, at.y, at.z, true);
+  if (!e) return;
+  if (!e->is_object()) *e = json::object();
+  json& L = rec(lv)["holdLockers"];   // page -> its locker [x, y, z]
+  if (!L.is_object()) L = json::object();
+  const json here = json::array({at.x, at.y, at.z});
+  if (!(*e)["holdPage"].is_number_integer()) {
+    for (auto it = L.begin(); it != L.end();) {   // (a locker gone: its page free again; one in land not loaded stays)
+      const json& q = it.value();
+      const bool gone = q.is_array() && q.size() == 3 && w.isLoaded(q[0].get<int>(), q[1].get<int>(), q[2].get<int>()) &&
+                        !reg().block(w.getBlock(q[0].get<int>(), q[1].get<int>(), q[2].get<int>())).has("shipHold");
+      it = gone ? L.erase(it) : std::next(it);
+    }
+    int page = 0; while (L.contains(std::to_string(page))) page++;
+    (*e)["holdPage"] = page;
+  }
+  L[std::to_string((*e)["holdPage"].get<int>())] = here;
+  if (e->contains("items") && (*e)["items"].is_array()) {   // an old save's locker: what it held of its own, into its page first
+    json& h = shipHoldItems(lv);
+    const size_t from = (size_t)(*e)["holdPage"].get<int>() * 27;
+    for (json& j : (*e)["items"]) {
+      if (j.is_null()) continue;
+      ItemStack left = putInto(h, ItemStack::fromJson(j), from, from + 27);
+      if (!left.empty()) left = putInto(h, left, 0, h.size());
+      j = left.empty() ? json() : left.toJson();
+    }
+  }
+  w.blockEntityChanged(at.x, at.y, at.z);
+}
+
+ItemStack shipHoldPut(Level& lv, ItemStack s) {
+  json& h = shipHoldItems(lv);
+  return putInto(h, s, 0, h.size());
+}
 
 int shipHoldCount(Level& lv, const std::string& item) {
   int n = 0;
   for (const json& j : shipHoldItems(lv)) { const ItemStack t = ItemStack::fromJson(j); if (t.id == item) n += t.n; }
   return n;
-}
-
-void shipHoldOpening(Level& lv, int realm, ivec3 at) {
-  if (lv.isRemote()) return;   // (the host's: the hold comes back to them)
-  World& w = lv.world(realm);
-  json* e = w.blockEntity(at.x, at.y, at.z);
-  if (!e || !e->is_object() || !e->contains("items") || !(*e)["items"].is_array()) return;
-  json& items = (*e)["items"];
-  bool any = false;
-  for (json& j : items) {
-    if (j.is_null()) continue;
-    ItemStack left = shipHoldPut(lv, ItemStack::fromJson(j));
-    j = left.empty() ? json() : left.toJson();
-    any = true;
-  }
-  if (any) w.blockEntityChanged(at.x, at.y, at.z);
 }
 
 void shipHoldChanged(Level& lv, Player& p, const json& before, const json& after) {

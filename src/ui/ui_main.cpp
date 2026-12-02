@@ -74,7 +74,8 @@ static void onScreenOpen(App& a, const json& args) {
       };
       io.entTitle = "Party Chest";   // (its pos kept: the lid lifts)
     }
-    if (jflag(o, "shipHold")) {   // the ship's hold (sim/ship_hold.h): one store in the ship's record, from any kit locker aboard
+    const bool holdHere = io.hasPos && a.session->player->realm == REALM_SHIP && shipHoldAt(*a.session->level, reg().block(a.session->world().getBlock(io.pos.x, io.pos.y, io.pos.z)), REALM_SHIP);
+    if (jflag(o, "shipHold") || holdHere) {   // the ship's hold (sim/ship_hold.h): a kit locker aboard's page is the whole hold
       Level* lv = a.session->level.get(); Player* pl = a.session->player;
       auto seen = std::make_shared<json>();   // (the hold as it stood before a change: a guest's go to the host slot by slot)
       io.entItems = [lv, seen]() -> json* { json& h = shipHoldItems(*lv); *seen = h; return &h; };

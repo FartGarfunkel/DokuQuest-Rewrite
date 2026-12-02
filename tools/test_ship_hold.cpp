@@ -174,9 +174,22 @@ int main(int argc, char** argv) {
     json e = {{"type", "chest"}, {"items", json::array()}}; for (int i = 0; i < 27; i++) e["items"].push_back(nullptr);
     e["items"][3] = ItemStack("copper_ingot", 7).toJson();
     w.setBlockEntity(60, Y, 60, e);
-    shipHoldOpening(*L, REALM_SHIP, ivec3(60, Y, 60));
+    Player me; me.name = "Tester"; me.realm = REALM_SHIP;
+    shipHoldOpened(*L, me, ivec3(60, Y, 60));
     const json* after = w.blockEntity(60, Y, 60);
+    const int page = shipHoldPageOf(w, ivec3(60, Y, 60));
     check(shipHoldCount(*L, "copper_ingot") == 7 && after && (*after)["items"][3].is_null(), "an old save's locker: its 7 copper moved into the hold");
+    { bool onPage = false; const json& H0 = shipHoldItems(*L);
+      for (int k = page * 27; k < page * 27 + 27 && k < (int)H0.size(); k++) onPage |= ItemStack::fromJson(H0[(size_t)k]).id == "copper_ingot";
+      check(onPage, "  ...onto its own page's shelves (page " + std::to_string(page) + ")"); }
+    // a second locker aboard gets the next page; the first broken, its page free again for the next
+    w.setBlock(62, Y, 60, reg().blockId("sk_kit_locker"));
+    shipHoldOpened(*L, me, ivec3(62, Y, 60));
+    const int page2 = shipHoldPageOf(w, ivec3(62, Y, 60));
+    w.setBlock(60, Y, 60, AIR); w.setBlockEntity(60, Y, 60, json());
+    w.setBlock(64, Y, 60, reg().blockId("sk_kit_locker"));
+    shipHoldOpened(*L, me, ivec3(64, Y, 60));
+    check(page2 == page + 1 && shipHoldPageOf(w, ivec3(64, Y, 60)) == page, "each locker aboard its own page of 27 (" + std::to_string(page) + ", " + std::to_string(page2) + "); a locker taken away frees its page for the next");
     // tokens
     const int got = shipHoldAddSlots(*L, 5);
     check(got == 5 && shipHoldSlots(*L) == 45, "five storage slot tokens: 45 slots (" + std::to_string(shipHoldSlots(*L)) + ")");

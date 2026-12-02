@@ -187,6 +187,12 @@ int main(int argc, char** argv) {
         std::atomic<int> dia{-1}; onServer([&](Level& lv) { dia = shipHoldCount(lv, "diamond"); return true; });
         pump(g, 5, [&] { return dia >= 0; });
         check(dia == 0, "a change made on a slot that has changed since is refused (no diamonds from nowhere)");
+        // a thing put on a locker's shelf by hand (sim/chest_work.h: one slot, sim/ship_hold.h shipHoldSetSlot)
+        const json& gh = shipHoldItems(*g.lv); int free = -1; for (size_t i = 0; i < gh.size() && free < 0; i++) if (gh[i].is_null()) free = (int)i;
+        shipHoldSetSlot(*g.lv, *g.me, free, ItemStack("copper_ingot", 3));
+        std::atomic<int> cu{-1};
+        pump(g, 15, [&] { onServer([&](Level& lv) { cu = shipHoldCount(lv, "copper_ingot"); return true; }); pump(g, 0.3, [] { return false; }); return cu == 3; });
+        check(cu == 3, "a guest's copper put on a locker's shelf by hand: in the host's hold");
       }
     }
   }
