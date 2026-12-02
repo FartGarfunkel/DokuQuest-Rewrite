@@ -4,6 +4,8 @@
 // (game/commands.js chatEls/openChat/submitChat), the death screen. Also the in-game keys that open menus.
 #include "sim/suit.h"
 #include "sim/jetpack.h"
+#include "sim/multitool.h"
+#include "core/tech_modules.h"
 #include "sim/air_lines.h"
 #include "core/tool_parts.h"
 #include <map>
@@ -669,6 +671,38 @@ public:
         const ImU32 c = drift ? IM_COL32(255, 196, 92, 255) : IM_COL32(140, 226, 255, 255);
         textOutline(dl, F_SMALL, ImVec2(x0 + rowW - ss.x, y - ss.y), c, st.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
         y -= ss.y + 4 * z;
+      }
+    }
+    // the multitool in hand (sim/multitool.h): its mode, its charge (blue) and its heat (amber, red and beating when it has
+    // overheated and is locked while it cools)
+    if (holdingMultitool(p)) {
+      const ItemStack& h = p.held();
+      const MultitoolStats M = multitoolStats(multitoolSpec(h));
+      const float bw = rowW * 0.5f, bh = sp * 0.5f;
+      auto bar = [&](float f, ImU32 fill, const std::string& t, ImU32 ink) {
+        const ImVec2 a0(x0 + rowW - bw, y - bh), a1(x0 + rowW, y);
+        dl->AddRectFilled(a0 - ImVec2(1, 1) * z, a1 + ImVec2(1, 1) * z, IM_COL32(0, 0, 0, 150), 2 * z);
+        if (f > 0) dl->AddRectFilled(a0, ImVec2(a0.x + bw * clampv(f, 0.f, 1.f), a1.y), fill, 2 * z);
+        const ImVec2 ts = textSize(F_SMALL, t.c_str());
+        textOutline(dl, F_SMALL, ImVec2(a0.x - ts.x - 4 * z, a0.y + (bh - ts.y) * 0.5f), ink, t.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
+        y -= bh + 5 * z;
+      };
+      const bool locked = multitoolLocked(p);
+      const float beat = locked ? 0.5f + 0.5f * std::sin((float)now() * 8.f) : 1.f;
+      if (p.mtHeat > 0.01f || locked)
+        bar(p.mtHeat, locked ? IM_COL32(235, 80, 50, (int)(160 + 95 * beat)) : IM_COL32(255, 160 - (int)(90 * p.mtHeat), 60, 230),
+            locked ? "OVERHEATED" : "HEAT " + std::to_string((int)std::lround(p.mtHeat * 100)) + "%", locked ? IM_COL32(255, 150, 120, 255) : IM_COL32(255, 220, 180, 255));
+      const float ch = multitoolCharge(h);
+      const bool low = ch < M.chargeMax * 0.15f;
+      bar(ch / std::max(1.f, M.chargeMax), low ? IM_COL32(230, 90, 60, 230) : IM_COL32(110, 190, 255, 230),
+          "CHARGE " + std::to_string((int)std::lround(ch)), low ? IM_COL32(255, 150, 120, 255) : IM_COL32(200, 230, 255, 255));
+      const MtMode* md = nullptr;
+      if (!multitoolModes().empty()) md = &multitoolModes()[(size_t)std::clamp(multitoolSpec(h).mode, 0, (int)multitoolModes().size() - 1)];
+      if (md) {
+        const std::string t = md->name;
+        const ImVec2 ts = textSize(F_SMALL, t.c_str());
+        textOutline(dl, F_SMALL, ImVec2(x0 + rowW - ts.x, y - ts.y), IM_COL32(180, 240, 255, 255), t.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
+        y -= ts.y + 4 * z;
       }
     }
     // the exposure meter (too cold or too hot for your suit) and the radiation taken in: a bar each, only while they matter

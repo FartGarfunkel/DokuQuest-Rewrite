@@ -1,4 +1,5 @@
 // ui/tablet_screens.cpp — see tablet_screens.h
+#include "core/tool_parts.h"
 #include "ui/tablet_screens.h"
 #include "ui/ui.h"
 #include "ui/book.h"
@@ -75,9 +76,10 @@ public:
       book.para(r, "Creatures size you up at level " + std::to_string(cl) + " (your gear " + std::to_string(gs) + (cl > gs ? ", and how far you have come" : "") + ")", ink::key, F_SMALL);
     }
     book.gap(r, 6 * z);
-    bool resistHead = false;
+    bool resistHead = false, mtHead = false;
     for (const StatLine& l : L) {
       if (l.group == "resist" && !resistHead) { resistHead = true; book.sub(r, "Resistances"); }
+      if (l.group == "multitool" && !mtHead) { mtHead = true; book.sub(r, stackName(p->held())); }   // (the multitool in hand: sim/multitool.h)
       statRows(r, l, z);
     }
     walletStatsRows(book, r, *p);   // your bank account (ui/wallet_ui.h)
