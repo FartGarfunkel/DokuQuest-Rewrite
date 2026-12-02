@@ -11,7 +11,8 @@
 // saddled: wearing its saddle. focus: a part's name, to centre the cell on it (with a small span: a close look at a head).
 // water: swimming (a fish upright, a squid hanging under its mantle). puffed: a pufferfish blown up. tilt: [pitch, roll]
 // radians, on a wall (1.57, 0) or a ceiling (0, 3.14) as a spider climbs. camPitch: the camera's look down (0.2; higher
-// sees a flier's wings from above). A creature's own tint (mobs.json "tint") shows.
+// sees a flier's wings from above). A creature's own tint (mobs.json "tint") shows. walk: mid-stride at this phase of its
+// walk (radians; walkAmt, speed); fit: the cell framed to the creature's own size.
 #pragma once
 #include "common/fs.h"
 

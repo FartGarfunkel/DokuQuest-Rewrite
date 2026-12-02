@@ -47,9 +47,21 @@ void decal(Part& P) {
   P.tube({{c - A * h, W, n[u] * 0.5f, n[v] * 0.5f, col}, {c + A * h, W, n[u] * 0.5f, n[v] * 0.5f, col}}, 8, true, true);
 }
 
+void joint(Part& P, vec3 lo, vec3 hi) {
+  const vec3 n = glm::max(hi - lo, vec3(0.05f));
+  int a = 1; for (int k : {2, 0}) if (n[k] > n[a] * 1.08f) a = k;
+  int u, v; crossAxes(a, u, v);
+  Loft L; L.axis = a; L.ownBox = true; L.keepPicture = true; L.mn = lo; L.mx = lo + n;
+  L.bevU = 0.38f * n[u]; L.bevV = 0.38f * n[v]; L.round = 1;
+  L.keys = {{0, 0.86f, 0.86f}, {0.3f, 1, 1}, {0.7f, 1, 1}, {1, 0.86f, 0.86f}};
+  L.dome[0] = L.dome[1] = std::min(0.5f, n[a] * 0.1f);
+  P.loft(L);
+}
+
 static Loft genericLoft(const Part& P, const Gen& g, int* axisOut = nullptr, bool* farOut = nullptr);
 void generic(Part& P, const Gen& g) { P.loft(genericLoft(P, g)); }
-void ear(Part& P, const Gen& g) {
+void ear(Part& P, const Gen& g) { rooted(P, g); }
+void rooted(Part& P, const Gen& g) {
   int a = 1; bool far = true;
   Loft L = genericLoft(P, g, &a, &far);
   const float n = std::max(P.mx[a] - P.mn[a], 1e-3f), sink = std::max(1.f, 0.3f * n);
@@ -303,17 +315,17 @@ void shapeRest(Build& B) {
     else if (starts(n, "hoof")) generic(*P, {0.22f, 0.7f, 1.08f, 0.95f, 0, 1, vec2(0), 1});
     else if (r.role == "tail" || starts(n, "tail")) generic(*P, {0.35f, 0.9f, 0.45f});
     else if (r.role == "ear" || starts(n, "ear")) ear(*P, {0.3f, 0.8f, 0.32f});
-    else if (startsAny(n, {"hornTip", "horn", "v_horn", "v_lhorn"})) generic(*P, {0.45f, 1, 0.18f});
-    else if (startsAny(n, {"antler"})) generic(*P, {0.35f, 1, -1, 0.75f, 0.15f});
-    else if (startsAny(n, {"ant", "tine", "v_ant"})) generic(*P, {0.45f, 1, 0.3f});
-    else if (starts(n, "tusk")) generic(*P, {0.45f, 1, 0.22f, 0.88f, 0, 1, vec2(0, 0.9f)});
+    else if (startsAny(n, {"hornTip", "horn", "v_horn", "v_lhorn"})) rooted(*P, {0.45f, 1, 0.18f});
+    else if (startsAny(n, {"antler"})) rooted(*P, {0.35f, 1, -1, 0.75f, 0.15f});
+    else if (startsAny(n, {"ant", "tine", "v_ant"})) rooted(*P, {0.45f, 1, 0.3f});
+    else if (starts(n, "tusk")) rooted(*P, {0.45f, 1, 0.22f, 0.88f, 0, 1, vec2(0, 0.9f)});
     else if (n == "trunk") generic(*P, {0.45f, 1, 0.72f});
     else if (n == "trunkTip") generic(*P, {0.45f, 1, 0.78f});
     else if (n == "mane" || starts(n, "v_ruff")) generic(*P, {0.42f, 1, -1, 0.82f, 0.3f});
     else if (n == "hump") generic(*P, {0.45f, 1, 0.55f, 0.88f, 0, 1.04f, vec2(0), 1});
     else if (n == "udder") udder(*P);
-    else if (n == "beard" || starts(n, "v_beard")) generic(*P, {0.35f, 1, 0.35f});
-    else if (starts(n, "wing")) generic(*P, {0.3f, 1, 0.35f, 0.88f, 0, 1.05f, vec2(0), 0});
+    else if (n == "beard" || starts(n, "v_beard")) rooted(*P, {0.35f, 1, 0.35f});
+    else if (starts(n, "wing")) rooted(*P, {0.3f, 1, 0.35f, 0.88f, 0, 1.05f, vec2(0), 0});
     else if (starts(n, "gill")) generic(*P, {0.3f, 1, 0.3f});
     else if (startsAny(n, {"saddle", "v_saddle"})) generic(*P, {0.3f, 0.8f, -1, 0.95f, 0, 1, vec2(0), 2});
     else if (startsAny(n, {"girth", "band", "v_band", "v_ring", "v_strap", "v_drape"})) generic(*P, {0.22f, 0.8f, -1, 0.97f});

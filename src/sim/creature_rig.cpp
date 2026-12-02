@@ -310,7 +310,9 @@ static void animBird(Creature& m, const RigModel& d, Pose& P) {
 
 static void animPod(Creature& m, const RigModel& d, Pose& P) {
   float a = m.walkAmt, ph = m.walk, t = age(m);
-  for (size_t i = 0; i < d.parts.size(); i++) { const RigPart& p = d.parts[i]; if (p.role == "qleg") { float off = (p.front == (p.side > 0)) ? 0 : PI; P.atI((int)i) = vec3(std::sin(ph + off) * 0.8f * a, 0, 0); } }
+  // a pace, each side's feet together: its block feet stand so close front to back that a trot (each foot against the
+  // other on its side) swung them through each other mid-step
+  for (size_t i = 0; i < d.parts.size(); i++) { const RigPart& p = d.parts[i]; if (p.role == "qleg") { float off = p.side > 0 ? 0 : PI; P.atI((int)i) = vec3(std::sin(ph + off) * 0.8f * a, 0, 0); } }
   P.set("body", {0, 0, std::sin(ph) * 0.06f * a});
   P.set("head", {m.headPitch * 0.6f + std::sin(t * 1.4f) * 0.03f, m.headYawRel * 0.8f, std::sin(t * 2) * 0.03f});
   P.set("crown", {0, t * 0.6f, 0});
