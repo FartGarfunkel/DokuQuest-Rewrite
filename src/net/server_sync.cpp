@@ -1,6 +1,7 @@
 // net/server_sync.cpp — what the server keeps each player's game in step with (net.js hostTick, flushBlocks,
 // updateRange/flushChunks, sendEntities, flushEffects, env; netsync.js netSnap), plus the server's chat commands.
 #include "sim/ship_fly.h"
+#include "sim/visitor_ships.h"
 #include "world/attach.h"
 #include "sim/combat_rpg.h"
 #include "core/tool_parts.h"
@@ -295,12 +296,37 @@ void ServerHost::updateRange(Peer& p, bool first) {
       if (!p.inRange.count(k)) p.ckQ.push_back({k, false, d2 + 16});
     }
   }
+  // travellers' own ships (sim/visitor_ships.h), the same way: aboard one, the land round it; beside one, its rooms
+  for (const std::string& o : visitorOwners(level)) {
+    ShipXform V;
+    const int vr = visitorRealmOf(level, o);
+    if (vr < 0 || !visitorXform(level, o, V)) continue;
+    const bool aboard = pl.realm == vr, beside = pl.realm == V.realm && glm::distance(glm::dvec3(pl.pos), V.p) < R * 16.0 + 32;
+    if (!aboard && !beside) continue;
+    const int realm = aboard ? V.realm : vr;
+    const glm::dvec3 at = aboard ? V.p : V.anchor;
+    const int r = aboard ? std::min(R, 4) : 2, cx0 = (int)std::floor(at.x) >> 4, cz0 = (int)std::floor(at.z) >> 4;
+    const int bd = dimOfY(clampv((int)std::floor(at.y), 0, WORLD_H - 1));
+    for (int dz = -r; dz <= r; dz++) for (int dx = -r; dx <= r; dx++) {
+      const int d2 = dx * dx + dz * dz;
+      if (d2 > (r + 0.5f) * (r + 0.5f)) continue;
+      RCKey k{realm, bd, cx0 + dx, cz0 + dz};
+      now.insert(k);
+      if (!p.inRange.count(k)) p.ckQ.push_back({k, false, d2 + 16});
+    }
+  }
   p.inRange = std::move(now);
   // the realms whose block news reaches them: their own, and the far side of any portal window near them (their game draws
   // that land through it)
   p.realms = {pl.realm}; p.realmsOf = pl.realm;
   if (shipOut && pl.realm == REALM_SHIP) p.realms.insert(X.realm);
   if (shipOut && pl.realm == X.realm) p.realms.insert(REALM_SHIP);
+  for (const std::string& o : visitorOwners(level)) {   // (a traveller's ship: its rooms' news to those beside it, the land's to those aboard)
+    ShipXform V; const int vr = visitorRealmOf(level, o);
+    if (vr < 0 || !visitorXform(level, o, V)) continue;
+    if (pl.realm == vr) p.realms.insert(V.realm);
+    if (pl.realm == V.realm) p.realms.insert(vr);
+  }
   if (PortalSystem* ps = portalSystem(level)) {
     const float far = std::max(48.f, R * 16.f);   // (as PortalSystem::farAnchors, less the portals still waiting for a far end)
     for (auto& w : ps->windows(pl.realm)) {
@@ -405,7 +431,7 @@ void ServerHost::sendEnv() {
   // stage, sealed: the quest line, the fog, the sky going wrong), the dragon eggs' countdowns, the End's state, tuned
   // portals' colours — when they change, and every ten seconds anyway
   json st = json::object();
-  if (D.is_object()) for (const char* k : {"rift", "eggs", "end", "portalDye", "dungeons", "structs", "ship", "galaxy", "spaceplaces", "derelicts", "trail", "farSiteMarks"}) if (D.contains(k)) st[k] = D[k];   // (ship: its orbit, fuel, trip, faults, keel: their sky, the status, the nav table; galaxy: the open stars' realms and the stars been to, gen/galaxy.h; farSiteMarks: the far sites found and located, sim/far_sites.h)
+  if (D.is_object()) for (const char* k : {"rift", "eggs", "end", "portalDye", "dungeons", "structs", "ship", "galaxy", "spaceplaces", "derelicts", "trail", "farSiteMarks", "visitors"}) if (D.contains(k)) st[k] = D[k];   // (ship: its orbit, fuel, trip, faults, keel: their sky, the status, the nav table; galaxy: the open stars' realms and the stars been to, gen/galaxy.h; farSiteMarks: the far sites found and located, sim/far_sites.h)
   const std::string sig = st.dump();
   if (sig != storySig || t - storyAt > 10) { m["st"] = st; storySig = sig; storyAt = t; }
   toAll(ENV, m, 0, 1);

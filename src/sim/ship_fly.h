@@ -20,6 +20,8 @@ const ShipPose& shipPoseOf(Level& lv);
 ShipPose shipPoseDrawn(Level& lv, double now);
 // the hull about its anchor: the design's bounds, its legs' foot (gen/ship_realm.h, sim/ship_modules.h)
 ShipFootprint shipFootprint(Level& lv);
+// the same for any ship: its layout (gen/ship_realm.h) and assembly (its legs' foot; null: the scout's)
+ShipFootprint shipFootprintOf(const struct ShipLayout& L, const struct ShipAssembly* A);
 
 // the ship realm placed in the world it's in (air, landed): outer = R (ship - anchor) + p
 struct ShipXform {
@@ -64,6 +66,8 @@ ShipFlightInfo shipFlightInfo(Level& lv);
 // ---- walking between the ship and the world it stands in (the controller, after each move) ----
 // the ramp's floor under a player aboard (landed), the hull solid from outside, and the crossing either way
 void shipCrossing(Level& lv, Player& p, float dt);
+// the same for any landed ship: its rooms' realm, its pose, layout and footprint (sim/visitor_ships.cpp: a visiting ship)
+void shipCrossingOf(Level& lv, Player& p, int shipRealm, const ShipPose& s, const struct ShipLayout& L, const ShipFootprint& fp);
 // the top of the ramp aboard (the doorway's sill, just inside), facing down it: false if the design has no ramp
 bool shipRampTop(Level& lv, vec3& at, float& yaw);
 

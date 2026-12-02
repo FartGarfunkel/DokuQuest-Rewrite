@@ -2,6 +2,8 @@
 // game/server.js that aren't screens: the player limit, the welcome message, kick, plus ban and op lists.
 #include "sim/ship_fly.h"
 #include "sim/ship.h"
+#include "sim/traveller.h"
+#include "sim/visitor_ships.h"
 #include <chrono>
 #include <cmath>
 #include <mutex>
@@ -119,6 +121,7 @@ bool ServerHost::start(std::string* err) {
   if (std::string six = internetAddress6(); !six.empty()) serverLog("This computer's IPv6 address: friends can join [" + six + "]:" + std::to_string(boundPort), "");
   if (std::string v = vpnAdvice(boundPort); !v.empty()) serverLog(v, "warn");
   // sounds, puffs and messages of this world reach the players they're near
+  visitorWipeLeftovers(level);   // (a visiting ship left on the disk by a crash was never this world's: sim/visitor_ships.h)
   innerFx = level.fx;
   fx = new NetFx(*this, innerFx);
   level.fx = fx;
@@ -367,10 +370,22 @@ void ServerHost::welcome(Peer& p, const json& m) {
     if (netSkinHook()) netSkinHook()(p.skin, m["skinData"]);
   }
   p.joinedAt = nowSeconds(); p.lastMeAt = p.joinedAt; p.allowJumpUntil = p.joinedAt + 5;
+  // a traveller (sim/traveller.h): their own character and ship, when this world's rule takes travellers (never a couch
+  // player: they're the guest's own, in the guest's world)
+  const TravelMask mask = travelMaskOf(level.info.rules);
+  json trv; std::string tvWhy = mask == TravelMask::Off ? "this world keeps its own characters" : "";
+  if (mask != TravelMask::Off && !p.lite && m.contains("tr") && m["tr"].is_object()) trv = travellerSanitize(m["tr"], mask, &tvWhy);
+  p.traveller = trv.is_object(); p.tvMask = p.traveller ? mask : TravelMask::Off;
   // their body here: as they left it, or new at spawn
   auto pl = std::make_unique<Player>();
   pl->name = name; pl->skin = p.skin;
   json saved = level.loadPlayer(name);
+  p.kept = json();
+  if (saved.is_object() && saved.contains("kept")) {   // (the world's own character of theirs, set aside while they came as a traveller)
+    p.kept = saved["kept"];
+    if (!p.traveller) { json k = p.kept; saved = k; p.kept = json(); }   // (coming the old way again: the world's own back)
+  }
+  if (p.traveller && saved.is_object() && !saved.contains("traveller") && !saved.contains("kept")) p.kept = saved;   // (first time as a traveller: kept aside)
   bool known = saved.is_object();
   if (known) {
     pl->load(saved); pl->name = name; pl->skin = p.skin.empty() ? pl->skin : p.skin;
@@ -384,6 +399,16 @@ void ServerHost::welcome(Peer& p, const json& m) {
     int r = 0; vec3 at;
     if (shipNewcomerSpot(level, r, at)) { pl->realm = r; pl->pos = at; }
   }
+  if (p.traveller) {
+    if (known && !saved.contains("traveller")) { json place = pl->save(); travellerBlank(place, mask); pl->load(place); pl->name = name; }   // (nothing of the world's own copy comes along)
+    travellerBodyTo(*pl, trv["body"], mask);
+    // their ship comes with them: it comes down beside ours (or on the land under it), with them aboard
+    if (travelCarriesShip(mask) && trv.contains("ship") && trv["ship"].is_object()) {
+      int r = -1; vec3 at;
+      if (visitorArrive(level, name, trv["ship"], &r, &at) >= 0) { pl->realm = r; pl->pos = at; pl->vel = vec3(0); pl->riding = 0; }
+    }
+    serverLog(name + " comes as a traveller (" + travelMaskName(mask) + ")", "");
+  }
   pl->ghost = true; pl->netPos = pl->pos; pl->netYaw = pl->yaw; pl->id = 0;
   p.pl = static_cast<Player*>(level.spawn(std::move(pl)));
   p.eid = p.pl->id;
@@ -395,6 +420,9 @@ void ServerHost::welcome(Peer& p, const json& m) {
   json w = {{"proto", PROTO}, {"id", p.id}, {"eid", p.eid}, {"info", info}, {"pal", palette}, {"pl", p.pl->save()},
             {"name", opts.name}, {"host", opts.hostName}, {"vd", std::min(p.R, opts.viewDistance)}, {"op", isOp(name)},
             {"dedicated", opts.dedicated}, {"version", DQ_VERSION}};
+  if (level.info.data.is_object() && level.info.data.contains("visitors")) w["info"]["data"]["visitors"] = level.info.data["visitors"];   // (travellers' ships: their rooms' makers know them from the start)
+  if (p.traveller) w["tv"] = travelMaskName(mask);
+  else if (m.contains("tr") && m["tr"].is_object()) w["tvWhy"] = tvWhy;
   send(p.enet, WELCOME, w);
   send(p.enet, SKINS, {{"s", skins}});                              // everyone's skins (theirs too)
   if (!skinNew.empty()) toAll(SKINS, {{"s", skinNew}}, p.id);      // and theirs to everyone else
@@ -405,13 +433,35 @@ void ServerHost::welcome(Peer& p, const json& m) {
   serverLog(name + " is joining from " + p.addr + (p.lite ? " (a couch player)" : ""), "");
 }
 
+// what the world keeps of a player: all of them (the old way), or of a traveller only where they stood (the parts they
+// brought blanked: they took them home), the world's own character of theirs kept aside
+json ServerHost::recordToKeep(Peer& p) {
+  json rec = p.pl->save();
+  if (!p.traveller) return rec;
+  travellerBlank(rec, p.tvMask);
+  rec["traveller"] = travelMaskName(p.tvMask);
+  if (isVisitorRealm(p.pl->realm)) {   // (aboard their own ship: where it stood, its realm goes with it)
+    ShipXform X;
+    if (visitorXform(level, p.name, X)) { const glm::dvec3 o = X.toOuter(glm::dvec3(p.pl->pos)); rec["realm"] = X.realm; rec["x"] = o.x; rec["y"] = o.y + 1; rec["z"] = o.z; rec["pos"] = {o.x, o.y + 1, o.z}; }
+    else { rec["realm"] = REALM_MAIN; const vec3 sp = spawnFor(p.name); rec["x"] = sp.x; rec["y"] = sp.y; rec["z"] = sp.z; rec["pos"] = {sp.x, sp.y, sp.z}; }
+  }
+  if (p.kept.is_object()) rec["kept"] = p.kept;
+  return rec;
+}
+
 void ServerHost::peerLeft(Peer& p, bool quiet) {
   if (p.left && !p.pl) return;
   p.left = true;
   if (p.pl) {
-    level.savePlayer(p.name, p.pl->save());
+    level.savePlayer(p.name, recordToKeep(p));
     p.pl->removed = true;
     p.pl = nullptr;
+    if (p.traveller) {   // a traveller goes with all they brought: their ship too, and the world saved as it is now (what they
+                         // took home and what they left here agree, whatever happens to this world after)
+      visitorLeave(level, p.name);
+      level.save(false);
+      serverLog(p.name + " goes home with all they brought", "");
+    }
   }
   if (p.ready && !quiet) {
     toAll(PEER, {{"n", p.name}, {"j", 0}}, p.id);
@@ -440,7 +490,7 @@ void ServerHost::flushSaves() {
     if (all) break;
   }
 }
-void ServerHost::saveAll() { for (auto& [id, p] : peers) if (p.pl && !p.left) level.savePlayer(p.name, p.pl->save()); }
+void ServerHost::saveAll() { for (auto& [id, p] : peers) if (p.pl && !p.left) level.savePlayer(p.name, recordToKeep(p)); }
 
 // ---- the loop ----
 void ServerHost::update(Level& lv, double dt) {
@@ -545,6 +595,9 @@ void ServerHost::update(Level& lv, double dt) {
       // past the glass; watching, the hull moves (now and then while it's parked)
       if (json fl = shipFlightNetState(level); !fl.is_null())
         for (auto& [id, p] : peers) if (p.ready && p.pl && p.enet && !p.lite) send(p.enet, ES, {{"rl", p.pl->realm}, {"l", json::array()}, {"u", 1}, {"fl", fl}}, CH_MOVE, false);
+      // travellers' own ships (sim/visitor_ships.h), the same way
+      if (json vf = visitorPosesNet(level); !vf.is_null())
+        for (auto& [id, p] : peers) if (p.ready && p.pl && p.enet && !p.lite) send(p.enet, ES, {{"rl", p.pl->realm}, {"l", json::array()}, {"u", 1}, {"vf", vf}}, CH_MOVE, false);
     }
   }
   if ((tEnv += dt) >= SEND_ENV) { tEnv = 0; sendEnv(); }
@@ -588,6 +641,16 @@ void ServerHost::liveAnchors(std::map<int, std::vector<StreamAnchor>>& out) {
   if (liveRealms().count(REALM_SHIP) && shipOuterXform(level, X)) {
     level.world(X.realm);
     out[X.realm].push_back({vec3(X.p), std::min(opts.viewDistance, 8) + 1, true});
+  }
+  // travellers' own ships (sim/visitor_ships.h): the land under each kept loaded (its legs, coming down, the walk out), and
+  // its rooms round it while anyone is near
+  for (const std::string& o : visitorOwners(level)) {
+    ShipXform V;
+    if (!visitorXform(level, o, V)) continue;
+    level.world(V.realm);
+    out[V.realm].push_back({vec3(V.p), 3, true});
+    const int r = visitorRealmOf(level, o);
+    if (r >= 0) { level.world(r); out[r].push_back({vec3(V.anchor), 2, false}); }
   }
 }
 

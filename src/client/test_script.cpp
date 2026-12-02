@@ -103,6 +103,7 @@ Entity* dropItem(Level& lv, int realm, ItemStack s, vec3 pos, bool scatter, floa
 
 std::unique_ptr<Screen> makeGuideScreen(const std::string& item);
 bool stationTestStep(App& a, const json& st, const std::string& op, void (*result)(bool, const std::string&));   // client/test_station_steps.cpp
+bool travellerTestStep(App& a, const json& st, const std::string& op, void (*result)(bool, const std::string&));   // client/test_traveller_steps.cpp
 void primeFormidi(Level& lv, World& w, int x, int y, int z, const std::string& key);   // sim/wither_storm.cpp
 
 namespace {
@@ -1419,6 +1420,7 @@ void runStep(App& a, const json& st1) {
   } else if (op == "quit") {
     a.quit = true;
   } else if (stationTestStep(a, st, op, result)) {   // the stations' steps (client/test_station_steps.cpp)
+  } else if (travellerTestStep(a, st, op, result)) {   // travellers' steps (client/test_traveller_steps.cpp)
   } else DQ_WARN("test: unknown step '%s'", op.c_str());
 }
 } // namespace

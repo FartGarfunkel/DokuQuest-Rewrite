@@ -14,6 +14,9 @@
 #include "net/server_host.h"
 #include "world/region.h"
 #include "sim/wallet.h"
+#include "sim/traveller.h"
+#include "sim/visitor_ships.h"
+#include "gen/ship_realm.h"
 #include <enet/enet.h>
 #ifdef _WIN32
 #undef near   // windows.h (through enet) defines near and far as nothing
@@ -29,6 +32,7 @@ public:
   explicit ClientWatch(NetClient& c) : cl(c) {}
   const char* name() const override { return "net-client"; }
   void onBlockChanged(World& w, int x, int y, int z, BlockId, BlockId newId) override {
+    if (w.realm == cl.tripRealm) cl.tripShipDirty = true;   // (our own ship's rooms changed: the traveller's copy is due)
     if (cl.applying || (w.changeFlags & (SetFlags::NoModify | SetFlags::FromNet))) return;
     std::string r = std::to_string(w.realm);
     json b = json::array({x, y, z, cl.toServer(newId), w.getMeta(x, y, z)});
@@ -52,6 +56,7 @@ public:
     cl.stats.blocksOut++;
   }
   void onBlockEntityChanged(World& w, int x, int y, int z) override {
+    if (w.realm == cl.tripRealm) cl.tripShipDirty = true;
     if (cl.applyingBE) return;
     // the blocks changed this frame go first: a station built and filled at once (a forge, a kiln, a pile) would reach the
     // host as contents for a block it hasn't got yet, and the block landing after them would wipe them
@@ -168,7 +173,7 @@ NetClient::State NetClient::poll() {
       DQ_LOG("net: the host answered over TCP: going on that way");
       heardAt = nowSeconds();
       st = State::Joining; steadyPeer(peer);
-      send(peer, HELLO, {{"proto", PROTO}, {"version", DQ_VERSION}, {"name", opts.name}, {"skin", opts.skin}, {"skinData", opts.skinData}, {"password", opts.password}, {"R", opts.viewDistance}, {"sub", subMode}});
+      send(peer, HELLO, {{"proto", PROTO}, {"version", DQ_VERSION}, {"name", opts.name}, {"skin", opts.skin}, {"skinData", opts.skinData}, {"password", opts.password}, {"R", opts.viewDistance}, {"sub", subMode}, {"tr", subMode ? json() : opts.traveller}});
     } else if (won) dropTcpTry();
     else if (tcp && tcp->failed() && host2) { DQ_LOG("net: TCP got no answer either"); dropTcpTry(); }
   };
@@ -177,7 +182,7 @@ NetClient::State NetClient::poll() {
     if (ev.type == ENET_EVENT_TYPE_CONNECT) {
       if (host2) { DQ_LOG("net: the host answered over UDP after all"); dropTcpTry(); }
       st = State::Joining; steadyPeer(peer);
-      send(peer, HELLO, {{"proto", PROTO}, {"version", DQ_VERSION}, {"name", opts.name}, {"skin", opts.skin}, {"skinData", opts.skinData}, {"password", opts.password}, {"R", opts.viewDistance}, {"sub", subMode}});
+      send(peer, HELLO, {{"proto", PROTO}, {"version", DQ_VERSION}, {"name", opts.name}, {"skin", opts.skin}, {"skinData", opts.skinData}, {"password", opts.password}, {"R", opts.viewDistance}, {"sub", subMode}, {"tr", subMode ? json() : opts.traveller}});
     } else if (ev.type == ENET_EVENT_TYPE_RECEIVE) {
       u8 ty; json m;
       bool ok = parsePacket(ev.packet, ty, m);
@@ -268,7 +273,67 @@ void NetClient::onWelcome(json& m) {
     s2l.push_back(lid);
   }
   if (!missing.empty()) DQ_WARN("net: the server has blocks this game doesn't (%s...) — they show as air", missing[0].c_str());
+  // a traveller taken in (sim/traveller.h): the parts the world's rule lets through are ours to keep while we're here
+  tvMask = travelMaskFrom(m.value("tv", std::string("off")));
+  if (tvMask == TravelMask::Off && opts.traveller.is_object() && m.contains("tvWhy")) DQ_LOG("net: the host didn't take our traveller: %s", m.value("tvWhy", std::string()).c_str());
   if (expectRecords >= 0) st = State::Ready;
+}
+
+// ---- the traveller kept while we're here ----
+void NetClient::startTrip(const json& t) {
+  if (tvMask == TravelMask::Off || !t.is_object()) return;
+  trip = t; tripOn = true; tripSig.clear(); tripAt = -1e9;
+  tripCarried = t.contains("ship") && t["ship"].is_object() ? t["ship"].value("chunks", json::array()) : json::array();
+  tripRealm = -1; tripShipDirty = true;
+}
+std::string NetClient::tripChunkKey(int dim, int cx, int cz) { return strFormat("%d,%d,%d", dim, cx, cz); }
+// a chunk of our ship's own rooms and the build zone round them (the rest of its realm is empty space: not carried)
+bool NetClient::tripInZone(int cx, int cz) {
+  if (!lv) return false;
+  const ShipLayout& L = visitorLayout(*lv, opts.name);
+  for (const ivec3& k : shipZoneChunks(L.lo, L.hi)) if (k.y == cx && k.z == cz) return true;
+  return false;
+}
+// the ship's rooms as this game has them: what it brought, with every chunk the host has sent us since (and our own
+// changes to them) in their place
+json NetClient::tripChunksNow() {
+  std::map<std::string, json> by;
+  for (const json& c : tripCarried) if (c.is_object()) by[tripChunkKey(c.value("d", 0), c.value("cx", 0), c.value("cz", 0))] = c;
+  World* w = tripRealm >= 0 && lv ? lv->worldIfOpen(tripRealm) : nullptr;
+  if (w) for (const std::string& k : tripConfirmed) {
+    int d = 0, cx = 0, cz = 0;
+    if (std::sscanf(k.c_str(), "%d,%d,%d", &d, &cx, &cz) != 3) continue;
+    std::vector<u8> rec;
+    if (Chunk* c = w->chunk(d, cx, cz)) rec = encodeChunk(*c);
+    else if (w->regionStore()) w->regionStore()->load({d, cx, cz}, rec);
+    if (!rec.empty()) by[k] = {{"d", d}, {"cx", cx}, {"cz", cz}, {"r", base64Encode(rec.data(), rec.size())}};
+  }
+  json a = json::array();
+  for (auto& [k, c] : by) a.push_back(c);
+  return a;
+}
+// written whenever what we carry changes, before anything of ours can leave this computer (update() calls it ahead of the
+// network's sending); now and then anyway (health, air); force: leaving, or the line lost
+void NetClient::keepTraveller(bool force) {
+  if (!tripOn || subMode || !me || !lv) return;
+  if (tripRealm < 0) tripRealm = visitorRealmOf(*lv, opts.name);
+  const bool ship = travelCarriesShip(tvMask) && trip.contains("ship") && trip["ship"].is_object();
+  const json rec = ship ? visitorShipRec(*lv, opts.name) : json();
+  const std::string sig = playerInvSig(*me) + "|" + walletSync(*me).dump() + "|" + (rec.is_null() ? std::string() : rec.dump()) + (tripShipDirty ? "*" : "");
+  const double now = nowSeconds();
+  if (!force && sig == tripSig && now - tripAt < 15) return;
+  json t = trip;
+  t["body"] = travellerBodyOf(*me);
+  if (ship) {
+    if (rec.is_object()) t["ship"]["rec"] = rec;
+    if (tripShipDirty || force || !trip["ship"].contains("chunksNow")) { trip["ship"]["chunksNow"] = tripChunksNow(); tripShipDirty = false; }
+    t["ship"]["chunks"] = trip["ship"]["chunksNow"];
+    t["ship"].erase("chunksNow");
+  }
+  if (travellerWrite(opts.name, t)) { trip["seq"] = t["seq"]; stats.travellerWrites++; }
+  else DQ_WARN("net: the traveller couldn't be written");
+  tripSig = playerInvSig(*me) + "|" + walletSync(*me).dump() + "|" + (rec.is_null() ? std::string() : rec.dump());
+  tripAt = now;
 }
 
 LevelInfo NetClient::levelInfo() const {
@@ -281,6 +346,7 @@ LevelInfo NetClient::levelInfo() const {
 
 void NetClient::storeRecord(int realm, int dim, int cx, int cz, std::vector<u8>&& rec, bool isEarly) {
   stats.records++;
+  if (tripOn && isVisitorRealm(realm) && lv && realm == visitorRealmOf(*lv, opts.name) && tripInZone(cx, cz)) { tripConfirmed.insert(tripChunkKey(dim, cx, cz)); tripShipDirty = true; }
   if (!lv) { early.push_back({realm, dim, cx, cz, std::move(rec)}); return; }
   World& w = lv->world(realm);
   const RCKey k = packChunkKey(realm, dim, cx, cz);
@@ -320,6 +386,7 @@ void NetClient::update(Level& level, double dt) {
   t += dt;
   findMe();
   for (auto& [r, w] : level.allRealms()) if (!watched.count(r)) { w->addSystem(watch); watched.insert(r); }
+  keepTraveller(false);   // (before anything this frame queued for the host goes out: sim/traveller.h)
   ENetEvent ev;
   int guard = 0;
   while (host && guard++ < 8192 && enet_host_service(host, &ev, 0) > 0) {
@@ -349,6 +416,7 @@ void NetClient::update(Level& level, double dt) {
       World* w = level.worldIfOpen(r); Chunk* c = w ? w->chunk(d, cx, cz) : nullptr;
       if (c && chunkSettled(*w, *c)) {
         if (!c->modified && chunkHash(*c, &l2s) != it->second) { sendTo(NEED, {{"rl", r}, {"d", d}, {"cx", cx}, {"cz", cz}}); stats.needs++; stats.mismatches++; }
+        else if (tripOn && r == tripRealm && tripInZone(cx, cz)) { tripConfirmed.insert(tripChunkKey(d, cx, cz)); tripShipDirty = true; }
         stats.sums++;
         it = sums.erase(it);
       } else ++it;
@@ -382,6 +450,7 @@ void NetClient::update(Level& level, double dt) {
     for (auto& [r, l] : blkOut.items()) sendTo(BLK, {{"rl", std::stoi(r)}, {"l", l}});
     blkOut = json::object();
   }
+  keepTraveller(false);   // (what this frame's news changed, written before it's sent)
   if (host) enet_host_flush(host);
   // the couch players' links; their bodies on the host are drawn here as they are, not as ghosts
   for (size_t i = 0; i < subs.size();) {
@@ -616,6 +685,7 @@ void NetClient::handle(u8 ty, json& m) {
 void NetClient::applyEntities(const json& m) {
   Level& L = *lv;
   if (m.contains("fl")) shipFlightFromNet(L, m["fl"]);   // (the ship's pose while it flies: sim/ship_fly.h)
+  if (m.contains("vf")) visitorPosesFromNet(L, m["vf"]);   // (travellers' ships' poses: sim/visitor_ships.h)
   int realm = m.value("rl", 0);
   if (me && realm != me->realm) return;   // on the way through a portal: that land's news isn't for here
   // the host's clock against ours (net/protocol.h NetClock): what it sends is put on ours by it
@@ -737,7 +807,7 @@ void NetClient::applyEnv(const json& m) {
   if (m.contains("sc") && m["sc"].is_number()) { if (!I.data.is_object()) I.data = json::object(); I.data["stationClock"] = m["sc"]; }   // (the stations' traffic, as the host has it)
   if (m.contains("st") && m["st"].is_object()) {   // the story's state, as the host has it (server_sync.cpp sendEnv)
     if (!I.data.is_object()) I.data = json::object();
-    for (const char* k : {"rift", "eggs", "end", "portalDye", "dungeons", "structs", "ship", "galaxy", "spaceplaces", "derelicts", "trail", "farSiteMarks"}) { if (m["st"].contains(k)) I.data[k] = m["st"][k]; else I.data.erase(k); }
+    for (const char* k : {"rift", "eggs", "end", "portalDye", "dungeons", "structs", "ship", "galaxy", "spaceplaces", "derelicts", "trail", "farSiteMarks", "visitors"}) { if (m["st"].contains(k)) I.data[k] = m["st"][k]; else I.data.erase(k); }   // (visitors: travellers' ships here, sim/visitor_ships.h)
     if (m["st"].contains("galaxy")) setGalaxyRealms(m["st"]["galaxy"]);   // (the open stars' realms as the host handed them out)
     if (m["st"].contains("trail") && m["st"]["trail"].is_object() && m["st"]["trail"].contains("plan") && !trailPlanPinned((i32)I.seed)) setTrailPlan(m["st"]["trail"]["plan"]);   // (the host's fragment trail: gen/trail.h)
   }
@@ -778,7 +848,13 @@ std::vector<std::string> NetClient::playerNames() const {
   return v;
 }
 
+void NetClient::testCrash() {
+  if (host) { if (peer) enet_peer_reset(peer); enet_host_destroy(host); host = nullptr; peer = nullptr; dropTcpTry(); tcp.reset(); enetDone(); }
+  tripOn = false; st = State::Closed;
+}
+
 void NetClient::disconnected(u32 code) {
+  try { keepTraveller(true); } catch (...) {}   // (the line lost: what we have now is the traveller's)
   peer = nullptr;
   if (lostReason.empty())
     lostReason = code == BYE_KICKED ? "The host removed you from the world." : code == BYE_CLOSED ? "The host closed the world." : "Lost the connection to the host.";
@@ -789,6 +865,7 @@ void NetClient::disconnected(u32 code) {
 void NetClient::close(const std::string& why) {
   for (auto& c : subs) c->close();   // couch players leave with us
   subs.clear(); hideEids.clear();
+  if (st == State::Ready) { try { keepTraveller(true); } catch (...) {} }   // (written before our goodbye goes)
   if (host) {
     if (peer && st == State::Ready) {
       if (me && lv) { try { sendSave(); } catch (...) {} }

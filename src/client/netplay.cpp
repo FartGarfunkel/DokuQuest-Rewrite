@@ -7,6 +7,7 @@
 #include "mod/modloader.h"
 #include "ui/screen.h"
 #include "assets/char_creator.h"
+#include "sim/traveller.h"
 
 namespace dq {
 
@@ -18,12 +19,24 @@ bool netIsHosting(App& app) { return hostOf(app) != nullptr; }
 // skins received over the network go to the skin loader (net/protocol.h netSkinHook)
 static void skinHook() { if (!net::netSkinHook()) net::netSkinHook() = [](const std::string& ref, const json& payload) { registerNetSkin(ref, payload); }; }
 
+// the traveller we offer a world (sim/traveller.h): a trip a crash left open closed first (its home takes back what it
+// carried), then our character and ship as our home has them
+static json travellerToOffer(const std::string& name) {
+  travellerCheckIn(name);
+  const fs::path home = travellerHomeFor(name);
+  if (home.empty()) return json();
+  json t = travellerFromHome(home, name);
+  if (t.is_object()) { const json old = travellerRead(name); if (old.is_object()) t["seq"] = old.value("seq", (i64)0); }
+  return t;
+}
+
 bool netJoin(App& app, const std::string& address, const std::string& password) {
   app.leaveWorld(false);
   auto nc = std::make_shared<net::NetClient>();
   net::JoinOptions o;
   o.address = address; o.name = app.settings.playerName; o.skin = app.settings.skin; o.password = password; o.viewDistance = app.settings.renderDist;
   skinHook(); o.skinData = skinPayload(app.settings.skin);
+  o.traveller = travellerToOffer(o.name);
   if (!nc->connect(o)) { app.toast(nc->error(), "bad"); return false; }
   return netJoinFinish(app, nc, address);
 }
@@ -33,6 +46,8 @@ std::shared_ptr<net::NetClient> netJoinBegin(App& app, const std::string& addres
   net::JoinOptions o;
   o.address = address; o.name = app.settings.playerName; o.skin = app.settings.skin; o.password = password; o.viewDistance = app.settings.renderDist;
   skinHook(); o.skinData = skinPayload(app.settings.skin);
+  if (app.session && !app.session->level->isRemote()) app.session->save();   // (our own world as it is now: the traveller is made from it)
+  o.traveller = travellerToOffer(o.name);
   if (!nc->begin(o)) return nc;   // nc->error() says why; state() is Failed
   return nc;
 }
@@ -47,12 +62,24 @@ bool netJoinFinish(App& app, std::shared_ptr<net::NetClient> nc, const std::stri
   fs::create_directories(dir / "players", ec);
   json pl = nc->playerRecord();
   if (pl.is_object()) writeJson(dir / "players" / (app.settings.playerName + ".json"), pl);
+  // taken in as a traveller: the trip opens (our home marked away for what came), and from now this game keeps the
+  // traveller's file. If the home can't be marked, we don't stay: what we carry must have one keeper
+  if (nc->travelMask() != TravelMask::Off && nc->travellerOffered().is_object()) {
+    json t = nc->travellerOffered();
+    const fs::path home = userSub("saves") / t.value("home", std::string());
+    if (!travellerCheckOut(t, home, nc->travelMask(), nc->serverName)) {
+      nc->close("Your home world couldn't be marked as away");
+      app.toast("Couldn't set off as a traveller: your home world is busy. Try again.", "bad");
+      return false;
+    }
+    nc->startTrip(t);
+  }
   auto lv = std::make_unique<Level>(nc->levelInfo(), dir, app.pool.get(), &app.events);
   nc->attach(*lv);
   lv->net = nc;
   app.session = std::make_unique<GameSession>(app, std::move(lv));
   app.setScreen(nullptr);
-  app.toast("Joined " + nc->serverName + " (hosted by " + nc->hostName + ")", "good");
+  app.toast("Joined " + nc->serverName + " (hosted by " + nc->hostName + ")" + (nc->onTrip() ? ": you came as yourself, with your ship" : ""), "good");
   return true;
 }
 
@@ -119,7 +146,14 @@ void lanScanStop() { scanner().stop(); }
 
 void netBeforeLeave(App& app) {
   if (!app.session || !app.session->level->net) return;
-  if (net::NetClient* c = clientOf(app)) c->close();
+  if (net::NetClient* c = clientOf(app)) {
+    const bool trip = c->onTrip();
+    c->close();   // (the traveller written last, before the goodbye)
+    if (trip) {   // home again: what went comes back into our own world
+      std::string said;
+      if (travellerCheckIn(app.settings.playerName, &said)) app.toast("Home with all you took: " + said, "good");
+    }
+  }
   else if (net::ServerHost* h = hostOf(app)) { h->stop("The host closed the world."); if (app.mods) app.mods->setServing(false); }
   app.session->level->net.reset();
 }

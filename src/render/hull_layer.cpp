@@ -90,12 +90,12 @@ public:
     drawModel(f, place);
   }
   // the title's view (render/hull_layer.h ShipHullPicture): the same model drawn with no world open, at m
-  void drawStandalone(const hull::Model& M, const FrameCtx& f, const mat4& m, float burnK, double dt) {
+  void drawStandalone(const hull::Model& M, const FrameCtx& f, const mat4& m, float burnK, double dt, float deployK = 0) {
     if (failed || (!shader.ok() && !shader.load("ship_hull.glsl", "ship_hull.glsl"))) { failed = true; return; }
     const TileSet& ts = app->tiles;
     const std::string stamp = ts.packName + "#" + std::to_string(ts.count);
     if (&M != model || stamp != tilesStamp) { model = &M; tilesStamp = stamp; build(ts); }   // (its corners lit as under the open sky: build's)
-    deploy = 0; burn = burnK; plume = burnK; farView = false; visible = true; clock += dt;
+    deploy = deployK; burn = burnK; plume = burnK; farView = false; visible = true; clock += dt;
     drawModel(f, m);
     drawModelClear(f, m);
   }
@@ -260,6 +260,6 @@ void registerHullLayer() { registerRenderLayer([](GameSession& s) { return std::
 struct ShipHullPicture::Impl { HullLayer layer; explicit Impl(App* a) : layer(a) {} };
 ShipHullPicture::ShipHullPicture(App& a) : impl_(std::make_unique<Impl>(&a)) {}
 ShipHullPicture::~ShipHullPicture() = default;
-void ShipHullPicture::draw(const hull::Model& M, const FrameCtx& f, const mat4& model, float burn, double dt) { impl_->layer.drawStandalone(M, f, model, burn, dt); }
+void ShipHullPicture::draw(const hull::Model& M, const FrameCtx& f, const mat4& model, float burn, double dt, float deploy) { impl_->layer.drawStandalone(M, f, model, burn, dt, deploy); }
 
 } // namespace dq
