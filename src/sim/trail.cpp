@@ -110,9 +110,10 @@ void trailGuardianFell(Level& lv, int k, int realm, vec3 at) {
     drop(lv, realm, ItemStack("realm_fragment", 1), up);
     tellAll(lv, "A Realm Fragment falls from " + trailGuardianName(k) + ": " + trailStepName(k) + ". Set it in the Rift Compass, or hold it up to the rift in the square.", "epic");
   } else {
-    drop(lv, realm, ItemStack("rift_crystal", k == TRAIL_CENTRE ? 8 : 3), up);
+    const bool sealedNow = flag(T, "sealed") || flag(riftRec(lv), "sealed");   // (the next turning: shardglass where a fragment would be)
+    drop(lv, realm, sealedNow ? ItemStack("shardglass", k == TRAIL_CENTRE ? 12 : 4) : ItemStack("rift_crystal", k == TRAIL_CENTRE ? 8 : 3), up);
     if (first) tellAll(lv, flag(T, "sealed") || flag(riftRec(lv), "sealed")
-                             ? trailGuardianName(k) + " is beaten. Where its fragment would have been, only rift crystals: the rift is sealed, and this is another turning."
+                             ? trailGuardianName(k) + " is beaten. Where its fragment would have been, only shardglass: the rift is sealed, and this is another turning."
                              : trailGuardianName(k) + " is beaten. Its fragment was given long ago, at home: it leaves rift crystals.", "rare");
   }
   if (!first) return;
@@ -279,9 +280,9 @@ bool trailBeamSpot(Level& lv, int realm, vec3& at) {
 }
 
 // ---- the Rift Compass ---------------------------------------------------------------------------------------------
-bool trailSetFragment(Level& lv, Player& p) {
+bool trailSetFragment(Level& lv, Player& p, bool atPanel) {
   if (lv.isRemote()) return false;
-  if (!carries(p, "rift_compass")) return false;
+  if (!atPanel && !carries(p, "rift_compass")) return false;
   ItemStack* frag = nullptr;
   if (!p.held().empty() && p.held().id == "realm_fragment") frag = &p.held();
   else for (auto& s : p.inv) if (s.id == "realm_fragment" && s.n > 0) { frag = &s; break; }
@@ -390,6 +391,12 @@ bool arenaOn(const BodyCard& b, ArenaHere& a) {
   }
   return false;
 }
+void clearWards(Level& lv, Entity& g) {   // (its ward crystals go with it: sim/guardian_fight.cpp)
+  if (!g.data.contains("gWards") || !g.data["gWards"].is_array()) return;
+  World& w = lv.world(g.realm);
+  const BlockId ward = reg().blockId("rift_ward");
+  for (const json& p : g.data["gWards"]) if (p.is_array() && p.size() == 3 && ward && w.getBlock(p[0].get<int>(), p[1].get<int>(), p[2].get<int>()) == ward) w.setBlock(p[0].get<int>(), p[1].get<int>(), p[2].get<int>(), AIR, 0);
+}
 int floorAt(World& w, int x, int z) {
   const int base = dimBase(DIM_OVERWORLD);
   if (!w.isLoaded(x, base + 64, z)) return -1;
@@ -412,6 +419,7 @@ struct TrailSystem : LevelSystem {
       Entity* e = L->entity(a[0].value("id", 0u));
       if (!e || !e->data.is_object() || !e->data.contains("trailStep")) return true;
       const int k = e->data.value("trailStep", 0);
+      clearWards(*L, *e);
       trailGuardianFell(*L, k, e->realm, e->pos);
       awake.erase(k);
       if (k == TRAIL_CENTRE) {   // (he doesn't fall: he tears his way back into his realm, and is gone)
@@ -468,6 +476,8 @@ struct TrailSystem : LevelSystem {
       g = spawnCreature(lv, realm, A.guardian, vec3(A.c.x, (float)y, A.c.y));
       if (!g) return;
       g->data["trailStep"] = A.step;
+      g->data["gIntro"] = 3.0f; g->data["gFloor"] = (float)y; g->data["gX"] = A.c.x; g->data["gZ"] = A.c.y; g->data["gR"] = (float)A.r;   // (its coming and its circle: sim/guardian_fight.cpp)
+      g->data["inBlock"] = true; g->pos.y = (float)y - g->h - 0.5f; g->prevPos = g->pos;
       g->persistent = true;
       g->maxHp *= 1.f + 0.6f * (float)(n - 1);   // (more of you in its circle: more of it)
       g->hp = g->maxHp;
@@ -480,12 +490,12 @@ struct TrailSystem : LevelSystem {
     }
     // its leash: never past its circle's edge and a little; left alone half a minute, back to sleep (whole again)
     const vec2 gp(g->pos.x, g->pos.z);
-    if (glm::distance(gp, A.c) > A.r + 10) {
+    if (glm::distance(gp, A.c) > A.r + 10 && !g->data.value("inBlock", false)) {
       const int y = floorAt(w, ifloor(A.c.x), ifloor(A.c.y));
       if (y > 0) { g->pos = vec3(A.c.x, (float)y, A.c.y); g->prevPos = g->pos; g->vel = vec3(0); }
     }
     if (inside((float)A.r + 16) > 0) away[A.step] = 0;
-    else if ((away[A.step] += step) > 30) { g->removed = true; awake.erase(A.step); }
+    else if ((away[A.step] += step) > 30) { clearWards(lv, *g); g->removed = true; awake.erase(A.step); }
   }
 };
 
@@ -556,6 +566,24 @@ void registerTrail() {
       }
       p->pos = vec3(at.x, (float)y + 0.1f, at.y); p->prevPos = p->pos; p->vel = vec3(0); p->yaw = 0;   // (facing its middle, -z)
       return "In " + trailGuardianName(A.step) + "'s circle";
+    }
+    if (op == "face") {   // turned toward the arena on this world (and stepped back from it a way: "face <blocks>")
+      if (!p) return "";
+      const BodyCard* b = bodyOfRealm(p->realm);
+      ArenaHere A;
+      if (!b || !arenaOn(*b, A)) return "No arena on this world";
+      if (a.size() > 1) {
+        const float back = (float)std::atof(a[1].c_str());
+        vec2 d = vec2(p->pos.x, p->pos.z) - A.c; d = glm::length(d) > 0.1f ? glm::normalize(d) : vec2(0, 1);
+        const vec2 at = A.c + d * back;
+        World& w = lv.world(p->realm);
+        const DimGenerator* g = w.gen ? w.gen->forDim(DIM_OVERWORLD) : nullptr;
+        int y = floorAt(w, ifloor(at.x), ifloor(at.y));
+        if (y < 0 && g) y = dimBase(DIM_OVERWORLD) + g->spawnHeight(ifloor(at.x), ifloor(at.y)) + 1;
+        p->pos = vec3(at.x, (float)y + 0.2f, at.y); p->prevPos = p->pos; p->vel = vec3(0);
+      }
+      p->yaw = std::atan2(-(A.c.x - p->pos.x), -(A.c.y - p->pos.z)); p->pitch = -0.12f;
+      return "Facing " + trailGuardianName(A.step) + "'s arena";
     }
     if (op == "collect") {   // what lies near you picked up (the fragment into your hand)
       if (!p) return "";

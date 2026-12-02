@@ -760,13 +760,17 @@ static int takeOneFragment(Player& p) {
   if (h.id == "realm_fragment" && h.n > 0) { if (--h.n <= 0) h.clear(); return 1; }
   return removeItems(p, "realm_fragment", 1);
 }
-bool riftItemUse(Level& lv, EndStory&, Player& p, const std::string& item, ivec3, int) {
+bool riftItemUse(Level& lv, EndStory&, Player& p, const std::string& item, ivec3 hit, int) {
   json& R = riftRec(lv);
   int stage = jint(R, "stage");
   const bool atTear = p.realm == REALM_MAIN && stage >= 1 && stage < 3 && R.contains("at") &&
                       std::hypot(p.pos.x - jvec(R["at"]).x, p.pos.z - jvec(R["at"]).z) < 3.5f && std::fabs(p.pos.y - jvec(R["at"]).y) < 3;
   // anywhere else: a fragment set in the Rift Compass the player carries (sim/trail.h); the rift drinks it all the same
-  if (!atTear) { if ((item == "realm_fragment" || item == "rift_compass") && trailSetFragment(lv, p)) { p.swingT = 0.01f; return true; } return false; }
+  if (!atTear) {
+    const bool panel = item == "realm_fragment" && reg().block(lv.world(p.realm).getBlock(hit.x, hit.y, hit.z)).has("riftPanel");   // (the ship's Rift Compass panel)
+    if ((item == "realm_fragment" || item == "rift_compass") && trailSetFragment(lv, p, panel)) { p.swingT = 0.01f; return true; }
+    return false;
+  }
   vec3 at = jvec(R["at"]);
   p.swingT = 0.01f;
   if (item != "realm_fragment") {

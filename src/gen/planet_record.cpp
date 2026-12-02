@@ -1,4 +1,5 @@
 // gen/planet_record.cpp — see planet_record.h.
+#include "gen/trail.h"
 #include "gen/planet_record.h"
 #include "gen/far_life.h"
 #include "gen/space_bodies.h"
@@ -142,6 +143,10 @@ bool planetAddressOf(const std::string& key, i32 worldSeed, PlanetAddress& out) 
   for (size_t j = 0; j < S->worlds.size(); j++) if (S->worlds[j] == key) { out.body = (int)j; farMoonAddress(*S, (int)j, out); }   // (a moon: its planet's body, its own number and kind)
   out.starClass = S->cls;   // (a near star's from its kind: planet_kinds.json starClasses; an open star's rolled with it)
   out.coreLy = S->open ? S->coreLy : 45000 - 400.0 * S->ring;   // (the near stars' records keep the place they were first rolled at)
+  if (S->open && out.moon < 0) {   // (a fragment's world: its guardian's kind of world, as its card has it: gen/trail.h)
+    TrailArena ta;
+    if (trailArenaOf(worldSeed, S->key, trailPlanetsOf(*S), ta) && ta.world == out.body) out.force = trailWorldForce(ta.step);
+  }
   return true;
 }
 

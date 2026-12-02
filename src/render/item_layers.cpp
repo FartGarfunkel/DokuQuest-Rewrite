@@ -61,6 +61,7 @@ void registerWorldScreensLayer();   // render/world_screens_layer.cpp
 void registerPropLayer();
 void registerSkinLayer();
 void registerHoloLayer();
+void registerTrailLayer();
 void registerStandLayer();
 void registerHeldLightFx();
 void registerWinterVillageLayer();
@@ -104,6 +105,7 @@ void registerItemLayers() {
   registerShipScreensLayer();    // render/ship_screens_layer.cpp: the ship kit's live status screens and power boards
   registerWorldScreensLayer();   // render/world_screens_layer.cpp: the screens used where they stand (ui/world_screens.h)
   registerHoloLayer();           // render/holo_layer.cpp: the ship kit's holo panels and the star table's orrery
+  registerTrailLayer();          // render/trail_layer.cpp: the arenas' pillars of light, the Rift Compass panel's needle, the rift's sky
   registerSkyBodiesLayer();      // render/sky_bodies.cpp: the star system's planets and moons in the sky (the Sky Kit)
   registerTravelFxLayer();       // render/travel_fx_layer.cpp: the trip and the jump seen and felt from aboard
   registerStandLayer();         // render/stand_layer.cpp         // render/swing_layer.cpp

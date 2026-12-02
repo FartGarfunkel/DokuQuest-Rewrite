@@ -34,6 +34,9 @@
 #include "common/noise.h"
 #include "world/dims.h"
 #include <cstdio>
+#include <chrono>
+#include <thread>
+#include "world/world.h"
 #include <cstdlib>
 #include <map>
 #include <set>
@@ -165,6 +168,23 @@ int main(int argc, char** argv) {
       if (has && arena) ok++; else bad += " " + std::to_string(k) + (has ? "" : ":metal") + (arena ? "" : ":arena");
     }
     check(ok == TRAIL_SYSTEMS, "every fragment system's worlds carry its colour's metal, and one carries the arena (" + std::to_string(ok) + "/9)" + bad);
+    int fit = 0; std::string wrong;
+    for (int k = 1; k <= TRAIL_CENTRE; k++) {
+      const StarSystem* S = starSystem(P.step(k)->star);
+      TrailArena a;
+      if (!S || !trailArenaOf(seed, S->key, trailPlanetsOf(*S), a)) continue;
+      const PlanetRecord* R = planetRecord(S->worlds[(size_t)a.world], seed);
+      const std::string want = trailWorldForce(k).value("biome", std::string());
+      if (R && R->biome == want && R->sea == "none") fit++; else wrong += " " + std::to_string(k) + ":" + (R ? R->biome : std::string("?")) + "/" + want;
+    }
+    check(fit == TRAIL_CENTRE, "each guardian's world is its own kind (dunes for the Maw, ice for the Mother...), dry land (" + std::to_string(fit) + "/10)" + wrong);
+    int big = 0; std::string small;
+    for (int k = 1; k <= TRAIL_SYSTEMS; k++) {
+      const CreatureType* T = creatureType(trailGuardianOf(k));
+      const bool serpent = reg().mobs[trailGuardianOf(k)].value("lifeKit", json::object()).value("plan", std::string()) == "serpent";
+      if (T && (T->h >= 5.4f || (serpent && T->h >= 3.f))) big++; else small += std::string(" ") + trailGuardianOf(k) + "(" + (T ? std::to_string(T->h) : "?") + ")";
+    }
+    check(big == TRAIL_SYSTEMS, "every guardian three to eight times your height (a serpent half that thick, ten times as long) (" + std::to_string(big) + "/9)" + small);
   }
 
   ThreadPool pool(2); EventBus bus;
@@ -293,6 +313,67 @@ int main(int argc, char** argv) {
       check(trailFallen(L, 1) && countOf(drops, "realm_fragment") == 1, "killed in a fight: its step marked beaten, its fragment on the ground");
       const json& ec = Pp.stats.value("trail", json::object()).value("echo", json::object());
       check(ec.contains("1"), "the one who fought it has its echo in their own record");
+    }
+  }
+
+  printf("[a guardian's fight: its coming, its phases, its wards, its open spell, its pulse and the pillars]\n");
+  {
+    LevelInfo li; li.name = "Fight"; li.seedText = "hello";
+    auto lv = Level::create(userSub("saves"), li, &pool, &bus);
+    Level& L = *lv;
+    trailEnsure(L);
+    World& w = L.world(REALM_MAIN);
+    const int y0 = dimBase(DIM_OVERWORLD) + 200;
+    auto allIn = [&] { for (int x : {-24, 0, 24}) for (int z : {-24, 0, 24}) if (!w.isLoaded(x, y0, z)) return false; return true; };
+    for (double t0 = nowSeconds(); nowSeconds() - t0 < 90 && !allIn();) { w.stream({{vec3(0, y0, 0), 3, false}}, 20); std::this_thread::sleep_for(std::chrono::milliseconds(20)); }
+    const BlockId stone = reg().blockId("stone");
+    for (int x = -24; x <= 24; x++) for (int z = -24; z <= 24; z++) { w.setBlock(x, y0, z, stone, 0); for (int y = y0 + 1; y < y0 + 14; y++) w.setBlock(x, y, z, AIR, 0); }
+    Creature* g = spawnCreature(L, REALM_MAIN, "hollow_mother", vec3(0.5f, (float)y0 + 1, 0.5f));
+    auto pl = std::make_unique<Player>(); pl->name = "Fighter2"; pl->realm = REALM_MAIN; pl->pos = vec3(0.5f, (float)y0 + 1, 12.5f);
+    Player& P = *static_cast<Player*>(L.spawn(std::move(pl)));
+    check(g && g->h >= 5.4f, std::string("the Hollow Mother stands at least three times your height (") + (g ? std::to_string(g->h) : "none") + ")");
+    if (g) {
+      g->data["trailStep"] = 2; g->data["gIntro"] = 3.0f; g->data["gFloor"] = (float)y0 + 1; g->data["gX"] = 0.5f; g->data["gZ"] = 0.5f; g->data["gR"] = 22.f;
+      DamageSource ds; ds.attacker = P.id; ds.bypass = true; ds.knock = 0;
+      auto hit = [&](float n) { const float was = g->hp; damageEntity(L, *g, n, ds); return was - g->hp; };
+      auto run = [&](double secs) { for (double t = 0; t < secs; t += 0.05) L.tick(0.05); };
+      run(0.5);
+      check(hit(10) == 0 && g->data.value("inBlock", false), "coming up out of the ground: untouchable, under it");
+      run(3.2);
+      check(!g->data.value("inBlock", false) && std::fabs(g->pos.y - (y0 + 1)) < 1.5f && hit(10) > 5, "come: on its floor, and it can be hurt");
+      run(1.2);
+      g->hp = g->maxHp * 0.6f;
+      run(0.2);
+      int wards = 0; const BlockId ward = reg().blockId("rift_ward");
+      for (int x = -20; x <= 20; x++) for (int z = -20; z <= 20; z++) for (int y = y0 + 1; y < y0 + 5; y++) if (w.getBlock(x, y, z) == ward) wards++;
+      const float roarHit = hit(10);
+      check(g->data.value("gPhase", 1) == 2 && wards == 3 && roarHit == 0, "two thirds down: its second phase, a roar it can't be hurt through, three ward crystals called up (phase " +
+            std::to_string(g->data.value("gPhase", 1)) + ", wards " + std::to_string(wards) + ", hit " + std::to_string(roarHit) + ")");
+      run(2.0);
+      const float shielded = hit(10);
+      check(shielded > 0 && shielded <= 2.5f, "while its wards stand: four fifths of a blow lost (" + std::to_string(shielded) + ")");
+      for (int x = -20; x <= 20; x++) for (int z = -20; z <= 20; z++) for (int y = y0 + 1; y < y0 + 5; y++) if (w.getBlock(x, y, z) == ward) w.setBlock(x, y, z, AIR, 0);
+      run(1.2);
+      const float bare = hit(10);
+      run(1.2);
+      g->data["gExposed"] = 3.f;
+      const float open = hit(10);
+      check(bare > 8 && open > bare * 1.7f, "its wards broken: the whole blow (" + std::to_string(bare) + "); stood open after its great move: twice it (" + std::to_string(open) + ")");
+      // the pulse across its circle: a pillar between you and it is the only shelter
+      g->data["gExposed"] = 0.f; g->data.erase("gMove"); g->data["gMoveT"] = 99.f; g->data["gPhaseT"] = 0.f;
+      g->pos = vec3(0.5f, (float)y0 + 1, 0.5f); g->vel = vec3(0);
+      P.pos = vec3(0.5f, (float)y0 + 1, 12.5f); P.hp = P.maxHp; P.dead = false; P.invuln = 0;   // (whatever its fight did to them so far)
+      for (int y = y0 + 1; y < y0 + 12; y++) for (int x = -2; x <= 2; x++) w.setBlock(x, y, 6, stone, 0);   // (a pillar: a wall of stone between)
+      g->data["gMove"] = json{{"k", "pulse"}, {"t", 0.0}};
+      run(2.6);
+      const float sheltered = P.maxHp - P.hp;
+      for (int y = y0 + 1; y < y0 + 12; y++) for (int x = -2; x <= 2; x++) w.setBlock(x, y, 6, AIR, 0);
+      P.pos = vec3(0.5f, (float)y0 + 1, 12.5f); P.hp = P.maxHp; P.dead = false; P.invuln = 0;
+      g->pos = vec3(0.5f, (float)y0 + 1, 0.5f); g->vel = vec3(0);
+      g->data["gMove"] = json{{"k", "pulse"}, {"t", 0.0}};
+      run(2.6);
+      const float caught = P.maxHp - P.hp;
+      check(sheltered < 0.5f && caught > 3, "its pulse: nothing behind a pillar (" + std::to_string(sheltered) + "), a heavy blow in the open (" + std::to_string(caught) + ")");
     }
   }
 

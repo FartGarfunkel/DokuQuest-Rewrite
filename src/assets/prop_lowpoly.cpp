@@ -66,6 +66,7 @@ const std::map<std::string, Builder>& builders() {
       {"bunk_item", {bunkItem, 4000}},
       {"kit_locker", {prop::kitLocker, 600}},
       {"wall_lantern", {prop::wallLantern, 600, vec3(-0.5f), vec3(0.5f), true}},
+      {"rift_compass_panel", {prop::riftCompassPanel, 900, vec3(-0.5f), vec3(0.5f), true}},   // (the fragment trail's: assets/prop_rift.cpp)
       {"tool_rack", {prop::toolRackP, 800, vec3(-0.5f), vec3(0.5f), true}},
       {"menu_tablet", {prop::menuTablet, 1400, vec3(-0.5f), vec3(0.5f), true}},   // (held in the hands, never placed: render/item_layers.cpp; "wall": its foot on no floor)
       {"tablet_clip", {prop::tabletClip, 600, vec3(-0.5f), vec3(0.5f), true}},     // (at the hip: render/char_layer.cpp)
