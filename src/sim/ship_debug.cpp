@@ -5,12 +5,14 @@
 //   /ship fuel <n>         the tank to n cells
 //   /ship goto <place>     set off for a world or station (home, waystation, moon, rust, thane, brimstone, a far star's
 //                          world or station; "nextstar": the first other star's first world; "outward": the star in
-//                          the drive's reach farthest from home; "inward": the one nearest the galaxy's core) and arrive
+//                          the drive's reach farthest from home; "inward": the one nearest the galaxy's core; "trail":
+//                          the next star on the way to the next fragment, a rift well's far mouth, the Centre) and arrive
 //                          at once
 //   /ship land <place>     go there, then beam down (the landing itself will come with landing)
 //   /ship list             where it can go from here, and what stops it
 //   /ship status           the repairs, the fuel, where it is
 #include "sim/ship.h"
+#include "sim/trail.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/commands.h"
@@ -29,6 +31,11 @@ bool allowed(Level& lv, Player& p) {
 }
 
 std::string placeKey(Level& lv, const std::string& w) {
+  if (w == "trail") {   // (the next star on the way to the next fragment: a hop, a rift well, the Centre; sim/trail.h)
+    const std::string star = trailNextHop(lv);
+    const StarSystem* S = star.empty() ? nullptr : starSystem(star);
+    return S && !S->worlds.empty() ? S->worlds[0] : w;
+  }
   if (w == "nextstar") { for (const StarSystem& S : starSystems()) if (!S.worlds.empty()) return S.worlds[0]; return w; }
   if (w == "outward" || w == "inward") {   // (a jump open now: the farthest from home, or the nearest the core)
     std::string best; double bv = 0;
@@ -48,9 +55,9 @@ std::string go(Level& lv, Player& p, const std::string& to, bool land) {
   if (to.empty()) return "Where to? /ship list shows the places";
   if (p.realm != REALM_SHIP) shipDebugBoard(lv, p);   // (the ship won't leave you below)
   if (shipOrbitKey(lv) != to) {
-    std::string why;
-    for (const NavDest& d : navDestinations(lv)) if (d.key == to && !d.can) why = d.why.empty() ? "it can't go there" : d.why;
-    { NavDest j; const std::string star = galaxySystemKeyOf(to); if (why.empty() && !star.empty() && to == star + "p0" && shipJumpDest(lv, star, j) && !j.can) why = j.why; }
+    std::string why; bool listed = false;
+    for (const NavDest& d : navDestinations(lv)) if (d.key == to) { listed = true; if (!d.can) why = d.why.empty() ? "it can't go there" : d.why; }
+    { NavDest j; const std::string star = galaxySystemKeyOf(to); if (!listed && why.empty() && !star.empty() && to == star + "p0" && shipJumpDest(lv, star, j) && !j.can) why = j.why; }   // (a rift well's or the Heart Drive's jump is listed: sim/trail.h)
     if (!why.empty()) return "The ship can't go to " + to + ": " + why;
     if (!shipTravel(lv, p, to)) return "The ship didn't set off for " + to;
     shipDebugArriveNow(lv);

@@ -380,9 +380,39 @@ void appStars(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
       ui.line(at(V.herePos), q, ui.th.accent, 150, 1.f);
       ui.ring(q, vec2(6.5f), ui.th.accent, std::fmod(ui.time, 1.0) < 0.6 ? 255 : 140, 1.5f);
     }
+    // the fragment trail (sim/trail.h): its star ringed violet with its step, or a violet way to it at the edge with how far
+    if (V.trailStep > 0) {
+      const u32 RIFT = 0xC488FF;
+      const vec2 q = at(V.trailPos);
+      for (const GalaxyMapStar& m : V.stars) if (m.guide) ui.ring(at(m.s.pos), vec2(4.f), RIFT, 170, 1.f);
+      const std::string lab = (V.trailStep == 10 ? std::string("THE TENTH") : "FRAGMENT " + std::to_string(V.trailStep)) + "  " + lyText(V.trailLy);
+      if (glm::distance(q, C) < R) {
+        ui.ring(q, vec2(7.5f + (std::fmod(ui.time, 1.2) < 0.6 ? 1.5f : 0.f)), RIFT, 255, 1.8f);
+        const float tw = ui.textWidth(lab);
+        ui.text(glm::clamp(q + vec2(-tw * 0.5f, 9), lo + vec2(2), hi - vec2(tw + 2, 14)), lab, RIFT, 1, 230);
+      } else {
+        vec2 dir = q - C; dir = glm::length(dir) > 1e-4f ? glm::normalize(dir) : vec2(0, -1);
+        for (float t = 0.15f; t < 0.95f; t += 0.07f) ui.line(C + dir * (R * t), C + dir * (R * (t + 0.035f)), RIFT, 200, 1.4f);
+        const vec2 tip = C + dir * (R * 0.98f);
+        ui.ring(tip, vec2(4.5f), RIFT, 255, 1.8f);
+        const float tw = ui.textWidth(lab);
+        ui.text(glm::clamp(tip - dir * 18.f - vec2(tw * 0.5f, 7), lo + vec2(2), hi - vec2(tw + 2, 14)), lab, RIFT, 1, 230);
+      }
+    }
     // the zoom: how far out it shows
   }
   if (ui.button(touchId("stars-zoom"), hi - vec2(40, 18), hi - vec2(2, 2), st.zoom == 0 ? "ZOOM" : st.zoom == 1 ? "WIDE" : "NEAR", !c.remote)) { st.zoom = (st.zoom + 1) % 3; }
+  // a tuned rift well here, or the Heart Drive's jump to the Centre (sim/trail.h): its own button on the map
+  if (!V.trailWell.empty() || V.trailHeart) {
+    NavDest wd; bool found = false;
+    const std::string want = V.trailHeart ? V.trailStar : V.trailWell;
+    for (const NavDest& d : navDestinations(*lv)) if (d.starKey == want && d.jump) { wd = d; found = true; }
+    const bool can = found && wd.can && !c.remote;
+    if (found && ui.button(touchId("stars-well"), vec2(lo.x + 2, hi.y - 18), vec2(lo.x + 70, hi.y - 2), V.trailHeart ? "CENTRE" : "RIFT WELL", can) && can) {
+      shipTravelOrSend(*lv, *p, wd.key);
+      note(st, ui, V.trailHeart ? "THE HEART DRIVE: THE CENTRE" : "THE RIFT WELL: " + upper(wd.star.empty() ? wd.name : wd.star.substr(0, wd.star.find(','))));
+    }
+  }
   // the chosen star's card
   const float cx = wide ? hi.x + 6 : M, cw = (wide ? ui.size.x - M : ui.size.x - M) - cx;
   float yy = wide ? y : hi.y + 4;

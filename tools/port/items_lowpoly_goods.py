@@ -56,7 +56,7 @@ HAND = {
     'frost_shard': {'f': 'lathe', 'along': True, 'sides': 6, 'tips': True, 'dk': 0.8},
     'end_crystal': {'f': 'box', 'dk': 0.85},
     # the dials (their live faces drawn on them)
-    'compass': {'f': 'dial'}, 'clock': {'f': 'dial'}, 'death_compass': {'f': 'dial'}, 'recovery_compass': {'f': 'dial'},
+    'compass': {'f': 'dial'}, 'clock': {'f': 'dial'}, 'death_compass': {'f': 'dial'}, 'recovery_compass': {'f': 'dial'}, 'rift_compass': {'f': 'dial'},
     # sticks, bones, rods, horns
     'stick': {'f': 'lathe', 'along': True, 'sides': 6}, 'bone': {'f': 'lathe', 'along': True, 'sides': 6, 'stations': 12},
     'cinder_rod': {'f': 'lathe', 'along': True, 'sides': 6}, 'blaze_rod': {'f': 'lathe', 'along': True, 'sides': 6},
