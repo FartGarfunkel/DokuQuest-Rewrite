@@ -5,9 +5,9 @@ MODULES = {
         'kind': 'engine', 'name': 'Cowled Engine Section', 'length': 6, 'halfWidth': 4, 'roof': 4,   # (its last cell row: the drive's nozzles)
         'snaps': {'fore': ['hab', 'cargo', 'corridor'], 'port': ['thrusters', 'wing'], 'starboard': ['thrusters', 'wing'], 'belly': ['legs'], 'top': ['scanner']},
         'params': {'outline': OUTLINES['body'], 'flankTop': 4.0, 'wall': 5.0,
-                   'cowl': [-1.0, 3.9, 5.05, 7.6, 6.9, 6.3, 4.1], 'vent': [0.1, 2.45, 0.15, 3.05], 'stern': [4.5, 6.15], 'flankSeed': 11},
-        'variants': [{}, {'cowl': [-1.0, 3.9, 5.2, 7.3, 6.6, 6.1, 4.1], 'flankSeed': 21},
-                     {'cowl': [-1.0, 3.9, 4.95, 7.8, 7.2, 6.4, 4.1], 'vent': [0.2, 2.2, 0.4, 2.8], 'flankSeed': 31}],
+                   'cowl': [-1.0, 3.9, 5.5, 7.6, 7.4, 6.3, 4.1], 'vent': [0.1, 2.45, 0.15, 3.05], 'stern': [4.5, 6.15], 'flankSeed': 11},
+        'variants': [{}, {'cowl': [-1.0, 3.9, 5.6, 7.3, 7.1, 6.1, 4.1], 'flankSeed': 21},
+                     {'cowl': [-1.0, 3.9, 5.4, 7.8, 7.7, 6.4, 4.1], 'vent': [0.2, 2.2, 0.4, 2.8], 'flankSeed': 31}],
         'stats': {'speed': 1.0, 'fuel': 20, 'jump': 1},
     },
 }

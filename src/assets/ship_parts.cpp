@@ -654,7 +654,7 @@ void cowl(Builder& b, const CowlSpec& c) {
   for (int s : {-1, 1}) {
     const float sd = (float)s;
     const Frame F = flankFrame(s);
-    const float ya = c.yBase + 0.3f;
+    const float ya = c.yBase + 0.15f;
     auto topAt = [&](float z) { return c.yFront - ch + slope * (z - c.z0); };   // (the side's top edge)
     const int zA = (int)std::ceil(c.z0 + 1.2f), zB = (int)std::floor(c.zUnder - 0.15f);
     for (int zc = zA; zc < zB; zc++) {
