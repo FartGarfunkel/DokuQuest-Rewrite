@@ -45,14 +45,15 @@ public:
     for (size_t i = 0; i < snaps.size(); i++) {
       const HandSnap& h = snaps[i];
       const bool on = (int)i == looked;
-      const vec3 col = h.fitted ? vec3(1.f, 0.32f, 0.26f) : on ? vec3(1.f, 0.72f, 0.36f) : vec3(0.56f, 0.84f, 1.f);
+      const vec3 dye = vec3((float)((h.colour >> 16) & 255), (float)((h.colour >> 8) & 255), (float)(h.colour & 255)) / 255.f;
+      const vec3 col = h.paint ? dye : h.fitted ? vec3(1.f, 0.32f, 0.26f) : on ? vec3(1.f, 0.72f, 0.36f) : vec3(0.56f, 0.84f, 1.f);
       drawWarpGlow(f, f.cam.rel(glm::dvec3(h.at)), on ? 1.4f : 0.9f, vec3(0, 1, 0), col, on ? 1.f : pulse, on ? 0.6f : 0.f);
     }
   }
   void drawHud(GameSession& s) override {   // the place you look at, named under the crosshair
     if (looked < 0 || looked >= (int)snaps.size()) return;
     const HandSnap& h = snaps[(size_t)looked];
-    const std::string text = (h.fitted ? "Take off: " : "Fit: ") + h.label;
+    const std::string text = (h.paint ? "Paint: " : h.fitted ? "Take off: " : "Fit: ") + h.label;
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 sz = ImGui::CalcTextSize(text.c_str());
     const ImVec2 at((float)s.app.width * 0.5f - sz.x * 0.5f, (float)s.app.height * 0.5f + 28.f * ui::Z());

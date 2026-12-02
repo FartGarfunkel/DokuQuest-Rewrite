@@ -47,6 +47,7 @@ bool matGlows(int m);          // unlit (a plume too)
 bool matGlass(int m);          // a pane seen through
 bool matPlate(int m);          // a plate picture (laid a cell at a time)
 const char* matTile(int m);    // its picture's tile (null: a glow or a plume)
+constexpr u32 PAINTED = 1u << 24;   // (Quad::paint's flag)
 u32 matColour(int m);          // a glow's colour; a picture's mean, for a pack without the picture (r | g << 8 | b << 16)
 
 enum Part : u8 { P_BODY = 0, P_PLUME = 1, P_MOVER = 2 };   // (a moving part i: P_MOVER + i, assets/ship_parts/families.h)
@@ -56,6 +57,7 @@ enum Part : u8 { P_BODY = 0, P_PLUME = 1, P_MOVER = 2 };   // (a moving part i: 
 struct Quad {
   vec3 p[4]; vec2 uv[4]; float shade[4] = {1, 1, 1, 1};
   u8 mat = M_MID, part = P_BODY;
+  u32 paint = 0;   // its paint over its picture (assets/ship_hull.cpp: r | g << 8 | b << 16 | PAINTED; 0 its own; a glow: its light)
   bool tri() const { return p[2] == p[3]; }
   vec3 normal() const;   // outward, unit
 };

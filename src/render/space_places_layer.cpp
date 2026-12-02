@@ -175,7 +175,7 @@ private:
     std::vector<HV> V;
     for (const hull::Quad& q : M->quads) {
       if (q.part == hull::P_PLUME) continue;
-      const u32 col = hull::matColour(q.mat);
+      const u32 col = q.paint && (hull::matGlows(q.mat) || (q.mat < hull::hullMaterialCount() && hull::matTile(q.mat))) ? (q.paint & 0xFFFFFFu) : hull::matColour(q.mat);   // (its paint: sim/ship_paint.h)
       const int lay = (size_t)q.mat < layer.size() ? layer[(size_t)q.mat] : -1;
       const bool glow = hull::matGlows(q.mat), flat = !glow && lay < 0;
       for (int k = 0; k < 4; k++) {
@@ -183,7 +183,7 @@ private:
         h.x = q.p[k].x; h.y = q.p[k].y; h.z = q.p[k].z; h.u = q.uv[k].x; h.v = q.uv[k].y;
         h.layer = (float)std::max(0, lay); h.shade = q.shade[k];
         h.col[0] = (u8)(col & 255); h.col[1] = (u8)((col >> 8) & 255); h.col[2] = (u8)((col >> 16) & 255);
-        h.col[3] = glow ? 255 : flat ? 128 : 0;
+        h.col[3] = glow ? 255 : flat ? 128 : q.paint ? 8 : 0;   // (8: a painted plate: its paint over its picture)
         h.light[0] = sky; h.light[1] = lamp;
         V.push_back(h);
       }

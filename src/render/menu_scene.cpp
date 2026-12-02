@@ -282,7 +282,7 @@ struct MenuScene::Impl {
     vec3 lo(1e9f), hi(-1e9f);
     for (const hull::Quad& q : hullModel->quads) {
       if (q.part == hull::P_PLUME || q.part == hull::P_SHELL) continue;   // (no flames in the still picture; the tube's walls are inside)
-      const u32 col = hull::matColour(q.mat);
+      const u32 col = q.paint && (hull::matGlows(q.mat) || (q.mat < hull::hullMaterialCount() && hull::matTile(q.mat))) ? (q.paint & 0xFFFFFFu) : hull::matColour(q.mat);   // (its paint: sim/ship_paint.h)
       const int lay = (size_t)q.mat < layer.size() ? layer[(size_t)q.mat] : -1;
       const bool glow = hull::matGlows(q.mat), flat = !glow && lay < 0;
       for (int k = 0; k < 4; k++) {
@@ -290,7 +290,7 @@ struct MenuScene::Impl {
         h.x = q.p[k].x; h.y = q.p[k].y; h.z = q.p[k].z; h.u = q.uv[k].x; h.v = q.uv[k].y;
         h.layer = (float)std::max(0, lay); h.shade = q.shade[k];
         h.col[0] = (u8)(col & 255); h.col[1] = (u8)((col >> 8) & 255); h.col[2] = (u8)((col >> 16) & 255);
-        h.col[3] = glow ? 255 : flat ? 128 : 0;
+        h.col[3] = glow ? 255 : flat ? 128 : q.paint ? 8 : 0;   // (8: a painted plate: its paint over its picture)
         h.light[0] = 255; h.light[1] = 0;
         lo = glm::min(lo, q.p[k]); hi = glm::max(hi, q.p[k]);
         vb.push_back(h);

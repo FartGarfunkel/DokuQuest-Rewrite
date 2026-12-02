@@ -1,0 +1,302 @@
+{
+ "_doc": "The ships' paint schemes (tools/port/ship_paint.py; sim/ship_paint.h): primary (the rooms' plates), secondary (the parts bolted on), trim (rims and frames), stripe, light (the trim lights); each starship family's schemes, the pirates', the workshop's paint rack's in turn; a dye's colour for one part. Hex RGB.",
+ "schemes": {
+  "bare": {
+   "name": "Gunmetal",
+   "bare": true
+  },
+  "red_white": {
+   "name": "Red and White",
+   "primary": "BF5052",
+   "secondary": "E6E6E6",
+   "trim": "3B3535",
+   "stripe": "F3F3F3",
+   "light": "F99797"
+  },
+  "orange_slate": {
+   "name": "Orange and Slate",
+   "primary": "EA8A51",
+   "secondary": "4C4C4E",
+   "trim": "2E2E2E",
+   "stripe": "E8B945",
+   "light": "F9C290"
+  },
+  "white_red": {
+   "name": "White and Red",
+   "primary": "E6E6E6",
+   "secondary": "B5524C",
+   "trim": "383838",
+   "stripe": "BF5052",
+   "light": "FFB0DC"
+  },
+  "crimson": {
+   "name": "Crimson",
+   "primary": "92404A",
+   "secondary": "444444",
+   "trim": "2A2A2A",
+   "stripe": "F4BD79",
+   "light": "FFACC8"
+  },
+  "yellow_olive": {
+   "name": "Yellow and Olive",
+   "primary": "E8B945",
+   "secondary": "677874",
+   "trim": "333333",
+   "stripe": "3A3737",
+   "light": "FFF0B6"
+  },
+  "amber_grey": {
+   "name": "Amber and Grey",
+   "primary": "EEA224",
+   "secondary": "5C5B61",
+   "trim": "2B2B2B",
+   "stripe": "E6E6E6",
+   "light": "FFD9B0"
+  },
+  "olive_cream": {
+   "name": "Olive and Cream",
+   "primary": "576F5A",
+   "secondary": "FAE0BE",
+   "trim": "303030",
+   "stripe": "E8B945",
+   "light": "E8FFC7"
+  },
+  "rust": {
+   "name": "Rust",
+   "primary": "B85F49",
+   "secondary": "5B5E5F",
+   "trim": "312C2C",
+   "stripe": "E0C69D",
+   "light": "FFB5A0"
+  },
+  "white_blue": {
+   "name": "White and Blue",
+   "primary": "F0F5FA",
+   "secondary": "496DA5",
+   "trim": "3A485B",
+   "stripe": "4984C7",
+   "light": "94D5FD"
+  },
+  "ivory_sky": {
+   "name": "Ivory and Sky",
+   "primary": "FAE0BE",
+   "secondary": "758DDA",
+   "trim": "3B3D6B",
+   "stripe": "496DA5",
+   "light": "DCFEFF"
+  },
+  "pale_blue": {
+   "name": "Pale Blue",
+   "primary": "D7E2EE",
+   "secondary": "60769D",
+   "trim": "30363B",
+   "stripe": "EA8A51",
+   "light": "B1D8FF"
+  },
+  "teal_cream": {
+   "name": "Teal and Cream",
+   "primary": "98C1C3",
+   "secondary": "FAF2D6",
+   "trim": "2E4E4E",
+   "stripe": "4B8CBB",
+   "light": "97F9D8"
+  },
+  "navy_cream": {
+   "name": "Navy and Cream",
+   "primary": "4A5F7E",
+   "secondary": "E0C69D",
+   "trim": "232328",
+   "stripe": "EEA224",
+   "light": "B1D8FF"
+  },
+  "jade": {
+   "name": "Jade",
+   "primary": "3E7D6B",
+   "secondary": "D7E2EE",
+   "trim": "1D2326",
+   "stripe": "F2E839",
+   "light": "B2FFC6"
+  },
+  "gold_ivory": {
+   "name": "Gold and Ivory",
+   "primary": "EFD07F",
+   "secondary": "FAF2D6",
+   "trim": "4D3524",
+   "stripe": "EEA224",
+   "light": "FFF0B6"
+  },
+  "lemon": {
+   "name": "Lemon",
+   "primary": "F2E839",
+   "secondary": "4984C7",
+   "trim": "2A2A2A",
+   "stripe": "E6E6E6",
+   "light": "FEFFC6"
+  },
+  "coral": {
+   "name": "Coral",
+   "primary": "E67363",
+   "secondary": "98C1C3",
+   "trim": "2C2C31",
+   "stripe": "FAF2D6",
+   "light": "FFD3E4"
+  },
+  "sky": {
+   "name": "Sky",
+   "primary": "4984C7",
+   "secondary": "F2E839",
+   "trim": "29292E",
+   "stripe": "E67363",
+   "light": "CDFCFF"
+  },
+  "grown_violet": {
+   "name": "Grown Violet",
+   "primary": "6F328D",
+   "secondary": "428168",
+   "trim": "2A0B2E",
+   "stripe": "BF6D50",
+   "light": "CC93F9"
+  },
+  "grown_green": {
+   "name": "Grown Green",
+   "primary": "428168",
+   "secondary": "89568C",
+   "trim": "17572F",
+   "stripe": "C3803D",
+   "light": "B9FFF8"
+  },
+  "grown_plum": {
+   "name": "Grown Plum",
+   "primary": "590E55",
+   "secondary": "BF6D50",
+   "trim": "20064E",
+   "stripe": "428168",
+   "light": "FFB0DC"
+  },
+  "sentinel": {
+   "name": "Pale Grey",
+   "primary": "C1BCB2",
+   "secondary": "6B6F67",
+   "trim": "393836",
+   "stripe": "AA3D3D",
+   "light": "F99797"
+  },
+  "sentinel_dark": {
+   "name": "Steel",
+   "primary": "747676",
+   "secondary": "3A3839",
+   "trim": "212324",
+   "stripe": "C86060",
+   "light": "F99797"
+  },
+  "pirate_red": {
+   "name": "Raider Red",
+   "primary": "4A4B4B",
+   "secondary": "2C2C2B",
+   "trim": "212324",
+   "stripe": "AA3D3D",
+   "light": "F99797"
+  },
+  "pirate_gold": {
+   "name": "Raider Gold",
+   "primary": "514A48",
+   "secondary": "393836",
+   "trim": "212324",
+   "stripe": "CF9D4C",
+   "light": "FFD9B0"
+  },
+  "pirate_violet": {
+   "name": "Raider Violet",
+   "primary": "3A3737",
+   "secondary": "4A4A49",
+   "trim": "212324",
+   "stripe": "9F45A6",
+   "light": "CC93F9"
+  }
+ },
+ "families": {
+  "fighter": [
+   "red_white",
+   "orange_slate",
+   "white_red",
+   "crimson",
+   "rust"
+  ],
+  "hauler": [
+   "yellow_olive",
+   "amber_grey",
+   "olive_cream",
+   "rust",
+   "orange_slate"
+  ],
+  "explorer": [
+   "white_blue",
+   "ivory_sky",
+   "pale_blue",
+   "navy_cream"
+  ],
+  "shuttle": [
+   "teal_cream",
+   "navy_cream",
+   "jade",
+   "ivory_sky",
+   "amber_grey"
+  ],
+  "solar": [
+   "gold_ivory",
+   "ivory_sky",
+   "white_blue"
+  ],
+  "exotic": [
+   "lemon",
+   "coral",
+   "sky",
+   "gold_ivory"
+  ],
+  "living": [
+   "grown_violet",
+   "grown_green",
+   "grown_plum"
+  ],
+  "interceptor": [
+   "sentinel",
+   "sentinel_dark"
+  ],
+  "pirate": [
+   "pirate_red",
+   "pirate_gold",
+   "pirate_violet"
+  ],
+  "player": [
+   "bare",
+   "red_white",
+   "white_blue",
+   "yellow_olive",
+   "teal_cream",
+   "orange_slate",
+   "navy_cream",
+   "gold_ivory",
+   "jade",
+   "crimson",
+   "sentinel"
+  ]
+ },
+ "dyes": {
+  "white_dye": "E6E6E6",
+  "light_gray_dye": "B4B4B4",
+  "gray_dye": "5C5B61",
+  "black_dye": "2E2E2E",
+  "red_dye": "BF5052",
+  "orange_dye": "EA8A51",
+  "yellow_dye": "E8B945",
+  "lime_dye": "9EC4A1",
+  "green_dye": "576F5A",
+  "cyan_dye": "98C1C3",
+  "light_blue_dye": "758DDA",
+  "blue_dye": "496DA5",
+  "purple_dye": "6F328D",
+  "magenta_dye": "92404A",
+  "pink_dye": "D7777F",
+  "brown_dye": "8C6145"
+ }
+}

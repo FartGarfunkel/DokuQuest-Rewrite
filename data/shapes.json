@@ -22481,6 +22481,20 @@
     "side": "sk_metal_dark",
     "end": "sk_metal_dark"
    }
+  ],
+  "sk_paint_rack_box": [
+   {
+    "b": [
+     0,
+     0,
+     1,
+     16,
+     16,
+     9
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
   ]
  }
 }
