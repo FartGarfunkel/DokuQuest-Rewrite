@@ -31,10 +31,11 @@ int touchHit(const std::vector<TouchButton>& bs, vec2 px);                // the
 int touchNearest(const std::vector<TouchButton>& bs, vec2 from, vec2 dir);   // the pad's d-pad: the next enabled one that way, -1 none
 
 // the screens' looks: a green tube, an amber board, an azure holo
-struct TouchTheme { u32 bg, scan, ink, dim, hot, warn, good, accent; bool holo = false; };
+struct TouchTheme { u32 bg, scan, ink, dim, hot, warn, good, accent; bool holo = false, seeThrough = false; };
 const TouchTheme& themeGreen();
 const TouchTheme& themeAmber();
 const TouchTheme& themeAzure();
+const TouchTheme& themeHolo();    // a holo sheet: lines and letters of light, the world seen between its rows
 
 // the kit: begin() each pass, then the app's calls. A button returns true on the pass that has the tap on it.
 struct TouchUi {

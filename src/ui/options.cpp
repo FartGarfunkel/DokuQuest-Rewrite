@@ -191,6 +191,8 @@ private:
         }
         { bool tb = s.extra.value("menuTablet", true);
           if (kit.toggle("Menus on the Tablet", &tb, true, "The menus on the tablet's glass screen, held up in both hands with the world seen through it, its tabs along the top. Off: the paper book of before.")) { s.extra["menuTablet"] = tb; s.save(); } }
+        { bool ws = s.extra.value("worldScreens", true);
+          if (kit.toggle("Screens in the World", &ws, true, "The ship's and the waystation's screens are used where they stand: point at one and press its buttons with your own hand, the view leaning in while you use it. Off: they open as menus, as before (easier to read).")) { s.extra["worldScreens"] = ws; s.save(); } }
         { bool dk = s.extra.value("bookDark", true);
           if (kit.toggle("Dark Book Pages", &dk, true, "The paper book's pages (when the menus aren't on the tablet) dark with light writing, easier on the eyes. The moon on any open book switches it too.")) { s.extra["bookDark"] = dk; s.save(); } }
         { bool cs = s.extra.value("cinematicStations", true);

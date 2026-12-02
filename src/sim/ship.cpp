@@ -919,6 +919,15 @@ std::vector<RepairLine> shipRepairs(Level& lv, Player* p) {
   }
   return out;
 }
+bool shipRepairAt(Level& lv, Player* p, ivec3 at, RepairLine& out) {
+  const Repair* r = repairAt(lv, at);
+  if (!r) return false;
+  const int done = shipLevel(lv);
+  out = RepairLine(); out.n = r->n; out.key = r->key; out.name = r->name; out.fixed = r->fixed; out.locked = r->locked;
+  out.done = r->n <= done; out.next = r->n == done + 1;
+  if (out.next && p) out.needs = stillNeeds(lv, *p, *r);
+  return true;
+}
 int shipRepairsDone(Level& lv) { return shipLevel(lv); }
 bool shipPowered(Level& lv) { return shipPower(lv); }
 

@@ -31,15 +31,17 @@ const std::vector<SApp>& siteApps(SiteKind k) {
       {SApp::Power},                                                  // PowerBoard
       {SApp::Breaker},                                                // Breaker
       {SApp::Trade},                                                  // Trade
-      {SApp::Jobs}};                                                  // Jobs
+      {SApp::Jobs},                                                   // Jobs
+      {SApp::Fix},                                                    // Repair
+      {SApp::Ship, SApp::Power, SApp::Repairs}};                      // Holo
   return A[std::clamp((int)k, 0, (int)SiteKind::Count - 1)];
 }
 const char* siteKindName(SiteKind k) {
-  static const char* N[] = {"computer", "helm-nav", "helm-status", "helm-power", "kiosk", "terminal", "power-board", "breaker", "trade", "jobs"};
+  static const char* N[] = {"computer", "helm-nav", "helm-status", "helm-power", "kiosk", "terminal", "power-board", "breaker", "trade", "jobs", "repair", "holo"};
   return N[std::clamp((int)k, 0, (int)SiteKind::Count - 1)];
 }
 const char* appName(SApp a) {
-  static const char* N[] = {"RUN", "PROG", "SHIP", "POWER", "LOG", "REPAIRS", "NAV", "TRADE", "JOBS", "BREAKER"};
+  static const char* N[] = {"RUN", "PROG", "SHIP", "POWER", "LOG", "REPAIRS", "NAV", "TRADE", "JOBS", "BREAKER", "FIX"};
   return N[(int)a];
 }
 SApp currentApp(const ScreenState& st) { const auto& A = siteApps(st.kind); return A[(size_t)std::clamp(st.app, 0, (int)A.size() - 1)]; }
@@ -52,6 +54,7 @@ const TouchTheme& siteTheme(SiteKind k) {
   switch (k) {
     case SiteKind::HelmNav: case SiteKind::Trade: case SiteKind::Jobs: return themeAzure();
     case SiteKind::HelmPower: case SiteKind::PowerBoard: case SiteKind::Breaker: return themeAmber();
+    case SiteKind::Holo: return themeHolo();
     default: return themeGreen();
   }
 }
@@ -379,10 +382,36 @@ void appBreaker(TouchUi& ui, ScreenState&, AppCtx& c, float y) {
   header(ui, y, "MAIN BREAKER");
   y += 20;
   const bool power = lv && shipOf(*lv).value("power", false), fault = lv && shipFaultKind(*lv) == "breaker";
-  ui.text(vec2(M, y), fault ? "TRIPPED" : power ? "ON" : "OFF", fault || !power ? ui.th.warn : ui.th.good, 2);
-  y += 30;
-  if (ui.button(touchId("throw"), vec2(M, std::min(y, ui.size.y - M - 34)), vec2(ui.size.x - M, std::min(y + 30, ui.size.y - M)), fault || !power ? "THROW IT" : "ON", !c.remote && (fault || !power), false, true))
+  const float big = ui.size.y > 200 ? 3.f : 2.f;
+  ui.text(vec2(M, y), fault ? "TRIPPED" : power ? "ON" : "OFF", fault || !power ? ui.th.warn : ui.th.good, big);
+  ui.text(vec2(M, y + 15 * big), power ? "SHIP'S POWER UP" : "SHIP'S POWER DOWN", ui.th.dim);
+  const float by = std::max(y + 15 * big + 20, ui.size.y * 0.55f);
+  if (ui.button(touchId("throw"), vec2(M, by), vec2(ui.size.x - M, ui.size.y - M), fault || !power ? "THROW IT" : "ON", !c.remote && (fault || !power), false, true))
     ui.passUse = true;   // (the world's use of the block: sim/ship.cpp powerOn / clearFault, as the hand on it always did)
+}
+
+// ---- a burnt-out panel's readout: its repair, what it still wants, Fit (the panel's own use: sim/ship.cpp fitRepair) ----
+void appFix(TouchUi& ui, ScreenState&, AppCtx& c, float y) {
+  Level* lv = levelOf(c); Player* p = playerOf(c);
+  RepairLine r;
+  if (!lv || !shipRepairAt(*lv, c.remote ? nullptr : p, c.pos, r)) { ui.text(vec2(M, y), "NO DATA", ui.th.dim); return; }
+  const bool power = shipOf(*lv).value("power", false);
+  const float lh = 13, w = ui.size.x - 2 * M;
+  ui.text(vec2(M, y), fit(ui, upper(r.name), w), ui.th.hot); y += lh + 1;
+  std::vector<std::pair<std::string, u32>> L;
+  if (r.done) L.push_back({"MENDED", ui.th.good});
+  else if (!power) L.push_back({"NO POWER", ui.th.warn});
+  else if (!r.next) L.push_back({"WAITS ITS TURN", ui.th.accent});
+  else if (r.locked) L.push_back({"PARTS NOT HERE", ui.th.warn});
+  else if (r.needs.empty()) L.push_back({c.remote ? "READY" : "READY TO FIT", ui.th.good});
+  else {   // what it still wants, wrapped
+    std::string s = "NEEDS " + upper(r.needs);
+    while (!s.empty() && L.size() < 4) { std::string part = fit(ui, s, w); if (part.size() < s.size()) { const size_t sp = part.rfind(' '); if (sp != std::string::npos && sp > 3) part = part.substr(0, sp); } L.push_back({part, ui.th.accent}); s = s.substr(part.size()); while (!s.empty() && s[0] == ' ') s.erase(0, 1); }
+  }
+  const float by = ui.size.y - M - 18;
+  for (const auto& [t, col] : L) { if (y + lh > by - 2) break; ui.text(vec2(M, y), t, col); y += lh; }
+  if (ui.button(touchId("fit"), vec2(M, by), vec2(ui.size.x - M, ui.size.y - M), r.done ? "OK" : "FIT", !c.remote && !r.done && power && r.next && !r.locked && r.needs.empty()))
+    ui.passUse = true;   // (the panel used: the repair fitted as by hand)
 }
 
 // ---- the waystation's stalls ----
@@ -480,6 +509,7 @@ void drawScreenApp(TouchUi& ui, ScreenState& st, AppCtx& c) {
     case SApp::Trade: appTrade(ui, st, c, y); break;
     case SApp::Jobs: appJobs(ui, st, c, y); break;
     case SApp::Breaker: appBreaker(ui, st, c, y); break;
+    case SApp::Fix: appFix(ui, st, c, y); break;
   }
   if (ui.time - st.noteAt < 1.6 && !st.note.empty() && ui.dl) {   // a word after a press
     const float w = ui.textWidth(st.note) + 12, x = (ui.size.x - w) * 0.5f, yy = ui.size.y * 0.5f - 10;

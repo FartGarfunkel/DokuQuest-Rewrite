@@ -1,0 +1,34 @@
+{
+ "_comment": "The breaker and repair panels' readouts (ui/world_screens.h): aboard the scout with no repairs done and the power off, the breaker panel pointed at (its readout says OFF), its THROW IT button pressed with use (the block's own use: the power comes on); then the power couplings' burnt-out panel: its readout pointed at, pressed (taken: the view leans in to read it), with the parts in your bag its FIT button pressed (the repair fitted, as by hand). Start: --create, the owner's settings.",
+ "steps": [
+  {"wait": 60, "do": "rule", "key": "shipDesign", "value": "scout"},
+  {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
+  {"wait": 120, "do": "expect", "realm": 4},
+  {"do": "shipState", "level": 0, "fuel": 6, "power": false},
+  {"do": "cmd", "text": "/time set noon"},
+  {"do": "aimShip", "what": "breaker"},
+  {"wait": 10, "do": "screenLook", "found": true, "idx": 0, "u": 0.5, "v": 0.7},
+  {"wait": 30, "do": "expect", "wscreen": "pointing breaker BREAKER"},
+  {"wait": 10, "do": "shot", "path": "ws_breaker.png"},
+  {"wait": 5, "do": "mouse", "button": "right"},
+  {"wait": 60, "do": "expect", "wscreen": "pointing breaker"},
+  {"wait": 10, "do": "shot", "path": "ws_breaker_on.png"},
+
+  {"do": "give", "item": "coupling_housing", "clear": true},
+  {"do": "give", "item": "copper_ingot", "n": 6},
+  {"do": "give", "item": "charcoal", "n": 4},
+  {"do": "give", "item": "clay_ball", "n": 2},
+  {"do": "select", "slot": 8},
+  {"wait": 10, "do": "aimShip", "what": "fault", "key": "couplings"},
+  {"wait": 10, "do": "screenLook", "found": true, "idx": 0, "u": 0.5, "v": 0.3},
+  {"wait": 30, "do": "expect", "wscreen": "pointing repair FIX"},
+  {"wait": 300, "do": "mouse", "button": "right"},
+  {"wait": 30, "do": "expect", "wscreen": "engaged repair FIX"},
+  {"wait": 60, "secs": 1, "do": "shot", "path": "ws_repair.png"},
+  {"do": "screenAim", "u": 0.5, "v": 0.88},
+  {"wait": 10, "do": "mouse", "button": "right"},
+  {"wait": 60, "do": "expect", "shipLevel": 1},
+  {"wait": 30, "do": "shot", "path": "ws_repair_done.png"},
+  {"do": "quit"}
+ ]
+}

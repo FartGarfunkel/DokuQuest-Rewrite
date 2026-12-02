@@ -8,6 +8,7 @@
 #include "ui/book_ui.h"
 #include "render/char_layer.h"
 #include "client/photo_mode.h"
+#include "ui/world_screens.h"
 #include <random>
 
 namespace dq {
@@ -60,6 +61,7 @@ void clientTickLocalPlayer(GameSession& s, double dt) {
   LocalState& st = stateOf(s);
   PlayerController& c = *st.ctl;
   Player& p = *s.player;
+  if (!s.split()) worldScreensTick(s, dt);   // the screens about you: what the crosshair is on (ui/world_screens.h)
   bool menu = app.topScreen() != nullptr;
   if (menu) st.menuFrame = app.frame;
   bool justMenu = app.frame <= st.menuFrame + 1;
@@ -79,6 +81,8 @@ void clientTickLocalPlayer(GameSession& s, double dt) {
     pi.techHead = in.pressed(Act::TechHead);   // (sim/tech.h)
     pi.attack = in.down(Act::Attack); pi.attackPressed = in.pressed(Act::Attack);
     pi.use = in.down(Act::Use); pi.usePressed = in.pressed(Act::Use);
+    // a press with the crosshair on a screen is the screen's: its button pressed where it stands (ui/world_screens.h)
+    if (!s.split() && !justMenu && worldScreensTakePress(s, pi.usePressed, pi.attackPressed)) { pi.use = pi.usePressed = pi.attack = pi.attackPressed = false; }
     pi.drop = in.pressed(Act::Drop) && !justMenu && !in.down(Act::Sprint); pi.dropAll = in.pressed(Act::Drop) && !justMenu && in.down(Act::Sprint);
     pi.pick = in.pressed(Act::PickBlock); pi.swap = in.pressed(Act::SwapHands); pi.place = in.pressed(Act::PlaceMode); pi.hotRow = in.pressed(Act::HotbarRow);
     // crawl: sneak tapped twice (keyboard and pads alike)
@@ -94,6 +98,7 @@ void clientTickLocalPlayer(GameSession& s, double dt) {
     if (in.pressed(Act::Screenshot)) app.takeScreenshot();
     if (in.pressed(Act::PhotoMode) && !s.split() && !p.dead) app.pushScreen(makePhotoModeScreen());
   }
+  if (!s.split() && worldScreensInjectUse() && !p.dead) { pi.use = pi.usePressed = true; }   // (a screen's button that is the block's own use: the breaker thrown)
   // death: the UI's death screen calls localController(s)->respawn(); until one is open, jump/use respawns
   if (p.dead) {
     st.deadT += dt;

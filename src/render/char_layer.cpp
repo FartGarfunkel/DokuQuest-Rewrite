@@ -1105,7 +1105,23 @@ void CharacterLayer::drawPlayer(GameSession& s, const FrameCtx& f, Player& p, An
   const bool settled = !fpStation || cinematicCrouch() > 0.5f;   // (first person: sat or crouched once the view has come down)
   // holding a piece to a grindstone's wheel (sim/hands.h): your own body's forearms there, seen from your eyes too
   const bool fpGrind = fp && &p == s.player && p.stationKind == 6 && !cinematicActive();
-  if ((!fp || fpStation || fpGrind) && p.stationKind >= 0 && !p.dead && !p.riding) {
+  // touching a screen where it stands (ui/world_screens.h, stationKind 20): your own right arm reaches out to it for each
+  // touch, from your eyes as the others see it, the other hand down at your side; seated at the helm too. Between touches
+  // both rest. (21: a container held open, the tablet in both hands: no reach)
+  if (p.stationKind == 20 && !p.dead) {
+    if (p.workTap != st.workTapSeen) { st.workTapSeen = p.workTap; st.workTapAt = f.time; }
+    const double since = f.time - st.workTapAt;
+    if (since < 0.95) {
+      const float yaw = p.yaw; const vec3 right(std::cos(yaw), 0, -std::sin(yaw)), fwd(-std::sin(yaw), 0, -std::cos(yaw));
+      const float out = since < 0.18 ? (float)(since / 0.18) : since < 0.55 ? 1.f : std::max(0.f, 1.f - (float)((since - 0.55) / 0.4));   // out, the fingertip held on it a moment, back
+      const vec3 rest = p.pos + right * 0.22f + fwd * 0.18f + vec3(0, p.riding ? 0.55f : 0.95f, 0);
+      const vec3 hand = glm::mix(rest, p.workAt, out * out * (3 - 2 * out));
+      ps.reach = true;
+      ps.reachR = f.cam.rel(glm::dvec3(hand));
+      ps.reachL = f.cam.rel(glm::dvec3(p.pos - right * 0.3f + fwd * 0.05f + vec3(0, p.riding ? 0.5f : 0.78f, 0)));
+    }
+  }
+  else if ((!fp || fpStation || fpGrind) && p.stationKind >= 0 && p.stationKind != 21 && !p.dead && !p.riding) {
     if (p.workTap != st.workTapSeen) { st.workTapSeen = p.workTap; st.workTapAt = f.time; }
     const float tap = f.time - st.workTapAt < 0.22 ? std::sin((float)((f.time - st.workTapAt) / 0.22) * 3.14159f) : 0.f;
     const float yaw = p.yaw; const vec3 right(std::cos(yaw), 0, -std::sin(yaw));

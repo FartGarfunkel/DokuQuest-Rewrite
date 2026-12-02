@@ -735,6 +735,7 @@ void ServerHost::applyMe(Peer& p, const json& m) {
   // (the guest sends its picture again now and then, in case one was lost: only a new one is news)
   if (m.contains("bp") && m["bp"].is_string() && m["bp"].get_ref<const std::string&>().size() < 200000 && m["bp"].get_ref<const std::string&>() != pl.bookPic) { pl.bookPic = m["bp"]; pl.bookPicV++; pl.bookLay = m.value("bl", std::string()).substr(0, 2000); pl.bookPicAt = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
   pl.stationKind = (i8)m.value("wk", -1);
+  if (m.contains("ws") && m["ws"].is_array() && m["ws"].size() == 3) { pl.screenApp = (u8)m["ws"][0].get<int>(); pl.screenSel = (u8)m["ws"][1].get<int>(); pl.screenScroll = (u8)m["ws"][2].get<int>(); } else pl.screenApp = 0;   // at a screen (ui/world_screens.h)
   if (m.contains("wa") && m["wa"].is_array() && m["wa"].size() == 3) pl.workAt = vec3(m["wa"][0].get<float>(), m["wa"][1].get<float>(), m["wa"][2].get<float>());
   pl.workTap = (u8)m.value("wt", (int)pl.workTap);
   pl.bookFlip = (u8)m.value("bf", (int)pl.bookFlip); pl.bookDir = (i8)(m.value("bd", 1) < 0 ? -1 : 1);

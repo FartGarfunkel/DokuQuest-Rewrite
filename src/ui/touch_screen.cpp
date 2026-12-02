@@ -56,6 +56,7 @@ int touchNearest(const std::vector<TouchButton>& bs, vec2 from, vec2 dir) {
 const TouchTheme& themeGreen() { static const TouchTheme T{0x06140B, 0x0A2012, 0x39FF6A, 0x1E8A3A, 0xB8FFC8, 0xFF5A40, 0x39FF6A, 0xFFB45C, false}; return T; }
 const TouchTheme& themeAmber() { static const TouchTheme T{0x1A0F00, 0x241500, 0xFFB000, 0x8A5A00, 0xFFE0A0, 0xFF5A40, 0x9CFF6A, 0x8FD6FF, false}; return T; }
 const TouchTheme& themeAzure() { static const TouchTheme T{0x050B14, 0x081422, 0x8FD6FF, 0x2C6E9A, 0xE0F6FF, 0xFF6A50, 0x6AFFA0, 0xFFB45C, true}; return T; }
+const TouchTheme& themeHolo() { static const TouchTheme T{0x0B2A44, 0x081422, 0x4FC3FF, 0x1E5A80, 0xBFEAFF, 0xFF6A50, 0x6AFFA0, 0xFFB45C, true, true}; return T; }
 
 int touchId(const char* s) { u32 h = 2166136261u; for (; *s; s++) { h ^= (u8)*s; h *= 16777619u; } return (int)(h & 0x3fffffff) + 1024; }
 
@@ -99,7 +100,8 @@ void TouchUi::bar(vec2 lo, vec2 hi, float v, u32 rgb) {
 
 void TouchUi::background() {
   if (!dl) return;
-  rect(vec2(0), size, th.bg);
+  if (th.seeThrough) for (float y = 1; y < size.y; y += 2) rect(vec2(0, y), vec2(size.x, y + 1), th.bg);   // (a sheet of light: every other row, the world between)
+  else rect(vec2(0), size, th.bg);
   if (th.holo) {   // a faint grid, brighter corners
     for (float x = 0; x < size.x; x += 16) line(vec2(x, 0), vec2(x, size.y), th.dim, 26);
     for (float y = 0; y < size.y; y += 16) line(vec2(0, y), vec2(size.x, y), th.dim, 26);

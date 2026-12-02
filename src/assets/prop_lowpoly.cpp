@@ -228,7 +228,7 @@ size_t propBudget(const std::string& name) { auto it = builders().find(name); re
 const std::vector<PropScreen>& propScreens(const std::string& name) {
   static const std::vector<PropScreen> none;
   return name == "helm_console" ? prop::helmScreens() : name == "crt_monitor" ? prop::crtScreens() : name == "status_kiosk" ? prop::kioskScreens()
-       : name == "wall_terminal" ? prop::terminalScreens() : none;
+       : name == "wall_terminal" ? prop::terminalScreens() : name == "burnt_panel" ? prop::burntScreens() : none;
 }
 bool propOnWall(const std::string& name) { auto it = builders().find(name); return it != builders().end() && it->second.wall; }
 bool propBounds(const std::string& name, vec3& lo, vec3& hi) {

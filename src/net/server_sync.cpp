@@ -130,6 +130,7 @@ json entitySnapshot(const Entity& e) {
       if (now - p->bookPicAt < 0.25 || std::fmod(now, 3.0) < 0.12) { s["bp"] = p->bookPic; s["bl"] = p->bookLay; }
     }
     if (p->stationKind >= 0) { s["wk"] = p->stationKind; s["wa"] = json::array({r3(p->workAt.x), r3(p->workAt.y), r3(p->workAt.z)}); s["wt"] = p->workTap; }   // working a station   // what's on their open book's pages
+    if (p->stationKind == 20) s["ws"] = json::array({p->screenApp, p->screenSel, p->screenScroll});   // at a screen (ui/world_screens.h)
     if (p->activity) { s["ac"] = p->activity; if (p->typeRate > 0) s["tr"] = r3(p->typeRate); s["bf"] = p->bookFlip; s["bd"] = p->bookDir; }   // what they're up to
     if (p->eatT > 0) { s["et"] = r3(p->eatT); if (!p->eatId.empty()) s["ei"] = p->eatId; }   // a bite in progress (the food bitten down in their hand)
     if (p->blockT > 0) s["sb"] = r3(p->blockT);   // their shield up, their roll, a parry's knock (sim/combat_rpg.h; render/char_poses.cpp)

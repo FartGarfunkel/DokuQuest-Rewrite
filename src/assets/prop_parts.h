@@ -51,5 +51,6 @@ void mugsP(lpi::Kit& K); void datapadP(lpi::Kit& K); void toolboxP(lpi::Kit& K);
 const std::vector<dq::PropScreen>& crtScreens();        // kind 5: the computer's picture (render/monitor_layer.cpp)
 const std::vector<dq::PropScreen>& kioskScreens();      // kind 1: the ship's status
 const std::vector<dq::PropScreen>& terminalScreens();   // kind 4: the ship's log, scrolling
+const std::vector<dq::PropScreen>& burntScreens();      // kind 6: a repair panel's readout (ui/screen_apps.h: its repair, Fit)
 
 } // namespace dq::prop

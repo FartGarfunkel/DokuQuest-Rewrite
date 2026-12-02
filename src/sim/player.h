@@ -137,6 +137,9 @@ public:
   // working a station in the world (ui/cinematic.h): which (0 a table, 1 an anvil, 2 enchanting, 3 brewing, 4 a furnace;
   // -1 none), where the working hand is, a count of things set down / hammer blows: the others see the body do it
   i8 stationKind = -1; vec3 workAt{0}; u8 workTap = 0;
+  // at a screen in the world (stationKind 20: ui/world_screens.h): the app shown on it (its place + 1; 0 none), the line
+  // chosen and the list's scroll, so the others see the same screen as you use it
+  u8 screenApp = 0, screenSel = 0, screenScroll = 0;
   float typeRate = 0;   // characters a second while typing (the bubble's dots bounce faster)
   std::string eatId;   // the food being eaten while eatAnim runs (bitten down in their hand: assets eatModelKey), sent to the others
   bool scoping = false;   // looking through a spyglass (use held): the view narrows (client/play.cpp), the arm up to the eye

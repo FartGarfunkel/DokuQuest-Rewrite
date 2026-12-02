@@ -46,6 +46,7 @@ std::string shipFaultKind(Level& lv);
 // still-wanted parts from that player's bags ("" when they have it all; p null: not looked at)
 struct RepairLine { int n = 0; std::string key, name, fixed, needs; bool done = false, next = false, locked = false; };
 std::vector<RepairLine> shipRepairs(Level& lv, Player* p);
+bool shipRepairAt(Level& lv, Player* p, ivec3 at, RepairLine& out);   // the repair a burnt-out panel there (global y) stands for
 int shipRepairsDone(Level& lv);
 bool shipPowered(Level& lv);
 void shipStartFault(Level& lv, const std::string& kind);

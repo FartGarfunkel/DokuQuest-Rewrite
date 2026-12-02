@@ -250,6 +250,8 @@ void cableCoil(Kit& K) {
   upright(K, vec3(0.35f, -0.47f, 0.21f), vec3(0.03f, 0.02f, 0.04f), 0.006f, M.ochre);                       // a plug
 }
 
+const vec2 BURNT_SCR(0.29f, -0.2f), BURNT_HALF(0.105f, 0.07f);   // (its readout: the middle and half its size on the front)
+const float BURNT_FZ = 0.455f;
 void burntPanel(Kit& K) {
   const Mat M(K); const Lights L = lights(K);
   const int front = tilePaint(K, "sk_skin_lower_m", FULL, voxRGBA(58, 64, 72), 0.62f), side = tilePaint(K, "sk_skin_upper_m", FULL, voxRGBA(70, 78, 88), 0.7f);
@@ -274,8 +276,9 @@ void burntPanel(Kit& K) {
   upright(K, vec3(-0.12f, -0.08f, fz + 0.012f), vec3(0.03f, 0.012f, 0.006f), 0.f, L.amber);
   upright(K, vec3(0.04f, 0.02f, fz + 0.012f), vec3(0.018f, 0.018f, 0.006f), 0.f, L.red);
   upright(K, vec3(-0.02f, 0.2f, fz + 0.012f), vec3(0.012f, 0.012f, 0.006f), 0.f, L.amber);
-  upright(K, vec3(0.32f, -0.22f, fz + 0.01f), vec3(0.08f, 0.06f, 0.008f), 0.004f, M.dark);
-  upright(K, vec3(0.32f, -0.22f, fz + 0.02f), vec3(0.06f, 0.04f, 0.002f), 0.f, M.screen);
+  // its diagnostic readout, dark till you point at it (then live with the repair it wants: ui/screen_apps.h, kind 6)
+  upright(K, vec3(BURNT_SCR.x, BURNT_SCR.y, fz + 0.01f), vec3(BURNT_HALF.x + 0.02f, BURNT_HALF.y + 0.02f, 0.008f), 0.004f, M.dark);
+  upright(K, vec3(BURNT_SCR.x, BURNT_SCR.y, fz + 0.02f), vec3(BURNT_HALF.x, BURNT_HALF.y, 0.002f), 0.f, M.screen);
 }
 
 } // namespace
@@ -303,6 +306,10 @@ const std::vector<dq::PropScreen>& kioskScreens() {
     vec3 V, W; kioskFrame(V, W);
     return std::vector<dq::PropScreen>{{KIOSK_HEAD + W * (KIOSK_HALF.z + 0.008f), X * KIOSK_SCR.x, V * KIOSK_SCR.y, 1}};
   }();
+  return S;
+}
+const std::vector<dq::PropScreen>& burntScreens() {
+  static const std::vector<dq::PropScreen> S = {{vec3(BURNT_SCR.x, BURNT_SCR.y, BURNT_FZ + 0.024f), X * BURNT_HALF.x, Y * BURNT_HALF.y, 6}};
   return S;
 }
 const std::vector<dq::PropScreen>& terminalScreens() {
