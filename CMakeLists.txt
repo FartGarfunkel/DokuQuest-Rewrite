@@ -389,6 +389,12 @@ add_executable(test_lowpoly_armour_items tools/test/lowpoly_armour_items_test.cp
 target_link_libraries(test_lowpoly_armour_items PRIVATE dqclient)
 add_test(NAME lowpoly_armour_items COMMAND test_lowpoly_armour_items)
 add_dependencies(test_lowpoly_armour_items dq_runtime_data)
+# the materials and goods in the low-poly look (tools/test/lowpoly_goods_test.cpp): every item that isn't a block is low-poly
+# in look 1 (the exceptions listed); each goods item and music disc in planes within its budget, painted from its picture; no GL
+add_executable(test_lowpoly_goods tools/test/lowpoly_goods_test.cpp)
+target_link_libraries(test_lowpoly_goods PRIVATE dqclient)
+add_test(NAME lowpoly_goods COMMAND test_lowpoly_goods)
+add_dependencies(test_lowpoly_goods dq_runtime_data)
 # Dying (headless: the player's body keeps every slot and gives it back, the death compass with two bodies, saving,
 # lava and the void, a creature going limp). Run: build/test_death
 add_executable(test_death tools/test_death.cpp)

@@ -38,6 +38,8 @@ bool buildSpaceItem(const std::string& key, const TileSet& ts, VoxelModel& out);
 // built on the item's own picture and painted from it
 bool materialShapeKind(const std::string& kind);
 bool buildMaterialItem(const std::string& key, const std::string& kind, const TileSet& ts, VoxelModel& out);
+// the materials and goods (assets/item_lowpoly_goods*.cpp): an item with "lpGoods" (its shape family), fitted to its picture
+bool goodsItemKey(const std::string& key); bool buildGoodsItem(const std::string& key, const TileSet& ts, VoxelModel& out);
 // the look item models are built in now (charLook(), or the one a worker was asked to build in)
 int itemModelLook();
 void setItemModelLookOverride(int look);   // this thread only; -1 = charLook()
