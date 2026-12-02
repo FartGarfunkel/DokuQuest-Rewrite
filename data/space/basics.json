@@ -1,0 +1,47 @@
+{
+ "_doc": "The four basics on every world off home (sim/space_basics.cpp; tools/port/items_space.py): what breaking a plant, leaves, rock or sand there adds, how often. Their deposits: data/space/planet_kinds.json resources.basics (gen/planet_gen.cpp).",
+ "rules": [
+  {
+   "what": "plant",
+   "item": "biomass",
+   "min": 1,
+   "max": 2,
+   "chance": 0.7
+  },
+  {
+   "what": "plant",
+   "item": "aerium",
+   "min": 1,
+   "max": 1,
+   "chance": 0.1
+  },
+  {
+   "what": "leaves",
+   "item": "biomass",
+   "min": 1,
+   "max": 1,
+   "chance": 0.3
+  },
+  {
+   "what": "rock",
+   "item": "iron_dust",
+   "min": 1,
+   "max": 2,
+   "chance": 0.3
+  },
+  {
+   "what": "sand",
+   "item": "salt_crystal",
+   "min": 1,
+   "max": 1,
+   "chance": 0.15
+  },
+  {
+   "what": "crystal",
+   "item": "aerium",
+   "min": 1,
+   "max": 1,
+   "chance": 0.35
+  }
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "_doc": "The star metals by star colour (tools/port/items_space.py): each colour's ore and metal; the alloy any of them refines into (sim/refiner.h), and how much 2 of each make. The fragment trail's colour drives are paid in the previous colour's metal (UNIVERSE_AUDIT area 16).",
+ "amber": {
+  "ore": "heliotite_ore",
+  "metal": "heliotite_shard",
+  "alloyPer2": 1
+ },
+ "alloy": "prism_alloy",
+ "centre": {
+  "ore": "starheart_ore",
+  "metal": "starheart"
+ },
+ "red": {
+  "ore": "rubrite_ore",
+  "metal": "rubrite_shard",
+  "alloyPer2": 2
+ },
+ "green": {
+  "ore": "verdite_ore",
+  "metal": "verdite_shard",
+  "alloyPer2": 3
+ },
+ "blue": {
+  "ore": "azurine_ore",
+  "metal": "azurine_shard",
+  "alloyPer2": 4
+ },
+ "violet": {
+  "ore": "violite_ore",
+  "metal": "violite_shard",
+  "alloyPer2": 4
+ }
+}

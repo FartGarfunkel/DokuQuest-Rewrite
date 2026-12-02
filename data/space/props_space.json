@@ -1,0 +1,14261 @@
+{
+"_doc": "The space furniture themes and the refiners as low-poly props (assets/prop_data.h; tools/port/items_space_props.py): each a list of the low-poly kit's shapes painted from the game's pictures. store: where a store's things lie (sim/prop_store.h); open: its lid or doors; spots: a refiner's hoppers and tray.",
+"props": {
+"st_chair": {
+"ops": [
+{
+"shaft": [
+0.0,
+-0.5,
+0.0
+],
+"to": [
+0.0,
+-0.46,
+0.0
+],
+"r": [
+0.22,
+0.2
+],
+"p": "trim",
+"n": 8
+},
+{
+"shaft": [
+0.0,
+-0.46,
+0.0
+],
+"to": [
+0.0,
+-0.17,
+0.0
+],
+"r": [
+0.05,
+0.05
+],
+"p": "metal",
+"n": 6
+},
+{
+"box": [
+0.0,
+-0.18,
+0.02
+],
+"h": [
+0.31,
+0.02,
+0.29
+],
+"ch": 0.01,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.12,
+0.02
+],
+"h": [
+0.29,
+0.045,
+0.27
+],
+"ch": 0.035,
+"p": "soft"
+},
+{
+"box": [
+0.0,
+0.2,
+-0.29
+],
+"h": [
+0.29,
+0.31,
+0.025
+],
+"ch": 0.012,
+"p": "body",
+"tilt": -8
+},
+{
+"box": [
+0.0,
+0.2,
+-0.25
+],
+"h": [
+0.26,
+0.28,
+0.03
+],
+"ch": 0.03,
+"p": "soft",
+"tilt": -8
+},
+{
+"box": [
+-0.31,
+-0.02,
+0.0
+],
+"h": [
+0.025,
+0.02,
+0.2
+],
+"ch": 0.015,
+"p": "trim"
+},
+{
+"box": [
+0.31,
+-0.02,
+0.0
+],
+"h": [
+0.025,
+0.02,
+0.2
+],
+"ch": 0.015,
+"p": "trim"
+},
+{
+"box": [
+0.0,
+0.47,
+-0.33
+],
+"h": [
+0.2,
+0.008,
+0.012
+],
+"ch": 0.003,
+"p": "glow",
+"tilt": -8
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5105,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_stool": {
+"ops": [
+{
+"shaft": [
+0.0,
+-0.5,
+0.0
+],
+"to": [
+0.0,
+-0.46,
+0.0
+],
+"r": [
+0.18,
+0.17
+],
+"p": "trim",
+"n": 8
+},
+{
+"shaft": [
+0.0,
+-0.46,
+0.0
+],
+"to": [
+0.0,
+0.04,
+0.0
+],
+"r": [
+0.04,
+0.04
+],
+"p": "metal",
+"n": 6
+},
+{
+"shaft": [
+0.0,
+-0.25,
+0.0
+],
+"to": [
+0.0,
+-0.23,
+0.0
+],
+"r": [
+0.13,
+0.13
+],
+"p": "metal",
+"n": 8
+},
+{
+"box": [
+0.0,
+0.08,
+0.0
+],
+"h": [
+0.21,
+0.045,
+0.21
+],
+"ch": 0.04,
+"p": "soft"
+}
+],
+"budget": 700,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_sofa": {
+"ops": [
+{
+"box": [
+0.0,
+-0.43,
+0.02
+],
+"h": [
+0.46,
+0.07,
+0.3
+],
+"ch": 0.012,
+"p": "trim"
+},
+{
+"box": [
+0.0,
+-0.3,
+0.02
+],
+"h": [
+0.48,
+0.07,
+0.31
+],
+"ch": 0.015,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.18,
+0.04
+],
+"h": [
+0.42,
+0.05,
+0.26
+],
+"ch": 0.04,
+"p": "soft"
+},
+{
+"box": [
+0.0,
+0.04,
+-0.27
+],
+"h": [
+0.48,
+0.22,
+0.04
+],
+"ch": 0.015,
+"p": "body",
+"tilt": -6
+},
+{
+"box": [
+0.0,
+0.05,
+-0.22
+],
+"h": [
+0.43,
+0.18,
+0.03
+],
+"ch": 0.03,
+"p": "soft",
+"tilt": -6
+},
+{
+"box": [
+-0.46,
+-0.13,
+0.02
+],
+"h": [
+0.04,
+0.1,
+0.28
+],
+"ch": 0.015,
+"p": "body"
+},
+{
+"box": [
+0.46,
+-0.13,
+0.02
+],
+"h": [
+0.04,
+0.1,
+0.28
+],
+"ch": 0.015,
+"p": "body"
+},
+{
+"box": [
+0.0,
+0.27,
+-0.3
+],
+"h": [
+0.42,
+0.008,
+0.01
+],
+"ch": 0.002,
+"p": "glow"
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_table": {
+"ops": [
+{
+"shaft": [
+0.0,
+-0.5,
+0.0
+],
+"to": [
+0.0,
+-0.46,
+0.0
+],
+"r": [
+0.3,
+0.28
+],
+"p": "trim",
+"n": 8
+},
+{
+"shaft": [
+0.0,
+-0.46,
+0.0
+],
+"to": [
+0.0,
+0.06,
+0.0
+],
+"r": [
+0.07,
+0.07
+],
+"p": "metal",
+"n": 8
+},
+{
+"box": [
+0.0,
+0.1,
+0.0
+],
+"h": [
+0.49,
+0.035,
+0.49
+],
+"ch": 0.012,
+"p": "top"
+},
+{
+"box": [
+0.0,
+0.06,
+0.0
+],
+"h": [
+0.46,
+0.01,
+0.46
+],
+"ch": 0.004,
+"p": "body"
+},
+{
+"box": [
+0.0,
+0.072,
+0.49
+],
+"h": [
+0.4,
+0.006,
+0.004
+],
+"ch": 0.001,
+"p": "glow"
+}
+],
+"budget": 900,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_desk": {
+"ops": [
+{
+"pbox": [
+-0.3,
+-0.18,
+-0.05
+],
+"h": [
+0.18,
+0.32,
+0.38
+],
+"p": "body",
+"t": "top",
+"f": "front"
+},
+{
+"box": [
+0.0,
+0.17,
+-0.05
+],
+"h": [
+0.5,
+0.03,
+0.42
+],
+"ch": 0.01,
+"p": "top"
+},
+{
+"box": [
+0.42,
+-0.17,
+-0.05
+],
+"h": [
+0.04,
+0.31,
+0.36
+],
+"ch": 0.01,
+"p": "trim"
+},
+{
+"box": [
+-0.3,
+0.0,
+0.335
+],
+"h": [
+0.08,
+0.008,
+0.006
+],
+"ch": 0.002,
+"p": "glow"
+}
+],
+"budget": 900,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_bed_foot": {
+"ops": [
+{
+"box": [
+0.0,
+-0.38,
+0.0
+],
+"h": [
+0.46,
+0.12,
+0.5
+],
+"ch": 0.015,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.22,
+0.0
+],
+"h": [
+0.42,
+0.05,
+0.5
+],
+"ch": 0.035,
+"p": "soft"
+},
+{
+"box": [
+0.0,
+-0.16,
+0.24
+],
+"h": [
+0.43,
+0.03,
+0.2
+],
+"ch": 0.02,
+"p": "accent"
+},
+{
+"box": [
+0.0,
+-0.27,
+0.48
+],
+"h": [
+0.47,
+0.17,
+0.02
+],
+"ch": 0.01,
+"p": "body"
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_bed_head": {
+"ops": [
+{
+"box": [
+0.0,
+-0.38,
+0.0
+],
+"h": [
+0.46,
+0.12,
+0.5
+],
+"ch": 0.015,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.22,
+0.04
+],
+"h": [
+0.42,
+0.05,
+0.46
+],
+"ch": 0.035,
+"p": "soft"
+},
+{
+"box": [
+0.0,
+-0.13,
+-0.3
+],
+"h": [
+0.26,
+0.04,
+0.12
+],
+"ch": 0.03,
+"p": "top"
+},
+{
+"box": [
+0.0,
+0.0,
+-0.47
+],
+"h": [
+0.47,
+0.42,
+0.03
+],
+"ch": 0.012,
+"p": "body"
+},
+{
+"box": [
+0.0,
+0.3,
+-0.435
+],
+"h": [
+0.12,
+0.03,
+0.006
+],
+"ch": 0.002,
+"p": "lamp"
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_bed_item": {
+"ops": [
+{
+"box": [
+0.0,
+-0.44,
+-0.25
+],
+"h": [
+0.23,
+0.06,
+0.25
+],
+"ch": 0.0075,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.36,
+-0.23
+],
+"h": [
+0.21,
+0.025,
+0.23
+],
+"ch": 0.0175,
+"p": "soft"
+},
+{
+"box": [
+0.0,
+-0.315,
+-0.4
+],
+"h": [
+0.13,
+0.02,
+0.06
+],
+"ch": 0.015,
+"p": "top"
+},
+{
+"box": [
+0.0,
+-0.25,
+-0.485
+],
+"h": [
+0.235,
+0.21,
+0.015
+],
+"ch": 0.006,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.1,
+-0.4675
+],
+"h": [
+0.06,
+0.015,
+0.003
+],
+"ch": 0.001,
+"p": "lamp"
+},
+{
+"box": [
+0.0,
+-0.44,
+0.25
+],
+"h": [
+0.23,
+0.06,
+0.25
+],
+"ch": 0.0075,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.36,
+0.25
+],
+"h": [
+0.21,
+0.025,
+0.25
+],
+"ch": 0.0175,
+"p": "soft"
+},
+{
+"box": [
+0.0,
+-0.33,
+0.37
+],
+"h": [
+0.215,
+0.015,
+0.1
+],
+"ch": 0.01,
+"p": "accent"
+},
+{
+"box": [
+0.0,
+-0.385,
+0.49
+],
+"h": [
+0.235,
+0.085,
+0.01
+],
+"ch": 0.005,
+"p": "body"
+}
+],
+"budget": 2000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_locker": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.03,
+-0.06
+],
+"h": [
+0.46,
+0.47,
+0.4
+],
+"p": "body",
+"t": "trim",
+"f": "front"
+},
+{
+"box": [
+0.0,
+0.47,
+-0.06
+],
+"h": [
+0.47,
+0.03,
+0.41
+],
+"ch": 0.01,
+"p": "trim"
+},
+{
+"box": [
+-0.06,
+-0.03,
+0.35
+],
+"h": [
+0.012,
+0.12,
+0.012
+],
+"ch": 0.004,
+"p": "metal"
+},
+{
+"box": [
+0.06,
+-0.03,
+0.35
+],
+"h": [
+0.012,
+0.12,
+0.012
+],
+"ch": 0.004,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+0.38,
+0.345
+],
+"h": [
+0.3,
+0.008,
+0.004
+],
+"ch": 0.001,
+"p": "glow"
+}
+],
+"budget": 700,
+"store": {
+"locker": [
+-0.4,
+0.4,
+-0.4,
+0.33,
+0.13,
+-0.17,
+-0.47,
+0.44
+]
+},
+"open": {
+"doors": [
+0.44,
+0.46,
+0.34
+]
+},
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_crate": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.15,
+0.0
+],
+"h": [
+0.44,
+0.35,
+0.44
+],
+"p": "crate",
+"t": "trim",
+"f": "crate"
+},
+{
+"box": [
+0.0,
+0.26,
+0.0
+],
+"h": [
+0.45,
+0.04,
+0.45
+],
+"ch": 0.012,
+"p": "trim"
+},
+{
+"box": [
+-0.42,
+-0.15,
+-0.42
+],
+"h": [
+0.04,
+0.36,
+0.04
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+-0.42,
+-0.15,
+0.42
+],
+"h": [
+0.04,
+0.36,
+0.04
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.42,
+-0.15,
+-0.42
+],
+"h": [
+0.04,
+0.36,
+0.04
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.42,
+-0.15,
+0.42
+],
+"h": [
+0.04,
+0.36,
+0.04
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+0.0,
+0.445
+],
+"h": [
+0.12,
+0.012,
+0.004
+],
+"ch": 0.001,
+"p": "glow"
+}
+],
+"budget": 700,
+"store": {
+"crate": [
+0.37,
+0.22
+]
+},
+"open": {
+"lid": [
+0.22,
+0.3,
+-0.45
+]
+},
+"lo": [
+-0.5,
+-0.51,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_trunk": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.27,
+0.0
+],
+"h": [
+0.46,
+0.23,
+0.32
+],
+"p": "crate",
+"t": "trim",
+"f": "crate"
+},
+{
+"box": [
+0.0,
+0.03,
+0.0
+],
+"h": [
+0.47,
+0.06,
+0.33
+],
+"ch": 0.02,
+"p": "trim"
+},
+{
+"box": [
+-0.3,
+-0.27,
+0.325
+],
+"h": [
+0.04,
+0.2,
+0.006
+],
+"ch": 0.002,
+"p": "metal"
+},
+{
+"box": [
+0.3,
+-0.27,
+0.325
+],
+"h": [
+0.04,
+0.2,
+0.006
+],
+"ch": 0.002,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+-0.06,
+0.33
+],
+"h": [
+0.05,
+0.04,
+0.01
+],
+"ch": 0.004,
+"p": "metal"
+}
+],
+"budget": 700,
+"store": {
+"crate": [
+0.28,
+0.0
+]
+},
+"open": {
+"lid": [
+0.0,
+0.09,
+-0.33
+]
+},
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_shelves": {
+"ops": [
+{
+"pbox": [
+0.0,
+0.0,
+-0.43
+],
+"h": [
+0.46,
+0.46,
+0.04
+],
+"p": "trim",
+"t": "trim"
+},
+{
+"box": [
+-0.44,
+0.0,
+-0.3
+],
+"h": [
+0.025,
+0.46,
+0.16
+],
+"ch": 0.006,
+"p": "body"
+},
+{
+"box": [
+0.44,
+0.0,
+-0.3
+],
+"h": [
+0.025,
+0.46,
+0.16
+],
+"ch": 0.006,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.3,
+-0.3
+],
+"h": [
+0.43,
+0.018,
+0.16
+],
+"ch": 0.005,
+"p": "top"
+},
+{
+"box": [
+0.0,
+0.05,
+-0.3
+],
+"h": [
+0.43,
+0.018,
+0.16
+],
+"ch": 0.005,
+"p": "top"
+},
+{
+"box": [
+0.0,
+0.4,
+-0.3
+],
+"h": [
+0.43,
+0.018,
+0.16
+],
+"ch": 0.005,
+"p": "top"
+},
+{
+"pbox": [
+-0.22,
+-0.2,
+-0.32
+],
+"h": [
+0.1,
+0.08,
+0.1
+],
+"p": "crate"
+},
+{
+"pbox": [
+0.18,
+-0.21,
+-0.3
+],
+"h": [
+0.14,
+0.07,
+0.11
+],
+"p": "body"
+},
+{
+"shaft": [
+0.0,
+0.07,
+-0.3
+],
+"to": [
+0.0,
+0.2,
+-0.3
+],
+"r": [
+0.05,
+0.05
+],
+"p": "metal",
+"n": 6
+},
+{
+"pbox": [
+-0.25,
+0.14,
+-0.3
+],
+"h": [
+0.08,
+0.07,
+0.08
+],
+"p": "accent"
+}
+],
+"budget": 700,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_ceiling_light": {
+"ops": [
+{
+"box": [
+0.0,
+0.47,
+0.0
+],
+"h": [
+0.3,
+0.03,
+0.3
+],
+"ch": 0.01,
+"p": "trim"
+},
+{
+"box": [
+0.0,
+0.42,
+0.0
+],
+"h": [
+0.26,
+0.02,
+0.26
+],
+"ch": 0.01,
+"p": "body"
+},
+{
+"box": [
+0.0,
+0.395,
+0.0
+],
+"h": [
+0.22,
+0.006,
+0.22
+],
+"ch": 0.002,
+"p": "lamp"
+}
+],
+"budget": 700,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_wall_light": {
+"ops": [
+{
+"box": [
+0.0,
+0.0,
+-0.45
+],
+"h": [
+0.16,
+0.12,
+0.04
+],
+"ch": 0.015,
+"p": "body"
+},
+{
+"box": [
+0.0,
+0.0,
+-0.405
+],
+"h": [
+0.12,
+0.08,
+0.008
+],
+"ch": 0.003,
+"p": "lamp"
+},
+{
+"box": [
+0.0,
+-0.13,
+-0.43
+],
+"h": [
+0.14,
+0.01,
+0.06
+],
+"ch": 0.004,
+"p": "trim"
+}
+],
+"budget": 600,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_floor_lamp": {
+"ops": [
+{
+"shaft": [
+0.0,
+-0.5,
+0.0
+],
+"to": [
+0.0,
+-0.46,
+0.0
+],
+"r": [
+0.16,
+0.15
+],
+"p": "trim",
+"n": 8
+},
+{
+"box": [
+0.0,
+0.0,
+0.0
+],
+"h": [
+0.025,
+0.46,
+0.025
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+0.4,
+0.0
+],
+"h": [
+0.12,
+0.08,
+0.12
+],
+"ch": 0.03,
+"p": "body"
+},
+{
+"box": [
+0.0,
+0.31,
+0.0
+],
+"h": [
+0.09,
+0.006,
+0.09
+],
+"ch": 0.002,
+"p": "lamp"
+}
+],
+"budget": 700,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_console": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.22,
+-0.1
+],
+"h": [
+0.44,
+0.28,
+0.32
+],
+"p": "body",
+"t": "top",
+"f": "front"
+},
+{
+"box": [
+0.0,
+0.1,
+0.05
+],
+"h": [
+0.44,
+0.03,
+0.24
+],
+"ch": 0.01,
+"p": "trim",
+"tilt": 18
+},
+{
+"box": [
+0.0,
+0.125,
+0.06
+],
+"h": [
+0.36,
+0.004,
+0.16
+],
+"ch": 0.001,
+"p": "screen",
+"tilt": 18
+},
+{
+"box": [
+0.0,
+0.3,
+-0.33
+],
+"h": [
+0.4,
+0.2,
+0.03
+],
+"ch": 0.01,
+"p": "trim"
+},
+{
+"box": [
+0.0,
+0.3,
+-0.295
+],
+"h": [
+0.36,
+0.16,
+0.004
+],
+"ch": 0.001,
+"p": "screen"
+},
+{
+"box": [
+0.0,
+0.13,
+0.29
+],
+"h": [
+0.3,
+0.004,
+0.006
+],
+"ch": 0.001,
+"p": "glow"
+}
+],
+"budget": 900,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_wall_screen": {
+"ops": [
+{
+"pbox": [
+0.0,
+0.05,
+-0.45
+],
+"h": [
+0.44,
+0.3,
+0.04
+],
+"p": "trim",
+"t": "trim"
+},
+{
+"box": [
+0.0,
+0.05,
+-0.408
+],
+"h": [
+0.38,
+0.24,
+0.004
+],
+"ch": 0.001,
+"p": "screen"
+},
+{
+"box": [
+0.0,
+-0.27,
+-0.42
+],
+"h": [
+0.3,
+0.006,
+0.01
+],
+"ch": 0.002,
+"p": "glow"
+}
+],
+"budget": 600,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_planter": {
+"ops": [
+{
+"shaft": [
+0.0,
+-0.5,
+0.0
+],
+"to": [
+0.0,
+-0.18,
+0.0
+],
+"r": [
+0.17,
+0.22
+],
+"p": "pot",
+"n": 8
+},
+{
+"shaft": [
+0.0,
+-0.2,
+0.0
+],
+"to": [
+0.0,
+-0.18,
+0.0
+],
+"r": [
+0.2,
+0.2
+],
+"p": "trim",
+"n": 8
+},
+{
+"ball": [
+0.12,
+-0.02,
+0.0
+],
+"r": [
+0.13,
+0.11,
+0.13
+],
+"p": "leaf",
+"rings": 3,
+"segs": 6
+},
+{
+"ball": [
+0.037,
+0.04,
+0.1141
+],
+"r": [
+0.13,
+0.11,
+0.13
+],
+"p": "leaf",
+"rings": 3,
+"segs": 6
+},
+{
+"ball": [
+-0.0971,
+-0.02,
+0.0705
+],
+"r": [
+0.13,
+0.11,
+0.13
+],
+"p": "leaf",
+"rings": 3,
+"segs": 6
+},
+{
+"ball": [
+-0.097,
+0.04,
+-0.0706
+],
+"r": [
+0.13,
+0.11,
+0.13
+],
+"p": "leaf",
+"rings": 3,
+"segs": 6
+},
+{
+"ball": [
+0.0372,
+-0.02,
+-0.1141
+],
+"r": [
+0.13,
+0.11,
+0.13
+],
+"p": "leaf",
+"rings": 3,
+"segs": 6
+},
+{
+"ball": [
+0.0,
+0.14,
+0.0
+],
+"r": [
+0.12,
+0.12,
+0.12
+],
+"p": "leaf",
+"rings": 3,
+"segs": 6
+}
+],
+"budget": 700,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_floor_mat": {
+"ops": [
+{
+"box": [
+0.0,
+-0.49,
+0.0
+],
+"h": [
+0.48,
+0.01,
+0.48
+],
+"ch": 0.004,
+"p": "soft"
+},
+{
+"box": [
+0.0,
+-0.478,
+0.0
+],
+"h": [
+0.4,
+0.004,
+0.4
+],
+"ch": 0.001,
+"p": "trim"
+}
+],
+"budget": 500,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_sign": {
+"ops": [
+{
+"pbox": [
+0.0,
+0.1,
+-0.46
+],
+"h": [
+0.44,
+0.18,
+0.035
+],
+"p": "trim",
+"t": "trim"
+},
+{
+"box": [
+0.0,
+0.1,
+-0.42
+],
+"h": [
+0.38,
+0.12,
+0.004
+],
+"ch": 0.001,
+"p": "body"
+},
+{
+"box": [
+-0.24,
+0.1,
+-0.414
+],
+"h": [
+0.05,
+0.06,
+0.003
+],
+"ch": 0.001,
+"p": "glow"
+},
+{
+"box": [
+-0.08,
+0.1,
+-0.414
+],
+"h": [
+0.05,
+0.06,
+0.003
+],
+"ch": 0.001,
+"p": "glow"
+},
+{
+"box": [
+0.08,
+0.1,
+-0.414
+],
+"h": [
+0.05,
+0.06,
+0.003
+],
+"ch": 0.001,
+"p": "glow"
+},
+{
+"box": [
+0.24,
+0.1,
+-0.414
+],
+"h": [
+0.05,
+0.06,
+0.003
+],
+"ch": 0.001,
+"p": "glow"
+}
+],
+"budget": 600,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_vending_machine": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.02,
+-0.08
+],
+"h": [
+0.44,
+0.48,
+0.38
+],
+"p": "body",
+"t": "trim"
+},
+{
+"box": [
+-0.08,
+0.05,
+0.305
+],
+"h": [
+0.3,
+0.38,
+0.006
+],
+"ch": 0.002,
+"p": "glass"
+},
+{
+"box": [
+-0.08,
+0.05,
+0.3
+],
+"h": [
+0.28,
+0.36,
+0.004
+],
+"ch": 0.001,
+"p": "screen"
+},
+{
+"box": [
+0.33,
+0.15,
+0.305
+],
+"h": [
+0.07,
+0.1,
+0.006
+],
+"ch": 0.002,
+"p": "glow"
+},
+{
+"box": [
+0.33,
+-0.3,
+0.31
+],
+"h": [
+0.06,
+0.05,
+0.01
+],
+"ch": 0.004,
+"p": "trim"
+},
+{
+"box": [
+0.0,
+-0.43,
+0.31
+],
+"h": [
+0.38,
+0.04,
+0.01
+],
+"ch": 0.004,
+"p": "trim"
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"st_holo_pedestal": {
+"ops": [
+{
+"shaft": [
+0.0,
+-0.5,
+0.0
+],
+"to": [
+0.0,
+-0.3,
+0.0
+],
+"r": [
+0.24,
+0.2
+],
+"p": "body",
+"n": 10
+},
+{
+"shaft": [
+0.0,
+-0.3,
+0.0
+],
+"to": [
+0.0,
+-0.28,
+0.0
+],
+"r": [
+0.18,
+0.18
+],
+"p": "glow",
+"n": 10
+},
+{
+"ball": [
+0.0,
+0.05,
+0.0
+],
+"r": [
+0.18,
+0.18,
+0.18
+],
+"p": "glass",
+"rings": 4,
+"segs": 8
+},
+{
+"ring": [
+0.0,
+0.05,
+0.0
+],
+"axis": [
+0.0,
+1.0,
+0.0
+],
+"R": 0.22,
+"r": 0.01,
+"p": "glow",
+"n": 14,
+"sides": 4
+},
+{
+"ring": [
+0.0,
+0.05,
+0.0
+],
+"axis": [
+1.0,
+0.0,
+0.4
+],
+"R": 0.2,
+"r": 0.008,
+"p": "glow",
+"n": 14,
+"sides": 4
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "st_panel"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"soft": {
+"tile": "st_cushion"
+},
+"top": {
+"tile": "sk_skin_light"
+},
+"accent": {
+"tile": "sk_trim_azure"
+},
+"metal": {
+"tile": "sk_metal_light"
+},
+"screen": {
+"tile": "sk_screen_text"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_skin_dark"
+},
+"glow": {
+"glow": [
+143,
+214,
+255
+]
+},
+"lamp": {
+"glow": [
+236,
+240,
+244
+]
+},
+"glass": {
+"glass": [
+170,
+220,
+240
+]
+},
+"crate": {
+"tile": "sk_container_teal"
+},
+"front": {
+"tile": "sk_locker_front"
+}
+}
+},
+"op_chair": {
+"ops": [
+{
+"box": [
+-0.24,
+-0.33,
+-0.22
+],
+"h": [
+0.03,
+0.17,
+0.03
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+-0.24,
+-0.33,
+0.22
+],
+"h": [
+0.03,
+0.17,
+0.03
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.24,
+-0.33,
+-0.22
+],
+"h": [
+0.03,
+0.17,
+0.03
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.24,
+-0.33,
+0.22
+],
+"h": [
+0.03,
+0.17,
+0.03
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+-0.15,
+0.0
+],
+"h": [
+0.29,
+0.025,
+0.27
+],
+"ch": 0.01,
+"p": "top"
+},
+{
+"box": [
+0.0,
+-0.11,
+0.01
+],
+"h": [
+0.25,
+0.015,
+0.23
+],
+"ch": 0.01,
+"p": "soft"
+},
+{
+"box": [
+-0.24,
+0.12,
+-0.24
+],
+"h": [
+0.03,
+0.25,
+0.03
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.24,
+0.12,
+-0.24
+],
+"h": [
+0.03,
+0.25,
+0.03
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+0.2,
+-0.245
+],
+"h": [
+0.21,
+0.15,
+0.012
+],
+"ch": 0.004,
+"p": "soft"
+},
+{
+"box": [
+0.0,
+0.36,
+-0.24
+],
+"h": [
+0.27,
+0.025,
+0.03
+],
+"ch": 0.008,
+"p": "top"
+},
+{
+"box": [
+0.0,
+-0.32,
+0.0
+],
+"h": [
+0.24,
+0.015,
+0.015
+],
+"ch": 0.004,
+"p": "metal"
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_stool": {
+"ops": [
+{
+"box": [
+-0.17,
+-0.22,
+-0.17
+],
+"h": [
+0.025,
+0.28,
+0.025
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+-0.17,
+-0.22,
+0.17
+],
+"h": [
+0.025,
+0.28,
+0.025
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.17,
+-0.22,
+-0.17
+],
+"h": [
+0.025,
+0.28,
+0.025
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.17,
+-0.22,
+0.17
+],
+"h": [
+0.025,
+0.28,
+0.025
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+0.09,
+0.0
+],
+"h": [
+0.22,
+0.035,
+0.22
+],
+"ch": 0.012,
+"p": "top"
+},
+{
+"box": [
+0.0,
+-0.25,
+0.0
+],
+"h": [
+0.17,
+0.015,
+0.17
+],
+"ch": 0.005,
+"p": "metal"
+}
+],
+"budget": 700,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_sofa": {
+"ops": [
+{
+"box": [
+0.0,
+-0.34,
+0.02
+],
+"h": [
+0.48,
+0.16,
+0.3
+],
+"ch": 0.012,
+"p": "top"
+},
+{
+"box": [
+0.0,
+-0.16,
+0.04
+],
+"h": [
+0.44,
+0.04,
+0.26
+],
+"ch": 0.03,
+"p": "soft"
+},
+{
+"box": [
+0.0,
+0.05,
+-0.27
+],
+"h": [
+0.48,
+0.2,
+0.05
+],
+"ch": 0.012,
+"p": "top"
+},
+{
+"box": [
+0.0,
+0.06,
+-0.22
+],
+"h": [
+0.42,
+0.16,
+0.025
+],
+"ch": 0.02,
+"p": "soft"
+},
+{
+"box": [
+-0.46,
+-0.1,
+0.02
+],
+"h": [
+0.035,
+0.1,
+0.28
+],
+"ch": 0.015,
+"p": "metal"
+},
+{
+"box": [
+0.46,
+-0.1,
+0.02
+],
+"h": [
+0.035,
+0.1,
+0.28
+],
+"ch": 0.015,
+"p": "metal"
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_table": {
+"ops": [
+{
+"box": [
+-0.4,
+-0.22,
+-0.4
+],
+"h": [
+0.035,
+0.28,
+0.035
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+-0.4,
+-0.22,
+0.4
+],
+"h": [
+0.035,
+0.28,
+0.035
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.4,
+-0.22,
+-0.4
+],
+"h": [
+0.035,
+0.28,
+0.035
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.4,
+-0.22,
+0.4
+],
+"h": [
+0.035,
+0.28,
+0.035
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+0.1,
+0.0
+],
+"h": [
+0.5,
+0.035,
+0.5
+],
+"ch": 0.01,
+"p": "top"
+},
+{
+"box": [
+0.0,
+-0.3,
+0.4
+],
+"h": [
+0.38,
+0.015,
+0.015
+],
+"ch": 0.015,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+-0.3,
+-0.4
+],
+"h": [
+0.38,
+0.015,
+0.015
+],
+"ch": 0.015,
+"p": "metal"
+}
+],
+"budget": 900,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_desk": {
+"ops": [
+{
+"pbox": [
+-0.3,
+-0.18,
+-0.05
+],
+"h": [
+0.18,
+0.32,
+0.38
+],
+"p": "body",
+"t": "top",
+"f": "front"
+},
+{
+"box": [
+0.0,
+0.17,
+-0.05
+],
+"h": [
+0.5,
+0.03,
+0.42
+],
+"ch": 0.01,
+"p": "top"
+},
+{
+"box": [
+0.42,
+-0.17,
+0.2
+],
+"h": [
+0.03,
+0.31,
+0.03
+],
+"ch": 0.015,
+"p": "metal"
+},
+{
+"box": [
+0.42,
+-0.17,
+-0.3
+],
+"h": [
+0.03,
+0.31,
+0.03
+],
+"ch": 0.015,
+"p": "metal"
+},
+{
+"box": [
+-0.3,
+-0.05,
+0.335
+],
+"h": [
+0.12,
+0.012,
+0.01
+],
+"ch": 0.015,
+"p": "accent"
+}
+],
+"budget": 900,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_bed_foot": {
+"ops": [
+{
+"box": [
+0.0,
+-0.32,
+0.0
+],
+"h": [
+0.45,
+0.06,
+0.5
+],
+"ch": 0.01,
+"p": "top"
+},
+{
+"box": [
+0.0,
+-0.22,
+0.0
+],
+"h": [
+0.42,
+0.045,
+0.5
+],
+"ch": 0.03,
+"p": "soft"
+},
+{
+"box": [
+-0.44,
+-0.42,
+0.44
+],
+"h": [
+0.035,
+0.08,
+0.035
+],
+"ch": 0.015,
+"p": "metal"
+},
+{
+"box": [
+0.44,
+-0.42,
+0.44
+],
+"h": [
+0.035,
+0.08,
+0.035
+],
+"ch": 0.015,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+-0.16,
+0.25
+],
+"h": [
+0.43,
+0.025,
+0.18
+],
+"ch": 0.01,
+"p": "accent"
+},
+{
+"box": [
+0.0,
+-0.2,
+0.47
+],
+"h": [
+0.46,
+0.1,
+0.025
+],
+"ch": 0.008,
+"p": "top"
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_bed_head": {
+"ops": [
+{
+"box": [
+0.0,
+-0.32,
+0.0
+],
+"h": [
+0.45,
+0.06,
+0.5
+],
+"ch": 0.01,
+"p": "top"
+},
+{
+"box": [
+0.0,
+-0.22,
+0.0
+],
+"h": [
+0.42,
+0.045,
+0.5
+],
+"ch": 0.03,
+"p": "soft"
+},
+{
+"box": [
+-0.44,
+-0.42,
+-0.44
+],
+"h": [
+0.035,
+0.08,
+0.035
+],
+"ch": 0.015,
+"p": "metal"
+},
+{
+"box": [
+0.44,
+-0.42,
+-0.44
+],
+"h": [
+0.035,
+0.08,
+0.035
+],
+"ch": 0.015,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+-0.14,
+-0.3
+],
+"h": [
+0.26,
+0.04,
+0.12
+],
+"ch": 0.03,
+"p": "top"
+},
+{
+"box": [
+0.0,
+-0.05,
+-0.47
+],
+"h": [
+0.46,
+0.25,
+0.025
+],
+"ch": 0.008,
+"p": "top"
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_bed_item": {
+"ops": [
+{
+"box": [
+0.0,
+-0.41,
+-0.25
+],
+"h": [
+0.225,
+0.03,
+0.25
+],
+"ch": 0.005,
+"p": "top"
+},
+{
+"box": [
+0.0,
+-0.36,
+-0.25
+],
+"h": [
+0.21,
+0.0225,
+0.25
+],
+"ch": 0.015,
+"p": "soft"
+},
+{
+"box": [
+-0.22,
+-0.46,
+-0.47
+],
+"h": [
+0.0175,
+0.04,
+0.0175
+],
+"ch": 0.0075,
+"p": "metal"
+},
+{
+"box": [
+0.22,
+-0.46,
+-0.47
+],
+"h": [
+0.0175,
+0.04,
+0.0175
+],
+"ch": 0.0075,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+-0.32,
+-0.4
+],
+"h": [
+0.13,
+0.02,
+0.06
+],
+"ch": 0.015,
+"p": "top"
+},
+{
+"box": [
+0.0,
+-0.275,
+-0.485
+],
+"h": [
+0.23,
+0.125,
+0.0125
+],
+"ch": 0.004,
+"p": "top"
+},
+{
+"box": [
+0.0,
+-0.41,
+0.25
+],
+"h": [
+0.225,
+0.03,
+0.25
+],
+"ch": 0.005,
+"p": "top"
+},
+{
+"box": [
+0.0,
+-0.36,
+0.25
+],
+"h": [
+0.21,
+0.0225,
+0.25
+],
+"ch": 0.015,
+"p": "soft"
+},
+{
+"box": [
+-0.22,
+-0.46,
+0.47
+],
+"h": [
+0.0175,
+0.04,
+0.0175
+],
+"ch": 0.0075,
+"p": "metal"
+},
+{
+"box": [
+0.22,
+-0.46,
+0.47
+],
+"h": [
+0.0175,
+0.04,
+0.0175
+],
+"ch": 0.0075,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+-0.33,
+0.375
+],
+"h": [
+0.215,
+0.0125,
+0.09
+],
+"ch": 0.005,
+"p": "accent"
+},
+{
+"box": [
+0.0,
+-0.35,
+0.485
+],
+"h": [
+0.23,
+0.05,
+0.0125
+],
+"ch": 0.004,
+"p": "top"
+}
+],
+"budget": 2000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_locker": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.03,
+-0.06
+],
+"h": [
+0.46,
+0.47,
+0.4
+],
+"p": "body",
+"t": "trim",
+"f": "front"
+},
+{
+"box": [
+0.0,
+0.47,
+-0.06
+],
+"h": [
+0.47,
+0.03,
+0.41
+],
+"ch": 0.01,
+"p": "trim"
+},
+{
+"box": [
+-0.06,
+-0.03,
+0.35
+],
+"h": [
+0.012,
+0.12,
+0.012
+],
+"ch": 0.004,
+"p": "metal"
+},
+{
+"box": [
+0.06,
+-0.03,
+0.35
+],
+"h": [
+0.012,
+0.12,
+0.012
+],
+"ch": 0.004,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+-0.45,
+0.345
+],
+"h": [
+0.44,
+0.03,
+0.004
+],
+"ch": 0.001,
+"p": "accent"
+},
+{
+"box": [
+0.0,
+0.3,
+0.345
+],
+"h": [
+0.2,
+0.06,
+0.004
+],
+"ch": 0.001,
+"p": "accent"
+}
+],
+"budget": 700,
+"store": {
+"locker": [
+-0.4,
+0.4,
+-0.4,
+0.33,
+0.13,
+-0.17,
+-0.47,
+0.44
+]
+},
+"open": {
+"doors": [
+0.44,
+0.46,
+0.34
+]
+},
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_crate": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.15,
+0.0
+],
+"h": [
+0.44,
+0.35,
+0.44
+],
+"p": "crate",
+"t": "trim",
+"f": "crate"
+},
+{
+"box": [
+0.0,
+0.26,
+0.0
+],
+"h": [
+0.45,
+0.04,
+0.45
+],
+"ch": 0.012,
+"p": "trim"
+},
+{
+"box": [
+-0.42,
+-0.15,
+-0.42
+],
+"h": [
+0.04,
+0.36,
+0.04
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+-0.42,
+-0.15,
+0.42
+],
+"h": [
+0.04,
+0.36,
+0.04
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.42,
+-0.15,
+-0.42
+],
+"h": [
+0.04,
+0.36,
+0.04
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.42,
+-0.15,
+0.42
+],
+"h": [
+0.04,
+0.36,
+0.04
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+-0.15,
+0.448
+],
+"h": [
+0.3,
+0.05,
+0.004
+],
+"ch": 0.001,
+"p": "accent"
+}
+],
+"budget": 700,
+"store": {
+"crate": [
+0.37,
+0.22
+]
+},
+"open": {
+"lid": [
+0.22,
+0.3,
+-0.45
+]
+},
+"lo": [
+-0.5,
+-0.51,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_trunk": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.27,
+0.0
+],
+"h": [
+0.46,
+0.23,
+0.32
+],
+"p": "crate",
+"t": "trim",
+"f": "crate"
+},
+{
+"box": [
+0.0,
+0.03,
+0.0
+],
+"h": [
+0.47,
+0.06,
+0.33
+],
+"ch": 0.02,
+"p": "trim"
+},
+{
+"box": [
+-0.3,
+-0.27,
+0.325
+],
+"h": [
+0.04,
+0.2,
+0.006
+],
+"ch": 0.002,
+"p": "metal"
+},
+{
+"box": [
+0.3,
+-0.27,
+0.325
+],
+"h": [
+0.04,
+0.2,
+0.006
+],
+"ch": 0.002,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+-0.06,
+0.33
+],
+"h": [
+0.05,
+0.04,
+0.01
+],
+"ch": 0.004,
+"p": "metal"
+}
+],
+"budget": 700,
+"store": {
+"crate": [
+0.28,
+0.0
+]
+},
+"open": {
+"lid": [
+0.0,
+0.09,
+-0.33
+]
+},
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_shelves": {
+"ops": [
+{
+"pbox": [
+0.0,
+0.0,
+-0.43
+],
+"h": [
+0.46,
+0.46,
+0.04
+],
+"p": "trim",
+"t": "trim"
+},
+{
+"box": [
+-0.44,
+0.0,
+-0.3
+],
+"h": [
+0.025,
+0.46,
+0.16
+],
+"ch": 0.006,
+"p": "body"
+},
+{
+"box": [
+0.44,
+0.0,
+-0.3
+],
+"h": [
+0.025,
+0.46,
+0.16
+],
+"ch": 0.006,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.3,
+-0.3
+],
+"h": [
+0.43,
+0.018,
+0.16
+],
+"ch": 0.005,
+"p": "top"
+},
+{
+"box": [
+0.0,
+0.05,
+-0.3
+],
+"h": [
+0.43,
+0.018,
+0.16
+],
+"ch": 0.005,
+"p": "top"
+},
+{
+"box": [
+0.0,
+0.4,
+-0.3
+],
+"h": [
+0.43,
+0.018,
+0.16
+],
+"ch": 0.005,
+"p": "top"
+},
+{
+"pbox": [
+-0.22,
+-0.2,
+-0.32
+],
+"h": [
+0.1,
+0.08,
+0.1
+],
+"p": "crate"
+},
+{
+"pbox": [
+0.18,
+-0.21,
+-0.3
+],
+"h": [
+0.14,
+0.07,
+0.11
+],
+"p": "body"
+},
+{
+"shaft": [
+0.0,
+0.07,
+-0.3
+],
+"to": [
+0.0,
+0.2,
+-0.3
+],
+"r": [
+0.05,
+0.05
+],
+"p": "metal",
+"n": 6
+},
+{
+"pbox": [
+-0.25,
+0.14,
+-0.3
+],
+"h": [
+0.08,
+0.07,
+0.08
+],
+"p": "accent"
+}
+],
+"budget": 700,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_ceiling_light": {
+"ops": [
+{
+"shaft": [
+0.0,
+0.5,
+0.0
+],
+"to": [
+0.0,
+0.28,
+0.0
+],
+"r": [
+0.015,
+0.015
+],
+"p": "metal",
+"n": 4
+},
+{
+"shaft": [
+0.0,
+0.28,
+0.0
+],
+"to": [
+0.0,
+0.16,
+0.0
+],
+"r": [
+0.06,
+0.24
+],
+"p": "body",
+"n": 8
+},
+{
+"ball": [
+0.0,
+0.15,
+0.0
+],
+"r": [
+0.12,
+0.06,
+0.12
+],
+"p": "lamp",
+"rings": 3,
+"segs": 8
+},
+{
+"box": [
+0.0,
+0.3,
+0.0
+],
+"h": [
+0.05,
+0.02,
+0.05
+],
+"ch": 0.015,
+"p": "metal"
+}
+],
+"budget": 700,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_wall_light": {
+"ops": [
+{
+"box": [
+0.0,
+0.0,
+-0.45
+],
+"h": [
+0.09,
+0.14,
+0.04
+],
+"ch": 0.01,
+"p": "metal"
+},
+{
+"shaft": [
+0.0,
+0.05,
+-0.41
+],
+"to": [
+0.0,
+0.05,
+-0.25
+],
+"r": [
+0.03,
+0.09
+],
+"p": "body",
+"n": 8
+},
+{
+"ball": [
+0.0,
+0.05,
+-0.27
+],
+"r": [
+0.07,
+0.07,
+0.03
+],
+"p": "lamp",
+"rings": 3,
+"segs": 8
+},
+{
+"shaft": [
+0.0,
+-0.06,
+-0.41
+],
+"to": [
+0.0,
+0.02,
+-0.3
+],
+"r": [
+0.012,
+0.012
+],
+"p": "metal",
+"n": 4
+}
+],
+"budget": 600,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_floor_lamp": {
+"ops": [
+{
+"box": [
+0.0,
+-0.47,
+0.0
+],
+"h": [
+0.18,
+0.03,
+0.18
+],
+"ch": 0.01,
+"p": "metal"
+},
+{
+"shaft": [
+0.0,
+-0.45,
+0.0
+],
+"to": [
+0.18,
+-0.5,
+0.18
+],
+"r": [
+0.015,
+0.015
+],
+"p": "metal",
+"n": 4
+},
+{
+"shaft": [
+0.0,
+-0.45,
+0.0
+],
+"to": [
+-0.18,
+-0.5,
+0.18
+],
+"r": [
+0.015,
+0.015
+],
+"p": "metal",
+"n": 4
+},
+{
+"shaft": [
+0.0,
+-0.45,
+0.0
+],
+"to": [
+0.18,
+-0.5,
+-0.18
+],
+"r": [
+0.015,
+0.015
+],
+"p": "metal",
+"n": 4
+},
+{
+"shaft": [
+0.0,
+-0.45,
+0.0
+],
+"to": [
+-0.18,
+-0.5,
+-0.18
+],
+"r": [
+0.015,
+0.015
+],
+"p": "metal",
+"n": 4
+},
+{
+"shaft": [
+0.0,
+-0.45,
+0.0
+],
+"to": [
+0.0,
+0.3,
+0.0
+],
+"r": [
+0.025,
+0.025
+],
+"p": "metal",
+"n": 6
+},
+{
+"shaft": [
+0.0,
+0.3,
+0.0
+],
+"to": [
+0.0,
+0.48,
+0.0
+],
+"r": [
+0.08,
+0.16
+],
+"p": "body",
+"n": 8
+},
+{
+"ball": [
+0.0,
+0.33,
+0.0
+],
+"r": [
+0.07,
+0.05,
+0.07
+],
+"p": "lamp",
+"rings": 3,
+"segs": 6
+}
+],
+"budget": 700,
+"lo": [
+-0.5,
+-0.5147,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_console": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.22,
+-0.1
+],
+"h": [
+0.44,
+0.28,
+0.32
+],
+"p": "body",
+"t": "top",
+"f": "front"
+},
+{
+"box": [
+0.0,
+0.1,
+0.05
+],
+"h": [
+0.44,
+0.03,
+0.24
+],
+"ch": 0.01,
+"p": "trim",
+"tilt": 18
+},
+{
+"box": [
+0.0,
+0.125,
+0.06
+],
+"h": [
+0.36,
+0.004,
+0.16
+],
+"ch": 0.001,
+"p": "screen",
+"tilt": 18
+},
+{
+"box": [
+0.0,
+0.3,
+-0.33
+],
+"h": [
+0.4,
+0.2,
+0.03
+],
+"ch": 0.01,
+"p": "trim"
+},
+{
+"box": [
+0.0,
+0.3,
+-0.295
+],
+"h": [
+0.36,
+0.16,
+0.004
+],
+"ch": 0.001,
+"p": "screen"
+},
+{
+"box": [
+0.0,
+-0.22,
+0.225
+],
+"h": [
+0.4,
+0.03,
+0.004
+],
+"ch": 0.001,
+"p": "accent"
+},
+{
+"box": [
+0.3,
+0.14,
+0.1
+],
+"h": [
+0.03,
+0.03,
+0.03
+],
+"ch": 0.008,
+"p": "glow"
+}
+],
+"budget": 900,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_wall_screen": {
+"ops": [
+{
+"pbox": [
+0.0,
+0.05,
+-0.45
+],
+"h": [
+0.44,
+0.3,
+0.04
+],
+"p": "trim",
+"t": "trim"
+},
+{
+"box": [
+0.0,
+0.05,
+-0.408
+],
+"h": [
+0.38,
+0.24,
+0.004
+],
+"ch": 0.001,
+"p": "screen"
+},
+{
+"box": [
+0.0,
+0.37,
+-0.43
+],
+"h": [
+0.42,
+0.025,
+0.02
+],
+"ch": 0.004,
+"p": "accent"
+}
+],
+"budget": 600,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_planter": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.35,
+0.0
+],
+"h": [
+0.2,
+0.15,
+0.2
+],
+"p": "pot",
+"t": "trim"
+},
+{
+"shaft": [
+0.0,
+-0.2,
+0.0
+],
+"to": [
+0.0,
+-0.18,
+0.0
+],
+"r": [
+0.2,
+0.2
+],
+"p": "trim",
+"n": 8
+},
+{
+"ball": [
+0.12,
+-0.02,
+0.0
+],
+"r": [
+0.13,
+0.11,
+0.13
+],
+"p": "leaf",
+"rings": 3,
+"segs": 6
+},
+{
+"ball": [
+0.037,
+0.04,
+0.1141
+],
+"r": [
+0.13,
+0.11,
+0.13
+],
+"p": "leaf",
+"rings": 3,
+"segs": 6
+},
+{
+"ball": [
+-0.0971,
+-0.02,
+0.0705
+],
+"r": [
+0.13,
+0.11,
+0.13
+],
+"p": "leaf",
+"rings": 3,
+"segs": 6
+},
+{
+"ball": [
+-0.097,
+0.04,
+-0.0706
+],
+"r": [
+0.13,
+0.11,
+0.13
+],
+"p": "leaf",
+"rings": 3,
+"segs": 6
+},
+{
+"ball": [
+0.0372,
+-0.02,
+-0.1141
+],
+"r": [
+0.13,
+0.11,
+0.13
+],
+"p": "leaf",
+"rings": 3,
+"segs": 6
+},
+{
+"ball": [
+0.0,
+0.14,
+0.0
+],
+"r": [
+0.12,
+0.12,
+0.12
+],
+"p": "leaf",
+"rings": 3,
+"segs": 6
+}
+],
+"budget": 700,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_floor_mat": {
+"ops": [
+{
+"box": [
+0.0,
+-0.49,
+0.0
+],
+"h": [
+0.48,
+0.01,
+0.48
+],
+"ch": 0.004,
+"p": "soft"
+},
+{
+"box": [
+0.0,
+-0.478,
+0.0
+],
+"h": [
+0.4,
+0.004,
+0.4
+],
+"ch": 0.001,
+"p": "accent"
+}
+],
+"budget": 500,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_sign": {
+"ops": [
+{
+"pbox": [
+0.0,
+0.1,
+-0.46
+],
+"h": [
+0.44,
+0.18,
+0.035
+],
+"p": "trim",
+"t": "trim"
+},
+{
+"box": [
+0.0,
+0.1,
+-0.42
+],
+"h": [
+0.38,
+0.12,
+0.004
+],
+"ch": 0.001,
+"p": "accent"
+},
+{
+"box": [
+-0.24,
+0.1,
+-0.414
+],
+"h": [
+0.05,
+0.06,
+0.003
+],
+"ch": 0.001,
+"p": "glow"
+},
+{
+"box": [
+-0.08,
+0.1,
+-0.414
+],
+"h": [
+0.05,
+0.06,
+0.003
+],
+"ch": 0.001,
+"p": "glow"
+},
+{
+"box": [
+0.08,
+0.1,
+-0.414
+],
+"h": [
+0.05,
+0.06,
+0.003
+],
+"ch": 0.001,
+"p": "glow"
+},
+{
+"box": [
+0.24,
+0.1,
+-0.414
+],
+"h": [
+0.05,
+0.06,
+0.003
+],
+"ch": 0.001,
+"p": "glow"
+}
+],
+"budget": 600,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_generator": {
+"ops": [
+{
+"box": [
+0.0,
+-0.45,
+0.0
+],
+"h": [
+0.46,
+0.05,
+0.36
+],
+"ch": 0.01,
+"p": "metal"
+},
+{
+"pbox": [
+0.0,
+-0.15,
+0.0
+],
+"h": [
+0.38,
+0.25,
+0.3
+],
+"p": "body",
+"t": "trim"
+},
+{
+"shaft": [
+-0.42,
+-0.15,
+-0.1
+],
+"to": [
+0.42,
+-0.15,
+-0.1
+],
+"r": [
+0.13,
+0.13
+],
+"p": "crate",
+"n": 10
+},
+{
+"shaft": [
+0.2,
+0.1,
+-0.1
+],
+"to": [
+0.2,
+0.4,
+-0.1
+],
+"r": [
+0.04,
+0.04
+],
+"p": "metal",
+"n": 6
+},
+{
+"box": [
+-0.15,
+-0.05,
+0.305
+],
+"h": [
+0.08,
+0.05,
+0.006
+],
+"ch": 0.002,
+"p": "glow"
+},
+{
+"box": [
+0.1,
+-0.15,
+0.305
+],
+"h": [
+0.2,
+0.06,
+0.006
+],
+"ch": 0.002,
+"p": "accent"
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"op_water_tank": {
+"ops": [
+{
+"shaft": [
+0.0,
+-0.5,
+0.0
+],
+"to": [
+0.0,
+0.3,
+0.0
+],
+"r": [
+0.34,
+0.34
+],
+"p": "body",
+"n": 12
+},
+{
+"shaft": [
+0.0,
+0.3,
+0.0
+],
+"to": [
+0.0,
+0.4,
+0.0
+],
+"r": [
+0.34,
+0.2
+],
+"p": "trim",
+"n": 12
+},
+{
+"shaft": [
+0.0,
+-0.2,
+0.3
+],
+"to": [
+0.0,
+-0.2,
+0.42
+],
+"r": [
+0.04,
+0.04
+],
+"p": "metal",
+"n": 6
+},
+{
+"box": [
+0.0,
+-0.2,
+0.44
+],
+"h": [
+0.07,
+0.01,
+0.01
+],
+"ch": 0.003,
+"p": "accent"
+},
+{
+"shaft": [
+0.0,
+-0.05,
+0.0
+],
+"to": [
+0.0,
+0.05,
+0.0
+],
+"r": [
+0.345,
+0.345
+],
+"p": "accent",
+"n": 12
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "op_olive"
+},
+"trim": {
+"tile": "sk_skin_twill"
+},
+"soft": {
+"tile": "op_canvas"
+},
+"top": {
+"tile": "sk_ship_wood"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"screen": {
+"tile": "sk_screen_bars"
+},
+"leaf": {
+"tile": "moss_block"
+},
+"pot": {
+"tile": "sk_container_ochre",
+"rect": [
+2,
+2,
+6,
+14
+]
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+},
+"lamp": {
+"glow": [
+255,
+212,
+145
+]
+},
+"glass": {
+"glass": [
+220,
+200,
+150
+]
+},
+"crate": {
+"tile": "sk_container_ochre"
+},
+"front": {
+"tile": "op_olive"
+}
+}
+},
+"al_chair": {
+"ops": [
+{
+"ball": [
+0.0,
+-0.45,
+0.0
+],
+"r": [
+0.22,
+0.06,
+0.22
+],
+"p": "trim",
+"rings": 3,
+"segs": 8
+},
+{
+"shaft": [
+0.0,
+-0.42,
+0.0
+],
+"to": [
+0.0,
+-0.16,
+0.02
+],
+"r": [
+0.07,
+0.04
+],
+"p": "body",
+"n": 6
+},
+{
+"ball": [
+0.0,
+-0.11,
+0.02
+],
+"r": [
+0.3,
+0.07,
+0.28
+],
+"p": "soft",
+"rings": 3,
+"segs": 8
+},
+{
+"box": [
+0.0,
+0.18,
+-0.24
+],
+"h": [
+0.24,
+0.3,
+0.04
+],
+"ch": 0.06,
+"p": "body",
+"tilt": -12
+},
+{
+"box": [
+0.0,
+0.18,
+-0.195
+],
+"h": [
+0.02,
+0.25,
+0.006
+],
+"ch": 0.002,
+"p": "glow",
+"tilt": -12
+},
+{
+"box": [
+-0.27,
+0.05,
+-0.12
+],
+"h": [
+0.03,
+0.18,
+0.08
+],
+"ch": 0.02,
+"p": "accent",
+"roll": 14
+},
+{
+"box": [
+0.27,
+0.05,
+-0.12
+],
+"h": [
+0.03,
+0.18,
+0.08
+],
+"ch": 0.02,
+"p": "accent",
+"roll": -14
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.51,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_stool": {
+"ops": [
+{
+"ball": [
+0.0,
+-0.44,
+0.0
+],
+"r": [
+0.18,
+0.06,
+0.18
+],
+"p": "trim",
+"rings": 3,
+"segs": 8
+},
+{
+"shaft": [
+0.0,
+-0.42,
+0.0
+],
+"to": [
+0.0,
+0.05,
+0.0
+],
+"r": [
+0.05,
+0.08
+],
+"p": "body",
+"n": 6
+},
+{
+"ball": [
+0.0,
+0.09,
+0.0
+],
+"r": [
+0.22,
+0.05,
+0.22
+],
+"p": "soft",
+"rings": 3,
+"segs": 8
+},
+{
+"ring": [
+0.0,
+-0.1,
+0.0
+],
+"axis": [
+0.0,
+1.0,
+0.0
+],
+"R": 0.08,
+"r": 0.012,
+"p": "glow",
+"n": 10,
+"sides": 4
+}
+],
+"budget": 700,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_sofa": {
+"ops": [
+{
+"box": [
+0.0,
+-0.36,
+0.02
+],
+"h": [
+0.46,
+0.14,
+0.3
+],
+"ch": 0.08,
+"p": "body"
+},
+{
+"ball": [
+0.0,
+-0.17,
+0.04
+],
+"r": [
+0.44,
+0.06,
+0.27
+],
+"p": "soft",
+"rings": 3,
+"segs": 8
+},
+{
+"box": [
+0.0,
+0.05,
+-0.26
+],
+"h": [
+0.46,
+0.24,
+0.06
+],
+"ch": 0.08,
+"p": "body",
+"tilt": -10
+},
+{
+"box": [
+0.0,
+0.05,
+-0.2
+],
+"h": [
+0.4,
+0.004,
+0.006
+],
+"ch": 0.001,
+"p": "glow"
+},
+{
+"ball": [
+-0.42,
+-0.08,
+0.02
+],
+"r": [
+0.07,
+0.1,
+0.26
+],
+"p": "accent",
+"rings": 3,
+"segs": 6
+},
+{
+"ball": [
+0.42,
+-0.08,
+0.02
+],
+"r": [
+0.07,
+0.1,
+0.26
+],
+"p": "accent",
+"rings": 3,
+"segs": 6
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_table": {
+"ops": [
+{
+"ball": [
+0.0,
+-0.45,
+0.0
+],
+"r": [
+0.24,
+0.06,
+0.24
+],
+"p": "trim",
+"rings": 3,
+"segs": 8
+},
+{
+"shaft": [
+0.0,
+-0.42,
+0.0
+],
+"to": [
+0.0,
+0.05,
+0.0
+],
+"r": [
+0.1,
+0.06
+],
+"p": "body",
+"n": 8
+},
+{
+"ball": [
+0.0,
+0.11,
+0.0
+],
+"r": [
+0.48,
+0.04,
+0.48
+],
+"p": "top",
+"rings": 3,
+"segs": 10
+},
+{
+"ring": [
+0.0,
+0.11,
+0.0
+],
+"axis": [
+0.0,
+1.0,
+0.0
+],
+"R": 0.44,
+"r": 0.015,
+"p": "glow",
+"n": 16,
+"sides": 4
+}
+],
+"budget": 900,
+"lo": [
+-0.5,
+-0.51,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_desk": {
+"ops": [
+{
+"ball": [
+-0.3,
+-0.2,
+-0.05
+],
+"r": [
+0.18,
+0.3,
+0.34
+],
+"p": "body",
+"rings": 4,
+"segs": 8
+},
+{
+"box": [
+0.0,
+0.17,
+-0.05
+],
+"h": [
+0.5,
+0.04,
+0.42
+],
+"ch": 0.04,
+"p": "top"
+},
+{
+"box": [
+0.38,
+-0.17,
+-0.05
+],
+"h": [
+0.06,
+0.3,
+0.3
+],
+"ch": 0.04,
+"p": "accent"
+},
+{
+"box": [
+0.0,
+0.215,
+0.33
+],
+"h": [
+0.4,
+0.004,
+0.006
+],
+"ch": 0.001,
+"p": "glow"
+}
+],
+"budget": 900,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_bed_foot": {
+"ops": [
+{
+"box": [
+0.0,
+-0.38,
+0.0
+],
+"h": [
+0.44,
+0.12,
+0.5
+],
+"ch": 0.06,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.2,
+0.0
+],
+"h": [
+0.4,
+0.05,
+0.5
+],
+"ch": 0.04,
+"p": "soft"
+},
+{
+"ball": [
+0.0,
+-0.32,
+0.44
+],
+"r": [
+0.46,
+0.18,
+0.06
+],
+"p": "accent",
+"rings": 3,
+"segs": 8
+},
+{
+"box": [
+0.0,
+-0.36,
+0.0
+],
+"h": [
+0.45,
+0.006,
+0.4
+],
+"ch": 0.001,
+"p": "glow"
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_bed_head": {
+"ops": [
+{
+"box": [
+0.0,
+-0.38,
+0.0
+],
+"h": [
+0.44,
+0.12,
+0.5
+],
+"ch": 0.06,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.2,
+0.06
+],
+"h": [
+0.4,
+0.05,
+0.44
+],
+"ch": 0.04,
+"p": "soft"
+},
+{
+"ball": [
+0.0,
+-0.12,
+-0.2
+],
+"r": [
+0.24,
+0.05,
+0.1
+],
+"p": "top",
+"rings": 3,
+"segs": 6
+},
+{
+"box": [
+0.0,
+0.0,
+-0.45
+],
+"h": [
+0.46,
+0.42,
+0.05
+],
+"ch": 0.08,
+"p": "accent"
+},
+{
+"box": [
+0.0,
+0.1,
+-0.395
+],
+"h": [
+0.3,
+0.006,
+0.006
+],
+"ch": 0.001,
+"p": "glow"
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_bed_item": {
+"ops": [
+{
+"box": [
+0.0,
+-0.44,
+-0.25
+],
+"h": [
+0.22,
+0.06,
+0.25
+],
+"ch": 0.03,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.35,
+-0.22
+],
+"h": [
+0.2,
+0.025,
+0.22
+],
+"ch": 0.02,
+"p": "soft"
+},
+{
+"ball": [
+0.0,
+-0.31,
+-0.35
+],
+"r": [
+0.12,
+0.025,
+0.05
+],
+"p": "top",
+"rings": 3,
+"segs": 6
+},
+{
+"box": [
+0.0,
+-0.25,
+-0.475
+],
+"h": [
+0.23,
+0.21,
+0.025
+],
+"ch": 0.04,
+"p": "accent"
+},
+{
+"box": [
+0.0,
+-0.2,
+-0.4475
+],
+"h": [
+0.15,
+0.003,
+0.003
+],
+"ch": 0.0005,
+"p": "glow"
+},
+{
+"box": [
+0.0,
+-0.44,
+0.25
+],
+"h": [
+0.22,
+0.06,
+0.25
+],
+"ch": 0.03,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.35,
+0.25
+],
+"h": [
+0.2,
+0.025,
+0.25
+],
+"ch": 0.02,
+"p": "soft"
+},
+{
+"ball": [
+0.0,
+-0.41,
+0.47
+],
+"r": [
+0.23,
+0.09,
+0.03
+],
+"p": "accent",
+"rings": 3,
+"segs": 8
+},
+{
+"box": [
+0.0,
+-0.43,
+0.25
+],
+"h": [
+0.225,
+0.003,
+0.2
+],
+"ch": 0.0005,
+"p": "glow"
+}
+],
+"budget": 2000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_locker": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.03,
+-0.06
+],
+"h": [
+0.46,
+0.47,
+0.4
+],
+"p": "body",
+"t": "trim",
+"f": "front"
+},
+{
+"box": [
+0.0,
+0.47,
+-0.06
+],
+"h": [
+0.47,
+0.03,
+0.41
+],
+"ch": 0.01,
+"p": "trim"
+},
+{
+"box": [
+-0.06,
+-0.03,
+0.35
+],
+"h": [
+0.012,
+0.12,
+0.012
+],
+"ch": 0.004,
+"p": "metal"
+},
+{
+"box": [
+0.06,
+-0.03,
+0.35
+],
+"h": [
+0.012,
+0.12,
+0.012
+],
+"ch": 0.004,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+0.2,
+0.345
+],
+"h": [
+0.04,
+0.2,
+0.004
+],
+"ch": 0.001,
+"p": "glow"
+},
+{
+"ball": [
+0.0,
+0.47,
+-0.06
+],
+"r": [
+0.3,
+0.05,
+0.3
+],
+"p": "accent",
+"rings": 3,
+"segs": 8
+}
+],
+"budget": 700,
+"store": {
+"locker": [
+-0.4,
+0.4,
+-0.4,
+0.33,
+0.13,
+-0.17,
+-0.47,
+0.44
+]
+},
+"open": {
+"doors": [
+0.44,
+0.46,
+0.34
+]
+},
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.52,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_crate": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.16,
+0.0
+],
+"h": [
+0.44,
+0.34,
+0.44
+],
+"p": "crate",
+"t": "accent",
+"f": "crate"
+},
+{
+"ball": [
+0.0,
+0.22,
+0.0
+],
+"r": [
+0.42,
+0.08,
+0.42
+],
+"p": "body",
+"rings": 3,
+"segs": 8
+},
+{
+"box": [
+0.0,
+-0.16,
+0.445
+],
+"h": [
+0.03,
+0.28,
+0.004
+],
+"ch": 0.001,
+"p": "glow"
+},
+{
+"box": [
+0.0,
+0.31,
+0.0
+],
+"h": [
+0.06,
+0.02,
+0.06
+],
+"ch": 0.004,
+"p": "glow"
+}
+],
+"budget": 700,
+"store": {
+"crate": [
+0.36,
+0.18
+]
+},
+"open": {
+"lid": [
+0.18,
+0.3,
+-0.42
+]
+},
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_trunk": {
+"ops": [
+{
+"ball": [
+0.0,
+-0.28,
+0.0
+],
+"r": [
+0.46,
+0.22,
+0.34
+],
+"p": "body",
+"rings": 4,
+"segs": 10
+},
+{
+"box": [
+0.0,
+0.04,
+0.0
+],
+"h": [
+0.42,
+0.08,
+0.3
+],
+"ch": 0.06,
+"p": "accent"
+},
+{
+"box": [
+0.0,
+-0.15,
+0.335
+],
+"h": [
+0.25,
+0.006,
+0.004
+],
+"ch": 0.001,
+"p": "glow"
+}
+],
+"budget": 700,
+"store": {
+"crate": [
+0.28,
+-0.05
+]
+},
+"open": {
+"lid": [
+-0.05,
+0.12,
+-0.3
+]
+},
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_shelves": {
+"ops": [
+{
+"pbox": [
+0.0,
+0.0,
+-0.43
+],
+"h": [
+0.46,
+0.46,
+0.04
+],
+"p": "trim",
+"t": "trim"
+},
+{
+"box": [
+-0.44,
+0.0,
+-0.3
+],
+"h": [
+0.025,
+0.46,
+0.16
+],
+"ch": 0.006,
+"p": "body"
+},
+{
+"box": [
+0.44,
+0.0,
+-0.3
+],
+"h": [
+0.025,
+0.46,
+0.16
+],
+"ch": 0.006,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.3,
+-0.3
+],
+"h": [
+0.43,
+0.018,
+0.16
+],
+"ch": 0.005,
+"p": "top"
+},
+{
+"box": [
+0.0,
+0.05,
+-0.3
+],
+"h": [
+0.43,
+0.018,
+0.16
+],
+"ch": 0.005,
+"p": "top"
+},
+{
+"box": [
+0.0,
+0.4,
+-0.3
+],
+"h": [
+0.43,
+0.018,
+0.16
+],
+"ch": 0.005,
+"p": "top"
+},
+{
+"pbox": [
+-0.22,
+-0.2,
+-0.32
+],
+"h": [
+0.1,
+0.08,
+0.1
+],
+"p": "crate"
+},
+{
+"pbox": [
+0.18,
+-0.21,
+-0.3
+],
+"h": [
+0.14,
+0.07,
+0.11
+],
+"p": "body"
+},
+{
+"shaft": [
+0.0,
+0.07,
+-0.3
+],
+"to": [
+0.0,
+0.2,
+-0.3
+],
+"r": [
+0.05,
+0.05
+],
+"p": "metal",
+"n": 6
+},
+{
+"pbox": [
+-0.25,
+0.14,
+-0.3
+],
+"h": [
+0.08,
+0.07,
+0.08
+],
+"p": "accent"
+},
+{
+"ball": [
+0.25,
+0.48,
+-0.3
+],
+"r": [
+0.07,
+0.06,
+0.07
+],
+"p": "glow",
+"rings": 3,
+"segs": 6
+}
+],
+"budget": 700,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.54,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_ceiling_light": {
+"ops": [
+{
+"shaft": [
+0.0,
+0.5,
+0.0
+],
+"to": [
+0.0,
+0.25,
+0.0
+],
+"r": [
+0.02,
+0.02
+],
+"p": "trim",
+"n": 5
+},
+{
+"ball": [
+0.0,
+0.12,
+0.0
+],
+"r": [
+0.16,
+0.14,
+0.16
+],
+"p": "lamp",
+"rings": 4,
+"segs": 8
+},
+{
+"ring": [
+0.0,
+0.12,
+0.0
+],
+"axis": [
+0.0,
+1.0,
+0.0
+],
+"R": 0.19,
+"r": 0.02,
+"p": "accent",
+"n": 12,
+"sides": 4
+},
+{
+"ring": [
+0.0,
+0.12,
+0.0
+],
+"axis": [
+1.0,
+0.0,
+0.0
+],
+"R": 0.2,
+"r": 0.015,
+"p": "body",
+"n": 12,
+"sides": 4
+}
+],
+"budget": 700,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_wall_light": {
+"ops": [
+{
+"ball": [
+0.0,
+0.05,
+-0.44
+],
+"r": [
+0.12,
+0.2,
+0.06
+],
+"p": "body",
+"rings": 3,
+"segs": 8
+},
+{
+"ball": [
+0.0,
+0.08,
+-0.38
+],
+"r": [
+0.06,
+0.1,
+0.05
+],
+"p": "lamp",
+"rings": 3,
+"segs": 6
+},
+{
+"ring": [
+0.0,
+0.06,
+-0.4
+],
+"axis": [
+0.0,
+0.0,
+1.0
+],
+"R": 0.13,
+"r": 0.012,
+"p": "accent",
+"n": 12,
+"sides": 4
+}
+],
+"budget": 600,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_floor_lamp": {
+"ops": [
+{
+"ball": [
+0.0,
+-0.46,
+0.0
+],
+"r": [
+0.18,
+0.05,
+0.18
+],
+"p": "trim",
+"rings": 3,
+"segs": 8
+},
+{
+"shaft": [
+0.0,
+-0.44,
+0.0
+],
+"to": [
+0.05,
+0.25,
+0.0
+],
+"r": [
+0.04,
+0.025
+],
+"p": "body",
+"n": 6
+},
+{
+"shaft": [
+0.05,
+0.25,
+0.0
+],
+"to": [
+-0.05,
+0.45,
+0.0
+],
+"r": [
+0.025,
+0.02
+],
+"p": "body",
+"n": 6
+},
+{
+"ball": [
+-0.05,
+0.47,
+0.0
+],
+"r": [
+0.1,
+0.09,
+0.1
+],
+"p": "lamp",
+"rings": 4,
+"segs": 8
+}
+],
+"budget": 700,
+"lo": [
+-0.5,
+-0.51,
+-0.5
+],
+"hi": [
+0.5,
+0.56,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_console": {
+"ops": [
+{
+"ball": [
+0.0,
+-0.3,
+-0.05
+],
+"r": [
+0.32,
+0.2,
+0.3
+],
+"p": "body",
+"rings": 4,
+"segs": 8
+},
+{
+"box": [
+0.0,
+0.02,
+0.05
+],
+"h": [
+0.32,
+0.03,
+0.22
+],
+"ch": 0.03,
+"p": "top",
+"tilt": 20
+},
+{
+"box": [
+0.0,
+0.045,
+0.06
+],
+"h": [
+0.26,
+0.004,
+0.16
+],
+"ch": 0.001,
+"p": "screen",
+"tilt": 20
+},
+{
+"ball": [
+0.0,
+0.3,
+-0.25
+],
+"r": [
+0.22,
+0.16,
+0.04
+],
+"p": "glass",
+"rings": 3,
+"segs": 8
+},
+{
+"box": [
+0.0,
+0.3,
+-0.22
+],
+"h": [
+0.15,
+0.08,
+0.004
+],
+"ch": 0.001,
+"p": "glow"
+}
+],
+"budget": 900,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_wall_screen": {
+"ops": [
+{
+"ball": [
+0.0,
+0.05,
+-0.46
+],
+"r": [
+0.38,
+0.3,
+0.04
+],
+"p": "trim",
+"rings": 3,
+"segs": 10
+},
+{
+"ball": [
+0.0,
+0.05,
+-0.42
+],
+"r": [
+0.3,
+0.22,
+0.02
+],
+"p": "screen",
+"rings": 3,
+"segs": 10
+},
+{
+"ring": [
+0.0,
+0.05,
+-0.43
+],
+"axis": [
+0.0,
+0.0,
+1.0
+],
+"R": 0.33,
+"r": 0.015,
+"p": "glow",
+"n": 16,
+"sides": 4
+}
+],
+"budget": 600,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_planter": {
+"ops": [
+{
+"ball": [
+0.0,
+-0.4,
+0.0
+],
+"r": [
+0.24,
+0.1,
+0.24
+],
+"p": "pot",
+"rings": 3,
+"segs": 8
+},
+{
+"shaft": [
+0.0,
+-0.32,
+0.0
+],
+"to": [
+0.1911,
+0.15,
+0.0591
+],
+"r": [
+0.04,
+0.012
+],
+"p": "leaf",
+"n": 5
+},
+{
+"shaft": [
+0.0,
+-0.32,
+0.0
+],
+"to": [
+-0.1475,
+0.25,
+0.1351
+],
+"r": [
+0.04,
+0.012
+],
+"p": "leaf",
+"n": 5
+},
+{
+"shaft": [
+0.0,
+-0.32,
+0.0
+],
+"to": [
+-0.0422,
+0.15,
+-0.1955
+],
+"r": [
+0.04,
+0.012
+],
+"p": "leaf",
+"n": 5
+},
+{
+"ball": [
+0.0,
+0.05,
+0.0
+],
+"r": [
+0.08,
+0.1,
+0.08
+],
+"p": "lamp",
+"rings": 3,
+"segs": 6
+}
+],
+"budget": 700,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_floor_mat": {
+"ops": [
+{
+"ball": [
+0.0,
+-0.49,
+0.0
+],
+"r": [
+0.48,
+0.012,
+0.48
+],
+"p": "soft",
+"rings": 2,
+"segs": 12
+},
+{
+"ring": [
+0.0,
+-0.48,
+0.0
+],
+"axis": [
+0.0,
+1.0,
+0.0
+],
+"R": 0.38,
+"r": 0.01,
+"p": "glow",
+"n": 16,
+"sides": 4
+}
+],
+"budget": 500,
+"lo": [
+-0.5,
+-0.502,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_sign": {
+"ops": [
+{
+"box": [
+0.0,
+0.1,
+-0.46
+],
+"h": [
+0.36,
+0.26,
+0.035
+],
+"ch": 0.05,
+"p": "body"
+},
+{
+"box": [
+-0.2,
+0.02,
+-0.42
+],
+"h": [
+0.04,
+0.09,
+0.004
+],
+"ch": 0.001,
+"p": "glow"
+},
+{
+"box": [
+-0.07,
+0.1,
+-0.42
+],
+"h": [
+0.04,
+0.09,
+0.004
+],
+"ch": 0.001,
+"p": "glow",
+"roll": 20
+},
+{
+"box": [
+0.06,
+0.18,
+-0.42
+],
+"h": [
+0.04,
+0.09,
+0.004
+],
+"ch": 0.001,
+"p": "glow"
+},
+{
+"box": [
+0.19,
+0.02,
+-0.42
+],
+"h": [
+0.04,
+0.09,
+0.004
+],
+"ch": 0.001,
+"p": "glow",
+"roll": 20
+}
+],
+"budget": 600,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_obelisk": {
+"ops": [
+{
+"box": [
+0.0,
+-0.44,
+0.0
+],
+"h": [
+0.3,
+0.06,
+0.3
+],
+"ch": 0.03,
+"p": "trim"
+},
+{
+"box": [
+0.0,
+0.02,
+0.0
+],
+"h": [
+0.16,
+0.42,
+0.16
+],
+"ch": 0.06,
+"p": "body",
+"yaw": 45
+},
+{
+"box": [
+0.0,
+0.02,
+0.0
+],
+"h": [
+0.17,
+0.006,
+0.17
+],
+"ch": 0.001,
+"p": "glow",
+"yaw": 45
+},
+{
+"box": [
+0.0,
+0.25,
+0.0
+],
+"h": [
+0.12,
+0.006,
+0.12
+],
+"ch": 0.001,
+"p": "glow",
+"yaw": 45
+},
+{
+"ball": [
+0.0,
+0.47,
+0.0
+],
+"r": [
+0.07,
+0.03,
+0.07
+],
+"p": "lamp",
+"rings": 3,
+"segs": 6
+},
+{
+"ring": [
+0.0,
+-0.2,
+0.0
+],
+"axis": [
+0.0,
+1.0,
+0.0
+],
+"R": 0.25,
+"r": 0.015,
+"p": "accent",
+"n": 14,
+"sides": 4
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"al_orb_brazier": {
+"ops": [
+{
+"shaft": [
+0.0,
+-0.5,
+0.0
+],
+"to": [
+0.0,
+-0.4,
+0.0
+],
+"r": [
+0.24,
+0.2
+],
+"p": "trim",
+"n": 8
+},
+{
+"shaft": [
+0.0,
+-0.4,
+0.0
+],
+"to": [
+0.2,
+0.05,
+0.0
+],
+"r": [
+0.04,
+0.025
+],
+"p": "body",
+"n": 5
+},
+{
+"shaft": [
+0.0,
+-0.4,
+0.0
+],
+"to": [
+-0.0999,
+0.05,
+0.1732
+],
+"r": [
+0.04,
+0.025
+],
+"p": "body",
+"n": 5
+},
+{
+"shaft": [
+0.0,
+-0.4,
+0.0
+],
+"to": [
+-0.1,
+0.05,
+-0.1732
+],
+"r": [
+0.04,
+0.025
+],
+"p": "body",
+"n": 5
+},
+{
+"ball": [
+0.0,
+0.12,
+0.0
+],
+"r": [
+0.15,
+0.15,
+0.15
+],
+"p": "lamp",
+"rings": 4,
+"segs": 8
+},
+{
+"ring": [
+0.0,
+0.12,
+0.0
+],
+"axis": [
+0.0,
+1.0,
+0.0
+],
+"R": 0.22,
+"r": 0.02,
+"p": "accent",
+"n": 14,
+"sides": 4
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "amethyst_block"
+},
+"trim": {
+"tile": "al_shell_dark"
+},
+"soft": {
+"tile": "al_moss"
+},
+"top": {
+"tile": "calcite"
+},
+"accent": {
+"tile": "al_teal"
+},
+"metal": {
+"tile": "al_teal"
+},
+"screen": {
+"tile": "crying_obsidian"
+},
+"leaf": {
+"tile": "warped_wart_block"
+},
+"pot": {
+"tile": "obsidian"
+},
+"glow": {
+"glow": [
+186,
+120,
+255
+]
+},
+"lamp": {
+"glow": [
+110,
+255,
+222
+]
+},
+"glass": {
+"glass": [
+190,
+150,
+255
+]
+},
+"crate": {
+"tile": "al_shell_dark"
+},
+"front": {
+"tile": "al_teal"
+}
+}
+},
+"dr_chair": {
+"ops": [
+{
+"shaft": [
+0.0,
+-0.5,
+0.0
+],
+"to": [
+0.0,
+-0.46,
+0.0
+],
+"r": [
+0.22,
+0.2
+],
+"p": "trim",
+"n": 8
+},
+{
+"shaft": [
+0.0,
+-0.46,
+0.0
+],
+"to": [
+0.0,
+-0.18,
+0.0
+],
+"r": [
+0.05,
+0.05
+],
+"p": "metal",
+"n": 6
+},
+{
+"box": [
+0.0,
+-0.17,
+0.02
+],
+"h": [
+0.31,
+0.02,
+0.29
+],
+"ch": 0.01,
+"p": "body",
+"roll": 6
+},
+{
+"box": [
+0.03,
+-0.11,
+0.04
+],
+"h": [
+0.24,
+0.04,
+0.22
+],
+"ch": 0.03,
+"p": "soft",
+"roll": 6
+},
+{
+"box": [
+0.05,
+0.08,
+-0.3
+],
+"h": [
+0.29,
+0.2,
+0.025
+],
+"ch": 0.012,
+"p": "body",
+"tilt": -24,
+"roll": 9
+},
+{
+"box": [
+-0.31,
+-0.06,
+0.0
+],
+"h": [
+0.025,
+0.02,
+0.2
+],
+"ch": 0.015,
+"p": "trim",
+"roll": -20
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_stool": {
+"ops": [
+{
+"shaft": [
+0.0,
+-0.5,
+0.0
+],
+"to": [
+0.0,
+-0.46,
+0.0
+],
+"r": [
+0.18,
+0.17
+],
+"p": "trim",
+"n": 8
+},
+{
+"shaft": [
+0.0,
+-0.46,
+0.0
+],
+"to": [
+0.0,
+0.04,
+0.0
+],
+"r": [
+0.04,
+0.04
+],
+"p": "metal",
+"n": 6
+},
+{
+"shaft": [
+0.0,
+-0.25,
+0.0
+],
+"to": [
+0.0,
+-0.23,
+0.0
+],
+"r": [
+0.13,
+0.13
+],
+"p": "metal",
+"n": 8
+},
+{
+"box": [
+0.0,
+0.08,
+0.0
+],
+"h": [
+0.21,
+0.045,
+0.21
+],
+"ch": 0.04,
+"p": "soft",
+"roll": 7
+}
+],
+"budget": 700,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_sofa": {
+"ops": [
+{
+"box": [
+0.0,
+-0.43,
+0.02
+],
+"h": [
+0.46,
+0.07,
+0.3
+],
+"ch": 0.012,
+"p": "trim"
+},
+{
+"box": [
+0.0,
+-0.3,
+0.02
+],
+"h": [
+0.48,
+0.07,
+0.31
+],
+"ch": 0.015,
+"p": "body"
+},
+{
+"box": [
+-0.06,
+-0.18,
+0.04
+],
+"h": [
+0.3,
+0.05,
+0.26
+],
+"ch": 0.04,
+"p": "soft",
+"roll": -4.0
+},
+{
+"box": [
+0.0,
+0.04,
+-0.27
+],
+"h": [
+0.48,
+0.22,
+0.04
+],
+"ch": 0.015,
+"p": "body",
+"tilt": -6
+},
+{
+"box": [
+0.0,
+0.05,
+-0.22
+],
+"h": [
+0.43,
+0.18,
+0.03
+],
+"ch": 0.03,
+"p": "soft",
+"tilt": -14
+},
+{
+"box": [
+-0.46,
+-0.13,
+0.02
+],
+"h": [
+0.04,
+0.1,
+0.28
+],
+"ch": 0.015,
+"p": "body"
+},
+{
+"box": [
+0.46,
+-0.13,
+0.02
+],
+"h": [
+0.04,
+0.1,
+0.28
+],
+"ch": 0.015,
+"p": "body"
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_table": {
+"ops": [
+{
+"shaft": [
+-0.36,
+-0.5,
+-0.36
+],
+"to": [
+-0.36,
+0.06,
+-0.36
+],
+"r": [
+0.035,
+0.035
+],
+"p": "trim",
+"n": 6
+},
+{
+"shaft": [
+0.36,
+-0.5,
+-0.36
+],
+"to": [
+0.36,
+0.06,
+-0.36
+],
+"r": [
+0.035,
+0.035
+],
+"p": "trim",
+"n": 6
+},
+{
+"shaft": [
+-0.36,
+-0.5,
+0.36
+],
+"to": [
+-0.36,
+0.06,
+0.36
+],
+"r": [
+0.035,
+0.035
+],
+"p": "trim",
+"n": 6
+},
+{
+"box": [
+0.33,
+-0.36,
+0.33
+],
+"h": [
+0.12,
+0.14,
+0.12
+],
+"ch": 0.01,
+"p": "body"
+},
+{
+"box": [
+0.0,
+0.1,
+0.0
+],
+"h": [
+0.48,
+0.03,
+0.48
+],
+"ch": 0.008,
+"p": "top",
+"roll": 3
+},
+{
+"box": [
+0.1,
+0.14,
+-0.1
+],
+"h": [
+0.18,
+0.006,
+0.12
+],
+"ch": 0.002,
+"p": "trim",
+"yaw": 20
+}
+],
+"budget": 900,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_desk": {
+"ops": [
+{
+"pbox": [
+-0.3,
+-0.18,
+-0.05
+],
+"h": [
+0.18,
+0.32,
+0.38
+],
+"p": "body",
+"t": "top",
+"f": "front"
+},
+{
+"box": [
+0.0,
+0.17,
+-0.05
+],
+"h": [
+0.5,
+0.03,
+0.42
+],
+"ch": 0.01,
+"p": "top",
+"roll": 4
+},
+{
+"box": [
+0.42,
+-0.17,
+-0.05
+],
+"h": [
+0.04,
+0.31,
+0.36
+],
+"ch": 0.01,
+"p": "trim",
+"roll": 4
+},
+{
+"box": [
+-0.3,
+0.0,
+0.335
+],
+"h": [
+0.08,
+0.008,
+0.006
+],
+"ch": 0.002,
+"p": "glow"
+}
+],
+"budget": 900,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_bed_foot": {
+"ops": [
+{
+"box": [
+0.0,
+-0.38,
+0.0
+],
+"h": [
+0.46,
+0.12,
+0.5
+],
+"ch": 0.015,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.22,
+0.0
+],
+"h": [
+0.42,
+0.05,
+0.5
+],
+"ch": 0.035,
+"p": "soft",
+"roll": 3
+},
+{
+"box": [
+0.0,
+-0.16,
+0.24
+],
+"h": [
+0.43,
+0.03,
+0.2
+],
+"ch": 0.02,
+"p": "trim"
+},
+{
+"box": [
+0.0,
+-0.27,
+0.48
+],
+"h": [
+0.47,
+0.17,
+0.02
+],
+"ch": 0.01,
+"p": "body"
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_bed_head": {
+"ops": [
+{
+"box": [
+0.0,
+-0.38,
+0.0
+],
+"h": [
+0.46,
+0.12,
+0.5
+],
+"ch": 0.015,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.22,
+0.04
+],
+"h": [
+0.42,
+0.05,
+0.46
+],
+"ch": 0.035,
+"p": "soft",
+"roll": 3
+},
+{
+"box": [
+0.0,
+-0.13,
+-0.3
+],
+"h": [
+0.26,
+0.04,
+0.12
+],
+"ch": 0.03,
+"p": "top"
+},
+{
+"box": [
+0.0,
+0.0,
+-0.42
+],
+"h": [
+0.47,
+0.42,
+0.03
+],
+"ch": 0.012,
+"p": "body",
+"tilt": -8
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_bed_item": {
+"ops": [
+{
+"box": [
+0.0,
+-0.44,
+-0.25
+],
+"h": [
+0.23,
+0.06,
+0.25
+],
+"ch": 0.0075,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.36,
+-0.23
+],
+"h": [
+0.21,
+0.025,
+0.23
+],
+"ch": 0.0175,
+"p": "soft",
+"roll": 3
+},
+{
+"box": [
+0.0,
+-0.315,
+-0.4
+],
+"h": [
+0.13,
+0.02,
+0.06
+],
+"ch": 0.015,
+"p": "top"
+},
+{
+"box": [
+0.0,
+-0.25,
+-0.46
+],
+"h": [
+0.235,
+0.21,
+0.015
+],
+"ch": 0.006,
+"p": "body",
+"tilt": -8
+},
+{
+"box": [
+0.0,
+-0.44,
+0.25
+],
+"h": [
+0.23,
+0.06,
+0.25
+],
+"ch": 0.0075,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.36,
+0.25
+],
+"h": [
+0.21,
+0.025,
+0.25
+],
+"ch": 0.0175,
+"p": "soft",
+"roll": 3
+},
+{
+"box": [
+0.0,
+-0.33,
+0.37
+],
+"h": [
+0.215,
+0.015,
+0.1
+],
+"ch": 0.01,
+"p": "trim"
+},
+{
+"box": [
+0.0,
+-0.385,
+0.49
+],
+"h": [
+0.235,
+0.085,
+0.01
+],
+"ch": 0.005,
+"p": "body"
+}
+],
+"budget": 2000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_locker": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.03,
+-0.06
+],
+"h": [
+0.46,
+0.47,
+0.4
+],
+"p": "body",
+"t": "trim",
+"f": "front"
+},
+{
+"box": [
+0.0,
+0.47,
+-0.06
+],
+"h": [
+0.47,
+0.03,
+0.41
+],
+"ch": 0.01,
+"p": "trim"
+},
+{
+"box": [
+-0.06,
+-0.03,
+0.35
+],
+"h": [
+0.012,
+0.12,
+0.012
+],
+"ch": 0.004,
+"p": "metal"
+},
+{
+"box": [
+0.06,
+-0.03,
+0.35
+],
+"h": [
+0.012,
+0.12,
+0.012
+],
+"ch": 0.004,
+"p": "metal"
+},
+{
+"box": [
+0.25,
+-0.38,
+0.35
+],
+"h": [
+0.12,
+0.06,
+0.006
+],
+"ch": 0.002,
+"p": "top",
+"roll": -12
+}
+],
+"budget": 700,
+"store": {
+"locker": [
+-0.4,
+0.4,
+-0.4,
+0.33,
+0.13,
+-0.17,
+-0.47,
+0.44
+]
+},
+"open": {
+"doors": [
+0.44,
+0.46,
+0.34
+]
+},
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_crate": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.15,
+0.0
+],
+"h": [
+0.44,
+0.35,
+0.44
+],
+"p": "crate",
+"t": "trim",
+"f": "crate"
+},
+{
+"box": [
+0.0,
+0.26,
+0.0
+],
+"h": [
+0.45,
+0.04,
+0.45
+],
+"ch": 0.012,
+"p": "trim"
+},
+{
+"box": [
+-0.42,
+-0.15,
+-0.42
+],
+"h": [
+0.04,
+0.36,
+0.04
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+-0.42,
+-0.15,
+0.42
+],
+"h": [
+0.04,
+0.36,
+0.04
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.42,
+-0.15,
+-0.42
+],
+"h": [
+0.04,
+0.36,
+0.04
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.42,
+-0.15,
+0.42
+],
+"h": [
+0.04,
+0.36,
+0.04
+],
+"ch": 0.008,
+"p": "metal"
+},
+{
+"box": [
+0.3,
+0.31,
+0.2
+],
+"h": [
+0.12,
+0.02,
+0.1
+],
+"ch": 0.005,
+"p": "body",
+"yaw": 30
+}
+],
+"budget": 700,
+"store": {
+"crate": [
+0.37,
+0.22
+]
+},
+"open": {
+"lid": [
+0.22,
+0.3,
+-0.45
+]
+},
+"lo": [
+-0.5,
+-0.51,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_trunk": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.27,
+0.0
+],
+"h": [
+0.46,
+0.23,
+0.32
+],
+"p": "crate",
+"t": "trim",
+"f": "crate"
+},
+{
+"box": [
+0.0,
+0.03,
+0.0
+],
+"h": [
+0.47,
+0.06,
+0.33
+],
+"ch": 0.02,
+"p": "trim"
+},
+{
+"box": [
+-0.3,
+-0.27,
+0.325
+],
+"h": [
+0.04,
+0.2,
+0.006
+],
+"ch": 0.002,
+"p": "metal"
+},
+{
+"box": [
+0.3,
+-0.27,
+0.325
+],
+"h": [
+0.04,
+0.2,
+0.006
+],
+"ch": 0.002,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+-0.06,
+0.33
+],
+"h": [
+0.05,
+0.04,
+0.01
+],
+"ch": 0.004,
+"p": "metal"
+},
+{
+"box": [
+-0.2,
+0.1,
+-0.1
+],
+"h": [
+0.15,
+0.015,
+0.12
+],
+"ch": 0.004,
+"p": "body",
+"yaw": -25
+}
+],
+"budget": 700,
+"store": {
+"crate": [
+0.28,
+0.0
+]
+},
+"open": {
+"lid": [
+0.0,
+0.09,
+-0.33
+]
+},
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_shelves": {
+"ops": [
+{
+"pbox": [
+0.0,
+0.0,
+-0.43
+],
+"h": [
+0.46,
+0.46,
+0.04
+],
+"p": "trim",
+"t": "trim"
+},
+{
+"box": [
+-0.44,
+0.0,
+-0.3
+],
+"h": [
+0.025,
+0.46,
+0.16
+],
+"ch": 0.006,
+"p": "body"
+},
+{
+"box": [
+0.44,
+0.0,
+-0.3
+],
+"h": [
+0.025,
+0.46,
+0.16
+],
+"ch": 0.006,
+"p": "body"
+},
+{
+"box": [
+0.0,
+0.02,
+-0.3
+],
+"h": [
+0.43,
+0.018,
+0.16
+],
+"ch": 0.005,
+"p": "top",
+"roll": -9
+},
+{
+"box": [
+0.0,
+0.05,
+-0.3
+],
+"h": [
+0.43,
+0.018,
+0.16
+],
+"ch": 0.005,
+"p": "top"
+},
+{
+"box": [
+0.0,
+0.4,
+-0.3
+],
+"h": [
+0.43,
+0.018,
+0.16
+],
+"ch": 0.005,
+"p": "top"
+},
+{
+"pbox": [
+-0.22,
+-0.2,
+-0.32
+],
+"h": [
+0.1,
+0.08,
+0.1
+],
+"p": "crate"
+},
+{
+"pbox": [
+0.18,
+-0.21,
+-0.3
+],
+"h": [
+0.14,
+0.07,
+0.11
+],
+"p": "body"
+},
+{
+"shaft": [
+0.0,
+0.07,
+-0.3
+],
+"to": [
+0.0,
+0.2,
+-0.3
+],
+"r": [
+0.05,
+0.05
+],
+"p": "metal",
+"n": 6
+},
+{
+"pbox": [
+-0.25,
+0.14,
+-0.3
+],
+"h": [
+0.08,
+0.07,
+0.08
+],
+"p": "accent"
+}
+],
+"budget": 700,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_ceiling_light": {
+"ops": [
+{
+"shaft": [
+0.0,
+0.5,
+0.0
+],
+"to": [
+0.08,
+0.12,
+0.05
+],
+"r": [
+0.012,
+0.012
+],
+"p": "trim",
+"n": 4
+},
+{
+"box": [
+0.1,
+0.06,
+0.06
+],
+"h": [
+0.24,
+0.025,
+0.08
+],
+"ch": 0.008,
+"p": "body",
+"roll": 22
+},
+{
+"box": [
+0.1,
+0.035,
+0.06
+],
+"h": [
+0.2,
+0.006,
+0.05
+],
+"ch": 0.002,
+"p": "lamp",
+"roll": 22
+}
+],
+"budget": 700,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5029,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_wall_light": {
+"ops": [
+{
+"box": [
+0.0,
+0.0,
+-0.45
+],
+"h": [
+0.12,
+0.08,
+0.04
+],
+"ch": 0.01,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.04,
+-0.4
+],
+"h": [
+0.1,
+0.03,
+0.03
+],
+"ch": 0.008,
+"p": "trim",
+"roll": 18
+},
+{
+"box": [
+0.0,
+-0.06,
+-0.37
+],
+"h": [
+0.06,
+0.012,
+0.006
+],
+"ch": 0.002,
+"p": "glow",
+"roll": 18
+}
+],
+"budget": 600,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_floor_lamp": {
+"ops": [
+{
+"shaft": [
+0.0,
+-0.5,
+0.0
+],
+"to": [
+0.0,
+-0.46,
+0.0
+],
+"r": [
+0.16,
+0.15
+],
+"p": "trim",
+"n": 8
+},
+{
+"box": [
+0.0,
+0.0,
+0.0
+],
+"h": [
+0.025,
+0.46,
+0.025
+],
+"ch": 0.008,
+"p": "metal",
+"roll": 14
+},
+{
+"box": [
+0.1,
+0.4,
+0.0
+],
+"h": [
+0.12,
+0.08,
+0.12
+],
+"ch": 0.03,
+"p": "body",
+"roll": 14
+},
+{
+"box": [
+0.1,
+0.31,
+0.0
+],
+"h": [
+0.09,
+0.006,
+0.09
+],
+"ch": 0.002,
+"p": "lamp",
+"roll": 14
+}
+],
+"budget": 700,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5067,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_console": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.22,
+-0.1
+],
+"h": [
+0.44,
+0.28,
+0.32
+],
+"p": "body",
+"t": "top",
+"f": "front"
+},
+{
+"box": [
+0.0,
+0.1,
+0.05
+],
+"h": [
+0.44,
+0.03,
+0.24
+],
+"ch": 0.01,
+"p": "trim",
+"tilt": 18
+},
+{
+"box": [
+0.0,
+0.125,
+0.06
+],
+"h": [
+0.36,
+0.004,
+0.16
+],
+"ch": 0.001,
+"p": "screen",
+"tilt": 18
+},
+{
+"box": [
+0.05,
+0.25,
+-0.3
+],
+"h": [
+0.4,
+0.2,
+0.03
+],
+"ch": 0.01,
+"p": "trim",
+"tilt": -30,
+"roll": 8
+},
+{
+"box": [
+0.12,
+0.13,
+0.25
+],
+"h": [
+0.06,
+0.01,
+0.006
+],
+"ch": 0.002,
+"p": "glow"
+}
+],
+"budget": 900,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_wall_screen": {
+"ops": [
+{
+"pbox": [
+0.0,
+0.05,
+-0.45
+],
+"h": [
+0.44,
+0.3,
+0.04
+],
+"p": "trim",
+"t": "trim"
+},
+{
+"box": [
+0.06,
+0.02,
+-0.408
+],
+"h": [
+0.3,
+0.2,
+0.004
+],
+"ch": 0.001,
+"p": "screen",
+"roll": 4
+},
+{
+"box": [
+-0.3,
+-0.2,
+-0.4
+],
+"h": [
+0.05,
+0.01,
+0.006
+],
+"ch": 0.002,
+"p": "glow"
+}
+],
+"budget": 600,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_planter": {
+"ops": [
+{
+"shaft": [
+0.0,
+-0.5,
+0.0
+],
+"to": [
+0.0,
+-0.2,
+0.0
+],
+"r": [
+0.18,
+0.21
+],
+"p": "pot",
+"n": 8
+},
+{
+"shaft": [
+0.0,
+-0.22,
+0.0
+],
+"to": [
+0.0,
+-0.2,
+0.0
+],
+"r": [
+0.19,
+0.19
+],
+"p": "trim",
+"n": 8
+},
+{
+"shaft": [
+0.0,
+-0.2,
+0.0
+],
+"to": [
+0.08,
+0.2,
+0.03
+],
+"r": [
+0.02,
+0.008
+],
+"p": "leaf",
+"n": 4
+},
+{
+"shaft": [
+0.0,
+-0.2,
+0.0
+],
+"to": [
+-0.1,
+0.1,
+-0.05
+],
+"r": [
+0.02,
+0.008
+],
+"p": "leaf",
+"n": 4
+}
+],
+"budget": 700,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_floor_mat": {
+"ops": [
+{
+"box": [
+0.0,
+-0.49,
+0.0
+],
+"h": [
+0.48,
+0.01,
+0.48
+],
+"ch": 0.004,
+"p": "soft"
+},
+{
+"box": [
+0.1,
+-0.478,
+0.05
+],
+"h": [
+0.2,
+0.004,
+0.3
+],
+"ch": 0.001,
+"p": "trim",
+"yaw": 20
+}
+],
+"budget": 500,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_sign": {
+"ops": [
+{
+"box": [
+0.03,
+0.05,
+-0.45
+],
+"h": [
+0.42,
+0.17,
+0.03
+],
+"ch": 0.01,
+"p": "trim",
+"roll": -11
+},
+{
+"box": [
+-0.1,
+0.07,
+-0.415
+],
+"h": [
+0.05,
+0.06,
+0.003
+],
+"ch": 0.001,
+"p": "glow",
+"roll": -11
+}
+],
+"budget": 600,
+"wall": true,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_burnt_reactor": {
+"ops": [
+{
+"box": [
+0.0,
+-0.44,
+0.0
+],
+"h": [
+0.44,
+0.06,
+0.44
+],
+"ch": 0.01,
+"p": "trim"
+},
+{
+"shaft": [
+0.0,
+-0.38,
+0.0
+],
+"to": [
+0.0,
+0.3,
+0.0
+],
+"r": [
+0.32,
+0.3
+],
+"p": "body",
+"n": 10
+},
+{
+"shaft": [
+0.0,
+0.3,
+0.0
+],
+"to": [
+0.0,
+0.42,
+0.0
+],
+"r": [
+0.22,
+0.12
+],
+"p": "trim",
+"n": 10
+},
+{
+"box": [
+0.0,
+-0.05,
+0.31
+],
+"h": [
+0.1,
+0.18,
+0.01
+],
+"ch": 0.002,
+"p": "glow"
+},
+{
+"box": [
+0.25,
+0.35,
+0.2
+],
+"h": [
+0.2,
+0.03,
+0.05
+],
+"ch": 0.01,
+"p": "metal",
+"yaw": 35,
+"roll": 25
+},
+{
+"box": [
+-0.3,
+-0.2,
+0.3
+],
+"h": [
+0.12,
+0.08,
+0.012
+],
+"ch": 0.004,
+"p": "top",
+"roll": 30
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"dr_sparking_panel": {
+"ops": [
+{
+"pbox": [
+0.0,
+-0.08,
+-0.38
+],
+"h": [
+0.42,
+0.42,
+0.1
+],
+"p": "trim",
+"t": "trim"
+},
+{
+"box": [
+0.04,
+-0.06,
+-0.265
+],
+"h": [
+0.32,
+0.32,
+0.012
+],
+"ch": 0.004,
+"p": "body",
+"roll": 6
+},
+{
+"box": [
+-0.12,
+-0.12,
+-0.25
+],
+"h": [
+0.1,
+0.1,
+0.004
+],
+"ch": 0.001,
+"p": "screen"
+},
+{
+"shaft": [
+0.1,
+-0.1,
+-0.26
+],
+"to": [
+0.28,
+-0.42,
+0.1
+],
+"r": [
+0.012,
+0.012
+],
+"p": "metal",
+"n": 4
+},
+{
+"shaft": [
+0.0,
+-0.15,
+-0.26
+],
+"to": [
+-0.18,
+-0.46,
+0.05
+],
+"r": [
+0.012,
+0.012
+],
+"p": "accent",
+"n": 4
+},
+{
+"ball": [
+0.28,
+-0.42,
+0.1
+],
+"r": [
+0.025,
+0.025,
+0.025
+],
+"p": "glow",
+"rings": 2,
+"segs": 6
+}
+],
+"budget": 1000,
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "dr_rust"
+},
+"trim": {
+"tile": "dr_rust_dark"
+},
+"soft": {
+"tile": "dr_torn"
+},
+"top": {
+"tile": "exposed_copper"
+},
+"accent": {
+"tile": "dr_hazard"
+},
+"metal": {
+"tile": "iron_block"
+},
+"screen": {
+"tile": "sk_burnt_panel"
+},
+"leaf": {
+"tile": "dr_dead"
+},
+"pot": {
+"tile": "dr_rust_dark"
+},
+"glow": {
+"glow": [
+255,
+70,
+56
+]
+},
+"lamp": {
+"glow": [
+255,
+170,
+90
+]
+},
+"glass": {
+"glass": [
+150,
+160,
+150
+]
+},
+"crate": {
+"tile": "dr_rust"
+},
+"front": {
+"tile": "dr_rust_dark"
+}
+}
+},
+"field_refiner": {
+"budget": 1200,
+"ops": [
+{
+"box": [
+0.0,
+-0.45,
+0.0
+],
+"h": [
+0.4,
+0.05,
+0.38
+],
+"ch": 0.012,
+"p": "trim"
+},
+{
+"pbox": [
+0.0,
+-0.22,
+-0.12
+],
+"h": [
+0.3,
+0.18,
+0.24
+],
+"p": "body",
+"t": "top",
+"f": "front"
+},
+{
+"shaft": [
+0.0,
+-0.04,
+-0.12
+],
+"to": [
+0.0,
+0.2,
+-0.12
+],
+"r": [
+0.2,
+0.2
+],
+"p": "body",
+"n": 10
+},
+{
+"box": [
+0.0,
+0.08,
+0.075
+],
+"h": [
+0.1,
+0.07,
+0.008
+],
+"ch": 0.002,
+"p": "glow"
+},
+{
+"shaft": [
+0.0,
+0.2,
+-0.08
+],
+"to": [
+0.0,
+0.32,
+-0.08
+],
+"r": [
+0.1,
+0.22
+],
+"p": "metal",
+"n": 8
+},
+{
+"shaft": [
+0.0,
+0.2,
+-0.12
+],
+"to": [
+0.0,
+0.22,
+-0.12
+],
+"r": [
+0.21,
+0.21
+],
+"p": "accent",
+"n": 10
+},
+{
+"box": [
+0.0,
+-0.17,
+0.27
+],
+"h": [
+0.22,
+0.015,
+0.14
+],
+"ch": 0.005,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+-0.13,
+0.4
+],
+"h": [
+0.22,
+0.04,
+0.012
+],
+"ch": 0.004,
+"p": "metal"
+},
+{
+"shaft": [
+0.22,
+-0.1,
+-0.12
+],
+"to": [
+0.36,
+0.1,
+-0.12
+],
+"r": [
+0.03,
+0.03
+],
+"p": "trim",
+"n": 6
+},
+{
+"box": [
+-0.22,
+0.0,
+0.05
+],
+"h": [
+0.04,
+0.04,
+0.01
+],
+"ch": 0.004,
+"p": "glow"
+}
+],
+"spots": {
+"in": [
+[
+0,
+0.36,
+-0.08
+]
+],
+"out": [
+0,
+-0.1,
+0.3
+]
+},
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "sk_skin_light"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"top": {
+"tile": "sk_machine_top"
+},
+"front": {
+"tile": "sk_refinery_front"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+}
+}
+},
+"refinery_unit": {
+"budget": 2000,
+"ops": [
+{
+"box": [
+0.0,
+-0.45,
+0.0
+],
+"h": [
+0.48,
+0.05,
+0.46
+],
+"ch": 0.012,
+"p": "trim"
+},
+{
+"pbox": [
+0.0,
+-0.18,
+-0.1
+],
+"h": [
+0.46,
+0.24,
+0.34
+],
+"p": "body",
+"t": "top",
+"f": "front"
+},
+{
+"box": [
+0.0,
+0.13,
+-0.12
+],
+"h": [
+0.46,
+0.07,
+0.3
+],
+"ch": 0.02,
+"p": "body"
+},
+{
+"box": [
+0.0,
+-0.18,
+0.245
+],
+"h": [
+0.3,
+0.07,
+0.006
+],
+"ch": 0.002,
+"p": "glow"
+},
+{
+"box": [
+0.0,
+-0.2,
+0.33
+],
+"h": [
+0.36,
+0.015,
+0.12
+],
+"ch": 0.005,
+"p": "metal"
+},
+{
+"box": [
+0.0,
+-0.16,
+0.45
+],
+"h": [
+0.36,
+0.04,
+0.012
+],
+"ch": 0.004,
+"p": "metal"
+},
+{
+"shaft": [
+-0.27,
+0.2,
+-0.12
+],
+"to": [
+-0.27,
+0.4,
+-0.12
+],
+"r": [
+0.06,
+0.16
+],
+"p": "metal",
+"n": 8
+},
+{
+"shaft": [
+-0.27,
+0.2,
+-0.12
+],
+"to": [
+-0.27,
+0.22,
+-0.12
+],
+"r": [
+0.17,
+0.17
+],
+"p": "accent",
+"n": 8
+},
+{
+"box": [
+-0.27,
+0.13,
+0.185
+],
+"h": [
+0.05,
+0.03,
+0.006
+],
+"ch": 0.002,
+"p": "glow"
+},
+{
+"shaft": [
+0.0,
+0.2,
+-0.12
+],
+"to": [
+0.0,
+0.4,
+-0.12
+],
+"r": [
+0.06,
+0.16
+],
+"p": "metal",
+"n": 8
+},
+{
+"shaft": [
+0.0,
+0.2,
+-0.12
+],
+"to": [
+0.0,
+0.22,
+-0.12
+],
+"r": [
+0.17,
+0.17
+],
+"p": "accent",
+"n": 8
+},
+{
+"box": [
+0.0,
+0.13,
+0.185
+],
+"h": [
+0.05,
+0.03,
+0.006
+],
+"ch": 0.002,
+"p": "glow"
+},
+{
+"shaft": [
+0.27,
+0.2,
+-0.12
+],
+"to": [
+0.27,
+0.4,
+-0.12
+],
+"r": [
+0.06,
+0.16
+],
+"p": "metal",
+"n": 8
+},
+{
+"shaft": [
+0.27,
+0.2,
+-0.12
+],
+"to": [
+0.27,
+0.22,
+-0.12
+],
+"r": [
+0.17,
+0.17
+],
+"p": "accent",
+"n": 8
+},
+{
+"box": [
+0.27,
+0.13,
+0.185
+],
+"h": [
+0.05,
+0.03,
+0.006
+],
+"ch": 0.002,
+"p": "glow"
+},
+{
+"shaft": [
+0.47,
+-0.3,
+-0.3
+],
+"to": [
+0.47,
+0.3,
+-0.3
+],
+"r": [
+0.035,
+0.035
+],
+"p": "trim",
+"n": 6
+},
+{
+"shaft": [
+-0.47,
+-0.3,
+-0.3
+],
+"to": [
+-0.47,
+0.3,
+-0.3
+],
+"r": [
+0.035,
+0.035
+],
+"p": "trim",
+"n": 6
+}
+],
+"spots": {
+"in": [
+[
+-0.27,
+0.42,
+-0.12
+],
+[
+0,
+0.42,
+-0.12
+],
+[
+0.27,
+0.42,
+-0.12
+]
+],
+"out": [
+0,
+-0.12,
+0.33
+]
+},
+"lo": [
+-0.5,
+-0.5,
+-0.5
+],
+"hi": [
+0.5,
+0.5,
+0.5
+],
+"paints": {
+"body": {
+"tile": "sk_skin_light"
+},
+"trim": {
+"tile": "sk_skin_dark"
+},
+"top": {
+"tile": "sk_machine_top"
+},
+"front": {
+"tile": "sk_refinery_front"
+},
+"metal": {
+"tile": "sk_metal_dark"
+},
+"accent": {
+"tile": "sk_hazard_panel"
+},
+"glow": {
+"glow": [
+255,
+180,
+92
+]
+}
+}
+}
+}
+}

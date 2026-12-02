@@ -1,0 +1,526 @@
+{
+ "_doc": "The space loop, end to end (tools/port/items_space.py, sim/refiner.h, sim/station.h): jump out to the open star on the way to the first fragment and beam down on its world in a suit (a thermal pack and a toxin filter used from the hand), gather the four basics from the deposits every open-galaxy world grows (ironstone, husk scrub, salt crust, aerium cluster) with a pickaxe, set down a field refiner and refine biomass by hand (six in, three batches, the tray taken up by an empty hand), press iron dust into metal plating, jump home and land at the waystation, sell the plating at the tools stall from an empty account, and buy a multitool upgrade at the tech stall with what it earned. Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "do": "cmd",
+   "text": "/gamemode survival"
+  },
+  {
+   "do": "wear",
+   "item": "patchwork_helmet"
+  },
+  {
+   "do": "wear",
+   "item": "patchwork_suit"
+  },
+  {
+   "do": "wear",
+   "item": "patchwork_boots"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land trail"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbitPrefix": "s",
+   "realmNot": 4
+  },
+  {
+   "wait": 60,
+   "secs": 4,
+   "do": "ground",
+   "dy": 0.1
+  },
+  {
+   "do": "suit",
+   "tank": 400
+  },
+  {
+   "do": "give",
+   "item": "thermal_pack",
+   "n": 2,
+   "hand": true
+  },
+  {
+   "wait": 20,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 20,
+   "do": "give",
+   "item": "toxin_filter",
+   "n": 2,
+   "hand": true
+  },
+  {
+   "wait": 20,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "do": "give",
+   "item": "iron_pickaxe",
+   "hand": true,
+   "clear": true
+  },
+  {
+   "wait": 20,
+   "do": "find",
+   "key": "ironstone",
+   "r": 96,
+   "go": [
+    0,
+    0,
+    1.3
+   ],
+   "nearest": true
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0.1
+  },
+  {
+   "wait": 10,
+   "do": "useBlock",
+   "found": true
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 400
+  },
+  {
+   "wait": 520,
+   "secs": 1.0,
+   "do": "expect",
+   "count": "iron_dust",
+   "n": 1,
+   "atLeast": true
+  },
+  {
+   "wait": 20,
+   "do": "find",
+   "key": "husk_scrub",
+   "r": 96,
+   "go": [
+    0,
+    0,
+    1.3
+   ],
+   "nearest": true
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0.1
+  },
+  {
+   "wait": 10,
+   "do": "useBlock",
+   "found": true
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 150
+  },
+  {
+   "wait": 270,
+   "secs": 1.0,
+   "do": "expect",
+   "count": "biomass",
+   "n": 1,
+   "atLeast": true
+  },
+  {
+   "wait": 20,
+   "do": "find",
+   "key": "salt_crust",
+   "r": 96,
+   "go": [
+    0,
+    0,
+    1.3
+   ],
+   "nearest": true
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0.1
+  },
+  {
+   "wait": 10,
+   "do": "useBlock",
+   "found": true
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 200
+  },
+  {
+   "wait": 320,
+   "secs": 1.0,
+   "do": "expect",
+   "count": "salt_crystal",
+   "n": 1,
+   "atLeast": true
+  },
+  {
+   "wait": 20,
+   "do": "find",
+   "key": "aerium_cluster",
+   "r": 96,
+   "go": [
+    0,
+    0,
+    1.3
+   ],
+   "nearest": true
+  },
+  {
+   "wait": 10,
+   "do": "ground",
+   "dy": 0.1
+  },
+  {
+   "wait": 10,
+   "do": "useBlock",
+   "found": true
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 200
+  },
+  {
+   "wait": 320,
+   "secs": 1.0,
+   "do": "expect",
+   "count": "aerium",
+   "n": 1,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "shot",
+   "path": "build/tmp/loop/loop_gathered.png"
+  },
+  {
+   "do": "ground",
+   "dy": 0.1
+  },
+  {
+   "do": "anchor"
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "from": [
+    -3,
+    20,
+    -5
+   ],
+   "to": [
+    3,
+    23,
+    1
+   ],
+   "key": "air"
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "from": [
+    -3,
+    19,
+    -5
+   ],
+   "to": [
+    3,
+    19,
+    1
+   ],
+   "key": "sk_carbon_deck"
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 0,
+   "y": 20,
+   "z": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 0,
+   "y": 20,
+   "z": -2,
+   "key": "field_refiner",
+   "meta": 0
+  },
+  {
+   "do": "give",
+   "item": "biomass",
+   "n": 6,
+   "hand": true
+  },
+  {
+   "wait": 10,
+   "do": "lookAt",
+   "rel": true,
+   "x": 0,
+   "y": 20,
+   "z": -2,
+   "fy": 0.7
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "held": ""
+  },
+  {
+   "wait": 20,
+   "secs": 2,
+   "do": "shot",
+   "path": "build/tmp/loop/loop_refining.png"
+  },
+  {
+   "wait": 30,
+   "secs": 32,
+   "do": "shot",
+   "path": "build/tmp/loop/loop_refined.png"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 20,
+   "do": "expect",
+   "count": "packed_biomass",
+   "n": 3,
+   "atLeast": true
+  },
+  {
+   "do": "give",
+   "item": "iron_dust",
+   "n": 32
+  },
+  {
+   "do": "craft",
+   "w": 2,
+   "grid": [
+    "iron_dust",
+    "iron_dust",
+    "iron_dust",
+    "iron_dust"
+   ]
+  },
+  {
+   "do": "craft",
+   "w": 2,
+   "grid": [
+    "iron_dust",
+    "iron_dust",
+    "iron_dust",
+    "iron_dust"
+   ]
+  },
+  {
+   "do": "craft",
+   "w": 2,
+   "grid": [
+    "iron_dust",
+    "iron_dust",
+    "iron_dust",
+    "iron_dust"
+   ]
+  },
+  {
+   "do": "craft",
+   "w": 2,
+   "grid": [
+    "iron_dust",
+    "iron_dust",
+    "iron_dust",
+    "iron_dust"
+   ]
+  },
+  {
+   "do": "craft",
+   "w": 2,
+   "grid": [
+    "iron_dust",
+    "iron_dust",
+    "iron_dust",
+    "iron_dust"
+   ]
+  },
+  {
+   "do": "craft",
+   "w": 2,
+   "grid": [
+    "iron_dust",
+    "iron_dust",
+    "iron_dust",
+    "iron_dust"
+   ]
+  },
+  {
+   "do": "craft",
+   "w": 2,
+   "grid": [
+    "iron_dust",
+    "iron_dust",
+    "iron_dust",
+    "iron_dust"
+   ]
+  },
+  {
+   "do": "craft",
+   "w": 2,
+   "grid": [
+    "iron_dust",
+    "iron_dust",
+    "iron_dust",
+    "iron_dust"
+   ]
+  },
+  {
+   "wait": 5,
+   "do": "expect",
+   "count": "metal_plating",
+   "n": 16,
+   "atLeast": true
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship goto home"
+  },
+  {
+   "secs": 3,
+   "do": "expect",
+   "orbit": "home"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land waystation"
+  },
+  {
+   "secs": 8,
+   "do": "expect",
+   "orbit": "waystation",
+   "realmNot": 4
+  },
+  {
+   "do": "balance",
+   "n": 0
+  },
+  {
+   "wait": 10,
+   "do": "deal",
+   "stall": "tools",
+   "index": 9
+  },
+  {
+   "wait": 10,
+   "do": "deal",
+   "stall": "tools",
+   "index": 9
+  },
+  {
+   "wait": 10,
+   "do": "deal",
+   "stall": "tools",
+   "index": 9
+  },
+  {
+   "wait": 10,
+   "do": "deal",
+   "stall": "tools",
+   "index": 9
+  },
+  {
+   "wait": 5,
+   "do": "expectBalance",
+   "min": 40
+  },
+  {
+   "wait": 10,
+   "do": "deal",
+   "stall": "tech",
+   "index": 5
+  },
+  {
+   "wait": 5,
+   "do": "expect",
+   "count": "tool_upgrade",
+   "n": 1,
+   "atLeast": true
+  },
+  {
+   "wait": 20,
+   "secs": 1,
+   "do": "shot",
+   "path": "build/tmp/loop/loop_station.png"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

@@ -1,0 +1,986 @@
+{
+ "_doc": "Sheets of the space era's items beside a few of the pack's own, each furniture theme's props, and the refiners beside the fabricator and the upgrade bench (render/item_sheet.h). Shots to build/tmp/items/ under where the game is started.",
+ "steps": [
+  {
+   "wait": 120,
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "do": "itemSheet",
+   "path": "build/tmp/items/sheet_items.png",
+   "cell": [
+    200,
+    200
+   ],
+   "rows": [
+    [
+     {
+      "key": "iron_ingot",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "gold_ingot",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "diamond",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "charcoal",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "gunpowder",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "quartz",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "biomass",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "packed_biomass",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     }
+    ],
+    [
+     {
+      "key": "aerium",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "air_gel",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "salt_crystal",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "salt_charge",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "iron_dust",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "starheart",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "prism_alloy",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "metal_plating",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     }
+    ],
+    [
+     {
+      "key": "carbon_weave",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "seal_strip",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "micro_chip",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "wiring_loom",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "bonding_gel",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "flux_core",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "logic_lattice",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "thermal_pack",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     }
+    ],
+    [
+     {
+      "key": "rad_flush",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "toxin_filter",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "med_patch",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "rubrite_shard",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "verdite_shard",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "azurine_shard",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "violite_shard",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "ore_concentrate",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     }
+    ],
+    [
+     {
+      "key": "cut_geode",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "core_sample",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "charge_bank",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "fusion_pellets",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "star_battery",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "data_shard",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "sensor_array",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "nav_matrix",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     }
+    ],
+    [
+     {
+      "key": "fastener_kit",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "servo_pack",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "gyro_assembly",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "ration_crate",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "spice_tin",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "moonsilk_bolt",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "star_pearl",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "seed_vault",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     }
+    ],
+    [
+     {
+      "key": "builder_idol",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "bonded_sheet",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "lattice_bar",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     },
+     {
+      "key": "heartsteel_billet",
+      "look": 1,
+      "yaw": -25,
+      "pitch": 15
+     }
+    ]
+   ]
+  },
+  {
+   "do": "itemSheet",
+   "path": "build/tmp/items/sheet_props_st.png",
+   "cell": [
+    220,
+    220
+   ],
+   "rows": [
+    [
+     {
+      "key": "prop:st_chair",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_stool",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_sofa",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_table",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_desk",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_bed_foot",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     }
+    ],
+    [
+     {
+      "key": "prop:st_bed_head",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_bed_item",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_locker",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_crate",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_trunk",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_shelves",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     }
+    ],
+    [
+     {
+      "key": "prop:st_ceiling_light",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_wall_light",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_floor_lamp",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_console",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_wall_screen",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_planter",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     }
+    ],
+    [
+     {
+      "key": "prop:st_floor_mat",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_sign",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_vending_machine",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:st_holo_pedestal",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     }
+    ]
+   ]
+  },
+  {
+   "do": "itemSheet",
+   "path": "build/tmp/items/sheet_props_op.png",
+   "cell": [
+    220,
+    220
+   ],
+   "rows": [
+    [
+     {
+      "key": "prop:op_chair",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_stool",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_sofa",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_table",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_desk",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_bed_foot",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     }
+    ],
+    [
+     {
+      "key": "prop:op_bed_head",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_bed_item",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_locker",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_crate",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_trunk",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_shelves",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     }
+    ],
+    [
+     {
+      "key": "prop:op_ceiling_light",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_wall_light",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_floor_lamp",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_console",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_wall_screen",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_planter",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     }
+    ],
+    [
+     {
+      "key": "prop:op_floor_mat",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_sign",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_generator",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:op_water_tank",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     }
+    ]
+   ]
+  },
+  {
+   "do": "itemSheet",
+   "path": "build/tmp/items/sheet_props_al.png",
+   "cell": [
+    220,
+    220
+   ],
+   "rows": [
+    [
+     {
+      "key": "prop:al_chair",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_stool",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_sofa",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_table",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_desk",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_bed_foot",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     }
+    ],
+    [
+     {
+      "key": "prop:al_bed_head",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_bed_item",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_locker",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_crate",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_trunk",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_shelves",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     }
+    ],
+    [
+     {
+      "key": "prop:al_ceiling_light",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_wall_light",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_floor_lamp",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_console",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_wall_screen",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_planter",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     }
+    ],
+    [
+     {
+      "key": "prop:al_floor_mat",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_sign",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_obelisk",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:al_orb_brazier",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     }
+    ]
+   ]
+  },
+  {
+   "do": "itemSheet",
+   "path": "build/tmp/items/sheet_props_dr.png",
+   "cell": [
+    220,
+    220
+   ],
+   "rows": [
+    [
+     {
+      "key": "prop:dr_chair",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_stool",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_sofa",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_table",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_desk",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_bed_foot",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     }
+    ],
+    [
+     {
+      "key": "prop:dr_bed_head",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_bed_item",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_locker",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_crate",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_trunk",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_shelves",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     }
+    ],
+    [
+     {
+      "key": "prop:dr_ceiling_light",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_wall_light",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_floor_lamp",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_console",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_wall_screen",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_planter",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     }
+    ],
+    [
+     {
+      "key": "prop:dr_floor_mat",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_sign",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_burnt_reactor",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:dr_sparking_panel",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     }
+    ]
+   ]
+  },
+  {
+   "do": "itemSheet",
+   "path": "build/tmp/items/sheet_refiners.png",
+   "cell": [
+    300,
+    300
+   ],
+   "rows": [
+    [
+     {
+      "key": "prop:field_refiner",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:refinery_unit",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:fabricator",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     },
+     {
+      "key": "prop:tool_bench",
+      "look": 1,
+      "yaw": -35,
+      "pitch": 20
+     }
+    ]
+   ]
+  },
+  {
+   "wait": 5,
+   "do": "quit"
+  }
+ ]
+}

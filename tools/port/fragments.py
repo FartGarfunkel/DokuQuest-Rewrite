@@ -19,9 +19,10 @@ creatures, and falls once. Their health from the notes (solo; the arena adds 60%
 
 The drives: each opens a colour of star to the jump coil, paid with the metal of the colour before it (the open-space
 reference's ladder: its drives cost the colour before's metal): the Ember Drive (red stars) heliotite, the amber stars'; the
-Verdant Drive (green) ruby, the red stars'; the Azure Drive (blue) emerald, the green stars'; the Violet Drive (violet)
-sapphire, the blue stars'; the Heart Drive (the Centre) nebulite, the violet stars', and rift crystal. Every world carries
-its star's metal (data/space/planet_kinds.json resources.starMetal), so each is made from what the steps before it reach."""
+Verdant Drive (green) rubrite, the red stars'; the Azure Drive (blue) verdite, the green stars'; the Violet Drive (violet)
+azurine, the blue stars'; the Heart Drive (the Centre) violite, the violet stars', a starheart from the last band and rift
+crystal. Every open-galaxy world carries its star's metal (data/space/planet_kinds.json resources.starMetal; the metals are
+tools/port/items_space.py's, by colour in data/space/star_metals.json), so each is made from what the steps before it reach."""
 import copy, json, pathlib, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -66,10 +67,10 @@ RIFT_CROWNED = {'model': 'herobrine', 'label': 'the Rift-Crowned', 'hp': 1600, '
 DRIVE_MARK = 'swirl'   # (the chips' own mark for a drive's turning field, under the lens)
 DRIVES = [
     ('ember_drive', 'Ember Drive', 'ember', 'rare', 'ruby', 'the red stars', {'shape': ['HCH', 'HLH', 'HCH'], 'key': {'H': 'heliotite_shard', 'C': 'copper_coil', 'L': 'logic_core'}}),
-    ('verdant_drive', 'Verdant Drive', 'verdant', 'rare', 'emerald', 'the green stars', {'shape': ['RSR', 'RLR', 'RSR'], 'key': {'R': 'ruby', 'S': 'sunbrass_ingot', 'L': 'logic_core'}}),
-    ('azure_drive', 'Azure Drive', 'azure', 'epic', 'sapphire', 'the blue stars', {'shape': ['EGE', 'ELE', 'EGE'], 'key': {'E': 'emerald', 'G': 'storm_glass', 'L': 'logic_core'}}),
-    ('violet_drive', 'Violet Drive', 'violet', 'epic', 'amethyst_shard', 'the violet stars', {'shape': ['SFS', 'SLS', 'SFS'], 'key': {'S': 'sapphire', 'F': 'fire_opal', 'L': 'logic_core'}}),
-    ('heart_drive', 'Heart Drive', 'heart', 'epic', 'nether_star', 'the Centre of the galaxy, from anywhere in the last band', {'shape': ['NRN', 'NLN', 'NRN'], 'key': {'N': 'nebulite_shard', 'R': 'rift_crystal', 'L': 'logic_core'}}),
+    ('verdant_drive', 'Verdant Drive', 'verdant', 'rare', 'emerald', 'the green stars', {'shape': ['RSR', 'RLR', 'RSR'], 'key': {'R': 'rubrite_shard', 'S': 'sunbrass_ingot', 'L': 'logic_core'}}),
+    ('azure_drive', 'Azure Drive', 'azure', 'epic', 'sapphire', 'the blue stars', {'shape': ['EGE', 'ELE', 'EGE'], 'key': {'E': 'verdite_shard', 'G': 'storm_glass', 'L': 'logic_core'}}),
+    ('violet_drive', 'Violet Drive', 'violet', 'epic', 'amethyst_shard', 'the violet stars', {'shape': ['SFS', 'SLS', 'SFS'], 'key': {'S': 'azurine_shard', 'F': 'fire_opal', 'L': 'logic_core'}}),
+    ('heart_drive', 'Heart Drive', 'heart', 'epic', 'nether_star', 'the Centre of the galaxy, from anywhere in the last band', {'shape': ['NHN', 'NLN', 'NRN'], 'key': {'N': 'violite_shard', 'H': 'starheart', 'R': 'rift_crystal', 'L': 'logic_core'}}),
 ]
 JUMP_LEVEL = 8   # the jump coil's repair: the drives go on it
 

@@ -1,6 +1,7 @@
 // sim/prop_store.cpp — see prop_store.h
 #include "sim/prop_store.h"
 #include "core/registry.h"
+#include "common/fs.h"
 #include "world/world.h"
 #include "world/shapes.h"
 #include "world/placement.h"
@@ -24,6 +25,22 @@ const std::map<std::string, PropStore>& stores() {
     lk.x0 = -0.4f; lk.x1 = 0.4f; lk.z0 = -0.4f; lk.z1 = 0.33f;
     lk.shelfY[0] = 0.13f; lk.shelfY[1] = -0.17f; lk.shelfY[2] = -0.47f; lk.topY = 0.44f;
     m["kit_locker"] = lk;
+    // the data props' stores (data/space/props_space.json "store", tools/port/items_space.py: the furniture themes'
+    // crates, lockers and cabinets): a crate [its tray's half width, its lid's seam], a locker [x0, x1, z0, z1 (its open
+    // front), its three shelves' tops, the top one first, the underside of its top]
+    if (auto j = readJson(dataDir() / "space" / "props_space.json"); j && j->contains("props") && (*j)["props"].is_object())
+      for (auto& [name, d] : (*j)["props"].items()) {
+        if (!d.contains("store") || !d["store"].is_object()) continue;
+        const json& st = d["store"];
+        if (st.contains("crate") && st["crate"].is_array() && st["crate"].size() >= 2) m[name] = crate(st["crate"][0].get<float>(), st["crate"][1].get<float>());
+        else if (st.contains("locker") && st["locker"].is_array() && st["locker"].size() >= 8) {
+          const json& a = st["locker"];
+          PropStore L; L.shelves = true; L.x0 = a[0].get<float>(); L.x1 = a[1].get<float>(); L.z0 = a[2].get<float>(); L.z1 = a[3].get<float>();
+          for (int k = 0; k < 3; k++) L.shelfY[k] = a[4 + k].get<float>();
+          L.topY = a[7].get<float>();
+          m[name] = L;
+        }
+      }
     return m;
   }();
   return M;

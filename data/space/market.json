@@ -234,6 +234,328 @@
    "cat": "alloys",
    "base": 24,
    "raw": true
+  },
+  {
+   "item": "biomass",
+   "cat": "commodities",
+   "base": 1,
+   "raw": true,
+   "itemsSpace": true
+  },
+  {
+   "item": "packed_biomass",
+   "cat": "energy",
+   "base": 3,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "aerium",
+   "cat": "energy",
+   "base": 2,
+   "raw": true,
+   "itemsSpace": true
+  },
+  {
+   "item": "air_gel",
+   "cat": "energy",
+   "base": 5,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "salt_crystal",
+   "cat": "minerals",
+   "base": 2,
+   "raw": true,
+   "itemsSpace": true
+  },
+  {
+   "item": "salt_charge",
+   "cat": "minerals",
+   "base": 5,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "iron_dust",
+   "cat": "minerals",
+   "base": 1,
+   "raw": true,
+   "itemsSpace": true
+  },
+  {
+   "item": "rubrite_shard",
+   "cat": "minerals",
+   "base": 12,
+   "raw": true,
+   "itemsSpace": true
+  },
+  {
+   "item": "verdite_shard",
+   "cat": "minerals",
+   "base": 16,
+   "raw": true,
+   "itemsSpace": true
+  },
+  {
+   "item": "azurine_shard",
+   "cat": "minerals",
+   "base": 20,
+   "raw": true,
+   "itemsSpace": true
+  },
+  {
+   "item": "violite_shard",
+   "cat": "exotics",
+   "base": 24,
+   "raw": true,
+   "itemsSpace": true
+  },
+  {
+   "item": "starheart",
+   "cat": "exotics",
+   "base": 120,
+   "raw": true,
+   "itemsSpace": true
+  },
+  {
+   "item": "prism_alloy",
+   "cat": "alloys",
+   "base": 12,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "metal_plating",
+   "cat": "components",
+   "base": 3,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "carbon_weave",
+   "cat": "components",
+   "base": 4,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "seal_strip",
+   "cat": "components",
+   "base": 4,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "micro_chip",
+   "cat": "tech",
+   "base": 16,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "wiring_loom",
+   "cat": "components",
+   "base": 9,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "bonding_gel",
+   "cat": "components",
+   "base": 5,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "flux_core",
+   "cat": "tech",
+   "base": 40,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "logic_lattice",
+   "cat": "tech",
+   "base": 70,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "thermal_pack",
+   "cat": "tech",
+   "base": 9,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "rad_flush",
+   "cat": "tech",
+   "base": 10,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "toxin_filter",
+   "cat": "tech",
+   "base": 8,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "med_patch",
+   "cat": "commodities",
+   "base": 7,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "ore_concentrate",
+   "cat": "minerals",
+   "base": 8,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "cut_geode",
+   "cat": "minerals",
+   "base": 22,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "core_sample",
+   "cat": "minerals",
+   "base": 55,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "charge_bank",
+   "cat": "energy",
+   "base": 8,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "fusion_pellets",
+   "cat": "energy",
+   "base": 22,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "star_battery",
+   "cat": "energy",
+   "base": 55,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "data_shard",
+   "cat": "tech",
+   "base": 8,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "sensor_array",
+   "cat": "tech",
+   "base": 22,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "nav_matrix",
+   "cat": "tech",
+   "base": 55,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "fastener_kit",
+   "cat": "components",
+   "base": 8,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "servo_pack",
+   "cat": "components",
+   "base": 22,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "gyro_assembly",
+   "cat": "components",
+   "base": 55,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "ration_crate",
+   "cat": "commodities",
+   "base": 8,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "spice_tin",
+   "cat": "commodities",
+   "base": 22,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "moonsilk_bolt",
+   "cat": "commodities",
+   "base": 55,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "star_pearl",
+   "cat": "exotics",
+   "base": 8,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "seed_vault",
+   "cat": "exotics",
+   "base": 22,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "builder_idol",
+   "cat": "exotics",
+   "base": 55,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "bonded_sheet",
+   "cat": "alloys",
+   "base": 8,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "lattice_bar",
+   "cat": "alloys",
+   "base": 22,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "heartsteel_billet",
+   "cat": "alloys",
+   "base": 55,
+   "raw": false,
+   "itemsSpace": true
   }
  ]
 }
