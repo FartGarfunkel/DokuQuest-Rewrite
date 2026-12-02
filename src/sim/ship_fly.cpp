@@ -4,6 +4,7 @@
 #include "sim/ship_builder.h"
 #include "sim/ship_modules.h"
 #include "sim/system_model.h"
+#include "sim/space_places.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/content.h"
@@ -368,6 +369,7 @@ bool shipFlyable(Level& lv, std::string* why) {
   if (f == "breaker" || f == "coil") return no("The drive is stalled: see to the fault first");
   const std::string o = orbitKeyOf(lv);
   if (o == "waystation" || systemOfStation(o)) return no("Docked: set a course at the nav table to leave the station");
+  if (spacePlace(o, (i32)lv.info.seed)) return no("Parked at a place in space: set a course at the nav table to leave it");   // (a field's rocks, a derelict: sim/space_places.h)
   return true;
 }
 
@@ -447,7 +449,7 @@ bool shipFlightSpace(Level& lv) {
   ShipFly* f = flyOf(lv);
   if (!f || f->pose.mode != FlyMode::Orbit) return false;
   const std::string key = orbitKeyOf(lv);
-  if (key == "waystation" || systemOfStation(key)) return false;
+  if (key == "waystation" || systemOfStation(key) || spacePlace(key, (i32)lv.info.seed)) return false;
   f->pose.body = key;
   orbitToSpace(shipFlightNums(), f->pose, bodyRadiusBlocks(lv, key));
   f->prev = f->pose;
