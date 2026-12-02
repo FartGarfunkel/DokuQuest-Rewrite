@@ -45,10 +45,11 @@ static void expect(const char* key, Moveset want) {
   CHECK(got == want, "%s fights as %s (got %s)", key, movesetName(want), movesetName(got));
 }
 
-int main() {
+int main(int argc, char** argv) {
   CoreOptions co;
   co.server = true;
-  co.userDirOverride = "/tmp/dq-test-weapons";
+  co.userDirOverride = (fs::temp_directory_path() / "dq-test-weapons").string();   // (TMPDIR's, not always /tmp)
+  for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) co.userDirOverride = argv[++i];
   fs::remove_all(co.userDirOverride);
   if (!initCore(co)) { printf("initCore failed\n"); return 2; }
 

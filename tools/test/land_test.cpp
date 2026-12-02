@@ -17,6 +17,8 @@
 #include "sim/level.h"
 #include "sim/events.h"
 #include "common/threadpool.h"
+#include "sim/blockinfo.h"
+#include <atomic>
 #include <thread>
 #include <cmath>
 #include <cstdio>
@@ -62,7 +64,23 @@ int main(int argc, char** argv) {
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) co.userDirOverride = argv[++i];
   { std::error_code ec; fs::remove_all(co.userDirOverride, ec); }   // (a fresh start: an old run's worlds would load instead)
   if (!initCore(co)) { printf("initCore failed\n"); return 2; }
+  setvbuf(stdout, nullptr, _IOLBF, 0);   // (a crash keeps what came before it)
   const Registry& R = reg();
+  {   // the block table (sim/blockinfo.h) asked for by the land's makers on many threads at once, before anyone made it:
+      // made once, read whole (made in place, two threads freed it under each other: a crash in generation)
+    std::atomic<int> ready{0}; std::atomic<bool> go{false}; std::atomic<long> seen{0};
+    std::vector<std::thread> ts;
+    for (int t = 0; t < 8; t++) ts.emplace_back([&, t] {
+      ready++; while (!go) std::this_thread::yield();
+      long n = 0; for (size_t i = 0; i < R.blocks.size(); i += 7) n += (binfo((BlockId)((i + t) % R.blocks.size())).f != 0) ? 1 : 0;
+      n += KB().water != 0 ? 1 : 0;
+      seen += n;
+    });
+    while (ready < 8) std::this_thread::yield();
+    go = true;
+    for (auto& t : ts) t.join();
+    check(seen > 0, "the block table, asked for on eight threads at once, is made once and read whole");
+  }
   const BlockId stone = R.blockId("stone"), bricks = R.blockId("stone_bricks"), planks = R.blockId("planks");
   auto in = std::make_unique<LandInput>();
   LandMesh m;

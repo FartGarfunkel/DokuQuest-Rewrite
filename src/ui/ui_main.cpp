@@ -8,6 +8,7 @@
 #include "ui/screen.h"
 #include <imgui_internal.h>
 #include "ui/ui.h"
+#include "ui/file_browser.h"
 #include "ui/tablet_screens.h"
 #include "core/registry.h"
 #include "ui/book.h"
@@ -193,6 +194,10 @@ void registerUi(App& a) {
   hudInitEvents(a);
   registerMenuTabs();
   a.events.on("screenOpen", [&a](const json& args) { onScreenOpen(a, args); return true; });
+  // choosing a file (a skin, a cape): the game's own chooser, which the pad drives, not the system's window
+  setInGameFilePicker([](const std::string& title, const std::string& ext, const std::string& start, FilePreview pv, std::function<void(const std::string&)> done) {
+    app().pushScreen(makeFileBrowserScreen(title, ext, start, pv, std::move(done)));
+  });
 }
 
 std::unique_ptr<Screen> makeScreenByName(App& a, const std::string& n) {
@@ -395,7 +400,7 @@ void uiScreenCovered(App& a, Screen* below) {
   k.item = c->NavId; k.window = c->NavWindow->ID; k.ctx = c; k.layer = (int)c->NavLayer;
   k.rect[0] = r.Min.x; k.rect[1] = r.Min.y; k.rect[2] = r.Max.x; k.rect[3] = r.Max.y;
 }
-void uiScreenUncovered(App& a, Screen* top) { (void)a; if (top->navKeep.item) top->navKeep.back = true; }
+void uiScreenUncovered(App& a, Screen* top) { (void)a; if (top->navKeep.item) { top->navKeep.back = true; top->navKeep.tries = 0; } }
 static void padNavAfterScreens(App& a) {
   Screen* s = a.topScreen();
   ImGuiContext* c = ImGui::GetCurrentContext();
@@ -407,8 +412,11 @@ static void padNavAfterScreens(App& a) {
     ImGui::SetNavCursorVisible(true);
   Screen::NavKeep& k = s->navKeep;
   if (k.back) {
-    k.back = false;   // (one try: the frame it is drawn again)
+    // (the frame it is drawn again: a screen closed in its own draw (a panel's Done, a chooser's choice) took itself off
+    // after the one under it had been passed over that frame, so its window comes back a frame later)
     ImGuiWindow* w = k.ctx == c ? ImGui::FindWindowByID(k.window) : nullptr;
+    if (!(w && w->Active) && ++k.tries < 3) return;
+    k.back = false; k.tries = 0;
     if (w && w->Active) {
       ImGui::FocusWindow(w);
       ImGui::SetNavID(k.item, (ImGuiNavLayer)k.layer, 0, ImRect(k.rect[0], k.rect[1], k.rect[2], k.rect[3]));
