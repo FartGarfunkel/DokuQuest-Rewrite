@@ -77,9 +77,10 @@ void canopyBay(Kit& K) {
     vec3 n = glm::normalize(glm::cross(fb - fa, fe - fa)); if (n.z < 0) n = -n;
     const bool join = i > 0 && i + 1 < N;
     strut(K, a, c, n, join ? 0.25f : 0.2f, 0.3f, join ? 0.04f : 0.f, strutP, strutEnd);
-    if (b == 0) {   // its lit bar on the room's side, 0.8 long, in the lower band
-      const vec3 U = glm::normalize(c - a), W = glm::normalize(n - U * glm::dot(n, U)), V = glm::cross(W, U), m = (a + c) * 0.5f;
-      K.box(m + W * 0.156f, U, V, W, vec3(0.4f, 0.025f, 0.006f), 0.f, (i == 2 || i == 3) ? amber : azure);
+    {   // its lit bar on the room's side, bold, most of its length, in both bands (amber the two flanking the centre pane)
+      const vec3 U = glm::normalize(c - a), W = glm::normalize(n - U * glm::dot(n, U)), V = glm::cross(W, U), m = (a + c) * 0.5f + W * 0.156f;
+      const float h = glm::length(c - a) * 0.42f;
+      K.quad(m - U * h - V * 0.045f, m + U * h - V * 0.045f, m + U * h + V * 0.045f, m - U * h + V * 0.045f, (i == 2 || i == 3) ? amber : azure, W);
     }
   }
   for (int b = 0; b < 3; b++) for (int i = 0; i + 1 < N; i++) {
@@ -89,6 +90,11 @@ void canopyBay(Kit& K) {
     vec3 n = glm::normalize(glm::cross(fb - fa, fe - fa)); if (n.z < 0) n = -n;
     // (the rings: the sill rail as deep as the joins; the band joint and the top beam slimmer, so the glass between reads as one)
     strut(K, a, c, n, b == 0 ? 0.24f : b == 1 ? 0.12f : 0.18f, b == 0 ? 0.3f : b == 1 ? 0.14f : 0.2f, 0.f, strutP, strutEnd);
+    if (b != 1) {   // a lit bar along the sill rail (azure) and the top beam (amber), on the room's side
+      const vec3 U = glm::normalize(c - a), W = glm::normalize(n - U * glm::dot(n, U)), V = glm::cross(W, U), m = (a + c) * 0.5f + W * (b == 0 ? 0.156f : 0.106f);
+      const float h = glm::length(c - a) * 0.4f;
+      K.quad(m - U * h - V * 0.035f, m + U * h - V * 0.035f, m + U * h + V * 0.035f, m - U * h + V * 0.035f, b == 0 ? azure : amber, W);
+    }
   }
   // ---- the dash ledge under the sill: its top, its front down to the deck, a light lip along its edge
   {

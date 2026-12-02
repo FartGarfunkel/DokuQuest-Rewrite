@@ -22,8 +22,9 @@ size_t propBudget(const std::string& name);           // triangles: 600 a fittin
 bool propBounds(const std::string& name, vec3& lo, vec3& hi);
 bool propOnWall(const std::string& name);              // hung on a wall (its foot isn't on the floor)   // what it spans (model space): its cell, or more for a hull piece
 // a prop's live screens (model space): each a rectangle (its middle, half its width along `right`, half its height along
-// `up`, its face toward right x up) and what it shows (1 the ship's status, 2 its power, 3 the system map, 4 the ship's log:
-// render/ship_screens_layer.cpp; 5 a ship computer's picture: render/monitor_layer.cpp)
+// `up`, its face toward right x up) and what it shows (1 the ship's status, 2 its power, 3 the system map, 4 the ship's log,
+// 6 a scan of the world below, 7 the ship's systems, 8 the fabricator at work: render/ship_screens_layer.cpp; 5 a ship
+// computer's picture: render/monitor_layer.cpp)
 struct PropScreen { vec3 c, right, up; int kind = 0; };
 const std::vector<PropScreen>& propScreens(const std::string& name);
 u64 propModelsStamp(const TileSet& ts);                // a hash of every prop as built (the item icons' cache is made again when one changes)
@@ -33,5 +34,8 @@ void registerPropLayer();                              // render/prop_layer.cpp
 // (sinkPx: world/shapes.h sinkOffset, sixteenths), then placed as it was set down (placed: world/placement.h, the offset
 // toward the aim, its extra turn, a Smooth world's height and lean; null: none) — as the mesher places a model block
 mat4 propCellMatrix(const PlaceRec* placed, int sinkPx, u8 meta);
+// a block's meta as a prop's turn (meta & 3 as above): a six-way machine's ("facing6": its front toward dir 0..5, down, up,
+// -z, +z, -x, +x) turned so its front is that way (up or down: as at 0); any other block's as it is
+u8 propMeta(bool facing6, u8 meta);
 
 } // namespace dq

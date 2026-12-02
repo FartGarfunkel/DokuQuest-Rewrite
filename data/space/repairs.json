@@ -12,7 +12,7 @@
     "charcoal": 4,
     "clay_ball": 2
    },
-   "fixed": "copper_block",
+   "fixed": "sk_mended_panel",
    "unlocks": "Full power: every light aboard, the stove and the bunk.",
    "where": "home"
   },
@@ -28,7 +28,7 @@
     "glass": 2,
     "ender_pearl": 1
    },
-   "fixed": "sea_lantern",
+   "fixed": "sk_mended_panel",
    "unlocks": "The teleporter reaches further: where you last beamed up from, your beam pads, beside your crewmates (sneak and use the pad to choose). The fabricator makes beam pads.",
    "where": "home"
   },
@@ -58,7 +58,7 @@
     "quartz": 4,
     "diamond": 1
    },
-   "fixed": "sea_lantern",
+   "fixed": "sk_mended_panel",
    "unlocks": "The cargo beam: what you carry in your arms goes up and down with you. And the ship can cruise again on its reserve tank: the navigation table plots the near places, the Moon and the waystation.",
    "where": "home"
   },
@@ -73,7 +73,7 @@
     "moonsilver_ingot": 6,
     "coolant_cell": 2
    },
-   "fixed": "cut_copper",
+   "fixed": "sk_drive_coil",
    "unlocks": "The drive answers, its coils wound with moonsilver and cooled: the ship can reach Rust. Its tank is still cracked: only the reserve bay holds fuel (12 cells).",
    "where": "moon"
   },
@@ -120,7 +120,7 @@
     "fire_opal": 2,
     "star_chart": 1
    },
-   "fixed": "copper_block",
+   "fixed": "sk_mended_panel",
    "unlocks": "The jump coil: wound with cloudgold, tuned with storm glass, its heart an ignium cell. Jumps to the stars past the home system (the navigation table lists them).",
    "where": "thane+brimstone"
   }

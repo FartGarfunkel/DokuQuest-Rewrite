@@ -212,12 +212,13 @@ RESTYLE = {
 # holds. key -> (level, colour)
 AMBER, AZURE, GREEN, WARM, RED = [1.0, 0.706, 0.361], [0.561, 0.839, 1.0], [0.42, 1.0, 0.54], [1.0, 0.886, 0.722], [1.0, 0.23, 0.19]
 LANTERN = [1.0, 0.42, 0.1]   # (a lantern's flame: deeper than the trim's amber, the warm pools against the screens' cool)
-LIGHTS = {'sk_wall_lamp': (14, LANTERN), 'sk_hanging_lamp': (13, LANTERN), 'sk_ceiling_light': (9, WARM), 'sk_lit_amber': (8, AMBER), 'sk_lit_azure': (8, AZURE),
+LIGHTS = {'sk_wall_lamp': (15, LANTERN), 'sk_hanging_lamp': (14, LANTERN), 'sk_ceiling_light': (9, WARM), 'sk_lit_amber': (8, AMBER), 'sk_lit_azure': (8, AZURE),
           'sk_ceiling_amber': (8, AMBER), 'sk_ceiling_azure': (8, AZURE), 'sk_runner_amber': (5, AMBER), 'sk_runner_azure': (5, AZURE),
           'sk_helm_console': (8, AZURE), 'sk_desk_monitor': (5, AZURE), 'sk_holo_panel': (8, AZURE), 'sk_star_table': (6, AZURE),
           'sk_server_wall': (3, AZURE), 'sk_cryo_pod': (4, AZURE), 'teleporter_pad': (6, AZURE), 'sk_drive_nozzle': (10, AZURE),
           'sk_wall_terminal': (5, GREEN), 'sk_status_screen': (5, GREEN), 'sk_console_wall': (3, GREEN), 'ship_computer': (3, GREEN),
-          'computer_monitor': (4, GREEN), 'sk_power_board': (4, AMBER), 'sk_emergency_beacon': (8, RED), 'sk_beacon_red': (8, RED), 'sk_air_curtain': (2, AZURE)}
+          'computer_monitor': (4, GREEN), 'sk_holo_scan': (7, AZURE), 'sk_holo_ship': (7, [0.77, 0.47, 1.0]), 'sk_drive_coil': (6, AZURE),
+          'sk_mended_panel': (2, GREEN), 'fabricator': (4, AZURE), 'sk_power_board': (4, AMBER), 'sk_emergency_beacon': (8, RED), 'sk_beacon_red': (8, RED), 'sk_air_curtain': (2, AZURE)}
 # lamps the rooms' skin dresses as a trough in the ceiling where they're set into frame blocks (render/skin_mesh.h): the
 # trough light, its dark segment (a ship's lamps while they're dark: sim/ship.cpp), and the old dark lamp an older ship has
 SKIN_LAMPS = ('sk_ceiling_light', 'sk_ceiling_light_off', 'redstone_lamp')
@@ -231,12 +232,22 @@ PROPS = {'sk_canopy_bay': 'canopy_bay', 'sk_wall_lamp': 'wall_lantern', 'sk_tool
          'ship_computer': 'ship_computer', 'computer_monitor': 'crt_monitor', 'computer_keyboard': 'keyboard_stand',
          'sk_status_screen': 'status_kiosk', 'sk_wall_terminal': 'wall_terminal', 'sk_emergency_beacon': 'emergency_beacon',
          'sk_emergency_beacon_off': 'emergency_beacon_off', 'sk_hanging_lamp': 'hanging_lantern', 'sk_clutter_mugs': 'mugs',
-         'sk_clutter_datapad': 'datapad', 'sk_clutter_tools': 'toolbox', 'sk_clutter_cables': 'cable_coil', 'ship_fault': 'burnt_panel'}
+         'sk_clutter_datapad': 'datapad', 'sk_clutter_tools': 'toolbox', 'sk_clutter_cables': 'cable_coil', 'ship_fault': 'burnt_panel',
+         # the ship's machines (no cubes aboard), the drive core's courses, a mended panel, the big holo displays
+         'fabricator': 'fabricator', 'breaker_panel': 'breaker', 'fuel_tank': 'fuel_tank', 'life_support': 'life_support', 'nav_table': 'nav_table',
+         'sk_drive_base': 'drive_base', 'sk_drive_coil': 'drive_coil', 'sk_drive_cap': 'drive_cap', 'sk_mended_panel': 'mended_panel',
+         'sk_holo_scan': 'holo_scan', 'sk_holo_ship': 'holo_ship'}
 # the ship computer's blocks (tools/port/space_computer.py makes them, cubes) drawn as props: their model's boxes for collision
-PROP_BLOCKS = {'ship_computer': 'sk_ship_computer', 'computer_monitor': 'sk_crt_monitor', 'computer_keyboard': 'sk_keyboard_stand'}
+PROP_BLOCKS = {'ship_computer': 'sk_ship_computer', 'computer_monitor': 'sk_crt_monitor', 'computer_keyboard': 'sk_keyboard_stand',
+               # (the machines other patches make, cubes, drawn as props: their own boxes; the fabricator keeps its six-way facing)
+               'fabricator': 'sk_fabricator_box', 'life_support': 'sk_life_support_box', 'nav_table': 'sk_nav_table_box'}
 # a repair's burnt panel (tools/port/space_ship.py makes it, a cube) drawn as a prop that fills its cell: opaque and solid
 # as before (it can stand in a hull's wall: it keeps the light and the air), a full block's box, solid to the rooms' skin
-SOLID_PROPS = {'ship_fault': 'sk_full_cell'}
+SOLID_PROPS = {'ship_fault': 'sk_full_cell', 'breaker_panel': 'sk_full_cell', 'fuel_tank': 'sk_full_cell', 'sk_drive_base': 'sk_full_cell',
+               'sk_drive_coil': 'sk_full_cell', 'sk_drive_cap': 'sk_full_cell', 'sk_mended_panel': 'sk_full_cell'}
+# what a burnt panel becomes when its repair is done (data/space/repairs.json "fixed"): a kit piece, never an older block
+REPAIR_FIXED = {'couplings': 'sk_mended_panel', 'focus': 'sk_mended_panel', 'cargo': 'sk_mended_panel', 'drive': 'sk_drive_coil',
+                'jump': 'sk_mended_panel', 'tank': 'fuel_tank', 'nav': 'nav_table', 'hull': '@hull'}
 # clutter that rests on what's under it (render/prop_layer.cpp: drawn down onto the crate or counter's own top)
 RESTS = ('sk_clutter_mugs', 'sk_clutter_datapad', 'sk_clutter_tools', 'sk_clutter_cables')
 
@@ -363,6 +374,9 @@ def pieces():
     add('sk_status_screen', 'Status Screen', {'side': 'sk_hull_panel', 'top': 'sk_hull_panel', 'front': 'sk_status_front'}, 'console', dict(SCR, light=4, shipScreen='status'), (['PGP', 'PRP'], {'P': Pn, 'G': 'glass_pane', 'R': 'redstone'}), glow=True, n=2, model='sk_status_kiosk')
     add('sk_power_board', 'Power Board', {'side': 'sk_hull_panel', 'top': 'sk_hull_panel', 'front': 'sk_power_front'}, 'console', {'light': 4, 'shipScreen': 'power'}, (['PGP', 'PWP'], {'P': Pn, 'G': 'glass_pane', 'W': 'copper_wire'}), glow=True, n=2)
     add('sk_holo_panel', 'Holo Panel', 'sk_trim_azure', 'console', dict(SCR, light=4, holo='panel'), (['DGD', 'PKP'], {'D': 'light_blue_dye', 'G': 'glass_pane', 'K': 'circuit_board', 'P': Pn}), n=2, model='sk_holo_panel')
+    # big holo displays standing over the consoles (src/assets/prop_computers.cpp): the world below scanned, the ship's systems
+    add('sk_holo_scan', 'Scan Display', 'sk_trim_azure', 'console', dict(SCR, light=7), (['GGG', 'DKD', 'PPP'], {'G': 'glass_pane', 'D': 'light_blue_dye', 'K': 'circuit_board', 'P': Pn}), glow=True, n=1, model='sk_holo_box')
+    add('sk_holo_ship', 'Systems Display', 'sk_trim_azure', 'console', dict(SCR, light=7), (['GGG', 'DKD', 'PPP'], {'G': 'glass_pane', 'D': 'purple_dye', 'K': 'circuit_board', 'P': Pn}), glow=True, n=1, model='sk_holo_box')
     add('sk_star_table', 'Star Table', 'sk_trim_azure', 'console', dict(SCR, light=5, holo='globe'), (['DGD', 'KCK', 'PPP'], {'D': 'light_blue_dye', 'G': 'glass_pane', 'K': 'circuit_board', 'C': 'star_chart', 'P': Pn}), n=1, model='sk_star_table')
     # the clutter of a lived-in ship, set on crates and counters (each rests on what's under it)
     CLUT = dict(MODEL, solid=False, sound='metal', hardness=0.5)
@@ -370,6 +384,12 @@ def pieces():
     add('sk_clutter_datapad', 'Datapad', 'sk_skin_dark', 'living', dict(CLUT), (['G', 'K'], {'G': 'glass_pane', 'K': 'circuit_board'}), n=1, model='sk_clutter')
     add('sk_clutter_tools', 'Toolbox', 'sk_container_red', 'storage', dict(CLUT), (['I I', 'III'], {'I': 'iron_nugget'}), n=1, model='sk_clutter')
     add('sk_clutter_cables', 'Cable Coil', 'sk_skin_twill', 'storage', dict(CLUT), (['WWW', 'W W', 'WWW'], {'W': 'copper_wire'}), n=1, model='sk_clutter')
+    # the drive core's courses (a wall of machinery: the manifold, the coil, the cable trays) and a mended panel
+    FULL = dict(MODEL, opaque=True, sound='metal', hardness=4, hull=True)
+    add('sk_drive_base', 'Drive Manifold', 'sk_panel_pipes', 'machine', dict(FULL), (['PIP', 'III', 'PIP'], {'P': Pn, 'I': 'iron_ingot'}), n=1, model='sk_full_cell')
+    add('sk_drive_coil', 'Drive Coil Housing', 'sk_server_wall', 'machine', dict(FULL, light=6), (['PCP', 'CKC', 'PCP'], {'P': Pn, 'C': 'copper_wire', 'K': 'circuit_board'}), glow=True, n=1, model='sk_full_cell')
+    add('sk_drive_cap', 'Cable Trays', 'sk_panel_cables', 'machine', dict(FULL), (['PWP', 'WWW', 'PWP'], {'P': Pn, 'W': 'copper_wire'}), n=1, model='sk_full_cell')
+    add('sk_mended_panel', 'Mended Panel', 'sk_console_wall', 'machine', dict(FULL, light=2), (['PKP', 'PGP', 'PPP'], {'P': Pn, 'K': 'circuit_board', 'G': 'glass_pane'}), glow=True, n=1, model='sk_full_cell')
     # Task 6: the exterior
     EXT = dict(MODEL, sound='metal', hardness=4, hull=True)
     add('sk_drive_nozzle', 'Drive Nozzle', 'sk_engine_glow', 'exterior', dict(EXT, light=10), (['PIP', 'I I', 'PIP'], {'P': Pn, 'I': 'iron_ingot'}), glow=True, n=1, model='sk_drive_nozzle')
@@ -459,9 +479,19 @@ def main(d):
     # the ship computer's blocks drawn as props, not cubes (their own patch makes them; this runs after it)
     for key, shape in PROP_BLOCKS.items():
         if key in bkeys:
-            bkeys[key].update(dict(render=6, opaque=False, facingModel=True, lightAtt=0, shape=shape)); bkeys[key].pop('shapeKind', None)
+            bkeys[key].update(dict(render=6, opaque=False, lightAtt=0, shape=shape)); bkeys[key].pop('shapeKind', None)
+            if not bkeys[key].get('facing6'): bkeys[key]['facingModel'] = True
     for key, shape in SOLID_PROPS.items():
-        if key in bkeys: bkeys[key].update(dict(render=6, opaque=True, facingModel=True, shape=shape, skinSolid=True))
+        if key in bkeys:
+            bkeys[key].update(dict(render=6, opaque=True, shape=shape, skinSolid=True))
+            if not bkeys[key].get('facing6'): bkeys[key]['facingModel'] = True   # (a six-way machine keeps its own facing: its prop turns to it)
+    bkeys['nav_table']['holo'] = 'globe'   # (the system's globe turning over it: render/holo_layer.cpp)
+    rp = d / 'space' / 'repairs.json'
+    if rp.exists():   # a mended panel becomes a kit piece
+        rj2 = json.loads(rp.read_text())
+        for r in rj2.get('repairs', []):
+            if r.get('key') in REPAIR_FIXED: r['fixed'] = REPAIR_FIXED[r['key']]
+        rp.write_text(json.dumps(rj2, indent=1, ensure_ascii=False) + '\n')
     for key in RESTS:
         if key in bkeys: bkeys[key]['restsOn'] = True
     for k in ('sk_bunk', 'sk_bunk_top'):

@@ -209,16 +209,26 @@ int main() {
     const bool capped = (seq.front() == 'L' && seq.back() == 'R') || (seq.front() == 'R' && seq.back() == 'L');   // (read either way along it: as you face it, left to right)
     check(seq.size() == 7 && (seq.find("LMR") != std::string::npos || seq.find("RML") != std::string::npos) && capped, "the lower band: plates three blocks long, ends capped (" + seq + ")");
     check(bandsOnWall.count(SP_SKIRT) && bandsOnWall.count(SP_UPPER_M) && bandsOnWall.count(SP_RIB), "the wall: a skirt, the lower plates, the upper plates and the ribs");
-    // strips: thin, dashed, one colour all along a wall, the waist's and the ceiling edge's two colours
-    std::set<u32> waist, edge; int thick = 0; float lenOn = 0;
+    // strips: bold but slim (a tenth of a block), dashed, one colour all along a wall, the waist's and the ceiling edge's
+    // two colours; a bar along the wall's foot in the edge's colour, a bar up each rib in the waist's
+    std::set<u32> waist, edge, foot, ribs; int thick = 0; float lenOn = 0, footY = 1e9f;
     for (auto& q : Q) {
       const vec3 m = mid(q), n = normal(q);
-      if (!q.glow || std::fabs(n.y) > 0.1f || std::fabs(m.x - 1.f) > 0.1f) continue;
-      float y0 = 1e9f, y1 = -1e9f, z0 = 1e9f, z1 = -1e9f; for (auto& p : q.p) { y0 = std::min(y0, p.y); y1 = std::max(y1, p.y); z0 = std::min(z0, p.z); z1 = std::max(z1, p.z); }
-      if (y1 - y0 > 0.081f) thick++;
-      if (m.y < 3.f) { waist.insert(q.rgba); lenOn += z1 - z0; } else edge.insert(q.rgba);
+      if (!q.glow || std::fabs(n.y) > 0.1f || std::fabs(m.x - 1.f) > 0.3f) continue;
+      float y0 = 1e9f, y1 = -1e9f; for (auto& p : q.p) { y0 = std::min(y0, p.y); y1 = std::max(y1, p.y); }
+      if (y1 - y0 < 0.3f) footY = std::min(footY, m.y);
     }
-    check(thick == 0 && waist.size() == 1 && edge.size() == 1 && *waist.begin() != *edge.begin(), "the strips thin, one colour each along the wall, the waist's and the ceiling edge's a pair");
+    for (auto& q : Q) {
+      const vec3 m = mid(q), n = normal(q);
+      if (!q.glow || std::fabs(n.y) > 0.1f || std::fabs(m.x - 1.f) > 0.3f) continue;
+      float y0 = 1e9f, y1 = -1e9f, z0 = 1e9f, z1 = -1e9f; for (auto& p : q.p) { y0 = std::min(y0, p.y); y1 = std::max(y1, p.y); z0 = std::min(z0, p.z); z1 = std::max(z1, p.z); }
+      if (y1 - y0 >= 0.3f) { ribs.insert(q.rgba); continue; }   // (a bar up a rib)
+      if (y1 - y0 > 0.111f) thick++;
+      if (m.y < footY + 0.2f) foot.insert(q.rgba);
+      else if (m.y < 3.f) { waist.insert(q.rgba); lenOn += z1 - z0; } else edge.insert(q.rgba);
+    }
+    check(thick == 0 && waist.size() == 1 && edge.size() == 1 && *waist.begin() != *edge.begin(), "the strips slim, one colour each along the wall, the waist's and the ceiling edge's a pair");
+    check(foot.size() == 1 && *foot.begin() == *edge.begin() && ribs.size() == 1 && *ribs.begin() == *waist.begin(), "a bar along the wall's foot in the edge's colour, one up each rib in the waist's");
     check(lenOn > 4.f && lenOn < 6.5f, "the waist strip dashed (" + std::to_string(lenOn) + " of 7 lit)");
     // the deck: the room is 5 wide (x 1..6): its aisle 2 wide round x 3.5, the runners at x 2.5 (amber) and 4.5 (azure)
     int twillIn = 0, twillOut = 0, amberL = 0, azureR = 0, wrongRunner = 0;

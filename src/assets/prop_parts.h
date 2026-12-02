@@ -50,5 +50,11 @@ void mugsP(lpi::Kit& K); void datapadP(lpi::Kit& K); void toolboxP(lpi::Kit& K);
 const std::vector<dq::PropScreen>& crtScreens();        // kind 5: the computer's picture (render/monitor_layer.cpp)
 const std::vector<dq::PropScreen>& kioskScreens();      // kind 1: the ship's status
 const std::vector<dq::PropScreen>& terminalScreens();   // kind 4: the ship's log, scrolling
+void fabricatorP(lpi::Kit& K); void breakerP(lpi::Kit& K); void fuelTankP(lpi::Kit& K); void lifeSupportP(lpi::Kit& K); void navTableP(lpi::Kit& K);
+void driveBaseP(lpi::Kit& K); void driveCoilP(lpi::Kit& K); void driveCapP(lpi::Kit& K); void mendedPanelP(lpi::Kit& K);
+void holoScanP(lpi::Kit& K); void holoShipP(lpi::Kit& K);
+const std::vector<dq::PropScreen>& fabricatorScreens();  // kind 8: what the fabricator's doing
+const std::vector<dq::PropScreen>& holoScanScreens();    // kind 6: the world below
+const std::vector<dq::PropScreen>& holoShipScreens();    // kind 7: the ship's systems
 
 } // namespace dq::prop
