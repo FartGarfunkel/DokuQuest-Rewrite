@@ -10,6 +10,8 @@
 //   kelp      a stack of one swaying stalk, broad blades off it by turns (kelp)
 //   vine      strands down the wall it clings to, leaves along them
 //   pad       a round pad lying on the water, a notch cut in it
+//   web       a cobweb: threads spun out from its middle in crossing sheets, a ring round each
+//   pod       a cocoa pod hanging from its stalk on the side of its log, bigger with its age
 // A two-tall plant ("double") is drawn whole from its lower half, its upper half drawing nothing; a crop ("stages") grows
 // from a quarter of its height to its full height by its stage, its heads on it at the last two.
 #include "render/mesh_home_flora.h"
@@ -262,11 +264,11 @@ void vine(Ctx& k, int f) {
   for (int s = 0; s < k.n; s++) {
     const float lx = (s + 0.5f) / k.n + (k.R(s) - 0.5f) * 0.12f, len = 0.65f + 0.35f * k.R(s + 10);
     const vec3 top = onWall(lx, 1.f, 0.02f), bot = onWall(lx + (k.R(s + 20) - 0.5f) * 0.1f, 1.f - len, 0.03f);
-    prism(k.P, top, glm::normalize(bot - top), 0.018f, glm::length(bot - top), 0, 3, k.leaves.at(0.2f), k.leaves.at(0.3f), k.leaves.at(0.3f), k.S.sway, 0.012f);
+    prism(k.P, top, glm::normalize(bot - top), 0.018f * k.S.width, glm::length(bot - top), 0, 3, k.leaves.at(0.2f), k.leaves.at(0.3f), k.leaves.at(0.3f), k.S.sway, 0.012f * k.S.width);
     for (int j = 0; j < 4; j++) {
       const float t = (j + 0.5f) / 4, side = (j + s) & 1 ? 1.f : -1.f;
       const vec3 p = top + (bot - top) * t, q = onWall(lx + side * 0.16f, 1.f - len * t - 0.06f, 0.05f);
-      leafPart(k.P, k.leaves, "broad", p, glm::normalize(q - p), 0.15f, 1.2f, k.R, 80 + s * 4 + j, k.S.sway);
+      leafPart(k.P, k.leaves, "broad", p, glm::normalize(q - p), 0.15f * k.S.width, 1.2f, k.R, 80 + s * 4 + j, k.S.sway);
     }
   }
 }
@@ -421,11 +423,41 @@ void chorus(Ctx& k, int x, int y, int z, bool flower) {
   for (int i = 0; i < 6; i++) if (on[i])
     prism(k.P, m, vec3(D[i]), 0.18f, 0.5f, 0, 6, k.pal.at(0.35f), k.pal.at(0.5f), k.pal.at(0.5f), false, 0.17f);
 }
+// a cobweb: threads spun out from its middle in two crossing sheets, a ring of thread round each, thin as silk
+void web(Ctx& k) {
+  const vec3 m = k.o + vec3(0, 0.5f, 0);
+  constexpr int N = 6;
+  for (int s = 0; s < 2; s++) {
+    const float a = k.turn + s * 1.35f;
+    const vec3 U(std::cos(a), 0, std::sin(a)), V(0, 1, 0);
+    vec3 tip[N];
+    for (int i = 0; i < N; i++) {
+      const float b = TAU_F * i / N + (k.R(s * 10 + i) - 0.5f) * 0.5f, L = 0.4f + 0.09f * k.R(s * 10 + i + 40);
+      const vec3 d = U * std::cos(b) + V * std::sin(b);
+      tip[i] = m + d * L;
+      prism(k.P, m, d, 0.008f, L, 0, 3, k.pal.at(0.75f), k.pal.at(0.9f), k.pal.at(0.9f), false);
+    }
+    for (int i = 0; i < N; i++) {   // (a ring a little over halfway out, sagging between its spokes)
+      const vec3 p0 = m + (tip[i] - m) * 0.55f, p1 = m + (tip[(i + 1) % N] - m) * 0.55f;
+      prism(k.P, p0, glm::normalize(p1 - p0), 0.006f, glm::length(p1 - p0), 0, 3, k.pal.at(0.7f), k.pal.at(0.85f), k.pal.at(0.85f), false);
+    }
+  }
+}
+// a cocoa pod on the side of its log (meta & 3 its age, (meta >> 4) & 3 the side it hangs on, as its block's box): a
+// ribbed pod, bigger and riper with age, hanging from a short stalk out of the bark
+void pod(Ctx& k, int meta) {
+  const int st = std::min(2, meta & 3), f = (meta >> 4) & 3;
+  const float w = 4.f + st * 2, h = 5.f + st * 2;   // (px)
+  auto at = [&](vec3 p) { for (int i = 0; i < f; i++) p = vec3(16 - p.z, p.y, p.x); return k.o + vec3(-0.5f, 0, -0.5f) + p / 16.f; };
+  const vec3 c = at(vec3(8, 12 - h * 0.52f, 1 + w * 0.5f)), s0 = at(vec3(8, 12.8f, 0)), s1 = at(vec3(8, 11.4f, 1 + w * 0.5f));
+  prism(k.P, s0, glm::normalize(s1 - s0), 0.03f, glm::length(s1 - s0), 0, 4, k.pal.at(0.15f), k.pal.at(0.25f), k.pal.at(0.25f), false);
+  lumpBall(k.P, c, vec3(w / 32 * 1.08f, h / 32, w / 32 * 1.08f), 4, 8, k.pal.at(0.25f), k.pal.at(0.55f), k.pal.at(0.85f), false, k.turn);
+}
 } // namespace
 
 bool homeFloraPlanKnown(const std::string& p) {
   static const char* K[] = {"tuft", "rosette", "bush", "sapling", "mushroom", "sunflower", "cane", "kelp", "vine", "pad",
-                            "crystal", "strand", "coral", "fan", "lichen", "blossom", "pile", "spike", "chorus"};
+                            "crystal", "strand", "coral", "fan", "lichen", "blossom", "pile", "spike", "chorus", "web", "pod"};
   for (const char* k : K) if (p == k) return true;
   return false;
 }
@@ -482,6 +514,8 @@ bool emitHomeFlora(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, i
   else if (S.plan == "blossom") blossom(k);
   else if (S.plan == "pile") pile(k);
   else if (S.plan == "chorus") chorus(k, x, y, z, BT.chorusFlower);
+  else if (S.plan == "web") web(k);
+  else if (S.plan == "pod") pod(k, meta);
   else if (S.plan == "spike") spike(k, id, x, y, z, b.props.value("hangs", false) || (b.props.value("altTile", false) && (meta & 1)));
   c.tint = 0xFFFFFF; c.tintKind = 0;
   return true;

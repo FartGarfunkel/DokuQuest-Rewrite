@@ -62,7 +62,8 @@ void shapeWraith(Build& B) {
       L.cap[0] = L.cap[1] = false;
       P->loft(L);
     }
-    for (const char* t : {"tailFL", "tailFR", "tailBL", "tailBR", "tailM"}) if (Part* P = B.part(t)) spike(*P, 0.08f);
+    // (the tatters grow out of the hem's rounded rim: their roots up inside it, not standing on its cut-away corners)
+    for (const char* t : {"tailFL", "tailFR", "tailBL", "tailBR", "tailM"}) if (Part* P = B.part(t)) { Gen g; g.bev = 0.4f; g.tip = 0.08f; g.axis = 1; rooted(*P, g); }
     if (Part* P = B.part("head")) {
       const vec3 h = half(*P);
       Loft L = sm::loftOf(1, {{0, 1, 1}, {0.6f, 1, 1}, {1, 0.9f, 0.9f}}, h.x * 0.42f, h.z * 0.42f);

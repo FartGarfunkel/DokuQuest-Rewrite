@@ -409,7 +409,7 @@ void emitShapeBlock(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, 
   // past the detail ring they are flat pictures (as voxel plates, a jungle's vines were most of the terrain's quads).
   const bool rungs = kind == ShapeKind::Ladder && self.key.find("ladder") != std::string::npos;
   if (((kind == ShapeKind::Ladder && (rungs || c.opt.detail)) || (c.opt.detail && T.tint && kind == ShapeKind::Carpet)) && emitVoxelLeafPlate(c, d, id, x, y, z, meta)) return;
-  if (kind == ShapeKind::Chorus && emitHomeFlora(c, d, id, x, y, z, meta)) return;   // a chorus plant low-poly (render/mesh_home_flora.h)
+  if ((kind == ShapeKind::Chorus || kind == ShapeKind::Cocoa) && emitHomeFlora(c, d, id, x, y, z, meta)) return;   // a chorus plant, a cocoa pod low-poly (render/mesh_home_flora.h)
   // A door is the same kind of cutout as a ladder: the relief march walks into the window and the
   // wood drops out when you look along it. The plate is real wood, and the swing turns this same plate.
   if ((kind == ShapeKind::Door || kind == ShapeKind::Trapdoor) && emitVoxelDoor(c, d, id, x, y, z, meta)) return;

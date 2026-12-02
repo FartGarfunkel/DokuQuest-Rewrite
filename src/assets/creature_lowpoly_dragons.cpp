@@ -9,6 +9,7 @@
 // its front (0) back, a tail from the body (0) out; along y a leg from its foot (0) up; along x a wing bone from the box's
 // low end (laid out from the root whichever side it is on: outward()). Sizes in model pixels.
 #include "assets/creature_lowpoly_build.h"
+#include "assets/creature_lowpoly_small.h"
 #include <cmath>
 #include <algorithm>
 
@@ -489,6 +490,27 @@ void shapeSaddle(Build& B) {
   }
 }
 
+// a scarred one's arrows (its look's "v_g" shafts, each with two "v_f" flights crossed at its back): a thin round shaft
+// along its box, pointed at its front end, and each flight a flat vane, broad at the back
+void shapeArrows(Build& B) {
+  for (const RigPart& r : B.M.parts) {
+    const bool shaft = r.name.rfind("v_g", 0) == 0, flight = r.name.rfind("v_f", 0) == 0;
+    if (!shaft && !flight) continue;
+    Part* P = B.part(r.name);
+    if (!P) continue;
+    const vec3 n = P->mx - P->mn, c = (P->mn + P->mx) * 0.5f;
+    const int L = n.x >= n.y && n.x >= n.z ? 0 : n.y >= n.z ? 1 : 2, thin = n.x <= n.y && n.x <= n.z ? 0 : n.y <= n.z ? 1 : 2;
+    vec3 a = c, b = c, nrm(0); a[L] = P->mn[L]; b[L] = P->mx[L]; nrm[thin] = 1;
+    const u32 col = P->mean();
+    if (shaft) {
+      const vec3 w = L == 0 ? vec3(0, 1, 0) : vec3(1, 0, 0), d = glm::normalize(b - a);
+      const float rad = std::max(0.16f, std::min(n[(L + 1) % 3], n[(L + 2) % 3]) * 0.24f);
+      P->tube({{a + d * 0.9f, w, rad, rad, col}, {b, w, rad, rad, col}}, 6, false, true);
+      P->tube({{a, w, 0.02f, 0.02f, shadeCol(col, 0.7f)}, {a + d * 0.9f, w, rad * 1.5f, rad * 1.5f, shadeCol(col, 0.7f)}}, 6, false, true);   // (its head)
+    } else sm::leaf(*P, b, a, nrm, n[3 - L - thin] * 0.48f, std::max(0.12f, n[thin] * 0.5f), col, 0.3f);
+  }
+}
+
 void shapeDragon(Build& B) {
   B.calm = 0.45f;   // (the scales' pictures are a busy checker up close: eased toward each part's own colour)
   Look K; K.el = elementOf(B.M);
@@ -504,6 +526,7 @@ void shapeDragon(Build& B) {
   shapeLegs(B);
   shapeWings(B);
   shapeSaddle(B);
+  shapeArrows(B);
 }
 // A hatchling's proportions (LowPolyCreature::baby; creatureBase makes the whole of it small): a big head on a short neck,
 // stubby wings, a shorter tail, short thick legs (the body lowered onto them so its feet stay on the ground), nubs of
@@ -554,7 +577,7 @@ void dragonBaby(const RigModel& M, std::vector<mat4>& out) {
 
 } // namespace
 
-// budgets: the whole creature, every part built (a drake counts its saddle and girth; a scarred one's arrows are voxels),
+// budgets: the whole creature, every part built (a drake counts its saddle and girth, a scarred one its arrows),
 // about 10% over the most any of them is now (dragons 5,300 - 5,800, drakes 5,550 - 6,020). Big bosses, so about three
 // times a farm animal; for scale, the voxel dragon is many times that.
 void dragonSpecies(std::vector<Species>& out) {

@@ -1,4 +1,4 @@
-// tools/test/creature_integrity_test.cpp — every creature the mobs use (data/mobs.json, every look of each), drawn as the
+// tools/test/creature_integrity_test.cpp — every creature the mobs use (data/mobs.json and the creature import's, every look of each), drawn as the
 // low-poly look draws it (assets/creature_lowpoly.h; its unshaped parts as their voxel boxes) from the game's own pictures
 // (the DokuQuest Base pack), posed as it stands and mid-stride, checked for what reads as broken:
 //   joined     every drawn part touches the rest of the creature (no leg, eye or fin floating loose of the body)
@@ -9,6 +9,8 @@
 //   covered    no part hides most of another it is not joined to (a body swallowed by its shell, a head buried in a
 //              chest), and no part's open edge is left in sight (a missing face)
 //   painted    every drawn part has its pictures (no part grey or black for want of them)
+//   low-poly   every creature of the home world drawn low-poly in the low-poly look: a species shapes every part it draws (a
+//              voxel list and a see-through part too), and an imported creature (data/local_models) has a body of ours
 // The parts are laid on a grid of small cells (a quarter of a model pixel) and filled solid, so "touches" and "inside" are
 // exact to a cell. No GL. Run: ./build/test_creature_integrity [--table] [model...] (exit code = failures)
 #include "assets/creature_lowpoly.h"
@@ -228,22 +230,33 @@ bool hovers(const RigModel& M) {
   return H.count(M.rig) > 0;
 }
 
-struct Model { std::string type, key; bool walker = false, water = false; };
+// imported: a creature of the creature import (data/local_models) with no body of ours (data/models.json) to draw in the
+// low-poly look: the import's voxel body is all it has (checked only for that); skin: drawn from a player skin as the
+// low-poly character body (herobrine)
+struct Model { std::string type, key; bool walker = false, water = false, imported = false, skin = false; };
 std::vector<Model> allModels(const std::vector<std::string>& only) {
   std::vector<Model> out; std::set<std::string> seen;
-  auto mobs = readJson(dataDir() / "mobs.json"), ownj = readJson(dataDir() / "models.json");
-  if (!mobs || !ownj) return out;
+  // (every creature the game has: data/mobs.json and the creature import's, as the registry holds them)
+  auto ownj = readJson(dataDir() / "models.json");
+  if (!ownj || !reg().mobs.is_object()) return out;
   const json& own = *ownj;
-  for (auto& [type, d] : mobs->items()) {
+  std::set<std::string> imp;   // (the creature import's bodies: data/local_models)
+  for (const fs::path& ep : listDataFiles(dataDir() / "local_models")) {
+    if (ep.extension() != ".json") continue;
+    if (auto j = readJson(ep); j && j->is_object() && j->contains("models")) for (auto& [k, v] : (*j)["models"].items()) imp.insert(k);
+  }
+  for (auto& [type, d] : reg().mobs.items()) {
     const CreatureType* T = creatureType(type);
     if (!T) continue;
     std::vector<std::string> ks{T->model};
     if (d.contains("variantDefs") && d["variantDefs"].is_array()) for (auto& v : d["variantDefs"]) if (v.is_object() && v.contains("model")) ks.push_back(v["model"].get<std::string>());
     for (const std::string& k : ks) {
-      if (seen.count(k) || !rigModel(k) || !own.contains(k)) continue;   // (the game's own: a boss imported on this computer is not ours to check)
+      if (seen.count(k) || !rigModel(k)) continue;
       if (!only.empty() && std::find(only.begin(), only.end(), k) == only.end() && std::find(only.begin(), only.end(), type) == only.end()) continue;
       seen.insert(k);
       Model m; m.type = type; m.key = k;
+      m.imported = imp.count(k) && !own.contains(k);   // (the import's own body only: no body of ours drawn in the low-poly look)
+      m.skin = T->explicitSkin || (!T->skin.empty() && !own.contains(k));
       m.water = T->aquatic || (T->water && !T->walks);
       m.walker = !m.water && !T->flyer && !T->floaty && T->fly <= 0;
       out.push_back(m);
@@ -274,6 +287,10 @@ int main(int argc, char** argv) {
   const char* what[7] = {"joined", "grounded", "in bounds", "the size of its voxel model", "covered, its legs clear of each other", "painted",
                          "low-poly in the low-poly look (no part left a voxel box)"};
   for (const Model& md : models) {
+    if (md.imported) {   // (strict: every creature of the home world has a low-poly body of ours; the import's is all voxels)
+      if (!md.skin) bad[6][md.key] = " (an imported body, no low-poly body of ours: drawn in voxels)";
+      continue;
+    }
     Built B;
     B.M = creatureDrawRig(md.key, 1);
     if (!B.M || !creaturePartPicsFrom(ts, md.key, B.pics, B.hidden)) { bad[5][md.key] = "no pictures"; continue; }
@@ -284,6 +301,7 @@ int main(int argc, char** argv) {
       if (ps && (!md.walker || hovers(M))) continue;   // (mid-stride: what walks)
       const Posed P = pose(B, md.type, md.key, ps ? 1.57f : -1, false, md.water);
       const char* pn = ps ? "mid-stride" : "standing";
+      if (P.parts.empty()) continue;   // (nothing of it shown as it rests: a pumpkin creature lying hidden)
       // joined: one piece, each part joined to the rest by more than a touch at an edge or a corner (a contact as big
       // as a fair share of the smaller part's cross-section)
       const size_t n = P.parts.size();
@@ -407,12 +425,16 @@ int main(int argc, char** argv) {
     }
     // low-poly: a species shapes it (or it wears the shared low-poly body), every part it draws shaped; a voxel list, a
     // real block or item it carries, and the see-through ones (a slime's jelly, a whirlwind) are their own kind of thing
-    if (!creatureWearsSharedBody(M)) {
+    // (strict: a voxel list with voxels in it is a box of voxels too, and a see-through part is shaped see-through; only a
+    // pivot with nothing in it and a real block or item it carries, drawn in the items' own look, stand as they are)
+    if (md.skin) {}
+    else if (!creatureWearsSharedBody(M)) {
       if (lowPolySpeciesOf(M).empty()) why[6] = " (no low-poly shape: drawn in voxels)";
       else for (size_t i = 0; i < M.parts.size(); i++) {
         const RigPart& rp = M.parts[i];
-        if ((i < B.hidden.size() && B.hidden[i]) || rp.vox.is_object() || rp.vox.is_array() || !rp.item.empty() || rp.alpha < 1) continue;
-        if (i >= B.LP.shaped.size() || !B.LP.shaped[i]) why[6] += " " + rp.name;
+        const bool pivot = rp.vox.is_array() || (rp.vox.is_object() && (!rp.vox.contains("c") || rp.vox["c"].empty()));
+        if ((i < B.hidden.size() && B.hidden[i]) || pivot || !rp.item.empty()) continue;
+        if (i >= B.LP.shaped.size() || !B.LP.shaped[i]) why[6] += " " + rp.name + (rp.vox.is_object() ? "(voxel list)" : rp.alpha < 1 ? "(see-through)" : "");
       }
     }
     // painted: every drawn part has pictures of its own (or a voxel list), none all dark

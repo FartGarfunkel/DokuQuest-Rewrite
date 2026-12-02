@@ -50,20 +50,22 @@ TREES = {
     'home_sugar_cane': tree('cane', sway=False),
     'home_kelp': tree('kelp', sway=False),
     'home_seagrass': tree('tuft', count=irng(5, 8), height=rng(0.5, 0.85), spread=rng(0.15, 0.35), width=rng(1.1, 1.4)),
-    'home_vine': tree('vine', count=irng(4, 6)),
+    'home_vine': tree('vine', count=irng(4, 6), width=rng(0.85, 1.15)),   # (a place's own: its strands' thickness too)
     'home_lily_pad': tree('pad', scale=rng(0.9, 1.05), sway=False),
     # the caves, the Nether and the End, and the rest of the home world's plants
     'home_puff_grass': tree('tuft', head=('puff',), count=irng(5, 8), height=rng(0.45, 0.75), spread=rng(0.2, 0.45), heads=irng(3, 5), width=rng(1.0, 1.3)),
     'home_cattail': tree('tuft', head=('cattail',), count=irng(6, 9), height=rng(1.35, 1.7), spread=rng(0.05, 0.18), heads=irng(1, 2), width=rng(0.9, 1.1), double=True),
     'home_pitcher': tree('rosette', leaf=('broad',), head=('pod',), count=irng(5, 7), height=rng(1.1, 1.4), heads=irng(1, 1), width=rng(1.6, 2.0), double=True, leafLen=0.75),
     'home_succulent': tree('rosette', leaf=('broad',), count=irng(8, 10), height=rng(0.26, 0.36), spread=rng(0.05, 0.2), width=rng(1.8, 2.2), leafLen=0.8, sway=False),
+    'home_web': tree('web', sway=False),
+    'home_cocoa': tree('pod', sway=False, stages=True),
     'home_crop_wart': tree('tuft', head=('bulb',), count=irng(4, 6), height=rng(0.3, 0.45), spread=rng(0.3, 0.5), heads=irng(3, 5), width=rng(1.2, 1.4), stages=True),
     'home_crystal_small': tree('crystal', count=irng(3, 4), height=rng(0.22, 0.32), scale=rng(0.7, 0.8), sway=False),
     'home_crystal_medium': tree('crystal', count=irng(4, 5), height=rng(0.38, 0.5), scale=rng(0.85, 0.95), sway=False),
     'home_crystal_large': tree('crystal', count=irng(4, 6), height=rng(0.58, 0.7), sway=False),
     'home_crystal_cluster': tree('crystal', count=irng(5, 7), height=rng(0.75, 0.9), scale=rng(1.0, 1.15), sway=False),
-    'home_strand': tree('strand', count=irng(2, 3), sway=False),
-    'home_strand_berries': tree('strand', head=('glow',), count=irng(2, 3), heads=irng(1, 1), sway=False),
+    'home_strand': tree('strand', count=irng(2, 3), width=rng(0.85, 1.2), sway=False),
+    'home_strand_berries': tree('strand', head=('glow',), count=irng(2, 3), heads=irng(1, 1), width=rng(0.85, 1.2), sway=False),
     'home_coral': tree('coral', count=irng(3, 5), height=rng(0.6, 0.85), sway=False),
     'home_coral_bubble': tree('coral', head=('bulb',), count=irng(3, 4), height=rng(0.55, 0.75), sway=False),
     'home_coral_brain': tree('coral', leaf=('lump',), height=rng(0.5, 0.65), sway=False),
@@ -77,6 +79,8 @@ TREES = {
 
 # the home world's small plants, by the tree each takes (a key the data hasn't is skipped)
 PLANTS = {
+    'home_web': ['cobweb'],
+    'home_cocoa': ['cocoa'],
     'home_grass': ['tall_grass', 'dry_grass', 'marram_grass', 'jungle_grass', 'beach_grass', 'frigid_grass', 'oat_grass', 'scorched_grass', 'sedge_grass', 'melic_grass'],
     'home_tall_grass': ['tall_grass_double', 'tall_beach_grass', 'tall_frigid_grass', 'tall_oat_grass', 'tall_scorched_grass', 'tall_sedge_grass', 'tall_melic_grass'],
     'home_fern': ['fern', 'flaxen_fern', 'lush_fern'],
