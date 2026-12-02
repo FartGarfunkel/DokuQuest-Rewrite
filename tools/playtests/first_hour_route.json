@@ -1048,18 +1048,8 @@
    "to": "moon"
   },
   {
-   "do": "shipState",
-   "arrive": true
-  },
-  {
    "wait": 60,
-   "secs": 3,
-   "do": "cmd",
-   "text": "/ship goto moon"
-  },
-  {
-   "wait": 60,
-   "secs": 6,
+   "secs": 90,
    "do": "expect",
    "orbit": "moon"
   },
@@ -1450,18 +1440,8 @@
    "to": "rust"
   },
   {
-   "do": "shipState",
-   "arrive": true
-  },
-  {
    "wait": 60,
-   "secs": 3,
-   "do": "cmd",
-   "text": "/ship goto rust"
-  },
-  {
-   "wait": 60,
-   "secs": 6,
+   "secs": 90,
    "do": "expect",
    "orbit": "rust"
   },
@@ -1975,18 +1955,8 @@
    "to": "thane"
   },
   {
-   "do": "shipState",
-   "arrive": true
-  },
-  {
    "wait": 60,
-   "secs": 3,
-   "do": "cmd",
-   "text": "/ship goto thane"
-  },
-  {
-   "wait": 60,
-   "secs": 6,
+   "secs": 90,
    "do": "expect",
    "orbit": "thane"
   },
@@ -2263,18 +2233,8 @@
    "to": "brimstone"
   },
   {
-   "do": "shipState",
-   "arrive": true
-  },
-  {
    "wait": 60,
-   "secs": 3,
-   "do": "cmd",
-   "text": "/ship goto brimstone"
-  },
-  {
-   "wait": 60,
-   "secs": 6,
+   "secs": 90,
    "do": "expect",
    "orbit": "brimstone"
   },
