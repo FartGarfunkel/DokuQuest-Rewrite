@@ -120,6 +120,7 @@ json entitySnapshot(const Entity& e) {
     }
     int pf = (p->sneaking ? 1 : 0) | (p->sprinting ? 2 : 0) | (p->flying ? 4 : 0) | (p->swimming ? 8 : 0) | (p->crawling ? 16 : 0) | (p->dead ? 32 : 0);
     if (pf) s["pf"] = pf;
+    if (p->airFlags || p->airPct < 100) s["ox"] = json::array({p->airPct, p->airFlags});   // their air (sim/air_lines.h)
     // when this place was true (our clock): a guest's body is where their game said, when it said (their ME's time put on
     // our clock), not when we pass it on — so their friends see the steps evenly
     s["ts"] = p->ghost && !p->riding && !p->netHist.empty() ? p->netHist.back().t - p->netOffTarget : nowSeconds();   // (riding: where the mount took them, now)

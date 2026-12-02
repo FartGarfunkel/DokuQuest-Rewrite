@@ -320,6 +320,12 @@ target_link_libraries(test_balance PRIVATE dqcore)
 add_test(NAME balance COMMAND test_balance)
 # Progression by gear (headless): the stats from gear and their sources (sim/gear_stats.h), gear levelling, armour's
 # burden, active tech (sim/tech.h), and an older character's levels set aside on load. Run: build/test_gear_stats
+# Air off the home world: each world's air, the tank's rates, the ship's air line, tether posts and their chains, the
+# oxygenator, the tanks and air tech in the stats, the crew's warnings (headless). Run: build/test_oxygen
+add_executable(test_oxygen tools/test_oxygen.cpp)
+target_link_libraries(test_oxygen PRIVATE dqcore)
+add_test(NAME oxygen COMMAND test_oxygen)
+add_dependencies(test_oxygen dq_runtime_data)
 add_executable(test_gear_stats tools/test_gear_stats.cpp)
 target_link_libraries(test_gear_stats PRIVATE dqcore)
 add_test(NAME gear_stats COMMAND test_gear_stats)

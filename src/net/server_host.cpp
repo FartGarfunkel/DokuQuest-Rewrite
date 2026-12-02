@@ -731,6 +731,8 @@ void ServerHost::applyMe(Peer& p, const json& m) {
   pl.blockT = m.value("bk", 0.f);
   netAttack(pl, m);   // their swing, for drawing (the hits are the host's: sim/combat.cpp)
   if (m.contains("st")) { pl.stamina = p.aStam = m["st"].get<float>(); }
+  if (m.contains("ox") && m["ox"].is_array() && m["ox"].size() == 2 && m["ox"][0].is_number() && m["ox"][1].is_number()) { pl.airPct = (u8)std::clamp(m["ox"][0].get<int>(), 0, 100); pl.airFlags = (u8)(m["ox"][1].get<int>() & 63); }
+  else { pl.airPct = 100; pl.airFlags = 0; }   // (their air: sim/air_lines.h)
   pl.activity = (u8)(m.value("ac", 0) & 7); pl.typeRate = clampv(m.value("tr", 0.f), 0.f, 40.f);
   // (the guest sends its picture again now and then, in case one was lost: only a new one is news)
   if (m.contains("bp") && m["bp"].is_string() && m["bp"].get_ref<const std::string&>().size() < 200000 && m["bp"].get_ref<const std::string&>() != pl.bookPic) { pl.bookPic = m["bp"]; pl.bookPicV++; pl.bookLay = m.value("bl", std::string()).substr(0, 2000); pl.bookPicAt = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }

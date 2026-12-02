@@ -468,7 +468,7 @@ json Player::save() const {
   json j = Entity::save();
   j["name"] = name; j["skin"] = skin; j["mode"] = mode; j["flying"] = flying; if (landCubes) j["landCubes"] = true;
   j["x"] = pos.x; j["y"] = pos.y; j["z"] = pos.z; j["dim"] = jsFromDim(dimOfY(ifloor(pos.y)));
-  j["health"] = hp; j["maxHealth"] = maxHp; j["xp"] = xp; j["level"] = level; j["hv"] = 2;  j["heartCrystals"] = heartCrystals; j["air"] = air; j["suitTank"] = suitTank; j["packFuel"] = packFuel; j["exposure"] = exposure; j["dose"] = dose;
+  j["health"] = hp; j["maxHealth"] = maxHp; j["xp"] = xp; j["level"] = level; j["hv"] = 2;  j["heartCrystals"] = heartCrystals; j["air"] = air; j["suitTank"] = suitTank; j["suitReserve"] = suitReserve; j["packFuel"] = packFuel; j["exposure"] = exposure; j["dose"] = dose;
   j["stamina"] = stamina; j["secondChance"] = secondChanceCd;
   j["inv"] = {{"main", slotsToJson(inv)}, {"armor", slotsToJson(armor)}, {"back", slotsToJson(back)}, {"off", slotsToJson(offhand)},
               {"hook", slotsToJson(hook)}, {"shield", slotsToJson(shield)}, {"charm", slotsToJson(charm)}, {"cape", slotsToJson(cape)}, {"quiver", slotsToJson(quiver)}, {"ender", slotsToJson(ender)}, {"suit", slotsToJson(suit)}, {"clothes", slotsToJson(clothes)}, {"tech", slotsToJson(tech)}, {"selected", selected}};
@@ -489,7 +489,7 @@ void Player::load(const json& j) {
   name = j.value("name", name); skin = j.value("skin", skin); mode = j.value("mode", mode); flying = j.value("flying", false); landCubes = j.value("landCubes", false);
   num("x", pos.x); num("y", pos.y); num("z", pos.z); num("yaw", yaw); num("pitch", pitch);
   num("health", hp); num("maxHealth", maxHp); num("fuel", fuel);
-  suitTank = j.value("suitTank", -1.f); packFuel = j.value("packFuel", 0.f); exposure = j.value("exposure", 0.f); dose = j.value("dose", 0.f);
+  suitTank = j.value("suitTank", -1.f); suitReserve = j.value("suitReserve", -1.f); packFuel = j.value("packFuel", 0.f); exposure = j.value("exposure", 0.f); dose = j.value("dose", 0.f);
   xp = j.value("xp", 0); level = j.value("level", 0);
   clothesSet = j.value("clothesSet", false);
   if (j.contains("inv") && j["inv"].is_object()) {
