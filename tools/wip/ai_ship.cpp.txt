@@ -1,0 +1,613 @@
+// sim/ai_ship.cpp — see ai_ship.h
+#include "sim/ai_ship.h"
+#include "sim/space_traffic.h"
+#include "sim/station_traffic.h"
+#include "sim/station_dock.h"
+#include "sim/station_kind.h"
+#include "sim/ship.h"
+#include "sim/ship_fly.h"
+#include "sim/ship_damage.h"
+#include "sim/ship_salvage.h"
+#include "sim/space_places.h"
+#include "sim/ship_modules.h"
+#include "sim/content.h"
+#include "sim/level.h"
+#include "sim/player.h"
+#include "gen/asteroids.h"
+#include "gen/station_realm.h"
+#include "gen/ship_realm.h"
+#include "core/tech_modules.h"
+#include "common/fs.h"
+#include "common/seeds.h"
+#include <glm/gtc/matrix_transform.hpp>
+#include <algorithm>
+#include <map>
+
+namespace dq {
+
+namespace {
+const json& AI() {
+  static const json D = [] { auto j = readJson(dataDir() / "space" / "ai_ships.json"); return j ? *j : json::object(); }();
+  return D;
+}
+const json& sub(const json& j, const char* k) { static const json none = json::object(); return j.is_object() && j.contains(k) && j[k].is_object() ? j[k] : none; }
+double num(const json& j, const char* k, double d) { return j.is_object() && j.contains(k) && j[k].is_number() ? j[k].get<double>() : d; }
+double unitOf(u64 s, u64 i) { return seeds::unit(seeds::child(s, i, Purpose::Ship)); }
+double range2(const json& j, const char* k, double u, double a, double b) {
+  const json& r = j.is_object() && j.contains(k) ? j[k] : json();
+  return r.is_array() && r.size() >= 2 ? r[0].get<double>() + (r[1].get<double>() - r[0].get<double>()) * u : a + (b - a) * u;
+}
+
+struct Engine { float minSpeed = 12, maxSpeed = 70, force = 117, turnMin = 0.6f, turnMax = 1.2f; };
+Engine engine(const char* key) {
+  const json& e = sub(sub(AI(), "engines"), key);
+  Engine E;
+  E.minSpeed = (float)num(e, "minSpeed", E.minSpeed); E.maxSpeed = (float)num(e, "maxSpeed", E.maxSpeed); E.force = (float)num(e, "force", E.force);
+  E.turnMin = (float)num(e, "turnMin", E.turnMin); E.turnMax = (float)num(e, "turnMax", E.turnMax);
+  return E;
+}
+struct Combat { float hull = 9000, shield = 5600, recharge = 6, delay = 5; std::string gun; };
+Combat combat(const char* role) {
+  Combat c;
+  const json& d = sub(sub(AI(), "combat"), role);
+  c.hull = (float)num(d, "health", c.hull);
+  const json& s = sub(sub(AI(), "shields"), d.value("shield", std::string("STANDARD")).c_str());
+  c.shield = (float)num(s, "health", c.shield); c.recharge = (float)num(s, "recharge", c.recharge); c.delay = (float)num(s, "delay", c.delay);
+  c.gun = d.value("gun", std::string("AISHIPGUN"));
+  return c;
+}
+const json& TRD() { return sub(AI(), "traders"); }
+const json& AV() { return sub(AI(), "avoidance"); }
+const json& PRATE() { return sub(spacePlacesData(), "pirates"); }   // (how often a ship fires and how many land: the raid's)
+
+constexpr float SELF_R = 9.f;   // (a corvette's reach about its middle)
+// a ship's middle and nose from a dock pose
+vec3 poseMiddle(const DockPose& P) {
+  const mat4 R = glm::rotate(mat4(1), P.yaw, vec3(0, 1, 0)) * glm::rotate(mat4(1), P.pitch, vec3(1, 0, 0));
+  return P.origin + vec3(R * vec4(0, SHIP_DECK_Y + 2, 0, 0));
+}
+vec3 poseNose(const DockPose& P) {
+  const mat4 R = glm::rotate(mat4(1), P.yaw, vec3(0, 1, 0)) * glm::rotate(mat4(1), P.pitch, vec3(1, 0, 0));
+  return vec3(R * vec4(0, 0, -1, 0));
+}
+DockPose poseOf(vec3 middle, vec3 fwd) {
+  DockPose P;
+  P.yaw = std::atan2(-fwd.x, -fwd.z);
+  P.pitch = std::asin(std::clamp(fwd.y, -1.f, 1.f));
+  const mat4 R = glm::rotate(mat4(1), P.yaw, vec3(0, 1, 0)) * glm::rotate(mat4(1), P.pitch, vec3(1, 0, 0));
+  P.origin = middle - vec3(R * vec4(0, SHIP_DECK_Y + 2, 0, 0));
+  return P;
+}
+// the station's approach: far out on its axis, the trade route's start, where they wait for a pad
+float mouthZ() { return (float)ST_MOUTH_Z - 2; }
+vec3 approachPoint() { return poseMiddle(dockPath(0.f, 0, -1)); }
+DockPose leavePose(float u, int pad) { DockPose P = dockPath(u, pad, +1); P.yaw = PI * std::clamp((u - 0.9f) / 0.1f, 0.f, 1.f); return P; }   // (turned about on the pad, then out nose first)
+
+bool onPath(const AiShip& s) { return s.state == AiShip::ENTER || s.state == AiShip::DOCKED || s.state == AiShip::LEAVE; }
+bool alive(const AiShip& s) { return s.state != AiShip::GONE; }
+bool flying(const AiShip& s) { return s.state != AiShip::GONE && s.state != AiShip::WARP_IN && s.state != AiShip::DOCKED; }
+
+// the twelve rays: one along its way, eleven in a ring 22 degrees off it; each as long as six seconds of its speed (never
+// under the reference's 40 m); whatever they meet pushes it off, harder the nearer (avoidance from twice a thing's reach,
+// full by... the reference's multipliers: starting at three times, full at two)
+struct Ball { vec3 c; float r; };
+vec3 avoidPush(const AiShip& s, const std::vector<Ball>& balls) {
+  const float rayLen = std::max((float)num(AV(), "rayMin", 46.7), s.speed * (float)num(AV(), "raySpeedTime", 6));
+  const float startM = (float)num(AV(), "startRadius", 2), endM = (float)num(AV(), "endRadius", 3), dp = (float)num(AV(), "distancePower", 1.5);
+  const int rays = std::max(1, (int)num(AV(), "rays", 12));
+  vec3 side = glm::cross(s.fwd, vec3(0, 1, 0));
+  if (glm::dot(side, side) < 1e-6f) side = glm::cross(s.fwd, vec3(1, 0, 0));
+  side = glm::normalize(side);
+  const vec3 up = glm::normalize(glm::cross(side, s.fwd));
+  vec3 push(0);
+  for (int k = 0; k < rays; k++) {
+    vec3 d = s.fwd;
+    if (k > 0) { const float a = 6.2831853f * (k - 1) / (float)(rays - 1), off = 0.384f; d = glm::normalize(s.fwd * std::cos(off) + (side * std::cos(a) + up * std::sin(a)) * std::sin(off)); }
+    for (const Ball& b : balls) {
+      const vec3 oc = b.c - s.p;
+      const float tca = glm::dot(oc, d);
+      if (tca < 0 || tca > rayLen + b.r * endM) continue;
+      const vec3 closest = s.p + d * tca;
+      const float miss = glm::length(closest - b.c), reachFull = b.r * startM / 2.f * 2.f, reachStart = b.r * endM;   // (full inside its doubled reach .. none past three times)
+      if (miss >= reachStart) continue;
+      const float near = std::pow(std::clamp(1.f - tca / (rayLen + b.r * endM), 0.f, 1.f), dp);
+      const float w = near * std::clamp((reachStart - miss) / std::max(1.f, reachStart - reachFull), 0.f, 1.f);
+      vec3 away = closest - b.c;
+      if (glm::dot(away, away) < 1e-4f) away = side;
+      push += glm::normalize(away) * w / (float)rays;
+    }
+  }
+  return push;
+}
+
+// steering: turn toward where it wants to go (faster turning when slow), thrust toward the speed it wants
+void steer(AiShip& s, vec3 goal, float want, const Engine& E, const std::vector<Ball>* balls, double dt) {
+  vec3 to = goal - s.p;
+  const float dist = glm::length(to);
+  vec3 dir = dist > 1e-3f ? to / dist : s.fwd;
+  if (balls && !balls->empty()) {
+    const vec3 push = avoidPush(s, *balls);
+    if (glm::dot(push, push) > 1e-8f) dir = glm::normalize(dir + push * 6.f);
+  }
+  const float frac = std::clamp(s.speed / std::max(1.f, E.maxSpeed), 0.f, 1.f);
+  const float turn = (E.turnMax + (E.turnMin - E.turnMax) * frac) * (float)dt;   // (radians this step)
+  const float c = std::clamp(glm::dot(s.fwd, dir), -1.f, 1.f), ang = std::acos(c);
+  if (ang > 1e-4f) {
+    if (ang <= turn) s.fwd = dir;
+    else {
+      vec3 ax = glm::cross(s.fwd, dir);
+      if (glm::dot(ax, ax) < 1e-8f) ax = glm::cross(s.fwd, vec3(0, 1, 0));
+      s.fwd = glm::normalize(glm::mat3(glm::rotate(mat4(1), turn, glm::normalize(ax))) * s.fwd);
+    }
+  }
+  // (turning hard slows it, the reference's turn brake; it thrusts at its force)
+  const float target = want * (0.5f + 0.5f * std::max(0.f, glm::dot(s.fwd, dir)));
+  const float acc = E.force * (target > s.speed ? 1.f : 2.f) * std::max(1.f, s.speed / std::max(1.f, E.maxSpeed));
+  s.speed = s.speed < target ? std::min(target, s.speed + acc * (float)dt) : std::max(target, s.speed - acc * (float)dt);
+  s.p += s.fwd * s.speed * (float)dt;
+}
+
+// never inside your hull: out to the clearance's edge (with a little to spare), its way slowed
+void keepClear(AiShip& s, const ShipAvoid& you) {
+  if (!you.on) return;
+  const float c = shipClearance(you, s.p);
+  if (c >= 1.12f) return;
+  const vec3 F = glm::normalize(you.fwd + vec3(1e-6f));
+  const vec3 d = s.p - you.at;
+  const float al = glm::dot(d, F);
+  vec3 rej = d - F * al;
+  if (glm::dot(rej, rej) < 1e-4f) { rej = glm::cross(F, vec3(0, 1, 0)); if (glm::dot(rej, rej) < 1e-6f) rej = vec3(1, 0, 0); rej = glm::normalize(rej) * 0.01f; }
+  const float k = 1.12f / std::max(c, 1e-3f);
+  // (scaled out within the ellipsoid's own measure: ahead and across alike)
+  s.p = you.at + F * (al * k) + rej * k;
+  if (c < 0.05f) s.p = you.at + glm::normalize(rej) * you.lateral * 1.12f;
+  s.speed *= 0.5f;
+}
+
+std::string pick(const char* const* names, size_t n, u64 h) { return names[h % n]; }
+const char* const TRADER_NAMES[] = {"Long Haul", "Kestrel", "Mira's Luck", "Dustrunner", "Second Wind", "Iron Gull", "Farhold", "Lantern", "Quiet Reach",
+                                    "Copper Tern", "Wayfarer", "Old Faithful", "Brightwake", "Sable", "Halcyon", "Tinker's Pride"};
+const char* const POLICE_NAMES[] = {"Warden", "Sentry", "Bailiff", "Marshal", "Constable", "Watchman"};
+
+// a new trader: its look from the place's own traffic (class by the economy, the pirates' colours now and then)
+AiShip newTrader(AiSwarm& S, const LevelInfo& info, u64 h) {
+  AiShip s; s.id = S.nextId++; s.role = AiShip::TRADER;
+  const Combat C = combat("trader");
+  s.hull = C.hull; s.shield = C.shield;
+  if (S.station) {
+    std::vector<std::string> designs = shipAssemblyKeys();
+    if (designs.empty()) designs = {"scout"};
+    s.design = designs[(h >> 8) % designs.size()]; s.seed = (int)((h >> 12) % 6) + 1;
+    s.name = pick(TRADER_NAMES, sizeof(TRADER_NAMES) / sizeof(TRADER_NAMES[0]), h >> 16);
+  } else {
+    const std::vector<SpaceShip> who = spaceTrafficScripted(info, S.place, unitOf(h, 1) * 400.0);
+    if (!who.empty()) { const SpaceShip& w = who[(h >> 20) % who.size()]; s.cls = w.cls; s.look = w.look; s.pirateColours = w.pirate; s.name = w.name; }
+    else { s.cls = "hauler"; s.look = (int)(h % 16); s.name = pick(TRADER_NAMES, sizeof(TRADER_NAMES) / sizeof(TRADER_NAMES[0]), h >> 16); }
+  }
+  return s;
+}
+void startRoute(AiSwarm& S, AiShip& s, u64 h, bool mid) {
+  const float spawn = (float)num(TRD(), "spawnDistance", 5833);
+  s.cruise = (float)num(TRD(), "routeSpeed", 933);
+  if (S.station) {   // on the station's approach, a few thousand out, bound for its approach point
+    const vec3 a = approachPoint();
+    const float ox = (float)(unitOf(h, 2) * 2 - 1) * 260, oy = (float)(unitOf(h, 3) * 2 - 1) * 90;
+    s.from = vec3(a.x + ox, a.y + oy, mouthZ() - spawn);
+    s.to = a;
+    s.p = mid ? glm::mix(s.from, s.to, (float)(0.3 + 0.5 * unitOf(h, 4))) : s.from;
+    s.fwd = glm::normalize(s.to - s.from); s.speed = mid ? s.cruise * 0.6f : (float)num(sub(AI(), "warp"), "postSpeed", 466);
+  } else {   // a trade route past the place (one in five a close fly-by at the engine's own speed)
+    const bool close = unitOf(h, 5) < 0.2;
+    const float a = (float)(unitOf(h, 6) * 6.2831853), y = (float)(unitOf(h, 7) * 2 - 1) * 0.25f;
+    const vec3 way = glm::normalize(vec3(std::cos(a), y, std::sin(a)));
+    vec3 side = glm::normalize(glm::cross(way, vec3(0, 1, 0)));
+    const float off = close ? 373.f + (float)unitOf(h, 8) * 600.f : (float)num(TRD(), "followOffset", 2333) * (float)(0.6 + 0.8 * unitOf(h, 8));
+    const float half = close ? 1166.f + (float)unitOf(h, 9) * 600.f : spawn;
+    const vec3 mid0 = side * off * (unitOf(h, 10) < 0.5 ? 1.f : -1.f) + vec3(0, close ? 140.f : (float)(unitOf(h, 11) * 2 - 1) * 600.f, 0);
+    s.from = mid0 - way * half; s.to = mid0 + way * half;
+    if (close) s.cruise = engine("SPACE_EASY").maxSpeed;
+    s.p = mid ? glm::mix(s.from, s.to, (float)(0.15 + 0.6 * unitOf(h, 12))) : s.from;
+    s.fwd = way; s.speed = mid ? s.cruise : std::min(s.cruise, (float)num(sub(AI(), "warp"), "postSpeed", 466));
+  }
+  s.state = mid ? AiShip::ROUTE : AiShip::WARP_IN; s.t = 0;
+}
+int traders(const AiSwarm& S) { int n = 0; for (const AiShip& s : S.ships) n += alive(s) && s.role == AiShip::TRADER; return n; }
+int mostTraders(const AiSwarm& S, const LevelInfo& info) {
+  const int most = (int)num(TRD(), "max", 15);
+  if (S.station) return std::min(most, 5);   // (three pads for them and two waiting their turn)
+  return std::min(most, std::max(1, (int)spaceTrafficScripted(info, S.place, 0).size() + 2));
+}
+bool padFree(const AiSwarm& S, int pad, int self) {
+  for (const AiShip& o : S.ships) if (o.id != self && alive(o) && o.pad == pad && (onPath(o) || o.state == AiShip::QUEUE)) return false;
+  return true;
+}
+}  // namespace
+
+// ---------------------------------------------------------------- the record
+json AiSwarm::toJson() const {
+  json j = {{"place", place}, {"station", station}, {"clock", clock}, {"seed", std::to_string(seed)}, {"next", nextId}, {"spawn", nextSpawn},
+            {"wanted", wantedTill}, {"police", policeAt}, {"ships", json::array()}};
+  auto v3 = [](vec3 v) { return json::array({std::round(v.x * 100) / 100, std::round(v.y * 100) / 100, std::round(v.z * 100) / 100}); };
+  for (const AiShip& s : ships) {
+    if (!alive(s)) continue;
+    j["ships"].push_back({{"id", s.id}, {"r", (int)s.role}, {"s", (int)s.state}, {"c", s.cls}, {"n", s.name}, {"d", s.design}, {"l", s.look}, {"sd", s.seed},
+                          {"pc", s.pirateColours}, {"pad", s.pad}, {"p", v3(s.p)}, {"f", v3(s.fwd)}, {"v", std::round(s.speed * 10) / 10}, {"u", s.u},
+                          {"t", s.t}, {"w", s.wait}, {"fr", v3(s.from)}, {"to", v3(s.to)}, {"cr", s.cruise}, {"h", s.hull}, {"sh", s.shield},
+                          {"hit", s.hitAt}, {"shot", s.shotAt}, {"hits", s.hits}, {"tk", s.taken}, {"ho", s.hostile}, {"tg", s.target}});
+  }
+  return j;
+}
+bool AiSwarm::fromJson(const json& j, AiSwarm& S) {
+  if (!j.is_object() || !j.contains("ships") || !j["ships"].is_array()) return false;
+  S = AiSwarm();
+  S.place = j.value("place", std::string()); S.station = j.value("station", false); S.clock = j.value("clock", 0.0);
+  S.seed = std::stoull(j.value("seed", std::string("1"))); S.nextId = j.value("next", 1); S.nextSpawn = j.value("spawn", 0.0);
+  S.wantedTill = j.value("wanted", -1.0); S.policeAt = j.value("police", -1.0);
+  auto v3 = [](const json& a) { return a.is_array() && a.size() >= 3 ? vec3(a[0].get<float>(), a[1].get<float>(), a[2].get<float>()) : vec3(0); };
+  for (const json& x : j["ships"]) {
+    AiShip s;
+    s.id = x.value("id", 0); s.role = (AiShip::Role)x.value("r", 0); s.state = (AiShip::State)x.value("s", 0);
+    s.cls = x.value("c", std::string()); s.name = x.value("n", std::string()); s.design = x.value("d", std::string()); s.look = x.value("l", 0); s.seed = x.value("sd", 0);
+    s.pirateColours = x.value("pc", false); s.pad = x.value("pad", -1); s.p = v3(x["p"]); s.fwd = v3(x["f"]); s.speed = x.value("v", 0.f); s.u = x.value("u", 0.f);
+    s.t = x.value("t", 0.0); s.wait = x.value("w", 0.0); s.from = v3(x["fr"]); s.to = v3(x["to"]); s.cruise = x.value("cr", 0.f); s.hull = x.value("h", 0.f); s.shield = x.value("sh", 0.f);
+    s.hitAt = x.value("hit", -1e9); s.shotAt = x.value("shot", 0.0); s.hits = x.value("hits", 0); s.taken = x.value("tk", 0.f); s.hostile = x.value("ho", false); s.target = x.value("tg", -1);
+    if (glm::dot(s.fwd, s.fwd) < 1e-6f) s.fwd = vec3(0, 0, -1);
+    S.ships.push_back(s);
+  }
+  return true;
+}
+bool aiSwarmOf(const LevelInfo& info, const std::string& place, AiSwarm& out) {
+  if (!info.data.is_object() || !info.data.contains("aiships")) return false;
+  const json& j = info.data["aiships"];
+  if (!j.is_object() || j.value("place", std::string()) != place) return false;
+  return AiSwarm::fromJson(j, out);
+}
+
+AiSwarm aiSwarmFor(const LevelInfo& info, const std::string& place, bool station) {
+  AiSwarm S; S.place = place; S.station = station; S.clock = stationClock(info);
+  S.seed = seeds::child(seeds::root((i32)info.seed), seeds::hashStr(place) ^ (u64)(S.clock * 10), Purpose::Ship);
+  S.nextSpawn = S.clock + num(TRD(), "request", 20) * unitOf(S.seed, 900);
+  // the first few already about: at a station two sat on pads and one coming in; round a place half its traffic on its way
+  if (station) {
+    int sat = 0;
+    for (int pad = 0; pad < 4 && sat < 2; pad++) {
+      if (pad == STATION_BUILD_PAD) continue;
+      const u64 h = seeds::child(S.seed, 10 + (u64)pad, Purpose::Ship);
+      AiShip s = newTrader(S, info, h);
+      s.pad = pad; s.state = AiShip::DOCKED; s.u = 1;
+      s.wait = range2(TRD(), "dockWait", unitOf(h, 1), 20, 60); s.t = s.wait * unitOf(h, 2) * 0.8;
+      const DockPose P = dockPath(1.f, pad, -1); s.p = poseMiddle(P); s.fwd = poseNose(P);
+      S.ships.push_back(s); sat++;
+    }
+    AiShip s = newTrader(S, info, seeds::child(S.seed, 20, Purpose::Ship)); startRoute(S, s, seeds::child(S.seed, 21, Purpose::Ship), true); S.ships.push_back(s);
+  } else {
+    const int n = mostTraders(S, info) / 2;
+    for (int i = 0; i < n; i++) { const u64 h = seeds::child(S.seed, 30 + (u64)i, Purpose::Ship); AiShip s = newTrader(S, info, h); startRoute(S, s, h, true); S.ships.push_back(s); }
+  }
+  return S;
+}
+
+// ---------------------------------------------------------------- a step
+void aiSwarmStep(AiSwarm& S, const LevelInfo& info, const AiScene& sc, double dt, std::vector<AiShot>* shots) {
+  S.clock += dt;
+  const Engine E = engine("SPACE_EASY"), EP = engine("SPACE_HARD");
+  const json& W = sub(AI(), "warp");
+  const float fadeIn = (float)num(W, "fadeIn", 2), slowRange = (float)num(TRD(), "slowRange", 2333), slowSpeed = (float)num(TRD(), "slowSpeed", 11.7);
+  const float sepMin = (float)num(AV(), "shipDistance", 23.3);
+  const float range = (float)(700.0 * 7.0 / 6.0);   // (the reference's attack weapon range, 700 m)
+  // ---- new traders (one asked for every 20 s or so, as many as the place's business has)
+  if (S.clock >= S.nextSpawn) {
+    const u64 h = seeds::child(S.seed, (u64)S.nextId * 31 + 7, Purpose::Ship);
+    S.nextSpawn = S.clock + num(TRD(), "request", 20) * (0.6 + 0.8 * unitOf(h, 99));
+    if (traders(S) < mostTraders(S, info)) { AiShip s = newTrader(S, info, h); startRoute(S, s, h, false); S.ships.push_back(s); }
+  }
+  // ---- the police, called: out of a red jump by you
+  if (S.policeAt >= 0 && S.clock >= S.policeAt && sc.you.on) {
+    S.policeAt = -1;
+    const Combat C = combat("police");
+    const json& P = sub(AI(), "police");
+    for (int k = 0; k < (int)num(P, "perTarget", 3); k++) {
+      const u64 h = seeds::child(S.seed, 500 + (u64)S.nextId, Purpose::Ship);
+      AiShip s; s.id = S.nextId++; s.role = AiShip::POLICE; s.hostile = true; s.hull = C.hull; s.shield = C.shield;
+      s.cls = "fighter"; s.look = (int)(h % 16); s.name = pick(POLICE_NAMES, sizeof(POLICE_NAMES) / sizeof(POLICE_NAMES[0]), h >> 8);
+      const vec3 side = glm::normalize(glm::cross(sc.you.fwd, vec3(0, 1, 0)) + vec3(1e-4f));
+      const float out = (float)(466 + unitOf(h, 1) * 700), upw = (float)(116 + unitOf(h, 2) * 466);
+      s.p = s.from = sc.you.at + side * out * (k % 2 ? 1.f : -1.f) + vec3(0, upw, 0) - sc.you.fwd * (float)(k * 120);
+      s.fwd = glm::normalize(sc.you.at - s.p); s.speed = (float)num(W, "postSpeed", 466) * 0.25f;
+      s.state = AiShip::WARP_IN; s.cruise = EP.maxSpeed;
+      S.ships.push_back(s);
+    }
+  }
+  const bool wanted = S.wantedTill >= S.clock;
+  // (your ship at the station's mouth or inside: the tube's yours, no trader starts in or out through it till you're by)
+  const bool tubeBusy = S.station && sc.you.on && sc.you.at.z > mouthZ() - 420.f && sc.you.at.z < (float)ST_HANGAR_Z1 && std::fabs(sc.you.at.x) < 80.f;
+  const double every = num(PRATE(), "shotEvery", 1.6), odds = num(PRATE(), "hitOdds", 0.6);
+  // what they see: your ship (three balls along it), each other, the rocks
+  std::vector<Ball> fixed;
+  if (sc.you.on) {
+    const vec3 F = glm::normalize(sc.you.fwd + vec3(1e-6f));
+    for (float k : {-0.6f, 0.f, 0.6f}) fixed.push_back({sc.you.at + F * (sc.you.along * k), sc.you.lateral + SELF_R});
+  }
+  for (const vec4& r : sc.rocks) fixed.push_back({vec3(r), r.w + SELF_R});
+  for (size_t i = 0; i < S.ships.size(); i++) {
+    AiShip& s = S.ships[i];
+    if (!alive(s)) continue;
+    s.t += dt;
+    // shields back after their wait
+    static const Combat CT = combat("trader"), CPo = combat("police");
+    const Combat& C = s.role == AiShip::POLICE ? CPo : CT;
+    if (S.clock - s.hitAt >= C.delay && s.shield < C.shield) s.shield = std::min(C.shield, s.shield + C.shield / std::max(0.5f, C.recharge) * (float)dt);
+    std::vector<Ball> balls = fixed;
+    for (size_t k = 0; k < S.ships.size(); k++) if (k != i && flying(S.ships[k])) balls.push_back({S.ships[k].p, SELF_R});
+    // police with no one to be after, and hostile traders once it's long over: away
+    if (s.role == AiShip::POLICE && !wanted && s.state == AiShip::ATTACK) { s.state = AiShip::DEPART; s.t = 0; s.to = s.p + s.fwd * 5000.f + vec3(0, 800, 0); s.hostile = false; }
+    if (s.role == AiShip::TRADER && s.hostile && s.target < 0 && S.clock - s.hitAt > 30) { s.hostile = false; s.state = S.station ? AiShip::DEPART : AiShip::ROUTE; s.to = S.station ? s.p + vec3(0, 300, -5000) : s.to; s.t = 0; }
+    // a trader turned on you (or after a pirate), a policeman: attack
+    if ((s.hostile || s.target >= 0) && s.state != AiShip::WARP_IN && s.state != AiShip::WARP_OUT && !(S.station && onPath(s))) s.state = AiShip::ATTACK;
+    switch (s.state) {
+      case AiShip::WARP_IN:
+        if (s.t >= fadeIn) { s.state = (s.hostile ? AiShip::ATTACK : AiShip::ROUTE); s.t = 0; }
+        s.p += s.fwd * s.speed * (float)dt * 0.25f;
+        break;
+      case AiShip::ROUTE: {
+        if (S.station) {   // in along the route, slowing as it nears; at the approach point, to a free pad or waiting
+          const float d = std::fabs(s.p.z - mouthZ());
+          const float want = d < slowRange ? slowSpeed + (s.cruise - slowSpeed) * (d / slowRange) : s.cruise;
+          steer(s, s.to, want, E, &balls, dt);
+          if (glm::length(s.to - s.p) < std::max(30.f, s.speed * (float)dt * 1.5f)) { s.state = AiShip::QUEUE; s.t = 0; }
+        } else {
+          steer(s, s.to, s.cruise, E, &balls, dt);
+          if (glm::dot(s.to - s.p, s.to - s.from) <= 0 || glm::length(s.to - s.p) < 60.f) { s.state = AiShip::WARP_OUT; s.t = 0; }
+        }
+        break;
+      }
+      case AiShip::QUEUE: {   // (holding at the approach point for a pad: the reference's traders ask the station and wait)
+        int pad = -1;
+        for (int k = 0; k < 4 && pad < 0; k++) if (k != STATION_BUILD_PAD && padFree(S, k, s.id)) pad = k;
+        bool first = true;   // (the longest waiting goes in first)
+        for (const AiShip& o : S.ships) if (o.id != s.id && alive(o) && o.state == AiShip::QUEUE && o.t > s.t) first = false;
+        steer(s, s.to + vec3(0, 40.f * (float)(s.id % 3), -60.f * (float)(s.id % 4)), 0.f, E, &balls, dt);
+        if (pad >= 0 && first && !tubeBusy) { s.pad = pad; s.state = AiShip::ENTER; s.u = 0; s.t = 0; }
+        break;
+      }
+      case AiShip::ENTER: case AiShip::LEAVE: {   // along the dock path; in its tube no room to swerve: it holds back for what's ahead
+        const bool in = s.state == AiShip::ENTER;
+        auto at = [&](float u) { return in ? dockPath(u, s.pad, -1) : leavePose(u, s.pad); };
+        const float u0 = s.u;
+        // (its speed along the way: slowing in to the mouth, the tube and pads at the slow speed)
+        const vec3 here = poseMiddle(at(u0));
+        const float d = std::fabs(here.z - mouthZ());
+        const float want = in ? (here.z < mouthZ() ? std::max(slowSpeed * 2.f, slowSpeed + (s.cruise - slowSpeed) * std::min(1.f, d / slowRange)) : slowSpeed)
+                              : (here.z < mouthZ() ? std::min(s.cruise, slowSpeed + 2.f * (float)s.t * slowSpeed) : slowSpeed);
+        const float du = 0.002f;
+        const float dlen = std::max(0.01f, glm::length(poseMiddle(at(std::clamp(u0 + (in ? du : -du), 0.f, 1.f))) - here) / du);
+        float step = want * (float)dt / dlen * (in ? 1.f : -1.f);
+        // what's ahead on its way: your hull, or another ship within a hull's length
+        const float look = std::max(40.f, want * 2.f);
+        const float uAhead = std::clamp(u0 + look / dlen * (in ? 1.f : -1.f), 0.f, 1.f);
+        const vec3 ahead = poseMiddle(at(uAhead));
+        bool hold = sc.you.on && (shipClearance(sc.you, ahead) < 1.3f || shipClearance(sc.you, here) < 1.3f);
+        for (const AiShip& o : S.ships) if (o.id != s.id && alive(o) && o.state != AiShip::DOCKED && glm::length(o.p - ahead) < sepMin * 1.4f && glm::dot(o.p - here, ahead - here) > 0) hold = true;
+        if (hold) step = 0;
+        s.speed = hold ? 0.f : want;
+        s.u = std::clamp(u0 + step, 0.f, 1.f);
+        const DockPose P = at(s.u);
+        s.p = poseMiddle(P); s.fwd = poseNose(P);
+        if (in && s.u >= 1.f) { s.state = AiShip::DOCKED; s.t = 0; s.wait = range2(TRD(), "dockWait", unitOf(S.seed, (u64)s.id * 13), 20, 60); s.speed = 0; }
+        if (!in && s.u <= 0.34f) {
+          s.state = AiShip::DEPART; s.t = 0;
+          s.to = vec3(36.f + (float)(unitOf(S.seed, (u64)s.id * 17) * 2 - 1) * 260.f, s.p.y + 60.f, mouthZ() - (float)num(TRD(), "spawnDistance", 5833));
+        }
+        break;
+      }
+      case AiShip::DOCKED: {   // sat on its pad (the reference's 20-60 s), then out when its way's clear
+        const DockPose P = dockPath(1.f, s.pad, -1); s.p = poseMiddle(P); s.fwd = poseNose(P); s.speed = 0;
+        if (s.t >= s.wait) {
+          const vec3 out = poseMiddle(leavePose(0.85f, s.pad));
+          bool clear = !(sc.you.on && shipClearance(sc.you, out) < 1.3f) && !tubeBusy;
+          for (const AiShip& o : S.ships) if (o.id != s.id && alive(o) && o.state != AiShip::DOCKED && glm::length(o.p - out) < sepMin * 1.4f) clear = false;
+          if (clear) { s.state = AiShip::LEAVE; s.u = 1; s.t = 0; }
+        }
+        break;
+      }
+      case AiShip::DEPART:
+        steer(s, s.to, s.cruise > 0 ? s.cruise : E.maxSpeed, E, &balls, dt);
+        if (s.t > 4 && (glm::length(s.to - s.p) < 200.f || s.t > num(W, "escapeBefore", 10) * 3)) { s.state = AiShip::WARP_OUT; s.t = 0; }
+        break;
+      case AiShip::WARP_OUT:
+        s.p += s.fwd * std::max(s.speed, 200.f) * (float)dt;
+        if (s.t >= 1.0) s.state = AiShip::GONE;
+        break;
+      case AiShip::ATTACK: {   // at you (or a pirate): in on an attack run to the gun's range, circling off when close
+        vec3 tgt = sc.you.at; bool atPirate = false;
+        if (s.target >= 0) {
+          if (s.target < (int)sc.pirates.size() && sc.pirates[(size_t)s.target].x < 1e8f) { tgt = sc.pirates[(size_t)s.target]; atPirate = true; }
+          else { s.target = -1; s.state = s.hostile ? AiShip::ATTACK : AiShip::ROUTE; break; }
+        }
+        if (!atPirate && !sc.you.on) { s.state = AiShip::DEPART; s.to = s.p + s.fwd * 5000.f; s.t = 0; break; }
+        const float d = glm::length(tgt - s.p);
+        const float ang = (float)(S.clock * 0.25 + s.id);
+        const vec3 orbit = tgt + vec3(std::cos(ang), 0.25f, std::sin(ang)) * (range * 0.6f);
+        steer(s, d > range * 0.8f ? tgt : orbit, d > range ? EP.maxSpeed * 1.6f : EP.maxSpeed, s.role == AiShip::POLICE ? EP : E, &balls, dt);
+        // its gun: a shot every so often when in range and facing near enough (the reference's 30 degrees)
+        if (shots && d < range && glm::dot(s.fwd, glm::normalize(tgt - s.p + vec3(1e-4f))) > 0.866f - (atPirate ? 0.f : 0.6f) && S.clock - s.shotAt >= every) {
+          s.shotAt = S.clock;
+          if (unitOf(S.seed, (u64)(S.clock * 10) * 131 + (u64)s.id) < odds) {
+            AiShot sh;
+            if (atPirate) { sh.pirate = s.target; sh.damage = (float)num(sub(sub(AI(), "guns"), "TRADERGUN"), "damage", 40); }
+            else { sh.source = s.role == AiShip::POLICE ? "policeGun" : "pirateGun"; sh.damage = shipSourceDamage(sh.source); }
+            shots->push_back(sh);
+          }
+        }
+        break;
+      }
+      case AiShip::GONE: break;
+    }
+    if (s.state != AiShip::DOCKED && !(S.station && onPath(s))) keepClear(s, sc.you);
+    for (const vec4& r : sc.rocks) { const vec3 d = s.p - vec3(r); const float l = glm::length(d); if (l < r.w + SELF_R && l > 1e-3f) s.p = vec3(r) + d / l * (r.w + SELF_R); }
+  }
+  // ---- never two hulls in one another (out in the open: pushed apart; on the dock paths they hold back instead)
+  for (size_t i = 0; i < S.ships.size(); i++) for (size_t k = i + 1; k < S.ships.size(); k++) {
+    AiShip &a = S.ships[i], &b = S.ships[k];
+    if (!flying(a) || !flying(b)) continue;
+    const bool pa = S.station && onPath(a), pb = S.station && onPath(b);
+    if (pa && pb) continue;
+    vec3 d = b.p - a.p; float l = glm::length(d);
+    if (l >= sepMin) continue;
+    if (l < 1e-3f) { d = vec3(1, 0, 0); l = 1e-3f; }
+    const vec3 n = d / l; const float gap = sepMin - l;
+    if (pa) b.p += n * gap; else if (pb) a.p -= n * gap; else { a.p -= n * gap * 0.5f; b.p += n * gap * 0.5f; }
+  }
+  S.ships.erase(std::remove_if(S.ships.begin(), S.ships.end(), [](const AiShip& s) { return !alive(s); }), S.ships.end());
+}
+
+// ---------------------------------------------------------------- handed out as the traffic
+std::vector<SpaceShip> aiSpaceShips(const AiSwarm& S, double ahead) {
+  std::vector<SpaceShip> out;
+  for (const AiShip& a : S.ships) {
+    if (!alive(a)) continue;
+    SpaceShip s; s.slot = a.id; s.cls = a.cls.empty() ? std::string(a.role == AiShip::POLICE ? "fighter" : "hauler") : a.cls; s.look = a.look;
+    s.pirate = a.pirateColours; s.name = a.name; s.fwd = a.fwd; s.speed = a.speed;
+    s.pos = a.p + a.fwd * a.speed * (float)std::max(0.0, ahead) * (a.state == AiShip::WARP_IN ? 0.25f : 1.f);
+    s.phase = a.state == AiShip::WARP_IN ? SpaceShip::WARP_IN : a.state == AiShip::WARP_OUT ? SpaceShip::WARP_OUT : SpaceShip::CRUISE;
+    s.since = a.t; s.left = a.state == AiShip::WARP_OUT ? std::max(0.0, 1.0 - a.t) : 10.0;
+    out.push_back(s);
+  }
+  return out;
+}
+std::vector<TrafficShip> aiStationShips(const AiSwarm& S, double ahead) {
+  std::vector<TrafficShip> out;
+  for (const AiShip& a : S.ships) {
+    if (!alive(a)) continue;
+    TrafficShip t; t.pad = a.pad < 0 ? 0 : a.pad; t.design = a.design.empty() ? std::string("scout") : a.design; t.seed = a.seed; t.name = a.name;
+    const bool moving = a.state != AiShip::DOCKED && a.speed > 0.01f && !onPath(a);
+    t.pose = poseOf(a.p + (moving ? a.fwd * a.speed * (float)std::max(0.0, ahead) : vec3(0)), a.fwd);
+    t.phase = a.state == AiShip::DOCKED ? TrafficShip::SAT : (a.state == AiShip::LEAVE || a.state == AiShip::DEPART || a.state == AiShip::WARP_OUT) ? TrafficShip::LEAVING : TrafficShip::ARRIVING;
+    t.since = a.t; t.left = a.state == AiShip::DOCKED ? std::max(0.0, a.wait - a.t) : a.state == AiShip::WARP_OUT ? std::max(0.0, 1.0 - a.t) : 10.0;
+    out.push_back(t);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- your shots
+namespace {
+bool swarmHere(Level& lv, AiSwarm& S) {
+  if (!aiSwarmOf(lv.info, shipOrbitKey(lv), S)) return false;
+  return !S.station;   // (a station's traffic isn't shot at from a spacewalk)
+}
+vec3 inRealm(Level& lv, const AiSwarm& S, vec3 p) { return shipRealmMiddle(lv) + vec3(shipPlaceToRealm(lv, S.place, glm::dvec3(p), true)); }
+}  // namespace
+
+bool aiShipRay(Level& lv, vec3 from, vec3 dir, float reach, int& id, vec3& hit) {
+  AiSwarm S;
+  if (!swarmHere(lv, S)) return false;
+  float best = reach; id = -1;
+  for (const AiShip& a : S.ships) {
+    if (!flying(a)) continue;
+    const vec3 c = inRealm(lv, S, a.p), oc = from - c;
+    const float rr = 7.f, b = glm::dot(oc, dir), cc = glm::dot(oc, oc) - rr * rr, disc = b * b - cc;
+    if (disc < 0 || (cc > 0 && b > 0)) continue;
+    const float t = std::max(0.f, -b - std::sqrt(disc));
+    if (t < best) { best = t; id = a.id; }
+  }
+  if (id < 0) return false;
+  hit = from + dir * best;
+  return true;
+}
+
+void aiShipHit(Level& lv, Player& p, int id, float bolt) {
+  if (lv.isRemote()) { contentAction(lv, p, "aiHit", json{{"id", id}, {"d", bolt}}); return; }
+  AiSwarm S;
+  if (!aiSwarmOf(lv.info, shipOrbitKey(lv), S)) return;
+  auto it = std::find_if(S.ships.begin(), S.ships.end(), [&](const AiShip& a) { return a.id == id; });
+  if (it == S.ships.end() || !alive(*it)) return;
+  AiShip& a = *it;
+  // (your bolt in the ship cannon's damage: the base multitool's bolt is the base cannon's shot, sim/ship_damage.h)
+  static const float base = [] { const float b = multitoolStats(multitoolSpec(ItemStack("multitool", 1))).boltDmg; return b > 0 ? b : 4.f; }();
+  const float d = std::clamp(bolt, 0.f, 20.f) / base * shipGunDamage();
+  a.hitAt = S.clock; a.hits++; a.taken += d;
+  if (a.shield > 0) a.shield = std::max(0.f, a.shield - d);   // (the shield holds the hull while it's up)
+  else a.hull -= d;
+  const json& T = TRD();
+  // past what it shrugs off (the reference's six hits, or a hundred of damage): it turns on you; another trader seeing it
+  // (within its sight, ahead of it) and you're wanted: the police come
+  if (a.role == AiShip::TRADER && a.hits > (int)num(T, "ignoreHits", 6) && a.taken >= num(T, "aggroDamage", 100)) {
+    if (!a.hostile && lv.fx) lv.fx->message(p.id, a.name + " turns on you", "warn");
+    a.hostile = true;
+    const json& P = sub(AI(), "police");
+    const float sight = (float)num(P, "witnessSight", 3500), hear = (float)num(P, "witnessHearing", 700);
+    bool seen = false;
+    for (const AiShip& w : S.ships) {
+      if (w.id == a.id || !flying(w) || w.role != AiShip::TRADER) continue;
+      const vec3 d2 = a.p - w.p; const float l = glm::length(d2);
+      if (l < hear || (l < sight && glm::dot(w.fwd, d2 / std::max(l, 1e-3f)) > 0.7071f)) seen = true;
+    }
+    if (seen) {
+      if (S.wantedTill < S.clock && lv.fx) lv.fx->message(p.id, "Seen: you're wanted. The police are coming", "warn");
+      if (S.wantedTill < S.clock && S.policeAt < 0) S.policeAt = S.clock + num(P, "arrive", 5);
+      S.wantedTill = S.clock + num(T, "wantedTime", 20);
+    }
+  }
+  if (a.hull <= 0) {
+    a.state = AiShip::GONE;
+    if (lv.fx) { FxRealmScope fr(lv, REALM_SHIP); const vec3 at = inRealm(lv, S, a.p); lv.fx->particles("explosion", at, 6); lv.fx->sound("explode", at, 400, 1.f, 0.8f); lv.fx->message(p.id, a.name + " breaks apart", "warn"); }
+    const SalvageLoot L = salvageRoll(sub(spacePlacesData(), "pirates").value("loot", std::string("pirate_loot")), seeds::child(S.seed, 7000 + (u64)a.id, Purpose::Loot));
+    for (const ItemStack& s : L.items) giveOrDrop(lv, p, s);
+  }
+  lv.info.data["aiships"] = S.toJson();
+}
+
+// ---------------------------------------------------------------- the host's running of them
+namespace {
+struct AiSystem : LevelSystem {
+  const char* name() const override { return "ai ships"; }
+  void tick(Level& lv, double dt) override {
+    if (lv.isRemote() || !lv.info.rules.is_object() || !lv.info.rules.value("shipStart", false)) return;
+    if (!lv.info.data.is_object() || !lv.info.data.contains("ship") || shipInTransit(lv)) { if (lv.info.data.is_object()) lv.info.data.erase("aiships"); return; }   // (under way: they're left behind)
+    const std::string place = shipOrbitKey(lv);
+    const bool station = stationKind(place, (i32)lv.info.seed) != nullptr;
+    AiSwarm S;   // (the record is theirs: your shots change it between steps, sim/ai_ship.h aiShipHit)
+    if (!aiSwarmOf(lv.info, place, S)) S = aiSwarmFor(lv.info, place, station);
+    S.clock = stationClock(lv.info) - dt;
+    AiScene sc;
+    if (station) shipAvoidInStation(lv, place, sc.you);
+    else {
+      shipAvoidAtPlace(lv, place, sc.you);
+      if (const SpacePlace* P = spacePlace(place, (i32)lv.info.seed); P && P->kind == 'f') {
+        const std::vector<Rock>& R = spaceFieldRocks(*P);
+        for (size_t i = 0; i < R.size(); i++) if (!rockMined(lv.info, P->key, (int)i)) sc.rocks.push_back(vec4(vec3(P->field.centre + glm::dvec3(R[i].at) - P->at), R[i].r));
+      }
+      const PirateRaid R = pirateRaid(lv.info);
+      if (R.on && R.place == place) for (const Pirate& p : R.ships) sc.pirates.push_back(p.hidden || p.down ? vec3(1e9f) : p.pos);
+      // traders join the fight against a raid after a while (the reference's: the traders help)
+      if (R.on && !R.leaving && R.t > 30) {
+        int joined = 0;
+        for (const AiShip& a : S.ships) joined += a.target >= 0;
+        for (AiShip& a : S.ships) {
+          if (joined >= 4) break;
+          if (a.role != AiShip::TRADER || a.hostile || a.target >= 0 || !flying(a)) continue;
+          int best = -1; float bd = 6000;
+          for (size_t k = 0; k < R.ships.size(); k++) if (!R.ships[k].down && !R.ships[k].hidden && glm::length(R.ships[k].pos - a.p) < bd) { bd = glm::length(R.ships[k].pos - a.p); best = (int)k; }
+          if (best >= 0) { a.target = best; joined++; }
+        }
+      } else for (AiShip& a : S.ships) if (a.target >= 0) { a.target = -1; if (a.state == AiShip::ATTACK && !a.hostile) a.state = AiShip::ROUTE; }
+    }
+    std::vector<AiShot> shots;
+    for (double left = dt; left > 1e-6; left -= 0.1) aiSwarmStep(S, lv.info, sc, std::min(0.1, left), &shots);
+    for (size_t k = 0; k < shots.size(); k++) {
+      const AiShot& sh = shots[k];
+      if (sh.pirate >= 0) { pirateDamage(lv, sh.pirate, sh.damage); continue; }
+      const bool shielded = shipHealth(lv).shield > 0;
+      shipDamage(lv, sh.source, sh.damage, seeds::child(S.seed, (u64)(S.clock * 100) + k, Purpose::Ship));
+      if (lv.fx) { FxRealmScope fr(lv, REALM_SHIP); lv.fx->sound(shielded ? "ship_shield_hit" : "ship_hull_hit", shipRealmMiddle(lv), 64, 0.9f, 1.f); }
+    }
+    lv.info.data["aiships"] = S.toJson();
+  }
+};
+}  // namespace
+
+void registerAiShips() {
+  registerLevelSystem([](Level&) -> std::shared_ptr<LevelSystem> { return std::make_shared<AiSystem>(); });
+}
+
+} // namespace dq

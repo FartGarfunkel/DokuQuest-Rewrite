@@ -132,4 +132,57 @@ std::vector<ShellCell> shipShell(const ShipAssembly& a) {
   return v;
 }
 
+struct RoomShape { mshape::Shape s; };
+
+ShipRooms shipRooms(const ShipAssembly& a) {
+  ShipRooms r;
+  for (const PlacedModule& m : a.spine) {
+    if (!m.params.contains("shape")) continue;
+    auto rs = std::make_shared<RoomShape>();
+    if (mshape::shapeFrom(m.params["shape"], (float)m.z, rs->s)) r.rooms.push_back(rs);
+  }
+  return r;
+}
+
+const ShipMount* shipMountOf(const std::string& key) {
+  using M = ShipMount;
+  static const M T[] = {   // (from the props' models: assets/prop_ship.cpp, prop_computers.cpp, prop_ship_fittings.cpp)
+    {"sk_wall_lamp", M::WALL, -0.5f, -0.09f, 0.09f, 0.06f, 0.34f, false, 12},           // (its back plate)
+    {"sk_emergency_beacon", M::WALL, -0.5f, -0.13f, 0.13f, -0.08f, 0.28f, false, 12},
+    {"sk_emergency_beacon_off", M::WALL, -0.5f, -0.13f, 0.13f, -0.08f, 0.28f, false, 12},
+    {"sk_tool_rack", M::WALL, -0.495f, -0.45f, 0.45f, -0.25f, 0.35f, false, 8},
+    {"sk_mission_radar", M::WALL, -0.5f, -0.38f, 0.38f, -0.26f, 0.46f, false, 8},
+    {"breaker_panel", M::WALL, -0.495f, -0.495f, 0.495f, -0.495f, 0.495f, false, 8},   // (its box on the wall)
+    {"sk_wall_terminal", M::WALL, -0.47f, -0.34f, 0.34f, 0.89f, 1.45f, false, 0},      // (the screen's housing over its counter)
+    {"sk_maint_bench", M::WALL, -0.48f, -0.46f, 0.46f, 0.68f, 1.28f, false, 0},        // (its pegboard over the bench)
+    {"ship_fault", M::SET, 0.455f, -0.45f, 0.45f, -0.45f, 0.45f, true, 12},             // (in a wall's cell: a burnt panel's face)
+    {"sk_mended_panel", M::SET, 0.435f, -0.45f, 0.45f, -0.45f, 0.45f, true, 12},
+    {"sk_hanging_lamp", M::CEIL, 0.5f, -0.08f, 0.08f, -0.08f, 0.08f, false, 0},        // (its ceiling plate)
+  };
+  for (const M& m : T) if (key == m.key) return &m;
+  return nullptr;
+}
+
+bool shipInRoom(const ShipRooms& r, vec3 p) {
+  for (const auto& m : r.rooms) if (mshape::insideRoom(m->s, p) || mshape::insideDoor(m->s, p)) return true;
+  return false;
+}
+
+bool shipSurfaceAlong(const ShipRooms& r, vec3 p, vec3 dir, float reach, float& t) {
+  const bool in = shipInRoom(r, p);
+  const vec3 d = in ? dir : -dir;   // (in a room: on to its wall; in the wall: back out to its face)
+  const float step = 0.02f;
+  float a = 0.f;
+  for (float s = step; s <= reach + 1e-4f; s += step) {
+    if (shipInRoom(r, p + d * s) != in) {   // (crossed it between a and s: halve down to it)
+      float lo = a, hi = s;
+      for (int k = 0; k < 12; k++) { const float m = (lo + hi) * 0.5f; (shipInRoom(r, p + d * m) == in ? lo : hi) = m; }
+      t = in ? (lo + hi) * 0.5f : -(lo + hi) * 0.5f;
+      return true;
+    }
+    a = s;
+  }
+  return false;
+}
+
 } // namespace dq

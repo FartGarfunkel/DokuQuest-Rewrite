@@ -5,6 +5,7 @@
 #pragma once
 #include "common/common.h"
 #include "common/fs.h"
+#include "world/placement.h"
 #include <map>
 #include <string>
 #include <vector>
@@ -56,6 +57,7 @@ struct ShipCell { u16 id = 0; u8 meta = 0; };
 struct ShipBuilt {
   std::map<std::tuple<int, int, int>, ShipCell> cells;
   std::map<std::tuple<int, int, int>, json> entities;
+  std::map<std::tuple<int, int, int>, PlaceRec> placed;   // where a fitting sits in its cell (world/placement.h): flush on its wall
 };
 const ShipBuilt& shipBuilt(const std::string& design);
 

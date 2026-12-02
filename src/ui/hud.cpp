@@ -478,6 +478,7 @@ public:
       int b0 = hudPieceBegin(dl); drawBoss(s, dl, z, W); hudPieceEnd(a, dl, b0, "boss");
       drawBottom(s, dl, z, W, H0, vw, vh, eyeWater); drawDebug(s, dl, z);
       drawMinimap(s, dl, z, W);
+      if (!visorHudOn(s)) drawObjective(s, dl, W, H0, z, false);   // (the ship's next step: ui/visor_hud.h; on the glass with a helmet on)
     }
     // dimension name (dimIn 3.2 s)
     double dt = now() - h.dimAt;
@@ -781,6 +782,21 @@ public:
             }
           }
         }
+      }
+      // the reticle (sim/ship_flight.h steerAim, the reference's mouse flight): a stick on the screen, held off the middle as far
+      // as the mouse put it (a pad's stick where it's pushed); the turn grows past the dead ring; a faint line out to it
+      if (I.mode == FlyMode::Space || (I.mode == FlyMode::Air && I.phase != FlyPhase::Takeoff && I.phase != FlyPhase::Landing)) {
+        const ShipPose dp = shipPoseDrawn(*s.level, nowSeconds());
+        const auto& T = shipFlightNums().steer;
+        const float W = (float)s.app.width, H = (float)s.app.height, px = std::max(0.5f, H / 1080.f);
+        const ImVec2 c(W * 0.5f, H * 0.5f);
+        const ImVec2 r(c.x - dp.aimY * T.mouseMaxPx * px, c.y - dp.aimP * T.mouseMaxPx * px);
+        dl->AddCircle(c, T.mouseDeadPx * px, IM_COL32(150, 235, 255, 50), 32, 1.f * z);
+        const float off = std::hypot(r.x - c.x, r.y - c.y);
+        if (off > 2) dl->AddLine(c, r, IM_COL32(150, 235, 255, 38), 2.f * z);
+        const ImU32 rc = off > T.mouseDeadPx * px ? IM_COL32(150, 235, 255, 230) : IM_COL32(150, 235, 255, 140);
+        dl->AddCircle(r, 10 * z, rc, 24, 2 * z);
+        dl->AddCircleFilled(r, 2.2f * z, rc);
       }
       if (I.phase == FlyPhase::PulseCharge) {
         const float bw = rowW * 0.5f, bh = sp * 0.5f;

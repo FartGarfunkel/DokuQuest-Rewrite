@@ -80,7 +80,7 @@ const std::map<std::string, Builder>& builders() {
       {"waste_unit", {prop::wasteUnitP, 1000}},
       {"living_wall", {prop::livingWallP, 1000, vec3(-0.5f), vec3(0.5f, 0.98f, 0.5f)}},
       {"cargo_rack", {prop::cargoRackP, 1400, vec3(-0.5f), vec3(0.5f, 0.92f, 0.5f)}},
-      {"maint_bench", {prop::maintBenchP, 1600, vec3(-0.5f), vec3(0.5f, 0.88f, 0.5f)}},
+      {"maint_bench", {prop::maintBenchP, 1600, vec3(-0.5f), vec3(0.5f, 1.32f, 0.5f)}},
       {"nutrition_unit", {prop::nutritionUnitP, 1200, vec3(-0.5f), vec3(0.5f, 0.84f, 0.5f)}},
       {"refiner_unit", {prop::refinerUnitP, 1200}},
       {"mission_radar", {prop::missionRadarP, 1200, vec3(-0.5f), vec3(0.5f), true}},
@@ -91,11 +91,11 @@ const std::map<std::string, Builder>& builders() {
       {"tablet_clip", {prop::tabletClip, 600, vec3(-0.5f), vec3(0.5f), true}},     // (at the hip: render/char_layer.cpp)
       {"tablet_strap", {prop::tabletStrap, 100, vec3(-0.5f, -1.f, -0.5f), vec3(0.5f), true}},
       {"canopy_bay", {prop::canopyBay, 2400, vec3(-2.75f, -0.5f, -0.3f), vec3(2.75f, 3.6f, 2.7f)}},
-      {"ship_computer", {prop::shipComputerP, 1200}},
-      {"crt_monitor", {prop::crtMonitorP, 1200}},
+      {"ship_computer", {prop::shipComputerP, 1200, vec3(-0.5f), vec3(0.5f, 1.0f, 0.5f)}},
+      {"crt_monitor", {prop::crtMonitorP, 1200, vec3(-0.5f), vec3(0.5f, 1.25f, 0.5f)}},
       {"keyboard_stand", {prop::keyboardStandP, 600}},
-      {"status_kiosk", {prop::statusKioskP, 1200, vec3(-0.5f), vec3(0.5f, 1.05f, 0.5f)}},
-      {"wall_terminal", {prop::wallTerminalP, 1200, vec3(-0.5f), vec3(0.5f, 0.92f, 0.5f)}},
+      {"status_kiosk", {prop::statusKioskP, 1200, vec3(-0.5f), vec3(0.5f, 1.55f, 0.5f)}},
+      {"wall_terminal", {prop::wallTerminalP, 1200, vec3(-0.5f), vec3(0.5f, 1.5f, 0.5f)}},
       {"emergency_beacon", {prop::beaconOnP, 600, vec3(-0.5f), vec3(0.5f), true}},
       {"emergency_beacon_off", {prop::beaconOffP, 600, vec3(-0.5f), vec3(0.5f), true}},
       {"hanging_lantern", {prop::hangingLanternP, 600, vec3(-0.5f), vec3(0.5f), true}},
@@ -141,9 +141,7 @@ const std::map<std::string, Builder>& builders() {
 const std::map<std::string, PropOpening>& openings() {
   static const std::map<std::string, PropOpening> O = [] {
     std::map<std::string, PropOpening> m;
-    auto lid = [](float splitY, float top, float back) {   // a lid above the seam, hinged along its back top edge, thrown back
-      PropOpening o; o.parts = 1; o.splitY = splitY; o.hinge[0] = {vec3(0, top, back), vec3(1, 0, 0), -1.95f}; return o;
-    };
+    auto lid = [](float splitY, float /*top*/, float back) { return lidOpening(splitY, back); };   // (a lid above the seam)
     m["cargo_crate"] = lid(0.22f, 0.36f, -0.44f);
     m["wood_crate"] = lid(0.25f, 0.38f, -0.44f);
     m["bulk_crate"] = lid(0.28f, 0.44f, -0.47f);
@@ -260,11 +258,20 @@ void cutOpening(Kit& K, const PropOpening& o, int part, const PropStore* st) {
 
 } // namespace
 
+PropOpening lidOpening(float splitY, float back) {
+  PropOpening o; o.parts = 1; o.splitY = splitY; o.hinge[0] = {vec3(0, splitY, back), vec3(1, 0, 0), -1.78f}; return o;
+}
 const PropOpening* propOpening(const std::string& name) { auto it = openings().find(name); return it == openings().end() ? nullptr : &it->second; }
 
 mat4 propPartMatrix(const PropOpening& o, int part, float open) {
   const PropHinge& h = o.hinge[std::clamp(part, 0, 1)];
   return glm::translate(mat4(1), h.pivot) * glm::rotate(mat4(1), h.angle * std::clamp(open, 0.f, 1.f), h.axis) * glm::translate(mat4(1), -h.pivot);
+}
+
+mat4 propPartMatrix(const PropOpening& o, int part, float open, float lidBack) {
+  if (o.doors || o.printer || part != 0 || !std::isfinite(lidBack)) return propPartMatrix(o, part, open);
+  PropOpening l = o; l.hinge[0].pivot.z = lidBack;
+  return propPartMatrix(l, 0, open);
 }
 
 u64 propModelsStamp(const TileSet& ts) {

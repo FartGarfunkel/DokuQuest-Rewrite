@@ -1,6 +1,10 @@
 // sim/space_traffic.cpp — see space_traffic.h
 #include "sim/ship_fly.h"
 #include "sim/space_traffic.h"
+#include "sim/traffic_avoid.h"
+#include "sim/ship_damage.h"
+#include "common/fs.h"
+#include "core/tech_modules.h"
 #include "sim/space_places.h"
 #include "sim/station_traffic.h"
 #include "sim/station_kind.h"
@@ -26,8 +30,35 @@ namespace dq {
 
 namespace {
 const json& sub(const json& j, const char* k) { static const json none; return j.is_object() && j.contains(k) ? j[k] : none; }
+double num(const json& j, const char* k, double d);
 const json& TR() { return sub(spacePlacesData(), "traffic"); }
 const json& PR() { return sub(spacePlacesData(), "pirates"); }
+// the ships' own numbers, the reference's (data/space/ai_ships.json, tools/port/ai_ships.py)
+const json& AI() {
+  static const json D = [] { auto j = readJson(dataDir() / "space" / "ai_ships.json"); return j ? *j : json::object(); }();
+  return D;
+}
+// a raider: the reference's pirate (its hull, its strong shield: back in full 8 s after 10 s unhit, and no hull hurt while
+// it holds), measured in the base ship cannon's shots; your multitool's bolt counts as that cannon's shot at the base
+// multitool's damage (sim/ship_damage.h shipGunDamage)
+struct RaiderNums { double hull = 5200, shield = 10000, recharge = 8, delay = 10; bool blocks = true; double gun = 14 * 1.5; };
+const RaiderNums& raider() {
+  static const RaiderNums R = [] {
+    RaiderNums r;
+    const json& c = sub(sub(AI(), "combat"), "pirate");
+    r.hull = num(c, "health", r.hull);
+    const json& s = sub(sub(AI(), "shields"), c.value("shield", std::string("STRONG")).c_str());
+    r.shield = num(s, "health", r.shield); r.recharge = num(s, "recharge", r.recharge); r.delay = num(s, "delay", r.delay);
+    r.blocks = s.is_object() ? s.value("blocksHull", true) : true;
+    r.gun = num(sub(sub(AI(), "guns"), c.value("gun", std::string("AISHIPGUN")).c_str()), "damage", 14) * num(sub(AI(), "pirates"), "extraDamage", 1.5);
+    return r;
+  }();
+  return R;
+}
+float boltToShip(float bolt) {   // (a bolt of yours in the ship cannon's damage)
+  static const float base = [] { const float b = multitoolStats(multitoolSpec(ItemStack("multitool", 1))).boltDmg; return b > 0 ? b : 4.f; }();
+  return bolt / base * shipGunDamage();
+}
 double num(const json& j, const char* k, double d) { return j.is_object() && j.contains(k) && j[k].is_number() ? j[k].get<double>() : d; }
 double lerp2(const json& r, double u, double a, double b) { return r.is_array() && r.size() >= 2 ? r[0].get<double>() + (r[1].get<double>() - r[0].get<double>()) * u : a + (b - a) * u; }
 double u01(u32 h) { return (h & 0xFFFFFF) / 16777216.0; }
@@ -87,7 +118,7 @@ bool spaceShipAssembly(const std::string& cls, int look, ShipAssembly& out) {
   return shipAssemblyProblem(out).empty();
 }
 
-std::vector<SpaceShip> spaceTraffic(const LevelInfo& info, const std::string& place, double ahead) {
+std::vector<SpaceShip> spaceTraffic(const LevelInfo& info, const std::string& place, double ahead, const ShipAvoid* avoid) {
   std::vector<SpaceShip> out;
   if (place.empty() || isStation(place)) return out;
   const json& T = TR();
@@ -134,6 +165,7 @@ std::vector<SpaceShip> spaceTraffic(const LevelInfo& info, const std::string& pl
     s.phase = at < warpIn ? SpaceShip::WARP_IN : fly - at < 1.0 ? SpaceShip::WARP_OUT : SpaceShip::CRUISE;
     s.since = s.phase == SpaceShip::WARP_IN ? at : at - warpIn;
     s.left = fly - at;
+    if (avoid && avoid->on) s.pos = avoidShip(*avoid, s.pos);   // (round your ship, never into it: sim/traffic_avoid.h)
     out.push_back(s);
   }
   return out;
@@ -166,13 +198,15 @@ bool shipOutInSpace(Level& lv) {
 }
 }  // namespace
 
-PirateRaid pirateRaid(const LevelInfo& info, double ahead) {
+double pirateWarnSeconds() { return num(PR(), "warn", 15); }
+
+PirateRaid pirateRaid(const LevelInfo& info, double ahead, const ShipAvoid* avoid) {
   PirateRaid R;
   const json& rec = raidRecC(info);
   const json& on = sub(rec, "on");
   if (!on.is_object()) return R;
   R.on = true;
-  R.t = stationClock(info) + ahead - on.value("start", 0.0);
+  R.t = stationClock(info) + ahead - on.value("start", 0.0) - pirateWarnSeconds();   // (its clock from their coming: the warning before it)
   R.count = on.value("count", 1);
   R.seed = std::stoull(on.value("seed", std::string("1")));
   R.place = on.value("place", std::string());
@@ -202,6 +236,8 @@ PirateRaid pirateRaid(const LevelInfo& info, double ahead) {
     }
     const vec3 next = glm::mix(from, vec3(std::cos(ang + rate * 0.2f) * rad, std::sin((ang + rate * 0.2f) * 0.7f) * rad * tilt + 10.f, std::sin(ang + rate * 0.2f) * rad), close * close * (3 - 2 * close));
     p.pos = pos; p.fwd = glm::length(next - pos) > 1e-3f ? glm::normalize(next - pos) : glm::normalize(-pos + vec3(1e-3f));
+    p.hidden = R.t < 0;   // (the warning: not come yet)
+    if (avoid && avoid->on) p.pos = avoidShip(*avoid, p.pos);   // (their attack runs swerve past your hull, never into it)
     // its shots: every shotEvery seconds through the battle, each a third of a second in flight
     const double every = num(P, "shotEvery", 1.6);
     if (!p.down && !R.leaving && R.t > arrive + 2) {
@@ -224,24 +260,24 @@ bool pirateRaidStart(Level& lv, int count) {
     count = lv0.is_array() && (int)lv0.size() > idx ? lv0[(size_t)idx].get<int>() : 1;
   }
   const u64 seed = seeds::child(seeds::root((i32)lv.info.seed), (u64)(stationClock(lv.info) * 10), Purpose::Ship);
-  rec["on"] = {{"start", stationClock(lv.info)}, {"count", std::clamp(count, 1, 3)}, {"seed", std::to_string(seed)}, {"place", shipOrbitKey(lv)}, {"hits", 0}, {"hull", 0}, {"down", json::array()}, {"hp", json::array()}};
-  for (int i = 0; i < count; i++) rec["on"]["hp"].push_back(num(PR(), "health", 52) + num(PR(), "shield", 26));
-  if (lv.fx) {
-    if (!shipCombatOwnsRaid(lv))   // (flying free the flight hails them: sim/ship_fly.cpp)
-      for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->message(e->id, PR().value("hail", std::string("Pirates!")), "warn");
-    lv.fx->sound("ship_klaxon", shipRealmMiddle(lv), 64, 0.8f, 1.f);
-    lv.fx->sound("ship_jump_out", shipRealmMiddle(lv) + vec3(0, 0, -60), 260, 0.7f, 0.75f);
+  rec["on"] = {{"start", stationClock(lv.info)}, {"count", std::clamp(count, 1, 3)}, {"seed", std::to_string(seed)}, {"place", shipOrbitKey(lv)}, {"hits", 0}, {"hull", 0}, {"down", json::array()}, {"hp", json::array()}, {"sh", json::array()}, {"hitAt", json::array()}};
+  for (int i = 0; i < count; i++) { rec["on"]["hp"].push_back(raider().hull); rec["on"]["sh"].push_back(raider().shield); rec["on"]["hitAt"].push_back(-1e9); }
+  if (lv.fx) {   // (the warning first: the hold scanned; they come after it)
+    for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->message(e->id, PR().value("scan", std::string("Your hold is being scanned")), "warn");
+    lv.fx->sound("ship_warning", shipRealmMiddle(lv), 64, 0.8f, 1.f);
   }
   return true;
 }
 
 bool pirateRay(Level& lv, vec3 from, vec3 dir, float reach, int& pirate, vec3& hit) {
-  const PirateRaid R = pirateRaid(lv.info);
-  if (!R.on || R.place != shipOrbitKey(lv) || shipCombatOwnsRaid(lv)) return false;
+  ShipAvoid hull; hull.on = true; hull.along = 34; hull.lateral = 18;   // (as they're drawn: round your hull)
+  { const ShipPose& fp = shipPoseOf(lv); hull.fwd = fp.mode == FlyMode::Space ? vec3(glm::mat3_cast(fp.q) * glm::dvec3(0, 0, -1)) : vec3(0, 0, -1); }
+  const PirateRaid R = pirateRaid(lv.info, 0, &hull);
+  if (!R.on || R.place != shipOrbitKey(lv) || shipCombatOwnsRaid(lv)) return false;   // (flying free the fight is the ship's own: sim/ship_combat.h)
   const vec3 mid = shipRealmMiddle(lv);
   float best = reach; pirate = -1;
   for (const Pirate& p : R.ships) {
-    if (p.down) continue;
+    if (p.down || p.hidden) continue;
     const vec3 c = mid + vec3(shipPlaceToRealm(lv, R.place, glm::dvec3(p.pos), true)), oc = from - c;   // (flying free: turned with the ship, sim/ship_fly.h)
     const float rr = 7.f;   // (a corvette's reach about its middle)
     const float b = glm::dot(oc, dir), cc = glm::dot(oc, oc) - rr * rr, disc = b * b - cc;
@@ -271,7 +307,14 @@ void pirateHit(Level& lv, Player& p, int i, float damage) {
   if (!hp.is_array() || i < 0 || i >= (int)hp.size()) return;
   json& down = on["down"];
   for (const json& d : down) if (d == i) return;
-  const float left = hp[(size_t)i].get<float>() - std::clamp(damage, 0.f, 20.f);
+  // the shield first (while it holds, the hull isn't touched), then the hull; the shield back 8 s after 10 s unhit
+  const double d = boltToShip(std::clamp(damage, 0.f, 20.f));
+  if (!on.contains("sh") || !on["sh"].is_array() || on["sh"].size() != hp.size()) { on["sh"] = json::array(); on["hitAt"] = json::array(); for (size_t k = 0; k < hp.size(); k++) { on["sh"].push_back(0.0); on["hitAt"].push_back(-1e9); } }
+  json& sh = on["sh"];
+  on["hitAt"][(size_t)i] = stationClock(lv.info);
+  const double shield = sh[(size_t)i].get<double>();
+  if (shield > 0) { sh[(size_t)i] = std::max(0.0, shield - d); if (raider().blocks || shield >= d) return; }
+  const double left = hp[(size_t)i].get<double>() - (shield > 0 ? d - shield : d);
   hp[(size_t)i] = left;
   if (left > 0) return;
   down.push_back(i);
@@ -332,33 +375,47 @@ struct TrafficSystem : LevelSystem {
         if (!on.value("fled", false)) for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP && lv.fx) lv.fx->message(e->id, "The pirates are left behind", "good");
         rec.erase("on"); return;
       }
-      if (shipCombatOwnsRaid(lv)) return;   // (flying free: its raiders are real ships the flight fights: sim/ship_fly.cpp, sim/ship_combat.h)
-      // their shots at the ship: the shields take them first, then the hull (a fault every few hits); the alarm
+      // the warning over: they come out of a red flash
+      if (R.t >= 0 && !on.value("came", false)) {
+        on["came"] = true;
+        if (lv.fx) {
+          for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->message(e->id, PR().value("hail", std::string("Pirates!")), "warn");
+          lv.fx->sound("ship_klaxon", shipRealmMiddle(lv), 64, 0.8f, 1.f);
+          lv.fx->sound("ship_jump_out", shipRealmMiddle(lv) + vec3(0, 0, -60), 260, 0.7f, 0.75f);
+        }
+      }
+      // their shields back by themselves: in full over 8 s, once 10 s have passed unhit
+      if (on.contains("sh") && on["sh"].is_array() && on.contains("hitAt") && on["hitAt"].is_array()) {
+        const double now = stationClock(lv.info);
+        for (size_t k = 0; k < on["sh"].size() && k < on["hitAt"].size(); k++)
+          if (now - on["hitAt"][k].get<double>() >= raider().delay) on["sh"][k] = std::min(raider().shield, on["sh"][k].get<double>() + raider().shield / std::max(0.5, raider().recharge) * dt);
+      }
+      if (shipCombatOwnsRaid(lv)) return;   // (flying free: its raiders are real ships the flight fights: sim/ship_combat.h)
+      // their shots at the ship (the reference's ship gun, a pirate's half again): the shields take them first, then the
+      // hull, and now and then one of the parts that fire may break (sim/ship_damage.h): never the launch thrusters
       int shotsNow = 0;
       for (const Pirate& p : R.ships) if (p.firing && p.shotT > 0.9f) shotsNow++;
       const int beat = (int)std::floor(R.t / num(P, "shotEvery", 1.6));
-      if (shotsNow > 0 && beat != lastShot && !R.leaving) {
+      if (shotsNow > 0 && beat != lastShot && !R.leaving && R.t > 0) {
         lastShot = beat;
         u32 h = hash32((i32)R.seed, beat, 1, 0x9A7);
         for (int k = 0; k < shotsNow; k++, h = hash32((i32)h, k, 2, 0x9A7)) {
           if (u01(h) > num(P, "hitOdds", 0.6)) continue;
-          int hits = on.value("hits", 0) + 1; on["hits"] = hits;
-          const float shield = shipStat(lv, "shield");
-          const bool held = hits <= (int)std::round(shield * 0.5f) + 1;   // (the ship's shields soak the first hits)
-          if (lv.fx) lv.fx->sound(held ? "ship_shield_hit" : "ship_hull_hit", shipRealmMiddle(lv), 64, 0.9f, 1.f);
-          if (held) continue;
-          const int hull = on.value("hull", 0) + 1; on["hull"] = hull;
-          if (lv.fx) lv.fx->sound("explode", shipRealmMiddle(lv), 48, 0.35f, 1.6f);
-          if (hull % std::max(1, (int)num(P, "faultEvery", 6)) == 0 && shipFaultKind(lv).empty()) {
-            const json& F = sub(P, "faults");
-            if (F.is_array() && !F.empty()) shipStartFault(lv, F[(size_t)(h >> 8) % F.size()].get<std::string>());
-          }
+          on["hits"] = on.value("hits", 0) + 1;
+          const bool shielded = shipHealth(lv).shield > 0;
+          const ShipHit H = shipDamage(lv, "pirateGun", (float)raider().gun, seeds::child(R.seed, (u64)beat * 8 + (u64)k, Purpose::Ship));
+          const std::string part = H.broke;
+          if (H.toHull > 0) on["hull"] = on.value("hull", 0) + 1;
+          if (lv.fx) lv.fx->sound(shielded ? "ship_shield_hit" : "ship_hull_hit", shipRealmMiddle(lv), 64, 0.9f, 1.f);
+          if (!part.empty() && lv.fx) lv.fx->sound("explode", shipRealmMiddle(lv), 48, 0.35f, 1.6f);
         }
+        if (shipHealth(lv).hull <= 0 && !on.value("fled", false)) { on["fled"] = true; on["fledAt"] = stationClock(lv.info); }   // (they've had what they came for)
       }
       // their battle over and their interest spent: off they go, with a little of the hold if they got through
       if (R.t > arrive + battle + interest + 6) {
         const int hull = on.value("hull", 0);
-        if (hull > 0 && !on.value("fled", false)) {
+        const bool allDown = on.contains("down") && on["down"].is_array() && (int)on["down"].size() >= on.value("count", 1);
+        if (hull > 0 && !allDown) {
           const std::string took = shipHoldTakeShare(lv, (float)num(P, "takeShare", 0.1));
           for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP && lv.fx)
             lv.fx->message(e->id, took.empty() ? "The pirates break off" : "The pirates break off, with " + took + " from the hold", took.empty() ? "info" : "warn");

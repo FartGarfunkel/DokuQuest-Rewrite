@@ -8,6 +8,7 @@
 #include "sim/events.h"
 #include "sim/crafting.h"
 #include "sim/multitool.h"
+#include "sim/first_hour.h"
 #include "core/registry.h"
 #include "world/world.h"
 #include "world/dims.h"
@@ -32,6 +33,7 @@ std::unordered_map<u32, double> g_scanT;   // (each player's last scan)
 
 // the ore round a player, the best four named with their way and distance (the ore scanner; the Scanner tech: sim/tech.h)
 void scanOresAround(Level& lv, Player& p, int R) {
+  shipRepairPing(lv, p, R);   // (a ship world: the next repair's wreck and metal first, sim/first_hour.h)
   World& w = lv.world(p.realm);
   const ivec3 c(ifloor(p.pos.x), ifloor(p.pos.y + 1), ifloor(p.pos.z));
   struct Find { std::string name; float d; ivec3 at; int worth; };

@@ -88,6 +88,101 @@ struct Kit {
     set(xo, F, z, frame); set(xo, D + 2, z, frame);
     d.lay.airlocks.push_back({xw, D, z});
   }
+  // ---- fittings set flush on the rooms' real surfaces (the owner, 2026-12-02: lamps, beacons and panels floated off the
+  // walls). A measured module's room is its inner loft at 7/6 blocks a metre (gen/module_shape.h), so its walls stand back
+  // of the cells' faces (the hab's about half a block), its chamfers lean and its ceiling is over the cells' tops; a fitting
+  // laid in a cell against one is moved there (world/placement.h: its offset in sixteenths, turned and leaned to the
+  // surface's lie), so it's drawn, bumped into and used where it sits (what each puts to its surface: gen/ship_shell.h).
+  // a fitting's model point (its cell at c, design space; meta its turn) in hull space, through a place record
+  static vec3 fitPoint(ivec3 c, u8 turn, const PlaceRec& r, vec3 mp) {
+    static const float TURN[4] = {0.f, -PI / 2, PI, PI / 2};   // (assets/prop_lowpoly.h propCellMatrix)
+    const mat4 sq = glm::rotate(glm::translate(mat4(1), vec3(0.5f, 0.5f, 0.5f)), TURN[turn & 3], vec3(0, 1, 0));
+    const vec3 local = vec3(placeRecMatrix(r) * sq * vec4(mp, 1));
+    return vec3((float)c.x, (float)(c.y - D), (float)c.z) + local - vec3(0.5f, 0.f, 0.f);   // (hull x: a cell's middle at its x)
+  }
+  // its turn as the prop layer reads it (a six-way machine's front turned to its prop's: assets/prop_lowpoly.h propMeta)
+  u8 fitTurn(BlockId id, u8 meta) const {
+    if (!R.blocks[id].has("facing6")) return meta & 3;
+    static const u8 T6[6] = {0, 0, 2, 0, 1, 3};
+    return T6[std::min(5, meta & 7)];
+  }
+  // the record that sets one flush (empty: no surface found near it)
+  static PlaceRec flushRec(const ShipRooms& rooms, ivec3 c, u8 turn, const ShipMount& m) {
+    PlaceRec none;
+    // its sample points (model space) and the way it goes to its surface
+    std::vector<vec3> pts;
+    vec3 way;   // (model space)
+    if (m.kind == ShipMount::CEIL) {
+      way = vec3(0, 1, 0);
+      for (float x : {m.x0, 0.5f * (m.x0 + m.x1), m.x1}) for (float z : {m.y0, 0.5f * (m.y0 + m.y1), m.y1}) pts.push_back(vec3(x, m.z0, z));
+    } else {
+      way = vec3(0, 0, -1);   // (back toward the wall; set in a wall, its face goes back to the wall's the same way)
+      for (float x : {m.x0, 0.5f * (m.x0 + m.x1), m.x1}) for (float y : {m.y0, 0.5f * (m.y0 + m.y1), m.y1}) pts.push_back(vec3(x, y, m.z0));
+    }
+    const vec3 mid = 0.25f * (pts[0] + pts[2] + pts[6] + pts[8]);
+    // the surface's lie behind its middle: five rays out along its way, the plane through where they meet it
+    const vec3 o = fitPoint(c, turn, none, mid), d = glm::normalize(fitPoint(c, turn, none, mid + way) - o);
+    const vec3 u = glm::normalize(glm::cross(d, std::fabs(d.y) > 0.9f ? vec3(1, 0, 0) : vec3(0, 1, 0))), v = glm::cross(d, u);
+    auto hitAt = [&](vec3 from, vec3& h) { float t; if (!shipSurfaceAlong(rooms, from, d, 2.5f, t)) return false; h = from + d * t; return true; };
+    vec3 h0, hu0, hu1, hv0, hv1;
+    if (!hitAt(o, h0)) return none;
+    vec3 want = d;   // (its way onto the surface: against the surface's normal)
+    if (m.kind != ShipMount::CEIL && hitAt(o + u * 0.12f, hu0) && hitAt(o - u * 0.12f, hu1) && hitAt(o + v * 0.12f, hv0) && hitAt(o - v * 0.12f, hv1)) {
+      vec3 n = glm::cross(hu0 - hu1, hv0 - hv1);
+      if (glm::length(n) > 1e-5f) { n = glm::normalize(n); if (glm::dot(n, d) < 0) n = -n; want = n; }
+    }
+    // its turn and lean: as laid, turned to the surface's lie in plan (a sixteenth of a turn at a time), and (a panel set in
+    // the hull) leaned onto a sloping face too (a degree at a time)
+    std::vector<PlaceRec> turns{PlaceRec{}};
+    if (m.kind != ShipMount::CEIL) {
+      const bool alongX = std::fabs(d.x) > std::fabs(d.z);
+      for (int lean = 0; lean < (m.lean ? 2 : 1); lean++) {
+        PlaceRec best; float bestErr = 1e9f;
+        for (int yaw = -2; yaw <= 2; yaw++) for (int tilt = lean ? -60 : 0; tilt <= (lean ? 60 : 0); tilt++) {   // (the rooms' upper chamfers lean about 49 degrees)
+          PlaceRec r; r.yaw = (u8)((yaw + 16) % 16);
+          (alongX ? r.tiltZ : r.tiltX) = (i8)tilt;
+          vec3 w2 = want; if (!lean) { w2.y = 0; if (glm::length(w2) < 1e-4f) continue; w2 = glm::normalize(w2); }
+          const vec3 dd = glm::normalize(fitPoint(c, turn, r, mid + way) - fitPoint(c, turn, r, mid));
+          const float err = std::acos(std::clamp(glm::dot(dd, w2), -1.f, 1.f)) + 0.002f * (float)(std::abs(yaw) * 8 + std::abs(tilt));   // (the least turn)
+          if (err < bestErr) { bestErr = err; best = r; }
+        }
+        if (std::abs((int)(i8)best.tiltX) + std::abs((int)(i8)best.tiltZ) < 4) best.tiltX = best.tiltZ = 0;   // (a lean of a few degrees: none)
+        if (!(best == PlaceRec{})) turns.push_back(best);
+      }
+    }
+    // then, at each height it may slide to, moved along its way till its nearest point meets the surface: the place where it
+    // sits most wholly on one face (its points' gaps the least apart), the least moved from where it was laid
+    PlaceRec chosen; float chosenCost = 1e9f;
+    for (const PlaceRec& R0 : turns) for (int dy = -m.slide; dy <= m.slide; dy++) {
+      PlaceRec r = R0; r.dy = (i8)dy;
+      const vec3 dd = glm::normalize(fitPoint(c, turn, r, mid + way) - fitPoint(c, turn, r, mid));
+      float lo = 1e9f, hi = -1e9f; bool all = true;
+      for (const vec3& q : pts) { const vec3 p = fitPoint(c, turn, r, q); float t; if (shipSurfaceAlong(rooms, p, dd, 2.f, t)) { lo = std::min(lo, t); hi = std::max(hi, t); } else all = false; }
+      if (!all) continue;
+      const float cost = (hi - lo) + 0.004f * (float)std::abs(dy) + 0.0005f * (float)(std::abs((int)(i8)r.tiltX) + std::abs((int)(i8)r.tiltZ));
+      if (cost >= chosenCost) continue;
+      const vec3 off = dd * lo * 16.f;
+      chosen = r; chosenCost = cost;
+      chosen.dx = (i8)std::lround(off.x); chosen.dy = (i8)(dy + std::lround(off.y)); chosen.dz = (i8)std::lround(off.z);
+    }
+    return chosenCost < 1e8f ? chosen : none;
+  }
+  void flushFittings(const ShipAssembly& A) {
+    const ShipRooms rooms = shipRooms(A);
+    if (rooms.rooms.empty()) return;
+    for (auto& [k, cell] : d.built.cells) {
+      if (!cell.id) continue;
+      const ShipMount* m = shipMountOf(R.blocks[cell.id].key);
+      if (!m) continue;
+      auto [x, y, z] = k;
+      const ivec3 c(x, y, z);
+      // a panel set in a wall only where it is in one (its back in the wall; on the deck it stands as it is)
+      const u8 turn = fitTurn(cell.id, cell.meta);
+      if (m->kind == ShipMount::SET && shipInRoom(rooms, fitPoint(c, turn, PlaceRec{}, vec3(0, 0, -0.3f)))) continue;
+      const PlaceRec r = flushRec(rooms, c, turn, *m);
+      if (!r.empty()) d.built.placed[k] = r;
+    }
+  }
   void finish() {   // the bounds
     ShipLayout& L = d.lay;
     L.lo = ivec3(1 << 20); L.hi = ivec3(-(1 << 20));
@@ -166,14 +261,13 @@ void scout(Design& d, bool c9 = false) {
   // ---- the shell: the scout's modules' cells (gen/ship_shell.h, their templates in data/space/ship_modules.json): each
   // module's deck, its room's air, the invisible cells round it and under its glass, its bulkheads with their round
   // doorways; the hab's doorway an air curtain in its port wall
-  {
-    ShipAssembly A;
-    if (shipAssembly(L.key, 0, A))
-      for (const ShellCell& c : shipShell(A)) {
-        K.set(c.p.x, c.p.y, c.p.z, c.air ? AIR : K.B(c.key.c_str()), c.meta);
-        if (c.doorway) L.doorways.push_back(c.p);
-      }
-  }
+  ShipAssembly A;
+  const bool haveA = shipAssembly(L.key, 0, A);
+  if (haveA)
+    for (const ShellCell& c : shipShell(A)) {
+      K.set(c.p.x, c.p.y, c.p.z, c.air ? AIR : K.B(c.key.c_str()), c.meta);
+      if (c.doorway) L.doorways.push_back(c.p);
+    }
   // ---- the bridge: the wedge cockpit's room (its deck z -9..-5, five wide and three high at its back, two under the
   // windscreen, one in its foot at z -9; z -4 the doorway's short tunnel from the cabin): the captain's seat at z -6
   // facing the windscreen (where the reference's pilot sits, under the side glass's start), the helm console before it
@@ -215,7 +309,7 @@ void scout(Design& d, bool c9 = false) {
   K.set(0, D, 0, "teleporter_pad");
   K.set(2, D, -2, "sk_bunk", 0); K.set(2, D, -3, "sk_bunk", 4);   // (the head toward the bow)
   K.set(2, D + 1, -2, "sk_bunk_top", 0); K.set(2, D + 1, -3, "sk_bunk_top", 4);
-  K.set(2, D, -1, "sk_galley_counter", 1); K.set(2, D + 1, -1, "sk_tool_rack", 1);
+  K.set(2, D, -1, "sk_maint_bench", 1);                      // (the crafting bench: its 3 x 3 grid inlaid in its top, its pegboard of tools up the wall)
   K.set(2, D, 0, "sk_wall_terminal", 1);
   K.set(2, D, 1, "sk_holo_panel", 1);
   K.set(1, D, 1, "sk_crew_seat", 3);                          // (at the terminal and the holo)
@@ -248,9 +342,11 @@ void scout(Design& d, bool c9 = false) {
   // wall (the hull), on the cabin's deck by the pad (the focus) and at its aft end (the cargo), the bridge's deck at its
   // foot (the nav)
   L.faults = {{"couplings", {3, D + 1, 6}}, {"focus", {1, D, -1}}, {"hull", {-3, D + 1, -3}}, {"cargo", {1, D, 3}},
-              {"drive", {0, D + 1, 8}}, {"tank", {-3, D + 2, 9}}, {"nav", {0, D, -9}}, {"jump", {3, D + 2, 9}}};
-  L.hullBlock = "sk_frame";
+              {"drive", {0, D + 1, 8}}, {"tank", {-2, D, 9}}, {"nav", {0, D, -9}}, {"jump", {3, D + 2, 9}}};   // (the tank's on the deck: mended, it's a fuel tank)
+  L.hullBlock = "sk_hull_cell";   // (the hull patched: the wall's own mesh again)
   K.faults();
+  // every fitting on a wall or hung from the ceiling set onto the modules' real surfaces
+  if (haveA) K.flushFittings(A);
   K.finish();
 }
 

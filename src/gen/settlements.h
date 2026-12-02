@@ -28,6 +28,7 @@ struct PlanetRecord;
 struct PlanetAddress;
 
 const json& settleTable();   // data/space/settlements.json
+const json& interiorTable(); // data/space/interiors.json (tools/port/interiors.py): how the rooms are dressed
 
 // a rolled world's settlement numbers on its land ("settlements"), by its record: lived on or not, its main people and
 // the others by its kind of world, its grid; called by rollPlanet after the far life (gen/far_life.h)
@@ -91,6 +92,7 @@ struct SettlePlan {
 };
 // the plan of a site (made once and kept: pure, from the site and the tables)
 std::shared_ptr<const SettlePlan> settlePlan(const SettleSite& s);   // (its own numbers, s.h, come from the world's seed)
+std::shared_ptr<const SettlePlan> settlePlanFresh(const SettleSite& s);   // made anew, not kept (the tests: the same twice)
 
 // a settlement built into whatever part of it a chunk holds: put() keeps to that chunk; ground(x, z) is the land's own
 // top there; top (the chunk's 16 x 16 land heights, may be null) set level under it

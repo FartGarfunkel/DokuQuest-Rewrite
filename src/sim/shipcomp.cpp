@@ -3,6 +3,7 @@
 #include "sim/redstone.h"
 #include "sim/shipcomp_cpu.h"
 #include "sim/shipcomp_font.h"
+#include "sim/ship_damage.h"
 #include "sim/ship.h"
 #include "sim/rooms.h"
 #include "sim/level.h"
@@ -142,7 +143,7 @@ struct BusDev : ShipDevice {
       case 5: return shipInTransit(*lv) ? 1 : 0;
       case 6: return (u16)((int)(lv->info.time / DAY_LEN * 24 + 6) % 24);
       case 7: { u16 n = 0; for (auto& e : lv->entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) n++; return n; }
-      case 8: { const std::string f = shipFaultKind(*lv); return f == "breaker" ? 1 : f == "coil" ? 2 : f == "leak" ? 3 : 0; }   // (a fault in flight)
+      case 8: { if (shipTechDamaged(*lv, "shield")) return 1; if (shipTechDamaged(*lv, "pulse")) return 2; return shipDamagedTech(*lv).empty() ? 0 : 3; }   // (a damaged part, sim/ship_damage.h: 1 the shields, 2 the pulse drive, 3 another)   // (a fault in flight)
       case 9: return (u16)shipKeel(*lv);
       case 32: return r.value("lampsOff", false) ? 0 : 1;
     }

@@ -5,6 +5,7 @@
 #include "gen/dimgens.h"
 #include "gen/ship_realm.h"
 #include "core/registry.h"
+#include "world/chunk.h"
 
 namespace dq {
 
@@ -27,6 +28,11 @@ public:
       auto [x, y, z] = k;
       if (x < bx || x > bx + 15 || z < bz || z > bz + 15) continue;
       c.blockEntities[colIdx(x - bx, y, z - bz)] = e;
+    }
+    for (auto& [k, r] : B.placed) {   // (the fittings set flush on the rooms' real walls: gen/ship_designs.cpp)
+      auto [x, y, z] = k;
+      if (x < bx || x > bx + 15 || z < bz || z > bz + 15 || r.empty()) continue;
+      c.placeRecs[(u16)colIdx(x - bx, y, z - bz)] = r;
     }
   }
   void sample(int wx, int wz, ColumnSample& s) const override {

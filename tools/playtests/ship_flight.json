@@ -1,5 +1,5 @@
 {
- "_comment": "Free flight (sim/ship_fly.h): the mended scout set down on home's ground (/ship touchdown), sat at the helm, the take-off on the jump key, the climb out past the edge into space, the nose on the Moon (/ship fly aim), the pulse drive (jump held), boosting in to the Moon's air, landing held on sneak, up from the helm and down the ramp into the Moon's land. Shots aboard at the helm, in the chase view and outside. Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true, the owner's settings (their keys: sneak on Left Ctrl, sprint on Left Shift).",
+ "_comment": "Free flight (sim/ship_fly.h): the mended scout set down on home's ground (/ship touchdown), sat at the helm, the take-off on the jump key (the hover jets), the climb out past the edge into space on the throttle and boost with the reticle up (the mouse), the nose on the Moon (/ship fly aim), the pulse drive (jump held), boosting in to the Moon's air, landing held on sneak, up from the helm and down the ramp into the Moon's land. Shots aboard at the helm, in the chase view and outside. Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true, the owner's settings (their keys: sneak on Left Ctrl, sprint on Left Shift).",
  "steps": [
   {
    "wait": 30,
@@ -72,6 +72,29 @@
    "flyMode": "air"
   },
   {
+   "do": "release",
+   "key": "Space"
+  },
+  {
+   "do": "press",
+   "key": "W"
+  },
+  {
+   "do": "press",
+   "key": "Left Shift"
+  },
+  {
+   "do": "move",
+   "dx": 0,
+   "dy": -120
+  },
+  {
+   "wait": 2,
+   "do": "move",
+   "dx": 0,
+   "dy": -120
+  },
+  {
    "do": "shot",
    "path": "ff_03_takeoff_chase.png"
   },
@@ -90,13 +113,18 @@
    "path": "ff_05_climb_helm.png"
   },
   {
-   "secs": 16,
+   "untilFly": "space",
+   "max": 40,
    "do": "expect",
    "flyMode": "space"
   },
   {
    "do": "release",
-   "key": "Space"
+   "key": "W"
+  },
+  {
+   "do": "release",
+   "key": "Left Shift"
   },
   {
    "secs": 2,
@@ -155,7 +183,8 @@
    "path": "ff_08_moon_approach_chase.png"
   },
   {
-   "secs": 14,
+   "untilFly": "air",
+   "max": 40,
    "do": "expect",
    "flyMode": "air"
   },
@@ -177,7 +206,8 @@
    "key": "Left Ctrl"
   },
   {
-   "secs": 40,
+   "untilFly": "landed",
+   "max": 60,
    "do": "expect",
    "flyMode": "landed"
   },

@@ -21,7 +21,7 @@ SHAPES = {
     'sk_waste_unit_box': [box(3, 0, 2, 13, 7, 12, LIGHT), box(3, 0, 0, 13, 14, 3, LIGHT)],
     'sk_living_wall_box': [box(0, 0, 0, 16, 6, 6, LIGHT), box(0, 6, 0, 16, 16, 1)],
     'sk_cargo_rack_box': [box(0, 0, 1, 16, 16, 14, LIGHT)],
-    'sk_maint_bench_box': [box(0, 0, 1, 16, 8.6, 15, LIGHT), box(0, 8.6, 0, 16, 16, 1)],
+    'sk_maint_bench_box': [box(0, 0, 1, 16, 16, 15, LIGHT)],   # (its top at a standing worker's height, over its cell's)
     'sk_nutrition_unit_box': [box(0, 0, 1, 16, 8.5, 15, LIGHT), box(0, 8.5, 0, 16, 16, 4, LIGHT)],
     'sk_refiner_unit_box': [box(2, 0, 2, 14, 13, 14, LIGHT)],
     'sk_mission_radar_box': [box(2, 4, 0, 14, 14, 2)],

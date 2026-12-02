@@ -17,6 +17,9 @@
 //                          on a body (in space)
 //   /ship pirates [n]      a pirate raid now, one to three of them (sim/space_traffic.h)
 //   /ship fight [track|free]  the ship's fight: shields, hull, heat, raiders (track: the nose kept on them, for playtests)
+//   /ship travel <place>   set off as the nav table does (a real trip, not arrived at once); /ship calloff: call it off
+//   /ship fix <part>       a damaged part repaired from the bag (half its bill); /ship break <part>: one damaged now
+#include "sim/ship_damage.h"
 #include "sim/ship.h"
 #include "sim/ship_combat.h"
 #include "sim/ship_fly.h"
@@ -87,6 +90,7 @@ void registerShipDebug() {
     if (op == "repair") {
       const int upTo = a.size() >= 2 ? std::max(0, std::atoi(a[1].c_str())) : 99;
       const int done = shipDebugRepair(lv, &p, upTo);
+      if (lv.info.data["ship"].is_object()) { lv.info.data["ship"].erase("damaged"); lv.info.data["ship"].erase("shield"); lv.info.data["ship"].erase("hull"); }   // (every damaged part whole, shields and hull full)
       return "Repairs done: " + std::to_string(done) + " of 8; the tank holds " + std::to_string(shipFuel(lv)) + "/" + std::to_string(shipFuelCap(lv));
     }
     if (op == "fit") {   // the ship refitted to a named assembly (a showcase: data/space/ship_modules.json), its cells laid as the workshop lays them
@@ -133,6 +137,14 @@ void registerShipDebug() {
       char b[200]; snprintf(b, sizeof b, "Shield %.0f/%.0f, hull %.0f/%.0f, heat %.0f%%%s; %d raiders on, %d down; %d bolts fired", C.sh, C.shMax, C.hull, C.hullMax, C.heat * 100, C.hot ? " (overheated)" : "", on, C.downs, C.fired);
       return std::string(b) + (w == "track" ? " - tracking" : w == "free" ? " - free" : "");
     }
+    if (op == "fix" || op == "break") {   // a damaged part repaired from the bag, as the status screen does; or one broken now (sim/ship_damage.h)
+      if (a.size() < 2) { std::string s; for (const std::string& k : shipDamagedTech(lv)) s += (s.empty() ? "" : ", ") + k; return "Usage: /ship " + op + " <launcher|pulse|hyperdrive|shield|weapons>; damaged now: " + (s.empty() ? "none" : s); }
+      if (op == "break") { shipTechBreak(lv, a[1]); return "The " + shipTechName(a[1]) + " is damaged"; }
+      std::string why;
+      return shipTechRepair(lv, p, a[1], &why) ? "The " + shipTechName(a[1]) + " is repaired" : why;
+    }
+    if (op == "calloff") return shipTravelAbort(lv, &p) ? std::string("The trip is called off") : std::string("No trip under way");   // (as the nav's CALL OFF)
+    if (op == "travel" && a.size() >= 2) return shipTravel(lv, p, a[1]) ? "Under way to " + a[1] : std::string("The ship didn't set off");   // (a real trip, waited out)
     if (op == "pirates") {   // a raid now, where the ship is (sim/space_traffic.h)
       const int n = a.size() >= 2 ? std::atoi(a[1].c_str()) : 0;
       return pirateRaidStart(lv, n) ? std::string("Pirates drop out of a red flash") : std::string("No raid: the ship must be out in space (not docked, not under way), with none on already");

@@ -63,6 +63,9 @@ bool doubledHorn(const RigModel& M, const std::string& name);
 void dropDoubles(Build& B);
 // every part not shaped yet, by what it is (call last)
 void shapeRest(Build& B);
+// a kit creature (RigModel::lowPolyAs: tools/port/planet_life.py) after its plan's shaper: its trappings, then anything
+// left, by what it is: none of it stays a box of voxels
+void finishKitCreature(Build& B);
 
 // the farm shapers (creature_lowpoly_farm.cpp), for the looks built on a pig or a cow (a flying pig, a flying cow)
 void shapePig(Build& B);

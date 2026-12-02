@@ -38,10 +38,38 @@ struct ShipFlightNums {
     float thrust = 40, top = 180, boostThrust = 500, boostTop = 1200, brake = 120, coast = 40;
     float yawRate = 0.8f, pitchRate = 0.8f, rollRate = 2, aimMax = 0.6f;
   } space;
+  // the reference's ship engine, one per mode (data "engines": its "space" and "planet" control sets, numbers as it has them):
+  // thrust toward the top speed, fading from falloff x top; a floor it never drops under (pushed back up by minSpeedForce);
+  // boost to its own top; over the top it's braked down; the velocity swings onto the nose (directionBrake); turning bleeds
+  // speed (turnBrake); boosting stiffens the turn (boostingTurnDamp); roll; the roll's own levelling (rollAutoTime); balance
+  struct Engine {
+    float thrustForce = 40, maxSpeed = 180, minSpeed = 1, falloff = 0.7f, minSpeedForce = 5;
+    float boostThrustForce = 500, boostMaxSpeed = 1200, boostFalloff = 0.7f, boostingTurnDamp = 0.1f;
+    float directionBrakeMin = 1, directionBrake = 1.5f, reverseBrake = 0.5f, overspeedBrake = 3, lowSpeedTurnDamper = 1;
+    float turnBrakeMin = 1, turnBrakeMax = 2, turnStrength = 1, rollAmount = 2, rollForce = 1.25f, rollAutoTime = 2;
+    float balanceTimeMin = 0.4f, balanceTimeMax = 4;
+    float followP = 0.1f, followD = 0.05f, followI = 0.15f, followPLimit = 60, followDLimit = 10, followILimit = 1.2f, followIDecay = 0.99f;
+  };
+  Engine spaceEngine, planetEngine;
+  // the steering (the reference's mouse flight): the mouse moves a reticle that works as a stick, dead within mouseDeadPx,
+  // full at mouseMaxPx, an ease-out-expo between; a pad's left stick past padDead. Full stick turns at kTurn x the engine's
+  // turnStrength (pitch; the yaw x turnRudder): kTurn [INFER]. A bank into the yaw (bankDown / bankUp most), levelling
+  // itself (roll levelRollMin..Max degrees, pitch levelPitchMin..Max) over rollAutoTime. Free look 80 / 50 degrees, back in
+  // 0.8 s. Near the land a soft layer pushing up and a hard floor; the nose held up near it. Blocks (x m2b from metres).
+  struct Steer {
+    float kTurn = 2, turnRudder = 0.4f, mouseDeadPx = 30, mouseMaxPx = 450, mouseRadPerPx = 0.0022f, padDead = 0.2f;
+    float bankDown = 45, bankUp = 30, rudderToRollSpace = 0.15f, levelRollMin = 5, levelRollMax = 110, levelPitchMin = -10, levelPitchMax = 45;
+    float freeLookYaw = 80, freeLookPitch = 50, freeLookReturn = 0.8f, thrustSmooth = 0.2f, thrustDecay = 20, linearDamping = 0.01f;
+    float groundSoft = 23.33f, groundSoftForce = 40.83f, groundHard = 5.83f, pitchSoftDown = 25, pitchMaxDown = 50, pitchSoftHeight = 11.67f;
+    float landingMaxSpeed = 93.33f, m2b = 7.f / 6.f;
+  } steer;
   struct Pulse {
     float charge = 2, spool = 0.1f, speedMin = 2000, speedMax = 250000, speedPerBlock = 0.5f;   // speed: the clear space ahead x this
     float stopRadii = 0.15f, stopMin = 1500, exitSpeed = 180, cooldown = 2, cellSeconds = 20;   // drops out this far over a body
     float alignDeg = 10, alignRate = 0.6f;                                                     // a body near the nose draws it in
+    // the reference's (blocks): its speed x the corvette's boost; how far short of a planet's face / anything else it drops
+    // out; no pulse this near a station; out at exitSpeed (exitStation at a station)
+    float speed = 35000, corvetteBoost = 3, marginPlanet = 5833, marginDefault = 2917, minPlanet = 2333, noPulseStation = 2333, exitStation = 583;
   } pulse;
   struct Takeoff { float height = 24, time = 2; } takeoff;
   struct Launch { float charge = 200, cost = 50, regenSeconds = 1440, cellCharge = 400; } launch;   // the launch thrusters' charge
@@ -66,10 +94,12 @@ struct HelmIn {
   float thrust = 0, brake = 0;        // 0..1 (W / S, a pad's triggers or its stick)
   float roll = 0;                     // -1 left .. 1 right
   float up = 0, down = 0;             // 0..1: lift (and take off); down (and, held, land)
-  float aimYaw = 0, aimPitch = 0;     // radians the look turned this step (+ left, + nose up)
+  float aimYaw = 0, aimPitch = 0;     // radians the look turned this step (+ left, + nose up): the reticle moved by the mouse
+  float stickX = 0, stickY = 0;       // a pad's steering stick (-1..1: + right, + nose up): the reticle held out that far
+  bool stick = false;                 // (the pad steers: the reticle is the stick's, not the mouse's)
   bool boost = false, pulse = false, land = false;
   bool fire = false, pad = false;     // the cannon held (attack / the right trigger); the pilot on a pad (its lock-on)
-  bool any() const { return thrust > 0.05f || brake > 0.05f || std::fabs(roll) > 0.05f || up > 0.05f || down > 0.05f || std::fabs(aimYaw) > 1e-4f || std::fabs(aimPitch) > 1e-4f || boost || pulse; }
+  bool any() const { return thrust > 0.05f || brake > 0.05f || std::fabs(roll) > 0.05f || up > 0.05f || down > 0.05f || std::fabs(aimYaw) > 1e-4f || std::fabs(aimPitch) > 1e-4f || fire || std::fabs(stickX) > 0.1f || std::fabs(stickY) > 0.1f || boost || pulse; }
 };
 
 // the ship's hull about its anchor (ship-local: x across, y up from the legs' foot, z toward the stern; the nose is -z)
@@ -89,7 +119,13 @@ struct ShipPose {
   float yaw = 0, pitch = 0, roll = 0; // air / landed (roll > 0 banked right)
   glm::dquat q{1, 0, 0, 0};           // space: the ship's turn into the land frame
   float speed = 0, climb = 0;         // along the nose; the hover's up and down (air)
-  float aimY = 0, aimP = 0;           // the look's turn still to make
+  float aimY = 0, aimP = 0;           // the reticle: where the aim is off the nose (radians, + left, + up), the nose turning onto it
+  vec3 w{0};                          // the turn now (radians a second about the ship's own x pitch, y yaw, z roll)
+  float throttle = 0;                 // the throttle as eased (0..1)
+  // what the thrusters are doing (render/hull_layer.cpp and render/ship_thrust_fx.cpp draw them; guests are sent them):
+  // the main drive's thrust (0 coasting .. 1 full, past 1 boosting), the retro burn braking, the attitude jets' turn
+  // (pitch, yaw, roll -1..1), the hover jets holding her up (take-off, landing)
+  float thr = 0, retro = 0, hover = 0; vec3 rcs{0};
   float t = 0;                        // the phase's own clock
   float gear = 1;                     // legs and ramp: 1 down .. 0 stowed
   float pulseCharge = 0, pulseCool = 0, pulseSpeed = 0;
@@ -141,7 +177,7 @@ void flyAir(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const Ground
             int bandBase, float gravity, float launch, float dt, FlyEvents& ev);
 
 // a body near the ship in space, in the frame body's land frame (blocks)
-struct SpaceBody { std::string key; glm::dvec3 c{0}; double r = 1000; bool landable = false; bool solid = true; };   // solid false: a station or a place in space (the pulse drive stops short of it, nothing else)
+struct SpaceBody { std::string key; glm::dvec3 c{0}; double r = 1000; bool landable = false; bool solid = true; bool station = false; };   // solid false: a station or a place in space (the pulse drive stops short of it, nothing else)
 // the pulse drive's speed with `clear` blocks of clear space ahead
 float pulseSpeedFor(const ShipFlightNums& N, double clear);
 // one step in space: thrust, turning, the pulse drive; entered: low over a landable body (s.entryBody)

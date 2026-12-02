@@ -15,6 +15,7 @@
 #include "sim/player.h"
 #include "sim/crafting.h"
 #include "sim/system_model.h"
+#include "sim/ship_damage.h"
 #include "sim/galaxy_view.h"
 #include "gen/space_bodies.h"
 #include "gen/ship_realm.h"
@@ -146,10 +147,18 @@ void appShip(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
     std::string to = sh.contains("travel") && sh["travel"].is_object() ? sh["travel"].value("to", std::string()) : std::string();
     row("UNDER WAY", std::to_string((int)std::ceil(shipTransitLeft(*lv))) + "S TO " + shortPlace(to), ui.th.hot);
   } else row("AT", shortPlace(shipOrbitKey(*lv)), ui.th.ink);
-  const std::string f = shipFaultKind(*lv);
   const bool blink = std::fmod(ui.time, 0.8) < 0.5;
-  if (!f.empty()) row("FAULT", f == "coil" ? "DRIVE COIL" : f == "leak" ? "FUEL LEAK" : "MAIN BREAKER", blink ? ui.th.warn : ui.th.dim);
-  else row("SYSTEMS", power ? "OK" : "DOWN", power ? ui.th.good : ui.th.warn);
+  const std::vector<std::string> dmg = shipDamagedTech(*lv);
+  if (dmg.empty()) row("SYSTEMS", power ? "OK" : "DOWN", power ? ui.th.good : ui.th.warn);
+  for (const std::string& k : dmg) {   // a damaged part and its REPAIR, touched here: half its build bill from the bag (sim/ship_damage.h)
+    if (y + lh > ui.size.y - 2) break;
+    const float bx = ui.size.x - M - std::max(46.f, ui.textWidth("REPAIR") + 10);
+    ui.text(vec2(M, y), "DAMAGED", blink ? ui.th.warn : ui.th.dim);
+    ui.text(vec2(x2, y), fit(ui, upper(shipTechName(k)), bx - x2 - 4), ui.th.warn);
+    if (ui.button(touchId(("fix-" + k).c_str()), vec2(bx, y - 2), vec2(ui.size.x - M, y + lh - 3), "REPAIR", true))
+      if (Player* pl = playerOf(c)) { shipTechRepairOrSend(*lv, *pl, k); note(st, ui, "REPAIR: " + upper(shipTechBillText(k))); }
+    y += lh;
+  }
   const int done = shipRepairsDone(*lv);
   row("REPAIRS", std::to_string(done) + "/8", ui.th.ink);
   if (bw > 30 && y + 8 < ui.size.y) { ui.bar(vec2(x2, y - 2), vec2(x2 + bw, y + 6), done / 8.f, ui.th.ink); y += 10; }
@@ -217,8 +226,7 @@ void appLog(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
     const long long t = (long long)ui.time;
     for (int i = 0; i < 6; i++) L.push_back({"> " + std::string(CHECKS[(t + i) % 16]), i == 5 ? ui.th.hot : ui.th.dim});
   }
-  const std::string f = shipFaultKind(*lv);
-  if (!f.empty()) L.push_back({"! FAULT: " + std::string(f == "coil" ? "DRIVE COIL" : f == "leak" ? "FUEL LEAK" : "MAIN BREAKER"), ui.th.warn});
+  for (const std::string& k : shipDamagedTech(*lv)) L.push_back({"! DAMAGED: " + upper(shipTechName(k)), ui.th.warn});   // (sim/ship_damage.h)
   L.push_back({std::fmod(ui.time, 1.0) < 0.5 ? "> _" : "> ", ui.th.ink});
   const Rows r = rows(ui, st, vec2(M, y), vec2(ui.size.x - M, ui.size.y - M), (int)L.size(), 15);
   for (int i = r.first; i < (int)L.size() && i < r.first + r.shown; i++) ui.text(vec2(M, y + (i - r.first) * 15), fit(ui, L[(size_t)i].first, ui.size.x - 2 * M - 4), L[(size_t)i].second);
@@ -315,6 +323,11 @@ void appNav(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
     line("FUEL " + std::to_string(d.crawl ? 0 : d.cost) + "  AFTER " + std::to_string(d.crawl ? shipFuel(*lv) : shipFuel(*lv) - d.cost), ui.th.ink);
   }
   if (!d.why.empty()) line(upper(d.why), d.can ? ui.th.accent : ui.th.warn);
+  if (shipInTransit(*lv)) {   // under way: the trip can always be called off (the drive spools down; the ship holds where it set out)
+    const bool off = ui.button(touchId("nav-go"), vec2(cx, ui.size.y - M - 24), vec2(ui.size.x - M, ui.size.y - M), "CALL OFF", true, false, false);
+    if (off) { shipTravelAbortOrSend(*lv, *p); note(st, ui, "TRIP CALLED OFF"); }
+    return;
+  }
   const bool go = ui.button(touchId("nav-go"), vec2(cx, ui.size.y - M - 24), vec2(ui.size.x - M, ui.size.y - M), d.here ? "HERE" : d.crawl ? "CRAWL HOME" : "SET OFF", d.can && !d.here && !c.remote, false, false);
   if (go && !c.remote) { shipTravelOrSend(*lv, *p, d.key); note(st, ui, "COURSE SET: " + upper(d.name)); }   // (a guest's goes to the host)
 }

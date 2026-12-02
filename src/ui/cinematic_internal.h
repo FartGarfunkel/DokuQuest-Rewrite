@@ -21,6 +21,7 @@ struct Scene {
   float fov = 66, roll = 0;
   vec3 rest[2]{};  // where the hands lie at rest (right, left)
   vec3 front{0};   // a station with a front of its own (a furnace): lean in there, wherever you stand
+  bool hasMid = false; vec3 workMid{0};   // a bench's grid's middle on its own top (sim/worktable.h WorkTop): lean over that
   vec3 viewOff{0};     // the eye's offset from bending (cinematicViewOffset)
   float bend = 0;      // seamless first person: how far bent toward the work (0..1, eased)
   bool lean = false;   // the camera leans over the station (Options "Lean the camera over stations"); off: seamless first person

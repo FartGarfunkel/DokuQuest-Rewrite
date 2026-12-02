@@ -18,6 +18,7 @@
 #include "sim/station_dock.h"
 #include "sim/ship_fly.h"
 #include "sim/station_traffic.h"
+#include "sim/traffic_avoid.h"
 #include "render/travel_fx.h"
 #include "sim/system_model.h"
 #include "sim/level.h"
@@ -82,7 +83,8 @@ private:
     // (between the sim's ticks, run on by the frame's own time: smooth at any frame rate)
     const double clock = stationClock(s.level->info);
     if (clock != seenClock) { seenClock = clock; seenAt = f.time; }
-    const auto T = stationTraffic(s.level->info, key, std::clamp(f.time - seenAt, 0.0, 3 * TICK_DT));
+    ShipAvoid me; shipAvoidInStation(*s.level, key, me);   // (they swerve round your ship: sim/traffic_avoid.h)
+    const auto T = stationTraffic(s.level->info, key, std::clamp(f.time - seenAt, 0.0, 3 * TICK_DT), me.on ? &me : nullptr);
     if (T.empty()) return;
     const vec3 eye = vec3(f.cam.pos - f.cam.origin);
     const SkyEnv& e = skyOf(f);

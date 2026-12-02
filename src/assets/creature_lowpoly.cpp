@@ -4,7 +4,8 @@
 // (assets/shaders/voxel.glsl, creature.glsl: face 6, sampled texel-exact); sculpted pieces are planes in one colour
 // (face 7). Both are lit as flat facets.
 #include "assets/creature_lowpoly_build.h"
-#include "assets/creature_lowpoly_small.h"   // (lpc::sm::shapeTrappings: a kit creature's own parts)
+#include "assets/creature_lowpoly_small.h"
+#include "assets/creature_lowpoly_kit.h"   // (lpc::finishKitCreature: a kit creature's own parts)
 #include <cmath>
 #include <algorithm>
 
@@ -433,6 +434,7 @@ static const std::vector<lpc::Species>& speciesList() {
     lpc::smallSpecies(v);
     lpc::monsterSpecies(v);
     lpc::guardianSpecies(v);
+    lpc::importSpecies(v);
     return v;
   }();
   return S;
@@ -443,10 +445,12 @@ static const lpc::Species* speciesFor(const RigModel& M) {
   if (!M.lowPolyAs.empty()) for (const auto& s : speciesList()) if (M.lowPolyAs == s.name && fits(s)) return &s;   // (a kit creature: its plan's shaper)
   if (!M.packBase.empty()) for (const auto& s : speciesList()) if (M.packBase == s.name && fits(s)) return &s;
   for (const auto& s : speciesList()) if (s.prefix && M.key.rfind(std::string(s.name) + "_", 0) == 0 && fits(s)) return &s;
+  for (const auto& s : speciesList()) if (s.anyOfRig && s.rig && M.rig == s.rig) return &s;   // (an imported creature: its own cubed parts)
   return nullptr;
 }
 std::string lowPolySpeciesOf(const RigModel& M) { const lpc::Species* s = speciesFor(M); return s ? s->name : ""; }
-size_t lowPolyCreatureBudget(const RigModel& M) { const lpc::Species* s = speciesFor(M); return s ? s->budget : 0; }
+// (a kit creature carries pieces its plan's own animal has none of, plates, horns, spikes, crystals: its plan's budget and a third)
+size_t lowPolyCreatureBudget(const RigModel& M) { const lpc::Species* s = speciesFor(M); return !s ? 0 : M.lowPolyAs.empty() ? s->budget : s->budget * 4 / 3; }
 bool lowPolyCreatureFor(const RigModel& M, int look) { const lpc::Species* s = speciesFor(M); return s && (look == 1 || s->always); }
 
 // every part built: its planes on the mesh grid (part space, model pixels), its picture
@@ -517,9 +521,11 @@ bool buildLowPolyCreature(const RigModel& M, const std::vector<CreaturePics>& pi
   out.shaped.assign(M.parts.size(), 0);
   out.baby.clear();
   if (!sp) return false;
-  lpc::Build B(M, pics, hidden, out);
+  std::vector<CreaturePics> own;   // (an imported creature's voxel parts: their pictures from their voxels)
+  if (sp->anyOfRig) { own = pics; lpc::importPictures(M, own); }
+  lpc::Build B(M, sp->anyOfRig ? own : pics, hidden, out);
   sp->shape(B);
-  if (!M.lowPolyAs.empty()) lpc::sm::shapeTrappings(B);   // (a kit creature: the parts the kit put on it that its plan's shaper doesn't know)
+  if (!M.lowPolyAs.empty()) lpc::finishKitCreature(B);   // (a kit creature: the parts the kit put on it that its plan's shaper doesn't know)
   finishParts(B, out);
   if (sp->babyHead > 0 && sp->babyLegs > 0) lpc::babyTransforms(M, sp->babyHead, sp->babyLegs, out.baby);
   else if (sp->baby) sp->baby(M, out.baby);   // (a rig of its own kind: the species' own proportions)

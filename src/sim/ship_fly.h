@@ -38,6 +38,9 @@ bool shipOuterXform(Level& lv, ShipXform& out, const ShipPose* pose = nullptr);
 // in space: the sky from where the ship is (its place in the system, turned with it), for render/sky.cpp; place: the body
 // whose land frame it flies in
 bool shipFlightSkyTurn(Level& lv, std::string& place, SkyTurn& out, const ShipPose* pose = nullptr);
+// the frame a ship flies in out in space (a pose's p and q): centred on the body, its axes still in the star system (the
+// body's spin axis up), not turning with the land's day; system -> frame M
+bool shipFlightFrame(const LevelInfo& info, const std::string& key, glm::dvec3& c, glm::dmat3& M, double& r, double ahead = 0);
 
 // ---- the helm ----
 // sitting in the captain's seat aboard (a seat whose block is the helm)

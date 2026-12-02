@@ -35,6 +35,7 @@
 
 #include "sim/tool_bench.h"
 #include "sim/space_places.h"
+#include "sim/ship_damage.h"
 #include "sim/derelict.h"
 #include "core/tech_modules.h"
 #include "common/seeds.h"
@@ -167,28 +168,54 @@ vec3 landingSite(Level& lv, int realm) {
 }
 
 // ---- the debris sites: where the ship's lost parts came down, round where you first beamed down ----
-// shipRec "sites": [{n, x, z, placed, found}]; made once the world's start is known, each built when its land is loaded
+// shipRec "sites": [{n, x, z, placed, found}]; made once the world's start is known, each built when its land is loaded.
+// Their rings are the open-space reference's opening: its crash site 150-600 blocks from the start, its shelter 500-1000;
+// ours stay within that, the first close (a short walk), each next a little further out (the first-hour pass: they were
+// 1,000-3,600 blocks out from the third on, a 1-2 km walk before the ship could fly)
+}  // namespace
+const float SITE_RING[6][2] = {{150, 260}, {200, 340}, {260, 420}, {320, 500}, {400, 600}, {450, 650}};
+bool shipSiteSpot(i32 seed, vec3 spawn, int n, const DimGenerator* g, int& bx, int& bz) {
+  if (n < 1 || n > 6) return false;
+  // somewhere in its ring, on dry land (the land's plan: no water over it), a dozen tries
+  for (int t = 0; t < 12; t++) {
+    const u32 h = hash32((i32)(seed & 0x7fffffff), n, 911 + t, 3);
+    const float ang = (h % 10000) / 10000.f * TAU, d = SITE_RING[n - 1][0] + ((h >> 14) % 1000) / 1000.f * (SITE_RING[n - 1][1] - SITE_RING[n - 1][0]);
+    bx = (int)std::lround(spawn.x + std::sin(ang) * d); bz = (int)std::lround(spawn.z - std::cos(ang) * d);
+    if (!g) break;
+    ColumnSample cs; g->sample(bx, bz, cs);
+    if (cs.water < 0 && cs.height > 0) break;
+  }
+  return true;
+}
+float shipSiteRingMax(int n) { return n >= 1 && n <= 6 ? SITE_RING[n - 1][1] : 0.f; }
 void makeSites(Level& lv) {
   json& rec = shipRec(lv);
-  if (rec.contains("sites") || lv.info.spawn.y < 0) return;
-  json sites = json::array();
-  static const float RING[6][2] = {{180, 520}, {260, 600}, {1000, 1700}, {1200, 2000}, {2000, 3000}, {2400, 3600}};
+  if (lv.info.spawn.y < 0) return;
   const DimGenerator* g = lv.gen ? lv.gen->forDim(DIM_OVERWORLD) : nullptr;
-  for (int n = 1; n <= 6; n++) {
-    // somewhere in its ring, on dry land (the land's plan: no water over it), a dozen tries
-    int bx = 0, bz = 0;
-    for (int t = 0; t < 12; t++) {
-      const u32 h = hash32((i32)(lv.info.seed & 0x7fffffff), n, 911 + t, 3);
-      const float ang = (h % 10000) / 10000.f * TAU, d = RING[n - 1][0] + ((h >> 14) % 1000) / 1000.f * (RING[n - 1][1] - RING[n - 1][0]);
-      bx = (int)std::lround(lv.info.spawn.x + std::sin(ang) * d); bz = (int)std::lround(lv.info.spawn.z - std::cos(ang) * d);
-      if (!g) break;
-      ColumnSample cs; g->sample(bx, bz, cs);
-      if (cs.water < 0 && cs.height > 0) break;
+  if (rec.contains("sites")) {
+    // a world whose sites were made on the old far rings: the ones not yet built (nobody has been near) come in to the
+    // new rings, once; the ones built or found stay where they are
+    if (rec.value("sitesV", 0) >= 2 || !rec["sites"].is_array()) return;
+    rec["sitesV"] = 2;
+    for (json& s : rec["sites"]) {
+      const int n = s.value("n", 0);
+      if (s.value("placed", false) || s.value("found", false) || n < 1 || n > 6) continue;
+      const float d = std::hypot(s.value("x", 0) - lv.info.spawn.x, s.value("z", 0) - lv.info.spawn.z);
+      if (d <= shipSiteRingMax(n) * 1.25f) continue;
+      int bx = 0, bz = 0;
+      if (shipSiteSpot((i32)lv.info.seed, vec3(lv.info.spawn), n, g, bx, bz)) { s["x"] = bx; s["z"] = bz; }
     }
+    return;
+  }
+  json sites = json::array();
+  for (int n = 1; n <= 6; n++) {
+    int bx = 0, bz = 0;
+    shipSiteSpot((i32)lv.info.seed, vec3(lv.info.spawn), n, g, bx, bz);
     sites.push_back({{"n", n}, {"x", bx}, {"z", bz}, {"placed", false}, {"found", false}});
   }
-  rec["sites"] = sites;
+  rec["sites"] = sites; rec["sitesV"] = 2;
 }
+namespace {
 json* siteOf(Level& lv, int n) {
   json& rec = shipRec(lv);
   if (!rec.contains("sites")) return nullptr;
@@ -315,6 +342,7 @@ void writeStatus(Level& lv) {
 }
 
 u8 roomFacing(World& w, ivec3 p);   // (below)
+void setKeepingPlace(World& w, int x, int y, int z, BlockId id, u8 meta);   // (below)
 // a repair done: the panel becomes working kit, what it brings back comes back
 void finishRepair(Level& lv, Player& p, const Repair& r) {
   World& w = lv.world(REALM_SHIP);
@@ -323,7 +351,7 @@ void finishRepair(Level& lv, Player& p, const Repair& r) {
   const ivec3 spot = spotOf(lv, r);
   const vec3 at = vec3(spot.x + 0.5f, b + spot.y + 0.5f, spot.z + 0.5f);
   const BlockId fixed = reg().blockId(r.fixed == "@hull" ? Ly.hullBlock : r.fixed);   // ("@hull": the design's own plating)
-  w.setBlock(spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"), fixed ? roomFacing(w, ivec3(spot.x, b + spot.y, spot.z)) : 0);
+  setKeepingPlace(w, spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"), fixed ? roomFacing(w, ivec3(spot.x, b + spot.y, spot.z)) : 0);
   shipRec(lv)["level"] = r.n;
   if (r.key == "couplings") {   // full power: the last lamps
     const BlockId lit = reg().blockId(Ly.litLamp) ? reg().blockId(Ly.litLamp) : reg().blockId("sea_lantern");
@@ -376,6 +404,19 @@ std::string stillNeeds(Level& lv, Player& p, const Repair& r) {
   for (auto& [k, c] : r.needs) { const int have = bags.count(k); if (have < c) missing += std::string(missing.empty() ? "" : ", ") + std::to_string(c - have) + " " + itemLabel(k); }
   return missing;
 }
+}  // namespace
+bool shipNextRepair(Level& lv, Player* p, RepairNext& out) {
+  const Repair* r = nextRepair(lv);
+  if (!r) return false;
+  out = RepairNext{};
+  out.n = r->n; out.key = r->key; out.name = r->name; out.part = r->part; out.locked = r->locked; out.site = r->site;
+  Bags bags{p ? &p->inv : nullptr, nullptr};
+  out.partHeld = r->part.empty() || (p && bags.count(r->part) >= 1);
+  if (json* s = siteOf(lv, r->site)) { out.siteKnown = true; out.siteFound = s->value("found", false); out.siteAt = ivec3(s->value("x", 0), s->value("y", 0), s->value("z", 0)); }
+  for (auto& [k, c] : r->needs) { const int have = p ? bags.count(k) : 0; if (have < c) out.missing.push_back({k, c - have}); }
+  return true;
+}
+namespace {
 // fuel cells from your hand into the tank (or, while it's cracked, its reserve bay)
 void pourFuel(Level& lv, Player& p, ivec3 at) {
   int fuel = shipFuel(lv);
@@ -403,6 +444,14 @@ u8 roomFacing(World& w, ivec3 p) {
 }
 // an emergency light lit or out (out: the design's dark beacon, or gone), a beacon facing off the wall beside it (its back
 // to the wall: meta 0..3 the wall toward -z, +x, +z, -x)
+// a fitting swapped for another of its shape where it stands (a lamp lit or out, a panel mended): it keeps its place in its
+// cell (world/placement.h: set flush on its wall, gen/ship_designs.cpp), which a block's change would clear
+void setKeepingPlace(World& w, int x, int y, int z, BlockId id, u8 meta) {
+  const PlaceRec* r = w.placeRec(x, y, z);
+  const PlaceRec keep = r ? *r : PlaceRec{};
+  w.setBlock(x, y, z, id, meta);
+  if (!keep.empty() && id && reg().block(id).has("lowpoly")) w.setPlaceRec(x, y, z, keep);
+}
 void setEmergency(World& w, const ShipLayout& Ly, ivec3 e, bool lit) {
   const int b = dimBase(DIM_OVERWORLD);
   const std::string& key = lit ? Ly.emergencyLamp : Ly.emergencyOff;
@@ -412,7 +461,7 @@ void setEmergency(World& w, const ShipLayout& Ly, ivec3 e, bool lit) {
     static const ivec3 N[4] = {{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}};
     for (u8 k = 0; k < 4; k++) if (reg().tOpaque[w.getBlock(e.x + N[k].x, b + e.y, e.z + N[k].z)]) { meta = k; break; }   // (the wall, not a crate)
   }
-  w.setBlock(e.x, b + e.y, e.z, id, meta);
+  setKeepingPlace(w, e.x, b + e.y, e.z, id, meta);
 }
 // an emergency light's place still holds one (lit or out, or the old red torch an older ship has), or nothing: a light
 // the crew broke or built over is left alone
@@ -452,7 +501,7 @@ void upgradeKit(Level& lv) {
     if (r.n > shipLevel(lv) || r.fixed.empty() || r.fixed == "@hull") continue;
     const ivec3 s = spotOf(lv, r), g(s.x, b + s.y, s.z);
     const BlockId c = w.getBlock(g.x, g.y, g.z), now = reg().blockId(r.fixed);
-    if (now && c != now && (c == oldA || c == oldB || c == oldC)) w.setBlock(g.x, g.y, g.z, now, roomFacing(w, g));
+    if (now && c != now && (c == oldA || c == oldB || c == oldC)) setKeepingPlace(w, g.x, g.y, g.z, now, roomFacing(w, g));
   }
   if (Ly.key != "scout") return;
   const int D = SHIP_DECK_Y;
@@ -462,6 +511,42 @@ void upgradeKit(Level& lv) {
   auto turn = [&](ivec3 p, const char* key, u8 meta) { if (w.getBlock(p.x, b + p.y, p.z) == reg().blockId(key)) w.setBlock(p.x, b + p.y, p.z, reg().blockId(key), meta); };
   turn(Ly.fabricator, "fabricator", 5); turn(Ly.breaker, "breaker_panel", 5);   // (six-way: their fronts toward +x, into the room)
   turn(ivec3(-3, D, 8), "fuel_tank", 3); turn(ivec3(3, D, 8), "life_support", 1);
+}
+
+// a scout built before its fittings were set onto its rooms' real walls (the owner, 2026-12-02): once, the first time it's
+// loaded, each fitting the design sets flush (gen/ship_designs.cpp, ShipBuilt::placed) takes its place where it still
+// stands as built; the galley counter becomes the maintenance bench (its own pegboard: the tool rack over it goes); the
+// tank's burnt panel (or the tank it was mended into), set in the stern's wall at head height, goes to the deck below it
+// beside the other tank; the hull's patch is the wall's own mesh again
+void upgradeFit(Level& lv) {
+  json& rec = shipRec(lv);
+  if (rec.value("fitV1", false)) return;
+  rec["fitV1"] = true;
+  const ShipLayout& Ly = layout(lv);
+  if (Ly.key != "scout" && Ly.key != "scout_c9") return;
+  World& w = lv.world(REALM_SHIP);
+  const int b = dimBase(DIM_OVERWORLD), D = SHIP_DECK_Y;
+  auto id = [](const char* k) { return reg().blockId(k); };
+  if (w.getBlock(2, b + D, -1) == id("sk_galley_counter")) {
+    w.setBlock(2, b + D, -1, id("sk_maint_bench"), 1);
+    if (w.getBlock(2, b + D + 1, -1) == id("sk_tool_rack")) w.setBlock(2, b + D + 1, -1, AIR);
+  }
+  const BlockId tank = w.getBlock(-3, b + D + 2, 9);
+  if ((tank == id("ship_fault") || tank == id("fuel_tank")) && w.getBlock(-2, b + D, 9) == AIR) {
+    if (const json* e = w.blockEntity(-3, b + D + 2, 9)) { const json keep = *e; w.setBlockEntity(-2, b + D, 9, keep); w.setBlockEntity(-3, b + D + 2, 9, nullptr); }
+    w.setBlock(-2, b + D, 9, tank, roomFacing(w, ivec3(-2, b + D, 9)));
+    w.setBlock(-3, b + D + 2, 9, id("sk_hull_cell"));
+  }
+  if (w.getBlock(-3, b + D + 1, -3) == id("sk_frame")) w.setBlock(-3, b + D + 1, -3, id("sk_hull_cell"));
+  const ShipBuilt& B = shipBuilt(Ly.key);
+  for (auto& [k, r] : B.placed) {
+    auto [x, y, z] = k;
+    const auto it = B.cells.find(k);
+    if (it == B.cells.end()) continue;
+    const BlockId now = w.getBlock(x, b + y, z), was = it->second.id;
+    const bool kin = now == was || (reg().block(now).has("lowpoly") && reg().block(was).has("lowpoly") && reg().block(now).str("shape") == reg().block(was).str("shape"));   // (lit or out, burnt or mended)
+    if (kin) w.setPlaceRec(x, b + y, z, r);
+  }
 }
 
 // the main breaker thrown: the first lamps come up white, the red emergency lights go out, the status board says so
@@ -552,14 +637,11 @@ void beamDown(Level& lv, Player& p) {
   lv.fx->message(p.id, "Beamed down", "rare");
 }
 
-// ---- faults in flight (docs/research/SPACE_IDEAS_2.md f.5): now and then a trip brings one, each a single clear task for
-// whoever's aboard, each stopping only its own system till it's seen to. Never deadly. shipRec "fault": {kind, at, t}
-//   breaker: the main breaker trips: the lights go, the red emergency lights come on, the drive stalls. Throw it again.
-//   coil: a drive coil sparks: the drive stalls. A ship's wrench on the drive's panel.
-//   leak: the fuel line leaks: a cell lost every few seconds. Use the fuel tank to shut its valve.
+// ---- the old faults in flight (the breaker, the drive coil, the fuel leak) are gone: the reference's ships never stall, a
+// hit or a bump breaks one listed part instead (sim/ship_damage.h). A save that still has one turns it into the part it was
+// (shipFaultMigrate). shipRec "fault" is only ever read now, to turn it.
 const json* shipFault(Level& lv) { const json& r = shipRec(lv); return r.contains("fault") && r["fault"].is_object() ? &r["fault"] : nullptr; }
 std::string faultKind(Level& lv) { const json* f = shipFault(lv); return f ? f->value("kind", std::string()) : std::string(); }
-bool faultStalls(Level& lv) { const std::string k = faultKind(lv); return k == "breaker" || k == "coil"; }
 void tellAboard(Level& lv, const std::string& m, const char* tone) { for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->message(e->id, m, tone); }
 void lampsTo(Level& lv, bool on) {   // the lamps the repairs have earned, on or dark; the emergency lights the other way
   World& w = lv.world(REALM_SHIP);
@@ -571,56 +653,6 @@ void lampsTo(Level& lv, bool on) {   // the lamps the repairs have earned, on or
   for (int i = 0; i < n && i < (int)Ly.lamps.size(); i++) w.setBlock(Ly.lamps[i].x, b + Ly.lamps[i].y, Ly.lamps[i].z, on ? lit : dark);
   for (auto& e : Ly.emergency) if (emergencySpot(w, Ly, e)) setEmergency(w, Ly, e, !on);
 }
-void startFault(Level& lv, const std::string& kind) {
-  const ShipLayout& Ly = layout(lv);
-  ivec3 at = Ly.breaker;
-  if (kind == "coil") { auto it = Ly.faults.find("drive"); if (it != Ly.faults.end()) at = it->second; }
-  if (kind == "leak") { auto it = Ly.faults.find("tank"); if (it != Ly.faults.end()) at = it->second; }
-  shipRec(lv)["fault"] = {{"kind", kind}, {"at", {at.x, at.y, at.z}}, {"t", 0.0}};
-  if (kind == "breaker") lampsTo(lv, false);
-  const vec3 pos(at.x + 0.5f, dimBase(DIM_OVERWORLD) + at.y + 0.5f, at.z + 0.5f);
-  // the fault's own sound where it happens (the alarms after it are each crewmate's: audio/ship_director.cpp, read from the
-  // record): the breaker's bang and the power spinning down; the coil's sparks; the fuel line's hiss. The drive stalls.
-  if (kind == "breaker") shipSound(lv, "ship_power_down", pos, 48);
-  else if (kind == "coil") shipSound(lv, "ship_sparks", pos, 20);
-  else shipSound(lv, "ship_leak_hiss", pos, 16);
-  if (kind != "leak") shipSound(lv, "ship_engine_stall", drivePos(lv), 64);
-  tellAboard(lv, kind == "breaker" ? "A bang from the engine room: the main breaker has tripped. The drive has stalled: throw the breaker again." :
-                 kind == "coil" ? "Sparks from the drive: a coil has shorted and the drive has stalled. A ship's wrench on the drive's panel will set it right." :
-                                  "A hiss from the fuel line: it's leaking, a cell every few seconds. Use the fuel tank to shut its valve.", "warn");
-  writeStatus(lv);
-}
-void clearFault(Level& lv, Player& p, const std::string& what) {
-  const std::string kind = faultKind(lv);
-  shipRec(lv).erase("fault");
-  if (kind == "breaker") lampsTo(lv, true);
-  writeStatus(lv);
-  tellAboard(lv, p.name + " " + what + (underWay(lv) ? " The ship is under way again." : ""), "good");
-  // the fix's own sound: the breaker thrown and the power back up; the coil mended; the valve shut. Under way, the drive
-  // starts again
-  if (kind == "breaker") { shipSound(lv, "ship_breaker", p.pos, 24); shipSound(lv, "ship_power_up", p.pos, 48); }
-  else if (kind == "coil") shipSound(lv, "ship_repair_done", p.pos, 24);
-  else shipSound(lv, "ship_valve", p.pos, 16);
-  if (kind != "leak" && underWay(lv)) shipSound(lv, "ship_engine_start", drivePos(lv), 64);
-}
-// a fault's sparks, hiss and alarm while it lasts; the leak's fuel lost
-void faultTick(Level& lv, double dt) {
-  const json* f = shipFault(lv); if (!f) return;
-  json& F = shipRec(lv)["fault"];
-  const double t = F.value("t", 0.0) + dt; F["t"] = t;
-  const std::string kind = F.value("kind", std::string());
-  const json& a = F["at"];
-  const vec3 pos(a[0].get<int>() + 0.5f, dimBase(DIM_OVERWORLD) + a[1].get<int>() + 0.5f, a[2].get<int>() + 0.5f);
-  const int beat = (int)(t * 2), was = (int)((t - dt) * 2);
-  if (beat == was) return;   // (twice a second)
-  if (kind == "coil") { lv.fx->particles("crit", pos, 10); shipSound(lv, "ship_sparks", pos, 16, 0.8f); }
-  if (kind == "breaker") lv.fx->particles("smoke", pos, 3);
-  if (kind == "leak") {
-    lv.fx->particles("cloud", pos + vec3(0, 0.6f, 0), 4);
-    if (beat % 2 == 0) shipSound(lv, "ship_leak_hiss", pos, 14, 0.8f);
-    if (beat % 12 == 0) { json& R = shipRec(lv); const int fu = R.value("fuel", 0); if (fu > 0) { R["fuel"] = fu - 1; writeStatus(lv); } }   // (a cell every six seconds)
-  }
-}
 
 struct ShipSystem : LevelSystem {
   const char* name() const override { return "ship"; }
@@ -630,9 +662,10 @@ struct ShipSystem : LevelSystem {
     json& rec = shipRec(lv);
     if (!rec.contains("travel") || !rec["travel"].is_object()) return;
     json& T = rec["travel"];
-    if (faultStalls(lv)) return;   // (the drive stalled: the trip waits for the fault to be seen to)
+    // a trip always runs on to its end (the reference's drives never strand you mid-way, and nothing aboard stops one): a
+    // save from before, its drive stalled mid-trip by an old fault, simply goes on (its fault turned into a damaged part)
+    if (T.contains("faultAt") || T.contains("faultT")) { T.erase("faultAt"); T.erase("faultT"); }
     const double t = T.value("t", 0.0) + dt, cruise = T.value("cruise", 20.0);
-    if (T.contains("faultAt") && T["faultAt"].is_string() && t >= T.value("faultT", 1e9)) { const std::string k = T["faultAt"].get<std::string>(); T.erase("faultAt"); startFault(lv, k); }
     T["t"] = t;
     const std::string to = T.value("to", std::string("home"));
     auto tellAboard = [&](const std::string& m, const char* tone) { for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) lv.fx->message(e->id, m, tone); };
@@ -643,6 +676,7 @@ struct ShipSystem : LevelSystem {
     }
     if (t >= 3 + cruise) {
       const bool jumped = T.value("jump", false);   // (read before the trip's record goes)
+      if (jumped) rec["jumps"] = rec.value("jumps", 0) + 1;   // (the story's "Past the Rim": sim/rpg.cpp)
       rec["orbit"] = to; rec.erase("travel");
       galaxyMarkVisited(galaxyRec(lv), galaxySystemKeyOf(to), lv.info.day);   // (the galaxy map marks it)
       shipSound(lv, jumped ? "ship_jump_out" : "ship_arrive", drivePos(lv), 80);
@@ -691,10 +725,10 @@ struct ShipSystem : LevelSystem {
     if ((siteT -= dt) <= 0) { siteT = 0.5; sites(lv); }
     if ((sparkT -= dt) <= 0) { sparkT = 0.7; sparks(lv); }
     tripTick(lv, dt);
-    faultTick(lv, dt);
     commissionTick(lv);
     if (!lv.info.data.value("ship", json::object()).value("lightsKit", false) && shipLoaded(lv)) upgradeLights(lv);
     if (!lv.info.data.value("ship", json::object()).value("kitV2", false) && shipLoaded(lv)) upgradeKit(lv);
+    if (!lv.info.data.value("ship", json::object()).value("fitV1", false) && shipLoaded(lv)) upgradeFit(lv);
     for (auto& e : lv.entities()) {
       if (!e || e->removed || !e->isPlayer()) continue;
       Player& p = *static_cast<Player*>(e.get());
@@ -789,27 +823,29 @@ bool shipUse(UseCtx& u) {
       return true;
     }
   }
-  // a fault's fix, at its own place: the breaker thrown, the drive's coil with a wrench, the fuel line's valve shut
-  if (u.hasHit() && p.realm == REALM_SHIP && shipFault(lv)) {
-    const json& a = (*shipFault(lv))["at"];
-    if (ivec3(u.hit.x, u.hit.y - dimBase(DIM_OVERWORLD), u.hit.z) == ivec3(a[0].get<int>(), a[1].get<int>(), a[2].get<int>())) {
-      if (lv.isRemote()) return true;
-      const std::string k = faultKind(lv);
-      if (k == "coil") {
-        const ItemDef* h = !p.held().empty() ? reg().item(p.held().id) : nullptr;
-        if (!h || !h->has("shipWrench")) { lv.fx->message(p.id, "It wants a ship's wrench (the fabricator makes them)"); return true; }
-        if (!p.creative()) { p.held().d++; if (p.held().d >= (int)h->num("durability", 64)) p.held().clear(); }
-        clearFault(lv, p, "puts a wrench to the drive's coil: the sparks stop.");
-      } else if (k == "leak") clearFault(lv, p, "shuts the valve on the fuel line: the leak stops.");
-      else clearFault(lv, p, "throws the main breaker back: the lights are up.");
-      return true;
+  // a damaged part (sim/ship_damage.h) repaired by hand at the drive (its core or its panel; the jump coil's panel for the
+  // coil): half its build bill from the bag, empty-handed or holding some of it. The ship's status screen and /ship fix do
+  // the same from anywhere
+  if (u.hasHit() && p.realm == REALM_SHIP && !shipDamagedTech(lv).empty()) {
+    const BlockDef& hb = reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z));
+    const Repair* at = repairAt(lv, u.hit);
+    const bool coil = at && at->key == "jump", drive = !coil && (hb.key.rfind("sk_drive_", 0) == 0 || (at && at->key == "drive"));
+    std::string part;
+    if (coil || drive) for (const std::string& k : shipDamagedTech(lv)) if ((k == "hyperdrive") == coil) { part = k; break; }
+    if (!part.empty()) {
+      const std::map<std::string, int> bill = shipTechRepairBill(part);
+      if (p.held().empty() || bill.count(p.held().id)) {
+        if (lv.isRemote()) return true;
+        std::string why;
+        if (!shipTechRepair(lv, p, part, &why) && !why.empty()) lv.fx->message(p.id, why);
+        return true;
+      }
     }
   }
   // the fuel tank (repair 6): fuel cells poured in from your hand; looked at, how full it is
   if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("fuelTank")) {
     if (lv.isRemote()) return true;
     if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "It isn't plumbed to anything here"); return true; }
-    if (faultKind(lv) == "leak") { clearFault(lv, p, "shuts the valve on the fuel line: the leak stops."); return true; }
     if (!p.held().empty() && p.held().id == "fuel_cell") { pourFuel(lv, p, u.hit); return true; }
     lv.fx->message(p.id, "The fuel tank holds " + std::to_string(shipFuel(lv)) + "/" + std::to_string(fuelCap(lv)) + " cells. Use fuel cells on it to fill it.");
     return true;
@@ -830,6 +866,17 @@ bool shipUse(UseCtx& u) {
   // a fuel cell on the drive core: into the launch thrusters' charge (sim/ship_fly.h: the reference's launch fuel)
   if (u.hasHit() && p.realm == REALM_SHIP && !p.held().empty() && p.held().id == "fuel_cell" && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).key.rfind("sk_drive_", 0) == 0) {
     shipLaunchRefill(lv, p);
+    return true;
+  }
+  // ship's scrap on the drive core: the hull patched by hand (sim/ship_damage.h: a quarter of it a piece)
+  if (u.hasHit() && p.realm == REALM_SHIP && !p.held().empty() && p.held().id == "ship_scrap" && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).key.rfind("sk_drive_", 0) == 0) {
+    if (lv.isRemote()) return true;
+    const ShipHealth h = shipHealth(lv);
+    if (h.hull >= h.hullMax) { lv.fx->message(p.id, "The hull is whole"); return true; }
+    shipRec(lv)["hull"] = std::min(h.hullMax, h.hull + h.hullMax * 0.25f);
+    if (!p.creative()) { p.held().n--; if (p.held().n <= 0) p.held().clear(); }
+    lv.fx->message(p.id, "The hull patched: " + std::to_string((int)std::lround(shipHealth(lv).hull)) + "/" + std::to_string((int)h.hullMax), "good");
+    shipSound(lv, "ship_repair_done", p.pos, 24);
     return true;
   }
   // a jump coil booster (tools/port/galaxy.py) fitted by hand: used on the jump coil's panel or on the drive core, it's
@@ -867,7 +914,6 @@ bool shipUse(UseCtx& u) {
   if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("breakerPanel")) {
     if (lv.isRemote()) return true;
     if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "It isn't wired to anything here"); return true; }
-    if (faultKind(lv) == "breaker") { clearFault(lv, p, "throws the main breaker back: the lights are up."); return true; }
     if (shipPower(lv)) { lv.fx->message(p.id, "The main breaker is on"); return true; }
     powerOn(lv, p);
     return true;
@@ -966,9 +1012,13 @@ std::vector<NavDest> navDestinations(Level& lv) {
   auto judge = [&](NavDest& d, int needLevel, const char* notYet) {
     if (tripFuel < 0.999f) { if (d.cost > 0) d.cost = std::max(1, (int)std::lround(d.cost * tripFuel)); if (d.costBack > 0) d.costBack = std::max(1, (int)std::lround(d.costBack * tripFuel)); }
     if (d.here) { d.why = "The ship is here"; return; }
-    if (underWay(lv)) d.why = "Under way already";
+    if (underWay(lv)) d.why = "Under way: " + std::to_string((int)std::ceil(shipTransitLeft(lv))) + " s to go (or call the trip off)";
     else if (shipLevel(lv) < needLevel) d.why = notYet;
     else if (!below.empty()) d.why = below + " is still down on the world below";
+    else if (!d.jump && shipTechDamaged(lv, "pulse")) {   // (the pulse drive damaged: the generator's crawl home still goes)
+      if (d.key == "home") { d.can = true; d.crawl = true; d.seconds *= 10; d.why = "The pulse drive is damaged: the ship will crawl home on its generator (repair it: " + shipTechBillText("pulse") + ")"; }
+      else d.why = "The pulse drive is damaged: repair it (" + shipTechBillText("pulse") + "), on the ship's status screen or at the drive";
+    }
     else if (fuel < d.cost) {
       if (d.key == "home" && !d.jump) { d.can = true; d.crawl = true; d.why = "Not enough fuel: the ship will crawl home on its generator, slowly"; d.seconds *= 10; }
       else d.why = "Not enough fuel: " + std::to_string(d.cost) + " cells needed, the tank holds " + std::to_string(fuel);
@@ -1079,9 +1129,10 @@ bool shipJumpDest(Level& lv, const std::string& starKey, NavDest& d) {
   }
   d.jump = true; d.cost = d.costBack = galaxyJumpFuel(d.ly); d.seconds = galaxyJumpSeconds(d.ly);
   const int fuel = shipFuel(lv);
-  if (underWay(lv)) d.why = "Under way already";
+  if (underWay(lv)) d.why = "Under way: " + std::to_string((int)std::ceil(shipTransitLeft(lv))) + " s to go (or call the trip off)";
   else if (shipLevel(lv) < repairNo("jump")) d.why = "The jump coil must be mended (it needs the Star Chart)";
   else if (range <= 0) d.why = "The ship has no jump drive: its engine carries the jump coil";
+  else if (shipTechDamaged(lv, "hyperdrive")) d.why = "The jump coil is damaged: repair it (" + shipTechBillText("hyperdrive") + "), on the ship's status screen or at its panel";
   else if (d.ly > range + 1e-9) d.why = std::to_string((int)std::lround(d.ly - range)) + " light-years past the drive's reach";
   else if (std::string shut; !trailJumpOpen(lv, g, shut)) d.why = shut;   // (a colour the drives don't open: sim/trail.h)
   else {
@@ -1102,6 +1153,7 @@ std::map<std::string, float> shipStats(Level& lv) {
   if (rec.contains("tech") && rec["tech"].is_array()) {
     std::vector<std::string> ids;   // (the rolled upgrades fitted at a bench: "template#seed", core/tech_modules.h)
     for (const json& t : rec["tech"]) {
+      if (t.is_string() && shipTechDamaged(lv, t.get<std::string>())) continue;   // (damaged: nothing till it's repaired, sim/ship_damage.h)
       if (g_techStats) { g_techStats(t, s); continue; }
       if (t.is_string()) ids.push_back(t.get<std::string>());
       else if (t.is_object() && t.contains("stats") && t["stats"].is_object()) for (auto& [k, v] : t["stats"].items()) if (v.is_number()) s[k] += v.get<float>();
@@ -1112,6 +1164,10 @@ std::map<std::string, float> shipStats(Level& lv) {
 }
 void setShipTechStats(ShipTechStatsFn f) { g_techStats = std::move(f); }
 double shipJumpRange(Level& lv) { return shipLevel(lv) >= repairNo("jump") ? galaxyJumpRange(shipStats(lv)) : 0.0; }
+bool shipHasJumped(Level& lv) {
+  const json& rec = shipRec(lv);
+  return rec.value("jumps", 0) > 0 || shipStarKey(lv) != "home";   // (an older save's ship out at another star has jumped)
+}
 std::string shipStarKey(Level& lv) {
   const json& rec = shipRec(lv);
   if (underWay(lv) && rec["travel"].is_object() && rec["travel"].contains("from")) return rec["travel"].value("from", std::string("home"));
@@ -1134,15 +1190,6 @@ bool shipTravel(Level& lv, Player& p, const std::string& to) {
     if (!d.crawl) rec["fuel"] = shipFuel(lv) - d.cost;
     rec["travel"] = {{"to", to}, {"t", 0.0}, {"cruise", d.seconds}, {"crawl", d.crawl}, {"jump", d.jump}, {"from", from}};
     if (d.jump) rec["travel"]["ly"] = std::round(d.ly * 10) / 10;
-    {
-      const u32 h = hash32((i32)lv.info.seed, (int)lv.info.day, (int)(lv.info.time * 10), 0xFA017);
-      const double chance = lv.info.rules.is_object() && lv.info.rules.contains("shipFaults") ? lv.info.rules.value("shipFaults", 0.0) : d.jump ? 0.5 : 0.25;
-      if (!d.crawl && (h % 1000) / 1000.0 < chance) {
-        static const char* K[3] = {"breaker", "coil", "leak"};
-        rec["travel"]["faultAt"] = K[(h >> 10) % (shipLevel(lv) >= 6 ? 3 : 2)];
-        rec["travel"]["faultT"] = 3.0 + d.seconds * (0.2 + 0.5 * ((h >> 14) % 100) / 100.0);
-      }
-    }
     writeStatus(lv);
     lv.fx->message(p.id, d.jump ? "The jump coil charges: " + (d.star.empty() ? d.name : d.star) : "The drive spools up: course for " + d.name, "rare");
     shipSound(lv, d.jump ? "ship_jump_charge" : "ship_engine_start", drivePos(lv), 80, 1, d.crawl ? 0.8f : 1.f);
@@ -1171,11 +1218,33 @@ bool shipFitBooster(Level& lv, Player& p) {
 }
 
 std::string shipFaultKind(Level& lv) { return faultKind(lv); }
-void shipStartFault(Level& lv, const std::string& kind) { startFault(lv, kind); }
+void shipStartFault(Level& lv, const std::string& kind) {   // (the old faults' names: the part each is now)
+  const std::string part = kind == "breaker" ? "shield" : kind == "coil" ? "pulse" : kind;
+  if (std::find(shipTechKeys().begin(), shipTechKeys().end(), part) == shipTechKeys().end()) return;
+  shipTechBreak(lv, part);
+  writeStatus(lv);
+}
+void shipLampsRestore(Level& lv) { lampsTo(lv, true); }
 void shipHoldAt(Level& lv, Player& p, vec3 at) {
   if (lv.isRemote() || !shipWorld(lv) || !p.data.contains("ship") || !p.data["ship"].is_object()) return;
   loadShip(lv);
   p.data["ship"]["arriving"] = true; p.data["ship"]["holdAt"] = json::array({at.x, at.y, at.z});
+}
+
+bool shipTravelAbort(Level& lv, Player* p) {
+  if (lv.isRemote() || !underWay(lv)) return false;
+  json& rec = shipRec(lv);
+  const std::string to = rec["travel"].value("to", std::string());
+  rec.erase("travel");   // (its orbit is still the place it set out from: a trip writes it only on arriving)
+  writeStatus(lv);
+  shipSound(lv, "ship_engine_stall", drivePos(lv), 64, 0.8f);
+  for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP && lv.fx)
+    lv.fx->message(e->id, (p ? p->name + " calls the trip off" : std::string("The trip is called off")) + ": the drive spools down. Holding over " + placeName(orbitKey(lv)) + "; the helm has her.", "rare");
+  return true;
+}
+void shipTravelAbortOrSend(Level& lv, Player& p) {
+  if (lv.isRemote()) contentAction(lv, p, "shipAbort", json::object());
+  else shipTravelAbort(lv, &p);
 }
 
 void shipTravelOrSend(Level& lv, Player& p, const std::string& to) {
@@ -1226,7 +1295,7 @@ int shipDebugRepair(Level& lv, Player* p, int upTo) {
     if (r.n > upTo || r.n <= shipLevel(lv)) continue;
     const ivec3 spot = spotOf(lv, r);
     const BlockId fixed = reg().blockId(r.fixed == "@hull" ? Ly.hullBlock : r.fixed);
-    if (spot.y > -1000) w.setBlock(spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"), fixed ? roomFacing(w, ivec3(spot.x, b + spot.y, spot.z)) : 0);
+    if (spot.y > -1000) setKeepingPlace(w, spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"), fixed ? roomFacing(w, ivec3(spot.x, b + spot.y, spot.z)) : 0);
     shipRec(lv)["level"] = r.n;
     if (r.key == "couplings") for (size_t i = Ly.mainLamps; i < Ly.lamps.size(); i++) w.setBlock(Ly.lamps[i].x, b + Ly.lamps[i].y, Ly.lamps[i].z, lit);
   }

@@ -25,6 +25,7 @@
 #include "sim/station_traffic.h"
 #include "assets/derelict_hull.h"
 #include "sim/space_traffic.h"
+#include "sim/traffic_avoid.h"
 #include "sim/ship_fly.h"
 #include "sim/ship_modules.h"
 #include "render/travel_fx.h"
@@ -328,7 +329,8 @@ private:
     GLboolean cull = glIsEnabled(GL_CULL_FACE);
     const vec3 white(0.85f, 0.92f, 1.f), red(1.f, 0.3f, 0.22f);
     const ShipPose fp = shipPoseDrawn(lv, nowSeconds());   // (flying free: the traffic stays where it is in the world, sim/ship_fly.h)
-    for (const SpaceShip& t : spaceTraffic(lv.info, place, ahead)) {
+    ShipAvoid me; shipAvoidAtPlace(lv, place, me);   // (they swerve round your ship: sim/traffic_avoid.h)
+    for (const SpaceShip& t : spaceTraffic(lv.info, place, ahead, me.on ? &me : nullptr)) {
       ModelMesh* M = shipMesh(s, t.cls, t.look);
       if (!M) continue;
       const WarpFlash wf = t.phase == SpaceShip::WARP_IN ? warpInFlash(t.since) : t.phase == SpaceShip::WARP_OUT ? warpOutFlash(t.left) : WarpFlash();
@@ -339,13 +341,15 @@ private:
       if (wf.flash > 0.003f || wf.line > 0.003f) glows.push_back({rel + tp, 30.f, tf, col, wf.flash, wf.line});
     }
     // a raid: the raiders, their bolts in flight at the ship
-    const PirateRaid R = pirateRaid(lv.info, ahead);
+    ShipAvoid hull; hull.on = true; hull.along = 34; hull.lateral = 18;   // (the raiders keep to your ship: round it, never into it)
+    hull.fwd = fp.mode == FlyMode::Space ? vec3(glm::mat3_cast(fp.q) * glm::dvec3(0, 0, -1)) : vec3(0, 0, -1);
+    const PirateRaid R = pirateRaid(lv.info, ahead, &hull);
     if (R.on && R.place == place && !shipCombatOwnsRaid(lv)) {   // (flying free they're real ships: render/ship_combat_layer.cpp)
       for (const Pirate& p : R.ships) {
-        if (p.down) continue;
+        if (p.down || p.hidden) continue;
         ModelMesh* M = shipMesh(s, p.cls, p.look);
         if (!M) continue;
-        const WarpFlash wf = R.t < 2.5 ? warpInFlash(R.t) : WarpFlash();
+        const WarpFlash wf = R.t < 2.5 ? warpInFlash(std::max(0.0, R.t)) : WarpFlash();
         const vec3 pp = vec3(shipPlaceToRealm(lv, place, glm::dvec3(p.pos), true, &fp)), pf = vec3(shipPlaceToRealm(lv, place, glm::dvec3(p.fwd), true, &fp));   // (they keep to the ship, turned with it)
         drawShipAt(s, f, M, rel + pp, pf, red, wf.fadeIn);
         if (wf.flash > 0.003f || wf.line > 0.003f) glows.push_back({rel + pp, 30.f, pf, red, wf.flash, wf.line});

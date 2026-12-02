@@ -13,6 +13,7 @@
 #include "gen/asteroids.h"
 #include "sim/station_kind.h"
 #include "sim/station_dock.h"
+#include "sim/ship_damage.h"
 #include "gen/station_realm.h"
 #include "sim/tool_bench.h"
 #include "sim/level.h"
@@ -47,6 +48,35 @@ double bodyRadiusBlocks(Level& lv, const std::string& key) {
   if (placeSkyFrame(lv.info, key, c, M, r)) return std::max(50.0, r * shipFlightNums().blocksPerUnit);
   return 30769;
 }
+// the frame a ship flies in out in space: centred on its body (which goes round its orbit) but with axes that stand still
+// in the star system (the body's spin axis up), not the land's, which turns with the body's day. In it the system's
+// bodies, its station and its places keep their ways as she turns and the day goes round; only her own motion moves them.
+// The land's frame (placeSkyFrame) is used only at the edge, where she goes into a world's air or comes out of it.
+}  // namespace
+bool shipFlightFrame(const LevelInfo& info, const std::string& key, dvec3& c, dmat3& M, double& r, double ahead) {
+  dmat3 land;
+  if (!placeSkyFrame(info, key, c, land, r, ahead)) return false;
+  const SystemModel* S = systemOfPlace(key);
+  std::string place = key;
+  if (const StarSystem* st = systemOfStation(key)) place = st->worlds.empty() ? std::string() : st->worlds[0];
+  if (place == "station" || place == "waystation") place = "home";
+  const int o = S ? S->find(place) : -1;
+  dvec3 up = o >= 0 ? S->bodies[(size_t)o].pole : dvec3(0, 0, 1);
+  up = glm::length(up) > 1e-9 ? glm::normalize(up) : dvec3(0, 0, 1);
+  dvec3 x = glm::cross(up, std::fabs(up.z) < 0.9 ? dvec3(0, 0, 1) : dvec3(1, 0, 0)); x = glm::normalize(x);
+  const dvec3 z = glm::cross(x, up);
+  M = glm::transpose(dmat3(x, up, z));   // (system -> frame: its rows the frame's axes)
+  return true;
+}
+namespace {
+// the land's frame -> the flight's (now): what a pose over the land becomes out in space, and back
+dmat3 landToFlight(const LevelInfo& info, const std::string& key) {
+  dvec3 c, c2; dmat3 land, fl; double r;
+  if (!placeSkyFrame(info, key, c, land, r) || !shipFlightFrame(info, key, c2, fl, r)) return dmat3(1);
+  return fl * glm::transpose(land);
+}
+void poseTurned(ShipPose& s, const dmat3& T) { s.p = T * s.p; s.v = vec3(T * dvec3(s.v)); s.q = glm::normalize(glm::quat_cast(T) * s.q); }
+
 // the realm of a body's land: the home world's is the main realm
 int realmOfBody(const std::string& key) {
   if (key == "home") return REALM_MAIN;
@@ -67,6 +97,9 @@ ShipPose lerpPose(const ShipPose& a, const ShipPose& b, float k) {
   o.gear = glm::mix(a.gear, b.gear, std::min(1.f, k));
   o.speed = glm::mix(a.speed, b.speed, std::min(1.f, k));
   o.pulseSpeed = glm::mix(a.pulseSpeed, b.pulseSpeed, std::min(1.f, k));
+  const float k1 = std::min(1.f, k);   // (the thrusters' show and the reticle eased between ticks)
+  o.thr = glm::mix(a.thr, b.thr, k1); o.retro = glm::mix(a.retro, b.retro, k1); o.hover = glm::mix(a.hover, b.hover, k1); o.rcs = glm::mix(a.rcs, b.rcs, k1);
+  o.aimY = glm::mix(a.aimY, b.aimY, k1); o.aimP = glm::mix(a.aimP, b.aimP, k1);
   return o;
 }
 
@@ -95,6 +128,7 @@ struct ShipFly : LevelSystem {
       h.thrust = std::clamp(m.value("t", 0.f), 0.f, 1.f); h.brake = std::clamp(m.value("b", 0.f), 0.f, 1.f);
       h.roll = std::clamp(m.value("r", 0.f), -1.f, 1.f); h.up = std::clamp(m.value("u", 0.f), 0.f, 1.f); h.down = std::clamp(m.value("d", 0.f), 0.f, 1.f);
       h.boost = m.value("bo", false); h.pulse = m.value("pu", false); h.land = m.value("l", false); h.fire = m.value("fi", false); h.pad = m.value("pd", false);
+      h.stick = m.value("sk", false); h.stickX = m.value("sx", 0.f); h.stickY = m.value("sy", 0.f);
       feed(*p, h, std::clamp(m.value("ay", 0.f), -1.f, 1.f), std::clamp(m.value("ap", 0.f), -1.f, 1.f));
       return true;
     });
@@ -161,7 +195,7 @@ struct ShipFly : LevelSystem {
     std::vector<SpaceBody> out;
     const SystemModel* S = systemOfPlace(frameKey);
     dvec3 c0; dmat3 M; double r0;
-    if (!S || !placeSkyFrame(lv.info, frameKey, c0, M, r0)) return out;
+    if (!S || !shipFlightFrame(lv.info, frameKey, c0, M, r0)) return out;
     const std::vector<dvec3> P = systemPositions(*S, lv.info);
     const double bpu = shipFlightNums().blocksPerUnit;
     for (size_t i = 0; i < S->bodies.size() && i < P.size(); i++) {
@@ -173,7 +207,7 @@ struct ShipFly : LevelSystem {
     // the system's station and its places in space: where the pulse drive drops out short of them (not bodies of the frame)
     for (const std::string& key : stationsOfSystem(S->key)) {
       const StationKind* k = stationKind(key, (i32)lv.info.seed); glm::dvec3 at;
-      if (k && stationPosition(*k, lv.info, at)) out.push_back({key, M * (at - c0) * bpu, std::max(5.0, stationRadiusUnits(*k) * bpu), false, false});
+      if (k && stationPosition(*k, lv.info, at)) out.push_back({key, M * (at - c0) * bpu, std::max(5.0, stationRadiusUnits(*k) * bpu), false, false, true});
     }
     for (const SpacePlace& P : systemSpacePlaces(S->key, (i32)lv.info.seed)) {
       glm::dvec3 at;
@@ -184,7 +218,7 @@ struct ShipFly : LevelSystem {
   // the frame moved to another body (nearer now): the place, the way and the turn carried over
   bool rebase(const std::string& to) {
     dvec3 c0, c1; dmat3 M0, M1; double r;
-    if (to == pose.body || !placeSkyFrame(lv.info, pose.body, c0, M0, r) || !placeSkyFrame(lv.info, to, c1, M1, r)) return false;
+    if (to == pose.body || !shipFlightFrame(lv.info, pose.body, c0, M0, r) || !shipFlightFrame(lv.info, to, c1, M1, r)) return false;
     const double bpu = shipFlightNums().blocksPerUnit;
     const dvec3 sys = c0 + glm::transpose(M0) * (pose.p / bpu);
     const dmat3 T = M1 * glm::transpose(M0);
@@ -252,6 +286,7 @@ struct ShipFly : LevelSystem {
     // orbit, doesn't fire it)
     if (pulseLatch && piloted && !in.pulse) pulseLatch = false;
     if (pulseLatch) in.pulse = false;
+    if (in.pulse && shipTechDamaged(lv, "pulse")) { say("The pulse drive is damaged: repair it (" + shipTechBillText("pulse") + ")", "warn"); in.pulse = false; }   // (sim/ship_damage.h)
     const int fuel = shipFuel(lv);
     FlyEvents ev;
     const ShipFlightNums& N = shipFlightNums();
@@ -261,6 +296,7 @@ struct ShipFly : LevelSystem {
     if (pose.mode == FlyMode::Space) {
       const std::vector<SpaceBody> B = bodiesNear(pose.body);
       flySpace(N, pose, in, B, fuel, (float)dt, ev);
+      if (const BumpResult bump = shipBumpSpace(lv, pose, dt); bump.hit && bump.damage > 0) say("Bumped " + bump.what + ": thrown off it", "");   // (rocks, ships, hulls: sim/ship_damage.h)
       // the nearest body takes over the frame (a little nearer than the one it's in, so it doesn't flicker between them)
       double best = 1e18, here = 1e18; std::string bk;
       for (const SpaceBody& b : B) { if (!b.solid) continue; const double d = glm::length(b.c - pose.p) - b.r; if (b.key == pose.body) here = d; if (d < best) { best = d; bk = b.key; } }
@@ -287,7 +323,9 @@ struct ShipFly : LevelSystem {
           pose.p.x = searchAt.x + std::cos(a) * r; pose.p.z = searchAt.z + std::sin(a) * r;
         }
       }
-      flyAir(N, pose, in, G, fp, bandBase(), gravityOf(pose.body), lift / std::max(0.1f, shipTechStat(lv, "launchCost", 1.f)), (float)dt, ev);
+      const bool noLaunch = shipTechDamaged(lv, "launcher");   // (the launch thrusters damaged: no take-off till they're repaired, sim/ship_damage.h)
+      flyAir(N, pose, in, G, fp, bandBase(), gravityOf(pose.body), noLaunch ? 0.f : lift / std::max(0.1f, shipTechStat(lv, "launchCost", 1.f)), (float)dt, ev);
+      if (noLaunch && ev.dry) ev.say = "The launch thrusters are damaged: repair them (" + shipTechBillText("launcher") + ") on the ship's status screen or at the drive";
       if (ev.launch > 0) lift = std::max(0.f, lift - ev.launch * shipTechStat(lv, "launchCost", 1.f));   // (efficient thrusters: less a take-off)
       if (ev.tookOff) { say("Lifting off", "rare"); sound("ship_liftoff", 60); sound("ship_gear_up", 30, 0.8f); }
       if (ev.landingStarted) { say("Coming in to land", ""); sound("ship_gear_down", 30, 0.8f); }
@@ -414,6 +452,7 @@ struct ShipFly : LevelSystem {
     const int realm = pose.realm;
     GlobeMark& m = marks[realm];
     airToSpace(shipFlightNums(), pose, bodyRadiusBlocks(lv, pose.body), m);
+    poseTurned(pose, landToFlight(lv.info, pose.body));   // (over the land as it turns now -> the system's still frame)
     pulseLatch = true;
     say("Out of the air: in space over " + shipOrbitName(lv), "rare");
     sound("ship_cruise_start", 60, 0.8f);
@@ -459,7 +498,7 @@ struct ShipFly : LevelSystem {
   // dist: the anchor from the station's middle
   bool flightToStation(const StationKind& k, vec3& origin, float& yaw, float& pitch, double& dist) {
     dvec3 c, at; dmat3 M, frame; double r;
-    if (!placeSkyFrame(lv.info, pose.body, c, M, r) || !stationPosition(k, lv.info, at, &frame)) return false;
+    if (!shipFlightFrame(lv.info, pose.body, c, M, r) || !stationPosition(k, lv.info, at, &frame)) return false;
     const dvec3 sys = c + glm::transpose(M) * (pose.p / shipFlightNums().blocksPerUnit);
     const dvec3 q = dvec3(stationBodyCentre()) + glm::transpose(frame) * (sys - at) / STATION_UNITS_PER_BLOCK;
     const dvec3 f = glm::transpose(frame) * glm::transpose(M) * glm::mat3_cast(pose.q) * dvec3(0, 0, -1);
@@ -471,7 +510,7 @@ struct ShipFly : LevelSystem {
   // out of a station's reach at the end of an undocking: flying free over the world it keeps station over
   void stationToFlight(const StationKind& k, const DockPose& P) {
     dvec3 c, at; dmat3 M, frame; double r;
-    if (!placeSkyFrame(lv.info, k.world, c, M, r) || !stationPosition(k, lv.info, at, &frame)) { shipFlightToOrbit(lv); return; }
+    if (!shipFlightFrame(lv.info, k.world, c, M, r) || !stationPosition(k, lv.info, at, &frame)) { shipFlightToOrbit(lv); return; }
     const dmat3 R = dockTurn(P.yaw, P.pitch);
     const dvec3 sys = at + frame * (R * anchorDesign() + dvec3(P.origin) - dvec3(stationBodyCentre())) * STATION_UNITS_PER_BLOCK;
     ShipPose s; s.mode = FlyMode::Space; s.phase = FlyPhase::Space; s.body = k.world; s.gear = 0;
@@ -530,7 +569,7 @@ struct ShipFly : LevelSystem {
   }
   void leavePlace(const SpacePlace& P) {
     dvec3 c, at; dmat3 M; double r;
-    if (!placeSkyFrame(lv.info, P.body, c, M, r) || !spacePlacePosition(lv.info, P.key, at)) return;
+    if (!shipFlightFrame(lv.info, P.body, c, M, r) || !spacePlacePosition(lv.info, P.key, at)) return;
     ShipPose s; s.mode = FlyMode::Space; s.phase = FlyPhase::Space; s.body = P.body; s.gear = 0;
     s.p = M * (at - c) * shipFlightNums().blocksPerUnit; s.speed = 20;
     pose = s; prev = s; shipRecOf(lv)["orbit"] = P.body; pulseLatch = true; justLeft = P.key;
@@ -581,6 +620,7 @@ struct ShipFly : LevelSystem {
     const int realm = shipOrbitRealm(lv);   // (an open star's realms handed out: sim/ship.cpp)
     if (realm < 0 || realm == REALM_SHIP) { pose.entryBody.clear(); return; }
     lv.world(realm);
+    poseTurned(pose, glm::transpose(landToFlight(lv.info, key)));   // (the system's still frame -> over the land as it turns now)
     spaceToAir(shipFlightNums(), pose, bodyRadiusBlocks(lv, key), marks[realm], realm, bandBase());
     pose.body = key; pose.entryBody.clear();
     say("Into " + shipOrbitName(lv) + "'s air", "rare");
@@ -646,10 +686,12 @@ bool shipFlightSkyTurn(Level& lv, std::string& place, SkyTurn& out, const ShipPo
   const ShipPose& s = pose ? *pose : shipPoseOf(lv);
   if (s.mode != FlyMode::Space) return false;
   dvec3 c; dmat3 M; double r;
-  if (!placeSkyFrame(lv.info, s.body, c, M, r)) return false;
-  // the eye: the cockpit, a little ahead of the anchor (the canopy's view; the system's scale makes the rest nothing)
+  dmat3 land;
+  if (!shipFlightFrame(lv.info, s.body, c, M, r) || !placeSkyFrame(lv.info, s.body, c, land, r)) return false;
+  // the eye: the cockpit, a little ahead of the anchor (the canopy's view; the system's scale makes the rest nothing); the
+  // sky turned from the land's axes (what the sky's view starts from) into the flight's still ones, then into the ship's
   out.eye = c + glm::transpose(M) * (s.p / shipFlightNums().blocksPerUnit);
-  out.frame = glm::transpose(dmat3(glm::mat3_cast(s.q)));
+  out.frame = glm::transpose(dmat3(glm::mat3_cast(s.q))) * M * glm::transpose(land);
   place = s.body;
   return true;
 }
@@ -667,8 +709,7 @@ bool shipFlyable(Level& lv, std::string* why) {
   if (shipInTransit(lv)) return no("Under way: the nav computer has the helm");
   if (!shipPowered(lv)) return no("Dead: there's no power. Throw the main breaker in the engine room first.");
   if (shipRepairsDone(lv) < shipRepairNo("cargo")) return no("The ship can't fly yet: the hull and the cargo beam come first");
-  const std::string f = shipFaultKind(lv);
-  if (f == "breaker" || f == "coil") return no("The drive is stalled: see to the fault first");
+  // (a damaged part never keeps her from the helm: it stops only itself, sim/ship_damage.h)
   const std::string o = orbitKeyOf(lv);
   (void)o;   // (docked at a station or parked at a field or a derelict: the helm takes her out: sim/ship_fly.cpp undock, leavePlace)
   return true;
@@ -679,14 +720,24 @@ namespace {
 // jump up (and lift off; in space, the pulse drive), sneak down (and land), sprint boost
 HelmIn helmFrom(const PlayerInput& in) {
   HelmIn h;
-  // (the cannon: the left button with a mouse; on a pad the right bumper, the right trigger still the throttle)
-  h.thrust = std::clamp(std::max(0.f, -in.mz) + (in.padAim && in.attack ? 1.f : 0.f), 0.f, 1.f);
-  h.fire = in.padAim ? in.padFire : in.attack; h.pad = in.padAim;
-  h.brake = std::clamp(std::max(0.f, in.mz) + (in.use ? 1.f : 0.f), 0.f, 1.f);
-  h.roll = std::clamp(in.mx, -1.f, 1.f);
   h.up = in.jump ? 1.f : 0.f; h.down = in.sneak ? 1.f : 0.f;
   h.boost = in.sprint; h.pulse = in.jump; h.land = in.sneak;
-  h.aimYaw = -in.lookX; h.aimPitch = -in.lookY;
+  h.aimYaw = in.freeLook ? 0.f : -in.lookX; h.aimPitch = in.freeLook ? 0.f : -in.lookY;   // (the mouse moves the reticle; free look holds it)
+  if (in.padHelm) {   // the reference's pad: the left stick steers, the triggers throttle and brake, the bumpers roll, the right stick looks
+    h.stick = true; h.stickX = std::clamp(in.mx, -1.f, 1.f); h.stickY = std::clamp(-in.mz, -1.f, 1.f);
+    h.aimYaw = h.aimPitch = 0;
+    h.thrust = std::clamp(in.padRT, 0.f, 1.f);
+    h.fire = in.padFire; h.pad = true;   // (the reference's pad: A shoots)
+    h.brake = std::clamp(std::max(in.padLT, in.use ? 1.f : 0.f), 0.f, 1.f);
+    h.roll = in.padChord ? 0.f : in.padRoll;
+    h.pulse = in.padChord;   // (the reference's pad: both bumpers pulse; A shoots)
+    return h;
+  }
+  // keys and the mouse: W / S throttle and brake, A / D roll, the mouse the reticle
+  h.thrust = std::clamp(std::max(0.f, -in.mz), 0.f, 1.f);
+  h.fire = in.attack;   // (the reference: the left button shoots; W is the throttle)
+  h.brake = std::clamp(std::max(0.f, in.mz) + (in.use ? 1.f : 0.f), 0.f, 1.f);
+  h.roll = std::clamp(in.mx, -1.f, 1.f);
   return h;
 }
 struct GuestHelm { double at = -10; float ay = 0, ap = 0; std::string sig; };
@@ -704,7 +755,7 @@ bool shipHelmInput(Level& lv, Player& p, const PlayerInput& in, float dt, bool* 
   if (lv.isRemote()) {   // a guest's helm: to the host, 15 times a second (the look's turn summed between)
     GuestHelm& G = g_guestHelm;
     G.ay += h.aimYaw; G.ap += h.aimPitch;
-    const json m = {{"t", h.thrust}, {"b", h.brake}, {"r", h.roll}, {"u", h.up}, {"d", h.down}, {"bo", h.boost}, {"pu", h.pulse}, {"l", h.land}, {"fi", h.fire}, {"pd", h.pad}};
+    const json m = {{"t", h.thrust}, {"b", h.brake}, {"r", h.roll}, {"u", h.up}, {"d", h.down}, {"bo", h.boost}, {"pu", h.pulse}, {"l", h.land}, {"fi", h.fire}, {"pd", h.pad}, {"sk", h.stick}, {"sx", h.stickX}, {"sy", h.stickY}};
     const std::string sig = m.dump();
     const double now = nowSeconds();
     if ((now - G.at > 1.0 / 15 && (sig != G.sig || G.ay != 0 || G.ap != 0)) || now - G.at > 0.2) {   // (changed, turning, or held: the host lets go of input older than 0.3 s)
@@ -776,6 +827,7 @@ bool shipFlightSpace(Level& lv) {
   if (key == "waystation" || systemOfStation(key) || spacePlace(key, (i32)lv.info.seed)) return false;
   f->pose.body = key;
   orbitToSpace(shipFlightNums(), f->pose, bodyRadiusBlocks(lv, key));
+  poseTurned(f->pose, landToFlight(lv.info, key));   // (the parked view's place over the land -> the system's still frame)
   f->prev = f->pose;
   f->store();
   return true;
@@ -867,10 +919,10 @@ bool shipBeamInRange(Level& lv) {
 glm::dvec3 shipPlaceToRealm(Level& lv, const std::string& place, glm::dvec3 v, bool dir, const ShipPose* pose) {
   const ShipPose& s = pose ? *pose : shipPoseOf(lv);
   if (s.mode != FlyMode::Space || s.phase == FlyPhase::Docking || s.phase == FlyPhase::Undocking) return v;
-  const dmat3 T = glm::transpose(dmat3(glm::mat3_cast(s.q)));   // (the land's axes -> the ship's)
+  const dmat3 T = glm::transpose(dmat3(glm::mat3_cast(s.q))) * landToFlight(lv.info, s.body);   // (the land's axes -> the still frame -> the ship's)
   if (dir || place != s.body) return T * v;
   const dvec3 spot = glm::normalize(dvec3(-0.104, 0.966, -0.19)) * (shipFlightNums().edge.park * bodyRadiusBlocks(lv, s.body));   // (where it parks over that world)
-  return T * (spot + v - s.p);
+  return T * (spot + v) - glm::transpose(dmat3(glm::mat3_cast(s.q))) * s.p;
 }
 
 bool shipPlaceFrame(Level& lv, const SpacePlace& P, glm::dmat3& T, glm::dvec3& off, const ShipPose* pose) {

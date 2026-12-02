@@ -9,5 +9,6 @@ namespace dq {
 Camera shipViewCamera(const Camera& in, const ShipXform& X, bool toOuter);
 void registerShipOutsideLayer();
 void registerShipCombatLayer();   // render/ship_combat_layer.cpp: the raiders and the bolts round the flying ship
+void registerShipThrustFx();   // render/ship_thrust_fx.cpp: the retro, attitude and hover jets as the pilot works them
 
 } // namespace dq

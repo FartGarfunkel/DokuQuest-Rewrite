@@ -40,6 +40,12 @@ void FrameCtx::apply(Shader& s) const {
   glActiveTexture(GL_TEXTURE0 + 12); glBindTexture(GL_TEXTURE_3D, lightVol); glActiveTexture(GL_TEXTURE0);
   s.set("uLightVol", 12); s.set("uLightVolOn", lightVolOn && lightVol ? 1 : 0);
   s.set("uLightVolOrigin", cam.rel(lightVolMin)); s.set("uLightVolSize", vec3(64, 48, 64));
+  // the light in rooms (render/room_light.h): its own unit where there are enough (else onto the light volume's unit,
+  // which holds a 3D texture too, and off)
+  if (gfx.maxTexUnits >= 20) { glActiveTexture(GL_TEXTURE0 + 19); glBindTexture(GL_TEXTURE_3D, roomVol); glActiveTexture(GL_TEXTURE0); s.set("uRoomVol", 19); }
+  else s.set("uRoomVol", 12);
+  s.set("uRoomOn", roomOn && roomVol && portalDepth == 0 && gfx.maxTexUnits >= 20 ? 1 : 0);
+  s.set("uRoomOrigin", cam.rel(roomMin));
   // dynamic point lights (common.glsl dynLightRgb): xyz relative to the camera's block, w = level, colour separate
   vec4 d[8]; vec3 cols[8]; int n = 0;
   if (portalDepth == 0) for (const DynLight& l : dyn) { if (n >= 8) break; d[n] = vec4(cam.rel(l.pos), l.level); cols[n] = l.color; n++; }

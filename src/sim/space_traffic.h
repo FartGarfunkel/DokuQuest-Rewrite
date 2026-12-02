@@ -37,7 +37,9 @@ struct SpaceShip {
   double since = 0, left = 0;   // seconds into its phase, and left of it
 };
 // the ships round a place now (+ ahead seconds): "" or a station's key gives none (a station has its own traffic)
-std::vector<SpaceShip> spaceTraffic(const LevelInfo& info, const std::string& place, double ahead = 0);
+// avoid: your ship in the place's space (sim/traffic_avoid.h): they swerve round it, never into it
+struct ShipAvoid;
+std::vector<SpaceShip> spaceTraffic(const LevelInfo& info, const std::string& place, double ahead = 0, const ShipAvoid* avoid = nullptr);
 // a class's look: its starship family's ship (sim/starships.h) from the look's seed; else a corvette of the ship parts (its
 // cockpit, rooms, side pieces and engine by the variant)
 bool spaceShipAssembly(const std::string& cls, int look, ShipAssembly& out);
@@ -50,11 +52,13 @@ struct Pirate {
   int i = 0; std::string cls; int look = 0;
   vec3 pos{0}, fwd{0, 0, -1};
   bool down = false;        // shot down
+  bool hidden = false;      // not come yet (the warning: the hold being scanned)
   bool firing = false;      // a bolt in flight from it now (its shot: from pos toward your ship)
   float shotT = 0;          // 0..1 along the shot's way
 };
 struct PirateRaid { bool on = false; double t = 0; int count = 0; u64 seed = 0; std::string place; std::vector<Pirate> ships; bool leaving = false; };
-PirateRaid pirateRaid(const LevelInfo& info, double ahead = 0);   // the raid now (on: false: none)
+PirateRaid pirateRaid(const LevelInfo& info, double ahead = 0, const ShipAvoid* avoid = nullptr);   // the raid now (on: false: none)
+double pirateWarnSeconds();                                          // the warning before they come (the hold scanned)
 bool pirateRaidStart(Level& lv, int count = 0);                      // one now, where your ship is (count 0: by the hold); false: can't
 // the raid over (sim/ship_fly.cpp: its raiders fought in free flight, all down or gone): the next roll's wait begins
 void pirateRaidEnd(Level& lv);

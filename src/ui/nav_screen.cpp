@@ -196,6 +196,7 @@ public:
       }
       if (!d.why.empty()) ImGui::TextColored(d.can ? ImVec4(0.95f, 0.8f, 0.4f, 1) : ImVec4(0.95f, 0.45f, 0.35f, 1), "%s", d.why.c_str());
       ImGui::Dummy(ImVec2(1, 8 * z));
+      if (shipInTransit(lv) && (ImGui::Button("Call the trip off##off", ImVec2(200 * z, 30 * z)) || ok)) callOff = true;   // (under way: it can always be called off)
       ImGui::BeginDisabled(!d.can);
       const bool press = ImGui::Button(d.crawl ? "Crawl home##go" : "Set off##go", ImVec2(160 * z, 30 * z)) || ok;
       if (press && d.can) go = d.key;
@@ -206,10 +207,12 @@ public:
     }
     ui::bookPagesEnd();
     if (sel != was && a.audio) a.audio->play("ship_ui_blip");
-    if (!go.empty()) { if (a.audio) a.audio->play("ship_ui_confirm"); shipTravelOrSend(lv, p, go); a.popScreen(); }   // (a guest's goes to the host)
+    if (callOff) { callOff = false; if (a.audio) a.audio->play("ship_ui_confirm"); shipTravelAbortOrSend(lv, p); a.popScreen(); }   // (the drive spools down where it set out)
+    else if (!go.empty()) { if (a.audio) a.audio->play("ship_ui_confirm"); shipTravelOrSend(lv, p, go); a.popScreen(); }   // (a guest's goes to the host)
   }
 private:
   int sel = 0;
+  bool callOff = false;
 };
 
 }  // namespace

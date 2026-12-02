@@ -265,6 +265,12 @@ add_test(NAME galaxy COMMAND test_galaxy)
 add_dependencies(test_galaxy dq_runtime_data)
 # The places in a system's space (tools/test_space_places.cpp, gen/asteroids.h, sim/space_places.h): their keys, each
 # system's fields and derelict, rocks in clusters at the reference's spacing and what they give, a rock mined on a level.
+# The ship never stuck and never struck (tools/test_ship_safety.cpp): the traffic's avoidance, bumps, trips that always end,
+# faults mended by hand, a stuck save recovered, pirates' warning and damage.
+add_executable(test_ship_safety tools/test_ship_safety.cpp)
+target_link_libraries(test_ship_safety PRIVATE dqcore)
+add_test(NAME ship_safety COMMAND test_ship_safety)
+add_dependencies(test_ship_safety dq_runtime_data)
 add_executable(test_space_places tools/test_space_places.cpp)
 target_link_libraries(test_space_places PRIVATE dqcore)
 add_test(NAME space_places COMMAND test_space_places)
@@ -315,6 +321,18 @@ add_executable(test_station_life tools/test_station_life.cpp)
 target_link_libraries(test_station_life PRIVATE dqcore)
 add_test(NAME station_life COMMAND test_station_life)
 add_dependencies(test_station_life dq_runtime_data)
+# The first hours (tools/test_first_hour.cpp): the debris sites within the reference's opening distances, the starting
+# system's repair metals near each landing ground, the ship era's story and objective, the scanner's ping, off the trail
+add_executable(test_first_hour tools/test_first_hour.cpp)
+target_link_libraries(test_first_hour PRIVATE dqcore)
+add_test(NAME first_hour COMMAND test_first_hour)
+add_dependencies(test_first_hour dq_runtime_data)
+# The fights on the fragment trail against the gear of each step (tools/test_fight_balance.cpp): the guardians, a world's
+# own boss, the pirates and a derelict's hazards, both ways (a standing player's time to die, a firing player's time to kill)
+add_executable(test_fight_balance tools/test_fight_balance.cpp)
+target_link_libraries(test_fight_balance PRIVATE dqcore)
+add_test(NAME fight_balance COMMAND test_fight_balance)
+add_dependencies(test_fight_balance dq_runtime_data)
 # The starting solar system (tools/test_starting_system.cpp): exactly its bodies, each reachable in the path's order, each
 # repair's needs from the worlds reached by then, a suit for each world, every new creature, item and plant modelled.
 add_executable(test_starting_system tools/test_starting_system.cpp)
@@ -367,6 +385,10 @@ add_executable(test_ship_hull tools/test_ship_hull.cpp)
 target_link_libraries(test_ship_hull PRIVATE dqclient)
 add_test(NAME ship_hull COMMAND test_ship_hull)
 add_dependencies(test_ship_hull dq_runtime_data)
+add_executable(test_ship_fit tools/test_ship_fit.cpp)
+target_link_libraries(test_ship_fit PRIVATE dqclient)
+add_test(NAME ship_fit COMMAND test_ship_fit)
+add_dependencies(test_ship_fit dq_runtime_data)
 add_executable(test_ship_parts tools/test_ship_parts.cpp)
 target_link_libraries(test_ship_parts PRIVATE dqclient)
 add_test(NAME ship_parts COMMAND test_ship_parts)
@@ -473,6 +495,13 @@ add_executable(test_creature_integrity tools/test/creature_integrity_test.cpp)
 target_link_libraries(test_creature_integrity PRIVATE dqclient)
 add_test(NAME creature_integrity COMMAND test_creature_integrity)
 add_dependencies(test_creature_integrity dq_runtime_data)
+# the home world's small plants on the plant kit (tools/test/home_flora_test.cpp): every one meshed alone in the low-poly
+# facets of its own picture, on its ground, as tall as its kind, crops growing by stage, tinted, swaying; the flat cross
+# with foliage detail Low; no GL
+add_executable(test_home_flora tools/test/home_flora_test.cpp)
+target_link_libraries(test_home_flora PRIVATE dqclient)
+add_test(NAME home_flora COMMAND test_home_flora)
+add_dependencies(test_home_flora dq_runtime_data)
 # tools and weapons in the low-poly look (tools/test/lowpoly_tools_test.cpp): every kind builds low-poly within its budget,
 # in planes and bevels, painted from its picture; mixed tools' sections, hafts and gems; the voxel look unchanged; no GL
 add_executable(test_lowpoly_tools tools/test/lowpoly_tools_test.cpp)

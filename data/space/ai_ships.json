@@ -1,0 +1,164 @@
+{
+ "_doc": "The ships going about a system (sim/space_traffic.h, sim/ai_ship.h), written by tools/port/ai_ships.py from the reference's own tables. Lengths and speeds in our blocks (its metres x 7/6).",
+ "combat": {
+  "pirate": {
+   "ref": "PIRATE",
+   "health": 5200,
+   "levelledExtra": 14000,
+   "shield": "STRONG",
+   "gun": "AISHIPGUN",
+   "engine": "SPACE_HARD",
+   "reward": "PIRATELOOT"
+  },
+  "pirateEasy": {
+   "ref": "PIRATE_EASY",
+   "health": 5200,
+   "levelledExtra": 14000,
+   "shield": "STANDARD",
+   "gun": "AISHIPGUN",
+   "engine": "SPACE_EASY",
+   "reward": "PIRATELOOT"
+  },
+  "trader": {
+   "ref": "TRADER",
+   "health": 9000,
+   "levelledExtra": 16000,
+   "shield": "STANDARD",
+   "gun": "TRADERGUN",
+   "engine": "SPACE_EASY",
+   "reward": "TRADERLOOT"
+  },
+  "police": {
+   "ref": "POLICE",
+   "health": 11500,
+   "levelledExtra": 34000,
+   "shield": "FAST",
+   "gun": "POLICEGUN",
+   "engine": "SPACE_HARD",
+   "reward": ""
+  }
+ },
+ "shields": {
+  "WEAK": {
+   "health": 1200,
+   "recharge": 10.0,
+   "delay": 12.0,
+   "blocksHull": true
+  },
+  "STANDARD": {
+   "health": 5600,
+   "recharge": 5.0,
+   "delay": 6.0,
+   "blocksHull": true
+  },
+  "STRONG": {
+   "health": 10000,
+   "recharge": 8.0,
+   "delay": 10.0,
+   "blocksHull": true
+  },
+  "FAST": {
+   "health": 2000,
+   "recharge": 1.0,
+   "delay": 3.0,
+   "blocksHull": true
+  },
+  "FAST_STRONG": {
+   "health": 10000,
+   "recharge": 3.0,
+   "delay": 4.0,
+   "blocksHull": true
+  }
+ },
+ "guns": {
+  "AISHIPGUN": {
+   "damage": 14.0
+  },
+  "POLICEGUN": {
+   "damage": 16.0
+  },
+  "SHIPLASER": {
+   "damage": 15.0
+  }
+ },
+ "engines": {
+  "SPACE_EASY": {
+   "minSpeed": 11.666666666666668,
+   "maxSpeed": 70.0,
+   "boostSpeed": 1050.0,
+   "force": 116.66666666666667,
+   "turnMin": 0.6,
+   "turnMax": 1.2,
+   "directionBrake": 5.0,
+   "roll": 1.0
+  },
+  "SPACE_HARD": {
+   "minSpeed": 23.333333333333336,
+   "maxSpeed": 105.0,
+   "boostSpeed": 1400.0,
+   "force": 116.66666666666667,
+   "turnMin": 0.7,
+   "turnMax": 1.6,
+   "directionBrake": 3.0,
+   "roll": 0.6
+  }
+ },
+ "avoidance": {
+  "rays": 12,
+  "rayMin": 46.66666666666667,
+  "raySpeedTime": 6.0,
+  "force": 466.6666666666667,
+  "startRadius": 2.0,
+  "endRadius": 3.0,
+  "power": 3.0,
+  "distancePower": 1.5,
+  "shipDistance": 23.333333333333336
+ },
+ "pirates": {
+  "extraDamage": 1.5,
+  "arrive": 3.0,
+  "startSpeed": 116.66666666666667,
+  "attackRange": 1750.0,
+  "spacing": 81.66666666666667,
+  "battleMax": 20.0,
+  "interest": 30.0,
+  "tradersFight": true
+ },
+ "traders": {
+  "max": 15,
+  "routes": 15,
+  "routeSpeed": 933.3333333333334,
+  "spawnDistance": 5833.333333333334,
+  "followOffset": 2333.3333333333335,
+  "stationRadius": 4666.666666666667,
+  "slowRange": 2333.3333333333335,
+  "slowSpeed": 11.666666666666668,
+  "dockWait": [
+   20.0,
+   60.0
+  ],
+  "landing": 1.6,
+  "request": 20.0,
+  "ignoreHits": 6,
+  "aggroDamage": 100,
+  "wantedTime": 20.0
+ },
+ "warp": {
+  "inDistance": 93333.33333333334,
+  "inTime": 0.5,
+  "fadeIn": 2.0,
+  "postSpeed": 466.6666666666667,
+  "outDistance": 233333.33333333334,
+  "speed": 700000.0,
+  "escapeBefore": 10.0
+ },
+ "police": {
+  "max": 15,
+  "arrive": 5.0,
+  "perTarget": 3,
+  "escape": 10.0,
+  "abortRange": 3500.0,
+  "witnessSight": 3500.0,
+  "witnessHearing": 700.0
+ }
+}

@@ -1,25 +1,146 @@
-{"_comment": "Free flight on a controller (sim/ship_fly.h): the scout set down on home's ground, sat at the helm, A held lifts it off, the right trigger thrusts it ahead, the right stick turns it, B held brings it down and lands it; B again gets you up. Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true.",
+{
+ "_comment": "Free flight on a controller (sim/ship_fly.h): the scout set down on home's ground, sat at the helm, A held lifts it off, the right trigger thrusts it ahead, the right stick turns it, B held brings it down and lands it; B again gets you up. Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true. The reference's pad flight: the left stick steers, the triggers throttle and brake, B boosts, X lands (held), the bumpers roll.",
  "steps": [
-  {"wait": 30, "do": "rule", "key": "shipFaults", "value": 0},
-  {"wait": 30, "do": "rule", "key": "shipDesign", "value": "scout"},
-  {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
-  {"wait": 120, "secs": 4, "do": "expect", "realm": 4},
-  {"do": "cmd", "text": "/ship repair"},
-  {"do": "cmd", "text": "/ship fuel 30"},
-  {"wait": 10, "do": "cmd", "text": "/ship touchdown home"},
-  {"secs": 25, "do": "expect", "flyMode": "landed"},
-  {"wait": 10, "do": "sit", "find": "sk_captain_seat"},
-  {"wait": 10, "do": "pad", "button": "a", "hold": 90},
-  {"secs": 3, "do": "expect", "flyMode": "air"},
-  {"do": "padaxis", "axis": "rt", "value": 1, "hold": 240},
-  {"secs": 2.5, "do": "expect", "flySpeedAbove": 8},
-  {"do": "padaxis", "axis": "rightx", "value": 0.8, "hold": 60},
-  {"secs": 2, "do": "view", "mode": 2},
-  {"secs": 1, "do": "shot", "path": "ffp_01_pad_turn_chase.png"},
-  {"secs": 5, "do": "pad", "button": "b", "hold": 600},
-  {"secs": 30, "do": "expect", "flyMode": "landed"},
-  {"secs": 2, "do": "shot", "path": "ffp_02_pad_landed_chase.png"},
-  {"secs": 25, "do": "pad", "button": "b", "hold": 4},
-  {"secs": 1, "do": "expect", "riding": false},
-  {"do": "quit"}
- ]}
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 30"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/ship touchdown home"
+  },
+  {
+   "secs": 25,
+   "do": "expect",
+   "flyMode": "landed"
+  },
+  {
+   "wait": 10,
+   "do": "sit",
+   "find": "sk_captain_seat"
+  },
+  {
+   "wait": 10,
+   "do": "pad",
+   "button": "a",
+   "hold": 90
+  },
+  {
+   "secs": 3,
+   "do": "expect",
+   "flyMode": "air"
+  },
+  {
+   "do": "padaxis",
+   "axis": "rt",
+   "value": 1,
+   "hold": 240
+  },
+  {
+   "secs": 2.5,
+   "do": "expect",
+   "flySpeedAbove": 8
+  },
+  {
+   "do": "padaxis",
+   "axis": "rightx",
+   "value": 0.8,
+   "hold": 60
+  },
+  {
+   "secs": 2,
+   "do": "view",
+   "mode": 2
+  },
+  {
+   "secs": 1,
+   "do": "shot",
+   "path": "ffp_01_pad_turn_chase.png"
+  },
+  {
+   "secs": 5,
+   "do": "pad",
+   "button": "x",
+   "hold": 420
+  },
+  {
+   "secs": 8,
+   "do": "pad",
+   "axis": "lefty",
+   "value": -0.6,
+   "hold": 90
+  },
+  {
+   "secs": 2,
+   "do": "pad",
+   "button": "x",
+   "hold": 420
+  },
+  {
+   "secs": 8,
+   "do": "pad",
+   "axis": "lefty",
+   "value": -0.6,
+   "hold": 90
+  },
+  {
+   "secs": 2,
+   "do": "pad",
+   "button": "x",
+   "hold": 420
+  },
+  {
+   "secs": 30,
+   "do": "expect",
+   "flyMode": "landed"
+  },
+  {
+   "secs": 2,
+   "do": "shot",
+   "path": "ffp_02_pad_landed_chase.png"
+  },
+  {
+   "secs": 25,
+   "do": "pad",
+   "button": "x",
+   "hold": 20
+  },
+  {
+   "secs": 1,
+   "do": "expect",
+   "riding": false
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

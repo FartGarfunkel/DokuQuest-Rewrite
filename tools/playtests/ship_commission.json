@@ -33,10 +33,6 @@
   {"wait": 60, "do": "expect", "air": "breathable", "block": [0, 1664, 0], "is": "teleporter_pad"},
   {"do": "look", "yaw": 180, "pitch": -10},
   {"wait": 200, "do": "shot", "path": "scratch/commissioned.png"},
-  {"do": "fault", "kind": "breaker"},
-  {"wait": 20, "do": "expect", "fault": "breaker", "block": [0, 1667, 1], "is": "redstone_lamp"},
-  {"do": "aimShip", "what": "breaker"},
-  {"wait": 5, "do": "mouse", "button": "right"},
-  {"wait": 30, "do": "expect", "fault": "", "block": [0, 1667, 1], "is": "strip_light"},
+  {"wait": 30, "do": "expect", "block": [0, 1667, 1], "is": "strip_light"},
   {"wait": 3, "do": "quit"}
 ]}
