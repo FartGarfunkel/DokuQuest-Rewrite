@@ -385,6 +385,9 @@ BOSS = {'chance': {'lush': 0.3, 'arid': 0.35, 'frozen': 0.3, 'ocean': 0.2, 'volc
         'titles': ['the Warden of', 'the Old One of', 'the Great Beast of', 'the Devourer of', 'the Sleeper of', 'the Horned King of']}
 # storms (the reference's numbers: calm worlds wait 900-2,400 s between 120-180 s storms, stormy ones 120-620 s between
 # 150-320 s, a 25 s warning) and the hazard events (tell, every, damage, radius)
+# an open star's moons (gen/space_systems.cpp): how often a planet has them and how many (the references' odds: a planet 35%,
+# up to two; the system's prime world half the time, up to three), and a moon's kinds of world (airless rock the most)
+MOONS = {'chance': 0.35, 'most': 2, 'primeChance': 0.5, 'primeMost': 3, 'kinds': {'barren': 3, 'frozen': 2, 'dead': 1.5, 'volcanic': 0.6, 'crystal': 0.5}}
 WEATHER = {'calm': {'wait': [900, 2400], 'last': [120, 180]}, 'stormy': {'wait': [120, 620], 'last': [150, 320]}, 'warning': 25}
 HAZARDS = {
     'meteors':         {'every': [90, 240], 'tell': 3.5, 'radius': 3, 'damage': 8, 'count': [4, 6], 'near': [6, 40]},
@@ -514,7 +517,7 @@ def main(d):
         'version': 1, 'families': fams, 'sands': sands, 'ash': ash, 'groundFor': GROUND_FOR, 'banned': BANNED, 'biomes': BIOMES, 'subTypes': SUBTYPES,
         'kindsByLevel': KINDS_BY_LEVEL, 'decor': DECOR, 'sharedDecor': SHARED_DECOR, 'rocks': rocks, 'rockOf': ROCK_OF,
         'bodies': BODIES, 'rosters': ROSTERS, 'archetypes': ARCHETYPE_WEIGHTS, 'parts': PARTS, 'sizes': SIZES, 'tierHp': TIER_HP, 'tierDamage': TIER_DMG,
-        'boss': BOSS, 'weather': WEATHER, 'hazards': HAZARDS,
+        'boss': BOSS, 'weather': WEATHER, 'hazards': HAZARDS, 'moons': MOONS,
     }
     (d / 'space' / 'far_life.json').write_text(json.dumps(table, indent=1, ensure_ascii=False) + '\n')
     (d / 'blocks.json').write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))

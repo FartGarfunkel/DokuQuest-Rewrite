@@ -95,7 +95,11 @@ void setFarLifeSeed(i32 seed) {
 i32 farLifeSeed() { return g_seed.load(); }
 bool isFarSpeciesKey(const std::string& key) { return key.size() > 6 && key.compare(0, 4, "far_") == 0 && key.find('_', 4) != std::string::npos; }
 
+std::atomic<bool> g_farOn{true};
+void setFarLifeEnabled(bool on) { g_farOn = on; }
+
 void farLifeApply(PlanetRecord& R, const PlanetAddress& a) {
+  if (!g_farOn) return;
   const json& T = farLifeTable();
   if (T.empty() || R.source != "rolled") return;
   const json& fams = T.value("families", json::object());

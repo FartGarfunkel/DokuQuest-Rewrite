@@ -24,6 +24,9 @@ const json& farLifeTable();   // data/space/far_life.json
 // a rolled world's own: its grounds swapped in, its flora, decor and lair on its land, its roster and boss on its card
 // ("life", "farLife"); called by rollPlanet for every rolled world
 void farLifeApply(PlanetRecord& R, const PlanetAddress& a);
+// tests only: records rolled with it off are the planet records as the generation core made them (tools/test_galaxy.cpp
+// checks the near stars against what they were before the galaxy that way); on by default
+void setFarLifeEnabled(bool on);
 
 // a species of a far world ("far_<world key>_<n>", "far_<world key>_boss"): its creature kind (mobs.json form) and its
 // model (models.json form); false: no such species (no such world, or its roster has no such)

@@ -55,7 +55,7 @@ BodyCard cardFromJson(const std::string& k, const json& b) {
   c.places = b.value("places", json::array());
   c.orbitGlobe = b.value("orbitGlobe", -1); c.system = b.value("system", std::string());
   if (b.contains("orbit") && b["orbit"].is_object()) { const json& o = b["orbit"]; c.orbitA = o.value("a", 0.0); c.orbitPhase = o.value("phase", 0.0); c.orbitIncl = o.value("incl", 0.0); }
-  c.radius = b.value("radius", 0.0); c.archetype = b.value("archetype", std::string());
+  c.radius = b.value("radius", 0.0); c.archetype = b.value("archetype", std::string()); c.parent = b.value("parent", std::string());
   return c;
 }
 

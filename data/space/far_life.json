@@ -2331,5 +2331,18 @@
    "levitate": 3
   },
   "bugs": {}
+ },
+ "moons": {
+  "chance": 0.35,
+  "most": 2,
+  "primeChance": 0.5,
+  "primeMost": 3,
+  "kinds": {
+   "barren": 3,
+   "frozen": 2,
+   "dead": 1.5,
+   "volcanic": 0.6,
+   "crystal": 0.5
+  }
  }
 }

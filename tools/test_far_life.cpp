@@ -22,6 +22,8 @@
 #include "world/chunk.h"
 #include "world/dims.h"
 #include "sim/creature.h"
+#include "sim/system_model.h"
+#include "gen/galaxy.h"
 #include "sim/creature_rig.h"
 #include "assets/creature_lowpoly.h"
 #include "assets/tileset.h"
@@ -74,6 +76,13 @@ int main(int argc, char** argv) {
       for (const json& sp : far.value("species", json::array())) printf(" %s=%s/%s", sp.value("key", std::string()).c_str(), sp.value("base", std::string()).c_str(), sp.value("role", std::string()).c_str());
       printf("\n   hazards:"); for (auto& h : P->hazards) printf(" %s", h.c_str());
       printf(" weather %s storms %s\n", P->weather.c_str(), P->storms.c_str());
+    }
+    for (const GalaxyStar& gs : galaxyStarsNear(seed, galaxyHomePos(), 100)) {   // (the open stars in the drive's first reach, with their moons)
+      const StarSystem* S = starSystem(gs.key);
+      if (!S || !S->open) continue;
+      std::string m;
+      for (size_t j = 0; j < S->moonOf.size(); j++) if (S->moonOf[j] >= 0) { const PlanetRecord* P = planetRecord(S->worlds[j], seed); m += " " + S->worlds[j] + "(" + S->worlds[(size_t)S->moonOf[j]] + ", " + (P ? P->biome : std::string("?")) + ")"; }
+      printf("open %s %.0f ly worlds %zu moons:%s\n", S->key.c_str(), glm::distance(gs.pos, galaxyHomePos()), S->worlds.size(), m.c_str());
     }
     return 0;
   }
@@ -197,6 +206,42 @@ int main(int argc, char** argv) {
     for (double w : waits) ok &= w >= 896 && w <= 2400 + 180 + 4;
     for (double l : lasts) ok &= l >= 116 && l <= 184;
     check(ok && unwarned <= 1, "a calm dust world storms by the reference's timings (" + std::to_string(waits.size()) + " storms, each warned 25 s before)");
+  }
+
+  // ---- moons: an open star's planets have them by the references' odds, each its own small world with its own record, in
+  // the system model round its planet (so the sky draws it), a place the ship goes; the six near stars keep no moons ----
+  {
+    const i32 seed = 2024;
+    setGalaxySeed(seed); setFarLifeSeed(seed);
+    int stars = 0, planets = 0, withMoons = 0, moons = 0; std::string bad; std::set<std::string> kinds;
+    for (const GalaxyStar& gs : galaxyStarsNear(seed, galaxyHomePos(), 300)) {
+      const StarSystem* S = starSystem(gs.key);
+      if (!S || !S->open || stars >= 60) continue;
+      stars++;
+      std::set<int> hasMoon;
+      for (size_t j = 0; j < S->worlds.size(); j++) {
+        const int pj = j < S->moonOf.size() ? S->moonOf[j] : -1;
+        if (pj < 0) { planets++; continue; }
+        moons++; hasMoon.insert(pj);
+        const BodyCard* c = bodyCard(S->worlds[j]);
+        const BodyCard* pc = bodyCard(S->worlds[(size_t)pj]);
+        const PlanetRecord* R = planetRecord(S->worlds[j], seed);
+        if (!c || !pc || !R) { bad += " " + S->worlds[j] + "(no card)"; continue; }
+        kinds.insert(R->biome);
+        if (c->parent != pc->key || c->radius >= pc->radius || R->sea != "none") bad += " " + c->key + "(not a moon of " + pc->key + ")";
+        if (R->toJson() != rollPlanet([&] { PlanetAddress a; planetAddressOf(c->key, seed, a); return a; }()).toJson()) bad += " " + c->key + "(its record not its own)";
+        const SystemModel* SM = systemByKey(S->key);
+        const int bi = SM ? SM->find(c->key) : -1;
+        if (bi < 0 || SM->bodies[(size_t)bi].parent != SM->find(pc->key) || !SM->bodies[(size_t)bi].landable) bad += " " + c->key + "(not in the sky round its planet)";
+      }
+      withMoons += (int)hasMoon.size();
+      if ((int)S->worlds.size() > OPEN_PLANETS) bad += " " + S->key + "(too many worlds)";
+    }
+    const double share = planets ? (double)withMoons / planets : 0;
+    printf("     %d open stars: %d planets, %d with moons (%.0f%%), %d moons (%zu kinds)\n", stars, planets, withMoons, share * 100, moons, kinds.size());
+    check(stars >= 30 && share > 0.25 && share < 0.5 && kinds.size() >= 3 && bad.size() < 2, "an open star's planets have moons by the references' odds, each its own world round its planet in the sky" + bad);
+    bool near = true; for (const StarSystem& S : starSystems()) for (size_t j = 0; j < S.moonOf.size(); j++) near &= S.moonOf[j] < 0;
+    check(near, "the six near stars keep no moons (old saves' stars unchanged)");
   }
 
   // ---- the land itself: generated round where you come down ----
