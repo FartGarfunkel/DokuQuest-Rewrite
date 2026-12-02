@@ -7,6 +7,12 @@
 //                    deck, plated walls with timber over them, the ceiling's light run, cool light along the windows'
 //                    sills, the room seen out of through its own glass.
 //                    params: outline, keel (the step ring's and the gear's), shape (gen/module_shape.h), details
+//   cockpit_c9       the reference's cockpit c9 measured (cockpits.py): one mesh inside and out lofted through its shape, a
+//                    narrow faceted head with glass up its roof's chamfers and over its ridge and a glass bubble of a nose, a
+//                    round doorway at its back; on it the sides piece (a block either side of the head's back with a round
+//                    intake facing forward, stepping down to a tail, pipes running on along the head's flanks, louvres), the
+//                    masts, the nose's lamps. Inside the narrow cabin: the carbon deck, plated walls, the ceiling's light run.
+//                    params: outline, keel, shape (gen/module_shape.h), details
 //   cockpit_glazed   the owner's example (the reference's corvette cockpit c7: its head_03 on sides_01): a glass tube
 //                    running out ahead of the body, about half its width and below its roof, its sides glass from the deck
 //                    up through the roof's edge and its roof in panes, thin light frames on the cells' joints; the bay
@@ -153,9 +159,79 @@ void cockpitD(Builder& b, PartCtx& c) {
   for (float s : {-1.f, 1.f}) b.stud(H(0.6f * s, -0.01f, 4.95f), -AY, AX, 0.12f, 0.12f, 0.04f, M_NAV_WHITE, 0.03f);
 }
 
+void cockpitC9(Builder& b, PartCtx& c) {
+  mshape::Shape S;
+  if (!c.p.contains("shape") || !mshape::shapeFrom(c.p["shape"], c.z0, S)) return;
+  const RoomPics& R = roomPics();
+  ModuleLook L;
+  L.outer = {M_PLATE_D, M_PLATE_B, M_PLATE, M_PLATE_C, M_PLATE_B, M_PLATE};
+  L.inner = {R.deck, R.skirt, R.wall, R.wall, R.upper, R.ceiling};
+  L.glass = R.glass; L.bulkhead = R.bulkhead; L.tunnel = R.bulkhead;
+  L.crossAt = {7, 9, 12, 13};                          // (frames across the glass: the cabin's and the nose's)
+  L.mullions = {0.0f};                                 // (a bar down the ridge's glass)
+  moduleMesh(b, S, L);
+  const json& D = c.p.value("details", json::object());
+  auto H = [&](float x, float y, float z) { return S.hull(vec3(x, y, z)); };
+  auto rowsOf = [&](const char* k) { std::vector<std::vector<float>> v; if (D.contains(k) && D[k].is_array()) for (const json& r : D[k]) if (r.is_array()) { std::vector<float> q; for (const json& x : r) if (x.is_number()) q.push_back(x.get<float>()); v.push_back(q); } return v; };
+  auto arr = [&](const char* k) { std::vector<float> v; if (D.contains(k) && D[k].is_array()) for (const json& x : D[k]) if (x.is_number()) v.push_back(x.get<float>()); return v; };
+  const vec3 fwd(0, 0, S.dir);
+  // ---- the sides piece: a block either side, its section stepping down and in toward its tail, its outer top edge
+  // chamfered, plated a cell at a time; its tail's face closed
+  const auto sd = rowsOf("sides");
+  for (float s : {-1.f, 1.f}) {
+    std::vector<std::vector<vec3>> secs;
+    for (const auto& r : sd) if (r.size() >= 5) {
+      const float ch = std::min(0.25f, (r[2] - r[1]) * 0.3f);
+      secs.push_back({H(r[1] * s, r[3], r[0]), H(r[2] * s, r[3], r[0]), H(r[2] * s, r[4] - ch, r[0]), H((r[2] - ch) * s, r[4], r[0]), H(r[1] * s, r[4], r[0])});
+    }
+    for (size_t i = 0; i + 1 < secs.size(); i++) for (size_t k = 0; k < 5; k++) {
+      const size_t j = (k + 1) % 5;
+      if (k == 4) continue;   // (its inner face against the head: unseen)
+      const vec3 out = k == 0 ? -AY : k == 1 ? AX * s : k == 2 ? glm::normalize(AX * s + AY) : AY;
+      platePatch(b, secs[i][k], secs[i][j], secs[i + 1][j], secs[i + 1][k], k == 0 ? M_PLATE_D : k == 2 ? M_PLATE_B : M_PLATE, out);
+    }
+    if (!secs.empty()) b.poly(secs.back(), M_MID_B, fwd);
+  }
+  if (!b.detail) return;
+  // ---- the intakes: a round drum set in each block, open to the front: a lit ring round its mouth, dark inside
+  if (const auto in = arr("intake"); in.size() >= 5)
+    for (float s : {-1.f, 1.f}) {
+      const vec3 a = H(in[0] * s, in[1], in[3]), e = H(in[0] * s, in[1], in[4]);
+      const float r = in[2] * S.metre, Lz = glm::length(e - a);
+      b.drum(a, e - a, AY, 12, {{0.f, r, M_RIM_MID}, {Lz - 0.12f, r, M_DRUM}, {Lz - 0.12f, r + 0.06f, M_RIM_LIGHT}, {Lz, r + 0.06f, M_RIM_LIGHT}, {Lz, r * 0.86f, M_GLOW_AZURE},
+                                    {Lz - 0.04f, r * 0.8f, M_DARK}, {Lz - 0.5f, r * 0.45f, M_DARK}}, -1, M_DARK, PI / 12);
+    }
+  // ---- the pipes running on from the tails along the head's flanks
+  for (const auto& run : D.value("pipes", json::array())) if (run.is_array() && run.size() >= 2)
+    for (float s : {-1.f, 1.f}) for (size_t i = 0; i + 1 < run.size(); i++) {
+      const json &p = run[i], &q = run[i + 1];
+      rod(b, H(p[0].get<float>() * s, p[1].get<float>(), p[2].get<float>()), H(q[0].get<float>() * s, q[1].get<float>(), q[2].get<float>()), 0.07f, M_MID);
+    }
+  // ---- louvres on the blocks' outer faces; the masts; the nose's lamps
+  if (const auto lv = arr("louvres"); lv.size() >= 4 && !sd.empty() && sd[0].size() >= 5)
+    for (float s : {-1.f, 1.f}) {
+      const float x = sd[0][2] * S.metre + 0.01f;
+      const vec3 o = s < 0 ? H(-sd[0][2], lv[2], lv[0]) : H(sd[0][2], lv[2], lv[1]);
+      const vec3 U = s < 0 ? (H(0, 0, lv[1]) - H(0, 0, lv[0])) : (H(0, 0, lv[0]) - H(0, 0, lv[1]));
+      const float w = glm::length(U), h = (lv[3] - lv[2]) * S.metre;
+      vent(b, vec3(x * s, o.y, o.z), glm::normalize(U), AY, AX * s, w, h, M_LOUVRE);
+    }
+  for (const auto& m : rowsOf("masts")) if (m.size() >= 3)
+    for (float s : (m[0] == 0.f ? std::vector<float>{1.f} : std::vector<float>{-1.f, 1.f})) {
+      const vec3 base = H(m[0] * s, 0, m[1]), top = H(m[0] * s, m[2], m[1]);
+      const float y0 = std::max(shapeRoofAt(S, base.z) - 0.05f, 0.f);
+      rod(b, vec3(base.x, y0, base.z), top, 0.035f, M_RIM_MID);
+      b.stud(top, AY, AX, 0.05f, 0.05f, 0.05f, M_NAV_WHITE, 0.01f);
+    }
+  if (const auto la = arr("lamps"); la.size() >= 3)
+    for (float s : {-1.f, 1.f}) b.stud(H(la[0] * s, la[1], la[2]), AX * s, AZ, 0.08f, 0.08f, 0.04f, s < 0 ? M_NAV_RED : M_NAV_GREEN, 0.02f);
+  for (float s : {-1.f, 1.f}) b.stud(H(0.7f * s, -0.02f, 4.3f), -AY, AX, 0.12f, 0.12f, 0.04f, M_NAV_WHITE, 0.03f);   // (landing lights)
+}
+
 } // namespace
 
 void registerCockpitParts() {
+  registerPartBuilder("cockpit_c9", cockpitC9);
   registerPartBuilder("cockpit_d", cockpitD);
   registerPartBuilder("cockpit_glazed", cockpitGlazed);
 }

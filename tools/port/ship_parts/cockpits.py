@@ -66,6 +66,71 @@ COK_D_DETAILS = {'spine': [0.0, 2.92, 0.37, 0.58, 0.20, 2.96, 3.04], 'skids': [1
                  'prongs': [0.90, 1.17, -0.31, -0.04, 4.30, 5.84], 'pods': [[0.43, 1.40, 2.67, 0.22], [0.30, 3.69, 4.95, 0.22]],
                  'balls': [3.03, 0.75, 0.98, 0.42, 0.25], 'bumper': [0.99, 0.50, 6.12], 'struts': [-0.12, 5.78], 'lamps': [1.21, 0.46, 5.86]}
 
+# cockpit_c9 (the reference's cockpit c9: its narrow faceted glass head on the sides piece with the round intakes, the
+# alternative nose the owner may pick over d). Its head a long narrow pentagon-to-hexagon section 3.2 m across (the
+# head 1.6 m a side from its back plate to 4 m, narrowing to a glass bubble of a nose from 4.5 m to its tip at 6.75 m),
+# its roof a narrow ridge 3 m up falling to 2.65 m over the cabin, a keel pod under it from 2 m to 3.7 m; glass up its
+# roof's chamfers and over its ridge from 2 m (its glass within 1.34 m of the middle), all round the nose but its keel.
+# Behind, the back plate 6.1 m across (the hab's section); the sides piece either side of the head's back: a block 1.5 m
+# wide from the plate to 1.2 m, stepping down and in to a tail at 2.7 m, a round intake 1.28 m across in each facing
+# forward at 1.08 m up, pipes running on from the tails along the head's flanks to 4.2 m, louvres on the blocks' outer
+# faces, two masts on the ridge and a short one on each block. Measured at 16 stations (the study's section slices
+# through the head, the sides and the cabin; each section's extremes fitted as d's: the keel's corner, the flank's foot,
+# its waist, its top, the ridge's corner), the cabin's sections where measured (a narrow room 2.9 m wide at its waist
+# over a floor at 0.1 m), the room moved in from the head elsewhere, its floor rising into the nose's bubble.
+COK_C9_STATIONS = SM.measured([
+    {'z': 0.00, 'out': [[2.65, -0.03], [3.04, 0.18], [3.04, 1.50], [3.04, 2.82], [2.56, 3.04]], 'glass': []},
+    {'z': 0.12, 'out': [[2.65, -0.03], [3.04, 0.18], [3.04, 1.50], [3.04, 2.82], [2.56, 3.04]], 'glass': []},
+    {'z': 0.14, 'out': [[1.52, 0.05], [1.61, 0.45], [1.61, 0.92], [1.61, 1.39], [0.48, 3.00]], 'glass': []},
+    {'z': 0.80, 'out': [[1.53, 0.03], [1.61, 0.45], [1.61, 0.92], [1.61, 1.39], [0.57, 2.95]], 'glass': [], 'in': 'derive'},
+    {'z': 1.40, 'out': [[1.05, 0.01], [1.62, 0.43], [1.62, 1.31], [1.62, 2.18], [0.66, 2.96]], 'glass': [], 'in': 'derive'},
+    {'z': 2.00, 'out': [[0.85, -0.09], [1.59, 0.58], [1.59, 1.33], [1.59, 2.07], [0.69, 2.98]], 'glass': [4, 5],
+     'in': [[1.21, 0.10], [1.45, 0.84], [1.45, 1.25], [1.45, 1.67], [0.60, 2.63]]},
+    {'z': 2.40, 'out': [[0.88, -0.26], [1.60, 0.50], [1.60, 1.22], [1.60, 1.94], [0.67, 2.83]], 'glass': [4, 5],
+     'in': [[1.27, 0.10], [1.51, 0.78], [1.51, 1.18], [1.51, 1.57], [0.68, 2.61]]},
+    {'z': 2.80, 'out': [[0.97, -0.25], [1.60, 0.50], [1.60, 1.17], [1.60, 1.85], [0.84, 2.71]], 'glass': [4, 5],
+     'in': [[1.27, 0.10], [1.51, 0.71], [1.51, 1.10], [1.51, 1.48], [0.54, 2.62]]},
+    {'z': 3.40, 'out': [[1.00, -0.24], [1.60, 0.50], [1.60, 1.11], [1.60, 1.73], [1.03, 2.67]], 'glass': [4, 5],
+     'in': [[1.24, 0.10], [1.47, 0.61], [1.47, 0.98], [1.47, 1.34], [0.90, 2.58]]},
+    {'z': 4.00, 'out': [[1.10, 0.05], [1.60, 0.50], [1.60, 1.05], [1.60, 1.60], [1.02, 2.65]], 'glass': [4, 5],
+     'in': [[1.16, 0.10], [1.40, 0.51], [1.40, 0.85], [1.40, 1.20], [0.91, 2.55]]},
+    {'z': 4.50, 'out': [[1.05, 0.05], [1.55, 0.50], [1.55, 0.96], [1.55, 1.42], [0.93, 2.66]], 'glass': [3, 4, 5],
+     'in': [[1.08, 0.10], [1.34, 0.43], [1.34, 0.75], [1.34, 1.06], [0.82, 2.52]]},
+    {'z': 5.00, 'out': [[0.87, -0.01], [1.07, 0.09], [1.07, 0.64], [1.07, 1.18], [0.90, 2.50]], 'glass': [1, 2, 3, 4, 5], 'in': 'derive'},
+    {'z': 5.50, 'out': [[0.75, 0.19], [0.89, 0.34], [0.89, 0.93], [0.89, 1.51], [0.76, 2.36]], 'glass': [1, 2, 3, 4, 5], 'in': 'derive'},
+    {'z': 6.00, 'out': [[0.53, 0.35], [0.75, 0.57], [0.75, 1.05], [0.75, 1.53], [0.63, 2.16]], 'glass': [1, 2, 3, 4, 5], 'in': 'derive'},
+    {'z': 6.40, 'out': [[0.40, 0.47], [0.64, 0.78], [0.64, 0.99], [0.64, 1.20], [0.50, 2.00]], 'glass': [1, 2, 3, 4, 5]},
+    {'z': 6.75, 'out': [[0.10, 1.40], [0.40, 1.60], [0.43, 1.72], [0.40, 1.84], [0.30, 1.88]], 'glass': []},
+], 0.10, rise=True)
+# the reference's silhouettes (head and sides, glass in), binned a quarter metre from its back
+COK_C9_SILHOUETTE = {
+    'dz': 0.25, 'dy': 0.25,
+    'side': [[0.125, -0.03, 3.04], [0.375, 0.02, 3.03], [0.625, 0.03, 2.97], [0.875, 0.03, 3.0], [1.125, 0.01, 3.17],
+             [1.375, 0.0, 2.96], [1.625, 0.0, 2.97], [1.875, -0.09, 2.98], [2.125, -0.24, 3.49],
+             [2.375, -0.29, 3.0], [2.625, -0.3, 2.74], [2.875, -0.25, 2.72], [3.125, -0.25, 2.68],
+             [3.375, -0.25, 2.67], [3.625, -0.24, 2.69], [3.875, 0.04, 2.67], [4.125, 0.05, 2.65],
+             [4.375, 0.05, 2.66], [4.625, 0.05, 2.66], [4.875, -0.01, 2.57], [5.125, -0.01, 2.5],
+             [5.375, 0.07, 2.43], [5.625, 0.19, 2.36], [5.875, 0.27, 2.26], [6.125, 0.35, 2.16],
+             [6.375, 0.43, 2.06], [6.625, 0.64, 1.96]],
+    'top': [[0.125, 3.04], [0.375, 2.97], [0.625, 2.94], [0.875, 2.94], [1.125, 2.93], [1.375, 2.85], [1.625, 2.71],
+            [1.875, 2.31], [2.125, 2.18], [2.375, 2.2], [2.625, 2.17], [2.875, 1.92], [3.125, 1.83],
+            [3.375, 1.83], [3.625, 1.83], [3.875, 1.83], [4.125, 1.83], [4.375, 1.58], [4.625, 1.55],
+            [4.875, 1.48], [5.125, 1.07], [5.375, 0.98], [5.625, 0.89], [5.875, 0.82], [6.125, 0.75],
+            [6.375, 0.69], [6.625, 0.57]],
+    'front': [[-0.125, 2.56], [0.125, 3.04], [0.375, 3.04], [0.625, 3.04], [0.875, 3.04], [1.125, 3.04], [1.375, 3.04],
+              [1.625, 3.04], [1.875, 3.04], [2.125, 3.04], [2.375, 3.04], [2.625, 3.04], [2.875, 3.04],
+              [3.125, 2.68]],
+}
+# its details (metres, its frame): the sides piece's blocks either side, a section [z, inner x, outer x, foot, top] at each
+# station back to front (the outer top edge chamfered); the intakes [x, y, radius, z0, z1] (open to the front); the pipes'
+# runs [[x, y, z]...] (each side, mirrored); the louvres on the blocks' outer faces [z0, z1, y0, y1]; the masts [x, z,
+# top] (x mirrored when not 0); the nose's lamps [x, y, z]
+COK_C9_DETAILS = {'sides': [[0.12, 1.46, 2.97, 0.02, 2.92], [1.20, 1.46, 2.93, 0.04, 2.90], [1.60, 1.48, 2.72, 0.08, 2.40],
+                            [1.85, 1.50, 2.30, 0.30, 2.40], [2.40, 1.55, 2.20, 0.45, 2.10], [2.75, 1.58, 1.90, 0.80, 1.70]],
+                  'intake': [2.2, 1.08, 0.6, 1.0, 1.72],
+                  'pipes': [[[1.75, 1.55, 2.6], [1.72, 1.3, 3.0], [1.70, 1.25, 3.9], [1.66, 0.85, 4.2]]],
+                  'louvres': [0.3, 1.1, 0.5, 2.4], 'masts': [[0.27, 2.12, 3.49], [2.85, 1.12, 3.17]], 'lamps': [0.42, 1.55, 6.55]}
+
 MODULES = {
     'cockpit_d': {   # the reference's cockpit d, measured (above): the scout's nose
         'kind': 'cockpit', 'name': 'Wedge Cockpit', 'length': 8, 'halfWidth': 3, 'roof': 3,
@@ -81,6 +146,18 @@ MODULES = {
         # its cells (gen/ship_shell.h op "shape"): from its shape, the room's air, the deck under it, the light-tight cells
         # round it and the cells under its glass, the bulkhead across its flange round the doorway; its own mesh is all
         # that's drawn
+        'interior': {'ops': [{'op': 'shape'}]},
+    },
+    'cockpit_c9': {   # the reference's cockpit c9, measured (above): the alternative nose
+        'kind': 'cockpit', 'name': 'Bubble-nose Cockpit', 'length': 8, 'halfWidth': 3, 'roof': 3,
+        'snaps': {'aft': ['hab', 'corridor', 'cargo'], 'belly': ['legs'], 'top': ['scanner']},
+        # params: its outline at the flange (its back plate: blocks over the deck) and keel; its shape (the stations, the
+        # round doorway through a bulkhead a block deep), its silhouettes and details (metres)
+        'params': {'outline': [3.09, 3.55, 0.09, 3.17, 2.99, 3.43], 'keel': -0.15,
+                   'shape': SM.shape(COK_C9_STATIONS, 0.10, 8, bulkhead=1.0, door=[1.2, 1.1]),
+                   'silhouette': COK_C9_SILHOUETTE, 'details': COK_C9_DETAILS},
+        'variants': [{'id': 'bubble'}],
+        'stats': {'scan': 1},
         'interior': {'ops': [{'op': 'shape'}]},
     },
     'cockpit_glazed': {   # the owner's example: the reference's corvette cockpit c7 (head_03 on sides_01), a glass tube ahead of the body

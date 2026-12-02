@@ -276,4 +276,12 @@ station's decks, a derelict's.
   full piece would stand the stern twice the body's height), wide enough to overhang the stacks. Lamps in these rooms are
   invisible cells in the ceiling's row giving light (`tools/port/ship_lamp_cells.py`); the meshes draw the light runs.
   Proved like the nose: silhouettes within a quarter block, cells sealed with a deck under every standing cell.
+- **cockpit_c9** (the alternative nose the owner may pick over d): the reference's cockpit c9 measured the same way (its
+  head and its sides piece sliced at 16 stations, the cabin's sections where measured, the silhouettes binned a quarter
+  metre): a narrow faceted head 3.2 m across with a ridge 3 m up, glass up the roof's chamfers and over the ridge from
+  2 m and a glass bubble of a nose from 4.5 m, a keel pod under the cabin; the sides piece's blocks either side of the
+  head's back with a round intake facing forward, stepping down to tails, pipes along the head's flanks, louvres, masts.
+  Its cabin is the reference's single-pilot one, three cells wide and two high (the floor rising into the nose), so the
+  design `scout_c9` (the same spine and mounts) keeps only the seat, the computer and its monitor, the status kiosk and
+  the holo panel on the bridge, the crew seat and the locker in the cabin's fore end.
 
