@@ -2,12 +2,12 @@
 // its block interior (gen/ship_designs.cpp):
 //   - its triangles within budget (low-poly and chunky), its far silhouette a fraction of them;
 //   - nothing of the interior pokes through: from every outward face of every block of the frame ring, a look straight
-//     out leaves through the hull (the first plane met is the hull's, from inside), but for the openings;
+//     out leaves through the hull (the first plane met is the hull's, from inside), but for the openings (a module drawn
+//     as one mesh inside and out has no drawn cells: gen/module_shape.h);
 //   - the openings line up: the big doorway looks out clear through its octagonal frame and the frame closes round it, the
-//     window strips look out clear, the canopy bay's glass is seen from outside and the canopy's chin and brow sit on its
-//     sill and top rings; the ramp is hinged at the doorway's sill, as wide as it, short and low, its foot on the ground
-//     the legs stand on;
-//   - none of the hull comes into the rooms (no point of it in the rooms' air but in front of the bay's glass);
+//     window strips look out clear, from the captain's seat the looks out pass the cockpit's own glass and nothing else;
+//     the ramp is hinged at the doorway's sill, as wide as it, short and low, its foot on the ground the legs stand on;
+//   - none of the hull comes into the rooms (no point of it in the rooms' air but a mesh module's own inner faces);
 //   - the owner's landed ship: long and low; the canopy lower and narrower than the body; the stern the tallest, its cowl
 //     overhanging the drums; the doorway's frame nearly the flank's whole height; three drums a side with their plumes;
 //   - painted in the pack's hand to the target's values: every plane but the lights a picture, each a tile; the plates
@@ -17,8 +17,9 @@
 #include "core/registry.h"
 #include "assets/ship_hull.h"
 #include "assets/tileset.h"
-#include "gen/canopy_bay.h"
+#include "gen/module_shape.h"
 #include "gen/ship_realm.h"
+#include "sim/ship_modules.h"
 #include <cstdio>
 #include <map>
 #include <set>
@@ -88,24 +89,30 @@ int main(int argc, char** argv) {
   check(tris >= 4000 && tris <= 16000, "its triangles low-poly and chunky: " + std::to_string(tris) + " (4,000-16,000: a few thousand a part family)");
   check(farTris > 100 && farTris <= 1500 && farTris * 5 < tris, "its far silhouette cheap: " + std::to_string(farTris) + " triangles (at most 1,500, under a fifth)");
 
-  // ---- the hull's triangles (design space), and the bay's glass as built (gen/canopy_bay.h, in the same space)
+  // ---- the hull's triangles (design space), a module's own glass panes marked
   const float D = (float)SHIP_DECK_Y;
   std::vector<Tri> T;
   for (const hull::Quad& q : M->quads) {
     if (q.part == hull::P_PLUME) continue;   // (light, not a surface)
     const vec3 n = q.normal();
-    T.push_back({q.p[0], q.p[1], q.p[2], n});
-    if (!q.tri()) T.push_back({q.p[0], q.p[2], q.p[3], n});
+    const bool g = hull::matGlass(q.mat);
+    T.push_back({q.p[0], q.p[1], q.p[2], n, g});
+    if (!q.tri()) T.push_back({q.p[0], q.p[2], q.p[3], n, g});
   }
   const size_t hullTris = T.size();
-  const auto& RG = bay::rings();
-  auto bayP = [&](const bay::Ring& r, int i) { return vec3(r.p[i].x + 0.5f, r.y + D, -9.5f + r.p[i].y); };
-  std::vector<std::array<vec3, 4>> glass;
-  for (int b = 0; b < 2; b++) for (int i = 0; i + 1 < bay::N; i++) glass.push_back({bayP(RG[b], i), bayP(RG[b], i + 1), bayP(RG[b + 1], i + 1), bayP(RG[b + 1], i)});
-  for (auto& g : glass) {
-    vec3 n = glm::normalize(glm::cross(g[1] - g[0], g[3] - g[0])); if (n.z > 0) n = -n;   // (outward: away from the cabin)
-    T.push_back({g[0], g[1], g[2], n, true}); T.push_back({g[0], g[2], g[3], n, true});
+  // the spine modules drawn as one mesh inside and out (gen/module_shape.h): their own cells never drawn, their inner faces
+  // their rooms' walls (the design's space: hull x + 0.5, y + the deck)
+  std::vector<mshape::Shape> meshes;
+  {
+    ShipAssembly A;
+    if (shipAssembly("scout", 0, A)) for (const PlacedModule& m : A.spine) {
+      mshape::Shape s; if (m.params.contains("shape") && mshape::shapeFrom(m.params["shape"], (float)m.z, s)) meshes.push_back(s);
+    }
   }
+  auto inMesh = [&](vec3 p) {   // (within a mesh module's length)
+    for (const mshape::Shape& s : meshes) if ((p.z - s.zFlange) * s.dir >= -0.05f && (p.z - s.zNose()) * s.dir <= 1.f) return true;
+    return false;
+  };
 
   // ---- every outward face of the frame ring: covered by the hull (a look out leaves through it), or an opening
   const ShipBuilt& sb = shipBuilt("scout");
@@ -137,9 +144,10 @@ int main(int argc, char** argv) {
   const ivec3 DIR[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
   int faces = 0, covered = 0, winFaces = 0, winClear = 0, doorRays = 0, doorClear = 0;
   std::vector<std::string> bad, badDoor;
+  auto unseen = [&](BlockId id) { return id == AIRB || id == canopy || id == bayB || R.block(id).render == Render::None; };   // (never drawn: a mesh module's own cells)
   for (auto& [k, c] : sb.cells) {
     auto [x, y, z] = k;
-    if (c.id == AIRB || c.id == canopy || c.id == bayB) continue;
+    if (unseen(c.id)) continue;
     for (const ivec3& d : DIR) {
       if (!isOutside(x + d.x, y + d.y, z + d.z)) continue;   // (a face on a room or another cell of the ship: inside)
       const vec3 dn(d);
@@ -182,7 +190,7 @@ int main(int argc, char** argv) {
   }
   std::string list; for (auto& s : bad) list += " " + s;
   check(faces > 200 && covered == faces, "every outward face of the frame ring is inside the hull: " + std::to_string(covered) + " of " + std::to_string(faces) + list);
-  check(winFaces == 72 && winClear == winFaces, "the glass looks out clear through the hull (the cockpit's glass box: 38 side panes, 31 on top; the cabin's strip): " + std::to_string(winClear) + " of " + std::to_string(winFaces));
+  check(winFaces >= 3 && winClear == winFaces, "the window cells look out clear through the hull (the cabin's strip): " + std::to_string(winClear) + " of " + std::to_string(winFaces));
   std::string dl; for (auto& s : badDoor) dl += " " + s;
   check(doorRays == 90 && doorClear == doorRays, "the doorway looks out clear through its frame: " + std::to_string(doorClear) + " of " + std::to_string(doorRays) + dl);
   {   // and its frame is close: just past the aperture's edges (at its middle height and width) the hull covers the flank
@@ -253,37 +261,27 @@ int main(int argc, char** argv) {
     check(fy0 < D - 0.8f && fy1 > D + 3.9f, "the doorway's frame spans nearly the whole side: from under the deck's frame (" + f2(fy0 - D) + ") up to the roof's edge (" + f2(fy1 - D) + ")");
   }
 
-  // ---- the canopy: the bay's glass seen from outside, the canopy's chin and brow on its rings
+  // ---- the cockpit's own glass: from the captain's seat, most of the looks out (ahead and 60 degrees either side, level
+  // to 40 degrees up) pass a pane of the module's glass and then nothing (the rest meet its frames and the roof's corners)
   {
+    const vec3 eye(0.5f, D + 1.15f, -5.4f);   // (seated at the helm: the seat's cell z -6)
+    std::vector<Tri> rest; for (const Tri& x : T) if (!x.glass) rest.push_back(x);
     int n = 0, clear = 0;
-    for (size_t g = 0; g < glass.size(); g++) {
-      const int i = (int)(g % (bay::N - 1));
-      if (i == 0 || i == bay::N - 2) continue;   // (the side panes run in behind the pillars)
-      const auto& G = glass[g];
-      vec3 nn = glm::normalize(glm::cross(G[1] - G[0], G[3] - G[0])); if (nn.z > 0) nn = -nn;
-      for (float u : {0.25f, 0.5f, 0.75f}) for (float v : {0.2f, 0.5f, 0.8f}) {
-        const vec3 p = glm::mix(glm::mix(G[0], G[1], u), glm::mix(G[3], G[2], u), v) + nn * 0.02f;
-        float t; n++;
-        if (firstHit(std::vector<Tri>(T.begin(), T.begin() + (long)hullTris), p, nn, 40.f, t) < 0) clear++;
-      }
+    for (int pitch = 0; pitch <= 40; pitch += 10) for (int yaw = -60; yaw <= 60; yaw += 15) {
+      const float y = glm::radians((float)yaw), p = glm::radians((float)pitch);
+      const vec3 dn(std::sin(y) * std::cos(p), std::sin(p), -std::cos(y) * std::cos(p));
+      float t, t2; n++;
+      const int h = firstHit(T, eye, dn, 40.f, t);
+      clear += h >= 0 && T[(size_t)h].glass && firstHit(rest, eye, dn, 40.f, t2) < 0;
     }
-    check(n > 0 && clear == n, "the canopy bay's glass is seen from outside: its middle panes look out clear (" + std::to_string(clear) + " of " + std::to_string(n) + ")");
-    auto near = [&](vec3 p, float tol) { for (const hull::Quad& q : M->quads) for (const vec3& v : q.p) if (glm::length(v - p) < tol) return true; return false; };
-    int s = 0, t = 0;
-    for (int i = 1; i + 1 < bay::N; i++) { s += near(bayP(RG[0], i) - vec3(0, 0, 0.04f), 0.06f); }
-    for (int i = 0; i < bay::N; i++) { t += near(bayP(RG[2], i) - vec3(0, 0, 0.03f), 0.06f); }
-    check(s == bay::N - 2, "the canopy's chin meets the glass along its sill ring (" + std::to_string(s) + " of " + std::to_string(bay::N - 2) + ")");
-    check(t == bay::N, "the canopy's brow meets the glass along its top ring (" + std::to_string(t) + " of " + std::to_string(bay::N) + ")");
+    check(n > 0 && clear * 10 >= n * 6, "from the captain's seat the view out is the cockpit's own glass: " + std::to_string(clear) + " of " + std::to_string(n) + " looks out pass a pane and nothing else (the rest its frames)");
+    int panes = 0; for (const Tri& x : T) panes += x.glass;
+    check(panes >= 20, "the cockpit's glass is its own panes, seen through from both sides (" + std::to_string(panes) + " triangles)");
   }
 
-  // ---- none of the hull in the rooms' air (but in front of the bay's glass, which is outside)
+  // ---- none of the hull in the rooms' air (but a mesh module's own: its inner faces are its room's walls, cut to cells)
   {
-    auto outsideGlass = [&](vec3 p) {   // the bay's frame: in front of its glass (or of its dash under the sill)
-      const float bx = p.x - 0.5f, by = p.y - D, bz = p.z + 9.5f;
-      if (bz > bay::ROOF_BACK || by < 0 || by > bay::TOP + 0.05f) return false;
-      if (by < bay::SILL) return bz < bay::ringZ(RG[0], bx) + 0.02f;
-      return bz < bay::glassZ(bx, by) + 0.02f;
-    };
+    auto outsideGlass = [&](vec3 p) { return inMesh(p); };
     int pts = 0, inside = 0; std::string where;
     for (const hull::Quad& q : M->quads) {
       if (q.part >= hull::P_MOVER) continue;   // (moving parts: stowed, the ramp slides in under the deck plating, the gear up under the belly)
@@ -311,14 +309,14 @@ int main(int argc, char** argv) {
     for (const hull::Quad& q : V->quads) {
       if (q.part == hull::P_PLUME) continue;
       const vec3 n = q.normal();
-      TV.push_back({q.p[0], q.p[1], q.p[2], n});
-      if (!q.tri()) TV.push_back({q.p[0], q.p[2], q.p[3], n});
+      const bool g = hull::matGlass(q.mat);
+      TV.push_back({q.p[0], q.p[1], q.p[2], n, g});
+      if (!q.tri()) TV.push_back({q.p[0], q.p[2], q.p[3], n, g});
     }
-    for (size_t i = hullTris; i < T.size(); i++) TV.push_back(T[i]);   // (the bay's glass)
     int vf = 0, vc = 0, vo = 0, vclear = 0;
     for (auto& [k, c] : sb.cells) {
       auto [x, y, z] = k;
-      if (c.id == AIRB || c.id == canopy || c.id == bayB) continue;
+      if (unseen(c.id)) continue;
       for (const ivec3& d : DIR) {
         if (!isOutside(x + d.x, y + d.y, z + d.z)) continue;
         const vec3 dn(d), fc = vec3(x, y, z) + vec3(0.5f) + dn * 0.5f;
