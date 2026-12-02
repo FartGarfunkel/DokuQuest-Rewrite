@@ -30,6 +30,10 @@
 
 #include <cctype>
 
+#include "sim/tool_bench.h"
+#include "core/tech_modules.h"
+#include "common/seeds.h"
+
 namespace dq {
 
 void openScreen(Level& lv, const Player& p, const std::string& kind, const json& opts);   // sim/gameplay.h (EventBus screenOpen)
@@ -100,8 +104,9 @@ int repairNo(const char* key) { for (const Repair& r : repairs()) if (r.key == k
 // fit in it; the giant and its moon need the whole tank)
 // the ship's modules summed (sim/ship_modules.h): its tank once mended, its cruise (the scout's own: SHIP_FUEL_MAX cells, the
 // charts' seconds); a ship of the older designs, with no assembly, keeps the scout's
-int tankCells(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipTankCells(A) : SHIP_FUEL_MAX; }
-float cruiseScale(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipCruiseScale(A) : 1.f; }
+// (and the ship upgrades fitted at a bench aboard: sim/tool_bench.h, more cells, a quicker cruise)
+int tankCells(Level& lv) { ShipAssembly A; return (shipAssemblyOf(lv, A) ? shipTankCells(A) : SHIP_FUEL_MAX) + (int)std::lround(shipTechStat(lv, "cells", 0)); }
+float cruiseScale(Level& lv) { ShipAssembly A; return (shipAssemblyOf(lv, A) ? shipCruiseScale(A) : 1.f) / std::max(0.5f, shipTechStat(lv, "cruise", 1)); }
 int fuelCap(Level& lv) { return shipLevel(lv) >= repairNo("tank") ? tankCells(lv) : SHIP_FUEL_RESERVE; }
 
 // where the ship is: in orbit over the home world ("home") or one of the others; under way between them
@@ -660,6 +665,10 @@ struct ShipSystem : LevelSystem {
         p.data["ship"]["arriving"] = true;
         p.realm = REALM_SHIP; p.pos = padStand(lv); p.prevPos = p.pos; p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0; p.yaw = 0;
         if (reg().item("ship_beacon")) p.give(ItemStack("ship_beacon", 1));
+        if (reg().item("multitool")) {   // your own multitool, a plain C-class Mk1 of your own shape, and two batteries (core/tech_modules.h)
+          p.give(makeMultitool((u32)(seeds::mix64(seeds::hashStr(p.name) ^ (u64)(u32)lv.info.seed) % 100000u), CLS_C, 1));
+          if (reg().item("multitool_battery")) p.give(ItemStack("multitool_battery", 2));
+        }
         lv.fx->message(p.id, "You wake aboard your ship, in orbit. Its engines are cold and half its lights are out.", "rare");
         lv.fx->message(p.id, "Stand on the teleporter pad and use it to beam down to the world below. The ship's beacon brings you back up.");
         continue;
@@ -883,7 +892,9 @@ std::vector<NavDest> navDestinations(Level& lv) {
   // someone still down on a world: the ship won't leave them
   std::string below;
   for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm != REALM_SHIP && !static_cast<Player*>(e.get())->dead) { below = static_cast<Player*>(e.get())->name; break; }
+  const float tripFuel = shipTechStat(lv, "tripFuel", 1);   // (the ship's cruise and launch upgrades: each trip takes less)
   auto judge = [&](NavDest& d, int needLevel, const char* notYet) {
+    if (tripFuel < 0.999f) { if (d.cost > 0) d.cost = std::max(1, (int)std::lround(d.cost * tripFuel)); if (d.costBack > 0) d.costBack = std::max(1, (int)std::lround(d.costBack * tripFuel)); }
     if (d.here) { d.why = "The ship is here"; return; }
     if (underWay(lv)) d.why = "Under way already";
     else if (shipLevel(lv) < needLevel) d.why = notYet;
