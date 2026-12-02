@@ -25,6 +25,7 @@ const std::map<std::string, PropStore>& stores() {
     lk.x0 = -0.4f; lk.x1 = 0.4f; lk.z0 = -0.4f; lk.z1 = 0.33f;
     lk.shelfY[0] = 0.13f; lk.shelfY[1] = -0.17f; lk.shelfY[2] = -0.47f; lk.topY = 0.44f;
     m["kit_locker"] = lk;
+    m["cargo_rack"] = lk;   // the cargo rack's cabinet under its frame (assets/prop_ship_fittings.cpp): a kit locker's shelves
     // the data props' stores (data/space/props_space.json "store", tools/port/items_space.py: the furniture themes'
     // crates, lockers and cabinets): a crate [its tray's half width, its lid's seam], a locker [x0, x1, z0, z1 (its open
     // front), its three shelves' tops, the top one first, the underside of its top]

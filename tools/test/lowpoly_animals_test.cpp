@@ -166,10 +166,11 @@ static void printBudgets() {
   }
   for (auto& [sp, m] : most) printf("%-14s %5zu .. %5zu (%s)  budget %zu\n", sp.c_str(), base[sp], m.first, m.second.c_str(), lowPolyCreatureBudget(*drawRig(m.second)));
 }
-// --table: each part's triangles
-static void printTable() {
+// --table [key]: each part's triangles (of the animals named here, or of that one look)
+static void printTable(const std::string& only = "") {
   std::vector<std::string> keys = {"pig", "cow", "sheep", "chicken", "cow_wooly", "chicken_silkie"};
   for (const char* t : QUADS) if (const CreatureType* T = creatureType(t)) keys.push_back(T->model);
+  if (!only.empty()) keys = {only};
   for (const std::string& key : keys) {
     const RigModel* M = drawRig(key);
     if (!M) continue;
@@ -658,7 +659,7 @@ int main(int argc, char** argv) {
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) ud = argv[++i];
   CoreOptions co; co.server = true; co.userDirOverride = ud;
   if (!initCore(co)) { printf("FAIL initCore\n"); return 1; }
-  for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--table") { printTable(); return 0; }
+  for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--table") { printTable(i + 1 < argc && argv[i + 1][0] != '-' ? argv[i + 1] : ""); return 0; }
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--budgets") { printBudgets(); return 0; }
   checkBuilds();
   checkShapes();

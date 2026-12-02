@@ -91,6 +91,47 @@ void crystals(Part& T, const Part* P, const Frame& F) {
     T.tube({{g - d * 0.4f, side, rr, rr, col}, {g + d * (l * 0.7f), side, rr, rr, lit}, {g + d * l, side, rr * 0.08f, rr * 0.08f, lit}}, 6, false, false);
   }
 }
+// one of the creature kit's pointed parts (tools/port/life_kit.py): a horn, a spine or a feeler tapering to its tip, or a
+// crystal (a six-sided prism with a pointed end) out of the surface along the box's long way. The kit lays a cluster out
+// as parts of their own (three crystals or spines down the back, a pair of horns), so each part is one piece, not a
+// cluster of three like a look's own ice or amethyst
+void kitSpike(Part& T, const Part* P, const Frame& F, bool prism) {
+  const vec3 n = T.mx - T.mn;
+  const int L = n.x >= n.y && n.x >= n.z ? 0 : n.y >= n.z ? 1 : 2;
+  vec3 dir(0); dir[L] = F.up[L] >= 0 ? 1.f : -1.f;
+  const float len = std::max(1.f, dir[L] > 0 ? T.mx[L] : -T.mn[L]), r = std::min(n[(L + 1) % 3], n[(L + 2) % 3]) * 0.5f;
+  const vec3 side = glm::normalize(glm::cross(dir, std::fabs(dir.x) < 0.9f ? vec3(1, 0, 0) : vec3(0, 1, 0)));
+  const u32 col = T.mean(), lit = shadeCol(col, 1.06f);
+  bool hit;
+  vec3 g = groundUnder(P, F, vec3(0), &hit);
+  if (P && (!hit || glm::length(g) > std::max(1.5f, len * 0.5f))) {
+    // set where the rounded body isn't (the kit's place is its box's corner: past a round bell's or head's side, the cast
+    // straight down misses it or falls to its lower rim): onto the surface toward the body's middle instead
+    const vec3 at = vec3(F.to * vec4(0, 0, 0, 1)), mid = (P->mn + P->mx) * 0.5f;
+    if (glm::length(mid - at) > 1e-3f) {
+      const vec3 d = glm::normalize(mid - at), from = at - d * 20.f;
+      const float s = P->hit(from, d);
+      if (s >= 0) g = vec3(F.from * vec4(from + d * s, 1));
+    }
+  }
+  if (prism) T.tube({{g - dir * 0.4f, side, r, r, col}, {g + dir * (len * 0.7f), side, r, r, lit}, {g + dir * len, side, r * 0.08f, r * 0.08f, lit}}, 6, false, false);
+  else T.tube({{g - dir * 0.4f, side, r, r, col}, {g + dir * (len * 0.5f), side, r * 0.62f, r * 0.62f, shadeCol(col, 0.95f)}, {g + dir * len, side, r * 0.06f, r * 0.06f, lit}}, 6, false, false);
+}
+// the kit's frill: a ribbed fan standing up behind the head across its thin box (scalloped at its rim), its foot in the head
+void kitFrill(Part& T) {
+  const vec3 n = T.mx - T.mn;
+  const int thin = n.x <= n.y && n.x <= n.z ? 0 : n.y <= n.z ? 1 : 2, wa = thin == 0 ? 2 : 0, ha = thin == 1 ? 2 : 1;
+  const float cw = (T.mn[wa] + T.mx[wa]) * 0.5f, hw = n[wa] * 0.5f, foot = T.mn[ha] + n[ha] * 0.12f, top = T.mx[ha] - n[ha] * 0.04f, mid = (T.mn[thin] + T.mx[thin]) * 0.5f;
+  auto at = [&](float u, float v) { vec3 p(0); p[wa] = cw + u; p[ha] = v; p[thin] = mid; return p; };
+  std::vector<vec3> O{at(0, foot)};
+  const int N = 10;
+  for (int i = 0; i <= N; i++) {   // (from one side round over the top to the other; every other point a rib's tip)
+    const float a = PI * (0.08f + 0.84f * i / N), k = (i & 1) ? 0.84f : 0.97f;
+    O.push_back(at(-std::cos(a) * hw * k, foot + std::sin(a) * (top - foot) * k));
+  }
+  vec3 nrm(0); nrm[thin] = 1;
+  T.plate(O, nrm, std::max(0.15f, n[thin] * 0.5f), T.mean());
+}
 // a fern: three fronds out of the surface along the box's long way
 void fern(Part& T, const Part* P, const Frame& F) {
   const vec3 n = T.mx - T.mn;
@@ -135,12 +176,26 @@ void eggSac(Part& T, const Part* P, const Frame& F) {
   L.dome[0] = L.dome[1] = 0.6f; L.puff = 0.3f;
   T.loft(L);
 }
-// a crest: a stone blade standing out of the crown
+// a crest: a stone blade standing out of the crown. It spans only as far along as the surface it stands on goes (the kit
+// sets three back plates along one short segment: their boxes hang past its ends), and each end's foot goes down to the
+// lowest of the surface under it, across its thickness too (set by its middle alone it stood clear of a rounded body at
+// its corners)
 void crestBlade(Part& T, const Part* P, const Frame& F) {
-  const vec3 g = groundUnder(P, F, vec3(0, T.mn.y, (T.mn.z + T.mx.z) * 0.5f));
-  const float H = T.mx.y - g.y, z0 = T.mn.z, z1 = T.mx.z;
-  T.plate({{0, g.y - 0.6f, z0}, {0, g.y + H * 0.55f, z0 + 0.15f}, {0, g.y + H, (z0 + z1) * 0.5f + 0.2f}, {0, g.y + H * 0.5f, z1}, {0, g.y - 0.6f, z1}}, vec3(1, 0, 0),
-          std::max(0.3f, (T.mx.x - T.mn.x) * 0.8f), T.mean());
+  float z0 = T.mn.z, z1 = T.mx.z;
+  const float th = std::max(0.3f, (T.mx.x - T.mn.x) * 0.8f);
+  if (P) {   // (where along it there is surface under its middle)
+    const int K = 8; float a = 1e9f, b = -1e9f;
+    for (int i = 0; i <= K; i++) { const float z = z0 + (z1 - z0) * i / K; bool hit; groundUnder(P, F, vec3(0, T.mn.y, z), &hit); if (hit) { a = std::min(a, z); b = std::max(b, z); } }
+    if (b - a > 0.6f) { z0 = a; z1 = b; }
+  }
+  const vec3 g = groundUnder(P, F, vec3(0, T.mn.y, (z0 + z1) * 0.5f));
+  auto footAt = [&](float z) {
+    float low = g.y - 0.6f + 0.1f;
+    for (float x : {-th * 0.5f, 0.f, th * 0.5f}) { bool hit; const vec3 c = groundUnder(P, F, vec3(x, T.mn.y, z), &hit); if (hit) low = std::min(low, c.y); }
+    return low - 0.1f;
+  };
+  const float H = T.mx.y - g.y;
+  T.plate({{0, footAt(z0), z0}, {0, g.y + H * 0.55f, z0 + 0.15f}, {0, g.y + H, (z0 + z1) * 0.5f + 0.2f}, {0, g.y + H * 0.5f, z1}, {0, footAt(z1), z1}}, vec3(1, 0, 0), th, T.mean());
 }
 // a harpoon: an iron shaft driven into the body (its point inside), sticking out
 void harpoon(Part& T, const Part* P, const Frame& F) {
@@ -177,7 +232,11 @@ void shapeTrappings(Build& B) {
     const Part* P = B.part(par.name);   // (shaped already: its planes are there to land on)
     const Frame F = frameOf(rp);
     const std::string tx = texOf(rp);
-    if (tx.find("iron") != std::string::npos) harpoon(*T, P, F);
+    const bool kit = !B.M.lowPolyAs.empty();   // (a kit creature: its parts known by name, tools/port/life_kit.py)
+    if (kit && (rp.name.rfind("v_horn", 0) == 0 || rp.name.rfind("v_spine", 0) == 0 || rp.name.rfind("v_feeler", 0) == 0)) kitSpike(*T, P, F, false);
+    else if (kit && rp.name.rfind("v_crystal", 0) == 0) kitSpike(*T, P, F, true);
+    else if (kit && rp.name.rfind("v_frill", 0) == 0) kitFrill(*T);
+    else if (tx.find("iron") != std::string::npos) harpoon(*T, P, F);
     else if (tx.find("moss") != std::string::npos) drape(*T, P, F, 0.7f, 4);
     else if (tx.find("prismarine") != std::string::npos || tx.find("calcite") != std::string::npos) barnacles(*T, P, F);
     else if (tx.find("ice") != std::string::npos || tx.find("amethyst") != std::string::npos || rp.name.rfind("v_crystal", 0) == 0) crystals(*T, P, F);
@@ -186,10 +245,10 @@ void shapeTrappings(Build& B) {
     else if (tx.find("lily") != std::string::npos) lilyPad(*T, P, F);
     else if (rp.name.rfind("v_sac", 0) == 0) eggSac(*T, P, F);
     else if (rp.name.rfind("v_crest", 0) == 0) crestBlade(*T, P, F);
-    // the creature kit's parts (tools/port/life_kit.py): horns, spines, feelers and shoulder crystals pointed; back plates
-    // and sails blades along the back; a frill, a cap of fungus or a tail's club draped round what holds it
-    else if (!B.M.lowPolyAs.empty() && (rp.name.rfind("v_horn", 0) == 0 || rp.name.rfind("v_spine", 0) == 0 || rp.name.rfind("v_feeler", 0) == 0 || tx.find("crystal") != std::string::npos)) crystals(*T, P, F);
-    else if (!B.M.lowPolyAs.empty() && (rp.name.rfind("v_plate", 0) == 0 || rp.name.rfind("v_sail", 0) == 0)) crestBlade(*T, P, F);
+    // the creature kit's other parts: shoulder crystals pointed; back plates and sails blades along the back; a cap of
+    // fungus or a tail's club draped round what holds it
+    else if (kit && tx.find("crystal") != std::string::npos) kitSpike(*T, P, F, true);
+    else if (kit && (rp.name.rfind("v_plate", 0) == 0 || rp.name.rfind("v_sail", 0) == 0)) crestBlade(*T, P, F);
     else drape(*T, P, F, 0.6f, 3);
   }
 }

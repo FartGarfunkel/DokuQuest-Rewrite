@@ -8,6 +8,7 @@
 #include "sim/attack_moves.h"
 #include <set>
 #include "core/init.h"
+#include "test_ports.h"
 #include "server/server.h"
 #include "net/client.h"
 #include "net/server_host.h"
@@ -72,7 +73,7 @@ struct Client {
   bool noWorld = false;   // (only watching the others: no land made round them)
   bool join(const std::string& addr, ThreadPool* pool) {
     nc = std::make_shared<net::NetClient>();
-    net::JoinOptions o; o.address = addr; o.name = name; o.viewDistance = 3; o.timeout = 15; o.tcpOnly = tcpOnly;
+    net::JoinOptions o; o.address = addr; o.name = name; o.viewDistance = 3; o.timeout = 30; o.quiet = 60; o.tcpOnly = tcpOnly;   // (a busy computer: the host can be slow to answer)
     o.skin = name + ".png"; o.skinData = {{"png", "c2tpbg=="}, {"slim", name == "Alice"}};   // (a stand-in picture: only the plumbing is checked)
     if (!nc->connect(o)) { err = nc->error(); nc.reset(); return false; }
     fs::path dir = userSub("cache") / "test" / name;
@@ -118,6 +119,22 @@ template <class F> static bool pump(double seconds, F done) {
   return done();
 }
 static void pumpFor(double s) { pump(s, [] { return false; }); }
+// until every game's step is back to its usual few milliseconds for `quiet` seconds (at most `most`): a game's first look at
+// the towns about it plans them, seconds of work on its own thread in its first ticks after joining, and a measure of how
+// late things arrive taken over that would time this test's own single thread stepping every game in turn, not the link
+static bool settle(double quiet, double most) {
+  const double t0 = nowSeconds();
+  double calmSince = t0;
+  while (nowSeconds() - t0 < most) {
+    const double a = nowSeconds();
+    for (auto* c : g_clients) c->step(1.0 / 30);
+    const double now = nowSeconds();
+    if (now - a > 0.15) calmSince = now;
+    if (now - calmSince >= quiet) return true;
+    std::this_thread::sleep_for(std::chrono::milliseconds(15));
+  }
+  return false;
+}
 
 static void writeMods() {
   fs::path m = userSub("mods");
@@ -452,12 +469,14 @@ int main(int argc, char** argv) {
   }
 #endif
   std::string ud = "/tmp/dq-test-net";
-  int port = 25597;
+  int port = -1;   // (--port N, else a block of free ports of this run's own: tools/test_ports.h)
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
     if (a == "--userdir" && i + 1 < argc) ud = argv[++i];
     else if (a == "--port" && i + 1 < argc) port = std::atoi(argv[++i]);
   }
+  if (port < 0) port = dq_test::freePortBlock(12, 25597);
+  printf("(ports from %d)\n", port);
   std::error_code ec;
   fs::remove_all(ud, ec);
   CoreOptions co; co.server = true; co.userDirOverride = ud;
@@ -555,6 +574,7 @@ int main(int argc, char** argv) {
   }
   check(srv.start(&err), "server starts " + err);
   if (!srv.running()) return 1;
+  { const double t0 = nowSeconds(); while (nowSeconds() - t0 < 90 && srv.status().tps <= 0) std::this_thread::sleep_for(std::chrono::milliseconds(100)); }   // (its first ticks: warmed up, as a busy computer can take a while to)
   std::string addr = "127.0.0.1:" + std::to_string(port);
   ThreadPool pool(2);
 
@@ -589,7 +609,7 @@ int main(int argc, char** argv) {
   // ---- refusals ----
   {
     net::NetClient bad;
-    net::JoinOptions o; o.address = addr; o.name = "no/slashes"; o.timeout = 15;   // (the client's own wait: a fresh server is still warming up for its first few seconds)
+    net::JoinOptions o; o.address = addr; o.name = "no/slashes"; o.timeout = 30;   // (the client's own wait: a fresh server is still warming up for its first few seconds)
     bool refused = !bad.connect(o);
     check(refused && bad.error().find("name") != std::string::npos, "a bad name is refused: " + bad.error());
   }
@@ -599,8 +619,10 @@ int main(int argc, char** argv) {
   check(A.join(addr, &pool), "Alice joins " + A.err);
   g_clients = {&A};
   pumpFor(1.0);
+  settle(1.5, 40);   // (her game's first ticks: see settle)
   check(B.join(addr, &pool), "Bob joins " + B.err);
   g_clients = {&A, &B};
+  settle(1.5, 40);
   check(A.lv && A.lv->isRemote() && A.lv->info.seedText == "multiplayer", "the client's level is a remote copy with the server's seed");
   check(pump(6, [&] { return A.heard("Welcome, Bob!"); }), "plugin hears the join and DQ.say reaches everyone");
   check(pump(4, [&] { return B.heard("Hello from the test server"); }), "the welcome message (motd) arrives");
@@ -829,8 +851,8 @@ int main(int argc, char** argv) {
   A.me->pos += vec3(800, 0, 0);
   check(pump(4, [&] { return glm::distance(A.me->pos, before) < 5; }), "a jump across the map is put back (light movement check)");
   srv.command("list");
-  pumpFor(0.3);
-  bool listed = false; for (auto& l : srv.logSince(0)) if (l.text.find("Playing: ") != std::string::npos && l.text.find("Bob") != std::string::npos) listed = true;
+  // (the server's thread answers it on its next tick: waited for, not a fixed 0.3 s a busy computer can overrun)
+  const bool listed = pump(10, [&] { for (auto& l : srv.logSince(0)) if (l.text.find("Playing: ") != std::string::npos && l.text.find("Bob") != std::string::npos) return true; return false; });
   check(listed, "console list");
   // ---- weather: guests follow the host's (they used to run a cycle of their own) ----
   srv.command("weather thunder 600");
@@ -886,6 +908,7 @@ int main(int argc, char** argv) {
     g_clients = {&A, &B};
     if (C.lv) g_clients.push_back(&C);
     if (D.lv) g_clients.push_back(&D);
+    settle(1.5, 40);   // (their games' first ticks: see settle)
     check(pump(20, [&] { for (Client* v : viewers) if (!v->ghost("player", "Alice")) return false; return true; }), "everyone sees Alice");
     for (Client* v : viewers) { int n = 0; std::string names; for (auto& e : v->lv->entities()) if (!e->removed && e->ghost) { n++; if (auto* p = dynamic_cast<Player*>(e.get())) names += p->name + " "; }
       printf("  %s: %d replicas (players: %s), %llu messages in (%llu movement), lost %d, me realm %d\n", v->name.c_str(), n, names.c_str(), (unsigned long long)v->nc->stats.msgsIn, (unsigned long long)v->nc->stats.movesIn, (int)v->nc->lost(), v->me ? v->me->realm : -1); }
@@ -895,14 +918,18 @@ int main(int argc, char** argv) {
     struct Starve { double until = 0; int seg = 0, frames = 0, total = 0; bool in = false; };
     struct ArmSeen { double at = 0; float last = 0; int frames = 0, idle = 0, restarts = 0; };
     std::map<Client*, double> busiest;   // (the longest gap between two frames of a viewer)
+    double loopBusiest = 0;              // (the longest round of this test's own loop stepping every game while it measured)
     std::map<Client*, ArmSeen> arms;
     const u8 swing0 = A.me->swingN;
     std::map<Client*, Starve> starve;
     auto walk = [&](double secs, double dir, bool record) {
       const double t0 = nowSeconds();
       const vec3 from = A.me->pos;
+      double lastRound = t0;
       while (nowSeconds() - t0 < secs) {
         const double tt = nowSeconds() - t0;
+        if (record && tt > 1.5) loopBusiest = std::max(loopBusiest, nowSeconds() - lastRound);
+        lastRound = nowSeconds();
         A.me->pos = from + vec3((float)(dir * speed * tt), 0, 0); A.me->vel = vec3((float)(dir * speed), 0, 0);
         A.me->yaw = A.me->bodyYaw = (float)std::remainder(omega * tt + 3.0, 2 * PI);
         if (record) { A.me->swingN = (u8)(swing0 + (int)std::floor(tt * 3.3)); A.me->mineP = 0.5f; A.me->mineAt = ivec3(A.me->pos) - ivec3(0, 1, 0); }   // (digging as she goes: her arm cycling)
@@ -960,8 +987,10 @@ int main(int argc, char** argv) {
       // Every game, the server and the bad links share this one process: when the computer is too busy to run it in step
       // (a frame of this test over 0.15 s apart: other work on the machine), smoothness can't be judged — only that she
       // never steps back, stays on her path and her arm is never cut short. Otherwise all of it.
-      if (busiest[viewers[i]] > 0.15) {
-        printf("     (this computer was too busy to judge smoothness: frames up to %.2f s apart) %s; %s\n", busiest[viewers[i]], what.c_str(), arm.c_str());
+      // (also when this loop itself, a round every 10-30 ms, went 0.1 s and more between rounds: the bad links' own threads,
+      // which hold each packet back its 50-150 ms, are then late too, and her motion arrives unevenly whatever the game does)
+      if (busiest[viewers[i]] > 0.15 || loopBusiest > 0.1) {
+        printf("     (this computer was too busy to judge smoothness: frames up to %.2f s apart, this loop's rounds up to %.2f s) %s; %s\n", busiest[viewers[i]], loopBusiest, what.c_str(), arm.c_str());
         check(s.back < 0.05 && s.offPath < 0.05 && a.restarts <= 1, std::string("Alice never steps back or off her path, her arm never cut short, ") + how[i] + " (busy machine)");
       } else {
         check(s.back < 0.03 && s.minV > 1.5 && s.maxV < 7 && s.lagSpread < 0.08 && s.offPath < 0.05 && s.maxTurn < 8, what);
@@ -1077,9 +1106,15 @@ int main(int argc, char** argv) {
       Trace mine; std::map<Client*, Trace> theirs; std::map<Client*, std::vector<double>> delays;
       neutral(*A.me);
       pump(1.5, [] { return false; });   // (everyone settled on the neutral pose)
+      settle(1.5, 40);
+      // this thread's own stalls while it steps the games (a busy computer, a game's heavy tick): [from, to], each taken
+      // off how late a change was seen when it falls between her change and its sight (the link's lateness is measured)
+      std::vector<std::pair<double, double>> stalls;
+      double lastIter = nowSeconds();
       for (auto& [name, set] : steps) {
         const double t0 = nowSeconds();
         while (nowSeconds() - t0 < 0.7) {
+          { const double now = nowSeconds(); if (now - lastIter > 0.25) stalls.push_back({lastIter, now}); lastIter = now; }
           const double t = nowSeconds() - t0;
           neutral(*A.me); set(*A.me, t);
           note(mine, *A.me, nowSeconds());
@@ -1106,14 +1141,20 @@ int main(int argc, char** argv) {
             bad += std::string(" ") + fields[k].name + ": hers " + a + " seen " + b + ";";
             continue;
           }
-          for (size_t j = 1; j < mine.at[k].size(); j++) { const double late = tr.at[k][j] - mine.at[k][j]; if (late > 0.9) bad += strFormat(" %s late %.0f ms at [%s];", fields[k].name, late * 1000, mine.runs[k][j].c_str()); maxLate = std::max(maxLate, late); sumLate += late; n++; }
+          for (size_t j = 1; j < mine.at[k].size(); j++) {
+            double late = tr.at[k][j] - mine.at[k][j];
+            for (auto& [s0, s1] : stalls) late -= std::max(0.0, std::min(s1, tr.at[k][j]) - std::max(s0, mine.at[k][j]));   // (this thread's own stalls in between)
+            if (late > 0.9) bad += strFormat(" %s late %.0f ms at [%s];", fields[k].name, late * 1000, mine.runs[k][j].c_str());
+            maxLate = std::max(maxLate, late); sumLate += late; n++;
+          }
         }
         double dl = 0; for (double d : delays[v]) dl += d; dl /= std::max<size_t>(1, delays[v].size());
         const char* how2 = v == &B ? "directly" : v == &C ? "over the bad UDP link" : "over TCP through the jittery link";
         const double meanLate = n ? sumLate / n : 0;
+        double stalled = 0; for (auto& [s0, s1] : stalls) stalled += s1 - s0;
         check(!tr.runs.empty() && wrong == 0 && maxLate < 0.9 && std::fabs(meanLate - dl) < 0.12,   // (her doings shown with her body: as late as it)
-              strFormat("every pose and action of Alice's is seen %s, in order, none missing or flickering (%zu fields, %d transitions, late by %.0f ms on average, %.0f ms at most; her body is drawn %.0f ms behind)%s",
-                        how2, fields.size(), n, n ? sumLate / n * 1000 : 0.0, maxLate * 1000, dl * 1000, bad.c_str()));
+              strFormat("every pose and action of Alice's is seen %s, in order, none missing or flickering (%zu fields, %d transitions, late by %.0f ms on average, %.0f ms at most; her body is drawn %.0f ms behind; %zu stalls of this thread, %.0f ms, left out)%s",
+                        how2, fields.size(), n, n ? sumLate / n * 1000 : 0.0, maxLate * 1000, dl * 1000, stalls.size(), stalled * 1000, bad.c_str()));
       }
       neutral(*A.me); A.me->held() = heldWas; A.me->armor[1] = chestWas;
       pumpFor(1.0);
@@ -1196,6 +1237,10 @@ int main(int argc, char** argv) {
     check(joined, "a friend joins the LAN world " + C.err);
     g_clients = {&C};
     auto both = [&](double secs, auto done) { double t0 = nowSeconds(); while (nowSeconds() - t0 < secs) { hostStep(); C.step(1.0 / 30); if (done()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(15)); } return done(); };
+    {   // (the friend's game's first ticks, and the host's: see settle)
+      const double t0 = nowSeconds(); double calm = t0;
+      while (nowSeconds() - t0 < 40 && nowSeconds() - calm < 1.5) { const double a = nowSeconds(); hostStep(); C.step(1.0 / 30); if (nowSeconds() - a > 0.15) calm = nowSeconds(); std::this_thread::sleep_for(std::chrono::milliseconds(15)); }
+    }
     check(both(5, [&] { return C.ghost("player", "Hostess") != nullptr; }), "the friend sees the host's own player");
     bool heardJoin = false;
     check(both(5, [&] { for (auto& m : hostFx.msgs) if (m.find("Carol joined the game") != std::string::npos) heardJoin = true; return heardJoin; }), "the host is told who joined");
@@ -1438,6 +1483,10 @@ int main(int argc, char** argv) {
     check(joined && C.lv && C.lv->world().smooth, "a friend joins it and their copy is a Smooth world too " + C.err);
     g_clients = {&C};
     auto both = [&](double secs, auto done) { double t0 = nowSeconds(); while (nowSeconds() - t0 < secs) { hostStep(); C.step(1.0 / 30); if (done()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(15)); } return done(); };
+    {   // (the friend's game's first ticks, and the host's: see settle)
+      const double t0 = nowSeconds(); double calm = t0;
+      while (nowSeconds() - t0 < 40 && nowSeconds() - calm < 1.5) { const double a = nowSeconds(); hostStep(); C.step(1.0 / 30); if (nowSeconds() - a > 0.15) calm = nowSeconds(); std::this_thread::sleep_for(std::chrono::milliseconds(15)); }
+    }
     const int hx = ifloor(host->pos.x) + 1, hz = ifloor(host->pos.z) + 2, hy = (int)host->pos.y + 3;
     if (C.lv) {
       both(8, [&] { return C.lv->world().isLoaded(hx, hy, hz) && lv->world().isLoaded(hx, hy, hz); });

@@ -15,6 +15,14 @@
 #include "common/noise.h"
 #include <deque>
 #include <random>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#undef near
+#undef far
+#else
+#include <time.h>
+#endif
 
 namespace dq {
 
@@ -254,7 +262,8 @@ bool work(Level& lv, Job& j, double until) {
   if (j.phase == 1) {
     const double calls = j.blocks * tickSpeed;
     for (; j.ci < j.cells.size(); j.ci++) {
-      if ((j.ci & 7) == 7 && nowSeconds() > until) return false;
+      if (nowSeconds() > until) return false;   // (every cell: one can be a sapling grown into a tree, a couple of ms; eight
+                                                 // at a time ran a tick to 10 ms on a field in a week's catching up)
       const int i = j.cells[j.ci];
       S.stats.events += catchUpCell(lv, w, c->worldX() + (i & 15), c->baseY() + (i >> 8), c->worldZ() + ((i >> 4) & 15), calls);
     }
@@ -295,9 +304,24 @@ bool work(Level& lv, Job& j, double until) {
   return true;
 }
 
+// this thread's own working time in seconds (the wall clock less the time the computer gave other work)
+static double threadCpuSeconds() {
+#ifdef _WIN32
+  FILETIME c, e, k, u;
+  if (!GetThreadTimes(GetCurrentThread(), &c, &e, &k, &u)) return nowSeconds();
+  const auto f = [](const FILETIME& t) { return (double)(((unsigned long long)t.dwHighDateTime << 32) | t.dwLowDateTime) * 1e-7; };
+  return f(k) + f(u);
+#else
+  timespec ts{};
+  if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts) != 0) return nowSeconds();
+  return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
+#endif
+}
+
 void runQueue(Level& lv, double budgetMs) {
   State& S = st(lv);
   if (S.q.empty()) return;
+  const double c0 = threadCpuSeconds();
   const double t0 = nowSeconds(), until = budgetMs > 0 ? t0 + budgetMs / 1000 : 1e300;
   while (!S.q.empty()) {
     Job& j = S.q.front();
@@ -306,7 +330,7 @@ void runQueue(Level& lv, double budgetMs) {
   }
   const double ms = (nowSeconds() - t0) * 1000;
   S.stats.totalMs += ms;
-  if (budgetMs > 0) S.stats.maxTickMs = std::max(S.stats.maxTickMs, ms);
+  if (budgetMs > 0) { S.stats.maxTickMs = std::max(S.stats.maxTickMs, ms); S.stats.maxTickCpuMs = std::max(S.stats.maxTickCpuMs, (threadCpuSeconds() - c0) * 1000); }
 }
 
 void addJob(State& S, int realm, ChunkKey key, double blocks, double machines) {

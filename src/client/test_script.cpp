@@ -1029,6 +1029,10 @@ void runStep(App& a, const json& st1) {
       const std::string got = inventoryPadFocus(), want = st["invCursor"].get<std::string>();
       result(got == want || (want.back() == '*' && got.rfind(want.substr(0, want.size() - 1), 0) == 0), "inventory cursor on \"" + want + "\" (on: \"" + got + "\")");
     }
+    if (st.contains("skin")) {   // the skin worn (settings.skin, the profile being edited) holds this text
+      const std::string want = st.value("skin", std::string());
+      result(a.settings.skin.find(want) != std::string::npos, "wearing a skin \"" + want + "\" (wearing \"" + a.settings.skin + "\")");
+    }
     if (st.contains("nav")) {   // the pad's highlight is on an item whose label holds this text
       std::string want = st["nav"].get<std::string>(), got; bool ok = false;
       for (auto& l : ui::navLabels()) { ok = ok || l.find(want) != std::string::npos; got += (got.empty() ? "" : " | ") + l; }
