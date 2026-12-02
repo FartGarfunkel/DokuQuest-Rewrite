@@ -1,0 +1,2686 @@
+{
+ "_doc": "The far worlds' plants and trees (tools/port/far_life.py) in each colour family, in rows on a platform of the family's own sward on the first far world, one shot a family: blades, fronds, blooms, bulbs, shrubs, spined columns, fungal stalks, tendrils, sponge mounds, glow horns, pods; then the broadleaf, spire, parasol trees and the giant fungus; a crystal. Shots to build/tmp/far/shots/.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land nextstar"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "realmNot": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 300,
+   "do": "anchor"
+  },
+  {
+   "do": "fillBlocks",
+   "rel": true,
+   "from": [
+    -2,
+    6,
+    -8
+   ],
+   "to": [
+    26,
+    16,
+    16
+   ],
+   "key": "air"
+  },
+  {
+   "do": "fillBlocks",
+   "rel": true,
+   "from": [
+    -2,
+    5,
+    -8
+   ],
+   "to": [
+    26,
+    5,
+    16
+   ],
+   "key": "far_turf_green_a"
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 1,
+   "y": 6,
+   "z": 7,
+   "key": "far_blades_green",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 6,
+   "z": 7,
+   "key": "far_frond_green",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 5,
+   "y": 6,
+   "z": 7,
+   "key": "far_bloom_green",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 7,
+   "y": 6,
+   "z": 7,
+   "key": "far_bulb_green",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 6,
+   "z": 7,
+   "key": "far_shrub_green",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 11,
+   "y": 6,
+   "z": 7,
+   "key": "far_spines_green",
+   "meta": 16
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 11,
+   "y": 7,
+   "z": 7,
+   "key": "far_spines_green",
+   "meta": 17
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 13,
+   "y": 6,
+   "z": 7,
+   "key": "far_fungus_green",
+   "meta": 16
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 13,
+   "y": 7,
+   "z": 7,
+   "key": "far_fungus_green",
+   "meta": 17
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 6,
+   "z": 7,
+   "key": "far_tendril_green",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 17,
+   "y": 6,
+   "z": 7,
+   "key": "far_sponge_green",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 19,
+   "y": 6,
+   "z": 7,
+   "key": "far_glowhorn_green",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 6,
+   "z": 7,
+   "key": "far_pod_green",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_round_green",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_round_green",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_round_green",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_round_green",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_tiers_green",
+   "meta": 64
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_tiers_green",
+   "meta": 65
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_tiers_green",
+   "meta": 66
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_tiers_green",
+   "meta": 67
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 10,
+   "z": 13,
+   "key": "far_tree_tiers_green",
+   "meta": 68
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_umbrella_green",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_umbrella_green",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_umbrella_green",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_umbrella_green",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_cap_green",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_cap_green",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_cap_green",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_cap_green",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 23,
+   "y": 6,
+   "z": 7,
+   "key": "far_crystal_green"
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 11,
+   "y": 6,
+   "z": -5
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "rel": true,
+   "x": 11,
+   "y": 7,
+   "z": 9
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/shots/garden_green.png"
+  },
+  {
+   "do": "fillBlocks",
+   "rel": true,
+   "from": [
+    -2,
+    6,
+    -8
+   ],
+   "to": [
+    26,
+    16,
+    16
+   ],
+   "key": "air"
+  },
+  {
+   "do": "fillBlocks",
+   "rel": true,
+   "from": [
+    -2,
+    5,
+    -8
+   ],
+   "to": [
+    26,
+    5,
+    16
+   ],
+   "key": "far_turf_teal_a"
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 1,
+   "y": 6,
+   "z": 7,
+   "key": "far_blades_teal",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 6,
+   "z": 7,
+   "key": "far_frond_teal",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 5,
+   "y": 6,
+   "z": 7,
+   "key": "far_bloom_teal",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 7,
+   "y": 6,
+   "z": 7,
+   "key": "far_bulb_teal",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 6,
+   "z": 7,
+   "key": "far_shrub_teal",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 11,
+   "y": 6,
+   "z": 7,
+   "key": "far_spines_teal",
+   "meta": 16
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 11,
+   "y": 7,
+   "z": 7,
+   "key": "far_spines_teal",
+   "meta": 17
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 13,
+   "y": 6,
+   "z": 7,
+   "key": "far_fungus_teal",
+   "meta": 16
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 13,
+   "y": 7,
+   "z": 7,
+   "key": "far_fungus_teal",
+   "meta": 17
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 6,
+   "z": 7,
+   "key": "far_tendril_teal",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 17,
+   "y": 6,
+   "z": 7,
+   "key": "far_sponge_teal",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 19,
+   "y": 6,
+   "z": 7,
+   "key": "far_glowhorn_teal",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 6,
+   "z": 7,
+   "key": "far_pod_teal",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_round_teal",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_round_teal",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_round_teal",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_round_teal",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_tiers_teal",
+   "meta": 64
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_tiers_teal",
+   "meta": 65
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_tiers_teal",
+   "meta": 66
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_tiers_teal",
+   "meta": 67
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 10,
+   "z": 13,
+   "key": "far_tree_tiers_teal",
+   "meta": 68
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_umbrella_teal",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_umbrella_teal",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_umbrella_teal",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_umbrella_teal",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_cap_teal",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_cap_teal",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_cap_teal",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_cap_teal",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 23,
+   "y": 6,
+   "z": 7,
+   "key": "far_crystal_teal"
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 11,
+   "y": 6,
+   "z": -5
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "rel": true,
+   "x": 11,
+   "y": 7,
+   "z": 9
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/shots/garden_teal.png"
+  },
+  {
+   "do": "fillBlocks",
+   "rel": true,
+   "from": [
+    -2,
+    6,
+    -8
+   ],
+   "to": [
+    26,
+    16,
+    16
+   ],
+   "key": "air"
+  },
+  {
+   "do": "fillBlocks",
+   "rel": true,
+   "from": [
+    -2,
+    5,
+    -8
+   ],
+   "to": [
+    26,
+    5,
+    16
+   ],
+   "key": "far_turf_purple_a"
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 1,
+   "y": 6,
+   "z": 7,
+   "key": "far_blades_purple",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 6,
+   "z": 7,
+   "key": "far_frond_purple",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 5,
+   "y": 6,
+   "z": 7,
+   "key": "far_bloom_purple",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 7,
+   "y": 6,
+   "z": 7,
+   "key": "far_bulb_purple",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 6,
+   "z": 7,
+   "key": "far_shrub_purple",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 11,
+   "y": 6,
+   "z": 7,
+   "key": "far_spines_purple",
+   "meta": 16
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 11,
+   "y": 7,
+   "z": 7,
+   "key": "far_spines_purple",
+   "meta": 17
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 13,
+   "y": 6,
+   "z": 7,
+   "key": "far_fungus_purple",
+   "meta": 16
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 13,
+   "y": 7,
+   "z": 7,
+   "key": "far_fungus_purple",
+   "meta": 17
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 6,
+   "z": 7,
+   "key": "far_tendril_purple",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 17,
+   "y": 6,
+   "z": 7,
+   "key": "far_sponge_purple",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 19,
+   "y": 6,
+   "z": 7,
+   "key": "far_glowhorn_purple",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 6,
+   "z": 7,
+   "key": "far_pod_purple",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_round_purple",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_round_purple",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_round_purple",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_round_purple",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_tiers_purple",
+   "meta": 64
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_tiers_purple",
+   "meta": 65
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_tiers_purple",
+   "meta": 66
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_tiers_purple",
+   "meta": 67
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 10,
+   "z": 13,
+   "key": "far_tree_tiers_purple",
+   "meta": 68
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_umbrella_purple",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_umbrella_purple",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_umbrella_purple",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_umbrella_purple",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_cap_purple",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_cap_purple",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_cap_purple",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_cap_purple",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 23,
+   "y": 6,
+   "z": 7,
+   "key": "far_crystal_purple"
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 11,
+   "y": 6,
+   "z": -5
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "rel": true,
+   "x": 11,
+   "y": 7,
+   "z": 9
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/shots/garden_purple.png"
+  },
+  {
+   "do": "fillBlocks",
+   "rel": true,
+   "from": [
+    -2,
+    6,
+    -8
+   ],
+   "to": [
+    26,
+    16,
+    16
+   ],
+   "key": "air"
+  },
+  {
+   "do": "fillBlocks",
+   "rel": true,
+   "from": [
+    -2,
+    5,
+    -8
+   ],
+   "to": [
+    26,
+    5,
+    16
+   ],
+   "key": "far_turf_red_a"
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 1,
+   "y": 6,
+   "z": 7,
+   "key": "far_blades_red",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 6,
+   "z": 7,
+   "key": "far_frond_red",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 5,
+   "y": 6,
+   "z": 7,
+   "key": "far_bloom_red",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 7,
+   "y": 6,
+   "z": 7,
+   "key": "far_bulb_red",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 6,
+   "z": 7,
+   "key": "far_shrub_red",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 11,
+   "y": 6,
+   "z": 7,
+   "key": "far_spines_red",
+   "meta": 16
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 11,
+   "y": 7,
+   "z": 7,
+   "key": "far_spines_red",
+   "meta": 17
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 13,
+   "y": 6,
+   "z": 7,
+   "key": "far_fungus_red",
+   "meta": 16
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 13,
+   "y": 7,
+   "z": 7,
+   "key": "far_fungus_red",
+   "meta": 17
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 6,
+   "z": 7,
+   "key": "far_tendril_red",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 17,
+   "y": 6,
+   "z": 7,
+   "key": "far_sponge_red",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 19,
+   "y": 6,
+   "z": 7,
+   "key": "far_glowhorn_red",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 6,
+   "z": 7,
+   "key": "far_pod_red",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_round_red",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_round_red",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_round_red",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_round_red",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_tiers_red",
+   "meta": 64
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_tiers_red",
+   "meta": 65
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_tiers_red",
+   "meta": 66
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_tiers_red",
+   "meta": 67
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 10,
+   "z": 13,
+   "key": "far_tree_tiers_red",
+   "meta": 68
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_umbrella_red",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_umbrella_red",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_umbrella_red",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_umbrella_red",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_cap_red",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_cap_red",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_cap_red",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_cap_red",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 23,
+   "y": 6,
+   "z": 7,
+   "key": "far_crystal_red"
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 11,
+   "y": 6,
+   "z": -5
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "rel": true,
+   "x": 11,
+   "y": 7,
+   "z": 9
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/shots/garden_red.png"
+  },
+  {
+   "do": "fillBlocks",
+   "rel": true,
+   "from": [
+    -2,
+    6,
+    -8
+   ],
+   "to": [
+    26,
+    16,
+    16
+   ],
+   "key": "air"
+  },
+  {
+   "do": "fillBlocks",
+   "rel": true,
+   "from": [
+    -2,
+    5,
+    -8
+   ],
+   "to": [
+    26,
+    5,
+    16
+   ],
+   "key": "far_turf_orange_a"
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 1,
+   "y": 6,
+   "z": 7,
+   "key": "far_blades_orange",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 6,
+   "z": 7,
+   "key": "far_frond_orange",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 5,
+   "y": 6,
+   "z": 7,
+   "key": "far_bloom_orange",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 7,
+   "y": 6,
+   "z": 7,
+   "key": "far_bulb_orange",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 6,
+   "z": 7,
+   "key": "far_shrub_orange",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 11,
+   "y": 6,
+   "z": 7,
+   "key": "far_spines_orange",
+   "meta": 16
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 11,
+   "y": 7,
+   "z": 7,
+   "key": "far_spines_orange",
+   "meta": 17
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 13,
+   "y": 6,
+   "z": 7,
+   "key": "far_fungus_orange",
+   "meta": 16
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 13,
+   "y": 7,
+   "z": 7,
+   "key": "far_fungus_orange",
+   "meta": 17
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 6,
+   "z": 7,
+   "key": "far_tendril_orange",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 17,
+   "y": 6,
+   "z": 7,
+   "key": "far_sponge_orange",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 19,
+   "y": 6,
+   "z": 7,
+   "key": "far_glowhorn_orange",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 6,
+   "z": 7,
+   "key": "far_pod_orange",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_round_orange",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_round_orange",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_round_orange",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_round_orange",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_tiers_orange",
+   "meta": 64
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_tiers_orange",
+   "meta": 65
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_tiers_orange",
+   "meta": 66
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_tiers_orange",
+   "meta": 67
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 10,
+   "z": 13,
+   "key": "far_tree_tiers_orange",
+   "meta": 68
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_umbrella_orange",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_umbrella_orange",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_umbrella_orange",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_umbrella_orange",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_cap_orange",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_cap_orange",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_cap_orange",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_cap_orange",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 23,
+   "y": 6,
+   "z": 7,
+   "key": "far_crystal_orange"
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 11,
+   "y": 6,
+   "z": -5
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "rel": true,
+   "x": 11,
+   "y": 7,
+   "z": 9
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/shots/garden_orange.png"
+  },
+  {
+   "do": "fillBlocks",
+   "rel": true,
+   "from": [
+    -2,
+    6,
+    -8
+   ],
+   "to": [
+    26,
+    16,
+    16
+   ],
+   "key": "air"
+  },
+  {
+   "do": "fillBlocks",
+   "rel": true,
+   "from": [
+    -2,
+    5,
+    -8
+   ],
+   "to": [
+    26,
+    5,
+    16
+   ],
+   "key": "far_turf_pale_a"
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 1,
+   "y": 6,
+   "z": 7,
+   "key": "far_blades_pale",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 6,
+   "z": 7,
+   "key": "far_frond_pale",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 5,
+   "y": 6,
+   "z": 7,
+   "key": "far_bloom_pale",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 7,
+   "y": 6,
+   "z": 7,
+   "key": "far_bulb_pale",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 6,
+   "z": 7,
+   "key": "far_shrub_pale",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 11,
+   "y": 6,
+   "z": 7,
+   "key": "far_spines_pale",
+   "meta": 16
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 11,
+   "y": 7,
+   "z": 7,
+   "key": "far_spines_pale",
+   "meta": 17
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 13,
+   "y": 6,
+   "z": 7,
+   "key": "far_fungus_pale",
+   "meta": 16
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 13,
+   "y": 7,
+   "z": 7,
+   "key": "far_fungus_pale",
+   "meta": 17
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 6,
+   "z": 7,
+   "key": "far_tendril_pale",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 17,
+   "y": 6,
+   "z": 7,
+   "key": "far_sponge_pale",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 19,
+   "y": 6,
+   "z": 7,
+   "key": "far_glowhorn_pale",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 6,
+   "z": 7,
+   "key": "far_pod_pale",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_round_pale",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_round_pale",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_round_pale",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_round_pale",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_tiers_pale",
+   "meta": 64
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_tiers_pale",
+   "meta": 65
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_tiers_pale",
+   "meta": 66
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_tiers_pale",
+   "meta": 67
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 10,
+   "z": 13,
+   "key": "far_tree_tiers_pale",
+   "meta": 68
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_umbrella_pale",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_umbrella_pale",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_umbrella_pale",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_umbrella_pale",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_cap_pale",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_cap_pale",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_cap_pale",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_cap_pale",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 23,
+   "y": 6,
+   "z": 7,
+   "key": "far_crystal_pale"
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 11,
+   "y": 6,
+   "z": -5
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "rel": true,
+   "x": 11,
+   "y": 7,
+   "z": 9
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/shots/garden_pale.png"
+  },
+  {
+   "do": "fillBlocks",
+   "rel": true,
+   "from": [
+    -2,
+    6,
+    -8
+   ],
+   "to": [
+    26,
+    16,
+    16
+   ],
+   "key": "air"
+  },
+  {
+   "do": "fillBlocks",
+   "rel": true,
+   "from": [
+    -2,
+    5,
+    -8
+   ],
+   "to": [
+    26,
+    5,
+    16
+   ],
+   "key": "far_turf_blue_a"
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 1,
+   "y": 6,
+   "z": 7,
+   "key": "far_blades_blue",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 6,
+   "z": 7,
+   "key": "far_frond_blue",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 5,
+   "y": 6,
+   "z": 7,
+   "key": "far_bloom_blue",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 7,
+   "y": 6,
+   "z": 7,
+   "key": "far_bulb_blue",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 6,
+   "z": 7,
+   "key": "far_shrub_blue",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 11,
+   "y": 6,
+   "z": 7,
+   "key": "far_spines_blue",
+   "meta": 16
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 11,
+   "y": 7,
+   "z": 7,
+   "key": "far_spines_blue",
+   "meta": 17
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 13,
+   "y": 6,
+   "z": 7,
+   "key": "far_fungus_blue",
+   "meta": 16
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 13,
+   "y": 7,
+   "z": 7,
+   "key": "far_fungus_blue",
+   "meta": 17
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 6,
+   "z": 7,
+   "key": "far_tendril_blue",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 17,
+   "y": 6,
+   "z": 7,
+   "key": "far_sponge_blue",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 19,
+   "y": 6,
+   "z": 7,
+   "key": "far_glowhorn_blue",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 6,
+   "z": 7,
+   "key": "far_pod_blue",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_round_blue",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_round_blue",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_round_blue",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_round_blue",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_tiers_blue",
+   "meta": 64
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_tiers_blue",
+   "meta": 65
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_tiers_blue",
+   "meta": 66
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_tiers_blue",
+   "meta": 67
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 10,
+   "z": 13,
+   "key": "far_tree_tiers_blue",
+   "meta": 68
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_umbrella_blue",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_umbrella_blue",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_umbrella_blue",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_umbrella_blue",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_cap_blue",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_cap_blue",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_cap_blue",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_cap_blue",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 23,
+   "y": 6,
+   "z": 7,
+   "key": "far_crystal_blue"
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 11,
+   "y": 6,
+   "z": -5
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "rel": true,
+   "x": 11,
+   "y": 7,
+   "z": 9
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/shots/garden_blue.png"
+  },
+  {
+   "do": "fillBlocks",
+   "rel": true,
+   "from": [
+    -2,
+    6,
+    -8
+   ],
+   "to": [
+    26,
+    16,
+    16
+   ],
+   "key": "air"
+  },
+  {
+   "do": "fillBlocks",
+   "rel": true,
+   "from": [
+    -2,
+    5,
+    -8
+   ],
+   "to": [
+    26,
+    5,
+    16
+   ],
+   "key": "far_turf_yellow_a"
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 1,
+   "y": 6,
+   "z": 7,
+   "key": "far_blades_yellow",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 6,
+   "z": 7,
+   "key": "far_frond_yellow",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 5,
+   "y": 6,
+   "z": 7,
+   "key": "far_bloom_yellow",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 7,
+   "y": 6,
+   "z": 7,
+   "key": "far_bulb_yellow",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 6,
+   "z": 7,
+   "key": "far_shrub_yellow",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 11,
+   "y": 6,
+   "z": 7,
+   "key": "far_spines_yellow",
+   "meta": 16
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 11,
+   "y": 7,
+   "z": 7,
+   "key": "far_spines_yellow",
+   "meta": 17
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 13,
+   "y": 6,
+   "z": 7,
+   "key": "far_fungus_yellow",
+   "meta": 16
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 13,
+   "y": 7,
+   "z": 7,
+   "key": "far_fungus_yellow",
+   "meta": 17
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 6,
+   "z": 7,
+   "key": "far_tendril_yellow",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 17,
+   "y": 6,
+   "z": 7,
+   "key": "far_sponge_yellow",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 19,
+   "y": 6,
+   "z": 7,
+   "key": "far_glowhorn_yellow",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 6,
+   "z": 7,
+   "key": "far_pod_yellow",
+   "meta": 0
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_round_yellow",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_round_yellow",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_round_yellow",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 3,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_round_yellow",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_tiers_yellow",
+   "meta": 64
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_tiers_yellow",
+   "meta": 65
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_tiers_yellow",
+   "meta": 66
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_tiers_yellow",
+   "meta": 67
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 9,
+   "y": 10,
+   "z": 13,
+   "key": "far_tree_tiers_yellow",
+   "meta": 68
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_umbrella_yellow",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_umbrella_yellow",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_umbrella_yellow",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 15,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_umbrella_yellow",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 6,
+   "z": 13,
+   "key": "far_tree_cap_yellow",
+   "meta": 48
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 7,
+   "z": 13,
+   "key": "far_tree_cap_yellow",
+   "meta": 49
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 8,
+   "z": 13,
+   "key": "far_tree_cap_yellow",
+   "meta": 50
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 21,
+   "y": 9,
+   "z": 13,
+   "key": "far_tree_cap_yellow",
+   "meta": 51
+  },
+  {
+   "do": "setBlock",
+   "rel": true,
+   "x": 23,
+   "y": 6,
+   "z": 7,
+   "key": "far_crystal_yellow"
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 11,
+   "y": 6,
+   "z": -5
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "rel": true,
+   "x": 11,
+   "y": 7,
+   "z": 9
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/shots/garden_yellow.png"
+  },
+  {
+   "wait": 10,
+   "do": "quit"
+  }
+ ]
+}

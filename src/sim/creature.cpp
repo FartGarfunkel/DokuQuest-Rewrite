@@ -2,6 +2,7 @@
 // layers the later modules wrapped round it: dismember.js, bestiary.js, sounds2.js, monsters.js,
 // quarrels.js, pets.js (hurt), nightmobs.js (jockeys, slime split), husbandry.js (kept animals).
 #include "sim/world_life.h"
+#include "gen/far_life.h"
 #include "sim/item_uses.h"
 #include "core/tool_parts.h"
 #include <cstdlib>
@@ -126,6 +127,15 @@ void reloadCreatureTypes() {
 const CreatureType* creatureType(const std::string& key) {
   if (!typesLoaded) reloadCreatureTypes();
   auto it = typeMap().find(key);
+  if (isFarSpeciesKey(key)) {   // a far world's species: made the first time it's asked for, again for another world (in place: creatures hold the pointer)
+    static std::unordered_map<std::string, i32> madeFor;
+    auto mf = madeFor.find(key);
+    if ((it == typeMap().end() || mf == madeFor.end() || mf->second != farLifeSeed() || !reg().mobs.contains(key)) && ensureFarSpecies(key)) {
+      typeMap()[key] = parseType(key, reg().mobs[key]);
+      madeFor[key] = farLifeSeed();
+      it = typeMap().find(key);
+    }
+  }
   return it == typeMap().end() ? nullptr : &it->second;
 }
 // a mob dressed in a PLAYER SKIN instead of its data/models.json rig. An explicit mobs.json "skin" WINS over

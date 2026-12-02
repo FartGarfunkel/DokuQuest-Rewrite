@@ -1,0 +1,206 @@
+{
+ "_doc": "An open star's moons (gen/space_systems.cpp, gen/far_life.h): the ship jumps to the open star 30 light-years from home (seed hello), sets you down on its second planet (its two moons in its sky), then on its first moon (a small airless world of its own, its planet hanging in the sky). Creative, the owner's settings. Shots to build/tmp/far/shots/.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship goto s536840032p0"
+  },
+  {
+   "secs": 2,
+   "do": "expect",
+   "orbit": "s536840032p0"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land s536840032p1"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s536840032p1",
+   "realmNot": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 200,
+   "do": "look",
+   "yaw": 0,
+   "pitch": 28
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/moons_sky_from_p1_0.png"
+  },
+  {
+   "wait": 20,
+   "do": "look",
+   "yaw": 90,
+   "pitch": 28
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/moons_sky_from_p1_90.png"
+  },
+  {
+   "wait": 20,
+   "do": "look",
+   "yaw": 180,
+   "pitch": 28
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/moons_sky_from_p1_180.png"
+  },
+  {
+   "wait": 20,
+   "do": "look",
+   "yaw": 270,
+   "pitch": 28
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/moons_sky_from_p1_270.png"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land s536840032p4"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s536840032p4",
+   "realmNot": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 400,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -8
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/moon_p4_land_20.png"
+  },
+  {
+   "wait": 20,
+   "do": "look",
+   "yaw": 200,
+   "pitch": -8
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/moon_p4_land_200.png"
+  },
+  {
+   "wait": 10,
+   "do": "look",
+   "yaw": 0,
+   "pitch": 35
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/moon_p4_sky_0.png"
+  },
+  {
+   "wait": 10,
+   "do": "look",
+   "yaw": 90,
+   "pitch": 35
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/moon_p4_sky_90.png"
+  },
+  {
+   "wait": 10,
+   "do": "look",
+   "yaw": 180,
+   "pitch": 35
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/moon_p4_sky_180.png"
+  },
+  {
+   "wait": 10,
+   "do": "look",
+   "yaw": 270,
+   "pitch": 35
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/moon_p4_sky_270.png"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "wait": 10,
+   "do": "quit"
+  }
+ ]
+}

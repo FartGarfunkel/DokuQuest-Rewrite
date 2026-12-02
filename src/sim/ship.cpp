@@ -152,7 +152,9 @@ vec3 landingSite(Level& lv, int realm) {
   if (isStationRealm(realm)) return stationStand() + vec3(0, (float)dimBase(DIM_OVERWORLD), 0);   // (a station's docking room)
   World& w = lv.world(realm);
   const DimGenerator* g = w.gen ? w.gen->forDim(DIM_OVERWORLD) : nullptr;
-  return vec3(0.5f, (float)(dimBase(DIM_OVERWORLD) + (g ? g->spawnHeight(0, 0) : 160) + 1), 0.5f);
+  int x = 0, z = 0;
+  if (g) g->landingSpot(x, z);   // (a far world's: the flattest, most open ground near its middle, never down a crevasse)
+  return vec3(x + 0.5f, (float)(dimBase(DIM_OVERWORLD) + (g ? g->spawnHeight(x, z) : 160) + 1), z + 0.5f);
 }
 
 // ---- the debris sites: where the ship's lost parts came down, round where you first beamed down ----

@@ -585,7 +585,8 @@ static void testTerrain() {
     std::map<std::string, int> mid, pole, ice; int wet;
     tops(lush, 0, mid, wet); tops(lush, 3900, pole, wet);
     const int coldMid = mid["snow_block"] + mid["coarse_dirt"] + mid["packed_ice"], coldPole = pole["snow_block"] + pole["coarse_dirt"] + pole["packed_ice"];
-    check(mid["grass"] > 0 && coldPole > coldMid, "a lush world: grass round the landing ground, colder ground toward its pole (" + std::to_string(coldMid) + " cold columns at home, " + std::to_string(coldPole) + " near the pole)");
+    int sward = 0; for (auto& [k, n] : mid) if (k.rfind("far_turf_", 0) == 0) sward += n;   // (its own grass: gen/far_life.h)
+    check(sward > 0 && coldPole > coldMid, "a lush world: its own sward round the landing ground, colder ground toward its pole (" + std::to_string(coldMid) + " cold columns at home, " + std::to_string(coldPole) + " near the pole)");
     const PlanetRecord frozen = forcedWorld(9, {{"biome", "frozen"}, {"terrain", "alpine"}, {"sea", "none"}});
     tops(frozen, 0, ice, wet);
     const int icy = ice["snow_block"] + ice["packed_ice"] + ice["blue_ice"];
@@ -719,7 +720,9 @@ static void testPlacement() {
     auto W = genOf(R, 9);
     const DimGenerator& G = *W->forDim(DIM_OVERWORLD);
     const ScatterGround g = scatterGroundOf(G, R.seaLevel);
-    const ScatterList L = listOf(R"({"key": "t", "entries": [{"key": "fern", "style": "patches", "density": 0.1, "coverage": 0.6, "variants": 2, "on": ["grass", "moss_block", "podzol"]}]})");
+    const std::string turf = R.card.value("farLife", json::object()).value("ground", json::object()).value("turf", std::string("grass"));   // (its own sward: gen/far_life.h)
+    const std::string text = R"({"key": "t", "entries": [{"key": "fern", "style": "patches", "density": 0.1, "coverage": 0.6, "variants": 2, "on": ["grass", "moss_block", "podzol", ")" + turf + R"("]}]})";
+    const ScatterList L = listOf(text.c_str());
     std::vector<ScatterThing> v;
     for (int cz = -3; cz < 3; cz++) for (int cx = -3; cx < 3; cx++) scatterChunk(L, R.seed, cx, cz, g, v, R.floraDensity > 0 ? R.floraDensity : 1);
     bool stand = !v.empty();

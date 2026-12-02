@@ -37,6 +37,8 @@ public:
   virtual void generate(Chunk& c) = 0;                               // fill blocks (band-local), climate, block entities
   virtual void sample(int wx, int wz, ColumnSample& out) const = 0;  // cheap column estimate for LOD
   virtual int spawnHeight(int wx, int wz) const { ColumnSample s; sample(wx, wz, s); return s.height + 1; }
+  // where a ship sets you down on this land (a far world's: flat, open, out of any crevasse or sea); false: (0, 0) as ever
+  virtual bool landingSpot(int& wx, int& wz) const { return false; }
   // decorations that need neighbours (trees crossing chunk edges, structures): called once all
   // 8 neighbours of a chunk exist; default none.
   virtual void populate(class World& w, Chunk& c) {}
