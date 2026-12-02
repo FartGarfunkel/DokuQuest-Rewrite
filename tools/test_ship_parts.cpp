@@ -5,7 +5,8 @@
 //     in each of its variants: it adds planes, within budget, every plane sound (finite, not degenerate), painted (a
 //     picture, or a glow), its plates laid a cell at a time; each variant stays the same module (its box near the first's);
 //   - moving parts: each has planes, a window in the landing, a flight state that moves it, a probe that finds the ground
-//     under it; stowed, gear is drawn up off the ground and a ramp is in under the deck;
+//     under it; stowed, gear is drawn up off the ground and a ramp is in under the deck; a turret's barrels look where its
+//     head's traverse turned them, raised;
 //   - the scout across world seeds: it holds together, its variants vary, a pair (the wings) match each other; its stats.
 // A new family's modules are picked up and checked here with no change to this file.
 #include "core/init.h"
@@ -136,6 +137,12 @@ int main(int argc, char** argv) {
         if (mv.name == "ramp") {   // stowed: in under the deck, level
           Box sb; for (const Quad& q : full->quads) if (q.part == P_MOVER + i) for (const vec3& p : q.p) sb.add(vec3(F * vec4(p, 1)));
           check(sb.hi.y < (float)SHIP_DECK_Y + 0.05f && sb.lo.y > (float)SHIP_DECK_Y - 1.0f, tag + ": in flight the ramp lies in under the deck (" + f2(sb.lo.y - SHIP_DECK_Y) + ".." + f2(sb.hi.y - SHIP_DECK_Y) + ")");
+        }
+        if (mv.name == "turret_elevation" && i > 0 && full->movers[i - 1].name == "turret_traverse") {   // the barrels stay in the head:
+          // in flight they look where its traverse turned them, raised over it
+          const vec3 d0 = c - mv.pivot, dh = mat3(Model::moverMatrix(full->movers[i - 1], 0.f)) * d0, df = cf - mv.pivot;
+          const vec2 hh = glm::normalize(vec2(dh.x, dh.z)), hf = glm::normalize(vec2(df.x, df.z));
+          check(glm::dot(hh, hf) > 0.995f && df.y > dh.y + 0.05f, tag + ": in flight its barrels look where its head turned and rise (" + f2(glm::degrees(std::acos(std::min(1.f, glm::dot(hh, hf))))) + " degrees off the head's heading, " + f2(df.y - dh.y) + " up)");
         }
       }
     }
