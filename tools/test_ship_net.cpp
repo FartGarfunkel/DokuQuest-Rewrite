@@ -15,6 +15,11 @@
 #include "sim/ship_modules.h"
 #include "sim/ship_hold.h"
 #include "sim/ship_workshop.h"
+#include "sim/ship_fly.h"
+#include "sim/ship.h"
+#include "sim/content.h"
+#include "gen/ship_realm.h"
+#include "world/world.h"
 #include "gen/station_realm.h"
 #include "world/dims.h"
 #include <atomic>
@@ -195,6 +200,44 @@ int main(int argc, char** argv) {
         check(cu == 3, "a guest's copper put on a locker's shelf by hand: in the host's hold");
       }
     }
+  }
+  if (in) {
+    printf("-- free flight with a guest aboard (sim/ship_fly.h)\n");
+    // the host flies the ship down to home's ground: the guest's game sees it in the air and moving
+    std::atomic<bool> set{false};
+    onServer([&](Level& lv) { shipDebugRepair(lv, nullptr, 8); shipDebugFuel(lv, 30); set = shipFlightTouchdown(lv, "home", 0, 0, false); return true; });
+    pump(g, 10, [&] { return set.load(); });
+    glm::dvec3 first(1e9);
+    const bool moving = pump(g, 40, [&] {
+      const ShipPose& s = shipPoseOf(*g.lv);
+      if (s.mode != FlyMode::Air && s.mode != FlyMode::Landed) return false;
+      if (first.x > 1e8) first = s.p;
+      return s.mode == FlyMode::Landed || glm::distance(first, s.p) > 1.0;
+    });
+    check(set && moving, "the host sets the ship coming down over home: the guest's game has it in the air, moving (" + std::string(flyModeName(shipPoseOf(*g.lv).mode)) + ")");
+    // the guest at the helm (sat there on the host) pushes the throttle in space: the host's ship flies, the guest sees it
+    std::atomic<bool> seated{false};
+    onServer([&](Level& lv) {
+      shipFlightToOrbit(lv); shipFlightSpace(lv);
+      Player* gp = nullptr; for (auto& e : lv.entities()) if (e->isPlayer() && static_cast<Player*>(e.get())->name == g.name) gp = static_cast<Player*>(e.get());
+      if (!gp) return true;
+      const ShipLayout& Ly = shipLayoutOf(lv); World& sw = lv.world(REALM_SHIP); const int base = dimBase(DIM_OVERWORLD);
+      for (int y = Ly.lo.y; y <= Ly.hi.y; y++) for (int z = Ly.lo.z; z <= Ly.hi.z; z++) for (int x = Ly.lo.x; x <= Ly.hi.x; x++)
+        if (!seated && reg().block(sw.getBlock(x, base + y, z)).has("helm")) {
+          auto se = createEntity("seat"); se->realm = REALM_SHIP; se->pos = vec3(x + 0.5f, base + y + 0.5f, z + 0.5f);
+          se->data = {{"bx", x}, {"by", base + y}, {"bz", z}, {"block", reg().block(sw.getBlock(x, base + y, z)).key}, {"rider", gp->id}};
+          Entity* e = lv.spawn(std::move(se)); gp->riding = e->id; gp->realm = REALM_SHIP; seated = atHelm(lv, *gp);
+        }
+      return true;
+    });
+    pump(g, 10, [&] { return seated.load(); });
+    float seen = 0;
+    const bool flew = pump(g, 20, [&] {
+      contentAction(*g.lv, *g.me, "helm", json{{"t", 1.0}, {"b", 0.0}, {"r", 0.0}, {"u", 0.0}, {"d", 0.0}, {"bo", false}, {"pu", false}, {"l", false}, {"ay", 0.0}, {"ap", 0.0}});
+      const ShipPose& s = shipPoseOf(*g.lv); seen = s.speed;
+      return s.mode == FlyMode::Space && s.speed > 20;
+    });
+    check(seated && flew, "a guest at the helm pushes the throttle: the host flies the ship, the guest sees it go (" + std::to_string((int)seen) + " b/s)");
   }
   srv.stop();
   printf("\n%d passed, %d failed\n", passes, fails);

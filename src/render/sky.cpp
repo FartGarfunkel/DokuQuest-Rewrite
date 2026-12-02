@@ -19,6 +19,7 @@
 #include "gen/nether_painted.h"
 #include "sim/station_kind.h"
 #include "sim/station_dock.h"
+#include "sim/ship_fly.h"
 #include <glm/gtc/quaternion.hpp>
 
 namespace dq {
@@ -177,6 +178,16 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     e.day = 0.3f; e.zenith = rgb(0x14041e); e.horizon = rgb(0x4a0e5a); e.fog = rgb(0x2c0838); e.fogStart = 0.35f; e.voidBelow = true;
     e.minLight = std::max(e.minLight, 0.06f); return e;
   }
+  if (realm == REALM_SHIP) {   // your ship in a world's air or landed on it (sim/ship_fly.h): that world's sky and light, turned to the ship's frame
+    const ShipPose sp = shipPoseDrawn(lv, nowSeconds());
+    ShipXform X;
+    if (shipOuterXform(lv, X, &sp) && X.realm != REALM_SHIP) {
+      SkyEnv o = baseEnv(lv, dim, X.realm, st);
+      const glm::mat3 Rt = glm::transpose(glm::mat3(X.R));
+      o.sunDir = Rt * o.sunDir; o.moonDir = Rt * o.moonDir;   // (the hull lit from where the sun really is; render/ship_outside_layer.cpp draws the sky itself)
+      return o;
+    }
+  }
   if (realm == REALM_SHIP || isStationRealm(realm) || isDerelictRealm(realm)) {   // your ship in orbit (sim/ship.cpp), the waystation, a derelict: black space, every star, the sun as it is, the world below
     e.day = 1; e.zenith = rgb(0x000003); e.horizon = rgb(0x02030b); e.fog = rgb(0x000000); e.fogStart = 0.92f;
     e.stars = 1; e.showSun = true; e.voidBelow = false; e.minLight = std::max(e.minLight, 0.22f);
@@ -202,6 +213,11 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       std::string dst; DockPose pose;
       if (realm == REALM_SHIP && shipStationPose(lv.info, dst, pose))
         if (const StationKind* sk = stationKind(dst, (i32)lv.info.seed)) { turned = stationSkyTurn(lv.info, *sk, pose, turn); if (turned) place = dst; }
+    }
+    if (!turned && realm == REALM_SHIP) {   // flown by its own helm in space (sim/ship_fly.h): from where it is, turned with it
+      const ShipPose sp = shipPoseDrawn(lv, nowSeconds());
+      std::string fp;
+      if (shipFlightSkyTurn(lv, fp, turn, &sp)) { turned = true; place = fp; }
     }
     const SystemSkyView V = systemSkyView(lv.info, place, true, e.globeDir, e.globeDist, turned ? &turn : nullptr);
     if (turned || isSpacePlaceKey(place)) { e.globeDir = V.belowDir; e.globeDist = V.belowDist; }   // (out at an asteroid field or a derelict: its world where it really is)

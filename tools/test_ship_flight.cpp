@@ -1,0 +1,393 @@
+// tools/test_ship_flight.cpp — the ship's free flight (sim/ship_flight.h): the model on its own over a made-up land (take-off,
+// hovering, cruise and boost, steering, the clearance over the land, unloaded land holding it, the edge, landing on flat
+// ground, a gentle slope, refusals on steep ground, water and from too high), space (thrust, boost, the dampers, the pulse
+// drive charging, running, stopping short of a body, braking, a dry tank), the handovers between the land and the globe,
+// the home-to-Moon run timed; then the flight in a world (sim/ship_fly.cpp): the helm, the record, the handovers with real
+// realms. Run: build/test_ship_flight (exit code = failures)
+#include "core/init.h"
+#include "sim/ship_flight.h"
+#include "common/fs.h"
+#include <cstdio>
+#include <cmath>
+
+using namespace dq;
+using glm::dvec3;
+static int fails = 0, passes = 0;
+static void check(bool ok, const std::string& what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str()); (ok ? passes : fails)++; }
+static std::string f2(double v) { char b[32]; snprintf(b, sizeof b, "%.2f", v); return b; }
+static double deg(double r) { return r * 180.0 / FPI; }
+
+int test_ship_fly_world(const std::string& ud);   // (below: the flight in a world)
+
+int main(int argc, char** argv) {
+  std::string ud = "build/scratch/dq-test-ship-flight";
+  for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) ud = argv[++i];
+  std::error_code ec; fs::remove_all(ud, ec);
+  CoreOptions co; co.server = true; co.userDirOverride = ud;
+  if (!initCore(co)) { printf("FAIL initCore\n"); return 1; }
+  const ShipFlightNums& N = shipFlightNums();
+  const float dt = 1.f / 30;
+  const int base = 512;   // (the band's base: the Overworld's)
+  ShipFootprint fp; fp.anchor = dvec3(0.5, base + 126.05, 0.5);
+
+  printf("[the numbers]\n");
+  check(N.blocksPerUnit == 50000 && N.air.top == 30 && N.space.boostTop == 150 && N.pulse.charge == 2 && N.takeoff.height == 24,
+        "data/space/ship_flight.json is read (50,000 blocks a unit, 30 b/s low, 150 boosting in space, a 2 s pulse charge, 24 blocks up)");
+
+  // land: flat at y 600 (or a slope, or water) as the world's probe would give it
+  double slope = 0; bool water = false, holeAhead = false;
+  GroundFn flat = [&](double x, double z) {
+    GroundSample g; g.known = !(holeAhead && x > 40); g.top = 600 + std::tan(slope) * z; g.water = water; return g;
+  };
+  auto run = [&](ShipPose& s, HelmIn in, float secs, FlyEvents* all = nullptr, int fuel = 10) {
+    for (int i = 0; i < (int)std::lround(secs / dt); i++) {
+      FlyEvents ev; flyAir(N, s, in, flat, fp, base, 1.f, fuel, dt, ev);
+      if (all) { all->tookOff |= ev.tookOff; all->landed |= ev.landed; all->landingStarted |= ev.landingStarted; all->exited |= ev.exited; all->held |= ev.held; all->dry |= ev.dry; all->cells += ev.cells; if (!ev.say.empty()) all->say = ev.say; }
+      in.aimYaw = in.aimPitch = 0;   // (a look's turn is one step's)
+    }
+  };
+
+  printf("[take-off]\n");
+  {
+    ShipPose s; s.mode = FlyMode::Landed; s.p = dvec3(10.5, 600, 20.5);
+    HelmIn in; FlyEvents ev;
+    run(s, in, 1.f, &ev);
+    check(s.mode == FlyMode::Landed && s.p.y == 600 && s.gear == 1, "landed and left alone it stands on its legs");
+    in.up = 1; ev = FlyEvents();
+    run(s, in, 1.f, &ev);
+    check(ev.tookOff && ev.cells == 1 && s.phase == FlyPhase::Takeoff && s.p.y > 605 && s.p.y < 620, "lift held: it rises on its hover thrusters (" + f2(s.p.y - 600) + " up after 1 s), a fuel cell spent");
+    run(s, HelmIn(), 1.1f, &ev);
+    check(s.phase == FlyPhase::Air && std::fabs(s.p.y - 624) < 0.01 && s.gear == 0, "in 2 s it hangs 24 blocks up, the gear stowed (the reference's hover to 90 m in about 2 s)");
+    ShipPose d; d.mode = FlyMode::Landed; d.p = dvec3(0, 600, 0); FlyEvents e2;
+    run(d, in, 1.f, &e2, 0);
+    check(d.mode == FlyMode::Landed && e2.dry && !e2.say.empty(), "with the tank dry it can't lift off, and says why");
+  }
+
+  printf("[hover and the clearance]\n");
+  {
+    ShipPose s; s.mode = FlyMode::Air; s.phase = FlyPhase::Air; s.p = dvec3(0, 630, 0);
+    run(s, HelmIn(), 5.f);
+    check(glm::distance(s.p, dvec3(0, 630, 0)) < 0.01, "let go, it hovers where it is (a hover-capable hull: no stall speed)");
+    HelmIn up; up.up = 1; run(s, up, 1.5f);
+    check(s.p.y > 638 && s.p.y < 646, "lift held, it climbs (" + f2(s.p.y - 630) + " in 1.5 s)");
+    HelmIn dn; dn.down = 1; run(s, dn, 8.f);
+    check(std::fabs(s.p.y - (600 + N.air.clearance)) < 0.01, "down held, it comes down and keeps its clearance over the land (" + f2(s.p.y - 600) + ")");
+  }
+
+  printf("[cruise, boost, braking]\n");
+  {
+    ShipPose s; s.mode = FlyMode::Air; s.phase = FlyPhase::Air; s.p = dvec3(0, 650, 0);
+    HelmIn in; in.thrust = 1;
+    run(s, in, 1.f);
+    check(s.speed > 10 && s.speed < 20, "thrust builds speed up, not all at once (" + f2(s.speed) + " after 1 s)");
+    run(s, in, 3.f);
+    check(std::fabs(s.speed - N.air.top) < 0.01 && s.p.z < -60 && std::fabs(s.p.x) < 0.01, "held, it cruises at 30 a second low over the land, the way the nose points");
+    in.boost = true; run(s, in, 2.f);
+    check(std::fabs(s.speed - N.air.boostTop) < 0.01, "boost: 45 a second low");
+    ShipPose h = s; h.p.y = base + 220; run(h, in, 2.f);
+    check(std::fabs(h.speed - N.air.boostTopHigh) < 0.01, "boosting high in the air (over band y 200): 60 a second");
+    HelmIn none; run(s, none, 3.f);
+    check(s.speed > 25 && s.speed < 40, "let go, it coasts down slowly (" + f2(s.speed) + " after 3 s)");
+    HelmIn br; br.brake = 1; run(s, br, 3.f);
+    check(s.speed <= 0.01f, "braked, it stops in a few seconds");
+    run(s, br, 2.f);
+    check(s.speed < -3 && s.speed >= -N.air.reverseTop, "braked from a stop it backs off slowly (" + f2(s.speed) + ")");
+  }
+
+  printf("[steering]\n");
+  {
+    ShipPose s; s.mode = FlyMode::Air; s.phase = FlyPhase::Air; s.p = dvec3(0, 650, 0); s.speed = 20;
+    HelmIn in; in.aimYaw = 0.3f;
+    FlyEvents ev; flyAir(N, s, in, flat, fp, base, 1, 10, dt, ev);
+    check(s.yaw > 0 && s.yaw < 0.05f && s.roll < 0, "the look turns it left at its own rate, banking into the turn");
+    run(s, HelmIn(), 0.5f);
+    check(std::fabs(s.yaw - 0.3f) < 0.01f, "the nose follows the look round: 0.3 rad turned (" + f2(s.yaw) + ")");
+    run(s, HelmIn(), 1.f);
+    check(std::fabs(s.roll) < 0.01f, "turn done, the bank levels itself");
+    HelmIn r; r.roll = 1; r.thrust = 1; const float y0 = s.yaw; run(s, r, 0.5f);
+    check(s.roll > 0.5f && s.yaw < y0 - 0.1f, "rolled right with speed on, it banks and turns right (" + f2(deg(s.yaw - y0)) + " deg)");
+    for (int i = 0; i < 40; i++) { HelmIn up; up.aimPitch = 0.1f; run(s, up, dt); }
+    check(std::fabs(deg(s.pitch) - N.air.pitchMax) < 0.1, "the nose comes up no further than 45 degrees in the air");
+  }
+
+  printf("[the land not loaded yet, the edge]\n");
+  {
+    holeAhead = true;
+    ShipPose s; s.mode = FlyMode::Air; s.phase = FlyPhase::Air; s.p = dvec3(30, 650, 0); s.yaw = -1.5708f;   // (nose east)
+    HelmIn in; in.thrust = 1; FlyEvents ev;
+    run(s, in, 3.f, &ev);
+    check(ev.held && s.p.x < 41, "flying into land not loaded yet it waits at its edge (x " + f2(s.p.x) + ")");
+    holeAhead = false;
+    ShipPose e; e.mode = FlyMode::Air; e.phase = FlyPhase::Air; e.p = dvec3(0, base + 240, 0);
+    HelmIn up; up.up = 1; FlyEvents ee; run(e, up, 2.f, &ee);
+    check(ee.exited, "climbing past band y 250: the edge, out to space");
+  }
+
+  printf("[landing]\n");
+  {
+    ShipPose s; s.mode = FlyMode::Air; s.phase = FlyPhase::Air; s.p = dvec3(3.3, 615, 7.8); s.yaw = 0.2f;
+    HelmIn in; in.land = true; in.down = 1; FlyEvents ev;
+    run(s, in, 0.6f, &ev);
+    check(ev.landingStarted && s.phase == FlyPhase::Landing, "low and slow over flat ground, the land key held half a second: it comes in to land");
+    run(s, in, 3.f, &ev);
+    const dvec3 c = airTurn(s.yaw, 0, 0) * fp.anchor;
+    check(ev.landed && s.mode == FlyMode::Landed && std::fabs(s.p.y - 600) < 0.01 && s.gear == 1, "it settles on its legs on the ground, the gear down");
+    check(std::fabs(s.yaw) < 1e-4f && std::fabs(s.p.x - c.x - std::round(s.p.x - c.x)) < 1e-6 && std::fabs(s.p.z - c.z - std::round(s.p.z - c.z)) < 1e-6,
+          "turned square to the land and set on whole blocks (its cells lie on the world's)");
+    // a gentle slope
+    slope = 18 * FPI / 180;
+    ShipPose g; g.mode = FlyMode::Air; g.phase = FlyPhase::Air; g.p = dvec3(0, 620, 0); FlyEvents ge;
+    run(g, in, 4.f, &ge);
+    check(ge.landed, "on an 18-degree slope it lands (the uphill legs set a little in)");
+    slope = 32 * FPI / 180;
+    ShipPose st; st.mode = FlyMode::Air; st.phase = FlyPhase::Air; st.p = dvec3(0, 625, 0); FlyEvents se;
+    run(st, in, 2.f, &se);
+    check(!se.landingStarted && se.say.find("steep") != std::string::npos, "on a 32-degree slope it won't: \"" + se.say + "\"");
+    slope = 0; water = true;
+    ShipPose w; w.mode = FlyMode::Air; w.phase = FlyPhase::Air; w.p = dvec3(0, 610, 0); FlyEvents we;
+    run(w, in, 2.f, &we);
+    check(!we.landingStarted && we.say.find("water") != std::string::npos, "over water it won't: \"" + we.say + "\"");
+    water = false;
+    ShipPose hi; hi.mode = FlyMode::Air; hi.phase = FlyPhase::Air; hi.p = dvec3(0, 700, 0); FlyEvents he;
+    run(hi, in, 1.f, &he);
+    check(!he.landingStarted && he.say.find("high") != std::string::npos, "too high it says so...");
+    run(hi, in, 12.f, &he);
+    check(he.landed, "...and holding the land key it comes down and lands");
+    ShipPose f; f.mode = FlyMode::Air; f.phase = FlyPhase::Air; f.p = dvec3(0, 610, 0); f.speed = 28; FlyEvents fe;
+    HelmIn fl; fl.land = true; run(f, fl, 0.6f, &fe);
+    check(!fe.landingStarted && fe.say.find("fast") != std::string::npos, "too fast to land: \"" + fe.say + "\"");
+    ShipPose a; a.mode = FlyMode::Air; a.phase = FlyPhase::Air; a.p = dvec3(0, 610, 0); FlyEvents ae;
+    run(a, in, 0.7f, &ae);
+    HelmIn pull; pull.up = 1; run(a, pull, 0.2f, &ae);
+    check(a.phase == FlyPhase::Air && !ae.landed, "lift held during a landing calls it off");
+  }
+
+  printf("[space]\n");
+  std::vector<SpaceBody> bodies = {{"home", dvec3(0), 1000, true}, {"moon", dvec3(7115, 0, 0), 465, true}};
+  auto runS = [&](ShipPose& s, HelmIn in, float secs, FlyEvents* all = nullptr, int fuel = 10) {
+    for (int i = 0; i < (int)std::lround(secs / dt); i++) {
+      FlyEvents ev; flySpace(N, s, in, bodies, fuel - (all ? all->cells : 0), dt, ev);
+      if (all) { all->pulseStart |= ev.pulseStart; all->pulseEnd |= ev.pulseEnd; all->entered |= ev.entered; all->dry |= ev.dry; all->cells += ev.cells; }
+      in.aimYaw = in.aimPitch = 0;
+    }
+  };
+  {
+    ShipPose s; orbitToSpace(N, s, 1000);
+    check(s.mode == FlyMode::Space && std::fabs(glm::length(s.p) - 1160) < 0.5, "from orbit it flies from the old orbit view's place (1.16 radii out)");
+    HelmIn in; in.thrust = 1; runS(s, in, 2.5f);
+    check(std::fabs(s.speed - N.space.top) < 0.01, "thrust: 60 a second in space");
+    in.boost = true; runS(s, in, 2.f);
+    check(std::fabs(s.speed - N.space.boostTop) < 0.01, "boost: 150 a second");
+    runS(s, HelmIn(), 30.f);
+    check(s.speed == 0, "let go, the dampers bring it to rest");
+    HelmIn t; t.aimYaw = 0.5f; const glm::dvec3 f0 = s.q * dvec3(0, 0, -1); runS(s, t, 1.f);
+    const glm::dvec3 f1 = s.q * dvec3(0, 0, -1);
+    check(std::fabs(std::acos(glm::dot(f0, f1)) - 0.5) < 0.01, "the look turns it in space too");
+  }
+
+  printf("[the pulse drive]\n");
+  {
+    ShipPose s; orbitToSpace(N, s, 1000);
+    // aim the nose at the Moon (+x)
+    s.q = glm::angleAxis(-FPI / 2, dvec3(0, 1, 0));
+    HelmIn p; p.pulse = true; FlyEvents ev;
+    runS(s, p, 1.f, &ev);
+    check(s.phase == FlyPhase::PulseCharge && !ev.pulseStart, "held, the pulse drive charges first");
+    runS(s, p, 1.1f, &ev);
+    check(ev.pulseStart && s.phase == FlyPhase::Pulse && ev.cells == 1, "charged in 2 s it fires (a fuel cell)");
+    runS(s, HelmIn(), 0.3f, &ev);
+    check(s.pulseSpeed >= N.pulse.speedMin * 0.95f, "it's at speed in a moment (" + f2(s.pulseSpeed) + " a second)");
+    float top = 0; double t = 0;
+    while (s.phase == FlyPhase::Pulse && t < 60) { runS(s, HelmIn(), dt, &ev); top = std::max(top, s.pulseSpeed); t += dt; }
+    const double alt = glm::length(s.p - bodies[1].c) - 465;
+    check(ev.pulseEnd && alt > 300 && alt < 700, "it drops out short of the Moon ahead (" + f2(alt) + " over it, " + f2(t) + " s of pulse)");
+    check(top > 1000 && top < N.pulse.speedMax, "quicker in the open between them (" + f2(top) + " a second at most)");
+    // in the rest of the way and into its air
+    HelmIn b; b.thrust = 1; b.boost = true; double t2 = 0; FlyEvents e2;
+    while (!e2.entered && t2 < 40) { runS(s, b, dt, &e2); t2 += dt; }
+    check(e2.entered && s.entryBody == "moon", "boosting in, low over the Moon it comes into its air (" + f2(t2) + " s)");
+    check(t + 2 + t2 < 60, "home to the Moon's air in under a minute with the pulse drive (" + f2(t + 2 + t2) + " s)");
+    // braked, it stops; dry, it won't go
+    ShipPose q; orbitToSpace(N, q, 1000); q.q = glm::angleAxis(-FPI / 2, dvec3(0, 1, 0));
+    FlyEvents qe; runS(q, p, 2.2f, &qe); runS(q, HelmIn(), 1.f, &qe);
+    HelmIn br; br.brake = 1; runS(q, br, 0.2f, &qe);
+    check(qe.pulseEnd && q.phase != FlyPhase::Pulse, "braking drops it out of the pulse");
+    ShipPose d; orbitToSpace(N, d, 1000); FlyEvents de;
+    runS(d, p, 2.5f, &de, 0);
+    check(de.dry && d.phase != FlyPhase::Pulse, "with the tank dry the pulse won't fire");
+    check(pulseSpeedFor(N, 100) == N.pulse.speedMin && pulseSpeedFor(N, 1e9) == N.pulse.speedMax && pulseSpeedFor(N, 10000) == 5000,
+          "the pulse's speed grows with the clear space ahead, between its least and its most");
+  }
+
+  printf("[the land and the globe]\n");
+  {
+    GlobeMark mark;
+    ShipPose s; s.mode = FlyMode::Air; s.phase = FlyPhase::Air; s.realm = 7; s.p = dvec3(1234.5, base + 251, -321.25); s.yaw = 0.7f; s.speed = 40;
+    airToSpace(N, s, 1000, mark);
+    check(s.mode == FlyMode::Space && std::fabs(glm::length(s.p) - 1120) < 0.01 && mark.x == 1234.5, "out at the edge: over the globe, 0.12 radii up, the place it left marked");
+    const glm::dvec3 up = glm::normalize(s.p);
+    check(up.x > 0.85 && up.z < -0.2, "over the right part of the globe (east and north of the landing ground)");
+    check(s.speed > 39 && s.speed < 41, "its way carried out of the air (" + f2(s.speed) + ")");
+    spaceToAir(N, s, 1000, mark, 7, base);
+    check(s.mode == FlyMode::Air && s.realm == 7 && std::fabs(s.p.x - 1234.5) < 1e-6 && std::fabs(s.p.z + 321.25) < 1e-6 && s.p.y == base + N.edge.entryY,
+          "back in at once: the same land under it, at the entry height");
+    check(std::fabs(s.yaw - 0.7f) < 1e-3f, "heading the same way (" + f2(s.yaw) + ")");
+    // the far side of the globe: a whole turn east comes back to the land near the mark, not 6,283 blocks on
+    ShipPose t = s; airToSpace(N, t, 1000, mark);
+    t.p = glm::length(t.p) * glm::dvec3(std::sin(-0.2), std::cos(-0.2), 0.0);   // (moved round to 0.2 rad west of the landing ground)
+    spaceToAir(N, t, 1000, mark, 7, base);
+    check(std::fabs(t.p.x - (1234.5 + (-0.2 - 1.2345) * 1000)) < 1, "coming in elsewhere: the land that far round from where it left (" + f2(t.p.x) + ")");
+  }
+
+  test_ship_fly_world(ud);
+  printf("\n%d passed, %d failed\n", passes, fails);
+  return fails;
+}
+
+// ---- the flight in a world (sim/ship_fly.cpp): the helm, take-off from home, the edge, the pulse to the Moon, landing ----
+#include "sim/ship_fly.h"
+#include "sim/ship.h"
+#include "sim/level.h"
+#include "sim/player.h"
+#include "sim/events.h"
+#include "sim/system_model.h"
+#include "sim/ship_builder.h"
+#include "gen/ship_realm.h"
+#include "gen/space_bodies.h"
+#include "core/registry.h"
+#include "common/threadpool.h"
+#include "world/world.h"
+#include "world/dims.h"
+#include "gen/generator.h"
+#include <thread>
+
+static EventBus bus;
+
+int test_ship_fly_world(const std::string& ud) {
+  printf("[the flight in a world]\n");
+  const int before = fails;
+  ThreadPool pool(3);
+  LevelInfo li; li.name = "FlyTest"; li.seedText = "hello";
+  li.rules = json{{"_v", 1}, {"shipStart", true}, {"shipDesign", "scout"}, {"mobSpawning", false}, {"shipFaults", 0}, {"smoothTerrain", true}};
+  fs::path folder;
+  auto L = Level::create(fs::path(ud) / "saves", li, &pool, &bus);
+  folder = L->folder;
+  Level& lv = *L;
+  Player* p = nullptr;
+  { auto pp = std::make_unique<Player>(); pp->name = "Pilot"; p = static_cast<Player*>(lv.spawn(std::move(pp))); }
+  const double T = TICK_DT;
+  auto streamAt = [&](int realm, glm::dvec3 at, int r) { lv.world(realm).stream({{vec3(at), r, false}}, 6); };
+  for (int i = 0; i < 10; i++) lv.tick(T);
+  check(p->realm == REALM_SHIP, "a newcomer wakes aboard");
+  shipDebugRepair(lv, p, 8); shipDebugFuel(lv, 30);
+  check(shipFlyable(lv), "mended and powered, the ship can fly");
+  // the captain's seat: found aboard and sat in
+  const ShipLayout& Ly = shipLayoutOf(lv);
+  World& sw = lv.world(REALM_SHIP);
+  const int base = dimBase(DIM_OVERWORLD);
+  for (int t = 0; t < 400; t++) { streamAt(REALM_SHIP, glm::dvec3((Ly.lo + Ly.hi) / 2) + glm::dvec3(0, base, 0), 3); bool all = true;
+    for (int z = Ly.lo.z; z <= Ly.hi.z; z += 8) for (int x = Ly.lo.x; x <= Ly.hi.x; x += 8) all &= sw.isLoaded(x, base + SHIP_DECK_Y, z);
+    if (all) break; std::this_thread::sleep_for(std::chrono::milliseconds(20)); }
+  ivec3 helm(0, -1, 0);
+  for (int y = Ly.lo.y; y <= Ly.hi.y; y++) for (int z = Ly.lo.z; z <= Ly.hi.z; z++) for (int x = Ly.lo.x; x <= Ly.hi.x; x++)
+    if (reg().block(sw.getBlock(x, base + y, z)).has("helm")) helm = ivec3(x, base + y, z);
+  check(helm.y > 0, "the scout has its captain's seat (the helm) aboard");
+  auto sit = [&] {
+    auto se = createEntity("seat");
+    se->realm = REALM_SHIP; se->pos = vec3(helm) + vec3(0.5f, 0.5f, 0.5f);
+    se->data = {{"bx", helm.x}, {"by", helm.y}, {"bz", helm.z}, {"block", reg().block(sw.getBlock(helm.x, helm.y, helm.z)).key}, {"rider", p->id}};
+    Entity* e = lv.spawn(std::move(se)); p->riding = e->id; p->pos = e->pos - vec3(0, 0.25f, 0);
+  };
+  sit();
+  check(atHelm(lv, *p), "sat in it, the player is at the helm");
+  // a frame of the pilot's: the input as the controller gives it
+  double simT = 0;
+  auto fly = [&](PlayerInput in, double secs, std::function<bool()> until = nullptr, std::function<void(PlayerInput&)> each = nullptr) {
+    for (int i = 0; i < (int)std::lround(secs / T); i++) {
+      PlayerInput f = in; if (each) each(f);
+      shipHelmInput(lv, *p, f, (float)T);
+      const ShipPose& s = shipPoseOf(lv);
+      if (s.mode == FlyMode::Air || s.mode == FlyMode::Landed) {   // (the land comes in on the pool's threads, in real time)
+        streamAt(s.realm, s.p, 3);
+        World& w = lv.world(s.realm);
+        for (int k = 0; k < 200 && !w.isLoaded((int)std::floor(s.p.x), base + 64, (int)std::floor(s.p.z)); k++) { std::this_thread::sleep_for(std::chrono::milliseconds(15)); streamAt(s.realm, s.p, 3); }
+      }
+      lv.tick(T); simT += T;
+      if (std::getenv("DQ_FLY_DEBUG") && i % 15 == 0) { const ShipPose& q = shipPoseOf(lv); printf("  t %.1f %s/%s %s rl %d p %.1f %.1f %.1f sp %.1f ps %.0f\n", simT, flyModeName(q.mode), flyPhaseName(q.phase), q.body.c_str(), q.realm, q.p.x, q.p.y, q.p.z, q.speed, q.pulseSpeed); }
+      if (until && until()) return true;
+      if (i % 30 == 0) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    return false;
+  };
+  check(shipPoseOf(lv).mode == FlyMode::Orbit, "an older world's ship is parked in orbit");
+  { PlayerInput w; w.mz = -1; fly(w, 0.2); }
+  check(shipPoseOf(lv).mode == FlyMode::Space, "pushed from the helm in orbit, it flies (in space over home)");
+  // down at home's landing ground, coming in to land on its own (as /ship touchdown)
+  glm::dvec2 dry(0);   // (land, not sea: the generator's own heights, out from the middle)
+  if (const DimGenerator* g = lv.world(REALM_MAIN).gen ? lv.world(REALM_MAIN).gen->forDim(DIM_OVERWORLD) : nullptr)
+    for (int r = 0, found = 0; r < 2048 && !found; r += 48) for (int k = 0; k < 16 && !found; k++) {
+      const double a = k * 0.3927, x = std::cos(a) * r, z = std::sin(a) * r;
+      if (g->spawnHeight((int)x, (int)z) > 72 && g->spawnHeight((int)x + 12, (int)z) > 72 && g->spawnHeight((int)x, (int)z + 12) > 72) { dry = glm::dvec2(x, z); found = 1; }
+    }
+  shipFlightTouchdown(lv, "home", dry.x, dry.y, true);
+  check(shipPoseOf(lv).mode == FlyMode::Air && shipPoseOf(lv).realm == REALM_MAIN, "set over home's land, in its air");
+  if (std::getenv("DQ_FLY_DEBUG")) {
+    World& mw = lv.world(REALM_MAIN); const glm::dvec3 at = shipPoseOf(lv).p;
+    for (int t = 0; t < 3000 && !mw.isLoaded((int)at.x, base + 64, (int)at.z); t++) { streamAt(REALM_MAIN, at, 3); std::this_thread::sleep_for(std::chrono::milliseconds(20)); }
+    printf("  base %d WORLD_H %d loaded %d pending %d\n", base, WORLD_H, (int)mw.isLoaded((int)at.x, base + 64, (int)at.z), mw.pendingGeneration());
+  }
+  const bool down = fly(PlayerInput(), 60, [&] { return shipPoseOf(lv).mode == FlyMode::Landed; });
+  const ShipPose landed = shipPoseOf(lv);
+  check(down, "it comes in to land on home's ground (" + f2(landed.p.x) + ", " + f2(landed.p.y) + ", " + f2(landed.p.z) + ")");
+  ShipXform X; shipOuterXform(lv, X);
+  const glm::dvec3 deck = X.toOuter(glm::dvec3(X.anchor.x, base + SHIP_DECK_Y, X.anchor.z));
+  const double rise = (base + SHIP_DECK_Y) - shipFootprint(lv).anchor.y;
+  check(X.on && X.realm == REALM_MAIN && std::fabs(deck.y - landed.p.y - rise) < 0.01 && rise > 1 && rise < 4, "the ship realm stands on the land: its deck " + f2(rise) + " over the legs' foot");
+  // take off from home
+  simT = 0;
+  const int fuel0 = shipFuel(lv);
+  { PlayerInput j; j.jump = true; fly(j, 2.4); }
+  check(shipPoseOf(lv).mode == FlyMode::Air && shipPoseOf(lv).p.y > landed.p.y + 20 && shipFuel(lv) == fuel0 - 1, "lift held: it takes off, 24 blocks up in about 2 s, a fuel cell spent");
+  // up and out: nose up, thrust on, lift held
+  const bool out = fly(PlayerInput(), 40, [&] { return shipPoseOf(lv).mode == FlyMode::Space; }, [&](PlayerInput& f) {
+    f.jump = true; f.mz = -1; f.sprint = true; if (shipPoseOf(lv).pitch < 0.6f) f.lookY = -0.03f; });
+  check(out && shipPoseOf(lv).body == "home", "climbing past the edge it's out in space over home (" + f2(simT) + " s from the ground)");
+  // aim at the Moon, the pulse drive, in to its air
+  auto moonDir = [&] {
+    glm::dvec3 ch, cm; glm::dmat3 Mh, Mm; double r;
+    placeSkyFrame(lv.info, shipPoseOf(lv).body, ch, Mh, r); placeSkyFrame(lv.info, "moon", cm, Mm, r);
+    return glm::normalize(Mh * (cm - ch) * shipFlightNums().blocksPerUnit - shipPoseOf(lv).p);
+  };
+  auto aim = [&](PlayerInput& f) {
+    const glm::dvec3 d = glm::inverse(shipPoseOf(lv).q) * moonDir();
+    const float ey = (float)std::atan2(-d.x, -d.z), ep = (float)std::asin(std::clamp(d.y, -1.0, 1.0));
+    f.lookX = -std::clamp(ey, -0.05f, 0.05f); f.lookY = -std::clamp(ep, -0.05f, 0.05f);
+  };
+  fly(PlayerInput(), 8, [&] { const glm::dvec3 d = glm::inverse(shipPoseOf(lv).q) * moonDir(); return d.z < -0.999; }, aim);
+  const double t0 = simT;
+  { PlayerInput j; j.jump = true; fly(j, 2.2, nullptr, aim); }
+  check(shipPoseOf(lv).phase == FlyPhase::Pulse, "aimed at the Moon, the pulse drive charged and fired");
+  fly(PlayerInput(), 60, [&] { return shipPoseOf(lv).phase == FlyPhase::Space; });
+  check(shipPoseOf(lv).body == "moon", "it drops out near the Moon, flying in its frame now (" + f2(simT - t0) + " s)");
+  { PlayerInput b; b.mz = -1; b.sprint = true; fly(b, 40, [&] { return shipPoseOf(lv).mode == FlyMode::Air; }, aim); }
+  const BodyCard* moon = bodyCard("moon");
+  check(shipPoseOf(lv).mode == FlyMode::Air && moon && shipPoseOf(lv).realm == moon->realm && shipOrbitKey(lv) == "moon", "in to the Moon's air, over its land");
+  // down and land: hold the land key (it waits for the land to come in)
+  int tries = 0;   // (refused on broken ground: on a little and down again, as a pilot would)
+  const bool ml = fly(PlayerInput(), 90, [&] { return shipPoseOf(lv).mode == FlyMode::Landed; }, [&](PlayerInput& f) {
+    const ShipFlightInfo I = shipFlightInfo(lv);
+    tries++;
+    if (I.phase != FlyPhase::Landing && I.altitude >= 0 && I.altitude < 8 && (tries / 90) % 2 == 1) { f.mz = -0.6f; f.jump = true; } else f.sneak = true; });
+  check(ml, "holding sneak it comes down and lands on the Moon");
+  check(simT < 120, "home's ground to the Moon's in under two minutes (" + f2(simT) + " s, the take-off on)");
+  // the pose goes out to guests and comes back the same
+  const json net = shipFlightNetState(lv);
+  const ShipPose back = ShipPose::fromJson(net);
+  check(net.is_object() && back.mode == FlyMode::Landed && glm::distance(back.p, shipPoseOf(lv).p) < 1e-6 && back.realm == shipPoseOf(lv).realm, "the pose as a guest gets it");
+  const ShipPose keep = shipPoseOf(lv);
+  L->save(true); L->close(); L.reset();
+  auto L2 = Level::open(folder, &pool, &bus);
+  check(L2 && shipPoseOf(*L2).mode == FlyMode::Landed && glm::distance(shipPoseOf(*L2).p, keep.p) < 1e-6 && shipPoseOf(*L2).body == "moon", "saved and opened again: landed on the Moon where it was");
+  if (L2) L2->close();
+  return fails - before;
+}
