@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include <set>
 #include <string>
 
 using namespace dq;
@@ -22,9 +23,11 @@ static int fails = 0, passes = 0;
 
 static const int SX = 6, SY = 6, SZ = 6;   // the chiseled block's cell in the section
 
-// the area (in 1/16 px squared) of the chiseled block's own faces, per outward normal (FACES order)
-struct Areas { double a[6] = {}; };
-static Areas stoneAreas(const MeshOutput& out) {
+// the area (in 1/16 px squared) of the chiseled block's own faces, per outward normal (FACES order). Its own: in its cell and,
+// when `own` is given, in its own pictures (the tile layers it drew alone): a bed set down on a chiseled bottom half sinks
+// into the free top of that cell (world/shapes.h sinkOffset), and its quads there are the bed's, not the stone's faces
+struct Areas { double a[6] = {}; std::set<int> layers; };
+static Areas stoneAreas(const MeshOutput& out, const std::set<int>* own = nullptr) {
   Areas r;
   auto pos = [](u32 v) { return (float)v / 256.f - 16.f; };
   for (const std::vector<ChunkVertex>* list : {&out.opaque, &out.cutout, &out.trans})
@@ -36,6 +39,9 @@ static Areas stoneAreas(const MeshOutput& out) {
       const vec3 c = (p[0] + p[1] + p[2] + p[3]) * 0.25f;
       const vec3 in = c - vec3((float)FACES[n].n[0], (float)FACES[n].n[1], (float)FACES[n].n[2]) * 0.01f;   // just behind the face: whose it is
       if (in.x < SX || in.x > SX + 1 || in.y < SY || in.y > SY + 1 || in.z < SZ || in.z > SZ + 1) continue;
+      const int layer = (int)(((*list)[q].b >> 14) & 4095) | (int)((((*list)[q].d >> 16) & 1) << 12);
+      if (own && !own->count(layer)) continue;
+      r.layers.insert(layer);
       r.a[n] += glm::length(glm::cross(p[1] - p[0], p[3] - p[0])) * 256.0;
     }
   return r;
@@ -125,7 +131,7 @@ int main(int argc, char** argv) {
         auto in = emptyInput(); put(*in, SX, SY, SZ, stone, 0, cv);
         put(*in, SX + D[f][0], SY + D[f][1], SZ + D[f][2], nb);
         buildSectionMesh(*in, out, opt);
-        const Areas with = stoneAreas(out);
+        const Areas with = stoneAreas(out, &alone.layers);
         cases++;
         for (int g = 0; g < 6; g++) {
           if (g == f && fills) {

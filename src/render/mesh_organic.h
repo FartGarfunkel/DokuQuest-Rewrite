@@ -18,6 +18,8 @@ bool decorShapeKnown(const std::string& shape);
 // the far worlds' sites' shells (render/mesh_sites.cpp: site_dome, site_hull, site_monolith, site_mast, site_pod)
 bool emitSiteShape(MeshCtx& c, std::vector<ChunkVertex>& d, const BlockDef& b, const std::string& shape, int x, int y, int z);
 bool siteShapeKnown(const std::string& shape);
+bool emitSettleShape(MeshCtx& c, std::vector<ChunkVertex>& d, const BlockDef& b, const std::string& shape, int x, int y, int z);   // render/mesh_settle.cpp: the settlements' roofs
+bool settleShapeKnown(const std::string& shape);
 bool floraShapeKnown(const std::string& shape);
 
 } // namespace dq

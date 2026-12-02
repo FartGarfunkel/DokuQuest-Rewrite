@@ -2,6 +2,7 @@
 #include "gen/trail.h"
 #include "gen/planet_record.h"
 #include "gen/far_life.h"
+#include "gen/settlements.h"
 #include "gen/space_bodies.h"
 #include "common/seeds.h"
 #include <algorithm>
@@ -369,6 +370,7 @@ PlanetRecord rollPlanet(const PlanetAddress& a) {
     }
     // its own ground, plants, decor, creatures, boss and weather (gen/far_life.h)
     farLifeApply(R, a);
+    settlementsApply(R, a);   // (its peoples and their settlements: gen/settlements.h)
   }
   return R;
 }

@@ -1,0 +1,380 @@
+{
+ "_doc": "Settlements: life in the first settlement on s0p0 (seed hello): the innkeeper's sheet beside them (TALK, then WARES with the pad's RB), bread bought with the pad's A; the elder's job taken on its WORK page, its work done (/settle finish stands in for the hunt, raid or walk), turned in by hand; a bed rented from the innkeeper and slept in at night. Shots to build/tmp/settle/shots/.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/gamemode survival"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship goto nextstar"
+  },
+  {
+   "secs": 2,
+   "do": "expect",
+   "orbitPrefix": "s"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land s0p0"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s0p0",
+   "realmNot": 4
+  },
+  {
+   "do": "select",
+   "slot": 6
+  },
+  {
+   "wait": 120,
+   "do": "cmd",
+   "text": "/settle noon"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle go"
+  },
+  {
+   "wait": 900,
+   "do": "cmd",
+   "text": "/settle status"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle debug"
+  },
+  {
+   "wait": 500,
+   "do": "cmd",
+   "text": "/give gold_coin 60"
+  },
+  {
+   "wait": 60,
+   "do": "cmd",
+   "text": "/settle meet innkeeper"
+  },
+  {
+   "wait": 40,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 40,
+   "do": "expect",
+   "wscreen": "engaged talk TALK"
+  },
+  {
+   "wait": 20,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/talk_innkeeper.png"
+  },
+  {
+   "do": "pad",
+   "button": "rb"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "wscreen": "engaged talk WARES"
+  },
+  {
+   "do": "screenAim",
+   "u": 0.787,
+   "v": 0.93,
+   "wait": 40
+  },
+  {
+   "wait": 10,
+   "do": "pad",
+   "button": "a"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "itemAtLeast": 3,
+   "item": "bread"
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/talk_wares_bought.png"
+  },
+  {
+   "do": "key",
+   "key": "Escape"
+  },
+  {
+   "wait": 40,
+   "do": "cmd",
+   "text": "/settle meet leader"
+  },
+  {
+   "wait": 40,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 40,
+   "do": "expect",
+   "wscreen": "engaged talk TALK"
+  },
+  {
+   "wait": 20,
+   "do": "pad",
+   "button": "rb"
+  },
+  {
+   "wait": 20,
+   "do": "pad",
+   "button": "rb"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "wscreen": "engaged talk WORK"
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/talk_work_offer.png"
+  },
+  {
+   "do": "screenAim",
+   "u": 0.5,
+   "v": 0.93,
+   "wait": 40
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "left"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "settleQuests": 1
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/talk_work_taken.png"
+  },
+  {
+   "do": "key",
+   "key": "Escape"
+  },
+  {
+   "wait": 30,
+   "do": "cmd",
+   "text": "/settle status"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle finish"
+  },
+  {
+   "wait": 30,
+   "do": "cmd",
+   "text": "/settle meet leader"
+  },
+  {
+   "wait": 40,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 40,
+   "do": "pad",
+   "button": "rb"
+  },
+  {
+   "wait": 20,
+   "do": "pad",
+   "button": "rb"
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/talk_work_ready.png"
+  },
+  {
+   "do": "screenAim",
+   "u": 0.5,
+   "v": 0.93,
+   "wait": 40
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "left"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "settleQuests": 0
+  },
+  {
+   "do": "expect",
+   "settleDone": 1
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/talk_work_done.png"
+  },
+  {
+   "do": "key",
+   "key": "Escape"
+  },
+  {
+   "wait": 30,
+   "do": "cmd",
+   "text": "/settle meet innkeeper"
+  },
+  {
+   "wait": 40,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 120,
+   "do": "screenAim",
+   "u": 0.256,
+   "v": 0.581
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "left"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "settleRoom": true
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/talk_room.png"
+  },
+  {
+   "do": "key",
+   "key": "Escape"
+  },
+  {
+   "wait": 30,
+   "do": "cmd",
+   "text": "/settle night"
+  },
+  {
+   "wait": 300,
+   "do": "cmd",
+   "text": "/settle debug"
+  },
+  {
+   "wait": 1200,
+   "do": "cmd",
+   "text": "/settle status"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle debug"
+  },
+  {
+   "wait": 300,
+   "do": "cmd",
+   "text": "/settle at house_l corner"
+  },
+  {
+   "wait": 200,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/night_house.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at tavern door"
+  },
+  {
+   "wait": 200,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/night_tavern.png"
+  },
+  {
+   "wait": 60,
+   "do": "cmd",
+   "text": "/settle at tavern bed"
+  },
+  {
+   "wait": 120,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/inn_bed_night.png"
+  },
+  {
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 40,
+   "do": "expect",
+   "sleeping": true
+  },
+  {
+   "wait": 20,
+   "do": "shot",
+   "path": "build/tmp/settle/shots/inn_asleep.png"
+  },
+  {
+   "wait": 1200,
+   "do": "expect",
+   "sleeping": false
+  },
+  {
+   "wait": 30,
+   "do": "cmd",
+   "text": "/settle status"
+  },
+  {
+   "wait": 10,
+   "do": "quit"
+  }
+ ]
+}
