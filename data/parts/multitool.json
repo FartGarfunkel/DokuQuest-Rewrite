@@ -363,6 +363,37 @@
        "weight": 0.6
       }
      ]
+    },
+    {
+     "slot": "top",
+     "variants": [
+      {
+       "id": "top_none",
+       "mesh": "top_none",
+       "weight": 1.2
+      },
+      {
+       "id": "top_scope",
+       "mesh": "top_scope",
+       "weight": 0.8
+      },
+      {
+       "id": "top_sight",
+       "mesh": "top_sight",
+       "weight": 0.8
+      },
+      {
+       "id": "top_fin",
+       "mesh": "top_fin",
+       "weight": 0.5,
+       "when": {
+        "cls": [
+         "A",
+         "S"
+        ]
+       }
+      }
+     ]
     }
    ],
    "paint": {
