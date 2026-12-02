@@ -5,6 +5,7 @@
 #include "ui/ui.h"
 #include "ui/book.h"
 #include "client/app.h"
+#include "audio/audio.h"
 #include "client/session.h"
 #include "sim/shipcomp.h"
 #include "sim/level.h"
@@ -22,7 +23,8 @@ public:
   const char* id() const override { return "computer"; }
   bool pausesGame() const override { return false; }
   json act(const char* op) const { return json{{"op", op}, {"x", pos.x}, {"y", pos.y}, {"z", pos.z}}; }
-  void onClose(App& a) { if (GameSession* s = sess(a)) if (loaded) { json j = act("save"); j["src"] = src; compActOrSend(*s->level, *s->player, j); } }
+  void onOpen(App& a) override { if (a.audio) a.audio->play("ship_ui_open"); }   // (the screen waking: audio/ship_sfx.cpp)
+  void onClose(App& a) override { if (a.audio) a.audio->play("ship_ui_close"); if (GameSession* s = sess(a)) if (loaded) { json j = act("save"); j["src"] = src; compActOrSend(*s->level, *s->player, j); } }
   void update(App& a, double) override {
     if (!ImGui::GetIO().WantTextInput && a.input.pressed(Act::Inventory)) { onClose(a); a.popScreen(); }
   }
@@ -97,7 +99,7 @@ public:
     ImGui::InputText("##typed", &typed);
     const bool focused = ImGui::IsItemActive();
     ImGui::End();
-    auto send = [&](u16 k) { compActOrSend(lv, *s->player, json{{"op", "key"}, {"x", pos.x}, {"y", pos.y}, {"z", pos.z}, {"key", (int)k}}); };   // (a guest's go to the host)
+    auto send = [&](u16 k) { compActOrSend(lv, *s->player, json{{"op", "key"}, {"x", pos.x}, {"y", pos.y}, {"z", pos.z}, {"key", (int)k}}); if (a.audio) a.audio->play("ship_ui_type"); };   // (a guest's go to the host; a key's tick)
     (void)realm;
     for (unsigned char c : typed) if (c >= 0x20 && c < 0x7f) send(c);
     typed.clear();

@@ -367,7 +367,10 @@ int App::run(int argc, char** argv) {
   initImGui();
   input.init(&settings);
   audio = std::make_unique<AudioEngine>();
-  audio->init(settings);
+  if (const char* cap = getenv("DQ_AUDIO_CAPTURE"); cap || getenv("DQ_AUDIO_OFFLINE")) {   // (playtests: no sound card, the mix pulled each frame)
+    audio->initOffline(settings);
+    if (cap && *cap) audio->captureTo(cap);
+  } else audio->init(settings);
   registerAudioLayers();
   setCharLook(settings.charLook);   // (before the icons are drawn: some items are drawn in the look)
   reloadTiles();
@@ -557,7 +560,7 @@ void App::frameLoop() {
         winStart = t; worst = 0;
       }
     }
-    if (audio) audio->update(dt);
+    if (audio) { audio->update(dt); audio->pumpOffline(dt); }
     // smoke test: run N frames, screenshot, quit
     if (args.smokeFrames > 0) {
       if ((int)frame == args.smokeFrames - 1 && !args.smokeShot.empty()) takeScreenshot(args.smokeShot);

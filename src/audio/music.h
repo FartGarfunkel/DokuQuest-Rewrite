@@ -31,8 +31,13 @@ public:
   struct Impl; std::unique_ptr<Impl> m;
 };
 
+std::string musicMoodOf(const MusicDirector& d);   // the mood of the piece playing ("" none)
+
 // (tests) write a piece for a mood, as the original would: [t seconds, instrument, midi, length s, velocity]
 struct MusicNote { double t; u8 ins, bus = 0; float m, d, v; };
 std::vector<MusicNote> composeMusic(const std::string& mood, u32 seed);
+// the mood for an off-world place's music (AudioScene::music: "space", "station", "ship", "world:<kind>"), r in 0..1 picks
+// among its pieces; "" for none (the home world's own)
+std::string placeMusicMood(const std::string& music, float r);
 
 } // namespace dq::snd
