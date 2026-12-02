@@ -69,8 +69,8 @@ const std::map<std::string, Builder>& builders() {
       {"wall_lantern", {prop::wallLantern, 600, vec3(-0.5f), vec3(0.5f), true}},
       {"rift_compass_panel", {prop::riftCompassPanel, 900, vec3(-0.5f), vec3(0.5f), true}},   // (the fragment trail's: assets/prop_rift.cpp)
       {"waystone", {prop::waystoneP, 1200, vec3(-0.5f), vec3(0.5f, 0.9f, 0.5f)}},                      // (the waystones: assets/prop_way.cpp)
-      {"waystone_top", {prop::waystoneTopP, 2000, vec3(-0.5f), vec3(0.5f, 0.6f, 0.5f)}},
-      {"waystone_runes", {prop::waystoneRunesP, 1200, vec3(-0.5f), vec3(0.5f, 1.5f, 0.5f)}},
+      {"waystone_top", {prop::waystoneTopP, 2000, vec3(-0.5f), vec3(0.5f, 0.7f, 0.5f)}},
+      {"waystone_runes", {prop::waystoneRunesP, 1400, vec3(-0.5f), vec3(0.5f, 1.5f, 0.5f), true}},   // (light over the stone: no foot of its own)
       {"waystone_item", {prop::waystoneItemP, 2400}},
       {"way_gate_band", {prop::wayGateBandP, 400, vec3(-1.4f, -1.9f, -0.1f), vec3(1.4f, 1.9f, 0.1f), true}},
       {"way_gate_stone", {prop::wayGateStoneP, 200, vec3(-0.5f), vec3(0.5f), true}},

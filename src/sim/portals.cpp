@@ -783,7 +783,7 @@ bool PortalSystem::track(Entity& e, double dt, bool fromClient) {
       if (!d.ready) continue;
       PortalWindow wc = w;   // swap() may rebuild the window list
       const glm::dvec3 came(from);
-      swap(e, wc, d, false, &came);
+      swap(e, wc, d, false, wc.round ? &came : nullptr);   // (a waystone's gate: out of the far one's front, as its window shows)
       return true;
     }
   }

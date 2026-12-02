@@ -419,6 +419,12 @@
 "path": "way_11_station_window_far.png"
 },
 {
+"wait": 30,
+"secs": 4,
+"do": "shot",
+"path": "way_11b_station_window_far_later.png"
+},
+{
 "do": "perf"
 },
 {

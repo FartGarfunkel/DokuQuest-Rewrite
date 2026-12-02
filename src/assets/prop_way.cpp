@@ -116,7 +116,7 @@ void waystoneP(Kit& K) { const WayMat M(K); lower(K, M, vec3(0), 1.f); }
 void waystoneTopP(Kit& K) { const WayMat M(K); upper(K, M, vec3(0, -1, 0), 1.f); }
 void waystoneItemP(Kit& K) {   // the whole stone in one block
   const WayMat M(K);
-  const float sc = 0.5f; const vec3 o(0, -0.25f, 0);
+  const float sc = 0.46f; const vec3 o(0, -0.5f + 0.5f * sc, 0);   // (its foot on the floor, its capstone under the cell's top)
   lower(K, M, o, sc); upper(K, M, o, sc);
 }
 // the gate (render/waystone_layer.cpp draws it round the true portal: sim/way_net.h): the oval the window fills, its rim a

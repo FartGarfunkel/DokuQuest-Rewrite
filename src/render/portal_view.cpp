@@ -121,6 +121,19 @@ private:
   std::set<int> streamed;
   std::map<std::string, float> fades;
   std::set<std::string> live[4], lastLive;   // windows drawn as views this frame, by depth
+  // DQ_PORTAL_GPU=1: the GPU's time for a window's far side, by part (sky, land, layers, the clear things), logged now and then
+  GLuint tsq[5] = {0}; bool tsOn = std::getenv("DQ_PORTAL_GPU") != nullptr; u64 tsFrames = 0; double tsSum[4] = {0};
+  void gpuMark(int i) { if (!tsOn) return; if (!tsq[0]) glGenQueries(5, tsq); glQueryCounter(tsq[i], GL_TIMESTAMP); }
+  void gpuReport(const std::string& key) {
+    if (!tsOn || !tsq[0]) return;
+    GLuint64 t[5] = {0};
+    for (int i = 0; i < 5; i++) glGetQueryObjectui64v(tsq[i], GL_QUERY_RESULT, &t[i]);   // (waits: a debug aid)
+    for (int i = 0; i < 4; i++) tsSum[i] += (t[i + 1] - t[i]) / 1e6;
+    if (++tsFrames % 120 == 0) {
+      DQ_LOG("portal gpu %s: sky %.2f, land %.2f, layers %.2f, clear %.2f ms (mean of 120)", key.c_str(), tsSum[0] / 120, tsSum[1] / 120, tsSum[2] / 120, tsSum[3] / 120);
+      for (double& v : tsSum) v = 0;
+    }
+  }
   int lastRealm = -1, maxDepth = 1;
   bool drawing = false;
 
@@ -244,8 +257,10 @@ private:
       Camera& vc = vf.cam;
       vc.pos = x.point(f.cam.pos); vc.yaw = f.cam.yaw + x.yaw; vc.realm = L.d.realm;
       vc.update();
+      gpuMark(0);
       s.sky->computeFrame(*s.level, vf, s.app.settings.renderDist, false);
       s.sky->draw(vf);
+      gpuMark(1);
       vec3 n = L.d.n;
       if (glm::dot(glm::dvec3(n), vc.pos - L.d.c) > 0) n = -n;
       // cut away what lies between that camera and the far portal's plane (the mask's own plane: the far
@@ -289,7 +304,9 @@ private:
       wr->clipPlane = clipRel;
       wr->drawOpaque(vf);
       wr->drawCutout(vf);
+      gpuMark(2);
       for (auto& l : s.layers) if (l.get() != this && (sameRealm || l->anyRealm())) l->drawOpaque(s, vf);   // (another realm: the layers that draw any)
+      gpuMark(3);
       if (level + 1 < maxDepth) {
         wr->clipPlane = keepClip;
         drawViews(s, vf, L.d.realm, level + 1, L.w.key, L.d.c);
@@ -300,6 +317,8 @@ private:
       wr->drawTranslucent(vf);
       for (auto& l : s.layers) if (l.get() != this && (sameRealm || l->anyRealm())) l->drawTranslucent(s, vf);
       drawSurfaces(s, vf, L.d.realm, live[std::min(level + 1, 3)], L.d.c);
+      gpuMark(4);
+      if (level == 0) gpuReport(L.w.key);
       wr->clipPlane = keepClip;
       wr->popView();
       // 4. the glow at its rim, and its fade-in the first time it opens
