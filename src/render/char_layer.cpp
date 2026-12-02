@@ -11,6 +11,8 @@
 #include "sim/physics.h"
 #include "render/journal_model.h"
 #include "render/tablet_glass.h"
+#include "assets/tablet_model.h"
+#include "sim/hip_swing.h"
 #include "ui/book.h"
 #include "ui/book_ui.h"
 #include "ui/held_book.h"
@@ -1624,9 +1626,55 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
       mat4 T(1); T[0] = Fb[1]; T[1] = Fb[2]; T[2] = Fb[0]; T[3] = Fb[3];   // (across the hip, up, out of it)
       return glm::scale(T, vec3(size));
     };
-    if (o.book < 0 && tablet) {   // at the hip: clipped upright on the front of the left hip, its screen dark
-      drawTabletCase(VR, tabletAt(Fbelt, 0.36f), light);
-    } else if (o.book < 0) {   // on the belt: upright on the front of the left hip (clear of the arm), its cover outward
+    // the tablet at the hip (sim/hip_swing.h): a carabiner on a belt loop at the front of the left hip, the tablet upright on
+    // two short straps from its top corners, hanging against the front of the left thigh, swinging with how the body moves
+    // and pushed out by the thigh as it comes forward; never into the leg
+    mat4 hang(1); bool hangOk = false;
+    if (tablet) {
+      const vec3 out = glm::normalize(fwd + left * 0.3f);                 // (off the thigh's front, turned a little outward)
+      vec3 side = glm::normalize(glm::cross(up, out)); if (glm::dot(side, left) < 0) side = -side;
+      const vec3 loop = hip + left * 0.15f + fwd * 0.135f - up * 0.04f;  // (the belt loop the carabiner is clipped on: the trousers' waistband, under the shirt's hem)
+      // how far the left thigh has swung forward / out, toward where the tablet hangs (0 hanging straight down)
+      const vec3 thTop = vec3(R.part[CP_LEGL_U][3]), knee = vec3(R.part[CP_LEGL_U] * vec4(0, -6, 0, 1));
+      const vec3 thDir = glm::length(knee - thTop) > 1e-5f ? glm::normalize(knee - thTop) : -up;
+      const float thigh = std::atan2(glm::dot(thDir, out), std::max(1e-3f, glm::dot(thDir, -up)));
+      static std::unordered_map<u64, HipSwing> swings;   // (one per player, other players' too: by id)
+      if (swings.size() > 256) swings.clear();
+      HipSwing rest; HipSwing& sw = o.bookKey ? swings[o.bookKey] : rest;
+      if (o.bookKey && o.time > 0) hipSwingStep(sw, o.time, o.camPos + glm::dvec3(loop), side, out, up, ps.walk * 2, ps.walkAmt, thigh);
+      else { rest.ph = HIP_THIGH_ANGLE + std::max(0.f, thigh); }
+      vec3 down, nrm; hipSwingFrame(sw, side, out, up, down, nrm);
+      constexpr float CLIP = 0.09f, SIZE = 0.28f;
+      // the carabiner hangs from the loop, tipped halfway toward the way the tablet hangs
+      const vec3 cy = glm::normalize(up - down), cz0 = nrm - cy * glm::dot(nrm, cy);
+      const vec3 cz = glm::length(cz0) > 1e-4f ? glm::normalize(cz0) : out, cx = glm::cross(cy, cz);
+      {
+        mat4 C(1); C[0] = vec4(cx * CLIP, 0); C[1] = vec4(cy * CLIP, 0); C[2] = vec4(cz * CLIP, 0); C[3] = vec4(loop - cy * (CLIP * 0.5f), 1);
+        const VoxelModel& cm = itemModel("prop:tablet_clip");
+        if (cm.ready()) VR.draw(cm.gl, C * cm.matrix(), light, tint);
+      }
+      const vec3 pivot = loop - cy * (CLIP * 0.86f);                      // (the inside of the carabiner's bottom)
+      const float strap = 0.04f + sw.bob, halfL = TABLET_CASE_W * 0.5f * SIZE, halfW = TABLET_CASE_H * 0.5f * SIZE;
+      const vec3 across = glm::normalize(glm::cross(nrm, down));
+      const vec3 top = pivot + down * strap;                               // (the middle of its top edge)
+      hang = mat4(1); hang[0] = vec4(down * SIZE, 0); hang[1] = vec4(across * SIZE, 0); hang[2] = vec4(nrm * SIZE, 0);
+      hang[3] = vec4(top + down * halfL + nrm * (0.05f * SIZE), 1);
+      hangOk = true;
+      if (o.book < 0) {
+        drawTabletCase(VR, hang, light);
+        const VoxelModel& sm = itemModel("prop:tablet_strap");   // the two straps, the clip down to its top corners
+        if (sm.ready()) for (float s : {-1.f, 1.f}) {
+          const vec3 corner = top + across * (halfW * 0.8f * s) + nrm * (0.05f * SIZE);
+          const vec3 d = corner - pivot; const float len = glm::length(d);
+          if (len < 1e-4f) continue;
+          const vec3 dn = d / len, w = glm::normalize(glm::cross(nrm, dn));
+          mat4 L(1); L[0] = vec4(w * 0.03f, 0); L[1] = vec4(-dn * len, 0); L[2] = vec4(nrm * 0.012f, 0); L[3] = vec4(pivot, 1);
+          VR.draw(sm.gl, L * sm.matrix(), light, tint);
+        }
+      }
+    }
+    if (o.book < 0 && tablet) {}
+    else if (o.book < 0) {   // on the belt: upright on the front of the left hip (clear of the arm), its cover outward
       drawBook(VR, Fbelt, light, 0.f, -1.f, 1, 0.42f, 0x5A3418);
     } else if (pb < 0.999f) { if (!fp) {   // in the left fist, closed, on its way up (first person: the hand view has it)
       const vec3 fL = vec3(R.part[CP_ARML_D] * vec4(0, -6, -1, 1)), fR = vec3(R.part[CP_ARMR_D] * vec4(0, -6, -1, 1));
@@ -1635,7 +1683,12 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
       // turned from the belt's way (cover out) toward facing them as it comes up
       const vec3 fwd2 = glm::normalize(glm::mix(fwd, up, pb * 0.8f)), up2 = glm::normalize(glm::mix(up, -fwd, pb * 0.8f));
       mat4 F(1); F[0] = vec4(fwd2, 0); F[1] = vec4(-left, 0); F[2] = vec4(up2, 0); F[3] = vec4(at, 1);
-      if (tablet) drawTabletCase(VR, tabletAt(F, glm::mix(0.36f, 0.5f, pb)), light);
+      if (tablet && hangOk) {   // unclipped from the hip into the hand, then up: from how it hung to how it's held
+        const mat4 H = tabletAt(F, glm::mix(0.36f, 0.5f, pb));
+        mat4 M(1); const float u = std::min(1.f, pa + pb);
+        for (int c = 0; c < 4; c++) M[c] = glm::mix(hang[c], H[c], u);
+        drawTabletCase(VR, M, light);
+      } else if (tablet) drawTabletCase(VR, tabletAt(F, glm::mix(0.36f, 0.5f, pb)), light);
       else drawBook(VR, F, light, 0.f, -1.f, 1, glm::mix(0.42f, 0.55f, pb), 0x5A3418);
     } } else if (!fp) {   // in both hands before them, open, the pages toward their face
       const vec3 fR = vec3(R.part[CP_ARMR_D] * vec4(0, -6, -1, 1)), fL = vec3(R.part[CP_ARML_D] * vec4(0, -6, -1, 1));

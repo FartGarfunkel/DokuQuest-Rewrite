@@ -675,7 +675,7 @@ void HeldItemLayer::drawOverlay(GameSession& s, const FrameCtx& f) {
       const vec3 belt = vec3(-0.34f, -0.55f, -0.62f), low = vec3(-0.2f, -0.26f, -0.7f);
       const float kz = glm::mix(0.38f, 1.f, ph(0.45f, 0.9f));
       const vec3 c = glm::mix(glm::mix(belt, low, pa), home, ph(0.33f, 0.9f));
-      const float roll = (1 - pb) * 0.55f, tip = (1 - pc) * 0.45f;   // (one-handed it leans; it tips up level as it comes)
+      const float roll = (1 - pb) * 0.55f + (1 - pa) * 1.5708f, tip = (1 - pc) * 0.45f;   // (off the hook upright, long side down; one-handed it leans; it tips up level as it comes)
       const mat4 R = glm::rotate(glm::rotate(mat4(1), roll, vec3(0, 0, 1)), -tip, vec3(1, 0, 0));
       const mat4 F = glm::translate(mat4(1), c) * R * glm::scale(mat4(1), sc * kz);
       // the world behind it, copied before it goes in (the glass shows it through)
