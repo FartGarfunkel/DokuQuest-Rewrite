@@ -29,6 +29,7 @@ namespace dq::hull {
 // picture a block, repeating), a rim (along an edge), a glow (unlit), or a plume (drawn after the rest, added to it)
 enum Mat : u8 {
   M_PLATE, M_PLATE_B, M_PLATE_C, M_PLATE_D, M_PLATE_E, M_LIGHT, M_STENCIL, M_FRAME,                    // plates
+  M_TALL_T, M_TALL_M, M_TALL_F, M_LIGHT_T, M_LIGHT_F,                                                  // (a tall plate's pieces: top, middle, foot)
   M_MID, M_MID_B, M_DARK, M_SEAM, M_BRONZE, M_DRUM, M_LOUVRE, M_VENT, M_TREAD, M_HAZARD,                // fills
   M_RIM_LIGHT, M_RIM_MID, M_RIM_DARK,                                                                    // rims
   M_GLOW_AZURE, M_GLOW_HOT, M_GLOW_AMBER, M_GLOW_SCREEN, M_GLOW_GREEN, M_NAV_RED, M_NAV_GREEN, M_NAV_WHITE, // glows
@@ -134,9 +135,10 @@ void belly(Builder& b, const BellySpec& s);
 // The canopy: the glazed cockpit round the bay's glass (gen/canopy_bay.h, its anchor's middle at (0, 0, zBay) in hull
 // space): the chin from the glass's sill down to the keel, the pillars closing the bay's sides against the cockpit's flanks
 // (x = +-xSide from zFront back), the brow over the glass's top, the canopy roof (lower than the body's: its top yRoof),
-// frames round the side windows (the cells' strip at y wy0..wy1, z wz0..wz1), a sill band under them.
+// the side panes (glass cells in its flanks) framed in light posts, roof panes in a light frame: one glass cockpit with the bay.
 struct CanopySpec { float zBay = -9.5f, zFront = -8.f, z1 = -3.f, xSide = 4.65f, xIn = 4.5f, yRoof = 4.1f, yFoot = -0.6f, yKeel = -1.35f;
-                    float wy0 = 2.f, wy1 = 3.f, wz0 = -8.f, wz1 = -5.f; };
+                    std::vector<Hole> panes;                                   // the side panes (glass cells in the flanks), framed in light posts
+                    float rx = 0.f, rz0 = 0.f, rz1 = 0.f, yGlass = 4.f; };   // the roof panes, |x| <= rx over rz0..rz1 (rx 0: none), their tops at yGlass
 void canopy(Builder& b, const CanopySpec& c);
 
 // The doorway: a big octagonal portal on a flank (side, its plane at x), its aperture (z a0..a1, y 0..y1, the top corners
@@ -172,9 +174,12 @@ void stern(Builder& b, const SternSpec& s);
 // A landing leg under the belly at (x, z): from the belly (yBelly) to the ground (yGround), a strut, a piston and a pad.
 void leg(Builder& b, float x, float z, float yBelly, float yGround);
 
-// A wing or fin: a swept bevelled plate from its root (along the root line r0..r1 on the hull) out along `out`, span long,
-// thick at its root, a lit leading edge.
-void wing(Builder& b, vec3 r0, vec3 r1, vec3 out, vec3 up, float span, float sweep, float thick);
+// A wing on a side strip (side -1 port): its root along the hull at (x, y) from z0 to z1, swept back to a tip `span` out
+// whose chord runs tz0..tz1, dropping `droop` (anhedral), thick at its root and thinner at the tip; a fairing where it meets
+// the hull, its top in raised plates a block across, a lit leading edge, a tip pod with its nav light (red to port, green to
+// starboard) and a white tail light.
+struct WingSpec { int side = -1; float x = 4.7f, y = -1.0f, z0 = 3.5f, z1 = 11.f, span = 3.4f, tz0 = 8.5f, tz1 = 10.8f, droop = 0.3f, thick = 0.4f, tipThick = 0.16f; };
+void wing(Builder& b, const WingSpec& w);
 
 // Greebles: a louvred vent in a rust frame (o its bottom-left on a surface, U along, V up, N out); a pipe run with clamps
 // (a to b, standing off the surface along N); a small lit screen in a dark bezel; an antenna mast with a dish; a nav light.

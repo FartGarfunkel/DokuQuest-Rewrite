@@ -154,8 +154,8 @@ int main(int argc, char** argv) {
         }
         continue;
       }
-      if (c.id == win) {   // a window strip: its side face looks out clear (its front, at the cockpit's corner, may be framed)
-        if (d.x == 0) continue;
+      if (c.id == win) {   // a pane: looks out clear (a side pane's front, at the cockpit's corner, may be framed)
+        if (d.x == 0 && d.y != 1) continue;   // (the side panes look out sideways, the roof panes up)
         float t; winFaces++; if (firstHit(T, fc, dn, 40.f, t) < 0) winClear++;
         continue;
       }
@@ -182,7 +182,7 @@ int main(int argc, char** argv) {
   }
   std::string list; for (auto& s : bad) list += " " + s;
   check(faces > 200 && covered == faces, "every outward face of the frame ring is inside the hull: " + std::to_string(covered) + " of " + std::to_string(faces) + list);
-  check(winFaces == 9 && winClear == winFaces, "the window strips look out clear through the hull: " + std::to_string(winClear) + " of " + std::to_string(winFaces));
+  check(winFaces == 23 && winClear == winFaces, "the glass looks out clear through the hull (the cockpit's side and roof panes, the cabin's strip): " + std::to_string(winClear) + " of " + std::to_string(winFaces));
   std::string dl; for (auto& s : badDoor) dl += " " + s;
   check(doorRays == 90 && doorClear == doorRays, "the doorway looks out clear through its frame: " + std::to_string(doorClear) + " of " + std::to_string(doorRays) + dl);
   {   // and its frame is close: just past the aperture's edges (at its middle height and width) the hull covers the flank

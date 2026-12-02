@@ -63,12 +63,18 @@ def mottle(im, R, seed, x0=0, y0=0, x1=S - 1, y1=S - 1, amp=1.0, streak=True):
             elif r < 0.08: c = mix(c, R[4], 0.45)
             _px(im, x, y, c)
 
-def bevel(im, R, x0, y0, x1, y1, w=3, ink=True):
+def bevel(im, R, x0, y0, x1, y1, w=3, ink=True, open=''):
     """A plate's bevel round the box (x0, y0)-(x1, y1), the pack's way: an inked rim, the top band lit with its highlight
-    streak, the left band a step down, the right and the foot in shadow, the corners mitred on the diagonal."""
+    streak, the left band a step down, the right and the foot in shadow, the corners mitred on the diagonal. `open`: the
+    sides ('t', 'b', 'l', 'r') left without one, where the plate runs on into the next picture (a tall plate's pieces, as
+    the pack paints a door in halves)."""
     for y in range(y0, y1 + 1):
         for x in range(x0, x1 + 1):
             dt, db, dl, dr = y - y0, y1 - y, x - x0, x1 - x
+            if 't' in open: dt = 999
+            if 'b' in open: db = 999
+            if 'l' in open: dl = 999
+            if 'r' in open: dr = 999
             d = min(dt, db, dl, dr)
             if d >= w + (1 if ink else 0): continue
             if ink and d == 0:
@@ -102,6 +108,19 @@ def scratches(im, R, seed, n=2):
 
 def plate(R, seed, w=4):
     im = _new(); mottle(im, R, seed); bevel(im, R, 0, 0, S - 1, S - 1, w); scratches(im, R, seed + 1, 1 + seed % 2); return im
+
+def tall(R, seed, part, w=4):
+    """A piece of a plate two or more blocks tall: 't' its top (no foot), 'm' a middle (sides only), 'f' its foot (no top).
+    The face's mottle wraps, so the pieces run on into each other; a rivet pair at the top piece's corners, a small stencil
+    tick on the foot's."""
+    im = _new(); mottle(im, R, seed)
+    bevel(im, R, 0, 0, S - 1, S - 1, w, open={'t': 'b', 'm': 'tb', 'f': 't'}[part])
+    if part == 't':
+        for x in (7, 23): rivet(im, x, 7, R)
+    elif part == 'f':
+        for x in range(10, 22): _px(im, x, 24, mix(_get(im, x, 24), R[1], 0.6)); _px(im, x, 25, mix(_get(im, x, 25), R[4], 0.4))
+    else: scratches(im, R, seed + 3, 1)
+    return im
 
 def plate_b(R, seed):
     """Two half plates, a groove across the middle, a rivet in each corner."""
@@ -251,6 +270,8 @@ def all_pictures():
     return {
         'sk_hull_plate': plate(GUN, 11), 'sk_hull_plate_b': plate_b(GUN, 12), 'sk_hull_plate_c': plate_c(GUN, 13),
         'sk_hull_plate_d': plate_d(GUN, 14), 'sk_hull_plate_e': plate_e(GUN, 15), 'sk_hull_light': plate(PALE, 16),
+        'sk_hull_tall_t': tall(GUN, 19, 't'), 'sk_hull_tall_m': tall(GUN, 19, 'm'), 'sk_hull_tall_f': tall(GUN, 19, 'f'),
+        'sk_hull_light_t': tall(PALE, 20, 't'), 'sk_hull_light_f': tall(PALE, 20, 'f'),
         'sk_hull_stencil': stencil(GUN, 17), 'sk_hull_frame': frame(RUST, CHAR, 18),
         'sk_hull_mid': fill(GUN, 21, streak=True), 'sk_hull_mid_b': fill([shade(c, 0.86) for c in GUN], 22), 'sk_hull_dark': fill(CHAR, 23, 0.8),
         'sk_hull_seam': seam(CHAR, 24), 'sk_hull_bronze': fill(RUST, 25, 0.9), 'sk_hull_drum': drum(DRUM),

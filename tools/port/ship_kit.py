@@ -116,15 +116,15 @@ def paint_fittings():
         glow['sk_%s_door_upper' % kind] = P.GLOW['azure'] + P.GLOW['amber'] + P.GLOW['red']
         items['sk_%s_door_item' % kind] = P.door_item(lo, up)
     out['sk_floor_hatch'] = P.hatch(rng)
-    # an air curtain: a faint azure field across a doorway, brighter scan bands every four rows, its edges lit
+    # an air curtain: all but invisible (the doorway reads as an open portal into the room, as in the owner's example):
+    # the barest azure haze with a few faint motes of shimmer, no edges or bands to grid the opening
     from PIL import Image
     cur = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
+    mrng = random.Random(77)
+    motes = {(mrng.randrange(32), mrng.randrange(32)) for _ in range(14)}
     for y in range(32):
         for x in range(32):
-            edge = x in (0, 31)
-            band = y % 4 == 0
-            c = (143, 214, 255, 150) if edge else (190, 232, 255, 92) if band else (47, 168, 255, 34)
-            cur.putpixel((x, y), c)
+            cur.putpixel((x, y), (190, 232, 255, 46) if (x, y) in motes else (47, 168, 255, 6))
     out['sk_air_curtain'] = cur; glow['sk_air_curtain'] = P.GLOW['azure']
     out['sk_ceiling_light'] = P.ceiling_light(rng); glow['sk_ceiling_light'] = P.GLOW['white']
     out['sk_metal_dark'] = P.flat(rng, P.PAL['panel'])

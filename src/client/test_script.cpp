@@ -442,6 +442,12 @@ void runStep(App& a, const json& st) {
     s->world().setBlock(b.x, b.y, b.z, id, (u8)st.value("meta", 0));
     if (st.contains("carve")) s->world().setCarve(b.x, b.y, b.z, (u8)st.value("carve", 0));   // octants cut away (bit (x<<2)|(y<<1)|z)
     if (st.contains("place")) s->world().setPlaceRec(b.x, b.y, b.z, placeRecFromJson(st["place"]));   // where it sits: [dx, dy, dz, yaw, tiltX, tiltZ] (world/placement.h)
+  } else if (op == "fillBlocks" && s && st.contains("from") && st.contains("to")) {   // fillBlocks{from:[x,y,z], to:[x,y,z], key}: a box set
+    // straight in the world you're in (any height: the side realms' bands too, which /fill leaves alone)
+    const BlockId id = reg().blockId(st.value("key", "air"));
+    const ivec3 a(st["from"][0].get<int>(), st["from"][1].get<int>(), st["from"][2].get<int>()), b(st["to"][0].get<int>(), st["to"][1].get<int>(), st["to"][2].get<int>());
+    const ivec3 lo = glm::min(a, b), hi = glm::max(a, b);
+    for (int y = lo.y; y <= hi.y; y++) for (int z = lo.z; z <= hi.z; z++) for (int x = lo.x; x <= hi.x; x++) s->world().setBlock(x, y, z, id, 0);
   } else if (op == "tpsite" && p && s) {   // tpsite{n, off}: to the ship's debris site n (sim/ship.cpp), "off" blocks south of it
     const json& rec = s->level->info.data.contains("ship") ? s->level->info.data["ship"] : json();
     if (rec.is_object() && rec.contains("sites")) for (const json& site : rec["sites"]) if (site.value("n", 0) == st.value("n", 1)) {

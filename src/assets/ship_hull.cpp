@@ -40,7 +40,9 @@ void buildScout(std::vector<Quad>& out, bool detail, Model* M) {
   b.detail = detail;
   // ---- the cockpit: the glazed canopy round the bay, its flanks (the side glass strips), its belly
   CanopySpec cs; cs.zBay = -9.5f; cs.zFront = Z_COCKPIT; cs.z1 = Z_HAB; cs.xSide = COCKPIT.x; cs.xIn = 4.5f; cs.yRoof = COCKPIT.yRoof;
-  cs.yFoot = COCKPIT.yFoot; cs.yKeel = KEEL; cs.wy0 = 2.f; cs.wy1 = 3.f; cs.wz0 = -8.f; cs.wz1 = -5.f;
+  cs.yFoot = COCKPIT.yFoot; cs.yKeel = KEEL;
+  cs.panes = {{-8.f, -4.f, 1.f, 2.f, true}, {-8.f, -5.f, 2.f, 3.f, true}};   // (the side glass: cells z -8..-5 at the deck + 1, z -8..-6 at + 2)
+  cs.rx = 1.5f; cs.rz0 = -6.f; cs.rz1 = -4.f; cs.yGlass = 4.f;            // (the roof panes: cells x -1..1, z -6..-5 at the deck + 3)
   canopy(b, cs);
   belly(b, BellySpec{COCKPIT.xb, KEEL, COCKPIT.x, COCKPIT.yFoot, Z_COCKPIT - 0.15f, Z_HAB});
   // ---- the step up from the cockpit to the body: its front ring
@@ -89,6 +91,8 @@ void buildScout(std::vector<Quad>& out, bool detail, Model* M) {
     thrusters(b, t);
   }
   stern(b, SternSpec{4.5f, KEEL, 4.0f, Z_STERN, 12.15f});
+  // ---- the wings: a pair on the side strips aft of the doorway, low under the drums, swept back
+  for (int side : {-1, 1}) wing(b, WingSpec{side, BODY.x - 0.25f, -1.2f, 3.4f, 11.0f, 4.0f, 8.3f, 10.9f, 0.18f, 0.64f, 0.3f});
   // ---- gear: four squat legs, two under the stern
   for (float s : {-1.f, 1.f}) { leg(b, 3.1f * s, -6.3f, KEEL, GROUND); leg(b, 3.1f * s, 4.6f, KEEL, GROUND); leg(b, 2.6f * s, 9.8f, KEEL, GROUND); }
   // ---- greebles: a mast on the roof aft, pipes along the engine flank over the vent, landing lights under the chin, the

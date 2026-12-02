@@ -7,16 +7,16 @@
 namespace dq::hull {
 
 bool matGlows(int m) { return m >= M_GLOW_AZURE && m < M_COUNT; }
-bool matPlate(int m) { return m >= M_PLATE && m <= M_FRAME; }
+bool matPlate(int m) { return m >= M_PLATE && m <= M_LIGHT_F; }
 const char* matTile(int m) {
   static const char* T[M_COUNT] = {"sk_hull_plate", "sk_hull_plate_b", "sk_hull_plate_c", "sk_hull_plate_d", "sk_hull_plate_e", "sk_hull_light",
-                                   "sk_hull_stencil", "sk_hull_frame", "sk_hull_mid", "sk_hull_mid_b", "sk_hull_dark", "sk_hull_seam", "sk_hull_bronze",
+                                   "sk_hull_stencil", "sk_hull_frame", "sk_hull_tall_t", "sk_hull_tall_m", "sk_hull_tall_f", "sk_hull_light_t", "sk_hull_light_f", "sk_hull_mid", "sk_hull_mid_b", "sk_hull_dark", "sk_hull_seam", "sk_hull_bronze",
                                    "sk_hull_drum", "sk_hull_louvre", "sk_hull_vent", "sk_hull_tread", "sk_hull_hazard",
                                    "sk_hull_rim_light", "sk_hull_rim_mid", "sk_hull_rim_dark"};
   return m >= 0 && m < M_COUNT ? T[m] : nullptr;
 }
 u32 matColour(int m) {   // (r | g << 8 | b << 16): the pictures' means (tools/port/ship_hull_paint.py), the glows' colours
-  static const u32 C[M_COUNT] = {0x4A4440, 0x48423F, 0x47413D, 0x443E3B, 0x46403C, 0x757978, 0x534E4B, 0x2D435C,
+  static const u32 C[M_COUNT] = {0x4A4440, 0x48423F, 0x47413D, 0x443E3B, 0x46403C, 0x757978, 0x534E4B, 0x2D435C, 0x4A4440, 0x4A4440, 0x4A4440, 0x757978, 0x757978,
                                  0x504A46, 0x45403D, 0x35302D, 0x312C29, 0x2D4C6E, 0x4F4137, 0x332E2B, 0x24201E, 0x46413D, 0x1C587B,
                                  0x7E8483, 0x524C48, 0x37322F,
                                  0xFFC83F, 0xFFF6E8, 0x2E9CFF, 0xD8E03F, 0x7AFF7C, 0x3A30FF, 0x6AFF5A, 0xF2F6FF, 0xFFC860};
@@ -244,23 +244,31 @@ void flank(Builder& b, const FlankSpec& f) {
       const int rows = std::max(1, (int)std::lround(hgt));
       const vec3 o = rectOrigin(f.side, x, c0, c1, y0);
       if (!b.detail) { b.plate1(o, F.U, F.V, F.N, c1 - c0, hgt, M_PLATE, proud); continue; }
-      std::vector<int> mats(rows, M_PLATE);
-      for (int j = 0; j < rows; j++) {
+      // the column cut into plates one to three blocks tall (a tall one laid as its pieces: foot, middles, top), a groove
+      // between them, each its own depth; a louvred column's plates each a louvred picture; a light pair on top
+      std::vector<int> runs;
+      for (int left = rows; left > 0;) {
         const float q = b.rnd();
-        mats[j] = q < 0.35f ? M_PLATE : q < 0.6f ? M_PLATE_B : q < 0.75f ? M_PLATE_D : q < 0.9f ? M_PLATE_E : M_STENCIL;
+        int n = q < 0.25f ? 1 : q < 0.8f ? 2 : 3;
+        n = std::min(n, left);
+        if (left - n == 1 && n > 1 && b.rnd() < 0.5f) n--;   // (no single block left over too often)
+        runs.push_back(n); left -= n;
       }
-      if (kind == C_LOUVRE) for (int& m : mats) m = M_PLATE_C;
-      if (kind == C_LIGHT && rows >= 2) { mats[rows - 1] = M_LIGHT; mats[rows - 2] = M_LIGHT; }
-      if (kind == C_SEAMED && rows >= 3) {   // a column of two plates, the lower proud of the upper
-        const float yh = y0 + std::floor(hgt * 0.5f + 0.5f);
-        std::vector<int> lo(mats.begin(), mats.begin() + std::max(1, (int)std::lround(yh - y0))), hi(mats.begin() + lo.size(), mats.end());
-        if (hi.empty()) hi.push_back(M_PLATE);
-        b.plate(o, F.U, F.V, F.N, c1 - c0, yh - y0 - 0.04f, 1, (int)lo.size(), lo.data(), (int)lo.size(), proud + 0.04f);
-        b.plate(o + F.V * (yh - y0 + 0.04f), F.U, F.V, F.N, c1 - c0, y1 - yh - 0.04f, 1, (int)hi.size(), hi.data(), (int)hi.size(), proud);
-        continue;
+      const float ch = hgt / (float)rows, gap = 0.05f;
+      int row = 0;
+      for (size_t k = 0; k < runs.size(); k++) {
+        const int n = runs[k];
+        const bool top = row + n == rows;
+        std::vector<int> mats((size_t)n);
+        if (kind == C_LOUVRE) for (int& m : mats) m = M_PLATE_C;
+        else if (kind == C_LIGHT && top && n >= 2) { for (int& m : mats) m = M_TALL_M; mats[0] = M_LIGHT_F; mats[(size_t)n - 1] = M_LIGHT_T; }
+        else if (n == 1) { const float q = b.rnd(); mats[0] = q < 0.3f ? M_PLATE : q < 0.55f ? M_PLATE_B : q < 0.7f ? M_PLATE_D : q < 0.88f ? M_PLATE_E : M_STENCIL; }
+        else { for (int& m : mats) m = M_TALL_M; mats[0] = M_TALL_F; mats[(size_t)n - 1] = M_TALL_T; }
+        if (kind == C_LIGHT && top && n == 1) mats[0] = M_LIGHT;
+        const float ya = row * ch + (k ? gap * 0.5f : 0.f), yb = (row + n) * ch - (top ? 0.f : gap * 0.5f);
+        b.plate(o + F.V * ya, F.U, F.V, F.N, c1 - c0, yb - ya, 1, n, mats.data(), n, proud + (b.rnd() < 0.35f ? 0.04f : 0.f));
+        row += n;
       }
-      // rows run bottom up in the plate's cells
-      b.plate(o, F.U, F.V, F.N, c1 - c0, hgt, 1, rows, mats.data(), rows, proud);
       const vec3 face = o + F.N * proud;
       if (kind == C_FRAMED && hgt > 1.6f) {   // a rust-framed panel set on the column's middle
         const float fy = y0 + hgt * 0.5f - 0.55f;
@@ -352,10 +360,10 @@ void canopy(Builder& b, const CanopySpec& c) {
   {
     std::vector<vec3> Sl, P0, Q0, Rb;
     for (int i = 0; i < bay::N; i++) Sl.push_back(bayPt(R[0], i, -0.04f) + AX * (i == 0 ? -0.03f : i == bay::N - 1 ? 0.03f : 0.f));
-    const float NW = bay::HALF + 0.35f, NZ = c.zBay - 0.95f, NC = 0.55f;   // (its plan: the deck's cells and a margin, the corners cut)
+    const float NW = bay::HALF + 0.35f, NZ = c.zBay - 0.7f, NC = 0.55f;   // (its plan: the deck's cells and a margin, the corners cut)
     const std::vector<vec2> plan = {{-NW, zF}, {-NW, NZ + NC}, {-NW + NC, NZ}, {NW - NC, NZ}, {NW, NZ + NC}, {NW, zF}};
     const float kb = 0.9f;
-    const std::vector<vec2> keel = {{-NW + kb, zF}, {-NW + kb, NZ + 0.8f}, {-NW + kb + 0.25f, NZ + 0.55f}, {NW - kb - 0.25f, NZ + 0.55f}, {NW - kb, NZ + 0.8f}, {NW - kb, zF}};
+    const std::vector<vec2> keel = {{-NW + kb, zF}, {-NW + kb, NZ + 1.4f}, {-NW + kb + 0.25f, NZ + 1.15f}, {NW - kb - 0.25f, NZ + 1.15f}, {NW - kb, NZ + 1.4f}, {NW - kb, zF}};   // (raked back under the nose)
     for (const vec2& p : plan) { P0.push_back(vec3(p.x, 0.f, p.y)); Q0.push_back(vec3(p.x, c.yFoot, p.y)); }
     for (const vec2& p : keel) Rb.push_back(vec3(p.x, c.yKeel, p.y));
     const vec3 nc(0, -0.5f, c.zBay + 1.5f);
@@ -412,25 +420,46 @@ void canopy(Builder& b, const CanopySpec& c) {
     for (int i = 0; i < bay::N; i++) { const vec3 g = bayPt(R[2], i, -0.03f); lo.push_back(g); hi.push_back(vec3(g.x, T, std::min(g.z - 0.2f, zRoofFront))); }
     lo.push_back(vec3(PIL, R[2].y, bayPt(R[2], bay::N - 1).z - 0.03f)); hi.push_back(vec3(PIL, T, zRoofFront));
     for (size_t i = 0; i + 1 < lo.size(); i++) b.quad(lo[i], lo[i + 1], hi[i + 1], hi[i], M_RIM_LIGHT, vec3(0, -0.3f, -1.f));   // (it overhangs the glass: forward and down)
-    for (size_t i = 0; i + 1 < hi.size(); i++) b.quad(hi[i], hi[i + 1], vec3(hi[i + 1].x, T, c.z1), vec3(hi[i].x, T, c.z1), M_DARK, AY);
+    // the canopy roof back to its end, open over the roof panes (|x| <= rx, z rz0..rz1): a reveal down to the glass, a
+    // light frame round it
+    const bool panes = c.rx > 0.f;
+    const float zr0 = panes ? c.rz0 : c.z1;
+    for (size_t i = 0; i + 1 < hi.size(); i++) b.quad(hi[i], hi[i + 1], vec3(hi[i + 1].x, T, zr0), vec3(hi[i].x, T, zr0), M_DARK, AY);
+    if (panes) {
+      for (int s : {1, -1}) b.quad(vec3(c.rx * s, T, c.rz0), vec3(PIL * s, T, c.rz0), vec3(PIL * s, T, c.rz1), vec3(c.rx * s, T, c.rz1), M_DARK, AY);
+      b.quad(vec3(-PIL, T, c.rz1), vec3(PIL, T, c.rz1), vec3(PIL, T, c.z1), vec3(-PIL, T, c.z1), M_DARK, AY);
+      const float yg = c.yGlass;   // (the panes' top faces)
+      const vec3 mid(0, (T + yg) * 0.5f, (c.rz0 + c.rz1) * 0.5f);
+      auto Q = [&](vec3 p, vec3 q, vec3 r, vec3 t) { b.quad(p, q, r, t, M_DARK, mid - (p + q + r + t) * 0.25f); };
+      Q(vec3(-c.rx, T, c.rz0), vec3(c.rx, T, c.rz0), vec3(c.rx, yg, c.rz0), vec3(-c.rx, yg, c.rz0));
+      Q(vec3(-c.rx, T, c.rz1), vec3(c.rx, T, c.rz1), vec3(c.rx, yg, c.rz1), vec3(-c.rx, yg, c.rz1));
+      Q(vec3(-c.rx, T, c.rz0), vec3(-c.rx, T, c.rz1), vec3(-c.rx, yg, c.rz1), vec3(-c.rx, yg, c.rz0));
+      Q(vec3(c.rx, T, c.rz0), vec3(c.rx, T, c.rz1), vec3(c.rx, yg, c.rz1), vec3(c.rx, yg, c.rz0));
+      if (b.detail) {   // the frame: light bars round the opening, standing on the roof
+        const float fw = 0.14f, fh = 0.08f;
+        b.cbox(vec3(0, T + fh * 0.5f, c.rz0 - fw * 0.5f), AX, AY, AZ, vec3(c.rx + fw, fh * 0.5f, fw * 0.5f), 0.02f, M_RIM_LIGHT, M_RIM_LIGHT, true);
+        b.cbox(vec3(0, T + fh * 0.5f, c.rz1 + fw * 0.5f), AX, AY, AZ, vec3(c.rx + fw, fh * 0.5f, fw * 0.5f), 0.02f, M_RIM_LIGHT, M_RIM_LIGHT, true);
+        for (int s : {1, -1}) b.cbox(vec3((c.rx + fw * 0.5f) * s, T + fh * 0.5f, (c.rz0 + c.rz1) * 0.5f), AX, AY, AZ, vec3(fw * 0.5f, fh * 0.5f, (c.rz1 - c.rz0) * 0.5f), 0.02f, M_RIM_LIGHT, M_RIM_LIGHT, true);
+      }
+    }
     for (int s : {1, -1}) b.quad(vec3(PIL * s, T, zF), vec3((c.xIn - 0.2f) * s, T, zF), vec3((c.xIn - 0.2f) * s, T, c.z1), vec3(PIL * s, T, c.z1), M_DARK, AY);
-    if (b.detail) {   // the canopy's frame ribs over the roof (light bars across it, a block apart) and a spine bar down it
+    if (b.detail) {   // the canopy's frame ribs over the roof (light bars across it, a block apart: the panes' mullions) and a
+                      // spine bar down each side of the panes
       for (float z = std::ceil(zRoofFront + 0.3f); z < c.z1 - 0.2f; z += 1.f)
-        b.cbox(vec3(0, T + 0.06f, z), AX, AY, AZ, vec3(c.xIn - 0.3f, 0.06f, 0.08f), 0.03f, M_RIM_LIGHT, M_RIM_LIGHT, true);
+        b.cbox(vec3(0, T + 0.06f, z), AX, AY, AZ, vec3(c.xIn - 0.3f, 0.06f, 0.06f), 0.03f, M_RIM_LIGHT, M_RIM_LIGHT, true);
       for (float xs : {-1.6f, 1.6f}) b.cbox(vec3(xs, T + 0.05f, (zRoofFront + c.z1) * 0.5f), AX, AY, AZ, vec3(0.07f, 0.05f, (c.z1 - zRoofFront) * 0.5f - 0.1f), 0.02f, M_RIM_LIGHT, M_RIM_LIGHT, true);
     }
   }
-  // ---- the flanks: a sill band of plates under the window strip, the strip framed in light posts, a header over it;
-  // the little shoulder up to the roof
+  // ---- the flanks: plates round the side panes (each a strip of glass cells), light posts between the panes; the little
+  // shoulder up to the roof
   for (int s : {1, -1}) {
     FlankSpec fs; fs.side = s; fs.x = W; fs.xIn = c.xIn; fs.z0 = zF; fs.z1 = c.z1; fs.y0 = c.yFoot; fs.y1 = shTop; fs.seed = 41 + s;
-    fs.holes = {{c.wz0, c.wz1, c.wy0, c.wy1}}; fs.lightCols = 0.f; fs.louvreCols = 0.3f; fs.screens = false;
+    fs.holes = c.panes; fs.lightCols = 0.f; fs.louvreCols = 0.3f; fs.screens = false;
     flank(b, fs);
     const vec3 N = AX * (float)s;
     b.quad(vec3(W * s, shTop, zF), vec3(W * s, shTop, c.z1), vec3((c.xIn - 0.2f) * s, T, c.z1), vec3((c.xIn - 0.2f) * s, T, zF), M_RIM_LIGHT, glm::normalize(vec3((float)s, 1, 0)));
-    if (b.detail) for (float z = c.wz0; z <= c.wz1 + 1e-3f; z += 1.f)   // the light posts between the panes
-      b.cbox(vec3((W + 0.08f) * s, (c.wy0 + c.wy1) * 0.5f, z), AZ, AY, N, vec3(0.08f, (c.wy1 - c.wy0) * 0.5f + 0.18f, 0.08f), 0.03f, M_RIM_LIGHT, M_RIM_LIGHT, false);
-    (void)N;
+    if (b.detail) for (const Hole& h : c.panes) for (float z = h.a0; z <= h.a1 + 1e-3f; z += 1.f)   // the light posts between the panes
+      b.cbox(vec3((W + 0.08f) * s, (h.y0 + h.y1) * 0.5f, z), AZ, AY, N, vec3(0.08f, (h.y1 - h.y0) * 0.5f + 0.18f, 0.08f), 0.03f, M_RIM_LIGHT, M_RIM_LIGHT, false);
   }
   // ---- the step up to the body behind (its front ring is the body's: assets/ship_hull.cpp)
 }
@@ -588,29 +617,42 @@ void cowl(Builder& b, const CowlSpec& c) {
       const int n = std::max(1, (int)std::lround(L / 1.5f));
       for (int row = 0; row < 2; row++) {
         const float x0 = row ? 0.06f : -(hw - ch) + 0.1f, x1 = row ? hw - ch - 0.1f : -0.06f;
-        std::vector<int> mats; for (int k = 0; k < n; k++) mats.push_back((k + row) % 3 == 0 ? M_LIGHT : (k + row) % 3 == 1 ? M_PLATE : M_PLATE_B);
+        std::vector<int> mats; for (int k = 0; k < n; k++) mats.push_back((k * 2 + row) % 7 == 3 ? M_LIGHT : (k + row) % 3 == 1 ? M_PLATE_B : (k + row) % 4 == 2 ? M_PLATE_D : M_PLATE);
         b.plate(a0 + dir * 0.2f + AX * x1, -AX, dir, nrm, x1 - x0, L, std::max(1, (int)std::lround(x1 - x0)), n, mats.data(), (int)mats.size(), 0.06f);
       }
     }
   }
-  // the sides: the light inset panel the owner's shot shows (a raised rectangle of light plates in a dark border), plates
-  // round it where the wedge has room; at each aft tip a nav light (red to port, green to starboard)
+  // the raked back: plates a block across, a louvred row along its foot (over the drums' heat)
+  if (b.detail) {
+    const vec3 V = glm::normalize(vec3(0, c.yTop - c.yUnder, c.z1 - c.zUnder)), N = glm::normalize(vec3(0, -(c.z1 - c.zUnder), c.yTop - c.yUnder));
+    const float w = 2 * (hw - ch) - 0.2f, h = glm::length(vec3(0, c.yTop - c.yUnder, c.z1 - c.zUnder)) - 0.45f;
+    const int cols = std::max(1, (int)std::lround(w)), rows = std::max(1, (int)std::lround(h));
+    std::vector<int> mats;
+    for (int j = 0; j < rows; j++) for (int i = 0; i < cols; i++) mats.push_back(j == 0 ? M_PLATE_C : (i + j) % 4 == 1 ? M_PLATE_E : (i + 2 * j) % 5 == 0 ? M_LIGHT : M_PLATE);
+    b.plate(vec3(-(hw - ch) + 0.1f, c.yUnder, c.zUnder) + V * 0.12f, AX, V, N, w, h, cols, rows, mats.data(), (int)mats.size(), 0.06f);
+  }
+  // the sides: the light inset panel the owner's shot shows, as columns a block wide each reaching up under the raked top
+  // (a stair-step edge along the slope), in a dark border; plates under the slope's front; at each aft tip a nav light
+  // (red to port, green to starboard)
   if (!b.detail) return;
   for (int s : {-1, 1}) {
     const float sd = (float)s;
     const Frame F = flankFrame(s);
-    const float za = c.z0 + (c.z1 - c.z0) * 0.3f, zp = c.zUnder - 0.3f;
     const float ya = c.yBase + 0.3f;
-    const float yTopAt = c.yFront + (c.yTop - c.yFront) * (za - c.z0) / (c.z1 - c.z0);
-    const float yb = std::min(yTopAt - ch - 0.2f, ya + 2.2f);
-    if (zp - za > 1.f && yb - ya > 0.8f) {
-      const int cols = std::max(1, (int)std::lround(zp - za)), rows = std::max(1, (int)std::lround(yb - ya));
-      std::vector<int> mats(cols * rows, M_LIGHT);
-      for (size_t k = 0; k < mats.size(); k++) if (k % 5 == 3) mats[k] = M_STENCIL;
-      b.plate(rectOrigin(s, hw, za, zp, ya), F.U, F.V, F.N, zp - za, yb - ya, cols, rows, mats.data(), (int)mats.size(), 0.1f, 0.05f, M_RIM_LIGHT);
+    auto topAt = [&](float z) { return c.yFront - ch + slope * (z - c.z0); };   // (the side's top edge)
+    const int zA = (int)std::ceil(c.z0 + 1.2f), zB = (int)std::floor(c.zUnder - 0.15f);
+    for (int zc = zA; zc < zB; zc++) {
+      const float c0 = (float)zc + 0.04f, c1 = (float)zc + 0.96f;
+      const float room = topAt((float)zc) - 0.18f - ya;                         // (under the slope at the column's front)
+      const int n = std::min(3, (int)std::floor(room / 0.95f));
+      if (n < 1) continue;
+      const float hh = (float)n * 0.95f;
+      std::vector<int> mats((size_t)n, M_TALL_M);
+      if (n == 1) mats[0] = M_LIGHT; else { mats[0] = M_LIGHT_F; mats[(size_t)n - 1] = M_LIGHT_T; if (n == 3) mats[1] = M_LIGHT; }
+      b.plate(rectOrigin(s, hw, c0, c1, ya), F.U, F.V, F.N, c1 - c0, hh, 1, n, mats.data(), n, 0.09f, 0.04f, M_RIM_LIGHT);
     }
-    // plates along the front edge under the slope
-    const float zf1 = za - 0.12f;
+    // plates along the front, under the slope's foot
+    const float zf1 = (float)zA - 0.08f;
     if (zf1 - c.z0 > 0.6f) {
       const float yy = c.yFront - ch - 0.12f;
       const int mats[2] = {M_PLATE_C, M_PLATE};
@@ -691,19 +733,58 @@ void leg(Builder& b, float x, float z, float yBelly, float yGround) {
   if (b.detail) b.stud(vec3(x, yGround + 0.1f, z - 0.62f), -AZ, AX, 0.12f, 0.03f, 0.02f, M_NAV_WHITE);
 }
 
-void wing(Builder& b, vec3 r0, vec3 r1, vec3 out, vec3 up, float span, float sweep, float thick) {
-  out = glm::normalize(out); up = glm::normalize(up);
-  const vec3 along = glm::normalize(r1 - r0);
-  const float L = glm::length(r1 - r0);
-  const vec3 t0 = r0 + out * span + along * sweep, t1 = t0 + along * std::max(0.4f, L * 0.45f);
-  const std::vector<vec3> top = {r0 + up * thick, r1 + up * thick, t1 + up * thick * 0.35f, t0 + up * thick * 0.35f};
-  const std::vector<vec3> bot = {r0 - up * thick, r1 - up * thick, t1 - up * thick * 0.35f, t0 - up * thick * 0.35f};
-  b.poly(top, M_MID, up); b.poly(bot, M_DARK, -up);
-  const vec3 c = (r0 + r1 + t0 + t1) * 0.25f;
-  b.bands(top, bot, M_RIM_MID, c, true);
-  if (b.detail) {
-    b.quad(r0 + up * thick * 0.5f - along * 0.01f, t0 + up * thick * 0.2f - along * 0.01f, t0 - up * thick * 0.2f - along * 0.01f, r0 - up * thick * 0.5f - along * 0.01f, M_GLOW_AMBER, -along);
+void wing(Builder& b, const WingSpec& w) {
+  const float s = (float)w.side;
+  const float xr = w.x * s, xt = (w.x + w.span) * s, yt = w.y - w.droop;
+  // the planform: root front, root back, tip back, tip front; its top and bottom a thickness apart (thinner at the tip)
+  const vec3 rf(xr, w.y, w.z0), rb(xr, w.y, w.z1), tb(xt, yt, w.tz1), tf(xt, yt, w.tz0);
+  const float h0 = w.thick * 0.5f, h1 = w.tipThick * 0.5f;
+  const std::vector<vec3> top = {rf + AY * h0, rb + AY * h0, tb + AY * h1, tf + AY * h1};
+  const std::vector<vec3> bot = {rf - AY * h0, rb - AY * h0, tb - AY * h1, tf - AY * h1};
+  const vec3 up = glm::normalize(glm::cross(tb - rf, tf - rb)) * (glm::cross(tb - rf, tf - rb).y >= 0 ? 1.f : -1.f);
+  b.poly(top, M_MID, up); b.poly(bot, M_DARK, -up, 0.85f);
+  // the edges: the leading edge (root front to tip front) light, the tip and the trailing edge dark
+  b.quad(top[3], top[0], bot[0], bot[3], M_RIM_LIGHT, glm::normalize(vec3(s * (w.tz0 - w.z0), 0, -w.span)), 1.05f);
+  b.quad(top[2], top[3], bot[3], bot[2], M_RIM_MID, AX * s);
+  b.quad(top[1], top[2], bot[2], bot[1], M_DARK, AZ);
+  // the fairing where it meets the hull: a chamfered block along the root
+  b.cbox(vec3((w.x - 0.1f) * s, w.y, (w.z0 + w.z1) * 0.5f + 0.3f), AX, AY, AZ, vec3(0.45f, h0 + 0.12f, (w.z1 - w.z0) * 0.5f - 0.2f), 0.12f, M_MID_B, M_DARK, true);
+  if (!b.detail) return;
+  // the top's plates: strips a block wide from the root out, each its own cell picture, following the sweep
+  {
+    const int n = std::max(1, (int)std::lround(w.span - 0.4f));
+    for (int k = 0; k < n; k++) {
+      const float a0 = (float)k / n + 0.03f, a1 = (float)(k + 1) / n - 0.03f;
+      auto at = [&](float a, float t) {   // a: out along the span (0 root, 1 tip), t: along the chord (0 front, 1 back)
+        const vec3 fr = glm::mix(top[0], top[3], a), bk = glm::mix(top[1], top[2], a);
+        return glm::mix(fr, bk, t) + up * 0.04f;
+      };
+      const float t0 = 0.12f, t1 = 0.88f;
+      const int m = k % 3 == 1 ? M_PLATE_B : k % 3 == 2 ? M_PLATE_D : M_PLATE;
+      // seen from above the strip's "top" is toward the leading edge
+      const vec3 A = at(a0, t0), B = at(a1, t0), C = at(a1, t1), D = at(a0, t1);
+      if (glm::dot(glm::cross(B - A, D - A), up) > 0) b.cell(D, C, B, A, m); else b.cell(C, D, A, B, m);
+    }
   }
+  {   // the lit leading edge: an amber running light set in the chunky edge
+    const vec3 le = glm::normalize(vec3(s * (w.tz0 - w.z0), 0, -w.span)) * 0.012f;
+    auto mid = [&](float a, float k) { return glm::mix(glm::mix(top[0], top[3], a), glm::mix(bot[0], bot[3], a), k) + le; };
+    b.quad(mid(0.12f, 0.35f), mid(0.8f, 0.35f), mid(0.8f, 0.65f), mid(0.12f, 0.65f), M_GLOW_AMBER, le);
+  }
+  // the tip pod: a chamfered box along the tip's chord, its nav light forward, a white light aft
+  const vec3 pc = (tf + tb) * 0.5f + AX * (0.12f * s);
+  b.cbox(pc, AX, AY, AZ, vec3(0.2f, 0.2f, (w.tz1 - w.tz0) * 0.5f + 0.15f), 0.07f, M_MID, M_DARK, true);
+  b.quad(pc + vec3(0.21f * s, 0.06f, -(w.tz1 - w.tz0) * 0.4f), pc + vec3(0.21f * s, 0.06f, (w.tz1 - w.tz0) * 0.4f),
+         pc + vec3(0.21f * s, -0.06f, (w.tz1 - w.tz0) * 0.4f), pc + vec3(0.21f * s, -0.06f, -(w.tz1 - w.tz0) * 0.4f), M_GLOW_AZURE, AX * s);
+  {   // a fin up from the pod's back half (the wing reads as a wing from above and from the side)
+    const float zf0 = pc.z, zf1 = pc.z + (w.tz1 - w.tz0) * 0.5f + 0.1f, yb = pc.y + 0.18f, ht = 0.62f, th = 0.07f;
+    const std::vector<vec3> L = {vec3(pc.x - th * s, yb, zf0), vec3(pc.x - th * s, yb, zf1), vec3(pc.x - th * s, yb + ht, zf1 + 0.15f), vec3(pc.x - th * s, yb + ht, zf1 - 0.25f)};
+    std::vector<vec3> Rr = L; for (vec3& p : Rr) p.x += 2 * th * s;
+    b.poly(L, M_MID, -AX * s); b.poly(Rr, M_MID, AX * s);
+    b.bands(L, Rr, M_RIM_MID, (L[0] + L[2]) * 0.5f + AX * (th * s), true);
+  }
+  navLight(b, pc - AZ * ((w.tz1 - w.tz0) * 0.5f + 0.15f), -AZ, w.side < 0 ? M_NAV_RED : M_NAV_GREEN);
+  navLight(b, pc + AZ * ((w.tz1 - w.tz0) * 0.5f + 0.15f), AZ, M_NAV_WHITE);
 }
 
 void vent(Builder& b, vec3 o, vec3 U, vec3 V, vec3 N, float w, float h, int fill) {
