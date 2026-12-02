@@ -370,7 +370,7 @@ void fitRepair(Level& lv, Player& p, ivec3 hit) {
 std::string stillNeeds(Level& lv, Player& p, const Repair& r) {
   Bags bags{&p.inv, nullptr};
   std::string missing;
-  if (!r.part.empty() && bags.count(r.part) < 1) missing += itemLabel(r.part) + " (from " + siteHint(lv, r.site) + ")";
+  if (!r.part.empty() && bags.count(r.part) < 1) { const std::string at = siteHint(lv, r.site); missing += itemLabel(r.part) + (at.empty() ? std::string() : " (from " + at + ")"); }   // (no wreck known yet: just the part)
   for (auto& [k, c] : r.needs) { const int have = bags.count(k); if (have < c) missing += std::string(missing.empty() ? "" : ", ") + std::to_string(c - have) + " " + itemLabel(k); }
   return missing;
 }
