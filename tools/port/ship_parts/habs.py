@@ -55,7 +55,10 @@ def _plain_hab(length, sil, name, stats):
         'params': dict(ring_params(length, sil, 11), shape=cuts[1]['shape'], silTol=0.3),
         'variants': [dict(c, flankSeed=11 + 10 * i) for i, c in enumerate(cuts)],
         'stats': stats,
-        'interior': {'ops': [{'op': 'shape'}]},
+        # it may branch off another room (beside it, or on its roof as the deck above: src/sim/ship_modules.h ShipBranch)
+        'branch': True,
+        # its cells: from its shape; a lamp in its ceiling's row every room's length (lit: it's fitted, not wrecked)
+        'interior': {'ops': [{'op': 'shape'}, {'op': 'cells', 'block': 'sk_lamp_cell', 'at': [[0, 3, z] for z in range(2, length, 5)]}]},
     }
 
 def _door_hab(length, door, sil, name, first, stats):
@@ -109,3 +112,10 @@ MODULES = {
         },
     },
 }
+
+# the rooms that take a branch room: beside them (port and starboard; a doorway's side keeps its doorway) and on their roofs
+for _k, _faces in (('hab_1x1', ('port', 'starboard', 'top')), ('hab_1x2', ('port', 'starboard', 'top')), ('hab_core', ('starboard', 'top')),
+                   ('hab_core_1x1', ('starboard', 'top'))):
+    for _f in _faces: MODULES[_k]['snaps'].setdefault(_f, [])
+    for _f in _faces:
+        if 'hab' not in MODULES[_k]['snaps'][_f]: MODULES[_k]['snaps'][_f] = MODULES[_k]['snaps'][_f] + ['hab']

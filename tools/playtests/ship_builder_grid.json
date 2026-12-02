@@ -1,0 +1,170 @@
+{
+ "_comment": "The builder's grid at the station workshop (sim/ship_builder.h): the scout docked on the build pad, a walkway's blueprint bought, two made and fitted beside the cabin (starboard: snap 2, after the two seams) and on its roof (a second, the deck above: snap 2 again, the starboard side taken), the ship on the pad shot, the deck taken off again. Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true, the owner's settings.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "shipState",
+   "level": 7,
+   "fuel": 10,
+   "power": true
+  },
+  {
+   "do": "cmd",
+   "text": "/time set 1000"
+  },
+  {
+   "wait": 20,
+   "do": "travel",
+   "to": "waystation"
+  },
+  {
+   "secs": 14,
+   "do": "expect",
+   "orbit": "waystation"
+  },
+  {
+   "wait": 30,
+   "do": "tpship"
+  },
+  {
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 900,
+   "secs": 15,
+   "do": "expect",
+   "realm": 8
+  },
+  {
+   "wait": 30,
+   "do": "shipBuild",
+   "open": true
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "screen": "ship_builder"
+  },
+  {
+   "wait": 20,
+   "secs": 1.5,
+   "do": "shot",
+   "path": "builder_screen.png"
+  },
+  {
+   "do": "give",
+   "item": "hull_plate",
+   "n": 48
+  },
+  {
+   "do": "give",
+   "item": "iron_ingot",
+   "n": 16
+  },
+  {
+   "wait": 5,
+   "do": "shipBuild",
+   "earn": 5000,
+   "buy": "hab_1x1"
+  },
+  {
+   "wait": 5,
+   "do": "shipBuild",
+   "make": "hab_1x1",
+   "expectPart": "hab_1x1"
+  },
+  {
+   "wait": 5,
+   "do": "shipBuild",
+   "fit": "hab_1x1",
+   "snap": 2,
+   "expectMounts": 9
+  },
+  {
+   "wait": 5,
+   "do": "shipBuild",
+   "make": "hab_1x1",
+   "expectPart": "hab_1x1"
+  },
+  {
+   "wait": 5,
+   "do": "shipBuild",
+   "fit": "hab_1x1",
+   "snap": 2,
+   "expectMounts": 10
+  },
+  {
+   "wait": 20,
+   "secs": 1.5,
+   "do": "shot",
+   "path": "grid_builder_screen.png"
+  },
+  {
+   "do": "key",
+   "key": "Escape"
+  },
+  {
+   "wait": 10,
+   "do": "key",
+   "key": "F1"
+  },
+  {
+   "do": "tp",
+   "x": -31.5,
+   "y": 1669,
+   "z": -45.5
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "x": 10,
+   "y": 1666,
+   "z": 0
+  },
+  {
+   "wait": 120,
+   "do": "shot",
+   "path": "grid_on_pad.png"
+  },
+  {
+   "wait": 5,
+   "do": "shipBuild",
+   "remove": 9,
+   "spine": false,
+   "expectMounts": 9,
+   "expectPart": "hab_1x1"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

@@ -5,7 +5,9 @@
 // the drive burns.
 //   measured_mount   params, per face it was measured on ("side": the port side's part, mirrored to starboard; "top";
 //                    "belly"; "aft": a rear engine on a section's stern): {pieces, nozzles [[x, y, z (the aft end), r]...],
-//                    silhouette}; fold (degrees): a wing that folds up standing landed and lies out flat in flight
+//                    silhouette}; fold (degrees): a wing that folds up standing landed and lies out flat in flight; offset
+//                    [x, y, z] (metres, its own frame) where it was measured round its cell's middle; a face it wasn't
+//                    measured for takes its roof's cut turned (under the belly upside down, on a side its up outward)
 // The reference's frame for a part: x out from the face it's on (the port side's part: +x out to port), y up from the
 // face's middle height (top: from the roof, belly: from the keel), z forward from the middle of the section it's on (a
 // rear engine: back from its stern, z <= 0); metres, 7/6 blocks a metre.
@@ -34,10 +36,21 @@ const char* cutOf(const std::string& face) { return face == "top" ? "top" : face
 
 void measuredMount(Builder& b, PartCtx& c) {
   const std::string& face = c.placed.face;
-  const json& G = c.p.value(cutOf(face), json());
+  // its own cut for the face, else one measured for another face turned to this one: a roof's part under the belly
+  // upside down, on a side lying on it (its up out from the side)
+  std::string cut = cutOf(face);
+  mat4 turn(1);
+  if (!c.p.value(cut, json()).is_object() && c.p.value("top", json()).is_object()) {
+    cut = "top";
+    if (face == "belly") turn = glm::scale(mat4(1), vec3(1, -1, 1));
+    else if (face == "port" || face == "starboard") turn = mat4(vec4(0, -1, 0, 0), vec4(1, 0, 0, 0), vec4(0, 0, 1, 0), vec4(0, 0, 0, 1));   // (ref up -> out, ref out -> down)
+  }
+  const json& G = c.p.value(cut, json());
   if (!G.is_object()) return;
   const Section& h = c.host();
-  mat4 M = measuredMountFrame(h, face);
+  // (an offset in the part's own frame first: a part measured round its cell's middle set out beside its face)
+  vec3 off(0); if (const auto o = c.nums("offset"); o.size() >= 3) off = vec3(o[0], o[1], o[2]);
+  mat4 M = measuredMountFrame(h, face) * turn * glm::translate(mat4(1), off);
   // a folding wing: built folded up (landed), lying out flat in flight (a moving part about the line it's hinged on)
   const float fold = c.num("fold", 0.f);
   const u8 keep = b.part;
