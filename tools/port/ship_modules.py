@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""tools/port/ship_modules.py — the ship modules (data/space/ship_modules.json): the units a ship is assembled from, the
+way the open-space reference's builder snaps room cells and bolts parts onto their faces (docs/research/
+CORVETTE_PARTS_NOTES.md). A module is a span of the ship's cells (its frame ring and rooms) plus the exterior parts that
+dress it (src/assets/ship_parts/), with snap faces that say which kinds may join it there. Spine modules run nose to tail
+along z (a cockpit, habs, corridors, cargo holds, an engine section); mounts bolt onto a spine module's face (wings and
+thrusters on its sides, legs under it, a scanner or turret on top).
+
+  kinds       here: each kind, spine or mount (the faces it may sit on)
+  modules     one file a family, tools/port/ship_parts/<family>.py (MODULES = {...}; given OUTLINES): each module's kind,
+              name, cells (a spine module's length, half width, roof over the deck), snaps (face -> the kinds it takes
+              there), build (its builder in src/assets/ship_parts/, default its key), params (its exterior's measures, z from
+              its own fore cell: a mount's from its host's), variants (overrides of params, one picked per world by its seed:
+              still the same module, a different cut), stats (what it adds: cargo, fuel, speed, agility, jump, shield, scan).
+              A family file may also define PICTURES(P) -> {tile name: 32x32 image}, P the hull's paint helpers
+              (tools/port/ship_hull_paint.py: the Base pack's hand), for materials its builders register (registerHullMaterial).
+  assemblies  here: each design's starting assembly: its spine (modules nose first, each at its fore cell's z) and its
+              mounts (module, the spine module it's on, the face, its own params over the module's); the scout is the
+              owner's example ship
+
+Run alone, idempotent: python3 tools/port/ship_modules.py [data]"""
+import importlib.util, json, pathlib, sys
+
+KINDS = {
+    'cockpit': {'spine': True, 'name': 'Cockpit'},
+    'hab': {'spine': True, 'name': 'Hab'},
+    'corridor': {'spine': True, 'name': 'Corridor'},
+    'cargo': {'spine': True, 'name': 'Cargo Hold'},
+    'engine': {'spine': True, 'name': 'Engine Section'},
+    'wing': {'mount': ['port', 'starboard'], 'name': 'Wing'},
+    'thrusters': {'mount': ['port', 'starboard'], 'name': 'Thruster Stack'},
+    'legs': {'mount': ['belly'], 'name': 'Landing Legs'},
+    'lift': {'mount': ['belly'], 'name': 'Lift'},
+    'scanner': {'mount': ['top'], 'name': 'Scanner Mast'},
+    'shield': {'mount': ['top'], 'name': 'Shield Housing'},
+    'turret': {'mount': ['top', 'belly'], 'name': 'Turret'},
+    'generator': {'mount': ['top', 'port', 'starboard'], 'name': 'Generator'},
+    'hopper': {'mount': ['top', 'port', 'starboard'], 'name': 'Hopper'},
+    'cargo_pod': {'mount': ['port', 'starboard', 'top'], 'name': 'Cargo Pod'},
+    'light': {'mount': ['top', 'belly', 'port', 'starboard'], 'name': 'Light'},
+    'decoration': {'mount': ['top', 'port', 'starboard'], 'name': 'Decoration'},
+}
+
+# a section's outline across the ship (hull space: x from the middle line, y from the deck): keel half width, flank x,
+# the flank's foot and top, the roof's edge x and height (src/assets/ship_parts.h Outline). Sections whose outlines match
+# join flush; a step between two is closed by a ring.
+OUTLINES = {
+    'cockpit': [4.45, 4.65, -1.0, 3.8, 4.3, 4.15],
+    'body': [4.45, 5.0, -0.6, 3.6, 4.0, 4.6],
+}
+
+ASSEMBLIES = {
+    'scout': {   # the owner's example ship: the glazed cockpit, the portal hab, the cowled engines, swept wings, three drums a side
+        'spine': [{'module': 'cockpit_glazed', 'z': -10}, {'module': 'hab_portal', 'z': -3}, {'module': 'engine_cowled', 'z': 6}],
+        'mounts': [{'module': 'wing_swept', 'on': 2, 'face': 'port'}, {'module': 'wing_swept', 'on': 2, 'face': 'starboard'},
+                   {'module': 'thrusters_stack3', 'on': 2, 'face': 'port'}, {'module': 'thrusters_stack3', 'on': 2, 'face': 'starboard'},
+                   {'module': 'legs_squat', 'on': 0, 'face': 'belly'}, {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
+                   {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}],
+    },
+    # a test of modules composing: the scout with a second hab inserted (the engines moved aft) and a lift under it; its
+    # cells come from the templates alone (gen/ship_shell.h), its outside from the families (tools/test_ship_parts.cpp)
+    'test_long': {
+        'spine': [{'module': 'cockpit_glazed', 'z': -10}, {'module': 'hab_portal', 'z': -3}, {'module': 'hab_portal', 'z': 6},
+                  {'module': 'engine_cowled', 'z': 15}],
+        'mounts': [{'module': 'wing_swept', 'on': 3, 'face': 'port'}, {'module': 'wing_swept', 'on': 3, 'face': 'starboard'},
+                   {'module': 'thrusters_stack3', 'on': 3, 'face': 'port'}, {'module': 'thrusters_stack3', 'on': 3, 'face': 'starboard'},
+                   {'module': 'legs_squat', 'on': 0, 'face': 'belly'}, {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
+                   {'module': 'legs_squat', 'on': 3, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}, {'module': 'lift_platform', 'on': 2, 'face': 'belly'}],
+    },
+    # showcases: the scout's cells dressed in other parts, to see them on the test pad (the rule shipAssembly picks one;
+    # tools/playtests/ship_parts_showcase.json); their spines are the scout's, so only mounts differ
+    'showcase_gear': {
+        'spine': [{'module': 'cockpit_glazed', 'z': -10}, {'module': 'hab_portal', 'z': -3}, {'module': 'engine_cowled', 'z': 6}],
+        'mounts': [{'module': 'wing_swept', 'on': 2, 'face': 'port'}, {'module': 'wing_swept', 'on': 2, 'face': 'starboard'},
+                   {'module': 'thrusters_stack3', 'on': 2, 'face': 'port'}, {'module': 'thrusters_stack3', 'on': 2, 'face': 'starboard'},
+                   {'module': 'legs_wheels', 'on': 0, 'face': 'belly'}, {'module': 'legs_crawler', 'on': 1, 'face': 'belly', 'params': {'at': [[2.9, 7.6]]}},
+                   {'module': 'legs_pods', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}},
+                   {'module': 'lift_platform', 'on': 1, 'face': 'belly'}],
+    },
+}
+
+FAMILIES = pathlib.Path(__file__).with_name('ship_parts')
+
+def families():
+    """Each family file, loaded (OUTLINES given to it): [(name, module)], in name order."""
+    out = []
+    for f in sorted(FAMILIES.glob('*.py')):
+        spec = importlib.util.spec_from_file_location('ship_parts_' + f.stem, f)
+        m = importlib.util.module_from_spec(spec); m.OUTLINES = OUTLINES
+        spec.loader.exec_module(m)
+        out.append((f.stem, m))
+    return out
+
+def modules():
+    mods = {}
+    for name, m in families():
+        for k, v in getattr(m, 'MODULES', {}).items():
+            if k in mods: raise SystemExit('ship_modules: %s defined twice (%s)' % (k, name))
+            if v.get('kind') not in KINDS: raise SystemExit('ship_modules: %s has no kind %r' % (k, v.get('kind')))
+            mods[k] = dict(v, family=name)
+    return mods
+
+def pictures(P):   # the families' own pictures, painted with the hull's helpers P (tools/port/ship_hull_paint.py adds them)
+    out = {}
+    for name, m in families():
+        if hasattr(m, 'PICTURES'): out.update(m.PICTURES(P))
+    return out
+
+def main(d):
+    d = pathlib.Path(d); (d / 'space').mkdir(exist_ok=True)
+    mods = modules()
+    out = {'_doc': 'The ship modules (tools/port/ship_modules.py and tools/port/ship_parts/*.py; sim/ship_modules.h): kinds, modules (cells, snap '
+                   'faces and the kinds they take, exterior params, variants picked by the world seed, stats), and each design\'s starting assembly. '
+                   'Hull space: x from the middle line (port -x), y from the deck, z along (the bow -z).',
+           'faces': ['fore', 'aft', 'port', 'starboard', 'top', 'belly'], 'kinds': KINDS, 'modules': mods, 'assemblies': ASSEMBLIES}
+    (d / 'space' / 'ship_modules.json').write_text(json.dumps(out, indent=1))
+    print('ship_modules: %d kinds, %d modules from %d families, %d assemblies' % (len(KINDS), len(mods), len(families()), len(ASSEMBLIES)))
+
+if __name__ == '__main__':
+    main(sys.argv[1] if len(sys.argv) > 1 else 'data')

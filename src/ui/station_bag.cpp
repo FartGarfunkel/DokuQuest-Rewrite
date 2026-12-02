@@ -43,7 +43,7 @@ void drawStationBag(App& a, int padCur) {
   for (int r = 0; r < 3; r++) slotRow(9 + r * 9, 9, r * 9, is);   // (the bag's rows: the pad's order 0..26)
   ImGui::Dummy(ImVec2(1, 6 * z));
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(ink::muted));
-  ImGui::TextWrapped("Click a stack: it goes into your hand. E puts the book away.");
+  ImGui::TextWrapped(tabletMenus() ? "Click a stack: it goes into your hand. E puts the tablet away." : "Click a stack: it goes into your hand. E puts the book away.");
   ImGui::PopStyleColor();
   bookPagesRight("##stbagR");
   bookPageTitle(a, "To hand");
@@ -58,7 +58,7 @@ void drawStationBag(App& a, int padCur) {
   }
   ImGui::Dummy(ImVec2(1, 6 * z));
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(ink::muted));
-  ImGui::TextWrapped("Wheel / 1-9: what's in hand. Pad: LB / RB to the book, D-pad, A.");
+  ImGui::TextWrapped(tabletMenus() ? "Wheel / 1-9: what's in hand. Pad: LB / RB to the tablet, D-pad, A." : "Wheel / 1-9: what's in hand. Pad: LB / RB to the book, D-pad, A.");
   ImGui::PopStyleColor();
   bookPagesEnd();
 }

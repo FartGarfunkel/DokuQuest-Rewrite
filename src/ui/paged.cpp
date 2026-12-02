@@ -108,6 +108,7 @@ const ClassicTex& classicTex() {
 // the launcher's dirt (64 design pixels a tile, anchored to the screen), darkened by `dark` (0..1)
 void classicDirt(ImDrawList* dl, ImVec2 a, ImVec2 b, float tilePx, float dark) {
   if (b.x <= a.x || b.y <= a.y) return;
+  if (onGlass()) return;   // (on the tablet: the glass is the background)
   const ClassicTex& t = classicTex();
   dl->AddImage((ImTextureID)(intptr_t)t.dirt, a, b, ImVec2(a.x / tilePx, a.y / tilePx), ImVec2(b.x / tilePx, b.y / tilePx));
   if (dark > 0) dl->AddRectFilled(a, b, IM_COL32(0, 0, 0, (int)(dark * 255)));
@@ -128,7 +129,11 @@ bool classicButton(const char* lbl, ImVec2 size, bool disabled, FontId f) {
   // the resource pack's own button when it has one (its 200 x 20 picture: the ends kept, the middle stretched, scaled
   // to the button's height), as the menus wore it before; the launcher's grey bevelled one otherwise
   const GuiSprite sp = guiSprite(disabled ? "widget/button_disabled" : hot ? "widget/button_highlighted" : "widget/button");
-  if (sp.valid()) {
+  if (onGlass()) {   // (on the tablet: a key of its glass, lit under the pointer or a pad's focus)
+    glassKey(dl, a, b, false, hot, 5 * z);
+    if (hot) glowRect(dl, a, b, 5 * z, IM_COL32(150, 235, 255, 230), std::max(1.f, 1.2f * z), 2.5f * z);
+    if (disabled) dl->AddRectFilled(a, b, IM_COL32(0, 10, 30, 90), 5 * z);
+  } else if (sp.valid()) {
     const float k = size.y / 20.f, cap = std::min(4.f * k, size.x * 0.5f);
     const float du = (sp.uv1.x - sp.uv0.x) * (4.f / 200.f);
     const ImTextureID id = (ImTextureID)(intptr_t)sp.tex;
@@ -147,7 +152,8 @@ bool classicButton(const char* lbl, ImVec2 size, bool disabled, FontId f) {
   }
   std::string tx = lbl; size_t h = tx.find("##"); if (h != std::string::npos) tx.resize(h);
   tx = ellipsize(f, tx, size.x - 12 * z);
-  const ImU32 tc = disabled ? IM_COL32(160, 160, 160, 255) : hot ? IM_COL32(255, 255, 160, 255) : IM_COL32(224, 224, 224, 255);
+  const ImU32 tc = onGlass() ? (disabled ? IM_COL32(140, 170, 200, 255) : hot ? IM_COL32(255, 255, 255, 255) : GLASS_TEXT)
+                 : disabled ? IM_COL32(160, 160, 160, 255) : hot ? IM_COL32(255, 255, 160, 255) : IM_COL32(224, 224, 224, 255);
   ImVec2 ts = textSize(f, tx.c_str());
   ImVec2 tp(std::floor((a.x + b.x - ts.x) * 0.5f), std::floor((a.y + b.y - ts.y) * 0.5f) - 1);
   text(dl, f, ImVec2(tp.x + w2 * 0.75f, tp.y + w2 * 0.75f), IM_COL32(56, 56, 56, 255), tx.c_str());
@@ -231,6 +237,16 @@ bool greySlider(const char* id, float* v, float mn, float mx, float step, const 
   // the launcher's slider: the grey button picture darkened for the track, a grey button 8 units wide for the handle
   const ClassicTex& ct = classicTex();
   const float z2 = 2 * std::max(1.f, Z());
+  if (onGlass()) {   // (on the tablet: a glass groove, a lit glass handle)
+    const float t = mx > mn ? clampv((*v - mn) / (mx - mn), 0.f, 1.f) : 0;
+    const float hx = std::round(p.x + (size.x - hw) * t);
+    glassKey(dl, p, b, false, false, 4 * Z());
+    dl->AddRectFilled(p + ImVec2(z2, z2), ImVec2(hx + hw * 0.5f, b.y - z2), IM_COL32(60, 160, 240, 90), 3 * Z());
+    glassKey(dl, ImVec2(hx, p.y), ImVec2(hx + hw, b.y), true, hot, 3 * Z());
+    std::string s = ellipsize(F_MID, shown, size.x - 8 * Z());
+    textCentered(dl, F_MID, ImVec2((p.x + b.x) * 0.5f, (p.y + b.y) * 0.5f), hot ? IM_COL32(255, 255, 255, 255) : GLASS_TEXT, s.c_str(), IM_COL32(0, 14, 34, 200));
+    return ch;
+  }
   dl->AddImage((ImTextureID)(intptr_t)ct.btn, p, b, ImVec2(0, 0), ImVec2(1, 1), IM_COL32(110, 110, 110, 255));
   dl->AddRectFilled(p, b, IM_COL32(0, 0, 0, 90));
   dl->AddRect(p, b, IM_COL32(0, 0, 0, 255), 0, 0, z2);

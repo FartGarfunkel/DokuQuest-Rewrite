@@ -25,6 +25,7 @@
 
 namespace dq {
 namespace ui {
+static bool g_glassUi = true, g_glassShadow = false;   // the tablet's glass look; light writing shadowed on it (setGlassUi, setGlassTextShadow)
 
 namespace {
 struct FontSet { ImFont* f[F_COUNT]{}; float zoom = 0, dpi = 1; std::string uiFile, titleFile; float textK = 1; };
@@ -253,8 +254,10 @@ ImVec2 tipPlace(ImVec2 size, const ImVec2* ra, const ImVec2* rb) {
     const ImVec2 mp = ImGui::GetIO().MousePos;
     p = ImVec2(mp.x + 14 * z, mp.y + 10 * z);
   }
-  p.x = std::max(m, std::min(p.x, ds.x - size.x - m));
-  p.y = std::max(m, std::min(p.y, ds.y - size.y - m));
+  ImVec2 lo(0, 0), hi = ds;
+  if (g_glassShadow) { ImVec2 sa, sb; if (lastSpreadRect(sa, sb)) { lo = sa; hi = sb; } }   // (on the tablet: inside its glass)
+  p.x = std::max(lo.x + m, std::min(p.x, hi.x - size.x - m));
+  p.y = std::max(lo.y + m, std::min(p.y, hi.y - size.y - m));
   p = ImVec2(std::round(p.x), std::round(p.y));
   g_lastTip = {app().frame, item, a, b, p, size};
   return p;
@@ -369,7 +372,17 @@ void beginFrame(App& a) {
 // ---- text ---------------------------------------------------------------------------------------------
 static float sizeOf(FontId f, float scale) { return font(f)->FontSize * ImGui::GetIO().FontGlobalScale * scale; }
 ImVec2 textSize(FontId f, const char* t, float wrap, float scale) { return font(f)->CalcTextSizeA(sizeOf(f, scale), FLT_MAX, wrap, t); }
-void text(ImDrawList* dl, FontId f, ImVec2 p, ImU32 c, const char* t, float wrap, float scale) { dl->AddText(font(f), sizeOf(f, scale), ImVec2(std::round(p.x), std::round(p.y)), c, t, nullptr, wrap); }
+void text(ImDrawList* dl, FontId f, ImVec2 p, ImU32 c, const char* t, float wrap, float scale) {
+  const ImVec2 q(std::round(p.x), std::round(p.y));
+  if (g_glassShadow) {   // (light writing on the tablet's glass: a soft shadow under it keeps it clear over a bright world)
+    const int r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255, a = (c >> 24) & 255;
+    if (r * 0.299f + g * 0.587f + b * 0.114f > 110 && a > 60) {
+      const float o = std::max(1.f, std::round(Z()));
+      dl->AddText(font(f), sizeOf(f, scale), ImVec2(q.x + o, q.y + o), IM_COL32(0, 14, 34, a * 3 / 4), t, nullptr, wrap);
+    }
+  }
+  dl->AddText(font(f), sizeOf(f, scale), q, c, t, nullptr, wrap);
+}
 void textShadow(ImDrawList* dl, FontId f, ImVec2 p, ImU32 c, const char* t, ImVec2 off, ImU32 sh, float wrap, float scale) {
   text(dl, f, p + off, sh, t, wrap, scale); text(dl, f, p, c, t, wrap, scale);
 }
@@ -400,6 +413,7 @@ void drawTiled(ImDrawList* dl, const char* tileName, ImVec2 a, ImVec2 b, float t
   int t = reg().tile(tileName);
   IconRef r = t >= 0 ? itemIcons().tile(t) : IconRef();
   if (!r.valid() || tilePx < 2) return;
+  if (g_glassShadow) return;   // (on the tablet's glass: no stone or planks under a panel, the glass is its background)
   dl->PushClipRect(a, b, true);
   for (float y = a.y; y < b.y; y += tilePx) for (float x = a.x; x < b.x; x += tilePx)
     dl->AddImage((ImTextureID)(intptr_t)r.tex, ImVec2(x, y), ImVec2(x + tilePx, y + tilePx), ImVec2(r.uv0.x, r.uv0.y), ImVec2(r.uv1.x, r.uv1.y), tint);
@@ -691,9 +705,46 @@ void Panel::end() {
 }
 
 // ---- slots ------------------------------------------------------------------------------------------------
-static bool g_glassUi = true;
+// (g_glassUi, g_glassShadow: up top)
 void setGlassUi(bool on) { g_glassUi = on; }
 bool glassUi() { return g_glassUi; }
+void setGlassTextShadow(bool on) { g_glassShadow = on; }
+bool onGlass() { return g_glassShadow; }
+void glassPanel(ImDrawList* dl, ImVec2 a, ImVec2 b, float r) {
+  const float z = Z(); if (r < 0) r = 7 * z;
+  dl->AddRectFilled(a, b, IM_COL32(8, 44, 96, 120), r);
+  dl->AddRectFilledMultiColor(a + ImVec2(r, 1), ImVec2(b.x - r, a.y + (b.y - a.y) * 0.18f), IM_COL32(150, 215, 255, 26), IM_COL32(150, 215, 255, 26), IM_COL32(150, 215, 255, 0), IM_COL32(150, 215, 255, 0));
+  glowRect(dl, a, b, r, IM_COL32(110, 215, 255, 210), std::max(1.f, 1.1f * z), 3.f * z);
+}
+void glassKey(ImDrawList* dl, ImVec2 a, ImVec2 b, bool on, bool hot, float r) {
+  const float z = Z(); if (r < 0) r = 4 * z;
+  dl->AddRectFilled(a, b, on ? IM_COL32(48, 140, 228, 170) : hot ? IM_COL32(30, 100, 180, 150) : IM_COL32(12, 56, 112, 125), r);
+  dl->AddRectFilledMultiColor(a + ImVec2(r * 0.5f, 1), ImVec2(b.x - r * 0.5f, (a.y + b.y) * 0.5f), IM_COL32(255, 255, 255, on ? 40 : 18), IM_COL32(255, 255, 255, on ? 40 : 18), IM_COL32(255, 255, 255, 0), IM_COL32(255, 255, 255, 0));
+  if (on) glowRect(dl, a, b, r, IM_COL32(170, 238, 255, 235), std::max(1.f, 1.2f * z), 2.2f * z);
+  else dl->AddRect(a, b, hot ? IM_COL32(150, 225, 255, 220) : IM_COL32(90, 180, 240, 150), r, 0, std::max(1.f, z));
+}
+void glowRect(ImDrawList* dl, ImVec2 a, ImVec2 b, float r, ImU32 col, float w, float spread) {
+  const int A = (int)((col >> IM_COL32_A_SHIFT) & 255);
+  for (int i = 3; i >= 1; i--) {   // the glow: wider, fainter lines round the lit one
+    const float g = spread * i / 3.f;
+    const ImU32 c = (col & ~IM_COL32_A_MASK) | ((ImU32)(A * (0.22f - i * 0.05f)) << IM_COL32_A_SHIFT);
+    dl->AddRect(ImVec2(a.x - g * 0.5f, a.y - g * 0.5f), ImVec2(b.x + g * 0.5f, b.y + g * 0.5f), c, r + g * 0.5f, 0, w + g);
+  }
+  dl->AddRect(a, b, col, r, 0, w);
+  dl->AddRect(ImVec2(a.x + w, a.y + w), ImVec2(b.x - w, b.y - w), IM_COL32(255, 255, 255, A / 5), std::max(0.f, r - w), 0, std::max(1.f, w * 0.5f));
+}
+void glowCorners(ImDrawList* dl, ImVec2 a, ImVec2 b, float len, ImU32 col, float w) {
+  const ImVec2 P[4] = {a, ImVec2(b.x, a.y), b, ImVec2(a.x, b.y)};
+  const float sx[4] = {1, -1, -1, 1}, sy[4] = {1, 1, -1, -1};
+  for (int k = 0; k < 4; k++) {
+    for (int g = 2; g >= 0; g--) {
+      const float ww = w * (1 + g * 1.6f);
+      const ImU32 c = g ? (col & ~IM_COL32_A_MASK) | ((ImU32)(((col >> IM_COL32_A_SHIFT) & 255) * (0.18f / g)) << IM_COL32_A_SHIFT) : col;
+      dl->AddLine(P[k], ImVec2(P[k].x + sx[k] * len, P[k].y), c, ww);
+      dl->AddLine(P[k], ImVec2(P[k].x, P[k].y + sy[k] * len), c, ww);
+    }
+  }
+}
 
 void drawSlot(ImDrawList* dl, ImVec2 p, float s, const SlotLook& lk) {
   float z = Z();

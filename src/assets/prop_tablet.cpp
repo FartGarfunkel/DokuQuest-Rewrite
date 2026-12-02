@@ -44,3 +44,38 @@ void menuTablet(Kit& K) {
 }
 
 } // namespace dq::prop
+
+namespace dq::prop {
+using namespace lpi;
+
+// the carabiner the tablet hangs from at the hip ("prop:tablet_clip"), in unit space (1 tall, its top at y 0.5, drawn
+// about 9 cm tall): a D-shaped loop of steel rod (the pack's iron), the gate's hinge a little thinner, a leather belt loop
+// through its top
+void tabletClip(Kit& K) {
+  const vec4 FULL(0, 0, 16, 16);
+  const int steel = tilePaint(K, "iron_block", FULL, voxRGBA(190, 194, 200)), steelD = tilePaint(K, "iron_block", FULL, voxRGBA(150, 154, 160), 0.8f);
+  const int leather = tilePaint(K, "sk_leather", FULL, voxRGBA(107, 74, 50));
+  // the D: a straight spine on the left, the bow round the right; points round it (x across, y up)
+  std::vector<vec3> P;
+  const float r = 0.055f;
+  for (int i = 0; i <= 10; i++) {   // the bow: a half ellipse from the top round to the bottom
+    const float a = PI * 0.5f - PI * i / 10.f;
+    P.push_back(vec3(-0.05f + std::cos(a) * 0.30f, std::sin(a) * 0.42f, 0));
+  }
+  P.push_back(vec3(-0.22f, -0.40f, 0));   // round the bottom to the spine
+  for (size_t i = 0; i + 1 < P.size(); i++) K.shaft(P[i], P[i + 1], r, r, steel, 6, false, false);
+  K.shaft(vec3(-0.22f, -0.40f, 0), vec3(-0.22f, 0.30f, 0), r, r, steel, 6, true, true);                   // the spine
+  K.shaft(vec3(-0.18f, 0.36f, 0), vec3(-0.05f, 0.42f, 0), r * 0.75f, r * 0.75f, steelD, 6, true, true);   // the gate's hinge end
+  // the belt loop: a leather tab through the carabiner's top, up to the belt
+  K.box(vec3(-0.02f, 0.47f, 0), vec3(1, 0, 0), vec3(0, 0, 1), vec3(0, 1, 0), vec3(0.16f, 0.04f, 0.03f), 0.015f, leather);
+}
+
+// the lanyard between the clip and the tablet ("prop:tablet_strap"): a strip of the twill, unit space, from y 0 down to
+// y -1 (stretched to its length where it's drawn)
+void tabletStrap(Kit& K) {
+  const vec4 FULL(0, 0, 16, 16);
+  const int twill = tilePaint(K, "sk_skin_twill", FULL, voxRGBA(30, 33, 37));
+  K.box(vec3(0, -0.5f, 0), vec3(1, 0, 0), vec3(0, 0, 1), vec3(0, 1, 0), vec3(0.45f, 0.12f, 0.5f), 0.04f, twill);
+}
+
+} // namespace dq::prop

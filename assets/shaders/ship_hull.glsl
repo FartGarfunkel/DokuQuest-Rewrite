@@ -1,7 +1,8 @@
-// ship_hull.glsl — a ship's sculpted low-poly hull (render/hull_layer.cpp, assets/ship_hull.h): flat faceted planes
-// painted with the hull's pictures from the block pictures' arrays, a picture a block, repeating across a plate; lit by
-// the sun where it really is (in space: the star system's sun, from any side) over a fill from the sky, times the light in
-// the cell each corner looks into (the cabin's lamps through a window, the open door); glowing planes unlit.
+// ship_hull.glsl — a ship's outside, the ship-parts kit's pieces (render/hull_layer.cpp, assets/ship_parts.h): flat faceted
+// planes painted with the hull's pictures from the block pictures' arrays (a plate's laid a picture a cell, a fill's a
+// picture a block, repeating); lit by the sun where it really is (in space: the star system's sun, from any side) over a
+// fill from the sky, times the light in the cell each corner looks into (the cabin's lamps through a window, the open
+// doorway); glowing planes unlit; the drive's plumes added to what's behind them.
 #include "common.glsl"
 
 uniform mat4 uViewProj;
@@ -9,6 +10,7 @@ uniform mat4 uModel;
 uniform vec3 uCamFrac;      // the camera inside its block (fog distance)
 uniform float uSunK;        // how much the sun lights (1 in space; by its height on a land)
 uniform vec3 uSunCol;       // its colour (the system's light)
+uniform float uPlume;       // > 0: drawing the drive's plumes, this bright (unlit, each corner's shade its burn there)
 
 #ifdef VERTEX
 layout(location = 0) in vec3 aPos;
@@ -47,6 +49,7 @@ vec4 tile(vec2 uv, float layer) {
 
 void main() {
   vec3 v = vRel - uCamFrac;
+  if (uPlume > 0.0) { fragColor = vec4(DQ_GRADE(vCol.rgb * vShade * uPlume), 1.0); return; }   // (a plume: added to what's behind)
   if (vCol.a > 0.75) { fragColor = vec4(DQ_GRADE(applyFog(vCol.rgb, length(v), v)), 1.0); return; }
   // the plane's own normal (flat: the facets read), turned to the eye
   vec3 n = cross(dFdx(vRel), dFdy(vRel));
