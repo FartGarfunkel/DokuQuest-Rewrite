@@ -1,0 +1,165 @@
+{
+ "_comment": "The ship built by hand at the station's build pad (sim/ship_build_hands.h, render/ship_snaps_layer.cpp): the scout flown to the waystation and docked, beamed over; a swept wing salvaged into the bags, the holo shelf by the pad used (the part into the hand), its places lit on the ship: one looked at (the ghost of the wing there) and used, fitted; then the ship's wrench in hand, the fitted parts lit red, the new wing looked at and used: off again, back in the bags. Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true, the owner's settings.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "shipState",
+   "level": 7,
+   "fuel": 10,
+   "power": true
+  },
+  {
+   "do": "cmd",
+   "text": "/time set 1000"
+  },
+  {
+   "wait": 20,
+   "do": "travel",
+   "to": "waystation"
+  },
+  {
+   "secs": 14,
+   "do": "expect",
+   "orbit": "waystation"
+  },
+  {
+   "wait": 30,
+   "do": "tpship"
+  },
+  {
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 900,
+   "secs": 15,
+   "do": "expect",
+   "realm": 8
+  },
+  {
+   "wait": 20,
+   "do": "shipBuild",
+   "salvage": "wing_swept",
+   "seed": 4242,
+   "expectPart": "wing_swept"
+  },
+  {
+   "do": "select",
+   "slot": 0
+  },
+  {
+   "do": "give",
+   "item": "bread",
+   "n": 1,
+   "hand": true
+  },
+  {
+   "do": "tp",
+   "x": -24.5,
+   "y": 1664,
+   "z": 21.5
+  },
+  {
+   "wait": 10,
+   "do": "useBlock",
+   "x": -25,
+   "y": 1664,
+   "z": 19
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 20,
+   "do": "key",
+   "key": "F1"
+  },
+  {
+   "wait": 10,
+   "do": "aimSnap",
+   "i": 0,
+   "dist": 8
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "hands_lit_places.png"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "shipBuild",
+   "expectMounts": 9
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "hands_fitted.png"
+  },
+  {
+   "do": "give",
+   "item": "ship_wrench",
+   "n": 1,
+   "hand": true
+  },
+  {
+   "wait": 10,
+   "do": "aimSnap",
+   "i": -1,
+   "dist": 8
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "hands_wrench.png"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "shipBuild",
+   "expectMounts": 8,
+   "expectPart": "wing_swept"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

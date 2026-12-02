@@ -5,7 +5,7 @@ prop_ship_fittings.cpp; its boxes here for standing on and bumping into): the me
 the cargo rack, the maintenance bench, the nutrition unit, the refiner unit, the mission radar and the mini portal (and the stations' stall counter made here too, for a ship's shop). Each
 works as its kind does elsewhere: the medi-pod mends you (sim/station.cpp medBay), the waste unit is sat on, the cargo rack
 holds a page of the ship's hold (sim/ship_hold.h), the bench is a crafting table, the nutrition unit cooks as a smoker, the
-refiner refines as the refinery, the mini portal beams you down as the teleporter pad (sim/ship.cpp). Every picture is one
+refiner refines by hand as the field refiner does (sim/refiner.h), the mini portal beams you down as the teleporter pad (sim/ship.cpp). Every picture is one
 the game already has (the ship kit's metals). With their recipes. Idempotent; run alone on data/:
 
   python3 tools/port/ship_fittings.py [data]"""
@@ -26,6 +26,7 @@ SHAPES = {
     'sk_refiner_unit_box': [box(2, 0, 2, 14, 13, 14, LIGHT)],
     'sk_mission_radar_box': [box(2, 4, 0, 14, 14, 2)],
     'sk_mini_portal_box': [box(0, 0, 0, 16, 1.6, 16)],
+    'sk_holo_shelf_box': [box(1, 0, 2, 15, 16, 12)],
 }
 
 PROP = dict(render=6, opaque=False, facingModel=True, lightAtt=0, hull=True, tool='pickaxe', tier=1, hardness=3, sound='metal')
@@ -38,9 +39,11 @@ NEW = {
     'sk_cargo_rack': ('Cargo Rack', LIGHT, 'sk_cargo_rack_box', 'cargo_rack', dict(container=27, shipHold=True)),
     'sk_maint_bench': ('Maintenance Bench', DARK, 'sk_maint_bench_box', 'maint_bench', dict(table=True, light=4, lightColor=AMBER)),
     'sk_nutrition_unit': ('Nutrition Unit', LIGHT, 'sk_nutrition_unit_box', 'nutrition_unit', dict(furnace='smoker', light=5, lightColor=AMBER)),
-    'sk_refiner_unit': ('Refiner Unit', LIGHT, 'sk_refiner_unit_box', 'refiner_unit', dict(furnace='refinery', light=6, lightColor=AMBER)),
+    'sk_refiner_unit': ('Refiner Unit', LIGHT, 'sk_refiner_unit_box', 'refiner_unit', dict(refiner=1, light=6, lightColor=AMBER)),   # (a hopper, worked by hand: sim/refiner.h)
     'sk_mission_radar': ('Mission Radar', DARK, 'sk_mission_radar_box', 'mission_radar', dict(light=4, lightColor=GREEN)),
     'sk_mini_portal': ('Mini Portal', DARK, 'sk_mini_portal_box', 'mini_portal', dict(teleporter=True, light=8, lightColor=AZURE)),
+    # (the station's build pad's shelf of parts, sim/ship_build_hands.h: no recipe, the station's own)
+    'sk_holo_shelf': ('Holo Shelf', DARK, 'sk_holo_shelf_box', 'holo_shelf', dict(holoShelf=True, light=6, lightColor=AZURE, hardness=50)),
 }
 Pn = 'sk_hull_panel'
 RECIPES = {
@@ -50,14 +53,14 @@ RECIPES = {
     'sk_cargo_rack': (['PIP', 'CPC', 'PIP'], {'P': Pn, 'I': 'iron_ingot', 'C': 'chest'}),
     'sk_maint_bench': (['TTT', 'ICI', 'P P'], {'T': 'iron_ingot', 'I': 'iron_ingot', 'C': 'crafting_table', 'P': Pn}),
     'sk_nutrition_unit': (['PKP', 'PSP', 'PPP'], {'P': Pn, 'K': 'circuit_board', 'S': 'smoker'}),
-    'sk_refiner_unit': (['PHP', 'PRP', 'PPP'], {'P': Pn, 'H': 'hopper', 'R': 'refinery'}),
+    'sk_refiner_unit': (['PHP', 'PRP', 'PPP'], {'P': Pn, 'H': 'hopper', 'R': 'field_refiner'}),
     'sk_mission_radar': (['PGP', 'KRK', 'PPP'], {'P': Pn, 'G': 'glass_pane', 'K': 'circuit_board', 'R': 'compass'}),
     'sk_mini_portal': (['IGI', 'GTG', 'PPP'], {'I': 'iron_ingot', 'G': 'glass_pane', 'T': 'teleporter_pad', 'P': Pn}),
     # (the stations' stall counter, tools/port/station_kit.py: a ship's shop counter too, made here)
     'sk_shop_counter': (['TTT', 'P P', 'PPP'], {'T': 'sk_carbon_deck', 'P': Pn}),
 }
 DROP = ('seat', 'furniture', 'helm', 'translucent', 'selfCull', 'color', 'table', 'family', 'base', 'f6', 'furnace', 'carry', 'lowpoly',
-        'shape', 'name', 'container', 'shipHold', 'medBay', 'teleporter', 'light', 'lightColor')
+        'shape', 'name', 'container', 'shipHold', 'medBay', 'teleporter', 'light', 'lightColor', 'refiner', 'holoShelf')
 
 def main(d):
     d = pathlib.Path(d)

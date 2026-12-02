@@ -15,6 +15,8 @@
 //                  refines as the refinery does)
 //   mission_radar  hung on the wall: a framed round screen, its range rings and sweep in green, contacts in amber
 //   mini_portal    a short transit tube: a lit floor ring on a plinth, three posts and a crown ring, glass between them
+//   holo_shelf     the build pad's shelf of parts (sim/ship_build_hands.h): a pedestal, three raked holo trays one over
+//                  another, a part's lit outline floating over each
 #include "assets/prop_parts.h"
 #include "assets/prop_lowpoly.h"
 #include "assets/tileset.h"
@@ -187,8 +189,27 @@ void miniPortal(Kit& K) {
   K.shaft(vec3(0, -0.39f, 0), vec3(0, 0.98f, 0), 0.39f, 0.39f, glass, 12, false, false);          // the glass tube
 }
 
+void holoShelf(Kit& K) {
+  const Mat M(K);
+  upright(K, vec3(0, -0.45f, 0), vec3(0.42f, 0.05f, 0.34f), 0.02f, M.dark);                       // the foot
+  for (float x : {-0.36f, 0.36f}) upright(K, vec3(x, 0.15f, -0.22f), vec3(0.04f, 0.58f, 0.05f), 0.012f, M.light);   // its uprights
+  for (int i = 0; i < 3; i++) {   // three trays raked toward you, a lit edge and a part's outline floating over each
+    const float y = -0.25f + 0.34f * (float)i;
+    raked(K, vec3(0, y, 0.0f), -1.2f, vec3(0.4f, 0.16f, 0.02f), 0.01f, M.dark);
+    upright(K, vec3(0, y - 0.04f, 0.16f), vec3(0.38f, 0.01f, 0.012f), 0.f, M.azure);
+    for (int k = 0; k < 3; k++) {
+      const float x = -0.24f + 0.24f * (float)k, h = 0.045f + 0.015f * (float)((i + k) % 3);
+      for (float sx : {-1.f, 1.f}) upright(K, vec3(x + sx * h, y + 0.1f, 0.0f), vec3(0.004f, h, 0.004f), 0.f, M.azure);
+      for (float sy : {-1.f, 1.f}) upright(K, vec3(x, y + 0.1f + sy * h, 0.0f), vec3(h, 0.004f, 0.004f), 0.f, M.azure);
+    }
+  }
+  upright(K, vec3(0, 0.76f, -0.2f), vec3(0.4f, 0.03f, 0.06f), 0.01f, M.dark);                    // its crown
+  upright(K, vec3(0, 0.74f, -0.14f), vec3(0.3f, 0.008f, 0.01f), 0.f, M.amber);
+}
+
 } // namespace
 
+void holoShelfP(Kit& K) { holoShelf(K); }
 void mediPodP(Kit& K) { mediPod(K); }
 void wasteUnitP(Kit& K) { wasteUnit(K); }
 void livingWallP(Kit& K) { livingWall(K); }

@@ -22467,6 +22467,20 @@
     "side": "sk_metal_dark",
     "end": "sk_metal_dark"
    }
+  ],
+  "sk_holo_shelf_box": [
+   {
+    "b": [
+     1,
+     0,
+     2,
+     15,
+     16,
+     12
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
   ]
  }
 }

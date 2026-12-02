@@ -31,5 +31,6 @@ const Model* stationHull(const StationKind& k);    // built once per station (an
 
 namespace dq {
 void registerStationLayer();          // render/station_layer.cpp
+void registerShipSnapsLayer();        // render/ship_snaps_layer.cpp: the hands-on builder's lit places at the build pad
 void setStationDrawSeed(i32 seed);    // draw every station as a world of this seed would have it (0: each its own; playtests)
 }

@@ -24,6 +24,7 @@
 #include "sim/ship_builder.h"
 #include "sim/ship.h"
 #include "sim/ship_salvage.h"
+#include "sim/starships.h"
 #include <map>
 #include <tuple>
 #include <cstdio>
@@ -664,6 +665,34 @@ int main(int argc, char** argv) {
     for (const PlacedModule& m : A.spine) meshed &= m.params.contains("shape");
     check((faces > 200 || meshed) && covered == faces, std::string(design) + ": its outside covers its frame ring (" + std::to_string(covered) + " of " + std::to_string(faces) + " faces" + (bare.empty() ? "" : ";" + bare) + ")");
     check(open >= 8 && clear == open, std::string(design) + ": its openings look out clear (" + std::to_string(clear) + " of " + std::to_string(open) + ")");
+  }
+
+  // ---- the starship families (sim/starships.h): each a part tree of our ship parts; twenty seeds give twenty ships, each
+  // holding together and building sound, none the same
+  {
+    const auto fams = starshipFamilies();
+    check(fams.size() == 8, "the eight starship families have their trees (" + std::to_string(fams.size()) + ")");
+    for (const std::string& f : fams) {
+      std::set<std::string> seen; int held = 0, sound = 0, dressed = 0; std::string why;
+      for (u64 seed = 1; seed <= 20; seed++) {
+        ShipAssembly A;
+        if (!starshipAssembly(f, seed * 7919u, A)) { why = "no assembly at seed " + std::to_string(seed); continue; }
+        const std::string p = shipAssemblyProblem(A);
+        if (p.empty()) held++; else why = p;
+        seen.insert(shipAssemblyToJson(A).dump());
+        dressed += A.mounts.size() >= 3;
+        auto H = buildHull(A); size_t bad = 0;
+        for (const Quad& q : H->quads) {
+          const vec3 n = q.tri() ? glm::cross(q.p[1] - q.p[0], q.p[2] - q.p[0]) : glm::cross(q.p[2] - q.p[0], q.p[3] - q.p[1]);
+          if (!std::isfinite(n.x) || glm::length(n) < 1e-7f) bad++;
+        }
+        sound += bad == 0 && H->triangles() > 1000;
+      }
+      check(held == 20 && sound == 20 && dressed == 20, f + ": twenty seeded ships hold together and build sound, each dressed (" + std::to_string(held) + ", " + std::to_string(sound) + ", " + std::to_string(dressed) + (why.empty() ? "" : "; " + why) + ")");
+      check(seen.size() == 20, f + ": twenty seeds, twenty different ships (" + std::to_string(seen.size()) + ")");
+    }
+    ShipAssembly a, b; starshipAssembly("hauler", 42, a); starshipAssembly("hauler", 42, b);
+    check(shipAssemblyToJson(a) == shipAssemblyToJson(b), "the same family and seed, the same ship");
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);

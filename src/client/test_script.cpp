@@ -27,6 +27,7 @@
 #include "sim/chest_work.h"
 #include "sim/ship_workshop.h"
 #include "sim/ship_builder.h"
+#include "sim/ship_build_hands.h"
 #include "sim/rooms.h"
 #include "sim/station.h"
 #include "sim/shipcomp.h"
@@ -556,6 +557,19 @@ void runStep(App& a, const json& st1) {
   } else if (op == "tpship" && p && s) {   // aboard your ship, by its pad
     const ShipLayout& L = shipLayout(shipDesignOf(*s->level));
     p->realm = REALM_SHIP; p->pos = L.stand() + vec3(0, (float)dimBase(DIM_OVERWORLD), 0); p->vel = vec3(0); p->hasFallStart = false;
+  } else if (op == "aimSnap" && p && s) {   // aimSnap{i, dist}: stand dist blocks off the i'th lit place of the hands-on builder (sim/ship_build_hands.h) and look at it
+    const auto S = handSnaps(*s->level, *p);
+    const int k = st.value("i", 0) < 0 ? (int)S.size() + st.value("i", 0) : st.value("i", 0);   // (-1: the last)
+    if (k < 0 || k >= (int)S.size()) { result(false, "a lit place " + std::to_string(k) + " (" + std::to_string(S.size()) + " lit)"); return; }
+    vec3 mid; handHullToWorld(*s->level, vec3(0, 2, 0), mid);
+    vec3 d = S[(size_t)k].at - mid; d.y = 0;
+    if (glm::length(d) < 0.5f) d = vec3(1, 0, 0);
+    d = glm::normalize(d);
+    const float dist = st.value("dist", 7.f);
+    p->pos = vec3(S[(size_t)k].at.x + d.x * dist, p->pos.y, S[(size_t)k].at.z + d.z * dist); p->prevPos = p->pos; p->vel = vec3(0);
+    const vec3 look = glm::normalize(S[(size_t)k].at - (vec3(p->pos) + vec3(0, p->eye, 0)));
+    p->pitch = std::asin(std::clamp(look.y, -1.f, 1.f)); p->yaw = std::atan2(-look.x, -look.z);
+    result(true, "looking at lit place " + std::to_string(k) + " of " + std::to_string(S.size()) + ": " + S[(size_t)k].label);
   } else if (op == "aimShip" && p && s) {   // aimShip{what: breaker|pad|status|fault, key}: stand within reach of it aboard this world's ship, looking at it
     const ShipLayout& L = shipLayout(shipDesignOf(*s->level));
     const std::string what = st.value("what", std::string("fault"));

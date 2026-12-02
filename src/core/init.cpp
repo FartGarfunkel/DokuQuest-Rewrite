@@ -21,6 +21,7 @@ bool initCore(const CoreOptions& o) {
   registerShipSalvage();   // wrecks on the other worlds give up ship parts now and then (sim/ship_salvage.cpp)
   registerSpaceBasics();   // the four basics from every world off home (sim/space_basics.cpp)
   registerShipBuilder();   // the station workshop's builder (sim/ship_builder.h)
+  registerHandBuilder();   // ... and by hand at the build pad (sim/ship_build_hands.h)
   registerPortals();
   registerMagic();
   registerContent();

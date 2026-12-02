@@ -19,8 +19,8 @@ namespace dq {
 class Level;
 class Player;
 
-// the ship's assembly now: its record's ("assembly"), else the rule shipAssembly's (a showcase), else its design's starting
-// one with the record's cuts
+// the ship's assembly now: its record's ("assembly"), else the rule shipAssembly's (a showcase) or shipStarship's (a starship
+// family's ship, "family:seed": sim/starships.h), else its design's starting one with the record's cuts
 bool shipAssemblyOf(Level& lv, ShipAssembly& out);
 struct LevelInfo;
 bool shipAssemblyOfInfo(LevelInfo& info, const fs::path& folder, ShipAssembly& out);   // (the same from a save, no world open)
