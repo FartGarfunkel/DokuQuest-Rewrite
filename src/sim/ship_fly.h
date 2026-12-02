@@ -1,0 +1,88 @@
+// sim/ship_fly.h — the ship flown in the world (sim/ship_fly.cpp): the model of sim/ship_flight.h stepped on the host with the
+// pilot's input from the captain's seat (the helm), the handovers between a world's air and space, fuel, the crew told,
+// the pose kept in the world's record (lv.info.data["flight"]) and sent to guests 20 times a second. Everything that draws
+// or crosses between the ship and the world it's in reads the pose here:
+//   - render/ship_outside_layer.cpp: aboard, the world outside drawn through the pose; outside, the ship drawn at it
+//   - render/sky.cpp: in space, the sky from where the ship is, turned with it (shipFlightSkyTurn)
+//   - render/hull_layer.cpp: the gear and ramp let down by the pose's gear
+//   - sim/controller.cpp: the helm takes the pilot's input; walking down the ramp and out (shipCrossing)
+// The travel effects (space-look) read shipFlightInfo: the phase, the speed, the pulse charge.
+#pragma once
+#include "sim/ship_flight.h"
+
+namespace dq {
+
+class Level; class Player; struct PlayerInput; struct LevelInfo; struct SkyTurn;
+
+// the pose now (host: this tick's; a guest: as the host last sent it)
+const ShipPose& shipPoseOf(Level& lv);
+// the pose for drawing at this moment: between the last two ticks (the guest's: between the last two it heard)
+ShipPose shipPoseDrawn(Level& lv, double now);
+// the hull about its anchor: the design's bounds, its legs' foot (gen/ship_realm.h, sim/ship_modules.h)
+ShipFootprint shipFootprint(Level& lv);
+
+// the ship realm placed in the world it's in (air, landed): outer = R (ship - anchor) + p
+struct ShipXform {
+  bool on = false;
+  int realm = -1;
+  glm::dvec3 anchor{0}, p{0};
+  glm::dmat3 R{1};
+  glm::dvec3 toOuter(glm::dvec3 q) const { return R * (q - anchor) + p; }
+  glm::dvec3 toShip(glm::dvec3 q) const { return glm::transpose(R) * (q - p) + anchor; }
+  glm::dvec3 dirToOuter(glm::dvec3 d) const { return R * d; }
+  glm::dvec3 dirToShip(glm::dvec3 d) const { return glm::transpose(R) * d; }
+};
+bool shipOuterXform(Level& lv, ShipXform& out, const ShipPose* pose = nullptr);
+// in space: the sky from where the ship is (its place in the system, turned with it), for render/sky.cpp; place: the body
+// whose land frame it flies in
+bool shipFlightSkyTurn(Level& lv, std::string& place, SkyTurn& out, const ShipPose* pose = nullptr);
+
+// ---- the helm ----
+// sitting in the captain's seat aboard (a seat whose block is the helm)
+bool atHelm(Level& lv, const Player& p);
+// the ship answers the helm: the repairs it needs (the hull and the cargo beam), power, not under way, not docked
+bool shipFlyable(Level& lv, std::string* why = nullptr);
+// the pilot's input this frame (the controller calls it while they sit at the helm). True: the helm took the movement and
+// the look (the head stays on the glass); ownsSneak: sneak is the ship's (down / land in the air), not getting up
+bool shipHelmInput(Level& lv, Player& p, const PlayerInput& in, float dt, bool* ownsSneak = nullptr);
+// at the helm with the ship flying (air or space): the look steers it
+bool shipHelmSteers(Level& lv, const Player& p);
+
+// ---- what the effects and screens read (space-look's travel layer: the phase, the speed, the pulse) ----
+struct ShipFlightInfo {
+  FlyMode mode = FlyMode::Orbit;
+  FlyPhase phase = FlyPhase::Idle;
+  std::string body;
+  float speed = 0;          // blocks a second (the pulse drive's too)
+  float pulseCharge = 0;    // 0..1 while it charges
+  float altitude = -1;      // over the land (air) or the body's surface (space), blocks; -1 unknown
+  float gear = 1;           // 1 down .. 0 stowed
+  bool piloted = false;     // someone at the helm
+};
+ShipFlightInfo shipFlightInfo(Level& lv);
+
+// ---- walking between the ship and the world it stands in (the controller, after each move) ----
+// the ramp's floor under a player aboard (landed), the hull solid from outside, and the crossing either way
+void shipCrossing(Level& lv, Player& p, float dt);
+// the top of the ramp aboard (the doorway's sill, just inside), facing down it: false if the design has no ramp
+bool shipRampTop(Level& lv, vec3& at, float& yaw);
+
+// ---- set straight (sim/ship_debug.cpp /ship fly, playtests, nav trips) ----
+void shipFlightToOrbit(Level& lv);                       // parked over ship.orbit (a nav trip sets off; arrival)
+// over the landing ground of `place` (or x, z there), coming down to land on its own
+bool shipFlightTouchdown(Level& lv, const std::string& place, double x, double z, bool at, std::string* why = nullptr);
+bool shipFlightSpace(Level& lv);                         // from orbit to flying in space (as the helm's first push)
+bool shipFlightAim(Level& lv, const std::string& body);    // (playtests: in space, the nose turned to a body)
+// the beam can reach the world under the ship (in orbit, near a body in space, in its air, landed on it)
+bool shipBeamInRange(Level& lv);
+// the land's top under a point of the ship realm, in the world the ship stands in or flies over (the chase camera kept out
+// of a hill); false: not in a world, or that land isn't loaded
+bool shipOuterGroundAt(Level& lv, glm::dvec3 shipPt, double& outerY, double& groundY);
+
+// a guest's game: the pose the host sent (net/client.cpp)
+void shipFlightFromNet(Level& lv, const json& j);
+json shipFlightNetState(Level& lv);   // (the host's: what goes out; null while parked and unchanged)
+
+void registerShipFly();
+
+} // namespace dq

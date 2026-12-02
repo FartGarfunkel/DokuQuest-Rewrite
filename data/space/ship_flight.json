@@ -1,0 +1,80 @@
+{
+ "_about": "sim/ship_flight.h: the ship flown from its helm. Speeds in blocks a second, pushes in blocks a second each second, turns in radians a second, angles in degrees (tools/port/ship_flight.py)",
+ "blocksPerUnit": 50000.0,
+ "air": {
+  "thrust": 16.0,
+  "top": 30.0,
+  "topHigh": 45.0,
+  "highFrom": 200,
+  "boostThrust": 34.0,
+  "boostTop": 45.0,
+  "boostTopHigh": 60.0,
+  "coast": 4.0,
+  "brake": 15.0,
+  "reverseTop": 6.0,
+  "lift": 10.0,
+  "liftAccel": 16.0,
+  "yawRate": 1.0,
+  "pitchRate": 1.0,
+  "rollRate": 2.0,
+  "rollAuto": 0.5,
+  "bankTurn": 0.9,
+  "bankMax": 50.0,
+  "pitchMin": -50.0,
+  "pitchMax": 45.0,
+  "aimMax": 0.6,
+  "clearance": 3.0,
+  "ceilingY": 252
+ },
+ "space": {
+  "thrust": 40.0,
+  "top": 60.0,
+  "boostThrust": 120.0,
+  "boostTop": 150.0,
+  "brake": 30.0,
+  "coast": 6.0,
+  "yawRate": 0.8,
+  "pitchRate": 0.8,
+  "rollRate": 2.0,
+  "aimMax": 0.6
+ },
+ "pulse": {
+  "charge": 2.0,
+  "spool": 0.1,
+  "speedMin": 600.0,
+  "speedMax": 30000.0,
+  "speedPerBlock": 0.5,
+  "stopRadii": 0.5,
+  "stopMin": 400.0,
+  "exitSpeed": 60.0,
+  "cooldown": 2.0,
+  "cellSeconds": 20.0,
+  "alignDeg": 10.0,
+  "alignRate": 0.6
+ },
+ "takeoff": {
+  "height": 24.0,
+  "time": 2.0,
+  "cells": 1
+ },
+ "landing": {
+  "reach": 40.0,
+  "maxSpeed": 20.0,
+  "maxAngle": 45.0,
+  "maxSlope": 25.0,
+  "hover": 3.0,
+  "time": 2.2,
+  "press": 0.5,
+  "lowFrac": 0.3,
+  "obstacle": 2.0,
+  "sink": 1.5
+ },
+ "edge": {
+  "exitY": 250,
+  "exitAlt": 0.12,
+  "entryAlt": 0.08,
+  "entryY": 236,
+  "park": 1.16,
+  "poleDeg": 85.0
+ }
+}

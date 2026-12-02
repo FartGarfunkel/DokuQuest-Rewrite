@@ -79,8 +79,15 @@ vec3 landColour(uint id, vec3 bw, float steep, vec3 p, vec3 dpx, vec3 dpy) {
   // (the pictures' v runs down: up the world is up the picture)
   vec4 cx = tileColorGrad(fract(vec2(p.z, -p.y)), side, vec2(dpx.z, -dpx.y), vec2(dpy.z, -dpy.y));
   vec4 cz = tileColorGrad(fract(vec2(p.x, -p.y)), side, vec2(dpx.x, -dpx.y), vec2(dpy.x, -dpy.y));
-  vec4 cyT = tileColorGrad(fract(p.xz), top, dpx.xz, dpy.xz);
-  vec4 cyS = tileColorGrad(fract(p.xz), side, dpx.xz, dpy.xz);
+  vec2 tq = fract(p.xz), tdx = dpx.xz, tdy = dpy.xz;
+  if ((m.w & 1u) != 0u) {   // a far world's ground (render/land_materials.cpp): each cell's picture turned its own quarter way
+    int k = int(landIgn(floor(p.xz) + vec2(0.37, 0.71)) * 4.0);
+    if (k == 1) { tq = vec2(1.0 - tq.y, tq.x); tdx = vec2(-tdx.y, tdx.x); tdy = vec2(-tdy.y, tdy.x); }
+    else if (k == 2) { tq = 1.0 - tq; tdx = -tdx; tdy = -tdy; }
+    else if (k == 3) { tq = vec2(tq.y, 1.0 - tq.x); tdx = vec2(tdx.y, -tdx.x); tdy = vec2(tdy.y, -tdy.x); }
+  }
+  vec4 cyT = tileColorGrad(tq, top, tdx, tdy);
+  vec4 cyS = tileColorGrad(tq, side, tdx, tdy);
   vec4 cy = mix(cyS, cyT, steep);
   if (m.z == 1u) {   // grass: its tint-marked pixels (alpha 253) take the climate's colour, as on the block
     float w = clamp((1.0 - cyT.a) * 127.5, 0.0, 1.0);

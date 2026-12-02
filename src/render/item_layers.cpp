@@ -1,4 +1,5 @@
 // render/item_layers.cpp — the first-person hand with the held item, and dropped items (voxel models).
+#include "render/ship_view.h"
 #include "sim/attack_moves.h"
 #include "sim/maps.h"
 #include "sim/treasure_maps.h"
@@ -62,6 +63,7 @@ void registerWorldScreensLayer();   // render/world_screens_layer.cpp
 void registerPropLayer();
 void registerSkinLayer();
 void registerHoloLayer();
+void registerTrailLayer();
 void registerStandLayer();
 void registerHeldLightFx();
 void registerWinterVillageLayer();
@@ -100,12 +102,14 @@ void registerItemLayers() {
   registerPropLayer();           // render/prop_layer.cpp: the low-poly props where their blocks stand
   registerSkinLayer();           // render/skin_layer.cpp: the low-poly skin of rooms walled with frame blocks
   registerHullLayer();           // render/hull_layer.cpp: the ship's sculpted hull round its rooms (assets/ship_hull.h)
+  registerShipOutsideLayer();    // render/ship_outside_layer.cpp: the world outside the flying ship, the ship's rooms from outside
   registerPackFlames();          // render/pack_flames.cpp: the flames out of a worn jetpack's or thruster pack's nozzles
   registerStationLayer();        // render/station_layer.cpp: a station's outside, round its rooms or in the sky (assets/station_hull.h)
   registerSpacePlacesLayer();    // render/space_places_layer.cpp: asteroid fields, derelicts, ships and pirates in a system's space
   registerShipScreensLayer();    // render/ship_screens_layer.cpp: the ship kit's live status screens and power boards
   registerWorldScreensLayer();   // render/world_screens_layer.cpp: the screens used where they stand (ui/world_screens.h)
   registerHoloLayer();           // render/holo_layer.cpp: the ship kit's holo panels and the star table's orrery
+  registerTrailLayer();          // render/trail_layer.cpp: the arenas' pillars of light, the Rift Compass panel's needle, the rift's sky
   registerSkyBodiesLayer();      // render/sky_bodies.cpp: the star system's planets and moons in the sky (the Sky Kit)
   registerTravelFxLayer();       // render/travel_fx_layer.cpp: the trip and the jump seen and felt from aboard
   registerStandLayer();         // render/stand_layer.cpp         // render/swing_layer.cpp

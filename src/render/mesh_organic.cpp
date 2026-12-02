@@ -155,7 +155,7 @@ bool emitPlantShape(MeshCtx& c, std::vector<ChunkVertex>& d, const BlockDef& b, 
   }
   // the land's decor (rocks, boulders, spires, bones, wreckage, vents: render/mesh_decor.cpp) and the plants past these
   // (render/mesh_flora.cpp)
-  return emitDecorShape(c, d, b, shape, x, y, z) || emitFloraShape(c, d, b, shape, x, y, z);
+  return emitDecorShape(c, d, b, shape, x, y, z) || emitSiteShape(c, d, b, shape, x, y, z) || emitFloraShape(c, d, b, shape, x, y, z);
 }
 
 } // namespace
@@ -163,7 +163,7 @@ bool emitPlantShape(MeshCtx& c, std::vector<ChunkVertex>& d, const BlockDef& b, 
 bool organicShapeKnown(const std::string& s) {
   static const char* K[] = {"crystal", "reeds", "bulb", "root", "tuft", "bladder", "cap"};
   for (const char* k : K) if (s == k) return true;
-  return decorShapeKnown(s) || floraShapeKnown(s);
+  return decorShapeKnown(s) || siteShapeKnown(s) || floraShapeKnown(s);
 }
 
 bool emitOrganic(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z) {

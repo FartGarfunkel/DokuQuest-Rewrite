@@ -3729,6 +3729,429 @@
     "crystal": "amethyst_shard",
     "eyes": 4
    }
+  },
+  "dune_maw": {
+   "kit": "creature",
+   "rig": "green_snake",
+   "version": 1,
+   "plan": "serpent",
+   "slots": [
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "horns"
+      }
+     ]
+    },
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "plates"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     13.0,
+     13.0
+    ]
+   },
+   "species": {
+    "key": "dune_maw",
+    "plan": "serpent",
+    "role": "ambusher",
+    "pal": [
+     "dust",
+     0
+    ],
+    "seed": 9101,
+    "label": "the Dune Maw",
+    "tier": 2,
+    "pattern": "stripes",
+    "eyes": 2,
+    "glowEyes": true
+   }
+  },
+  "hollow_mother": {
+   "kit": "creature",
+   "rig": "scorpion",
+   "version": 1,
+   "plan": "sixer",
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "feelers"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     12.0,
+     12.0
+    ]
+   },
+   "species": {
+    "key": "hollow_mother",
+    "plan": "sixer",
+    "role": "hunter",
+    "pal": [
+     "frost",
+     1
+    ],
+    "seed": 9102,
+    "label": "the Hollow Mother",
+    "tier": 3,
+    "crystal": "rime_shard",
+    "eyes": 4,
+    "glowEyes": true
+   }
+  },
+  "forge_titan": {
+   "kit": "creature",
+   "rig": "iron_golem",
+   "version": 1,
+   "plan": "brute",
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "horns"
+      }
+     ]
+    },
+    {
+     "slot": "shoulders",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    },
+    {
+     "slot": "core",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     2.8,
+     2.8
+    ]
+   },
+   "species": {
+    "key": "forge_titan",
+    "plan": "brute",
+    "role": "neutral",
+    "pal": [
+     "volcanic",
+     0
+    ],
+    "seed": 9103,
+    "label": "the Forge Titan",
+    "tier": 3,
+    "crystal": "fire_opal",
+    "glowEyes": true,
+    "eyes": 1,
+    "sliders": {
+     "build": 0.32,
+     "reach": 0.59
+    }
+   }
+  },
+  "swarm_mother": {
+   "kit": "creature",
+   "rig": "silk_moth",
+   "version": 1,
+   "plan": "moth",
+   "slots": [
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "on"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     11.0,
+     11.0
+    ]
+   },
+   "species": {
+    "key": "swarm_mother",
+    "plan": "moth",
+    "role": "blob",
+    "pal": [
+     "toxic",
+     0
+    ],
+    "seed": 9104,
+    "label": "the Swarm Mother",
+    "tier": 4,
+    "pattern": "spots",
+    "eyes": 4,
+    "glowEyes": true
+   }
+  },
+  "bloom_queen": {
+   "kit": "creature",
+   "rig": "aechor_plant",
+   "version": 1,
+   "plan": "rooted",
+   "slots": [],
+   "ranges": {
+    "size": [
+     5.0,
+     5.0
+    ]
+   },
+   "species": {
+    "key": "bloom_queen",
+    "plan": "rooted",
+    "role": "rooted",
+    "pal": [
+     "toxic",
+     1
+    ],
+    "seed": 9105,
+    "label": "the Bloom Queen",
+    "tier": 4,
+    "eyes": 0
+   }
+  },
+  "geode_choir": {
+   "kit": "creature",
+   "rig": "hydrogen_jellyfish",
+   "version": 1,
+   "plan": "floater",
+   "slots": [
+    {
+     "slot": "glow",
+     "variants": [
+      {
+       "id": "on"
+      }
+     ]
+    },
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     7.0,
+     7.0
+    ]
+   },
+   "species": {
+    "key": "geode_choir",
+    "plan": "floater",
+    "role": "blob",
+    "pal": [
+     "crystal",
+     0
+    ],
+    "seed": 9106,
+    "label": "the Geode Choir",
+    "tier": 4,
+    "crystal": "amethyst_shard"
+   }
+  },
+  "pale_colossus": {
+   "kit": "creature",
+   "rig": "iron_golem",
+   "version": 1,
+   "plan": "brute",
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    },
+    {
+     "slot": "shoulders",
+     "variants": [
+      {
+       "id": "plates"
+      }
+     ]
+    },
+    {
+     "slot": "core",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     3.2,
+     3.2
+    ]
+   },
+   "species": {
+    "key": "pale_colossus",
+    "plan": "brute",
+    "role": "neutral",
+    "pal": [
+     "radiation",
+     1
+    ],
+    "seed": 9107,
+    "label": "the Pale Colossus",
+    "tier": 5,
+    "crystal": "glowstone_dust",
+    "glowEyes": true,
+    "eyes": 1,
+    "sliders": {
+     "build": 0.78,
+     "reach": 0.83
+    }
+   }
+  },
+  "lantern_stalker": {
+   "kit": "creature",
+   "rig": "panther",
+   "version": 1,
+   "plan": "stalker",
+   "slots": [
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "feelers"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     5.0,
+     5.0
+    ]
+   },
+   "species": {
+    "key": "lantern_stalker",
+    "plan": "stalker",
+    "role": "stalker",
+    "pal": [
+     "toxic",
+     0
+    ],
+    "seed": 9108,
+    "label": "the Lantern Stalker",
+    "tier": 5,
+    "pattern": "stripes",
+    "glowEyes": true,
+    "sliders": {
+     "build": 0.75,
+     "reach": -0.94
+    }
+   }
+  },
+  "starheart_engine": {
+   "kit": "creature",
+   "rig": "iron_golem",
+   "version": 1,
+   "plan": "brute",
+   "slots": [
+    {
+     "slot": "back",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    },
+    {
+     "slot": "crest",
+     "variants": [
+      {
+       "id": "horns"
+      }
+     ]
+    },
+    {
+     "slot": "shoulders",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    },
+    {
+     "slot": "core",
+     "variants": [
+      {
+       "id": "crystals"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "size": [
+     3.6,
+     3.6
+    ]
+   },
+   "species": {
+    "key": "starheart_engine",
+    "plan": "brute",
+    "role": "neutral",
+    "pal": [
+     "crystal",
+     1
+    ],
+    "seed": 9109,
+    "label": "the Starheart Engine",
+    "tier": 5,
+    "crystal": "nebulite_shard",
+    "glowEyes": true,
+    "eyes": 1,
+    "sliders": {
+     "build": -0.15,
+     "reach": 0.55
+    }
+   }
   }
  }
 }

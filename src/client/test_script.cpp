@@ -18,6 +18,7 @@
 //            container:[x,y,z],slot,item,n | blockEntity:[x,y,z],has:text | bedEye:[lo,hi] (lying in bed, your eyes' height; rel: over the anchor) | typing (the text box being edited holds it; null: none) | tooltipNear (true: a tooltip beside the pad's highlight; false: none) | nav (the highlight is on an item with this text in its label)} navlog{tag} setting{key,value} lookAt{entity,job?,dist?: aim at (and stand dist south of) the nearest creature of a type} report{near?,ents?: a type, to list where each stands} shot{path} save leave open{world} quit
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
+#include "sim/ship_fly.h"
 #include "sim/space_places.h"
 #include "sim/derelict.h"
 #include "sim/space_traffic.h"
@@ -223,6 +224,12 @@ void runStep(App& a, const json& st1) {
     SDL_Scancode sc = SDL_GetScancodeFromName(st.value("key", "").c_str());
     if (sc == SDL_SCANCODE_UNKNOWN) { DQ_WARN("test: unknown key '%s'", st.value("key", "").c_str()); return; }
     pushKey(sc, true); R.later.push_back({f + hold, [sc] { pushKey(sc, false); }});
+  } else if (op == "press") {   // press{key}: a key held down until a release step lets it go (holds that outlast a step's timing)
+    SDL_Scancode sc = SDL_GetScancodeFromName(st.value("key", "").c_str());
+    if (sc != SDL_SCANCODE_UNKNOWN) pushKey(sc, true);
+  } else if (op == "release") {   // release{key}: a key held by an earlier step let go now
+    SDL_Scancode sc = SDL_GetScancodeFromName(st.value("key", "").c_str());
+    if (sc != SDL_SCANCODE_UNKNOWN) pushKey(sc, false);
   } else if (op == "type") {
     SDL_Event e{}; e.type = SDL_TEXTINPUT; std::string t = st.value("text", "");
     std::snprintf(e.text.text, sizeof e.text.text, "%s", t.c_str()); e.text.windowID = SDL_GetWindowID(a.window);
@@ -883,6 +890,9 @@ void runStep(App& a, const json& st1) {
     if (st.contains("riftStageAtLeast") && s) { const int g = riftRec(*s->level).value("stage", 0); result(g >= st.value("riftStageAtLeast", 0), "the rift at stage " + std::to_string(g)); }
     if (st.contains("jumpRangeAtLeast") && s) result(shipJumpRange(*s->level) >= st.value("jumpRangeAtLeast", 0.0), "the jump range is " + std::to_string((int)std::lround(shipJumpRange(*s->level))) + " light-years");
     if (st.contains("orbit") && s) result(shipOrbitKey(*s->level) == st.value("orbit", std::string()), "the ship over " + st.value("orbit", std::string()) + " (over " + shipOrbitKey(*s->level) + ")");
+    if (st.contains("flyMode") && s) { const ShipFlightInfo I = shipFlightInfo(*s->level); result(flyModeName(I.mode) == st.value("flyMode", std::string()), "the ship " + st.value("flyMode", std::string()) + " (" + flyModeName(I.mode) + ", " + flyPhaseName(I.phase) + " over " + I.body + ", " + std::to_string((int)I.speed) + " b/s, " + std::to_string((int)I.altitude) + " up)"); }
+    if (st.contains("flySpeedAbove") && s) { const ShipFlightInfo I = shipFlightInfo(*s->level); result(I.speed > st.value("flySpeedAbove", 0.f), "the ship faster than " + std::to_string(st.value("flySpeedAbove", 0)) + " b/s (" + std::to_string((int)I.speed) + ")"); }
+    if (st.contains("flyPhase") && s) { const ShipFlightInfo I = shipFlightInfo(*s->level); result(flyPhaseName(I.phase) == st.value("flyPhase", std::string()), std::string("the ship's phase ") + st.value("flyPhase", std::string()) + " (" + flyPhaseName(I.phase) + ")"); }
     if (st.contains("fuel") && s) result(shipFuel(*s->level) == st.value("fuel", 0), "the ship's fuel " + std::to_string(st.value("fuel", 0)) + " (has " + std::to_string(shipFuel(*s->level)) + ")");
     if (st.contains("mods") && p) { const SuitStats S = suitOf(*p); result((int)S.mods.size() == st.value("mods", 0), "the suit's modules " + std::to_string(st.value("mods", 0)) + " (has " + std::to_string(S.mods.size()) + ", tank " + std::to_string((int)S.airMax) + " s)"); }
     if (st.contains("airMax") && p) result(std::abs(suitOf(*p).airMax - st.value("airMax", 0.f)) < 0.5f, "the helmet holds " + std::to_string((int)st.value("airMax", 0.f)) + " s of air (" + std::to_string((int)suitOf(*p).airMax) + ")");
@@ -1139,6 +1149,11 @@ void runStep(App& a, const json& st1) {
     const ivec3 b = at(st); primeFormidi(*s->level, s->world(), b.x, b.y, b.z, st.value("key", std::string("formidibomb")));
   } else if (op == "health" && p) {   // set your health ("hp", half hearts): hurt, so food can be eaten
     p->hp = clampv(st.value("hp", p->hp), 1.f, p->maxHp);
+  } else if (op == "tpRamp" && s && p) {   // tpRamp: aboard the landed ship, on its doorway's sill facing down the ramp (sim/ship_fly.h)
+    vec3 at; float yaw = 0;
+    const bool ok = shipRampTop(*s->level, at, yaw);
+    if (ok) { p->riding = 0; p->realm = REALM_SHIP; p->pos = p->prevPos = at; p->vel = vec3(0); p->yaw = yaw; p->pitch = -0.2f; p->hasFallStart = false; p->fallDist = 0; }
+    result(ok, "at the top of the ship's ramp");
   } else if (op == "view" && s) {   // view{mode}: 0 first person, 1 over the shoulder, 2 behind, 3 in front
     s->viewMode = std::clamp(st.value("mode", 0), 0, 3);
   } else if (op == "pack" && p) {   // pack{fuel?, drift?, vel?:[x,y,z]}: the worn pack's fuel, its dampening off, a push (sim/space_move.cpp)

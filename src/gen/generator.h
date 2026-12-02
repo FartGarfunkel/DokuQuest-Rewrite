@@ -39,6 +39,8 @@ public:
   virtual int spawnHeight(int wx, int wz) const { ColumnSample s; sample(wx, wz, s); return s.height + 1; }
   // where a ship sets you down on this land (a far world's: flat, open, out of any crevasse or sea); false: (0, 0) as ever
   virtual bool landingSpot(int& wx, int& wz) const { return false; }
+  // the places to find on this land whose middles lie in [x0, x1] x [z0, z1] (a far world's: gen/far_sites.h); none here
+  virtual void sitesIn(int x0, int z0, int x1, int z1, std::vector<struct FarSite>& out) const {}
   // decorations that need neighbours (trees crossing chunk edges, structures): called once all
   // 8 neighbours of a chunk exist; default none.
   virtual void populate(class World& w, Chunk& c) {}

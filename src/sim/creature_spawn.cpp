@@ -41,12 +41,14 @@ void registerSnowSentry();
 void registerExtraItems();   // sim/extra_items.cpp
 void registerDrift();      // sim/drift.cpp
 void registerShip();       // sim/ship.cpp
+void registerShipFly();    // sim/ship_fly.cpp
 void registerShipKeel();   // sim/ship_keel.cpp
 void registerStationJobs();   // sim/station_jobs.cpp
 void registerStationFolk();   // sim/station_folk.cpp
 void registerStationTraffic();   // sim/station_traffic.cpp
 void registerSpaceLife();  // sim/space_life.cpp
 void registerFarWorld();   // sim/far_world.cpp
+void registerFarSites();   // sim/far_sites.cpp
 void registerPlanetFlora();   // sim/planet_flora.cpp
 void registerShipComputers();   // sim/shipcomp.cpp
 void registerEndShulkers();
@@ -1084,12 +1086,14 @@ void registerCreatures() {
   registerExtraItems();           // sim/extra_items.cpp: steel bucket, wolf armour, label
   registerDrift();              // sim/drift.cpp: the Drift (its portal, the way there and back, its chickens)
   registerShip();               // sim/ship.cpp: the ship you start aboard, beaming down and back up
+  registerShipFly();            // sim/ship_fly.cpp: the ship flown from its helm: take-off, the air, space, the pulse drive, landing
   registerShipKeel();           // sim/ship_keel.cpp: the build zone round the hull, keel refits
   registerStationJobs();        // sim/station_jobs.cpp: the waystation's job board, its bounties counted
   registerStationFolk();        // sim/station_folk.cpp: the stations' keepers and travellers
   registerStationTraffic();     // sim/station_traffic.cpp: the traffic's touchdowns, lift-offs and thrusters
   registerSpaceLife();          // sim/space_life.cpp: the other worlds' own creatures
   registerFarWorld();           // sim/far_world.cpp: a rolled world's storms' warnings, its hazards, its boss
+  registerFarSites();           // sim/far_sites.cpp: its places found, their crates filled, the locator chain
   registerPlanetFlora();        // sim/planet_flora.cpp: their hostile plants (a tell, then the bite)
   registerShipComputers();      // sim/shipcomp.cpp: the ship computers run
   registerMoreItems(); registerEndShulkers();   // sim/end_shulkers.cpp

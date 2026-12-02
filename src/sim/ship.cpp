@@ -16,6 +16,7 @@
 #include "gen/space_bodies.h"
 #include "gen/galaxy.h"
 #include "sim/ship.h"
+#include "sim/ship_fly.h"
 #include "sim/trail.h"
 #include "sim/suit.h"
 #include "sim/station.h"
@@ -888,6 +889,7 @@ bool shipUse(UseCtx& u) {
     }
     if (glm::distance(p.pos, vec3(u.hit) + vec3(0.5f, 0.5f, 0.5f)) > 2.5f) { lv.fx->message(p.id, "Stand on the pad to beam down"); return true; }
     if (underWay(lv)) { lv.fx->message(p.id, "The teleporter is off while the ship is under way"); return true; }
+    if (!shipBeamInRange(lv)) { lv.fx->message(p.id, "The teleporter can't reach the world from out here: bring the ship nearer"); return true; }   // (free flight, far out: sim/ship_fly.h)
     if (shipField(lv)) { lv.fx->message(p.id, "Nothing under the ship to beam down to: the way out to the rocks is the airlock"); return true; }
     if (!p.carrying.is_null() && shipLevel(lv) < 4) { lv.fx->message(p.id, "The teleporter can't take what you're carrying: the cargo beam is out (repair 4)"); return true; }
     { const auto T = beamTargets(lv, p); lv.fx->message(p.id, "Beaming down to " + T[beamChoice(lv, p)].name); }
@@ -903,6 +905,7 @@ bool shipUse(UseCtx& u) {
     if (!shipWorld(lv) && !p.data.contains("ship")) { lv.fx->message(p.id, "It's silent: no ship answers"); return true; }
     if (p.realm == REALM_SHIP) { lv.fx->message(p.id, "You're aboard already"); return true; }
     if (underWay(lv)) { lv.fx->message(p.id, "No answer: the ship is under way"); return true; }
+    if (!shipBeamInRange(lv)) { lv.fx->message(p.id, "No answer: the ship is too far out"); return true; }
     if (p.realm != orbitRealm(lv)) { lv.fx->message(p.id, bodyOfRealm(p.realm) || p.realm == REALM_MAIN ? "No signal: your ship is over " + placeName(orbitKey(lv)) : "No signal reaches the ship from here"); return true; }
     if (!p.creative() && !isStationRealm(p.realm) && !isDerelictRealm(p.realm)) {   // (aboard a station or a derelict alongside, the beam reaches anywhere)
       // the beam reaches only open sky, not the depths; it won't lock with something hostile close by
