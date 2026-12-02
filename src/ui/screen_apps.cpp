@@ -18,6 +18,8 @@
 #include "sim/galaxy_view.h"
 #include "gen/space_bodies.h"
 #include "gen/ship_realm.h"
+#include "sim/way_net.h"
+#include "sim/travel.h"
 #include "core/registry.h"
 #include "world/world.h"
 #include <algorithm>
@@ -42,15 +44,16 @@ const std::vector<SApp>& siteApps(SiteKind k) {
       {SApp::Ship, SApp::Power, SApp::Repairs},                       // Holo
       {SApp::Scan, SApp::Ship},                                       // Scan
       {SApp::Fab},                                                    // Fab
-      {SApp::Stars, SApp::Nav}};                                      // StarMap (the star table)
+      {SApp::Stars, SApp::Nav},                                       // StarMap (the star table)
+      {SApp::Ways}};                                                  // Waystone (its holo)
   return A[std::clamp((int)k, 0, (int)SiteKind::Count - 1)];
 }
 const char* siteKindName(SiteKind k) {
-  static const char* N[] = {"computer", "helm-nav", "helm-status", "helm-power", "kiosk", "terminal", "power-board", "breaker", "trade", "jobs", "repair", "holo", "scan", "fab", "star-table"};
+  static const char* N[] = {"computer", "helm-nav", "helm-status", "helm-power", "kiosk", "terminal", "power-board", "breaker", "trade", "jobs", "repair", "holo", "scan", "fab", "star-table", "waystone"};
   return N[std::clamp((int)k, 0, (int)SiteKind::Count - 1)];
 }
 const char* appName(SApp a) {
-  static const char* N[] = {"RUN", "PROG", "SHIP", "POWER", "LOG", "REPAIRS", "NAV", "TRADE", "JOBS", "BREAKER", "FIX", "SCAN", "FAB", "DEBUG", "STARS"};
+  static const char* N[] = {"RUN", "PROG", "SHIP", "POWER", "LOG", "REPAIRS", "NAV", "TRADE", "JOBS", "BREAKER", "FIX", "SCAN", "FAB", "DEBUG", "STARS", "WAYS"};
   return N[(int)a];
 }
 SApp currentApp(const ScreenState& st) { const auto& A = siteApps(st.kind); return A[(size_t)std::clamp(st.app, 0, (int)A.size() - 1)]; }
@@ -63,7 +66,7 @@ const TouchTheme& siteTheme(SiteKind k) {
   switch (k) {
     case SiteKind::HelmNav: case SiteKind::Trade: case SiteKind::Jobs: return themeAzure();
     case SiteKind::HelmPower: case SiteKind::PowerBoard: case SiteKind::Breaker: return themeAmber();
-    case SiteKind::Holo: case SiteKind::Scan: case SiteKind::Fab: case SiteKind::StarMap: return themeHolo();
+    case SiteKind::Holo: case SiteKind::Scan: case SiteKind::Fab: case SiteKind::StarMap: case SiteKind::Waystone: return themeHolo();
     default: return themeGreen();
   }
 }
@@ -785,6 +788,82 @@ void appJobs(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
   }
 }
 
+
+// ---- WAYS: a waystone's holo (sim/way_net.h): every waystone you know (this land's first, then this system's, then the
+// stars' by light-years) down the left; the chosen one's card on the right, its address in the ring's glyphs; OPEN GATE
+// opens the gate beside the stone onto it (CLOSE GATE while one is open from here) ----
+// a glyph of the address ring: a few strokes on a 3 x 3 lattice (sixteen kinds)
+void drawGlyph(TouchUi& ui, vec2 c, float r, int g, u32 col) {
+  static const signed char G[16][4][4] = {
+    {{-1, -1, 1, -1}, {1, -1, 1, 1}, {1, 1, -1, 1}, {-1, 1, -1, -1}}, {{0, -1, 0, 1}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+    {{-1, -1, -1, 1}, {1, -1, 1, 1}, {0, 0, 0, 0}, {0, 0, 0, 0}},     {{-1, 1, 0, -1}, {0, -1, 1, 1}, {1, 1, -1, 1}, {0, 0, 0, 0}},
+    {{0, -1, 1, 0}, {1, 0, 0, 1}, {0, 1, -1, 0}, {-1, 0, 0, -1}},     {{-1, -1, 1, 1}, {1, -1, -1, 1}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+    {{0, 1, 0, -1}, {-1, 0, 0, -1}, {0, -1, 1, 0}, {0, 0, 0, 0}},     {{-1, -1, 0, 0}, {1, -1, 0, 0}, {0, 0, 0, 1}, {0, 0, 0, 0}},
+    {{-1, -1, 1, 1}, {-1, 1, 1, 1}, {-1, -1, 1, -1}, {0, 0, 0, 0}},   {{-1, -1, 1, -1}, {-1, 1, 1, 1}, {-1, -1, 1, 1}, {1, -1, -1, 1}},
+    {{-1, 0, 1, 0}, {0, -1, 0, 1}, {-1, -1, 1, -1}, {0, 0, 0, 0}},    {{-1, 1, 1, 1}, {0, 1, 0, -1}, {-1, -1, 0, -1}, {0, 0, 0, 0}},
+    {{-1, -1, -1, 1}, {-1, 0, 1, -1}, {-1, 0, 1, 1}, {0, 0, 0, 0}},   {{1, -1, -1, -1}, {-1, -1, -1, 1}, {-1, 1, 1, 1}, {0, 0, 0, 0}},
+    {{-1, 1, 0, -1}, {0, -1, 1, 1}, {0, 0, 0, 0}, {0, 0, 0, 0}},      {{-1, -1, 1, -1}, {0, -1, 0, 1}, {-1, 1, 1, 1}, {-1, 0, 1, 0}}};
+  ui.ring(c, vec2(r * 1.25f), col, 70);
+  for (const auto& s : G[g & 15]) {
+    if (!s[0] && !s[1] && !s[2] && !s[3]) continue;
+    ui.line(c + vec2(s[0], s[1]) * r * 0.75f, c + vec2(s[2], s[3]) * r * 0.75f, col, 255, 1.5f);
+  }
+}
+void drawAddress(TouchUi& ui, vec2 at, float w, const WayAddress& a, u32 col) {
+  if (!ui.dl) return;
+  const float step = w / 12.f, r = std::min(step * 0.36f, 6.f);
+  for (int i = 0; i < 12; i++) drawGlyph(ui, at + vec2(step * (i + 0.5f), r * 1.3f), r, a[(size_t)i], col);
+}
+void appWays(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
+  Level* lv = levelOf(c); Player* p = playerOf(c);
+  if (!lv || !p || !c.s) { header(ui, y, "WAYSTONE"); noSignal(ui, y + 20, "NO SIGNAL"); return; }
+  World& w = lv->world(p->realm);
+  const std::string here = wayIdAt(w, c.pos.x, c.pos.y, c.pos.z);
+  WayStone hs; const bool hsOk = wayStone(*lv, here, hs, p);
+  header(ui, y, upper(hsOk ? hs.name : std::string("A waystone")));
+  y += 18;
+  if (hsOk) { ui.text(vec2(M, y), upper(wayPlaceTitle(*lv, hs.place)), ui.th.dim); drawAddress(ui, vec2(ui.size.x * 0.46f, y - 2), ui.size.x * 0.54f - M, wayAddress(*lv, hs), ui.th.dim); }
+  y += 18;
+  const std::string open = wayGateTo(*lv, here);
+  const auto D = wayDests(*lv, *p, here);
+  const int n = (int)D.size();
+  st.sel = n ? std::clamp(st.sel, 0, n - 1) : 0;
+  const float colW = std::floor(ui.size.x * 0.48f), rh = 30;
+  if (!n) {
+    ui.wrap(vec2(M, y + 4), ui.size.x - 2 * M, "NO OTHER WAYSTONE KNOWN. SET ONE DOWN ON ANOTHER WORLD, OR BOARD A STATION, AND IT JOINS YOUR NETWORK.", ui.th.dim);
+    return;
+  }
+  // the places
+  const Rows r = rows(ui, st, vec2(M, y), vec2(colW, ui.size.y - M), n, rh);
+  for (int i = r.first; i < n && i < r.first + r.shown; i++) {
+    const WayDest& d = D[(size_t)i];
+    const float yy = y + (i - r.first) * rh;
+    const bool isOpen = d.s.id == open;
+    if (ui.button(TAB_ID + 50 + i, vec2(M, yy), vec2(colW - 5, yy + rh - 3), "", true, i == st.sel)) st.sel = i;
+    ui.text(vec2(M + 5, yy + 2), fit(ui, (isOpen ? "> " : "") + upper(d.s.name), colW - M - 14), isOpen ? ui.th.good : i == st.sel ? ui.th.hot : ui.th.ink);
+    const std::string where = d.blocks >= 0 ? std::to_string((int)d.blocks) + " BLOCKS" : d.ly > 0 ? lyText(d.ly) : d.ly < 0 ? std::string("FAR") : upper(d.placeTitle);
+    ui.text(vec2(M + 5, yy + 15), fit(ui, where, colW - M - 14, 0.8f), ui.th.dim, 0.8f);
+  }
+  // the chosen one's card
+  const WayDest& d = D[(size_t)st.sel];
+  const float cx = colW + 6, cw = ui.size.x - cx - M;
+  float yy = y;
+  auto line = [&](const std::string& s, u32 col) { if (yy + 14 > ui.size.y - 34) return; yy += 14.f * ui.wrap(vec2(cx, yy), cw, s, col, 1, std::max(1, (int)((ui.size.y - 34 - yy) / 14))); };
+  line(upper(d.s.name), ui.th.hot);
+  line(upper(d.placeTitle), ui.th.ink);
+  line(d.ly != 0 ? upper(d.starTitle) + (d.ly > 0 ? "  " + lyText(d.ly) : std::string()) : d.blocks >= 0 ? std::string("THIS LAND  ") + std::to_string((int)d.blocks) + " BLOCKS" : std::string("THIS SYSTEM"), ui.th.ink);
+  if (yy + 18 < ui.size.y - 34) { drawAddress(ui, vec2(cx, yy), cw, d.addr, ui.th.accent); yy += 18; }
+  line(d.cost ? "COSTS " + std::to_string(d.cost) + " LEVEL" + (d.cost > 1 ? "S" : "") : std::string("NO COST"), d.can ? ui.th.good : ui.th.warn);
+  if (!d.why.empty()) line(upper(d.why), ui.th.warn);
+  const bool isOpen = d.s.id == open;
+  const vec2 blo(cx, ui.size.y - M - 26), bhi(ui.size.x - M, ui.size.y - M);
+  if (!open.empty() && isOpen) {
+    if (ui.button(touchId("way-close"), blo, bhi, "CLOSE GATE", !c.remote, false, true) && !c.remote) { wayCloseOrSend(*lv, *p, here); note(st, ui, "GATE CLOSED"); }
+  } else if (ui.button(touchId("way-open"), blo, bhi, "OPEN GATE", d.can && !c.remote, false, true) && !c.remote) {
+    wayOpenOrSend(*lv, *p, here, d.s.id); note(st, ui, "GATE OPEN: " + upper(d.s.name));
+  }
+}
+
 }  // namespace
 
 void drawScreenApp(TouchUi& ui, ScreenState& st, AppCtx& c) {
@@ -818,6 +897,7 @@ void drawScreenApp(TouchUi& ui, ScreenState& st, AppCtx& c) {
     case SApp::Scan: appScan(ui, st, c, y); break;
     case SApp::Fab: appFab(ui, st, c, y); break;
     case SApp::Stars: appStars(ui, st, c, y); break;
+    case SApp::Ways: appWays(ui, st, c, y); break;
   }
   if (ui.time - st.noteAt < 1.6 && !st.note.empty() && ui.dl) {   // a word after a press
     const float w = ui.textWidth(st.note) + 12, x = (ui.size.x - w) * 0.5f, yy = ui.size.y * 0.5f - 10;

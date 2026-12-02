@@ -49,6 +49,7 @@ struct PartData {
   Rect rect[6];
   u32 mean = 0;
   int sheer = 0;   // Loft::sheer, as its first loft set it
+  bool tiled = false;  // Loft::tile, as its first loft set it: each face's picture kept whole (32 x 32), laid again and again
   bool glow = false;   // the rig part glows (RigPart glow / unlit): its picture's texels marked so (LOWPOLY_GLOW_TEXEL)
   std::unique_ptr<Part> obj;
 };
@@ -97,6 +98,7 @@ static void makeAtlas(PartData& D, const CreaturePics& F, vec3 boxN, float calm 
       const vec2 s = faceSize(order[i], boxN);
       Rect& r = rc[order[i]];
       r.w = std::max(1, (int)std::lround(s.x * R2 * 0.5f)); r.h = std::max(1, (int)std::lround(s.y * R2 * 0.5f));
+      if (D.tiled) r.w = r.h = PIC;   // (laid again and again: the picture whole)
       if (x + r.w > ATLAS_MAX) { x = 0; y += rowH; rowH = 0; }
       r.x = x; r.y = y; x += r.w; rowH = std::max(rowH, r.h); W = std::max(W, x);
     }
@@ -119,11 +121,11 @@ static void makeAtlas(PartData& D, const CreaturePics& F, vec3 boxN, float calm 
         for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) { const u32 q = pic[(size_t)y * PIC + x]; if (q && lum(q) < dl) { dl = lum(q); dark = q; } }
         if (dark && dl < med * 0.55f) c = dark;
       }
-      const bool clear = !c;
+      const bool clear = !c, lit = (c >> 24) == VOXEL_GLOW;   // (lit: a texel its picture marks glowing, lava in a seam: data/creature_glow.json)
       if (!c) c = D.mean;
       if (calm > 0) c = mixCol(c, D.mean, calm);   // (Build::calm: a busy picture eased toward the part's mean)
       u8* t = T->px.data() + ((size_t)(r.y + j) * T->w + r.x + i) * 4;
-      t[0] = (u8)(c & 255); t[1] = (u8)((c >> 8) & 255); t[2] = (u8)((c >> 16) & 255); t[3] = clear && D.sheer ? 0 : D.glow ? LOWPOLY_GLOW_TEXEL : 255;
+      t[0] = (u8)(c & 255); t[1] = (u8)((c >> 8) & 255); t[2] = (u8)((c >> 16) & 255); t[3] = clear && D.sheer ? 0 : D.glow || lit ? LOWPOLY_GLOW_TEXEL : 255;
     }
     if (D.sheer < 2) continue;
     // a membrane: of what is not clear, only its edge (a texel by a clear one or the face's border) and its veins (texels
@@ -219,8 +221,9 @@ void Part::loft(const Loft& L) {
   PartData& D = B.I->P[idx];
   const vec3 bmn = L.ownBox ? L.mn : mn, bmx = L.ownBox ? L.mx : mx;
   const vec3 n = glm::max(bmx - bmn, vec3(1e-3f));
-  if (!D.tex) D.sheer = L.sheer;
+  if (!D.tex) { D.sheer = L.sheer; D.tiled = L.tile > 0; }
   makeAtlas(D, picsOf(B, idx), glm::max(mx - mn, vec3(1e-3f)), B.calm);
+  const float tl = D.tiled && L.tile > 0 ? std::max(L.tile, 0.25f) : 0;   // (a picture every tl px along each face)
   const int a = clampv(L.axis, 0, 2), u = a == 0 ? 2 : 0, v = a == 1 ? 2 : 1;
   const vec3 c = (bmn + bmx) * 0.5f, h = n * 0.5f;
   const float bu = std::min(L.bevU, h[u] * 0.9f), bv = std::min(L.bevV, h[v] * 0.9f);
@@ -229,12 +232,14 @@ void Part::loft(const Loft& L) {
     std::vector<float> r{bmn[ax], bmx[ax]};
     if (bev) { r.push_back(bmn[ax] + b); r.push_back(bmx[ax] - b); }
     if (mid) r.push_back(c[ax]);
+    if (tl > 0) for (float x = bmn[ax] + tl; x < bmx[ax] - 0.05f && r.size() < 80; x += tl) r.push_back(x);   // (a cut where each picture ends)
     std::sort(r.begin(), r.end()); r.erase(std::unique(r.begin(), r.end(), [](float x, float y) { return std::fabs(x - y) < 0.01f; }), r.end());
     return r;
   };
   const std::vector<float> U = lines(u, bu), V = lines(v, bv);
   std::vector<float> T{bmn[a], bmx[a]};
   for (const Key& k : L.keys) { const float t = bmn[a] + k.t * n[a]; if (t > bmn[a] + 0.01f && t < bmx[a] - 0.01f) T.push_back(t); }
+  if (tl > 0) for (float x = bmn[a] + tl; x < bmx[a] - 0.05f && T.size() < 120; x += tl) T.push_back(x);
   std::sort(T.begin(), T.end()); T.erase(std::unique(T.begin(), T.end(), [](float x, float y) { return std::fabs(x - y) < 0.01f; }), T.end());
   const float pull = 0.5f * (1 - 0.45f * clampv(L.round, 0.f, 1.f));
   auto deform = [&](vec3 p) {
@@ -275,10 +280,21 @@ void Part::loft(const Loft& L) {
     if (q != q0) st = glm::clamp(st, vec2(0.5f / r.w, 0.5f / r.h), vec2(1 - 0.5f / r.w, 1 - 0.5f / r.h));
     return vec2(r.x + st.x * r.w, r.y + st.y * r.h);
   };
+  // laid again and again: where on its face a point of the box is, in pictures (s, t); a cell takes the picture its middle
+  // is in, its corners at that picture's edges
+  auto tileAt = [&](int f, vec3 p) {
+    const vec3 q = glm::clamp((p - bmn) / n, vec3(0), vec3(1));
+    return faceST(f, q) * faceSize(f, n) / tl;
+  };
   auto cell = [&](int f, vec3 p0, vec3 p1, vec3 p2, vec3 p3, vec3 hint) {
     const vec3 b[4] = {p0, p1, p2, p3};
     vec3 q[4]; vec2 uv[4];
     for (int i = 0; i < 4; i++) { q[i] = deform(b[i]); uv[i] = uvOf(f, b[i]); }
+    if (tl > 0) {
+      const vec2 k = glm::floor(tileAt(f, (p0 + p1 + p2 + p3) * 0.25f));
+      const Rect& r = D.rect[f];
+      for (int i = 0; i < 4; i++) { const vec2 l = glm::clamp(tileAt(f, b[i]) - k, vec2(0), vec2(1)); uv[i] = vec2(r.x + l.x * r.w, r.y + l.y * r.h); }
+    }
     quadOut(D, q, uv, 0, hint, 3);
   };
   // the four long faces
@@ -301,7 +317,7 @@ void Part::loft(const Loft& L) {
     const float at = e ? bmx[a] : bmn[a];
     const vec3 hint = AX[a] * (e ? 1.f : -1.f);
     auto P = [&](float x, float y) { vec3 p; p[a] = at; p[u] = x; p[v] = y; return p; };
-    if (L.dome[e] == 0) {
+    if (L.dome[e] == 0 && tl <= 0) {
       std::vector<vec3> ring;
       for (size_t i = 0; i + 1 < U.size(); i++) ring.push_back(P(U[i], V.front()));
       for (size_t j = 0; j + 1 < V.size(); j++) ring.push_back(P(U.back(), V[j]));
@@ -416,6 +432,7 @@ static const std::vector<lpc::Species>& speciesList() {
     lpc::dragonSpecies(v);
     lpc::smallSpecies(v);
     lpc::monsterSpecies(v);
+    lpc::guardianSpecies(v);
     return v;
   }();
   return S;
@@ -430,6 +447,7 @@ static const lpc::Species* speciesFor(const RigModel& M) {
 }
 std::string lowPolySpeciesOf(const RigModel& M) { const lpc::Species* s = speciesFor(M); return s ? s->name : ""; }
 size_t lowPolyCreatureBudget(const RigModel& M) { const lpc::Species* s = speciesFor(M); return s ? s->budget : 0; }
+bool lowPolyCreatureFor(const RigModel& M, int look) { const lpc::Species* s = speciesFor(M); return s && (look == 1 || s->always); }
 
 // every part built: its planes on the mesh grid (part space, model pixels), its picture
 static void finishParts(lpc::Build& B, LowPolyCreature& out) {

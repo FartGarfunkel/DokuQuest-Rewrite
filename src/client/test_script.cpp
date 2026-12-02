@@ -33,6 +33,7 @@
 #include "sim/chest_work.h"
 #include "sim/ship_workshop.h"
 #include "sim/ship_builder.h"
+#include "sim/ship_build_hands.h"
 #include "sim/rooms.h"
 #include "sim/station.h"
 #include "sim/shipcomp.h"
@@ -54,6 +55,7 @@
 #include "world/rug.h"
 #include "sim/magic.h"
 #include "client/test_script.h"
+#include "sim/way_net.h"
 #include "ui/world_screens.h"
 #include "sim/fabricator.h"
 #include "assets/prop_lowpoly.h"
@@ -626,6 +628,27 @@ void runStep(App& a, const json& st1) {
   } else if (op == "tpship" && p && s) {   // aboard your ship, by its pad
     const ShipLayout& L = shipLayout(shipDesignOf(*s->level));
     p->realm = REALM_SHIP; p->pos = L.stand() + vec3(0, (float)dimBase(DIM_OVERWORLD), 0); p->vel = vec3(0); p->hasFallStart = false;
+  } else if (op == "viewDocked" && p && s) {   // viewDocked{dx, dy, dz}: stand that far (blocks, the ship's own axes) off the docked ship's middle, looking at it
+    ShipAssembly A; vec3 mid, eye;
+    if (!shipAssemblyOf(*s->level, A) || A.spine.empty()) { result(false, "a docked ship to look at"); return; }
+    const float zm = (float)(A.spine.front().z + A.spine.back().z + A.spine.back().def->length) * 0.5f;
+    if (!handHullToWorld(*s->level, vec3(0, 1.5f, zm), mid) || !handHullToWorld(*s->level, vec3(st.value("dx", 14.f), 1.5f + st.value("dy", 4.f), zm + st.value("dz", 10.f)), eye)) { result(false, "the ship docked"); return; }
+    p->pos = eye - vec3(0, p->eye, 0); p->prevPos = p->pos; p->vel = vec3(0);
+    const vec3 look = glm::normalize(mid - eye);
+    p->pitch = std::asin(std::clamp(look.y, -1.f, 1.f)); p->yaw = std::atan2(-look.x, -look.z);
+  } else if (op == "aimSnap" && p && s) {   // aimSnap{i, dist}: stand dist blocks off the i'th lit place of the hands-on builder (sim/ship_build_hands.h) and look at it
+    const auto S = handSnaps(*s->level, *p);
+    const int k = st.value("i", 0) < 0 ? (int)S.size() + st.value("i", 0) : st.value("i", 0);   // (-1: the last)
+    if (k < 0 || k >= (int)S.size()) { result(false, "a lit place " + std::to_string(k) + " (" + std::to_string(S.size()) + " lit)"); return; }
+    vec3 mid; handHullToWorld(*s->level, vec3(0, 2, 0), mid);
+    vec3 d = S[(size_t)k].at - mid; d.y = 0;
+    if (glm::length(d) < 0.5f) d = vec3(1, 0, 0);
+    d = glm::normalize(d);
+    const float dist = st.value("dist", 7.f);
+    p->pos = vec3(S[(size_t)k].at.x + d.x * dist, p->pos.y, S[(size_t)k].at.z + d.z * dist); p->prevPos = p->pos; p->vel = vec3(0);
+    const vec3 look = glm::normalize(S[(size_t)k].at - (vec3(p->pos) + vec3(0, p->eye, 0)));
+    p->pitch = std::asin(std::clamp(look.y, -1.f, 1.f)); p->yaw = std::atan2(-look.x, -look.z);
+    result(true, "looking at lit place " + std::to_string(k) + " of " + std::to_string(S.size()) + ": " + S[(size_t)k].label);
   } else if (op == "aimShip" && p && s) {   // aimShip{what: breaker|pad|status|fault, key}: stand within reach of it aboard this world's ship, looking at it
     const ShipLayout& L = shipLayout(shipDesignOf(*s->level));
     const std::string what = st.value("what", std::string("fault"));
@@ -675,6 +698,12 @@ void runStep(App& a, const json& st1) {
       result(ok, "fitted the " + mod + (k >= 0 && k < (int)snaps.size() ? " on " + snaps[(size_t)k].label : std::string()) + (why.empty() ? std::string() : ": " + why));
     }
     if (st.contains("remove")) { why.clear(); const bool ok = shipBuilderRemove(lv, *p, st.value("spine", false), st.value("remove", 0), &why); result(ok, "took a module off" + (why.empty() ? std::string() : ": " + why)); }
+    if (st.contains("expectPaint") || st.contains("expectPainted")) {   // the ship's paint scheme; how many parts wear their own colour
+      ShipAssembly A; shipAssemblyOf(lv, A);
+      if (st.contains("expectPaint")) result(A.paint == st.value("expectPaint", std::string()), "the ship's paint " + (A.paint.empty() ? std::string("(bare)") : A.paint));
+      int own = 0; for (auto* L : {&A.spine, &A.mounts}) for (const PlacedModule& m : *L) own += m.params.is_object() && m.params.contains("paint");
+      if (st.contains("expectPainted")) result(own == st.value("expectPainted", 0), std::to_string(own) + " parts in their own colour");
+    }
     if (st.contains("expectSpine") || st.contains("expectMounts")) {
       ShipAssembly A; shipAssemblyOf(lv, A);
       if (st.contains("expectSpine")) result((int)A.spine.size() == st.value("expectSpine", 0), "the ship's spine " + std::to_string(A.spine.size()) + " modules");
@@ -790,6 +819,11 @@ void runStep(App& a, const json& st1) {
     d["level"] = st.value("n", 0);
   } else if (op == "expect") {
     if (st.contains("realm") && p) result(p->realm == st.value("realm", 0), "in realm " + std::to_string(st.value("realm", 0)) + " (in " + std::to_string(p->realm) + ")");
+    if (st.contains("wayGates") && s) {   // wayGates: how many waystone gates stand open in the world (sim/way_net.h); "wayPlace": the realm you're in is that place
+      const json& G = s->level->info.data.value("wayGates", json::object());
+      result((int)G.size() == st.value("wayGates", 0), "waystone gates open: " + std::to_string(G.size()) + " (want " + std::to_string(st.value("wayGates", 0)) + ")");
+    }
+    if (st.contains("wayPlace") && s && p) result(wayPlaceOfRealm(*s->level, p->realm) == st.value("wayPlace", std::string()), "at " + wayPlaceOfRealm(*s->level, p->realm) + " (want " + st.value("wayPlace", std::string()) + ")");
     if ((st.contains("feetAbove") || st.contains("feetBelow")) && p) {   // where the player's feet are (global y)
       const float y = p->pos.y, lo = st.value("feetAbove", -1e9f), hi = st.value("feetBelow", 1e9f);
       result(y > lo && y < hi, "feet at " + std::to_string(y) + " (between " + std::to_string(lo) + " and " + std::to_string(hi) + ")");

@@ -27,7 +27,7 @@ struct ShipAssembly;
 struct SpaceShip {
   int slot = 0;
   std::string cls;          // shuttle, hauler, fighter, explorer, exotic
-  int look = 0;             // its variant of its class's look (0..3)
+  int look = 0;             // its variant of its class's look (0..15: a seed of its starship family, sim/starships.h)
   bool pirate = false;
   std::string name;
   vec3 pos{0};              // blocks from your ship's place
@@ -38,7 +38,8 @@ struct SpaceShip {
 };
 // the ships round a place now (+ ahead seconds): "" or a station's key gives none (a station has its own traffic)
 std::vector<SpaceShip> spaceTraffic(const LevelInfo& info, const std::string& place, double ahead = 0);
-// a class's look: a corvette of the ship parts (its cockpit, rooms, side pieces and engine by the variant)
+// a class's look: its starship family's ship (sim/starships.h) from the look's seed; else a corvette of the ship parts (its
+// cockpit, rooms, side pieces and engine by the variant)
 bool spaceShipAssembly(const std::string& cls, int look, ShipAssembly& out);
 // the system's busyness and its classes' weights (its station's economy and conflict; a system without one: by its seed)
 int systemConflict(const LevelInfo& info, const std::string& systemKey);

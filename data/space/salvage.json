@@ -17,15 +17,19 @@
      "kinds": {
       "cockpit": 2,
       "hab": 5,
-      "wing": 6,
-      "thrusters": 7,
+      "wing": 2,
+      "booster": 2,
+      "fin_thruster": 2,
+      "drive": 4,
+      "thrusters": 3,
       "generator": 3,
       "turret": 3,
       "decoration": 1,
       "legs": 2,
-      "lift": 2,
+      "airlock": 1,
+      "lift": 1,
       "shield": 4,
-      "hopper": 1
+      "tractor": 1
      },
      "min": 1,
      "max": 2,
@@ -37,8 +41,11 @@
      "give": "parts",
      "kinds": {
       "wing": 9,
-      "decoration": 50,
-      "light": 19
+      "structure": 37,
+      "decoration": 13,
+      "connector": 19,
+      "light": 3,
+      "cargo_pod": 3
      },
      "min": 1,
      "max": 2,
@@ -142,44 +149,9 @@
      "give": "none",
      "chance": 50,
      "ref": "a locator to the next site (none of ours yet)"
-    },
-    {
-     "give": "item",
-     "item": "metal_plating",
-     "min": 2,
-     "max": 4,
-     "chance": 40,
-     "ref": "the space era's goods",
-     "itemsSpace": true
-    },
-    {
-     "give": "item",
-     "item": "data_shard",
-     "min": 1,
-     "max": 1,
-     "chance": 25,
-     "ref": "the space era's goods",
-     "itemsSpace": true
-    },
-    {
-     "give": "item",
-     "item": "fastener_kit",
-     "min": 1,
-     "max": 1,
-     "chance": 25,
-     "ref": "the space era's goods",
-     "itemsSpace": true
-    },
-    {
-     "give": "item",
-     "item": "carbon_weave",
-     "min": 1,
-     "max": 2,
-     "chance": 30,
-     "ref": "the space era's goods",
-     "itemsSpace": true
     }
-   ]
+   ],
+   "also": "little_wreck_space"
   },
   "crash_container_s": {
    "mode": "one",
@@ -241,44 +213,9 @@
      "max": 30,
      "chance": 25,
      "ref": "units"
-    },
-    {
-     "give": "item",
-     "item": "ration_crate",
-     "min": 1,
-     "max": 1,
-     "chance": 15,
-     "ref": "the space era's goods",
-     "itemsSpace": true
-    },
-    {
-     "give": "item",
-     "item": "charge_bank",
-     "min": 1,
-     "max": 1,
-     "chance": 15,
-     "ref": "the space era's goods",
-     "itemsSpace": true
-    },
-    {
-     "give": "item",
-     "item": "air_gel",
-     "min": 2,
-     "max": 2,
-     "chance": 20,
-     "ref": "the space era's goods",
-     "itemsSpace": true
-    },
-    {
-     "give": "item",
-     "item": "thermal_pack",
-     "min": 1,
-     "max": 1,
-     "chance": 12,
-     "ref": "the space era's goods",
-     "itemsSpace": true
     }
-   ]
+   ],
+   "also": "crash_container_s_space"
   },
   "crash_container_m": {
    "mode": "one",
@@ -417,15 +354,19 @@
      "kinds": {
       "cockpit": 2,
       "hab": 5,
-      "wing": 6,
-      "thrusters": 7,
+      "wing": 2,
+      "booster": 2,
+      "fin_thruster": 2,
+      "drive": 4,
+      "thrusters": 3,
       "generator": 3,
       "turret": 3,
       "decoration": 1,
       "legs": 2,
-      "lift": 2,
+      "airlock": 1,
+      "lift": 1,
       "shield": 4,
-      "hopper": 1
+      "tractor": 1
      },
      "min": 1,
      "max": 1,
@@ -437,97 +378,20 @@
      "give": "parts",
      "kinds": {
       "wing": 9,
-      "decoration": 50,
-      "light": 19
+      "structure": 37,
+      "decoration": 13,
+      "connector": 19,
+      "light": 3,
+      "cargo_pod": 3
      },
      "min": 1,
      "max": 1,
      "cockpits": true,
      "chance": 15,
      "ref": "a corvette part, cosmetic"
-    },
-    {
-     "give": "item",
-     "item": "sensor_array",
-     "min": 1,
-     "max": 1,
-     "chance": 12,
-     "ref": "the space era's goods",
-     "itemsSpace": true
-    },
-    {
-     "give": "item",
-     "item": "servo_pack",
-     "min": 1,
-     "max": 1,
-     "chance": 12,
-     "ref": "the space era's goods",
-     "itemsSpace": true
-    },
-    {
-     "give": "item",
-     "item": "spice_tin",
-     "min": 1,
-     "max": 1,
-     "chance": 12,
-     "ref": "the space era's goods",
-     "itemsSpace": true
-    },
-    {
-     "give": "item",
-     "item": "micro_chip",
-     "min": 1,
-     "max": 1,
-     "chance": 10,
-     "ref": "the space era's goods",
-     "itemsSpace": true
-    },
-    {
-     "give": "item",
-     "item": "med_patch",
-     "min": 2,
-     "max": 2,
-     "chance": 15,
-     "ref": "the space era's goods",
-     "itemsSpace": true
-    },
-    {
-     "give": "item",
-     "item": "battery_dense",
-     "min": 1,
-     "max": 2,
-     "chance": 10,
-     "ref": "the space era's goods",
-     "itemsSpace": true
-    },
-    {
-     "give": "item",
-     "item": "med_pack",
-     "min": 1,
-     "max": 1,
-     "chance": 8,
-     "ref": "the space era's goods",
-     "itemsSpace": true
-    },
-    {
-     "give": "item",
-     "item": "plasma_flask",
-     "min": 1,
-     "max": 1,
-     "chance": 3,
-     "ref": "the space era's goods",
-     "itemsSpace": true
-    },
-    {
-     "give": "item",
-     "item": "vintage_cask",
-     "min": 1,
-     "max": 1,
-     "chance": 3,
-     "ref": "the space era's goods",
-     "itemsSpace": true
     }
-   ]
+   ],
+   "also": "crash_container_m_space"
   },
   "ship_class_c": {
    "mode": "all",
@@ -790,6 +654,195 @@
      "max": 1,
      "chance": 80,
      "ref": "a tech module (its shield's)"
+    }
+   ]
+  },
+  "little_wreck_space": {
+   "mode": "one",
+   "itemsSpace": true,
+   "lines": [
+    {
+     "give": "item",
+     "item": "metal_plating",
+     "min": 2,
+     "max": 4,
+     "chance": 40,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "data_shard",
+     "min": 1,
+     "max": 1,
+     "chance": 25,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "fastener_kit",
+     "min": 1,
+     "max": 1,
+     "chance": 25,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "carbon_weave",
+     "min": 1,
+     "max": 2,
+     "chance": 30,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "none",
+     "chance": 350,
+     "ref": "nothing more",
+     "itemsSpace": true
+    }
+   ]
+  },
+  "crash_container_s_space": {
+   "mode": "one",
+   "itemsSpace": true,
+   "lines": [
+    {
+     "give": "item",
+     "item": "ration_crate",
+     "min": 1,
+     "max": 1,
+     "chance": 15,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "charge_bank",
+     "min": 1,
+     "max": 1,
+     "chance": 15,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "air_gel",
+     "min": 2,
+     "max": 2,
+     "chance": 20,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "thermal_pack",
+     "min": 1,
+     "max": 1,
+     "chance": 12,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "none",
+     "chance": 221,
+     "ref": "nothing more",
+     "itemsSpace": true
+    }
+   ]
+  },
+  "crash_container_m_space": {
+   "mode": "one",
+   "itemsSpace": true,
+   "lines": [
+    {
+     "give": "item",
+     "item": "sensor_array",
+     "min": 1,
+     "max": 1,
+     "chance": 12,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "servo_pack",
+     "min": 1,
+     "max": 1,
+     "chance": 12,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "spice_tin",
+     "min": 1,
+     "max": 1,
+     "chance": 12,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "micro_chip",
+     "min": 1,
+     "max": 1,
+     "chance": 10,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "med_patch",
+     "min": 2,
+     "max": 2,
+     "chance": 15,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "battery_dense",
+     "min": 1,
+     "max": 2,
+     "chance": 10,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "med_pack",
+     "min": 1,
+     "max": 1,
+     "chance": 8,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "plasma_flask",
+     "min": 1,
+     "max": 1,
+     "chance": 3,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "vintage_cask",
+     "min": 1,
+     "max": 1,
+     "chance": 3,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "none",
+     "chance": 154,
+     "ref": "nothing more",
+     "itemsSpace": true
     }
    ]
   }

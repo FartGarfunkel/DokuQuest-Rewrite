@@ -1,0 +1,2385 @@
+{
+ "_doc": "The starship families as part trees (tools/port/starships.py; sim/starships.h puts one together from a seed): each the reference family's slots filled with our ship parts. A variant's params: module, cut, on (cockpit, first, rooms, last, engine), face (top, belly, sides, aft); a body's rooms.",
+ "family": "starship",
+ "trees": {
+  "fighter": {
+   "slots": [
+    {
+     "slot": "cockpit",
+     "variants": [
+      {
+       "id": "c1_c1",
+       "params": {
+        "module": "cockpit_c1",
+        "cut": "c1"
+       }
+      },
+      {
+       "id": "c1_c2",
+       "params": {
+        "module": "cockpit_c1",
+        "cut": "c2"
+       }
+      },
+      {
+       "id": "c1_c3",
+       "params": {
+        "module": "cockpit_c1",
+        "cut": "c3"
+       }
+      },
+      {
+       "id": "c4_c4",
+       "params": {
+        "module": "cockpit_c4",
+        "cut": "c4"
+       }
+      },
+      {
+       "id": "c4_c5",
+       "params": {
+        "module": "cockpit_c4",
+        "cut": "c5"
+       }
+      },
+      {
+       "id": "c4_c6",
+       "params": {
+        "module": "cockpit_c4",
+        "cut": "c6"
+       }
+      },
+      {
+       "id": "e",
+       "params": {
+        "module": "cockpit_e"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "body",
+     "variants": [
+      {
+       "id": "short",
+       "params": {
+        "rooms": [
+         "hab_1x1"
+        ]
+       }
+      },
+      {
+       "id": "cabin",
+       "params": {
+        "rooms": [
+         "hab_core_1x1"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "wings",
+     "variants": [
+      {
+       "id": "wing_e",
+       "params": {
+        "module": "wing_e",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_g",
+       "params": {
+        "module": "wing_g",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_j",
+       "params": {
+        "module": "wing_j",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_k",
+       "params": {
+        "module": "wing_k",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_m",
+       "params": {
+        "module": "wing_m",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_t",
+       "params": {
+        "module": "wing_t",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_u",
+       "params": {
+        "module": "wing_u",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_v",
+       "params": {
+        "module": "wing_v",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_delta",
+       "params": {
+        "module": "wing_delta",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_blade",
+       "params": {
+        "module": "wing_blade",
+        "on": "last",
+        "face": "sides"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "engine",
+     "variants": [
+      {
+       "id": "engine_a",
+       "params": {
+        "module": "engine_a",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_b",
+       "params": {
+        "module": "engine_b",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_f",
+       "params": {
+        "module": "engine_f",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_j",
+       "params": {
+        "module": "engine_j",
+        "on": "engine",
+        "face": "aft"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "fins",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 0.5
+      },
+      {
+       "id": "bp",
+       "params": {
+        "module": "booster_p",
+        "on": "first",
+        "face": "top"
+       }
+      },
+      {
+       "id": "br",
+       "params": {
+        "module": "booster_r",
+        "on": "first",
+        "face": "top"
+       }
+      },
+      {
+       "id": "bw",
+       "params": {
+        "module": "booster_w",
+        "on": "first",
+        "face": "top"
+       }
+      },
+      {
+       "id": "bx",
+       "params": {
+        "module": "booster_x",
+        "on": "first",
+        "face": "top"
+       }
+      },
+      {
+       "id": "by",
+       "params": {
+        "module": "booster_y",
+        "on": "first",
+        "face": "top"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "guns",
+     "variants": [
+      {
+       "id": "gun_a",
+       "params": {
+        "module": "gun_a",
+        "on": "engine",
+        "face": "top"
+       }
+      },
+      {
+       "id": "gun_b",
+       "params": {
+        "module": "gun_b",
+        "on": "engine",
+        "face": "top"
+       }
+      },
+      {
+       "id": "gun_c",
+       "params": {
+        "module": "gun_c",
+        "on": "engine",
+        "face": "top"
+       }
+      },
+      {
+       "id": "gun_d",
+       "params": {
+        "module": "gun_d",
+        "on": "engine",
+        "face": "top"
+       }
+      },
+      {
+       "id": "gun_e",
+       "params": {
+        "module": "gun_e",
+        "on": "engine",
+        "face": "top"
+       }
+      },
+      {
+       "id": "gun_f",
+       "params": {
+        "module": "gun_f",
+        "on": "engine",
+        "face": "top"
+       }
+      },
+      {
+       "id": "gun_g",
+       "params": {
+        "module": "gun_g",
+        "on": "engine",
+        "face": "top"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "accessories",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 0.5
+      },
+      {
+       "id": "a_cap",
+       "params": {
+        "module": "hull_a_cap",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "b_cap",
+       "params": {
+        "module": "hull_b_cap",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "c_cap",
+       "params": {
+        "module": "hull_c_cap",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "d_cap",
+       "params": {
+        "module": "hull_d_cap",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "k_cap",
+       "params": {
+        "module": "hull_k_cap",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "m_cap",
+       "params": {
+        "module": "hull_m_cap",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "aa_cap",
+       "params": {
+        "module": "hull_aa_cap",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "s_cap",
+       "params": {
+        "module": "hull_s_cap",
+        "on": "engine",
+        "face": "sides"
+       }
+      }
+     ]
+    }
+   ],
+   "kit": "starship",
+   "rig": "fighter",
+   "version": 1
+  },
+  "hauler": {
+   "slots": [
+    {
+     "slot": "cockpit",
+     "variants": [
+      {
+       "id": "a",
+       "params": {
+        "module": "cockpit_a"
+       }
+      },
+      {
+       "id": "b",
+       "params": {
+        "module": "cockpit_b"
+       }
+      },
+      {
+       "id": "e",
+       "params": {
+        "module": "cockpit_e"
+       }
+      },
+      {
+       "id": "d",
+       "params": {
+        "module": "cockpit_d"
+       }
+      },
+      {
+       "id": "glazed_paned",
+       "params": {
+        "module": "cockpit_glazed",
+        "cut": "paned"
+       }
+      },
+      {
+       "id": "glazed_wide_panes",
+       "params": {
+        "module": "cockpit_glazed",
+        "cut": "wide_panes"
+       }
+      },
+      {
+       "id": "glazed_azure_sill",
+       "params": {
+        "module": "cockpit_glazed",
+        "cut": "azure_sill"
+       }
+      },
+      {
+       "id": "c9_bubble",
+       "params": {
+        "module": "cockpit_c9",
+        "cut": "bubble"
+       }
+      },
+      {
+       "id": "c9_c7",
+       "params": {
+        "module": "cockpit_c9",
+        "cut": "c7"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "body",
+     "variants": [
+      {
+       "id": "long",
+       "params": {
+        "rooms": [
+         "hab_1x2"
+        ]
+       }
+      },
+      {
+       "id": "long_short",
+       "params": {
+        "rooms": [
+         "hab_1x2",
+         "hab_1x1"
+        ]
+       }
+      },
+      {
+       "id": "wide",
+       "params": {
+        "rooms": [
+         "hab_2x2"
+        ]
+       }
+      },
+      {
+       "id": "bay",
+       "params": {
+        "rooms": [
+         "bay_b"
+        ]
+       }
+      },
+      {
+       "id": "two_long",
+       "params": {
+        "rooms": [
+         "hab_1x2",
+         "hab_1x2"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "wings",
+     "variants": [
+      {
+       "id": "ba",
+       "params": {
+        "module": "booster_a",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "bc",
+       "params": {
+        "module": "booster_c",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "bd",
+       "params": {
+        "module": "booster_d",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "bn",
+       "params": {
+        "module": "booster_n",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "bl",
+       "params": {
+        "module": "booster_l",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "bs",
+       "params": {
+        "module": "booster_s",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_o_0",
+       "params": {
+        "module": "wing_o_0",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_j",
+       "params": {
+        "module": "wing_j",
+        "on": "last",
+        "face": "sides"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "sub_wings",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 0.5
+      },
+      {
+       "id": "bp",
+       "params": {
+        "module": "booster_p",
+        "on": "first",
+        "face": "belly"
+       }
+      },
+      {
+       "id": "br",
+       "params": {
+        "module": "booster_r",
+        "on": "first",
+        "face": "belly"
+       }
+      },
+      {
+       "id": "bw",
+       "params": {
+        "module": "booster_w",
+        "on": "first",
+        "face": "belly"
+       }
+      },
+      {
+       "id": "bx",
+       "params": {
+        "module": "booster_x",
+        "on": "first",
+        "face": "belly"
+       }
+      },
+      {
+       "id": "by",
+       "params": {
+        "module": "booster_y",
+        "on": "first",
+        "face": "belly"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "thrusters",
+     "variants": [
+      {
+       "id": "stack",
+       "params": {
+        "module": "thrusters_stack3",
+        "on": "engine",
+        "face": "sides",
+        "cut": "stock"
+       }
+      },
+      {
+       "id": "stack_slim",
+       "params": {
+        "module": "thrusters_stack3",
+        "on": "engine",
+        "face": "sides",
+        "cut": "slim"
+       }
+      },
+      {
+       "id": "stack_long",
+       "params": {
+        "module": "thrusters_stack3",
+        "on": "engine",
+        "face": "sides",
+        "cut": "long"
+       }
+      },
+      {
+       "id": "bf",
+       "params": {
+        "module": "booster_f",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "bh",
+       "params": {
+        "module": "booster_h",
+        "on": "engine",
+        "face": "sides"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "engine",
+     "variants": [
+      {
+       "id": "engine_c",
+       "params": {
+        "module": "engine_c",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_d",
+       "params": {
+        "module": "engine_d",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_e",
+       "params": {
+        "module": "engine_e",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_g",
+       "params": {
+        "module": "engine_g",
+        "on": "engine",
+        "face": "aft"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "cargo",
+     "variants": [
+      {
+       "id": "d1",
+       "params": {
+        "module": "decor_1",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "d3",
+       "params": {
+        "module": "decor_3",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "d4",
+       "params": {
+        "module": "decor_4",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "d5",
+       "params": {
+        "module": "decor_5",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "d6",
+       "params": {
+        "module": "decor_6",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "connector_1x2_1",
+       "params": {
+        "module": "connector_1x2_1",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "connector_1x2_2",
+       "params": {
+        "module": "connector_1x2_2",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "tractor_1x1",
+       "params": {
+        "module": "tractor_1x1",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "tractor_1x2",
+       "params": {
+        "module": "tractor_1x2",
+        "on": "rooms",
+        "face": "top"
+       }
+      }
+     ],
+     "count": [
+      1,
+      2
+     ]
+    },
+    {
+     "slot": "hull",
+     "variants": [
+      {
+       "id": "cowl",
+       "params": {
+        "module": "cowl_raked",
+        "on": "engine",
+        "face": "top",
+        "cut": "raked"
+       }
+      },
+      {
+       "id": "cowl_low",
+       "params": {
+        "module": "cowl_raked",
+        "on": "engine",
+        "face": "top",
+        "cut": "low"
+       }
+      },
+      {
+       "id": "cowl_tall",
+       "params": {
+        "module": "cowl_raked",
+        "on": "engine",
+        "face": "top",
+        "cut": "tall"
+       }
+      }
+     ]
+    }
+   ],
+   "kit": "starship",
+   "rig": "hauler",
+   "version": 1
+  },
+  "explorer": {
+   "slots": [
+    {
+     "slot": "cockpit",
+     "variants": [
+      {
+       "id": "c9_bubble",
+       "params": {
+        "module": "cockpit_c9",
+        "cut": "bubble"
+       }
+      },
+      {
+       "id": "c9_c7",
+       "params": {
+        "module": "cockpit_c9",
+        "cut": "c7"
+       }
+      },
+      {
+       "id": "c9_c8",
+       "params": {
+        "module": "cockpit_c9",
+        "cut": "c8"
+       }
+      },
+      {
+       "id": "d",
+       "params": {
+        "module": "cockpit_d"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "body",
+     "variants": [
+      {
+       "id": "long",
+       "params": {
+        "rooms": [
+         "hab_1x2"
+        ]
+       }
+      },
+      {
+       "id": "two_short",
+       "params": {
+        "rooms": [
+         "hab_1x1",
+         "hab_1x1"
+        ]
+       }
+      },
+      {
+       "id": "long_short",
+       "params": {
+        "rooms": [
+         "hab_1x2",
+         "hab_1x1"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "wings",
+     "variants": [
+      {
+       "id": "wing_k",
+       "params": {
+        "module": "wing_k",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_m",
+       "params": {
+        "module": "wing_m",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_i",
+       "params": {
+        "module": "wing_i",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_o_1",
+       "params": {
+        "module": "wing_o_1",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_v",
+       "params": {
+        "module": "wing_v",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_u",
+       "params": {
+        "module": "wing_u",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_e",
+       "params": {
+        "module": "wing_e",
+        "on": "last",
+        "face": "sides"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "engine",
+     "variants": [
+      {
+       "id": "engine_h",
+       "params": {
+        "module": "engine_h",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_c",
+       "params": {
+        "module": "engine_c",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_i",
+       "params": {
+        "module": "engine_i",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_f",
+       "params": {
+        "module": "engine_f",
+        "on": "engine",
+        "face": "aft"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "canopy_accessories",
+     "variants": [
+      {
+       "id": "d7",
+       "params": {
+        "module": "decor_7",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "d15",
+       "params": {
+        "module": "decor_15",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "d9",
+       "params": {
+        "module": "decor_9",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "d18",
+       "params": {
+        "module": "decor_18",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "scanner_dish",
+       "params": {
+        "module": "scanner_dish",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "scanner_array",
+       "params": {
+        "module": "scanner_array",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "scanner_radome",
+       "params": {
+        "module": "scanner_radome",
+        "on": "rooms",
+        "face": "top"
+       }
+      }
+     ],
+     "count": [
+      1,
+      2
+     ]
+    },
+    {
+     "slot": "fairings",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 0.5
+      },
+      {
+       "id": "j",
+       "params": {
+        "module": "hull_j",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "r",
+       "params": {
+        "module": "hull_r",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "s",
+       "params": {
+        "module": "hull_s",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "i_cap",
+       "params": {
+        "module": "hull_i_cap",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "j_cap",
+       "params": {
+        "module": "hull_j_cap",
+        "on": "engine",
+        "face": "sides"
+       }
+      }
+     ]
+    }
+   ],
+   "kit": "starship",
+   "rig": "explorer",
+   "version": 1
+  },
+  "shuttle": {
+   "slots": [
+    {
+     "slot": "cockpit",
+     "variants": [
+      {
+       "id": "d",
+       "params": {
+        "module": "cockpit_d"
+       }
+      },
+      {
+       "id": "a",
+       "params": {
+        "module": "cockpit_a"
+       }
+      },
+      {
+       "id": "b",
+       "params": {
+        "module": "cockpit_b"
+       }
+      },
+      {
+       "id": "glazed_paned",
+       "params": {
+        "module": "cockpit_glazed",
+        "cut": "paned"
+       }
+      },
+      {
+       "id": "glazed_wide_panes",
+       "params": {
+        "module": "cockpit_glazed",
+        "cut": "wide_panes"
+       }
+      },
+      {
+       "id": "c9_bubble",
+       "params": {
+        "module": "cockpit_c9",
+        "cut": "bubble"
+       }
+      },
+      {
+       "id": "c1_side2",
+       "params": {
+        "module": "cockpit_c1",
+        "cut": "side2"
+       }
+      },
+      {
+       "id": "c4_side2",
+       "params": {
+        "module": "cockpit_c4",
+        "cut": "side2"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "body",
+     "variants": [
+      {
+       "id": "cabin",
+       "params": {
+        "rooms": [
+         "hab_core_1x1"
+        ]
+       }
+      },
+      {
+       "id": "ring",
+       "params": {
+        "rooms": [
+         "hab_core"
+        ]
+       }
+      },
+      {
+       "id": "cabin_walk",
+       "params": {
+        "rooms": [
+         "hab_core_1x1",
+         "hab_1x1"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "wings",
+     "variants": [
+      {
+       "id": "swept",
+       "params": {
+        "module": "wing_swept",
+        "on": "engine",
+        "face": "sides",
+        "cut": "swept"
+       }
+      },
+      {
+       "id": "swept_short",
+       "params": {
+        "module": "wing_swept",
+        "on": "engine",
+        "face": "sides",
+        "cut": "short"
+       }
+      },
+      {
+       "id": "swept_drooped",
+       "params": {
+        "module": "wing_swept",
+        "on": "engine",
+        "face": "sides",
+        "cut": "drooped"
+       }
+      },
+      {
+       "id": "wing_o_2",
+       "params": {
+        "module": "wing_o_2",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_j",
+       "params": {
+        "module": "wing_j",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "bb",
+       "params": {
+        "module": "booster_b",
+        "on": "engine",
+        "face": "sides"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "engine",
+     "variants": [
+      {
+       "id": "engine_a",
+       "params": {
+        "module": "engine_a",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_b",
+       "params": {
+        "module": "engine_b",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_e",
+       "params": {
+        "module": "engine_e",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_f",
+       "params": {
+        "module": "engine_f",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_g",
+       "params": {
+        "module": "engine_g",
+        "on": "engine",
+        "face": "aft"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "accessories",
+     "variants": [
+      {
+       "id": "deco_antennae",
+       "params": {
+        "module": "deco_antennae",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "deco_vents",
+       "params": {
+        "module": "deco_vents",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "deco_pipes",
+       "params": {
+        "module": "deco_pipes",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "deco_greebles",
+       "params": {
+        "module": "deco_greebles",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "d2",
+       "params": {
+        "module": "decor_2",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "d11",
+       "params": {
+        "module": "decor_11",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "d12",
+       "params": {
+        "module": "decor_12",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "d13",
+       "params": {
+        "module": "decor_13",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "d14",
+       "params": {
+        "module": "decor_14",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "shield_a",
+       "params": {
+        "module": "shield_a",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "reactor_0",
+       "params": {
+        "module": "reactor_0",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "reactor_1",
+       "params": {
+        "module": "reactor_1",
+        "on": "rooms",
+        "face": "top"
+       }
+      }
+     ],
+     "count": [
+      1,
+      2
+     ]
+    },
+    {
+     "slot": "hull",
+     "variants": [
+      {
+       "id": "none",
+       "weight": 0.5
+      },
+      {
+       "id": "a",
+       "params": {
+        "module": "hull_a",
+        "on": "engine",
+        "face": "top"
+       }
+      },
+      {
+       "id": "c",
+       "params": {
+        "module": "hull_c",
+        "on": "engine",
+        "face": "top"
+       }
+      },
+      {
+       "id": "e",
+       "params": {
+        "module": "hull_e",
+        "on": "engine",
+        "face": "top"
+       }
+      },
+      {
+       "id": "g",
+       "params": {
+        "module": "hull_g",
+        "on": "engine",
+        "face": "top"
+       }
+      },
+      {
+       "id": "h",
+       "params": {
+        "module": "hull_h",
+        "on": "engine",
+        "face": "top"
+       }
+      },
+      {
+       "id": "l",
+       "params": {
+        "module": "hull_l",
+        "on": "engine",
+        "face": "top"
+       }
+      },
+      {
+       "id": "n",
+       "params": {
+        "module": "hull_n",
+        "on": "engine",
+        "face": "top"
+       }
+      }
+     ]
+    }
+   ],
+   "kit": "starship",
+   "rig": "shuttle",
+   "version": 1
+  },
+  "solar": {
+   "slots": [
+    {
+     "slot": "cockpit",
+     "variants": [
+      {
+       "id": "c4_c4",
+       "params": {
+        "module": "cockpit_c4",
+        "cut": "c4"
+       }
+      },
+      {
+       "id": "c4_c5",
+       "params": {
+        "module": "cockpit_c4",
+        "cut": "c5"
+       }
+      },
+      {
+       "id": "c4_c6",
+       "params": {
+        "module": "cockpit_c4",
+        "cut": "c6"
+       }
+      },
+      {
+       "id": "c9_bubble",
+       "params": {
+        "module": "cockpit_c9",
+        "cut": "bubble"
+       }
+      },
+      {
+       "id": "e",
+       "params": {
+        "module": "cockpit_e"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "body",
+     "variants": [
+      {
+       "id": "slim",
+       "params": {
+        "rooms": [
+         "hab_1x1"
+        ]
+       }
+      },
+      {
+       "id": "long",
+       "params": {
+        "rooms": [
+         "hab_1x2"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "sails",
+     "variants": [
+      {
+       "id": "folding",
+       "params": {
+        "module": "wing_i",
+        "on": "last",
+        "face": "sides"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "wings",
+     "variants": [
+      {
+       "id": "wing_t",
+       "params": {
+        "module": "wing_t",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_u",
+       "params": {
+        "module": "wing_u",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_v",
+       "params": {
+        "module": "wing_v",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_g",
+       "params": {
+        "module": "wing_g",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_e",
+       "params": {
+        "module": "wing_e",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_o_1",
+       "params": {
+        "module": "wing_o_1",
+        "on": "engine",
+        "face": "sides"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "tips",
+     "variants": [
+      {
+       "id": "bp",
+       "params": {
+        "module": "booster_p",
+        "on": "first",
+        "face": "top"
+       }
+      },
+      {
+       "id": "br",
+       "params": {
+        "module": "booster_r",
+        "on": "first",
+        "face": "top"
+       }
+      },
+      {
+       "id": "bw",
+       "params": {
+        "module": "booster_w",
+        "on": "first",
+        "face": "top"
+       }
+      },
+      {
+       "id": "bx",
+       "params": {
+        "module": "booster_x",
+        "on": "first",
+        "face": "top"
+       }
+      },
+      {
+       "id": "by",
+       "params": {
+        "module": "booster_y",
+        "on": "first",
+        "face": "top"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "engine",
+     "variants": [
+      {
+       "id": "engine_j",
+       "params": {
+        "module": "engine_j",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_a",
+       "params": {
+        "module": "engine_a",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_f",
+       "params": {
+        "module": "engine_f",
+        "on": "engine",
+        "face": "aft"
+       }
+      }
+     ]
+    }
+   ],
+   "kit": "starship",
+   "rig": "solar",
+   "version": 1
+  },
+  "exotic": {
+   "slots": [
+    {
+     "slot": "cockpit",
+     "variants": [
+      {
+       "id": "c9_bubble",
+       "params": {
+        "module": "cockpit_c9",
+        "cut": "bubble"
+       }
+      },
+      {
+       "id": "c9_c7",
+       "params": {
+        "module": "cockpit_c9",
+        "cut": "c7"
+       }
+      },
+      {
+       "id": "e",
+       "params": {
+        "module": "cockpit_e"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "body",
+     "variants": [
+      {
+       "id": "squid",
+       "params": {
+        "rooms": [
+         "hab_1x1"
+        ]
+       }
+      },
+      {
+       "id": "royal",
+       "params": {
+        "rooms": [
+         "hab_2x2"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "wings",
+     "variants": [
+      {
+       "id": "wing_o_1",
+       "params": {
+        "module": "wing_o_1",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_m",
+       "params": {
+        "module": "wing_m",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_t",
+       "params": {
+        "module": "wing_t",
+        "on": "last",
+        "face": "sides"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "top_wing",
+     "variants": [
+      {
+       "id": "ae_cap",
+       "params": {
+        "module": "hull_ae_cap",
+        "on": "first",
+        "face": "top"
+       }
+      },
+      {
+       "id": "ag_cap",
+       "params": {
+        "module": "hull_ag_cap",
+        "on": "first",
+        "face": "top"
+       }
+      },
+      {
+       "id": "ad_cap",
+       "params": {
+        "module": "hull_ad_cap",
+        "on": "first",
+        "face": "top"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "engine",
+     "variants": [
+      {
+       "id": "engine_i",
+       "params": {
+        "module": "engine_i",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_j",
+       "params": {
+        "module": "engine_j",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_h",
+       "params": {
+        "module": "engine_h",
+        "on": "engine",
+        "face": "aft"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "fins",
+     "variants": [
+      {
+       "id": "ab_cap",
+       "params": {
+        "module": "hull_ab_cap",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "f_cap",
+       "params": {
+        "module": "hull_f_cap",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "m_cap",
+       "params": {
+        "module": "hull_m_cap",
+        "on": "engine",
+        "face": "sides"
+       }
+      }
+     ]
+    }
+   ],
+   "kit": "starship",
+   "rig": "exotic",
+   "version": 1
+  },
+  "living": {
+   "slots": [
+    {
+     "slot": "cockpit",
+     "variants": [
+      {
+       "id": "c9_bubble",
+       "params": {
+        "module": "cockpit_c9",
+        "cut": "bubble"
+       }
+      },
+      {
+       "id": "c9_c7",
+       "params": {
+        "module": "cockpit_c9",
+        "cut": "c7"
+       }
+      },
+      {
+       "id": "c9_c8",
+       "params": {
+        "module": "cockpit_c9",
+        "cut": "c8"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "body",
+     "variants": [
+      {
+       "id": "short",
+       "params": {
+        "rooms": [
+         "hab_1x1"
+        ]
+       }
+      },
+      {
+       "id": "long",
+       "params": {
+        "rooms": [
+         "hab_1x2"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "top_hat",
+     "variants": [
+      {
+       "id": "d19",
+       "params": {
+        "module": "decor_19",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "d20",
+       "params": {
+        "module": "decor_20",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "d21",
+       "params": {
+        "module": "decor_21",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "d22",
+       "params": {
+        "module": "decor_22",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "reactor_6_1",
+       "params": {
+        "module": "reactor_6_1",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "ap",
+       "params": {
+        "module": "hull_ap",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "am_cap",
+       "params": {
+        "module": "hull_am_cap",
+        "on": "rooms",
+        "face": "top"
+       }
+      },
+      {
+       "id": "an_cap",
+       "params": {
+        "module": "hull_an_cap",
+        "on": "rooms",
+        "face": "top"
+       }
+      }
+     ],
+     "count": [
+      1,
+      2
+     ]
+    },
+    {
+     "slot": "feet",
+     "variants": [
+      {
+       "id": "crawler",
+       "params": {
+        "module": "legs_crawler",
+        "on": "engine",
+        "face": "belly",
+        "cut": "stock"
+       }
+      },
+      {
+       "id": "crawler_fwd",
+       "params": {
+        "module": "legs_crawler",
+        "on": "engine",
+        "face": "belly",
+        "cut": "forward"
+       }
+      },
+      {
+       "id": "pods",
+       "params": {
+        "module": "legs_pods",
+        "on": "engine",
+        "face": "belly",
+        "cut": "stock"
+       }
+      },
+      {
+       "id": "pods_narrow",
+       "params": {
+        "module": "legs_pods",
+        "on": "engine",
+        "face": "belly",
+        "cut": "narrow"
+       }
+      },
+      {
+       "id": "squat",
+       "params": {
+        "module": "legs_squat",
+        "on": "engine",
+        "face": "belly"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "back_pedals",
+     "variants": [
+      {
+       "id": "am_cap",
+       "params": {
+        "module": "hull_am_cap",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "an_cap",
+       "params": {
+        "module": "hull_an_cap",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "ap",
+       "params": {
+        "module": "hull_ap",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "ae_cap",
+       "params": {
+        "module": "hull_ae_cap",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "af_cap",
+       "params": {
+        "module": "hull_af_cap",
+        "on": "engine",
+        "face": "sides"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "engine",
+     "variants": [
+      {
+       "id": "engine_i",
+       "params": {
+        "module": "engine_i",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_g",
+       "params": {
+        "module": "engine_g",
+        "on": "engine",
+        "face": "aft"
+       }
+      }
+     ]
+    }
+   ],
+   "kit": "starship",
+   "rig": "living",
+   "version": 1
+  },
+  "interceptor": {
+   "slots": [
+    {
+     "slot": "cockpit",
+     "variants": [
+      {
+       "id": "e",
+       "params": {
+        "module": "cockpit_e"
+       }
+      },
+      {
+       "id": "b",
+       "params": {
+        "module": "cockpit_b"
+       }
+      },
+      {
+       "id": "c4_c4",
+       "params": {
+        "module": "cockpit_c4",
+        "cut": "c4"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "body",
+     "variants": [
+      {
+       "id": "short",
+       "params": {
+        "rooms": [
+         "hab_1x1"
+        ]
+       }
+      },
+      {
+       "id": "long",
+       "params": {
+        "rooms": [
+         "hab_1x2"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "skirting",
+     "variants": [
+      {
+       "id": "t_rim",
+       "params": {
+        "module": "hull_t_rim",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "u_rim",
+       "params": {
+        "module": "hull_u_rim",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "v_rim",
+       "params": {
+        "module": "hull_v_rim",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "w_rim",
+       "params": {
+        "module": "hull_w_rim",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "x_rim",
+       "params": {
+        "module": "hull_x_rim",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "y_rim",
+       "params": {
+        "module": "hull_y_rim",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "z_rim",
+       "params": {
+        "module": "hull_z_rim",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "ah_rim",
+       "params": {
+        "module": "hull_ah_rim",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "ai_rim",
+       "params": {
+        "module": "hull_ai_rim",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "aj_rim",
+       "params": {
+        "module": "hull_aj_rim",
+        "on": "last",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "ak_rim",
+       "params": {
+        "module": "hull_ak_rim",
+        "on": "last",
+        "face": "sides"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "tips",
+     "variants": [
+      {
+       "id": "bp",
+       "params": {
+        "module": "booster_p",
+        "on": "first",
+        "face": "top"
+       }
+      },
+      {
+       "id": "br",
+       "params": {
+        "module": "booster_r",
+        "on": "first",
+        "face": "top"
+       }
+      },
+      {
+       "id": "bw",
+       "params": {
+        "module": "booster_w",
+        "on": "first",
+        "face": "top"
+       }
+      },
+      {
+       "id": "bx",
+       "params": {
+        "module": "booster_x",
+        "on": "first",
+        "face": "top"
+       }
+      },
+      {
+       "id": "by",
+       "params": {
+        "module": "booster_y",
+        "on": "first",
+        "face": "top"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "type",
+     "variants": [
+      {
+       "id": "wing_v",
+       "params": {
+        "module": "wing_v",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_u",
+       "params": {
+        "module": "wing_u",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_g",
+       "params": {
+        "module": "wing_g",
+        "on": "engine",
+        "face": "sides"
+       }
+      },
+      {
+       "id": "wing_t",
+       "params": {
+        "module": "wing_t",
+        "on": "engine",
+        "face": "sides"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "flames",
+     "variants": [
+      {
+       "id": "engine_b",
+       "params": {
+        "module": "engine_b",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_j",
+       "params": {
+        "module": "engine_j",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_e",
+       "params": {
+        "module": "engine_e",
+        "on": "engine",
+        "face": "aft"
+       }
+      },
+      {
+       "id": "engine_a",
+       "params": {
+        "module": "engine_a",
+        "on": "engine",
+        "face": "aft"
+       }
+      }
+     ]
+    },
+    {
+     "slot": "guns",
+     "variants": [
+      {
+       "id": "gun_c",
+       "params": {
+        "module": "gun_c",
+        "on": "engine",
+        "face": "top"
+       }
+      },
+      {
+       "id": "gun_e",
+       "params": {
+        "module": "gun_e",
+        "on": "engine",
+        "face": "top"
+       }
+      },
+      {
+       "id": "gun_g",
+       "params": {
+        "module": "gun_g",
+        "on": "engine",
+        "face": "top"
+       }
+      }
+     ]
+    }
+   ],
+   "kit": "starship",
+   "rig": "interceptor",
+   "version": 1
+  }
+ }
+}

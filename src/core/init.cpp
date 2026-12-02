@@ -2,6 +2,7 @@
 #include "core/registry.h"
 #include "world/carve_forms.h"
 #include "sim/boss_kit.h"
+#include "sim/way_net.h"
 
 namespace dq {
 
@@ -22,7 +23,9 @@ bool initCore(const CoreOptions& o) {
   registerSpacePlaces();   // asteroid fields mined by hand, derelicts, traffic and pirates (sim/space_places.h)
   registerSpaceBasics();   // the four basics from every world off home (sim/space_basics.cpp)
   registerShipBuilder();   // the station workshop's builder (sim/ship_builder.h)
+  registerHandBuilder();   // ... and by hand at the build pad (sim/ship_build_hands.h)
   registerPortals();
+  registerWayNet();       // the waystones' network across the universe: gates with live windows (sim/way_net.h)
   registerMagic();
   registerContent();
   registerGlue();   // moving structures: glue between faces (sim/glue.h)

@@ -136,6 +136,8 @@ const Built& station() {
     // ---- the build pad (pad 2, the back left): your ship sits there; the ship workshop's terminal and the arrival pad by it
     set(STATION_PAD_X, D, STATION_PAD_Z, B("teleporter_pad"));
     set(STATION_PAD_X - 3, D, STATION_PAD_Z, B("sk_workshop_terminal"), 0);
+    set(STATION_PAD_X - 5, D, STATION_PAD_Z, B("sk_holo_shelf"), 0);   // (the shelf of parts: the pad's builder by hand, sim/ship_build_hands.h)
+    set(STATION_PAD_X - 7, D, STATION_PAD_Z, B("sk_paint_rack"), 0);   // (the paint rack: the ship's paint, sim/ship_paint.h)
     // ---- the concourse: three trade terminals facing the hangar, the job board, benches, plants and lamps
     for (int x : {-3, 0, 3}) set(x, D, 28, B("trade_terminal"), 2);
     set(12, D + 1, ST_CONC_Z1 - 2, B("job_board"), 2);
@@ -143,6 +145,9 @@ const Built& station() {
     for (int x : {-20, -8, 7, 19}) set(x, D, 25, B("sk_plant_pot"));
     for (int x : {-18, 17}) set(x, D, 40, B("sk_standing_lamp"));
     for (int x : {-30, 29}) for (int z : {39, 43}) set(x, RY, z, B("sk_plant_pot"));
+    // the station's waystone, its gate opening beside it (sim/way_net.h): every station is in the network
+    set(ST_WAYSTONE_X, D, ST_WAYSTONE_Z, B("waystone"), ST_WAYSTONE_FACING); set(ST_WAYSTONE_X, D + 1, ST_WAYSTONE_Z, B("waystone_upper"), ST_WAYSTONE_FACING);
+    b.entities[{ST_WAYSTONE_X, D, ST_WAYSTONE_Z}] = {{"type", "waystone"}, {"station", true}, {"name", "Station Waystone"}};
     for (int x : {-20, 19}) set(x, RY, 42, B("sk_bench"), 2);
     // ---- the side rooms
     auto roomMid = [&](int s, int zc) { return ivec3(s > 0 ? ST_ROOM_X0 + ST_ROOM_W / 2 : -ST_ROOM_X0 - ST_ROOM_W / 2, RY, zc); };

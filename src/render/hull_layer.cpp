@@ -44,6 +44,7 @@ public:
   explicit HullLayer(App* a) : app(a) {}
   const char* name() const override { return "ship hull"; }
   int order() const override { return 110; }
+  bool anyRealm() const override { return true; }   // (a portal's window into the ship's realm: its rooms' outside and modules)
   void update(GameSession& s, double dt) override {
     if (!model) return;
     deploy = std::clamp(deploy + (landed ? 1.f : -1.f) * (float)dt / 2.2f, 0.f, 1.f);
@@ -52,12 +53,15 @@ public:
   }
   void drawOpaque(GameSession& s, const FrameCtx& f) override {
     visible = false;
-    if (!s.player || f.portalDepth > 0) { model = nullptr; return; }
-    // aboard: round its rooms where they are; in a world the ship flies in or stands on: at its pose there (sim/ship_fly.h)
+    if (!s.player) { model = nullptr; return; }
+    // aboard: round its rooms where they are; in a world the ship flies in or stands on: at its pose there (sim/ship_fly.h).
+    // The realm the frame looks into: the player's own, or a portal window's (a waystone's gate aboard, or onto the land
+    // where the ship stands)
     const ShipPose pose = shipPoseDrawn(*s.level, nowSeconds());
     ShipXform X;
-    const bool aboard = s.player->realm == REALM_SHIP, outside = !aboard && shipOuterXform(*s.level, X, &pose) && X.realm == s.player->realm;
-    if (!aboard && !outside) { model = nullptr; return; }
+    const int realm = f.cam.realm;
+    const bool aboard = realm == REALM_SHIP, outside = !aboard && shipOuterXform(*s.level, X, &pose) && X.realm == realm;
+    if (!aboard && !outside) { if (f.portalDepth == 0) model = nullptr; return; }
     if (frameNo++ % 60 == 0 || design.empty()) {   // (the rule shipAssembly shows another assembly's outside: a showcase of parts on the test pad)
       design = shipDesignOf(*s.level);
       const json& rules = s.level->info.rules;
@@ -250,14 +254,14 @@ private:
     }
     auto add = [&](const hull::Quad& q, Part& P) {
       const vec3 n = q.normal();
-      const u32 col = hull::matColour(q.mat);
+      const u32 col = q.paint && (hull::matGlows(q.mat) || (q.mat < hull::hullMaterialCount() && hull::matTile(q.mat))) ? (q.paint & 0xFFFFFFu) : hull::matColour(q.mat);   // (its paint: sim/ship_paint.h)
       const bool glow = hull::matGlows(q.mat), flat = !glow && (q.mat >= layer.size() || layer[q.mat] < 0);
       for (int k = 0; k < 4; k++) {
         HV h{};
         h.x = q.p[k].x; h.y = q.p[k].y; h.z = q.p[k].z; h.u = q.uv[k].x; h.v = q.uv[k].y;
         h.layer = (float)std::max(0, q.mat < layer.size() ? layer[q.mat] : 0); h.shade = q.shade[k];
         h.col[0] = (u8)(col & 255); h.col[1] = (u8)((col >> 8) & 255); h.col[2] = (u8)((col >> 16) & 255);
-        h.col[3] = glow ? 255 : flat ? 128 : q.mat < room.size() && room[q.mat] ? 26 : 0;   // (26: a room's face)
+        h.col[3] = glow ? 255 : flat ? 128 : q.mat < room.size() && room[q.mat] ? 26 : q.paint ? 8 : 0;   // (26: a room's face; 8: a painted plate)
         h.light[0] = 255; h.light[1] = 0;
         P.v.push_back(h);
         P.c.push_back(ivec3(glm::floor(q.p[k] + n * 0.45f)));   // (the cell its face looks into)

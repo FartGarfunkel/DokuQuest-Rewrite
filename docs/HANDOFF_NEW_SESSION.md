@@ -216,8 +216,11 @@ planet_life.py, life_kit.py (then **creature_joins.py**), home_flora.py, items_l
 items_lowpoly_consumables.py (re-run both after any items change), oxygen_tethers.py, station_kit.py, tech_chips.py,
 clothes_items.py, village_life.py, procgen_palettes.py, space_keels.py, space_flight.py, fragments.py (after
 planet_life.py; then the two low-poly item scripts and creature_joins.py), items_space.py (after station_kit.py,
-ship_salvage.py, space_places_kit.py, multitools.py and fragments.py; then the two low-poly item scripts). The reference's
-money is turned into coins at one scale everywhere: tools/port/money.py (2,500 units or 10 nanites a coin).
+ship_salvage.py, space_places_kit.py, multitools.py and fragments.py; then the two low-poly item scripts), ship_fittings.py
+(after station_kit.py and items_space.py: the ship's interior fittings and the build pad's holo shelf), starships.py
+(data/parts/starship.json), ship_paint.py (data/space/ship_paint.json); after ship_salvage.py, items_space.py's
+market_and_stalls step puts its loot lines back. The reference's money is turned into coins at one scale everywhere: tools/port/money.py (2,500
+units or 10 nanites a coin).
 
 **Merge:** `git merge --no-ff <branch>` into smooth-world in its worktree; resolve; build; run the key suites; commit.
 Code conflicts so far were always "both sides added lines" — keep both.

@@ -24,6 +24,7 @@
 #include "sim/ship_builder.h"
 #include "sim/ship.h"
 #include "sim/ship_salvage.h"
+#include "sim/starships.h"
 #include <map>
 #include <tuple>
 #include <cstdio>
@@ -227,8 +228,7 @@ int main(int argc, char** argv) {
         auto key = [](const Quad& q) { char b[160]; snprintf(b, sizeof b, "%.3f %.3f %.3f %.3f %.3f %.3f %d", q.p[0].x, q.p[0].y, q.p[0].z, q.p[2].x, q.p[2].y, q.p[2].z, (int)q.mat); return std::string(b); };
         std::multiset<std::string> hostQ; for (const Quad& q : MA->quads) hostQ.insert(key(q));
         Section sec; sec.z0 = 0.f; sec.z1 = (float)h.def->length; sec.o = outlineOf(h.params); sec.def = h.def;
-        vec3 moff(0); if (d->params.contains("offset") && d->params["offset"].size() >= 3) moff = vec3(d->params["offset"][0].get<float>(), d->params["offset"][1].get<float>(), d->params["offset"][2].get<float>());
-        const mat4 inv = glm::inverse(measuredMountFrame(sec, face) * glm::translate(mat4(1), moff));
+        const mat4 inv = glm::inverse(measuredMountFrame(sec, face) * measuredCutLocal(d->params, G));
         const vec3 off(0.5f, (float)SHIP_DECK_Y, 0.f);
         std::vector<Tri> T; int plumes = 0;
         for (const Quad& q : MB->quads) {
@@ -315,8 +315,8 @@ int main(int argc, char** argv) {
       }
       // (a module measured from the reference and drawn inside and out, its room and its glass, or a mount measured into its
       // many parts: up to 12000)
-      // (the reference's biggest boosters, measured, plated a cell at a time: up to 14000)
-      const size_t budget = d->build == "measured_mount" ? 14000 : d->params.contains("shape") ? 12000 : 8000;
+      // (the reference's biggest boosters, measured, plated a cell at a time: up to 15000)
+      const size_t budget = d->build == "measured_mount" ? 15000 : d->params.contains("shape") ? 12000 : 8000;
       check(why.empty() && own > 20 && own <= budget, tag + ": builds on the bench, " + std::to_string(own) + " triangles of its own" + (why.empty() ? "" : " (" + why + ")"));
       check(bad == 0 && unpainted == 0 && offCell == 0, tag + ": every plane sound and painted, plates a cell each (" + std::to_string(bad) + " bad, " + std::to_string(unpainted) + " unpainted, " + std::to_string(offCell) + " off their cell)");
       check(full->farTriangles() > 0 && full->farTriangles() < full->triangles(), tag + ": a cheaper far silhouette (" + std::to_string(full->farTriangles()) + ")");
@@ -665,6 +665,59 @@ int main(int argc, char** argv) {
     for (const PlacedModule& m : A.spine) meshed &= m.params.contains("shape");
     check((faces > 200 || meshed) && covered == faces, std::string(design) + ": its outside covers its frame ring (" + std::to_string(covered) + " of " + std::to_string(faces) + " faces" + (bare.empty() ? "" : ";" + bare) + ")");
     check(open >= 8 && clear == open, std::string(design) + ": its openings look out clear (" + std::to_string(clear) + " of " + std::to_string(open) + ")");
+  }
+
+  // ---- the starship families (sim/starships.h): each a part tree of our ship parts; twenty seeds give twenty ships, each
+  // holding together and building sound, none the same
+  {
+    const auto fams = starshipFamilies();
+    check(fams.size() == 8, "the eight starship families have their trees (" + std::to_string(fams.size()) + ")");
+    for (const std::string& f : fams) {
+      std::set<std::string> seen; int held = 0, sound = 0, dressed = 0; std::string why;
+      for (u64 seed = 1; seed <= 20; seed++) {
+        ShipAssembly A;
+        if (!starshipAssembly(f, seed * 7919u, A)) { why = "no assembly at seed " + std::to_string(seed); continue; }
+        const std::string p = shipAssemblyProblem(A);
+        if (p.empty()) held++; else why = p;
+        seen.insert(shipAssemblyToJson(A).dump());
+        dressed += A.mounts.size() >= 3;
+        auto H = buildHull(A); size_t bad = 0;
+        for (const Quad& q : H->quads) {
+          const vec3 n = q.tri() ? glm::cross(q.p[1] - q.p[0], q.p[2] - q.p[0]) : glm::cross(q.p[2] - q.p[0], q.p[3] - q.p[1]);
+          if (!std::isfinite(n.x) || glm::length(n) < 1e-7f) bad++;
+        }
+        sound += bad == 0 && H->triangles() > 1000;
+      }
+      check(held == 20 && sound == 20 && dressed == 20, f + ": twenty seeded ships hold together and build sound, each dressed (" + std::to_string(held) + ", " + std::to_string(sound) + ", " + std::to_string(dressed) + (why.empty() ? "" : "; " + why) + ")");
+      check(seen.size() == 20, f + ": twenty seeds, twenty different ships (" + std::to_string(seen.size()) + ")");
+    }
+    ShipAssembly a, b; starshipAssembly("hauler", 42, a); starshipAssembly("hauler", 42, b);
+    check(shipAssemblyToJson(a) == shipAssemblyToJson(b), "the same family and seed, the same ship");
+    // their paint (sim/ship_paint.h): each family's ships in its own schemes, the plates coated, the stripe and the lights
+    // the scheme's; the scout bare; a part's own colour on its plates only; the record keeps it all
+    std::set<std::string> schemes; int coated = 0, striped = 0, lit = 0;
+    for (const std::string& f : fams) for (u64 seed = 1; seed <= 6; seed++) {
+      ShipAssembly A; if (!starshipAssembly(f, seed * 7919u, A)) continue;
+      schemes.insert(A.paint);
+      auto H = buildHull(A); size_t plates = 0, painted = 0; std::set<u32> cols;
+      for (const Quad& q : H->quads) {
+        if (matGlows(q.mat)) { lit += q.paint != 0; continue; }
+        if (!matPlate(q.mat)) continue;
+        plates++; if (q.paint) { painted++; cols.insert(q.paint); }
+      }
+      coated += plates > 0 && painted * 2 > plates;
+      striped += cols.size() >= 2;
+    }
+    check(schemes.size() >= 12 && !schemes.count(""), "the starship families wear their own schemes (" + std::to_string(schemes.size()) + " seen over 48 ships)");
+    check(coated == 48 && striped == 48 && lit > 0, "their plates coated, a second colour or stripe on each, their trim lights the scheme's (" + std::to_string(coated) + ", " + std::to_string(striped) + ", " + std::to_string(lit) + ")");
+    ShipAssembly S0; shipAssembly("scout", 0, S0);
+    size_t bare = 0; for (const Quad& q : buildHull(S0)->quads) bare += q.paint != 0;
+    check(S0.paint.empty() && bare == 0, "the scout keeps its gunmetal (" + std::to_string(bare) + " painted)");
+    ShipAssembly S1 = S0; S1.paint = "red_white"; S1.mounts[0].params["paint"] = "416EB4"; S1.mounts[0].own = json{{"paint", "416EB4"}};
+    ShipAssembly S2; const bool back = shipAssemblyFromJson(shipAssemblyToJson(S1), S2);
+    check(back && S2.paint == "red_white" && S2.mounts[0].params.value("paint", std::string()) == "416EB4", "a repainted ship's record keeps its scheme and a part's own colour");
+    size_t blue = 0; for (const Quad& q : buildHull(S1)->quads) blue += (q.paint & 0xFFFFFFu) == ((0xB4u << 16) | (0x6Eu << 8) | 0x41u);
+    check(blue > 10, "a part painted with a dye wears that colour (" + std::to_string(blue) + " planes)");
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);
