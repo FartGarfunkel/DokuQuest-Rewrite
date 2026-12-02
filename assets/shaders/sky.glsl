@@ -52,6 +52,9 @@ uniform vec4 uGlobeRing;
 uniform vec3 uGlobeRingA, uGlobeRingB;
 // a land with air: its cloud deck (how much, its colours lit), the sun's halo in it
 uniform float uDeck, uDeckAlpha, uHalo;
+// a ringed world's own rings over its land (inner, outer edge in its radii, how solid, on), their plane's normal in the sky
+uniform vec4 uOwnRing;
+uniform vec3 uOwnRingN, uOwnRingA, uOwnRingB;
 uniform vec3 uDeckLit, uDeckShade;
 in vec2 vNdc;
 out vec4 fragColor;
@@ -289,6 +292,24 @@ void main() {
       bool lit = uMoonPhase == 0 || (uMoonPhase < 4 ? u < s : (uMoonPhase > 4 && u > -s));
       c += mc * (lit ? 1.0 : 0.07) * uSunFade;
     }
+    }
+  }
+  if (uOwnRing.w > 0.5 && d.y > -0.02) {   // its own rings: the ray from the land (one radius up from its centre) to their plane
+    vec3 C = vec3(0.0, -1.0, 0.0);
+    float dn = dot(d, uOwnRingN);
+    if (abs(dn) > 1e-4) {
+      float t = dot(C, uOwnRingN) / dn;
+      if (t > 0.0) {
+        vec3 H = d * t - C; float r = length(H);
+        float a = ringBand(uOwnRing, r);
+        if (a > 0.003) {
+          float tt = (r - uOwnRing.x) / max(0.01, uOwnRing.y - uOwnRing.x);
+          vec3 alb = mix(uOwnRingA, uOwnRingB, 0.5 + 0.5 * sin(tt * 37.0) * sin(tt * 11.0 + 0.7));
+          float lit = sphereHit(H, uSunDir, 1.0).x > 0.0 ? 0.05 : 1.0;   // (in the world's shadow)
+          float face = abs(dot(uSunDir, uOwnRingN)) * 0.6 + 0.4;
+          c = mix(c, alb * uSunCol * lit * face + c * 0.25, a * 0.85 * smoothstep(-0.02, 0.05, d.y));
+        }
+      }
     }
   }
   if (uDeck > 0.0) { vec4 dk = cloudDeck(d); c = mix(c, dk.rgb, dk.a); }

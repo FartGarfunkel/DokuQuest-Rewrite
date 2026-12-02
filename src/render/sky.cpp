@@ -220,6 +220,10 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     e.moonDir = vec3(0, -1, 0); e.moonSize = 0;
     fillBodies(e, V, false);
     e.sunDisc = V.sunAngRadius;
+    if (V.here >= 0) {   // its own rings, if it wears them: a great arch across its sky, the world's shadow across them at night
+      const BodyLook& L = V.sys->bodies[V.here].look;
+      if (L.rings) { e.ownRing = vec4(L.ringIn, L.ringOut, L.ringAlpha, 1); e.ownRingN = V.herePole; e.ownRingA = L.ringCol[0]; e.ownRingB = L.ringCol[1]; }
+    }
     if (body->skyKind == "thin") {   // air: a sky of its own colours by day, at dusk and by night, stars through it at night
       e.day = 0.12f + 0.88f * dayF;
       const AirSky* A = V.air ? V.air : airSky("rust");
@@ -762,6 +766,7 @@ void SkyRenderer::draw(const FrameCtx& f, bool behind) {
     glActiveTexture(GL_TEXTURE0 + 12); glBindTexture(GL_TEXTURE_2D, spaceNoiseTexture()); glActiveTexture(GL_TEXTURE0);
     shader.set("uNoise", 12); shader.set("uBackdrop", 14); shader.set("uBackOn", bd ? 1.f : 0.f); shader.set("uBackK", e.backK);
     shader.set("uPix", 2.f / std::max(1.f, f.cam.proj[1][1] * (float)std::max(1, viewportH())));
+    shader.set("uOwnRing", e.ownRing); shader.set("uOwnRingN", e.ownRingN); shader.set("uOwnRingA", e.ownRingA); shader.set("uOwnRingB", e.ownRingB);
     shader.set("uDeck", e.deck); shader.set("uDeckAlpha", e.deckAlpha); shader.set("uDeckLit", e.deckLit); shader.set("uDeckShade", e.deckShade); shader.set("uHalo", e.halo);
   }
   if (e.realSky) {

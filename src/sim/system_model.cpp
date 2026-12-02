@@ -121,7 +121,7 @@ SpaceLook rollSpace(u32 seed, const SkyPalette& pal) {
   // the galaxy's plane: tilted well away from the system's own (it crosses the sky, not along its middle band)
   vec3 bn = way(); if (std::fabs(bn.z) > 0.7f) bn = glm::normalize(vec3(bn.x, bn.y, bn.z * 0.4f));
   L.bandN = bn;
-  L.bandCol = glm::mix(glm::mix(vec3(0.86f, 0.82f, 0.76f), pal.light, 0.35f), pal.nebula[1], 0.12f) * 0.55f;
+  L.bandCol = glm::mix(glm::mix(vec3(0.86f, 0.82f, 0.76f), pal.light, 0.35f), pal.nebula[1], 0.12f) * 0.75f;
   const int lo = R.contains("hearts") && R["hearts"].is_array() ? R["hearts"][0].get<int>() : 1, hi = R.contains("hearts") && R["hearts"].is_array() ? R["hearts"][1].get<int>() : 4;
   const int nh = lo + (int)(roll() * (hi - lo + 1)) % std::max(1, hi - lo + 1);
   for (int i = 0; i < 4; i++) { L.hearts[i] = way(); L.heartR[i] = i < nh ? 0.22f + 0.38f * roll() : 0.f; }
