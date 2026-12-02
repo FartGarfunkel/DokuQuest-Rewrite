@@ -81,7 +81,7 @@ std::vector<NextGoal> whatNext(Level& lv, Player& p) {
         const std::string where = repairWhere(r.n);
         std::string why = r.needs.empty() ? "You carry all it needs: use its burnt-out panel aboard to fit it."
                                           : "It still needs " + r.needs + ". Then use its burnt-out panel aboard.";
-        if (!where.empty() && !r.needs.empty()) why += " What it needs is had on " + where + ".";
+        if (!where.empty() && !r.needs.empty()) why += where == "the home world" ? " All of it is had on the home world." : " Its new metals are had on " + where + " (each one's card says where).";
         g.push_back({"ship", "ship_beacon", "Mend the ship: " + r.name + " (" + std::to_string(r.n) + " of 8)", why});
         break;
       }
