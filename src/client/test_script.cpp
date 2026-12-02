@@ -19,6 +19,7 @@
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
 #include "sim/space_places.h"
+#include "sim/derelict.h"
 #include "gen/galaxy.h"
 #include "ui/book_ui.h"
 #include "gen/space_bodies.h"
@@ -428,6 +429,27 @@ void runStep(App& a, const json& st1) {
     const vec3 d = glm::normalize(c - eye);
     p->pitch = std::asin(std::clamp(d.y, -1.f, 1.f)); p->yaw = std::atan2(-d.x, -d.z);
     DQ_LOG("test: nearRock %d (r %.1f) at %.1f %.1f %.1f", k, R[(size_t)k].r, c.x, c.y, c.z);
+  } else if (op == "derelictRoom" && p && s) {   // derelictRoom{i | kind, store}: aboard a derelict, in its room i (or the first of a kind), a few steps from one of its stores and facing it ("found" for useBlock), or its middle (sim/derelict.h)
+    const DerelictPlan* P = derelictPlanOf(*s->level, p->realm);
+    if (!P) { result(false, "derelictRoom: not aboard a derelict"); return; }
+    int ri = st.value("i", -1);
+    if (st.contains("kind")) for (size_t i = 0; i < P->rooms.size() && ri < 0; i++) if (P->rooms[i].kind == st.value("kind", std::string())) ri = (int)i;
+    if (ri < 0 || ri >= (int)P->rooms.size()) { result(false, "derelictRoom: no such room"); return; }
+    const DerelictRoom& rm = P->rooms[(size_t)ri];
+    const float base = (float)dimBase(DIM_OVERWORLD);
+    vec3 eye = vec3((rm.lo.x + rm.hi.x) * 0.5f + 0.5f, (float)rm.lo.y + base, (rm.lo.z + rm.hi.z) * 0.5f + 0.5f);
+    vec3 look = eye + vec3(0, 0, -4);
+    int k = 0;
+    for (const DerelictStore& sd : P->stores) if (sd.room == ri && k++ == st.value("store", 0)) {
+      const vec3 c = vec3(sd.at) + vec3(0.5f, base + 0.5f, 0.5f);
+      vec3 away = vec3(eye.x, c.y, eye.z) - c; away = glm::length(away) > 0.1f ? glm::normalize(away) : vec3(0, 0, 1);
+      eye = c + away * st.value("dist", 2.2f) - vec3(0, 0.5f, 0); look = c;
+      R.lastFound = sd.at + ivec3(0, (int)base, 0);
+    }
+    p->pos = eye; p->vel = vec3(0); p->hasFallStart = false; p->fallDist = 0;
+    const vec3 d = glm::normalize(look - (p->pos + vec3(0, p->eye, 0)));
+    p->pitch = std::asin(std::clamp(d.y, -1.f, 1.f)); p->yaw = std::atan2(-d.x, -d.z);
+    DQ_LOG("test: derelictRoom %d (%s: %d %d %d .. %d %d %d) at %.1f %.1f %.1f", ri, rm.kind.c_str(), rm.lo.x, rm.lo.y, rm.lo.z, rm.hi.x, rm.hi.y, rm.hi.z, p->pos.x, p->pos.y, p->pos.z);
   } else if (op == "tp" && p) {
     if (st.value("rel", false)) { ivec3 b = at(st); p->pos = vec3(b) + vec3(0.5f, 0, 0.5f); }
     else p->pos = vec3(st.value("x", p->pos.x), st.value("y", p->pos.y), st.value("z", p->pos.z));

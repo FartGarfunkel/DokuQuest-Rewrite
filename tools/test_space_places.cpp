@@ -9,6 +9,14 @@
 #include "gen/galaxy.h"
 #include "gen/space_bodies.h"
 #include "sim/space_places.h"
+#include "sim/derelict.h"
+#include "sim/suit.h"
+#include "sim/ship_salvage.h"
+#include "gen/derelict_realm.h"
+#include "world/world.h"
+#include <deque>
+#include <thread>
+#include <chrono>
 #include "sim/system_model.h"
 #include "sim/ship.h"
 #include "sim/level.h"
@@ -216,6 +224,121 @@ int main(int argc, char** argv) {
     float pull = 0, catchAt = 0; shipTetherRange(*lv, pull, catchAt);
     float maxNear = 0; for (const Rock& r : R) if (glm::length(r.at) < 100) maxNear = std::max(maxNear, glm::length(r.at) + r.r);
     check(pull >= maxNear && catchAt > pull, "the ship's tether reaches every rock by the parking spot (" + f2(maxNear) + " < " + f2(pull) + ")");
+  }
+
+  printf("[derelict freighters: the reference's layouts, 6-10 rooms, every one reachable, its stores and hazards]\n");
+  {
+    const json& DRJ = spacePlacesData()["derelict"];
+    int plans = 0, roomsOk = 0, mainOk = 0, needOk = 0, reachOk = 0, storeOk = 0, hazOk = 0; std::string bad;
+    std::map<std::string, int> kinds;
+    for (auto& [layout, L] : DRJ["layouts"].items()) for (u64 sd = 1; sd <= 12; sd++) {
+      const u64 seed = sd * 0x9E3779B97F4A7C15ull + layout.size();
+      const DerelictPlan& P = derelictPlan(seed, layout);
+      plans++;
+      const int n = (int)P.rooms.size();
+      if (n >= 6 && n <= 10) roomsOk++; else bad += " " + layout + ":" + std::to_string(n);
+      if (P.mainRooms() == L.value("rooms", 7) && P.rooms[0].kind == "hangar" && P.rooms[(size_t)P.mainRooms() - 1].kind == "end") mainOk++;
+      bool need = true;
+      for (auto& [k, c] : L["need"].items()) { int got = 0; for (const DerelictRoom& r : P.rooms) got += !r.branch && r.kind == k; need &= got >= c.get<int>(); }
+      needOk += need;
+      for (const DerelictRoom& r : P.rooms) kinds[r.kind]++;
+      // every room's air reached on foot from where you beam in (a flood over the plan's air, its floor under it)
+      std::set<std::tuple<int, int, int>> seen; std::deque<ivec3> q;
+      const ivec3 s0 = ivec3(glm::floor(P.arrival));
+      q.push_back(s0); seen.insert({s0.x, s0.y, s0.z});
+      auto airAt = [&](int x, int y, int z) { return derelictPlanBlock(seed, layout, x, y, z) == 0 || !reg().block(derelictPlanBlock(seed, layout, x, y, z)).solid; };
+      while (!q.empty() && seen.size() < 200000) {
+        const ivec3 c = q.front(); q.pop_front();
+        const ivec3 N[4] = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
+        for (const ivec3& d : N) {
+          const ivec3 m = c + d;
+          if (m.x < P.lo.x || m.x > P.hi.x || m.z < 0 || m.z > P.hi.z) continue;
+          if (!airAt(m.x, m.y, m.z) || !airAt(m.x, m.y + 1, m.z) || airAt(m.x, m.y - 1, m.z)) continue;
+          if (seen.insert({m.x, m.y, m.z}).second) q.push_back(m);
+        }
+      }
+      bool all = true;
+      for (const DerelictRoom& r : P.rooms) { bool in = false; for (int z = r.lo.z; z <= r.hi.z && !in; z++) for (int x = r.lo.x; x <= r.hi.x && !in; x++) in = seen.count({x, DERELICT_DECK_Y, z}) > 0; all &= in; }
+      reachOk += all;
+      bool st = P.stores.size() >= 6;
+      for (const DerelictStore& s : P.stores) {
+        st &= reg().block(derelictPlanBlock(seed, layout, s.at.x, s.at.y, s.at.z)).key == s.block;
+        bool reach = false; for (const ivec3& d : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) reach |= seen.count({s.at.x + d.x, s.at.y, s.at.z + d.z}) > 0;
+        st &= reach;
+      }
+      storeOk += st;
+      bool hz = !P.hazards.empty(); for (const DerelictHazard& h : P.hazards) hz &= h.room > 0 && h.kind == L.value("hazard", std::string());
+      hazOk += hz;
+    }
+    check(roomsOk == plans, "every derelict 6 to 10 rooms (" + std::to_string(roomsOk) + "/" + std::to_string(plans) + ")" + bad);
+    check(mainOk == plans, "seven along the main way, the hangar first, the captain's room last");
+    check(needOk == plans, "each layout's needed rooms on its main way (barracks, a small one, its bays or holds)");
+    check(reachOk == plans, "every room reached on foot from where you beam in");
+    check(storeOk == plans, "at least six stores in each, every one a hands-on crate, case or locker you can walk up to");
+    check(hazOk == plans, "its hazards in its rooms (none in the hangar), the layout's own kind");
+    std::string ks; for (auto& [k, c] : kinds) ks += " " + k + " " + std::to_string(c);
+    check(kinds.count("barracks") && kinds.count("medical") && kinds.count("cargo") && kinds.count("supply"), "rooms of every kind across them:" + ks);
+    // the stores' tables over a thousand rolls: the reference's one-pick odds
+    int n = 2000, ammo = 0, scrap = 0, none = 0, slot = 0;
+    for (int i = 0; i < n; i++) {
+      const SalvageLoot L = salvageRoll("aband_crate", (u64)i * 7919 + 3);
+      for (const std::string& l : L.lines) { ammo += l == "aband_crate#1"; scrap += l == "aband_crate#16"; none += l == "aband_crate#0"; }
+      slot += salvageRoll("aband_slot", (u64)i).holdSlots;
+    }
+    double sum = 0; for (const json& l : spacePlacesData()["tables"]["aband_crate"]["lines"]) sum += l.value("chance", 0.0);
+    check(std::fabs(ammo / (double)n - 65 / sum) < 0.03 && std::fabs(scrap / (double)n - 20 / sum) < 0.02, "an abandoned crate: one pick by the reference's weights (ammunition " + f2(ammo / (double)n) + " of " + f2(65 / sum) + ", rusted metal " + f2(scrap / (double)n) + ")");
+    check(slot == n, "the captain's locker always holds a storage unit for the hold");
+  }
+
+  printf("[aboard the home system's derelict]\n");
+  {
+    ThreadPool pool(2); EventBus bus;
+    LevelInfo li; li.name = "DerelictTest"; li.seedText = "hello"; li.rules = json{{"shipStart", true}, {"shipDesign", "scout"}, {"shipFaults", 0}};
+    auto lv = Level::create(fs::path(ud) / "saves", li, &pool, &bus);
+    json& ship = lv->info.data["ship"];
+    ship["power"] = true; ship["orbit"] = "home"; ship["level"] = 8; ship["fuel"] = 40;
+    auto pl = std::make_unique<Player>(); pl->name = "Boarder"; pl->realm = REALM_SHIP;
+    Player& P = *static_cast<Player*>(lv->spawn(std::move(pl)));
+    P.data["ship"] = json::object();
+    check(shipTravel(*lv, P, "homedr"), "set off for the derelict");
+    for (int i = 0; i < 20 * 120 && shipInTransit(*lv); i++) lv->tick(0.05);
+    const int realm = shipOrbitRealm(*lv);
+    check(!shipInTransit(*lv) && shipOrbitKey(*lv) == "homedr" && realm == REALM_DERELICT_HOME && isDerelictRealm(realm), "alongside it: the teleporter's place is its rooms (realm " + std::to_string(realm) + ")");
+    shipDebugBeamDown(*lv, P);
+    for (int i = 0; i < 40; i++) lv->tick(0.05);
+    const DerelictPlan* DP = derelictPlanOf(*lv, realm);
+    check(P.realm == realm && DP && glm::distance(P.pos, derelictArrival(*lv, realm)) < 3.f, "beamed into its hangar by the pad");
+    check(placeAir(*lv, P) == PlaceAir::None && placeClimate(*lv, P).temp <= -50 && !placeClimate(*lv, P).harmless && placeGravity(*lv, P) == 1.f, "no air, a killing cold, its gravity still on");
+    World& w = lv->world(realm);
+    const int base = dimBase(DIM_OVERWORLD);
+    {   // (its rooms streamed in round the hangar and the first store)
+      const vec3 a = derelictArrival(*lv, realm), b = vec3(DP->stores.front().at) + vec3(0, (float)base, 0);
+      for (int i = 0; i < 600 && !(w.isLoaded(ifloor(a.x), ifloor(a.y), ifloor(a.z)) && w.isLoaded(ifloor(b.x), ifloor(b.y), ifloor(b.z))); i++) {
+        w.stream({{a, 3, false}, {b, 3, false}}, 50); w.pumpMain(50); std::this_thread::sleep_for(std::chrono::milliseconds(5));
+      }
+    }
+    const BlockId padB = w.getBlock(DP->pad.x, DP->pad.y + base, DP->pad.z);
+    check(reg().block(padB).has("teleporter"), "its beam pad there, to go back by");
+    // its stores rolled as you come near (the same for everyone): walk up to the first
+    const DerelictStore& S0 = DP->stores.front();
+    P.pos = vec3(S0.at) + vec3(0.5f, (float)base, 1.5f);
+    for (int i = 0; i < 30; i++) lv->tick(0.05);
+    const json* be = w.blockEntity(S0.at.x, S0.at.y + base, S0.at.z);
+    int got = 0; if (be && be->contains("items")) for (const json& it : (*be)["items"]) got += !it.is_null();
+    const SalvageLoot want = salvageRoll(S0.table, S0.seed);
+    check(be && !be->contains("loot") && got == (int)want.items.size(), "a " + S0.block + " near you holds its " + S0.table + " roll (" + std::to_string(got) + " things)");
+    // a floater or a turret: the beam deals with it
+    const DerelictHazard* hz = nullptr;
+    for (const DerelictHazard& h : DP->hazards) if (h.kind == "floaters" || h.kind == "turrets") { hz = &h; break; }
+    if (hz) {
+      const SpacePlace* SP = derelictOfRealm(*lv, realm);
+      for (int i = 0; i < 40 && !derelictHazardGone(*lv, SP->key, hz->id); i++) { P.pos = derelictHazardPos(*hz, stationClock(lv->info)) + vec3(0, 0, 6); derelictHazardHit(*lv, P, hz->id, 0.25f); }
+      check(derelictHazardGone(*lv, SP->key, hz->id), "a " + hz->kind + " beamed from afar: gone");
+    } else check(DP->hazard == "bugs" || DP->hazard == "slime", "its hazards (" + DP->hazard + ")");
+    // back by its pad
+    P.pos = derelictArrival(*lv, realm);
+    shipDebugBoard(*lv, P);
+    check(P.realm == REALM_SHIP, "back aboard the ship");
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);

@@ -11,6 +11,7 @@
 #include "sim/crafting.h"
 #include "sim/fabricator.h"
 #include "sim/space_places.h"
+#include "sim/derelict.h"
 #include "sim/multitool.h"
 #include "sim/attach_play.h"
 #include "sim/item_uses.h"
@@ -761,6 +762,13 @@ void PlayerController::interact(float dt, const PlayerInput& in0) {
             && (!target.hit || glm::distance(eye, rockAt) < glm::distance(eye, targetPoint))) {
           mtAtNow = rockAt; noDig = true;
           spaceRockBeam(lv, p, rock, (float)dt);
+        }
+        // aboard a derelict (sim/derelict.h): the beam on a floater sets it off, held on a turret breaks it
+        u32 hz = 0; vec3 hzAt;
+        if (!te && isDerelictRealm(p.realm) && derelictRayHazard(lv, p.realm, eye, lookVector(p.yaw, p.pitch), multitoolReach(p, REACH) + 8.f, hz, hzAt)
+            && (!target.hit || glm::distance(eye, hzAt) < glm::distance(eye, targetPoint))) {
+          mtAtNow = hzAt; noDig = true;
+          derelictHazardHit(lv, p, hz, (float)dt);
         }
       } else if (in.attack) noDig = true;   // (locked while it cools, or out of charge: it doesn't cut)
     } else {

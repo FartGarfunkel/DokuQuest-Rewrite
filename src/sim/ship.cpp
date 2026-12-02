@@ -33,6 +33,7 @@
 
 #include "sim/tool_bench.h"
 #include "sim/space_places.h"
+#include "sim/derelict.h"
 #include "core/tech_modules.h"
 #include "common/seeds.h"
 
@@ -135,7 +136,12 @@ void ensureRealms(Level& lv, const std::string& placeKey) {
 int orbitRealm(Level& lv) {
   const std::string k = orbitKey(lv);
   if (k == "waystation") return REALM_STATION;
-  if (const SpacePlace* sp = spacePlace(k, (i32)lv.info.seed)) { (void)sp; return REALM_SHIP; }   // (an asteroid field: nothing under the ship)
+  if (const SpacePlace* sp = spacePlace(k, (i32)lv.info.seed)) {   // (an asteroid field: nothing under the ship; a derelict: its rooms)
+    if (sp->kind != 'd') return REALM_SHIP;
+    ensureRealms(lv, k);
+    const int r = derelictRealmOf(sp->system);
+    return r >= 0 ? r : REALM_SHIP;
+  }
   ensureRealms(lv, k);   // (a save whose ship is over an open star's world: its realms are there)
   if (const StarSystem* st = systemOfStation(k)) { const int r = starStationRealm(*st); return r >= 0 ? r : REALM_SHIP; }
   const BodyCard* b = bodyCard(k); return b ? (b->realm >= 0 ? b->realm : REALM_SHIP) : REALM_MAIN;
@@ -150,6 +156,7 @@ bool underWay(Level& lv) { return shipRec(lv).contains("travel"); }
 // a world's landing site: its ground at (0, 0) (the home world: its own start)
 vec3 landingSite(Level& lv, int realm) {
   if (isStationRealm(realm)) return stationStand() + vec3(0, (float)dimBase(DIM_OVERWORLD), 0);   // (a station's docking room)
+  if (isDerelictRealm(realm)) return derelictArrival(lv, realm);   // (a derelict's hangar, by its beam pad: sim/derelict.h)
   World& w = lv.world(realm);
   const DimGenerator* g = w.gen ? w.gen->forDim(DIM_OVERWORLD) : nullptr;
   int x = 0, z = 0;
@@ -509,7 +516,7 @@ struct BeamTarget { std::string name; bool spawn = false; vec3 at{0}; };
 std::vector<BeamTarget> beamTargets(Level& lv, Player& p) {
   std::vector<BeamTarget> T;
   const int realm = orbitRealm(lv);
-  T.push_back({"the landing site on " + placeName(orbitKey(lv)), realm == REALM_MAIN, realm == REALM_MAIN ? vec3(0) : landingSite(lv, realm)});
+  T.push_back({(isDerelictRealm(realm) ? "the hangar of " : "the landing site on ") + placeName(orbitKey(lv)), realm == REALM_MAIN, realm == REALM_MAIN ? vec3(0) : landingSite(lv, realm)});
   if (shipLevel(lv) < 2) return T;
   const json d = !p.data.contains("ship") ? json() : realm == REALM_MAIN ? p.data["ship"].value("down", json())
                : p.data["ship"].contains("downs") ? p.data["ship"]["downs"].value(std::to_string(realm), json()) : json();
@@ -860,8 +867,8 @@ bool shipUse(UseCtx& u) {
   // the next place it can set you down
   if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("teleporter")) {
     if (lv.isRemote()) return true;
-    if (isStationRealm(p.realm)) {   // a station's docking pad: back aboard the ship, if it's still here
-      if (orbitRealm(lv) != p.realm || underWay(lv)) { lv.fx->message(p.id, "Your ship isn't docked here"); return true; }
+    if (isStationRealm(p.realm) || isDerelictRealm(p.realm)) {   // a station's docking pad, a derelict's: back aboard the ship, if it's still here
+      if (orbitRealm(lv) != p.realm || underWay(lv)) { lv.fx->message(p.id, isDerelictRealm(p.realm) ? "Your ship isn't alongside" : "Your ship isn't docked here"); return true; }
       if (glm::distance(p.pos, vec3(u.hit) + vec3(0.5f, 0.5f, 0.5f)) > 2.5f) { lv.fx->message(p.id, "Stand on the pad to beam back to your ship"); return true; }
       startCharge(lv, p, "up");
       return true;
@@ -894,7 +901,7 @@ bool shipUse(UseCtx& u) {
     if (p.realm == REALM_SHIP) { lv.fx->message(p.id, "You're aboard already"); return true; }
     if (underWay(lv)) { lv.fx->message(p.id, "No answer: the ship is under way"); return true; }
     if (p.realm != orbitRealm(lv)) { lv.fx->message(p.id, bodyOfRealm(p.realm) || p.realm == REALM_MAIN ? "No signal: your ship is over " + placeName(orbitKey(lv)) : "No signal reaches the ship from here"); return true; }
-    if (!p.creative() && !isStationRealm(p.realm)) {   // (aboard a station the beam reaches anywhere)
+    if (!p.creative() && !isStationRealm(p.realm) && !isDerelictRealm(p.realm)) {   // (aboard a station or a derelict alongside, the beam reaches anywhere)
       // the beam reaches only open sky, not the depths; it won't lock with something hostile close by
       const int land = landOf(dimOfY(ifloor(p.pos.y)));
       if (land == DIM_NETHER || land == DIM_END) { lv.fx->message(p.id, "Too deep: the beam can't reach you here"); return true; }

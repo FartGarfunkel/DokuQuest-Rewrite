@@ -1,5 +1,6 @@
 // sim/space_places.cpp — see space_places.h
 #include "sim/space_places.h"
+#include "sim/derelict.h"
 #include "sim/system_model.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -341,6 +342,7 @@ struct SpacePlacesSystem : LevelSystem {
 
 void registerSpacePlaces() {
   registerLevelSystem([](Level&) -> std::shared_ptr<LevelSystem> { return std::make_shared<SpacePlacesSystem>(); });
+  registerDerelicts();   // (sim/derelict.h: its stores' rolls and its hazards)
 }
 
 } // namespace dq

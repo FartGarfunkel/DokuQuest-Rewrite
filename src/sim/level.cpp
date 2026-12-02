@@ -1,4 +1,6 @@
 #include "sim/level.h"
+#include "sim/space_places.h"
+#include "gen/derelict_realm.h"
 #include "sim/ship_hold.h"
 #include "sim/ship_modules.h"
 #include "gen/ship_realm.h"
@@ -152,6 +154,9 @@ World& Level::world(int realm) {
   o.worldType = realm == REALM_POCKET ? "pocket" : realm == REALM_HIS ? "realm" : realm == REALM_DRIFT ? "drift" : realm == REALM_SHIP ? "ship" : info.worldType;
   if (realm == REALM_SHIP) o.extra = json{{"shipDesign", shipDesignOf(*this)}};   // (the ship's design: gen/ship_designs.cpp)
   if (isStationRealm(realm)) o.worldType = "station";   // (the waystation, or a far star's station: gen/station_realm.cpp)
+  if (const SpacePlace* dp = isDerelictRealm(realm) ? spacePlace(derelictKey(derelictSystemOfRealm(realm)), (i32)info.seed) : nullptr) {   // (a derelict freighter's rooms: gen/derelict_realm.h)
+    o.worldType = "derelict"; o.extra = json{{"seed", std::to_string(dp->seed)}, {"layout", dp->layout}};
+  }
   if (const BodyCard* body = bodyOfRealm(realm)) { o.worldType = "planet"; o.extra = json{{"body", body->key}}; o.smooth = smoothWorld(*this); }   // (another world: gen/planet_gen.cpp, smooth land if the world's is)
   auto g = std::make_shared<WorldGen>(o);
   auto w = std::make_unique<World>(realm, g, folder / ("realm" + std::to_string(realm)), pool);

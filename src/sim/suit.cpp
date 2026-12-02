@@ -1,4 +1,6 @@
 // sim/suit.cpp — see suit.h
+#include "gen/derelict_realm.h"
+#include "gen/asteroids.h"
 #include "sim/suit.h"
 #include "sim/air_lines.h"
 #include "sim/gear_stats.h"
@@ -86,6 +88,7 @@ const char* placeAirName(PlaceAir a) {
 }
 
 PlaceAir realmAir(int realm) {
+  if (isDerelictRealm(realm)) return PlaceAir::None;   // (a derelict freighter: its life support long dead, sim/derelict.h)
   if (const BodyCard* body = bodyOfRealm(realm))
     return body->air == "thin" ? PlaceAir::Thin : body->air == "none" ? PlaceAir::None : body->air == "poison" ? PlaceAir::Poison : PlaceAir::Breathable;
   if (realm == REALM_SHIP || isStationRealm(realm)) return PlaceAir::None;   // (open space, outside their sealed rooms)
@@ -99,6 +102,7 @@ PlaceAir placeAir(Level& lv, const Player& p) {
     return out;
   }
   if (realmAir(p.realm) == PlaceAir::Breathable) return PlaceAir::Breathable;
+  if (isDerelictRealm(p.realm)) return PlaceAir::None;   // (its rooms sealed, but nothing fills them)
   // aboard the ship: its life support keeps the air in its sealed hull; out past it, open space
   const World& w = lv.world(p.realm);
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
@@ -115,6 +119,10 @@ float placeGravity(Level& lv, const Player& p) {
 
 PlaceClimate placeClimate(Level& lv, const Player& p) {
   PlaceClimate c;
+  if (isDerelictRealm(p.realm)) {   // a derelict freighter: a killing cold (data/space/space_places.json "derelict" cold)
+    static const float cold = spacePlacesData().value("derelict", json::object()).value("cold", -60.f);
+    c.temp = cold; c.harmless = false; return c;
+  }
   if (p.realm == REALM_SHIP || isStationRealm(p.realm)) {   // the ship (the waystation): warm in its sealed rooms; open space round the home world cold
     if (placeGravity(lv, p) > 0) return c;
     c.temp = -20; c.harmless = false; return c;

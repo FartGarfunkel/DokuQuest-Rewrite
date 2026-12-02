@@ -4,7 +4,9 @@
 //     spacewalk's reach and well past it) at full size where they are; the rest of the field out to its fade in the sky's
 //     thin depth band (station_hull.glsl's far way), drawn shrunk about the eye, so they keep their true place and size in
 //     the view and sit behind everything near;
-//   - the big landmark rocks of the system's other fields within sight of the ship, in the sky the same way.
+//   - a derelict freighter: from the ship alongside, the whole hull off its bow (its mouth facing the ship); from the ship
+//     anywhere else in its system, in the sky where it really is (shrunk into the sky's band as a station is); aboard it, the
+//     hazards in its rooms (its floaters drifting, its turrets turning to follow you, its pools of slime).
 // Each field's meshes are built once (and again when a rock is mined out or drifts back).
 #include "client/session.h"
 #include "client/app.h"
@@ -16,6 +18,9 @@
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/ship.h"
+#include "sim/derelict.h"
+#include "sim/station_traffic.h"
+#include "assets/derelict_hull.h"
 #include "world/dims.h"
 
 namespace dq {
@@ -32,10 +37,14 @@ public:
   const char* name() const override { return "space places"; }
   int order() const override { return 113; }
   void drawOpaque(GameSession& s, const FrameCtx& f) override {
-    if (!s.player || f.portalDepth > 0 || s.player->realm != REALM_SHIP) return;
+    if (!s.player || f.portalDepth > 0) return;
     Level& lv = *s.level;
-    if (shipInTransit(lv)) return;
+    if (isDerelictRealm(s.player->realm)) { drawHazards(s, f); return; }
+    if (s.player->realm != REALM_SHIP || shipInTransit(lv)) return;
     if (const SpacePlace* F = shipField(lv)) drawField(s, f, *F);
+    const SpacePlace* here = spacePlace(shipOrbitKey(lv), (i32)lv.info.seed);
+    if (here && here->kind == 'd') drawDerelictAlongside(s, f, *here);
+    else drawDerelictInSky(s, f);
   }
 
 private:
@@ -142,6 +151,120 @@ private:
     }
     if (!cull) glDisable(GL_CULL_FACE);
   }
+
+  // ---- low-poly models (assets/ship_parts.h quads) as meshes, once each
+  struct ModelMesh { Mesh m; const hull::Model* model = nullptr; std::string stamp; };
+  std::map<std::string, ModelMesh> models;
+  ModelMesh* meshForModel(GameSession& s, const hull::Model* M, const std::string& key, u8 sky = 255, u8 lamp = 0) {
+    if (!M || !ready()) return nullptr;
+    const TileSet& ts = s.app.tiles;
+    const std::string stamp = ts.packName + "#" + std::to_string(ts.count);
+    ModelMesh& B = models[key];
+    if (B.model == M && B.stamp == stamp) return &B;
+    B.model = M; B.stamp = stamp;
+    std::vector<int> layer((size_t)std::max<int>(hull::M_COUNT, hull::hullMaterialCount()), -1);
+    for (int i = 0; i < (int)layer.size(); i++) if (const char* tn = hull::matTile(i)) { auto it = ts.index.find(tn); if (it != ts.index.end()) layer[i] = it->second; }
+    std::vector<HV> V;
+    for (const hull::Quad& q : M->quads) {
+      if (q.part == hull::P_PLUME) continue;
+      const u32 col = hull::matColour(q.mat);
+      const int lay = (size_t)q.mat < layer.size() ? layer[(size_t)q.mat] : -1;
+      const bool glow = hull::matGlows(q.mat), flat = !glow && lay < 0;
+      for (int k = 0; k < 4; k++) {
+        HV h{};
+        h.x = q.p[k].x; h.y = q.p[k].y; h.z = q.p[k].z; h.u = q.uv[k].x; h.v = q.uv[k].y;
+        h.layer = (float)std::max(0, lay); h.shade = q.shade[k];
+        h.col[0] = (u8)(col & 255); h.col[1] = (u8)((col >> 8) & 255); h.col[2] = (u8)((col >> 16) & 255);
+        h.col[3] = glow ? 255 : flat ? 128 : 0;
+        h.light[0] = sky; h.light[1] = lamp;
+        V.push_back(h);
+      }
+    }
+    upload(B.m, V);
+    return &B;
+  }
+
+  // ---- a derelict freighter: off the bow of the ship alongside it (derelict -> the ship's realm: turned half round about
+  // the ship's middle, so its port flank and mouth face the ship's bow, the park spot at the ship's middle)
+  static mat4 derelictToShip(vec3 rel) {
+    return glm::translate(mat4(1), rel) * glm::rotate(mat4(1), PI, vec3(0, 1, 0)) * glm::translate(mat4(1), -hull::derelictParkSpot());
+  }
+  void drawDerelictAlongside(GameSession& s, const FrameCtx& f, const SpacePlace& D) {
+    ModelMesh* M = meshForModel(s, hull::derelictHull(D.seed), "derelict#" + std::to_string(D.seed));
+    if (!M) return;
+    const SkyEnv& e = skyOf(f);
+    const vec3 rel = f.cam.rel(glm::dvec3(shipRealmMiddle(*s.level)));
+    GLboolean cull = glIsEnabled(GL_CULL_FACE);
+    begin(s, f, glm::mix(vec3(1), e.sysLight, 0.35f), false, vec2(0, 1), 1.f);
+    shader.set("uModel", derelictToShip(rel));
+    M->m.draw();
+    if (!cull) glDisable(GL_CULL_FACE);
+  }
+  // from anywhere else in its system: in the sky where it really is, its real size from there
+  void drawDerelictInSky(GameSession& s, const FrameCtx& f) {
+    Level& lv = *s.level;
+    const SkyEnv& e = skyOf(f);
+    if (!e.realSky) return;
+    const std::string here = shipOrbitKey(lv);
+    const SystemModel* sys = systemOfPlace(here);
+    if (!sys) return;
+    const SpacePlace* D = spacePlace(derelictKey(sys->key), (i32)lv.info.seed);
+    if (!D) return;
+    const SystemSkyView V = systemSkyView(lv.info, here, true, e.globeDir, e.globeDist);
+    glm::dvec3 at; glm::dmat3 frame;
+    if (!spacePlacePosition(lv.info, D->key, at, &frame)) return;
+    // its middle: the park spot plus the hull's middle turned half round, in the system's frame
+    const vec3 cOff = glm::rotate(mat4(1), PI, vec3(0, 1, 0)) * vec4(hull::derelictHullCentre() - hull::derelictParkSpot(), 0);
+    const glm::dvec3 mid = at + frame * (glm::dvec3(cOff) / SPACE_BLOCKS_PER_UNIT);
+    const glm::dvec3 relU = mid - V.eye;
+    const double dist = glm::length(relU) * SPACE_BLOCKS_PER_UNIT;   // (blocks)
+    const float R = hull::derelictHullRadius();
+    if (dist < 1 || R / dist < 2e-4) return;
+    ModelMesh* M = meshForModel(s, hull::derelictHull(D->seed), "derelict#" + std::to_string(D->seed));
+    if (!M) return;
+    const vec3 dir = vec3(glm::normalize(glm::dmat3(V.eclToSky) * relU));
+    constexpr float DS = 600.f;
+    const float k = (float)(DS / dist);
+    const vec3 camFrac = vec3(f.cam.pos - f.cam.origin);
+    if (!f.cam.frustum.sphere(camFrac + dir * DS, R * k * 1.2f)) return;
+    // its axes in this sky: the land frame's, turned half round
+    const mat3 axes = mat3(glm::dmat3(V.eclToSky) * frame) * mat3(glm::rotate(mat4(1), PI, vec3(0, 1, 0)));
+    const mat4 model = glm::translate(mat4(1), camFrac + dir * DS) * mat4(axes) * glm::scale(mat4(1), vec3(k)) * glm::translate(mat4(1), -hull::derelictHullCentre());
+    GLboolean cull = glIsEnabled(GL_CULL_FACE);
+    begin(s, f, glm::mix(vec3(1), e.sysLight, 0.35f), true, vec2(DS - R * k, DS + R * k), 0.55f);
+    shader.set("uModel", model);
+    M->m.draw();
+    if (!cull) glDisable(GL_CULL_FACE);
+  }
+  // aboard it: its hazards where they are now (the floaters drifting, the turrets turned toward you)
+  void drawHazards(GameSession& s, const FrameCtx& f) {
+    Level& lv = *s.level;
+    const SpacePlace* SP = derelictOfRealm(lv, s.player->realm);
+    const DerelictPlan* P = derelictPlanOf(lv, s.player->realm);
+    if (!SP || !P) return;
+    const double clock = stationClock(lv.info);
+    if (clock != seenClock) { seenClock = clock; seenAt = f.time; }
+    const double now = clock + std::clamp(f.time - seenAt, 0.0, 0.2);
+    GLboolean cull = glIsEnabled(GL_CULL_FACE);
+    bool begun = false;
+    for (const DerelictHazard& h : P->hazards) {
+      if (h.kind == "bugs" || derelictHazardGone(lv, SP->key, h.id)) continue;
+      ModelMesh* M = meshForModel(s, hull::derelictHazardModel(h.kind), "hazard:" + h.kind, 0, 150);   // (in the dark: lit as by its beacons, its glows its own)
+      if (!M) continue;
+      const vec3 at = derelictHazardPos(h, now);
+      if (glm::distance(at, s.player->pos) > 64) continue;
+      mat4 model = glm::translate(mat4(1), f.cam.rel(glm::dvec3(at)));
+      if (h.kind == "turrets") {
+        const vec3 to = s.player->pos + vec3(0, 1, 0) - at;
+        model = glm::translate(mat4(1), f.cam.rel(glm::dvec3(at + vec3(0, 0.8f, 0)))) * glm::rotate(mat4(1), std::atan2(-to.x, -to.z), vec3(0, 1, 0));
+      } else if (h.kind == "floaters") model = model * glm::rotate(mat4(1), (float)std::fmod(now * 0.4 + h.id, 6.2832), glm::normalize(vec3(0.3f, 1, 0.2f)));
+      if (!begun) { begin(s, f, vec3(1), false, vec2(0, 1), 1.f); shader.set("uFog", 1.f); shader.set("uSunK", 0.1f); begun = true; }
+      shader.set("uModel", model);
+      M->m.draw();
+    }
+    if (!cull) glDisable(GL_CULL_FACE);
+  }
+  double seenClock = -1, seenAt = 0;
 };
 
 }  // namespace
