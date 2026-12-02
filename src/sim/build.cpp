@@ -15,6 +15,7 @@
 #include "sim/rules.h"
 #include "sim/blockfx.h"
 #include "sim/beds.h"
+#include "sim/ship_hold.h"
 #include "world/carve_faces.h"
 #include "world/carve_forms.h"
 #include "sim/worldsys.h"
