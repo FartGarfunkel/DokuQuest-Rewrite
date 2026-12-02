@@ -63,6 +63,7 @@
 #include "sim/spinning.h"
 #include "world/rug.h"
 #include "sim/mob_carry.h"
+#include "sim/ship_lift.h"
 
 namespace dq {
 bool isCampfire(BlockId id);   // sim/camping.h (its header clashes with sim/gameplay.h here)
@@ -251,7 +252,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
     mi.crawl = false;
     if (mo.flight && !adriftTip) { adriftTip = true; toastMsg("Floating \xE2\x80\x94 move to fly where you look, jump up, sneak down, sprint to boost \xC2\xB7 tap sneak twice for drift"); }
   }
-  MoveInfo mv = p.move(w, mi, dt, mo);
+  MoveInfo mv = shipLiftRide(lv, p, mi, (float)dt) ? MoveInfo{} : p.move(w, mi, dt, mo);   // (riding the ship's lift: sim/ship_lift.h)
   if (p.packFiring) packFx(dt);
   if (p.ropeHold && !ropeTip) { ropeTip = true; toastMsg("On the rope \xE2\x80\x94 move to swing, hold jump to climb, sneak to slide down, use to let go"); }
   if (p.ropeHold && !wasRope) sfxAt(lv, "rope_place", p.pos + vec3(0, ROPE_HANDS, 0), 12);

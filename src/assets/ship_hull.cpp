@@ -13,6 +13,9 @@
 // Hull space: x from the middle line (port -x), y from the deck you stand on, z along; the design's space is x + 0.5,
 // y + SHIP_DECK_Y, z.
 #include "assets/ship_hull.h"
+#include "sim/level.h"
+#include "gen/ship_shell.h"
+#include "sim/ship_builder.h"
 #include "gen/ship_realm.h"
 #include <algorithm>
 #include <map>
@@ -119,6 +122,30 @@ const Model* shipHull(const std::string& design, i32 seed, const json& cuts) {
   const Model* r = m.get();
   built[key] = std::move(m);
   return r;
+}
+
+const Model* shipHullOf(const ShipAssembly& a) {
+  static std::mutex mu;
+  static std::map<std::string, std::unique_ptr<Model>> built;
+  const std::string key = shipAssemblyToJson(a).dump();
+  std::lock_guard<std::mutex> lk(mu);
+  auto it = built.find(key);
+  if (it != built.end()) return it->second.get();
+  std::unique_ptr<Model> m = buildHull(a);
+  for (const ShellCell& c : shipShell(a)) if (c.doorway) m->doorways.push_back(c.p);
+  const Model* r = m.get();
+  built[key] = std::move(m);
+  return r;
+}
+
+namespace { bool g_preview = false; ShipAssembly g_previewA; }
+void setShipHullPreview(const ShipAssembly* a) { g_preview = a != nullptr; if (a) g_previewA = *a; }
+
+const Model* shipHullFor(Level& lv) {
+  if (g_preview) return shipHullOf(g_previewA);
+  ShipAssembly a;
+  if (!shipAssemblyOf(lv, a)) return nullptr;
+  return shipHullOf(a);
 }
 
 } // namespace dq::hull
