@@ -12,6 +12,7 @@
 #include "gen/planet_record.h"
 #include "gen/terrain_layers.h"
 #include "gen/scatter.h"
+#include "sim/level.h"
 #include <algorithm>
 #include "world/chunk.h"
 #include "world/dims.h"
@@ -291,9 +292,21 @@ static std::unique_ptr<WorldGen> planetGen(const std::string& body, i32 seed) {
   return std::make_unique<WorldGen>(o);
 }
 static const std::vector<std::pair<int, int>> PROBE_CHUNKS = {{0, 0}, {5, -3}, {-12, 7}, {40, 40}, {2, 130}, {-3, -131}};
-// what the four hand-made worlds' land was before the layers (recorded from gen/planet_gen.cpp at smooth-world 6311ac85):
-// the refactor must leave every block where it was
+// the four hand-made worlds' land, block for block (with their samples and spawn heights): recorded from the merged
+// generator (the layers and planet life's decor and plants, smooth-world 1ac0a435); the layers must leave it as it is
 static const std::map<std::string, u64> GOLDEN = {
+    {"moon@424242", 0xe289ca68054c8a13ull},
+    {"moon@-7", 0x7446c463ab355404ull},
+    {"rust@424242", 0x8f68a2195975ed1full},
+    {"rust@-7", 0x062872f08c6c0553ull},
+    {"thane@424242", 0x9cc04a486c9b96b3ull},
+    {"thane@-7", 0x2fce9817c4990c5cull},
+    {"brimstone@424242", 0xc944cf4aaaad3f19ull},
+    {"brimstone@-7", 0x39af59d83ce061e4ull},
+};
+// ... and as it was before the layers and planet life (gen/planet_gen.cpp at smooth-world 6311ac85, its cards then):
+// "test_procgen spotcheck <that bodies.json>" runs those cards through today's generator against these
+static const std::map<std::string, u64> GOLDEN_BEFORE = {
     {"moon@424242", 0xe56d194476bf3413ull},
     {"moon@-7", 0x7d4a4a0f6fed84d1ull},
     {"rust@424242", 0xff0d404316f970d8ull},
@@ -453,6 +466,29 @@ static void testRecord(const std::string& ud) {
       if (R) list += " " + w + "=" + R->biome + "/" + R->terrain;
     }
     check(ok && nw >= 12, "every far world's card is made from its record:" + list);
+  }
+  // a save that set foot on a far world before the records keeps the land that world was made with (no seams with its
+  // saved chunks); every other far world rolls from its record
+  {
+    const std::string w0 = starSystems()[0].worlds[0], w1 = starSystems()[0].worlds[1];
+    setFarLandVersions({{w0, 1}});
+    const BodyCard* old0 = bodyCard(w0); const BodyCard* new1 = bodyCard(w1);
+    const bool oldKept = old0 && !old0->land.contains("layers") && old0->land.contains("base") && !old0->archetype.empty();
+    const bool newRolled = new1 && new1->land == planetRecord(w1, 424242)->land;
+    setFarLandVersions(json::object());
+    const BodyCard* now0 = bodyCard(w0);
+    check(oldKept && newRolled && now0 && now0->land == planetRecord(w0, 424242)->land && now0->realm == old0->realm,
+          "a far world a save visited before the records keeps its archetype land (" + w0 + "), the rest roll from their records");
+    // the level notes it once: a far world's realm folder already in the save and no note yet -> its old land
+    const fs::path save = fs::path(ud) / "gate-save";
+    std::error_code ec; fs::create_directories(save / ("realm" + std::to_string(REALM_FAR0 + 1)), ec);
+    LevelInfo li; li.seed = 424242;
+    json noted = farLandFor(li, save);
+    check(noted.is_object() && noted.value("s0p1", 0) == 1 && noted.size() == 1, "an old save's visited far worlds are noted for their old land: " + noted.dump());
+    li.data["farLand"] = json::object();
+    check(farLandFor(li, save).empty(), "a save noted already (a new world's empty note) keeps its note: worlds it visits later roll from their records");
+    fs::remove_all(save, ec);
+    setFarLandVersions(json::object());
   }
   // nothing about a place is kept that its address can't remake
   {
@@ -759,6 +795,42 @@ static void writeSheets(const fs::path& dir) {
 }
 
 int main(int argc, char** argv) {
+  if (argc >= 3 && std::string(argv[1]) == "spotcheck") {   // (an older bodies.json's four worlds against today's: what changed)
+    CoreOptions co; co.server = true; co.userDirOverride = (fs::temp_directory_path() / "dq-test-procgen").string();
+    if (!initCore(co)) return 1;
+    auto old = readJson(argv[2]);
+    if (!old) { printf("no %s\n", argv[2]); return 1; }
+    const Registry& R = reg();
+    for (const char* body : {"moon", "rust", "thane", "brimstone"}) for (i32 seed : {424242, -7}) {
+      // the old card through today's generator, hashed as the golden check hashes: the same as recorded?
+      WorldGenOptions o; o.seed = seed; o.worldType = "planet"; o.extra = {{"card", (*old)["bodies"][body]}, {"body", std::string("old_") + body}};   // (a key no body has: the card handed in is the one used)
+      WorldGen Wold(o);
+      auto Wnew = planetGen(body, seed);
+      u64 h = 0;
+      std::set<std::string> lifeKeys;   // (every block the new card's flora and decor, or the old card's flora, can place)
+      const json oldLand = (*old)["bodies"][body]["land"], newLand = bodyCard(body)->land;
+      for (const json* L : {&oldLand, &newLand}) for (const char* k : {"flora", "decor"}) for (auto& f : L->value(k, json::array())) lifeKeys.insert(f.value("block", std::string()));
+      long life = 0, land = 0; std::map<std::string, int> landPairs;
+      for (auto [cx, cz] : PROBE_CHUNKS) {
+        Chunk a(DIM_OVERWORLD, cx, cz), b(DIM_OVERWORLD, cx, cz);
+        Wold.forDim(DIM_OVERWORLD)->generate(a); Wnew->forDim(DIM_OVERWORLD)->generate(b);
+        h = h * 31 + chunkHash(a);
+        for (int y = 0; y < 256; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+          const BlockId p = a.get(x, y, z), q = b.get(x, y, z);
+          if (p == q && a.getMeta(x, y, z) == b.getMeta(x, y, z)) continue;
+          const std::string kp = R.block(p).key, kq = R.block(q).key;
+          if (lifeKeys.count(kp) || lifeKeys.count(kq)) life++;
+          else { land++; landPairs[kp + "->" + kq]++; }
+        }
+      }
+      h = h * 31 + sampleHash(*Wold.forDim(DIM_OVERWORLD), -40, -40) + sampleHash(*Wold.forDim(DIM_OVERWORLD), 1000, 2030) * 7;
+      const std::string key = std::string(body) + "@" + std::to_string(seed);
+      std::string lp; for (auto& [k, n] : landPairs) if (lp.size() < 200) lp += " " + k + "x" + std::to_string(n);
+      printf("%s: old card, today's generator %s the recorded land; old card vs today's card: %ld blocks differ by plants and decor, %ld otherwise%s\n",
+             key.c_str(), GOLDEN_BEFORE.count(key) && GOLDEN_BEFORE.at(key) == h ? "MATCHES" : "DIFFERS FROM", life, land, lp.c_str());
+    }
+    return 0;
+  }
   if (argc >= 3 && std::string(argv[1]) == "galaxy") {   // (the far worlds of a world seed, as the create screen reads it)
     CoreOptions co; co.server = true; co.userDirOverride = (fs::temp_directory_path() / "dq-test-procgen").string();
     if (!initCore(co)) return 1;
