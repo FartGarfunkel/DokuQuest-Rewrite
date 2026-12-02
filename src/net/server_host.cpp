@@ -726,6 +726,7 @@ void ServerHost::applyMe(Peer& p, const json& m) {
   }
   int f = m.value("f", 0);
   pl.onGround = f & 1; pl.inWater = f & 2; pl.sneaking = f & 4; pl.sprinting = f & 8; pl.flying = f & 16; pl.swimming = f & 32; pl.crawling = f & 64;
+  pl.packFiring = f & 128; pl.packFlame = pl.packFiring ? clampv(m.value("pl", 1.f), 0.f, 1.6f) : 0.f;   // (their pack's flames: render/pack_flames.h)
   pl.hp = m.value("hp", pl.hp); pl.dead = dead;
   // their roll and shield (sim/combat_rpg.h): what our hits are checked against
   pl.dodgeT = m.value("dg", 0.f); if (pl.dodgeT > 0) pl.dodgeYaw = m.value("dy", pl.dodgeYaw);

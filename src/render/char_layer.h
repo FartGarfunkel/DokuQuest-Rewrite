@@ -31,6 +31,7 @@ public:
 
   struct Anim {   // per entity: what a pose needs that the entity doesn't keep (LocalPlayer.pose state)
     bool init = false;
+    float packFlame = 0; double flameT = -1;   // the pack's flames, eased on and off (render/pack_flames.h)
     u8 workTapSeen = 0; double workTapAt = -10;   // a thing set down at a station: the reaching hand taps
     float book = 0; double bookT = -1; u8 bookFlip = 0; bool bookSeen = false; double flipAt = -10; int flipDir = 1;   // the journal in their hands at a menu
     vec3 lastPos{0}, vel{0};
@@ -107,7 +108,8 @@ struct CapeSim;
 // client/play.cpp puts the view there). false: not getting into or out of a bed
 bool bedEyeWorld(vec3& eye, float& yaw, float& recline);   // yaw: the body's facing (+ your look about); recline: 0 up .. PI/2 lying
 struct CharDrawOpts { float book = -1, bookLeaf = -1; int bookDir = 1; const std::string* bookPic = nullptr; const std::string* bookLay = nullptr; u64 bookKey = 0;   // bookPic: what's on its pages (Player::bookPic)   // the journal: < 0 on the belt, 0..1 held open in both hands (render/book_model.h); a page turning
-  VoxelLight light{1, 0}; vec4 tint{0}; bool fp = false, detail = true, headOnly = false, fpNoArms = false; double time = 0; glm::dvec3 camPos{0}; CharBlend* blend = nullptr; CapeSim* cape = nullptr; const struct CharRig* rig = nullptr;   /* rig: draw with these part frames instead of posing (a limp body: render/ragdoll_layer.cpp) */ glm::dvec3* palms = nullptr; };   // palms: [right, left] fists out (world)   // cape: the cloth of this one's cape (render/cape_sim.h; nullptr: drawn from the pose alone)   // blend: ease between states (nullptr: snap)   // time / camPos: for the rod tip record
+  VoxelLight light{1, 0}; vec4 tint{0}; bool fp = false, detail = true, headOnly = false, fpNoArms = false; double time = 0; glm::dvec3 camPos{0}; CharBlend* blend = nullptr; CapeSim* cape = nullptr; const struct CharRig* rig = nullptr;   /* rig: draw with these part frames instead of posing (a limp body: render/ragdoll_layer.cpp) */ glm::dvec3* palms = nullptr;
+  float packFlame = 0; u32 packSeed = 0; };   // packFlame: the worn pack's burn, its flames (render/pack_flames.h)   // palms: [right, left] fists out (world)   // cape: the cloth of this one's cape (render/cape_sim.h; nullptr: drawn from the pose alone)   // blend: ease between states (nullptr: snap)   // time / camPos: for the rod tip record
 void drawCharacter(const CharacterSpec& spec, const CharPose& ps, const CharWear& w, const mat4& base, const CharDrawOpts& o);
 // where a player's fists were when last drawn (world; [0] right, [1] left), the body's own hands in first person too: a
 // spell readied in a hand is held there (render/magic_fx.cpp). false if they weren't drawn lately.

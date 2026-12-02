@@ -18,6 +18,8 @@ std::vector<ActInfo> buildTable() {
     {Act::Crawl, "crawl", "Crawl", V{"KeyC"}, {}, true, false},
     {Act::Dodge, "dodge", "Dodge roll / body tech", V{"AltLeft"}, {14}, true, true},   // (pad: D-pad left; the hotbar keeps LB / RB)
     {Act::TechHead, "techHead", "Head tech (the Scanner)", V{"KeyY"}, {15}, true, true},   // (pad: D-pad right, the dodge's other side)
+    // (floating: tapping sneak twice does it too, on keys and pads alike: the crawl's gesture, with nothing to crawl on)
+    {Act::Dampers, "dampers", "Pack dampening on / off (floating)", V{"KeyI"}, {}, true, true},
     {Act::Attack, "attack", "Attack / mine", V{"Mouse0"}, {7}, true, true},
     {Act::Use, "use", "Use / place", V{"Mouse2"}, {6}, true, true},
     {Act::PickBlock, "pick", "Pick block", V{"Mouse1"}, {11}, true, true},

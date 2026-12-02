@@ -65,7 +65,7 @@ ImU32 C(u32 rgb, int a = 255) { return IM_COL32(rgb >> 16 & 255, rgb >> 8 & 255,
 ImFont* faceFont() { return ImGui::GetCurrentContext() ? ui::font(ui::F_MONO) : nullptr; }
 }  // namespace
 
-void TouchUi::begin() { buttons.clear(); tapped = -1; hot = -1; passUse = false; }
+void TouchUi::begin() { buttons.clear(); texts.clear(); tapped = -1; hot = -1; passUse = false; }
 
 bool TouchUi::flashing(int id) const { return id == flashId && time - flashAt < 0.22; }
 
@@ -75,13 +75,51 @@ float TouchUi::textWidth(const std::string& t, float size) const {
   return f->CalcTextSizeA(13.f * size, 1e9f, 0, t.c_str()).x;
 }
 
-float TouchUi::text(vec2 at, const std::string& t, u32 rgb, float size, int alpha) {
-  const float w = textWidth(t, size);
+float TouchUi::text(vec2 at, const std::string& t0, u32 rgb, float sz, int alpha) {
+  std::string t = t0;
+  float w = textWidth(t, sz);
+  const float room = size.x - edge - at.x;
+  if (w > room) {   // too wide for what's left of the line: smaller letters first, then its end goes
+    if (room <= 0) return 0;
+    const float k = std::max(0.75f, room / w);
+    sz *= k; w = textWidth(t, sz);
+    while (w > room && !t.empty()) { t.pop_back(); w = textWidth(t, sz); }
+  }
+  if (t.empty() || at.y < 0 || at.y + 13.f * sz > size.y) return w;   // (past the picture's foot: not drawn)
+  texts.push_back({at, at + vec2(w, 13.f * sz), t});
   if (dl) if (ImFont* f = faceFont()) {
-    if (th.holo) dl->AddText(f, 13.f * size, ImVec2(at.x, at.y), C(rgb, alpha / 3), t.c_str());   // (a holo's soft glow under the letters)
-    dl->AddText(f, 13.f * size, ImVec2(std::round(at.x), std::round(at.y)), C(rgb, alpha), t.c_str());
+    if (th.holo) dl->AddText(f, 13.f * sz, ImVec2(at.x, at.y), C(rgb, alpha / 3), t.c_str());   // (a holo's soft glow under the letters)
+    dl->AddText(f, 13.f * sz, ImVec2(std::round(at.x), std::round(at.y)), C(rgb, alpha), t.c_str());
   }
   return w;
+}
+
+std::vector<std::string> TouchUi::wrapLines(const std::string& t, float w, float sz) const {
+  std::vector<std::string> out;
+  std::string line;
+  size_t i = 0;
+  while (i < t.size()) {
+    size_t j = t.find(' ', i); if (j == std::string::npos) j = t.size();
+    std::string word = t.substr(i, j - i);
+    i = j + 1;
+    std::string tryLine = line.empty() ? word : line + " " + word;
+    if (textWidth(tryLine, sz) <= w) { line = tryLine; continue; }
+    if (!line.empty()) { out.push_back(line); line.clear(); }
+    while (textWidth(word, sz) > w && word.size() > 1) {   // (a word longer than the line: broken)
+      size_t k = word.size(); while (k > 1 && textWidth(word.substr(0, k), sz) > w) k--;
+      out.push_back(word.substr(0, k)); word = word.substr(k);
+    }
+    line = word;
+  }
+  if (!line.empty()) out.push_back(line);
+  return out;
+}
+
+int TouchUi::wrap(vec2 at, float w, const std::string& t, u32 rgb, float sz, int maxLines, float lh) {
+  const auto L = wrapLines(t, w, sz);
+  int n = 0;
+  for (const std::string& l : L) { if (n >= maxLines) break; text(at + vec2(0, n * lh), l, rgb, sz); n++; }
+  return n;
 }
 
 void TouchUi::rect(vec2 lo, vec2 hi, u32 rgb, int alpha) { if (dl) dl->AddRectFilled(ImVec2(lo.x, lo.y), ImVec2(hi.x, hi.y), C(rgb, alpha)); }
